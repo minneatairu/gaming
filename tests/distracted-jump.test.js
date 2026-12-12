@@ -10,7 +10,7 @@ test('distracted jumps retain their movement silently without an excited starbur
   let sounds = 0;
   const bursts = [];
   const guard = { isMother: false, id: 1, model: {}, hasLanded: true, excitementJumpDuration: 0 };
-  const sandbox = { guard, narrateExcitedAction() {}, playBoingSound: () => sounds++, renderDialogueStarburst: label => bursts.push(label) };
+  const sandbox = { guard, playBoingSound: () => sounds++, renderDialogueStarburst: label => bursts.push(label) };
   vm.createContext(sandbox);
   vm.runInContext(`guard.jump = ({ ${source.slice(start, end)} }).triggerExcitedJump;`, sandbox);
   guard.jump(false);

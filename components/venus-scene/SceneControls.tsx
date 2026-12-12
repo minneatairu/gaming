@@ -4,11 +4,6 @@ import VenusCart from '@/components/venus-scene/VenusCart';
 export default function SceneControls() {
   return (
     <>
-      <div id="scene-narration-panel" aria-live="polite" aria-atomic="true" aria-hidden="true">
-        <span id="scene-narration-kicker" />
-        <span id="scene-narration-body" />
-        <span className="scene-unread-badge" role="img" aria-label="1 unread message">1</span>
-      </div>
       <div id="controls-container" aria-label="Scene controls">
       <div className="scene-control-icons">
       <VenusCart />

@@ -163,57 +163,6 @@
             color: var(--episode-ui-color);
         }
 
-        #scene-narration-panel {
-            position: absolute;
-            right: 16px;
-            bottom: calc(100% + 6px);
-            width: min(320px, calc(100vw - 48px));
-            box-sizing: border-box;
-            display: flex;
-            flex-direction: column;
-            gap: 5px;
-            padding: 11px 14px 12px;
-            color: #000;
-            font-family: 'MuseoModerno', sans-serif;
-            text-transform: uppercase;
-            opacity: 0;
-            visibility: hidden;
-            pointer-events: none;
-            transform: translateY(8px);
-            transition: opacity 0.22s ease, transform 0.22s ease, visibility 0s linear 0.22s;
-        }
-
-        #scene-narration-panel.visible {
-            opacity: 1;
-            visibility: visible;
-            transform: translateY(0);
-            transition: opacity 0.22s ease, transform 0.22s ease, visibility 0s;
-        }
-
-        #scene-narration-kicker {
-            color: #ff2a8d;
-            font-size: 0.92rem;
-            font-weight: 900;
-            line-height: 1.08;
-            letter-spacing: 0.02em;
-        }
-
-        #scene-narration-body {
-            color: #000;
-            font-size: 0.78rem;
-            font-weight: 900;
-            line-height: 1.25;
-            letter-spacing: 0.01em;
-            overflow-wrap: anywhere;
-        }
-
-        @media (prefers-reduced-motion: reduce) {
-            #scene-narration-panel,
-            #scene-narration-panel.visible {
-                transition: none;
-            }
-        }
-
         #scene-location-tag {
             width: 100%;
             box-sizing: border-box;
@@ -1249,12 +1198,6 @@ body.episode-info-modal-open #cart-laugh-wave {
     gap: 8px;
 }
 
-#scene-narration-panel {
-    left: 0;
-    right: auto;
-    border-radius: 12px;
-}
-
 #roster-list {
     left: 24px;
     bottom: 24px;
@@ -1275,31 +1218,9 @@ body.episode-info-modal-open #cart-laugh-wave {
 }
 
 
-/* Keep narration fixed to the viewport, independent of the animated controls. */
-#scene-narration-panel {
-    position: fixed;
-    left: auto;
-    right: 24px;
-    bottom: 24px;
-    border-radius: 12px;
-}
-
-#scene-narration-panel,
-#scene-narration-panel * {
-    text-transform: none;
-}
-
 #roster-list .roster-item,
 #roster-list .roster-item:last-child {
     border: 1px solid #ffdd70;
-}
-
-@media (max-width: 640px) {
-    #scene-narration-panel {
-        right: 12px;
-        bottom: 12px;
-        width: min(320px, calc(100vw - 24px));
-    }
 }
 
 
@@ -1412,42 +1333,6 @@ body.episode-info-modal-open #cart-laugh-wave {
     overflow-y: auto;
 }
 
-#scene-narration-panel {
-    z-index: 350;
-    left: auto;
-    right: 24px;
-    bottom: calc(12px + env(safe-area-inset-bottom, 0px));
-    width: min(420px, calc(100vw - 104px));
-}
-
-#scene-narration-kicker {
-    font-size: clamp(1.5rem, 1.8vw, 2rem);
-    font-weight: 400;
-    line-height: 1.2;
-}
-
-#scene-narration-body {
-    font-size: clamp(1.35rem, 1.6vw, 1.8rem);
-    font-weight: 400;
-    line-height: 1.4;
-    white-space: pre-line;
-}
-
-@media (max-width: 767px) {
-    #scene-narration-panel {
-        right: 12px;
-    }
-}
-
-#scene-narration-kicker,
-#scene-narration-body {
-    color: var(--episode-ui-color);
-    font-style: normal;
-    font-weight: 500;
-    -webkit-text-stroke: 0;
-    text-shadow: 0 1px 3px #000, 0 0 6px #000;
-}
-
 /* Price bursts grow to the measured label width, within the viewport. */
 .price-star-callout.price-star-price {
     width: min(var(--starburst-width, 340px), calc(100vw - 48px));
@@ -1462,44 +1347,12 @@ body.episode-info-modal-open #cart-laugh-wave {
 }
 
 
-/* Narration rises into view and wipes down as it leaves. */
-#scene-narration-panel {
-    clip-path: inset(100% 0 0 0 round 20px);
-    transform: translateY(36px);
-    transition: clip-path 500ms cubic-bezier(0.22, 1, 0.36, 1), transform 500ms cubic-bezier(0.22, 1, 0.36, 1), opacity 400ms ease, visibility 0s linear 500ms;
-}
-#scene-narration-panel.visible {
-    clip-path: inset(0 0 0 0 round 20px);
-    transform: translateY(0);
-    transition: clip-path 500ms cubic-bezier(0.22, 1, 0.36, 1), transform 500ms cubic-bezier(0.22, 1, 0.36, 1), opacity 400ms ease, visibility 0s;
-}
 .price-star-callout.price-star-boom {
     width: min(var(--starburst-width, 500px), calc(100vw - 48px)); aspect-ratio: 2.1 / 1;
 }
 .price-star-callout.price-star-boom .price-star-label {
     max-width: 85%; white-space: nowrap;
 }
-
-#scene-narration-kicker, #scene-narration-body {
-    font-size: clamp(1.5rem, 1.8vw, 2rem);
-}
-
-/* Fit short narration naturally and wrap longer text within 30% of the viewport. */
-#scene-narration-panel {
-    width: max-content;
-    max-width: 30vw;
-    min-width: 0;
-    overflow-wrap: anywhere;
-}
-
-#scene-narration-kicker, #scene-narration-body {
-    min-width: 0;
-}
-
-
-#scene-narration-panel.exhausted-listings #scene-narration-kicker,
-#scene-narration-panel.exhausted-listings #scene-narration-body { color: #ff2a8d; }
-
 
 /* Slide the roster upward on entry and downward on exit. */
 #roster-list,
@@ -1517,7 +1370,6 @@ body.episode-info-modal-open #cart-laugh-wave {
     transform: translateY(0);
     transition: transform 500ms cubic-bezier(0.22, 1, 0.36, 1), opacity 400ms ease, visibility 0s;
 }
-#scene-narration-kicker { font-weight: 900; }
 @media (prefers-reduced-motion: reduce) {
     #roster-list, #roster-list.visible:not(.roster-expanded), #roster-list.visible.roster-expanded {
         transform: none;
@@ -1525,35 +1377,6 @@ body.episode-info-modal-open #cart-laugh-wave {
     }
 }
 
-
-/* Unread message marker overlaps the narration frame without being clipped. */
-.scene-unread-badge { display: none; }
-#scene-narration-panel.has-unread-message.visible {
-    overflow: visible;
-    clip-path: inset(-16px round 20px);
-}
-#scene-narration-panel.has-unread-message .scene-unread-badge {
-    position: absolute;
-    top: -10px;
-    right: -10px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 26px;
-    height: 26px;
-    border-radius: 50%;
-    background: #e32636;
-    color: #fff;
-    font-family: Arial, sans-serif;
-    font-size: 15px;
-    font-weight: 700;
-    font-style: normal;
-    line-height: 1;
-    letter-spacing: 0;
-    -webkit-text-stroke: 0;
-    text-shadow: none;
-    box-shadow: 0 2px 5px rgba(0, 0, 0, 0.25);
-}
 
 .speech-bubble.cupid-symbol-reaction {
     position: fixed; left: -1000px; top: -1000px; z-index: 400;
@@ -1745,7 +1568,7 @@ body:has(#cupid-performance-notice:not([hidden])) :is(
 ),
 body:has(#cupid-id-overlay.visible) :is(#idia-instruction-slides, #idia-map-tips),
 body:has(.cupid-gallery-focused) :is(
-    .cupid-name-tag:not(.gallery-selected), #scene-status-notice, #idia-player-status, #scene-narration-panel,
+    .cupid-name-tag:not(.gallery-selected), #scene-status-notice, #idia-player-status,
     .cart-kaching-overlay, #cart-laugh-wave,
     [aria-label="Viewing recommendation"]
 ) {
@@ -1755,7 +1578,7 @@ body:has(.cupid-gallery-focused) :is(
 
 /* Screenshot mode only hides presentation; the episode keeps running. */
 body[data-episode-screenshot="true"] :is(
-  #controls-container, #scene-status-notice, #idia-player-status, #scene-narration-panel, #roster-list, #cupid-id-overlay,
+  #controls-container, #scene-status-notice, #idia-player-status, #roster-list, #cupid-id-overlay,
   #info-modal, .speech-bubble, .cupid-name-tag, #episode-hud,
   .dialogue-starburst, .starburst-overlay, .price-star-callout, #comic-text, .cart-kaching-overlay,
   #cart-laugh-wave, [aria-label="Viewing recommendation"]
@@ -2166,9 +1989,6 @@ body[data-episode-screenshot="true"] :is(
 }
 
 
-.episode-one:has(#idia-instruction-slides:not([hidden])) #scene-narration-panel {
-    visibility: hidden;
-}
 #idia-instruction-slides:not([hidden]),
 #idia-map-tips:not([hidden]) {
     position: fixed;

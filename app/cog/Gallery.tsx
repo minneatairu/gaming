@@ -1,6 +1,8 @@
 'use client';
 
 import { useRef, useState } from 'react';
+import { useMatches } from './useMatches';
+import { threshold } from './matching';
 import collection from './collection.json';
 import s from './gallery.module.css';
 
@@ -30,6 +32,12 @@ function Photograph({ item, large = false }: { item: RecordItem; large?: boolean
 }
 
 export default function Gallery() {
+  const { matches, status, local, setFiles, reload } = useMatches();
+  const [choices, setChoices] = useState<Record<string, string>>({});
+  const [paired, setPaired] = useState(false);
+  function matchFor(id: string) {
+    return matches.get(id)?.find(f => choices[id] === undefined ? f.suggested : f.id === choices[id]);
+  }
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('');
   const [museum, setMuseum] = useState('');
@@ -37,13 +45,14 @@ export default function Gallery() {
   const dialog = useRef<HTMLDialogElement>(null);
   const words = normalize(search).trim().split(/\s+/);
   const results = ordered.filter(item => {
+    if (paired && !matchFor(item.id)) return false;
     if (category && category !== item.category || museum && museum !== item.institution) return false;
     const text = normalize([item.title, item.date, item.medium, item.artist, item.culture, item.geography,
       item.accession_number, item.id, item.institution, label(item.category), ...item.tags].join(' '));
     return words.every(word => text.includes(word));
   });
   const selected = results[index];
-  function reset() { setSearch(''); setCategory(''); setMuseum(''); }
+  function reset() { setPaired(false); setSearch(''); setCategory(''); setMuseum(''); }
   function move(direction: number) {
     setIndex((index + direction + results.length) % results.length);
     dialog.current?.scrollTo(0, 0);
@@ -65,18 +74,56 @@ export default function Gallery() {
       </select>
       <span role="status">{results.length} of {records.length} records</span>
     </div>
-    {(search || category || museum) && <button className={s.reset} onClick={reset}>Clear filters ×</button>}
+    <div className={s.engine}>
+      <span aria-live="polite">{status}</span>
+      <button aria-pressed={paired} onClick={() => setPaired(!paired)}>Paired only</button>
+      <label>Try photos<input type="file" multiple accept="image/*" onChange={e => {
+        const files = Array.from(e.target.files || []);
+        if (files.length) { setChoices({}); setFiles(files); setPaired(false); }
+        e.target.value = '';
+      }}/></label>
+      <button onClick={() => { setChoices({}); setPaired(false); reload(); }}>{local ? 'Back to eBay' : 'Refresh'}</button>
+    </div>
+    {(search || category || museum || paired) && <button className={s.reset} onClick={reset}>Clear filters ×</button>}
     {!results.length && <p>No records match this search.</p>}
     <section aria-label="Collection" className={s.grid}>
-      {results.map((item, i) => <button key={item.id} className={s.card}
+      {results.map((item, i) => {
+        const candidates = matches.get(item.id) || [];
+        const find = matchFor(item.id);
+        return <div key={item.id} className={s.pair}>
+        <button className={s.card}
         onClick={() => { setIndex(i); dialog.current?.showModal(); }}>
         <Photograph item={item} />
         <small>{shortNames[item.institution] ?? item.institution} · {item.accession_number}</small>
         <h2>{item.title}</h2>
         <p>{item.date} · {item.medium}</p>
-      </button>)}
+        </button>
+        <div className={s.slot}>
+          {find ? <>
+            <a className={s.photo} href={find.itemWebUrl?.startsWith('https://') ? find.itemWebUrl : find.src} target="_blank" rel="noreferrer">
+              <img src={find.src} alt={find.title} />
+            </a>
+            <small>{local ? 'Local' : 'eBay'} · {find.score.toFixed(2)} / 1</small>
+            <p>{find.title}</p>
+          </> : <div className={s.placeholder}>
+            <span aria-hidden="true">◇</span>{local ? 'Local photo' : 'eBay match'}
+          </div>}
+          {!!candidates.length && <select aria-label={'Match for ' + item.title} value={choices[item.id] ?? 'auto'}
+            onChange={e => {
+              const next = {...choices};
+              if (e.target.value === 'auto') delete next[item.id];
+              else next[item.id] = e.target.value;
+              setChoices(next);
+            }}>
+            <option value="auto">{candidates.some(f => f.suggested) ? 'Idia’s suggestion' : 'Review photos'}</option>
+            <option value="">Leave empty</option>
+            {candidates.map(f => <option key={f.id} value={f.id}>{f.score.toFixed(2)} · {f.title}</option>)}
+          </select>}
+        </div>
+      </div>;
+      })}
     </section>
-    <footer>British Museum photographs © The Trustees of the British Museum. The museums listed are catalog sources. Current ownership and custody have not been verified. This selection includes objects beyond those taken in 1897. Categories and tags are editorial.</footer>
+    <footer>Idia compares edges, shape and color for up to 48 photos. Each discovery can suggest its closest museum object at a similarity score of {threshold} or higher. Visual resemblance does not establish identity or authenticity. British Museum photographs © The Trustees of the British Museum. The museums listed are catalog sources. Current ownership and custody have not been verified. This selection includes objects beyond those taken in 1897. Categories and tags are editorial.</footer>
     <dialog ref={dialog} aria-labelledby="object-title" onKeyDown={e => {
       if (e.key === 'ArrowLeft') move(-1);
       if (e.key === 'ArrowRight') move(1);

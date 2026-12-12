@@ -1,8 +1,6 @@
 import { characterShadow } from '/episode-one/character-shadow.js';
 import { addCupidLighting, applySceneToneMapping, createCheckerboardMaterial, DESKTOP_GROUND_LEVEL } from '/episode-one/scene-look.js?v=cream-tiles';
 import { createIdiaShadowFollow } from '/episode-one/idia-shadow-follow.js?v=20261018';
-import { createActionNarration, desireLaughText } from '/episode-one/action-narration.js?v=single-view';
-import { palettes } from '/episode-one/reaction-ribbons.js?v=shared-ribbons-20261009';
 import { laughWaveSettings } from '/episode-one/laugh-wave.js?v=20261009';
 import { createSymbolReactions } from '/episode-one/symbol-reactions.js?v=escort-dialogue-filter';
 import { isCupidGold, chooseCupidColor, chooseOrangeCupidCount, adaptDialogueToCast } from '/episode-one/cast.js?v=cast-gold';
@@ -46,35 +44,6 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
         const idiaPlayerGallery = Symbol('Idia recent finds');
         const sessionFindsByGallery = new Map();
         let sceneGeneration = 0;
-        let sceneNarrationTimeout = null;
-        let actionNarration = null;
-        let sceneNarrationReady = false;
-        let narrationFeedItemIds = null;
-        let beninExhaustionNarrated = false;
-
-        function sentenceCaseNarration(value) {
-            return String(value)
-                .trim()
-                .toLocaleLowerCase()
-                .replace(/(^|[.!?…]\s+)([a-z])/g, (_, lead, letter) => lead + letter.toLocaleUpperCase())
-                .replace(/\bhq\b/gi, 'HQ')
-                .replace(/\bcupids\b/gi, 'CUPIDs')
-                .replace(/\bcupid[- ](iv|i{1,3})\b/gi, (_, roman) => `CUPID-${roman.toUpperCase()}`)
-                .replace(/\bhermès?\b/gi, 'Hermès')
-                .replace(/\bbenin\b/gi, 'Benin')
-                .replace(/\bvenus\b/gi, 'Venus')
-                .replace(/\bidia\b(?:\s*\((b|q)\))?/gi, (_, variant) => variant ? `Idia(${variant.toUpperCase()})` : 'Idia')
-                .replace(/\bq:quadruped\b/gi, 'Q:Quadruped')
-                .replace(/\bebay\b/gi, 'eBay')
-                .replace(/\bbritish museum\b/gi, 'British Museum')
-                .replace(/\bmuseum\b/gi, 'Museum')
-                .replace(/\blondon\b/gi, 'London')
-                .replace(/\blmao+\b/gi, word => word.toUpperCase())
-                .replace(/404 benin bronzes @ venus’ desire/gi, '404 Benin Bronzes @ Venus’ Desire')
-                .replace(/(\badds\s+)(.+?)(\s+to the wishlist\b)/gi, (_, lead, listingTitle, tail) =>
-                    lead + listingTitle.replace(/(^|[\s-])(\p{L})/gu, (_, boundary, letter) => boundary + letter.toLocaleUpperCase()) + tail);
-        }
-
         function setIdiaLabel(node, text) {
             if (node.textContent === text) return;
             const parts = text.split(/(?<=\bIdia)(\((?:B|Q)\))/);
@@ -91,85 +60,6 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
             }));
         }
 
-        function showSceneNarration(kicker, body, duration = 4600, tone = null, actionRender = false) {
-            if (!sceneNarrationReady) return;
-            const panel = document.getElementById('scene-narration-panel');
-            if (!actionRender && actionNarration) {
-                actionNarration.show(kicker, body, duration, tone);
-                return;
-            }
-            const kickerNode = document.getElementById('scene-narration-kicker');
-            const bodyNode = document.getElementById('scene-narration-body');
-            if (!panel || !kickerNode || !bodyNode || !kicker || !body) return;
-            if (sceneNarrationTimeout) window.clearTimeout(sceneNarrationTimeout);
-            const title = sentenceCaseNarration(kicker)
-                .replace(/(?:…|\.{3})+$/g, '')
-                .replace(/(^|[\s—–-])([a-z])/g, (_, lead, letter) => lead + letter.toLocaleUpperCase());
-            const preservedTitle = ['Where is Venus?', 'VN from Venus', 'At the Museum'].includes(kicker)
-                ? kicker : title === 'Mask Of Iyoba Idia' ? 'Mask of Iyoba Idia' : title;
-            setIdiaLabel(kickerNode, preservedTitle);
-            setIdiaLabel(bodyNode, sentenceCaseNarration(body));
-            panel.classList.toggle('has-unread-message', /i[’']ll be right there/i.test(body));
-            panel.classList.toggle('exhausted-listings', tone === 'pink');
-            panel.classList.add('visible');
-            panel.setAttribute('aria-hidden', 'false');
-            sceneNarrationTimeout = window.setTimeout(() => {
-                sceneNarrationTimeout = null;
-                panel.classList.remove('has-unread-message');
-                panel.classList.remove('visible');
-                panel.setAttribute('aria-hidden', 'true');
-                sceneNarrationTimeout = null;
-            }, duration);
-        }
-
-        function narrateExcitedAction(guard, verb, duration) {
-            actionNarration?.showAction(`excited:${guard.id}:${verb}`, 'Excitedly',
-                `${guard.guardName || `CUPID-${ROMAN_NUMERALS[guard.id]}`} ${verb}!`, Math.max(1200, duration));
-        }
-
-        function shortNarrationListingTitle(value) {
-            const words = String(value || 'This object').trim().split(/\s+/);
-            const symbols = words.length > 6 ? Array.from({ length: 2 + Math.floor(Math.random() * 3) },
-                () => palettes.curious.centers[Math.floor(Math.random() * palettes.curious.centers.length)]).join(' ') : '';
-            return words.slice(0, 6).join(' ') + (symbols ? ' ' + symbols : '');
-        }
-
-        function formatNarrationListingPrice(item) {
-            const amount = Number(item?.priceValue);
-            if (!Number.isFinite(amount)) return null;
-            const currency = String(item?.priceCurrency || 'USD').toUpperCase();
-            const symbols = { USD: '$', GBP: '£', EUR: '€' };
-            const prefix = symbols[currency] || `${currency} `;
-            return `${prefix}${new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 }).format(amount)}`;
-        }
-
-        function updateHighValueListingNarration(feed) {
-            const itemsById = new Map();
-            for (const category of feed?.categories || []) {
-                for (const item of category?.dialogueItems || []) if (item?.id) itemsById.set(String(item.id), item);
-                for (const recommendation of category?.recommendations || []) {
-                    if (recommendation?.item?.id) itemsById.set(String(recommendation.item.id), recommendation.item);
-                }
-            }
-            const currentIds = new Set(itemsById.keys());
-            if (narrationFeedItemIds === null) {
-                narrationFeedItemIds = currentIds;
-                return;
-            }
-            const newItems = [...itemsById.entries()]
-                .filter(([id]) => !narrationFeedItemIds.has(id))
-                .map(([, item]) => item);
-            narrationFeedItemIds = currentIds;
-            const highValueItem = newItems.find((item) => {
-                const usdEquivalent = Number(item?.priceUsdEquivalent);
-                const amount = Number(item?.priceValue);
-                const currency = String(item?.priceCurrency || '').toUpperCase();
-                return (Number.isFinite(usdEquivalent) && usdEquivalent >= 1000) ||
-                    (currency === 'USD' && Number.isFinite(amount) && amount >= 1000);
-            });
-            const price = highValueItem ? formatNarrationListingPrice(highValueItem) : null;
-            if (price) showSceneNarration('SUDDENLY…', `A ${price} OBJECT ENTERS THE MARKET.`);
-        }
         const CUPID_HEADSHOTS = [
             'https://pub-36e8ee32ae6c4abcbbbdc04c56be492c.r2.dev/cupid-ii.png',
             'https://pub-36e8ee32ae6c4abcbbbdc04c56be492c.r2.dev/cupid-iii.png',
@@ -541,7 +431,6 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
                 if (!idiaPlayer.active && !idiaPlayer.loading) transitionCameraToEyeLevel();
                 sceneTimeout(() => {
                     cupidNamesHaveAppeared = true;
-                    sceneNarrationReady = true;
                     cupidNameSequenceActive = false;
                     nextDialogueAt = Math.max(nextDialogueAt, sceneTime + 0.8);
                 }, 2_300);
@@ -1019,7 +908,6 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
             clearSceneReactionsForLaughter();
             document.body.classList.remove('cart-laugh-wave-paused');
             createCartLaughWave();
-            actionNarration?.showAction('cart-laugh', 'VN from Venus', desireLaughText(), laughDuration * 1000);
         }
 
         function pauseCartLaughWave() {
@@ -1030,7 +918,6 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
         function finishCartLaughTakeover(immediate = false) {
             if (!cartLaughTakeoverActive) return;
             cartLaughTakeoverActive = false;
-            actionNarration?.end('cart-laugh');
             document.body.classList.remove('cart-laugh-takeover-active', 'cart-laugh-wave-paused');
             const wave = cartLaughWaveElement;
             wave?.classList.remove('visible');
@@ -1236,19 +1123,17 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
                 this.excitementJumpDuration = 0.78;
                 this.excitementJumpHeight = 8.5;
                 if (showExcitedStarburst) {
-                    narrateExcitedAction(this, 'jumps', this.excitementJumpDuration * 1000);
                     const label = Math.random() < 0.5 ? 'OMG' : 'EXCITED';
                     renderDialogueStarburst(label, 780, false, true, false);
                 }
             }
 
-            triggerExcitedSpin(duration = 3, narrateExcitement = true) {
+            triggerExcitedSpin(duration = 3) {
                 if (this.id < 1 || !this.hasLanded || !this.model || this.excitementSpinDuration > 0) return false;
                 this.excitementSpinElapsed = 0;
                 this.excitementSpinDuration = duration;
                 this.excitementSpinStartRotation = this.model.rotation.y;
                 this.excitementSpinTurns = 3 + Math.floor(Math.random() * 2);
-                if (narrateExcitement) narrateExcitedAction(this, 'spins', duration * 1000);
                 renderDialogueStarburst('WEEEE!', duration * 1000);
                 return true;
             }
@@ -1819,6 +1704,15 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
             const finds = sessionFindsByGallery.get(gallery) ?? [];
             if (finds.some(find => find.id === item.id)) return;
             sessionFindsByGallery.set(gallery, [item, ...finds]);
+            if (gallery !== idiaPlayerGallery && item.imageUrl) {
+                try {
+                    const key = 'bbl.cupidFinds';
+                    const previous = JSON.parse(sessionStorage.getItem(key) || '[]');
+                    const { id, title, imageUrl, marketplace, itemWebUrl } = item;
+                    const find = { id, title, imageUrl, marketplace, itemWebUrl, identifiedAt: new Date().toISOString() };
+                    sessionStorage.setItem(key, JSON.stringify([find, ...previous.filter(row => row.id !== id)].slice(0, 48)));
+                } catch { /* The gallery can still read the shared archive. */ }
+            }
             if (viewingIdiaGallery === gallery) updateCupidFindGallery(gallery);
         }
 
@@ -2230,15 +2124,6 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
             const searchingGuards = guards.filter(guard => guard.model?.visible && guard.state !== 'leaving-for-rest' && guard !== idiaEscortCupid);
             if (!searchingGuards.length) return;
 
-            const availability = selectDialogue(latestRecommendationFeed, { statusOnly: true });
-            if (availability?.beninListingsExhausted) {
-                if (!beninExhaustionNarrated) {
-                    showSceneNarration('Distracted…', 'The CUPIDs have exhausted today’s Benin Bronze e-commerce listings. They are now focused on shopping for unrequested items.', 16000, 'pink');
-                    beninExhaustionNarrated = true;
-                }
-            } else if (availability && !availability.beninListingsExhausted) {
-                beninExhaustionNarrated = false;
-            }
             const exchange = adaptDialogueToCast(selectDialogue(latestRecommendationFeed), searchingGuards.map(guard => guard.id));
             if (exchange?.exhausted) {
                 nextDialogueAt = Infinity;
@@ -2305,16 +2190,13 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
                     sceneTimeout(() => {
                         if (currentDialogueRun === dialogueRunId) {
                             showDialogueStarburst('DISTRACTED', distractedBurstDurationMs, true, false);
-                            if (exchange.distractionReason === 'low-price-bronze-streak') {
-                                showSceneNarration('CUPIDs Are Distracted', '404 Benin Bronzes @ Venus’ Desire', 10000);
-                            }
                             const distractedCupid = guardsById[exchange.assignedCupid];
                             if (Math.random() < 0.35) {
                                 const jumpers = guards.filter(guard => guard !== idiaEscortCupid && guard.hasLanded && guard.model?.visible);
                                 const jumper = distractedCupid
                                     ? distractedCupid : jumpers[Math.floor(Math.random() * jumpers.length)];
                                 jumper?.triggerExcitedJump(false);
-                            } else distractedCupid?.triggerExcitedSpin(3, false);
+                            } else distractedCupid?.triggerExcitedSpin(3);
                         }
                     }, elapsedMs);
                     elapsedMs += distractedBurstDurationMs + starburstQueueAdvanceMs;
@@ -2435,8 +2317,6 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
                             .then((addedItem) => {
                                 if (generation !== sceneGeneration || currentDialogueRun !== dialogueRunId) return;
                                 if (addedItem) {
-                                    const itemTitle = shortNarrationListingTitle(addedItem.title || exchange.item?.title);
-                                    showSceneNarration('LOVE AT FIRST SIGHT…', `${assignedCupidName} ADDS ${itemTitle} TO THE WISHLIST.`);
                                     speakLine(text, isRecommendationLine);
                                     sceneTimeout(() => {
                                         if (generation !== sceneGeneration || currentDialogueRun !== dialogueRunId) return;
@@ -2503,18 +2383,12 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
         }
 
         async function refreshBeninArchive() {
-            const generation = sceneGeneration;
             const viewingGallery = activeCupidCardGuardId !== null || viewingIdiaGallery;
             if (document.hidden || (isPaused && !viewingGallery) || beninArchiveRefreshInFlight) return;
             beninArchiveRefreshInFlight = true;
             try {
                 const feed = await loadRecommendationFeed();
-                if (!isPaused && generation === sceneGeneration) updateHighValueListingNarration(feed);
                 latestRecommendationFeed = feed;
-                const availability = selectDialogue(feed, { statusOnly: true });
-                if (availability && !availability.beninListingsExhausted) {
-                    beninExhaustionNarrated = false;
-                }
                 const observation = feed.categories?.find(category => category.code === 'benin') ?? null;
                 if (idiaIdCamera) updateIdiaIdCard();
                 else if (viewingIdiaGallery) updateCupidFindGallery(viewingIdiaGallery);
@@ -2644,24 +2518,6 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
                 hiddenModels.forEach(model => { model.visible = true; });
             }
         }
-
-        actionNarration = createActionNarration({
-            render: (title, body, duration, tone) => showSceneNarration(title, body, duration, tone, true),
-            hide: () => {
-                if (sceneNarrationTimeout) window.clearTimeout(sceneNarrationTimeout);
-                sceneNarrationTimeout = null;
-                const panel = document.getElementById('scene-narration-panel');
-                panel?.classList.remove('visible', 'has-unread-message');
-                panel?.setAttribute('aria-hidden', 'true');
-            },
-            allowed: key => sceneNarrationReady &&
-                !cupidNameSequenceActive && !isInfoModalOpen() &&
-                !document.getElementById('cupid-id-overlay')?.classList.contains('visible') &&
-                !isPaused && !idiaPlayer.entranceCameraActive &&
-                (key === 'cart-laugh' || !isLaughterEffectsTakeoverActive()),
-            schedule: (callback, duration) => window.setTimeout(callback, duration),
-            cancel: timer => window.clearTimeout(timer),
-        });
 
         const idiaPlayer = createIdiaPlayer({
             THREE, loader, world: rotatingWorld, camera, controls, groundLevel: GROUND_LEVEL, silverEnvMap,

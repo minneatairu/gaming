@@ -53,7 +53,7 @@ for (const choice of ['B', 'Q']) {
   }
 }
 
-test('Idia progress updates the percentage loader without accessing narration', () => {
+test('Idia progress updates the percentage loader', () => {
   const loadingElement = {};
   const idiaPlayer = { loading: true, loadPercent: 42 };
   const finish = runtime.indexOf('        const idiaCupidTrail', end);
