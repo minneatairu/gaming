@@ -577,5 +577,171 @@
     "price_display": "€505,500",
     "price_qualifier": "exact_reported_amount",
     "eligible_for_gameplay": true
+  },
+  {
+    "price_id": "meg-hip-1899",
+    "object_name": "Uhunmwu-Ẹkuẹ — Hip ornament",
+    "price_category": "hip_ornament",
+    "year": "1899",
+    "amount": 5.5,
+    "currency": "GBP",
+    "price_display": "£5 10s",
+    "price_qualifier": "documented_purchase_price",
+    "eligible_for_gameplay": true,
+    "specific_object_id": "historical:meg-hip-ornament",
+    "related_price_ids": [
+      "meg-hip-1902"
+    ]
+  },
+  {
+    "price_id": "meg-hip-1902",
+    "object_name": "Uhunmwu-Ẹkuẹ — Hip ornament",
+    "price_category": "hip_ornament",
+    "year": "1902",
+    "amount": 7.5,
+    "currency": "GBP",
+    "price_display": "£7 10s",
+    "price_qualifier": "documented_purchase_price",
+    "eligible_for_gameplay": true,
+    "specific_object_id": "historical:meg-hip-ornament",
+    "related_price_ids": [
+      "meg-hip-1899"
+    ]
+  },
+  {
+    "price_id": "fo-1898-plaque-310",
+    "object_name": "Benin plaque No. 310",
+    "price_category": "plaque",
+    "year": "1898",
+    "amount": 7,
+    "currency": "GBP",
+    "price_display": "£7",
+    "price_qualifier": "documented_purchase_price",
+    "eligible_for_gameplay": true
+  },
+  {
+    "price_id": "fo-1898-plaque-311",
+    "object_name": "Benin plaque No. 311",
+    "price_category": "plaque",
+    "year": "1898",
+    "amount": 9,
+    "currency": "GBP",
+    "price_display": "£9",
+    "price_qualifier": "documented_purchase_price",
+    "eligible_for_gameplay": true
+  },
+  {
+    "price_id": "pr-1898-na-58-3",
+    "object_name": "Ama — plaque of a war chief, warriors and attendants",
+    "price_category": "plaque",
+    "year": "1898–1900",
+    "amount": 28.5,
+    "currency": "GBP",
+    "price_display": "£28 10s",
+    "price_qualifier": "documented_purchase_price",
+    "eligible_for_gameplay": true,
+    "specific_object_id": "historical:nelson-atkins-58-3"
+  },
+  {
+    "price_id": "prm-1907-66-1",
+    "object_name": "Royal palace relief plaque",
+    "price_category": "plaque",
+    "year": "1907",
+    "amount": 5,
+    "currency": "GBP",
+    "price_display": "£5",
+    "price_qualifier": "documented_purchase_price",
+    "eligible_for_gameplay": true,
+    "specific_object_id": "historical:prm-1907.66.1"
+  },
+  {
+    "price_id": "stevens-1900-met-1974.5",
+    "object_name": "Ukhurhe with Ọ́bà Ákẹ́nzùa I",
+    "price_category": "rattle_staff",
+    "year": "1900",
+    "amount": 38.85,
+    "currency": "GBP",
+    "price_display": "37 guineas",
+    "price_qualifier": "documented_purchase_price",
+    "eligible_for_gameplay": true,
+    "specific_object_id": "historical:met-1974.5"
+  },
+  {
+    "price_id": "mkg-1897-head-sep",
+    "object_name": "Bronze head",
+    "price_category": "metal_commemorative_head",
+    "year": "1897",
+    "amount": 500,
+    "currency": "DEM_HISTORICAL_MARK",
+    "price_display": "500 marks",
+    "price_qualifier": "documented_invoice_price",
+    "eligible_for_gameplay": true
+  },
+  {
+    "price_id": "mkg-1897-woman",
+    "object_name": "Plaque depicting a woman",
+    "price_category": "plaque",
+    "year": "1897",
+    "amount": 50,
+    "currency": "DEM_HISTORICAL_MARK",
+    "price_display": "50 marks",
+    "price_qualifier": "documented_invoice_price",
+    "eligible_for_gameplay": true
+  },
+  {
+    "price_id": "mkg-1897-warrior",
+    "object_name": "Plaque depicting a warrior",
+    "price_category": "plaque",
+    "year": "1897",
+    "amount": 150,
+    "currency": "DEM_HISTORICAL_MARK",
+    "price_display": "150 marks",
+    "price_qualifier": "documented_invoice_price",
+    "eligible_for_gameplay": true
+  },
+  {
+    "price_id": "mkg-1897-priest",
+    "object_name": "Plaque depicting a ritual specialist",
+    "price_category": "plaque",
+    "year": "1897",
+    "amount": 250,
+    "currency": "DEM_HISTORICAL_MARK",
+    "price_display": "250 marks",
+    "price_qualifier": "documented_invoice_price",
+    "eligible_for_gameplay": true
+  },
+  {
+    "price_id": "mkg-1897-king",
+    "object_name": "Plaque depicting a king",
+    "price_category": "plaque",
+    "year": "1897",
+    "amount": 250,
+    "currency": "DEM_HISTORICAL_MARK",
+    "price_display": "250 marks",
+    "price_qualifier": "documented_invoice_price",
+    "eligible_for_gameplay": true
+  },
+  {
+    "price_id": "mkg-1897-two-warriors",
+    "object_name": "Relief plaque depicting two warriors",
+    "price_category": "plaque",
+    "year": "1897",
+    "amount": 750,
+    "currency": "DEM_HISTORICAL_MARK",
+    "price_display": "750 marks",
+    "price_qualifier": "documented_invoice_price",
+    "eligible_for_gameplay": true,
+    "specific_object_id": "historical:mkg-1899.75"
+  },
+  {
+    "price_id": "mkg-1897-head-nov",
+    "object_name": "Commemorative head of a king",
+    "price_category": "metal_commemorative_head",
+    "year": "1897",
+    "amount": 300,
+    "currency": "DEM_HISTORICAL_MARK",
+    "price_display": "300 marks",
+    "price_qualifier": "documented_invoice_price",
+    "eligible_for_gameplay": true
   }
 ]

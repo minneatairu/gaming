@@ -3,6 +3,7 @@ import Starfield from '@/components/Starfield';
 import SceneCrescentMoon from '@/components/venus-scene/SceneCrescentMoon';
 import SceneCanvas from "@/components/venus-scene/SceneCanvas";
 import EpisodeHud from "./EpisodeHud";
+import VenusFund from "./VenusFund";
 
 export default function EpisodeExperience() {
   return (
@@ -50,9 +51,10 @@ export default function EpisodeExperience() {
             <div id="map-cupid-tracker" className="episode-map-tracker episode-map-tracker--hq" />
           </div>
         </aside>
+        <VenusFund saved={0} />
       </div>
    
-      <Script src="/episode-one.js?v=bbl-player-gold" type="module" strategy="afterInteractive" />
+      <Script src="/episode-one.js?v=bbl-horizon" type="module" strategy="afterInteractive" />
     </main>
   );
 }

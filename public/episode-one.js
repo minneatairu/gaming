@@ -188,7 +188,7 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
         scene.add(rotatingWorld);
         scene.background = null; // Let the shared Starfield show through the WebGL canvas.
         // Exponential falloff carries the horizon's black atmosphere into the foreground.
-        scene.fog = new THREE.Fog(0x000000, 10, 75);
+        scene.fog = new THREE.Fog(0x000000, 32, 112);
 
         // Camera Setup
         const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 1000);
