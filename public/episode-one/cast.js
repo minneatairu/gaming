@@ -35,3 +35,23 @@ export function adaptDialogueToCast(exchange, availableIds) {
     }),
   };
 }
+
+export function createCupidFinishes(THREE, color) {
+  return {
+    body: new THREE.MeshStandardMaterial({ color, roughness: 0.7 }),
+    ear: new THREE.MeshStandardMaterial({ name: 'Gold', color: 0xffd700, metalness: 0.85, roughness: 0.25 }),
+  };
+}
+
+export function finishCupidMesh(node, finishes) {
+  // GLTFLoader may split a named mesh into a group of material primitives.
+  for (let part = node; part; part = part.parent) {
+    for (const name of [part.name, part.geometry?.name]) {
+      const label = /^(body|ear)(?:[._-]?\d+)*$/i.exec(name?.trim());
+      if (!label) continue;
+      const finish = finishes[label[1].toLowerCase()];
+      node.material = Array.isArray(node.material) ? node.material.map(() => finish) : finish;
+      return;
+    }
+  }
+}

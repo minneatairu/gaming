@@ -53,20 +53,25 @@ test('the cast is emerald one quarter of the time and otherwise orange', () => {
   assert.equal(api.chooseCupidColor(() => 0.25), 0xff7700);
 });
 
-test('emerald Cupids keep gold material slots and tint only the body', () => {
+test('only the body changes color and earrings remain gold in both casts', () => {
+  const { createCupidFinishes, finishCupidMesh } = vm.runInNewContext(source + '\n({ createCupidFinishes, finishCupidMesh })');
+  const THREE = { MeshStandardMaterial: class { constructor(options) { Object.assign(this, options); } } };
+  for (const color of [0xff7700, 0x00a86b]) {
+    const finishes = createCupidFinishes(THREE, color);
+    const body = { name: 'body' };
+    const ear = { name: 'ear', material: [{}, {}] };
+    const split = { name: 'primitive', parent: { name: 'Ear.001' } };
+    const other = { name: 'wings', material: 'original' };
+    for (const mesh of [body, ear, split, other]) finishCupidMesh(mesh, finishes);
+    assert.equal(body.material.color, color);
+    assert.equal(ear.material[0].color, 0xffd700);
+    assert.equal(ear.material[1], split.material);
+    assert.equal(other.material, 'original');
+  }
+});
+
+test('emerald Cupid map marker matches the body', () => {
   const runtime = fs.readFileSync('public/episode-one.js', 'utf8');
-  const start = runtime.indexOf('const tintMaterial =');
-  const end = runtime.indexOf('if (Array.isArray(node.material))', start);
-  const gold = { name: 'Gold.001' };
-  const metal = { metalness: 1, color: { r: 1, g: .7, b: .2 } };
-  const body = { clone: () => ({ color: { setHex(value) { this.value = value; } } }) };
-  const node = { material: [gold, metal, body] };
-  const result = vm.runInNewContext(source + runtime.slice(start, end) + 'node.material.map(tintMaterial)', {
-    node, cupidColor: 0x00a86b, applyRimGlow() {},
-  });
-  assert.equal(result[0], gold);
-  assert.equal(result[1], metal);
-  assert.equal(result[2].color.value, 0x00a86b);
   const marker = { style: {} };
   vm.runInNewContext(runtime.slice(runtime.indexOf("marker.className = 'episode-map-dot'"), runtime.indexOf('marker.hidden = true;', runtime.indexOf("marker.className = 'episode-map-dot'"))), { marker, cupidColor: 0x00a86b });
   assert.equal(marker.style.color, '#00a86b');

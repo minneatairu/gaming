@@ -3,7 +3,7 @@ import { addCupidLighting, applySceneToneMapping, createCheckerboardMaterial, DE
 import { createIdiaShadowFollow } from '/episode-one/idia-shadow-follow.js?v=20261018';
 import { laughWaveSettings } from '/episode-one/laugh-wave.js?v=20261009';
 import { createSymbolReactions } from '/episode-one/symbol-reactions.js?v=escort-dialogue-filter';
-import { isCupidGold, chooseCupidColor, chooseOrangeCupidCount, adaptDialogueToCast } from '/episode-one/cast.js?v=cast-gold';
+import { createCupidFinishes, finishCupidMesh, chooseCupidColor, chooseOrangeCupidCount, adaptDialogueToCast } from '/episode-one/cast.js?v=cast-ear';
 import { loadRecommendationFeed, markDialogueListingHeard, addToVenusCart, announceVenusCartItemAdded } from '/episode-one/data-sources.js?v=shared-dialogue-history-20261005';
 import { createDialogueSelector } from '/episode-one/dialogue-templates.js?v=bbl-regions';
 import { formatCartStarburstPrice } from '/episode-one/formatters.js?v=native-price-threshold-20261006';
@@ -2434,7 +2434,7 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
         dracoLoader.setDecoderPath('https://unpkg.com/three@0.158.0/examples/jsm/libs/draco/');
         loader.setDRACOLoader(dracoLoader);
 
-        const orangeCupidUrl = 'https://pub-36e8ee32ae6c4abcbbbdc04c56be492c.r2.dev/orangewithrest.glb';
+        const orangeCupidUrl = 'https://pub-36e8ee32ae6c4abcbbbdc04c56be492c.r2.dev/cupidwithearingsssss.glb';
         const wakaUrl = 'https://pub-36e8ee32ae6c4abcbbbdc04c56be492c.r2.dev/waka.glb';
         function createMetalEnvMap(colors = ['#332200', '#ffcc55', '#664400', '#110a00']) {
             const canvas = document.createElement('canvas');
@@ -2994,6 +2994,8 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
 
         function createCupidCast(sourceGltf) {
             const castAssignments = CUPID_ASSIGNMENTS.slice(0, fullOrangeCupidCount);
+            const finishes = createCupidFinishes(THREE, cupidColor);
+            applyRimGlow(finishes.body, cupidColor);
             numGuards = castAssignments.length;
             for (let i = 0; i < numGuards; i++) {
                 const cupidAssignment = castAssignments[i];
@@ -3002,6 +3004,7 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
                 clone.traverse((node) => {
                     node.layers.enable(1);
                     if (node.isMesh) {
+                        finishCupidMesh(node, finishes);
                         node.castShadow = true;
                         node.receiveShadow = true;
                     }
@@ -3018,25 +3021,6 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
 
                 box.setFromObject(clone);
                 clone.position.y = -box.min.y;
-
-                clone.traverse((node) => {
-                    if (node.isMesh && node.material) {
-                        const tintMaterial = (mat) => {
-                            if (cupidColor === 0x00a86b && isCupidGold(node, mat)) return mat;
-                            const newMat = mat.clone();
-                            newMat.color.setHex(cupidColor);
-                            newMat.metalness = 0.0;
-                            newMat.roughness = 0.7;
-                            applyRimGlow(newMat, cupidColor);
-                            return newMat;
-                        };
-                        if (Array.isArray(node.material)) {
-                            node.material = node.material.map(tintMaterial);
-                        } else {
-                            node.material = tintMaterial(node.material);
-                        }
-                    }
-                });
 
                 rotatingWorld.add(clone);
 

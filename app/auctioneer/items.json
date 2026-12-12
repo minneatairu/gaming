@@ -1,0 +1,461 @@
+[
+  {
+    "price_id": "sot-1987-183",
+    "object_name": "Altar group with king and two figures",
+    "price_category": "altar_tableau",
+    "year": "1987",
+    "amount": 3500,
+    "currency": "EUR",
+    "price_display": "€3,500"
+  },
+  {
+    "price_id": "sot-2002-20",
+    "object_name": "Altar ring with figures",
+    "price_category": "altar_to_hand",
+    "year": "2002",
+    "amount": 26900,
+    "currency": "EUR",
+    "price_display": "€26,900"
+  },
+  {
+    "price_id": "sot-1989-99a",
+    "object_name": "Bell with human face",
+    "price_category": "bell",
+    "year": "1989",
+    "amount": 252700,
+    "currency": "EUR",
+    "price_display": "€252,700"
+  },
+  {
+    "price_id": "sot-2004-112",
+    "object_name": "Bell with human head",
+    "price_category": "bell",
+    "year": "2004",
+    "amount": 12000,
+    "currency": "EUR",
+    "price_display": "€12,000"
+  },
+  {
+    "price_id": "lem-2015-21",
+    "object_name": "Benin bronze bell",
+    "price_category": "bell",
+    "year": "2015",
+    "amount": 2294,
+    "currency": "EUR",
+    "price_display": "€2,294"
+  },
+  {
+    "price_id": "sot-1986-76",
+    "object_name": "Hip mask",
+    "price_category": "hip_ornament",
+    "year": "1986",
+    "amount": 1000,
+    "currency": "EUR",
+    "price_display": "€1,000"
+  },
+  {
+    "price_id": "chr-1988-83",
+    "object_name": "Leopard hip mask",
+    "price_category": "hip_ornament",
+    "year": "1988",
+    "amount": 32200,
+    "currency": "EUR",
+    "price_display": "€32,200"
+  },
+  {
+    "price_id": "sot-1991-126",
+    "object_name": "Crocodile mask",
+    "price_category": "hip_ornament",
+    "year": "1991",
+    "amount": 3600,
+    "currency": "EUR",
+    "price_display": "€3,600"
+  },
+  {
+    "price_id": "sot-1999-190",
+    "object_name": "Ram-head hip mask",
+    "price_category": "hip_ornament",
+    "year": "1999",
+    "amount": 22900,
+    "currency": "EUR",
+    "price_display": "€22,900"
+  },
+  {
+    "price_id": "sot-1999-88",
+    "object_name": "Hip mask with Benin head",
+    "price_category": "hip_ornament",
+    "year": "1999",
+    "amount": 3100,
+    "currency": "EUR",
+    "price_display": "€3,100"
+  },
+  {
+    "price_id": "sot-2002-51",
+    "object_name": "Leopard hip mask",
+    "price_category": "hip_ornament",
+    "year": "2002",
+    "amount": 25000,
+    "currency": "EUR",
+    "price_display": "€25,000"
+  },
+  {
+    "price_id": "sot-1990-90",
+    "object_name": "Idiophone",
+    "price_category": "idiophone",
+    "year": "1990",
+    "amount": 5200,
+    "currency": "EUR",
+    "price_display": "€5,200"
+  },
+  {
+    "price_id": "sot-1994-92",
+    "object_name": "Idiophone",
+    "price_category": "idiophone",
+    "year": "1994",
+    "amount": 900,
+    "currency": "EUR",
+    "price_display": "€900"
+  },
+  {
+    "price_id": "sot-1999-91",
+    "object_name": "Idiophone",
+    "price_category": "idiophone",
+    "year": "1999",
+    "amount": 10600,
+    "currency": "EUR",
+    "price_display": "€10,600"
+  },
+  {
+    "price_id": "aa-2026-12",
+    "object_name": "Royal ivory bracelet",
+    "price_category": "ivory_bracelet",
+    "year": "2026",
+    "amount": 20640,
+    "currency": "EUR",
+    "price_display": "€20,640"
+  },
+  {
+    "price_id": "zm-2014-266",
+    "object_name": "Kneeling ivory attendant of queen mother",
+    "price_category": "ivory_figure",
+    "year": "2014",
+    "amount": 4000,
+    "currency": "EUR",
+    "price_display": "€4,000"
+  },
+  {
+    "price_id": "sot-1989-104",
+    "object_name": "Small leopard",
+    "price_category": "leopard",
+    "year": "1989",
+    "amount": 3600,
+    "currency": "EUR",
+    "price_display": "€3,600"
+  },
+  {
+    "price_id": "sot-1996-123",
+    "object_name": "Leopard head",
+    "price_category": "leopard",
+    "year": "1996",
+    "amount": 170800,
+    "currency": "EUR",
+    "price_display": "€170,800"
+  },
+  {
+    "price_id": "brunk-2017-843",
+    "object_name": "Standing leopard",
+    "price_category": "leopard",
+    "year": "2017",
+    "amount": 850,
+    "currency": "USD",
+    "price_display": "$850"
+  },
+  {
+    "price_id": "chr-1992-60",
+    "object_name": "Bronze bracelet with snake",
+    "price_category": "metal_bracelet",
+    "year": "1992",
+    "amount": 27800,
+    "currency": "EUR",
+    "price_display": "€27,800"
+  },
+  {
+    "price_id": "sot-1981-131",
+    "object_name": "Head with coral neck ornament",
+    "price_category": "metal_commemorative_head",
+    "year": "1981",
+    "amount": 431200,
+    "currency": "EUR",
+    "price_display": "€431,200"
+  },
+  {
+    "price_id": "sot-1989-95",
+    "object_name": "Udo bronze head",
+    "price_category": "metal_commemorative_head",
+    "year": "1989",
+    "amount": 162500,
+    "currency": "EUR",
+    "price_display": "€162,500"
+  },
+  {
+    "price_id": "chr-2003-62",
+    "object_name": "Head with high coral collar",
+    "price_category": "metal_commemorative_head",
+    "year": "2003",
+    "amount": 72200,
+    "currency": "EUR",
+    "price_display": "€72,200"
+  },
+  {
+    "price_id": "sot-2004-109",
+    "object_name": "Head with lateral wings",
+    "price_category": "metal_commemorative_head",
+    "year": "2004",
+    "amount": 456000,
+    "currency": "EUR",
+    "price_display": "€456,000"
+  },
+  {
+    "price_id": "sot-1991-114",
+    "object_name": "Equestrian figure",
+    "price_category": "metal_figure",
+    "year": "1991",
+    "amount": 738800,
+    "currency": "EUR",
+    "price_display": "€738,800"
+  },
+  {
+    "price_id": "chr-1996-101",
+    "object_name": "Figure of an Oba",
+    "price_category": "metal_figure",
+    "year": "1996",
+    "amount": 4100,
+    "currency": "EUR",
+    "price_display": "€4,100"
+  },
+  {
+    "price_id": "sot-1997-58",
+    "object_name": "Figure of a queen",
+    "price_category": "metal_figure",
+    "year": "1997",
+    "amount": 80000,
+    "currency": "EUR",
+    "price_display": "€80,000"
+  },
+  {
+    "price_id": "sot-1999-188",
+    "object_name": "Standing warrior",
+    "price_category": "metal_figure",
+    "year": "1999",
+    "amount": 12000,
+    "currency": "EUR",
+    "price_display": "€12,000"
+  },
+  {
+    "price_id": "chr-2003-63",
+    "object_name": "Figure of an Oba",
+    "price_category": "metal_figure",
+    "year": "2003",
+    "amount": 199700,
+    "currency": "EUR",
+    "price_display": "€199,700"
+  },
+  {
+    "price_id": "zm-2022-48",
+    "object_name": "Queen mother’s altar attendant",
+    "price_category": "metal_figure",
+    "year": "2022",
+    "amount": 3000,
+    "currency": "EUR",
+    "price_display": "€3,000"
+  },
+  {
+    "price_id": "sot-1981-136",
+    "object_name": "Plaque with single warrior",
+    "price_category": "plaque",
+    "year": "1981",
+    "amount": 76700,
+    "currency": "EUR",
+    "price_display": "€76,700"
+  },
+  {
+    "price_id": "sot-1986-50",
+    "object_name": "Warrior plaque with five figures",
+    "price_category": "plaque",
+    "year": "1986",
+    "amount": 318500,
+    "currency": "EUR",
+    "price_display": "€318,500"
+  },
+  {
+    "price_id": "sot-1989-99",
+    "object_name": "Portuguese figure with crossbow",
+    "price_category": "plaque",
+    "year": "1989",
+    "amount": 270800,
+    "currency": "EUR",
+    "price_display": "€270,800"
+  },
+  {
+    "price_id": "chr-1991-185",
+    "object_name": "Plaque with two warriors",
+    "price_category": "plaque",
+    "year": "1991",
+    "amount": 310900,
+    "currency": "EUR",
+    "price_display": "€310,900"
+  },
+  {
+    "price_id": "chr-1993-73",
+    "object_name": "Warrior with sword",
+    "price_category": "plaque",
+    "year": "1993",
+    "amount": 47100,
+    "currency": "EUR",
+    "price_display": "€47,100"
+  },
+  {
+    "price_id": "chr-1994-168",
+    "object_name": "Warrior with shield, crocodiles and fish",
+    "price_category": "plaque",
+    "year": "1994",
+    "amount": 87300,
+    "currency": "EUR",
+    "price_display": "€87,300"
+  },
+  {
+    "price_id": "chr-1994-169",
+    "object_name": "Warriors with ceremonial swords",
+    "price_category": "plaque",
+    "year": "1994",
+    "amount": 139700,
+    "currency": "EUR",
+    "price_display": "€139,700"
+  },
+  {
+    "price_id": "chr-1995-78",
+    "object_name": "Plaque with two warriors",
+    "price_category": "plaque",
+    "year": "1995",
+    "amount": 63900,
+    "currency": "EUR",
+    "price_display": "€63,900"
+  },
+  {
+    "price_id": "sot-1997-66",
+    "object_name": "Plaque with ibis",
+    "price_category": "plaque",
+    "year": "1997",
+    "amount": 20300,
+    "currency": "EUR",
+    "price_display": "€20,300"
+  },
+  {
+    "price_id": "sot-2000-78",
+    "object_name": "Small plaque with snake",
+    "price_category": "plaque",
+    "year": "2000",
+    "amount": 48100,
+    "currency": "EUR",
+    "price_display": "€48,100"
+  },
+  {
+    "price_id": "chr-2002-159",
+    "object_name": "Small warrior plaque",
+    "price_category": "plaque",
+    "year": "2002",
+    "amount": 33500,
+    "currency": "EUR",
+    "price_display": "€33,500"
+  },
+  {
+    "price_id": "sot-2004-46",
+    "object_name": "Small plaque with crocodile",
+    "price_category": "plaque",
+    "year": "2004",
+    "amount": 276800,
+    "currency": "EUR",
+    "price_display": "€276,800"
+  },
+  {
+    "price_id": "sot-2004-65",
+    "object_name": "Plaque fragment",
+    "price_category": "plaque_fragment",
+    "year": "2004",
+    "amount": 6000,
+    "currency": "EUR",
+    "price_display": "€6,000"
+  },
+  {
+    "price_id": "sot-2004-66",
+    "object_name": "Plaque fragment",
+    "price_category": "plaque_fragment",
+    "year": "2004",
+    "amount": 6000,
+    "currency": "EUR",
+    "price_display": "€6,000"
+  },
+  {
+    "price_id": "chr-1990-263",
+    "object_name": "Queen’s head with coral necklaces",
+    "price_category": "queen_mother_head",
+    "year": "1990",
+    "amount": 18600,
+    "currency": "EUR",
+    "price_display": "€18,600"
+  },
+  {
+    "price_id": "sot-2003-26",
+    "object_name": "Queen’s head",
+    "price_category": "queen_mother_head",
+    "year": "2003",
+    "amount": 11500,
+    "currency": "EUR",
+    "price_display": "€11,500"
+  },
+  {
+    "price_id": "ha-2007-48100",
+    "object_name": "Wooden ukhurhe",
+    "price_category": "rattle_staff",
+    "year": "2007",
+    "amount": 2390,
+    "currency": "USD",
+    "price_display": "$2,390"
+  },
+  {
+    "price_id": "sot-1991-117",
+    "object_name": "Rooster",
+    "price_category": "rooster",
+    "year": "1991",
+    "amount": 78700,
+    "currency": "EUR",
+    "price_display": "€78,700"
+  },
+  {
+    "price_id": "chr-1995-80",
+    "object_name": "Rooster",
+    "price_category": "rooster",
+    "year": "1995",
+    "amount": 2800,
+    "currency": "EUR",
+    "price_display": "€2,800"
+  },
+  {
+    "price_id": "chr-1984-89",
+    "object_name": "Terracotta head",
+    "price_category": "terracotta_head",
+    "year": "1984",
+    "amount": 4200,
+    "currency": "EUR",
+    "price_display": "€4,200"
+  },
+  {
+    "price_id": "chr-1993-80",
+    "object_name": "Benin terracotta head",
+    "price_category": "terracotta_head",
+    "year": "1993",
+    "amount": 15900,
+    "currency": "EUR",
+    "price_display": "€15,900"
+  }
+]

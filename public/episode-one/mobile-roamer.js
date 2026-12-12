@@ -1,3 +1,4 @@
+import { chooseCupidColor, createCupidFinishes, finishCupidMesh } from '/episode-one/cast.js?v=cast-ear';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
@@ -10,7 +11,7 @@ const GROUND_SIZE = 240 * SCENE_SCALE;
 const FRAME_INTERVAL = 1000 / 30;
 const WALK_SPEED_SCALE = 0.7;
 const MAX_RENDER_PIXELS = 240_000;
-const MODEL_URL = 'https://pub-36e8ee32ae6c4abcbbbdc04c56be492c.r2.dev/orangewithrest.glb';
+const MODEL_URL = 'https://pub-36e8ee32ae6c4abcbbbdc04c56be492c.r2.dev/cupidwithearingsssss.glb';
 const FALLBACK_MODEL_URL = 'https://pub-36e8ee32ae6c4abcbbbdc04c56be492c.r2.dev/waka.glb';
 
 export function mountMobileCupid(canvas, onReady, onError) {
@@ -43,12 +44,7 @@ export function mountMobileCupid(canvas, onReady, onError) {
         .setDecoderPath('https://unpkg.com/three@0.158.0/examples/jsm/libs/draco/')
         .setWorkerLimit(1);
     const loader = new GLTFLoader().setDRACOLoader(draco);
-    const orange = new THREE.MeshStandardMaterial({ color: 0xff7700, roughness: 0.7 });
-    // Every surface uses the same orange finish, so the loader can skip the source textures.
-    loader.register(() => ({
-        name: 'MobileCupidMaterial',
-        loadMaterial: () => Promise.resolve(orange),
-    }));
+    const finishes = createCupidFinishes(THREE, chooseCupidColor());
     let model, mixer, frame, walkAction, sitIdleAction;
     let inactivity = 0;
     let resting = false;
@@ -114,7 +110,7 @@ export function mountMobileCupid(canvas, onReady, onError) {
 
     function disposeOriginalMaterials(materials) {
         for (const material of Array.isArray(materials) ? materials : [materials]) {
-            if (material && material !== orange) material.dispose();
+            if (material && material !== finishes.body && material !== finishes.ear) material.dispose();
         }
     }
 
@@ -140,8 +136,7 @@ export function mountMobileCupid(canvas, onReady, onError) {
         visual.position.sub(new THREE.Vector3(center.x, box.min.y, center.z));
         visual.traverse(node => {
             if (!node.isMesh) return;
-            disposeOriginalMaterials(node.material);
-            node.material = orange;
+            finishCupidMesh(node, finishes);
             node.layers.enable(1);
         });
 
@@ -170,7 +165,8 @@ export function mountMobileCupid(canvas, onReady, onError) {
         document.removeEventListener('visibilitychange', resetFrameClock);
         mixer?.stopAllAction();
         if (model) disposeModel(model);
-        orange.dispose();
+        finishes.body.dispose();
+        finishes.ear.dispose();
         floorGeometry.dispose();
         floorMaterial.map.dispose();
         floorMaterial.dispose();

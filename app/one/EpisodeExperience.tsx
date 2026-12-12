@@ -67,7 +67,7 @@ export default function EpisodeExperience() {
         </aside>
       </div>
    
-      <Script src="/episode-one.js?v=bbl-cog" type="module" strategy="afterInteractive" />
+      <Script src="/episode-one.js?v=bbl-ear" type="module" strategy="afterInteractive" />
     </main>
   );
 }
