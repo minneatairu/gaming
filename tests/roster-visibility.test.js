@@ -1,0 +1,34 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+const source = fs.readFileSync('public/episode-one.js', 'utf8');
+test('roster retains missing members, tracks returns, and permits cards for offscreen cast members', () => {
+ const rosterItems = Array.from({length:4},()=>({dataset:{},attributes:{},setAttribute(key,value){this.attributes[key]=value}}));
+ const guards=[{model:{visible:true}},{model:{visible:false}},{model:{visible:true}}];
+ const start=source.indexOf('        function updateCupidRoster()');
+ const end=source.indexOf('        const WALK_SPEED', start);
+ const update=vm.runInNewContext(source.slice(start,end)+'\nupdateCupidRoster',{rosterItems,guardsById:guards,ROMAN_NUMERALS:['I','II','III','IV']});
+ update();assert.equal(rosterItems.length,4);
+ assert.equal(rosterItems[0].dataset.visible,'true');
+ assert.equal(rosterItems[1].dataset.visible,'false');assert.equal(rosterItems[1].disabled,false);
+ assert.equal(rosterItems[3].dataset.presence,'absent');assert.equal(rosterItems[3].disabled,true);
+ guards[1].model.visible=true;guards[0].model.visible=false;update();
+ assert.equal(rosterItems[1].dataset.visible,'true');assert.equal(rosterItems[0].dataset.visible,'false');
+ assert.match(rosterItems[1].attributes['aria-label'],/visible in this scene/);
+ delete guards[0];
+ update();
+ assert.equal(rosterItems[0].dataset.presence, 'absent');
+ assert.equal(rosterItems[1].dataset.presence, 'visible');
+});
+test('anxious hops stay small and refuse hidden or departing characters', () => {
+ const start=source.indexOf('            triggerAnxiousHop()');
+ const end=source.indexOf('            triggerExcitedSpin',start);
+ const api=vm.runInNewContext('({'+source.slice(start,end)+'})');
+ const guard={isMother:true,hasLanded:true,model:{visible:true},handoffMotion:false,state:'walking',excitementJumpDuration:0};
+ api.triggerAnxiousHop.call(guard);
+ assert.ok(guard.excitementJumpHeight>=1.3&&guard.excitementJumpHeight<=2.3);
+ assert.ok(guard.excitementJumpDuration>=.5&&guard.excitementJumpDuration<=.65);
+ guard.excitementJumpDuration=0;guard.model.visible=false;api.triggerAnxiousHop.call(guard);assert.equal(guard.excitementJumpDuration,0);
+ guard.model.visible=true;guard.handoffMotion=true;api.triggerAnxiousHop.call(guard);assert.equal(guard.excitementJumpDuration,0);
+});
