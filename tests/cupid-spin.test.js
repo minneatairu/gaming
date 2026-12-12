@@ -27,7 +27,7 @@ test('Cupid spins finish on whole turns and retain their final orientation', () 
   const updateEnd = source.indexOf('                if (this.model &&', updateStart);
   for (const random of [0.1, 0.9]) {
     const guard = { isMother: false, id: 1, hasLanded: true, model: { rotation: { y: 0.4 } }, excitementSpinDuration: 0, state: 'walking' };
-    const context = { guard, smoothCupidSpinProgress, renderWeeeeTrail() {}, narrateExcitedAction() {}, Math: Object.assign(Object.create(Math), { random: () => random }) };
+    const context = { guard, smoothCupidSpinProgress, renderDialogueStarburst() {}, narrateExcitedAction() {}, Math: Object.assign(Object.create(Math), { random: () => random }) };
     vm.createContext(context);
     vm.runInContext(`guard.spin = ({ ${source.slice(triggerStart, triggerEnd)} }).triggerExcitedSpin; guard.tick = function(delta) { ${source.slice(updateStart, updateEnd)} };`, context);
     guard.spin(3);

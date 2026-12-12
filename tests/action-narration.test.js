@@ -21,7 +21,7 @@ test('action temporarily replaces ordinary narration then restores only its rema
  assert.deepEqual(h.rendered.at(-1),['Love at first sight','CUPID-II adds an object',2800,null]);
 });
 test('scene messages suppress actions, and late actions are skipped rather than queued',()=>{
- for(const title of ['Awaiting Venus','Venus is late','Paparazzi','Idia','Outside the Museum','Mask of Iyoba Idia']){
+ for(const title of ['Awaiting Venus','Venus is late','Idia','Outside the Museum','Mask of Iyoba Idia']){
   const h=harness();h.controller.show(title,'Scene transition',120000);
   assert.equal(h.controller.showAction('spin','Excitedly','CUPID-III spins!',3000),false);
   assert.equal(h.rendered.length,1);assert.equal(h.timers.length,0);
@@ -36,7 +36,7 @@ test('repeated actions extend one message and new narration or navigation cancel
  const stale=h.timers.at(-1);
  h.controller.showAction('cart-laugh','Feeding Venus’ Desire','LMAO!',5000);
  assert.equal(h.rendered.at(-1)[1],'Looool!');assert.equal(stale.cancelled,true);
- h.controller.show('Paparazzi','CUPIDs snap Idia',5000);
+ h.controller.show('Museum','Idia arrives',5000);
  const count=h.rendered.length;h.timers.forEach(timer=>timer.callback());assert.equal(h.rendered.length,count);
  h.controller.reset();h.timers.forEach(timer=>timer.callback());assert.equal(h.rendered.length,count);
 });

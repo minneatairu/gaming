@@ -32,14 +32,14 @@ test('bubbles last three to five seconds and allow more reading time for longer 
   assert.equal(context.dialogueLineDuration(Array(40).fill('word').join(' ')), 5000);
 });
 
-test('Idia and her escort stay quiet after crossing and leave a gap before the reply', () => {
+test('Idia and her escort leave a gap before the reply', () => {
   const replies = [];
   const listing = { id: '1', title: 'Queen Idia pendant' };
   const escort = { model: { visible: true }, hasLanded: true, speak: (...args) => replies.push(args) };
   const exchange = { escort, stage: 'next', nextAt: 0, listings: [listing] };
   const bubble = { classList: { remove() {}, toggle(name, visible) { bubble.visible = visible; } } };
   const context = {
-    sceneTime: 12.99, idiaCrossingDialogueResumeAt: 13, idiaListingResumeAt: 0,
+    sceneTime: 13, idiaListingResumeAt: 0,
     idiaPlayer: { visibleModel: {} }, idiaEscortCupid: escort, idiaConversation: exchange,
     isPaused: false, document: { hidden: false }, isInfoModalOpen: () => false,
     isLaughterEffectsTakeoverActive: () => false, idiaListingBubble: bubble,
@@ -49,9 +49,6 @@ test('Idia and her escort stay quiet after crossing and leave a gap before the r
   };
   const start = source.indexOf('        function updateIdiaConversation(');
   vm.runInNewContext(source.slice(start, source.indexOf('        async function rateIdiaListing(', start)), context);
-  context.updateIdiaConversation();
-  assert.equal(exchange.stage, 'next');
-  context.sceneTime = 13;
   context.updateIdiaConversation();
   assert.equal(bubble.textContent, listing.title);
   assert.equal(bubble.visible, true);

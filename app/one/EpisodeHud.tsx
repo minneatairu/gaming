@@ -9,13 +9,10 @@ export default function EpisodeHud() {
   return (
     <>
       <div id="vignette" aria-hidden="true" />
-      <div id="idia-paparazzi-flash" aria-hidden="true" />
 
       <SceneLoading />
 
-      <div id="comic-text" aria-live="polite">
-        Grrrrrrrrr!
-      </div>
+      <div id="comic-text" aria-live="polite" />
 
       <CartKaching />
 
@@ -64,7 +61,7 @@ export default function EpisodeHud() {
             Ratings are based on Venus&apos; daily approvals of Wishlist items submitted by each CUPID
           </p>
           <dl id="idia-id-stats" className="cupid-id-stats" hidden>
-            <div><dt>Location</dt><dd>The British Museum</dd></div>
+            <div><dt>Location</dt><dd>The HQ</dd></div>
             <div><dt>Focus</dt><dd>Iyoba Idia</dd></div>
             <div><dt>Total Identified</dt><dd id="idia-id-find-count">—</dd></div>
           </dl>

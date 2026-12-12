@@ -2,77 +2,10 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
-const source = fs.readFileSync('public/episode-one/idia-sequence.js', 'utf8');
-test('CUPIDs keep searching while Idia(Q) loads and retries without a random fit', () => {
-  const messages = [];
-
-  const context = vm.createContext({ requested: false, character: null, loading: true, phase: 'waiting',
-    Math: { random: () => assert.fail('unexpected outfit draw') },
-    console: { error() {} }, narrate: (...args) => messages.push(args),
-    preload() { context.loading = true; }, enter() { throw new Error('Not loaded'); } });
-  const start = source.indexOf('  function fail(error)');
-  const end = source.indexOf('  function enter()', start);
-  vm.runInContext(source.slice(start, end), context);
-  const activeStart = source.indexOf('    get active()');
-  const activeEnd = source.indexOf('    get phase()', activeStart);
-  const sequence = vm.runInContext('({' + source.slice(activeStart, activeEnd) + '})', context);
-  context.begin();
-  assert.equal(context.phase, 'loading');
-  assert.equal(sequence.active, false);
-  assert.equal(messages[0][1], `Finding Idia(Q)…`);
-  context.fail(new Error('Network failed'));
-  assert.equal(context.loading, false);
-  // Selecting the scene again resets the current scene before calling begin.
-  context.requested = false;
-  context.begin();
-  assert.equal(context.phase, 'loading');
-  assert.equal(context.loading, true);
-  assert.equal(messages.at(-1)[1], `Finding Idia(Q)…`);
-  context.phase = 'preparing';
-  assert.equal(sequence.active, true);
-});
-
-test('repeated Museum clicks show the relevant notice without restarting the entrance', () => {
-  const episode = fs.readFileSync('public/episode-one.js', 'utf8');
-  const start = episode.indexOf("        sceneMapButtons.forEach(button => {\n            button.addEventListener('click'");
-  const end = episode.indexOf("        document.addEventListener('keydown'", start);
-  let click;
-  let expireNotice;
-  const navigations = [];
-  const context = vm.createContext({
-    sceneMapButtons: [{ dataset: { episodeScene: 'idia' }, addEventListener(type, handler) { click = handler; } }],
-    syncScenePause() {},
-    idiaSequence: { phase: 'loading', displayName: 'Idia(Q)' },
-    museumOpeningNotice: { hidden: true },
-    setIdiaLabel(node, text) { node.textContent = text; },
-    clearTimeout() { expireNotice = undefined; },
-    setTimeout(handler, delay) {
-      assert.equal(delay, 3000);
-      expireNotice = handler;
-      return 1;
-    },
-    closeRosterList() {},
-    navigateEpisodeScene(destination) { navigations.push(destination); },
-    updateSceneMap() {},
-  });
-  const messageStart = episode.indexOf('        let museumWaitTimer;');
-  const messageEnd = episode.indexOf('        function updateSceneMap()', messageStart);
-  vm.runInContext(episode.slice(messageStart, messageEnd) + episode.slice(start, end), context);
-  click();
-  assert.equal(context.museumOpeningNotice.hidden, false);
-  assert.equal(context.museumOpeningNotice.textContent, 'Please Wait. The Museum is about to Open');
-  context.idiaSequence.phase = 'entering';
-  click();
-  assert.equal(context.museumOpeningNotice.textContent, 'Idia(Q) is arriving. Please wait.');
-  expireNotice();
-  assert.equal(context.museumOpeningNotice.hidden, true);
-  assert.deepEqual(navigations, []);
-});
-
 test('Idia escort uses real scores and confirms a cart addition only after it succeeds', async () => {
   const episode = fs.readFileSync('public/episode-one.js', 'utf8');
   const start = episode.indexOf('        async function rateIdiaListing');
-  const end = episode.indexOf('        const idiaRestBubble', start);
+  const end = episode.indexOf('        function transitionWalkerAnimation', start);
   const exchange = { listing: { id: 'v1|23|0' }, stage: 'rating' };
   const item = { id: 'WORLDWIDE:v1|23|0', marketplace: 'WORLDWIDE', priceUsdEquivalent: 1500 };
   const scores = { [item.id]: 40 };
@@ -109,30 +42,6 @@ test('Idia escort uses real scores and confirms a cart addition only after it su
     context.Math.random = () => rolls.shift();
     assert.equal(context.randomIdiaCupidFiller(), expected);
   }
-});
-
-test('map destinations become interactive once the CUPIDs land', () => {
-  const episode = fs.readFileSync('public/episode-one.js', 'utf8');
-  const start = episode.indexOf('        function museumWaitMessage');
-  const end = episode.indexOf("        sceneMapButtons.forEach(button => {\n            button.addEventListener('click'", start);
-  const mapButton = { disabled: true };
-  const context = vm.createContext({
-    episodeStartedAt: 0,
-    numGuards: 2,
-    guards: [{ hasLanded: true }, { hasLanded: false }],
-    sceneMapButtons: [mapButton],
-    museumOpeningNotice: { hidden: true },
-    idiaSequence: { phase: 'waiting' },
-    museumGrwm: { active: false },
-    currentMapDestination: 'wander',
-    museumWithoutIdia: false,
-  });
-  vm.runInContext(episode.slice(start, end), context);
-  context.updateSceneMap();
-  assert.equal(mapButton.disabled, true);
-  context.guards[1].hasLanded = true;
-  context.updateSceneMap();
-  assert.equal(mapButton.disabled, false);
 });
 
 test('Idia(B) skips listings already read and requests the next API page', async () => {
@@ -199,7 +108,7 @@ test('opening either Idia gallery leaves playback running and exposes the galler
   const opened = [];
   const context = vm.createContext({
     idiaGallery, idiaPlayerGallery, idiaIdCamera: null, activeCupidCardGuardId: null,
-    idiaSequence: { displayName: 'Idia(Q)' },
+    idiaName: () => context.variant,
     manuallyPaused: false, isPaused: false, pausePlayBtn: {},
     updateCupidFindGallery() {}, refreshBeninArchive() {},
     showCupidIdOverlay(photosOnly, name) { opened.push([photosOnly, name]); },
@@ -210,6 +119,7 @@ test('opening either Idia gallery leaves playback running and exposes the galler
     context,
   );
   for (const gallery of [idiaGallery, idiaPlayerGallery]) {
+    context.variant = gallery.description;
     context.openIdiaGallery(gallery);
     context.syncScenePause();
     assert.equal(context.viewingIdiaGallery, gallery);
@@ -217,225 +127,6 @@ test('opening either Idia gallery leaves playback running and exposes the galler
     assert.equal(context.pausePlayBtn.disabled, false);
   }
   assert.deepEqual(opened, [[true, 'Idia(Q)'], [true, 'Idia(B)']]);
-});
-
-test('Idia clicks open the DNA panel or gallery for the selected character', () => {
-  const episode = fs.readFileSync('public/episode-one.js', 'utf8');
-  const start = episode.indexOf('        function cupidAtPointer(event)');
-  const end = episode.indexOf('        const rosterToggleButton', start);
-  const enterStart = episode.indexOf('            onEnter: () => {', episode.indexOf('const idiaSequence = createIdiaSequence'));
-  const enterEnd = episode.indexOf('            onWorkout:', enterStart);
-  const listeners = {};
-  const openGalleries = [];
-  let paparazziCues = 0;
-  const idiaPlayerGallery = Symbol('Idia(B)');
-  const idiaGallery = Symbol('Idia(Q)');
-  const suffix = {};
-  const alternateCaption = {};
-  let randomCaption = 0;
-  const panel = {
-    ariaHidden: 'true',
-    dataset: {},
-    addEventListener(type, listener) { listeners[type] = listener; },
-  };
-  const press = { pointerId: 1, clientX: 50, clientY: 50 };
-  const createModel = () => {
-    const mesh = { isMesh: true };
-    return { traverseVisible: visit => visit(mesh), worldToLocal: center => center };
-  };
-  const context = vm.createContext({
-    idiaDnaOverlay: panel,
-    idiaPaparazziCue: null,
-    interruptIdiaPaparazziForDna() {},
-    queueIdiaPaparazzi: () => paparazziCues++,
-    hideMuseumWaitNotice() {},
-    episodeStartedAt: 0,
-    idiaGallery,
-    idiaPlayerGallery,
-    Math: { floor: Math.floor, random: () => randomCaption },
-    sessionFindsByGallery: new Map(),
-    THREE: {
-      Vector3: class {},
-      Box3: class {
-        setFromObject() { return this; }
-        getCenter(center) { return center; }
-      },
-    },
-    idiaPlayer: {
-      atHQ: false,
-      presenting: true,
-      entranceCameraActive: true,
-      visibleModel: createModel(),
-    },
-    idiaSequence: { active: false, displayName: 'Idia(Q)', visibleModel: createModel() },
-    sceneEntry: { dataset: { renderMode: 'full' }, getAttribute: () => 'false' },
-    isInfoModalOpen: () => false,
-    museumGrwm: { blocksCharacterSelection: false },
-    isLaughterEffectsTakeoverActive: () => false,
-    guards: [],
-    camera: { layers: { mask: 1 } },
-    cupidPointer: { set() {} },
-    cupidRaycaster: {
-      layers: {},
-      setFromCamera() {},
-      intersectObjects: meshes => meshes.map(object => ({ object })),
-    },
-    window: { addEventListener(type, listener) { listeners[type] = listener; } },
-    document: {
-      addEventListener(type, listener) { listeners[type] = listener; },
-      getElementById: () => alternateCaption,
-      querySelector: () => suffix,
-    },
-    sceneCanvas: {
-      addEventListener(type, listener) { listeners[type] = listener; },
-      getBoundingClientRect: () => ({ left: 0, top: 0, width: 100, height: 100 }),
-    },
-    movedFromCupidPress: () => false,
-    openIdiaGallery: gallery => openGalleries.push(gallery),
-    playSpeechBubbleSound() {},
-  });
-  vm.runInContext(episode.slice(start, end), context);
-  const clickIdia = () => {
-    context.cupidPress = { id: press.pointerId };
-    listeners.pointerup(press);
-  };
-  clickIdia();
-  assert.equal(panel.ariaHidden, 'true');
-  context.idiaPlayer.entranceCameraActive = false;
-  clickIdia();
-  assert.equal(panel.ariaHidden, 'false');
-  assert.equal(panel.dataset.subject, 'B');
-  assert.equal(suffix.textContent, '(B)');
-  assert.equal(alternateCaption.textContent, 'Leopard + Idia');
-  assert.deepEqual(openGalleries, []);
-  listeners.click({ target: {} });
-  assert.equal(panel.ariaHidden, 'true');
-  randomCaption = 0.5;
-  clickIdia();
-  assert.equal(alternateCaption.textContent, 'Ẹkpẹn + Idia');
-  listeners.click({ target: panel });
-  assert.equal(panel.ariaHidden, 'true');
-  clickIdia();
-  const escape = {
-    key: 'Escape',
-    preventDefault() { this.defaultPrevented = true; },
-    stopPropagation() { this.propagationStopped = true; },
-  };
-  listeners.keydown(escape);
-  assert.equal(panel.ariaHidden, 'true');
-  assert.equal(escape.propagationStopped, true);
-  clickIdia();
-  listeners['venus-scene-change']();
-  assert.equal(panel.ariaHidden, 'true');
-  context.idiaPlayer.presenting = false;
-  context.idiaPlayer.atHQ = true;
-  clickIdia();
-  assert.equal(panel.ariaHidden, 'true');
-  assert.deepEqual(openGalleries, [idiaPlayerGallery]);
-  context.idiaSequence.active = true;
-  randomCaption = 0.99;
-  context.idiaPlayer.visibleModel = null;
-  context.idiaPlayer.active = false;
-  const { onEnter } = vm.runInContext(`({${episode.slice(enterStart, enterEnd)}})`, context);
-  onEnter();
-  clickIdia();
-  assert.equal(paparazziCues, 1);
-  assert.equal(panel.ariaHidden, 'false');
-  assert.equal(panel.dataset.subject, 'Q');
-  assert.equal(suffix.textContent, '(Q)');
-  assert.equal(alternateCaption.textContent, 'Part leopard. Part Idia.');
-  listeners.click();
-  onEnter();
-  assert.equal(paparazziCues, 2);
-  context.sessionFindsByGallery.set(idiaGallery, [{ id: 'first-find' }]);
-  clickIdia();
-  assert.equal(panel.ariaHidden, 'true');
-  assert.deepEqual(openGalleries, [idiaPlayerGallery, idiaGallery]);
-});
-
-test('DNA centering pans without changing how far Idia is from the camera', () => {
-  const episode = fs.readFileSync('public/episode-one.js', 'utf8');
-  const start = episode.indexOf('        const idiaDnaCenter');
-  const end = episode.indexOf('        function openIdiaDnaPanel', start);
-  class Vector {
-    constructor(x = 0, y = 0, z = 0) { Object.assign(this, { x, y, z }); }
-    copy(vector) { return Object.assign(this, vector); }
-    add({ x, y, z }) { return this.copy(new Vector(this.x + x, this.y + y, this.z + z)); }
-    sub({ x, y, z }) { return this.add(new Vector(-x, -y, -z)); }
-    projectOnPlane({ x, y, z }) {
-      const depth = this.x * x + this.y * y + this.z * z;
-      return this.sub(new Vector(x * depth, y * depth, z * depth));
-    }
-  }
-  const position = new Vector(1, 2, 10);
-  const target = new Vector(1, 2, 0);
-  const center = new Vector(0, 0, 0);
-  const modelPosition = new Vector(4, 5, 7);
-  const context = vm.createContext({
-    THREE: { Vector3: Vector },
-    idiaDnaFocus: { center, model: { visible: true, localToWorld: point => point.add(modelPosition) } },
-    camera: { position, getWorldDirection: vector => vector.copy(new Vector(0, 0, -1)) },
-    controls: { target },
-  });
-  vm.runInContext(episode.slice(start, end), context);
-  context.centerIdiaDnaSubject();
-  assert.deepEqual(position, new Vector(4, 5, 10));
-  assert.deepEqual(target, new Vector(4, 5, 0));
-  modelPosition.copy(new Vector(-2, 6, 8));
-  context.centerIdiaDnaSubject();
-  assert.deepEqual(position, new Vector(-2, 6, 10));
-  assert.deepEqual(target, new Vector(-2, 6, 0));
-});
-
-test('DNA framing hides the other Idia and Museum Cupids in both renders', () => {
-  const episode = fs.readFileSync('public/episode-one.js', 'utf8');
-  const start = episode.indexOf('        function renderEpisodeFrame(delta)');
-  const end = episode.indexOf('        function renderEpisodeLayers()', start);
-  const idiaQ = { visible: true };
-  const idiaB = { visible: true };
-  const cupid = { visible: true };
-  const halo = { visible: true };
-  const hiddenCupid = { visible: false };
-  const rendered = [];
-  const centered = [];
-  const context = vm.createContext({
-    idiaDnaFocus: idiaB,
-    idiaDnaOverlay: { dataset: { subject: 'B' } },
-    guards: [{ model: cupid, haloGroup: halo }, { model: hiddenCupid }],
-    inMuseum: true,
-    sceneRoot: { classList: { contains: name => name === 'idia-scene-active' && context.inMuseum } },
-    idiaPlayer: { presenting: false, visibleModel: idiaB },
-    idiaSequence: { get visibleModel() { return idiaQ.visible ? idiaQ : null; } },
-    museumGrwm: { active: false },
-    sceneEntry: { dataset: { renderMode: 'full' } },
-    performance: { now: () => 100 },
-    centerIdiaDnaSubject: () => centered.push(context.idiaDnaFocus),
-    renderEpisodeLayers: () => rendered.push(['scene', idiaQ.visible, idiaB.visible, cupid.visible, halo.visible]),
-    updateCameraFeeds: () => rendered.push(['feeds', idiaQ.visible, idiaB.visible, cupid.visible, halo.visible]),
-  });
-  vm.runInContext(episode.slice(start, end), context);
-  context.renderEpisodeFrame(0.016);
-  assert.equal(idiaQ.visible, true);
-  assert.equal(cupid.visible, true);
-  assert.equal(halo.visible, true);
-  assert.equal(hiddenCupid.visible, false);
-  context.idiaDnaOverlay.dataset.subject = 'Q';
-  context.idiaDnaFocus = idiaQ;
-  context.renderEpisodeFrame(0.016);
-  assert.equal(idiaB.visible, true);
-  context.inMuseum = false;
-  context.renderEpisodeFrame(0.016);
-  delete context.idiaDnaOverlay.dataset.subject;
-  context.idiaDnaFocus = null;
-  context.inMuseum = true;
-  context.renderEpisodeFrame(0.016);
-  assert.deepEqual(centered, [idiaB, idiaQ, idiaQ]);
-  assert.deepEqual(rendered, [
-    ['scene', false, true, false, false], ['feeds', false, true, false, false],
-    ['scene', true, false, false, false], ['feeds', true, false, false, false],
-    ['scene', true, false, true, true], ['feeds', true, false, true, true],
-    ['scene', true, true, true, true], ['feeds', true, true, true, true],
-  ]);
 });
 
 test('Idia’s bubble tail turns from left to right as she crosses the screen', () => {

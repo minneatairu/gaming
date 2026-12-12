@@ -1,17 +1,15 @@
 'use client';
 
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import MobileCupidScene from './MobileCupidScene';
 import { createTitleTextShadow, getTitleTheme, TITLE_THEME_STORAGE_KEY } from '@/lib/title-theme';
 
 export default function EpisodeEntry({ children }: { children: ReactNode }) {
-  const [compact, setCompact] = useState<boolean | null>(null);
   const [started, setStarted] = useState(false);
-  const [entering, setEntering] = useState(false);
+  const [choice, setChoice] = useState<'B' | 'Q' | null>(null);
+  const entering = choice !== null;
   const [themeId, setThemeId] = useState<string | null>(null);
   const sceneRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    setCompact(window.matchMedia('(hover: none) and (pointer: coarse)').matches);
     try {
       setThemeId(window.sessionStorage.getItem(TITLE_THEME_STORAGE_KEY));
     } catch {
@@ -26,7 +24,6 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
     if (started) scene.focus({ preventScroll: true });
   }, [started]);
 
-  if (compact) return <MobileCupidScene />;
 
   const { colors } = getTitleTheme(themeId);
   const titleShadow = createTitleTextShadow(colors.shadow, 40);
@@ -46,10 +43,11 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
         } as CSSProperties}
         ref={sceneRef}
         tabIndex={-1}
+        data-idia={choice ?? undefined}
         data-entering={entering || undefined}
         aria-hidden={started ? undefined : true}
       >
-        {compact === false && children}
+        {children}
       </div>
       {!started && (
         <section
@@ -64,8 +62,17 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
             }
           }}
         >
-          <div className="episode-entry-portrait" aria-hidden="true" />
-          <button type="button" disabled={entering} onClick={() => setEntering(true)}>Enter</button>
+          <div className="idia-choices" role="group" aria-label="Choose who to play as">
+            {(['B', 'Q'] as const).map(id => (
+              <button key={id} type="button" disabled={entering} aria-label={`Play as Idia (${id})`}
+                onClick={() => setChoice(id)}>
+                <span className="episode-entry-portrait">
+                  <img src={id === 'B' ? '/idiab.png' : '/idia-q.png'} alt="" />
+                </span>
+                <span>Idia ({id})</span>
+              </button>
+            ))}
+          </div>
         </section>
       )}
     </>

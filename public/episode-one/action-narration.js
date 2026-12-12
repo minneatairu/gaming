@@ -5,7 +5,7 @@ export function desireLaughText(random = Math.random) {
 }
 
 export function narrationPriority(title) {
-  return /awaiting venus|venus is late|grwm fit|paparazzi|museum|idia|mask|meanwhile|at venus hq|now disturbed|undisturbed/i.test(title) ? 'scene' : 'ordinary';
+  return /awaiting venus|venus is late|grwm fit|museum|idia|mask|meanwhile|at venus hq|now disturbed|undisturbed/i.test(title) ? 'scene' : 'ordinary';
 }
 
 export function createActionNarration({ render, hide, allowed, now = Date.now, schedule, cancel }) {

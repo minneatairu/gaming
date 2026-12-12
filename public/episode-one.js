@@ -1,28 +1,19 @@
-import { createCameraFeedScheduler, createSecondView } from '/episode-one/second-view.js?v=bbl-views';
 import { addCupidLighting, applySceneToneMapping, createCheckerboardMaterial, DESKTOP_GROUND_LEVEL } from '/episode-one/scene-look.js?v=cream-tiles';
 import { createIdiaShadowFollow } from '/episode-one/idia-shadow-follow.js?v=20261018';
-import { createActionNarration, desireLaughText } from '/episode-one/action-narration.js?v=photo-finale-long-laughs-20261009';
+import { createActionNarration, desireLaughText } from '/episode-one/action-narration.js?v=single-view';
 import { palettes } from '/episode-one/reaction-ribbons.js?v=shared-ribbons-20261009';
-import { createPaparazzi } from '/episode-one/paparazzi.js?v=bbl-photos';
-import { createPaparazziPhotos } from '/episode-one/paparazzi-photos.js?v=wide-and-close-ups';
 import { laughWaveSettings } from '/episode-one/laugh-wave.js?v=20261009';
 const sharedWalkerTint = Math.random() < 0.35 ? 0x50c878 : 0x1d8ee5;
 const sharedWalkerUrl = Math.random() < .25
     ? 'https://pub-36e8ee32ae6c4abcbbbdc04c56be492c.r2.dev/walker.glb'
     : 'https://pub-36e8ee32ae6c4abcbbbdc04c56be492c.r2.dev/walkerwithcowrieanklet.glb';
-import { createProximityGrowls } from '/episode-one/proximity-growls.js?v=20261009';
-import { createMuseumWalkerPass } from '/episode-one/museum-walker-pass.js?v=leopard-museum-walker';
 import { createSymbolReactions } from '/episode-one/symbol-reactions.js?v=escort-dialogue-filter';
-import { createMuseumReturn } from '/episode-one/museum-return.js?v=photoshoot-museum-20261011';
 import { chooseOrangeCupidCount, adaptDialogueToCast } from '/episode-one/cast.js?v=distinct-question-speaker';
-import { createMuseumGrwm } from '/episode-one/museum-grwm.js?v=allow-returning-cupid-selection';
-import { createDaySkyTransition } from '/episode-one/day-sky-transition.js?v=hide-moon-20261009';
 import { loadRecommendationFeed, markDialogueListingHeard, addToVenusCart, announceVenusCartItemAdded } from '/episode-one/data-sources.js?v=shared-dialogue-history-20261005';
 import { createDialogueSelector } from '/episode-one/dialogue-templates.js?v=bbl-regions';
 import { formatCartStarburstPrice } from '/episode-one/formatters.js?v=native-price-threshold-20261006';
 import { createStarburstController, anxietyStarburstLabel } from '/episode-one/starbursts.js?v=larger-boom-text-20261015';
-import { createIdiaPlayer, PLAYER_HEIGHT, PLAYER_WALK_LIMIT, IDIA_WALKING_INSTRUCTIONS } from '/episode-one/idia-player.js?v=playable-idia-photos';
-import { createIdiaSequence } from '/episode-one/idia-sequence.js?v=leopard-only';
+import { createIdiaPlayer, PLAYER_HEIGHT, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js?v=portraits';
 import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-framing.js?v=smaller-walker-20261007';
 
         import * as THREE from 'https://unpkg.com/three@0.158.0/build/three.module.js';
@@ -52,8 +43,8 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
         let activeCupidCardGuardId = null;
         let viewingIdiaGallery = false;
         let idiaIdCamera = null;
-        const idiaGallery = Symbol('Idia(Q) gallery');
-        const idiaPlayerGallery = Symbol('Idia(B) gallery');
+        const idiaGallery = Symbol('Idia archive');
+        const idiaPlayerGallery = Symbol('Idia recent finds');
         const sessionFindsByGallery = new Map();
         let sceneGeneration = 0;
         let sceneNarrationTimeout = null;
@@ -68,7 +59,6 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
                 .toLocaleLowerCase()
                 .replace(/(^|[.!?…]\s+)([a-z])/g, (_, lead, letter) => lead + letter.toLocaleUpperCase())
                 .replace(/\bhq\b/gi, 'HQ')
-                .replace(/\bgrwm\b/gi, 'GRWM')
                 .replace(/\bcupids\b/gi, 'CUPIDs')
                 .replace(/\bcupid[- ](iv|i{1,3})\b/gi, (_, roman) => `CUPID-${roman.toUpperCase()}`)
                 .replace(/\bhermès?\b/gi, 'Hermès')
@@ -106,7 +96,7 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
         function showSceneNarration(kicker, body, duration = 4600, tone = null, actionRender = false) {
             if (!sceneNarrationReady) return;
             const panel = document.getElementById('scene-narration-panel');
-            if (panel?.classList.contains('idia-walking-instructions')) return;
+            if (panel?.classList.contains('idia-loading')) return;
             if (!actionRender && actionNarration) {
                 actionNarration.show(kicker, body, duration, tone);
                 return;
@@ -314,7 +304,6 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
 
         const selectDialogue = createDialogueSelector();
         let nextDialogueAt = Infinity;
-        let idiaCrossingDialogueResumeAt = 0;
         let dialogueActive = false;
         let dialogueSequenceHasCompleted = false;
         let dialogueSelectionInFlight = false;
@@ -342,12 +331,12 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
         // 2. Scene Setup
         const container = document.getElementById('canvas-container');
         const sceneRoot = container.closest('.episode-one');
+        let selectedIdia;
+        const idiaName = () => `Idia(${selectedIdia})`;
         const sceneEntry = container.closest('.episode-entry-scene');
         const loadingElement = document.getElementById('loading');
         const sceneStatusNotice = document.getElementById('scene-status-notice');
         const cupidIdPortrait = document.getElementById('cupid-id-portrait');
-        const idiaDnaOverlay = document.getElementById('idia-dna-overlay');
-        let idiaDnaFocus = null;
         let idiaBoundaryNotice = null;
         let hoveredCharacter = null;
         const episodeStats = document.getElementById('episode-stats');
@@ -400,7 +389,6 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
 
         // Environment
         const GROUND_LEVEL = DESKTOP_GROUND_LEVEL;
-        const MUSEUM_FLOOR_DROP = 6;
         const groundSize = 240;
         const planeGeometry = new THREE.PlaneGeometry(groundSize, groundSize);
         const plane = new THREE.Mesh(planeGeometry, createCheckerboardMaterial(THREE, groundSize));
@@ -409,7 +397,6 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
         const floorGroup = new THREE.Group();
         rotatingWorld.add(floorGroup);
         floorGroup.add(plane);
-        let floorRotationSpeed = 0;
 
         // A transparent overlay preserves directional shadows without lighting the checker.
         const shadowPlane = new THREE.Mesh(
@@ -435,14 +422,7 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
         controls.maxDistance = 80;
         controls.maxPolarAngle = Math.PI / 2;
         controls.target.set(0, 2, 0);
-        const defaultCameraPosition = camera.position.clone();
-        const defaultCameraTarget = controls.target.clone();
         let walkerCameraLimits = null;
-        let walkerExitCameraLocked = false;
-        let museumHandoffPending = false;
-        let museumCameraLocked = false;
-        let museumEyeLevelTransition = false;
-        const defaultControlsDamping = controls.enableDamping;
         
         controls.autoRotate = false;
         let cameraFocusTransition = null;
@@ -461,7 +441,7 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
 
         function focusOnGuard(guard, rosterPortrait = false) {
             if (!guard?.model?.visible || !guard.focusTarget ||
-                (!rosterPortrait && (museumCameraLocked || walkerExitCameraLocked))) return;
+                (!rosterPortrait && idiaPlayer.entranceCameraActive)) return;
 
             controls.autoRotate = false;
             const transition = {
@@ -569,7 +549,7 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
         const rosterItems = [...document.querySelectorAll('.roster-item:not(#idia-roster-item)')];
         function updateCupidRoster() {
             if (idiaRosterItem) {
-                const idiaVisible = idiaSequence.active && Boolean(idiaSequence.visibleModel) && !idiaPlayer.presenting;
+                const idiaVisible = Boolean(idiaPlayer.visibleModel) && !idiaPlayer.presenting;
                 idiaRosterItem.disabled = !idiaVisible;
                 idiaRosterItem.dataset.visible = String(idiaVisible);
             }
@@ -603,7 +583,6 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
         }; 
 
         let hudShown = false;
-        const walkerOpensEpisode = Math.random() < 0.25;
         const openingSearchDuration = 30;
         const openingAnxietyDuration = 15;
         let openingAnxietyDueAt = null;
@@ -630,14 +609,12 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
             cupidNameSequenceActive = true;
 
             const moveCameraThenResumeDialogue = () => {
-                transitionCameraToEyeLevel();
+                if (!idiaPlayer.active && !idiaPlayer.loading) transitionCameraToEyeLevel();
                 sceneTimeout(() => {
                     cupidNamesHaveAppeared = true;
                     sceneNarrationReady = true;
                     cupidNameSequenceActive = false;
-                    if (!walkerOpensEpisode) {
-                        openingAnxietyDueAt = sceneTime + openingSearchDuration;
-                    }
+                    openingAnxietyDueAt = sceneTime + openingSearchDuration;
                     nextDialogueAt = Math.max(nextDialogueAt, sceneTime + 0.8);
                 }, 2_300);
             };
@@ -667,7 +644,6 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
         }
 
         const comicTextElement = document.getElementById('comic-text');
-        let comicCooldown = 0;
         let comicTextToken = 0;
 
         const ripples = [];
@@ -875,125 +851,6 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
             if (ctx && ctx.state === 'suspended' && !isPaused) {
                 ctx.resume().catch(e => console.warn("Audio resume blocked", e));
             }
-        }
-
-        function playBoingSound() {
-            if (isInfoModalOpen() || isLaughterEffectsTakeoverActive()) return;
-            try {
-                const ctx = getAudioContext();
-                if (!ctx || ctx.state === 'suspended') return; 
-                
-                const now = ctx.currentTime;
-                const osc = trackSceneAudioNode(ctx.createOscillator());
-                const gain = ctx.createGain();
-                
-                osc.type = 'sine';
-                osc.frequency.setValueAtTime(150, now);
-                osc.frequency.exponentialRampToValueAtTime(550, now + 0.12);
-                osc.frequency.exponentialRampToValueAtTime(220, now + 0.35);
-                
-                gain.gain.setValueAtTime(0.35, now);
-                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
-                
-                osc.connect(gain);
-                gain.connect(masterGainNode);
-                osc.start(now);
-                osc.stop(now + 0.35);
-            } catch (e) {
-                console.error("Boing sound error:", e);
-            }
-        }
-
-        function playMaskSuctionSound() {
-            if (isMuted || isPaused || isInfoModalOpen() || isLaughterEffectsTakeoverActive()) return;
-            const ctx = getAudioContext();
-            if (!ctx || ctx.state !== 'running' || !masterGainNode) return;
-            const now = ctx.currentTime;
-            const buffer = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * 0.95), ctx.sampleRate);
-            const samples = buffer.getChannelData(0);
-            for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
-            const source = trackSceneAudioNode(ctx.createBufferSource()); source.buffer = buffer;
-            const filter = ctx.createBiquadFilter(); filter.type = 'bandpass'; filter.Q.value = 0.8;
-            filter.frequency.setValueAtTime(180, now);
-            filter.frequency.exponentialRampToValueAtTime(2400, now + 0.8);
-            const gain = ctx.createGain(); gain.gain.setValueAtTime(0, now);
-            gain.gain.linearRampToValueAtTime(0.38, now + 0.75);
-            gain.gain.linearRampToValueAtTime(0, now + 0.95);
-            source.connect(filter); filter.connect(gain); gain.connect(masterGainNode);
-            source.onended = () => { source.disconnect(); filter.disconnect(); gain.disconnect(); };
-            source.start(now); source.stop(now + 0.95);
-        }
-
-        function playIdiaPushUpSound(direction) {
-            if (isMuted || isPaused || isInfoModalOpen() || isLaughterEffectsTakeoverActive()) return;
-            try {
-                const ctx = getAudioContext();
-                if (!ctx || ctx.state !== 'running' || !masterGainNode) return;
-                const now = ctx.currentTime;
-                const rising = direction === 'up';
-                const duration = rising ? 0.46 : 0.32;
-                const pitch = 0.94 + Math.random() * 0.12;
-                const oscillator = trackSceneAudioNode(ctx.createOscillator());
-                const gain = ctx.createGain();
-                oscillator.type = 'triangle';
-                oscillator.frequency.setValueAtTime((rising ? 125 : 260) * pitch, now);
-                oscillator.frequency.exponentialRampToValueAtTime((rising ? 620 : 65) * pitch, now + (rising ? 0.13 : 0.24));
-                if (rising) {
-                    oscillator.frequency.exponentialRampToValueAtTime(230 * pitch, now + 0.23);
-                    oscillator.frequency.exponentialRampToValueAtTime(420 * pitch, now + 0.32);
-                    oscillator.frequency.exponentialRampToValueAtTime(175 * pitch, now + duration);
-                }
-                gain.gain.setValueAtTime(0, now);
-                gain.gain.linearRampToValueAtTime(rising ? 0.30 : 0.24, now + 0.012);
-                gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
-                oscillator.connect(gain);
-                gain.connect(masterGainNode);
-                oscillator.onended = () => { oscillator.disconnect(); gain.disconnect(); };
-                // A low falling thump adds weight underneath the elastic pitch sweep.
-                const impact = trackSceneAudioNode(ctx.createOscillator());
-                const impactGain = ctx.createGain();
-                impact.type = 'sine';
-                impact.frequency.setValueAtTime(rising ? 105 : 130, now);
-                impact.frequency.exponentialRampToValueAtTime(rising ? 48 : 38, now + 0.24);
-                impactGain.gain.setValueAtTime(0, now);
-                impactGain.gain.linearRampToValueAtTime(rising ? 0.18 : 0.28, now + 0.008);
-                impactGain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
-                impact.connect(impactGain);
-                impactGain.connect(masterGainNode);
-                impact.onended = () => { impact.disconnect(); impactGain.disconnect(); };
-                impact.start(now);
-                impact.stop(now + 0.3);
-                oscillator.start(now);
-                oscillator.stop(now + duration);
-            } catch (error) {
-                console.warn('Idia push-up sound error:', error);
-            }
-        }
-
-        function playGrowlSound() {
-            if (isMuted || isPaused || isInfoModalOpen() || isLaughterEffectsTakeoverActive()) return;
-            const ctx = getAudioContext();
-            if (!ctx || ctx.state !== 'running') return;
-            const now = ctx.currentTime, duration = .85;
-            const voice = trackSceneAudioNode(ctx.createOscillator());
-            const rumble = trackSceneAudioNode(ctx.createOscillator());
-            const modulation = ctx.createGain();
-            const filter = ctx.createBiquadFilter();
-            const gain = ctx.createGain();
-            voice.type = 'sawtooth';
-            voice.frequency.setValueAtTime(95, now);
-            voice.frequency.exponentialRampToValueAtTime(55, now + duration);
-            rumble.type = 'sine'; rumble.frequency.value = 28;
-            modulation.gain.value = 18;
-            rumble.connect(modulation); modulation.connect(voice.frequency);
-            filter.type = 'lowpass'; filter.frequency.value = 650; filter.Q.value = 3;
-            gain.gain.setValueAtTime(0, now);
-            gain.gain.linearRampToValueAtTime(.32, now + .08);
-            gain.gain.exponentialRampToValueAtTime(.001, now + duration);
-            voice.connect(filter); filter.connect(gain); gain.connect(masterGainNode);
-            voice.onended = () => { voice.disconnect(); rumble.disconnect(); modulation.disconnect(); filter.disconnect(); gain.disconnect(); };
-            rumble.start(now); voice.start(now);
-            rumble.stop(now + duration); voice.stop(now + duration);
         }
 
         function playFartSound() {
@@ -1207,37 +1064,23 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
         window.addEventListener('keydown', resumeAudioContext);
         window.addEventListener('click', resumeAudioContext);
 
-        function showComicText(text = "Grrrrrrrrr!", overrideCooldown = false) {
-            if (isInfoModalOpen() || isLaughterEffectsTakeoverActive() || (!overrideCooldown && comicCooldown > 0)) return false;
+        function showFartEffect() {
+            if (isInfoModalOpen() || isLaughterEffectsTakeoverActive()) return false;
             
             const token = ++comicTextToken;
-            comicTextElement.innerText = text;
-            comicTextElement.classList.toggle(
-                'comic-text-small',
-                text.includes("Pffffft") || text.includes("Grrrrrrrrr!") || text === "Boingggg!"
-            );
-
-            if (text.includes("Grrrrrrrrr!")) {
-                playGrowlSound();
-            } else if (text === "Boingggg!") {
-                playBoingSound();
-            } else if (text.includes("Pffffft")) {
-                playFartSound();
-            }
+            comicTextElement.innerText = "Pffffft!!!";
+            comicTextElement.classList.add("comic-text-small");
+            playFartSound();
 
             const rotation = -10 + (Math.random() * 20); 
             comicTextElement.style.transform = `translateX(-50%) scale(1) rotate(${rotation}deg)`;
             comicTextElement.classList.add('show');
             
-            if (!overrideCooldown) {
-                comicCooldown = 1.4; 
-            }
-            
             sceneTimeout(() => {
                 if (token !== comicTextToken) return;
                 comicTextElement.classList.remove('show');
                 comicTextElement.style.transform = `translateX(-50%) scale(0.1) rotate(${rotation}deg)`;
-            }, text.includes("Grrrrrrrrr!") ? 1300 : 700);
+            }, 700);
             return true;
         }
 
@@ -1288,7 +1131,6 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
             window.__VENUS_RECAST_NAV_READY__ = true;
             console.info('Recast crowd navigation is active for the Cupids and Walker.');
             guards.forEach(registerGuardWithNavigation);
-            if (postNameWalker?.started) registerWalkerWithNavigation();
             return true;
         }).catch((error) => {
             window.__VENUS_RECAST_NAV_READY__ = false;
@@ -1423,14 +1265,13 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
         let completedKachingBursts = 0;
 
         function queueCartLaughter() {
-            if (idiaSequence.active || museumGrwm.active) return;
             queuedCartLaughs += 1;
             playQueuedCartLaughter();
         }
 
         function playQueuedCartLaughter() {
             if (
-                idiaSequence.active || museumGrwm.active || performanceNoticeTimeout !== null ||
+                performanceNoticeTimeout !== null ||
                 queuedCartLaughs < 1 ||
                 completedKachingBursts < 1 ||
                 isPaused ||
@@ -1470,7 +1311,7 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
         }
 
         window.addEventListener('venus-kaching-finished', event => {
-            if (event.detail?.generation !== sceneGeneration || idiaSequence.active || museumGrwm.active) return;
+            if (event.detail?.generation !== sceneGeneration) return;
             completedKachingBursts += 1;
             playQueuedCartLaughter();
         });
@@ -1522,7 +1363,6 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
         }
 
         let anxiousCupids = false;
-        let anxiousGrowlTimer = 0;
         let anxiousBurstTimer = 0;
 
         class AutonomousGuard {
@@ -1654,7 +1494,6 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
                 this.excitementJumpElapsed = 0;
                 this.excitementJumpDuration = 0.78;
                 this.excitementJumpHeight = 8.5;
-                playBoingSound();
                 if (showExcitedStarburst) {
                     narrateExcitedAction(this, 'jumps', this.excitementJumpDuration * 1000);
                     const label = Math.random() < 0.5 ? 'OMG' : 'EXCITED';
@@ -1677,13 +1516,13 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
                 this.excitementSpinStartRotation = this.model.rotation.y;
                 this.excitementSpinTurns = 3 + Math.floor(Math.random() * 2);
                 if (narrateExcitement) narrateExcitedAction(this, 'spins', duration * 1000);
-                renderWeeeeTrail(duration * 1000);
+                renderDialogueStarburst('WEEEE!', duration * 1000);
                 return true;
             }
 
             triggerFart() {
                 if (isInfoModalOpen() || isLaughterEffectsTakeoverActive() || this.state !== 'walking' || !this.model) return;
-                showComicText("Pffffft!!!", true);
+                showFartEffect();
             }
 
             speak(text, duration = 2000, dialogue = false, thoughtBubble = false, effectLeadMs = 0) {
@@ -1808,7 +1647,6 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
 
                     if (this.model.position.y <= this.groundY) {
                         if (!this.hasLanded) {
-                            showComicText("Boingggg!", true);
                             this.hasLanded = true;
                             createRipple(this.landingTarget.x, this.landingTarget.z, this.isMother ? MOTHERSHIP_COLOR : 0xff7700);
                         }
@@ -1862,7 +1700,7 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
                             this.motherTransitionDirection = null;
                             this.motherTransitionRemaining = 0;
                         }
-                    } else if (this.state === 'walking' && sceneNarrationReady && !museumCameraLocked && !anxiousCupids) {
+                    } else if (this.state === 'walking' && sceneNarrationReady && !anxiousCupids) {
                         this.motherWalkTimer -= delta;
                         if (!viewerIdle && this.motherWalkTimer <= 0 && Math.random() < 0.35) {
                             // Sometimes she keeps exploring instead of taking the expected rest.
@@ -2383,7 +2221,7 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
                     ? "Yet to identify Iyoba Idia's in this session"
                     : 'Yet to identify Benin Bronzes during your session';
                 setIdiaLabel(title, !listings.length ? emptyTitle
-                    : isPlayerGallery ? 'Idia(B)’s Recent Finds'
+                    : isPlayerGallery ? `${idiaName()}’s Recent Finds`
                     : isIdiaGallery ? 'My recently identified Idias' : `${cupidName}’s finds during your session`);
             }
 
@@ -2575,7 +2413,7 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
             updateCupidFindGallery(gallery);
             if (activeCupidCardGuardId !== null || idiaIdCamera) closeCupidIdCard();
             viewingIdiaGallery = gallery;
-            showCupidIdOverlay(true, gallery === idiaPlayerGallery ? 'Idia(B)' : idiaSequence.displayName);
+            showCupidIdOverlay(true, idiaName());
             if (gallery === idiaGallery) void refreshBeninArchive();
         }
 
@@ -2588,7 +2426,7 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
         }
 
         function openIdiaIdCard() {
-            const model = idiaPlayer.presenting ? null : idiaSequence.visibleModel;
+            const model = idiaPlayer.presenting ? null : idiaPlayer.visibleModel;
             if (!model) return;
             closeCupidIdCard();
             viewingIdiaGallery = idiaGallery;
@@ -2600,7 +2438,7 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
             const portraitTarget = model.worldToLocal(target);
             focusOnGuard({ model, focusTarget: portraitTarget, portraitTarget, focusDistance: Math.max(controls.minDistance, height * 1.5) }, true);
             sceneRoot.style.removeProperty('--cupid-portrait-image');
-            setIdiaLabel(document.getElementById('cupid-id-name'), idiaSequence.displayName);
+            setIdiaLabel(document.getElementById('cupid-id-name'), idiaName());
             updateIdiaIdCard();
             syncScenePause();
             showCupidIdOverlay(false, 'Idia', true);
@@ -2695,7 +2533,7 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
             omgRepeatingSequenceId = sequenceId;
             const repeat = () => {
                 if (sequenceId !== excitedJumpSequenceId || !excitedJumpSequenceActive ||
-                    idiaSequence.active || isInfoModalOpen() || isLaughterEffectsTakeoverActive()) return;
+                    isInfoModalOpen() || isLaughterEffectsTakeoverActive()) return;
                 renderDialogueStarburst('OMG', 620, false, true, false, true);
                 sceneTimeout(repeat, 700);
             };
@@ -2704,7 +2542,7 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
 
         function triggerExcitedModeForRecommendation(score, recommendationLineWasSpoken, label = null) {
             const numericScore = Number(score);
-            if (!recommendationLineWasSpoken || !Number.isFinite(numericScore) || numericScore <= 60 || excitedJumpSequenceActive || isInfoModalOpen() || idiaSequence.active || isLaughterEffectsTakeoverActive()) return;
+            if (!recommendationLineWasSpoken || !Number.isFinite(numericScore) || numericScore <= 60 || excitedJumpSequenceActive || isInfoModalOpen() || isLaughterEffectsTakeoverActive()) return;
             const orangeGuards = guards
                 .filter((guard) => guard && guard !== idiaEscortCupid && !guard.isMother && guard.id > 0 && guard.hasLanded && guard.model?.visible)
                 .sort((a, b) => a.id - b.id);
@@ -2755,17 +2593,10 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
             schedule: sceneTimeout,
             canReact: guard => guard !== idiaEscortCupid,
             onShow: () => { if (!isMuted && !isPaused) playSpeechBubbleSound(); },
-            allowed: () => !museumGrwm.blocksDialogue && !idiaSequence.active &&
+            allowed: () =>
                 cupidNamesHaveAppeared && !cupidNameSequenceActive && !isLaughterEffectsTakeoverActive() &&
                 !isInfoModalOpen() && !document.getElementById('cupid-id-overlay')?.classList.contains('visible'),
         });
-        const proximityGrowls = createProximityGrowls({
-            allowed: () => cupidNamesHaveAppeared && !cupidNameSequenceActive &&
-                !idiaSequence.active && !museumGrwm.blocksDialogue && !dialogueActive &&
-                !isInfoModalOpen() && !isLaughterEffectsTakeoverActive(),
-            react: () => showComicText('Grrrrrrrrr!'),
-        });
-
         function updateEpisodeTimecode() {
             if (!episodeTimecode || sceneEntry?.getAttribute('aria-hidden') === 'true') return;
             if (episodeStartedAt === null) {
@@ -2789,8 +2620,8 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
                 guards.length === numGuards &&
                 guards.every((guard) => guard?.hasLanded && guard?.speechBubble);
 
-            if (museumGrwm.blocksDialogue || idiaSequence.active || !cupidNamesHaveAppeared || !hudShown || !guardsReady || cupidNameSequenceActive || isLaughterEffectsTakeoverActive() || infoModal?.classList.contains('visible') || document.getElementById('cupid-id-overlay')?.classList.contains('visible') || dialogueActive || dialogueSelectionInFlight ||
-                sceneTime < Math.max(nextDialogueAt, idiaCrossingDialogueResumeAt) || !latestRecommendationFeed || document.hidden) return;
+            if (!cupidNamesHaveAppeared || !hudShown || !guardsReady || cupidNameSequenceActive || isLaughterEffectsTakeoverActive() || infoModal?.classList.contains('visible') || document.getElementById('cupid-id-overlay')?.classList.contains('visible') || dialogueActive || dialogueSelectionInFlight ||
+                sceneTime < nextDialogueAt || !latestRecommendationFeed || document.hidden) return;
 
             const searchingGuards = guards.filter(guard => guard.model?.visible && guard.state !== 'leaving-for-rest' && guard !== idiaEscortCupid);
             if (!searchingGuards.length) return;
@@ -2820,7 +2651,7 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
                 dialogueSelectionInFlight = true;
                 try {
                     const claim = await markDialogueListingHeard(itemId);
-                    if (generation !== sceneGeneration || selectionRun !== dialogueRunId || idiaSequence.active) return;
+                    if (generation !== sceneGeneration || selectionRun !== dialogueRunId) return;
                     const sharedSeen = latestRecommendationFeed.sharedSeenItemIds || [];
                     if (!sharedSeen.includes(itemId)) sharedSeen.push(itemId);
                     latestRecommendationFeed.sharedSeenItemIds = sharedSeen;
@@ -2836,7 +2667,7 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
                     if (generation === sceneGeneration && selectionRun === dialogueRunId) dialogueSelectionInFlight = false;
                 }
             }
-            if (generation !== sceneGeneration || selectionRun !== dialogueRunId || idiaSequence.active) return;
+            if (generation !== sceneGeneration || selectionRun !== dialogueRunId) return;
 
             dialogueActive = true;
             nextDialogueAt = Infinity;
@@ -3004,7 +2835,7 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
                                     showSceneNarration('LOVE AT FIRST SIGHT…', `${assignedCupidName} ADDS ${itemTitle} TO THE WISHLIST.`);
                                     speakLine(text, isRecommendationLine);
                                     sceneTimeout(() => {
-                                        if (generation !== sceneGeneration || currentDialogueRun !== dialogueRunId || idiaSequence.active) return;
+                                        if (generation !== sceneGeneration || currentDialogueRun !== dialogueRunId) return;
                                         announceVenusCartItemAdded(addedItem);
                                         queueCartLaughter();
                                         pendingCartSaves = Math.max(0, pendingCartSaves - 1);
@@ -3057,12 +2888,11 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
                         : exchange.recommendationScore,
                     recommendationLineWasSpoken || isHermesRoyalTreasure
                 );
-                museumGrwm.dialogueFinished();
                 // Keep the comic active between archive refreshes. The selector rotates
                 // through unseen snapshot items, so this does not repeat a listing early.
                 nextDialogueAt = sceneTime + dialogueExchangeGapSeconds(exchange.beninListingsExhausted);
                 sceneTimeout(() => {
-                    if (generation === sceneGeneration && currentDialogueRun === dialogueRunId && !dialogueActive && !museumGrwm.blocksDialogue && !exchange.beninListingsExhausted) symbolReactions.idle(guards);
+                    if (generation === sceneGeneration && currentDialogueRun === dialogueRunId && !dialogueActive && !exchange.beninListingsExhausted) symbolReactions.idle(guards);
                 }, 500);
             };
             sceneTimeout(finishDialogue, elapsedMs + DIALOGUE_END_HOLD_MS);
@@ -3075,7 +2905,7 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
             beninArchiveRefreshInFlight = true;
             try {
                 const feed = await loadRecommendationFeed();
-                if (!isPaused && generation === sceneGeneration && !museumGrwm.blocksDialogue && !idiaSequence.active) updateHighValueListingNarration(feed);
+                if (!isPaused && generation === sceneGeneration) updateHighValueListingNarration(feed);
                 latestRecommendationFeed = feed;
                 const availability = selectDialogue(feed, { statusOnly: true });
                 if (availability && !availability.beninListingsExhausted) {
@@ -3234,62 +3064,8 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
         goldMat.userData.isGolden = true;
         applyRimGlow(goldMat, 0xcc7700);
 
-        const museumForegroundScene = new THREE.Scene();
-        museumForegroundScene.environment = scene.environment;
-        scene.traverse(node => {
-            if (!node.isLight) return;
-            const light = node.clone();
-            light.castShadow = false;
-            museumForegroundScene.add(light);
-        });
-
-        const museumWalkerPass = createMuseumWalkerPass({ THREE, loader, scene: museumForegroundScene, camera, narrate: showSceneNarration, tint: sharedWalkerTint, modelUrl: sharedWalkerUrl, goldMaterial: goldMat, getLeopardMap: () => idiaSequence.leopardMap, playHeelSound: playHighHeelSound });
-        const daySkyTransition = createDaySkyTransition({
-            element: document.getElementById('post-museum-day-sky'),
-            moon: document.getElementById('scene-crescent'),
-        });
-        const idiaPhotoCamera = new THREE.PerspectiveCamera(37, 1, camera.near, camera.far);
-        const idiaPhotoTarget = new THREE.Vector3();
-
-        function renderIdiaCloseUp() {
-            const subject = idiaPlayer.active ? idiaPlayer : idiaSequence;
-            if (!subject.getPaparazziCloseUp(idiaPhotoTarget, idiaPhotoCamera.position)) return false;
-            idiaPhotoCamera.aspect = camera.aspect;
-            idiaPhotoCamera.layers.mask = camera.layers.mask;
-            idiaPhotoCamera.lookAt(idiaPhotoTarget);
-            idiaPhotoCamera.updateProjectionMatrix();
-            const shadowAutoUpdate = renderer.shadowMap.autoUpdate;
-            renderer.shadowMap.autoUpdate = false;
-            try {
-                renderer.render(scene, idiaPhotoCamera);
-            } finally {
-                renderer.shadowMap.autoUpdate = shadowAutoUpdate;
-            }
-            return true;
-        }
-
-        function renderEpisodeFrame(delta) {
-            if (idiaDnaFocus) centerIdiaDnaSubject();
-            const subject = idiaDnaOverlay.dataset.subject;
-            const hiddenIdia = subject === 'Q' ? idiaPlayer.visibleModel
-                : subject === 'B' || idiaPlayer.presenting ? idiaSequence.visibleModel : null;
-            const hiddenModels = subject && sceneRoot.classList.contains('idia-scene-active')
-                ? guards.flatMap(({ model, haloGroup }) => [model, haloGroup]).filter(model => model?.visible)
-                : [];
-            if (hiddenIdia) hiddenModels.push(hiddenIdia);
-            hiddenModels.forEach(model => { model.visible = false; });
-            try {
-                renderEpisodeLayers();
-                if (delta !== undefined && !idiaPlayer.presenting && !museumGrwm.active) {
-                    updateCameraFeeds(performance.now(), delta);
-                }
-            } finally {
-                hiddenModels.forEach(model => { model.visible = true; });
-            }
-        }
-
-        function renderEpisodeLayers() {
-            idiaShadowFollow.update(idiaSequence.getShadowCenter(idiaShadowCenter) ? idiaShadowCenter : null);
+        function renderEpisodeFrame() {
+            idiaShadowFollow.update(idiaPlayer.visibleModel?.getWorldPosition(idiaShadowCenter) ?? null);
             const rosterPortrait = sceneRoot.classList.contains('cupid-roster-portrait');
             const galleryFocused = activeCupidCardGuardId !== null && sceneRoot.classList.contains('cupid-gallery-focused');
             const focused = rosterPortrait || sceneRoot.classList.contains('cupid-gallery-focused');
@@ -3299,10 +3075,8 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
             if (galleryFocused) {
                 if (postNameWalker?.model.visible) hiddenModels.push(postNameWalker.model);
             }
-            if (idiaIdCamera && idiaPlayer.visibleModel) hiddenModels.push(idiaPlayer.visibleModel);
             hiddenModels.forEach(model => { model.visible = false; });
             try {
-                idiaPaparazziPhotos.captureCloseUps(renderIdiaCloseUp);
                 if (rosterPortrait) {
                     const width = container.clientWidth;
                     const height = container.clientHeight;
@@ -3316,303 +3090,8 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
                 if (rosterPortrait) camera.clearViewOffset();
                 hiddenModels.forEach(model => { model.visible = true; });
             }
-            idiaPaparazziPhotos.captureFrame();
-            if (galleryFocused || !museumWalkerPass.active) return;
-            const autoClear = renderer.autoClear;
-            renderer.autoClear = false;
-            try {
-                renderer.clearDepth();
-                renderer.render(museumForegroundScene, camera);
-            } finally { renderer.autoClear = autoClear; }
         }
 
-        function stopCupidDialogueForIdia() {
-            dialogueRunId += 1;
-            dialogueActive = false;
-            dialogueSelectionInFlight = false;
-            excitedJumpSequenceId += 1;
-            excitedJumpSequenceActive = false;
-            symbolReactions.clear();
-            guards.forEach(guard => {
-                guard.bubbleToken = (guard.bubbleToken || 0) + 1;
-                guard.speechBubble?.classList.remove('visible', 'dialogue-line', 'thought-text-bubble');
-            });
-            document.querySelectorAll('.roster-item.speaking-listing').forEach(item => item.classList.remove('speaking-listing'));
-            clearStarburstQueue();
-            document.querySelectorAll('.price-star-callout').forEach(callout => callout.remove());
-            stopSceneAudioNodes();
-        }
-
-        let idiaPaparazziCue = null;
-        let playerPaparazziQueued = false;
-        let idiaPaparazziSuppressedGeneration = null;
-
-        function isIdiaPaparazziSuppressed() {
-            return idiaPlayer.active || idiaPlayer.loading || idiaPaparazziSuppressedGeneration === sceneGeneration;
-        }
-        const idiaPaparazziCenter = new THREE.Vector3();
-
-        function isIdiaCenteredForPaparazzi() {
-            if (!idiaSequence.getShadowCenter(idiaPaparazziCenter)) return false;
-            const { x, y, z } = idiaPaparazziCenter.project(camera);
-            return Math.abs(x) <= 0.45 && Math.abs(y) <= 0.5 && Math.abs(z) < 1;
-        }
-
-        function queueIdiaPaparazzi(workout = false) {
-            const afterDna = idiaDnaOverlay.ariaHidden === 'false';
-            idiaPaparazziCue = { generation: sceneGeneration, startAt: null, workout, afterDna };
-        }
-
-        function interruptIdiaPaparazziForDna() {
-            const pendingWorkout = idiaPaparazzi.interrupt();
-            if (pendingWorkout !== null) queueIdiaPaparazzi(pendingWorkout);
-            if (idiaPaparazziCue?.generation === sceneGeneration) {
-                idiaPaparazziCue.afterDna = true;
-                idiaPaparazziCue.startAt = null;
-            }
-            document.querySelectorAll('.price-star-callout[data-starburst-label="CLICK"]').forEach(callout => callout.remove());
-        }
-
-        function updateIdiaPaparazziCue() {
-            if (!idiaPaparazziCue) return;
-            if (idiaPaparazziCue.generation !== sceneGeneration || !idiaSequence.active || isIdiaPaparazziSuppressed()) {
-                idiaPaparazziCue = null;
-                return;
-            }
-            if (idiaPlayer.presenting || idiaDnaOverlay.ariaHidden === 'false') {
-                idiaPaparazziCue.startAt = null;
-                return;
-            }
-            idiaPaparazziCue.startAt ??= sceneTime + (idiaPaparazziCue.afterDna ? 2 : 3);
-            if (sceneTime >= idiaPaparazziCue.startAt && isIdiaCenteredForPaparazzi()) {
-                const { workout, afterDna } = idiaPaparazziCue;
-                idiaPaparazziCue = null;
-                idiaPaparazzi.begin(workout, afterDna);
-            }
-        }
-
-        function updatePlayerPaparazziCue() {
-            if (!idiaPlayer.active || idiaPlayer.atHQ || idiaPlayer.presenting || idiaPlayer.hasWalked ||
-                playerPaparazziQueued || idiaDnaOverlay.ariaHidden === 'false') return;
-            playerPaparazziQueued = true;
-            idiaPaparazzi.begin(false, false, 'B');
-        }
-
-        const idiaPaparazziPhotos = createPaparazziPhotos({
-            canvas: renderer.domElement,
-            prompt: document.getElementById('idia-photos-prompt'),
-            download: document.getElementById('idia-photos-download'),
-            status: document.getElementById('idia-photos-count'),
-        });
-        window.addEventListener('venus-scene-change', idiaPaparazziPhotos.clear);
-
-        const idiaPaparazzi = createPaparazzi({
-            schedule: sceneTimeout,
-            overlay: document.getElementById('idia-paparazzi-flash'),
-            narrate: showSceneNarration,
-            burst: renderDialogueStarburst,
-            onShot: idiaPaparazziPhotos.queueShot,
-            onComplete: idiaPaparazziPhotos.finish,
-            allowed: (workout, afterDna, subject, hasShot) => {
-                if (idiaDnaOverlay.ariaHidden === 'false' || idiaPlayer.presenting || isInfoModalOpen() || isPaused) return false;
-                if (subject === 'B') return idiaPlayer.active && !idiaPlayer.atHQ && (hasShot || !idiaPlayer.hasWalked);
-                if (isIdiaPaparazziSuppressed() || !isIdiaCenteredForPaparazzi()) return false;
-                if (afterDna) return idiaSequence.active;
-                const phase = idiaSequence.phase;
-                if (workout) return phase === 'pressing';
-                return ['entering', 'paparazzi-pose', 'roaming'].includes(phase);
-            },
-        });
-
-        let museumWithoutIdia = false;
-
-        function setMuseumFloorHeight(visible) {
-            // Move the floor and grounded models together so their local heights stay aligned.
-            rotatingWorld.position.y = visible ? -MUSEUM_FLOOR_DROP : 0;
-        }
-
-        function openIdiaMuseum(escortCupid = null) {
-            secondView.close();
-            if (idiaPlayer.active) {
-                museumWithoutIdia = true;
-                setMuseumFloorHeight(true);
-            } else {
-                idiaSequence.begin({ escortCupid });
-            }
-        }
-
-        const idiaSequence = createIdiaSequence({
-            THREE, loader, world: rotatingWorld, camera, controls, guards,
-            groundLevel: GROUND_LEVEL, narrate: showSceneNarration,
-            silverEnvMap,
-            onArrival: () => {
-                setIdiaLabel(document.getElementById('idia-entrance-name'), idiaSequence.displayName);
-                museumWalkerPass.preload();
-            },
-            onGuardFlightStart: () => playMaskSuctionSound(),
-            onEnter: () => {
-                hideMuseumWaitNotice();
-                queueIdiaPaparazzi();
-            },
-            onWorkout: () => {
-                if (idiaPaparazziCue?.afterDna || isIdiaPaparazziSuppressed()) return;
-                if (idiaDnaOverlay.ariaHidden === 'false') queueIdiaPaparazzi(true);
-                else idiaPaparazzi.begin(true);
-            },
-            onExit: () => {
-                if (!idiaPlayer.active) idiaPaparazziPhotos.clear();
-            },
-            playHeelSound: playHighHeelSound,
-            playPushUpSound: playIdiaPushUpSound,
-            beginOutsidePass: () => museumWalkerPass.begin(),
-            outsidePassActive: () => museumWalkerPass.blocksReturn || daySkyTransition.active,
-            onFlightStart: label => {
-                playMaskSuctionSound();
-                sceneTimeout(() => {
-                    renderDialogueStarburst(label, 3000, false);
-                }, 1050);
-            },
-            onMuseumChange: (visible) => {
-                secondView.close();
-                setMuseumFloorHeight(visible);
-                if (!visible) idiaPaparazziPhotos.clear();
-                if (visible) {
-                    stopCupidDialogueForIdia();
-                    museumCameraLocked = true;
-                    walkerExitCameraLocked = false;
-                    controls.autoRotate = false;
-                    controls.enablePan = idiaPlayer.active;
-                    controls.enableRotate = false;
-                    if (!idiaPlayer.active) {
-                        controls.enableDamping = false;
-                        controls.update();
-                        transitionCameraToEyeLevel();
-                        museumEyeLevelTransition = true;
-                    }
-                }
-                else {
-                    sceneTimeout(() => { museumCameraLocked = false; }, 1400);
-                }
-            },
-            onGuardDeparture: (guard, saysGoodbye) => {
-                if (saysGoodbye) guard.speak('g2g', 1800, true);
-                if (guard.navAgent && navigationCrowd) {
-                    navigationCrowd.removeAgent(guard.navAgent);
-                    guard.navAgent = null;
-                }
-            },
-            onGuardReturn: (guard) => {
-                guard.pickNewTarget();
-                registerGuardWithNavigation(guard);
-                nextDialogueAt = sceneTime + 2;
-            },
-        });
-
-        function revealGrwmMuseum() {
-            if (museumCameraLocked && !walkerExitCameraLocked) return;
-            museumCameraLocked = true;
-            walkerExitCameraLocked = false;
-            controls.autoRotate = false;
-            controls.enablePan = false;
-            controls.enableRotate = false;
-            controls.enableDamping = false;
-            controls.update();
-            transitionCameraToEyeLevel();
-            museumEyeLevelTransition = true;
-        }
-
-        const museumReturn = createMuseumReturn({
-            THREE, guards, camera, controls, world: rotatingWorld,
-            onDetach: guard => {
-                if (guard.navAgent && navigationCrowd) {
-                    navigationCrowd.removeAgent(guard.navAgent);
-                    guard.navAgent = null;
-                }
-            },
-            onArrive: guard => {
-                guard.handoffMotion = false;
-                guard.state = 'walking';
-                guard.motherTransitionDirection = null;
-                guard.motherTransitionRemaining = 0;
-                guard.sitIdleAction?.fadeOut(0.4);
-                guard.walkAction?.reset().fadeIn(0.4).play();
-                if (museumGrwm.phase === 're-entering') guard.triggerAnxiousHop();
-                guard.pickNewTarget();
-                registerGuardWithNavigation(guard);
-            },
-            onMuseumAppear: () => revealGrwmMuseum(),
-        });
-
-        function showGrwmTitleIcons() {
-            const overlay = document.getElementById('museum-grwm-overlay');
-            if (!overlay) return;
-            const symbols = ['♡', '✧', '✦'];
-            for (let index = 0; index < 9; index++) {
-                sceneTimeout(() => {
-                    if (!overlay.classList.contains('title-exiting')) return;
-                    const icon = document.createElement('span');
-                    icon.className = 'grwm-pop-icon';
-                    icon.setAttribute('aria-hidden', 'true');
-                    icon.textContent = symbols[Math.floor(Math.random() * symbols.length)];
-                    icon.style.left = `${8 + Math.random() * 84}%`;
-                    icon.style.top = `${10 + Math.random() * 78}%`;
-                    icon.style.setProperty('--icon-turn', `${(Math.random() - 0.5) * 40}deg`);
-                    overlay.appendChild(icon);
-                    playBoingSound();
-                    sceneTimeout(() => icon.remove(), 850);
-                }, 100 + index * 260 + Math.random() * 100);
-            }
-        }
-
-        const museumGrwm = createMuseumGrwm({
-            pool: episodeConfig.grwmVideos || [],
-            intro: episodeConfig.grwmIntroVideos,
-            captions: episodeConfig.grwmCaptions || {},
-            overlay: document.getElementById('museum-grwm-overlay'),
-            video: document.getElementById('museum-grwm-video'),
-            nextVideo: document.getElementById('museum-grwm-next-video'),
-            sceneTimeout, narrate: showSceneNarration,
-            onMuseumReady: () => revealGrwmMuseum(),
-            onTitleExit: () => {
-                showGrwmTitleIcons();
-            },
-            onTitlePart: () => { if (!isMuted && !isPaused) playBoingSound(); },
-            onEndWord: () => { if (!isMuted && !isPaused) playBoingSound(); },
-            getAudio: () => ({ muted: isMuted, volume: globalVolume }),
-            onHideCupids: () => {
-                secondView.close();
-                closeCupidIdCard();
-                guards.forEach(guard => {
-                    if (!guard.model.visible) return;
-                    guard.handoffMotion = true;
-                    guard.navAgent?.requestMoveVelocity({ x: 0, y: 0, z: 0 });
-                    guard.navRequestedTarget = null;
-                    guard.model.visible = false;
-                    if (guard.haloGroup) guard.haloGroup.visible = false;
-                    guard.speechBubble?.classList.remove('visible');
-                    guard.idLabel?.classList.remove('visible');
-                });
-            },
-            onAwaitingComplete: () => {
-                nextDialogueAt = sceneTime + 18;
-                sceneTimeout(() => symbolReactions.respondToVenus(guards), 2000);
-            },
-            onReturnCupids: (ready) => {
-                secondView.close();
-                const canvas = document.getElementById('canvas-container');
-                canvas?.classList.add('grwm-scene-return');
-                sceneTimeout(() => canvas?.classList.remove('grwm-scene-return'), 3000);
-                revealGrwmMuseum();
-                museumReturn.begin(() => {
-                    ready();
-                }, { showMuseum: true });
-            },
-            onIdia: () => {
-                symbolReactions.clear();
-                walkerExitCameraLocked = false;
-                openIdiaMuseum();
-            },
-        });
         actionNarration = createActionNarration({
             render: (title, body, duration, tone) => showSceneNarration(title, body, duration, tone, true),
             hide: () => {
@@ -3622,10 +3101,10 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
                 panel?.classList.remove('visible', 'has-unread-message');
                 panel?.setAttribute('aria-hidden', 'true');
             },
-            allowed: key => sceneNarrationReady && !idiaSequence.active && !museumGrwm.active &&
+            allowed: key => sceneNarrationReady &&
                 !cupidNameSequenceActive && !isInfoModalOpen() &&
                 !document.getElementById('cupid-id-overlay')?.classList.contains('visible') &&
-                !isPaused && !museumCameraLocked && !walkerExitCameraLocked &&
+                !isPaused && !idiaPlayer.entranceCameraActive &&
                 (key === 'cart-laugh' || !isLaughterEffectsTakeoverActive()),
             schedule: (callback, duration) => window.setTimeout(callback, duration),
             cancel: timer => window.clearTimeout(timer),
@@ -3633,92 +3112,50 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
 
         const idiaPlayer = createIdiaPlayer({
             THREE, loader, world: rotatingWorld, camera, controls, groundLevel: GROUND_LEVEL, silverEnvMap,
-            getLeopardMap: () => idiaSequence.leopardMap,
-            allowed: () => episodeStartedAt !== null &&
-                (idiaPlayer.active || (idiaSequence.active &&
-                    idiaSequence.phase !== 'flying' && Boolean(idiaSequence.visibleModel))),
+            allowed: () => episodeStartedAt !== null,
             canMove: () => !isPaused && !document.hidden && !isInfoModalOpen(),
             status: document.getElementById('idia-player-status'),
             instructionSlides: document.getElementById('idia-instruction-slides'),
-            crossingFade: document.getElementById('idia-crossing-fade'),
-            onArriveAtHQ: jumped => {
-                if (jumped) idiaCupidTrail.length = 0;
-                navigateEpisodeScene('wander', true);
-                updateIdiaCupidTrail();
-                if (idiaPlayer.active) showIdiaAttentionResponse();
-            },
-            onArriveAtMuseum: jumped => {
-                if (jumped) idiaCupidTrail.length = 0;
-                navigateEpisodeScene('idia', true);
-                if (!jumped && idiaPlayer.active) showIdiaAttentionResponse();
-            },
             onBoundaryContact: () => {
                 idiaBoundaryNotice = { generation: sceneGeneration, until: performance.now() + 2500 };
                 if (idiaPlayer.active) showIdiaAttentionResponse();
             },
         });
 
-        const playIdiaButton = document.getElementById('idia-play-btn');
-        let playIdiaRequested = false;
-
-        function updatePlayIdia() {
-            if (playIdiaRequested && idiaSequence.phase === 'failed') playIdiaRequested = false;
-            if (playIdiaRequested && idiaSequence.visibleModel && idiaSequence.phase !== 'flying' &&
-                !isPaused && !document.hidden && !isInfoModalOpen()) {
-                playIdiaRequested = false;
-                playerPaparazziQueued = false;
-                idiaPaparazziSuppressedGeneration = sceneGeneration;
-                idiaPaparazziCue = null;
-                idiaPaparazzi.reset();
-                cameraFocusTransition = null;
-                museumEyeLevelTransition = false;
-                void idiaPlayer.start();
-            }
-            const busy = playIdiaRequested || idiaPlayer.loading || idiaPlayer.active;
-            if (playIdiaButton.disabled !== busy) playIdiaButton.disabled = busy;
+        function startSelectedIdia() {
+            const choice = sceneEntry.dataset.idia;
+            if (selectedIdia || !['B', 'Q'].includes(choice) || episodeStartedAt === null ||
+                !numGuards || guards.length !== numGuards || !guards.every(guard => guard.hasLanded)) return;
+            selectedIdia = choice;
+            setIdiaLabel(document.getElementById('idia-player-entrance-name'), idiaName());
+            if (idiaRosterItem) setIdiaLabel(idiaRosterItem.querySelector('.roster-name'), idiaName());
+            void idiaPlayer.start(choice);
         }
 
-        playIdiaButton.addEventListener('click', event => {
-            event.stopPropagation();
-            if (playIdiaRequested || idiaPlayer.active || idiaPlayer.loading) return;
-            closeRosterList();
-            manuallyPaused = false;
-            closeCupidIdCard();
-            if ((!idiaSequence.active && idiaSequence.phase !== 'loading') ||
-                ['flying', 'exiting', 'outside-pass', 'returning'].includes(idiaSequence.phase)) {
-                navigateEpisodeScene('idia');
-            }
-            playIdiaRequested = true;
-            updatePlayIdia();
-        });
-        window.addEventListener('venus-scene-change', () => { playIdiaRequested = false; });
-
-        function updateIdiaWalkingInstructions() {
+        function updateIdiaLoadingNarration() {
             const panel = document.getElementById('scene-narration-panel');
             if (!panel) return;
-            const mode = idiaPlayer.loading ? 'loading' : idiaPlayer.active && !idiaPlayer.presenting ? 'walking' : '';
-            if (!mode) {
+            if (!idiaPlayer.loading) {
                 if (panel.dataset.idiaNarration) {
                     delete panel.dataset.idiaNarration;
-                    panel.classList.remove('idia-walking-instructions');
+                    panel.classList.remove('idia-loading');
                     actionNarration.reset();
                 }
                 return;
             }
             const heading = document.getElementById('scene-narration-kicker');
             const body = document.getElementById('scene-narration-body');
-            const title = mode === 'loading' ? 'Loading Idia(B)' : 'Playing as Idia(B)';
-            const description = mode === 'loading'
-                ? `B: Biped...${idiaPlayer.loadPercent === null ? '' : ` ${idiaPlayer.loadPercent}%`}`
-                : IDIA_WALKING_INSTRUCTIONS;
+            const title = `Loading ${idiaName()}`;
+            const description =
+                `${selectedIdia === 'B' ? 'B: Biped' : 'Q: Quadruped'}...${idiaPlayer.loadPercent === null ? '' : ` ${idiaPlayer.loadPercent}%`}`;
             setIdiaLabel(heading, title);
             if (body.textContent !== description) body.textContent = description;
-            if (panel.dataset.idiaNarration === mode && panel.classList.contains('visible')) return;
+            if (panel.dataset.idiaNarration === 'loading' && panel.classList.contains('visible')) return;
 
             actionNarration.reset();
-            panel.dataset.idiaNarration = mode;
+            panel.dataset.idiaNarration = 'loading';
             panel.classList.remove('exhausted-listings');
-            panel.classList.add('idia-walking-instructions', 'visible');
+            panel.classList.add('idia-loading', 'visible');
             panel.setAttribute('aria-hidden', 'false');
         }
 
@@ -3728,7 +3165,7 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
         let idiaEscortIdleAt = 0;
 
         function updateIdiaCupidTrail() {
-            const leader = (idiaPlayer.atHQ || idiaEscortCupid) ? idiaPlayer.visibleModel : null;
+            const leader = idiaPlayer.visibleModel;
             if (!leader) {
                 if (idiaEscortCupid) {
                     idiaEscortCupid.walkAction?.setEffectiveTimeScale(1);
@@ -3836,7 +3273,7 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
                 }
                 return;
             }
-            if (!idiaPlayer.atHQ || !idiaEscortCupid?.model.visible || idiaPlayer.presenting ||
+            if (!idiaPlayer.active || !idiaEscortCupid?.model.visible || idiaPlayer.presenting ||
                 delta <= 0 || performanceRetiredCount >= 2 || sceneTime < nextPerformanceCheckAt) {
                 hqFrameTime = hqFrameCount = slowHQSamples = 0;
                 return;
@@ -3890,120 +3327,12 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
             window.dispatchEvent(new Event('venus-performance-notice-change'));
         }
 
-        function stopCurrentEpisodeScene(keepPlayer = false) {
-            stopIdiaConversation();
-            if (!keepPlayer) {
-                idiaPlayer.stop();
-                idiaEscortCupid = null;
-                idiaCupidTrail.length = 0;
-            }
-            museumWithoutIdia = false;
-            rotatingWorld.position.y = 0;
-            daySkyTransition.reset();
-            actionNarration.reset();
-            anxiousCupids = false; anxiousGrowlTimer = 0; anxiousBurstTimer = 0;
-            guards.forEach(guard => { guard.anxiousSpeedBlend = 0; guard.anxiousPaceTimer = 0; guard.anxiousHopTimer = null; });
-            idiaPaparazzi.reset();
-            idiaPaparazziCue = null;
-            proximityGrowls.reset();
-            symbolReactions.clear();
-            sceneGeneration += 1;
-            sceneTimers = [];
-            dialogueRunId += 1; dialogueActive = false; dialogueSelectionInFlight = false;
-            excitedJumpSequenceId += 1; excitedJumpSequenceActive = false;
-            museumGrwm.reset(); museumReturn.reset(); idiaSequence.reset(); museumWalkerPass.reset();
-            clearIdiaRestThought();
-            clearStarburstQueue();
-            stopSceneAudioNodes();
-            // Finish the prior takeovers immediately; their fading cleanup must not enter the new scene.
-            queuedCartLaughs = completedKachingBursts = 0;
-            finishCartLaughTakeover(true);
-            document.querySelectorAll('#cart-laugh-wave').forEach(wave => wave.remove());
-            if (masterGainNode) masterGainNode.gain.value = globalVolume;
-            videosPlayingBeforePause = [];
-            document.querySelectorAll('video').forEach(video => { video.pause(); video.autoplay = false; video.removeAttribute('src'); video.load(); });
-            closeCupidIdCard();
-            portalState = 'closed';
-            if (sceneNarrationTimeout) window.clearTimeout(sceneNarrationTimeout);
-            sceneNarrationTimeout = null;
-            const narrationPanel = document.getElementById('scene-narration-panel');
-            if (narrationPanel) {
-                delete narrationPanel.dataset.idiaNarration;
-                narrationPanel.classList.remove('visible', 'has-unread-message', 'idia-walking-instructions');
-            }
-            document.getElementById('scene-narration-panel')?.setAttribute('aria-hidden', 'true');
-            clearSceneReactionsForLaughter();
-            if (masterGainNode) masterGainNode.gain.value = globalVolume;
-            window.dispatchEvent(new CustomEvent('venus-scene-change', { detail: { generation: sceneGeneration } }));
-            document.getElementById('canvas-container')?.classList.remove('grwm-scene-return');
-            cameraFocusTransition = null;
-            museumHandoffPending = false;
-            walkerExitCameraLocked = museumCameraLocked = museumEyeLevelTransition = false;
-            controls.enableDamping = defaultControlsDamping;
-            if (postNameWalker) {
-                postNameWalker.model.visible = false;
-                postNameWalker.started = postNameWalker.leaving = false;
-                postNameWalker.departed = true;
-                postNameWalker.lastStepPhase = null;
-                postNameWalker.mixer?.stopAllAction();
-                postNameWalker.activeAction = null;
-            }
-            guards.forEach(guard => guard.mixer?.stopAllAction());
-            postNameWalkerRequested = false;
-            openingAnxietyDueAt = null;
-            openingWalkerDueAt = null;
-            document.getElementById('venus-walker-name')?.classList.remove('visible');
-            floorRotationSpeed = 0;
-            cupidNameSequenceActive = false;
-            cupidNamesHaveAppeared = true;
-            document.querySelectorAll('.grwm-pop-icon').forEach(icon => icon.remove());
-            // Reset callbacks can schedule effects: discard them before opening the destination.
-            sceneTimers = [];
-            stopSceneAudioNodes();
-        }
-
-        function navigateEpisodeScene(destination, keepPlayer = false) {
-            if (!['wander', 'grwm', 'idia'].includes(destination)) return;
-            stopCurrentEpisodeScene(keepPlayer);
-            idiaCrossingDialogueResumeAt = keepPlayer ? sceneTime + 3 : 0;
-            idiaListingResumeAt = 0;
-            const escortCupid = keepPlayer ? idiaEscortCupid : null;
-            // Navigation skips the opening callback that normally enables narration.
-            sceneNarrationReady = true;
-            guards.forEach(guard => {
-                guard.model.visible = true; guard.handoffMotion = false; guard.state = 'walking';
-                guard.bubbleToken = (guard.bubbleToken || 0) + 1;
-                guard.speechBubble?.classList.remove('visible', 'dialogue-line', 'thought-text-bubble', 'thought-image-bubble');
-                guard.idLabel?.classList.remove('visible');
-                guard.nameTag?.classList.remove('visible');
-                guard.motherTransitionDirection = null;
-                guard.motherWalkTimer = 18 + Math.random() * 72;
-                guard.motherRestTimer = 0;
-                guard.excitementJumpElapsed = guard.excitementJumpDuration = guard.excitementJumpOffset = 0;
-                guard.excitementSpinElapsed = guard.excitementSpinDuration = 0;
-                guard.lastStepPhase = null;
-                guard.sitIdleAction?.stop();
-                guard.walkAction?.reset().setEffectiveTimeScale(1).play();
-                if (guard !== escortCupid) {
-                    guard.pickNewTarget();
-                    registerGuardWithNavigation(guard);
-                }
-            });
-            nextDialogueAt = sceneTime + 2;
-            if (destination === 'grwm') museumGrwm.begin();
-            else if (destination === 'idia') openIdiaMuseum(escortCupid);
-            else showSceneNarration('At Venus HQ…', 'The CUPIDs wander.');
-        }
         const sceneMap = document.getElementById('episode-scene-map');
-        const sceneMapButtons = sceneMap.querySelectorAll('[data-episode-scene]');
-        const museumOpeningNotice = document.getElementById('museum-opening-notice');
         // The map sits above the canvas and receives wheel input before OrbitControls.
         sceneMap.addEventListener('wheel', event => {
             event.preventDefault();
         }, { passive: false });
-        let currentMapDestination = 'wander';
         const cupidMapTracker = document.getElementById('map-cupid-tracker');
-        const idiaMapMarker = document.getElementById('map-idia-marker');
         const idiaPlayerMapMarker = document.getElementById('map-idia-player-marker');
         const walkingMapTracker = document.getElementById('map-walking-tracker');
         const cupidMapMarkers = new Map();
@@ -4028,15 +3357,10 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
                 if (marker && marker.parentElement !== cupidTracker) cupidTracker.append(marker);
                 placeSceneMapMarker(marker, guard.model, isEscort ? PLAYER_WALK_LIMIT : BOUND_LIMIT);
             });
-            const npcModel = idiaSequence.active && !idiaPlayer.presenting ? idiaSequence.visibleModel : null;
-            placeSceneMapMarker(idiaMapMarker, npcModel);
             const playerModel = idiaPlayer.visibleModel;
             placeSceneMapMarker(idiaPlayerMapMarker, playerModel, PLAYER_WALK_LIMIT);
             if (playerModel && idiaPlayerMapMarker) {
                 idiaPlayerMapMarker.style.setProperty('--idia-map-heading', `${Math.PI - playerModel.rotation.y}rad`);
-            }
-            if (npcModel && idiaMapMarker) {
-                idiaMapMarker.style.setProperty('--idia-map-heading', `${Math.PI - npcModel.rotation.y}rad`);
             }
         }
 
@@ -4049,77 +3373,6 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
             button?.setAttribute('aria-expanded', 'false');
             button?.setAttribute('aria-label', 'Show CUPID roster');
         }
-        let museumWaitTimer;
-
-        function museumWaitMessage(phase) {
-            if (phase === 'loading') return 'Please Wait. The Museum is about to Open';
-            if (['preparing', 'entering', 'paparazzi-pose'].includes(phase)) {
-                return `${idiaSequence.displayName} is arriving. Please wait.`;
-            }
-            return '';
-        }
-
-        function hideMuseumWaitNotice() {
-            clearTimeout(museumWaitTimer);
-            museumOpeningNotice.hidden = true;
-        }
-
-        function showMuseumWaitNotice(message) {
-            clearTimeout(museumWaitTimer);
-            setIdiaLabel(museumOpeningNotice, message);
-            museumOpeningNotice.hidden = false;
-            if (idiaSequence.phase !== 'loading') {
-                museumWaitTimer = setTimeout(hideMuseumWaitNotice, 3000);
-            }
-        }
-
-        function updateSceneMap() {
-            if (sceneMapButtons[0]?.disabled && episodeStartedAt !== null &&
-                numGuards > 0 && guards.length === numGuards && guards.every(guard => guard.hasLanded)) {
-                sceneMapButtons.forEach(button => { button.disabled = false; });
-            }
-            if (!museumOpeningNotice.hidden) {
-                const message = museumWaitMessage(idiaSequence.phase);
-                if (!message) hideMuseumWaitNotice();
-                else if (museumOpeningNotice.textContent !== message) showMuseumWaitNotice(message);
-            }
-            const destination = museumWithoutIdia || (idiaSequence.active && idiaSequence.phase !== 'returning')
-                ? 'idia'
-                : museumGrwm.active ? 'grwm' : 'wander';
-            if (destination === currentMapDestination) return;
-            currentMapDestination = destination;
-            sceneMapButtons.forEach(button => {
-                if (button.dataset.episodeScene === destination) {
-                    button.setAttribute('aria-current', 'location');
-                } else {
-                    button.removeAttribute('aria-current');
-                }
-            });
-        }
-
-        sceneMapButtons.forEach(button => {
-            button.addEventListener('click', () => {
-                closeRosterList();
-                const destination = button.dataset.episodeScene;
-                const waitMessage = destination === 'idia' ? museumWaitMessage(idiaSequence.phase) : '';
-                if (waitMessage) {
-                    showMuseumWaitNotice(waitMessage);
-                    return;
-                }
-                navigateEpisodeScene(destination);
-                updateSceneMap();
-            });
-        });
-
-        document.addEventListener('keydown', event => {
-            if (event.key !== 'Escape' || event.defaultPrevented || event.repeat ||
-                !museumGrwm.active || isInfoModalOpen()) return;
-            event.preventDefault();
-            event.stopPropagation();
-            navigateEpisodeScene('wander');
-            updateSceneMap();
-        });
-
         const WALKER_MODEL_URL = sharedWalkerUrl;
         let postNameWalker = null;
         let postNameWalkerRequested = false;
@@ -4136,8 +3389,8 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
             const anchor = openingWalkerVisible
                 ? postNameWalker.visualScaleGroup.localToWorld(walkerNamePosition.set(
                     0, postNameWalker.baseBoundsMinY + postNameWalker.baseHeight * 0.68, 0))
-                : museumWalkerPass.getNameAnchor(walkerNamePosition);
-            const source = openingWalkerVisible ? postNameWalker : anchor && museumWalkerPass.crossing;
+                : null;
+            const source = openingWalkerVisible ? postNameWalker : null;
             if (source !== walkerNameSource) {
                 walkerNameSource = source;
                 walkerNameShownAt = null;
@@ -4161,14 +3414,13 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
         }
 
         const idiaNameTags = [
-            { character: idiaSequence, element: document.getElementById('idia-entrance-name'), height: 20, shownAt: null },
             { character: idiaPlayer, element: document.getElementById('idia-player-entrance-name'), height: PLAYER_HEIGHT + 1, shownAt: null },
         ];
         const idiaNamePosition = new THREE.Vector3();
 
         function updateIdiaNameTags() {
             for (const tag of idiaNameTags) {
-                const model = tag.character === idiaSequence && idiaPlayer.presenting ? null : tag.character.visibleModel;
+                const model = tag.character.visibleModel;
                 if (!model) {
                     tag.shownAt = null;
                     tag.element.classList.remove('visible');
@@ -4217,7 +3469,7 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
         function showIdiaAttentionResponse() {
             if (!idiaAttentionBubble) return;
             idiaAttentionBubble.textContent = randomIdiaAttentionResponse();
-            const from = Math.max(sceneTime, idiaCrossingDialogueResumeAt);
+            const from = sceneTime;
             idiaAttentionResponse = { generation: sceneGeneration, from, until: from + 2.2 };
             // Give the response's fade-out time to finish before restoring the listing bubble.
             idiaListingResumeAt = idiaAttentionResponse.until + 0.2;
@@ -4316,7 +3568,7 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
             const escort = idiaEscortCupid?.model.visible ? idiaEscortCupid : null;
             if (idiaConversation && (!model || escort !== idiaConversation.escort)) stopIdiaConversation();
             if (!model || !escort?.hasLanded || idiaPlayer.presenting || isPaused || document.hidden ||
-                isInfoModalOpen() || isLaughterEffectsTakeoverActive() || sceneTime < idiaCrossingDialogueResumeAt) return;
+                isInfoModalOpen() || isLaughterEffectsTakeoverActive()) return;
 
             const attentionInterruptsListing = sceneTime < idiaListingResumeAt;
             idiaListingBubble.hidden = attentionInterruptsListing;
@@ -4424,58 +3676,6 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
             return fillers[Math.floor(Math.random() * fillers.length)]();
         }
 
-        const idiaRestBubble = document.getElementById('idia-rest-thought');
-        const idiaRestPosition = new THREE.Vector3();
-        let idiaRestSearch = null;
-        let idiaRestListings = [];
-
-        function clearIdiaRestThought() {
-            idiaRestBubble.classList.remove('visible');
-            idiaRestSearch?.abort();
-            idiaRestSearch = null;
-            idiaRestListings = [];
-        }
-
-        function updateIdiaRestThought() {
-            const progress = idiaSequence.restProgress;
-            const model = idiaPlayer.presenting ? null : idiaSequence.visibleModel;
-            if (progress === null || !model) {
-                clearIdiaRestThought();
-                return;
-            }
-            if (!idiaRestSearch && !isPaused && !document.hidden) {
-                const search = new AbortController();
-                idiaRestSearch = search;
-                const params = new URLSearchParams({ q: 'Queen Idia', marketplace: 'WORLDWIDE', limit: '24' });
-                void fetch(`/api/ebay/search?${params}`, { cache: 'no-store', signal: search.signal })
-                    .then(response => {
-                        if (!response.ok) throw new Error(`eBay search returned ${response.status}`);
-                        return response.json();
-                    })
-                    .then(({ items }) => {
-                        if (idiaRestSearch !== search || idiaSequence.restProgress === null) return;
-                        const listings = (items ?? []).filter(isIdiaFind);
-                        idiaRestListings = [...new Map(listings.map(item => [item.title.trim(), item])).values()].slice(0, 2);
-                    })
-                    .catch(error => {
-                        if (!search.signal.aborted) console.warn('Unable to search eBay for Idia:', error);
-                    });
-            }
-            const listing = progress >= 0.2 && progress < 0.7
-                ? idiaRestListings[Number(progress >= 0.45)] ?? idiaRestListings[0]
-                : null;
-            const thought = listing?.title.trim() ?? (progress < 0.7 ? 'Hmmm…' : 'Ahhhh…');
-            if (idiaRestBubble.textContent !== thought) idiaRestBubble.textContent = thought;
-            const { x, y, z } = idiaSequence.getThoughtAnchor(idiaRestPosition).project(camera);
-            const inView = Math.abs(x) < 0.95 && y > -0.95 && Math.abs(z) < 1;
-            idiaRestBubble.classList.toggle('visible', inView);
-            if (inView && listing) recordSessionFind(idiaGallery, listing);
-            if (inView) {
-                idiaRestBubble.style.left = `${(x + 1) * 50}%`;
-                idiaRestBubble.style.top = `${(1 - Math.min(y, 0.85)) * 50}%`;
-            }
-        }
-
         function transitionWalkerAnimation(nextAction) {
             if (!postNameWalker || !nextAction) return;
             if (postNameWalker.activeAction === nextAction) {
@@ -4568,7 +3768,6 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
             const exitDistance = Math.max(110, camera.position.distanceTo(controls.target) * 2.5);
 
             postNameWalker.leaving = true;
-            showSceneNarration('MEANWHILE…', 'Venus heads to a Museum in London.');
             postNameWalker.targetIndex = -1;
             postNameWalker.yieldedGuards.clear();
             postNameWalker.target.set(
@@ -4586,20 +3785,6 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
             postNameWalker.leaving = false;
             postNameWalker.departed = true;
             postNameWalker.started = false;
-            // Return the camera to eye level after Venus leaves.
-            museumHandoffPending = true;
-            walkerExitCameraLocked = true;
-            controls.enablePan = false;
-            controls.enableDamping = false;
-            transitionCameraToEyeLevel();
-        }
-
-        function advanceToMuseumAfterDeparture() {
-            if (!museumHandoffPending || walkerExitCameraLocked ||
-                sceneEntry?.getAttribute('aria-hidden') === 'true' ||
-                activeCupidCardGuardId != null || isLaughterEffectsTakeoverActive()) return;
-            museumHandoffPending = false;
-            openIdiaMuseum();
         }
 
         function prepareCupidsForWalkerPose() {
@@ -5027,7 +4212,7 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
                     marker.className = guard.isMother ? 'episode-map-dot mothership' : 'episode-map-dot';
                     marker.hidden = true;
                     marker.addEventListener('click', () => {
-                        if (!guard.model.visible || museumGrwm.blocksCharacterSelection || isInfoModalOpen() ||
+                        if (!guard.model.visible || isInfoModalOpen() ||
                             isLaughterEffectsTakeoverActive()) return;
                         selectCupidInScene(guard.id);
                     });
@@ -5171,17 +4356,17 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
                 controls.enabled && isPlayableIdiaHeadClipped()) {
                 message = "Want to see Idia's head? Zoom out and pan up.";
             } else if (activeCupidCardGuardId === null && !viewingIdiaGallery && !isInfoModalOpen() &&
-                !museumGrwm.active && controls.enabled && controls.enableZoom && cameraOverlapsCupid()) {
+                controls.enabled && controls.enableZoom && cameraOverlapsCupid()) {
                 message = zoomOut;
             } else if (activeCupidCardGuardId === null && !viewingIdiaGallery && !isInfoModalOpen() &&
-                !museumGrwm.active && !isLaughterEffectsTakeoverActive() &&
+                !isLaughterEffectsTakeoverActive() &&
                 (hoveredCharacter === idiaPlayerGallery ? idiaPlayer.visibleModel
-                    : hoveredCharacter === idiaGallery ? idiaSequence.visibleModel : guardsById[hoveredCharacter]?.model?.visible)) {
+                    : guardsById[hoveredCharacter]?.model?.visible)) {
                 message = hoveredCharacter === idiaPlayerGallery
-                    ? (idiaPlayer.atHQ ? 'Click Idia(B) to see recent finds' : 'Click Idia(B) to see her DNA')
-                    : hoveredCharacter === idiaGallery ? `Click ${idiaSequence.displayName} to read stats` : 'Click cupid to read stats';
-            } else if (activeCupidCardGuardId === null && !cameraFocusTransition && !museumCameraLocked &&
-                !walkerExitCameraLocked && !isInfoModalOpen() && controls.enabled && controls.enableZoom) {
+                    ? `Click ${idiaName()} to see recent finds`
+                    : 'Click cupid to read stats';
+            } else if (activeCupidCardGuardId === null && !cameraFocusTransition &&
+                !isInfoModalOpen() && controls.enabled && controls.enableZoom) {
                 const distance = camera.position.distanceTo(controls.target);
                 const zoomIn = 'Scroll up to zoom in ↑';
                 // Keep the visible hint until the camera moves clearly back into range.
@@ -5202,44 +4387,6 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
             setIdiaLabel(sceneStatusNotice, message);
         }
 
-        const panelIdiaCenter = new THREE.Vector3(0, PLAYER_HEIGHT * 0.5, 0);
-        function createEpisodeCameraPanel(position, name, options) {
-            const id = `episode-${position}-view`;
-            return createSecondView({
-                THREE, renderer, scene, mainCamera: camera, name,
-                button: document.getElementById(`${id}-toggle`),
-                panel: document.getElementById(`${id}-panel`),
-                canvas: document.getElementById(id),
-                focusControl: document.getElementById(`${id}-focus`),
-                getCupids: () => guards.filter(guard => guard.model.visible && guard.hasLanded),
-                getSubject: cupid => {
-                    if (cupid) return { model: cupid.model, center: cupid.focusTarget, distance: cupid.focusDistance };
-                    const idia = idiaPlayer.visibleModel ?? idiaSequence.visibleModel;
-                    return idia ? { model: idia, center: panelIdiaCenter, distance: 20 } : null;
-                },
-                ...options,
-            });
-        }
-
-        const thirdViewControl = document.getElementById('episode-third-view-control');
-        const thirdView = createEpisodeCameraPanel('third', 'Panel III', {
-            viewSide: -1,
-            canOpen: () => !thirdViewControl.hidden,
-        });
-        const secondView = createEpisodeCameraPanel('second', 'Panel II', {
-            onOpenChange(open) {
-                if (!open) {
-                    if (thirdViewControl.contains(document.activeElement)) {
-                        document.getElementById('episode-second-view-toggle').focus({ preventScroll: true });
-                    }
-                    thirdView.close();
-                }
-                thirdViewControl.hidden = !open;
-            },
-        });
-        window.addEventListener('venus-scene-change', secondView.close);
-        const updateCameraFeeds = createCameraFeedScheduler(secondView, thirdView);
-
         function animate() {
             requestAnimationFrame(animate);
             if (resolveEntry && sceneEntry?.hasAttribute('data-entering')) {
@@ -5248,20 +4395,15 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
             }
             if (!document.hidden) {
                 updateSceneStatusNotice();
-                updateSceneMap();
-                const inIdiaScene = museumWithoutIdia || (idiaSequence.active && idiaSequence.phase !== 'returning');
-                sceneRoot.classList.toggle('idia-scene-active', inIdiaScene);
-                scene.fog.near = inIdiaScene ? 25 : 10;
-                scene.fog.far = inIdiaScene ? 105 : 75;
             }
             
             if (isPaused || document.hidden || isInfoModalOpen()) {
                 idiaPlayer.update(0);
-                updateIdiaWalkingInstructions();
+                updateIdiaLoadingNarration();
                 updateIdiaNameTags();
                 updateIdiaAttentionResponse();
                 updateIdiaConversation();
-                updateIdiaRestThought();
+
                 if (!performanceDeparture) updateHQPerformance(0);
                 const delta = clock.getDelta();
                 if (!document.hidden) {
@@ -5296,7 +4438,6 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
                 dueTimers.forEach(timer => timer.callback());
             }
 
-            if (comicCooldown > 0) comicCooldown -= delta;
 
             if (portalState === 'opening') {
                 portalScale = Math.min(1, portalScale + delta * 2.5);
@@ -5313,15 +4454,15 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
             }
 
             // Lock camera panning for the full portal transition and display.
-            controls.enablePan = idiaPlayer.active || (!walkerExitCameraLocked && !museumCameraLocked && portalState === 'closed');
-            controls.enableRotate = !walkerExitCameraLocked && !museumCameraLocked;
+            controls.enablePan = idiaPlayer.active || (portalState === 'closed');
+            controls.enableRotate = !idiaPlayer.entranceCameraActive;
             controls.enableZoom = true;
 
             updateRipples(delta);
             const idiaTrailLeader = updateIdiaCupidTrail();
             updateHQPerformance(delta);
             if (!idiaTrailLeader) {
-                if (!idiaSequence.active && !museumGrwm.blocksDialogue) updateOrangeGroupFormation(delta);
+                updateOrangeGroupFormation(delta);
                 prepareCupidsForWalkerPose();
             }
             if (navigationCrowd) navigationCrowd.update(Math.min(delta, 0.1));
@@ -5333,38 +4474,18 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
             }
             if (episodeStartedAt !== null && sceneGeneration === 0 && !postNameWalkerFailed &&
                 !postNameWalker?.started && !postNameWalker?.departed &&
-                (walkerOpensEpisode || (openingWalkerDueAt !== null && sceneTime >= openingWalkerDueAt))) {
+                openingWalkerDueAt !== null && sceneTime >= openingWalkerDueAt) {
                 if (!postNameWalkerRequested || postNameWalker) startPostNameWalker();
             }
             const waitingForOpeningWalker = openingWalkerDueAt !== null && !postNameWalker?.started && !postNameWalkerFailed;
-            anxiousCupids = (waitingForOpeningWalker || museumGrwm.phase === 're-entering') && !idiaSequence.active;
-            const holdCUPIDEntrance = walkerOpensEpisode && sceneGeneration === 0 && !postNameWalkerFailed &&
-                (episodeStartedAt === null || (walkerNameShownAt === null && sceneTime - episodeStartedAt < 8));
+            anxiousCupids = waitingForOpeningWalker;
             const viewerIdle = episodeStartedAt !== null &&
                 sceneTime - Math.max(episodeStartedAt, lastViewerInputAt) >= 60 &&
-                !anxiousCupids && !idiaSequence.active && !museumGrwm.active && !postNameWalker?.started;
+                !anxiousCupids && !postNameWalker?.started;
             for (const guard of guards) {
-                if (holdCUPIDEntrance && guard.state === 'waiting') continue;
                 guard.update(delta, guards, guard === idiaEscortCupid ? idiaTrailLeader : null, viewerIdle);
             }
-            proximityGrowls.update(delta, idiaEscortCupid ? guards.filter(guard => guard !== idiaEscortCupid) : guards);
             updatePostNameWalker(delta);
-            if (!idiaPlayer.atHQ &&
-                !idiaPlayer.loading && !idiaPlayer.presenting) {
-                idiaSequence.update(delta, idiaPlayer.active, idiaPlayer.hasWalked);
-            }
-            museumWalkerPass.update(delta);
-            daySkyTransition.update(delta, museumWalkerPass.transitionPhase);
-            // Rotate the floor and its shadow receiver together, easing in and out.
-            const targetFloorSpeed = idiaSequence.phase === 'pressing' ? 0.12 : 0;
-            const floorEase = Math.exp(-2 * delta);
-            const floorTurn = targetFloorSpeed * delta +
-                (floorRotationSpeed - targetFloorSpeed) * (1 - floorEase) / 2;
-            floorGroup.rotation.y += floorTurn;
-            idiaSequence.rotateWithFloor(floorTurn);
-            floorRotationSpeed = targetFloorSpeed + (floorRotationSpeed - targetFloorSpeed) * floorEase;
-            museumReturn.update(delta);
-            museumGrwm.update(delta, dialogueActive);
             const anxiousWalkers = guards.filter(guard =>
                 guard !== idiaEscortCupid && guard.hasLanded && guard.model?.visible && !guard.handoffMotion && guard.state === 'walking');
             if (anxiousCupids && !isInfoModalOpen() && !document.getElementById('cupid-id-overlay')?.classList.contains('visible') && anxiousWalkers.length) {
@@ -5380,15 +4501,9 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
                     renderDialogueStarburst(anxietyStarburstLabel(), 1900, false, true);
                     anxiousBurstTimer = 2.3 + Math.random() * 1.3;
                 }
-                anxiousGrowlTimer -= delta;
-                if (anxiousGrowlTimer <= 0) {
-                    showComicText('Grrrrrrrrr!', true);
-                    anxiousGrowlTimer = 2 + Math.random() * 1.5;
-                }
             } else if (!anxiousCupids) {
                 anxiousBurstTimer = 0;
                 document.querySelectorAll('.price-star-anxious').forEach(burst => burst.remove());
-                anxiousGrowlTimer = 0;
                 guards.forEach(guard => { guard.anxiousHopTimer = null; });
             }
             updateCupidRoster();
@@ -5421,7 +4536,7 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
 
             if (episodeStartedAt !== null && !cupidNamesHaveAppeared && !cupidNameSequenceActive &&
                 guards.length === numGuards && guards.every(guard => guard.hasLanded)) {
-                loadPostNameWalker();
+                startSelectedIdia();
                 closeCupidIdCard();
                 beginCupidNameSequence();
             }
@@ -5437,37 +4552,20 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
                 idiaMapTipsShown = true;
                 idiaMapTips.hidden = false;
             }
-            updateIdiaPaparazziCue();
-            updatePlayerPaparazziCue();
-            updateIdiaWalkingInstructions();
-            const museumOrbitAvailable = museumCameraLocked && !cameraFocusTransition &&
-                (idiaPlayer.active ? !idiaPlayer.entranceCameraActive
-                    : ['entering', 'roaming', 'roaming-after', 'centering', 'aligning', 'pressing', 'recovering',
-                       'viewer-approach', 'viewer-pause', 'paparazzi-pose', 'ending-approach', 'ending-idle', 'exiting'].includes(idiaSequence.phase));
-            controls.enableRotate = !walkerExitCameraLocked && (!museumCameraLocked || museumOrbitAvailable);
+            updateIdiaLoadingNarration();
             controls.update();
-            updatePlayIdia();
             if (focusFinished) {
                 cameraFocusTransition = null;
-                if (museumEyeLevelTransition) {
-                    museumEyeLevelTransition = false;
-                    controls.enableDamping = defaultControlsDamping;
-                }
-                if (walkerExitCameraLocked) {
-                    walkerExitCameraLocked = false;
-                    controls.enableDamping = defaultControlsDamping;
-                }
             }
-            advanceToMuseumAfterDeparture();
             updateWalkerPerspectiveScale();
             updateWalkerNameTag();
             updateIdiaNameTags();
             updateIdiaAttentionResponse();
             updateIdiaConversation(delta);
             updateIdiaBubbleTail();
-            updateIdiaRestThought();
+
             updateSceneMapPositions();
-            renderEpisodeFrame(delta);
+            renderEpisodeFrame();
         }
 
         function resizeSceneRenderer() {
@@ -5520,7 +4618,7 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
 
         function cupidAtPointer(event) {
             if (sceneEntry?.getAttribute('aria-hidden') === 'true' || isInfoModalOpen() ||
-                museumGrwm.blocksCharacterSelection || isLaughterEffectsTakeoverActive()) return;
+                isLaughterEffectsTakeoverActive()) return;
 
             const bounds = sceneCanvas.getBoundingClientRect();
             const x = (event.clientX - bounds.left) / bounds.width;
@@ -5533,11 +4631,6 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
                     if (mesh.isMesh) meshOwners.set(mesh, guard.id);
                 });
             });
-            if (idiaSequence.active && !idiaPlayer.presenting) {
-                idiaSequence.visibleModel?.traverseVisible(mesh => {
-                    if (mesh.isMesh) meshOwners.set(mesh, idiaGallery);
-                });
-            }
             if (!idiaPlayer.entranceCameraActive) {
                 idiaPlayer.visibleModel?.traverseVisible(mesh => {
                     if (mesh.isMesh) meshOwners.set(mesh, idiaPlayerGallery);
@@ -5547,67 +4640,8 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
             cupidRaycaster.layers.mask = camera.layers.mask;
             cupidRaycaster.setFromCamera(cupidPointer, camera);
             const [hit] = cupidRaycaster.intersectObjects([...meshOwners.keys()], false);
-            return hit ? meshOwners.get(hit.object) : undefined;
-        }
-
-        const idiaDnaCenter = new THREE.Vector3();
-        const idiaDnaCameraPan = new THREE.Vector3();
-        const idiaDnaViewDirection = new THREE.Vector3();
-        const idiaDnaCaptions = ['Leopard + Idia', 'Ẹkpẹn + Idia', 'Part leopard. Part Idia.'];
-
-        function centerIdiaDnaSubject() {
-            const { model, center } = idiaDnaFocus;
-            if (!model.visible) {
-                closeIdiaDnaPanel();
-                return;
-            }
-            model.localToWorld(idiaDnaCenter.copy(center));
-            camera.getWorldDirection(idiaDnaViewDirection);
-            // Pan across the view plane to preserve the subject's depth and viewing angle.
-            idiaDnaCameraPan.copy(idiaDnaCenter).sub(camera.position).projectOnPlane(idiaDnaViewDirection);
-            camera.position.add(idiaDnaCameraPan);
-            controls.target.add(idiaDnaCameraPan);
-        }
-
-        function openIdiaDnaPanel(subject) {
-            const model = subject === 'Q' ? idiaSequence.visibleModel : idiaPlayer.visibleModel;
-            if (!model) return;
-            const center = new THREE.Box3().setFromObject(model).getCenter(new THREE.Vector3());
-            idiaDnaFocus = { model, center: model.worldToLocal(center) };
-            document.querySelector('#idia-dna-title sup').textContent = subject === 'Q'
-                ? idiaSequence.displayName.slice('Idia'.length)
-                : '(B)';
-            document.getElementById('idia-dna-alternate-caption').textContent =
-                idiaDnaCaptions[Math.floor(Math.random() * idiaDnaCaptions.length)];
-            idiaDnaOverlay.dataset.subject = subject;
-            idiaDnaOverlay.ariaHidden = 'false';
-            if (subject === 'Q') interruptIdiaPaparazziForDna();
-        }
-
-        function closeIdiaDnaPanel() {
-            if (idiaDnaOverlay.ariaHidden === 'false' && idiaPaparazziCue?.afterDna) {
-                idiaPaparazziCue.startAt = sceneTime + 2;
-            }
-            idiaDnaFocus = null;
-            delete idiaDnaOverlay.dataset.subject;
-            idiaDnaOverlay.ariaHidden = 'true';
-        }
-
-        idiaDnaOverlay.addEventListener('click', closeIdiaDnaPanel);
-        window.addEventListener('venus-scene-change', closeIdiaDnaPanel);
-        document.addEventListener('keydown', event => {
-            if (event.key !== 'Escape' || event.defaultPrevented || idiaDnaOverlay.ariaHidden !== 'false') return;
-            event.preventDefault();
-            event.stopPropagation();
-            closeIdiaDnaPanel();
-        });
-
-        function selectIdiaInScene(owner) {
-            const isQuadruped = owner === idiaGallery;
-            const showIdiaDna = isQuadruped ? !sessionFindsByGallery.get(owner)?.length : !idiaPlayer.atHQ;
-            if (showIdiaDna) openIdiaDnaPanel(isQuadruped ? 'Q' : 'B');
-            else openIdiaGallery(owner);
-            playSpeechBubbleSound();
+            const owner = hit ? meshOwners.get(hit.object) : undefined;
+            return owner;
         }
 
         sceneCanvas.addEventListener('pointerup', (event) => {
@@ -5615,8 +4649,9 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
             cupidPress = null;
             if (!press || press.id !== event.pointerId || movedFromCupidPress(event, press)) return;
             const owner = cupidAtPointer(event);
-            if (owner === idiaGallery || owner === idiaPlayerGallery) {
-                selectIdiaInScene(owner);
+            if (owner === idiaPlayerGallery) {
+                openIdiaGallery(owner);
+                playSpeechBubbleSound();
             } else if (typeof owner === 'number') {
                 selectCupidInScene(owner);
             }
@@ -5629,7 +4664,7 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
         });
         rosterToggleButton?.addEventListener('click', (event) => {
             event.stopPropagation();
-            if ((!hudShown && !idiaSequence.active) || !rosterList) return;
+            if (!hudShown || !rosterList) return;
             updateCupidRoster();
             rosterList.classList.add('visible');
             const isExpanded = rosterList.classList.toggle('roster-expanded');
@@ -5654,7 +4689,7 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
 
         rosterItems.forEach((item, index) => {
             item.addEventListener('click', () => {
-                if (guardsById[index] && (hudShown || idiaSequence.active) && !cupidNameSequenceActive) {
+                if (guardsById[index] && hudShown && !cupidNameSequenceActive) {
                     closeRosterList();
                     openCupidIdCard(index, false, true);
                     playSpeechBubbleSound();

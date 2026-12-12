@@ -8,7 +8,7 @@ test('roster retains missing members, tracks returns, and permits cards for offs
  const guards=[{model:{visible:true}},{model:{visible:false}},{model:{visible:true}}];
  const start=source.indexOf('        function updateCupidRoster()');
  const end=source.indexOf('        const WALK_SPEED', start);
- const update=vm.runInNewContext(source.slice(start,end)+'\nupdateCupidRoster',{rosterItems,guardsById:guards,ROMAN_NUMERALS:['I','II','III','IV']});
+ const update=vm.runInNewContext(source.slice(start,end)+'\nupdateCupidRoster',{idiaRosterItem:null,rosterItems,guardsById:guards,ROMAN_NUMERALS:['I','II','III','IV']});
  update();assert.equal(rosterItems.length,4);
  assert.equal(rosterItems[0].dataset.visible,'true');
  assert.equal(rosterItems[1].dataset.visible,'false');assert.equal(rosterItems[1].disabled,false);

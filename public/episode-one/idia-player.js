@@ -1,11 +1,11 @@
-import { applyIdiaSilver } from '/episode-one/idia-fits.js?v=leopard-silver-accessories';
+import { applyIdiaSilver, applyIdiaFit, applyMuseFit } from '/episode-one/idia-fits.js?v=leopard-silver-accessories';
 import { applyBodysuitHead, createHeadMask } from '/episode-one/idia-bodysuit.js?v=playable-head-finish';
 
+const Q_MODEL_URL = 'https://pub-36e8ee32ae6c4abcbbbdc04c56be492c.r2.dev/idiabritishmuseum.glb';
 const MODEL_URL = 'https://pub-36e8ee32ae6c4abcbbbdc04c56be492c.r2.dev/idiahumanly.glb';
 
 export const PLAYER_HEIGHT = 11;
 export const PLAYER_WALK_LIMIT = 72;
-export const IDIA_WALKING_INSTRUCTIONS = 'Walk with the arrow keys ★\u00a0Spacebar to move between the Museum & HQ ★\u00a0Esc to stop.';
 const MIN_CAMERA_DISTANCE = 32;
 const CAMERA_FOLLOW_RADIUS = 2;
 const ENTRANCE_ORBIT_SECONDS = 4;
@@ -15,10 +15,6 @@ const ENTRANCE_END_RADIUS = 44;
 const ENTRANCE_END_ANGLE = Math.PI / 10;
 const MAX_CAMERA_TARGET_HEIGHT = PLAYER_HEIGHT * 1.65;
 const WALK_SPEED = 6.5;
-const HQ_BORDER_Z = 0;
-const JUMP_LANDING_DISTANCE = 42;
-const CROSSING_FADE_SECONDS = 0.45;
-const MUSEUM_SPAWN_CLEARANCE = 36;
 const SHOE_CLEARANCE = 0.06;
 
 const movementKeys = new Map([
@@ -28,7 +24,7 @@ const movementKeys = new Map([
   ['KeyD', 'right'], ['ArrowRight', 'right'],
 ]);
 
-export function createIdiaPlayer({ THREE, loader, world, camera, controls, groundLevel, silverEnvMap, getLeopardMap, allowed, canMove, status, instructionSlides, onArriveAtHQ, onArriveAtMuseum, onBoundaryContact, crossingFade }) {
+export function createIdiaPlayer({ THREE, loader, world, camera, controls, groundLevel, silverEnvMap, allowed, canMove, status, instructionSlides, onBoundaryContact }) {
   const root = new THREE.Group();
   root.visible = false;
   world.add(root);
@@ -40,6 +36,15 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
   const keys = new Set();
   const forward = new THREE.Vector3();
   const right = new THREE.Vector3();
+  const directions = document.getElementById('idia-directions');
+  for (const button of directions.querySelectorAll('[data-move]')) {
+    button.addEventListener('pointerdown', event => {
+      event.preventDefault();
+      button.setPointerCapture(event.pointerId);
+      keys.add(button.dataset.move);
+    });
+    button.addEventListener('lostpointercapture', () => keys.delete(button.dataset.move));
+  }
   const movement = new THREE.Vector3();
   const nextPosition = new THREE.Vector3();
   const followTarget = new THREE.Vector3();
@@ -52,10 +57,7 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
   let character;
   let savedCamera;
   let entranceCamera = null;
-  let atHQ = false;
   let touchingBoundary = false;
-  let crossingElapsed = null;
-  let jumpRequested = false;
   let hasWalked = false;
 
   function stop() {
@@ -63,13 +65,10 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
     requested = false;
     keys.clear();
     if (instructionSlides) instructionSlides.hidden = true;
+    directions.hidden = true;
     root.visible = false;
-    atHQ = false;
     touchingBoundary = false;
-    crossingElapsed = null;
-    jumpRequested = false;
     hasWalked = false;
-    crossingFade.style.opacity = '0';
     character?.mixer.stopAllAction();
     if (entranceCamera) {
       controls.enabled = entranceCamera.controlsEnabled;
@@ -83,12 +82,12 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
     status.textContent = '';
   }
 
-  async function start() {
+  async function start(variant) {
     if (requested || !allowed() || !canMove()) return;
     requested = true;
     const id = ++requestId;
     try {
-      loadPromise ??= loader.loadAsync(MODEL_URL, ({ loaded, total }) => {
+      loadPromise ??= loader.loadAsync(variant === 'Q' ? Q_MODEL_URL : MODEL_URL, ({ loaded, total }) => {
         if (total > 0) loadPercent = Math.min(100, Math.floor(100 * loaded / total));
       }).then(({ scene: model, animations }) => {
         const bounds = new THREE.Box3().setFromObject(model, true);
@@ -101,8 +100,12 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
         visual.position.set(-center.x, -bounds.min.y, -center.z).multiplyScalar(visual.scale.x);
         const silver = new THREE.MeshStandardMaterial({ fog: false });
         applyIdiaSilver(silver, silverEnvMap);
-        const leopardMap = getLeopardMap()?.clone();
-        leopardMap?.repeat.multiplyScalar(1 / 3.15);
+        const leopardMap = new THREE.TextureLoader().load('/leopard-fur.png');
+        leopardMap.colorSpace = THREE.SRGBColorSpace;
+        leopardMap.flipY = false;
+        leopardMap.wrapS = leopardMap.wrapT = THREE.RepeatWrapping;
+        leopardMap.anisotropy = 4;
+        if (variant === 'Q') leopardMap.repeat.set(3, 3);
         const leopard = leopardMap && new THREE.MeshStandardMaterial({
           map: leopardMap,
           metalness: 0,
@@ -115,6 +118,28 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
         const silverAccessory = /^(?:shoes?(?:one|two|three|four|left|right|l|r)?|glass(?:es)?|ears?(?:rings?|left|right|l|r)?|neck(?:lace)?)(?:\d+)?$/i;
         model.traverse(node => {
           if (!node.isMesh) return;
+          if (variant === 'Q') {
+            node.castShadow = node.receiveShadow = true;
+            let finish = 'leopard';
+            for (let part = node; part && part !== model; part = part.parent) {
+              if (/^(shoeone|shoetwo|shoethree|shoefour|earrings|necklace|glasses)$/i.test(part.name)) {
+                finish = 'silver';
+                if (shoeName.test(part.name)) shoes.push(node);
+                break;
+              }
+              if (/^muse(one|two|three)$/i.test(part.name)) { finish = 'muse'; break; }
+            }
+            const prepare = material => {
+              const copy = material.clone();
+              copy.fog = false;
+              if (finish === 'silver') applyIdiaSilver(copy, silverEnvMap);
+              else if (finish === 'muse') applyMuseFit(copy);
+              else applyIdiaFit(THREE, node, copy, leopardMap);
+              return copy;
+            };
+            node.material = Array.isArray(node.material) ? node.material.map(prepare) : prepare(node.material);
+            return;
+          }
           for (let part = node; part && part !== model; part = part.parent) {
             const name = part.name.replace(/[\s_.-]/g, '');
             if (silverAccessory.test(name)) {
@@ -144,7 +169,7 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
         root.add(visual);
 
         const mixer = new THREE.AnimationMixer(model);
-        const walkClip = animations.find(clip => /walk/i.test(clip.name));
+        const walkClip = animations.find(clip => /^walk$/i.test(clip.name.split('|').pop().trim()) || (variant === 'B' && /walk/i.test(clip.name)));
         const idleClip = animations.find(clip => /idle|stand/i.test(clip.name));
         return {
           mixer,
@@ -170,9 +195,7 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
         position: camera.position.clone(),
         target: controls.target.clone(),
       };
-      world.worldToLocal(root.position.copy(controls.target));
-      root.position.set(THREE.MathUtils.clamp(root.position.x + 8, -32, 32), groundLevel,
-        THREE.MathUtils.clamp(root.position.z, -52, HQ_BORDER_Z - MUSEUM_SPAWN_CLEARANCE));
+      root.position.set(0, groundLevel, 0);
       // Frame the full playable model immediately, even before the first step.
       cameraShift.copy(savedCamera.position).sub(savedCamera.target);
       cameraShift.y = 0;
@@ -207,8 +230,10 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
 
   function showWalkingInstructions() {
     status.textContent = '';
+    directions.hidden = false;
     if (instructionSlides) instructionSlides.hidden = false;
   }
+
 
   function updateEntranceCamera(delta) {
     const shot = entranceCamera;
@@ -277,17 +302,9 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
       }
       return;
     }
-    if (!root.visible || (event.code === 'Space' && event.target?.closest?.('.episode-camera-view-focus button'))) return;
+    if (!root.visible) return;
     if (entranceCamera) {
-      if (event.code === 'Space' || movementKeys.has(event.code)) event.preventDefault();
-      return;
-    }
-    if (event.code === 'Space') {
-      event.preventDefault();
-      if (!event.repeat && crossingElapsed === null) {
-        jumpRequested = true;
-        crossingElapsed = 0;
-      }
+      if (movementKeys.has(event.code)) event.preventDefault();
       return;
     }
     if (!movementKeys.has(event.code)) return;
@@ -339,36 +356,6 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
       character.walk?.stop();
       character.idle?.play();
     }
-    const enteringHQ = root.position.z >= HQ_BORDER_Z;
-    if (crossingElapsed === null && enteringHQ !== atHQ) crossingElapsed = 0;
-    if (crossingElapsed !== null) {
-      const previousElapsed = crossingElapsed;
-      crossingElapsed += step;
-      if (previousElapsed < CROSSING_FADE_SECONDS && crossingElapsed >= CROSSING_FADE_SECONDS) {
-        // Swap the scene at full fade while keeping Idia's position and camera framing.
-        crossingElapsed = CROSSING_FADE_SECONDS;
-        if (jumpRequested || enteringHQ !== atHQ) {
-          const previousPosition = root.getWorldPosition(followTarget);
-          if (jumpRequested) {
-            atHQ = !atHQ;
-            root.position.z = HQ_BORDER_Z + (atHQ ? 1 : -1) * JUMP_LANDING_DISTANCE;
-            touchingBoundary = false;
-          } else {
-            atHQ = enteringHQ;
-          }
-          if (atHQ) onArriveAtHQ(jumpRequested);
-          else onArriveAtMuseum(jumpRequested);
-          jumpRequested = false;
-          root.getWorldPosition(cameraShift).sub(previousPosition);
-          camera.position.add(cameraShift);
-          controls.target.add(cameraShift);
-        }
-      }
-      const fadeProgress = Math.max(0, 1 - Math.abs(crossingElapsed / CROSSING_FADE_SECONDS - 1));
-      crossingFade.style.opacity = String(fadeProgress * fadeProgress * (3 - 2 * fadeProgress));
-      if (crossingElapsed >= CROSSING_FADE_SECONDS * 2) crossingElapsed = null;
-    }
-
     const atBoundary = Math.abs(root.position.x) === PLAYER_WALK_LIMIT ||
       Math.abs(root.position.z) === PLAYER_WALK_LIMIT;
     if (atBoundary && !touchingBoundary) onBoundaryContact();
@@ -412,24 +399,12 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
 
   return {
     start, stop, update,
-    getPaparazziCloseUp(target, position) {
-      if (!root.visible) return false;
-      root.getWorldPosition(target);
-      target.y += PLAYER_HEIGHT * 0.74;
-      position.copy(camera.position).sub(target);
-      position.y = 0;
-      if (position.lengthSq() < 0.001) position.set(0, 0, 1);
-      position.setLength(PLAYER_HEIGHT * 0.95).add(target);
-      position.y += PLAYER_HEIGHT * 0.1;
-      return true;
-    },
     get loadPercent() { return loadPercent; },
     get loading() { return requested && !root.visible; },
-    get hasWalked() { return hasWalked; },
     get active() { return root.visible; },
+    get hasWalked() { return hasWalked; },
     get entranceCameraActive() { return entranceCamera !== null; },
     get presenting() { return entranceCamera !== null || Boolean(instructionSlides && !instructionSlides.hidden); },
-    get atHQ() { return atHQ; },
     get visibleModel() { return root.visible ? root : null; },
   };
 }

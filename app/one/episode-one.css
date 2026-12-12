@@ -14,20 +14,6 @@
             position: relative;
         }
 
-        #post-museum-day-sky {
-            position: fixed;
-            inset: 0;
-            z-index: 0;
-            pointer-events: none;
-            visibility: hidden;
-            opacity: 0;
-            background:
-                linear-gradient(to bottom, transparent 18%, rgba(0, 0, 0, 0.65) 36%, #000 52%),
-                #0495fe;
-            box-shadow: inset 0 0 22vw 11vw #000;
-        }
-        #post-museum-day-sky.visible { visibility: visible; }
-        #post-museum-day-sky.visible ~ .scene-moon-layer { visibility: hidden; }
 
         #canvas-container {
             width: 100%;
@@ -164,7 +150,7 @@
                 visibility 0s;
         }
 
-        #idia-play-btn, #pause-play-btn, #info-btn, #mute-btn, #roster-toggle-btn, #screenshot-mode-btn {
+        #pause-play-btn, #info-btn, #mute-btn, #roster-toggle-btn, #screenshot-mode-btn {
             background: transparent;
             border: none;
             display: flex;
@@ -429,7 +415,7 @@
             height: 22px;
         }
 
-        #idia-play-btn:not(:disabled):hover, #pause-play-btn:hover, #info-btn:hover, #mute-btn:hover, #roster-toggle-btn:hover, #screenshot-mode-btn:hover {
+        #pause-play-btn:hover, #info-btn:hover, #mute-btn:hover, #roster-toggle-btn:hover, #screenshot-mode-btn:hover {
             opacity: 0.8;
             transform: scale(1.15);
         }
@@ -508,8 +494,6 @@
             margin-right: 10px;
         }
 
-        #idia-play-btn:focus-visible { outline: 2px solid currentColor; }
-        #idia-play-btn:disabled { opacity: 0.5; cursor: default; }
 
         .roster-item.mother .status-dot {
             background-color: #00a86b;
@@ -1412,7 +1396,7 @@ body.episode-info-modal-open #cart-laugh-wave {
     gap: 8px;
 }
 
-#idia-play-btn, #roster-toggle-btn, #info-btn, #pause-play-btn, #mute-btn, #screenshot-mode-btn,
+#roster-toggle-btn, #info-btn, #pause-play-btn, #mute-btn, #screenshot-mode-btn,
 #venus-cart, .venus-cart-trigger {
     width: 36px;
     height: 36px;
@@ -1501,52 +1485,6 @@ body.episode-info-modal-open #cart-laugh-wave {
     overflow-wrap: normal;
 }
 
-#museum-grwm-overlay {
-    position: fixed;
-    inset: 0;
-    z-index: 390;
-    background: transparent;
-    opacity: 0;
-    visibility: hidden;
-    pointer-events: none;
-    transition: opacity 0.5s ease, visibility 0.5s;
-}
-#museum-grwm-overlay.visible { opacity: 1; visibility: visible; }
-#museum-grwm-title {
-    position: absolute; inset: 0; margin: 0; z-index: 3;
-    display: flex; flex-direction: column; align-items: center; justify-content: center;
-    padding: 24px 16px 20vh; color: #fed959;
-    font-family: 'Pinyon Script', cursive; font-weight: 400; font-style: normal;
-    font-size: clamp(3.2rem, 13vw, 15rem); line-height: 0.85; letter-spacing: 0.05em;
-    -webkit-text-stroke: 2px #000; text-align: center;
-    visibility: hidden;
-}
-#museum-grwm-title span {
-    display: block; opacity: 0; transform: scale(0.8);
-    text-shadow: none;
-}
-.title-visible #museum-grwm-title { visibility: visible; }
-.title-visible #museum-grwm-title span {
-    opacity: 1; transform: rotate(-4deg) scale(1);
-    text-shadow: var(--grwm-title-shadow);
-    transition: transform 2.5s ease-out, text-shadow 2.5s ease-out, opacity 1.5s ease-out;
-}
-.title-visible #museum-grwm-title span:nth-child(2) { transition-delay: 1.2s; }
-.title-visible #museum-grwm-title span:nth-child(3) { transition-delay: 2.4s; }
-#museum-grwm-clips { position: absolute; inset: 0; visibility: hidden; isolation: isolate; }
-.videos-visible #museum-grwm-clips { visibility: visible; }
-#museum-grwm-clips video {
-    position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
-    opacity: 0; z-index: 0; transition: opacity 650ms ease;
-}
-#museum-grwm-clips video.active { opacity: 1; z-index: 1; }
-#museum-grwm-clips video.outgoing { opacity: 1; z-index: 0; }
-#museum-grwm-clips .scene-film-grain { z-index: 2; }
-.circle-reveal #museum-grwm-clips { animation: museum-grwm-circle 1.4s cubic-bezier(0.16, 1, 0.3, 1) both; }
-@keyframes museum-grwm-circle {
-    from { clip-path: circle(0% at 50% 50%); }
-    to { clip-path: circle(150% at 50% 50%); }
-}
 
 /* Narration rises into view and wipes down as it leaves. */
 #scene-narration-panel {
@@ -1559,41 +1497,6 @@ body.episode-info-modal-open #cart-laugh-wave {
     transform: translateY(0);
     transition: clip-path 500ms cubic-bezier(0.22, 1, 0.36, 1), transform 500ms cubic-bezier(0.22, 1, 0.36, 1), opacity 400ms ease, visibility 0s;
 }
-/* Match the intro exit: shrink to a small circle, then fly off the screen. */
-.circle-exit #museum-grwm-clips { animation: museum-grwm-circle-exit 3s ease-in-out both; }
-@keyframes museum-grwm-circle-exit {
-    0% { clip-path: circle(150% at 50% 50%); }
-    68% { clip-path: circle(8vmin at 50% 50%); }
-    100% { clip-path: circle(6.6vmin at 170% -70%); }
-}
-
-/* A strong vignette sits over the GRWM clips and their film grain. */
-#museum-grwm-clips::after {
-    content: '';
-    position: absolute; inset: 0; z-index: 3; pointer-events: none;
-    background: radial-gradient(ellipse at center, transparent 8%, rgba(0, 0, 0, 0.5) 40%, rgba(0, 0, 0, 0.85) 75%, rgba(0, 0, 0, 0.98) 100%);
-}
-
-/* Title flies toward the viewer as the first clip fades into the scene. */
-.title-exiting #museum-grwm-title {
-    transform-origin: 50% 35%;
-    animation: museum-grwm-title-exit 3.2s cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-.title-exiting #museum-grwm-clips { animation: museum-grwm-first-fade 3.2s ease-in-out both; }
-@keyframes museum-grwm-title-exit {
-    from { transform: scale(1); opacity: 1; }
-    to { transform: scale(3.5); opacity: 0; }
-}
-@keyframes museum-grwm-first-fade { from { opacity: 0; } to { opacity: 1; } }
-
-#scene-narration-kicker, #scene-narration-body { letter-spacing: 0; }
-#canvas-container.grwm-scene-return { animation: grwm-scene-return 3s ease-in-out both; }
-@keyframes grwm-scene-return { from { opacity: 0; } to { opacity: 1; } }
-
-/* Blur the live scene behind the GRWM title, then release it as the clip fades in. */
-#museum-grwm-overlay { -webkit-backdrop-filter: blur(0); backdrop-filter: blur(0); transition: opacity 0.5s ease, visibility 0.5s, backdrop-filter 1.2s ease, -webkit-backdrop-filter 1.2s ease; }
-#museum-grwm-overlay.title-visible { -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
-#museum-grwm-overlay.title-exiting { -webkit-backdrop-filter: blur(0); backdrop-filter: blur(0); }
 .price-star-callout.price-star-boom {
     width: min(var(--starburst-width, 500px), calc(100vw - 48px)); aspect-ratio: 2.1 / 1;
 }
@@ -1617,31 +1520,10 @@ body.episode-info-modal-open #cart-laugh-wave {
     min-width: 0;
 }
 
-.grwm-pop-icon {
-    position: absolute;
-    z-index: 5;
-    color: var(--grwm-icon-color, var(--title-primary));
-    font-size: clamp(3rem, 7vw, 8rem);
-    line-height: 1;
-    pointer-events: none;
-    text-shadow: 3px 3px 0 #fed959;
-    animation: grwm-icon-pop 0.8s ease-out both;
-}
-
-@keyframes grwm-icon-pop {
-    0% { opacity: 0; transform: translate(-50%, -50%) scale(0.2) rotate(var(--icon-turn)); }
-    20% { opacity: 1; transform: translate(-50%, -50%) scale(1.15) rotate(var(--icon-turn)); }
-    60% { opacity: 1; }
-    100% { opacity: 0; transform: translate(-50%, -65%) scale(1) rotate(var(--icon-turn)); }
-}
 
 #scene-narration-panel.exhausted-listings #scene-narration-kicker,
 #scene-narration-panel.exhausted-listings #scene-narration-body { color: #ff2a8d; }
 
-#museum-grwm-clips video.grwm-glitch {
-    animation: video-glitch-twitch 0.12s infinite alternate;
-    filter: grayscale(100%) contrast(2.5) brightness(1.2);
-}
 
 /* Slide the roster upward on entry and downward on exit. */
 #roster-list,
@@ -1720,31 +1602,9 @@ body.cart-laugh-takeover-active .cupid-symbol-reaction { display: none; }
     font-size: clamp(1.1rem, 2vw, 1.5rem);
 }
 
-#museum-grwm-end {
-    position: absolute; inset: 0; z-index: 4; display: flex; align-items: center; justify-content: center; gap: .25em;
-    visibility: hidden; opacity: 0; pointer-events: none;
-    color: var(--grwm-icon-color, #fed959); font-family: 'Pinyon Script', cursive;
-    font-size: clamp(3.2rem, 13vw, 15rem); font-weight: 400; line-height: .85; letter-spacing: .05em;
-    -webkit-text-stroke: 2px #000; text-shadow: var(--grwm-title-shadow);
-    transition: opacity .6s ease, visibility 0s linear .6s;
-}
-#museum-grwm-overlay.end-visible #museum-grwm-end {
-    visibility: visible; opacity: 1; transition: opacity .6s ease;
-}
-
-#museum-grwm-end span { opacity: 0; transform: scale(.8); transition: opacity .6s ease-out, transform 1.2s ease-out; }
-.end-first-word #museum-grwm-end span:first-child,
-.end-second-word #museum-grwm-end span:last-child { opacity: 1; transform: rotate(-4deg) scale(1); }
 
 /* Match the wishlist row typography and left/right layout. */
 .venus-cart-item-title { font-size: 16px; }
-
-#idia-paparazzi-flash {
-    position: fixed; inset: 0; z-index: 250;
-    pointer-events: none; background: #fff; opacity: 0;
-    transition: opacity 140ms ease-out;
-}
-#idia-paparazzi-flash.flashing { opacity: .92; transition: none; }
 
 /* Give the Cupid ID navigation the same continuous rows as the scene list. */
 #roster-list {
@@ -1843,31 +1703,6 @@ body.cart-laugh-takeover-active .cupid-symbol-reaction { display: none; }
 #roster-list #idia-roster-item:disabled { background: transparent; cursor: default; }
 #roster-list .roster-item:disabled { cursor: default; }
 
-#museum-grwm-captions {
-    position: absolute;
-    left: 50%;
-    bottom: max(8px, calc(env(safe-area-inset-bottom, 0px) + 4px));
-    transform: translateX(-50%);
-    z-index: 4;
-    width: max-content;
-    max-width: calc(100% - 40px);
-    padding: 0;
-    border-radius: 0;
-    color: #fed959;
-    background: transparent;
-    font-family: 'Pinyon Script', cursive;
-    font-size: clamp(40px, 5.5vw, 76px);
-    font-style: normal;
-    font-weight: 400;
-    -webkit-text-stroke: 1px #000;
-    paint-order: stroke fill;
-    text-shadow: var(--grwm-title-shadow);
-    line-height: 1.15;
-    text-align: center;
-    white-space: pre-line;
-    pointer-events: none;
-}
-#museum-grwm-captions:empty { display: none; }
 
 .venus-cart-item-title { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .venus-cart-item-title > span:nth-child(2) { text-align: center; }
@@ -1875,8 +1710,6 @@ body.cart-laugh-takeover-active .cupid-symbol-reaction { display: none; }
 @media (max-width: 480px) {
     .venus-cart-item-title { font-size: 13px; gap: 6px; }
 }
-#museum-grwm-clips video { transition: opacity 650ms ease, filter 3.7s ease-out; }
-.video-blurring #museum-grwm-clips video.active { filter: blur(18px); }
 
 #cupid-id-card .cupid-id-ratings-note {
     margin: 16px 0 20px;
@@ -1915,11 +1748,9 @@ body.cart-laugh-takeover-active .cupid-symbol-reaction { display: none; }
     text-align: right;
     white-space: nowrap;
     pointer-events: none;
-    --camera-feed-reserved-height: 19rem;
 }
 
-#episode-stats,
-#idia-photos-prompt {
+#episode-stats {
     padding: 0.6rem;
     border: 1px solid currentColor;
     border-radius: 9px;
@@ -1959,19 +1790,11 @@ body:has(#cupid-performance-notice:not([hidden])) :is(
     .speech-bubble, .dialogue-starburst, .starburst-overlay, .price-star-callout, #comic-text,
     .cart-kaching-overlay, #cart-laugh-wave
 ),
-body:has(#idia-dna-overlay[aria-hidden="false"]) :is(#scene-narration-panel, #controls-container),
-.idia-scene-active:has(#idia-dna-overlay[data-subject]) :is(
-    .cupid-scene-label, :is(#map-cupid-tracker, #map-walking-tracker) button
-),
-body:has(#idia-dna-overlay[data-subject="B"]) :is(#idia-entrance-name, #idia-rest-thought, #map-idia-marker),
-body:has(#idia-dna-overlay[data-subject="Q"]) :is(
-    #idia-player-entrance-name, #idia-player-listing, #idia-attention-response, #map-idia-player-marker
-),
-body:has(#idia-dna-overlay[aria-hidden="false"], #cupid-id-overlay.visible) :is(#idia-instruction-slides, #idia-map-tips),
+body:has(#cupid-id-overlay.visible) :is(#idia-instruction-slides, #idia-map-tips),
 body:has(.cupid-gallery-focused) :is(
     .cupid-name-tag:not(.gallery-selected), #scene-status-notice, #idia-player-status, #scene-narration-panel,
     #venus-walker-name, .cart-kaching-overlay, #cart-laugh-wave,
-    [aria-label="Viewing recommendation"], #museum-grwm-title, #museum-grwm-end, #museum-grwm-captions
+    [aria-label="Viewing recommendation"]
 ) {
     visibility: hidden !important;
     pointer-events: none !important;
@@ -1980,11 +1803,9 @@ body:has(.cupid-gallery-focused) :is(
 /* Screenshot mode only hides presentation; the episode keeps running. */
 body[data-episode-screenshot="true"] :is(
   #controls-container, #scene-status-notice, #idia-player-status, #scene-narration-panel, #roster-list, #cupid-id-overlay,
-  #info-modal, .speech-bubble, .cupid-name-tag, #episode-hud, #idia-dna-overlay,
+  #info-modal, .speech-bubble, .cupid-name-tag, #episode-hud,
   .dialogue-starburst, .starburst-overlay, .price-star-callout, #comic-text, .cart-kaching-overlay,
-  #cart-laugh-wave, [aria-label="Viewing recommendation"],
-  #museum-grwm-title,
-  #museum-grwm-end, #museum-grwm-captions
+  #cart-laugh-wave, [aria-label="Viewing recommendation"]
 ) {
   visibility: hidden !important;
   pointer-events: none !important;
@@ -2071,18 +1892,62 @@ body[data-episode-screenshot="true"] :is(
     mask-composite: exclude;
 }
 .episode-entry-portrait {
-    width: min(68vw, 50dvh, 27rem);
+    width: min(38vw, 53dvh, 26rem);
     aspect-ratio: 4 / 5;
     border-radius: 50%;
     position: relative;
 }
-.episode-entry-portrait::after {
-    content: '';
+.episode-entry-portrait img {
     position: absolute;
-    inset: 11% 14%;
-    border-radius: inherit;
-    filter: hue-rotate(180deg);
-    background: #0d0910 url('/mothercupid.png') center / cover no-repeat;
+    inset: 9%;
+    width: 82%;
+    height: 82%;
+    object-fit: cover;
+    object-position: center 25%;
+    background: #160f0c;
+    border-radius: 50%;
+    box-shadow: 0 0 0 2px #f4e6d0, 0 0 0 5px #241509;
+}
+.idia-choices { display: flex; gap: min(6vw, 5rem); }
+.idia-choices button {
+    display: grid;
+    justify-items: center;
+    gap: min(3dvh, 1.5rem);
+    background: none;
+    border: none;
+    color: #f4e6d0;
+    font: inherit;
+    font-size: clamp(1.1rem, 3vw, 2rem);
+    text-shadow: 0 2px 4px #000;
+    cursor: pointer;
+    padding: 0;
+}
+.idia-choices button:is(:hover, :focus-visible) .episode-entry-portrait {
+    outline: 3px solid #f4e6d0;
+    outline-offset: 4px;
+}
+#idia-directions { display: none; }
+@media (pointer: coarse) {
+    #idia-directions:not([hidden]) {
+        display: grid;
+        grid-template-columns: repeat(3, 3rem);
+        position: fixed;
+        left: 1rem;
+        bottom: 1rem;
+        z-index: 100;
+        touch-action: none;
+    }
+    #idia-directions button {
+        height: 3rem;
+        background: #180f0dcc;
+        color: #f4e6d0;
+        border: 1px solid currentColor;
+        border-radius: 50%;
+        font-size: 1.5rem;
+        user-select: none;
+    }
+    #idia-directions button:first-child { grid-column: 2; }
+    #idia-directions button:nth-child(2) { grid-column: 1; }
 }
 .episode-entry-exiting {
     animation: episode-entry-exit 380ms ease-out both;
@@ -2093,9 +1958,6 @@ body[data-episode-screenshot="true"] :is(
 @media (prefers-reduced-motion: reduce) {
     .episode-entry-exiting { animation-duration: 1ms; }
 }
-#idia-dna-title,
-#idia-dna-alternate-caption,
-#museum-opening-notice,
 #cupid-performance-notice,
 #idia-instruction-slides p,
 #idia-map-tips p {
@@ -2104,33 +1966,6 @@ body[data-episode-screenshot="true"] :is(
     font-weight: 800;
     line-height: 1.08;
     text-wrap: balance;
-}
-.episode-entry button {
-    font-weight: 600;
-    letter-spacing: -0.02em;
-    padding: clamp(0.55rem, 2dvh, 0.9rem) clamp(1rem, 3vw, 2.25rem);
-    white-space: nowrap;
-    border-radius: 999px;
-    border: 1px solid currentColor;
-    background: transparent;
-    box-shadow: 1px 1px 0 currentColor, 2px 2px 0 currentColor, 3px 3px 0 currentColor,
-        4px 4px 0 currentColor, 5px 5px 0 currentColor, 6px 6px 0 currentColor, 9px 9px 0 #000;
-    color: inherit;
-    cursor: pointer;
-    font-size: clamp(1.125rem, min(2.5vw, 3.8dvh), 2rem);
-}
-@media (max-width: 520px) {
-    .episode-entry button {
-        padding-inline: 0.5rem;
-        white-space: normal;
-    }
-}
-.episode-entry button:active:not(:disabled) {
-    translate: 4px 4px;
-    box-shadow: 1px 1px 0 currentColor, 2px 2px 0 currentColor, 5px 5px 0 #000;
-}
-@media (prefers-reduced-motion: no-preference) {
-    .episode-entry button { transition: translate 120ms ease, box-shadow 120ms ease; }
 }
 .episode-entry button:focus-visible {
     outline: 2px solid currentColor;
@@ -2377,31 +2212,6 @@ body[data-episode-screenshot="true"] :is(
     }
 }
 
-.mobile-cupid-scene {
-    position: fixed;
-    inset: 0;
-    background: #130a12;
-}
-.mobile-cupid-scene canvas {
-    display: block;
-    width: 100%;
-    height: 100%;
-}
-.mobile-cupid-status {
-    position: absolute;
-    inset: 50% 16px auto;
-    color: #fed959;
-    font-family: 'MuseoModerno', sans-serif;
-    text-align: center;
-}
-@media (hover: none) and (pointer: coarse) {
-    .episode-entry,
-    #controls-container,
-    #scene-narration-panel {
-        display: none;
-    }
-}
-
 
 .episode-one:has(#idia-instruction-slides:not([hidden])) #scene-narration-panel {
     visibility: hidden;
@@ -2430,96 +2240,11 @@ body[data-episode-screenshot="true"] :is(
 }
 #idia-instruction-slides p:nth-child(2),
 #idia-map-tips p:nth-child(2) { animation-delay: 3.2s; }
-#idia-instruction-slides p:nth-child(3) { animation-delay: 6.4s; }
 @keyframes idia-instruction-slide {
     0%, 100% { opacity: 0; }
     15%, 82% { opacity: 1; }
 }
 
-#idia-dna-overlay {
-    position: fixed;
-    inset: 0;
-    z-index: 420;
-    display: grid;
-    place-items: center;
-    opacity: 0;
-    visibility: hidden;
-    pointer-events: none;
-}
-#idia-dna-overlay[aria-hidden="false"] {
-    opacity: 1;
-    visibility: visible;
-    pointer-events: auto;
-}
-@media (prefers-reduced-motion: no-preference) {
-    #idia-dna-overlay {
-        transition: opacity 220ms ease, visibility 0s 220ms;
-    }
-    #idia-dna-overlay[aria-hidden="false"] {
-        transition-delay: 0s;
-    }
-}
-#idia-dna-panel {
-    box-sizing: border-box;
-    overflow: auto;
-    padding: clamp(1rem, 2.5vw, 2rem);
-    color: var(--episode-title-color, #fed959);
-    font-family: 'MuseoModerno', sans-serif;
-    cursor: pointer;
-}
-.idia-dna-captions {
-    position: absolute;
-    inset: auto 1rem calc(1.5rem + env(safe-area-inset-bottom, 0px));
-    display: grid;
-    align-items: end;
-}
-.idia-dna-captions > :is(#idia-dna-title, #idia-dna-alternate-caption) {
-    grid-area: 1 / 1;
-    margin: 0;
-    font-size: clamp(2rem, min(6.25vw, 8.5dvh), 4.625rem);
-    text-align: center;
-    text-shadow: var(--episode-title-shadow);
-}
-#idia-dna-alternate-caption {
-    opacity: 0;
-    visibility: hidden;
-}
-#idia-dna-overlay[aria-hidden="false"] #idia-dna-title {
-    animation: idia-dna-title-slide 6.5s ease-in-out;
-}
-#idia-dna-overlay[aria-hidden="false"] #idia-dna-alternate-caption {
-    animation: idia-dna-caption-slide 6.5s ease-in-out;
-}
-@keyframes idia-dna-title-slide {
-    0%, 30%, 81%, 100% { opacity: 1; translate: 0; }
-    38%, 73% { opacity: 0; translate: -0.65em; }
-}
-@keyframes idia-dna-caption-slide {
-    0%, 30%, 81%, 100% { opacity: 0; translate: 0.65em; visibility: hidden; }
-    38%, 73% { opacity: 1; translate: 0; visibility: visible; }
-}
-@media (prefers-reduced-motion: reduce) {
-    .idia-dna-captions > :is(#idia-dna-title, #idia-dna-alternate-caption) { translate: none !important; }
-}
-.idia-dna-images {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.5rem;
-}
-.idia-dna-images img {
-    display: block;
-    width: 100%;
-    aspect-ratio: 1;
-    border-radius: 5px;
-    object-fit: cover;
-    filter: invert(1);
-}
-
-.idia-dna-possessive {
-    position: relative;
-    z-index: 1;
-}
-#museum-opening-notice,
 #cupid-performance-notice {
     position: fixed;
     inset: 50% auto auto 50%;
@@ -2567,68 +2292,12 @@ body[data-episode-screenshot="true"] :is(
 .episode-map-direction.east { right: 6px; top: 50%; transform: translateY(-50%); }
 .episode-map-direction.west { left: 6px; top: 50%; transform: translateY(-50%); }
 
-#episode-scene-map button[data-episode-scene] {
-    position: absolute;
-    z-index: 1;
-    display: grid;
-    justify-items: center;
-    gap: 0.25rem;
-    min-height: 36px;
-    padding: 0.25rem 0.4rem;
-    border: 0;
-    border-radius: 4px;
-    background: transparent;
-    color: inherit;
-    font: inherit;
-    text-shadow: 0 1px 3px #000;
-    transform: translate(-50%, -50%);
-}
-#episode-scene-map button[data-episode-scene] { cursor: pointer; }
-#episode-scene-map button[data-episode-scene="idia"] { left: 28%; top: 27%; }
-#episode-scene-map button[data-episode-scene="wander"] {
-    left: 50%;
-    top: 50%;
-    align-items: center;
-}
-#episode-scene-map button[data-episode-scene="wander"] span {
-    transform: translateY(-1rem);
-}
-#episode-scene-map button[data-episode-scene]::after {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    color: #fed959;
-    background: currentColor;
-    box-shadow: 0 0 0 3px rgb(254 217 89 / 24%);
-    content: '';
-}
-#episode-scene-map button[data-episode-scene="wander"]::after {
-    position: absolute;
-    left: 50%;
-    top: 50%;
-    width: 14px;
-    height: 14px;
-    translate: -50% -50%;
-}
-#episode-scene-map button[data-episode-scene][aria-current="location"]::after { outline: 1px solid #ffdd70; outline-offset: 3px; }
-#episode-scene-map button[data-episode-scene]:focus-visible { outline: none; }
-#episode-scene-map button[data-episode-scene="wander"]:focus-visible {
-    text-decoration: underline;
-    text-underline-offset: 0.2em;
-}
-#episode-scene-map button[data-episode-scene="idia"]:focus-visible::after {
-    outline: 2px dashed currentColor;
-    outline-offset: 4px;
-}
-#episode-scene-map button[data-episode-scene]:disabled { opacity: 0.55; cursor: default; }
-
 .episode-map-tracker {
     position: absolute;
     inset-inline: 0;
     height: 50%;
     pointer-events: none;
 }
-.episode-map-tracker--museum { top: 0; }
 .episode-map-tracker--walking {
     top: 0;
     height: 100%;
@@ -2636,12 +2305,9 @@ body[data-episode-screenshot="true"] :is(
     overflow: clip;
 }
 .episode-map-tracker--hq {
+    height: 100%;
     bottom: 0;
     z-index: 2;
-}
-@keyframes episode-map-pulse {
-    from { box-shadow: 0 0 0 1px rgb(254 217 89 / 55%); }
-    to { box-shadow: 0 0 0 8px rgb(254 217 89 / 0%); }
 }
 .episode-map-dot {
     position: absolute;
@@ -2680,15 +2346,10 @@ button.episode-map-dot:focus-visible {
 .episode-map-dot.idia-player { color: #52f58b; }
 @media (prefers-reduced-motion: no-preference) {
     .episode-map-dot { transition: left 80ms linear, top 80ms linear; }
-    #episode-scene-map button[data-episode-scene]::after { animation: episode-map-pulse 2s ease-out infinite; }
 }
 
 #cupid-id-gallery.idia-gallery .bronze-listing-thumbnail {
     filter: grayscale(1);
-}
-
-.idia-scene-active #vignette {
-    background: radial-gradient(circle at center, transparent 50%, rgb(0 0 0 / 40%) 100%);
 }
 
 .cupid-roster-portrait {
@@ -2811,143 +2472,4 @@ button.episode-map-dot:focus-visible {
 #cupid-id-card[data-idia] .cupid-id-ratings-note,
 #cupid-id-card[data-idia] #cupid-id-star-ratings {
     display: none;
-}
-
-#idia-crossing-fade {
-    position: fixed;
-    inset: 0;
-    z-index: 200;
-    background: #000;
-    opacity: 0;
-    pointer-events: none;
-}
-
-#idia-photos-prompt:not([hidden]) {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    align-items: center;
-    gap: 0.35rem 0.6rem;
-    margin-top: 0.55rem;
-    backdrop-filter: blur(8px);
-    font-weight: 700;
-}
-#idia-photos-count { margin: 0; }
-#idia-photos-download {
-    padding: 0.35em 0.65em;
-    color: inherit;
-    text-decoration: none;
-    cursor: pointer;
-    pointer-events: auto;
-}
-@media (prefers-reduced-motion: no-preference) {
-    #idia-photos-download:not([hidden], :hover, :focus-visible) {
-        animation: episode-enter-blink 1.4s ease-in-out infinite;
-    }
-}
-#idia-photos-download[hidden] {
-    display: block;
-    visibility: hidden;
-    pointer-events: none;
-}
-
-.episode-camera-view-control,
-.episode-camera-view-focus,
-.episode-camera-view-panel {
-    display: none;
-}
-.episode-entry-scene[data-entering] .episode-camera-view-control:not([hidden]) {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.35rem 0.6rem;
-    margin-top: 0.55rem;
-}
-#idia-photos-download,
-.episode-camera-view-toggle,
-.episode-camera-view-focus button {
-    border: 1px solid currentColor;
-    border-radius: 4px;
-}
-.episode-camera-view-toggle {
-    padding: 0.35em 0.65em;
-    background: transparent;
-    color: inherit;
-    font: inherit;
-    cursor: pointer;
-    pointer-events: auto;
-}
-.episode-camera-view-toggle:focus:not(:focus-visible),
-.episode-camera-view-focus button:focus:not(:focus-visible) { outline: none; }
-.episode-camera-view-toggle:focus-visible,
-.episode-camera-view-focus button:focus-visible {
-    outline: 2px solid currentColor;
-    outline-offset: -2px;
-}
-.episode-camera-view-actions,
-.episode-camera-view-focus:not([hidden]) {
-    display: flex;
-    align-items: stretch;
-    gap: 0.3rem;
-}
-.episode-camera-view-focus button {
-    display: grid;
-    place-items: center;
-    width: 1.75rem;
-    padding: 0;
-    background: transparent;
-    color: inherit;
-    cursor: pointer;
-    pointer-events: auto;
-}
-.episode-camera-view-focus button::before {
-    width: 0.45rem;
-    height: 0.45rem;
-    border-top: 1.5px solid currentColor;
-    border-right: 1.5px solid currentColor;
-    transform: rotate(45deg);
-    content: '';
-}
-.episode-camera-view-focus button:first-child::before { transform: rotate(-135deg); }
-.episode-camera-view-focus button:disabled { opacity: 0.45; cursor: default; }
-.episode-entry-scene[data-entering] .episode-camera-view-panel {
-    display: grid;
-    grid-template-rows: 0fr;
-    opacity: 0;
-    visibility: hidden;
-    pointer-events: none;
-}
-.episode-entry-scene[data-entering] .episode-camera-view-panel[data-visible] {
-    grid-template-rows: 1fr;
-    opacity: 1;
-    visibility: visible;
-    pointer-events: auto;
-    touch-action: none;
-}
-@media (prefers-reduced-motion: no-preference) {
-    .episode-camera-view-panel {
-        transition: grid-template-rows 220ms ease, opacity 180ms ease, visibility 0s 220ms;
-    }
-    .episode-camera-view-panel[data-visible] { transition-delay: 0s; }
-}
-.episode-camera-view-frame {
-    min-height: 0;
-    overflow: hidden;
-}
-.episode-camera-view-canvas {
-    display: block;
-    box-sizing: border-box;
-    width: 100%;
-    margin: 0.55rem 0 0;
-    height: auto;
-    border: 1px solid currentColor;
-    border-radius: 9px;
-    background: #000;
-    image-rendering: pixelated;
-    pointer-events: none;
-}
-#episode-stats:has(#episode-third-view-panel[data-visible]) .episode-camera-view-canvas {
-    max-height: max(4rem, calc((100dvh - var(--camera-feed-reserved-height)) / 2));
-    object-fit: contain;
 }

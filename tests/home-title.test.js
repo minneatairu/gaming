@@ -15,9 +15,8 @@ function load(file, imports) {
   return module.exports;
 }
 
-test('home renders Episode One with its stylesheet, title and one Enter button', () => {
+test('home renders Episode One with its stylesheet, title and two playable portraits', () => {
   const entry = load('app/one/EpisodeEntry.tsx', {
-    './MobileCupidScene': {},
     '@/lib/title-theme': load('lib/title-theme.ts', {}),
   });
   const episode = load('app/one/page.tsx', { './EpisodeEntry': entry, './EpisodeExperience': { default: () => null } });
@@ -26,9 +25,9 @@ test('home renders Episode One with its stylesheet, title and one Enter button',
   assert.equal(home.default, episode.default);
   const html = renderToStaticMarkup(React.createElement(home.default));
   assert.match(html, /episode-entry-scene/);
-  assert.equal(html.replace(/<[^>]+>/g, '').trim(), 'Enter');
-  assert.equal(html.match(/class="episode-entry-portrait"/g).length, 1);
-  assert.equal(html.match(/<button/g).length, 1);
+  assert.equal(html.replace(/<[^>]+>/g, '').trim(), 'Idia (B)Idia (Q)');
+  assert.equal(html.match(/class="episode-entry-portrait"/g).length, 2);
+  assert.equal(html.match(/<button/g).length, 2);
   assert.doesNotMatch(html, /optimized/i);
 });
 
@@ -40,7 +39,7 @@ test('no downloadable audio clips remain in the public assets or episode runtime
   }
 });
 
-test('Enter starts the scene and dismisses the portrait after the exit animation', () => {
+test('Choosing Idia(Q) starts the scene and dismisses the portrait after the exit animation', () => {
   const state = [];
   let cursor;
   const hooks = {
@@ -54,7 +53,6 @@ test('Enter starts the scene and dismisses the portrait after the exit animation
   };
   const Entry = load('app/one/EpisodeEntry.tsx', {
     react: hooks,
-    './MobileCupidScene': {},
     '@/lib/title-theme': load('lib/title-theme.ts', {}),
   }).default;
   function render() {
@@ -62,9 +60,10 @@ test('Enter starts the scene and dismisses the portrait after the exit animation
     return Entry({ children: null }).props.children;
   }
   const [, intro] = render();
-  intro.props.children[1].props.onClick();
+  intro.props.children.props.children[1].props.onClick();
   const [scene, exiting] = render();
   assert.equal(scene.props['data-entering'], true);
+  assert.equal(scene.props['data-idia'], 'Q');
   assert.match(exiting.props.className, /episode-entry-exiting/);
   const target = {};
   exiting.props.onAnimationEnd({ target, currentTarget: target, animationName: 'episode-entry-exit' });

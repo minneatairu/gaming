@@ -40,21 +40,3 @@ test('navigation stops active sounds and disconnects their lingering audio outpu
   assert.equal(sandbox.masterGainNode, newGain);
   assert.equal(newGain.gain.value, 0.5);
 });
-
-test('scene navigation hides intro name tags along with old speech bubbles', () => {
-  const names = new Set(['visible']);
-  const bubbles = new Set(['visible', 'dialogue-line']);
-  const guard = {
-    model: { visible: true, traverse() {} },
-    nameTag: { classList: { remove: name => names.delete(name) } },
-    speechBubble: { classList: { remove: (...values) => values.forEach(value => bubbles.delete(value)) } },
-    pickNewTarget() {}, bubbleToken: 1,
-  };
-  const nav = source.indexOf('        function navigateEpisodeScene');
-  const start = source.indexOf('            guards.forEach(guard => {', nav);
-  const end = source.indexOf('            nextDialogueAt', start);
-  vm.runInNewContext(source.slice(start, end), { guards: [guard], escortCupid: null, registerGuardWithNavigation() {} });
-  assert.equal(names.has('visible'), false);
-  assert.equal(bubbles.size, 0);
-  assert.equal(guard.bubbleToken, 2);
-});

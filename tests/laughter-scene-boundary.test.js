@@ -19,11 +19,9 @@ function setup() {
   return ctx;
 }
 
-test('stale bursts and Idia scenes cannot start a laugh wave', () => {
+test('stale bursts cannot start a laugh wave', () => {
   const ctx = setup();
   ctx.finish(3);
-  ctx.idiaSequence.active = true;
-  ctx.finish(4);
   assert.equal(ctx.completedKachingBursts, 0);
   assert.equal(ctx.cartLaughTakeoverActive, false);
 });
