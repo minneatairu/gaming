@@ -976,14 +976,32 @@ body[data-episode-screenshot="true"] :is(
 }
 .episode-entry-portrait img {
     position: absolute;
-    inset: 13%;
-    width: 74%;
-    height: 74%;
+    inset: 17%;
+    width: 66%;
+    height: 66%;
     object-fit: cover;
     object-position: center 25%;
     background: #160f0c;
     border-radius: 50%;
     box-shadow: 0 0 0 5px #241509;
+}
+@media (prefers-reduced-motion: no-preference) {
+    .episode-entry-portrait {
+        transform-style: preserve-3d;
+        animation: portrait-flip 950ms cubic-bezier(.22, .65, .32, 1) backwards;
+    }
+    .episode-entry-portrait img {
+        backface-visibility: hidden;
+        transform: translateZ(1px);
+    }
+    .idia-choices button:nth-child(2) .episode-entry-portrait {
+        --flip-start: 180deg;
+        animation-delay: 120ms;
+    }
+    @keyframes portrait-flip {
+        from { transform: perspective(1000px) rotateY(var(--flip-start, -180deg)); }
+        to { transform: perspective(1000px) rotateY(0deg); }
+    }
 }
 .idia-choices { display: flex; gap: min(6vw, 5rem); }
 .idia-choices button {
