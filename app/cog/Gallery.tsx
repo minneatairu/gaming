@@ -7,6 +7,11 @@ import s from './gallery.module.css';
 type RecordItem = typeof collection.records[number];
 const { records } = collection;
 const categories = Array.from(new Set(records.map(item => item.category))).sort();
+const shortNames: Record<string, string> = {
+  'The Metropolitan Museum of Art': 'The Met',
+  'Minneapolis Institute of Art': 'Minneapolis',
+  'Cleveland Museum of Art': 'Cleveland',
+};
 const museums = Array.from(new Set(records.map(item => item.institution)));
 const label = (value: string) => value.replaceAll('_', ' ').replace(/^./, c => c.toUpperCase());
 const normalize = (value: string) => value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
@@ -45,11 +50,6 @@ export default function Gallery() {
   }
 
   return <main className={s.page}>
-    <nav><a href="/">← BBL</a><span>Benin Bronze Lift</span><span>COG</span></nav>
-    <header>
-      <h1>Benin Kingdom</h1>
-      <p>Objects from the Kingdom of Benin in the catalogs of The Metropolitan Museum of Art and the Cleveland Museum of Art.</p>
-    </header>
     <div className={s.tools}>
       <label>
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
@@ -71,12 +71,12 @@ export default function Gallery() {
       {results.map((item, i) => <button key={item.id} className={s.card}
         onClick={() => { setIndex(i); dialog.current?.showModal(); }}>
         <Photograph item={item} />
-        <small>{item.id.startsWith('met:') ? 'The Met' : 'Cleveland'} · {item.accession_number}</small>
+        <small>{shortNames[item.institution] ?? item.institution} · {item.accession_number}</small>
         <h2>{item.title}</h2>
         <p>{item.date} · {item.medium}</p>
       </button>)}
     </section>
-    <footer>The museums listed are catalog sources. Current ownership and custody have not been verified. This selection includes objects beyond those taken in 1897. Categories and tags are editorial.</footer>
+    <footer>British Museum photographs © The Trustees of the British Museum. The museums listed are catalog sources. Current ownership and custody have not been verified. This selection includes objects beyond those taken in 1897. Categories and tags are editorial.</footer>
     <dialog ref={dialog} aria-labelledby="object-title" onKeyDown={e => {
       if (e.key === 'ArrowLeft') move(-1);
       if (e.key === 'ArrowRight') move(1);
