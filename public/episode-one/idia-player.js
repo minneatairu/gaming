@@ -1,4 +1,5 @@
-import { applyIdiaSilver, applyIdiaFit, hideIdiaQMuses } from '/episode-one/idia-fits.js?v=q-no-muses';
+import { isCupidGold } from '/episode-one/cast.js?v=cast-gold';
+import { applyIdiaSilver, applyIdiaFit } from '/episode-one/idia-fits.js?v=q-materials';
 import { applyBodysuitHead, createHeadMask } from '/episode-one/idia-bodysuit.js?v=playable-head-finish';
 
 const Q_MODEL_URL = 'https://pub-36e8ee32ae6c4abcbbbdc04c56be492c.r2.dev/idiaqgame.glb';
@@ -87,15 +88,20 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
     const visual = new THREE.Group();
     visual.add(model);
     const center = bounds.getCenter(new THREE.Vector3());
-    visual.scale.setScalar(PLAYER_HEIGHT / height);
+    const playerHeight = variant === 'Q' ? PLAYER_HEIGHT * 1.25 : PLAYER_HEIGHT;
+    visual.scale.setScalar(playerHeight / height);
     visual.position.set(-center.x, -bounds.min.y, -center.z).multiplyScalar(visual.scale.x);
     const shoes = [];
     if (variant === 'mother') {
       model.traverse(node => {
         if (!node.isMesh) return;
-        for (const material of [node.material].flat()) {
-          material.color?.setHex(/gold|earring/i.test(node.name) ? 0xffd571 : 0x00a86b);
-        }
+        const tint = material => {
+          if (isCupidGold(node, material)) return material;
+          const copy = material.clone();
+          copy.color?.setHex(/earring/i.test(node.name) ? 0xffd571 : 0x00a86b);
+          return copy;
+        };
+        node.material = Array.isArray(node.material) ? node.material.map(tint) : tint(node.material);
       });
     } else if (variant !== 'walker') {
       const silver = new THREE.MeshStandardMaterial({ fog: false });
@@ -115,7 +121,6 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
       const headBone = /^(?:mixamorig\d*|def|bip01)?headx?$/;
       const shoeName = /^shoes?(?:one|two|three|four|left|right|l|r)?\d*$/i;
       const silverAccessory = /^(?:shoes?(?:one|two|three|four|left|right|l|r)?|glass(?:es)?|ears?(?:rings?|left|right|l|r)?|neck(?:lace)?)(?:\d+)?$/i;
-      if (variant === 'Q') hideIdiaQMuses(model);
       model.traverseVisible(node => {
         if (!node.isMesh) return;
         if (variant === 'Q') {
@@ -170,6 +175,8 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
       ?? (variant === 'walker' || variant === 'mother' ? animations[0] : null);
     const idleClip = animations.find(clip => /idle|stand|rest/i.test(clip.name));
     return {
+      variant,
+      height: playerHeight,
       mixer,
       visual,
       shoes,
@@ -237,14 +244,14 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
       if (cameraShift.lengthSq() < 0.001) cameraShift.set(0, 0, 1);
       root.rotation.y = Math.atan2(cameraShift.x, cameraShift.z);
       cameraShift.setLength(MIN_CAMERA_DISTANCE);
-      cameraShift.y = PLAYER_HEIGHT * 0.3;
+      cameraShift.y = character.height * 0.3;
       root.getWorldPosition(controls.target);
-      controls.target.y += PLAYER_HEIGHT * 0.55;
+      controls.target.y += character.height * 0.55;
       camera.position.copy(controls.target).add(cameraShift);
       root.visible = true;
       controls.update();
       if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-        showWalkingInstructions();
+        enableWalkingControls();
       } else {
         entranceCamera = {
           elapsed: 0,
@@ -253,6 +260,11 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
         };
         controls.enabled = false;
         status.textContent = '';
+        if (variant === 'Q') {
+          // Hold the first standing frame while the camera orbits.
+          character.idle?.reset().play();
+          character.mixer.update(0);
+        }
         updateEntranceCamera(0);
       }
     } catch (error) {
@@ -263,10 +275,13 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
     }
   }
 
-  function showWalkingInstructions() {
+  function enableWalkingControls() {
     status.textContent = '';
     directions.hidden = false;
-    if (instructionSlides) instructionSlides.hidden = false;
+  }
+
+  function showWalkingInstructions() {
+    if (root.visible && instructionSlides) instructionSlides.hidden = false;
   }
 
 
@@ -279,7 +294,7 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
     const pullback = THREE.MathUtils.smoothstep(shot.elapsed, panEnd, panEnd + ENTRANCE_PULLBACK_SECONDS);
     const angle = shot.angle + Math.PI * 2 * THREE.MathUtils.smoothstep(orbit, 0, 1)
       + ENTRANCE_END_ANGLE * pullback;
-    const orbitHeight = THREE.MathUtils.lerp(0.2, 0.88, orbit) * PLAYER_HEIGHT;
+    const orbitHeight = THREE.MathUtils.lerp(0.2, 0.88, orbit) * character.height;
     const height = THREE.MathUtils.lerp(orbitHeight, MAX_CAMERA_TARGET_HEIGHT, pan);
     const orbitRadius = THREE.MathUtils.lerp(MIN_CAMERA_DISTANCE - 4, ENTRANCE_END_RADIUS, pullback);
 
@@ -288,13 +303,13 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
     camera.position.copy(controls.target);
     camera.position.x += Math.sin(angle) * orbitRadius;
     camera.position.z += Math.cos(angle) * orbitRadius;
-    camera.position.y += PLAYER_HEIGHT * 0.14;
+    camera.position.y += character.height * 0.14;
     controls.update();
 
     if (pullback === 1) {
       controls.enabled = shot.controlsEnabled;
       entranceCamera = null;
-      showWalkingInstructions();
+      enableWalkingControls();
     }
   }
 
@@ -344,8 +359,10 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
     if (!root.visible || !canMove() || delta <= 0) return;
     if (entranceCamera) {
       const step = Math.min(delta, 0.05);
-      character.idle?.play();
-      character.mixer.update(step);
+      if (character.variant !== 'Q') {
+        character.idle?.play();
+        character.mixer.update(step);
+      }
       updateEntranceCamera(step);
       aimFillLight();
       return;
@@ -412,7 +429,8 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
   }
 
   return {
-    start, stop, update, switchPlayer,
+    start, stop, update, switchPlayer, showWalkingInstructions,
+    get height() { return character?.height ?? PLAYER_HEIGHT; },
     get loadPercent() { return loadPercent; },
     get loading() { return requested && !root.visible; },
     get active() { return root.visible; },

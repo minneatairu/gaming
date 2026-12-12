@@ -5,13 +5,13 @@ import { createActionNarration, desireLaughText } from '/episode-one/action-narr
 import { palettes } from '/episode-one/reaction-ribbons.js?v=shared-ribbons-20261009';
 import { laughWaveSettings } from '/episode-one/laugh-wave.js?v=20261009';
 import { createSymbolReactions } from '/episode-one/symbol-reactions.js?v=escort-dialogue-filter';
-import { chooseCupidColor, chooseOrangeCupidCount, adaptDialogueToCast } from '/episode-one/cast.js?v=cast-colors';
+import { isCupidGold, chooseCupidColor, chooseOrangeCupidCount, adaptDialogueToCast } from '/episode-one/cast.js?v=cast-gold';
 import { loadRecommendationFeed, markDialogueListingHeard, addToVenusCart, announceVenusCartItemAdded } from '/episode-one/data-sources.js?v=shared-dialogue-history-20261005';
 import { createDialogueSelector } from '/episode-one/dialogue-templates.js?v=bbl-regions';
 import { formatCartStarburstPrice } from '/episode-one/formatters.js?v=native-price-threshold-20261006';
 import { createStarburstController } from '/episode-one/starbursts.js?v=idia-first';
 import { createPlayerMenu } from '/episode-one/player-menu.js';
-import { createIdiaPlayer, PLAYER_HEIGHT, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js?v=idiaqgame';
+import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js?v=q-gold';
 
         import * as THREE from 'https://unpkg.com/three@0.158.0/build/three.module.js';
         import { GLTFLoader } from 'https://unpkg.com/three@0.158.0/examples/jsm/loaders/GLTFLoader.js';
@@ -537,6 +537,7 @@ import { createIdiaPlayer, PLAYER_HEIGHT, PLAYER_WALK_LIMIT } from '/episode-one
             cupidNameSequenceActive = true;
 
             const moveCameraThenResumeDialogue = () => {
+                sceneTimeout(idiaPlayer.showWalkingInstructions, 2_000);
                 if (!idiaPlayer.active && !idiaPlayer.loading) transitionCameraToEyeLevel();
                 sceneTimeout(() => {
                     cupidNamesHaveAppeared = true;
@@ -2910,7 +2911,7 @@ import { createIdiaPlayer, PLAYER_HEIGHT, PLAYER_WALK_LIMIT } from '/episode-one
             button?.setAttribute('aria-label', 'Show CUPID roster');
         }
         const idiaNameTags = [
-            { character: idiaPlayer, element: document.getElementById('idia-player-entrance-name'), height: PLAYER_HEIGHT + 1, shownAt: null },
+            { character: idiaPlayer, element: document.getElementById('idia-player-entrance-name'), shownAt: null },
         ];
         const idiaNamePosition = new THREE.Vector3();
 
@@ -2927,7 +2928,7 @@ import { createIdiaPlayer, PLAYER_HEIGHT, PLAYER_WALK_LIMIT } from '/episode-one
                     continue;
                 }
 
-                idiaNamePosition.set(model.position.x, GROUND_LEVEL + tag.height, model.position.z);
+                idiaNamePosition.set(model.position.x, GROUND_LEVEL + tag.character.height + 1, model.position.z);
                 const { x, y, z } = rotatingWorld.localToWorld(idiaNamePosition).project(camera);
                 const inView = Math.abs(x) < 0.9 && y > -0.9 && Math.abs(z) < 1;
                 if (inView && tag.shownAt === null) {
@@ -2961,7 +2962,7 @@ import { createIdiaPlayer, PLAYER_HEIGHT, PLAYER_WALK_LIMIT } from '/episode-one
             if (!model || !bubble || bubble.hidden || !bubble.classList.contains('visible') || sceneTime < nextIdiaTailUpdateAt) return;
             nextIdiaTailUpdateAt = sceneTime + 0.08;
             camera.updateMatrixWorld();
-            const { x, y, z } = model.localToWorld(idiaTailTarget.set(0, PLAYER_HEIGHT * 0.78, 0)).project(camera);
+            const { x, y, z } = model.localToWorld(idiaTailTarget.set(0, idiaPlayer.height * 0.78, 0)).project(camera);
             if (z < -1 || z > 1) return;
             const viewport = renderer.domElement.getBoundingClientRect();
             const bounds = bubble.getBoundingClientRect();
@@ -3165,6 +3166,7 @@ import { createIdiaPlayer, PLAYER_HEIGHT, PLAYER_WALK_LIMIT } from '/episode-one
                 clone.traverse((node) => {
                     if (node.isMesh && node.material) {
                         const tintMaterial = (mat) => {
+                            if (cupidColor === 0x00a86b && isCupidGold(node, mat)) return mat;
                             const newMat = mat.clone();
                             newMat.color.setHex(cupidColor);
                             newMat.metalness = 0.0;
@@ -3229,6 +3231,7 @@ import { createIdiaPlayer, PLAYER_HEIGHT, PLAYER_WALK_LIMIT } from '/episode-one
                     marker.type = 'button';
                     marker.setAttribute('aria-label', `View ${guard.guardName}`);
                     marker.className = 'episode-map-dot';
+                    if (cupidColor === 0x00a86b) marker.style.color = '#00a86b';
                     marker.hidden = true;
                     marker.addEventListener('click', () => {
                         if (!guard.model.visible || isInfoModalOpen() ||
@@ -3332,11 +3335,11 @@ import { createIdiaPlayer, PLAYER_HEIGHT, PLAYER_WALK_LIMIT } from '/episode-one
             const model = idiaPlayer.visibleModel;
             if (!model || idiaPlayer.presenting) return false;
 
-            model.localToWorld(idiaFramingPoint.set(0, PLAYER_HEIGHT * 0.9, 0)).project(camera);
+            model.localToWorld(idiaFramingPoint.set(0, idiaPlayer.height * 0.9, 0)).project(camera);
             if (idiaFramingPoint.y <= 1 || Math.abs(idiaFramingPoint.z) >= 1) return false;
 
             // Only suggest panning up when Idia is still in frame below her head.
-            model.localToWorld(idiaFramingPoint.set(0, PLAYER_HEIGHT * 0.45, 0)).project(camera);
+            model.localToWorld(idiaFramingPoint.set(0, idiaPlayer.height * 0.45, 0)).project(camera);
             return Math.abs(idiaFramingPoint.x) < 1 && Math.abs(idiaFramingPoint.y) < 1 && Math.abs(idiaFramingPoint.z) < 1;
         }
 
@@ -3491,7 +3494,7 @@ import { createIdiaPlayer, PLAYER_HEIGHT, PLAYER_WALK_LIMIT } from '/episode-one
             const focusFinished = updateCameraFocus(delta);
             idiaPlayer.update(delta);
             beginCupidEntrance();
-            if (!episodeStats.hidden && !idiaMapTipsShown && idiaPlayer.hasWalked && !idiaPlayer.presenting) {
+            if (cupidNamesHaveAppeared && !idiaMapTipsShown && idiaPlayer.hasWalked && !idiaPlayer.presenting) {
                 idiaMapTipsShown = true;
                 idiaMapTips.hidden = false;
             }

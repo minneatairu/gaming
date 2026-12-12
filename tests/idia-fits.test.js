@@ -24,10 +24,3 @@ test('accessories stay silver',()=>{
  assert.equal(material.envMap,silverEnv);
  assert.equal(material.roughness,.04);
 });
-
-test('Idia(Q) hides the three Muse groups and leaves other nodes visible', () => {
- const hide = vm.runInNewContext(read('idia-fits.js') + '\nhideIdiaQMuses');
- const nodes = ['MuseOne', 'musetwo', 'Muse_Three.001', 'musefour', 'shoes', 'body'].map(name => ({ name, visible: true }));
- hide({ traverse: visit => nodes.forEach(visit) });
- assert.deepEqual(nodes.map(node => node.visible), [false, false, false, true, true, true]);
-});

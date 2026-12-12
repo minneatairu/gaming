@@ -1,3 +1,11 @@
+export function isCupidGold(node, material) {
+  if (/gold/i.test(material.name) || material.userData?.isGolden) return true;
+  if (!Array.isArray(node.material) && (/gold/i.test(node.name) || node.userData?.isGoldTarget)) return true;
+  // Some exporters use generic material names. Check the linear RGB metal tint.
+  const { r, g, b } = material.color ?? {};
+  return material.metalness >= 0.5 && r > g && g >= r * 0.4 && b < g * 0.65;
+}
+
 export function chooseCupidColor(random = Math.random) {
   return random() < 0.25 ? 0x00a86b : 0xff7700;
 }

@@ -89,3 +89,39 @@ test('Cupids walk at floor level and join navigation only on arrival', () => {
   assert.equal(guard.state, 'walking');
   assert.equal(guard.hasLanded, true);
 });
+
+test('the camera advances while Idia Q holds still and Idia B keeps her idle animation', () => {
+  const player = fs.readFileSync('public/episode-one/idia-player.js', 'utf8');
+  const update = player.slice(player.indexOf('  function update(delta)'), player.indexOf('    const held = new Set()'));
+  for (const variant of ['Q', 'B']) {
+    let cameraTime = 0, animationTime = 0;
+    vm.runInNewContext(update + '} update(0.04);', {
+      allowed: () => true, canMove: () => true, root: { visible: true }, entranceCamera: {},
+      character: { variant, mixer: { update(step) { animationTime += step; } } },
+      updateEntranceCamera(step) { cameraTime += step; }, aimFillLight() {},
+    });
+    assert.equal(cameraTime, 0.04);
+    assert.equal(animationTime, variant === 'Q' ? 0 : 0.04);
+  }
+});
+
+test('walking instructions wait two seconds after the last Cupid label fades', () => {
+  let now = 0;
+  const timers = [];
+  const shown = [];
+  const sequence = runtime.slice(runtime.indexOf('function beginCupidNameSequence()'), runtime.indexOf('const comicTextElement'));
+  vm.runInNewContext(sequence + 'beginCupidNameSequence()', {
+    CUPID_HEADSHOTS: [], cupidNameSequenceActive: false, applyDimensionalShadow() {},
+    guards: [1, 2, 3].map(() => ({ nameTag: { classList: { add() {}, remove() {} } } })),
+    sceneTimeout(callback, delay) { timers.push({ callback, at: now + delay }); },
+    idiaPlayer: { active: true, showWalkingInstructions() { shown.push(now); } },
+  });
+  while (timers.length) {
+    timers.sort((a, b) => a.at - b.at);
+    const { at, callback } = timers.shift();
+    if (at > 8000) break;
+    now = at;
+    callback();
+  }
+  assert.deepEqual(shown, [8000]);
+});

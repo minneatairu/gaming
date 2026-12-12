@@ -1859,7 +1859,7 @@ body[data-episode-screenshot="true"] :is(
     object-position: center 25%;
     background: #160f0c;
     border-radius: 50%;
-    box-shadow: 0 0 0 2px #f4e6d0, 0 0 0 5px #241509;
+    box-shadow: 0 0 0 5px #241509;
 }
 .idia-choices { display: flex; gap: min(6vw, 5rem); }
 .idia-choices button {

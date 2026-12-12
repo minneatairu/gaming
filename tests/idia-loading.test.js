@@ -141,8 +141,8 @@ test('Idia’s bubble tail turns from left to right as she crosses the screen', 
   };
   const context = vm.createContext({
     idiaListingBubble: bubble, sceneTime: 1, nextIdiaTailUpdateAt: 0,
-    PLAYER_HEIGHT: 11, idiaTailTarget: { set() {} },
-    idiaPlayer: { visibleModel: { localToWorld: () => ({ project: () => ({ x: context.projectedX, y: 0.3, z: 0 }) }) } },
+    idiaTailTarget: { set() {} },
+    idiaPlayer: { height: 11, visibleModel: { localToWorld: () => ({ project: () => ({ x: context.projectedX, y: 0.3, z: 0 }) }) } },
     camera: { updateMatrixWorld() {} },
     renderer: { domElement: { getBoundingClientRect: () => ({ left: 0, top: 0, width: 1000, height: 700 }) } },
     projectedX: -0.5,

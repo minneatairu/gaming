@@ -13,13 +13,6 @@ export function applyIdiaFit(THREE, mesh, material, leopardMap) {
   material.needsUpdate = true;
 }
 
-export function hideIdiaQMuses(model) {
-  model.traverse(node => {
-    const name = node.name.replace(/[\s_.-]/g, '');
-    if (/^muse(one|two|three)\d*$/i.test(name)) node.visible = false;
-  });
-}
-
 export function applyIdiaSilver(material, silverEnvMap) {
   material.map = null;
   material.color?.set('#d8dce2');

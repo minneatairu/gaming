@@ -52,3 +52,22 @@ test('the cast is emerald one quarter of the time and otherwise orange', () => {
   assert.equal(api.chooseCupidColor(() => 0.249), 0x00a86b);
   assert.equal(api.chooseCupidColor(() => 0.25), 0xff7700);
 });
+
+test('emerald Cupids keep gold material slots and tint only the body', () => {
+  const runtime = fs.readFileSync('public/episode-one.js', 'utf8');
+  const start = runtime.indexOf('const tintMaterial =');
+  const end = runtime.indexOf('if (Array.isArray(node.material))', start);
+  const gold = { name: 'Gold.001' };
+  const metal = { metalness: 1, color: { r: 1, g: .7, b: .2 } };
+  const body = { clone: () => ({ color: { setHex(value) { this.value = value; } } }) };
+  const node = { material: [gold, metal, body] };
+  const result = vm.runInNewContext(source + runtime.slice(start, end) + 'node.material.map(tintMaterial)', {
+    node, cupidColor: 0x00a86b, applyRimGlow() {},
+  });
+  assert.equal(result[0], gold);
+  assert.equal(result[1], metal);
+  assert.equal(result[2].color.value, 0x00a86b);
+  const marker = { style: {} };
+  vm.runInNewContext(runtime.slice(runtime.indexOf("marker.className = 'episode-map-dot'"), runtime.indexOf('marker.hidden = true;', runtime.indexOf("marker.className = 'episode-map-dot'"))), { marker, cupidColor: 0x00a86b });
+  assert.equal(marker.style.color, '#00a86b');
+});
