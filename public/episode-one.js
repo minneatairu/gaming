@@ -501,29 +501,46 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
             }
         }
 
-        let heelBuffer;
-        let leftHeel = false;
-        function playHeelClick() {
-            if (isMuted || audioCtx?.state !== 'running' || !masterGainNode) return;
-            if (!heelBuffer) {
-                const rate = audioCtx.sampleRate;
-                heelBuffer = audioCtx.createBuffer(1, Math.ceil(rate * 0.09), rate);
-                const samples = heelBuffer.getChannelData(0);
-                for (let i = 0; i < samples.length; i++) {
-                    const t = i / rate;
-                    const phase = 2 * Math.PI * t;
-                    // A hard heel strike followed by the shorter toe tap.
-                    const impact = (Math.random() - 0.5) * Math.exp(-650 * t);
-                    const tile = Math.sin(phase * 2250) * Math.exp(-240 * t);
-                    const heel = Math.sin(phase * 740) * Math.exp(-95 * t);
-                    const toe = t > 0.042 ? Math.sin((t - 0.042) * 2 * Math.PI * 1100) * Math.exp(-170 * (t - 0.042)) : 0;
-                    samples[i] = 0.32 * impact + 0.09 * tile + 0.11 * heel + 0.04 * toe;
+        const heelBuffers = [];
+        let heelIndex = 0;
+        function makeHeelStrike(rate) {
+            const buffer = audioCtx.createBuffer(1, Math.ceil(rate * 0.16), rate);
+            const samples = buffer.getChannelData(0);
+            // Short bands of impact noise give the heel a hard edge and a hollow body.
+            function contact(delay, volume, hardness) {
+                const start = Math.round(delay * rate);
+                const smoothing = hz => 1 - Math.exp(-2 * Math.PI * hz / rate);
+                const high = smoothing(6200 * hardness);
+                const mid = smoothing(1450 * hardness);
+                const low = smoothing(320);
+                const bass = smoothing(90);
+                let edge = 0, wood = 0, floor = 0, rumble = 0;
+                for (let i = start; i < samples.length; i++) {
+                    const t = (i - start) / rate;
+                    const noise = Math.random() * 2 - 1;
+                    edge += high * (noise - edge);
+                    wood += mid * (noise - wood);
+                    floor += low * (noise - floor);
+                    rumble += bass * (noise - rumble);
+                    samples[i] += volume * (
+                        (edge - wood) * hardness * Math.exp(-480 * t) +
+                        (wood - floor) * Math.exp(-155 * t) +
+                        (floor - rumble) * 1.3 * Math.exp(-70 * t)
+                    );
                 }
             }
+            contact(0, 0.43, 1);
+            contact(0.009, 0.105, 0.8);
+            contact(0.065 + Math.random() * 0.018, 0.19, 0.48);
+            return buffer;
+        }
+
+        function playHeelClick() {
+            if (isMuted || audioCtx?.state !== 'running' || !masterGainNode) return;
             const strike = trackSceneAudioNode(audioCtx.createBufferSource());
-            strike.buffer = heelBuffer;
-            strike.playbackRate.value = leftHeel ? 0.96 : 1.04;
-            leftHeel = !leftHeel;
+            strike.buffer = heelBuffers[heelIndex] ??= makeHeelStrike(audioCtx.sampleRate);
+            strike.playbackRate.value = (heelIndex % 2 ? 0.97 : 1.02) + Math.random() * 0.02;
+            heelIndex = (heelIndex + 1) % 6;
             strike.connect(masterGainNode);
             strike.start();
         }
