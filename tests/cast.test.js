@@ -40,3 +40,26 @@ test('emerald Cupid map marker matches the body', () => {
   vm.runInNewContext(runtime.slice(runtime.indexOf("marker.className = 'episode-map-dot'"), runtime.indexOf('marker.hidden = true;', runtime.indexOf("marker.className = 'episode-map-dot'"))), { marker, cupidColor: 0x00a86b });
   assert.equal(marker.style.color, '#00a86b');
 });
+
+test('unlocked players tint bodies and share reflective gold across accessory groups', () => {
+  const finish = vm.runInNewContext(source + '\nfinishUnlockedPlayer');
+  const gold = {};
+  const original = { name: 'base', clone: () => ({ color: { setHex(hex) { this.hex = hex; } } }) };
+  for (const [variant, random, color] of [
+    ['walker', 0, 0x50c878], ['walker', 0.9, 0x1d8ee5], ['mother', 0, 0x00a86b],
+  ]) {
+    const mesh = name => ({ name, isMesh: true, layers: { enable() {} }, material: original });
+    const body = mesh('body');
+    const names = ['shoeOne', 'shoeTwo', 'cowrie'];
+    if (variant === 'mother') names.push('ShoeThree', 'shoe_four', 'neckOne', 'neckTwo', 'earring', 'vain', 'Model.001');
+    const accessories = names.map(name => ({ ...mesh('primitive'), parent: { name } }));
+    const mixed = { ...mesh('mesh'), material: [original, { name: 'Gold.001' }] };
+    const model = { traverse(fn) { [body, mixed, ...accessories].forEach(fn); } };
+    finish(model, variant, gold, (mat, hex) => { mat.rim = hex; }, () => random);
+    assert.equal(body.material.color.hex, color);
+    if (variant === 'mother') assert.equal(body.material.rim, color);
+    assert.equal(mixed.material[0].color.hex, color);
+    assert.equal(mixed.material[1], gold);
+    for (const item of accessories) assert.equal(item.material, gold);
+  }
+});

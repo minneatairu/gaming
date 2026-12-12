@@ -457,5 +457,125 @@
     "amount": 15900,
     "currency": "EUR",
     "price_display": "€15,900"
+  },
+  {
+    "price_id": "ohly-1951-85",
+    "object_name": "Commemorative head with gourd (Ohly Head)",
+    "price_category": "metal_commemorative_head",
+    "year": "1951",
+    "amount": 230,
+    "currency": "GBP",
+    "price_display": "£230",
+    "price_qualifier": "reported_ledger_amount",
+    "eligible_for_gameplay": true,
+    "specific_object_id": "historical:ohly-head",
+    "related_price_ids": [
+      "ohly-2016"
+    ]
+  },
+  {
+    "price_id": "ohly-2016",
+    "object_name": "Commemorative head with gourd (Ohly Head)",
+    "price_category": "metal_commemorative_head",
+    "year": "2016",
+    "amount": 10000000,
+    "currency": "GBP",
+    "price_display": "£10,000,000",
+    "price_qualifier": "reported_private_sale",
+    "eligible_for_gameplay": true,
+    "specific_object_id": "historical:ohly-head",
+    "related_price_ids": [
+      "ohly-1951-85"
+    ]
+  },
+  {
+    "price_id": "sot-2007-121",
+    "object_name": "Commemorative head of an Oba",
+    "price_category": "metal_commemorative_head",
+    "year": "2007",
+    "amount": 4744000,
+    "currency": "USD",
+    "price_display": "$4,744,000",
+    "price_qualifier": "exact_reported_amount",
+    "eligible_for_gameplay": true,
+    "specific_object_id": "historical:albright-knox-35-18"
+  },
+  {
+    "price_id": "sot-2017-67",
+    "object_name": "Commemorative head of an Oba",
+    "price_category": "metal_commemorative_head",
+    "year": "2017",
+    "amount": 1869000,
+    "currency": "EUR",
+    "price_display": "€1,869,000",
+    "price_qualifier": "exact_reported_amount",
+    "eligible_for_gameplay": true
+  },
+  {
+    "price_id": "chr-1989-head-1320000",
+    "object_name": "Bronze head (cast before 1550)",
+    "price_category": "metal_commemorative_head",
+    "year": "1989",
+    "amount": 1320000,
+    "currency": "GBP",
+    "price_display": "£1,320,000",
+    "price_qualifier": "exact_reported_amount",
+    "eligible_for_gameplay": true
+  },
+  {
+    "price_id": "sot-2015-188",
+    "object_name": "Edo terracotta head",
+    "price_category": "terracotta_head",
+    "year": "2015",
+    "amount": 1930000,
+    "currency": "USD",
+    "price_display": "$1,930,000",
+    "price_qualifier": "exact_reported_amount",
+    "eligible_for_gameplay": true
+  },
+  {
+    "price_id": "mia-2007-head",
+    "object_name": "Memorial head of an Oba",
+    "price_category": "metal_commemorative_head",
+    "year": "2007",
+    "amount": 1000000,
+    "currency": "USD",
+    "price_display": "Over $1,000,000",
+    "price_qualifier": "greater_than",
+    "eligible_for_gameplay": false,
+    "specific_object_id": "historical:mia-2007-memorial-head"
+  },
+  {
+    "price_id": "head-1986-720000",
+    "object_name": "Benin bronze head",
+    "price_category": "metal_commemorative_head",
+    "year": "1986",
+    "amount": 720000,
+    "currency": "USD",
+    "price_display": "$720,000",
+    "price_qualifier": "exact_reported_amount",
+    "eligible_for_gameplay": true
+  },
+  {
+    "price_id": "sot-1985-head-320000",
+    "object_name": "Benin bronze head",
+    "price_category": "metal_commemorative_head",
+    "year": "1985",
+    "amount": 320000,
+    "currency": "GBP",
+    "price_display": "£320,000",
+    "price_qualifier": "exact_reported_amount",
+    "eligible_for_gameplay": false
+  },
+  {
+    "price_id": "chr-2014-26",
+    "object_name": "Leopard aquamanile",
+    "price_category": "leopard",
+    "year": "2014",
+    "amount": 505500,
+    "currency": "EUR",
+    "price_display": "€505,500",
+    "price_qualifier": "exact_reported_amount",
+    "eligible_for_gameplay": true
   }
 ]

@@ -41,7 +41,7 @@
 .page li[aria-current=true] { color:#96401f; background:#eee6d8; }
 .subtitle {
   position:fixed;
-  bottom:calc(2vh + env(safe-area-inset-bottom, 0px));
+  bottom:calc(4px + env(safe-area-inset-bottom, 0px));
   left:50%;
   transform:translateX(-50%);
   z-index:10;

@@ -1,9 +1,9 @@
 import { characterShadow } from '/episode-one/character-shadow.js';
 import { addCupidLighting, applySceneToneMapping, createCheckerboardMaterial, DESKTOP_GROUND_LEVEL } from '/episode-one/scene-look.js?v=cream-tiles';
 import { createIdiaShadowFollow } from '/episode-one/idia-shadow-follow.js?v=20261018';
-import { createCupidFinishes, finishCupidMesh, chooseCupidColor, chooseOrangeCupidCount } from '/episode-one/cast.js?v=cast-stats';
+import { createCupidFinishes, finishCupidMesh, chooseCupidColor, chooseOrangeCupidCount } from '/episode-one/cast.js?v=player-gold';
 import { createPlayerMenu } from '/episode-one/player-menu.js';
-import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js?v=q-gold';
+import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js?v=player-gold';
 
         import * as THREE from 'https://unpkg.com/three@0.158.0/build/three.module.js';
         import { GLTFLoader } from 'https://unpkg.com/three@0.158.0/examples/jsm/loaders/GLTFLoader.js';
@@ -1462,7 +1462,7 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
         }
 
         const idiaPlayer = createIdiaPlayer({
-            THREE, loader, world: rotatingWorld, camera, controls, groundLevel: GROUND_LEVEL, silverEnvMap,
+            THREE, loader, world: rotatingWorld, camera, controls, groundLevel: GROUND_LEVEL, silverEnvMap, createMetalEnvMap, applyRimGlow,
             allowed: () => episodeStartedAt !== null,
             onTravel: distance => recordTravel(distance),
             canMove: () => !document.getElementById('players-dialog').open && !isPaused && !document.hidden && !isInfoModalOpen(),

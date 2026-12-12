@@ -1,4 +1,4 @@
-import { isCupidGold } from '/episode-one/cast.js?v=cast-gold';
+import { finishUnlockedPlayer } from '/episode-one/cast.js?v=player-gold';
 import { applyIdiaSilver, applyIdiaFit } from '/episode-one/idia-fits.js?v=q-materials';
 import { applyBodysuitHead, createHeadMask } from '/episode-one/idia-bodysuit.js?v=playable-head-finish';
 
@@ -24,7 +24,7 @@ const movementKeys = new Map([
   ['KeyD', 'right'], ['ArrowRight', 'right'],
 ]);
 
-export function createIdiaPlayer({ THREE, loader, world, camera, controls, groundLevel, silverEnvMap, allowed, canMove, status, onTravel, instructionSlides }) {
+export function createIdiaPlayer({ THREE, loader, world, camera, controls, groundLevel, silverEnvMap, createMetalEnvMap, applyRimGlow, allowed, canMove, status, onTravel, instructionSlides }) {
   const root = new THREE.Group();
   root.visible = false;
   world.add(root);
@@ -80,6 +80,7 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
   }
 
   const players = new Map();
+  let gold;
 
   function prepare(model, animations, variant) {
     const bounds = new THREE.Box3().setFromObject(model, true);
@@ -92,18 +93,17 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
     visual.scale.setScalar(playerHeight / height);
     visual.position.set(-center.x, -bounds.min.y, -center.z).multiplyScalar(visual.scale.x);
     const shoes = [];
-    if (variant === 'mother') {
-      model.traverse(node => {
-        if (!node.isMesh) return;
-        const tint = material => {
-          if (isCupidGold(node, material)) return material;
-          const copy = material.clone();
-          copy.color?.setHex(/earring/i.test(node.name) ? 0xffd571 : 0x00a86b);
-          return copy;
-        };
-        node.material = Array.isArray(node.material) ? node.material.map(tint) : tint(node.material);
-      });
-    } else if (variant !== 'walker') {
+    if (variant === 'mother' || variant === 'walker') {
+      if (!gold) {
+        gold = new THREE.MeshStandardMaterial({
+          name: 'Gold', color: 0xffaa00, metalness: 1, roughness: 0.25,
+          envMap: createMetalEnvMap(), envMapIntensity: 1.2,
+        });
+        gold.userData.isGolden = true;
+        applyRimGlow(gold, 0xcc7700);
+      }
+      finishUnlockedPlayer(model, variant, gold, applyRimGlow);
+    } else {
       const silver = new THREE.MeshStandardMaterial({ fog: false });
       applyIdiaSilver(silver, silverEnvMap);
       const leopardMap = new THREE.TextureLoader().load('/leopard-fur.png');
