@@ -1,9 +1,9 @@
 const costs = [
   ["Consultation", 250],
-  ["Booking Deposit", 1000],
+  ["Deposit", 1000],
   ["Surgery", 8764],
   ["Post-Op Recovery", 2150],
-  ["Aftercare & Maintenance", 1470],
+  ["Aftercare", 1470],
 ] as const;
 
 const tiers = costs.map(([name, cost], index) => ({
@@ -21,7 +21,7 @@ export default function VenusFund({ saved }: { saved: number }) {
   return (
     <details className="venus-fund">
       <summary aria-label={`BBL Fund, ${percent}% funded`}>
-        <span className="fund-title">{percent}%</span>
+        <span className="fund-title">BBL Fund: {percent}%</span>
         <progress aria-label="Fund progress" value={saved} max={goal} />
       </summary>
       <table aria-label="Savings milestones">

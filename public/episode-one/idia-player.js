@@ -270,7 +270,7 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
     } catch (error) {
       if (id !== requestId) return;
       stop();
-      status.textContent = 'Playable Idia couldn’t load.';
+      status.textContent = 'Venus couldn’t load.';
       console.warn('Could not load playable Idia:', error);
     }
   }

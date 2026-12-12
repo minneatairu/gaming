@@ -12,7 +12,7 @@ export default function EpisodeExperience() {
       <SceneCrescentMoon />
       <SceneCanvas />
       <EpisodeHud />
-      <div id="idia-directions" aria-label="Move Idia" role="group" hidden>
+      <div id="idia-directions" aria-label="Move Venus" role="group" hidden>
         {['Up', 'Left', 'Down', 'Right'].map((direction, i) => (
           <button type="button" key={direction} data-move={`Arrow${direction}`} aria-label={direction}>{'↑←↓→'[i]}</button>
         ))}
@@ -27,7 +27,7 @@ export default function EpisodeExperience() {
       </div>
       <p id="idia-player-status" role="status" />
       <p id="cupid-performance-notice" role="status" hidden />
-      <div id="idia-player-entrance-name" className="cupid-name-tag">Idia<sup className="idia-suffix">(B)</sup></div>
+      <div id="idia-player-entrance-name" className="cupid-name-tag">Venus<sup className="idia-suffix">(B)</sup></div>
       <div id="episode-hud">
         <aside id="episode-stats" aria-label="Episode stats" hidden>
           <dl className="episode-stat-rows">
@@ -54,7 +54,7 @@ export default function EpisodeExperience() {
         <VenusFund saved={0} />
       </div>
    
-      <Script src="/episode-one.js?v=bbl-horizon" type="module" strategy="afterInteractive" />
+      <Script src="/episode-one.js?v=bbl-venus-labels" type="module" strategy="afterInteractive" />
     </main>
   );
 }

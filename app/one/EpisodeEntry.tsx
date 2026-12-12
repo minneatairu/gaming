@@ -64,13 +64,13 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
         >
           <div className="idia-choices" role="group" aria-label="Choose who to play as">
             {(['B', 'Q'] as const).map(id => (
-              <button key={id} type="button" disabled={entering} aria-label={`Play as Idia (${id})`}
+              <button key={id} type="button" disabled={entering} aria-label={`Play as Venus (${id})`}
                 onClick={() => setChoice(id)}>
                 <span className="episode-entry-portrait">
                   <img src={id === 'B' ? '/idiab.png' : '/idia-q.png'} alt="" />
                 </span>
                 <span className="intro-character-name" style={{ textShadow: characterShadow(Math.PI / 4) }}>
-                  Idia<sup className="idia-suffix">({id})</sup>
+                  Venus<sup className="idia-suffix">({id})</sup>
                 </span>
               </button>
             ))}

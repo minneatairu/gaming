@@ -18,7 +18,7 @@ export default function GuardRoster({ guards }: { guards: readonly Guard[] }) {
         </button>
       ))}
       <button id="idia-roster-item" type="button" className="roster-item" data-visible="false" disabled>
-        <span className="roster-name">Idia</span>
+        <span className="roster-name">Venus</span>
       </button>
     </div>
   );

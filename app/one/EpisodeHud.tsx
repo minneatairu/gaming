@@ -38,7 +38,7 @@ export default function EpisodeHud() {
           </dl>
           <dl id="idia-id-stats" className="cupid-id-stats" hidden>
             <div><dt>Location</dt><dd>The HQ</dd></div>
-            <div><dt>Focus</dt><dd>Iyoba Idia</dd></div>
+            <div><dt>Focus</dt><dd>Venus</dd></div>
           </dl>
         </section>
       </div>

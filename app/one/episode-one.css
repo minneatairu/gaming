@@ -261,11 +261,12 @@
 .statement-panel {
     position: relative;
     width: min(33rem, calc(100vw - 2rem));
-    background: #160e16;
+    background: transparent;
+    -webkit-backdrop-filter: blur(16px);
+    backdrop-filter: blur(16px);
     color: var(--episode-ui-color);
     border: 1px solid currentColor;
     border-radius: 1rem;
-    box-shadow: 0 1rem 4rem #0008;
     padding: 2.75rem clamp(1.2rem, 4vw, 2rem) 1.5rem;
     box-sizing: border-box;
 }
@@ -273,7 +274,10 @@
     max-height: calc(85dvh - 4.5rem);
     overflow-y: auto;
     overscroll-behavior: contain;
-    font: 400 1rem/1.5 system-ui, sans-serif;
+    font-family: inherit;
+    font-weight: 400;
+    font-size: 1rem;
+    line-height: 1.5;
 }
 .statement-copy p { margin: 0; }
 .statement-copy p + p { margin-top: 1em; }
@@ -330,28 +334,6 @@ body:has(.episode-one) {
     height: 100%;
 }
 
-/* Draw a continuous frame around the full roster, with clean row separators. */
-#roster-list {
-    width: max-content;
-    align-items: stretch;
-    overflow: hidden;
-    border: 2px solid #ffdd70;
-    border-radius: 0;
-    box-sizing: border-box;
-}
-
-#roster-list .roster-item {
-    width: 100%;
-    min-width: 0;
-    box-sizing: border-box;
-    border: 0;
-    border-bottom: 2px solid #ffdd70;
-    margin-top: 0;
-}
-
-#roster-list .roster-item:last-child {
-    border-bottom: 0;
-}
 
 /* Keep the crescent in the starfield layer, then reveal it after all CUPIDs land. */
 .scene-moon-layer {
@@ -622,30 +604,6 @@ body:has(.episode-one) {
     gap: 8px;
 }
 
-#roster-list {
-    left: 24px;
-    bottom: 24px;
-    gap: 8px;
-    overflow: visible;
-    border: 0;
-    border-radius: 0;
-}
-
-#roster-list .roster-item {
-    margin: 0;
-    border: 2px solid #ffdd70;
-    border-radius: 10px;
-}
-
-#roster-list .roster-item:last-child {
-    border-bottom: 2px solid #ffdd70;
-}
-
-#roster-list .roster-item,
-#roster-list .roster-item:last-child {
-    border: 1px solid #ffdd70;
-}
-
 /* The user-star icon toggles the roster beside the bar. */
 #roster-toggle-btn {
     background: transparent;
@@ -754,44 +712,27 @@ body:has(.episode-one) {
 @keyframes cupid-symbol-appear { from { opacity: 0; } to { opacity: 1; } }
 
 /* Both navigation panels use the same responsive label size. */
-#roster-list .roster-item {
-    font-size: clamp(1.1rem, 2vw, 1.5rem);
-}
-
-/* Give the Cupid ID navigation the same continuous rows as the scene list. */
 #roster-list {
-    width: min(300px, calc(100vw - 96px));
-    gap: 0;
-    padding: 0;
-    overflow: hidden;
-    border: 2px solid #ff2a8d;
-    border-radius: 12px;
-    background: rgba(255, 221, 112, 0.06);
-    -webkit-backdrop-filter: blur(10px) saturate(125%);
-    backdrop-filter: blur(10px) saturate(125%);
-    box-shadow: 0 12px 36px rgba(0, 0, 0, 0.55);
+    width: min(18rem, calc(100vw - 96px));
+    box-sizing: border-box;
+    color: var(--episode-ui-color);
+    font: 400 0.625rem/1.25 'MuseoModerno', sans-serif;
+    letter-spacing: 1px;
+    backdrop-filter: blur(8px);
 }
-#roster-list .roster-item,
-#roster-list .roster-item:last-child {
-    display: block;
-    width: 100%;
+#roster-list .roster-item {
+    flex: none;
+    min-height: 36px;
     margin: 0;
-    padding: 10px 14px;
+    padding: 6px 8px;
     border: 0;
-    border-radius: 0;
-    color: #ff2a8d;
-    font-family: 'MuseoModerno', sans-serif;
-    font-size: 16px;
-    font-style: normal;
-    font-weight: 700;
-    line-height: 1.35;
-    text-align: left;
-    -webkit-text-stroke: 1px #000;
-    text-shadow: 5px 5px 0 #000;
+    color: inherit;
+    font: inherit;
+    letter-spacing: inherit;
 }
-#roster-list .roster-item + .roster-item { border-top: 2px solid #ff2a8d; }
+#roster-list .roster-item + .roster-item { border-top: 1px solid rgb(244 230 208 / 25%); }
 #roster-list .roster-item:hover,
-#roster-list .roster-item:focus-visible { background: rgba(255, 42, 141, 0.15); }
+#roster-list .roster-item:focus-visible { background: rgb(244 230 208 / 15%); }
 
 .cupid-id-stats div {
     display: grid;
@@ -826,7 +767,7 @@ body:has(.episode-one) {
 .roster-eye-off { display: block; }
 .roster-item[data-visible='true'] .roster-eye { display: block; }
 .roster-item[data-visible='true'] .roster-eye-off { display: none; }
-#roster-list .roster-item[data-visible='false'] { color: rgba(255, 42, 141, 0.4); }
+#roster-list .roster-item[data-visible='false'] { opacity: 0.55; }
 #roster-list #idia-roster-item:disabled { background: transparent; cursor: default; }
 #roster-list .roster-item:disabled { cursor: default; }
 
@@ -844,13 +785,14 @@ body:has(.episode-one) {
 }
 
 #episode-stats {
+    letter-spacing: 1px;
     position: fixed;
     right: calc(12px + env(safe-area-inset-right, 0px));
     bottom: calc(12px + env(safe-area-inset-bottom, 0px));
     box-sizing: border-box;
     width: min(18rem, 42vw);
 }
-#episode-stats, .venus-fund {
+#episode-stats, .venus-fund, #roster-list {
     padding: 0.6rem;
     border: 1px solid rgb(244 230 208 / 35%);
     border-radius: 9px;
@@ -1417,6 +1359,22 @@ button.episode-map-dot:focus-visible {
     transform: rotate(45deg);
 }
 .venus-fund[open] .fund-title::after { transform: rotate(225deg); }
+@media (prefers-reduced-motion: no-preference) {
+    .fund-title::after { transition: transform 280ms ease; }
+    @supports (interpolate-size: allow-keywords) and selector(details::details-content) {
+        .venus-fund::details-content {
+            interpolate-size: allow-keywords;
+            height: 0;
+            overflow: hidden;
+            opacity: 0;
+            transition: height 280ms ease, opacity 220ms ease, content-visibility 280ms allow-discrete;
+        }
+        .venus-fund[open]::details-content {
+            height: auto;
+            opacity: 1;
+        }
+    }
+}
 .venus-fund progress {
     display: block;
     appearance: none;

@@ -3,7 +3,7 @@ import { addCupidLighting, applySceneToneMapping, createCheckerboardMaterial, DE
 import { createIdiaShadowFollow } from '/episode-one/idia-shadow-follow.js?v=20261018';
 import { createCupidFinishes, finishCupidMesh, chooseCupidColor, chooseOrangeCupidCount } from '/episode-one/cast.js?v=player-gold';
 import { createPlayerMenu } from '/episode-one/player-menu.js';
-import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js?v=player-gold';
+import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js?v=player-venus-labels';
 
         import * as THREE from 'https://unpkg.com/three@0.158.0/build/three.module.js';
         import { GLTFLoader } from 'https://unpkg.com/three@0.158.0/examples/jsm/loaders/GLTFLoader.js';
@@ -23,7 +23,7 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
         let sceneGeneration = 0;
         function setIdiaLabel(node, text) {
             if (node.textContent === text) return;
-            const parts = text.split(/(?<=\bIdia)(\((?:B|Q)\))/);
+            const parts = text.split(/(?<=\bVenus)(\((?:B|Q)\))/);
             if (parts.length === 1) {
                 node.textContent = text;
                 return;
@@ -171,7 +171,7 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
         const sceneRoot = container.closest('.episode-one');
         let selectedIdia;
         let alternatePlayer;
-        const originalName = () => `Idia(${selectedIdia})`;
+        const originalName = () => `Venus(${selectedIdia})`;
         const idiaName = () => alternatePlayer || originalName();
         const sceneEntry = container.closest('.episode-entry-scene');
         const loadingElement = document.getElementById('loading');
@@ -1965,7 +1965,7 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
                 message = 'Episode one paused';
             } else if (activeCupidCardGuardId === null && !idiaIdCamera && !isInfoModalOpen() &&
                 controls.enabled && isPlayableIdiaHeadClipped()) {
-                message = "Want to see Idia's head? Zoom out and pan up.";
+                message = "Want to see Venus's head? Zoom out and pan up.";
             } else if (activeCupidCardGuardId === null && !idiaIdCamera && !isInfoModalOpen() &&
                 controls.enabled && controls.enableZoom && cameraOverlapsCupid()) {
                 message = zoomOut;

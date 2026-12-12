@@ -28,7 +28,7 @@ test('home renders Episode One with its stylesheet, title and two playable portr
   const html = renderToStaticMarkup(React.createElement(home.default));
   assert.match(html, /episode-entry-scene/);
   assert.equal(html.match(/class="idia-suffix"/g).length, 2);
-  assert.equal(html.replace(/<[^>]+>/g, '').trim(), 'Idia(B)Idia(Q)');
+  assert.equal(html.replace(/<[^>]+>/g, '').trim(), 'Venus(B)Venus(Q)');
   assert.equal(html.match(/class="episode-entry-portrait"/g).length, 2);
   assert.equal(html.match(/<button/g).length, 2);
   assert.doesNotMatch(html, /optimized/i);
@@ -42,7 +42,7 @@ test('no downloadable audio clips remain in the public assets or episode runtime
   }
 });
 
-test('Choosing Idia(Q) starts the scene and dismisses the portrait after the exit animation', () => {
+test('Choosing Venus(Q) starts the scene and dismisses the portrait after the exit animation', () => {
   const state = [];
   let cursor;
   const hooks = {
