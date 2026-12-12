@@ -3,7 +3,6 @@ import EpisodeEntry from './EpisodeEntry';
 import EpisodeExperience from './EpisodeExperience';
 
 export const metadata: Metadata = {
-  title: 'BBL',
   description: 'Cyber Unit for Pinpointing my Items of Desire',
 };
 

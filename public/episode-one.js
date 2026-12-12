@@ -1,13 +1,7 @@
 import { characterShadow } from '/episode-one/character-shadow.js';
 import { addCupidLighting, applySceneToneMapping, createCheckerboardMaterial, DESKTOP_GROUND_LEVEL } from '/episode-one/scene-look.js?v=cream-tiles';
 import { createIdiaShadowFollow } from '/episode-one/idia-shadow-follow.js?v=20261018';
-import { laughWaveSettings } from '/episode-one/laugh-wave.js?v=20261009';
-import { createSymbolReactions } from '/episode-one/symbol-reactions.js?v=escort-dialogue-filter';
-import { createCupidFinishes, finishCupidMesh, chooseCupidColor, chooseOrangeCupidCount, adaptDialogueToCast } from '/episode-one/cast.js?v=cast-ear';
-import { loadRecommendationFeed, markDialogueListingHeard, addToVenusCart, announceVenusCartItemAdded } from '/episode-one/data-sources.js?v=shared-dialogue-history-20261005';
-import { createDialogueSelector } from '/episode-one/dialogue-templates.js?v=bbl-regions';
-import { formatCartStarburstPrice } from '/episode-one/formatters.js?v=native-price-threshold-20261006';
-import { createStarburstController } from '/episode-one/starbursts.js?v=idia-first';
+import { createCupidFinishes, finishCupidMesh, chooseCupidColor, chooseOrangeCupidCount } from '/episode-one/cast.js?v=cast-stats';
 import { createPlayerMenu } from '/episode-one/player-menu.js';
 import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js?v=q-gold';
 
@@ -17,32 +11,15 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
         import { OrbitControls } from 'https://unpkg.com/three@0.158.0/examples/jsm/controls/OrbitControls.js';
         import * as SkeletonUtils from 'https://unpkg.com/three@0.158.0/examples/jsm/utils/SkeletonUtils.js';
 
-        let cartLaughTakeoverActive = false;
-
-        function isLaughterEffectsTakeoverActive() {
-            return cartLaughTakeoverActive;
-        }
-
         function isInfoModalOpen() {
             return document.getElementById('info-modal')?.classList.contains('visible') === true;
         }
 
         // Content and guard assignments are authored in the reusable React scene config.
-        const episodeConfig = JSON.parse(document.getElementById('episode-config').textContent);
-        // Preserve the original IDs used by saved steps and dialogue.
         const CUPID_STEP_IDS = ['CUPID-I', 'CUPID-II', 'CUPID-III', 'CUPID-IV'];
-        const CUPID_ASSIGNMENTS = episodeConfig.sources.map(source => ({
-            ...source, id: CUPID_STEP_IDS.indexOf(source.code), name: source.code
-        }));
-        let beninArchivePollingTimer = null;
-        let beninArchiveRefreshInFlight = false;
-        let latestRecommendationFeed = null;
+        const idiaCharacter = Symbol('Idia');
         let activeCupidCardGuardId = null;
-        let viewingIdiaGallery = false;
         let idiaIdCamera = null;
-        const idiaGallery = Symbol('Idia archive');
-        const idiaPlayerGallery = Symbol('Idia recent finds');
-        const sessionFindsByGallery = new Map();
         let sceneGeneration = 0;
         function setIdiaLabel(node, text) {
             if (node.textContent === text) return;
@@ -186,31 +163,8 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
             if (activeCupidCardGuardId != null) updateCupidIdCard(activeCupidCardGuardId);
         }
 
-        const selectDialogue = createDialogueSelector();
-        let nextDialogueAt = Infinity;
-        let dialogueActive = false;
-        let dialogueSequenceHasCompleted = false;
-        let dialogueSelectionInFlight = false;
-        let dialogueRunId = 0;
         let cupidNameSequenceActive = false;
         let cupidNamesHaveAppeared = false;
-
-        const {
-            renderDialogueStarburst,
-            processStarburstQueue,
-            showDialogueStarburst,
-            clearStarburstQueue,
-        } = createStarburstController({
-            isInfoModalOpen,
-            isLaughterTakeoverActive: isLaughterEffectsTakeoverActive,
-            sceneTimeout,
-            playPriceStarburstSound,
-            onShown: label => {
-                if (label.toUpperCase() !== 'OMG') return;
-                if (!excitedJumpSequenceActive) triggerExcitedModeForRecommendation(61, true, 'OMG');
-                beginOmgRepeats();
-            },
-        });
 
         // 2. Scene Setup
         const container = document.getElementById('canvas-container');
@@ -375,7 +329,7 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
         const idiaRosterItem = document.getElementById('idia-roster-item');
         const rosterItems = [];
         document.querySelectorAll('.roster-item:not(#idia-roster-item)').forEach((item, position) => {
-            rosterItems[CUPID_ASSIGNMENTS[position].id] = item;
+            rosterItems[position + 1] = item;
         });
         function updateCupidRoster() {
             if (idiaRosterItem) {
@@ -426,18 +380,17 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
             const nameTags = guards.map((guard) => guard.nameTag).filter(Boolean);
             cupidNameSequenceActive = true;
 
-            const moveCameraThenResumeDialogue = () => {
+            const finishNameSequence = () => {
                 sceneTimeout(idiaPlayer.showWalkingInstructions, 2_000);
                 if (!idiaPlayer.active && !idiaPlayer.loading) transitionCameraToEyeLevel();
                 sceneTimeout(() => {
                     cupidNamesHaveAppeared = true;
                     cupidNameSequenceActive = false;
-                    nextDialogueAt = Math.max(nextDialogueAt, sceneTime + 0.8);
                 }, 2_300);
             };
 
             if (!nameTags.length) {
-                moveCameraThenResumeDialogue();
+                finishNameSequence();
                 return;
             }
 
@@ -456,12 +409,9 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
 
             sceneTimeout(() => {
                 nameTags.forEach((nameTag) => nameTag.classList.remove('visible'));
-                sceneTimeout(moveCameraThenResumeDialogue, fadeDuration);
+                sceneTimeout(finishNameSequence, fadeDuration);
             }, totalNameBeat - fadeDuration);
         }
-
-        const comicTextElement = document.getElementById('comic-text');
-        let comicTextToken = 0;
 
         function createSurrealHaloTexture() {
             const canvas = document.createElement('canvas');
@@ -544,36 +494,6 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
             return audioCtx;
         }
         
-        function playPriceStarburstSound() {
-            if (isMuted || isPaused || isInfoModalOpen() || isLaughterEffectsTakeoverActive()) return;
-
-            try {
-                const ctx = getAudioContext();
-                if (!ctx || ctx.state !== 'running' || !masterGainNode) return;
-
-                const now = ctx.currentTime;
-                [523.25, 659.25, 783.99, 1046.5].forEach((frequency, index) => {
-                    const start = now + index * 0.03;
-                    const oscillator = trackSceneAudioNode(ctx.createOscillator());
-                    const gain = ctx.createGain();
-                    oscillator.type = 'triangle';
-                    oscillator.frequency.setValueAtTime(frequency * 0.8, start);
-                    oscillator.frequency.exponentialRampToValueAtTime(frequency, start + 0.1);
-
-                    gain.gain.setValueAtTime(0, start);
-                    gain.gain.linearRampToValueAtTime(0.2, start + 0.02);
-                    gain.gain.exponentialRampToValueAtTime(0.001, start + 0.4);
-
-                    oscillator.connect(gain);
-                    gain.connect(masterGainNode);
-                    oscillator.start(start);
-                    oscillator.stop(start + 0.45);
-                });
-            } catch (error) {
-                console.error('Price starburst sound error:', error);
-            }
-        }
-
         function resumeAudioContext() {
             const ctx = getAudioContext();
             if (ctx && ctx.state === 'suspended' && !isPaused) {
@@ -581,62 +501,7 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
             }
         }
 
-        function playFartSound() {
-            if (isLaughterEffectsTakeoverActive()) return;
-            try {
-                const ctx = getAudioContext();
-                if (!ctx || ctx.state === 'suspended') return;
-                
-                const now = ctx.currentTime;
-                const dur = 0.3 + Math.random() * 0.15; 
-
-                const osc = trackSceneAudioNode(ctx.createOscillator());
-                osc.type = 'sawtooth';
-                
-                osc.frequency.setValueAtTime(400 + Math.random() * 100, now); 
-                osc.frequency.exponentialRampToValueAtTime(80, now + dur * 0.6);
-                osc.frequency.linearRampToValueAtTime(30, now + dur);
-
-                const lfo = trackSceneAudioNode(ctx.createOscillator());
-                lfo.type = 'square';
-                lfo.frequency.setValueAtTime(150, now);
-                lfo.frequency.exponentialRampToValueAtTime(30, now + dur);
-
-                const lfoGain = ctx.createGain();
-                lfoGain.gain.setValueAtTime(200, now); 
-                lfoGain.gain.exponentialRampToValueAtTime(20, now + dur);
-
-                const filter = ctx.createBiquadFilter();
-                filter.type = 'bandpass';
-                filter.Q.value = 10 + Math.random() * 5; 
-                filter.frequency.setValueAtTime(1200, now); 
-                filter.frequency.exponentialRampToValueAtTime(200, now + dur);
-
-                const gain = ctx.createGain();
-                gain.gain.setValueAtTime(0, now);
-                gain.gain.linearRampToValueAtTime(0.9, now + 0.03); 
-                gain.gain.exponentialRampToValueAtTime(0.01, now + dur * 0.9);
-                gain.gain.linearRampToValueAtTime(0, now + dur);
-
-                lfo.connect(lfoGain);
-                lfoGain.connect(osc.frequency);
-                
-                osc.connect(filter);
-                filter.connect(gain);
-                gain.connect(masterGainNode);
-
-                lfo.start(now);
-                osc.start(now);
-                
-                lfo.stop(now + dur);
-                osc.stop(now + dur);
-            } catch (e) {
-                console.error("Fart sound error:", e);
-            }
-        }
-
-        function playSpeechBubbleSound() {
-            if (isLaughterEffectsTakeoverActive()) return;
+        function playSelectionSound() {
             try {
                 const ctx = getAudioContext();
                 if (!ctx || ctx.state === 'suspended') return;
@@ -734,26 +599,6 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
         window.addEventListener('keydown', resumeAudioContext);
         window.addEventListener('click', resumeAudioContext);
 
-        function showFartEffect() {
-            if (isInfoModalOpen() || isLaughterEffectsTakeoverActive()) return false;
-            
-            const token = ++comicTextToken;
-            comicTextElement.innerText = "Pffffft!!!";
-            comicTextElement.classList.add("comic-text-small");
-            playFartSound();
-
-            const rotation = -10 + (Math.random() * 20); 
-            comicTextElement.style.transform = `translateX(-50%) scale(1) rotate(${rotation}deg)`;
-            comicTextElement.classList.add('show');
-            
-            sceneTimeout(() => {
-                if (token !== comicTextToken) return;
-                comicTextElement.classList.remove('show');
-                comicTextElement.style.transform = `translateX(-50%) scale(0.1) rotate(${rotation}deg)`;
-            }, 700);
-            return true;
-        }
-
         const clock = new THREE.Clock();
         const guards = [];
         const guardsById = [];
@@ -795,7 +640,7 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
             if (!success || !navMesh) throw new Error('Recast could not build the episode floor navmesh.');
             navigationQuery = new recastCore.NavMeshQuery(navMesh);
             navigationCrowd = new recastCore.Crowd(navMesh, {
-                maxAgents: CUPID_ASSIGNMENTS.length,
+                maxAgents: CUPID_STEP_IDS.length - 1,
                 maxAgentRadius: NAV_CROWD_MAX_RADIUS,
             });
             window.__VENUS_RECAST_NAV_READY__ = true;
@@ -862,128 +707,6 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
             } });
         }
 
-        const laughDuration = 3.2;
-        let laughRemaining = 0;
-        let cartLaughWaveElement = null;
-
-        function createCartLaughWave() {
-            cartLaughWaveElement?.remove();
-            const wave = document.createElement('div');
-            wave.id = 'cart-laugh-wave';
-            wave.setAttribute('aria-hidden', 'true');
-            const settings = laughWaveSettings(window.innerWidth, window.innerHeight, laughDuration);
-            const lane = document.createElement('div');
-            lane.id = 'cart-laugh-wave-lane';
-            lane.style.width = `${settings.laneWidth}px`;
-            lane.style.top = `${settings.top}%`;
-            lane.style.setProperty('--laugh-wave-angle', `${settings.angle}deg`);
-            const track = document.createElement('div');
-            track.id = 'cart-laugh-wave-track';
-            const phraseCount = settings.phraseCount;
-            const laughText = 'hahahaha'.repeat(phraseCount);
-            const stream = document.createElement('div');
-            stream.className = 'cart-laugh-wave-copy';
-            [...laughText].forEach((character, characterIndex) => {
-                const letter = document.createElement('span');
-                letter.className = 'cart-laugh-wave-letter';
-                letter.textContent = character;
-                letter.style.animationDelay = `${-characterIndex * 65}ms`;
-                stream.appendChild(letter);
-            });
-            stream.style.minWidth = `${settings.laneWidth}px`;
-            track.appendChild(stream);
-            track.appendChild(stream.cloneNode(true));
-            lane.appendChild(track);
-            wave.appendChild(lane);
-            wave.style.setProperty('--laugh-wave-duration', `${settings.duration}s`);
-            document.body.appendChild(wave);
-            cartLaughWaveElement = wave;
-            requestAnimationFrame(() => { if (cartLaughTakeoverActive && wave.isConnected) wave.classList.add('visible'); });
-        }
-
-        function beginCartLaughTakeover() {
-            laughRemaining = laughDuration;
-            cartLaughTakeoverActive = true;
-            document.body.classList.add('cart-laugh-takeover-active');
-            clearSceneReactionsForLaughter();
-            document.body.classList.remove('cart-laugh-wave-paused');
-            createCartLaughWave();
-        }
-
-        function pauseCartLaughWave() {
-            if (!cartLaughTakeoverActive) return;
-            document.body.classList.add('cart-laugh-wave-paused');
-        }
-
-        function finishCartLaughTakeover(immediate = false) {
-            if (!cartLaughTakeoverActive) return;
-            cartLaughTakeoverActive = false;
-            document.body.classList.remove('cart-laugh-takeover-active', 'cart-laugh-wave-paused');
-            const wave = cartLaughWaveElement;
-            wave?.classList.remove('visible');
-            if (immediate) wave?.remove();
-            else if (wave) sceneTimeout(() => wave.remove(), 1250);
-            cartLaughWaveElement = null;
-            if (masterGainNode) masterGainNode.gain.value = globalVolume;
-            processStarburstQueue();
-        }
-
-        let queuedCartLaughs = 0;
-        let completedKachingBursts = 0;
-
-        function queueCartLaughter() {
-            queuedCartLaughs += 1;
-            playQueuedCartLaughter();
-        }
-
-        function playQueuedCartLaughter() {
-            if (
-                performanceNoticeTimeout !== null ||
-                queuedCartLaughs < 1 ||
-                completedKachingBursts < 1 ||
-                isPaused ||
-                isInfoModalOpen()
-            ) return false;
-            if (cartLaughTakeoverActive) return false;
-            queuedCartLaughs -= 1;
-            completedKachingBursts -= 1;
-            beginCartLaughTakeover();
-            return true;
-        }
-
-        function clearSceneReactionsForLaughter() {
-            // Cancel active dialogue and remove its visual/audio effects before laughter.
-            dialogueRunId += 1;
-            dialogueActive = false;
-            guards.forEach((guard) => {
-                guard.bubbleToken = (guard.bubbleToken || 0) + 1;
-                guard.speechBubble?.classList.remove('visible', 'dialogue-line', 'thought-text-bubble');
-            });
-            document.querySelectorAll('.roster-item.speaking-listing').forEach((item) => {
-                item.classList.remove('speaking-listing');
-            });
-
-            clearStarburstQueue();
-            document.querySelectorAll('.price-star-callout').forEach((callout) => callout.remove());
-            if (comicTextElement) {
-                comicTextElement.classList.remove('show');
-                comicTextElement.textContent = '';
-            }
-            if (masterGainNode) masterGainNode.gain.value = 0;
-        }
-
-        window.addEventListener('venus-kaching-finished', event => {
-            if (event.detail?.generation !== sceneGeneration) return;
-            completedKachingBursts += 1;
-            playQueuedCartLaughter();
-        });
-        function resumeCartLaughWave() {
-            if (isPaused || isInfoModalOpen()) return;
-            document.body.classList.remove('cart-laugh-wave-paused');
-            playQueuedCartLaughter();
-        }
-        window.addEventListener('venus-info-modal-open', pauseCartLaughWave);
-        window.addEventListener('venus-info-modal-close', resumeCartLaughWave);
         function syncScenePause() {
             const viewingCupidId = activeCupidCardGuardId !== null || idiaIdCamera !== null;
             pausePlayBtn.disabled = viewingCupidId;
@@ -999,15 +722,11 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
             if (isPaused) {
                 videosPlayingBeforePause = [...document.querySelectorAll('video')].filter(video => !video.paused);
                 videosPlayingBeforePause.forEach(video => video.pause());
-                pauseCartLaughWave();
                 if (audioCtx?.state === 'running') audioCtx.suspend();
             } else {
                 videosPlayingBeforePause.forEach(video => video.play().catch(() => {}));
                 videosPlayingBeforePause = [];
-                resumeCartLaughWave();
                 resumeAudioContext();
-                refreshBeninArchive();
-                playQueuedCartLaughter();
             }
         }
 
@@ -1024,25 +743,15 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
             window.addEventListener(event, () => { lastViewerInputAt = sceneTime; }, { capture: true, passive: true });
         }
 
-
         class AutonomousGuard {
-            constructor(model, mixer, walkAction, sitIdleAction, startPosition, brandInfo, walkSpeed = WALK_SPEED, id = 0) {
+            constructor(model, mixer, walkAction, sitIdleAction, startPosition, walkSpeed = WALK_SPEED, id = 0) {
                 this.model = model;
                 this.mixer = mixer;
                 this.walkAction = walkAction;
                 this.sitIdleAction = sitIdleAction;
-                this.brandInfo = brandInfo;
                 
                 this.id = id;
                 this.groupPatternTarget = false;
-                this.excitementJumpElapsed = 0;
-                this.excitementJumpDuration = 0;
-                this.excitementJumpHeight = 0;
-                this.excitementJumpOffset = 0;
-                this.excitementSpinElapsed = 0;
-                this.excitementSpinDuration = 0;
-                this.excitementSpinStartRotation = 0;
-                this.excitementSpinTurns = 0;
                 this.guardName = `CUPID-${ROMAN_NUMERALS[this.id] || (this.id + 1)}`;
 
                 const uniqueSpeedMultiplier = 0.8 + Math.random() * 0.3;
@@ -1080,7 +789,6 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
                     this.walkAction.timeScale = this.gaitCadence;
                 }
 
-                
                 this.currentHaloScale = 0; 
 
                 this.haloGroup = new THREE.Group();
@@ -1111,66 +819,6 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
                 // Share the scene's stacking context so its modal covers these labels.
                 sceneRoot.appendChild(this.nameTag);
 
-                this.speechBubble = document.createElement('div');
-                this.speechBubble.className = 'speech-bubble cupid-scene-label';
-                sceneRoot.appendChild(this.speechBubble);
-                this.bubbleTimeout = null;
-            }
-
-            triggerExcitedJump(showExcitedStarburst = true) {
-                if (this.id < 1 || !this.hasLanded || !this.model || this.excitementJumpDuration > 0) return;
-                this.excitementJumpElapsed = 0;
-                this.excitementJumpDuration = 0.78;
-                this.excitementJumpHeight = 8.5;
-                if (showExcitedStarburst) {
-                    const label = Math.random() < 0.5 ? 'OMG' : 'EXCITED';
-                    renderDialogueStarburst(label, 780, false, true, false);
-                }
-            }
-
-            triggerExcitedSpin(duration = 3) {
-                if (this.id < 1 || !this.hasLanded || !this.model || this.excitementSpinDuration > 0) return false;
-                this.excitementSpinElapsed = 0;
-                this.excitementSpinDuration = duration;
-                this.excitementSpinStartRotation = this.model.rotation.y;
-                this.excitementSpinTurns = 3 + Math.floor(Math.random() * 2);
-                renderDialogueStarburst('WEEEE!', duration * 1000);
-                return true;
-            }
-
-            triggerFart() {
-                if (isInfoModalOpen() || isLaughterEffectsTakeoverActive() || this.state !== 'walking' || !this.model) return;
-                showFartEffect();
-            }
-
-            speak(text, duration = 2000, dialogue = false, thoughtBubble = false, effectLeadMs = 0) {
-                if (!this.model || !this.hasLanded || isLaughterEffectsTakeoverActive()) return;
-
-                symbolReactions.clear();
-                const bubbleToken = this.bubbleToken = (this.bubbleToken || 0) + 1;
-                this.speechBubble.replaceChildren();
-                this.speechBubble.classList.remove('thought-text-bubble');
-
-                if (thoughtBubble) {
-                    document.querySelectorAll('.price-star-callout').forEach((callout) => callout.remove());
-                    this.speechBubble.classList.add('thought-text-bubble');
-                }
-
-                this.speechBubble.textContent = text;
-
-                let bubbleDelayMs = Math.max(0, Number(effectLeadMs) || 0);
-                this.speechBubble.classList.toggle('dialogue-line', dialogue);
-                sceneTimeout(() => {
-                    if (this.bubbleToken !== bubbleToken) return;
-                    if (dialogue) playSpeechBubbleSound();
-                    this.speechBubble.classList.add('visible');
-                }, bubbleDelayMs);
-
-                sceneTimeout(() => {
-                    if (this.bubbleToken === bubbleToken) {
-                        this.speechBubble.classList.remove('visible');
-                    }
-                }, bubbleDelayMs + duration);
             }
 
             pickNewTarget() {
@@ -1233,7 +881,6 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
                 if (this.state === 'hidden') return;
                 if (this.handoffMotion) {
                     this.mixer?.update(delta);
-                    this.updateSpeechBubblePosition();
                     return;
                 }
 
@@ -1268,7 +915,7 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
                 }
 
                 if (this.sitIdleAction) {
-                    if (viewerIdle && !followingIdia && this.state === 'walking' && this.excitementJumpDuration <= 0 && this.excitementSpinDuration <= 0) {
+                    if (viewerIdle && !followingIdia && this.state === 'walking') {
                         this.state = 'resting';
                         this.lastStepPhase = null;
                         this.walkAction.fadeOut(0.5);
@@ -1373,7 +1020,7 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
                     }
                 }
 
-                if (!followingIdia && this.state === 'walking' && this.excitementSpinDuration <= 0) {
+                if (!followingIdia && this.state === 'walking') {
                 const direction = new THREE.Vector3().subVectors(this.targetPosition, this.model.position);
                 direction.y = 0;
                 let distance = direction.length();
@@ -1468,7 +1115,6 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
                                 this.model.position.addScaledVector(diff, (minDist - dist) * 0.55);
                             }
 
-
                         }
                     }
 
@@ -1556,54 +1202,11 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
                     this.haloGroup.rotation.y += delta * 2.0; 
                 }
 
-                if (this.excitementJumpDuration > 0 && this.state !== 'entering' && this.state !== 'waiting') {
-                    this.excitementJumpElapsed += delta;
-                    const jumpProgress = Math.min(1, this.excitementJumpElapsed / this.excitementJumpDuration);
-                    this.excitementJumpOffset = Math.sin(Math.PI * jumpProgress) * this.excitementJumpHeight;
-                    if (jumpProgress >= 1) {
-                        this.excitementJumpElapsed = 0;
-                        this.excitementJumpDuration = 0;
-                        this.excitementJumpHeight = 0;
-                        this.excitementJumpOffset = 0;
-                    }
-                }
-                if (followingIdia) this.excitementSpinDuration = 0;
-                if (this.excitementSpinDuration > 0 && this.state !== 'entering' && this.state !== 'waiting') {
-                    this.excitementSpinElapsed += delta;
-                    const spinProgress = Math.min(1, this.excitementSpinElapsed / this.excitementSpinDuration);
-                    this.model.rotation.y = this.excitementSpinStartRotation +
-                        Math.PI * 2 * this.excitementSpinTurns * smoothCupidSpinProgress(spinProgress);
-                    if (spinProgress >= 1) {
-                        // Keep the completed orientation; walking resumes with its normal smooth turn.
-                        this.excitementSpinElapsed = 0;
-                        this.excitementSpinDuration = 0;
-                        this.excitementSpinTurns = 0;
-                    }
-                }
                 if (this.model && this.state !== 'entering' && this.state !== 'waiting') {
-                    this.model.position.y = this.groundY + this.excitementJumpOffset;
+                    this.model.position.y = this.groundY;
                 }
 
-                this.updateSpeechBubblePosition();
                 if (this.nameTag?.classList.contains('visible')) this.updateNameTagPosition();
-            }
-
-            updateSpeechBubblePosition() {
-                if (this.speechBubble && (this.speechBubble.classList.contains('visible') || symbolReactions.has(this))) {
-                    this.model.updateWorldMatrix(true, false);
-                    const vector = new THREE.Vector3();
-                    vector.setFromMatrixPosition(this.model.matrixWorld);
-                    vector.y += 12.0;
-                    
-                    vector.project(camera);
-                    
-                    const x = (vector.x * .5 + .5) * window.innerWidth;
-                    const y = (-(vector.y * .5) + .5) * window.innerHeight;
-                    
-                    this.speechBubble.style.left = `${x}px`;
-                    this.speechBubble.style.top = `${y}px`;
-                    symbolReactions.position(this, x, y);
-                }
             }
 
             updateNameTagPosition() {
@@ -1619,224 +1222,10 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
             }
         }
 
-        function isAffirmativeCartLine(text) {
-            const phrase = String(text || '').trim();
-            if (!phrase) return false;
-
-            const sentences = phrase.match(/[^.!?]+[.!?]?/g) || [phrase];
-            return sentences.some((sentence) => {
-                const part = sentence.trim();
-                if (!part || part.includes('?')) return false;
-                if (/^(?:no|nah|never|don['’]t|do not|shouldn['’]t|should not)\b/i.test(part)) return false;
-
-                const beginsWithCartAction = /^(?:(?:okay+|good|yes|right|fine|see|exactly|obviously|then|oh+)[,!\s]+)*(?:(?:let['’]s|we can|we should|(?:i|we)(?:['’](?:m|re|ll)|\s+will))\s+)?(?:send(?:ing)?|add(?:ing)?|sav(?:e|ing))\b/i.test(part);
-                return beginsWithCartAction ||
-                    /^cart[.!…]*$/i.test(part) ||
-                    /\bwhen i (?:send|add|save) (?:it|this|that)\b/i.test(part);
-            });
-        }
-
-        function isCartCommitment(lines, index) {
-            const current = String(lines[index]?.text || '').trim();
-            if (isAffirmativeCartLine(current)) return true;
-
-            const previous = String(lines[index - 1]?.text || '').trim();
-            const asksToAdd = /\b(?:should|shall|can|could|worth)\b.*\b(?:add(?:ing)?|send(?:ing)?|sav(?:e|ing)|cart|wishlist)\b.*\?$/i.test(previous);
-            const clearApproval = /^(?:yes|yeah|yep|mhm|absolutely|obviously|of course|sure|do it|go ahead|why not|exactly)[.!…]*$/i.test(current);
-            return asksToAdd && clearApproval;
-        }
-
-        const DIALOGUE_GAP_MIN_MS = 4000;
-        const DIALOGUE_GAP_MAX_MS = 5000;
-        const DIALOGUE_END_HOLD_MS = 950;
-        const DIALOGUE_EFFECT_LEAD_MS = 900;
-
-        function smoothCupidSpinProgress(progress) {
-            const t = Math.max(0, Math.min(1, progress));
-            // Zero angular velocity and acceleration at both ends of the spin.
-            return t * t * t * (10 + t * (-15 + 6 * t));
-        }
-
-        function dialogueTurnGapMs(bronzesExhausted = false) {
-            return DIALOGUE_GAP_MIN_MS + Math.random() * (DIALOGUE_GAP_MAX_MS - DIALOGUE_GAP_MIN_MS);
-        }
-
-        function dialogueExchangeGapSeconds(bronzesExhausted = false) {
-            return 8 + Math.random() * 4;
-        }
-
-        function dialogueLineDuration(text) {
-            const value = String(text || '').trim();
-            const words = value ? value.split(/\s+/).length : 0;
-            const hasData = /\$\d|Benin|[“”"]/.test(value);
-            const readingTime = 1500 + words * 250 + (hasData ? 450 : 0);
-            return Math.max(3000, Math.min(5000, readingTime));
-        }
-
-        function isBeninBronzeAboveNativeThreshold(exchange) {
-            if (exchange?.category !== 'benin') return false;
-            const item = exchange.item || {};
-            const title = String(item.title || '')
-                .normalize('NFD')
-                .replace(/[\u0300-\u036f]/g, '')
-                .toLowerCase();
-            if (!title.includes('benin') || !/\b(?:bronzes?|bronz[oi]|bronces?)\b/.test(title)) return false;
-
-            const isAuction = (item.buyingOptions || []).some(
-                (option) => String(option).toUpperCase() === 'AUCTION'
-            );
-            const bid = Number(item.currentBidPriceValue);
-            const useCurrentBid = isAuction && Number.isFinite(bid) && bid > 0;
-            const amount = useCurrentBid ? bid : Number(item.priceValue);
-            return Number.isFinite(amount) && amount >= 1000;
-        }
-
-        let galleryMarketplace = null;
-        let galleryListings = null;
-        let galleryPhotoKey = null;
-
-        function isIdiaFind(item) {
-            return /\bidia\b/i.test(item.title ?? '');
-        }
-
-        function recordSessionFind(gallery, item) {
-            if (gallery == null || !item?.id) return;
-            const finds = sessionFindsByGallery.get(gallery) ?? [];
-            if (finds.some(find => find.id === item.id)) return;
-            sessionFindsByGallery.set(gallery, [item, ...finds]);
-            if (gallery !== idiaPlayerGallery && item.imageUrl) {
-                try {
-                    const key = 'bbl.cupidFinds';
-                    const previous = JSON.parse(sessionStorage.getItem(key) || '[]');
-                    const { id, title, imageUrl, marketplace, itemWebUrl } = item;
-                    const find = { id, title, imageUrl, marketplace, itemWebUrl, identifiedAt: new Date().toISOString() };
-                    sessionStorage.setItem(key, JSON.stringify([find, ...previous.filter(row => row.id !== id)].slice(0, 48)));
-                } catch { /* The gallery can still read the shared archive. */ }
-            }
-            if (viewingIdiaGallery === gallery) updateCupidFindGallery(gallery);
-        }
-
-        const emptySessionFinds = [];
-        const CUBE_CAPTION_MAX_CHARACTERS = 25;
-
-        function updateCupidFindGallery(marketplace, cupidName) {
-            const isPlayerGallery = marketplace === idiaPlayerGallery;
-            const isIdiaGallery = marketplace === idiaGallery;
-            const listings = sessionFindsByGallery.get(marketplace) ?? emptySessionFinds;
-            const sameGallery = marketplace === galleryMarketplace;
-            if (sameGallery && listings === galleryListings) return;
-            const gallery = document.getElementById('cupid-id-gallery');
-            const status = document.getElementById('cupid-id-gallery-status');
-            const count = document.getElementById('cupid-id-gallery-count');
-            if (!gallery || !status || !count) return;
-            galleryMarketplace = marketplace;
-            galleryListings = listings;
-
-            const title = document.getElementById('cupid-id-photos-title');
-            if (title) {
-                const emptyTitle = isIdiaGallery || isPlayerGallery
-                    ? "Yet to identify Iyoba Idia's in this session"
-                    : 'Yet to identify Benin Bronzes during your session';
-                setIdiaLabel(title, !listings.length ? emptyTitle
-                    : isPlayerGallery ? `${idiaName()}’s Recent Finds`
-                    : isIdiaGallery ? 'My recently identified Idias' : `${cupidName}’s finds during your session`);
-            }
-
-            count.textContent = listings.length.toLocaleString('en-US');
-            const seen = new Set();
-            const recentPhotos = [];
-            for (const item of listings) {
-                if (!/^https:\/\//i.test(item.imageUrl ?? '') || seen.has(item.imageUrl)) continue;
-                seen.add(item.imageUrl);
-                recentPhotos.push(item);
-                if (recentPhotos.length === 4) break;
-            }
-            status.hidden = !listings.length || recentPhotos.length > 0;
-            status.textContent = 'No listing photos available.';
-            gallery.classList.toggle('idia-gallery', isIdiaGallery);
-            const photoKey = JSON.stringify(recentPhotos.map(({ id, title, imageUrl }) => [id, title, imageUrl]));
-            if (sameGallery && galleryPhotoKey === photoKey) return;
-            galleryPhotoKey = photoKey;
-            const expanded = new Set(sameGallery
-                ? Array.from(gallery.querySelectorAll('button[aria-expanded="true"]'), button => button.dataset.listingId)
-                : []);
-            const focused = sameGallery && gallery.contains(document.activeElement)
-                ? document.activeElement.dataset.listingId : null;
-            const photos = document.createDocumentFragment();
-            let nextFocus;
-            recentPhotos.forEach((item, index) => {
-                const listingId = String(item.id);
-                const listingTitle = item.title?.trim() || 'Benin Bronze listing';
-                const words = listingTitle.split(/\s+/);
-                const characters = Array.from(words.slice(0, 6).join(' ').toUpperCase());
-                const truncateCaption = words.length > 6 || characters.length > CUBE_CAPTION_MAX_CHARACTERS;
-                const preview = characters.slice(0, CUBE_CAPTION_MAX_CHARACTERS - 1).join('');
-                const endsMidWord = characters.length > CUBE_CAPTION_MAX_CHARACTERS - 1 &&
-                    characters[CUBE_CAPTION_MAX_CHARACTERS - 1] !== ' ';
-                const captionPreview = endsMidWord ? preview.replace(/ \S*$/, '') : preview;
-                const caption = document.createElement('span');
-                const captionLabel = truncateCaption ? `${(captionPreview || preview).trimEnd()}…` : characters.join('');
-                caption.id = `cupid-gallery-caption-${index}`;
-                caption.className = 'cupid-gallery-caption';
-                for (let side = 0; side < 4; side++) {
-                    const face = document.createElement('span');
-                    const captionText = document.createElement('span');
-                    face.className = 'cupid-gallery-caption-face';
-                    captionText.textContent = captionLabel;
-                    if (side !== 0) face.setAttribute('aria-hidden', 'true');
-                    face.append(captionText);
-                    caption.append(face);
-                }
-                const button = document.createElement('button');
-                button.type = 'button';
-                button.className = 'cupid-gallery-trigger';
-                button.dataset.listingId = listingId;
-                button.setAttribute('aria-label', listingTitle);
-                button.setAttribute('aria-controls', caption.id);
-                let captionExpanded = expanded.has(listingId);
-                const updateCaption = () => {
-                    caption.setAttribute('aria-hidden', String(!captionExpanded));
-                    button.setAttribute('aria-expanded', String(captionExpanded));
-                };
-                updateCaption();
-                button.addEventListener('click', () => {
-                    captionExpanded = !captionExpanded;
-                    updateCaption();
-                });
-                if (listingId === focused) nextFocus = button;
-                const image = document.createElement('img');
-                image.className = 'bronze-listing-thumbnail';
-                image.src = item.imageUrl;
-                image.alt = '';
-                image.loading = 'lazy';
-                image.decoding = 'async';
-                const tile = document.createElement('li');
-                const cube = document.createElement('span');
-                cube.className = 'cupid-gallery-cube';
-                cube.append(image);
-                for (let face = 1; face < 6; face++) {
-                    const copy = image.cloneNode();
-                    copy.alt = '';
-                    copy.setAttribute('aria-hidden', 'true');
-                    cube.append(copy);
-                }
-                cube.append(caption);
-                button.append(cube);
-                tile.append(button);
-                photos.append(tile);
-            });
-            gallery.replaceChildren(photos);
-            if (focused) (nextFocus ?? gallery.closest('#cupid-id-overlay'))?.focus({ preventScroll: true });
-        }
-
         function updateCupidIdCard(guardIndex) {
             const guard = guardsById[guardIndex];
             const overlay = document.getElementById('cupid-id-overlay');
             if (!guard || !overlay) return;
-            const rawFindCount = latestRecommendationFeed?.lifetimeFindsByCupid?.[CUPID_STEP_IDS[guardIndex]];
-            const recommendationCount = typeof rawFindCount === 'number' && Number.isFinite(rawFindCount)
-                ? rawFindCount
-                : null;
             document.getElementById('cupid-id-name').textContent = guard.guardName;
             const headshot = document.getElementById('cupid-id-headshot');
             if (headshot) {
@@ -1865,14 +1254,6 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
                     }
                 }
             }
-            const goalRegion = guard.brandInfo?.goal || 'Worldwide';
-            const regionLabel = ['UK', 'US'].includes(goalRegion) ? `the ${goalRegion}` : goalRegion;
-            const goalLabel = goalRegion === 'Worldwide'
-                ? 'Benin Bronzes Worldwide'
-                : `Benin Bronzes in ${regionLabel}`;
-            document.getElementById('cupid-id-goal').textContent = goalLabel;
-            updateCupidFindGallery(guard.brandInfo?.symbol, guard.guardName);
-            document.getElementById('cupid-id-recommendations').textContent = recommendationCount == null ? '—' : String(recommendationCount);
             const cupidId = CUPID_STEP_IDS[guardIndex];
             const pendingSteps = cupidId
                 ? Math.max(0, cupidStepDeviceCounts[cupidId] - persistedCupidDeviceCounts[cupidId])
@@ -1882,10 +1263,8 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
                 : '0';
         }
 
-        function openCupidIdCard(guardIndex, photosOnly = false, rosterPortrait = false) {
+        function openCupidIdCard(guardIndex, rosterPortrait = true) {
             const guard = guardsById[guardIndex];
-            guardsById[activeCupidCardGuardId]?.nameTag?.classList.remove('gallery-selected');
-            viewingIdiaGallery = false;
             activeCupidCardGuardId = guardIndex;
             if (rosterPortrait && !guard.model?.visible) {
                 const headshot = CUPID_HEADSHOTS[guardIndex - 1] || CUPID_HEADSHOTS[0];
@@ -1894,38 +1273,15 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
                 sceneRoot.style.removeProperty('--cupid-portrait-image');
             }
             focusOnGuard(guard, rosterPortrait);
-            if (photosOnly && guard.nameTag) {
-                applyDimensionalShadow(guard.nameTag);
-                guard.updateNameTagPosition();
-                guard.nameTag.classList.add('gallery-selected');
-            }
             syncScenePause();
             updateCupidIdCard(guardIndex);
-            showCupidIdOverlay(photosOnly, guard.guardName, rosterPortrait);
-            void refreshBeninArchive();
-        }
-
-        function openIdiaGallery(gallery) {
-            updateCupidFindGallery(gallery);
-            if (activeCupidCardGuardId !== null || idiaIdCamera) closeCupidIdCard();
-            viewingIdiaGallery = gallery;
-            showCupidIdOverlay(true, idiaName());
-            if (gallery === idiaGallery) void refreshBeninArchive();
-        }
-
-        function updateIdiaIdCard() {
-            const category = latestRecommendationFeed?.categories?.find(category => category.code === 'benin');
-            const listings = category?.galleryItems ?? category?.dialogueItems;
-            document.getElementById('idia-id-find-count').textContent = listings
-                ? new Set(listings.filter(isIdiaFind).map(item => item.id)).size.toLocaleString('en-US')
-                : '—';
+            showCupidIdOverlay(rosterPortrait);
         }
 
         function openIdiaIdCard() {
             const model = idiaPlayer.presenting ? null : idiaPlayer.visibleModel;
             if (!model) return;
             closeCupidIdCard();
-            viewingIdiaGallery = idiaGallery;
             idiaIdCamera = { position: camera.position.clone(), target: controls.target.clone() };
             const bounds = new THREE.Box3().setFromObject(model);
             const height = bounds.max.y - bounds.min.y;
@@ -1935,46 +1291,25 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
             focusOnGuard({ model, focusTarget: portraitTarget, portraitTarget, focusDistance: Math.max(controls.minDistance, height * 1.5) }, true);
             sceneRoot.style.removeProperty('--cupid-portrait-image');
             setIdiaLabel(document.getElementById('cupid-id-name'), idiaName());
-            updateIdiaIdCard();
             syncScenePause();
             document.getElementById('idia-id-type').textContent = alternatePlayer ? '' :
                 selectedIdia === 'B' ? 'B: Biped' : 'Q: Quadruped';
-            showCupidIdOverlay(false, idiaName(), true);
-            void refreshBeninArchive();
+            showCupidIdOverlay(true);
         }
 
-        function showCupidIdOverlay(photosOnly, characterName, rosterPortrait = false) {
+        function showCupidIdOverlay(rosterPortrait) {
             const overlay = document.getElementById('cupid-id-overlay');
             const card = document.getElementById('cupid-id-card');
-            const photos = overlay?.querySelector('.cupid-id-photos');
-            const galleryInfo = document.getElementById('cupid-gallery-info');
-            if (galleryInfo) galleryInfo.hidden = !photosOnly || Boolean(viewingIdiaGallery);
             if (card) {
-                card.hidden = photosOnly;
                 card.toggleAttribute('data-idia', Boolean(idiaIdCamera));
                 document.getElementById('idia-id-stats').hidden = !idiaIdCamera;
             }
-            if (photos) photos.hidden = !photosOnly;
-            sceneRoot.classList.toggle('cupid-gallery-focused', photosOnly);
             sceneRoot.classList.toggle('cupid-roster-portrait', rosterPortrait);
-            if (photosOnly) {
-                overlay?.removeAttribute('aria-labelledby');
-                overlay?.setAttribute('aria-label', `${characterName} listing photos`);
-            } else {
-                overlay?.removeAttribute('aria-label');
-                overlay?.setAttribute('aria-labelledby', 'cupid-id-name');
-            }
             overlay?.classList.add('visible');
             overlay?.setAttribute('aria-hidden', 'false');
             overlay?.removeAttribute('inert');
-            (photosOnly ? overlay : card)?.focus({ preventScroll: true });
+            card?.focus({ preventScroll: true });
         }
-
-        document.getElementById('cupid-gallery-info')?.addEventListener('click', () => {
-            if (activeCupidCardGuardId !== null && !viewingIdiaGallery) {
-                openCupidIdCard(activeCupidCardGuardId, false, true);
-            }
-        });
 
         window.addEventListener('venus-open-cupid-id', (event) => {
             const guardIndex = CUPID_STEP_IDS.indexOf(event.detail?.cupidId);
@@ -1986,9 +1321,7 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
             overlay?.classList.remove('visible');
             overlay?.setAttribute('aria-hidden', 'true');
             overlay?.setAttribute('inert', '');
-            sceneRoot.classList.remove('cupid-gallery-focused', 'cupid-roster-portrait');
-            guardsById[activeCupidCardGuardId]?.nameTag?.classList.remove('gallery-selected');
-            viewingIdiaGallery = false;
+            sceneRoot.classList.remove('cupid-roster-portrait');
             activeCupidCardGuardId = null;
             if (idiaIdCamera) {
                 cameraFocusTransition = null;
@@ -2004,7 +1337,7 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
             if (event.target === event.currentTarget) closeCupidIdCard();
         });
         document.addEventListener('keydown', (event) => {
-            if (event.key !== 'Escape' || (activeCupidCardGuardId === null && !viewingIdiaGallery)) return;
+            if (event.key !== 'Escape' || (activeCupidCardGuardId === null && !idiaIdCamera)) return;
             event.preventDefault();
             event.stopPropagation();
             closeCupidIdCard();
@@ -2021,80 +1354,6 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
             if (document.hidden) void syncCupidStepCounts();
         });
 
-        let excitedJumpSequenceId = 0;
-        let excitedJumpSequenceActive = false;
-        let omgRepeatingSequenceId = -1;
-
-        function beginOmgRepeats() {
-            const sequenceId = excitedJumpSequenceId;
-            if (!excitedJumpSequenceActive || omgRepeatingSequenceId === sequenceId) return;
-            omgRepeatingSequenceId = sequenceId;
-            const repeat = () => {
-                if (sequenceId !== excitedJumpSequenceId || !excitedJumpSequenceActive ||
-                    isInfoModalOpen() || isLaughterEffectsTakeoverActive()) return;
-                renderDialogueStarburst('OMG', 620, false, true, false, true);
-                sceneTimeout(repeat, 700);
-            };
-            sceneTimeout(repeat, 700);
-        }
-
-        function triggerExcitedModeForRecommendation(score, recommendationLineWasSpoken, label = null) {
-            const numericScore = Number(score);
-            if (!recommendationLineWasSpoken || !Number.isFinite(numericScore) || numericScore <= 60 || excitedJumpSequenceActive || isInfoModalOpen() || isLaughterEffectsTakeoverActive()) return;
-            const orangeGuards = guards
-                .filter((guard) => guard && guard !== idiaEscortCupid && guard.id > 0 && guard.hasLanded && guard.model?.visible)
-                .sort((a, b) => a.id - b.id);
-            if (!orangeGuards.length) return;
-
-            excitedJumpSequenceActive = true;
-            const sequenceId = ++excitedJumpSequenceId;
-            if (Math.random() < 0.35) {
-                const spinner = orangeGuards[Math.floor(Math.random() * orangeGuards.length)];
-                const spinDuration = 2 + Math.random() * 2;
-                sceneTimeout(() => {
-                    if (sequenceId !== excitedJumpSequenceId) return;
-                    if (!spinner.triggerExcitedSpin(spinDuration)) excitedJumpSequenceActive = false;
-                }, 0);
-                sceneTimeout(() => {
-                    if (sequenceId === excitedJumpSequenceId) excitedJumpSequenceActive = false;
-                }, spinDuration * 1000 + 120);
-                return;
-            }
-
-            const jumpingPair = orangeGuards.slice(0, 2);
-            const jumpCount = 3 + Math.floor(Math.random() * 5);
-            const jumpSpacingMs = 850;
-            for (let jumpIndex = 0; jumpIndex < jumpCount; jumpIndex += 1) {
-                sceneTimeout(() => {
-                    if (sequenceId !== excitedJumpSequenceId) return;
-                    jumpingPair[jumpIndex % jumpingPair.length]?.triggerExcitedJump(label !== 'OMG');
-                }, jumpIndex * jumpSpacingMs);
-            }
-            sceneTimeout(() => {
-                if (sequenceId === excitedJumpSequenceId) excitedJumpSequenceActive = false;
-            }, (jumpCount - 1) * jumpSpacingMs + 900);
-        }
-
-        function isHermesRoyalTreasureListing(item) {
-            const title = String(item?.title || '')
-                .normalize('NFD')
-                .replace(/[\u0300-\u036f]/g, '')
-                .toLowerCase()
-                .replace(/[^a-z0-9]+/g, ' ')
-                .trim();
-            return title.includes('hermes tresor royal du benin') ||
-                title.includes('hermes royal treasure of benin');
-        }
-
-
-        const symbolReactions = createSymbolReactions({
-            schedule: sceneTimeout,
-            canReact: guard => guard !== idiaEscortCupid,
-            onShow: () => { if (!isMuted && !isPaused) playSpeechBubbleSound(); },
-            allowed: () =>
-                cupidNamesHaveAppeared && !cupidNameSequenceActive && !isLaughterEffectsTakeoverActive() &&
-                !isInfoModalOpen() && !document.getElementById('cupid-id-overlay')?.classList.contains('visible'),
-        });
         function updateEpisodeTimecode() {
             if (!episodeTimecode || sceneEntry?.getAttribute('aria-hidden') === 'true') return;
             if (episodeStartedAt === null) {
@@ -2109,323 +1368,6 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
             const minutes = Math.floor(elapsedSeconds / 60) % 60;
             const seconds = elapsedSeconds % 60;
             episodeTimecode.textContent = [hours, minutes, seconds].map(value => String(value).padStart(2, '0')).join(':');
-        }
-
-        async function updateDialogue() {
-            const generation = sceneGeneration;
-            const selectionRun = dialogueRunId;
-            const guardsReady =
-                guards.length === numGuards &&
-                guards.every((guard) => guard?.hasLanded && guard?.speechBubble);
-
-            if (!cupidNamesHaveAppeared || !hudShown || !guardsReady || cupidNameSequenceActive || isLaughterEffectsTakeoverActive() || infoModal?.classList.contains('visible') || document.getElementById('cupid-id-overlay')?.classList.contains('visible') || dialogueActive || dialogueSelectionInFlight ||
-                sceneTime < nextDialogueAt || !latestRecommendationFeed || document.hidden) return;
-
-            const searchingGuards = guards.filter(guard => guard.model?.visible && guard.state !== 'leaving-for-rest' && guard !== idiaEscortCupid);
-            if (!searchingGuards.length) return;
-
-            const exchange = adaptDialogueToCast(selectDialogue(latestRecommendationFeed), searchingGuards.map(guard => guard.id));
-            if (exchange?.exhausted) {
-                nextDialogueAt = Infinity;
-                return;
-            }
-            if (!exchange) {
-                // No new listing event: CUPID stays quiet until the archive refreshes again.
-                nextDialogueAt = Infinity;
-                return;
-            }
-
-            const itemId = String(exchange.item?.id || '');
-            if (itemId && !exchange.isRecommendation) {
-                dialogueSelectionInFlight = true;
-                try {
-                    const claim = await markDialogueListingHeard(itemId);
-                    if (generation !== sceneGeneration || selectionRun !== dialogueRunId) return;
-                    const sharedSeen = latestRecommendationFeed.sharedSeenItemIds || [];
-                    if (!sharedSeen.includes(itemId)) sharedSeen.push(itemId);
-                    latestRecommendationFeed.sharedSeenItemIds = sharedSeen;
-                    if (claim?.claimed === false) {
-                        // Another visitor claimed it first; skip it and select again.
-                        nextDialogueAt = sceneTime + 0.15;
-                        return;
-                    }
-                } catch (error) {
-                    // Keep the scene running if the shared-history service is briefly unavailable.
-                    console.error('Could not claim the dialogue listing in shared history.', error);
-                } finally {
-                    if (generation === sceneGeneration && selectionRun === dialogueRunId) dialogueSelectionInFlight = false;
-                }
-            }
-            if (generation !== sceneGeneration || selectionRun !== dialogueRunId) return;
-
-            dialogueActive = true;
-            nextDialogueAt = Infinity;
-            const currentDialogueRun = ++dialogueRunId;
-            if (exchange.category === 'benin') {
-                recordSessionFind(guardsById[exchange.assignedCupid]?.brandInfo?.symbol, exchange.item);
-            }
-            let savedThisExchange = false;
-            let pendingCartSaves = 0;
-            let elapsedMs = 0;
-            const isHermesRoyalTreasure = isHermesRoyalTreasureListing(exchange.item);
-            const isTrackedBrandListing = exchange.category === 'hermes';
-            const isDesignerExchange = exchange.kind === 'brandWatch';
-            const itemPrice = formatCartStarburstPrice(exchange.item);
-            const recommendationScore = Number(exchange.recommendationScore);
-            const autoAddRecommendation = Boolean(exchange.isRecommendation);
-            if (isBeninBronzeAboveNativeThreshold(exchange)) {
-                showDialogueStarburst('OMG', 2300, true, false);
-            }
-            if ((isHermesRoyalTreasure || isTrackedBrandListing) && !isDesignerExchange) {
-                showDialogueStarburst('DISTRACTED', 2700, true, false);
-            }
-
-            let recommendationLineWasSpoken = false;
-            const distractedBurstDurationMs = 2700;
-            const starburstQueueAdvanceMs = 320;
-            exchange.lines.forEach(({ speaker, text }, index) => {
-                if (isDesignerExchange && index === 1) {
-                    // Give the designer thought bubble a full beat first. Only
-                    // then show DISTRACTED and spin, before the price exchange.
-                    sceneTimeout(() => {
-                        if (currentDialogueRun === dialogueRunId) {
-                            showDialogueStarburst('DISTRACTED', distractedBurstDurationMs, true, false);
-                            const distractedCupid = guardsById[exchange.assignedCupid];
-                            if (Math.random() < 0.35) {
-                                const jumpers = guards.filter(guard => guard !== idiaEscortCupid && guard.hasLanded && guard.model?.visible);
-                                const jumper = distractedCupid
-                                    ? distractedCupid : jumpers[Math.floor(Math.random() * jumpers.length)];
-                                jumper?.triggerExcitedJump(false);
-                            } else distractedCupid?.triggerExcitedSpin(3);
-                        }
-                    }, elapsedMs);
-                    elapsedMs += distractedBurstDurationMs + starburstQueueAdvanceMs;
-                }
-                const lineDuration = isDesignerExchange && exchange.lines[index].designerDiscovery
-                    ? Math.max(dialogueLineDuration(text), 3800)
-                    : dialogueLineDuration(text);
-                const hasVintageStarburst = Boolean(exchange.lines[index].asksVintageDate && exchange.vintageYear);
-                const hasLineStarburst = hasVintageStarburst || /\bvenus\b/i.test(text);
-                const bubbleLeadMs = hasLineStarburst ? DIALOGUE_EFFECT_LEAD_MS : 0;
-                const startsAt = elapsedMs;
-
-                sceneTimeout(() => {
-                    if (currentDialogueRun !== dialogueRunId || guardsById[speaker] === idiaEscortCupid) return;
-                    symbolReactions.clear();
-                    const lineData = exchange.lines[index];
-                    if (lineData.detailAnswer === 'price' && lineData.priceStarburstText) {
-                        showDialogueStarburst(
-                            lineData.priceStarburstText,
-                            Math.max(lineDuration, 2600),
-                            true,
-                            false,
-                            true
-                        );
-                        guards.forEach((guard) => {
-                            if (guard === idiaEscortCupid) return;
-                            guard.speechBubble.classList.remove('visible', 'dialogue-line');
-                        });
-                        document.querySelectorAll('.roster-item.speaking-listing').forEach((item) => {
-                            item.classList.remove('speaking-listing');
-                        });
-                        rosterItems[speaker]?.classList.add('speaking-listing');
-                        return;
-                    }
-
-                    if (lineData.asksVintageDate && exchange.vintageYear) {
-                        showDialogueStarburst(exchange.vintageYear, Math.max(lineDuration, 2600));
-                    }
-
-                    const isYearStarburstAnswer =
-                        exchange.lines[index].asksVintageDate === true && Boolean(exchange.vintageYear);
-                    if (isYearStarburstAnswer) {
-                        guards.forEach((guard) => {
-                            if (guard === idiaEscortCupid) return;
-                            guard.speechBubble.classList.remove('visible', 'dialogue-line');
-                        });
-                        document.querySelectorAll('.roster-item.speaking-listing').forEach((item) => {
-                            item.classList.remove('speaking-listing');
-                        });
-                        rosterItems[speaker]?.classList.add('speaking-listing');
-                        return;
-                    }
-
-                    const isRecommendationLine = exchange.lines[index].isRecommendationLine === true;
-                    const cartIntent =
-                        (autoAddRecommendation && isRecommendationLine) ||
-                        isCartCommitment(exchange.lines, index);
-                    const speakLine = (spokenText, recommendationConfirmed = false) => {
-                        if (generation !== sceneGeneration || currentDialogueRun !== dialogueRunId || guardsById[speaker] === idiaEscortCupid) return;
-                        guards.forEach(guard => {
-                            if (guard === idiaEscortCupid) return;
-                            guard.speechBubble.classList.remove('visible');
-                            guard.speechBubble.classList.remove('dialogue-line');
-                        });
-                        document.querySelectorAll('.roster-item.speaking-listing').forEach((item) => {
-                            item.classList.remove('speaking-listing');
-                        });
-                        rosterItems[speaker]?.classList.add('speaking-listing');
-                        guardsById[speaker]?.speak(
-                            spokenText,
-                            lineDuration,
-                            true,
-                            exchange.lines[index].thought === true,
-                            bubbleLeadMs
-                        );
-                        const reactionMood = isDesignerExchange || exchange.beninListingsExhausted ? 'distracted'
-                            : cartIntent ? 'love' : /\?|consider|wonder/i.test(spokenText) ? 'curious'
-                            : /love|beautiful|want|gorgeous/i.test(spokenText) ? 'love' : 'excited';
-                        const reactionValid = () => generation === sceneGeneration && currentDialogueRun === dialogueRunId;
-                        const reactionDelay = lineDuration + bubbleLeadMs;
-                        const sellerReaction = index === 0 &&
-                            symbolReactions.reactToSeller(guardsById[speaker], exchange.item, reactionDelay, reactionValid);
-                        const secondCupidReply = !sellerReaction && spokenText.includes('?') && exchange.lines[index].thought !== true &&
-                            symbolReactions.replyToQuestion(guards, guardsById[speaker], reactionMood, reactionDelay, reactionValid);
-                        if (!sellerReaction && !secondCupidReply) symbolReactions.afterSpoken(guardsById[speaker], reactionMood, reactionDelay,
-                            reactionValid, reactionMood !== 'distracted' && Number(exchange.recommendationScore) > 80);
-                        if (recommendationConfirmed && guardsById[speaker]) {
-                            recommendationLineWasSpoken = true;
-                        }
-
-                        const speaksForOwnIndex = speaker === exchange.assignedCupid;
-                        if (guardsById[speaker] && speaksForOwnIndex) {
-                            const fartCount = 2 + Math.floor(Math.random() * 2);
-                            const fartSpacing = 1100;
-                            for (let burst = 0; burst < fartCount; burst++) {
-                                sceneTimeout(() => {
-                                    if (currentDialogueRun === dialogueRunId) {
-                                        guardsById[speaker]?.triggerFart();
-                                    }
-                                }, burst * fartSpacing + bubbleLeadMs + 200);
-                            }
-                        }
-                    };
-
-                    if (cartIntent && !savedThisExchange) {
-                        savedThisExchange = true;
-                        if (!exchange.item?.id || !itemPrice) return;
-
-                        pendingCartSaves += 1;
-                        const assignedCupidIndex = Number.isInteger(exchange.assignedCupid) ? exchange.assignedCupid : speaker;
-                        const assignedCupidName = `CUPID-${ROMAN_NUMERALS[assignedCupidIndex] || (assignedCupidIndex + 1)}`;
-                        addToVenusCart(
-                            exchange.item,
-                            assignedCupidName,
-                            exchange.recommendationScore,
-                            { deferEvent: true }
-                        )
-                            .then((addedItem) => {
-                                if (generation !== sceneGeneration || currentDialogueRun !== dialogueRunId) return;
-                                if (addedItem) {
-                                    speakLine(text, isRecommendationLine);
-                                    sceneTimeout(() => {
-                                        if (generation !== sceneGeneration || currentDialogueRun !== dialogueRunId) return;
-                                        announceVenusCartItemAdded(addedItem);
-                                        queueCartLaughter();
-                                        pendingCartSaves = Math.max(0, pendingCartSaves - 1);
-                                    }, lineDuration + bubbleLeadMs + 150);
-                                    return;
-                                }
-
-                                speakLine('Already saved for Venus.');
-                                sceneTimeout(() => {
-                                    pendingCartSaves = Math.max(0, pendingCartSaves - 1);
-                                }, lineDuration + bubbleLeadMs + 100);
-                            })
-                            .catch((error) => {
-                                if (generation !== sceneGeneration || currentDialogueRun !== dialogueRunId) return;
-                                console.error('Could not save this listing to Venus’s cart.', error);
-                                window.dispatchEvent(new CustomEvent('venus-cart-save-error'));
-                                speakLine('Could not add this one.');
-                                sceneTimeout(() => {
-                                    pendingCartSaves = Math.max(0, pendingCartSaves - 1);
-                                }, lineDuration + bubbleLeadMs + 100);
-                            });
-                        return;
-                    }
-
-                    speakLine(text);
-                }, startsAt);
-
-                elapsedMs += lineDuration + dialogueTurnGapMs(exchange.beninListingsExhausted) + bubbleLeadMs;
-            });
-
-            const finishDialogue = () => {
-                if (currentDialogueRun !== dialogueRunId) return;
-                if (pendingCartSaves > 0) {
-                    sceneTimeout(finishDialogue, 250);
-                    return;
-                }
-                guards.forEach(guard => {
-                    if (guard === idiaEscortCupid) return;
-                    guard.speechBubble.classList.remove('visible');
-                    guard.speechBubble.classList.remove('dialogue-line');
-                });
-                document.querySelectorAll('.roster-item.speaking-listing').forEach((item) => {
-                    item.classList.remove('speaking-listing');
-                });
-                dialogueActive = false;
-                dialogueSequenceHasCompleted = true;
-                triggerExcitedModeForRecommendation(
-                    isHermesRoyalTreasure
-                        ? Math.max(Number(exchange.recommendationScore) || 0, 61)
-                        : exchange.recommendationScore,
-                    recommendationLineWasSpoken || isHermesRoyalTreasure
-                );
-                // Keep the comic active between archive refreshes. The selector rotates
-                // through unseen snapshot items, so this does not repeat a listing early.
-                nextDialogueAt = sceneTime + dialogueExchangeGapSeconds(exchange.beninListingsExhausted);
-                sceneTimeout(() => {
-                    if (generation === sceneGeneration && currentDialogueRun === dialogueRunId && !dialogueActive && !exchange.beninListingsExhausted) symbolReactions.idle(guards);
-                }, 500);
-            };
-            sceneTimeout(finishDialogue, elapsedMs + DIALOGUE_END_HOLD_MS);
-        }
-
-        async function refreshBeninArchive() {
-            const viewingGallery = activeCupidCardGuardId !== null || viewingIdiaGallery;
-            if (document.hidden || (isPaused && !viewingGallery) || beninArchiveRefreshInFlight) return;
-            beninArchiveRefreshInFlight = true;
-            try {
-                const feed = await loadRecommendationFeed();
-                latestRecommendationFeed = feed;
-                const observation = feed.categories?.find(category => category.code === 'benin') ?? null;
-                if (idiaIdCamera) updateIdiaIdCard();
-                else if (viewingIdiaGallery) updateCupidFindGallery(viewingIdiaGallery);
-                else if (activeCupidCardGuardId != null) updateCupidIdCard(activeCupidCardGuardId);
-                if (!observation?.observedAt) return;
-                const guard = guards[guards.length - 1];
-                if (guard) {
-                    guard.walkSpeed = guard.baseWalkSpeed * (1 + Math.min(observation.changes.length, 6) * 0.03);
-                }
-                if (hudShown && !dialogueActive && nextDialogueAt === Infinity) {
-                    nextDialogueAt = sceneTime + 0.8;
-                }
-            } catch (error) {
-                console.warn('Keeping the last Benin observation:', error);
-            } finally {
-                beninArchiveRefreshInFlight = false;
-            }
-        }
-
-        function resumeBeninArchivePolling() {
-            if (beninArchivePollingTimer !== null || document.hidden) return;
-            refreshBeninArchive();
-            beninArchivePollingTimer = window.setInterval(refreshBeninArchive, 5 * 60 * 1000);
-        }
-
-        function pauseBeninArchivePolling() {
-            if (beninArchivePollingTimer === null) return;
-            window.clearInterval(beninArchivePollingTimer);
-            beninArchivePollingTimer = null;
-        }
-
-        function startBeninArchivePolling() {
-            document.addEventListener('visibilitychange', () => {
-                if (document.hidden) pauseBeninArchivePolling();
-                else resumeBeninArchivePolling();
-            });
-            resumeBeninArchivePolling();
         }
 
         const loader = new GLTFLoader();
@@ -2498,7 +1440,7 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
         function renderEpisodeFrame() {
             idiaShadowFollow.update(idiaPlayer.visibleModel?.getWorldPosition(idiaShadowCenter) ?? null);
             const rosterPortrait = sceneRoot.classList.contains('cupid-roster-portrait');
-            const focused = rosterPortrait || sceneRoot.classList.contains('cupid-gallery-focused');
+            const focused = rosterPortrait;
             const hiddenModels = focused
                 ? guards.filter(guard => guard.id !== activeCupidCardGuardId && guard.model?.visible).map(guard => guard.model)
                 : [];
@@ -2577,8 +1519,6 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
                 const orangeCupids = guards.filter(guard => guard.hasLanded && guard.model?.visible && guard.state !== 'leaving-for-rest');
                 idiaEscortCupid = orangeCupids[Math.floor(Math.random() * orangeCupids.length)] ?? null;
                 if (!idiaEscortCupid) return null;
-                idiaEscortCupid.bubbleToken = (idiaEscortCupid.bubbleToken || 0) + 1;
-                idiaEscortCupid.speechBubble?.classList.remove('visible');
             }
 
             const { x, z } = leader.position;
@@ -2683,7 +1623,6 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
                 hqFrameTime = hqFrameCount = 0;
                 if (slowHQSamples < 3) return;
             }
-            if (dialogueActive || dialogueSelectionInFlight || isLaughterEffectsTakeoverActive()) return;
 
             const candidates = guards.filter(guard =>
                 guard !== idiaEscortCupid && guard.model?.visible && guard.hasLanded && !guard.handoffMotion);
@@ -2706,15 +1645,12 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
             guard.sitIdleAction?.fadeOut(0.3);
             guard.walkAction?.reset().setEffectiveTimeScale(2).fadeIn(0.3).play();
             if (guard.haloGroup) guard.haloGroup.visible = false;
-            guard.bubbleToken = (guard.bubbleToken || 0) + 1;
-            guard.speechBubble?.classList.remove('visible');
             performanceDeparture = { guard, direction, startedAt: sceneTime };
             hqFrameTime = hqFrameCount = slowHQSamples = 0;
             cupidPerformanceNotice.textContent = `To improve performance, ${guard.guardName} is going to rest.`;
             cupidPerformanceNotice.hidden = false;
             performanceNoticeTimeout = window.setTimeout(() => {
                 hidePerformanceNotice();
-                playQueuedCartLaughter();
             }, 4000);
             stopSceneAudioNodes();
             window.dispatchEvent(new Event('venus-performance-notice-change'));
@@ -2805,181 +1741,6 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
             if (event.target === idiaMapTips.lastElementChild) idiaMapTips.hidden = true;
         });
 
-        const idiaListingBubble = document.getElementById('idia-player-listing');
-        const idiaTailTarget = new THREE.Vector3();
-        let nextIdiaTailUpdateAt = 0;
-        let idiaConversation = null;
-        let idiaSearchOffset = 0;
-        const idiaReadListingIds = new Set();
-
-        function updateIdiaBubbleTail() {
-            const bubble = idiaListingBubble;
-            const model = idiaPlayer.visibleModel;
-            if (!model || !bubble || bubble.hidden || !bubble.classList.contains('visible') || sceneTime < nextIdiaTailUpdateAt) return;
-            nextIdiaTailUpdateAt = sceneTime + 0.08;
-            camera.updateMatrixWorld();
-            const { x, y, z } = model.localToWorld(idiaTailTarget.set(0, idiaPlayer.height * 0.78, 0)).project(camera);
-            if (z < -1 || z > 1) return;
-            const viewport = renderer.domElement.getBoundingClientRect();
-            const bounds = bubble.getBoundingClientRect();
-            const targetX = viewport.left + (x + 1) * viewport.width / 2;
-            const targetY = viewport.top + (1 - y) * viewport.height / 2;
-            const anchorX = bounds.left + bounds.width * 0.25 + 40;
-            const anchorY = bounds.bottom + 5;
-            const angle = Math.atan2(Math.max(24, targetY - anchorY), targetX - anchorX) - Math.atan2(55, -38);
-            bubble.style.setProperty('--idia-tail-angle', `${angle.toFixed(3)}rad`);
-        }
-
-        function loadIdiaListingPage(exchange) {
-            if (idiaSearchOffset === null) {
-                exchange.stage = 'complete';
-                return;
-            }
-
-            exchange.stage = 'searching';
-            const offset = idiaSearchOffset;
-            const params = new URLSearchParams({
-                q: 'Queen Idia', subject: 'idia', marketplace: 'WORLDWIDE', limit: '24', offset: String(offset),
-            });
-            void fetch(`/api/ebay/search?${params}`, { cache: 'no-store', signal: exchange.search.signal })
-                .then(response => {
-                    if (!response.ok) throw new Error(`eBay search returned ${response.status}`);
-                    return response.json();
-                })
-                .then(({ items, pagination }) => {
-                    if (idiaConversation !== exchange) return;
-                    exchange.listings = [...new Map((items ?? []).filter(item =>
-                        item.id && isIdiaFind(item) && !idiaReadListingIds.has(String(item.id)))
-                        .map(item => [String(item.id), item])).values()];
-                    const nextOffset = pagination?.nextOffset;
-                    exchange.nextOffset = Number.isInteger(nextOffset) && nextOffset > offset ? nextOffset : null;
-                    exchange.stage = 'next';
-                })
-                .catch(error => {
-                    if (!exchange.search.signal.aborted) console.warn('Unable to search eBay with playable Idia:', error);
-                    if (idiaConversation === exchange) exchange.stage = 'complete';
-                });
-        }
-
-        function stopIdiaConversation() {
-            if (!idiaConversation) return;
-            const { escort, search, escortBubbleToken } = idiaConversation;
-            search.abort();
-            if (escortBubbleToken != null && escort.bubbleToken === escortBubbleToken) {
-                escort.bubbleToken += 1;
-                escort.speechBubble.classList.remove('visible');
-            }
-            idiaListingBubble.classList.remove('visible');
-            idiaConversation = null;
-        }
-
-        function updateIdiaConversation() {
-            const model = idiaPlayer.visibleModel;
-            const escort = idiaEscortCupid?.model.visible ? idiaEscortCupid : null;
-            if (idiaConversation && (!model || escort !== idiaConversation.escort)) stopIdiaConversation();
-            if (!model || !escort?.hasLanded || idiaPlayer.presenting || isPaused || document.hidden ||
-                isInfoModalOpen() || isLaughterEffectsTakeoverActive()) return;
-
-            if (!idiaConversation) {
-                // Finish the current reading before reserving this CUPID for Idia.
-                if (dialogueActive || dialogueSelectionInFlight || !latestRecommendationFeed || !idiaPlayer.hasWalked) return;
-                const search = new AbortController();
-                const exchange = { escort, search, listings: [], stage: 'searching', nextAt: sceneTime };
-                idiaConversation = exchange;
-                loadIdiaListingPage(exchange);
-            }
-
-            const exchange = idiaConversation;
-            if (exchange.stage === 'title' && sceneTime >= exchange.nextAt) {
-                idiaListingBubble.classList.remove('visible');
-                exchange.stage = 'rating';
-                exchange.nextAt = sceneTime + 2.5;
-                void rateIdiaListing(exchange);
-            }
-            if (exchange.stage === 'filler' && sceneTime >= exchange.nextAt) {
-                escort.speak(exchange.filler, 1600, true);
-                exchange.escortBubbleToken = escort.bubbleToken;
-                exchange.stage = 'reply';
-                exchange.nextAt = sceneTime + 2.5;
-            }
-            if (exchange.stage === 'reply' && sceneTime >= exchange.nextAt) {
-                escort.speak(exchange.reply, 3500, true);
-                exchange.escortBubbleToken = escort.bubbleToken;
-                exchange.stage = exchange.reaction ? 'reaction-wait' : 'next';
-                exchange.nextAt = sceneTime + (exchange.reaction ? 5 : 6.5);
-            }
-            if (exchange.stage === 'reaction-wait' && sceneTime >= exchange.nextAt) {
-                idiaListingBubble.textContent = exchange.reaction;
-                playSpeechBubbleSound();
-                exchange.stage = 'reaction';
-                exchange.nextAt = sceneTime + 2.5;
-            }
-            if (exchange.stage === 'reaction' && sceneTime >= exchange.nextAt) {
-                exchange.stage = 'next';
-                exchange.nextAt = sceneTime + 3;
-            }
-            if (exchange.stage === 'next' && sceneTime >= exchange.nextAt) {
-                exchange.listing = exchange.listings.shift();
-                if (!exchange.listing) {
-                    idiaSearchOffset = exchange.nextOffset;
-                    loadIdiaListingPage(exchange);
-                    return;
-                }
-                const listing = exchange.listing;
-                idiaReadListingIds.add(String(listing.id));
-                recordSessionFind(idiaPlayerGallery, listing);
-                const words = listing.title.trim().split(/\s+/);
-                idiaListingBubble.textContent = words.slice(0, 5).join(' ') + (words.length > 5 ? '…' : '');
-                playSpeechBubbleSound();
-                exchange.stage = 'title';
-                exchange.nextAt = sceneTime + 5.5;
-            }
-
-            idiaListingBubble.classList.toggle('visible', exchange.stage === 'title' || exchange.stage === 'reaction');
-        }
-
-        async function rateIdiaListing(exchange) {
-            const category = latestRecommendationFeed?.categories?.find(category => category.code === 'benin');
-            const scores = category?.idiaListingScores ?? {};
-            const item = category?.dialogueItems?.filter(item =>
-                item.id.replace(/^(UK|US|DE|WORLDWIDE|UNKNOWN):/i, '') === String(exchange.listing.id))
-                .sort((a, b) => (scores[b.id] ?? -1) - (scores[a.id] ?? -1))[0];
-            const score = item ? scores[item.id] : undefined;
-            const stars = Number.isFinite(score) ? '★'.repeat(Math.round(score / 20)) : '';
-            const rejectReplies = ['Not for the cart.', 'Did you see another?', 'Try again?'];
-            let reply = rejectReplies[Math.floor(Math.random() * rejectReplies.length)];
-
-            const usdPrice = item?.priceUsdEquivalent ?? (item?.priceCurrency === 'USD' ? item.priceValue : null);
-            const qualifiesForCart = score >= 60 && Number(usdPrice) >= 1000;
-            if (qualifiesForCart) {
-                const owner = ({ UK: 'CUPID-I', US: 'CUPID-II', DE: 'CUPID-III' })[item.marketplace] ?? 'CUPID-IV';
-                try {
-                    const saved = await addToVenusCart(item, owner, score);
-                    reply = saved ? (Math.random() < 0.5 ? 'Just added to cart.' : 'Great find. Added to cart.')
-                        : 'Already in the cart.';
-                } catch (error) {
-                    console.warn('Unable to save Idia’s find:', error);
-                    reply = 'Couldn’t add this one.';
-                }
-            }
-            if (idiaConversation !== exchange) return;
-            exchange.filler = Math.random() < 0.4 ? randomIdiaCupidFiller() : '';
-            exchange.reply = stars ? `${stars} ${reply}` : reply;
-            exchange.reaction = !qualifiesForCart && Math.random() < 0.3
-                ? '?'.repeat(4 + Math.floor(Math.random() * 5)) : '';
-            exchange.stage = exchange.filler ? 'filler' : 'reply';
-        }
-
-        function randomIdiaCupidFiller() {
-            const repeat = (character, min, max) => character.repeat(min + Math.floor(Math.random() * (max - min + 1)));
-            const fillers = [
-                () => 'A' + repeat('a', 2, 5) + repeat('!', 3, 6),
-                () => 'H' + repeat('m', 3, 7) + '!',
-                () => 'U' + repeat('h', 4, 7) + repeat('!', 4, 7),
-            ];
-            return fillers[Math.floor(Math.random() * fillers.length)]();
-        }
-
         function loadCupidModels() {
             loader.loadAsync(orangeCupidUrl).catch(error => {
                 console.warn('Could not load the orange CUPID model, using Waka:', error);
@@ -2993,12 +1754,11 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
         }
 
         function createCupidCast(sourceGltf) {
-            const castAssignments = CUPID_ASSIGNMENTS.slice(0, fullOrangeCupidCount);
+
             const finishes = createCupidFinishes(THREE, cupidColor);
             applyRimGlow(finishes.body, cupidColor);
-            numGuards = castAssignments.length;
+            numGuards = fullOrangeCupidCount;
             for (let i = 0; i < numGuards; i++) {
-                const cupidAssignment = castAssignments[i];
                 const clone = SkeletonUtils.clone(sourceGltf.scene);
 
                 clone.traverse((node) => {
@@ -3050,7 +1810,7 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
                 const speedVariation = 0.9 + Math.random() * 0.2;
                 const speed = WALK_SPEED * 0.9 * speedVariation;
 
-                const guard = new AutonomousGuard(clone, mixer, action, sitIdleAction, startPos, cupidAssignment, speed, cupidAssignment.id);
+                const guard = new AutonomousGuard(clone, mixer, action, sitIdleAction, startPos, speed, i + 1);
                 const modelHeight = box.max.y - box.min.y;
                 guard.focusTarget = box.getCenter(new THREE.Vector3()).divideScalar(finalScale);
                 guard.cameraBounds = new THREE.Box3(
@@ -3074,16 +1834,13 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
                     if (cupidColor === 0x00a86b) marker.style.color = '#00a86b';
                     marker.hidden = true;
                     marker.addEventListener('click', () => {
-                        if (!guard.model.visible || isInfoModalOpen() ||
-                            isLaughterEffectsTakeoverActive()) return;
+                        if (!guard.model.visible || isInfoModalOpen()) return;
                         selectCupidInScene(guard.id);
                     });
                     cupidMapTracker.append(marker);
                     cupidMapMarkers.set(guard.id, marker);
                 }
             }
-
-            startBeninArchivePolling();
 
             loadingElement.style.opacity = '0';
             setTimeout(() => loadingElement.remove(), 500);
@@ -3185,7 +1942,7 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
 
         function resumeFromPauseNotice(event) {
             if (!sceneStatusNotice?.hasAttribute('data-resume') || !manuallyPaused ||
-                activeCupidCardGuardId !== null || viewingIdiaGallery || isInfoModalOpen()) return;
+                activeCupidCardGuardId !== null || idiaIdCamera || isInfoModalOpen()) return;
             event.preventDefault();
             event.stopPropagation();
             manuallyPaused = false;
@@ -3203,21 +1960,20 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
 
             let message = '';
             const zoomOut = 'Scroll down to zoom out ↓';
-            const canResume = manuallyPaused && activeCupidCardGuardId === null && !viewingIdiaGallery && !isInfoModalOpen();
+            const canResume = manuallyPaused && activeCupidCardGuardId === null && !idiaIdCamera && !isInfoModalOpen();
             if (canResume) {
                 message = 'Episode one paused';
-            } else if (activeCupidCardGuardId === null && !viewingIdiaGallery && !isInfoModalOpen() &&
+            } else if (activeCupidCardGuardId === null && !idiaIdCamera && !isInfoModalOpen() &&
                 controls.enabled && isPlayableIdiaHeadClipped()) {
                 message = "Want to see Idia's head? Zoom out and pan up.";
-            } else if (activeCupidCardGuardId === null && !viewingIdiaGallery && !isInfoModalOpen() &&
+            } else if (activeCupidCardGuardId === null && !idiaIdCamera && !isInfoModalOpen() &&
                 controls.enabled && controls.enableZoom && cameraOverlapsCupid()) {
                 message = zoomOut;
-            } else if (activeCupidCardGuardId === null && !viewingIdiaGallery && !isInfoModalOpen() &&
-                !isLaughterEffectsTakeoverActive() &&
-                (hoveredCharacter === idiaPlayerGallery ? idiaPlayer.visibleModel
+            } else if (activeCupidCardGuardId === null && !idiaIdCamera && !isInfoModalOpen() &&
+                (hoveredCharacter === idiaCharacter ? idiaPlayer.visibleModel
                     : guardsById[hoveredCharacter]?.model?.visible)) {
-                message = hoveredCharacter === idiaPlayerGallery
-                    ? `Click ${idiaName()} to see recent finds`
+                message = hoveredCharacter === idiaCharacter
+                    ? `Click ${idiaName()} to read stats`
                     : 'Click cupid to read stats';
             } else if (activeCupidCardGuardId === null && !cameraFocusTransition &&
                 !isInfoModalOpen() && controls.enabled && controls.enableZoom) {
@@ -3251,7 +2007,6 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
                 idiaPlayer.update(0);
                 updateIdiaProgress();
                 updateIdiaNameTags();
-                updateIdiaConversation();
 
                 if (!performanceDeparture) updateHQPerformance(0);
                 const delta = clock.getDelta();
@@ -3259,10 +2014,6 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
                     if ((activeCupidCardGuardId !== null || idiaIdCamera) && cameraFocusTransition?.guard) {
                         if (updateCameraFocus(delta)) cameraFocusTransition = null;
                         controls.update();
-                    }
-                    const selectedGuard = guardsById[activeCupidCardGuardId];
-                    if (selectedGuard?.nameTag?.classList.contains('gallery-selected')) {
-                        selectedGuard.updateNameTagPosition();
                     }
                     renderEpisodeFrame();
                 }
@@ -3272,21 +2023,9 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
             const delta = clock.getDelta();
             sceneTime += delta;
             updateEpisodeTimecode();
-            if (cartLaughTakeoverActive) {
-                // Freeze all scene-timed dialogue and visual effects while the laugh takes over.
-                laughRemaining -= delta;
-                if (laughRemaining <= 1.2) cartLaughWaveElement?.classList.remove('visible');
-                if (laughRemaining <= 0) {
-                    finishCartLaughTakeover();
-                    playQueuedCartLaughter();
-                }
-                sceneTimers.forEach((timer) => { timer.at += delta; });
-            } else {
-                const dueTimers = sceneTimers.filter(timer => timer.at <= sceneTime);
-                sceneTimers = sceneTimers.filter(timer => timer.at > sceneTime);
-                dueTimers.forEach(timer => timer.callback());
-            }
-
+            const dueTimers = sceneTimers.filter(timer => timer.at <= sceneTime);
+            sceneTimers = sceneTimers.filter(timer => timer.at > sceneTime);
+            dueTimers.forEach(timer => timer.callback());
 
             controls.enableRotate = !idiaPlayer.entranceCameraActive;
             controls.enableZoom = true;
@@ -3318,11 +2057,7 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
                     controlsContainer?.classList.add('visible');
                 }, 700);
                 hudShown = true;
-                if (latestRecommendationFeed) nextDialogueAt = sceneTime + 1.2;
             }
-
-            if (sceneEntry?.getAttribute('aria-hidden') !== 'true' &&
-                performanceNoticeTimeout === null) updateDialogue();
 
             if (episodeStartedAt !== null && !cupidNamesHaveAppeared && !cupidNameSequenceActive &&
                 guards.length === numGuards && guards.every(guard => guard.hasLanded)) {
@@ -3344,8 +2079,6 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
                 cameraFocusTransition = null;
             }
             updateIdiaNameTags();
-            updateIdiaConversation();
-            updateIdiaBubbleTail();
 
             updateSceneMapPositions();
             renderEpisodeFrame();
@@ -3361,10 +2094,9 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
 
         new ResizeObserver(resizeSceneRenderer).observe(container);
 
-
         function selectCupidInScene(guardId) {
             openCupidIdCard(guardId, true);
-            playSpeechBubbleSound();
+            playSelectionSound();
         }
 
         const sceneCanvas = renderer.domElement;
@@ -3375,7 +2107,7 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
 
         function setHoveredCharacter(character) {
             hoveredCharacter = character;
-            sceneCanvas.style.cursor = typeof character === 'number' || character === idiaPlayerGallery ? 'pointer' : '';
+            sceneCanvas.style.cursor = typeof character === 'number' || character === idiaCharacter ? 'pointer' : '';
         }
 
         sceneCanvas.addEventListener('pointerdown', (event) => {
@@ -3400,8 +2132,7 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
         sceneCanvas.addEventListener('pointercancel', () => { cupidPress = null; setHoveredCharacter(null); });
 
         function cupidAtPointer(event) {
-            if (sceneEntry?.getAttribute('aria-hidden') === 'true' || isInfoModalOpen() ||
-                isLaughterEffectsTakeoverActive()) return;
+            if (sceneEntry?.getAttribute('aria-hidden') === 'true' || isInfoModalOpen()) return;
 
             const bounds = sceneCanvas.getBoundingClientRect();
             const x = (event.clientX - bounds.left) / bounds.width;
@@ -3416,7 +2147,7 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
             });
             if (!idiaPlayer.entranceCameraActive) {
                 idiaPlayer.visibleModel?.traverseVisible(mesh => {
-                    if (mesh.isMesh) meshOwners.set(mesh, idiaPlayerGallery);
+                    if (mesh.isMesh) meshOwners.set(mesh, idiaCharacter);
                 });
             }
             cupidPointer.set(x * 2 - 1, 1 - y * 2);
@@ -3432,9 +2163,9 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
             cupidPress = null;
             if (!press || press.id !== event.pointerId || movedFromCupidPress(event, press)) return;
             const owner = cupidAtPointer(event);
-            if (owner === idiaPlayerGallery) {
-                openIdiaGallery(owner);
-                playSpeechBubbleSound();
+            if (owner === idiaCharacter) {
+                openIdiaIdCard();
+                playSelectionSound();
             } else if (typeof owner === 'number') {
                 selectCupidInScene(owner);
             }
@@ -3467,15 +2198,15 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
             if (idiaRosterItem.disabled) return;
             closeRosterList();
             openIdiaIdCard();
-            playSpeechBubbleSound();
+            playSelectionSound();
         });
 
         rosterItems.forEach((item, index) => {
             item.addEventListener('click', () => {
                 if (guardsById[index] && hudShown && !cupidNameSequenceActive) {
                     closeRosterList();
-                    openCupidIdCard(index, false, true);
-                    playSpeechBubbleSound();
+                    openCupidIdCard(index);
+                    playSelectionSound();
                 }
             });
         });
@@ -3491,12 +2222,6 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
             let audioWasRunningBeforeInfo = false;
             const pauseSceneForInfo = () => {
                 document.body.classList.add('episode-info-modal-open');
-                guards.forEach((guard) => {
-                    guard.speechBubble?.classList.remove('visible', 'dialogue-line');
-                });
-                document.querySelectorAll('.price-star-callout').forEach((callout) => callout.remove());
-                const comicText = document.getElementById('comic-text');
-                if (comicText) comicText.textContent = '';
                 audioWasRunningBeforeInfo = audioCtx?.state === 'running';
                 if (audioWasRunningBeforeInfo) audioCtx?.suspend().catch(() => {});
                 window.dispatchEvent(new Event('venus-info-modal-open'));
@@ -3506,8 +2231,6 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
                 if (audioWasRunningBeforeInfo && !isPaused) resumeAudioContext();
                 audioWasRunningBeforeInfo = false;
                 window.dispatchEvent(new Event('venus-info-modal-close'));
-                processStarburstQueue();
-                playQueuedCartLaughter();
                 infoBtn.focus({ preventScroll: true });
             };
             const closeInfoModal = () => {
@@ -3537,7 +2260,6 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
                 }
             });
         }
-
 
         animate();
     

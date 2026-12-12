@@ -1,12 +1,10 @@
 // import ScreenshotMode from '@/components/venus-scene/ScreenshotMode';
-import VenusCart from '@/components/venus-scene/VenusCart';
 
 export default function SceneControls() {
   return (
     <>
       <div id="controls-container" aria-label="Scene controls">
       <div className="scene-control-icons">
-      <VenusCart />
         <button id="players-btn" type="button" aria-label="More players" title="More players" aria-haspopup="dialog" aria-controls="players-dialog">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" aria-hidden="true">
             <path d="m12 2 3.1 6.4 7 1-5.05 4.95L18.25 21 12 17.7 5.75 21l1.2-6.65L1.9 9.4l7-1Z"/>

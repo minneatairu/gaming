@@ -14,6 +14,7 @@ export default function Catalogue() {
   const current = useRef<AbortController | null>(null);
   const [position, setPosition] = useState(0);
   const [active, setActive] = useState('');
+  const [playing, setPlaying] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string>();
 
@@ -22,6 +23,7 @@ export default function Catalogue() {
   function stop() {
     current.current?.abort();
     current.current = null;
+    setPlaying(false);
     setActive('');
     setError(undefined);
   }
@@ -76,7 +78,11 @@ export default function Catalogue() {
   const target = results[position];
   return <main className={s.page}>
     <h1>Auctioneer</h1>
-    <audio ref={player} />
+    <audio ref={player} onPlaying={() => setPlaying(true)}
+      onWaiting={() => setPlaying(false)} onPause={() => setPlaying(false)} />
+    {playing && active === target?.price_id && (
+      <p className={s.subtitle} aria-live="polite">{target.object_name}</p>
+    )}
     <div className={s.tools}>
       <input type="search" aria-label="Search auction records" placeholder="Search objects, years, currencies…" value={query}
         onChange={event => { stop(); setPosition(0); setQuery(event.target.value); }} />

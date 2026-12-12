@@ -3,7 +3,6 @@ import SceneControls from '@/components/venus-scene/SceneControls';
 import SceneInfoModal from '@/components/venus-scene/SceneInfoModal';
 import { sceneContent } from '@/components/venus-scene/sceneContent';
 import SceneLoading from '@/components/venus-scene/SceneLoading';
-import CartKaching from '@/components/venus-scene/CartKaching';
 
 export default function EpisodeHud() {
   return (
@@ -11,10 +10,6 @@ export default function EpisodeHud() {
       <div id="vignette" aria-hidden="true" />
 
       <SceneLoading />
-
-      <div id="comic-text" aria-live="polite" />
-
-      <CartKaching />
 
       <div id="cupid-id-overlay" role="dialog" aria-modal="true" aria-labelledby="cupid-id-name" aria-hidden="true" tabIndex={-1}>
         <div id="cupid-id-portrait" aria-hidden="true" />
@@ -36,21 +31,6 @@ export default function EpisodeHud() {
 
           <dl className="cupid-id-stats">
             <div>
-              <dt>Goal</dt>
-              <dd id="cupid-id-goal">—</dd>
-            </div>
-
-            <div className="cupid-id-gallery-row">
-              <dt>Identified today</dt>
-              <dd id="cupid-id-gallery-count">—</dd>
-            </div>
-
-            <div>
-              <dt>Lifetime Searches</dt>
-              <dd id="cupid-id-recommendations">—</dd>
-            </div>
-
-            <div>
               <dt>Step count</dt>
               <dd id="cupid-id-steps">0</dd>
             </div>
@@ -59,19 +39,8 @@ export default function EpisodeHud() {
           <dl id="idia-id-stats" className="cupid-id-stats" hidden>
             <div><dt>Location</dt><dd>The HQ</dd></div>
             <div><dt>Focus</dt><dd>Iyoba Idia</dd></div>
-            <div><dt>Total Identified</dt><dd id="idia-id-find-count">—</dd></div>
           </dl>
         </section>
-        <div className="cupid-id-photos" hidden>
-          <div className="cupid-id-photos-heading">
-            <h2 className="cupid-id-photos-title" id="cupid-id-photos-title">Yet to identify Benin Bronzes during your session</h2>
-            <button id="cupid-gallery-info" type="button" aria-label="View CUPID stats" hidden>
-              <span aria-hidden="true">i</span>
-            </button>
-          </div>
-          <p id="cupid-id-gallery-status" role="status">Loading finds…</p>
-          <ul id="cupid-id-gallery" aria-labelledby="cupid-id-photos-title" />
-        </div>
       </div>
 
       <SceneInfoModal>

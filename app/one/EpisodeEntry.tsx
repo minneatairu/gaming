@@ -37,8 +37,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
         style={{
           '--episode-title-shadow': titleShadow,
           '--episode-title-color': titleColor,
-          '--cupid-gallery-shadow-color': colors.shadow,
-          '--cupid-gallery-title-shadow': createTitleTextShadow(colors.shadow, 14),
+          '--cupid-id-title-shadow': createTitleTextShadow(colors.shadow, 14),
           '--cupid-id-text-color': titleColor,
           '--cupid-id-row-shadow': createTitleTextShadow(colors.shadow, 5),
         } as CSSProperties}

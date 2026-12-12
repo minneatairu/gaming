@@ -14,7 +14,6 @@
             position: relative;
         }
 
-
         #canvas-container {
             width: 100%;
             height: 100%;
@@ -82,35 +81,6 @@
             60% { transform: translate(-18px, 4px) scale(1.03) skew(-2deg); clip-path: inset(75% 0 8% 0); }
             80% { transform: translate(12px, -5px) scale(0.99) skew(4deg); clip-path: inset(20% 0 45% 0); }
             100% { transform: translate(0, 0) scale(1) skew(0deg); clip-path: inset(0 0 0 0); }
-        }
-        
-        #comic-text {
-            position: fixed;
-            bottom: 15%;
-            left: 50%;
-            transform: translateX(-50%) scale(0.1) rotate(0deg);
-            font-family: 'MuseoModerno', sans-serif;
-            font-size: 15rem;
-            font-weight: 900;
-            font-style: italic;
-            color: #f8d556;
-            -webkit-text-stroke: 6px #000;
-            text-stroke: 6px #000;
-            text-shadow: 12px 12px 0px #000;
-            opacity: 0;
-            pointer-events: none;
-            z-index: 500;
-            transition: opacity 0.15s ease-out, transform 0.15s cubic-bezier(0.175, 0.885, 0.32, 1.275);
-            white-space: nowrap;
-            text-align: center;
-        }
-        #comic-text.show {
-            opacity: 1;
-            transform: translateX(-50%) scale(1) rotate(-8deg);
-        }
-
-        #comic-text.comic-text-small {
-            font-size: clamp(3rem, 10vw, 8rem);
         }
 
         #controls-container {
@@ -197,168 +167,6 @@
             gap: 12px;
         }
 
-        #venus-cart {
-            display: flex;
-            justify-content: flex-end;
-            font-family: 'MuseoModerno', sans-serif;
-            font-size: 10px;
-            font-weight: 600;
-            color: #ffdd70;
-        }
-
-        .venus-cart-trigger {
-            display: inline-flex;
-            align-items: center;
-            gap: 8px;
-            padding: 6px 4px;
-            border: 0;
-            border-radius: 999px;
-            color: var(--episode-ui-color);
-            transition: color 0.55s ease;
-            background: transparent;
-            font-family: 'MuseoModerno', sans-serif;
-            font-size: 10px;
-            font-weight: 200;
-            letter-spacing: 0.12em;
-            cursor: pointer;
-        }
-
-        .venus-cart-count {
-            display: inline-flex;
-            min-width: 0;
-            height: auto;
-            align-items: center;
-            justify-content: center;
-            padding: 0;
-            border: 0;
-            border-radius: 0;
-            color: inherit;
-            background: transparent;
-            font-size: 8px;
-            font-weight: 200;
-            letter-spacing: 0;
-        }
-
-        .venus-cart-panel {
-            position: absolute;
-            right: -16px;
-            bottom: calc(100% + 10px);
-            z-index: 320;
-            width: 300px;
-            max-width: calc(100vw - 28px);
-            max-height: none;
-            overflow: visible;
-            padding: 14px 14px 0;
-            border: 2px solid #ff2a8d;
-            border-radius: 12px;
-            color: #ffdd70;
-            background: rgba(255, 221, 112, 0.06);
-            -webkit-backdrop-filter: blur(10px) saturate(125%);
-            backdrop-filter: blur(10px) saturate(125%);
-            font-family: 'MuseoModerno', sans-serif;
-            font-size: 12px;
-            font-weight: 600;
-            box-shadow: 0 12px 36px rgba(0, 0, 0, 0.55);
-            text-align: left;
-            font-size: 16px;
-            font-style: normal;
-            font-weight: 700;
-            -webkit-text-stroke: 1px #000;
-            text-stroke: 1px #000;
-            text-shadow: 5px 5px 0 #000;
-        }
-        .venus-cart-panel, .venus-cart-panel * {
-            color: #ff2a8d;
-            font-style: normal;
-            font-weight: 700;
-            -webkit-text-stroke: 1px #000;
-            text-stroke: 1px #000;
-            text-shadow: 5px 5px 0 #000;
-        }
-
-        .venus-cart-close {
-            position: absolute;
-            top: -12px;
-            right: -12px;
-            z-index: 2;
-            display: grid;
-            place-items: center;
-            width: 26px;
-            height: 26px;
-            margin: 0;
-            padding: 0;
-            border: 0;
-            color: #ff2a8d;
-            background: transparent;
-            font: 300 20px/1 'MuseoModerno', sans-serif;
-            cursor: pointer;
-        }
-
-        .venus-cart-close:focus-visible { outline: 1px solid #ff2a8d; outline-offset: 2px; }
-
-        .venus-cart-content {
-            max-height: 100%;
-            overflow-y: auto;
-            margin: 0 -14px;
-            padding: 0 14px 14px;
-        }
-
-                .venus-cart-heading {
-            display: flex;
-            align-items: baseline;
-            justify-content: space-between;
-            gap: 12px;
-            margin: 0 0 10px;
-            color: #ff2a8d;
-            font-weight: 700;
-        }
-        .venus-cart-total {
-            color: #ffdd70;
-            font-size: 11px;
-            letter-spacing: 0;
-            text-align: right;
-        }
-                .venus-cart-empty, .venus-cart-status {
-            margin: 0;
-            color: #ff2a8d;
-            font-size: 16px;
-            font-style: normal;
-            font-weight: 700;
-            line-height: 1.5;
-        }
-
-        .venus-cart-item {
-            display: block;
-            margin-inline: -14px;
-            padding: 5px 14px;
-            border-top: 2px solid #ff2a8d;
-        }
-
-                
-.venus-cart-item-title {
-            display: flex;
-            align-items: baseline;
-            justify-content: space-between;
-            gap: 8px;
-            margin: 0 0 5px;
-            color: #ff2a8d;
-            font-size: 16px;
-            font-family: 'MuseoModerno', sans-serif;
-            font-style: normal;
-            font-weight: 700;
-            line-height: 1.35;
-        }
-        .venus-cart-item-title > span:last-child { flex: none; text-align: right; }
-
-        .venus-cart-item-cupid { color: #ff2a8d; font-weight: 700; }
-
-        .venus-cart-icon {
-            display: block;
-            width: 22px;
-            height: 22px;
-            flex: none;
-        }
-
         #controls-container svg {
             width: 22px;
             height: 22px;
@@ -417,12 +225,6 @@
             border-color: #ffdd70;
         }
 
-        .roster-item.speaking-listing {
-            background-color: #ff7700;
-            color: #000000;
-            border-color: #ffb347;
-        }
-
         .roster-item.reacting-up {
             background-color: rgba(17, 185, 129, 0.45); 
             color: #a7f3d0;
@@ -443,141 +245,9 @@
             margin-right: 10px;
         }
 
-
         .roster-item.child .status-dot {
             background-color: #ff7700;
             box-shadow: 0 0 8px #ff7700;
-        }
-
-        .speech-bubble {
-            position: absolute;
-            background: var(--speech-bubble-background, #e8ddb4);
-            color: black;
-            font-family: 'MuseoModerno', sans-serif;
-            font-weight: 800;
-            font-size: 4.5rem;
-            padding: 32px 64px;
-            border-radius: 9999px;
-            border: 6px solid #000;
-            pointer-events: none;
-            opacity: 0;
-            transform: translate(-50%, -100%) scale(0.5) rotate(-8deg);
-            transition: opacity 0.2s ease, transform 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
-            z-index: 400;
-            white-space: nowrap;
-            text-align: center;
-        }
-        
-        .speech-bubble::after {
-            content: '';
-            position: absolute;
-            bottom: -65px;
-            left: 25%;
-            width: 4px;
-            height: 4px;
-            border-radius: 50%;
-            background: transparent;
-            z-index: -1;
-            box-shadow: 
-                0 0 0 1px var(--speech-bubble-background, #e8ddb4), 0 0 0 5px #000,
-                16px -24px 0 4px var(--speech-bubble-background, #e8ddb4), 16px -24px 0 8px #000,
-                38px -55px 0 8px var(--speech-bubble-background, #e8ddb4), 38px -55px 0 12px #000;
-        }
-        .speech-bubble.visible {
-            opacity: 1;
-            transform: translate(-50%, -100%) scale(1) rotate(-8deg);
-        }
-
-        .speech-bubble.dialogue-line {
-            max-width: min(38vw, 480px);
-            white-space: normal;
-            font-size: clamp(1.1rem, 2vw, 2rem);
-            line-height: 1.2;
-            padding: 16px 22px;
-            border-width: 3px;
-            border-radius: 28px;
-            font-weight: 500;
-            overflow-wrap: anywhere;
-        }
-
-        .speech-bubble.idia-player-bubble,
-        .speech-bubble.idia-player-bubble.visible {
-            top: 18%;
-            left: 50%;
-            width: max-content;
-            transform: translateX(-50%);
-        }
-
-        .speech-bubble.idia-player-bubble {
-            max-width: min(30vw, 360px);
-        }
-
-        .speech-bubble.idia-player-bubble::after {
-            /* Keep the largest dot attached as the smaller dots turn. */
-            transform-origin: 40px -53px;
-            transform: rotate(var(--idia-tail-angle, 0rad));
-        }
-
-        @media (prefers-reduced-motion: no-preference) {
-            .speech-bubble.idia-player-bubble::after { transition: transform 120ms linear; }
-        }
-
-        .price-star-callout {
-            position: fixed;
-            left: 50%;
-            top: 50%;
-            z-index: 600;
-            display: grid;
-            place-items: center;
-            width: min(340px, calc(100vw - 48px));
-            aspect-ratio: 300 / 200;
-            max-height: calc(100vh - 48px);
-            box-sizing: border-box;
-            overflow: visible;
-            transform: translate(-50%, -50%) rotate(var(--star-angle, -6deg));
-            pointer-events: none;
-            animation: price-star-pop 250ms cubic-bezier(0.175, 0.885, 0.32, 1.35) both;
-        }
-
-        .price-star-svg {
-            position: absolute;
-            inset: 0;
-            width: 100%;
-            height: 100%;
-            overflow: visible;
-            filter: drop-shadow(4px 6px 0 rgba(0, 0, 0, 0.6));
-        }
-
-        .price-star-label {
-            position: relative;
-            z-index: 1;
-            max-width: 82%;
-            color: #ffe500;
-            font-family: 'MuseoModerno', sans-serif;
-            font-size: clamp(2.5rem, 6vw, 5.5rem);
-            font-weight: 900;
-            font-style: italic;
-            line-height: 0.9;
-            letter-spacing: -0.035em;
-            text-align: center;
-            text-wrap: balance;
-            overflow-wrap: anywhere;
-            transform: scaleY(1.15) rotate(-2deg);
-            user-select: none;
-        }
-
-        .price-star-callout.leaving {
-            animation: price-star-out 260ms ease-in both;
-        }
-
-        @keyframes price-star-pop {
-            from { opacity: 0; transform: translate(-50%, -50%) scale(0.25) rotate(var(--star-angle, -6deg)); }
-            to { opacity: 1; transform: translate(-50%, -50%) scale(1) rotate(var(--star-angle, -6deg)); }
-        }
-
-        @keyframes price-star-out {
-            from { opacity: 1; transform: translate(-50%, -50%) scale(1) rotate(var(--star-angle, -6deg)); }
-            to { opacity: 0; transform: translate(-50%, -50%) scale(0.78) rotate(var(--star-angle, -6deg)); }
         }
 
 #info-modal {
@@ -622,67 +292,9 @@
 .episode-clip-definitions { position: absolute; z-index: -1; }
 
 @media (max-width: 700px) {
-  .speech-bubble { font-size: clamp(1.4rem, 5vw, 3rem); padding: 18px 25px; white-space: normal; max-width: 80vw; }
-  .speech-bubble.dialogue-line { max-width: 62vw; font-size: 1rem; padding: 10px 13px; }
-  .speech-bubble.idia-player-bubble { max-width: 52vw; }
-  .price-star-callout { width: clamp(145px, 42vw, 210px); max-width: min(calc(100vw - 40px), calc(94vh - 38px)); max-height: calc(100vh - 40px); padding: 1.5rem 1.2rem; }
-  .price-star-label { font-size: clamp(2.1rem, 8vw, 3rem); -webkit-text-stroke: 1.45px #000; }
   #controls-container { right: 4px; gap: 5px; }
   .scene-control-icons { gap: 6px; }
-  .venus-cart-trigger { font-size: 10px; font-weight: 200; padding: 5px 4px; }
 }
-
-@media (prefers-reduced-motion: reduce) {
-  .speech-bubble, #comic-text {
-    animation: none !important;
-    transition: none !important;
-  }
-}
-
-        .cart-kaching-overlay {
-            position: fixed;
-            inset: 0;
-            z-index: 1200;
-            display: block;
-            padding: 0;
-            overflow: hidden;
-            pointer-events: none;
-        }
-
-        .cart-kaching-text {
-            position: absolute;
-            max-width: min(90vw, 900px);
-            padding: 0 8px;
-            color: #11b981;
-            font-family: 'MuseoModerno', sans-serif;
-            font-size: clamp(1.7rem, 8vw, 8rem);
-            font-weight: 900;
-            font-style: italic;
-            line-height: 0.9;
-            letter-spacing: -0.055em;
-            white-space: nowrap;
-            text-align: center;
-            -webkit-text-stroke: 3px #000;
-            text-stroke: 3px #000;
-            text-shadow: 8px 8px 0 #ff2a8d;
-            animation: cart-kaching-pop 2.1s cubic-bezier(0.175, 0.885, 0.32, 1.275) both;
-        }
-
-        @keyframes cart-kaching-pop {
-            0% { opacity: 0; transform: scale(0.22) rotate(-13deg); }
-            16% { opacity: 1; transform: scale(1.12) rotate(3deg); }
-            27% { transform: scale(0.96) rotate(-2deg); }
-            38%, 74% { opacity: 1; transform: scale(1) rotate(0deg); }
-            100% { opacity: 0; transform: scale(1.22) rotate(5deg); }
-        }
-
-        @media (prefers-reduced-motion: reduce) {
-            .cart-kaching-text {
-                animation: none;
-                opacity: 1;
-                transform: none;
-            }
-        }
 
 /* Keep the immersive scene locked to the viewport instead of expanding the page. */
 html:has(.episode-one),
@@ -769,9 +381,7 @@ body:has(.episode-one) {
     transform: rotate(2deg) scale(1);
 }
 
-
 .episode-one, .intro-character-name {
-    --cupid-gallery-title-color: #ffdd70;
     --cupid-name-size: clamp(1.6rem, 3.2vw, 3.6rem);
 }
 
@@ -805,10 +415,7 @@ body:has(.episode-one) {
     transform: translate(-50%, -100%) scale(0.78) rotate(-3deg);
     transition: opacity 0.65s ease, transform 0.9s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
-.cupid-name-tag.gallery-selected {
-    color: var(--cupid-id-text-color, var(--cupid-gallery-title-color));
-}
-.cupid-name-tag:is(.visible, .gallery-selected) {
+.cupid-name-tag.visible {
     opacity: 1;
     transform: translate(-50%, -100%) scale(1) rotate(-3deg);
 }
@@ -818,7 +425,7 @@ body:has(.episode-one) {
     }
 }
 
-/* Cupid roster ID card: live recommendation and step counts. */
+/* Cupid roster ID card: step count. */
 #cupid-id-overlay {
     --cupid-id-accent: #fed959;
     --cupid-id-ink: var(--cupid-id-text-color, var(--cupid-id-accent));
@@ -871,7 +478,7 @@ body:has(.episode-one) {
 }
 #cupid-id-card:focus { outline: none; }
 #cupid-id-overlay.visible #cupid-id-card { transform: translateY(0) scale(1); }
-.cupid-id-eyebrow, .cupid-id-goal-label {
+.cupid-id-eyebrow {
     margin: 0;
     color: #11b981;
     font-size: 0.9rem;
@@ -952,50 +559,6 @@ body:has(.episode-one) {
     .cupid-id-stats dt { font-size: 1.05rem; }
 }
 
-/* Keep price lettering close to the full burst scale while fitting the star. */
-.price-star-callout.price-star-price .price-star-label {
-    width: 94%;
-    max-width: 94%;
-    font-size: clamp(3.25rem, 11vw, 7.4rem);
-    line-height: 0.82;
-}
-
-@media (max-width: 700px) {
-    .price-star-callout.price-star-price .price-star-label {
-        font-size: clamp(2.8rem, 14vw, 4.8rem);
-    }
-}
-
-
-/* Text thoughts use a square comic bubble with a trailing cloud. */
-.speech-bubble.thought-text-bubble {
-    border-radius: 9999px;
-    background: #e8ddb4;
-}
-
-.speech-bubble.thought-text-bubble::after {
-    bottom: -34px;
-    left: 24%;
-    width: 8px;
-    height: 8px;
-    border: 2px solid #000;
-    border-radius: 50%;
-    background: #e8ddb4;
-    box-shadow:
-        -10px 14px 0 -1px #e8ddb4, -10px 14px 0 1px #000,
-        -22px 27px 0 -3px #e8ddb4, -22px 27px 0 -1px #000;
-}
-
-
-
-body.episode-info-modal-open .speech-bubble,
-body.episode-info-modal-open .price-star-callout,
-body.episode-info-modal-open #comic-text {
-    visibility: hidden !important;
-    opacity: 0 !important;
-}
-
-
 
 /* Decorative compact disc overlay; the transform is composited outside the 3D canvas. */
 .venus-compact-disc {
@@ -1041,147 +604,6 @@ body.episode-info-modal-open #comic-text {
 }
 
 
-
-/* The longer distracted reaction needs a wider burst than short exclamations. */
-.price-star-callout[data-starburst-label="DISTRACTED"] {
-    width: min(460px, calc(100vw - 32px));
-    aspect-ratio: 2.3 / 1;
-}
-.price-star-callout[data-starburst-label="DISTRACTED"] .price-star-label {
-    color: #146eaa !important;
-}
-
-.price-star-callout.price-star-century {
-    width: min(var(--starburst-width, 460px), calc(100vw - 32px));
-    aspect-ratio: 2.1 / 1;
-}
-.price-star-callout.price-star-century .price-star-label {
-    max-width: 90%;
-    white-space: nowrap;
-    font-size: clamp(1.35rem, 5vw, 4rem);
-}
-.price-star-callout[data-starburst-label="DISTRACTED"] .price-star-label {
-    width: 92%;
-    max-width: 92%;
-    white-space: nowrap;
-    overflow-wrap: normal;
-    font-size: clamp(2rem, 6vw, 4.5rem);
-}
-
-@media (max-width: 700px) {
-    .price-star-callout[data-starburst-label="DISTRACTED"] {
-        width: min(330px, calc(100vw - 24px));
-    }
-}
-
-/* Give the excited reaction enough room for its full word. */
-.price-star-callout[data-starburst-label="EXCITED"] {
-    width: min(440px, calc(100vw - 32px));
-}
-.price-star-callout[data-starburst-label="EXCITED"] .price-star-label {
-    width: 94%;
-    max-width: 94%;
-    white-space: nowrap;
-    overflow-wrap: normal;
-    font-size: clamp(2rem, 6.2vw, 5rem);
-    line-height: 0.9;
-}
-
-@media (max-width: 700px) {
-    .price-star-callout[data-starburst-label="EXCITED"] {
-        width: min(300px, calc(100vw - 32px));
-    }
-    .price-star-callout[data-starburst-label="EXCITED"] .price-star-label {
-        font-size: clamp(1.8rem, 10vw, 3.2rem);
-    }
-}
-
-/* Cart laughter takes over the comic during the wave animation. */
-body.cart-laugh-takeover-active .speech-bubble,
-body.cart-laugh-takeover-active .price-star-callout,
-body.cart-laugh-takeover-active #comic-text {
-    animation-play-state: paused !important;
-    transition: none !important;
-}
-
-#cart-laugh-wave {
-    position: fixed;
-    inset: 0;
-    z-index: 3000;
-    width: 100vw;
-    height: 100vh;
-    display: flex;
-    align-items: center;
-    overflow: hidden;
-    pointer-events: none;
-    opacity: 0;
-    color: #ffdd70;
-    font-family: 'MuseoModerno', sans-serif;
-    font-size: clamp(6rem, 22vw, 24rem);
-    font-style: italic;
-    font-weight: 900;
-    line-height: 1;
-    letter-spacing: -0.055em;
-    -webkit-text-stroke: 2px #000;
-    text-shadow: 6px 6px 0 #ff2a8d;
-}
-
-#cart-laugh-wave { transition: opacity 1.2s ease-out; }
-
-#cart-laugh-wave.visible {
-    opacity: 1;
-}
-
-#cart-laugh-wave-lane {
-    position: absolute; left: 50%; top: 50%;
-    transform: translate(-50%, -50%) rotate(var(--laugh-wave-angle, 35deg));
-    transform-origin: center; overflow: visible;
-}
-
-#cart-laugh-wave-track {
-    display: flex;
-    flex: 0 0 auto;
-    align-items: center;
-    width: max-content;
-    height: 100%;
-    will-change: transform;
-    animation: cart-laugh-wave-traverse var(--laugh-wave-duration, 3.2s) linear infinite;
-}
-
-.cart-laugh-wave-copy {
-    display: flex;
-    flex: 0 0 auto;
-    align-items: center;
-    width: max-content;
-    white-space: nowrap;
-}
-
-#cart-laugh-wave .cart-laugh-wave-letter {
-    display: inline-block;
-    animation: cart-laugh-wave-letter 600ms ease-in-out infinite alternate;
-}
-
-body.cart-laugh-wave-paused #cart-laugh-wave-track,
-body.cart-laugh-wave-paused #cart-laugh-wave span {
-    animation-play-state: paused !important;
-}
-
-body.episode-info-modal-open #cart-laugh-wave {
-    visibility: hidden;
-}
-
-@keyframes cart-laugh-wave-traverse {
-    from { transform: translate3d(-50%, 0, 0); }
-    to { transform: translate3d(0, 0, 0); }
-}
-
-@keyframes cart-laugh-wave-letter {
-    from { transform: translateY(0.36em) rotate(-11deg); }
-    to { transform: translateY(-0.36em) rotate(11deg); }
-}
-
-
-
 /* Anchor the icon bar and adjacent roster near the bottom left. */
 #controls-container {
     --scene-controls-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
@@ -1217,12 +639,10 @@ body.episode-info-modal-open #cart-laugh-wave {
     border-bottom: 2px solid #ffdd70;
 }
 
-
 #roster-list .roster-item,
 #roster-list .roster-item:last-child {
     border: 1px solid #ffdd70;
 }
-
 
 /* The user-star icon toggles the roster beside the bar. */
 #roster-toggle-btn {
@@ -1251,8 +671,6 @@ body.episode-info-modal-open #cart-laugh-wave {
     pointer-events: auto;
     transform: translateY(0);
 }
-
-/* Keep every icon centered; the cart count must not shift the bag. */
 #controls-container {
     padding: 0;
     width: 36px;
@@ -1293,36 +711,12 @@ body.episode-info-modal-open #cart-laugh-wave {
     gap: 8px;
 }
 
-#roster-toggle-btn, #players-btn, #info-btn, #pause-play-btn, #mute-btn, #screenshot-mode-btn,
-#venus-cart, .venus-cart-trigger {
+#roster-toggle-btn, #players-btn, #info-btn, #pause-play-btn, #mute-btn, #screenshot-mode-btn {
     width: 36px;
     height: 36px;
     box-sizing: border-box;
     flex: none;
     justify-content: center;
-}
-
-.venus-cart-trigger {
-    position: relative;
-    padding: 4px;
-    gap: 0;
-}
-
-.venus-cart-count {
-    position: absolute;
-    left: calc(100% + 2px);
-    top: 50%;
-    transform: translateY(-50%);
-}
-
-.venus-cart-panel {
-    left: calc(100% + 12px);
-    right: auto;
-    bottom: 0;
-    width: min(300px, calc(100vw - 96px));
-    box-sizing: border-box;
-    height: calc(100dvh - var(--scene-controls-bottom) - 12px - env(safe-area-inset-top, 0px));
-    overflow: hidden;
 }
 
 #roster-list {
@@ -1331,27 +725,6 @@ body.episode-info-modal-open #cart-laugh-wave {
     max-width: calc(100vw - 96px);
     max-height: 212px;
     overflow-y: auto;
-}
-
-/* Price bursts grow to the measured label width, within the viewport. */
-.price-star-callout.price-star-price {
-    width: min(var(--starburst-width, 340px), calc(100vw - 48px));
-    padding: 0;
-    max-width: calc(100vw - 48px);
-}
-.price-star-callout.price-star-price .price-star-label {
-    width: auto;
-    max-width: none;
-    white-space: nowrap;
-    overflow-wrap: normal;
-}
-
-
-.price-star-callout.price-star-boom {
-    width: min(var(--starburst-width, 500px), calc(100vw - 48px)); aspect-ratio: 2.1 / 1;
-}
-.price-star-callout.price-star-boom .price-star-label {
-    max-width: 85%; white-space: nowrap;
 }
 
 /* Slide the roster upward on entry and downward on exit. */
@@ -1376,34 +749,12 @@ body.episode-info-modal-open #cart-laugh-wave {
         transition: none;
     }
 }
-
-
-.speech-bubble.cupid-symbol-reaction {
-    position: fixed; left: -1000px; top: -1000px; z-index: 400;
-    background: #e8ddb4; border: 3px solid #000; border-radius: 9999px;
-    padding: 12px 20px; max-width: none; opacity: 1;
-    transform: translate(-50%, -100%); color: #000; white-space: pre;
-    font-family: Georgia, 'Noto Sans Symbols 2', serif;
-    font-size: clamp(22px, 3vw, 30px); line-height: 1.6; pointer-events: none;
-    animation: cupid-symbol-appear .25s ease-out both;
-}
-.cupid-symbol-reaction > span { display: inline-block; }
-.cupid-symbol-reaction svg { vertical-align: -.08em; overflow: visible; }
-.cupid-symbol-reaction .symbol-cloud { width: 1.1em; height: .85em; }
-.cupid-symbol-reaction .symbol-droplet { width: .65em; height: .9em; }
-body.episode-info-modal-open .cupid-symbol-reaction,
-body.cart-laugh-takeover-active .cupid-symbol-reaction { display: none; }
 @keyframes cupid-symbol-appear { from { opacity: 0; } to { opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { .cupid-symbol-reaction { animation: none; } }
 
 /* Both navigation panels use the same responsive label size. */
 #roster-list .roster-item {
     font-size: clamp(1.1rem, 2vw, 1.5rem);
 }
-
-
-/* Match the wishlist row typography and left/right layout. */
-.venus-cart-item-title { font-size: 16px; }
 
 /* Give the Cupid ID navigation the same continuous rows as the scene list. */
 #roster-list {
@@ -1440,9 +791,6 @@ body.cart-laugh-takeover-active .cupid-symbol-reaction { display: none; }
 #roster-list .roster-item:hover,
 #roster-list .roster-item:focus-visible { background: rgba(255, 42, 141, 0.15); }
 
-
-
-
 .cupid-id-stats div {
     display: grid;
     grid-template-columns: max-content minmax(0, 1fr);
@@ -1463,28 +811,6 @@ body.cart-laugh-takeover-active .cupid-symbol-reaction { display: none; }
 .cupid-id-stats dt { white-space: nowrap; }
 .cupid-id-stats dd { text-align: right; overflow-wrap: anywhere; }
 
-/* Leave room for each wishlist item's saved date and time. */
-.venus-cart-panel { width: min(480px, calc(100vw - 96px)); }
-.venus-cart-item-title {
-    display: grid;
-    grid-template-columns: max-content max-content minmax(0, 1fr);
-    gap: 12px;
-}
-.venus-cart-item-title .venus-cart-item-added {
-    display: flex;
-    flex-direction: column;
-    text-align: right;
-    font-size: 12px;
-    line-height: 1.5;
-    -webkit-text-stroke: 0;
-    text-stroke: 0;
-    text-shadow: 1px 1px 0 #000;
-}
-.venus-cart-item-added span { -webkit-text-stroke: 0; text-stroke: 0; }
-@media (max-width: 480px) {
-    .venus-cart-item-title { gap: 8px; }
-    .venus-cart-item-title .venus-cart-item-added { font-size: 11px; }
-}
 #roster-list .roster-item,
 #roster-list .roster-item:last-child {
     display: flex;
@@ -1501,17 +827,6 @@ body.cart-laugh-takeover-active .cupid-symbol-reaction { display: none; }
 #roster-list .roster-item[data-visible='false'] { color: rgba(255, 42, 141, 0.4); }
 #roster-list #idia-roster-item:disabled { background: transparent; cursor: default; }
 #roster-list .roster-item:disabled { cursor: default; }
-
-
-.venus-cart-item-title { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.venus-cart-item-title > span:nth-child(2) { text-align: center; }
-.venus-cart-item-title .venus-cart-item-added { text-align: right; }
-@media (max-width: 480px) {
-    .venus-cart-item-title { font-size: 13px; gap: 6px; }
-}
-
-
-
 
 #episode-hud {
     --episode-hud-width: min(21rem, calc(100vw - 24px - env(safe-area-inset-right, 0px)));
@@ -1559,19 +874,7 @@ body.cart-laugh-takeover-active .cupid-symbol-reaction { display: none; }
     text-align: right;
 }
 
-body:has(#cupid-id-overlay.visible) :is(
-    .speech-bubble, .dialogue-starburst, .starburst-overlay, .price-star-callout, #comic-text
-),
-body:has(#cupid-performance-notice:not([hidden])) :is(
-    .speech-bubble, .dialogue-starburst, .starburst-overlay, .price-star-callout, #comic-text,
-    .cart-kaching-overlay, #cart-laugh-wave
-),
-body:has(#cupid-id-overlay.visible) :is(#idia-instruction-slides, #idia-map-tips),
-body:has(.cupid-gallery-focused) :is(
-    .cupid-name-tag:not(.gallery-selected), #scene-status-notice, #idia-player-status,
-    .cart-kaching-overlay, #cart-laugh-wave,
-    [aria-label="Viewing recommendation"]
-) {
+body:has(#cupid-id-overlay.visible) :is(#idia-instruction-slides, #idia-map-tips) {
     visibility: hidden !important;
     pointer-events: none !important;
 }
@@ -1579,9 +882,7 @@ body:has(.cupid-gallery-focused) :is(
 /* Screenshot mode only hides presentation; the episode keeps running. */
 body[data-episode-screenshot="true"] :is(
   #controls-container, #scene-status-notice, #idia-player-status, #roster-list, #cupid-id-overlay,
-  #info-modal, .speech-bubble, .cupid-name-tag, #episode-hud,
-  .dialogue-starburst, .starburst-overlay, .price-star-callout, #comic-text, .cart-kaching-overlay,
-  #cart-laugh-wave, [aria-label="Viewing recommendation"]
+  #info-modal, .cupid-name-tag, #episode-hud, [aria-label="Viewing recommendation"]
 ) {
   visibility: hidden !important;
   pointer-events: none !important;
@@ -1633,7 +934,7 @@ body[data-episode-screenshot="true"] :is(
     z-index: 0;
 }
 .episode-entry-scene:focus { outline: none; }
-.episode-entry-scene[aria-hidden="true"] :is(.speech-bubble, .cupid-name-tag, #scene-status-notice, #idia-player-status) { display: none; }
+.episode-entry-scene[aria-hidden="true"] :is(.cupid-name-tag, #scene-status-notice, #idia-player-status) { display: none; }
 
 .episode-entry {
     position: fixed;
@@ -1747,118 +1048,6 @@ body[data-episode-screenshot="true"] :is(
     outline: 2px solid currentColor;
     outline-offset: 4px;
 }
-.venus-cart-item > summary {
-    cursor: pointer;
-    list-style: none;
-    margin: 0;
-    padding: 4px 0;
-}
-.venus-cart-item > summary::-webkit-details-marker { display: none; }
-.venus-cart-item > summary:focus-visible {
-    outline: 2px solid #fed959;
-    outline-offset: 2px;
-}
-.venus-cart-item-summary-end {
-    display: flex;
-    justify-content: flex-end;
-    align-items: center;
-    gap: 6px;
-}
-.venus-cart-item-chevron {
-    width: 6px;
-    height: 6px;
-    flex: none;
-    border-right: 1px solid currentColor;
-    border-bottom: 1px solid currentColor;
-    transform: rotate(45deg);
-}
-.venus-cart-item[open] .venus-cart-item-chevron { transform: rotate(225deg); }
-@media (prefers-reduced-motion: no-preference) {
-    .venus-cart-item-chevron { transition: transform 240ms ease; }
-    .venus-cart-item[open] .venus-cart-item-details {
-        animation: venus-cart-details-reveal 260ms ease-out both;
-    }
-    @keyframes venus-cart-details-reveal {
-        from { opacity: 0; translate: 0 -4px; }
-        to { opacity: 1; translate: 0 0; }
-    }
-    @supports (interpolate-size: allow-keywords) and selector(details::details-content) {
-        .venus-cart-item::details-content {
-            interpolate-size: allow-keywords;
-            block-size: 0;
-            overflow: clip;
-            transition: block-size 260ms ease, content-visibility 260ms allow-discrete;
-        }
-        .venus-cart-item[open]::details-content { block-size: auto; }
-    }
-}
-
-.venus-cart-heading,
-.venus-cart-item-details {
-    font-size: clamp(1.125rem, 4vw, 1.5rem);
-}
-.venus-cart-item-rating {
-    font-size: clamp(0.625rem, 3vw, 1rem);
-    white-space: nowrap;
-}
-.venus-cart-item-details {
-    display: flex;
-    align-items: flex-start;
-    gap: 10px;
-    margin: 12px 0 8px;
-    line-height: 1.25;
-    overflow-wrap: anywhere;
-}
-.venus-cart-item-description {
-    min-width: 0;
-    display: grid;
-    gap: 4px;
-}
-.bronze-listing-thumbnail {
-    aspect-ratio: 1;
-    object-fit: cover;
-    border-radius: 8px;
-    filter: grayscale(1) sepia(1) hue-rotate(280deg) saturate(2.6);
-}
-
-
-.venus-cart-item-details .bronze-listing-thumbnail {
-    flex: none;
-    width: clamp(4rem, 30%, 7.75rem);
-}
-.cupid-id-stats .cupid-id-gallery-row {
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 6px 12px;
-}
-.cupid-id-gallery-row dt { white-space: normal; }
-.cupid-id-photos {
-    grid-row: 2;
-    width: min(100%, 78rem);
-    color: var(--cupid-gallery-title-color);
-    text-align: center;
-}
-.cupid-id-photos-heading {
-    display: flex;
-    align-items: baseline;
-    justify-content: center;
-    gap: clamp(1.25rem, 2.5vw, 2.25rem);
-}
-#cupid-gallery-info {
-    width: 1.75rem;
-    height: 1.75rem;
-    flex-shrink: 0;
-    border: 1px solid currentColor;
-    border-radius: 50%;
-    background: var(--cupid-gallery-shadow-color, #ffb6c1);
-    color: inherit;
-    font: 900 1rem/1 'MuseoModerno', sans-serif;
-    -webkit-text-stroke: 0.35px currentColor;
-    cursor: pointer;
-}
-#cupid-gallery-info:focus-visible {
-    outline: 1px solid currentColor;
-    outline-offset: 3px;
-}
 @media (prefers-reduced-motion: no-preference) {
     .cupid-roster-portrait #cupid-id-card,
     .cupid-roster-portrait #cupid-id-portrait {
@@ -1869,125 +1058,6 @@ body[data-episode-screenshot="true"] :is(
     from { opacity: 0; }
     to { opacity: 1; }
 }
-.cupid-id-photos-title {
-    margin: 0 0 0.25rem;
-    font: 700 var(--cupid-name-size)/1.15 'MuseoModerno', sans-serif;
-    text-shadow: var(--cupid-gallery-title-shadow);
-}
-#cupid-id-gallery {
-    --cupid-cube-size: clamp(3.5rem, min(16vw, 23dvh), 11.5rem);
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: clamp(6px, 1.2vw, 16px);
-    width: 100%;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-}
-#cupid-id-gallery:not(:empty) { margin-top: 12px; }
-#cupid-id-gallery li {
-    display: grid;
-    grid-template-rows: calc(var(--cupid-cube-size) * 1.6);
-    place-items: center;
-    align-content: start;
-    min-width: 0;
-    padding-bottom: 1.5rem;
-}
-.cupid-gallery-trigger {
-    display: block;
-    padding: 0;
-    border: 0;
-    background: transparent;
-    color: inherit;
-    cursor: pointer;
-    perspective: 44rem;
-}
-.cupid-gallery-trigger:focus-visible {
-    outline: 1px solid currentColor;
-    outline-offset: 4px;
-}
-.cupid-gallery-cube {
-    display: block;
-    position: relative;
-    width: var(--cupid-cube-size);
-    height: var(--cupid-cube-size);
-}
-.cupid-gallery-caption {
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    visibility: hidden;
-}
-.cupid-gallery-caption[aria-hidden="false"] {
-    visibility: visible;
-}
-.cupid-gallery-caption-face {
-    position: absolute;
-    inset: calc(100% + 0.3rem) 0 auto;
-}
-.cupid-gallery-caption-face[aria-hidden="true"] { display: none; }
-.cupid-gallery-caption-face > span {
-    display: block;
-    overflow-wrap: anywhere;
-    font: 400 clamp(0.625rem, 0.9vw, 0.75rem)/1.25 'MuseoModerno', sans-serif;
-}
-@media (prefers-reduced-motion: no-preference) {
-    .cupid-gallery-caption {
-        transform-style: preserve-3d;
-        transition: visibility 0s 220ms;
-    }
-    .cupid-gallery-caption[aria-hidden="false"] { transition-delay: 0s; }
-    .cupid-gallery-caption-face {
-        display: block;
-        backface-visibility: hidden;
-        transform: var(--cupid-face-rotation, rotateY(0deg)) translateZ(calc(var(--cupid-cube-size) / 2));
-    }
-    .cupid-gallery-caption-face[aria-hidden="true"] { display: block; }
-    .cupid-gallery-caption-face:nth-child(2) { --cupid-face-rotation: rotateY(90deg); }
-    .cupid-gallery-caption-face:nth-child(3) { --cupid-face-rotation: rotateY(180deg); }
-    .cupid-gallery-caption-face:nth-child(4) { --cupid-face-rotation: rotateY(-90deg); }
-    .cupid-gallery-caption-face > span {
-        opacity: 0;
-        transform: translateY(-0.35rem);
-        transition: transform 220ms ease, opacity 180ms ease;
-    }
-    .cupid-gallery-caption[aria-hidden="false"] .cupid-gallery-caption-face > span {
-        opacity: 1;
-        transform: translateY(0);
-    }
-}
-#cupid-id-gallery img {
-    display: block;
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    opacity: 0.72;
-}
-#cupid-id-gallery img[aria-hidden="true"] { display: none; }
-@media (prefers-reduced-motion: no-preference) {
-    .cupid-gallery-cube { transform-style: preserve-3d; }
-    #cupid-id-overlay.visible .cupid-gallery-cube {
-        animation: cupid-gallery-turn 12s linear infinite;
-    }
-    #cupid-id-gallery .cupid-gallery-cube img {
-        position: absolute;
-        inset: 0;
-        display: block;
-        backface-visibility: hidden;
-        transform: var(--cupid-face-rotation, rotateY(0deg)) translateZ(calc(var(--cupid-cube-size) / 2));
-    }
-    .cupid-gallery-cube img:nth-child(2) { --cupid-face-rotation: rotateY(90deg); }
-    .cupid-gallery-cube img:nth-child(3) { --cupid-face-rotation: rotateY(180deg); }
-    .cupid-gallery-cube img:nth-child(4) { --cupid-face-rotation: rotateY(-90deg); }
-    .cupid-gallery-cube img:nth-child(5) { --cupid-face-rotation: rotateX(90deg); }
-    .cupid-gallery-cube img:nth-child(6) { --cupid-face-rotation: rotateX(-90deg); }
-    @keyframes cupid-gallery-turn {
-        0% { transform: rotateX(24deg) rotateY(0deg); }
-        50% { transform: rotateX(-24deg) rotateY(180deg); }
-        100% { transform: rotateX(24deg) rotateY(360deg); }
-    }
-}
-
 
 #idia-instruction-slides:not([hidden]),
 #idia-map-tips:not([hidden]) {
@@ -2120,10 +1190,6 @@ button.episode-map-dot:focus-visible {
     .episode-map-dot { transition: left 80ms linear, top 80ms linear; }
 }
 
-#cupid-id-gallery.idia-gallery .bronze-listing-thumbnail {
-    filter: grayscale(1);
-}
-
 .cupid-roster-portrait {
     --cupid-portrait-width: min(42vw, 60dvh, 30rem);
     --cupid-portrait-gap: clamp(0.75rem, 2vw, 2rem);
@@ -2185,7 +1251,7 @@ button.episode-map-dot:focus-visible {
     text-shadow: var(--cupid-id-row-shadow) !important;
 }
 #cupid-id-card #cupid-id-name {
-    text-shadow: var(--cupid-gallery-title-shadow) !important;
+    text-shadow: var(--cupid-id-title-shadow) !important;
 }
 .cupid-roster-portrait #cupid-id-headshot { display: none; }
 

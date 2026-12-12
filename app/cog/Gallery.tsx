@@ -32,7 +32,7 @@ function Photograph({ item, large = false }: { item: RecordItem; large?: boolean
 }
 
 export default function Gallery() {
-  const { matches, status, local, setFiles, reload } = useMatches();
+  const { matches, status, hasFiles, setFiles } = useMatches();
   const [choices, setChoices] = useState<Record<string, string>>({});
   const [paired, setPaired] = useState(false);
   function matchFor(id: string) {
@@ -82,7 +82,7 @@ export default function Gallery() {
         if (files.length) { setChoices({}); setFiles(files); setPaired(false); }
         e.target.value = '';
       }}/></label>
-      <button onClick={() => { setChoices({}); setPaired(false); reload(); }}>{local ? 'Back to eBay' : 'Refresh'}</button>
+      {hasFiles && <button onClick={() => { setChoices({}); setPaired(false); setFiles([]); }}>Clear photos</button>}
     </div>
     {(search || category || museum || paired) && <button className={s.reset} onClick={reset}>Clear filters ×</button>}
     {!results.length && <p>No records match this search.</p>}
@@ -100,13 +100,13 @@ export default function Gallery() {
         </button>
         <div className={s.slot}>
           {find ? <>
-            <a className={s.photo} href={find.itemWebUrl?.startsWith('https://') ? find.itemWebUrl : find.src} target="_blank" rel="noreferrer">
+            <a className={s.photo} href={find.src} target="_blank" rel="noreferrer">
               <img src={find.src} alt={find.title} />
             </a>
-            <small>{local ? 'Local' : 'eBay'} · {find.score.toFixed(2)} / 1</small>
+            <small>Local · {find.score.toFixed(2)} / 1</small>
             <p>{find.title}</p>
           </> : <div className={s.placeholder}>
-            <span aria-hidden="true">◇</span>{local ? 'Local photo' : 'eBay match'}
+            <span aria-hidden="true">◇</span>Photo match
           </div>}
           {!!candidates.length && <select aria-label={'Match for ' + item.title} value={choices[item.id] ?? 'auto'}
             onChange={e => {
@@ -123,7 +123,7 @@ export default function Gallery() {
       </div>;
       })}
     </section>
-    <footer>Idia compares edges, shape and color for up to 48 photos. Each discovery can suggest its closest museum object at a similarity score of {threshold} or higher. Visual resemblance does not establish identity or authenticity. British Museum photographs © The Trustees of the British Museum. The museums listed are catalog sources. Current ownership and custody have not been verified. This selection includes objects beyond those taken in 1897. Categories and tags are editorial.</footer>
+    <footer>Idia compares edges, shape and color for up to 48 photos. Each local photo can suggest its closest museum object at a similarity score of {threshold} or higher. Visual resemblance does not establish identity or authenticity. British Museum photographs © The Trustees of the British Museum. The museums listed are catalog sources. Current ownership and custody have not been verified. This selection includes objects beyond those taken in 1897. Categories and tags are editorial.</footer>
     <dialog ref={dialog} aria-labelledby="object-title" onKeyDown={e => {
       if (e.key === 'ArrowLeft') move(-1);
       if (e.key === 'ArrowRight') move(1);

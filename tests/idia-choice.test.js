@@ -62,7 +62,7 @@ test('Idia progress updates the percentage loader', () => {
 });
 
 test('Cupids walk at floor level and join navigation only on arrival', () => {
-  const source = runtime.slice(runtime.indexOf('class AutonomousGuard'), runtime.indexOf('function isAffirmativeCartLine'));
+  const source = runtime.slice(runtime.indexOf('class AutonomousGuard'), runtime.indexOf('function updateCupidIdCard'));
   let registered = false;
   const Guard = vm.runInNewContext(source + '\nAutonomousGuard', {
     WALK_SPEED: 2.4, registerGuardWithNavigation() { registered = true; },
@@ -109,7 +109,7 @@ test('walking instructions wait two seconds after the last Cupid label fades', (
   let now = 0;
   const timers = [];
   const shown = [];
-  const sequence = runtime.slice(runtime.indexOf('function beginCupidNameSequence()'), runtime.indexOf('const comicTextElement'));
+  const sequence = runtime.slice(runtime.indexOf('function beginCupidNameSequence()'), runtime.indexOf('function createSurrealHaloTexture'));
   vm.runInNewContext(sequence + 'beginCupidNameSequence()', {
     CUPID_HEADSHOTS: [], cupidNameSequenceActive: false, applyDimensionalShadow() {},
     guards: [1, 2, 3].map(() => ({ nameTag: { classList: { add() {}, remove() {} } } })),

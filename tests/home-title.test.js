@@ -22,7 +22,8 @@ test('home renders Episode One with its stylesheet, title and two playable portr
   });
   const episode = load('app/one/page.tsx', { './EpisodeEntry': entry, './EpisodeExperience': { default: () => null } });
   const home = load('app/page.tsx', { './one/page': episode, './one/episode-one.css': {} });
-  assert.equal(home.metadata.title, 'BBL');
+  assert.equal(home.metadata.title, undefined);
+  assert.equal(load('app/layout.tsx', { './globals.css': {} }).metadata.title, 'BBL: Benin Bronze Loot');
   assert.equal(home.default, episode.default);
   const html = renderToStaticMarkup(React.createElement(home.default));
   assert.match(html, /episode-entry-scene/);
@@ -36,7 +37,7 @@ test('home renders Episode One with its stylesheet, title and two playable portr
 test('no downloadable audio clips remain in the public assets or episode runtime', () => {
   const clips = /\.(mp3|wav|m4a|flac|ogg|aac|opus)\b/i;
   assert.deepEqual(fs.readdirSync('public', { recursive: true }).filter(file => clips.test(file)), []);
-  for (const path of ['public/episode-one.js', 'app/one/EpisodeExperience.tsx', 'components/venus-scene/CartKaching.tsx']) {
+  for (const path of ['public/episode-one.js', 'app/one/EpisodeExperience.tsx']) {
     assert.doesNotMatch(fs.readFileSync(path, 'utf8'), clips);
   }
 });
