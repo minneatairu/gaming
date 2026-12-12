@@ -21,7 +21,7 @@ export default function EpisodeExperience() {
         <p>Esc to stop.</p>
       </div>
       <div id="idia-map-tips" aria-hidden="true" hidden>
-        <p>You are the green arrow on the map</p>
+        <p>You are the blue arrow on the map</p>
         <p>Use it to find your way around</p>
       </div>
       <p id="idia-player-status" role="status" />

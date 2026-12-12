@@ -52,89 +52,6 @@
             z-index: 5;
         }
 
-        #ticker-hud {
-            position: fixed;
-            top: 20px;
-            left: 50%;
-            transform: translateX(-50%);
-            z-index: 300;
-            width: 90%;
-            max-width: 800px;
-            opacity: 0;
-            pointer-events: none;
-            transition: opacity 1s ease-in-out;
-            background: rgba(0, 0, 0, 0.65);
-            backdrop-filter: blur(8px);
-            -webkit-backdrop-filter: blur(8px);
-            border: 1px solid rgba(255, 255, 255, 0.15);
-            border-radius: 99px;
-            overflow: hidden;
-            padding: 6px 12px;
-            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.6);
-        }
-
-        #ticker-hud.visible {
-            opacity: 1;
-            pointer-events: auto;
-        }
-
-        .ticker-viewport {
-            overflow: hidden;
-            width: 100%;
-            mask-image: linear-gradient(to right, transparent, black 10%, black 90%, transparent);
-            -webkit-mask-image: linear-gradient(to right, transparent, black 10%, black 90%, transparent);
-        }
-
-        .ticker-track {
-            display: flex;
-            gap: 16px;
-            width: max-content;
-            animation: ticker-scroll 28s linear infinite;
-        }
-
-        @keyframes ticker-scroll {
-            0% { transform: translateX(0); }
-            100% { transform: translateX(-50%); }
-        }
-
-        .ticker-card {
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            padding: 2px 8px;
-            background: transparent;
-            border: none;
-            border-radius: 8px;
-            white-space: nowrap;
-        }
-
-        .ticker-brand {
-            font-size: 0.75rem;
-            font-weight: 200;
-            letter-spacing: 1px;
-            text-transform: uppercase;
-            color: #80d8ff;
-            font-family: 'MuseoModerno', sans-serif;
-        }
-
-        .ticker-change {
-            font-size: 0.7rem;
-            font-weight: 200;
-            font-family: 'MuseoModerno', sans-serif;
-            padding: 2px 6px;
-            border-radius: 4px;
-        }
-
-        .ticker-change.up {
-            background: transparent;
-            color: #11b981;
-        }
-
-        .ticker-change.down {
-            background: transparent;
-            color: #ff2a8d;
-        }
-
         #comic-text {
             position: fixed;
             bottom: 15%;
@@ -323,27 +240,6 @@
     </style>
 </head>
 <body>
-    <div id="ticker-hud">
-        <div class="ticker-viewport">
-            <div class="ticker-track">
-                <div class="ticker-card" title="Original: LVMH"><span class="ticker-brand">VN01</span><span class="ticker-change up change-LVMUY">+2.84%&nbsp;&nbsp;▲</span></div>
-                <div class="ticker-card" title="Original: Gucci"><span class="ticker-brand">VN02</span><span class="ticker-change down change-PPRUY">-1.15%&nbsp;&nbsp;▼</span></div>
-                <div class="ticker-card" title="Original: Hermès"><span class="ticker-brand">VN03</span><span class="ticker-change up change-HESAY">+1.42%&nbsp;&nbsp;▲</span></div>
-                <div class="ticker-card" title="Original: Prada"><span class="ticker-brand">VN04</span><span class="ticker-change up change-PRDSY">+0.88%&nbsp;&nbsp;▲</span></div>
-
-                <div class="ticker-card" title="Original: LVMH"><span class="ticker-brand">VN01</span><span class="ticker-change up change-LVMUY">+2.84%&nbsp;&nbsp;▲</span></div>
-                <div class="ticker-card" title="Original: Gucci"><span class="ticker-brand">VN02</span><span class="ticker-change down change-PPRUY">-1.15%&nbsp;&nbsp;▼</span></div>
-                <div class="ticker-card" title="Original: Hermès"><span class="ticker-brand">VN03</span><span class="ticker-change up change-HESAY">+1.42%&nbsp;&nbsp;▲</span></div>
-                <div class="ticker-card" title="Original: Prada"><span class="ticker-brand">VN04</span><span class="ticker-change up change-PRDSY">+0.88%&nbsp;&nbsp;▲</span></div>
-
-                <div class="ticker-card" title="Original: LVMH"><span class="ticker-brand">VN01</span><span class="ticker-change up change-LVMUY">+2.84%&nbsp;&nbsp;▲</span></div>
-                <div class="ticker-card" title="Original: Gucci"><span class="ticker-brand">VN02</span><span class="ticker-change down change-PPRUY">-1.15%&nbsp;&nbsp;▼</span></div>
-                <div class="ticker-card" title="Original: Hermès"><span class="ticker-brand">VN03</span><span class="ticker-change up change-HESAY">+1.42%&nbsp;&nbsp;▲</span></div>
-                <div class="ticker-card" title="Original: Prada"><span class="ticker-brand">VN04</span><span class="ticker-change up change-PRDSY">+0.88%&nbsp;&nbsp;▲</span></div>
-            </div>
-        </div>
-    </div>
-
     <div id="vignette"></div>
     <div id="loading">Loading Episode I...</div>
     <div id="comic-text">Grrrrrrrrr!</div>
@@ -355,9 +251,6 @@
             <h3>Technical Specifications & Behavioral Directives</h3>
             <p><strong>Overview:</strong> The Canine Unit for Proprietary Interest Defense (CUPID) is engineered to protect and reflect luxury capital assets.</p>
             <ul>
-                <li><strong>Market Synapse Link:</strong> Movement cadence and gait speed are directly coupled to real-time fluctuations of major luxury conglomerates.</li>
-                <li><strong>Volatility Response (Negative):</strong> Sharp declines trigger automated stress-relief venting protocols.</li>
-                <li><strong>Volatility Response (Positive):</strong> Significant market spikes trigger an immediate aesthetic override in the Mother Unit, rendering a proprietary monogram texture mesh overlay.</li>
                 <li><strong>Swarm Intelligence:</strong> Units utilize raycast collision avoidance while patrolling the deployment zone.</li>
             </ul>
         </div>
@@ -400,10 +293,10 @@
         import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 
         const LUXURY_BRANDS = [
-            { id: 0, code: 'VN01', originalName: 'LVMH', symbol: 'LVMUY', name: 'VN01', basePrice: 152.40, pct: 2.84, isMother: true },
-            { id: 1, code: 'VN02', originalName: 'Gucci', symbol: 'PPRUY', name: 'VN02', basePrice: 24.80, pct: -1.15, isMother: false },
-            { id: 2, code: 'VN03', originalName: 'Hermès', symbol: 'HESAY', name: 'VN03', basePrice: 238.10, pct: 1.42, isMother: false },
-            { id: 3, code: 'VN04', originalName: 'Prada', symbol: 'PRDSY', name: 'VN04', basePrice: 13.65, pct: 0.88, isMother: false }
+            { id: 0, code: 'VN01', originalName: 'LVMH', name: 'VN01', isMother: true },
+            { id: 1, code: 'VN02', originalName: 'Gucci', name: 'VN02', isMother: false },
+            { id: 2, code: 'VN03', originalName: 'Hermès', name: 'VN03', isMother: false },
+            { id: 3, code: 'VN04', originalName: 'Prada', name: 'VN04', isMother: false }
         ];
 
         const container = document.getElementById('canvas-container');
@@ -598,7 +491,6 @@
         const TURN_SPEED = 1.8;
         const ARRIVAL_DISTANCE = 1.2;
         const BOUND_LIMIT = 42; 
-        let tickerShown = false;
 
         const comicTextElement = document.getElementById('comic-text');
         let comicCooldown = 0;
@@ -1084,7 +976,7 @@
                     this.walkAction.timeScale = this.gaitCadence * (this.isMother ? 0.8 : 1.0);
                 }
 
-                this.updateBrandMarketStatus(brandInfo.pct);
+                this.prepareMaterials();
                 this.currentHaloScale = 0;
 
                 if (!this.isMother) {
@@ -1168,10 +1060,7 @@
                 }, 2000);
             }
 
-            updateBrandMarketStatus(pctChange) {
-                this.brandInfo.pct = pctChange;
-                this.walkSpeed = Math.max(this.baseWalkSpeed * 0.9, this.baseWalkSpeed * (1 + (pctChange * 0.05)));
-
+            prepareMaterials() {
                 this.model.traverse((node) => {
                     if (node.isMesh && node.material) {
                         const applyMatProps = (mat) => {
@@ -1386,47 +1275,6 @@
             }
         }
 
-        function startLiveStockPolling() {
-            setInterval(() => {
-                if (isPaused) return;
-
-                LUXURY_BRANDS.forEach((brand, idx) => {
-                    const deltaPct = (Math.random() - 0.48) * 0.35;
-                    brand.pct = parseFloat((brand.pct + deltaPct).toFixed(2));
-                    brand.basePrice = parseFloat((brand.basePrice * (1 + deltaPct * 0.005)).toFixed(2));
-
-                    const changeElems = document.querySelectorAll(`.change-${brand.symbol}`);
-
-                    changeElems.forEach((elem) => {
-                        const isUp = brand.pct >= 0;
-                        const arrow = isUp ? '▲' : '▼';
-                        elem.innerText = `${isUp ? '+' : ''}${brand.pct.toFixed(2)}%\u00A0\u00A0${arrow}`;
-                        elem.className = `ticker-change ${isUp ? 'up' : 'down'} change-${brand.symbol}`;
-                    });
-
-                    if (guards[idx]) {
-                        guards[idx].updateBrandMarketStatus(brand.pct);
-                        
-                        if (tickerShown) {
-                            let didReact = false;
-                            
-                            if (!guards[idx].isMother && Math.abs(deltaPct) > 0.08) {
-                                setTimeout(() => {
-                                    guards[idx].triggerFart(deltaPct > 0);
-                                }, Math.random() * 800);
-                                didReact = true;
-                            }
-
-                            if (guards[idx].isMother && deltaPct > 0.12) {
-                                guards[idx].triggerLVPattern(20);
-                                didReact = true;
-                            }
-                        }
-                    }
-                });
-            }, 3000);
-        }
-
         const loader = new GLTFLoader();
         const dracoLoader = new DRACOLoader();
         dracoLoader.setDecoderPath('https://unpkg.com/three@0.158.0/examples/jsm/libs/draco/');
@@ -1609,7 +1457,6 @@
                 guards.push(guard);
             }
 
-            startLiveStockPolling();
 
             loadingElement.style.opacity = '0';
             setTimeout(() => loadingElement.remove(), 500);
@@ -1666,13 +1513,6 @@
                     }
                 }
 
-                if (!tickerShown && guards.length === NUM_GUARDS && guards.every(g => g.state === 'walking')) {
-                    const tickerHud = document.getElementById('ticker-hud');
-                    if (tickerHud) {
-                        tickerHud.classList.add('visible');
-                    }
-                    tickerShown = true;
-                }
             }
             
             controls.update();

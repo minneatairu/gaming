@@ -1185,7 +1185,7 @@ button.episode-map-dot:focus-visible {
     z-index: 1;
 }
 .episode-map-dot.idia { color: #57adff; }
-.episode-map-dot.idia-player { color: #52f58b; }
+.episode-map-dot.idia-player { color: #409cff; }
 @media (prefers-reduced-motion: no-preference) {
     .episode-map-dot { transition: left 80ms linear, top 80ms linear; }
 }

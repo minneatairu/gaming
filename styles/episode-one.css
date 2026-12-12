@@ -189,115 +189,6 @@
             100% { transform: translate(0, 0) scale(1) skew(0deg); clip-path: inset(0 0 0 0); filter: sepia(1) hue-rotate(335deg) saturate(850%) contrast(1.9) drop-shadow(0 0 12px #ff7700); }
         }
 
-        #ticker-hud {
-            position: fixed;
-            top: 0;
-            left: 0;
-            width: 100%;
-            z-index: 200;
-            background: transparent;
-            backdrop-filter: none;
-            -webkit-backdrop-filter: none;
-            border: none;
-            border-radius: 0;
-            padding: 2px 0 4px 0;
-            overflow: hidden;
-            white-space: nowrap;
-            box-shadow: none;
-            opacity: 0;
-            pointer-events: none;
-            transition: opacity 0.4s ease, transform 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.275);
-            transform: translateY(-100%);
-            display: flex;
-            align-items: center;
-            gap: 16px;
-            font-family: 'MuseoModerno', sans-serif;
-            font-weight: 200;
-        }
-
-        #ticker-hud.visible {
-            opacity: 1;
-            pointer-events: auto;
-            transform: translateY(0);
-        }
-
-        .ticker-viewport {
-            overflow: hidden;
-            width: 100%;
-            display: flex;
-        }
-
-        .ticker-track {
-            display: inline-flex;
-            gap: 4px;
-            width: max-content;
-            animation: scroll-ticker 35s linear infinite;
-        }
-
-        .ticker-segment,
-        .desire-ticker-items {
-            display: inline-flex;
-            gap: 4px;
-        }
-
-        .ticker-desire-card .ticker-change {
-            max-width: 36rem;
-            overflow: hidden;
-            color: #11b981;
-            text-transform: uppercase;
-        }
-
-        #ticker-hud:hover .ticker-track,
-        .ticker-track:hover {
-            animation-play-state: paused;
-        }
-
-        @keyframes scroll-ticker {
-            0% { transform: translateX(0); }
-            100% { transform: translateX(-50%); }
-        }
-
-        .ticker-card {
-            display: inline-flex;
-            align-items: center;
-            gap: 4px;
-            padding: 2px 6px;
-            background: transparent;
-            border: none;
-            border-radius: 8px;
-            white-space: nowrap;
-        }
-
-        .ticker-brand {
-            font-size: 0.85rem;
-            font-weight: 200;
-            letter-spacing: 0.5px;
-            text-transform: uppercase;
-            color: #80d8ff;
-            font-family: 'MuseoModerno', sans-serif;
-        }
-
-        .ticker-change {
-            color: #eaeaea;
-            font-size: 0.85rem;
-            font-weight: 200;
-            font-family: 'MuseoModerno', sans-serif;
-            padding: 2px 6px;
-            border-radius: 4px;
-            border: none;
-        }
-
-        .ticker-observed { color: #80d8ff; font-size: 0.85rem; font-weight: 200; text-transform: uppercase; white-space: nowrap; }
-        #ticker-hud .ticker-brand,
-        #ticker-hud .ticker-change,
-        #ticker-hud .ticker-observed { font-size: 0.85rem; }
-
-        .ticker-change.change-BENIN { color: #80d8ff; }
-        .ticker-desire-card .ticker-change { color: #11b981; }
-
-        .ticker-change.up { color: #11b981; }
-        .ticker-change.down { color: #ff2a8d; }
-
         #controls-container {
             position: fixed;
             bottom: 10px;
@@ -565,7 +456,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  #ticker-hud, .ticker-track, #intro-video-container {
+  #intro-video-container {
     animation: none !important;
     transition: none !important;
   }

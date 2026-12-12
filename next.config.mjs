@@ -2,7 +2,6 @@
 const nextConfig = {
   images: {
     remotePatterns: [
-      ...["collectionapi.metmuseum.org", "www.clevelandart.org", "api.artsmia.org", "media.britishmuseum.org"].map(hostname => ({ protocol: "https", hostname })),
       {
         protocol: 'https',
         hostname: 'www.dropbox.com',
