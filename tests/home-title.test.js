@@ -18,6 +18,7 @@ function load(file, imports) {
 test('home renders Episode One with its stylesheet, title and two playable portraits', () => {
   const entry = load('app/one/EpisodeEntry.tsx', {
     '@/lib/title-theme': load('lib/title-theme.ts', {}),
+    '../../public/episode-one/character-shadow': load('public/episode-one/character-shadow.js', {}),
   });
   const episode = load('app/one/page.tsx', { './EpisodeEntry': entry, './EpisodeExperience': { default: () => null } });
   const home = load('app/page.tsx', { './one/page': episode, './one/episode-one.css': {} });
@@ -25,7 +26,8 @@ test('home renders Episode One with its stylesheet, title and two playable portr
   assert.equal(home.default, episode.default);
   const html = renderToStaticMarkup(React.createElement(home.default));
   assert.match(html, /episode-entry-scene/);
-  assert.equal(html.replace(/<[^>]+>/g, '').trim(), 'Idia (B)Idia (Q)');
+  assert.equal(html.match(/class="idia-suffix"/g).length, 2);
+  assert.equal(html.replace(/<[^>]+>/g, '').trim(), 'Idia(B)Idia(Q)');
   assert.equal(html.match(/class="episode-entry-portrait"/g).length, 2);
   assert.equal(html.match(/<button/g).length, 2);
   assert.doesNotMatch(html, /optimized/i);
@@ -54,6 +56,7 @@ test('Choosing Idia(Q) starts the scene and dismisses the portrait after the exi
   const Entry = load('app/one/EpisodeEntry.tsx', {
     react: hooks,
     '@/lib/title-theme': load('lib/title-theme.ts', {}),
+    '../../public/episode-one/character-shadow': load('public/episode-one/character-shadow.js', {}),
   }).default;
   function render() {
     cursor = 0;

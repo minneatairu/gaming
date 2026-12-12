@@ -1,3 +1,4 @@
+import { characterShadow } from '/episode-one/character-shadow.js';
 import { addCupidLighting, applySceneToneMapping, createCheckerboardMaterial, DESKTOP_GROUND_LEVEL } from '/episode-one/scene-look.js?v=cream-tiles';
 import { createIdiaShadowFollow } from '/episode-one/idia-shadow-follow.js?v=20261018';
 import { createActionNarration, desireLaughText } from '/episode-one/action-narration.js?v=single-view';
@@ -10,7 +11,7 @@ import { createDialogueSelector } from '/episode-one/dialogue-templates.js?v=bbl
 import { formatCartStarburstPrice } from '/episode-one/formatters.js?v=native-price-threshold-20261006';
 import { createStarburstController } from '/episode-one/starbursts.js?v=idia-first';
 import { createPlayerMenu } from '/episode-one/player-menu.js';
-import { createIdiaPlayer, PLAYER_HEIGHT, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js?v=idia-scene-light';
+import { createIdiaPlayer, PLAYER_HEIGHT, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js?v=idiaqgame';
 
         import * as THREE from 'https://unpkg.com/three@0.158.0/build/three.module.js';
         import { GLTFLoader } from 'https://unpkg.com/three@0.158.0/examples/jsm/loaders/GLTFLoader.js';
@@ -476,64 +477,8 @@ import { createIdiaPlayer, PLAYER_HEIGHT, PLAYER_WALK_LIMIT } from '/episode-one
             };
         }
 
-        const PORTAL_HEIGHT = 20;
+        let entranceState = 'idle';
 
-        function createSkyHoleTexture() {
-            const canvas = document.createElement('canvas');
-            canvas.width = 1024;
-            canvas.height = 1024;
-            const ctx = canvas.getContext('2d');
-
-            const cx = 512;
-            const cy = 512;
-            const rx = 490;
-            const ry = 300;
-
-            ctx.clearRect(0, 0, 1024, 1024);
-
-            ctx.save();
-            ctx.translate(cx, cy);
-            ctx.scale(1, ry / rx);
-
-            const grad = ctx.createRadialGradient(0, 0, 0, 0, 0, rx);
-            grad.addColorStop(0.00, '#ffffff');                   
-            grad.addColorStop(0.10, '#88e1ff');                   
-            grad.addColorStop(0.32, '#1a75ff');                   
-            grad.addColorStop(0.60, '#0c2299');                   
-            grad.addColorStop(0.85, '#050a48');                   
-            grad.addColorStop(0.95, 'rgba(2, 5, 45, 0.85)');      
-            grad.addColorStop(1.00, 'rgba(0, 0, 0, 0)');          
-
-            ctx.fillStyle = grad;
-            ctx.beginPath();
-            ctx.arc(0, 0, rx, 0, Math.PI * 2);
-            ctx.fill();
-
-            ctx.restore();
-
-            const texture = new THREE.CanvasTexture(canvas);
-            texture.colorSpace = THREE.SRGBColorSpace;
-            return texture;
-        }
-
-        const portalTexture = createSkyHoleTexture();
-        const portalGeo = new THREE.PlaneGeometry(105, 38);
-        const portalMat = new THREE.MeshBasicMaterial({
-            map: portalTexture,
-            transparent: true,
-            side: THREE.DoubleSide,
-            depthWrite: false
-        });
-        const skyPortal = new THREE.Mesh(portalGeo, portalMat);
-        skyPortal.position.set(0, PORTAL_HEIGHT, -2);
-        skyPortal.rotation.x = Math.PI / 2.6; 
-        skyPortal.scale.set(0, 0, 0);
-        rotatingWorld.add(skyPortal);
-
-        let portalState = 'closed';
-        let portalScale = 0;
-
-                // Configuration
         const fullOrangeCupidCount = chooseOrangeCupidCount();
         const cupidColor = chooseCupidColor();
         let numGuards = null;
@@ -580,15 +525,7 @@ import { createIdiaPlayer, PLAYER_HEIGHT, PLAYER_WALK_LIMIT } from '/episode-one
         let hudShown = false;
 
         function applyDimensionalShadow(element) {
-            const angle = Math.random() * Math.PI * 2;
-            const stepX = Math.cos(angle) * 1.35;
-            const stepY = Math.sin(angle) * 1.35;
-            const layers = Array.from({ length: 40 }, (_, index) => {
-                const depth = index + 1;
-                return `${(depth * stepX).toFixed(1)}px ${(depth * stepY).toFixed(1)}px 0 #ff2a8d`;
-            });
-            layers.push(`${(50 * stepX).toFixed(1)}px ${(50 * stepY).toFixed(1)}px 60px rgba(0, 0, 0, 0.8)`);
-            element.style.textShadow = layers.join(', ');
+            element.style.textShadow = characterShadow(Math.random() * Math.PI * 2);
         }
 
         function beginCupidNameSequence() {
@@ -636,95 +573,6 @@ import { createIdiaPlayer, PLAYER_HEIGHT, PLAYER_WALK_LIMIT } from '/episode-one
         const comicTextElement = document.getElementById('comic-text');
         let comicTextToken = 0;
 
-        const ripples = [];
-        // Thicker ring geometry with 35% radial width for high visual impact
-        const thickRingGeo = new THREE.RingGeometry(0.65, 1.0, 64);
-        thickRingGeo.rotateX(-Math.PI / 2);
-        
-        // Solid disc geometry for central impact energy flash
-        const discGeo = new THREE.CircleGeometry(1.0, 64);
-        discGeo.rotateX(-Math.PI / 2);
-
-        function createRipple(x, z, colorHex = 0xffffff) {
-            // 1. Central high-intensity energy flash disc
-            const flashMat = new THREE.MeshBasicMaterial({
-                color: colorHex,
-                transparent: true,
-                opacity: 0.95,
-                side: THREE.DoubleSide,
-                depthWrite: false,
-                blending: THREE.AdditiveBlending
-            });
-            const flashMesh = new THREE.Mesh(discGeo, flashMat);
-            flashMesh.position.set(x, GROUND_LEVEL + 0.05, z);
-            flashMesh.scale.set(0.1, 1, 0.1);
-            rotatingWorld.add(flashMesh);
-            
-            ripples.push({
-                mesh: flashMesh,
-                mat: flashMat,
-                scale: 0.1,
-                maxScale: 20,
-                speed: 40,
-                age: 0,
-                isFlash: true
-            });
-
-            // 2. Multiple radiating shockwave rings expanding across the floor
-            for (let i = 0; i < 5; i++) {
-                const ringMat = new THREE.MeshBasicMaterial({
-                    color: colorHex,
-                    transparent: true,
-                    opacity: 0.98,
-                    side: THREE.DoubleSide,
-                    depthWrite: false,
-                    blending: THREE.AdditiveBlending
-                });
-                
-                const ringMesh = new THREE.Mesh(thickRingGeo, ringMat);
-                ringMesh.position.set(x, GROUND_LEVEL + 0.06 + i * 0.01, z);
-                ringMesh.scale.set(0.1, 1, 0.1);
-                
-                rotatingWorld.add(ringMesh);
-                
-                ripples.push({
-                    mesh: ringMesh,
-                    mat: ringMat,
-                    scale: 0.1,
-                    maxScale: 26 + (i * 9),
-                    speed: 22 + (i * 7),
-                    delay: i * 0.07,
-                    age: -i * 0.07
-                });
-            }
-        }
-
-        function updateRipples(delta) {
-            for (let i = ripples.length - 1; i >= 0; i--) {
-                const r = ripples[i];
-                r.age += delta;
-                if (r.age < 0) continue; 
-                
-                r.scale += r.speed * delta;
-                r.mesh.scale.set(r.scale, 1, r.scale);
-                
-                const progress = r.scale / r.maxScale;
-                
-                if (r.isFlash) {
-                    r.mat.opacity = Math.max(0, 0.95 * (1 - progress));
-                } else {
-                    r.mat.opacity = Math.max(0, 0.98 * Math.pow(1 - progress, 1.2));
-                }
-                
-                if (progress >= 1 || r.mat.opacity <= 0) {
-                    rotatingWorld.remove(r.mesh);
-                    r.mat.dispose();
-                    ripples.splice(i, 1);
-                }
-            }
-        }
-
-        
         function createSurrealHaloTexture() {
             const canvas = document.createElement('canvas');
             canvas.width = 512; 
@@ -1233,11 +1081,6 @@ import { createIdiaPlayer, PLAYER_HEIGHT, PLAYER_WALK_LIMIT } from '/episode-one
                 comicTextElement.classList.remove('show');
                 comicTextElement.textContent = '';
             }
-            for (const ripple of ripples) {
-                rotatingWorld.remove(ripple.mesh);
-                ripple.mat?.dispose();
-            }
-            ripples.length = 0;
             if (masterGainNode) masterGainNode.gain.value = 0;
         }
 
@@ -1321,38 +1164,15 @@ import { createIdiaPlayer, PLAYER_HEIGHT, PLAYER_WALK_LIMIT } from '/episode-one
                 this.gaitCadence = 0.8 + Math.random() * 0.3; 
 
                 this.groundY = startPosition.y;
-                this.landingTarget = startPosition.clone();
-                
-                const entryAngle = Math.random() * Math.PI * 2;
-                const portalRadiusX = 14 + Math.random() * 12;
-                const portalRadiusZ = 5 + Math.random() * 4;
-
-                const spawnX = Math.sin(entryAngle) * portalRadiusX;
-                const spawnZ = -2 + Math.cos(entryAngle) * portalRadiusZ;
-
-                const portalTiltAngle = Math.PI / 2.6;
-                const planeY = PORTAL_HEIGHT + spawnZ * Math.sin(portalTiltAngle - Math.PI / 2);
-                
-                this.model.position.set(spawnX, planeY - 1.8, spawnZ);
-
-                const dropDir = new THREE.Vector3().subVectors(this.landingTarget, this.model.position);
-                if (dropDir.lengthSq() > 0.001) {
-                    this.model.rotation.y = Math.atan2(dropDir.x, dropDir.z);
-                } else {
-                    this.model.rotation.y = entryAngle;
-                }
-
-                this.state = 'waiting'; 
-                this.hasLanded = false; 
-                
-                this.dropDelay = 1.6 + (this.id * 1.8) + (Math.random() * 0.3);
-                this.waitTimer = 0;
-                
-                this.model.visible = false; 
-
-                this.vy = 0; 
-                this.gravity = -180; 
-                this.restitution = 0.35;
+                // Approach each patrol sector from its outer edge, facing inward.
+                this.entryTarget = startPosition.clone();
+                const angle = Math.atan2(startPosition.x, startPosition.z);
+                this.model.position.set(Math.sin(angle) * BOUND_LIMIT, this.groundY, Math.cos(angle) * BOUND_LIMIT);
+                this.model.rotation.y = angle + Math.PI;
+                this.entryDelay = (this.id - 1) * 0.45;
+                this.state = 'waiting';
+                this.hasLanded = false;
+                this.model.visible = false;
 
                 this.radius = 3.4;
                 this.navAgent = null;
@@ -1520,10 +1340,6 @@ import { createIdiaPlayer, PLAYER_HEIGHT, PLAYER_WALK_LIMIT } from '/episode-one
                 this.targetProgressDistance = Infinity;
             }
 
-            pickTargetAwayFromDropSite() {
-                this.pickNewTarget();
-            }
-
             update(delta, allGuards = [], idiaLeader = null, viewerIdle = false) {
                 const followingIdia = Boolean(idiaLeader);
                 if (!this.model) return;
@@ -1536,44 +1352,28 @@ import { createIdiaPlayer, PLAYER_HEIGHT, PLAYER_WALK_LIMIT } from '/episode-one
                 }
 
                 if (this.state === 'waiting') {
-                    this.waitTimer += delta;
-                    if (this.waitTimer >= this.dropDelay) {
-                        this.state = 'dropping';
-                        this.model.visible = true; 
-                    }
-                    return; 
+                    this.entryDelay -= delta;
+                    if (this.entryDelay > 0) return;
+                    this.state = 'entering';
+                    this.model.visible = true;
+                    this.walkAction?.setEffectiveTimeScale(1.8 * this.gaitCadence).play();
                 }
 
-                if (this.state === 'dropping') {
-                    this.vy += this.gravity * delta;
-                    this.model.position.y += this.vy * delta;
-
-                    this.model.position.x += (this.landingTarget.x - this.model.position.x) * 2.5 * delta;
-                    this.model.position.z += (this.landingTarget.z - this.model.position.z) * 2.5 * delta;
-
-                    if (this.model.position.y <= this.groundY) {
-                        if (!this.hasLanded) {
-                            this.hasLanded = true;
-                            createRipple(this.landingTarget.x, this.landingTarget.z, cupidColor);
-                        }
-
-                        this.model.position.y = this.groundY;
-                        this.model.position.x = this.landingTarget.x;
-                        this.model.position.z = this.landingTarget.z;
-                        this.vy *= -this.restitution;
-
-                        if (Math.abs(this.vy) < 6.0) {
-                            this.state = 'walking';
-                            this.model.position.y = this.groundY;
-                            registerGuardWithNavigation(this);
-                            this.pickTargetAwayFromDropSite();
-                            if (this.walkAction) {
-                                const clipDuration = this.walkAction.getClip().duration;
-                                this.walkAction.time = Math.random() * clipDuration;
-                                this.walkAction.play();
-                            }
-                        }
+                if (this.state === 'entering') {
+                    const step = Math.min(delta, 0.1);
+                    const remaining = this.model.position.distanceTo(this.entryTarget);
+                    const travel = WALK_SPEED * 1.8 * step;
+                    this.mixer?.update(step);
+                    if (remaining > travel) {
+                        this.model.position.lerp(this.entryTarget, travel / remaining);
+                        return;
                     }
+                    this.model.position.copy(this.entryTarget);
+                    this.walkAction?.setEffectiveTimeScale(this.gaitCadence);
+                    this.hasLanded = true;
+                    this.state = 'walking';
+                    registerGuardWithNavigation(this);
+                    this.pickNewTarget();
                     return;
                 }
 
@@ -1847,7 +1647,7 @@ import { createIdiaPlayer, PLAYER_HEIGHT, PLAYER_WALK_LIMIT } from '/episode-one
                 }
 
                 if (this.haloGroup) {
-                    const isActive = (this.state === 'dropping' || this.state === 'walking');
+                    const isActive = (this.state === 'entering' || this.state === 'walking');
                     const targetHaloScale = isActive ? 1.0 : 0.0;
                     
                     this.currentHaloScale += (targetHaloScale - this.currentHaloScale) * delta * 5.0;
@@ -1870,7 +1670,7 @@ import { createIdiaPlayer, PLAYER_HEIGHT, PLAYER_WALK_LIMIT } from '/episode-one
                     this.haloGroup.rotation.y += delta * 2.0; 
                 }
 
-                if (this.excitementJumpDuration > 0 && this.state !== 'dropping' && this.state !== 'waiting') {
+                if (this.excitementJumpDuration > 0 && this.state !== 'entering' && this.state !== 'waiting') {
                     this.excitementJumpElapsed += delta;
                     const jumpProgress = Math.min(1, this.excitementJumpElapsed / this.excitementJumpDuration);
                     this.excitementJumpOffset = Math.sin(Math.PI * jumpProgress) * this.excitementJumpHeight;
@@ -1882,7 +1682,7 @@ import { createIdiaPlayer, PLAYER_HEIGHT, PLAYER_WALK_LIMIT } from '/episode-one
                     }
                 }
                 if (followingIdia) this.excitementSpinDuration = 0;
-                if (this.excitementSpinDuration > 0 && this.state !== 'dropping' && this.state !== 'waiting') {
+                if (this.excitementSpinDuration > 0 && this.state !== 'entering' && this.state !== 'waiting') {
                     this.excitementSpinElapsed += delta;
                     const spinProgress = Math.min(1, this.excitementSpinElapsed / this.excitementSpinDuration);
                     this.model.rotation.y = this.excitementSpinStartRotation +
@@ -1894,7 +1694,7 @@ import { createIdiaPlayer, PLAYER_HEIGHT, PLAYER_WALK_LIMIT } from '/episode-one
                         this.excitementSpinTurns = 0;
                     }
                 }
-                if (this.model && this.state !== 'dropping' && this.state !== 'waiting') {
+                if (this.model && this.state !== 'entering' && this.state !== 'waiting') {
                     this.model.position.y = this.groundY + this.excitementJumpOffset;
                 }
 
@@ -2404,7 +2204,6 @@ import { createIdiaPlayer, PLAYER_HEIGHT, PLAYER_WALK_LIMIT } from '/episode-one
             if (!episodeTimecode || sceneEntry?.getAttribute('aria-hidden') === 'true') return;
             if (episodeStartedAt === null) {
                 episodeStartedAt = sceneTime;
-                episodeStats.hidden = false;
                 void startSelectedIdia();
             }
 
@@ -2886,12 +2685,12 @@ import { createIdiaPlayer, PLAYER_HEIGHT, PLAYER_WALK_LIMIT } from '/episode-one
             if (idiaRosterItem) setIdiaLabel(idiaRosterItem.querySelector('.roster-name'), idiaName());
             await idiaPlayer.start(choice);
             loadingElement.style.opacity = '0';
-            portalState = 'waiting-for-idia';
+            entranceState = 'waiting-for-idia';
         }
 
         function beginCupidEntrance() {
-            if (portalState !== 'waiting-for-idia' || idiaPlayer.entranceCameraActive) return;
-            portalState = 'opening';
+            if (entranceState !== 'waiting-for-idia' || idiaPlayer.entranceCameraActive) return;
+            entranceState = 'started';
             loadCupidModels();
         }
 
@@ -3646,24 +3445,9 @@ import { createIdiaPlayer, PLAYER_HEIGHT, PLAYER_WALK_LIMIT } from '/episode-one
             }
 
 
-            if (portalState === 'opening') {
-                portalScale = Math.min(1, portalScale + delta * 2.5);
-                skyPortal.scale.set(portalScale, portalScale, portalScale);
-                if (portalScale >= 1) {
-                    portalState = 'active';
-                }
-            } else if (portalState === 'closing') {
-                portalScale = Math.max(0, portalScale - delta * 1.5);
-                skyPortal.scale.set(portalScale, portalScale, portalScale);
-                if (portalScale <= 0) {
-                    portalState = 'closed';
-                }
-            }
-
             controls.enableRotate = !idiaPlayer.entranceCameraActive;
             controls.enableZoom = true;
 
-            updateRipples(delta);
             const idiaTrailLeader = updateIdiaCupidTrail();
             updateHQPerformance(delta);
             if (!idiaTrailLeader) {
@@ -3677,13 +3461,6 @@ import { createIdiaPlayer, PLAYER_HEIGHT, PLAYER_WALK_LIMIT } from '/episode-one
                 guard.update(delta, guards, guard === idiaEscortCupid ? idiaTrailLeader : null, viewerIdle);
             }
             updateCupidRoster();
-
-            if (portalState === 'active' && guards.length === numGuards) {
-                const allGuardsExitedPortal = guards.every(g => g.state !== 'waiting' && g.model.position.y < PORTAL_HEIGHT - 4.0);
-                if (allGuardsExitedPortal) {
-                    portalState = 'closing';
-                }
-            }
 
             const guardsReadyForHud = guards.length === numGuards && guards.every(g => g.state === 'walking');
             if (!hudShown && guardsReadyForHud) {
@@ -3706,6 +3483,7 @@ import { createIdiaPlayer, PLAYER_HEIGHT, PLAYER_WALK_LIMIT } from '/episode-one
 
             if (episodeStartedAt !== null && !cupidNamesHaveAppeared && !cupidNameSequenceActive &&
                 guards.length === numGuards && guards.every(guard => guard.hasLanded)) {
+                episodeStats.hidden = false;
                 closeCupidIdCard();
                 beginCupidNameSequence();
             }
@@ -3713,7 +3491,7 @@ import { createIdiaPlayer, PLAYER_HEIGHT, PLAYER_WALK_LIMIT } from '/episode-one
             const focusFinished = updateCameraFocus(delta);
             idiaPlayer.update(delta);
             beginCupidEntrance();
-            if (!idiaMapTipsShown && idiaPlayer.hasWalked && !idiaPlayer.presenting) {
+            if (!episodeStats.hidden && !idiaMapTipsShown && idiaPlayer.hasWalked && !idiaPlayer.presenting) {
                 idiaMapTipsShown = true;
                 idiaMapTips.hidden = false;
             }

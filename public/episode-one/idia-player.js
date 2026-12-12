@@ -1,7 +1,7 @@
 import { applyIdiaSilver, applyIdiaFit, hideIdiaQMuses } from '/episode-one/idia-fits.js?v=q-no-muses';
 import { applyBodysuitHead, createHeadMask } from '/episode-one/idia-bodysuit.js?v=playable-head-finish';
 
-const Q_MODEL_URL = 'https://pub-36e8ee32ae6c4abcbbbdc04c56be492c.r2.dev/idiabritishmuseum.glb';
+const Q_MODEL_URL = 'https://pub-36e8ee32ae6c4abcbbbdc04c56be492c.r2.dev/idiaqgame.glb';
 const MODEL_URL = 'https://pub-36e8ee32ae6c4abcbbbdc04c56be492c.r2.dev/idiahumanly.glb';
 
 export const PLAYER_HEIGHT = 11;

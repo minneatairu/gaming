@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { characterShadow } from '../../public/episode-one/character-shadow';
 import { createTitleTextShadow, getTitleTheme, TITLE_THEME_STORAGE_KEY } from '@/lib/title-theme';
 
 export default function EpisodeEntry({ children }: { children: ReactNode }) {
@@ -69,7 +70,9 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
                 <span className="episode-entry-portrait">
                   <img src={id === 'B' ? '/idiab.png' : '/idia-q.png'} alt="" />
                 </span>
-                <span>Idia ({id})</span>
+                <span className="intro-character-name" style={{ textShadow: characterShadow(Math.PI / 4) }}>
+                  Idia<sup className="idia-suffix">({id})</sup>
+                </span>
               </button>
             ))}
           </div>

@@ -15,7 +15,7 @@ for (const choice of ['B', 'Q']) {
       const starts = [], models = [];
       let finish;
       const ctx = vm.createContext({
-        portalState: 'closed', selectedIdia: null, sceneEntry: { dataset: { idia: choice } },
+        entranceState: 'idle', selectedIdia: null, sceneEntry: { dataset: { idia: choice } },
         episodeStartedAt: null, idiaRosterItem: null, idiaName: () => 'Idia(' + choice + ')',
         setIdiaLabel() {}, document: { getElementById() {} }, loadingElement: { style: {} },
         idiaPlayer: { entranceCameraActive: spin, start(variant) {
@@ -41,13 +41,13 @@ for (const choice of ['B', 'Q']) {
       if (spin) {
         ctx.beginCupidEntrance();
         ctx.beginCupidEntrance();
-        assert.equal(ctx.portalState, 'waiting-for-idia');
+        assert.equal(ctx.entranceState, 'waiting-for-idia');
         assert.deepEqual(models, []);
         ctx.idiaPlayer.entranceCameraActive = false;
       }
       ctx.beginCupidEntrance();
       ctx.beginCupidEntrance();
-      assert.equal(ctx.portalState, 'opening');
+      assert.equal(ctx.entranceState, 'started');
       assert.deepEqual(models, ['orange']);
     });
   }
@@ -59,4 +59,33 @@ test('Idia progress updates the percentage loader without accessing narration', 
   const finish = runtime.indexOf('        const idiaCupidTrail', end);
   vm.runInNewContext(runtime.slice(end, finish) + 'updateIdiaProgress();', { loadingElement, idiaPlayer });
   assert.equal(loadingElement.textContent, '42%');
+});
+
+test('Cupids walk at floor level and join navigation only on arrival', () => {
+  const source = runtime.slice(runtime.indexOf('class AutonomousGuard'), runtime.indexOf('function isAffirmativeCartLine'));
+  let registered = false;
+  const Guard = vm.runInNewContext(source + '\nAutonomousGuard', {
+    WALK_SPEED: 2.4, registerGuardWithNavigation() { registered = true; },
+  });
+  const position = {
+    x: 42, y: -2, z: 0,
+    distanceTo(target) { return Math.hypot(this.x - target.x, this.y - target.y, this.z - target.z); },
+    lerp(target, t) { for (const key of ['x', 'y', 'z']) this[key] += (target[key] - this[key]) * t; },
+    copy(target) { Object.assign(this, target); },
+  };
+  const guard = Object.assign(Object.create(Guard.prototype), {
+    model: { position, visible: false }, state: 'waiting', entryDelay: 0.45,
+    entryTarget: { x: 16, y: -2, z: 0 }, pickNewTarget() {},
+  });
+  guard.update(0.1);
+  assert.equal(guard.model.visible, false);
+  for (let i = 0; i < 100 && !registered; i++) {
+    const before = position.x;
+    guard.update(0.1);
+    assert.equal(position.y, -2);
+    assert.ok(before - position.x >= 0 && before - position.x < 0.44);
+    assert.equal(registered, position.x === 16);
+  }
+  assert.equal(guard.state, 'walking');
+  assert.equal(guard.hasLanded, true);
 });

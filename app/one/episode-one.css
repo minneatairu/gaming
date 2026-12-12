@@ -821,7 +821,7 @@ body:has(.episode-one) {
 }
 
 
-.episode-one {
+.episode-one, .intro-character-name {
     --cupid-gallery-title-color: #ffdd70;
     --cupid-name-size: clamp(1.6rem, 3.2vw, 3.6rem);
 }
@@ -832,6 +832,12 @@ body:has(.episode-one) {
     left: 50%;
     top: 50%;
     z-index: 1300;
+}
+.intro-character-name {
+    transform: rotate(-3deg);
+    isolation: isolate;
+}
+.cupid-name-tag, .intro-character-name {
     color: #fed959;
     font-family: 'MuseoModerno', sans-serif;
     font-size: var(--cupid-name-size);
@@ -843,6 +849,8 @@ body:has(.episode-one) {
     text-align: center;
     -webkit-text-stroke: 1.2px #000;
     text-stroke: 1.2px #000;
+}
+.cupid-name-tag {
     pointer-events: none;
     opacity: 0;
     transform: translate(-50%, -100%) scale(0.78) rotate(-3deg);
@@ -856,7 +864,7 @@ body:has(.episode-one) {
     transform: translate(-50%, -100%) scale(1) rotate(-3deg);
 }
 @media (max-width: 600px) {
-    .episode-one {
+    .episode-one, .intro-character-name {
         --cupid-name-size: clamp(1.2rem, 6vw, 2.2rem);
     }
 }
@@ -1704,7 +1712,7 @@ body.cart-laugh-takeover-active .cupid-symbol-reaction { display: none; }
 .episode-one :has(> .idia-suffix) {
     isolation: isolate;
 }
-.episode-one .idia-suffix {
+.episode-one .idia-suffix, .intro-character-name .idia-suffix {
     position: relative;
     top: auto;
     z-index: -1;
@@ -1844,9 +1852,9 @@ body[data-episode-screenshot="true"] :is(
 }
 .episode-entry-portrait img {
     position: absolute;
-    inset: 9%;
-    width: 82%;
-    height: 82%;
+    inset: 13%;
+    width: 74%;
+    height: 74%;
     object-fit: cover;
     object-position: center 25%;
     background: #160f0c;
