@@ -43,7 +43,6 @@ export default function EpisodeExperience() {
       <div id="idia-player-listing" className="speech-bubble dialogue-line idia-player-bubble" />
       <div id="idia-attention-response" className="speech-bubble dialogue-line idia-player-bubble" />
       <div id="idia-player-entrance-name" className="cupid-name-tag">Idia<sup className="idia-suffix">(B)</sup></div>
-      <div id="venus-walker-name" className="cupid-name-tag">Venus</div>
       <div id="episode-hud">
         <aside id="episode-stats" aria-label="Episode stats" hidden>
           <dl className="episode-stat-rows">
@@ -69,7 +68,7 @@ export default function EpisodeExperience() {
         </aside>
       </div>
    
-      <Script src="/episode-one.js?v=bbl-portraits" type="module" strategy="afterInteractive" />
+      <Script src="/episode-one.js?v=bbl-hq-cast" type="module" strategy="afterInteractive" />
     </main>
   );
 }

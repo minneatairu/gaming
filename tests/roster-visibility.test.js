@@ -21,14 +21,3 @@ test('roster retains missing members, tracks returns, and permits cards for offs
  assert.equal(rosterItems[0].dataset.presence, 'absent');
  assert.equal(rosterItems[1].dataset.presence, 'visible');
 });
-test('anxious hops stay small and refuse hidden or departing characters', () => {
- const start=source.indexOf('            triggerAnxiousHop()');
- const end=source.indexOf('            triggerExcitedSpin',start);
- const api=vm.runInNewContext('({'+source.slice(start,end)+'})');
- const guard={isMother:true,hasLanded:true,model:{visible:true},handoffMotion:false,state:'walking',excitementJumpDuration:0};
- api.triggerAnxiousHop.call(guard);
- assert.ok(guard.excitementJumpHeight>=1.3&&guard.excitementJumpHeight<=2.3);
- assert.ok(guard.excitementJumpDuration>=.5&&guard.excitementJumpDuration<=.65);
- guard.excitementJumpDuration=0;guard.model.visible=false;api.triggerAnxiousHop.call(guard);assert.equal(guard.excitementJumpDuration,0);
- guard.model.visible=true;guard.handoffMotion=true;api.triggerAnxiousHop.call(guard);assert.equal(guard.excitementJumpDuration,0);
-});

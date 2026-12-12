@@ -4,7 +4,7 @@ const vm = require('node:vm');
 const test = require('node:test');
 const source = fs.readFileSync('public/episode-one.js', 'utf8');
 const start = source.indexOf('            triggerExcitedJump(');
-const end = source.indexOf('            triggerAnxiousHop(', start);
+const end = source.indexOf('            triggerExcitedSpin(', start);
 
 test('distracted jumps retain their movement silently without an excited starburst', () => {
   let sounds = 0;

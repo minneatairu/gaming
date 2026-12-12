@@ -15,16 +15,19 @@ test('Idia(Q) always uses the leopard texture and dark metal head',()=>{
  assert.equal(mat.customProgramCacheKey(),'idia-dark-metal-head-v5');
 });
 
-test('muses use the leopard head finish and accessories stay silver',()=>{
- const {applyMuseFit,applyIdiaSilver}=vm.runInNewContext(read('idia-fits.js')+'\n({applyMuseFit,applyIdiaSilver})');
+test('accessories stay silver',()=>{
+ const {applyIdiaSilver}=vm.runInNewContext(read('idia-fits.js')+'\n({applyIdiaSilver})');
  const material={color:{set(value){this.value=value}},clearcoat:1};
- applyMuseFit(material);
- assert.equal(material.color.value,'#52311B');
- assert.equal(material.roughness,.35);
- assert.equal(material.metalness,1);
  const silverEnv={};
  applyIdiaSilver(material,silverEnv);
  assert.equal(material.color.value,'#d8dce2');
  assert.equal(material.envMap,silverEnv);
  assert.equal(material.roughness,.04);
+});
+
+test('Idia(Q) hides the three Muse groups and leaves other nodes visible', () => {
+ const hide = vm.runInNewContext(read('idia-fits.js') + '\nhideIdiaQMuses');
+ const nodes = ['MuseOne', 'musetwo', 'Muse_Three.001', 'musefour', 'shoes', 'body'].map(name => ({ name, visible: true }));
+ hide({ traverse: visit => nodes.forEach(visit) });
+ assert.deepEqual(nodes.map(node => node.visible), [false, false, false, true, true, true]);
 });

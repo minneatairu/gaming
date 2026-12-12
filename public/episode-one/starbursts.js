@@ -1,11 +1,3 @@
-export function anxietyStarburstLabel(random = Math.random) {
-  if (random() < .5) {
-    const count = 3 + Math.min(7, Math.floor(random() * 8));
-    return 'A' + 'a'.repeat(count - 1) + 'h!!!';
-  }
-  return '?!'.repeat(6).slice(0, 6 + Math.min(6, Math.floor(random() * 7)));
-}
-
 // Episode One visual reaction callouts. Dependencies are injected so scene timing and audio remain owned by the scene runtime.
 export function createStarburstController({ isInfoModalOpen, isLaughterTakeoverActive, sceneTimeout, playPriceStarburstSound, onShown = () => {}, isBlocked = () => false }) {
         function renderDialogueStarburst(label, duration, playSound = true, allowDuplicates = false, isPriceBurst = false, acrossScreen = false) {
@@ -19,7 +11,6 @@ export function createStarburstController({ isInfoModalOpen, isLaughterTakeoverA
             const callout = document.createElement('div');
             callout.dataset.starburstLabel = label;
             callout.className = isPriceBurst ? 'price-star-callout price-star-price' : 'price-star-callout';
-            if (/^(?:[?!]{6,12}|Aa{2,9}h!!!)$/.test(String(label))) callout.classList.add('price-star-anxious');
             if (/\bcentur(?:y|ies)\b/i.test(String(label))) {
                 const labelLength = [...String(label)].length;
                 const width = Math.min(560, Math.max(420, 300 + labelLength * 16));
@@ -41,15 +32,6 @@ export function createStarburstController({ isInfoModalOpen, isLaughterTakeoverA
 
             const polygon = document.createElementNS(svgNamespace, 'polygon');
             polygon.setAttribute('points', '150,8 165,32 188,10 196,38 225,18 224,48 255,32 246,62 282,54 262,82 295,92 268,112 292,132 258,144 278,168 238,166 248,192 212,180 208,206 180,186 168,208 148,182 128,205 118,178 88,195 92,168 58,176 72,148 35,148 58,124 20,112 52,94 12,80 52,66 22,46 62,46 48,18 82,32 82,2 115,28');
-            if (callout.classList.contains('price-star-anxious')) {
-                const points = polygon.getAttribute('points').split(' ').map((point, index) => {
-                    const [x, y] = point.split(',').map(Number);
-                    const scale = index % 2 === 0 ? 1.18 : .9;
-                    return [150 + (x - 150) * scale, 100 + (y - 100) * scale].join(',');
-                });
-                polygon.setAttribute('points', points.join(' '));
-                star.setAttribute('viewBox', '-25 -25 350 260');
-            }
             polygon.setAttribute('stroke-width', '3');
             polygon.setAttribute('stroke-linejoin', 'miter');
             star.appendChild(polygon);
@@ -76,7 +58,7 @@ export function createStarburstController({ isInfoModalOpen, isLaughterTakeoverA
 
             document.body.appendChild(callout);
             callout.style.visibility = 'hidden';
-            if (callout.classList.contains('price-star-anxious') || callout.classList.contains('price-star-boom')) {
+            if (callout.classList.contains('price-star-boom')) {
                 const textWidth = Math.max(labelElement.scrollWidth, labelElement.offsetWidth);
                 const availableWidth = Math.max(1, Math.min(window.innerWidth - 64, (window.innerHeight - 64) * 350 / 260));
                 const width = Math.min(availableWidth, Math.max(340, textWidth / .82 + 32));

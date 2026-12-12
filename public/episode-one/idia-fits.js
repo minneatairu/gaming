@@ -13,18 +13,11 @@ export function applyIdiaFit(THREE, mesh, material, leopardMap) {
   material.needsUpdate = true;
 }
 
-export function applyMuseFit(material) {
-  material.color?.set('#52311B');
-  material.map = null;
-  material.metalnessMap = null; material.roughnessMap = null;
-  material.normalMap = null; material.bumpMap = null;
-  material.emissiveMap = null; material.emissive?.set(0x000000);
-  material.metalness = 1;
-  material.roughness = .35;
-  material.envMap = null;
-  material.envMapIntensity = 0;
-  if ('clearcoat' in material) material.clearcoat = 0;
-  material.needsUpdate = true;
+export function hideIdiaQMuses(model) {
+  model.traverse(node => {
+    const name = node.name.replace(/[\s_.-]/g, '');
+    if (/^muse(one|two|three)\d*$/i.test(name)) node.visible = false;
+  });
 }
 
 export function applyIdiaSilver(material, silverEnvMap) {

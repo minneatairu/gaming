@@ -646,8 +646,6 @@
     z-index: 1500;
     display: none;
     place-items: center;
-    background: rgb(0 0 0 / 52%);
-    backdrop-filter: blur(6px);
 }
 #info-modal.visible { display: grid; }
 .statement-panel {
@@ -1723,19 +1721,6 @@ body.cart-laugh-takeover-active .cupid-symbol-reaction { display: none; }
 }
 
 
-.price-star-callout.price-star-anxious:not(.leaving) {
-    width: min(var(--starburst-width, 460px), calc(100vw - 48px));
-    animation: price-star-pop 250ms cubic-bezier(.175,.885,.32,1.35) both, anxious-star-shake 170ms 250ms linear infinite;
-}
-.price-star-anxious .price-star-label { white-space: nowrap; overflow-wrap: normal; }
-@keyframes anxious-star-shake {
-    0%, 100% { transform: translate(-50%, -50%) rotate(var(--star-angle, -6deg)); }
-    25% { transform: translate(calc(-50% - 3px), calc(-50% + 1px)) rotate(calc(var(--star-angle, -6deg) - 2deg)); }
-    75% { transform: translate(calc(-50% + 3px), calc(-50% - 1px)) rotate(calc(var(--star-angle, -6deg) + 2deg)); }
-}
-@media (prefers-reduced-motion: reduce) {
-    .price-star-callout.price-star-anxious:not(.leaving) { animation: none; }
-}
 
 #episode-hud {
     --episode-hud-width: min(21rem, calc(100vw - 24px - env(safe-area-inset-right, 0px)));
@@ -1793,7 +1778,7 @@ body:has(#cupid-performance-notice:not([hidden])) :is(
 body:has(#cupid-id-overlay.visible) :is(#idia-instruction-slides, #idia-map-tips),
 body:has(.cupid-gallery-focused) :is(
     .cupid-name-tag:not(.gallery-selected), #scene-status-notice, #idia-player-status, #scene-narration-panel,
-    #venus-walker-name, .cart-kaching-overlay, #cart-laugh-wave,
+    .cart-kaching-overlay, #cart-laugh-wave,
     [aria-label="Viewing recommendation"]
 ) {
     visibility: hidden !important;
@@ -1856,6 +1841,7 @@ body[data-episode-screenshot="true"] :is(
     position: relative;
     z-index: 0;
 }
+.episode-entry-scene[data-idia="Q"] .roster-item.mother { display: none; }
 .episode-entry-scene:focus { outline: none; }
 .episode-entry-scene[aria-hidden="true"] :is(.speech-bubble, .cupid-name-tag, #scene-status-notice, #idia-player-status) { display: none; }
 

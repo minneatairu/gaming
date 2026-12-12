@@ -3,18 +3,13 @@ import { createIdiaShadowFollow } from '/episode-one/idia-shadow-follow.js?v=202
 import { createActionNarration, desireLaughText } from '/episode-one/action-narration.js?v=single-view';
 import { palettes } from '/episode-one/reaction-ribbons.js?v=shared-ribbons-20261009';
 import { laughWaveSettings } from '/episode-one/laugh-wave.js?v=20261009';
-const sharedWalkerTint = Math.random() < 0.35 ? 0x50c878 : 0x1d8ee5;
-const sharedWalkerUrl = Math.random() < .25
-    ? 'https://pub-36e8ee32ae6c4abcbbbdc04c56be492c.r2.dev/walker.glb'
-    : 'https://pub-36e8ee32ae6c4abcbbbdc04c56be492c.r2.dev/walkerwithcowrieanklet.glb';
 import { createSymbolReactions } from '/episode-one/symbol-reactions.js?v=escort-dialogue-filter';
 import { chooseOrangeCupidCount, adaptDialogueToCast } from '/episode-one/cast.js?v=distinct-question-speaker';
 import { loadRecommendationFeed, markDialogueListingHeard, addToVenusCart, announceVenusCartItemAdded } from '/episode-one/data-sources.js?v=shared-dialogue-history-20261005';
 import { createDialogueSelector } from '/episode-one/dialogue-templates.js?v=bbl-regions';
 import { formatCartStarburstPrice } from '/episode-one/formatters.js?v=native-price-threshold-20261006';
-import { createStarburstController, anxietyStarburstLabel } from '/episode-one/starbursts.js?v=larger-boom-text-20261015';
-import { createIdiaPlayer, PLAYER_HEIGHT, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js?v=portraits';
-import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-framing.js?v=smaller-walker-20261007';
+import { createStarburstController } from '/episode-one/starbursts.js?v=idia-first';
+import { createIdiaPlayer, PLAYER_HEIGHT, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js?v=q-no-muses';
 
         import * as THREE from 'https://unpkg.com/three@0.158.0/build/three.module.js';
         import { GLTFLoader } from 'https://unpkg.com/three@0.158.0/examples/jsm/loaders/GLTFLoader.js';
@@ -422,7 +417,6 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
         controls.maxDistance = 80;
         controls.maxPolarAngle = Math.PI / 2;
         controls.target.set(0, 2, 0);
-        let walkerCameraLimits = null;
         
         controls.autoRotate = false;
         let cameraFocusTransition = null;
@@ -542,8 +536,6 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
 
                 // Configuration
         const fullOrangeCupidCount = chooseOrangeCupidCount();
-        // A quarter of new scenes use an orange-only cast.
-        const includeMothership = Math.random() >= 0.25;
         let numGuards = null;
         const idiaRosterItem = document.getElementById('idia-roster-item');
         const rosterItems = [...document.querySelectorAll('.roster-item:not(#idia-roster-item)')];
@@ -583,10 +575,6 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
         }; 
 
         let hudShown = false;
-        const openingSearchDuration = 30;
-        const openingAnxietyDuration = 15;
-        let openingAnxietyDueAt = null;
-        let openingWalkerDueAt = null;
 
         function applyDimensionalShadow(element) {
             const angle = Math.random() * Math.PI * 2;
@@ -614,7 +602,6 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
                     cupidNamesHaveAppeared = true;
                     sceneNarrationReady = true;
                     cupidNameSequenceActive = false;
-                    openingAnxietyDueAt = sceneTime + openingSearchDuration;
                     nextDialogueAt = Math.max(nextDialogueAt, sceneTime + 0.8);
                 }, 2_300);
             };
@@ -1125,11 +1112,11 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
             if (!success || !navMesh) throw new Error('Recast could not build the episode floor navmesh.');
             navigationQuery = new recastCore.NavMeshQuery(navMesh);
             navigationCrowd = new recastCore.Crowd(navMesh, {
-                maxAgents: CUPID_ASSIGNMENTS.length + 1,
+                maxAgents: CUPID_ASSIGNMENTS.length,
                 maxAgentRadius: NAV_CROWD_MAX_RADIUS,
             });
             window.__VENUS_RECAST_NAV_READY__ = true;
-            console.info('Recast crowd navigation is active for the Cupids and Walker.');
+            console.info('Recast crowd navigation is active for the Cupids.');
             guards.forEach(registerGuardWithNavigation);
             return true;
         }).catch((error) => {
@@ -1362,8 +1349,6 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
             window.addEventListener(event, () => { lastViewerInputAt = sceneTime; }, { capture: true, passive: true });
         }
 
-        let anxiousCupids = false;
-        let anxiousBurstTimer = 0;
 
         class AutonomousGuard {
             constructor(model, mixer, walkAction, sitIdleAction, startPosition, brandInfo, walkSpeed = WALK_SPEED, id = 0) {
@@ -1501,14 +1486,6 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
                 }
             }
 
-            triggerAnxiousHop() {
-                if (!this.hasLanded || !this.model?.visible || this.handoffMotion || this.state !== 'walking' || this.excitementJumpDuration > 0) return false;
-                this.excitementJumpElapsed = 0;
-                this.excitementJumpDuration = 0.5 + Math.random() * 0.15;
-                this.excitementJumpHeight = 1.3 + Math.random();
-                return true;
-            }
-
             triggerExcitedSpin(duration = 3, narrateExcitement = true) {
                 if (this.isMother || this.id < 1 || !this.hasLanded || !this.model || this.excitementSpinDuration > 0) return false;
                 this.excitementSpinElapsed = 0;
@@ -1559,8 +1536,8 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
                 // Choose a different movement style on each arrival. Recast still
                 // finds a walkable route and its crowd separation still spaces the guards.
                 const sampled = Math.random();
-                let mode = anxiousCupids && !this.isMother ? 'anxious' : sampled < 0.55 ? 'wander' : sampled < 0.8 ? 'crossing' : 'nearby';
-                if (mode !== 'anxious' && mode === this.lastPatrolMode) {
+                let mode = sampled < 0.55 ? 'wander' : sampled < 0.8 ? 'crossing' : 'nearby';
+                if (mode === this.lastPatrolMode) {
                     mode = mode === 'wander' ? 'crossing' : mode === 'crossing' ? 'nearby' : 'wander';
                 }
                 this.lastPatrolMode = mode;
@@ -1571,13 +1548,7 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
                 let targetX;
                 let targetZ;
 
-                if (mode === 'anxious') {
-                    // Short, staggered pacing routes keep the waiting cast restless.
-                    const angle = this.model.rotation.y + Math.PI / 2 + (Math.random() - 0.5) * 2.4;
-                    const distance = 7 + Math.random() * 7;
-                    targetX = currentX + Math.cos(angle) * distance;
-                    targetZ = currentZ + Math.sin(angle) * distance;
-                } else if (mode === 'nearby') {
+                if (mode === 'nearby') {
                     // Short local detours break up repeated long, straight crossings.
                     const angle = Math.random() * Math.PI * 2;
                     const distance = 10 + Math.random() * 9;
@@ -1700,7 +1671,7 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
                             this.motherTransitionDirection = null;
                             this.motherTransitionRemaining = 0;
                         }
-                    } else if (this.state === 'walking' && sceneNarrationReady && !anxiousCupids) {
+                    } else if (this.state === 'walking' && sceneNarrationReady) {
                         this.motherWalkTimer -= delta;
                         if (!viewerIdle && this.motherWalkTimer <= 0 && Math.random() < 0.35) {
                             // Sometimes she keeps exploring instead of taking the expected rest.
@@ -1854,18 +1825,7 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
                     }
                 }
 
-                const anxious = anxiousCupids && !this.isMother;
-                this.anxiousSpeedBlend = (this.anxiousSpeedBlend || 0) +
-                    ((anxious ? 1 : 0) - (this.anxiousSpeedBlend || 0)) * (1 - Math.exp(-4 * delta));
-                this.currentWalkSpeed = this.walkSpeed * (1 + this.anxiousSpeedBlend * (0.45 + this.id * 0.07));
-                if (anxious) {
-                    this.anxiousPaceTimer = (this.anxiousPaceTimer || 0) - delta;
-                    if (this.anxiousPaceTimer <= 0) {
-                        this.groupPatternTarget = false;
-                        this.pickNewTarget();
-                        this.anxiousPaceTimer = 1.8 + Math.random() * 1.8;
-                    }
-                } else this.anxiousPaceTimer = 0;
+                this.currentWalkSpeed = this.walkSpeed;
                 if (this.isMother && this.motherTransitionDirection) {
                     const progress = 1 - this.motherTransitionRemaining / this.motherTransitionDuration;
                     const speedBlend = this.motherTransitionDirection === 'toIdle' ? 1 - progress : progress;
@@ -2602,6 +2562,7 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
             if (episodeStartedAt === null) {
                 episodeStartedAt = sceneTime;
                 episodeStats.hidden = false;
+                void startSelectedIdia();
             }
 
             const elapsedSeconds = Math.floor(sceneTime - episodeStartedAt);
@@ -2965,15 +2926,6 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
         const motherUrl = motherUrls[Math.floor(Math.random() * motherUrls.length)];
         const orangeCupidUrl = 'https://pub-36e8ee32ae6c4abcbbbdc04c56be492c.r2.dev/orangewithrest.glb';
         const wakaUrl = 'https://pub-36e8ee32ae6c4abcbbbdc04c56be492c.r2.dev/waka.glb';
-        const modelProgress = [0, 0];
-
-        function updateLoadingUI() {
-            const averageProgress = Math.min(100, Math.round(modelProgress.reduce((sum, progress) => sum + progress, 0) / modelProgress.length));
-            if (loadingElement) {
-                loadingElement.innerText = `${averageProgress}%`;
-            }
-        }
-
         function createMetalEnvMap(colors = ['#332200', '#ffcc55', '#664400', '#110a00']) {
             const canvas = document.createElement('canvas');
             canvas.width = 512;
@@ -2995,26 +2947,6 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
         }
         const goldEnvMap = createMetalEnvMap();
         const silverEnvMap = createMetalEnvMap(['#020305', '#ffffff', '#11151b', '#eeeeff']);
-
-        const loadModel = (url, index) => new Promise((resolve, reject) => {
-            loader.load(
-                url, 
-                (gltf) => {
-                    modelProgress[index] = 100;
-                    updateLoadingUI();
-                    resolve(gltf);
-                }, 
-                (xhr) => {
-                    if (xhr.lengthComputable && xhr.total > 0) {
-                        modelProgress[index] = (xhr.loaded / xhr.total) * 100;
-                    } else {
-                        modelProgress[index] = Math.min(99, modelProgress[index] + 10);
-                    }
-                    updateLoadingUI();
-                }, 
-                reject
-            );
-        });
 
         function applyRimGlow(material, colorHex) {
             material.onBeforeCompile = (shader) => {
@@ -3067,14 +2999,10 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
         function renderEpisodeFrame() {
             idiaShadowFollow.update(idiaPlayer.visibleModel?.getWorldPosition(idiaShadowCenter) ?? null);
             const rosterPortrait = sceneRoot.classList.contains('cupid-roster-portrait');
-            const galleryFocused = activeCupidCardGuardId !== null && sceneRoot.classList.contains('cupid-gallery-focused');
             const focused = rosterPortrait || sceneRoot.classList.contains('cupid-gallery-focused');
             const hiddenModels = focused
                 ? guards.filter(guard => guard.id !== activeCupidCardGuardId && guard.model?.visible).map(guard => guard.model)
                 : [];
-            if (galleryFocused) {
-                if (postNameWalker?.model.visible) hiddenModels.push(postNameWalker.model);
-            }
             hiddenModels.forEach(model => { model.visible = false; });
             try {
                 if (rosterPortrait) {
@@ -3122,14 +3050,15 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
             },
         });
 
-        function startSelectedIdia() {
+        async function startSelectedIdia() {
             const choice = sceneEntry.dataset.idia;
-            if (selectedIdia || !['B', 'Q'].includes(choice) || episodeStartedAt === null ||
-                !numGuards || guards.length !== numGuards || !guards.every(guard => guard.hasLanded)) return;
+            if (selectedIdia || !['B', 'Q'].includes(choice) || episodeStartedAt === null) return;
             selectedIdia = choice;
             setIdiaLabel(document.getElementById('idia-player-entrance-name'), idiaName());
             if (idiaRosterItem) setIdiaLabel(idiaRosterItem.querySelector('.roster-name'), idiaName());
-            void idiaPlayer.start(choice);
+            await idiaPlayer.start(choice);
+            loadingElement.style.opacity = '0';
+            sceneTimeout(() => loadCupidModels(choice), 1000);
         }
 
         function updateIdiaLoadingNarration() {
@@ -3146,6 +3075,8 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
             const heading = document.getElementById('scene-narration-kicker');
             const body = document.getElementById('scene-narration-body');
             const title = `Loading ${idiaName()}`;
+            const progress = idiaPlayer.loadPercent === null ? '…' : `${idiaPlayer.loadPercent}%`;
+            if (loadingElement.textContent !== progress) loadingElement.textContent = progress;
             const description =
                 `${selectedIdia === 'B' ? 'B: Biped' : 'Q: Quadruped'}...${idiaPlayer.loadPercent === null ? '' : ` ${idiaPlayer.loadPercent}%`}`;
             setIdiaLabel(heading, title);
@@ -3162,7 +3093,6 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
         const idiaCupidTrail = [];
         const IDIA_CUPID_LEAD_GAP = 21;
         let idiaEscortCupid = null;
-        let idiaEscortIdleAt = 0;
 
         function updateIdiaCupidTrail() {
             const leader = idiaPlayer.visibleModel;
@@ -3177,7 +3107,7 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
                 return null;
             }
             if (!idiaEscortCupid) {
-                const orangeCupids = guards.filter(guard => !guard.isMother && guard.model?.visible && guard.state !== 'leaving-for-rest');
+                const orangeCupids = guards.filter(guard => !guard.isMother && guard.hasLanded && guard.model?.visible && guard.state !== 'leaving-for-rest');
                 idiaEscortCupid = orangeCupids[Math.floor(Math.random() * orangeCupids.length)] ?? null;
                 if (!idiaEscortCupid) return null;
                 idiaEscortCupid.bubbleToken = (idiaEscortCupid.bubbleToken || 0) + 1;
@@ -3191,16 +3121,12 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
                     z: z - Math.cos(leader.rotation.y) * IDIA_CUPID_LEAD_GAP,
                     distance: 0,
                 }, { x, z, distance: IDIA_CUPID_LEAD_GAP });
-                idiaEscortIdleAt = sceneTime + 1.5;
             }
 
             const last = idiaCupidTrail.at(-1);
             const traveled = Math.hypot(x - last.x, z - last.z);
             if (traveled >= 0.25) {
                 idiaCupidTrail.push({ x, z, distance: last.distance + traveled });
-                idiaEscortIdleAt = sceneTime + 1.5;
-            } else if (!idiaPlayer.presenting && sceneTime >= idiaEscortIdleAt && idiaEscortCupid.triggerAnxiousHop()) {
-                idiaEscortIdleAt = sceneTime + 1.6 + Math.random() * 2.5;
             }
 
             const distance = idiaCupidTrail.at(-1).distance - IDIA_CUPID_LEAD_GAP;
@@ -3373,46 +3299,6 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
             button?.setAttribute('aria-expanded', 'false');
             button?.setAttribute('aria-label', 'Show CUPID roster');
         }
-        const WALKER_MODEL_URL = sharedWalkerUrl;
-        let postNameWalker = null;
-        let postNameWalkerRequested = false;
-        let postNameWalkerLoading = false;
-        let postNameWalkerFailed = false;
-        const walkerNameTag = document.getElementById('venus-walker-name');
-        const walkerNamePosition = new THREE.Vector3();
-        let walkerNameSource = null;
-        let walkerNameShownAt = null;
-
-        function updateWalkerNameTag() {
-            if (!walkerNameTag) return;
-            const openingWalkerVisible = postNameWalker?.started && postNameWalker.model.visible;
-            const anchor = openingWalkerVisible
-                ? postNameWalker.visualScaleGroup.localToWorld(walkerNamePosition.set(
-                    0, postNameWalker.baseBoundsMinY + postNameWalker.baseHeight * 0.68, 0))
-                : null;
-            const source = openingWalkerVisible ? postNameWalker : null;
-            if (source !== walkerNameSource) {
-                walkerNameSource = source;
-                walkerNameShownAt = null;
-            }
-            if (!anchor) {
-                walkerNameTag.classList.remove('visible');
-                return;
-            }
-
-            const { x, y, z } = anchor.project(camera);
-            const inView = Math.abs(x) < 0.9 && y > -0.9 && Math.abs(z) < 1;
-            if (inView && walkerNameShownAt === null) {
-                applyDimensionalShadow(walkerNameTag);
-                walkerNameShownAt = sceneTime;
-            }
-            walkerNameTag.classList.toggle('visible', inView && sceneTime - walkerNameShownAt < 6);
-            if (inView) {
-                walkerNameTag.style.left = `${(x + 1) * 50}%`;
-                walkerNameTag.style.top = `${(1 - Math.min(y, 0.84)) * 50}%`;
-            }
-        }
-
         const idiaNameTags = [
             { character: idiaPlayer, element: document.getElementById('idia-player-entrance-name'), height: PLAYER_HEIGHT + 1, shownAt: null },
         ];
@@ -3676,406 +3562,28 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
             return fillers[Math.floor(Math.random() * fillers.length)]();
         }
 
-        function transitionWalkerAnimation(nextAction) {
-            if (!postNameWalker || !nextAction) return;
-            if (postNameWalker.activeAction === nextAction) {
-                nextAction.paused = false;
-                nextAction.play();
-                return;
-            }
-            const previousAction = postNameWalker.activeAction;
-            nextAction.reset();
-            nextAction.setLoop(THREE.LoopRepeat, Infinity);
-            nextAction.paused = false;
-            nextAction.play();
-            if (nextAction === postNameWalker.walkAction) postNameWalker.lastStepPhase = null;
-            if (previousAction) {
-                previousAction.crossFadeTo(nextAction, 0.55, false);
-            } else {
-                nextAction.fadeIn(0.55);
-            }
-            postNameWalker.activeAction = nextAction;
-        }
-
-        function startPostNameWalker() {
-            postNameWalkerRequested = true;
-            loadPostNameWalker();
-            if (!postNameWalker || postNameWalker.started || postNameWalker.departed) return;
-
-            postNameWalker.started = true;
-            openingWalkerDueAt = null;
-            const foregroundAxis = new THREE.Vector3(
-                camera.position.x - controls.target.x,
-                0,
-                camera.position.z - controls.target.z
-            );
-            if (foregroundAxis.lengthSq() < 0.001) foregroundAxis.set(0, 0, 1);
-            foregroundAxis.normalize();
-            const screenRightAxis = new THREE.Vector3(foregroundAxis.z, 0, -foregroundAxis.x);
-            const entrySide = Math.random() < 0.5 ? -1 : 1;
-            const screenPoint = (horizontal, depth) => new THREE.Vector3(
-                screenRightAxis.x * horizontal * entrySide + foregroundAxis.x * depth,
-                postNameWalker.floorY,
-                screenRightAxis.z * horizontal * entrySide + foregroundAxis.z * depth
-            );
-
-            // Randomize the foreground entrance side and make a wide,
-            // easy-to-see crossing before she follows the rest of her route.
-            postNameWalker.start.copy(screenPoint(-36, 38));
-            postNameWalker.waypoints = [
-                screenPoint(36, 38),
-                screenPoint(30, -20),
-                screenPoint(-30, -20),
-                screenPoint(-30, 8),
-                screenPoint(0, 30),
-                screenPoint(-36, 20),
-            ];
-            postNameWalker.model.position.copy(postNameWalker.start);
-            postNameWalker.targetIndex = 0;
-            postNameWalker.target.copy(postNameWalker.waypoints[0]);
-            postNameWalker.model.visible = true;
-            const direction = postNameWalker.target.clone().sub(postNameWalker.start).normalize();
-            postNameWalker.model.rotation.y = Math.atan2(direction.x, direction.z);
-            transitionWalkerAnimation(postNameWalker.walkAction);
-            if (!postNameWalker.departureScheduled) {
-                postNameWalker.departureScheduled = true;
-                sceneTimeout(beginPostNameWalkerDeparture, 90_000);
-            }
-        }
-
-
-        function beginPostNameWalkerDeparture() {
-            if (!postNameWalker?.started || postNameWalker.departed || postNameWalker.leaving) return;
-
-            // The walker can start behind the intro. Count the opening minute from entry.
-            const secondsBeforeHandoff = episodeStartedAt === null ? 1 : 60 - (sceneTime - episodeStartedAt);
-            if (secondsBeforeHandoff > 0) {
-                sceneTimeout(beginPostNameWalkerDeparture, secondsBeforeHandoff * 1000);
-                return;
-            }
-
-            const foregroundAxis = new THREE.Vector3(
-                camera.position.x - controls.target.x,
-                0,
-                camera.position.z - controls.target.z
-            );
-            if (foregroundAxis.lengthSq() < 0.001) foregroundAxis.set(0, 0, 1);
-            foregroundAxis.normalize();
-            const screenRightAxis = new THREE.Vector3(foregroundAxis.z, 0, -foregroundAxis.x);
-            const relativePosition = postNameWalker.model.position.clone().sub(controls.target);
-            const currentDepth = relativePosition.dot(foregroundAxis);
-            const exitSide = Math.random() < 0.5 ? -1 : 1;
-            const exitDistance = Math.max(110, camera.position.distanceTo(controls.target) * 2.5);
-
-            postNameWalker.leaving = true;
-            postNameWalker.targetIndex = -1;
-            postNameWalker.yieldedGuards.clear();
-            postNameWalker.target.set(
-                controls.target.x + screenRightAxis.x * exitSide * exitDistance + foregroundAxis.x * currentDepth,
-                postNameWalker.floorY,
-                controls.target.z + screenRightAxis.z * exitSide * exitDistance + foregroundAxis.z * currentDepth
-            );
-            transitionWalkerAnimation(postNameWalker.walkAction);
-        }
-
-        function finishPostNameWalkerDeparture() {
-            if (!postNameWalker || !postNameWalker.leaving) return;
-            postNameWalker.model.visible = false;
-            postNameWalker.walkAction?.stop();
-            postNameWalker.leaving = false;
-            postNameWalker.departed = true;
-            postNameWalker.started = false;
-        }
-
-        function prepareCupidsForWalkerPose() {
-            if (!postNameWalker?.started || postNameWalker.departed || postNameWalker.leaving) return;
-            const walkerPosition = postNameWalker.model.position;
-            const heading = postNameWalker.target.clone().sub(walkerPosition);
-            heading.y = 0;
-            if (heading.lengthSq() < 0.01) return;
-            heading.normalize();
-            const side = new THREE.Vector3(-heading.z, 0, heading.x);
-            const isForegroundEntry = postNameWalker.targetIndex === 0;
-            const maxOffset = BOUND_LIMIT - 8;
-
-            for (const guard of guards) {
-                if (!guard.model || !guard.hasLanded ||
-                    (guard.state !== 'walking' && guard.state !== 'resting')) continue;
-
-                const guardPosition = guard.model.position;
-                const relative = guardPosition.clone().sub(walkerPosition);
-                relative.y = 0;
-                const along = relative.dot(heading);
-                const lateral = relative.dot(side);
-                const separation = relative.length();
-
-                if (postNameWalker.yieldedGuards.has(guard)) {
-                    // Keep the guard clear until the Walker has crossed their position,
-                    // then return them to normal patrol so the scene never bunches up.
-                    if (!isForegroundEntry && (along < -10 || separation > 34)) {
-                        postNameWalker.yieldedGuards.delete(guard);
-                        guard.walkerYieldTarget = null;
-                        guard.pickNewTarget();
-                        continue;
-                    }
-                    guard.targetPosition.copy(guard.walkerYieldTarget);
-                    requestGuardNavigationTarget(guard, guard.targetPosition);
-                    continue;
-                }
-
-                const lookAhead = isForegroundEntry
-                    ? 76
-                    : Math.min(34, Math.max(20, postNameWalker.speed * 7));
-                const laneWidth = postNameWalker.radius + (guard.radius || 3.5) + (isForegroundEntry ? 14 : 7);
-                if (along < -2 || along > lookAhead || Math.abs(lateral) > laneWidth) continue;
-
-                // During her foreground entrance, clear all Cupids toward the
-                // background side so they don't end up between her and the viewer.
-                const sideSign = isForegroundEntry
-                    ? -1
-                    : Math.abs(lateral) < 0.1
-                        ? (guard.id % 2 === 0 ? 1 : -1)
-                        : Math.sign(lateral);
-                const yieldDistance = laneWidth + 12;
-                guard.walkerYieldTarget = new THREE.Vector3(
-                    Math.max(-maxOffset, Math.min(maxOffset, guardPosition.x + side.x * sideSign * yieldDistance)),
-                    0,
-                    Math.max(-maxOffset, Math.min(maxOffset, guardPosition.z + side.z * sideSign * yieldDistance))
-                );
-                postNameWalker.yieldedGuards.add(guard);
-                guard.targetPosition.copy(guard.walkerYieldTarget);
-                requestGuardNavigationTarget(guard, guard.targetPosition);
-                guard.targetProgressTimer = 0;
-                guard.targetProgressDistance = Infinity;
-                guard.groupPatternTarget = false;
-
-                if (guard.state === 'resting') {
-                    guard.state = 'walking';
-                    guard.motherWalkTimer = 18 + Math.random() * 72;
-                    if (guard.sitIdleAction && guard.walkAction) {
-                        if (guard.isMother) {
-                            guard.motherTransitionDirection = 'toWalk';
-                            guard.motherTransitionRemaining = guard.motherTransitionDuration;
-                        }
-                        guard.sitIdleAction.fadeOut(guard.motherTransitionDuration);
-                        guard.walkAction.reset().fadeIn(guard.motherTransitionDuration).play();
-                    }
-                }
-            }
-        }
-
-        function updateWalkerPerspectiveScale() {
-            if (!postNameWalker?.started || !postNameWalker.visualScaleGroup) return;
-
-            camera.updateMatrixWorld();
-            camera.matrixWorldInverse.copy(camera.matrixWorld).invert();
-
-            const walkerViewPosition = postNameWalker.model.getWorldPosition(new THREE.Vector3())
-                .applyMatrix4(camera.matrixWorldInverse);
-            const walkerDepth = -walkerViewPosition.z;
-            if (walkerDepth <= camera.near) return;
-
-            // Anchor the feet to the floor while keeping the cut ends above the frame.
-            // Recompute after orbit, zoom and resize instead of using a fixed scale cap.
-            const feet = postNameWalker.model.localToWorld(
-                new THREE.Vector3(0, postNameWalker.baseBoundsMinY, 0)
-            ).applyMatrix4(camera.matrixWorldInverse);
-            const worldUp = new THREE.Vector3(0, 1, 0).transformDirection(camera.matrixWorldInverse);
-            const scaleFactor = walkerFramingScale({
-                feetY: feet.y,
-                feetZ: feet.z,
-                upY: worldUp.y,
-                upZ: worldUp.z,
-                height: postNameWalker.baseHeight,
-                verticalFov: THREE.MathUtils.degToRad(camera.fov),
-                depth: walkerDepth,
+        function loadCupidModels(choice) {
+            const includeMothership = choice === 'B' && Math.random() >= 0.25;
+            Promise.all([
+                includeMothership ? loader.loadAsync(motherUrl).catch(error => {
+                    if (motherUrl !== restingMothershipUrl) throw error;
+                    console.warn('Could not load the resting Mothership, using the previous model:', error);
+                    return loader.loadAsync(fallbackMothershipUrl);
+                }) : null,
+                loader.loadAsync(orangeCupidUrl).catch((error) => {
+                    console.warn('Could not load the orange CUPID model, using Waka:', error);
+                    return loader.loadAsync(wakaUrl);
+                }),
+            ]).then(([mother, orange]) => createCupidCast(mother, orange)).catch(error => {
+                loadingElement.style.opacity = '1';
+                console.error('Unable to load guard models:', error);
+                loadingElement.textContent = 'Unable to load guards. Check your connection and reload.';
+                loadingElement.setAttribute('role', 'alert');
             });
-
-            const scaleGroup = postNameWalker.visualScaleGroup;
-            scaleGroup.scale.setScalar(scaleFactor);
-            scaleGroup.position.y = postNameWalker.baseBoundsMinY * (1 - scaleFactor);
-            postNameWalker.radius = postNameWalker.baseRadius * scaleFactor;
-            postNameWalker.scaleFactor = scaleFactor;
         }
 
-        function advanceWalkerNavigationRoute() {
-            if (postNameWalker.leaving) {
-                finishPostNameWalkerDeparture();
-                return;
-            }
-
-            if (!postNameWalker.waypoints.length) return;
-            postNameWalker.targetIndex = (postNameWalker.targetIndex + 1) % postNameWalker.waypoints.length;
-            postNameWalker.target.copy(postNameWalker.waypoints[postNameWalker.targetIndex]);
-        }
-
-        function updatePostNameWalker(delta) {
-            if (!postNameWalker) return;
-
-            if (postNameWalker.started && !postNameWalker.departed) {
-                // Follow the authored waypoints directly. The Walker has no crowd
-                // agent or character avoidance, so passing through the CUPID GLBs
-                // cannot stop or redirect her.
-                const movementDelta = Math.min(Math.max(0, delta), 0.1);
-                const direction = postNameWalker.target.clone().sub(postNameWalker.model.position);
-                direction.y = 0;
-                const distance = direction.length();
-                const step = postNameWalker.speed * movementDelta;
-
-                if (distance <= Math.max(step, 0.08)) {
-                    postNameWalker.model.position.copy(postNameWalker.target);
-                    if (postNameWalker.leaving) finishPostNameWalkerDeparture();
-                    else advanceWalkerNavigationRoute();
-                } else if (distance > 0.001) {
-                    direction.multiplyScalar(1 / distance);
-                    postNameWalker.model.position.addScaledVector(direction, step);
-
-                    const targetYaw = Math.atan2(direction.x, direction.z);
-                    const turn = Math.atan2(
-                        Math.sin(targetYaw - postNameWalker.model.rotation.y),
-                        Math.cos(targetYaw - postNameWalker.model.rotation.y)
-                    );
-                    postNameWalker.model.rotation.y += turn * Math.min(1, movementDelta * 4);
-                }
-            }
-
-            postNameWalker.mixer?.update(delta);
-
-            // Reuse the scene's spatial heel-clack sound and sync it to the walk cycle.
-            if (postNameWalker.started && postNameWalker.walkAction?.isRunning()) {
-                const clipDuration = postNameWalker.walkAction.getClip().duration;
-                if (clipDuration > 0) {
-                    const currentPhase = (postNameWalker.walkAction.time % clipDuration) / clipDuration;
-                    const previousPhase = postNameWalker.lastStepPhase;
-                    let crossedFootfall = false;
-                    for (const phase of [0.25, 0.75]) {
-                        const crossed = previousPhase != null && (
-                            (previousPhase < phase && currentPhase >= phase) ||
-                            (previousPhase > currentPhase && (previousPhase < phase || currentPhase >= phase))
-                        );
-                        if (crossed) crossedFootfall = true;
-                    }
-                    if (crossedFootfall) {
-                        const footPosition = postNameWalker.model.getWorldPosition(new THREE.Vector3());
-                        playHighHeelSound(footPosition.x, footPosition.z);
-                    }
-                    postNameWalker.lastStepPhase = currentPhase;
-                }
-            }
-        }
-
-        function loadPostNameWalker() {
-            if (postNameWalker || postNameWalkerLoading || postNameWalkerFailed) return;
-            postNameWalkerLoading = true;
-            loader.load(
-            WALKER_MODEL_URL,
-            (gltf) => {
-                const model = gltf.scene;
-                const goldShoeMeshes = new Set();
-                model.traverse((node) => {
-                    if (/shoeone|shoetwo|^cowrie$/i.test(node.name || '')) {
-                        node.traverse((child) => {
-                            if (child.isMesh) goldShoeMeshes.add(child);
-                        });
-                    }
-                });
-
-                const walkerTint = sharedWalkerTint;
-                model.traverse((node) => {
-                    node.layers.enable(1);
-                    if (!node.isMesh) return;
-                    node.castShadow = true;
-                    node.receiveShadow = true;
-
-                    if (goldShoeMeshes.has(node)) {
-                        node.material = goldMat;
-                        return;
-                    }
-
-                    const tintWalker = (material) => {
-                        if (!material) return material;
-                        const tinted = material.clone();
-                        tinted.color?.setHex(walkerTint);
-                        return tinted;
-                    };
-                    node.material = Array.isArray(node.material)
-                        ? node.material.map(tintWalker)
-                        : tintWalker(node.material);
-                });
-
-                const bounds = new THREE.Box3().setFromObject(model);
-                const size = bounds.getSize(new THREE.Vector3());
-                const maxDimension = Math.max(size.x, size.y, size.z) || 1;
-                model.scale.setScalar(9 / maxDimension);
-                const scaledBounds = new THREE.Box3().setFromObject(model);
-                const floorY = GROUND_LEVEL - scaledBounds.min.y;
-                const visualScaleGroup = new THREE.Group();
-                visualScaleGroup.add(model);
-                const walkerRoot = new THREE.Group();
-                walkerRoot.visible = false;
-                walkerRoot.add(visualScaleGroup);
-
-                const clips = gltf.animations || [];
-                const walkClip = clips.find((clip) => /catwalk/i.test(clip.name)) || clips.find((clip) => /walk/i.test(clip.name)) || clips[0] || null;
-                const mixer = clips.length ? new THREE.AnimationMixer(model) : null;
-                const walkAction = walkClip && mixer ? mixer.clipAction(walkClip) : null;
-
-                const start = new THREE.Vector3();
-                rotatingWorld.add(walkerRoot);
-
-                postNameWalker = {
-                    model: walkerRoot,
-                    visualScaleGroup,
-                    baseBoundsMinY: scaledBounds.min.y,
-                    baseHeight: scaledBounds.max.y - scaledBounds.min.y,
-                    baseRadius: 4.5,
-                    scaleFactor: 1,
-                    departureScheduled: false,
-                    leaving: false,
-                    departed: false,
-                    mixer,
-                    walkAction,
-                    activeAction: null,
-                    lastStepPhase: null,
-                    yieldedGuards: new Set(),
-                    radius: 4.5,
-                    start,
-                    floorY,
-                    waypoints: [],
-                    target: new THREE.Vector3(),
-                    targetIndex: 0,
-                    speed: 3.8,
-                    started: false,
-                    baseModel: model,
-                    walkClip,
-                };
-
-            },
-            undefined,
-            (error) => {
-                postNameWalkerLoading = false;
-                postNameWalkerFailed = true;
-                console.warn('Could not load the scene walker:', error);
-            }
-            );
-        }
-
-        // Preload models behind the intro, then create the cast when Start is pressed.
-        let resolveEntry;
-        const entryReady = new Promise(resolve => { resolveEntry = resolve; });
-        if (!includeMothership) modelProgress[0] = 100;
-        Promise.all([
-            includeMothership ? loadModel(motherUrl, 0).catch(error => {
-                if (motherUrl !== restingMothershipUrl) throw error;
-                console.warn('Could not load the resting Mothership, using the previous model:', error);
-                return loadModel(fallbackMothershipUrl, 0);
-            }) : null,
-            loadModel(orangeCupidUrl, 1).catch((error) => {
-                console.warn('Could not load the orange CUPID model, using Waka:', error);
-                return loadModel(wakaUrl, 1);
-            }),
-            entryReady,
-        ]).then(([motherGltf, orangeGltf]) => {
+        function createCupidCast(motherGltf, orangeGltf) {
+            const includeMothership = Boolean(motherGltf);
             const firstAssignment = includeMothership ? 0 : 1;
             const castSize = fullOrangeCupidCount + (includeMothership ? 1 : 0);
             const castAssignments = CUPID_ASSIGNMENTS.slice(firstAssignment, firstAssignment + castSize);
@@ -4101,7 +3609,7 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
                 const size = box.getSize(new THREE.Vector3());
                 const maxDim = Math.max(size.x, size.y, size.z) || 1.0;
                 const baseScale = 10.0 / maxDim;
-                
+
                 const scaleFactor = isMother ? (isSecondMama ? 1.5 : 1.7) : 0.95;
                 const finalScale = baseScale * scaleFactor;
                 clone.scale.set(finalScale, finalScale, finalScale);
@@ -4137,15 +3645,15 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
                             if (node.userData.isEarring) {
                                 node.userData.goldMat = goldMat;
                             }
-                            
+
                             const tintMaterial = (mat) => {
                                 const newMat = mat.clone();
                                 newMat.color.setHex(guardColor);
                                 newMat.metalness = 0.0;
                                 newMat.roughness = 0.7;
-                                
+
                                 applyRimGlow(newMat, guardColor);
-                                
+
                                 return newMat;
                             };
 
@@ -4222,15 +3730,10 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
             }
 
             startBeninArchivePolling();
-            loadPostNameWalker();
 
             loadingElement.style.opacity = '0';
             setTimeout(() => loadingElement.remove(), 500);
-        }).catch((error) => {
-            console.error('Unable to load guard models:', error);
-            loadingElement.textContent = 'Unable to load guards. Check your connection and reload.';
-            loadingElement.setAttribute('role', 'alert');
-        });
+        }
 
         let moonRevealed = false;
 
@@ -4389,10 +3892,6 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
 
         function animate() {
             requestAnimationFrame(animate);
-            if (resolveEntry && sceneEntry?.hasAttribute('data-entering')) {
-                resolveEntry();
-                resolveEntry = null;
-            }
             if (!document.hidden) {
                 updateSceneStatusNotice();
             }
@@ -4453,8 +3952,6 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
                 }
             }
 
-            // Lock camera panning for the full portal transition and display.
-            controls.enablePan = idiaPlayer.active || (portalState === 'closed');
             controls.enableRotate = !idiaPlayer.entranceCameraActive;
             controls.enableZoom = true;
 
@@ -4463,48 +3960,13 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
             updateHQPerformance(delta);
             if (!idiaTrailLeader) {
                 updateOrangeGroupFormation(delta);
-                prepareCupidsForWalkerPose();
             }
             if (navigationCrowd) navigationCrowd.update(Math.min(delta, 0.1));
 
-            if (!postNameWalkerFailed && openingAnxietyDueAt !== null && sceneTime >= openingAnxietyDueAt) {
-                openingAnxietyDueAt = null;
-                openingWalkerDueAt = sceneTime + openingAnxietyDuration;
-                showSceneNarration('Where is Venus?', 'The CUPIDs are anxious.');
-            }
-            if (episodeStartedAt !== null && sceneGeneration === 0 && !postNameWalkerFailed &&
-                !postNameWalker?.started && !postNameWalker?.departed &&
-                openingWalkerDueAt !== null && sceneTime >= openingWalkerDueAt) {
-                if (!postNameWalkerRequested || postNameWalker) startPostNameWalker();
-            }
-            const waitingForOpeningWalker = openingWalkerDueAt !== null && !postNameWalker?.started && !postNameWalkerFailed;
-            anxiousCupids = waitingForOpeningWalker;
             const viewerIdle = episodeStartedAt !== null &&
-                sceneTime - Math.max(episodeStartedAt, lastViewerInputAt) >= 60 &&
-                !anxiousCupids && !postNameWalker?.started;
+                sceneTime - Math.max(episodeStartedAt, lastViewerInputAt) >= 60;
             for (const guard of guards) {
                 guard.update(delta, guards, guard === idiaEscortCupid ? idiaTrailLeader : null, viewerIdle);
-            }
-            updatePostNameWalker(delta);
-            const anxiousWalkers = guards.filter(guard =>
-                guard !== idiaEscortCupid && guard.hasLanded && guard.model?.visible && !guard.handoffMotion && guard.state === 'walking');
-            if (anxiousCupids && !isInfoModalOpen() && !document.getElementById('cupid-id-overlay')?.classList.contains('visible') && anxiousWalkers.length) {
-                anxiousWalkers.forEach(guard => {
-                    guard.anxiousHopTimer = (guard.anxiousHopTimer ?? (0.4 + guard.id * 0.35)) - delta;
-                    if (guard.anxiousHopTimer <= 0) {
-                        guard.triggerAnxiousHop();
-                        guard.anxiousHopTimer = 1.6 + Math.random() * 2.5;
-                    }
-                });
-                anxiousBurstTimer -= delta;
-                if (anxiousBurstTimer <= 0 && !document.querySelector('.price-star-anxious')) {
-                    renderDialogueStarburst(anxietyStarburstLabel(), 1900, false, true);
-                    anxiousBurstTimer = 2.3 + Math.random() * 1.3;
-                }
-            } else if (!anxiousCupids) {
-                anxiousBurstTimer = 0;
-                document.querySelectorAll('.price-star-anxious').forEach(burst => burst.remove());
-                guards.forEach(guard => { guard.anxiousHopTimer = null; });
             }
             updateCupidRoster();
 
@@ -4531,22 +3993,16 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
                 if (latestRecommendationFeed) nextDialogueAt = sceneTime + 1.2;
             }
 
-            if (sceneEntry?.getAttribute('aria-hidden') !== 'true' && !waitingForOpeningWalker &&
+            if (sceneEntry?.getAttribute('aria-hidden') !== 'true' &&
                 performanceNoticeTimeout === null) updateDialogue();
 
             if (episodeStartedAt !== null && !cupidNamesHaveAppeared && !cupidNameSequenceActive &&
                 guards.length === numGuards && guards.every(guard => guard.hasLanded)) {
-                startSelectedIdia();
                 closeCupidIdCard();
                 beginCupidNameSequence();
             }
 
             const focusFinished = updateCameraFocus(delta);
-            walkerCameraLimits = setWalkerCameraLimits(
-                controls,
-                Boolean(postNameWalker?.started && !postNameWalker.departed && postNameWalker.model.visible),
-                walkerCameraLimits
-            );
             idiaPlayer.update(delta);
             if (!idiaMapTipsShown && idiaPlayer.hasWalked && !idiaPlayer.presenting) {
                 idiaMapTipsShown = true;
@@ -4557,8 +4013,6 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
             if (focusFinished) {
                 cameraFocusTransition = null;
             }
-            updateWalkerPerspectiveScale();
-            updateWalkerNameTag();
             updateIdiaNameTags();
             updateIdiaAttentionResponse();
             updateIdiaConversation(delta);

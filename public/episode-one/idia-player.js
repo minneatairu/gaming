@@ -1,4 +1,4 @@
-import { applyIdiaSilver, applyIdiaFit, applyMuseFit } from '/episode-one/idia-fits.js?v=leopard-silver-accessories';
+import { applyIdiaSilver, applyIdiaFit, hideIdiaQMuses } from '/episode-one/idia-fits.js?v=q-no-muses';
 import { applyBodysuitHead, createHeadMask } from '/episode-one/idia-bodysuit.js?v=playable-head-finish';
 
 const Q_MODEL_URL = 'https://pub-36e8ee32ae6c4abcbbbdc04c56be492c.r2.dev/idiabritishmuseum.glb';
@@ -7,7 +7,6 @@ const MODEL_URL = 'https://pub-36e8ee32ae6c4abcbbbdc04c56be492c.r2.dev/idiahuman
 export const PLAYER_HEIGHT = 11;
 export const PLAYER_WALK_LIMIT = 72;
 const MIN_CAMERA_DISTANCE = 32;
-const CAMERA_FOLLOW_RADIUS = 2;
 const ENTRANCE_ORBIT_SECONDS = 4;
 const ENTRANCE_PAN_SECONDS = 0.9;
 const ENTRANCE_PULLBACK_SECONDS = 1.8;
@@ -116,7 +115,8 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
         const headBone = /^(?:mixamorig\d*|def|bip01)?headx?$/;
         const shoeName = /^shoes?(?:one|two|three|four|left|right|l|r)?\d*$/i;
         const silverAccessory = /^(?:shoes?(?:one|two|three|four|left|right|l|r)?|glass(?:es)?|ears?(?:rings?|left|right|l|r)?|neck(?:lace)?)(?:\d+)?$/i;
-        model.traverse(node => {
+        if (variant === 'Q') hideIdiaQMuses(model);
+        model.traverseVisible(node => {
           if (!node.isMesh) return;
           if (variant === 'Q') {
             node.castShadow = node.receiveShadow = true;
@@ -127,13 +127,11 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
                 if (shoeName.test(part.name)) shoes.push(node);
                 break;
               }
-              if (/^muse(one|two|three)$/i.test(part.name)) { finish = 'muse'; break; }
             }
             const prepare = material => {
               const copy = material.clone();
               copy.fog = false;
               if (finish === 'silver') applyIdiaSilver(copy, silverEnvMap);
-              else if (finish === 'muse') applyMuseFit(copy);
               else applyIdiaFit(THREE, node, copy, leopardMap);
               return copy;
             };
@@ -272,19 +270,6 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
     fillLight.position.copy(root.worldToLocal(followTarget));
   }
 
-  controls.addEventListener('change', () => {
-    if (!root.visible || entranceCamera) return;
-    const floorY = root.getWorldPosition(followTarget).y;
-    const targetY = THREE.MathUtils.clamp(
-      controls.target.y,
-      floorY + PLAYER_HEIGHT * 0.2,
-      floorY + MAX_CAMERA_TARGET_HEIGHT,
-    );
-    // Move the camera and target together to keep the current viewing angle.
-    camera.position.y += targetY - controls.target.y;
-    controls.target.y = targetY;
-  });
-
   instructionSlides?.addEventListener('animationend', event => {
     if (event.target === instructionSlides.lastElementChild) instructionSlides.hidden = true;
   });
@@ -378,13 +363,8 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
     }
     visual.position.y = baseVisualY + lift;
 
-    followTarget.copy(root.position);
-    world.localToWorld(followTarget);
-    // Track playable Idia across the floor while preserving the current camera height and pitch.
-    cameraShift.copy(followTarget).sub(controls.target);
-    cameraShift.y = 0;
-    cameraShift.setLength(Math.max(0, cameraShift.length() - CAMERA_FOLLOW_RADIUS));
-    cameraShift.multiplyScalar(1 - Math.exp(-5 * step));
+    // Follow each step without undoing the viewer’s pan offset.
+    cameraShift.copy(movement).applyQuaternion(world.quaternion);
     controls.target.add(cameraShift);
     camera.position.add(cameraShift);
     cameraShift.copy(camera.position).sub(controls.target);

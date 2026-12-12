@@ -25,12 +25,12 @@ test('narration waits for the video grid exit and then shows title-case titles',
   };
   vm.createContext(sandbox);
   vm.runInContext('let sceneNarrationReady = false; let sceneNarrationTimeout = null;\n' + source.slice(start, end), sandbox);
-  vm.runInContext("showSceneNarration('Meanwhile…', 'WALKER HEADS TO A MUSEUM.');", sandbox);
+  vm.runInContext("showSceneNarration('Meanwhile…', 'CUPIDS HEAD TO A MUSEUM.');", sandbox);
   assert.equal(classes.has('visible'), false);
   assert.equal(nodes['scene-narration-kicker'].textContent, undefined);
-  vm.runInContext("sceneNarrationReady = true; showSceneNarration('Meanwhile…', 'WALKER HEADS TO A MUSEUM.');", sandbox);
+  vm.runInContext("sceneNarrationReady = true; showSceneNarration('Meanwhile…', 'CUPIDS HEAD TO A MUSEUM.');", sandbox);
   assert.equal(nodes['scene-narration-kicker'].textContent, 'Meanwhile');
-  assert.equal(nodes['scene-narration-body'].textContent, 'Walker heads to a Museum.');
+  assert.equal(nodes['scene-narration-body'].textContent, 'CUPIDs head to a Museum.');
   vm.runInContext("showSceneNarration('AT VENUS LAB…', 'CUPIDS BEGIN PATROL.');", sandbox);
   assert.equal(nodes['scene-narration-kicker'].textContent, 'At Venus Lab');
   vm.runInContext("showSceneNarration('At the Museum', 'Idia wanders.');", sandbox);
