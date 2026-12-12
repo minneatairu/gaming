@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 
-import { addCupidLighting, applySceneToneMapping, createCheckerboardMaterial } from '/episode-one/scene-look.js?v=shared-checkerboard';
+import { addCupidLighting, applySceneToneMapping, createCheckerboardMaterial } from '/episode-one/scene-look.js?v=cream-tiles';
 
 const CUPID_SIZE = 3.5;
 const SCENE_SCALE = CUPID_SIZE / 9.5;

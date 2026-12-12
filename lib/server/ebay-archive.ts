@@ -8,13 +8,11 @@ export const ARCHIVE_CATEGORIES = [
       'Hermes Royal Treasure of Benin',
     ],
   },
-  { code: 'gucci', queries: ['Gucci'] },
   { code: 'hermes', queries: ['Hermès'] },
-  { code: 'lvmh', queries: ['Louis Vuitton'] },
   { code: 'prada', queries: ['Prada'] },
 ] as const;
 
-export type ArchiveCategory = 'lvmh' | 'gucci' | 'hermes' | 'prada' | 'benin';
+export type ArchiveCategory = 'hermes' | 'prada' | 'benin';
 type ActiveArchiveCategory = (typeof ARCHIVE_CATEGORIES)[number]['code'];
 
 export type ArchiveMarketplace =
@@ -131,9 +129,7 @@ export function isBeninArchiveTitle(title: string) {
 export function isArchiveCategoryTitle(category: ArchiveCategory, title: string) {
   const normalizedTitle = normalizeBeninSearchTitle(title);
   if (category === 'benin') return isBeninArchiveTitle(title);
-  if (category === 'gucci') return normalizedTitle.includes('gucci');
   if (category === 'hermes') return normalizedTitle.includes('hermes');
-  if (category === 'lvmh') return normalizedTitle.includes('louis vuitton');
   if (category === 'prada') return normalizedTitle.includes('prada');
   return false;
 }

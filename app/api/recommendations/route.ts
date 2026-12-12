@@ -9,7 +9,7 @@ import { supabaseRequest } from '@/lib/server/supabase';
 export const dynamic = 'force-dynamic';
 
 const CATEGORIES: RecommendationCategory[] = ['benin'];
-const DIALOGUE_CATEGORIES: RecommendationCategory[] = ['benin', 'gucci', 'hermes', 'lvmh', 'prada'];
+const DIALOGUE_CATEGORIES: RecommendationCategory[] = ['benin', 'hermes', 'prada'];
 const CUPID_MARKETPLACES = ['UK', 'US', 'DE', 'WORLDWIDE'] as const;
 const MAX_RECOMMENDATIONS_PER_MARKETPLACE = 5;
 

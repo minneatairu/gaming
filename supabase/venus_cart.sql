@@ -7,7 +7,7 @@ create table if not exists public.venus_cart_items (
   image_url text,
   item_web_url text,
   condition text,
-  category text not null check (category in ('lvmh', 'gucci', 'hermes', 'benin')),
+  category text not null check (category in ('hermes', 'benin')),
   added_by text check (added_by in ('CUPID-I', 'CUPID-II', 'CUPID-III', 'CUPID-IV')),
   cupid_rating numeric(5,2) check (cupid_rating between 0 and 100),
   listing jsonb,

@@ -1,11 +1,3 @@
-// Network access for the scene. Both endpoints are server-side proxies; the Benin
-// archive endpoint reads Supabase and never asks eBay on a visitor's behalf.
-export async function loadMarketQuotes() {
-    const response = await fetch('/api/market-quotes', { cache: 'no-store' });
-    if (!response.ok) throw new Error(`Market quote request failed (${response.status})`);
-    return response.json();
-}
-
 export async function loadRecommendationFeed() {
     const [response, cartResponse] = await Promise.all([
         fetch('/api/recommendations', { cache: 'no-store' }),

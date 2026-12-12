@@ -46,18 +46,9 @@ export function createCheckerboardMaterial(THREE, groundSize, scale = 1) {
     const checkGridSize = 8;
     const squareSize = canvas.width / checkGridSize;
 
-    const checkerPalettes = [
-        ['#ff002b', '#050505'],
-        ['#11b981', '#050505'],
-        ['#0096ff', '#050505'],
-        ['#efe7da', '#050505'],
-    ];
-    const paletteIndex = Math.floor(Math.random() * checkerPalettes.length);
-    const [primaryColor, secondaryColor] = checkerPalettes[paletteIndex];
-
     for (let i = 0; i < checkGridSize; i++) {
         for (let j = 0; j < checkGridSize; j++) {
-            ctx.fillStyle = (i + j) % 2 === 0 ? primaryColor : secondaryColor;
+            ctx.fillStyle = (i + j) % 2 === 0 ? '#efe7da' : '#050505';
             ctx.fillRect(i * squareSize, j * squareSize, squareSize, squareSize);
         }
     }

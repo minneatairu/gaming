@@ -124,12 +124,11 @@ test('Prada listings are assigned to CUPID-IV and designer names use full spelli
   assert.ok(exchange.lines.every((entry) => !/Cuggi|"H"/.test(entry.text)));
 });
 
-test('Gucci and Hermes designer listings keep their full names and assigned Cupids', () => {
+test('retired designer feeds are ignored and Hermes retains its assigned Cupid', () => {
   const gucci = item('US-GUCCI-1', 'Gucci Leather Bag', '1500');
   const gucciExchange = createDialogueSelector({ random: () => 0.99, storage: makeStorage() })(makeFeed([gucci], [], 'gucci'));
-  assert.equal(gucciExchange.assignedCupid, 1);
-  assert.ok(gucciExchange.lines.some((entry) => /Gucci/.test(entry.text)));
 
+  assert.equal(gucciExchange, null);
   const hermes = item('DE-HERMES-1', 'Hermes Kelly Bag', '1500');
   const hermesExchange = createDialogueSelector({ random: () => 0.99, storage: makeStorage() })(makeFeed([hermes], [], 'hermes'));
   assert.equal(hermesExchange.assignedCupid, 2);
@@ -138,8 +137,8 @@ test('Gucci and Hermes designer listings keep their full names and assigned Cupi
 
 function mixedFeed(bronzeCount = 40) {
   const bronzeFeed = makeFeed(Array.from({ length: bronzeCount }, (_, i) => item(`UK-bronze-${i}`, 'Benin Bronze Royal Plaque', '800')));
-  const designers = Array.from({ length: 30 }, (_, i) => item(`US-gucci-${i}`, 'Gucci Vintage Bag', '1500'));
-  bronzeFeed.categories.push(makeFeed(designers, designers.map((listing) => ({ item: listing, score: 90 })), 'gucci').categories[0]);
+  const designers = Array.from({ length: 30 }, (_, i) => item(`US-prada-${i}`, 'Prada Vintage Bag', '1500'));
+  bronzeFeed.categories.push(makeFeed(designers, designers.map((listing) => ({ item: listing, score: 90 })), 'prada').categories[0]);
   return bronzeFeed;
 }
 
@@ -215,13 +214,13 @@ test('dialogue ignores browser history storage and never reads or writes it', ()
 test('designer title matching preserves ordinary letters and normalises accented Hermès', () => {
   const api = vm.runInNewContext(source + '\n({isBrandWatchCandidate,titleIsBeninSearchCandidate})', {});
   for (const [brand, title] of [
-    ['lvmh', 'Louis Vuitton Bag'], ['gucci', 'GUCCI handbag'],
     ['hermes', 'Hermès Birkin'], ['hermes', 'Hermes Kelly'], ['prada', 'Prada bag'],
   ]) {
     assert.equal(api.isBrandWatchCandidate(item('new', title, '1500'), brand), true, title);
     assert.equal(api.isBrandWatchCandidate(item('cheap', title, '999'), brand), false, title);
   }
-  assert.equal(api.isBrandWatchCandidate(item('unrelated', 'Benin Bronze Plaque', '1500'), 'gucci'), false);
+  assert.equal(api.isBrandWatchCandidate(item('unrelated', 'Benin Bronze Plaque', '1500'), 'prada'), false);
+  assert.equal(api.isBrandWatchCandidate(item('old', 'Louis Vuitton Bag', '1500'), 'lvmh'), false);
   assert.equal(api.titleIsBeninSearchCandidate(item('royal', 'Hermès Trésor Royal du Bénin')), true);
 });
 

@@ -13,7 +13,7 @@ export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
 
 const TIME_ZONE = 'America/New_York';
-const DESIGNER_CATEGORIES: ArchiveCategory[] = ['lvmh', 'gucci', 'hermes', 'prada'];
+const DESIGNER_CATEGORIES: ArchiveCategory[] = ['hermes', 'prada'];
 const MAX_APPROVALS = 3;
 const DESIGNER_FALLBACK_LIMIT_USD = 1500;
 

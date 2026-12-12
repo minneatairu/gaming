@@ -1,59 +1,57 @@
-const assert = require('node:assert/strict');
-const { readFileSync } = require('node:fs');
 const test = require('node:test');
-const vm = require('node:vm');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
 
-const episodeSource = readFileSync('public/episode-one.js', 'utf8');
-const episodeExperienceSource = readFileSync('app/one/EpisodeExperience.tsx', 'utf8');
-const formatterSource = episodeSource.match(
-    /function formatMarketPercentage\(value\) \{[\s\S]*?^        \}/m,
-);
+const scene = fs.readFileSync('public/episode-one.js', 'utf8');
 
-assert.ok(formatterSource, 'formatMarketPercentage should exist in episode-one.js');
-
-const formatMarketPercentage = vm.runInNewContext(
-    `(${formatterSource[0]})`,
-);
-
-test('formats ordinary positive and negative percentages with two decimal places', () => {
-    assert.equal(formatMarketPercentage(1.2345), '+1.23%');
-    assert.equal(formatMarketPercentage(-1.2345), '-1.23%');
+test('CUPID-II keeps the US region and shares the regular child model', () => {
+  const config = fs.readFileSync('components/venus-scene/sceneContent.ts', 'utf8');
+  assert.match(config, /code: 'CUPID-II'.*symbol: 'US'.*isMother: false/);
+  assert.match(config, /name: 'CUPID-II', type: 'child'/);
+  assert.match(scene, /const sourceGltf = isMother \? motherGltf : orangeGltf/);
+  assert.doesNotMatch(scene, /gucci|triggerLVPattern|marketQuotes|getCupidStockTrend|episode-soundtrack/i);
 });
 
-test('keeps the neutral representation for zero', () => {
-    assert.equal(formatMarketPercentage(0), '0.00%');
-    assert.equal(formatMarketPercentage(-0), '0.00%');
+test('the intro and museum share the local fur texture', () => {
+  assert.ok(fs.statSync('public/leopard-fur.png').size > 0);
+  for (const file of ['app/one/episode-one.css', 'public/episode-one/idia-sequence.js']) {
+    assert.match(fs.readFileSync(file, 'utf8'), /\/leopard-fur\.png/);
+  }
 });
 
-test('rounds at two decimal places without negative zero', () => {
-    assert.equal(formatMarketPercentage(1.23451), '+1.23%');
-    assert.equal(formatMarketPercentage(1.235), '+1.24%');
-    assert.equal(formatMarketPercentage(-0.0042), '0.00%');
+test('information dialog contains only the four statement paragraphs', () => {
+  const hud = fs.readFileSync('app/one/EpisodeHud.tsx', 'utf8');
+  const body = hud.split('<SceneInfoModal>')[1].split('</SceneInfoModal>')[0];
+  assert.equal(body.match(/<p>/g).length, 4);
+  assert.match(body, /<em>BBL: Benin Bronze Lift<\/em>/);
+  assert.match(body, /anticipated behaviour of its recipients\.<\/p>/);
+  assert.doesNotMatch(body, /<img|<h2|<table/);
 });
 
-test('keeps exactly two decimal places', () => {
-    assert.equal(formatMarketPercentage(1.2), '+1.20%');
-    assert.equal(formatMarketPercentage(-1.2), '-1.20%');
+test('the map retains runtime without the eBay readout or museum photo', () => {
+  const markup = fs.readFileSync('app/one/EpisodeExperience.tsx', 'utf8');
+  assert.match(markup, /id="episode-timecode"/);
+  assert.match(markup, /id="episode-scene-map"/);
+  assert.doesNotMatch(markup + scene, /eBay Feed|cupid-listing-id|walker-exit-background|recordListingRead/);
 });
 
-test('loops the split soundtrack throughout episode one', () => {
-    assert.match(
-        episodeExperienceSource,
-        /<audio id="episode-soundtrack" src="\/split\.wav" preload="auto" loop \/>/,
-    );
-    assert.match(
-        episodeSource,
-        /episodeSoundtrack\.volume = 0;[\s\S]*?playEpisodeSoundtrack\(\);/,
-    );
-});
-
-test('fades the episode soundtrack in and out on every loop', () => {
-    assert.match(
-        episodeSource,
-        /const fadeIn = Math\.min\(1, soundtrack\.currentTime \/ SOUNDTRACK_FADE_SECONDS\)/,
-    );
-    assert.match(
-        episodeSource,
-        /soundtrack\.volume = globalVolume \* Math\.min\(fadeIn, fadeOut\)/,
-    );
+test('desktop and mobile checkerboards alternate cream and black without a palette draw', () => {
+  const vm = require('node:vm');
+  const source = fs.readFileSync('public/episode-one/scene-look.js', 'utf8').replaceAll('export ', '');
+  const colors = [];
+  const ctx = { fillRect() { colors.push(this.fillStyle); } };
+  const createFloor = vm.runInNewContext(source + '\ncreateCheckerboardMaterial', {
+    document: { createElement: () => ({ getContext: () => ctx }) },
+    Math: { random: () => assert.fail('unexpected palette draw') },
+  });
+  const THREE = {
+    CanvasTexture: class { repeat = { set() {} }; },
+    MeshBasicMaterial: class {},
+  };
+  for (const scale of [1, 0.1]) {
+    colors.length = 0;
+    createFloor(THREE, 240 * scale, scale);
+    assert.equal(colors.length, 64);
+    colors.forEach((color, i) => assert.equal(color, (Math.floor(i / 8) + i) % 2 ? '#050505' : '#efe7da'));
+  }
 });

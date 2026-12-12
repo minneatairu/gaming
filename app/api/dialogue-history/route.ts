@@ -17,8 +17,6 @@ export const dynamic = 'force-dynamic';
 
 const TABLE_NAME = 'venus_dialogue_history';
 const DIALOGUE_BRAND_CATEGORIES = new Set<ArchiveCategory>([
-  'lvmh',
-  'gucci',
   'hermes',
   'prada',
 ]);

@@ -1,6 +1,4 @@
 export type RecommendationCategory =
-  | 'lvmh'
-  | 'gucci'
   | 'hermes'
   | 'prada'
   | 'benin';

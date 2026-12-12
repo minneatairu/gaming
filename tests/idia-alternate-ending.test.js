@@ -25,7 +25,7 @@ test('Idia always exits when the selected rest duration elapses', () => {
     phase: 'ending-idle', endingIdleElapsed: 0, endingIdleDuration: 37, delta: 36.9,
     walkSpeed: 3, exitPaceElapsed: 0, exitStartSpeed: 0, route: [],
     idiaExitDestination: () => ({ x: 0, z: -60 }), point: (x,z) => ({x,z}),
-    displayName: () => 'Idia(Q-1)', narrate() {}, walkAgain() { walking++; } });
+    displayName: () => 'Idia(Q)', narrate() {}, walkAgain() { walking++; } });
   const start = source.indexOf("    if (phase === 'ending-idle') {");
   const end = source.indexOf('    const movementDelta', start);
   vm.runInContext('function tick(){' + source.slice(start, end) + '}', ctx);

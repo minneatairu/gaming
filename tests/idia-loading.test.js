@@ -3,39 +3,34 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 const source = fs.readFileSync('public/episode-one/idia-sequence.js', 'utf8');
-for (const [random, fit, name] of [[0.9, 'bronze', 'Idia(Q-1)'], [0.2, 'leopard', 'Idia(Q-2)']]) {
-  test(`CUPIDs keep searching while ${name} loads and the scene keeps her fit on retry`, () => {
-    const messages = [];
-    let draws = 0;
-    const context = vm.createContext({ requested: false, character: null, loading: true, phase: 'waiting', fit: undefined,
-      Math: { random: () => draws++ === 0 ? random : 1 - random },
-      console: { error() {} }, narrate: (...args) => messages.push(args),
-      preload() { context.loading = true; }, enter() { throw new Error('Not loaded'); } });
-    const start = source.indexOf('  function fail(error)');
-    const end = source.indexOf('  function enter()', start);
-    vm.runInContext(source.slice(start, end), context);
-    const activeStart = source.indexOf('    get active()');
-    const activeEnd = source.indexOf('    get phase()', activeStart);
-    const sequence = vm.runInContext('({' + source.slice(activeStart, activeEnd) + '})', context);
-    context.begin();
-    assert.equal(context.phase, 'loading');
-    assert.equal(sequence.active, false);
-    assert.equal(messages[0][1], `Finding ${name}…`);
-    assert.equal(context.fit, fit);
-    context.fail(new Error('Network failed'));
-    assert.equal(context.loading, false);
-    // Selecting the scene again resets the current scene before calling begin.
-    context.requested = false;
-    context.begin();
-    assert.equal(context.phase, 'loading');
-    assert.equal(context.loading, true);
-    assert.equal(messages.at(-1)[1], `Finding ${name}…`);
-    assert.equal(context.fit, fit);
-    assert.equal(draws, 1);
-    context.phase = 'preparing';
-    assert.equal(sequence.active, true);
-  });
-}
+test('CUPIDs keep searching while Idia(Q) loads and retries without a random fit', () => {
+  const messages = [];
+
+  const context = vm.createContext({ requested: false, character: null, loading: true, phase: 'waiting',
+    Math: { random: () => assert.fail('unexpected outfit draw') },
+    console: { error() {} }, narrate: (...args) => messages.push(args),
+    preload() { context.loading = true; }, enter() { throw new Error('Not loaded'); } });
+  const start = source.indexOf('  function fail(error)');
+  const end = source.indexOf('  function enter()', start);
+  vm.runInContext(source.slice(start, end), context);
+  const activeStart = source.indexOf('    get active()');
+  const activeEnd = source.indexOf('    get phase()', activeStart);
+  const sequence = vm.runInContext('({' + source.slice(activeStart, activeEnd) + '})', context);
+  context.begin();
+  assert.equal(context.phase, 'loading');
+  assert.equal(sequence.active, false);
+  assert.equal(messages[0][1], `Finding Idia(Q)…`);
+  context.fail(new Error('Network failed'));
+  assert.equal(context.loading, false);
+  // Selecting the scene again resets the current scene before calling begin.
+  context.requested = false;
+  context.begin();
+  assert.equal(context.phase, 'loading');
+  assert.equal(context.loading, true);
+  assert.equal(messages.at(-1)[1], `Finding Idia(Q)…`);
+  context.phase = 'preparing';
+  assert.equal(sequence.active, true);
+});
 
 test('repeated Museum clicks show the relevant notice without restarting the entrance', () => {
   const episode = fs.readFileSync('public/episode-one.js', 'utf8');
@@ -47,7 +42,7 @@ test('repeated Museum clicks show the relevant notice without restarting the ent
   const context = vm.createContext({
     sceneMapButtons: [{ dataset: { episodeScene: 'idia' }, addEventListener(type, handler) { click = handler; } }],
     syncScenePause() {},
-    idiaSequence: { phase: 'loading', displayName: 'Idia(Q-1)' },
+    idiaSequence: { phase: 'loading', displayName: 'Idia(Q)' },
     museumOpeningNotice: { hidden: true },
     setIdiaLabel(node, text) { node.textContent = text; },
     clearTimeout() { expireNotice = undefined; },
@@ -68,7 +63,7 @@ test('repeated Museum clicks show the relevant notice without restarting the ent
   assert.equal(context.museumOpeningNotice.textContent, 'Please Wait. The Museum is about to Open');
   context.idiaSequence.phase = 'entering';
   click();
-  assert.equal(context.museumOpeningNotice.textContent, 'Idia(Q-1) is arriving. Please wait.');
+  assert.equal(context.museumOpeningNotice.textContent, 'Idia(Q) is arriving. Please wait.');
   expireNotice();
   assert.equal(context.museumOpeningNotice.hidden, true);
   assert.deepEqual(navigations, []);
@@ -204,7 +199,7 @@ test('opening either Idia gallery leaves playback running and exposes the galler
   const opened = [];
   const context = vm.createContext({
     idiaGallery, idiaPlayerGallery, idiaIdCamera: null, activeCupidCardGuardId: null,
-    idiaSequence: { displayName: 'Idia(Q-2)' },
+    idiaSequence: { displayName: 'Idia(Q)' },
     manuallyPaused: false, isPaused: false, pausePlayBtn: {},
     updateCupidFindGallery() {}, refreshBeninArchive() {},
     showCupidIdOverlay(photosOnly, name) { opened.push([photosOnly, name]); },
@@ -221,7 +216,7 @@ test('opening either Idia gallery leaves playback running and exposes the galler
     assert.equal(context.isPaused, false);
     assert.equal(context.pausePlayBtn.disabled, false);
   }
-  assert.deepEqual(opened, [[true, 'Idia(Q-2)'], [true, 'Idia(B)']]);
+  assert.deepEqual(opened, [[true, 'Idia(Q)'], [true, 'Idia(B)']]);
 });
 
 test('Idia clicks open the DNA panel or gallery for the selected character', () => {
@@ -282,7 +277,7 @@ test('Idia clicks open the DNA panel or gallery for the selected character', () 
       entranceCameraActive: true,
       visibleModel: createModel(),
     },
-    idiaSequence: { active: false, displayName: 'Idia(Q-2)', visibleModel: createModel() },
+    idiaSequence: { active: false, displayName: 'Idia(Q)', visibleModel: createModel() },
     sceneEntry: { dataset: { renderMode: 'full' }, getAttribute: () => 'false' },
     isInfoModalOpen: () => false,
     museumGrwm: { blocksCharacterSelection: false },
@@ -367,7 +362,7 @@ test('Idia clicks open the DNA panel or gallery for the selected character', () 
   assert.equal(paparazziCues, 1);
   assert.equal(panel.ariaHidden, 'false');
   assert.equal(panel.dataset.subject, 'Q');
-  assert.equal(suffix.textContent, '(Q-2)');
+  assert.equal(suffix.textContent, '(Q)');
   assert.equal(alternateCaption.textContent, 'Part leopard. Part Idia.');
   listeners.click();
   onEnter();

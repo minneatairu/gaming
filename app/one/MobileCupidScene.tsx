@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import ScreenSizeNotice from '@/components/ScreenSizeNotice';
 
-const roamerModule = '/episode-one/mobile-roamer.js?v=cupid-viewer-idle';
+const roamerModule = '/episode-one/mobile-roamer.js?v=cream-tiles';
 
 export default function MobileCupidScene() {
   const canvas = useRef<HTMLCanvasElement>(null);

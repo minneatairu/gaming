@@ -7,7 +7,7 @@ function load(request){
 test('finds deduplicate repeated search matches and preserve each category/marketplace association',async()=>{
  const writes=[];const api=load(async(path,options)=>{writes.push({path,options});return {error:null}});
  const item={category:'benin',marketplace:'UK',item_id:'same-listing'};
- await api.recordSearchFinds([item,item,{...item,marketplace:'US'},{...item,category:'lvmh'}],'2026-10-09T00:00:00Z');
+ await api.recordSearchFinds([item,item,{...item,marketplace:'US'},{...item,category:'prada'}],'2026-10-09T00:00:00Z');
  assert.equal(writes.length,1);assert.equal(JSON.parse(writes[0].options.body).length,3);
  assert.ok(writes[0].options.headers.Prefer.includes('ignore-duplicates'));
  assert.ok(writes[0].path.includes('on_conflict=category,marketplace,item_id'));

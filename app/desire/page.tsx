@@ -46,7 +46,7 @@ type ArchiveItem = SearchItem & {
 };
 
 type ArchiveCategory = {
-  code: 'lvmh' | 'gucci' | 'hermes' | 'benin';
+  code: 'hermes' | 'benin';
   observedAt: string | null;
   items: ArchiveItem[];
   changes: Array<{
@@ -72,8 +72,6 @@ type CartTableItem = {
 };
 
 const ARCHIVE_NAMES: Record<ArchiveCategory['code'], string> = {
-  lvmh: 'Legacy saved listings',
-  gucci: 'Legacy saved listings',
   hermes: 'Legacy saved listings',
   benin: 'Benin Bronze',
 };

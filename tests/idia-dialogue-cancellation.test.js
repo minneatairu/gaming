@@ -16,7 +16,7 @@ test('a listing claim returning after Idia enters cannot restart the cancelled e
  const context=vm.createContext({sceneGeneration:1,dialogueRunId:1,numGuards:1,
   guards:[{hasLanded:true,model:{visible:true},speechBubble:{},id:0}],idiaEscortCupid:null,
   museumGrwm:{blocksDialogue:false},idiaSequence:{active:false},cupidNamesHaveAppeared:true,
-  tickerShown:true,cupidNameSequenceActive:false,isLaughterEffectsTakeoverActive:()=>false,
+  hudShown:true,cupidNameSequenceActive:false,isLaughterEffectsTakeoverActive:()=>false,
   infoModal:null,document:{hidden:false,getElementById:()=>null},beninExhaustionNarrated:false,
   dialogueActive:false,dialogueSelectionInFlight:false,sceneTime:10,nextDialogueAt:0,
   idiaCrossingDialogueResumeAt:13,latestRecommendationFeed:{},selectDialogue:()=>({item:{id:'one'}}),

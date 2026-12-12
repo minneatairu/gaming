@@ -47,23 +47,17 @@ type Feed = {
 const CATEGORY_OPTIONS = [
   { code: 'ALL', label: 'All categories' },
   { code: 'benin', label: 'Benin Bronze' },
-  { code: 'lvmh', label: 'LVMH' },
-  { code: 'gucci', label: 'Gucci' },
   { code: 'hermes', label: 'Hermes' },
   { code: 'prada', label: 'Prada' },
 ] as const;
 
 const CATEGORY_CUPIDS: Record<string, string> = {
-  lvmh: 'CUPID-I',
-  gucci: 'CUPID-II',
   hermes: 'CUPID-III',
   prada: 'CUPID-IV',
 };
 
 const CATEGORY_LABELS: Record<string, string> = {
   benin: 'Benin Bronze',
-  lvmh: 'LVMH',
-  gucci: 'Gucci',
   hermes: 'Hermes',
   prada: 'Prada',
 };
@@ -341,7 +335,7 @@ export default function ListingsPage() {
 
             <div className="mt-4 flex flex-wrap items-center justify-between gap-2 normal-case text-xs text-gray-600">
               <p>Showing {filteredItems.length} of {items.length} dialogue listings.</p>
-              <p>{loading ? 'Loading dialogue pool…' : error ? 'Pool unavailable' : 'CUPID-I LVMH · CUPID-II Gucci · CUPID-III Hermes · CUPID-IV Prada'}</p>
+              <p>{loading ? 'Loading dialogue pool…' : error ? 'Pool unavailable' : 'CUPID-I UK · CUPID-II US · CUPID-III Germany · CUPID-IV Worldwide'}</p>
             </div>
 
             {error ? (

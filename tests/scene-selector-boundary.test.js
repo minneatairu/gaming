@@ -2,7 +2,7 @@ const test=require('node:test'),assert=require('node:assert/strict'),fs=require(
 const source=fs.readFileSync('public/episode-one.js','utf8');
 test('every selector destination stops the whole current scene before opening the next',()=>{
  const events=[];
- const classes={remove(){},toggle(name,visible){if(name==='visible' && visible) events.push('show-museum')}};
+ const classes={remove(){},toggle(){}};
  const video={style:{},dataset:{},classList:classes,setAttribute(){},removeAttribute(){events.push('unload-video')},pause(){events.push('pause-video')},load(){events.push('abort-media')}};
  const walker={model:{visible:true},started:true,departed:false,mixer:{stopAllAction(){events.push('stop-walker')}}};
  const walk={reset(){return this},setEffectiveTimeScale(){return this},play(){events.push('restart-cupid')}};
@@ -11,7 +11,7 @@ test('every selector destination stops the whole current scene before opening th
   sceneGeneration:0,sceneTimers:[()=>{}],dialogueRunId:0,excitedJumpSequenceId:0,
   sceneTime:0,sceneNarrationTimeout:null,soundtrackFadeFrame:0,masterGainNode:null,
   defaultControlsDamping:true,controls:{},postNameWalker:walker,guards:[guard],laughingBackgroundVideo:video,
-  MUSEUM_FLOOR_DROP: 4, rotatingWorld:{position:{y:-4}},idiaCupidTrail:[],idiaEscortCupid:null,
+  MUSEUM_FLOOR_DROP: 4, rotatingWorld:{position:{get y(){return this.height},set y(value){this.height=value;if(value===-4) events.push('lower-floor')}}},idiaCupidTrail:[],idiaEscortCupid:null,
   idiaOrbit:{update(){}},idiaPlayer:{active:false,stop(){this.active=false;events.push("stop-player")}},daySkyTransition:{reset(){}},actionNarration:{reset(){}},
 
   idiaPaparazzi:{reset(){events.push('clear-flashes')}},
@@ -71,13 +71,13 @@ test('every selector destination stops the whole current scene before opening th
  events.length = 0;
  ctx.sceneTime = 20;
  crossing.onArriveAtMuseum(false);
- assert.ok(events.includes('show-museum'));
+ assert.ok(events.includes('lower-floor'));
  assert.ok(!events.includes('open-idia'));
  assert.ok(!events.includes('stop-player'));
  assert.equal(ctx.rotatingWorld.position.y, -4);
  assert.equal(ctx.idiaCrossingDialogueResumeAt,23);
  assert.equal(events.filter(event => event === 'show-attention').length,1);
- assert.ok(events.includes('close-panel-ii') && events.indexOf('close-panel-ii') < events.indexOf('show-museum'));
+ assert.ok(events.includes('close-panel-ii') && events.indexOf('close-panel-ii') < events.indexOf('lower-floor'));
 
  // Map navigation or the video sequence can start a fresh Museum visit without Idia(B).
  ctx.navigateEpisodeScene('grwm');
@@ -85,7 +85,7 @@ test('every selector destination stops the whole current scene before opening th
  events.length = 0;
  ctx.navigateEpisodeScene('idia');
  assert.ok(events.includes('open-idia'));
- assert.ok(!events.includes('show-museum'));
+ assert.ok(!events.includes('lower-floor'));
  assert.equal(ctx.idiaPlayer.active, false);
 });
 

@@ -5,17 +5,9 @@ const DATE_LOOKBACK_DAYS = 7;
 const DAY_SECONDS = 86400;
 const SPOTIFY_MARKET = 'US';
 const SPOTIFY_TOP_TRACKS_LIMIT = 5;
-const ALPHAVANTAGE_API_KEY = process.env.ALPHAVANTAGE_API_KEY ?? 'F9ROYWAQY2UTE8M3';
-const ALPHAVANTAGE_BASE_URL = 'https://www.alphavantage.co/query';
 const WEATHER_API_URL = 'https://api.open-meteo.com/v1/forecast';
 const WEATHER_LATITUDE = 6.335;
 const WEATHER_LONGITUDE = 5.6275;
-
-const LUXURY_STOCKS = [
-  { name: 'LVMH', symbols: ['MC.PAR', 'LVMUY'] },
-  { name: 'Kering', symbols: ['KER.PAR', 'PPRUY'] },
-  { name: 'Hermès', symbols: ['RMS.PAR', 'HESAY'] },
-] as const;
 
 const SPOTIFY_ARTISTS = [
   { id: '687cZJR45JO7jhk1LHIbgq', name: 'Tems' },
@@ -59,33 +51,6 @@ type SpotifyArtistTopTracks = {
   artistId: string;
   artistName: string;
   tracks: SpotifyTrack[];
-};
-
-type AlphaVantageGlobalQuoteResponse = {
-  'Global Quote'?: {
-    '01. symbol'?: string;
-    '05. price'?: string;
-    '09. change'?: string;
-    '10. change percent'?: string;
-    '07. latest trading day'?: string;
-    '08. previous close'?: string;
-  };
-};
-
-type StockQuote = {
-  symbol: string;
-  name: string;
-  latestTradingDay: string;
-  price: number;
-  previousClose: number;
-  change: number;
-  changePercent: string;
-};
-
-type StockQuoteRow = {
-  name: string;
-  quote: StockQuote | null;
-  error?: string;
 };
 
 type WeatherApiResponse = {
@@ -233,20 +198,6 @@ function formatRate(value: number): string {
   return value.toFixed(4);
 }
 
-function parseQuoteNumber(rawValue: string | undefined, fieldName: string, symbol: string): number {
-  if (!rawValue) {
-    throw new Error(`Missing "${fieldName}" in Alpha Vantage quote for ${symbol}.`);
-  }
-
-  const parsed = Number(rawValue);
-
-  if (Number.isNaN(parsed)) {
-    throw new Error(`Invalid "${fieldName}" value in Alpha Vantage quote for ${symbol}.`);
-  }
-
-  return parsed;
-}
-
 function getWeatherSummary(code: number): string {
   if (code === 0) return 'Clear sky';
   if ([1, 2, 3].includes(code)) return 'Partly cloudy';
@@ -289,73 +240,11 @@ async function fetchWeatherDashboardData(): Promise<WeatherDashboardData | null>
   };
 }
 
-async function fetchLuxuryStockQuote(
-  name: string,
-  symbol: string,
-): Promise<StockQuote> {
-  const params = new URLSearchParams({
-    function: 'GLOBAL_QUOTE',
-    symbol,
-    apikey: ALPHAVANTAGE_API_KEY,
-  });
-
-  const response = await fetch(`${ALPHAVANTAGE_BASE_URL}?${params.toString()}`, {
-    next: { revalidate: 86400 },
-  });
-
-  if (!response.ok) {
-    throw new Error(`Failed to fetch stock quote for ${name} (${symbol}).`);
-  }
-
-  const payload = (await response.json()) as AlphaVantageGlobalQuoteResponse;
-  const quote = payload['Global Quote'];
-
-  if (!quote || Object.keys(quote).length === 0) {
-    throw new Error(`No quote data returned for ${name} (${symbol}).`);
-  }
-
-  return {
-    symbol: quote['01. symbol'] ?? symbol,
-    name,
-    latestTradingDay: quote['07. latest trading day'] ?? 'N/A',
-    price: parseQuoteNumber(quote['05. price'], '05. price', symbol),
-    previousClose: parseQuoteNumber(quote['08. previous close'], '08. previous close', symbol),
-    change: parseQuoteNumber(quote['09. change'], '09. change', symbol),
-    changePercent: quote['10. change percent'] ?? 'N/A',
-  };
-}
-
-async function fetchLuxuryStocksDashboardData(): Promise<StockQuoteRow[]> {
-  const rows = await Promise.all(
-    LUXURY_STOCKS.map(async (stock) => {
-      let lastError = '';
-
-      for (const symbol of stock.symbols) {
-        try {
-          const quote = await fetchLuxuryStockQuote(stock.name, symbol);
-          return { name: stock.name, quote } satisfies StockQuoteRow;
-        } catch (error) {
-          lastError = error instanceof Error ? error.message : 'Unexpected stock quote error.';
-        }
-      }
-
-      return {
-        name: stock.name,
-        quote: null,
-        error: lastError || 'Could not load quote for this company.',
-      } satisfies StockQuoteRow;
-    }),
-  );
-
-  return rows;
-}
-
 export default async function ExchangeDashboardPage() {
-  const [currentDay, previousDay, spotifyArtists, luxuryStocks, weatherData] = await Promise.all([
+  const [currentDay, previousDay, spotifyArtists, weatherData] = await Promise.all([
     fetchDashboardData('latest'),
     fetchRecentHistoricalData(),
     fetchSpotifyDashboardData().catch(() => [] as SpotifyArtistTopTracks[]),
-    fetchLuxuryStocksDashboardData().catch(() => [] as StockQuoteRow[]),
     fetchWeatherDashboardData().catch(() => null),
   ]);
   const tomorrow = new Date(`${currentDay.date}T00:00:00Z`);
@@ -409,66 +298,6 @@ export default async function ExchangeDashboardPage() {
               </tbody>
             </table>
           </div>
-        </section>
-
-        <section className="border border-slate-800/30 p-6">
-          <h2 className="text-base tracking-tight">Luxury Stocks</h2>
-
-          {luxuryStocks.length === 0 ? (
-            <p className="mt-4 text-base text-amber-300">
-              Stock data is currently unavailable. Alpha Vantage may be rate-limited or blocked from this environment.
-            </p>
-          ) : (
-            <div className="mt-5 overflow-x-auto border border-slate-800/30">
-              <table className="w-full min-w-[760px] border-collapse text-base">
-                <thead className="bg-[#E6E6FA] text-left">
-                  <tr>
-                    <th className="px-4 py-3">Company</th>
-                    <th className="px-4 py-3">Symbol</th>
-                    <th className="px-4 py-3">Price (USD)</th>
-                    <th className="px-4 py-3">Previous Close</th>
-                    <th className="px-4 py-3">Change</th>
-                    <th className="px-4 py-3">Change %</th>
-                    <th className="px-4 py-3">Latest Trading Day</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {luxuryStocks.map((stockRow) => {
-                    if (!stockRow.quote) {
-                      return (
-                        <tr key={stockRow.name} className="border-t border-slate-800/30">
-                          <td className="px-4 py-3">{stockRow.name}</td>
-                          <td className="px-4 py-3" colSpan={6}>
-                            <span className="text-amber-300">{stockRow.error ?? 'Quote unavailable.'}</span>
-                          </td>
-                        </tr>
-                      );
-                    }
-
-                    const { quote } = stockRow;
-                    const isPositive = quote.change >= 0;
-
-                    return (
-                      <tr key={quote.symbol} className="border-t border-slate-800/30">
-                        <td className="px-4 py-3">{quote.name}</td>
-                        <td className="px-4 py-3 uppercase">{quote.symbol}</td>
-                        <td className="px-4 py-3">{quote.price.toFixed(2)}</td>
-                        <td className="px-4 py-3">{quote.previousClose.toFixed(2)}</td>
-                        <td className={`px-4 py-3 ${isPositive ? 'text-emerald-400' : 'text-rose-400'}`}>
-                          {isPositive ? '+' : ''}
-                          {quote.change.toFixed(2)}
-                        </td>
-                        <td className={`px-4 py-3 ${isPositive ? 'text-emerald-400' : 'text-rose-400'}`}>
-                          {quote.changePercent}
-                        </td>
-                        <td className="px-4 py-3">{quote.latestTradingDay}</td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
         </section>
 
         <section className="border border-slate-800/30 p-6">

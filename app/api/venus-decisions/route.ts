@@ -6,7 +6,7 @@ export const dynamic = 'force-dynamic';
 
 type DecisionRow = {
   decision_date: string;
-  category: 'lvmh' | 'gucci' | 'hermes' | 'prada' | 'benin';
+  category: 'hermes' | 'prada' | 'benin';
   item_id: string;
   title: string;
   listing: {
@@ -26,7 +26,7 @@ export async function GET() {
     return NextResponse.json({ error: 'Supabase is not configured.' }, { status: 503 });
   }
   const { data, error } = await supabaseRequest<DecisionRow[]>(
-    '/venus_daily_decisions?select=decision_date,category,item_id,title,listing,decision,reason,created_at&order=decision_date.desc,created_at.desc&limit=200'
+    '/venus_daily_decisions?select=decision_date,category,item_id,title,listing,decision,reason,created_at&category=in.(hermes,prada,benin)&order=decision_date.desc,created_at.desc&limit=200'
   );
   if (error) {
     return NextResponse.json(

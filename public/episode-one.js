@@ -1,5 +1,5 @@
-import { createCameraFeedScheduler, createSecondView } from '/episode-one/second-view.js?v=fixed-feed-angles';
-import { addCupidLighting, applySceneToneMapping, createCheckerboardMaterial, DESKTOP_GROUND_LEVEL } from '/episode-one/scene-look.js?v=shared-checkerboard';
+import { createCameraFeedScheduler, createSecondView } from '/episode-one/second-view.js?v=bbl-views';
+import { addCupidLighting, applySceneToneMapping, createCheckerboardMaterial, DESKTOP_GROUND_LEVEL } from '/episode-one/scene-look.js?v=cream-tiles';
 import { createIdiaShadowFollow } from '/episode-one/idia-shadow-follow.js?v=20261018';
 import { createActionNarration, desireLaughText } from '/episode-one/action-narration.js?v=photo-finale-long-laughs-20261009';
 import { palettes } from '/episode-one/reaction-ribbons.js?v=shared-ribbons-20261009';
@@ -18,11 +18,11 @@ import { chooseOrangeCupidCount, adaptDialogueToCast } from '/episode-one/cast.j
 import { createMuseumGrwm } from '/episode-one/museum-grwm.js?v=allow-returning-cupid-selection';
 import { createDaySkyTransition } from '/episode-one/day-sky-transition.js?v=hide-moon-20261009';
 import { loadRecommendationFeed, markDialogueListingHeard, addToVenusCart, announceVenusCartItemAdded } from '/episode-one/data-sources.js?v=shared-dialogue-history-20261005';
-import { createDialogueSelector } from '/episode-one/dialogue-templates.js?v=worldwide-market-rotation';
-import { formatMarketPrice, formatCartStarburstPrice } from '/episode-one/formatters.js?v=native-price-threshold-20261006';
+import { createDialogueSelector } from '/episode-one/dialogue-templates.js?v=bbl-regions';
+import { formatCartStarburstPrice } from '/episode-one/formatters.js?v=native-price-threshold-20261006';
 import { createStarburstController, anxietyStarburstLabel } from '/episode-one/starbursts.js?v=larger-boom-text-20261015';
 import { createIdiaPlayer, PLAYER_HEIGHT, PLAYER_WALK_LIMIT, IDIA_WALKING_INSTRUCTIONS } from '/episode-one/idia-player.js?v=playable-idia-photos';
-import { createIdiaSequence } from '/episode-one/idia-sequence.js?v=idia-q-versions';
+import { createIdiaSequence } from '/episode-one/idia-sequence.js?v=leopard-only';
 import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-framing.js?v=smaller-walker-20261007';
 
         import * as THREE from 'https://unpkg.com/three@0.158.0/build/three.module.js';
@@ -48,7 +48,6 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
         }));
         let beninArchivePollingTimer = null;
         let beninArchiveRefreshInFlight = false;
-        let latestBeninObservation = null;
         let latestRecommendationFeed = null;
         let activeCupidCardGuardId = null;
         let viewingIdiaGallery = false;
@@ -70,15 +69,12 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
                 .replace(/(^|[.!?…]\s+)([a-z])/g, (_, lead, letter) => lead + letter.toLocaleUpperCase())
                 .replace(/\bhq\b/gi, 'HQ')
                 .replace(/\bgrwm\b/gi, 'GRWM')
-                .replace(/\blv\b/gi, 'LV')
-                .replace(/\blvmh\b/gi, 'LVMH')
                 .replace(/\bcupids\b/gi, 'CUPIDs')
                 .replace(/\bcupid[- ](iv|i{1,3})\b/gi, (_, roman) => `CUPID-${roman.toUpperCase()}`)
-                .replace(/\bgucci\b/gi, 'Gucci')
                 .replace(/\bhermès?\b/gi, 'Hermès')
                 .replace(/\bbenin\b/gi, 'Benin')
                 .replace(/\bvenus\b/gi, 'Venus')
-                .replace(/\bidia\b(?:\s*\((b|q(?:-[12])?)\))?/gi, (_, variant) => variant ? `Idia(${variant.toUpperCase()})` : 'Idia')
+                .replace(/\bidia\b(?:\s*\((b|q)\))?/gi, (_, variant) => variant ? `Idia(${variant.toUpperCase()})` : 'Idia')
                 .replace(/\bq:quadruped\b/gi, 'Q:Quadruped')
                 .replace(/\bmothership\b/gi, 'Mothership')
                 .replace(/\bebay\b/gi, 'eBay')
@@ -93,7 +89,7 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
 
         function setIdiaLabel(node, text) {
             if (node.textContent === text) return;
-            const parts = text.split(/(?<=\bIdia)(\((?:B|Q(?:-[12])?)\))/);
+            const parts = text.split(/(?<=\bIdia)(\((?:B|Q)\))/);
             if (parts.length === 1) {
                 node.textContent = text;
                 return;
@@ -203,15 +199,6 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
             CUPID_HEADSHOT_IMAGES.set(source, image);
             return image;
         }
-        const CUPID_STOCK_ASSIGNMENTS = episodeConfig.marketStocks;
-        let latestMarketQuotes = window.__VENUS_MARKET_QUOTES__ || {};
-
-        window.addEventListener('venus-market-quotes-updated', (event) => {
-            const quotes = event.detail;
-            if (!quotes || typeof quotes !== 'object') return;
-            latestMarketQuotes = quotes;
-            if (activeCupidCardGuardId !== null) updateCupidIdCard(activeCupidCardGuardId);
-        });
         const CUPID_STEP_STORAGE_KEY = 'venus-cupid-lifetime-steps-v1';
         const CUPID_STEP_DEVICE_KEY = 'venus-cupid-step-device-v1';
 
@@ -334,21 +321,6 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
         let cupidNameSequenceActive = false;
         let cupidNamesHaveAppeared = false;
 
-        function getCupidStockAssignment(guardIndex) {
-            const cupidId = CUPID_STEP_IDS[guardIndex];
-            return CUPID_STOCK_ASSIGNMENTS.find((assignment) => assignment.cupidId === cupidId) || null;
-        }
-
-        function getCupidStockTrend(guardIndex) {
-            const assignment = getCupidStockAssignment(guardIndex);
-            const rawChange = assignment ? latestMarketQuotes?.[assignment.symbol]?.changePercent : null;
-            if (rawChange == null || rawChange === '') return 'unavailable';
-            const change = Number(rawChange);
-            if (!Number.isFinite(change)) return 'unavailable';
-            if (change === 0) return 'flat';
-            return change > 0 ? 'up' : 'down';
-        }
-
         const {
             renderDialogueStarburst,
             processStarburstQueue,
@@ -382,15 +354,6 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
         const episodeTimecode = document.getElementById('episode-timecode');
         let episodeStartedAt = null;
         let displayedEpisodeSeconds = 0;
-        const listingReadoutValue = document.getElementById('cupid-listing-id');
-        const confirmedListingValue = document.getElementById('cupid-confirmed-listing-id');
-        const reducedListingMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-        let lastReadListingId = '';
-        let displayedListingId = '';
-        let nextListingTickAt = 0;
-        let listingTickFeed = null;
-        let listingTickIds = [];
-        let listingTickIndex = 0;
         
         const scene = new THREE.Scene();
         const rotatingWorld = new THREE.Group();
@@ -400,10 +363,8 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
         scene.fog = new THREE.Fog(0x000000, 10, 75);
 
         // Camera Setup
-        const dollarParticleLayer = 2;
         const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 1000);
         camera.layers.enable(1);
-        camera.layers.enable(dollarParticleLayer);
         camera.position.set(28, 20, 40);
 
         // Renderer Setup
@@ -641,7 +602,7 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
             progress: 0,
         }; 
 
-        let tickerShown = false;
+        let hudShown = false;
         const walkerOpensEpisode = Math.random() < 0.25;
         const openingSearchDuration = 30;
         const openingAnxietyDuration = 15;
@@ -797,7 +758,6 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
             }
         }
 
-        const fartClouds = [];
         
         function createSurrealHaloTexture() {
             const canvas = document.createElement('canvas');
@@ -825,146 +785,6 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
         
         const surrealHaloTexture = createSurrealHaloTexture();
         
-        function createDollarSignTexture(colorHex) {
-            const canvas = document.createElement('canvas');
-            canvas.width = 256;
-            canvas.height = 256;
-            const ctx = canvas.getContext('2d');
-            const texture = new THREE.CanvasTexture(canvas);
-            
-            texture.colorSpace = THREE.SRGBColorSpace;
-            
-            const drawTexture = () => {
-                ctx.clearRect(0, 0, 256, 256);
-                
-                ctx.fillStyle = colorHex; 
-                ctx.font = '800 200px "MuseoModerno", sans-serif';
-                ctx.textAlign = 'center';
-                ctx.textBaseline = 'middle';
-                
-                ctx.fillText('$', 128, 128);
-                
-                ctx.strokeStyle = '#000000';
-                ctx.lineWidth = 5; 
-                ctx.strokeText('$', 128, 128);
-                
-                texture.needsUpdate = true; 
-            };
-
-            drawTexture();
-            if (document.fonts) {
-                document.fonts.ready.then(drawTexture);
-            }
-            
-            return texture;
-        }
-        
-        const dollarTextureGreen = createDollarSignTexture('#11b981');
-        const dollarTexturePink = createDollarSignTexture('#ff2a8d');
-        const dollarTextureSkyBlue = createDollarSignTexture('#87ceeb');
-
-        function createLVTexture() {
-            const canvas = document.createElement('canvas');
-            canvas.width = 512;
-            canvas.height = 512;
-            const ctx = canvas.getContext('2d');
-            ctx.fillStyle = '#4A3018';
-            ctx.fillRect(0, 0, 512, 512);
-            ctx.fillStyle = '#654321';
-            const size = 64;
-            for (let x = 0; x < 512 / size; x++) {
-                for (let y = 0; y < 512 / size; y++) {
-                    if ((x + y) % 2 === 0) ctx.fillRect(x * size, y * size, size, size);
-                }
-            }
-            const texture = new THREE.CanvasTexture(canvas);
-            texture.wrapS = THREE.RepeatWrapping;
-            texture.wrapT = THREE.RepeatWrapping;
-            texture.repeat.set(6, 6);
-            texture.colorSpace = THREE.SRGBColorSpace;
-            return texture;
-        }
-
-        const lvMaterial = new THREE.MeshStandardMaterial({
-            map: createLVTexture(), roughness: 0.9, metalness: 0.1,
-        });
-
-        function createFartCloud(position, trend) {
-            if (trend === 'unavailable') return;
-            const numParticles = 5 + Math.floor(Math.random() * 5);
-            const selectedTexture = trend === 'up'
-                ? dollarTextureGreen
-                : trend === 'down'
-                    ? dollarTexturePink
-                    : dollarTextureSkyBlue;
-
-            for (let i = 0; i < numParticles; i++) {
-                const spriteMat = new THREE.SpriteMaterial({
-                    map: selectedTexture,
-                    transparent: true,
-                    opacity: 1.0,
-                    depthWrite: false,
-                    depthTest: false,
-                    fog: false,
-                    toneMapped: false
-                });
-                const sprite = new THREE.Sprite(spriteMat);
-                sprite.layers.set(dollarParticleLayer);
-
-                sprite.position.copy(position);
-                sprite.position.x += (Math.random() - 0.5) * 3.5;
-                sprite.position.y += (Math.random() - 0.5) * 2.0;
-                sprite.position.z += (Math.random() - 0.5) * 3.5;
-
-                const initialScale = 0.2;
-                const targetScale = 2.0 + Math.random() * 4.0;
-                sprite.scale.set(initialScale, initialScale, initialScale);
-
-                rotatingWorld.add(sprite);
-
-                const angleH = Math.random() * Math.PI * 2;
-                const angleV = (Math.random() * 0.5 + 0.2) * Math.PI;
-                const speed = 5.0 + Math.random() * 6.0;
-                const vx = Math.cos(angleH) * Math.sin(angleV) * speed;
-                const vy = Math.cos(angleV) * speed + (2.0 + Math.random() * 2.0);
-                const vz = Math.sin(angleH) * Math.sin(angleV) * speed;
-
-                fartClouds.push({
-                    mesh: sprite,
-                    mat: spriteMat,
-                    age: 0,
-                    maxAge: 1.5 + Math.random() * 1.5,
-                    scale: initialScale,
-                    targetScale,
-                    velocity: new THREE.Vector3(vx, vy, vz),
-                    rotationSpeed: (Math.random() - 0.5) * 4.0
-                });
-            }
-        }
-
-        function updateFartClouds(delta) {
-            for (let i = fartClouds.length - 1; i >= 0; i--) {
-                const cloud = fartClouds[i];
-                cloud.age += delta;
-                
-                if (cloud.age >= cloud.maxAge) {
-                    rotatingWorld.remove(cloud.mesh);
-                    cloud.mat.dispose();
-                    fartClouds.splice(i, 1);
-                } else {
-                    const progress = cloud.age / cloud.maxAge;
-                    
-                    cloud.mesh.position.addScaledVector(cloud.velocity, delta);
-                    cloud.velocity.y += delta * 1.5;
-                    cloud.mat.rotation += cloud.rotationSpeed * delta;
-                    cloud.scale += (cloud.targetScale - cloud.scale) * delta * 8.0; 
-                    cloud.targetScale += delta * 1.5; 
-                    cloud.mesh.scale.set(cloud.scale, cloud.scale, cloud.scale);
-                    cloud.mat.opacity = progress > 0.85 ? (1.0 - progress) * (1 / 0.15) : 1.0;
-                }
-            }
-        }
-
         // Audio API SFX
         let audioCtx = null;
         let masterGainNode = null;
@@ -1641,11 +1461,6 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
                 comicTextElement.classList.remove('show');
                 comicTextElement.textContent = '';
             }
-            for (const particle of fartClouds) {
-                rotatingWorld.remove(particle.mesh);
-                particle.mat?.dispose();
-            }
-            fartClouds.length = 0;
             for (const ripple of ripples) {
                 rotatingWorld.remove(ripple.mesh);
                 ripple.mat?.dispose();
@@ -1725,34 +1540,6 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
                 this.brandInfo = brandInfo;
                 
                 this.isMother = brandInfo.isMother;
-                this.isLVActive = false;
-                this.lvTimer = 0;
-                this.lvBlend = { value: 0 };
-                this.lvBlendProgress = 0;
-                this.lvTransitionMaterials = new Map();
-                this.originalMaterials = new Map();
-                this.lvShoeMeshes = new Set();
-                if (this.isMother) {
-                    const shoeLabels = ['shoeone', 'shoetwo', 'shoethree', 'shoefour'];
-                    this.model.traverse((node) => {
-                        const name = String(node.name || '').toLowerCase();
-                        if (shoeLabels.some((label) => name.includes(label))) {
-                            node.traverse((child) => {
-                                if (child.isMesh) this.lvShoeMeshes.add(child);
-                            });
-                        }
-                    });
-                    this.model.traverse((node) => {
-                        const isLvShoe = this.lvShoeMeshes.has(node);
-                        if (
-                            node.isMesh &&
-                            (!node.userData.isGoldTarget || isLvShoe) &&
-                            !node.userData.isEarring
-                        ) {
-                            this.originalMaterials.set(node.uuid, node.material);
-                        }
-                    });
-                }
                 this.id = id;
                 this.groupPatternTarget = false;
                 this.excitementJumpElapsed = 0;
@@ -1896,51 +1683,7 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
 
             triggerFart() {
                 if (isInfoModalOpen() || isLaughterEffectsTakeoverActive() || this.state !== 'walking' || !this.model) return;
-                
-                const rearOffset = new THREE.Vector3(0, 0, -2.8).applyAxisAngle(new THREE.Vector3(0, 1, 0), this.model.rotation.y);
-                const fartPos = this.model.position.clone().add(rearOffset);
-                fartPos.y += 2.0; 
-
-                createFartCloud(fartPos, getCupidStockTrend(this.id));
                 showComicText("Pffffft!!!", true);
-            }
-
-            triggerLVPattern(duration = 20) {
-                if (!this.isMother || !this.model) return;
-                this.lvTimer = Math.max(0, Number(duration) || 20);
-                this.isLVActive = true;
-                this.model.traverse((node) => {
-                    if (
-                        !node.isMesh ||
-                        (node.userData.isGoldTarget && !this.lvShoeMeshes.has(node)) ||
-                        node.userData.isEarring
-                    ) return;
-                    const original = this.originalMaterials.get(node.uuid);
-                    if (!original) return;
-                    // Blend the two skins on the same surface to avoid overlapping meshes or opacity flicker.
-                    if (!this.lvTransitionMaterials.has(node.uuid)) {
-                        const createBlend = material => {
-                            const blended = material.clone();
-                            const hasOriginalMap = Boolean(material.map);
-                            blended.map = material.map || lvMaterial.map;
-                            blended.onBeforeCompile = shader => {
-                                shader.uniforms.lvBlend = this.lvBlend;
-                                shader.uniforms.lvMap = { value: lvMaterial.map };
-                                shader.fragmentShader = 'uniform float lvBlend;\nuniform sampler2D lvMap;\n' + shader.fragmentShader;
-                                shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', `
-                                    ${hasOriginalMap ? '#include <map_fragment>' : ''}
-                                    vec4 lvTexel = texture2D(lvMap, vMapUv);
-                                    diffuseColor.rgb = mix(diffuseColor.rgb, lvTexel.rgb, lvBlend);
-                                `);
-                            };
-                            blended.customProgramCacheKey = () => 'lv-skin-blend-' + hasOriginalMap;
-                            return blended;
-                        };
-                        this.lvTransitionMaterials.set(node.uuid,
-                            Array.isArray(original) ? original.map(createBlend) : createBlend(original));
-                    }
-                    node.material = this.lvTransitionMaterials.get(node.uuid);
-                });
             }
 
             speak(text, duration = 2000, dialogue = false, thoughtBubble = false, effectLeadMs = 0) {
@@ -2092,22 +1835,6 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
 
                 if (this.mixer) {
                     this.mixer.update(delta);
-                }
-
-                if (this.isMother && this.isLVActive) {
-                    this.lvTimer = Math.max(0, this.lvTimer - delta);
-                    const target = this.lvTimer > 1.5 ? 1 : 0;
-                    this.lvBlendProgress = THREE.MathUtils.clamp(
-                        this.lvBlendProgress + (target ? 1 : -1) * delta / 1.5, 0, 1);
-                    const blend = this.lvBlendProgress;
-                    this.lvBlend.value = blend * blend * (3 - 2 * blend);
-                    if (this.lvTimer <= 0 && blend === 0) {
-                        this.isLVActive = false;
-                        this.model.traverse((node) => {
-                            if (!node.isMesh || !this.originalMaterials.has(node.uuid)) return;
-                            node.material = this.originalMaterials.get(node.uuid);
-                        });
-                    }
                 }
 
                 if (!this.isMother && this.sitIdleAction) {
@@ -3039,66 +2766,6 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
             react: () => showComicText('Grrrrrrrrr!'),
         });
 
-        function listingNumber(id) {
-            const number = String(id ?? '')
-                .replace(/^(UK|US|DE|WORLDWIDE|UNKNOWN):/i, '')
-                .replace(/^v\d+\|(\d+)\|\d+$/i, '$1');
-            return /^\d+$/.test(number) ? number : '';
-        }
-
-        function tickListingReadout() {
-            if (!listingReadoutValue || !lastReadListingId) return;
-            if (reducedListingMotion.matches) {
-                if (displayedListingId !== lastReadListingId) {
-                    displayedListingId = lastReadListingId;
-                    listingReadoutValue.textContent = displayedListingId.padStart(12, '0');
-                }
-                return;
-            }
-            if (sceneTime < nextListingTickAt) return;
-            nextListingTickAt = sceneTime + 0.2;
-            if (listingTickFeed !== latestRecommendationFeed) {
-                listingTickFeed = latestRecommendationFeed;
-                listingTickIds = [...new Set((listingTickFeed?.categories ?? [])
-                    .flatMap(category => (category.dialogueItems ?? []).slice(0, 24))
-                    .map(item => listingNumber(item.id)).filter(Boolean))];
-                listingTickIndex = 0;
-            }
-            if (!listingTickIds.length) return;
-            const id = listingTickIds[listingTickIndex];
-            listingTickIndex = (listingTickIndex + 1) % listingTickIds.length;
-            if (id !== displayedListingId) {
-                displayedListingId = id;
-                listingReadoutValue.textContent = id.padStart(12, '0');
-            }
-        }
-
-        function recordListingRead(exchange) {
-            const listingId = listingNumber(exchange.item?.id);
-            if (!listingReadoutValue || !listingId) return;
-            const previousId = displayedListingId;
-            lastReadListingId = listingId;
-            displayedListingId = listingId;
-            nextListingTickAt = sceneTime + 1.5;
-            if (confirmedListingValue) confirmedListingValue.textContent = listingId;
-            const paddedId = listingId.padStart(12, '0');
-            if (!previousId || previousId.padStart(12, '0') === paddedId || reducedListingMotion.matches) {
-                listingReadoutValue.textContent = paddedId;
-                return;
-            }
-
-            const outgoing = document.createElement('span');
-            outgoing.textContent = previousId.padStart(12, '0');
-            outgoing.setAttribute('aria-hidden', 'true');
-            const incoming = document.createElement('span');
-            incoming.textContent = paddedId;
-            listingReadoutValue.replaceChildren(outgoing, incoming);
-            const options = { duration: 500, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' };
-            outgoing.animate([{ transform: 'translateY(0)' }, { transform: 'translateY(-100%)' }], options)
-                .addEventListener('finish', () => outgoing.remove(), { once: true });
-            incoming.animate([{ transform: 'translateY(100%)' }, { transform: 'translateY(0)' }], options);
-        }
-
         function updateEpisodeTimecode() {
             if (!episodeTimecode || sceneEntry?.getAttribute('aria-hidden') === 'true') return;
             if (episodeStartedAt === null) {
@@ -3122,7 +2789,7 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
                 guards.length === numGuards &&
                 guards.every((guard) => guard?.hasLanded && guard?.speechBubble);
 
-            if (museumGrwm.blocksDialogue || idiaSequence.active || !cupidNamesHaveAppeared || !tickerShown || !guardsReady || cupidNameSequenceActive || isLaughterEffectsTakeoverActive() || infoModal?.classList.contains('visible') || document.getElementById('cupid-id-overlay')?.classList.contains('visible') || dialogueActive || dialogueSelectionInFlight ||
+            if (museumGrwm.blocksDialogue || idiaSequence.active || !cupidNamesHaveAppeared || !hudShown || !guardsReady || cupidNameSequenceActive || isLaughterEffectsTakeoverActive() || infoModal?.classList.contains('visible') || document.getElementById('cupid-id-overlay')?.classList.contains('visible') || dialogueActive || dialogueSelectionInFlight ||
                 sceneTime < Math.max(nextDialogueAt, idiaCrossingDialogueResumeAt) || !latestRecommendationFeed || document.hidden) return;
 
             const searchingGuards = guards.filter(guard => guard.model?.visible && guard.state !== 'leaving-for-rest' && guard !== idiaEscortCupid);
@@ -3173,19 +2840,15 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
 
             dialogueActive = true;
             nextDialogueAt = Infinity;
-            if (exchange.category === 'lvmh' && exchange.assignedCupid === 0) {
-                guardsById[0]?.triggerLVPattern(20);
-            }
             const currentDialogueRun = ++dialogueRunId;
             if (exchange.category === 'benin') {
                 recordSessionFind(guardsById[exchange.assignedCupid]?.brandInfo?.symbol, exchange.item);
             }
-            recordListingRead(exchange);
             let savedThisExchange = false;
             let pendingCartSaves = 0;
             let elapsedMs = 0;
             const isHermesRoyalTreasure = isHermesRoyalTreasureListing(exchange.item);
-            const isTrackedBrandListing = ['lvmh', 'gucci', 'hermes'].includes(exchange.category);
+            const isTrackedBrandListing = exchange.category === 'hermes';
             const isDesignerExchange = exchange.kind === 'brandWatch';
             const itemPrice = formatCartStarburstPrice(exchange.item);
             const recommendationScore = Number(exchange.recommendationScore);
@@ -3209,10 +2872,6 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
                             showDialogueStarburst('DISTRACTED', distractedBurstDurationMs, true, false);
                             if (exchange.distractionReason === 'low-price-bronze-streak') {
                                 showSceneNarration('CUPIDs Are Distracted', '404 Benin Bronzes @ Venus’ Desire', 10000);
-                            } else if (exchange.category === 'lvmh' && exchange.assignedCupid === 0) {
-                                showSceneNarration('MOTHERSHIP DISTRACTED…', 'LV FIT TEST');
-                            } else if (exchange.category === 'gucci' && exchange.assignedCupid === 1) {
-                                showSceneNarration('CUPID-II DISTRACTED…', 'GUCCI FIT TEST');
                             }
                             const distractedCupid = guardsById[exchange.assignedCupid];
                             if (Math.random() < 0.35) {
@@ -3426,28 +3085,12 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
                 if (idiaIdCamera) updateIdiaIdCard();
                 else if (viewingIdiaGallery) updateCupidFindGallery(viewingIdiaGallery);
                 else if (activeCupidCardGuardId != null) updateCupidIdCard(activeCupidCardGuardId);
-                const tickerNodes = document.querySelectorAll('.change-BENIN');
-                const observedNodes = document.querySelectorAll('.observed-BENIN');
-                if (!observation?.observedAt) {
-                    tickerNodes.forEach((node) => { node.textContent = 'AWAITING ARCHIVE'; });
-                    observedNodes.forEach((node) => { node.textContent = ''; });
-                    return;
-                }
-                latestBeninObservation = observation;
-                const observedTime = new Date(observation.observedAt).toLocaleString([], {
-                    year: 'numeric', month: 'short', day: 'numeric',
-                    hour: 'numeric', minute: '2-digit'
-                });
-                const label = observation.changes.length
-                    ? `${observation.changes.length} CHANGES · Data as Of ·`
-                    : 'Data as Of ·';
-                tickerNodes.forEach((node) => { node.textContent = label; });
-                observedNodes.forEach((node) => { node.textContent = observedTime; });
+                if (!observation?.observedAt) return;
                 const guard = guards[guards.length - 1];
                 if (guard) {
                     guard.walkSpeed = guard.baseWalkSpeed * (1 + Math.min(observation.changes.length, 6) * 0.03);
                 }
-                if (tickerShown && !dialogueActive && nextDialogueAt === Infinity) {
+                if (hudShown && !dialogueActive && nextDialogueAt === Infinity) {
                     nextDialogueAt = sceneTime + 0.8;
                 }
             } catch (error) {
@@ -3492,8 +3135,7 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
         const motherUrl = motherUrls[Math.floor(Math.random() * motherUrls.length)];
         const orangeCupidUrl = 'https://pub-36e8ee32ae6c4abcbbbdc04c56be492c.r2.dev/orangewithrest.glb';
         const wakaUrl = 'https://pub-36e8ee32ae6c4abcbbbdc04c56be492c.r2.dev/waka.glb';
-        const CUPID_II_MODEL_URL = 'https://pub-36e8ee32ae6c4abcbbbdc04c56be492c.r2.dev/gucciwithrest.glb';
-        const modelProgress = [0, 0, 0];
+        const modelProgress = [0, 0];
 
         function updateLoadingUI() {
             const averageProgress = Math.min(100, Math.round(modelProgress.reduce((sum, progress) => sum + progress, 0) / modelProgress.length));
@@ -3521,7 +3163,6 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
             texture.colorSpace = THREE.SRGBColorSpace;
             return texture;
         }
-        const bronzeEnvMap = createMetalEnvMap(['#21160f', '#ffe2b5', '#a56836', '#160e09']);
         const goldEnvMap = createMetalEnvMap();
         const silverEnvMap = createMetalEnvMap(['#020305', '#ffffff', '#11151b', '#eeeeff']);
 
@@ -3606,7 +3247,6 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
         const daySkyTransition = createDaySkyTransition({
             element: document.getElementById('post-museum-day-sky'),
             moon: document.getElementById('scene-crescent'),
-            onBegin: () => document.getElementById('walker-exit-background')?.classList.remove('visible'),
         });
         const idiaPhotoCamera = new THREE.PerspectiveCamera(37, 1, camera.near, camera.far);
         const idiaPhotoTarget = new THREE.Vector3();
@@ -3658,9 +3298,6 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
                 : [];
             if (galleryFocused) {
                 if (postNameWalker?.model.visible) hiddenModels.push(postNameWalker.model);
-                for (const { mesh } of fartClouds) {
-                    if (mesh.visible) hiddenModels.push(mesh);
-                }
             }
             if (idiaIdCamera && idiaPlayer.visibleModel) hiddenModels.push(idiaPlayer.visibleModel);
             hiddenModels.forEach(model => { model.visible = false; });
@@ -3806,17 +3443,16 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
 
         let museumWithoutIdia = false;
 
-        function setMuseumBackdrop(visible) {
+        function setMuseumFloorHeight(visible) {
             // Move the floor and grounded models together so their local heights stay aligned.
             rotatingWorld.position.y = visible ? -MUSEUM_FLOOR_DROP : 0;
-            document.getElementById('walker-exit-background')?.classList.toggle('visible', visible);
         }
 
         function openIdiaMuseum(escortCupid = null) {
             secondView.close();
             if (idiaPlayer.active) {
                 museumWithoutIdia = true;
-                setMuseumBackdrop(true);
+                setMuseumFloorHeight(true);
             } else {
                 idiaSequence.begin({ escortCupid });
             }
@@ -3825,7 +3461,7 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
         const idiaSequence = createIdiaSequence({
             THREE, loader, world: rotatingWorld, camera, controls, guards,
             groundLevel: GROUND_LEVEL, narrate: showSceneNarration,
-            goldMaterial: goldMat, silverEnvMap, bronzeEnvMap,
+            silverEnvMap,
             onArrival: () => {
                 setIdiaLabel(document.getElementById('idia-entrance-name'), idiaSequence.displayName);
                 museumWalkerPass.preload();
@@ -3860,7 +3496,7 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
             },
             onMuseumChange: (visible) => {
                 secondView.close();
-                setMuseumBackdrop(visible);
+                setMuseumFloorHeight(visible);
                 if (!visible) idiaPaparazziPhotos.clear();
                 if (visible) {
                     stopCupidDialogueForIdia();
@@ -3894,12 +3530,7 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
             },
         });
 
-        function revealGrwmMuseum(showImage = true) {
-            const background = document.getElementById('walker-exit-background');
-            if (showImage) {
-                background?.classList.add('museum-returning', 'visible');
-                sceneTimeout(() => background?.classList.remove('museum-returning'), 3000);
-            }
+        function revealGrwmMuseum() {
             if (museumCameraLocked && !walkerExitCameraLocked) return;
             museumCameraLocked = true;
             walkerExitCameraLocked = false;
@@ -3993,7 +3624,7 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
                 const canvas = document.getElementById('canvas-container');
                 canvas?.classList.add('grwm-scene-return');
                 sceneTimeout(() => canvas?.classList.remove('grwm-scene-return'), 3000);
-                revealGrwmMuseum(false);
+                revealGrwmMuseum();
                 museumReturn.begin(() => {
                     ready();
                 }, { showMuseum: true });
@@ -4335,7 +3966,6 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
             floorRotationSpeed = 0;
             cupidNameSequenceActive = false;
             cupidNamesHaveAppeared = true;
-            document.getElementById('walker-exit-background')?.classList.remove('visible');
             document.querySelectorAll('.grwm-pop-icon').forEach(icon => icon.remove());
             // Reset callbacks can schedule effects: discard them before opening the destination.
             sceneTimers = [];
@@ -4359,12 +3989,6 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
                 guard.motherTransitionDirection = null;
                 guard.motherWalkTimer = 18 + Math.random() * 72;
                 guard.motherRestTimer = 0;
-                guard.isLVActive = false; guard.lvTimer = 0;
-                guard.lvBlendProgress = 0;
-                if (guard.lvBlend) guard.lvBlend.value = 0;
-                guard.model.traverse(node => {
-                    if (guard.originalMaterials?.has(node.uuid)) node.material = guard.originalMaterials.get(node.uuid);
-                });
                 guard.excitementJumpElapsed = guard.excitementJumpDuration = guard.excitementJumpOffset = 0;
                 guard.excitementSpinElapsed = guard.excitementSpinDuration = 0;
                 guard.lastStepPhase = null;
@@ -4760,7 +4384,6 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
                 recordSessionFind(idiaPlayerGallery, listing);
                 const words = listing.title.trim().split(/\s+/);
                 idiaListingBubble.textContent = words.slice(0, 5).join(' ') + (words.length > 5 ? '…' : '');
-                recordListingRead({ item: exchange.listing });
                 playSpeechBubbleSound();
                 exchange.stage = 'title';
                 exchange.nextAt = sceneTime + 5.5;
@@ -5276,14 +4899,8 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
                 console.warn('Could not load the orange CUPID model, using Waka:', error);
                 return loadModel(wakaUrl, 1);
             }),
-            loadModel(CUPID_II_MODEL_URL, 2).catch((error) => {
-                modelProgress[2] = 100;
-                updateLoadingUI();
-                console.warn('Could not load the Cupid-II model:', error);
-                return null;
-            }),
             entryReady,
-        ]).then(([motherGltf, orangeGltf, cupidIIGltf]) => {
+        ]).then(([motherGltf, orangeGltf]) => {
             const firstAssignment = includeMothership ? 0 : 1;
             const castSize = fullOrangeCupidCount + (includeMothership ? 1 : 0);
             const castAssignments = CUPID_ASSIGNMENTS.slice(firstAssignment, firstAssignment + castSize);
@@ -5293,20 +4910,12 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
                 const isMother = cupidAssignment.isMother;
                 const isSecondMama = isMother && motherUrl.endsWith('/heeler.glb');
 
-                const isCupidII = cupidAssignment.code === 'CUPID-II';
-                const wearsGucciAccessories = isCupidII && Math.random() < 0.5;
-                const sourceGltf = isMother ? motherGltf : (isCupidII && cupidIIGltf?.scene ? cupidIIGltf : orangeGltf);
+                const sourceGltf = isMother ? motherGltf : orangeGltf;
                 const clone = SkeletonUtils.clone(sourceGltf.scene);
                 clone.userData.isSecondMama = isSecondMama;
 
                 clone.traverse((node) => {
                     node.layers.enable(1);
-                    if (isCupidII && /guccihead|guccii?waist/i.test(node.name || '')) {
-                        node.traverse((child) => {
-                            child.userData.preserveOriginalCupidColor = true;
-                            if (child.isMesh) child.visible = wearsGucciAccessories;
-                        });
-                    }
                     if (node.isMesh) {
                         node.castShadow = true;
                         node.receiveShadow = true;
@@ -5349,8 +4958,6 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
                     if (node.isMesh && node.material) {
                         if (node.userData.isGoldTarget) {
                             node.material = goldMat;
-                        } else if (node.userData.preserveOriginalCupidColor) {
-                            return;
                         } else {
                             if (node.userData.isEarring) {
                                 node.userData.goldMat = goldMat;
@@ -5610,7 +5217,6 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
             const id = `episode-${position}-view`;
             return createSecondView({
                 THREE, renderer, scene, mainCamera: camera, name,
-                excludedLayer: dollarParticleLayer,
                 button: document.getElementById(`${id}-toggle`),
                 panel: document.getElementById(`${id}-panel`),
                 canvas: document.getElementById(id),
@@ -5685,7 +5291,6 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
             const delta = clock.getDelta();
             sceneTime += delta;
             updateEpisodeTimecode();
-            tickListingReadout();
             if (cartLaughTakeoverActive) {
                 // Freeze all scene-timed dialogue and visual effects while the laugh takes over.
                 laughRemaining -= delta;
@@ -5723,7 +5328,6 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
             controls.enableZoom = true;
 
             updateRipples(delta);
-            updateFartClouds(delta);
             const idiaTrailLeader = updateIdiaCupidTrail();
             updateHQPerformance(delta);
             if (!idiaTrailLeader) {
@@ -5807,14 +5411,10 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
             }
 
             const guardsReadyForHud = guards.length === numGuards && guards.every(g => g.state === 'walking');
-            if (!tickerShown && guardsReadyForHud) {
+            if (!hudShown && guardsReadyForHud) {
                 if (!moonRevealed) {
                     document.getElementById('scene-crescent')?.classList.add('visible');
                     moonRevealed = true;
-                }
-                const tickerHud = document.getElementById('ticker-hud');
-                if (tickerHud) {
-                    tickerHud.classList.add('visible');
                 }
                 const rosterList = document.getElementById('roster-list');
                 const controlsContainer = document.getElementById('controls-container');
@@ -5822,7 +5422,7 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
                     rosterList?.classList.add('visible');
                     controlsContainer?.classList.add('visible');
                 }, 700);
-                tickerShown = true;
+                hudShown = true;
                 if (latestRecommendationFeed) nextDialogueAt = sceneTime + 1.2;
             }
 
@@ -6053,7 +5653,7 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
         });
         rosterToggleButton?.addEventListener('click', (event) => {
             event.stopPropagation();
-            if ((!tickerShown && !idiaSequence.active) || !rosterList) return;
+            if ((!hudShown && !idiaSequence.active) || !rosterList) return;
             updateCupidRoster();
             rosterList.classList.add('visible');
             const isExpanded = rosterList.classList.toggle('roster-expanded');
@@ -6078,7 +5678,7 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
 
         rosterItems.forEach((item, index) => {
             item.addEventListener('click', () => {
-                if (guardsById[index] && (tickerShown || idiaSequence.active) && !cupidNameSequenceActive) {
+                if (guardsById[index] && (hudShown || idiaSequence.active) && !cupidNameSequenceActive) {
                     closeRosterList();
                     openCupidIdCard(index, false, true);
                     playSpeechBubbleSound();
@@ -6126,7 +5726,9 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
                 pauseSceneForInfo();
                 infoModal.classList.add('visible');
                 infoModal.setAttribute('aria-hidden', 'false');
-                infoModal.focus({ preventScroll: true });
+                const copy = infoModal.querySelector('.statement-copy');
+                copy.scrollTop = 0;
+                copy.focus({ preventScroll: true });
             });
             document.getElementById('info-modal-close')?.addEventListener('click', (event) => {
                 event.stopPropagation();

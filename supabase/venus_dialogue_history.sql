@@ -1,7 +1,7 @@
 -- Run once in the Supabase SQL editor to share CUPID dialogue history across devices.
 create table if not exists public.venus_dialogue_history (
   item_id text primary key,
-  category text check (category in ('lvmh', 'gucci', 'hermes', 'prada', 'benin')),
+  category text check (category in ('hermes', 'prada', 'benin')),
   cupid_id text check (cupid_id in ('CUPID-I', 'CUPID-II', 'CUPID-III', 'CUPID-IV')),
   first_seen_at timestamptz not null default now()
 );

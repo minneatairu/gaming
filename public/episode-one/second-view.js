@@ -140,7 +140,7 @@ export function createSecondView({ THREE, renderer, scene, mainCamera, excludedL
       camera.position.y += subject.distance * 0.2;
       camera.lookAt(center);
       camera.layers.mask = mainCamera.layers.mask;
-      camera.layers.disable(excludedLayer);
+      if (excludedLayer != null) camera.layers.disable(excludedLayer);
 
       const previousTarget = renderer.getRenderTarget();
       const updateShadows = renderer.shadowMap.autoUpdate;

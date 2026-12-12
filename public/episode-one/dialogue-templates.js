@@ -55,7 +55,6 @@ function shortTitle(item, maxWords = MAX_TITLE_WORDS) {
     .split(' ')
     .slice(0, maxWords)
     .join(' ')
-    .replace(/\bgucci\b/gi, 'Gucci')
     .replace(/\bherm[eè]s\b/gi, 'Hermes');
 }
 
@@ -239,13 +238,9 @@ function isBrandWatchCandidate(item, categoryCode) {
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, ' ')
     .trim();
-  const matchesBrand = categoryCode === 'lvmh'
-    ? title.includes('louis vuitton')
-    : categoryCode === 'gucci'
-      ? title.includes('gucci')
-      : categoryCode === 'hermes'
-        ? title.includes('hermes')
-        : categoryCode === 'prada' && title.includes('prada');
+  const matchesBrand = categoryCode === 'hermes'
+    ? title.includes('hermes')
+    : categoryCode === 'prada' && title.includes('prada');
   if (!matchesBrand) return false;
 
   const amount = currentQuestionPrice(item)?.amount ?? priceValue(item);
@@ -450,7 +445,7 @@ function listedPriceReply(item) {
 }
 
 function buildBrandWatchConversation(item, categoryCode, assignedCupid, random, isRecommendation = false) {
-  const brand = categoryCode === 'lvmh' ? 'LV' : categoryCode === 'gucci' ? 'Gucci' : categoryCode === 'prada' ? 'Prada' : 'Hermes';
+  const brand = categoryCode === 'prada' ? 'Prada' : 'Hermes';
   const otherSpeakers = ALL_CUPIDS.filter((speaker) => speaker !== assignedCupid);
   const asker = otherSpeakers[Math.floor(random() * otherSpeakers.length)];
   const discoveryLabel = brand;
@@ -712,7 +707,7 @@ export function createDialogueSelector({
   return (feed, { statusOnly = false } = {}) => {
     const categories = (feed?.categories || []).filter(
       (category) =>
-        ['benin', 'gucci', 'hermes', 'lvmh', 'prada'].includes(category?.code) &&
+        ['benin', 'hermes', 'prada'].includes(category?.code) &&
         Array.isArray(category.dialogueItems)
     );
     const candidates = [];
@@ -763,7 +758,7 @@ export function createDialogueSelector({
             normalizedCandidateTitle.includes('royal treasure of benin'));
         const isBeninListing = category.code === 'benin' &&
           titleIsBeninSearchCandidate(item) && !excludedBeninListing(item);
-        const isBrandWatch = (['lvmh', 'gucci', 'hermes', 'prada'].includes(category.code) &&
+        const isBrandWatch = (['hermes', 'prada'].includes(category.code) &&
           isBrandWatchCandidate(item, category.code)) || isHermesRoyalTreasure;
         if (!isBeninListing && !isBrandWatch) continue;
 
@@ -872,17 +867,11 @@ export function createDialogueSelector({
 
     const candidate = pool[0];
     const isBrandWatch = candidate.isBrandWatch;
-    const assignedCupid = candidate.isHermesRoyalTreasure
+    const assignedCupid = candidate.isHermesRoyalTreasure || candidate.category.code === 'hermes'
       ? CUPID.DE
-      : candidate.category.code === 'lvmh'
-        ? CUPID.UK
-        : candidate.category.code === 'hermes'
-          ? CUPID.DE
-          : candidate.category.code === 'gucci'
-            ? CUPID.US
-            : candidate.category.code === 'prada'
-              ? CUPID.WORLDWIDE
-              : speakerForBeninMarketplace(candidate.item);
+      : candidate.category.code === 'prada'
+        ? CUPID.WORLDWIDE
+        : speakerForBeninMarketplace(candidate.item);
     const lines = isBrandWatch
       ? buildBrandWatchConversation(
           candidate.item,
@@ -893,7 +882,6 @@ export function createDialogueSelector({
         )
       : buildConversation(candidate.facts, random, questionTopicCounts);
     if (!lines.length) return null;
-    // Designer assignments are fixed: CUPID-II follows Gucci; CUPID-IV follows Prada.
 
     const selectedId = String(candidate.item.id);
     if (candidate.recommendation) {

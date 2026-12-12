@@ -25,7 +25,7 @@ test('bronze searches fetch deeper pages and stop when eBay has no next page', a
   assert.deepEqual(calls.map(url => url.searchParams.get('offset')), ['0', '200']);
   assert.ok(calls.every(url => url.searchParams.get('limit') === '200'));
   calls.length = 0;
-  await api.searchMarketplace('Gucci', 'AUCTION', { label: 'UK', marketplaceId: 'EBAY_GB' }, 'test');
+  await api.searchMarketplace('Prada', 'AUCTION', { label: 'UK', marketplaceId: 'EBAY_GB' }, 'test');
   assert.equal(calls.length, 1);
   assert.equal(calls[0].searchParams.get('limit'), '50');
 });
@@ -67,7 +67,7 @@ test('collector saves bronzes beyond twenty while bounding extra calls and retai
   });
   const discoveries = [];
   const samples = await api.fetchArchiveSamples([], items => discoveries.push(...items), new Date(0));
-  assert.equal(searchCalls, 100);
+  assert.equal(searchCalls, 84);
   assert.deepEqual(frenchQueries.sort(), ['Bronze du Bénin', 'Bronze du Bénin', 'Reine Idia', 'Reine Idia']);
   const global = samples.benin.filter(item => item.marketplace === 'WORLDWIDE');
   assert.equal(global.filter(item => item.id === 'WORLDWIDE:Benin bronze statue-0').length, 1);
@@ -77,8 +77,8 @@ test('collector saves bronzes beyond twenty while bounding extra calls and retai
   assert.equal(discoveries.filter(item => item.marketplace === 'WORLDWIDE' && item.item_id === 'french-only').length, 1);
   assert.equal(detailCalls, 100);
   assert.ok(samples.benin.filter(item => !/herm[eè]s/i.test(item.title)).length > 80);
-  assert.ok(samples.gucci.length <= 80);
-  assert.equal(discoveries.filter(item => item.category === 'gucci').length, 200);
+  assert.ok(samples.prada.length <= 80);
+  assert.equal(discoveries.filter(item => item.category === 'prada').length, 200);
   assert.ok(discoveries.every(item => item.item_id && item.marketplace));
   assert.ok(samples.benin.every(item => item.id));
 });
@@ -89,7 +89,7 @@ test('older bronze discoveries remain available without extending the designer w
   const rows = [
     { category: 'benin', observed_at: new Date(now - 3600000).toISOString(), items: [] },
     { category: 'benin', observed_at: new Date(now - 12 * 3600000).toISOString(), items: [makeItem('bronze', 'Benin bronze plaque'), makeItem('silk', 'Hermes Royal Treasure of Benin')] },
-    { category: 'gucci', observed_at: new Date(now - 12 * 3600000).toISOString(), items: [makeItem('gucci', 'Gucci handbag')] },
+    { category: 'prada', observed_at: new Date(now - 12 * 3600000).toISOString(), items: [makeItem('prada', 'Prada handbag')] },
   ];
   const module = { exports: {} };
   const archive = load(() => { throw new Error('No eBay calls needed'); });
@@ -105,5 +105,5 @@ test('older bronze discoveries remain available without extending the designer w
   const bronze = response.categories.find(category => category.code === 'benin');
   assert.equal(bronze.items.length, 1);
   assert.equal(bronze.items[0].id, 'bronze');
-  assert.equal(response.categories.find(category => category.code === 'gucci').items.length, 0);
+  assert.equal(response.categories.find(category => category.code === 'prada').items.length, 0);
 });

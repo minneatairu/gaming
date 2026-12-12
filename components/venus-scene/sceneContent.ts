@@ -34,15 +34,9 @@ export const sceneContent = {
     'https://pub-36e8ee32ae6c4abcbbbdc04c56be492c.r2.dev/mascaratwo.mp4',
     'https://pub-36e8ee32ae6c4abcbbbdc04c56be492c.r2.dev/mascarathree.mp4',
   ],
-  marketStocks: [
-    { cupidId: 'CUPID-I', label: 'CUPID-I', symbol: 'LVMUY' },
-    { cupidId: 'CUPID-II', label: 'CUPID-II', symbol: 'PPRUY' },
-    { cupidId: 'CUPID-III', label: 'CUPID-III', symbol: 'HESAY' },
-    { cupidId: 'CUPID-IV', label: 'CUPID-IV', symbol: 'PRDSY' },
-  ],
   sources: [
-    { code: 'CUPID-I', originalName: 'LVMH', symbol: 'UK', isMother: true, category: 'lvmh', goal: 'UK', initialStatus: 'Archive loading…' },
-    { code: 'CUPID-II', originalName: 'Gucci', symbol: 'US', isMother: false, category: 'gucci', goal: 'US', initialStatus: 'Archive loading…' },
+    { code: 'CUPID-I', originalName: 'UK', symbol: 'UK', isMother: true, category: 'benin', goal: 'UK', initialStatus: 'Archive loading…' },
+    { code: 'CUPID-II', originalName: 'US', symbol: 'US', isMother: false, category: 'benin', goal: 'US', initialStatus: 'Archive loading…' },
     { code: 'CUPID-III', originalName: 'Hermes', symbol: 'DE', isMother: false, category: 'hermes', goal: 'DE', initialStatus: 'Archive loading…' },
     { code: 'CUPID-IV', originalName: 'Prada', symbol: 'WORLDWIDE', isMother: false, category: 'prada', goal: 'Worldwide', initialStatus: 'Archive loading…' },
   ],

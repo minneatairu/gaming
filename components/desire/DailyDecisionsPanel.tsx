@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 
 type Decision = {
   decision_date: string;
-  category: 'lvmh' | 'gucci' | 'hermes' | 'prada' | 'benin';
+  category: 'hermes' | 'prada' | 'benin';
   item_id: string;
   title: string;
   listing: {
@@ -26,8 +26,6 @@ type ResponseData = {
 
 const CATEGORY_LABEL: Record<Decision['category'], string> = {
   benin: 'Benin Bronze',
-  lvmh: 'LV',
-  gucci: 'Gucci',
   hermes: 'Hermès',
   prada: 'Prada',
 };

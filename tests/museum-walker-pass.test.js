@@ -42,7 +42,6 @@ test('foreground render keeps the world image and gives walker its own depth buf
  const calls=[];const world={},foreground={},camera={};
  const renderer={autoClear:true,render(scene){calls.push(scene)},clearDepth(){calls.push('depth')}};
  const walker = { visible: true };
- const particle = { visible: true };
  const ctx = vm.createContext({
    renderer, scene: world, camera, museumForegroundScene: foreground, museumWalkerPass: { active: true },
    idiaPlayer: { presenting: false }, idiaShadowFollow: { update() {} },
@@ -52,18 +51,17 @@ test('foreground render keeps the world image and gives walker its own depth buf
    idiaSequence: { getShadowCenter() { return false; } }, idiaShadowCenter: {},
    sceneRoot: { classList: { contains: name => name === 'cupid-gallery-focused' && ctx.activeCupidCardGuardId !== null } },
    activeCupidCardGuardId: null, idiaIdCamera: null, guards: [],
-   postNameWalker: { model: walker }, fartClouds: [{ mesh: particle }],
+   postNameWalker: { model: walker },
  });
  vm.runInContext(main.slice(start,end),ctx);ctx.renderEpisodeFrame();
  assert.deepEqual(calls,[world,'depth',foreground]);assert.equal(renderer.autoClear,true);
 
  ctx.activeCupidCardGuardId = 0;
  calls.length = 0;
- renderer.render = scene => calls.push([scene, walker.visible, particle.visible]);
+ renderer.render = scene => calls.push([scene, walker.visible]);
  ctx.renderEpisodeFrame();
- assert.deepEqual(calls, [[world, false, false]]);
+ assert.deepEqual(calls, [[world, false]]);
  assert.equal(walker.visible, true);
- assert.equal(particle.visible, true);
 });
 test('walker footsteps follow both heel strikes including the animation loop wrap',async()=>{
  const {walkerHeelBeats}=await load();

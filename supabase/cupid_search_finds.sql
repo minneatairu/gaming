@@ -1,6 +1,6 @@
 -- Apply once in Supabase SQL Editor. Keep discoveries independently of archive cleanup.
 create table if not exists public.cupid_search_finds (
-  category text not null check (category in ('lvmh','gucci','hermes','prada','benin')),
+  category text not null check (category in ('hermes','prada','benin')),
   marketplace text not null check (marketplace in ('UK','US','DE','WORLDWIDE','UNKNOWN')),
   item_id text not null,
   first_found_at timestamptz not null,
@@ -27,7 +27,7 @@ from (
   select category, saved_at, coalesce(listing, '{}'::jsonb) || jsonb_build_object('id', item_id) from public.venus_cart_items
 ) discoveries
 where item->>'id' is not null
-  and category in ('lvmh','gucci','hermes','prada','benin')
+  and category in ('hermes','prada','benin')
 group by 1,2,3
 on conflict (category, marketplace, item_id) do update
 set first_found_at = least(cupid_search_finds.first_found_at, excluded.first_found_at);
@@ -38,7 +38,7 @@ language sql stable security definer set search_path = public
 as $$
   select cupid.id, count(distinct finds.item_id)::bigint
   from (values
-    ('CUPID-I','lvmh','UK'), ('CUPID-II','gucci','US'),
+    ('CUPID-I',null,'UK'), ('CUPID-II',null,'US'),
     ('CUPID-III','hermes','DE'), ('CUPID-IV','prada','WORLDWIDE')
   ) as cupid(id, designer, region)
   left join public.cupid_search_finds finds

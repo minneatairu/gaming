@@ -4,16 +4,13 @@ import SceneCrescentMoon from '@/components/venus-scene/SceneCrescentMoon';
 import { sceneContent } from '@/components/venus-scene/sceneContent';
 import SceneCanvas from '@/components/venus-scene/SceneCanvas';
 import EpisodeHud from './EpisodeHud';
-import SceneMarketQuoteFeed from '@/components/venus-scene/SceneMarketQuoteFeed';
 import MuseumGrwmOverlay from '@/components/venus-scene/MuseumGrwmOverlay';
-// import EpisodeTicker from './EpisodeTicker';
 
 export default function EpisodeExperience() {
   const runtimeConfig = {
     grwmVideos: sceneContent.grwmVideos,
     grwmIntroVideos: sceneContent.grwmIntroVideos,
     grwmCaptions: sceneContent.grwmCaptions,
-    marketStocks: sceneContent.marketStocks,
     sources: sceneContent.sources.map(({ code, originalName, symbol, isMother, category, goal }) => ({
       code, originalName, symbol, isMother, category, goal,
     })),
@@ -28,14 +25,11 @@ export default function EpisodeExperience() {
           __html: JSON.stringify(runtimeConfig).replace(/</g, '\\u003c'),
         }}
       />
-      <SceneMarketQuoteFeed />
       <Starfield />
-      <div id="walker-exit-background" aria-hidden="true" />
       <div id="post-museum-day-sky" aria-hidden="true" />
       <MuseumGrwmOverlay />
       <SceneCrescentMoon />
       <SceneCanvas />
-      {/* <EpisodeTicker /> */}
       <EpisodeHud />
       <div id="idia-crossing-fade" aria-hidden="true" />
       <div id="idia-instruction-slides" aria-hidden="true" hidden>
@@ -78,11 +72,6 @@ export default function EpisodeExperience() {
       <div id="episode-hud">
         <aside id="episode-stats" aria-label="Episode stats" hidden>
           <dl className="episode-stat-rows">
-            <dt>eBay Feed</dt>
-            <dd>
-              <span id="cupid-listing-id" aria-hidden="true">000000000000</span>
-              <span id="cupid-confirmed-listing-id" className="sr-only">Waiting for a listing</span>
-            </dd>
             <dt>Runtime</dt>
             <dd id="episode-timecode">00:00:00</dd>
           </dl>
@@ -137,7 +126,7 @@ export default function EpisodeExperience() {
         </section>
       </div>
    
-      <Script src="/episode-one.js?v=bbl-portrait" type="module" strategy="afterInteractive" />
+      <Script src="/episode-one.js?v=bbl-cream" type="module" strategy="afterInteractive" />
     </main>
   );
 }

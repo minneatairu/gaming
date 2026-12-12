@@ -35,9 +35,9 @@ test('narration waits for the video grid exit and then shows title-case titles',
   assert.equal(nodes['scene-narration-kicker'].textContent, 'At Venus Lab');
   vm.runInContext("showSceneNarration('At the Museum', 'Idia wanders.');", sandbox);
   assert.equal(nodes['scene-narration-kicker'].textContent, 'At the Museum');
-  vm.runInContext("showSceneNarration('At the Museum', 'Idia(Q-2) and Idia(B) walk in.');", sandbox);
+  vm.runInContext("showSceneNarration('At the Museum', 'Idia(Q) and Idia(B) walk in.');", sandbox);
   assert.deepEqual(nodes['scene-narration-body'].children, [
-    'Idia', { tagName: 'sup', className: 'idia-suffix', textContent: '(Q-2)' },
+    'Idia', { tagName: 'sup', className: 'idia-suffix', textContent: '(Q)' },
     ' and Idia', { tagName: 'sup', className: 'idia-suffix', textContent: '(B)' }, ' walk in.',
   ]);
   assert.equal(classes.has('visible'), true);

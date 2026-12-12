@@ -56,7 +56,7 @@ test('Idia and her paparazzi cue wait for every Cupid, including a late departur
  const events=[];
  const early={model:{visible:false}},late={model:{visible:true}};
  const character={root:{visible:false}};
- const ctx=vm.createContext({phase:'preparing',elapsed:25,departures:[{guard:early},{guard:late}],character,onArrival(){},onEnter(){assert.equal(late.model.visible,false);events.push('paparazzi')},walkAgain(){events.push('walk')},displayName:()=> 'Idia(Q-2)',narrate(){}});
+ const ctx=vm.createContext({phase:'preparing',elapsed:25,departures:[{guard:early},{guard:late}],character,onArrival(){},onEnter(){assert.equal(late.model.visible,false);events.push('paparazzi')},walkAgain(){events.push('walk')},displayName:()=> 'Idia(Q)',narrate(){}});
  const start=source.indexOf("    if (phase === 'preparing') {");
  vm.runInContext('function tick(){'+source.slice(start,source.indexOf("    if (phase === 'outside-pass')",start))+'}',ctx);
  ctx.tick();assert.equal(character.root.visible,false);assert.equal(ctx.phase,'preparing');assert.deepEqual(events,[]);

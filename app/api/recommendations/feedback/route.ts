@@ -29,9 +29,9 @@ type FeedbackResponse = {
 
 function emptyFeedback(): FeedbackResponse {
   return {
-    preferences: { lvmh: {}, gucci: {}, hermes: {}, prada: {}, benin: {} },
-    decisions: { lvmh: {}, gucci: {}, hermes: {}, prada: {}, benin: {} },
-    acceptedCounts: { lvmh: 0, gucci: 0, hermes: 0, prada: 0, benin: 0 },
+    preferences: { hermes: {}, prada: {}, benin: {} },
+    decisions: { hermes: {}, prada: {}, benin: {} },
+    acceptedCounts: { hermes: 0, prada: 0, benin: 0 },
   };
 }
 

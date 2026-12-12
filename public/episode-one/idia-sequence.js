@@ -1,4 +1,4 @@
-import { applyIdiaFit, applyMuseFit, applyAccessoryFit, applyIdiaSilver } from '/episode-one/idia-fits.js?v=leopard-silver-accessories';
+import { applyIdiaFit, applyMuseFit, applyIdiaSilver } from '/episode-one/idia-fits.js?v=leopard-only';
 import { createIdiaMetalGlints } from '/episode-one/idia-metal-glints.js?v=mask-draw-order-20261011';
 
 // Midpoints of the lowering and rising halves of each animation loop.
@@ -69,7 +69,7 @@ export function smoothIdiaYaw(current, target, delta, response = 4, maxSpeed = I
   return current + Math.max(-limit, Math.min(limit, step));
 }
 
-export function createIdiaSequence({ THREE, loader, world, camera, controls, guards, groundLevel, narrate, goldMaterial = null, silverEnvMap = null, bronzeEnvMap = null, onGuardDeparture = () => {}, onGuardReturn = () => {}, onGuardFlightStart = () => {}, onMuseumChange = () => {}, onFlightStart = () => {}, onEnter = () => {}, onExit = () => {}, onArrival = () => {}, onWorkout = () => {}, playHeelSound = () => {}, playPushUpSound = () => {}, beginOutsidePass = () => {}, outsidePassActive = () => false }) {
+export function createIdiaSequence({ THREE, loader, world, camera, controls, guards, groundLevel, narrate, silverEnvMap = null, onGuardDeparture = () => {}, onGuardReturn = () => {}, onGuardFlightStart = () => {}, onMuseumChange = () => {}, onFlightStart = () => {}, onEnter = () => {}, onExit = () => {}, onArrival = () => {}, onWorkout = () => {}, playHeelSound = () => {}, playPushUpSound = () => {}, beginOutsidePass = () => {}, outsidePassActive = () => false }) {
   let endingIdleElapsed = 0;
   let endingIdleDuration = 30;
   let entranceDistance = 0;
@@ -81,7 +81,6 @@ export function createIdiaSequence({ THREE, loader, world, camera, controls, gua
   let escortCupid = null;
   let loading = false;
   let character = null;
-  let fit;
   const departures = [];
   let route = [];
   let right;
@@ -134,7 +133,7 @@ export function createIdiaSequence({ THREE, loader, world, camera, controls, gua
         return;
       }
       const model = gltf.scene;
-      const leopardMap = new THREE.TextureLoader().load('https://pub-36e8ee32ae6c4abcbbbdc04c56be492c.r2.dev/Seamless%20Golden%20Leopard%20Fur%20Pattern.png');
+      const leopardMap = new THREE.TextureLoader().load('/leopard-fur.png');
       leopardMap.colorSpace = THREE.SRGBColorSpace;
       leopardMap.flipY = false; // Match the GLB's exported UV convention.
       leopardMap.wrapS = leopardMap.wrapT = THREE.RepeatWrapping;
@@ -150,9 +149,6 @@ export function createIdiaSequence({ THREE, loader, world, camera, controls, gua
       const height = bounds.max.y - bounds.min.y;
       model.scale.setScalar(19.8 / Math.max(height, 0.001));
       const scaledBounds = new THREE.Box3().setFromObject(model, true);
-      const fitMaterials = [];
-      const museMaterials = [];
-      const accessoryMaterials = [];
       model.traverse(node => {
         node.layers.enable(1);
         if (node.isMesh) {
@@ -170,39 +166,26 @@ export function createIdiaSequence({ THREE, loader, world, camera, controls, gua
           let finish = null;
           while (label) {
             const name = (label.name || '').toLowerCase();
-            if (/^(shoeone|shoetwo|shoethree|shoefour|earrings|necklace)$/.test(name)) { finish = 'gold'; break; }
+            if (/^(shoeone|shoetwo|shoethree|shoefour|earrings|necklace|glasses)$/.test(name)) { finish = 'silver'; break; }
             if (/^(museone|musetwo|musethree)$/.test(name)) { finish = 'muse'; break; }
-            if (name === 'glasses') { finish = 'silver'; break; }
             label = label.parent;
           }
-            if (finish === 'gold' || finish === 'silver' || finish === 'muse') metalMeshes.push(node);
-            const prepare = material => {
-              const copy = clone(finish === 'gold' && goldMaterial ? goldMaterial : material);
-              if (finish === 'gold') {
-                if (!goldMaterial) {
-                  copy.map = null; copy.color?.set('#ffd700'); copy.metalness = 1; copy.roughness = .2;
-                }
-                accessoryMaterials.push({ material: copy, goldTemplate: copy.clone() });
-
-
-              } else if (finish === 'muse') {
-                museMaterials.push(copy);
-                applyMuseFit(copy, 'leopard', bronzeEnvMap, silverEnvMap);
-              } else if (finish === 'silver') {
-                applyIdiaSilver(copy, silverEnvMap);
-              } else if (!finish) {
-                fitMaterials.push({ mesh: node, material: copy });
-              }
-              return copy;
-            };
-            node.material = Array.isArray(node.material) ? node.material.map(prepare) : prepare(node.material);
+          if (finish) metalMeshes.push(node);
+          const prepare = material => {
+            const copy = clone(material);
+            if (finish === 'muse') applyMuseFit(copy);
+            else if (finish === 'silver') applyIdiaSilver(copy, silverEnvMap);
+            else applyIdiaFit(THREE, node, copy, leopardMap);
+            return copy;
+          };
+          node.material = Array.isArray(node.material) ? node.material.map(prepare) : prepare(node.material);
         }
       });
       const root = new THREE.Group();
       root.visible = false;
       root.add(model);
       metalGlints = createIdiaMetalGlints({ THREE, root, meshes: metalMeshes });
-      character = { root, mixer, fitMaterials, museMaterials, accessoryMaterials, leopardMap, walk: walkAction, press: mixer.clipAction(pressClip),
+      character = { root, mixer, leopardMap, walk: walkAction, press: mixer.clipAction(pressClip),
         pose: poseClip ? mixer.clipAction(poseClip) : null,
         idle: idleClip ? mixer.clipAction(idleClip) : null,
         photoBounds: scaledBounds,
@@ -226,13 +209,11 @@ export function createIdiaSequence({ THREE, loader, world, camera, controls, gua
   }
 
   function displayName() {
-    return fit === 'leopard' ? 'Idia(Q-2)' : fit === 'bronze' ? 'Idia(Q-1)' : 'Idia(Q)';
+    return 'Idia(Q)';
   }
 
   function begin({ escortCupid: companion = null } = {}) {
     if (requested) return;
-    // Keep the same outfit and version when the visitor returns to the Museum.
-    fit ??= Math.random() < 0.6 ? 'leopard' : 'bronze';
     requested = true;
     escortCupid = companion;
     if (character) enter();
@@ -246,15 +227,6 @@ export function createIdiaSequence({ THREE, loader, world, camera, controls, gua
   function enter() {
     world.add(character.root);
     phase = 'preparing';
-    for (const { mesh, material } of character.fitMaterials) {
-      applyIdiaFit(THREE, mesh, material, fit, character.leopardMap, bronzeEnvMap);
-    }
-    for (const material of character.museMaterials) {
-      applyMuseFit(material, fit, bronzeEnvMap, silverEnvMap);
-    }
-    for (const { material, goldTemplate } of character.accessoryMaterials) {
-      applyAccessoryFit(material, goldTemplate, fit, silverEnvMap);
-    }
     metalGlints?.reset();
     entrancePose = Math.random() < 0.4;
     poseElapsed = 0;

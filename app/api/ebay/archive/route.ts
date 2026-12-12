@@ -54,7 +54,7 @@ function withoutExcludedBeninItems(batch: ArchiveBatch): ArchiveBatch {
       if (batch.category === 'benin') {
         return isBeninArchiveTitle(item.title) && !isExcludedBeninTitle(item.title);
       }
-      if (batch.category === 'lvmh' || batch.category === 'gucci' || batch.category === 'hermes' || batch.category === 'prada') {
+      if (batch.category === 'hermes' || batch.category === 'prada') {
         return isArchiveCategoryTitle(batch.category, item.title) && isPriceAtLeastNativeAmount(item, 1000);
       }
       return false;
