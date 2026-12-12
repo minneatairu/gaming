@@ -792,7 +792,7 @@ body:has(.episode-one) {
     box-sizing: border-box;
     width: min(18rem, 42vw);
 }
-#episode-stats, .venus-fund, #roster-list {
+#episode-stats, .venus-fund, .auction-item, #roster-list {
     padding: 0.6rem;
     border: 1px solid rgb(244 230 208 / 35%);
     border-radius: 9px;
@@ -1322,13 +1322,46 @@ button.episode-map-dot:focus-visible {
 .player-options small { display: block; margin-top: 4px; }
 #players-dialog [data-player="original"] { margin-top: 12px; text-decoration: underline; }
 
-#episode-stats[hidden] + .venus-fund { display: none; }
+#episode-stats[hidden] ~ :is(.venus-fund, .auction-item) { display: none; }
 
-.venus-fund {
+#episode-hud {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-height: calc(100dvh - 14rem - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+}
+.auction-item {
+    flex: none;
+    line-height: 1.5;
+    max-height: max(4rem, calc(100dvh - 18rem));
+}
+.auction-nav, .auction-price {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+.auction-nav {
+    margin-bottom: 8px;
+    border-bottom: 1px solid rgb(244 230 208 / 25%);
+}
+.auction-nav span:first-child { margin-right: auto; }
+.auction-nav button {
+    width: 30px;
+    height: 30px;
+    background: transparent;
+    border: none;
+    color: inherit;
+    font: inherit;
+    font-size: 18px;
+    cursor: pointer;
+}
+.auction-nav button:hover { background: rgb(244 230 208 / 15%); }
+.auction-price { margin-top: 6px; font-variant-numeric: tabular-nums; }
+
+.venus-fund, .auction-item {
     letter-spacing: 1px;
     font-size: 0.625rem;
     box-sizing: border-box;
-    max-height: calc(100dvh - 14rem - env(safe-area-inset-top) - env(safe-area-inset-bottom));
     overflow: auto;
     pointer-events: auto;
     text-align: left;

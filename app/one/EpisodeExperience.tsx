@@ -4,6 +4,7 @@ import SceneCrescentMoon from '@/components/venus-scene/SceneCrescentMoon';
 import SceneCanvas from "@/components/venus-scene/SceneCanvas";
 import EpisodeHud from "./EpisodeHud";
 import VenusFund from "./VenusFund";
+import AuctionItem from "./AuctionItem";
 
 export default function EpisodeExperience() {
   return (
@@ -52,9 +53,10 @@ export default function EpisodeExperience() {
           </div>
         </aside>
         <VenusFund saved={0} />
+        <AuctionItem />
       </div>
    
-      <Script src="/episode-one.js?v=bbl-venus-labels" type="module" strategy="afterInteractive" />
+      <Script src="/episode-one.js?v=bbl-jump" type="module" strategy="afterInteractive" />
     </main>
   );
 }

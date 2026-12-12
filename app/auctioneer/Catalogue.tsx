@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { generateAuctionList } from './generateAuctionList';
 import items from './items.json';
 import s from './catalogue.module.css';
 
@@ -8,6 +9,7 @@ const categories = Array.from(new Set(items.map(item => item.price_category))).s
 const label = (key: string) => key.replaceAll('_', ' ').replace(/^./, c => c.toUpperCase());
 
 export default function Catalogue() {
+  const [auction, setAuction] = useState<typeof items | null>(null);
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('');
   const player = useRef<HTMLAudioElement>(null);
@@ -67,8 +69,17 @@ export default function Catalogue() {
     }
   }
 
+  function showList(list: typeof items | null) {
+    stop();
+    setPosition(0);
+    setCategory('');
+    setQuery('');
+    setAuction(list);
+  }
+
+  const source = auction ?? items;
   const words = query.trim().toLowerCase().split(/\s+/);
-  const results = items.filter(item => {
+  const results = source.filter(item => {
     if (category && item.price_category !== category) return false;
     const text = [item.object_name, item.price_id, label(item.price_category), item.year,
       item.currency, item.price_display, item.amount].join(' ').toLowerCase();
@@ -97,7 +108,11 @@ export default function Catalogue() {
         </svg>
         {active ? loading ? 'Loading…' : 'Stop' : 'Listen'}
       </button>
-      <span role="status">{results.length} of {items.length} records</span>
+      <button className={s.listen} onClick={() => showList(generateAuctionList(items))}>
+        Generate Auction List
+      </button>
+      {auction && <button onClick={() => showList(null)}>Full catalogue</button>}
+      <span role="status">{results.length} of {source.length} {auction ? 'auction items' : 'records'}</span>
     </div>
     {error && <small role="alert">{error}</small>}
     {!results.length && <button onClick={() => { setCategory(''); setQuery(''); }}>Clear filters ×</button>}
@@ -106,7 +121,7 @@ export default function Catalogue() {
         <span>{item.year}</span>
         <div><h2>{item.object_name}</h2><small>{label(item.price_category)} · {item.price_id}</small>
         </div>
-        <div className={s.price}>{item.price_display}<small>{item.currency}</small></div>
+        <div className={s.price}>{item.price_display}<small>{auction && `${item.amount} `}{item.currency}</small></div>
       </li>)}
     </ol>
   </main>;

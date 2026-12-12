@@ -15,6 +15,7 @@ const ENTRANCE_END_RADIUS = 44;
 const ENTRANCE_END_ANGLE = Math.PI / 10;
 const MAX_CAMERA_TARGET_HEIGHT = PLAYER_HEIGHT * 1.65;
 const WALK_SPEED = 6.5;
+const JUMP_DURATION = 0.65;
 const SHOE_CLEARANCE = 0.06;
 
 const movementKeys = new Map([
@@ -58,7 +59,16 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
   let entranceCamera = null;
   let hasWalked = false;
 
+  let jumpTime = null;
+
+  function resetJump() {
+    if (jumpTime === null) return;
+    character.visual.position.y = character.baseVisualY + SHOE_CLEARANCE;
+    jumpTime = null;
+  }
+
   function stop() {
+    resetJump();
     requestId++;
     requested = false;
     keys.clear();
@@ -199,6 +209,7 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
       next = prepare(asset.scene, asset.animations, key);
       players.set(key, next);
     }
+    resetJump();
     character.mixer.stopAllAction();
     root.remove(character.visual);
     if (key === 'original') root.remove(fillLight);
@@ -345,6 +356,13 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
       if (movementKeys.has(event.code)) event.preventDefault();
       return;
     }
+    if (event.code === 'Space') {
+      if (event.defaultPrevented || event.target?.closest?.('button, summary, a[href], [role="button"]')) return;
+      if (character !== players.get('original')) return;
+      event.preventDefault();
+      if (!event.repeat && jumpTime === null) jumpTime = 0;
+      return;
+    }
     if (!movementKeys.has(event.code)) return;
     event.preventDefault();
     keys.add(event.code);
@@ -411,6 +429,13 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
         const soleAtBaseHeight = shoeBounds.min.y - (visual.position.y - baseVisualY);
         lift = Math.max(SHOE_CLEARANCE, floorY + SHOE_CLEARANCE - soleAtBaseHeight);
       }
+    }
+    // Keep the movement root and camera grounded throughout the jump.
+    if (jumpTime !== null) {
+      jumpTime += step;
+      const t = Math.min(1, jumpTime / JUMP_DURATION);
+      lift += character.height * 0.45 * 4 * t * (1 - t);
+      if (t === 1) jumpTime = null;
     }
     visual.position.y = baseVisualY + lift;
 
