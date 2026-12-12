@@ -10,36 +10,45 @@ const castStart = runtime.indexOf('        function loadCupidModels(');
 const castEnd = runtime.indexOf('        let moonRevealed', castStart);
 
 for (const choice of ['B', 'Q']) {
-  test('Idia(' + choice + ') appears once before the Cupid entrance', async () => {
-    const starts = [], models = [], timers = [];
-    let finish;
-    const ctx = vm.createContext({
-      selectedIdia: null, sceneEntry: { dataset: { idia: choice } },
-      episodeStartedAt: null, idiaRosterItem: null, idiaName: () => 'Idia(' + choice + ')',
-      setIdiaLabel() {}, document: { getElementById() {} }, loadingElement: { style: {} },
-      idiaPlayer: { active: true, start(variant) {
-        starts.push(variant);
-        return new Promise(resolve => { finish = resolve; });
-      } },
-      sceneTimeout(callback) { timers.push(callback); },
-      Math: { random: () => 0.8 }, motherUrl: 'mother', orangeCupidUrl: 'orange',
-      loader: {
-        loadAsync(url) { models.push(url); return new Promise(() => {}); },
-      },
+  for (const spin of [true, false]) {
+    test(`Idia(${choice}) admits Cupids once ${spin ? 'after the camera finishes' : 'with reduced motion'}`, async () => {
+      const starts = [], models = [];
+      let finish;
+      const ctx = vm.createContext({
+        portalState: 'closed', selectedIdia: null, sceneEntry: { dataset: { idia: choice } },
+        episodeStartedAt: null, idiaRosterItem: null, idiaName: () => 'Idia(' + choice + ')',
+        setIdiaLabel() {}, document: { getElementById() {} }, loadingElement: { style: {} },
+        idiaPlayer: { entranceCameraActive: spin, start(variant) {
+          starts.push(variant);
+          return new Promise(resolve => { finish = resolve; });
+        } },
+        orangeCupidUrl: 'orange',
+        loader: {
+          loadAsync(url) { models.push(url); return new Promise(() => {}); },
+        },
+      });
+      vm.runInContext(runtime.slice(start, end) + runtime.slice(castStart, castEnd), ctx);
+      await ctx.startSelectedIdia();
+      assert.deepEqual(starts, []);
+      ctx.episodeStartedAt = 0;
+      const pending = ctx.startSelectedIdia();
+      await ctx.startSelectedIdia();
+      assert.deepEqual(starts, [choice]);
+      ctx.beginCupidEntrance();
+      assert.deepEqual(models, []);
+      finish();
+      await pending;
+      if (spin) {
+        ctx.beginCupidEntrance();
+        ctx.beginCupidEntrance();
+        assert.equal(ctx.portalState, 'waiting-for-idia');
+        assert.deepEqual(models, []);
+        ctx.idiaPlayer.entranceCameraActive = false;
+      }
+      ctx.beginCupidEntrance();
+      ctx.beginCupidEntrance();
+      assert.equal(ctx.portalState, 'opening');
+      assert.deepEqual(models, ['orange']);
     });
-    vm.runInContext(runtime.slice(start, end) + runtime.slice(castStart, castEnd), ctx);
-    await ctx.startSelectedIdia();
-    assert.deepEqual(starts, []);
-    ctx.episodeStartedAt = 0;
-    const pending = ctx.startSelectedIdia();
-    await ctx.startSelectedIdia();
-    assert.deepEqual(starts, [choice]);
-    assert.equal(timers.length, 0);
-    assert.deepEqual(models, []);
-    finish();
-    await pending;
-    assert.equal(timers.length, 1);
-    timers[0]();
-    assert.deepEqual(models, choice === 'Q' ? ['orange'] : ['mother', 'orange']);
-  });
+  }
 }

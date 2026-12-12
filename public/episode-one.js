@@ -9,7 +9,7 @@ import { loadRecommendationFeed, markDialogueListingHeard, addToVenusCart, annou
 import { createDialogueSelector } from '/episode-one/dialogue-templates.js?v=bbl-regions';
 import { formatCartStarburstPrice } from '/episode-one/formatters.js?v=native-price-threshold-20261006';
 import { createStarburstController } from '/episode-one/starbursts.js?v=idia-first';
-import { createIdiaPlayer, PLAYER_HEIGHT, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js?v=q-no-muses';
+import { createIdiaPlayer, PLAYER_HEIGHT, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js?v=quiet-boundary';
 
         import * as THREE from 'https://unpkg.com/three@0.158.0/build/three.module.js';
         import { GLTFLoader } from 'https://unpkg.com/three@0.158.0/examples/jsm/loaders/GLTFLoader.js';
@@ -29,8 +29,10 @@ import { createIdiaPlayer, PLAYER_HEIGHT, PLAYER_WALK_LIMIT } from '/episode-one
 
         // Content and guard assignments are authored in the reusable React scene config.
         const episodeConfig = JSON.parse(document.getElementById('episode-config').textContent);
-        const CUPID_ASSIGNMENTS = episodeConfig.sources.map((source, id) => ({
-            ...source, id, name: source.code
+        // Preserve the original IDs used by saved steps, ratings and dialogue.
+        const CUPID_STEP_IDS = ['CUPID-I', 'CUPID-II', 'CUPID-III', 'CUPID-IV'];
+        const CUPID_ASSIGNMENTS = episodeConfig.sources.map(source => ({
+            ...source, id: CUPID_STEP_IDS.indexOf(source.code), name: source.code
         }));
         let beninArchivePollingTimer = null;
         let beninArchiveRefreshInFlight = false;
@@ -61,7 +63,6 @@ import { createIdiaPlayer, PLAYER_HEIGHT, PLAYER_WALK_LIMIT } from '/episode-one
                 .replace(/\bvenus\b/gi, 'Venus')
                 .replace(/\bidia\b(?:\s*\((b|q)\))?/gi, (_, variant) => variant ? `Idia(${variant.toUpperCase()})` : 'Idia')
                 .replace(/\bq:quadruped\b/gi, 'Q:Quadruped')
-                .replace(/\bmothership\b/gi, 'Mothership')
                 .replace(/\bebay\b/gi, 'eBay')
                 .replace(/\bbritish museum\b/gi, 'British Museum')
                 .replace(/\bmuseum\b/gi, 'Museum')
@@ -168,10 +169,7 @@ import { createIdiaPlayer, PLAYER_HEIGHT, PLAYER_WALK_LIMIT } from '/episode-one
             const price = highValueItem ? formatNarrationListingPrice(highValueItem) : null;
             if (price) showSceneNarration('SUDDENLY…', `A ${price} OBJECT ENTERS THE MARKET.`);
         }
-        const CUPID_STEP_IDS = ['CUPID-I', 'CUPID-II', 'CUPID-III', 'CUPID-IV'];
-        const MOTHERSHIP_COLOR = 0x00a86b;
         const CUPID_HEADSHOTS = [
-            'https://pub-36e8ee32ae6c4abcbbbdc04c56be492c.r2.dev/mothership.png',
             'https://pub-36e8ee32ae6c4abcbbbdc04c56be492c.r2.dev/cupid-ii.png',
             'https://pub-36e8ee32ae6c4abcbbbdc04c56be492c.r2.dev/cupid-iii.png',
             'https://pub-36e8ee32ae6c4abcbbbdc04c56be492c.r2.dev/cupid-iv.png',
@@ -332,7 +330,6 @@ import { createIdiaPlayer, PLAYER_HEIGHT, PLAYER_WALK_LIMIT } from '/episode-one
         const loadingElement = document.getElementById('loading');
         const sceneStatusNotice = document.getElementById('scene-status-notice');
         const cupidIdPortrait = document.getElementById('cupid-id-portrait');
-        let idiaBoundaryNotice = null;
         let hoveredCharacter = null;
         const episodeStats = document.getElementById('episode-stats');
         const episodeTimecode = document.getElementById('episode-timecode');
@@ -531,14 +528,17 @@ import { createIdiaPlayer, PLAYER_HEIGHT, PLAYER_WALK_LIMIT } from '/episode-one
         skyPortal.scale.set(0, 0, 0);
         rotatingWorld.add(skyPortal);
 
-        let portalState = 'opening';
+        let portalState = 'closed';
         let portalScale = 0;
 
                 // Configuration
         const fullOrangeCupidCount = chooseOrangeCupidCount();
         let numGuards = null;
         const idiaRosterItem = document.getElementById('idia-roster-item');
-        const rosterItems = [...document.querySelectorAll('.roster-item:not(#idia-roster-item)')];
+        const rosterItems = [];
+        document.querySelectorAll('.roster-item:not(#idia-roster-item)').forEach((item, position) => {
+            rosterItems[CUPID_ASSIGNMENTS[position].id] = item;
+        });
         function updateCupidRoster() {
             if (idiaRosterItem) {
                 const idiaVisible = Boolean(idiaPlayer.visibleModel) && !idiaPlayer.presenting;
@@ -989,64 +989,6 @@ import { createIdiaPlayer, PLAYER_HEIGHT, PLAYER_WALK_LIMIT } from '/episode-one
             }
         }
 
-        function playHighHeelSound(x = 0, z = 0) {
-            if (isLaughterEffectsTakeoverActive()) return;
-            try {
-                const ctx = getAudioContext();
-                if (!ctx || ctx.state === 'suspended') return;
-
-                const now = ctx.currentTime;
-
-                // 3D Spatial volume attenuation based on camera distance to Mother Guard
-                const dist = Math.hypot(x - camera.position.x, z - camera.position.z);
-                const spatialGain = Math.max(0.05, Math.min(1.0, 1.0 - (dist / 70)));
-
-                // 1. Resonant Heel Clack (triangle pitch burst)
-                const osc = trackSceneAudioNode(ctx.createOscillator());
-                const oscGain = ctx.createGain();
-
-                const baseFreq = 1850 + (Math.random() - 0.5) * 250; 
-                osc.type = 'triangle';
-                osc.frequency.setValueAtTime(baseFreq, now);
-                osc.frequency.exponentialRampToValueAtTime(280, now + 0.035);
-
-                oscGain.gain.setValueAtTime(0.65 * spatialGain, now);
-                oscGain.gain.exponentialRampToValueAtTime(0.001, now + 0.035);
-
-                // 2. Crisp Tile/Marble Footfall Transient (high-pass noise spike)
-                const bufferSize = Math.floor(ctx.sampleRate * 0.02);
-                const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
-                const data = buffer.getChannelData(0);
-                for (let i = 0; i < bufferSize; i++) {
-                    data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / bufferSize, 2.5);
-                }
-
-                const noise = trackSceneAudioNode(ctx.createBufferSource());
-                noise.buffer = buffer;
-
-                const noiseFilter = ctx.createBiquadFilter();
-                noiseFilter.type = 'highpass';
-                noiseFilter.frequency.setValueAtTime(3200 + Math.random() * 400, now);
-
-                const noiseGain = ctx.createGain();
-                noiseGain.gain.setValueAtTime(0.5 * spatialGain, now);
-                noiseGain.gain.exponentialRampToValueAtTime(0.001, now + 0.022);
-
-                noise.connect(noiseFilter);
-                noiseFilter.connect(noiseGain);
-                noiseGain.connect(masterGainNode);
-
-                osc.connect(oscGain);
-                oscGain.connect(masterGainNode);
-
-                osc.start(now);
-                osc.stop(now + 0.04);
-                noise.start(now);
-            } catch (e) {
-                console.error("High heel sound error:", e);
-            }
-        }
-
         window.addEventListener('pointerdown', resumeAudioContext);
         window.addEventListener('keydown', resumeAudioContext);
         window.addEventListener('click', resumeAudioContext);
@@ -1142,12 +1084,11 @@ import { createIdiaPlayer, PLAYER_HEIGHT, PLAYER_WALK_LIMIT } from '/episode-one
             guard.navAgent = navigationCrowd.addAgent(point, {
                 radius: Math.min(NAV_CROWD_MAX_RADIUS, guard.radius || 3.5),
                 height: 12,
-                maxAcceleration: guard.isMother ? 24 : 16,
+                maxAcceleration: 16,
                 maxSpeed: Math.max(0.1, guard.currentWalkSpeed || guard.walkSpeed || WALK_SPEED),
                 collisionQueryRange: Math.max(14, (guard.radius || 3.5) * 4),
                 pathOptimizationRange: Math.max(12, (guard.radius || 3.5) * 5),
-                // The mother keeps moving through the crowd instead of being over-steered by it.
-                separationWeight: guard.isMother ? 1.6 : 3.5,
+                separationWeight: 3.5,
             });
             guard.navRequestedTarget = null;
             guard.navStuckElapsed = 0;
@@ -1353,18 +1294,11 @@ import { createIdiaPlayer, PLAYER_HEIGHT, PLAYER_WALK_LIMIT } from '/episode-one
         class AutonomousGuard {
             constructor(model, mixer, walkAction, sitIdleAction, startPosition, brandInfo, walkSpeed = WALK_SPEED, id = 0) {
                 this.model = model;
-                this.isSecondMama = Boolean(model.userData.isSecondMama);
                 this.mixer = mixer;
                 this.walkAction = walkAction;
                 this.sitIdleAction = sitIdleAction;
-                this.motherWalkTimer = 18 + Math.random() * 72;
-                this.motherRestTimer = 0;
-                this.motherTransitionDuration = 2.2;
-                this.motherTransitionRemaining = 0;
-                this.motherTransitionDirection = null;
                 this.brandInfo = brandInfo;
                 
-                this.isMother = brandInfo.isMother;
                 this.id = id;
                 this.groupPatternTarget = false;
                 this.excitementJumpElapsed = 0;
@@ -1377,9 +1311,7 @@ import { createIdiaPlayer, PLAYER_HEIGHT, PLAYER_WALK_LIMIT } from '/episode-one
                 this.excitementSpinTurns = 0;
                 this.guardName = `CUPID-${ROMAN_NUMERALS[this.id] || (this.id + 1)}`;
 
-                const uniqueSpeedMultiplier = this.isMother
-                    ? (this.isSecondMama ? 1.6 : 2.2)
-                    : (0.8 + Math.random() * 0.3);
+                const uniqueSpeedMultiplier = 0.8 + Math.random() * 0.3;
                 this.baseWalkSpeed = walkSpeed * uniqueSpeedMultiplier;
                 this.walkSpeed = this.baseWalkSpeed;
                 this.currentWalkSpeed = this.baseWalkSpeed;
@@ -1410,7 +1342,7 @@ import { createIdiaPlayer, PLAYER_HEIGHT, PLAYER_WALK_LIMIT } from '/episode-one
                 this.state = 'waiting'; 
                 this.hasLanded = false; 
                 
-                this.dropDelay = this.isMother ? 0.3 : 1.6 + (this.id * 1.8) + (Math.random() * 0.3);
+                this.dropDelay = 1.6 + (this.id * 1.8) + (Math.random() * 0.3);
                 this.waitTimer = 0;
                 
                 this.model.visible = false; 
@@ -1419,7 +1351,7 @@ import { createIdiaPlayer, PLAYER_HEIGHT, PLAYER_WALK_LIMIT } from '/episode-one
                 this.gravity = -180; 
                 this.restitution = 0.35;
 
-                this.radius = this.isMother ? 6.2 : 3.4;
+                this.radius = 3.4;
                 this.navAgent = null;
                 this.navRequestedTarget = null;
                 this.navStuckElapsed = 0;
@@ -1434,14 +1366,14 @@ import { createIdiaPlayer, PLAYER_HEIGHT, PLAYER_WALK_LIMIT } from '/episode-one
                 if (this.walkAction) {
                     const clipDuration = this.walkAction.getClip().duration;
                     this.walkAction.time = Math.random() * clipDuration;
-                    this.walkAction.timeScale = this.gaitCadence * (this.isMother ? 0.8 : 1.0);
+                    this.walkAction.timeScale = this.gaitCadence;
                 }
 
                 
                 this.currentHaloScale = 0; 
 
                 this.haloGroup = new THREE.Group();
-                const haloSize = this.isMother ? 16.0 : 9.0;
+                const haloSize = 9.0;
                 const haloGeo = new THREE.PlaneGeometry(haloSize, haloSize);
                 haloGeo.rotateX(-Math.PI / 2);
 
@@ -1475,7 +1407,7 @@ import { createIdiaPlayer, PLAYER_HEIGHT, PLAYER_WALK_LIMIT } from '/episode-one
             }
 
             triggerExcitedJump(showExcitedStarburst = true) {
-                if (this.isMother || this.id < 1 || !this.hasLanded || !this.model || this.excitementJumpDuration > 0) return;
+                if (this.id < 1 || !this.hasLanded || !this.model || this.excitementJumpDuration > 0) return;
                 this.excitementJumpElapsed = 0;
                 this.excitementJumpDuration = 0.78;
                 this.excitementJumpHeight = 8.5;
@@ -1487,7 +1419,7 @@ import { createIdiaPlayer, PLAYER_HEIGHT, PLAYER_WALK_LIMIT } from '/episode-one
             }
 
             triggerExcitedSpin(duration = 3, narrateExcitement = true) {
-                if (this.isMother || this.id < 1 || !this.hasLanded || !this.model || this.excitementSpinDuration > 0) return false;
+                if (this.id < 1 || !this.hasLanded || !this.model || this.excitementSpinDuration > 0) return false;
                 this.excitementSpinElapsed = 0;
                 this.excitementSpinDuration = duration;
                 this.excitementSpinStartRotation = this.model.rotation.y;
@@ -1619,7 +1551,7 @@ import { createIdiaPlayer, PLAYER_HEIGHT, PLAYER_WALK_LIMIT } from '/episode-one
                     if (this.model.position.y <= this.groundY) {
                         if (!this.hasLanded) {
                             this.hasLanded = true;
-                            createRipple(this.landingTarget.x, this.landingTarget.z, this.isMother ? MOTHERSHIP_COLOR : 0xff7700);
+                            createRipple(this.landingTarget.x, this.landingTarget.z, 0xff7700);
                         }
 
                         this.model.position.y = this.groundY;
@@ -1646,7 +1578,7 @@ import { createIdiaPlayer, PLAYER_HEIGHT, PLAYER_WALK_LIMIT } from '/episode-one
                     this.mixer.update(delta);
                 }
 
-                if (!this.isMother && this.sitIdleAction) {
+                if (this.sitIdleAction) {
                     if (viewerIdle && !followingIdia && this.state === 'walking' && this.excitementJumpDuration <= 0 && this.excitementSpinDuration <= 0) {
                         this.state = 'resting';
                         this.lastStepPhase = null;
@@ -1660,54 +1592,11 @@ import { createIdiaPlayer, PLAYER_HEIGHT, PLAYER_WALK_LIMIT } from '/episode-one
                     }
                 }
 
-                if (this.isMother && this.sitIdleAction && !followingIdia) {
-                    if (this.motherTransitionDirection) {
-                        this.motherTransitionRemaining -= delta;
-                        if (this.motherTransitionRemaining <= 0) {
-                            if (this.motherTransitionDirection === 'toIdle') {
-                                this.state = 'resting';
-                                showSceneNarration('Undisturbed', 'Mothership resting.');
-                            }
-                            this.motherTransitionDirection = null;
-                            this.motherTransitionRemaining = 0;
-                        }
-                    } else if (this.state === 'walking' && sceneNarrationReady) {
-                        this.motherWalkTimer -= delta;
-                        if (!viewerIdle && this.motherWalkTimer <= 0 && Math.random() < 0.35) {
-                            // Sometimes she keeps exploring instead of taking the expected rest.
-                            this.motherWalkTimer = 18 + Math.random() * 72;
-                        } else if (viewerIdle || this.motherWalkTimer <= 0) {
-                            this.motherRestTimer = viewerIdle ? 0
-                                : Math.random() < 0.45 ? 5 + Math.random() * 7 : 20 + Math.random() * 25;
-                            this.motherTransitionDuration = 1.6 + Math.random() * 1.4;
-                            this.motherTransitionDirection = 'toIdle';
-                            this.motherTransitionRemaining = this.motherTransitionDuration;
-                            this.lastStepPhase = null;
-                            this.walkAction?.fadeOut(this.motherTransitionDuration);
-                            this.sitIdleAction.reset().setLoop(THREE.LoopRepeat, Infinity)
-                                .fadeIn(this.motherTransitionDuration).play();
-                        }
-                    } else if (this.state === 'resting' && !viewerIdle) {
-                        this.motherRestTimer -= delta;
-                        if (this.motherRestTimer <= 0) {
-                            this.state = 'walking';
-                            showSceneNarration('Now Disturbed', 'MOTHERSHIP WAKES.');
-                            this.motherWalkTimer = 18 + Math.random() * 72;
-                            this.motherTransitionDirection = 'toWalk';
-                            this.motherTransitionRemaining = this.motherTransitionDuration;
-                            this.sitIdleAction.fadeOut(this.motherTransitionDuration);
-                            this.walkAction?.reset().fadeIn(this.motherTransitionDuration).play();
-                            this.pickNewTarget();
-                        }
-                    }
-                }
-
                 if (this.state === 'walking' && this.walkAction) {
                     const clipDuration = this.walkAction.getClip().duration;
                     if (clipDuration > 0) {
                         const currentPhase = (this.walkAction.time % clipDuration) / clipDuration;
                         const previousPhase = this.lastStepPhase;
-                        let crossedStep = false;
                         for (const targetPhase of [0.25, 0.75]) {
                             const crossed = previousPhase != null && (
                                 (previousPhase < targetPhase && currentPhase >= targetPhase) ||
@@ -1716,12 +1605,7 @@ import { createIdiaPlayer, PLAYER_HEIGHT, PLAYER_WALK_LIMIT } from '/episode-one
                             if (crossed) {
                                 this.stepsTaken += 1;
                                 recordCupidStep(this.id);
-                                crossedStep = true;
                             }
-                        }
-                        if (crossedStep && this.isSecondMama && this.walkAction.isRunning() && this.walkAction.timeScale > 0) {
-                            const footPosition = this.model.getWorldPosition(new THREE.Vector3());
-                            playHighHeelSound(footPosition.x, footPosition.z);
                         }
                         this.lastStepPhase = currentPhase;
                     }
@@ -1810,8 +1694,8 @@ import { createIdiaPlayer, PLAYER_HEIGHT, PLAYER_WALK_LIMIT } from '/episode-one
                     this.targetProgressDistance = distance;
                 } else {
                     this.targetProgressTimer += delta;
-                    const targetCheckInterval = this.isMother ? 6 : 3;
-                    const minimumProgress = this.isMother ? 0.5 : 1.5;
+                    const targetCheckInterval = 3;
+                    const minimumProgress = 1.5;
                     if (this.targetProgressTimer >= targetCheckInterval) {
                         if (distance > ARRIVAL_DISTANCE && distance > this.targetProgressDistance - minimumProgress) {
                             this.pickNewTarget();
@@ -1826,17 +1710,11 @@ import { createIdiaPlayer, PLAYER_HEIGHT, PLAYER_WALK_LIMIT } from '/episode-one
                 }
 
                 this.currentWalkSpeed = this.walkSpeed;
-                if (this.isMother && this.motherTransitionDirection) {
-                    const progress = 1 - this.motherTransitionRemaining / this.motherTransitionDuration;
-                    const speedBlend = this.motherTransitionDirection === 'toIdle' ? 1 - progress : progress;
-                    this.currentWalkSpeed *= Math.max(0, Math.min(1, speedBlend));
-                }
-
                 const walkingAnimationTimeScale = Math.max(
                     0.8,
-                    (this.currentWalkSpeed / WALK_SPEED) * this.gaitCadence * (this.isMother ? 0.95 : 1.0)
+                    (this.currentWalkSpeed / WALK_SPEED) * this.gaitCadence
                 );
-                if (this.walkAction && (!this.isMother || !this.navAgent)) this.walkAction.timeScale = walkingAnimationTimeScale;
+                if (this.walkAction && (!!this.navAgent)) this.walkAction.timeScale = walkingAnimationTimeScale;
 
                 if (this.navAgent) {
                     const agentPosition = this.navAgent.position();
@@ -1849,9 +1727,7 @@ import { createIdiaPlayer, PLAYER_HEIGHT, PLAYER_WALK_LIMIT } from '/episode-one
                     const speed = velocity.length();
                     this.lastNavVelocity.copy(velocity);
                     distance = this.model.position.distanceTo(this.targetPosition);
-                    // Choose Mother's next destination before arrival braking brings her to a halt.
-                    const arrivalLookahead = this.isMother ? Math.max(ARRIVAL_DISTANCE, this.currentWalkSpeed * 1.2) : ARRIVAL_DISTANCE;
-                    if (distance <= arrivalLookahead && !this.groupPatternTarget) {
+                    if (distance <= ARRIVAL_DISTANCE && !this.groupPatternTarget) {
                         this.pickNewTarget();
                         direction.subVectors(this.targetPosition, this.model.position);
                         direction.y = 0;
@@ -1861,36 +1737,19 @@ import { createIdiaPlayer, PLAYER_HEIGHT, PLAYER_WALK_LIMIT } from '/episode-one
                     if (speed > movementThreshold) {
                         const targetRotation = Math.atan2(velocity.x, velocity.z);
                         const rotationDiff = Math.atan2(Math.sin(targetRotation - this.model.rotation.y), Math.cos(targetRotation - this.model.rotation.y));
-                        const turnResponse = TURN_SPEED * (this.isMother ? 1.05 : 1.0);
+                        const turnResponse = TURN_SPEED;
                         this.model.rotation.y += rotationDiff * (1 - Math.exp(-turnResponse * delta));
-                        if (this.walkAction) {
-                            const speedRatio = Math.min(1, speed / Math.max(0.1, this.currentWalkSpeed));
-                            const cadence = this.isMother ? Math.max(0.35, walkingAnimationTimeScale * speedRatio) : walkingAnimationTimeScale;
-                            this.walkAction.timeScale = this.isMother
-                                ? this.walkAction.timeScale + (cadence - this.walkAction.timeScale) * (1 - Math.exp(-6 * delta))
-                                : cadence;
-                        }
                         this.navStuckElapsed = 0;
                     } else {
                         this.navStuckElapsed += delta;
-                        const retargetAfter = this.isMother ? 0.45 : 2.8;
+                        const retargetAfter = 2.8;
                         if (distance > ARRIVAL_DISTANCE && this.navStuckElapsed >= retargetAfter && !this.groupPatternTarget) {
                             this.pickNewTarget();
                             direction.subVectors(this.targetPosition, this.model.position);
                             direction.y = 0;
                             this.navStuckElapsed = 0;
                         }
-                        if (this.isMother && direction.lengthSq() > 0.001) {
-                            // Keep steering into the next turn even while the crowd briefly stops.
-                            const targetRotation = Math.atan2(direction.x, direction.z);
-                            const turn = Math.atan2(Math.sin(targetRotation - this.model.rotation.y), Math.cos(targetRotation - this.model.rotation.y));
-                            this.model.rotation.y += turn * (1 - Math.exp(-TURN_SPEED * delta));
-                        }
-                        if (this.walkAction) {
-                            this.walkAction.timeScale = this.isMother
-                                ? this.walkAction.timeScale + (0.25 - this.walkAction.timeScale) * (1 - Math.exp(-6 * delta))
-                                : 0;
-                        }
+                        if (this.walkAction) this.walkAction.timeScale = 0;
                     }
                 } else if (distance > ARRIVAL_DISTANCE) {
                     direction.normalize();
@@ -1904,7 +1763,7 @@ import { createIdiaPlayer, PLAYER_HEIGHT, PLAYER_WALK_LIMIT } from '/episode-one
                         diff.y = 0;
                         const dist = diff.length();
                         const minDist = this.radius + other.radius + 3.0;
-                        const avoidDist = minDist + (this.isMother ? 20.0 : 12.0);
+                        const avoidDist = minDist + 12.0;
 
                         if (dist < avoidDist) {
                             if (dist > 0.001) {
@@ -1914,9 +1773,9 @@ import { createIdiaPlayer, PLAYER_HEIGHT, PLAYER_WALK_LIMIT } from '/episode-one
                             }
 
                             const proximity = Math.max(0, Math.min(1, (avoidDist - dist) / (avoidDist - minDist)));
-                            separation.addScaledVector(diff, proximity * (this.isMother ? 1.6 : 4.0));
+                            separation.addScaledVector(diff, proximity * 4.0);
 
-                            if (dist < minDist && !this.isMother) {
+                            if (dist < minDist) {
                                 this.model.position.addScaledVector(diff, (minDist - dist) * 0.55);
                             }
 
@@ -1946,7 +1805,7 @@ import { createIdiaPlayer, PLAYER_HEIGHT, PLAYER_WALK_LIMIT } from '/episode-one
                         while (rotationDiff < -Math.PI) rotationDiff += Math.PI * 2;
                         while (rotationDiff > Math.PI) rotationDiff -= Math.PI * 2;
 
-                        const turnResponse = TURN_SPEED * (this.isMother ? 1.05 : 1.0);
+                        const turnResponse = TURN_SPEED;
                         this.model.rotation.y += rotationDiff * Math.min(1, turnResponse * delta);
 
                         // Continue along the steering vector while the model turns; do not
@@ -1978,7 +1837,7 @@ import { createIdiaPlayer, PLAYER_HEIGHT, PLAYER_WALK_LIMIT } from '/episode-one
                         } else {
                             diff.set(this.id < other.id ? -1 : 1, 0, 0);
                         }
-                        this.model.position.addScaledVector(diff, (minDist - dist) * (this.isMother ? 0.4 : 0.55));
+                        this.model.position.addScaledVector(diff, (minDist - dist) * 0.55);
                         this.model.position.x = Math.max(-BOUND_LIMIT, Math.min(BOUND_LIMIT, this.model.position.x));
                         this.model.position.z = Math.max(-BOUND_LIMIT, Math.min(BOUND_LIMIT, this.model.position.z));
                     }
@@ -1999,11 +1858,11 @@ import { createIdiaPlayer, PLAYER_HEIGHT, PLAYER_WALK_LIMIT } from '/episode-one
                     
                     this.haloGroup.position.copy(this.model.position);
                     
-                    const forwardDist = this.isMother ? 8.2 : 4.5;
+                    const forwardDist = 4.5;
                     const forwardOffset = new THREE.Vector3(0, 0, forwardDist).applyAxisAngle(new THREE.Vector3(0, 1, 0), this.model.rotation.y);
                     this.haloGroup.position.add(forwardOffset);
 
-                    this.haloGroup.position.y += this.isMother ? 31.0 : 17.0; 
+                    this.haloGroup.position.y += 17.0;
                     this.haloGroup.position.y += Math.sin(clock.getElapsedTime() * 3 + this.id) * 0.3; 
                     this.haloGroup.rotation.y += delta * 2.0; 
                 }
@@ -2045,7 +1904,7 @@ import { createIdiaPlayer, PLAYER_HEIGHT, PLAYER_WALK_LIMIT } from '/episode-one
                     this.model.updateWorldMatrix(true, false);
                     const vector = new THREE.Vector3();
                     vector.setFromMatrixPosition(this.model.matrixWorld);
-                    vector.y += (this.isMother ? 22.0 : 12.0); 
+                    vector.y += 12.0;
                     
                     vector.project(camera);
                     
@@ -2061,7 +1920,7 @@ import { createIdiaPlayer, PLAYER_HEIGHT, PLAYER_WALK_LIMIT } from '/episode-one
             updateNameTagPosition() {
                 this.model.updateWorldMatrix(true, false);
                 const namePosition = new THREE.Vector3().setFromMatrixPosition(this.model.matrixWorld);
-                namePosition.y += this.isMother ? (portalScale > 0 ? 32 : 22) : 12;
+                namePosition.y += 12;
                 namePosition.project(camera);
 
                 const nameX = (namePosition.x * 0.5 + 0.5) * window.innerWidth;
@@ -2283,7 +2142,7 @@ import { createIdiaPlayer, PLAYER_HEIGHT, PLAYER_WALK_LIMIT } from '/episode-one
             document.getElementById('cupid-id-name').textContent = guard.guardName;
             const headshot = document.getElementById('cupid-id-headshot');
             if (headshot) {
-                const headshotSource = CUPID_HEADSHOTS[guardIndex] || CUPID_HEADSHOTS[0];
+                const headshotSource = CUPID_HEADSHOTS[guardIndex - 1] || CUPID_HEADSHOTS[0];
                 headshot.alt = `${guard.guardName} headshot`;
                 if (headshot.dataset.source !== headshotSource) {
                     headshot.dataset.source = headshotSource;
@@ -2352,7 +2211,7 @@ import { createIdiaPlayer, PLAYER_HEIGHT, PLAYER_WALK_LIMIT } from '/episode-one
             viewingIdiaGallery = false;
             activeCupidCardGuardId = guardIndex;
             if (rosterPortrait && !guard.model?.visible) {
-                const headshot = CUPID_HEADSHOTS[guardIndex] || CUPID_HEADSHOTS[0];
+                const headshot = CUPID_HEADSHOTS[guardIndex - 1] || CUPID_HEADSHOTS[0];
                 sceneRoot.style.setProperty('--cupid-portrait-image', `url("${headshot}")`);
             } else {
                 sceneRoot.style.removeProperty('--cupid-portrait-image');
@@ -2504,7 +2363,7 @@ import { createIdiaPlayer, PLAYER_HEIGHT, PLAYER_WALK_LIMIT } from '/episode-one
             const numericScore = Number(score);
             if (!recommendationLineWasSpoken || !Number.isFinite(numericScore) || numericScore <= 60 || excitedJumpSequenceActive || isInfoModalOpen() || isLaughterEffectsTakeoverActive()) return;
             const orangeGuards = guards
-                .filter((guard) => guard && guard !== idiaEscortCupid && !guard.isMother && guard.id > 0 && guard.hasLanded && guard.model?.visible)
+                .filter((guard) => guard && guard !== idiaEscortCupid && guard.id > 0 && guard.hasLanded && guard.model?.visible)
                 .sort((a, b) => a.id - b.id);
             if (!orangeGuards.length) return;
 
@@ -2667,8 +2526,8 @@ import { createIdiaPlayer, PLAYER_HEIGHT, PLAYER_WALK_LIMIT } from '/episode-one
                             }
                             const distractedCupid = guardsById[exchange.assignedCupid];
                             if (Math.random() < 0.35) {
-                                const jumpers = guards.filter(guard => guard !== idiaEscortCupid && !guard.isMother && guard.hasLanded && guard.model?.visible);
-                                const jumper = distractedCupid && !distractedCupid.isMother
+                                const jumpers = guards.filter(guard => guard !== idiaEscortCupid && guard.hasLanded && guard.model?.visible);
+                                const jumper = distractedCupid
                                     ? distractedCupid : jumpers[Math.floor(Math.random() * jumpers.length)];
                                 jumper?.triggerExcitedJump(false);
                             } else distractedCupid?.triggerExcitedSpin(3, false);
@@ -2703,7 +2562,7 @@ import { createIdiaPlayer, PLAYER_HEIGHT, PLAYER_WALK_LIMIT } from '/episode-one
                         document.querySelectorAll('.roster-item.speaking-listing').forEach((item) => {
                             item.classList.remove('speaking-listing');
                         });
-                        document.querySelectorAll('.roster-item')[speaker]?.classList.add('speaking-listing');
+                        rosterItems[speaker]?.classList.add('speaking-listing');
                         return;
                     }
 
@@ -2721,7 +2580,7 @@ import { createIdiaPlayer, PLAYER_HEIGHT, PLAYER_WALK_LIMIT } from '/episode-one
                         document.querySelectorAll('.roster-item.speaking-listing').forEach((item) => {
                             item.classList.remove('speaking-listing');
                         });
-                        document.querySelectorAll('.roster-item')[speaker]?.classList.add('speaking-listing');
+                        rosterItems[speaker]?.classList.add('speaking-listing');
                         return;
                     }
 
@@ -2739,7 +2598,7 @@ import { createIdiaPlayer, PLAYER_HEIGHT, PLAYER_WALK_LIMIT } from '/episode-one
                         document.querySelectorAll('.roster-item.speaking-listing').forEach((item) => {
                             item.classList.remove('speaking-listing');
                         });
-                        document.querySelectorAll('.roster-item')[speaker]?.classList.add('speaking-listing');
+                        rosterItems[speaker]?.classList.add('speaking-listing');
                         guardsById[speaker]?.speak(
                             spokenText,
                             lineDuration,
@@ -2917,13 +2776,6 @@ import { createIdiaPlayer, PLAYER_HEIGHT, PLAYER_WALK_LIMIT } from '/episode-one
         dracoLoader.setDecoderPath('https://unpkg.com/three@0.158.0/examples/jsm/libs/draco/');
         loader.setDRACOLoader(dracoLoader);
 
-        const restingMothershipUrl = 'https://pub-36e8ee32ae6c4abcbbbdc04c56be492c.r2.dev/mothershipwithrest.glb';
-        const fallbackMothershipUrl = 'https://pub-36e8ee32ae6c4abcbbbdc04c56be492c.r2.dev/mothership.glb';
-        const motherUrls = [
-            restingMothershipUrl,
-            'https://pub-36e8ee32ae6c4abcbbbdc04c56be492c.r2.dev/heeler.glb',
-        ];
-        const motherUrl = motherUrls[Math.floor(Math.random() * motherUrls.length)];
         const orangeCupidUrl = 'https://pub-36e8ee32ae6c4abcbbbdc04c56be492c.r2.dev/orangewithrest.glb';
         const wakaUrl = 'https://pub-36e8ee32ae6c4abcbbbdc04c56be492c.r2.dev/waka.glb';
         function createMetalEnvMap(colors = ['#332200', '#ffcc55', '#664400', '#110a00']) {
@@ -2945,7 +2797,6 @@ import { createIdiaPlayer, PLAYER_HEIGHT, PLAYER_WALK_LIMIT } from '/episode-one
             texture.colorSpace = THREE.SRGBColorSpace;
             return texture;
         }
-        const goldEnvMap = createMetalEnvMap();
         const silverEnvMap = createMetalEnvMap(['#020305', '#ffffff', '#11151b', '#eeeeff']);
 
         function applyRimGlow(material, colorHex) {
@@ -2985,16 +2836,6 @@ import { createIdiaPlayer, PLAYER_HEIGHT, PLAYER_WALK_LIMIT } from '/episode-one
                 );
             };
         }
-
-        const goldMat = new THREE.MeshStandardMaterial({
-            color: 0xffaa00,
-            metalness: 1.0,
-            roughness: 0.25,
-            envMap: goldEnvMap,
-            envMapIntensity: 1.2
-        });
-        goldMat.userData.isGolden = true;
-        applyRimGlow(goldMat, 0xcc7700);
 
         function renderEpisodeFrame() {
             idiaShadowFollow.update(idiaPlayer.visibleModel?.getWorldPosition(idiaShadowCenter) ?? null);
@@ -3044,10 +2885,6 @@ import { createIdiaPlayer, PLAYER_HEIGHT, PLAYER_WALK_LIMIT } from '/episode-one
             canMove: () => !isPaused && !document.hidden && !isInfoModalOpen(),
             status: document.getElementById('idia-player-status'),
             instructionSlides: document.getElementById('idia-instruction-slides'),
-            onBoundaryContact: () => {
-                idiaBoundaryNotice = { generation: sceneGeneration, until: performance.now() + 2500 };
-                if (idiaPlayer.active) showIdiaAttentionResponse();
-            },
         });
 
         async function startSelectedIdia() {
@@ -3058,7 +2895,13 @@ import { createIdiaPlayer, PLAYER_HEIGHT, PLAYER_WALK_LIMIT } from '/episode-one
             if (idiaRosterItem) setIdiaLabel(idiaRosterItem.querySelector('.roster-name'), idiaName());
             await idiaPlayer.start(choice);
             loadingElement.style.opacity = '0';
-            sceneTimeout(() => loadCupidModels(choice), 1000);
+            portalState = 'waiting-for-idia';
+        }
+
+        function beginCupidEntrance() {
+            if (portalState !== 'waiting-for-idia' || idiaPlayer.entranceCameraActive) return;
+            portalState = 'opening';
+            loadCupidModels();
         }
 
         function updateIdiaLoadingNarration() {
@@ -3107,7 +2950,7 @@ import { createIdiaPlayer, PLAYER_HEIGHT, PLAYER_WALK_LIMIT } from '/episode-one
                 return null;
             }
             if (!idiaEscortCupid) {
-                const orangeCupids = guards.filter(guard => !guard.isMother && guard.hasLanded && guard.model?.visible && guard.state !== 'leaving-for-rest');
+                const orangeCupids = guards.filter(guard => guard.hasLanded && guard.model?.visible && guard.state !== 'leaving-for-rest');
                 idiaEscortCupid = orangeCupids[Math.floor(Math.random() * orangeCupids.length)] ?? null;
                 if (!idiaEscortCupid) return null;
                 idiaEscortCupid.bubbleToken = (idiaEscortCupid.bubbleToken || 0) + 1;
@@ -3220,7 +3063,7 @@ import { createIdiaPlayer, PLAYER_HEIGHT, PLAYER_WALK_LIMIT } from '/episode-one
 
             const candidates = guards.filter(guard =>
                 guard !== idiaEscortCupid && guard.model?.visible && guard.hasLanded && !guard.handoffMotion);
-            const guard = candidates.find(guard => guard.isMother) ?? candidates[0];
+            const guard = candidates[0];
             if (!guard) return;
 
             const direction = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0);
@@ -3332,48 +3175,6 @@ import { createIdiaPlayer, PLAYER_HEIGHT, PLAYER_WALK_LIMIT } from '/episode-one
             }
         }
 
-        const idiaAttentionBubble = document.getElementById('idia-attention-response');
-        let idiaAttentionResponse = null;
-
-        function randomIdiaAttentionResponse() {
-            const repeat = (letter, max) => letter.repeat(1 + Math.floor(Math.random() * max));
-            const exclaim = prefix => {
-                const style = Math.floor(Math.random() * 3);
-                const h = repeat('h', 6);
-                return prefix + (style === 0 ? 'h' : h) + (style === 1 ? '' : repeat('!', 6));
-            };
-            const responses = [
-                () => 'n' + repeat('o', 4),
-                () => 'n' + repeat('o', 4) + 'pe',
-                () => 'n' + repeat('a', 6) + 'h',
-                () => exclaim('Aaa'),
-                () => exclaim('Ug'),
-            ];
-            return responses[Math.floor(Math.random() * responses.length)]();
-        }
-
-        function showIdiaAttentionResponse() {
-            if (!idiaAttentionBubble) return;
-            idiaAttentionBubble.textContent = randomIdiaAttentionResponse();
-            const from = sceneTime;
-            idiaAttentionResponse = { generation: sceneGeneration, from, until: from + 2.2 };
-            // Give the response's fade-out time to finish before restoring the listing bubble.
-            idiaListingResumeAt = idiaAttentionResponse.until + 0.2;
-            idiaListingBubble.hidden = true;
-        }
-
-        function updateIdiaAttentionResponse() {
-            if (!idiaAttentionResponse) return;
-            const model = idiaPlayer.visibleModel;
-            if (!model || idiaAttentionResponse.generation !== sceneGeneration || sceneTime >= idiaAttentionResponse.until) {
-                idiaAttentionResponse = null;
-                idiaAttentionBubble.classList.remove('visible');
-                return;
-            }
-
-            idiaAttentionBubble.classList.toggle('visible', sceneTime >= idiaAttentionResponse.from);
-        }
-
         const idiaMapTips = document.getElementById('idia-map-tips');
         let idiaMapTipsShown = false;
         idiaMapTips.addEventListener('animationend', event => {
@@ -3383,13 +3184,12 @@ import { createIdiaPlayer, PLAYER_HEIGHT, PLAYER_WALK_LIMIT } from '/episode-one
         const idiaListingBubble = document.getElementById('idia-player-listing');
         const idiaTailTarget = new THREE.Vector3();
         let nextIdiaTailUpdateAt = 0;
-        let idiaListingResumeAt = 0;
         let idiaConversation = null;
         let idiaSearchOffset = 0;
         const idiaReadListingIds = new Set();
 
         function updateIdiaBubbleTail() {
-            const bubble = idiaAttentionBubble?.classList.contains('visible') ? idiaAttentionBubble : idiaListingBubble;
+            const bubble = idiaListingBubble;
             const model = idiaPlayer.visibleModel;
             if (!model || !bubble || bubble.hidden || !bubble.classList.contains('visible') || sceneTime < nextIdiaTailUpdateAt) return;
             nextIdiaTailUpdateAt = sceneTime + 0.08;
@@ -3449,19 +3249,13 @@ import { createIdiaPlayer, PLAYER_HEIGHT, PLAYER_WALK_LIMIT } from '/episode-one
             idiaConversation = null;
         }
 
-        function updateIdiaConversation(delta = 0) {
+        function updateIdiaConversation() {
             const model = idiaPlayer.visibleModel;
             const escort = idiaEscortCupid?.model.visible ? idiaEscortCupid : null;
             if (idiaConversation && (!model || escort !== idiaConversation.escort)) stopIdiaConversation();
             if (!model || !escort?.hasLanded || idiaPlayer.presenting || isPaused || document.hidden ||
                 isInfoModalOpen() || isLaughterEffectsTakeoverActive()) return;
 
-            const attentionInterruptsListing = sceneTime < idiaListingResumeAt;
-            idiaListingBubble.hidden = attentionInterruptsListing;
-            if (attentionInterruptsListing) {
-                if (['title', 'reaction'].includes(idiaConversation?.stage)) idiaConversation.nextAt += delta;
-                return;
-            }
             if (!idiaConversation) {
                 // Finish the current reading before reserving this CUPID for Idia.
                 if (dialogueActive || dialogueSelectionInFlight || !latestRecommendationFeed || !idiaPlayer.hasWalked) return;
@@ -3562,19 +3356,11 @@ import { createIdiaPlayer, PLAYER_HEIGHT, PLAYER_WALK_LIMIT } from '/episode-one
             return fillers[Math.floor(Math.random() * fillers.length)]();
         }
 
-        function loadCupidModels(choice) {
-            const includeMothership = choice === 'B' && Math.random() >= 0.25;
-            Promise.all([
-                includeMothership ? loader.loadAsync(motherUrl).catch(error => {
-                    if (motherUrl !== restingMothershipUrl) throw error;
-                    console.warn('Could not load the resting Mothership, using the previous model:', error);
-                    return loader.loadAsync(fallbackMothershipUrl);
-                }) : null,
-                loader.loadAsync(orangeCupidUrl).catch((error) => {
-                    console.warn('Could not load the orange CUPID model, using Waka:', error);
-                    return loader.loadAsync(wakaUrl);
-                }),
-            ]).then(([mother, orange]) => createCupidCast(mother, orange)).catch(error => {
+        function loadCupidModels() {
+            loader.loadAsync(orangeCupidUrl).catch(error => {
+                console.warn('Could not load the orange CUPID model, using Waka:', error);
+                return loader.loadAsync(wakaUrl);
+            }).then(createCupidCast).catch(error => {
                 loadingElement.style.opacity = '1';
                 console.error('Unable to load guard models:', error);
                 loadingElement.textContent = 'Unable to load guards. Check your connection and reload.';
@@ -3582,20 +3368,12 @@ import { createIdiaPlayer, PLAYER_HEIGHT, PLAYER_WALK_LIMIT } from '/episode-one
             });
         }
 
-        function createCupidCast(motherGltf, orangeGltf) {
-            const includeMothership = Boolean(motherGltf);
-            const firstAssignment = includeMothership ? 0 : 1;
-            const castSize = fullOrangeCupidCount + (includeMothership ? 1 : 0);
-            const castAssignments = CUPID_ASSIGNMENTS.slice(firstAssignment, firstAssignment + castSize);
+        function createCupidCast(sourceGltf) {
+            const castAssignments = CUPID_ASSIGNMENTS.slice(0, fullOrangeCupidCount);
             numGuards = castAssignments.length;
             for (let i = 0; i < numGuards; i++) {
                 const cupidAssignment = castAssignments[i];
-                const isMother = cupidAssignment.isMother;
-                const isSecondMama = isMother && motherUrl.endsWith('/heeler.glb');
-
-                const sourceGltf = isMother ? motherGltf : orangeGltf;
                 const clone = SkeletonUtils.clone(sourceGltf.scene);
-                clone.userData.isSecondMama = isSecondMama;
 
                 clone.traverse((node) => {
                     node.layers.enable(1);
@@ -3610,58 +3388,29 @@ import { createIdiaPlayer, PLAYER_HEIGHT, PLAYER_WALK_LIMIT } from '/episode-one
                 const maxDim = Math.max(size.x, size.y, size.z) || 1.0;
                 const baseScale = 10.0 / maxDim;
 
-                const scaleFactor = isMother ? (isSecondMama ? 1.5 : 1.7) : 0.95;
+                const scaleFactor = 0.95;
                 const finalScale = baseScale * scaleFactor;
                 clone.scale.set(finalScale, finalScale, finalScale);
 
                 box.setFromObject(clone);
                 clone.position.y = -box.min.y;
 
-                const guardColor = isMother ? MOTHERSHIP_COLOR : 0xff7700;
-
-                if (isMother) {
-                    clone.traverse((node) => {
-                        const name = node.name.toLowerCase();
-                        const shoeLabels = ['shoeone', 'shoetwo', 'shoethree', 'shoefour'];
-                        const requestedGoldMesh = [...shoeLabels, 'neckone', 'necktwo', 'earring']
-                            .some((label) => name.includes(label));
-                        if (requestedGoldMesh || name.includes('vain') || name.includes('cowrie') || name.includes('neck') || name.includes('model.001')) {
-                            node.traverse((child) => {
-                                child.userData.isGoldTarget = true;
-                            });
-                        } else if (name.includes('earring')) {
-                            node.traverse((child) => {
-                                child.userData.isEarring = true;
-                            });
-                        }
-                    });
-                }
+                const guardColor = 0xff7700;
 
                 clone.traverse((node) => {
                     if (node.isMesh && node.material) {
-                        if (node.userData.isGoldTarget) {
-                            node.material = goldMat;
+                        const tintMaterial = (mat) => {
+                            const newMat = mat.clone();
+                            newMat.color.setHex(guardColor);
+                            newMat.metalness = 0.0;
+                            newMat.roughness = 0.7;
+                            applyRimGlow(newMat, guardColor);
+                            return newMat;
+                        };
+                        if (Array.isArray(node.material)) {
+                            node.material = node.material.map(tintMaterial);
                         } else {
-                            if (node.userData.isEarring) {
-                                node.userData.goldMat = goldMat;
-                            }
-
-                            const tintMaterial = (mat) => {
-                                const newMat = mat.clone();
-                                newMat.color.setHex(guardColor);
-                                newMat.metalness = 0.0;
-                                newMat.roughness = 0.7;
-
-                                applyRimGlow(newMat, guardColor);
-
-                                return newMat;
-                            };
-
-                            if (Array.isArray(node.material)) {
-                                node.material = node.material.map(tintMaterial);
-                            } else {
-                                node.material = tintMaterial(node.material);
-                            }
+                            node.material = tintMaterial(node.material);
                         }
                     }
                 });
@@ -3674,10 +3423,7 @@ import { createIdiaPlayer, PLAYER_HEIGHT, PLAYER_WALK_LIMIT } from '/episode-one
 
                 const clips = sourceGltf.animations || [];
                 const walkClip = clips.find((clip) => /walk/i.test(clip.name)) || clips[0] || null;
-                const namedSitIdle = clips.find((clip) => /sit[\s_-]*idle|idle[\s_-]*sit/i.test(clip.name));
-                const sitIdleClip = isSecondMama
-                    ? namedSitIdle || clips.find((clip) => clip !== walkClip && /sit|idle/i.test(clip.name)) || clips[1]
-                    : namedSitIdle;
+                const sitIdleClip = clips.find((clip) => /sit[\s_-]*idle|idle[\s_-]*sit/i.test(clip.name));
 
                 if (walkClip) {
                     mixer = new THREE.AnimationMixer(clone);
@@ -3694,8 +3440,8 @@ import { createIdiaPlayer, PLAYER_HEIGHT, PLAYER_WALK_LIMIT } from '/episode-one
                     Math.sin(patrolAngle) * patrolRadius
                 );
 
-                const speedVariation = isMother ? 1.0 : 0.9 + Math.random() * 0.2;
-                const speed = (isMother ? WALK_SPEED * (isSecondMama ? 1.2 : 1) : WALK_SPEED * 0.9) * speedVariation;
+                const speedVariation = 0.9 + Math.random() * 0.2;
+                const speed = WALK_SPEED * 0.9 * speedVariation;
 
                 const guard = new AutonomousGuard(clone, mixer, action, sitIdleAction, startPos, cupidAssignment, speed, cupidAssignment.id);
                 const modelHeight = box.max.y - box.min.y;
@@ -3717,7 +3463,7 @@ import { createIdiaPlayer, PLAYER_HEIGHT, PLAYER_WALK_LIMIT } from '/episode-one
                     const marker = document.createElement('button');
                     marker.type = 'button';
                     marker.setAttribute('aria-label', `View ${guard.guardName}`);
-                    marker.className = guard.isMother ? 'episode-map-dot mothership' : 'episode-map-dot';
+                    marker.className = 'episode-map-dot';
                     marker.hidden = true;
                     marker.addEventListener('click', () => {
                         if (!guard.model.visible || isInfoModalOpen() ||
@@ -3852,9 +3598,6 @@ import { createIdiaPlayer, PLAYER_HEIGHT, PLAYER_WALK_LIMIT } from '/episode-one
             const canResume = manuallyPaused && activeCupidCardGuardId === null && !viewingIdiaGallery && !isInfoModalOpen();
             if (canResume) {
                 message = 'Episode one paused';
-            } else if (idiaPlayer.active && idiaBoundaryNotice?.generation === sceneGeneration &&
-                performance.now() < idiaBoundaryNotice.until && activeCupidCardGuardId === null && !isInfoModalOpen()) {
-                message = 'Boundary reached. Turn to keep walking.';
             } else if (activeCupidCardGuardId === null && !viewingIdiaGallery && !isInfoModalOpen() &&
                 controls.enabled && isPlayableIdiaHeadClipped()) {
                 message = "Want to see Idia's head? Zoom out and pan up.";
@@ -3900,7 +3643,6 @@ import { createIdiaPlayer, PLAYER_HEIGHT, PLAYER_WALK_LIMIT } from '/episode-one
                 idiaPlayer.update(0);
                 updateIdiaLoadingNarration();
                 updateIdiaNameTags();
-                updateIdiaAttentionResponse();
                 updateIdiaConversation();
 
                 if (!performanceDeparture) updateHQPerformance(0);
@@ -4004,6 +3746,7 @@ import { createIdiaPlayer, PLAYER_HEIGHT, PLAYER_WALK_LIMIT } from '/episode-one
 
             const focusFinished = updateCameraFocus(delta);
             idiaPlayer.update(delta);
+            beginCupidEntrance();
             if (!idiaMapTipsShown && idiaPlayer.hasWalked && !idiaPlayer.presenting) {
                 idiaMapTipsShown = true;
                 idiaMapTips.hidden = false;
@@ -4014,8 +3757,7 @@ import { createIdiaPlayer, PLAYER_HEIGHT, PLAYER_WALK_LIMIT } from '/episode-one
                 cameraFocusTransition = null;
             }
             updateIdiaNameTags();
-            updateIdiaAttentionResponse();
-            updateIdiaConversation(delta);
+            updateIdiaConversation();
             updateIdiaBubbleTail();
 
             updateSceneMapPositions();

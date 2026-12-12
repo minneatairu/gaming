@@ -30,8 +30,8 @@ export default function EpisodeHud() {
             </div>
             <img
               id="cupid-id-headshot"
-              src="https://www.dropbox.com/scl/fi/llba69dpgzvqzgrmta1gz/muva.png?rlkey=5otdn4baje9yfvrjvdru255h7&amp;st=pz6j3uq2&amp;raw=1"
-              alt="CUPID-I mother headshot"
+              src="https://pub-36e8ee32ae6c4abcbbbdc04c56be492c.r2.dev/cupid-ii.png"
+              alt="CUPID-II headshot"
             />
           </header>
 

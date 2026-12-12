@@ -39,7 +39,7 @@ test('Idia and her escort leave a gap before the reply', () => {
   const exchange = { escort, stage: 'next', nextAt: 0, listings: [listing] };
   const bubble = { classList: { remove() {}, toggle(name, visible) { bubble.visible = visible; } } };
   const context = {
-    sceneTime: 13, idiaListingResumeAt: 0,
+    sceneTime: 13,
     idiaPlayer: { visibleModel: {} }, idiaEscortCupid: escort, idiaConversation: exchange,
     isPaused: false, document: { hidden: false }, isInfoModalOpen: () => false,
     isLaughterEffectsTakeoverActive: () => false, idiaListingBubble: bubble,

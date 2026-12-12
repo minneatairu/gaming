@@ -7,8 +7,8 @@ import EpisodeHud from './EpisodeHud';
 
 export default function EpisodeExperience() {
   const runtimeConfig = {
-    sources: sceneContent.sources.map(({ code, originalName, symbol, isMother, category, goal }) => ({
-      code, originalName, symbol, isMother, category, goal,
+    sources: sceneContent.sources.map(({ code, originalName, symbol, category, goal }) => ({
+      code, originalName, symbol, category, goal,
     })),
   };
 
@@ -41,7 +41,6 @@ export default function EpisodeExperience() {
       <p id="idia-player-status" role="status" />
       <p id="cupid-performance-notice" role="status" hidden />
       <div id="idia-player-listing" className="speech-bubble dialogue-line idia-player-bubble" />
-      <div id="idia-attention-response" className="speech-bubble dialogue-line idia-player-bubble" />
       <div id="idia-player-entrance-name" className="cupid-name-tag">Idia<sup className="idia-suffix">(B)</sup></div>
       <div id="episode-hud">
         <aside id="episode-stats" aria-label="Episode stats" hidden>
@@ -68,7 +67,7 @@ export default function EpisodeExperience() {
         </aside>
       </div>
    
-      <Script src="/episode-one.js?v=bbl-hq-cast" type="module" strategy="afterInteractive" />
+      <Script src="/episode-one.js?v=bbl-orange-cast" type="module" strategy="afterInteractive" />
     </main>
   );
 }

@@ -2,9 +2,9 @@ const assert = require('node:assert/strict');
 const { readFileSync } = require('node:fs');
 const test = require('node:test');
 
-test('uses the supplied mother headshot on the CUPID ID card', () => {
+test('uses an orange Cupid headshot on the CUPID ID card', () => {
   const hud = readFileSync('app/one/EpisodeHud.tsx', 'utf8');
-  assert.match(hud, /llba69dpgzvqzgrmta1gz\/muva\.png/);
+  assert.match(hud, /cupid-ii\.png/);
   assert.doesNotMatch(hud, /src="\/head2\.png"/);
 });
 

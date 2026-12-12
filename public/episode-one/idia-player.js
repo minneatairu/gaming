@@ -23,7 +23,7 @@ const movementKeys = new Map([
   ['KeyD', 'right'], ['ArrowRight', 'right'],
 ]);
 
-export function createIdiaPlayer({ THREE, loader, world, camera, controls, groundLevel, silverEnvMap, allowed, canMove, status, instructionSlides, onBoundaryContact }) {
+export function createIdiaPlayer({ THREE, loader, world, camera, controls, groundLevel, silverEnvMap, allowed, canMove, status, instructionSlides }) {
   const root = new THREE.Group();
   root.visible = false;
   world.add(root);
@@ -56,7 +56,6 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
   let character;
   let savedCamera;
   let entranceCamera = null;
-  let touchingBoundary = false;
   let hasWalked = false;
 
   function stop() {
@@ -66,7 +65,6 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
     if (instructionSlides) instructionSlides.hidden = true;
     directions.hidden = true;
     root.visible = false;
-    touchingBoundary = false;
     hasWalked = false;
     character?.mixer.stopAllAction();
     if (entranceCamera) {
@@ -341,11 +339,6 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
       character.walk?.stop();
       character.idle?.play();
     }
-    const atBoundary = Math.abs(root.position.x) === PLAYER_WALK_LIMIT ||
-      Math.abs(root.position.z) === PLAYER_WALK_LIMIT;
-    if (atBoundary && !touchingBoundary) onBoundaryContact();
-    touchingBoundary = atBoundary;
-
     character.mixer.update(step);
 
     const { visual, shoes, baseVisualY } = character;

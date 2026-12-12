@@ -6,9 +6,10 @@ const scene = fs.readFileSync('public/episode-one.js', 'utf8');
 
 test('CUPID-II keeps the US region and shares the regular child model', () => {
   const config = fs.readFileSync('components/venus-scene/sceneContent.ts', 'utf8');
-  assert.match(config, /code: 'CUPID-II'.*symbol: 'US'.*isMother: false/);
+  assert.match(config, /code: 'CUPID-II'.*symbol: 'US'/);
   assert.match(config, /name: 'CUPID-II', type: 'child'/);
-  assert.match(scene, /const sourceGltf = isMother \? motherGltf : orangeGltf/);
+  assert.doesNotMatch(config, /name: 'CUPID-I'|code: 'CUPID-I'/);
+  assert.doesNotMatch(scene, /mothership|heeler\.glb|isMother/i);
   assert.doesNotMatch(scene, /gucci|triggerLVPattern|marketQuotes|getCupidStockTrend|episode-soundtrack/i);
 });
 

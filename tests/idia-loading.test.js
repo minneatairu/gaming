@@ -140,7 +140,7 @@ test('Idia’s bubble tail turns from left to right as she crosses the screen', 
     style: { setProperty(name, value) { assert.equal(name, '--idia-tail-angle'); angles.push(parseFloat(value)); } },
   };
   const context = vm.createContext({
-    idiaAttentionBubble: null, idiaListingBubble: bubble, sceneTime: 1, nextIdiaTailUpdateAt: 0,
+    idiaListingBubble: bubble, sceneTime: 1, nextIdiaTailUpdateAt: 0,
     PLAYER_HEIGHT: 11, idiaTailTarget: { set() {} },
     idiaPlayer: { visibleModel: { localToWorld: () => ({ project: () => ({ x: context.projectedX, y: 0.3, z: 0 }) }) } },
     camera: { updateMatrixWorld() {} },

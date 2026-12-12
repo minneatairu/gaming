@@ -495,11 +495,6 @@
         }
 
 
-        .roster-item.mother .status-dot {
-            background-color: #00a86b;
-            box-shadow: 0 0 8px #00a86b;
-        }
-
         .roster-item.child .status-dot {
             background-color: #ff7700;
             box-shadow: 0 0 8px #ff7700;
@@ -554,10 +549,6 @@
             border-radius: 28px;
             font-weight: 500;
             overflow-wrap: anywhere;
-        }
-
-        #idia-attention-response {
-            --speech-bubble-background: #f17c73;
         }
 
         .speech-bubble.idia-player-bubble,
@@ -1841,7 +1832,6 @@ body[data-episode-screenshot="true"] :is(
     position: relative;
     z-index: 0;
 }
-.episode-entry-scene[data-idia="Q"] .roster-item.mother { display: none; }
 .episode-entry-scene:focus { outline: none; }
 .episode-entry-scene[aria-hidden="true"] :is(.speech-bubble, .cupid-name-tag, #scene-status-notice, #idia-player-status) { display: none; }
 
@@ -2327,7 +2317,6 @@ button.episode-map-dot:focus-visible {
     outline: 1px solid currentColor;
     z-index: 1;
 }
-.episode-map-dot.mothership { color: #ff2a8d; }
 .episode-map-dot.idia { color: #57adff; }
 .episode-map-dot.idia-player { color: #52f58b; }
 @media (prefers-reduced-motion: no-preference) {
