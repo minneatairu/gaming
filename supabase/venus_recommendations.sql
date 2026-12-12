@@ -17,3 +17,6 @@ create index if not exists venus_recommendation_feedback_category_idx
 
 alter table public.venus_recommendation_feedback enable row level security;
 -- Server-side requests use the service role; no public read/write policy is granted.
+alter table public.venus_recommendation_feedback
+  add column if not exists marketplace text
+  check (marketplace in ('UK', 'US', 'DE', 'WORLDWIDE'));

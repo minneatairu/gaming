@@ -5,7 +5,7 @@ const vm = require('node:vm');
 
 const runtime = fs.readFileSync('public/episode-one.js', 'utf8');
 const start = runtime.indexOf('        async function startSelectedIdia()');
-const end = runtime.indexOf('        function updateIdiaLoadingNarration', start);
+const end = runtime.indexOf('        function updateIdiaProgress', start);
 const castStart = runtime.indexOf('        function loadCupidModels(');
 const castEnd = runtime.indexOf('        let moonRevealed', castStart);
 
@@ -52,3 +52,11 @@ for (const choice of ['B', 'Q']) {
     });
   }
 }
+
+test('Idia progress updates the percentage loader without accessing narration', () => {
+  const loadingElement = {};
+  const idiaPlayer = { loading: true, loadPercent: 42 };
+  const finish = runtime.indexOf('        const idiaCupidTrail', end);
+  vm.runInNewContext(runtime.slice(end, finish) + 'updateIdiaProgress();', { loadingElement, idiaPlayer });
+  assert.equal(loadingElement.textContent, '42%');
+});

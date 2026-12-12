@@ -3,9 +3,9 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const test = require('node:test');
 const source = fs.readFileSync('public/episode-one/cast.js', 'utf8').replaceAll('export function', 'function');
-const api = vm.runInNewContext(source + '\n({ chooseOrangeCupidCount, adaptDialogueToCast })');
+const api = vm.runInNewContext(source + '\n({ chooseCupidColor, chooseOrangeCupidCount, adaptDialogueToCast })');
 
-test('orange population is chosen as two or three for a fresh scene', () => {
+test('Cupid population is chosen as two or three for a fresh scene', () => {
   assert.equal(api.chooseOrangeCupidCount(() => 0), 2);
   assert.equal(api.chooseOrangeCupidCount(() => 0.49), 2);
   assert.equal(api.chooseOrangeCupidCount(() => 0.5), 3);
@@ -46,4 +46,9 @@ test('a marketplace stand-in never asks its own listing question', () => {
   assert.equal(adapted.lines[0].speaker, 2);
   assert.notEqual(adapted.lines[1].speaker, 2);
   assert.equal(adapted.lines[2].speaker, 2);
+});
+
+test('the cast is emerald one quarter of the time and otherwise orange', () => {
+  assert.equal(api.chooseCupidColor(() => 0.249), 0x00a86b);
+  assert.equal(api.chooseCupidColor(() => 0.25), 0xff7700);
 });

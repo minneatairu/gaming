@@ -150,7 +150,7 @@
                 visibility 0s;
         }
 
-        #pause-play-btn, #info-btn, #mute-btn, #roster-toggle-btn, #screenshot-mode-btn {
+        #pause-play-btn, #players-btn, #info-btn, #mute-btn, #roster-toggle-btn, #screenshot-mode-btn {
             background: transparent;
             border: none;
             display: flex;
@@ -415,7 +415,7 @@
             height: 22px;
         }
 
-        #pause-play-btn:hover, #info-btn:hover, #mute-btn:hover, #roster-toggle-btn:hover, #screenshot-mode-btn:hover {
+        #pause-play-btn:hover, #players-btn:hover, #info-btn:hover, #mute-btn:hover, #roster-toggle-btn:hover, #screenshot-mode-btn:hover {
             opacity: 0.8;
             transform: scale(1.15);
         }
@@ -861,7 +861,7 @@ body:has(.episode-one) {
     }
 }
 
-/* Cupid roster ID card: live recommendation, approval, and step counts. */
+/* Cupid roster ID card: live recommendation and step counts. */
 #cupid-id-overlay {
     --cupid-id-accent: #fed959;
     --cupid-id-ink: var(--cupid-id-text-color, var(--cupid-id-accent));
@@ -937,17 +937,6 @@ body:has(.episode-one) {
     align-items: baseline;
     justify-content: space-between;
     gap: 8px;
-}
-#cupid-id-star-ratings {
-    color: var(--cupid-id-accent) !important;
-    font-size: clamp(1.35rem, 4vw, 2rem);
-    font-style: normal !important;
-    line-height: 1;
-    letter-spacing: 0.02em;
-    -webkit-text-stroke: 1px var(--cupid-id-accent) !important;
-    text-stroke: 1px var(--cupid-id-accent) !important;
-    text-shadow: 5px 5px 0 #000 !important;
-    white-space: nowrap;
 }
 #cupid-id-name {
     margin: 0;
@@ -1095,16 +1084,6 @@ body.episode-info-modal-open #comic-text {
 }
 
 
-#cupid-id-star-ratings.zero-rating::after {
-    content: '↓';
-    display: inline-block;
-    margin-left: 0.12em;
-    font-size: 0.65em;
-    line-height: 1;
-    vertical-align: top;
-    text-shadow: 2px 2px 0 #000;
-    -webkit-text-stroke: 0;
-}
 
 /* The longer distracted reaction needs a wider burst than short exclamations. */
 .price-star-callout[data-starburst-label="DISTRACTED"] {
@@ -1385,7 +1364,7 @@ body.episode-info-modal-open #cart-laugh-wave {
     gap: 8px;
 }
 
-#roster-toggle-btn, #info-btn, #pause-play-btn, #mute-btn, #screenshot-mode-btn,
+#roster-toggle-btn, #players-btn, #info-btn, #pause-play-btn, #mute-btn, #screenshot-mode-btn,
 #venus-cart, .venus-cart-trigger {
     width: 36px;
     height: 36px;
@@ -1700,16 +1679,6 @@ body.cart-laugh-takeover-active .cupid-symbol-reaction { display: none; }
     .venus-cart-item-title { font-size: 13px; gap: 6px; }
 }
 
-#cupid-id-card .cupid-id-ratings-note {
-    margin: 16px 0 20px;
-    font-size: 0.75rem;
-    line-height: 1.5;
-    font-style: normal;
-    font-weight: 400;
-    -webkit-text-stroke: 0;
-    text-stroke: 0;
-    text-shadow: 1px 1px 2px #000 !important;
-}
 
 
 
@@ -2443,8 +2412,39 @@ button.episode-map-dot:focus-visible {
 }
 #cupid-id-card:not([data-idia]) #idia-id-type,
 #idia-id-stats[hidden],
-#cupid-id-card[data-idia] > .cupid-id-stats:not(#idia-id-stats),
-#cupid-id-card[data-idia] .cupid-id-ratings-note,
-#cupid-id-card[data-idia] #cupid-id-star-ratings {
+#cupid-id-card[data-idia] > .cupid-id-stats:not(#idia-id-stats) {
     display: none;
 }
+
+#players-btn svg { width: 100%; }
+#players-btn.has-unlock svg { fill: currentColor; }
+#players-dialog {
+    margin: auto;
+    width: min(380px, 92vw);
+    max-height: 90dvh;
+    overflow: auto;
+    padding: 24px 18px;
+    border: 1px solid currentColor;
+    color: #f4e6d0;
+    background: #201610;
+    text-align: center;
+    font: 14px/1.4 var(--font-google-sans-code, monospace);
+}
+#players-dialog::backdrop { background: transparent; }
+#players-dialog form { position: absolute; right: 12px; top: 6px; font-size: 26px; }
+#players-dialog button { color: inherit; background: transparent; cursor: pointer; padding: 4px; }
+#players-dialog h2 { font-size: 18px; text-transform: uppercase; letter-spacing: .1em; }
+.player-options { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 18px 0; }
+.player-options :is(img, svg) {
+    display: block;
+    width: min(30vw, 116px);
+    aspect-ratio: 4/5;
+    object-fit: cover;
+    margin: 0 auto 12px;
+    border-radius: 50%;
+    border: 2px solid currentColor;
+}
+#players-dialog button:disabled { cursor: default; }
+.player-options [data-locked] :is(img, svg) { opacity: .35; }
+.player-options small { display: block; margin-top: 4px; }
+#players-dialog [data-player="original"] { margin-top: 12px; text-decoration: underline; }

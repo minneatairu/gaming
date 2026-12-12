@@ -22,8 +22,6 @@ from (
   union all
   select 'benin', observed_at, item from public.bronze_dialogue_pool
   union all
-  select category, created_at, coalesce(listing, '{}'::jsonb) || jsonb_build_object('id', item_id) from public.venus_daily_decisions
-  union all
   select category, saved_at, coalesce(listing, '{}'::jsonb) || jsonb_build_object('id', item_id) from public.venus_cart_items
 ) discoveries
 where item->>'id' is not null

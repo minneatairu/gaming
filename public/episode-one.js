@@ -4,12 +4,13 @@ import { createActionNarration, desireLaughText } from '/episode-one/action-narr
 import { palettes } from '/episode-one/reaction-ribbons.js?v=shared-ribbons-20261009';
 import { laughWaveSettings } from '/episode-one/laugh-wave.js?v=20261009';
 import { createSymbolReactions } from '/episode-one/symbol-reactions.js?v=escort-dialogue-filter';
-import { chooseOrangeCupidCount, adaptDialogueToCast } from '/episode-one/cast.js?v=distinct-question-speaker';
+import { chooseCupidColor, chooseOrangeCupidCount, adaptDialogueToCast } from '/episode-one/cast.js?v=cast-colors';
 import { loadRecommendationFeed, markDialogueListingHeard, addToVenusCart, announceVenusCartItemAdded } from '/episode-one/data-sources.js?v=shared-dialogue-history-20261005';
 import { createDialogueSelector } from '/episode-one/dialogue-templates.js?v=bbl-regions';
 import { formatCartStarburstPrice } from '/episode-one/formatters.js?v=native-price-threshold-20261006';
 import { createStarburstController } from '/episode-one/starbursts.js?v=idia-first';
-import { createIdiaPlayer, PLAYER_HEIGHT, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js?v=quiet-boundary';
+import { createPlayerMenu } from '/episode-one/player-menu.js';
+import { createIdiaPlayer, PLAYER_HEIGHT, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js?v=idia-scene-light';
 
         import * as THREE from 'https://unpkg.com/three@0.158.0/build/three.module.js';
         import { GLTFLoader } from 'https://unpkg.com/three@0.158.0/examples/jsm/loaders/GLTFLoader.js';
@@ -29,7 +30,7 @@ import { createIdiaPlayer, PLAYER_HEIGHT, PLAYER_WALK_LIMIT } from '/episode-one
 
         // Content and guard assignments are authored in the reusable React scene config.
         const episodeConfig = JSON.parse(document.getElementById('episode-config').textContent);
-        // Preserve the original IDs used by saved steps, ratings and dialogue.
+        // Preserve the original IDs used by saved steps and dialogue.
         const CUPID_STEP_IDS = ['CUPID-I', 'CUPID-II', 'CUPID-III', 'CUPID-IV'];
         const CUPID_ASSIGNMENTS = episodeConfig.sources.map(source => ({
             ...source, id: CUPID_STEP_IDS.indexOf(source.code), name: source.code
@@ -92,7 +93,6 @@ import { createIdiaPlayer, PLAYER_HEIGHT, PLAYER_WALK_LIMIT } from '/episode-one
         function showSceneNarration(kicker, body, duration = 4600, tone = null, actionRender = false) {
             if (!sceneNarrationReady) return;
             const panel = document.getElementById('scene-narration-panel');
-            if (panel?.classList.contains('idia-loading')) return;
             if (!actionRender && actionNarration) {
                 actionNarration.show(kicker, body, duration, tone);
                 return;
@@ -325,7 +325,9 @@ import { createIdiaPlayer, PLAYER_HEIGHT, PLAYER_WALK_LIMIT } from '/episode-one
         const container = document.getElementById('canvas-container');
         const sceneRoot = container.closest('.episode-one');
         let selectedIdia;
-        const idiaName = () => `Idia(${selectedIdia})`;
+        let alternatePlayer;
+        const originalName = () => `Idia(${selectedIdia})`;
+        const idiaName = () => alternatePlayer || originalName();
         const sceneEntry = container.closest('.episode-entry-scene');
         const loadingElement = document.getElementById('loading');
         const sceneStatusNotice = document.getElementById('scene-status-notice');
@@ -533,6 +535,7 @@ import { createIdiaPlayer, PLAYER_HEIGHT, PLAYER_WALK_LIMIT } from '/episode-one
 
                 // Configuration
         const fullOrangeCupidCount = chooseOrangeCupidCount();
+        const cupidColor = chooseCupidColor();
         let numGuards = null;
         const idiaRosterItem = document.getElementById('idia-roster-item');
         const rosterItems = [];
@@ -1551,7 +1554,7 @@ import { createIdiaPlayer, PLAYER_HEIGHT, PLAYER_WALK_LIMIT } from '/episode-one
                     if (this.model.position.y <= this.groundY) {
                         if (!this.hasLanded) {
                             this.hasLanded = true;
-                            createRipple(this.landingTarget.x, this.landingTarget.z, 0xff7700);
+                            createRipple(this.landingTarget.x, this.landingTarget.z, cupidColor);
                         }
 
                         this.model.position.y = this.groundY;
@@ -2182,27 +2185,6 @@ import { createIdiaPlayer, PLAYER_HEIGHT, PLAYER_WALK_LIMIT } from '/episode-one
             document.getElementById('cupid-id-steps').textContent = cupidId
                 ? String(Math.floor(persistedCupidStepTotals[cupidId] + pendingSteps))
                 : '0';
-            const venusRating = latestRecommendationFeed?.venusApprovalRatings?.[CUPID_STEP_IDS[guardIndex]];
-            const ratingsElement = document.getElementById('cupid-id-star-ratings');
-            if (ratingsElement) {
-                const hasRating = Boolean(venusRating?.decided);
-                const starCount = hasRating
-                    ? Math.max(0, Math.min(5, Math.round(venusRating.rate / 20)))
-                    : 0;
-                ratingsElement.classList.toggle('has-rating', hasRating);
-                ratingsElement.classList.toggle('zero-rating', hasRating && starCount === 0 && venusRating.rejected > 0);
-                ratingsElement.textContent = '★'.repeat(starCount) + '☆'.repeat(5 - starCount);
-                ratingsElement.setAttribute(
-                    'aria-label',
-                    hasRating
-                        ? `${starCount} out of 5 stars; ${venusRating.approved} approved and ${venusRating.rejected} rejected${venusRating.provisional ? ', provisional' : ''}`
-                        : 'No Venus rating yet'
-                );
-                ratingsElement.title = hasRating
-                    ? `${venusRating.rate}% approval · ${venusRating.approved} approved, ${venusRating.rejected} rejected`
-                    : 'No Venus rating yet';
-            }
-
         }
 
         function openCupidIdCard(guardIndex, photosOnly = false, rosterPortrait = false) {
@@ -2260,7 +2242,9 @@ import { createIdiaPlayer, PLAYER_HEIGHT, PLAYER_WALK_LIMIT } from '/episode-one
             setIdiaLabel(document.getElementById('cupid-id-name'), idiaName());
             updateIdiaIdCard();
             syncScenePause();
-            showCupidIdOverlay(false, 'Idia', true);
+            document.getElementById('idia-id-type').textContent = alternatePlayer ? '' :
+                selectedIdia === 'B' ? 'B: Biped' : 'Q: Quadruped';
+            showCupidIdOverlay(false, idiaName(), true);
             void refreshBeninArchive();
         }
 
@@ -2882,9 +2866,16 @@ import { createIdiaPlayer, PLAYER_HEIGHT, PLAYER_WALK_LIMIT } from '/episode-one
         const idiaPlayer = createIdiaPlayer({
             THREE, loader, world: rotatingWorld, camera, controls, groundLevel: GROUND_LEVEL, silverEnvMap,
             allowed: () => episodeStartedAt !== null,
-            canMove: () => !isPaused && !document.hidden && !isInfoModalOpen(),
+            onTravel: distance => recordTravel(distance),
+            canMove: () => !document.getElementById('players-dialog').open && !isPaused && !document.hidden && !isInfoModalOpen(),
             status: document.getElementById('idia-player-status'),
             instructionSlides: document.getElementById('idia-instruction-slides'),
+        });
+
+        const recordTravel = createPlayerMenu(idiaPlayer, originalName, name => {
+            alternatePlayer = name;
+            setIdiaLabel(document.getElementById('idia-player-entrance-name'), idiaName());
+            setIdiaLabel(idiaRosterItem.querySelector('.roster-name'), idiaName());
         });
 
         async function startSelectedIdia() {
@@ -2904,33 +2895,10 @@ import { createIdiaPlayer, PLAYER_HEIGHT, PLAYER_WALK_LIMIT } from '/episode-one
             loadCupidModels();
         }
 
-        function updateIdiaLoadingNarration() {
-            const panel = document.getElementById('scene-narration-panel');
-            if (!panel) return;
-            if (!idiaPlayer.loading) {
-                if (panel.dataset.idiaNarration) {
-                    delete panel.dataset.idiaNarration;
-                    panel.classList.remove('idia-loading');
-                    actionNarration.reset();
-                }
-                return;
-            }
-            const heading = document.getElementById('scene-narration-kicker');
-            const body = document.getElementById('scene-narration-body');
-            const title = `Loading ${idiaName()}`;
+        function updateIdiaProgress() {
+            if (!idiaPlayer.loading) return;
             const progress = idiaPlayer.loadPercent === null ? '…' : `${idiaPlayer.loadPercent}%`;
             if (loadingElement.textContent !== progress) loadingElement.textContent = progress;
-            const description =
-                `${selectedIdia === 'B' ? 'B: Biped' : 'Q: Quadruped'}...${idiaPlayer.loadPercent === null ? '' : ` ${idiaPlayer.loadPercent}%`}`;
-            setIdiaLabel(heading, title);
-            if (body.textContent !== description) body.textContent = description;
-            if (panel.dataset.idiaNarration === 'loading' && panel.classList.contains('visible')) return;
-
-            actionNarration.reset();
-            panel.dataset.idiaNarration = 'loading';
-            panel.classList.remove('exhausted-listings');
-            panel.classList.add('idia-loading', 'visible');
-            panel.setAttribute('aria-hidden', 'false');
         }
 
         const idiaCupidTrail = [];
@@ -3395,16 +3363,14 @@ import { createIdiaPlayer, PLAYER_HEIGHT, PLAYER_WALK_LIMIT } from '/episode-one
                 box.setFromObject(clone);
                 clone.position.y = -box.min.y;
 
-                const guardColor = 0xff7700;
-
                 clone.traverse((node) => {
                     if (node.isMesh && node.material) {
                         const tintMaterial = (mat) => {
                             const newMat = mat.clone();
-                            newMat.color.setHex(guardColor);
+                            newMat.color.setHex(cupidColor);
                             newMat.metalness = 0.0;
                             newMat.roughness = 0.7;
-                            applyRimGlow(newMat, guardColor);
+                            applyRimGlow(newMat, cupidColor);
                             return newMat;
                         };
                         if (Array.isArray(node.material)) {
@@ -3641,7 +3607,7 @@ import { createIdiaPlayer, PLAYER_HEIGHT, PLAYER_WALK_LIMIT } from '/episode-one
             
             if (isPaused || document.hidden || isInfoModalOpen()) {
                 idiaPlayer.update(0);
-                updateIdiaLoadingNarration();
+                updateIdiaProgress();
                 updateIdiaNameTags();
                 updateIdiaConversation();
 
@@ -3751,7 +3717,7 @@ import { createIdiaPlayer, PLAYER_HEIGHT, PLAYER_WALK_LIMIT } from '/episode-one
                 idiaMapTipsShown = true;
                 idiaMapTips.hidden = false;
             }
-            updateIdiaLoadingNarration();
+            updateIdiaProgress();
             controls.update();
             if (focusFinished) {
                 cameraFocusTransition = null;

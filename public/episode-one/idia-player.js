@@ -23,14 +23,13 @@ const movementKeys = new Map([
   ['KeyD', 'right'], ['ArrowRight', 'right'],
 ]);
 
-export function createIdiaPlayer({ THREE, loader, world, camera, controls, groundLevel, silverEnvMap, allowed, canMove, status, instructionSlides }) {
+export function createIdiaPlayer({ THREE, loader, world, camera, controls, groundLevel, silverEnvMap, allowed, canMove, status, onTravel, instructionSlides }) {
   const root = new THREE.Group();
   root.visible = false;
   world.add(root);
 
   const fillLight = new THREE.PointLight(0xfff6ed, 320, 22, 2);
   fillLight.position.set(0, PLAYER_HEIGHT * 0.7, 8);
-  root.add(fillLight);
 
   const keys = new Set();
   const forward = new THREE.Vector3();
@@ -79,6 +78,130 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
     status.textContent = '';
   }
 
+  const players = new Map();
+
+  function prepare(model, animations, variant) {
+    const bounds = new THREE.Box3().setFromObject(model, true);
+    const height = bounds.max.y - bounds.min.y;
+    if (!Number.isFinite(height) || height <= 0) throw new Error('Player has invalid model bounds.');
+    const visual = new THREE.Group();
+    visual.add(model);
+    const center = bounds.getCenter(new THREE.Vector3());
+    visual.scale.setScalar(PLAYER_HEIGHT / height);
+    visual.position.set(-center.x, -bounds.min.y, -center.z).multiplyScalar(visual.scale.x);
+    const shoes = [];
+    if (variant === 'mother') {
+      model.traverse(node => {
+        if (!node.isMesh) return;
+        for (const material of [node.material].flat()) {
+          material.color?.setHex(/gold|earring/i.test(node.name) ? 0xffd571 : 0x00a86b);
+        }
+      });
+    } else if (variant !== 'walker') {
+      const silver = new THREE.MeshStandardMaterial({ fog: false });
+      applyIdiaSilver(silver, silverEnvMap);
+      const leopardMap = new THREE.TextureLoader().load('/leopard-fur.png');
+      leopardMap.colorSpace = THREE.SRGBColorSpace;
+      leopardMap.flipY = false;
+      leopardMap.wrapS = leopardMap.wrapT = THREE.RepeatWrapping;
+      leopardMap.anisotropy = 4;
+      if (variant === 'Q') leopardMap.repeat.set(3, 3);
+      const leopard = leopardMap && new THREE.MeshStandardMaterial({
+        map: leopardMap,
+        metalness: 0,
+        roughness: 0.85,
+        fog: false,
+      });
+      const headBone = /^(?:mixamorig\d*|def|bip01)?headx?$/;
+      const shoeName = /^shoes?(?:one|two|three|four|left|right|l|r)?\d*$/i;
+      const silverAccessory = /^(?:shoes?(?:one|two|three|four|left|right|l|r)?|glass(?:es)?|ears?(?:rings?|left|right|l|r)?|neck(?:lace)?)(?:\d+)?$/i;
+      if (variant === 'Q') hideIdiaQMuses(model);
+      model.traverseVisible(node => {
+        if (!node.isMesh) return;
+        if (variant === 'Q') {
+          node.castShadow = node.receiveShadow = true;
+          let finish = 'leopard';
+          for (let part = node; part && part !== model; part = part.parent) {
+            if (/^(shoeone|shoetwo|shoethree|shoefour|earrings|necklace|glasses)$/i.test(part.name)) {
+              finish = 'silver';
+              if (shoeName.test(part.name)) shoes.push(node);
+              break;
+            }
+          }
+          const prepare = material => {
+            const copy = material.clone();
+            copy.fog = false;
+            if (finish === 'silver') applyIdiaSilver(copy, silverEnvMap);
+            else applyIdiaFit(THREE, node, copy, leopardMap);
+            return copy;
+          };
+          node.material = Array.isArray(node.material) ? node.material.map(prepare) : prepare(node.material);
+          return;
+        }
+        for (let part = node; part && part !== model; part = part.parent) {
+          const name = part.name.replace(/[\s_.-]/g, '');
+          if (silverAccessory.test(name)) {
+            if (shoeName.test(name)) shoes.push(node);
+            node.material = silver;
+            return;
+          }
+          if (leopard && /^muse(?:one|two|three)?\d*$/i.test(name)) {
+            node.material = leopard;
+            break;
+          }
+        }
+        const headMask = createHeadMask(node.geometry, node.skeleton, headBone);
+        const prepare = material => {
+          const finish = headMask ? material.clone() : material;
+          finish.fog = false;
+          if (material !== leopard && finish.emissive?.getHex() === 0 && !finish.emissiveMap) {
+            finish.emissive.copy(finish.color);
+            finish.emissiveMap = finish.map;
+            finish.emissiveIntensity = 0.4;
+          }
+          if (headMask) applyBodysuitHead(THREE, node, finish, headMask);
+          return finish;
+        };
+        node.material = Array.isArray(node.material) ? node.material.map(prepare) : prepare(node.material);
+      });
+    }
+    const mixer = new THREE.AnimationMixer(model);
+    const walkClip = animations.find(clip => /^walk$/i.test(clip.name.split('|').pop().trim()) || (variant !== 'Q' && /walk/i.test(clip.name)))
+      ?? (variant === 'walker' || variant === 'mother' ? animations[0] : null);
+    const idleClip = animations.find(clip => /idle|stand|rest/i.test(clip.name));
+    return {
+      mixer,
+      visual,
+      shoes,
+      baseVisualY: visual.position.y,
+      walk: walkClip ? mixer.clipAction(walkClip) : null,
+      idle: idleClip && idleClip !== walkClip ? mixer.clipAction(idleClip) : null,
+    };
+  }
+
+  async function switchPlayer(key) {
+    if (!root.visible || entranceCamera) throw new Error('Player is not ready');
+    let next = players.get(key);
+    if (!next) {
+      const files = {
+        walker: ['walker.glb', 'walkerwithcowrieanklet.glb'],
+        mother: ['mothershipwithrest.glb', 'mothership.glb'],
+      }[key];
+      const load = file => loader.loadAsync(new URL(file, MODEL_URL).href);
+      const asset = await load(files[0]).catch(() => load(files[1]));
+      next = prepare(asset.scene, asset.animations, key);
+      players.set(key, next);
+    }
+    character.mixer.stopAllAction();
+    root.remove(character.visual);
+    if (key === 'original') root.remove(fillLight);
+    else if (!fillLight.parent) root.add(fillLight);
+    character = next;
+    root.add(character.visual);
+    character.idle?.play();
+    keys.clear();
+  }
+
   async function start(variant) {
     if (requested || !allowed() || !canMove()) return;
     requested = true;
@@ -87,94 +210,10 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
       loadPromise ??= loader.loadAsync(variant === 'Q' ? Q_MODEL_URL : MODEL_URL, ({ loaded, total }) => {
         if (total > 0) loadPercent = Math.min(100, Math.floor(100 * loaded / total));
       }).then(({ scene: model, animations }) => {
-        const bounds = new THREE.Box3().setFromObject(model, true);
-        const height = bounds.max.y - bounds.min.y;
-        if (!Number.isFinite(height) || height <= 0) throw new Error('Playable Idia has invalid model bounds.');
-        const visual = new THREE.Group();
-        visual.add(model);
-        const center = bounds.getCenter(new THREE.Vector3());
-        visual.scale.setScalar(PLAYER_HEIGHT / height);
-        visual.position.set(-center.x, -bounds.min.y, -center.z).multiplyScalar(visual.scale.x);
-        const silver = new THREE.MeshStandardMaterial({ fog: false });
-        applyIdiaSilver(silver, silverEnvMap);
-        const leopardMap = new THREE.TextureLoader().load('/leopard-fur.png');
-        leopardMap.colorSpace = THREE.SRGBColorSpace;
-        leopardMap.flipY = false;
-        leopardMap.wrapS = leopardMap.wrapT = THREE.RepeatWrapping;
-        leopardMap.anisotropy = 4;
-        if (variant === 'Q') leopardMap.repeat.set(3, 3);
-        const leopard = leopardMap && new THREE.MeshStandardMaterial({
-          map: leopardMap,
-          metalness: 0,
-          roughness: 0.85,
-          fog: false,
-        });
-        const shoes = [];
-        const headBone = /^(?:mixamorig\d*|def|bip01)?headx?$/;
-        const shoeName = /^shoes?(?:one|two|three|four|left|right|l|r)?\d*$/i;
-        const silverAccessory = /^(?:shoes?(?:one|two|three|four|left|right|l|r)?|glass(?:es)?|ears?(?:rings?|left|right|l|r)?|neck(?:lace)?)(?:\d+)?$/i;
-        if (variant === 'Q') hideIdiaQMuses(model);
-        model.traverseVisible(node => {
-          if (!node.isMesh) return;
-          if (variant === 'Q') {
-            node.castShadow = node.receiveShadow = true;
-            let finish = 'leopard';
-            for (let part = node; part && part !== model; part = part.parent) {
-              if (/^(shoeone|shoetwo|shoethree|shoefour|earrings|necklace|glasses)$/i.test(part.name)) {
-                finish = 'silver';
-                if (shoeName.test(part.name)) shoes.push(node);
-                break;
-              }
-            }
-            const prepare = material => {
-              const copy = material.clone();
-              copy.fog = false;
-              if (finish === 'silver') applyIdiaSilver(copy, silverEnvMap);
-              else applyIdiaFit(THREE, node, copy, leopardMap);
-              return copy;
-            };
-            node.material = Array.isArray(node.material) ? node.material.map(prepare) : prepare(node.material);
-            return;
-          }
-          for (let part = node; part && part !== model; part = part.parent) {
-            const name = part.name.replace(/[\s_.-]/g, '');
-            if (silverAccessory.test(name)) {
-              if (shoeName.test(name)) shoes.push(node);
-              node.material = silver;
-              return;
-            }
-            if (leopard && /^muse(?:one|two|three)?\d*$/i.test(name)) {
-              node.material = leopard;
-              break;
-            }
-          }
-          const headMask = createHeadMask(node.geometry, node.skeleton, headBone);
-          const prepare = material => {
-            const finish = headMask ? material.clone() : material;
-            finish.fog = false;
-            if (material !== leopard && finish.emissive?.getHex() === 0 && !finish.emissiveMap) {
-              finish.emissive.copy(finish.color);
-              finish.emissiveMap = finish.map;
-              finish.emissiveIntensity = 0.4;
-            }
-            if (headMask) applyBodysuitHead(THREE, node, finish, headMask);
-            return finish;
-          };
-          node.material = Array.isArray(node.material) ? node.material.map(prepare) : prepare(node.material);
-        });
-        root.add(visual);
-
-        const mixer = new THREE.AnimationMixer(model);
-        const walkClip = animations.find(clip => /^walk$/i.test(clip.name.split('|').pop().trim()) || (variant === 'B' && /walk/i.test(clip.name)));
-        const idleClip = animations.find(clip => /idle|stand/i.test(clip.name));
-        return {
-          mixer,
-          visual,
-          shoes,
-          baseVisualY: visual.position.y,
-          walk: walkClip ? mixer.clipAction(walkClip) : null,
-          idle: idleClip && idleClip !== walkClip ? mixer.clipAction(idleClip) : null,
-        };
+        const initial = prepare(model, animations, variant);
+        players.set('original', initial);
+        root.add(initial.visual);
+        return initial;
       }).catch(error => {
         loadPromise = null;
         loadPercent = null;
@@ -260,6 +299,7 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
   }
 
   function aimFillLight() {
+    if (!fillLight.parent) return;
     root.getWorldPosition(followTarget);
     cameraShift.copy(camera.position).sub(followTarget);
     cameraShift.y = 0;
@@ -328,6 +368,7 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
     movement.subVectors(nextPosition, root.position);
     const distanceTraveled = movement.length();
     if (distanceTraveled > 0) {
+      onTravel?.(distanceTraveled);
       hasWalked = true;
       const targetYaw = Math.atan2(movement.x, movement.z);
       const turn = targetYaw - root.rotation.y;
@@ -371,7 +412,7 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
   }
 
   return {
-    start, stop, update,
+    start, stop, update, switchPlayer,
     get loadPercent() { return loadPercent; },
     get loading() { return requested && !root.visible; },
     get active() { return root.visible; },

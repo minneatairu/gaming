@@ -1,3 +1,7 @@
+export function chooseCupidColor(random = Math.random) {
+  return random() < 0.25 ? 0x00a86b : 0xff7700;
+}
+
 export function chooseOrangeCupidCount(random = Math.random) {
   return random() < 0.5 ? 2 : 3;
 }

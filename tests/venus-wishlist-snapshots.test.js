@@ -33,26 +33,6 @@ function cartRow(item, savedAt = '2026-10-06T20:00:00Z') {
     price_currency: item.priceCurrency, saved_at: savedAt };
 }
 
-test('Venus approves saved GBP/EUR snapshots without reading the archive or contacting eBay', async () => {
-  const items = [listing('UK:one', 'GBP', 2100), listing('DE:two', 'EUR', 1800), listing('US:three', 'USD', 1300)];
-  let saved;
-  const route = loadTs('app/api/cron/venus-decisions/route.ts', {
-    'next/server': next, '@/lib/server/ebay-archive': archive,
-    '@/lib/server/supabase': { isSupabaseConfigured: true, supabaseRequest: async (path, options) => {
-      if (options?.method === 'POST') { saved = JSON.parse(options.body); return { error: null }; }
-      if (path.startsWith('/venus_daily_decisions?')) return { data: [], error: null };
-      assert.ok(path.startsWith('/venus_cart_items?'), `Unexpected table access: ${path}`);
-      return { data: [...items.map(item => cartRow(item)), cartRow(listing('UK:old', 'GBP', 9000), '2026-10-05T20:00:00Z')], error: null };
-    } },
-  }, { Date: FixedDate });
-  const response = await route.GET(new Request('https://example.com/api/cron/venus-decisions', { headers: { authorization: 'Bearer test-secret' } }));
-  assert.equal(response.status, 200);
-  assert.equal((await response.json()).approved, 3);
-  assert.deepEqual(saved.map(row => row.item_id), items.map(item => item.id));
-  assert.equal(saved[0].listing.imageUrl, items[0].imageUrl);
-  assert.equal(saved[0].listing.priceUsdEquivalent, 2100);
-});
-
 test('wishlist saves retain listing details and the validated USD valuation', async () => {
   const item = listing('UK:one', 'GBP', 2100);
   let saved;
@@ -91,58 +71,7 @@ test('wishlist saves report a missing snapshot migration rather than dropping th
   assert.match((await response.json()).error, /supabase\/venus_cart.sql/);
 });
 
-test('legacy USD prices remain usable but missing non-USD conversions are not guessed', async () => {
-  const rows = [cartRow(listing('US:one', 'USD', null)), cartRow(listing('UK:two', 'GBP', null))];
-  rows.forEach(row => { row.listing = null; });
-  let writes = 0;
-  const route = loadTs('app/api/cron/venus-decisions/route.ts', {
-    'next/server': next, '@/lib/server/ebay-archive': archive,
-    '@/lib/server/supabase': { isSupabaseConfigured: true, supabaseRequest: async (path, options) => {
-      if (options?.method === 'POST') { writes++; return { error: null }; }
-      if (path.startsWith('/venus_daily_decisions?')) return { data: [], error: null };
-      assert.ok(path.startsWith('/venus_cart_items?'));
-      return { data: rows, error: null };
-    } },
-  }, { Date: FixedDate });
-  const response = await route.GET(new Request('https://example.com/api/cron/venus-decisions', { headers: { authorization: 'Bearer test-secret' } }));
-  const result = await response.json();
-  assert.equal(result.approved, 0);
-  assert.match(result.reason, /Fewer than two/);
-  assert.equal(writes, 0);
-});
-
-test('delayed approval jobs catch up after 7 PM and saved approvals prevent duplicate reviews', async () => {
-  for (const time of ['2026-10-06T23:10:00Z', '2026-10-07T03:10:00Z']) {
-    class LateDate extends Date { constructor(...args) { super(...(args.length ? args : [time])); } }
-    let saved = false, writes = 0;
-    const rows = [cartRow(listing('US:one', 'USD', 2100)), cartRow(listing('UK:two', 'GBP', 1800))];
-    const route = loadTs('app/api/cron/venus-decisions/route.ts', {
-      'next/server': next, '@/lib/server/ebay-archive': archive,
-      '@/lib/server/supabase': { isSupabaseConfigured: true, supabaseRequest: async (path, options) => {
-        if (options?.method === 'POST') { saved = true; writes++; return { error: null }; }
-        if (path.startsWith('/venus_daily_decisions?')) return { data: saved ? [{item_id:'US:one'}] : [], error: null };
-        return { data: rows, error: null };
-      } },
-    }, { Date: LateDate });
-    const request = () => new Request('https://example.com/api/cron/venus-decisions', {headers:{authorization:'Bearer test-secret'}});
-    const first = await (await route.GET(request())).json();
-    assert.equal(first.approved, 2); assert.equal(first.decisionDate, '2026-10-06');
-    const second = await (await route.GET(request())).json();
-    assert.equal(second.alreadyRan, true); assert.equal(writes, 1);
-  }
-});
-
-test('before 6:45 PM the approval job skips without reading or writing the database', async () => {
-  class EarlyDate extends Date { constructor(...args) { super(...(args.length ? args : ['2026-10-06T22:44:00Z'])); } }
-  const route = loadTs('app/api/cron/venus-decisions/route.ts', {
-    'next/server': next, '@/lib/server/ebay-archive': archive,
-    '@/lib/server/supabase': { isSupabaseConfigured: true, supabaseRequest: async () => { throw new Error('Should not access database'); } },
-  }, { Date: EarlyDate });
-  const result = await (await route.GET(new Request('https://example.com/api/cron/venus-decisions', {headers:{authorization:'Bearer test-secret'}}))).json();
-  assert.equal(result.skipped, true);
-});
-
-test('the shared weekly wishlist includes items for seven days while daily review stays on Eastern time', async () => {
+test('the shared weekly wishlist includes items for seven days while daily filtering stays on Eastern time', async () => {
   const rows = [
     cartRow(listing('UK:today', 'GBP', 2100)),
     cartRow(listing('UK:yesterday', 'GBP', 2100), '2026-10-05T23:00:00Z'),

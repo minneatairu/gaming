@@ -415,7 +415,7 @@ export default function DesireIndexPage() {
             href="/wants"
             className="border border-gray-400 px-3 py-2 text-xs uppercase tracking-wide hover:bg-[rgb(55_65_81)] hover:text-[#eaebde]"
           >
-            Venus approval / reject
+            Today’s wishlist
           </Link>
         </div>
 

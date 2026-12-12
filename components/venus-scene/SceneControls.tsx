@@ -12,7 +12,11 @@ export default function SceneControls() {
       <div id="controls-container" aria-label="Scene controls">
       <div className="scene-control-icons">
       <VenusCart />
-      {/* <ScreenshotMode /> */}
+        <button id="players-btn" type="button" aria-label="More players" title="More players" aria-haspopup="dialog" aria-controls="players-dialog">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" aria-hidden="true">
+            <path d="m12 2 3.1 6.4 7 1-5.05 4.95L18.25 21 12 17.7 5.75 21l1.2-6.65L1.9 9.4l7-1Z"/>
+          </svg>
+        </button>
         <button id="roster-toggle-btn" type="button" aria-label="Show CUPID roster" title="CUPID roster" aria-controls="roster-list" aria-expanded="false">
           <svg className="lucide lucide-user-star" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d="M16.051 12.616a1 1 0 0 1 1.909.024l.737 1.452a1 1 0 0 0 .737.535l1.634.256a1 1 0 0 1 .588 1.806l-1.172 1.168a1 1 0 0 0-.282.866l.259 1.613a1 1 0 0 1-1.541 1.134l-1.465-.75a1 1 0 0 0-.912 0l-1.465.75a1 1 0 0 1-1.539-1.133l.258-1.613a1 1 0 0 0-.282-.866l-1.156-1.153a1 1 0 0 1 .572-1.822l1.633-.256a1 1 0 0 0 .737-.535z" />
@@ -43,6 +47,25 @@ export default function SceneControls() {
       </button>
       </div>
       </div>
+      <dialog id="players-dialog" aria-labelledby="players-heading">
+        <form method="dialog"><button aria-label="Close players">×</button></form>
+        <h2 id="players-heading">More players</h2>
+        <div className="player-options">
+          <button type="button" data-player="walker" disabled>
+            <svg viewBox="0 0 80 100" fill="currentColor" aria-hidden="true">
+              <circle cx="46" cy="20" r="8"/>
+              <path d="M42 35 35 56 48 68 52 87M35 56 27 74 14 82M20 52 27 39 42 35 52 48 66 52" fill="none" stroke="currentColor" strokeWidth="8" strokeLinecap="round" strokeLinejoin="round"/>
+            </svg>
+            Walker<small />
+          </button>
+          <button type="button" data-player="mother" disabled>
+            <img src="/mothercupid.png" alt="" />
+            Mother Cupid<small />
+          </button>
+        </div>
+        <p role="status" />
+        <button type="button" data-player="original" hidden />
+      </dialog>
       <p id="scene-status-notice" role="status" />
     </>
   );

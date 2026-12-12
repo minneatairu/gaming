@@ -26,7 +26,6 @@ export default function EpisodeHud() {
             <div className="cupid-id-identity">
               <h2 id="cupid-id-name">CUPID</h2>
               <span id="idia-id-type">Q:Quadruped</span>
-              <span id="cupid-id-star-ratings" aria-label="No Venus rating yet">☆☆☆☆☆</span>
             </div>
             <img
               id="cupid-id-headshot"
@@ -57,9 +56,6 @@ export default function EpisodeHud() {
             </div>
 
           </dl>
-          <p className="cupid-id-ratings-note">
-            Ratings are based on Venus&apos; daily approvals of Wishlist items submitted by each CUPID
-          </p>
           <dl id="idia-id-stats" className="cupid-id-stats" hidden>
             <div><dt>Location</dt><dd>The HQ</dd></div>
             <div><dt>Focus</dt><dd>Iyoba Idia</dd></div>

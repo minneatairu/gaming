@@ -213,7 +213,7 @@ export default function ListingsPage() {
               </div>
               <div className="flex flex-wrap gap-2">
                 <Link href="/wants" className="border border-gray-400 px-3 py-2 text-xs tracking-wide hover:bg-[rgb(55_65_81)] hover:text-[#eaebde]">
-                  Daily Venus decisions
+                  Today’s wishlist
                 </Link>
                 <button
                   type="button"
