@@ -30,7 +30,7 @@ test('navigation stops active sounds and disconnects their lingering audio outpu
   const sandbox = { audioCtx: { createGain: () => newGain, destination: {} }, masterGainNode: oldGain, globalVolume: 0.5, performanceNoticeTimeout: null };
   vm.createContext(sandbox);
   const start = source.indexOf('        const activeSceneAudioNodes');
-  vm.runInContext(source.slice(start, source.indexOf('        const SOUNDTRACK_FADE_SECONDS', start)), sandbox);
+  vm.runInContext(source.slice(start, source.indexOf('        function setMuted', start)), sandbox);
   const sound = { stop: () => stopped++, disconnect: () => disconnected++ };
   sandbox.trackSceneAudioNode(sound);
   sandbox.stopSceneAudioNodes();
@@ -39,26 +39,6 @@ test('navigation stops active sounds and disconnects their lingering audio outpu
   assert.equal(oldGainDisconnected, 1);
   assert.equal(sandbox.masterGainNode, newGain);
   assert.equal(newGain.gain.value, 0.5);
-});
-
-test('an audio load that completes after navigation cannot start playing', async () => {
-  let resolveFetch, started = 0;
-  const sandbox = {
-    sceneGeneration: 0, isMuted: false, isPaused: false, isInfoModalOpen: () => false,
-    Math: Object.assign(Object.create(Math), { random: () => 0.1 }), console,
-    fetch: () => new Promise(resolve => { resolveFetch = resolve; }),
-    getAudioContext: () => ({ state: 'running', decodeAudioData: async () => 'buffer',
-      createBufferSource: () => ({ connect() {}, start: () => started++ }) }),
-    trackSceneAudioNode: node => node, masterGainNode: {},
-  };
-  vm.createContext(sandbox);
-  const start = source.indexOf('        const venusLateBuffers');
-  vm.runInContext(source.slice(start, source.indexOf('        function playPriceStarburstSound', start)), sandbox);
-  const pending = sandbox.playVenusLateSound();
-  sandbox.sceneGeneration++;
-  resolveFetch({ ok: true, arrayBuffer: async () => 'bytes' });
-  await pending;
-  assert.equal(started, 0);
 });
 
 test('scene navigation hides intro name tags along with old speech bubbles', () => {

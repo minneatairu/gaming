@@ -3,7 +3,7 @@ import { addCupidLighting, applySceneToneMapping, createCheckerboardMaterial, DE
 import { createIdiaShadowFollow } from '/episode-one/idia-shadow-follow.js?v=20261018';
 import { createActionNarration, desireLaughText } from '/episode-one/action-narration.js?v=photo-finale-long-laughs-20261009';
 import { palettes } from '/episode-one/reaction-ribbons.js?v=shared-ribbons-20261009';
-import { createPaparazzi } from '/episode-one/paparazzi.js?v=playable-idia-photos';
+import { createPaparazzi } from '/episode-one/paparazzi.js?v=bbl-photos';
 import { createPaparazziPhotos } from '/episode-one/paparazzi-photos.js?v=wide-and-close-ups';
 import { laughWaveSettings } from '/episode-one/laugh-wave.js?v=20261009';
 const sharedWalkerTint = Math.random() < 0.35 ? 0x50c878 : 0x1d8ee5;
@@ -16,7 +16,6 @@ import { createSymbolReactions } from '/episode-one/symbol-reactions.js?v=escort
 import { createMuseumReturn } from '/episode-one/museum-return.js?v=photoshoot-museum-20261011';
 import { chooseOrangeCupidCount, adaptDialogueToCast } from '/episode-one/cast.js?v=distinct-question-speaker';
 import { createMuseumGrwm } from '/episode-one/museum-grwm.js?v=allow-returning-cupid-selection';
-import { createGrwmTitleAudio } from '/episode-one/grwm-title-audio.js?v=20261009';
 import { createDaySkyTransition } from '/episode-one/day-sky-transition.js?v=hide-moon-20261009';
 import { loadRecommendationFeed, markDialogueListingHeard, addToVenusCart, announceVenusCartItemAdded } from '/episode-one/data-sources.js?v=shared-dialogue-history-20261005';
 import { createDialogueSelector } from '/episode-one/dialogue-templates.js?v=worldwide-market-rotation';
@@ -377,13 +376,6 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
         const idiaJoinDialog = document.getElementById('idia-join-comic');
         const idiaDnaOverlay = document.getElementById('idia-dna-overlay');
         let idiaDnaFocus = null;
-        const venusSearchDialog = document.getElementById('venus-search-game');
-        const venusSearchTitle = document.getElementById('venus-search-title');
-        const venusSearchTip = document.getElementById('venus-search-tip');
-        const venusSearchResponse = document.getElementById('venus-search-response');
-        const venusSearchStars = document.getElementById('venus-search-stars');
-        const venusSearchStarBackground = document.getElementById('venus-search-star-background');
-        const venusSearchCount = document.getElementById('venus-search-count');
         let idiaBoundaryNotice = null;
         let hoveredCharacter = null;
         const episodeStats = document.getElementById('episode-stats');
@@ -443,58 +435,6 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
         keyLight.shadow.bias = -0.0002;
         keyLight.shadow.radius = 2.0;
         const idiaShadowFollow = createIdiaShadowFollow(keyLight);
-        let renderModeApplied = false;
-        const optimizedRenderScales = [1, 0.85, 0.75];
-        let optimizedScaleIndex = null;
-        let renderSampleSeconds = 0;
-        let renderSampleFrames = 0;
-        let fastRenderSamples = 0;
-
-        function updateOptimizedResolution(delta) {
-            if (optimizedScaleIndex === null) return;
-            if (delta <= 0) {
-                renderSampleSeconds = renderSampleFrames = fastRenderSamples = 0;
-                return;
-            }
-
-            // Limit the influence of a single long stall on the sample.
-            renderSampleSeconds += Math.min(delta, 0.1);
-            renderSampleFrames++;
-            if (renderSampleSeconds < 2) return;
-
-            const averageFrameSeconds = renderSampleSeconds / renderSampleFrames;
-            renderSampleSeconds = renderSampleFrames = 0;
-            fastRenderSamples = averageFrameSeconds < 1 / 55 ? fastRenderSamples + 1 : 0;
-
-            let nextIndex = optimizedScaleIndex;
-            if (averageFrameSeconds > 1 / 45) {
-                nextIndex = Math.min(nextIndex + 1, optimizedRenderScales.length - 1);
-            } else if (fastRenderSamples >= 3) {
-                nextIndex = Math.max(nextIndex - 1, 0);
-            }
-            if (nextIndex === optimizedScaleIndex) return;
-
-            optimizedScaleIndex = nextIndex;
-            fastRenderSamples = 0;
-            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1) * optimizedRenderScales[nextIndex]);
-        }
-
-        function applyRenderMode() {
-            const mode = sceneEntry?.dataset.renderMode;
-            if (renderModeApplied || !mode) return;
-            renderModeApplied = true;
-            resolveRenderMode(mode);
-            if (mode !== 'optimized') return;
-
-            optimizedScaleIndex = 0;
-            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1));
-            renderer.shadowMap.enabled = false;
-            shadowPlane.visible = false;
-            const shadow = keyLight.shadow;
-            // A shadow target may already exist from rendering behind the intro.
-            shadow.map?.dispose();
-            shadow.map = null;
-        }
         const idiaShadowCenter = new THREE.Vector3();
 
         // Environment
@@ -738,7 +678,6 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
                         openingAnxietyDueAt = sceneTime + openingSearchDuration;
                     }
                     nextDialogueAt = Math.max(nextDialogueAt, sceneTime + 0.8);
-                    scheduleAmbientLaughter();
                 }, 2_300);
             };
 
@@ -1052,57 +991,10 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
                 masterGainNode.connect(audioCtx.destination);
             }
         }
-        const SOUNDTRACK_FADE_SECONDS = 2.5;
-        let soundtrackDepartureFade = 1;
-        let soundtrackStoppedAfterWalkerLeaves = false;
-        let soundtrackFadeFrame = 0;
-
-        function updateEpisodeSoundtrackVolume() {
-            const soundtrack = document.getElementById('episode-soundtrack');
-            if (!soundtrack) return;
-
-            const fadeIn = Math.min(1, soundtrack.currentTime / SOUNDTRACK_FADE_SECONDS);
-            const fadeOut = Number.isFinite(soundtrack.duration)
-                ? Math.min(1, Math.max(0, soundtrack.duration - soundtrack.currentTime) / SOUNDTRACK_FADE_SECONDS)
-                : 1;
-            soundtrack.volume = globalVolume * Math.min(fadeIn, fadeOut, soundtrackDepartureFade);
-            soundtrack.muted = isMuted;
-        }
-
-        function fadeOutEpisodeSoundtrack(durationMs = 2500) {
-            const soundtrack = document.getElementById('episode-soundtrack');
-            if (!soundtrack || soundtrackStoppedAfterWalkerLeaves) return;
-            if (soundtrackFadeFrame) cancelAnimationFrame(soundtrackFadeFrame);
-
-            const startedAt = performance.now();
-            const initialGain = soundtrackDepartureFade;
-            const duration = Math.max(1, durationMs);
-            const fadeFrame = (now) => {
-                const progress = Math.min(1, (now - startedAt) / duration);
-                soundtrackDepartureFade = initialGain * (1 - progress);
-                updateEpisodeSoundtrackVolume();
-                if (progress < 1) {
-                    soundtrackFadeFrame = requestAnimationFrame(fadeFrame);
-                    return;
-                }
-
-                soundtrackFadeFrame = 0;
-                soundtrackStoppedAfterWalkerLeaves = true;
-                soundtrack.pause();
-                soundtrack.currentTime = 0;
-                soundtrack.volume = 0;
-            };
-            soundtrackFadeFrame = requestAnimationFrame(fadeFrame);
-        }
-
         function setMuted(muted) {
             isMuted = muted;
             globalVolume = muted ? 0 : 1;
             if (masterGainNode) masterGainNode.gain.value = performanceNoticeTimeout === null ? globalVolume : 0;
-            ambientLaughAudio.muted = muted;
-            cartLaughAudio.muted = muted;
-            cartLaughAudio.volume = globalVolume;
-            updateEpisodeSoundtrackVolume();
             const button = document.getElementById('mute-btn');
             button.setAttribute('aria-label', muted ? 'Unmute sound' : 'Mute sound');
             button.title = muted ? 'Unmute sound' : 'Mute sound';
@@ -1128,163 +1020,6 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
             return audioCtx;
         }
         
-        let idiaBoomBufferPromise = null;
-        function loadIdiaBoomSound() {
-            if (!idiaBoomBufferPromise) {
-                const ctx = getAudioContext();
-                if (!ctx) return Promise.resolve(null);
-                idiaBoomBufferPromise = fetch('/boom.mp3')
-                    .then(response => {
-                        if (!response.ok) throw new Error(`Boom audio failed (${response.status})`);
-                        return response.arrayBuffer();
-                    })
-                    .then(bytes => ctx.decodeAudioData(bytes))
-                    .catch(error => {
-                        console.warn('Could not load Idia boom sound:', error);
-                        return null;
-                    });
-            }
-            return idiaBoomBufferPromise;
-        }
-
-        async function playIdiaBoomSound() {
-            const generation = sceneGeneration;
-            if (isMuted || isPaused || isInfoModalOpen()) return;
-            const buffer = await loadIdiaBoomSound();
-            const ctx = getAudioContext();
-            if (generation !== sceneGeneration || !buffer || !ctx || ctx.state !== 'running' || isMuted || isPaused || isInfoModalOpen()) return;
-            const source = trackSceneAudioNode(ctx.createBufferSource());
-            source.buffer = buffer;
-            source.connect(masterGainNode);
-            source.start();
-        }
-
-        let attentionSoundBuffer = null;
-        async function playAttentionSound() {
-            if (isMuted || isPaused || isInfoModalOpen()) return;
-            const generation = sceneGeneration;
-            const ctx = getAudioContext();
-            if (!ctx) return;
-            attentionSoundBuffer ??= fetch('/attention.mp3')
-                .then(response => {
-                    if (!response.ok) throw new Error(`Attention audio failed (${response.status})`);
-                    return response.arrayBuffer();
-                })
-                .then(bytes => ctx.decodeAudioData(bytes))
-                .catch(error => {
-                    attentionSoundBuffer = null;
-                    console.warn('Could not load the attention sound:', error);
-                    return null;
-                });
-            const buffer = await attentionSoundBuffer;
-            if (generation !== sceneGeneration || !buffer || ctx.state !== 'running' ||
-                isMuted || isPaused || isInfoModalOpen()) return;
-            const source = trackSceneAudioNode(ctx.createBufferSource());
-            source.buffer = buffer;
-            const fade = ctx.createGain();
-            const now = ctx.currentTime;
-            fade.gain.setValueAtTime(0, now);
-            fade.gain.linearRampToValueAtTime(1, now + Math.min(0.4, buffer.duration / 2));
-            source.connect(fade);
-            fade.connect(masterGainNode);
-            source.addEventListener('ended', () => fade.disconnect(), { once: true });
-            source.start(now);
-            if (idiaPlayer.active) showIdiaAttentionResponse();
-        }
-
-        let idiaUsesBell = true;
-        let idiaBellBufferPromise = null;
-        function playIdiaFootstep(x, z) {
-            if (idiaUsesBell) playIdiaBellSound();
-            else playHighHeelSound(x, z);
-        }
-        function loadIdiaBellSound() {
-            if (!idiaBellBufferPromise) {
-                const ctx = getAudioContext();
-                if (!ctx) return Promise.resolve(null);
-                idiaBellBufferPromise = fetch('/bell.wav')
-                    .then(response => {
-                        if (!response.ok) throw new Error(`Idia bell failed (${response.status})`);
-                        return response.arrayBuffer();
-                    })
-                    .then(bytes => ctx.decodeAudioData(bytes))
-                    .catch(error => { console.warn('Could not load Idia bell:', error); return null; });
-            }
-            return idiaBellBufferPromise;
-        }
-
-        async function playIdiaBellSound() {
-            const generation = sceneGeneration;
-            if (isMuted || isPaused || isInfoModalOpen() || !idiaSequence.active) return;
-            const buffer = await loadIdiaBellSound();
-            const ctx = getAudioContext();
-            if (generation !== sceneGeneration || !buffer || !ctx || ctx.state !== 'running' ||
-                isMuted || isPaused || isInfoModalOpen() || !idiaSequence.active ||
-                !['entering', 'roaming', 'roaming-after', 'centering', 'exiting', 'viewer-approach', 'paparazzi-pose', 'ending-approach'].includes(idiaSequence.phase)) return;
-            const source = trackSceneAudioNode(ctx.createBufferSource());
-            source.buffer = buffer;
-            const gain = ctx.createGain();
-            gain.gain.value = 0.65;
-            source.connect(gain); gain.connect(masterGainNode);
-            source.onended = () => { source.disconnect(); gain.disconnect(); };
-            source.start();
-        }
-
-        let paparazziClickBuffer = null;
-        const activePaparazziClicks = new Set();
-        function loadPaparazziClick() {
-            const ctx = getAudioContext();
-            if (!ctx) return Promise.resolve(null);
-            if (!paparazziClickBuffer) paparazziClickBuffer = fetch('/click.mp3')
-                .then(response => { if (!response.ok) throw new Error('Camera click unavailable'); return response.arrayBuffer(); })
-                .then(bytes => ctx.decodeAudioData(bytes))
-                .catch(error => { console.warn('Could not load camera click:', error); return null; });
-            return paparazziClickBuffer;
-        }
-        async function playPaparazziClick(allowed = () => idiaSequence.active) {
-            const generation = sceneGeneration;
-            if (!allowed() || isMuted || isPaused || isInfoModalOpen()) return;
-            const buffer = await loadPaparazziClick();
-            const ctx = getAudioContext();
-            if (generation !== sceneGeneration || !buffer || !ctx || ctx.state !== 'running' ||
-                !allowed() || isMuted || isPaused || isInfoModalOpen()) return;
-            const source = trackSceneAudioNode(ctx.createBufferSource());
-            activePaparazziClicks.add(source);
-            source.addEventListener('ended', () => {
-                activePaparazziClicks.delete(source);
-                source.disconnect();
-            }, { once: true });
-            source.buffer = buffer; source.connect(masterGainNode); source.start();
-        }
-
-        const venusLateBuffers = new Map();
-        async function playVenusLateSound() {
-            const generation = sceneGeneration;
-            if (isMuted || isPaused || isInfoModalOpen()) return;
-            const ctx = getAudioContext();
-            if (!ctx) return;
-            const url = Math.random() < 0.5 ? '/lateone.mp3' : '/latetwo.mp3';
-            if (!venusLateBuffers.has(url)) {
-                venusLateBuffers.set(url, fetch(url)
-                    .then(response => {
-                        if (!response.ok) throw new Error(`Venus late audio failed (${response.status})`);
-                        return response.arrayBuffer();
-                    })
-                    .then(bytes => ctx.decodeAudioData(bytes))
-                    .catch(error => {
-                        venusLateBuffers.delete(url);
-                        console.warn('Could not load Venus late sound:', error);
-                        return null;
-                    }));
-            }
-            const buffer = await venusLateBuffers.get(url);
-            if (generation !== sceneGeneration || !buffer || ctx.state !== 'running' || isMuted || isPaused || isInfoModalOpen()) return;
-            const source = trackSceneAudioNode(ctx.createBufferSource());
-            source.buffer = buffer;
-            source.connect(masterGainNode);
-            source.start();
-        }
-
         function playPriceStarburstSound() {
             if (isMuted || isPaused || isInfoModalOpen() || isLaughterEffectsTakeoverActive()) return;
 
@@ -1788,7 +1523,6 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
         let sceneTime = 0;
         let sceneTimers = [];
         let videosPlayingBeforePause = [];
-        let soundtrackWasPlayingBeforePause = false;
 
         function sceneTimeout(callback, delay) {
             const generation = sceneGeneration;
@@ -1797,13 +1531,8 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
             } });
         }
 
-        const CART_LAUGH_URL = 'https://www.dropbox.com/scl/fi/x7tj8yw2gtrx27vbikncs/laugh.mp3?rlkey=k8vh8yilu9hjvq3lolt2dwo67&raw=1';
-        const cartLaughAudio = new Audio(CART_LAUGH_URL);
-        const ambientLaughAudio = new Audio(CART_LAUGH_URL);
-        ambientLaughAudio.preload = 'none';
-        let cartLaughPlaybackGeneration = -1;
-        cartLaughAudio.preload = 'auto';
-        let cartLaughAudioContextWasRunning = false;
+        const laughDuration = 3.2;
+        let laughRemaining = 0;
         let cartLaughWaveElement = null;
 
         function createCartLaughWave() {
@@ -1811,8 +1540,7 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
             const wave = document.createElement('div');
             wave.id = 'cart-laugh-wave';
             wave.setAttribute('aria-hidden', 'true');
-            const audioDuration = Number.isFinite(cartLaughAudio.duration) && cartLaughAudio.duration > 0 ? cartLaughAudio.duration : 3.2;
-            const settings = laughWaveSettings(window.innerWidth, window.innerHeight, audioDuration);
+            const settings = laughWaveSettings(window.innerWidth, window.innerHeight, laughDuration);
             const lane = document.createElement('div');
             lane.id = 'cart-laugh-wave-lane';
             lane.style.width = `${settings.laneWidth}px`;
@@ -1843,21 +1571,13 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
         }
 
         function beginCartLaughTakeover() {
-            if (cartLaughPlaybackGeneration !== sceneGeneration || idiaSequence.active || museumGrwm.active) {
-                cartLaughAudio.pause();
-                return;
-            }
-            const isNewClip = !cartLaughTakeoverActive;
-            if (isNewClip) {
-                cartLaughTakeoverActive = true;
-                document.body.classList.add('cart-laugh-takeover-active');
-                cartLaughAudioContextWasRunning = audioCtx?.state === 'running';
-                if (cartLaughAudioContextWasRunning) audioCtx.suspend().catch(() => {});
-                clearSceneReactionsForLaughter();
-            }
+            laughRemaining = laughDuration;
+            cartLaughTakeoverActive = true;
+            document.body.classList.add('cart-laugh-takeover-active');
+            clearSceneReactionsForLaughter();
             document.body.classList.remove('cart-laugh-wave-paused');
-            if (isNewClip || !cartLaughWaveElement) createCartLaughWave();
-            else cartLaughWaveElement.style.animationPlayState = 'running';
+            createCartLaughWave();
+            actionNarration?.showAction('cart-laugh', 'VN from Venus', desireLaughText(), laughDuration * 1000);
         }
 
         function pauseCartLaughWave() {
@@ -1876,61 +1596,11 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
             else if (wave) sceneTimeout(() => wave.remove(), 1250);
             cartLaughWaveElement = null;
             if (masterGainNode) masterGainNode.gain.value = globalVolume;
-            if (cartLaughAudioContextWasRunning && !isPaused && !isInfoModalOpen()) {
-                resumeAudioContext();
-            }
-            cartLaughAudioContextWasRunning = false;
             processStarburstQueue();
         }
 
-        cartLaughAudio.addEventListener('timeupdate', () => {
-            if (cartLaughTakeoverActive && Number.isFinite(cartLaughAudio.duration) && cartLaughAudio.duration - cartLaughAudio.currentTime <= 1.2) {
-                cartLaughWaveElement?.classList.remove('visible');
-            }
-        });
-        cartLaughAudio.addEventListener('play', beginCartLaughTakeover);
-        cartLaughAudio.addEventListener('playing', () => {
-            if (cartLaughPlaybackGeneration !== sceneGeneration || !cartLaughTakeoverActive) return;
-            const remaining = Number.isFinite(cartLaughAudio.duration) ? cartLaughAudio.duration - cartLaughAudio.currentTime : 3.2;
-            actionNarration?.showAction('cart-laugh', 'VN from Venus', desireLaughText(), Math.max(1200, remaining * 1000));
-        });
-        cartLaughAudio.addEventListener('pause', pauseCartLaughWave);
-
-        let cartLaughWasPlayingBeforePause = false;
-        let cartLaughWasPlayingBeforeInfo = false;
-        let initialLaughingScheduled = false;
-        let initialLaughingPlayed = false;
         let queuedCartLaughs = 0;
-        let completedKachingSounds = 0;
-
-        function scheduleAmbientLaughter(minDelay = 8_000, maxDelay = 15_000) {
-            if (initialLaughingScheduled || initialLaughingPlayed) return;
-            initialLaughingScheduled = true;
-            const delay = minDelay + Math.random() * Math.max(0, maxDelay - minDelay);
-            const showTimedFirstLaugh = () => {
-                if (idiaSequence.active || museumGrwm.active) {
-                    initialLaughingScheduled = false;
-                    return;
-                }
-                if (
-                    isPaused || isInfoModalOpen() || performanceNoticeTimeout !== null ||
-                    dialogueActive || dialogueSelectionInFlight || !dialogueSequenceHasCompleted ||
-                    document.querySelector('.cart-kaching-overlay') ||
-                    queuedCartLaughs > 0 || completedKachingSounds > 0 || !cartLaughAudio.paused
-                ) {
-                    sceneTimeout(showTimedFirstLaugh, 1_000);
-                    return;
-                }
-                initialLaughingScheduled = false;
-                initialLaughingPlayed = true;
-                if (isMuted) return;
-                ambientLaughAudio.currentTime = 0;
-                ambientLaughAudio.muted = false;
-                ambientLaughAudio.volume = globalVolume;
-                ambientLaughAudio.play().catch(error => console.warn('Could not play ambient laughter:', error));
-            };
-            sceneTimeout(showTimedFirstLaugh, delay);
-        }
+        let completedKachingBursts = 0;
 
         function queueCartLaughter() {
             if (idiaSequence.active || museumGrwm.active) return;
@@ -1942,27 +1612,14 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
             if (
                 idiaSequence.active || museumGrwm.active || performanceNoticeTimeout !== null ||
                 queuedCartLaughs < 1 ||
-                completedKachingSounds < 1 ||
+                completedKachingBursts < 1 ||
                 isPaused ||
                 isInfoModalOpen()
             ) return false;
-            if (!cartLaughAudio.paused) return false;
+            if (cartLaughTakeoverActive) return false;
             queuedCartLaughs -= 1;
-            completedKachingSounds -= 1;
-            ambientLaughAudio.pause();
-            cartLaughPlaybackGeneration = sceneGeneration;
-            if (!cartLaughAudio.getAttribute('src')) cartLaughAudio.src = CART_LAUGH_URL;
-            cartLaughAudio.currentTime = 0;
-            cartLaughAudio.muted = isMuted;
-            cartLaughAudio.volume = globalVolume;
-            // Clear the comic visuals and suspend their sounds before the laugh starts.
+            completedKachingBursts -= 1;
             beginCartLaughTakeover();
-            const generation = sceneGeneration;
-            cartLaughAudio.play().catch((error) => {
-                if (generation !== sceneGeneration) return;
-                console.warn('Could not play cart laughter audio:', error);
-                finishCartLaughTakeover();
-            });
             return true;
         }
 
@@ -1999,32 +1656,20 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
 
         window.addEventListener('venus-kaching-finished', event => {
             if (event.detail?.generation !== sceneGeneration || idiaSequence.active || museumGrwm.active) return;
-            completedKachingSounds += 1;
+            completedKachingBursts += 1;
             playQueuedCartLaughter();
         });
-        cartLaughAudio.addEventListener('ended', () => {
-            if (cartLaughPlaybackGeneration !== sceneGeneration || idiaSequence.active) return;
-            if (playQueuedCartLaughter()) return;
-            finishCartLaughTakeover();
-        });
-        window.addEventListener('venus-info-modal-open', () => {
-            ambientLaughAudio.pause();
-            cartLaughWasPlayingBeforeInfo = !cartLaughAudio.paused;
-            if (cartLaughWasPlayingBeforeInfo) cartLaughAudio.pause();
-        });
-        window.addEventListener('venus-info-modal-close', () => {
-            if (cartLaughWasPlayingBeforeInfo && !isPaused && !isMuted) {
-                cartLaughAudio.play().catch(() => {});
-            } else {
-                if (cartLaughWasPlayingBeforeInfo) finishCartLaughTakeover();
-                playQueuedCartLaughter();
-            }
-            cartLaughWasPlayingBeforeInfo = false;
-        });
+        function resumeCartLaughWave() {
+            if (isPaused || isInfoModalOpen()) return;
+            document.body.classList.remove('cart-laugh-wave-paused');
+            playQueuedCartLaughter();
+        }
+        window.addEventListener('venus-info-modal-open', pauseCartLaughWave);
+        window.addEventListener('venus-info-modal-close', resumeCartLaughWave);
         function syncScenePause() {
             const viewingCupidId = activeCupidCardGuardId !== null || idiaIdCamera !== null;
             pausePlayBtn.disabled = viewingCupidId;
-            const shouldPause = manuallyPaused || viewingCupidId || Boolean(venusSearchDialog?.open);
+            const shouldPause = manuallyPaused || viewingCupidId;
             if (isPaused === shouldPause) return;
             isPaused = shouldPause;
             controls.autoRotate = false;
@@ -2036,24 +1681,12 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
             if (isPaused) {
                 videosPlayingBeforePause = [...document.querySelectorAll('video')].filter(video => !video.paused);
                 videosPlayingBeforePause.forEach(video => video.pause());
-                ambientLaughAudio.pause();
-                cartLaughWasPlayingBeforePause = !cartLaughAudio.paused;
-                if (cartLaughWasPlayingBeforePause) cartLaughAudio.pause();
-                const soundtrack = document.getElementById('episode-soundtrack');
-                soundtrackWasPlayingBeforePause = Boolean(soundtrack && !soundtrack.paused);
-                soundtrack?.pause();
+                pauseCartLaughWave();
                 if (audioCtx?.state === 'running') audioCtx.suspend();
             } else {
                 videosPlayingBeforePause.forEach(video => video.play().catch(() => {}));
                 videosPlayingBeforePause = [];
-                if (cartLaughWasPlayingBeforePause && !isMuted) cartLaughAudio.play().catch(() => {});
-                else if (cartLaughWasPlayingBeforePause) finishCartLaughTakeover();
-                cartLaughWasPlayingBeforePause = false;
-                if (soundtrackWasPlayingBeforePause) {
-                    const soundtrack = document.getElementById('episode-soundtrack');
-                    soundtrack?.play().catch(() => {});
-                }
-                soundtrackWasPlayingBeforePause = false;
+                resumeCartLaughWave();
                 resumeAudioContext();
                 refreshBeninArchive();
                 playQueuedCartLaughter();
@@ -4007,7 +3640,7 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
             hiddenModels.forEach(model => { model.visible = false; });
             try {
                 renderEpisodeLayers();
-                if (delta !== undefined && sceneEntry?.dataset.renderMode === 'full' && !idiaPlayer.presenting && !museumGrwm.active) {
+                if (delta !== undefined && !idiaPlayer.presenting && !museumGrwm.active) {
                     updateCameraFeeds(performance.now(), delta);
                 }
             } finally {
@@ -4117,7 +3750,6 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
                 idiaPaparazziCue.afterDna = true;
                 idiaPaparazziCue.startAt = null;
             }
-            for (const source of activePaparazziClicks) source.stop();
             document.querySelectorAll('.price-star-callout[data-starburst-label="CLICK"]').forEach(callout => callout.remove());
         }
 
@@ -4159,7 +3791,6 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
             overlay: document.getElementById('idia-paparazzi-flash'),
             narrate: showSceneNarration,
             burst: renderDialogueStarburst,
-            playClick: playPaparazziClick,
             onShot: idiaPaparazziPhotos.queueShot,
             onComplete: idiaPaparazziPhotos.finish,
             allowed: (workout, afterDna, subject, hasShot) => {
@@ -4198,12 +3829,11 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
             onArrival: () => {
                 setIdiaLabel(document.getElementById('idia-entrance-name'), idiaSequence.displayName);
                 museumWalkerPass.preload();
-                if (!idiaUsesBell) idiaSceneAudio.begin();
             },
             onGuardFlightStart: () => playMaskSuctionSound(),
             onEnter: () => {
                 hideMuseumWaitNotice();
-                if (!idiaJoinDismissed && sceneEntry?.dataset.renderMode === 'full' && episodeStartedAt !== null &&
+                if (!idiaJoinDismissed && episodeStartedAt !== null &&
                     !idiaPlayer.active && idiaJoinDialog && !idiaJoinDialog.open) {
                     idiaJoinPending = true;
                 } else {
@@ -4218,16 +3848,14 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
             onExit: () => {
                 if (!idiaPlayer.active) idiaPaparazziPhotos.clear();
             },
-            playHeelSound: playIdiaFootstep,
+            playHeelSound: playHighHeelSound,
             playPushUpSound: playIdiaPushUpSound,
             beginOutsidePass: () => museumWalkerPass.begin(),
             outsidePassActive: () => museumWalkerPass.blocksReturn || daySkyTransition.active,
             onFlightStart: label => {
-                idiaSceneAudio.fadeOut();
                 playMaskSuctionSound();
                 sceneTimeout(() => {
                     renderDialogueStarburst(label, 3000, false);
-                    playIdiaBoomSound();
                 }, 1050);
             },
             onMuseumChange: (visible) => {
@@ -4235,10 +3863,7 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
                 setMuseumBackdrop(visible);
                 if (!visible) idiaPaparazziPhotos.clear();
                 if (visible) {
-                    idiaUsesBell = Math.random() < 0.5;
-                    if (idiaUsesBell) loadIdiaBellSound();
                     stopCupidDialogueForIdia();
-                    loadPaparazziClick();
                     museumCameraLocked = true;
                     walkerExitCameraLocked = false;
                     controls.autoRotate = false;
@@ -4330,8 +3955,6 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
             }
         }
 
-        const grwmTitleAudio = createGrwmTitleAudio({ audio: new Audio('/grwm.mp3'), getAudio: () => ({ muted: isMuted, volume: globalVolume * 0.65 }) });
-        const idiaSceneAudio = createGrwmTitleAudio({ audio: new Audio('/grwm.mp3'), getAudio: () => ({ muted: isMuted, volume: globalVolume * 0.55 }) });
         const museumGrwm = createMuseumGrwm({
             pool: episodeConfig.grwmVideos || [],
             intro: episodeConfig.grwmIntroVideos,
@@ -4341,11 +3964,8 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
             nextVideo: document.getElementById('museum-grwm-next-video'),
             sceneTimeout, narrate: showSceneNarration,
             onMuseumReady: () => revealGrwmMuseum(),
-            onTitleStart: () => grwmTitleAudio.begin(),
             onTitleExit: () => {
                 showGrwmTitleIcons();
-                // The title exits over 3.2s: fade audio during its last 1.5s.
-                sceneTimeout(() => grwmTitleAudio.fadeOut(), 1700);
             },
             onTitlePart: () => { if (!isMuted && !isPaused) playBoingSound(); },
             onEndWord: () => { if (!isMuted && !isPaused) playBoingSound(); },
@@ -4367,7 +3987,6 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
             onAwaitingComplete: () => {
                 nextDialogueAt = sceneTime + 18;
                 sceneTimeout(() => symbolReactions.respondToVenus(guards), 2000);
-                playVenusLateSound();
             },
             onReturnCupids: (ready) => {
                 secondView.close();
@@ -4406,7 +4025,7 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
         const idiaPlayer = createIdiaPlayer({
             THREE, loader, world: rotatingWorld, camera, controls, groundLevel: GROUND_LEVEL, silverEnvMap,
             getLeopardMap: () => idiaSequence.leopardMap,
-            allowed: () => sceneEntry?.dataset.renderMode === 'full' && episodeStartedAt !== null &&
+            allowed: () => episodeStartedAt !== null &&
                 (idiaPlayer.active || (idiaSequence.active &&
                     idiaSequence.phase !== 'flying' && Boolean(idiaSequence.visibleModel))),
             canMove: () => !isPaused && !document.hidden && !isInfoModalOpen(),
@@ -4417,16 +4036,16 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
                 if (jumped) idiaCupidTrail.length = 0;
                 navigateEpisodeScene('wander', true);
                 updateIdiaCupidTrail();
-                void playAttentionSound();
+                if (idiaPlayer.active) showIdiaAttentionResponse();
             },
             onArriveAtMuseum: jumped => {
                 if (jumped) idiaCupidTrail.length = 0;
                 navigateEpisodeScene('idia', true);
-                if (!jumped) void playAttentionSound();
+                if (!jumped && idiaPlayer.active) showIdiaAttentionResponse();
             },
             onBoundaryContact: () => {
                 idiaBoundaryNotice = { generation: sceneGeneration, until: performance.now() + 2500 };
-                void playAttentionSound();
+                if (idiaPlayer.active) showIdiaAttentionResponse();
             },
         });
 
@@ -4647,8 +4266,6 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
                 playQueuedCartLaughter();
             }, 4000);
             stopSceneAudioNodes();
-            ambientLaughAudio.pause();
-            controlClickAudio.pause();
             window.dispatchEvent(new Event('venus-performance-notice-change'));
         }
 
@@ -4662,8 +4279,6 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
             museumWithoutIdia = false;
             rotatingWorld.position.y = 0;
             daySkyTransition.reset();
-            grwmTitleAudio.reset();
-            idiaSceneAudio.reset();
             actionNarration.reset();
             anxiousCupids = false; anxiousGrowlTimer = 0; anxiousBurstTimer = 0;
             guards.forEach(guard => { guard.anxiousSpeedBlend = 0; guard.anxiousPaceTimer = 0; guard.anxiousHopTimer = null; });
@@ -4680,21 +4295,10 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
             clearStarburstQueue();
             stopSceneAudioNodes();
             // Finish the prior takeovers immediately; their fading cleanup must not enter the new scene.
-            queuedCartLaughs = completedKachingSounds = 0;
-            cartLaughWasPlayingBeforePause = cartLaughWasPlayingBeforeInfo = false;
-            cartLaughPlaybackGeneration = -1;
-            cartLaughAudio.pause(); cartLaughAudio.currentTime = 0; cartLaughAudio.removeAttribute('src'); cartLaughAudio.load();
+            queuedCartLaughs = completedKachingBursts = 0;
             finishCartLaughTakeover(true);
             document.querySelectorAll('#cart-laugh-wave').forEach(wave => wave.remove());
-            ambientLaughAudio.pause();
-            initialLaughingScheduled = false; initialLaughingPlayed = true;
             if (masterGainNode) masterGainNode.gain.value = globalVolume;
-            if (soundtrackFadeFrame) cancelAnimationFrame(soundtrackFadeFrame);
-            soundtrackFadeFrame = 0;
-            soundtrackStoppedAfterWalkerLeaves = true;
-            soundtrackDepartureFade = 0;
-            document.getElementById('episode-soundtrack')?.pause();
-            soundtrackWasPlayingBeforePause = false;
             videosPlayingBeforePause = [];
             document.querySelectorAll('video').forEach(video => { video.pause(); video.autoplay = false; video.removeAttribute('src'); video.load(); });
             closeCupidIdCard();
@@ -4883,17 +4487,6 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
             button.addEventListener('click', () => {
                 closeRosterList();
                 const destination = button.dataset.episodeScene;
-                if (destination === 'venus-search') {
-                    venusSearchTitle.textContent = venusSearchTitles[Math.floor(Math.random() * venusSearchTitles.length)];
-                    venusSearchTip.firstElementChild.textContent = venusSearchTips[Math.floor(Math.random() * venusSearchTips.length)];
-                    setVenusSearchPortraits();
-                    showVenusSearchResult();
-                    venusSearchDialog.showModal();
-                    syncScenePause();
-                    playVenusSearchClips();
-                    void syncVenusSearchCount();
-                    return;
-                }
                 const waitMessage = destination === 'idia' ? museumWaitMessage(idiaSequence.phase) : '';
                 if (waitMessage) {
                     showMuseumWaitNotice(waitMessage);
@@ -4902,167 +4495,6 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
                 navigateEpisodeScene(destination);
                 updateSceneMap();
             });
-        });
-        const venusSearchTitles = ['So, U think U know Venus?', 'Can U spot Venus?', 'Looking for Venus?'];
-        const venusSearchTips = ['Pick her out', 'Take a guess'];
-        const venusSearchResponses = [
-            "That's what U think.",
-            'Are U sure?',
-            'Venus could be anyone.',
-            'Keep searching.',
-            'maybe...',
-        ];
-        let venusSearchPortraitsReady = false;
-        let venusSearchResult = '';
-        let venusSearchSelection = null;
-        let pendingVenusSearchResponseId = null;
-        let displayedVenusSearchCount = -1;
-
-        async function syncVenusSearchCount() {
-            const responseId = pendingVenusSearchResponseId;
-            try {
-                const response = await fetch('/api/venus-search-responses', responseId ? {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ responseId }),
-                    keepalive: true,
-                } : { cache: 'no-store' });
-                const count = response.ok ? (await response.json())?.count : null;
-                if (!Number.isSafeInteger(count) || count < 0) throw new Error('Response count unavailable');
-
-                if (responseId === pendingVenusSearchResponseId) pendingVenusSearchResponseId = null;
-                if (count <= displayedVenusSearchCount) return;
-                displayedVenusSearchCount = count;
-                venusSearchCount.textContent = `${count.toLocaleString('en-US')} ${count === 1 ? 'response' : 'responses'}`;
-            } catch {
-                if (displayedVenusSearchCount < 0) venusSearchCount.textContent = 'Response count unavailable';
-                // A later open can retry the same response without counting it twice.
-            }
-        }
-
-        function setVenusSearchPortraits() {
-            if (venusSearchPortraitsReady) return;
-            const portraits = Object.entries(episodeConfig.venusPortraitBank).map(([character, group]) => ({
-                ...group[Math.floor(Math.random() * group.length)],
-                character,
-            }));
-            const clips = [...new Set(episodeConfig.venusSearchVideos ?? [])];
-            if (clips.length && Math.random() < 1 / 3) {
-                const clip = clips[Math.floor(Math.random() * clips.length)];
-                const cupidPortraits = portraits.filter(portrait => portrait.character !== 'idia');
-                const portrait = cupidPortraits[Math.floor(Math.random() * cupidPortraits.length)];
-                portrait.clip = clip;
-            }
-            for (let index = portraits.length - 1; index > 0; index--) {
-                const swapIndex = Math.floor(Math.random() * (index + 1));
-                [portraits[index], portraits[swapIndex]] = [portraits[swapIndex], portraits[index]];
-            }
-            venusSearchDialog.querySelectorAll('.venus-search-portrait').forEach((button, index) => {
-                const { image, label, clip } = portraits[index];
-                const fallbackLabel = `Choose ${label}, oval ${button.dataset.portraitIndex}`;
-                button.style.setProperty('--venus-portrait-image', `url("${image}")`);
-                button.setAttribute('aria-label', fallbackLabel);
-                if (clip) {
-                    const video = button.querySelector('video');
-                    video.dataset.venusClip = clip;
-                    video.addEventListener('error', () => {
-                        video.hidden = true;
-                        button.setAttribute('aria-label', fallbackLabel);
-                    });
-                }
-            });
-            venusSearchPortraitsReady = true;
-        }
-
-        function playVenusSearchClips() {
-            venusSearchDialog.querySelectorAll('video[data-venus-clip]').forEach(video => {
-                const clip = video.dataset.venusClip;
-                if (video.getAttribute('src') !== clip) video.src = clip;
-                void video.play().then(() => {
-                    if (!venusSearchDialog.open) return;
-                    video.hidden = false;
-                    const button = video.closest('button');
-                    button.setAttribute('aria-label', `Choose the video clip, oval ${button.dataset.portraitIndex}`);
-                }).catch(() => {});
-            });
-        }
-
-        function showVenusSearchResult() {
-            venusSearchResponse.textContent = venusSearchResult;
-            venusSearchTip.setAttribute('aria-hidden', String(venusSearchSelection !== null));
-            venusSearchDialog.querySelectorAll('.venus-search-portrait').forEach(portrait => {
-                portrait.setAttribute('aria-disabled', String(venusSearchSelection !== null));
-                portrait.setAttribute('aria-pressed', String(portrait === venusSearchSelection));
-            });
-        }
-
-        function createVenusSearchStars() {
-            const columns = 6;
-            const rows = 4;
-            return Array.from({ length: columns * rows }, (_, index) => {
-                const star = document.createElement('span');
-                star.className = 'venus-search-star';
-                star.textContent = '★';
-                const jitter = () => 0.18 + Math.random() * 0.64;
-                star.style.left = `${(index % columns + jitter()) / columns * 100}%`;
-                star.style.top = `${(Math.floor(index / columns) + jitter()) / rows * 100}%`;
-                star.style.setProperty('--venus-star-size', `${0.65 + Math.random() * 0.85}rem`);
-                return star;
-            });
-        }
-
-        function showVenusSearchStars() {
-            const stars = createVenusSearchStars();
-            let confettiEnd = 0;
-            for (const star of stars) {
-                const delay = Math.random() * 360;
-                const duration = 1500 + Math.random() * 850;
-                confettiEnd = Math.max(confettiEnd, delay + duration);
-                star.style.setProperty('--venus-star-delay', `${delay}ms`);
-                star.style.setProperty('--venus-star-duration', `${duration}ms`);
-                star.style.setProperty('--venus-star-drift', `${(Math.random() - 0.5) * 18}vw`);
-                star.style.setProperty('--venus-star-spin', `${(Math.random() < 0.5 ? -1 : 1) * (270 + Math.random() * 450)}deg`);
-            }
-            const backgroundStars = createVenusSearchStars();
-            backgroundStars.forEach((star, index) => {
-                const delay = confettiEnd - 950 + 800 * index / (backgroundStars.length - 1);
-                star.style.setProperty('--venus-star-delay', `${delay}ms`);
-            });
-            venusSearchStarBackground.replaceChildren(...backgroundStars);
-            venusSearchStars.replaceChildren(...stars);
-        }
-
-        venusSearchDialog?.addEventListener('click', event => {
-            if (venusSearchSelection) return;
-            const portrait = event.target.closest('.venus-search-portrait');
-            if (!portrait) return;
-            venusSearchSelection = portrait;
-            const feedback = venusSearchResponses[Math.floor(Math.random() * venusSearchResponses.length)];
-            venusSearchResult = `${portrait.dataset.portraitIndex}: ${feedback}`;
-            showVenusSearchResult();
-            venusSearchResponse.classList.add('blinking');
-            setTimeout(() => {
-                venusSearchResponse.classList.remove('blinking');
-                venusSearchResponse.classList.add('fading-out');
-                setTimeout(() => {
-                    venusSearchResult = 'Head back to confirm';
-                    venusSearchResponse.textContent = venusSearchResult;
-                    venusSearchResponse.classList.remove('fading-out');
-                    venusSearchResponse.classList.add('confirmation');
-                }, 240);
-            }, 6000);
-            showVenusSearchStars();
-            pendingVenusSearchResponseId = globalThis.crypto?.randomUUID?.() ?? null;
-            if (pendingVenusSearchResponseId) void syncVenusSearchCount();
-        });
-        venusSearchDialog?.addEventListener('close', () => {
-            venusSearchStars.replaceChildren();
-            venusSearchStarBackground.replaceChildren();
-            venusSearchDialog.querySelectorAll('video[data-venus-clip]').forEach(video => video.pause());
-            syncScenePause();
-        });
-        venusSearchDialog?.addEventListener('keydown', event => {
-            if (event.key === 'Escape') event.stopPropagation();
         });
 
         document.addEventListener('keydown', event => {
@@ -5547,7 +4979,6 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
             controls.enablePan = false;
             controls.enableDamping = false;
             transitionCameraToEyeLevel();
-            fadeOutEpisodeSoundtrack(2500);
         }
 
         function advanceToMuseumAfterDeparture() {
@@ -5831,9 +5262,9 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
             );
         }
 
-        // Preload shared assets behind the intro, then create the cast for the chosen mode.
-        let resolveRenderMode;
-        const renderModeReady = new Promise(resolve => { resolveRenderMode = resolve; });
+        // Preload models behind the intro, then create the cast when Start is pressed.
+        let resolveEntry;
+        const entryReady = new Promise(resolve => { resolveEntry = resolve; });
         if (!includeMothership) modelProgress[0] = 100;
         Promise.all([
             includeMothership ? loadModel(motherUrl, 0).catch(error => {
@@ -5851,12 +5282,10 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
                 console.warn('Could not load the Cupid-II model:', error);
                 return null;
             }),
-            renderModeReady,
-        ]).then(([motherGltf, orangeGltf, cupidIIGltf, mode]) => {
+            entryReady,
+        ]).then(([motherGltf, orangeGltf, cupidIIGltf]) => {
             const firstAssignment = includeMothership ? 0 : 1;
-            const castSize = mode === 'optimized'
-                ? (Math.random() < 0.8 ? 2 : 3)
-                : fullOrangeCupidCount + (includeMothership ? 1 : 0);
+            const castSize = fullOrangeCupidCount + (includeMothership ? 1 : 0);
             const castAssignments = CUPID_ASSIGNMENTS.slice(firstAssignment, firstAssignment + castSize);
             numGuards = castAssignments.length;
             for (let i = 0; i < numGuards; i++) {
@@ -6217,7 +5646,10 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
 
         function animate() {
             requestAnimationFrame(animate);
-            applyRenderMode();
+            if (resolveEntry && sceneEntry?.hasAttribute('data-entering')) {
+                resolveEntry();
+                resolveEntry = null;
+            }
             if (!document.hidden) {
                 updateSceneStatusNotice();
                 updateSceneMap();
@@ -6235,9 +5667,6 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
                 updateIdiaConversation();
                 updateIdiaRestThought();
                 if (!performanceDeparture) updateHQPerformance(0);
-                updateOptimizedResolution(0);
-                grwmTitleAudio.update(0, true);
-                idiaSceneAudio.update(0, true);
                 const delta = clock.getDelta();
                 if (!document.hidden) {
                     if ((activeCupidCardGuardId !== null || idiaIdCamera) && cameraFocusTransition?.guard) {
@@ -6254,14 +5683,17 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
             }
 
             const delta = clock.getDelta();
-            if (episodeStartedAt !== null) updateOptimizedResolution(delta);
-            grwmTitleAudio.update(delta);
-            idiaSceneAudio.update(delta);
             sceneTime += delta;
             updateEpisodeTimecode();
             tickListingReadout();
             if (cartLaughTakeoverActive) {
                 // Freeze all scene-timed dialogue and visual effects while the laugh takes over.
+                laughRemaining -= delta;
+                if (laughRemaining <= 1.2) cartLaughWaveElement?.classList.remove('visible');
+                if (laughRemaining <= 0) {
+                    finishCartLaughTakeover();
+                    playQueuedCartLaughter();
+                }
                 sceneTimers.forEach((timer) => { timer.at += delta; });
             } else {
                 const dueTimers = sceneTimers.filter(timer => timer.at <= sceneTime);
@@ -6400,7 +5832,6 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
             if (episodeStartedAt !== null && !cupidNamesHaveAppeared && !cupidNameSequenceActive &&
                 guards.length === numGuards && guards.every(guard => guard.hasLanded)) {
                 loadPostNameWalker();
-                loadIdiaBoomSound();
                 closeCupidIdCard();
                 beginCupidNameSequence();
             }
@@ -6459,22 +5890,6 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
 
         new ResizeObserver(resizeSceneRenderer).observe(container);
 
-        const episodeSoundtrack = document.getElementById('episode-soundtrack');
-
-        episodeSoundtrack.volume = 0;
-        episodeSoundtrack.addEventListener('timeupdate', updateEpisodeSoundtrackVolume);
-        episodeSoundtrack.addEventListener('playing', updateEpisodeSoundtrackVolume);
-
-        function playEpisodeSoundtrack() {
-            if (soundtrackStoppedAfterWalkerLeaves) return;
-            episodeSoundtrack.play().catch(error => {
-                console.warn("Episode soundtrack autoplay was blocked", error);
-            });
-        }
-
-        playEpisodeSoundtrack();
-        window.addEventListener('pointerdown', playEpisodeSoundtrack, { once: true });
-        window.addEventListener('keydown', playEpisodeSoundtrack, { once: true });
 
         function selectCupidInScene(guardId) {
             openCupidIdCard(guardId, true);
@@ -6727,19 +6142,6 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
             });
         }
 
-        // Interface feedback stays audible when controls pause the scene audio context.
-        const controlClickAudio = new Audio('/start.mp3');
-        controlClickAudio.preload = 'auto';
-        document.querySelectorAll('#roster-toggle-btn, #episode-scene-map button, #info-btn, #venus-cart > button, #pause-play-btn, #mute-btn').forEach(button => {
-            button.addEventListener('click', () => {
-                controlClickAudio.pause();
-                controlClickAudio.currentTime = 0;
-                if (isMuted || performanceNoticeTimeout !== null) return;
-                controlClickAudio.volume = globalVolume;
-                controlClickAudio.play().catch(() => {});
-            });
-        });
-        window.addEventListener('pagehide', () => controlClickAudio.pause());
 
         animate();
     

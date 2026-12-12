@@ -12,7 +12,7 @@ test('every selector destination stops the whole current scene before opening th
   sceneTime:0,sceneNarrationTimeout:null,soundtrackFadeFrame:0,masterGainNode:null,
   defaultControlsDamping:true,controls:{},postNameWalker:walker,guards:[guard],laughingBackgroundVideo:video,
   MUSEUM_FLOOR_DROP: 4, rotatingWorld:{position:{y:-4}},idiaCupidTrail:[],idiaEscortCupid:null,
-  idiaOrbit:{update(){}},idiaPlayer:{active:false,stop(){this.active=false;events.push("stop-player")}},daySkyTransition:{reset(){}},grwmTitleAudio:{reset(){}},idiaSceneAudio:{reset(){}},actionNarration:{reset(){}},
+  idiaOrbit:{update(){}},idiaPlayer:{active:false,stop(){this.active=false;events.push("stop-player")}},daySkyTransition:{reset(){}},actionNarration:{reset(){}},
 
   idiaPaparazzi:{reset(){events.push('clear-flashes')}},
   proximityGrowls:{reset(){events.push('clear-growls')}},
@@ -23,11 +23,10 @@ test('every selector destination stops the whole current scene before opening th
   museumWalkerPass:{reset(){events.push('stop-pass')}},
   document:{body:{classList:classes},getElementById:()=>video,querySelectorAll:q=>q==='video'?[video]:[]},
   window:{clearTimeout(){},dispatchEvent(){events.push('scene-change')}},CustomEvent:class{},Event:class{},
-  ambientLaughAudio:{pause(){},currentTime:0},cartLaughAudio:{pause(){events.push('stop-laughter')},removeAttribute(){events.push('unload-laughter')},load(){events.push('abort-laughter')}},
   clearIdiaRestThought(){events.push('stop-idia-rest-search')},
   stopIdiaConversation(){events.push('stop-idia-conversation')},closeCupidIdCard(){},clearStarburstQueue(){events.push('clear-starbursts')},
   secondView:{close(){events.push('close-panel-ii')}},
-  stopSceneAudioNodes(){events.push('stop-audio')},finishCartLaughTakeover(){},clearSceneReactionsForLaughter(){events.push('clear-bubbles')},
+  stopSceneAudioNodes(){events.push('stop-audio')},finishCartLaughTakeover(){events.push('stop-laughter')},clearSceneReactionsForLaughter(){events.push('clear-bubbles')},
   registerGuardWithNavigation(){},showSceneNarration(){events.push('open-wander')}
  });
  const start=source.indexOf('        function stopCurrentEpisodeScene');
@@ -39,7 +38,7 @@ test('every selector destination stops the whole current scene before opening th
   events.length=0;ctx.rotatingWorld.position.y=-4;ctx.sceneTimers.push('previous-scene-event');
   ctx.navigateEpisodeScene(destination);
   const open=events.indexOf('open-'+destination);
-  for(const stopped of ["stop-player",'stop-grwm','stop-idia','stop-pass','stop-cupid','stop-audio','clear-bubbles','abort-media','abort-laughter'])assert.ok(events.indexOf(stopped)>=0&&events.indexOf(stopped)<open,stopped+' precedes '+destination);
+  for(const stopped of ["stop-player",'stop-grwm','stop-idia','stop-pass','stop-cupid','stop-audio','clear-bubbles','abort-media','stop-laughter'])assert.ok(events.indexOf(stopped)>=0&&events.indexOf(stopped)<open,stopped+' precedes '+destination);
   assert.equal(ctx.sceneTimers.length,0);
   assert.equal(walker.started,false);
   assert.equal(ctx.rotatingWorld.position.y,0);
@@ -57,7 +56,7 @@ test('every selector destination stops the whole current scene before opening th
  const crossingStart = source.indexOf('            onArriveAtHQ:');
  const crossingEnd = source.indexOf('            onBoundaryContact:', crossingStart);
  const crossing = vm.runInContext('({' + source.slice(crossingStart, crossingEnd) + '})', ctx);
- ctx.playAttentionSound = () => events.push('play-attention');
+ ctx.showIdiaAttentionResponse = () => events.push('show-attention');
  ctx.updateIdiaCupidTrail = () => {};
  events.length = 0;
  ctx.idiaPlayer.active = true;
@@ -65,7 +64,7 @@ test('every selector destination stops the whole current scene before opening th
  crossing.onArriveAtHQ(false);
  assert.ok(events.indexOf('stop-idia') >= 0 && events.indexOf('stop-idia') < events.indexOf('open-wander'));
  assert.ok(events.indexOf('stop-idia-rest-search') > events.indexOf('stop-idia'));
- assert.ok(events.includes('play-attention'));
+ assert.ok(events.includes('show-attention'));
  assert.ok(!events.includes('stop-player'));
  assert.equal(ctx.idiaEscortCupid,guard);
  assert.equal(ctx.idiaCrossingDialogueResumeAt,13);
@@ -77,7 +76,7 @@ test('every selector destination stops the whole current scene before opening th
  assert.ok(!events.includes('stop-player'));
  assert.equal(ctx.rotatingWorld.position.y, -4);
  assert.equal(ctx.idiaCrossingDialogueResumeAt,23);
- assert.equal(events.filter(event => event === 'play-attention').length,1);
+ assert.equal(events.filter(event => event === 'show-attention').length,1);
  assert.ok(events.includes('close-panel-ii') && events.indexOf('close-panel-ii') < events.indexOf('show-museum'));
 
  // Map navigation or the video sequence can start a fresh Museum visit without Idia(B).

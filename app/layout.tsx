@@ -3,6 +3,8 @@
 import "./globals.css";
 import { Analytics } from "@vercel/analytics/react";
 
+export const metadata = { title: 'BBL' };
+
 export default function RootLayout({
   children,
 }: {

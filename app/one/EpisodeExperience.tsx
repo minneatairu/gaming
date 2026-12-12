@@ -6,36 +6,7 @@ import SceneCanvas from '@/components/venus-scene/SceneCanvas';
 import EpisodeHud from './EpisodeHud';
 import SceneMarketQuoteFeed from '@/components/venus-scene/SceneMarketQuoteFeed';
 import MuseumGrwmOverlay from '@/components/venus-scene/MuseumGrwmOverlay';
-import FilmGrainOverlay from '@/components/venus-scene/FilmGrainOverlay';
 // import EpisodeTicker from './EpisodeTicker';
-
-const venusPortraitBank = {
-  orangeCupid: [
-    { image: '/orangecupid.png', label: 'the orange Cupid portrait' },
-    { image: '/orangecupid2.png', label: 'the orange Cupid portrait' },
-  ],
-  idia: [
-    { image: '/idiaq2.png', label: 'the Idia(Q) portrait' },
-    { image: '/idiaq3.PNG', label: 'the Idia(Q) portrait' },
-    { image: '/idiaq4.PNG', label: 'the Idia(Q) portrait' },
-    { image: '/idiaq5.png', label: 'the Idia(Q) portrait' },
-    { image: '/idiaq6.png', label: 'the Idia(Q) portrait' },
-    { image: '/idiab.png', label: 'the Idia(B) portrait' },
-    { image: '/idiab2.png', label: 'the Idia(B) portrait' },
-    { image: '/idiab3.png', label: 'the Idia(B) portrait' },
-    { image: '/idiab10.png', label: 'the Idia(B) portrait' },
-    { image: '/idiab11.png', label: 'the Idia(B) portrait' },
-  ],
-  motherCupid: [
-    { image: '/mothercupid.png', label: 'the Mother Cupid portrait' },
-    { image: '/mothercupid2.png', label: 'the Mother Cupid portrait' },
-  ],
-};
-
-const venusSearchVideos = [
-  'https://pub-36e8ee32ae6c4abcbbbdc04c56be492c.r2.dev/grwmprocess.mp4',
-  'https://pub-36e8ee32ae6c4abcbbbdc04c56be492c.r2.dev/mascaratwo.mp4',
-];
 
 export default function EpisodeExperience() {
   const runtimeConfig = {
@@ -43,8 +14,6 @@ export default function EpisodeExperience() {
     grwmIntroVideos: sceneContent.grwmIntroVideos,
     grwmCaptions: sceneContent.grwmCaptions,
     marketStocks: sceneContent.marketStocks,
-    venusPortraitBank,
-    venusSearchVideos,
     sources: sceneContent.sources.map(({ code, originalName, symbol, isMother, category, goal }) => ({
       code, originalName, symbol, isMother, category, goal,
     })),
@@ -67,7 +36,6 @@ export default function EpisodeExperience() {
       <SceneCrescentMoon />
       <SceneCanvas />
       {/* <EpisodeTicker /> */}
-      <audio id="episode-soundtrack" src="/split.wav" preload="auto" loop />
       <EpisodeHud />
       <div id="idia-crossing-fade" aria-hidden="true" />
       <div id="idia-instruction-slides" aria-hidden="true" hidden>
@@ -99,39 +67,6 @@ export default function EpisodeExperience() {
         <form method="dialog">
           <button type="submit" value="yes">Yes</button>
           <button type="submit" value="no">No</button>
-        </form>
-      </dialog>
-      <dialog id="venus-search-game" aria-labelledby="venus-search-title">
-        <FilmGrainOverlay visibleWhen="#venus-search-game[open]" />
-        <div id="venus-search-star-background" aria-hidden="true" />
-        <div id="venus-search-stars" aria-hidden="true" />
-        <h2 id="venus-search-title">So, U think U know Venus?</h2>
-        <div className="venus-search-portraits" role="group" aria-label="Portrait choices">
-          {['I', 'II', 'III'].map(number => (
-            <div key={number}>
-              <button
-                type="button"
-                className="venus-search-portrait"
-                data-portrait-index={number}
-                aria-label={`Choose oval ${number}`}
-              >
-                <span className="venus-search-portrait-media" aria-hidden="true">
-                  <video preload="none" muted loop playsInline hidden />
-                </span>
-                <span className="venus-search-portrait-index" aria-hidden="true">{number}</span>
-              </button>
-            </div>
-          ))}
-        </div>
-        <div className="venus-search-feedback">
-          <p id="venus-search-tip"><span>Pick her out</span></p>
-          <p id="venus-search-response" role="status" />
-        </div>
-        <p id="venus-search-count" role="status">Loading responses…</p>
-        <form className="venus-search-close" method="dialog">
-          <button type="submit" aria-label="Close the game" title="close the game">
-            <span aria-hidden="true">&#9733;</span>
-          </button>
         </form>
       </dialog>
       <div id="idia-player-listing" className="speech-bubble dialogue-line idia-player-bubble" />
@@ -171,7 +106,6 @@ export default function EpisodeExperience() {
             <div id="map-cupid-tracker" className="episode-map-tracker episode-map-tracker--hq" />
             <button type="button" data-episode-scene="idia" disabled>The Museum</button>
             <button type="button" data-episode-scene="wander" aria-current="location" disabled><span>The HQ</span></button>
-            <button type="button" data-episode-scene="venus-search" aria-haspopup="dialog" aria-controls="venus-search-game" disabled>???</button>
           </nav>
           {([['second', 'Panel II'], ['third', 'Panel III']] as const).map(([position, name]) => {
             const id = `episode-${position}-view`;
@@ -203,7 +137,7 @@ export default function EpisodeExperience() {
         </section>
       </div>
    
-      <Script src="/episode-one.js?v=venus-video-cupid-slot" type="module" strategy="afterInteractive" />
+      <Script src="/episode-one.js?v=bbl-portrait" type="module" strategy="afterInteractive" />
     </main>
   );
 }

@@ -5,33 +5,7 @@ export default function CartKaching() {
   const [visible, setVisible] = useState(false);
   const [burstId, setBurstId] = useState(0);
   const textRef = useRef<HTMLDivElement>(null);
-  const audioRef = useRef<HTMLAudioElement | null>(null);
   const sceneGenerationRef = useRef(0);
-  const audioGenerationRef = useRef(-1);
-
-  useEffect(() => {
-    const audio = new Audio('/kaching.mp3');
-    audio.preload = 'auto';
-    audio.volume = 0.85;
-    audioRef.current = audio;
-    const syncPerformanceNotice = () => {
-      audio.muted = document.querySelector('#cupid-performance-notice:not([hidden])') !== null;
-    };
-    const notifyKachingFinished = () => {
-      if (!audio.ended || audioGenerationRef.current !== sceneGenerationRef.current) return;
-      window.dispatchEvent(new CustomEvent('venus-kaching-finished', { detail: { generation: sceneGenerationRef.current } }));
-    };
-    audio.addEventListener('ended', notifyKachingFinished);
-    window.addEventListener('venus-performance-notice-change', syncPerformanceNotice);
-    syncPerformanceNotice();
-    return () => {
-      audio.removeEventListener('ended', notifyKachingFinished);
-      window.removeEventListener('venus-performance-notice-change', syncPerformanceNotice);
-      audio.pause();
-      audioRef.current = null;
-    };
-  }, []);
-
   useEffect(() => {
     let hideTimer: ReturnType<typeof setTimeout> | undefined;
     let waitTimer: ReturnType<typeof setTimeout> | undefined;
@@ -48,24 +22,13 @@ export default function CartKaching() {
       }
 
       itemWaitingToShow = false;
-      const muteButton = document.getElementById('mute-btn');
-      const audio = audioRef.current;
-      if (muteButton?.getAttribute('aria-pressed') !== 'true' && audio) {
-        if (!audio.getAttribute('src')) audio.src = '/kaching.mp3';
-        audio.currentTime = 0;
-        const generation = sceneGenerationRef.current;
-        audioGenerationRef.current = generation;
-        void audio.play().catch(() => {
-          if (generation !== sceneGenerationRef.current) return;
-          window.dispatchEvent(new CustomEvent('venus-kaching-finished', { detail: { generation: sceneGenerationRef.current } }));
-        });
-      } else {
-        window.dispatchEvent(new CustomEvent('venus-kaching-finished', { detail: { generation: sceneGenerationRef.current } }));
-      }
       setBurstId((current) => current + 1);
       setVisible(true);
       if (hideTimer) clearTimeout(hideTimer);
-      hideTimer = setTimeout(() => setVisible(false), 2100);
+      hideTimer = setTimeout(() => {
+        setVisible(false);
+        window.dispatchEvent(new CustomEvent('venus-kaching-finished', { detail: { generation: sceneGenerationRef.current } }));
+      }, 2100);
     };
 
     const onItemAdded = () => {
@@ -73,8 +36,6 @@ export default function CartKaching() {
       showKaching();
     };
     const onInfoModalOpen = () => {
-      audioRef.current?.pause();
-      if (audioRef.current) audioRef.current.currentTime = 0;
       if (hideTimer) clearTimeout(hideTimer);
       setVisible(false);
     };
@@ -83,12 +44,9 @@ export default function CartKaching() {
     const onSceneChange = (event: Event) => {
       const generation = (event as CustomEvent<{ generation?: number }>).detail?.generation;
       sceneGenerationRef.current = generation ?? sceneGenerationRef.current + 1;
-      audioGenerationRef.current = -1;
       itemWaitingToShow = false;
       if (waitTimer) clearTimeout(waitTimer);
       onInfoModalOpen();
-      audioRef.current?.removeAttribute('src');
-      audioRef.current?.load();
     };
     window.addEventListener('venus-scene-change', onSceneChange);
     window.addEventListener('venus-cart-item-added', onItemAdded);

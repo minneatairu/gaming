@@ -39,7 +39,7 @@ export function createPaparazzi({ schedule, overlay, narrate, burst, playClick, 
         currentRun.hasShot = true;
         overlay?.classList.add('flashing');
         burst('CLICK', 650, false, true, false, true);
-        playClick(canTakeShot);
+        playClick?.(canTakeShot);
         onShot();
         if (last) onComplete();
         schedule(() => { if (currentRun === run) overlay?.classList.remove('flashing'); }, 90);

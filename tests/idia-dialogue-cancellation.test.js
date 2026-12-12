@@ -38,7 +38,7 @@ test('laughter fades before its element is removed',()=>{
  const wave={classList:{remove(){events.push('fade')}},remove(){events.push('removed')}};
  const context=vm.createContext({actionNarration:null,cartLaughTakeoverActive:true,cartLaughWaveElement:wave,document:{body:{classList:{remove(){}}}},masterGainNode:null,cartLaughAudioContextWasRunning:false,processStarburstQueue(){},sceneTimeout(callback,delay){timers.push({callback,delay})}});
  const start=source.indexOf('        function finishCartLaughTakeover');
- vm.runInContext(source.slice(start,source.indexOf("        cartLaughAudio.addEventListener('timeupdate'",start)),context);
+ vm.runInContext(source.slice(start,source.indexOf("        let queuedCartLaughs",start)),context);
  context.finishCartLaughTakeover();assert.deepEqual(events,['fade']);assert.equal(timers[0].delay,1250);
  timers[0].callback();assert.deepEqual(events,['fade','removed']);
 });

@@ -146,7 +146,6 @@ export default function ListingsPage() {
   }, []);
 
   useEffect(() => {
-    document.title = 'Listings · Venus of Benin';
     void loadPool();
     const timer = window.setInterval(() => void loadPool(), 5 * 60 * 1000);
     return () => window.clearInterval(timer);

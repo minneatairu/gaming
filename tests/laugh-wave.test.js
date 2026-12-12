@@ -17,7 +17,7 @@ test('rendered laughter uses two identical streams for a seamless wave',async()=
  const {laughWaveSettings}=await load();const nodes=[];
  const create=()=>({children:[],style:{setProperty(key,value){this[key]=value}},classList:{add(){},remove(){}},setAttribute(){},appendChild(child){this.children.push(child)},remove(){},cloneNode(){const copy=create();copy.children=this.children.map(child=>({...child}));return copy;}});
  const main=fs.readFileSync('public/episode-one.js','utf8');
- const ctx=vm.createContext({cartLaughWaveElement:null,cartLaughAudio:{duration:3.2},window:{innerWidth:390,innerHeight:844},laughWaveSettings,document:{createElement:create,body:{appendChild(node){nodes.push(node)}}},requestAnimationFrame(){}});
+ const ctx=vm.createContext({cartLaughWaveElement:null,laughDuration:3.2,window:{innerWidth:390,innerHeight:844},laughWaveSettings,document:{createElement:create,body:{appendChild(node){nodes.push(node)}}},requestAnimationFrame(){}});
  const start=main.indexOf('        function createCartLaughWave');
  vm.runInContext(main.slice(start,main.indexOf('        function beginCartLaughTakeover',start)),ctx);
  ctx.createCartLaughWave();

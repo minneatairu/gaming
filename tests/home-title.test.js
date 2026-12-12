@@ -6,43 +6,69 @@ const ts = require('typescript');
 const React = require('react');
 const { renderToStaticMarkup } = require('react-dom/server');
 
-function load(file, overrides = {}) {
+function load(file, imports) {
   const module = { exports: {} };
   const code = ts.transpileModule(fs.readFileSync(file, 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX },
   }).outputText;
-  const localRequire = name => {
-    if (overrides[name]) return overrides[name];
-    if (name === '@/components/Starfield') return load('components/Starfield.jsx', overrides);
-    if (name === '@/components/TitleScreen') return load('components/TitleScreen.tsx', overrides);
-    if (name === '@/lib/title-theme') return load('lib/title-theme.ts', overrides);
-    if (name === 'next/navigation') return { useRouter: () => ({ push() {} }) };
-    return require(name);
-  };
-  vm.runInNewContext(code, { module, exports: module.exports, require: localRequire, window: overrides.window, Audio: overrides.Audio });
+  vm.runInNewContext(code, { module, exports: module.exports, require: name => imports[name] ?? require(name) });
   return module.exports;
 }
 
-test('homepage renders its complete title and start control before effects or timers run', () => {
-  const Home = load('components/HomeTitleScreen.tsx').default;
-  const html = renderToStaticMarkup(React.createElement(Home));
-  assert.match(html, /VENUS<br\/>OF<br\/>BENIN/);
-  assert.match(html, /title-screen-start-text">start/);
-  assert.doesNotMatch(html, /opacity:0(?:;|")/);
-  assert.match(html, /pointer-events-auto/);
-  assert.match(html, /id="episode-starfield"/);
+test('home renders Episode One with its stylesheet, title and one Enter button', () => {
+  const entry = load('app/one/EpisodeEntry.tsx', {
+    './MobileCupidScene': {},
+    '@/lib/title-theme': load('lib/title-theme.ts', {}),
+  });
+  const episode = load('app/one/page.tsx', { './EpisodeEntry': entry, './EpisodeExperience': { default: () => null } });
+  const home = load('app/page.tsx', { './one/page': episode, './one/episode-one.css': {} });
+  assert.equal(home.metadata.title, 'BBL');
+  assert.equal(home.default, episode.default);
+  const html = renderToStaticMarkup(React.createElement(home.default));
+  assert.match(html, /episode-entry-scene/);
+  assert.equal(html.replace(/<[^>]+>/g, '').trim(), 'Enter');
+  assert.equal(html.match(/class="episode-entry-portrait"/g).length, 1);
+  assert.equal(html.match(/<button/g).length, 1);
+  assert.doesNotMatch(html, /optimized/i);
 });
 
-test('blocked session storage and failed sound playback do not block start navigation', () => {
-  const destinations = [];
-  const hooks = { ...React, useState: initial => [typeof initial === 'function' ? initial() : initial, () => {}], useEffect() {} };
-  const Home = load('components/HomeTitleScreen.tsx', {
+test('no downloadable audio clips remain in the public assets or episode runtime', () => {
+  const clips = /\.(mp3|wav|m4a|flac|ogg|aac|opus)\b/i;
+  assert.deepEqual(fs.readdirSync('public', { recursive: true }).filter(file => clips.test(file)), []);
+  for (const path of ['public/episode-one.js', 'app/one/EpisodeExperience.tsx', 'components/venus-scene/CartKaching.tsx']) {
+    assert.doesNotMatch(fs.readFileSync(path, 'utf8'), clips);
+  }
+});
+
+test('Enter starts the scene and dismisses the portrait after the exit animation', () => {
+  const state = [];
+  let cursor;
+  const hooks = {
+    useRef: () => ({ current: null }),
+    useEffect() {},
+    useState(initial) {
+      const index = cursor++;
+      if (!(index in state)) state[index] = initial;
+      return [state[index], value => { state[index] = value; }];
+    },
+  };
+  const Entry = load('app/one/EpisodeEntry.tsx', {
     react: hooks,
-    'next/navigation': { useRouter: () => ({ push: path => destinations.push(path) }) },
-    window: { sessionStorage: { setItem() { throw new Error('Storage blocked'); } } },
-    Audio: class { play() { return Promise.reject(new Error('Audio blocked')); } },
+    './MobileCupidScene': {},
+    '@/lib/title-theme': load('lib/title-theme.ts', {}),
   }).default;
-  const tree = Home();
-  tree.props.children[1].props.onStart();
-  assert.deepEqual(destinations, ['/episodes']);
+  function render() {
+    cursor = 0;
+    return Entry({ children: null }).props.children;
+  }
+  const [, intro] = render();
+  intro.props.children[1].props.onClick();
+  const [scene, exiting] = render();
+  assert.equal(scene.props['data-entering'], true);
+  assert.match(exiting.props.className, /episode-entry-exiting/);
+  const target = {};
+  exiting.props.onAnimationEnd({ target, currentTarget: target, animationName: 'episode-entry-exit' });
+  const [activeScene, panel] = render();
+  assert.equal(activeScene.props['aria-hidden'], undefined);
+  assert.equal(panel, false);
 });

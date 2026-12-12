@@ -1,41 +1,37 @@
-const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
-const source=fs.readFileSync('public/episode-one.js','utf8');
-test('stale laughter play and ended events cannot recreate the overlay after selecting Idia',()=>{
- let pauses=0,waves=0;
- const handlers={};
- const ctx=vm.createContext({sceneGeneration:2,cartLaughPlaybackGeneration:-1,idiaSequence:{active:true},museumGrwm:{active:false},cartLaughTakeoverActive:false,cartLaughAudio:{pause(){pauses++},addEventListener(name,cb){handlers[name]=cb}},window:{addEventListener(name,cb){handlers[name]=cb}},queuedCartLaughs:0,completedKachingSounds:0,createCartLaughWave(){waves++}});
- const start=source.indexOf('        function beginCartLaughTakeover');
- vm.runInContext(source.slice(start,source.indexOf('        function pauseCartLaughWave',start)),ctx);
- const events=source.indexOf("        window.addEventListener('venus-kaching-finished'");
- vm.runInContext(source.slice(events,source.indexOf("        window.addEventListener('venus-info-modal-open'",events)),ctx);
- ctx.beginCartLaughTakeover();assert.equal(pauses,1);assert.equal(waves,0);assert.equal(ctx.cartLaughTakeoverActive,false);
- handlers.ended();
- handlers['venus-kaching-finished']({detail:{generation:1}});
- handlers['venus-kaching-finished']({detail:{generation:2}});
- assert.equal(ctx.completedKachingSounds,0);assert.equal(waves,0);
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+const source = fs.readFileSync('public/episode-one.js', 'utf8');
+
+function setup() {
+  const ctx = vm.createContext({
+    sceneGeneration: 4, idiaSequence: { active: false }, museumGrwm: { active: false },
+    queuedCartLaughs: 1, completedKachingBursts: 0, cartLaughTakeoverActive: false,
+    isPaused: false, isInfoModalOpen: () => false, performanceNoticeTimeout: null,
+    beginCartLaughTakeover() { ctx.cartLaughTakeoverActive = true; },
+    window: { addEventListener(name, handler) { ctx.finish = generation => handler({ detail: { generation } }); } },
+  });
+  const start = source.indexOf('        function playQueuedCartLaughter');
+  const events = source.indexOf("        window.addEventListener('venus-kaching-finished'");
+  vm.runInContext(source.slice(start, source.indexOf('        function clearSceneReactionsForLaughter', start)) +
+    source.slice(events, source.indexOf('        function resumeCartLaughWave', events)), ctx);
+  return ctx;
+}
+
+test('stale bursts and Idia scenes cannot start a laugh wave', () => {
+  const ctx = setup();
+  ctx.finish(3);
+  ctx.idiaSequence.active = true;
+  ctx.finish(4);
+  assert.equal(ctx.completedKachingBursts, 0);
+  assert.equal(ctx.cartLaughTakeoverActive, false);
 });
-test('only the current scene can queue and play cart laughter',()=>{
- const timers=[];let played=0,waves=0;
- const ctx=vm.createContext({sceneGeneration:4,cartLaughPlaybackGeneration:-1,idiaSequence:{active:false},museumGrwm:{active:false},queuedCartLaughs:1,completedKachingSounds:0,isPaused:false,isMuted:false,isInfoModalOpen:()=>false,ambientLaughAudio:{pause(){}},globalVolume:1,CART_LAUGH_URL:'laugh.mp3',cartLaughAudio:{paused:true,getAttribute:()=>null,play(){played++;return Promise.resolve()}},beginCartLaughTakeover(){waves++},window:{addEventListener(name,cb){timers.push({name,cb})}}});
- ctx.performanceNoticeTimeout=null;
- const start=source.indexOf('        function playQueuedCartLaughter');
- vm.runInContext(source.slice(start,source.indexOf('        function clearSceneReactionsForLaughter',start)),ctx);
- const events=source.indexOf("        window.addEventListener('venus-kaching-finished'");
- vm.runInContext(source.slice(events,source.indexOf("        cartLaughAudio.addEventListener('ended'",events)),ctx);
- const finished=timers.find(event=>event.name==='venus-kaching-finished').cb;
- finished({detail:{generation:3}});assert.equal(played,0);
- finished({detail:{generation:4}});assert.equal(played,1);assert.equal(waves,1);assert.equal(ctx.cartLaughPlaybackGeneration,4);assert.equal(ctx.cartLaughAudio.src,'laugh.mp3');
- ctx.idiaSequence.active=true;ctx.queuedCartLaughs=1;ctx.completedKachingSounds=1;
- assert.equal(ctx.playQueuedCartLaughter(),false);assert.equal(played,1);
-});
-test('the ka-ching component ignores an ended event from audio stopped by scene navigation',()=>{
- const component=fs.readFileSync('components/venus-scene/CartKaching.tsx','utf8');const events=[];let unloaded=0;
- const audio={ended:true,removeAttribute(){unloaded++},load(){unloaded++}};
- const ctx=vm.createContext({audio,audioRef:{current:audio},sceneGenerationRef:{current:0},audioGenerationRef:{current:0},window:{dispatchEvent(event){events.push(event)}},CustomEvent:class{constructor(type,options){this.type=type;this.detail=options.detail}},itemWaitingToShow:true,waitTimer:null,onInfoModalOpen(){},clearTimeout(){}});
- const notify=component.indexOf('    const notifyKachingFinished');
- vm.runInContext(component.slice(notify,component.indexOf("    audio.addEventListener('ended'",notify))+'globalThis.notify=notifyKachingFinished;',ctx);
- const change=component.indexOf('    const onSceneChange');
- vm.runInContext(component.slice(change,component.indexOf("    window.addEventListener('venus-scene-change'",change)).replace('(event: Event)','(event)').replace('(event as CustomEvent<{ generation?: number }>)','event')+'globalThis.change=onSceneChange;',ctx);
- ctx.notify();assert.equal(events.length,1);assert.equal(events[0].detail.generation,0);
- ctx.change({detail:{generation:1}});ctx.notify();assert.equal(events.length,1);assert.equal(unloaded,2);
+
+test('a current burst starts one visual wave without waiting for audio', () => {
+  const ctx = setup();
+  ctx.finish(4);
+  assert.equal(ctx.cartLaughTakeoverActive, true);
+  assert.equal(ctx.queuedCartLaughs, 0);
+  assert.equal(ctx.completedKachingBursts, 0);
 });
