@@ -25,7 +25,7 @@ const movementKeys = new Map([
   ['KeyD', 'right'], ['ArrowRight', 'right'],
 ]);
 
-export function createIdiaPlayer({ THREE, loader, world, camera, controls, groundLevel, silverEnvMap, createMetalEnvMap, applyRimGlow, allowed, canMove, status, onTravel, instructionSlides }) {
+export function createIdiaPlayer({ THREE, loader, world, camera, controls, groundLevel, silverEnvMap, createMetalEnvMap, applyRimGlow, allowed, canMove, status, onTravel, onHeelStrike, instructionSlides }) {
   const root = new THREE.Group();
   root.visible = false;
   world.add(root);
@@ -60,6 +60,7 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
   let hasWalked = false;
 
   let jumpTime = null;
+  let untilHeelStrike = 0;
 
   function resetJump() {
     if (jumpTime === null) return;
@@ -68,6 +69,7 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
   }
 
   function stop() {
+    untilHeelStrike = 0;
     resetJump();
     requestId++;
     requested = false;
@@ -209,6 +211,7 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
       next = prepare(asset.scene, asset.animations, key);
       players.set(key, next);
     }
+    untilHeelStrike = 0;
     resetJump();
     character.mixer.stopAllAction();
     root.remove(character.visual);
@@ -402,6 +405,16 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
     nextPosition.z = THREE.MathUtils.clamp(nextPosition.z, -PLAYER_WALK_LIMIT, PLAYER_WALK_LIMIT);
     movement.subVectors(nextPosition, root.position);
     const distanceTraveled = movement.length();
+    if (distanceTraveled > 0 && jumpTime === null && character === players.get('original')) {
+      untilHeelStrike -= distanceTraveled;
+      if (untilHeelStrike <= 0) {
+        onHeelStrike?.();
+        const stride = character.walk?.getClip().duration || 0.84;
+        untilHeelStrike += WALK_SPEED * THREE.MathUtils.clamp(stride / 2, 0.3, 0.55);
+      }
+    } else {
+      untilHeelStrike = 0;
+    }
     if (distanceTraveled > 0) {
       onTravel?.(distanceTraveled);
       hasWalked = true;

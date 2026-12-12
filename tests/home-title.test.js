@@ -15,8 +15,15 @@ function load(file, imports) {
   return module.exports;
 }
 
+const auctionImports = {
+  './AuctionItem': load('app/one/AuctionItem.tsx', {}),
+  '../auctioneer/generateAuctionList': load('app/auctioneer/generateAuctionList.ts', {}),
+  '../auctioneer/items.json': { default: require('../app/auctioneer/items.json') },
+};
+
 test('home renders Episode One with its stylesheet, title and two playable portraits', () => {
   const entry = load('app/one/EpisodeEntry.tsx', {
+    ...auctionImports,
     '@/lib/title-theme': load('lib/title-theme.ts', {}),
     '../../public/episode-one/character-shadow': load('public/episode-one/character-shadow.js', {}),
   });
@@ -42,7 +49,7 @@ test('no downloadable audio clips remain in the public assets or episode runtime
   }
 });
 
-test('Choosing Venus(Q) starts the scene and dismisses the portrait after the exit animation', () => {
+for (const [index, variant] of ['B', 'Q'].entries()) test(`Choosing Venus(${variant}) generates one auction list and starts the scene`, () => {
   const state = [];
   let cursor;
   const hooks = {
@@ -55,6 +62,7 @@ test('Choosing Venus(Q) starts the scene and dismisses the portrait after the ex
     },
   };
   const Entry = load('app/one/EpisodeEntry.tsx', {
+    ...auctionImports,
     react: hooks,
     '@/lib/title-theme': load('lib/title-theme.ts', {}),
     '../../public/episode-one/character-shadow': load('public/episode-one/character-shadow.js', {}),
@@ -64,14 +72,19 @@ test('Choosing Venus(Q) starts the scene and dismisses the portrait after the ex
     return Entry({ children: null }).props.children;
   }
   const [, intro] = render();
-  intro.props.children.props.children[1].props.onClick();
+  intro.props.children.props.children[index].props.onClick();
   const [scene, exiting] = render();
+  const auction = scene.props.children.props.value;
+  assert.equal(auction.length, 15);
+  assert.equal(new Set(auction.map(item => item.price_id)).size, 15);
+  assert.ok(auction.every((item, i) => item.price_category !== auction[i - 1]?.price_category));
   assert.equal(scene.props['data-entering'], true);
-  assert.equal(scene.props['data-idia'], 'Q');
+  assert.equal(scene.props['data-idia'], variant);
   assert.match(exiting.props.className, /episode-entry-exiting/);
   const target = {};
   exiting.props.onAnimationEnd({ target, currentTarget: target, animationName: 'episode-entry-exit' });
   const [activeScene, panel] = render();
+  assert.equal(activeScene.props.children.props.value, auction);
   assert.equal(activeScene.props['aria-hidden'], undefined);
   assert.equal(panel, false);
 });

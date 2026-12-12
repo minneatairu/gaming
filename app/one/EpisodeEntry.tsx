@@ -4,9 +4,14 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 
 import { characterShadow } from '../../public/episode-one/character-shadow';
 import { createTitleTextShadow, getTitleTheme, TITLE_THEME_STORAGE_KEY } from '@/lib/title-theme';
 
+import { AuctionContext } from './AuctionItem';
+import { generateAuctionList } from '../auctioneer/generateAuctionList';
+import items from '../auctioneer/items.json';
+
 export default function EpisodeEntry({ children }: { children: ReactNode }) {
   const [started, setStarted] = useState(false);
   const [choice, setChoice] = useState<'B' | 'Q' | null>(null);
+  const [auction, setAuction] = useState<typeof items>([]);
   const entering = choice !== null;
   const [themeId, setThemeId] = useState<string | null>(null);
   const sceneRef = useRef<HTMLDivElement>(null);
@@ -47,7 +52,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
         data-entering={entering || undefined}
         aria-hidden={started ? undefined : true}
       >
-        {children}
+        <AuctionContext.Provider value={auction}>{children}</AuctionContext.Provider>
       </div>
       {!started && (
         <section
@@ -65,7 +70,10 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
           <div className="idia-choices" role="group" aria-label="Choose who to play as">
             {(['B', 'Q'] as const).map(id => (
               <button key={id} type="button" disabled={entering} aria-label={`Play as Venus (${id})`}
-                onClick={() => setChoice(id)}>
+                onClick={() => {
+                  setAuction(generateAuctionList(items));
+                  setChoice(id);
+                }}>
                 <span className="episode-entry-portrait">
                   <img src={id === 'B' ? '/idiab.png' : '/idia-q.png'} alt="" />
                 </span>

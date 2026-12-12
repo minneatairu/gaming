@@ -3,7 +3,7 @@ import { addCupidLighting, applySceneToneMapping, createCheckerboardMaterial, DE
 import { createIdiaShadowFollow } from '/episode-one/idia-shadow-follow.js?v=20261018';
 import { createCupidFinishes, finishCupidMesh, chooseCupidColor, chooseOrangeCupidCount } from '/episode-one/cast.js?v=player-gold';
 import { createPlayerMenu } from '/episode-one/player-menu.js';
-import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js?v=player-jump';
+import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js?v=player-heels';
 
         import * as THREE from 'https://unpkg.com/three@0.158.0/build/three.module.js';
         import { GLTFLoader } from 'https://unpkg.com/three@0.158.0/examples/jsm/loaders/GLTFLoader.js';
@@ -499,6 +499,33 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
             if (ctx && ctx.state === 'suspended' && !isPaused) {
                 ctx.resume().catch(e => console.warn("Audio resume blocked", e));
             }
+        }
+
+        let heelBuffer;
+        let leftHeel = false;
+        function playHeelClick() {
+            if (isMuted || audioCtx?.state !== 'running' || !masterGainNode) return;
+            if (!heelBuffer) {
+                const rate = audioCtx.sampleRate;
+                heelBuffer = audioCtx.createBuffer(1, Math.ceil(rate * 0.09), rate);
+                const samples = heelBuffer.getChannelData(0);
+                for (let i = 0; i < samples.length; i++) {
+                    const t = i / rate;
+                    const phase = 2 * Math.PI * t;
+                    // A hard heel strike followed by the shorter toe tap.
+                    const impact = (Math.random() - 0.5) * Math.exp(-650 * t);
+                    const tile = Math.sin(phase * 2250) * Math.exp(-240 * t);
+                    const heel = Math.sin(phase * 740) * Math.exp(-95 * t);
+                    const toe = t > 0.042 ? Math.sin((t - 0.042) * 2 * Math.PI * 1100) * Math.exp(-170 * (t - 0.042)) : 0;
+                    samples[i] = 0.32 * impact + 0.09 * tile + 0.11 * heel + 0.04 * toe;
+                }
+            }
+            const strike = trackSceneAudioNode(audioCtx.createBufferSource());
+            strike.buffer = heelBuffer;
+            strike.playbackRate.value = leftHeel ? 0.96 : 1.04;
+            leftHeel = !leftHeel;
+            strike.connect(masterGainNode);
+            strike.start();
         }
 
         function playSelectionSound() {
@@ -1464,6 +1491,7 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
         const idiaPlayer = createIdiaPlayer({
             THREE, loader, world: rotatingWorld, camera, controls, groundLevel: GROUND_LEVEL, silverEnvMap, createMetalEnvMap, applyRimGlow,
             allowed: () => episodeStartedAt !== null,
+            onHeelStrike: playHeelClick,
             onTravel: distance => recordTravel(distance),
             canMove: () => !document.getElementById('players-dialog').open && !isPaused && !document.hidden && !isInfoModalOpen(),
             status: document.getElementById('idia-player-status'),
