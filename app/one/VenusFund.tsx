@@ -18,19 +18,21 @@ const dollars = new Intl.NumberFormat("en-US", {
 export default function VenusFund({ saved }: { saved: number }) {
   const next = tiers.find(tier => saved < tier.target);
   return (
-    <details className="venus-fund" open>
+    <details className="venus-fund">
       <summary>
-        <span className="fund-title">Venus BBL Fund</span>
+        <span className="fund-title">BBL Fund</span>
+      </summary>
+      <div className="fund-overview">
         <span className="fund-balance">
-          <strong>{dollars.format(saved)}</strong> saved of {dollars.format(goal)}
+          <strong>{dollars.format(saved)}</strong> / {dollars.format(goal)}
         </span>
         <progress aria-label="Fund progress" value={saved} max={goal} />
         <span className="fund-next">
           {next ? `${dollars.format(next.target - saved)} to ${next.name}` : "Goal reached"}
         </span>
-      </summary>
+      </div>
       <table aria-label="Savings milestones">
-        <thead><tr><th>Tier</th><th>Cost</th><th>Target</th></tr></thead>
+        <thead><tr><th>Tier</th><th>Cost</th></tr></thead>
         <tbody>
           {tiers.map((tier, index) => (
             <tr key={tier.name} aria-current={next === tier ? "step" : undefined}>
@@ -39,7 +41,6 @@ export default function VenusFund({ saved }: { saved: number }) {
                 {tier.name}
               </th>
               <td>{dollars.format(tier.cost)}</td>
-              <td>{dollars.format(tier.target)}</td>
             </tr>
           ))}
         </tbody>
