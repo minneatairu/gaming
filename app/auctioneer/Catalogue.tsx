@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import items from './items.json';
 import s from './catalogue.module.css';
 
@@ -10,6 +10,61 @@ const label = (key: string) => key.replaceAll('_', ' ').replace(/^./, c => c.toU
 export default function Catalogue() {
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('');
+  const player = useRef<HTMLAudioElement>(null);
+  const current = useRef<AbortController | null>(null);
+  const [position, setPosition] = useState(0);
+  const [active, setActive] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string>();
+
+  useEffect(() => () => current.current?.abort(), []);
+
+  function stop() {
+    current.current?.abort();
+    current.current = null;
+    setActive('');
+    setError(undefined);
+  }
+
+  async function read(id: string) {
+    stop();
+    const audio = player.current;
+    if (!audio || id === active) return;
+    const controller = new AbortController();
+    current.current = controller;
+    const { signal } = controller;
+    setActive(id);
+    setLoading(true);
+    function fail(message: string) {
+      if (signal.aborted) return;
+      stop();
+      setError(message);
+    }
+    try {
+      const response = await fetch('/api/auctioneer?id=' + encodeURIComponent(id), { method: 'POST', signal });
+      if (response.status === 503) return fail('The auctioneer voice has not been configured yet.');
+      if (!response.ok) throw new Error();
+      const clip = await response.blob();
+      if (signal.aborted) return;
+      const url = URL.createObjectURL(clip);
+      signal.addEventListener('abort', () => {
+        audio.pause();
+        audio.removeAttribute('src');
+        URL.revokeObjectURL(url);
+      }, { once: true });
+      audio.addEventListener('ended', () => {
+        stop();
+        setPosition((position + 1) % results.length);
+      }, { signal });
+      audio.addEventListener('error', () => fail('Unable to play this recording.'), { signal });
+      audio.src = url;
+      await audio.play();
+      if (!signal.aborted) setLoading(false);
+    } catch {
+      fail('Unable to read this item. Please try again.');
+    }
+  }
+
   const words = query.trim().toLowerCase().split(/\s+/);
   const results = items.filter(item => {
     if (category && item.price_category !== category) return false;
@@ -18,22 +73,33 @@ export default function Catalogue() {
     return words.every(word => text.includes(word));
   });
 
+  const target = results[position];
   return <main className={s.page}>
     <h1>Auctioneer</h1>
+    <audio ref={player} />
     <div className={s.tools}>
       <input type="search" aria-label="Search auction records" placeholder="Search objects, years, currencies…" value={query}
-        onChange={event => setQuery(event.target.value)} />
-      <select aria-label="Category" value={category} onChange={event => setCategory(event.target.value)}>
+        onChange={event => { stop(); setPosition(0); setQuery(event.target.value); }} />
+      <select aria-label="Category" value={category} onChange={event => { stop(); setPosition(0); setCategory(event.target.value); }}>
         <option value="">All categories</option>
         {categories.map(key => <option key={key} value={key}>{label(key)}</option>)}
       </select>
+      <button className={s.listen} disabled={!target} onClick={() => read(target.price_id)}
+        title={target?.object_name}>
+        <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+          <path d={active ? 'M2 2H14V14H2Z' : 'M3 1L15 8L3 15Z'} />
+        </svg>
+        {active ? loading ? 'Loading…' : 'Stop' : 'Listen'}
+      </button>
       <span role="status">{results.length} of {items.length} records</span>
     </div>
+    {error && <small role="alert">{error}</small>}
     {!results.length && <button onClick={() => { setCategory(''); setQuery(''); }}>Clear filters ×</button>}
     <ol>
-      {results.map(item => <li key={item.price_id}>
+      {results.map(item => <li key={item.price_id} aria-current={active === item.price_id || undefined}>
         <span>{item.year}</span>
-        <div><h2>{item.object_name}</h2><small>{label(item.price_category)} · {item.price_id}</small></div>
+        <div><h2>{item.object_name}</h2><small>{label(item.price_category)} · {item.price_id}</small>
+        </div>
         <div className={s.price}>{item.price_display}<small>{item.currency}</small></div>
       </li>)}
     </ol>

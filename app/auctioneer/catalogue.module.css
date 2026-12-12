@@ -19,8 +19,23 @@
 .page button { padding:18px 0; text-decoration:underline; }
 @media(max-width:700px) {
   .tools input { flex:1 0 100%; }
-  .tools select { flex:1; padding-left:0; border:none; }
+  .tools select { flex:1 0 100%; padding-left:0; border:none; }
   .page li { grid-template-columns:1fr auto; gap:6px 12px; }
   .page li > span { grid-column:1/-1; }
   .page small, .tools span { font-size:11px; }
 }
+.page .listen {
+  display:inline-flex;
+  align-items:center;
+  gap:7px;
+
+  padding:7px 13px;
+  border:1px solid #96401f;
+  border-radius:20px;
+  color:#96401f;
+  font-size:14px;
+  text-decoration:none;
+}
+.listen:hover, .listen:focus-visible { background:#96401f; color:#f7f3ea; }
+.listen:disabled { opacity:.45; }
+.page li[aria-current=true] { color:#96401f; background:#eee6d8; }
