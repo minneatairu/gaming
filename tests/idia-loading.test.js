@@ -226,7 +226,6 @@ test('Idia clicks open the DNA panel or gallery for the selected character', () 
   const enterStart = episode.indexOf('            onEnter: () => {', episode.indexOf('const idiaSequence = createIdiaSequence'));
   const enterEnd = episode.indexOf('            onWorkout:', enterStart);
   const listeners = {};
-  const questionListeners = {};
   const openGalleries = [];
   let paparazziCues = 0;
   const idiaPlayerGallery = Symbol('Idia(B)');
@@ -239,11 +238,6 @@ test('Idia clicks open the DNA panel or gallery for the selected character', () 
     dataset: {},
     addEventListener(type, listener) { listeners[type] = listener; },
   };
-  const question = {
-    open: false,
-    close() { this.open = false; },
-    addEventListener(type, listener) { questionListeners[type] = listener; },
-  };
   const press = { pointerId: 1, clientX: 50, clientY: 50 };
   const createModel = () => {
     const mesh = { isMesh: true };
@@ -253,10 +247,6 @@ test('Idia clicks open the DNA panel or gallery for the selected character', () 
     idiaDnaOverlay: panel,
     idiaPaparazziCue: null,
     interruptIdiaPaparazziForDna() {},
-    idiaJoinDialog: question,
-    idiaJoinAnswered: false,
-    idiaJoinDismissed: false,
-    idiaJoinPending: false,
     queueIdiaPaparazzi: () => paparazziCues++,
     hideMuseumWaitNotice() {},
     episodeStartedAt: 0,
@@ -348,17 +338,7 @@ test('Idia clicks open the DNA panel or gallery for the selected character', () 
   context.idiaPlayer.active = false;
   const { onEnter } = vm.runInContext(`({${episode.slice(enterStart, enterEnd)}})`, context);
   onEnter();
-  assert.equal(context.idiaJoinPending, true);
-  context.idiaJoinPending = false;
-  question.open = true;
-  const backdrop = { closest: () => null };
-  questionListeners.click({ ...press, detail: 1, target: { closest: () => ({}) } });
-  questionListeners.click({ ...press, clientX: 150, detail: 1, target: backdrop });
-  assert.equal(question.open, true);
-  assert.equal(context.idiaJoinDismissed, false);
-  questionListeners.click({ ...press, detail: 1, target: backdrop });
-  assert.equal(question.open, false);
-  assert.equal(context.idiaJoinDismissed, true);
+  clickIdia();
   assert.equal(paparazziCues, 1);
   assert.equal(panel.ariaHidden, 'false');
   assert.equal(panel.dataset.subject, 'Q');
@@ -366,7 +346,6 @@ test('Idia clicks open the DNA panel or gallery for the selected character', () 
   assert.equal(alternateCaption.textContent, 'Part leopard. Part Idia.');
   listeners.click();
   onEnter();
-  assert.equal(context.idiaJoinPending, false);
   assert.equal(paparazziCues, 2);
   context.sessionFindsByGallery.set(idiaGallery, [{ id: 'first-find' }]);
   clickIdia();

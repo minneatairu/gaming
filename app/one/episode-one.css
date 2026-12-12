@@ -1,5 +1,6 @@
 
         .episode-one {
+            --episode-ui-color: #f4e6d0;
             margin: 0;
             overflow: hidden;
             background-color: #000000;
@@ -163,7 +164,7 @@
                 visibility 0s;
         }
 
-        #pause-play-btn, #info-btn, #mute-btn, #roster-toggle-btn, #screenshot-mode-btn {
+        #idia-play-btn, #pause-play-btn, #info-btn, #mute-btn, #roster-toggle-btn, #screenshot-mode-btn {
             background: transparent;
             border: none;
             display: flex;
@@ -173,7 +174,7 @@
             transition: opacity 0.2s ease, transform 0.2s ease, color 0.55s ease;
             outline: none;
             padding: 4px;
-            color: var(--idia-control-color, #ff2a8d);
+            color: var(--episode-ui-color);
         }
 
         #scene-narration-panel {
@@ -186,7 +187,6 @@
             flex-direction: column;
             gap: 5px;
             padding: 11px 14px 12px;
-            background: #e8ddb4;
             color: #000;
             font-family: 'MuseoModerno', sans-serif;
             text-transform: uppercase;
@@ -278,7 +278,7 @@
             padding: 6px 4px;
             border: 0;
             border-radius: 999px;
-            color: var(--idia-control-color, #ff2a8d);
+            color: var(--episode-ui-color);
             transition: color 0.55s ease;
             background: transparent;
             font-family: 'MuseoModerno', sans-serif;
@@ -429,7 +429,7 @@
             height: 22px;
         }
 
-        #pause-play-btn:hover, #info-btn:hover, #mute-btn:hover, #roster-toggle-btn:hover, #screenshot-mode-btn:hover {
+        #idia-play-btn:not(:disabled):hover, #pause-play-btn:hover, #info-btn:hover, #mute-btn:hover, #roster-toggle-btn:hover, #screenshot-mode-btn:hover {
             opacity: 0.8;
             transform: scale(1.15);
         }
@@ -508,9 +508,12 @@
             margin-right: 10px;
         }
 
+        #idia-play-btn:focus-visible { outline: 2px solid currentColor; }
+        #idia-play-btn:disabled { opacity: 0.5; cursor: default; }
+
         .roster-item.mother .status-dot {
-            background-color: #ff2a8d;
-            box-shadow: 0 0 8px #ff2a8d;
+            background-color: #00a86b;
+            box-shadow: 0 0 8px #00a86b;
         }
 
         .roster-item.child .status-dot {
@@ -667,8 +670,8 @@
     position: relative;
     width: min(33rem, calc(100vw - 2rem));
     background: #160e16;
-    color: #fff6ef;
-    border: 1px solid #ff2a8d;
+    color: var(--episode-ui-color);
+    border: 1px solid currentColor;
     border-radius: 1rem;
     box-shadow: 0 1rem 4rem #0008;
     padding: 2.75rem clamp(1.2rem, 4vw, 2rem) 1.5rem;
@@ -682,7 +685,7 @@
 }
 .statement-copy p { margin: 0; }
 .statement-copy p + p { margin-top: 1em; }
-.statement-copy em { color: #ff79b7; font-weight: 600; }
+.statement-copy em { color: inherit; font-weight: 600; }
 #info-modal-close {
     position: absolute;
     top: 0;
@@ -690,7 +693,7 @@
     width: 44px;
     height: 44px;
     font: 1.75rem/1 system-ui, sans-serif;
-    color: #ff79b7;
+    color: inherit;
     cursor: pointer;
 }
 
@@ -1351,15 +1354,7 @@ body.episode-info-modal-open #cart-laugh-wave {
     transition: opacity 0.2s ease, transform 0.2s ease, color 0.55s ease;
     outline: none;
     padding: 4px;
-    color: var(--idia-control-color, #ff2a8d);
-}
-
-#roster-toggle-btn[aria-expanded='true'] {
-    color: var(--idia-control-color, #ffdd70);
-}
-
-.episode-one.idia-scene-active .scene-control-icons {
-    --idia-control-color: #e8ddb4;
+    color: var(--episode-ui-color);
 }
 
 #roster-list.visible:not(.roster-expanded) {
@@ -1417,7 +1412,7 @@ body.episode-info-modal-open #cart-laugh-wave {
     gap: 8px;
 }
 
-#roster-toggle-btn, #info-btn, #pause-play-btn, #mute-btn, #screenshot-mode-btn,
+#idia-play-btn, #roster-toggle-btn, #info-btn, #pause-play-btn, #mute-btn, #screenshot-mode-btn,
 #venus-cart, .venus-cart-trigger {
     width: 36px;
     height: 36px;
@@ -1484,21 +1479,13 @@ body.episode-info-modal-open #cart-laugh-wave {
     }
 }
 
-#scene-narration-panel {
-    border: 2px solid #000;
-    border-radius: 20px;
-    background: #e8ddb4;
-    -webkit-backdrop-filter: blur(4px);
-    backdrop-filter: blur(4px);
-}
-
 #scene-narration-kicker,
 #scene-narration-body {
-    color: #000;
+    color: var(--episode-ui-color);
     font-style: normal;
     font-weight: 500;
     -webkit-text-stroke: 0;
-    text-shadow: none;
+    text-shadow: 0 1px 3px #000, 0 0 6px #000;
 }
 
 /* Price bursts grow to the measured label width, within the viewport. */
@@ -1651,7 +1638,6 @@ body.episode-info-modal-open #cart-laugh-wave {
 #scene-narration-panel.exhausted-listings #scene-narration-kicker,
 #scene-narration-panel.exhausted-listings #scene-narration-body { color: #ff2a8d; }
 
-#scene-narration-panel.exhausted-listings { border-color: #ff2a8d; }
 #museum-grwm-clips video.grwm-glitch {
     animation: video-glitch-twitch 0.12s infinite alternate;
     filter: grayscale(100%) contrast(2.5) brightness(1.2);
@@ -1924,7 +1910,7 @@ body.cart-laugh-takeover-active .cupid-symbol-reaction { display: none; }
     z-index: 410;
     box-sizing: border-box;
     width: var(--episode-hud-width);
-    color: #fed959;
+    color: var(--episode-ui-color);
     font: 400 0.625rem/1.25 'MuseoModerno', sans-serif;
     text-align: right;
     white-space: nowrap;
@@ -1935,7 +1921,7 @@ body.cart-laugh-takeover-active .cupid-symbol-reaction { display: none; }
 #episode-stats,
 #idia-photos-prompt {
     padding: 0.6rem;
-    border: 1px solid rgb(254 217 89 / 45%);
+    border: 1px solid currentColor;
     border-radius: 9px;
 }
 
@@ -1950,7 +1936,6 @@ body.cart-laugh-takeover-active .cupid-symbol-reaction { display: none; }
     font-size: 0.6em;
     line-height: 0;
 }
-#idia-join-title .idia-suffix { z-index: 0; }
 
 .episode-stat-rows {
     display: grid;
@@ -2096,6 +2081,7 @@ body[data-episode-screenshot="true"] :is(
     position: absolute;
     inset: 11% 14%;
     border-radius: inherit;
+    filter: hue-rotate(180deg);
     background: #0d0910 url('/mothercupid.png') center / cover no-repeat;
 }
 .episode-entry-exiting {
@@ -2111,7 +2097,6 @@ body[data-episode-screenshot="true"] :is(
 #idia-dna-alternate-caption,
 #museum-opening-notice,
 #cupid-performance-notice,
-#idia-join-title,
 #idia-instruction-slides p,
 #idia-map-tips p {
     margin: 0 0 0.95em;
@@ -2530,48 +2515,10 @@ body[data-episode-screenshot="true"] :is(
     filter: invert(1);
 }
 
-#idia-join-comic {
-    width: min(56rem, calc(100vw - 2rem));
-    max-height: calc(100dvh - 2rem);
-    padding: 2rem;
-    border: 0;
-    background: transparent;
-    color: var(--episode-title-color, #fed959);
-    font-family: 'MuseoModerno', sans-serif;
-    text-align: center;
-}
-#idia-join-comic::backdrop { background: transparent; }
-#idia-join-comic:focus { outline: none; }
-#idia-join-title {
-    rotate: -4deg;
-    text-shadow: var(--episode-title-shadow);
-}
-.idia-dna-possessive,
-#idia-join-title .idia-join-question-mark {
+.idia-dna-possessive {
     position: relative;
     z-index: 1;
 }
-#idia-join-comic form {
-    display: flex;
-    justify-content: center;
-    gap: 1rem;
-}
-#idia-join-comic button {
-    border: 1px solid currentColor;
-    border-radius: 0.5rem;
-    padding: 0.4em 1.25em;
-    background: transparent;
-    -webkit-backdrop-filter: blur(8px);
-    backdrop-filter: blur(8px);
-    color: inherit;
-    font: 700 clamp(1.25rem, 3vw, 2rem)/1.3 'MuseoModerno', sans-serif;
-    cursor: pointer;
-}
-#idia-join-comic button:focus-visible {
-    outline: 2px solid currentColor;
-    outline-offset: -2px;
-}
-
 #museum-opening-notice,
 #cupid-performance-notice {
     position: fixed;
@@ -2595,15 +2542,15 @@ body[data-episode-screenshot="true"] :is(
     width: 100%;
     height: 8.75rem;
     margin: 0.65rem 0 0;
-    border: 1px solid rgb(254 217 89 / 65%);
+    border: 1px solid currentColor;
     border-radius: 4px;
     backdrop-filter: blur(8px);
     background-image:
-        linear-gradient(to bottom, transparent calc(50% - 0.5px), rgb(255 221 112 / 45%) 50%, transparent calc(50% + 0.5px)),
-        linear-gradient(to right, rgb(254 217 89 / 15%) 1px, transparent 1px),
-        linear-gradient(to bottom, rgb(254 217 89 / 15%) 1px, transparent 1px);
+        linear-gradient(to bottom, transparent calc(50% - 0.5px), rgb(244 230 208 / 45%) 50%, transparent calc(50% + 0.5px)),
+        linear-gradient(to right, rgb(244 230 208 / 15%) 1px, transparent 1px),
+        linear-gradient(to bottom, rgb(244 230 208 / 15%) 1px, transparent 1px);
     background-size: 100% 100%, 1.1rem 1.1rem, 1.1rem 1.1rem;
-    color: #fed959;
+    color: inherit;
     font: inherit;
     text-align: center;
     white-space: nowrap;
@@ -2650,6 +2597,7 @@ body[data-episode-screenshot="true"] :is(
     width: 8px;
     height: 8px;
     border-radius: 50%;
+    color: #fed959;
     background: currentColor;
     box-shadow: 0 0 0 3px rgb(254 217 89 / 24%);
     content: '';
@@ -2937,7 +2885,6 @@ button.episode-map-dot:focus-visible {
     outline: 2px solid currentColor;
     outline-offset: -2px;
 }
-.episode-camera-view-cost { color: #ff2a8d; }
 .episode-camera-view-actions,
 .episode-camera-view-focus:not([hidden]) {
     display: flex;
@@ -2994,7 +2941,7 @@ button.episode-map-dot:focus-visible {
     width: 100%;
     margin: 0.55rem 0 0;
     height: auto;
-    border: 1px solid #fed959;
+    border: 1px solid currentColor;
     border-radius: 9px;
     background: #000;
     image-rendering: pixelated;

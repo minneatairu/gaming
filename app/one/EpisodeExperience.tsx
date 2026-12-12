@@ -56,13 +56,6 @@ export default function EpisodeExperience() {
           </div>
         </section>
       </div>
-      <dialog id="idia-join-comic" aria-labelledby="idia-join-title">
-        <h2 id="idia-join-title">Would you like to explore as Idia<sup className="idia-suffix">(B)</sup><span className="idia-join-question-mark">?</span></h2>
-        <form method="dialog">
-          <button type="submit" value="yes">Yes</button>
-          <button type="submit" value="no">No</button>
-        </form>
-      </dialog>
       <div id="idia-player-listing" className="speech-bubble dialogue-line idia-player-bubble" />
       <div id="idia-attention-response" className="speech-bubble dialogue-line idia-player-bubble" />
       <div id="idia-rest-thought" className="speech-bubble dialogue-line thought-text-bubble" />
@@ -126,7 +119,7 @@ export default function EpisodeExperience() {
         </section>
       </div>
    
-      <Script src="/episode-one.js?v=bbl-cream" type="module" strategy="afterInteractive" />
+      <Script src="/episode-one.js?v=bbl-star" type="module" strategy="afterInteractive" />
     </main>
   );
 }

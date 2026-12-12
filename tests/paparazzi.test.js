@@ -65,7 +65,7 @@ test('Idia(Q) shots wait for the DNA panel to close and then wait two seconds', 
  const context=vm.createContext({
   idiaDnaOverlay: {ariaHidden: 'true', dataset: {}},
   idiaDnaFocus: null, idiaPaparazziCue: null, sceneGeneration: 1, sceneTime: 10,
-  idiaSequence: {active: true}, idiaJoinDialog: {open: false}, idiaPlayer: {presenting: false},
+  idiaSequence: {active: true}, idiaPlayer: {presenting: false},
   isIdiaPaparazziSuppressed: () => false, isIdiaCenteredForPaparazzi: () => true,
   idiaPaparazzi: {interrupt: () => null, begin: (...args) => starts.push(args)},
   activePaparazziClicks: new Set(), document: {querySelectorAll: () => []},
@@ -167,30 +167,49 @@ test('Idia must be visible and near the middle of the camera frame', () => {
  assert.equal(context.isIdiaCenteredForPaparazzi(), false);
 });
 
-test('the pending join question opens once when Idia is centered', () => {
+test('the star starts Idia(B) once, waits for museum readiness and cancels on navigation', () => {
  const vm = require('node:vm');
  const episode = fs.readFileSync('public/episode-one.js', 'utf8');
- const start = episode.indexOf('        function updateIdiaJoinCue');
- const end = episode.indexOf('        function queueIdiaPaparazzi', start);
- let centered = false;
- let openings = 0;
+ const start = episode.indexOf('        const playIdiaButton =');
+ const end = episode.indexOf('        function updateIdiaWalkingInstructions', start);
+ const events = {};
+ const button = { disabled: false, addEventListener(type, listener) { events[type] = listener; } };
+ const click = () => events.click({ stopPropagation() {} });
+ let starts = 0;
  const context = vm.createContext({
-  idiaJoinPending: true,
-  idiaJoinDialog: { showModal() { openings++; } },
-  idiaSequence: { visibleModel: {} },
-  camera: { updateMatrixWorld() {} },
-  isIdiaCenteredForPaparazzi: () => centered,
+  document: { getElementById: id => id === 'idia-play-btn' ? button : null },
+  window: { addEventListener(type, listener) { events[type] = listener; } },
+  idiaSequence: { active: false, phase: 'waiting' },
+  idiaPlayer: { active: false, loading: false, start() { starts++; this.loading = true; } },
+  isPaused: false, isInfoModalOpen: () => false,
+  closeRosterList() {}, closeCupidIdCard() {}, idiaPaparazzi: { reset() {} },
+  sceneGeneration: 1,
+  navigateEpisodeScene(destination) {
+   assert.equal(destination, 'idia');
+   events['venus-scene-change']();
+   context.idiaSequence.phase = 'loading';
+  },
  });
  vm.runInContext(episode.slice(start, end), context);
- context.updateIdiaJoinCue();
- assert.equal(openings, 0);
- assert.equal(context.idiaJoinPending, true);
- centered = true;
- context.updateIdiaJoinCue();
- assert.equal(openings, 1);
- assert.equal(context.idiaJoinPending, false);
- context.updateIdiaJoinCue();
- assert.equal(openings, 1);
+ click();
+ assert.equal(button.disabled, true);
+ assert.equal(starts, 0);
+ events['venus-scene-change']();
+ Object.assign(context.idiaSequence, { active: true, phase: 'roaming', visibleModel: {} });
+ context.updatePlayIdia();
+ assert.equal(starts, 0);
+ assert.equal(button.disabled, false);
+ click();
+ click();
+ assert.equal(starts, 1);
+ context.idiaPlayer.loading = false;
+ Object.assign(context.idiaSequence, { active: false, phase: 'waiting', visibleModel: null });
+ context.updatePlayIdia();
+ click();
+ Object.assign(context.idiaSequence, { active: true, phase: 'entering', visibleModel: {} });
+ context.updatePlayIdia();
+ assert.equal(starts, 2);
+ assert.doesNotMatch(episode, /idiaJoinDialog/);
 });
 
 test('photo row alternates wide shots and close-ups and exposes download only after the final shot', async () => {

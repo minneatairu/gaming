@@ -184,6 +184,7 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
             if (price) showSceneNarration('SUDDENLY…', `A ${price} OBJECT ENTERS THE MARKET.`);
         }
         const CUPID_STEP_IDS = ['CUPID-I', 'CUPID-II', 'CUPID-III', 'CUPID-IV'];
+        const MOTHERSHIP_COLOR = 0x00a86b;
         const CUPID_HEADSHOTS = [
             'https://pub-36e8ee32ae6c4abcbbbdc04c56be492c.r2.dev/mothership.png',
             'https://pub-36e8ee32ae6c4abcbbbdc04c56be492c.r2.dev/cupid-ii.png',
@@ -345,7 +346,6 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
         const loadingElement = document.getElementById('loading');
         const sceneStatusNotice = document.getElementById('scene-status-notice');
         const cupidIdPortrait = document.getElementById('cupid-id-portrait');
-        const idiaJoinDialog = document.getElementById('idia-join-comic');
         const idiaDnaOverlay = document.getElementById('idia-dna-overlay');
         let idiaDnaFocus = null;
         let idiaBoundaryNotice = null;
@@ -1810,7 +1810,7 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
                         if (!this.hasLanded) {
                             showComicText("Boingggg!", true);
                             this.hasLanded = true;
-                            createRipple(this.landingTarget.x, this.landingTarget.z, this.isMother ? 0xff2a8d : 0xff7700);
+                            createRipple(this.landingTarget.x, this.landingTarget.z, this.isMother ? MOTHERSHIP_COLOR : 0xff7700);
                         }
 
                         this.model.position.y = this.groundY;
@@ -3346,9 +3346,6 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
         let idiaPaparazziCue = null;
         let playerPaparazziQueued = false;
         let idiaPaparazziSuppressedGeneration = null;
-        let idiaJoinPending = false;
-        let idiaJoinAnswered = false;
-        let idiaJoinDismissed = false;
 
         function isIdiaPaparazziSuppressed() {
             return idiaPlayer.active || idiaPlayer.loading || idiaPaparazziSuppressedGeneration === sceneGeneration;
@@ -3359,20 +3356,6 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
             if (!idiaSequence.getShadowCenter(idiaPaparazziCenter)) return false;
             const { x, y, z } = idiaPaparazziCenter.project(camera);
             return Math.abs(x) <= 0.45 && Math.abs(y) <= 0.5 && Math.abs(z) < 1;
-        }
-
-        function updateIdiaJoinCue() {
-            if (!idiaJoinPending) return;
-            if (!idiaSequence.visibleModel) {
-                idiaJoinPending = false;
-                return;
-            }
-            camera.updateMatrixWorld();
-            if (!isIdiaCenteredForPaparazzi()) return;
-
-            idiaJoinPending = false;
-            idiaJoinDialog.returnValue = '';
-            idiaJoinDialog.showModal();
         }
 
         function queueIdiaPaparazzi(workout = false) {
@@ -3396,7 +3379,7 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
                 idiaPaparazziCue = null;
                 return;
             }
-            if (idiaJoinDialog?.open || idiaPlayer.presenting || idiaDnaOverlay.ariaHidden === 'false') {
+            if (idiaPlayer.presenting || idiaDnaOverlay.ariaHidden === 'false') {
                 idiaPaparazziCue.startAt = null;
                 return;
             }
@@ -3431,7 +3414,7 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
             onShot: idiaPaparazziPhotos.queueShot,
             onComplete: idiaPaparazziPhotos.finish,
             allowed: (workout, afterDna, subject, hasShot) => {
-                if (idiaDnaOverlay.ariaHidden === 'false' || idiaJoinDialog?.open || idiaPlayer.presenting || isInfoModalOpen() || isPaused) return false;
+                if (idiaDnaOverlay.ariaHidden === 'false' || idiaPlayer.presenting || isInfoModalOpen() || isPaused) return false;
                 if (subject === 'B') return idiaPlayer.active && !idiaPlayer.atHQ && (hasShot || !idiaPlayer.hasWalked);
                 if (isIdiaPaparazziSuppressed() || !isIdiaCenteredForPaparazzi()) return false;
                 if (afterDna) return idiaSequence.active;
@@ -3469,12 +3452,7 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
             onGuardFlightStart: () => playMaskSuctionSound(),
             onEnter: () => {
                 hideMuseumWaitNotice();
-                if (!idiaJoinDismissed && episodeStartedAt !== null &&
-                    !idiaPlayer.active && idiaJoinDialog && !idiaJoinDialog.open) {
-                    idiaJoinPending = true;
-                } else {
-                    queueIdiaPaparazzi();
-                }
+                queueIdiaPaparazzi();
             },
             onWorkout: () => {
                 if (idiaPaparazziCue?.afterDna || isIdiaPaparazziSuppressed()) return;
@@ -3680,11 +3658,14 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
             },
         });
 
-        idiaJoinDialog?.addEventListener('submit', event => {
-            event.preventDefault();
-            idiaJoinAnswered = true;
-            idiaJoinDialog.close();
-            if (event.submitter?.value === 'yes') {
+        const playIdiaButton = document.getElementById('idia-play-btn');
+        let playIdiaRequested = false;
+
+        function updatePlayIdia() {
+            if (playIdiaRequested && idiaSequence.phase === 'failed') playIdiaRequested = false;
+            if (playIdiaRequested && idiaSequence.visibleModel && idiaSequence.phase !== 'flying' &&
+                !isPaused && !document.hidden && !isInfoModalOpen()) {
+                playIdiaRequested = false;
                 playerPaparazziQueued = false;
                 idiaPaparazziSuppressedGeneration = sceneGeneration;
                 idiaPaparazziCue = null;
@@ -3692,16 +3673,25 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
                 cameraFocusTransition = null;
                 museumEyeLevelTransition = false;
                 void idiaPlayer.start();
-                return;
             }
-            queueIdiaPaparazzi();
+            const busy = playIdiaRequested || idiaPlayer.loading || idiaPlayer.active;
+            if (playIdiaButton.disabled !== busy) playIdiaButton.disabled = busy;
+        }
+
+        playIdiaButton.addEventListener('click', event => {
+            event.stopPropagation();
+            if (playIdiaRequested || idiaPlayer.active || idiaPlayer.loading) return;
+            closeRosterList();
+            manuallyPaused = false;
+            closeCupidIdCard();
+            if ((!idiaSequence.active && idiaSequence.phase !== 'loading') ||
+                ['flying', 'exiting', 'outside-pass', 'returning'].includes(idiaSequence.phase)) {
+                navigateEpisodeScene('idia');
+            }
+            playIdiaRequested = true;
+            updatePlayIdia();
         });
-        idiaJoinDialog?.addEventListener('cancel', () => queueIdiaPaparazzi());
-        window.addEventListener('venus-scene-change', () => {
-            idiaJoinPending = false;
-            idiaJoinAnswered = false;
-            if (idiaJoinDialog?.open) idiaJoinDialog.close();
-        });
+        window.addEventListener('venus-scene-change', () => { playIdiaRequested = false; });
 
         function updateIdiaWalkingInstructions() {
             const panel = document.getElementById('scene-narration-panel');
@@ -4123,7 +4113,7 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
 
         document.addEventListener('keydown', event => {
             if (event.key !== 'Escape' || event.defaultPrevented || event.repeat ||
-                !museumGrwm.active || idiaJoinDialog?.open || isInfoModalOpen()) return;
+                !museumGrwm.active || isInfoModalOpen()) return;
             event.preventDefault();
             event.stopPropagation();
             navigateEpisodeScene('wander');
@@ -4934,7 +4924,7 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
                 box.setFromObject(clone);
                 clone.position.y = -box.min.y;
 
-                const guardColor = isMother ? 0xff2a8d : 0xff7700;
+                const guardColor = isMother ? MOTHERSHIP_COLOR : 0xff7700;
 
                 if (isMother) {
                     clone.traverse((node) => {
@@ -5178,13 +5168,13 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
                 performance.now() < idiaBoundaryNotice.until && activeCupidCardGuardId === null && !isInfoModalOpen()) {
                 message = 'Boundary reached. Turn to keep walking.';
             } else if (activeCupidCardGuardId === null && !viewingIdiaGallery && !isInfoModalOpen() &&
-                !idiaJoinDialog?.open && controls.enabled && isPlayableIdiaHeadClipped()) {
+                controls.enabled && isPlayableIdiaHeadClipped()) {
                 message = "Want to see Idia's head? Zoom out and pan up.";
             } else if (activeCupidCardGuardId === null && !viewingIdiaGallery && !isInfoModalOpen() &&
-                !idiaJoinDialog?.open && !museumGrwm.active && controls.enabled && controls.enableZoom && cameraOverlapsCupid()) {
+                !museumGrwm.active && controls.enabled && controls.enableZoom && cameraOverlapsCupid()) {
                 message = zoomOut;
             } else if (activeCupidCardGuardId === null && !viewingIdiaGallery && !isInfoModalOpen() &&
-                !idiaJoinDialog?.open && !museumGrwm.active && !isLaughterEffectsTakeoverActive() &&
+                !museumGrwm.active && !isLaughterEffectsTakeoverActive() &&
                 (hoveredCharacter === idiaPlayerGallery ? idiaPlayer.visibleModel
                     : hoveredCharacter === idiaGallery ? idiaSequence.visibleModel : guardsById[hoveredCharacter]?.model?.visible)) {
                 message = hoveredCharacter === idiaPlayerGallery
@@ -5359,7 +5349,7 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
             }
             proximityGrowls.update(delta, idiaEscortCupid ? guards.filter(guard => guard !== idiaEscortCupid) : guards);
             updatePostNameWalker(delta);
-            if (!idiaPlayer.atHQ && !idiaJoinDialog?.open &&
+            if (!idiaPlayer.atHQ &&
                 !idiaPlayer.loading && !idiaPlayer.presenting) {
                 idiaSequence.update(delta, idiaPlayer.active, idiaPlayer.hasWalked);
             }
@@ -5456,7 +5446,7 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
                        'viewer-approach', 'viewer-pause', 'paparazzi-pose', 'ending-approach', 'ending-idle', 'exiting'].includes(idiaSequence.phase));
             controls.enableRotate = !walkerExitCameraLocked && (!museumCameraLocked || museumOrbitAvailable);
             controls.update();
-            updateIdiaJoinCue();
+            updatePlayIdia();
             if (focusFinished) {
                 cameraFocusTransition = null;
                 if (museumEyeLevelTransition) {
@@ -5614,25 +5604,11 @@ import { walkerFramingScale, setWalkerCameraLimits } from '/episode-one/walker-f
 
         function selectIdiaInScene(owner) {
             const isQuadruped = owner === idiaGallery;
-            if (isQuadruped && !idiaJoinAnswered && !idiaJoinDismissed) {
-                idiaJoinDismissed = true;
-                if (idiaJoinPending || idiaJoinDialog?.open) {
-                    idiaJoinPending = false;
-                    if (idiaJoinDialog?.open) idiaJoinDialog.close();
-                    queueIdiaPaparazzi();
-                }
-            }
             const showIdiaDna = isQuadruped ? !sessionFindsByGallery.get(owner)?.length : !idiaPlayer.atHQ;
             if (showIdiaDna) openIdiaDnaPanel(isQuadruped ? 'Q' : 'B');
             else openIdiaGallery(owner);
             playSpeechBubbleSound();
         }
-
-        idiaJoinDialog?.addEventListener('click', event => {
-            if (!idiaJoinDialog.open || !event.detail || event.target.closest('button')) return;
-            // The modal receives pointer input over the canvas while the question is open.
-            if (cupidAtPointer(event) === idiaGallery) selectIdiaInScene(idiaGallery);
-        });
 
         sceneCanvas.addEventListener('pointerup', (event) => {
             const press = cupidPress;
