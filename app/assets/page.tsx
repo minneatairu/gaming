@@ -1,3 +1,7 @@
+// Render on request so deployments never depend on external dashboard services.
+// Individual successful fetches still use their own revalidation intervals.
+export const revalidate = 0;
+
 const BASE_URL = 'https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api';
 const BASE_CURRENCIES = ['usd', 'eur', 'gbp'] as const;
 const TARGET_CURRENCY = 'ngn' as const;
@@ -76,10 +80,10 @@ function formatDate(date: Date): string {
   return date.toISOString().split('T')[0];
 }
 
-async function fetchRatesForDate(dateTag: string, baseCurrency: BaseCurrency): Promise<CurrencyApiResponse> {
+async function fetchRatesForDate(dateTag: string, baseCurrency: BaseCurrency, signal: AbortSignal): Promise<CurrencyApiResponse> {
   const endpoint = `${BASE_URL}@${dateTag}/v1/currencies/${baseCurrency}.json`;
 
-  const response = await fetch(endpoint, { next: { revalidate: 3600 } });
+  const response = await fetch(endpoint, { signal, next: { revalidate: 3600 } });
 
   if (!response.ok) {
     throw new Error(`Failed to fetch ${baseCurrency.toUpperCase()} rates for ${dateTag}.`);
@@ -104,8 +108,8 @@ function normalizeRates(baseCurrency: BaseCurrency, payload: CurrencyApiResponse
   return value;
 }
 
-async function fetchDashboardData(dateTag: string): Promise<DashboardData> {
-  const results = await Promise.all(BASE_CURRENCIES.map((currency) => fetchRatesForDate(dateTag, currency)));
+async function fetchDashboardData(dateTag: string, signal: AbortSignal): Promise<DashboardData> {
+  const results = await Promise.all(BASE_CURRENCIES.map((currency) => fetchRatesForDate(dateTag, currency, signal)));
 
   const date = results[0].date;
 
@@ -117,15 +121,16 @@ async function fetchDashboardData(dateTag: string): Promise<DashboardData> {
   return { date, rates };
 }
 
-async function fetchRecentHistoricalData(): Promise<DashboardData> {
+async function fetchRecentHistoricalData(signal: AbortSignal): Promise<DashboardData> {
   for (let dayOffset = 1; dayOffset <= DATE_LOOKBACK_DAYS; dayOffset += 1) {
     const date = new Date();
     date.setUTCDate(date.getUTCDate() - dayOffset);
     const dateTag = formatDate(date);
 
     try {
-      return await fetchDashboardData(dateTag);
+      return await fetchDashboardData(dateTag, signal);
     } catch {
+      if (signal.aborted) break;
       // Try earlier dates if this one is unavailable.
     }
   }
@@ -150,6 +155,7 @@ async function getSpotifyAccessToken(): Promise<string> {
       'Content-Type': 'application/x-www-form-urlencoded',
     },
     body: 'grant_type=client_credentials',
+    signal: AbortSignal.timeout(3000),
     next: { revalidate: DAY_SECONDS },
   });
 
@@ -169,6 +175,7 @@ async function fetchArtistTopTracks(accessToken: string, artistId: string): Prom
       headers: {
         Authorization: `Bearer ${accessToken}`,
       },
+      signal: AbortSignal.timeout(3000),
       next: { revalidate: DAY_SECONDS },
     },
   );
@@ -218,6 +225,7 @@ async function fetchWeatherDashboardData(): Promise<WeatherDashboardData | null>
   });
 
   const response = await fetch(`${WEATHER_API_URL}?${params.toString()}`, {
+    signal: AbortSignal.timeout(5000),
     next: { revalidate: 900 },
   });
 
@@ -241,15 +249,16 @@ async function fetchWeatherDashboardData(): Promise<WeatherDashboardData | null>
 }
 
 export default async function ExchangeDashboardPage() {
+  const signal = AbortSignal.timeout(5000);
   const [currentDay, previousDay, spotifyArtists, weatherData] = await Promise.all([
-    fetchDashboardData('latest'),
-    fetchRecentHistoricalData(),
+    fetchDashboardData('latest', signal).catch(() => null),
+    fetchRecentHistoricalData(signal).catch(() => null),
     fetchSpotifyDashboardData().catch(() => [] as SpotifyArtistTopTracks[]),
     fetchWeatherDashboardData().catch(() => null),
   ]);
-  const tomorrow = new Date(`${currentDay.date}T00:00:00Z`);
+  const tomorrow = new Date(`${currentDay?.date}T00:00:00Z`);
   tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
-  const nextDayLabel = formatDate(tomorrow);
+  const nextDayLabel = Number.isFinite(tomorrow.getTime()) ? formatDate(tomorrow) : null;
 
   return (
     <main className="min-h-screen bg-[#eaebde] px-6 py-10 font-google-sans-code font-normal uppercase text-gray-700 [&_*]:font-normal">
@@ -258,12 +267,11 @@ export default async function ExchangeDashboardPage() {
           <header className="space-y-2">
             <div className="flex flex-wrap items-center gap-x-1 gap-y-1">
               <h1 className="text-base tracking-tight">Currency Exchange</h1>
-              <p className="text-base">
-                today ({nextDayLabel})
-              </p>
+              {nextDayLabel && <p className="text-base">today ({nextDayLabel})</p>}
             </div>
           </header>
 
+          {!currentDay ? <p role="status">Exchange rates are temporarily unavailable.</p> :
           <div className="mt-5 overflow-x-auto border border-slate-800/30">
             <table className="w-full min-w-[720px] border-collapse text-base">
               <thead className="bg-[#E6E6FA] text-left">
@@ -278,26 +286,27 @@ export default async function ExchangeDashboardPage() {
               <tbody>
                 {BASE_CURRENCIES.map((baseCurrency) => {
                   const currentRate = currentDay.rates[baseCurrency];
-                  const previousRate = previousDay.rates[baseCurrency];
-                  const change = currentRate - previousRate;
-                  const isPositive = change >= 0;
+                  const previousRate = previousDay?.rates[baseCurrency];
+                  const change = previousRate === undefined ? null : currentRate - previousRate;
+                  const isPositive = change !== null && change >= 0;
 
                   return (
                     <tr key={`${baseCurrency}-${TARGET_CURRENCY}`} className="border-t border-slate-800/30">
                       <td className="px-4 py-3">{displayNames[baseCurrency]}</td>
                       <td className="px-4 py-3">Naira (NGN)</td>
                       <td className="px-4 py-3">{formatRate(currentRate)}</td>
-                      <td className="px-4 py-3">{formatRate(previousRate)}</td>
+                      <td className="px-4 py-3">{previousRate === undefined ? '—' : formatRate(previousRate)}</td>
+                      {change === null ? <td className="px-4 py-3">—</td> :
                       <td className={`px-4 py-3 ${isPositive ? 'text-emerald-400' : 'text-rose-400'}`}>
                         {isPositive ? '+' : ''}
                         {formatRate(change)}
-                      </td>
+                      </td>}
                     </tr>
                   );
                 })}
               </tbody>
             </table>
-          </div>
+          </div>}
         </section>
 
         <section className="border border-slate-800/30 p-6">
