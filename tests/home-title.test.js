@@ -37,7 +37,7 @@ test('home renders Episode One with its stylesheet, static title and Start butto
   assert.equal(home.default, episode.default);
   const html = renderToStaticMarkup(React.createElement(home.default));
   assert.match(html, /episode-entry-scene/);
-  assert.match(html, /<span>B<\/span><span>B<\/span><span>L<\/span>.*Benin Bronze Loot.*START/);
+  assert.match(html, /<span>B<\/span><span>B<\/span><span>L<\/span>.*Benin Bronze Loot.*Play/);
   assert.doesNotMatch(html, /Opponents of repatriation/);
   assert.doesNotMatch(html, /episode-entry-portrait/);
   assert.doesNotMatch(html, /optimized/i);
@@ -76,7 +76,7 @@ test('HOLD keeps gameplay unmounted until reconsidering and funding Venus B', as
     localStorage: { getItem: () => visitor, setItem: (_, value) => { visitor = value; } },
     fetch: async (_, options) => {
       submissions.push(JSON.parse(options.body));
-      return { ok: true, json: async () => ({ hold: 12 }) };
+      return { ok: true, json: async () => ({ hold: 12, fund: 1 }) };
     },
   }).default;
   function render() {
@@ -92,8 +92,10 @@ test('HOLD keeps gameplay unmounted until reconsidering and funding Venus B', as
       if (click) return click;
     }
   }
-  findButton('START')();
-  for (const text of ['1897', '2666', 'But']) {
+  assert.doesNotMatch(renderToStaticMarkup(render()[1]), /role="progressbar"/);
+  findButton('Play')();
+  assert.ok(renderToStaticMarkup(render()[1]).includes('2/6'));
+  for (const text of ['1897', '2666', 'But', 'After all,']) {
     assert.ok(renderToStaticMarkup(render()[1]).includes(text));
     findButton('Continue')();
   }
@@ -107,7 +109,7 @@ test('HOLD keeps gameplay unmounted until reconsidering and funding Venus B', as
   await findButton('FUND')();
   assert.deepEqual(submissions, [{ visitor, choice: 'HOLD' }, { visitor, choice: 'FUND' }]);
   assert.match(renderToStaticMarkup(render()[1]), /YOUR MISSION.*\$13,634/);
-  assert.match(renderToStaticMarkup(render()[1]), /Identify &amp; sell Bronzes. Evade the CUPIDs./);
+  assert.match(renderToStaticMarkup(render()[1]), /SELL.*WORTH OF BRONZES.*<strong>1.*Player supports the BBL/);
   assert.doesNotMatch(renderToStaticMarkup(render()[1]), /<button/);
   const [scene, exiting] = render();
   assert.equal(scene.props.children.props.children, game);
@@ -124,4 +126,18 @@ test('HOLD keeps gameplay unmounted until reconsidering and funding Venus B', as
   assert.equal(activeScene.props.children.props.value, auction);
   assert.equal(activeScene.props['aria-hidden'], undefined);
   assert.equal(panel, false);
+});
+
+test('mission amount advances in thousands and stops at the configured goal', () => {
+  const { amountAt, default: Mission } = auctionImports['./MissionBriefing'];
+  const { goal } = load('app/one/funding.ts', {});
+  assert.equal(amountAt(0), 0);
+  assert.equal(amountAt(60), 1000);
+  assert.equal(amountAt(799), 13000);
+  assert.equal(amountAt(800), goal);
+  assert.equal(amountAt(1600), goal);
+  const html = renderToStaticMarkup(React.createElement(Mission, { playerCount: 42, reduced: true }));
+  assert.match(html, /<strong>42<\/strong>Players support the BBL/);
+  assert.doesNotMatch(html, /mission-flare|<button/);
+  assert.doesNotMatch(renderToStaticMarkup(React.createElement(Mission)), /Players support/);
 });

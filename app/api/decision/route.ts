@@ -29,5 +29,12 @@ export async function POST(request: Request) {
     method: 'POST',
     body: JSON.stringify({ p_visitor: body.visitor, p_choice: body.choice }),
   });
-  return result(data);
+  if (data === null || body.choice !== 'FUND') return result(data);
+  const { data: totals } = await supabaseRequest<{ fund: number }[]>('/intro_supporters?select=fund', {
+    signal: AbortSignal.timeout(3000),
+  });
+  // Never retry a successful decision or substitute a click count if the read fails.
+  return NextResponse.json({ hold: data, fund: totals?.[0]?.fund ?? null }, {
+    headers: { 'Cache-Control': 'no-store' },
+  });
 }

@@ -11,7 +11,7 @@ import { AuctionContext } from './AuctionItem';
 import { generateAuctionList } from '../auctioneer/generateAuctionList';
 import items from '../auctioneer/items.json';
 
-const narrative = ['history', 'future', 'venus'] as const;
+const narrative = ['history', 'future', 'venus', 'terms'] as const;
 // Shared by the gameplay HUD and the intro, which are sibling elements.
 const labelStyle = { '--venus-shadow': characterShadow(Math.PI / 4) } as CSSProperties;
 
@@ -79,6 +79,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
     return () => { disposed = true; clearTimeout(timer); };
   }, [entering]);
   const [auction, setAuction] = useState<typeof items>([]);
+  const [supporters, setSupporters] = useState<number | null>(null);
   const [hold, setHold] = useState<number | null>(null);
   const [pending, setPending] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -131,6 +132,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
         setHold(data.hold);
         advance('hold');
       } else {
+        setSupporters(Number.isSafeInteger(data.fund) && data.fund >= 0 ? data.fund : null);
         setAuction(generateAuctionList(items));
         advance('mission');
       }
@@ -200,7 +202,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
             {screen === 'title' && <>
               <h1 className="prologue-type" aria-label="BBL"><span>B</span><span>B</span><span>L</span></h1>
               <p className="prologue-kicker">Benin Bronze Loot</p>
-              <button onClick={() => advance('history')}>START</button>
+              <button onClick={() => advance('history')}>Play</button>
             </>}
             {(screen === 'history' || screen === 'future') && <>
               <p className="prologue-kicker">{screen === 'history' ? 'THE YEAR IS' : '769 YEARS LATER'}</p>
@@ -216,10 +218,15 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
               <h1 className="prologue-type">But</h1>
               <div className="prologue-copy">
                 <p>Venus wants to resell them to fund a BBL.</p>
-                <p>After all, repatriation has no terms &amp; conditions.</p>
               </div>
             </>}
-            {pageNumber > 0 && <footer>
+            {screen === 'terms' && <>
+              <h1 className="prologue-type">After all,</h1>
+              <div className="prologue-copy">
+                <p>repatriation has no terms &amp; conditions.</p>
+              </div>
+            </>}
+            {pageNumber > 1 && <footer>
               <span className="prologue-progress" role="progressbar" aria-label="Intro screen"
                 aria-valuemin={1} aria-valuenow={pageNumber} aria-valuemax={introPages.length}>
                 {pageNumber}/{introPages.length}
@@ -240,7 +247,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
             </>}
             {screen === 'mission' && (sceneFailed
               ? <p role="alert">The scene couldn’t load. Check your connection and WebGL support, then reload.</p>
-              : <MissionBriefing />)}
+              : <MissionBriefing playerCount={supporters} reduced={reduced} />)}
             {screen === 'hold' && hold !== null && <>
               <h1>The Bronzes remain in the West.</h1>
               <strong aria-live="polite" className="prologue-type" style={{ '--digits': hold.toLocaleString('en-US').length } as CSSProperties}>{hold.toLocaleString('en-US')}</strong>
