@@ -39,8 +39,8 @@ export default function VenusMenu() {
       <form method="dialog"><button aria-label="Close VENUS">×</button></form>
     </header>
     <div role="tablist" aria-label="Venus customization">
-      <button role="tab" id="character-tab" aria-controls="venus-character" aria-selected="true">CHARACTER</button>
-      <button role="tab" id="upgrades-tab" aria-controls="venus-upgrades" aria-selected="false" tabIndex={-1}>UPGRADES</button>
+      <button role="tab" id="character-tab" aria-controls="venus-character" aria-selected="true">Character</button>
+      <button role="tab" id="upgrades-tab" aria-controls="venus-upgrades" aria-selected="false" tabIndex={-1}>Upgrades</button>
     </div>
     <section role="tabpanel" id="venus-character" aria-labelledby="character-tab" className={s.character}>
       <div className={s.row}>

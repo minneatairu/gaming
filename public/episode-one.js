@@ -1212,7 +1212,7 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
             const target = bounds.getCenter(new THREE.Vector3());
             target.y = bounds.min.y + height * 0.72;
             const portraitTarget = model.worldToLocal(target);
-            focusOnGuard({ model, focusTarget: portraitTarget, portraitTarget, focusDistance: Math.max(controls.minDistance, height * 1.5) }, true);
+            focusOnGuard({ model, focusTarget: portraitTarget, portraitTarget, focusDistance: Math.max(controls.minDistance, height * 1.5) / 1.35 }, true);
             sceneRoot.style.removeProperty('--cupid-portrait-image');
             const fund = document.querySelector('.venus-fund').dataset;
             document.getElementById('venus-fund-percent').textContent = fund.percent + '%';

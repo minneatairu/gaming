@@ -455,7 +455,6 @@ body:has(.episode-one) {
 #cupid-id-name {
     margin: 0;
     color: var(--cupid-id-ink);
-    font-size: clamp(2rem, 7.5vw, 3.2rem);
     font-style: italic;
     font-weight: 700;
     line-height: 1;
@@ -711,7 +710,8 @@ body:has(.episode-one) {
     padding-bottom: 30px;
 }
 #cupid-id-card .cupid-id-stats dt,
-#cupid-id-card .cupid-id-stats dd {
+#cupid-id-card .cupid-id-stats dd,
+#players-dialog {
     font-size: clamp(1.375rem, 2.1vw, 1.875rem);
     font-style: normal;
     line-height: 1.35;
@@ -1162,6 +1162,8 @@ button.episode-map-dot:focus-visible {
     z-index: 2;
 }
 .cupid-roster-portrait .cupid-id-stats dt { white-space: normal; }
+#players-dialog,
+#players-heading,
 #cupid-id-card :is(#cupid-id-name, .cupid-id-stats dt, .cupid-id-stats dd) {
     font-style: normal;
     font-weight: 800;
@@ -1170,7 +1172,9 @@ button.episode-map-dot:focus-visible {
     text-stroke: min(1.2px, .055em) #000;
     text-shadow: var(--cupid-id-row-shadow) !important;
 }
+#players-heading,
 #cupid-id-card #cupid-id-name {
+    font-size: clamp(2rem, 7.5vw, 3.2rem);
     text-shadow: var(--cupid-id-title-shadow) !important;
 }
 .cupid-roster-portrait #cupid-id-headshot { display: none; }
