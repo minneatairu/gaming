@@ -5,9 +5,9 @@ const characters = [
   { key: 'Q', title: 'Quad', image: '/idia-q.png' },
 ];
 const upgrades = [
-  { key: 'walker', title: 'Oversized Legs', image: '/idiab3.png', description: 'Walk as the long-legged Walker.' },
-  { key: 'mother', title: 'Mother Cupid', image: '/mothercupid.png', description: 'Chameleon — take the form of Mother Cupid.' },
-  { key: 'odeshi', title: 'Odeshi', description: 'Red Fabric — preview only. Not yet available.' },
+  { key: 'walker', title: 'The Giant', image: '/idiab3.png', description: 'Walk as the long-legged Walker.' },
+  { key: 'mother', title: 'The Chameleon', image: '/mothercupid.png', description: 'Take the form of a CUPID.' },
+  { key: 'odeshi', title: 'The Invisible', description: 'Red Fabric — preview only. Not yet available.' },
 ];
 
 function Portrait({ id, title, image, description }: {
@@ -46,6 +46,7 @@ export default function VenusMenu() {
       <div className={s.row}>
         {characters.map(({key, ...props}) => <Portrait key={key} id={key} {...props} />)}
       </div>
+      <p>Choose your embodiment</p>
     </section>
     <section role="tabpanel" id="venus-upgrades" aria-labelledby="upgrades-tab" className={s.upgrades} hidden>
       <p className={s.count}><span data-unlocks="" /> unlocked</p>

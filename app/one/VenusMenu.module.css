@@ -9,7 +9,7 @@
   max-height: 96dvh;
   padding: clamp(12px, 3dvh, 30px) clamp(16px, 5vw, 55px);
   border: 0;
-  background: linear-gradient(#110e11, #0e0c0f);
+  background: transparent;
   color: var(--cupid-id-text-color, #10b981);
   font-family: 'MuseoModerno', sans-serif;
   overflow-wrap: anywhere;
@@ -43,6 +43,7 @@
   justify-content: safe center;
   padding-block: 1rem;
 }
+.character > p { margin: 3dvh 0 0; text-align: center; }
 .row {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
