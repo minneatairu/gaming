@@ -30,7 +30,7 @@ export default function EpisodeHud() {
           </header>
 
           <div id="cupid-profile">
-            <dl className="character-fields">
+            <dl className="cupid-id-stats">
               <div><dt>Type</dt><dd>NPC</dd></div>
               <div><dt>Allegiance</dt><dd>Venus</dd></div>
               <div><dt>Behavior</dt><dd id="cupid-behavior" /></div>
@@ -40,7 +40,7 @@ export default function EpisodeHud() {
             <p id="cupid-description" />
           </div>
           <div id="idia-id-stats" hidden>
-            <dl className="character-fields">
+            <dl className="cupid-id-stats">
               <div><dt>Role</dt><dd>Playable character</dd></div>
               <div><dt>Desire</dt><dd>A Brazilian butt lift</dd></div>
               <div><dt>Objective</dt><dd>Fund her bodily transformation</dd></div>

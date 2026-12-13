@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { createTitleTextShadow, TITLE_TEXT_COLORS } from '@/lib/title-theme';
 
+import Starfield from '@/components/Starfield';
+import SceneCrescentMoon from '@/components/venus-scene/SceneCrescentMoon';
 import { readPreferences } from '../../public/episode-one/preferences';
 import { AuctionContext } from './AuctionItem';
 import { generateAuctionList } from '../auctioneer/generateAuctionList';
@@ -49,7 +51,7 @@ function GameContext({ onDone }: { onDone: () => void }) {
           </svg>
         </button>
         <button type="button" onClick={advance}
-          aria-label={last ? 'Choose player' : 'Next'} title={last ? 'Choose player' : 'Next'}>
+          aria-label={last ? 'Go to question' : 'Next'} title={last ? 'Go to question' : 'Next'}>
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M4 5v14l11-7zM16 5h4v14h-4z" />
           </svg>
@@ -64,6 +66,68 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
   const [started, setStarted] = useState(false);
   const [entering, setEntering] = useState(false);
   const [auction, setAuction] = useState<typeof items>([]);
+  const [hold, setHold] = useState<number | null>(null);
+  const [pending, setPending] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const submitting = useRef(false);
+  const showingHold = hold !== null;
+
+  useEffect(() => {
+    if (!showingHold) return;
+    const controller = new AbortController();
+    let timer: number;
+    async function refresh() {
+      try {
+        const response = await fetch('/api/decision', { cache: 'no-store', signal: controller.signal });
+        const data = await response.json();
+        if (!controller.signal.aborted && response.ok && Number.isSafeInteger(data.hold)) {
+          setHold(data.hold);
+        }
+      } catch {
+        // Keep the most recent confirmed total during temporary outages.
+      } finally {
+        if (!controller.signal.aborted) timer = window.setTimeout(refresh, 2000);
+      }
+    }
+    timer = window.setTimeout(refresh, 2000);
+    return () => { controller.abort(); window.clearTimeout(timer); };
+  }, [showingHold]);
+
+  async function decide(choice: 'FUND' | 'HOLD') {
+    if (submitting.current || entering) return;
+    submitting.current = true;
+    setPending(true);
+    setFailed(false);
+    try {
+      if (choice === 'FUND' && readPreferences().fullscreen && document.fullscreenEnabled && !document.fullscreenElement) {
+        document.documentElement.requestFullscreen().catch(() => {});
+      }
+      const key = 'bbl-intro-visitor';
+      const visitor = localStorage.getItem(key) || crypto.randomUUID();
+      localStorage.setItem(key, visitor);
+      const response = await fetch('/api/decision', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ visitor, choice }),
+        signal: AbortSignal.timeout(12000),
+      });
+      if (!response.ok) throw new Error('Decision unavailable');
+      const data = await response.json();
+      if (!Number.isSafeInteger(data.hold)) throw new Error('Invalid count');
+      if (choice === 'HOLD') {
+        setHold(data.hold);
+      } else {
+        setAuction(generateAuctionList(items));
+        setEntering(true);
+      }
+    } catch {
+      setFailed(true);
+    } finally {
+      submitting.current = false;
+      setPending(false);
+    }
+  }
+
   const sceneRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const scene = sceneRef.current;
@@ -94,7 +158,9 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
         data-entering={entering || undefined}
         aria-hidden={started ? undefined : true}
       >
-        <AuctionContext.Provider value={auction}>{children}</AuctionContext.Provider>
+        <AuctionContext.Provider value={auction}>{entering ? children : (
+          <div className="episode-one venus-scene"><Starfield /><SceneCrescentMoon /></div>
+        )}</AuctionContext.Provider>
       </div>
       {!started && (
         <section
@@ -112,17 +178,24 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
         >
           {showContext ? (
             <GameContext onDone={() => setShowContext(false)} />
+          ) : showingHold ? (
+            <div key="outcome" className="intro-decision">
+              <h1 id="venus-prompt">The Bronzes remain in the West.</h1>
+              <p className="hold-total" aria-live="polite">
+                <strong>{hold.toLocaleString()}</strong>
+                Visitors have chosen to HOLD.
+              </p>
+              <button type="button" className="venus-play" onClick={() => setHold(null)}>RECONSIDER</button>
+            </div>
           ) : (
-            <>
-              <h1 id="venus-prompt">Will you fund the BBL or keep the Bronzes in the West?</h1>
-              <button className="venus-play" type="button" disabled={entering} onClick={() => {
-                if (readPreferences().fullscreen && document.fullscreenEnabled && !document.fullscreenElement) {
-                  document.documentElement.requestFullscreen().catch(() => {});
-                }
-                setAuction(generateAuctionList(items));
-                setEntering(true);
-              }}>PLAY</button>
-            </>
+            <div key="question" className="intro-decision">
+              <h1 id="venus-prompt">Q.<br />Will U fund her BBL or hold the Bronzes in the West?</h1>
+              <div className="intro-responses" aria-busy={pending}>
+                <button className="venus-play" type="button" disabled={pending || entering} onClick={() => decide('FUND')}>FUND</button>
+                <button className="venus-play" type="button" disabled={pending || entering} onClick={() => decide('HOLD')}>HOLD</button>
+              </div>
+              {failed && <p role="alert">Couldn’t save your choice. Please try again.</p>}
+            </div>
           )}
         </section>
       )}

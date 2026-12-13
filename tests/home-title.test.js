@@ -6,16 +6,18 @@ const ts = require('typescript');
 const React = require('react');
 const { renderToStaticMarkup } = require('react-dom/server');
 
-function load(file, imports) {
+function load(file, imports, globals = {}) {
   const module = { exports: {} };
   const code = ts.transpileModule(fs.readFileSync(file, 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX },
   }).outputText;
-  vm.runInNewContext(code, { module, exports: module.exports, require: name => imports[name] ?? require(name) });
+  vm.runInNewContext(code, { ...globals, module, exports: module.exports, require: name => imports[name] ?? require(name) });
   return module.exports;
 }
 
 const auctionImports = {
+  '@/components/Starfield': { default: () => null },
+  '@/components/venus-scene/SceneCrescentMoon': { default: () => null },
   "../../public/episode-one/preferences": load("public/episode-one/preferences.js", {}),
   './AuctionItem': load('app/one/AuctionItem.tsx', {}),
   '../auctioneer/generateAuctionList': load('app/auctioneer/generateAuctionList.ts', {}),
@@ -48,7 +50,10 @@ test('no downloadable audio clips remain in the public assets or episode runtime
   }
 });
 
-test('Play starts Venus B with one auction list and no selection gate', () => {
+test('HOLD keeps gameplay unmounted until reconsidering and funding Venus B', async () => {
+  const submissions = [];
+  let visitor;
+  const game = React.createElement('main');
   const state = [];
   let cursor;
   const hooks = {
@@ -65,20 +70,36 @@ test('Play starts Venus B with one auction list and no selection gate', () => {
     react: hooks,
     '@/lib/title-theme': load('lib/title-theme.ts', {}),
     '../../public/episode-one/character-shadow': load('public/episode-one/character-shadow.js', {}),
+  }, {
+    AbortSignal, crypto: require('node:crypto'),
+    localStorage: { getItem: () => visitor, setItem: (_, value) => { visitor = value; } },
+    fetch: async (_, options) => {
+      submissions.push(JSON.parse(options.body));
+      return { ok: true, json: async () => ({ hold: 12 }) };
+    },
   }).default;
   function render() {
     cursor = 0;
-    return Entry({ children: null }).props.children;
+    return Entry({ children: game }).props.children;
   }
   const [, context] = render();
   context.props.children.props.onDone();
   const [, intro] = render();
   const question = renderToStaticMarkup(intro);
   assert.doesNotMatch(question, /episode-entry-portrait/);
-  assert.match(question, /Will you fund the BBL or keep the Bronzes in the West\?/);
-  assert.match(question, />PLAY</);
-  intro.props.children.props.children[1].props.onClick();
+  assert.match(question, /Will U fund her BBL or hold the Bronzes in the West\?/);
+  const buttons = panel => panel.props.children.props.children[1].props.children;
+  const [, hold] = buttons(intro);
+  await Promise.all([hold.props.onClick(), hold.props.onClick()]);
+  const [inactive, outcome] = render();
+  assert.notEqual(inactive.props.children.props.children, game);
+  assert.match(renderToStaticMarkup(outcome), /12<\/strong>Visitors have chosen to HOLD/);
+  outcome.props.children.props.children[2].props.onClick();
+  const [fund] = buttons(render()[1]);
+  await fund.props.onClick();
+  assert.deepEqual(submissions, [{ visitor, choice: 'HOLD' }, { visitor, choice: 'FUND' }]);
   const [scene, exiting] = render();
+  assert.equal(scene.props.children.props.children, game);
   const auction = scene.props.children.props.value;
   assert.equal(auction.length, 15);
   assert.equal(new Set(auction.map(item => item.price_id)).size, 15);

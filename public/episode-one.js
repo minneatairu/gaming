@@ -1258,6 +1258,7 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
             if (card) {
                 card.scrollTop = 0;
                 card.toggleAttribute('data-idia', Boolean(idiaIdCamera));
+                document.getElementById('cupid-profile').hidden = Boolean(idiaIdCamera);
                 document.getElementById('idia-id-stats').hidden = !idiaIdCamera;
             }
             sceneRoot.classList.toggle('cupid-roster-portrait', rosterPortrait);
@@ -1436,9 +1437,9 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
                 if (rosterPortrait) {
                     const width = container.clientWidth;
                     const height = container.clientHeight;
-                    // The oval is translated by half its size on both axes.
+                    // The oval's left anchor is its center after the CSS translation.
                     if (width && height && cupidIdPortrait) {
-                        camera.setViewOffset(width, height, width / 2 - cupidIdPortrait.offsetLeft, height / 2 - cupidIdPortrait.offsetTop, width, height);
+                        camera.setViewOffset(width, height, width / 2 - cupidIdPortrait.offsetLeft, 0, width, height);
                     }
                 }
                 renderer.render(scene, camera);
