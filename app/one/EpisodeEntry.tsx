@@ -7,15 +7,20 @@ import { AuctionContext } from './AuctionItem';
 import { generateAuctionList } from '../auctioneer/generateAuctionList';
 import items from '../auctioneer/items.json';
 
+const introColors = getTitleTheme('sky-emerald').colors;
+
 const slides = [
-  { text: 'Opponents of repatriation argue that looted West African art might be resold once returned to the Motherland.', ms: 8000 },
-  { text: 'But, who gets to decide what happens post-repatriation?', ms: 5000 },
-  { text: 'Well..enter Venus.', ms: 3200 },
-  { text: 'Her goal?', ms: 2400 },
-  { text: 'Fund her BBL with looted Benin Bronzes.', ms: 4200 },
-  { text: 'Listen to the auctioneer.', ms: 3200 },
-  { text: 'Identify announced lots.', ms: 3200 },
-  { text: 'Grow her BBL Fund.', ms: 3200 },
+  { title: 'BBL: Benin Bronze Loot', text: 'is a browser-based game that takes up a recurring argument against the repatriation of looted West African art: that its rightful owners might resell it.', ms: 12000 },
+  { text: 'Well...enter Venus.', ms: 3200 },
+  { text: 'Set in a fictional post-repatriation world, the game follows Venus, who intends to finance her Brazilian butt lift (BBL) by selling Benin Bronzes.', ms: 9500 },
+  { text: 'Guided by an AI-voiced auctioneer, players navigate a 3D environment, identify announced lots, and accumulate funds toward Venus’s surgery and recovery.', ms: 9500 },
+  { text: 'The lots are priced using documented historical transactions involving Benin objects, spanning early colonial sales to contemporary auctions.', ms: 8500 },
+  { text: 'Obstructing Venus are her CUPIDs, manifestations of her inner voices.', ms: 5000 },
+  { text: 'Players must dodge, outrun, and outmaneuver them without destroying them.', ms: 5000 },
+  { text: 'Through satire and gameplay, BBL interrogates the politics of ownership and self-determination following repatriation, asking whether the return of looted cultural property also entails the return of the right to decide its fate.', ms: 14000 },
+  { text: '1. Listen to the auctioneer.', ms: 3200 },
+  { text: '2. Identify announced lots.', ms: 3200 },
+  { text: '3. Grow her BBL Fund.', ms: 3200 },
 ];
 
 function GameContext({ onDone }: { onDone: () => void }) {
@@ -31,9 +36,10 @@ function GameContext({ onDone }: { onDone: () => void }) {
     <div className="game-context">
       <div aria-live="polite" aria-atomic="true">
         <p key={index}
-          className={slides[index].text.length > 45 ? 'long-slide' : undefined}
+          className={slides[index].text.length > 100 ? 'long-slide' : undefined}
           style={{ animationDuration: slides[index].ms + 'ms', animationPlayState: paused ? 'paused' : 'running' }}
           onAnimationEnd={advance}>
+          {slides[index].title && <><strong>{slides[index].title}</strong>{' '}</>}
           {slides[index].text}
         </p>
       </div>
@@ -110,8 +116,8 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
       {!started && (
         <section
           className={entering ? 'episode-entry episode-entry-exiting' : 'episode-entry'}
-          style={{ color: titleColor, '--episode-title-shadow': titleShadow,
-            '--short-shadow': createTitleTextShadow(colors.shadow, 10) } as CSSProperties}
+          style={{ color: introColors.primary, '--episode-title-shadow': createTitleTextShadow(introColors.shadow, 40),
+            '--short-shadow': createTitleTextShadow(introColors.shadow, 10) } as CSSProperties}
           role="dialog"
           aria-modal="true"
           aria-label="BBL"

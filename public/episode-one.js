@@ -1,3 +1,4 @@
+import { createEscortPlay } from '/episode-one/escort-play.js';
 import { createFundPickups } from '/episode-one/fund-pickups.js';
 import { moveEscort } from '/episode-one/escort.js';
 import { characterShadow } from '/episode-one/character-shadow.js';
@@ -5,7 +6,7 @@ import { addCupidLighting, applySceneToneMapping, createCheckerboardMaterial, DE
 import { createIdiaShadowFollow } from '/episode-one/idia-shadow-follow.js?v=20261018';
 import { createCupidFinishes, finishCupidMesh, chooseCupidColor, chooseOrangeCupidCount } from '/episode-one/cast.js?v=player-gold';
 import { createPlayerMenu } from '/episode-one/player-menu.js';
-import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js?v=fund-pickups';
+import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js?v=escort-play';
 
         import * as THREE from 'https://unpkg.com/three@0.158.0/build/three.module.js';
         import { GLTFLoader } from 'https://unpkg.com/three@0.158.0/examples/jsm/loaders/GLTFLoader.js';
@@ -1208,7 +1209,7 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
                 }
 
                 if (this.model && this.state !== 'entering' && this.state !== 'waiting') {
-                    this.model.position.y = this.groundY;
+                    this.model.position.y = this.groundY + (this.playHeight ?? 0);
                 }
             }
         }
@@ -1526,11 +1527,13 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
         const IDIA_CUPID_LEAD_GAP = 21;
         let idiaEscortCupid = null;
 
-        function updateIdiaCupidTrail() {
+        function updateIdiaCupidTrail(delta) {
             const leader = idiaPlayer.visibleModel;
             if (!leader) {
                 if (idiaEscortCupid) {
                     idiaEscortCupid.escortVelocity = null;
+                    idiaEscortCupid.playHeight = 0;
+                    idiaEscortCupid.play = null;
                     idiaEscortCupid.escortSpeed = 0;
                     idiaEscortCupid.escortIdle?.stop();
                     idiaEscortCupid.walkAction?.setEffectiveWeight(1).setEffectiveTimeScale(1);
@@ -1576,6 +1579,10 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
                 GROUND_LEVEL,
                 THREE.MathUtils.clamp(THREE.MathUtils.lerp(before.z, after.z, blend), -PLAYER_WALK_LIMIT, PLAYER_WALK_LIMIT),
             );
+            const idle = traveled <= 0.001 && cupidEntranceComplete && !idiaPlayer.presenting &&
+                !idiaPlayer.jumping && idiaMapTips.hidden;
+            idiaEscortCupid.play ??= createEscortPlay();
+            idiaEscortCupid.playHeight = idiaEscortCupid.play(idiaEscortCupid, leader, idle, delta, PLAYER_WALK_LIMIT);
             return leader;
         }
 
@@ -2066,7 +2073,7 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
             controls.enableRotate = !idiaPlayer.entranceCameraActive;
             controls.enableZoom = true;
 
-            const idiaTrailLeader = updateIdiaCupidTrail();
+            const idiaTrailLeader = updateIdiaCupidTrail(delta);
             updateHQPerformance(delta);
             if (!idiaTrailLeader) {
                 updateOrangeGroupFormation(delta);

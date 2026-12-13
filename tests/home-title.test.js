@@ -34,7 +34,8 @@ test('home renders Episode One with its stylesheet, title and two playable portr
   assert.equal(home.default, episode.default);
   const html = renderToStaticMarkup(React.createElement(home.default));
   assert.match(html, /episode-entry-scene/);
-  assert.match(html, /Opponents of repatriation argue that looted West African art/);
+  assert.match(html, /BBL: Benin Bronze Loot/);
+  assert.match(html, /against the repatriation of looted West African art/);
   assert.doesNotMatch(html, /episode-entry-portrait/);
   assert.doesNotMatch(html, /optimized/i);
 });

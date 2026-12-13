@@ -32,3 +32,31 @@ test('escort slides around another Cupid without crossing its clearance', () => 
   }
   assert.ok(position.x > 14.9);
 });
+
+const playSource = require('node:fs').readFileSync('public/episode-one/escort-play.js', 'utf8');
+const createPlay = new Function(playSource.replace('export function', 'return function'))();
+
+for (const interrupt of [false, true]) {
+  test(interrupt ? 'escort lands when Venus moves' : 'escort circles to the front, hops three times and returns', () => {
+    const play = createPlay(() => 0);
+    const leader = { position: { x: 0, z: 0 }, rotation: { y: 0 } };
+    const position = { x: 0, z: -21 };
+    const guard = { model: { position, rotation: { y: 0 } }, radius: 3.4 };
+    let idle = true, height = 0, hops = 0;
+    for (let frame = 0; frame < 22 * 60; frame++) {
+      guard.targetPosition = { x: 0, z: -21 };
+      const prev = height;
+      height = play(guard, leader, idle, 1 / 60, 72);
+      if (height > 0 && prev === 0) {
+        assert.ok(position.z > 15);
+        hops++;
+      }
+      if (!idle) assert.ok(height <= prev);
+      if (interrupt && height > 1) idle = false;
+      move(guard, leader, [], 1 / 60, 72);
+    }
+    assert.equal(hops, interrupt ? 1 : 3);
+    assert.equal(height, 0);
+    assert.ok(position.z < -20);
+  });
+}
