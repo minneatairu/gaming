@@ -8,12 +8,12 @@ export const hints = {
 
 export default function MissionBriefing({ replay = false }: { replay?: boolean }) {
   return <section className="mission">
-    <p className="prologue-kicker">YOUR MISSION</p>
-    <h1>FUND THE BBL.</h1>
-    <strong className="prologue-type">{dollars.format(goal)}</strong>
+    <p className="venus-label prologue-kicker">YOUR MISSION</p>
+    <h1 className="venus-label">FUND THE BBL.</h1>
+    <strong className="venus-label prologue-type">{dollars.format(goal)}</strong>
     {replay ? <>
-      <div>{Object.values(hints).map(line => <p key={line}>{line}</p>)}</div>
+      <div>{Object.values(hints).map(line => <p className="venus-label" key={line}>{line}</p>)}</div>
       <form method="dialog"><button type="submit">BACK TO PAUSE</button></form>
-    </> : <p>Identify &amp; sell Bronzes. Evade the CUPIDs.</p>}
+    </> : <p className="venus-label">Identify &amp; sell Bronzes. Evade the CUPIDs.</p>}
   </section>;
 }

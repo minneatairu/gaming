@@ -26,7 +26,7 @@ export default function EpisodeExperience() {
       </div>
       <p id="idia-player-status" role="status" />
       <p id="cupid-performance-notice" role="status" hidden />
-      <div id="idia-player-entrance-name" className="cupid-name-tag">Venus<sup className="idia-suffix">(B)</sup></div>
+      <div id="idia-player-entrance-name" className="cupid-name-tag venus-label">Venus<sup className="idia-suffix">(B)</sup></div>
       <div id="episode-hud">
         <aside id="episode-stats" aria-label="Episode stats" hidden>
           <dl className="episode-stat-rows">

@@ -32,7 +32,6 @@ export default function GameSettings() {
     <div id="pause-actions">
       <button type="button" id="resume-game">Resume</button>
       <button type="button" id="open-briefing" aria-haspopup="dialog">Mission briefing</button>
-      <button type="button" id="open-settings">Settings</button>
     </div>
     <div id="settings-options" hidden>
       <button type="button" id="settings-back">Back</button>

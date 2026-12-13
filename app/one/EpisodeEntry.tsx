@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { createTitleTextShadow, TITLE_TEXT_COLORS } from '@/lib/title-theme';
 
+import { characterShadow } from '../../public/episode-one/character-shadow';
 import MissionBriefing from './MissionBriefing';
 import Runway from './Runway';
 import { readPreferences } from '../../public/episode-one/preferences';
@@ -11,13 +12,25 @@ import { generateAuctionList } from '../auctioneer/generateAuctionList';
 import items from '../auctioneer/items.json';
 
 const narrative = ['history', 'future', 'venus'] as const;
+// Shared by the gameplay HUD and the intro, which are sibling elements.
+const labelStyle = { '--venus-shadow': characterShadow(Math.PI / 4) } as CSSProperties;
+
 type Screen = 'title' | typeof narrative[number] | 'question' | 'mission' | 'hold';
 
 export default function EpisodeEntry({ children }: { children: ReactNode }) {
   const [screen, setScreen] = useState<Screen>('title');
+  const [nextScreen, setNextScreen] = useState<Screen | null>(null);
   const [reduced, setReduced] = useState(false);
   useEffect(() => setReduced(readPreferences().reduced), []);
   const page = useRef<HTMLDivElement>(null);
+  function advance(next: Screen) {
+    if (nextScreen) return;
+    if (!page.current || reduced || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setScreen(next);
+    } else {
+      setNextScreen(next);
+    }
+  }
   useEffect(() => {
     page.current?.focus({ preventScroll: true });
     page.current?.parentElement?.scrollTo(0, 0);
@@ -94,7 +107,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
   }, [showingHold]);
 
   async function decide(choice: 'FUND' | 'HOLD') {
-    if (submitting.current || entering) return;
+    if (submitting.current || entering || nextScreen) return;
     if (choice === 'FUND' && readPreferences().fullscreen && document.fullscreenEnabled && !document.fullscreenElement) {
       document.documentElement.requestFullscreen().catch(() => {});
     }
@@ -116,10 +129,10 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
       if (!Number.isSafeInteger(data.hold)) throw new Error('Invalid count');
       if (choice === 'HOLD') {
         setHold(data.hold);
-        setScreen('hold');
+        advance('hold');
       } else {
         setAuction(generateAuctionList(items));
-        setScreen('mission');
+        advance('mission');
       }
     } catch {
       setFailed(true);
@@ -150,6 +163,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
       <div
         className="episode-entry-scene"
         style={{
+          ...labelStyle,
           '--episode-title-shadow': titleShadow,
           '--episode-title-color': titleColor,
           '--cupid-id-title-shadow': createTitleTextShadow(colors.shadow, 14),
@@ -166,12 +180,19 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
       </div>
       {!started && (
         <section
+          data-leaving={nextScreen || undefined}
+          style={labelStyle}
           data-mission={entering || undefined}
           className={fading ? 'episode-entry episode-entry-exiting' : 'episode-entry'}
           data-reduced={reduced || undefined}
           aria-label="BBL"
           onAnimationEnd={event => {
-            if (event.target === event.currentTarget && event.animationName === 'episode-entry-exit') setStarted(true);
+            if (event.target !== event.currentTarget) return;
+            if (event.animationName === 'prologue-out' && nextScreen) {
+              setScreen(nextScreen);
+              setNextScreen(null);
+            }
+            if (event.animationName === 'episode-entry-exit') setStarted(true);
           }}
         >
           {(screen === 'title' || step >= 0) && <Runway visible={screen === 'title' || screen === 'venus'} />}
@@ -179,7 +200,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
             {screen === 'title' && <>
               <h1 className="prologue-type" aria-label="BBL"><span>B</span><span>B</span><span>L</span></h1>
               <p className="prologue-kicker">Benin Bronze Loot</p>
-              <button onClick={() => setScreen('history')}>START</button>
+              <button onClick={() => advance('history')}>START</button>
             </>}
             {(screen === 'history' || screen === 'future') && <>
               <p className="prologue-kicker">{screen === 'history' ? 'THE YEAR IS' : '769 YEARS LATER'}</p>
@@ -203,7 +224,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
                 aria-valuemin={1} aria-valuenow={pageNumber} aria-valuemax={introPages.length}>
                 {pageNumber}/{introPages.length}
               </span>
-              {step >= 0 && <button type="button" aria-label="Continue" onClick={() => setScreen(narrative[step + 1] ?? 'question')}>
+              {step >= 0 && <button type="button" aria-label="Continue" onClick={() => advance(narrative[step + 1] ?? 'question')}>
                 <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
                   <path d="M5 4v16l12-8zM18 4h2v16h-2z" />
                 </svg>
@@ -224,7 +245,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
               <h1>The Bronzes remain in the West.</h1>
               <strong aria-live="polite" className="prologue-type" style={{ '--digits': hold.toLocaleString('en-US').length } as CSSProperties}>{hold.toLocaleString('en-US')}</strong>
               <p>Visitors have chosen to HOLD.</p>
-              <button onClick={() => setScreen('question')}>RECONSIDER</button>
+              <button onClick={() => advance('question')}>RECONSIDER</button>
             </>}
           </div>
         </section>
