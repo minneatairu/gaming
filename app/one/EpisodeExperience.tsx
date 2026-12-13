@@ -54,8 +54,8 @@ export default function EpisodeExperience() {
           </div>
         </aside>
         <VenusFund />
-        <AuctionItem />
         <small className="game-disclaimer">BBL is a satirical commentary on anti-repatriation discourse.</small>
+        <AuctionItem />
       </div>
    
       <Script src="/episode-one.js?v=venus-goals" type="module" strategy="afterInteractive" />
