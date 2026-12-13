@@ -3,41 +3,73 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 
-test('travel unlocks each player once and the original player remains available', async () => {
-  const buttons = ['walker', 'mother', 'original'].map(player => ({
-    dataset: { player }, querySelector: () => ({}), toggleAttribute() {},
-  }));
-  const trigger = { classList: { add() {}, remove() {} }, addEventListener(_, fn) { this.open = fn; } };
+function setup(storage = new Map()) {
+  const buttons = {};
+  for (const player of ['walker', 'mother', 'odeshi', 'B', 'Q']) {
+    buttons[player] = {
+      dataset: { player }, querySelector: () => ({}), toggleAttribute() {},
+      setAttribute(key, value) { this[key] = value; },
+    };
+  }
+  const trigger = { classList: new Set(), addEventListener(_, fn) { this.open = fn; } };
+  trigger.classList.remove = trigger.classList.delete;
+  const counter = {};
   const dialog = {
-    querySelector: () => ({}), querySelectorAll: () => buttons,
-    addEventListener(_, fn) { this.click = fn; }, showModal() { this.open = true; }, close() { this.open = false; },
+    querySelector: () => ({}), querySelectorAll: selector => selector === '[data-player]' ? Object.values(buttons) : [counter],
+    addEventListener(name, fn) { this[name] = fn; }, showModal() { this.open = true; },
   };
-  const storage = new Map();
   const create = vm.runInNewContext(fs.readFileSync('public/episode-one/player-menu.js', 'utf8')
     .replace('export ', '') + '\ncreatePlayerMenu', {
-    document: { getElementById: id => id === 'players-btn' ? trigger : dialog },
+    AbortController,
+    document: { getElementById: id => id === 'players-btn' ? trigger : dialog, querySelector: () => null },
     localStorage: { getItem: key => storage.get(key), setItem: (key, value) => storage.set(key, value) },
   });
   const played = [];
-  const init = () => create({ active: true, switchPlayer: key => played.push(key) }, () => 'Idia(Q)', () => {});
-  const travel = init();
-  const choose = index => dialog.click({ target: { closest: () => buttons[index] } });
+  const player = { active: true, entranceCameraActive: false, switchPlayer: key => played.push(key) };
+  const travel = create(player, () => {}, () => {}, () => {});
+  const choose = key => dialog.click({ target: { closest: () => buttons[key] } });
+  return { travel, trigger, dialog, buttons, counter, choose, played, player };
+}
+
+test('VENUS retains travel unlocks when switching embodiments and reopening', async () => {
+  const storage = new Map();
+  const { travel, trigger, buttons, choose, played, counter } = setup(storage);
   travel(99.5);
   trigger.open();
-  await choose(0);
+  assert.equal(counter.textContent, '0 / 3');
+  await choose('walker');
   assert.deepEqual(played, []);
   travel(0.5);
+  assert.ok(trigger.classList.has('has-unlock'));
   trigger.open();
-  assert.equal(buttons[1].disabled, true);
-  await choose(0);
+  assert.ok(!trigger.classList.has('has-unlock'));
+  assert.equal(buttons.mother.disabled, true);
+  await choose('walker');
+  await choose('Q');
+  assert.equal(buttons.Q['aria-pressed'], 'true');
   travel(200);
   trigger.open();
-  await choose(1);
+  assert.equal(counter.textContent, '2 / 3');
+  await choose('mother');
+  await choose('B');
+  await choose('odeshi');
+  assert.deepEqual(played, ['walker', 'Q', 'mother', 'B']);
+  const reload = setup(storage);
+  reload.trigger.open();
+  assert.equal(reload.buttons.mother.disabled, false);
+  assert.equal(reload.buttons.odeshi.disabled, true);
+  assert.equal(reload.buttons.B['aria-pressed'], 'true');
+});
+
+test('closing VENUS cancels pending changes', async () => {
+  const { trigger, dialog, buttons, choose, player } = setup();
+  let pending;
+  player.switchPlayer = (_, signal) => { pending = signal; };
   trigger.open();
-  assert.equal(buttons[2].hidden, false);
-  await choose(2);
-  assert.deepEqual(played, ['walker', 'mother', 'original']);
-  init();
+  const result = choose('Q');
+  dialog.close();
+  await result;
+  assert.equal(pending.aborted, true);
   trigger.open();
-  assert.equal(buttons[1].disabled, false);
+  assert.equal(buttons.B['aria-pressed'], 'true');
 });

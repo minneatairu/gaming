@@ -923,19 +923,6 @@ body[data-episode-screenshot="true"] :is(
 .episode-entry-exiting {
     animation: episode-entry-exit 380ms ease-out both;
 }
-@media (prefers-reduced-motion: no-preference) {
-    .episode-entry-exiting {
-        --selection-flip: 650ms;
-        animation-delay: var(--selection-flip);
-    }
-    .episode-entry-exiting .idia-choices button .episode-entry-portrait[data-selected] {
-        animation: portrait-selected var(--selection-flip) ease-in-out both;
-    }
-    @keyframes portrait-selected {
-        from { transform: perspective(1000px) rotateY(0deg); }
-        to { transform: perspective(1000px) rotateY(360deg); }
-    }
-}
 @keyframes episode-entry-exit {
     to { opacity: 0; }
 }
@@ -1226,37 +1213,21 @@ button.episode-map-dot:focus-visible {
 }
 
 #players-btn svg { width: 100%; }
-#players-btn.has-unlock svg { fill: currentColor; }
-#players-dialog {
-    margin: auto;
-    width: min(380px, 92vw);
-    max-height: 90dvh;
-    overflow: auto;
-    padding: 24px 18px;
-    border: 1px solid currentColor;
-    color: #f4e6d0;
-    background: #201610;
-    text-align: center;
-    font: 14px/1.4 var(--font-google-sans-code, monospace);
-}
-#players-dialog::backdrop { background: transparent; }
-#players-dialog form { position: absolute; right: 12px; top: 6px; font-size: 26px; }
-#players-dialog button { color: inherit; background: transparent; cursor: pointer; padding: 4px; }
-#players-dialog h2 { font-size: 18px; text-transform: uppercase; letter-spacing: .1em; }
-.player-options { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 18px 0; }
-.player-options :is(img, svg) {
-    display: block;
-    width: min(30vw, 116px);
-    aspect-ratio: 4/5;
-    object-fit: cover;
-    margin: 0 auto 12px;
+#players-btn { position: relative; }
+#players-btn.has-unlock::after {
+    content: "";
+    position: absolute;
+    right: 0;
+    top: 0;
+    width: 10px;
+    height: 10px;
     border-radius: 50%;
-    border: 2px solid currentColor;
+    background: #10b981;
+    border: 1px solid #f4e6d0;
 }
-#players-dialog button:disabled { cursor: default; }
-.player-options [data-locked] :is(img, svg) { opacity: .35; }
-.player-options small { display: block; margin-top: 4px; }
-#players-dialog [data-player="original"] { margin-top: 12px; text-decoration: underline; }
+.episode-one:has(#players-dialog[open]) :is(#venus-goals, #idia-map-tips) p {
+    animation-play-state: paused;
+}
 
 #episode-stats[hidden] ~ :is(.venus-fund, .game-disclaimer, .auction-item) { display: none; }
 
@@ -1651,3 +1622,19 @@ button.episode-map-dot:focus-visible {
     color: #b7ac98;
     font-variant-numeric: tabular-nums;
 }
+
+.episode-entry #venus-prompt {
+    max-width: 18em;
+    font-size: min(8vw, 10dvh, 5rem);
+}
+.venus-play {
+    border: 2px solid #f4e6d0;
+    border-radius: 999px;
+    padding: .65em 3em;
+    background: #110c10bb;
+    color: #f4e6d0;
+    font: 700 1.15rem 'MuseoModerno', sans-serif;
+    letter-spacing: .12em;
+    cursor: pointer;
+}
+.venus-play:hover { background: #10b981; color: #100d10; }

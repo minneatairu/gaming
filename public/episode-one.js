@@ -8,8 +8,8 @@ import { characterShadow } from '/episode-one/character-shadow.js';
 import { addCupidLighting, applySceneToneMapping, createCheckerboardMaterial, DESKTOP_GROUND_LEVEL } from '/episode-one/scene-look.js?v=cream-tiles';
 import { createIdiaShadowFollow } from '/episode-one/idia-shadow-follow.js?v=20261018';
 import { createCupidFinishes, finishCupidMesh, chooseCupidColor, chooseOrangeCupidCount } from '/episode-one/cast.js?v=player-gold';
-import { createPlayerMenu } from '/episode-one/player-menu.js';
-import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js?v=settings';
+import { createPlayerMenu } from '/episode-one/player-menu.js?v=venus';
+import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js?v=venus';
 
         import * as THREE from 'https://unpkg.com/three@0.158.0/build/three.module.js';
         import { GLTFLoader } from 'https://unpkg.com/three@0.158.0/examples/jsm/loaders/GLTFLoader.js';
@@ -764,7 +764,7 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
         function syncScenePause() {
             const viewingCupidId = activeCupidCardGuardId !== null || idiaIdCamera !== null;
             pausePlayBtn.disabled = viewingCupidId;
-            const shouldPause = manuallyPaused || viewingCupidId;
+            const shouldPause = manuallyPaused || viewingCupidId || document.getElementById('players-dialog').open;
             if (isPaused === shouldPause) return;
             isPaused = shouldPause;
             controls.autoRotate = false;
@@ -1458,11 +1458,51 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
             status: document.getElementById('idia-player-status'),
         });
 
-        const recordTravel = createPlayerMenu(idiaPlayer, originalName, name => {
+        // Capture the equipped mesh only when the menu opens or the player changes.
+        function drawVenusPortrait() {
+            const model = idiaPlayer.visibleModel;
+            if (!model) return;
+            const canvas = document.getElementById('venus-render');
+            const ctx = canvas.getContext('2d');
+            const source = renderer.domElement;
+            const size = Math.min(source.width, source.height);
+            if (!ctx || !size) return;
+            const bounds = new THREE.Box3().setFromObject(model, true);
+            const center = bounds.getCenter(new THREE.Vector3());
+            const extent = bounds.getSize(new THREE.Vector3());
+            const radius = Math.max(extent.y, Math.hypot(extent.x, extent.z)) * 0.56;
+            const x = radius * source.width / size;
+            const y = radius * source.height / size;
+            const portrait = new THREE.OrthographicCamera(-x, x, y, -y, 0.1, 150);
+            portrait.position.copy(model.getWorldDirection(new THREE.Vector3())).multiplyScalar(24).add(center);
+            portrait.lookAt(center);
+            portrait.layers.set(10);
+            const isolated = [];
+            function include(node) {
+                if (!node.layers.isEnabled(10)) {
+                    isolated.push(node);
+                    node.layers.enable(10);
+                }
+            }
+            model.traverse(include);
+            scene.traverse(node => { if (node.isLight) include(node); });
+            try {
+                renderer.render(scene, portrait);
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                ctx.drawImage(source, (source.width - size) / 2, (source.height - size) / 2,
+                    size, size, 0, 0, canvas.width, canvas.height);
+            } finally {
+                isolated.forEach(node => node.layers.disable(10));
+                renderEpisodeFrame();
+            }
+        }
+
+        const recordTravel = createPlayerMenu(idiaPlayer, (variant, name) => {
+            selectedIdia = variant;
             alternatePlayer = name;
             setIdiaLabel(document.getElementById('idia-player-entrance-name'), idiaName());
-            setIdiaLabel(idiaRosterItem.querySelector('.roster-name'), idiaName());
-        });
+            if (idiaRosterItem) setIdiaLabel(idiaRosterItem.querySelector('.roster-name'), idiaName());
+        }, syncScenePause, drawVenusPortrait);
 
         async function startSelectedIdia() {
             const choice = sceneEntry.dataset.idia;

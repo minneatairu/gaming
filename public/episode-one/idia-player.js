@@ -202,16 +202,23 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
     };
   }
 
-  async function switchPlayer(key) {
+  async function switchPlayer(key, signal) {
     if (!root.visible || entranceCamera) throw new Error('Player is not ready');
     let next = players.get(key);
     if (!next) {
       const files = {
+        B: [MODEL_URL],
+        Q: [Q_MODEL_URL],
         walker: ['walker.glb', 'walkerwithcowrieanklet.glb'],
         mother: ['mothershipwithrest.glb', 'mothership.glb'],
       }[key];
       const load = file => loader.loadAsync(new URL(file, MODEL_URL).href);
-      const asset = await load(files[0]).catch(() => load(files[1]));
+      if (!files) throw new Error('Unknown embodiment');
+      const asset = await load(files[0]).catch(error => {
+        if (!files[1]) throw error;
+        return load(files[1]);
+      });
+      if (signal?.aborted) return;
       next = prepare(asset.scene, asset.animations, key);
       players.set(key, next);
     }
@@ -234,7 +241,7 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
         if (total > 0) loadPercent = Math.min(100, Math.floor(100 * loaded / total));
       }).then(({ scene: model, animations }) => {
         const initial = prepare(model, animations, variant);
-        players.set('original', initial);
+        players.set(variant, initial);
         root.add(initial.visual);
         return initial;
       }).catch(error => {
@@ -342,7 +349,7 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
     }
     if (event.code === 'Space') {
       if (event.defaultPrevented || event.target?.closest?.('button, summary, a[href], [role="button"]')) return;
-      if (character !== players.get('original')) return;
+      if (!['B', 'Q'].includes(character.variant)) return;
       event.preventDefault();
       if (!event.repeat && jumpTime === null) jumpTime = 0;
       return;
@@ -385,7 +392,7 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
     nextPosition.z = THREE.MathUtils.clamp(nextPosition.z, -PLAYER_WALK_LIMIT, PLAYER_WALK_LIMIT);
     movement.subVectors(nextPosition, root.position);
     const distanceTraveled = movement.length();
-    if (distanceTraveled > 0 && jumpTime === null && character === players.get('original')) {
+    if (distanceTraveled > 0 && jumpTime === null && ['B', 'Q'].includes(character.variant)) {
       untilHeelStrike -= distanceTraveled;
       if (untilHeelStrike <= 0) {
         strikeHeel();

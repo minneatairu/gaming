@@ -1,0 +1,105 @@
+.menu {
+  --line: 1px solid #f4e6d035;
+  --venus-leopard-print: url('/leopard-fur.png');
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  padding: 0 clamp(18px, 3vw, 40px) 28px;
+  box-sizing: border-box;
+  width: min(940px, 94vw);
+  max-height: 90dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+  pointer-events: auto;
+  text-align: left;
+  white-space: normal;
+  color: #f4e6d0;
+  background: rgb(17 14 17 / 93%);
+  backdrop-filter: blur(24px);
+  border: var(--line);
+  border-radius: 22px;
+  font: 14px/1.4 'MuseoModerno', sans-serif;
+  scrollbar-color: #f4e6d059 transparent;
+}
+.menu::backdrop { background: #0804084d; }
+.menu header, .menu h3, .balance {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+.menu header {
+  position: sticky;
+  top: 0;
+  background: #131013;
+  padding: 14px 0;
+  border-bottom: var(--line);
+  z-index: 2;
+}
+.menu h2 { margin: 0; font-size: 28px; letter-spacing: .1em; font-weight: 700; }
+.menu h3 { margin: 0 0 14px; font-size: 19px; font-weight: 500; }
+.menu button { background: none; color: inherit; font: inherit; cursor: pointer; }
+.menu button:disabled { cursor: default; }
+.menu button:focus-visible { outline: 2px solid #f4e6d0; outline-offset: 3px; }
+.menu form button { width: 40px; height: 40px; border-radius: 50%; border: var(--line); font: 26px/1 sans-serif; }
+.layout { display: grid; grid-template-columns: 2fr 3fr; gap: clamp(20px, 4vw, 48px); margin: 24px 0; }
+.overview { align-self: center; }
+.overview canvas {
+  width: 100%;
+  display: block;
+  background: radial-gradient(ellipse, #10b98128, transparent 70%);
+}
+.overview h3 { font-size: 24px; margin: 10px 0 4px; }
+.tier { color: #f4e6d0bc; }
+.balance { margin: 20px 0 4px; }
+.balance strong { margin-right: auto; }
+.menu progress { width: 100%; height: 9px; accent-color: #10b981; }
+.menu :global(.idia-choices) { gap: 12px; }
+.menu :global(.idia-choices) button {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px;
+  text-align: left;
+  border-radius: 14px;
+  border: var(--line);
+}
+.menu :global(.episode-entry-portrait) { display: block; width: clamp(50px, 6vw, 78px); }
+.menu small { display: block; font-size: 12px; color: #f4e6d0b8; }
+.menu [role=status] { margin: 12px 0; min-height: 1em; }
+.upgrade {
+  display: grid;
+  width: 100%;
+  grid-template-columns: 54px 1fr auto;
+  text-align: left;
+  align-items: center;
+  gap: 12px;
+  border: none;
+  border-top: var(--line);
+  padding: 14px 0;
+}
+.upgrade > :first-child { width: 54px; height: 60px; object-fit: cover; border-radius: 9px; background: #f4e6d00d; }
+.upgrade > .fabric:first-child { background: repeating-linear-gradient(115deg, #630720, #f33a44 12px, #8e102b 23px); }
+.upgrade strong, .upgrade span span { display: block; }
+.upgrade span span { font-size: 13px; margin: 3px 0; }
+.upgrade[data-locked] { opacity: .64; }
+.upgrade:not([data-locked]) .lock { display: none; }
+.lock { margin: 0 auto 4px; display: block; }
+.menu button[aria-pressed=true], .menu button:enabled:hover { background: #10b98112; border-color: #10b981; }
+.menu [aria-pressed=true] small, .menu [data-unlocks] { color: #42dfa9; }
+.stats { border-top: var(--line); padding-top: 20px; }
+.stats dl { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin: 0; }
+.stats dl div { display: flex; flex-direction: column-reverse; justify-content: flex-end; }
+.stats dt { font-size: 12px; color: #f4e6d0bd; }
+.stats dd { font-size: 22px; margin: 0; }
+@media (max-width: 750px) {
+  .layout { grid-template-columns: 1fr; }
+  .overview canvas { width: 32%; float: left; margin-right: 12px; }
+  .overview h3 { font-size: 18px; margin-top: 0; }
+  .balance { margin-top: 10px; font-size: 12px; }
+  .stats dl { grid-template-columns: 1fr 1fr; }
+  .menu :global(.idia-choices) button { flex-direction: column; text-align: center; padding: 8px; }
+  .upgrade { grid-template-columns: 38px 1fr auto; gap: 8px; }
+  .upgrade > :first-child { width: 38px; height: 48px; }
+}

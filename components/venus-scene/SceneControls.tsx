@@ -6,9 +6,10 @@ export default function SceneControls() {
     <>
       <div id="controls-container" aria-label="Scene controls">
       <div className="scene-control-icons">
-        <button id="players-btn" type="button" aria-label="More players" title="More players" aria-haspopup="dialog" aria-controls="players-dialog">
+        <button id="players-btn" type="button" aria-label="VENUS" title="VENUS" aria-haspopup="dialog" aria-controls="players-dialog">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" aria-hidden="true">
-            <path d="m12 2 3.1 6.4 7 1-5.05 4.95L18.25 21 12 17.7 5.75 21l1.2-6.65L1.9 9.4l7-1Z"/>
+            <circle cx="12" cy="7" r="4" />
+            <path d="M3 22v-2a9 7 0 0 1 18 0v2Z" />
           </svg>
         </button>
         {/* <button id="roster-toggle-btn" type="button" aria-label="Show CUPID roster" title="CUPID roster" aria-controls="roster-list" aria-expanded="false">
@@ -40,25 +41,6 @@ export default function SceneControls() {
       </div>
       </div>
       <GameSettings />
-      <dialog id="players-dialog" aria-labelledby="players-heading">
-        <form method="dialog"><button aria-label="Close players">×</button></form>
-        <h2 id="players-heading">More players</h2>
-        <div className="player-options">
-          <button type="button" data-player="walker" disabled>
-            <svg viewBox="0 0 80 100" fill="currentColor" aria-hidden="true">
-              <circle cx="46" cy="20" r="8"/>
-              <path d="M42 35 35 56 48 68 52 87M35 56 27 74 14 82M20 52 27 39 42 35 52 48 66 52" fill="none" stroke="currentColor" strokeWidth="8" strokeLinecap="round" strokeLinejoin="round"/>
-            </svg>
-            Walker<small />
-          </button>
-          <button type="button" data-player="mother" disabled>
-            <img src="/mothercupid.png" alt="" />
-            Mother Cupid<small />
-          </button>
-        </div>
-        <p role="status" />
-        <button type="button" data-player="original" hidden />
-      </dialog>
       <p id="scene-status-notice" role="status" />
     </>
   );

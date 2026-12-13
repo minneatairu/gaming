@@ -1,70 +1,86 @@
 const milestones = { walker: 100, mother: 300 };
-const names = { walker: 'Walker', mother: 'Mother Cupid' };
+const names = { B: 'Venus (B)', Q: 'Venus (Q)', walker: 'Oversized Legs', mother: 'Mother Cupid' };
 const storageKey = 'bbl.walked.v1';
 
-export function createPlayerMenu(player, originalName, onChange) {
+export function createPlayerMenu(player, onChange, syncPause, drawPortrait) {
   const trigger = document.getElementById('players-btn');
   const dialog = document.getElementById('players-dialog');
   const status = dialog.querySelector('[role="status"]');
   let distance = 0;
-  let current = 'original';
-  let loading = false;
+  let embodiment = 'B';
+  let current = embodiment;
+  let pending;
   try {
     distance = Math.max(0, Math.min(milestones.mother, Number(localStorage.getItem(storageKey)) || 0));
   } catch { /* Private browsing can restrict storage. */ }
 
   function render() {
-    const ready = player.active && !player.entranceCameraActive;
+    const unlocked = Object.values(milestones).filter(limit => distance >= limit).length;
+    for (const count of dialog.querySelectorAll('[data-unlocks]')) count.textContent = unlocked + ' / 3';
+    dialog.querySelector('#venus-equipped').textContent = names[current];
     for (const button of dialog.querySelectorAll('[data-player]')) {
       const key = button.dataset.player;
-      const locked = distance < milestones[key];
-      button.disabled = loading || !ready || locked || current === key;
-      if (key === 'original') {
-        button.hidden = current === key;
-        button.textContent = 'Return to ' + originalName();
-        continue;
+      const base = key === 'B' || key === 'Q';
+      const limit = milestones[key];
+      const locked = !base && (!limit || distance < limit);
+      button.disabled = Boolean(pending) || locked || current === key || !player.active || player.entranceCameraActive;
+      button.setAttribute('aria-pressed', String(base ? embodiment === key : current === key));
+      if (base) {
+        button.querySelector('small').textContent = current === key ? 'Selected' :
+          embodiment === key ? 'Return to base' : 'Select';
+      } else {
+        button.toggleAttribute('data-locked', locked);
+        button.querySelector('[data-requirement]').textContent = limit
+          ? 'Walk ' + limit + ' units' + (locked ? ' · ' + Math.floor(distance) + ' traveled' : '')
+          : 'Requirement to be confirmed';
+        button.querySelector('[data-status]').textContent = locked ? 'Locked' : current === key ? 'Equipped' : 'Unlocked';
       }
-      button.toggleAttribute('data-locked', locked);
-      button.querySelector('small').textContent = locked
-        ? 'Locked · ' + Math.floor(distance) + '/' + milestones[key]
-        : current === key ? 'Playing' : 'Play';
     }
-    if (!loading) status.textContent = !ready ? 'Finish the entrance to switch players.'
-      : distance < milestones.mother ? 'Walk to unlock players · ' + Math.floor(distance) + ' units traveled' : '';
   }
 
   trigger.addEventListener('click', () => {
     trigger.classList.remove('has-unlock');
+    status.textContent = '';
     render();
     dialog.showModal();
-    function waitForEntrance() {
-      if (!dialog.open) return;
-      if (player.active && !player.entranceCameraActive) render();
-      else requestAnimationFrame(waitForEntrance);
-    }
-    if (!player.active || player.entranceCameraActive) requestAnimationFrame(waitForEntrance);
+    syncPause();
+    drawPortrait();
+  });
+  dialog.addEventListener('close', () => {
+    pending?.abort();
+    pending = null;
+    syncPause();
+    document.querySelector('.episode-entry-scene')?.focus({ preventScroll: true });
   });
   dialog.addEventListener('click', async event => {
     const button = event.target.closest('[data-player]');
-    if (!button || button.disabled || loading) return;
+    if (!button || button.disabled || pending) return;
     const key = button.dataset.player;
-    loading = true;
+    const request = new AbortController();
+    pending = request;
     render();
-    status.textContent = 'Loading ' + (names[key] || originalName()) + '…';
+    status.textContent = 'Loading ' + names[key] + '…';
     try {
-      await player.switchPlayer(key);
-      current = key;
-      onChange(names[key]);
-      dialog.close();
+      await player.switchPlayer(key, request.signal);
     } catch (error) {
-      console.warn('Player switch failed', error);
-      status.textContent = 'Could not load this player. Try again.';
+      if (!request.signal.aborted) {
+        console.warn('Player switch failed', error);
+        status.textContent = 'Could not load this player. Try again.';
+      }
+      return;
     } finally {
-      loading = false;
-      const message = status.textContent;
-      render();
-      if (dialog.open && current !== key) status.textContent = message;
+      if (pending === request) {
+        pending = null;
+        render();
+      }
     }
+    if (request.signal.aborted) return;
+    current = key;
+    if (key === 'B' || key === 'Q') embodiment = key;
+    onChange(embodiment, current === embodiment ? null : names[current]);
+    status.textContent = '';
+    render();
+    drawPortrait();
   });
 
   return traveled => {

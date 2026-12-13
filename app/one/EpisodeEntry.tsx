@@ -62,9 +62,8 @@ function GameContext({ onDone }: { onDone: () => void }) {
 export default function EpisodeEntry({ children }: { children: ReactNode }) {
   const [showContext, setShowContext] = useState(true);
   const [started, setStarted] = useState(false);
-  const [choice, setChoice] = useState<'B' | 'Q' | null>(null);
+  const [entering, setEntering] = useState(false);
   const [auction, setAuction] = useState<typeof items>([]);
-  const entering = choice !== null;
   const sceneRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const scene = sceneRef.current;
@@ -91,7 +90,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
         } as CSSProperties}
         ref={sceneRef}
         tabIndex={-1}
-        data-idia={choice ?? undefined}
+        data-idia={entering ? 'B' : undefined}
         data-entering={entering || undefined}
         aria-hidden={started ? undefined : true}
       >
@@ -115,26 +114,14 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
             <GameContext onDone={() => setShowContext(false)} />
           ) : (
             <>
-              <h1 id="venus-prompt">Choose Ur Venus</h1>
-              <div className="idia-choices" role="group" aria-labelledby="venus-prompt">
-                {(['B', 'Q'] as const).map(id => (
-                  <button key={id} type="button" disabled={entering} aria-label={`Play as Venus (${id})`}
-                    onClick={() => {
-                      if (readPreferences().fullscreen && document.fullscreenEnabled && !document.fullscreenElement) {
-                        document.documentElement.requestFullscreen().catch(() => {});
-                      }
-                      setAuction(generateAuctionList(items));
-                      setChoice(id);
-                    }}>
-                    <span className="episode-entry-portrait" data-selected={choice === id || undefined}>
-                      <img src={id === 'B' ? '/idiab.png' : '/idia-q.png'} alt="" />
-                    </span>
-                    <span className="intro-character-name">
-                      Venus<sup className="idia-suffix">({id})</sup>
-                    </span>
-                  </button>
-                ))}
-              </div>
+              <h1 id="venus-prompt">Will you fund the BBL or keep the Bronzes in the West?</h1>
+              <button className="venus-play" type="button" disabled={entering} onClick={() => {
+                if (readPreferences().fullscreen && document.fullscreenEnabled && !document.fullscreenElement) {
+                  document.documentElement.requestFullscreen().catch(() => {});
+                }
+                setAuction(generateAuctionList(items));
+                setEntering(true);
+              }}>PLAY</button>
             </>
           )}
         </section>

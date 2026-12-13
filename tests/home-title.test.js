@@ -22,7 +22,7 @@ const auctionImports = {
   '../auctioneer/items.json': { default: require('../app/auctioneer/items.json') },
 };
 
-test('home renders Episode One with its stylesheet, title and two playable portraits', () => {
+test('home renders Episode One with its stylesheet, title and context slides', () => {
   const entry = load('app/one/EpisodeEntry.tsx', {
     ...auctionImports,
     '@/lib/title-theme': load('lib/title-theme.ts', {}),
@@ -48,7 +48,7 @@ test('no downloadable audio clips remain in the public assets or episode runtime
   }
 });
 
-for (const [index, variant] of ['B', 'Q'].entries()) test(`Choosing Venus(${variant}) generates one auction list and starts the scene`, () => {
+test('Play starts Venus B with one auction list and no selection gate', () => {
   const state = [];
   let cursor;
   const hooks = {
@@ -73,21 +73,18 @@ for (const [index, variant] of ['B', 'Q'].entries()) test(`Choosing Venus(${vari
   const [, context] = render();
   context.props.children.props.onDone();
   const [, intro] = render();
-  const portraits = renderToStaticMarkup(intro);
-  assert.equal(portraits.match(/class="episode-entry-portrait"/g).length, 2);
-  assert.equal(portraits.replace(/<[^>]+>/g, '').trim(), 'Choose Ur VenusVenus(B)Venus(Q)');
-  intro.props.children.props.children[1].props.children[index].props.onClick();
+  const question = renderToStaticMarkup(intro);
+  assert.doesNotMatch(question, /episode-entry-portrait/);
+  assert.match(question, /Will you fund the BBL or keep the Bronzes in the West\?/);
+  assert.match(question, />PLAY</);
+  intro.props.children.props.children[1].props.onClick();
   const [scene, exiting] = render();
-  const choices = exiting.props.children.props.children[1].props.children;
-  choices.forEach((button, i) => {
-    assert.equal(Boolean(button.props.children[0].props['data-selected']), i === index);
-  });
   const auction = scene.props.children.props.value;
   assert.equal(auction.length, 15);
   assert.equal(new Set(auction.map(item => item.price_id)).size, 15);
   assert.ok(auction.every((item, i) => item.price_category !== auction[i - 1]?.price_category));
   assert.equal(scene.props['data-entering'], true);
-  assert.equal(scene.props['data-idia'], variant);
+  assert.equal(scene.props['data-idia'], 'B');
   assert.match(exiting.props.className, /episode-entry-exiting/);
   const target = {};
   exiting.props.onAnimationEnd({ target, currentTarget: target, animationName: 'episode-entry-exit' });

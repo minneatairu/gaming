@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 
+import VenusMenu from "./VenusMenu";
+
 const costs = [
   ["Consultation", 250],
   ["Deposit", 1000],
@@ -33,8 +35,9 @@ export default function VenusFund() {
 
   const next = tiers.find(tier => saved < tier.target);
   const percent = Math.min(100, Math.floor(100 * Math.max(0, saved) / goal));
-  return (
-    <details className="venus-fund" data-percent={percent} data-lots={tiers.filter(tier => saved >= tier.target).length}>
+  const completed = tiers.filter(tier => saved >= tier.target).length;
+  return <>
+    <details className="venus-fund" data-percent={percent} data-lots={completed}>
       <summary aria-label={`BBL Fund, ${percent}% funded`}>
         <span className="fund-title" aria-live="polite">BBL Fund: {percent}%</span>
         <progress aria-label="Fund progress" value={saved} max={goal} />
@@ -54,5 +57,7 @@ export default function VenusFund() {
         </tbody>
       </table>
     </details>
-  );
+    <VenusMenu balance={dollars.format(saved)} percent={percent} completed={completed}
+      tier={next ? `Tier ${completed + 1} · ${next.name}` : 'Tier 5 · Aftercare complete'} />
+  </>;
 }
