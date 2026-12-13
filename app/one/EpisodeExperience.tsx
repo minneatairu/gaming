@@ -18,9 +18,10 @@ export default function EpisodeExperience() {
           <button type="button" key={direction} data-move={`Arrow${direction}`} aria-label={direction}>{'↑←↓→'[i]}</button>
         ))}
       </div>
-      <div id="idia-instruction-slides" aria-hidden="true" hidden>
-        <p>Walk with the arrows.</p>
-        <p>Esc to stop.</p>
+      <div id="venus-goals" hidden>
+        <p>Listen to the auctioneer.</p>
+        <p>Identify announced lots.</p>
+        <p>Grow her BBL Fund.</p>
       </div>
       <div id="idia-map-tips" aria-hidden="true" hidden>
         <p>The CUPIDs are your inner voices. Some will get in your way.</p>
@@ -54,9 +55,10 @@ export default function EpisodeExperience() {
         </aside>
         <VenusFund />
         <AuctionItem />
+        <small className="game-disclaimer">BBL is a satirical commentary on anti-repatriation discourse.</small>
       </div>
    
-      <Script src="/episode-one.js?v=cupid-collisions" type="module" strategy="afterInteractive" />
+      <Script src="/episode-one.js?v=venus-goals" type="module" strategy="afterInteractive" />
     </main>
   );
 }

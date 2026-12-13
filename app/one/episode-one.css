@@ -824,7 +824,7 @@ body:has(.episode-one) {
     text-align: right;
 }
 
-body:has(#cupid-id-overlay.visible) :is(#idia-instruction-slides, #idia-map-tips) {
+body:has(#cupid-id-overlay.visible) :is(#venus-goals, #idia-map-tips) {
     visibility: hidden !important;
     pointer-events: none !important;
 }
@@ -909,7 +909,7 @@ body[data-episode-screenshot="true"] :is(
         var(--venus-leopard-print) center / 15rem #ba7940;
     box-shadow: inset 0 0 0.9rem rgb(35 14 7 / 42%), 0.3rem 0.55rem 0.85rem rgb(0 0 0 / 58%);
 }
-.episode-entry::before {
+.episode-entry:has(> .idia-choices)::before {
     content: '';
     position: absolute;
     inset: 0;
@@ -1012,7 +1012,7 @@ body[data-episode-screenshot="true"] :is(
     .episode-entry-exiting { animation-duration: 1ms; }
 }
 #cupid-performance-notice,
-#idia-instruction-slides p,
+#venus-goals p,
 #idia-map-tips p {
     margin: 0 0 0.95em;
     font-size: clamp(2.375rem, min(7.5vw, 10dvh), 5.5rem);
@@ -1035,7 +1035,7 @@ body[data-episode-screenshot="true"] :is(
     to { opacity: 1; }
 }
 
-#idia-instruction-slides:not([hidden]),
+#venus-goals:not([hidden]),
 #idia-map-tips:not([hidden]) {
     position: fixed;
     inset: 0;
@@ -1048,7 +1048,7 @@ body[data-episode-screenshot="true"] :is(
     font-family: 'MuseoModerno', sans-serif;
     text-align: center;
 }
-#idia-instruction-slides p,
+#venus-goals p,
 #idia-map-tips p {
     grid-area: 1 / 1;
     width: min(100%, 56rem);
@@ -1057,7 +1057,9 @@ body[data-episode-screenshot="true"] :is(
     text-shadow: var(--episode-title-shadow);
     animation: idia-instruction-slide 3.2s ease-in-out both;
 }
-#idia-instruction-slides p:nth-child(2),
+#venus-goals p { rotate: none; }
+#venus-goals p:nth-child(3) { animation-delay: 6.4s; }
+#venus-goals p:nth-child(2),
 #idia-map-tips p:nth-child(2) { animation-delay: 3.2s; }
 @keyframes idia-instruction-slide {
     0%, 100% { opacity: 0; }
@@ -1517,3 +1519,24 @@ button.episode-map-dot:focus-visible {
     .game-context p { animation-name: context-hold; }
 }
 @keyframes context-hold { from, to { opacity: 1; } }
+
+.game-disclaimer {
+    position: fixed;
+    bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+    left: 50%;
+    transform: translateX(-50%);
+    width: calc(100vw - 40rem);
+    font-size: 0.75rem;
+    text-align: center;
+    white-space: normal;
+    text-wrap: balance;
+    text-shadow: 0 1px 3px #000, 0 0 5px #000;
+    pointer-events: none;
+}
+#episode-stats[hidden] ~ .game-disclaimer { display: none; }
+@media (max-width: 66rem) {
+    .game-disclaimer { width: calc(100vw - 2rem); bottom: calc(5px + env(safe-area-inset-bottom, 0px)); }
+    #episode-stats, #controls-container, #roster-list {
+        bottom: calc(2.75rem + env(safe-area-inset-bottom, 0px));
+    }
+}

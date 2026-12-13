@@ -25,7 +25,7 @@ const movementKeys = new Map([
   ['KeyD', 'right'], ['ArrowRight', 'right'],
 ]);
 
-export function createIdiaPlayer({ THREE, loader, world, camera, controls, groundLevel, silverEnvMap, createMetalEnvMap, applyRimGlow, applyCastFill, allowed, canMove, status, onTravel, onHeelStrike, instructionSlides }) {
+export function createIdiaPlayer({ THREE, loader, world, camera, controls, groundLevel, silverEnvMap, createMetalEnvMap, applyRimGlow, applyCastFill, allowed, canMove, status, onTravel, onHeelStrike }) {
   const root = new THREE.Group();
   root.visible = false;
   world.add(root);
@@ -78,7 +78,6 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
     requestId++;
     requested = false;
     keys.clear();
-    if (instructionSlides) instructionSlides.hidden = true;
     directions.hidden = true;
     root.visible = false;
     hasWalked = false;
@@ -297,10 +296,6 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
     directions.hidden = false;
   }
 
-  function showWalkingInstructions() {
-    if (root.visible && instructionSlides) instructionSlides.hidden = false;
-  }
-
 
   function updateEntranceCamera(delta) {
     const shot = entranceCamera;
@@ -330,21 +325,13 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
     }
   }
 
-  instructionSlides?.addEventListener('animationend', event => {
-    if (event.target === instructionSlides.lastElementChild) instructionSlides.hidden = true;
-  });
-
   window.addEventListener('keydown', event => {
     if (!requested || !canMove() || event.ctrlKey || event.metaKey || event.altKey ||
         event.target?.closest?.('input, textarea, select, [contenteditable]')) return;
     if (event.key === 'Escape') {
       event.preventDefault();
       if (event.repeat) return;
-      if (instructionSlides && !instructionSlides.hidden) {
-        instructionSlides.hidden = true;
-      } else {
-        stop();
-      }
+      stop();
       return;
     }
     if (!root.visible) return;
@@ -459,14 +446,14 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
   }
 
   return {
-    start, stop, update, switchPlayer, showWalkingInstructions,
+    start, stop, update, switchPlayer,
     get height() { return character?.height ?? PLAYER_HEIGHT; },
     get loadPercent() { return loadPercent; },
     get loading() { return requested && !root.visible; },
     get active() { return root.visible; },
     get hasWalked() { return hasWalked; },
     get entranceCameraActive() { return entranceCamera !== null; },
-    get presenting() { return entranceCamera !== null || Boolean(instructionSlides && !instructionSlides.hidden); },
+    get presenting() { return entranceCamera !== null; },
     get jumping() { return jumpTime !== null; },
     get footHeight() { return root.position.y + character.visual.position.y - character.baseVisualY; },
     get visibleModel() { return root.visible ? root : null; },

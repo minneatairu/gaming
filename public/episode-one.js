@@ -326,6 +326,10 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
             };
         }
 
+        const venusGoals = document.getElementById('venus-goals');
+        venusGoals.lastElementChild.addEventListener('animationend', () => {
+            venusGoals.hidden = true;
+        });
         let entranceState = 'idle';
 
         const fullOrangeCupidCount = chooseOrangeCupidCount();
@@ -383,7 +387,6 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
                 getCupidHeadshot(source).decode().catch(() => {});
             });
             cupidEntranceSettling = true;
-            sceneTimeout(idiaPlayer.showWalkingInstructions, 2_000);
             if (!idiaPlayer.active && !idiaPlayer.loading) transitionCameraToEyeLevel();
             sceneTimeout(() => {
                 cupidEntranceComplete = true;
@@ -1457,7 +1460,6 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
             onTravel: distance => recordTravel(distance),
             canMove: () => !document.getElementById('players-dialog').open && !isPaused && !document.hidden && !isInfoModalOpen(),
             status: document.getElementById('idia-player-status'),
-            instructionSlides: document.getElementById('idia-instruction-slides'),
         });
 
         const recordTravel = createPlayerMenu(idiaPlayer, originalName, name => {
@@ -1480,6 +1482,7 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
         function beginCupidEntrance() {
             if (entranceState !== 'waiting-for-idia' || idiaPlayer.entranceCameraActive) return;
             entranceState = 'started';
+            venusGoals.hidden = false;
             loadCupidModels();
         }
 
@@ -2095,7 +2098,7 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
                 updateFundPickups(idiaPlayer.visibleModel.position, idiaPlayer.footHeight);
             }
             beginCupidEntrance();
-            if (cupidEntranceComplete && !idiaMapTipsShown && idiaPlayer.hasWalked && !idiaPlayer.presenting) {
+            if (cupidEntranceComplete && venusGoals.hidden && !idiaMapTipsShown && idiaPlayer.hasWalked && !idiaPlayer.presenting) {
                 idiaMapTipsShown = true;
                 idiaMapTips.hidden = false;
             }

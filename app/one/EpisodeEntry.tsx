@@ -13,9 +13,6 @@ const slides = [
   { text: 'Well..enter Venus.', ms: 3200 },
   { text: 'Her goal?', ms: 2400 },
   { text: 'Fund her BBL with looted Benin Bronzes.', ms: 4200 },
-  { text: 'Listen to the auctioneer.', ms: 3200 },
-  { text: 'Identify announced lots.', ms: 3200 },
-  { text: 'Grow her BBL Fund.', ms: 3200 },
 ];
 
 function GameContext({ onDone }: { onDone: () => void }) {

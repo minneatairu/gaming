@@ -15,7 +15,7 @@ for (const choice of ['B', 'Q']) {
       const starts = [], models = [];
       let finish;
       const ctx = vm.createContext({
-        entranceState: 'idle', selectedIdia: null, sceneEntry: { dataset: { idia: choice } },
+        venusGoals: { hidden: true }, entranceState: 'idle', selectedIdia: null, sceneEntry: { dataset: { idia: choice } },
         episodeStartedAt: null, idiaRosterItem: null, idiaName: () => 'Idia(' + choice + ')',
         setIdiaLabel() {}, document: { getElementById() {} }, loadingElement: { style: {} },
         idiaPlayer: { entranceCameraActive: spin, start(variant) {
@@ -43,10 +43,12 @@ for (const choice of ['B', 'Q']) {
         ctx.beginCupidEntrance();
         assert.equal(ctx.entranceState, 'waiting-for-idia');
         assert.deepEqual(models, []);
+        assert.equal(ctx.venusGoals.hidden, true);
         ctx.idiaPlayer.entranceCameraActive = false;
       }
       ctx.beginCupidEntrance();
       ctx.beginCupidEntrance();
+      assert.equal(ctx.venusGoals.hidden, false);
       assert.equal(ctx.entranceState, 'started');
       assert.deepEqual(models, ['orange']);
     });
@@ -105,22 +107,9 @@ test('the camera advances while Idia Q holds still and Idia B keeps her idle ani
   }
 });
 
-test('walking instructions wait two seconds after the Cupids enter without overhead labels', () => {
-  let now = 0;
-  const timers = [];
-  const shown = [];
-  const sequence = runtime.slice(runtime.indexOf('function finishCupidEntrance()'), runtime.indexOf('function createSurrealHaloTexture'));
-  vm.runInNewContext(sequence + 'finishCupidEntrance()', {
-    CUPID_HEADSHOTS: [], cupidEntranceSettling: false, cupidEntranceComplete: false,
-    sceneTimeout(callback, delay) { timers.push({ callback, at: now + delay }); },
-    idiaPlayer: { active: true, showWalkingInstructions() { shown.push(now); } },
-  });
-  while (timers.length) {
-    timers.sort((a, b) => a.at - b.at);
-    const { at, callback } = timers.shift();
-    now = at;
-    callback();
-  }
-  assert.deepEqual(shown, [2000]);
+test('scene shows auction goals without walking prompts or overhead CUPID names', () => {
+  const scene = fs.readFileSync('app/one/EpisodeExperience.tsx', 'utf8');
+  assert.match(scene, /Listen to the auctioneer\.[\s\S]*Identify announced lots\.[\s\S]*Grow her BBL Fund\./);
+  assert.doesNotMatch(scene, /Walk with the arrows|Esc to stop/);
   assert.doesNotMatch(runtime, /this\.nameTag|cupid-scene-label/);
 });
