@@ -16,10 +16,8 @@ function Portrait({ id, title, image, description }: {
   return <button type="button" className={s.portrait} data-player={id} data-description={description}
     aria-controls={description ? 'upgrade-details' : undefined}>
     <span className={s.frame}>
-      <span className={s.rim}>
-        <span className={s.blue}>
-          {image ? <img src={image} alt="" draggable={false} /> : <span className={s.fabric} />}
-        </span>
+      <span className={s.image}>
+        {image ? <img src={image} alt="" draggable={false} /> : <span className={s.fabric} />}
       </span>
       {description && <span className={s.state}>
         <svg width="16" height="16" viewBox="0 0 24 24" stroke="currentColor" fill="none" strokeWidth="2" aria-hidden="true">

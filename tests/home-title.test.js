@@ -85,7 +85,7 @@ test('HOLD keeps gameplay unmounted until reconsidering and funding Venus B', as
   }
   function findButton(label, element = render()[1]) {
     if (!React.isValidElement(element)) return;
-    if (element.type === 'button' && element.props.children === label) return element.props.onClick;
+    if (element.type === 'button' && (element.props['aria-label'] ?? element.props.children) === label) return element.props.onClick;
     if (typeof element.type === 'function') return findButton(label, element.type(element.props));
     for (const child of React.Children.toArray(element.props.children)) {
       const click = findButton(label, child);
@@ -95,7 +95,7 @@ test('HOLD keeps gameplay unmounted until reconsidering and funding Venus B', as
   findButton('START')();
   for (const text of ['1897', '2666', 'But']) {
     assert.ok(renderToStaticMarkup(render()[1]).includes(text));
-    findButton('CONTINUE')();
+    findButton('Continue')();
   }
   assert.match(renderToStaticMarkup(render()[1]), /Will U fund her BBL or hold the Bronzes in the West\?/);
   const hold = findButton('HOLD');

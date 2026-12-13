@@ -45,7 +45,6 @@ export default function EpisodeHud() {
               <div><dt>Desire</dt><dd>A Brazilian butt lift</dd></div>
               <div><dt>Obstruction</dt><dd>CUPIDs</dd></div>
               <div><dt>BBL Fund</dt><dd id="venus-fund-percent">0%</dd></div>
-              <div><dt>Lots acquired</dt><dd id="venus-lots">0</dd></div>
             </dl>
             <p>Her inheritance. Her body. Her business.</p>
           </div>

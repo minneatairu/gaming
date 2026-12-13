@@ -130,6 +130,8 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
   }
 
   const step = narrative.findIndex(name => name === screen);
+  const introPages = ['title', ...narrative, 'question'];
+  const pageNumber = introPages.indexOf(screen) + 1;
   const sceneRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const scene = sceneRef.current;
@@ -196,11 +198,16 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
                 <p>After all, repatriation has no terms &amp; conditions.</p>
               </div>
             </>}
-            {step >= 0 && <footer>
-              <div className="prologue-progress" role="progressbar" aria-label="Story" aria-valuemin={0} aria-valuenow={step + 1} aria-valuemax={narrative.length}>
-                {narrative.map((name, index) => <span key={name} data-lit={index <= step} />)}
-              </div>
-              <button onClick={() => setScreen(narrative[step + 1] ?? 'question')}>CONTINUE</button>
+            {pageNumber > 0 && <footer>
+              <span className="prologue-progress" role="progressbar" aria-label="Intro screen"
+                aria-valuemin={1} aria-valuenow={pageNumber} aria-valuemax={introPages.length}>
+                {pageNumber}/{introPages.length}
+              </span>
+              {step >= 0 && <button type="button" aria-label="Continue" onClick={() => setScreen(narrative[step + 1] ?? 'question')}>
+                <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M5 4v16l12-8zM18 4h2v16h-2z" />
+                </svg>
+              </button>}
             </footer>}
             {screen === 'question' && <>
               <h1 className="prologue-copy">Will U fund her BBL or hold the Bronzes in the West?</h1>

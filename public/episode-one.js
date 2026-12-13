@@ -1216,7 +1216,6 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
             sceneRoot.style.removeProperty('--cupid-portrait-image');
             const fund = document.querySelector('.venus-fund').dataset;
             document.getElementById('venus-fund-percent').textContent = fund.percent + '%';
-            document.getElementById('venus-lots').textContent = fund.lots;
             setIdiaLabel(document.getElementById('cupid-id-name'), idiaName());
             syncScenePause();
             document.getElementById('idia-id-type').textContent = alternatePlayer ? '' :

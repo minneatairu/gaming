@@ -328,7 +328,7 @@ body:has(.episode-one) {
     --cupid-name-size: clamp(1.6rem, 3.2vw, 3.6rem);
 }
 
-/* Sequential character labels use the same gold dimensional title treatment. */
+/* Character labels and mission typography */
 .cupid-name-tag {
     position: fixed;
     left: 50%;
@@ -339,18 +339,22 @@ body:has(.episode-one) {
     font-size: clamp(2.8rem, 4.5vw, 5rem);
     isolation: isolate;
 }
-.cupid-name-tag {
+.cupid-name-tag,
+.mission :is(h1, p, strong) {
     color: var(--episode-title-color, #10b981);
     font-family: 'MuseoModerno', sans-serif;
-    font-size: var(--cupid-name-size);
     font-weight: 900;
     font-style: italic;
-    line-height: 0.9;
     letter-spacing: 0.06em;
+}
+.cupid-name-tag {
+    font-size: var(--cupid-name-size);
+    line-height: 0.9;
     white-space: nowrap;
     text-align: center;
 }
 .cupid-name-tag,
+.mission :is(h1, p, strong),
 #venus-goals p {
     -webkit-text-stroke: 1.2px #000;
     text-stroke: 1.2px #000;
@@ -1163,8 +1167,8 @@ button.episode-map-dot:focus-visible {
     font-style: normal;
     font-weight: 800;
     line-height: 1.08;
-    -webkit-text-stroke: 0;
-    text-stroke: 0;
+    -webkit-text-stroke: min(1.2px, .055em) #000;
+    text-stroke: min(1.2px, .055em) #000;
     text-shadow: var(--cupid-id-row-shadow) !important;
 }
 #cupid-id-card #cupid-id-name {
@@ -1694,17 +1698,24 @@ button.episode-map-dot:focus-visible {
     justify-content: flex-start;
     padding-top: max(2dvh, calc(35dvh - min(17.5vw, 29dvh) - 3rem));
 }
-.prologue-page:has(footer) { padding-bottom: max(100px, 15dvh); }
+.prologue-page:has(footer button) { padding-bottom: max(100px, 15dvh); }
 .prologue-page footer {
     position: absolute;
     inset: auto var(--gutter) max(4dvh, env(safe-area-inset-bottom), 16px);
     display: flex;
     align-items: center;
-    justify-content: space-between;
+    justify-content: center;
+    min-height: 46px;
+    z-index: 2;
 }
-.prologue-progress { display: flex; gap: 5px; }
-.prologue-progress span { width: clamp(24px, 3.5vw, 64px); height: 2px; background: #f4e6d033; }
-.prologue-progress [data-lit=true] { background: var(--prologue-accent); }
+.prologue-progress {
+    position: absolute;
+    left: 0;
+    font-size: .875rem;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: .08em;
+    text-shadow: 0 1px 4px #000, 0 0 8px #000;
+}
 .episode-entry button, #pause-briefing button {
     min-height: 46px;
     padding: .95em 2.6em;
@@ -1715,7 +1726,7 @@ button.episode-map-dot:focus-visible {
     letter-spacing: .12em;
     cursor: pointer;
 }
-.episode-entry footer button { font-size: .78rem; padding: .8em 1.4em; }
+.episode-entry footer button { display: grid; place-items: center; width: 46px; padding: 0; }
 .episode-entry button:enabled:hover, #pause-briefing button {
     background: var(--prologue-accent);
     color: #080707;
@@ -1728,7 +1739,7 @@ button.episode-map-dot:focus-visible {
     width: min(100%, 24rem);
 }
 .intro-responses button { padding-inline: .5em; }
-[data-screen=question] .prologue-copy { max-width: 24em; font-size: 1.875em; }
+[data-screen=question] .prologue-copy { max-width: 24em; font-size: 2.5em; font-weight: 800; line-height: 1.15; }
 [data-screen=hold] h1 { font-weight: 600; font-size: 1.35em; }
 [data-screen=hold] .prologue-type { font-size: min(43dvh, 32vw, calc(84vw / var(--digits))); }
 .runway:has(+ [data-screen=title]) { z-index: 1; }
@@ -1760,8 +1771,15 @@ button.episode-map-dot:focus-visible {
     text-wrap: balance;
 }
 #pause-briefing .mission { min-height: 100%; padding: 4dvh var(--gutter); }
-.mission h1 { font-size: min(10vw, 9dvh); line-height: 1; font-weight: 800; letter-spacing: -.045em; }
+.mission h1 { font-size: min(9vw, 9dvh); line-height: 1; }
 .mission .prologue-type { font-size: min(15vw, 23dvh); }
+.mission :is(h1, p, strong) {
+    text-shadow: .02em .02em #0096ff, .04em .04em #0096ff, .06em .06em #0096ff,
+        .08em .08em #0096ff, .1em .1em #0096ff, .12em .12em #0096ff,
+        .14em .14em #0096ff, .16em .16em #0096ff, .2em .2em .3em #000c;
+}
+.mission p { -webkit-text-stroke-width: min(.035em, 1.2px); }
+.mission .prologue-kicker { font-size: .9em; padding: 0; }
 #pause-briefing button:hover { background: var(--ink); border-color: var(--ink); }
 @media (max-width: 520px) {
     #pause-actions:not([hidden]) { flex-direction: column; }
@@ -1771,7 +1789,7 @@ button.episode-map-dot:focus-visible {
     .prologue-page:not([data-screen=mission], [data-screen=title]) { gap: 12px; }
     [data-screen=title] button { margin-top: 12px; }
     .prologue-page:is([data-screen=history], [data-screen=future]) { padding-top: 12px; }
-    .prologue-page:has(footer) { padding-bottom: 66px; }
+    .prologue-page:has(footer button) { padding-bottom: 66px; }
     .prologue-page footer { bottom: 8px; }
     .prologue-type { font-size: 46dvh; }
     .prologue-copy { font-size: .9rem; }
