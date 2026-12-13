@@ -1628,7 +1628,7 @@ button.episode-map-dot:focus-visible {
 }
 .episode-entry { z-index: 1500; isolation: isolate; }
 .episode-entry:has(> [data-screen=title]) {
-    background: linear-gradient(#08070766, #08070766), url("/leopard-fur.png") center / cover;
+    background: url("/leopard-fur.png") center / cover;
 }
 [data-screen=title] .prologue-type { text-shadow: 0 3px 16px #0009; }
 .prologue-page {
@@ -1728,9 +1728,11 @@ button.episode-map-dot:focus-visible {
     width: min(100%, 24rem);
 }
 .intro-responses button { padding-inline: .5em; }
-[data-screen=question] .prologue-copy { max-width: 24em; font-size: 1.25em; }
+[data-screen=question] .prologue-copy { max-width: 24em; font-size: 1.875em; }
 [data-screen=hold] h1 { font-weight: 600; font-size: 1.35em; }
 [data-screen=hold] .prologue-type { font-size: min(43dvh, 32vw, calc(84vw / var(--digits))); }
+.runway:has(+ [data-screen=title]) { z-index: 1; }
+[data-screen=title] :is(.prologue-kicker, button) { z-index: 2; }
 .runway {
     position: absolute;
     inset: 0;
