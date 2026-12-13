@@ -20,7 +20,7 @@ export default function EpisodeExperience() {
       </div>
       <div id="venus-goals" hidden>
         <p>Listen to the auctioneer.</p>
-        <p>Identify announced lots.</p>
+        <p>Add identified lots to your cart.</p>
         <p>Grow her BBL Fund.</p>
       </div>
       <div id="idia-map-tips" aria-hidden="true" hidden>

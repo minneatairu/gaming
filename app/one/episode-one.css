@@ -1648,7 +1648,7 @@ button.episode-map-dot:focus-visible {
 .prologue-type {
     display: block;
     color: var(--red);
-    font: 900 min(22vw, 40dvh)/.96 'beatle', Impact, 'Arial Black', sans-serif;
+    font: 900 min(22vw, 40dvh)/.96 'MuseoModerno', sans-serif;
     letter-spacing: -.045em;
     padding-right: .035em;
     white-space: nowrap;
@@ -1768,3 +1768,6 @@ button.episode-map-dot:focus-visible {
 @media (prefers-reduced-motion: reduce) {
     .runway { animation: none; }
 }
+.runway[hidden] { display: none; }
+[data-screen=title] .prologue-kicker { text-shadow: 0 1px 5px #000, 0 0 12px #000; }
+[data-screen=title] button:not(:hover) { background: #080707e6; }

@@ -1,17 +1,22 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
-import { MODEL_URL, createPlayerPreparer } from './idia-player.js?v=runway';
+import { loadPlayerAsset, createPlayerPreparer } from './idia-player.js?v=walker';
+import { createCastLighting } from './cast-lighting.js';
+import { readPreferences } from './preferences.js';
 import { addCupidLighting, applySceneToneMapping, createMetalEnvironment } from './scene-look.js?v=runway';
 
 export async function loadRunway() {
     const decoder = new DRACOLoader();
     decoder.setDecoderPath('https://unpkg.com/three@0.158.0/examples/jsm/libs/draco/');
     const loader = new GLTFLoader().setDRACOLoader(decoder);
-    const asset = await loader.loadAsync(MODEL_URL).finally(() => decoder.dispose());
-    const silverEnvMap = createMetalEnvironment(THREE, ['#020305', '#ffffff', '#11151b', '#eeeeff']);
-    const prepare = createPlayerPreparer({ THREE, silverEnvMap });
-    const player = prepare(asset.scene, asset.animations, 'B');
+    const asset = await loadPlayerAsset(loader, 'walker').finally(() => decoder.dispose());
+    const prepare = createPlayerPreparer({
+        THREE,
+        createMetalEnvMap: colors => createMetalEnvironment(THREE, colors),
+        ...createCastLighting(THREE, { value: readPreferences().visuals ? 1 : 0 }),
+    });
+    const player = prepare(asset.scene, asset.animations, 'walker');
     const scene = new THREE.Scene();
     const root = new THREE.Group();
     root.add(player.visual);
@@ -23,7 +28,7 @@ export async function loadRunway() {
     let observer;
 
     function show(canvas, reduced) {
-        renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
+        renderer ??= new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
         applySceneToneMapping(THREE, renderer);
         renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
         let edge;
@@ -58,11 +63,16 @@ export async function loadRunway() {
         });
     }
 
-    function dispose() {
+    function hide() {
         observer?.disconnect();
         renderer?.setAnimationLoop(null);
+        player.walk?.stop();
+    }
+
+    function dispose() {
+        hide();
         player.mixer.stopAllAction();
-        const resources = new Set([silverEnvMap]);
+        const resources = new Set();
         scene.traverse(node => {
             if (!node.isMesh) return;
             resources.add(node.geometry);
@@ -75,5 +85,5 @@ export async function loadRunway() {
         resources.forEach(resource => resource.dispose());
         renderer?.dispose();
     }
-    return { show, dispose };
+    return { show, hide, dispose };
 }

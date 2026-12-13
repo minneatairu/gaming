@@ -101,18 +101,7 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
     if (!root.visible || entranceCamera) throw new Error('Player is not ready');
     let next = players.get(key);
     if (!next) {
-      const files = {
-        B: [MODEL_URL],
-        Q: [Q_MODEL_URL],
-        walker: ['walker.glb', 'walkerwithcowrieanklet.glb'],
-        mother: ['mothershipwithrest.glb', 'mothership.glb'],
-      }[key];
-      const load = file => loader.loadAsync(new URL(file, MODEL_URL).href);
-      if (!files) throw new Error('Unknown embodiment');
-      const asset = await load(files[0]).catch(error => {
-        if (!files[1]) throw error;
-        return load(files[1]);
-      });
+      const asset = await loadPlayerAsset(loader, key);
       if (signal?.aborted) return;
       next = prepare(asset.scene, asset.animations, key);
       players.set(key, next);
@@ -472,4 +461,19 @@ export function createPlayerPreparer({ THREE, silverEnvMap, createMetalEnvMap, a
       idle: idleClip && idleClip !== walkClip ? mixer.clipAction(idleClip) : null,
     };
   };
+}
+
+export function loadPlayerAsset(loader, key) {
+  const files = {
+    B: [MODEL_URL],
+    Q: [Q_MODEL_URL],
+    walker: ['walker.glb', 'walkerwithcowrieanklet.glb'],
+    mother: ['mothershipwithrest.glb', 'mothership.glb'],
+  }[key];
+  const load = file => loader.loadAsync(new URL(file, MODEL_URL).href);
+  if (!files) throw new Error('Unknown embodiment');
+  return load(files[0]).catch(error => {
+    if (!files[1]) throw error;
+    return load(files[1]);
+  });
 }

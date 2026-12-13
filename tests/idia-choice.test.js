@@ -109,7 +109,7 @@ test('the camera advances while Idia Q holds still and Idia B keeps her idle ani
 
 test('scene shows auction goals without walking prompts or overhead CUPID names', () => {
   const scene = fs.readFileSync('app/one/EpisodeExperience.tsx', 'utf8');
-  assert.match(scene, /Listen to the auctioneer\.[\s\S]*Identify announced lots\.[\s\S]*Grow her BBL Fund\./);
+  assert.match(scene, /Listen to the auctioneer\.[\s\S]*Add identified lots to your cart\.[\s\S]*Grow her BBL Fund\./);
   assert.doesNotMatch(scene, /Walk with the arrows|Esc to stop/);
   assert.doesNotMatch(runtime, /this\.nameTag|cupid-scene-label/);
 });

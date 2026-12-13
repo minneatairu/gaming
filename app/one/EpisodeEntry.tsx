@@ -135,7 +135,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
             if (event.target === event.currentTarget && event.animationName === 'episode-entry-exit') setStarted(true);
           }}
         >
-          {(screen === 'title' || step >= 0) && <Runway visible={screen === 'venus'} />}
+          {(screen === 'title' || step >= 0) && <Runway visible={screen === 'title' || screen === 'venus'} />}
           <div key={screen} className="prologue-page" data-screen={screen} ref={page} tabIndex={-1}>
             {screen === 'title' && <>
               <h1 className="prologue-type">BBL</h1>
