@@ -120,7 +120,7 @@
                 visibility 0s;
         }
 
-        #pause-play-btn, #players-btn, #info-btn, #mute-btn, #roster-toggle-btn, #screenshot-mode-btn {
+        #pause-play-btn, #players-btn, #info-btn, #settings-btn, #mute-btn, #roster-toggle-btn, #screenshot-mode-btn {
             background: transparent;
             border: none;
             display: flex;
@@ -172,7 +172,7 @@
             height: 22px;
         }
 
-        #pause-play-btn:hover, #players-btn:hover, #info-btn:hover, #mute-btn:hover, #roster-toggle-btn:hover, #screenshot-mode-btn:hover {
+        #pause-play-btn:hover, #players-btn:hover, #info-btn:hover, #settings-btn:hover, #mute-btn:hover, #roster-toggle-btn:hover, #screenshot-mode-btn:hover {
             opacity: 0.8;
             transform: scale(1.15);
         }
@@ -388,6 +388,11 @@ body:has(.episode-one) {
     letter-spacing: 0.06em;
     white-space: nowrap;
     text-align: center;
+}
+.cupid-name-tag,
+.game-context p,
+#venus-prompt,
+.intro-character-name {
     -webkit-text-stroke: 1.2px #000;
     text-stroke: 1.2px #000;
 }
@@ -670,7 +675,7 @@ body:has(.episode-one) {
     gap: 8px;
 }
 
-#roster-toggle-btn, #players-btn, #info-btn, #pause-play-btn, #mute-btn, #screenshot-mode-btn {
+#roster-toggle-btn, #players-btn, #info-btn, #pause-play-btn, #settings-btn, #mute-btn, #screenshot-mode-btn {
     width: 36px;
     height: 36px;
     box-sizing: border-box;
@@ -995,6 +1000,19 @@ body[data-episode-screenshot="true"] :is(
 .episode-entry-exiting {
     animation: episode-entry-exit 380ms ease-out both;
 }
+@media (prefers-reduced-motion: no-preference) {
+    .episode-entry-exiting {
+        --selection-flip: 650ms;
+        animation-delay: var(--selection-flip);
+    }
+    .episode-entry-exiting .idia-choices button .episode-entry-portrait[data-selected] {
+        animation: portrait-selected var(--selection-flip) ease-in-out both;
+    }
+    @keyframes portrait-selected {
+        from { transform: perspective(1000px) rotateY(0deg); }
+        to { transform: perspective(1000px) rotateY(360deg); }
+    }
+}
 @keyframes episode-entry-exit {
     to { opacity: 0; }
 }
@@ -1041,6 +1059,7 @@ body[data-episode-screenshot="true"] :is(
 #venus-goals p,
 #idia-map-tips p {
     grid-area: 1 / 1;
+    font-size: clamp(1.5rem, min(5vw, 6.5dvh), 3.5rem);
     width: min(100%, 56rem);
     margin: 0;
     text-shadow: var(--episode-title-shadow);
@@ -1351,7 +1370,6 @@ button.episode-map-dot:focus-visible {
 
 .venus-fund, .auction-item {
     letter-spacing: 1px;
-    font-size: 0.625rem;
     box-sizing: border-box;
     overflow: auto;
     pointer-events: auto;
@@ -1513,10 +1531,30 @@ button.episode-map-dot:focus-visible {
 @keyframes context-hold { from, to { opacity: 1; } }
 
 .game-disclaimer {
-    font-size: 0.75rem;
+    font-size: inherit;
     text-align: center;
     white-space: normal;
     text-wrap: balance;
     text-shadow: 0 1px 3px #000, 0 0 5px #000;
     pointer-events: none;
+}
+
+#scene-settings {
+    position: fixed;
+    inset: auto auto var(--scene-controls-bottom) 52px;
+    margin: 0;
+    padding: 12px 16px;
+    color: #f4e6d0;
+    background: rgb(18 10 19 / 85%);
+    border: 1px solid rgb(244 230 208 / 30%);
+    border-radius: 12px;
+    font-size: 14px;
+    letter-spacing: 1px;
+}
+#scene-settings label {
+    display: flex;
+    align-items: center;
+    gap: 24px;
+    cursor: pointer;
+    accent-color: #10b981;
 }

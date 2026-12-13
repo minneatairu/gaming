@@ -121,7 +121,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
                       setAuction(generateAuctionList(items));
                       setChoice(id);
                     }}>
-                    <span className="episode-entry-portrait">
+                    <span className="episode-entry-portrait" data-selected={choice === id || undefined}>
                       <img src={id === 'B' ? '/idiab.png' : '/idia-q.png'} alt="" />
                     </span>
                     <span className="intro-character-name">

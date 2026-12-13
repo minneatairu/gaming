@@ -77,6 +77,10 @@ for (const [index, variant] of ['B', 'Q'].entries()) test(`Choosing Venus(${vari
   assert.equal(portraits.replace(/<[^>]+>/g, '').trim(), 'Choose Ur VenusVenus(B)Venus(Q)');
   intro.props.children.props.children[1].props.children[index].props.onClick();
   const [scene, exiting] = render();
+  const choices = exiting.props.children.props.children[1].props.children;
+  choices.forEach((button, i) => {
+    assert.equal(Boolean(button.props.children[0].props['data-selected']), i === index);
+  });
   const auction = scene.props.children.props.value;
   assert.equal(auction.length, 15);
   assert.equal(new Set(auction.map(item => item.price_id)).size, 15);

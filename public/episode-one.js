@@ -450,6 +450,7 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
             isMuted = muted;
             globalVolume = muted ? 0 : 1;
             if (masterGainNode) masterGainNode.gain.value = performanceNoticeTimeout === null ? globalVolume : 0;
+            document.getElementById('scene-sound').checked = !muted;
             const button = document.getElementById('mute-btn');
             button.setAttribute('aria-label', muted ? 'Unmute sound' : 'Mute sound');
             button.title = muted ? 'Unmute sound' : 'Mute sound';
@@ -2242,6 +2243,7 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
 
         const infoBtn = document.getElementById('info-btn');
         const infoModal = document.getElementById('info-modal');
+        document.getElementById('scene-sound').addEventListener('change', event => setMuted(!event.target.checked));
         document.getElementById('mute-btn').addEventListener('click', (e) => {
             e.stopPropagation();
             setMuted(!isMuted);
