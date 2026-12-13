@@ -1,3 +1,4 @@
+import { separateCupids } from '/episode-one/cupid-collisions.js';
 import { createEscortPlay } from '/episode-one/escort-play.js';
 import { createFundPickups } from '/episode-one/fund-pickups.js';
 import { moveEscort } from '/episode-one/escort.js';
@@ -722,11 +723,11 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
             const point = closestNavigationPoint(guard.model.position);
             if (!point) return;
             guard.navAgent = navigationCrowd.addAgent(point, {
-                radius: Math.min(NAV_CROWD_MAX_RADIUS, guard.radius || 3.5),
+                radius: Math.min(NAV_CROWD_MAX_RADIUS, guard.radius + 1.5),
                 height: 12,
                 maxAcceleration: 16,
                 maxSpeed: Math.max(0.1, guard.currentWalkSpeed || guard.walkSpeed || WALK_SPEED),
-                collisionQueryRange: Math.max(14, (guard.radius || 3.5) * 4),
+                collisionQueryRange: 22,
                 pathOptimizationRange: Math.max(12, (guard.radius || 3.5) * 5),
                 separationWeight: 3.5,
             });
@@ -1011,7 +1012,7 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
                     if (this.state === 'walking') {
                         this.navAgent.updateParameters({
                             maxSpeed: Math.max(0.1, this.currentWalkSpeed),
-                            radius: Math.min(NAV_CROWD_MAX_RADIUS, this.radius || 3.5),
+                            radius: Math.min(NAV_CROWD_MAX_RADIUS, this.radius + 1.5),
                         });
                         requestGuardNavigationTarget(this, this.targetPosition);
                     } else {
@@ -1098,30 +1099,18 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
 
                     const separation = new THREE.Vector3(0, 0, 0);
                     for (const other of allGuards) {
-                        if (other === this || !other.model || (other.state !== 'walking' && other.state !== 'resting') ||
-                            (this.groupPatternTarget && other.groupPatternTarget)) continue;
-
-                        const diff = new THREE.Vector3().subVectors(this.model.position, other.model.position);
+                        if (other === this || !other.model?.visible) continue;
+                        const diff = new THREE.Vector3().subVectors(other.model.position, this.model.position);
                         diff.y = 0;
-                        const dist = diff.length();
-                        const minDist = this.radius + other.radius + 3.0;
-                        const avoidDist = minDist + 12.0;
-
-                        if (dist < avoidDist) {
-                            if (dist > 0.001) {
-                                diff.divideScalar(dist);
-                            } else {
-                                diff.set(this.id < other.id ? -1 : 1, 0, 0);
-                            }
-
-                            const proximity = Math.max(0, Math.min(1, (avoidDist - dist) / (avoidDist - minDist)));
-                            separation.addScaledVector(diff, proximity * 4.0);
-
-                            if (dist < minDist) {
-                                this.model.position.addScaledVector(diff, (minDist - dist) * 0.55);
-                            }
-
-                        }
+                        const ahead = direction.dot(diff);
+                        const clearance = this.radius + other.radius + 3;
+                        if (ahead <= 0 || ahead > clearance + 8) continue;
+                        const lateral = direction.x * diff.z - direction.z * diff.x;
+                        if (Math.abs(lateral) >= clearance) continue;
+                        const steer = (lateral < 0 ? 1 : -1) * (1 - Math.abs(lateral) / clearance)
+                            * Math.min(2, (clearance + 8 - ahead) / 4);
+                        separation.x -= direction.z * steer;
+                        separation.z += direction.x * steer;
                     }
 
                     const boundaryForce = new THREE.Vector3(0, 0, 0);
@@ -1159,29 +1148,6 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
                 } else if (!this.groupPatternTarget) {
                     this.pickNewTarget();
                 }
-                }
-
-                // Recast owns character separation when active. The old correction is only
-                // used by the fallback movement path so the rendered model never desynchronizes
-                // from its crowd agent.
-                if (!followingIdia && !this.navAgent) for (const other of allGuards) {
-                    if (other === this || !other.model || (other.state !== 'walking' && other.state !== 'resting')) continue;
-
-                    const diff = new THREE.Vector3().subVectors(this.model.position, other.model.position);
-                    diff.y = 0;
-                    const dist = diff.length();
-                    const minDist = this.radius + other.radius + 3.0;
-
-                    if (dist < minDist) {
-                        if (dist > 0.001) {
-                            diff.divideScalar(dist);
-                        } else {
-                            diff.set(this.id < other.id ? -1 : 1, 0, 0);
-                        }
-                        this.model.position.addScaledVector(diff, (minDist - dist) * 0.55);
-                        this.model.position.x = Math.max(-BOUND_LIMIT, Math.min(BOUND_LIMIT, this.model.position.x));
-                        this.model.position.z = Math.max(-BOUND_LIMIT, Math.min(BOUND_LIMIT, this.model.position.z));
-                    }
                 }
 
                 if (this.haloGroup) {
@@ -2086,7 +2052,7 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
                 const position = guard.model?.position;
                 const x = position?.x, z = position?.z;
                 const phase = guard.walkAction?.time;
-                guard.update(delta, guards, guard === idiaEscortCupid ? idiaTrailLeader : null, viewerIdle);
+                guard.update(Math.min(delta, 0.1), guards, guard === idiaEscortCupid ? idiaTrailLeader : null, viewerIdle);
                 if (guard.model?.visible && guard.walkAction && !guard.handoffMotion &&
                     (guard.state === 'walking' || guard.state === 'entering') &&
                     Math.hypot(position.x - x, position.z - z) > delta * 0.1) {
@@ -2095,6 +2061,7 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
                     if (duration > 0 && beat(phase) !== beat(guard.walkAction.time)) playPawStep(guard.model);
                 }
             }
+            separateCupids(guards, idiaEscortCupid, BOUND_LIMIT, delta);
             updateCupidRoster();
 
             const guardsReadyForHud = guards.length === numGuards && guards.every(g => g.state === 'walking');
