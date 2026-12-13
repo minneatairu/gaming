@@ -165,8 +165,8 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
             if (activeCupidCardGuardId != null) updateCupidIdCard(activeCupidCardGuardId);
         }
 
-        let cupidNameSequenceActive = false;
-        let cupidNamesHaveAppeared = false;
+        let cupidEntranceSettling = false;
+        let cupidEntranceComplete = false;
 
         // 2. Scene Setup
         const container = document.getElementById('canvas-container');
@@ -375,45 +375,18 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
             element.style.textShadow = characterShadow(Math.random() * Math.PI * 2);
         }
 
-        function beginCupidNameSequence() {
+        function finishCupidEntrance() {
             // Warm the existing cache before ID cards are used.
             CUPID_HEADSHOTS.forEach(source => {
                 getCupidHeadshot(source).decode().catch(() => {});
             });
-            const nameTags = guards.map((guard) => guard.nameTag).filter(Boolean);
-            cupidNameSequenceActive = true;
-
-            const finishNameSequence = () => {
-                sceneTimeout(idiaPlayer.showWalkingInstructions, 2_000);
-                if (!idiaPlayer.active && !idiaPlayer.loading) transitionCameraToEyeLevel();
-                sceneTimeout(() => {
-                    cupidNamesHaveAppeared = true;
-                    cupidNameSequenceActive = false;
-                }, 2_300);
-            };
-
-            if (!nameTags.length) {
-                finishNameSequence();
-                return;
-            }
-
-            // Reveal the current cast labels in a stagger; keep the full set up for a
-            // six-second beat, including the shared fade-out.
-            const totalNameBeat = 6_000;
-            const fadeDuration = 650;
-            const revealStagger = 650;
-
-            nameTags.forEach((nameTag, index) => {
-                sceneTimeout(() => {
-                    applyDimensionalShadow(nameTag);
-                    nameTag.classList.add('visible');
-                }, index * revealStagger);
-            });
-
+            cupidEntranceSettling = true;
+            sceneTimeout(idiaPlayer.showWalkingInstructions, 2_000);
+            if (!idiaPlayer.active && !idiaPlayer.loading) transitionCameraToEyeLevel();
             sceneTimeout(() => {
-                nameTags.forEach((nameTag) => nameTag.classList.remove('visible'));
-                sceneTimeout(finishNameSequence, fadeDuration);
-            }, totalNameBeat - fadeDuration);
+                cupidEntranceComplete = true;
+                cupidEntranceSettling = false;
+            }, 2_300);
         }
 
         function createSurrealHaloTexture() {
@@ -893,12 +866,6 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
 
                 this.lastStepPhase = null;
                 this.stepsTaken = 0;
-                this.nameTag = document.createElement('div');
-                this.nameTag.className = 'cupid-name-tag cupid-scene-label';
-                this.nameTag.textContent = this.guardName;
-                // Share the scene's stacking context so its modal covers these labels.
-                sceneRoot.appendChild(this.nameTag);
-
             }
 
             pickNewTarget() {
@@ -1243,20 +1210,6 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
                 if (this.model && this.state !== 'entering' && this.state !== 'waiting') {
                     this.model.position.y = this.groundY;
                 }
-
-                if (this.nameTag?.classList.contains('visible')) this.updateNameTagPosition();
-            }
-
-            updateNameTagPosition() {
-                this.model.updateWorldMatrix(true, false);
-                const namePosition = new THREE.Vector3().setFromMatrixPosition(this.model.matrixWorld);
-                namePosition.y += 12;
-                namePosition.project(camera);
-
-                const nameX = (namePosition.x * 0.5 + 0.5) * window.innerWidth;
-                const nameY = (0.5 - namePosition.y * 0.5) * window.innerHeight;
-                this.nameTag.style.left = `${nameX}px`;
-                this.nameTag.style.top = `${nameY}px`;
             }
         }
 
@@ -2152,11 +2105,11 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
                 hudShown = true;
             }
 
-            if (episodeStartedAt !== null && !cupidNamesHaveAppeared && !cupidNameSequenceActive &&
+            if (episodeStartedAt !== null && !cupidEntranceComplete && !cupidEntranceSettling &&
                 guards.length === numGuards && guards.every(guard => guard.hasLanded)) {
                 episodeStats.hidden = false;
                 closeCupidIdCard();
-                beginCupidNameSequence();
+                finishCupidEntrance();
             }
 
             const focusFinished = updateCameraFocus(delta);
@@ -2168,7 +2121,7 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
                 updateFundPickups(idiaPlayer.visibleModel.position, idiaPlayer.footHeight);
             }
             beginCupidEntrance();
-            if (cupidNamesHaveAppeared && !idiaMapTipsShown && idiaPlayer.hasWalked && !idiaPlayer.presenting) {
+            if (cupidEntranceComplete && !idiaMapTipsShown && idiaPlayer.hasWalked && !idiaPlayer.presenting) {
                 idiaMapTipsShown = true;
                 idiaMapTips.hidden = false;
             }
@@ -2302,7 +2255,7 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
 
         rosterItems.forEach((item, index) => {
             item.addEventListener('click', () => {
-                if (guardsById[index] && hudShown && !cupidNameSequenceActive) {
+                if (guardsById[index] && hudShown && !cupidEntranceSettling) {
                     closeRosterList();
                     openCupidIdCard(index);
                     playSelectionSound();

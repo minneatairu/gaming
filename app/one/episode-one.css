@@ -375,11 +375,10 @@ body:has(.episode-one) {
     z-index: 1300;
 }
 .intro-character-name {
-    --cupid-name-size: clamp(2.8rem, 4.5vw, 5rem);
-    transform: rotate(-3deg);
+    font-size: clamp(2.8rem, 4.5vw, 5rem);
     isolation: isolate;
 }
-.cupid-name-tag, .intro-character-name {
+.cupid-name-tag {
     color: #fed959;
     font-family: 'MuseoModerno', sans-serif;
     font-size: var(--cupid-name-size);
@@ -403,7 +402,7 @@ body:has(.episode-one) {
     transform: translate(-50%, -100%) scale(1) rotate(-3deg);
 }
 @media (max-width: 600px) {
-    .intro-character-name { --cupid-name-size: clamp(1.6rem, 8vw, 2.8rem); }
+    .intro-character-name { font-size: clamp(1.6rem, 8vw, 2.8rem); }
     .episode-one {
         --cupid-name-size: clamp(1.2rem, 6vw, 2.2rem);
     }
@@ -971,10 +970,8 @@ body[data-episode-screenshot="true"] :is(
     gap: min(3dvh, 1.5rem);
     background: none;
     border: none;
-    color: #f4e6d0;
+    color: inherit;
     font: inherit;
-    font-size: clamp(1.1rem, 3vw, 2rem);
-    text-shadow: 0 2px 4px #000;
     cursor: pointer;
     padding: 0;
 }
@@ -1461,6 +1458,10 @@ button.episode-map-dot:focus-visible {
 #venus-prompt {
     margin: 0;
     font-size: min(9vw, 12dvh, 6.5rem);
+}
+.game-context p,
+#venus-prompt,
+.intro-character-name {
     font-weight: 800;
     line-height: 1.08;
     text-align: center;
@@ -1479,12 +1480,15 @@ button.episode-map-dot:focus-visible {
     .game-context p,
     #venus-prompt {
         font-size: min(10vw, 10dvh);
+    }
+    .game-context p,
+    #venus-prompt,
+    .intro-character-name {
         text-shadow: var(--short-shadow);
     }
 }
 .context-controls {
     color: #f4e6d0;
-    text-shadow: 0 2px 8px #000;
     position: absolute;
     inset: auto var(--frame-width) calc(var(--frame-width) + 3dvh);
     display: flex;
@@ -1492,17 +1496,23 @@ button.episode-map-dot:focus-visible {
     gap: clamp(8px, 3vw, 32px);
 }
 .context-controls button {
-    padding: 0 6px;
+    display: grid;
+    place-items: center;
+    min-width: 44px;
+    padding: 0;
     min-height: 44px;
     color: inherit;
     background: transparent;
     border: 0;
     cursor: pointer;
-    font: inherit;
-    font-size: clamp(14px, 1.4vw, 18px);
-    text-shadow: inherit;
 }
-.context-controls button:hover { text-decoration: underline; }
+.context-controls svg {
+    width: 28px;
+    height: 28px;
+    fill: currentColor;
+    filter: drop-shadow(0 2px 4px #000);
+}
+.context-controls button:hover svg { transform: scale(1.12); }
 @media (prefers-reduced-motion: reduce) {
     .game-context p { animation-name: context-hold; }
 }

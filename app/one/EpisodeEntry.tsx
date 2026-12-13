@@ -1,7 +1,6 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { characterShadow } from '../../public/episode-one/character-shadow';
 import { createTitleTextShadow, getTitleTheme, TITLE_THEME_STORAGE_KEY } from '@/lib/title-theme';
 
 import { AuctionContext } from './AuctionItem';
@@ -39,9 +38,23 @@ function GameContext({ onDone }: { onDone: () => void }) {
         </p>
       </div>
       <div className="context-controls">
-        <button type="button" onClick={onDone}>Skip</button>
-        <button type="button" onClick={() => setPaused(!paused)}>{paused ? 'Resume' : 'Pause'}</button>
-        <button type="button" onClick={advance}>{last ? 'Choose player' : 'Next'} →</button>
+        <button type="button" onClick={onDone} aria-label="Skip intro" title="Skip intro">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M1 5v14l9-7zM10 5v14l9-7zM20 5h3v14h-3z" />
+          </svg>
+        </button>
+        <button type="button" onClick={() => setPaused(!paused)}
+          aria-label={paused ? 'Resume' : 'Pause'} title={paused ? 'Resume' : 'Pause'}>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d={paused ? 'M6 4v16l14-8z' : 'M5 4h5v16H5zM14 4h5v16h-5z'} />
+          </svg>
+        </button>
+        <button type="button" onClick={advance}
+          aria-label={last ? 'Choose player' : 'Next'} title={last ? 'Choose player' : 'Next'}>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 5v14l11-7zM16 5h4v14h-4z" />
+          </svg>
+        </button>
       </div>
     </div>
   );
@@ -123,7 +136,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
                     <span className="episode-entry-portrait">
                       <img src={id === 'B' ? '/idiab.png' : '/idia-q.png'} alt="" />
                     </span>
-                    <span className="intro-character-name" style={{ textShadow: characterShadow(Math.PI / 4) }}>
+                    <span className="intro-character-name">
                       Venus<sup className="idia-suffix">({id})</sup>
                     </span>
                   </button>

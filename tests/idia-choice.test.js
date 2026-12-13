@@ -105,23 +105,22 @@ test('the camera advances while Idia Q holds still and Idia B keeps her idle ani
   }
 });
 
-test('walking instructions wait two seconds after the last Cupid label fades', () => {
+test('walking instructions wait two seconds after the Cupids enter without overhead labels', () => {
   let now = 0;
   const timers = [];
   const shown = [];
-  const sequence = runtime.slice(runtime.indexOf('function beginCupidNameSequence()'), runtime.indexOf('function createSurrealHaloTexture'));
-  vm.runInNewContext(sequence + 'beginCupidNameSequence()', {
-    CUPID_HEADSHOTS: [], cupidNameSequenceActive: false, applyDimensionalShadow() {},
-    guards: [1, 2, 3].map(() => ({ nameTag: { classList: { add() {}, remove() {} } } })),
+  const sequence = runtime.slice(runtime.indexOf('function finishCupidEntrance()'), runtime.indexOf('function createSurrealHaloTexture'));
+  vm.runInNewContext(sequence + 'finishCupidEntrance()', {
+    CUPID_HEADSHOTS: [], cupidEntranceSettling: false, cupidEntranceComplete: false,
     sceneTimeout(callback, delay) { timers.push({ callback, at: now + delay }); },
     idiaPlayer: { active: true, showWalkingInstructions() { shown.push(now); } },
   });
   while (timers.length) {
     timers.sort((a, b) => a.at - b.at);
     const { at, callback } = timers.shift();
-    if (at > 8000) break;
     now = at;
     callback();
   }
-  assert.deepEqual(shown, [8000]);
+  assert.deepEqual(shown, [2000]);
+  assert.doesNotMatch(runtime, /this\.nameTag|cupid-scene-label/);
 });
