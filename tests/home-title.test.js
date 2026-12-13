@@ -37,7 +37,7 @@ test('home renders Episode One with its stylesheet, static title and Start butto
   assert.equal(home.default, episode.default);
   const html = renderToStaticMarkup(React.createElement(home.default));
   assert.match(html, /episode-entry-scene/);
-  assert.match(html, /BBL<.*Benin Bronze Loot.*START/);
+  assert.match(html, /<span>B<\/span><span>B<\/span><span>L<\/span>.*Benin Bronze Loot.*START/);
   assert.doesNotMatch(html, /Opponents of repatriation/);
   assert.doesNotMatch(html, /episode-entry-portrait/);
   assert.doesNotMatch(html, /optimized/i);
@@ -93,7 +93,7 @@ test('HOLD keeps gameplay unmounted until reconsidering and funding Venus B', as
     }
   }
   findButton('START')();
-  for (const text of ['1897', '2666', 'But,']) {
+  for (const text of ['1897', '2666', 'But']) {
     assert.ok(renderToStaticMarkup(render()[1]).includes(text));
     findButton('CONTINUE')();
   }

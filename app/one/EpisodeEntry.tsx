@@ -175,7 +175,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
           {(screen === 'title' || step >= 0) && <Runway visible={screen === 'title' || screen === 'venus'} />}
           <div key={screen} className="prologue-page" data-screen={screen} ref={page} tabIndex={-1}>
             {screen === 'title' && <>
-              <h1 className="prologue-type">BBL</h1>
+              <h1 className="prologue-type" aria-label="BBL"><span>B</span><span>B</span><span>L</span></h1>
               <p className="prologue-kicker">Benin Bronze Loot</p>
               <button onClick={() => setScreen('history')}>START</button>
             </>}
@@ -190,7 +190,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
               </div>
             </>}
             {screen === 'venus' && <>
-              <h1 className="prologue-type">But,</h1>
+              <h1 className="prologue-type">But</h1>
               <div className="prologue-copy">
                 <p>Venus wants to resell them to fund a BBL.</p>
                 <p>After all, repatriation has no terms &amp; conditions.</p>

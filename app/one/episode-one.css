@@ -1572,6 +1572,9 @@ button.episode-map-dot:focus-visible {
 }
 
 #game-population {
+    width: min(18rem, 100%);
+    box-sizing: border-box;
+    justify-content: center;
     display: flex;
     align-self: flex-end;
     letter-spacing: 1px;
@@ -1624,6 +1627,10 @@ button.episode-map-dot:focus-visible {
     font: 450 clamp(1rem, min(2vw, 3dvh), 2rem)/1.45 'MuseoModerno', sans-serif;
 }
 .episode-entry { z-index: 1500; isolation: isolate; }
+.episode-entry:has(> [data-screen=title]) {
+    background: linear-gradient(#08070766, #08070766), url("/leopard-fur.png") center / cover;
+}
+[data-screen=title] .prologue-type { text-shadow: 0 3px 16px #0009; }
 .prologue-page {
     position: relative;
     min-height: 100%;
@@ -1640,7 +1647,19 @@ button.episode-map-dot:focus-visible {
 .prologue-page:not([data-screen=title]) { animation: prologue-fade .48s ease-out both; }
 @keyframes prologue-fade { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: no-preference) {
-    .episode-entry:not([data-reduced]) [data-screen=title] :is(.prologue-type, .prologue-kicker) {
+    .episode-entry:not([data-reduced]) [data-screen=title] .prologue-type span {
+        position: relative;
+        opacity: 0;
+        /* Keep the title readable even if the model never loads. */
+        animation: prologue-fade .2s 4s forwards;
+    }
+    .episode-entry:not([data-reduced]) [data-screen=title] .prologue-type:has([data-stepping]) span { animation: none; }
+    .episode-entry:not([data-reduced]) [data-screen=title] .prologue-type span[data-stepping] {
+        animation: none;
+        opacity: var(--landing);
+        top: calc((var(--landing) - 1) * .38em);
+    }
+    .episode-entry:not([data-reduced]) [data-screen=title] .prologue-kicker {
         animation: prologue-fade 1.2s ease-out both;
     }
 }
@@ -1664,7 +1683,10 @@ button.episode-map-dot:focus-visible {
     letter-spacing: .23em;
 }
 .prologue-kicker { padding-left: .23em; }
-[data-screen=title] .prologue-type { margin-bottom: max(-.08em, -3dvh); }
+.prologue-page[data-screen=title] { gap: 0; }
+[data-screen=title] .prologue-type { text-box: trim-end cap alphabetic; }
+[data-screen=title] .prologue-kicker { text-box: trim-start cap alphabetic; padding-top: .04em; }
+[data-screen=title] button { margin-top: clamp(20px, 4dvh, 56px); }
 [data-screen=title] .prologue-kicker { font-size: min(6.7vw, 11dvh); letter-spacing: .08em; padding-left: .08em; white-space: nowrap; line-height: 1.1; }
 .prologue-copy { max-width: 38em; }
 .prologue-copy p + p { margin-top: .55em; }
@@ -1743,7 +1765,9 @@ button.episode-map-dot:focus-visible {
     #pause-actions:not([hidden]) { flex-direction: column; }
 }
 @media (max-height: 530px) and (orientation: landscape) {
-    .prologue-page:not([data-screen=mission]) { gap: 12px; padding-top: 12px; }
+    .prologue-page:not([data-screen=mission]) { padding-top: 12px; }
+    .prologue-page:not([data-screen=mission], [data-screen=title]) { gap: 12px; }
+    [data-screen=title] button { margin-top: 12px; }
     .prologue-page:is([data-screen=history], [data-screen=future]) { padding-top: 12px; }
     .prologue-page:has(footer) { padding-bottom: 66px; }
     .prologue-page footer { bottom: 8px; }

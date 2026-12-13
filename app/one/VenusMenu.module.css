@@ -7,7 +7,7 @@
   height: min(850px, 92dvh);
   max-height: 96dvh;
   padding: clamp(12px, 3dvh, 30px) clamp(16px, 5vw, 55px);
-  border: clamp(12px, 1.4vw, 16px) solid transparent;
+  border: clamp(16px, 2vw, 24px) solid transparent;
   background: linear-gradient(#110e11, #0e0c0f) padding-box,
               url('/leopard-fur.png') center / 280px border-box;
   color: #f4e6d0;
@@ -43,7 +43,7 @@
   display: flex;
   flex-direction: column;
   justify-content: safe center;
-  padding-block: 1.5rem;
+  padding-block: 1rem;
 }
 .row {
   display: grid;
@@ -76,7 +76,7 @@
 .frame {
   position: relative;
   aspect-ratio: 3 / 4;
-  padding: clamp(6px, 1.25vw, 14px);
+  padding: clamp(9px, 1.8vw, 21px);
   background: url('/leopard-fur.png') center / 195px;
   box-shadow: 0 12px 28px #0007, inset 0 0 5px #230f02;
 }
@@ -97,7 +97,6 @@
   width: 100%;
   height: 100%;
   object-fit: contain;
-  mix-blend-mode: screen;
   mask-image: radial-gradient(ellipse closest-side, black 87%, transparent);
 }
 .fabric {
@@ -138,7 +137,7 @@
 .details strong { color: #ffdf99; }
 .menu [role=status] { text-align: center; }
 @media (max-width: 520px) {
-  .menu { font-size: 12px; width: 96vw; height: min(570px, 92dvh); padding-inline: 10px; border-width: 7px; }
+  .menu { font-size: 12px; width: 96vw; height: min(570px, 92dvh); padding-inline: 10px; border-width: 11px; }
   .rim { padding: 2px; }
   .state { width: 22px; height: 22px; }
 }
