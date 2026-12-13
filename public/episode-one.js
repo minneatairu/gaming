@@ -1,10 +1,11 @@
+import { createFundPickups } from '/episode-one/fund-pickups.js';
 import { moveEscort } from '/episode-one/escort.js';
 import { characterShadow } from '/episode-one/character-shadow.js';
 import { addCupidLighting, applySceneToneMapping, createCheckerboardMaterial, DESKTOP_GROUND_LEVEL } from '/episode-one/scene-look.js?v=cream-tiles';
 import { createIdiaShadowFollow } from '/episode-one/idia-shadow-follow.js?v=20261018';
 import { createCupidFinishes, finishCupidMesh, chooseCupidColor, chooseOrangeCupidCount } from '/episode-one/cast.js?v=player-gold';
 import { createPlayerMenu } from '/episode-one/player-menu.js';
-import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js?v=player-fill';
+import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js?v=fund-pickups';
 
         import * as THREE from 'https://unpkg.com/three@0.158.0/build/three.module.js';
         import { GLTFLoader } from 'https://unpkg.com/three@0.158.0/examples/jsm/loaders/GLTFLoader.js';
@@ -229,6 +230,7 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
 
         // Environment
         const GROUND_LEVEL = DESKTOP_GROUND_LEVEL;
+        let updateFundPickups;
         const groundSize = 240;
         const planeGeometry = new THREE.PlaneGeometry(groundSize, groundSize);
         const plane = new THREE.Mesh(planeGeometry, createCheckerboardMaterial(THREE, groundSize));
@@ -2159,6 +2161,12 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
 
             const focusFinished = updateCameraFocus(delta);
             idiaPlayer.update(delta);
+            if (!episodeStats.hidden && idiaPlayer.visibleModel && !idiaPlayer.presenting) {
+                updateFundPickups ??= createFundPickups(THREE, rotatingWorld, GROUND_LEVEL, count => {
+                    window.dispatchEvent(new CustomEvent('bbl-fund-pickup', { detail: count }));
+                });
+                updateFundPickups(idiaPlayer.visibleModel.position, idiaPlayer.footHeight);
+            }
             beginCupidEntrance();
             if (cupidNamesHaveAppeared && !idiaMapTipsShown && idiaPlayer.hasWalked && !idiaPlayer.presenting) {
                 idiaMapTipsShown = true;

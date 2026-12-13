@@ -1,3 +1,7 @@
+"use client";
+
+import { useEffect, useState } from "react";
+
 const costs = [
   ["Consultation", 250],
   ["Deposit", 1000],
@@ -15,13 +19,24 @@ const dollars = new Intl.NumberFormat("en-US", {
   style: "currency", currency: "USD", maximumFractionDigits: 0,
 });
 
-export default function VenusFund({ saved }: { saved: number }) {
+export default function VenusFund() {
+  const [saved, setSaved] = useState(0);
+  useEffect(() => {
+    function collect(event: Event) {
+      const tier = tiers[(event as CustomEvent<number>).detail - 1];
+      if (tier) setSaved(tier.target);
+    }
+    window.addEventListener("bbl-fund-pickup", collect);
+    return () => window.removeEventListener("bbl-fund-pickup", collect);
+  }, []);
+
+
   const next = tiers.find(tier => saved < tier.target);
   const percent = Math.min(100, Math.floor(100 * Math.max(0, saved) / goal));
   return (
     <details className="venus-fund">
       <summary aria-label={`BBL Fund, ${percent}% funded`}>
-        <span className="fund-title">BBL Fund: {percent}%</span>
+        <span className="fund-title" aria-live="polite">BBL Fund: {percent}%</span>
         <progress aria-label="Fund progress" value={saved} max={goal} />
       </summary>
       <table aria-label="Savings milestones">

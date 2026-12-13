@@ -23,8 +23,8 @@ export default function EpisodeExperience() {
         <p>Esc to stop.</p>
       </div>
       <div id="idia-map-tips" aria-hidden="true" hidden>
-        <p>You are the blue arrow on the map</p>
-        <p>Use it to find your way around</p>
+        <p>The CUPIDs are your inner voices. Some will get in your way.</p>
+        <p>Dodge them. Outrun them. Whatever you do, don&apos;t let them come between you and your BBL.</p>
       </div>
       <p id="idia-player-status" role="status" />
       <p id="cupid-performance-notice" role="status" hidden />
@@ -52,11 +52,11 @@ export default function EpisodeExperience() {
             <div id="map-cupid-tracker" className="episode-map-tracker episode-map-tracker--hq" />
           </div>
         </aside>
-        <VenusFund saved={0} />
+        <VenusFund />
         <AuctionItem />
       </div>
    
-      <Script src="/episode-one.js?v=bbl-cast-fill" type="module" strategy="afterInteractive" />
+      <Script src="/episode-one.js?v=fund-pickups" type="module" strategy="afterInteractive" />
     </main>
   );
 }

@@ -1015,7 +1015,6 @@ body[data-episode-screenshot="true"] :is(
     .episode-entry-exiting { animation-duration: 1ms; }
 }
 #cupid-performance-notice,
-.game-context p,
 #idia-instruction-slides p,
 #idia-map-tips p {
     margin: 0 0 0.95em;
@@ -1052,7 +1051,6 @@ body[data-episode-screenshot="true"] :is(
     font-family: 'MuseoModerno', sans-serif;
     text-align: center;
 }
-.game-context p,
 #idia-instruction-slides p,
 #idia-map-tips p {
     grid-area: 1 / 1;
@@ -1456,19 +1454,31 @@ button.episode-map-dot:focus-visible {
 }
 
 .game-context {
-    width: min(78vw, 56rem);
+    width: min(81vw, 70rem);
     text-align: center;
+}
+.game-context p,
+#venus-prompt {
+    margin: 0;
+    font-size: min(9vw, 12dvh, 6.5rem);
+    font-weight: 800;
+    line-height: 1.08;
+    text-align: center;
+    text-wrap: balance;
+    text-shadow: var(--episode-title-shadow);
 }
 .game-context p {
     overflow-wrap: anywhere;
+    animation: idia-instruction-slide 3.2s ease-in-out both;
 }
 .game-context .long-slide {
-    font-size: min(6vw, 6.5dvh, 3.25rem);
+    font-size: min(7vw, 7.5dvh, 4rem);
     text-shadow: var(--short-shadow);
 }
 @media (max-width: 600px), (max-height: 550px) {
-    .game-context p {
-        font-size: min(9vw, 9dvh);
+    .game-context p,
+    #venus-prompt {
+        font-size: min(10vw, 10dvh);
         text-shadow: var(--short-shadow);
     }
 }
@@ -1489,7 +1499,7 @@ button.episode-map-dot:focus-visible {
     border: 0;
     cursor: pointer;
     font: inherit;
-    font-size: clamp(12px, 1.2vw, 16px);
+    font-size: clamp(14px, 1.4vw, 18px);
     text-shadow: inherit;
 }
 .context-controls button:hover { text-decoration: underline; }
@@ -1497,13 +1507,3 @@ button.episode-map-dot:focus-visible {
     .game-context p { animation-name: context-hold; }
 }
 @keyframes context-hold { from, to { opacity: 1; } }
-
-#venus-prompt {
-    margin: 0;
-    color: #f4e6d0;
-    font-size: clamp(1.4rem, min(5vw, 6dvh), 3rem);
-    font-weight: 600;
-    line-height: 1.2;
-    text-align: center;
-    text-shadow: 0 2px 8px #000;
-}
