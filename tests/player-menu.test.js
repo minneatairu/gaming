@@ -14,21 +14,32 @@ function setup(storage = new Map()) {
   const trigger = { classList: new Set(), addEventListener(_, fn) { this.open = fn; } };
   trigger.classList.remove = trigger.classList.delete;
   const counter = {};
+  const canvas = { clientWidth: 400, hasPointerCapture: () => true, setPointerCapture() {} };
+  const tabs = ['character', 'upgrades'].map(id => ({
+    getAttribute: () => id, setAttribute(key, value) { this[key] = value; }, focus() {},
+  }));
+  const arrows = [-1, 1].map(direction => ({ dataset: { direction: String(direction) } }));
+  const angles = [];
   const dialog = {
-    querySelector: () => ({}), querySelectorAll: selector => selector === '[data-player]' ? Object.values(buttons) : [counter],
+    querySelector: selector => selector === '#venus-render' ? canvas : {},
+    querySelectorAll: selector => ({
+      '[data-player]': Object.values(buttons), '[role=tab]': tabs,
+      '[data-direction]': arrows, '[data-unlocks]': [counter],
+    })[selector],
     addEventListener(name, fn) { this[name] = fn; }, showModal() { this.open = true; },
   };
   const create = vm.runInNewContext(fs.readFileSync('public/episode-one/player-menu.js', 'utf8')
     .replace('export ', '') + '\ncreatePlayerMenu', {
-    AbortController,
+    AbortController, ResizeObserver: class { observe() {} },
+    requestAnimationFrame: fn => fn(), cancelAnimationFrame() {},
     document: { getElementById: id => id === 'players-btn' ? trigger : dialog, querySelector: () => null },
     localStorage: { getItem: key => storage.get(key), setItem: (key, value) => storage.set(key, value) },
   });
   const played = [];
   const player = { active: true, entranceCameraActive: false, switchPlayer: key => played.push(key) };
-  const travel = create(player, () => {}, () => {}, () => {});
+  const travel = create(player, () => {}, () => {}, angle => angles.push(angle));
   const choose = key => dialog.click({ target: { closest: () => buttons[key] } });
-  return { travel, trigger, dialog, buttons, counter, choose, played, player };
+  return { tabs, arrows, canvas, angles, travel, trigger, dialog, buttons, counter, choose, played, player };
 }
 
 test('VENUS retains travel unlocks when switching embodiments and reopening', async () => {
@@ -72,4 +83,23 @@ test('closing VENUS cancels pending changes', async () => {
   assert.equal(pending.aborted, true);
   trigger.open();
   assert.equal(buttons.B['aria-pressed'], 'true');
+});
+
+test('VENUS rotates the preview independently and defaults to Character on reopen', async () => {
+  const { trigger, dialog, tabs, canvas, angles, played, arrows } = setup();
+  trigger.open();
+  canvas.onpointerdown({ isPrimary: true, button: 0, clientX: 20 });
+  canvas.onpointermove({ clientX: 120 });
+  assert.equal(angles.at(-1), -Math.PI / 2);
+  tabs[1].onclick();
+  assert.equal(tabs[1]['aria-selected'], 'true');
+  assert.deepEqual(played, []);
+  tabs[0].onclick();
+  assert.equal(angles.at(-1), -Math.PI / 2);
+  for (const arrow of arrows) await dialog.click({ target: { closest: () => arrow } });
+  assert.deepEqual(played, ['Q', 'B']);
+  tabs[1].onclick();
+  dialog.close();
+  trigger.open();
+  assert.equal(tabs[0]['aria-selected'], 'true');
 });

@@ -166,8 +166,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
               <button onClick={() => setScreen(narrative[step + 1] ?? 'question')}>CONTINUE</button>
             </footer>}
             {screen === 'question' && <>
-              <h1 className="prologue-type">Q.</h1>
-              <p className="prologue-copy">Will U fund her BBL or hold the Bronzes in the West?</p>
+              <h1 className="prologue-copy">Will U fund her BBL or hold the Bronzes in the West?</h1>
               <div className="intro-responses" aria-busy={pending}>
                 <button disabled={pending} onClick={() => decide('FUND')}>FUND</button>
                 <button disabled={pending} onClick={() => decide('HOLD')}>HOLD</button>

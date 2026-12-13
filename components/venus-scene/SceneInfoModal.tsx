@@ -5,8 +5,8 @@ import content from './aboutContent.json';
 import PriceArchive from './PriceArchive';
 import s from './SceneInfoModal.module.css';
 
-const { context, credits } = content;
-const tabs = ['About', 'Context', 'Price Archive', 'Credits'];
+const { credits } = content;
+const tabs = ['About', 'Price Archive', 'Credits'];
 
 export default function SceneInfoModal({ children }: { children: ReactNode }) {
   const [active, setActive] = useState(0);
@@ -44,13 +44,9 @@ export default function SceneInfoModal({ children }: { children: ReactNode }) {
       {tabs.map((tab, index) => (
         <section key={tab} role="tabpanel" id={'info-section-' + index}
           aria-labelledby={'info-tab-' + index} hidden={active !== index} tabIndex={0}>
-          {index === 0 && <article>{children}</article>}
-          {index === 1 && <article>
-            <h2>{context.heading}</h2>
-            {context.paragraphs.map((text, i) => <p key={i}>{text}</p>)}
-          </article>}
-          {index === 2 && active === index && <PriceArchive />}
-          {index === 3 && <dl>{credits.map(({ heading, entries }) => (
+          {tab === 'About' && <article>{children}</article>}
+          {tab === 'Price Archive' && active === index && <PriceArchive />}
+          {tab === 'Credits' && <dl>{credits.map(({ heading, entries }) => (
             <div key={heading}>
               <dt>{heading}</dt>
               <dd>{entries.map((entry, i) => <p key={i}>{entry}</p>)}</dd>

@@ -42,7 +42,6 @@ export default function VenusFund() {
         </tbody>
       </table>
     </details>
-    <VenusMenu balance={dollars.format(saved)} percent={percent} completed={completed}
-      tier={next ? `Tier ${completed + 1} · ${next.name}` : 'Tier 5 · Aftercare complete'} />
+    <VenusMenu />
   </>;
 }

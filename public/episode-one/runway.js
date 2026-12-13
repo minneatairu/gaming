@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
-import { loadPlayerAsset, createPlayerPreparer } from './idia-player.js?v=walker';
+import { loadPlayerAsset, createPlayerPreparer, leopardMaterial } from './idia-player.js?v=walker-print';
 import { createCastLighting } from './cast-lighting.js';
 import { readPreferences } from './preferences.js';
 import { addCupidLighting, applySceneToneMapping, createMetalEnvironment } from './scene-look.js?v=runway';
@@ -11,12 +11,25 @@ export async function loadRunway() {
     decoder.setDecoderPath('https://unpkg.com/three@0.158.0/examples/jsm/libs/draco/');
     const loader = new GLTFLoader().setDRACOLoader(decoder);
     const asset = await loadPlayerAsset(loader, 'walker').finally(() => decoder.dispose());
+    let print, textureReady;
     const prepare = createPlayerPreparer({
         THREE,
+        blueReplacement() {
+            if (!print) {
+                const texture = new THREE.Texture();
+                textureReady = new THREE.ImageLoader().loadAsync('/leopard-fur.png').then(image => {
+                    texture.image = image;
+                    texture.needsUpdate = true;
+                });
+                print = leopardMaterial(THREE, texture);
+            }
+            return print;
+        },
         createMetalEnvMap: colors => createMetalEnvironment(THREE, colors),
         ...createCastLighting(THREE, { value: readPreferences().visuals ? 1 : 0 }),
     });
     const player = prepare(asset.scene, asset.animations, 'walker');
+    await textureReady;
     const scene = new THREE.Scene();
     const root = new THREE.Group();
     root.add(player.visual);
@@ -27,7 +40,7 @@ export async function loadRunway() {
     let renderer;
     let observer;
 
-    function show(canvas, reduced) {
+    function show(canvas, reduced, step) {
         renderer ??= new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
         applySceneToneMapping(THREE, renderer);
         renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -54,9 +67,13 @@ export async function loadRunway() {
         if (reduced) return;
         root.position.x = -camera.right;
         const clock = new THREE.Clock();
+        const duration = player.walk?.getClip().duration;
+        const foot = () => player.walk.time < duration / 2;
         renderer.setAnimationLoop(() => {
             const dt = Math.min(clock.getDelta(), 0.08);
+            const previousFoot = duration && foot();
             player.mixer.update(dt);
+            if (duration && foot() !== previousFoot && Math.abs(root.position.x) <= camera.right) step();
             root.position.x += dt * 6.5;
             if (root.position.x > edge) root.position.x -= 2 * edge;
             draw();

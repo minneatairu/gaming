@@ -62,7 +62,7 @@ export default function EpisodeExperience() {
         <AuctionItem />
       </div>
    
-      <Script src="/episode-one.js?v=briefing" type="module" strategy="afterInteractive" />
+      <Script src="/episode-one.js?v=venus-tabs" type="module" strategy="afterInteractive" />
     </main>
   );
 }

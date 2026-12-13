@@ -35,7 +35,7 @@ export function finishCupidMesh(node, finishes) {
 }
 
 // GLTFLoader can split a named accessory into several child meshes.
-export function finishUnlockedPlayer(model, variant, gold, applyRimGlow, random = Math.random) {
+export function finishUnlockedPlayer(model, variant, gold, applyRimGlow, random = Math.random, blueReplacement) {
   const walker = variant === 'walker';
   const color = walker ? (random() < 0.35 ? 0x50c878 : 0x1d8ee5) : 0x00a86b;
   const accessory = walker
@@ -53,6 +53,7 @@ export function finishUnlockedPlayer(model, variant, gold, applyRimGlow, random 
     }
     const finish = material => {
       if (useGold || matches(material.name) || isCupidGold(node, material)) return gold;
+      if (color === 0x1d8ee5 && blueReplacement) return blueReplacement();
       const copy = material.clone();
       copy.color?.setHex(color);
       if (!walker) {

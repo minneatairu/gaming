@@ -1,3 +1,4 @@
+import { createHeelClick } from '/episode-one/heel-click.js';
 import { createCastLighting } from '/episode-one/cast-lighting.js';
 import { createPopulation } from '/episode-one/population.js';
 import { readPreferences, volume } from '/episode-one/preferences.js';
@@ -10,7 +11,7 @@ import { characterShadow } from '/episode-one/character-shadow.js';
 import { createMetalEnvironment, addCupidLighting, applySceneToneMapping, createCheckerboardMaterial, DESKTOP_GROUND_LEVEL } from '/episode-one/scene-look.js?v=runway';
 import { createIdiaShadowFollow } from '/episode-one/idia-shadow-follow.js?v=20261018';
 import { createCupidFinishes, finishCupidMesh, chooseCupidColor, chooseOrangeCupidCount } from '/episode-one/cast.js?v=player-gold';
-import { createPlayerMenu } from '/episode-one/player-menu.js?v=venus';
+import { createPlayerMenu } from '/episode-one/player-menu.js?v=tabs';
 import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js?v=runway';
 
         import * as THREE from 'https://unpkg.com/three@0.158.0/build/three.module.js';
@@ -481,48 +482,9 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
             }
         }
 
-        const heelBuffers = [];
-        let heelIndex = 0;
-        function makeHeelStrike(rate) {
-            const buffer = audioCtx.createBuffer(1, Math.ceil(rate * 0.16), rate);
-            const samples = buffer.getChannelData(0);
-            // Short bands of impact noise give the heel a hard edge and a hollow body.
-            function contact(delay, volume, hardness) {
-                const start = Math.round(delay * rate);
-                const smoothing = hz => 1 - Math.exp(-2 * Math.PI * hz / rate);
-                const high = smoothing(6200 * hardness);
-                const mid = smoothing(1450 * hardness);
-                const low = smoothing(320);
-                const bass = smoothing(90);
-                let edge = 0, wood = 0, floor = 0, rumble = 0;
-                for (let i = start; i < samples.length; i++) {
-                    const t = (i - start) / rate;
-                    const noise = Math.random() * 2 - 1;
-                    edge += high * (noise - edge);
-                    wood += mid * (noise - wood);
-                    floor += low * (noise - floor);
-                    rumble += bass * (noise - rumble);
-                    samples[i] += volume * (
-                        (edge - wood) * hardness * Math.exp(-480 * t) +
-                        (wood - floor) * Math.exp(-155 * t) +
-                        (floor - rumble) * 1.3 * Math.exp(-70 * t)
-                    );
-                }
-            }
-            contact(0, 0.43, 1);
-            contact(0.009, 0.105, 0.8);
-            contact(0.065 + Math.random() * 0.018, 0.19, 0.48);
-            return buffer;
-        }
-
+        const playHeel = createHeelClick();
         function playHeelClick() {
-            if (globalVolume === 0 || audioCtx?.state !== 'running' || !masterGainNode) return;
-            const strike = trackSceneAudioNode(audioCtx.createBufferSource());
-            strike.buffer = heelBuffers[heelIndex] ??= makeHeelStrike(audioCtx.sampleRate);
-            strike.playbackRate.value = (heelIndex % 2 ? 0.97 : 1.02) + Math.random() * 0.02;
-            heelIndex = (heelIndex + 1) % 6;
-            strike.connect(masterGainNode);
-            strike.start();
+            if (globalVolume > 0) playHeel(audioCtx, masterGainNode, trackSceneAudioNode);
         }
 
         const pawPosition = new THREE.Vector3();
@@ -1376,22 +1338,32 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
         });
 
         // Capture the equipped mesh only when the menu opens or the player changes.
-        function drawVenusPortrait() {
+        function drawVenusPortrait(angle) {
             const model = idiaPlayer.visibleModel;
             if (!model) return;
             const canvas = document.getElementById('venus-render');
             const ctx = canvas.getContext('2d');
             const source = renderer.domElement;
-            const size = Math.min(source.width, source.height);
-            if (!ctx || !size) return;
+            const width = canvas.clientWidth;
+            const height = canvas.clientHeight;
+            if (!ctx || !width || !height || !source.width || !source.height) return;
+            const scale = Math.min(window.devicePixelRatio || 1, 2);
+            const w = Math.round(width * scale), h = Math.round(height * scale);
+            if (canvas.width !== w || canvas.height !== h) {
+                canvas.width = w;
+                canvas.height = h;
+            }
+            const crop = Math.min(source.width / w, source.height / h);
             const bounds = new THREE.Box3().setFromObject(model, true);
             const center = bounds.getCenter(new THREE.Vector3());
             const extent = bounds.getSize(new THREE.Vector3());
-            const radius = Math.max(extent.y, Math.hypot(extent.x, extent.z)) * 0.56;
-            const x = radius * source.width / size;
-            const y = radius * source.height / size;
+            const units = Math.max(extent.y / h, Math.hypot(extent.x, extent.z) / w) * 0.55 / crop;
+            const x = units * source.width;
+            const y = units * source.height;
             const portrait = new THREE.OrthographicCamera(-x, x, y, -y, 0.1, 150);
-            portrait.position.copy(model.getWorldDirection(new THREE.Vector3())).multiplyScalar(24).add(center);
+            const direction = model.getWorldDirection(new THREE.Vector3());
+            direction.applyAxisAngle(new THREE.Vector3(0, 1, 0), angle);
+            portrait.position.copy(direction).multiplyScalar(24).add(center);
             portrait.lookAt(center);
             portrait.layers.set(10);
             const isolated = [];
@@ -1406,8 +1378,8 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
             try {
                 renderer.render(scene, portrait);
                 ctx.clearRect(0, 0, canvas.width, canvas.height);
-                ctx.drawImage(source, (source.width - size) / 2, (source.height - size) / 2,
-                    size, size, 0, 0, canvas.width, canvas.height);
+                ctx.drawImage(source, (source.width - w * crop) / 2, (source.height - h * crop) / 2,
+                    w * crop, h * crop, 0, 0, w, h);
             } finally {
                 isolated.forEach(node => node.layers.disable(10));
                 renderEpisodeFrame();

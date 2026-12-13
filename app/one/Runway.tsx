@@ -1,17 +1,50 @@
 import { useEffect, useRef } from 'react';
-import { readPreferences } from '../../public/episode-one/preferences';
+import { createHeelClick } from '../../public/episode-one/heel-click';
+import { readPreferences, volume } from '../../public/episode-one/preferences';
 
 type RunwayScene = {
-  show(canvas: HTMLCanvasElement, reduced: boolean): void;
+  show(canvas: HTMLCanvasElement, reduced: boolean, step: () => void): void;
   hide(): void;
   dispose(): void;
 };
 
 export default function Runway({ visible }: { visible: boolean }) {
   const canvas = useRef<HTMLCanvasElement>(null);
+  const step = useRef<() => void>(() => {});
+  useEffect(() => {
+    const settings = readPreferences();
+    const level = volume(settings, 'effects');
+    const Audio = window.AudioContext || (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!Audio || !level || settings.reduced || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const play = createHeelClick();
+    let context: AudioContext | undefined;
+    let output: GainNode;
+    function enable() {
+      if (!Audio) return;
+      try {
+        if (!context) {
+          context = new Audio();
+          output = context.createGain();
+          output.gain.value = level;
+          output.connect(context.destination);
+        }
+        if (context.state === 'suspended') void context.resume().catch(() => {});
+      } catch { /* Audio may be restricted until a user gesture. */ }
+    }
+    step.current = () => {
+      if (context && !document.hidden && canvas.current && !canvas.current.hidden) play(context, output);
+    };
+    const events = ['pointerdown', 'keydown', 'click'];
+    events.forEach(event => window.addEventListener(event, enable, true));
+    enable();
+    return () => {
+      events.forEach(event => window.removeEventListener(event, enable, true));
+      void context?.close();
+    };
+  }, []);
   const loading = useRef<Promise<RunwayScene | null>>();
   useEffect(() => {
-    const url = '/episode-one/runway.js?v=walker-title';
+    const url = '/episode-one/runway.js?v=walker-steps';
     let disposed = false;
     loading.current = import(/* webpackIgnore: true */ url)
       .then(module => disposed ? null : module.loadRunway())
@@ -26,7 +59,7 @@ export default function Runway({ visible }: { visible: boolean }) {
     const reduced = readPreferences().reduced || matchMedia('(prefers-reduced-motion: reduce)').matches;
     loading.current?.then(scene => {
       if (!active || !scene || !canvas.current) return;
-      if (visible) scene.show(canvas.current, reduced);
+      if (visible) scene.show(canvas.current, reduced, step.current);
       else scene.hide();
     }).catch(error => console.warn('Walker preview unavailable', error));
     return () => { active = false; };

@@ -1,4 +1,4 @@
-import { finishUnlockedPlayer } from '/episode-one/cast.js?v=player-gold';
+import { finishUnlockedPlayer } from '/episode-one/cast.js?v=walker-print';
 import { applyIdiaSilver, applyIdiaFit } from '/episode-one/idia-fits.js?v=q-materials';
 import { applyBodysuitHead, createHeadMask } from '/episode-one/idia-bodysuit.js?v=playable-head-finish';
 
@@ -354,7 +354,7 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
 
 
 // The prologue uses the same visual and animation setup without installing gameplay controls.
-export function createPlayerPreparer({ THREE, silverEnvMap, createMetalEnvMap, applyRimGlow, applyCastFill }) {
+export function createPlayerPreparer({ THREE, silverEnvMap, createMetalEnvMap, applyRimGlow, applyCastFill, blueReplacement }) {
   let gold;
 
   return function prepare(model, animations, variant) {
@@ -377,23 +377,13 @@ export function createPlayerPreparer({ THREE, silverEnvMap, createMetalEnvMap, a
         gold.userData.isGolden = true;
         applyRimGlow(gold, 0xcc7700);
       }
-      finishUnlockedPlayer(model, variant, gold, applyRimGlow);
+      finishUnlockedPlayer(model, variant, gold, applyRimGlow, Math.random, blueReplacement);
       applyCastFill(model);
     } else {
       const silver = new THREE.MeshStandardMaterial({ fog: false });
       applyIdiaSilver(silver, silverEnvMap);
       const leopardMap = new THREE.TextureLoader().load('/leopard-fur.png');
-      leopardMap.colorSpace = THREE.SRGBColorSpace;
-      leopardMap.flipY = false;
-      leopardMap.wrapS = leopardMap.wrapT = THREE.RepeatWrapping;
-      leopardMap.anisotropy = 4;
-      if (variant === 'Q') leopardMap.repeat.set(3, 3);
-      const leopard = leopardMap && new THREE.MeshStandardMaterial({
-        map: leopardMap,
-        metalness: 0,
-        roughness: 0.85,
-        fog: false,
-      });
+      const leopard = leopardMaterial(THREE, leopardMap, variant === 'Q' ? 3 : 1);
       const headBone = /^(?:mixamorig\d*|def|bip01)?headx?$/;
       const shoeName = /^shoes?(?:one|two|three|four|left|right|l|r)?\d*$/i;
       const silverAccessory = /^(?:shoes?(?:one|two|three|four|left|right|l|r)?|glass(?:es)?|ears?(?:rings?|left|right|l|r)?|neck(?:lace)?)(?:\d+)?$/i;
@@ -475,5 +465,19 @@ export function loadPlayerAsset(loader, key) {
   return load(files[0]).catch(error => {
     if (!files[1]) throw error;
     return load(files[1]);
+  });
+}
+
+export function leopardMaterial(THREE, leopardMap, repeat = 1) {
+  leopardMap.colorSpace = THREE.SRGBColorSpace;
+  leopardMap.flipY = false;
+  leopardMap.wrapS = leopardMap.wrapT = THREE.RepeatWrapping;
+  leopardMap.anisotropy = 4;
+  leopardMap.repeat.set(repeat, repeat);
+  return new THREE.MeshStandardMaterial({
+    map: leopardMap,
+    metalness: 0,
+    roughness: 0.85,
+    fog: false,
   });
 }
