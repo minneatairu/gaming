@@ -53,12 +53,16 @@ export default function EpisodeExperience() {
             <div id="map-cupid-tracker" className="episode-map-tracker episode-map-tracker--hq" />
           </div>
         </aside>
+        <div id="game-population" role="group" aria-label="Population">
+          <span>ONLINE <b data-online="">—</b></span>
+          <span>NPCs <b data-npcs="">—</b></span>
+        </div>
         <VenusFund />
         <small className="game-disclaimer">BBL is a commentary on anti-repatriation discourse.</small>
         <AuctionItem />
       </div>
    
-      <Script src="/episode-one.js?v=venus-menu" type="module" strategy="afterInteractive" />
+      <Script src="/episode-one.js?v=population" type="module" strategy="afterInteractive" />
     </main>
   );
 }

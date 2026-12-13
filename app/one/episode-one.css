@@ -758,7 +758,7 @@ body:has(.episode-one) {
     box-sizing: border-box;
     width: min(18rem, 42vw);
 }
-#episode-stats, .venus-fund, .auction-item, #roster-list {
+#episode-stats, #game-population, .venus-fund, .auction-item, #roster-list {
     padding: 0.6rem;
     border: 1px solid rgb(244 230 208 / 35%);
     border-radius: 9px;
@@ -1265,7 +1265,7 @@ button.episode-map-dot:focus-visible {
     animation-play-state: paused;
 }
 
-#episode-stats[hidden] ~ :is(.venus-fund, .game-disclaimer, .auction-item) { display: none; }
+#episode-stats[hidden] ~ :is(#game-population, .venus-fund, .game-disclaimer, .auction-item) { display: none; }
 
 #episode-hud {
     display: flex;
@@ -1704,4 +1704,37 @@ button.episode-map-dot:focus-visible {
 }
 @media (prefers-reduced-motion: reduce) {
     .intro-decision { animation: none; }
+}
+
+#game-population {
+    display: flex;
+    align-self: flex-end;
+    letter-spacing: 1px;
+    background: rgb(0 0 0 / 30%);
+    backdrop-filter: blur(8px);
+}
+#game-population span {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+}
+#game-population span + span {
+    border-left: 1px solid #f4e6d040;
+    margin-left: .8rem;
+    padding-left: .8rem;
+}
+#game-population span:first-child::before {
+    content: '';
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #f4e6d066;
+}
+#game-population[data-connected="true"] span:first-child::before {
+    background: #10b981;
+    box-shadow: 0 0 6px #10b98199;
+}
+#game-population b {
+    font-variant-numeric: tabular-nums;
+    min-width: 3ch;
 }

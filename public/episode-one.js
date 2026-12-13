@@ -1,3 +1,4 @@
+import { createPopulation } from '/episode-one/population.js';
 import { readPreferences, volume } from '/episode-one/preferences.js';
 import { setupSettings } from '/episode-one/settings.js';
 import { separateCupids } from '/episode-one/cupid-collisions.js';
@@ -186,6 +187,7 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
         const cupidIdPortrait = document.getElementById('cupid-id-portrait');
         let hoveredCharacter = null;
         const episodeStats = document.getElementById('episode-stats');
+        const updatePopulation = createPopulation(document.getElementById('game-population'));
         const episodeTimecode = document.getElementById('episode-timecode');
         let episodeStartedAt = null;
         let displayedEpisodeSeconds = 0;
@@ -2103,6 +2105,7 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
             }
             separateCupids(guards, idiaEscortCupid, BOUND_LIMIT, delta);
             updateCupidRoster();
+            if (episodeStartedAt !== null) updatePopulation(guards);
 
             const guardsReadyForHud = guards.length === numGuards && guards.every(g => g.state === 'walking');
             if (!hudShown && guardsReadyForHud) {
