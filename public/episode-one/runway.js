@@ -35,18 +35,32 @@ export async function loadRunway() {
         renderer ??= new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
         applySceneToneMapping(THREE, renderer);
         renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-        let edge;
+        let phase = 0;
+        let passLength = 1;
+        // Each pass has a straight walk followed by a semicircular turn.
+        function positionWalker(halfWidth) {
+            const radius = Math.min(player.height * 0.12, halfWidth * 0.24);
+            const end = halfWidth * 0.88 - radius;
+            passLength = 2 * end + Math.PI * radius;
+            const direction = phase < 1 ? 1 : -1;
+            const distance = (phase % 1) * passLength;
+            const angle = Math.max(0, distance - 2 * end) / radius;
+            const x = Math.min(distance - end, end) + radius * Math.sin(angle);
+            root.position.x = direction * x;
+            root.position.z = -direction * radius * Math.cos(angle);
+            root.rotation.y = direction * (Math.PI / 2 - angle);
+        }
         const draw = () => renderer.render(scene, camera);
         function resize() {
             const { clientWidth: w, clientHeight: h } = canvas;
             if (!w || !h) return;
             renderer.setSize(w, h, false);
-            const halfHeight = player.height * Math.max(0.57, 0.28 * h / w);
+            const halfHeight = player.height * Math.max(0.7125, 0.35 * h / w);
             const halfWidth = halfHeight * w / h;
             Object.assign(camera, { left: -halfWidth, right: halfWidth, top: halfHeight, bottom: -halfHeight });
             camera.updateProjectionMatrix();
-            edge = halfWidth + player.height * 0.55;
-            if (reduced) root.position.x = -halfWidth * 0.42;
+            if (reduced) root.position.set(-halfWidth * 0.42, 0, 0);
+            else positionWalker(halfWidth);
             draw();
         }
         root.rotation.y = reduced ? 0.45 : Math.PI / 2;
@@ -56,7 +70,6 @@ export async function loadRunway() {
         observer = new ResizeObserver(resize);
         observer.observe(canvas);
         if (reduced) return;
-        root.position.x = -camera.right;
         const clock = new THREE.Clock();
         const duration = player.walk?.getClip().duration;
         const foot = () => player.walk.time < duration / 2;
@@ -65,8 +78,8 @@ export async function loadRunway() {
             const previousFoot = duration && foot();
             player.mixer.update(dt);
             if (duration && foot() !== previousFoot && Math.abs(root.position.x) <= camera.right) step();
-            root.position.x += dt * 6.5;
-            if (root.position.x > edge) root.position.x -= 2 * edge;
+            phase = (phase + dt * 6.5 / passLength) % 2;
+            positionWalker(camera.right);
             draw();
         });
     }
