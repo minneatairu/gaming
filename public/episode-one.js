@@ -21,7 +21,7 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
         const rimStrength = { value: settings.visuals ? 1 : 0 };
 
         function isInfoModalOpen() {
-            return document.getElementById('info-modal')?.classList.contains('visible') === true;
+            return document.getElementById('info-modal')?.open === true;
         }
 
         // Content and guard assignments are authored in the reusable React scene config.
@@ -126,7 +126,6 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
                 cupidStepDeviceCounts[id] = Math.max(cupidStepDeviceCounts[id], persistedCupidDeviceCounts[id]);
             }
             saveCupidStepDeviceCounts();
-            if (activeCupidCardGuardId != null) updateCupidIdCard(activeCupidCardGuardId);
         }
 
         async function refreshCupidStepCounts() {
@@ -169,7 +168,6 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
             if (!cupidId) return;
             cupidStepDeviceCounts[cupidId] += 1;
             saveCupidStepDeviceCounts();
-            if (activeCupidCardGuardId != null) updateCupidIdCard(activeCupidCardGuardId);
         }
 
         let cupidEntranceSettling = false;
@@ -473,6 +471,7 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
         }
         
         function resumeAudioContext() {
+            if (isInfoModalOpen()) return;
             const ctx = getAudioContext();
             if (ctx && ctx.state === 'suspended' && !isPaused) {
                 ctx.resume().catch(e => console.warn("Audio resume blocked", e));
@@ -1206,13 +1205,14 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
                     }
                 }
             }
-            const cupidId = CUPID_STEP_IDS[guardIndex];
-            const pendingSteps = cupidId
-                ? Math.max(0, cupidStepDeviceCounts[cupidId] - persistedCupidDeviceCounts[cupidId])
-                : 0;
-            document.getElementById('cupid-id-steps').textContent = cupidId
-                ? String(Math.floor(persistedCupidStepTotals[cupidId] + pendingSteps))
-                : '0';
+            const loyal = guard === idiaEscortCupid;
+            document.getElementById('cupid-behavior').textContent = loyal ? 'Loyal' : 'Obstructive';
+            document.getElementById('cupid-ability').textContent = loyal ? 'Companionship' : 'Encirclement';
+            document.getElementById('cupid-trait').textContent = loyal ? 'Threat' : 'Eliminable';
+            document.getElementById('cupid-trait-value').textContent = loyal ? 'None' : 'No';
+            document.getElementById('cupid-description').textContent = loyal
+                ? 'Unconditionally devoted to Venus and her desires.'
+                : "A manifestation of Venus's inner voices. Persistent, intrusive and impossible to eliminate.";
         }
 
         function openCupidIdCard(guardIndex, rosterPortrait = true) {
@@ -1242,6 +1242,9 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
             const portraitTarget = model.worldToLocal(target);
             focusOnGuard({ model, focusTarget: portraitTarget, portraitTarget, focusDistance: Math.max(controls.minDistance, height * 1.5) }, true);
             sceneRoot.style.removeProperty('--cupid-portrait-image');
+            const fund = document.querySelector('.venus-fund').dataset;
+            document.getElementById('venus-fund-percent').textContent = fund.percent + '%';
+            document.getElementById('venus-lots').textContent = fund.lots;
             setIdiaLabel(document.getElementById('cupid-id-name'), idiaName());
             syncScenePause();
             document.getElementById('idia-id-type').textContent = alternatePlayer ? '' :
@@ -1253,6 +1256,7 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
             const overlay = document.getElementById('cupid-id-overlay');
             const card = document.getElementById('cupid-id-card');
             if (card) {
+                card.scrollTop = 0;
                 card.toggleAttribute('data-idia', Boolean(idiaIdCamera));
                 document.getElementById('idia-id-stats').hidden = !idiaIdCamera;
             }
@@ -1294,9 +1298,7 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
             event.stopPropagation();
             closeCupidIdCard();
         });
-        setInterval(() => {
-            if (activeCupidCardGuardId != null) updateCupidIdCard(activeCupidCardGuardId);
-        }, 500);
+
 
         void refreshCupidStepCounts();
         window.setInterval(() => void syncCupidStepCounts(), 15_000);
@@ -1434,9 +1436,9 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
                 if (rosterPortrait) {
                     const width = container.clientWidth;
                     const height = container.clientHeight;
-                    // The oval's left anchor is its center after the CSS translation.
+                    // The oval is translated by half its size on both axes.
                     if (width && height && cupidIdPortrait) {
-                        camera.setViewOffset(width, height, width / 2 - cupidIdPortrait.offsetLeft, 0, width, height);
+                        camera.setViewOffset(width, height, width / 2 - cupidIdPortrait.offsetLeft, height / 2 - cupidIdPortrait.offsetTop, width, height);
                     }
                 }
                 renderer.render(scene, camera);
@@ -2273,32 +2275,14 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
                 window.dispatchEvent(new Event('venus-info-modal-close'));
                 infoBtn.focus({ preventScroll: true });
             };
-            const closeInfoModal = () => {
-                infoModal.classList.remove('visible');
-                infoModal.setAttribute('aria-hidden', 'true');
-                resumeSceneAfterInfo();
-            };
-            infoBtn.addEventListener('click', (e) => {
-                e.stopPropagation();
-                pauseSceneForInfo();
-                infoModal.classList.add('visible');
-                infoModal.setAttribute('aria-hidden', 'false');
-                const copy = infoModal.querySelector('.statement-copy');
-                copy.scrollTop = 0;
-                copy.focus({ preventScroll: true });
-            });
-            document.getElementById('info-modal-close')?.addEventListener('click', (event) => {
+            infoBtn.addEventListener('click', event => {
                 event.stopPropagation();
-                closeInfoModal();
+                if (infoModal.open) return;
+                infoModal.showModal();
+                pauseSceneForInfo();
+                infoModal.querySelector('[aria-selected="true"]')?.focus({ preventScroll: true });
             });
-            infoModal.addEventListener('click', (event) => {
-                if (event.target === infoModal) closeInfoModal();
-            });
-            document.addEventListener('keydown', (event) => {
-                if (event.key === 'Escape' && infoModal.classList.contains('visible')) {
-                    closeInfoModal();
-                }
-            });
+            infoModal.addEventListener('close', resumeSceneAfterInfo);
         }
 
         animate();

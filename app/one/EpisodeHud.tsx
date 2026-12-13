@@ -29,17 +29,27 @@ export default function EpisodeHud() {
             />
           </header>
 
-          <dl className="cupid-id-stats">
-            <div>
-              <dt>Step count</dt>
-              <dd id="cupid-id-steps">0</dd>
-            </div>
-
-          </dl>
-          <dl id="idia-id-stats" className="cupid-id-stats" hidden>
-            <div><dt>Location</dt><dd>The HQ</dd></div>
-            <div><dt>Focus</dt><dd>Venus</dd></div>
-          </dl>
+          <div id="cupid-profile">
+            <dl className="character-fields">
+              <div><dt>Type</dt><dd>NPC</dd></div>
+              <div><dt>Allegiance</dt><dd>Venus</dd></div>
+              <div><dt>Behavior</dt><dd id="cupid-behavior" /></div>
+              <div><dt>Ability</dt><dd id="cupid-ability" /></div>
+              <div><dt id="cupid-trait" /><dd id="cupid-trait-value" /></div>
+            </dl>
+            <p id="cupid-description" />
+          </div>
+          <div id="idia-id-stats" hidden>
+            <dl className="character-fields">
+              <div><dt>Role</dt><dd>Playable character</dd></div>
+              <div><dt>Desire</dt><dd>A Brazilian butt lift</dd></div>
+              <div><dt>Objective</dt><dd>Fund her bodily transformation</dd></div>
+              <div><dt>Obstruction</dt><dd>CUPIDs</dd></div>
+              <div><dt>BBL Fund</dt><dd id="venus-fund-percent">0%</dd></div>
+              <div><dt>Lots acquired</dt><dd id="venus-lots">0</dd></div>
+            </dl>
+            <p>Her inheritance. Her body. Her business.</p>
+          </div>
         </section>
       </div>
 

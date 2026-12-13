@@ -1,0 +1,124 @@
+.dialog {
+  --rule: 1px solid rgb(244 230 208 / 21%);
+  --space: clamp(20px, 4vw, 72px);
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: 80vw;
+  height: 80dvh;
+  padding: 0;
+  box-sizing: border-box;
+  overflow: hidden;
+  border: var(--rule);
+  border-radius: 20px;
+  background: rgb(15 14 17 / 86%);
+  color: var(--episode-ui-color, #f4e6d0);
+  color-scheme: dark;
+  font: 400 1rem/1.6 'MuseoModerno', sans-serif;
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  box-shadow: 0 24px 90px #0005;
+}
+.dialog[open] { display: flex; flex-direction: column; }
+.dialog::backdrop { background: transparent; }
+.dialog button {
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+.dialog :focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+.dialog header {
+  padding: 18px var(--space) 0;
+  display: flex;
+  align-items: center;
+  gap: clamp(18px, 5vw, 90px);
+}
+.dialog [role=tablist] {
+  flex: 1;
+  display: flex;
+  gap: 1.5vw;
+}
+.dialog [role=tab] {
+  flex: 1;
+  padding: 16px 0;
+  color: #f4e6d0aa;
+  border-bottom: 2px solid #f4e6d030;
+  white-space: nowrap;
+  font-size: clamp(13px, 1.25vw, 19px);
+}
+.dialog [role=tab]:is([aria-selected=true], :hover) {
+  color: inherit;
+  border-color: currentColor;
+}
+.dialog form button {
+  width: 44px;
+  height: 44px;
+  border: var(--rule);
+  border-radius: 50%;
+  font: 28px/1 sans-serif;
+}
+.dialog form button:hover, .table tbody tr:hover { background: #f4e6d00d; }
+.dialog section {
+  flex: 1;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: var(--space);
+  scrollbar-color: #f4e6d055 transparent;
+}
+.dialog article, .dialog dl {
+  max-width: 48rem;
+  margin: 0 auto;
+  font-size: clamp(16px, 1.35vw, 21px);
+  line-height: 1.75;
+  text-wrap: pretty;
+}
+.dialog p, .dialog h2, .dialog dd { margin: 0; }
+.dialog article p + p { margin-top: 1.4em; }
+.dialog article p:first-child { font-size: 1.27em; line-height: 1.48; }
+.dialog article strong, .dialog article h2 {
+  display: block;
+  font-size: clamp(30px, 4.1vw, 68px);
+  line-height: 1.12;
+  letter-spacing: -.035em;
+  font-weight: 600;
+  text-wrap: balance;
+  margin-bottom: .7em;
+}
+.dialog dl > div { padding: 1.1em 0; border-bottom: var(--rule); }
+.dialog dl > div:first-child { padding-top: 0; }
+.dialog dt { font-size: 1.24em; line-height: 1.35; font-weight: 500; }
+.dialog dd:not(:empty) { margin-top: .6em; color: #f4e6d0bd; }
+.filters { display: grid; grid-template-columns: 2fr 1.5fr 1fr; gap: 12px; }
+.filters :is(input, select) {
+  min-width: 0;
+  padding: 11px 14px;
+  border-radius: 9px;
+  border: var(--rule);
+  background: #ffffff08;
+  font: inherit;
+  font-size: 14px;
+  color: inherit;
+}
+.filters option { background: #171619; }
+.filters input::placeholder { color: #f4e6d0aa; }
+.count { display: flex; justify-content: space-between; padding: 16px 0; font-size: 13px; }
+.count button { text-decoration: underline; text-underline-offset: 4px; }
+.table { overflow-x: auto; }
+.table table { width: 100%; border-collapse: collapse; font-size: 14px; text-align: left; }
+.table :is(th, td) { padding: 15px 16px 15px 0; border-bottom: var(--rule); vertical-align: top; }
+.table th { border-top: var(--rule); font-weight: 600; white-space: nowrap; }
+.table th:not([aria-sort]) span { opacity: .5; }
+.table td:first-child { min-width: 14rem; }
+.table td:nth-child(2) { min-width: 10rem; }
+.table td:nth-child(n+3) { white-space: nowrap; font-variant-numeric: tabular-nums; }
+@media (max-width: 760px) {
+  .dialog { width: 94vw; height: 88dvh; --space: 16px; }
+  .dialog header { padding: 8px 10px 0; gap: 6px; }
+  .dialog [role=tab] { flex: auto; font-size: clamp(10px, 3vw, 14px); }
+  .dialog form button { width: 34px; height: 34px; }
+  .filters { grid-template-columns: 3fr 2fr; gap: 8px; }
+  .filters input { grid-column: 1 / -1; }
+}

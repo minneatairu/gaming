@@ -250,47 +250,8 @@
             box-shadow: 0 0 8px #ff7700;
         }
 
-#info-modal {
-    position: fixed;
-    inset: 0;
-    z-index: 1500;
-    display: none;
-    place-items: center;
-}
-#info-modal.visible { display: grid; }
-.statement-panel {
-    position: relative;
-    width: min(33rem, calc(100vw - 2rem));
-    background: transparent;
-    -webkit-backdrop-filter: blur(16px);
-    backdrop-filter: blur(16px);
-    color: var(--episode-ui-color);
-    border: 1px solid currentColor;
-    border-radius: 1rem;
-    padding: 2.75rem clamp(1.2rem, 4vw, 2rem) 1.5rem;
-    box-sizing: border-box;
-}
-.statement-copy {
-    max-height: calc(85dvh - 4.5rem);
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    font-family: 'MuseoModerno', sans-serif;
-    font-weight: 400;
-    font-size: 1rem;
-    line-height: 1.5;
-}
-.statement-copy p { margin: 0; }
-.statement-copy p + p { margin-top: 1em; }
-.statement-copy em { color: inherit; font-weight: 600; }
-#info-modal-close {
-    position: absolute;
-    top: 0;
-    right: 0;
-    width: 44px;
-    height: 44px;
-    font: 1.75rem/1 system-ui, sans-serif;
-    color: inherit;
-    cursor: pointer;
+body.episode-info-modal-open :is(#venus-goals, #idia-map-tips) p {
+    animation-play-state: paused;
 }
 
 .episode-clip-definitions { position: absolute; z-index: -1; }
@@ -436,17 +397,19 @@ body:has(.episode-one) {
     pointer-events: auto;
 }
 #cupid-id-card {
-    --cupid-id-inline-padding: clamp(24px, 5vw, 42px);
+    --cupid-id-ink: #10b981;
+    --cupid-id-inline-padding: clamp(14px, 2vw, 28px);
+    font-size: clamp(13px, 1.35vw, 18px);
+    line-height: 1.4;
     position: relative;
     box-sizing: border-box;
     width: min(740px, calc(100vw - 32px));
     max-height: 100%;
     overflow-y: auto;
     padding: var(--cupid-id-inline-padding);
-    padding-bottom: 0;
     border: 1px solid var(--cupid-id-ink);
     border-radius: 20px;
-    background: rgba(0, 0, 0, 0.14);
+    background: rgba(5, 5, 5, 0.94);
     -webkit-backdrop-filter: blur(12px);
     backdrop-filter: blur(12px);
     color: var(--cupid-id-ink);
@@ -455,32 +418,17 @@ body:has(.episode-one) {
     transform: translateY(12px) scale(0.97);
     transition: transform 220ms ease;
 }
-#cupid-id-card,
-#cupid-id-card * {
-    color: var(--cupid-id-ink) !important;
-    font-family: 'MuseoModerno', sans-serif !important;
-    font-style: italic;
-    font-weight: 700;
-    -webkit-text-stroke: 1.5px #000;
-    text-stroke: 1.5px #000;
-    text-shadow: 5px 5px 0 #000 !important;
-}
+
 #cupid-id-card:focus { outline: none; }
 #cupid-id-overlay.visible #cupid-id-card { transform: translateY(0) scale(1); }
-.cupid-id-eyebrow {
-    margin: 0;
-    color: #11b981;
-    font-size: 0.9rem;
-    font-weight: 700;
-    letter-spacing: 0.12em;
-}
+
 .cupid-id-header {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 20px;
-    margin: 10px 0 22px;
-    padding-bottom: 30px;
+    margin: 0;
+    padding-bottom: 1rem;
 }
 .cupid-id-identity {
     display: flex;
@@ -494,11 +442,9 @@ body:has(.episode-one) {
 #cupid-id-name {
     margin: 0;
     color: var(--cupid-id-ink);
-    font-size: clamp(2rem, 7.5vw, 3.2rem);
-    font-style: italic;
-    font-weight: 700;
-    line-height: 1;
-    text-shadow: 5px 5px 0 #000;
+    font-size: clamp(1.35rem, 3vw, 2rem);
+    font-weight: 600;
+    line-height: 1.2;
 }
 #cupid-id-headshot {
     flex: 0 0 auto;
@@ -511,41 +457,35 @@ body:has(.episode-one) {
     background: #e8ddb4;
     box-shadow: none;
 }
-.cupid-id-stats {
-    display: grid;
-    gap: 0;
+.character-fields {
     margin: 0;
-    margin-inline: calc(-1 * var(--cupid-id-inline-padding));
-    padding-inline: var(--cupid-id-inline-padding);
     border-top: 1px solid var(--cupid-id-ink);
 }
-.cupid-id-stats div {
-    position: relative;
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 16px;
-    padding: 11px 0;
+.character-fields div {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    gap: 12px;
+    padding: clamp(10px, 2dvh, 24px) 0;
+    border-bottom: 1px solid rgb(16 185 129 / 40%);
 }
-.cupid-id-stats div:not(:last-child)::after {
-    content: "";
-    position: absolute;
-    right: calc(-1 * var(--cupid-id-inline-padding));
-    bottom: 0;
-    left: calc(-1 * var(--cupid-id-inline-padding));
-    height: 1px;
-    background: var(--cupid-id-ink);
-    pointer-events: none;
+.character-fields dd {
+    margin: 0;
+    text-align: right;
+    overflow-wrap: anywhere;
+    color: var(--episode-ui-color);
 }
-.cupid-id-stats dt { font-size: 1.65rem; font-weight: 700; }
-.cupid-id-stats dd { margin: 0; color: var(--cupid-id-ink); font-size: 1.65rem; font-weight: 700; }
+.character-fields + p {
+    margin: 1.2em 0 0;
+    color: var(--episode-ui-color);
+    font-size: .92em;
+}
 
 @media (max-width: 480px) {
-    #cupid-id-card { padding: 24px var(--cupid-id-inline-padding) 0; }
+
     .cupid-id-header { flex-direction: column-reverse; align-items: flex-start; }
     #cupid-id-headshot { width: min(150px, 40vw); }
     .cupid-id-identity { width: 100%; }
-    .cupid-id-stats dt { font-size: 1.05rem; }
+
 }
 
 
@@ -739,25 +679,7 @@ body:has(.episode-one) {
 #roster-list .roster-item:hover,
 #roster-list .roster-item:focus-visible { background: rgb(244 230 208 / 15%); }
 
-.cupid-id-stats div {
-    display: grid;
-    grid-template-columns: max-content minmax(0, 1fr);
-    align-items: baseline;
-    gap: 12px;
-    padding-block: clamp(0.85rem, 2dvh, 1.25rem);
-}
-.cupid-id-stats > div:nth-child(-n + 3) {
-    padding-bottom: 30px;
-}
-#cupid-id-card .cupid-id-stats dt,
-#cupid-id-card .cupid-id-stats dd {
-    font-size: clamp(1.375rem, 2.1vw, 1.875rem);
-    font-style: normal;
-    line-height: 1.35;
-    -webkit-text-stroke: 1px #000;
-}
-.cupid-id-stats dt { white-space: nowrap; }
-.cupid-id-stats dd { text-align: right; overflow-wrap: anywhere; }
+
 
 #roster-list .roster-item,
 #roster-list .roster-item:last-child {
@@ -1200,7 +1122,7 @@ button.episode-map-dot:focus-visible {
     backdrop-filter: blur(10px);
     mask-image: radial-gradient(
         ellipse calc(var(--cupid-portrait-width) / 2) calc(var(--cupid-portrait-width) * 2 / 3)
-        at var(--cupid-portrait-center) 50%,
+        at var(--cupid-portrait-center) var(--portrait-top, 50%),
         transparent calc(100% - 1px), black 100%
     );
     pointer-events: none;
@@ -1227,21 +1149,23 @@ button.episode-map-dot:focus-visible {
     inset-block: 0;
     margin-block: auto;
     width: var(--cupid-portrait-card-width);
-    height: calc(var(--cupid-portrait-width) * 4 / 3);
+    height: fit-content;
     max-height: calc(100% - 2rem);
     z-index: 2;
 }
-.cupid-roster-portrait .cupid-id-stats dt { white-space: normal; }
-#cupid-id-card :is(#cupid-id-name, .cupid-id-stats dt, .cupid-id-stats dd) {
-    font-style: normal;
-    font-weight: 800;
-    line-height: 1.08;
-    -webkit-text-stroke: 0;
-    text-stroke: 0;
-    text-shadow: var(--cupid-id-row-shadow) !important;
-}
-#cupid-id-card #cupid-id-name {
-    text-shadow: var(--cupid-id-title-shadow) !important;
+@media (max-width: 650px) and (orientation: portrait) {
+    .cupid-roster-portrait {
+        --cupid-portrait-width: min(38vw, 24dvh);
+        --cupid-portrait-center: 50%;
+        --portrait-top: 18dvh;
+    }
+    .cupid-roster-portrait #cupid-id-portrait { top: var(--portrait-top); }
+    .cupid-roster-portrait #cupid-id-card {
+        inset: 36dvh 12px auto;
+        width: calc(100vw - 24px);
+        height: auto;
+        max-height: 61dvh;
+    }
 }
 .cupid-roster-portrait #cupid-id-headshot { display: none; }
 
@@ -1291,12 +1215,13 @@ button.episode-map-dot:focus-visible {
 }
 
 #idia-id-type {
+    font-style: italic;
     color: var(--cupid-id-ink);
     text-align: right;
 }
 #cupid-id-card:not([data-idia]) #idia-id-type,
 #idia-id-stats[hidden],
-#cupid-id-card[data-idia] > .cupid-id-stats:not(#idia-id-stats) {
+#cupid-id-card[data-idia] #cupid-profile {
     display: none;
 }
 

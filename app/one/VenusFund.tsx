@@ -34,7 +34,7 @@ export default function VenusFund() {
   const next = tiers.find(tier => saved < tier.target);
   const percent = Math.min(100, Math.floor(100 * Math.max(0, saved) / goal));
   return (
-    <details className="venus-fund">
+    <details className="venus-fund" data-percent={percent} data-lots={tiers.filter(tier => saved >= tier.target).length}>
       <summary aria-label={`BBL Fund, ${percent}% funded`}>
         <span className="fund-title" aria-live="polite">BBL Fund: {percent}%</span>
         <progress aria-label="Fund progress" value={saved} max={goal} />

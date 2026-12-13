@@ -58,7 +58,7 @@ export default function EpisodeExperience() {
         <AuctionItem />
       </div>
    
-      <Script src="/episode-one.js?v=settings" type="module" strategy="afterInteractive" />
+      <Script src="/episode-one.js?v=character-ids" type="module" strategy="afterInteractive" />
     </main>
   );
 }
