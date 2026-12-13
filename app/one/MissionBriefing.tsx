@@ -3,11 +3,7 @@
 import { useEffect, useState } from "react";
 import { dollars, goal } from './funding';
 
-export const hints = {
-  listen: 'Listen to the auctioneer.',
-  identify: 'Identify the announced Bronze.',
-  evade: 'Evade the CUPIDs.',
-};
+import { hints } from './missionHints';
 
 export function amountAt(elapsed: number) {
   const ticks = Math.ceil(goal / 1000);

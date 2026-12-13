@@ -17,7 +17,7 @@ function load(file, imports, globals = {}) {
 
 const auctionImports = {
   './Runway': { default: () => null },
-  './MissionBriefing': load('app/one/MissionBriefing.tsx', { './funding': load('app/one/funding.ts', {}) }),
+  './MissionBriefing': load('app/one/MissionBriefing.tsx', { './funding': load('app/one/funding.ts', {}), './missionHints': load('app/one/missionHints.ts', {}) }),
   "../../public/episode-one/preferences": load("public/episode-one/preferences.js", {}),
   './AuctionItem': load('app/one/AuctionItem.tsx', {}),
   '../auctioneer/generateAuctionList': load('app/auctioneer/generateAuctionList.ts', {}),

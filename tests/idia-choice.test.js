@@ -103,7 +103,7 @@ test('the camera advances while Idia Q holds still and Idia B keeps her idle ani
 
 test('scene shows auction goals without walking prompts or overhead CUPID names', () => {
   const scene = fs.readFileSync('app/one/EpisodeExperience.tsx', 'utf8');
-  const mission = fs.readFileSync('app/one/MissionBriefing.tsx', 'utf8');
+  const mission = fs.readFileSync('app/one/missionHints.ts', 'utf8');
   assert.match(mission, /Listen to the auctioneer\.[\s\S]*Identify the announced Bronze\.[\s\S]*Evade the CUPIDs\./);
   assert.match(scene, /hints.listen[\s\S]*hints.identify[\s\S]*hints.evade/);
   assert.doesNotMatch(scene, /Walk with the arrows|Esc to stop/);

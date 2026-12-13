@@ -1,4 +1,4 @@
-import { hints } from './MissionBriefing';
+import { hints } from './missionHints';
 import Starfield from '@/components/Starfield';
 import SceneCrescentMoon from '@/components/venus-scene/SceneCrescentMoon';
 import SceneCanvas from "@/components/venus-scene/SceneCanvas";
