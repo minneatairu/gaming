@@ -4,22 +4,7 @@ import { useEffect, useState } from "react";
 
 import VenusMenu from "./VenusMenu";
 
-const costs = [
-  ["Consultation", 250],
-  ["Deposit", 1000],
-  ["Surgery", 8764],
-  ["Post-Op Recovery", 2150],
-  ["Aftercare", 1470],
-] as const;
-
-const tiers = costs.map(([name, cost], index) => ({
-  name, cost,
-  target: costs.slice(0, index + 1).reduce((sum, [, amount]) => sum + amount, 0),
-}));
-const goal = tiers[tiers.length - 1].target;
-const dollars = new Intl.NumberFormat("en-US", {
-  style: "currency", currency: "USD", maximumFractionDigits: 0,
-});
+import { dollars, goal, tiers } from './funding';
 
 export default function VenusFund() {
   const [saved, setSaved] = useState(0);

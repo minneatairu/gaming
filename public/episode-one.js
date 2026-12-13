@@ -1,16 +1,16 @@
 import { createPopulation } from '/episode-one/population.js';
 import { readPreferences, volume } from '/episode-one/preferences.js';
-import { setupSettings } from '/episode-one/settings.js';
+import { setupSettings } from '/episode-one/settings.js?v=briefing';
 import { separateCupids } from '/episode-one/cupid-collisions.js';
 import { createEscortPlay } from '/episode-one/escort-play.js';
 import { createFundPickups } from '/episode-one/fund-pickups.js';
 import { moveEscort } from '/episode-one/escort.js';
 import { characterShadow } from '/episode-one/character-shadow.js';
-import { addCupidLighting, applySceneToneMapping, createCheckerboardMaterial, DESKTOP_GROUND_LEVEL } from '/episode-one/scene-look.js?v=cream-tiles';
+import { createMetalEnvironment, addCupidLighting, applySceneToneMapping, createCheckerboardMaterial, DESKTOP_GROUND_LEVEL } from '/episode-one/scene-look.js?v=runway';
 import { createIdiaShadowFollow } from '/episode-one/idia-shadow-follow.js?v=20261018';
 import { createCupidFinishes, finishCupidMesh, chooseCupidColor, chooseOrangeCupidCount } from '/episode-one/cast.js?v=player-gold';
 import { createPlayerMenu } from '/episode-one/player-menu.js?v=venus';
-import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js?v=venus';
+import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js?v=runway';
 
         import * as THREE from 'https://unpkg.com/three@0.158.0/build/three.module.js';
         import { GLTFLoader } from 'https://unpkg.com/three@0.158.0/examples/jsm/loaders/GLTFLoader.js';
@@ -1335,25 +1335,7 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
 
         const orangeCupidUrl = 'https://pub-36e8ee32ae6c4abcbbbdc04c56be492c.r2.dev/cupidwithearingsssss.glb';
         const wakaUrl = 'https://pub-36e8ee32ae6c4abcbbbdc04c56be492c.r2.dev/waka.glb';
-        function createMetalEnvMap(colors = ['#332200', '#ffcc55', '#664400', '#110a00']) {
-            const canvas = document.createElement('canvas');
-            canvas.width = 512;
-            canvas.height = 512;
-            const ctx = canvas.getContext('2d');
-
-            const gradient = ctx.createLinearGradient(0, 0, 0, 512);
-            gradient.addColorStop(0, colors[0]);
-            gradient.addColorStop(0.35, colors[1]);
-            gradient.addColorStop(0.5, colors[2]);
-            gradient.addColorStop(1, colors[3]);
-            ctx.fillStyle = gradient;
-            ctx.fillRect(0, 0, 512, 512);
-
-            const texture = new THREE.CanvasTexture(canvas);
-            texture.mapping = THREE.EquirectangularReflectionMapping;
-            texture.colorSpace = THREE.SRGBColorSpace;
-            return texture;
-        }
+        const createMetalEnvMap = colors => createMetalEnvironment(THREE, colors);
         const silverEnvMap = createMetalEnvMap(['#020305', '#ffffff', '#11151b', '#eeeeff']);
 
         // One view-space directional fill for the cast. Camera layers alone cannot

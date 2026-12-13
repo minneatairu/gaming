@@ -3,7 +3,7 @@ import { applyIdiaSilver, applyIdiaFit } from '/episode-one/idia-fits.js?v=q-mat
 import { applyBodysuitHead, createHeadMask } from '/episode-one/idia-bodysuit.js?v=playable-head-finish';
 
 const Q_MODEL_URL = 'https://pub-36e8ee32ae6c4abcbbbdc04c56be492c.r2.dev/idiaqgame.glb';
-const MODEL_URL = 'https://pub-36e8ee32ae6c4abcbbbdc04c56be492c.r2.dev/idiahumanly.glb';
+export const MODEL_URL = 'https://pub-36e8ee32ae6c4abcbbbdc04c56be492c.r2.dev/idiahumanly.glb';
 
 export const PLAYER_HEIGHT = 11;
 export const PLAYER_WALK_LIMIT = 72;
@@ -95,112 +95,7 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
   }
 
   const players = new Map();
-  let gold;
-
-  function prepare(model, animations, variant) {
-    const bounds = new THREE.Box3().setFromObject(model, true);
-    const height = bounds.max.y - bounds.min.y;
-    if (!Number.isFinite(height) || height <= 0) throw new Error('Player has invalid model bounds.');
-    const visual = new THREE.Group();
-    visual.add(model);
-    const center = bounds.getCenter(new THREE.Vector3());
-    const playerHeight = variant === 'Q' ? PLAYER_HEIGHT * 1.25 : PLAYER_HEIGHT;
-    visual.scale.setScalar(playerHeight / height);
-    visual.position.set(-center.x, -bounds.min.y, -center.z).multiplyScalar(visual.scale.x);
-    const shoes = [];
-    if (variant === 'mother' || variant === 'walker') {
-      if (!gold) {
-        gold = new THREE.MeshStandardMaterial({
-          name: 'Gold', color: 0xffaa00, metalness: 1, roughness: 0.25,
-          envMap: createMetalEnvMap(), envMapIntensity: 1.2,
-        });
-        gold.userData.isGolden = true;
-        applyRimGlow(gold, 0xcc7700);
-      }
-      finishUnlockedPlayer(model, variant, gold, applyRimGlow);
-      applyCastFill(model);
-    } else {
-      const silver = new THREE.MeshStandardMaterial({ fog: false });
-      applyIdiaSilver(silver, silverEnvMap);
-      const leopardMap = new THREE.TextureLoader().load('/leopard-fur.png');
-      leopardMap.colorSpace = THREE.SRGBColorSpace;
-      leopardMap.flipY = false;
-      leopardMap.wrapS = leopardMap.wrapT = THREE.RepeatWrapping;
-      leopardMap.anisotropy = 4;
-      if (variant === 'Q') leopardMap.repeat.set(3, 3);
-      const leopard = leopardMap && new THREE.MeshStandardMaterial({
-        map: leopardMap,
-        metalness: 0,
-        roughness: 0.85,
-        fog: false,
-      });
-      const headBone = /^(?:mixamorig\d*|def|bip01)?headx?$/;
-      const shoeName = /^shoes?(?:one|two|three|four|left|right|l|r)?\d*$/i;
-      const silverAccessory = /^(?:shoes?(?:one|two|three|four|left|right|l|r)?|glass(?:es)?|ears?(?:rings?|left|right|l|r)?|neck(?:lace)?)(?:\d+)?$/i;
-      model.traverseVisible(node => {
-        if (!node.isMesh) return;
-        if (variant === 'Q') {
-          node.castShadow = node.receiveShadow = true;
-          let finish = 'leopard';
-          for (let part = node; part && part !== model; part = part.parent) {
-            if (/^(shoeone|shoetwo|shoethree|shoefour|earrings|necklace|glasses)$/i.test(part.name)) {
-              finish = 'silver';
-              if (shoeName.test(part.name)) shoes.push(node);
-              break;
-            }
-          }
-          const prepare = material => {
-            const copy = material.clone();
-            copy.fog = false;
-            if (finish === 'silver') applyIdiaSilver(copy, silverEnvMap);
-            else applyIdiaFit(THREE, node, copy, leopardMap);
-            return copy;
-          };
-          node.material = Array.isArray(node.material) ? node.material.map(prepare) : prepare(node.material);
-          return;
-        }
-        for (let part = node; part && part !== model; part = part.parent) {
-          const name = part.name.replace(/[\s_.-]/g, '');
-          if (silverAccessory.test(name)) {
-            if (shoeName.test(name)) shoes.push(node);
-            node.material = silver;
-            return;
-          }
-          if (leopard && /^muse(?:one|two|three)?\d*$/i.test(name)) {
-            node.material = leopard;
-            break;
-          }
-        }
-        const headMask = createHeadMask(node.geometry, node.skeleton, headBone);
-        const prepare = material => {
-          const finish = headMask ? material.clone() : material;
-          finish.fog = false;
-          if (material !== leopard && finish.emissive?.getHex() === 0 && !finish.emissiveMap) {
-            finish.emissive.copy(finish.color);
-            finish.emissiveMap = finish.map;
-            finish.emissiveIntensity = 0.4;
-          }
-          if (headMask) applyBodysuitHead(THREE, node, finish, headMask);
-          return finish;
-        };
-        node.material = Array.isArray(node.material) ? node.material.map(prepare) : prepare(node.material);
-      });
-    }
-    const mixer = new THREE.AnimationMixer(model);
-    const walkClip = animations.find(clip => /^walk$/i.test(clip.name.split('|').pop().trim()) || (variant !== 'Q' && /walk/i.test(clip.name)))
-      ?? (variant === 'walker' || variant === 'mother' ? animations[0] : null);
-    const idleClip = animations.find(clip => /idle|stand|rest/i.test(clip.name));
-    return {
-      variant,
-      height: playerHeight,
-      mixer,
-      visual,
-      shoes,
-      baseVisualY: visual.position.y,
-      walk: walkClip ? mixer.clipAction(walkClip) : null,
-      idle: idleClip && idleClip !== walkClip ? mixer.clipAction(idleClip) : null,
-    };
-  }
+  const prepare = createPlayerPreparer({ THREE, silverEnvMap, createMetalEnvMap, applyRimGlow, applyCastFill });
 
   async function switchPlayer(key, signal) {
     if (!root.visible || entranceCamera) throw new Error('Player is not ready');
@@ -465,5 +360,116 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
     get jumping() { return jumpTime !== null; },
     get footHeight() { return root.position.y + character.visual.position.y - character.baseVisualY; },
     get visibleModel() { return root.visible ? root : null; },
+  };
+}
+
+
+// The prologue uses the same visual and animation setup without installing gameplay controls.
+export function createPlayerPreparer({ THREE, silverEnvMap, createMetalEnvMap, applyRimGlow, applyCastFill }) {
+  let gold;
+
+  return function prepare(model, animations, variant) {
+    const bounds = new THREE.Box3().setFromObject(model, true);
+    const height = bounds.max.y - bounds.min.y;
+    if (!Number.isFinite(height) || height <= 0) throw new Error('Player has invalid model bounds.');
+    const visual = new THREE.Group();
+    visual.add(model);
+    const center = bounds.getCenter(new THREE.Vector3());
+    const playerHeight = variant === 'Q' ? PLAYER_HEIGHT * 1.25 : PLAYER_HEIGHT;
+    visual.scale.setScalar(playerHeight / height);
+    visual.position.set(-center.x, -bounds.min.y, -center.z).multiplyScalar(visual.scale.x);
+    const shoes = [];
+    if (variant === 'mother' || variant === 'walker') {
+      if (!gold) {
+        gold = new THREE.MeshStandardMaterial({
+          name: 'Gold', color: 0xffaa00, metalness: 1, roughness: 0.25,
+          envMap: createMetalEnvMap(), envMapIntensity: 1.2,
+        });
+        gold.userData.isGolden = true;
+        applyRimGlow(gold, 0xcc7700);
+      }
+      finishUnlockedPlayer(model, variant, gold, applyRimGlow);
+      applyCastFill(model);
+    } else {
+      const silver = new THREE.MeshStandardMaterial({ fog: false });
+      applyIdiaSilver(silver, silverEnvMap);
+      const leopardMap = new THREE.TextureLoader().load('/leopard-fur.png');
+      leopardMap.colorSpace = THREE.SRGBColorSpace;
+      leopardMap.flipY = false;
+      leopardMap.wrapS = leopardMap.wrapT = THREE.RepeatWrapping;
+      leopardMap.anisotropy = 4;
+      if (variant === 'Q') leopardMap.repeat.set(3, 3);
+      const leopard = leopardMap && new THREE.MeshStandardMaterial({
+        map: leopardMap,
+        metalness: 0,
+        roughness: 0.85,
+        fog: false,
+      });
+      const headBone = /^(?:mixamorig\d*|def|bip01)?headx?$/;
+      const shoeName = /^shoes?(?:one|two|three|four|left|right|l|r)?\d*$/i;
+      const silverAccessory = /^(?:shoes?(?:one|two|three|four|left|right|l|r)?|glass(?:es)?|ears?(?:rings?|left|right|l|r)?|neck(?:lace)?)(?:\d+)?$/i;
+      model.traverseVisible(node => {
+        if (!node.isMesh) return;
+        if (variant === 'Q') {
+          node.castShadow = node.receiveShadow = true;
+          let finish = 'leopard';
+          for (let part = node; part && part !== model; part = part.parent) {
+            if (/^(shoeone|shoetwo|shoethree|shoefour|earrings|necklace|glasses)$/i.test(part.name)) {
+              finish = 'silver';
+              if (shoeName.test(part.name)) shoes.push(node);
+              break;
+            }
+          }
+          const prepare = material => {
+            const copy = material.clone();
+            copy.fog = false;
+            if (finish === 'silver') applyIdiaSilver(copy, silverEnvMap);
+            else applyIdiaFit(THREE, node, copy, leopardMap);
+            return copy;
+          };
+          node.material = Array.isArray(node.material) ? node.material.map(prepare) : prepare(node.material);
+          return;
+        }
+        for (let part = node; part && part !== model; part = part.parent) {
+          const name = part.name.replace(/[\s_.-]/g, '');
+          if (silverAccessory.test(name)) {
+            if (shoeName.test(name)) shoes.push(node);
+            node.material = silver;
+            return;
+          }
+          if (leopard && /^muse(?:one|two|three)?\d*$/i.test(name)) {
+            node.material = leopard;
+            break;
+          }
+        }
+        const headMask = createHeadMask(node.geometry, node.skeleton, headBone);
+        const prepare = material => {
+          const finish = headMask ? material.clone() : material;
+          finish.fog = false;
+          if (material !== leopard && finish.emissive?.getHex() === 0 && !finish.emissiveMap) {
+            finish.emissive.copy(finish.color);
+            finish.emissiveMap = finish.map;
+            finish.emissiveIntensity = 0.4;
+          }
+          if (headMask) applyBodysuitHead(THREE, node, finish, headMask);
+          return finish;
+        };
+        node.material = Array.isArray(node.material) ? node.material.map(prepare) : prepare(node.material);
+      });
+    }
+    const mixer = new THREE.AnimationMixer(model);
+    const walkClip = animations.find(clip => /^walk$/i.test(clip.name.split('|').pop().trim()) || (variant !== 'Q' && /walk/i.test(clip.name)))
+      ?? (variant === 'walker' || variant === 'mother' ? animations[0] : null);
+    const idleClip = animations.find(clip => /idle|stand|rest/i.test(clip.name));
+    return {
+      variant,
+      height: playerHeight,
+      mixer,
+      visual,
+      shoes,
+      baseVisualY: visual.position.y,
+      walk: walkClip ? mixer.clipAction(walkClip) : null,
+      idle: idleClip && idleClip !== walkClip ? mixer.clipAction(idleClip) : null,
+    };
   };
 }

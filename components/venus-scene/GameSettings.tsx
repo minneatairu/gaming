@@ -1,3 +1,5 @@
+import MissionBriefing from '@/app/one/MissionBriefing';
+
 const tabs = ['Audio', 'Controls', 'Graphics', 'Accessibility'];
 const controls = [
   ['Movement', 'WASD', '↑ ↓ ← →'],
@@ -24,10 +26,12 @@ function toggle(name: string, label: string) {
 }
 
 export default function GameSettings() {
-  return <dialog id="scene-settings" aria-labelledby="settings-title">
+  return <>
+  <dialog id="scene-settings" aria-labelledby="settings-title">
     <h2 id="settings-title">Paused</h2>
     <div id="pause-actions">
       <button type="button" id="resume-game">Resume</button>
+      <button type="button" id="open-briefing" aria-haspopup="dialog">Mission briefing</button>
       <button type="button" id="open-settings">Settings</button>
     </div>
     <div id="settings-options" hidden>
@@ -69,5 +73,9 @@ export default function GameSettings() {
         <button type="button" id="settings-reset">Restore defaults</button>
       </footer>
     </div>
-  </dialog>;
+  </dialog>
+  <dialog id="pause-briefing" aria-label="Mission briefing">
+    <MissionBriefing />
+  </dialog>
+  </>;
 }

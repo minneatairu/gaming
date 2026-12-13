@@ -12,9 +12,9 @@ test('CUPID-II shares the regular child model', () => {
   assert.doesNotMatch(scene, /gucci|triggerLVPattern|marketQuotes|getCupidStockTrend|episode-soundtrack/i);
 });
 
-test('the intro and player share the local fur texture', () => {
+test('the Venus menu and player share the local fur texture', () => {
   assert.ok(fs.statSync('public/leopard-fur.png').size > 0);
-  for (const file of ['app/one/episode-one.css', 'public/episode-one/idia-player.js']) {
+  for (const file of ['app/one/VenusMenu.module.css', 'public/episode-one/idia-player.js']) {
     assert.match(fs.readFileSync(file, 'utf8'), /\/leopard-fur\.png/);
   }
 });

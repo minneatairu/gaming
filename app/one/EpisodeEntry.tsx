@@ -1,68 +1,27 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { createTitleTextShadow, TITLE_TEXT_COLORS } from '@/lib/title-theme';
 
-import Starfield from '@/components/Starfield';
-import SceneCrescentMoon from '@/components/venus-scene/SceneCrescentMoon';
+import MissionBriefing from './MissionBriefing';
+import Runway from './Runway';
 import { readPreferences } from '../../public/episode-one/preferences';
 import { AuctionContext } from './AuctionItem';
 import { generateAuctionList } from '../auctioneer/generateAuctionList';
 import items from '../auctioneer/items.json';
 
-const slides = [
-  { text: 'Opponents of repatriation argue that looted West African art', ms: 4400 },
-  { text: 'might be resold once returned to the Motherland.', ms: 3600 },
-  { text: 'But, who gets to decide what happens post-repatriation?', ms: 5000 },
-  { text: 'Well...enter Venus.', ms: 3200 },
-  { text: 'Her goal?', ms: 2400 },
-  { text: 'Fund her BBL with looted Benin Bronzes.', ms: 4200 },
-];
-
-function GameContext({ onDone }: { onDone: () => void }) {
-  const [index, setIndex] = useState(0);
-  const [paused, setPaused] = useState(false);
-  const last = index === slides.length - 1;
-  const advance = useCallback(() => {
-    if (last) onDone();
-    else setIndex(index + 1);
-  }, [index, last, onDone]);
-
-  return (
-    <div className="game-context">
-      <div aria-live="polite" aria-atomic="true">
-        <p key={index}
-          className={slides[index].text.length > 45 ? 'long-slide' : undefined}
-          style={{ animationDuration: slides[index].ms + 'ms', animationPlayState: paused ? 'paused' : 'running' }}
-          onAnimationEnd={advance}>
-          {slides[index].text}
-        </p>
-      </div>
-      <div className="context-controls">
-        <button type="button" onClick={onDone} aria-label="Skip intro" title="Skip intro">
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M1 5v14l9-7zM10 5v14l9-7zM20 5h3v14h-3z" />
-          </svg>
-        </button>
-        <button type="button" onClick={() => setPaused(!paused)}
-          aria-label={paused ? 'Resume' : 'Pause'} title={paused ? 'Resume' : 'Pause'}>
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d={paused ? 'M6 4v16l14-8z' : 'M5 4h5v16H5zM14 4h5v16h-5z'} />
-          </svg>
-        </button>
-        <button type="button" onClick={advance}
-          aria-label={last ? 'Go to question' : 'Next'} title={last ? 'Go to question' : 'Next'}>
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M4 5v14l11-7zM16 5h4v14h-4z" />
-          </svg>
-        </button>
-      </div>
-    </div>
-  );
-}
+const narrative = ['history', 'future', 'venus'] as const;
+type Screen = 'title' | typeof narrative[number] | 'question' | 'mission' | 'hold';
 
 export default function EpisodeEntry({ children }: { children: ReactNode }) {
-  const [showContext, setShowContext] = useState(true);
+  const [screen, setScreen] = useState<Screen>('title');
+  const [reduced, setReduced] = useState(false);
+  useEffect(() => setReduced(readPreferences().reduced), []);
+  const page = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    page.current?.focus({ preventScroll: true });
+    page.current?.parentElement?.scrollTo(0, 0);
+  }, [screen]);
   const [started, setStarted] = useState(false);
   const [entering, setEntering] = useState(false);
   const [auction, setAuction] = useState<typeof items>([]);
@@ -70,7 +29,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
   const [pending, setPending] = useState(false);
   const [failed, setFailed] = useState(false);
   const submitting = useRef(false);
-  const showingHold = hold !== null;
+  const showingHold = screen === 'hold';
 
   useEffect(() => {
     if (!showingHold) return;
@@ -99,9 +58,6 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
     setPending(true);
     setFailed(false);
     try {
-      if (choice === 'FUND' && readPreferences().fullscreen && document.fullscreenEnabled && !document.fullscreenElement) {
-        document.documentElement.requestFullscreen().catch(() => {});
-      }
       const key = 'bbl-intro-visitor';
       const visitor = localStorage.getItem(key) || crypto.randomUUID();
       localStorage.setItem(key, visitor);
@@ -116,9 +72,9 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
       if (!Number.isSafeInteger(data.hold)) throw new Error('Invalid count');
       if (choice === 'HOLD') {
         setHold(data.hold);
+        setScreen('hold');
       } else {
-        setAuction(generateAuctionList(items));
-        setEntering(true);
+        setScreen('mission');
       }
     } catch {
       setFailed(true);
@@ -128,6 +84,16 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
     }
   }
 
+  function begin() {
+    if (entering) return;
+    if (readPreferences().fullscreen && document.fullscreenEnabled && !document.fullscreenElement) {
+      document.documentElement.requestFullscreen().catch(() => {});
+    }
+    setAuction(generateAuctionList(items));
+    setEntering(true);
+  }
+
+  const step = narrative.findIndex(name => name === screen);
   const sceneRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const scene = sceneRef.current;
@@ -158,45 +124,64 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
         data-entering={entering || undefined}
         aria-hidden={started ? undefined : true}
       >
-        <AuctionContext.Provider value={auction}>{entering ? children : (
-          <div className="episode-one venus-scene"><Starfield /><SceneCrescentMoon /></div>
-        )}</AuctionContext.Provider>
+        <AuctionContext.Provider value={auction}>{entering && children}</AuctionContext.Provider>
       </div>
       {!started && (
         <section
           className={entering ? 'episode-entry episode-entry-exiting' : 'episode-entry'}
-          style={{ color: titleColor, '--episode-title-shadow': titleShadow,
-            '--short-shadow': createTitleTextShadow(colors.shadow, 10) } as CSSProperties}
-          role="dialog"
-          aria-modal="true"
+          data-reduced={reduced || undefined}
           aria-label="BBL"
-          onAnimationEnd={(event) => {
-            if (event.target === event.currentTarget && event.animationName === 'episode-entry-exit') {
-              setStarted(true);
-            }
+          onAnimationEnd={event => {
+            if (event.target === event.currentTarget && event.animationName === 'episode-entry-exit') setStarted(true);
           }}
         >
-          {showContext ? (
-            <GameContext onDone={() => setShowContext(false)} />
-          ) : showingHold ? (
-            <div key="outcome" className="intro-decision">
-              <h1 id="venus-prompt">The Bronzes remain in the West.</h1>
-              <p className="hold-total" aria-live="polite">
-                <strong>{hold.toLocaleString()}</strong>
-                Visitors have chosen to HOLD.
-              </p>
-              <button type="button" className="venus-play" onClick={() => setHold(null)}>RECONSIDER</button>
-            </div>
-          ) : (
-            <div key="question" className="intro-decision">
-              <h1 id="venus-prompt">Q.<br />Will U fund her BBL or hold the Bronzes in the West?</h1>
+          {(screen === 'title' || step >= 0) && <Runway visible={screen === 'venus'} />}
+          <div key={screen} className="prologue-page" data-screen={screen} ref={page} tabIndex={-1}>
+            {screen === 'title' && <>
+              <h1 className="prologue-type">BBL</h1>
+              <p className="prologue-kicker">BENIN BRONZE LOOT</p>
+              <button onClick={() => setScreen('history')}>START</button>
+            </>}
+            {(screen === 'history' || screen === 'future') && <>
+              <p className="prologue-kicker">{screen === 'history' ? 'THE YEAR IS' : '769 YEARS LATER'}</p>
+              <h1 className="prologue-type">{screen === 'history' ? '1897' : '2666'}</h1>
+              <div className="prologue-copy">
+                {screen === 'history' ? <>
+                  <p>British colonial troops invade the Kingdom of Benin &amp; loot thousands of cultural objects.</p>
+                  <p>Many end up in Western museums.</p>
+                </> : <p>The looted objects are home.</p>}
+              </div>
+            </>}
+            {screen === 'venus' && <>
+              <h1 className="prologue-type">But…</h1>
+              <div className="prologue-copy">
+                <p>Venus wants to resell them to fund a BBL.</p>
+                <p>After all, repatriation has no terms &amp; conditions.</p>
+              </div>
+            </>}
+            {step >= 0 && <footer>
+              <div className="prologue-progress" role="progressbar" aria-label="Story" aria-valuemin={0} aria-valuenow={step + 1} aria-valuemax={narrative.length}>
+                {narrative.map((name, index) => <span key={name} data-lit={index <= step} />)}
+              </div>
+              <button onClick={() => setScreen(narrative[step + 1] ?? 'question')}>CONTINUE</button>
+            </footer>}
+            {screen === 'question' && <>
+              <h1 className="prologue-type">Q.</h1>
+              <p className="prologue-copy">Will U fund her BBL or hold the Bronzes in the West?</p>
               <div className="intro-responses" aria-busy={pending}>
-                <button className="venus-play" type="button" disabled={pending || entering} onClick={() => decide('FUND')}>FUND</button>
-                <button className="venus-play" type="button" disabled={pending || entering} onClick={() => decide('HOLD')}>HOLD</button>
+                <button disabled={pending} onClick={() => decide('FUND')}>FUND</button>
+                <button disabled={pending} onClick={() => decide('HOLD')}>HOLD</button>
               </div>
               {failed && <p role="alert">Couldn’t save your choice. Please try again.</p>}
-            </div>
-          )}
+            </>}
+            {screen === 'mission' && <MissionBriefing begin={begin} />}
+            {screen === 'hold' && hold !== null && <>
+              <h1>The Bronzes remain in the West.</h1>
+              <strong aria-live="polite" className="prologue-type" style={{ '--digits': hold.toLocaleString('en-US').length } as CSSProperties}>{hold.toLocaleString('en-US')}</strong>
+              <p>Visitors have chosen to HOLD.</p>
+              <button onClick={() => setScreen('question')}>RECONSIDER</button>
+            </>}
+          </div>
         </section>
       )}
     </>

@@ -16,15 +16,15 @@ function load(file, imports, globals = {}) {
 }
 
 const auctionImports = {
-  '@/components/Starfield': { default: () => null },
-  '@/components/venus-scene/SceneCrescentMoon': { default: () => null },
+  './Runway': { default: () => null },
+  './MissionBriefing': load('app/one/MissionBriefing.tsx', { './funding': load('app/one/funding.ts', {}) }),
   "../../public/episode-one/preferences": load("public/episode-one/preferences.js", {}),
   './AuctionItem': load('app/one/AuctionItem.tsx', {}),
   '../auctioneer/generateAuctionList': load('app/auctioneer/generateAuctionList.ts', {}),
   '../auctioneer/items.json': { default: require('../app/auctioneer/items.json') },
 };
 
-test('home renders Episode One with its stylesheet, title and context slides', () => {
+test('home renders Episode One with its stylesheet, static title and Start button', () => {
   const entry = load('app/one/EpisodeEntry.tsx', {
     ...auctionImports,
     '@/lib/title-theme': load('lib/title-theme.ts', {}),
@@ -37,7 +37,8 @@ test('home renders Episode One with its stylesheet, title and context slides', (
   assert.equal(home.default, episode.default);
   const html = renderToStaticMarkup(React.createElement(home.default));
   assert.match(html, /episode-entry-scene/);
-  assert.match(html, /Opponents of repatriation argue that looted West African art/);
+  assert.match(html, /BBL<.*BENIN BRONZE LOOT.*START/);
+  assert.doesNotMatch(html, /Opponents of repatriation/);
   assert.doesNotMatch(html, /episode-entry-portrait/);
   assert.doesNotMatch(html, /optimized/i);
 });
@@ -82,22 +83,33 @@ test('HOLD keeps gameplay unmounted until reconsidering and funding Venus B', as
     cursor = 0;
     return Entry({ children: game }).props.children;
   }
-  const [, context] = render();
-  context.props.children.props.onDone();
-  const [, intro] = render();
-  const question = renderToStaticMarkup(intro);
-  assert.doesNotMatch(question, /episode-entry-portrait/);
-  assert.match(question, /Will U fund her BBL or hold the Bronzes in the West\?/);
-  const buttons = panel => panel.props.children.props.children[1].props.children;
-  const [, hold] = buttons(intro);
-  await Promise.all([hold.props.onClick(), hold.props.onClick()]);
+  function findButton(label, element = render()[1]) {
+    if (!React.isValidElement(element)) return;
+    if (element.type === 'button' && element.props.children === label) return element.props.onClick;
+    if (typeof element.type === 'function') return findButton(label, element.type(element.props));
+    for (const child of React.Children.toArray(element.props.children)) {
+      const click = findButton(label, child);
+      if (click) return click;
+    }
+  }
+  findButton('START')();
+  for (const text of ['1897', '2666', 'But…']) {
+    assert.ok(renderToStaticMarkup(render()[1]).includes(text));
+    findButton('CONTINUE')();
+  }
+  assert.match(renderToStaticMarkup(render()[1]), /Will U fund her BBL or hold the Bronzes in the West\?/);
+  const hold = findButton('HOLD');
+  await Promise.all([hold(), hold()]);
   const [inactive, outcome] = render();
   assert.notEqual(inactive.props.children.props.children, game);
-  assert.match(renderToStaticMarkup(outcome), /12<\/strong>Visitors have chosen to HOLD/);
-  outcome.props.children.props.children[2].props.onClick();
-  const [fund] = buttons(render()[1]);
-  await fund.props.onClick();
+  assert.match(renderToStaticMarkup(outcome), /12<\/strong>.*Visitors have chosen to HOLD/);
+  findButton('RECONSIDER')();
+  await findButton('FUND')();
   assert.deepEqual(submissions, [{ visitor, choice: 'HOLD' }, { visitor, choice: 'FUND' }]);
+  assert.match(renderToStaticMarkup(render()[1]), /YOUR MISSION.*\$13,634/);
+  assert.equal(render()[0].props.children.props.children, false);
+  assert.equal(render()[0].props.children.props.value.length, 0);
+  findButton('BEGIN MISSION →')();
   const [scene, exiting] = render();
   assert.equal(scene.props.children.props.children, game);
   const auction = scene.props.children.props.value;

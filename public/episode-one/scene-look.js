@@ -66,3 +66,23 @@ export function createCheckerboardMaterial(THREE, groundSize, scale = 1) {
         toneMapped: false
     });
 }
+
+export function createMetalEnvironment(THREE, colors = ['#332200', '#ffcc55', '#664400', '#110a00']) {
+    const canvas = document.createElement('canvas');
+    canvas.width = 512;
+    canvas.height = 512;
+    const ctx = canvas.getContext('2d');
+
+    const gradient = ctx.createLinearGradient(0, 0, 0, 512);
+    gradient.addColorStop(0, colors[0]);
+    gradient.addColorStop(0.35, colors[1]);
+    gradient.addColorStop(0.5, colors[2]);
+    gradient.addColorStop(1, colors[3]);
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, 512, 512);
+
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.mapping = THREE.EquirectangularReflectionMapping;
+    texture.colorSpace = THREE.SRGBColorSpace;
+    return texture;
+}
