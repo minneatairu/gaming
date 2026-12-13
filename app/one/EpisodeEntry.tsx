@@ -9,11 +9,14 @@ import { generateAuctionList } from '../auctioneer/generateAuctionList';
 import items from '../auctioneer/items.json';
 
 const slides = [
-  { text: 'Since 1897, looted Benin objects have circulated through the global art market, selling for anything from a few pounds to millions.', ms: 8500 },
-  { text: 'Now Venus wants a cut.', ms: 3000 },
-  { text: 'Her goal?', ms: 2000 },
-  { text: 'A new body.', ms: 2500 },
-  { text: 'Listen to the auctioneer, identify the objects and grow her BBL Fund.', ms: 5500 },
+  { text: 'Opponents of repatriation argue that looted West African art might be resold once returned to the Motherland.', ms: 8000 },
+  { text: 'But, who gets to decide what happens post-repatriation?', ms: 5000 },
+  { text: 'Well..enter Venus.', ms: 3200 },
+  { text: 'Her goal?', ms: 2400 },
+  { text: 'Fund her BBL with looted Benin Bronzes.', ms: 4200 },
+  { text: 'Listen to the auctioneer.', ms: 3200 },
+  { text: 'Identify announced lots.', ms: 3200 },
+  { text: 'Grow her BBL Fund.', ms: 3200 },
 ];
 
 function GameContext({ onDone }: { onDone: () => void }) {
@@ -25,16 +28,15 @@ function GameContext({ onDone }: { onDone: () => void }) {
     else setIndex(index + 1);
   }, [index, last, onDone]);
 
-  useEffect(() => {
-    if (paused) return;
-    const timer = window.setTimeout(advance, slides[index].ms);
-    return () => window.clearTimeout(timer);
-  }, [advance, index, paused]);
-
   return (
     <div className="game-context">
       <div aria-live="polite" aria-atomic="true">
-        <p key={index}>{slides[index].text}</p>
+        <p key={index}
+          className={slides[index].text.length > 45 ? 'long-slide' : undefined}
+          style={{ animationDuration: slides[index].ms + 'ms', animationPlayState: paused ? 'paused' : 'running' }}
+          onAnimationEnd={advance}>
+          {slides[index].text}
+        </p>
       </div>
       <div className="context-controls">
         <button type="button" onClick={onDone}>Skip</button>
@@ -95,7 +97,8 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
       {!started && (
         <section
           className={entering ? 'episode-entry episode-entry-exiting' : 'episode-entry'}
-          style={{ color: titleColor }}
+          style={{ color: titleColor, '--episode-title-shadow': titleShadow,
+            '--short-shadow': createTitleTextShadow(colors.shadow, 10) } as CSSProperties}
           role="dialog"
           aria-modal="true"
           aria-label="BBL"
@@ -108,22 +111,25 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
           {showContext ? (
             <GameContext onDone={() => setShowContext(false)} />
           ) : (
-            <div className="idia-choices" role="group" aria-label="Choose who to play as">
-              {(['B', 'Q'] as const).map(id => (
-                <button key={id} type="button" disabled={entering} aria-label={`Play as Venus (${id})`}
-                  onClick={() => {
-                    setAuction(generateAuctionList(items));
-                    setChoice(id);
-                  }}>
-                  <span className="episode-entry-portrait">
-                    <img src={id === 'B' ? '/idiab.png' : '/idia-q.png'} alt="" />
-                  </span>
-                  <span className="intro-character-name" style={{ textShadow: characterShadow(Math.PI / 4) }}>
-                    Venus<sup className="idia-suffix">({id})</sup>
-                  </span>
-                </button>
-              ))}
-            </div>
+            <>
+              <h1 id="venus-prompt">Choose Ur Venus</h1>
+              <div className="idia-choices" role="group" aria-labelledby="venus-prompt">
+                {(['B', 'Q'] as const).map(id => (
+                  <button key={id} type="button" disabled={entering} aria-label={`Play as Venus (${id})`}
+                    onClick={() => {
+                      setAuction(generateAuctionList(items));
+                      setChoice(id);
+                    }}>
+                    <span className="episode-entry-portrait">
+                      <img src={id === 'B' ? '/idiab.png' : '/idia-q.png'} alt="" />
+                    </span>
+                    <span className="intro-character-name" style={{ textShadow: characterShadow(Math.PI / 4) }}>
+                      Venus<sup className="idia-suffix">({id})</sup>
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </>
           )}
         </section>
       )}

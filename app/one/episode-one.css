@@ -920,7 +920,7 @@ body[data-episode-screenshot="true"] :is(
     mask-composite: exclude;
 }
 .episode-entry-portrait {
-    width: min(38vw, 53dvh, 26rem);
+    width: min(38vw, 53dvh, 26rem, calc(60dvh - 2 * var(--frame-width) - 4rem));
     aspect-ratio: 4 / 5;
     border-radius: 50%;
     position: relative;
@@ -1015,6 +1015,7 @@ body[data-episode-screenshot="true"] :is(
     .episode-entry-exiting { animation-duration: 1ms; }
 }
 #cupid-performance-notice,
+.game-context p,
 #idia-instruction-slides p,
 #idia-map-tips p {
     margin: 0 0 0.95em;
@@ -1051,6 +1052,7 @@ body[data-episode-screenshot="true"] :is(
     font-family: 'MuseoModerno', sans-serif;
     text-align: center;
 }
+.game-context p,
 #idia-instruction-slides p,
 #idia-map-tips p {
     grid-area: 1 / 1;
@@ -1454,21 +1456,25 @@ button.episode-map-dot:focus-visible {
 }
 
 .game-context {
-    color: #f4e6d0;
+    width: min(78vw, 56rem);
     text-align: center;
-    text-shadow: 0 2px 8px #000;
 }
 .game-context p {
-    margin: 0 auto;
-    max-width: 36ch;
-    max-height: 60dvh;
-    overflow: auto;
-    text-wrap: balance;
-    font-size: clamp(1.2rem, min(4vw, 5dvh), 3rem);
-    font-weight: 600;
-    line-height: 1.4;
+    overflow-wrap: anywhere;
+}
+.game-context .long-slide {
+    font-size: min(6vw, 6.5dvh, 3.25rem);
+    text-shadow: var(--short-shadow);
+}
+@media (max-width: 600px), (max-height: 550px) {
+    .game-context p {
+        font-size: min(9vw, 9dvh);
+        text-shadow: var(--short-shadow);
+    }
 }
 .context-controls {
+    color: #f4e6d0;
+    text-shadow: 0 2px 8px #000;
     position: absolute;
     inset: auto var(--frame-width) calc(var(--frame-width) + 3dvh);
     display: flex;
@@ -1487,7 +1493,17 @@ button.episode-map-dot:focus-visible {
     text-shadow: inherit;
 }
 .context-controls button:hover { text-decoration: underline; }
-@media (prefers-reduced-motion: no-preference) {
-    .game-context p { animation: context-fade 480ms ease-out; }
+@media (prefers-reduced-motion: reduce) {
+    .game-context p { animation-name: context-hold; }
 }
-@keyframes context-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes context-hold { from, to { opacity: 1; } }
+
+#venus-prompt {
+    margin: 0;
+    color: #f4e6d0;
+    font-size: clamp(1.4rem, min(5vw, 6dvh), 3rem);
+    font-weight: 600;
+    line-height: 1.2;
+    text-align: center;
+    text-shadow: 0 2px 8px #000;
+}

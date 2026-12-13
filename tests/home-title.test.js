@@ -34,7 +34,7 @@ test('home renders Episode One with its stylesheet, title and two playable portr
   assert.equal(home.default, episode.default);
   const html = renderToStaticMarkup(React.createElement(home.default));
   assert.match(html, /episode-entry-scene/);
-  assert.match(html, /Since 1897, looted Benin objects/);
+  assert.match(html, /Opponents of repatriation argue that looted West African art/);
   assert.doesNotMatch(html, /episode-entry-portrait/);
   assert.doesNotMatch(html, /optimized/i);
 });
@@ -74,8 +74,8 @@ for (const [index, variant] of ['B', 'Q'].entries()) test(`Choosing Venus(${vari
   const [, intro] = render();
   const portraits = renderToStaticMarkup(intro);
   assert.equal(portraits.match(/class="episode-entry-portrait"/g).length, 2);
-  assert.equal(portraits.replace(/<[^>]+>/g, '').trim(), 'Venus(B)Venus(Q)');
-  intro.props.children.props.children[index].props.onClick();
+  assert.equal(portraits.replace(/<[^>]+>/g, '').trim(), 'Choose Ur VenusVenus(B)Venus(Q)');
+  intro.props.children.props.children[1].props.children[index].props.onClick();
   const [scene, exiting] = render();
   const auction = scene.props.children.props.value;
   assert.equal(auction.length, 15);
