@@ -22,6 +22,29 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
     page.current?.focus({ preventScroll: true });
     page.current?.parentElement?.scrollTo(0, 0);
   }, [screen]);
+  useEffect(() => {
+    if (screen !== 'title') return;
+    const title = page.current?.querySelector<HTMLElement>('.prologue-type');
+    const subtitle = page.current?.querySelector<HTMLElement>('.prologue-kicker');
+    if (!title || !subtitle) return;
+    // Refit when the viewport changes or the display font finishes loading.
+    const fit = () => {
+      const target = title.getBoundingClientRect().width;
+      const width = subtitle.getBoundingClientRect().width;
+      if (!width || Math.abs(target - width) < 0.5) return;
+      const size = parseFloat(getComputedStyle(subtitle).fontSize);
+      subtitle.style.fontSize = (size * target / width) + 'px';
+    };
+    let frame: number;
+    const observer = new ResizeObserver(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(fit);
+    });
+    observer.observe(title);
+    observer.observe(subtitle);
+    fit();
+    return () => { observer.disconnect(); cancelAnimationFrame(frame); };
+  }, [screen]);
   const [started, setStarted] = useState(false);
   const [entering, setEntering] = useState(false);
   const [auction, setAuction] = useState<typeof items>([]);
@@ -139,7 +162,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
           <div key={screen} className="prologue-page" data-screen={screen} ref={page} tabIndex={-1}>
             {screen === 'title' && <>
               <h1 className="prologue-type">BBL</h1>
-              <p className="prologue-kicker">BENIN BRONZE LOOT</p>
+              <p className="prologue-kicker">Benin Bronze Loot</p>
               <button onClick={() => setScreen('history')}>START</button>
             </>}
             {(screen === 'history' || screen === 'future') && <>
@@ -147,7 +170,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
               <h1 className="prologue-type">{screen === 'history' ? '1897' : '2666'}</h1>
               <div className="prologue-copy">
                 {screen === 'history' ? <>
-                  <p>British colonial troops invade the Kingdom of Benin &amp; loot thousands of cultural objects.</p>
+                  <p>British colonial troops invade Benin Kingdom &amp; loot thousands of cultural objects.</p>
                   <p>Many end up in Western museums.</p>
                 </> : <p>The looted objects are home.</p>}
               </div>

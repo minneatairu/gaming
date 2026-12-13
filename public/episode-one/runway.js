@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
-import { loadPlayerAsset, createPlayerPreparer, leopardMaterial } from './idia-player.js?v=walker-print';
+import { loadPlayerAsset, createPlayerPreparer, leopardMaterial } from './idia-player.js?v=walker-leopard';
 import { createCastLighting } from './cast-lighting.js';
 import { readPreferences } from './preferences.js';
 import { addCupidLighting, applySceneToneMapping, createMetalEnvironment } from './scene-look.js?v=runway';
@@ -10,26 +10,17 @@ export async function loadRunway() {
     const decoder = new DRACOLoader();
     decoder.setDecoderPath('https://unpkg.com/three@0.158.0/examples/jsm/libs/draco/');
     const loader = new GLTFLoader().setDRACOLoader(decoder);
-    const asset = await loadPlayerAsset(loader, 'walker').finally(() => decoder.dispose());
-    let print, textureReady;
+    const [asset, texture] = await Promise.all([
+        loadPlayerAsset(loader, 'walker').finally(() => decoder.dispose()),
+        new THREE.TextureLoader().loadAsync('/leopard-fur.png'),
+    ]);
     const prepare = createPlayerPreparer({
         THREE,
-        blueReplacement() {
-            if (!print) {
-                const texture = new THREE.Texture();
-                textureReady = new THREE.ImageLoader().loadAsync('/leopard-fur.png').then(image => {
-                    texture.image = image;
-                    texture.needsUpdate = true;
-                });
-                print = leopardMaterial(THREE, texture);
-            }
-            return print;
-        },
+        walkerMaterial: leopardMaterial(THREE, texture),
         createMetalEnvMap: colors => createMetalEnvironment(THREE, colors),
         ...createCastLighting(THREE, { value: readPreferences().visuals ? 1 : 0 }),
     });
     const player = prepare(asset.scene, asset.animations, 'walker');
-    await textureReady;
     const scene = new THREE.Scene();
     const root = new THREE.Group();
     root.add(player.visual);

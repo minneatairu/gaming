@@ -64,15 +64,11 @@ test('unlocked players tint bodies and share reflective gold across accessory gr
   }
 });
 
-test('the intro Walker replaces only blue with leopard print and keeps gold', () => {
+test('intro Walker always wears leopard print and gold without rolling a color', () => {
   const finish = vm.runInNewContext(source + '\nfinishUnlockedPlayer');
   const print = {}, gold = {};
-  for (const roll of [0, 0.9]) {
-    const body = { name: 'body', clone: () => ({ color: { setHex(hex) { this.hex = hex; } } }) };
-    const mesh = { isMesh: true, layers: { enable() {} }, material: [body, { name: 'Gold.001' }] };
-    finish({ traverse: fn => fn(mesh) }, 'walker', gold, null, () => roll, () => print);
-    if (roll === 0) assert.equal(mesh.material[0].color.hex, 0x50c878);
-    else assert.equal(mesh.material[0], print);
-    assert.equal(mesh.material[1], gold);
-  }
+  const mesh = { isMesh: true, layers: { enable() {} }, material: [{ name: 'body' }, { name: 'Gold.001' }] };
+  finish({ traverse: fn => fn(mesh) }, 'walker', gold, null, () => assert.fail('random color'), print);
+  assert.equal(mesh.material[0], print);
+  assert.equal(mesh.material[1], gold);
 });

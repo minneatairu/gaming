@@ -1,4 +1,4 @@
-import { finishUnlockedPlayer } from '/episode-one/cast.js?v=walker-print';
+import { finishUnlockedPlayer } from '/episode-one/cast.js?v=walker-leopard';
 import { applyIdiaSilver, applyIdiaFit } from '/episode-one/idia-fits.js?v=q-materials';
 import { applyBodysuitHead, createHeadMask } from '/episode-one/idia-bodysuit.js?v=playable-head-finish';
 
@@ -354,7 +354,7 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
 
 
 // The prologue uses the same visual and animation setup without installing gameplay controls.
-export function createPlayerPreparer({ THREE, silverEnvMap, createMetalEnvMap, applyRimGlow, applyCastFill, blueReplacement }) {
+export function createPlayerPreparer({ THREE, silverEnvMap, createMetalEnvMap, applyRimGlow, applyCastFill, walkerMaterial }) {
   let gold;
 
   return function prepare(model, animations, variant) {
@@ -377,7 +377,7 @@ export function createPlayerPreparer({ THREE, silverEnvMap, createMetalEnvMap, a
         gold.userData.isGolden = true;
         applyRimGlow(gold, 0xcc7700);
       }
-      finishUnlockedPlayer(model, variant, gold, applyRimGlow, Math.random, blueReplacement);
+      finishUnlockedPlayer(model, variant, gold, applyRimGlow, Math.random, walkerMaterial);
       applyCastFill(model);
     } else {
       const silver = new THREE.MeshStandardMaterial({ fog: false });
