@@ -1,7 +1,7 @@
 const tabs = ['Audio', 'Controls', 'Graphics', 'Accessibility'];
 const controls = [
-  ['Movement', 'WASD / Arrow keys'],
-  ['Jump', 'Space (Venus)'],
+  ['Movement', 'WASD', '↑ ↓ ← →'],
+  ['Jump (Venus)', 'SPACE'],
   ['Double jump', 'Unavailable'],
   ['Sprint', 'Unavailable'],
   ['Camera rotation', 'Left drag'],
@@ -31,19 +31,22 @@ export default function GameSettings() {
       <button type="button" id="open-settings">Settings</button>
     </div>
     <div id="settings-options" hidden>
+      <button type="button" id="settings-back">Back</button>
       <div role="tablist" aria-label="Settings">
         {tabs.map((tab, i) => <button key={tab} type="button" role="tab" id={'tab-' + tab}
           aria-selected={i === 0} tabIndex={i ? -1 : 0} aria-controls={'panel-' + tab}>{tab}</button>)}
       </div>
       <section role="tabpanel" id="panel-Audio" aria-labelledby="tab-Audio">
         {slider('master', 'Master volume')}
-        {slider('auctioneer', 'Auctioneer volume')}
-        {slider('music', 'Background music volume')}
-        {slider('effects', 'Sound effects volume')}
+        {slider('auctioneer', 'Auctioneer')}
+        {slider('music', 'Background music')}
+        {slider('effects', 'Sound effects')}
       </section>
       <section role="tabpanel" id="panel-Controls" aria-labelledby="tab-Controls" hidden>
-        <dl>{controls.map(([action, key]) => <div className="setting-row" key={action}>
-          <dt>{action}</dt><dd>{key}</dd>
+        <dl>{controls.map(([action, ...keys]) => <div className="setting-row" key={action}>
+          <dt>{action}</dt><dd>{keys.map(key => key === 'Unavailable'
+            ? <span key={key}>{key}</span>
+            : <kbd key={key}>{key}</kbd>)}</dd>
         </div>)}</dl>
         {slider('sensitivity', 'Camera sensitivity', 10, 200)}
       </section>
@@ -63,8 +66,7 @@ export default function GameSettings() {
         {toggle('minimap', 'Show minimap')}
       </section>
       <footer>
-        <button type="button" id="settings-back">Back</button>
-        <button type="button" id="settings-reset">Restore Defaults</button>
+        <button type="button" id="settings-reset">Restore defaults</button>
       </footer>
     </div>
   </dialog>;
