@@ -1773,3 +1773,61 @@ button.episode-map-dot:focus-visible {
 .runway[hidden] { display: none; }
 [data-screen=title] .prologue-kicker { text-shadow: 0 1px 5px #000, 0 0 12px #000; }
 [data-screen=title] button:not(:hover) { background: #080707e6; }
+
+.venus-fund tbody tr { position: relative; }
+.venus-fund button { color: inherit; font: inherit; letter-spacing: inherit; cursor: pointer; }
+.venus-fund th button { text-align: left; }
+.venus-fund th button::after { content: ''; position: absolute; inset: 0; }
+.venus-fund tbody tr:is(:hover, :focus-within) { opacity: 1; }
+.venus-fund td::after {
+    content: '';
+    display: inline-block;
+    width: 6px;
+    height: 6px;
+    margin: 0 3px 1px 12px;
+    border: solid currentColor;
+    border-width: 1px 1px 0 0;
+    transform: rotate(45deg);
+}
+.venus-fund thead th:last-child { padding-right: 21px; }
+.fund-receipt { line-height: 1.5; }
+.fund-receipt header { display: flex; align-items: center; gap: 6px; }
+.fund-receipt header button { display: grid; place-items: center; width: 32px; height: 32px; margin-left: -6px; }
+.fund-receipt header span { margin-left: auto; }
+.fund-receipt h3, .fund-objects strong { font-weight: 700; }
+.fund-receipt p { margin: 14px 0 20px; text-wrap: balance; }
+.fund-objects {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 105px), 1fr));
+    gap: 22px 14px;
+    max-height: min(38dvh, 340px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-color: #f4e6d059 transparent;
+    text-align: center;
+}
+.fund-objects img {
+    width: 100%;
+    max-width: 180px;
+    aspect-ratio: 1;
+    object-fit: contain;
+    margin: 0 auto 12px;
+}
+.fund-objects strong { display: block; margin-top: 4px; }
+.venus-fund[open] {
+    flex: none;
+    max-height: calc(100dvh - 90px);
+    overscroll-behavior: contain;
+}
+@media (max-height: 620px) {
+    #episode-hud:has(.venus-fund[open]) {
+        max-height: calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+        overflow-y: auto;
+        pointer-events: auto;
+        overscroll-behavior: contain;
+    }
+    .venus-fund[open] {
+        position: relative;
+        background: rgb(17 14 17 / 85%);
+    }
+}

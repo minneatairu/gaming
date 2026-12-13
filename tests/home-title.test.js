@@ -93,7 +93,7 @@ test('HOLD keeps gameplay unmounted until reconsidering and funding Venus B', as
     }
   }
   findButton('START')();
-  for (const text of ['1897', '2666', 'But…']) {
+  for (const text of ['1897', '2666', 'But,']) {
     assert.ok(renderToStaticMarkup(render()[1]).includes(text));
     findButton('CONTINUE')();
   }

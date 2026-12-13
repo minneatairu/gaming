@@ -176,7 +176,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
               </div>
             </>}
             {screen === 'venus' && <>
-              <h1 className="prologue-type">But…</h1>
+              <h1 className="prologue-type">But,</h1>
               <div className="prologue-copy">
                 <p>Venus wants to resell them to fund a BBL.</p>
                 <p>After all, repatriation has no terms &amp; conditions.</p>
