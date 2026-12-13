@@ -2,7 +2,7 @@ import { createHeelClick } from '/episode-one/heel-click.js';
 import { createCastLighting } from '/episode-one/cast-lighting.js';
 import { createPopulation } from '/episode-one/population.js';
 import { readPreferences, volume } from '/episode-one/preferences.js';
-import { setupSettings } from '/episode-one/settings.js?v=briefing';
+import { setupSettings } from '/episode-one/settings.js?v=resume';
 import { separateCupids } from '/episode-one/cupid-collisions.js';
 import { createEscortPlay } from '/episode-one/escort-play.js';
 import { createFundPickups } from '/episode-one/fund-pickups.js';

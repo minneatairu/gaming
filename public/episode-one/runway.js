@@ -16,7 +16,7 @@ export async function loadRunway() {
     ]);
     const prepare = createPlayerPreparer({
         THREE,
-        walkerMaterial: leopardMaterial(THREE, texture),
+        walkerMaterial: leopardMaterial(THREE, texture, 2),
         createMetalEnvMap: colors => createMetalEnvironment(THREE, colors),
         ...createCastLighting(THREE, { value: readPreferences().visuals ? 1 : 0 }),
     });

@@ -1378,6 +1378,8 @@ button.episode-map-dot:focus-visible {
 }
 
 .game-disclaimer {
+    width: min(18rem, 100%);
+    margin-left: auto;
     font-size: inherit;
     text-align: center;
     white-space: normal;

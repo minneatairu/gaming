@@ -100,7 +100,7 @@ export function setupSettings(settings, apply, pause) {
   };
   dialog.querySelector('#open-briefing').onclick = () => document.getElementById('pause-briefing').showModal();
   dialog.querySelector('#resume-game').onclick = resume;
-  dialog.querySelector('#settings-back').onclick = () => show(false);
+  dialog.querySelector('#settings-back').onclick = resume;
   dialog.querySelector('#open-settings').onclick = () => show(true);
   document.getElementById('settings-btn').onclick = () => show(true);
   document.getElementById('pause-play-btn').onclick = () => show(false);

@@ -43,7 +43,6 @@ export default function EpisodeHud() {
             <dl className="cupid-id-stats">
               <div><dt>Role</dt><dd>Playable character</dd></div>
               <div><dt>Desire</dt><dd>A Brazilian butt lift</dd></div>
-              <div><dt>Objective</dt><dd>Fund her bodily transformation</dd></div>
               <div><dt>Obstruction</dt><dd>CUPIDs</dd></div>
               <div><dt>BBL Fund</dt><dd id="venus-fund-percent">0%</dd></div>
               <div><dt>Lots acquired</dt><dd id="venus-lots">0</dd></div>

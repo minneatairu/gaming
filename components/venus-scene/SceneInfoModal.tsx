@@ -2,11 +2,10 @@
 
 import { useState, type ReactNode } from 'react';
 import content from './aboutContent.json';
-import PriceArchive from './PriceArchive';
 import s from './SceneInfoModal.module.css';
 
 const { credits } = content;
-const tabs = ['About', 'Price Archive', 'Credits'];
+const tabs = ['About', 'Credits'];
 
 export default function SceneInfoModal({ children }: { children: ReactNode }) {
   const [active, setActive] = useState(0);
@@ -45,7 +44,6 @@ export default function SceneInfoModal({ children }: { children: ReactNode }) {
         <section key={tab} role="tabpanel" id={'info-section-' + index}
           aria-labelledby={'info-tab-' + index} hidden={active !== index} tabIndex={0}>
           {tab === 'About' && <article>{children}</article>}
-          {tab === 'Price Archive' && active === index && <PriceArchive />}
           {tab === 'Credits' && <dl>{credits.map(({ heading, entries }) => (
             <div key={heading}>
               <dt>{heading}</dt>
