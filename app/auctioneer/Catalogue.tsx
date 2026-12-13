@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { generateAuctionList } from './generateAuctionList';
 import items from './items.json';
+import { readPreferences, volume } from '../../public/episode-one/preferences';
 import s from './catalogue.module.css';
 
 const categories = Array.from(new Set(items.map(item => item.price_category))).sort();
@@ -16,6 +17,7 @@ export default function Catalogue() {
   const current = useRef<AbortController | null>(null);
   const [position, setPosition] = useState(0);
   const [active, setActive] = useState('');
+  const [captions, setCaptions] = useState(true);
   const [playing, setPlaying] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string>();
@@ -61,6 +63,9 @@ export default function Catalogue() {
         setPosition((position + 1) % results.length);
       }, { signal });
       audio.addEventListener('error', () => fail('Unable to play this recording.'), { signal });
+      const preferences = readPreferences();
+      audio.volume = volume(preferences, 'auctioneer');
+      setCaptions(preferences.captions);
       audio.src = url;
       await audio.play();
       if (!signal.aborted) setLoading(false);
@@ -91,7 +96,7 @@ export default function Catalogue() {
     <h1>Auctioneer</h1>
     <audio ref={player} onPlaying={() => setPlaying(true)}
       onWaiting={() => setPlaying(false)} onPause={() => setPlaying(false)} />
-    {playing && active === target?.price_id && (
+    {captions && playing && active === target?.price_id && (
       <p className={s.subtitle} aria-live="polite">{target.object_name}</p>
     )}
     <div className={s.tools}>

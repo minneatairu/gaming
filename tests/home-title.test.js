@@ -16,6 +16,7 @@ function load(file, imports) {
 }
 
 const auctionImports = {
+  "../../public/episode-one/preferences": load("public/episode-one/preferences.js", {}),
   './AuctionItem': load('app/one/AuctionItem.tsx', {}),
   '../auctioneer/generateAuctionList': load('app/auctioneer/generateAuctionList.ts', {}),
   '../auctioneer/items.json': { default: require('../app/auctioneer/items.json') },

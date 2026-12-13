@@ -1,3 +1,4 @@
+import GameSettings from "./GameSettings";
 // import ScreenshotMode from '@/components/venus-scene/ScreenshotMode';
 
 export default function SceneControls() {
@@ -38,17 +39,15 @@ export default function SceneControls() {
           <path d="M3 9v6h4l5 4V5L7 9H3zm12.4 3 3.1-3.1-1.4-1.4-3.1 3.1-3.1-3.1-1.4 1.4 3.1 3.1-3.1 3.1 1.4 1.4 3.1-3.1 3.1 3.1 1.4-1.4z" />
         </svg>
       </button>
-      <button id="settings-btn" type="button" aria-label="Settings" title="Settings" popoverTarget="scene-settings">
+      <button id="settings-btn" type="button" aria-label="Settings" title="Settings" aria-haspopup="dialog" aria-controls="scene-settings">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" aria-hidden="true">
           <path d="M10 2h4l.6 2.7 2 .9 2.4-1.4 2 3.5-2 1.9v4.8l2 1.9-2 3.5-2.4-1.4-2 .9L14 22h-4l-.6-2.7-2-.9L5 19.8l-2-3.5 2-1.9V9.6L3 7.7l2-3.5 2.4 1.4 2-.9Z" />
           <circle cx="12" cy="12" r="3.5" />
         </svg>
       </button>
-      <div id="scene-settings" popover="auto" aria-label="Settings">
-        <label>Sound <input id="scene-sound" type="checkbox" defaultChecked /></label>
       </div>
       </div>
-      </div>
+      <GameSettings />
       <dialog id="players-dialog" aria-labelledby="players-heading">
         <form method="dialog"><button aria-label="Close players">×</button></form>
         <h2 id="players-heading">More players</h2>

@@ -1,3 +1,5 @@
+import { readPreferences, volume } from '/episode-one/preferences.js';
+import { setupSettings } from '/episode-one/settings.js';
 import { separateCupids } from '/episode-one/cupid-collisions.js';
 import { createEscortPlay } from '/episode-one/escort-play.js';
 import { createFundPickups } from '/episode-one/fund-pickups.js';
@@ -7,13 +9,16 @@ import { addCupidLighting, applySceneToneMapping, createCheckerboardMaterial, DE
 import { createIdiaShadowFollow } from '/episode-one/idia-shadow-follow.js?v=20261018';
 import { createCupidFinishes, finishCupidMesh, chooseCupidColor, chooseOrangeCupidCount } from '/episode-one/cast.js?v=player-gold';
 import { createPlayerMenu } from '/episode-one/player-menu.js';
-import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js?v=escort-play';
+import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js?v=settings';
 
         import * as THREE from 'https://unpkg.com/three@0.158.0/build/three.module.js';
         import { GLTFLoader } from 'https://unpkg.com/three@0.158.0/examples/jsm/loaders/GLTFLoader.js';
         import { DRACOLoader } from 'https://unpkg.com/three@0.158.0/examples/jsm/loaders/DRACOLoader.js';
         import { OrbitControls } from 'https://unpkg.com/three@0.158.0/examples/jsm/controls/OrbitControls.js';
         import * as SkeletonUtils from 'https://unpkg.com/three@0.158.0/examples/jsm/utils/SkeletonUtils.js';
+
+        const settings = readPreferences();
+        const rimStrength = { value: settings.visuals ? 1 : 0 };
 
         function isInfoModalOpen() {
             return document.getElementById('info-modal')?.classList.contains('visible') === true;
@@ -448,9 +453,8 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
         }
         function setMuted(muted) {
             isMuted = muted;
-            globalVolume = muted ? 0 : 1;
+            globalVolume = muted ? 0 : volume(settings, 'effects');
             if (masterGainNode) masterGainNode.gain.value = performanceNoticeTimeout === null ? globalVolume : 0;
-            document.getElementById('scene-sound').checked = !muted;
             const button = document.getElementById('mute-btn');
             button.setAttribute('aria-label', muted ? 'Unmute sound' : 'Mute sound');
             button.title = muted ? 'Unmute sound' : 'Mute sound';
@@ -788,12 +792,6 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
                 resumeAudioContext();
             }
         }
-
-        pausePlayBtn.addEventListener('click', (event) => {
-            event.stopPropagation();
-            manuallyPaused = !manuallyPaused;
-            syncScenePause();
-        });
 
         const ROMAN_NUMERALS = ['I', 'II', 'III', 'IV'];
 
@@ -1394,6 +1392,7 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
 
         function applyRimGlow(material, colorHex) {
             material.onBeforeCompile = (shader) => {
+                shader.uniforms.rimStrength = rimStrength;
                 shader.uniforms.rimColor = { value: new THREE.Color(colorHex) };
                 
                 shader.vertexShader = shader.vertexShader.replace(
@@ -1414,6 +1413,7 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
                 shader.fragmentShader = shader.fragmentShader.replace(
                     '#include <common>',
                     `#include <common>
+                     uniform float rimStrength;
                      uniform vec3 rimColor;
                      varying vec3 vRimNormal;
                      varying vec3 vRimViewPosition;`
@@ -1425,7 +1425,7 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
                      float rimDot = 1.0 - max(dot(vRimViewPosition, vRimNormal), 0.0);
                      float rimAmount = smoothstep(0.2, 1.0, rimDot);
                      rimAmount = pow(rimAmount, 2.0) * 1.2; 
-                     gl_FragColor.rgb += rimColor * rimAmount;`
+                     gl_FragColor.rgb += rimColor * rimAmount * rimStrength;`
                 );
             };
         }
@@ -1456,6 +1456,7 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
 
         const idiaPlayer = createIdiaPlayer({
             THREE, loader, world: rotatingWorld, camera, controls, groundLevel: GROUND_LEVEL, silverEnvMap, createMetalEnvMap, applyRimGlow, applyCastFill,
+            reducedMotion: () => settings.reduced,
             allowed: () => episodeStartedAt !== null,
             onHeelStrike: playHeelClick,
             onTravel: distance => recordTravel(distance),
@@ -1924,7 +1925,7 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
         function updateCameraFocus(delta) {
             if (!cameraFocusTransition) return false;
             if (cameraFocusTransition.guard?.model.visible) frameCupid(cameraFocusTransition);
-            cameraFocusTransition.elapsed += delta;
+            cameraFocusTransition.elapsed += settings.reduced ? cameraFocusTransition.duration : delta;
             const progress = Math.min(1, cameraFocusTransition.elapsed / cameraFocusTransition.duration);
             const eased = 1 - Math.pow(1 - progress, 3);
             camera.position.lerpVectors(cameraFocusTransition.fromCamera, cameraFocusTransition.toCamera, eased);
@@ -2243,10 +2244,31 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
 
         const infoBtn = document.getElementById('info-btn');
         const infoModal = document.getElementById('info-modal');
-        document.getElementById('scene-sound').addEventListener('change', event => setMuted(!event.target.checked));
+        function applySettings(change) {
+            setMuted(change === 'reset' ? false : isMuted);
+            controls.rotateSpeed = settings.sensitivity / 100;
+            const scale = { Low: 0.6, Medium: 0.8, High: 1 }[settings.quality];
+            const ratio = window.devicePixelRatio * scale;
+            if (renderer.getPixelRatio() !== ratio) renderer.setPixelRatio(ratio);
+            renderer.shadowMap.enabled = keyLight.castShadow = shadowPlane.visible = settings.shadows;
+            rimStrength.value = settings.visuals ? 1 : 0;
+            const root = document.documentElement;
+            root.toggleAttribute('data-no-visuals', !settings.visuals);
+            root.toggleAttribute('data-no-hints', !settings.hints);
+            root.toggleAttribute('data-no-map', !settings.minimap);
+            root.toggleAttribute('data-reduced-motion', settings.reduced);
+            for (const track of document.querySelectorAll('audio[data-music]')) {
+                track.volume = isMuted ? 0 : volume(settings, 'music');
+            }
+        }
+        setupSettings(settings, applySettings, paused => {
+            manuallyPaused = paused;
+            syncScenePause();
+        });
         document.getElementById('mute-btn').addEventListener('click', (e) => {
             e.stopPropagation();
-            setMuted(!isMuted);
+            isMuted = !isMuted;
+            applySettings('mute');
         });
 
         if (infoBtn && infoModal) {

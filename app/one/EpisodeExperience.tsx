@@ -58,7 +58,7 @@ export default function EpisodeExperience() {
         <AuctionItem />
       </div>
    
-      <Script src="/episode-one.js?v=venus-goals" type="module" strategy="afterInteractive" />
+      <Script src="/episode-one.js?v=settings" type="module" strategy="afterInteractive" />
     </main>
   );
 }

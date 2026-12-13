@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { createTitleTextShadow, TITLE_TEXT_COLORS } from '@/lib/title-theme';
 
+import { readPreferences } from '../../public/episode-one/preferences';
 import { AuctionContext } from './AuctionItem';
 import { generateAuctionList } from '../auctioneer/generateAuctionList';
 import items from '../auctioneer/items.json';
@@ -118,6 +119,9 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
                 {(['B', 'Q'] as const).map(id => (
                   <button key={id} type="button" disabled={entering} aria-label={`Play as Venus (${id})`}
                     onClick={() => {
+                      if (readPreferences().fullscreen && document.fullscreenEnabled && !document.fullscreenElement) {
+                        document.documentElement.requestFullscreen().catch(() => {});
+                      }
                       setAuction(generateAuctionList(items));
                       setChoice(id);
                     }}>

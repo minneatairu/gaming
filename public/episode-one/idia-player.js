@@ -25,7 +25,7 @@ const movementKeys = new Map([
   ['KeyD', 'right'], ['ArrowRight', 'right'],
 ]);
 
-export function createIdiaPlayer({ THREE, loader, world, camera, controls, groundLevel, silverEnvMap, createMetalEnvMap, applyRimGlow, applyCastFill, allowed, canMove, status, onTravel, onHeelStrike }) {
+export function createIdiaPlayer({ THREE, loader, world, camera, controls, groundLevel, silverEnvMap, createMetalEnvMap, applyRimGlow, applyCastFill, reducedMotion = () => false, allowed, canMove, status, onTravel, onHeelStrike }) {
   const root = new THREE.Group();
   root.visible = false;
   world.add(root);
@@ -299,7 +299,7 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
 
   function updateEntranceCamera(delta) {
     const shot = entranceCamera;
-    shot.elapsed += delta;
+    shot.elapsed += reducedMotion() ? ENTRANCE_ORBIT_SECONDS + ENTRANCE_PAN_SECONDS + ENTRANCE_PULLBACK_SECONDS : delta;
     const orbit = Math.min(1, shot.elapsed / ENTRANCE_ORBIT_SECONDS);
     const panEnd = ENTRANCE_ORBIT_SECONDS + ENTRANCE_PAN_SECONDS;
     const pan = THREE.MathUtils.smoothstep(shot.elapsed, ENTRANCE_ORBIT_SECONDS, panEnd);
