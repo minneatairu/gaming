@@ -37,7 +37,7 @@ const playSource = require('node:fs').readFileSync('public/episode-one/escort-pl
 const createPlay = new Function(playSource.replace('export function', 'return function'))();
 
 for (const interrupt of [false, true]) {
-  test(interrupt ? 'escort lands when Venus moves' : 'escort circles to the front, hops three times and returns', () => {
+  test(interrupt ? 'escort lands when Venus moves' : 'escort circles to the front, hops three times and stays in front', () => {
     const play = createPlay(() => 0);
     const leader = { position: { x: 0, z: 0 }, rotation: { y: 0 } };
     const position = { x: 0, z: -21 };
@@ -57,6 +57,13 @@ for (const interrupt of [false, true]) {
     }
     assert.equal(hops, interrupt ? 1 : 3);
     assert.equal(height, 0);
-    assert.ok(position.z < -20);
+    if (interrupt) {
+      assert.ok(position.z < -20);
+    } else {
+      assert.ok(position.z > 15);
+      guard.targetPosition = { x: 0, z: -21 };
+      play(guard, leader, false, 1 / 60, 72);
+      assert.equal(guard.targetPosition.z, -21);
+    }
   });
 }

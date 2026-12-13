@@ -1,3 +1,4 @@
+export const TITLE_TEXT_COLORS = { primary: '#10b981', shadow: '#0096ff' } as const;
 export const TITLE_THEME_STORAGE_KEY = 'venus-title-theme';
 
 export const TITLE_THEMES = {
@@ -5,8 +6,7 @@ export const TITLE_THEMES = {
     id: 'black-red',
     floor: { sky: '#000000', background: '#000000', checker: '#ef4444' },
     colors: {
-      primary: '#fed959',
-      shadow: '#ffb6c1',
+      ...TITLE_TEXT_COLORS,
       checker: '#ef4444',
       accent: '#38bdf8',
       nowPlaying: '#4ade80',
@@ -17,8 +17,7 @@ export const TITLE_THEMES = {
     id: 'black-cream',
     floor: { sky: '#000000', background: '#000000', checker: '#f3e6bd' },
     colors: {
-      primary: '#fed959',
-      shadow: '#ffb6c1',
+      ...TITLE_TEXT_COLORS,
       checker: '#f3e6bd',
       accent: '#38bdf8',
       nowPlaying: '#4ade80',
@@ -33,8 +32,7 @@ export const TITLE_THEMES = {
       checker: '#10b981',
     },
     colors: {
-      primary: '#10b981',
-      shadow: '#0096ff',
+      ...TITLE_TEXT_COLORS,
       checker: '#10b981',
       accent: '#fed959',
       nowPlaying: '#4ade80',

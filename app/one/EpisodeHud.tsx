@@ -44,10 +44,10 @@ export default function EpisodeHud() {
       </div>
 
       <SceneInfoModal>
-        <p><em>BBL: Benin Bronze Lift</em> embodies an anxiety that surfaces in debates surrounding the repatriation of looted cultural heritage: that African recipients might commercially dispose of returned objects.</p>
-        <p>Through Venus, a fictional character who seeks to finance her bodily transformation through the exchange of Benin Bronzes, I explore the relationship between ownership, dispossession and self-determination.</p>
-        <p>At the heart of the work is a question: Why should the dispossessed have to justify what they intend to do with their inheritance to those responsible for its dispossession?</p>
-        <p>Venus’s actions are not necessarily an endorsement of the sale of cultural heritage. Rather, they challenge the notion that the right to restitution should be conditional upon the anticipated behaviour of its recipients.</p>
+        <p><strong>BBL: Benin Bronze Loot</strong> is a browser-based game that takes up a recurring argument against the repatriation of looted West African art: that its rightful owners might resell it.</p>
+        <p>Set in a fictional post-repatriation world, the game follows Venus, who intends to finance her Brazilian butt lift (BBL) by selling Benin Bronzes. Guided by an AI-voiced auctioneer, players navigate a 3D environment, identify announced lots, and accumulate funds toward Venus’s surgery and recovery. The lots are priced using documented historical transactions involving Benin objects, spanning early colonial sales to contemporary auctions.</p>
+        <p>Obstructing Venus are her CUPIDs, manifestations of her inner voices. Players must dodge, outrun, and outmaneuver them without destroying them.</p>
+        <p>Through satire and gameplay, BBL interrogates the politics of ownership and self-determination following repatriation, asking whether the return of looted cultural property also entails the return of the right to decide its fate.</p>
       </SceneInfoModal>
 
       <SceneControls />

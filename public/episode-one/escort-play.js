@@ -25,7 +25,8 @@ export function createEscortPlay(random = Math.random) {
       visit = { x, z, remaining: 10 };
       hop = 0;
     }
-    visit.remaining -= dt;
+    // Only time out a blocked approach. Once hopping, hold this spot until Venus moves.
+    if (hop === 0) visit.remaining -= dt;
     if (visit.remaining <= 0) {
       visit = null;
       return height;
@@ -40,12 +41,10 @@ export function createEscortPlay(random = Math.random) {
     rotation.y += Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-12 * dt));
     if (Math.abs(Math.sin(turn / 2)) > 0.15) return height;
 
+    if (hop >= 1.8) return 0;
     hop += dt;
     const beat = Math.floor(hop / 0.6);
-    if (beat >= 3) {
-      visit = null;
-      return 0;
-    }
+    if (beat >= 3) return 0;
     const t = Math.min(1, (hop % 0.6) / 0.46);
     height = 4 * t * (1 - t) * (beat === 1 ? 2.4 : 1.7);
     return height;

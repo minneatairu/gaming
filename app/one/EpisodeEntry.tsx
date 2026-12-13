@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { createTitleTextShadow, getTitleTheme, TITLE_THEME_STORAGE_KEY } from '@/lib/title-theme';
+import { createTitleTextShadow, TITLE_TEXT_COLORS } from '@/lib/title-theme';
 
 import { AuctionContext } from './AuctionItem';
 import { generateAuctionList } from '../auctioneer/generateAuctionList';
@@ -66,16 +66,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
   const [choice, setChoice] = useState<'B' | 'Q' | null>(null);
   const [auction, setAuction] = useState<typeof items>([]);
   const entering = choice !== null;
-  const [themeId, setThemeId] = useState<string | null>(null);
   const sceneRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    try {
-      setThemeId(window.sessionStorage.getItem(TITLE_THEME_STORAGE_KEY));
-    } catch {
-      // Use the default title theme when storage is unavailable.
-    }
-  }, []);
-
   useEffect(() => {
     const scene = sceneRef.current;
     if (!scene) return;
@@ -84,9 +75,9 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
   }, [started]);
 
 
-  const { colors } = getTitleTheme(themeId);
+  const colors = TITLE_TEXT_COLORS;
   const titleShadow = createTitleTextShadow(colors.shadow, 40);
-  const titleColor = `var(--venus-title-primary, ${colors.primary})`;
+  const titleColor = colors.primary;
 
   return (
     <>
