@@ -31,14 +31,6 @@ export default function SceneControls() {
           <path d="M8 5v14l11-7z" />
         </svg>
       </button>
-      <button id="mute-btn" type="button" aria-label="Mute sound" title="Mute sound" aria-pressed="false">
-        <svg id="sound-on-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-          <path d="M3 9v6h4l5 4V5L7 9H3zm12.5-3.5-1.4 1.4a7 7 0 0 1 0 10.2l1.4 1.4a9 9 0 0 0 0-13zM14 9l-1.4 1.4a2.3 2.3 0 0 1 0 3.2L14 15a4.3 4.3 0 0 0 0-6z" />
-        </svg>
-        <svg id="sound-off-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style={{ display: 'none' }}>
-          <path d="M3 9v6h4l5 4V5L7 9H3zm12.4 3 3.1-3.1-1.4-1.4-3.1 3.1-3.1-3.1-1.4 1.4 3.1 3.1-3.1 3.1 1.4 1.4 3.1-3.1 3.1 3.1 1.4-1.4z" />
-        </svg>
-      </button>
       <button id="settings-btn" type="button" aria-label="Settings" title="Settings" aria-haspopup="dialog" aria-controls="scene-settings">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" aria-hidden="true">
           <path d="M10 2h4l.6 2.7 2 .9 2.4-1.4 2 3.5-2 1.9v4.8l2 1.9-2 3.5-2.4-1.4-2 .9L14 22h-4l-.6-2.7-2-.9L5 19.8l-2-3.5 2-1.9V9.6L3 7.7l2-3.5 2.4 1.4 2-.9Z" />

@@ -9,9 +9,10 @@ import { generateAuctionList } from '../auctioneer/generateAuctionList';
 import items from '../auctioneer/items.json';
 
 const slides = [
-  { text: 'Opponents of repatriation argue that looted West African art might be resold once returned to the Motherland.', ms: 8000 },
+  { text: 'Opponents of repatriation argue that looted West African art', ms: 4400 },
+  { text: 'might be resold once returned to the Motherland.', ms: 3600 },
   { text: 'But, who gets to decide what happens post-repatriation?', ms: 5000 },
-  { text: 'Well..enter Venus.', ms: 3200 },
+  { text: 'Well...enter Venus.', ms: 3200 },
   { text: 'Her goal?', ms: 2400 },
   { text: 'Fund her BBL with looted Benin Bronzes.', ms: 4200 },
 ];

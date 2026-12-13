@@ -308,7 +308,8 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
       + ENTRANCE_END_ANGLE * pullback;
     const orbitHeight = THREE.MathUtils.lerp(0.2, 0.88, orbit) * character.height;
     const height = THREE.MathUtils.lerp(orbitHeight, MAX_CAMERA_TARGET_HEIGHT, pan);
-    const orbitRadius = THREE.MathUtils.lerp(MIN_CAMERA_DISTANCE - 4, ENTRANCE_END_RADIUS, pullback);
+    const endRadius = character.variant === 'B' ? 48 : ENTRANCE_END_RADIUS;
+    const orbitRadius = THREE.MathUtils.lerp(MIN_CAMERA_DISTANCE - 4, endRadius, pullback);
 
     root.getWorldPosition(controls.target);
     controls.target.y += height;

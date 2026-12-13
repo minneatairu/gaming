@@ -225,7 +225,7 @@
                 visibility 0s;
         }
 
-        #pause-play-btn, #info-btn, #mute-btn {
+        #pause-play-btn, #info-btn {
             background: transparent;
             border: none;
             display: flex;
@@ -249,7 +249,7 @@
             height: 22px;
         }
 
-        #pause-play-btn:hover, #info-btn:hover, #mute-btn:hover {
+        #pause-play-btn:hover, #info-btn:hover {
             opacity: 0.8;
             transform: scale(1.15);
         }

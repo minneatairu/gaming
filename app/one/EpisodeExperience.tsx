@@ -54,7 +54,7 @@ export default function EpisodeExperience() {
           </div>
         </aside>
         <VenusFund />
-        <small className="game-disclaimer">BBL is a satirical commentary on anti-repatriation discourse.</small>
+        <small className="game-disclaimer">BBL is a commentary on anti-repatriation discourse.</small>
         <AuctionItem />
       </div>
    

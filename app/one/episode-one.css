@@ -120,7 +120,7 @@
                 visibility 0s;
         }
 
-        #pause-play-btn, #players-btn, #info-btn, #settings-btn, #mute-btn, #roster-toggle-btn, #screenshot-mode-btn {
+        #pause-play-btn, #players-btn, #info-btn, #settings-btn, #roster-toggle-btn, #screenshot-mode-btn {
             background: transparent;
             border: none;
             display: flex;
@@ -172,7 +172,7 @@
             height: 22px;
         }
 
-        #pause-play-btn:hover, #players-btn:hover, #info-btn:hover, #settings-btn:hover, #mute-btn:hover, #roster-toggle-btn:hover, #screenshot-mode-btn:hover {
+        #pause-play-btn:hover, #players-btn:hover, #info-btn:hover, #settings-btn:hover, #roster-toggle-btn:hover, #screenshot-mode-btn:hover {
             opacity: 0.8;
             transform: scale(1.15);
         }
@@ -676,7 +676,7 @@ body:has(.episode-one) {
     gap: 8px;
 }
 
-#roster-toggle-btn, #players-btn, #info-btn, #pause-play-btn, #settings-btn, #mute-btn, #screenshot-mode-btn {
+#roster-toggle-btn, #players-btn, #info-btn, #pause-play-btn, #settings-btn, #screenshot-mode-btn {
     width: 36px;
     height: 36px;
     box-sizing: border-box;
@@ -1486,7 +1486,8 @@ button.episode-map-dot:focus-visible {
     animation: idia-instruction-slide 3.2s ease-in-out both;
 }
 .game-context .long-slide {
-    font-size: min(7vw, 7.5dvh, 4rem);
+    width: 94vw;
+    margin-inline: calc((100% - 94vw) / 2);
     text-shadow: var(--short-shadow);
 }
 @media (max-width: 600px), (max-height: 550px) {

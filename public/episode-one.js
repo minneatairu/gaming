@@ -429,7 +429,6 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
         let audioCtx = null;
         let masterGainNode = null;
         let globalVolume = 1.0;
-        let isMuted = false;
         let performanceNoticeTimeout = null;
         const activeSceneAudioNodes = new Set();
         function trackSceneAudioNode(node) {
@@ -451,16 +450,9 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
                 masterGainNode.connect(audioCtx.destination);
             }
         }
-        function setMuted(muted) {
-            isMuted = muted;
-            globalVolume = muted ? 0 : volume(settings, 'effects');
+        function applyEffectsVolume() {
+            globalVolume = volume(settings, 'effects');
             if (masterGainNode) masterGainNode.gain.value = performanceNoticeTimeout === null ? globalVolume : 0;
-            const button = document.getElementById('mute-btn');
-            button.setAttribute('aria-label', muted ? 'Unmute sound' : 'Mute sound');
-            button.title = muted ? 'Unmute sound' : 'Mute sound';
-            button.setAttribute('aria-pressed', String(muted));
-            document.getElementById('sound-on-icon').style.display = muted ? 'none' : '';
-            document.getElementById('sound-off-icon').style.display = muted ? '' : 'none';
         }
 
         function getAudioContext() {
@@ -522,7 +514,7 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
         }
 
         function playHeelClick() {
-            if (isMuted || audioCtx?.state !== 'running' || !masterGainNode) return;
+            if (globalVolume === 0 || audioCtx?.state !== 'running' || !masterGainNode) return;
             const strike = trackSceneAudioNode(audioCtx.createBufferSource());
             strike.buffer = heelBuffers[heelIndex] ??= makeHeelStrike(audioCtx.sampleRate);
             strike.playbackRate.value = (heelIndex % 2 ? 0.97 : 1.02) + Math.random() * 0.02;
@@ -534,7 +526,7 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
         const pawPosition = new THREE.Vector3();
         let pawBuffer;
         function playPawStep(model) {
-            if (isMuted || audioCtx?.state !== 'running' || !masterGainNode) return;
+            if (globalVolume === 0 || audioCtx?.state !== 'running' || !masterGainNode) return;
             const distance = model.getWorldPosition(pawPosition).distanceTo(camera.position);
             if (distance >= 95) return;
             if (!pawBuffer) {
@@ -2244,8 +2236,8 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
 
         const infoBtn = document.getElementById('info-btn');
         const infoModal = document.getElementById('info-modal');
-        function applySettings(change) {
-            setMuted(change === 'reset' ? false : isMuted);
+        function applySettings() {
+            applyEffectsVolume();
             controls.rotateSpeed = settings.sensitivity / 100;
             const scale = { Low: 0.6, Medium: 0.8, High: 1 }[settings.quality];
             const ratio = window.devicePixelRatio * scale;
@@ -2258,17 +2250,12 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
             root.toggleAttribute('data-no-map', !settings.minimap);
             root.toggleAttribute('data-reduced-motion', settings.reduced);
             for (const track of document.querySelectorAll('audio[data-music]')) {
-                track.volume = isMuted ? 0 : volume(settings, 'music');
+                track.volume = volume(settings, 'music');
             }
         }
         setupSettings(settings, applySettings, paused => {
             manuallyPaused = paused;
             syncScenePause();
-        });
-        document.getElementById('mute-btn').addEventListener('click', (e) => {
-            e.stopPropagation();
-            isMuted = !isMuted;
-            applySettings('mute');
         });
 
         if (infoBtn && infoModal) {
