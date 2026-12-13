@@ -1473,8 +1473,7 @@ button.episode-map-dot:focus-visible {
     animation: idia-instruction-slide 3.2s ease-in-out both;
 }
 .game-context .long-slide {
-    font-size: min(5vw, 5.5dvh, 3rem);
-    line-height: 1.2;
+    font-size: min(7vw, 7.5dvh, 4rem);
     text-shadow: var(--short-shadow);
 }
 @media (max-width: 600px), (max-height: 550px) {
