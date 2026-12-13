@@ -25,13 +25,11 @@ const movementKeys = new Map([
   ['KeyD', 'right'], ['ArrowRight', 'right'],
 ]);
 
-export function createIdiaPlayer({ THREE, loader, world, camera, controls, groundLevel, silverEnvMap, createMetalEnvMap, applyRimGlow, allowed, canMove, status, onTravel, onHeelStrike, instructionSlides }) {
+export function createIdiaPlayer({ THREE, loader, world, camera, controls, groundLevel, silverEnvMap, createMetalEnvMap, applyRimGlow, applyCastFill, allowed, canMove, status, onTravel, onHeelStrike, instructionSlides }) {
   const root = new THREE.Group();
   root.visible = false;
   world.add(root);
 
-  const fillLight = new THREE.PointLight(0xfff6ed, 320, 22, 2);
-  fillLight.position.set(0, PLAYER_HEIGHT * 0.7, 8);
 
   const keys = new Set();
   const forward = new THREE.Vector3();
@@ -61,6 +59,12 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
 
   let jumpTime = null;
   let untilHeelStrike = 0;
+
+  function strikeHeel() {
+    onHeelStrike?.();
+    const stride = character.walk?.getClip().duration || 0.84;
+    untilHeelStrike += WALK_SPEED * THREE.MathUtils.clamp(stride / 2, 0.3, 0.55);
+  }
 
   function resetJump() {
     if (jumpTime === null) return;
@@ -115,6 +119,7 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
         applyRimGlow(gold, 0xcc7700);
       }
       finishUnlockedPlayer(model, variant, gold, applyRimGlow);
+      applyCastFill(model);
     } else {
       const silver = new THREE.MeshStandardMaterial({ fog: false });
       applyIdiaSilver(silver, silverEnvMap);
@@ -215,8 +220,6 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
     resetJump();
     character.mixer.stopAllAction();
     root.remove(character.visual);
-    if (key === 'original') root.remove(fillLight);
-    else if (!fillLight.parent) root.add(fillLight);
     character = next;
     root.add(character.visual);
     character.idle?.play();
@@ -327,16 +330,6 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
     }
   }
 
-  function aimFillLight() {
-    if (!fillLight.parent) return;
-    root.getWorldPosition(followTarget);
-    cameraShift.copy(camera.position).sub(followTarget);
-    cameraShift.y = 0;
-    followTarget.add(cameraShift.setLength(8));
-    followTarget.y += PLAYER_HEIGHT * 0.7;
-    fillLight.position.copy(root.worldToLocal(followTarget));
-  }
-
   instructionSlides?.addEventListener('animationend', event => {
     if (event.target === instructionSlides.lastElementChild) instructionSlides.hidden = true;
   });
@@ -385,7 +378,6 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
         character.mixer.update(step);
       }
       updateEntranceCamera(step);
-      aimFillLight();
       return;
     }
 
@@ -408,9 +400,7 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
     if (distanceTraveled > 0 && jumpTime === null && character === players.get('original')) {
       untilHeelStrike -= distanceTraveled;
       if (untilHeelStrike <= 0) {
-        onHeelStrike?.();
-        const stride = character.walk?.getClip().duration || 0.84;
-        untilHeelStrike += WALK_SPEED * THREE.MathUtils.clamp(stride / 2, 0.3, 0.55);
+        strikeHeel();
       }
     } else {
       untilHeelStrike = 0;
@@ -448,7 +438,10 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
       jumpTime += step;
       const t = Math.min(1, jumpTime / JUMP_DURATION);
       lift += character.height * 0.45 * 4 * t * (1 - t);
-      if (t === 1) jumpTime = null;
+      if (t === 1) {
+        jumpTime = null;
+        strikeHeel();
+      }
     }
     visual.position.y = baseVisualY + lift;
 
@@ -463,7 +456,6 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
       camera.position.addScaledVector(cameraShift, MIN_CAMERA_DISTANCE / distance - 1);
     }
 
-    aimFillLight();
   }
 
   return {

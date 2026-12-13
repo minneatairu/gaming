@@ -34,10 +34,8 @@ test('home renders Episode One with its stylesheet, title and two playable portr
   assert.equal(home.default, episode.default);
   const html = renderToStaticMarkup(React.createElement(home.default));
   assert.match(html, /episode-entry-scene/);
-  assert.equal(html.match(/class="idia-suffix"/g).length, 2);
-  assert.equal(html.replace(/<[^>]+>/g, '').trim(), 'Venus(B)Venus(Q)');
-  assert.equal(html.match(/class="episode-entry-portrait"/g).length, 2);
-  assert.equal(html.match(/<button/g).length, 2);
+  assert.match(html, /Since 1897, looted Benin objects/);
+  assert.doesNotMatch(html, /episode-entry-portrait/);
   assert.doesNotMatch(html, /optimized/i);
 });
 
@@ -71,7 +69,12 @@ for (const [index, variant] of ['B', 'Q'].entries()) test(`Choosing Venus(${vari
     cursor = 0;
     return Entry({ children: null }).props.children;
   }
+  const [, context] = render();
+  context.props.children.props.onDone();
   const [, intro] = render();
+  const portraits = renderToStaticMarkup(intro);
+  assert.equal(portraits.match(/class="episode-entry-portrait"/g).length, 2);
+  assert.equal(portraits.replace(/<[^>]+>/g, '').trim(), 'Venus(B)Venus(Q)');
   intro.props.children.props.children[index].props.onClick();
   const [scene, exiting] = render();
   const auction = scene.props.children.props.value;

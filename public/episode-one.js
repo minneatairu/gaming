@@ -1,9 +1,10 @@
+import { moveEscort } from '/episode-one/escort.js';
 import { characterShadow } from '/episode-one/character-shadow.js';
 import { addCupidLighting, applySceneToneMapping, createCheckerboardMaterial, DESKTOP_GROUND_LEVEL } from '/episode-one/scene-look.js?v=cream-tiles';
 import { createIdiaShadowFollow } from '/episode-one/idia-shadow-follow.js?v=20261018';
 import { createCupidFinishes, finishCupidMesh, chooseCupidColor, chooseOrangeCupidCount } from '/episode-one/cast.js?v=player-gold';
 import { createPlayerMenu } from '/episode-one/player-menu.js';
-import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js?v=player-heels';
+import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js?v=player-fill';
 
         import * as THREE from 'https://unpkg.com/three@0.158.0/build/three.module.js';
         import { GLTFLoader } from 'https://unpkg.com/three@0.158.0/examples/jsm/loaders/GLTFLoader.js';
@@ -545,6 +546,39 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
             strike.start();
         }
 
+        const pawPosition = new THREE.Vector3();
+        let pawBuffer;
+        function playPawStep(model) {
+            if (isMuted || audioCtx?.state !== 'running' || !masterGainNode) return;
+            const distance = model.getWorldPosition(pawPosition).distanceTo(camera.position);
+            if (distance >= 95) return;
+            if (!pawBuffer) {
+                const rate = audioCtx.sampleRate;
+                pawBuffer = audioCtx.createBuffer(1, Math.ceil(rate * 0.12), rate);
+                const samples = pawBuffer.getChannelData(0);
+                // A cushioned pad landing with a faint brush of toes.
+                let pad = 0, brush = 0;
+                const low = 1 - Math.exp(-2 * Math.PI * 380 / rate);
+                const high = 1 - Math.exp(-2 * Math.PI * 2700 / rate);
+                for (let i = 0; i < samples.length; i++) {
+                    const t = i / rate;
+                    const noise = Math.random() * 2 - 1;
+                    pad += low * (noise - pad);
+                    brush += high * (noise - brush);
+                    const impact = (1 - Math.exp(-650 * t)) * Math.exp(-65 * t);
+                    const toes = Math.exp(-130 * Math.abs(t - 0.018));
+                    samples[i] = pad * impact + 0.09 * (brush - pad) * toes;
+                }
+            }
+            const source = trackSceneAudioNode(audioCtx.createBufferSource());
+            const gain = audioCtx.createGain();
+            gain.gain.value = 0.52 * (1 - distance / 95) ** 2;
+            source.buffer = pawBuffer;
+            source.playbackRate.value = 0.88 + Math.random() * 0.24;
+            source.connect(gain).connect(masterGainNode);
+            source.start();
+        }
+
         function playSelectionSound() {
             try {
                 const ctx = getAudioContext();
@@ -992,57 +1026,15 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
                 }
 
                 if (followingIdia) {
-                    const position = this.model.position;
-                    const leader = idiaLeader.position;
-                    const clearance = 12 + this.radius;
-                    const offsetX = position.x - leader.x;
-                    const offsetZ = position.z - leader.z;
-                    const separation = Math.hypot(offsetX, offsetZ);
-                    let dx = this.targetPosition.x - position.x;
-                    let dz = this.targetPosition.z - position.z;
-                    const step = Math.min(delta, 0.05);
-                    if (separation < clearance) {
-                        // Step away when Idia doubles back through the file.
-                        const retreat = clearance - separation;
-                        dx = retreat * (separation > 0 ? offsetX / separation : -Math.sin(idiaLeader.rotation.y));
-                        dz = retreat * (separation > 0 ? offsetZ / separation : -Math.cos(idiaLeader.rotation.y));
+                    const speed = moveEscort(this, idiaLeader, allGuards, delta, PLAYER_WALK_LIMIT);
+                    const blend = 1 - Math.exp(-12 * Math.min(delta, 0.05));
+                    this.escortSpeed = THREE.MathUtils.lerp(this.escortSpeed ?? 0, speed, blend);
+                    const weight = THREE.MathUtils.smoothstep(this.escortSpeed, 0.1, WALK_SPEED);
+                    this.walkAction?.setEffectiveTimeScale(Math.min(2.8, this.escortSpeed / WALK_SPEED));
+                    if (this.escortIdle) {
+                        this.walkAction.setEffectiveWeight(weight);
+                        this.escortIdle.setEffectiveWeight(1 - weight).play();
                     }
-                    const neighbors = allGuards.filter(guard => guard !== this && guard.model?.visible);
-                    if (separation >= clearance) {
-                        for (const other of neighbors) {
-                            const awayX = position.x - other.model.position.x;
-                            const awayZ = position.z - other.model.position.z;
-                            const gap = Math.hypot(awayX, awayZ);
-                            const minimum = this.radius + other.radius + 5;
-                            if (gap >= minimum) continue;
-                            const retreat = minimum - gap;
-                            dx += gap > 0 ? awayX / gap * retreat : (this.id < other.id ? -retreat : retreat);
-                            dz += gap > 0 ? awayZ / gap * retreat : 0;
-                        }
-                    }
-                    const distance = Math.hypot(dx, dz);
-                    let travel = Math.min(distance, 14 * step);
-                    if (travel > 0) {
-                        const nextX = THREE.MathUtils.clamp(position.x + dx * travel / distance, -PLAYER_WALK_LIMIT, PLAYER_WALK_LIMIT);
-                        const nextZ = THREE.MathUtils.clamp(position.z + dz * travel / distance, -PLAYER_WALK_LIMIT, PLAYER_WALK_LIMIT);
-                        const nextSeparation = Math.hypot(nextX - leader.x, nextZ - leader.z);
-                        const roomForStep = neighbors.every(other => {
-                            const { x, z } = other.model.position;
-                            const currentGap = Math.hypot(position.x - x, position.z - z);
-                            const nextGap = Math.hypot(nextX - x, nextZ - z);
-                            return nextGap + 1e-6 >= Math.min(currentGap, this.radius + other.radius + 3);
-                        });
-                        if (roomForStep && nextSeparation + 1e-6 >= Math.min(separation, clearance)) {
-                            travel = Math.hypot(nextX - position.x, nextZ - position.z);
-                            position.x = nextX;
-                            position.z = nextZ;
-                            const turn = Math.atan2(dx, dz) - this.model.rotation.y;
-                            this.model.rotation.y += Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-8 * step));
-                        } else {
-                            travel = 0;
-                        }
-                    }
-                    this.walkAction?.setEffectiveTimeScale(step > 0 ? Math.min(2.8, travel / (step * WALK_SPEED)) : 0);
                 }
 
                 if (this.navAgent) {
@@ -1443,6 +1435,37 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
         }
         const silverEnvMap = createMetalEnvMap(['#020305', '#ffffff', '#11151b', '#eeeeff']);
 
+        // One view-space directional fill for the cast. Camera layers alone cannot
+        // isolate lights from the floor and Venus in a single Three.js render pass.
+        const castFill = { value: new THREE.Color(0xfff6ed).multiplyScalar(1.4) };
+        const filledMaterials = new WeakSet();
+        function applyCastFill(model) {
+            model.traverse(node => {
+                if (!node.isMesh) return;
+                for (const finish of [node.material].flat()) {
+                    if (!finish?.isMeshStandardMaterial || filledMaterials.has(finish)) continue;
+                    filledMaterials.add(finish);
+                    const compile = finish.onBeforeCompile;
+                    const key = finish.customProgramCacheKey();
+                    finish.customProgramCacheKey = () => key + '-cast-fill';
+                    finish.onBeforeCompile = function(shader, renderer) {
+                        compile.call(this, shader, renderer);
+                        shader.uniforms.castFillColor = castFill;
+                        shader.fragmentShader = 'uniform vec3 castFillColor;\n' + shader.fragmentShader.replace(
+                            '#include <lights_fragment_begin>',
+                            `#include <lights_fragment_begin>
+                            IncidentLight castFillLight;
+                            castFillLight.color = castFillColor;
+                            castFillLight.direction = normalize(vec3(-0.2, 0.35, 1.0));
+                            castFillLight.visible = true;
+                            RE_Direct(castFillLight, geometryPosition, geometryNormal, geometryViewDir,
+                                      geometryClearcoatNormal, material, reflectedLight);`
+                        );
+                    };
+                }
+            });
+        }
+
         function applyRimGlow(material, colorHex) {
             material.onBeforeCompile = (shader) => {
                 shader.uniforms.rimColor = { value: new THREE.Color(colorHex) };
@@ -1506,7 +1529,7 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
         }
 
         const idiaPlayer = createIdiaPlayer({
-            THREE, loader, world: rotatingWorld, camera, controls, groundLevel: GROUND_LEVEL, silverEnvMap, createMetalEnvMap, applyRimGlow,
+            THREE, loader, world: rotatingWorld, camera, controls, groundLevel: GROUND_LEVEL, silverEnvMap, createMetalEnvMap, applyRimGlow, applyCastFill,
             allowed: () => episodeStartedAt !== null,
             onHeelStrike: playHeelClick,
             onTravel: distance => recordTravel(distance),
@@ -1552,7 +1575,10 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
             const leader = idiaPlayer.visibleModel;
             if (!leader) {
                 if (idiaEscortCupid) {
-                    idiaEscortCupid.walkAction?.setEffectiveTimeScale(1);
+                    idiaEscortCupid.escortVelocity = null;
+                    idiaEscortCupid.escortSpeed = 0;
+                    idiaEscortCupid.escortIdle?.stop();
+                    idiaEscortCupid.walkAction?.setEffectiveWeight(1).setEffectiveTimeScale(1);
                     idiaEscortCupid.pickNewTarget();
                     registerGuardWithNavigation(idiaEscortCupid);
                     idiaEscortCupid = null;
@@ -1577,7 +1603,7 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
 
             const last = idiaCupidTrail.at(-1);
             const traveled = Math.hypot(x - last.x, z - last.z);
-            if (traveled >= 0.25) {
+            if (traveled > 0.001) {
                 idiaCupidTrail.push({ x, z, distance: last.distance + traveled });
             }
 
@@ -1815,6 +1841,7 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
                     }
                 });
 
+                applyCastFill(clone);
                 const box = new THREE.Box3().setFromObject(clone);
                 const size = box.getSize(new THREE.Vector3());
                 const maxDim = Math.max(size.x, size.y, size.z) || 1.0;
@@ -1856,6 +1883,15 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
                 const speed = WALK_SPEED * 0.9 * speedVariation;
 
                 const guard = new AutonomousGuard(clone, mixer, action, sitIdleAction, startPos, speed, i + 1);
+                if (action) {
+                    const idle = clips.find(clip => clip !== walkClip && /idle/i.test(clip.name) && !/sit/i.test(clip.name));
+                    // With walk-only assets, blend to a fixed passing pose instead of freezing mid-stride.
+                    guard.escortIdle = mixer.clipAction(idle || walkClip.clone());
+                    if (!idle) {
+                        guard.escortIdle.paused = true;
+                        guard.escortIdle.time = walkClip.duration * 0.25;
+                    }
+                }
                 const modelHeight = box.max.y - box.min.y;
                 guard.focusTarget = box.getCenter(new THREE.Vector3()).divideScalar(finalScale);
                 guard.cameraBounds = new THREE.Box3(
@@ -2085,7 +2121,17 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
             const viewerIdle = episodeStartedAt !== null &&
                 sceneTime - Math.max(episodeStartedAt, lastViewerInputAt) >= 60;
             for (const guard of guards) {
+                const position = guard.model?.position;
+                const x = position?.x, z = position?.z;
+                const phase = guard.walkAction?.time;
                 guard.update(delta, guards, guard === idiaEscortCupid ? idiaTrailLeader : null, viewerIdle);
+                if (guard.model?.visible && guard.walkAction && !guard.handoffMotion &&
+                    (guard.state === 'walking' || guard.state === 'entering') &&
+                    Math.hypot(position.x - x, position.z - z) > delta * 0.1) {
+                    const duration = guard.walkAction.getClip().duration;
+                    const beat = time => Math.floor(2 * time / duration + 0.5) % 2;
+                    if (duration > 0 && beat(phase) !== beat(guard.walkAction.time)) playPawStep(guard.model);
+                }
             }
             updateCupidRoster();
 

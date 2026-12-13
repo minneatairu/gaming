@@ -56,7 +56,7 @@ export default function EpisodeExperience() {
         <AuctionItem />
       </div>
    
-      <Script src="/episode-one.js?v=bbl-heel-impact" type="module" strategy="afterInteractive" />
+      <Script src="/episode-one.js?v=bbl-cast-fill" type="module" strategy="afterInteractive" />
     </main>
   );
 }

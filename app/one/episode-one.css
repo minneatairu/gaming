@@ -1452,3 +1452,42 @@ button.episode-map-dot:focus-visible {
     #episode-scene-map { height: 6rem; }
     .venus-fund :is(td, th) { padding-block: 5px; }
 }
+
+.game-context {
+    color: #f4e6d0;
+    text-align: center;
+    text-shadow: 0 2px 8px #000;
+}
+.game-context p {
+    margin: 0 auto;
+    max-width: 36ch;
+    max-height: 60dvh;
+    overflow: auto;
+    text-wrap: balance;
+    font-size: clamp(1.2rem, min(4vw, 5dvh), 3rem);
+    font-weight: 600;
+    line-height: 1.4;
+}
+.context-controls {
+    position: absolute;
+    inset: auto var(--frame-width) calc(var(--frame-width) + 3dvh);
+    display: flex;
+    justify-content: center;
+    gap: clamp(8px, 3vw, 32px);
+}
+.context-controls button {
+    padding: 0 6px;
+    min-height: 44px;
+    color: inherit;
+    background: transparent;
+    border: 0;
+    cursor: pointer;
+    font: inherit;
+    font-size: clamp(12px, 1.2vw, 16px);
+    text-shadow: inherit;
+}
+.context-controls button:hover { text-decoration: underline; }
+@media (prefers-reduced-motion: no-preference) {
+    .game-context p { animation: context-fade 480ms ease-out; }
+}
+@keyframes context-fade { from { opacity: 0; } to { opacity: 1; } }
