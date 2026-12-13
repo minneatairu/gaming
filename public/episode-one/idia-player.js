@@ -117,7 +117,7 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
   }
 
   async function start(variant) {
-    if (requested || !allowed() || !canMove()) return;
+    if (requested || !allowed()) return;
     requested = true;
     const id = ++requestId;
     try {

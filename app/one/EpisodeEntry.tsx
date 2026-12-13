@@ -46,7 +46,25 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
     return () => { observer.disconnect(); cancelAnimationFrame(frame); };
   }, [screen]);
   const [started, setStarted] = useState(false);
-  const [entering, setEntering] = useState(false);
+  const entering = screen === 'mission';
+  const [fading, setFading] = useState(false);
+  const [sceneFailed, setSceneFailed] = useState(false);
+
+  useEffect(() => {
+    if (!entering) return;
+    let disposed = false;
+    let timer: number;
+    const minimum = new Promise<void>(resolve => { timer = window.setTimeout(resolve, 4200); });
+    const url = '/episode-one.js?v=mission-overlay';
+    const scene = import(/* webpackIgnore: true */ url).then(module => module.ready);
+    Promise.all([minimum, scene]).then(() => {
+      if (!disposed) setFading(true);
+    }).catch(error => {
+      console.error('Scene initialization failed', error);
+      if (!disposed) setSceneFailed(true);
+    });
+    return () => { disposed = true; clearTimeout(timer); };
+  }, [entering]);
   const [auction, setAuction] = useState<typeof items>([]);
   const [hold, setHold] = useState<number | null>(null);
   const [pending, setPending] = useState(false);
@@ -77,6 +95,9 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
 
   async function decide(choice: 'FUND' | 'HOLD') {
     if (submitting.current || entering) return;
+    if (choice === 'FUND' && readPreferences().fullscreen && document.fullscreenEnabled && !document.fullscreenElement) {
+      document.documentElement.requestFullscreen().catch(() => {});
+    }
     submitting.current = true;
     setPending(true);
     setFailed(false);
@@ -97,6 +118,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
         setHold(data.hold);
         setScreen('hold');
       } else {
+        setAuction(generateAuctionList(items));
         setScreen('mission');
       }
     } catch {
@@ -105,15 +127,6 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
       submitting.current = false;
       setPending(false);
     }
-  }
-
-  function begin() {
-    if (entering) return;
-    if (readPreferences().fullscreen && document.fullscreenEnabled && !document.fullscreenElement) {
-      document.documentElement.requestFullscreen().catch(() => {});
-    }
-    setAuction(generateAuctionList(items));
-    setEntering(true);
   }
 
   const step = narrative.findIndex(name => name === screen);
@@ -144,14 +157,15 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
         ref={sceneRef}
         tabIndex={-1}
         data-idia={entering ? 'B' : undefined}
-        data-entering={entering || undefined}
+        data-revealing={fading && !started || undefined}
         aria-hidden={started ? undefined : true}
       >
         <AuctionContext.Provider value={auction}>{entering && children}</AuctionContext.Provider>
       </div>
       {!started && (
         <section
-          className={entering ? 'episode-entry episode-entry-exiting' : 'episode-entry'}
+          data-mission={entering || undefined}
+          className={fading ? 'episode-entry episode-entry-exiting' : 'episode-entry'}
           data-reduced={reduced || undefined}
           aria-label="BBL"
           onAnimationEnd={event => {
@@ -196,7 +210,9 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
               </div>
               {failed && <p role="alert">Couldn’t save your choice. Please try again.</p>}
             </>}
-            {screen === 'mission' && <MissionBriefing begin={begin} />}
+            {screen === 'mission' && (sceneFailed
+              ? <p role="alert">The scene couldn’t load. Check your connection and WebGL support, then reload.</p>
+              : <MissionBriefing />)}
             {screen === 'hold' && hold !== null && <>
               <h1>The Bronzes remain in the West.</h1>
               <strong aria-live="polite" className="prologue-type" style={{ '--digits': hold.toLocaleString('en-US').length } as CSSProperties}>{hold.toLocaleString('en-US')}</strong>

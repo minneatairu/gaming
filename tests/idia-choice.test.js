@@ -6,8 +6,8 @@ const vm = require('node:vm');
 const runtime = fs.readFileSync('public/episode-one.js', 'utf8');
 const start = runtime.indexOf('        async function startSelectedIdia()');
 const end = runtime.indexOf('        function updateIdiaProgress', start);
-const castStart = runtime.indexOf('        function loadCupidModels(');
-const castEnd = runtime.indexOf('        let moonRevealed', castStart);
+
+
 
 for (const choice of ['B', 'Q']) {
   for (const spin of [true, false]) {
@@ -18,19 +18,13 @@ for (const choice of ['B', 'Q']) {
         venusGoals: { hidden: true }, entranceState: 'idle', selectedIdia: null, sceneEntry: { dataset: { idia: choice } },
         episodeStartedAt: null, idiaRosterItem: null, idiaName: () => 'Idia(' + choice + ')',
         setIdiaLabel() {}, document: { getElementById() {} }, loadingElement: { style: {} },
-        idiaPlayer: { entranceCameraActive: spin, start(variant) {
+        idiaPlayer: { active: true, entranceCameraActive: spin, start(variant) {
           starts.push(variant);
           return new Promise(resolve => { finish = resolve; });
         } },
-        orangeCupidUrl: 'orange',
-        loader: {
-          loadAsync(url) { models.push(url); return new Promise(() => {}); },
-        },
+        cupidAsset: 'orange', createCupidCast(asset) { models.push(asset); },
       });
-      vm.runInContext(runtime.slice(start, end) + runtime.slice(castStart, castEnd), ctx);
-      await ctx.startSelectedIdia();
-      assert.deepEqual(starts, []);
-      ctx.episodeStartedAt = 0;
+      vm.runInContext(runtime.slice(start, end), ctx);
       const pending = ctx.startSelectedIdia();
       await ctx.startSelectedIdia();
       assert.deepEqual(starts, [choice]);
@@ -48,7 +42,7 @@ for (const choice of ['B', 'Q']) {
       }
       ctx.beginCupidEntrance();
       ctx.beginCupidEntrance();
-      assert.equal(ctx.venusGoals.hidden, false);
+      assert.equal(ctx.venusGoals.hidden, true);
       assert.equal(ctx.entranceState, 'started');
       assert.deepEqual(models, ['orange']);
     });
@@ -109,7 +103,9 @@ test('the camera advances while Idia Q holds still and Idia B keeps her idle ani
 
 test('scene shows auction goals without walking prompts or overhead CUPID names', () => {
   const scene = fs.readFileSync('app/one/EpisodeExperience.tsx', 'utf8');
-  assert.match(scene, /Listen to the auctioneer\.[\s\S]*Add identified lots to your cart\.[\s\S]*Grow her BBL Fund\./);
+  const mission = fs.readFileSync('app/one/MissionBriefing.tsx', 'utf8');
+  assert.match(mission, /Listen to the auctioneer\.[\s\S]*Identify the announced Bronze\.[\s\S]*Evade the CUPIDs\./);
+  assert.match(scene, /hints.listen[\s\S]*hints.identify[\s\S]*hints.evade/);
   assert.doesNotMatch(scene, /Walk with the arrows|Esc to stop/);
   assert.doesNotMatch(runtime, /this\.nameTag|cupid-scene-label/);
 });

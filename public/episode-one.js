@@ -12,7 +12,7 @@ import { createMetalEnvironment, addCupidLighting, applySceneToneMapping, create
 import { createIdiaShadowFollow } from '/episode-one/idia-shadow-follow.js?v=20261018';
 import { createCupidFinishes, finishCupidMesh, chooseCupidColor, chooseOrangeCupidCount } from '/episode-one/cast.js?v=player-gold';
 import { createPlayerMenu } from '/episode-one/player-menu.js?v=portraits';
-import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js?v=runway';
+import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js?v=mission';
 
         import * as THREE from 'https://unpkg.com/three@0.158.0/build/three.module.js';
         import { GLTFLoader } from 'https://unpkg.com/three@0.158.0/examples/jsm/loaders/GLTFLoader.js';
@@ -337,6 +337,13 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
         venusGoals.lastElementChild.addEventListener('animationend', () => {
             venusGoals.hidden = true;
         });
+        function showGoal(key) {
+            if (!settings.hints) return;
+            const line = venusGoals.firstElementChild;
+            line.textContent = line.dataset[key];
+            venusGoals.hidden = false;
+        }
+        let identifiedHintShown = false;
         let entranceState = 'idle';
 
         const fullOrangeCupidCount = chooseOrangeCupidCount();
@@ -1266,9 +1273,7 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
         });
 
 
-        void refreshCupidStepCounts();
-        window.setInterval(() => void syncCupidStepCounts(), 15_000);
-        window.setInterval(() => void refreshCupidStepCounts(), 30_000);
+
         window.addEventListener('pagehide', flushCupidStepCounts);
         document.addEventListener('visibilitychange', () => {
             if (document.hidden) void syncCupidStepCounts();
@@ -1278,7 +1283,11 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
             if (!episodeTimecode || sceneEntry?.getAttribute('aria-hidden') === 'true') return;
             if (episodeStartedAt === null) {
                 episodeStartedAt = sceneTime;
-                void startSelectedIdia();
+                void refreshCupidStepCounts();
+                window.setInterval(() => void syncCupidStepCounts(), 15_000);
+                window.setInterval(() => void refreshCupidStepCounts(), 30_000);
+                document.getElementById('controls-container')?.classList.add('visible');
+                showGoal('listen');
             }
 
             const elapsedSeconds = Math.floor(sceneTime - episodeStartedAt);
@@ -1330,10 +1339,10 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
         const idiaPlayer = createIdiaPlayer({
             THREE, loader, world: rotatingWorld, camera, controls, groundLevel: GROUND_LEVEL, silverEnvMap, createMetalEnvMap, applyRimGlow, applyCastFill,
             reducedMotion: () => settings.reduced,
-            allowed: () => episodeStartedAt !== null,
+            allowed: () => sceneEntry.isConnected,
             onHeelStrike: playHeelClick,
             onTravel: distance => recordTravel(distance),
-            canMove: () => !document.getElementById('players-dialog').open && !isPaused && !document.hidden && !isInfoModalOpen(),
+            canMove: () => episodeStartedAt !== null && !document.getElementById('players-dialog').open && !isPaused && !document.hidden && !isInfoModalOpen(),
             status: document.getElementById('idia-player-status'),
         });
 
@@ -1346,11 +1355,12 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
 
         async function startSelectedIdia() {
             const choice = sceneEntry.dataset.idia;
-            if (selectedIdia || !['B', 'Q'].includes(choice) || episodeStartedAt === null) return;
+            if (selectedIdia || !['B', 'Q'].includes(choice)) return;
             selectedIdia = choice;
             setIdiaLabel(document.getElementById('idia-player-entrance-name'), idiaName());
             if (idiaRosterItem) setIdiaLabel(idiaRosterItem.querySelector('.roster-name'), idiaName());
             await idiaPlayer.start(choice);
+            if (!idiaPlayer.active) throw new Error('Venus could not load');
             loadingElement.style.opacity = '0';
             entranceState = 'waiting-for-idia';
         }
@@ -1358,8 +1368,7 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
         function beginCupidEntrance() {
             if (entranceState !== 'waiting-for-idia' || idiaPlayer.entranceCameraActive) return;
             entranceState = 'started';
-            venusGoals.hidden = false;
-            loadCupidModels();
+            createCupidCast(cupidAsset);
         }
 
         function updateIdiaProgress() {
@@ -1620,14 +1629,9 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
         });
 
         function loadCupidModels() {
-            loader.loadAsync(orangeCupidUrl).catch(error => {
+            return loader.loadAsync(orangeCupidUrl).catch(error => {
                 console.warn('Could not load the orange CUPID model, using Waka:', error);
                 return loader.loadAsync(wakaUrl);
-            }).then(createCupidCast).catch(error => {
-                loadingElement.style.opacity = '1';
-                console.error('Unable to load guard models:', error);
-                loadingElement.textContent = 'Unable to load guards. Check your connection and reload.';
-                loadingElement.setAttribute('role', 'alert');
             });
         }
 
@@ -1887,6 +1891,12 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
 
         function animate() {
             requestAnimationFrame(animate);
+            // Render the real scene during the briefing without advancing its simulation.
+            if (sceneEntry.getAttribute('aria-hidden') === 'true') {
+                clock.getDelta();
+                if (!document.hidden) renderEpisodeFrame();
+                return;
+            }
             if (!document.hidden) {
                 updateSceneStatusNotice();
             }
@@ -1951,31 +1961,34 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
                     moonRevealed = true;
                 }
                 const rosterList = document.getElementById('roster-list');
-                const controlsContainer = document.getElementById('controls-container');
                 sceneTimeout(() => {
                     rosterList?.classList.add('visible');
-                    controlsContainer?.classList.add('visible');
                 }, 700);
                 hudShown = true;
             }
 
             if (episodeStartedAt !== null && !cupidEntranceComplete && !cupidEntranceSettling &&
                 guards.length === numGuards && guards.every(guard => guard.hasLanded)) {
-                episodeStats.hidden = false;
                 closeCupidIdCard();
                 finishCupidEntrance();
             }
 
             const focusFinished = updateCameraFocus(delta);
             idiaPlayer.update(delta);
-            if (!episodeStats.hidden && idiaPlayer.visibleModel && !idiaPlayer.presenting) {
+            if ((cupidEntranceSettling || cupidEntranceComplete) && idiaPlayer.visibleModel && !idiaPlayer.presenting) {
                 updateFundPickups ??= createFundPickups(THREE, rotatingWorld, GROUND_LEVEL, count => {
                     window.dispatchEvent(new CustomEvent('bbl-fund-pickup', { detail: count }));
                 });
                 updateFundPickups(idiaPlayer.visibleModel.position, idiaPlayer.footHeight);
             }
             beginCupidEntrance();
-            if (cupidEntranceComplete && venusGoals.hidden && !idiaMapTipsShown && idiaPlayer.hasWalked && !idiaPlayer.presenting) {
+            if (!identifiedHintShown && venusGoals.hidden && idiaPlayer.active && !idiaPlayer.presenting) {
+                identifiedHintShown = true;
+                showGoal('identify');
+            }
+            if (cupidEntranceComplete && venusGoals.hidden && !idiaMapTipsShown && idiaPlayer.hasWalked &&
+                idiaPlayer.visibleModel && guards.some(guard => guard !== idiaEscortCupid && guard.model?.visible &&
+                    guard.model.position.distanceTo(idiaPlayer.visibleModel.position) < 18)) {
                 idiaMapTipsShown = true;
                 idiaMapTips.hidden = false;
             }
@@ -2166,5 +2179,12 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
             infoModal.addEventListener('close', resumeSceneAfterInfo);
         }
 
+        let cupidAsset;
+        export const ready = Promise.all([loadCupidModels(), startSelectedIdia(), navigationReady])
+            .then(([asset]) => {
+                cupidAsset = asset;
+                renderEpisodeFrame();
+                episodeStats.hidden = false;
+            });
         animate();
     

@@ -75,7 +75,7 @@ export default function GameSettings() {
     </div>
   </dialog>
   <dialog id="pause-briefing" aria-label="Mission briefing">
-    <MissionBriefing />
+    <MissionBriefing replay />
   </dialog>
   </>;
 }

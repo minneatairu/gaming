@@ -1,4 +1,4 @@
-import Script from 'next/script';
+import { hints } from './MissionBriefing';
 import Starfield from '@/components/Starfield';
 import SceneCrescentMoon from '@/components/venus-scene/SceneCrescentMoon';
 import SceneCanvas from "@/components/venus-scene/SceneCanvas";
@@ -18,14 +18,11 @@ export default function EpisodeExperience() {
           <button type="button" key={direction} data-move={`Arrow${direction}`} aria-label={direction}>{'↑←↓→'[i]}</button>
         ))}
       </div>
-      <div id="venus-goals" hidden>
-        <p>Listen to the auctioneer.</p>
-        <p>Add identified lots to your cart.</p>
-        <p>Grow her BBL Fund.</p>
+      <div id="venus-goals" hidden aria-live="polite">
+        <p data-listen={hints.listen} data-identify={hints.identify} />
       </div>
-      <div id="idia-map-tips" aria-hidden="true" hidden>
-        <p>The CUPIDs are your inner voices. Some will get in your way.</p>
-        <p>Dodge them. Outrun them. Whatever you do, don&apos;t let them come between you and your BBL.</p>
+      <div id="idia-map-tips" aria-live="polite" hidden>
+        <p>{hints.evade}</p>
       </div>
       <p id="idia-player-status" role="status" />
       <p id="cupid-performance-notice" role="status" hidden />
@@ -61,8 +58,6 @@ export default function EpisodeExperience() {
         <small className="game-disclaimer">BBL is a commentary on anti-repatriation discourse.</small>
         <AuctionItem />
       </div>
-   
-      <Script src="/episode-one.js?v=venus-portraits" type="module" strategy="afterInteractive" />
     </main>
   );
 }
