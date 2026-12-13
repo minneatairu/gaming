@@ -2,7 +2,7 @@ const milestones = { walker: 100, mother: 300 };
 const names = { B: 'Biped', Q: 'Quad', walker: 'Oversized Legs', mother: 'Mother Cupid' };
 const storageKey = 'bbl.walked.v1';
 
-export function createPlayerMenu(player, onChange, syncPause, drawPortrait) {
+export function createPlayerMenu(player, onChange, syncPause) {
   const trigger = document.getElementById('players-btn');
   const dialog = document.getElementById('players-dialog');
   const status = dialog.querySelector('[role="status"]');
@@ -15,35 +15,7 @@ export function createPlayerMenu(player, onChange, syncPause, drawPortrait) {
   } catch { /* Private browsing can restrict storage. */ }
 
   const tabs = [...dialog.querySelectorAll('[role=tab]')];
-  const arrows = dialog.querySelectorAll('[data-direction]');
-  const canvas = dialog.querySelector('#venus-render');
-  let angle = 0;
-  let frame;
-  let drag;
-  function preview() {
-    cancelAnimationFrame(frame);
-    frame = requestAnimationFrame(() => {
-      if (dialog.open && canvas.clientWidth) drawPortrait(angle);
-    });
-  }
-  new ResizeObserver(preview).observe(canvas);
-  canvas.onpointerdown = event => {
-    if (!event.isPrimary || event.button !== 0) return;
-    canvas.setPointerCapture(event.pointerId);
-    drag = { x: event.clientX, angle };
-  };
-  canvas.onlostpointercapture = () => { drag = null; };
-  canvas.onpointermove = event => {
-    if (!drag || !canvas.hasPointerCapture(event.pointerId)) return;
-    angle = drag.angle - (event.clientX - drag.x) * 2 * Math.PI / canvas.clientWidth;
-    preview();
-  };
-  canvas.onkeydown = event => {
-    if (!['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
-    event.preventDefault();
-    angle += (event.key === 'ArrowLeft' ? 1 : -1) * Math.PI / 12;
-    preview();
-  };
+  let inspected = 'walker';
 
   function selectTab(selected) {
     for (const tab of tabs) {
@@ -52,7 +24,7 @@ export function createPlayerMenu(player, onChange, syncPause, drawPortrait) {
       tab.tabIndex = active ? 0 : -1;
       document.getElementById(tab.getAttribute('aria-controls')).hidden = !active;
     }
-    if (selected === tabs[0]) preview();
+
   }
   tabs.forEach((tab, i) => {
     tab.onclick = () => selectTab(tab);
@@ -68,22 +40,26 @@ export function createPlayerMenu(player, onChange, syncPause, drawPortrait) {
   function render() {
     const unlocked = Object.values(milestones).filter(limit => distance >= limit).length;
     for (const count of dialog.querySelectorAll('[data-unlocks]')) count.textContent = unlocked + ' / 3';
-    dialog.querySelector('#venus-equipped').textContent = names[current];
     const busy = Boolean(pending) || !player.active || player.entranceCameraActive;
-    for (const arrow of arrows) arrow.disabled = busy;
     for (const button of dialog.querySelectorAll('[data-player]')) {
       const key = button.dataset.player;
-      const base = key === 'B' || key === 'Q';
+      if (key === 'B' || key === 'Q') {
+        button.disabled = busy || current === key;
+        button.setAttribute('aria-pressed', String(embodiment === key));
+        continue;
+      }
       const limit = milestones[key];
-      const locked = !base && (!limit || distance < limit);
-      button.disabled = busy || locked || current === key;
-      button.setAttribute('aria-pressed', String(base ? embodiment === key : current === key));
-      if (!base) {
-        button.toggleAttribute('data-locked', locked);
-        button.querySelector('[data-requirement]').textContent = limit
+      const locked = !limit || distance < limit;
+      const state = locked ? 'Locked' : current === key ? 'Equipped' : 'Unlocked';
+      button.toggleAttribute('data-locked', locked);
+      button.setAttribute('aria-pressed', String(inspected === key));
+      button.querySelector('[data-status]').textContent = state;
+      if (inspected === key) {
+        dialog.querySelector('[data-description-text]').textContent = button.dataset.description;
+        dialog.querySelector('[data-requirement]').textContent = limit
           ? 'Walk ' + limit + ' units' + (locked ? ' · ' + Math.floor(distance) + ' traveled' : '')
           : 'Requirement to be confirmed';
-        button.querySelector('[data-status]').textContent = locked ? 'Locked' : current === key ? 'Equipped' : 'Unlocked';
+        dialog.querySelector('[data-upgrade-status]').textContent = state;
       }
     }
   }
@@ -92,7 +68,6 @@ export function createPlayerMenu(player, onChange, syncPause, drawPortrait) {
     trigger.classList.remove('has-unlock');
     status.textContent = '';
     render();
-    angle = 0;
     selectTab(tabs[0]);
     dialog.showModal();
     tabs[0].focus();
@@ -105,11 +80,14 @@ export function createPlayerMenu(player, onChange, syncPause, drawPortrait) {
     document.querySelector('.episode-entry-scene')?.focus({ preventScroll: true });
   });
   dialog.addEventListener('click', async event => {
-    const button = event.target.closest('[data-player], [data-direction]');
+    const button = event.target.closest('[data-player]');
     if (!button || button.disabled || pending) return;
-    const key = button.dataset.player || (current !== embodiment
-      ? (button.dataset.direction === '-1' ? 'Q' : 'B')
-      : (embodiment === 'B' ? 'Q' : 'B'));
+    const key = button.dataset.player;
+    if (button.dataset.description) {
+      inspected = key;
+      render();
+      if (button.hasAttribute('data-locked') || current === key || !player.active || player.entranceCameraActive) return;
+    }
     const request = new AbortController();
     pending = request;
     render();
@@ -134,8 +112,6 @@ export function createPlayerMenu(player, onChange, syncPause, drawPortrait) {
     onChange(embodiment, current === embodiment ? null : names[current]);
     status.textContent = '';
     render();
-    angle = 0;
-    preview();
   });
 
   return traveled => {

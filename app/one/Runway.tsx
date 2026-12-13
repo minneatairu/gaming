@@ -44,7 +44,7 @@ export default function Runway({ visible }: { visible: boolean }) {
   }, []);
   const loading = useRef<Promise<RunwayScene | null>>();
   useEffect(() => {
-    const url = '/episode-one/runway.js?v=walker-turns';
+    const url = '/episode-one/runway.js?v=walker-turns-lower';
     let disposed = false;
     loading.current = import(/* webpackIgnore: true */ url)
       .then(module => disposed ? null : module.loadRunway())

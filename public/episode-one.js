@@ -11,7 +11,7 @@ import { characterShadow } from '/episode-one/character-shadow.js';
 import { createMetalEnvironment, addCupidLighting, applySceneToneMapping, createCheckerboardMaterial, DESKTOP_GROUND_LEVEL } from '/episode-one/scene-look.js?v=runway';
 import { createIdiaShadowFollow } from '/episode-one/idia-shadow-follow.js?v=20261018';
 import { createCupidFinishes, finishCupidMesh, chooseCupidColor, chooseOrangeCupidCount } from '/episode-one/cast.js?v=player-gold';
-import { createPlayerMenu } from '/episode-one/player-menu.js?v=tabs';
+import { createPlayerMenu } from '/episode-one/player-menu.js?v=portraits';
 import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js?v=runway';
 
         import * as THREE from 'https://unpkg.com/three@0.158.0/build/three.module.js';
@@ -1337,61 +1337,12 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
             status: document.getElementById('idia-player-status'),
         });
 
-        // Capture the equipped mesh only when the menu opens or the player changes.
-        function drawVenusPortrait(angle) {
-            const model = idiaPlayer.visibleModel;
-            if (!model) return;
-            const canvas = document.getElementById('venus-render');
-            const ctx = canvas.getContext('2d');
-            const source = renderer.domElement;
-            const width = canvas.clientWidth;
-            const height = canvas.clientHeight;
-            if (!ctx || !width || !height || !source.width || !source.height) return;
-            const scale = Math.min(window.devicePixelRatio || 1, 2);
-            const w = Math.round(width * scale), h = Math.round(height * scale);
-            if (canvas.width !== w || canvas.height !== h) {
-                canvas.width = w;
-                canvas.height = h;
-            }
-            const crop = Math.min(source.width / w, source.height / h);
-            const bounds = new THREE.Box3().setFromObject(model, true);
-            const center = bounds.getCenter(new THREE.Vector3());
-            const extent = bounds.getSize(new THREE.Vector3());
-            const units = Math.max(extent.y / h, Math.hypot(extent.x, extent.z) / w) * 0.55 / crop;
-            const x = units * source.width;
-            const y = units * source.height;
-            const portrait = new THREE.OrthographicCamera(-x, x, y, -y, 0.1, 150);
-            const direction = model.getWorldDirection(new THREE.Vector3());
-            direction.applyAxisAngle(new THREE.Vector3(0, 1, 0), angle);
-            portrait.position.copy(direction).multiplyScalar(24).add(center);
-            portrait.lookAt(center);
-            portrait.layers.set(10);
-            const isolated = [];
-            function include(node) {
-                if (!node.layers.isEnabled(10)) {
-                    isolated.push(node);
-                    node.layers.enable(10);
-                }
-            }
-            model.traverse(include);
-            scene.traverse(node => { if (node.isLight) include(node); });
-            try {
-                renderer.render(scene, portrait);
-                ctx.clearRect(0, 0, canvas.width, canvas.height);
-                ctx.drawImage(source, (source.width - w * crop) / 2, (source.height - h * crop) / 2,
-                    w * crop, h * crop, 0, 0, w, h);
-            } finally {
-                isolated.forEach(node => node.layers.disable(10));
-                renderEpisodeFrame();
-            }
-        }
-
         const recordTravel = createPlayerMenu(idiaPlayer, (variant, name) => {
             selectedIdia = variant;
             alternatePlayer = name;
             setIdiaLabel(document.getElementById('idia-player-entrance-name'), idiaName());
             if (idiaRosterItem) setIdiaLabel(idiaRosterItem.querySelector('.roster-name'), idiaName());
-        }, syncScenePause, drawVenusPortrait);
+        }, syncScenePause);
 
         async function startSelectedIdia() {
             const choice = sceneEntry.dataset.idia;

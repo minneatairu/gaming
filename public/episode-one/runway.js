@@ -27,7 +27,7 @@ export async function loadRunway() {
     scene.add(root);
     addCupidLighting(THREE, scene, { groundLevel: 0 });
     const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 100);
-    camera.position.set(0, player.height / 2, 32);
+    camera.position.z = 32;
     let renderer;
     let observer;
 
@@ -57,6 +57,7 @@ export async function loadRunway() {
             renderer.setSize(w, h, false);
             const halfHeight = player.height * Math.max(0.7125, 0.35 * h / w);
             const halfWidth = halfHeight * w / h;
+            camera.position.y = player.height / 2 + 0.18 * halfHeight;
             Object.assign(camera, { left: -halfWidth, right: halfWidth, top: halfHeight, bottom: -halfHeight });
             camera.updateProjectionMatrix();
             if (reduced) root.position.set(-halfWidth * 0.42, 0, 0);
