@@ -44,7 +44,7 @@ export function createPlayerMenu(player, onChange, syncPause, style) {
     for (const button of dialog.querySelectorAll('[data-player]')) {
       const key = button.dataset.player;
       if (key === 'B' || key === 'Q') {
-        button.disabled = busy || current === key;
+        button.disabled = busy;
         button.setAttribute('aria-pressed', String(embodiment === key));
         continue;
       }
@@ -80,6 +80,7 @@ export function createPlayerMenu(player, onChange, syncPause, style) {
     const button = event.target.closest('[data-player]');
     if (!button || button.disabled || pending) return;
     const key = button.dataset.player;
+    if (current === key && !button.dataset.description) return;
     if (button.dataset.description) {
       inspected = key;
       render();

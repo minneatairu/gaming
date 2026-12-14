@@ -1,7 +1,9 @@
 // Draw the existing rig through an independent camera only when the preview
 // changes. The regular game pass immediately redraws the shared canvas.
 export function createStylePreview(THREE, scene, renderer) {
-  const canvas = document.querySelector('#venus-style canvas');
+  const canvas = document.createElement('canvas');
+  canvas.setAttribute('aria-hidden', 'true');
+  let portraitButton;
   const context = canvas.getContext('2d');
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, .1, 200);
   const layer = 29;
@@ -22,13 +24,13 @@ export function createStylePreview(THREE, scene, renderer) {
     dragging = event.clientX;
     invalidate();
   };
-  canvas.onkeydown = event => {
+  function rotate(event) {
     if (!['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
     event.preventDefault();
     event.stopPropagation();
     angle += event.key === 'ArrowLeft' ? .25 : -.25;
     invalidate();
-  };
+  }
   const resize = new ResizeObserver(invalidate);
   function frame() {
     if (!visible || !model || !dirty || !canvas.clientWidth || !canvas.clientHeight) return;
@@ -77,7 +79,19 @@ export function createStylePreview(THREE, scene, renderer) {
   }
   return {
     frame, invalidate,
-    setModel(next) { model = next; fit(); },
+    setModel(next, variant) {
+      portraitButton?.removeEventListener('keydown', rotate);
+      portraitButton?.removeAttribute('aria-description');
+      canvas.remove();
+      const portrait = document.querySelector('#venus-character [data-portrait="' + variant + '"]');
+      model = portrait ? next : null;
+      if (!portrait) return;
+      portrait.append(canvas);
+      portraitButton = portrait.closest('button');
+      portraitButton.setAttribute('aria-description', 'Drag or use left and right arrows to rotate.');
+      portraitButton.addEventListener('keydown', rotate);
+      fit();
+    },
     show(open) {
       visible = open;
       if (open) { resize.observe(canvas); fit(); }

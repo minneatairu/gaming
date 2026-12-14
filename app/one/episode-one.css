@@ -123,7 +123,7 @@
         #pause-play-btn, #players-btn, #info-btn, #settings-btn, #roster-toggle-btn, #screenshot-mode-btn {
             background: transparent;
             border: 1px solid rgba(244, 230, 208, .55);
-            border-radius: 50%;
+            border-radius: 8px;
             display: flex;
             align-items: center;
             justify-content: center;
@@ -1156,7 +1156,6 @@ button.episode-map-dot:focus-visible {
 }
 .cupid-roster-portrait .cupid-id-stats dt { white-space: normal; }
 #players-dialog,
-#players-heading,
 #cupid-id-card :is(#cupid-id-name, .cupid-id-stats dt, .cupid-id-stats dd) {
     font-style: normal;
     font-weight: 800;
@@ -1165,7 +1164,6 @@ button.episode-map-dot:focus-visible {
     text-stroke: min(1.2px, .055em) #000;
     text-shadow: var(--cupid-id-row-shadow) !important;
 }
-#players-heading,
 #cupid-id-card #cupid-id-name {
     font-size: clamp(2rem, 7.5vw, 3.2rem);
     text-shadow: var(--cupid-id-title-shadow) !important;

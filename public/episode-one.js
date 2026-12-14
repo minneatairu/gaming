@@ -11,10 +11,10 @@ import { characterShadow } from '/episode-one/character-shadow.js';
 import { createMetalEnvironment, addCupidLighting, applySceneToneMapping, createCheckerboardMaterial, DESKTOP_GROUND_LEVEL } from '/episode-one/scene-look.js?v=runway';
 import { createIdiaShadowFollow } from '/episode-one/idia-shadow-follow.js?v=20261018';
 import { createCupidFinishes, finishCupidMesh, chooseCupidColor, chooseOrangeCupidCount } from '/episode-one/cast.js?v=player-gold';
-import { createStylePreview } from '/episode-one/style-preview.js';
-import { createVenusStyle } from '/episode-one/venus-style.js?v=profile3';
-import { createPlayerMenu } from '/episode-one/player-menu.js?v=profile3';
-import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js?v=profile3';
+import { createStylePreview } from '/episode-one/style-preview.js?v=profile4';
+import { createVenusStyle } from '/episode-one/venus-style.js?v=profile4';
+import { createPlayerMenu } from '/episode-one/player-menu.js?v=profile4';
+import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js?v=profile4';
 
         import * as THREE from 'https://unpkg.com/three@0.158.0/build/three.module.js';
         import { GLTFLoader } from 'https://unpkg.com/three@0.158.0/examples/jsm/loaders/GLTFLoader.js';

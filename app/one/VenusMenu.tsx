@@ -17,7 +17,7 @@ function Portrait({ id, title, image, description }: {
   return <button type="button" className={s.portrait} data-player={id} data-description={description}
     aria-controls={description ? 'upgrade-details' : undefined}>
     <span className={s.frame}>
-      <span className={s.image}>
+      <span className={s.image} data-portrait={id}>
         {image ? <img src={image} alt="" draggable={false} /> : <span className={s.fabric} />}
       </span>
       {description && <span className={s.state}>
@@ -34,9 +34,8 @@ function Portrait({ id, title, image, description }: {
 }
 
 export default function VenusMenu() {
-  return <dialog id="players-dialog" className={s.menu} aria-labelledby="players-heading">
+  return <dialog id="players-dialog" className={s.menu} aria-label="Venus">
     <header>
-      <h2 id="players-heading">VENUS</h2>
       <form method="dialog"><button aria-label="Close VENUS">×</button></form>
     </header>
     <div role="tablist" aria-label="Venus customization">
@@ -48,11 +47,8 @@ export default function VenusMenu() {
         {characters.map(({key, ...props}) => <Portrait key={key} id={key} {...props} />)}
       </div>
       <p>Choose your embodiment</p>
-      <h3 id="style-heading">Style Venus</h3>
+      <h3 id="style-heading">Customize Venus</h3>
       <section id="venus-style" aria-labelledby="style-heading" className={s.styling}>
-        <div className={s.preview}>
-          <canvas width="420" height="560" tabIndex={0} aria-label="Venus preview. Drag or use left and right arrows to rotate." />
-        </div>
         <div className={s.controls}>
           {Object.entries(options).map(([key, choices]) => (
             <fieldset key={key}>

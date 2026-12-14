@@ -12,9 +12,9 @@ export const options = {
     { id: 'gold', label: 'Gold' },
   ],
   shoes: [
-    { id: 'original', label: 'Original', models: {} },
+    { id: 'original', label: 'Open-toe', models: {} },
     // Supply shoe-only GLBs per rig, e.g. { B: '/shoes/b.glb', Q: '/shoes/q.glb' }.
     // Export with matching mesh names, local space, bind pose and joint order.
-    { id: 'alternate', label: 'Style 02', models: {} },
+    { id: 'alternate', label: 'Closed-toe', models: {} },
   ],
 };

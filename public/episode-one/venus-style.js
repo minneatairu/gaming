@@ -1,4 +1,4 @@
-import { options } from './style-options.js';
+import { options } from './style-options.js?v=shoes';
 
 const storageKey = 'bbl.venus.style.v1';
 const defaults = Object.fromEntries(Object.entries(options).map(([key, list]) => [key, list[0].id]));
@@ -173,7 +173,7 @@ export function createVenusStyle(THREE, loader, preview, cupidGold) {
   return {
     equip(character) {
       active = character;
-      preview.setModel(character.visual);
+      preview.setModel(character.visual, character.variant);
       refresh();
     },
     show: preview.show,

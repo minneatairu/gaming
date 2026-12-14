@@ -23,7 +23,7 @@
 .menu[open] { display: flex; flex-direction: column; }
 .menu::backdrop { background: transparent; -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
 .menu header, .menu [role=tablist] { display: flex; align-items: center; }
-.menu header { justify-content: space-between; }
+.menu header { justify-content: flex-end; }
 .menu button { color: inherit; cursor: pointer; background: none; }
 .menu button:disabled { cursor: default; }
 .menu :focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
@@ -152,17 +152,8 @@
   gap: clamp(24px, 6vw, 96px);
   padding-block: 24px;
 }
-.preview {
-  flex: none;
-  min-width: 0;
-  width: min(36vw, 38dvh, 340px);
-  aspect-ratio: 3 / 4;
-  border-radius: 50%;
-  background: url('/leopard-fur.png') center / 195px;
-  padding: clamp(16px, 2.6vw, 32px);
-  box-sizing: border-box;
-}
-.preview canvas {
+.image:has(canvas) img { display: none; }
+.image canvas {
   display: block;
   width: 100%;
   height: 100%;
@@ -171,7 +162,7 @@
   touch-action: none;
   cursor: grab;
 }
-.preview canvas:active { cursor: grabbing; }
+.image canvas:active { cursor: grabbing; }
 .controls { width: min(100%, 320px); }
 .controls fieldset { min-width: 0; border: 0; margin: 0 0 20px; padding: 0; }
 .controls legend { margin-bottom: 10px; }
@@ -201,7 +192,6 @@
 @container (max-width: 540px) {
   .menu [role=tablist] { gap: 14px; flex-wrap: wrap; font-size: clamp(14px, 4vw, 21px); }
   .styling { flex-direction: column; text-align: center; }
-  .preview { width: min(100%, 58vw, 32dvh); }
   .controls legend { margin-inline: auto; }
   .controls fieldset { margin-bottom: 12px; }
 }
