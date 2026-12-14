@@ -223,7 +223,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
             {screen === 'terms' && <>
               <h1 className="prologue-type">After all,</h1>
               <div className="prologue-copy">
-                <p>repatriation has no terms &amp; conditions.</p>
+                <p>Repatriation has no terms &amp; conditions.</p>
               </div>
             </>}
             {pageNumber > 1 && <footer>

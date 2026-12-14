@@ -1893,7 +1893,8 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
             // Render the real scene during the briefing without advancing its simulation.
             if (sceneEntry.getAttribute('aria-hidden') === 'true') {
                 clock.getDelta();
-                if (!document.hidden) renderEpisodeFrame();
+                // The default camera points at the floor from a different angle until Venus loads.
+                if (entranceState !== 'idle' && !document.hidden) renderEpisodeFrame();
                 return;
             }
             if (!document.hidden) {

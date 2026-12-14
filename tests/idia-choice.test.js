@@ -109,3 +109,23 @@ test('scene shows auction goals without walking prompts or overhead CUPID names'
   assert.doesNotMatch(scene, /Walk with the arrows|Esc to stop/);
   assert.doesNotMatch(runtime, /this\.nameTag|cupid-scene-label/);
 });
+
+test('briefing skips the default camera until the entrance camera is positioned', () => {
+  const loopStart = runtime.indexOf('function animate() {');
+  const loop = runtime.slice(loopStart, runtime.indexOf('\n        }', loopStart) + 10);
+  let frames = 0;
+  const ctx = {
+    requestAnimationFrame() {},
+    sceneEntry: { getAttribute: () => 'true' },
+    document: { hidden: false },
+    clock: { getDelta() {} },
+    entranceState: 'idle',
+    renderEpisodeFrame() { frames++; },
+  };
+  vm.runInNewContext(loop, ctx);
+  ctx.animate();
+  assert.equal(frames, 0);
+  ctx.entranceState = 'waiting-for-idia';
+  ctx.animate();
+  assert.equal(frames, 1);
+});
