@@ -112,3 +112,21 @@ export function createIdiaMetalGlints({ THREE, root, meshes, count = 8, renderOr
     },
   };
 }
+
+// GLTFLoader can split an accessory into numbered primitives under a named group.
+export function jewelryMeshes(character) {
+  if (character.variant !== 'B') return [];
+  const matches = name => /^(ear|neck)(?:[._ -]*\d+)*$/i.test(name || '');
+  const meshes = [];
+  character.visual.traverseVisible(mesh => {
+    if (!mesh.isMesh) return;
+    for (let part = mesh; part && part !== character.visual; part = part.parent) {
+      if (part.isBone) break;
+      if (matches(part.name) || matches(part.geometry?.name)) {
+        meshes.push(mesh);
+        break;
+      }
+    }
+  });
+  return meshes;
+}

@@ -1,33 +1,57 @@
 const positions = [[-14, 0], [-10, -10], [0, -14], [10, -10], [14, 0]];
 const radius = 1.5;
 
-export function createFundPickups(THREE, world, groundLevel, onCollect) {
+export function createFundPickups(THREE, world, groundLevel, sceneRoot, camera, lots, onCollect) {
   const geometry = new THREE.SphereGeometry(radius, 24, 16);
   const material = new THREE.MeshStandardMaterial({
     color: 0xffd352, emissive: 0xff9500, emissiveIntensity: 0.6, roughness: 0.25,
   });
-  const spheres = positions.map(([x, z]) => {
+  const anchor = new THREE.Vector3();
+  const spheres = positions.slice(0, lots.length).map(([x, z], index) => {
     const sphere = new THREE.Mesh(geometry, material);
     sphere.position.set(x, groundLevel + 2, z);
     world.add(sphere);
-    return sphere;
+    const label = document.createElement('span');
+    label.className = 'bronze-price';
+    sceneRoot.append(label);
+    return { sphere, label, lot: lots[index] };
   });
 
-  return function updatePickups(position, footHeight) {
-    for (const sphere of spheres) {
+  return function updatePickups(position, footHeight, announcing, reduced) {
+    for (const pickup of spheres) {
+      const { sphere, label, lot } = pickup;
       const dx = sphere.position.x - position.x;
       const dz = sphere.position.z - position.z;
       // The player's movement root stays grounded during jumps.
       const dy = Math.max(0, footHeight - sphere.position.y);
-      if (Math.hypot(Math.max(0, Math.hypot(dx, dz) - 1.75), dy) > radius) continue;
+      const distance = Math.hypot(dx, dz);
+      if (Math.hypot(Math.max(0, distance - 1.75), dy) > radius) {
+        const announced = announcing === lot.id;
+        const near = distance <= 9 || announced;
+        if (!near && !label.classList.contains('near')) continue;
+        if (near) {
+          sphere.getWorldPosition(anchor);
+          anchor.y += radius + 0.75;
+          anchor.project(camera);
+          label.hidden = Math.abs(anchor.z) >= 1 || Math.abs(anchor.x) > 1 || Math.abs(anchor.y) > 1;
+          label.style.left = (anchor.x + 1) * 50 + '%';
+          label.style.top = (1 - anchor.y) * 50 + '%';
+          if (label.textContent !== lot.price) label.textContent = lot.price;
+        }
+        label.classList.toggle('announced', announced);
+        label.classList.toggle('reduced', reduced);
+        label.classList.toggle('near', near);
+        continue;
+      }
 
+      label.remove();
       world.remove(sphere);
-      spheres.splice(spheres.indexOf(sphere), 1);
+      spheres.splice(spheres.indexOf(pickup), 1);
       if (!spheres.length) {
         geometry.dispose();
         material.dispose();
       }
-      onCollect(positions.length - spheres.length);
+      onCollect(lot);
       break;
     }
   };

@@ -34,7 +34,11 @@ export default function AuctionItem() {
       {captions && playing && active === item.price_id && (
         <p className={s.subtitle} aria-live="polite">{item.object_name}</p>
       )}
-      <aside className="auction-item" aria-label="Auctioneer’s item">
+      <aside className="auction-item"
+        data-announcing={playing ? active : ''}
+        data-pickups={JSON.stringify(items.slice(0, 5).map(({ price_id, object_name, price_display }) =>
+          ({ id: price_id, name: object_name, price: price_display })))}
+        aria-label="Auctioneer’s item">
         <div className="auction-nav">
           <span>Auctioneer’s item</span>
           <button type="button" aria-label={active ? 'Stop auctioneer' : 'Listen to this item'}

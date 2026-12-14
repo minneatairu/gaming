@@ -1,3 +1,4 @@
+import { createIdiaMetalGlints, jewelryMeshes } from '/episode-one/idia-metal-glints.js?v=jewelry';
 import { finishUnlockedPlayer } from '/episode-one/cast.js?v=walker-leopard';
 import { applyIdiaSilver, applyIdiaFit } from '/episode-one/idia-fits.js?v=q-materials';
 import { applyBodysuitHead, createHeadMask } from '/episode-one/idia-bodysuit.js?v=playable-head-finish';
@@ -25,7 +26,7 @@ const movementKeys = new Map([
   ['KeyD', 'right'], ['ArrowRight', 'right'],
 ]);
 
-export function createIdiaPlayer({ THREE, loader, world, camera, controls, groundLevel, silverEnvMap, createMetalEnvMap, applyRimGlow, applyCastFill, reducedMotion = () => false, allowed, canMove, status, onTravel, onHeelStrike, style }) {
+export function createIdiaPlayer({ THREE, loader, world, camera, controls, groundLevel, silverEnvMap, createMetalEnvMap, applyRimGlow, applyCastFill, reducedMotion = () => false, allowed, canMove, status, onTravel, onHeelStrike, style, visuals = () => true }) {
   const root = new THREE.Group();
   root.visible = false;
   world.add(root);
@@ -72,7 +73,28 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
     jumpTime = null;
   }
 
+  let glints;
+  function clearGlints() {
+    glints?.dispose();
+    glints = undefined;
+  }
+
+  function updateGlints(step) {
+    if (character.variant !== 'B' || !visuals() || reducedMotion()) {
+      clearGlints();
+      return;
+    }
+    if (glints === undefined) {
+      const meshes = jewelryMeshes(character);
+      glints = meshes.length ? createIdiaMetalGlints({
+        THREE, root, meshes, count: 4, minSize: PLAYER_HEIGHT * .25, sizeVariation: PLAYER_HEIGHT * .15,
+      }) : null;
+    }
+    glints?.update(step);
+  }
+
   function stop() {
+    clearGlints();
     untilHeelStrike = 0;
     resetJump();
     requestId++;
@@ -109,6 +131,7 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
     untilHeelStrike = 0;
     resetJump();
     character.mixer.stopAllAction();
+    clearGlints();
     root.remove(character.visual);
     character = next;
     root.add(character.visual);
@@ -259,6 +282,7 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
         character.mixer.update(step);
       }
       updateEntranceCamera(step);
+      updateGlints(step);
       return;
     }
 
@@ -325,6 +349,7 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
       }
     }
     visual.position.y = baseVisualY + lift;
+    updateGlints(step);
 
     // Follow each step without undoing the viewer’s pan offset.
     cameraShift.copy(movement).applyQuaternion(world.quaternion);

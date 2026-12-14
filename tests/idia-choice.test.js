@@ -94,7 +94,7 @@ test('the camera advances while Idia Q holds still and Idia B keeps her idle ani
     vm.runInNewContext(update + '} update(0.04);', {
       allowed: () => true, canMove: () => true, root: { visible: true }, entranceCamera: {},
       character: { variant, mixer: { update(step) { animationTime += step; } } },
-      updateEntranceCamera(step) { cameraTime += step; }, aimFillLight() {},
+      updateEntranceCamera(step) { cameraTime += step; }, updateGlints() {},
     });
     assert.equal(cameraTime, 0.04);
     assert.equal(animationTime, variant === 'Q' ? 0 : 0.04);

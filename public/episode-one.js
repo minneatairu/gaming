@@ -5,7 +5,7 @@ import { readPreferences, volume } from '/episode-one/preferences.js';
 import { setupSettings } from '/episode-one/settings.js?v=resume';
 import { separateCupids } from '/episode-one/cupid-collisions.js';
 import { createEscortPlay } from '/episode-one/escort-play.js';
-import { createFundPickups } from '/episode-one/fund-pickups.js';
+import { createFundPickups } from '/episode-one/fund-pickups.js?v=lots';
 import { moveEscort } from '/episode-one/escort.js';
 import { characterShadow } from '/episode-one/character-shadow.js';
 import { createMetalEnvironment, addCupidLighting, applySceneToneMapping, createCheckerboardMaterial, DESKTOP_GROUND_LEVEL } from '/episode-one/scene-look.js?v=runway';
@@ -14,7 +14,7 @@ import { createCupidFinishes, finishCupidMesh, chooseCupidColor, chooseOrangeCup
 import { createStylePreview } from '/episode-one/style-preview.js?v=profile4';
 import { createVenusStyle } from '/episode-one/venus-style.js?v=profile4';
 import { createPlayerMenu } from '/episode-one/player-menu.js?v=profile4';
-import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js?v=profile4';
+import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js?v=jewelry';
 
         import * as THREE from 'https://unpkg.com/three@0.158.0/build/three.module.js';
         import { GLTFLoader } from 'https://unpkg.com/three@0.158.0/examples/jsm/loaders/GLTFLoader.js';
@@ -242,6 +242,8 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
         // Environment
         const GROUND_LEVEL = DESKTOP_GROUND_LEVEL;
         let updateFundPickups;
+        const fundPanel = sceneRoot.querySelector('.venus-fund');
+        const auctionPanel = sceneRoot.querySelector('.auction-item');
         const groundSize = 240;
         const planeGeometry = new THREE.PlaneGeometry(groundSize, groundSize);
         const plane = new THREE.Mesh(planeGeometry, createCheckerboardMaterial(THREE, groundSize));
@@ -1343,6 +1345,7 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
             style: venusStyle,
             THREE, loader, world: rotatingWorld, camera, controls, groundLevel: GROUND_LEVEL, silverEnvMap, createMetalEnvMap, applyRimGlow, applyCastFill,
             reducedMotion: () => settings.reduced,
+            visuals: () => settings.visuals,
             allowed: () => sceneEntry.isConnected,
             onHeelStrike: playHeelClick,
             onTravel: distance => recordTravel(distance),
@@ -1981,10 +1984,13 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
             const focusFinished = updateCameraFocus(delta);
             idiaPlayer.update(delta);
             if ((cupidEntranceSettling || cupidEntranceComplete) && idiaPlayer.visibleModel && !idiaPlayer.presenting) {
-                updateFundPickups ??= createFundPickups(THREE, rotatingWorld, GROUND_LEVEL, count => {
-                    window.dispatchEvent(new CustomEvent('bbl-fund-pickup', { detail: count }));
+                updateFundPickups ??= createFundPickups(THREE, rotatingWorld, GROUND_LEVEL, sceneRoot, camera, JSON.parse(auctionPanel.dataset.pickups), lot => {
+                    window.dispatchEvent(new CustomEvent('bbl-fund-pickup', { detail: {
+                        id: lot.id, name: lot.name, image: /leopard/i.test(lot.name) ? '/leopard.png' : '/bronze.png',
+                        amount: Number(fundPanel.dataset.pickupCredit),
+                    } }));
                 });
-                updateFundPickups(idiaPlayer.visibleModel.position, idiaPlayer.footHeight);
+                updateFundPickups(idiaPlayer.visibleModel.position, idiaPlayer.footHeight, auctionPanel.dataset.announcing, settings.reduced);
             }
             beginCupidEntrance();
             if (!identifiedHintShown && venusGoals.hidden && idiaPlayer.active && !idiaPlayer.presenting) {
