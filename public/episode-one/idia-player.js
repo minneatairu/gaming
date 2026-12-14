@@ -25,7 +25,7 @@ const movementKeys = new Map([
   ['KeyD', 'right'], ['ArrowRight', 'right'],
 ]);
 
-export function createIdiaPlayer({ THREE, loader, world, camera, controls, groundLevel, silverEnvMap, createMetalEnvMap, applyRimGlow, applyCastFill, reducedMotion = () => false, allowed, canMove, status, onTravel, onHeelStrike }) {
+export function createIdiaPlayer({ THREE, loader, world, camera, controls, groundLevel, silverEnvMap, createMetalEnvMap, applyRimGlow, applyCastFill, reducedMotion = () => false, allowed, canMove, status, onTravel, onHeelStrike, style }) {
   const root = new THREE.Group();
   root.visible = false;
   world.add(root);
@@ -112,6 +112,7 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
     root.remove(character.visual);
     character = next;
     root.add(character.visual);
+    style?.equip(character);
     character.idle?.play();
     keys.clear();
   }
@@ -134,6 +135,7 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
         throw error;
       });
       character = await loadPromise;
+      style?.equip(character);
       if (id !== requestId) return;
       if (!allowed()) {
         stop();
@@ -368,6 +370,8 @@ export function createPlayerPreparer({ THREE, silverEnvMap, createMetalEnvMap, a
     visual.scale.setScalar(playerHeight / height);
     visual.position.set(-center.x, -bounds.min.y, -center.z).multiplyScalar(visual.scale.x);
     const shoes = [];
+    const prints = new Set();
+    const metals = new Set();
     if (variant === 'mother' || variant === 'walker') {
       if (!gold) {
         gold = new THREE.MeshStandardMaterial({
@@ -389,13 +393,19 @@ export function createPlayerPreparer({ THREE, silverEnvMap, createMetalEnvMap, a
       const silverAccessory = /^(?:shoes?(?:one|two|three|four|left|right|l|r)?|glass(?:es)?|ears?(?:rings?|left|right|l|r)?|neck(?:lace)?)(?:\d+)?$/i;
       model.traverseVisible(node => {
         if (!node.isMesh) return;
+        // Standalone masks retain their imported finish. Shared body/head
+        // meshes use the skin-weight mask in applyBodysuitHead.
+        for (let part = node; part && part !== model; part = part.parent) {
+          if (/mask/i.test(part.name)) return;
+        }
         if (variant === 'Q') {
           node.castShadow = node.receiveShadow = true;
           let finish = 'leopard';
           for (let part = node; part && part !== model; part = part.parent) {
-            if (/^(shoeone|shoetwo|shoethree|shoefour|earrings|necklace|glasses)$/i.test(part.name)) {
+            const name = part.name.replace(/[\s_.-]/g, '');
+            if (silverAccessory.test(name)) {
               finish = 'silver';
-              if (shoeName.test(part.name)) shoes.push(node);
+              if (shoeName.test(name)) shoes.push(node);
               break;
             }
           }
@@ -404,6 +414,7 @@ export function createPlayerPreparer({ THREE, silverEnvMap, createMetalEnvMap, a
             copy.fog = false;
             if (finish === 'silver') applyIdiaSilver(copy, silverEnvMap);
             else applyIdiaFit(THREE, node, copy, leopardMap);
+            (finish === 'silver' ? metals : prints).add(copy);
             return copy;
           };
           node.material = Array.isArray(node.material) ? node.material.map(prepare) : prepare(node.material);
@@ -414,6 +425,7 @@ export function createPlayerPreparer({ THREE, silverEnvMap, createMetalEnvMap, a
           if (silverAccessory.test(name)) {
             if (shoeName.test(name)) shoes.push(node);
             node.material = silver;
+            metals.add(silver);
             return;
           }
           if (leopard && /^muse(?:one|two|three)?\d*$/i.test(name)) {
@@ -431,6 +443,7 @@ export function createPlayerPreparer({ THREE, silverEnvMap, createMetalEnvMap, a
             finish.emissiveIntensity = 0.4;
           }
           if (headMask) applyBodysuitHead(THREE, node, finish, headMask);
+          if (finish.map === leopardMap) prints.add(finish);
           return finish;
         };
         node.material = Array.isArray(node.material) ? node.material.map(prepare) : prepare(node.material);
@@ -445,7 +458,7 @@ export function createPlayerPreparer({ THREE, silverEnvMap, createMetalEnvMap, a
       height: playerHeight,
       mixer,
       visual,
-      shoes,
+      shoes, prints, metals,
       baseVisualY: visual.position.y,
       walk: walkClip ? mixer.clipAction(walkClip) : null,
       idle: idleClip && idleClip !== walkClip ? mixer.clipAction(idleClip) : null,

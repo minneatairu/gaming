@@ -2,7 +2,7 @@ const milestones = { walker: 100, mother: 300 };
 const names = { B: 'Biped', Q: 'Quad', walker: 'The Giant', mother: 'The Chameleon' };
 const storageKey = 'bbl.walked.v1';
 
-export function createPlayerMenu(player, onChange, syncPause) {
+export function createPlayerMenu(player, onChange, syncPause, style) {
   const trigger = document.getElementById('players-btn');
   const dialog = document.getElementById('players-dialog');
   const status = dialog.querySelector('[role="status"]');
@@ -24,12 +24,12 @@ export function createPlayerMenu(player, onChange, syncPause) {
       tab.tabIndex = active ? 0 : -1;
       document.getElementById(tab.getAttribute('aria-controls')).hidden = !active;
     }
-
+    style?.show(selected.id === 'style-tab');
   }
   tabs.forEach((tab, i) => {
     tab.onclick = () => selectTab(tab);
     tab.onkeydown = event => {
-      const next = { ArrowLeft: 1 - i, ArrowRight: 1 - i, Home: 0, End: 1 }[event.key];
+      const next = { ArrowLeft: (i + tabs.length - 1) % tabs.length, ArrowRight: (i + 1) % tabs.length, Home: 0, End: tabs.length - 1 }[event.key];
       if (next === undefined) return;
       event.preventDefault();
       selectTab(tabs[next]);
@@ -74,6 +74,7 @@ export function createPlayerMenu(player, onChange, syncPause) {
     syncPause();
   });
   dialog.addEventListener('close', () => {
+    style?.show(false);
     pending?.abort();
     pending = null;
     syncPause();

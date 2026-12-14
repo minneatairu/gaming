@@ -11,8 +11,10 @@ import { characterShadow } from '/episode-one/character-shadow.js';
 import { createMetalEnvironment, addCupidLighting, applySceneToneMapping, createCheckerboardMaterial, DESKTOP_GROUND_LEVEL } from '/episode-one/scene-look.js?v=runway';
 import { createIdiaShadowFollow } from '/episode-one/idia-shadow-follow.js?v=20261018';
 import { createCupidFinishes, finishCupidMesh, chooseCupidColor, chooseOrangeCupidCount } from '/episode-one/cast.js?v=player-gold';
-import { createPlayerMenu } from '/episode-one/player-menu.js?v=portraits';
-import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js?v=mission';
+import { createStylePreview } from '/episode-one/style-preview.js';
+import { createVenusStyle } from '/episode-one/venus-style.js';
+import { createPlayerMenu } from '/episode-one/player-menu.js?v=style';
+import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js?v=style';
 
         import * as THREE from 'https://unpkg.com/three@0.158.0/build/three.module.js';
         import { GLTFLoader } from 'https://unpkg.com/three@0.158.0/examples/jsm/loaders/GLTFLoader.js';
@@ -746,6 +748,7 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
             pausePlayBtn.title = isPaused ? 'Play scene' : 'Pause scene';
 
             if (isPaused) {
+                window.dispatchEvent(new Event('venus-pause'));
                 videosPlayingBeforePause = [...document.querySelectorAll('video')].filter(video => !video.paused);
                 videosPlayingBeforePause.forEach(video => video.pause());
                 if (audioCtx?.state === 'running') audioCtx.suspend();
@@ -1311,7 +1314,10 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
 
         const { applyCastFill, applyRimGlow } = createCastLighting(THREE, rimStrength);
 
+        const stylePreview = createStylePreview(THREE, scene, renderer);
+        const venusStyle = createVenusStyle(THREE, loader, stylePreview);
         function renderEpisodeFrame() {
+            stylePreview.frame();
             idiaShadowFollow.update(idiaPlayer.visibleModel?.getWorldPosition(idiaShadowCenter) ?? null);
             const rosterPortrait = sceneRoot.classList.contains('cupid-roster-portrait');
             const focused = rosterPortrait;
@@ -1336,6 +1342,7 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
         }
 
         const idiaPlayer = createIdiaPlayer({
+            style: venusStyle,
             THREE, loader, world: rotatingWorld, camera, controls, groundLevel: GROUND_LEVEL, silverEnvMap, createMetalEnvMap, applyRimGlow, applyCastFill,
             reducedMotion: () => settings.reduced,
             allowed: () => sceneEntry.isConnected,
@@ -1350,7 +1357,7 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
             alternatePlayer = name;
             setIdiaLabel(document.getElementById('idia-player-entrance-name'), idiaName());
             if (idiaRosterItem) setIdiaLabel(idiaRosterItem.querySelector('.roster-name'), idiaName());
-        }, syncScenePause);
+        }, syncScenePause, venusStyle);
 
         async function startSelectedIdia() {
             const choice = sceneEntry.dataset.idia;

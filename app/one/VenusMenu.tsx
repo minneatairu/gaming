@@ -1,3 +1,4 @@
+import { options } from '../../public/episode-one/style-options';
 import s from './VenusMenu.module.css';
 
 const characters = [
@@ -41,6 +42,7 @@ export default function VenusMenu() {
     <div role="tablist" aria-label="Venus customization">
       <button role="tab" id="character-tab" aria-controls="venus-character" aria-selected="true">Character</button>
       <button role="tab" id="upgrades-tab" aria-controls="venus-upgrades" aria-selected="false" tabIndex={-1}>Upgrades</button>
+      <button role="tab" id="style-tab" aria-controls="venus-style" aria-selected="false" tabIndex={-1}>Style Venus</button>
     </div>
     <section role="tabpanel" id="venus-character" aria-labelledby="character-tab" className={s.character}>
       <div className={s.row}>
@@ -57,6 +59,26 @@ export default function VenusMenu() {
         <p data-description-text="" />
         <p data-requirement="" />
         <strong data-upgrade-status="" />
+      </div>
+    </section>
+    <section role="tabpanel" id="venus-style" aria-labelledby="style-tab" className={s.styling} hidden>
+      <div className={s.preview}>
+        <canvas width="420" height="560" tabIndex={0} aria-label="Venus preview. Drag or use left and right arrows to rotate." />
+      </div>
+      <div className={s.controls}>
+        {Object.entries(options).map(([key, choices]) => (
+          <fieldset key={key}>
+            <legend>{key[0].toUpperCase() + key.slice(1)}</legend>
+            {choices.map(choice => (
+              <button key={choice.id} type="button" data-style={key} value={choice.id}
+                aria-label={choice.label} title={choice.label} aria-pressed="false">
+                {key === 'shoes' ? choice.label : <span aria-hidden="true" />}
+              </button>
+            ))}
+          </fieldset>
+        ))}
+        <button type="button" data-reset-style="">Reset to Default</button>
+        <p data-style-note="" aria-live="polite" />
       </div>
     </section>
     <p role="status" />

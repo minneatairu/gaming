@@ -1,0 +1,87 @@
+// Draw the existing rig through an independent camera only when the preview
+// changes. The regular game pass immediately redraws the shared canvas.
+export function createStylePreview(THREE, scene, renderer) {
+  const canvas = document.querySelector('#venus-style canvas');
+  const context = canvas.getContext('2d');
+  const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, .1, 200);
+  const layer = 29;
+  camera.layers.set(layer);
+  const viewport = new THREE.Vector4();
+  const center = new THREE.Vector3();
+  const size = new THREE.Vector3();
+  let model, dragging, angle = 0, visible = false, dirty = false;
+  function invalidate() { dirty = true; }
+  canvas.onpointerdown = event => {
+    dragging = event.clientX;
+    canvas.setPointerCapture(event.pointerId);
+  };
+  canvas.onlostpointercapture = () => { dragging = undefined; };
+  canvas.onpointermove = event => {
+    if (dragging === undefined) return;
+    angle -= (event.clientX - dragging) * 2 * Math.PI / canvas.clientWidth;
+    dragging = event.clientX;
+    invalidate();
+  };
+  canvas.onkeydown = event => {
+    if (!['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    angle += event.key === 'ArrowLeft' ? .25 : -.25;
+    invalidate();
+  };
+  const resize = new ResizeObserver(invalidate);
+  function frame() {
+    if (!visible || !model || !dirty || !canvas.clientWidth || !canvas.clientHeight) return;
+    dirty = false;
+    const aspect = canvas.clientWidth / canvas.clientHeight;
+    const surface = renderer.domElement;
+    const height = Math.floor(Math.min(720, surface.height, surface.width / aspect));
+    if (!height) return;
+    canvas.width = Math.round(height * aspect);
+    canvas.height = height;
+    const radius = Math.max(size.y * .64, Math.hypot(size.x, size.z) * .63 / aspect);
+    camera.top = radius;
+    camera.bottom = -radius;
+    camera.right = radius * aspect;
+    camera.left = -camera.right;
+    camera.updateProjectionMatrix();
+    const yaw = model.parent.rotation.y + angle;
+    camera.position.set(50 * Math.sin(yaw), 3, 50 * Math.cos(yaw)).add(center);
+    camera.lookAt(center);
+    const ratio = renderer.getPixelRatio();
+    renderer.getViewport(viewport);
+    const shadows = renderer.shadowMap.enabled;
+    const nodes = [];
+    model.traverse(node => { if (node.isMesh) nodes.push(node); });
+    scene.children.forEach(node => { if (node.isLight && node.layers.isEnabled(0)) nodes.push(node); });
+    try {
+      nodes.forEach(node => node.layers.enable(layer));
+      renderer.shadowMap.enabled = false;
+      renderer.setViewport(0, 0, canvas.width / ratio, height / ratio);
+      renderer.render(scene, camera);
+      context.drawImage(surface, 0, surface.height - height, canvas.width, height, 0, 0, canvas.width, height);
+    } finally {
+      nodes.forEach(node => node.layers.disable(layer));
+      renderer.shadowMap.enabled = shadows;
+      renderer.setViewport(viewport);
+    }
+  }
+  function fit() {
+    if (!model || !visible) return;
+    model.updateWorldMatrix(true, true);
+    const bounds = new THREE.Box3().setFromObject(model, true);
+    bounds.getCenter(center);
+    bounds.getSize(size);
+    angle = 0;
+    invalidate();
+  }
+  return {
+    frame, invalidate,
+    setModel(next) { model = next; fit(); },
+    show(open) {
+      visible = open;
+      if (open) { resize.observe(canvas); fit(); }
+      else resize.disconnect();
+    },
+  };
+}

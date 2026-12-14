@@ -68,7 +68,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
     let disposed = false;
     let timer: number;
     const minimum = new Promise<void>(resolve => { timer = window.setTimeout(resolve, 4200); });
-    const url = '/episode-one.js?v=mission-overlay';
+    const url = '/episode-one.js?v=style-venus';
     const scene = import(/* webpackIgnore: true */ url).then(module => module.ready);
     Promise.all([minimum, scene]).then(() => {
       if (!disposed) setFading(true);
@@ -201,7 +201,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
           <div key={screen} className="prologue-page" data-screen={screen} ref={page} tabIndex={-1}>
             {screen === 'title' && <>
               <h1 className="prologue-type" aria-label="BBL"><span>B</span><span>B</span><span>L</span></h1>
-              <p className="prologue-kicker">Benin Bronze Loot</p>
+              <p className="prologue-kicker">Benin Bronze Lifters</p>
               <button onClick={() => advance('history')}>Play</button>
             </>}
             {(screen === 'history' || screen === 'future') && <>

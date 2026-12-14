@@ -553,19 +553,19 @@ body:has(.episode-one) {
 }
 
 
-/* Anchor the icon bar and adjacent roster near the bottom left. */
+/* Align the icon row with the population panel. */
 #controls-container {
-    --scene-controls-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
-    left: 8px;
-    right: auto;
-    bottom: var(--scene-controls-bottom);
-    align-items: flex-start;
+    top: calc(12px + env(safe-area-inset-top, 0px));
+    right: calc(12px + env(safe-area-inset-right, 0px));
+    bottom: auto;
+    padding: 0;
+    width: min(18rem, calc(100vw - 24px - env(safe-area-inset-right, 0px)));
 }
-
 .scene-control-icons {
-    width: auto;
-    flex-direction: column;
+    width: 100%;
+    flex-direction: row;
     align-items: center;
+    justify-content: space-between;
     gap: 8px;
 }
 
@@ -595,10 +595,6 @@ body:has(.episode-one) {
     visibility: visible;
     pointer-events: auto;
     transform: translateY(0);
-}
-#controls-container {
-    padding: 0;
-    width: 36px;
 }
 
 #scene-status-notice,
@@ -631,10 +627,6 @@ body:has(.episode-one) {
 #scene-status-notice:not(:empty) ~ #idia-player-status,
 #idia-player-status:empty { display: none; }
 
-.scene-control-icons {
-    width: 36px;
-    gap: 8px;
-}
 
 #roster-toggle-btn, #players-btn, #info-btn, #pause-play-btn, #settings-btn, #screenshot-mode-btn {
     width: 36px;
@@ -1253,7 +1245,9 @@ button.episode-map-dot:focus-visible {
 
 #episode-stats[hidden] ~ :is(#game-population, .venus-fund, .game-disclaimer, .auction-item) { display: none; }
 
+#episode-hud > [aria-live=polite] { white-space: normal; }
 #episode-hud {
+    top: calc(56px + env(safe-area-inset-top, 0px));
     display: flex;
     flex-direction: column;
     gap: 8px;
@@ -1699,7 +1693,7 @@ button.episode-map-dot:focus-visible {
 [data-screen=title] .prologue-type { text-box: trim-end cap alphabetic; }
 [data-screen=title] .prologue-kicker { text-box: trim-start cap alphabetic; padding-top: .04em; }
 [data-screen=title] button { margin-top: clamp(20px, 4dvh, 56px); }
-[data-screen=title] .prologue-kicker { font-size: min(6.7vw, 11dvh); letter-spacing: .08em; padding-left: .08em; white-space: nowrap; line-height: 1.1; }
+[data-screen=title] .prologue-kicker { font-size: min(5.85vw, 9.6dvh); letter-spacing: .08em; padding-left: .08em; white-space: nowrap; line-height: 1.1; }
 .prologue-copy { max-width: 38em; }
 .prologue-copy p + p { margin-top: .55em; }
 .prologue-page:is([data-screen=history], [data-screen=future]) {

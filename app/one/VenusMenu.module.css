@@ -137,3 +137,65 @@
   .upgrades .row { grid-template-columns: repeat(3, 165px); overflow-x: auto; padding-bottom: 12px; }
   .menu [role=tablist] { flex-wrap: wrap; }
 }
+
+.styling:not([hidden]) {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: safe center;
+  gap: clamp(24px, 6vw, 96px);
+  padding-block: 24px;
+}
+.preview {
+  flex: none;
+  min-width: 0;
+  width: min(40vw, 47dvh, 420px);
+  aspect-ratio: 3 / 4;
+  border-radius: 50%;
+  background: url('/leopard-fur.png') center / 195px;
+  padding: clamp(12px, 2vw, 24px);
+  box-sizing: border-box;
+}
+.preview canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background: radial-gradient(#52423c, #100d11 73%);
+  touch-action: none;
+  cursor: grab;
+}
+.preview canvas:active { cursor: grabbing; }
+.controls { width: min(100%, 320px); }
+.controls fieldset { min-width: 0; border: 0; margin: 0 0 20px; padding: 0; }
+.controls legend { margin-bottom: 10px; }
+.controls button {
+  font: 650 15px/1.3 'MuseoModerno', sans-serif;
+  color: #f4e6d0;
+  text-shadow: none;
+  -webkit-text-stroke: 0;
+  margin: 3px 10px 3px 0;
+  padding: 3px;
+  border: 2px solid transparent;
+  border-radius: 50%;
+  vertical-align: middle;
+}
+.controls [data-style=shoes] { border-radius: 24px; padding: 8px 14px; background: #171215; }
+.controls button[aria-pressed=true] { border-color: #f4e6d0; box-shadow: 0 0 0 1px #181413; }
+.controls button:disabled { opacity: .45; }
+.controls button span { display: block; width: 38px; height: 38px; border-radius: 50%; }
+.controls [data-style=print] span { background: url('/leopard-fur.png') center / 115px; }
+.controls [value=red] span { background-color: #ed2525; background-blend-mode: multiply; }
+.controls [value=cream] span { filter: grayscale(1) brightness(1.5) sepia(.2); }
+.controls [value=black] span { filter: grayscale(1) brightness(.38); }
+.controls [data-style=metal] span { background: linear-gradient(130deg, #676a73, #fff 40%, #90949d 75%, white); }
+.controls [value=gold] span { background: linear-gradient(130deg, #965617, #fff1a2 40%, #be7716 75%, #ffe599); }
+.controls [data-reset-style] { text-decoration: underline; text-underline-offset: 4px; }
+.controls [data-style-note] { margin-top: 10px; font-size: 16px; }
+@media (max-width: 680px) {
+  .menu [role=tablist] { gap: 14px; flex-wrap: wrap; font-size: clamp(14px, 4vw, 21px); }
+  .styling:not([hidden]) { flex-direction: column; text-align: center; }
+  .preview { width: min(58vw, 32dvh); }
+  .controls legend { margin-inline: auto; }
+  .controls fieldset { margin-bottom: 12px; }
+}

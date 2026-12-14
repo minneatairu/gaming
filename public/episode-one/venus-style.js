@@ -1,0 +1,178 @@
+import { options } from './style-options.js';
+
+const storageKey = 'bbl.venus.style.v1';
+const defaults = Object.fromEntries(Object.entries(options).map(([key, list]) => [key, list[0].id]));
+
+export function readStyle() {
+  const style = { ...defaults };
+  try {
+    const saved = JSON.parse(localStorage.getItem(storageKey));
+    for (const [key, choices] of Object.entries(options)) {
+      if (choices.some(choice => choice.id === saved?.[key])) style[key] = saved[key];
+    }
+  } catch { /* Storage may be disabled. */ }
+  return style;
+}
+
+// Recolor only the sampled fur. The existing head shader mixes bronze in afterwards.
+export function tintPrint(material, uniform) {
+  const compile = material.onBeforeCompile;
+  const key = material.customProgramCacheKey();
+  material.customProgramCacheKey = () => key + '-venus-print';
+  material.onBeforeCompile = function(shader, renderer) {
+    compile.call(this, shader, renderer);
+    shader.uniforms.venusTint = uniform;
+    shader.fragmentShader = 'uniform vec3 venusTint;\n' + shader.fragmentShader.replace(
+      '#include <map_fragment>', `#include <map_fragment>
+      if (venusTint.x >= 0.0) {
+        float furLight = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
+        diffuseColor.rgb = furLight * venusTint;
+      }`);
+  };
+  material.needsUpdate = true;
+}
+
+// Keep the animated originals as the sole-height proxies. Only the visible
+// geometry changes. A replacement uses its matching original's live skeleton.
+export function fitShoes(THREE, originals, asset) {
+  const pairs = originals.map(original => {
+    const source = asset.getObjectByName(original.name);
+    if (!original.name || !source?.isMesh || !!original.isSkinnedMesh !== !!source.isSkinnedMesh)
+      throw new Error('Expected matching shoe meshes');
+    if (original.isSkinnedMesh) {
+      const bones = original.skeleton.bones;
+      if (bones.length !== source.skeleton.bones.length ||
+          bones.some((bone, i) => bone.name !== source.skeleton.bones[i].name))
+        throw new Error('Incompatible shoe rig');
+    }
+    const replacement = original.isSkinnedMesh
+      ? new THREE.SkinnedMesh(source.geometry, original.material)
+      : new THREE.Mesh(source.geometry, original.material);
+    if (original.isSkinnedMesh) replacement.bind(original.skeleton, original.bindMatrix);
+    // Mirror animated local transforms without touching collision/grounding meshes.
+    replacement.matrixAutoUpdate = false;
+    replacement.matrix = original.matrix;
+    replacement.castShadow = original.castShadow;
+    replacement.receiveShadow = original.receiveShadow;
+    replacement.visible = false;
+    return { original, replacement };
+  });
+  for (const { original, replacement } of pairs) original.parent.add(replacement);
+  return pairs;
+}
+
+export function createVenusStyle(THREE, loader, preview) {
+  const panel = document.getElementById('venus-style');
+  const buttons = [...panel.querySelectorAll('[data-style]')];
+  const note = panel.querySelector('[data-style-note]');
+  const tint = { value: new THREE.Vector3() };
+  const cache = new WeakMap();
+  const maps = new WeakMap();
+  const textures = new WeakMap();
+
+  function applyPrint(material, print) {
+    if (!maps.has(material)) {
+      tintPrint(material, tint);
+      const base = material.map;
+      base.onUpdate = preview.invalidate;
+      maps.set(material, base);
+    }
+    const base = maps.get(material);
+    material.map = base;
+    if (!print.texture) return;
+    if (!textures.has(base)) textures.set(base, new Map());
+    const variants = textures.get(base);
+    if (!variants.has(print.texture)) {
+      const texture = new THREE.TextureLoader().load(print.texture, preview.invalidate, undefined, () => {
+        variants.delete(print.texture);
+        if (style.print === print.id) save({ ...style, print: defaults.print });
+      });
+      for (const key of ['colorSpace', 'flipY', 'wrapS', 'wrapT', 'anisotropy']) texture[key] = base[key];
+      texture.repeat.copy(base.repeat);
+      variants.set(print.texture, texture);
+    }
+    material.map = variants.get(print.texture);
+  }
+
+  let style = readStyle();
+  let active;
+  let revision = 0;
+
+  function refresh() {
+    const id = ++revision;
+    const character = active;
+    const variant = character?.variant;
+    const supported = variant === 'B' || variant === 'Q';
+    const shoeAvailable = item => item.id === defaults.shoes ||
+      (character?.shoes.length && item.models[variant]);
+    const shoes = options.shoes.find(item => item.id === style.shoes && shoeAvailable(item)) || options.shoes[0];
+    for (const button of buttons) {
+      const key = button.dataset.style;
+      const choice = options[key].find(item => item.id === button.value);
+      button.disabled = !supported || (key === 'shoes' && !shoeAvailable(choice));
+      button.setAttribute('aria-pressed', String(supported && button.value === (key === 'shoes' ? shoes.id : style[key])));
+      button.title = button.disabled ? choice.label + ' · Unavailable' : choice.label;
+    }
+    note.textContent = supported ? '' : 'Select Biped or Quad to style Venus.';
+    preview.invalidate();
+    if (!supported) return;
+    const { prints, metals } = character;
+    const print = options.print.find(item => item.id === style.print);
+    tint.value.fromArray(print.tint || [-1, 0, 0]);
+    const finish = options.metal.find(item => item.id === style.metal);
+    for (const material of metals) {
+      material.color.set(finish.color);
+      material.roughness = finish.roughness;
+    }
+    for (const material of prints) applyPrint(material, print);
+    if (!cache.has(character)) cache.set(character, new Map());
+    const assets = cache.get(character);
+    function display(pairs = []) {
+      for (const shoe of character.shoes) shoe.visible = !pairs.length;
+      for (const entry of assets.values()) {
+        for (const pair of entry.pairs || []) pair.replacement.visible = entry.pairs === pairs;
+      }
+      preview.invalidate();
+    }
+    const url = shoes.models[variant];
+    if (!url) return display();
+    let entry = assets.get(url);
+    if (!entry) {
+      entry = {};
+      assets.set(url, entry);
+      entry.ready = loader.loadAsync(url).then(({ scene }) => {
+        entry.pairs = fitShoes(THREE, character.shoes, scene);
+      });
+    }
+    if (entry.pairs) return display(entry.pairs);
+    note.textContent = 'Loading shoes…';
+    entry.ready.then(() => {
+      if (id !== revision) return;
+      display(entry.pairs);
+      note.textContent = '';
+    }).catch(() => {
+      assets.delete(url);
+      if (id !== revision) return;
+      save({ ...style, shoes: defaults.shoes });
+      note.textContent = 'Shoes unavailable. Original shoes restored.';
+    });
+  }
+
+  function save(next) {
+    style = next;
+    try { localStorage.setItem(storageKey, JSON.stringify(style)); } catch { /* Session only. */ }
+    refresh();
+  }
+  for (const button of buttons) {
+    button.onclick = () => save({ ...style, [button.dataset.style]: button.value });
+  }
+  panel.querySelector('[data-reset-style]').onclick = () => save({ ...defaults });
+  return {
+    equip(character) {
+      active = character;
+      preview.setModel(character.visual);
+      refresh();
+    },
+    show: preview.show,
+  };
+}

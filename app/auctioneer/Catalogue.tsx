@@ -1,9 +1,9 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { generateAuctionList } from './generateAuctionList';
 import items from './items.json';
-import { readPreferences, volume } from '../../public/episode-one/preferences';
+import { useAuctioneer } from './useAuctioneer';
 import s from './catalogue.module.css';
 
 const categories = Array.from(new Set(items.map(item => item.price_category))).sort();
@@ -13,66 +13,9 @@ export default function Catalogue() {
   const [auction, setAuction] = useState<typeof items | null>(null);
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('');
-  const player = useRef<HTMLAudioElement>(null);
-  const current = useRef<AbortController | null>(null);
   const [position, setPosition] = useState(0);
-  const [active, setActive] = useState('');
-  const [captions, setCaptions] = useState(true);
-  const [playing, setPlaying] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string>();
-
-  useEffect(() => () => current.current?.abort(), []);
-
-  function stop() {
-    current.current?.abort();
-    current.current = null;
-    setPlaying(false);
-    setActive('');
-    setError(undefined);
-  }
-
-  async function read(id: string) {
-    stop();
-    const audio = player.current;
-    if (!audio || id === active) return;
-    const controller = new AbortController();
-    current.current = controller;
-    const { signal } = controller;
-    setActive(id);
-    setLoading(true);
-    function fail(message: string) {
-      if (signal.aborted) return;
-      stop();
-      setError(message);
-    }
-    try {
-      const response = await fetch('/api/auctioneer?id=' + encodeURIComponent(id), { method: 'POST', signal });
-      if (response.status === 503) return fail('The auctioneer voice has not been configured yet.');
-      if (!response.ok) throw new Error();
-      const clip = await response.blob();
-      if (signal.aborted) return;
-      const url = URL.createObjectURL(clip);
-      signal.addEventListener('abort', () => {
-        audio.pause();
-        audio.removeAttribute('src');
-        URL.revokeObjectURL(url);
-      }, { once: true });
-      audio.addEventListener('ended', () => {
-        stop();
-        setPosition((position + 1) % results.length);
-      }, { signal });
-      audio.addEventListener('error', () => fail('Unable to play this recording.'), { signal });
-      const preferences = readPreferences();
-      audio.volume = volume(preferences, 'auctioneer');
-      setCaptions(preferences.captions);
-      audio.src = url;
-      await audio.play();
-      if (!signal.aborted) setLoading(false);
-    } catch {
-      fail('Unable to read this item. Please try again.');
-    }
-  }
+  const { player, setPlaying, playing, active, captions, loading, error, read, stop } =
+    useAuctioneer(() => setPosition((position + 1) % results.length));
 
   function showList(list: typeof items | null) {
     stop();

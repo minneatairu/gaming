@@ -19,7 +19,9 @@ const auctionImports = {
   './Runway': { default: () => null },
   './MissionBriefing': load('app/one/MissionBriefing.tsx', { './funding': load('app/one/funding.ts', {}), './missionHints': load('app/one/missionHints.ts', {}) }),
   "../../public/episode-one/preferences": load("public/episode-one/preferences.js", {}),
-  './AuctionItem': load('app/one/AuctionItem.tsx', {}),
+  './AuctionItem': load('app/one/AuctionItem.tsx', {
+    '../auctioneer/useAuctioneer': {}, '../auctioneer/catalogue.module.css': {},
+  }),
   '../auctioneer/generateAuctionList': load('app/auctioneer/generateAuctionList.ts', {}),
   '../auctioneer/items.json': { default: require('../app/auctioneer/items.json') },
 };
@@ -37,7 +39,7 @@ test('home renders Episode One with its stylesheet, static title and Start butto
   assert.equal(home.default, episode.default);
   const html = renderToStaticMarkup(React.createElement(home.default));
   assert.match(html, /episode-entry-scene/);
-  assert.match(html, /<span>B<\/span><span>B<\/span><span>L<\/span>.*Benin Bronze Loot.*Play/);
+  assert.match(html, /<span>B<\/span><span>B<\/span><span>L<\/span>.*Benin Bronze Lifters.*Play/);
   assert.doesNotMatch(html, /Opponents of repatriation/);
   assert.doesNotMatch(html, /episode-entry-portrait/);
   assert.doesNotMatch(html, /optimized/i);
