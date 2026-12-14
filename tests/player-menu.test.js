@@ -37,9 +37,10 @@ function setup(storage = new Map()) {
   });
   const played = [];
   const player = { active: true, entranceCameraActive: false, switchPlayer: key => played.push(key) };
-  const travel = create(player, () => {}, () => {});
+  const preview = [];
+  const travel = create(player, () => {}, () => {}, { show: visible => preview.push(visible) });
   const choose = key => dialog.click({ target: { closest: () => buttons[key] } });
-  return { tabs, fields, travel, trigger, dialog, buttons, counter, choose, played, player };
+  return { preview, tabs, fields, travel, trigger, dialog, buttons, counter, choose, played, player };
 }
 
 test('VENUS retains travel unlocks when switching embodiments and reopening', async () => {
@@ -97,4 +98,13 @@ test('VENUS shows locked portrait details without switching and reopens on Chara
   dialog.close();
   trigger.open();
   assert.equal(tabs[0]['aria-selected'], 'true');
+});
+
+test('Style Venus preview follows the Character tab and dialog visibility', () => {
+  const { trigger, tabs, dialog, preview } = setup();
+  trigger.open();
+  tabs[1].onclick();
+  tabs[0].onclick();
+  dialog.close();
+  assert.deepEqual(preview, [true, false, true, false]);
 });

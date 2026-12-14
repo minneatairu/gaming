@@ -122,7 +122,8 @@
 
         #pause-play-btn, #players-btn, #info-btn, #settings-btn, #roster-toggle-btn, #screenshot-mode-btn {
             background: transparent;
-            border: none;
+            border: 1px solid rgba(244, 230, 208, .55);
+            border-radius: 50%;
             display: flex;
             align-items: center;
             justify-content: center;

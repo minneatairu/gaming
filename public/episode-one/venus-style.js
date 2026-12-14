@@ -61,7 +61,7 @@ export function fitShoes(THREE, originals, asset) {
   return pairs;
 }
 
-export function createVenusStyle(THREE, loader, preview) {
+export function createVenusStyle(THREE, loader, preview, cupidGold) {
   const panel = document.getElementById('venus-style');
   const buttons = [...panel.querySelectorAll('[data-style]')];
   const note = panel.querySelector('[data-style-note]');
@@ -119,10 +119,10 @@ export function createVenusStyle(THREE, loader, preview) {
     const { prints, metals } = character;
     const print = options.print.find(item => item.id === style.print);
     tint.value.fromArray(print.tint || [-1, 0, 0]);
-    const finish = options.metal.find(item => item.id === style.metal);
-    for (const material of metals) {
-      material.color.set(finish.color);
-      material.roughness = finish.roughness;
+    for (const [mesh, silver] of metals) {
+      mesh.material = style.metal === 'gold'
+        ? (Array.isArray(silver) ? silver.map(() => cupidGold) : cupidGold)
+        : silver;
     }
     for (const material of prints) applyPrint(material, print);
     if (!cache.has(character)) cache.set(character, new Map());
@@ -130,7 +130,10 @@ export function createVenusStyle(THREE, loader, preview) {
     function display(pairs = []) {
       for (const shoe of character.shoes) shoe.visible = !pairs.length;
       for (const entry of assets.values()) {
-        for (const pair of entry.pairs || []) pair.replacement.visible = entry.pairs === pairs;
+        for (const { original, replacement } of entry.pairs || []) {
+          replacement.material = original.material;
+          replacement.visible = entry.pairs === pairs;
+        }
       }
       preview.invalidate();
     }

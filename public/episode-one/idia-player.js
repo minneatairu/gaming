@@ -371,7 +371,7 @@ export function createPlayerPreparer({ THREE, silverEnvMap, createMetalEnvMap, a
     visual.position.set(-center.x, -bounds.min.y, -center.z).multiplyScalar(visual.scale.x);
     const shoes = [];
     const prints = new Set();
-    const metals = new Set();
+    const metals = new Map();
     if (variant === 'mother' || variant === 'walker') {
       if (!gold) {
         gold = new THREE.MeshStandardMaterial({
@@ -414,10 +414,11 @@ export function createPlayerPreparer({ THREE, silverEnvMap, createMetalEnvMap, a
             copy.fog = false;
             if (finish === 'silver') applyIdiaSilver(copy, silverEnvMap);
             else applyIdiaFit(THREE, node, copy, leopardMap);
-            (finish === 'silver' ? metals : prints).add(copy);
+            if (finish !== 'silver') prints.add(copy);
             return copy;
           };
           node.material = Array.isArray(node.material) ? node.material.map(prepare) : prepare(node.material);
+          if (finish === 'silver') metals.set(node, node.material);
           return;
         }
         for (let part = node; part && part !== model; part = part.parent) {
@@ -425,7 +426,7 @@ export function createPlayerPreparer({ THREE, silverEnvMap, createMetalEnvMap, a
           if (silverAccessory.test(name)) {
             if (shoeName.test(name)) shoes.push(node);
             node.material = silver;
-            metals.add(silver);
+            metals.set(node, silver);
             return;
           }
           if (leopard && /^muse(?:one|two|three)?\d*$/i.test(name)) {

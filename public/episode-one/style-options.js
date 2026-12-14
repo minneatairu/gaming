@@ -8,8 +8,8 @@ export const options = {
     { id: 'black', label: 'Black', tint: [.085, .08, .08] },
   ],
   metal: [
-    { id: 'silver', label: 'Silver', color: '#d8dce2', roughness: .04 },
-    { id: 'gold', label: 'Gold', color: '#ffbd47', roughness: .16 },
+    { id: 'silver', label: 'Silver' },
+    { id: 'gold', label: 'Gold' },
   ],
   shoes: [
     { id: 'original', label: 'Original', models: {} },

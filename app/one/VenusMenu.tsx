@@ -42,13 +42,33 @@ export default function VenusMenu() {
     <div role="tablist" aria-label="Venus customization">
       <button role="tab" id="character-tab" aria-controls="venus-character" aria-selected="true">Character</button>
       <button role="tab" id="upgrades-tab" aria-controls="venus-upgrades" aria-selected="false" tabIndex={-1}>Upgrades</button>
-      <button role="tab" id="style-tab" aria-controls="venus-style" aria-selected="false" tabIndex={-1}>Style Venus</button>
     </div>
     <section role="tabpanel" id="venus-character" aria-labelledby="character-tab" className={s.character}>
       <div className={s.row}>
         {characters.map(({key, ...props}) => <Portrait key={key} id={key} {...props} />)}
       </div>
       <p>Choose your embodiment</p>
+      <h3 id="style-heading">Style Venus</h3>
+      <section id="venus-style" aria-labelledby="style-heading" className={s.styling}>
+        <div className={s.preview}>
+          <canvas width="420" height="560" tabIndex={0} aria-label="Venus preview. Drag or use left and right arrows to rotate." />
+        </div>
+        <div className={s.controls}>
+          {Object.entries(options).map(([key, choices]) => (
+            <fieldset key={key}>
+              <legend>{key[0].toUpperCase() + key.slice(1)}</legend>
+              {choices.map(choice => (
+                <button key={choice.id} type="button" data-style={key} value={choice.id}
+                  aria-label={choice.label} title={choice.label} aria-pressed="false">
+                  {key === 'shoes' ? choice.label : <span aria-hidden="true" />}
+                </button>
+              ))}
+            </fieldset>
+          ))}
+          <button type="button" data-reset-style="">Reset to Default</button>
+          <p data-style-note="" aria-live="polite" />
+        </div>
+      </section>
     </section>
     <section role="tabpanel" id="venus-upgrades" aria-labelledby="upgrades-tab" className={s.upgrades} hidden>
       <p className={s.count}><span data-unlocks="" /> unlocked</p>
@@ -57,26 +77,6 @@ export default function VenusMenu() {
       </div>
       <div id="upgrade-details" className={s.details} aria-live="polite" aria-atomic="true">
         <p data-description-text="" />
-      </div>
-    </section>
-    <section role="tabpanel" id="venus-style" aria-labelledby="style-tab" className={s.styling} hidden>
-      <div className={s.preview}>
-        <canvas width="420" height="560" tabIndex={0} aria-label="Venus preview. Drag or use left and right arrows to rotate." />
-      </div>
-      <div className={s.controls}>
-        {Object.entries(options).map(([key, choices]) => (
-          <fieldset key={key}>
-            <legend>{key[0].toUpperCase() + key.slice(1)}</legend>
-            {choices.map(choice => (
-              <button key={choice.id} type="button" data-style={key} value={choice.id}
-                aria-label={choice.label} title={choice.label} aria-pressed="false">
-                {key === 'shoes' ? choice.label : <span aria-hidden="true" />}
-              </button>
-            ))}
-          </fieldset>
-        ))}
-        <button type="button" data-reset-style="">Reset to Default</button>
-        <p data-style-note="" aria-live="polite" />
       </div>
     </section>
     <p role="status" />

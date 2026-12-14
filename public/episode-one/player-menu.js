@@ -24,7 +24,7 @@ export function createPlayerMenu(player, onChange, syncPause, style) {
       tab.tabIndex = active ? 0 : -1;
       document.getElementById(tab.getAttribute('aria-controls')).hidden = !active;
     }
-    style?.show(selected.id === 'style-tab');
+    style?.show(selected === tabs[0]);
   }
   tabs.forEach((tab, i) => {
     tab.onclick = () => selectTab(tab);

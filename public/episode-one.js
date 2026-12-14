@@ -12,9 +12,9 @@ import { createMetalEnvironment, addCupidLighting, applySceneToneMapping, create
 import { createIdiaShadowFollow } from '/episode-one/idia-shadow-follow.js?v=20261018';
 import { createCupidFinishes, finishCupidMesh, chooseCupidColor, chooseOrangeCupidCount } from '/episode-one/cast.js?v=player-gold';
 import { createStylePreview } from '/episode-one/style-preview.js';
-import { createVenusStyle } from '/episode-one/venus-style.js?v=profile2';
-import { createPlayerMenu } from '/episode-one/player-menu.js?v=profile2';
-import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js?v=style';
+import { createVenusStyle } from '/episode-one/venus-style.js?v=profile3';
+import { createPlayerMenu } from '/episode-one/player-menu.js?v=profile3';
+import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js?v=profile3';
 
         import * as THREE from 'https://unpkg.com/three@0.158.0/build/three.module.js';
         import { GLTFLoader } from 'https://unpkg.com/three@0.158.0/examples/jsm/loaders/GLTFLoader.js';
@@ -1312,7 +1312,8 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
         const { applyCastFill, applyRimGlow } = createCastLighting(THREE, rimStrength);
 
         const stylePreview = createStylePreview(THREE, scene, renderer);
-        const venusStyle = createVenusStyle(THREE, loader, stylePreview);
+        const cupidFinishes = createCupidFinishes(THREE, cupidColor);
+        const venusStyle = createVenusStyle(THREE, loader, stylePreview, cupidFinishes.ear);
         function renderEpisodeFrame() {
             stylePreview.frame();
             idiaShadowFollow.update(idiaPlayer.visibleModel?.getWorldPosition(idiaShadowCenter) ?? null);
@@ -1640,7 +1641,7 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
 
         function createCupidCast(sourceGltf) {
 
-            const finishes = createCupidFinishes(THREE, cupidColor);
+            const finishes = cupidFinishes;
             applyRimGlow(finishes.body, cupidColor);
             numGuards = fullOrangeCupidCount;
             for (let i = 0; i < numGuards; i++) {

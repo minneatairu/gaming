@@ -41,27 +41,28 @@ test('print tint precedes the bronze head finish and keeps the texture', () => {
 
 test('style follows Biped and Quad, persists, resets and excludes upgrades', () => {
   const { createVenusStyle, button, reset, readStyle, storage } = setup();
+  const gold = {}, silver = {};
   const controller = createVenusStyle({ Vector3: class { fromArray(a) { this.value = a; } } }, {},
-    { invalidate() {}, setModel() {} });
-  const metal = () => ({color: {set(value) { this.value = value; }}});
+    { invalidate() {}, setModel() {} }, gold);
+  const metal = () => ({ material: silver });
   const b = metal(), q = metal(), upgrade = metal();
-  const equip = (variant, item) => controller.equip({ variant, metals: [item], prints: [], shoes: [{}] });
+  const equip = (variant, item) => controller.equip({ variant, metals: new Map([[item, silver]]), prints: [], shoes: [{}] });
   equip('B', b);
   assert.equal(button('alternate').disabled, true);
   button('gold').onclick();
   button('cream').onclick();
-  assert.equal(b.color.value, '#ffbd47');
+  assert.equal(b.material, gold);
   assert.equal(readStyle().print, 'cream');
   equip('walker', upgrade);
-  assert.equal(upgrade.color.value, undefined);
+  assert.equal(upgrade.material, silver);
   equip('Q', q);
-  assert.equal(q.color.value, '#ffbd47');
+  assert.equal(q.material, gold);
   assert.equal(button('cream')['aria-pressed'], 'true');
   reset.onclick();
   assert.equal(readStyle().print, 'classic');
-  assert.equal(q.color.value, '#d8dce2');
+  assert.equal(q.material, silver);
   equip('B', b);
-  assert.equal(b.color.value, '#d8dce2');
+  assert.equal(b.material, silver);
   storage.set('bbl.venus.style.v1', 'bad json');
   assert.equal(readStyle().metal, 'silver');
 });
