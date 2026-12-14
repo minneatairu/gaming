@@ -37,7 +37,6 @@ export default function EpisodeHud() {
               <div><dt>Ability</dt><dd id="cupid-ability" /></div>
               <div><dt id="cupid-trait" /><dd id="cupid-trait-value" /></div>
             </dl>
-            <p id="cupid-description" />
           </div>
           <div id="idia-id-stats" hidden>
             <dl className="cupid-id-stats">
@@ -46,7 +45,6 @@ export default function EpisodeHud() {
               <div><dt>Obstruction</dt><dd>CUPIDs</dd></div>
               <div><dt>BBL Fund</dt><dd id="venus-fund-percent">0%</dd></div>
             </dl>
-            <p>Her inheritance. Her body. Her business.</p>
           </div>
         </section>
       </div>

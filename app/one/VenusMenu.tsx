@@ -3,12 +3,12 @@ import s from './VenusMenu.module.css';
 
 const characters = [
   { key: 'B', title: 'Biped', image: '/idiab.png' },
-  { key: 'Q', title: 'Quad', image: '/idia-q.png' },
+  { key: 'Q', title: 'Quadruped', image: '/idia-q.png' },
 ];
 const upgrades = [
-  { key: 'walker', title: 'The Giant', image: '/idiab3.png', description: 'Walk as the long-legged Walker.' },
-  { key: 'mother', title: 'The Chameleon', image: '/mothercupid.png', description: 'Take the form of a CUPID.' },
-  { key: 'odeshi', title: 'The Invisible', description: 'Red Fabric — preview only. Not yet available.' },
+  { key: 'walker', title: 'The Giant', image: '/idiab3.png', description: 'Step over CUPIDs.' },
+  { key: 'mother', title: 'The Chameleon', image: '/mothercupid.png', description: 'Blend in with the CUPIDs.' },
+  { key: 'odeshi', title: 'The Invisible', description: 'Hide in plain sight.' },
 ];
 
 function Portrait({ id, title, image, description }: {
@@ -57,8 +57,6 @@ export default function VenusMenu() {
       </div>
       <div id="upgrade-details" className={s.details} aria-live="polite" aria-atomic="true">
         <p data-description-text="" />
-        <p data-requirement="" />
-        <strong data-upgrade-status="" />
       </div>
     </section>
     <section role="tabpanel" id="venus-style" aria-labelledby="style-tab" className={s.styling} hidden>

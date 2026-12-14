@@ -75,7 +75,7 @@
 .frame {
   position: relative;
   aspect-ratio: 3 / 4;
-  padding: min(18%, clamp(16px, 3.25vw, 40px));
+  padding: min(21%, clamp(20px, 4vw, 50px));
   background: url('/leopard-fur.png') center / 195px;
   box-shadow: 0 12px 28px #0007, inset 0 0 5px #230f02;
 }
@@ -153,7 +153,7 @@
   aspect-ratio: 3 / 4;
   border-radius: 50%;
   background: url('/leopard-fur.png') center / 195px;
-  padding: clamp(12px, 2vw, 24px);
+  padding: clamp(16px, 2.6vw, 32px);
   box-sizing: border-box;
 }
 .preview canvas {

@@ -1,5 +1,5 @@
 const milestones = { walker: 100, mother: 300 };
-const names = { B: 'Biped', Q: 'Quad', walker: 'The Giant', mother: 'The Chameleon' };
+const names = { B: 'Biped', Q: 'Quadruped', walker: 'The Giant', mother: 'The Chameleon' };
 const storageKey = 'bbl.walked.v1';
 
 export function createPlayerMenu(player, onChange, syncPause, style) {
@@ -56,10 +56,6 @@ export function createPlayerMenu(player, onChange, syncPause, style) {
       button.querySelector('[data-status]').textContent = state;
       if (inspected === key) {
         dialog.querySelector('[data-description-text]').textContent = button.dataset.description;
-        dialog.querySelector('[data-requirement]').textContent = limit
-          ? 'Walk ' + limit + ' units' + (locked ? ' · ' + Math.floor(distance) + ' traveled' : '')
-          : 'Requirement to be confirmed';
-        dialog.querySelector('[data-upgrade-status]').textContent = state;
       }
     }
   }

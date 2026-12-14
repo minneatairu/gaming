@@ -12,8 +12,8 @@ import { createMetalEnvironment, addCupidLighting, applySceneToneMapping, create
 import { createIdiaShadowFollow } from '/episode-one/idia-shadow-follow.js?v=20261018';
 import { createCupidFinishes, finishCupidMesh, chooseCupidColor, chooseOrangeCupidCount } from '/episode-one/cast.js?v=player-gold';
 import { createStylePreview } from '/episode-one/style-preview.js';
-import { createVenusStyle } from '/episode-one/venus-style.js';
-import { createPlayerMenu } from '/episode-one/player-menu.js?v=style';
+import { createVenusStyle } from '/episode-one/venus-style.js?v=profile2';
+import { createPlayerMenu } from '/episode-one/player-menu.js?v=profile2';
 import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js?v=style';
 
         import * as THREE from 'https://unpkg.com/three@0.158.0/build/three.module.js';
@@ -1185,9 +1185,6 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
             document.getElementById('cupid-ability').textContent = loyal ? 'Companionship' : 'Encirclement';
             document.getElementById('cupid-trait').textContent = loyal ? 'Threat' : 'Eliminable';
             document.getElementById('cupid-trait-value').textContent = loyal ? 'None' : 'No';
-            document.getElementById('cupid-description').textContent = loyal
-                ? 'Unconditionally devoted to Venus and her desires.'
-                : "A manifestation of Venus's inner voices. Persistent, intrusive and impossible to eliminate.";
         }
 
         function openCupidIdCard(guardIndex, rosterPortrait = true) {

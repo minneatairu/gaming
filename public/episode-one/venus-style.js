@@ -113,7 +113,7 @@ export function createVenusStyle(THREE, loader, preview) {
       button.setAttribute('aria-pressed', String(supported && button.value === (key === 'shoes' ? shoes.id : style[key])));
       button.title = button.disabled ? choice.label + ' · Unavailable' : choice.label;
     }
-    note.textContent = supported ? '' : 'Select Biped or Quad to style Venus.';
+    note.textContent = supported ? '' : 'Select Biped or Quadruped to style Venus.';
     preview.invalidate();
     if (!supported) return;
     const { prints, metals } = character;

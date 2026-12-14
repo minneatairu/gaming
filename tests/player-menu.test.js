@@ -86,13 +86,13 @@ test('closing VENUS cancels pending changes', async () => {
 });
 
 test('VENUS shows locked portrait details without switching and reopens on Character', async () => {
-  const { trigger, dialog, tabs, choose, played, fields } = setup();
+  const { trigger, dialog, tabs, choose, played, fields, buttons } = setup();
   trigger.open();
   tabs[1].onclick();
   assert.equal(tabs[1]['aria-selected'], 'true');
   await choose('mother');
-  assert.match(fields['[data-requirement]'].textContent, /300 units/);
-  assert.equal(fields['[data-upgrade-status]'].textContent, 'Locked');
+  assert.equal(fields['[data-description-text]'].textContent, 'mother');
+  assert.equal(buttons.mother['data-locked'], true);
   assert.deepEqual(played, []);
   dialog.close();
   trigger.open();
