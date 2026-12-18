@@ -2,7 +2,7 @@
    Layered overrides leave screen-specific positioning and visibility intact. */
 @layer game-button {
   [data-game-button] {
-    --depth: 4px;
+    --depth: 6px;
     --lift: 0px;
     --edge: 2px;
     position: relative;
@@ -33,32 +33,32 @@
     content: '';
     position: absolute;
     inset: 0;
-    border: 1px solid black;
     border-radius: inherit;
     z-index: -1;
     background: #10b981;
   }
+  [data-game-button]::after { border: 1px solid #000 !important; }
   [data-game-button]::before {
     z-index: -2;
-    border-width: var(--edge);
+    border: var(--edge) solid black;
     background: #0096ff;
     --offset: calc(var(--depth) - var(--lift));
     translate: var(--offset) var(--offset);
     transition: translate 95ms ease-out;
   }
   [data-game-button=large] {
-    --depth: 5px;
+    --depth: 8px;
     --edge: 3px;
     font-size: clamp(1.125rem, 1.7vw, 1.5rem) !important;
     padding: .6em 1.65em !important;
   }
   [data-game-button=small] {
-    --depth: 3px;
+    --depth: 5px;
     font-size: clamp(.8rem, 1.15vw, 1rem) !important;
     padding: .48em .85em !important;
   }
   [data-game-button=icon] {
-    --depth: 3px;
+    --depth: 5px;
     padding: 4px !important;
     font-size: 1.4rem !important;
     line-height: 1 !important;

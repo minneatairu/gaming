@@ -51,8 +51,8 @@ export default function VenusMenu() {
   return <dialog id="players-dialog" className={s.menu} aria-label="Venus">
     <header>
       <div role="tablist" aria-label="Venus customization">
-        <GameButton size="small" role="tab" id="character-tab" aria-controls="venus-character" aria-selected="true">Character</GameButton>
-        <GameButton size="small" role="tab" id="upgrades-tab" aria-controls="venus-upgrades" aria-selected="false" tabIndex={-1}>Upgrades</GameButton>
+        <button type="button" data-frame-title="" role="tab" id="character-tab" aria-controls="venus-character" aria-selected="true">Character</button>
+        <button type="button" data-frame-title="" role="tab" id="upgrades-tab" aria-controls="venus-upgrades" aria-selected="false" tabIndex={-1}>Upgrades</button>
       </div>
       <form method="dialog"><GameButton size="icon" aria-label="Close VENUS">×</GameButton></form>
     </header>

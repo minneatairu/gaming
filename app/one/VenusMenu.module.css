@@ -27,8 +27,8 @@
   grid-column: 2;
   display: flex;
   justify-content: center;
-  gap: 10px;
-  font-size: min(4.5cqw, 1em);
+  gap: clamp(14px, 4cqw, 42px);
+  font-size: min(5cqw, 30px);
 }
 .menu button { color: inherit; cursor: pointer; background: none; }
 .menu button:disabled { cursor: default; }
@@ -43,17 +43,13 @@
   top: 0;
   z-index: 2;
   padding: calc(10px + env(safe-area-inset-top, 0px)) 8px 13px;
-  border-radius: 10px;
+  border: 1px solid #19a0f5;
+  border-radius: 22px;
   background: url('/venus/frame.webp') center / cover;
 }
-.menu [role=tab] {
-  padding: 10px 0;
-  font: inherit;
-  opacity: .6;
-  border-bottom: 2px solid transparent;
-}
-.menu [aria-selected=true] { opacity: 1; border-color: currentColor; }
-.menu button:enabled:hover { color: white; opacity: 1; }
+.menu [role=tab] { font: inherit; border: 0; padding: 6px 0; }
+.menu [role=tab][aria-selected=false]:not(:hover, :focus-visible) { opacity: .7; }
+.menu button:not([role=tab]):enabled:hover { color: white; opacity: 1; }
 .character:not([hidden]), .upgrades:not([hidden]) {
   flex: 1 0 auto;
   display: flex;
@@ -135,7 +131,7 @@
   -webkit-text-stroke: 0;
 }
 .pair {
-  --link-gap: 12px;
+  --link-gap: clamp(28px, 5dvh, 56px);
   --gap: clamp(16px, 5vw, 68px);
   --blue: #19a0f5;
   display: grid;

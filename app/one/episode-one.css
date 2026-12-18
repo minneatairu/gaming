@@ -1894,6 +1894,7 @@ button.episode-map-dot:focus-visible {
     font-weight: 700;
     color: var(--ink);
 }
+.mission-statement .mission-amount { margin-bottom: clamp(10px, 3dvh, 36px); }
 .mission-amount {
     position: relative;
     display: block;
@@ -2076,7 +2077,7 @@ button.episode-map-dot:focus-visible {
     display: grid;
     place-items: center;
 }
-.resale-line { width: 100%; font-size: min(1em, 4.25vw); }
+.resale-line { width: 100%; font-size: var(--intro-copy-size); }
 .resale-lead { display: inline; }
 .resale-lead .prologue-type { font-size: min(31vw, 40dvh); }
 .resale-lead .prologue-type span { display: none; }
@@ -2112,16 +2113,20 @@ button.episode-map-dot:focus-visible {
         .resale-line {
             position: absolute;
             display: flex;
-            align-items: baseline;
+            align-items: last baseline;
             width: max-content;
             white-space: nowrap;
             line-height: 1;
             right: calc(var(--start-edge, 0px) * (1 - var(--g)) + var(--end-edge, 0px) * var(--g));
             top: calc(50% + (var(--but-size) * .48 + var(--gap) * .5) * (1 - var(--g)) - 1rem * var(--g));
-            transform: translateY(-50%);
+            transform: translateY(calc(-50% - (50% - .5em) * var(--g)));
         }
         .resale-lead {
             position: relative;
+            max-width: calc(94cqw - 2 * var(--inline-half, 1em));
+            white-space: normal;
+            text-wrap: balance;
+            text-align-last: right;
             margin-right: calc(.28em + var(--end-edge, 0px) * var(--g));
         }
         .prologue-type {
