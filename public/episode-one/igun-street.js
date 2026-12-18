@@ -1,8 +1,9 @@
-import { createStreetNavigation } from './street-navigation.js';
+import { createStreetPlayer } from './street-player.js';
+import { createStreetNavigation } from './street-navigation.js?v=player';
 
 // Environment pass adapted from Igun Street Two Salon Posters.
 // The street faces +Z. Three's default camera faces -Z, so reflect Z on entry.
-export function createIgunStreet(renderer, groundLevel, scale = 6.5) {
+export function createIgunStreet(renderer, groundLevel, scale = 6.5, onHorn) {
   const gl = renderer.getContext();
   const buffers = [],
     textures = [];
@@ -995,6 +996,11 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
         s.posts.push([foot, top]);
       }
     return s;
+  }
+  function canopyBounds(points, pad = 0.09) {
+    return [0, 1, 2]
+      .map((k) => Math.min(...points.map((p) => p[k])) - pad)
+      .concat([0, 1, 2].map((k) => Math.max(...points.map((p) => p[k])) + pad));
   }
   function canopyPoint(s, t, u) {
     let v = s.mirror ? u : 1 - u,
@@ -2316,6 +2322,16 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       clothFace([hem(u, 0), hem(v, 0), hem(v, 0.5), hem(u, 0.5)], id, 16);
       clothFace([hem(u, 0.5), hem(v, 0.5), hem(v, 1), hem(u, 1)], id, 16);
     }
+    s.roofBoxes = [];
+    for (let j = 0; j < 5; j++)
+      for (let k = 0; k < 12; k++) {
+        let a = j / 5,
+          b = (j + 1) / 5,
+          u = k / 12,
+          v = (k + 1) / 12;
+        let pts = [roof(a, u).p, roof(a, v).p, roof(b, u).p, roof(b, v).p, roof((a + b) / 2, (u + v) / 2).p];
+        s.roofBoxes.push(canopyBounds(pts, s.tear ? 0.16 : 0.09));
+      }
   }
   upload(awning, aw);
   // Rounded surface mesh tools: geometry, not painted silhouettes.
@@ -3864,7 +3880,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       px = (res * 168) / 256,
       glyphs = new Map(),
       lines = [
-        ['IGÙN STREET, 6.3366° N, 5.6293° E BY MINNE', 6.14, 0.48, 2.65],
+        ['IGÚN STREET, 6.3366° N, 5.6293° E BY MINNE', 6.14, 0.48, 2.65],
         ['WORLD HERITAGE SITE', 5.63, 0.36, 1.05],
       ];
     function makeGlyph(ch) {
@@ -4231,13 +4247,16 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     return Math.hypot(Math.max(0, u), Math.max(0, w)) + Math.min(0, Math.max(u, w)) - pedRadius();
   }
   function pedOverlap(v, x, z, a, margin = 0.13, t = 0) {
-    return pedestrians.some((p) => pedClearance(v, x, z, a, p.x + p.vx * t, p.z + p.vz * t) < margin);
+    return pedestrians.some(
+      (p) => !ignoresVehicle(p, v) && pedClearance(v, x, z, a, p.x + p.vx * t, p.z + p.vz * t) < margin,
+    );
   }
   function pedAhead(v, predict = true) {
     if (!pedActive()) return Infinity;
     let gap = Infinity;
     let horizon = predict ? 1.35 : 0;
-    for (const pedestrian of pedestrians)
+    for (const pedestrian of pedestrians) {
+      if (ignoresVehicle(pedestrian, v)) continue;
       for (let t = 0; t <= horizon + 0.0001; t += 0.27) {
         let dx = pedestrian.x + pedestrian.vx * t - v.x,
           dz = (pedestrian.z + pedestrian.vz * t - v.z) * v.dir;
@@ -4246,6 +4265,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
         let d = dz - v.length / 2 - r;
         if (d < Math.max(10, v.v * 1.35 + (v.v * v.v) / 8 + 3)) gap = Math.min(gap, d);
       }
+    }
     return gap;
   }
   function pedStop(v, gap) {
@@ -4303,7 +4323,8 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     )
       return false;
     v.pedRetry = clock + 0.75;
-    if (!pedestrians.includes(player) || Math.hypot(player.vx, player.vz) > 0.45) return false;
+    if (!pedestrians.includes(player) || ignoresVehicle(player, v) || Math.hypot(player.vx, player.vz) > 0.45)
+      return false;
     let ahead = (player.z - v.z) * v.dir,
       clear = v.length / 2 + pedRadius() + 0.45;
     if (ahead < clear + 1.3 || ahead > 14) return false;
@@ -4493,6 +4514,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   function honk(v) {
     v.wait = 0;
     v.cooldown = rand(3.2, 7.8);
+    onHorn?.(v, cam);
   }
   function stepPath(v, r, dt, target) {
     target = humpSpeed(v, target);
@@ -4645,7 +4667,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
         continue;
       }
       if (v.route) {
-        if (v.retire && Math.abs(v.x) > 17 && v.z > 40 && v.z < 100) {
+        if (v.retire && player.ride !== v && Math.abs(v.x) > 17 && v.z > 40 && v.z < 100) {
           v.remove = true;
           continue;
         }
@@ -4967,6 +4989,95 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   } of [salonSign, salonWideSign])
     obstacles.push([x, z, right, end]);
 
+  function buildCameraObstacles() {
+    let boxes = neighborhoodBoxes.concat(
+      entrancePoles.map((p) => [p.x - 0.25, 0, p.z - 0.25, p.x + 0.25, p.h, p.z + 0.25]),
+      [salonSign.bounds, salonWideSign.bounds],
+    );
+    const add = (x0, y0, z0, x1, y1, z1) =>
+      boxes.push([
+        Math.min(x0, x1),
+        Math.min(y0, y1),
+        Math.min(z0, z1),
+        Math.max(x0, x1),
+        Math.max(y0, y1),
+        Math.max(z0, z1),
+      ]);
+    for (const h of houses) {
+      // Respect the current non-walkable veranda footprint as well as solid walls.
+      add(h.x - h.w / 2, 0, h.z - h.d / 2, h.x + h.w / 2, h.h, h.z + h.d / 2);
+      add(
+        h.x - h.w / 2 - 0.23,
+        h.h - 0.04,
+        h.z - h.d / 2 - 0.23,
+        h.x + h.w / 2 + 0.23,
+        h.h + 0.88,
+        h.z + h.d / 2 + 0.23,
+      );
+    }
+    for (const side of [-1, 1]) {
+      for (let i = 0; i < archBaseProfile.length - 1; i++) {
+        let [y, x, d] = archBaseProfile[i],
+          [Y, X, D] = archBaseProfile[i + 1];
+        let edge = Math.max(x, X),
+          dep = Math.max(d, D);
+        add(side * archInner, y, -dep, side * edge, Y, dep);
+      }
+      for (let z = -5; z < 130; z += 14) {
+        add(side * 7 - 0.24, 0, z - 0.24, side * 7 + 0.24, 6.65, z + 0.24);
+        add(side * 7, 4.98, z - 0.16, side * 4.8, 5.3, z + 0.16);
+      }
+      for (let z = 8; z < 122; z += 24) {
+        add(side * 24 - 0.24, 0, z - 0.24, side * 24 + 0.24, 6.65, z + 0.24);
+        add(side * 24, 4.98, z - 0.16, side * 21, 5.3, z + 0.16);
+      }
+    }
+    for (let i = 0; i < 42; i++) {
+      let a = (i * PI) / 42,
+        b = ((i + 1) * PI) / 42,
+        pts = [arch(5.25, a, 0), arch(5.25, b, 0), arch(6.75, a, 0), arch(6.75, b, 0)];
+      add(
+        Math.min(...pts.map((p) => p[0])),
+        Math.min(...pts.map((p) => p[1])),
+        -0.74,
+        Math.max(...pts.map((p) => p[0])),
+        Math.max(...pts.map((p) => p[1])),
+        0.57,
+      );
+    }
+    for (const s of stalls) {
+      for (const [a, b] of s.posts) {
+        for (let j = 0; j < 4; j++) {
+          let p = a.map((v, k) => v + ((b[k] - v) * j) / 4),
+            q = a.map((v, k) => v + ((b[k] - v) * (j + 1)) / 4);
+          boxes.push(canopyBounds([p, q], 0.07));
+        }
+      }
+      boxes.push(...s.roofBoxes);
+    }
+    return boxes;
+  }
+
+  let motion;
+  function createPlayer() {
+    motion = createStreetPlayer({
+      player,
+      vehicles: () => traffic,
+      cargoIndex,
+      humpHeight,
+      humpVehicleHeight,
+      pedClearance,
+      pedRadius,
+      clear: navigation.clear,
+      roofBoxes: stalls.flatMap((s) => s.roofBoxes),
+      cameraObstacles: buildCameraObstacles(),
+    });
+    motion.reset(0, entranceZ);
+    return motion;
+  }
+  function ignoresVehicle(p, v) {
+    return p === player && motion?.elevatedAbove(v);
+  }
   function vehicleGap(x, z) {
     let gap = Infinity;
     for (const v of traffic) {
@@ -4976,9 +5087,35 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     return gap;
   }
   const navigation = createStreetNavigation(scale, entranceZ, obstacles, vehicleGap);
+  function spawn(location) {
+    const [x, z] = location === 'stall' ? [5.25, 8.7] : [3.7, -4.7];
+    // Traffic may be parked on the requested spot. Use the closest clear approach.
+    for (let r = 0; r < 6; r += 0.25) {
+      for (let i = 0; i < 16; i++) {
+        const a = (i * PI) / 8,
+          px = x + r * Math.cos(a),
+          pz = z + r * Math.sin(a);
+        if (navigation.clear(px, pz) && vehicleGap(px, pz) > 0.1) return { x: px, z: pz };
+      }
+    }
+    return { x: 0, z: entranceZ };
+  }
   function elevation(position) {
     const { x, z } = navigation.local(position);
     return scale * humpHeight(x, z);
+  }
+  function advanceTraffic(dt, actor, guards = []) {
+    pedestrians.length = 0;
+    for (const guard of guards) {
+      if (guard.model?.visible) pedestrians.push({ ...navigation.local(guard.model.position), vx: 0, vz: 0 });
+    }
+    if (actor) {
+      pedestrians.push(player);
+      player.x = actor.x / scale;
+      player.z = entranceZ - actor.z / scale;
+    }
+    const steps = Math.max(1, Math.ceil(dt / 0.025));
+    for (let i = 0; i < steps; i++) update(dt / steps);
   }
   function frame(scene, camera, actor, reduced = false, guards = []) {
     const now = performance.now();
@@ -4992,15 +5129,6 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     cam.z = entranceZ - m[14] / scale;
     cam.yaw = Math.atan2(-m[8], m[10]);
     cam.pitch = Math.asin(C(-m[9], -1, 1));
-    pedestrians.length = 0;
-    for (const guard of guards) {
-      if (guard.model?.visible) pedestrians.push({ ...navigation.local(guard.model.position), vx: 0, vz: 0 });
-    }
-    if (actor) {
-      pedestrians.push(player);
-      player.x = actor.x / scale;
-      player.z = entranceZ - actor.z / scale;
-    }
     const autoClear = renderer.autoClear;
     renderer.resetState();
     try {
@@ -5011,8 +5139,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       if (!reduced) {
         windTime += dt;
         habitationTime += dt;
-        const steps = Math.max(1, Math.ceil(dt / 0.025));
-        for (let i = 0; i < steps; i++) update(dt / steps);
+        if (!motion) advanceTraffic(dt, actor, guards);
         updateCargoCloth(dt);
       }
       render();
@@ -5034,5 +5161,18 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     for (const t of textures) gl.deleteTexture(t);
     gl.deleteProgram(program);
   }
-  return { frame, dispose, elevation, ...navigation };
+  return {
+    frame,
+    dispose,
+    elevation,
+    ...navigation,
+    createPlayer,
+    advanceTraffic,
+    spawn,
+    scale,
+    entranceZ,
+    get vehicles() {
+      return traffic;
+    },
+  };
 }

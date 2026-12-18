@@ -6,7 +6,9 @@ export function moveEscort(guard, leader, guards, delta) {
   const dx = guard.targetPosition.x - p.x;
   const dz = guard.targetPosition.z - p.z;
   const distance = Math.hypot(dx, dz);
-  const gain = distance < 0.025 ? 0 : Math.min(4, 10 / distance);
+  // Catch up after a sprint without accelerating short approaches.
+  const maxSpeed = Math.max(10, Math.min(40, distance * 2));
+  const gain = distance < 0.025 ? 0 : Math.min(4, maxSpeed / distance);
   const ease = 1 - Math.exp(-16 * dt);
   const velocity = guard.escortVelocity ??= { x: 0, z: 0 };
   let vx = velocity.x + (dx * gain - velocity.x) * ease;
@@ -35,7 +37,7 @@ export function moveEscort(guard, leader, guards, delta) {
     if (other !== guard && other.model?.visible) avoid(other.model.position, guard.radius + other.radius + 3);
   }
   avoid(leader.position, 12 + guard.radius);
-  const scale = dt * Math.min(1, 10 / Math.max(1, Math.hypot(vx, vz)));
+  const scale = dt * Math.min(1, maxSpeed / Math.max(1, Math.hypot(vx, vz)));
   const x = p.x + vx * scale;
   const z = p.z + vz * scale;
   velocity.x = (x - p.x) / dt;

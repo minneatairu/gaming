@@ -1,0 +1,418 @@
+// Player simulation in the uploaded street's metre coordinates (+Z north).
+// The game owns the character, animation mixer, inputs and frame loop.
+const PI = Math.PI;
+const C = (v, low, high) => Math.max(low, Math.min(high, v));
+const angle = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+
+export function createStreetPlayer({
+  player,
+  vehicles,
+  cargoIndex,
+  humpHeight,
+  humpVehicleHeight,
+  pedClearance,
+  pedRadius,
+  clear,
+  roofBoxes,
+  cameraObstacles,
+}) {
+  const presets = { third: { elevation: 0.28, distance: 7.8 }, shoulder: { elevation: 0.1, distance: 3.8 } };
+  let perspective = 'third',
+    orbitYaw = 0,
+    traffic = [],
+    height = 1.8;
+  const cameraRadius = 0.3;
+  let cameraBoom = 1,
+    cameraOrbit = 0,
+    cameraLift = 0;
+  function resetCameraBoom() {
+    cameraBoom = 1;
+    cameraOrbit = 0;
+    cameraLift = 0;
+  }
+  function recenter() {
+    orbitYaw = player.a;
+    resetCameraBoom();
+  }
+  function setPerspective(mode) {
+    if (mode === perspective) return;
+    perspective = mode;
+    recenter();
+  }
+  function drag(dx, dy) {
+    const preset = presets[perspective];
+    if (perspective === 'third') orbitYaw = angle(orbitYaw - dx * 0.006);
+    else player.a = angle(player.a - dx * 0.006);
+    preset.elevation = C(
+      preset.elevation + dy * 0.005,
+      ...(perspective === 'shoulder' ? [-0.28, 0.65] : [-0.12, 0.95]),
+    );
+  }
+  function zoom(delta) {
+    const preset = presets[perspective];
+    preset.distance = C(preset.distance * Math.exp(delta * 0.001), 2.8, perspective === 'shoulder' ? 6 : 11.5);
+  }
+  function reset(x, z, a = 0, yaw = a) {
+    Object.assign(player, {
+      x,
+      z,
+      a,
+      y: 0,
+      vy: 0,
+      vx: 0,
+      vz: 0,
+      ride: null,
+      walking: false,
+      running: false,
+      reverse: false,
+    });
+    orbitYaw = yaw;
+    resetCameraBoom();
+  }
+  function localRide(v) {
+    const c = Math.cos(v.a),
+      s = Math.sin(v.a);
+    return [v.x + player.rideX * c + player.rideZ * s, vehicleTop(v), v.z - player.rideX * s + player.rideZ * c];
+  }
+  function footHeight() {
+    return player.y + humpHeight(player.x, player.z);
+  }
+  function vehicleTop(v) {
+    return (cargoIndex(v) >= 0 ? 3.12 : v.type === 'bus' ? 2.2 : 1.98) + humpVehicleHeight(v);
+  }
+  function roofLocal(v, x, z) {
+    let dx = x - v.x,
+      dz = z - v.z,
+      c = Math.cos(v.a),
+      s = Math.sin(v.a);
+    return [dx * c - dz * s, dx * s + dz * c];
+  }
+  function onBusRoof(v, x, z) {
+    let [u, w] = roofLocal(v, x, z);
+    return v.type === 'bus' && cargoIndex(v) < 0 && Math.abs(u) <= 0.76 && w >= -1.25 && w <= 1.72;
+  }
+  function setFootHeight(h) {
+    player.y = Math.max(0, h - humpHeight(player.x, player.z));
+  }
+  function boardBus(v) {
+    let p = player;
+    [p.rideX, p.rideZ] = roofLocal(v, p.x, p.z);
+    p.ride = v;
+    p.rideYaw = v.a;
+    p.vy = 0;
+    setFootHeight(vehicleTop(v));
+  }
+  function carryRider() {
+    let p = player,
+      v = p.ride;
+    if (!v) return;
+    if (v.remove || !traffic.includes(v)) {
+      p.ride = null;
+      p.vy = 0;
+      return;
+    }
+    let q = localRide(v);
+    p.x = q[0];
+    p.z = q[2];
+    setFootHeight(q[1]);
+    p.a = angle(p.a + angle(v.a - p.rideYaw));
+    p.rideYaw = v.a;
+    p.vy = 0;
+  }
+  function elevatedAbove(v) {
+    return player.ride === v || footHeight() >= vehicleTop(v) - 0.015;
+  }
+  // Do not descend into a vehicle's side panel after missing a roof. Find the nearest clear side.
+  function clearVehicleSides(v, foot) {
+    let p = player,
+      [u, w] = roofLocal(v, p.x, p.z),
+      r = pedRadius() + 0.12,
+      c = Math.cos(v.a),
+      s = Math.sin(v.a),
+      hw = v.width / 2 + r,
+      hl = v.length / 2 + r;
+    let options = [
+      [hw, C(w, -hl, hl)],
+      [-hw, C(w, -hl, hl)],
+      [C(u, -hw, hw), hl],
+      [C(u, -hw, hw), -hl],
+    ].sort((a, b) => Math.hypot(a[0] - u, a[1] - w) - Math.hypot(b[0] - u, b[1] - w));
+    for (let [a, b] of options) {
+      let x = v.x + a * c + b * s,
+        z = v.z - a * s + b * c;
+      if (
+        !blocked(x, z, foot) &&
+        traffic.every(
+          (o) => o === v || o.remove || foot >= vehicleTop(o) - 0.02 || pedClearance(o, o.x, o.z, o.a, x, z) >= 0.04,
+        )
+      ) {
+        p.x = x;
+        p.z = z;
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function blocked(x, z, foot) {
+    if (!clear(x, z)) return true;
+    for (const v of traffic) {
+      if (v.remove || foot >= vehicleTop(v) - 0.025) continue;
+      const gap = pedClearance(v, v.x, v.z, v.a, x, z);
+      if (gap < 0.08 && gap <= pedClearance(v, v.x, v.z, v.a, player.x, player.z) + 1e-6) return true;
+    }
+    return roofBoxes.some(
+      (b) =>
+        b[1] < foot + height && b[4] > foot && x > b[0] - 0.38 && x < b[3] + 0.38 && z > b[2] - 0.38 && z < b[5] + 0.38,
+    );
+  }
+  function step(dt, held, jumpRequested, actorHeight) {
+    traffic = vehicles();
+    height = actorHeight;
+    carryRider();
+    const keys = Object.fromEntries([...held].map((k) => [k, true]));
+    let x = Number(!!keys.right) - Number(!!keys.left),
+      z = Number(!!keys.forward) - Number(!!keys.backward);
+    const len = Math.hypot(x, z) || 1;
+    x /= len;
+    z /= len;
+    let p = player,
+      dx = 0,
+      dz = 0,
+      running = !!keys.shift,
+      reverse = false;
+    if (perspective === 'third') {
+      let orbitInput = (keys.e ? 1 : 0) - (keys.q ? 1 : 0);
+      orbitYaw = angle(orbitYaw + orbitInput * 1.65 * dt);
+      // Use the visible camera direction, including any temporary collision-avoidance angle.
+      let heading = angle(orbitYaw + cameraOrbit);
+      dx = x * Math.cos(heading) + z * Math.sin(heading);
+      dz = -x * Math.sin(heading) + z * Math.cos(heading);
+      if (dx || dz) {
+        let target = Math.atan2(dx, dz),
+          delta = angle(target - p.a);
+        p.a = angle(p.a + C(delta, -12 * dt, 12 * dt));
+      }
+    } else {
+      let steer = (keys.right || keys.e ? 1 : 0) - (keys.left || keys.q ? 1 : 0),
+        throttle = (keys.forward ? 1 : 0) - (keys.backward ? 1 : 0);
+      p.a = angle(p.a + steer * 2.15 * dt);
+      dx = Math.sin(p.a) * throttle;
+      dz = Math.cos(p.a) * throttle;
+      reverse = throttle < 0;
+    }
+    let v = (running ? 4.8 : 2.2) * (reverse ? 0.65 : 1);
+    // Integrate vertical motion independently of the speed hump; land only while descending.
+    let prevFoot = footHeight(),
+      grounded = !!p.ride || (p.y <= 0.001 && p.vy <= 0),
+      jumped = false;
+    if (jumpRequested && grounded) {
+      let nearBus = traffic.some(
+        (o) => o.type === 'bus' && !o.remove && pedClearance(o, o.x, o.z, o.a, p.x, p.z) < 3.2,
+      );
+      p.vy = p.ride ? 5.4 : nearBus ? 8.7 : 4.8;
+      p.ride = null;
+      jumped = true;
+      grounded = false;
+    }
+    let nextFoot = prevFoot;
+    if (!grounded) {
+      nextFoot = prevFoot + p.vy * dt - 5.75 * dt * dt;
+      p.vy -= 11.5 * dt;
+    }
+    let ox = p.x,
+      oz = p.z;
+    if (dx || dz) {
+      let nx = p.x + dx * v * dt,
+        nz = p.z + dz * v * dt,
+        collisionFoot = Math.max(prevFoot, nextFoot);
+      if (!blocked(nx, p.z, collisionFoot)) p.x = nx;
+      if (!blocked(p.x, nz, collisionFoot)) p.z = nz;
+    }
+    // Exclude vehicle transport and collision corrections from walking distance.
+    const distance = Math.hypot(p.x - ox, p.z - oz);
+    p.vx = (p.x - ox) / dt;
+    p.vz = (p.z - oz) / dt;
+    if (p.ride) {
+      if (onBusRoof(p.ride, p.x, p.z)) {
+        boardBus(p.ride);
+      } else {
+        p.ride = null;
+        grounded = false;
+        p.vy = -11.5 * dt;
+        nextFoot = prevFoot - 5.75 * dt * dt;
+      }
+    }
+    if (!p.ride) {
+      if (grounded && !jumped) {
+        p.y = 0;
+        p.vy = 0;
+      } else {
+        let landed = null;
+        if (p.vy <= 0) {
+          for (const o of traffic) {
+            if (o.remove || !onBusRoof(o, p.x, p.z)) continue;
+            let top = vehicleTop(o);
+            if (prevFoot >= top - 0.06 && nextFoot <= top && (!landed || top > vehicleTop(landed))) landed = o;
+          }
+        }
+        if (landed) {
+          boardBus(landed);
+        } else {
+          // Prevent a missed landing from dropping the character through a side or bonnet.
+          if (p.vy <= 0)
+            for (const o of traffic) {
+              if (o.remove) continue;
+              let top = vehicleTop(o);
+              if (prevFoot >= top - 0.06 && nextFoot < top && pedClearance(o, o.x, o.z, o.a, p.x, p.z) < 0.02) {
+                if (!clearVehicleSides(o, nextFoot)) {
+                  nextFoot = top + 0.005;
+                  p.vy = 0;
+                }
+              }
+            }
+          let ground = humpHeight(p.x, p.z);
+          if (nextFoot <= ground) {
+            p.y = 0;
+            p.vy = 0;
+          } else setFootHeight(nextFoot);
+        }
+      }
+    }
+
+    p.walking = distance > 0.0001;
+    p.running = running && p.walking;
+    p.reverse = reverse;
+    return { distance, landed: !grounded && (!!p.ride || p.y === 0) };
+  }
+  function cameraCast(start, end, boxes = cameraObstacles, radius = cameraRadius) {
+    let delta = end.map((v, i) => v - start[i]),
+      length = Math.hypot(...delta),
+      limit = 1;
+    if (length < 1e-8) return 0;
+    if (end[1] < radius && delta[1] < 0) limit = Math.min(limit, Math.max(0, (radius - start[1]) / delta[1]));
+    const minZ = Math.min(start[2], end[2]) - radius;
+    const maxZ = Math.max(start[2], end[2]) + radius;
+    for (const b of boxes) {
+      if (b[2] > maxZ || b[5] < minZ) continue;
+      let enter = 0,
+        exit = limit,
+        inside = true,
+        escape = false;
+      for (let i = 0; i < 3; i++) {
+        let lo = b[i] - radius,
+          hi = b[i + 3] + radius,
+          o = start[i],
+          d = delta[i];
+        if (o < lo || o > hi) inside = false;
+        // If the focus lies in the padding, allow a ray moving away from that face.
+        if ((o <= b[i] && d < 0) || (o >= b[i + 3] && d > 0)) escape = true;
+        if (Math.abs(d) < 1e-9) {
+          if (o < lo || o > hi) {
+            enter = 2;
+            break;
+          }
+          continue;
+        }
+        let t0 = (lo - o) / d,
+          t1 = (hi - o) / d;
+        if (t0 > t1) [t0, t1] = [t1, t0];
+        enter = Math.max(enter, t0);
+        exit = Math.min(exit, t1);
+        if (enter > exit) break;
+      }
+      if (enter > exit || exit < 0 || enter > limit) continue;
+      if (inside && escape) {
+        // Only allow this when the endpoint has actually escaped the padded box.
+        if (exit < limit - 1e-6) continue;
+      }
+      if (inside) {
+        limit = 0;
+        break;
+      }
+      limit = Math.max(0, Math.min(limit, enter - 0.025 / length));
+    }
+    return limit;
+  }
+
+  function camera(dt) {
+    const { distance, elevation } = presets[perspective];
+    const p = player,
+      h = height,
+      d = distance;
+    let focus = [p.x, p.y + humpHeight(p.x, p.z) + h * (perspective === 'shoulder' ? 0.76 : 0.59), p.z],
+      side = perspective === 'shoulder' ? 0.92 : 0;
+    const option = (offset, lift = 0) => {
+      let yaw = (perspective === 'third' ? orbitYaw : p.a) + offset,
+        e = C(elevation + lift, -0.28, 1.34),
+        back = Math.cos(e) * d;
+      let end = [
+        focus[0] - Math.sin(yaw) * back + Math.cos(yaw) * side,
+        focus[1] + Math.sin(e) * d,
+        focus[2] - Math.cos(yaw) * back - Math.sin(yaw) * side,
+      ];
+      return {
+        offset,
+        lift,
+        yaw,
+        e,
+        end,
+        f: cameraCast(focus, end),
+        length: Math.hypot(...end.map((v, i) => v - focus[i])),
+      };
+    };
+    let normal = option(0),
+      chosen = normal,
+      minDistance = Math.min(d * 0.75, 2.0);
+    // If backing straight into a wall leaves too little room to see the player, try a raised
+    // or slightly side-on angle. Do not rotate the character or change input controls.
+    if (normal.f * normal.length < minDistance * (cameraOrbit || cameraLift ? 1.25 : 1)) {
+      let opts = [normal, option(cameraOrbit, cameraLift)];
+      for (let lift of [0.4, 0.75]) opts.push(option(0, lift));
+      for (let off of [0.45, -0.45, 0.85, -0.85, 1.3, -1.3, 1.75, -1.75, 2.4, -2.4, PI])
+        for (let lift of [0, 0.4]) opts.push(option(off, lift));
+      const score = (o) =>
+        Math.min(o.f * o.length, minDistance * 1.65) -
+        Math.abs(o.offset) * 0.34 -
+        o.lift * 0.24 +
+        (o.offset === cameraOrbit && o.lift === cameraLift ? 0.12 : 0);
+      chosen = opts.reduce((best, o) => (score(o) > score(best) ? o : best), normal);
+    }
+    const shifted = chosen.offset !== cameraOrbit || chosen.lift !== cameraLift;
+    cameraOrbit = chosen.offset;
+    cameraLift = chosen.lift;
+    // Retract immediately before a collision; ease outward once the path is clear.
+    if (shifted) cameraBoom = chosen.f;
+    else if (chosen.f < cameraBoom) cameraBoom = chosen.f;
+    else cameraBoom += (chosen.f - cameraBoom) * (1 - Math.exp(-5.0 * dt));
+    let pos = focus.map((v, i) => v + (chosen.end[i] - v) * cameraBoom);
+
+    return {
+      x: pos[0],
+      y: Math.max(cameraRadius, pos[1]),
+      z: pos[2],
+      yaw: chosen.yaw,
+      pitch: -chosen.e,
+      distance: d * cameraBoom,
+    };
+  }
+  return {
+    player,
+    reset,
+    step,
+    camera,
+    drag,
+    zoom,
+    recenter,
+    setPerspective,
+    footHeight,
+    elevatedAbove,
+    vehicleTop,
+    get perspective() {
+      return perspective;
+    },
+    get airborne() {
+      return !player.ride && (player.y > 0.001 || player.vy > 0);
+    },
+  };
+}

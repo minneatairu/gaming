@@ -35,11 +35,11 @@ test('home renders Episode One with its stylesheet, static title and Start butto
   const episode = load('app/one/page.tsx', { './EpisodeEntry': entry, './EpisodeExperience': { default: () => null } });
   const home = load('app/page.tsx', { './one/page': episode, './one/episode-one.css': {} });
   assert.equal(home.metadata.title, undefined);
-  assert.equal(load('app/layout.tsx', { './globals.css': {} }).metadata.title, 'BBL: Benin Bronze Lifters');
+  assert.equal(load('app/layout.tsx', { './globals.css': {} }).metadata.title, 'BBL: Igún Street');
   assert.equal(home.default, episode.default);
   const html = renderToStaticMarkup(React.createElement(home.default));
   assert.match(html, /episode-entry-scene/);
-  assert.match(html, /<span>B<\/span><span>B<\/span><span>L<\/span>.*Benin Bronze Lifters.*Play/);
+  assert.match(html, /<span>B<\/span><span>B<\/span><span>L<\/span>.*Igún Street.*Play/);
   assert.doesNotMatch(html, /Opponents of repatriation/);
   assert.doesNotMatch(html, /episode-entry-portrait/);
   assert.doesNotMatch(html, /optimized/i);

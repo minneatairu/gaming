@@ -96,3 +96,11 @@ test('a parked vehicle produces a detour and moving away from contact stays poss
   assert.equal(road.canWalk(world(0, 1), world(0, 1.2)), false);
   assert.ok(road.canWalk(world(0, 1.2), world(0, 1)));
 });
+
+test('vehicle pointers align with the cast and face the direction of travel', () => {
+  for (const [yaw, direction] of [[Math.PI, 0], [0, -Math.PI], [-Math.PI / 2, Math.PI / 2], [Math.PI / 2, -Math.PI / 2]]) {
+    const { left, top, heading } = street.vehicleMarker({ x: 1.9, z: 42, a: yaw });
+    assert.deepEqual({ left, top }, street.mapPosition(world(1.9, 42)));
+    assert.ok(Math.cos(heading - direction) > 0.9999);
+  }
+});

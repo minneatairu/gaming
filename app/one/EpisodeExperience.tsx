@@ -17,6 +17,10 @@ export default function EpisodeExperience() {
         {['Up', 'Left', 'Down', 'Right'].map((direction, i) => (
           <button type="button" key={direction} data-move={`Arrow${direction}`} aria-label={direction}>{'↑←↓→'[i]}</button>
         ))}
+        <button type="button" data-move="ShiftLeft">Run</button>
+        <button type="button" data-player-action="jump">Jump</button>
+        <button type="button" data-player-action="view" aria-label="Over the shoulder" aria-pressed="false">View</button>
+        <button type="button" data-player-action="center" aria-label="Recenter camera">Center</button>
       </div>
       <div id="venus-goals" hidden aria-live="polite">
         <p data-listen={hints.listen} data-identify={hints.identify} />
@@ -38,6 +42,7 @@ export default function EpisodeExperience() {
             <span className="episode-map-direction south" aria-hidden="true">S</span>
             <span className="episode-map-direction east" aria-hidden="true">E</span>
             <span className="episode-map-direction west" aria-hidden="true">W</span>
+            <div id="map-vehicle-tracker" className="episode-map-tracker episode-map-tracker--vehicles" aria-hidden="true" />
             <div id="map-walking-tracker" className="episode-map-tracker episode-map-tracker--walking">
               <span id="map-idia-player-marker" className="episode-map-dot idia-player" aria-hidden="true" hidden>
                 <span className="idia-map-heading-trail">

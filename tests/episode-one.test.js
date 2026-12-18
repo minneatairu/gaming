@@ -23,7 +23,7 @@ test('information dialog contains only the four statement paragraphs', () => {
   const hud = fs.readFileSync('app/one/EpisodeHud.tsx', 'utf8');
   const body = hud.split('<SceneInfoModal>')[1].split('</SceneInfoModal>')[0];
   assert.equal(body.match(/<p>/g).length, 4);
-  assert.match(body, /<strong>BBL: Benin Bronze Loot<\/strong>/);
+  assert.match(body, /<strong>BBL: Igún Street<\/strong>/);
   assert.match(body, /the right to decide its fate\.<\/p>/);
   assert.doesNotMatch(body, /<img|<h2|<table/);
 });

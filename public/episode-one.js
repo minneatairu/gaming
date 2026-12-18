@@ -1,4 +1,4 @@
-import { createIgunStreet } from '/episode-one/igun-street.js?v=street';
+import { createIgunStreet } from '/episode-one/igun-street.js?v=player';
 import { createHeelClick } from '/episode-one/heel-click.js';
 import { createCastLighting } from '/episode-one/cast-lighting.js';
 import { createPopulation } from '/episode-one/population.js';
@@ -7,7 +7,7 @@ import { setupSettings } from '/episode-one/settings.js?v=resume';
 import { separateCupids } from '/episode-one/cupid-collisions.js?v=street';
 import { createEscortPlay } from '/episode-one/escort-play.js?v=street';
 import { createFundPickups } from '/episode-one/fund-pickups.js?v=lots';
-import { moveEscort } from '/episode-one/escort.js?v=street';
+import { moveEscort } from '/episode-one/escort.js?v=run';
 import { characterShadow } from '/episode-one/character-shadow.js';
 import { createMetalEnvironment, addCupidLighting, applySceneToneMapping, DESKTOP_GROUND_LEVEL } from '/episode-one/scene-look.js?v=runway';
 import { createIdiaShadowFollow } from '/episode-one/idia-shadow-follow.js?v=20261018';
@@ -15,7 +15,7 @@ import { createCupidFinishes, finishCupidMesh, chooseCupidColor, chooseOrangeCup
 import { createStylePreview } from '/episode-one/style-preview.js?v=profile4';
 import { createVenusStyle } from '/episode-one/venus-style.js?v=profile4';
 import { createPlayerMenu } from '/episode-one/player-menu.js?v=profile4';
-import { createIdiaPlayer } from '/episode-one/idia-player.js?v=street';
+import { createIdiaPlayer } from '/episode-one/idia-player.js?v=street-player';
 
         import * as THREE from 'https://unpkg.com/three@0.158.0/build/three.module.js';
         import { GLTFLoader } from 'https://unpkg.com/three@0.158.0/examples/jsm/loaders/GLTFLoader.js';
@@ -245,7 +245,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=street';
         const auctionPanel = sceneRoot.querySelector('.auction-item');
         const groundSize = 240;
         const planeGeometry = new THREE.PlaneGeometry(groundSize, groundSize);
-        const street = createIgunStreet(renderer, GROUND_LEVEL);
+        const street = createIgunStreet(renderer, GROUND_LEVEL, 6.5, playStreetHorn);
 
         // Receive cast shadows on the street's procedural ground.
         const shadowPlane = new THREE.Mesh(
@@ -484,6 +484,31 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=street';
             const ctx = getAudioContext();
             if (ctx && ctx.state === 'suspended' && !isPaused) {
                 ctx.resume().catch(e => console.warn("Audio resume blocked", e));
+            }
+        }
+
+        function playStreetHorn(vehicle, eye) {
+            if (!globalVolume || audioCtx?.state !== 'running' || !masterGainNode) return;
+            const dx = vehicle.x - eye.x, dz = vehicle.z - eye.z;
+            const distance = Math.hypot(dx, dz, eye.y);
+            if (distance > 90) return;
+            const bus = vehicle.type === 'bus';
+            const pan = audioCtx.createStereoPanner();
+            pan.pan.value = (dx * Math.cos(eye.yaw) - dz * Math.sin(eye.yaw)) / Math.max(1, distance);
+            pan.connect(masterGainNode);
+            const envelope = audioCtx.createGain();
+            envelope.connect(pan);
+            const now = audioCtx.currentTime, end = now + (bus ? 0.42 : 0.22);
+            envelope.gain.setValueAtTime(0.0001, now);
+            envelope.gain.exponentialRampToValueAtTime(0.09 / (1 + (distance / 12) ** 2), now + 0.025);
+            envelope.gain.setTargetAtTime(0, end, 0.018);
+            for (const ratio of [1, bus ? 1.26 : 1.49]) {
+                const tone = trackSceneAudioNode(audioCtx.createOscillator());
+                tone.type = 'triangle';
+                tone.frequency.value = vehicle.pitch * ratio;
+                tone.connect(envelope);
+                tone.start(now);
+                tone.stop(end + 0.1);
             }
         }
 
@@ -1296,8 +1321,8 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=street';
 
         const idiaPlayer = createIdiaPlayer({
             style: venusStyle,
-            canWalk: street.canWalk,
-            elevation: street.elevation,
+            street,
+            onRelocate: () => { idiaCupidTrail.length = 0; },
             THREE, loader, world: rotatingWorld, camera, controls, groundLevel: GROUND_LEVEL, silverEnvMap, createMetalEnvMap, applyRimGlow, applyCastFill,
             reducedMotion: () => settings.reduced,
             visuals: () => settings.visuals,
@@ -1510,6 +1535,8 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=street';
         sceneMap.addEventListener('wheel', event => {
             event.preventDefault();
         }, { passive: false });
+        const vehicleMapTracker = document.getElementById('map-vehicle-tracker');
+        const vehicleMarkers = new Map();
         const cupidMapTracker = document.getElementById('map-cupid-tracker');
         const idiaPlayerMapMarker = document.getElementById('map-idia-player-marker');
         const walkingMapTracker = document.getElementById('map-walking-tracker');
@@ -1525,9 +1552,32 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=street';
             marker.style.top = top.toFixed(1) + '%';
         }
 
+        function updateVehicleMarkers() {
+            const vehicles = street.vehicles;
+            for (const [vehicle, marker] of vehicleMarkers) {
+                if (vehicles.includes(vehicle)) continue;
+                marker.remove();
+                vehicleMarkers.delete(vehicle);
+            }
+            for (const vehicle of vehicles) {
+                let marker = vehicleMarkers.get(vehicle);
+                if (!marker) {
+                    marker = document.createElement('span');
+                    marker.className = 'episode-map-vehicle';
+                    vehicleMapTracker.append(marker);
+                    vehicleMarkers.set(vehicle, marker);
+                }
+                const { left, top, heading } = street.vehicleMarker(vehicle);
+                marker.style.left = left.toFixed(2) + '%';
+                marker.style.top = top.toFixed(2) + '%';
+                marker.style.rotate = heading + 'rad';
+            }
+        }
+
         function updateSceneMapPositions() {
             if (sceneTime < nextMapPositionUpdateAt) return;
             nextMapPositionUpdateAt = sceneTime + 0.08;
+            updateVehicleMarkers();
             guards.forEach(guard => {
                 const isEscort = idiaPlayer.active && guard === idiaEscortCupid;
                 const cupidTracker = isEscort ? walkingMapTracker : cupidMapTracker;
@@ -1890,6 +1940,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=street';
             controls.enableRotate = !idiaPlayer.entranceCameraActive;
             controls.enableZoom = true;
 
+            if (!settings.reduced) street.advanceTraffic(Math.min(delta, 0.1), idiaPlayer.visibleModel?.position, guards);
             const idiaTrailLeader = updateIdiaCupidTrail(delta);
             updateHQPerformance(delta);
             if (!idiaTrailLeader) {
@@ -1977,7 +2028,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=street';
                 idiaMapTips.hidden = false;
             }
             updateIdiaProgress();
-            controls.update();
+            if (controls.enabled) controls.update();
             if (focusFinished) {
                 cameraFocusTransition = null;
             }

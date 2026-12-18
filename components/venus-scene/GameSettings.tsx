@@ -3,10 +3,12 @@ import MissionBriefing from '@/app/one/MissionBriefing';
 const tabs = ['Audio', 'Controls', 'Graphics', 'Accessibility'];
 const controls = [
   ['Movement', 'WASD', '↑ ↓ ← →'],
-  ['Jump (Venus)', 'SPACE'],
-  ['Double jump', 'Unavailable'],
-  ['Sprint', 'Unavailable'],
-  ['Camera rotation', 'Left drag'],
+  ['Run', 'Hold Shift'],
+  ['Jump or board a bus', 'Space'],
+  ['Switch camera', 'V'],
+  ['Recenter camera', 'R'],
+  ['Orbit or steer', 'Drag', 'Q / E'],
+  ['Zoom', 'Scroll'],
   ['Object interaction', 'Click character'],
   ['Pause', 'Pause button'],
 ];
@@ -51,6 +53,19 @@ export default function GameSettings() {
             ? <span key={key}>{key}</span>
             : <kbd key={key}>{key}</kbd>)}</dd>
         </div>)}</dl>
+        <div className="street-controls">
+          <p>In third person, move relative to the camera. Over the shoulder, steer with A/D and walk forward or back with W/S.</p>
+          <div>
+            <button type="button" data-player-action="view" aria-pressed="false">Over the shoulder</button>
+            <button type="button" data-player-action="center">Recenter</button>
+          </div>
+          <p>Jump toward an empty bus roof to ride it. Walk off or jump away to dismount.</p>
+          <p>Move your character when you resume</p>
+          <div>
+            <button type="button" data-player-action="entrance" aria-pressed="false">Outside arch</button>
+            <button type="button" data-player-action="stall" aria-pressed="false">Beside stall</button>
+          </div>
+        </div>
         {slider('sensitivity', 'Camera sensitivity', 10, 200)}
       </section>
       <section role="tabpanel" id="panel-Graphics" aria-labelledby="tab-Graphics" hidden>

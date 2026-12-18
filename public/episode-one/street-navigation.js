@@ -30,8 +30,15 @@ export function createStreetNavigation(scale, entranceZ, obstacles, vehicleGap) 
     return gap > vehicleGap(old.x, old.z);
   }
   function mapPosition(position) {
-    const { x, z } = local(position);
+    return streetMapPosition(local(position));
+  }
+  function streetMapPosition({ x, z }) {
     return { left: 5 + (90 * (x - west)) / (east - west), top: 5 + (90 * (north - z)) / (north - south) };
+  }
+
+  function vehicleMarker(vehicle) {
+    // Vehicle noses point along local -Z at zero yaw, south on the map.
+    return { ...streetMapPosition(vehicle), heading: vehicle.a - Math.PI };
   }
 
   // One-metre cell centres. Only keep cells reachable from the entrance.
@@ -155,5 +162,5 @@ export function createStreetNavigation(scale, entranceZ, obstacles, vehicleGap) 
     while (previous[best] !== start) best = previous[best];
     return point(best);
   }
-  return { canWalk, floor, patrol, waypoint, mapPosition, local };
+  return { clear, canWalk, floor, patrol, waypoint, mapPosition, vehicleMarker, local };
 }

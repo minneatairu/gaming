@@ -14,37 +14,90 @@ const ENTRANCE_PULLBACK_SECONDS = 1.8;
 const ENTRANCE_END_RADIUS = 44;
 
 const MAX_CAMERA_TARGET_HEIGHT = PLAYER_HEIGHT * 1.65;
-const WALK_SPEED = 6.5;
-const JUMP_DURATION = 0.65;
+const WALK_SPEED = 2.2; // metres per second
 const SHOE_CLEARANCE = 0.06;
 
 const movementKeys = new Map([
+  ['KeyQ', 'q'], ['KeyE', 'e'], ['ShiftLeft', 'shift'], ['ShiftRight', 'shift'],
   ['KeyW', 'forward'], ['ArrowUp', 'forward'],
   ['KeyS', 'backward'], ['ArrowDown', 'backward'],
   ['KeyA', 'left'], ['ArrowLeft', 'left'],
   ['KeyD', 'right'], ['ArrowRight', 'right'],
 ]);
 
-export function createIdiaPlayer({ THREE, loader, world, camera, controls, groundLevel, silverEnvMap, createMetalEnvMap, applyRimGlow, applyCastFill, reducedMotion = () => false, allowed, canMove, canWalk, elevation, status, onTravel, onHeelStrike, style, visuals = () => true }) {
+export function createIdiaPlayer({ THREE, loader, world, camera, controls, groundLevel, silverEnvMap, createMetalEnvMap, applyRimGlow, applyCastFill, reducedMotion = () => false, allowed, canMove, street, onRelocate, status, onTravel, onHeelStrike, style, visuals = () => true }) {
   const root = new THREE.Group();
   root.visible = false;
   world.add(root);
 
 
   const keys = new Set();
-  const forward = new THREE.Vector3();
-  const right = new THREE.Vector3();
+  const motion = street.createPlayer();
+  const canvas = controls.domElement;
   const directions = document.getElementById('idia-directions');
+  const initialFov = camera.fov;
+  let jumpRequested = false;
+  let drag = null;
+  let placement = null;
+
+  function clearInput() {
+    keys.clear();
+    jumpRequested = false;
+    drag = null;
+  }
+  function playing() {
+    return root.visible && !entranceCamera && canMove();
+  }
+  function selectPlacement(place) {
+    placement = place;
+    for (const button of document.querySelectorAll('[data-player-action="stall"], [data-player-action="entrance"]')) {
+      button.setAttribute('aria-pressed', String(placement === button.dataset.playerAction));
+    }
+  }
+  function toggleView() {
+    motion.setPerspective(motion.perspective === 'third' ? 'shoulder' : 'third');
+    for (const button of document.querySelectorAll('[data-player-action="view"]')) {
+      button.setAttribute('aria-pressed', String(motion.perspective === 'shoulder'));
+    }
+  }
   for (const button of directions.querySelectorAll('[data-move]')) {
     button.addEventListener('pointerdown', event => {
+      if (!playing()) return;
       event.preventDefault();
       button.setPointerCapture(event.pointerId);
       keys.add(button.dataset.move);
     });
-    button.addEventListener('lostpointercapture', () => keys.delete(button.dataset.move));
+    const release = () => keys.delete(button.dataset.move);
+    for (const name of ['pointerup', 'pointercancel', 'lostpointercapture']) button.addEventListener(name, release);
   }
-  const movement = new THREE.Vector3();
-  const nextPosition = new THREE.Vector3();
+  for (const button of document.querySelectorAll('[data-player-action]')) {
+    button.addEventListener('click', () => {
+      if (!root.visible || entranceCamera) return;
+      switch (button.dataset.playerAction) {
+        case 'view': toggleView(); break;
+        case 'center': motion.recenter(); break;
+        case 'jump': if (playing()) jumpRequested = true; break;
+        default: selectPlacement(placement === button.dataset.playerAction ? null : button.dataset.playerAction);
+      }
+    });
+  }
+  canvas.addEventListener('pointerdown', event => {
+    if (!playing() || !event.isPrimary || event.button !== 0) return;
+    canvas.setPointerCapture(event.pointerId);
+    drag = { id: event.pointerId, x: event.clientX, y: event.clientY };
+  });
+  canvas.addEventListener('pointermove', event => {
+    if (!playing() || drag?.id !== event.pointerId) return;
+    motion.drag((event.clientX - drag.x) * controls.rotateSpeed, (event.clientY - drag.y) * controls.rotateSpeed);
+    drag.x = event.clientX;
+    drag.y = event.clientY;
+  });
+  canvas.addEventListener('lostpointercapture', event => { if (drag?.id === event.pointerId) drag = null; });
+  canvas.addEventListener('wheel', event => {
+    if (!playing() || event.ctrlKey) return;
+    event.preventDefault();
+    motion.zoom(event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? canvas.clientHeight : 1));
+  }, { passive: false });
   const followTarget = new THREE.Vector3();
   const cameraShift = new THREE.Vector3();
   const shoeBounds = new THREE.Box3();
@@ -57,19 +110,13 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
   let entranceCamera = null;
   let hasWalked = false;
 
-  let jumpTime = null;
+
   let untilHeelStrike = 0;
 
   function strikeHeel() {
     onHeelStrike?.();
     const stride = character.walk?.getClip().duration || 0.84;
-    untilHeelStrike += WALK_SPEED * THREE.MathUtils.clamp(stride / 2, 0.3, 0.55);
-  }
-
-  function resetJump() {
-    if (jumpTime === null) return;
-    character.visual.position.y = character.baseVisualY + SHOE_CLEARANCE;
-    jumpTime = null;
+    untilHeelStrike += street.scale * WALK_SPEED * THREE.MathUtils.clamp(stride / 2, 0.3, 0.55);
   }
 
   let glints;
@@ -95,10 +142,14 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
   function stop() {
     clearGlints();
     untilHeelStrike = 0;
-    resetJump();
+    clearInput();
     requestId++;
     requested = false;
-    keys.clear();
+    selectPlacement(null);
+    controls.enabled = true;
+    camera.fov = initialFov;
+    camera.updateProjectionMatrix();
+    motion.reset(0, street.entranceZ);
     directions.hidden = true;
     root.visible = false;
     hasWalked = false;
@@ -128,7 +179,7 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
       players.set(key, next);
     }
     untilHeelStrike = 0;
-    resetJump();
+    clearInput();
     character.mixer.stopAllAction();
     clearGlints();
     root.remove(character.visual);
@@ -136,7 +187,6 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
     root.add(character.visual);
     style?.equip(character);
     character.idle?.play();
-    keys.clear();
   }
 
   async function start(variant) {
@@ -174,6 +224,7 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
       cameraShift.y = 0;
       if (cameraShift.lengthSq() < 0.001) cameraShift.set(0, 0, 1);
       root.rotation.y = Math.atan2(cameraShift.x, cameraShift.z);
+      motion.reset(0, street.entranceZ, Math.PI - root.rotation.y, -root.rotation.y);
       cameraShift.setLength(MIN_CAMERA_DISTANCE);
       cameraShift.y = character.height * 0.3;
       root.getWorldPosition(controls.target);
@@ -209,6 +260,7 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
   function enableWalkingControls() {
     status.textContent = '';
     directions.hidden = false;
+    controls.enabled = false;
   }
 
 
@@ -254,11 +306,18 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
       if (movementKeys.has(event.code)) event.preventDefault();
       return;
     }
+    if (event.code === 'KeyV' || event.code === 'KeyR') {
+      event.preventDefault();
+      if (!event.repeat) {
+        if (event.code === 'KeyV') toggleView();
+        else motion.recenter();
+      }
+      return;
+    }
     if (event.code === 'Space') {
       if (event.defaultPrevented || event.target?.closest?.('button, summary, a[href], [role="button"]')) return;
-      if (!['B', 'Q'].includes(character.variant)) return;
       event.preventDefault();
-      if (!event.repeat && jumpTime === null) jumpTime = 0;
+      if (!event.repeat) jumpRequested = true;
       return;
     }
     if (!movementKeys.has(event.code)) return;
@@ -266,12 +325,12 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
     keys.add(event.code);
   });
   window.addEventListener('keyup', event => keys.delete(event.code));
-  window.addEventListener('blur', () => keys.clear());
+  window.addEventListener('blur', clearInput);
 
   function update(delta) {
     const available = allowed();
     if (!available && (requested || status.textContent)) stop();
-    if (!canMove()) keys.clear();
+    if (!canMove()) clearInput();
     if (!root.visible || !canMove() || delta <= 0) return;
     if (entranceCamera) {
       const step = Math.min(delta, 0.05);
@@ -286,44 +345,43 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
 
     const held = new Set();
     for (const key of keys) held.add(movementKeys.get(key));
-    camera.getWorldDirection(forward);
-    forward.y = 0;
-    if (forward.lengthSq() < 0.0001) forward.set(0, 0, -1);
-    forward.normalize();
-    right.set(-forward.z, 0, forward.x);
-    movement.copy(forward).multiplyScalar(Number(held.has('forward')) - Number(held.has('backward')));
-    movement.addScaledVector(right, Number(held.has('right')) - Number(held.has('left')));
-    const step = Math.min(delta, 0.05);
-    movement.normalize();
-    nextPosition.copy(root.position).addScaledVector(movement, step * WALK_SPEED);
-    if (canWalk && !canWalk(nextPosition, root.position)) {
-      const x = nextPosition.x;
-      nextPosition.x = root.position.x;
-      if (!canWalk(nextPosition, root.position)) {
-        nextPosition.set(x, root.position.y, root.position.z);
-        if (!canWalk(nextPosition, root.position)) nextPosition.copy(root.position);
-      }
+    const step = Math.min(delta, 0.1);
+    if (placement) {
+      const spawn = street.spawn(placement);
+      motion.reset(spawn.x, spawn.z);
+      status.textContent = "";
+      onRelocate();
+      selectPlacement(null);
+      clearInput();
+      held.clear();
     }
-    if (elevation) nextPosition.y = groundLevel + elevation(nextPosition);
-    movement.subVectors(nextPosition, root.position);
-    const distanceTraveled = movement.length();
-    if (distanceTraveled > 0 && jumpTime === null && ['B', 'Q'].includes(character.variant)) {
-      untilHeelStrike -= distanceTraveled;
-      if (untilHeelStrike <= 0) {
-        strikeHeel();
-      }
-    } else {
-      untilHeelStrike = 0;
+    const { player } = motion;
+    const wasRiding = !!player.ride;
+    let distance = 0, landed = false;
+    const count = Math.ceil(step / 0.025);
+    for (let i = 0; i < count; i++) {
+      const result = motion.step(step / count, held, jumpRequested, character.height / street.scale);
+      jumpRequested = false;
+      distance += result.distance;
+      landed ||= result.landed;
     }
-    if (distanceTraveled > 0) {
-      onTravel?.(distanceTraveled);
+    root.position.set(player.x * street.scale, groundLevel + motion.footHeight() * street.scale,
+      (street.entranceZ - player.z) * street.scale);
+    root.rotation.y = Math.PI - player.a;
+    if (wasRiding !== !!player.ride) status.textContent = player.ride ? 'Riding bus roof' : '';
+    if (['B', 'Q'].includes(character.variant)) {
+      if (landed) { untilHeelStrike = 0; strikeHeel(); }
+      else if (distance > 0 && !motion.airborne) {
+        untilHeelStrike -= street.scale * WALK_SPEED * step * (player.running ? 1.8 : 1);
+        if (untilHeelStrike <= 0) strikeHeel();
+      } else untilHeelStrike = 0;
+    }
+    if (distance > 0) {
+      // Bus travel never counts toward walking unlocks.
+      if (!motion.airborne) onTravel?.(distance * street.scale);
       hasWalked = true;
-      const targetYaw = Math.atan2(movement.x, movement.z);
-      const turn = targetYaw - root.rotation.y;
-      root.rotation.y += Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-12 * step));
-      root.position.copy(nextPosition);
       character.idle?.stop();
-      character.walk?.setEffectiveTimeScale(distanceTraveled / (step * WALK_SPEED)).play();
+      character.walk?.setEffectiveTimeScale((player.running ? 1.8 : 1) * (player.reverse ? -1 : 1)).play();
     } else {
       character.walk?.stop();
       character.idle?.play();
@@ -343,30 +401,22 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
         lift = Math.max(SHOE_CLEARANCE, floorY + SHOE_CLEARANCE - soleAtBaseHeight);
       }
     }
-    // Keep the movement root and camera grounded throughout the jump.
-    if (jumpTime !== null) {
-      jumpTime += step;
-      const t = Math.min(1, jumpTime / JUMP_DURATION);
-      lift += character.height * 0.45 * 4 * t * (1 - t);
-      if (t === 1) {
-        jumpTime = null;
-        strikeHeel();
-      }
-    }
     visual.position.y = baseVisualY + lift;
     updateGlints(step);
 
-    // Follow each step without undoing the viewer’s pan offset.
-    cameraShift.copy(movement).applyQuaternion(world.quaternion);
-    controls.target.add(cameraShift);
-    camera.position.add(cameraShift);
-    cameraShift.copy(camera.position).sub(controls.target);
-    const distance = cameraShift.length();
-    if (distance > 0 && distance < MIN_CAMERA_DISTANCE) {
-      // Move the camera back on its sightline without tilting it toward the floor.
-      camera.position.addScaledVector(cameraShift, MIN_CAMERA_DISTANCE / distance - 1);
+    const view = motion.camera(step);
+    const fov = THREE.MathUtils.radToDeg(2 * Math.atan(284 / (motion.perspective === 'third' ? 570 : 650)));
+    if (camera.fov !== fov) {
+      camera.fov = fov;
+      camera.updateProjectionMatrix();
     }
-
+    camera.position.set(view.x * street.scale, groundLevel + view.y * street.scale,
+      (street.entranceZ - view.z) * street.scale);
+    const reach = Math.max(0.1, view.distance) * street.scale;
+    controls.target.set(Math.sin(view.yaw) * Math.cos(view.pitch), Math.sin(view.pitch),
+      -Math.cos(view.yaw) * Math.cos(view.pitch)).multiplyScalar(reach).add(camera.position);
+    camera.lookAt(controls.target);
+    camera.updateMatrixWorld();
   }
 
   return {
@@ -378,7 +428,7 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
     get hasWalked() { return hasWalked; },
     get entranceCameraActive() { return entranceCamera !== null; },
     get presenting() { return entranceCamera !== null; },
-    get jumping() { return jumpTime !== null; },
+    get jumping() { return motion.airborne || !!motion.player.ride; },
     get footHeight() { return root.position.y + character.visual.position.y - character.baseVisualY; },
     get visibleModel() { return root.visible ? root : null; },
   };

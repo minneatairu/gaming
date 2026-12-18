@@ -22,7 +22,7 @@ export function createFundPickups(THREE, world, groundLevel, sceneRoot, camera, 
       const { sphere, label, lot } = pickup;
       const dx = sphere.position.x - position.x;
       const dz = sphere.position.z - position.z;
-      // The player's movement root stays grounded during jumps.
+      // Use the animated soles when jumping or riding above a pickup.
       const dy = Math.max(0, footHeight - sphere.position.y);
       const distance = Math.hypot(dx, dz);
       if (Math.hypot(Math.max(0, distance - 1.75), dy) > radius) {

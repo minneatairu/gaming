@@ -1,0 +1,123 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const source = require('node:fs').readFileSync('public/episode-one/street-player.js', 'utf8');
+const createStreetPlayer = new Function(source.replace('export function', 'return function'))();
+
+function fixture(traffic = [], options = {}) {
+  const motion = createStreetPlayer({
+    player: {},
+    vehicles: () => traffic,
+    cargoIndex: (v) => (v.cargo ? 0 : -1),
+    humpHeight: () => 0,
+    humpVehicleHeight: () => 0,
+    pedRadius: () => 0.6,
+    pedClearance(v, x, z, a, px, pz) {
+      const c = Math.cos(a),
+        s = Math.sin(a);
+      const u = Math.abs((px - x) * c - (pz - z) * s) - v.width / 2;
+      const w = Math.abs((px - x) * s + (pz - z) * c) - v.length / 2;
+      return Math.hypot(Math.max(0, u), Math.max(0, w)) + Math.min(0, Math.max(u, w)) - 0.6;
+    },
+    clear: () => true,
+    roofBoxes: [],
+    cameraObstacles: [],
+    ...options,
+  });
+  motion.reset(0, 0);
+  return motion;
+}
+function advance(m, frames, keys = [], jump = false) {
+  const held = new Set(keys);
+  let result;
+  for (let i = 0; i < frames; i++) result = m.step(0.025, held, jump && i === 0, 1.7);
+  return result;
+}
+function close(x, expected) {
+  assert.ok(Math.abs(x - expected) < 1e-6, x + ' differs from ' + expected);
+}
+
+test('diagonals are normalized, sprint increases speed, walls allow sliding', () => {
+  const m = fixture();
+  advance(m, 40, ['forward', 'right']);
+  close(Math.hypot(m.player.x, m.player.z), 2.2);
+  const wall = fixture([], { clear: (x) => x <= 0 });
+  advance(wall, 40, ['forward', 'shift', 'right']);
+  close(wall.player.x, 0);
+  close(wall.player.z, 4.8 / Math.sqrt(2));
+});
+
+test('orbit is independent, shoulder steering turns the actor and backing up is slower', () => {
+  const m = fixture();
+  advance(m, 40, ['e']);
+  close(m.camera(0.025).yaw, 1.65);
+  close(m.player.a, 0);
+  m.recenter();
+  close(m.camera(0.025).yaw, 0);
+  m.zoom(-300);
+  const zoom = m.camera(0.025).distance;
+  m.setPerspective('shoulder');
+  close(m.camera(0.025).distance, 3.8);
+  advance(m, 40, ['backward']);
+  close(m.player.z, -2.2 * 0.65);
+  assert.ok(m.player.reverse);
+  advance(m, 40, ['right']);
+  close(m.player.a, 2.15);
+  m.setPerspective('third');
+  close(m.camera(0.025).distance, zoom);
+});
+
+test('camera retracts at a wall and gradually restores zoom', () => {
+  const cameraObstacles = [[-20, 0, -5, 20, 20, -4]];
+  const m = fixture([], { cameraObstacles });
+  const first = m.camera(0.025);
+  assert.ok(first.z > -4 && first.distance < 4);
+  cameraObstacles.pop();
+  const next = m.camera(0.025);
+  assert.ok(next.distance > first.distance && next.distance < 7.8);
+});
+
+test('gravity returns the player to street level and disallows midair jumps', () => {
+  const m = fixture();
+  advance(m, 16, [], true);
+  close(m.footHeight(), 1);
+  advance(m, 16, [], true);
+  assert.ok(m.player.vy < 0);
+  assert.ok(advance(m, 2).landed);
+  close(m.footHeight(), 0);
+});
+
+const bus = { type: 'bus', width: 1.86, length: 4.15, x: 0, z: 0, a: 0 };
+for (const jump of [true, false]) {
+  test('ride a turning bus without earning walking distance and ' + (jump ? 'jump' : 'walk') + ' off', () => {
+    const v = { ...bus };
+    const m = fixture([v]);
+    m.reset(0, -3.4);
+    advance(m, 56, ['forward'], true);
+    assert.equal(m.player.ride, v);
+    close(m.footHeight(), 2.2);
+    const offset = m.player.z;
+    Object.assign(v, { x: 2, z: 5, a: Math.PI / 2 });
+    close(advance(m, 1).distance, 0);
+    close(m.player.a, v.a);
+    close(m.player.x, 2 + offset);
+    close(m.player.z, 5);
+    advance(m, 70, ['forward'], jump);
+    assert.equal(m.player.ride, null);
+    close(m.footHeight(), 0);
+    assert.ok(m.player.z > 6.5);
+  });
+}
+test('missed landings, cargo roofs and kekes leave the actor clear of the vehicle', () => {
+  for (const [vehicle, x] of [
+    [bus, 0.85],
+    [{ ...bus, cargo: true }, 0],
+    [{ ...bus, type: 'keke' }, 0],
+  ]) {
+    const m = fixture([vehicle]);
+    m.reset(x, -3.4);
+    advance(m, 80, ['forward'], true);
+    assert.equal(m.player.ride, null);
+    close(m.footHeight(), 0);
+    assert.ok(Math.abs(m.player.x) >= 1.53 || Math.abs(m.player.z) >= 2.675);
+  }
+});
