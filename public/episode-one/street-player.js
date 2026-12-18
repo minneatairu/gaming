@@ -166,10 +166,11 @@ export function createStreetPlayer({
         b[1] < foot + height && b[4] > foot && x > b[0] - 0.38 && x < b[3] + 0.38 && z > b[2] - 0.38 && z < b[5] + 0.38,
     );
   }
-  function step(dt, held, jumpRequested, actorHeight) {
+  function step(dt, held, jumpRequested, actorHeight, constrainStep) {
     traffic = vehicles();
     height = actorHeight;
     carryRider();
+    const oldAngle = player.a;
     const keys = Object.fromEntries([...held].map((k) => [k, true]));
     let x = Number(!!keys.right) - Number(!!keys.left),
       z = Number(!!keys.forward) - Number(!!keys.backward);
@@ -229,6 +230,7 @@ export function createStreetPlayer({
       if (!blocked(nx, p.z, collisionFoot)) p.x = nx;
       if (!blocked(p.x, nz, collisionFoot)) p.z = nz;
     }
+    constrainStep?.(p, ox, oz, oldAngle, Math.min(prevFoot, nextFoot), blocked);
     // Exclude vehicle transport and collision corrections from walking distance.
     const distance = Math.hypot(p.x - ox, p.z - oz);
     p.vx = (p.x - ox) / dt;

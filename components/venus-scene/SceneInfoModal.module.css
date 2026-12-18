@@ -104,3 +104,24 @@
   border-radius: 100px;
 }
 .dialog #replay-intro:hover { background: #f4e6d00d; }
+
+.guide {
+  max-width: 42rem;
+  margin-inline: auto;
+  font-size: clamp(14px, 1.1vw, 17px);
+  line-height: 1.45;
+}
+.guide ol { padding: 0; margin: 0; list-style: none; }
+.guide li {
+  display: grid;
+  grid-template-columns: 24px 1fr;
+  gap: clamp(12px, 2vw, 22px);
+  padding-block: .85em;
+  border-bottom: var(--rule);
+}
+.guide li:first-child { padding-top: 0; }
+.guide svg { color: #16b783; }
+.guide h2 { font-size: 1.12em; font-weight: 600; }
+.guide li p { color: #f4e6d0bd; margin-top: .15em; }
+.guide > p { margin-top: 1em; }
+.guide strong { font-weight: 600; }

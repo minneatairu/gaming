@@ -1,6 +1,7 @@
+import { createCharacterContacts } from '/episode-one/character-contacts.js';
 import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js';
 import { createStreetAudio } from '/episode-one/street-audio.js';
-import { createIgunStreet } from '/episode-one/igun-street.js?v=yield';
+import { createIgunStreet } from '/episode-one/igun-street.js?v=contacts';
 import { createHeelClick } from '/episode-one/heel-click.js';
 import { createCastLighting } from '/episode-one/cast-lighting.js';
 import { createPopulation } from '/episode-one/population.js';
@@ -17,7 +18,7 @@ import { createCupidFinishes, finishCupidMesh, chooseCupidColor, chooseOrangeCup
 import { createStylePreview } from '/episode-one/style-preview.js?v=medals';
 import { createVenusStyle } from '/episode-one/venus-style.js?v=medals';
 import { createPlayerMenu } from '/episode-one/player-menu.js?v=upgrades4';
-import { createIdiaPlayer } from '/episode-one/idia-player.js?v=pinch';
+import { createIdiaPlayer } from '/episode-one/idia-player.js?v=contacts';
 
         import * as THREE from 'https://unpkg.com/three@0.158.0/build/three.module.js';
         import { GLTFLoader } from 'https://unpkg.com/three@0.158.0/examples/jsm/loaders/GLTFLoader.js';
@@ -1344,7 +1345,9 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=pinch';
             }
         }
 
+        const contacts = createCharacterContacts(street, guards, GROUND_LEVEL);
         const idiaPlayer = createIdiaPlayer({
+            contacts,
             style: venusStyle,
             street,
             onRelocate: () => { idiaCupidTrail.length = 0; },
@@ -1359,6 +1362,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=pinch';
         });
 
         const recordTravel = createPlayerMenu(idiaPlayer, (variant, name) => {
+            contacts.recover(idiaPlayer);
             selectedIdia = variant;
             alternatePlayer = name;
             setIdiaLabel(document.getElementById('idia-player-entrance-name'), idiaName());
@@ -1741,6 +1745,9 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=pinch';
                     }
                 }
                 const modelHeight = box.max.y - box.min.y;
+                guard.bodyHeight = modelHeight;
+                // Keep the crowd's social spacing separate from physical contact.
+                guard.bodyRadius = Math.max(guard.radius, Math.max(box.max.x - box.min.x, box.max.z - box.min.z) / 2);
                 guard.focusTarget = box.getCenter(new THREE.Vector3()).divideScalar(finalScale);
                 guard.cameraBounds = new THREE.Box3(
                     box.min.clone().divideScalar(finalScale),
@@ -1977,6 +1984,11 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=pinch';
                 const allowJams = cupidEntranceComplete && idiaPlayer.hasWalked;
                 street.advanceTraffic(Math.min(delta, 0.1), idiaPlayer.visibleModel?.position, guards, allowJams);
             }
+            // Include escort play and departures in the movement checked below.
+            for (const guard of guards) {
+                const p = guard.model?.position;
+                if (p) guard.previousPosition = { x: p.x, z: p.z };
+            }
             const idiaTrailLeader = updateIdiaCupidTrail(delta);
             updateHQPerformance(delta);
             if (!idiaTrailLeader) {
@@ -1989,7 +2001,6 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=pinch';
             for (const guard of guards) {
                 const position = guard.model?.position;
                 const x = position?.x, z = position?.z;
-                if (position) guard.previousPosition = { x, z };
                 const phase = guard.walkAction?.time;
                 guard.update(Math.min(delta, 0.1), guards, guard === idiaEscortCupid ? idiaTrailLeader : null, viewerIdle);
                 if (guard.model?.visible && guard.walkAction && !guard.handoffMotion &&
@@ -2028,6 +2039,10 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=pinch';
                 }
                 p.y = guard.groundY + street.elevation(p) + (guard.playHeight ?? 0);
             }
+            // Traffic steering and crowd separation can both change the proposed step.
+            for (const guard of guards) {
+                contacts.moveCupid(guard, idiaPlayer, Math.min(delta, 0.1));
+            }
             updateCupidRoster();
             if (episodeStartedAt !== null) updatePopulation(guards);
 
@@ -2052,6 +2067,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=pinch';
 
             const focusFinished = updateCameraFocus(delta);
             idiaPlayer.update(delta);
+            contacts.recover(idiaPlayer);
             updateTrafficReadout();
             if ((cupidEntranceSettling || cupidEntranceComplete) && idiaPlayer.visibleModel && !idiaPlayer.presenting) {
                 updateFundPickups ??= createFundPickups(THREE, rotatingWorld, GROUND_LEVEL, sceneRoot, camera, JSON.parse(auctionPanel.dataset.pickups), lot => {

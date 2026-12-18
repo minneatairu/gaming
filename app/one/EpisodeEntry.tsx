@@ -42,29 +42,6 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
     page.current?.parentElement?.scrollTo(0, 0);
   }, [screen]);
   useEffect(() => {
-    if (screen !== 'title') return;
-    const title = page.current?.querySelector<HTMLElement>('.prologue-type');
-    const subtitle = page.current?.querySelector<HTMLElement>('.prologue-kicker');
-    if (!title || !subtitle) return;
-    // Refit when the viewport changes or the display font finishes loading.
-    const fit = () => {
-      const target = title.getBoundingClientRect().width;
-      const width = subtitle.getBoundingClientRect().width;
-      if (!width || Math.abs(target - width) < 0.5) return;
-      const size = parseFloat(getComputedStyle(subtitle).fontSize);
-      subtitle.style.fontSize = (size * target / width) + 'px';
-    };
-    let frame: number;
-    const observer = new ResizeObserver(() => {
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(fit);
-    });
-    observer.observe(title);
-    observer.observe(subtitle);
-    fit();
-    return () => { observer.disconnect(); cancelAnimationFrame(frame); };
-  }, [screen]);
-  useEffect(() => {
     if (screen !== 'venus' || reduced || !page.current) return;
     const stage = page.current.querySelector<HTMLElement>('.resale-stage')!;
     const motion = window.matchMedia('(prefers-reduced-motion: no-preference)');
@@ -110,7 +87,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
     let disposed = false;
     let timer: number;
     const minimum = new Promise<void>(resolve => { timer = window.setTimeout(resolve, 4200); });
-    const url = '/episode-one.js?v=intro-replay';
+    const url = '/episode-one.js?v=contacts';
     const scene = import(/* webpackIgnore: true */ url).then(module => module.ready);
     Promise.all([minimum, scene]).then(() => {
       if (!disposed) setFading(true);
@@ -231,7 +208,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
       data-mission={screen === 'mission' || undefined}
       className={fading && !started ? 'episode-entry episode-entry-exiting' : 'episode-entry'}
       data-reduced={reduced || undefined}
-      aria-label="BBL"
+      aria-label="Igún Street"
       onAnimationEnd={event => {
         if (event.target !== event.currentTarget) return;
         if (event.animationName === 'prologue-out' && nextScreen) {
@@ -244,8 +221,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
       {(screen === 'title' || step >= 0) && <Runway visible={screen === 'title' || screen === 'venus'} />}
       <div key={screen} className="prologue-page" data-screen={screen} ref={page} tabIndex={-1}>
         {screen === 'title' && <>
-          <h1 className="prologue-type" aria-label="BBL"><span>B</span><span>B</span><span>L</span></h1>
-          <p className="prologue-kicker">Igún Street</p>
+          <h1 className="prologue-kicker">Igún Street</h1>
           <button onClick={() => advance('history')}>Play</button>
         </>}
         {(screen === 'history' || screen === 'future') && <>

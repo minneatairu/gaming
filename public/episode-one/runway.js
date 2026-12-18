@@ -31,7 +31,7 @@ export async function loadRunway() {
     let renderer;
     let observer;
 
-    function show(canvas, reduced, step, land) {
+    function show(canvas, reduced, step) {
         renderer ??= new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
         applySceneToneMapping(THREE, renderer);
         renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -66,14 +66,13 @@ export async function loadRunway() {
         }
         root.rotation.y = reduced ? 0.45 : Math.PI / 2;
         player.walk?.play();
-        player.mixer.update(land ? 0 : 0.15);
+        player.mixer.update(0.15);
         resize();
         observer = new ResizeObserver(resize);
         observer.observe(canvas);
         if (reduced) return;
         const clock = new THREE.Clock();
         const duration = player.walk?.getClip().duration;
-        let letter = 0;
         const foot = () => player.walk.time < duration / 2;
         renderer.setAnimationLoop(() => {
             const dt = Math.min(clock.getDelta(), 0.08);
@@ -81,11 +80,6 @@ export async function loadRunway() {
             player.mixer.update(dt);
             if (duration) {
                 const strike = foot() !== previousFoot;
-                if (land && letter < 3) {
-                    const halfStride = duration / 2;
-                    land(letter, strike ? 1 : (player.walk.time % halfStride) / halfStride);
-                    if (strike) letter++;
-                }
                 if (strike && Math.abs(root.position.x) <= camera.right) step();
             }
             phase = (phase + dt * 6.5 / passLength) % 2;

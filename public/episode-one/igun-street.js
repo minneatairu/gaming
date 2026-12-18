@@ -1,5 +1,5 @@
 import { createCupidTraffic } from './cupid-traffic.js';
-import { createStreetPlayer } from './street-player.js';
+import { createStreetPlayer } from './street-player.js?v=contacts';
 import { createStreetNavigation } from './street-navigation.js?v=player';
 
 // Environment pass adapted from Igun Street Two Salon Posters.

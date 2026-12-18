@@ -1,3 +1,4 @@
+import { playerFootprint } from './character-contacts.js';
 import { createIdiaMetalGlints, jewelryMeshes } from '/episode-one/idia-metal-glints.js?v=jewelry';
 import { finishUnlockedPlayer } from '/episode-one/cast.js?v=walker-leopard';
 import { applyIdiaSilver, applyIdiaFit } from '/episode-one/idia-fits.js?v=q-materials';
@@ -25,7 +26,7 @@ const movementKeys = new Map([
   ['KeyD', 'right'], ['ArrowRight', 'right'],
 ]);
 
-export function createIdiaPlayer({ THREE, loader, world, camera, controls, groundLevel, silverEnvMap, createMetalEnvMap, applyRimGlow, applyCastFill, reducedMotion = () => false, allowed, canMove, street, onRelocate, status, onTravel, onHeelStrike, style, visuals = () => true }) {
+export function createIdiaPlayer({ THREE, loader, world, camera, controls, groundLevel, silverEnvMap, createMetalEnvMap, applyRimGlow, applyCastFill, reducedMotion = () => false, allowed, canMove, street, contacts, onRelocate, status, onTravel, onHeelStrike, style, visuals = () => true }) {
   const root = new THREE.Group();
   root.visible = false;
   world.add(root);
@@ -323,6 +324,10 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
   window.addEventListener('keyup', event => keys.delete(event.code));
   window.addEventListener('blur', clearInput);
 
+  function constrainStep(p, x, z, angle, foot, blocked) {
+    contacts.movePlayer(character, p, x, z, angle, foot, blocked);
+  }
+
   function update(delta) {
     const available = allowed();
     if (!available && (requested || status.textContent)) stop();
@@ -356,7 +361,7 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
     let distance = 0, landed = false;
     const count = Math.ceil(step / 0.025);
     for (let i = 0; i < count; i++) {
-      const result = motion.step(step / count, held, jumpRequested, character.height / street.scale);
+      const result = motion.step(step / count, held, jumpRequested, character.height / street.scale, constrainStep);
       jumpRequested = false;
       distance += result.distance;
       landed ||= result.landed;
@@ -417,6 +422,8 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
 
   return {
     start, stop, update, switchPlayer,
+    get footprint() { return character?.footprint; },
+    get variant() { return character?.variant; },
     get height() { return character?.height ?? PLAYER_HEIGHT; },
     get loadPercent() { return loadPercent; },
     get loading() { return requested && !root.visible; },
@@ -533,6 +540,8 @@ export function createPlayerPreparer({ THREE, silverEnvMap, createMetalEnvMap, a
     return {
       variant,
       height: playerHeight,
+      footprint: playerFootprint(variant, (bounds.max.x - bounds.min.x) * visual.scale.x,
+        (bounds.max.z - bounds.min.z) * visual.scale.z, playerHeight),
       mixer,
       visual,
       shoes, prints, metals,

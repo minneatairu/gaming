@@ -1701,6 +1701,7 @@ button.episode-map-dot:focus-visible {
     background: #080707;
     font: 450 clamp(1rem, min(2vw, 3dvh), 2rem)/1.45 'MuseoModerno', sans-serif;
 }
+.episode-entry, #intro-replay { --ink: #ead2b6; }
 .episode-entry { z-index: 1500; isolation: isolate; }
 .episode-entry:has(> [data-screen=title]) {
     background: url("/leopard-fur.png") center / cover;
@@ -1727,18 +1728,6 @@ button.episode-map-dot:focus-visible {
 }
 @keyframes prologue-fade { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: no-preference) {
-    .episode-entry:not([data-reduced]) [data-screen=title] .prologue-type span {
-        position: relative;
-        opacity: 0;
-        /* Keep the title readable even if the model never loads. */
-        animation: prologue-fade .2s 4s forwards;
-    }
-    .episode-entry:not([data-reduced]) [data-screen=title] .prologue-type:has([data-stepping]) span { animation: none; }
-    .episode-entry:not([data-reduced]) [data-screen=title] .prologue-type span[data-stepping] {
-        animation: none;
-        opacity: var(--landing);
-        top: calc((var(--landing) - 1) * .38em);
-    }
     .episode-entry:not([data-reduced]) [data-screen=title] .prologue-kicker {
         animation: prologue-fade 1.2s ease-out both;
     }
@@ -1764,7 +1753,6 @@ button.episode-map-dot:focus-visible {
 }
 .prologue-kicker { padding-left: .23em; }
 .prologue-page[data-screen=title] { gap: 0; }
-[data-screen=title] .prologue-type { text-box: trim-end cap alphabetic; }
 [data-screen=title] .prologue-kicker { text-box: trim-start cap alphabetic; padding-top: .04em; }
 [data-screen=title] button { margin-top: clamp(20px, 4dvh, 56px); }
 [data-screen=title] .prologue-kicker { font-size: min(5.85vw, 9.6dvh); letter-spacing: .08em; padding-left: .08em; white-space: nowrap; line-height: 1.1; }
@@ -1820,6 +1808,7 @@ button.episode-map-dot:focus-visible {
     font-weight: 800;
     line-height: 1.15;
 }
+.episode-entry [data-screen=question] .prologue-copy { line-height: 0.8; }
 [data-screen=question] .prologue-copy strong {
     font-size: 1.85em;
     font-weight: inherit;
@@ -2175,7 +2164,7 @@ button.episode-map-dot:focus-visible {
     padding: 10px;
     border: 0;
     background: transparent;
-    color: #f4e6d0;
+    color: var(--ink);
     font: 500 .85rem 'MuseoModerno', sans-serif;
     cursor: pointer;
 }

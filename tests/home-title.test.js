@@ -42,7 +42,8 @@ test('home renders Episode One with its stylesheet, static title and Start butto
   assert.equal(home.default, episode.default);
   const html = renderToStaticMarkup(React.createElement(home.default));
   assert.match(html, /episode-entry-scene/);
-  assert.match(html, /<span>B<\/span><span>B<\/span><span>L<\/span>.*Igún Street.*Play/);
+  assert.match(html, /<h1 class="prologue-kicker">Igún Street<\/h1>.*Play/);
+  assert.doesNotMatch(html, /BBL/);
   assert.doesNotMatch(html, /Opponents of repatriation/);
   assert.doesNotMatch(html, /episode-entry-portrait/);
   assert.doesNotMatch(html, /optimized/i);
