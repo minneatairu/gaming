@@ -45,7 +45,6 @@
   flex: 1;
   padding: 16px 0;
   color: #f4e6d0aa;
-  border-bottom: 2px solid #f4e6d030;
   white-space: nowrap;
   font-size: clamp(13px, 1.25vw, 19px);
 }

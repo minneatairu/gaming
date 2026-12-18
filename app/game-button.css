@@ -68,7 +68,8 @@
     font-size: inherit !important;
     padding-inline: .45em !important;
   }
-  [data-game-button]:is([aria-selected=true], [aria-pressed=true]) {
+  [data-game-button][role=tab][aria-selected=true] { --lift: calc(var(--depth) - 1px); }
+  [data-game-button][aria-pressed=true] {
     text-decoration: underline !important;
     text-underline-offset: .13em;
   }

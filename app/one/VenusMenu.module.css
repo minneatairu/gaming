@@ -40,6 +40,7 @@
   align-items: center;
   column-gap: 8px;
   position: sticky;
+  margin-top: clamp(8px, 2dvh, 24px);
   top: 0;
   z-index: 2;
   padding: calc(10px + env(safe-area-inset-top, 0px)) 8px 13px;
@@ -57,21 +58,11 @@
   justify-content: safe center;
   padding-block: 1rem;
 }
-.menu:has(.upgrades:not([hidden])) {
-  width: min(100vw, 1250px);
-  padding-inline: 36px;
-}
 .upgrades:not([hidden]) {
-  justify-content: flex-start;
   text-shadow: none;
   -webkit-text-stroke: 0;
 }
-.row {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 7px clamp(8px, 2.4vw, 36px);
-  align-items: start;
-}
+.row { align-items: start; row-gap: 16px; }
 .upgrade { display: grid; align-content: start; justify-items: center; min-width: 0; container-type: inline-size; }
 .upgrade .medal { width: 100%; }
 .upgrade .opening { background: #000; }
@@ -121,16 +112,16 @@
   .menu [role=tablist] { flex-wrap: wrap; }
 }
 
-.menu:has(.character:not([hidden])) {
+.menu:has(.upgrades:not([hidden])), .menu:has(.character:not([hidden])) {
   width: min(100vw, 1080px);
   padding-inline: clamp(8px, 3vw, 36px);
 }
 .character:not([hidden]) {
-  justify-content: flex-start;
   text-shadow: none;
   -webkit-text-stroke: 0;
 }
-.pair {
+.pair { row-gap: var(--link-gap); }
+.pair, .row {
   --link-gap: clamp(28px, 5dvh, 56px);
   --gap: clamp(16px, 5vw, 68px);
   --blue: #19a0f5;
@@ -138,7 +129,7 @@
   width: min(100%, 780px + var(--gap));
   margin-inline: auto;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--link-gap) var(--gap);
+  column-gap: var(--gap);
 }
 .menu .medal {
   position: relative;

@@ -1,7 +1,6 @@
 import GameButton from '@/components/GameButton';
 import GuardRoster from '@/components/venus-scene/GuardRoster';
 import SceneControls from '@/components/venus-scene/SceneControls';
-import FundingNotes from './FundingNotes';
 import SceneInfoModal from '@/components/venus-scene/SceneInfoModal';
 import { sceneContent } from '@/components/venus-scene/sceneContent';
 import SceneLoading from '@/components/venus-scene/SceneLoading';
@@ -57,7 +56,6 @@ export default function EpisodeHud() {
         <p>Obstructing Venus are her CUPIDs, manifestations of her inner voices. Players must dodge, outrun, and outmaneuver them without destroying them.</p>
         <p>Through satire and gameplay, BBL interrogates the politics of ownership and self-determination following repatriation, asking whether the return of looted cultural property also entails the return of the right to decide its fate.</p>
         <GameButton type="button" id="replay-intro">Replay Intro</GameButton>
-        <FundingNotes />
       </SceneInfoModal>
 
       <SceneControls />

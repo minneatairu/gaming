@@ -1483,7 +1483,6 @@ button.episode-map-dot:focus-visible {
     background: transparent;
     border: none;
     border-radius: 0;
-    border-bottom: 2px solid var(--line);
     color: #f4e6d099;
 }
 #scene-settings [role=tab]:is(:hover, [aria-selected=true]) {
@@ -1772,7 +1771,9 @@ button.episode-map-dot:focus-visible {
     letter-spacing: -.045em;
     padding-right: .035em;
     white-space: nowrap;
-    -webkit-text-stroke: .012em;
+}
+.episode-entry :is(.prologue-type, .mission-amount, .resale-letter > span) {
+    -webkit-text-stroke: 1px #000;
 }
 .prologue-kicker:where(:not(.venus-label)) {
     font-size: clamp(.75rem, 1.15vw, 1.2rem);
@@ -1797,7 +1798,8 @@ button.episode-map-dot:focus-visible {
 }
 [data-screen=title] button { margin-top: clamp(20px, 4dvh, 56px); }
 .prologue-copy { max-width: 38em; }
-.episode-entry :is([data-screen=history], [data-screen=future], [data-screen=terms]) .prologue-copy {
+.episode-entry :is([data-screen=history], [data-screen=future], [data-screen=terms]) .prologue-copy,
+.episode-entry [data-screen=hold] > :is(h1, p) {
     font-size: var(--intro-copy-size);
     line-height: 1.14;
 }
@@ -1859,7 +1861,7 @@ button.episode-map-dot:focus-visible {
         animation-play-state: paused;
     }
 }
-[data-screen=hold] h1 { font-weight: 700; font-size: 1.35em; }
+[data-screen=hold] h1 { font-weight: 700; }
 
 .runway:has(+ [data-screen=title]) { z-index: 1; }
 [data-screen=title] :is(.intro-title span:last-child, button) { z-index: 2; }
@@ -2156,7 +2158,7 @@ button.episode-map-dot:focus-visible {
             > span {
                 transform-origin: left center;
                 transform: scale(var(--letter-scale));
-                -webkit-text-stroke: calc(.022em * var(--g));
+                -webkit-text-stroke: calc(1px * var(--g) / var(--letter-scale)) #000;
                 color: color-mix(in srgb, var(--ink), var(--prologue-accent) calc(100% * var(--g)));
             }
             small {
@@ -2183,9 +2185,6 @@ button.episode-map-dot:focus-visible {
 #fund-decision dl div { display: flex; justify-content: space-between; gap: 1em; text-align: left; }
 #fund-decision dl div:last-child { border-top: 1px solid currentColor; margin-top: .5em; padding-top: .5em; }
 #fund-decision a, #fund-decision dl div:last-child { color: var(--prologue-accent); }
-.funding-notes { margin-top: 1.4em; }
-.funding-notes summary { cursor: pointer; }
-.funding-notes a { text-decoration: underline; }
 
 #intro-replay {
     position: fixed;
