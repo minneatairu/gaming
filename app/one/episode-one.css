@@ -1817,7 +1817,18 @@ button.episode-map-dot:focus-visible {
     letter-spacing: .12em;
     cursor: pointer;
 }
-.episode-entry footer button { display: grid; place-items: center; width: 46px; padding: 0; border: 0; }
+.episode-entry footer { gap: 12px; }
+.episode-entry footer button {
+    display: grid;
+    place-items: center;
+    width: 46px;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+}
+.episode-entry footer button:enabled:hover { background: transparent; color: var(--ink); }
+.episode-entry footer button:focus-visible { outline: 2px solid var(--ink); }
 .episode-entry button:enabled:hover, #fund-decision button:hover, #pause-briefing button {
     background: var(--prologue-accent);
     color: #080707;
@@ -2090,14 +2101,14 @@ button.episode-map-dot:focus-visible {
 .resale-letter { position: relative; }
 .resale-letter > span { display: block; width: max-content; }
 .resale-letter small {
-    font: 700 clamp(.8rem, 1.45vw, 1.5rem)/1.25 var(--app-font);
+    font: 700 min(5.6cqw, 9cqh)/1.1 var(--app-font);
     color: var(--ink);
 }
 .resale-letter small { display: none; }
 .resale-line::after {
     content: 'Brazilian Butt Lift';
     display: block;
-    font-size: .9em;
+    font-size: min(7cqw, 10cqh);
 }
 @keyframes resale-grow { to { --resale-growth: 1; } }
 @keyframes resale-shift { to { transform: translateX(-.17em); } }
@@ -2204,7 +2215,7 @@ button.episode-map-dot:focus-visible {
     cursor: pointer;
 }
 #intro-replay .exit-replay:is(:hover, :focus-visible) { text-decoration: underline; }
-#intro-replay footer { gap: 12px; }
+
 #intro-replay .prologue-page { padding-top: max(52px, 5dvh); }
 #intro-replay .prologue-page:is([data-screen=history], [data-screen=future]) {
     padding-top: max(52px, calc(35dvh - min(17.5vw, 29dvh) - 3rem));

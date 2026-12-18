@@ -105,6 +105,9 @@ test('HOLD keeps gameplay unmounted until reconsidering and funding Venus B', as
   assert.doesNotMatch(renderToStaticMarkup(render()[1]), /role="progressbar"/);
   findButton('Play')();
   assert.ok(renderToStaticMarkup(render()[1]).includes('2/6'));
+  findButton('Previous slide')();
+  assert.ok(findButton('Play'));
+  findButton('Play')();
   for (const text of ['1897', '2666', 'But', 'After all,']) {
     assert.ok(renderToStaticMarkup(render()[1]).includes(text));
     findButton('Continue')();

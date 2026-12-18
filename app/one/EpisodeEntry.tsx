@@ -6,7 +6,7 @@ import { createTitleTextShadow, TITLE_TEXT_COLORS } from '@/lib/title-theme';
 import { characterShadow } from '../../public/episode-one/character-shadow';
 import MissionBriefing from './MissionBriefing';
 import Runway from './Runway';
-import { readPreferences } from '../../public/episode-one/preferences';
+import { readPreferences, volume } from '../../public/episode-one/preferences';
 import { AuctionContext } from './AuctionItem';
 import { generateAuctionList } from '../auctioneer/generateAuctionList';
 import items from '../auctioneer/items.json';
@@ -166,6 +166,30 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
   const step = narrative.findIndex(name => name === screen);
   const introPages: Screen[] = ['title', ...narrative, 'question'];
   const pageNumber = introPages.indexOf(screen) + 1;
+  function previousSlide() {
+    if (pageNumber < 2 || nextScreen || submitting.current) return;
+    setFailed(false);
+    advance(introPages[pageNumber - 2]);
+    if (typeof AudioContext === 'undefined') return;
+    const level = volume(readPreferences(), 'effects');
+    if (!level) return;
+    // A brief descending cue follows the game's effects volume.
+    try {
+      const audio = new AudioContext();
+      const tone = audio.createOscillator();
+      const gain = audio.createGain();
+      const now = audio.currentTime;
+      tone.frequency.setValueAtTime(520, now);
+      tone.frequency.exponentialRampToValueAtTime(320, now + .1);
+      gain.gain.setValueAtTime(0, now);
+      gain.gain.linearRampToValueAtTime(.08 * level, now + .008);
+      gain.gain.linearRampToValueAtTime(0, now + .11);
+      tone.connect(gain).connect(audio.destination);
+      tone.onended = () => { void audio.close(); };
+      tone.start();
+      tone.stop(now + .12);
+    } catch { /* Navigation remains available without audio. */ }
+  }
   const sceneRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const scene = sceneRef.current;
@@ -259,11 +283,11 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
             aria-valuemin={1} aria-valuenow={pageNumber} aria-valuemax={introPages.length}>
             {pageNumber}/{introPages.length}
           </span>
-          {replaying && <button type="button" aria-label="Previous slide" onClick={() => advance(introPages[pageNumber - 2])}>
+          <button type="button" aria-label="Previous slide" disabled={pending} onClick={previousSlide}>
             <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
               <path d="M19 4v16L7 12zM6 4H4v16h2z" />
             </svg>
-          </button>}
+          </button>
           {step >= 0 && <button type="button" aria-label="Continue" onClick={() => advance(narrative[step + 1] ?? 'question')}>
             <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
               <path d="M5 4v16l12-8zM18 4h2v16h-2z" />
@@ -324,7 +348,8 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
           const next = introPages[pageNumber - 1 + offset];
           if (offset && next) {
             event.preventDefault();
-            advance(next);
+            if (offset < 0) previousSlide();
+            else advance(next);
           }
         }}>
         {replaying && <>
