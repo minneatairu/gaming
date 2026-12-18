@@ -116,6 +116,7 @@ test('briefing skips the default camera until the entrance camera is positioned'
   let frames = 0;
   const ctx = {
     requestAnimationFrame() {},
+    introReplay: { open: false },
     streetAudio: {},
     stopStreetAudio() { ctx.streetAudio = null; },
     sceneEntry: { isConnected: true, getAttribute: () => 'true' },
@@ -131,4 +132,23 @@ test('briefing skips the default camera until the entrance camera is positioned'
   ctx.entranceState = 'waiting-for-idia';
   ctx.animate();
   assert.equal(frames, 1);
+});
+
+test('replay drains frame time and renews presence without stepping the local simulation', () => {
+  const start = runtime.indexOf('function animate() {');
+  const loop = runtime.slice(start, runtime.indexOf('\n        }', start) + 10);
+  let frames = 0, beats = 0;
+  const ctx = {
+    requestAnimationFrame() {}, streetAudio: null, introReplay: { open: true },
+    sceneTime: 55, episodeStartedAt: 3, guards: [], document: { hidden: false },
+    clock: { getDelta() { frames++; return 1; } },
+    updatePopulation(guards) { assert.equal(guards, ctx.guards); beats++; },
+  };
+  vm.runInNewContext(loop, ctx);
+  ctx.animate();
+  ctx.document.hidden = true;
+  ctx.animate();
+  assert.equal(frames, 2);
+  assert.equal(beats, 1);
+  assert.equal(ctx.sceneTime, 55);
 });

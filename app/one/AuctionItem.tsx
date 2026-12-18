@@ -5,8 +5,7 @@ import { useAuctioneer } from '../auctioneer/useAuctioneer';
 import s from '../auctioneer/catalogue.module.css';
 import catalogue from '../auctioneer/items.json';
 
-import { usd } from './funding';
-import { proceedsUSD } from '../auctioneer/proceeds';
+import { auctionLine, auctionPrice, hasPrice, pickup } from '../auctioneer/proceeds';
 
 export const AuctionContext = createContext<typeof catalogue>([]);
 
@@ -17,7 +16,7 @@ export default function AuctionItem() {
   const items = useMemo(() => {
     if (!initial.length) return [];
     // Preserve the opening draw, then offer each remaining catalogue ID once.
-    return [...new Map([...initial, ...catalogue].map(item => [item.price_id, item])).values()];
+    return [...new Map([...initial, ...catalogue].map(item => [item.price_id, item])).values()].filter(hasPrice);
   }, [initial]);
   const { player, setPlaying, playing, active, captions, loading, error, read, stop } = useAuctioneer();
   useEffect(() => {
@@ -52,13 +51,11 @@ export default function AuctionItem() {
       <audio ref={player} onPlaying={() => setPlaying(true)}
         onWaiting={() => setPlaying(false)} onPause={() => setPlaying(false)} />
       {captions && playing && active === item.price_id && (
-        <p className={s.subtitle} aria-live="polite">{item.object_name}</p>
+        <p className={s.subtitle} aria-live="polite">{auctionLine(item)}</p>
       )}
       <aside className="auction-item"
         data-announcing={playing ? active : ''}
-        data-pickups={JSON.stringify(items.map(item => ({
-          id: item.price_id, name: item.object_name, price: item.price_display, amount: proceedsUSD(item),
-        })))}
+        data-pickups={JSON.stringify(items.map(pickup))}
         aria-label="Auctioneer’s item">
         <div className="auction-nav">
           <span>Auctioneer’s item</span>
@@ -74,8 +71,7 @@ export default function AuctionItem() {
         </div>
         <div aria-live="polite" aria-atomic="true">
           <strong>{item.object_name}</strong>
-          <div className="auction-price"><span>{item.year}</span><span>{item.price_display}</span></div>
-          {item.currency !== 'USD' && <div>USD proceeds · {usd(proceedsUSD(item))}</div>}
+          <div className="auction-price"><span>{item.year}</span><span>{auctionPrice(item)}</span></div>
         </div>
         {error && <p role="alert">{error}</p>}
       </aside>

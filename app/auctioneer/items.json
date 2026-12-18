@@ -6,7 +6,9 @@
     "year": "1987",
     "amount": 3500,
     "currency": "EUR",
-    "price_display": "€3,500"
+    "price_display": "€3,500",
+    "gameplayPriceUSD": 3761,
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
   },
   {
     "price_id": "sot-2002-20",
@@ -15,7 +17,9 @@
     "year": "2002",
     "amount": 26900,
     "currency": "EUR",
-    "price_display": "€26,900"
+    "price_display": "€26,900",
+    "gameplayPriceUSD": 28903,
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
   },
   {
     "price_id": "sot-1989-99a",
@@ -24,7 +28,9 @@
     "year": "1989",
     "amount": 252700,
     "currency": "EUR",
-    "price_display": "€252,700"
+    "price_display": "€252,700",
+    "gameplayPriceUSD": 271514,
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
   },
   {
     "price_id": "sot-2004-112",
@@ -33,7 +39,9 @@
     "year": "2004",
     "amount": 12000,
     "currency": "EUR",
-    "price_display": "€12,000"
+    "price_display": "€12,000",
+    "gameplayPriceUSD": 12893,
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
   },
   {
     "price_id": "lem-2015-21",
@@ -42,7 +50,9 @@
     "year": "2015",
     "amount": 2294,
     "currency": "EUR",
-    "price_display": "€2,294"
+    "price_display": "€2,294",
+    "gameplayPriceUSD": 2465,
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
   },
   {
     "price_id": "sot-1986-76",
@@ -51,7 +61,9 @@
     "year": "1986",
     "amount": 1000,
     "currency": "EUR",
-    "price_display": "€1,000"
+    "price_display": "€1,000",
+    "gameplayPriceUSD": 1074,
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
   },
   {
     "price_id": "chr-1988-83",
@@ -60,7 +72,9 @@
     "year": "1988",
     "amount": 32200,
     "currency": "EUR",
-    "price_display": "€32,200"
+    "price_display": "€32,200",
+    "gameplayPriceUSD": 34597,
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
   },
   {
     "price_id": "sot-1991-126",
@@ -69,7 +83,9 @@
     "year": "1991",
     "amount": 3600,
     "currency": "EUR",
-    "price_display": "€3,600"
+    "price_display": "€3,600",
+    "gameplayPriceUSD": 3868,
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
   },
   {
     "price_id": "sot-1999-190",
@@ -78,7 +94,9 @@
     "year": "1999",
     "amount": 22900,
     "currency": "EUR",
-    "price_display": "€22,900"
+    "price_display": "€22,900",
+    "gameplayPriceUSD": 24605,
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
   },
   {
     "price_id": "sot-1999-88",
@@ -87,7 +105,9 @@
     "year": "1999",
     "amount": 3100,
     "currency": "EUR",
-    "price_display": "€3,100"
+    "price_display": "€3,100",
+    "gameplayPriceUSD": 3331,
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
   },
   {
     "price_id": "sot-2002-51",
@@ -96,7 +116,9 @@
     "year": "2002",
     "amount": 25000,
     "currency": "EUR",
-    "price_display": "€25,000"
+    "price_display": "€25,000",
+    "gameplayPriceUSD": 26861,
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
   },
   {
     "price_id": "sot-1990-90",
@@ -105,7 +127,9 @@
     "year": "1990",
     "amount": 5200,
     "currency": "EUR",
-    "price_display": "€5,200"
+    "price_display": "€5,200",
+    "gameplayPriceUSD": 5587,
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
   },
   {
     "price_id": "sot-1994-92",
@@ -114,7 +138,9 @@
     "year": "1994",
     "amount": 900,
     "currency": "EUR",
-    "price_display": "€900"
+    "price_display": "€900",
+    "gameplayPriceUSD": 967,
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
   },
   {
     "price_id": "sot-1999-91",
@@ -123,7 +149,9 @@
     "year": "1999",
     "amount": 10600,
     "currency": "EUR",
-    "price_display": "€10,600"
+    "price_display": "€10,600",
+    "gameplayPriceUSD": 11389,
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
   },
   {
     "price_id": "aa-2026-12",
@@ -132,7 +160,9 @@
     "year": "2026",
     "amount": 20640,
     "currency": "EUR",
-    "price_display": "€20,640"
+    "price_display": "€20,640",
+    "gameplayPriceUSD": 22177,
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
   },
   {
     "price_id": "zm-2014-266",
@@ -141,7 +171,9 @@
     "year": "2014",
     "amount": 4000,
     "currency": "EUR",
-    "price_display": "€4,000"
+    "price_display": "€4,000",
+    "gameplayPriceUSD": 4298,
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
   },
   {
     "price_id": "sot-1989-104",
@@ -150,7 +182,9 @@
     "year": "1989",
     "amount": 3600,
     "currency": "EUR",
-    "price_display": "€3,600"
+    "price_display": "€3,600",
+    "gameplayPriceUSD": 3868,
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
   },
   {
     "price_id": "sot-1996-123",
@@ -159,7 +193,9 @@
     "year": "1996",
     "amount": 170800,
     "currency": "EUR",
-    "price_display": "€170,800"
+    "price_display": "€170,800",
+    "gameplayPriceUSD": 183516,
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
   },
   {
     "price_id": "brunk-2017-843",
@@ -168,7 +204,9 @@
     "year": "2017",
     "amount": 850,
     "currency": "USD",
-    "price_display": "$850"
+    "price_display": "$850",
+    "gameplayPriceUSD": 850,
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
   },
   {
     "price_id": "chr-1992-60",
@@ -177,7 +215,9 @@
     "year": "1992",
     "amount": 27800,
     "currency": "EUR",
-    "price_display": "€27,800"
+    "price_display": "€27,800",
+    "gameplayPriceUSD": 29870,
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
   },
   {
     "price_id": "sot-1981-131",
@@ -186,7 +226,9 @@
     "year": "1981",
     "amount": 431200,
     "currency": "EUR",
-    "price_display": "€431,200"
+    "price_display": "€431,200",
+    "gameplayPriceUSD": 463303,
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
   },
   {
     "price_id": "sot-1989-95",
@@ -195,7 +237,9 @@
     "year": "1989",
     "amount": 162500,
     "currency": "EUR",
-    "price_display": "€162,500"
+    "price_display": "€162,500",
+    "gameplayPriceUSD": 174598,
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
   },
   {
     "price_id": "chr-2003-62",
@@ -204,7 +248,9 @@
     "year": "2003",
     "amount": 72200,
     "currency": "EUR",
-    "price_display": "€72,200"
+    "price_display": "€72,200",
+    "gameplayPriceUSD": 77575,
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
   },
   {
     "price_id": "sot-2004-109",
@@ -213,7 +259,9 @@
     "year": "2004",
     "amount": 456000,
     "currency": "EUR",
-    "price_display": "€456,000"
+    "price_display": "€456,000",
+    "gameplayPriceUSD": 489949,
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
   },
   {
     "price_id": "sot-1991-114",
@@ -222,7 +270,9 @@
     "year": "1991",
     "amount": 738800,
     "currency": "EUR",
-    "price_display": "€738,800"
+    "price_display": "€738,800",
+    "gameplayPriceUSD": 793804,
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
   },
   {
     "price_id": "chr-1996-101",
@@ -231,7 +281,9 @@
     "year": "1996",
     "amount": 4100,
     "currency": "EUR",
-    "price_display": "€4,100"
+    "price_display": "€4,100",
+    "gameplayPriceUSD": 4405,
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
   },
   {
     "price_id": "sot-1997-58",
@@ -240,7 +292,9 @@
     "year": "1997",
     "amount": 80000,
     "currency": "EUR",
-    "price_display": "€80,000"
+    "price_display": "€80,000",
+    "gameplayPriceUSD": 85956,
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
   },
   {
     "price_id": "sot-1999-188",
@@ -249,7 +303,9 @@
     "year": "1999",
     "amount": 12000,
     "currency": "EUR",
-    "price_display": "€12,000"
+    "price_display": "€12,000",
+    "gameplayPriceUSD": 12893,
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
   },
   {
     "price_id": "chr-2003-63",
@@ -258,7 +314,9 @@
     "year": "2003",
     "amount": 199700,
     "currency": "EUR",
-    "price_display": "€199,700"
+    "price_display": "€199,700",
+    "gameplayPriceUSD": 214568,
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
   },
   {
     "price_id": "zm-2022-48",
@@ -267,7 +325,9 @@
     "year": "2022",
     "amount": 3000,
     "currency": "EUR",
-    "price_display": "€3,000"
+    "price_display": "€3,000",
+    "gameplayPriceUSD": 3223,
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
   },
   {
     "price_id": "sot-1981-136",
@@ -276,7 +336,9 @@
     "year": "1981",
     "amount": 76700,
     "currency": "EUR",
-    "price_display": "€76,700"
+    "price_display": "€76,700",
+    "gameplayPriceUSD": 82410,
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
   },
   {
     "price_id": "sot-1986-50",
@@ -285,7 +347,9 @@
     "year": "1986",
     "amount": 318500,
     "currency": "EUR",
-    "price_display": "€318,500"
+    "price_display": "€318,500",
+    "gameplayPriceUSD": 342212,
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
   },
   {
     "price_id": "sot-1989-99",
@@ -294,7 +358,9 @@
     "year": "1989",
     "amount": 270800,
     "currency": "EUR",
-    "price_display": "€270,800"
+    "price_display": "€270,800",
+    "gameplayPriceUSD": 290961,
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
   },
   {
     "price_id": "chr-1991-185",
@@ -303,7 +369,9 @@
     "year": "1991",
     "amount": 310900,
     "currency": "EUR",
-    "price_display": "€310,900"
+    "price_display": "€310,900",
+    "gameplayPriceUSD": 334047,
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
   },
   {
     "price_id": "chr-1993-73",
@@ -312,7 +380,9 @@
     "year": "1993",
     "amount": 47100,
     "currency": "EUR",
-    "price_display": "€47,100"
+    "price_display": "€47,100",
+    "gameplayPriceUSD": 50607,
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
   },
   {
     "price_id": "chr-1994-168",
@@ -321,7 +391,9 @@
     "year": "1994",
     "amount": 87300,
     "currency": "EUR",
-    "price_display": "€87,300"
+    "price_display": "€87,300",
+    "gameplayPriceUSD": 93799,
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
   },
   {
     "price_id": "chr-1994-169",
@@ -330,7 +402,9 @@
     "year": "1994",
     "amount": 139700,
     "currency": "EUR",
-    "price_display": "€139,700"
+    "price_display": "€139,700",
+    "gameplayPriceUSD": 150101,
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
   },
   {
     "price_id": "chr-1995-78",
@@ -339,7 +413,9 @@
     "year": "1995",
     "amount": 63900,
     "currency": "EUR",
-    "price_display": "€63,900"
+    "price_display": "€63,900",
+    "gameplayPriceUSD": 68657,
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
   },
   {
     "price_id": "sot-1997-66",
@@ -348,7 +424,9 @@
     "year": "1997",
     "amount": 20300,
     "currency": "EUR",
-    "price_display": "€20,300"
+    "price_display": "€20,300",
+    "gameplayPriceUSD": 21811,
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
   },
   {
     "price_id": "sot-2000-78",
@@ -357,7 +435,9 @@
     "year": "2000",
     "amount": 48100,
     "currency": "EUR",
-    "price_display": "€48,100"
+    "price_display": "€48,100",
+    "gameplayPriceUSD": 51681,
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
   },
   {
     "price_id": "chr-2002-159",
@@ -366,7 +446,9 @@
     "year": "2002",
     "amount": 33500,
     "currency": "EUR",
-    "price_display": "€33,500"
+    "price_display": "€33,500",
+    "gameplayPriceUSD": 35994,
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
   },
   {
     "price_id": "sot-2004-46",
@@ -375,7 +457,9 @@
     "year": "2004",
     "amount": 276800,
     "currency": "EUR",
-    "price_display": "€276,800"
+    "price_display": "€276,800",
+    "gameplayPriceUSD": 297408,
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
   },
   {
     "price_id": "sot-2004-65",
@@ -384,7 +468,9 @@
     "year": "2004",
     "amount": 6000,
     "currency": "EUR",
-    "price_display": "€6,000"
+    "price_display": "€6,000",
+    "gameplayPriceUSD": 6447,
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
   },
   {
     "price_id": "sot-2004-66",
@@ -393,7 +479,9 @@
     "year": "2004",
     "amount": 6000,
     "currency": "EUR",
-    "price_display": "€6,000"
+    "price_display": "€6,000",
+    "gameplayPriceUSD": 6447,
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
   },
   {
     "price_id": "chr-1990-263",
@@ -402,7 +490,9 @@
     "year": "1990",
     "amount": 18600,
     "currency": "EUR",
-    "price_display": "€18,600"
+    "price_display": "€18,600",
+    "gameplayPriceUSD": 19985,
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
   },
   {
     "price_id": "sot-2003-26",
@@ -411,7 +501,9 @@
     "year": "2003",
     "amount": 11500,
     "currency": "EUR",
-    "price_display": "€11,500"
+    "price_display": "€11,500",
+    "gameplayPriceUSD": 12356,
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
   },
   {
     "price_id": "ha-2007-48100",
@@ -420,7 +512,9 @@
     "year": "2007",
     "amount": 2390,
     "currency": "USD",
-    "price_display": "$2,390"
+    "price_display": "$2,390",
+    "gameplayPriceUSD": 2390,
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
   },
   {
     "price_id": "sot-1991-117",
@@ -429,7 +523,9 @@
     "year": "1991",
     "amount": 78700,
     "currency": "EUR",
-    "price_display": "€78,700"
+    "price_display": "€78,700",
+    "gameplayPriceUSD": 84559,
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
   },
   {
     "price_id": "chr-1995-80",
@@ -438,7 +534,9 @@
     "year": "1995",
     "amount": 2800,
     "currency": "EUR",
-    "price_display": "€2,800"
+    "price_display": "€2,800",
+    "gameplayPriceUSD": 3008,
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
   },
   {
     "price_id": "chr-1984-89",
@@ -447,7 +545,9 @@
     "year": "1984",
     "amount": 4200,
     "currency": "EUR",
-    "price_display": "€4,200"
+    "price_display": "€4,200",
+    "gameplayPriceUSD": 4513,
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
   },
   {
     "price_id": "chr-1993-80",
@@ -456,7 +556,9 @@
     "year": "1993",
     "amount": 15900,
     "currency": "EUR",
-    "price_display": "€15,900"
+    "price_display": "€15,900",
+    "gameplayPriceUSD": 17084,
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
   },
   {
     "price_id": "ohly-1951-85",
@@ -471,7 +573,9 @@
     "specific_object_id": "historical:ohly-head",
     "related_price_ids": [
       "ohly-2016"
-    ]
+    ],
+    "gameplayPriceUSD": 296,
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
   },
   {
     "price_id": "ohly-2016",
@@ -486,7 +590,9 @@
     "specific_object_id": "historical:ohly-head",
     "related_price_ids": [
       "ohly-1951-85"
-    ]
+    ],
+    "gameplayPriceUSD": 12878531,
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
   },
   {
     "price_id": "sot-2007-121",
@@ -498,7 +604,9 @@
     "price_display": "$4,744,000",
     "price_qualifier": "exact_reported_amount",
     "eligible_for_gameplay": true,
-    "specific_object_id": "historical:albright-knox-35-18"
+    "specific_object_id": "historical:albright-knox-35-18",
+    "gameplayPriceUSD": 4744000,
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
   },
   {
     "price_id": "sot-2017-67",
@@ -509,7 +617,9 @@
     "currency": "EUR",
     "price_display": "€1,869,000",
     "price_qualifier": "exact_reported_amount",
-    "eligible_for_gameplay": true
+    "eligible_for_gameplay": true,
+    "gameplayPriceUSD": 2008147,
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
   },
   {
     "price_id": "chr-1989-head-1320000",
@@ -520,7 +630,9 @@
     "currency": "GBP",
     "price_display": "£1,320,000",
     "price_qualifier": "exact_reported_amount",
-    "eligible_for_gameplay": true
+    "eligible_for_gameplay": true,
+    "gameplayPriceUSD": 1699966,
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
   },
   {
     "price_id": "sot-2015-188",
@@ -531,7 +643,9 @@
     "currency": "USD",
     "price_display": "$1,930,000",
     "price_qualifier": "exact_reported_amount",
-    "eligible_for_gameplay": true
+    "eligible_for_gameplay": true,
+    "gameplayPriceUSD": 1930000,
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
   },
   {
     "price_id": "mia-2007-head",
@@ -543,7 +657,9 @@
     "price_display": "Over $1,000,000",
     "price_qualifier": "greater_than",
     "eligible_for_gameplay": false,
-    "specific_object_id": "historical:mia-2007-memorial-head"
+    "specific_object_id": "historical:mia-2007-memorial-head",
+    "gameplayPriceUSD": 1000000,
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
   },
   {
     "price_id": "head-1986-720000",
@@ -554,7 +670,9 @@
     "currency": "USD",
     "price_display": "$720,000",
     "price_qualifier": "exact_reported_amount",
-    "eligible_for_gameplay": true
+    "eligible_for_gameplay": true,
+    "gameplayPriceUSD": 720000,
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
   },
   {
     "price_id": "sot-1985-head-320000",
@@ -565,7 +683,9 @@
     "currency": "GBP",
     "price_display": "£320,000",
     "price_qualifier": "exact_reported_amount",
-    "eligible_for_gameplay": false
+    "eligible_for_gameplay": false,
+    "gameplayPriceUSD": 412113,
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
   },
   {
     "price_id": "chr-2014-26",
@@ -576,7 +696,9 @@
     "currency": "EUR",
     "price_display": "€505,500",
     "price_qualifier": "exact_reported_amount",
-    "eligible_for_gameplay": true
+    "eligible_for_gameplay": true,
+    "gameplayPriceUSD": 543134,
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
   },
   {
     "price_id": "meg-hip-1899",
@@ -591,7 +713,9 @@
     "specific_object_id": "historical:meg-hip-ornament",
     "related_price_ids": [
       "meg-hip-1902"
-    ]
+    ],
+    "gameplayPriceUSD": 7,
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
   },
   {
     "price_id": "meg-hip-1902",
@@ -606,7 +730,9 @@
     "specific_object_id": "historical:meg-hip-ornament",
     "related_price_ids": [
       "meg-hip-1899"
-    ]
+    ],
+    "gameplayPriceUSD": 10,
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
   },
   {
     "price_id": "fo-1898-plaque-310",
@@ -617,7 +743,9 @@
     "currency": "GBP",
     "price_display": "£7",
     "price_qualifier": "documented_purchase_price",
-    "eligible_for_gameplay": true
+    "eligible_for_gameplay": true,
+    "gameplayPriceUSD": 9,
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
   },
   {
     "price_id": "fo-1898-plaque-311",
@@ -628,7 +756,9 @@
     "currency": "GBP",
     "price_display": "£9",
     "price_qualifier": "documented_purchase_price",
-    "eligible_for_gameplay": true
+    "eligible_for_gameplay": true,
+    "gameplayPriceUSD": 12,
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
   },
   {
     "price_id": "pr-1898-na-58-3",
@@ -640,7 +770,9 @@
     "price_display": "£28 10s",
     "price_qualifier": "documented_purchase_price",
     "eligible_for_gameplay": true,
-    "specific_object_id": "historical:nelson-atkins-58-3"
+    "specific_object_id": "historical:nelson-atkins-58-3",
+    "gameplayPriceUSD": 37,
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
   },
   {
     "price_id": "prm-1907-66-1",
@@ -652,7 +784,9 @@
     "price_display": "£5",
     "price_qualifier": "documented_purchase_price",
     "eligible_for_gameplay": true,
-    "specific_object_id": "historical:prm-1907.66.1"
+    "specific_object_id": "historical:prm-1907.66.1",
+    "gameplayPriceUSD": 6,
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
   },
   {
     "price_id": "stevens-1900-met-1974.5",
@@ -664,7 +798,9 @@
     "price_display": "37 guineas",
     "price_qualifier": "documented_purchase_price",
     "eligible_for_gameplay": true,
-    "specific_object_id": "historical:met-1974.5"
+    "specific_object_id": "historical:met-1974.5",
+    "gameplayPriceUSD": 50,
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
   },
   {
     "price_id": "mkg-1897-head-sep",
@@ -675,7 +811,9 @@
     "currency": "DEM_HISTORICAL_MARK",
     "price_display": "500 marks",
     "price_qualifier": "documented_invoice_price",
-    "eligible_for_gameplay": true
+    "eligible_for_gameplay": true,
+    "gameplayPriceUSD": null,
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
   },
   {
     "price_id": "mkg-1897-woman",
@@ -686,7 +824,9 @@
     "currency": "DEM_HISTORICAL_MARK",
     "price_display": "50 marks",
     "price_qualifier": "documented_invoice_price",
-    "eligible_for_gameplay": true
+    "eligible_for_gameplay": true,
+    "gameplayPriceUSD": null,
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
   },
   {
     "price_id": "mkg-1897-warrior",
@@ -697,7 +837,9 @@
     "currency": "DEM_HISTORICAL_MARK",
     "price_display": "150 marks",
     "price_qualifier": "documented_invoice_price",
-    "eligible_for_gameplay": true
+    "eligible_for_gameplay": true,
+    "gameplayPriceUSD": null,
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
   },
   {
     "price_id": "mkg-1897-priest",
@@ -708,7 +850,9 @@
     "currency": "DEM_HISTORICAL_MARK",
     "price_display": "250 marks",
     "price_qualifier": "documented_invoice_price",
-    "eligible_for_gameplay": true
+    "eligible_for_gameplay": true,
+    "gameplayPriceUSD": null,
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
   },
   {
     "price_id": "mkg-1897-king",
@@ -719,7 +863,9 @@
     "currency": "DEM_HISTORICAL_MARK",
     "price_display": "250 marks",
     "price_qualifier": "documented_invoice_price",
-    "eligible_for_gameplay": true
+    "eligible_for_gameplay": true,
+    "gameplayPriceUSD": null,
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
   },
   {
     "price_id": "mkg-1897-two-warriors",
@@ -731,7 +877,9 @@
     "price_display": "750 marks",
     "price_qualifier": "documented_invoice_price",
     "eligible_for_gameplay": true,
-    "specific_object_id": "historical:mkg-1899.75"
+    "specific_object_id": "historical:mkg-1899.75",
+    "gameplayPriceUSD": null,
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
   },
   {
     "price_id": "mkg-1897-head-nov",
@@ -742,6 +890,8 @@
     "currency": "DEM_HISTORICAL_MARK",
     "price_display": "300 marks",
     "price_qualifier": "documented_invoice_price",
-    "eligible_for_gameplay": true
+    "eligible_for_gameplay": true,
+    "gameplayPriceUSD": null,
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
   }
 ]

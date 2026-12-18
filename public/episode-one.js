@@ -28,8 +28,9 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=pinch';
         const settings = readPreferences();
         const rimStrength = { value: settings.visuals ? 1 : 0 };
 
+        const introReplay = document.getElementById('intro-replay');
         function isInfoModalOpen() {
-            return document.getElementById('info-modal')?.open === true;
+            return introReplay.open || document.getElementById('info-modal')?.open === true;
         }
 
         // Content and guard assignments are authored in the reusable React scene config.
@@ -1927,6 +1928,12 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=pinch';
         function animate() {
             if (streetAudio && (!sceneEntry.isConnected || sceneEntry.getAttribute("aria-hidden") === "true")) stopStreetAudio();
             requestAnimationFrame(animate);
+            // Keep this visitor online without advancing the local clock or CUPIDs.
+            if (introReplay.open) {
+                clock.getDelta();
+                if (!document.hidden && episodeStartedAt !== null) updatePopulation(guards);
+                return;
+            }
             // Render the real scene during the briefing without advancing its simulation.
             if (sceneEntry.getAttribute('aria-hidden') === 'true') {
                 clock.getDelta();
@@ -2242,6 +2249,8 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=pinch';
                 window.dispatchEvent(new Event('venus-info-modal-open'));
             };
             const resumeSceneAfterInfo = () => {
+                // Closing About to open replay transfers the existing local suspension.
+                if (isInfoModalOpen() || !document.body.classList.contains('episode-info-modal-open')) return;
                 document.body.classList.remove('episode-info-modal-open');
                 if (audioWasRunningBeforeInfo && !isPaused) resumeAudioContext();
                 audioWasRunningBeforeInfo = false;
@@ -2256,6 +2265,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=pinch';
                 infoModal.querySelector('[aria-selected="true"]')?.focus({ preventScroll: true });
             });
             infoModal.addEventListener('close', resumeSceneAfterInfo);
+            introReplay.addEventListener('close', resumeSceneAfterInfo);
         }
 
         let cupidAsset;

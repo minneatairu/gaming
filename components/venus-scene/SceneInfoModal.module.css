@@ -97,3 +97,10 @@
   .dialog [role=tab] { flex: auto; font-size: clamp(10px, 3vw, 14px); }
   .dialog form button { width: 34px; height: 34px; }
 }
+.dialog #replay-intro {
+  margin-top: 1.4em;
+  padding: .45em 1.1em;
+  border: var(--rule);
+  border-radius: 100px;
+}
+.dialog #replay-intro:hover { background: #f4e6d00d; }

@@ -1,0 +1,22 @@
+{
+  "version": "auction-usd-2026-12-14-v1",
+  "date": "2026-12-14",
+  "purpose": "Fixed USD gameplay prices, rounded once to the nearest dollar. These are not historical USD equivalents.",
+  "rates": {
+    "USD": { "usdPerUnit": 1, "source": "USD identity" },
+    "EUR": {
+      "usdPerUnit": 1.07445,
+      "source": "Exchange-rate quote retrieved in ChatGPT and supplied by the game designer, 2026-12-14 22:18 UTC. Not an ECB rate."
+    },
+    "GBP": {
+      "usdPerUnit": 1.28785307,
+      "source": "https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@2026.12.14/v1/currencies/gbp.json",
+      "field": "gbp.usd",
+      "sha256": "cbc36056348d316b4fb5fc147ea7998ce0234e50018cfce9399bdd2748b70801"
+    },
+    "DEM_HISTORICAL_MARK": {
+      "archiveOnly": true,
+      "reason": "These 1897 German marks predate the Deutsche Mark. No same-date market quote exists for the original unit."
+    }
+  }
+}

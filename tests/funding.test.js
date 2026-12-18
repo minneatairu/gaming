@@ -80,10 +80,15 @@ test('original catalogue supports factory completion without selling any lot twi
   new Function('exports', ts.transpileModule(require('node:fs').readFileSync('app/auctioneer/proceeds.ts', 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS },
   }).outputText)(mod);
-  assert.equal(mod.proceedsUSD({ ...catalogue[0], amount_usd: 77.52 }), 77.52);
+  assert.throws(() => mod.proceedsUSD({ amount: 55, currency: 'USD' }), /Missing normalized/);
   let fund = emptyFund;
-  for (const item of catalogue) {
-    fund = creditFund(fund, sale(item.price_id, mod.proceedsUSD(item)));
+  for (const item of catalogue.filter(mod.hasPrice)) {
+    const lot = mod.pickup(item);
+    assert.equal(lot.amount, item.gameplayPriceUSD);
+    assert.equal(lot.price, api.usd(lot.amount));
+    const before = finances(fund);
+    fund = creditFund(fund, sale(lot.id, lot.amount));
+    if (before.phase !== 'complete') assert.equal(finances(fund).proceeds, before.proceeds + lot.amount);
     if (finances(fund).phase === 'decision') fund = creditFund(fund, 'INVEST');
   }
   assert.equal(finances(fund).factory, factoryGoal);

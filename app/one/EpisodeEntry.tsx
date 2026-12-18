@@ -10,6 +10,7 @@ import { readPreferences } from '../../public/episode-one/preferences';
 import { AuctionContext } from './AuctionItem';
 import { generateAuctionList } from '../auctioneer/generateAuctionList';
 import items from '../auctioneer/items.json';
+import { hasPrice } from '../auctioneer/proceeds';
 
 const narrative = ['history', 'future', 'venus', 'terms'] as const;
 // Shared by the gameplay HUD and the intro, which are sibling elements.
@@ -18,7 +19,12 @@ const labelStyle = { '--venus-shadow': characterShadow(Math.PI / 4) } as CSSProp
 type Screen = 'title' | typeof narrative[number] | 'question' | 'mission' | 'hold';
 
 export default function EpisodeEntry({ children }: { children: ReactNode }) {
-  const [screen, setScreen] = useState<Screen>('title');
+  const [initialScreen, setInitialScreen] = useState<Screen>('title');
+  const [replayScreen, setReplayScreen] = useState<Screen | null>(null);
+  const replay = useRef<HTMLDialogElement>(null);
+  const replaying = replayScreen !== null;
+  const screen = replayScreen ?? initialScreen;
+  const setScreen = replaying ? setReplayScreen : setInitialScreen;
   const [nextScreen, setNextScreen] = useState<Screen | null>(null);
   const [reduced, setReduced] = useState(false);
   useEffect(() => setReduced(readPreferences().reduced), []);
@@ -94,7 +100,8 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
     };
   }, [screen, reduced]);
   const [started, setStarted] = useState(false);
-  const entering = screen === 'mission';
+  // Only the original mission transition can mount or initialize gameplay.
+  const entering = initialScreen === 'mission';
   const [fading, setFading] = useState(false);
   const [sceneFailed, setSceneFailed] = useState(false);
 
@@ -103,7 +110,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
     let disposed = false;
     let timer: number;
     const minimum = new Promise<void>(resolve => { timer = window.setTimeout(resolve, 4200); });
-    const url = '/episode-one.js?v=factory';
+    const url = '/episode-one.js?v=intro-replay';
     const scene = import(/* webpackIgnore: true */ url).then(module => module.ready);
     Promise.all([minimum, scene]).then(() => {
       if (!disposed) setFading(true);
@@ -168,7 +175,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
         advance('hold');
       } else {
         setSupporters(Number.isSafeInteger(data.fund) && data.fund >= 0 ? data.fund : null);
-        setAuction(generateAuctionList(items));
+        setAuction(generateAuctionList(items.filter(hasPrice)));
         advance('mission');
       }
     } catch {
@@ -180,7 +187,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
   }
 
   const step = narrative.findIndex(name => name === screen);
-  const introPages = ['title', ...narrative, 'question'];
+  const introPages: Screen[] = ['title', ...narrative, 'question'];
   const pageNumber = introPages.indexOf(screen) + 1;
   const sceneRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -191,9 +198,125 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
   }, [started]);
 
 
+  useEffect(() => {
+    if (!started) return;
+    const info = sceneRef.current?.querySelector<HTMLDialogElement>('#info-modal');
+    const button = info?.querySelector('#replay-intro');
+    if (!info || !button) return;
+    function beginReplay() {
+      if (!info?.open || !replay.current || replay.current.open) return;
+      info.close();
+      replay.current.showModal();
+      setReduced(readPreferences().reduced);
+      setReplayScreen('title');
+    }
+    button.addEventListener('click', beginReplay);
+    return () => button.removeEventListener('click', beginReplay);
+  }, [started]);
+
+  function exitReplay() {
+    setNextScreen(null);
+    setReplayScreen(null);
+    replay.current?.close();
+  }
+
   const colors = TITLE_TEXT_COLORS;
   const titleShadow = createTitleTextShadow(colors.shadow, 40);
   const titleColor = colors.primary;
+
+  const intro = (!started || replaying) && (
+    <section
+      data-leaving={nextScreen || undefined}
+      style={labelStyle}
+      data-mission={screen === 'mission' || undefined}
+      className={fading && !started ? 'episode-entry episode-entry-exiting' : 'episode-entry'}
+      data-reduced={reduced || undefined}
+      aria-label="BBL"
+      onAnimationEnd={event => {
+        if (event.target !== event.currentTarget) return;
+        if (event.animationName === 'prologue-out' && nextScreen) {
+          setScreen(nextScreen);
+          setNextScreen(null);
+        }
+        if (event.animationName === 'episode-entry-exit') setStarted(true);
+      }}
+    >
+      {(screen === 'title' || step >= 0) && <Runway visible={screen === 'title' || screen === 'venus'} />}
+      <div key={screen} className="prologue-page" data-screen={screen} ref={page} tabIndex={-1}>
+        {screen === 'title' && <>
+          <h1 className="prologue-type" aria-label="BBL"><span>B</span><span>B</span><span>L</span></h1>
+          <p className="prologue-kicker">Igún Street</p>
+          <button onClick={() => advance('history')}>Play</button>
+        </>}
+        {(screen === 'history' || screen === 'future') && <>
+          <p className="prologue-kicker">{screen === 'history' ? 'THE YEAR IS' : '769 YEARS LATER'}</p>
+          <h1 className="prologue-type">{screen === 'history' ? '1897' : '2666'}</h1>
+          <div className="prologue-copy">
+            {screen === 'history' ? <>
+              <p>British colonial troops invade Benin Kingdom &amp; loot thousands of cultural objects.</p>
+              <p>Many end up in Western museums.</p>
+            </> : <p>The looted objects are home.</p>}
+          </div>
+        </>}
+        {screen === 'venus' && <div className="resale-stage">
+          <div className="resale-line">
+            <div className="resale-lead">
+              <h1 className="prologue-type">But<span aria-hidden="true">t</span></h1>
+              Venus wants to resell them to fund a
+            </div>
+            <span className="resale-bbl" role="img" aria-label="BBL, Brazilian Butt Lift">
+              {['Brazilian', 'Butt', 'Lift'].map(word =>
+                <span className="resale-letter" key={word}>
+                  <span>{word[0]}</span><small>{word}</small>
+                </span>)}
+            </span>
+          </div>
+        </div>}
+        {screen === 'terms' && <>
+          <h1 className="prologue-type">After all,</h1>
+          <div className="prologue-copy">
+            <p>Repatriation has no terms &amp; conditions.</p>
+          </div>
+        </>}
+        {pageNumber > 1 && <footer>
+          <span className="prologue-progress" role="progressbar" aria-label="Intro screen"
+            aria-valuemin={1} aria-valuenow={pageNumber} aria-valuemax={introPages.length}>
+            {pageNumber}/{introPages.length}
+          </span>
+          {replaying && <button type="button" aria-label="Previous slide" onClick={() => advance(introPages[pageNumber - 2])}>
+            <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M19 4v16L7 12zM6 4H4v16h2z" />
+            </svg>
+          </button>}
+          {step >= 0 && <button type="button" aria-label="Continue" onClick={() => advance(narrative[step + 1] ?? 'question')}>
+            <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M5 4v16l12-8zM18 4h2v16h-2z" />
+            </svg>
+          </button>}
+        </footer>}
+        {screen === 'question' && <>
+          <h1 className="prologue-copy" data-selected={pending || undefined}>
+            Will U fund her <strong>BBL</strong> or hold the Bronzes in the <strong>West</strong>?
+          </h1>
+          {replaying ? <button type="button" onClick={exitReplay}>Return to Game</button> :
+          <div className="intro-responses" aria-busy={pending}>
+            <button disabled={pending} onClick={() => decide('FUND')}>FUND</button>
+            <button disabled={pending} onClick={() => decide('HOLD')}>HOLD</button>
+          </div>}
+          {!replaying && failed && <p role="alert">Couldn’t save your choice. Please try again.</p>}
+        </>}
+        {screen === 'mission' && (sceneFailed
+          ? <p role="alert">The scene couldn’t load. Check your connection and WebGL support, then reload.</p>
+          : <MissionBriefing playerCount={supporters} reduced={reduced} />)}
+        {screen === 'hold' && hold !== null && <>
+          <h1>The Bronzes remain in the West.</h1>
+          <strong aria-live="polite" className="prologue-type" style={{ '--digits': hold.toLocaleString('en-US').length } as CSSProperties}>{hold.toLocaleString('en-US')}</strong>
+          <p>Visitors have chosen to HOLD.</p>
+          <button onClick={() => advance('question')}>RECONSIDER</button>
+        </>}
+      </div>
+    </section>
+  );
 
   return (
     <>
@@ -215,93 +338,24 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
       >
         <AuctionContext.Provider value={auction}>{entering && children}</AuctionContext.Provider>
       </div>
-      {!started && (
-        <section
-          data-leaving={nextScreen || undefined}
-          style={labelStyle}
-          data-mission={entering || undefined}
-          className={fading ? 'episode-entry episode-entry-exiting' : 'episode-entry'}
-          data-reduced={reduced || undefined}
-          aria-label="BBL"
-          onAnimationEnd={event => {
-            if (event.target !== event.currentTarget) return;
-            if (event.animationName === 'prologue-out' && nextScreen) {
-              setScreen(nextScreen);
-              setNextScreen(null);
-            }
-            if (event.animationName === 'episode-entry-exit') setStarted(true);
-          }}
-        >
-          {(screen === 'title' || step >= 0) && <Runway visible={screen === 'title' || screen === 'venus'} />}
-          <div key={screen} className="prologue-page" data-screen={screen} ref={page} tabIndex={-1}>
-            {screen === 'title' && <>
-              <h1 className="prologue-type" aria-label="BBL"><span>B</span><span>B</span><span>L</span></h1>
-              <p className="prologue-kicker">Igún Street</p>
-              <button onClick={() => advance('history')}>Play</button>
-            </>}
-            {(screen === 'history' || screen === 'future') && <>
-              <p className="prologue-kicker">{screen === 'history' ? 'THE YEAR IS' : '769 YEARS LATER'}</p>
-              <h1 className="prologue-type">{screen === 'history' ? '1897' : '2666'}</h1>
-              <div className="prologue-copy">
-                {screen === 'history' ? <>
-                  <p>British colonial troops invade Benin Kingdom &amp; loot thousands of cultural objects.</p>
-                  <p>Many end up in Western museums.</p>
-                </> : <p>The looted objects are home.</p>}
-              </div>
-            </>}
-            {screen === 'venus' && <div className="resale-stage">
-              <div className="resale-line">
-                <div className="resale-lead">
-                  <h1 className="prologue-type">But<span aria-hidden="true">t</span></h1>
-                  Venus wants to resell them to fund a
-                </div>
-                <span className="resale-bbl" role="img" aria-label="BBL, Brazilian Butt Lift">
-                  {['Brazilian', 'Butt', 'Lift'].map(word =>
-                    <span className="resale-letter" key={word}>
-                      <span>{word[0]}</span><small>{word}</small>
-                    </span>)}
-                </span>
-              </div>
-            </div>}
-            {screen === 'terms' && <>
-              <h1 className="prologue-type">After all,</h1>
-              <div className="prologue-copy">
-                <p>Repatriation has no terms &amp; conditions.</p>
-              </div>
-            </>}
-            {pageNumber > 1 && <footer>
-              <span className="prologue-progress" role="progressbar" aria-label="Intro screen"
-                aria-valuemin={1} aria-valuenow={pageNumber} aria-valuemax={introPages.length}>
-                {pageNumber}/{introPages.length}
-              </span>
-              {step >= 0 && <button type="button" aria-label="Continue" onClick={() => advance(narrative[step + 1] ?? 'question')}>
-                <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
-                  <path d="M5 4v16l12-8zM18 4h2v16h-2z" />
-                </svg>
-              </button>}
-            </footer>}
-            {screen === 'question' && <>
-              <h1 className="prologue-copy" data-selected={pending || undefined}>
-                Will U fund her <strong>BBL</strong> or hold the Bronzes in the <strong>West</strong>?
-              </h1>
-              <div className="intro-responses" aria-busy={pending}>
-                <button disabled={pending} onClick={() => decide('FUND')}>FUND</button>
-                <button disabled={pending} onClick={() => decide('HOLD')}>HOLD</button>
-              </div>
-              {failed && <p role="alert">Couldn’t save your choice. Please try again.</p>}
-            </>}
-            {screen === 'mission' && (sceneFailed
-              ? <p role="alert">The scene couldn’t load. Check your connection and WebGL support, then reload.</p>
-              : <MissionBriefing playerCount={supporters} reduced={reduced} />)}
-            {screen === 'hold' && hold !== null && <>
-              <h1>The Bronzes remain in the West.</h1>
-              <strong aria-live="polite" className="prologue-type" style={{ '--digits': hold.toLocaleString('en-US').length } as CSSProperties}>{hold.toLocaleString('en-US')}</strong>
-              <p>Visitors have chosen to HOLD.</p>
-              <button onClick={() => advance('question')}>RECONSIDER</button>
-            </>}
-          </div>
-        </section>
-      )}
+      {!replaying && intro}
+      <dialog id="intro-replay" ref={replay} aria-label="Replay Intro"
+        onCancel={event => { event.preventDefault(); exitReplay(); }}
+        onKeyDown={event => {
+          event.stopPropagation();
+          if (!replaying || event.altKey || event.ctrlKey || event.metaKey) return;
+          const offset = event.key === 'ArrowLeft' ? -1 : event.key === 'ArrowRight' ? 1 : 0;
+          const next = introPages[pageNumber - 1 + offset];
+          if (offset && next) {
+            event.preventDefault();
+            advance(next);
+          }
+        }}>
+        {replaying && <>
+          {intro}
+          <button className="exit-replay" type="button" onClick={exitReplay}>Exit Replay</button>
+        </>}
+      </dialog>
     </>
   );
 }

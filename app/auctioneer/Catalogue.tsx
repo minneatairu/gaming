@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { generateAuctionList } from './generateAuctionList';
 import items from './items.json';
+import { auctionPrice, auctionLine, hasPrice } from './proceeds';
 import { useAuctioneer } from './useAuctioneer';
 import s from './catalogue.module.css';
 
@@ -15,7 +16,7 @@ export default function Catalogue() {
   const [category, setCategory] = useState('');
   const [position, setPosition] = useState(0);
   const { player, setPlaying, playing, active, captions, loading, error, read, stop } =
-    useAuctioneer(() => setPosition((position + 1) % results.length));
+    useAuctioneer(() => setPosition((position + 1) % playable.length));
 
   function showList(list: typeof items | null) {
     stop();
@@ -30,17 +31,18 @@ export default function Catalogue() {
   const results = source.filter(item => {
     if (category && item.price_category !== category) return false;
     const text = [item.object_name, item.price_id, label(item.price_category), item.year,
-      item.currency, item.price_display, item.amount].join(' ').toLowerCase();
+      item.currency, item.price_display, item.amount, item.gameplayPriceUSD, hasPrice(item) ? auctionPrice(item) : ''].join(' ').toLowerCase();
     return words.every(word => text.includes(word));
   });
 
-  const target = results[position];
+  const playable = results.filter(hasPrice);
+  const target = playable[position];
   return <main className={s.page}>
     <h1>Auctioneer</h1>
     <audio ref={player} onPlaying={() => setPlaying(true)}
       onWaiting={() => setPlaying(false)} onPause={() => setPlaying(false)} />
     {captions && playing && active === target?.price_id && (
-      <p className={s.subtitle} aria-live="polite">{target.object_name}</p>
+      <p className={s.subtitle} aria-live="polite">{auctionLine(target)}</p>
     )}
     <div className={s.tools}>
       <input type="search" aria-label="Search auction records" placeholder="Search objects, years, currencies…" value={query}
@@ -56,7 +58,7 @@ export default function Catalogue() {
         </svg>
         {active ? loading ? 'Loading…' : 'Stop' : 'Listen'}
       </button>
-      <button className={s.listen} onClick={() => showList(generateAuctionList(items))}>
+      <button className={s.listen} onClick={() => showList(generateAuctionList(items.filter(hasPrice)))}>
         Generate Auction List
       </button>
       {auction && <button onClick={() => showList(null)}>Full catalogue</button>}
@@ -69,7 +71,10 @@ export default function Catalogue() {
         <span>{item.year}</span>
         <div><h2>{item.object_name}</h2><small>{label(item.price_category)} · {item.price_id}</small>
         </div>
-        <div className={s.price}>{item.price_display}<small>{auction && `${item.amount} `}{item.currency}</small></div>
+        <div className={s.price}>
+          {hasPrice(item) ? auctionPrice(item) : 'USD price unavailable'}
+          {!auction && <small>Original auction price · {item.price_display} ({item.currency})</small>}
+        </div>
       </li>)}
     </ol>
   </main>;

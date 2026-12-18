@@ -18,7 +18,13 @@ export default function FundingNotes() {
       {" "}· <a href="https://bodiedinmia.com/pricing">Bodied in MIA</a> (recovery).
       {" "}<a href="https://www.realself.com/surgical/brazilian-butt-lift/cost">RealSelf</a> provides context only.</p>
     <p>The optional BBL Factory costs an additional {dollars.format(factoryGoal)}.
-      Auction labels retain their original currencies. The game credits sales in USD using
-      fixed conversion factors when a catalogue record lacks USD proceeds.</p>
+      For gameplay consistency, auction prices are converted once to USD using fixed
+      December 14, 2026 rates and rounded to the nearest dollar. These values do not
+      represent historical dollar equivalents.</p>
+    <p>One euro equals 1.07445 USD using the ChatGPT quote from 22:18 UTC.
+      One British pound equals 1.28785307 USD using the{" "}
+      <a href="https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@2026.12.14/v1/currencies/gbp.json">December 14 currency snapshot</a>.
+      USD prices retain their dollar value. The catalogue preserves original prices.
+      The seven records in 1897 German marks remain archival pending an approved conversion.</p>
   </details>;
 }

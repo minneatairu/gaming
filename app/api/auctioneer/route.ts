@@ -1,3 +1,4 @@
+import { auctionLine, hasPrice } from '../../auctioneer/proceeds';
 import items from '../../auctioneer/items.json';
 
 // Share in-flight requests and reuse clips for the lifetime of this server instance.
@@ -24,14 +25,17 @@ export async function POST(request: Request) {
   const item = items.find(row => row.price_id === id);
   if (!item) return new Response(null, { status: 404 });
 
+  if (!hasPrice(item)) return new Response(null, { status: 422 });
+
   const key = process.env.ELEVENLABS_API_KEY?.trim();
   const voice = process.env.ELEVENLABS_VOICE_ID?.trim();
   if (!key || !voice) return new Response(null, { status: 503 });
 
-  const cacheKey = voice + ':' + item.price_id;
+  const line = auctionLine(item);
+  const cacheKey = voice + ':' + item.price_id + ':' + line;
   let clip = clips.get(cacheKey);
   if (!clip) {
-    clip = generate(key, voice, item.object_name).catch(error => {
+    clip = generate(key, voice, line).catch(error => {
       clips.delete(cacheKey);
       throw error;
     });

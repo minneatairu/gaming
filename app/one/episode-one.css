@@ -164,8 +164,7 @@
             box-sizing: border-box;
             display: flex;
             align-items: center;
-            justify-content: flex-end;
-            gap: 12px;
+            gap: 8px;
         }
 
         #controls-container svg {
@@ -259,7 +258,6 @@ body.episode-info-modal-open :is(#venus-goals, #idia-map-tips) p {
 
 @media (max-width: 700px) {
   #controls-container { right: 4px; gap: 5px; }
-  .scene-control-icons { gap: 6px; }
 }
 
 /* Keep the immersive scene locked to the viewport instead of expanding the page. */
@@ -562,14 +560,6 @@ body:has(.episode-one) {
     padding: 0;
     width: min(18rem, calc(100vw - 24px - env(safe-area-inset-right, 0px)));
 }
-.scene-control-icons {
-    width: 100%;
-    flex-direction: row;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-}
-
 /* The user-star icon toggles the roster beside the bar. */
 #roster-toggle-btn {
     background: transparent;
@@ -629,11 +619,17 @@ body:has(.episode-one) {
 #idia-player-status:empty { display: none; }
 
 
-#roster-toggle-btn, #players-btn, #info-btn, #pause-play-btn, #settings-btn, #screenshot-mode-btn {
+#roster-toggle-btn, #screenshot-mode-btn {
     width: 36px;
+    flex: none;
+}
+.scene-control-icons > button {
+    flex: 1;
+    min-width: 0;
+}
+#roster-toggle-btn, #players-btn, #info-btn, #pause-play-btn, #settings-btn, #screenshot-mode-btn {
     height: 36px;
     box-sizing: border-box;
-    flex: none;
     justify-content: center;
 }
 
@@ -2158,3 +2154,34 @@ button.episode-map-dot:focus-visible {
 .funding-notes { margin-top: 1.4em; }
 .funding-notes summary { cursor: pointer; }
 .funding-notes a { text-decoration: underline; }
+
+#intro-replay {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100dvh;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: #080707;
+}
+#intro-replay .exit-replay {
+    position: fixed;
+    z-index: 1501;
+    top: max(8px, env(safe-area-inset-top));
+    right: max(12px, env(safe-area-inset-right));
+    padding: 10px;
+    border: 0;
+    background: transparent;
+    color: #f4e6d0;
+    font: 500 .85rem 'MuseoModerno', sans-serif;
+    cursor: pointer;
+}
+#intro-replay .exit-replay:is(:hover, :focus-visible) { text-decoration: underline; }
+#intro-replay footer { gap: 12px; }
+#intro-replay .prologue-page { padding-top: max(52px, 5dvh); }
+#intro-replay .prologue-page:is([data-screen=history], [data-screen=future]) {
+    padding-top: max(52px, calc(35dvh - min(17.5vw, 29dvh) - 3rem));
+}

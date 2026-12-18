@@ -16,12 +16,12 @@ function load(file, imports, globals = {}) {
 }
 
 const auctionImports = {
+  '../auctioneer/proceeds': load('app/auctioneer/proceeds.ts', {}),
   './Runway': { default: () => null },
   './MissionBriefing': load('app/one/MissionBriefing.tsx', { './funding': load('app/one/funding.ts', {}), './missionHints': load('app/one/missionHints.ts', {}) }),
   "../../public/episode-one/preferences": load("public/episode-one/preferences.js", {}),
   './AuctionItem': load('app/one/AuctionItem.tsx', {
     '../auctioneer/items.json': { default: require('../app/auctioneer/items.json') },
-    './funding': load('app/one/funding.ts', {}),
     '../auctioneer/proceeds': load('app/auctioneer/proceeds.ts', {}),
     '../auctioneer/useAuctioneer': {}, '../auctioneer/catalogue.module.css': {},
   }),
@@ -64,9 +64,10 @@ test('HOLD keeps gameplay unmounted until reconsidering and funding Venus B', as
   const game = React.createElement('main');
   const state = [];
   let cursor;
+  const effects = [];
   const hooks = {
-    useRef: () => ({ current: null }),
-    useEffect() {},
+    useRef: () => state[cursor++] ??= { current: null },
+    useEffect(effect) { effects.push(effect); },
     useState(initial) {
       const index = cursor++;
       if (!(index in state)) state[index] = initial;
@@ -88,6 +89,7 @@ test('HOLD keeps gameplay unmounted until reconsidering and funding Venus B', as
   }).default;
   function render() {
     cursor = 0;
+    effects.length = 0;
     return Entry({ children: game }).props.children;
   }
   function findButton(label, element = render()[1]) {
@@ -129,10 +131,38 @@ test('HOLD keeps gameplay unmounted until reconsidering and funding Venus B', as
   assert.equal(exiting.props['data-mission'], true);
   const target = {};
   exiting.props.onAnimationEnd({ target, currentTarget: target, animationName: 'episode-entry-exit' });
-  const [activeScene, panel] = render();
+  const [activeScene, panel, replay] = render();
   assert.equal(activeScene.props.children.props.value, auction);
   assert.equal(activeScene.props['aria-hidden'], undefined);
   assert.equal(panel, false);
+
+  // Run the mounted scene effects without starting WebGL.
+  let begin;
+  const info = {
+    open: true, close() { this.open = false; },
+    querySelector: () => ({ addEventListener: (_, fn) => { begin = fn; } }),
+  };
+  activeScene.ref.current = { querySelector: () => info, focus() {} };
+  replay.ref.current = { showModal() { this.open = true; }, close() { this.open = false; } };
+  effects.forEach(effect => effect());
+  function replayButton(name) { return findButton(name, render()[2]); }
+  begin();
+  assert.equal(info.open, false);
+  replayButton('Play')();
+  replayButton('Previous slide')();
+  replayButton('Play')();
+  for (let i = 0; i < 4; i++) replayButton('Continue')();
+  assert.equal(replayButton('FUND'), undefined);
+  assert.equal(replayButton('HOLD'), undefined);
+  replayButton('Return to Game')();
+  info.open = true;
+  begin();
+  assert.ok(replayButton('Play'));
+  replayButton('Exit Replay')();
+  assert.equal(replay.ref.current.open, false);
+  assert.equal(render()[0].props.children.props.value, auction);
+  assert.equal(render()[0].props.children.props.children, game);
+  assert.equal(submissions.length, 2);
 });
 
 test('mission amount advances in thousands and stops at the configured goal', () => {
