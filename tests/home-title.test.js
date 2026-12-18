@@ -29,7 +29,7 @@ const auctionImports = {
   '../auctioneer/items.json': { default: require('../app/auctioneer/items.json') },
 };
 
-test('home renders Episode One with its stylesheet, static title and Start button', () => {
+test('home renders Episode One with its stylesheet, stacked title and Play button', () => {
   const entry = load('app/one/EpisodeEntry.tsx', {
     ...auctionImports,
     '@/lib/title-theme': load('lib/title-theme.ts', {}),
@@ -42,7 +42,7 @@ test('home renders Episode One with its stylesheet, static title and Start butto
   assert.equal(home.default, episode.default);
   const html = renderToStaticMarkup(React.createElement(home.default));
   assert.match(html, /episode-entry-scene/);
-  assert.match(html, /<h1 class="prologue-kicker">Igún Street<\/h1>.*Play/);
+  assert.match(html, /<h1 class="intro-title" aria-label="Igùn Street"><span>Igùn<\/span><span>Street<\/span><\/h1>.*Play/);
   assert.doesNotMatch(html, /BBL/);
   assert.doesNotMatch(html, /Opponents of repatriation/);
   assert.doesNotMatch(html, /episode-entry-portrait/);

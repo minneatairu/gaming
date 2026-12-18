@@ -208,7 +208,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
       data-mission={screen === 'mission' || undefined}
       className={fading && !started ? 'episode-entry episode-entry-exiting' : 'episode-entry'}
       data-reduced={reduced || undefined}
-      aria-label="Igún Street"
+      aria-label={screen === 'title' ? 'Igùn Street' : 'Igún Street'}
       onAnimationEnd={event => {
         if (event.target !== event.currentTarget) return;
         if (event.animationName === 'prologue-out' && nextScreen) {
@@ -218,10 +218,10 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
         if (event.animationName === 'episode-entry-exit') setStarted(true);
       }}
     >
-      {(screen === 'title' || step >= 0) && <Runway visible={screen === 'title' || screen === 'venus'} />}
+      {(screen === 'title' || step >= 0) && <Runway visible={screen === 'venus'} />}
       <div key={screen} className="prologue-page" data-screen={screen} ref={page} tabIndex={-1}>
         {screen === 'title' && <>
-          <h1 className="prologue-kicker">Igún Street</h1>
+          <h1 className="intro-title" aria-label="Igùn Street"><span>Igùn</span><span>Street</span></h1>
           <button onClick={() => advance('history')}>Play</button>
         </>}
         {(screen === 'history' || screen === 'future') && <>

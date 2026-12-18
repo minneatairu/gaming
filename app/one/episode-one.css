@@ -1704,7 +1704,7 @@ button.episode-map-dot:focus-visible {
 .episode-entry, #intro-replay { --ink: #ead2b6; }
 .episode-entry { z-index: 1500; isolation: isolate; }
 .episode-entry:has(> [data-screen=title]) {
-    background: url("/leopard-fur.png") center / cover;
+    background: #000;
 }
 .prologue-page {
     position: relative;
@@ -1728,9 +1728,17 @@ button.episode-map-dot:focus-visible {
 }
 @keyframes prologue-fade { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: no-preference) {
-    .episode-entry:not([data-reduced]) [data-screen=title] .prologue-kicker {
-        animation: prologue-fade 1.2s ease-out both;
+    .episode-entry:not([data-reduced]) .intro-title span {
+        animation: title-enter 2s cubic-bezier(.18, .72, .22, 1) backwards;
     }
+    .episode-entry:not([data-reduced]) .intro-title span:last-child {
+        --entry-x: 100vw;
+        animation-delay: .2s;
+    }
+}
+@keyframes title-enter {
+    from { transform: translateX(var(--entry-x, -100vw)); }
+    to { transform: translateX(0); }
 }
 .episode-entry[data-reduced] .prologue-page { animation: none; }
 .episode-entry[data-reduced].episode-entry-exiting { animation-duration: 1ms; }
@@ -1752,10 +1760,17 @@ button.episode-map-dot:focus-visible {
     letter-spacing: .23em;
 }
 .prologue-kicker { padding-left: .23em; }
-.prologue-page[data-screen=title] { gap: 0; }
-[data-screen=title] .prologue-kicker { text-box: trim-start cap alphabetic; padding-top: .04em; }
+.prologue-page[data-screen=title] { gap: 0; overflow-x: clip; }
+.intro-title {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    margin: 0;
+    color: var(--ink);
+    font: 900 min(36vw, 39dvh, calc((100dvh - 132px) / 1.85))/1.04 'MuseoModerno', sans-serif;
+}
+.intro-title span:last-child { font-size: .75em; }
 [data-screen=title] button { margin-top: clamp(20px, 4dvh, 56px); }
-[data-screen=title] .prologue-kicker { font-size: min(5.85vw, 9.6dvh); letter-spacing: .08em; padding-left: .08em; white-space: nowrap; line-height: 1.1; }
 .prologue-copy { max-width: 38em; }
 .prologue-copy p + p { margin-top: .55em; }
 .prologue-page:is([data-screen=history], [data-screen=future]) {
@@ -1831,8 +1846,6 @@ button.episode-map-dot:focus-visible {
 }
 [data-screen=hold] h1 { font-weight: 600; font-size: 1.35em; }
 [data-screen=hold] .prologue-type { font-size: min(43dvh, 32vw, calc(84vw / var(--digits))); }
-.runway:has(+ [data-screen=title]) { z-index: 1; }
-[data-screen=title] :is(.prologue-kicker, button) { z-index: 2; }
 .runway {
     position: absolute;
     inset: 0;
