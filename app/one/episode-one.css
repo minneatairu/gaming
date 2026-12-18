@@ -1714,6 +1714,14 @@ button.episode-map-dot:focus-visible {
 .episode-entry {
     z-index: 1500;
     isolation: isolate;
+}
+.episode-entry::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    filter: grayscale(100%);
     background:
         radial-gradient(ellipse at center, transparent 30%, rgb(0 0 0 / 62%) 70%, rgb(0 0 0 / 98%) 100%),
         #080707 url("https://www.dropbox.com/scl/fi/1v2xe2wfj87kc6srmoud9/background2.jpeg?rlkey=7m8wdsq7d9psoh9n0mtlzgrl5&raw=1") center / cover;
@@ -1787,7 +1795,8 @@ button.episode-map-dot:focus-visible {
     flex-direction: column;
     align-items: center;
     margin: 0;
-    color: var(--ink);
+    color: #5c6972;
+    mix-blend-mode: normal;
     font: 700 min(36vw, 39dvh, calc((100dvh - 132px) / 1.85))/1.04 var(--app-font);
 }
 .intro-title span:first-child { font-size: var(--intro-year-size); line-height: 1; }
@@ -1840,6 +1849,11 @@ button.episode-map-dot:focus-visible {
     font-weight: 700;
     line-height: 1.15;
 }
+.episode-entry [data-screen=question]:has(> .intro-responses) {
+    padding-bottom: calc(max(4dvh, env(safe-area-inset-bottom), 16px) + 66px);
+    gap: max(26px, 4dvh);
+}
+.episode-entry [data-screen=question]:has(> .intro-responses) > .prologue-copy { margin-block: auto; }
 .episode-entry [data-screen=question] .prologue-copy { line-height: 0.8; }
 .episode-entry [data-screen=question] .prologue-copy strong {
     color: var(--prologue-accent);
