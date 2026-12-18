@@ -7,8 +7,6 @@ const messages = {
   approaching: ['warning', 'CUPIDs are approaching.', 18000],
   activated: ['success', name => name + ' activated.'],
   expiring: ['warning', name => name + ' wearing off.'],
-  off: ['warning', 'NEPA has taken light.'],
-  on: ['info', 'UP NEPA!'],
   bus: ['info', "You've boarded a moving bus.", 10000],
   claimed: ['warning', 'Bronze claimed by another player.'],
 };
@@ -20,6 +18,18 @@ export function createNotifications(root, reduced) {
   feed.setAttribute('aria-label', 'Gameplay updates');
   feed.hidden = true;
   root.append(feed);
+  const power = document.createElement('div');
+  power.id = 'power-notice';
+  power.setAttribute('role', 'status');
+  power.hidden = true;
+  root.append(power);
+  let powerTimer;
+  function clearPower() {
+    clearTimeout(powerTimer);
+    power.hidden = true;
+    power.replaceChildren();
+  }
+
   const active = [];
   const cooldowns = new Map();
   let layoutTimer;
@@ -33,7 +43,7 @@ export function createNotifications(root, reduced) {
     const pad = 10;
     const { left, right, height } = feed.getBoundingClientRect();
     let bottom = innerHeight - parseFloat(getComputedStyle(feed).getPropertyValue('padding-bottom'));
-    const obstacles = root.querySelectorAll(decision ? '#fund-decision .prologue-page > *' : '#roster-list.roster-expanded, #idia-directions, #episode-stats, [data-auction-caption], .auction-item, .venus-fund, .game-disclaimer, #game-traffic, #game-population');
+    const obstacles = root.querySelectorAll(decision ? '#fund-decision .prologue-page > *' : '#power-notice p, #roster-list.roster-expanded, #idia-directions, #episode-stats, [data-auction-caption], .auction-item, .venus-fund, .game-disclaimer, #game-traffic, #game-population');
     const boxes = Array.from(obstacles, el => el.getBoundingClientRect())
       .filter(b => b.width && b.left < right + pad && b.right > left - pad)
       .sort((a, b) => b.bottom - a.bottom);
@@ -57,16 +67,23 @@ export function createNotifications(root, reduced) {
   function clear() {
     for (const item of [...active]) remove(item);
     cooldowns.clear();
+    clearPower();
   }
 
   function notify(type, value) {
+    if (type === 'on' || type === 'off') {
+      clearPower();
+      const line = document.createElement('p');
+      line.append(type === 'on' ? 'Electricity Back!' : 'Electricity Restored!');
+      power.hidden = false;
+      power.append(line);
+      powerTimer = setTimeout(clearPower, 3200);
+      return;
+    }
     const [tone, message, cooldown] = messages[type];
     const text = typeof message === 'function' ? message(value) : message;
     const now = performance.now();
     if (now < cooldowns.get(type) || active.some(item => item.text === text)) return;
-    const opposite = type === 'off' ? 'on' : type === 'on' ? 'off' : null;
-    const stale = active.find(item => item.type === opposite);
-    if (stale) remove(stale);
     const rank = { info: 0, success: 1, warning: 2 }[tone];
     if (active.length === 3) {
       const lowest = active.reduce((a, b) => a.rank <= b.rank ? a : b);

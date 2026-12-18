@@ -33,13 +33,14 @@
     content: '';
     position: absolute;
     inset: 0;
-    border: var(--edge) solid black;
+    border: 1px solid black;
     border-radius: inherit;
     z-index: -1;
     background: #10b981;
   }
   [data-game-button]::before {
     z-index: -2;
+    border-width: var(--edge);
     background: #0096ff;
     --offset: calc(var(--depth) - var(--lift));
     translate: var(--offset) var(--offset);

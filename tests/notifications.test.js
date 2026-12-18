@@ -15,6 +15,7 @@ function fixture() {
       child.parentElement = this;
       this.children.push(child);
     }
+    replaceChildren() { this.children = []; }
     setAttribute() {}
     toggleAttribute() {}
     remove() {
@@ -36,7 +37,7 @@ function fixture() {
   });
   const api = create(root, () => false);
   const feed = root.children[0];
-  return { ...api, feed, texts: () => feed.children.map(row => row.text),
+  return { ...api, feed, power: root.children[1], texts: () => feed.children.map(row => row.text),
     advance(ms) {
       now += ms;
       for (const [fn, time] of timers) if (time <= now) fn();
@@ -69,16 +70,21 @@ test('stack keeps warnings, drops duplicate events and clears on session end', (
 });
 
 test('power transitions supersede stale states and dynamic values stay in order', () => {
-  const { notify, texts, advance } = fixture();
+  const { notify, texts, advance, power } = fixture();
   notify('off');
+  assert.equal(power.children[0].text, 'Electricity Restored!');
   advance(2000);
   notify('on');
+  assert.equal(power.children[0].text, 'Electricity Back!');
   advance(2100);
   notify('off');
   notify('activated', 'The Giant');
   notify('milestone', 'Surgery balance');
-  assert.deepEqual(texts(), ['NEPA has taken light.', 'The Giant activated.', 'Surgery balance unlocked.']);
-  advance(5000);
+  assert.deepEqual(texts(), ['The Giant activated.', 'Surgery balance unlocked.']);
+  assert.equal(power.children.length, 1);
+  advance(3200);
+  assert.ok(power.hidden);
+  advance(1800);
   assert.deepEqual(texts(), []);
 });
 

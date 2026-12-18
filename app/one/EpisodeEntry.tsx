@@ -251,12 +251,11 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
       data-reduced={reduced || undefined}
       aria-label={screen === 'title' ? 'Igùn Street' : 'Igún Street'}
       onAnimationEnd={event => {
-        if (event.target !== event.currentTarget) return;
-        if (event.animationName === 'prologue-out' && nextScreen) {
+        if (event.target === page.current && event.animationName === 'prologue-out' && nextScreen) {
           setScreen(nextScreen);
           setNextScreen(null);
         }
-        if (event.animationName === 'episode-entry-exit') setStarted(true);
+        if (event.target === event.currentTarget && event.animationName === 'episode-entry-exit') setStarted(true);
       }}
     >
       {(screen === 'title' || step >= 0) && <Runway visible={screen === 'title' || screen === 'venus'} />}

@@ -59,9 +59,6 @@ export function createPlayerMenu(player, onChange, syncPause, style) {
       equip.title = label;
       equip.setAttribute('aria-label', label);
       button.parentElement.querySelector('[data-status]').textContent = state;
-      if (inspected === key) {
-        dialog.querySelector('[data-description-text]').textContent = button.dataset.description;
-      }
     }
   }
 

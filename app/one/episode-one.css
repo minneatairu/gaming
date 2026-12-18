@@ -349,7 +349,8 @@ body:has(.episode-one) {
     text-align: center;
 }
 .venus-label,
-#venus-goals p {
+#venus-goals p,
+#power-notice p {
     -webkit-text-stroke: 1.2px #000;
     text-stroke: 1.2px #000;
 }
@@ -953,6 +954,7 @@ body[data-episode-screenshot="true"] :is(
 }
 #cupid-performance-notice,
 #venus-goals p,
+#power-notice p,
 #idia-map-tips p {
     margin: 0 0 0.95em;
     font-size: clamp(2.375rem, min(7.5vw, 10dvh), 5.5rem);
@@ -976,6 +978,7 @@ body[data-episode-screenshot="true"] :is(
 }
 
 #venus-goals:not([hidden]),
+#power-notice:not([hidden]),
 #idia-map-tips:not([hidden]) {
     position: fixed;
     inset: 0;
@@ -989,6 +992,7 @@ body[data-episode-screenshot="true"] :is(
     text-align: center;
 }
 #venus-goals p,
+#power-notice p,
 #idia-map-tips p {
     grid-area: 1 / 1;
     font-size: clamp(1.5rem, min(5vw, 6.5dvh), 3.5rem);
@@ -997,9 +1001,14 @@ body[data-episode-screenshot="true"] :is(
     text-shadow: var(--episode-title-shadow);
     animation: idia-instruction-slide 3.2s ease-in-out both;
 }
-#venus-goals:not([hidden]) {
+#venus-goals:not([hidden]),
+#power-notice:not([hidden]) {
     align-items: end;
     padding-bottom: calc(3rem + env(safe-area-inset-bottom, 0px));
+}
+.episode-one:has(#power-notice:not([hidden])) #venus-goals p {
+    visibility: hidden;
+    animation-play-state: paused;
 }
 @keyframes idia-instruction-slide {
     0%, 100% { opacity: 0; }
@@ -1703,8 +1712,9 @@ button.episode-map-dot:focus-visible {
     font: 700 clamp(1rem, min(2vw, 3dvh), 2rem)/1.45 var(--app-font);
 }
 .episode-entry, #intro-replay { --ink: #ead2b6; }
-.episode-entry { z-index: 1500; isolation: isolate; }
-.episode-entry:has(> [data-screen=title], > [data-screen=venus]) {
+.episode-entry {
+    z-index: 1500;
+    isolation: isolate;
     background: #080707 url("https://www.dropbox.com/scl/fi/1v2xe2wfj87kc6srmoud9/background2.jpeg?rlkey=7m8wdsq7d9psoh9n0mtlzgrl5&raw=1") center / cover;
 }
 .prologue-page {
@@ -1721,9 +1731,12 @@ button.episode-map-dot:focus-visible {
     outline: 0;
 }
 @keyframes prologue-out { to { opacity: 0; } }
-.episode-entry[data-leaving] { pointer-events: none; animation: prologue-out 240ms ease-in forwards; }
+.episode-entry[data-leaving] { pointer-events: none; }
+.episode-entry[data-leaving] > :is(.prologue-page, .runway) {
+    animation: prologue-out 240ms ease-in forwards;
+}
 @media (prefers-reduced-motion: no-preference) {
-    .episode-entry:not([data-reduced], [data-leaving], .episode-entry-exiting):has(> .prologue-page:not([data-screen=title])) {
+    .episode-entry:not([data-reduced], [data-leaving], .episode-entry-exiting) > .prologue-page:not([data-screen=title]) {
         animation: prologue-fade 380ms ease-out;
     }
 }
@@ -1858,9 +1871,6 @@ button.episode-map-dot:focus-visible {
 }
 [data-screen=terms] .prologue-type { font-size: min(20vw, 46dvh); }
 :is([data-screen=venus], [data-screen=terms]) .prologue-copy { font-weight: 700; }
-.episode-entry[data-mission] {
-    background: radial-gradient(ellipse, #06050ac2, #06050a94 60%, #030206d9);
-}
 .episode-entry-scene[aria-hidden=true] :is(#loading, #idia-directions, #controls-container) { display: none; }
 .episode-entry-scene[aria-hidden=true]:not([data-revealing]) #episode-hud { visibility: hidden; }
 .episode-entry-scene[data-revealing] #episode-hud { animation: prologue-fade 380ms ease-out both; }

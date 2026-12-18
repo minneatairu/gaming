@@ -16,8 +16,7 @@ function Medallion({ id, title, image, description }: { id: string; title: strin
   const prefix = 'venus-' + id;
   return <button type="button" className={s.medal} data-player={id} data-description={description}
     aria-label={(description ? 'View ' : 'Select ') + title}
-    aria-controls={description ? 'upgrade-details' : undefined}
-    aria-describedby={description ? prefix + '-status' : undefined}>
+    aria-describedby={description ? prefix + '-status ' + prefix + '-caption' : undefined}>
     <svg viewBox="0 0 360 440" aria-hidden="true">
       <defs>
         <clipPath id={prefix + '-outer'}><ellipse cx="180" cy="220" rx="164" ry="204" /></clipPath>
@@ -106,10 +105,10 @@ export default function VenusMenu() {
                 <path className={s.check} d="M-6 0L-1 5L7 -5" />
               </svg>
             </button>
+            <p id={'venus-' + key + '-caption'} className={s.details} data-frame-title="">{props.description}</p>
             <span className={s.sr} id={'venus-' + key + '-status'} data-status="" />
           </div>
         ))}
-        <p id="upgrade-details" className={s.details} aria-live="polite" data-description-text="" />
       </div>
     </section>
     <p role="status" />

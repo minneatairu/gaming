@@ -59,7 +59,7 @@
   gap: 7px clamp(8px, 2.4vw, 36px);
   align-items: start;
 }
-.upgrade { display: grid; justify-items: center; min-width: 0; }
+.upgrade { display: grid; align-content: start; justify-items: center; min-width: 0; container-type: inline-size; }
 .upgrade .medal { width: 100%; }
 .upgrade .opening { background: #000; }
 .upgrade .opening img { top: 10%; height: 80%; object-fit: contain; }
@@ -80,21 +80,18 @@
 .sr { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
 .medal[data-locked] + .state .check, .medal:not([data-locked]) + .state .lock { display: none; }
 .details {
-  grid-row: 2;
   text-align: center;
-  margin: 0;
-  padding: 0 6px;
-  min-height: 46px;
-  font: 700 15px/1.45 var(--app-font);
-  color: #008de8;
+  text-wrap: balance;
+  margin: 7px 0 0;
+  /* Match 30 units in the frame's 360-unit viewBox. */
+  font-size: calc(100cqw / 12);
+  font-family: var(--app-font);
+  color: var(--cupid-id-text-color, #10b981);
 }
-.row:has([data-player=mother][aria-pressed=true]) .details { grid-column: 2; }
-.row:has([data-player=odeshi][aria-pressed=true]) .details { grid-column: 3; }
 @media (max-width: 600px) {
   .menu:has(.upgrades:not([hidden])) { padding-inline: 10px; }
   .row { column-gap: 4px; }
   .state svg { width: 19px; height: 19px; }
-  .details { font-size: 12px; padding-inline: 2px; min-height: 4.35em; }
 }
 .menu [role=status] { text-align: center; }
 @media (max-width: 520px) {
