@@ -1,4 +1,6 @@
 .menu {
+  --gap: clamp(16px, 5vw, 68px);
+  --grid-width: min(100%, 780px + var(--gap));
   position: fixed;
   inset: 0;
   margin: auto;
@@ -33,10 +35,15 @@
 .menu button { color: inherit; cursor: pointer; background: none; }
 .menu button:disabled { cursor: default; }
 .menu :focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
-.menu form button { width: 42px; height: 42px; font: 700 30px/1 var(--app-font); }
+.menu form button { margin-right: 20px; width: 42px; height: 42px; font: 700 30px/1 var(--app-font); }
+.menu header, .dock { --ellipse-inset: calc(var(--portrait-width) * 16 / 360); }
 .menu header {
+  --portrait-width: calc((var(--grid-width) - var(--gap)) / 2);
+  box-sizing: border-box;
+  width: calc(var(--grid-width) - 2 * var(--ellipse-inset));
+  margin-inline: auto;
   display: grid;
-  grid-template-columns: minmax(42px, 1fr) auto minmax(42px, 1fr);
+  grid-template-columns: minmax(62px, 1fr) auto minmax(62px, 1fr);
   align-items: center;
   column-gap: 8px;
   position: sticky;
@@ -46,7 +53,7 @@
   padding: calc(10px + env(safe-area-inset-top, 0px)) 8px 13px;
   border: 1px solid #19a0f5;
   border-radius: 22px;
-  background: url('/venus/frame.webp') center / cover;
+  background: linear-gradient(rgb(0 0 0 / 54%), rgb(0 0 0 / 54%)), url('/venus/frame.webp') center / cover;
 }
 .menu [role=tab] { font: inherit; border: 0; padding: 6px 0; }
 .menu [role=tab][aria-selected=false]:not(:hover, :focus-visible) { opacity: .7; }
@@ -123,10 +130,9 @@
 .pair { row-gap: var(--link-gap); }
 .pair, .row {
   --link-gap: clamp(28px, 5dvh, 56px);
-  --gap: clamp(16px, 5vw, 68px);
   --blue: #19a0f5;
   display: grid;
-  width: min(100%, 780px + var(--gap));
+  width: var(--grid-width);
   margin-inline: auto;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   column-gap: var(--gap);
@@ -147,6 +153,7 @@
   stroke-width: min(1.2px, .055em);
 }
 .medal[aria-pressed=true] .ring { stroke: #008de8; stroke-width: 1px; }
+.character .medal[aria-pressed=true] .ring { stroke-dasharray: 6px 4px; }
 /* The live canvas shares the 246 × 318 portrait opening with the original art. */
 .opening {
   position: absolute;
@@ -171,7 +178,6 @@
   container-type: inline-size;
   /* One portrait canvas, excluding the space between the two. */
   --portrait-width: calc((100cqw - var(--gap)) / 2);
-  --ellipse-inset: calc(var(--portrait-width) * 16 / 360);
 }
 .link {
   position: absolute;

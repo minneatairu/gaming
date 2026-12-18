@@ -1692,7 +1692,7 @@ button.episode-map-dot:focus-visible {
 }
 
 /* Prologue and the pause menu's fullscreen mission replay */
-.episode-entry, #fund-decision, #pause-briefing {
+.episode-entry, #fund-decision {
     --ink: #f4e6d0;
     --prologue-accent: #10b981;
     --gutter: clamp(20px, 5vw, 96px);
@@ -1887,7 +1887,6 @@ button.episode-map-dot:focus-visible {
     text-align: center;
     text-wrap: balance;
 }
-#pause-briefing .mission { min-height: 100%; padding: 4dvh var(--gutter); }
 .mission-heading { font-size: .85em; letter-spacing: .2em; }
 .mission .mission-statement {
     width: 100%;
@@ -2175,6 +2174,7 @@ button.episode-map-dot:focus-visible {
 }
 
 #fund-decision { pointer-events: auto; white-space: normal; text-shadow: none; -webkit-text-stroke: 0; }
+#fund-decision #fund-question:focus { outline: none; }
 #fund-decision[data-phase="decision"] { background: transparent; }
 #fund-decision[data-phase="decision"]::backdrop {
     background: transparent;

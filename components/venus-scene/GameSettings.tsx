@@ -1,5 +1,4 @@
 import GameButton from '@/components/GameButton';
-import MissionBriefing from '@/app/one/MissionBriefing';
 
 const tabs = ['Audio', 'Controls', 'Graphics', 'Accessibility'];
 const controls = [
@@ -34,7 +33,6 @@ export default function GameSettings() {
     <h2 id="settings-title">Paused</h2>
     <div id="pause-actions">
       <GameButton type="button" id="resume-game">Resume</GameButton>
-      <GameButton type="button" id="open-briefing" aria-haspopup="dialog">Mission briefing</GameButton>
     </div>
     <div id="settings-options" hidden>
       <GameButton size="small" type="button" id="settings-back">Back</GameButton>
@@ -92,9 +90,6 @@ export default function GameSettings() {
         <GameButton fullWidth type="button" id="settings-reset">Restore defaults</GameButton>
       </footer>
     </div>
-  </dialog>
-  <dialog id="pause-briefing" aria-label="Mission briefing">
-    <MissionBriefing replay />
   </dialog>
   </>;
 }

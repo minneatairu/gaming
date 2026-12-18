@@ -98,7 +98,6 @@ export function setupSettings(settings, apply, pause) {
     if (options.hidden) resume();
     else show(false);
   };
-  dialog.querySelector('#open-briefing').onclick = () => document.getElementById('pause-briefing').showModal();
   dialog.querySelector('#resume-game').onclick = resume;
   dialog.querySelector('#settings-back').onclick = resume;
   document.getElementById('settings-btn').onclick = () => show(true);
