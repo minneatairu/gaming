@@ -1,5 +1,6 @@
 'use client';
 
+import GameButton from '@/components/GameButton';
 import { useEffect, useRef, useState } from 'react';
 
 export default function EpisodeInfo() {
@@ -27,7 +28,7 @@ export default function EpisodeInfo() {
 
   return (
     <>
-      <button
+      <GameButton size="icon"
         ref={triggerRef}
         type="button"
         aria-label="About Episode I"
@@ -43,7 +44,7 @@ export default function EpisodeInfo() {
         }}
       >
         i
-      </button>
+      </GameButton>
 
       {isOpen && (
         <div

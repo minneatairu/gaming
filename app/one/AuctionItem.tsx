@@ -1,5 +1,6 @@
 'use client';
 
+import GameButton from '@/components/GameButton';
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { useAuctioneer } from '../auctioneer/useAuctioneer';
 import s from '../auctioneer/catalogue.module.css';
@@ -59,15 +60,15 @@ export default function AuctionItem() {
         aria-label="Auctioneer’s item">
         <div className="auction-nav">
           <span>Auctioneer’s item</span>
-          <button type="button" aria-label={active ? 'Stop auctioneer' : 'Listen to this item'}
+          <GameButton size="icon" type="button" aria-label={active ? 'Stop auctioneer' : 'Listen to this item'}
             title={active ? 'Stop' : 'Listen'} onClick={() => read(item.price_id)}>
             {loading ? '…' : <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
               <path d={active ? 'M2 2H14V14H2Z' : 'M3 1L15 8L3 15Z'} />
             </svg>}
-          </button>
-          <button type="button" aria-label="Previous item" onClick={() => move(-1)}>‹</button>
+          </GameButton>
+          <GameButton size="icon" type="button" aria-label="Previous item" onClick={() => move(-1)}>‹</GameButton>
           <span>{index + 1} / {items.length}</span>
-          <button type="button" aria-label="Next item" onClick={() => move(1)}>›</button>
+          <GameButton size="icon" type="button" aria-label="Next item" onClick={() => move(1)}>›</GameButton>
         </div>
         <div aria-live="polite" aria-atomic="true">
           <strong>{item.object_name}</strong>

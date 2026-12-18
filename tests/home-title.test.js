@@ -15,12 +15,14 @@ function load(file, imports, globals = {}) {
   return module.exports;
 }
 
+const gameButton = load('components/GameButton.tsx', {});
 const auctionImports = {
+  '@/components/GameButton': gameButton,
   '../auctioneer/proceeds': load('app/auctioneer/proceeds.ts', {}),
   './Runway': { default: () => null },
-  './MissionBriefing': load('app/one/MissionBriefing.tsx', { './funding': load('app/one/funding.ts', {}), './missionHints': load('app/one/missionHints.ts', {}) }),
+  './MissionBriefing': load('app/one/MissionBriefing.tsx', { '@/components/GameButton': gameButton, './funding': load('app/one/funding.ts', {}), './missionHints': load('app/one/missionHints.ts', {}) }),
   "../../public/episode-one/preferences": load("public/episode-one/preferences.js", {}),
-  './AuctionItem': load('app/one/AuctionItem.tsx', {
+  './AuctionItem': load('app/one/AuctionItem.tsx', { '@/components/GameButton': gameButton,
     '../auctioneer/items.json': { default: require('../app/auctioneer/items.json') },
     '../auctioneer/proceeds': load('app/auctioneer/proceeds.ts', {}),
     '../auctioneer/useAuctioneer': {}, '../auctioneer/catalogue.module.css': {},
@@ -38,7 +40,7 @@ test('home renders Episode One with its stylesheet, stacked title and Play butto
   const episode = load('app/one/page.tsx', { './EpisodeEntry': entry, './EpisodeExperience': { default: () => null } });
   const home = load('app/page.tsx', { './one/page': episode, './one/episode-one.css': {} });
   assert.equal(home.metadata.title, undefined);
-  assert.equal(load('app/layout.tsx', { './globals.css': {} }).metadata.title, 'Igún Street');
+  assert.equal(load('app/layout.tsx', { './globals.css': {}, './game-button.css': {}, '@/components/ButtonSounds': {} }).metadata.title, 'Igún Street');
   assert.equal(home.default, episode.default);
   const html = renderToStaticMarkup(React.createElement(home.default));
   assert.match(html, /episode-entry-scene/);
@@ -95,7 +97,7 @@ test('Play prepares Venus B once while HOLD leaves the scene hidden without an a
   }
   function findButton(label, element = render()[1]) {
     if (!React.isValidElement(element)) return;
-    if (element.type === 'button' && (element.props['aria-label'] ?? element.props.children) === label) return element.props.onClick;
+    if (element.type === gameButton.default && (element.props['aria-label'] ?? element.props.children) === label) return element.props.onClick;
     if (typeof element.type === 'function') return findButton(label, element.type(element.props));
     for (const child of React.Children.toArray(element.props.children)) {
       const click = findButton(label, child);

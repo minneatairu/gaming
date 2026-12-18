@@ -1,5 +1,6 @@
 'use client';
 
+import GameButton from '@/components/GameButton';
 import { useState } from 'react';
 import { generateAuctionList } from './generateAuctionList';
 import items from './items.json';
@@ -51,21 +52,21 @@ export default function Catalogue() {
         <option value="">All categories</option>
         {categories.map(key => <option key={key} value={key}>{label(key)}</option>)}
       </select>
-      <button className={s.listen} disabled={!target} onClick={() => read(target.price_id)}
+      <GameButton className={s.listen} disabled={!target} onClick={() => read(target.price_id)}
         title={target?.object_name}>
         <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
           <path d={active ? 'M2 2H14V14H2Z' : 'M3 1L15 8L3 15Z'} />
         </svg>
         {active ? loading ? 'Loading…' : 'Stop' : 'Listen'}
-      </button>
-      <button className={s.listen} onClick={() => showList(generateAuctionList(items.filter(hasPrice)))}>
+      </GameButton>
+      <GameButton className={s.listen} onClick={() => showList(generateAuctionList(items.filter(hasPrice)))}>
         Generate Auction List
-      </button>
-      {auction && <button onClick={() => showList(null)}>Full catalogue</button>}
+      </GameButton>
+      {auction && <GameButton onClick={() => showList(null)}>Full catalogue</GameButton>}
       <span role="status">{results.length} of {source.length} {auction ? 'auction items' : 'records'}</span>
     </div>
     {error && <small role="alert">{error}</small>}
-    {!results.length && <button onClick={() => { setCategory(''); setQuery(''); }}>Clear filters ×</button>}
+    {!results.length && <GameButton onClick={() => { setCategory(''); setQuery(''); }}>Clear filters ×</GameButton>}
     <ol>
       {results.map(item => <li key={item.price_id} aria-current={active === item.price_id || undefined}>
         <span>{item.year}</span>

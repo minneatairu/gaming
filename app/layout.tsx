@@ -1,6 +1,8 @@
 /* eslint-disable @next/next/no-page-custom-font */
 // app/layout.tsx
 import "./globals.css";
+import "./game-button.css";
+import ButtonSounds from "@/components/ButtonSounds";
 import { Analytics } from "@vercel/analytics/react";
 
 export const metadata = { title: 'Igún Street' };
@@ -24,6 +26,7 @@ export default function RootLayout({
         <link rel="stylesheet" href="https://use.typekit.net/lfo3wly.css" />
       </head>
       <body>
+        <ButtonSounds />
         {children}
         <Analytics />
       </body>

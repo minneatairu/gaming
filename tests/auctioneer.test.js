@@ -75,6 +75,7 @@ test('the HUD and catalogue render the same prices as the auctioneer and pickup 
   let active;
   function renderModule(file) {
     const imports = {
+      '@/components/GameButton': file === 'components/GameButton.tsx' ? undefined : renderModule('components/GameButton.tsx'),
       './items.json': { default: items }, './proceeds': prices,
       './catalogue.module.css': css, './generateAuctionList': {},
       './useAuctioneer': { useAuctioneer: () => ({ playing: true, captions: true, active }) },

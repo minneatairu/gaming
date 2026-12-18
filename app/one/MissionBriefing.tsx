@@ -1,5 +1,6 @@
 "use client";
 
+import GameButton from '@/components/GameButton';
 import { useEffect, useState } from "react";
 import { dollars, goal } from './funding';
 
@@ -50,7 +51,7 @@ export default function MissionBriefing({ onComplete, replay = false, playerCoun
     </h1>
     {replay ? <>
       <div>{Object.values(hints).map(line => <p key={line}>{line}</p>)}</div>
-      <form method="dialog"><button type="submit">BACK TO PAUSE</button></form>
+      <form method="dialog"><GameButton type="submit">BACK TO PAUSE</GameButton></form>
     </> : playerCount !== null && <p className="mission-support">
       <strong>{playerCount.toLocaleString('en-US')}</strong>
       {playerCount === 1 ? 'Player supports the BBL' : 'Players support the BBL'}

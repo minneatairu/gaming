@@ -39,7 +39,7 @@
 .dialog [role=tablist] {
   flex: 1;
   display: flex;
-  gap: 1.5vw;
+  gap: 8px;
 }
 .dialog [role=tab] {
   flex: 1;

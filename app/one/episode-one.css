@@ -172,10 +172,6 @@
             height: 22px;
         }
 
-        #pause-play-btn:hover, #players-btn:hover, #info-btn:hover, #settings-btn:hover, #roster-toggle-btn:hover, #screenshot-mode-btn:hover {
-            opacity: 0.8;
-            transform: scale(1.15);
-        }
 
         #roster-list {
             position: fixed;
@@ -1258,7 +1254,8 @@ button.episode-map-dot:focus-visible {
 
 #players-btn svg { width: 100%; }
 #players-btn { position: relative; }
-#players-btn.has-unlock::after {
+#players-btn:not(.has-unlock) .unlock-dot { display: none; }
+#players-btn.has-unlock .unlock-dot {
     content: "";
     position: absolute;
     right: 0;
@@ -1812,40 +1809,14 @@ button.episode-map-dot:focus-visible {
     font-variant-numeric: tabular-nums;
     letter-spacing: .08em;
 }
-.episode-entry button, #fund-decision button, #pause-briefing button {
-    min-height: 46px;
-    padding: .95em 2.6em;
-    border: 1.5px solid var(--prologue-accent);
-    border-radius: 100px;
-    color: var(--prologue-accent);
-    font: 700 clamp(.85rem, 1.2vw, 1.25rem)/1.2 var(--app-font);
-    letter-spacing: .12em;
-    cursor: pointer;
-}
-.episode-entry footer { gap: 12px; }
-.episode-entry footer button {
-    display: grid;
-    place-items: center;
-    width: 46px;
-    padding: 0;
-    border: 0;
-    border-radius: 0;
-    background: transparent;
-}
-.episode-entry footer button:enabled:hover { background: transparent; color: var(--ink); }
-.episode-entry footer button:focus-visible { outline: 2px solid var(--ink); }
-.episode-entry button:enabled:hover, #fund-decision button:hover, #pause-briefing button {
-    background: var(--prologue-accent);
-    color: #080707;
-}
-.episode-entry button:disabled { cursor: wait; opacity: .65; }
+.episode-entry footer { gap: 10px; }
+.episode-entry footer button { width: 46px; height: 46px; }
 .intro-responses {
     display: grid;
     grid-template-columns: repeat(2, 1fr);
-    gap: min(4vw, 2rem);
+    gap: 10px;
     width: min(100%, 24rem);
 }
-.intro-responses button { padding-inline: .5em; }
 [data-screen=question] .prologue-copy {
     max-width: 24em;
     font-size: min(2.5em, 7vw);
@@ -1951,7 +1922,6 @@ button.episode-map-dot:focus-visible {
 }
 .mission { width: 100%; }
 
-#pause-briefing button:hover { background: var(--ink); border-color: var(--ink); }
 @media (max-width: 520px) {
     #pause-actions:not([hidden]) { flex-direction: column; }
 }
@@ -1976,14 +1946,12 @@ button.episode-map-dot:focus-visible {
     .mission { padding-block: 3dvh; gap: 1.5dvh; font-size: .875rem; }
 
     .mission-amount { font-size: min(15vw, 17dvh); }
-    .mission button { padding-block: .6em; }
 }
 .episode-entry[data-reduced] .runway { animation: none; }
 @media (prefers-reduced-motion: reduce) {
     .runway { animation: none; }
 }
 .runway[hidden] { display: none; }
-[data-screen=title] button:not(:hover) { background: #080707e6; }
 
 .venus-fund tbody tr { position: relative; }
 .venus-fund button { color: inherit; font: inherit; letter-spacing: inherit; cursor: pointer; }
@@ -2189,11 +2157,16 @@ button.episode-map-dot:focus-visible {
 }
 
 #fund-decision { pointer-events: auto; white-space: normal; text-shadow: none; -webkit-text-stroke: 0; }
+#fund-decision[data-phase="decision"] { background: transparent; }
+#fund-decision[data-phase="decision"]::backdrop {
+    background: transparent;
+    -webkit-backdrop-filter: blur(16px) brightness(.55);
+    backdrop-filter: blur(16px) brightness(.55);
+}
 #fund-decision dl { width: min(100%, 30em); font-variant-numeric: tabular-nums; }
 #fund-decision dl div { display: flex; justify-content: space-between; gap: 1em; text-align: left; }
 #fund-decision dl div:last-child { border-top: 1px solid currentColor; margin-top: .5em; padding-top: .5em; }
 #fund-decision a, #fund-decision dl div:last-child { color: var(--prologue-accent); }
-#fund-decision .intro-responses button { padding-inline: .5em; }
 .funding-notes { margin-top: 1.4em; }
 .funding-notes summary { cursor: pointer; }
 .funding-notes a { text-decoration: underline; }
@@ -2222,7 +2195,6 @@ button.episode-map-dot:focus-visible {
     font: 700 .85rem var(--app-font);
     cursor: pointer;
 }
-#intro-replay .exit-replay:is(:hover, :focus-visible) { text-decoration: underline; }
 
 #intro-replay .prologue-page { padding-top: max(52px, 5dvh); }
 #intro-replay .prologue-page:is([data-screen=history], [data-screen=future]) {

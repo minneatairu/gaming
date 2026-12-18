@@ -1,5 +1,6 @@
 'use client';
 
+import GameButton from '@/components/GameButton';
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { createTitleTextShadow, TITLE_TEXT_COLORS } from '@/lib/title-theme';
 
@@ -262,7 +263,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
       <div key={screen} className="prologue-page" data-screen={screen} ref={page} tabIndex={-1}>
         {screen === 'title' && <>
           <h1 className="intro-title" aria-label="Igùn Street"><span>Igùn</span><span>Street</span></h1>
-          <button onClick={() => { setPreparing(true); advance('history'); }}>Play</button>
+          <GameButton size="large" onClick={() => { setPreparing(true); advance('history'); }}>Play</GameButton>
         </>}
         {(screen === 'history' || screen === 'future') && <>
           <p className="prologue-kicker">{screen === 'history' ? 'THE YEAR IS' : '769 YEARS LATER'}</p>
@@ -299,25 +300,25 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
             aria-valuemin={1} aria-valuenow={pageNumber} aria-valuemax={introPages.length}>
             {pageNumber}/{introPages.length}
           </span>
-          <button type="button" aria-label="Previous slide" disabled={pending} onClick={previousSlide}>
+          <GameButton size="icon" type="button" aria-label="Previous slide" disabled={pending} onClick={previousSlide}>
             <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
               <path d="M19 4v16L7 12zM6 4H4v16h2z" />
             </svg>
-          </button>
-          {step >= 0 && <button type="button" aria-label="Continue" onClick={() => advance(narrative[step + 1] ?? 'question')}>
+          </GameButton>
+          {step >= 0 && <GameButton size="icon" type="button" aria-label="Continue" onClick={() => advance(narrative[step + 1] ?? 'question')}>
             <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
               <path d="M5 4v16l12-8zM18 4h2v16h-2z" />
             </svg>
-          </button>}
+          </GameButton>}
         </footer>}
         {screen === 'question' && <>
           <h1 className="prologue-copy" data-selected={pending || undefined}>
             Will U fund her <strong>BBL</strong> or hold the Bronzes in the <strong>West</strong>?
           </h1>
-          {replaying ? <button type="button" onClick={exitReplay}>Return to Game</button> :
+          {replaying ? <GameButton size="large" type="button" onClick={exitReplay}>Return to Game</GameButton> :
           <div className="intro-responses" aria-busy={pending}>
-            <button disabled={pending} onClick={() => decide('FUND')}>FUND</button>
-            <button disabled={pending} onClick={() => decide('HOLD')}>HOLD</button>
+            <GameButton size="large" disabled={pending} onClick={() => decide('FUND')}>FUND</GameButton>
+            <GameButton size="large" disabled={pending} onClick={() => decide('HOLD')}>HOLD</GameButton>
           </div>}
           {!replaying && failed && <p role="alert">Couldn’t save your choice. Please try again.</p>}
         </>}
@@ -328,7 +329,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
           <h1>The Bronzes remain in the West.</h1>
           <strong aria-live="polite" className="prologue-type" style={{ '--digits': hold.toLocaleString('en-US').length } as CSSProperties}>{hold.toLocaleString('en-US')}</strong>
           <p>Visitors have chosen to HOLD.</p>
-          <button onClick={() => advance('question')}>RECONSIDER</button>
+          <GameButton size="large" onClick={() => advance('question')}>RECONSIDER</GameButton>
         </>}
       </div>
     </section>
@@ -371,7 +372,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
         }}>
         {replaying && <>
           {intro}
-          <button className="exit-replay" type="button" onClick={exitReplay}>Exit Replay</button>
+          <GameButton size="small" className="exit-replay" type="button" onClick={exitReplay}>Exit Replay</GameButton>
         </>}
       </dialog>
     </>

@@ -1,5 +1,6 @@
 'use client';
 
+import GameButton from '@/components/GameButton';
 import styles from './ScreenSizeNotice.module.css';
 
 export default function ScreenSizeNotice({ showEmailLink = false }: { showEmailLink?: boolean }) {
@@ -16,9 +17,9 @@ export default function ScreenSizeNotice({ showEmailLink = false }: { showEmailL
     >
       Venus of Benin is best viewed on desktops. Please use &gt; 900px
       {showEmailLink && (
-        <button className={styles.emailButton} type="button" onClick={emailLink}>
+        <GameButton className={styles.emailButton} type="button" onClick={emailLink}>
           Send link to email
-        </button>
+        </GameButton>
       )}
     </aside>
   );

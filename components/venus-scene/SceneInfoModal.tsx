@@ -1,5 +1,6 @@
 'use client';
 
+import GameButton from '@/components/GameButton';
 import { useState, type ReactNode } from 'react';
 import content from './aboutContent.json';
 import s from './SceneInfoModal.module.css';
@@ -58,7 +59,7 @@ export default function SceneInfoModal({ children }: { children: ReactNode }) {
       <header>
         <div role="tablist" aria-label="Information sections">
           {tabs.map((tab, index) => (
-            <button key={tab} type="button" role="tab" id={'info-tab-' + index}
+            <GameButton size="small" key={tab} type="button" role="tab" id={'info-tab-' + index}
               aria-controls={'info-section-' + index} aria-selected={index === active}
               tabIndex={index === active ? 0 : -1}
               onFocus={() => {
@@ -73,11 +74,11 @@ export default function SceneInfoModal({ children }: { children: ReactNode }) {
                 event.preventDefault();
                 setActive(next);
                 document.getElementById('info-tab-' + next)?.focus();
-              }}>{tab}</button>
+              }}>{tab}</GameButton>
           ))}
         </div>
         <form method="dialog">
-          <button id="info-modal-close" aria-label="Close Information">×</button>
+          <GameButton size="icon" id="info-modal-close" aria-label="Close Information">×</GameButton>
         </form>
       </header>
       {tabs.map((tab, index) => (

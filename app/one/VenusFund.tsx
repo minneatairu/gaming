@@ -1,5 +1,6 @@
 "use client";
 
+import GameButton from '@/components/GameButton';
 import Image from "next/image";
 import { useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
 import VenusMenu from "./VenusMenu";
@@ -14,11 +15,11 @@ function Receipt({ index, rows, paid, back }: {
   const tier = tiers[index];
   return <section className="fund-receipt" aria-label={tier.name}>
     <header>
-      <button type="button" autoFocus onClick={back} aria-label="Back to BBL Fund">
+      <GameButton size="icon" type="button" autoFocus onClick={back} aria-label="Back to BBL Fund">
         <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden="true">
           <path d="M11 4l-8 8 8 8M3 12h18" />
         </svg>
-      </button>
+      </GameButton>
       <h3>{tier.name}</h3>
       <span>{dollars.format(tier.cost)}</span>
     </header>
@@ -125,8 +126,8 @@ export default function VenusFund() {
           <h1 id="fund-question" tabIndex={-1} className="prologue-copy">Why stop at one BBL? Let&apos;s build a BBL Factory.</h1>
           <p>Keep your balance and finish, or invest toward {usd(factoryGoal)}.</p>
           <div className="intro-responses">
-            <button type="button" onClick={() => credit("KEEP")}>KEEP</button>
-            <button type="button" onClick={() => credit("INVEST")}>INVEST</button>
+            <GameButton size="large" type="button" onClick={() => credit("KEEP")}>KEEP</GameButton>
+            <GameButton size="large" type="button" onClick={() => credit("INVEST")}>INVEST</GameButton>
           </div>
         </> : phase === "complete" && <>
           <h1 id="fund-question" tabIndex={-1} className="prologue-copy">{factory ? "BBL Factory funded" : "BBL funded"}</h1>
@@ -137,7 +138,7 @@ export default function VenusFund() {
             <div><dt>BBL Factory expenditure</dt><dd>{usd(factory)}</dd></div>
             <div><dt>Remaining balance</dt><dd>{usd(balance)}</dd></div>
           </dl>
-          <a href="/">Return to title</a>
+          <a data-game-button="regular" href="/">Return to title</a>
         </>}
       </div>
     </dialog>

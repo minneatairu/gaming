@@ -1,3 +1,4 @@
+import GameButton from '@/components/GameButton';
 import MissionBriefing from '@/app/one/MissionBriefing';
 
 const tabs = ['Audio', 'Controls', 'Graphics', 'Accessibility'];
@@ -32,14 +33,14 @@ export default function GameSettings() {
   <dialog id="scene-settings" aria-labelledby="settings-title">
     <h2 id="settings-title">Paused</h2>
     <div id="pause-actions">
-      <button type="button" id="resume-game">Resume</button>
-      <button type="button" id="open-briefing" aria-haspopup="dialog">Mission briefing</button>
+      <GameButton type="button" id="resume-game">Resume</GameButton>
+      <GameButton type="button" id="open-briefing" aria-haspopup="dialog">Mission briefing</GameButton>
     </div>
     <div id="settings-options" hidden>
-      <button type="button" id="settings-back">Back</button>
+      <GameButton size="small" type="button" id="settings-back">Back</GameButton>
       <div role="tablist" aria-label="Settings">
-        {tabs.map((tab, i) => <button key={tab} type="button" role="tab" id={'tab-' + tab}
-          aria-selected={i === 0} tabIndex={i ? -1 : 0} aria-controls={'panel-' + tab}>{tab}</button>)}
+        {tabs.map((tab, i) => <GameButton size="small" key={tab} type="button" role="tab" id={'tab-' + tab}
+          aria-selected={i === 0} tabIndex={i ? -1 : 0} aria-controls={'panel-' + tab}>{tab}</GameButton>)}
       </div>
       <section role="tabpanel" id="panel-Audio" aria-labelledby="tab-Audio">
         {slider('master', 'Master volume')}
@@ -60,14 +61,14 @@ export default function GameSettings() {
         <div className="street-controls">
           <p>In third person, move relative to the camera. Over the shoulder, steer with A/D and walk forward or back with W/S.</p>
           <div>
-            <button type="button" data-player-action="view" aria-pressed="false">Over the shoulder</button>
-            <button type="button" data-player-action="center">Recenter</button>
+            <GameButton type="button" data-player-action="view" aria-pressed="false">Over the shoulder</GameButton>
+            <GameButton type="button" data-player-action="center">Recenter</GameButton>
           </div>
           <p>Jump toward an empty bus roof to ride it. Walk off or jump away to dismount.</p>
           <p>Move your character when you resume</p>
           <div>
-            <button type="button" data-player-action="entrance" aria-pressed="false">Outside arch</button>
-            <button type="button" data-player-action="stall" aria-pressed="false">Beside stall</button>
+            <GameButton type="button" data-player-action="entrance" aria-pressed="false">Outside arch</GameButton>
+            <GameButton type="button" data-player-action="stall" aria-pressed="false">Beside stall</GameButton>
           </div>
         </div>
         {slider('sensitivity', 'Camera sensitivity', 10, 200)}
@@ -88,7 +89,7 @@ export default function GameSettings() {
         {toggle('minimap', 'Show minimap')}
       </section>
       <footer>
-        <button type="button" id="settings-reset">Restore defaults</button>
+        <GameButton fullWidth type="button" id="settings-reset">Restore defaults</GameButton>
       </footer>
     </div>
   </dialog>

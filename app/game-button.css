@@ -1,0 +1,88 @@
+/* The face follows the label. Counter-translate the blue base to keep it planted.
+   Layered overrides leave screen-specific positioning and visibility intact. */
+@layer game-button {
+  [data-game-button] {
+    --depth: 4px;
+    --lift: 0px;
+    --edge: 2px;
+    position: relative;
+    isolation: isolate;
+    box-sizing: border-box;
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    gap: .35em;
+    padding: .55em 1em !important;
+    border: 0 !important;
+    border-radius: 999px !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
+    -webkit-text-stroke: 0 !important;
+    color: black !important;
+    font: 700 1rem/1.15 var(--app-font) !important;
+    letter-spacing: .025em !important;
+    text-decoration: none !important;
+    text-align: center;
+    cursor: pointer;
+    opacity: 1 !important;
+    translate: var(--lift) var(--lift);
+    transition: translate 95ms ease-out !important;
+  }
+  [data-game-button]::before, [data-game-button]::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border: var(--edge) solid black;
+    border-radius: inherit;
+    z-index: -1;
+    background: #10b981;
+  }
+  [data-game-button]::before {
+    z-index: -2;
+    background: #0096ff;
+    --offset: calc(var(--depth) - var(--lift));
+    translate: var(--offset) var(--offset);
+    transition: translate 95ms ease-out;
+  }
+  [data-game-button=large] {
+    --depth: 5px;
+    --edge: 3px;
+    font-size: clamp(1.125rem, 1.7vw, 1.5rem) !important;
+    padding: .6em 1.65em !important;
+  }
+  [data-game-button=small] {
+    --depth: 3px;
+    font-size: clamp(.8rem, 1.15vw, 1rem) !important;
+    padding: .48em .85em !important;
+  }
+  [data-game-button=icon] {
+    --depth: 3px;
+    padding: 4px !important;
+    font-size: 1.4rem !important;
+    line-height: 1 !important;
+  }
+  [data-game-button][data-full-width] { width: 100%; }
+  [data-game-button][role=tab] {
+    font-size: inherit !important;
+    padding-inline: .45em !important;
+  }
+  [data-game-button]:is([aria-selected=true], [aria-pressed=true]) {
+    text-decoration: underline !important;
+    text-underline-offset: .13em;
+  }
+  @media (hover:hover) {
+    [data-game-button]:hover:not(:disabled) { --lift: -1px; }
+  }
+  [data-game-button]:active:not(:disabled) { --lift: calc(var(--depth) - 1px); }
+  [data-game-button]:disabled { filter: saturate(.28); cursor: not-allowed !important; }
+  [data-game-button]:focus-visible { outline: 2px solid #ffe12f !important; outline-offset: 5px !important; }
+  [data-game-button][hidden] { display: none !important; }
+  @media (prefers-reduced-motion: reduce) {
+    [data-game-button], [data-game-button]::before { transition: none !important; }
+  }
+  .intro-responses [data-game-button] { padding-inline: .4em !important; }
+  #idia-directions [data-game-button]:nth-child(n+5) { font-size: .8rem !important; }
+  #scene-settings [role=tab], #info-modal [role=tab] { padding-inline: .25em !important; }
+  #info-modal [role=tab] { font-size: clamp(10px, 3vw, 17px) !important; }
+}

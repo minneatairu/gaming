@@ -1,3 +1,4 @@
+import GameButton from '@/components/GameButton';
 import { hints } from './missionHints';
 import Starfield from '@/components/Starfield';
 import SceneCrescentMoon from '@/components/venus-scene/SceneCrescentMoon';
@@ -15,12 +16,12 @@ export default function EpisodeExperience() {
       <EpisodeHud />
       <div id="idia-directions" aria-label="Move Venus" role="group" hidden>
         {['Up', 'Left', 'Down', 'Right'].map((direction, i) => (
-          <button type="button" key={direction} data-move={`Arrow${direction}`} aria-label={direction}>{'↑←↓→'[i]}</button>
+          <GameButton size="icon" type="button" key={direction} data-move={`Arrow${direction}`} aria-label={direction}>{'↑←↓→'[i]}</GameButton>
         ))}
-        <button type="button" data-move="ShiftLeft">Run</button>
-        <button type="button" data-player-action="jump">Jump</button>
-        <button type="button" data-player-action="view" aria-label="Over the shoulder" aria-pressed="false">View</button>
-        <button type="button" data-player-action="center" aria-label="Recenter camera">Center</button>
+        <GameButton size="icon" type="button" data-move="ShiftLeft">Run</GameButton>
+        <GameButton size="icon" type="button" data-player-action="jump">Jump</GameButton>
+        <GameButton size="icon" type="button" data-player-action="view" aria-label="Over the shoulder" aria-pressed="false">View</GameButton>
+        <GameButton size="icon" type="button" data-player-action="center" aria-label="Recenter camera">Center</GameButton>
       </div>
       <div id="venus-goals" hidden aria-live="polite">
         <p data-listen={hints.listen} data-identify={hints.identify} />

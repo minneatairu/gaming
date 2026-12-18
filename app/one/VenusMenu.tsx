@@ -1,3 +1,4 @@
+import GameButton from '@/components/GameButton';
 import { options } from '../../public/episode-one/style-options';
 import s from './VenusMenu.module.css';
 
@@ -50,11 +51,11 @@ function Medallion({ id, title, image, description }: { id: string; title: strin
 export default function VenusMenu() {
   return <dialog id="players-dialog" className={s.menu} aria-label="Venus">
     <header>
-      <form method="dialog"><button aria-label="Close VENUS">×</button></form>
+      <form method="dialog"><GameButton size="icon" aria-label="Close VENUS">×</GameButton></form>
     </header>
     <div role="tablist" aria-label="Venus customization">
-      <button role="tab" id="character-tab" aria-controls="venus-character" aria-selected="true">Character</button>
-      <button role="tab" id="upgrades-tab" aria-controls="venus-upgrades" aria-selected="false" tabIndex={-1}>Upgrades</button>
+      <GameButton size="small" role="tab" id="character-tab" aria-controls="venus-character" aria-selected="true">Character</GameButton>
+      <GameButton size="small" role="tab" id="upgrades-tab" aria-controls="venus-upgrades" aria-selected="false" tabIndex={-1}>Upgrades</GameButton>
     </div>
     <section role="tabpanel" id="venus-character" aria-labelledby="character-tab" className={s.character}>
       <div className={s.pair}>
@@ -66,7 +67,7 @@ export default function VenusMenu() {
           <section id="venus-style" aria-label="Character Customizer" className={s.styling}>
             <div className={s.head}>
               <span className={s.led} aria-hidden="true" />
-              <button type="button" data-reset-style="" title="Reset appearance" aria-label="Reset appearance">Reset</button>
+              <GameButton size="small" type="button" data-reset-style="" title="Reset appearance" aria-label="Reset appearance">Reset</GameButton>
             </div>
             <div className={s.controls}>
               {Object.entries(options).map(([key, choices]) => (

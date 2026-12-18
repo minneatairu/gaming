@@ -28,7 +28,7 @@
 .menu button:disabled { cursor: default; }
 .menu :focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
 .menu form button { width: 42px; height: 42px; font: 700 30px/1 var(--app-font); }
-.menu [role=tablist] { gap: clamp(20px, 5vw, 48px); margin-top: 1.5dvh; }
+.menu [role=tablist] { gap: 10px; margin-top: 1.5dvh; }
 .menu [role=tab] {
   padding: 10px 0;
   font: inherit;
