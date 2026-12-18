@@ -1,13 +1,13 @@
+import { createIgunStreet } from '/episode-one/igun-street.js';
 import { chooseCupidColor, createCupidFinishes, finishCupidMesh } from '/episode-one/cast.js?v=cast-ear';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 
-import { addCupidLighting, applySceneToneMapping, createCheckerboardMaterial } from '/episode-one/scene-look.js?v=cream-tiles';
+import { addCupidLighting, applySceneToneMapping } from '/episode-one/scene-look.js?v=cream-tiles';
 
 const CUPID_SIZE = 3.5;
 const SCENE_SCALE = CUPID_SIZE / 9.5;
-const GROUND_SIZE = 240 * SCENE_SCALE;
 const FRAME_INTERVAL = 1000 / 30;
 const WALK_SPEED_SCALE = 0.7;
 const MAX_RENDER_PIXELS = 240_000;
@@ -24,19 +24,15 @@ export function mountMobileCupid(canvas, onReady, onError) {
     }
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color('#130a12');
+
     addCupidLighting(THREE, scene, { scale: SCENE_SCALE, groundLevel: 0 });
 
-    const floorGeometry = new THREE.PlaneGeometry(GROUND_SIZE, GROUND_SIZE);
-    const floorMaterial = createCheckerboardMaterial(THREE, GROUND_SIZE, SCENE_SCALE);
-    const floor = new THREE.Mesh(floorGeometry, floorMaterial);
-    floor.rotation.x = -Math.PI / 2;
-    scene.add(floor);
+    const street = createIgunStreet(renderer, 0, 6.5 * SCENE_SCALE);
 
     const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 80);
     camera.layers.enable(1);
-    camera.position.set(0, 4, 14);
-    camera.lookAt(0, 1.25, 0);
+    camera.position.set(0, 2, 16);
+    camera.lookAt(0, 3.1, 0);
     renderer.setPixelRatio(1);
     applySceneToneMapping(THREE, renderer);
 
@@ -65,7 +61,7 @@ export function mountMobileCupid(canvas, onReady, onError) {
         camera.updateProjectionMatrix();
         const scale = Math.min(1, Math.sqrt(MAX_RENDER_PIXELS / (width * height)));
         renderer.setSize(Math.max(1, Math.floor(width * scale)), Math.max(1, Math.floor(height * scale)), false);
-        renderer.render(scene, camera);
+        street.frame(scene, camera, model?.position);
     }
 
     function animate(now) {
@@ -93,7 +89,7 @@ export function mountMobileCupid(canvas, onReady, onError) {
         model.position.x = 2.3 * Math.sin(angle);
         model.position.z = 1.65 * Math.cos(angle);
         model.rotation.y = Math.atan2(2.3 * Math.cos(angle), -1.65 * Math.sin(angle));
-        renderer.render(scene, camera);
+        street.frame(scene, camera, model?.position);
         if (!rendered) {
             rendered = true;
             onReady();
@@ -167,9 +163,7 @@ export function mountMobileCupid(canvas, onReady, onError) {
         if (model) disposeModel(model);
         finishes.body.dispose();
         finishes.ear.dispose();
-        floorGeometry.dispose();
-        floorMaterial.map.dispose();
-        floorMaterial.dispose();
+        street.dispose();
         draco.dispose();
         renderer.dispose();
     };

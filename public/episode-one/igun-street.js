@@ -1,0 +1,5002 @@
+// Environment pass adapted from Igun Street Two Salon Posters.
+// The street faces +Z. Three's default camera faces -Z, so reflect Z on entry.
+export function createIgunStreet(renderer, groundLevel, scale = 6.5) {
+  const gl = renderer.getContext();
+  const buffers = [],
+    textures = [];
+  function buffer() {
+    const b = gl.createBuffer();
+    buffers.push(b);
+    return b;
+  }
+  function newTexture() {
+    const t = gl.createTexture();
+    textures.push(t);
+    return t;
+  }
+  renderer.resetState();
+  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+  const PI = Math.PI,
+    C = (v, a, b) => Math.max(a, Math.min(b, v)),
+    rand = (a, b) => a + Math.random() * (b - a),
+    angle = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+  const N = Math.max(
+    2,
+    Math.min(
+      gl.drawingBufferWidth < 900 ? 8 : 16,
+      Math.floor((gl.getParameter(gl.MAX_FRAGMENT_UNIFORM_VECTORS) - 25) / 2),
+    ),
+  );
+  const prec = gl.getShaderPrecisionFormat(gl.FRAGMENT_SHADER, gl.HIGH_FLOAT).precision ? 'highp' : 'mediump';
+  const header = `precision ${prec} float;\nprecision mediump int;\n`;
+  const vary = `varying ${prec} vec3 p,n;varying ${prec} vec4 c;varying ${prec} vec2 uv;varying ${prec} float depth;varying ${prec} vec3 localPos;uniform ${prec} vec3 eye;uniform ${prec} vec2 shift,clipDepth;`;
+  const vs =
+    header +
+    vary +
+    `attribute vec3 pos,norm;attribute vec4 col;attribute vec2 tex;uniform vec3 origin,pivot;uniform vec2 yaw,view,pitch,focal,spin;uniform float scale,windTime,windEnabled;uniform int mode;
+// Each object has its own gust interval, phase, duration and amplitude.
+vec2 gust(float seed){
+ float period=14.+19.*fract(seed*7.31+.17);
+ float dur=2.8+2.6*fract(seed*11.87+.31);
+ float t=mod(windTime+period*fract(seed*13.97+.13),period);
+ float envelope=sin(3.14159265*clamp(t/dur,0.,1.));
+ return vec2(envelope*envelope*windEnabled,t);
+}
+void main(){
+// Infinite checkerboard: full-screen camera rays, independent of world mesh bounds.
+if(mode==6){p=vec3(0.);n=vec3(0.,1.,0.);c=vec4(1.,1.,1.,0.);uv=tex;depth=0.;localPos=vec3(0.);gl_Position=vec4(pos.xy,0.,1.);return;}
+localPos=pos;vec3 deformed=pos;
+if(mode==3){
+ // The frame is static. Taut canvas moves in separate gusts, while ripped edges
+ // respond to a small, continuous breeze with larger intermittent fluctuations.
+ vec2 g=gust(col.r);float u=tex.x,t=tex.y;
+ float loose=col.b,flex=col.g;
+ float phase=windTime*(3.4+1.5*col.r)-u*21.+col.r*9.;
+ float ripple=sin(phase)+.35*sin(phase*1.71+t*7.);
+ float torn=loose*windEnabled*(.040+.075*g.x);
+ if(col.a>15.5){
+  deformed.x-=sign(pos.x)*(g.x*flex*(.045+.065*sin(g.y*5.7-u*15.+col.r*5.))+torn*ripple);
+  deformed.y+=g.x*flex*(.020+.032*sin(g.y*5.7-u*15.))+torn*.48*sin(phase+.9);
+  deformed.z+=torn*.35*sin(phase+1.8);
+ }else{
+  deformed.y+=g.x*flex*(.055+.055*sin(g.y*4.2-u*13.+t*4.+col.r*5.))+torn*.48*sin(phase+.9);
+  deformed.x-=sign(pos.x)*torn*ripple;
+  deformed.z+=torn*.35*sin(phase+1.8);
+ }
+}else if(mode==10){
+ float u=tex.x,t=tex.y;vec2 g=gust(fract(abs(pos.z)*.173+abs(pos.x)*.39));
+ float flap=t*t*windEnabled*(.018+.065*g.x);
+ deformed.x+=flap*sin(windTime*3.1+u*7.+pos.z*.23);
+ deformed.z+=flap*.24*sin(windTime*2.7+u*4.);
+}else if(mode==8){
+ // A cable flexes sideways and vertically, tapering to zero at both poles.
+ vec2 g=gust(tex.y);float t=clamp(tex.x,0.,1.);
+ float taper=4.*t*(1.-t),phase=g.y*3.4-t*5.+tex.y*6.;
+ float side=.12*g.x*taper*sin(phase);
+ deformed.x+=col.a>14.5?0.:side;
+ deformed.z+=col.a>14.5?side:0.;
+ deformed.y+=.045*g.x*taper*sin(phase+.85);
+}
+vec3 v=deformed-pivot,N=norm;v=vec3(v.x,v.y*spin.x-v.z*spin.y,v.y*spin.y+v.z*spin.x)+pivot;N=vec3(N.x,N.y*spin.x-N.z*spin.y,N.y*spin.y+N.z*spin.x);v*=scale;p=vec3(v.x*yaw.x+v.z*yaw.y,v.y,-v.x*yaw.y+v.z*yaw.x)+origin;n=vec3(N.x*yaw.x+N.z*yaw.y,N.y,-N.x*yaw.y+N.z*yaw.x);c=col;uv=tex;v=p-eye;float x=v.x*view.x-v.z*view.y,z=v.x*view.y+v.z*view.x,y=v.y*pitch.x-z*pitch.y;z=z*pitch.x+v.y*pitch.y;depth=z;gl_Position=vec4(x*focal.x,y*focal.y,clipDepth.x*z+clipDepth.y,z);gl_Position.xy-=shift*z;}`;
+  const fs =
+    header +
+    vary +
+    `uniform float amb,street,car,gloss,refl,fog,blackout,brake,tiles;uniform vec3 tint,floorLight,floorDark;uniform vec2 yaw,view,pitch,focal;uniform float aerialGround,floorFinish;uniform vec2 renderSize;uniform vec4 lamps[${N}],directions[${N}];uniform sampler2D image,environment,weatherMap,plaidMap;uniform int mode;// Rotate the checker grid 15 degrees relative to the street, including reflected tiles.
+vec2 tileAxes(vec2 q){return vec2(0.965925826*q.x+0.258819045*q.y,-0.258819045*q.x+0.965925826*q.y);}
+vec3 reflectWorld(vec3 R){float side=R.x>0.?1.:-1.,t=1000.,g=1000.;if(abs(R.x)>.001)t=(side*7.26-p.x)/R.x;if(R.y<-.001)g=(-.015-p.y)/R.y;if(t<0.)t=1000.;if(g<0.)g=1000.;vec3 e=vec3(.012,.018,.028);if(g<t&&g<100.){vec3 q=p+R*g;e=mix(floorLight*vec3(.51,.4851769912,.4423469388),floorDark*vec3(.8925,.8925,.95625),mod(dot(floor(tileAxes(q.xz)/max(tiles,.001)),vec2(1.)),2.));}else if(t<100.){vec3 q=p+R*t;float b=side>0.?.5:0.;if(q.y>0.&&q.y<8.)e=texture2D(environment,vec2(clamp((q.z+28.)/176.,0.,1.),clamp(b+(1.-q.y/8.)*.5,b+.003,b+.497))).rgb;}return e*(.20+.68*amb+.16*street)*exp(-min(t,g)*.009);}void main(){
+if(mode==7){gl_FragColor=vec4(0.);return;}
+vec3 surface=p;float surfaceDepth=depth;vec3 base=c.rgb;float groundHorizon=1.;
+if(mode==6){
+ vec2 rayXY=(uv*2.-1.+shift)/focal;
+ float rz=pitch.x-rayXY.y*pitch.y;
+ vec3 ray=vec3(rayXY.x*view.x+rz*view.y,rayXY.y*pitch.x+pitch.y,-rayXY.x*view.y+rz*view.x);
+ if(ray.y>=-.00001||eye.y<=-.015)discard;
+ float t=(-.015-eye.y)/ray.y;
+ surfaceDepth=t;
+ surface=eye+ray*t;surface.y=-.015;
+ // Analytically integrate the two square waves over a screen pixel's ground footprint.
+ // This smooths tile boundaries at every distance, not just at the horizon.
+ float checker=.5;
+ if(ray.y<-.002){
+  float tileSize=max(tiles,.001);
+  vec2 cell=mod(tileAxes(surface.xz)/tileSize,2.);
+  vec3 rayDx=vec3(view.x,0.,-view.y)*(2./(renderSize.x*focal.x));
+  vec3 rayDy=vec3(-pitch.y*view.y,pitch.x,-pitch.y*view.x)*(2./(renderSize.y*focal.y));
+  vec2 dx=tileAxes(rayDx.xz-ray.xz*(rayDx.y/ray.y))*(t/tileSize);
+  vec2 dy=tileAxes(rayDy.xz-ray.xz*(rayDy.y/ray.y))*(t/tileSize);
+  vec2 width=max(abs(dx)+abs(dy),vec2(.0001));
+  // The antiderivative of a +/-1 square wave is a periodic triangle.
+  // The product of its two box-filtered axes is the filtered checkerboard.
+  vec2 lo=cell-.5*min(width,vec2(64.));
+  vec2 hi=cell+.5*min(width,vec2(64.));
+  vec2 integral=(abs(mod(lo,2.)-1.)-abs(mod(hi,2.)-1.))/width;
+  checker=clamp(.5-.5*integral.x*integral.y,0.,1.);
+ }
+ base=mix(floorLight,floorDark,checker);
+ groundHorizon=smoothstep(.001,.12,-ray.y);
+}
+float vis=exp(-pow(max(0.,surfaceDepth-23.)*fog*.035,1.65));
+// Interior panes are individually switched by the scene scheduler, not global lighting.
+if(mode==9){gl_FragColor=vec4(c.rgb*vis,1.);return;}
+
+// Keep high-angle ground visible all the way across the aerial view; preserve street fog.
+if(mode==6){
+ vis=mix(vis,max(vis,.58*groundHorizon),aerialGround);
+ // The infinite floor has no geometric edge. Its distant perimeter dissolves into night.
+ float edge=max(abs(surface.x)/92.,max((surface.z-151.)/64.,(-30.-surface.z)/64.));
+ vis*=1.-smoothstep(.76,1.36,edge);
+}else if(mode==0||mode==1||mode==3||mode==8||mode==11){
+ // In the development aerial view, make the surrounding roofs legible against the floor.
+ float aerialFade=exp(-max(0.,surfaceDepth-18.)*.012);
+ vis=mix(vis,max(vis,.68*aerialFade),aerialGround);
+}
+if(mode==5){vec2 q=uv*2.-1.;float a=(1.-smoothstep(.35,1.,abs(q.x)))*(1.-smoothstep(.48,1.,abs(q.y)));gl_FragColor=vec4(0.,0.,0.,a*c.a*vis);return;}if(mode==2){gl_FragColor=vec4(c.rgb*vis,texture2D(image,uv).a*c.a*vis);return;}if(mode==12){vec3 normal=normalize(n);vec3 illumination=vec3(.30+.55*amb);for(int i=0;i<${N};i++){vec4 l=lamps[i];if(l.w<=0.||directions[i].z>1.5)continue;vec3 d=l.xyz-surface;float dd=dot(d,d);float facing=max(dot(normal,d)*inversesqrt(max(dd,.001)),0.);illumination+=vec3(1.,.86,.68)*l.w*(.14+.86*facing)*3.2/(dd+3.);}
+ vec3 photo=texture2D(image,uv).rgb;gl_FragColor=vec4(photo*min(illumination,vec3(1.0))*vis,1.);return;}if(mode==1||mode==11){vec4 t=texture2D(image,uv);if(t.a<.05)discard;float decalLight=mode==11?mix(.90+.10*amb,.48,blackout):mix(1.,.28,blackout);gl_FragColor=vec4(t.rgb*decalLight*vis,t.a);return;}vec3 V=normalize(eye-surface),nn=normalize(n);if(dot(nn,V)<0.)nn=-nn;vec3 R=reflect(-V,nn),light=vec3(.18,.20,.28)+vec3(.58,.58,.64)*amb,spec=vec3(0.),extra=vec3(0.);bool paint=c.a>3.5&&c.a<4.5;bool busGlass=mode==0&&c.a>18.5&&c.a<19.5;bool glass=(c.a>4.5&&c.a<5.5)||busGlass;bool metal=c.a>5.5&&c.a<6.5;bool rubber=c.a>6.5&&c.a<7.5;bool cloth=c.a>7.5&&c.a<8.5;bool masonry=mode==0&&c.a>8.5&&c.a<9.5;bool agedRoof=mode==0&&c.a>9.5&&c.a<10.5;bool paintedWood=mode==0&&c.a>11.5&&c.a<12.5;bool oldMetal=mode==0&&c.a>12.5&&c.a<13.5;bool raisedLetter=mode==0&&c.a>13.5&&c.a<14.5;bool ghanaBag=mode==0&&c.a>17.5&&c.a<18.5;bool cargo=mode==0&&((c.a>14.5&&c.a<15.5)||ghanaBag);bool architecture=masonry||agedRoof||paintedWood||oldMetal||raisedLetter||mode==3;vec3 archDirect=vec3(0.),archSpec=vec3(0.),paintDirect=vec3(0.),enamelSpec=vec3(0.);float ground=1.-smoothstep(.015,.07,surface.y);for(int i=0;i<${N};i++){vec4 l=lamps[i],a=directions[i];if(l.w<=0.)continue;vec3 d=surface-l.xyz;float dd=dot(d,d);if(dd>225.)continue;vec3 tc;float k,pool=0.;if(a.z<.5){tc=vec3(1.,.75,.41);k=l.w*11.5/(dd+5.)*max(0.,1.-dd/155.);vec2 q=d.xz/vec2(4.5,5.6);pool=exp(-dot(q,q)*1.8)*l.w*ground*1.25;}else if(a.z<1.5){tc=vec3(1.,.79,.49);k=l.w*5.2/(dd+1.3)*max(0.,1.-dd/27.)*(1.-smoothstep(2.62,3.05,surface.y));vec2 q=d.xz/vec2(1.65,2.2);pool=exp(-dot(q,q)*1.65)*l.w*ground*.85;}else{float f=dot(d.xz,a.xy),s=dot(d.xz,vec2(-a.y,a.x)),cone=smoothstep(-.05,.6,f);tc=a.z<2.5?vec3(1.,.94,.76):vec3(1.,.11,.045);k=l.w*3.1/(dd+1.5)*cone;float w=.65+max(f,0.)*.19,q=(f-3.1)/3.5;if(a.z<2.5)pool=exp(-s*s/(w*w)-q*q)*cone*l.w*ground*1.55;}light+=tc*(k+pool);extra+=tc*pool*.1;vec3 L=-d*inversesqrt(max(dd,.001)),B=L+V;B*=inversesqrt(max(dot(B,B),.001));if(architecture||cargo){float nd=max(dot(nn,L),0.);archDirect+=tc*k*(.12+.88*nd);if(agedRoof||oldMetal||raisedLetter)archSpec+=tc*k*pow(max(dot(nn,B),0.),agedRoof?15.:25.)*nd;}if(paint){float nd=max(dot(nn,L),0.);float nh=max(dot(nn,B),0.);paintDirect+=tc*k*(.19+.81*nd);enamelSpec+=tc*k*nd*(.64*pow(nh,mix(9.,32.,gloss))+.36*pow(nh,mix(22.,88.,gloss)));}
+if(glass||metal||mode==4)spec+=tc*k*2.7*pow(max(dot(nn,B),0.),mix(9.,68.,gloss))*max(dot(nn,L),0.);}vec3 colr=base*light+extra;if(architecture){
+ // A world-anchored, mipmapped material map supplies plaster pores, patches and streaks.
+ vec3 an=abs(nn);vec2 st=an.y>max(an.x,an.z)?surface.xz:(an.x>an.z?surface.zy:surface.xy);
+ vec3 grain=texture2D(weatherMap,st*.35).rgb;
+ vec3 directionalAmbient=(vec3(.18,.20,.28)+vec3(.58,.58,.64)*amb)*(.69+.31*max(nn.y,0.));
+ vec3 illum=directionalAmbient+archDirect;
+ // A bounded response prevents lamp hotspots from bleaching architectural pigments.
+ illum=illum/(1.+.22*illum);
+ if(masonry){float patch=(grain.r-.5)*.24+(grain.g-.5)*.16+(grain.b-.5)*.095;
+  float damp=(1.-smoothstep(.10,.85,surface.y))*(.16+.20*grain.r);
+  float streak=smoothstep(.57,.84,texture2D(weatherMap,vec2(st.x*.68,st.y*.11)).g)*.13*(1.-abs(nn.y));
+  vec3 pigment=mix(base*(1.+patch),base*vec3(.58,.61,.52),damp+streak);
+  colr=pigment*illum;
+ }else if(agedRoof||oldMetal){float patina=smoothstep(.45,.78,grain.r*.62+grain.g*.38);
+  vec3 pigment=mix(base*(.90+.20*grain.g),base*vec3(.65,.72,.69),patina*.58);
+  colr=pigment*illum+archSpec/(vec3(1.)+archSpec)*(agedRoof?.12:.23);
+ }else if(raisedLetter){
+ // Cast brass, with quiet mottling, tarnished patches and a restrained metal highlight.
+ vec3 g=texture2D(weatherMap,st*2.7).rgb;
+ float tarnish=smoothstep(.48,.82,g.r*.65+g.g*.35);
+ vec3 alloy=mix(base*(.91+.14*g.b),base*vec3(.69,.66,.57),tarnish*.55);
+ float shape=.82+.18*max(dot(nn,normalize(vec3(-.5,.7,-.55))),0.);
+ colr=alloy*(illum+vec3(.12,.10,.065)*amb)*shape+archSpec/(vec3(1.)+archSpec)*.14;
+ }else if(paintedWood){colr=base*(.87+.22*grain.g+.08*grain.b)*illum;}
+ else {vec3 fabricColor=texture2D(image,uv).rgb;float folds=.91+.09*cos(uv.x*75.398)*sin(uv.y*3.14159);colr=fabricColor*illum*folds*(.95+.10*grain.b);}
+}if(cargo){
+ // Local-space textile grain remains attached to luggage during bus motion.
+ vec3 q=abs(nn);vec2 st=q.y>max(q.x,q.z)?localPos.xz:(q.x>q.z?localPos.zy:localPos.xy);
+ vec3 wear=texture2D(weatherMap,st*.83).rgb;
+ vec3 fibers=texture2D(weatherMap,st*3.1).rgb;
+ // Preserve textile grain, but avoid the muddy low-light response on colorful cargo.
+ float mottling=.92+.13*wear.r+.07*(fibers.b-.5);
+ vec3 illum=(vec3(.23,.24,.27)+vec3(.76,.76,.76)*amb)*(.80+.20*max(nn.y,0.))+archDirect;
+ colr=base*mottling*illum/(1.+.20*illum);
+}if(mode==4){float diffuse=.38+.62*max(dot(nn,normalize(vec3(-.4,.85,-.35))),0.);colr=tint*light*diffuse+spec*.18+vec3(.04)*amb;}if(paint){
+ // Satin transport enamel: object-anchored fine grain, retained road dust,
+ // directional diffuse response and restrained two-lobe clearcoat highlights.
+ vec3 wear=texture2D(weatherMap,localPos.xz*.31+localPos.yy*vec2(.17,.43)).rgb;
+ float streak=texture2D(weatherMap,vec2((localPos.x+localPos.z)*.67,localPos.y*.13)).g;
+ float dust=(1.-smoothstep(.38,1.08,localPos.y))*(.12+.14*streak+.10*wear.g);
+ float fade=smoothstep(1.48,2.18,localPos.y)*(.035+.045*wear.b);
+ float uneven=(wear.r-.5)*.09+(wear.g-.5)*.045+(wear.b-.5)*.035;
+ vec3 pigment=base*(.95+.08*wear.g+uneven);
+ pigment=mix(pigment,pigment*vec3(.69,.64,.56),dust*.62);
+ pigment=mix(pigment,pigment*vec3(.95,.92,.86),fade);
+ vec3 ambientPaint=(vec3(.18,.20,.28)+vec3(.58,.58,.64)*amb)*(.83+.17*max(nn.y,0.));
+ vec3 illumination=ambientPaint+paintDirect;
+ illumination=illumination/(1.+.18*illumination);
+ colr=pigment*illumination;
+ float F=.035+.21*pow(1.-clamp(dot(nn,V),0.,1.),4.);
+ vec3 env=reflectWorld(R);
+ float coat=gloss*(.90-.45*dust+.10*wear.b);
+ colr+=coat*(enamelSpec/(vec3(1.)+enamelSpec)*.54+env*F*.60+vec3(.062,.066,.071)*amb*pow(max(R.y,0.),2.));
+}
+if(metal){vec3 wear=texture2D(weatherMap,localPos.xz*.42+localPos.yy*.05).rgb;float F=.19+.36*pow(1.-clamp(dot(nn,V),0.,1.),3.);vec3 metalBase=base*(.82+.14*wear.g)-(vec3(.07,.06,.05)*smoothstep(.0,.8,.45-localPos.y));colr=metalBase*(light*.74+vec3(.05,.06,.07)*amb)+reflectWorld(R)*F*.38+spec/(vec3(1.)+spec)*.42;}
+if(rubber){float dust=(1.-smoothstep(.18,.82,localPos.y))*.18;colr*=.66+.24*abs(nn.y);colr=mix(colr,colr*vec3(.70,.66,.58),dust);}
+if(cloth){vec3 wear=texture2D(weatherMap,localPos.xz*.31+localPos.yy*.05).rgb;colr*=((.74+.18*max(dot(nn,normalize(vec3(-.3,.85,.25))),0.))*(.95+.08*wear.b));}
+if(busGlass){
+ // Silver mirror film: opaque, neutral, highly reflective. Use an optically smooth
+ // pane normal instead of the weathered body mesh normals for reflected imagery.
+ vec3 ln=vec3(nn.x*yaw.x-nn.z*yaw.y,nn.y,nn.x*yaw.y+nn.z*yaw.x);
+ vec3 pn;
+ if(abs(ln.x)>.70){pn=normalize(vec3(sign(localPos.x),.035+(localPos.y-1.63)*.12,0.));}
+ else if(localPos.z<0.){pn=normalize(vec3(localPos.x*.055,.60,-.80));}
+ else{pn=normalize(vec3(localPos.x*.055,.025,1.));}
+ vec3 gn=vec3(pn.x*yaw.x+pn.z*yaw.y,pn.y,-pn.x*yaw.y+pn.z*yaw.x);
+ if(dot(gn,V)<0.)gn=-gn;
+ vec3 rr=reflect(-V,gn);
+ // Sample the projected street facade atlas and actual checkerboard coordinates.
+ // Filter the atlas in world units so masonry and awnings remain recognizable,
+ // without reflecting individual holes and tiny triangles as speckles.
+ float side=rr.x>=0.?1.:-1.;
+ float t=(side*7.26-surface.x)/(side*max(abs(rr.x),.0001));
+ float d=(-.015-surface.y)/min(rr.y,-.0001);
+ float az=atan(rr.x,rr.z);
+ float skyBand=smoothstep(-.09,.04,rr.y)*(1.-smoothstep(.48,.86,rr.y));
+ vec3 sky=vec3(.11,.12,.135)+vec3(.26,.27,.28)*skyBand;
+ sky+=vec3(.17)*exp(-pow((rr.y-.17-.07*cos(az*2.))/ .115,2.));
+ vec3 scene=sky;
+ if(t>0.&&t<145.){
+  vec3 hit=surface+rr*t;
+  float halfMap=side>0.?.5:0.;
+  vec2 st=vec2((hit.z+28.)/176.,halfMap+(1.-hit.y/8.)*.5);
+  vec2 spread=vec2(.65/176.,.24/16.)*(1.+min(t,35.)*.035);
+  vec3 sum=vec3(0.);
+  for(int j=-1;j<=1;j++){for(int k=-1;k<=1;k++){
+   vec2 st2=st+vec2(float(j),float(k))*spread;
+   st2=clamp(st2,vec2(.001,halfMap+.002),vec2(.999,halfMap+.498));
+   sum+=texture2D(environment,st2).rgb;
+  }}
+  float wall= smoothstep(-.4,.15,hit.y)*(1.-smoothstep(6.6,8.0,hit.y));
+  wall*=smoothstep(-30.,-25.,hit.z)*(1.-smoothstep(141.,150.,hit.z));
+  scene=mix(sky,sum/9.*(.78+.46*street),wall);
+ }
+ if(rr.y<-.001&&d>0.&&d<160.){
+  vec2 cell=tileAxes((surface+rr*d).xz)/max(tiles,.001);
+  float blur=clamp(.15+d*.017,.15,.85);
+  vec2 lo=cell-vec2(blur*.5),hi=cell+vec2(blur*.5);
+  vec2 integ=(abs(mod(lo,2.)-1.)-abs(mod(hi,2.)-1.))/blur;
+  float check=clamp(.5-.5*integ.x*integ.y,0.,1.);
+  vec3 pavement=mix(floorLight,floorDark,check)*(.50+.35*street);
+  float blend=t>0.?1.-smoothstep(-1.0,1.0,d-t):1.;
+  scene=mix(scene,pavement,blend*(1.-smoothstep(70.,160.,d)));
+ }
+ // Mostly neutral silver with readable reflected silhouettes and soft light streaks.
+ float luma=dot(scene,vec3(.2126,.7152,.0722));
+ vec3 silver=mix(vec3(luma),scene,.18);
+ float reflectance=clamp(refl*1.50,0.,1.);
+ float facing=clamp(dot(gn,V),0.,1.);
+ float sweep=exp(-pow((rr.y-.10-.075*cos(az*2.))/ .095,2.));
+ vec3 finish=vec3(.12,.13,.145)+silver*1.24+vec3(.19)*sweep+spec/(vec3(1.)+spec)*.36;
+ finish*=.86+.14*(1.-facing);
+ finish*=.46+.34*amb+.36*street;
+ colr=mix(vec3(.023,.026,.030),finish,reflectance);
+}else if(glass){vec3 wear=texture2D(weatherMap,localPos.xz*.28+localPos.yy*.03).rgb;float F=.16+.54*pow(1.-clamp(dot(nn,V),0.,1.),4.);vec3 env=reflectWorld(R);colr=vec3(.016,.021,.025)+refl*(env*vec3(.78,.84,.90)*F*.92+spec/(vec3(1.)+spec)*.34);colr*=.92+.08*wear.b;}
+if(c.a>.5&&c.a<1.5)colr=mix(colr,vec3(1.,.97,.83),min(1.,car*.96));if(c.a>=1.5&&c.a<2.5)colr=mix(colr,vec3(1.,.16,.08),min(1.,car*(.55+.45*brake)));if(c.a>=2.5&&c.a<3.5)colr=mix(colr,vec3(1.,.87,.57),min(1.,street));// Ground only: preserve the dark pigment, soften direct illumination and prevent additive glow.
+if(mode==6 && floorFinish<.5){
+ vec3 ambientLight=vec3(.18,.20,.28)+vec3(.58,.58,.64)*amb;
+ vec3 direct=max(light-ambientLight,vec3(0.));
+ vec3 diffuse=ambientLight+.52*direct/(vec3(1.)+direct);
+ colr=base*min(diffuse,vec3(1.));
+}else if(mode==6 && floorFinish>1.5){
+ colr=base*(vec3(.18,.20,.28)+vec3(.58,.58,.64)*amb);
+}
+gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
+  function shader(t, s) {
+    let a = gl.createShader(t);
+    gl.shaderSource(a, s);
+    gl.compileShader(a);
+    if (!gl.getShaderParameter(a, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(a));
+    return a;
+  }
+  const program = gl.createProgram();
+  for (const [type, source] of [
+    [gl.VERTEX_SHADER, vs],
+    [gl.FRAGMENT_SHADER, fs],
+  ]) {
+    const compiled = shader(type, source);
+    gl.attachShader(program, compiled);
+    gl.deleteShader(compiled);
+  }
+  gl.linkProgram(program);
+  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program));
+  gl.useProgram(program);
+  gl.enable(gl.DEPTH_TEST);
+  gl.depthFunc(gl.LEQUAL);
+  gl.clearColor(0, 0, 0, 1);
+  const U = {};
+  for (const k of [
+    'shift',
+    'clipDepth',
+    'eye',
+    'origin',
+    'pivot',
+    'yaw',
+    'view',
+    'pitch',
+    'focal',
+    'spin',
+    'scale',
+    'windTime',
+    'windEnabled',
+    'tint',
+    'aerialGround',
+    'floorFinish',
+    'floorLight',
+    'floorDark',
+    'renderSize',
+    'amb',
+    'street',
+    'car',
+    'gloss',
+    'refl',
+    'fog',
+    'blackout',
+    'brake',
+    'tiles',
+    'lamps[0]',
+    'directions[0]',
+    'mode',
+    'image',
+    'environment',
+    'weatherMap',
+    'plaidMap',
+  ])
+    U[k] = gl.getUniformLocation(program, k);
+  const A = ['pos', 'col', 'tex', 'norm'].map((k) => gl.getAttribLocation(program, k));
+  gl.uniform1i(U.image, 0);
+  gl.uniform1i(U.environment, 1);
+  gl.uniform1i(U.weatherMap, 2);
+  gl.uniform1i(U.plaidMap, 3);
+  let data = [];
+  const rgb = (c) =>
+      Array.isArray(c)
+        ? c
+        : [parseInt(c.slice(1, 3), 16) / 255, parseInt(c.slice(3, 5), 16) / 255, parseInt(c.slice(5, 7), 16) / 255],
+    shade = (c, k) => rgb(c).map((n) => C(n * k, 0, 1)),
+    RED = '#8C2F27',
+    ARCH = '#692D40',
+    PINK = '#C58E88',
+    CREAM = '#F0E2C4',
+    GREEN = '#326557',
+    BRASS = '#C29B56',
+    DARK = '#08090B',
+    UV = [
+      [0, 0],
+      [1, 0],
+      [1, 1],
+      [0, 1],
+    ];
+  function face(p, c, m = 0, uv = null, out = data) {
+    let k = rgb(c);
+    for (let i = 1; i < p.length - 1; i++) {
+      let a = p[0],
+        b = p[i],
+        d = p[i + 1],
+        u = b.map((x, j) => x - a[j]),
+        v = d.map((x, j) => x - a[j]),
+        n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]],
+        l = Math.hypot(...n);
+      if (l < 1e-8) continue;
+      n = n.map((x) => x / l);
+      for (const j of [0, i, i + 1]) out.push(...p[j], ...k, m, ...(uv ? uv[j] : [0, 0]), ...n);
+    }
+  }
+  function mesh(d = []) {
+    let m = { b: buffer(), n: 0 };
+    upload(m, d);
+    return m;
+  }
+  function upload(m, d) {
+    gl.bindBuffer(gl.ARRAY_BUFFER, m.b);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(d), gl.STATIC_DRAW);
+    m.n = d.length / 12;
+  }
+  function draw(m, mode = 0, tex = null) {
+    if (!m || !m.n) return;
+    gl.uniform1i(U.mode, mode);
+    if (tex) {
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+    }
+    gl.bindBuffer(gl.ARRAY_BUFFER, m.b);
+    for (let i = 0; i < 4; i++) {
+      gl.enableVertexAttribArray(A[i]);
+      gl.vertexAttribPointer(A[i], [3, 4, 2, 3][i], gl.FLOAT, false, 48, [0, 12, 28, 36][i]);
+    }
+    gl.drawArrays(gl.TRIANGLES, 0, m.n);
+  }
+  function pose(x = 0, z = 0, a = 0, w = 0, p = [0, 0, 0], br = 0, s = 1, y = 0) {
+    gl.uniform3f(U.origin, x, y, z);
+    gl.uniform3fv(U.pivot, p);
+    gl.uniform2f(U.yaw, Math.cos(a), Math.sin(a));
+    gl.uniform2f(U.spin, Math.cos(w), Math.sin(w));
+    gl.uniform1f(U.brake, br);
+    gl.uniform1f(U.scale, s);
+  }
+  function box(x, y, z, w, h, d, c, m = 0) {
+    let a = x - w / 2,
+      b = x + w / 2,
+      f = z - d / 2,
+      g = z + d / 2,
+      t = y + h,
+      p = [
+        [a, y, f],
+        [b, y, f],
+        [b, t, f],
+        [a, t, f],
+        [a, y, g],
+        [b, y, g],
+        [b, t, g],
+        [a, t, g],
+      ];
+    [
+      [0, 1, 2, 3],
+      [5, 4, 7, 6],
+      [4, 0, 3, 7],
+      [1, 5, 6, 2],
+      [3, 2, 6, 7],
+      [4, 5, 1, 0],
+    ].forEach((q, i) =>
+      face(
+        q.map((j) => p[j]),
+        shade(c, [0.94, 0.82, 0.86, 0.75, 1.08, 0.65][i]),
+        m,
+      ),
+    );
+  }
+  function rod(a, b, r, c, out = data, sides = 8) {
+    let d = b.map((v, i) => v - a[i]),
+      l = Math.hypot(...d);
+    if (!l) return;
+    d = d.map((v) => v / l);
+    let u = Math.abs(d[1]) < 0.9 ? [-d[2], 0, d[0]] : [1, 0, 0];
+    l = Math.hypot(...u);
+    u = u.map((v) => v / l);
+    let v = [d[1] * u[2] - d[2] * u[1], d[2] * u[0] - d[0] * u[2], d[0] * u[1] - d[1] * u[0]],
+      p = (q, t) => q.map((n, i) => n + r * (u[i] * Math.cos(t) + v[i] * Math.sin(t)));
+    for (let i = 0; i < sides; i++) {
+      let t = (i * 2 * PI) / sides,
+        s = ((i + 1) * 2 * PI) / sides;
+      face([p(a, t), p(a, s), p(b, s), p(b, t)], shade(c, 0.84 + 0.16 * Math.cos(t)), 0, null, out);
+    }
+    face(
+      Array.from({ length: sides }, (_, i) => p(a, (i * 2 * PI) / sides)),
+      c,
+      0,
+      null,
+      out,
+    );
+    face(
+      Array.from({ length: sides }, (_, i) => p(b, (i * 2 * PI) / sides)),
+      c,
+      0,
+      null,
+      out,
+    );
+  }
+  function canvas(w, h) {
+    let c = document.createElement('canvas');
+    c.width = w;
+    c.height = h;
+    return c;
+  }
+  function texture(c, t = null) {
+    t = t || newTexture();
+    gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c);
+    for (let n of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, n, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    return t;
+  }
+  const settings = {
+      ambient: 0.55,
+      street: 0.9,
+      vehicle: 1,
+      gloss: 0.75,
+      reflection: 0.56,
+      fog: 1,
+      speed: 1,
+      frequency: 0.65,
+      tile: 2,
+      sag: 1.7,
+    },
+    nepa = false,
+    paused = false;
+  const ground = mesh(),
+    wire = mesh(),
+    awning = mesh(),
+    halos = mesh(),
+    lamps = [],
+    stallLights = [],
+    houses = [],
+    stalls = [],
+    cables = [];
+  let seed = 2666;
+  function random() {
+    seed = (1664525 * seed + 1013904223) >>> 0;
+    return seed / 4294967296;
+  }
+  function floor() {
+    let out = [];
+    face(
+      [
+        [-512, -0.015, -512],
+        [512, -0.015, -512],
+        [512, -0.015, 512],
+        [-512, -0.015, 512],
+      ],
+      CREAM,
+      0,
+      null,
+      out,
+    );
+    upload(ground, out);
+  }
+  // Six vertices for the unlimited visual ground; a separate plane supplies depth for objects and shadows.
+  const infiniteGround = (() => {
+    let out = [];
+    face(
+      [
+        [-1, -1, 0],
+        [1, -1, 0],
+        [1, 1, 0],
+        [-1, 1, 0],
+      ],
+      [1, 1, 1],
+      0,
+      UV,
+      out,
+    );
+    return mesh(out);
+  })();
+  // Seamless, deterministic multiscale noise with mipmaps: no large image download.
+  const weatherTex = (() => {
+    let c = canvas(256, 256),
+      g = c.getContext('2d'),
+      im = g.createImageData(256, 256),
+      state = 812943;
+    const rand = () => {
+      state = (1664525 * state + 1013904223) >>> 0;
+      return state / 4294967296;
+    };
+    const field = (n) => ({ n, a: Array.from({ length: n * n }, rand) }),
+      fields = [field(5), field(23), field(113)];
+    function sample(f, x, y) {
+      let u = (x * f.n) / 256,
+        v = (y * f.n) / 256,
+        i = Math.floor(u),
+        j = Math.floor(v),
+        a = u - i,
+        b = v - j;
+      a = a * a * (3 - 2 * a);
+      b = b * b * (3 - 2 * b);
+      let q = (i, j) => f.a[(j % f.n) * f.n + (i % f.n)];
+      return (q(i, j) * (1 - a) + q(i + 1, j) * a) * (1 - b) + (q(i, j + 1) * (1 - a) + q(i + 1, j + 1) * a) * b;
+    }
+    for (let y = 0; y < 256; y++)
+      for (let x = 0; x < 256; x++) {
+        let k = (y * 256 + x) * 4;
+        for (let i = 0; i < 3; i++) im.data[k + i] = Math.round(255 * sample(fields[i], x, y));
+        im.data[k + 3] = 255;
+      }
+    g.putImageData(im, 0, 0);
+    gl.activeTexture(gl.TEXTURE2);
+    let t = texture(c);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.activeTexture(gl.TEXTURE0);
+    return t;
+  })();
+  // Integrated raised threshold inside the arch, joining the masonry jambs.
+  // The two abutments begin at x=+/-5.25 and extend to z=+/-0.68 at ground level.
+  const humpZ = 0,
+    humpHalf = 0.68,
+    humpWidth = 5.27,
+    humpRise = 0.18;
+  function humpHeight(x, z) {
+    let d = Math.abs(z - humpZ) / humpHalf;
+    if (d >= 1 || Math.abs(x) > humpWidth) return 0;
+    return humpRise * (0.5 + 0.5 * Math.cos(PI * d));
+  }
+  function humpVehicleHeight(v) {
+    let ws = model(v).wheels;
+    return (
+      ws.reduce(
+        (a, w) =>
+          a +
+          humpHeight(
+            v.x + w.p[0] * Math.cos(v.a) + w.p[2] * Math.sin(v.a),
+            v.z - w.p[0] * Math.sin(v.a) + w.p[2] * Math.cos(v.a),
+          ),
+        0,
+      ) / ws.length
+    );
+  }
+  function humpSpeed(v, target) {
+    if (Math.abs(v.x) > humpWidth + 0.35) return target;
+    let gap = Math.abs(v.z - humpZ) - humpHalf - v.length * 0.5;
+    return Math.min(target, Math.sqrt((v.type === 'bus' ? 1.35 : 1.75) ** 2 + 4 * Math.max(0, gap)));
+  }
+  const humpMesh = mesh();
+  const humpPalettes = { rose: ['#C58E88', '#322D2A'] };
+  function makeHump() {
+    let out = [],
+      pal = humpPalettes.rose,
+      nx = 14,
+      nz = 3;
+    const P = (x, z) => [x, -0.015 + humpHeight(x, z) + 0.004, z];
+    for (let i = 0; i < nx; i++)
+      for (let j = 0; j < nz; j++) {
+        let a = -humpWidth + (2 * humpWidth * i) / nx,
+          b = -humpWidth + (2 * humpWidth * (i + 1)) / nx,
+          d = humpZ - humpHalf + (2 * humpHalf * j) / nz,
+          e = humpZ - humpHalf + (2 * humpHalf * (j + 1)) / nz,
+          k = pal[(i + j) % 2];
+        for (let m = 0; m < 3; m++)
+          for (let n = 0; n < 6; n++) {
+            let x = a + ((b - a) * m) / 3,
+              X = a + ((b - a) * (m + 1)) / 3,
+              z = d + ((e - d) * n) / 6,
+              Z = d + ((e - d) * (n + 1)) / 6;
+            face([P(x, z), P(x, Z), P(X, Z), P(X, z)], k, 9, null, out);
+          }
+      }
+    upload(humpMesh, out);
+  }
+  makeHump();
+  floor();
+  const arch = (r, t, z) => [r * Math.cos(t), 3.25 + r * 0.76 * Math.sin(t), z]; // Reference-inspired masonry abutments: a straight inner jamb and a broad,
+  // outward-flared buttress, with a modest shoulder at the spring of the arch.
+  // Preserve the original clear roadway and the existing curved lettering surface.
+  const archBaseProfile = [
+    // height, outer radius, half-depth
+    [0, 8.05, 0.68],
+    [0.2, 8.0, 0.68],
+    [0.7, 7.85, 0.66],
+    [1.35, 7.54, 0.63],
+    [1.95, 7.27, 0.6],
+    [2.43, 7.09, 0.57],
+    [2.85, 6.99, 0.54],
+    [3.1, 6.94, 0.53],
+    [3.25, 6.75, 0.53],
+  ];
+  const archInner = 5.25,
+    archOuter = archBaseProfile[0][1],
+    archDepth = archBaseProfile[0][2];
+  function archAbutment(side) {
+    const R = ([y, x, d]) => [
+      [side * archInner, y, -d],
+      [side * x, y, -d],
+      [side * x, y, d],
+      [side * archInner, y, d],
+    ];
+    for (let i = 0; i < archBaseProfile.length - 1; i++) {
+      let a = R(archBaseProfile[i]),
+        b = R(archBaseProfile[i + 1]);
+      for (let j = 0; j < 4; j++) {
+        let k = (j + 1) % 4,
+          q = [a[j], a[k], b[k], b[j]];
+        if (side > 0) q.reverse();
+        face(q, shade(ARCH, [1, 0.94, 0.85, 0.82][j]), 9);
+      }
+    }
+    let bottom = R(archBaseProfile[0]);
+    face(side > 0 ? bottom : bottom.slice().reverse(), ARCH, 9);
+    // No top cap: the original curved arch begins at the exact same cross-section.
+  }
+  for (const side of [-1, 1]) archAbutment(side);
+  function archBaseOverlap(x, z, rx, rz) {
+    return Math.abs(z) < archDepth + rz && Math.abs(x) + rx > archInner && Math.abs(x) - rx < archOuter;
+  }
+  for (let i = 0; i < 84; i++) {
+    let a = (i * PI) / 84,
+      b = ((i + 1) * PI) / 84,
+      p = arch(6.75, a, -0.53),
+      q = arch(6.75, b, -0.53),
+      r = arch(5.25, b, -0.53),
+      s = arch(5.25, a, -0.53),
+      t = arch(6.75, a, 0.53),
+      u = arch(6.75, b, 0.53),
+      v = arch(5.25, b, 0.53),
+      w = arch(5.25, a, 0.53);
+    face([p, q, r, s], ARCH, 9);
+    face([t, w, v, u], shade(ARCH, 0.85), 9);
+    face([p, t, u, q], shade(ARCH, 1.16), 9);
+    face([s, r, v, w], shade(ARCH, 0.68), 9);
+  }
+
+  // Street-facing concrete verandas, with genuine through-openings in cast screen blocks.
+  function breezeBlock(x, y, z, cellW, cellH, depth, pattern, col) {
+    // The gameplay camera stays near the entrance. Simplify the distant perforated screens.
+    if (z > 24) {
+      box(x, y, z, depth, cellH, cellW, shade(col, 0.72), 9);
+      return;
+    }
+    let inner;
+    if (pattern === 'cross') {
+      let a = 0.16,
+        b = 0.36;
+      inner = [
+        [-a, -b],
+        [a, -b],
+        [a, -a],
+        [b, -a],
+        [b, a],
+        [a, a],
+        [a, b],
+        [-a, b],
+        [-a, a],
+        [-b, a],
+        [-b, -a],
+        [-a, -a],
+      ];
+    } else {
+      let n = pattern === 'circle' ? 12 : 8;
+      inner = Array.from({ length: n }, (_, i) => {
+        let t = (2 * PI * i) / n,
+          cs = Math.cos(t),
+          sn = Math.sin(t),
+          r = pattern === 'circle' ? 0.33 : 0.38 / (Math.abs(cs) + Math.abs(sn));
+        return [r * cs, r * sn];
+      });
+    }
+    // Split the opening edges at diagonal rays so the outer perimeter is exactly square.
+    let pts = [];
+    for (let i = 0; i < inner.length; i++) {
+      let a = inner[i],
+        b = inner[(i + 1) % inner.length];
+      pts.push(a);
+      let hits = [];
+      for (let sign of [-1, 1]) {
+        let den = b[0] - a[0] - sign * (b[1] - a[1]);
+        if (Math.abs(den) < 1e-8) continue;
+        let t = (sign * a[1] - a[0]) / den;
+        if (t > 1e-6 && t < 1 - 1e-6) hits.push(t);
+      }
+      for (let t of hits.sort((a, b) => a - b)) pts.push(a.map((v, k) => v + (b[k] - v) * t));
+    }
+    let outer = pts.map((p) => {
+        let k = 0.5 / Math.max(Math.abs(p[0]), Math.abs(p[1]));
+        return p.map((v) => v * k);
+      }),
+      P = (p, side) => [x + (side * depth) / 2, y + cellH * (p[1] + 0.5), z + cellW * p[0]];
+    let tone = 0.96 + 0.045 * Math.sin(z * 12.7 + y * 9.3 + x * 2.7),
+      stone = shade(col, tone);
+    for (let i = 0; i < pts.length; i++) {
+      let j = (i + 1) % pts.length;
+      let a = outer[i],
+        b = outer[j],
+        u = pts[i],
+        v = pts[j];
+      const side = -Math.sign(x);
+      face([P(a, side), P(b, side), P(v, side), P(u, side)], stone, 9);
+      face([P(u, -1), P(v, -1), P(v, 1), P(u, 1)], shade(stone, 0.62), 9);
+    }
+  }
+  function detailedHouse(H, index) {
+    let startMaterial = data.length;
+    let { x, z, w, d, h, c, r, side } = H,
+      front = x - (side * w) / 2,
+      back = x + (side * w) / 2,
+      depth = Math.min(1.48, w * 0.32),
+      recess = front + side * depth,
+      mid = (recess + back) / 2,
+      trim = shade(c, 0.82),
+      rail = shade(c, 0.98),
+      panel = shade(c, 0.72),
+      joinery = index % 3 === 0 ? '#532B37' : GREEN,
+      two = h > 4.45,
+      split = two ? h * 0.51 : h,
+      base = 0.19,
+      top = h - 0.15;
+    H.veranda = {
+      front,
+      recess,
+      two,
+      split,
+      base,
+      windows: [],
+      doors: [],
+      pattern: ['diamond', 'cross', 'diamond', 'circle', 'diamond'][index % 5],
+      screens: [],
+    };
+    // Independent architectural choices, stable across reloads; no mirrored left/right cycle.
+    function screenStyle(level) {
+      let n =
+        (Math.imul(index + 1, 0x9e3779b1) ^
+          Math.imul(Math.round(z * 100), 0x85ebca6b) ^
+          Math.imul(level + 1, 0xc2b2ae35) ^
+          (side === 1 ? 0x165667b1 : 0x27d4eb2f)) >>>
+        0;
+      n = Math.imul(n ^ (n >>> 16), 0x7feb352d) >>> 0;
+      n = Math.imul(n ^ (n >>> 15), 0x846ca68b) >>> 0;
+      n = (n ^ (n >>> 16)) >>> 0;
+      let t = n / 4294967296;
+      return t < 0.4 ? 'two' : t < 0.77 ? 'three' : 'full';
+    }
+    // The solid house volume is behind the veranda, not behind its railing.
+    let rearStart = data.length;
+    box(mid, 0, z, w - depth, h, d, c, 9);
+    // Recessed walls receive less ambient light beneath the veranda slab.
+    for (let i = rearStart; i < data.length; i += 12)
+      if (Math.abs(data[i] - recess) < 0.001 && Math.abs(data[i + 9]) > 0.9)
+        for (let k = 3; k < 6; k++) data[i + k] *= 0.72;
+    box(x, 0, z, w, 0.19, d, shade(c, 0.72));
+    box(x, 0.19, z, w, 0.075, d, shade(c, 1.08));
+    // Side return walls shelter the veranda; open street elevation remains recessed.
+    for (let end of [-1, 1]) box((front + recess) / 2, 0.265, z + end * (d / 2 - 0.095), depth, h - 0.265, 0.19, c);
+    const bays = Math.max(2, Math.round((d - 0.4) / 2.35)),
+      start = z - d / 2 + 0.18,
+      end = z + d / 2 - 0.18,
+      spacing = (end - start) / bays,
+      colX = front + side * 0.2;
+    let stories = two
+      ? [
+          [0.265, split - 0.1],
+          [split + 0.12, top],
+        ]
+      : [[0.265, top]];
+    if (two) {
+      box((front + recess) / 2, split - 0.1, z, depth, 0.22, d, c);
+      box(front + side * 0.1, split - 0.13, z, 0.22, 0.11, d, shade(c, 1.06));
+    }
+    box((front + recess) / 2, top, z, depth, 0.15, d, c);
+    box(front + side * 0.1, top - 0.1, z, 0.25, 0.16, d, trim);
+    for (let j = 0; j <= bays; j++) {
+      let zz = start + j * spacing;
+      box(colX, 0.265, zz, 0.24, top - 0.265, 0.24, c);
+      for (let [low, high] of stories) {
+        box(colX, low, zz, 0.35, 0.13, 0.35, trim);
+        box(colX, high - 0.13, zz, 0.35, 0.13, 0.35, shade(c, 1.05));
+      }
+    }
+    for (let [level, [low, high]] of stories.entries()) {
+      let openingH = high - low,
+        style = screenStyle(level),
+        y0 = low + 0.11;
+      // Full-height screens terminate below the upper beam. Every block retains a real opening.
+      let usable = high - 0.13 - y0 - 0.085,
+        rows = style === 'full' ? Math.max(4, Math.round(usable / 0.35)) : style === 'three' ? 3 : 2;
+      let ch = style === 'full' ? usable / rows : Math.min(0.35, usable / rows);
+      let screen = { level, style, rows, ch, y0, low, high, panels: [] };
+      H.veranda.screens.push(screen);
+      for (let j = 0; j < bays; j++) {
+        let zz = start + (j + 0.5) * spacing,
+          wallX = recess - side * 0.024,
+          door = level === 0 && j === index % bays,
+          ww = Math.min(spacing * 0.68, door ? 0.92 : 1.12),
+          wh = Math.min(openingH - 0.38, door ? 1.84 : 0.91),
+          wy = door ? low : low + Math.min(0.88, openingH - wh - 0.18);
+        box(wallX, wy - 0.055, zz, 0.075, wh + 0.11, ww + 0.12, trim);
+        box(wallX - side * 0.047, wy, zz, 0.04, wh, ww, door ? joinery : '#222c2d', 12);
+        if (!door) H.veranda.windows.push({ x: wallX - side * 0.07, z: zz, y: wy, w: ww, h: wh, level });
+        else H.veranda.doors.push({ x: wallX - side * 0.07, z: zz, y: wy, w: ww, h: wh });
+        if (door) {
+          box(wallX - side * 0.075, wy + 0.13, zz, 0.025, wh - 0.26, ww * 0.72, shade(joinery, 0.86), 12);
+          box(wallX - side * 0.095, wy + 0.82, zz + ww * 0.34, 0.035, 0.032, 0.09, BRASS, 13);
+        } else {
+          for (let n of [-1, 1]) box(wallX - side * 0.073, wy, zz + n * ww * 0.47, 0.055, wh, 0.06, joinery);
+          box(wallX - side * 0.073, wy + wh * 0.48, zz, 0.055, 0.05, ww, joinery);
+          box(wallX - side * 0.073, wy, zz, 0.055, wh, 0.043, joinery);
+          box(wallX - side * 0.095, wy - 0.07, zz, 0.18, 0.07, ww + 0.2, shade(c, 1.05));
+        }
+        // Open entrance bay at ground level, uninterrupted parapet upstairs.
+        if (level === 0 && door) continue;
+        let left = start + j * spacing + 0.15,
+          right = left + spacing - 0.3,
+          panelW = right - left,
+          cols = Math.max(3, Math.round(panelW / 0.35)),
+          cw = panelW / cols;
+        screen.panels.push({ left, right, cols, cw });
+        box(colX, low, (left + right) / 2, 0.23, 0.11, panelW, trim);
+        for (let row = 0; row < rows; row++)
+          for (let k = 0; k < cols; k++)
+            breezeBlock(colX, y0 + row * ch, left + (k + 0.5) * cw, cw, ch, 0.115, H.veranda.pattern, rail);
+        box(colX, y0 + rows * ch, (left + right) / 2, 0.24, 0.085, panelW, shade(c, 1.04));
+      }
+    }
+    // Eaves, sill ledges and modest end-wall ventilation details.
+    for (let e of [-1, 1]) {
+      let zz = z + e * (d / 2 + 0.014);
+      box(x, h - 0.16, zz, w + 0.14, 0.12, 0.08, trim);
+      for (let j = 0; j < 3; j++) box(x + (j - 1) * 0.19, h - 0.46, zz, 0.1, 0.12, 0.045, panel);
+    }
+    let roofStart = data.length;
+    let l = x - w / 2 - 0.2,
+      u = x + w / 2 + 0.2,
+      a = z - d / 2 - 0.2,
+      b = z + d / 2 + 0.2;
+    face(
+      [
+        [l, h, a],
+        [u, h, a],
+        [x, h + 0.85, a],
+      ],
+      r,
+    );
+    face(
+      [
+        [l, h, b],
+        [u, h, b],
+        [x, h + 0.85, b],
+      ],
+      shade(r, 0.85),
+    );
+    face(
+      [
+        [l, h, a],
+        [x, h + 0.85, a],
+        [x, h + 0.85, b],
+        [l, h, b],
+      ],
+      r,
+    );
+    face(
+      [
+        [u, h, a],
+        [x, h + 0.85, a],
+        [x, h + 0.85, b],
+        [u, h, b],
+      ],
+      shade(r, 0.8),
+    );
+    for (let i = 0; i <= Math.ceil(d / 0.42); i++) {
+      let zz = a + ((b - a) * i) / Math.ceil(d / 0.42);
+      for (let edge of [l, u]) rod([edge, h + 0.018, zz], [x, h + 0.868, zz], 0.018, shade(r, 0.78), data, 4);
+    }
+    for (let i = startMaterial; i < roofStart; i += 12) if (data[i + 6] === 0) data[i + 6] = 9;
+    for (let i = roofStart; i < data.length; i += 12) data[i + 6] = 10;
+  }
+  const walls = ['#B3935E', '#A97772', '#B6A38B', '#728D80', '#864958', '#B89B62', '#557D70'],
+    roofs = ['#394E47', '#68544C', '#633D48', '#4B6860', '#6E6450'];
+  for (let i = 0; i < 669; i++) random(); // Distinct local seeds: the two sides never share a repeating damage sequence.
+  function canopyShape(s, index) {
+    let state =
+      (Math.imul(Math.round(s.z * 1000), 2654435761) ^
+        Math.imul(index + 1, 2246822519) ^
+        (s.side === 1 ? 0x9e3779b9 : 0x85ebca6b)) >>>
+      0;
+    function rand() {
+      state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+      return state / 4294967296;
+    }
+    const range = (a, b) => a + (b - a) * rand();
+    const opposite = stalls.filter((q) => q.side !== s.side && Math.abs(q.z - s.z) < (q.w + s.w) * 0.55 + 0.6);
+    const previous = stalls.filter((q) => q.side === s.side).slice(-1)[0];
+    // Healthy canopies may face each other; conspicuous damage should not repeat across the road.
+    const weights = [
+      ['intact', 0.49],
+      ['sagging', 0.23],
+      ['torn', 0.19],
+      ['collapsed', 0.09],
+    ];
+    let choices = weights.filter(([kind]) => kind === 'intact' || !opposite.some((q) => q.kind === kind));
+    choices = choices.map(([kind, w]) => [kind, w * (kind !== 'intact' && previous?.kind === kind ? 0.3 : 1)]);
+    let pick = rand() * choices.reduce((a, q) => a + q[1], 0);
+    s.kind = choices[choices.length - 1][0];
+    for (const [kind, w] of choices) {
+      pick -= w;
+      if (pick <= 0) {
+        s.kind = kind;
+        break;
+      }
+    }
+    const collapsed = s.kind === 'collapsed',
+      sagging = s.kind === 'sagging',
+      torn = s.kind === 'torn';
+    s.mirror = rand() < 0.5;
+    s.damage = collapsed ? range(1.3, 1.58) : 0;
+    s.sag = sagging ? range(0.36, 0.6) : collapsed ? range(0.16, 0.38) : torn ? range(0.025, 0.075) : 0;
+    s.front = range(2.61, 2.77);
+    s.pitch = range(0.22, 0.65);
+    s.twist = collapsed ? range(-0.17, 0.17) : 0;
+    s.sagBias = range(-0.42, 0.42);
+    s.leanX = collapsed ? range(0.19, 0.42) : 0;
+    s.leanZ = collapsed ? range(-0.32, 0.32) : 0;
+    s.rearLean = collapsed ? range(-0.075, 0.075) : 0;
+    s.tear = torn || collapsed;
+    s.tearCenter = range(0.18, 0.82);
+    s.tearWidth = range(0.19, 0.35);
+    s.tearDepth = collapsed ? range(0.62, 0.83) : range(0.48, 0.77);
+    s.tearSkew = range(-0.34, 0.34);
+    s.tearPhase = range(0, 6.283);
+    s.tearFreq = range(60, 125);
+    s.hemScale = range(0.75, 1.35);
+    s.windId = range(0.001, 0.999);
+    s.posts = [];
+
+    for (const t of [0.19 / 1.84, 1.71 / 1.84])
+      for (const u of [0.5 - 0.46 / 1.1, 0.5 + 0.46 / 1.1]) {
+        let top = canopyPoint(s, t, u),
+          foot = [s.side * (6.3 + 1.84 * t), 0, s.z + s.w * 1.1 * (u - 0.5)];
+        // Sagging fabric never makes its supporting posts lean. Only collapsed frames do.
+        if (!collapsed) foot = [top[0], 0, top[2]];
+        s.posts.push([foot, top]);
+      }
+    return s;
+  }
+  function canopyPoint(s, t, u) {
+    let v = s.mirror ? u : 1 - u,
+      corner = (1 - t) * Math.pow(v, 1.55),
+      drop = s.damage * corner;
+    let dx = s.leanX * corner + s.rearLean * t * Math.sin(Math.PI * u),
+      dz = s.leanZ * corner;
+    let sag = s.sag * Math.sin(Math.PI * t) * Math.sin(Math.PI * u) * (1 + s.sagBias * (2 * u - 1));
+    // Intact roofs are straight pitched planes; only sagging or collapsed fabric dips.
+    let y =
+      s.front +
+      s.pitch * t -
+      drop -
+      sag +
+      s.twist * (u - 0.5) * t -
+      (s.kind === 'intact' ? 0 : 0.023) * Math.sin(Math.PI * t) * Math.sin(9 * Math.PI * u + s.tearPhase) ** 2;
+    return [s.side * Math.max(6.3, 6.3 + 1.84 * t + dx), y, s.z + s.w * 1.1 * (u - 0.5) + dz];
+  }
+  function canopyCut(s, u) {
+    if (!s.tear) return 0;
+    let delta = u - s.tearCenter,
+      w = s.tearWidth * (1 + (delta < 0 ? -1 : 1) * s.tearSkew),
+      d = Math.abs(delta) / w;
+    if (d >= 1) return 0;
+    let envelope = Math.pow(1 - d, 0.78);
+    return Math.min(
+      0.93,
+      s.tearDepth *
+        envelope *
+        (0.86 + 0.14 * Math.cos(u * s.tearFreq + s.tearPhase) + 0.075 * Math.sin(u * 173 + s.tearPhase * 2)),
+    );
+  }
+
+  for (const side of [-1, 1])
+    for (let z = 6; z < 119;) {
+      let d = 5 + random() * 5,
+        w = 4 + random() * 2,
+        h = 2.7 + random() * 2.9,
+        special = side === 1 && z === 6,
+        x = side * (8.1 + w / 2),
+        c = special ? BRASS : walls[Math.floor(random() * walls.length)],
+        r = special ? GREEN : roofs[Math.floor(random() * roofs.length)];
+      if (side === -1 && z === 6) c = PINK;
+      houses.push({ x, z, w, d, h, c, r, side });
+      detailedHouse(houses[houses.length - 1], houses.length - 1);
+      let sw = Math.min(4.5, d * 0.73),
+        sz = z;
+      for (let p = -5; p < 130; p += 14)
+        if (Math.abs(p - sz) < sw / 2 + 0.3) {
+          sw = Math.max(2.5, sw - 0.6);
+          sz += sz < p ? -0.55 : 0.55;
+        }
+      let stall = canopyShape({ side, z: sz, w: sw, x: side * 7.26 }, stalls.length);
+      stalls.push(stall);
+      let postStart = data.length;
+      for (const [foot, top] of stall.posts) rod(foot, top, 0.065, GREEN, data, 10);
+      // Exposed edge bars remain visible where the cloth has ripped away.
+      for (const t of [0, 1]) {
+        for (let j = 0; j < 12; j++) {
+          let a = canopyPoint(stall, t, j / 12),
+            b = canopyPoint(stall, t, (j + 1) / 12);
+          a[1] -= 0.028;
+          b[1] -= 0.028;
+          rod(a, b, 0.025, '#56665b', data, 6);
+        }
+      }
+      for (const u of [0, 1]) {
+        for (let j = 0; j < 9; j++) {
+          let a = canopyPoint(stall, j / 9, u),
+            b = canopyPoint(stall, (j + 1) / 9, u);
+          a[1] -= 0.028;
+          b[1] -= 0.028;
+          rod(a, b, 0.022, '#56665b', data, 6);
+        }
+      }
+      for (let i = postStart; i < data.length; i += 12) data[i + 6] = 13;
+      // Damaged canopies keep the lamp on the higher side of the frame.
+      let lampPos = [side * 7.26, Math.min(2.54, canopyPoint(stall, 0.52, 0.5)[1] - 0.22), sz];
+      box(lampPos[0], lampPos[1] + 0.01, lampPos[2], 0.22, 0.07, 0.17, '#dcd0b6', 3);
+      stallLights.push(lampPos);
+      z += d + 1.3;
+    }
+  // Cast concrete utility poles, galvanized crossarms and ribbed porcelain insulators.
+  // Pole and hardware geometry is static; only the suspended wire spans flex in the wind.
+  function poleProfile(x, z, profile, color, mat = 9, sides = 12) {
+    const P = (r, y, i) => [
+      x + r * Math.cos(((i + 0.5) * 2 * PI) / sides),
+      y,
+      z + r * Math.sin(((i + 0.5) * 2 * PI) / sides),
+    ];
+    for (let j = 0; j < profile.length - 1; j++) {
+      let [y, r] = profile[j],
+        [h, R] = profile[j + 1];
+      for (let i = 0; i < sides; i++) face([P(r, y, i), P(r, y, i + 1), P(R, h, i + 1), P(R, h, i)], color, mat);
+    }
+    let [y, r] = profile[profile.length - 1];
+    face(
+      Array.from({ length: sides }, (_, i) => P(r, y, i)),
+      color,
+      mat,
+    );
+  }
+  function hardwareRod(a, b, r, color) {
+    let start = data.length;
+    rod(a, b, r, color, data, 10);
+    for (let i = start; i < data.length; i += 12) data[i + 6] = 13;
+  }
+  function insulator(x, z, base, top) {
+    let h = top - base;
+    hardwareRod([x, base - 0.035, z], [x, top + 0.018, z], 0.022, '#777972');
+    poleProfile(
+      x,
+      z,
+      [
+        [base, 0.035],
+        [base + h * 0.15, 0.055],
+        [base + h * 0.22, 0.084],
+        [base + h * 0.32, 0.078],
+        [base + h * 0.4, 0.038],
+        [base + h * 0.47, 0.038],
+        [base + h * 0.54, 0.078],
+        [base + h * 0.64, 0.075],
+        [base + h * 0.72, 0.034],
+        [base + h * 0.82, 0.061],
+        [base + h * 0.91, 0.05],
+        [top, 0.029],
+      ],
+      '#B7A58B',
+      6,
+      16,
+    );
+    // Galvanized tie wire and cap meet the moving conductor at its fixed endpoint.
+    hardwareRod([x - 0.035, top - 0.004, z], [x + 0.035, top - 0.004, z], 0.015, '#5E655F');
+  }
+  function lamp(x, z, a, utility = false) {
+    let side = Math.sign(a),
+      steel = '#686D67',
+      darkSteel = '#444D48',
+      concrete = '#9B9990';
+    // A tapered, octagonal reinforced-concrete shaft; no shiny plastic cylinder.
+    let h = utility ? 6.4 : 6.6;
+    poleProfile(
+      x,
+      z,
+      [
+        [0, 0.165],
+        [0.16, 0.155],
+        [1.3, 0.139],
+        [3.3, 0.112],
+        [5.3, 0.092],
+        [h - 0.07, 0.076],
+        [h, 0.071],
+      ],
+      concrete,
+      9,
+      8,
+    );
+    poleProfile(
+      x,
+      z,
+      [
+        [0, 0.225],
+        [0.12, 0.225],
+        [0.2, 0.174],
+      ],
+      '#827E72',
+      9,
+      8,
+    );
+    // Subtle cast recesses and service markings along the lower shaft.
+    for (let y of [1.12, 1.58, 2.04, 2.5, 2.96, 3.42]) {
+      box(x + side * 0.126, y, z, 0.009, 0.12, 0.038, '#696B61', 9);
+    }
+    box(x + side * 0.133, 1.72, z + 0.05, 0.014, 0.2, 0.1, '#B3A98F', 11);
+    for (let y of [1.76, 1.82, 1.88]) box(x + side * 0.144, y, z + 0.05, 0.008, 0.013, 0.067, '#4A4D46');
+    // Steel support straps, gussets and a rising lamp arm.
+    poleProfile(
+      x,
+      z,
+      [
+        [4.94, 0.104],
+        [5.0, 0.104],
+      ],
+      darkSteel,
+      13,
+      12,
+    );
+    poleProfile(
+      x,
+      z,
+      [
+        [5.19, 0.102],
+        [5.25, 0.102],
+      ],
+      steel,
+      13,
+      12,
+    );
+    let root = [x + side * 0.08, 5.04, z],
+      bend = [x + a * 0.28, 5.2, z],
+      mid = [x + a * 0.72, 5.23, z],
+      end = [x + a, 5.18, z];
+    hardwareRod(root, bend, 0.039, steel);
+    hardwareRod(bend, mid, 0.035, steel);
+    hardwareRod(mid, end, 0.032, steel);
+    hardwareRod([x + side * 0.085, 4.9, z], [x + a * 0.35, 5.19, z], 0.02, darkSteel);
+    // A dark cast-aluminum luminaire housing, with the original warm light source beneath it.
+    box(x + a, 5.155, z, 0.43, 0.075, 0.255, '#4C524E', 13);
+    box(x + a, 5.23, z, 0.34, 0.045, 0.205, '#626962', 13);
+    box(x + a, 5.075, z, 0.3, 0.08, 0.18, '#D6C9A9', 3);
+    lamps.push([x + a, 5.07, z]);
+    if (utility) {
+      box(x, 6.12, z, 1.2, 0.1, 0.12, steel, 13);
+      box(x, 6.08, z, 0.19, 0.19, 0.22, darkSteel, 13);
+      for (const s of [-1, 1]) {
+        hardwareRod([x, 5.88, z], [x + s * 0.49, 6.13, z], 0.022, darkSteel);
+        box(x + s * 0.5, 6.1, z, 0.07, 0.15, 0.19, '#777C73', 13);
+      }
+      for (let i = 0; i < 3; i++) insulator(x + (i - 1) * 0.39, z, 6.22, 6.5);
+      // Cross-street service line has its own bracket and insulator, not a floating endpoint.
+      let sx = x + side * 0.22;
+      hardwareRod([x + side * 0.065, 5.48, z], [sx, 5.48, z], 0.026, steel);
+      insulator(sx, z, 5.48, 5.6);
+      // Separate upper service conductor, with its own fixed support and insulator.
+      // This is distinct from the three primary conductors and the lower cross-street feed.
+      let ax = x - side * 0.43;
+      hardwareRod([x - side * 0.065, 5.75, z], [ax, 5.75, z], 0.024, steel);
+      hardwareRod([x - side * 0.08, 5.53, z], [ax, 5.75, z], 0.017, darkSteel);
+      insulator(ax, z, 5.75, 5.96);
+      // Narrow weathered conduit feeds the street lamp; secured with bands.
+      hardwareRod([x - side * 0.118, 0.28, z + 0.04], [x - side * 0.09, 4.96, z + 0.04], 0.015, '#515950');
+      for (let y of [0.65, 2.3, 3.9])
+        poleProfile(
+          x,
+          z,
+          [
+            [y, 0.154 - y * 0.01],
+            [y + 0.028, 0.154 - y * 0.01],
+          ],
+          '#70746B',
+          13,
+          12,
+        );
+      if (Math.round((z + 5) / 14) % 4 === 1) {
+        box(x - side * 0.15, 2.06, z, 0.15, 0.34, 0.23, '#646E65', 13);
+        box(x - side * 0.236, 2.1, z, 0.023, 0.24, 0.18, '#889087', 13);
+        box(x - side * 0.252, 2.19, z + 0.05, 0.012, 0.07, 0.015, '#363B35');
+      }
+    }
+  }
+  // All five entrance conductors belong to the same street distribution network.
+  // The three primary lines and two distinct service lines use separate insulators.
+  const poleStations = Array.from({ length: 10 }, (_, i) => -5 + i * 14);
+  function streetAnchors(side, z) {
+    let x = side * 7;
+    return [
+      [x - 0.39, 6.5, z],
+      [x, 6.5, z],
+      [x + 0.39, 6.5, z],
+      [x + side * 0.43, 5.96, z],
+      [x - side * 0.22, 5.6, z],
+    ];
+  }
+  for (const side of [-1, 1]) {
+    for (const z of poleStations) lamp(side * 7, z, -side * 2.2, true);
+    for (let z = 8; z < 122; z += 24) lamp(side * 24, z, -side * 3);
+  }
+  const entrancePoles = [
+    { x: -7.85, z: 1.55, h: 9.55 },
+    { x: 7.85, z: 2.1, h: 9.72 },
+  ];
+  const entranceHeights = [
+    [9.25, 9.4, 0.1],
+    [8.72, 8.83, 0.16],
+    [8.12, 8.23, 0.22],
+    [7.54, 7.67, 0.31],
+    [6.91, 7.09, 0.57],
+  ];
+  const entranceAnchors = entrancePoles.map((p, i) => {
+    const { x, z, h } = p,
+      side = Math.sign(x),
+      steel = '#666B64';
+    poleProfile(
+      x,
+      z,
+      [
+        [0, 0.2],
+        [0.18, 0.19],
+        [2.5, 0.155],
+        [5.3, 0.12],
+        [h - 0.08, 0.085],
+        [h, 0.08],
+      ],
+      '#95938A',
+      9,
+      8,
+    );
+    poleProfile(
+      x,
+      z,
+      [
+        [0, 0.25],
+        [0.16, 0.25],
+        [0.23, 0.2],
+      ],
+      '#817D73',
+      9,
+      8,
+    );
+    return entranceHeights.map((row, j) => {
+      const y = row[i],
+        X = x - side * (0.25 + 0.045 * (j % 2)),
+        Z = z + 0.035 * (j % 3);
+      poleProfile(
+        x,
+        z,
+        [
+          [y - 0.32, 0.139 - y * 0.004],
+          [y - 0.265, 0.139 - y * 0.004],
+        ],
+        steel,
+        13,
+        12,
+      );
+      hardwareRod([x, y - 0.27, z], [X, y - 0.27, Z], 0.029, steel);
+      hardwareRod([x, y - 0.44, z], [X, y - 0.28, Z], 0.018, '#414943');
+      insulator(X, Z, y - 0.25, y);
+      return [X, y, Z];
+    });
+  });
+  // Ordinary spans remain at their original positions. At the entrance, their
+  // previous -5 to 9 shortcut is replaced by two spans meeting the tall pole.
+  const cableNetwork = [];
+  const conductorRadius = [0.013, 0.013, 0.013, 0.011, 0.011];
+  const conductorColor = ['#666963', '#666963', '#666963', '#55554f', '#55554f'];
+  function networkSpan(a, b, k, i, kind) {
+    let index = cables.length;
+    cables.push([a, b, k, conductorRadius[i], conductorColor[i]]);
+    cableNetwork.push({ index, circuit: i, kind });
+  }
+  for (const side of [-1, 1]) {
+    const tall = entranceAnchors[side === -1 ? 0 : 1];
+    for (let j = 0; j < poleStations.length - 1; j++) {
+      const z = poleStations[j],
+        next = poleStations[j + 1],
+        A = streetAnchors(side, z),
+        B = streetAnchors(side, next);
+      for (let i = 0; i < 5; i++) {
+        if (j === 0) {
+          // Same physical anchor used by incoming, outgoing and cross-street spans.
+          networkSpan(A[i], tall[i], 0.29 + 0.045 * i, i, 'entrance approach');
+          networkSpan(tall[i], B[i], 0.34 + 0.055 * i, i, 'entrance continuation');
+        } else networkSpan(A[i], B[i], i < 3 ? 1 + i * 0.12 : 0.44 + (i - 3) * 0.1, i, 'longitudinal');
+      }
+    }
+  }
+  // Lower existing cross-street service cables share the same side-line anchors.
+  for (const z of poleStations)
+    networkSpan(streetAnchors(-1, z)[4], streetAnchors(1, z)[4], 1.05, 4, 'service cross-span');
+
+  for (let i = 0; i < entranceHeights.length; i++)
+    networkSpan(entranceAnchors[0][i], entranceAnchors[1][i], entranceHeights[i][2], i, 'entrance cross-span');
+  // No isolated decorative spans or diagonal wires ending on unrelated fittings.
+  // Super Weaving Salon: one physical, post-mounted painted sign, no new shop furniture.
+  const salonSign = (() => {
+    const s =
+      stalls.filter((q) => q.side === 1 && q.kind === 'intact').sort((a, b) => a.z - b.z)[0] ||
+      stalls.find((q) => q.side === 1 && q.kind !== 'collapsed');
+    const post = s.posts.slice(0, 2).sort((a, b) => a[0][2] - b[0][2])[0],
+      foot = post[0];
+    const h = 1.48,
+      w = (h * 896) / 1119,
+      top = Math.min(2.4, post[1][1] - 0.14),
+      bottom = top - h;
+    const z = foot[2] + w / 2 - 0.09,
+      x = foot[0] - s.side * 0.127,
+      front = x - s.side * 0.033;
+    // A thin dark backing with two steel support straps fixed to the existing post.
+    box(x, bottom, z, 0.062, h, w, '#59483B', 9);
+    for (const y of [bottom + 0.2, top - 0.2]) {
+      const back = x + s.side * 0.041;
+      rod([back, y, foot[2] - 0.07], [back, y, z + w * 0.33], 0.023, '#4A4D41', data, 6);
+      rod([foot[0], y, foot[2]], [back, y, foot[2]], 0.025, '#55584D', data, 8);
+    }
+    const left = z + (s.side * w) / 2,
+      right = z - (s.side * w) / 2,
+      vertices = [];
+    face(
+      [
+        [front, top, left],
+        [front, top, right],
+        [front, bottom, right],
+        [front, bottom, left],
+      ],
+      [1, 1, 1],
+      0,
+      UV,
+      vertices,
+    );
+    return {
+      stall: s,
+      x,
+      z,
+      front,
+      top,
+      bottom,
+      w,
+      h,
+      mesh: mesh(vertices),
+      bounds: [x - 0.036, bottom, z - w / 2, x + 0.036, top, z + w / 2],
+    };
+  })();
+  let salonTexture = null;
+  const salonImage = new Image();
+  salonImage.onload = () => {
+    prepareTexture();
+    const c = canvas(1024, 1024);
+    c.getContext('2d').drawImage(salonImage, 0, 0, 1024, 1024);
+    salonTexture = texture(c);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.generateMipmap(gl.TEXTURE_2D);
+  };
+  salonImage.src = '/episode-one/salon.webp';
+  // Additional landscape Super Weaving Salon poster: mount on a separate left-side stall.
+  const salonWideSign = (() => {
+    const leftStalls = stalls
+      .filter((q) => q.side === -1 && q.kind === 'intact' && q.w >= 3.2)
+      .sort((a, b) => a.z - b.z);
+    const s =
+      leftStalls.find((q) => q.z > salonSign.stall.z + 9) ||
+      leftStalls[0] ||
+      stalls.find((q) => q.side === -1 && q.kind !== 'collapsed');
+    const post = s.posts.slice(0, 2).sort((a, b) => a[0][2] - b[0][2])[0],
+      foot = post[0];
+    const w = 2.08,
+      h = (w * 756) / 1344,
+      top = Math.min(2.4, post[1][1] - 0.14),
+      bottom = top - h;
+    const z = foot[2] + w / 2 - 0.09,
+      x = foot[0] - s.side * 0.127,
+      front = x - s.side * 0.033;
+    // Painted metal board; rigid brackets fix its cantilevered edge to the existing post.
+    box(x, bottom, z, 0.062, h, w, '#59483B', 9);
+    const back = x + s.side * 0.041;
+    for (const y of [bottom + 0.15, top - 0.15]) {
+      rod([back, y, foot[2] - 0.07], [back, y, z + w * 0.43], 0.026, '#4A4D41', data, 8);
+      rod([foot[0], y, foot[2]], [back, y, foot[2]], 0.025, '#55584D', data, 8);
+    }
+    rod([back, bottom + 0.15, foot[2]], [back, top - 0.15, z + w * 0.43], 0.018, '#4A4D41', data, 8);
+    const left = z + (s.side * w) / 2,
+      right = z - (s.side * w) / 2,
+      vertices = [];
+    face(
+      [
+        [front, top, left],
+        [front, top, right],
+        [front, bottom, right],
+        [front, bottom, left],
+      ],
+      [1, 1, 1],
+      0,
+      UV,
+      vertices,
+    );
+    return {
+      stall: s,
+      x,
+      z,
+      front,
+      top,
+      bottom,
+      w,
+      h,
+      mesh: mesh(vertices),
+      bounds: [x - 0.036, bottom, z - w / 2, x + 0.036, top, z + w / 2],
+    };
+  })();
+  let salonWideTexture = null;
+  const salonWideImage = new Image();
+  salonWideImage.onload = () => {
+    prepareTexture();
+    const c = canvas(2048, 1024);
+    c.getContext('2d').drawImage(salonWideImage, 0, 0, c.width, c.height);
+    salonWideTexture = texture(c);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.generateMipmap(gl.TEXTURE_2D);
+  };
+  salonWideImage.src = '/episode-one/salon-wide.webp';
+  const world = mesh(data);
+  data = [];
+  // Residential backdrop: separate static meshes and a separate random stream.
+  // The traffic circuit remains within |x| < 25 and the original end junctions.
+  const neighborhoodBoxes = [],
+    neighborhoodStats = { near: 0, middle: 0, far: 0, walls: 0, gates: 0, trees: 0 };
+  const neighborhood = (() => {
+    let seed = 762901;
+    const rng = () => {
+        seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+        return seed / 4294967296;
+      },
+      range = (a, b) => a + (b - a) * rng(),
+      pick = (a) => a[Math.floor(rng() * a.length)];
+    const plaster = ['#786B60', '#90786A', '#858273', '#6F7A6F', '#A09379', '#795954', '#6E665C'];
+    const roofColors = ['#4E5751', '#69574D', '#62484C', '#635F52', '#4A554E'];
+    const masonry = '#756E61',
+      gateColor = '#414E46';
+
+    const addBounds = (x, z, w, d, h) => neighborhoodBoxes.push([x - w / 2, 0, z - d / 2, x + w / 2, h, z + d / 2]);
+    function roof(x, z, w, d, h, r, c, turn) {
+      const p = (u, v, y) => (turn ? [x + v, y, z + u] : [x + u, y, z + v]);
+      let a = (turn ? d : w) / 2 + 0.24,
+        b = (turn ? w : d) / 2 + 0.2;
+      let A = p(-a, -b, h),
+        B = p(a, -b, h),
+        C = p(a, b, h),
+        D = p(-a, b, h),
+        E = p(0, -b, h + r),
+        F = p(0, b, h + r);
+      face([A, E, F, D], shade(c, 0.92), 10);
+      face([E, B, C, F], shade(c, 0.78), 10);
+      face([A, B, E], shade(c, 0.85), 9);
+      face([D, F, C], shade(c, 0.83), 9);
+      if (rng() < 0.36) rod(E, F, 0.045, shade(c, 0.84), data, 5);
+    }
+    function home(x, z, w, d, h, level, side) {
+      let c = pick(plaster),
+        r = pick(roofColors),
+        rise = range(0.55, 1.35),
+        turn = rng() < 0.38,
+        flat = rng() < 0.16;
+      if (level > 1) {
+        c = shade(c, 0.8);
+        r = shade(r, 0.8);
+      }
+      box(x, 0, z, w, h, d, c, level === 3 ? 0 : 9);
+      if (flat) {
+        box(x, h, z, w + 0.24, 0.16, d + 0.24, r, level === 3 ? 0 : 10);
+        box(x, h + 0.16, z + d / 2, w + 0.2, 0.32, 0.13, shade(c, 0.8), level === 3 ? 0 : 9);
+        rise = 0.48;
+      } else roof(x, z, w, d, h, rise, r, turn);
+      if (level === 1) {
+        let fx = x - side * (w / 2 + 0.011),
+          n = Math.max(2, Math.floor(d / 2.5));
+        for (let j = 0; j < n; j++) {
+          let zz = z - d / 2 + ((j + 0.5) * d) / n,
+            ww = Math.min(1.05, (d / n) * 0.57);
+          for (let y of h > 4.5 ? [1.02, 3.38] : [1.02]) {
+            box(fx, y - 0.08, zz, 0.07, 0.87, ww + 0.16, shade(c, 0.7), 9);
+            let lit = rng() < 0.14;
+            box(fx - side * 0.045, y, zz, 0.025, 0.66, ww, lit ? '#A18B57' : '#30342F', 0);
+            box(fx - side * 0.067, y + 0.28, zz, 0.02, 0.034, ww, '#51534A');
+            box(fx - side * 0.069, y, zz, 0.02, 0.66, 0.035, '#51534A');
+          }
+        }
+        box(fx, 0.1, z, 0.1, 0.26, d, shade(c, 0.72), 9);
+        if (rng() < 0.6) {
+          box(fx, 0.24, z + d * 0.28, 0.08, 1.88, 0.84, '#554F44', 12);
+        }
+        if (rng() < 0.28) {
+          box(x, h + 0.08, z, 0.5, 0.75, 0.5, '#5C6259', 13);
+        }
+        addBounds(x, z, w + 0.48, d + 0.4, h + rise);
+      }
+      neighborhoodStats[level === 1 ? 'near' : level === 2 ? 'middle' : 'far']++;
+    }
+    // Segmented boundary walls with access gates. These coincide with existing playable limits.
+    function fence(x, z, len, axis) {
+      const height = range(1.65, 2.25),
+        t = 0.24,
+        gap = range(2.4, 3.5),
+        pos = (q) => (axis === 'z' ? [x, z + q] : [x + q, z]);
+      const piece = (a, b, h, col, mat = 9) => {
+        if (b - a < 0.02) return;
+        let [X, Z] = pos((a + b) / 2);
+        box(X, 0, Z, axis === 'z' ? t : b - a, h, axis === 'z' ? b - a : t, col, mat);
+      };
+      let gate = rng() < 0.72 && len > 6,
+        mid = range(-0.16, 0.16) * len;
+      if (gate) {
+        piece(-len / 2, mid - gap / 2, height, masonry);
+        piece(mid + gap / 2, len / 2, height, masonry);
+        piece(mid - gap / 2, mid + gap / 2, height - 0.1, gateColor, 13);
+        for (let k = 1; k < 7; k++) {
+          let [X, Z] = pos(mid - gap / 2 + (k * gap) / 7);
+          box(X, 0.12, Z, axis === 'z' ? 0.29 : 0.035, height - 0.23, axis === 'z' ? 0.035 : 0.29, '#536057', 13);
+        }
+        let [X, Z] = pos(mid);
+        box(X, 0, Z, axis === 'z' ? 0.32 : 0.06, height, axis === 'z' ? 0.06 : 0.32, '#333D36', 13);
+        neighborhoodStats.gates++;
+      } else piece(-len / 2, len / 2, height, masonry);
+      for (let q of [-len / 2, len / 2, ...(gate ? [mid - gap / 2, mid + gap / 2] : [])]) {
+        let [X, Z] = pos(q);
+        box(X, 0, Z, 0.43, height + 0.2, 0.43, shade(masonry, 0.84), 9);
+        box(X, height + 0.2, Z, 0.54, 0.09, 0.54, shade(masonry, 1.12), 9);
+      }
+      // One conservative continuous collision slab, including closed gates.
+      addBounds(x, z, axis === 'z' ? 0.54 : len + 0.54, axis === 'z' ? len + 0.54 : 0.54, height + 0.29);
+      neighborhoodStats.walls++;
+    }
+    // Side boundaries are beyond the outer edge of all existing traffic routes and poles.
+    for (let side of [-1, 1]) {
+      let z = -30;
+      while (z < 151) {
+        let len = Math.min(range(9, 17), 151 - z);
+        fence(side * 26.27, z + len / 2, len, 'z');
+        z += len;
+      }
+    }
+    // End boundaries close off the non-playable extension, outside the turning routes.
+    for (let z of [-30.27, 151.27]) {
+      let x = -26;
+      while (x < 26) {
+        let len = Math.min(range(9, 15), 26 - x);
+        fence(x + len / 2, z, len, 'x');
+        x += len;
+      }
+    }
+    // Nearest row: homes, compound yards, intervening alleys. Do not cover the traffic loop.
+    for (let side of [-1, 1])
+      for (let level = 1; level <= 3; level++) {
+        let base = [0, 34, 51, 74][level],
+          z = -54 + range(0, 7),
+          end = 180;
+        while (z < end) {
+          let d = range(6.6, 12.5) * (level === 3 ? 1.18 : 1),
+            w = range(6, 10.5),
+            x = side * (base + range(-1.6, 1.9)),
+            h = range(2.8, 5.2) + (rng() < 0.28 ? range(1.3, 3.1) : 0);
+          if (level === 1 || rng() < 0.91) home(x, z + d / 2, w, d, h, level, side);
+          z += d + range(2.5, 6.4);
+        }
+      }
+    // Extend beyond both ends so looking out of the arch still reveals a neighborhood.
+    for (let end of [-1, 1])
+      for (let level = 1; level <= 3; level++) {
+        let z = (end < 0 ? -30 : 151) + end * [0, 9, 25, 48][level],
+          x = -23 + range(0, 3);
+        while (x < 24) {
+          let w = range(6, 10),
+            d = range(6, 11),
+            h = range(2.9, 6.2);
+          home(x + w / 2, z + range(-1.2, 1.2), w, d, h, level, x < 0 ? -1 : 1);
+          x += w + range(2.4, 5.8);
+        }
+      }
+    // A few restrained tree silhouettes in the yards, not a row of identical props.
+    function tree(x, z, h) {
+      rod([x, 0, z], [x + 0.12, h * 0.72, z], 0.13, '#50463A', data, 6);
+      let c = '#3A4B3D';
+      for (let j = 0; j < 4; j++) {
+        let cx = x + range(-0.75, 0.75),
+          cz = z + range(-0.75, 0.75),
+          cy = h + range(-0.55, 0.55),
+          r = range(0.9, 1.6),
+          top = [cx, cy + r * 0.75, cz],
+          bottom = [cx, cy - r * 0.7, cz];
+        for (let i = 0; i < 7; i++) {
+          let a = (i * 2 * PI) / 7,
+            b = ((i + 1) * 2 * PI) / 7,
+            p = [cx + r * Math.cos(a), cy, cz + r * Math.sin(a)],
+            q = [cx + r * Math.cos(b), cy, cz + r * Math.sin(b)];
+          face([p, q, top], shade(c, 0.9 + range(0, 0.14)));
+          face([q, p, bottom], shade(c, 0.78));
+        }
+      }
+      neighborhoodStats.trees++;
+    }
+    for (let side of [-1, 1])
+      for (let z = -20; z < 148; z += range(14, 26)) tree(side * range(27.5, 28.6), z, range(3.7, 5.8));
+    let m = mesh(data);
+    data = [];
+    return m;
+  })();
+
+  const occupiedWindows = [];
+
+  // Preserve the previously generated window locations, colors, and independent light schedules.
+  const windowSpecs = [
+    [
+      0,
+      1,
+      '#D3A867',
+      [0.9301584544824436, 0.8415789448679425, 0.9033378673437983, 0.8337719912151805],
+      1.5684133628383279,
+      53.717308699153364,
+      0.7077809605561197,
+      false,
+      false,
+    ],
+    [
+      1,
+      0,
+      '#A8A99D',
+      [0.9298337350296788, 0.937931831474416, 0.9519165076059289, 0.8649543142318725],
+      16.48226713994518,
+      74.11969307623804,
+      0.8376404313766398,
+      false,
+      false,
+    ],
+    [
+      1,
+      2,
+      '#C6A273',
+      [0.9076044305204414, 0.8848435930768027, 0.9318977205478586, 0.96342647976242],
+      4.676863730419427,
+      36.96468454040587,
+      0.788872783437837,
+      true,
+      false,
+    ],
+    [
+      3,
+      0,
+      '#D3A867',
+      [0.9828039733320475, 0.8938420816860162, 0.9511499714525417, 0.9663635972724296],
+      23.421772001311183,
+      73.6981512317434,
+      0.8436705027287826,
+      false,
+      false,
+    ],
+    [
+      3,
+      1,
+      '#A8A99D',
+      [0.8427062832587399, 0.9262728093471377, 0.9081100999447517, 0.9142420932231471],
+      57.79274706495926,
+      71.98078019917011,
+      0.7583409911184572,
+      false,
+      false,
+    ],
+    [
+      3,
+      2,
+      '#A8A99D',
+      [0.9098055668687448, 0.8913237528060562, 0.9897710562311113, 0.8875046459003352],
+      57.996569140814245,
+      57.48643378447741,
+      0.8153528299462051,
+      false,
+      false,
+    ],
+    [
+      4,
+      1,
+      '#A8A99D',
+      [0.8805072996439411, 0.9230713866488076, 0.8799931619782001, 0.9080733188684098],
+      25.20864511374384,
+      70.5348478993401,
+      0.8125377265550197,
+      false,
+      false,
+    ],
+    [
+      5,
+      2,
+      '#A8A99D',
+      [0.8305790251609869, 0.9419876471534371, 0.9185096303350292, 0.9425649698870256],
+      19.20172337209806,
+      63.36158261820674,
+      0.7023554623755627,
+      true,
+      true,
+    ],
+    [
+      7,
+      0,
+      '#A8A99D',
+      [0.8356088374694809, 0.8603204431314952, 0.9157350075431168, 0.9035622618882917],
+      9.924008748494089,
+      58.37458842527121,
+      0.8130998032446951,
+      true,
+      false,
+    ],
+    [
+      7,
+      4,
+      '#E2BD83',
+      [0.9632023326400667, 0.89286926247878, 0.9192590466653928, 0.9047822683607227],
+      43.389577213674784,
+      74.30856293160468,
+      0.8296631823340431,
+      false,
+      false,
+    ],
+    [
+      7,
+      5,
+      '#A8A99D',
+      [0.8742315356177277, 0.9169556537270546, 0.8596515809348784, 0.907887183916755],
+      59.6814202493988,
+      55.46967285498977,
+      0.7415678559499793,
+      true,
+      false,
+    ],
+    [
+      7,
+      6,
+      '#A8A99D',
+      [0.8330824513593689, 0.9174805088364519, 0.8641025505121797, 0.8880228413525038],
+      45.34922481048852,
+      44.398674375377595,
+      0.7089299215748907,
+      false,
+      false,
+    ],
+    [
+      8,
+      1,
+      '#C6A273',
+      [0.9485403871838934, 0.9181088256649673, 0.8731715350761078, 0.9495541137689725],
+      17.02764587244019,
+      53.08436558023095,
+      0.8802524132351391,
+      false,
+      false,
+    ],
+    [
+      9,
+      0,
+      '#D3A867',
+      [0.9112880600895732, 0.988352152321022, 0.8964737045345827, 0.9631719818082638],
+      13.650393523275852,
+      77.61971298325807,
+      0.8753434570552782,
+      false,
+      false,
+    ],
+    [
+      10,
+      0,
+      '#A8A99D',
+      [0.9309921777597628, 0.8848171246470883, 0.9045347501174547, 0.8450708116311579],
+      30.001962382812053,
+      68.28914809413254,
+      0.7928316862252541,
+      false,
+      false,
+    ],
+    [
+      11,
+      2,
+      '#D3A867',
+      [0.9633613393036649, 0.8734359881398268, 0.8382900005951524, 0.8833722013956867],
+      50.91870445292443,
+      55.776964771561325,
+      0.7135987154487521,
+      false,
+      true,
+    ],
+    [
+      11,
+      3,
+      '#E2BD83',
+      [0.954369552822318, 0.9600431241327897, 0.9213286871113814, 0.9930456275772304],
+      50.80128311412409,
+      49.017328599467874,
+      0.762466023110319,
+      false,
+      false,
+    ],
+    [
+      12,
+      0,
+      '#E2BD83',
+      [0.9376098612137138, 0.864368312486913, 0.9154738343367352, 0.8642309097223915],
+      10.350619638338685,
+      73.7691943878308,
+      0.7363374707801268,
+      false,
+      false,
+    ],
+    [
+      12,
+      4,
+      '#D3A867',
+      [0.927794569185935, 0.915405773774255, 0.9657231472991407, 0.9118896575435065],
+      25.67524255719036,
+      78.77513823937625,
+      0.8425277758669109,
+      false,
+      false,
+    ],
+    [
+      12,
+      5,
+      '#D3A867',
+      [0.911906787340995, 0.8453303249599412, 0.899285501523409, 0.9995548078138381],
+      15.073834706563503,
+      73.49352616257966,
+      0.8462656744685956,
+      false,
+      false,
+    ],
+    [
+      14,
+      1,
+      '#D3A867',
+      [0.8812987597682513, 0.9982348039280623, 0.9371399133163504, 0.9643444535834714],
+      17.184004865121096,
+      55.25437781214714,
+      0.8325838353647851,
+      false,
+      false,
+    ],
+    [
+      15,
+      1,
+      '#C6A273',
+      [0.9537738115270622, 0.9437636386044324, 0.9706795981316827, 0.948211694569327],
+      12.778938242699951,
+      65.61343260481954,
+      0.8875768638844602,
+      false,
+      false,
+    ],
+    [
+      16,
+      0,
+      '#E2BD83',
+      [0.8637436954723671, 0.9448376972437836, 0.8781362643186003, 0.9954964735428803],
+      52.60521335992962,
+      72.26969396974891,
+      0.9185340177081526,
+      false,
+      true,
+    ],
+    [
+      16,
+      1,
+      '#C6A273',
+      [0.9590561049687676, 0.8832546932948753, 0.8584882077318616, 0.9141064323484898],
+      36.826763360295445,
+      44.3072910066694,
+      0.6981242454075255,
+      false,
+      false,
+    ],
+    [
+      18,
+      0,
+      '#C6A273',
+      [0.9506414669845253, 0.977963972396683, 0.8912851440673694, 0.9845602934365161],
+      5.1734003610908985,
+      41.763933268375695,
+      0.8200598514685408,
+      false,
+      false,
+    ],
+    [
+      19,
+      4,
+      '#E2BD83',
+      [0.9252080487296916, 0.8374433453846722, 0.9046079770172946, 0.8430762677034362],
+      14.259666118305176,
+      70.99849315732718,
+      0.7507368796668016,
+      false,
+      false,
+    ],
+    [
+      20,
+      0,
+      '#A8A99D',
+      [0.8398905157600529, 0.91087705751881, 0.9442980526550673, 0.9062272312724963],
+      50.34457945963368,
+      52.37987733259797,
+      0.9126365536521189,
+      false,
+      false,
+    ],
+    [
+      20,
+      1,
+      '#E2BD83',
+      [0.8957393168332055, 0.8564833468035794, 0.8729697835166007, 0.8790395252103917],
+      6.519216396845877,
+      44.552851303480566,
+      0.8416074817813933,
+      true,
+      false,
+    ],
+    [
+      21,
+      0,
+      '#A8A99D',
+      [0.8956960482778958, 0.9148913200525567, 0.9346420373138972, 0.8772914700582624],
+      22.37129362532869,
+      62.68634524010122,
+      0.875669149348978,
+      false,
+      false,
+    ],
+    [
+      22,
+      3,
+      '#D3A867',
+      [0.9833693528315053, 0.8621534166415221, 0.9559667851217091, 0.96313626823714],
+      35.83134507294744,
+      45.171735162846744,
+      0.7032893652375788,
+      true,
+      true,
+    ],
+    [
+      24,
+      0,
+      '#A8A99D',
+      [0.9809367273235694, 0.9261798196681775, 0.9944647285621613, 0.9324414869653992],
+      68.44461504835635,
+      72.32967760320753,
+      0.7154515330493451,
+      true,
+      false,
+    ],
+    [
+      24,
+      1,
+      '#E2BD83',
+      [0.9121197217400185, 0.9999608598044142, 0.8302974979509599, 0.8529083769954741],
+      39.67350755119696,
+      67.48546036891639,
+      0.8933384168357589,
+      false,
+      false,
+    ],
+    [
+      25,
+      1,
+      '#E2BD83',
+      [0.9566510420339182, 0.9258730630786158, 0.9004524883721023, 0.8883391290972941],
+      36.643858910538256,
+      76.34605941083282,
+      0.7604989051632584,
+      false,
+      false,
+    ],
+    [
+      26,
+      1,
+      '#D3A867',
+      [0.9219067514780909, 0.9956356246094219, 0.8681845534360035, 0.9239396193181164],
+      30.872900132089853,
+      66.81647854764014,
+      0.7287585313478485,
+      false,
+      false,
+    ],
+    [
+      26,
+      3,
+      '#D3A867',
+      [0.8511576092243194, 0.8696256657293997, 0.991379784536548, 0.9859872528747655],
+      62.680027736350894,
+      41.09249618742615,
+      0.6847918540751562,
+      false,
+      false,
+    ],
+    [
+      26,
+      4,
+      '#A8A99D',
+      [0.8952039103233256, 0.9689624888356775, 0.9868607614818029, 0.9491370533732697],
+      46.899051785003394,
+      54.29537712037563,
+      0.8062970685004257,
+      false,
+      false,
+    ],
+  ];
+
+  for (const [i, j, base, tones, phase, period, duty, backup, tv] of windowSpecs) {
+    const h = houses[i],
+      w = h.veranda.windows[j],
+      side = h.side;
+    let out = [],
+      x = w.x - side * 0.006,
+      z = w.z,
+      y = w.y,
+      ww = w.w * 0.89,
+      hh = w.h * 0.89,
+      k = 0;
+    for (const a of [-1, 1])
+      for (let b of [0, 1]) {
+        let l = z + (a < 0 ? -ww / 2 : 0.035),
+          r = z + (a < 0 ? -0.035 : ww / 2),
+          lo = y + (b * hh) / 2 + 0.025,
+          hi = y + ((b + 1) * hh) / 2 - 0.027;
+        face(
+          [
+            [x, lo, l],
+            [x, hi, l],
+            [x, hi, r],
+            [x, lo, r],
+          ],
+          shade(base, tones[k++]),
+          0,
+          null,
+          out,
+        );
+      }
+    occupiedWindows.push({ m: mesh(out), p: [x - side * 0.13, y + hh * 0.58, z], phase, period, duty, backup, tv });
+  }
+  function windowActive(w, t, blackout) {
+    return (!blackout || w.backup) && (t + w.phase) % w.period < w.period * w.duty;
+  }
+  let habitationTime = 0;
+
+  function windSeed(i) {
+    return (((i * 137 + 59) % 997) + 0.5) / 997;
+  }
+  let windTime = 0;
+  function makeWires() {
+    let out = [];
+    for (let i = 0; i < cables.length; i++) {
+      const [a, b, k, radius = 0.011, color = '#55554f'] = cables[i],
+        start = out.length,
+        id = windSeed(i + 71),
+        cross = Math.abs(b[0] - a[0]) > Math.abs(b[2] - a[2]),
+        axis = cross ? 0 : 2;
+      let p = (t) => a.map((v, i) => v + (b[i] - v) * t - (i === 1 ? 4 * settings.sag * k * t * (1 - t) : 0));
+      for (let j = 0; j < 20; j++) rod(p(j / 20), p((j + 1) / 20), radius, color, out, 5);
+      for (let j = start; j < out.length; j += 12) {
+        out[j + 6] = cross ? 15 : 14;
+        out[j + 7] = C(Math.round(((out[j + axis] - a[axis]) / (b[axis] - a[axis])) * 20) / 20, 0, 1);
+        out[j + 8] = id;
+      }
+    }
+    upload(wire, out);
+  }
+  makeWires();
+  const fc = canvas(1024, 512),
+    fg = fc.getContext('2d');
+  let fabricTex, envTex;
+  function fabric() {
+    let stars = false;
+    fg.fillStyle = stars ? '#1641CF' : PINK;
+    fg.fillRect(0, 0, 1024, 512);
+    if (!stars) {
+      for (let i = 0; i < 12; i++) {
+        fg.fillStyle = i % 2 ? CREAM : PINK;
+        fg.fillRect((i * 1024) / 12, 0, 1024 / 12, 512);
+      }
+    } else {
+      fg.strokeStyle = '#102354';
+      fg.lineWidth = 3;
+      for (let j = -2; j < 17; j++) {
+        fg.beginPath();
+        for (let x = 0; x <= 1024; x += 8) {
+          let y = j * 35 + 15 * Math.sin(x * 0.021 + j * 0.7);
+          x === 0 ? fg.moveTo(x, y) : fg.lineTo(x, y);
+        }
+        fg.stroke();
+      }
+      let old = seed;
+      seed = 792;
+      for (let i = 0; i < 110; i++) {
+        let x = random() * 1024,
+          y = random() * 512,
+          r = 9 + random() * 22;
+        fg.beginPath();
+        for (let j = 0; j < 10; j++) {
+          let a = -PI / 2 + (j * PI) / 5,
+            b = j % 2 ? r * 0.43 : r;
+          j ? fg.lineTo(x + b * Math.cos(a), y + b * Math.sin(a)) : fg.moveTo(x + b * Math.cos(a), y + b * Math.sin(a));
+        }
+        fg.closePath();
+        fg.fillStyle = i % 3 ? '#E3A323' : '#111D48';
+        fg.fill();
+      }
+      seed = old;
+    } // Quiet woven detail and stitched seams, not shiny plastic.
+    fg.save();
+    fg.globalAlpha = 0.075;
+    for (let y = 0; y < 512; y += 3) {
+      fg.fillStyle = y % 6 ? '#382829' : '#fff0dd';
+      fg.fillRect(0, y, 1024, 1);
+    }
+    fg.globalAlpha = 0.12;
+    if (!stars)
+      for (let i = 1; i < 12; i++) {
+        let x = (i * 1024) / 12;
+        fg.fillStyle = '#452e30';
+        fg.fillRect(x - 1, 0, 2, 512);
+        fg.fillStyle = '#fff0db';
+        for (let y = 2; y < 512; y += 8) fg.fillRect(x + 2, y, 1, 4);
+      }
+    fg.fillStyle = '#5e4144';
+    fg.fillRect(0, 8, 1024, 3);
+    fg.fillRect(0, 500, 1024, 3);
+    fg.restore();
+    fabricTex = texture(fc, fabricTex);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    let c = canvas(2048, 256),
+      g = c.getContext('2d');
+    g.fillStyle = '#101319';
+    g.fillRect(0, 0, 2048, 256);
+    function rect(s, z, y, w, h, col) {
+      g.fillStyle = col;
+      g.fillRect(((z - w / 2 + 28) / 176) * 2048, (s > 0 ? 128 : 0) + 128 - (y + h) * 16, (w / 176) * 2048, h * 16);
+    }
+    for (const h of houses) {
+      rect(h.side, h.z, 0, h.d, h.h, h.c);
+      let V = h.veranda,
+        bays = Math.max(2, Math.round((h.d - 0.4) / 2.35)),
+        step = (h.d - 0.36) / bays;
+      for (let [lo, hi] of V.two
+        ? [
+            [0.265, V.split - 0.1],
+            [V.split + 0.12, h.h - 0.15],
+          ]
+        : [[0.265, h.h - 0.15]]) {
+        rect(h.side, h.z, lo, h.d - 0.36, hi - lo, '#302b2a');
+        let screen = V.screens.find((q) => q.low === lo);
+        if (screen)
+          for (const panel of screen.panels) {
+            let center = (panel.left + panel.right) / 2;
+            rect(h.side, center, lo, panel.right - panel.left, 0.11, h.c);
+            rect(h.side, center, screen.y0, panel.right - panel.left, screen.rows * screen.ch, h.c);
+            for (let row = 0; row < screen.rows; row++)
+              for (let k = 0; k < panel.cols; k++)
+                rect(
+                  h.side,
+                  panel.left + (k + 0.5) * panel.cw,
+                  screen.y0 + (row + 0.29) * screen.ch,
+                  panel.cw * 0.44,
+                  screen.ch * 0.42,
+                  '#302b2a',
+                );
+            rect(h.side, center, screen.y0 + screen.rows * screen.ch, panel.right - panel.left, 0.085, h.c);
+          }
+        for (let j = 0; j <= bays; j++) rect(h.side, h.z - h.d / 2 + 0.18 + j * step, lo, 0.24, hi - lo, h.c);
+      }
+      rect(h.side, h.z, h.h, h.d, 0.85, h.r);
+    }
+    for (const s of stalls) {
+      g.drawImage(
+        fc,
+        ((s.z - s.w * 0.55 + 28) / 176) * 2048,
+        (s.side > 0 ? 128 : 0) + 128 - (3.36 - s.damage * 0.4) * 16,
+        ((s.w * 1.1) / 176) * 2048,
+        14 + s.damage * 7,
+      );
+    }
+    gl.activeTexture(gl.TEXTURE1);
+    envTex = texture(c, envTex);
+    gl.activeTexture(gl.TEXTURE0);
+  }
+  fabric();
+  let aw = [];
+  // Per-vertex stiffness and loose-edge weights. A tear is a physical opening in the mesh,
+  // not an opaque dark patch; continuous flutter is limited to the unsupported cloth.
+  function clothFace(vertices, id, material) {
+    let start = aw.length;
+    face(
+      vertices.map((v) => v.p),
+      [id, 0, 0],
+      material,
+      vertices.map((v) => v.uv),
+      aw,
+    );
+    for (let i = start; i < aw.length; i += 12) {
+      let v = vertices.find((v) => v.p.every((p, k) => p === aw[i + k]));
+      if (v) {
+        aw[i + 4] = v.flex;
+        aw[i + 5] = v.loose;
+      }
+    }
+  }
+  for (const s of stalls) {
+    let id = s.windId,
+      N = 8,
+      M = 32;
+    const roof = (a, u) => {
+      let cut = canopyCut(s, u),
+        t = cut + (1 - cut) * a;
+      let loose = cut > 0 ? Math.min(1, cut * 7) * Math.pow(1 - a, 9) : 0;
+      let flex = Math.sin(Math.PI * a) * Math.sin(Math.PI * u);
+      return { p: canopyPoint(s, t, u), uv: [u, t], flex, loose };
+    };
+    for (let j = 0; j < N; j++)
+      for (let k = 0; k < M; k++) {
+        let a = j / N,
+          b = (j + 1) / N,
+          u = k / M,
+          v = (k + 1) / M;
+        clothFace([roof(a, u), roof(a, v), roof(b, v), roof(b, u)], id, 15);
+      }
+    const hem = (u, depth) => {
+      let cut = canopyCut(s, u),
+        p = canopyPoint(s, cut, u),
+        isTorn = cut > 0.002,
+        fray = 0.5 + 0.5 * Math.sin(u * 177 + id * 9);
+      let length = isTorn
+        ? 0.085 + 0.25 * fray * fray
+        : s.kind === 'intact'
+          ? 0.14
+          : 0.105 + 0.075 * Math.abs(Math.sin(u * 12 * Math.PI));
+      length *= s.hemScale;
+      if (s.kind === 'collapsed') length *= 1.24;
+      p[1] -= depth * length;
+      p[0] += s.side * depth * (isTorn ? 0.035 * Math.sin(u * 110) : 0);
+      return {
+        p,
+        uv: [u, cut + depth * 0.1],
+        flex: depth * Math.sin(Math.PI * u),
+        loose: isTorn ? Math.min(1, cut * 7) : 0,
+      };
+    };
+    for (let j = 0; j < 48; j++) {
+      let u = j / 48,
+        v = (j + 1) / 48;
+      clothFace([hem(u, 0), hem(v, 0), hem(v, 0.5), hem(u, 0.5)], id, 16);
+      clothFace([hem(u, 0.5), hem(v, 0.5), hem(v, 1), hem(u, 1)], id, 16);
+    }
+  }
+  upload(awning, aw);
+  // Rounded surface mesh tools: geometry, not painted silhouettes.
+  function smoothVehicle(d, smoothGlass = false) {
+    let groups = new Map();
+    for (let i = 0; i < d.length; i += 12) {
+      let m = d[i + 6];
+      if (m !== 4 && m !== 6 && m !== 7 && m !== 8 && m !== 15 && m !== 18 && !(smoothGlass && m === 5)) continue;
+      let key =
+        d
+          .slice(i, i + 3)
+          .map((v) => Math.round(v * 100000))
+          .join(',') +
+        ':' +
+        m;
+      let a = groups.get(key) || [];
+      a.push(i);
+      groups.set(key, a);
+    }
+    let old = d.slice();
+    for (const a of groups.values())
+      for (const i of a) {
+        let n = old.slice(i + 9, i + 12),
+          sum = [0, 0, 0];
+        for (const j of a) {
+          let q = old.slice(j + 9, j + 12);
+          if (n[0] * q[0] + n[1] * q[1] + n[2] * q[2] > 0.65) for (let k = 0; k < 3; k++) sum[k] += q[k];
+        }
+        let l = Math.hypot(...sum) || 1;
+        for (let k = 0; k < 3; k++) d[i + 9 + k] = sum[k] / l;
+      }
+    return d;
+  }
+  function roundedBox(x, y, z, w, h, d, r, c, m = 0) {
+    let center = [x, y + h / 2, z],
+      half = [w / 2, h / 2, d / 2];
+    r = Math.min(r, ...half);
+    let inner = half.map((v) => v - r);
+    const map = (p) => {
+      let b = p.map((v, i) => C(v, -inner[i], inner[i])),
+        q = p.map((v, i) => v - b[i]),
+        l = Math.hypot(...q) || 1;
+      return b.map((v, i) => v + (r * q[i]) / l + center[i]);
+    };
+    for (let k = 0; k < 3; k++)
+      for (let side of [-1, 1]) {
+        let a = (k + 1) % 3,
+          b = (k + 2) % 3;
+        let cuts = (i) => [-half[i], -inner[i] - r * 0.707, -inner[i], inner[i], inner[i] + r * 0.707, half[i]];
+        let u = cuts(a),
+          v = cuts(b);
+        const P = (i, j) => {
+          let p = [0, 0, 0];
+          p[k] = side * half[k];
+          p[a] = u[i];
+          p[b] = v[j];
+          return map(p);
+        };
+        for (let i = 0; i < 5; i++)
+          for (let j = 0; j < 5; j++) face([P(i, j), P(i + 1, j), P(i + 1, j + 1), P(i, j + 1)], c, m);
+      }
+  }
+  function trimPath(points, r, c) {
+    for (let i = 1; i < points.length; i++) rod(points[i - 1], points[i], r, c, data, 8);
+  }
+  function windowTrim(points, r = 0.016) {
+    trimPath([...points, points[0]], r, '#171b1c');
+  }
+  function wheel(x, y, z, r) {
+    let save = data;
+    data = [];
+    const width = r * 0.63,
+      sections = [
+        [-0.5, 0.69],
+        [-0.5, 0.85],
+        [-0.44, 0.95],
+        [-0.3, 1],
+        [0.3, 1],
+        [0.44, 0.95],
+        [0.5, 0.85],
+        [0.5, 0.69],
+      ];
+    const P = (a, b, t) => [x + a * width, y + Math.cos(t) * b * r, z + Math.sin(t) * b * r];
+    for (let j = 0; j < sections.length - 1; j++)
+      for (let i = 0; i < 16; i++) {
+        let t = (i * 2 * PI) / 16,
+          u = ((i + 1) * 2 * PI) / 16,
+          a = sections[j],
+          b = sections[j + 1];
+        face([P(...a, t), P(...a, u), P(...b, u), P(...b, t)], j === 3 ? '#242526' : '#1c1e1e', 7);
+      }
+    for (const side of [-1, 1]) {
+      function ring(ra, rb, a, b, k, m) {
+        for (let i = 0; i < 16; i++) {
+          let t = (i * 2 * PI) / 16,
+            u = ((i + 1) * 2 * PI) / 16,
+            Q = (rr, xx, t) => [x + side * xx * width, y + rr * r * Math.cos(t), z + rr * r * Math.sin(t)];
+          face([Q(ra, a, t), Q(ra, a, u), Q(rb, b, u), Q(rb, b, t)], k, m);
+        }
+      }
+      ring(0.69, 0.61, 0.505, 0.51, '#101416', 7);
+      ring(0.61, 0.55, 0.51, 0.525, '#7c807c', 6);
+      ring(0.55, 0.45, 0.525, 0.43, '#555b59', 6);
+      ring(0.45, 0.16, 0.43, 0.48, '#676b67', 6);
+      rod([x + side * 0.49 * width, y, z], [x + side * 0.57 * width, y, z], r * 0.15, '#343a39', data, 20);
+      for (let i = 0; i < 8; i++) {
+        let a = (i * 2 * PI) / 8,
+          yy = y + Math.cos(a) * r * 0.35,
+          zz = z + Math.sin(a) * r * 0.35;
+        rod([x + side * 0.432 * width, yy, zz], [x + side * 0.445 * width, yy, zz], r * 0.075, '#141819', data, 10);
+      }
+      for (let i = 0; i < 5; i++) {
+        let a = (i * 2 * PI) / 5,
+          yy = y + Math.cos(a) * r * 0.2,
+          zz = z + Math.sin(a) * r * 0.2;
+        rod([x + side * 0.485 * width, yy, zz], [x + side * 0.55 * width, yy, zz], r * 0.033, '#b3b4ad', data, 6);
+      }
+    }
+    for (let i = 0; i < 16; i++) {
+      let t = (i * 2 * PI) / 16;
+      for (const offset of [-0.21, 0, 0.21]) {
+        let a = P(offset - 0.075, 1.002, t),
+          b = P(offset + 0.075, 1.002, t + 0.035);
+        rod(a, b, 0.006, '#111313', data, 4);
+      }
+    }
+    let m = mesh(smoothVehicle(data));
+    data = save;
+    return { m, p: [x, y, z], r };
+  }
+  const bw = [],
+    kw = [wheel(0, 0.31, -0.84, 0.3), wheel(-0.61, 0.32, 0.55, 0.31), wheel(0.61, 0.32, 0.55, 0.31)];
+  for (const s of [-1, 1]) for (const z of [-1.22, 1.23]) bw.push(wheel(s * 0.8, 0.39, z, 0.38));
+  // Subdivide curved body panels and gently round vehicle ends. All attached trim follows the same deformation.
+  function vehicleWarp([x, y, z], type) {
+    if (type === 'bus') {
+      let end = C((Math.abs(z) - 1.32) / 0.7, 0, 1),
+        edge = C((Math.abs(x) - 0.73) / 0.23, 0, 1),
+        mid = C((y - 0.42) / 1.45, 0, 1);
+      let skin = 0.01 * Math.sin(z * 3.9 + y * 5.1) * (1 - 0.45 * edge) * mid * (1 - 0.32 * end),
+        shoulder = 0.006 * Math.sin((z + 1.4) * 7.2) * C((y - 1.05) / 0.8, 0, 1) * (1 - end);
+      return [
+        x * (1 - 0.055 * end * end - 0.065 * C((y - 1.3) / 0.88, 0, 1) ** 1.6) +
+          Math.sign(x) * (0.025 * Math.sin(C((y - 0.4) / 1.7, 0, 1) * PI) * (1 - end) + skin + shoulder),
+        y + 0.004 * Math.sin(x * 4.6 + z * 3.2) * edge * mid * (1 - end),
+        z -
+          Math.sign(z) * 0.095 * end * edge * edge +
+          0.007 * Math.sin(x * 6.1 + y * 2.7) * (1 - end) * (0.35 + 0.65 * edge),
+      ];
+    }
+    let end = C((-z - 0.42) / 0.76, 0, 1),
+      edge = C(Math.abs(x) / 0.64, 0, 1),
+      mid = C((y - 0.36) / 1.35, 0, 1);
+    let skin = 0.008 * Math.sin(z * 6.3 + y * 4.8) * (1 - 0.35 * edge) * mid;
+    return [
+      x * (1 - 0.04 * end) + Math.sign(x) * skin,
+      y + 0.004 * Math.sin(x * 5.4 + z * 2.9) * mid * (1 - end),
+      z + 0.1 * end * edge * edge + 0.006 * Math.sin(x * 5.5 + y * 2.4) * (1 - end) * (0.4 + 0.6 * edge),
+    ];
+  }
+  function curvedBody(d, type) {
+    let out = [],
+      warp = (p) => vehicleWarp(p, type);
+    for (let i = 0; i < d.length; i += 36) {
+      let a = d.slice(i, i + 12),
+        b = d.slice(i + 12, i + 24),
+        c = d.slice(i + 24, i + 36),
+        m = a[6],
+        n = m === 4 || m === 5 || m === 20 ? 4 : 1;
+      const P = (u, v) => warp(a.slice(0, 3).map((x, k) => x + ((b[k] - x) * u) / n + ((c[k] - x) * v) / n));
+      for (let u = 0; u < n; u++)
+        for (let v = 0; v < n - u; v++) {
+          face([P(u, v), P(u + 1, v), P(u, v + 1)], a.slice(3, 6), m, null, out);
+          if (u + v < n - 1) face([P(u + 1, v), P(u + 1, v + 1), P(u, v + 1)], a.slice(3, 6), m, null, out);
+        }
+    }
+    for (let i = 6; i < out.length; i += 12) if (out[i] === 20) out[i] = 7;
+    return smoothVehicle(out, type === 'bus');
+  }
+  // Glass sits within a continuous molded rubber gasket, not on top of the paint.
+  // A small overlapping flange covers tessellation seams at the original opening.
+  function fittedBusWindow(p, outward) {
+    const norm = (v) => {
+        let l = Math.hypot(...v) || 1;
+        return v.map((x) => x / l);
+      },
+      sub = (a, b) => a.map((x, k) => x - b[k]);
+    const e = sub(p[1], p[0]),
+      f = sub(p[3], p[0]);
+    let n = norm([e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]]);
+    if (n.reduce((a, x, k) => a + x * outward[k], 0) < 0) n = n.map((x) => -x);
+    const w = (Math.hypot(...e) + Math.hypot(...sub(p[2], p[3]))) / 2,
+      h = (Math.hypot(...f) + Math.hypot(...sub(p[2], p[1]))) / 2;
+    const uv = [];
+    let cuts = [0, 0.035, 0.075, 0.14, 0.25, 0.5, 0.75, 0.86, 0.925, 0.965];
+    for (let edge = 0; edge < 4; edge++)
+      for (const t of cuts)
+        uv.push(
+          [
+            [t, 0],
+            [1, t],
+            [1 - t, 1],
+            [0, 1 - t],
+          ][edge],
+        );
+    function point(u, v, depth) {
+      return p[0].map(
+        (x, k) =>
+          x * (1 - u) * (1 - v) + p[1][k] * u * (1 - v) + p[2][k] * u * v + p[3][k] * (1 - u) * v + n[k] * depth,
+      );
+    }
+    function rim(inset, radius, depth) {
+      const W = w / 2 - inset,
+        H = h / 2 - inset,
+        R = Math.min(radius, W * 0.4, H * 0.4);
+      return uv.map(([u, v]) => {
+        let x = (u * 2 - 1) * W,
+          y = (v * 2 - 1) * H;
+        if (R > 0) {
+          let a = C(x, -W + R, W - R),
+            b = C(y, -H + R, H - R),
+            dx = x - a,
+            dy = y - b,
+            l = Math.hypot(dx, dy);
+          if (l > R) {
+            x = a + (dx * R) / l;
+            y = b + (dy * R) / l;
+          }
+        }
+        return point(0.5 + x / w, 0.5 + y / h, depth);
+      });
+    }
+    // Outer lip wraps the painted opening; inside lip tapers down to the recessed pane.
+    const rings = [rim(-0.007, 0, 0.0015), rim(0.007, 0.018, 0.006), rim(0.017, 0.03, 0.001), rim(0.029, 0.04, -0.018)];
+    const colors = ['#303332', '#272b2a', '#171b1b'];
+    for (let r = 0; r < 3; r++)
+      for (let i = 0; i < uv.length; i++) {
+        let j = (i + 1) % uv.length;
+        face([rings[r][i], rings[r][j], rings[r + 1][j], rings[r + 1][i]], colors[r], 20);
+      }
+    const inner = rings[3],
+      mid = point(0.5, 0.5, -0.018);
+    for (let i = 0; i < inner.length; i++) face([mid, inner[i], inner[(i + 1) % inner.length]], DARK, 5);
+  }
+  function bus(c, lit) {
+    data = [];
+    let lights = [],
+      half = 0.93,
+      rear = 1.91,
+      top = 2.03,
+      base = 0.4,
+      split = 1.24,
+      da = -0.59,
+      db = 0.61,
+      profile = [
+        [base, -1.92],
+        [0.94, -2.02],
+        [split, -1.92],
+        [top, -1.32],
+      ];
+    function nose(y) {
+      for (let i = 0; i < 3; i++) {
+        let [a, b] = profile[i],
+          [d, e] = profile[i + 1];
+        if (y <= d) return b + (e - b) * C((y - a) / (d - a), 0, 1);
+      }
+      return -1.32;
+    }
+    let paint = (p, k) => face(p, k, 4),
+      win = (p, n) => fittedBusWindow(p, n);
+    function side(s, a, b, d, e, k) {
+      if (b > a && e > d)
+        paint(
+          [
+            [s * half, d, a],
+            [s * half, d, b],
+            [s * half, e, b],
+            [s * half, e, a],
+          ],
+          k,
+        );
+    }
+    box(0, 0.4, 0, 1.4, 0.065, 3.7, '#383630');
+    for (const s of [-1, 1]) {
+      box(s * 0.43, 0.69, -1.02, 0.6, 0.14, 0.42, '#45443f');
+      box(s * 0.43, 0.83, -0.82, 0.6, 0.42, 0.13, '#515049');
+    }
+    box(0, 1.07, -1.65, 1.7, 0.13, 0.29, '#282828');
+    for (const z of [0.82, 1.42]) {
+      box(0.12, 0.7, z, 1.38, 0.13, 0.34, '#45443f');
+      box(0.12, 0.83, z + 0.12, 1.38, 0.39, 0.12, '#515049');
+    }
+    box(-0.8, 0.42, 0, 0.24, 0.055, 1.18, '#494740');
+    function bottom(z) {
+      let y = base;
+      for (const a of [-1.22, 1.23]) {
+        let d = Math.abs(z - a);
+        if (d < 0.445) y = Math.max(y, 0.39 + Math.sqrt(0.445 * 0.445 - d * d));
+      }
+      return y;
+    }
+    function lower(s, a, b) {
+      let zz = [a, b];
+      for (const k of [-1.22, 1.23])
+        for (let i = 0; i <= 24; i++) {
+          let z = k + 0.445 * Math.cos((PI * i) / 24);
+          if (z > a && z < b) zz.push(z);
+        }
+      zz.sort((a, b) => a - b);
+      for (let i = 0; i < zz.length - 1; i++) {
+        let u = zz[i],
+          v = zz[i + 1];
+        paint(
+          [
+            [s * half, bottom(u), u],
+            [s * half, bottom(v), v],
+            [s * half, split, v],
+            [s * half, split, u],
+          ],
+          RED,
+        );
+      }
+    }
+    function band(s, a, b) {
+      side(s, a, b, split, 1.34, c);
+      side(s, a, b, 1.91, top, c);
+      side(s, a, a + 0.075, 1.34, 1.91, c);
+      side(s, b - 0.075, b, 1.34, 1.91, c);
+      win(
+        [
+          [s * half, 1.34, a + 0.075],
+          [s * half, 1.34, b - 0.075],
+          [s * half, 1.91, b - 0.075],
+          [s * half, 1.91, a + 0.075],
+        ],
+        [s, 0, 0],
+      );
+    }
+    for (const s of [-1, 1]) {
+      lower(s, -1.83, da);
+      lower(s, db, rear);
+      if (s === 1) lower(s, da, db);
+      for (const [a, b] of [
+        [base, 0.94],
+        [0.94, split],
+      ])
+        paint(
+          [
+            [s * half, a, nose(a)],
+            [s * half, a, -1.83],
+            [s * half, b, -1.83],
+            [s * half, b, nose(b)],
+          ],
+          RED,
+        );
+      const Q = (u, v) => {
+          let y = split + v * (top - split);
+          return [s * half, y, nose(y) + (da - nose(y)) * u];
+        },
+        p = (a, b, d, e, k) => paint([Q(a, d), Q(b, d), Q(b, e), Q(a, e)], k);
+      p(0, 1, 0, 0.12, c);
+      p(0, 1, 0.9, 1, c);
+      p(0, 0.1, 0.12, 0.9, c);
+      p(0.9, 1, 0.12, 0.9, c);
+      win([Q(0.1, 0.12), Q(0.9, 0.12), Q(0.9, 0.9), Q(0.1, 0.9)], [s, 0, 0]);
+      band(s, db, rear);
+      if (s === 1) band(s, da, db);
+      box(s * 0.938, 1.14, -0.77, 0.018, 0.039, 0.14, '#282725');
+    }
+    for (const z of [da, db])
+      for (const [a, b, k] of [
+        [0.455, split, RED],
+        [split, top, c],
+      ])
+        paint(
+          [
+            [-half, a, z],
+            [-half + 0.06, a, z],
+            [-half + 0.06, b, z],
+            [-half, b, z],
+          ],
+          shade(k, 0.76),
+        );
+    for (const [a, b] of [
+      [base, 0.94],
+      [0.94, split],
+    ])
+      paint(
+        [
+          [-half, a, nose(a)],
+          [half, a, nose(a)],
+          [half, b, nose(b)],
+          [-half, b, nose(b)],
+        ],
+        RED,
+      );
+    const Q = (u, v) => {
+        let y = split + v * (top - split);
+        return [(u - 0.5) * half * 2, y, nose(y)];
+      },
+      fp = (a, b, d, e, k) => paint([Q(a, d), Q(b, d), Q(b, e), Q(a, e)], k);
+    fp(0, 1, 0, 0.1, c);
+    fp(0, 1, 0.91, 1, c);
+    fp(0, 0.075, 0.1, 0.91, c);
+    fp(0.925, 1, 0.1, 0.91, c);
+    win([Q(0.075, 0.1), Q(0.925, 0.1), Q(0.925, 0.91), Q(0.075, 0.91)], [0, 0, -1]);
+    let sections = [-1.32, -1.16, 1.7, rear],
+      hs = [2.09, 2.2, 2.2, 2.09],
+      ring = (i) => [
+        [-half, top, sections[i]],
+        [-half * 0.94, hs[i] - 0.035, sections[i]],
+        [-half * 0.72, hs[i], sections[i]],
+        [half * 0.72, hs[i], sections[i]],
+        [half * 0.94, hs[i] - 0.035, sections[i]],
+        [half, top, sections[i]],
+      ];
+    for (let i = 0; i < 3; i++) {
+      let a = ring(i),
+        b = ring(i + 1);
+      for (let j = 0; j < 5; j++) paint([a[j], a[j + 1], b[j + 1], b[j]], shade(c, [0.88, 0.97, 1.09, 1, 0.87][j]));
+    }
+    paint(ring(0), c);
+    paint(ring(3), c);
+    paint(
+      [
+        [-half, top, -1.32],
+        [half, top, -1.32],
+        [half, top, rear],
+        [-half, top, rear],
+      ],
+      shade(c, 0.73),
+    );
+    const rp = (a, b, d, e, k) =>
+      paint(
+        [
+          [a, d, rear],
+          [b, d, rear],
+          [b, e, rear],
+          [a, e, rear],
+        ],
+        k,
+      );
+    rp(-half, half, base, split, RED);
+    rp(-half, half, split, 1.34, c);
+    rp(-half, half, 1.93, top, c);
+    rp(-half, -0.77, 1.34, 1.93, c);
+    rp(0.77, half, 1.34, 1.93, c);
+    win(
+      [
+        [-0.77, 1.34, rear],
+        [0.77, 1.34, rear],
+        [0.77, 1.93, rear],
+        [-0.77, 1.93, rear],
+      ],
+      [0, 0, 1],
+    );
+    function rect(x, y, w, h, off, k, m = 0) {
+      let a = x - w / 2,
+        b = x + w / 2,
+        d = y - h / 2,
+        e = y + h / 2;
+      face(
+        [
+          [a, d, nose(d) - off],
+          [b, d, nose(d) - off],
+          [b, e, nose(e) - off],
+          [a, e, nose(e) - off],
+        ],
+        k,
+        m,
+      );
+    }
+    function disk(x, y, r, off, k, m = 0) {
+      let p = [];
+      for (let i = 0; i < 28; i++) {
+        let a = (i * 2 * PI) / 28,
+          yy = y + r * Math.sin(a);
+        p.push([x + r * Math.cos(a), yy, nose(yy) - off]);
+      }
+      face(p, k, m);
+    }
+    for (const s of [-1, 1]) {
+      rect(s * 0.645, 0.766, 0.49, 0.322, 0.032, '#151616');
+      rect(s * 0.645, 0.766, 0.46, 0.294, 0.041, '#252727');
+      disk(s * 0.675, 0.766, 0.139, 0.058, '#777a75');
+      disk(s * 0.675, 0.766, 0.125, 0.07, '#aaa99a');
+      disk(s * 0.675, 0.766, 0.108, 0.082, '#dcd5b8', lit ? 1 : 0);
+      for (let i = 0; i < 6; i++) rect(s * 0.456, 0.666 + i * 0.039, 0.08, 0.012, 0.065, '#090a0a');
+      rect(s * 0.886, 0.766, 0.064, 0.272, 0.059, '#D78A20');
+      box(s * 0.73, 0.66, rear + 0.015, 0.23, 0.23, 0.03, '#922b24', lit ? 2 : 0);
+      if (lit) {
+        lights.push({ p: [s * 0.675, 0.766, nose(0.766) - 0.1], kind: 2 });
+        lights.push({ p: [s * 0.73, 0.78, rear + 0.05], kind: 3 });
+      }
+    }
+    roundedBox(0, 0.4, -1.985, 1.84, 0.16, 0.14, 0.045, '#343936', 7);
+    roundedBox(0, 0.4, rear + 0.025, 1.84, 0.16, 0.105, 0.035, '#343936', 7);
+    // Recessed grille, louvers, glass wipers, door seals and rubber side mouldings.
+    rect(0, 0.77, 0.71, 0.22, 0.043, '#171c1d');
+    for (let i = 0; i < 5; i++) rect(0, 0.69 + i * 0.042, 0.66, 0.012, 0.057, '#656b68', 6);
+    rect(0, 1.03, 0.76, 0.1, 0.045, '#202526');
+    for (let i = 0; i < 6; i++) rect(0, 0.995 + i * 0.014, 0.7, 0.004, 0.06, '#777c77', 6);
+    for (const sideSign of [-1, 1]) {
+      let xx = sideSign * 0.936;
+      for (const [a, b] of [[-1.77, -0.62], [0.64, 1.85], ...(sideSign === 1 ? [[-0.55, 0.57]] : [])]) {
+        trimPath(
+          [
+            [xx, 1.225, a],
+            [xx, 1.225, b],
+          ],
+          0.018,
+          '#242725',
+        );
+        trimPath(
+          [
+            [xx, 1.27, a],
+            [xx, 1.27, b],
+          ],
+          0.007,
+          '#bda358',
+        );
+      }
+      for (const z of [-1.75, da, db, 1.85]) {
+        if (sideSign === -1 && z === db) continue;
+        trimPath(
+          [
+            [xx, 1.23, z],
+            [xx, 0.92, z],
+            [xx, 0.5, z],
+          ],
+          0.005,
+          '#633326',
+        );
+      }
+      for (const z of [-1.22, 1.23]) {
+        let pts = [];
+        for (let i = 0; i <= 24; i++) {
+          let t = (i * PI) / 24;
+          pts.push([xx, 0.39 + 0.455 * Math.sin(t), z + 0.455 * Math.cos(t)]);
+        }
+        trimPath(pts, 0.019, '#292d29');
+      }
+      roundedBox(sideSign * 0.951, 1.13, -0.77, 0.028, 0.052, 0.17, 0.012, '#252b2a', 7);
+      trimPath(
+        [
+          [sideSign * 0.88, 1.47, -1.55],
+          [sideSign * 0.99, 1.48, -1.57],
+        ],
+        0.027,
+        '#2c3030',
+      );
+      roundedBox(sideSign * 0.996, 1.37, -1.57, 0.14, 0.23, 0.105, 0.032, '#252a2a', 7);
+      face(
+        [
+          [sideSign * 0.996 - 0.05, 1.4, -1.511],
+          [sideSign * 0.996 + 0.05, 1.4, -1.511],
+          [sideSign * 0.996 + 0.05, 1.57, -1.511],
+          [sideSign * 0.996 - 0.05, 1.57, -1.511],
+        ],
+        '#737c7c',
+        6,
+      );
+      let w0 = [sideSign * 0.15, 1.36, nose(1.36) + 0.004],
+        w1 = [sideSign * 0.63, 1.49, nose(1.49) + 0.004];
+      rod(w0, w1, 0.014, '#171b1b');
+      rod([sideSign * 0.43, 1.46, nose(1.46) + 0.006], [sideSign * 0.72, 1.52, nose(1.52) + 0.006], 0.016, '#141819');
+      trimPath(
+        [
+          [sideSign * 0.79, 0.58, rear + 0.009],
+          [sideSign * 0.79, 1.3, rear + 0.009],
+        ],
+        0.006,
+        '#65372b',
+      );
+    }
+    roundedBox(0, 1.17, rear + 0.018, 0.25, 0.07, 0.045, 0.014, '#333936', 7);
+    roundedBox(0, 0.83, rear + 0.018, 0.2, 0.055, 0.022, 0.01, '#696b61', 6);
+    let curved = curvedBody(data, 'bus');
+    for (let i = 6; i < curved.length; i += 12) if (curved[i] === 5) curved[i] = 19;
+    let m = mesh(curved);
+    data = [];
+    return { m, wheels: bw, lights };
+  }
+  const buses = ['#B88E1F', '#C69A26', '#AA8118'].map((c) => [bus(c, true), bus(c, false)]);
+  // Roof cargo: two fixed, independently designed loads, attached to real roof racks.
+  // Repeatable woven polypropylene tartan, filtered with mipmaps at distant views.
+  const ghanaPlaidTex = (() => {
+    let c = canvas(256, 256),
+      g = c.getContext('2d'),
+      im = g.createImageData(256, 256);
+    const cream = [247, 234, 203],
+      red = [196, 39, 39],
+      blue = [29, 64, 140],
+      navy = [21, 36, 82];
+    const yarn = (t) =>
+      t < 67
+        ? cream
+        : t < 102
+          ? red
+          : t < 112
+            ? navy
+            : t < 126
+              ? red
+              : t < 175
+                ? cream
+                : t < 215
+                  ? blue
+                  : t < 224
+                    ? navy
+                    : t < 239
+                      ? blue
+                      : cream;
+    for (let y = 0; y < 256; y++)
+      for (let x = 0; x < 256; x++) {
+        let a = yarn(x),
+          b = yarn(y),
+          warp = ((x >> 1) + (y >> 1)) % 2 === 0,
+          k = (y * 256 + x) * 4;
+        let grain = 1 + 0.035 * Math.sin((x * 3.14159) / 2) + 0.025 * Math.cos((y * 3.14159) / 2);
+        for (let i = 0; i < 3; i++)
+          im.data[k + i] = Math.round(
+            C((warp ? 0.72 * a[i] + 0.28 * b[i] : 0.28 * a[i] + 0.72 * b[i]) * grain, 0, 255),
+          );
+        im.data[k + 3] = 255;
+      }
+    g.putImageData(im, 0, 0);
+    gl.activeTexture(gl.TEXTURE3);
+    let t = texture(c);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.activeTexture(gl.TEXTURE0);
+    return t;
+  })();
+  const cargoMeshes = (() => {
+    const save = data;
+    const rope = (pts, r = 0.013, c = '#968363') => {
+      for (let i = 1; i < pts.length; i++) rod(pts[i - 1], pts[i], r, c, data, 6);
+    };
+    const rack = () => {
+      const steel = '#484C48';
+      for (const z of [-1.03, -0.33, 0.4, 1.1, 1.52]) {
+        for (const x of [-0.61, 0.61]) {
+          box(x, 2.095, z, 0.1, 0.155, 0.13, steel, 6);
+          box(x, 2.085, z, 0.16, 0.03, 0.19, '#343936', 7);
+        }
+        rod([-0.74, 2.25, z], [0.74, 2.25, z], 0.028, steel, data, 8);
+      }
+      for (const x of [-0.74, 0.74]) {
+        rod([x, 2.25, -1.03], [x, 2.25, 1.52], 0.026, steel, data, 8);
+        rod([x, 2.4, -1.03], [x, 2.4, 1.52], 0.018, steel, data, 8);
+        for (const z of [-1.03, 0.22, 1.52]) rod([x, 2.25, z], [x, 2.4, z], 0.018, steel, data, 6);
+      }
+      for (const z of [-1.03, 1.52]) rod([-0.74, 2.4, z], [0.74, 2.4, z], 0.018, steel, data, 6);
+    };
+    // A softly bulging superellipsoid with asymmetric creases. Rounded rather than box-shaped.
+    function bundle(x, y, z, w, h, d, angle, col, seed, kind = 'sack') {
+      const ca = Math.cos(angle),
+        sa = Math.sin(angle),
+        sp = (v, e) => Math.sign(v) * Math.pow(Math.abs(v), e),
+        n = 28,
+        m = 14;
+      const checked = kind === 'ghana',
+        isBag = kind === 'bag' || checked;
+      const exponent = isBag ? 0.39 : kind === 'cover' ? 0.51 : 0.68;
+      const P = (u, v) => {
+        let lat = -PI / 2 + PI * v,
+          lon = 2 * PI * u,
+          fold =
+            1 +
+            0.043 * Math.sin(5 * lon + seed) * Math.sin(PI * v) +
+            0.026 * Math.sin(9 * lon + 5 * lat + seed) * Math.cos(lat);
+        let a = (w / 2) * sp(Math.cos(lat), exponent) * sp(Math.cos(lon), exponent) * fold,
+          b = (d / 2) * sp(Math.cos(lat), exponent) * sp(Math.sin(lon), exponent) * fold;
+        let yy = (h / 2) * sp(Math.sin(lat), exponent) * (1 + 0.024 * Math.sin(4 * lon + seed) * Math.cos(lat));
+        // compressed base and irregular shoulder, like fabric packed against other luggage
+        yy = Math.max(-h * 0.46, yy);
+        return [x + a * ca + b * sa, y + yy, z - a * sa + b * ca];
+      };
+      for (let i = 0; i < n; i++)
+        for (let j = 0; j < m; j++) {
+          let u = i / n,
+            v = j / m,
+            base = col;
+          if (kind === 'bag') {
+            let colors = ['#C7B18C', '#B54A40', '#D1B25A', '#31507F', '#C7B18C', '#667B4E', '#C7B18C'];
+            base = colors[Math.floor((i + seed) % colors.length)];
+          }
+          let c = shade(
+            base,
+            0.94 + 0.06 * Math.sin(i * 1.71 + j * 0.53 + seed) + 0.035 * Math.cos(j * 2.7 + i * 0.42),
+          );
+          let quad = [P(u, v), P(u, (j + 1) / m), P((i + 1) / n, (j + 1) / m), P((i + 1) / n, v)];
+          face(quad, c, 15);
+        }
+      // Sewn seams and handles on the woven travel bag; gathered end on sacks.
+      if (isBag) {
+        let seam = Array.from({ length: 29 }, (_, i) => P(i / 28, 0.76).map((a, k) => a + (k === 1 ? 0.008 : 0)));
+        rope(seam, 0.009, checked ? '#253B69' : '#554F44');
+        for (const s of [-1, 1]) {
+          let X = x + s * w * 0.2;
+          rope(
+            [
+              [X, y + h * 0.44, z - 0.12],
+              [X, y + h * 0.6, z - 0.07],
+              [X, y + h * 0.6, z + 0.07],
+              [X, y + h * 0.44, z + 0.12],
+            ],
+            0.016,
+            checked ? '#25417C' : '#403B32',
+          );
+        }
+      } else if (kind === 'sack') {
+        let q = [x + Math.sin(seed) * w * 0.16, y + h * 0.46, z + Math.cos(seed) * d * 0.12];
+        roundedBox(q[0], q[1] - 0.02, q[2], 0.14, 0.095, 0.13, 0.04, shade(col, 0.82), 15);
+        rope(
+          [
+            [q[0] - 0.07, q[1] + 0.025, q[2]],
+            [q[0] + 0.07, q[1] + 0.025, q[2]],
+            [q[0] + 0.095, q[1] + 0.075, q[2] + 0.025],
+          ],
+          0.009,
+          '#887459',
+        );
+      }
+    }
+    function lash(z, crest, skew = 0) {
+      rope(
+        [
+          [-0.74, 2.25, z - 0.11],
+          [-0.77, 2.46, z],
+          [-0.52, crest - 0.11, z + 0.06],
+          [0, crest, z + 0.12],
+          [0.5, crest - 0.09, z + 0.12 + skew],
+          [0.75, 2.46, z + 0.19 + skew],
+          [0.74, 2.25, z + 0.22 + skew],
+        ],
+        0.014,
+        '#A28B62',
+      );
+    }
+    data = [];
+    rack();
+    bundle(-0.31, 2.51, -0.47, 0.74, 0.51, 1.15, 0.1, '#BFA16D', 2, 'sack');
+    bundle(0.34, 2.5, -0.45, 0.66, 0.49, 1.02, -0.09, '#BFA16D', 7, 'sack');
+    bundle(-0.27, 2.49, 0.73, 0.77, 0.48, 0.96, -0.13, '#35B5B5', 4, 'ghana');
+    bundle(0.33, 2.48, 0.78, 0.62, 0.44, 0.92, 0.16, '#BFA16D', 11, 'sack');
+    bundle(0.02, 2.81, 0.06, 0.87, 0.4, 0.73, -0.22, '#35B5B5', 9, 'ghana');
+    lash(-0.55, 2.79, -0.08);
+    lash(0.13, 3.04, 0.05);
+    lash(0.86, 2.75, -0.1);
+    // diagonal rope across the top and knots at the rack corners
+    rope(
+      [
+        [-0.74, 2.25, -0.97],
+        [-0.55, 2.7, -0.83],
+        [-0.2, 2.79, -0.4],
+        [0.03, 3.025, 0.06],
+        [0.35, 2.76, 0.7],
+        [0.74, 2.25, 1.38],
+      ],
+      0.012,
+      '#86734F',
+    );
+    let a = mesh(smoothVehicle(data));
+    data = [];
+    rack();
+    // A lower, larger tarp-wrapped load plus a separate strapped travelling bag.
+    bundle(-0.05, 2.6, 0.07, 1.38, 0.69, 1.92, 0.025, '#5C6E45', 13, 'cover');
+    bundle(0.08, 2.44, 1.26, 1.15, 0.35, 0.47, -0.06, '#A85A45', 2, 'bag');
+    bundle(0.2, 2.84, -0.24, 0.77, 0.3, 0.68, 0.18, '#7F4C3A', 21, 'cover');
+    lash(-0.57, 2.95, 0.05);
+    lash(0.03, 3.02, -0.13);
+    lash(0.77, 2.96, 0.07);
+    lash(1.24, 2.66, -0.05);
+    rope(
+      [
+        [0.74, 2.25, -1.01],
+        [0.6, 2.73, -0.78],
+        [0.12, 3.025, -0.18],
+        [-0.32, 2.94, 0.39],
+        [-0.58, 2.76, 0.85],
+        [-0.74, 2.25, 1.5],
+      ],
+      0.013,
+      '#AA966F',
+    );
+    let b = mesh(smoothVehicle(data));
+    data = save;
+    return [a, b];
+  })();
+  function cargoIndex(v) {
+    return v.type === 'bus' && !v.extra ? (v.index === 0 ? 0 : v.index === 4 ? 1 : -1) : -1;
+  }
+
+  // Cloth tails start beneath the existing lashings and drape over the rack.
+  // Local +Z is the rear of the bus. Airflow lifts the fabric in that direction.
+  const cargoClothSpecs = [
+    // Wide fabric ends hang over the SIDE rails, attached under separate lashings.
+    [
+      {
+        root: [-0.48, 2.77, 0.13],
+        exit: [-0.84, 2.42, 0.19],
+        width: [0, 0, 0.54],
+        len: 1.04,
+        col: '#35B5B5',
+        seed: 2.7,
+        side: -1,
+      },
+      {
+        root: [0.53, 2.67, -0.55],
+        exit: [0.84, 2.43, -0.49],
+        width: [0, 0, 0.38],
+        len: 0.88,
+        col: '#BFA16D',
+        seed: 8.1,
+        side: 1,
+      },
+    ],
+    [
+      {
+        root: [-0.48, 2.76, -0.57],
+        exit: [-0.84, 2.44, -0.52],
+        width: [0, 0, 0.65],
+        len: 1.2,
+        col: '#5C6E45',
+        seed: 5.2,
+        side: -1,
+      },
+      {
+        root: [0.53, 2.75, 0.03],
+        exit: [0.84, 2.44, 0.1],
+        width: [0, 0, 0.44],
+        len: 0.98,
+        col: '#5C6E45',
+        seed: 11.6,
+        side: 1,
+      },
+    ],
+  ];
+  const cargoClothMeshes = [mesh(), mesh()],
+    cargoAir = [0, 0];
+  let cargoFlutterTime = 0;
+  function updateCargoCloth(dt) {
+    cargoFlutterTime += dt;
+    for (let i = 0; i < 2; i++) {
+      const v = traffic.find((v) => cargoIndex(v) === i && !v.remove);
+      const target = v && !paused ? Math.max(0, v.v * settings.speed) : 0;
+      cargoAir[i] += (target - cargoAir[i]) * (1 - Math.exp(-dt * 5.5));
+    }
+  }
+  function cargoClothGeometry(index, speed, time, wind) {
+    const out = [],
+      air = C(speed / 5.5, 0, 1),
+      flow = air / (0.36 + 0.64 * air),
+      theta = 0.08 + 1.04 * flow,
+      trail = Math.sin(theta),
+      drop = Math.cos(theta);
+    for (const spec of cargoClothSpecs[index]) {
+      const { root, exit, width, len, col, seed, side } = spec,
+        N = 14,
+        M = 9;
+      // Uneven torn edge with a split in one of the tails; no detached fabric.
+      const edge = (u) =>
+        0.91 +
+        0.045 * Math.sin(u * 19 + seed) +
+        0.035 * Math.sin(u * 43 - seed) -
+        0.24 * Math.exp(-(((u - 0.64) / 0.095) ** 2));
+      function P(u, t) {
+        const across = u - 0.5,
+          anchor = root.map((x, k) => x + width[k] * across * 0.85),
+          lip = exit.map((x, k) => x + width[k] * across);
+        if (t < 0) {
+          const f = t + 1;
+          return anchor.map(
+            (x, k) => x + (lip[k] - x) * f + (k === 1 ? 0.018 * Math.sin(Math.PI * f) * Math.cos(u * 9 + seed) : 0),
+          );
+        }
+        const q = t * edge(u),
+          l = len * q,
+          breeze = (wind ? 0.018 : 0) + air * 0.16,
+          wave =
+            (Math.sin(time * (4.4 + air * 6.4) - q * 8.6 + u * 5 + seed) +
+              0.3 * Math.sin(time * (8.1 + air * 8.6) - q * 17 + u * 12 - seed)) *
+            breeze *
+            Math.pow(q, 1.35),
+          fold = 0.034 * Math.sin(u * 13 + seed + q * 4) * Math.sin(q * Math.PI) * (0.5 + air * 0.5);
+        // Clear the side of the bus before dropping; at speed, billow out and aft.
+        // The cloth never folds back through the window or the bodywork.
+        const clearance = 0.17 * Math.sin((Math.min(1, q * 2.7) * Math.PI) / 2);
+        const billow = (0.06 + 0.2 * flow) * Math.sin(q * Math.PI * 0.72) + wave * 0.76;
+        return [
+          lip[0] + side * (clearance + Math.max(0, billow)),
+          lip[1] - l * drop + wave * 0.85 + fold,
+          lip[2] + l * trail + 0.025 * q + wave * 0.25 + width[2] * across * (-0.16 * q),
+        ];
+      }
+      // Actual folded mesh; normals are recomputed each frame for moving highlights.
+      const rows = [-1, -0.5, ...Array.from({ length: N + 1 }, (_, j) => j / N)];
+      for (let j = 0; j < rows.length - 1; j++)
+        for (let i = 0; i < M; i++) {
+          const u = i / M,
+            v = (i + 1) / M,
+            a = rows[j],
+            b = rows[j + 1];
+          face([P(u, a), P(v, a), P(v, b), P(u, b)], shade(col, 0.94 + 0.06 * Math.cos(i * 1.6 + seed)), 15, null, out);
+        }
+      // Narrow frayed threads, sharing the same motion and attachment as the torn edge.
+      for (let i = 0; i < 5; i++) {
+        const u = (i + 0.45) / 5,
+          a = P(u, 0.985),
+          b = P(u, 1.045 + 0.035 * Math.sin(i * 2.7 + seed)),
+          dx = side ? 0 : 0.0025,
+          dz = side ? 0.0025 : 0;
+        face(
+          [a, [a[0] + dx, a[1] + 0.002, a[2] + dz], [b[0] + dx * 0.4, b[1] + 0.001, b[2] + dz * 0.4], b],
+          shade(col, 0.86),
+          15,
+          null,
+          out,
+        );
+      }
+    }
+    return out;
+  }
+  function drawCargoCloth(index) {
+    const m = cargoClothMeshes[index],
+      d = cargoClothGeometry(index, cargoAir[index], cargoFlutterTime, true);
+    gl.bindBuffer(gl.ARRAY_BUFFER, m.b);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(d), gl.DYNAMIC_DRAW);
+    m.n = d.length / 12;
+    draw(m);
+  }
+
+  function keke(lit) {
+    data = [];
+    let c = '#B58A1D',
+      cloth = '#2E4036',
+      lights = [],
+      shape = [
+        [-1.17, 0.23, 0.58, 0.35, 0.93],
+        [-1.04, 0.36, 0.48, 0.44, 0.98],
+        [-0.8, 0.44, 0.39, 0.49, 1.02],
+        [-0.42, 0.59, 0.35, 0.6, 1],
+        [0.16, 0.69, 0.34, 0.69, 0.84],
+        [0.84, 0.69, 0.34, 0.69, 0.84],
+        [1.01, 0.6, 0.38, 0.6, 0.87],
+      ];
+    for (let i = 0; i < shape.length - 1; i++) {
+      let [a, w, y, t, h] = shape[i],
+        [b, W, Y, T, H] = shape[i + 1];
+      if (a >= 0.16 && b <= 0.84) continue;
+      for (const s of [-1, 1])
+        face(
+          [
+            [s * w, y, a],
+            [s * W, Y, b],
+            [s * T, H, b],
+            [s * t, h, a],
+          ],
+          c,
+          4,
+        );
+      face(
+        [
+          [-t, h, a],
+          [t, h, a],
+          [T, H, b],
+          [-T, H, b],
+        ],
+        c,
+        4,
+      );
+    }
+    for (const s of [-1, 1]) {
+      let zs = [0.16, 0.84];
+      for (let i = 0; i <= 20; i++) {
+        let z = 0.55 + 0.365 * Math.cos((PI * i) / 20);
+        if (z > 0.16 && z < 0.84) zs.push(z);
+      }
+      zs.sort((a, b) => a - b);
+      let low = (z) => Math.max(0.34, 0.32 + Math.sqrt(Math.max(0, 0.365 ** 2 - (z - 0.55) ** 2)));
+      for (let i = 0; i < zs.length - 1; i++) {
+        let a = zs[i],
+          b = zs[i + 1];
+        face(
+          [
+            [s * 0.69, low(a), a],
+            [s * 0.69, low(b), b],
+            [s * 0.69, 0.84, b],
+            [s * 0.69, 0.84, a],
+          ],
+          c,
+          4,
+        );
+      }
+    }
+    face(
+      [
+        [-0.69, 0.84, 0.16],
+        [0.69, 0.84, 0.16],
+        [0.69, 0.84, 0.84],
+        [-0.69, 0.84, 0.84],
+      ],
+      c,
+      4,
+    );
+    face(
+      [
+        [-0.23, 0.58, -1.17],
+        [0.23, 0.58, -1.17],
+        [0.35, 0.93, -1.17],
+        [-0.35, 0.93, -1.17],
+      ],
+      c,
+      4,
+    );
+    face(
+      [
+        [-0.6, 0.38, 1.01],
+        [0.6, 0.38, 1.01],
+        [0.6, 0.87, 1.01],
+        [-0.6, 0.87, 1.01],
+      ],
+      c,
+      4,
+    );
+    box(0, 0.49, 0.2, 1.06, 0.08, 1.36, '#343631');
+    box(0, 0.67, -0.13, 0.56, 0.11, 0.41, '#494b43');
+    box(0, 0.78, 0.055, 0.56, 0.35, 0.09, '#44463f');
+    box(0, 0.84, 0.69, 1.19, 0.13, 0.39, '#41433b');
+    box(0, 0.97, 0.89, 1.18, 0.37, 0.11, '#484b43');
+    let Q = (u, v) => [(2 * u - 1) * (0.44 + 0.09 * v), 1 + 0.79 * v, -1.035 + 0.39 * v],
+      q = (a, b, d, e, k, m = 4) => face([Q(a, d), Q(b, d), Q(b, e), Q(a, e)], k, m);
+    q(0, 1, 0, 0.09, c);
+    q(0, 1, 0.94, 1, c);
+    q(0, 0.065, 0.09, 0.94, c);
+    q(0.935, 1, 0.09, 0.94, c);
+    q(0.065, 0.935, 0.09, 0.94, DARK, 5);
+    windowTrim([Q(0.065, 0.09), Q(0.935, 0.09), Q(0.935, 0.94), Q(0.065, 0.94)], 0.018);
+    for (const s of [-1, 1]) {
+      face(
+        [
+          [s * 0.69, 0.84, 0.51],
+          [s * 0.6, 0.87, 1.01],
+          [s * 0.6, 1.79, 1.01],
+          [s * 0.69, 1.79, 0.58],
+        ],
+        cloth,
+        8,
+      );
+      face(
+        [
+          [s * 0.53, 1.72, -0.645],
+          [s * 0.69, 1.72, 0.58],
+          [s * 0.69, 1.79, 0.58],
+          [s * 0.53, 1.79, -0.645],
+        ],
+        cloth,
+        8,
+      );
+      rod([s * 0.44, 1, -1.035], [s * 0.53, 1.79, -0.645], 0.045, c);
+    }
+    let R = (u, v) => [(u * 2 - 1) * 0.6, 0.87 + 0.92 * v, 1.01],
+      rp = (a, b, d, e, k, m = 8) => face([R(a, d), R(b, d), R(b, e), R(a, e)], k, m);
+    rp(0, 1, 0, 0.36, cloth);
+    rp(0, 1, 0.82, 1, cloth);
+    rp(0, 0.16, 0.36, 0.82, cloth);
+    rp(0.84, 1, 0.36, 0.82, cloth);
+    rp(0.16, 0.84, 0.36, 0.82, DARK, 5);
+    windowTrim([R(0.16, 0.36), R(0.84, 0.36), R(0.84, 0.82), R(0.16, 0.82)], 0.014);
+    let roof = [
+        [-0.645, 0.53, 1.86],
+        [-0.47, 0.6, 1.94],
+        [-0.15, 0.66, 1.98],
+        [0.58, 0.69, 1.98],
+        [0.85, 0.65, 1.93],
+        [1.01, 0.6, 1.84],
+      ],
+      ring = ([z, w, h]) => [
+        [-w, 1.79, z],
+        [-w * 0.96, h - 0.045, z],
+        [-w * 0.7, h, z],
+        [w * 0.7, h, z],
+        [w * 0.96, h - 0.045, z],
+        [w, 1.79, z],
+      ];
+    for (let i = 0; i < roof.length - 1; i++) {
+      let a = ring(roof[i]),
+        b = ring(roof[i + 1]);
+      for (let j = 0; j < 5; j++) face([a[j], a[j + 1], b[j + 1], b[j]], c, 4);
+      face([a[0], a[5], b[5], b[0]], cloth, 8);
+    }
+    face(ring(roof[0]), c, 4);
+    face(ring(roof[roof.length - 1]), c, 4);
+    for (let i = 0; i < 16; i++) {
+      let a = (i * PI) / 16,
+        b = ((i + 1) * PI) / 16,
+        p = (t, x) => [x, 0.31 + 0.345 * Math.sin(t), -0.84 + 0.345 * Math.cos(t)];
+      face([p(a, -0.155), p(b, -0.155), p(b, 0.155), p(a, 0.155)], c, 4);
+    }
+    function disk(r, z, c, m = 0) {
+      face(
+        Array.from({ length: 28 }, (_, i) => [
+          r * Math.cos((i * 2 * PI) / 28),
+          0.785 + r * Math.sin((i * 2 * PI) / 28),
+          z,
+        ]),
+        c,
+        m,
+      );
+    }
+    disk(0.118, -1.179, '#242623');
+    disk(0.096, -1.185, '#a8a99d');
+    disk(0.078, -1.192, '#e9dfbc', lit ? 1 : 0);
+    if (lit) lights.push({ p: [0, 0.785, -1.2], kind: 2 });
+    for (const s of [-1, 1]) {
+      box(s * 0.395, 0.63, 1.025, 0.15, 0.13, 0.03, '#A33125', lit ? 2 : 0);
+      if (lit) lights.push({ p: [s * 0.395, 0.68, 1.045], kind: 3 });
+    } // Front apron grille, bumper, mirrors and canopy stitching.
+    for (let i = 0; i < 4; i++) {
+      let y = 0.63 + i * 0.035;
+      face(
+        [
+          [-0.17, y, -1.173],
+          [0.17, y, -1.173],
+          [0.17, y + 0.009, -1.173],
+          [-0.17, y + 0.009, -1.173],
+        ],
+        '#242b29',
+      );
+    }
+    roundedBox(0, 0.56, -1.152, 0.55, 0.085, 0.085, 0.027, '#272c2a', 7);
+    roundedBox(0, 0.39, 1.025, 1.12, 0.11, 0.08, 0.03, '#292d29', 7);
+    for (const s of [-1, 1]) {
+      rod([s * 0.46, 1.46, -0.82], [s * 0.64, 1.53, -0.9], 0.018, '#353a37');
+      roundedBox(s * 0.66, 1.46, -0.9, 0.12, 0.17, 0.075, 0.03, '#292e2d', 7);
+      face(
+        [
+          [s * 0.66 - 0.045, 1.48, -0.858],
+          [s * 0.66 + 0.045, 1.48, -0.858],
+          [s * 0.66 + 0.045, 1.61, -0.858],
+          [s * 0.66 - 0.045, 1.61, -0.858],
+        ],
+        '#8a9390',
+        6,
+      );
+      trimPath(
+        [
+          [s * 0.693, 0.85, 0.16],
+          [s * 0.693, 0.85, 0.84],
+          [s * 0.605, 0.88, 1.01],
+        ],
+        0.018,
+        '#252c29',
+      );
+      trimPath(
+        [
+          [s * 0.695, 1.76, 0.58],
+          [s * 0.602, 1.76, 1.012],
+          [s * 0.602, 0.9, 1.012],
+        ],
+        0.013,
+        '#182a21',
+      );
+      for (let i = 0; i < 12; i++) {
+        let z = 0.58 + i * 0.032;
+        rod(
+          [s * (0.69 - (z - 0.58) * 0.205), 1.745, z],
+          [s * (0.69 - (z - 0.58) * 0.205), 1.765, z],
+          0.0035,
+          '#758477',
+          data,
+          4,
+        );
+      }
+      for (let i = 0; i < 3; i++) {
+        let a = 0.67 + i * 0.038;
+        face(
+          [
+            [s * 0.695, a, 0.3],
+            [s * 0.695, a, 0.42],
+            [s * 0.695, a + 0.01, 0.42],
+            [s * 0.695, a + 0.01, 0.3],
+          ],
+          '#4e532a',
+        );
+      }
+    }
+    rod([-0.02, 1.05, -1.045], [0.29, 1.53, -0.805], 0.013, '#202623');
+    roundedBox(0, 0.97, -1.04, 0.24, 0.055, 0.06, 0.015, '#353e36', 7);
+    let m = mesh(curvedBody(data, 'keke'));
+    data = [];
+    return { m, wheels: kw, lights };
+  }
+  const kekes = [keke(true), keke(false)];
+  const sayings = [
+      ['NO FOOD FOR LAZY MAN,', 'BUT LAZY WOMAN DEY CHOP', '✦ EVERY DAY ✦'],
+      ['NO CONDITION', 'IS PERMANENT'],
+      ['NA GOD', 'GET POWER'],
+      ['GOD DEY'],
+      ['WHO GOD BLESS', 'NO MAN FIT CURSE'],
+      ['SLOW AND STEADY'],
+    ],
+    shortSayings = [['GOD DEY'], ['NO SHAKING'], ['NA GRACE'], ['E GO BETTER'], ['NO WAHALA']];
+  function decal(w, h, y, z) {
+    let out = [];
+    face(
+      [
+        [w / 2, y + h / 2, z],
+        [-w / 2, y + h / 2, z],
+        [-w / 2, y - h / 2, z],
+        [w / 2, y - h / 2, z],
+      ],
+      [1, 1, 1],
+      0,
+      UV,
+      out,
+    );
+    return mesh(out);
+  }
+  function fittedBusDecal() {
+    let out = [],
+      w = 1.4,
+      h = 0.5,
+      N = 24;
+    const P = (u, v) => vehicleWarp([(0.5 - u) * w, 1.635 + (0.5 - v) * h, 1.91 - 0.018 + 0.0045], 'bus');
+    for (let j = 0; j < N; j++)
+      for (let i = 0; i < N; i++) {
+        let u = i / N,
+          v = j / N,
+          a = (i + 1) / N,
+          b = (j + 1) / N;
+        face(
+          [P(u, v), P(a, v), P(a, b), P(u, b)],
+          [1, 1, 1],
+          0,
+          [
+            [u, v],
+            [a, v],
+            [a, b],
+            [u, b],
+          ],
+          out,
+        );
+      }
+    return mesh(out);
+  }
+  const bd = fittedBusDecal(),
+    kd = decal(0.76, 0.38, 1.413, 1.025),
+    titleMesh = mesh();
+  let decals = [],
+    kdecals = []; // Rear window graphics: six individual vinyl designs, with vehicle-local placement.
+  function busSticker(lines, index) {
+    // Transparent glass outside the individual cut-vinyl glyphs. No label backings.
+    const w = 1152,
+      h = 440,
+      c = canvas(w, h),
+      g = c.getContext('2d');
+    const palettes = [
+      { ink: '#E9A43A', depth: '#9B422D', edge: '#6D3026', relief: 13, shadow: 'rgba(22,14,9,.34)' },
+      { ink: '#D85C45', depth: '#E7B94D', edge: '#953C2C', relief: 10, shadow: 'rgba(12,18,15,.30)' },
+      { ink: '#159C72', base: '#E8CB3C', depth: '#A08B25', edge: '#137051', relief: 14, shadow: 'rgba(18,16,10,.30)' },
+      { ink: '#95C744', depth: '#386D46', edge: '#46742F', relief: 12, shadow: 'rgba(21,14,10,.33)' },
+      { ink: '#61B9C9', depth: '#2D6283', edge: '#315E76', relief: 11, shadow: 'rgba(16,18,22,.28)' },
+      { ink: '#D98783', depth: '#853D46', edge: '#823E43', relief: 8, shadow: 'rgba(10,16,14,.26)' },
+    ];
+    const p = palettes[index % palettes.length];
+    const font = (n) => {
+      g.font = `800 ${n}px "Stick No Bills", "Arial Narrow", sans-serif`;
+    };
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.lineJoin = 'round';
+    function glyph(t, x, y, size, tilt = 0, slant = 0, stretch = 1) {
+      g.save();
+      g.translate(x, y);
+      g.rotate(tilt);
+      g.transform(stretch, 0, slant, 1, 0, 0);
+      font(size);
+      // Stronger offset shadow + relief so the cut-vinyl reads dimensional on the glass.
+      g.fillStyle = p.shadow || 'rgba(18,12,8,.28)';
+      for (let j = 3; j >= 1; j--) g.fillText(t, p.relief * 0.52 + j * 1.4, p.relief * 0.72 + j * 1.2);
+      g.fillStyle = p.depth;
+      for (let j = p.relief; j >= 1; j--) g.fillText(t, j * 0.68, j * 1.02);
+      g.strokeStyle = p.edge;
+      g.lineWidth = Math.max(1.2, size * 0.012);
+      g.strokeText(t, 0, 0);
+      if (p.base) {
+        const metrics = g.measureText(t),
+          top = -(metrics.actualBoundingBoxAscent || size * 0.45),
+          bottom = metrics.actualBoundingBoxDescent || size * 0.35;
+        let ink = g.createLinearGradient(0, top, 0, bottom);
+        ink.addColorStop(0, p.ink);
+        ink.addColorStop(0.79, p.ink);
+        ink.addColorStop(0.79, p.base);
+        ink.addColorStop(1, p.base);
+        g.fillStyle = ink;
+      } else g.fillStyle = p.ink;
+      g.fillText(t, 0, 0);
+      g.restore();
+    }
+    function line(t, x, y, maxW, size, tilt = 0, slant = 0) {
+      font(size);
+      size *= Math.min(1, maxW / Math.max(1, g.measureText(t).width));
+      glyph(t, x, y, size, tilt, slant);
+    }
+    function arc(t, x, y, r, span, size, slant = 0) {
+      let chars = [...t];
+      font(size);
+      let widths = chars.map((ch) => g.measureText(ch).width + size * 0.025),
+        total = widths.reduce((a, b) => a + b, 0);
+      if (total > r * span) {
+        size *= (r * span) / total;
+        font(size);
+        widths = chars.map((ch) => g.measureText(ch).width + size * 0.025);
+        total = widths.reduce((a, b) => a + b, 0);
+      }
+      let pos = -total / 2;
+      for (let j = 0; j < chars.length; j++) {
+        let a = (pos + widths[j] / 2) / r;
+        pos += widths[j];
+        glyph(chars[j], x + r * Math.sin(a), y + r * (1 - Math.cos(a)), size, a + 0.016 * Math.sin(j * 3.1), slant);
+      }
+    }
+    switch (index) {
+      case 0: // Long saying, staggered diagonals like hand-applied lettering.
+        line(lines[0], 485, 115, 850, 113, -0.13, -0.11);
+        line(lines[1], 637, 221, 930, 108, -0.13, -0.11);
+        line(lines[2], 764, 328, 570, 100, -0.13, -0.11);
+        break;
+      case 1: // Slightly rising, stacked lines, vermilion face and yellow offset.
+        line(lines[0], 545, 142, 930, 150, -0.12, -0.06);
+        line(lines[1], 603, 276, 975, 148, -0.12, -0.06);
+        break;
+      case 2: // Green and ochre two-tone curved lettering.
+        arc(lines[0], 576, 106, 505, 1.58, 177, -0.06);
+        line(lines[1], 580, 290, 710, 150, 0, -0.045);
+        break;
+      case 3: // Three repetitions, slightly staggered, as individually applied cut vinyl.
+        for (let row = 0; row < 3; row++) {
+          let size = 140;
+          font(size);
+          let stretch = Math.min(1.75, 760 / Math.max(1, g.measureText(lines[0]).width));
+          glyph(lines[0], 576 + [-30, 0, 30][row], 86 + row * 130, size, -0.045, -0.06, stretch);
+        }
+        break;
+      case 4: // Two-line turquoise arch and blue relief, echoing the peace-makers reference.
+        arc(lines[0], 576, 107, 630, 1.6, 141);
+        line(lines[1], 576, 286, 925, 135);
+        break;
+      case 5: // One simple rising line, in the spirit of JUST DEY PLAY.
+        line(lines[0], 576, 220, 960, 173, -0.17, -0.07);
+        break;
+    }
+    // Scuffs confined to the actual lettering, leaving the rear glass transparent.
+    let state = 90531 + index * 7919;
+    const rand = () => {
+      state = (1664525 * state + 1013904223) >>> 0;
+      return state / 4294967296;
+    };
+    g.save();
+    g.globalCompositeOperation = 'source-atop';
+    for (let j = 0; j < 1050; j++) {
+      let x = rand() * w,
+        y = rand() * h;
+      g.fillStyle = j % 3 === 0 ? 'rgba(234,221,196,.11)' : 'rgba(37,34,29,.11)';
+      g.fillRect(x, y, 1 + rand() * 2.2, 1 + rand() * 1.7);
+    }
+    g.restore();
+    g.save();
+    g.globalCompositeOperation = 'destination-out';
+    g.globalAlpha = 0.18;
+    for (let j = 0; j < 70; j++) {
+      let x = rand() * w,
+        y = rand() * h;
+      g.fillRect(x, y, 1 + rand() * 3, 1 + rand() * 2);
+    }
+    g.restore();
+    let texCanvas = canvas(1024, 512),
+      tg = texCanvas.getContext('2d');
+    tg.drawImage(c, 0, 0, 1024, 512);
+    let t = texture(texCanvas);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    return t;
+  }
+  // Compact cut-vinyl lettering for the smaller keke rear panes.
+  function kekeSticker(lines, index) {
+    const w = 1024,
+      h = 512,
+      c = canvas(w, h),
+      g = c.getContext('2d', { willReadFrequently: true });
+    const designs = [
+      {
+        ink: '#E5BA40',
+        depth: '#287B65',
+        edge: '#8C792D',
+        rise: 12,
+        curve: 1,
+        tilt: 0,
+        slant: -0.06,
+        shadow: 'rgba(22,14,9,.34)',
+      },
+      {
+        ink: '#60B9BC',
+        depth: '#365D99',
+        edge: '#306C78',
+        rise: 8,
+        curve: 0,
+        tilt: -0.14,
+        slant: 0,
+        shadow: 'rgba(12,18,14,.28)',
+      },
+      {
+        ink: '#28A47B',
+        base: '#E6C743',
+        depth: '#907C23',
+        edge: '#146A50',
+        rise: 13,
+        curve: 1,
+        tilt: 0,
+        slant: -0.05,
+        shadow: 'rgba(20,16,10,.30)',
+      },
+      {
+        ink: '#DB7752',
+        depth: '#AF4F35',
+        edge: '#8C4732',
+        rise: 10,
+        curve: 0,
+        tilt: -0.13,
+        slant: -0.12,
+        shadow: 'rgba(14,18,22,.27)',
+      },
+      {
+        ink: '#9BC65B',
+        depth: '#407C64',
+        edge: '#557C39',
+        rise: 7,
+        curve: 0,
+        tilt: 0.035,
+        slant: 0,
+        shadow: 'rgba(20,14,12,.28)',
+      },
+    ];
+    const p = designs[index % designs.length],
+      text = lines.join(' ');
+    const font = (n) => {
+      g.font = `800 ${n}px "Stick No Bills", "Arial Narrow", sans-serif`;
+    };
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    function letter(t, x, y, size, tilt) {
+      g.save();
+      g.translate(x, y);
+      g.rotate(tilt);
+      g.transform(1, 0, p.slant, 1, 0, 0);
+      font(size);
+      g.fillStyle = p.shadow || 'rgba(18,12,8,.28)';
+      for (let j = 3; j >= 1; j--) g.fillText(t, p.rise * 0.56 + j * 1.1, p.rise * 0.78 + j);
+      g.fillStyle = p.depth;
+      for (let j = p.rise; j > 0; j--) g.fillText(t, 0.72 * j, j * 1.03);
+      g.strokeStyle = p.edge;
+      g.lineWidth = Math.max(1.2, size * 0.012);
+      g.strokeText(t, 0, 0);
+      if (p.base) {
+        const metrics = g.measureText(t),
+          top = -(metrics.actualBoundingBoxAscent || size * 0.45),
+          bottom = metrics.actualBoundingBoxDescent || size * 0.35;
+        let ink = g.createLinearGradient(0, top, 0, bottom);
+        ink.addColorStop(0, p.ink);
+        ink.addColorStop(0.79, p.ink);
+        ink.addColorStop(0.79, p.base);
+        ink.addColorStop(1, p.base);
+        g.fillStyle = ink;
+      } else g.fillStyle = p.ink;
+      g.fillText(t, 0, 0);
+      g.restore();
+    }
+    let size = 178;
+    font(size);
+    size *= Math.min(1, 820 / Math.max(1, g.measureText(text).width));
+    font(size);
+    if (p.curve) {
+      let chars = [...text],
+        widths = chars.map((ch) => g.measureText(ch).width + size * 0.018),
+        total = widths.reduce((a, b) => a + b, 0),
+        r = Math.max(425, total / 1.58),
+        pos = -total / 2;
+      for (let j = 0; j < chars.length; j++) {
+        let a = (pos + widths[j] / 2) / r;
+        pos += widths[j];
+        letter(chars[j], w / 2 + r * Math.sin(a), h * 0.4 + r * (1 - Math.cos(a)), size, a + 0.012 * Math.sin(j * 3.1));
+      }
+    } else letter(text, w / 2, h / 2, size, p.tilt);
+    // Fit the painted bounds to the window; keep all transparent space outside the letters.
+    const pixels = g.getImageData(0, 0, w, h).data;
+    let x0 = w,
+      y0 = h,
+      x1 = -1,
+      y1 = -1;
+    for (let y = 0; y < h; y++)
+      for (let x = 0; x < w; x++) {
+        if (pixels[(y * w + x) * 4 + 3] > 12) {
+          x0 = Math.min(x0, x);
+          y0 = Math.min(y0, y);
+          x1 = Math.max(x1, x);
+          y1 = Math.max(y1, y);
+        }
+      }
+    let out = canvas(w, h),
+      og = out.getContext('2d');
+    if (x1 >= x0 && y1 >= y0) {
+      let bw = x1 - x0 + 1,
+        bh = y1 - y0 + 1,
+        sc = Math.min((w * 0.86) / bw, (h * 0.66) / bh);
+      let dw = bw * sc,
+        dh = bh * sc;
+      og.drawImage(c, x0, y0, bw, bh, (w - dw) / 2 + (index === 4 ? -12 : 0), (h - dh) / 2, dw, dh);
+    }
+    let state = 18321 + index * 7919;
+    const rnd = () => {
+      state = (1664525 * state + 1013904223) >>> 0;
+      return state / 4294967296;
+    };
+    og.globalCompositeOperation = 'source-atop';
+    for (let j = 0; j < 620; j++) {
+      og.fillStyle = j % 3 === 0 ? 'rgba(234,221,196,.10)' : 'rgba(37,34,29,.10)';
+      og.fillRect(rnd() * w, rnd() * h, 1 + rnd() * 2, 1 + rnd() * 1.5);
+    }
+    og.globalCompositeOperation = 'source-over';
+    let t = texture(out);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    return t;
+  }
+  function typography() {
+    for (const t of [...decals, ...kdecals]) gl.deleteTexture(t);
+    decals = sayings.map((lines, i) => busSticker(lines, i));
+    kdecals = shortSayings.map((lines, i) => kekeSticker(lines, i)); // Each letter is a solid, extruded glyph generated from the same font's alpha mask.
+    // Marching triangles preserve the counters in A, O, R, etc. and interpolate smooth outlines.
+    let out = [],
+      res = 48,
+      px = (res * 168) / 256,
+      glyphs = new Map(),
+      lines = [
+        ['IGÙN STREET, 6.3366° N, 5.6293° E BY MINNE', 6.14, 0.48, 2.65],
+        ['WORLD HERITAGE SITE', 5.63, 0.36, 1.05],
+      ];
+    function makeGlyph(ch) {
+      let c = canvas(res, res),
+        g = c.getContext('2d', { willReadFrequently: true });
+      g.font = `800 ${px}px "Stick No Bills", "Arial Narrow", sans-serif`;
+      g.fillStyle = 'white';
+      g.textAlign = 'center';
+      g.textBaseline = 'alphabetic';
+      let cap = g.measureText('H').actualBoundingBoxAscent || px * 0.72,
+        w = g.measureText(ch).width / px;
+      g.fillText(ch, res / 2, res / 2 + cap / 2);
+      let a = g.getImageData(0, 0, res, res).data,
+        front = [],
+        edge = [],
+        xmin = res,
+        xmax = 0,
+        ymin = res,
+        ymax = 0;
+      let at = (x, y) => a[(y * res + x) * 4 + 3] / 255;
+      const full = (x, y) => at(x, y) >= 0.5 && at(x + 1, y) >= 0.5 && at(x, y + 1) >= 0.5 && at(x + 1, y + 1) >= 0.5;
+      function triangle(p) {
+        let q = [],
+          cuts = [];
+        for (let i = 0; i < 3; i++) {
+          let u = p[i],
+            v = p[(i + 1) % 3],
+            inside = u[2] >= 0.5,
+            next = v[2] >= 0.5;
+          if (inside) q.push(u.slice(0, 2));
+          if (inside !== next) {
+            let t = (0.5 - u[2]) / (v[2] - u[2]),
+              h = [u[0] + t * (v[0] - u[0]), u[1] + t * (v[1] - u[1])];
+            q.push(h);
+            cuts.push(h);
+          }
+        }
+        if (q.length >= 3) front.push(q);
+        if (cuts.length === 2) edge.push(cuts);
+      }
+      for (let y = 0; y < res - 1; y++)
+        for (let x = 0; x < res - 1;) {
+          let a = at(x, y),
+            b = at(x + 1, y),
+            c = at(x + 1, y + 1),
+            d = at(x, y + 1);
+          if (full(x, y)) {
+            let start = x;
+            while (x < res - 1 && full(x, y)) x++;
+            front.push([
+              [start, y],
+              [x, y],
+              [x, y + 1],
+              [start, y + 1],
+            ]);
+            continue;
+          }
+          if (Math.max(a, b, c, d) >= 0.5) {
+            let A = [x, y, a],
+              B = [x + 1, y, b],
+              C = [x + 1, y + 1, c],
+              D = [x, y + 1, d];
+            triangle([A, B, C]);
+            triangle([A, C, D]);
+          }
+          x++;
+        }
+      for (const q of front)
+        for (const [x, y] of q) {
+          xmin = Math.min(xmin, x);
+          xmax = Math.max(xmax, x);
+          ymin = Math.min(ymin, y);
+          ymax = Math.max(ymax, y);
+        }
+      return { w, front, edge, xmin, xmax, ymin, ymax };
+    }
+    for (const ch of new Set(lines.map((l) => l[0]).join(''))) glyphs.set(ch, makeGlyph(ch));
+    const slips = [
+      { line: 0, index: 2, angle: -9, drop: 0.025, yaw: 7 },
+      { line: 0, index: 8, angle: 7, drop: 0.035, yaw: -10 },
+      { line: 0, index: 19, angle: -6, drop: 0.025, yaw: 5 },
+      { line: 0, index: 29, angle: 11, drop: 0.048, yaw: 10 },
+      { line: 0, index: 37, angle: -8, drop: 0.035, yaw: -8 },
+      { line: 1, index: 4, angle: -8, drop: 0.023, yaw: 8 },
+      { line: 1, index: 12, angle: 10, drop: 0.035, yaw: -9 },
+      { line: 1, index: 17, angle: -5, drop: 0.018, yaw: 6 },
+    ];
+    for (let line = 0; line < lines.length; line++) {
+      let [s, r, em, span] = lines[line],
+        points = [],
+        total = 0,
+        last = null;
+      for (let i = 0; i <= 600; i++) {
+        let t = PI / 2 + span / 2 - (span * i) / 600,
+          p = arch(r, t, -0.53);
+        if (last) total += Math.hypot(p[0] - last[0], p[1] - last[1]);
+        points.push({ t, d: total });
+        last = p;
+      }
+      let chars = [...s],
+        track = 0.037,
+        width = chars.reduce((a, k) => a + glyphs.get(k).w * em, 0) + (chars.length - 1) * track,
+        sc = Math.min(1, (total * 0.96) / width);
+      em *= sc;
+      track *= sc;
+      let cursor = (total - width * sc) / 2;
+      for (let j = 0; j < chars.length; j++) {
+        let ch = chars[j],
+          m = glyphs.get(ch),
+          a = m.w * em,
+          target = cursor + a / 2;
+        cursor += a + track;
+        if (!m.front.length) continue;
+        let i = 1;
+        while (i < points.length - 1 && points[i].d < target) i++;
+        let p = points[i - 1],
+          q = points[i],
+          t = p.t + (q.t - p.t) * C((target - p.d) / Math.max(0.001, q.d - p.d), 0, 1),
+          center = arch(r, t, -0.53),
+          tx = Math.sin(t),
+          ty = -0.76 * Math.cos(t),
+          l = Math.hypot(tx, ty);
+        tx /= l;
+        ty /= l;
+        let slip = slips.find((k) => k.line === line && k.index === j),
+          angle = ((slip ? slip.angle : 1.6 * Math.sin(j * 7.31 + line)) * PI) / 180,
+          tilt = ((slip ? slip.yaw : 1.1 * Math.sin(j * 4.3)) * PI) / 180,
+          drop = slip ? slip.drop : 0.005 * Math.sin(j * 2.7),
+          scale = em / px,
+          thick = em * (0.105 + 0.022 * Math.sin(j * 1.7)),
+          co = Math.cos(angle),
+          si = Math.sin(angle),
+          ct = Math.cos(tilt),
+          st = Math.sin(tilt);
+        // The back edge of a loose character still touches the masonry; the other edge lifts away.
+        let extent = Math.max(Math.abs(m.xmin - res / 2), Math.abs(m.xmax - res / 2)) * scale,
+          back = -0.534 - Math.abs(st) * extent;
+        function P([x, y], z) {
+          let X = (x + 0.5 - res / 2) * scale,
+            Y = (res / 2 - y - 0.5) * scale,
+            XX = X * ct - z * st,
+            Z = X * st + z * ct,
+            u = XX * co - Y * si,
+            v = XX * si + Y * co;
+          return [center[0] + u * tx - v * ty, center[1] + u * ty + v * tx - drop, back + Z];
+        }
+        let gold = shade('#D3B56C', 0.96 + 0.07 * Math.sin(j * 1.91 + line)),
+          side = shade('#9E793D', 0.94 + 0.08 * Math.sin(j * 3.4));
+        for (const q of m.front) {
+          face(
+            q.map((v) => P(v, -thick)),
+            gold,
+            14,
+            null,
+            out,
+          );
+          face(
+            q
+              .slice()
+              .reverse()
+              .map((v) => P(v, 0)),
+            side,
+            14,
+            null,
+            out,
+          );
+        }
+        for (const [a, b] of m.edge) face([P(a, 0), P(b, 0), P(b, -thick), P(a, -thick)], side, 14, null, out);
+      }
+    }
+    upload(titleMesh, out);
+  }
+  typography();
+  const hc = canvas(128, 128),
+    hg = hc.getContext('2d'),
+    grad = hg.createRadialGradient(64, 64, 0, 64, 64, 64);
+  for (const [a, b] of [
+    [0, 0.82],
+    [0.08, 0.64],
+    [0.23, 0.33],
+    [0.46, 0.12],
+    [0.72, 0.035],
+    [1, 0],
+  ])
+    grad.addColorStop(a, `rgba(255,255,255,${b})`);
+  hg.fillStyle = grad;
+  hg.fillRect(0, 0, 128, 128);
+  const haloTex = texture(hc);
+  function contactShadow(w, l, alpha) {
+    let a = [];
+    face(
+      [
+        [-w / 2, -0.009, -l / 2],
+        [w / 2, -0.009, -l / 2],
+        [w / 2, -0.009, l / 2],
+        [-w / 2, -0.009, l / 2],
+      ],
+      [0, 0, 0],
+      alpha,
+      UV,
+      a,
+    );
+    return mesh(a);
+  }
+  const busShadow = contactShadow(2.4, 4.65, 0.7),
+    kekeShadow = contactShadow(1.8, 2.88, 0.65);
+
+  let clock = 0,
+    nextJam = 14,
+    blocker = null,
+    jamTime = 0,
+    spawnTimer = 0,
+    traffic = [],
+    cam = { x: 0, y: 2, z: -17, yaw: 0, pitch: -0.025, f: 572 },
+    projection = null; // Route vehicles around the entrance, clear of the cast.
+  const near = -0.9,
+    far = 128;
+  function makeV(type, z, dir, rate, index, extra = false) {
+    return {
+      type,
+      start: z,
+      z,
+      dir,
+      lane: dir * 1.28,
+      x: dir * 1.28,
+      a: dir === 1 ? PI : 0,
+      index,
+      rate,
+      v: rate,
+      travel: 0,
+      turn: 0,
+      state: 'cruise',
+      bay: null,
+      path: null,
+      route: null,
+      wait: 0,
+      patience: rand(1, 4.2),
+      cooldown: 0,
+      dwell: 0,
+      nextPark: rand(0, 12),
+      lightsOff: false,
+      brake: false,
+      length: type === 'bus' ? 4.15 : 2.45,
+      width: type === 'bus' ? 1.86 : 1.38,
+      extra,
+      retire: false,
+      remove: false,
+      cornering: false,
+      pitch: type === 'bus' ? rand(225, 280) : rand(390, 490),
+    };
+  }
+  const fleet = [
+      makeV('bus', 34, -1, 3.1, 0),
+      makeV('bus', 55, -1, 4.6, 1),
+      makeV('bus', 6, 1, 3.5, 2),
+      makeV('keke', 68, -1, 6.7, 0),
+      makeV('keke', -0.8, 1, 6.9, 1),
+      makeV('keke', 1, -1, 5.7, 2),
+      makeV('keke', 42, 1, 6.2, 3),
+      makeV('keke', 114, 1, 5.9, 4),
+      makeV('bus', 4, 1, 3.8, 3),
+      makeV('bus', 22, -1, 4.1, 4),
+      makeV('bus', 26, 1, 3.5, 5),
+      makeV('keke', 36, -1, 6.4, 3),
+      makeV('keke', 14, 1, 6, 4),
+    ],
+    extras = [
+      makeV('keke', -27, 1, 6.8, 2, true),
+      makeV('bus', 147, -1, 4.6, 1, true),
+      makeV('keke', 147, -1, 6.1, 3, true),
+      makeV('keke', -27, 1, 7.2, 4, true),
+      makeV('bus', -27, 1, 4.4, 2, true),
+      makeV('keke', 147, -1, 5.9, 1, true),
+    ];
+  const bays = [
+    ['bus', 4.45, 4, 1, 0.26],
+    ['bus', -4.28, 22, -1, -0.38],
+    ['bus', 4.2, 26, 1, -0.43],
+    ['keke', -4.65, 36, -1, 0.38],
+    ['keke', 4.65, 14, 1, -0.31],
+  ].map((a) => ({ type: a[0], x: a[1], z: a[2], dir: a[3], a: a[4], owner: null }));
+  const baseYaw = (v) => (v.dir === 1 ? PI : 0);
+  function local(p, v) {
+    let a = v.a,
+      c = Math.cos(a),
+      s = Math.sin(a);
+    return [v.x + p[0] * c + p[2] * s, p[1] + humpVehicleHeight(v), v.z - p[0] * s + p[2] * c];
+  }
+  const model = (v) => (v.type === 'keke' ? kekes[v.lightsOff ? 1 : 0] : buses[v.index % 3][v.lightsOff ? 1 : 0]);
+  function reset() {
+    clock = 0;
+    blocker = null;
+    nextJam = 14;
+    spawnTimer = 0;
+
+    traffic = fleet.slice();
+    for (const b of bays) b.owner = null;
+    for (const v of [...fleet, ...extras])
+      Object.assign(v, {
+        x: v.lane,
+        z: v.start,
+        a: baseYaw(v),
+        v: v.rate,
+        travel: 0,
+        state: 'cruise',
+        bay: null,
+        path: null,
+        route: null,
+        wait: 0,
+        cooldown: 0,
+        nextPark: rand(0, 12),
+        lightsOff: false,
+        remove: false,
+        retire: false,
+        cornering: false,
+        brake: false,
+        pedWait: 0,
+        parkPedWait: 0,
+        pedYield: false,
+        pedRetry: 0,
+        pass: false,
+      });
+    for (let i = 0; i < 5; i++) {
+      let v = fleet[8 + i],
+        b = bays[i];
+      Object.assign(v, {
+        x: b.x,
+        z: b.z,
+        a: baseYaw(v) + b.a,
+        state: 'parked',
+        v: 0,
+        bay: b,
+        dwell: 5 + i * 4,
+        lightsOff: i % 2 === 0,
+      });
+      b.owner = v;
+    }
+  }
+  reset();
+  function ext(v, a = v.a) {
+    return {
+      w: (Math.abs(Math.cos(a)) * v.width) / 2 + (Math.abs(Math.sin(a)) * v.length) / 2,
+      l: (Math.abs(Math.cos(a)) * v.length) / 2 + (Math.abs(Math.sin(a)) * v.width) / 2,
+    };
+  }
+
+  const player = { x: 0, z: 0, vx: 0, vz: 0, active: false };
+  function pedActive() {
+    return player.active;
+  }
+  function pedRadius() {
+    return 0.75;
+  }
+  function pedClearance(v, x, z, a, px = player.x, pz = player.z) {
+    let dx = px - x,
+      dz = pz - z,
+      c = Math.cos(a),
+      s = Math.sin(a),
+      u = Math.abs(dx * c - dz * s) - v.width / 2,
+      w = Math.abs(dx * s + dz * c) - v.length / 2;
+    return Math.hypot(Math.max(0, u), Math.max(0, w)) + Math.min(0, Math.max(u, w)) - pedRadius();
+  }
+  function pedOverlap(v, x, z, a, margin = 0.13, t = 0) {
+    return pedActive() && pedClearance(v, x, z, a, player.x + player.vx * t, player.z + player.vz * t) < margin;
+  }
+  function pedAhead(v, predict = true) {
+    if (!pedActive()) return Infinity;
+    let gap = Infinity;
+    let horizon = predict ? 1.35 : 0;
+    for (let t = 0; t <= horizon + 0.0001; t += 0.27) {
+      let dx = player.x + player.vx * t - v.x,
+        dz = (player.z + player.vz * t - v.z) * v.dir;
+      let r = pedRadius();
+      if (Math.abs(dx) > v.width / 2 + r + (v.type === 'bus' ? 0.3 : 0.18) || dz < 0) continue;
+      let d = dz - v.length / 2 - r;
+      if (d < Math.max(10, v.v * 1.35 + (v.v * v.v) / 8 + 3)) gap = Math.min(gap, d);
+    }
+    return gap;
+  }
+  function pedStop(v, gap) {
+    let buffer = v.type === 'bus' ? 2.9 : 2.1,
+      room = Math.max(0, gap - buffer);
+    return Math.min(Math.sqrt(2 * (v.type === 'bus' ? 3.2 : 4.7) * room), room * 1.6);
+  }
+  function yieldToPed(v, dt, waiting) {
+    v.pedYield = true;
+    if (waiting) {
+      v.pedWait = (v.pedWait || 0) + dt;
+      if (v.pedWait > (v.type === 'bus' ? 2.0 : 1.15) && v.cooldown <= 0) honk(v);
+    } else v.pedWait = 0;
+  }
+  function clearPed(v) {
+    v.pedYield = false;
+    v.pedWait = 0;
+  }
+  // Check the complete bypass corridor, including vehicle body sweep and other traffic.
+  function safePedPath(v, r) {
+    if (!freePath(v, r)) return false;
+    for (let d = 0; d <= r.total + 0.21; d += 0.22) {
+      let q = sample(r, d),
+        e = ext(v, q.a);
+      if (Math.abs(q.z) < 0.52 + e.l + 0.1 && Math.abs(q.x) + e.w > 5.15) return false;
+      if (pedOverlap(v, q.x, q.z, q.a, 0.3, Math.min(1.35, d / 2.5 / Math.max(0.5, settings.speed)))) return false;
+      let t = d / 2.5;
+      for (const o of traffic) {
+        if (o === v || o.remove || o.state === 'parked') continue;
+        if (o.dir === v.dir && !o.route && !o.path) continue;
+        let p = o.route || o.path,
+          ox = o.x,
+          oz = o.z,
+          oa = o.a;
+        if (p) {
+          let k = sample(p, p.s + o.v * t);
+          ox = k.x;
+          oz = k.z;
+          oa = k.a;
+        } else oz += o.v * o.dir * t;
+        let O = ext(o, oa);
+        if (Math.abs(ox - q.x) < O.w + e.w + 0.35 && Math.abs(oz - q.z) < O.l + e.l + 1) return false;
+      }
+    }
+    return true;
+  }
+  function dodgePed(v) {
+    if (
+      v.state !== 'cruise' ||
+      v.retire ||
+      clock < (v.pedRetry || 0) ||
+      v.z < 6 ||
+      v.z > 115 ||
+      traffic.some((o) => o !== v && o.state === 'ped-pass')
+    )
+      return false;
+    v.pedRetry = clock + 0.75;
+    if (Math.hypot(player.vx, player.vz) > 0.45) return false;
+    let ahead = (player.z - v.z) * v.dir,
+      clear = v.length / 2 + pedRadius() + 0.45;
+    if (ahead < clear + 1.3 || ahead > 14) return false;
+    let shift = Math.min(v.type === 'bus' ? 5.8 : 4.5, Math.max(2.1, ahead - clear + 0.1)),
+      past = Math.max(shift + 1, ahead + clear + 1.8);
+    if ((v.z + v.dir * (past + 5) - v.z) * v.dir > (v.dir === 1 ? far - v.z : v.z - near) - 1) return false;
+    let xs = [v.dir * 3.65, v.dir * 4.65, -v.lane, -v.dir * 3.65];
+    for (let x of xs) {
+      if (Math.abs(x - player.x) < pedRadius() + v.width / 2 + 0.5) continue;
+      let r = path(
+        [
+          [v.x, v.z],
+          [x, v.z + v.dir * shift],
+          [x, v.z + v.dir * past],
+          [v.lane, v.z + v.dir * (past + 5)],
+        ],
+        1.6,
+      );
+      if (safePedPath(v, r)) {
+        v.path = r;
+        v.state = 'ped-pass';
+        v.pass = true;
+        v.pedWait = 0;
+        v.pedYield = false;
+
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function occupied(v, x, z, a, margin = 0.13) {
+    if (pedOverlap(v, x, z, a, margin)) return true;
+    let E = ext(v, a);
+    if (archBaseOverlap(x, z, E.w + margin, E.l + margin)) return true;
+    if (entrancePoles.some((p) => Math.abs(x - p.x) < E.w + margin + 0.25 && Math.abs(z - p.z) < E.l + margin + 0.25))
+      return true;
+    if (Math.abs(x) + E.w > 25) return true;
+    if (
+      Math.abs(x) > 6 &&
+      houses.some((h) => Math.abs(x - h.x) < h.w / 2 + E.w + 0.1 && Math.abs(z - h.z) < h.d / 2 + E.l + 0.1)
+    )
+      return true;
+    let axes = (a) => [
+        [Math.cos(a), -Math.sin(a)],
+        [Math.sin(a), Math.cos(a)],
+      ],
+      A = axes(a),
+      dot = (a, b) => a[0] * b[0] + a[1] * b[1];
+    for (const o of traffic) {
+      if (o === v || o.remove) continue;
+      let dx = o.x - x,
+        dz = o.z - z;
+      if (Math.abs(dx) > 7 || Math.abs(dz) > 7) continue;
+      let B = axes(o.a),
+        overlap = true;
+      for (const n of [...A, ...B]) {
+        let ar = (Math.abs(dot(n, A[0])) * v.width) / 2 + (Math.abs(dot(n, A[1])) * v.length) / 2,
+          br = (Math.abs(dot(n, B[0])) * o.width) / 2 + (Math.abs(dot(n, B[1])) * o.length) / 2;
+        if (Math.abs(dx * n[0] + dz * n[1]) >= ar + br + margin) {
+          overlap = false;
+          break;
+        }
+      }
+      if (overlap) return true;
+    }
+    return false;
+  }
+  function makePath(p) {
+    let lengths = [0];
+    for (let i = 1; i < p.length; i++)
+      lengths.push(lengths[i - 1] + Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]));
+    return { p, lengths, total: lengths.at(-1), s: 0 };
+  }
+  function path(points, radius = 3) {
+    let p = [points[0]],
+      dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+    for (let i = 1; i < points.length - 1; i++) {
+      let a = points[i - 1],
+        b = points[i],
+        c = points[i + 1],
+        r = Math.min(radius, dist(a, b) * 0.42, dist(b, c) * 0.42),
+        u = b.map((x, j) => x + ((a[j] - x) * r) / dist(a, b)),
+        v = b.map((x, j) => x + ((c[j] - x) * r) / dist(b, c));
+      p.push(u);
+      for (let j = 1; j <= 20; j++) {
+        let t = j / 20;
+        p.push(u.map((x, k) => (1 - t) ** 2 * x + 2 * t * (1 - t) * b[k] + t * t * v[k]));
+      }
+    }
+    p.push(points.at(-1));
+    return makePath(p);
+  }
+  function sample(r, s) {
+    s = C(s, 0, r.total);
+    let i = 1;
+    while (i < r.lengths.length - 1 && r.lengths[i] < s) i++;
+    let a = r.p[i - 1],
+      b = r.p[i],
+      t = (s - r.lengths[i - 1]) / Math.max(0.00001, r.lengths[i] - r.lengths[i - 1]);
+    return { x: a[0] + (b[0] - a[0]) * t, z: a[1] + (b[1] - a[1]) * t, a: Math.atan2(a[0] - b[0], a[1] - b[1]) };
+  }
+  function startRoute(v) {
+    let side = v.dir,
+      back = side * (18.7 + v.dir * 1.3),
+      n = -3.1,
+      f = v.dir > 0 ? 134 : 139.2;
+    v.route = path(
+      v.dir < 0
+        ? [
+            [v.lane, near],
+            [v.lane, n],
+            [back, n],
+            [back, f],
+            [v.lane, f],
+            [v.lane, far],
+          ]
+        : [
+            [v.lane, far],
+            [v.lane, f],
+            [back, f],
+            [back, n],
+            [v.lane, n],
+            [v.lane, near],
+          ],
+    );
+    v.state = 'route';
+  }
+  function parkPath(v, x, z, a) {
+    let p = [],
+      dz = z - v.z,
+      dx = x - v.x,
+      m0 = Math.tan(angle(v.a - baseYaw(v))) * dz,
+      m1 = Math.tan(angle(a - baseYaw(v))) * dz;
+    for (let i = 0; i <= 50; i++) {
+      let t = i / 50,
+        t2 = t * t,
+        t3 = t2 * t;
+      p.push([v.x + (-2 * t3 + 3 * t2) * dx + (t3 - 2 * t2 + t) * m0 + (t3 - t2) * m1, v.z + dz * t]);
+    }
+    return makePath(p);
+  }
+  function freePath(v, r) {
+    let steps = Math.max(24, Math.ceil(r.total / 0.25));
+    for (let i = 1; i <= steps; i++) {
+      let q = sample(r, (r.total * i) / steps);
+      if (occupied(v, q.x, q.z, q.a, 0.16) || Math.abs(q.x) + ext(v, q.a).w > 6.35) return false;
+    }
+    return true;
+  }
+  function tryPark(v) {
+    if (v.retire || clock < v.nextPark) return false;
+    for (const b of bays) {
+      let d = (b.z - v.z) * v.dir;
+      if (b.owner || b.type !== v.type || b.dir !== v.dir || d < 8 || d > 10) continue;
+      let r = parkPath(v, b.x, b.z, baseYaw(v) + b.a);
+      if (!freePath(v, r)) continue;
+      b.owner = v;
+      v.bay = b;
+      v.path = r;
+      v.state = 'entering';
+      return true;
+    }
+    return false;
+  }
+  function leave(v) {
+    v.lightsOff = false;
+    if (
+      traffic.some(
+        (o) =>
+          o !== v &&
+          !o.route &&
+          o.dir === v.dir &&
+          o.state !== 'parked' &&
+          Math.abs(o.x - v.lane) < 2 &&
+          (v.z - o.z) * v.dir >= 0 &&
+          (v.z - o.z) * v.dir < Math.max(9, o.v * 2 + 5),
+      )
+    )
+      return;
+    let r = parkPath(v, v.lane, v.z + v.dir * 11, baseYaw(v));
+    if (!freePath(v, r)) return false;
+    v.path = r;
+    v.state = 'leaving';
+    return true;
+  }
+  function honk(v) {
+    v.wait = 0;
+    v.cooldown = rand(3.2, 7.8);
+  }
+  function stepPath(v, r, dt, target) {
+    target = humpSpeed(v, target);
+    let q = sample(r, r.s),
+      look = sample(r, r.s + 2.6);
+    v.cornering = Math.abs(angle(look.a - q.a)) > 0.12;
+    if (v.cornering && v.route) target = Math.min(target, v.type === 'bus' ? 2.2 : 3);
+
+    let gap = Infinity,
+      pedGap = Infinity;
+    let lookahead = Math.max(7, v.v * 1.4 + 3);
+    for (let d = 0.25; d <= lookahead; d += 0.25) {
+      let p = sample(r, r.s + d);
+      if (
+        pedOverlap(v, p.x, p.z, p.a, 0.3, Math.min(1.35, d / Math.max(v.v, 1.8) / Math.max(settings.speed, 0.5))) ||
+        pedOverlap(v, p.x, p.z, p.a, 0.3)
+      ) {
+        pedGap = d - 0.25;
+        break;
+      }
+    }
+    for (let d = 0.35; d < lookahead; d += 0.35) {
+      let p = sample(r, r.s + d);
+      if (occupied(v, p.x, p.z, p.a)) {
+        gap = d - 0.35;
+        break;
+      }
+    }
+    if (gap !== Infinity) target = Math.min(target, Math.sqrt(4 * Math.max(0, gap - 0.35)));
+    if (pedGap !== Infinity) {
+      target = Math.min(target, pedStop(v, pedGap));
+      yieldToPed(v, dt, target < 0.35 && v.v < 0.7);
+    } else clearPed(v);
+    v.v += C(target - v.v, -(pedGap !== Infinity ? 9 : 5.7) * dt, 2.2 * dt);
+    let ns = Math.min(r.total, r.s + Math.max(0, v.v) * dt),
+      p = sample(r, ns);
+    if (occupied(v, p.x, p.z, p.a, 0.1)) {
+      v.v = 0;
+      v.brake = true;
+      v.wait += dt;
+      if (v.wait > v.patience && v.cooldown <= 0) honk(v);
+      return false;
+    }
+    v.travel += ns - r.s;
+    r.s = ns;
+    v.x = p.x;
+    v.z = p.z;
+    v.a = p.a;
+    v.brake = target < 0.5;
+    return ns >= r.total - 0.00001;
+  }
+  function clearJam() {
+    if (blocker && ['approach', 'blocked'].includes(blocker.state)) blocker.state = 'cruise';
+    blocker = null;
+    nextJam = clock + rand(14, 26);
+  }
+  function jam() {
+    if (blocker) return;
+    let choices = traffic.filter((v) => v.type === 'bus' && v.state === 'cruise' && v.z > 3 && v.z < 100);
+    let v = choices[0];
+    if (v) {
+      blocker = v;
+      v.stopZ = v.z + v.dir * 6;
+      v.state = 'approach';
+      jamTime = rand(16, 28);
+      v.jamDeadline = clock + 40;
+    }
+  }
+  function update(dt) {
+    clock += dt;
+    if (blocker && blocker.state === 'blocked') {
+      jamTime -= dt;
+      if (jamTime <= 0) clearJam();
+    } else if (blocker && clock > blocker.jamDeadline) clearJam();
+    if (!blocker && clock >= nextJam) {
+      if (Math.random() < settings.frequency) jam();
+      nextJam = clock + rand(12, 23) / (nepa ? 1.6 : 1);
+    }
+    if (nepa) {
+      spawnTimer -= dt;
+      if (spawnTimer <= 0) {
+        let v = extras.find((v) => !traffic.includes(v) && !occupied(v, v.lane, v.start, baseYaw(v)));
+        if (v) {
+          Object.assign(v, {
+            x: v.lane,
+            z: v.start,
+            a: baseYaw(v),
+            state: 'cruise',
+            v: v.rate,
+            remove: false,
+            retire: false,
+            route: null,
+            path: null,
+            lightsOff: false,
+          });
+          traffic.push(v);
+        }
+        spawnTimer = 1.6;
+      }
+    }
+    for (const v of traffic) {
+      v.cooldown = Math.max(0, v.cooldown - dt);
+      if (v.state === 'parked') {
+        v.dwell -= dt;
+        v.v = 0;
+        clearPed(v);
+        if (v.dwell <= 0) {
+          let r = parkPath(v, v.lane, v.z + v.dir * 11, baseYaw(v)),
+            blockedByPed = false;
+          if (pedActive())
+            for (let d = 0.25; d < r.total; d += 0.25) {
+              let p = sample(r, d);
+              if (pedOverlap(v, p.x, p.z, p.a, 0.25)) {
+                blockedByPed = true;
+                break;
+              }
+            }
+          if (blockedByPed) {
+            v.pedWait = v.parkPedWait || 0;
+            yieldToPed(v, dt, true);
+            v.parkPedWait = v.pedWait;
+          } else {
+            v.parkPedWait = 0;
+            leave(v);
+          }
+        }
+        continue;
+      }
+      if (v.path) {
+        let entering = v.state === 'entering',
+          target = entering ? Math.min(2.5, Math.max(0.25, Math.sqrt(4 * (v.path.total - v.path.s)))) : 3;
+        if (stepPath(v, v.path, dt, target)) {
+          v.path = null;
+          v.pass = false;
+          clearPed(v);
+          if (entering) {
+            v.state = 'parked';
+            v.dwell = rand(10, 25);
+            v.v = 0;
+            v.lightsOff = Math.random() < 0.65;
+          } else {
+            if (v.bay) v.bay.owner = null;
+            v.bay = null;
+            v.state = 'cruise';
+            v.a = baseYaw(v);
+            v.x = v.lane;
+            v.nextPark = clock + rand(18, 38);
+          }
+        }
+        continue;
+      }
+      if (v.route) {
+        if (v.retire && Math.abs(v.x) > 17 && v.z > 40 && v.z < 100) {
+          v.remove = true;
+          continue;
+        }
+        let target = Math.abs(v.x) > 16 && v.z > 0 && v.z < 124 ? v.rate * 1.3 : 3.6;
+        if (stepPath(v, v.route, dt, target)) {
+          v.route = null;
+          v.state = 'cruise';
+          v.a = baseYaw(v);
+          v.x = v.lane;
+          v.cornering = false;
+        }
+        continue;
+      }
+      if (v.state === 'blocked') {
+        v.v = 0;
+        v.brake = true;
+        clearPed(v);
+        continue;
+      }
+      if (v.state === 'cruise' && !Number.isFinite(pedAhead(v)) && tryPark(v)) continue;
+      let target = v.rate * (0.92 + 0.1 * Math.sin(clock * 0.6 + v.index)),
+        gap = Infinity,
+        lead = null,
+        E = ext(v);
+      for (const o of traffic) {
+        if (o === v || o.remove) continue;
+        let O = ext(o);
+        if (Math.abs(o.x - v.x) > E.w + O.w + 0.15) continue;
+        let d = (o.z - v.z) * v.dir;
+        if (d < 0) continue;
+        d -= E.l + O.l;
+        if (d < gap) {
+          gap = d;
+          lead = o;
+        }
+      }
+      if (lead)
+        target = Math.min(
+          target,
+          Math.sqrt(5 * Math.max(0, gap - 1)),
+          Math.max(0, (lead.dir === v.dir && !lead.route ? lead.v : 0) + (gap - 1.2) * 0.9),
+        );
+      let pg = pedAhead(v),
+        actual = pedAhead(v, false);
+      if (Number.isFinite(pg)) {
+        target = Math.min(target, pedStop(v, pg));
+        yieldToPed(v, dt, target < 0.4 && v.v < 0.8);
+        if (Number.isFinite(actual) && v.pedWait > (v.type === 'bus' ? 1.5 : 0.85) && dodgePed(v)) continue;
+        gap = Math.min(gap, pg);
+      } else clearPed(v);
+      if (v.state === 'approach') {
+        let d = (v.stopZ - v.z) * v.dir;
+        if (d < 0.07) {
+          v.state = 'blocked';
+          v.v = 0;
+          continue;
+        }
+        target = Math.min(target, Math.sqrt(4 * d));
+        gap = Math.min(gap, d + 0.8);
+      }
+      if (
+        v.state === 'cruise' &&
+        !Number.isFinite(pg) &&
+        lead &&
+        lead.v < 0.7 &&
+        gap < 8 &&
+        !v.retire &&
+        v.z > 5 &&
+        v.z < 115
+      ) {
+        for (let x of [v.dir * 3.65, v.dir * 4.65, -v.lane]) {
+          let end = v.z + v.dir * Math.max(5, gap + lead.length + v.length + 4),
+            p = path(
+              [
+                [v.x, v.z],
+                [x, v.z + v.dir * 5],
+                [x, end],
+                [v.lane, end + v.dir * 5],
+              ],
+              2,
+            );
+          if (freePath(v, p)) {
+            v.path = p;
+            v.state = 'pass';
+            break;
+          }
+        }
+        if (v.path) continue;
+      }
+      let gate = v.dir === 1 ? far : near,
+        remaining = (gate - v.z) * v.dir;
+      if (remaining >= 0 && remaining < 10) target = Math.min(target, 2.6 + remaining * 0.12);
+      target = humpSpeed(v, target);
+      let old = v.v;
+      v.v += C(target - v.v, -(Number.isFinite(pg) ? 9 : 5.7) * dt, (v.type === 'bus' ? 1.5 : 3.2) * dt);
+      let d = Math.min(Math.max(0, v.v) * dt, Math.max(0, gap - 0.8));
+      if (remaining >= 0) d = Math.min(d, remaining);
+      let z = v.z + v.dir * d;
+      if (occupied(v, v.x, z, v.a, 0.1)) {
+        d = 0;
+        v.v = 0;
+      } else {
+        v.z = z;
+        v.travel += d;
+      }
+      v.brake = v.v < 0.65 || target < old - 0.18 || (Number.isFinite(pg) && target < v.rate - 0.3);
+      if (remaining >= 0 && remaining - d < 0.001) {
+        v.z = gate;
+        startRoute(v);
+        continue;
+      }
+      if (v.z < -30 || v.z > 150) {
+        v.remove = true;
+        continue;
+      }
+      if (lead && gap < 3.6 && v.v < 0.95) {
+        v.wait += dt;
+        if (v.wait > v.patience && v.cooldown <= 0) honk(v);
+      } else v.wait = 0;
+    }
+    traffic = traffic.filter((v) => !v.remove);
+  }
+  function lights() {
+    let a = [];
+    for (const w of occupiedWindows)
+      if (windowActive(w, habitationTime, nepa))
+        a.push({
+          p: w.p,
+          k: 1,
+          w: (nepa ? 0.18 : 0.3) * (w.tv ? 0.75 + 0.15 * Math.sin(habitationTime * 5 + w.phase) : 1),
+          d: [0, 0],
+          c: [1, 0.79, 0.51],
+          r: 0.1,
+        });
+    if (!nepa) {
+      for (const p of lamps) a.push({ p, k: 0, w: settings.street, d: [0, 0], c: [1, 0.73, 0.32], r: 1.55 });
+      for (const p of stallLights) a.push({ p, k: 1, w: settings.street, d: [0, 0], c: [1, 0.83, 0.48], r: 0.5 });
+    }
+    for (const v of traffic)
+      for (const l of model(v).lights) {
+        let s = l.kind === 2 ? -1 : 1;
+        a.push({
+          p: local(l.p, v),
+          k: l.kind,
+          w: settings.vehicle * (l.kind === 2 ? 1 : v.brake ? 1 : 0.6),
+          d: [Math.sin(v.a) * s, Math.cos(v.a) * s],
+          c: l.kind === 2 ? [1, 0.94, 0.74] : [1, 0.12, 0.055],
+          r: l.kind === 2 ? 0.44 : 0.3,
+        });
+      }
+    return a;
+  }
+  function render() {
+    gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
+    gl.uniform2f(U.renderSize, gl.drawingBufferWidth, gl.drawingBufferHeight);
+    gl.uniform3fv(U.floorLight, rgb('#FBDEA7'));
+    gl.uniform3fv(U.floorDark, rgb('#322D2A'));
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.uniform3f(U.eye, cam.x, cam.y, cam.z);
+    gl.uniform2f(U.view, Math.cos(cam.yaw), Math.sin(cam.yaw));
+    gl.uniform2f(U.pitch, Math.cos(cam.pitch), Math.sin(cam.pitch));
+    gl.uniform2f(U.shift, projection[8], projection[9]);
+    gl.uniform2f(U.clipDepth, -projection[10], projection[14] / scale);
+    gl.uniform2f(U.focal, projection[0], projection[5]);
+    for (const [k, v] of Object.entries({
+      amb: nepa ? 0.2 : settings.ambient,
+      street: nepa ? 0 : settings.street,
+      car: settings.vehicle,
+      gloss: settings.gloss,
+      refl: settings.reflection,
+      fog: settings.fog,
+      blackout: nepa ? 1 : 0,
+      tiles: settings.tile,
+      aerialGround: 0,
+      floorFinish: 0,
+      windTime,
+      windEnabled: 1,
+    }))
+      gl.uniform1f(U[k], v);
+    let all = lights(),
+      a = new Float32Array(N * 4),
+      b = new Float32Array(N * 4),
+      rank = (l) => Math.hypot(l.p[0] - cam.x, l.p[2] - cam.z);
+    all
+      .slice()
+      .sort((a, b) => rank(a) - rank(b))
+      .slice(0, N)
+      .forEach((l, i) => {
+        a.set([...l.p, l.w], i * 4);
+        b.set([...l.d, l.k, 0], i * 4);
+      });
+    gl.uniform4fv(U['lamps[0]'], a);
+    gl.uniform4fv(U['directions[0]'], b);
+    gl.activeTexture(gl.TEXTURE3);
+    gl.bindTexture(gl.TEXTURE_2D, ghanaPlaidTex);
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D, envTex);
+    gl.activeTexture(gl.TEXTURE2);
+    gl.bindTexture(gl.TEXTURE_2D, weatherTex);
+    gl.activeTexture(gl.TEXTURE0);
+    pose();
+    gl.disable(gl.BLEND);
+    // Ray-plane ground color fills every downward-looking pixel, even beyond the scene's far plane.
+    gl.disable(gl.DEPTH_TEST);
+    gl.depthMask(false);
+    draw(infiniteGround, 6);
+    gl.enable(gl.DEPTH_TEST);
+    gl.depthMask(true);
+    // Depth-only plane preserves ground contact and occlusion without a visible rectangular edge.
+    gl.colorMask(false, false, false, false);
+    draw(ground, 7);
+    gl.colorMask(true, true, true, true);
+    let visible = traffic.filter((v) => Math.hypot(v.x - cam.x, v.z - cam.z) < 78);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    gl.depthMask(false);
+    for (const v of visible) {
+      pose(v.x, v.z, v.a);
+      draw(v.type === 'bus' ? busShadow : kekeShadow, 5);
+    }
+    gl.disable(gl.BLEND);
+    gl.depthMask(true);
+    pose();
+    draw(neighborhood);
+    draw(world);
+    if (salonTexture) draw(salonSign.mesh, 12, salonTexture);
+    if (salonWideTexture) draw(salonWideSign.mesh, 12, salonWideTexture);
+    {
+      for (const w of occupiedWindows)
+        if (windowActive(w, habitationTime, nepa) && Math.abs(w.p[2] - cam.z) < 100) draw(w.m, 9);
+    }
+    draw(humpMesh);
+    draw(titleMesh);
+    draw(wire, 8);
+    draw(awning, 3, fabricTex);
+    for (const v of visible) {
+      let m = model(v);
+      pose(v.x, v.z, v.a, 0, [0, 0, 0], v.brake ? 1 : 0, 1, humpVehicleHeight(v));
+      draw(m.m);
+      let load = cargoIndex(v);
+      if (load >= 0) {
+        draw(cargoMeshes[load]);
+        drawCargoCloth(load);
+      }
+      for (const w of m.wheels) {
+        let x = v.x + w.p[0] * Math.cos(v.a) + w.p[2] * Math.sin(v.a),
+          z = v.z - w.p[0] * Math.sin(v.a) + w.p[2] * Math.cos(v.a);
+        pose(v.x, v.z, v.a, -v.travel / w.r, w.p, 0, 1, humpHeight(x, z));
+        draw(w.m);
+      }
+    }
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    gl.depthMask(false);
+    pose();
+    for (const v of visible) {
+      let p = local([0, 1.5, v.type === 'bus' ? 1.92 : 1.023], v);
+      if ((cam.x - p[0]) * Math.sin(v.a) + (cam.z - p[2]) * Math.cos(v.a) <= 0) continue;
+      pose(v.x, v.z, v.a, 0, [0, 0, 0], 0, 1, humpVehicleHeight(v));
+      if (v.type === 'bus') draw(bd, 11, decals[v.index % 6]);
+      else draw(kd, 11, kdecals[v.index % 5]);
+    }
+    let out = [],
+      right = [Math.cos(cam.yaw), 0, -Math.sin(cam.yaw)],
+      up = [-Math.sin(cam.yaw) * Math.sin(cam.pitch), Math.cos(cam.pitch), -Math.cos(cam.yaw) * Math.sin(cam.pitch)];
+    for (const l of all) {
+      let p = l.p.slice(),
+        d = Math.hypot(cam.x - p[0], cam.y - p[1], cam.z - p[2]) || 1;
+      if (d > 100 || l.w <= 0) continue;
+      if (l.k >= 2) {
+        if ((cam.x - p[0]) * l.d[0] + (cam.z - p[2]) * l.d[1] <= 0) continue;
+        p[0] += l.d[0] * 0.05;
+        p[2] += l.d[1] * 0.05;
+      } else p = p.map((n, i) => n + (([cam.x, cam.y, cam.z][i] - n) / d) * 0.15);
+      let q = (a, b) => p.map((n, i) => n + l.r * (a * right[i] + b * up[i]));
+      face([q(-1, 1), q(1, 1), q(1, -1), q(-1, -1)], l.c, l.w * (l.k >= 2 ? 0.68 : 1), UV, out);
+    }
+    upload(halos, out);
+    pose();
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
+    draw(halos, 2, haloTex);
+    gl.depthMask(true);
+    gl.disable(gl.BLEND);
+  }
+
+  function prepareTexture() {
+    renderer.resetState();
+    gl.activeTexture(gl.TEXTURE0);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+  }
+  renderer.resetState();
+  let lastTime;
+  const entranceZ = -11;
+  // The playable square reaches the arch and the traffic lanes.
+  function canWalk(position) {
+    const x = position.x / scale,
+      z = entranceZ - position.z / scale,
+      r = 0.42;
+    if (archBaseOverlap(x, z, r, r)) return false;
+    if (entrancePoles.some((p) => Math.hypot(x - p.x, z - p.z) < r + 0.25)) return false;
+    if (Math.abs(Math.abs(x) - 7) < r + 0.25 && Math.abs(z + 5) < r + 0.25) return false;
+    for (const v of traffic) {
+      const gap = pedClearance(v, v.x, v.z, v.a, x, z);
+      if (gap < 0 && gap <= pedClearance(v, v.x, v.z, v.a)) return false;
+    }
+    return true;
+  }
+  function frame(scene, camera, actor, reduced = false) {
+    const now = performance.now();
+    const dt = Math.min(0.1, (now - (lastTime ?? now)) / 1000);
+    lastTime = now;
+    camera.updateMatrixWorld();
+    const m = camera.matrixWorld.elements;
+    projection = camera.projectionMatrix.elements;
+    cam.x = m[12] / scale;
+    cam.y = (m[13] - groundLevel) / scale;
+    cam.z = entranceZ - m[14] / scale;
+    cam.yaw = Math.atan2(-m[8], m[10]);
+    cam.pitch = Math.asin(C(-m[9], -1, 1));
+    player.active = !!actor;
+    if (actor) {
+      player.x = actor.x / scale;
+      player.z = entranceZ - actor.z / scale;
+    }
+    const autoClear = renderer.autoClear;
+    renderer.resetState();
+    try {
+      gl.useProgram(program);
+      gl.enable(gl.DEPTH_TEST);
+      gl.depthFunc(gl.LEQUAL);
+      gl.clearColor(0, 0, 0, 1);
+      if (!reduced) {
+        windTime += dt;
+        habitationTime += dt;
+        const steps = Math.max(1, Math.ceil(dt / 0.025));
+        for (let i = 0; i < steps; i++) update(dt / steps);
+        updateCargoCloth(dt);
+      }
+      render();
+    } finally {
+      for (const index of A) gl.disableVertexAttribArray(index);
+      renderer.resetState();
+    }
+    // Keep street color and depth while drawing the app's models and shadows.
+    try {
+      renderer.autoClear = false;
+      renderer.render(scene, camera);
+    } finally {
+      renderer.autoClear = autoClear;
+    }
+  }
+  function dispose() {
+    salonImage.onload = salonWideImage.onload = null;
+    for (const b of buffers) gl.deleteBuffer(b);
+    for (const t of textures) gl.deleteTexture(t);
+    gl.deleteProgram(program);
+  }
+  return { frame, dispose, canWalk };
+}

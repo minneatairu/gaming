@@ -1,3 +1,4 @@
+import { createIgunStreet } from '/episode-one/igun-street.js';
 import { createHeelClick } from '/episode-one/heel-click.js';
 import { createCastLighting } from '/episode-one/cast-lighting.js';
 import { createPopulation } from '/episode-one/population.js';
@@ -8,13 +9,13 @@ import { createEscortPlay } from '/episode-one/escort-play.js';
 import { createFundPickups } from '/episode-one/fund-pickups.js?v=lots';
 import { moveEscort } from '/episode-one/escort.js';
 import { characterShadow } from '/episode-one/character-shadow.js';
-import { createMetalEnvironment, addCupidLighting, applySceneToneMapping, createCheckerboardMaterial, DESKTOP_GROUND_LEVEL } from '/episode-one/scene-look.js?v=runway';
+import { createMetalEnvironment, addCupidLighting, applySceneToneMapping, DESKTOP_GROUND_LEVEL } from '/episode-one/scene-look.js?v=runway';
 import { createIdiaShadowFollow } from '/episode-one/idia-shadow-follow.js?v=20261018';
 import { createCupidFinishes, finishCupidMesh, chooseCupidColor, chooseOrangeCupidCount } from '/episode-one/cast.js?v=player-gold';
 import { createStylePreview } from '/episode-one/style-preview.js?v=profile4';
 import { createVenusStyle } from '/episode-one/venus-style.js?v=profile4';
 import { createPlayerMenu } from '/episode-one/player-menu.js?v=profile4';
-import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js?v=jewelry';
+import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js?v=igun';
 
         import * as THREE from 'https://unpkg.com/three@0.158.0/build/three.module.js';
         import { GLTFLoader } from 'https://unpkg.com/three@0.158.0/examples/jsm/loaders/GLTFLoader.js';
@@ -199,14 +200,12 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
         const scene = new THREE.Scene();
         const rotatingWorld = new THREE.Group();
         scene.add(rotatingWorld);
-        scene.background = null; // Let the shared Starfield show through the WebGL canvas.
-        // Exponential falloff carries the horizon's black atmosphere into the foreground.
-        scene.fog = new THREE.Fog(0x000000, 32, 112);
+        scene.fog = new THREE.Fog(0x000000, 60, 155);
 
         // Camera Setup
         const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 1000);
         camera.layers.enable(1);
-        camera.position.set(28, 20, 40);
+        camera.position.set(0, 6, 58);
 
         // Renderer Setup
         let renderer;
@@ -246,14 +245,9 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
         const auctionPanel = sceneRoot.querySelector('.auction-item');
         const groundSize = 240;
         const planeGeometry = new THREE.PlaneGeometry(groundSize, groundSize);
-        const plane = new THREE.Mesh(planeGeometry, createCheckerboardMaterial(THREE, groundSize));
-        plane.rotation.x = -Math.PI / 2;
-        plane.position.y = GROUND_LEVEL;
-        const floorGroup = new THREE.Group();
-        rotatingWorld.add(floorGroup);
-        floorGroup.add(plane);
+        const street = createIgunStreet(renderer, GROUND_LEVEL);
 
-        // A transparent overlay preserves directional shadows without lighting the checker.
+        // Receive cast shadows on the street's procedural ground.
         const shadowPlane = new THREE.Mesh(
             planeGeometry,
             new THREE.ShadowMaterial({
@@ -267,7 +261,7 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
         shadowPlane.position.y = GROUND_LEVEL + 0.012;
         shadowPlane.receiveShadow = true;
         shadowPlane.renderOrder = 1;
-        floorGroup.add(shadowPlane);
+        rotatingWorld.add(shadowPlane);
 
         // Controls
         const controls = new OrbitControls(camera, renderer.domElement);
@@ -276,7 +270,7 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
         controls.minDistance = 5;
         controls.maxDistance = 80;
         controls.maxPolarAngle = Math.PI / 2;
-        controls.target.set(0, 2, 0);
+        controls.target.set(0, 4, 0);
         
         controls.autoRotate = false;
         let cameraFocusTransition = null;
@@ -1334,7 +1328,7 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
                         camera.setViewOffset(width, height, width / 2 - cupidIdPortrait.offsetLeft, 0, width, height);
                     }
                 }
-                renderer.render(scene, camera);
+                street.frame(scene, camera, idiaPlayer.visibleModel?.position, settings.reduced || isPaused || isInfoModalOpen());
             } finally {
                 if (rosterPortrait) camera.clearViewOffset();
                 hiddenModels.forEach(model => { model.visible = true; });
@@ -1343,6 +1337,7 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
 
         const idiaPlayer = createIdiaPlayer({
             style: venusStyle,
+            canWalk: street.canWalk,
             THREE, loader, world: rotatingWorld, camera, controls, groundLevel: GROUND_LEVEL, silverEnvMap, createMetalEnvMap, applyRimGlow, applyCastFill,
             reducedMotion: () => settings.reduced,
             visuals: () => settings.visuals,

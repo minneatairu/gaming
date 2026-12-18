@@ -13,7 +13,7 @@ const ENTRANCE_ORBIT_SECONDS = 4;
 const ENTRANCE_PAN_SECONDS = 0.9;
 const ENTRANCE_PULLBACK_SECONDS = 1.8;
 const ENTRANCE_END_RADIUS = 44;
-const ENTRANCE_END_ANGLE = Math.PI / 10;
+
 const MAX_CAMERA_TARGET_HEIGHT = PLAYER_HEIGHT * 1.65;
 const WALK_SPEED = 6.5;
 const JUMP_DURATION = 0.65;
@@ -26,7 +26,7 @@ const movementKeys = new Map([
   ['KeyD', 'right'], ['ArrowRight', 'right'],
 ]);
 
-export function createIdiaPlayer({ THREE, loader, world, camera, controls, groundLevel, silverEnvMap, createMetalEnvMap, applyRimGlow, applyCastFill, reducedMotion = () => false, allowed, canMove, status, onTravel, onHeelStrike, style, visuals = () => true }) {
+export function createIdiaPlayer({ THREE, loader, world, camera, controls, groundLevel, silverEnvMap, createMetalEnvMap, applyRimGlow, applyCastFill, reducedMotion = () => false, allowed, canMove, canWalk, status, onTravel, onHeelStrike, style, visuals = () => true }) {
   const root = new THREE.Group();
   root.visible = false;
   world.add(root);
@@ -220,8 +220,7 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
     const panEnd = ENTRANCE_ORBIT_SECONDS + ENTRANCE_PAN_SECONDS;
     const pan = THREE.MathUtils.smoothstep(shot.elapsed, ENTRANCE_ORBIT_SECONDS, panEnd);
     const pullback = THREE.MathUtils.smoothstep(shot.elapsed, panEnd, panEnd + ENTRANCE_PULLBACK_SECONDS);
-    const angle = shot.angle + Math.PI * 2 * THREE.MathUtils.smoothstep(orbit, 0, 1)
-      + ENTRANCE_END_ANGLE * pullback;
+    const angle = shot.angle + Math.PI * 2 * THREE.MathUtils.smoothstep(orbit, 0, 1);
     const orbitHeight = THREE.MathUtils.lerp(0.2, 0.88, orbit) * character.height;
     const height = THREE.MathUtils.lerp(orbitHeight, MAX_CAMERA_TARGET_HEIGHT, pan);
     const endRadius = character.variant === 'B' ? 48 : ENTRANCE_END_RADIUS;
@@ -300,6 +299,14 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
     nextPosition.copy(root.position).addScaledVector(movement, step * WALK_SPEED);
     nextPosition.x = THREE.MathUtils.clamp(nextPosition.x, -PLAYER_WALK_LIMIT, PLAYER_WALK_LIMIT);
     nextPosition.z = THREE.MathUtils.clamp(nextPosition.z, -PLAYER_WALK_LIMIT, PLAYER_WALK_LIMIT);
+    if (canWalk && !canWalk(nextPosition)) {
+      const x = nextPosition.x;
+      nextPosition.x = root.position.x;
+      if (!canWalk(nextPosition)) {
+        nextPosition.set(x, root.position.y, root.position.z);
+        if (!canWalk(nextPosition)) nextPosition.copy(root.position);
+      }
+    }
     movement.subVectors(nextPosition, root.position);
     const distanceTraveled = movement.length();
     if (distanceTraveled > 0 && jumpTime === null && ['B', 'Q'].includes(character.variant)) {
