@@ -45,9 +45,11 @@ test('home renders Episode One with its stylesheet, static title and Start butto
   assert.doesNotMatch(html, /optimized/i);
 });
 
-test('no downloadable audio clips remain in the public assets or episode runtime', () => {
+test('only the two NEPA transition clips are shipped as audio assets', () => {
   const clips = /\.(mp3|wav|m4a|flac|ogg|aac|opus)\b/i;
-  assert.deepEqual(fs.readdirSync('public', { recursive: true }).filter(file => clips.test(file)), []);
+  assert.deepEqual(fs.readdirSync('public', { recursive: true }).filter(file => clips.test(file)).sort(), [
+    'episode-one/nepa-off.mp3', 'episode-one/nepa-on.mp3',
+  ]);
   for (const path of ['public/episode-one.js', 'app/one/EpisodeExperience.tsx']) {
     assert.doesNotMatch(fs.readFileSync(path, 'utf8'), clips);
   }

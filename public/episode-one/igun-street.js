@@ -484,8 +484,10 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   let nepa = false, activity = true, audio = null;
   function configureStreet(options) {
     activity = options.streetActivity;
-    if (nepa !== options.blackout) {
-      nepa = options.blackout;
+  }
+  function setBlackout(value) {
+    if (nepa !== value) {
+      nepa = value;
       for (const v of traffic) if (v.extra) v.retire = !nepa;
     }
   }
@@ -5195,7 +5197,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   }
   return {
     frame,
-    dispose, configureStreet, updateAudio,
+    dispose, configureStreet, setBlackout, updateAudio,
     elevation,
     ...navigation,
     createPlayer,

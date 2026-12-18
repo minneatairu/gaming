@@ -1,10 +1,11 @@
+import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js';
 import { createStreetAudio } from '/episode-one/street-audio.js';
-import { createIgunStreet } from '/episode-one/igun-street.js?v=jam-delay';
+import { createIgunStreet } from '/episode-one/igun-street.js?v=nepa';
 import { createHeelClick } from '/episode-one/heel-click.js';
 import { createCastLighting } from '/episode-one/cast-lighting.js';
 import { createPopulation } from '/episode-one/population.js';
-import { readPreferences, volume } from '/episode-one/preferences.js?v=audio';
-import { setupSettings } from '/episode-one/settings.js?v=audio';
+import { readPreferences, volume } from '/episode-one/preferences.js?v=nepa';
+import { setupSettings } from '/episode-one/settings.js?v=nepa';
 import { separateCupids } from '/episode-one/cupid-collisions.js?v=street';
 import { createEscortPlay } from '/episode-one/escort-play.js?v=street';
 import { createFundPickups } from '/episode-one/fund-pickups.js?v=lots';
@@ -477,12 +478,18 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=street-player';
             if (masterGainNode) masterGainNode.gain.value = performanceNoticeTimeout === null ? globalVolume : 0;
         }
 
+        let playPowerAudio;
+        const advancePower = createPowerCycle(street.setBlackout, state => {
+            playPowerAudio?.(state, settings.streetSound && globalVolume ? masterGainNode : null);
+        });
+
         function getAudioContext() {
             if (!audioCtx) {
                 const AudioCtxClass = window.AudioContext || window.webkitAudioContext;
                 if (AudioCtxClass) {
                     try {
                         audioCtx = new AudioCtxClass();
+                        playPowerAudio = createPowerAudio(audioCtx, trackSceneAudioNode);
                         masterGainNode = audioCtx.createGain();
                         masterGainNode.connect(audioCtx.destination);
                         masterGainNode.gain.value = performanceNoticeTimeout === null ? globalVolume : 0;
@@ -1946,6 +1953,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=street-player';
             }
 
             const delta = clock.getDelta();
+            advancePower(delta);
             sceneTime += delta;
             updateEpisodeTimecode();
             const dueTimers = sceneTimers.filter(timer => timer.at <= sceneTime);

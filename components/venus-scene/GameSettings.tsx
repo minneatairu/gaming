@@ -50,7 +50,6 @@ export default function GameSettings() {
         {slider('ambience', 'Street ambience')}
         {slider('horns', 'Vehicle horns')}
         {toggle('streetActivity', 'Window lights and workshop sounds')}
-        {toggle('blackout', 'NEPA mode (power outage)')}
       </section>
       <section role="tabpanel" id="panel-Controls" aria-labelledby="tab-Controls" hidden>
         <dl>{controls.map(([action, ...keys]) => <div className="setting-row" key={action}>
