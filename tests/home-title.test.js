@@ -103,7 +103,7 @@ test('HOLD keeps gameplay unmounted until reconsidering and funding Venus B', as
     assert.ok(renderToStaticMarkup(render()[1]).includes(text));
     findButton('Continue')();
   }
-  assert.match(renderToStaticMarkup(render()[1]), /Will U fund her BBL or hold the Bronzes in the West\?/);
+  assert.match(renderToStaticMarkup(render()[1]), /Will U fund her <strong>BBL<\/strong> or hold the Bronzes in the <strong>West<\/strong>\?/);
   const hold = findButton('HOLD');
   await Promise.all([hold(), hold()]);
   const [inactive, outcome] = render();

@@ -1818,7 +1818,32 @@ button.episode-map-dot:focus-visible {
     width: min(100%, 24rem);
 }
 .intro-responses button { padding-inline: .5em; }
-[data-screen=question] .prologue-copy { max-width: 24em; font-size: 2.5em; font-weight: 800; line-height: 1.15; }
+[data-screen=question] .prologue-copy {
+    max-width: 24em;
+    font-size: min(2.5em, 7vw);
+    font-weight: 800;
+    line-height: 1.15;
+}
+[data-screen=question] .prologue-copy strong {
+    font-size: 1.85em;
+    font-weight: inherit;
+}
+@keyframes choice-emphasis {
+    0%, 100% { opacity: 1; }
+    50% { opacity: .2; }
+}
+@media (prefers-reduced-motion: no-preference) {
+    .episode-entry:not([data-reduced]) [data-screen=question] .prologue-copy strong {
+        animation: choice-emphasis 2.4s ease-in-out infinite;
+    }
+    .episode-entry:not([data-reduced]) [data-screen=question] .prologue-copy strong:last-of-type {
+        animation-delay: -1.2s;
+    }
+    .episode-entry:not([data-reduced])[data-leaving] [data-screen=question] .prologue-copy strong,
+    .episode-entry:not([data-reduced]) [data-screen=question] .prologue-copy[data-selected] strong {
+        animation-play-state: paused;
+    }
+}
 [data-screen=hold] h1 { font-weight: 600; font-size: 1.35em; }
 [data-screen=hold] .prologue-type { font-size: min(43dvh, 32vw, calc(84vw / var(--digits))); }
 .runway:has(+ [data-screen=title]) { z-index: 1; }
@@ -2015,4 +2040,111 @@ button.episode-map-dot:focus-visible {
 .bronze-price.reduced { transform: translate(-50%, -100%); }
 @media (prefers-reduced-motion: reduce) {
     .episode-one .bronze-price { transform: translate(-50%, -100%); }
+}
+
+/* Venus's resale slide. The footer stays outside this clipping boundary. */
+@property --resale-growth {
+    syntax: '<number>';
+    inherits: true;
+    initial-value: 0;
+}
+.resale-stage {
+    position: absolute;
+    inset: 4dvh 0 max(80px, 14dvh);
+    overflow: clip;
+    container-type: size;
+    font-weight: 650;
+    display: grid;
+    place-items: center;
+}
+.resale-line { width: 100%; font-size: min(1em, 4.25vw); }
+.resale-lead { display: inline; }
+.resale-lead .prologue-type { font-size: min(31vw, 40dvh); }
+.resale-lead .prologue-type span { display: none; }
+.resale-bbl {
+    display: inline-flex;
+    color: var(--prologue-accent);
+    font-weight: 900;
+    margin-left: .28em;
+}
+.resale-letter { position: relative; }
+.resale-letter > span { display: block; width: max-content; }
+.resale-letter small {
+    font: 600 clamp(.8rem, 1.45vw, 1.5rem)/1.25 'MuseoModerno', sans-serif;
+    color: var(--ink);
+}
+.resale-letter small { display: none; }
+.resale-line::after {
+    content: 'Brazilian Butt Lift';
+    display: block;
+    font-size: .9em;
+}
+@keyframes resale-grow { to { --resale-growth: 1; } }
+@keyframes resale-shift { to { transform: translateX(-.17em); } }
+@keyframes resale-blink { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0; } }
+@keyframes resale-labels { to { visibility: visible; } }
+@media (prefers-reduced-motion: no-preference) {
+    .episode-entry:not([data-reduced]) .resale-stage {
+        --g: var(--resale-growth);
+        --sx: calc(1 + var(--g) * (var(--stretch, 1) - 1));
+        --sy: calc(1 + var(--g) * (var(--rise, 1) - 1));
+        --but-size: min(32vw, 54dvh);
+        --gap: min(3dvh, 2rem);
+        animation: resale-grow 1.45s 3.4s cubic-bezier(.64,0,.22,1) forwards;
+        .resale-line {
+            position: absolute;
+            display: flex;
+            align-items: baseline;
+            width: max-content;
+            white-space: nowrap;
+            line-height: 1;
+            right: calc(var(--start-edge, 0px) * (1 - var(--g)) + 3% * var(--g));
+            top: calc(50% + (var(--but-size) * .48 + var(--gap) * .5) * (1 - var(--g)) - 1rem * var(--g));
+            transform: translateY(-50%);
+        }
+        .resale-lead {
+            position: relative;
+            margin-right: calc(.28em + 4vw * var(--g));
+        }
+        .prologue-type {
+            position: absolute;
+            bottom: calc(100% + var(--gap));
+            left: calc(50% + var(--inline-half, 1em));
+            width: max-content;
+            font-size: var(--but-size);
+            translate: -50% 0;
+            animation: resale-shift .3s .75s ease-out forwards;
+            scale: calc((1 - .8 * var(--g)) * (1 - .8 * var(--g)));
+            transform-origin: center bottom;
+            span {
+                display: inline-block;
+                width: max-content;
+                left: calc(100% - .035em);
+                position: absolute;
+                opacity: 0;
+                animation: resale-blink .9s 1.05s steps(1) infinite;
+            }
+        }
+        .resale-line::after { content: none; }
+        .resale-bbl { font: inherit; margin: 0; }
+        .resale-letter {
+            margin: 0;
+            width: calc(var(--natural, auto) * var(--sx));
+            > span {
+                transform-origin: left center;
+                transform: scale(var(--sx), var(--sy));
+                -webkit-text-stroke: calc(.022em * var(--g));
+                color: color-mix(in srgb, var(--ink), var(--prologue-accent) calc(100% * var(--g)));
+            }
+            small {
+                display: block;
+                visibility: hidden;
+                position: absolute;
+                top: calc(50% + var(--label-offset));
+                left: 50%;
+                transform: translateX(-50%);
+                animation: resale-labels 1ms 4.86s forwards;
+            }
+        }
+    }
 }

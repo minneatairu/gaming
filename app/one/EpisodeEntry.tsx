@@ -58,6 +58,41 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
     fit();
     return () => { observer.disconnect(); cancelAnimationFrame(frame); };
   }, [screen]);
+  useEffect(() => {
+    if (screen !== 'venus' || reduced || !page.current) return;
+    const stage = page.current.querySelector<HTMLElement>('.resale-stage')!;
+    const motion = window.matchMedia('(prefers-reduced-motion: no-preference)');
+    const lead = stage.querySelector<HTMLElement>('.resale-lead')!;
+    const letters = Array.from(stage.querySelectorAll<HTMLElement>('.resale-letter'));
+    const glyphs = letters.map(letter => letter.querySelector('span')!);
+    const fit = () => {
+      if (!motion.matches) return;
+      // Layout widths ignore the glyph transforms, including during a resize.
+      const widths = glyphs.map(glyph => parseFloat(getComputedStyle(glyph).width));
+      const total = widths.reduce((sum, width) => sum + width, 0);
+      if (!total || !stage.clientWidth) return;
+      const scaleX = stage.clientWidth * 0.94 / total;
+      const height = Math.min(stage.clientWidth * 0.42, stage.clientHeight * 0.76);
+      const size = parseFloat(getComputedStyle(glyphs[0]).fontSize);
+      const lineWidth = lead.getBoundingClientRect().width + size * 0.28 + total;
+      stage.style.setProperty('--start-edge', (stage.clientWidth - lineWidth) / 2 + 'px');
+      stage.style.setProperty('--stretch', String(scaleX));
+      stage.style.setProperty('--rise', String(height / size));
+      stage.style.setProperty('--label-offset', height * 0.49 + 'px');
+      stage.style.setProperty('--inline-half', total / 2 + size * 0.14 + 'px');
+      letters.forEach((letter, i) => letter.style.setProperty('--natural', widths[i] + 'px'));
+    };
+    const observer = new ResizeObserver(fit);
+    observer.observe(stage);
+    observer.observe(lead);
+    glyphs.forEach(glyph => observer.observe(glyph));
+    motion.addEventListener('change', fit);
+    fit();
+    return () => {
+      observer.disconnect();
+      motion.removeEventListener('change', fit);
+    };
+  }, [screen, reduced]);
   const [started, setStarted] = useState(false);
   const entering = screen === 'mission';
   const [fading, setFading] = useState(false);
@@ -214,12 +249,20 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
                 </> : <p>The looted objects are home.</p>}
               </div>
             </>}
-            {screen === 'venus' && <>
-              <h1 className="prologue-type">But</h1>
-              <div className="prologue-copy">
-                <p>Venus wants to resell them to fund a BBL.</p>
+            {screen === 'venus' && <div className="resale-stage">
+              <div className="resale-line">
+                <div className="resale-lead">
+                  <h1 className="prologue-type">But<span aria-hidden="true">t</span></h1>
+                  Venus wants to resell them to fund a
+                </div>
+                <span className="resale-bbl" role="img" aria-label="BBL, Brazilian Butt Lift">
+                  {['Brazilian', 'Butt', 'Lift'].map(word =>
+                    <span className="resale-letter" key={word}>
+                      <span>{word[0]}</span><small>{word}</small>
+                    </span>)}
+                </span>
               </div>
-            </>}
+            </div>}
             {screen === 'terms' && <>
               <h1 className="prologue-type">After all,</h1>
               <div className="prologue-copy">
@@ -238,7 +281,9 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
               </button>}
             </footer>}
             {screen === 'question' && <>
-              <h1 className="prologue-copy">Will U fund her BBL or hold the Bronzes in the West?</h1>
+              <h1 className="prologue-copy" data-selected={pending || undefined}>
+                Will U fund her <strong>BBL</strong> or hold the Bronzes in the <strong>West</strong>?
+              </h1>
               <div className="intro-responses" aria-busy={pending}>
                 <button disabled={pending} onClick={() => decide('FUND')}>FUND</button>
                 <button disabled={pending} onClick={() => decide('HOLD')}>HOLD</button>
