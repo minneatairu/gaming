@@ -476,7 +476,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       reflection: 0.56,
       fog: 1,
       speed: 1,
-      frequency: 0.45,
+      frequency: 0.15,
       tile: 2,
       sag: 1.7,
     },
@@ -4101,8 +4101,9 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     kekeShadow = contactShadow(1.8, 2.88, 0.65);
 
   let turns = 0, horns = 0, detours = 0;
+  const firstJamDelay = 14;
   let clock = 0,
-    nextJam = 14,
+    nextJam = firstJamDelay,
     blocker = null,
     jamTime = 0,
     spawnTimer = 0,
@@ -4111,8 +4112,8 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     projection = null; // Route vehicles around the entrance, clear of the cast.
   const near = -0.9,
     far = 128;
-  // Leave a continuous walking path between the two traffic lanes.
-  const laneOffset = 1.9;
+  // Keep through traffic clear of the angled parking bays.
+  const laneOffset = 1.28;
   function makeV(type, z, dir, rate, index, extra = false) {
     return {
       type,
@@ -4199,7 +4200,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     turns = horns = detours = 0;
     clock = 0;
     blocker = null;
-    nextJam = 14;
+    nextJam = firstJamDelay;
     spawnTimer = 0;
 
     traffic = fleet.slice();
@@ -5133,7 +5134,9 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     const { x, z } = navigation.local(position);
     return scale * humpHeight(x, z);
   }
-  function advanceTraffic(dt, actor, guards = []) {
+  function advanceTraffic(dt, actor, guards = [], allowJams = false) {
+    // Let normal traffic move during the entrance without consuming the initial grace period.
+    if (!allowJams) nextJam = clock + dt + firstJamDelay;
     pedestrians.length = 0;
     for (const guard of guards) {
       if (guard.model?.visible) pedestrians.push({ ...navigation.local(guard.model.position), vx: 0, vz: 0 });

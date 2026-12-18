@@ -37,3 +37,28 @@ test('traffic panel below population refreshes every quarter second', () => {
   assert.equal(fields[4].textContent, '6');
   assert.equal(indicator.hidden, false);
 });
+
+test('scripted jams wait for play and use a 15% chance per check', () => {
+  const source = fs.readFileSync('public/episode-one/igun-street.js', 'utf8');
+  const runtime = fs.readFileSync('public/episode-one.js', 'utf8');
+  assert.match(runtime, /const allowJams = cupidEntranceComplete && idiaPlayer\.hasWalked/);
+  const simulate = new Function('roll', `
+    const settings = { frequency: ${source.match(/frequency: ([\d.]+),/)[1]} };
+    const Math = Object.create(globalThis.Math);
+    Math.random = () => roll;
+    let jams = 0;
+    const jam = () => jams++;
+    const rand = () => 12, nepa = false, pedestrians = [];
+    ${source.slice(source.indexOf('const firstJamDelay'), source.indexOf('    jamTime = 0,'))} jamTime = 0;
+    ${source.slice(source.indexOf('function advanceTraffic('), source.indexOf('  function frame(scene,'))}
+    ${source.slice(source.indexOf('function update(dt) {', source.indexOf('function jam()')),source.indexOf('    if (nepa) {\n      spawnTimer'))}
+    }
+    advanceTraffic(60);
+    advanceTraffic(13.9, null, [], true);
+    const early = jams;
+    advanceTraffic(.2, null, [], true);
+    return [early, jams];
+  `);
+  assert.deepEqual(simulate(.1499), [0, 1]);
+  assert.deepEqual(simulate(.15), [0, 0]);
+});

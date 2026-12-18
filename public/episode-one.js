@@ -1,5 +1,5 @@
 import { createStreetAudio } from '/episode-one/street-audio.js';
-import { createIgunStreet } from '/episode-one/igun-street.js?v=traffic';
+import { createIgunStreet } from '/episode-one/igun-street.js?v=jam-delay';
 import { createHeelClick } from '/episode-one/heel-click.js';
 import { createCastLighting } from '/episode-one/cast-lighting.js';
 import { createPopulation } from '/episode-one/population.js';
@@ -1955,7 +1955,10 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=street-player';
             controls.enableRotate = !idiaPlayer.entranceCameraActive;
             controls.enableZoom = true;
 
-            if (!settings.reduced) street.advanceTraffic(Math.min(delta, 0.1), idiaPlayer.visibleModel?.position, guards);
+            if (!settings.reduced) {
+                const allowJams = cupidEntranceComplete && idiaPlayer.hasWalked;
+                street.advanceTraffic(Math.min(delta, 0.1), idiaPlayer.visibleModel?.position, guards, allowJams);
+            }
             const idiaTrailLeader = updateIdiaCupidTrail(delta);
             updateHQPerformance(delta);
             if (!idiaTrailLeader) {
