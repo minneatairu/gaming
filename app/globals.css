@@ -1,11 +1,10 @@
-@import url("https://use.typekit.net/ygp4gaw.css");
-
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 @layer base {
   :root {
+    --app-font: "bc-alphapipe", sans-serif;
       --background: 0 0% 100%;
       --foreground: 0 0% 3.9%;
 
@@ -91,6 +90,12 @@
   }
 }
 
+body, button, input, select, textarea, dialog {
+  font-family: var(--app-font);
+  font-weight: 700;
+  font-style: normal;
+}
+
 body {
   color: rgb(var(--foreground-rgb));
   background: linear-gradient(
@@ -108,12 +113,12 @@ body {
 }
 
 .tk-beatle {
-  font-family: "beatle", sans-serif;
+  font-family: var(--app-font);
 }
 
 
 .font-google-sans-code {
-  font-family: "Google Sans Code", sans-serif;
+  font-family: var(--app-font);
 }
 /* Episode cards consume the palette installed by EpisodesTheme. */
 .episode-card {
@@ -170,10 +175,10 @@ body {
 
 .episodes-home-typography .episode-card,
 .episodes-home-typography footer {
-  font-family: 'MuseoModerno', sans-serif;
+  font-family: var(--app-font);
   color: var(--title-primary);
-  font-weight: 900;
-  font-style: italic;
+  font-weight: 700;
+  font-style: normal;
   -webkit-text-stroke: 0;
   paint-order: normal;
   text-shadow: var(--title-text-shadow);

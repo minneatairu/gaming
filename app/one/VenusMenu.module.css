@@ -12,7 +12,7 @@
   border: 0;
   background: transparent;
   color: var(--cupid-id-text-color, #10b981);
-  font-family: 'MuseoModerno', sans-serif;
+  font-family: var(--app-font);
   overflow-wrap: anywhere;
   white-space: normal;
   text-align: left;
@@ -27,7 +27,7 @@
 .menu button { color: inherit; cursor: pointer; background: none; }
 .menu button:disabled { cursor: default; }
 .menu :focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
-.menu form button { width: 42px; height: 42px; font: 30px/1 'MuseoModerno', sans-serif; }
+.menu form button { width: 42px; height: 42px; font: 700 30px/1 var(--app-font); }
 .menu [role=tablist] { gap: clamp(20px, 5vw, 48px); margin-top: 1.5dvh; }
 .menu [role=tab] {
   padding: 10px 0;
@@ -85,7 +85,7 @@
   margin: 0;
   padding: 0 6px;
   min-height: 46px;
-  font: 400 15px/1.45 Arial, Helvetica, sans-serif;
+  font: 700 15px/1.45 var(--app-font);
   color: #008de8;
 }
 .row:has([data-player=mother][aria-pressed=true]) .details { grid-column: 2; }
@@ -139,7 +139,7 @@
 }
 .medal svg { display: block; width: 100%; height: auto; }
 .medal text {
-  font: 750 23px Arial, Helvetica, sans-serif;
+  font: 700 23px var(--app-font);
   letter-spacing: 9px;
   fill: #ffe12f;
 }
@@ -198,7 +198,7 @@
   border-radius: 10px;
   background: linear-gradient(rgb(0 0 0 / 54%), rgb(0 0 0 / 54%)), url('/venus/console.webp') center / cover;
   color: var(--blue);
-  font: 750 11px/1.2 Menlo, Consolas, "DejaVu Sans Mono", monospace;
+  font: 700 11px/1.2 var(--app-font);
   container-type: inline-size;
 }
 .head {
@@ -248,7 +248,7 @@
   border: 0;
   padding: 0;
   background-size: cover;
-  font: 800 14px/1 Menlo, Consolas, "DejaVu Sans Mono", monospace;
+  font: 700 14px/1 var(--app-font);
   color: #8f8779;
 }
 .samples [value=silver] { background: linear-gradient(140deg,#5b5f67,#d1d5db 24%,#f7f8fb 38%,#8f949b 52%,#d0d5da 67%,#444a54); }

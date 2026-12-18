@@ -4,7 +4,7 @@
             margin: 0;
             overflow: hidden;
             background-color: #000000;
-            font-family: 'Inter', sans-serif;
+            font-family: var(--app-font);
             display: flex;
             flex-direction: column;
             align-items: center;
@@ -38,10 +38,10 @@
             left: 50%;
             transform: translate(-50%, -50%) rotate(-4deg);
             color: var(--episode-title-color, #10b981);
-            font-family: 'MuseoModerno', sans-serif;
+            font-family: var(--app-font);
             font-size: clamp(5rem, 25vw, 25rem);
-            font-weight: 900;
-            font-style: italic;
+            font-weight: 700;
+            font-style: normal;
             line-height: 0.85;
             white-space: nowrap;
             letter-spacing: 2px;
@@ -145,9 +145,9 @@
             border: 1px solid currentColor;
             border-radius: 4px;
             color: #ff2a8d;
-            font-family: 'MuseoModerno', sans-serif;
+            font-family: var(--app-font);
             font-size: 0.75rem;
-            font-weight: 400;
+            font-weight: 700;
             line-height: 1;
             text-transform: uppercase;
             white-space: nowrap;
@@ -198,9 +198,9 @@
         }
 
         .roster-item {
-            font-family: 'MuseoModerno', sans-serif;
+            font-family: var(--app-font);
             font-size: 10px;
-            font-weight: 200;
+            font-weight: 700;
             color: #ffdd70;
             background: transparent;
             border: 1px solid #ffdd70;
@@ -341,9 +341,9 @@ body:has(.episode-one) {
 .venus-label {
     text-shadow: var(--venus-shadow);
     color: var(--episode-title-color, #10b981);
-    font-family: 'MuseoModerno', sans-serif;
-    font-weight: 900;
-    font-style: italic;
+    font-family: var(--app-font);
+    font-weight: 700;
+    font-style: normal;
     letter-spacing: 0.06em;
 }
 .cupid-name-tag {
@@ -410,7 +410,7 @@ body:has(.episode-one) {
     -webkit-backdrop-filter: blur(12px);
     backdrop-filter: blur(12px);
     color: var(--cupid-id-ink);
-    font-family: 'MuseoModerno', sans-serif;
+    font-family: var(--app-font);
     box-shadow: none;
     transform: translateY(12px) scale(0.97);
     transition: transform 220ms ease;
@@ -418,8 +418,8 @@ body:has(.episode-one) {
 #cupid-id-card,
 #cupid-id-card * {
     color: var(--cupid-id-ink) !important;
-    font-family: 'MuseoModerno', sans-serif !important;
-    font-style: italic;
+    font-family: var(--app-font) !important;
+    font-style: normal;
     font-weight: 700;
     -webkit-text-stroke: 1.5px #000;
     text-stroke: 1.5px #000;
@@ -454,7 +454,7 @@ body:has(.episode-one) {
 #cupid-id-name {
     margin: 0;
     color: var(--cupid-id-ink);
-    font-style: italic;
+    font-style: normal;
     font-weight: 700;
     line-height: 1;
     text-shadow: 5px 5px 0 #000;
@@ -604,7 +604,7 @@ body:has(.episode-one) {
     max-width: calc(100vw - 24px);
     margin: 0;
     color: #fed959;
-    font: 600 1rem/1.4 'MuseoModerno', sans-serif;
+    font: 700 1rem/1.4 var(--app-font);
     text-align: center;
     pointer-events: none;
 }
@@ -670,7 +670,7 @@ body:has(.episode-one) {
     width: min(18rem, calc(100vw - 96px));
     box-sizing: border-box;
     color: var(--episode-ui-color);
-    font: 400 0.625rem/1.25 'MuseoModerno', sans-serif;
+    font: 700 0.625rem/1.25 var(--app-font);
     letter-spacing: 1px;
     backdrop-filter: blur(8px);
 }
@@ -733,7 +733,7 @@ body:has(.episode-one) {
     box-sizing: border-box;
     width: var(--episode-hud-width);
     color: var(--episode-ui-color);
-    font: 400 0.625rem/1.25 'MuseoModerno', sans-serif;
+    font: 700 0.625rem/1.25 var(--app-font);
     text-align: right;
     white-space: nowrap;
     pointer-events: none;
@@ -821,7 +821,7 @@ body[data-episode-screenshot="true"] :is(
   z-index: 2147483646;
   pointer-events: none;
   color: #ff2a8d;
-  font-family: 'MuseoModerno', sans-serif;
+  font-family: var(--app-font);
   font-size: clamp(16px, 2vw, 24px);
   text-shadow: 1px 1px 0 #000, 2px 2px 0 #000;
   white-space: nowrap;
@@ -959,7 +959,7 @@ body[data-episode-screenshot="true"] :is(
 #idia-map-tips p {
     margin: 0 0 0.95em;
     font-size: clamp(2.375rem, min(7.5vw, 10dvh), 5.5rem);
-    font-weight: 800;
+    font-weight: 700;
     line-height: 1.08;
     text-wrap: balance;
 }
@@ -988,7 +988,7 @@ body[data-episode-screenshot="true"] :is(
     padding: 1.5rem;
     pointer-events: none;
     color: var(--episode-title-color, #10b981);
-    font-family: 'MuseoModerno', sans-serif;
+    font-family: var(--app-font);
     text-align: center;
 }
 #venus-goals p,
@@ -1018,7 +1018,7 @@ body[data-episode-screenshot="true"] :is(
     translate: -50% -50%;
     rotate: -4deg;
     color: var(--episode-title-color, #10b981);
-    font-family: 'MuseoModerno', sans-serif;
+    font-family: var(--app-font);
     text-align: center;
     text-shadow: var(--episode-title-shadow);
     pointer-events: none;
@@ -1048,7 +1048,7 @@ body[data-episode-screenshot="true"] :is(
 }
 .episode-map-direction {
     position: absolute;
-    font-weight: 600;
+    font-weight: 700;
     pointer-events: none;
 }
 .episode-map-direction.north { top: 4px; left: 50%; transform: translateX(-50%); }
@@ -1185,7 +1185,7 @@ button.episode-map-dot:focus-visible {
 #players-dialog,
 #cupid-id-card :is(#cupid-id-name, .cupid-id-stats dt, .cupid-id-stats dd) {
     font-style: normal;
-    font-weight: 800;
+    font-weight: 700;
     line-height: 1.08;
     -webkit-text-stroke: min(1.2px, .055em) #000;
     text-stroke: min(1.2px, .055em) #000;
@@ -1427,14 +1427,14 @@ button.episode-map-dot:focus-visible {
     border: 1px solid var(--line);
     border-radius: 20px;
     box-shadow: 0 16px 60px #0005;
-    font: 14px/1.4 "MuseoModerno", sans-serif;
+    font: 700 14px/1.4 var(--app-font);
     color-scheme: dark;
     accent-color: #10b981;
 }
 #scene-settings::backdrop { background: #10081230; }
 #scene-settings:has(#settings-options[hidden]) { width: min(300px, 95vw); }
 #scene-settings h2 {
-    font: 600 24px/1.2 'MuseoModerno', sans-serif;
+    font: 700 24px/1.2 var(--app-font);
     margin: 0 0 18px;
     letter-spacing: 1px;
 }
@@ -1699,14 +1699,12 @@ button.episode-map-dot:focus-visible {
     overflow: auto;
     color: var(--ink);
     background: #080707;
-    font: 450 clamp(1rem, min(2vw, 3dvh), 2rem)/1.45 'MuseoModerno', sans-serif;
+    font: 700 clamp(1rem, min(2vw, 3dvh), 2rem)/1.45 var(--app-font);
 }
 .episode-entry, #intro-replay { --ink: #ead2b6; }
 .episode-entry { z-index: 1500; isolation: isolate; }
 .episode-entry:has(> [data-screen=title], > [data-screen=venus]) {
-    background:
-        url("https://www.dropbox.com/scl/fi/1v2xe2wfj87kc6srmoud9/background2.jpeg?rlkey=7m8wdsq7d9psoh9n0mtlzgrl5&raw=1") center / cover,
-        url("/leopard-fur.png") center / cover;
+    background: #080707 url("https://www.dropbox.com/scl/fi/1v2xe2wfj87kc6srmoud9/background2.jpeg?rlkey=7m8wdsq7d9psoh9n0mtlzgrl5&raw=1") center / cover;
 }
 .prologue-page {
     position: relative;
@@ -1754,7 +1752,7 @@ button.episode-map-dot:focus-visible {
 .prologue-type:where(:not(.venus-label)) {
     display: block;
     color: var(--prologue-accent);
-    font: 900 var(--intro-year-size)/.96 'MuseoModerno', sans-serif;
+    font: 700 var(--intro-year-size)/.96 var(--app-font);
     letter-spacing: -.045em;
     padding-right: .035em;
     white-space: nowrap;
@@ -1762,7 +1760,7 @@ button.episode-map-dot:focus-visible {
 }
 .prologue-kicker:where(:not(.venus-label)) {
     font-size: clamp(.75rem, 1.15vw, 1.2rem);
-    font-weight: 600;
+    font-weight: 700;
     letter-spacing: .23em;
 }
 .prologue-kicker { padding-left: .23em; }
@@ -1773,7 +1771,7 @@ button.episode-map-dot:focus-visible {
     align-items: center;
     margin: 0;
     color: var(--ink);
-    font: 900 min(36vw, 39dvh, calc((100dvh - 132px) / 1.85))/1.04 'MuseoModerno', sans-serif;
+    font: 700 min(36vw, 39dvh, calc((100dvh - 132px) / 1.85))/1.04 var(--app-font);
 }
 .intro-title span:first-child { font-size: var(--intro-year-size); line-height: 1; }
 .intro-title span:last-child { font-size: .75em; line-height: .9; }
@@ -1815,7 +1813,7 @@ button.episode-map-dot:focus-visible {
     border: 1.5px solid var(--prologue-accent);
     border-radius: 100px;
     color: var(--prologue-accent);
-    font: 700 clamp(.85rem, 1.2vw, 1.25rem)/1.2 'MuseoModerno', sans-serif;
+    font: 700 clamp(.85rem, 1.2vw, 1.25rem)/1.2 var(--app-font);
     letter-spacing: .12em;
     cursor: pointer;
 }
@@ -1835,7 +1833,7 @@ button.episode-map-dot:focus-visible {
 [data-screen=question] .prologue-copy {
     max-width: 24em;
     font-size: min(2.5em, 7vw);
-    font-weight: 800;
+    font-weight: 700;
     line-height: 1.15;
 }
 .episode-entry [data-screen=question] .prologue-copy { line-height: 0.8; }
@@ -1859,7 +1857,7 @@ button.episode-map-dot:focus-visible {
         animation-play-state: paused;
     }
 }
-[data-screen=hold] h1 { font-weight: 600; font-size: 1.35em; }
+[data-screen=hold] h1 { font-weight: 700; font-size: 1.35em; }
 [data-screen=hold] .prologue-type { font-size: min(43dvh, 32vw, calc(84vw / var(--digits))); }
 .runway:has(+ [data-screen=title]) { z-index: 1; }
 [data-screen=title] :is(.intro-title span:last-child, button) { z-index: 2; }
@@ -1872,7 +1870,7 @@ button.episode-map-dot:focus-visible {
     animation: prologue-fade .6s ease-out;
 }
 [data-screen=terms] .prologue-type { font-size: min(20vw, 46dvh); }
-:is([data-screen=venus], [data-screen=terms]) .prologue-copy { font-weight: 650; }
+:is([data-screen=venus], [data-screen=terms]) .prologue-copy { font-weight: 700; }
 .episode-entry[data-mission] {
     background: radial-gradient(ellipse, #06050ac2, #06050a94 60%, #030206d9);
 }
@@ -1894,7 +1892,7 @@ button.episode-map-dot:focus-visible {
     width: 100%;
     font-size: min(6vw, 6dvh);
     line-height: 1.05;
-    font-weight: 900;
+    font-weight: 700;
     color: var(--ink);
 }
 .mission-amount {
@@ -1912,7 +1910,7 @@ button.episode-map-dot:focus-visible {
 .mission-support strong {
     display: block;
     font-size: min(10vw, 8dvh);
-    font-weight: 850;
+    font-weight: 700;
 }
 .mission-flare { display: none; }
 @media (prefers-reduced-motion: no-preference) {
@@ -2042,7 +2040,7 @@ button.episode-map-dot:focus-visible {
     z-index: 200;
     pointer-events: none;
     color: #f4e6d0;
-    font: 800 clamp(18px, 2vw, 30px)/1.2 'MuseoModerno', sans-serif;
+    font: 700 clamp(18px, 2vw, 30px)/1.2 var(--app-font);
     -webkit-text-stroke: .13em #000;
     paint-order: stroke fill;
     transform: translate(-50%, calc(-100% - 30px));
@@ -2075,7 +2073,7 @@ button.episode-map-dot:focus-visible {
     inset: 4dvh 0 max(80px, 14dvh);
     overflow: clip;
     container-type: size;
-    font-weight: 650;
+    font-weight: 700;
     display: grid;
     place-items: center;
 }
@@ -2086,13 +2084,13 @@ button.episode-map-dot:focus-visible {
 .resale-bbl {
     display: inline-flex;
     color: var(--prologue-accent);
-    font-weight: 900;
+    font-weight: 700;
     margin-left: .28em;
 }
 .resale-letter { position: relative; }
 .resale-letter > span { display: block; width: max-content; }
 .resale-letter small {
-    font: 600 clamp(.8rem, 1.45vw, 1.5rem)/1.25 'MuseoModerno', sans-serif;
+    font: 700 clamp(.8rem, 1.45vw, 1.5rem)/1.25 var(--app-font);
     color: var(--ink);
 }
 .resale-letter small { display: none; }
@@ -2202,7 +2200,7 @@ button.episode-map-dot:focus-visible {
     border: 0;
     background: transparent;
     color: var(--ink);
-    font: 500 .85rem 'MuseoModerno', sans-serif;
+    font: 700 .85rem var(--app-font);
     cursor: pointer;
 }
 #intro-replay .exit-replay:is(:hover, :focus-visible) { text-decoration: underline; }
@@ -2220,28 +2218,16 @@ button.episode-map-dot:focus-visible {
     padding-bottom: calc(14px + env(safe-area-inset-bottom));
     width: min(23rem, calc(100vw - 28px - env(safe-area-inset-left) - env(safe-area-inset-right)));
     color: #ead2b6;
-    font: 600 clamp(.78rem, 1vw, .95rem)/1.35 'MuseoModerno', sans-serif;
+    font: 700 clamp(.78rem, 1vw, .95rem)/1.35 var(--app-font);
     text-align: left;
     white-space: normal;
     text-shadow: 0 1px 3px #000, 0 0 5px #000;
     pointer-events: none;
 }
 .game-notices[hidden] { display: none; }
-.game-notices > div { display: flex; align-items: flex-start; gap: .55em; }
 .game-notices > div + div { margin-top: .55em; }
 .game-notices [data-tone=success] { color: #99c8a5; }
 .game-notices [data-tone=warning] { color: #e6948e; }
-.game-notices svg {
-    flex: none;
-    width: 1.25em;
-    height: 1.25em;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 1.8;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-    filter: drop-shadow(0 1px 2px #000);
-}
 @media (prefers-reduced-motion: no-preference) {
     .game-notices:not([data-reduced]) > div { animation: game-update 5s ease-out both; }
 }

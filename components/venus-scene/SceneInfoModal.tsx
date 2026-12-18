@@ -11,40 +11,31 @@ const steps = [
   {
     title: 'Listen',
     text: 'Press play in the auction panel to hear the Bronze’s name and price.',
-    icon: 'M3 9h4l5-4v14l-5-4H3z M16 8a6 6 0 0 1 0 8 M19 5a10 10 0 0 1 0 14',
   },
   {
     title: 'Locate',
     text: 'Look for a gold sphere. Its price turns yellow while the auctioneer announces it.',
-    icon: 'M19 10c0 5-7 12-7 12S5 15 5 10a7 7 0 1 1 14 0Z M15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0Z',
   },
   {
     title: 'Collect',
     text: 'Walk Venus into a sphere to collect the Bronze. You can pick up any available lot.',
-    icon: 'M12 3v12m-5-5 5 5 5-5 M4 15v5h16v-5',
   },
   {
     title: 'Evade',
     text: 'Dodge CUPIDs. Walk to unlock upgrades, then select a green check in Venus → Upgrades to equip one.',
-    icon: 'M3 18h4c5 0 5-12 10-12h4m-4-4 4 4-4 4 M3 6h4l2 2m6 8 2 2h4m-4-4 4 4-4 4',
   },
   {
     title: 'Liquidate',
     text: 'Each Bronze sells automatically on pickup. Open the BBL Fund to see which costs the sale covered.',
-    icon: 'M12 2v20m5-16H9a3 3 0 0 0 0 6h6a3 3 0 0 1 0 6H7',
   },
 ];
 
 function HowToPlay() {
   return <div className={s.guide}>
     <ol>
-      {steps.map(({ title, text, icon }) => (
+      {steps.map(({ title, text }) => (
         <li key={title}>
-          <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none"
-            stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-            <path d={icon} />
-          </svg>
-          <div><h2>{title}</h2><p>{text}</p></div>
+          <h2>{title}</h2><p>{text}</p>
         </li>
       ))}
     </ol>
