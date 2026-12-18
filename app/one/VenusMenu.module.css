@@ -8,7 +8,7 @@
   max-width: none;
   height: 100dvh;
   max-height: none;
-  padding: clamp(12px, 3dvh, 30px) clamp(16px, 5vw, 55px);
+  padding: 0 clamp(16px, 5vw, 55px) clamp(12px, 3dvh, 30px);
   border: 0;
   background: transparent;
   color: var(--cupid-id-text-color, #10b981);
@@ -22,13 +22,30 @@
 }
 .menu[open] { display: flex; flex-direction: column; }
 .menu::backdrop { background: transparent; -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
-.menu header, .menu [role=tablist] { display: flex; align-items: center; }
-.menu header { justify-content: flex-end; }
+.menu header form { justify-self: end; }
+.menu [role=tablist] {
+  grid-column: 2;
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  font-size: min(4.5cqw, 1em);
+}
 .menu button { color: inherit; cursor: pointer; background: none; }
 .menu button:disabled { cursor: default; }
 .menu :focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
 .menu form button { width: 42px; height: 42px; font: 700 30px/1 var(--app-font); }
-.menu [role=tablist] { justify-content: center; gap: 10px; margin-top: 1.5dvh; }
+.menu header {
+  display: grid;
+  grid-template-columns: minmax(42px, 1fr) auto minmax(42px, 1fr);
+  align-items: center;
+  column-gap: 8px;
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: calc(10px + env(safe-area-inset-top, 0px)) 8px 13px;
+  border-radius: 10px;
+  background: url('/venus/frame.webp') center / cover;
+}
 .menu [role=tab] {
   padding: 10px 0;
   font: inherit;
@@ -98,8 +115,7 @@
   .menu { padding-inline: 6px; }
 }
 @media (max-height: 500px) {
-  .menu { padding-block: 4px; }
-  .menu [role=tablist] { margin: 0; }
+  .menu { padding-bottom: 4px; }
   .menu [role=tab] { padding: 4px 0; }
 }
 

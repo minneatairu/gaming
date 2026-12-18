@@ -50,12 +50,12 @@ function Medallion({ id, title, image, description }: { id: string; title: strin
 export default function VenusMenu() {
   return <dialog id="players-dialog" className={s.menu} aria-label="Venus">
     <header>
+      <div role="tablist" aria-label="Venus customization">
+        <GameButton size="small" role="tab" id="character-tab" aria-controls="venus-character" aria-selected="true">Character</GameButton>
+        <GameButton size="small" role="tab" id="upgrades-tab" aria-controls="venus-upgrades" aria-selected="false" tabIndex={-1}>Upgrades</GameButton>
+      </div>
       <form method="dialog"><GameButton size="icon" aria-label="Close VENUS">×</GameButton></form>
     </header>
-    <div role="tablist" aria-label="Venus customization">
-      <GameButton size="small" role="tab" id="character-tab" aria-controls="venus-character" aria-selected="true">Character</GameButton>
-      <GameButton size="small" role="tab" id="upgrades-tab" aria-controls="venus-upgrades" aria-selected="false" tabIndex={-1}>Upgrades</GameButton>
-    </div>
     <section role="tabpanel" id="venus-character" aria-labelledby="character-tab" className={s.character}>
       <div className={s.pair}>
         {characters.map(({key, ...props}) => <Medallion key={key} id={key} {...props} />)}
