@@ -1796,7 +1796,7 @@ button.episode-map-dot:focus-visible {
     align-items: center;
     margin: 0;
     color: #5c6972;
-    mix-blend-mode: normal;
+    mix-blend-mode: difference;
     font: 700 min(36vw, 39dvh, calc((100dvh - 132px) / 1.85))/1.04 var(--app-font);
 }
 .intro-title span:first-child { font-size: var(--intro-year-size); line-height: 1; }
@@ -1849,10 +1849,13 @@ button.episode-map-dot:focus-visible {
     font-weight: 700;
     line-height: 1.15;
 }
+.episode-entry [data-screen=hold],
 .episode-entry [data-screen=question]:has(> .intro-responses) {
     padding-bottom: calc(max(4dvh, env(safe-area-inset-bottom), 16px) + 66px);
     gap: max(26px, 4dvh);
 }
+.episode-entry [data-screen=hold] > h1 { margin-top: auto; }
+.episode-entry [data-screen=hold] > p { margin-bottom: auto; }
 .episode-entry [data-screen=question]:has(> .intro-responses) > .prologue-copy { margin-block: auto; }
 .episode-entry [data-screen=question] .prologue-copy { line-height: 0.8; }
 .episode-entry [data-screen=question] .prologue-copy strong {
