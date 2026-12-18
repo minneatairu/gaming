@@ -182,8 +182,10 @@
 .link {
   position: absolute;
   bottom: 100%;
-  left: 0;
-  width: var(--portrait-width);
+  right: 50%;
+  width: calc(50% - var(--portrait-width) / 2);
+  overflow: visible;
+  transform-origin: right center;
   height: calc(var(--link-gap) + var(--ellipse-inset));
   visibility: hidden;
   pointer-events: none;
@@ -193,8 +195,8 @@
   stroke-linecap: round;
 }
 .pair:has(.medal[aria-pressed=true]) .link { visibility: visible; }
-.pair:has([data-player=Q][aria-pressed=true]) .link { left: auto; right: 0; }
-.link line { animation: flow .85s linear infinite; }
+.pair:has([data-player=Q][aria-pressed=true]) .link { transform: scaleX(-1); }
+.link path { animation: flow .85s linear infinite; }
 @keyframes flow { to { stroke-dashoffset: -8; } }
 .styling {
   margin-inline: var(--ellipse-inset);
@@ -223,12 +225,13 @@
 }
 @keyframes pulse { 50% { opacity: .25; } }
 .menu .head button {
-  padding: 2px 5px;
-  border: 1px solid;
-  border-radius: 4px;
-  font: inherit;
-  letter-spacing: .07em;
-  text-transform: uppercase;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  background: none;
 }
 .controls {
   display: grid;
@@ -286,5 +289,5 @@
   .head { padding-inline: 10px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .led, .link line { animation: none; }
+  .led, .link path { animation: none; }
 }

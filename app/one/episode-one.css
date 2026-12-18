@@ -1715,7 +1715,7 @@ button.episode-map-dot:focus-visible {
     z-index: 1500;
     isolation: isolate;
     background:
-        radial-gradient(ellipse at center, transparent 30%, rgb(0 0 0 / 38%) 70%, rgb(0 0 0 / 86%) 100%),
+        radial-gradient(ellipse at center, transparent 30%, rgb(0 0 0 / 62%) 70%, rgb(0 0 0 / 98%) 100%),
         #080707 url("https://www.dropbox.com/scl/fi/1v2xe2wfj87kc6srmoud9/background2.jpeg?rlkey=7m8wdsq7d9psoh9n0mtlzgrl5&raw=1") center / cover;
 }
 .prologue-page {
@@ -1841,6 +1841,10 @@ button.episode-map-dot:focus-visible {
     line-height: 1.15;
 }
 .episode-entry [data-screen=question] .prologue-copy { line-height: 0.8; }
+.episode-entry [data-screen=question] .prologue-copy strong {
+    color: var(--prologue-accent);
+    -webkit-text-stroke: 1px #000;
+}
 [data-screen=question] .prologue-copy strong {
     font-size: min(3em, 25dvh);
     font-weight: inherit;

@@ -61,7 +61,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
       stage.style.setProperty('--start-edge', (stage.clientWidth - lineWidth) / 2 + 'px');
       stage.style.setProperty('--end-edge', (stage.clientWidth - total * height / size) / 2 + 'px');
       stage.style.setProperty('--rise', String(height / size));
-      stage.style.setProperty('--label-offset', height * 0.49 + 'px');
+      stage.style.setProperty('--label-offset', height * 0.41 + 'px');
       stage.style.setProperty('--inline-half', total / 2 + size * 0.14 + 'px');
       letters.forEach((letter, i) => letter.style.setProperty('--natural', widths[i] + 'px'));
     };

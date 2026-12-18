@@ -60,14 +60,19 @@ export default function VenusMenu() {
       <div className={s.pair}>
         {characters.map(({key, ...props}) => <Medallion key={key} id={key} {...props} />)}
         <div className={s.dock}>
-          <svg className={s.link} aria-hidden="true">
-            <line x1="50%" x2="50%" y1="100%" y2="0" />
+          <svg className={s.link} viewBox="0 0 200 60" preserveAspectRatio="none" aria-hidden="true">
+            <path d="M200 60 V36 Q200 30 194 30 H6 Q0 30 0 24 V0" fill="none" vectorEffect="non-scaling-stroke" />
           </svg>
           <section id="venus-style" aria-label="Character Customizer" className={s.styling}>
             <div className={s.head}>
               <span className={s.led} aria-hidden="true" />
               <p data-style-note="" aria-live="polite" />
-              <GameButton size="small" type="button" data-reset-style="" title="Reset appearance" aria-label="Reset appearance">Reset</GameButton>
+              <button type="button" data-reset-style="" title="Reset appearance" aria-label="Reset appearance">
+                <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none"
+                  stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" pointerEvents="none">
+                  <path d="M3 4v6h6M3 10a9 9 0 1 1 2 8" />
+                </svg>
+              </button>
             </div>
             <div className={s.controls}>
               {Object.entries(options).map(([key, choices]) => (
