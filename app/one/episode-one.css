@@ -1747,7 +1747,10 @@ button.episode-map-dot:focus-visible {
 @media (prefers-reduced-motion: reduce) {
     .prologue-page:not([data-screen=title]) { animation: none; }
 }
-.episode-entry { --intro-year-size: min(35vw, 58dvh); }
+.episode-entry {
+    --intro-year-size: min(35vw, 58dvh);
+    --intro-copy-size: clamp(1.25rem, min(2.65vw, 4dvh), 3rem);
+}
 .prologue-type:where(:not(.venus-label)) {
     display: block;
     color: var(--prologue-accent);
@@ -1780,6 +1783,10 @@ button.episode-map-dot:focus-visible {
 }
 [data-screen=title] button { margin-top: clamp(20px, 4dvh, 56px); }
 .prologue-copy { max-width: 38em; }
+.episode-entry :is([data-screen=history], [data-screen=future], [data-screen=terms]) .prologue-copy {
+    font-size: var(--intro-copy-size);
+    line-height: 1.25;
+}
 .prologue-copy p + p { margin-top: .55em; }
 .prologue-page:is([data-screen=history], [data-screen=future]) {
     justify-content: flex-start;
@@ -1938,8 +1945,15 @@ button.episode-map-dot:focus-visible {
     .prologue-page:is([data-screen=history], [data-screen=future]) { padding-top: 12px; }
     .prologue-page:has(footer button) { padding-bottom: 66px; }
     .prologue-page footer { bottom: 8px; }
-    .episode-entry { --intro-year-size: 46dvh; }
-    .prologue-copy { font-size: .9rem; }
+    .episode-entry { --intro-year-size: 46dvh; --intro-copy-size: 1.125rem; }
+}
+@media (max-height: 700px) and (orientation: landscape) {
+    .episode-entry .prologue-page:is([data-screen=history], [data-screen=future]) {
+        gap: 1.5dvh;
+        padding-bottom: 72px;
+    }
+    .episode-entry :is([data-screen=history], [data-screen=future]) footer { bottom: 8px; }
+    .episode-entry :is([data-screen=history], [data-screen=future]) .prologue-type { line-height: .84; }
 }
 @media (max-height: 480px) and (orientation: landscape) {
     .mission { padding-block: 3dvh; gap: 1.5dvh; font-size: .875rem; }
