@@ -1,6 +1,6 @@
 import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js';
 import { createStreetAudio } from '/episode-one/street-audio.js';
-import { createIgunStreet } from '/episode-one/igun-street.js?v=nepa';
+import { createIgunStreet } from '/episode-one/igun-street.js?v=yield';
 import { createHeelClick } from '/episode-one/heel-click.js';
 import { createCastLighting } from '/episode-one/cast-lighting.js';
 import { createPopulation } from '/episode-one/population.js';
@@ -2003,6 +2003,15 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=street-player';
                     if (!street.canWalk(p, old)) { p.x = old.x; p.z = old.z; }
                     if (guard.navAgent) {
                         guard.detour = waypoint === guard.targetPosition ? null : waypoint;
+                        guard.navAgent.teleport(p);
+                        guard.navRequestedTarget = null;
+                    }
+                }
+                if (!settings.reduced && street.steerCupid(old, p, Math.min(delta, 0.1))) {
+                    const moving = p.x !== old.x || p.z !== old.z;
+                    if (moving) guard.model.rotation.y = Math.atan2(p.x - old.x, p.z - old.z);
+                    guard.walkAction?.setEffectiveTimeScale(moving ? 2.8 : 0);
+                    if (guard.navAgent) {
                         guard.navAgent.teleport(p);
                         guard.navRequestedTarget = null;
                     }

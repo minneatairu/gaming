@@ -1,3 +1,4 @@
+import { createCupidTraffic } from './cupid-traffic.js';
 import { createStreetPlayer } from './street-player.js';
 import { createStreetNavigation } from './street-navigation.js?v=player';
 
@@ -5119,6 +5120,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     return gap;
   }
   const navigation = createStreetNavigation(scale, entranceZ, obstacles, vehicleGap);
+  const cupidTraffic = createCupidTraffic(navigation, scale, sample, parkPath, baseYaw, pedClearance);
   function spawn(location) {
     const [x, z] = location === 'stall' ? [5.25, 8.7] : [3.7, -4.7];
     // Traffic may be parked on the requested spot. Use the closest clear approach.
@@ -5150,6 +5152,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     }
     const steps = Math.max(1, Math.ceil(dt / 0.025));
     for (let i = 0; i < steps; i++) update(dt / steps);
+    if (guards.length) cupidTraffic.predict(traffic);
   }
   function frame(scene, camera, actor, reduced = false, guards = []) {
     const now = performance.now();
@@ -5202,6 +5205,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     ...navigation,
     createPlayer,
     advanceTraffic,
+    steerCupid: cupidTraffic.steer,
     trafficStats,
     spawn,
     scale,
