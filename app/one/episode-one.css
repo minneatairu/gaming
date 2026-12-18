@@ -1703,8 +1703,8 @@ button.episode-map-dot:focus-visible {
 }
 .episode-entry, #intro-replay { --ink: #ead2b6; }
 .episode-entry { z-index: 1500; isolation: isolate; }
-.episode-entry:has(> [data-screen=title]) {
-    background: #000;
+.episode-entry:has(> [data-screen=title], > [data-screen=venus]) {
+    background: url("/leopard-fur.png") center / cover;
 }
 .prologue-page {
     position: relative;
@@ -1745,10 +1745,11 @@ button.episode-map-dot:focus-visible {
 @media (prefers-reduced-motion: reduce) {
     .prologue-page:not([data-screen=title]) { animation: none; }
 }
+.episode-entry { --intro-year-size: min(35vw, 58dvh); }
 .prologue-type:where(:not(.venus-label)) {
     display: block;
     color: var(--prologue-accent);
-    font: 900 min(35vw, 58dvh)/.96 'MuseoModerno', sans-serif;
+    font: 900 var(--intro-year-size)/.96 'MuseoModerno', sans-serif;
     letter-spacing: -.045em;
     padding-right: .035em;
     white-space: nowrap;
@@ -1769,7 +1770,12 @@ button.episode-map-dot:focus-visible {
     color: var(--ink);
     font: 900 min(36vw, 39dvh, calc((100dvh - 132px) / 1.85))/1.04 'MuseoModerno', sans-serif;
 }
-.intro-title span:last-child { font-size: .75em; }
+.intro-title span:first-child { font-size: var(--intro-year-size); line-height: 1; }
+.intro-title span:last-child { font-size: .75em; line-height: .9; }
+@media (min-aspect-ratio: 6/5) {
+    .prologue-page[data-screen=title] { padding-block: 1dvh; }
+    .prologue-page[data-screen=title] button { margin-top: 1dvh; }
+}
 [data-screen=title] button { margin-top: clamp(20px, 4dvh, 56px); }
 .prologue-copy { max-width: 38em; }
 .prologue-copy p + p { margin-top: .55em; }
@@ -1846,6 +1852,8 @@ button.episode-map-dot:focus-visible {
 }
 [data-screen=hold] h1 { font-weight: 600; font-size: 1.35em; }
 [data-screen=hold] .prologue-type { font-size: min(43dvh, 32vw, calc(84vw / var(--digits))); }
+.runway:has(+ [data-screen=title]) { z-index: 1; }
+[data-screen=title] :is(.intro-title, button) { z-index: 2; }
 .runway {
     position: absolute;
     inset: 0;
@@ -1928,7 +1936,7 @@ button.episode-map-dot:focus-visible {
     .prologue-page:is([data-screen=history], [data-screen=future]) { padding-top: 12px; }
     .prologue-page:has(footer button) { padding-bottom: 66px; }
     .prologue-page footer { bottom: 8px; }
-    .prologue-type { font-size: 46dvh; }
+    .episode-entry { --intro-year-size: 46dvh; }
     .prologue-copy { font-size: .9rem; }
 }
 @media (max-height: 480px) and (orientation: landscape) {
