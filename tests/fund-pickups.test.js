@@ -27,7 +27,8 @@ test('prices appear nearby, fade on departure and clear when collected', () => {
   };
   const lots = ['$250', '£400', '€3,500', '£55', '$1,000', '$3,000'].map((price, i) => ({ price, id: 'lot-' + i }));
   const batches = [];
-  const update = create(THREE, { add() {}, remove() {} }, 0, { append: el => labels.push(el) }, {}, lots, lot => collected.push(lot), index => batches.push(index));
+  let nearby = 0;
+  const update = create(THREE, { add() {}, remove() {} }, 0, { append: el => labels.push(el) }, {}, lots, lot => collected.push(lot), index => batches.push(index), () => nearby++);
   const first = labels[0];
   update({ x: -7, z: 0 }, 0, '', false);
   assert.equal(first.textContent, '$250');
@@ -43,6 +44,10 @@ test('prices appear nearby, fade on departure and clear when collected', () => {
   assert.equal(labels[2].textContent, '€3,500');
   assert.ok(labels[2].classList.contains('announced'));
   assert.equal(labels.filter(label => label.classList.contains('near')).length, 1);
+  assert.equal(nearby, 0, 'a distant announcement is not proximity');
+  update({ x: 0, z: -7 }, 0, '', false);
+  update({ x: 0, z: -8 }, 0, '', false);
+  assert.equal(nearby, 1, 'the target persists after speech and fires once on approach');
   update({ x: 0, z: 0 }, 0, 'lot-7', false);
   assert.ok(!labels[2].classList.contains('near'));
   update({ x: 7, z: 0 }, 0, '', true);

@@ -1,7 +1,7 @@
 const positions = [[-14, 0], [-10, -10], [0, -14], [10, -10], [14, 0]];
 const radius = 1.5;
 
-export function createFundPickups(THREE, world, groundLevel, sceneRoot, camera, lots, onCollect, onBatch) {
+export function createFundPickups(THREE, world, groundLevel, sceneRoot, camera, lots, onCollect, onBatch, onNearby) {
   const geometry = new THREE.SphereGeometry(radius, 24, 16);
   const material = new THREE.MeshStandardMaterial({
     color: 0xffd352, emissive: 0xff9500, emissiveIntensity: 0.6, roughness: 0.25,
@@ -18,6 +18,7 @@ export function createFundPickups(THREE, world, groundLevel, sceneRoot, camera, 
     return { sphere, label, lot: lots[offset + index] };
   });
 
+  let target, nearby = false;
   let spheres = batch();
   return function updatePickups(position, footHeight, announcing, reduced) {
     if (!spheres.length && offset < lots.length) {
@@ -25,6 +26,10 @@ export function createFundPickups(THREE, world, groundLevel, sceneRoot, camera, 
       if (positions.some(([x, z]) => Math.hypot(x - position.x, z - position.z) <= radius + 1.75)) return;
       spheres = batch();
       onBatch?.(offset);
+    }
+    if (announcing && announcing !== target) {
+      target = announcing;
+      nearby = false;
     }
     for (const pickup of spheres) {
       const { sphere, label, lot } = pickup;
@@ -34,6 +39,12 @@ export function createFundPickups(THREE, world, groundLevel, sceneRoot, camera, 
       const dy = Math.max(0, footHeight - sphere.position.y);
       const distance = Math.hypot(dx, dz);
       if (Math.hypot(Math.max(0, distance - 1.75), dy) > radius) {
+        if (lot.id === target) {
+          if (!nearby && distance <= 9) {
+            nearby = true;
+            onNearby?.();
+          } else if (distance > 11) nearby = false;
+        }
         const announced = announcing === lot.id;
         const near = distance <= 9 || announced;
         if (!near && !label.classList.contains('near')) continue;

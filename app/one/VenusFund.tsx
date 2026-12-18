@@ -55,6 +55,20 @@ export default function VenusFund() {
     }
     modal.dispatchEvent(new Event("fund-visibility"));
   }, [phase]);
+  const reported = useRef({ lots: 0, saved: 0 });
+  useLayoutEffect(() => {
+    const previous = reported.current;
+    reported.current = { lots, saved };
+    if (lots <= previous.lots) return;
+    const milestones = tiers.filter(t => previous.saved < t.target && t.target <= saved);
+    for (const sale of fund.sales.slice(previous.lots)) {
+      dialog.current?.dispatchEvent(new CustomEvent("bronze-sold", {
+        detail: { amount: usd(sale.amount), milestones: sale === fund.sales[lots - 1]
+          ? milestones.map(t => t.name) : [] },
+      }));
+    }
+  }, [fund.sales, lots, saved]);
+
   const returning = useRef<number | null>(null);
   const panel = useRef<HTMLDetailsElement>(null);
   useEffect(() => {
@@ -103,7 +117,7 @@ export default function VenusFund() {
           </tbody>
         </table>}
     </details>
-    <dialog ref={dialog} id="fund-decision" aria-labelledby="fund-question"
+    <dialog ref={dialog} id="fund-decision" data-phase={phase} aria-labelledby="fund-question"
       onCancel={event => event.preventDefault()} onKeyDown={event => event.stopPropagation()}>
       <div className="prologue-page" data-screen="question">
         {phase === "decision" ? <>

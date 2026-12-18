@@ -788,7 +788,7 @@ body:has(#cupid-id-overlay.visible) :is(#venus-goals, #idia-map-tips) {
 /* Screenshot mode only hides presentation; the episode keeps running. */
 body[data-episode-screenshot="true"] :is(
   #controls-container, #scene-status-notice, #idia-player-status, #roster-list, #cupid-id-overlay,
-  #info-modal, .cupid-name-tag, #episode-hud, [aria-label="Viewing recommendation"]
+  #info-modal, .cupid-name-tag, .game-notices, #episode-hud, [aria-label="Viewing recommendation"]
 ) {
   visibility: hidden !important;
   pointer-events: none !important;
@@ -1704,7 +1704,9 @@ button.episode-map-dot:focus-visible {
 .episode-entry, #intro-replay { --ink: #ead2b6; }
 .episode-entry { z-index: 1500; isolation: isolate; }
 .episode-entry:has(> [data-screen=title], > [data-screen=venus]) {
-    background: url("/leopard-fur.png") center / cover;
+    background:
+        url("https://www.dropbox.com/scl/fi/1v2xe2wfj87kc6srmoud9/background2.jpeg?rlkey=7m8wdsq7d9psoh9n0mtlzgrl5&raw=1") center / cover,
+        url("/leopard-fur.png") center / cover;
 }
 .prologue-page {
     position: relative;
@@ -1853,7 +1855,7 @@ button.episode-map-dot:focus-visible {
 [data-screen=hold] h1 { font-weight: 600; font-size: 1.35em; }
 [data-screen=hold] .prologue-type { font-size: min(43dvh, 32vw, calc(84vw / var(--digits))); }
 .runway:has(+ [data-screen=title]) { z-index: 1; }
-[data-screen=title] :is(.intro-title, button) { z-index: 2; }
+[data-screen=title] :is(.intro-title span:last-child, button) { z-index: 2; }
 .runway {
     position: absolute;
     inset: 0;
@@ -2194,4 +2196,48 @@ button.episode-map-dot:focus-visible {
 #intro-replay .prologue-page { padding-top: max(52px, 5dvh); }
 #intro-replay .prologue-page:is([data-screen=history], [data-screen=future]) {
     padding-top: max(52px, calc(35dvh - min(17.5vw, 29dvh) - 3rem));
+}
+
+.game-notices {
+    position: fixed;
+    z-index: 405;
+    left: calc(14px + env(safe-area-inset-left));
+    bottom: 0;
+    padding-bottom: calc(14px + env(safe-area-inset-bottom));
+    width: min(23rem, calc(100vw - 28px - env(safe-area-inset-left) - env(safe-area-inset-right)));
+    color: #ead2b6;
+    font: 600 clamp(.78rem, 1vw, .95rem)/1.35 'MuseoModerno', sans-serif;
+    text-align: left;
+    white-space: normal;
+    text-shadow: 0 1px 3px #000, 0 0 5px #000;
+    pointer-events: none;
+}
+.game-notices[hidden] { display: none; }
+.game-notices > div { display: flex; align-items: flex-start; gap: .55em; }
+.game-notices > div + div { margin-top: .55em; }
+.game-notices [data-tone=success] { color: #99c8a5; }
+.game-notices [data-tone=warning] { color: #e6948e; }
+.game-notices svg {
+    flex: none;
+    width: 1.25em;
+    height: 1.25em;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    filter: drop-shadow(0 1px 2px #000);
+}
+@media (prefers-reduced-motion: no-preference) {
+    .game-notices:not([data-reduced]) > div { animation: game-update 5s ease-out both; }
+}
+@keyframes game-update {
+    from { opacity: 0; transform: translateY(6px); }
+    5%, 92% { opacity: 1; transform: translateY(0); }
+    to { opacity: 0; transform: translateY(-4px); }
+}
+@media (min-width: 521px) and (max-width: 780px) {
+    .episode-one > .game-notices {
+        width: calc(100vw - 21rem - 40px - env(safe-area-inset-left) - env(safe-area-inset-right));
+    }
 }

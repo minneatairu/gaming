@@ -431,6 +431,7 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
     get hasWalked() { return hasWalked; },
     get entranceCameraActive() { return entranceCamera !== null; },
     get presenting() { return entranceCamera !== null; },
+    get ride() { return motion.player.ride; },
     get jumping() { return motion.airborne || !!motion.player.ride; },
     get footHeight() { return root.position.y + character.visual.position.y - character.baseVisualY; },
     get visibleModel() { return root.visible ? root : null; },

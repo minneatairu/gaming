@@ -51,7 +51,7 @@ export default function AuctionItem() {
       <audio ref={player} onPlaying={() => setPlaying(true)}
         onWaiting={() => setPlaying(false)} onPause={() => setPlaying(false)} />
       {captions && playing && active === item.price_id && (
-        <p className={s.subtitle} aria-live="polite">{auctionLine(item)}</p>
+        <p data-auction-caption="" className={s.subtitle} aria-live="polite">{auctionLine(item)}</p>
       )}
       <aside className="auction-item"
         data-announcing={playing ? active : ''}

@@ -1,3 +1,4 @@
+import { createNotifications } from '/episode-one/notifications.js';
 import { createCharacterContacts } from '/episode-one/character-contacts.js';
 import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js';
 import { createStreetAudio } from '/episode-one/street-audio.js';
@@ -9,7 +10,7 @@ import { readPreferences, volume } from '/episode-one/preferences.js?v=nepa';
 import { setupSettings } from '/episode-one/settings.js?v=nepa';
 import { separateCupids } from '/episode-one/cupid-collisions.js?v=street';
 import { createEscortPlay } from '/episode-one/escort-play.js?v=street';
-import { createFundPickups } from '/episode-one/fund-pickups.js?v=rounds';
+import { createFundPickups } from '/episode-one/fund-pickups.js?v=notices';
 import { moveEscort } from '/episode-one/escort.js?v=run';
 import { characterShadow } from '/episode-one/character-shadow.js';
 import { createMetalEnvironment, addCupidLighting, applySceneToneMapping, DESKTOP_GROUND_LEVEL } from '/episode-one/scene-look.js?v=runway';
@@ -18,7 +19,7 @@ import { createCupidFinishes, finishCupidMesh, chooseCupidColor, chooseOrangeCup
 import { createStylePreview } from '/episode-one/style-preview.js?v=medals';
 import { createVenusStyle } from '/episode-one/venus-style.js?v=medals';
 import { createPlayerMenu } from '/episode-one/player-menu.js?v=upgrades4';
-import { createIdiaPlayer } from '/episode-one/idia-player.js?v=contacts';
+import { createIdiaPlayer } from '/episode-one/idia-player.js?v=notices';
 
         import * as THREE from 'https://unpkg.com/three@0.158.0/build/three.module.js';
         import { GLTFLoader } from 'https://unpkg.com/three@0.158.0/examples/jsm/loaders/GLTFLoader.js';
@@ -259,6 +260,18 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=contacts';
         const GROUND_LEVEL = DESKTOP_GROUND_LEVEL;
         let updateFundPickups;
         const fundDialog = sceneRoot.querySelector('#fund-decision');
+        const notices = createNotifications(sceneRoot, () => settings.reduced);
+        const { notify } = notices;
+        fundDialog.addEventListener('bronze-sold', ({ detail }) => {
+            if (fundDialog.dataset.phase === 'complete') return;
+            notify('collected');
+            notify('sale', detail.amount);
+            if (detail.milestones.length) notify('milestone', detail.milestones.join(' · '));
+        });
+        fundDialog.addEventListener('fund-visibility', () => {
+            if (fundDialog.dataset.phase === 'complete') notices.clear();
+        });
+        window.addEventListener('pagehide', notices.clear);
         const auctionPanel = sceneRoot.querySelector('.auction-item');
         const groundSize = 240;
         const planeGeometry = new THREE.PlaneGeometry(groundSize, groundSize);
@@ -482,6 +495,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=contacts';
 
         let playPowerAudio;
         const advancePower = createPowerCycle(street.setBlackout, state => {
+            notify(state);
             playPowerAudio?.(state, settings.streetSound && globalVolume ? masterGainNode : null);
         });
 
@@ -1361,10 +1375,17 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=contacts';
             status: document.getElementById('idia-player-status'),
         });
 
+        // Equip finishes inside the modal. Announce only the final selection on return.
+        document.getElementById('players-dialog').addEventListener('close', () => {
+            if (pendingUpgrade) notify('activated', pendingUpgrade);
+            pendingUpgrade = null;
+        });
+        let pendingUpgrade = null;
         const recordTravel = createPlayerMenu(idiaPlayer, (variant, name) => {
             contacts.recover(idiaPlayer);
             selectedIdia = variant;
             alternatePlayer = name;
+            pendingUpgrade = name;
             setIdiaLabel(document.getElementById('idia-player-entrance-name'), idiaName());
             if (idiaRosterItem) setIdiaLabel(idiaRosterItem.querySelector('.roster-name'), idiaName());
         }, syncScenePause, venusStyle);
@@ -1932,6 +1953,36 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=contacts';
             setIdiaLabel(sceneStatusNotice, message);
         }
 
+        let announcing, boarded;
+        const approaching = new WeakSet();
+        function updateNotices(position) {
+            const lot = auctionPanel.dataset.announcing;
+            if (lot && announcing !== lot) notify('announcement');
+            announcing = lot;
+            const ride = idiaPlayer.ride;
+            if (ride !== boarded) {
+                boarded = ride;
+                if (ride?.type === 'bus' && ride.v > 0) notify('bus');
+            }
+            if (!cupidEntranceComplete) return;
+            // Only count motion by CUPIDs themselves, excluding the friendly escort.
+
+            for (const g of guards) {
+                if (g === idiaEscortCupid || !g.model?.visible || g.state !== 'walking') {
+                    approaching.delete(g);
+                    continue;
+                }
+                const p = g.model.position, old = g.previousPosition;
+                const distance = Math.hypot(p.x - position.x, p.z - position.z);
+                if (distance > 24) approaching.delete(g);
+                if (distance < 18 && old && !approaching.has(g) &&
+                    Math.hypot(old.x - position.x, old.z - position.z) > distance + .01) {
+                    approaching.add(g);
+                    notify('approaching');
+                }
+            }
+        }
+
         function animate() {
             if (streetAudio && (!sceneEntry.isConnected || sceneEntry.getAttribute("aria-hidden") === "true")) stopStreetAudio();
             requestAnimationFrame(animate);
@@ -2070,12 +2121,13 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=contacts';
             contacts.recover(idiaPlayer);
             updateTrafficReadout();
             if ((cupidEntranceSettling || cupidEntranceComplete) && idiaPlayer.visibleModel && !idiaPlayer.presenting) {
+                updateNotices(idiaPlayer.visibleModel.position);
                 updateFundPickups ??= createFundPickups(THREE, rotatingWorld, GROUND_LEVEL, sceneRoot, camera, JSON.parse(auctionPanel.dataset.pickups), lot => {
                     window.dispatchEvent(new CustomEvent('bbl-fund-pickup', { detail: {
                         id: lot.id, name: lot.name, image: /leopard/i.test(lot.name) ? '/leopard.png' : '/bronze.png',
                         amount: lot.amount,
                     } }));
-                }, offset => window.dispatchEvent(new CustomEvent('auction-batch', { detail: offset })));
+                }, offset => window.dispatchEvent(new CustomEvent('auction-batch', { detail: offset })), () => notify('nearby'));
                 updateFundPickups(idiaPlayer.visibleModel.position, idiaPlayer.footHeight, auctionPanel.dataset.announcing, settings.reduced);
             }
             beginCupidEntrance();
