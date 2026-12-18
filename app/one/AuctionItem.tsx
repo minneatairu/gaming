@@ -1,16 +1,35 @@
 'use client';
 
-import { createContext, useContext, useEffect, useState } from 'react';
+import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { useAuctioneer } from '../auctioneer/useAuctioneer';
 import s from '../auctioneer/catalogue.module.css';
-import type catalogue from '../auctioneer/items.json';
+import catalogue from '../auctioneer/items.json';
+
+import { usd } from './funding';
+import { proceedsUSD } from '../auctioneer/proceeds';
 
 export const AuctionContext = createContext<typeof catalogue>([]);
 
 export default function AuctionItem() {
   const [index, setIndex] = useState(0);
-  const items = useContext(AuctionContext);
+  const initial = useContext(AuctionContext);
+  const [offset, setOffset] = useState(0);
+  const items = useMemo(() => {
+    if (!initial.length) return [];
+    // Preserve the opening draw, then offer each remaining catalogue ID once.
+    return [...new Map([...initial, ...catalogue].map(item => [item.price_id, item])).values()];
+  }, [initial]);
   const { player, setPlaying, playing, active, captions, loading, error, read, stop } = useAuctioneer();
+  useEffect(() => {
+    function nextBatch(event: Event) {
+      stop();
+      const start = (event as CustomEvent<number>).detail;
+      setOffset(start);
+      setIndex(start);
+    }
+    window.addEventListener('auction-batch', nextBatch);
+    return () => window.removeEventListener('auction-batch', nextBatch);
+  }, [stop]);
   useEffect(() => {
     if (!active) return;
     window.addEventListener('venus-pause', stop);
@@ -24,7 +43,8 @@ export default function AuctionItem() {
   const item = items[index];
   function move(step: number) {
     stop();
-    setIndex(i => (i + step + items.length) % items.length);
+    const count = Math.min(initial.length, items.length - offset);
+    setIndex(i => offset + (i - offset + step + count) % count);
   }
 
   return (
@@ -36,8 +56,9 @@ export default function AuctionItem() {
       )}
       <aside className="auction-item"
         data-announcing={playing ? active : ''}
-        data-pickups={JSON.stringify(items.slice(0, 5).map(({ price_id, object_name, price_display }) =>
-          ({ id: price_id, name: object_name, price: price_display })))}
+        data-pickups={JSON.stringify(items.map(item => ({
+          id: item.price_id, name: item.object_name, price: item.price_display, amount: proceedsUSD(item),
+        })))}
         aria-label="Auctioneer’s item">
         <div className="auction-nav">
           <span>Auctioneer’s item</span>
@@ -54,6 +75,7 @@ export default function AuctionItem() {
         <div aria-live="polite" aria-atomic="true">
           <strong>{item.object_name}</strong>
           <div className="auction-price"><span>{item.year}</span><span>{item.price_display}</span></div>
+          {item.currency !== 'USD' && <div>USD proceeds · {usd(proceedsUSD(item))}</div>}
         </div>
         {error && <p role="alert">{error}</p>}
       </aside>

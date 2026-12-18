@@ -44,84 +44,61 @@
   justify-content: safe center;
   padding-block: 1rem;
 }
+.menu:has(.upgrades:not([hidden])) {
+  width: min(100vw, 1250px);
+  padding-inline: 36px;
+}
+.upgrades:not([hidden]) {
+  justify-content: flex-start;
+  text-shadow: none;
+  -webkit-text-stroke: 0;
+}
 .row {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: clamp(14px, 5vw, 54px);
-  width: min(100%, max(300px, 82dvh));
-  margin-inline: auto;
-  padding-inline: 7px;
-  box-sizing: border-box;
-}
-.upgrades .row {
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  width: min(100%, max(370px, 85dvh));
-  gap: clamp(10px, 2vw, 22px);
+  gap: 7px clamp(8px, 2.4vw, 36px);
+  align-items: start;
 }
-.portrait {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  text-align: center;
-  padding: 0;
-  font: inherit;
-}
-.frame, .image {
-  display: block;
-  box-sizing: border-box;
-  width: 100%;
-  border-radius: 50%;
-}
-.frame {
-  position: relative;
-  aspect-ratio: 3 / 4;
-  padding: min(21%, clamp(20px, 4vw, 50px));
-  background: url('/leopard-fur.png') center / 195px;
-  box-shadow: 0 12px 28px #0007, inset 0 0 5px #230f02;
-}
-.image {
-  height: 100%;
-  overflow: hidden;
-  background: #000;
-}
-.image img {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  mask-image: radial-gradient(ellipse closest-side, black 87%, transparent);
-}
+.upgrade { display: grid; justify-items: center; min-width: 0; }
+.upgrade .medal { width: 100%; }
+.upgrade .opening { background: #000; }
+.upgrade .opening img { top: 10%; height: 80%; object-fit: contain; }
 .fabric {
-  display: block;
-  margin: 18% auto;
-  width: 65%;
-  height: 72%;
-  border-radius: 55% 12% 52% 14%;
-  background: repeating-linear-gradient(115deg, #630720, #f33a44 12px, #8e102b 23px);
-}
-.portrait strong { margin-top: 18px; max-width: 100%; }
-.portrait:not([aria-pressed=true]) small { visibility: hidden; }
-.portrait[data-locked] .image { filter: brightness(.56); }
-.state {
   position: absolute;
-  bottom: -7px;
-  left: 50%;
-  transform: translateX(-50%);
+  inset: 12% 18%;
+  border-radius: 55% 12% 52% 14%;
+  background: repeating-linear-gradient(115deg, #300510, #841924 12%, #300510 21%);
+}
+.menu .state {
   display: grid;
   place-items: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  background: #171215;
-  border: 1px solid #deb575;
+  width: 40px;
+  padding: 0;
+  border: none;
 }
-.sr { position: absolute; clip-path: inset(50%); }
-.portrait[data-locked] .check, .portrait:not([data-locked]) .lock { display: none; }
-.count { text-align: right; margin-bottom: auto; padding-bottom: 3dvh; }
-.details { text-align: center; margin: 4dvh 0 auto; display: grid; gap: 12px; }
+.state svg { width: 24px; height: 24px; }
+.sr { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+.medal[data-locked] + .state .check, .medal:not([data-locked]) + .state .lock { display: none; }
+.details {
+  grid-row: 2;
+  text-align: center;
+  margin: 0;
+  padding: 0 6px;
+  min-height: 46px;
+  font: 400 15px/1.45 Arial, Helvetica, sans-serif;
+  color: #008de8;
+}
+.row:has([data-player=mother][aria-pressed=true]) .details { grid-column: 2; }
+.row:has([data-player=odeshi][aria-pressed=true]) .details { grid-column: 3; }
+@media (max-width: 600px) {
+  .menu:has(.upgrades:not([hidden])) { padding-inline: 10px; }
+  .row { column-gap: 4px; }
+  .state svg { width: 19px; height: 19px; }
+  .details { font-size: 12px; padding-inline: 2px; min-height: 4.35em; }
+}
 .menu [role=status] { text-align: center; }
 @media (max-width: 520px) {
   .menu { padding-inline: 6px; }
-  .state { width: 22px; height: 22px; }
 }
 @media (max-height: 500px) {
   .menu { padding-block: 4px; }
@@ -129,11 +106,9 @@
   .menu [role=tab] { padding: 4px 0; }
 }
 
-.menu strong, .menu small { font: inherit; }
 .menu button { text-shadow: inherit; }
 .menu form button { text-shadow: none; -webkit-text-stroke: 0; }
 @container (max-width: 380px) {
-  .upgrades .row { grid-template-columns: repeat(3, 165px); overflow-x: auto; padding-bottom: 12px; }
   .menu [role=tablist] { flex-wrap: wrap; }
 }
 
@@ -290,7 +265,7 @@
   color: #ffe12f;
   text-shadow: 2px 2px var(--blue);
 }
-.menu .character button:focus-visible { outline: 2px solid #ffe12f; outline-offset: 3px; }
+.menu .upgrades button:focus-visible, .menu .character button:focus-visible { outline: 2px solid #ffe12f; outline-offset: 3px; }
 @container (max-width: 280px) {
   .group { grid-template-columns: 1fr; gap: 5px; }
   .head { padding-inline: 10px; }

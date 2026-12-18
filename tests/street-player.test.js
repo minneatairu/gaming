@@ -121,3 +121,29 @@ test('missed landings, cargo roofs and kekes leave the actor clear of the vehicl
     assert.ok(Math.abs(m.player.x) >= 1.53 || Math.abs(m.player.z) >= 2.675);
   }
 });
+
+test('trackpad pinches change street camera distance only during gameplay', () => {
+  const player = require('node:fs').readFileSync('public/episode-one/idia-player.js', 'utf8');
+  const bind = new Function('return ' + player.slice(player.indexOf('function bindCameraZoom')))();
+  const canvas = new EventTarget();
+  const motion = fixture();
+  let playing = true;
+  bind(canvas, () => playing, motion);
+  const send = (type, data) => canvas.dispatchEvent(Object.assign(new Event(type, { cancelable: true }), data));
+  const distance = () => motion.camera(0.025).distance;
+  const start = distance();
+  assert.equal(send('wheel', { ctrlKey: true, deltaY: 10 }), false);
+  assert.ok(distance() > start);
+  send('wheel', { deltaY: -100 });
+  close(distance(), start);
+  send('gesturestart', { scale: 1 });
+  send('gesturechange', { scale: 1.25 });
+  close(distance(), start / 1.25);
+  send('gesturechange', { scale: 1 });
+  send('gestureend');
+  close(distance(), start);
+  playing = false;
+  assert.equal(send('wheel', { ctrlKey: true, deltaY: -10 }), true);
+  assert.equal(send('gesturestart', { scale: 1 }), true);
+  close(distance(), start);
+});

@@ -1,5 +1,5 @@
 const milestones = { walker: 100, mother: 300 };
-const names = { B: 'Biped', Q: 'Quadruped', walker: 'The Giant', mother: 'The Chameleon' };
+const names = { B: 'Biped', Q: 'Quadruped', walker: 'The Giant', mother: 'The Chameleon', odeshi: 'The Invisible' };
 const storageKey = 'bbl.walked.v1';
 
 export function createPlayerMenu(player, onChange, syncPause, style) {
@@ -53,7 +53,12 @@ export function createPlayerMenu(player, onChange, syncPause, style) {
       const state = locked ? 'Locked' : current === key ? 'Equipped' : 'Unlocked';
       button.toggleAttribute('data-locked', locked);
       button.setAttribute('aria-pressed', String(inspected === key));
-      button.querySelector('[data-status]').textContent = state;
+      const equip = button.parentElement.querySelector('[data-equip]');
+      const label = (locked || current === key) ? names[key] + ' · ' + state : 'Equip ' + names[key];
+      equip.disabled = locked || busy || current === key;
+      equip.title = label;
+      equip.setAttribute('aria-label', label);
+      button.parentElement.querySelector('[data-status]').textContent = state;
       if (inspected === key) {
         dialog.querySelector('[data-description-text]').textContent = button.dataset.description;
       }
@@ -77,15 +82,16 @@ export function createPlayerMenu(player, onChange, syncPause, style) {
     document.querySelector('.episode-entry-scene')?.focus({ preventScroll: true });
   });
   dialog.addEventListener('click', async event => {
-    const button = event.target.closest('[data-player]');
-    if (!button || button.disabled || pending) return;
-    const key = button.dataset.player;
-    if (current === key && !button.dataset.description) return;
+    const button = event.target.closest('[data-player], [data-equip]');
+    if (!button || button.disabled) return;
     if (button.dataset.description) {
-      inspected = key;
+      inspected = button.dataset.player;
       render();
-      if (button.hasAttribute('data-locked') || current === key || !player.active || player.entranceCameraActive) return;
+      return;
     }
+    const key = button.dataset.equip || button.dataset.player;
+    if (pending || current === key || !player.active || player.entranceCameraActive) return;
+    if (button.dataset.equip && !(distance >= milestones[key])) return;
     const request = new AbortController();
     pending = request;
     render();

@@ -93,11 +93,7 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
     drag.y = event.clientY;
   });
   canvas.addEventListener('lostpointercapture', event => { if (drag?.id === event.pointerId) drag = null; });
-  canvas.addEventListener('wheel', event => {
-    if (!playing() || event.ctrlKey) return;
-    event.preventDefault();
-    motion.zoom(event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? canvas.clientHeight : 1));
-  }, { passive: false });
+  bindCameraZoom(canvas, playing, motion);
   const followTarget = new THREE.Vector3();
   const cameraShift = new THREE.Vector3();
   const shoeBounds = new THREE.Box3();
@@ -574,4 +570,32 @@ export function leopardMaterial(THREE, leopardMap, repeat = 1) {
     roughness: 0.85,
     fog: false,
   });
+}
+
+
+// Chromium and Firefox send pinch as small Ctrl-wheel deltas.
+// Safari reports a cumulative scale relative to gesturestart.
+export function bindCameraZoom(canvas, playing, motion) {
+  let scale = null;
+  canvas.addEventListener('wheel', event => {
+    if (!playing()) return;
+    event.preventDefault();
+    if (event.ctrlKey && scale !== null) return;
+    const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? canvas.clientHeight : 1;
+    motion.zoom(event.deltaY * unit * (event.ctrlKey ? 10 : 1));
+  }, { passive: false });
+
+  canvas.addEventListener('gesturestart', event => {
+    if (!playing()) return;
+    event.preventDefault();
+    scale = event.scale || 1;
+  }, { passive: false });
+  canvas.addEventListener('gesturechange', event => {
+    if (scale === null || !playing() || !(event.scale > 0)) return;
+    event.preventDefault();
+    // Invert the scale ratio for the camera's exponential distance control.
+    motion.zoom(1000 * Math.log(scale / event.scale));
+    scale = event.scale;
+  }, { passive: false });
+  canvas.addEventListener('gestureend', () => { scale = null; });
 }

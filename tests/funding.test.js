@@ -9,27 +9,82 @@ new Function('exports', ts.transpileModule(source, {
 const { creditFund, emptyFund, goal } = api;
 const sale = (id, amount) => ({ id, name: 'Bronze ' + id, image: '/bronze.png', amount });
 
-test('five placeholder pickups preserve the existing fund milestones and history', () => {
+const { finances, tiers, factoryGoal } = api;
+test('four incremental prices credit the consultation and deposit toward surgery', () => {
+  assert.deepEqual(tiers.map(t => t.cost), [250, 1250, 11000, 4645]);
+  assert.deepEqual(tiers.map(t => t.target), [250, 1500, 12500, 17145]);
+  assert.equal(tiers.reduce((sum, t) => sum + t.cost, 0), goal);
+  assert.equal(goal, 17145);
+  assert.equal(factoryGoal, 25000000);
   let fund = emptyFund;
-  [250, 1250, 10014, 12164, 13634].forEach((target, i) => {
-    fund = creditFund(fund, i + 1);
-    assert.equal(fund.saved, target);
-    assert.equal(creditFund(fund, i + 1), fund);
-  });
-  assert.deepEqual(fund.receipts.map(rows => rows[0].amount), [250, 1000, 8764, 2150, 1470]);
-  assert.equal(fund.lots, 5);
+  for (const tier of tiers) {
+    fund = creditFund(fund, sale(tier.name, tier.cost));
+    assert.equal(finances(fund).saved, tier.target);
+  }
+  assert.equal(finances(fund).balance, 0);
 });
 
-test('partial sales roll through tiers without duplicating a sale or losing cents', () => {
+test('partial receipts allocate cents across tiers without charging a tier twice', () => {
   const first = creditFund(emptyFund, sale('a', 100.25));
-  const second = creditFund(first, sale('b', 1200));
+  const second = creditFund(first, sale('b', 1500));
   assert.deepEqual(second.receipts.map(rows => rows.map(row => row.amount)),
-    [[100.25, 149.75], [1000], [50.25], [], []]);
-  assert.equal(second.receipts[2][0].id, 'b');
-  assert.equal(creditFund(second, sale('b', 1200)), second);
-  assert.equal(second.lots, 2);
-  assert.equal(first.saved, 100.25);
+    [[100.25, 149.75], [1250], [100.25], []]);
+  assert.equal(creditFund(second, sale('b', 1500)), second);
+  assert.equal(creditFund(second, 'INVEST'), second);
   const final = creditFund(second, sale('c', goal));
-  assert.equal(final.saved, goal);
-  assert.equal(final.receipts.flat().reduce((sum, item) => sum + item.amount, 0), goal);
+  assert.equal(finances(final).balance, 1600.25);
+  assert.equal(final.receipts.flat().reduce((sum, row) => sum + row.amount, 0), goal);
+});
+
+for (const extra of [0, 25.81, factoryGoal, factoryGoal + 12.34]) {
+  test('KEEP and INVEST with surplus ' + extra, () => {
+    const funded = creditFund(emptyFund, sale('head', goal + extra));
+    assert.equal(finances(funded).phase, 'decision');
+    assert.equal(creditFund(funded, sale('blocked', 5)), funded);
+    const keep = creditFund(funded, 'KEEP');
+    assert.equal(finances(keep).phase, 'complete');
+    assert.equal(finances(keep).balance, extra);
+    assert.equal(finances(keep).factory, 0);
+    assert.equal(creditFund(keep, 'INVEST'), keep);
+    const invest = creditFund(funded, 'INVEST');
+    const result = finances(invest);
+    assert.equal(result.phase, extra >= factoryGoal ? 'complete' : 'factory');
+    assert.equal(result.factory, extra >= factoryGoal ? factoryGoal : 0);
+    assert.equal(result.balance, Math.round((extra - result.factory) * 100) / 100);
+    assert.equal(creditFund(invest, 'INVEST'), invest);
+    assert.equal(creditFund(invest, sale('head', 10)), invest);
+  });
+}
+
+test('one large sale crosses all tiers, then only the outstanding factory amount is spent', () => {
+  const funded = creditFund(emptyFund, sale('a', 8000000));
+  assert.deepEqual(funded.receipts.map(rows => rows[0].amount), tiers.map(t => t.cost));
+  const investing = creditFund(funded, 'INVEST');
+  assert.equal(finances(investing).balance, 7982855);
+  assert.equal(finances(investing).outstanding, 17017145);
+  for (const extra of [0, 50.25]) {
+    const done = creditFund(investing, sale('b', 17017145 + extra));
+    const result = finances(done);
+    assert.equal(result.lots, 2);
+    assert.equal(result.balance, extra);
+    assert.equal(result.personal + result.factory + result.balance, result.proceeds);
+    assert.equal(creditFund(done, sale('c', 5)), done);
+    assert.equal(creditFund(done, 'KEEP'), done);
+    assert.equal(done.receipts, funded.receipts);
+  }
+});
+
+test('original catalogue supports factory completion without selling any lot twice', () => {
+  const catalogue = require('../app/auctioneer/items.json');
+  const mod = {};
+  new Function('exports', ts.transpileModule(require('node:fs').readFileSync('app/auctioneer/proceeds.ts', 'utf8'), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS },
+  }).outputText)(mod);
+  assert.equal(mod.proceedsUSD({ ...catalogue[0], amount_usd: 77.52 }), 77.52);
+  let fund = emptyFund;
+  for (const item of catalogue) {
+    fund = creditFund(fund, sale(item.price_id, mod.proceedsUSD(item)));
+    if (finances(fund).phase === 'decision') fund = creditFund(fund, 'INVEST');
+  }
+  assert.equal(finances(fund).factory, factoryGoal);
 });

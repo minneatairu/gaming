@@ -1687,7 +1687,7 @@ button.episode-map-dot:focus-visible {
 }
 
 /* Prologue and the pause menu's fullscreen mission replay */
-.episode-entry, #pause-briefing {
+.episode-entry, #fund-decision, #pause-briefing {
     --ink: #f4e6d0;
     --prologue-accent: #10b981;
     --gutter: clamp(20px, 5vw, 96px);
@@ -1795,7 +1795,7 @@ button.episode-map-dot:focus-visible {
     font-variant-numeric: tabular-nums;
     letter-spacing: .08em;
 }
-.episode-entry button, #pause-briefing button {
+.episode-entry button, #fund-decision button, #pause-briefing button {
     min-height: 46px;
     padding: .95em 2.6em;
     border: 1.5px solid var(--prologue-accent);
@@ -1806,7 +1806,7 @@ button.episode-map-dot:focus-visible {
     cursor: pointer;
 }
 .episode-entry footer button { display: grid; place-items: center; width: 46px; padding: 0; border: 0; }
-.episode-entry button:enabled:hover, #pause-briefing button {
+.episode-entry button:enabled:hover, #fund-decision button:hover, #pause-briefing button {
     background: var(--prologue-accent);
     color: #080707;
 }
@@ -2148,3 +2148,13 @@ button.episode-map-dot:focus-visible {
         }
     }
 }
+
+#fund-decision { pointer-events: auto; white-space: normal; text-shadow: none; -webkit-text-stroke: 0; }
+#fund-decision dl { width: min(100%, 30em); font-variant-numeric: tabular-nums; }
+#fund-decision dl div { display: flex; justify-content: space-between; gap: 1em; text-align: left; }
+#fund-decision dl div:last-child { border-top: 1px solid currentColor; margin-top: .5em; padding-top: .5em; }
+#fund-decision a, #fund-decision dl div:last-child { color: var(--prologue-accent); }
+#fund-decision .intro-responses button { padding-inline: .5em; }
+.funding-notes { margin-top: 1.4em; }
+.funding-notes summary { cursor: pointer; }
+.funding-notes a { text-decoration: underline; }

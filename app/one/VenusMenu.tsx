@@ -6,14 +6,17 @@ const characters = [
   { key: 'Q', title: 'Quadruped', image: '/idia-q.png' },
 ];
 const upgrades = [
-  { key: 'walker', title: 'The Giant', image: '/idiab3.png', description: 'Step over CUPIDs.' },
-  { key: 'mother', title: 'The Chameleon', image: '/mothercupid.png', description: 'Blend in with the CUPIDs.' },
+  { key: 'walker', title: 'The Giant', image: '/idiab3.png', description: 'Skip over CUPIDs.' },
+  { key: 'mother', title: 'The Chameleon', image: '/mothercupid.png', description: 'Blend in with CUPIDs.' },
   { key: 'odeshi', title: 'The Invisible', description: 'Hide in plain sight.' },
 ];
 
-function Medallion({ id, title, image }: { id: string; title: string; image: string }) {
+function Medallion({ id, title, image, description }: { id: string; title: string; image?: string; description?: string }) {
   const prefix = 'venus-' + id;
-  return <button type="button" className={s.medal} data-player={id} aria-label={'Select ' + title}>
+  return <button type="button" className={s.medal} data-player={id} data-description={description}
+    aria-label={(description ? 'View ' : 'Select ') + title}
+    aria-controls={description ? 'upgrade-details' : undefined}
+    aria-describedby={description ? prefix + '-status' : undefined}>
     <svg viewBox="0 0 360 440" aria-hidden="true">
       <defs>
         <clipPath id={prefix + '-outer'}><ellipse cx="180" cy="220" rx="164" ry="204" /></clipPath>
@@ -33,36 +36,15 @@ function Medallion({ id, title, image }: { id: string; title: string; image: str
         <text key={side + depth} className={depth ? s.depth : undefined}
           transform={`translate(${depth * .8} ${depth + (side === 'top' ? 10 : 0)})`}>
           <textPath href={'#' + prefix + '-' + side} startOffset="50%" textAnchor="middle">
-            {side === 'top' ? 'VENUS' : title.toUpperCase()}
+            {side === 'top' ? (description ? 'THE' : 'VENUS') : title.replace(/^The /, '').toUpperCase()}
           </textPath>
         </text>
       ))}
       <ellipse className={s.ring} cx="180" cy="220" rx="164" ry="204" fill="none" vectorEffect="non-scaling-stroke" />
     </svg>
     <span className={s.opening} data-portrait={id}>
-      <img src={image} alt="" draggable={false} />
+      {image ? <img src={image} alt="" draggable={false} /> : <span className={s.fabric} />}
     </span>
-  </button>;
-}
-
-function Portrait({ id, title, image, description }: {
-  id: string; title: string; image?: string; description?: string;
-}) {
-  return <button type="button" className={s.portrait} data-player={id} data-description={description}
-    aria-controls={description ? 'upgrade-details' : undefined}>
-    <span className={s.frame}>
-      <span className={s.image} data-portrait={id}>
-        {image ? <img src={image} alt="" draggable={false} /> : <span className={s.fabric} />}
-      </span>
-      {description && <span className={s.state}>
-        <svg width="16" height="16" viewBox="0 0 24 24" stroke="currentColor" fill="none" strokeWidth="2" aria-hidden="true">
-          <g className={s.lock}><rect x="4" y="10" width="16" height="12" rx="3"/><path d="M7 10V7a5 5 0 0 1 10 0v3"/></g>
-          <path className={s.check} d="m3 12 6 6L21 5" />
-        </svg>
-        <span className={s.sr} data-status="" />
-      </span>}
-    </span>
-    <strong>{title}</strong>
   </button>;
 }
 
@@ -109,12 +91,25 @@ export default function VenusMenu() {
       </div>
     </section>
     <section role="tabpanel" id="venus-upgrades" aria-labelledby="upgrades-tab" className={s.upgrades} hidden>
-      <p className={s.count}><span data-unlocks="" /> unlocked</p>
+      <p className={s.sr}><span data-unlocks="" /> unlocked</p>
       <div className={s.row}>
-        {upgrades.map(({key, ...props}) => <Portrait key={key} id={key} {...props} />)}
-      </div>
-      <div id="upgrade-details" className={s.details} aria-live="polite" aria-atomic="true">
-        <p data-description-text="" />
+        {upgrades.map(({key, ...props}) => (
+          <div key={key} className={s.upgrade}>
+            <Medallion id={key} {...props} />
+            <button type="button" className={s.state} data-equip={key} disabled>
+              <svg viewBox="-15 -15 30 30" fill="none" stroke="#16B783" strokeWidth="1.7"
+                strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <g className={s.lock}>
+                  <rect x="-6" y="-1" width="12" height="10" rx="2" />
+                  <path d="M-4 -1V-5A4 4 0 0 1 4 -5V-1" />
+                </g>
+                <path className={s.check} d="M-6 0L-1 5L7 -5" />
+              </svg>
+            </button>
+            <span className={s.sr} id={'venus-' + key + '-status'} data-status="" />
+          </div>
+        ))}
+        <p id="upgrade-details" className={s.details} aria-live="polite" data-description-text="" />
       </div>
     </section>
     <p role="status" />

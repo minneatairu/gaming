@@ -8,7 +8,7 @@ import { readPreferences, volume } from '/episode-one/preferences.js?v=nepa';
 import { setupSettings } from '/episode-one/settings.js?v=nepa';
 import { separateCupids } from '/episode-one/cupid-collisions.js?v=street';
 import { createEscortPlay } from '/episode-one/escort-play.js?v=street';
-import { createFundPickups } from '/episode-one/fund-pickups.js?v=lots';
+import { createFundPickups } from '/episode-one/fund-pickups.js?v=rounds';
 import { moveEscort } from '/episode-one/escort.js?v=run';
 import { characterShadow } from '/episode-one/character-shadow.js';
 import { createMetalEnvironment, addCupidLighting, applySceneToneMapping, DESKTOP_GROUND_LEVEL } from '/episode-one/scene-look.js?v=runway';
@@ -16,8 +16,8 @@ import { createIdiaShadowFollow } from '/episode-one/idia-shadow-follow.js?v=202
 import { createCupidFinishes, finishCupidMesh, chooseCupidColor, chooseOrangeCupidCount } from '/episode-one/cast.js?v=player-gold';
 import { createStylePreview } from '/episode-one/style-preview.js?v=medals';
 import { createVenusStyle } from '/episode-one/venus-style.js?v=medals';
-import { createPlayerMenu } from '/episode-one/player-menu.js?v=medals';
-import { createIdiaPlayer } from '/episode-one/idia-player.js?v=street-player';
+import { createPlayerMenu } from '/episode-one/player-menu.js?v=upgrades4';
+import { createIdiaPlayer } from '/episode-one/idia-player.js?v=pinch';
 
         import * as THREE from 'https://unpkg.com/three@0.158.0/build/three.module.js';
         import { GLTFLoader } from 'https://unpkg.com/three@0.158.0/examples/jsm/loaders/GLTFLoader.js';
@@ -256,7 +256,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=street-player';
         // Environment
         const GROUND_LEVEL = DESKTOP_GROUND_LEVEL;
         let updateFundPickups;
-        const fundPanel = sceneRoot.querySelector('.venus-fund');
+        const fundDialog = sceneRoot.querySelector('#fund-decision');
         const auctionPanel = sceneRoot.querySelector('.auction-item');
         const groundSize = 240;
         const planeGeometry = new THREE.PlaneGeometry(groundSize, groundSize);
@@ -776,7 +776,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=street-player';
         function syncScenePause() {
             const viewingCupidId = activeCupidCardGuardId !== null || idiaIdCamera !== null;
             pausePlayBtn.disabled = viewingCupidId;
-            const shouldPause = manuallyPaused || viewingCupidId || document.getElementById('players-dialog').open;
+            const shouldPause = fundDialog.open || manuallyPaused || viewingCupidId || document.getElementById('players-dialog').open;
             if (isPaused === shouldPause) return;
             isPaused = shouldPause;
             controls.autoRotate = false;
@@ -796,6 +796,8 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=street-player';
                 resumeAudioContext();
             }
         }
+
+        fundDialog.addEventListener('fund-visibility', syncScenePause);
 
         const ROMAN_NUMERALS = ['I', 'II', 'III', 'IV'];
 
@@ -1213,6 +1215,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=street-player';
             focusOnGuard({ model, focusTarget: portraitTarget, portraitTarget, focusDistance: Math.max(controls.minDistance, height * 1.5) / 1.35 }, true);
             sceneRoot.style.removeProperty('--cupid-portrait-image');
             const fund = document.querySelector('.venus-fund').dataset;
+            document.getElementById('venus-fund-name').textContent = fund.label;
             document.getElementById('venus-fund-percent').textContent = fund.percent + '%';
             setIdiaLabel(document.getElementById('cupid-id-name'), idiaName());
             syncScenePause();
@@ -2047,9 +2050,9 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=street-player';
                 updateFundPickups ??= createFundPickups(THREE, rotatingWorld, GROUND_LEVEL, sceneRoot, camera, JSON.parse(auctionPanel.dataset.pickups), lot => {
                     window.dispatchEvent(new CustomEvent('bbl-fund-pickup', { detail: {
                         id: lot.id, name: lot.name, image: /leopard/i.test(lot.name) ? '/leopard.png' : '/bronze.png',
-                        amount: Number(fundPanel.dataset.pickupCredit),
+                        amount: lot.amount,
                     } }));
-                });
+                }, offset => window.dispatchEvent(new CustomEvent('auction-batch', { detail: offset })));
                 updateFundPickups(idiaPlayer.visibleModel.position, idiaPlayer.footHeight, auctionPanel.dataset.announcing, settings.reduced);
             }
             beginCupidEntrance();

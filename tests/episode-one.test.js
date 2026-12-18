@@ -12,11 +12,13 @@ test('CUPID-II shares the regular child model', () => {
   assert.doesNotMatch(scene, /gucci|triggerLVPattern|marketQuotes|getCupidStockTrend|episode-soundtrack/i);
 });
 
-test('the Venus menu and player share the local fur texture', () => {
+test('both profile tabs share the leopard frame and the player retains its fur texture', () => {
+  const menu = fs.readFileSync('app/one/VenusMenu.tsx', 'utf8');
+  assert.equal(menu.match(/<Medallion /g).length, 2);
+  assert.match(menu, /\/venus\/frame\.webp/);
+  assert.ok(fs.statSync('public/venus/frame.webp').size > 0);
   assert.ok(fs.statSync('public/leopard-fur.png').size > 0);
-  for (const file of ['app/one/VenusMenu.module.css', 'public/episode-one/idia-player.js']) {
-    assert.match(fs.readFileSync(file, 'utf8'), /\/leopard-fur\.png/);
-  }
+  assert.match(fs.readFileSync('public/episode-one/idia-player.js', 'utf8'), /\/leopard-fur\.png/);
 });
 
 test('information dialog contains only the four statement paragraphs', () => {

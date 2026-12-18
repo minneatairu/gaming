@@ -1,23 +1,31 @@
 const positions = [[-14, 0], [-10, -10], [0, -14], [10, -10], [14, 0]];
 const radius = 1.5;
 
-export function createFundPickups(THREE, world, groundLevel, sceneRoot, camera, lots, onCollect) {
+export function createFundPickups(THREE, world, groundLevel, sceneRoot, camera, lots, onCollect, onBatch) {
   const geometry = new THREE.SphereGeometry(radius, 24, 16);
   const material = new THREE.MeshStandardMaterial({
     color: 0xffd352, emissive: 0xff9500, emissiveIntensity: 0.6, roughness: 0.25,
   });
   const anchor = new THREE.Vector3();
-  const spheres = positions.slice(0, lots.length).map(([x, z], index) => {
+  let offset = 0;
+  const batch = () => positions.slice(0, lots.length - offset).map(([x, z], index) => {
     const sphere = new THREE.Mesh(geometry, material);
     sphere.position.set(x, groundLevel + 2, z);
     world.add(sphere);
     const label = document.createElement('span');
     label.className = 'bronze-price';
     sceneRoot.append(label);
-    return { sphere, label, lot: lots[index] };
+    return { sphere, label, lot: lots[offset + index] };
   });
 
+  let spheres = batch();
   return function updatePickups(position, footHeight, announcing, reduced) {
+    if (!spheres.length && offset < lots.length) {
+      // Wait until the player clears the last lot before placing its replacement.
+      if (positions.some(([x, z]) => Math.hypot(x - position.x, z - position.z) <= radius + 1.75)) return;
+      spheres = batch();
+      onBatch?.(offset);
+    }
     for (const pickup of spheres) {
       const { sphere, label, lot } = pickup;
       const dx = sphere.position.x - position.x;
@@ -47,7 +55,8 @@ export function createFundPickups(THREE, world, groundLevel, sceneRoot, camera, 
       label.remove();
       world.remove(sphere);
       spheres.splice(spheres.indexOf(pickup), 1);
-      if (!spheres.length) {
+      if (!spheres.length) offset += positions.length;
+      if (offset >= lots.length) {
         geometry.dispose();
         material.dispose();
       }

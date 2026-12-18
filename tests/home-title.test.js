@@ -20,6 +20,9 @@ const auctionImports = {
   './MissionBriefing': load('app/one/MissionBriefing.tsx', { './funding': load('app/one/funding.ts', {}), './missionHints': load('app/one/missionHints.ts', {}) }),
   "../../public/episode-one/preferences": load("public/episode-one/preferences.js", {}),
   './AuctionItem': load('app/one/AuctionItem.tsx', {
+    '../auctioneer/items.json': { default: require('../app/auctioneer/items.json') },
+    './funding': load('app/one/funding.ts', {}),
+    '../auctioneer/proceeds': load('app/auctioneer/proceeds.ts', {}),
     '../auctioneer/useAuctioneer': {}, '../auctioneer/catalogue.module.css': {},
   }),
   '../auctioneer/generateAuctionList': load('app/auctioneer/generateAuctionList.ts', {}),
@@ -112,7 +115,7 @@ test('HOLD keeps gameplay unmounted until reconsidering and funding Venus B', as
   findButton('RECONSIDER')();
   await findButton('FUND')();
   assert.deepEqual(submissions, [{ visitor, choice: 'HOLD' }, { visitor, choice: 'FUND' }]);
-  assert.match(renderToStaticMarkup(render()[1]), /YOUR MISSION.*\$13,634/);
+  assert.match(renderToStaticMarkup(render()[1]), /YOUR MISSION.*\$17,145/);
   assert.match(renderToStaticMarkup(render()[1]), /SELL.*WORTH OF BRONZES.*<strong>1.*Player supports the BBL/);
   assert.doesNotMatch(renderToStaticMarkup(render()[1]), /<button/);
   const [scene, exiting] = render();
@@ -137,7 +140,7 @@ test('mission amount advances in thousands and stops at the configured goal', ()
   const { goal } = load('app/one/funding.ts', {});
   assert.equal(amountAt(0), 0);
   assert.equal(amountAt(60), 1000);
-  assert.equal(amountAt(799), 13000);
+  assert.equal(amountAt(799), 17000);
   assert.equal(amountAt(800), goal);
   assert.equal(amountAt(1600), goal);
   const html = renderToStaticMarkup(React.createElement(Mission, { playerCount: 42, reduced: true }));

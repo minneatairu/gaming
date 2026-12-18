@@ -1,12 +1,9 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useReducer, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
 import VenusMenu from "./VenusMenu";
-import { creditFund, dollars, emptyFund, goal, tiers, type BronzeSale } from "./funding";
-
-const expenses = ["consultation", "deposit", "surgery", "recovery", "aftercare"];
-const fractional = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
+import { creditFund, dollars, emptyFund, factoryGoal, finances, tiers, usd, type BronzeSale } from "./funding";
 
 function Receipt({ index, rows, paid, back }: {
   index: number;
@@ -25,13 +22,14 @@ function Receipt({ index, rows, paid, back }: {
       <h3>{tier.name}</h3>
       <span>{dollars.format(tier.cost)}</span>
     </header>
+    <p>Funded at {dollars.format(tier.target)} in total proceeds.</p>
     {rows.length === 0 ? <p>No Bronzes sold for this tier yet.</p> : <>
-      <p>These Bronzes {paid ? "paid for" : "are funding"} your {expenses[index]}.</p>
+      <p>These Bronzes {paid ? "paid for" : "are funding"} your {tier.name.toLowerCase()}.</p>
       <div className="fund-objects" tabIndex={0}>
         {rows.map(({ id, image, name, amount }) =>
           <figure key={id}>
             <Image src={image} alt="" width={180} height={180} />
-            <figcaption>{name}<strong>{(Number.isInteger(amount) ? dollars : fractional).format(amount)}</strong></figcaption>
+            <figcaption>{name}<strong>{usd(amount)}</strong></figcaption>
           </figure>
         )}
       </div>
@@ -40,13 +38,28 @@ function Receipt({ index, rows, paid, back }: {
 }
 
 export default function VenusFund() {
-  const [{ saved, lots, receipts }, credit] = useReducer(creditFund, emptyFund);
+  const [fund, credit] = useReducer(creditFund, emptyFund);
+  const { receipts } = fund;
+  const { saved, lots, percent, phase, target, progress, outstanding, balance, personal, factory, proceeds } = finances(fund);
+  const label = phase === "factory" ? "Factory Fund" : "BBL Fund";
   const [selected, select] = useState<number | null>(null);
+  const dialog = useRef<HTMLDialogElement>(null);
+  useLayoutEffect(() => {
+    const modal = dialog.current!;
+    if (phase === "decision" || phase === "complete") {
+      if (!modal.open) modal.showModal();
+      modal.querySelector("h1")?.focus();
+    } else if (modal.open) {
+      modal.close();
+      select(null);
+    }
+    modal.dispatchEvent(new Event("fund-visibility"));
+  }, [phase]);
   const returning = useRef<number | null>(null);
   const panel = useRef<HTMLDetailsElement>(null);
   useEffect(() => {
     function collect(event: Event) {
-      credit((event as CustomEvent<number | BronzeSale>).detail);
+      credit((event as CustomEvent<BronzeSale>).detail);
     }
     window.addEventListener("bbl-fund-pickup", collect);
     return () => window.removeEventListener("bbl-fund-pickup", collect);
@@ -59,14 +72,15 @@ export default function VenusFund() {
   }, [selected]);
 
   const next = tiers.find(tier => saved < tier.target);
-  const percent = Math.floor(100 * saved / goal);
+
   return <>
-    <details ref={panel} className="venus-fund" data-percent={percent} data-lots={lots}
-      data-pickup-credit={next ? next.target - saved : 0}>
-      <summary hidden={selected !== null} aria-label={`BBL Fund, ${percent}% funded`}>
-        <span className="fund-title" aria-live="polite">BBL Fund: {percent}%</span>
-        <progress aria-label="Fund progress" value={saved} max={goal} />
+    <details ref={panel} className="venus-fund" data-label={label} data-percent={percent} data-lots={lots}>
+      <summary hidden={selected !== null} aria-label={`${label}, ${percent}% funded`}>
+        <span className="fund-title" aria-live="polite">{label}: {percent}%</span>
+        <progress aria-label="Fund progress" value={progress} max={target} />
       </summary>
+      <p aria-live="polite">{usd(progress)} / {usd(target)}</p>
+      {phase === "factory" && <p>{usd(outstanding)} outstanding</p>}
       {selected !== null ? <Receipt index={selected} rows={receipts[selected]}
         paid={saved >= tiers[selected].target} back={() => {
           returning.current = selected;
@@ -79,7 +93,7 @@ export default function VenusFund() {
               <tr key={tier.name} data-reached={saved >= tier.target} aria-current={next === tier ? "step" : undefined}>
                 <th scope="row">
                   <button type="button" onClick={() => select(index)}>
-                    <span aria-hidden="true">{saved >= tier.target ? "✓" : ["I", "II", "III", "IV", "V"][index]}</span>
+                    <span aria-hidden="true">{saved >= tier.target ? "✓" : ["I", "II", "III", "IV"][index]}</span>
                     {tier.name}
                   </button>
                 </th>
@@ -89,6 +103,30 @@ export default function VenusFund() {
           </tbody>
         </table>}
     </details>
+    <dialog ref={dialog} id="fund-decision" aria-labelledby="fund-question"
+      onCancel={event => event.preventDefault()} onKeyDown={event => event.stopPropagation()}>
+      <div className="prologue-page" data-screen="question">
+        {phase === "decision" ? <>
+          <p>Remaining balance · {usd(balance)}</p>
+          <h1 id="fund-question" tabIndex={-1} className="prologue-copy">Why stop at one BBL? Let&apos;s build a BBL Factory.</h1>
+          <p>Keep your balance and finish, or invest toward {usd(factoryGoal)}.</p>
+          <div className="intro-responses">
+            <button type="button" onClick={() => credit("KEEP")}>KEEP</button>
+            <button type="button" onClick={() => credit("INVEST")}>INVEST</button>
+          </div>
+        </> : phase === "complete" && <>
+          <h1 id="fund-question" tabIndex={-1} className="prologue-copy">{factory ? "BBL Factory funded" : "BBL funded"}</h1>
+          <dl>
+            <div><dt>Benin Bronzes sold</dt><dd>{lots}</dd></div>
+            <div><dt>Total proceeds</dt><dd>{usd(proceeds)}</dd></div>
+            <div><dt>BBL expenditure</dt><dd>{usd(personal)}</dd></div>
+            <div><dt>BBL Factory expenditure</dt><dd>{usd(factory)}</dd></div>
+            <div><dt>Remaining balance</dt><dd>{usd(balance)}</dd></div>
+          </dl>
+          <a href="/">Return to title</a>
+        </>}
+      </div>
+    </dialog>
     <VenusMenu />
   </>;
 }

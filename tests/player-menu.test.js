@@ -4,9 +4,11 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 
 function setup(storage = new Map()) {
-  const buttons = {};
+  const buttons = {}, actions = {};
   for (const player of ['walker', 'mother', 'odeshi', 'B', 'Q']) {
+    actions[player] = { dataset: { equip: player }, setAttribute(k, v) { this[k] = v; } };
     buttons[player] = {
+      parentElement: { querySelector: selector => selector === '[data-equip]' ? actions[player] : {} },
       dataset: { player, description: player.length > 1 ? player : undefined },
       querySelector: () => ({}),
       toggleAttribute(key, enabled) { this[key] = enabled; },
@@ -40,12 +42,13 @@ function setup(storage = new Map()) {
   const preview = [];
   const travel = create(player, () => {}, () => {}, { show: visible => preview.push(visible) });
   const choose = key => dialog.click({ target: { closest: () => buttons[key] } });
-  return { preview, tabs, fields, travel, trigger, dialog, buttons, counter, choose, played, player };
+  const equip = key => dialog.click({ target: { closest: () => actions[key] } });
+  return { equip, actions, preview, tabs, fields, travel, trigger, dialog, buttons, counter, choose, played, player };
 }
 
 test('VENUS retains travel unlocks when switching embodiments and reopening', async () => {
   const storage = new Map();
-  const { travel, trigger, buttons, choose, played, counter } = setup(storage);
+  const { travel, trigger, buttons, choose, played, counter, equip, actions } = setup(storage);
   travel(99.5);
   trigger.open();
   assert.equal(counter.textContent, '0 / 3');
@@ -57,14 +60,20 @@ test('VENUS retains travel unlocks when switching embodiments and reopening', as
   assert.ok(!trigger.classList.has('has-unlock'));
   assert.equal(buttons.mother['data-locked'], true);
   await choose('walker');
+  assert.deepEqual(played, []);
+  await equip('walker');
   await choose('Q');
   assert.equal(buttons.Q['aria-pressed'], 'true');
   travel(200);
   trigger.open();
   assert.equal(counter.textContent, '2 / 3');
   await choose('mother');
+  assert.deepEqual(played, ['walker', 'Q']);
+  await equip('mother');
   await choose('B');
   await choose('odeshi');
+  assert.equal(actions.odeshi.disabled, true);
+  await equip('odeshi');
   assert.deepEqual(played, ['walker', 'Q', 'mother', 'B']);
   const reload = setup(storage);
   reload.trigger.open();

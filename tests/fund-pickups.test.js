@@ -18,15 +18,16 @@ test('prices appear nearby, fade on departure and clear when collected', () => {
   const source = fs.readFileSync('public/episode-one/fund-pickups.js', 'utf8');
   const create = vm.runInNewContext(source.replace('export ', '') + '\ncreateFundPickups', { document });
   const THREE = {
-    SphereGeometry: class {}, MeshStandardMaterial: class {},
+    SphereGeometry: class { dispose() {} }, MeshStandardMaterial: class { dispose() {} },
     Vector3: class { project() { this.x = this.y = this.z = 0; } },
     Mesh: class {
       position = { set(x,y,z) { Object.assign(this, { x,y,z }); } };
       getWorldPosition(target) { Object.assign(target, this.position); }
     },
   };
-  const lots = ['$250', '£400', '€3,500', '£55', '$1,000'].map((price, i) => ({ price, id: 'lot-' + i }));
-  const update = create(THREE, { add() {}, remove() {} }, 0, { append: el => labels.push(el) }, {}, lots, lot => collected.push(lot));
+  const lots = ['$250', '£400', '€3,500', '£55', '$1,000', '$3,000'].map((price, i) => ({ price, id: 'lot-' + i }));
+  const batches = [];
+  const update = create(THREE, { add() {}, remove() {} }, 0, { append: el => labels.push(el) }, {}, lots, lot => collected.push(lot), index => batches.push(index));
   const first = labels[0];
   update({ x: -7, z: 0 }, 0, '', false);
   assert.equal(first.textContent, '$250');
@@ -47,4 +48,14 @@ test('prices appear nearby, fade on departure and clear when collected', () => {
   update({ x: 7, z: 0 }, 0, '', true);
   assert.equal(labels[4].textContent, '$1,000');
   assert.ok(labels[4].classList.contains('reduced'));
+
+  for (const [x,z] of [[-10,-10],[0,-14],[10,-10],[14,0],[14,0]]) update({x,z}, 0, '', false);
+  assert.deepEqual(collected, lots.slice(0, 5));
+  assert.deepEqual(batches, []);
+  update({ x: 0, z: 0 }, 0, '', false);
+  assert.deepEqual(batches, [5]);
+  update({ x: -14, z: 0 }, 0, '', false);
+  update({ x: 0, z: 0 }, 0, '', false);
+  assert.deepEqual(collected, lots);
+  assert.deepEqual(batches, [5]);
 });
