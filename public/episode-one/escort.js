@@ -1,5 +1,5 @@
 // Follow the trail with a damped velocity, keeping motion tangent to nearby bodies.
-export function moveEscort(guard, leader, guards, delta, limit) {
+export function moveEscort(guard, leader, guards, delta) {
   const dt = Math.min(delta, 0.05);
   if (!(dt > 0)) return 0;
   const p = guard.model.position;
@@ -36,9 +36,8 @@ export function moveEscort(guard, leader, guards, delta, limit) {
   }
   avoid(leader.position, 12 + guard.radius);
   const scale = dt * Math.min(1, 10 / Math.max(1, Math.hypot(vx, vz)));
-  const clamp = n => Math.max(-limit, Math.min(limit, n));
-  const x = clamp(p.x + vx * scale);
-  const z = clamp(p.z + vz * scale);
+  const x = p.x + vx * scale;
+  const z = p.z + vz * scale;
   velocity.x = (x - p.x) / dt;
   velocity.z = (z - p.z) / dt;
   const speed = Math.hypot(velocity.x, velocity.z);

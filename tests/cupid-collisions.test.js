@@ -10,7 +10,7 @@ test('head-on CUPIDs pass each other without overlapping', () => {
   for (let i = 0; i < 600; i++) {
     p.x += 0.08;
     q.x -= 0.08;
-    separate([a,b], null, 42, 1/60);
+    separate([a,b], null, 1/60);
     assert.ok(Math.hypot(p.x - q.x, p.z - q.z) >= 9.8);
   }
   assert.ok(p.x > q.x);
@@ -21,7 +21,7 @@ test('a crowd agent yields to the escort and synchronizes its corrected position
   hidden.model.visible = false;
   let synced;
   b.navAgent = { teleport(p) { synced = { ...p }; } };
-  separate([a,b,hidden], a, 42, 1/60);
+  separate([a,b,hidden], a, 1/60);
   assert.deepEqual(a.model.position, { x: 0, z: 0 });
   assert.ok(b.model.position.x >= 9.8);
   assert.deepEqual(synced, b.model.position);
@@ -32,7 +32,7 @@ test('a crowd agent yields to the escort and synchronizes its corrected position
 test('three coincident CUPIDs separate even in formation', () => {
   const group = [cupid(0), cupid(0), cupid(0)];
   group.forEach(g => g.groupPatternTarget = true);
-  separate(group, null, 42, 1/60);
+  separate(group, null, 1/60);
   for (const a of group) for (const b of group) {
     if (a === b) continue;
     const p = a.model.position, q = b.model.position;

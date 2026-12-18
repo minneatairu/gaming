@@ -1,14 +1,12 @@
 // Recast cannot see the independently moving escort or arriving CUPIDs.
-export function separateCupids(guards, escort, limit, delta) {
+export function separateCupids(guards, escort, delta) {
   const active = guards.filter(g => g.model?.visible && !g.handoffMotion);
   const corrected = new Set();
   const mobile = g => g !== escort && g.state === 'walking';
   function shift(g, x, z) {
     const p = g.model.position;
-    // The escort can travel beyond the patrol square.
-    const bound = g === escort ? Infinity : limit;
-    p.x = Math.max(-bound, Math.min(bound, p.x + x));
-    p.z = Math.max(-bound, Math.min(bound, p.z + z));
+    p.x += x;
+    p.z += z;
     corrected.add(g);
   }
 

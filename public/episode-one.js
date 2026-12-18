@@ -1,13 +1,13 @@
-import { createIgunStreet } from '/episode-one/igun-street.js';
+import { createIgunStreet } from '/episode-one/igun-street.js?v=street';
 import { createHeelClick } from '/episode-one/heel-click.js';
 import { createCastLighting } from '/episode-one/cast-lighting.js';
 import { createPopulation } from '/episode-one/population.js';
 import { readPreferences, volume } from '/episode-one/preferences.js';
 import { setupSettings } from '/episode-one/settings.js?v=resume';
-import { separateCupids } from '/episode-one/cupid-collisions.js';
-import { createEscortPlay } from '/episode-one/escort-play.js';
+import { separateCupids } from '/episode-one/cupid-collisions.js?v=street';
+import { createEscortPlay } from '/episode-one/escort-play.js?v=street';
 import { createFundPickups } from '/episode-one/fund-pickups.js?v=lots';
-import { moveEscort } from '/episode-one/escort.js';
+import { moveEscort } from '/episode-one/escort.js?v=street';
 import { characterShadow } from '/episode-one/character-shadow.js';
 import { createMetalEnvironment, addCupidLighting, applySceneToneMapping, DESKTOP_GROUND_LEVEL } from '/episode-one/scene-look.js?v=runway';
 import { createIdiaShadowFollow } from '/episode-one/idia-shadow-follow.js?v=20261018';
@@ -15,7 +15,7 @@ import { createCupidFinishes, finishCupidMesh, chooseCupidColor, chooseOrangeCup
 import { createStylePreview } from '/episode-one/style-preview.js?v=profile4';
 import { createVenusStyle } from '/episode-one/venus-style.js?v=profile4';
 import { createPlayerMenu } from '/episode-one/player-menu.js?v=profile4';
-import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js?v=igun';
+import { createIdiaPlayer } from '/episode-one/idia-player.js?v=street';
 
         import * as THREE from 'https://unpkg.com/three@0.158.0/build/three.module.js';
         import { GLTFLoader } from 'https://unpkg.com/three@0.158.0/examples/jsm/loaders/GLTFLoader.js';
@@ -372,7 +372,7 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
         const WALK_SPEED = 2.4;
         const TURN_SPEED = 1.8;
         const ARRIVAL_DISTANCE = 1.2;
-        const BOUND_LIMIT = 42;
+        const ENTRY_RADIUS = 42;
         const PATROL_PHASE = Math.random() * Math.PI * 2;
         const orangeFormation = {
             kind: 'wander',
@@ -637,23 +637,16 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
             import('@recast-navigation/generators'),
         ]).then(async ([recastCore, recastGenerators]) => {
             await recastCore.init();
-            const floorPositions = [
-                -50, GROUND_LEVEL, -50,
-                -50, GROUND_LEVEL,  50,
-                 50, GROUND_LEVEL,  50,
-                 50, GROUND_LEVEL, -50,
-            ];
-            // Counter-clockwise when viewed from above, so the navmesh faces +Y.
-            const floorIndices = [0, 1, 2, 0, 2, 3];
+            const { positions: floorPositions, indices: floorIndices } = street.floor(GROUND_LEVEL);
             const { success, navMesh } = recastGenerators.generateSoloNavMesh(floorPositions, floorIndices, {
                 borderSize: 0,
-                cs: 0.5,
+                cs: 1,
                 ch: 0.2,
                 walkableSlopeAngle: 45,
                 walkableHeight: 1,
                 walkableClimb: 1,
                 walkableRadius: 1,
-                maxEdgeLen: 12,
+                maxEdgeLen: 48,
                 maxSimplificationError: 1.3,
                 minRegionArea: 0,
                 mergeRegionArea: 0,
@@ -708,7 +701,11 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
         function requestGuardNavigationTarget(guard, target) {
             if (!navigationQuery || !guard?.navAgent || !target) return;
             const point = closestNavigationPoint(target);
-            if (!point) return;
+            if (!point) {
+                guard.detour = null;
+                guard.navRequestedTarget = null;
+                return;
+            }
             const requested = guard.navRequestedTarget;
             if (requested && requested.distanceToSquared(point) < 1.5) return;
             guard.navRequestedTarget = new THREE.Vector3(point.x, point.y, point.z);
@@ -783,7 +780,7 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
                 // Approach each patrol sector from its outer edge, facing inward.
                 this.entryTarget = startPosition.clone();
                 const angle = Math.atan2(startPosition.x, startPosition.z);
-                this.model.position.set(Math.sin(angle) * BOUND_LIMIT, this.groundY, Math.cos(angle) * BOUND_LIMIT);
+                this.model.position.set(Math.sin(angle) * ENTRY_RADIUS, this.groundY, Math.cos(angle) * ENTRY_RADIUS);
                 this.model.rotation.y = angle + Math.PI;
                 this.entryDelay = (this.id - 1) * 0.45;
                 this.state = 'waiting';
@@ -844,44 +841,9 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
                 }
                 this.lastPatrolMode = mode;
 
-                const safeBoundary = BOUND_LIMIT - 7;
-                const currentX = this.model?.position.x || 0;
-                const currentZ = this.model?.position.z || 0;
-                let targetX;
-                let targetZ;
-
-                if (mode === 'nearby') {
-                    // Short local detours break up repeated long, straight crossings.
-                    const angle = Math.random() * Math.PI * 2;
-                    const distance = 10 + Math.random() * 9;
-                    targetX = currentX + Math.cos(angle) * distance;
-                    targetZ = currentZ + Math.sin(angle) * distance;
-                } else {
-                    let angle;
-                    let radius;
-                    if (mode === 'crossing') {
-                        // Occasionally send a guard toward the far side of the floor.
-                        const currentSide = Math.atan2(currentZ, currentX);
-                        angle = currentSide + Math.PI + (Math.random() - 0.5) * 0.9;
-                        radius = 12 + Math.random() * (safeBoundary - 12);
-                    } else {
-                        // Uniformly sample the whole floor, rather than a Cupid-specific wedge.
-                        angle = Math.random() * Math.PI * 2;
-                        const minRadius = 7;
-                        radius = Math.sqrt(
-                            minRadius * minRadius +
-                            Math.random() * (safeBoundary * safeBoundary - minRadius * minRadius)
-                        );
-                    }
-                    targetX = Math.cos(angle) * radius;
-                    targetZ = Math.sin(angle) * radius;
-                }
-
-                this.targetPosition.set(
-                    Math.max(-safeBoundary, Math.min(safeBoundary, targetX)),
-                    0,
-                    Math.max(-safeBoundary, Math.min(safeBoundary, targetZ))
-                );
+                this.detour = null;
+                const target = street.patrol(this.model.position, mode);
+                this.targetPosition.set(target.x, this.groundY, target.z);
                 requestGuardNavigationTarget(this, this.targetPosition);
                 this.targetProgressTimer = 0;
                 this.targetProgressDistance = Infinity;
@@ -961,7 +923,9 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
                 }
 
                 if (followingIdia) {
-                    const speed = moveEscort(this, idiaLeader, allGuards, delta, PLAYER_WALK_LIMIT);
+                    const waypoint = street.waypoint(this.model.position, this.targetPosition);
+                    this.targetPosition.set(waypoint.x, this.groundY, waypoint.z);
+                    const speed = moveEscort(this, idiaLeader, allGuards, delta);
                     const blend = 1 - Math.exp(-12 * Math.min(delta, 0.05));
                     this.escortSpeed = THREE.MathUtils.lerp(this.escortSpeed ?? 0, speed, blend);
                     const weight = THREE.MathUtils.smoothstep(this.escortSpeed, 0.1, WALK_SPEED);
@@ -978,7 +942,11 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
                             maxSpeed: Math.max(0.1, this.currentWalkSpeed),
                             radius: Math.min(NAV_CROWD_MAX_RADIUS, this.radius + 1.5),
                         });
-                        requestGuardNavigationTarget(this, this.targetPosition);
+                        // Recast sees fixed buildings. Hold a short detour around traffic
+                        // until the guard reaches it, then resume the original patrol.
+                        if (this.detour && Math.hypot(this.detour.x - this.model.position.x,
+                            this.detour.z - this.model.position.z) < ARRIVAL_DISTANCE) this.detour = null;
+                        requestGuardNavigationTarget(this, this.detour ?? this.targetPosition);
                     } else {
                         this.navAgent.requestMoveVelocity({ x: 0, y: 0, z: 0 });
                         const stoppedPosition = this.navAgent.position();
@@ -1033,7 +1001,7 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
                     const velocity = new THREE.Vector3(agentVelocity.x, 0, agentVelocity.z);
                     const speed = velocity.length();
                     this.lastNavVelocity.copy(velocity);
-                    distance = this.model.position.distanceTo(this.targetPosition);
+                    distance = Math.hypot(this.model.position.x - this.targetPosition.x, this.model.position.z - this.targetPosition.z);
                     if (distance <= ARRIVAL_DISTANCE && !this.groupPatternTarget) {
                         this.pickNewTarget();
                         direction.subVectors(this.targetPosition, this.model.position);
@@ -1059,7 +1027,8 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
                         if (this.walkAction) this.walkAction.timeScale = 0;
                     }
                 } else if (distance > ARRIVAL_DISTANCE) {
-                    direction.normalize();
+                    const waypoint = street.waypoint(this.model.position, this.targetPosition);
+                    direction.set(waypoint.x - this.model.position.x, 0, waypoint.z - this.model.position.z).normalize();
 
                     const separation = new THREE.Vector3(0, 0, 0);
                     for (const other of allGuards) {
@@ -1077,16 +1046,7 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
                         separation.z += direction.x * steer;
                     }
 
-                    const boundaryForce = new THREE.Vector3(0, 0, 0);
-                    const pushMargin = BOUND_LIMIT - 6;
-                    if (Math.abs(this.model.position.x) > pushMargin) {
-                        boundaryForce.x = -Math.sign(this.model.position.x) * (Math.abs(this.model.position.x) - pushMargin) * 2;
-                    }
-                    if (Math.abs(this.model.position.z) > pushMargin) {
-                        boundaryForce.z = -Math.sign(this.model.position.z) * (Math.abs(this.model.position.z) - pushMargin) * 2;
-                    }
-
-                    const moveDirection = new THREE.Vector3().addVectors(direction, separation).add(boundaryForce);
+                    const moveDirection = new THREE.Vector3().addVectors(direction, separation);
                     moveDirection.y = 0;
                     if (moveDirection.lengthSq() < 0.04) moveDirection.copy(direction);
 
@@ -1105,9 +1065,6 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
                         // Continue along the steering vector while the model turns; do not
                         // throttle her translation by the angle between old and new headings.
                         this.model.position.addScaledVector(moveDirection, this.currentWalkSpeed * delta);
-
-                        this.model.position.x = Math.max(-BOUND_LIMIT, Math.min(BOUND_LIMIT, this.model.position.x));
-                        this.model.position.z = Math.max(-BOUND_LIMIT, Math.min(BOUND_LIMIT, this.model.position.z));
                     }
                 } else if (!this.groupPatternTarget) {
                     this.pickNewTarget();
@@ -1312,7 +1269,9 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
         const venusStyle = createVenusStyle(THREE, loader, stylePreview, cupidFinishes.ear);
         function renderEpisodeFrame() {
             stylePreview.frame();
-            idiaShadowFollow.update(idiaPlayer.visibleModel?.getWorldPosition(idiaShadowCenter) ?? null);
+            const shadowCenter = idiaPlayer.visibleModel?.getWorldPosition(idiaShadowCenter);
+            idiaShadowFollow.update(shadowCenter ?? null);
+            shadowPlane.position.set(shadowCenter?.x ?? 0, GROUND_LEVEL + 0.012, shadowCenter?.z ?? 0);
             const rosterPortrait = sceneRoot.classList.contains('cupid-roster-portrait');
             const focused = rosterPortrait;
             const hiddenModels = focused
@@ -1328,7 +1287,7 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
                         camera.setViewOffset(width, height, width / 2 - cupidIdPortrait.offsetLeft, 0, width, height);
                     }
                 }
-                street.frame(scene, camera, idiaPlayer.visibleModel?.position, settings.reduced || isPaused || isInfoModalOpen());
+                street.frame(scene, camera, idiaPlayer.visibleModel?.position, settings.reduced || isPaused || isInfoModalOpen(), guards);
             } finally {
                 if (rosterPortrait) camera.clearViewOffset();
                 hiddenModels.forEach(model => { model.visible = true; });
@@ -1338,6 +1297,7 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
         const idiaPlayer = createIdiaPlayer({
             style: venusStyle,
             canWalk: street.canWalk,
+            elevation: street.elevation,
             THREE, loader, world: rotatingWorld, camera, controls, groundLevel: GROUND_LEVEL, silverEnvMap, createMetalEnvMap, applyRimGlow, applyCastFill,
             reducedMotion: () => settings.reduced,
             visuals: () => settings.visuals,
@@ -1431,14 +1391,14 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
             const [before, after] = idiaCupidTrail;
             const blend = (distance - before.distance) / (after.distance - before.distance);
             idiaEscortCupid.targetPosition.set(
-                THREE.MathUtils.clamp(THREE.MathUtils.lerp(before.x, after.x, blend), -PLAYER_WALK_LIMIT, PLAYER_WALK_LIMIT),
+                THREE.MathUtils.lerp(before.x, after.x, blend),
                 GROUND_LEVEL,
-                THREE.MathUtils.clamp(THREE.MathUtils.lerp(before.z, after.z, blend), -PLAYER_WALK_LIMIT, PLAYER_WALK_LIMIT),
+                THREE.MathUtils.lerp(before.z, after.z, blend),
             );
             const idle = traveled <= 0.001 && cupidEntranceComplete && !idiaPlayer.presenting &&
                 !idiaPlayer.jumping && idiaMapTips.hidden;
             idiaEscortCupid.play ??= createEscortPlay();
-            idiaEscortCupid.playHeight = idiaEscortCupid.play(idiaEscortCupid, leader, idle, delta, PLAYER_WALK_LIMIT);
+            idiaEscortCupid.playHeight = idiaEscortCupid.play(idiaEscortCupid, leader, idle, delta, street.canWalk);
             return leader;
         }
 
@@ -1556,13 +1516,13 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
         const cupidMapMarkers = new Map();
         let nextMapPositionUpdateAt = 0;
 
-        function placeSceneMapMarker(marker, model, limit = BOUND_LIMIT) {
+        function placeSceneMapMarker(marker, model) {
             if (!marker) return;
             marker.hidden = !model?.visible;
             if (marker.hidden) return;
-            const mapPercent = coordinate => 50 + 45 * THREE.MathUtils.clamp(coordinate / limit, -1, 1);
-            marker.style.left = `${mapPercent(model.position.x).toFixed(1)}%`;
-            marker.style.top = `${mapPercent(model.position.z).toFixed(1)}%`;
+            const { left, top } = street.mapPosition(model.position);
+            marker.style.left = left.toFixed(1) + '%';
+            marker.style.top = top.toFixed(1) + '%';
         }
 
         function updateSceneMapPositions() {
@@ -1573,10 +1533,10 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
                 const cupidTracker = isEscort ? walkingMapTracker : cupidMapTracker;
                 const marker = cupidMapMarkers.get(guard.id);
                 if (marker && marker.parentElement !== cupidTracker) cupidTracker.append(marker);
-                placeSceneMapMarker(marker, guard.model, isEscort ? PLAYER_WALK_LIMIT : BOUND_LIMIT);
+                placeSceneMapMarker(marker, guard.model);
             });
             const playerModel = idiaPlayer.visibleModel;
-            placeSceneMapMarker(idiaPlayerMapMarker, playerModel, PLAYER_WALK_LIMIT);
+            placeSceneMapMarker(idiaPlayerMapMarker, playerModel);
             if (playerModel && idiaPlayerMapMarker) {
                 idiaPlayerMapMarker.style.setProperty('--idia-map-heading', `${Math.PI - playerModel.rotation.y}rad`);
             }
@@ -1766,9 +1726,8 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
                 orangeFormation.progress = 0;
                 const centerX = orangeGuards.reduce((sum, guard) => sum + guard.model.position.x, 0) / orangeGuards.length;
                 const centerZ = orangeGuards.reduce((sum, guard) => sum + guard.model.position.z, 0) / orangeGuards.length;
-                const centerLimit = orangeFormation.kind === 'line' ? BOUND_LIMIT - 28 : BOUND_LIMIT - 14;
-                orangeFormation.centerX = Math.max(-centerLimit, Math.min(centerLimit, centerX));
-                orangeFormation.centerZ = Math.max(-centerLimit, Math.min(centerLimit, centerZ));
+                orangeFormation.centerX = centerX;
+                orangeFormation.centerZ = centerZ;
                 const angle = Math.random() * Math.PI * 2;
                 orangeFormation.directionX = Math.cos(angle);
                 orangeFormation.directionZ = Math.sin(angle);
@@ -1786,17 +1745,17 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
                     const slot = 1 - rank;
                     const forward = orangeFormation.progress + slot * 11;
                     guard.targetPosition.set(
-                        Math.max(-BOUND_LIMIT, Math.min(BOUND_LIMIT, orangeFormation.centerX + orangeFormation.directionX * forward)),
+                        orangeFormation.centerX + orangeFormation.directionX * forward,
                         0,
-                        Math.max(-BOUND_LIMIT, Math.min(BOUND_LIMIT, orangeFormation.centerZ + orangeFormation.directionZ * forward))
+                        orangeFormation.centerZ + orangeFormation.directionZ * forward
                     );
                 } else {
                     const radius = 11;
                     const angle = orangeFormation.phase + rank * (Math.PI * 2 / orangeGuards.length) + orangeFormation.elapsed * 0.4;
                     guard.targetPosition.set(
-                        Math.max(-BOUND_LIMIT, Math.min(BOUND_LIMIT, orangeFormation.centerX + Math.cos(angle) * radius)),
+                        orangeFormation.centerX + Math.cos(angle) * radius,
                         0,
-                        Math.max(-BOUND_LIMIT, Math.min(BOUND_LIMIT, orangeFormation.centerZ + Math.sin(angle) * radius))
+                        orangeFormation.centerZ + Math.sin(angle) * radius
                     );
                 }
             }
@@ -1943,6 +1902,7 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
             for (const guard of guards) {
                 const position = guard.model?.position;
                 const x = position?.x, z = position?.z;
+                if (position) guard.previousPosition = { x, z };
                 const phase = guard.walkAction?.time;
                 guard.update(Math.min(delta, 0.1), guards, guard === idiaEscortCupid ? idiaTrailLeader : null, viewerIdle);
                 if (guard.model?.visible && guard.walkAction && !guard.handoffMotion &&
@@ -1953,7 +1913,25 @@ import { createIdiaPlayer, PLAYER_WALK_LIMIT } from '/episode-one/idia-player.js
                     if (duration > 0 && beat(phase) !== beat(guard.walkAction.time)) playPawStep(guard.model);
                 }
             }
-            separateCupids(guards, idiaEscortCupid, BOUND_LIMIT, delta);
+            separateCupids(guards, idiaEscortCupid, delta);
+            for (const guard of guards) {
+                if (!guard.model?.visible || !guard.hasLanded || guard.handoffMotion) continue;
+                const p = guard.model.position, old = guard.previousPosition;
+                if (!street.canWalk(p, old)) {
+                    const waypoint = street.waypoint(old, guard.targetPosition);
+                    const dx = waypoint.x - old.x, dz = waypoint.z - old.z;
+                    const step = Math.min(1, guard.currentWalkSpeed * Math.min(delta, 0.1) / (Math.hypot(dx, dz) || 1));
+                    p.x = old.x + dx * step;
+                    p.z = old.z + dz * step;
+                    if (!street.canWalk(p, old)) { p.x = old.x; p.z = old.z; }
+                    if (guard.navAgent) {
+                        guard.detour = waypoint === guard.targetPosition ? null : waypoint;
+                        guard.navAgent.teleport(p);
+                        guard.navRequestedTarget = null;
+                    }
+                }
+                p.y = guard.groundY + street.elevation(p) + (guard.playHeight ?? 0);
+            }
             updateCupidRoster();
             if (episodeStartedAt !== null) updatePopulation(guards);
 

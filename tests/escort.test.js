@@ -14,7 +14,7 @@ for (const fps of [30, 60, 120]) {
       targetPosition.z = Math.min(2, Math.max(0, i / fps - 2)) * 6.5;
       leader.position.x = targetPosition.x + 21;
       leader.position.z = targetPosition.z;
-      const speed = move(guard, leader, [], 1 / fps, 72);
+      const speed = move(guard, leader, [], 1 / fps);
       if (i > fps && i < 2 * fps) assert.ok(Math.abs(speed - 6.5) < 0.2);
       if (i > 5.5 * fps) assert.ok(speed < 0.01);
     }
@@ -27,7 +27,7 @@ test('escort slides around another Cupid without crossing its clearance', () => 
   const guard = { model: { position, rotation: { y: 0 } }, radius: 3.4, targetPosition: { x: 15, z: 0 } };
   const other = { model: { visible: true, position: { x: 0, z: 0 } }, radius: 3.4 };
   for (let i = 0; i < 600; i++) {
-    move(guard, { position: { x: 36, z: 0 } }, [other], 1 / 60, 72);
+    move(guard, { position: { x: 36, z: 0 } }, [other], 1 / 60);
     assert.ok(Math.hypot(position.x, position.z) >= 9.8);
   }
   assert.ok(position.x > 14.9);
@@ -46,14 +46,14 @@ for (const interrupt of [false, true]) {
     for (let frame = 0; frame < 22 * 60; frame++) {
       guard.targetPosition = { x: 0, z: -21 };
       const prev = height;
-      height = play(guard, leader, idle, 1 / 60, 72);
+      height = play(guard, leader, idle, 1 / 60);
       if (height > 0 && prev === 0) {
         assert.ok(position.z > 15);
         hops++;
       }
       if (!idle) assert.ok(height <= prev);
       if (interrupt && height > 1) idle = false;
-      move(guard, leader, [], 1 / 60, 72);
+      move(guard, leader, [], 1 / 60);
     }
     assert.equal(hops, interrupt ? 1 : 3);
     assert.equal(height, 0);
@@ -62,7 +62,7 @@ for (const interrupt of [false, true]) {
     } else {
       assert.ok(position.z > 15);
       guard.targetPosition = { x: 0, z: -21 };
-      play(guard, leader, false, 1 / 60, 72);
+      play(guard, leader, false, 1 / 60);
       assert.equal(guard.targetPosition.z, -21);
     }
   });

@@ -7,7 +7,6 @@ const Q_MODEL_URL = 'https://pub-36e8ee32ae6c4abcbbbdc04c56be492c.r2.dev/idiaqga
 export const MODEL_URL = 'https://pub-36e8ee32ae6c4abcbbbdc04c56be492c.r2.dev/idiahumanly.glb';
 
 export const PLAYER_HEIGHT = 11;
-export const PLAYER_WALK_LIMIT = 72;
 const MIN_CAMERA_DISTANCE = 32;
 const ENTRANCE_ORBIT_SECONDS = 4;
 const ENTRANCE_PAN_SECONDS = 0.9;
@@ -26,7 +25,7 @@ const movementKeys = new Map([
   ['KeyD', 'right'], ['ArrowRight', 'right'],
 ]);
 
-export function createIdiaPlayer({ THREE, loader, world, camera, controls, groundLevel, silverEnvMap, createMetalEnvMap, applyRimGlow, applyCastFill, reducedMotion = () => false, allowed, canMove, canWalk, status, onTravel, onHeelStrike, style, visuals = () => true }) {
+export function createIdiaPlayer({ THREE, loader, world, camera, controls, groundLevel, silverEnvMap, createMetalEnvMap, applyRimGlow, applyCastFill, reducedMotion = () => false, allowed, canMove, canWalk, elevation, status, onTravel, onHeelStrike, style, visuals = () => true }) {
   const root = new THREE.Group();
   root.visible = false;
   world.add(root);
@@ -297,16 +296,15 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
     const step = Math.min(delta, 0.05);
     movement.normalize();
     nextPosition.copy(root.position).addScaledVector(movement, step * WALK_SPEED);
-    nextPosition.x = THREE.MathUtils.clamp(nextPosition.x, -PLAYER_WALK_LIMIT, PLAYER_WALK_LIMIT);
-    nextPosition.z = THREE.MathUtils.clamp(nextPosition.z, -PLAYER_WALK_LIMIT, PLAYER_WALK_LIMIT);
-    if (canWalk && !canWalk(nextPosition)) {
+    if (canWalk && !canWalk(nextPosition, root.position)) {
       const x = nextPosition.x;
       nextPosition.x = root.position.x;
-      if (!canWalk(nextPosition)) {
+      if (!canWalk(nextPosition, root.position)) {
         nextPosition.set(x, root.position.y, root.position.z);
-        if (!canWalk(nextPosition)) nextPosition.copy(root.position);
+        if (!canWalk(nextPosition, root.position)) nextPosition.copy(root.position);
       }
     }
+    if (elevation) nextPosition.y = groundLevel + elevation(nextPosition);
     movement.subVectors(nextPosition, root.position);
     const distanceTraveled = movement.length();
     if (distanceTraveled > 0 && jumpTime === null && ['B', 'Q'].includes(character.variant)) {

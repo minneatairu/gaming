@@ -1,3 +1,5 @@
+import { createStreetNavigation } from './street-navigation.js';
+
 // Environment pass adapted from Igun Street Two Salon Posters.
 // The street faces +Z. Three's default camera faces -Z, so reflect Z on entry.
 export function createIgunStreet(renderer, groundLevel, scale = 6.5) {
@@ -686,7 +688,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
 
   // Street-facing concrete verandas, with genuine through-openings in cast screen blocks.
   function breezeBlock(x, y, z, cellW, cellH, depth, pattern, col) {
-    // The gameplay camera stays near the entrance. Simplify the distant perforated screens.
+    // Use simpler screens farther down the street.
     if (z > 24) {
       box(x, y, z, depth, cellH, cellW, shade(col, 0.72), 9);
       return;
@@ -4080,14 +4082,16 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     projection = null; // Route vehicles around the entrance, clear of the cast.
   const near = -0.9,
     far = 128;
+  // Leave a continuous walking path between the two traffic lanes.
+  const laneOffset = 1.9;
   function makeV(type, z, dir, rate, index, extra = false) {
     return {
       type,
       start: z,
       z,
       dir,
-      lane: dir * 1.28,
-      x: dir * 1.28,
+      lane: dir * laneOffset,
+      x: dir * laneOffset,
       a: dir === 1 ? PI : 0,
       index,
       rate,
@@ -4209,12 +4213,13 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     };
   }
 
-  const player = { x: 0, z: 0, vx: 0, vz: 0, active: false };
+  const pedestrians = [];
+  const player = { x: 0, z: 0, vx: 0, vz: 0 };
   function pedActive() {
-    return player.active;
+    return pedestrians.length > 0;
   }
   function pedRadius() {
-    return 0.75;
+    return 0.6;
   }
   function pedClearance(v, x, z, a, px = player.x, pz = player.z) {
     let dx = px - x,
@@ -4226,20 +4231,21 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     return Math.hypot(Math.max(0, u), Math.max(0, w)) + Math.min(0, Math.max(u, w)) - pedRadius();
   }
   function pedOverlap(v, x, z, a, margin = 0.13, t = 0) {
-    return pedActive() && pedClearance(v, x, z, a, player.x + player.vx * t, player.z + player.vz * t) < margin;
+    return pedestrians.some((p) => pedClearance(v, x, z, a, p.x + p.vx * t, p.z + p.vz * t) < margin);
   }
   function pedAhead(v, predict = true) {
     if (!pedActive()) return Infinity;
     let gap = Infinity;
     let horizon = predict ? 1.35 : 0;
-    for (let t = 0; t <= horizon + 0.0001; t += 0.27) {
-      let dx = player.x + player.vx * t - v.x,
-        dz = (player.z + player.vz * t - v.z) * v.dir;
-      let r = pedRadius();
-      if (Math.abs(dx) > v.width / 2 + r + (v.type === 'bus' ? 0.3 : 0.18) || dz < 0) continue;
-      let d = dz - v.length / 2 - r;
-      if (d < Math.max(10, v.v * 1.35 + (v.v * v.v) / 8 + 3)) gap = Math.min(gap, d);
-    }
+    for (const pedestrian of pedestrians)
+      for (let t = 0; t <= horizon + 0.0001; t += 0.27) {
+        let dx = pedestrian.x + pedestrian.vx * t - v.x,
+          dz = (pedestrian.z + pedestrian.vz * t - v.z) * v.dir;
+        let r = pedRadius();
+        if (Math.abs(dx) > v.width / 2 + r + (v.type === 'bus' ? 0.3 : 0.18) || dz < 0) continue;
+        let d = dz - v.length / 2 - r;
+        if (d < Math.max(10, v.v * 1.35 + (v.v * v.v) / 8 + 3)) gap = Math.min(gap, d);
+      }
     return gap;
   }
   function pedStop(v, gap) {
@@ -4297,7 +4303,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     )
       return false;
     v.pedRetry = clock + 0.75;
-    if (Math.hypot(player.vx, player.vz) > 0.45) return false;
+    if (!pedestrians.includes(player) || Math.hypot(player.vx, player.vz) > 0.45) return false;
     let ahead = (player.z - v.z) * v.dir,
       clear = v.length / 2 + pedRadius() + 0.45;
     if (ahead < clear + 1.3 || ahead > 14) return false;
@@ -4934,21 +4940,47 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   renderer.resetState();
   let lastTime;
   const entranceZ = -11;
-  // The playable square reaches the arch and the traffic lanes.
-  function canWalk(position) {
-    const x = position.x / scale,
-      z = entranceZ - position.z / scale,
-      r = 0.42;
-    if (archBaseOverlap(x, z, r, r)) return false;
-    if (entrancePoles.some((p) => Math.hypot(x - p.x, z - p.z) < r + 0.25)) return false;
-    if (Math.abs(Math.abs(x) - 7) < r + 0.25 && Math.abs(z + 5) < r + 0.25) return false;
-    for (const v of traffic) {
-      const gap = pedClearance(v, v.x, v.z, v.a, x, z);
-      if (gap < 0 && gap <= pedClearance(v, v.x, v.z, v.a)) return false;
-    }
-    return true;
+  const obstacles = neighborhoodBoxes.map(([x, , z, right, , end]) => [x, z, right, end]);
+  function block(x, z, w, d) {
+    obstacles.push([x - w / 2, z - d / 2, x + w / 2, z + d / 2]);
   }
-  function frame(scene, camera, actor, reduced = false) {
+  for (const h of houses) block(h.x, h.z, h.w, h.d);
+  for (const side of [-1, 1]) {
+    block((side * (archInner + archOuter)) / 2, 0, archOuter - archInner, 2 * archDepth);
+    for (const z of poleStations) block(side * 7, z, 0.5, 0.5);
+    for (let z = 8; z < 122; z += 24) block(side * 24, z, 0.5, 0.5);
+  }
+  for (const p of entrancePoles) block(p.x, p.z, 0.5, 0.5);
+  for (const s of stalls) {
+    for (const [foot, top] of s.posts) {
+      block(
+        (foot[0] + top[0]) / 2,
+        (foot[2] + top[2]) / 2,
+        Math.abs(foot[0] - top[0]) + 0.13,
+        Math.abs(foot[2] - top[2]) + 0.13,
+      );
+    }
+    if (s.kind === 'collapsed') block(s.x, s.z, 1.84, s.w);
+  }
+  for (const {
+    bounds: [x, , z, right, , end],
+  } of [salonSign, salonWideSign])
+    obstacles.push([x, z, right, end]);
+
+  function vehicleGap(x, z) {
+    let gap = Infinity;
+    for (const v of traffic) {
+      if (Math.abs(v.z - z) > 4 || Math.abs(v.x - x) > 4) continue;
+      gap = Math.min(gap, pedClearance(v, v.x, v.z, v.a, x, z));
+    }
+    return gap;
+  }
+  const navigation = createStreetNavigation(scale, entranceZ, obstacles, vehicleGap);
+  function elevation(position) {
+    const { x, z } = navigation.local(position);
+    return scale * humpHeight(x, z);
+  }
+  function frame(scene, camera, actor, reduced = false, guards = []) {
     const now = performance.now();
     const dt = Math.min(0.1, (now - (lastTime ?? now)) / 1000);
     lastTime = now;
@@ -4960,8 +4992,12 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     cam.z = entranceZ - m[14] / scale;
     cam.yaw = Math.atan2(-m[8], m[10]);
     cam.pitch = Math.asin(C(-m[9], -1, 1));
-    player.active = !!actor;
+    pedestrians.length = 0;
+    for (const guard of guards) {
+      if (guard.model?.visible) pedestrians.push({ ...navigation.local(guard.model.position), vx: 0, vz: 0 });
+    }
     if (actor) {
+      pedestrians.push(player);
       player.x = actor.x / scale;
       player.z = entranceZ - actor.z / scale;
     }
@@ -4998,5 +5034,5 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     for (const t of textures) gl.deleteTexture(t);
     gl.deleteProgram(program);
   }
-  return { frame, dispose, canWalk };
+  return { frame, dispose, elevation, ...navigation };
 }

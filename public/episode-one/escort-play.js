@@ -5,7 +5,7 @@ export function createEscortPlay(random = Math.random) {
   let hop = 0;
   let height = 0;
 
-  return function update(guard, leader, idle, delta, limit) {
+  return function update(guard, leader, idle, delta, canWalk) {
     const dt = Math.min(delta, 0.05);
     height = Math.max(0, height - dt * 12);
     if (!idle) {
@@ -21,7 +21,7 @@ export function createEscortPlay(random = Math.random) {
       const yaw = leader.rotation.y + (random() < 0.5 ? -0.32 : 0.32);
       const x = leader.position.x + 18 * Math.sin(yaw);
       const z = leader.position.z + 18 * Math.cos(yaw);
-      if (Math.max(Math.abs(x), Math.abs(z)) > limit) return height;
+      if (canWalk && !canWalk({ x, z })) return height;
       visit = { x, z, remaining: 10 };
       hop = 0;
     }

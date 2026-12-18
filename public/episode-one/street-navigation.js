@@ -1,0 +1,159 @@
+// Street coordinates are in metres and run toward +Z. The cast walks toward -Z.
+export function createStreetNavigation(scale, entranceZ, obstacles, vehicleGap) {
+  const world = (x, z) => ({ x: x * scale, z: (entranceZ - z) * scale });
+  const local = (p) => ({ x: p.x / scale, z: entranceZ - p.z / scale });
+  // The inside faces of the four compound walls.
+  const west = -26,
+    east = 26,
+    south = -30,
+    north = 151;
+  const rows = new Map();
+  for (const box of obstacles) {
+    for (let z = Math.floor(box[1] - 1); z <= box[3] + 1; z++) {
+      if (!rows.has(z)) rows.set(z, []);
+      rows.get(z).push(box);
+    }
+  }
+  function clear(x, z, r = 0.47) {
+    if (x < west + r || x > east - r || z < south + r || z > north - r) return false;
+    return !rows
+      .get(Math.floor(z))
+      ?.some(([left, start, right, end]) => x > left - r && x < right + r && z > start - r && z < end + r);
+  }
+  function canWalk(next, from) {
+    const { x, z } = local(next);
+    if (!clear(x, z)) return false;
+    const gap = vehicleGap(x, z);
+    if (gap >= 0) return true;
+    if (!from) return false;
+    const old = local(from);
+    return gap > vehicleGap(old.x, old.z);
+  }
+  function mapPosition(position) {
+    const { x, z } = local(position);
+    return { left: 5 + (90 * (x - west)) / (east - west), top: 5 + (90 * (north - z)) / (north - south) };
+  }
+
+  // One-metre cell centres. Only keep cells reachable from the entrance.
+  const stride = east - west + 1;
+  const index = (x, z) => (z - south) * stride + x - west;
+  const xAt = (i) => (i % stride) + west;
+  const zAt = (i) => Math.floor(i / stride) + south;
+  const directions = [stride, -stride, 1, -1];
+  let cells, reachable;
+  function buildGrid() {
+    if (cells) return;
+    reachable = new Uint8Array(stride * (north - south + 1));
+    cells = [index(0, entranceZ)];
+    reachable[cells[0]] = 1;
+    for (const i of cells) {
+      for (const d of directions) {
+        const n = i + d;
+        if (!reachable[n] && clear(xAt(n), zAt(n), 0.7)) {
+          reachable[n] = 1;
+          cells.push(n);
+        }
+      }
+    }
+  }
+  function nearest(position) {
+    buildGrid();
+    const { x, z } = local(position);
+    const i = index(Math.round(x), Math.round(z));
+    if (x >= west && x <= east && reachable[i]) return i;
+    let best = cells[0],
+      distance = Infinity;
+    for (const n of cells) {
+      const gap = (xAt(n) - x) ** 2 + (zAt(n) - z) ** 2;
+      if (gap < distance) {
+        best = n;
+        distance = gap;
+      }
+    }
+    return best;
+  }
+  function point(i) {
+    return world(xAt(i), zAt(i));
+  }
+  function patrol(position, mode) {
+    buildGrid();
+    if (mode === 'nearby') {
+      const angle = Math.random() * Math.PI * 2;
+      const distance = 10 + Math.random() * 9;
+      return point(nearest({ x: position.x + distance * Math.cos(angle), z: position.z + distance * Math.sin(angle) }));
+    }
+    if (mode === 'crossing') {
+      const z = south + 2 + Math.floor(Math.random() * (north - south - 3));
+      return point(nearest(world(Math.random() < 0.5 ? -3 : 3, z)));
+    }
+    return point(cells[Math.floor(Math.random() * cells.length)]);
+  }
+  // Join adjacent cells into strips to keep Recast's input small.
+  function floor(y) {
+    buildGrid();
+    const positions = [],
+      indices = [];
+    for (let z = south + 1; z < north; z++) {
+      for (let x = west + 1; x < east;) {
+        if (!reachable[index(x, z)]) {
+          x++;
+          continue;
+        }
+        const start = x;
+        while (reachable[index(x, z)]) x++;
+        const a = world(start - 0.5, z + 0.5),
+          b = world(x - 0.5, z - 0.5);
+        const k = positions.length / 3;
+        positions.push(a.x, y, a.z, a.x, y, b.z, b.x, y, b.z, b.x, y, a.z);
+        indices.push(k, k + 1, k + 2, k, k + 2, k + 3);
+      }
+    }
+    return { positions, indices };
+  }
+
+  // The escort follows a moving trail independently of Recast. Route around
+  // corners and parked vehicles when a straight approach is blocked.
+  function waypoint(from, target) {
+    const a = local(from),
+      b = local(target);
+    const distance = Math.hypot(b.x - a.x, b.z - a.z);
+    const steps = Math.ceil(distance * 4);
+    let blocked = false;
+    for (let i = 1; i <= steps; i++) {
+      const x = a.x + ((b.x - a.x) * i) / steps,
+        z = a.z + ((b.z - a.z) * i) / steps;
+      if (!clear(x, z) || (i <= 16 && vehicleGap(x, z) < 0.16)) {
+        blocked = true;
+        break;
+      }
+    }
+    if (!blocked) return target;
+    const start = nearest(from),
+      goal = nearest(target);
+    const queue = [start],
+      previous = new Int32Array(reachable.length);
+    previous[start] = start;
+    let best = start,
+      bestDistance = Infinity;
+    for (const i of queue) {
+      const gap = (xAt(i) - b.x) ** 2 + (zAt(i) - b.z) ** 2;
+      if (gap < bestDistance) {
+        best = i;
+        bestDistance = gap;
+      }
+      if (i === goal) break;
+      for (const d of directions) {
+        const n = i + d;
+        if (!reachable[n] || previous[n]) continue;
+        const x = xAt(n),
+          z = zAt(n);
+        if (Math.abs(x - a.x) < 10 && Math.abs(z - a.z) < 10 && vehicleGap(x, z) < 0.16) continue;
+        previous[n] = i;
+        queue.push(n);
+      }
+    }
+    while (previous[best] !== start) best = previous[best];
+    return point(best);
+  }
+  return { canWalk, floor, patrol, waypoint, mapPosition, local };
+}
