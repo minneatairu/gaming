@@ -24,16 +24,18 @@ test('a callback already collected for this frame cannot run after navigation', 
 });
 
 test('navigation stops active sounds and disconnects their lingering audio output', () => {
+  let streetStopped = 0;
   let stopped = 0, disconnected = 0, oldGainDisconnected = 0;
   const oldGain = { disconnect: () => oldGainDisconnected++ };
   const newGain = { gain: {}, connect() {} };
-  const sandbox = { audioCtx: { createGain: () => newGain, destination: {} }, masterGainNode: oldGain, globalVolume: 0.5, performanceNoticeTimeout: null };
+  const sandbox = { stopStreetAudio: () => streetStopped++, audioCtx: { createGain: () => newGain, destination: {} }, masterGainNode: oldGain, globalVolume: 0.5, performanceNoticeTimeout: null };
   vm.createContext(sandbox);
   const start = source.indexOf('        const activeSceneAudioNodes');
   vm.runInContext(source.slice(start, source.indexOf('        function applyEffectsVolume', start)), sandbox);
   const sound = { stop: () => stopped++, disconnect: () => disconnected++ };
   sandbox.trackSceneAudioNode(sound);
   sandbox.stopSceneAudioNodes();
+  assert.equal(streetStopped, 1);
   assert.equal(stopped, 1);
   assert.equal(disconnected, 1);
   assert.equal(oldGainDisconnected, 1);

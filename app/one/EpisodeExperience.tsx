@@ -57,8 +57,22 @@ export default function EpisodeExperience() {
         </aside>
         <div id="game-population" role="group" aria-label="Population">
           <span>ONLINE <b data-online="">—</b></span>
-          <span>NPCs <b data-npcs="">—</b></span>
+          <span>CUPIDs <b data-npcs="">—</b></span>
         </div>
+        <section id="game-traffic" aria-label="Vehicle traffic">
+          <dl>
+            <div><dt>Main street</dt><dd data-traffic="main">—</dd></div>
+            <div><dt>Side roads</dt><dd data-traffic="side">—</dd></div>
+            <div><dt>Parked</dt><dd data-traffic="parked">—</dd></div>
+          </dl>
+          <dl>
+            <div><dt>Turns</dt><dd data-traffic="turns">—</dd></div>
+            <div><dt>Horns</dt><dd data-traffic="horns">—</dd></div>
+            <div><dt>Yielding</dt><dd data-traffic="yielding">—</dd></div>
+            <div><dt>Pedestrian detours</dt><dd data-traffic="detours">—</dd></div>
+          </dl>
+          <strong id="traffic-riding" hidden>Riding bus roof</strong>
+        </section>
         <VenusFund />
         <small className="game-disclaimer">BBL is a commentary on anti-repatriation discourse.</small>
         <AuctionItem />

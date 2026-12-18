@@ -116,7 +116,9 @@ test('briefing skips the default camera until the entrance camera is positioned'
   let frames = 0;
   const ctx = {
     requestAnimationFrame() {},
-    sceneEntry: { getAttribute: () => 'true' },
+    streetAudio: {},
+    stopStreetAudio() { ctx.streetAudio = null; },
+    sceneEntry: { isConnected: true, getAttribute: () => 'true' },
     document: { hidden: false },
     clock: { getDelta() {} },
     entranceState: 'idle',
@@ -124,6 +126,7 @@ test('briefing skips the default camera until the entrance camera is positioned'
   };
   vm.runInNewContext(loop, ctx);
   ctx.animate();
+  assert.equal(ctx.streetAudio, null);
   assert.equal(frames, 0);
   ctx.entranceState = 'waiting-for-idia';
   ctx.animate();

@@ -3,7 +3,7 @@ import { createStreetNavigation } from './street-navigation.js?v=player';
 
 // Environment pass adapted from Igun Street Two Salon Posters.
 // The street faces +Z. Three's default camera faces -Z, so reflect Z on entry.
-export function createIgunStreet(renderer, groundLevel, scale = 6.5, onHorn) {
+export function createIgunStreet(renderer, groundLevel, scale = 6.5) {
   const gl = renderer.getContext();
   const buffers = [],
     textures = [];
@@ -476,12 +476,24 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       reflection: 0.56,
       fog: 1,
       speed: 1,
-      frequency: 0.65,
+      frequency: 0.45,
       tile: 2,
       sag: 1.7,
     },
-    nepa = false,
     paused = false;
+  let nepa = false, activity = true, audio = null;
+  function configureStreet(options) {
+    activity = options.streetActivity;
+    if (nepa !== options.blackout) {
+      nepa = options.blackout;
+      for (const v of traffic) if (v.extra) v.retire = !nepa;
+    }
+  }
+  function updateAudio(engine, options) {
+    audio = engine;
+    audio?.update({traffic, cam, nepa, street: settings.street, lamps, stallLights, clock,
+      volume: options.horns / 100, ambience: options.ambience / 100, activity});
+  }
   const ground = mesh(),
     wire = mesh(),
     awning = mesh(),
@@ -2110,7 +2122,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     occupiedWindows.push({ m: mesh(out), p: [x - side * 0.13, y + hh * 0.58, z], phase, period, duty, backup, tv });
   }
   function windowActive(w, t, blackout) {
-    return (!blackout || w.backup) && (t + w.phase) % w.period < w.period * w.duty;
+    return activity && (!blackout || w.backup) && (t + w.phase) % w.period < w.period * w.duty;
   }
   let habitationTime = 0;
 
@@ -4088,6 +4100,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   const busShadow = contactShadow(2.4, 4.65, 0.7),
     kekeShadow = contactShadow(1.8, 2.88, 0.65);
 
+  let turns = 0, horns = 0, detours = 0;
   let clock = 0,
     nextJam = 14,
     blocker = null,
@@ -4172,7 +4185,18 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     return [v.x + p[0] * c + p[2] * s, p[1] + humpVehicleHeight(v), v.z - p[0] * s + p[2] * c];
   }
   const model = (v) => (v.type === 'keke' ? kekes[v.lightsOff ? 1 : 0] : buses[v.index % 3][v.lightsOff ? 1 : 0]);
+  function trafficStats() {
+    let parked = 0, side = 0, yielding = 0;
+    for (const vehicle of traffic) {
+      if (vehicle.state === 'parked') parked++;
+      else if (vehicle.route) side++;
+      if (vehicle.pedYield) yielding++;
+    }
+    return { main: traffic.length - parked - side, side, parked, turns, horns, yielding, detours,
+      riding: Boolean(player.ride) };
+  }
   function reset() {
+    turns = horns = detours = 0;
     clock = 0;
     blocker = null;
     nextJam = 14;
@@ -4349,7 +4373,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
         v.pass = true;
         v.pedWait = 0;
         v.pedYield = false;
-
+        detours++;
         return true;
       }
     }
@@ -4514,14 +4538,19 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   function honk(v) {
     v.wait = 0;
     v.cooldown = rand(3.2, 7.8);
-    onHorn?.(v, cam);
+    horns++;
+    audio?.horn(v);
   }
   function stepPath(v, r, dt, target) {
     target = humpSpeed(v, target);
     let q = sample(r, r.s),
       look = sample(r, r.s + 2.6);
     v.cornering = Math.abs(angle(look.a - q.a)) > 0.12;
-    if (v.cornering && v.route) target = Math.min(target, v.type === 'bus' ? 2.2 : 3);
+    if (v.cornering && v.route) {
+      target = Math.min(target, v.type === 'bus' ? 2.2 : 3);
+      if (!r.turning) turns++;
+    }
+    r.turning = v.cornering;
 
     let gap = Infinity,
       pedGap = Infinity;
@@ -5163,11 +5192,12 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   }
   return {
     frame,
-    dispose,
+    dispose, configureStreet, updateAudio,
     elevation,
     ...navigation,
     createPlayer,
     advanceTraffic,
+    trafficStats,
     spawn,
     scale,
     entranceZ,

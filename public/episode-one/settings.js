@@ -1,4 +1,4 @@
-import { defaults, savePreferences } from './preferences.js';
+import { defaults, savePreferences } from './preferences.js?v=audio';
 
 export function setupSettings(settings, apply, pause) {
   const dialog = document.getElementById('scene-settings');

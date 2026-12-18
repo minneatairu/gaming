@@ -3,7 +3,7 @@
 import "./globals.css";
 import { Analytics } from "@vercel/analytics/react";
 
-export const metadata = { title: 'BBL: Igún Street' };
+export const metadata = { title: 'Igún Street' };
 
 export default function RootLayout({
   children,

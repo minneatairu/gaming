@@ -1,9 +1,10 @@
-import { createIgunStreet } from '/episode-one/igun-street.js?v=player';
+import { createStreetAudio } from '/episode-one/street-audio.js';
+import { createIgunStreet } from '/episode-one/igun-street.js?v=traffic';
 import { createHeelClick } from '/episode-one/heel-click.js';
 import { createCastLighting } from '/episode-one/cast-lighting.js';
 import { createPopulation } from '/episode-one/population.js';
-import { readPreferences, volume } from '/episode-one/preferences.js';
-import { setupSettings } from '/episode-one/settings.js?v=resume';
+import { readPreferences, volume } from '/episode-one/preferences.js?v=audio';
+import { setupSettings } from '/episode-one/settings.js?v=audio';
 import { separateCupids } from '/episode-one/cupid-collisions.js?v=street';
 import { createEscortPlay } from '/episode-one/escort-play.js?v=street';
 import { createFundPickups } from '/episode-one/fund-pickups.js?v=lots';
@@ -193,6 +194,19 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=street-player';
         let hoveredCharacter = null;
         const episodeStats = document.getElementById('episode-stats');
         const updatePopulation = createPopulation(document.getElementById('game-population'));
+        const trafficFields = document.querySelectorAll('#game-traffic [data-traffic]');
+        const ridingIndicator = document.getElementById('traffic-riding');
+        let nextTrafficReadout = 0;
+        function updateTrafficReadout() {
+            if (sceneTime < nextTrafficReadout) return;
+            nextTrafficReadout = sceneTime + 0.25;
+            const stats = street.trafficStats();
+            for (const field of trafficFields) {
+                const value = String(stats[field.dataset.traffic]);
+                if (field.textContent !== value) field.textContent = value;
+            }
+            ridingIndicator.hidden = !stats.riding;
+        }
         const episodeTimecode = document.getElementById('episode-timecode');
         let episodeStartedAt = null;
         let displayedEpisodeSeconds = 0;
@@ -245,7 +259,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=street-player';
         const auctionPanel = sceneRoot.querySelector('.auction-item');
         const groundSize = 240;
         const planeGeometry = new THREE.PlaneGeometry(groundSize, groundSize);
-        const street = createIgunStreet(renderer, GROUND_LEVEL, 6.5, playStreetHorn);
+        const street = createIgunStreet(renderer, GROUND_LEVEL, 6.5);
 
         // Receive cast shadows on the street's procedural ground.
         const shadowPlane = new THREE.Mesh(
@@ -444,6 +458,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=street-player';
             return node;
         }
         function stopSceneAudioNodes() {
+            stopStreetAudio();
             for (const node of activeSceneAudioNodes) {
                 try { node.stop(); } catch {}
                 node.disconnect();
@@ -487,30 +502,28 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=street-player';
             }
         }
 
-        function playStreetHorn(vehicle, eye) {
-            if (!globalVolume || audioCtx?.state !== 'running' || !masterGainNode) return;
-            const dx = vehicle.x - eye.x, dz = vehicle.z - eye.z;
-            const distance = Math.hypot(dx, dz, eye.y);
-            if (distance > 90) return;
-            const bus = vehicle.type === 'bus';
-            const pan = audioCtx.createStereoPanner();
-            pan.pan.value = (dx * Math.cos(eye.yaw) - dz * Math.sin(eye.yaw)) / Math.max(1, distance);
-            pan.connect(masterGainNode);
-            const envelope = audioCtx.createGain();
-            envelope.connect(pan);
-            const now = audioCtx.currentTime, end = now + (bus ? 0.42 : 0.22);
-            envelope.gain.setValueAtTime(0.0001, now);
-            envelope.gain.exponentialRampToValueAtTime(0.09 / (1 + (distance / 12) ** 2), now + 0.025);
-            envelope.gain.setTargetAtTime(0, end, 0.018);
-            for (const ratio of [1, bus ? 1.26 : 1.49]) {
-                const tone = trackSceneAudioNode(audioCtx.createOscillator());
-                tone.type = 'triangle';
-                tone.frequency.value = vehicle.pitch * ratio;
-                tone.connect(envelope);
-                tone.start(now);
-                tone.stop(end + 0.1);
-            }
+        let streetAudio = null;
+        function stopStreetAudio() {
+            streetAudio?.shutdown();
+            streetAudio = null;
+            street.updateAudio(null, settings);
         }
+        function syncStreetAudio() {
+            if (!sceneEntry.isConnected || sceneEntry.getAttribute('aria-hidden') === 'true' ||
+                document.hidden || performanceNoticeTimeout !== null || !globalVolume ||
+                !settings.streetSound || (!settings.horns && !settings.ambience)) {
+                if (streetAudio) stopStreetAudio();
+                return;
+            }
+            // The game's pause and info dialogs suspend the shared context.
+            if (isPaused || isInfoModalOpen() || audioCtx?.state !== 'running') return;
+            streetAudio ??= createStreetAudio(audioCtx, masterGainNode);
+            street.updateAudio(streetAudio, settings);
+        }
+        window.addEventListener('pagehide', stopStreetAudio);
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden) stopStreetAudio();
+        });
 
         const playHeel = createHeelClick();
         function playHeelClick() {
@@ -1313,6 +1326,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=street-player';
                     }
                 }
                 street.frame(scene, camera, idiaPlayer.visibleModel?.position, settings.reduced || isPaused || isInfoModalOpen(), guards);
+                syncStreetAudio();
             } finally {
                 if (rosterPortrait) camera.clearViewOffset();
                 hiddenModels.forEach(model => { model.visible = true; });
@@ -1901,6 +1915,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=street-player';
         }
 
         function animate() {
+            if (streetAudio && (!sceneEntry.isConnected || sceneEntry.getAttribute("aria-hidden") === "true")) stopStreetAudio();
             requestAnimationFrame(animate);
             // Render the real scene during the briefing without advancing its simulation.
             if (sceneEntry.getAttribute('aria-hidden') === 'true') {
@@ -2007,6 +2022,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=street-player';
 
             const focusFinished = updateCameraFocus(delta);
             idiaPlayer.update(delta);
+            updateTrafficReadout();
             if ((cupidEntranceSettling || cupidEntranceComplete) && idiaPlayer.visibleModel && !idiaPlayer.presenting) {
                 updateFundPickups ??= createFundPickups(THREE, rotatingWorld, GROUND_LEVEL, sceneRoot, camera, JSON.parse(auctionPanel.dataset.pickups), lot => {
                     window.dispatchEvent(new CustomEvent('bbl-fund-pickup', { detail: {
@@ -2168,7 +2184,12 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=street-player';
         const infoBtn = document.getElementById('info-btn');
         const infoModal = document.getElementById('info-modal');
         function applySettings() {
+            street.configureStreet(settings);
             applyEffectsVolume();
+            if (streetAudio) {
+                if (!globalVolume || !settings.streetSound || (!settings.horns && !settings.ambience)) stopStreetAudio();
+                else streetAudio.setLevels(settings.ambience / 100, settings.horns / 100);
+            }
             controls.rotateSpeed = settings.sensitivity / 100;
             const scale = { Low: 0.6, Medium: 0.8, High: 1 }[settings.quality];
             const ratio = window.devicePixelRatio * scale;
