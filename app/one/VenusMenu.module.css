@@ -44,7 +44,6 @@
   justify-content: safe center;
   padding-block: 1rem;
 }
-.character > p { margin: 3dvh 0 0; text-align: center; }
 .row {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -100,7 +99,6 @@
   background: repeating-linear-gradient(115deg, #630720, #f33a44 12px, #8e102b 23px);
 }
 .portrait strong { margin-top: 18px; max-width: 100%; }
-.portrait small { margin-top: 8px; opacity: .8; }
 .portrait:not([aria-pressed=true]) small { visibility: hidden; }
 .portrait[data-locked] .image { filter: brightness(.56); }
 .state {
@@ -139,59 +137,177 @@
   .menu [role=tablist] { flex-wrap: wrap; }
 }
 
+.menu:has(.character:not([hidden])) {
+  width: min(100vw, 1080px);
+  padding-inline: clamp(8px, 3vw, 36px);
+}
 .character:not([hidden]) {
   justify-content: flex-start;
-}
-.character > h3 { text-align: center; margin: 4dvh 0 0; font: inherit; }
-.character > * { flex-shrink: 0; }
-.character .row { width: min(100%, max(280px, 52dvh)); }
-.styling {
-  display: flex;
-  align-items: center;
-  justify-content: safe center;
-  gap: clamp(24px, 6vw, 96px);
-  padding-block: 24px;
-}
-.image:has(canvas) img { display: none; }
-.image canvas {
-  display: block;
-  width: 100%;
-  height: 100%;
-  border-radius: 50%;
-  background: radial-gradient(#52423c, #100d11 73%);
-  touch-action: none;
-  cursor: grab;
-}
-.image canvas:active { cursor: grabbing; }
-.controls { width: min(100%, 320px); }
-.controls fieldset { min-width: 0; border: 0; margin: 0 0 20px; padding: 0; }
-.controls legend { margin-bottom: 10px; }
-.controls button {
-  font: 650 15px/1.3 'MuseoModerno', sans-serif;
-  color: #f4e6d0;
   text-shadow: none;
   -webkit-text-stroke: 0;
-  margin: 3px 10px 3px 0;
-  padding: 3px;
-  border: 2px solid transparent;
+}
+.pair {
+  --gap: clamp(16px, 5vw, 68px);
+  --blue: #19a0f5;
+  display: grid;
+  width: min(100%, 780px + var(--gap));
+  margin-inline: auto;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px var(--gap);
+}
+.menu .medal {
+  position: relative;
+  padding: 0;
+  border: 0;
+  min-width: 0;
   border-radius: 50%;
-  vertical-align: middle;
 }
-.controls [data-style=shoes] { border-radius: 24px; padding: 8px 14px; background: #171215; }
-.controls button[aria-pressed=true] { border-color: #f4e6d0; box-shadow: 0 0 0 1px #181413; }
-.controls button:disabled { opacity: .45; }
-.controls button span { display: block; width: 38px; height: 38px; border-radius: 50%; }
-.controls [data-style=print] span { background: url('/leopard-fur.png') center / 115px; }
-.controls [value=red] span { background-color: #ed2525; background-blend-mode: multiply; }
-.controls [value=cream] span { filter: grayscale(1) brightness(1.5) sepia(.2); }
-.controls [value=black] span { filter: grayscale(1) brightness(.38); }
-.controls [data-style=metal] span { background: linear-gradient(130deg, #676a73, #fff 40%, #90949d 75%, white); }
-.controls [value=gold] span { background: linear-gradient(130deg, #965617, #fff1a2 40%, #be7716 75%, #ffe599); }
-.controls [data-reset-style] { text-decoration: underline; text-underline-offset: 4px; }
-.controls [data-style-note] { margin-top: 10px; font-size: 16px; }
-@container (max-width: 540px) {
-  .menu [role=tablist] { gap: 14px; flex-wrap: wrap; font-size: clamp(14px, 4vw, 21px); }
-  .styling { flex-direction: column; text-align: center; }
-  .controls legend { margin-inline: auto; }
-  .controls fieldset { margin-bottom: 12px; }
+.medal svg { display: block; width: 100%; height: auto; }
+.medal text {
+  font: 750 23px Arial, Helvetica, sans-serif;
+  letter-spacing: 9px;
+  fill: #ffe12f;
 }
+.medal .depth {
+  fill: #008de8;
+  stroke: #008de8;
+  stroke-width: .65px;
+  stroke-linejoin: round;
+}
+.medal[aria-pressed=true] .ring { stroke: #008de8; stroke-width: 1px; }
+/* The live canvas shares the 246 × 318 portrait opening with the original art. */
+.opening {
+  position: absolute;
+  inset: calc(61 / 440 * 100%) calc(57 / 360 * 100%);
+  overflow: hidden;
+  border-radius: 50%;
+  background: #090909;
+}
+.opening img, .opening canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.opening canvas { touch-action: none; cursor: grab; opacity: 0; }
+.opening canvas[data-preview] { opacity: 1; background: #090909; }
+.opening canvas:active { cursor: grabbing; }
+.dock {
+  position: relative;
+  grid-column: 1;
+  container-type: inline-size;
+  transition: transform 180ms ease-out;
+}
+.pair:has([data-player=Q][aria-pressed=true]) .dock {
+  transform: translateX(calc(100% + var(--gap)));
+}
+/* The ellipse ends 16 SVG units above the canvas edge. */
+.link {
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  width: 100%;
+  height: calc(12px + 100cqw * 16 / 360);
+  pointer-events: none;
+  stroke: var(--blue);
+  stroke-width: 1.5px;
+  stroke-dasharray: 3 5;
+  stroke-linecap: round;
+}
+.link line { animation: flow .85s linear infinite; }
+@keyframes flow { to { stroke-dashoffset: -8; } }
+.styling {
+  margin-inline: calc(100% * 16 / 360);
+  border: 1px solid var(--blue);
+  border-radius: 10px;
+  background: linear-gradient(rgb(0 0 0 / 54%), rgb(0 0 0 / 54%)), url('/venus/console.webp') center / cover;
+  color: var(--blue);
+  font: 750 11px/1.2 Menlo, Consolas, "DejaVu Sans Mono", monospace;
+  container-type: inline-size;
+}
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 17px 10px;
+  border-bottom: 1px solid;
+}
+.led {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #16b783;
+  box-shadow: 0 0 5px #16b783;
+  animation: pulse 2.4s ease-in-out infinite;
+}
+@keyframes pulse { 50% { opacity: .25; } }
+.menu .head button {
+  padding: 2px 5px;
+  border: 1px solid;
+  border-radius: 4px;
+  font: inherit;
+  letter-spacing: .07em;
+  text-transform: uppercase;
+}
+.controls { display: grid; gap: 8px; padding: 12px 16px 15px; }
+.controls p:empty { display: none; }
+.group {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+}
+.samples {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 43px));
+  gap: 7px;
+}
+.samples button {
+  position: relative;
+  aspect-ratio: 1;
+  min-width: 0;
+  border-radius: 50%;
+  border: 0;
+  padding: 0;
+  background-size: cover;
+  font: 800 14px/1 Menlo, Consolas, "DejaVu Sans Mono", monospace;
+  color: #8f8779;
+}
+.samples [value=silver] { background: linear-gradient(140deg,#5b5f67,#d1d5db 24%,#f7f8fb 38%,#8f949b 52%,#d0d5da 67%,#444a54); }
+.samples [value=gold] { background: linear-gradient(140deg,#654517,#e0ad42 24%,#fff3af 38%,#a77722 52%,#e9c366 68%,#704a13); }
+.samples [aria-pressed=true]::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 1px solid var(--blue);
+  border-radius: inherit;
+}
+.menu .samples [data-style=shoes][aria-pressed=true] {
+  background: #19a0f50c;
+  color: #ffe12f;
+  text-shadow: 2px 2px var(--blue);
+}
+.menu .character button:focus-visible { outline: 2px solid #ffe12f; outline-offset: 3px; }
+@container (max-width: 280px) {
+  .group { grid-template-columns: 1fr; gap: 5px; }
+  .head { padding-inline: 10px; }
+  .controls { padding-inline: 10px; }
+}
+@container (max-width: 160px) {
+  .controls { padding-inline: 5px; }
+  .samples { gap: 4px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dock { transition: none; }
+  .led, .link line { animation: none; }
+}
+/* Restart the hidden interval on every change, including mid-slide reversals. */
+@media (prefers-reduced-motion: no-preference) {
+  .pair:has([data-player=B][aria-pressed=true]) .link { animation: toBiped 180ms; }
+  .pair:has([data-player=Q][aria-pressed=true]) .link { animation: toQuad 180ms; }
+}
+@keyframes toBiped { from, to { opacity: 0; } }
+@keyframes toQuad { from, to { opacity: 0; } }

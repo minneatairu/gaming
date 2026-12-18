@@ -11,6 +11,40 @@ const upgrades = [
   { key: 'odeshi', title: 'The Invisible', description: 'Hide in plain sight.' },
 ];
 
+function Medallion({ id, title, image }: { id: string; title: string; image: string }) {
+  const prefix = 'venus-' + id;
+  return <button type="button" className={s.medal} data-player={id} aria-label={'Select ' + title}>
+    <svg viewBox="0 0 360 440" aria-hidden="true">
+      <defs>
+        <clipPath id={prefix + '-outer'}><ellipse cx="180" cy="220" rx="164" ry="204" /></clipPath>
+        <linearGradient id={prefix + '-shade'} x1="0" y1="0" x2="0" y2="1">
+          <stop stopColor="#100a05" stopOpacity=".49" />
+          <stop offset=".24" stopColor="#100a05" stopOpacity="0" />
+          <stop offset=".73" stopColor="#100a05" stopOpacity="0" />
+          <stop offset="1" stopColor="#100a05" stopOpacity=".78" />
+        </linearGradient>
+        <path id={prefix + '-top'} d="M61 113 A145 185 0 0 1 299 113" />
+        <path id={prefix + '-bottom'} d="M44 285 A145 185 0 0 0 316 285" />
+      </defs>
+      <image href="/venus/frame.webp" x="-60" width="480" height="440" preserveAspectRatio="xMidYMid slice"
+        clipPath={'url(#' + prefix + '-outer)'} />
+      <ellipse cx="180" cy="220" rx="164" ry="204" fill={'url(#' + prefix + '-shade)'} />
+      {['top', 'bottom'].map(side => [6, 5, 4, 3, 2, 1, 0].map(depth =>
+        <text key={side + depth} className={depth ? s.depth : undefined}
+          transform={`translate(${depth * .8} ${depth + (side === 'top' ? 10 : 0)})`}>
+          <textPath href={'#' + prefix + '-' + side} startOffset="50%" textAnchor="middle">
+            {side === 'top' ? 'VENUS' : title.toUpperCase()}
+          </textPath>
+        </text>
+      ))}
+      <ellipse className={s.ring} cx="180" cy="220" rx="164" ry="204" fill="none" vectorEffect="non-scaling-stroke" />
+    </svg>
+    <span className={s.opening} data-portrait={id}>
+      <img src={image} alt="" draggable={false} />
+    </span>
+  </button>;
+}
+
 function Portrait({ id, title, image, description }: {
   id: string; title: string; image?: string; description?: string;
 }) {
@@ -29,7 +63,6 @@ function Portrait({ id, title, image, description }: {
       </span>}
     </span>
     <strong>{title}</strong>
-    {!description && <small>Selected</small>}
   </button>;
 }
 
@@ -43,28 +76,37 @@ export default function VenusMenu() {
       <button role="tab" id="upgrades-tab" aria-controls="venus-upgrades" aria-selected="false" tabIndex={-1}>Upgrades</button>
     </div>
     <section role="tabpanel" id="venus-character" aria-labelledby="character-tab" className={s.character}>
-      <div className={s.row}>
-        {characters.map(({key, ...props}) => <Portrait key={key} id={key} {...props} />)}
-      </div>
-      <p>Choose your embodiment</p>
-      <h3 id="style-heading">Customize Venus</h3>
-      <section id="venus-style" aria-labelledby="style-heading" className={s.styling}>
-        <div className={s.controls}>
-          {Object.entries(options).map(([key, choices]) => (
-            <fieldset key={key}>
-              <legend>{key[0].toUpperCase() + key.slice(1)}</legend>
-              {choices.map(choice => (
-                <button key={choice.id} type="button" data-style={key} value={choice.id}
-                  aria-label={choice.label} title={choice.label} aria-pressed="false">
-                  {key === 'shoes' ? choice.label : <span aria-hidden="true" />}
-                </button>
+      <div className={s.pair}>
+        {characters.map(({key, ...props}) => <Medallion key={key} id={key} {...props} />)}
+        <div className={s.dock}>
+          <svg className={s.link} aria-hidden="true">
+            <line x1="50%" x2="50%" y1="100%" y2="0" />
+          </svg>
+          <section id="venus-style" aria-label="Character Customizer" className={s.styling}>
+            <div className={s.head}>
+              <span className={s.led} aria-hidden="true" />
+              <button type="button" data-reset-style="" title="Reset appearance" aria-label="Reset appearance">Reset</button>
+            </div>
+            <div className={s.controls}>
+              {Object.entries(options).map(([key, choices]) => (
+                <div key={key} className={s.group} role="group" aria-labelledby={'venus-' + key}>
+                  <span id={'venus-' + key}>{key === 'print' ? 'Skin' : key}</span>
+                  <div className={s.samples}>
+                    {choices.map((choice, index) => (
+                      <button key={choice.id} type="button" data-style={key} value={choice.id}
+                        aria-label={choice.label} title={choice.label} aria-pressed="false"
+                        style={key === 'print' ? { backgroundImage: `url(/venus/${choice.id}.webp)` } : undefined}>
+                        {key === 'shoes' ? index + 1 : null}
+                      </button>
+                    ))}
+                  </div>
+                </div>
               ))}
-            </fieldset>
-          ))}
-          <button type="button" data-reset-style="">Reset to Default</button>
-          <p data-style-note="" aria-live="polite" />
+              <p data-style-note="" aria-live="polite" />
+            </div>
+          </section>
         </div>
-      </section>
+      </div>
     </section>
     <section role="tabpanel" id="venus-upgrades" aria-labelledby="upgrades-tab" className={s.upgrades} hidden>
       <p className={s.count}><span data-unlocks="" /> unlocked</p>

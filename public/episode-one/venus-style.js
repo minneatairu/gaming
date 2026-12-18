@@ -1,4 +1,4 @@
-import { options } from './style-options.js?v=shoes';
+import { options } from './style-options.js?v=medals';
 
 const storageKey = 'bbl.venus.style.v1';
 const defaults = Object.fromEntries(Object.entries(options).map(([key, list]) => [key, list[0].id]));
@@ -114,6 +114,7 @@ export function createVenusStyle(THREE, loader, preview, cupidGold) {
       button.title = button.disabled ? choice.label + ' · Unavailable' : choice.label;
     }
     note.textContent = supported ? '' : 'Select Biped or Quadruped to style Venus.';
+    preview.showLook?.(Object.keys(defaults).some(key => style[key] !== defaults[key]));
     preview.invalidate();
     if (!supported) return;
     const { prints, metals } = character;

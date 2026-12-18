@@ -14,9 +14,9 @@ import { characterShadow } from '/episode-one/character-shadow.js';
 import { createMetalEnvironment, addCupidLighting, applySceneToneMapping, DESKTOP_GROUND_LEVEL } from '/episode-one/scene-look.js?v=runway';
 import { createIdiaShadowFollow } from '/episode-one/idia-shadow-follow.js?v=20261018';
 import { createCupidFinishes, finishCupidMesh, chooseCupidColor, chooseOrangeCupidCount } from '/episode-one/cast.js?v=player-gold';
-import { createStylePreview } from '/episode-one/style-preview.js?v=profile4';
-import { createVenusStyle } from '/episode-one/venus-style.js?v=profile4';
-import { createPlayerMenu } from '/episode-one/player-menu.js?v=profile4';
+import { createStylePreview } from '/episode-one/style-preview.js?v=medals';
+import { createVenusStyle } from '/episode-one/venus-style.js?v=medals';
+import { createPlayerMenu } from '/episode-one/player-menu.js?v=medals';
 import { createIdiaPlayer } from '/episode-one/idia-player.js?v=street-player';
 
         import * as THREE from 'https://unpkg.com/three@0.158.0/build/three.module.js';

@@ -73,3 +73,34 @@ test('incompatible shoe rigs are rejected before attaching any meshes', () => {
   const source = { isMesh: true, isSkinnedMesh: true, skeleton: {bones: []} };
   assert.throws(() => fitShoes({}, [shoe], { getObjectByName: () => source }), /Incompatible/);
 });
+
+test('Venus textures follow the shared selection and Reset restores each original map', () => {
+  const { createVenusStyle, button, reset } = setup();
+  const controller = createVenusStyle({
+    Vector3: class { fromArray() {} },
+    TextureLoader: class {
+      load(url) { return { url, repeat: { copy() {} } }; }
+    },
+  }, {}, { invalidate() {}, setModel() {} }, {});
+  const material = () => ({ map: { flipY: false }, customProgramCacheKey: () => '' });
+  const b = material(), q = material();
+  const classicB = b.map, classicQ = q.map;
+  const equip = (variant, print) => controller.equip({
+    variant, prints: [print], metals: new Map(), shoes: [{}],
+  });
+  equip('B', b);
+  for (const id of ['red', 'cream', 'green']) {
+    button(id).onclick();
+    assert.equal(b.map.url, '/venus/' + id + '.webp');
+    assert.equal(b.map.flipY, false);
+  }
+  equip('Q', q);
+  assert.equal(q.map.url, '/venus/green.webp');
+  button('classic').onclick();
+  assert.equal(q.map, classicQ);
+  button('red').onclick();
+  reset.onclick();
+  assert.equal(q.map, classicQ);
+  equip('B', b);
+  assert.equal(b.map, classicB);
+});

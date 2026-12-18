@@ -20,6 +20,7 @@ export function createStylePreview(THREE, scene, renderer) {
   canvas.onlostpointercapture = () => { dragging = undefined; };
   canvas.onpointermove = event => {
     if (dragging === undefined) return;
+    canvas.toggleAttribute('data-preview', true);
     angle -= (event.clientX - dragging) * 2 * Math.PI / canvas.clientWidth;
     dragging = event.clientX;
     invalidate();
@@ -28,6 +29,7 @@ export function createStylePreview(THREE, scene, renderer) {
     if (!['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
     event.preventDefault();
     event.stopPropagation();
+    canvas.toggleAttribute('data-preview', true);
     angle += event.key === 'ArrowLeft' ? .25 : -.25;
     invalidate();
   }
@@ -79,6 +81,10 @@ export function createStylePreview(THREE, scene, renderer) {
   }
   return {
     frame, invalidate,
+    showLook(customized) {
+      canvas.toggleAttribute('data-preview', customized);
+      if (!customized) angle = 0;
+    },
     setModel(next, variant) {
       portraitButton?.removeEventListener('keydown', rotate);
       portraitButton?.removeAttribute('aria-description');

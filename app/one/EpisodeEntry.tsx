@@ -103,7 +103,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
     let disposed = false;
     let timer: number;
     const minimum = new Promise<void>(resolve => { timer = window.setTimeout(resolve, 4200); });
-    const url = '/episode-one.js?v=yield';
+    const url = '/episode-one.js?v=medals';
     const scene = import(/* webpackIgnore: true */ url).then(module => module.ready);
     Promise.all([minimum, scene]).then(() => {
       if (!disposed) setFading(true);
