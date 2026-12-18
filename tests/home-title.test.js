@@ -59,7 +59,7 @@ test('only the two NEPA transition clips are shipped as audio assets', () => {
   }
 });
 
-test('HOLD keeps gameplay unmounted until reconsidering and funding Venus B', async () => {
+test('Play prepares Venus B once while HOLD leaves the scene hidden without an auction', async () => {
   const submissions = [];
   let visitor;
   const game = React.createElement('main');
@@ -116,7 +116,10 @@ test('HOLD keeps gameplay unmounted until reconsidering and funding Venus B', as
   const hold = findButton('HOLD');
   await Promise.all([hold(), hold()]);
   const [inactive, outcome] = render();
-  assert.notEqual(inactive.props.children.props.children, game);
+  assert.equal(inactive.props.children.props.children, game);
+  assert.equal(inactive.props['data-preloading'], true);
+  assert.equal(inactive.props['aria-hidden'], true);
+  assert.equal(inactive.props.children.props.value.length, 0);
   assert.match(renderToStaticMarkup(outcome), /12<\/strong>.*Visitors have chosen to HOLD/);
   findButton('RECONSIDER')();
   await findButton('FUND')();
@@ -132,6 +135,7 @@ test('HOLD keeps gameplay unmounted until reconsidering and funding Venus B', as
   assert.ok(auction.every((item, i) => item.price_category !== auction[i - 1]?.price_category));
   assert.equal(scene.props['aria-hidden'], true);
   assert.equal(scene.props['data-idia'], 'B');
+  assert.equal(scene.props['data-preloading'], undefined);
   assert.equal(exiting.props['data-mission'], true);
   const target = {};
   exiting.props.onAnimationEnd({ target, currentTarget: target, animationName: 'episode-entry-exit' });
@@ -170,13 +174,15 @@ test('HOLD keeps gameplay unmounted until reconsidering and funding Venus B', as
 });
 
 test('mission amount advances in thousands and stops at the configured goal', () => {
-  const { amountAt, default: Mission } = auctionImports['./MissionBriefing'];
+  const { nextAmount, default: Mission } = auctionImports['./MissionBriefing'];
   const { goal } = load('app/one/funding.ts', {});
-  assert.equal(amountAt(0), 0);
-  assert.equal(amountAt(60), 1000);
-  assert.equal(amountAt(799), 17000);
-  assert.equal(amountAt(800), goal);
-  assert.equal(amountAt(1600), goal);
+  let amount = 0;
+  for (let n = 1; n <= 17; n++) {
+    amount = nextAmount(amount);
+    assert.equal(amount, n * 1000);
+  }
+  assert.equal(nextAmount(amount), goal);
+  assert.equal(nextAmount(goal), goal);
   const html = renderToStaticMarkup(React.createElement(Mission, { playerCount: 42, reduced: true }));
   assert.match(html, /<strong>42<\/strong>Players support the BBL/);
   assert.doesNotMatch(html, /mission-flare|<button/);

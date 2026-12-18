@@ -77,26 +77,42 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
     };
   }, [screen, reduced]);
   const [started, setStarted] = useState(false);
-  // Only the original mission transition can mount or initialize gameplay.
+  // Keep the same inert scene mounted across Back, HOLD and reconsideration.
+  const [preparing, setPreparing] = useState(false);
+  const preparedScene = useRef<Promise<() => void> | null>(null);
   const entering = initialScreen === 'mission';
   const [fading, setFading] = useState(false);
+  const [countComplete, setCountComplete] = useState(false);
   const [sceneFailed, setSceneFailed] = useState(false);
 
   useEffect(() => {
-    if (!entering) return;
+    if (!preparing || preparedScene.current) return;
+    const url = '/episode-one.js?v=preload';
+    const scene = import(/* webpackIgnore: true */ url).then(async module => {
+      await module.ready;
+      return module.beginEpisode;
+    });
+    preparedScene.current = scene;
+    // A failed preload must not interrupt the intro or prevent HOLD.
+    scene.catch(error => {
+      console.error('Scene initialization failed', error);
+      setSceneFailed(true);
+    });
+  }, [preparing]);
+
+  useEffect(() => {
+    if (!entering || !countComplete || !preparedScene.current) return;
     let disposed = false;
     let timer: number;
-    const minimum = new Promise<void>(resolve => { timer = window.setTimeout(resolve, 4200); });
-    const url = '/episode-one.js?v=notices';
-    const scene = import(/* webpackIgnore: true */ url).then(module => module.ready);
-    Promise.all([minimum, scene]).then(() => {
-      if (!disposed) setFading(true);
-    }).catch(error => {
-      console.error('Scene initialization failed', error);
-      if (!disposed) setSceneFailed(true);
-    });
+    // Hold the exact goal briefly, even if scene preparation delayed a tick.
+    const briefing = new Promise<void>(resolve => { timer = window.setTimeout(resolve, reduced || window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 1200 : 300); });
+    Promise.all([briefing, preparedScene.current]).then(([, beginEpisode]) => {
+      if (disposed) return;
+      beginEpisode();
+      setFading(true);
+    }).catch(() => { if (!disposed) setSceneFailed(true); });
     return () => { disposed = true; clearTimeout(timer); };
-  }, [entering]);
+  }, [entering, countComplete, reduced]);
   const [auction, setAuction] = useState<typeof items>([]);
   const [supporters, setSupporters] = useState<number | null>(null);
   const [hold, setHold] = useState<number | null>(null);
@@ -246,7 +262,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
       <div key={screen} className="prologue-page" data-screen={screen} ref={page} tabIndex={-1}>
         {screen === 'title' && <>
           <h1 className="intro-title" aria-label="Igùn Street"><span>Igùn</span><span>Street</span></h1>
-          <button onClick={() => advance('history')}>Play</button>
+          <button onClick={() => { setPreparing(true); advance('history'); }}>Play</button>
         </>}
         {(screen === 'history' || screen === 'future') && <>
           <p className="prologue-kicker">{screen === 'history' ? 'THE YEAR IS' : '769 YEARS LATER'}</p>
@@ -307,7 +323,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
         </>}
         {screen === 'mission' && (sceneFailed
           ? <p role="alert">The scene couldn’t load. Check your connection and WebGL support, then reload.</p>
-          : <MissionBriefing playerCount={supporters} reduced={reduced} />)}
+          : <MissionBriefing onComplete={setCountComplete} playerCount={supporters} reduced={reduced} />)}
         {screen === 'hold' && hold !== null && <>
           <h1>The Bronzes remain in the West.</h1>
           <strong aria-live="polite" className="prologue-type" style={{ '--digits': hold.toLocaleString('en-US').length } as CSSProperties}>{hold.toLocaleString('en-US')}</strong>
@@ -332,11 +348,12 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
         } as CSSProperties}
         ref={sceneRef}
         tabIndex={-1}
-        data-idia={entering ? 'B' : undefined}
+        data-idia={preparing ? 'B' : undefined}
+        data-preloading={preparing && !entering || undefined}
         data-revealing={fading && !started || undefined}
         aria-hidden={started ? undefined : true}
       >
-        <AuctionContext.Provider value={auction}>{entering && children}</AuctionContext.Provider>
+        <AuctionContext.Provider value={auction}>{preparing && children}</AuctionContext.Provider>
       </div>
       {!replaying && intro}
       <dialog id="intro-replay" ref={replay} aria-label="Replay Intro"

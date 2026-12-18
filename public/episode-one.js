@@ -272,7 +272,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=notices';
             if (fundDialog.dataset.phase === 'complete') notices.clear();
         });
         window.addEventListener('pagehide', notices.clear);
-        const auctionPanel = sceneRoot.querySelector('.auction-item');
+        let auctionPanel;
         const groundSize = 240;
         const planeGeometry = new THREE.PlaneGeometry(groundSize, groundSize);
         const street = createIgunStreet(renderer, GROUND_LEVEL, 6.5);
@@ -2343,5 +2343,11 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=notices';
                 renderEpisodeFrame();
                 episodeStats.hidden = false;
             });
-        animate();
+        // Only FUND supplies the auction and starts the simulation loop.
+        export function beginEpisode() {
+            if (auctionPanel) return;
+            auctionPanel = sceneRoot.querySelector('.auction-item');
+            if (!auctionPanel) throw new Error('Auction panel unavailable');
+            animate();
+        }
     

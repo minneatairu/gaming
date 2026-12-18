@@ -32,11 +32,10 @@ function Medallion({ id, title, image, description }: { id: string; title: strin
       <image href="/venus/frame.webp" x="-60" width="480" height="440" preserveAspectRatio="xMidYMid slice"
         clipPath={'url(#' + prefix + '-outer)'} />
       <ellipse cx="180" cy="220" rx="164" ry="204" fill={'url(#' + prefix + '-shade)'} />
-      {['top', 'bottom'].map(side => [6, 5, 4, 3, 2, 1, 0].map(depth =>
-        <text key={side + depth} className={depth ? s.depth : undefined}
-          transform={`translate(${depth * .8} ${depth + (side === 'top' ? 10 : 0)})`}>
+      {['top', 'bottom'].map(side => (
+        <text key={side} data-frame-title="" transform={side === 'top' ? 'translate(0 10)' : undefined}>
           <textPath href={'#' + prefix + '-' + side} startOffset="50%" textAnchor="middle">
-            {side === 'top' ? (description ? 'THE' : 'VENUS') : title.replace(/^The /, '').toUpperCase()}
+            {side === 'top' ? (description ? 'The' : 'Venus') : title.replace(/^The /, '')}
           </textPath>
         </text>
       ))}

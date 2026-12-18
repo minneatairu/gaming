@@ -5,43 +5,47 @@ import { dollars, goal } from './funding';
 
 import { hints } from './missionHints';
 
-export function amountAt(elapsed: number) {
-  const ticks = Math.ceil(goal / 1000);
-  return Math.min(goal, Math.floor(elapsed * ticks / 800) * 1000);
+export function nextAmount(amount: number) {
+  return Math.min(goal, amount + 1000);
 }
 
-function FundingCounter({ reduced }: { reduced: boolean }) {
+const target = dollars.format(goal);
+
+function FundingCounter({ reduced, onComplete }: { reduced: boolean; onComplete?: (done: boolean) => void }) {
   const [amount, setAmount] = useState(reduced ? goal : 0);
   useEffect(() => {
+    if (amount === goal) {
+      onComplete?.(true);
+      return;
+    }
     if (reduced || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       setAmount(goal);
       return;
     }
-    const start = performance.now();
-    let frame: number;
-    function tick(now: number) {
-      const next = amountAt(Math.max(0, now - start));
-      setAmount(next);
-      if (next < goal) frame = requestAnimationFrame(tick);
-    }
-    frame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame);
-  }, [reduced]);
+    // Schedule from the committed value so a busy frame cannot skip thousands.
+    const timer = window.setTimeout(() => setAmount(nextAmount), 50);
+    return () => window.clearTimeout(timer);
+  }, [amount, reduced, onComplete]);
 
-  return <strong className="mission-amount venus-label" aria-label={dollars.format(goal)}>
-    <span aria-hidden="true">{dollars.format(amount)}</span>
+  const display = dollars.format(amount).padStart(target.length);
+  return <strong className="mission-amount venus-label" aria-label={target}>
+    <span aria-hidden="true" className="mission-digits">
+      {Array.from(display, (character, index) =>
+        <span key={index} className={target[index] === ',' ? 'separator' : undefined}>{character}</span>
+      )}
+    </span>
     {amount === goal && !reduced && <span className="mission-flare" aria-hidden="true">✦</span>}
   </strong>;
 }
 
-type Props = { replay?: boolean; playerCount?: number | null; reduced?: boolean };
+type Props = { onComplete?: (done: boolean) => void; replay?: boolean; playerCount?: number | null; reduced?: boolean };
 
-export default function MissionBriefing({ replay = false, playerCount = null, reduced = false }: Props) {
+export default function MissionBriefing({ onComplete, replay = false, playerCount = null, reduced = false }: Props) {
   return <section className="mission">
     <p className="mission-heading">YOUR MISSION</p>
     <h1 className="mission-statement">
       SELL
-      <FundingCounter reduced={reduced || replay} />
+      <FundingCounter onComplete={onComplete} reduced={reduced || replay} />
       WORTH OF BRONZES.
     </h1>
     {replay ? <>
