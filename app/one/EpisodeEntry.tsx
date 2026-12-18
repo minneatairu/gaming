@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 
 import { createTitleTextShadow, TITLE_TEXT_COLORS } from '@/lib/title-theme';
 
 import { characterShadow } from '../../public/episode-one/character-shadow';
-import MissionBriefing from './MissionBriefing';
+import MissionBriefing, { IntroNumber } from './MissionBriefing';
 import Runway from './Runway';
 import { readPreferences, volume } from '../../public/episode-one/preferences';
 import { AuctionContext } from './AuctionItem';
@@ -55,12 +55,11 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
       const widths = glyphs.map(glyph => parseFloat(getComputedStyle(glyph).width));
       const total = widths.reduce((sum, width) => sum + width, 0);
       if (!total || !stage.clientWidth) return;
-      const scaleX = stage.clientWidth * 0.94 / total;
-      const height = Math.min(stage.clientWidth * 0.42, stage.clientHeight * 0.76);
       const size = parseFloat(getComputedStyle(glyphs[0]).fontSize);
+      const height = Math.min(stage.clientWidth * 0.42, stage.clientHeight * 0.76, stage.clientWidth * 0.94 * size / total);
       const lineWidth = lead.getBoundingClientRect().width + size * 0.28 + total;
       stage.style.setProperty('--start-edge', (stage.clientWidth - lineWidth) / 2 + 'px');
-      stage.style.setProperty('--stretch', String(scaleX));
+      stage.style.setProperty('--end-edge', (stage.clientWidth - total * height / size) / 2 + 'px');
       stage.style.setProperty('--rise', String(height / size));
       stage.style.setProperty('--label-offset', height * 0.49 + 'px');
       stage.style.setProperty('--inline-half', total / 2 + size * 0.14 + 'px');
@@ -245,7 +244,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
   const intro = (!started || replaying) && (
     <section
       data-leaving={nextScreen || undefined}
-      style={labelStyle}
+      style={{ ...labelStyle, '--digits': hold?.toLocaleString('en-US').length } as CSSProperties}
       data-mission={screen === 'mission' || undefined}
       className={fading && !started ? 'episode-entry episode-entry-exiting' : 'episode-entry'}
       data-reduced={reduced || undefined}
@@ -312,7 +311,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
         </footer>}
         {screen === 'question' && <>
           <h1 className="prologue-copy" data-selected={pending || undefined}>
-            Will U fund her <strong>BBL</strong> or hold the Bronzes in the <strong>West</strong>?
+            Will U fund her <strong>BBL</strong> or hold the Benin Bronzes in the <strong>West</strong>?
           </h1>
           {replaying ? <GameButton size="large" type="button" onClick={exitReplay}>Return to Game</GameButton> :
           <div className="intro-responses" aria-busy={pending}>
@@ -326,7 +325,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
           : <MissionBriefing onComplete={setCountComplete} playerCount={supporters} reduced={reduced} />)}
         {screen === 'hold' && hold !== null && <>
           <h1>The Bronzes remain in the West.</h1>
-          <strong aria-live="polite" className="prologue-type" style={{ '--digits': hold.toLocaleString('en-US').length } as CSSProperties}>{hold.toLocaleString('en-US')}</strong>
+          <IntroNumber label={hold.toLocaleString('en-US')} live />
           <p>Visitors have chosen to HOLD.</p>
           <GameButton size="large" onClick={() => advance('question')}>RECONSIDER</GameButton>
         </>}

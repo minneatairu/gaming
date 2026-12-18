@@ -1715,7 +1715,9 @@ button.episode-map-dot:focus-visible {
 .episode-entry {
     z-index: 1500;
     isolation: isolate;
-    background: #080707 url("https://www.dropbox.com/scl/fi/1v2xe2wfj87kc6srmoud9/background2.jpeg?rlkey=7m8wdsq7d9psoh9n0mtlzgrl5&raw=1") center / cover;
+    background:
+        radial-gradient(ellipse at center, transparent 30%, rgb(0 0 0 / 38%) 70%, rgb(0 0 0 / 86%) 100%),
+        #080707 url("https://www.dropbox.com/scl/fi/1v2xe2wfj87kc6srmoud9/background2.jpeg?rlkey=7m8wdsq7d9psoh9n0mtlzgrl5&raw=1") center / cover;
 }
 .prologue-page {
     position: relative;
@@ -1858,7 +1860,7 @@ button.episode-map-dot:focus-visible {
     }
 }
 [data-screen=hold] h1 { font-weight: 700; font-size: 1.35em; }
-[data-screen=hold] .prologue-type { font-size: min(43dvh, 32vw, calc(84vw / var(--digits))); }
+
 .runway:has(+ [data-screen=title]) { z-index: 1; }
 [data-screen=title] :is(.intro-title span:last-child, button) { z-index: 2; }
 .runway {
@@ -1898,7 +1900,7 @@ button.episode-map-dot:focus-visible {
     width: 100%;
     height: 1.12em;
     line-height: 1.12;
-    font-size: min(15vw, 23dvh);
+    font-size: min(15vw, 23dvh, calc(130vw / var(--digits, 7)));
     white-space: nowrap;
     font-variant-numeric: tabular-nums;
     letter-spacing: -.045em;
@@ -1955,7 +1957,7 @@ button.episode-map-dot:focus-visible {
 @media (max-height: 480px) and (orientation: landscape) {
     .mission { padding-block: 3dvh; gap: 1.5dvh; font-size: .875rem; }
 
-    .mission-amount { font-size: min(15vw, 17dvh); }
+    .mission-amount { font-size: min(15vw, 17dvh, calc(130vw / var(--digits, 7))); }
 }
 .episode-entry[data-reduced] .runway { animation: none; }
 @media (prefers-reduced-motion: reduce) {
@@ -2103,8 +2105,7 @@ button.episode-map-dot:focus-visible {
 @media (prefers-reduced-motion: no-preference) {
     .episode-entry:not([data-reduced]) .resale-stage {
         --g: var(--resale-growth);
-        --sx: calc(1 + var(--g) * (var(--stretch, 1) - 1));
-        --sy: calc(1 + var(--g) * (var(--rise, 1) - 1));
+        --letter-scale: calc(1 + var(--g) * (var(--rise, 1) - 1));
         --but-size: min(32vw, 54dvh);
         --gap: min(3dvh, 2rem);
         animation: resale-grow 1.45s 3.4s cubic-bezier(.64,0,.22,1) forwards;
@@ -2115,13 +2116,13 @@ button.episode-map-dot:focus-visible {
             width: max-content;
             white-space: nowrap;
             line-height: 1;
-            right: calc(var(--start-edge, 0px) * (1 - var(--g)) + 3% * var(--g));
+            right: calc(var(--start-edge, 0px) * (1 - var(--g)) + var(--end-edge, 0px) * var(--g));
             top: calc(50% + (var(--but-size) * .48 + var(--gap) * .5) * (1 - var(--g)) - 1rem * var(--g));
             transform: translateY(-50%);
         }
         .resale-lead {
             position: relative;
-            margin-right: calc(.28em + 4vw * var(--g));
+            margin-right: calc(.28em + var(--end-edge, 0px) * var(--g));
         }
         .prologue-type {
             position: absolute;
@@ -2146,10 +2147,10 @@ button.episode-map-dot:focus-visible {
         .resale-bbl { font: inherit; margin: 0; }
         .resale-letter {
             margin: 0;
-            width: calc(var(--natural, auto) * var(--sx));
+            width: calc(var(--natural, auto) * var(--letter-scale));
             > span {
                 transform-origin: left center;
-                transform: scale(var(--sx), var(--sy));
+                transform: scale(var(--letter-scale));
                 -webkit-text-stroke: calc(.022em * var(--g));
                 color: color-mix(in srgb, var(--ink), var(--prologue-accent) calc(100% * var(--g)));
             }

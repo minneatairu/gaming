@@ -66,6 +66,7 @@ export default function VenusMenu() {
           <section id="venus-style" aria-label="Character Customizer" className={s.styling}>
             <div className={s.head}>
               <span className={s.led} aria-hidden="true" />
+              <p data-style-note="" aria-live="polite" />
               <GameButton size="small" type="button" data-reset-style="" title="Reset appearance" aria-label="Reset appearance">Reset</GameButton>
             </div>
             <div className={s.controls}>
@@ -83,7 +84,6 @@ export default function VenusMenu() {
                   </div>
                 </div>
               ))}
-              <p data-style-note="" aria-live="polite" />
             </div>
           </section>
         </div>

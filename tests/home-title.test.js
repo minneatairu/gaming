@@ -114,7 +114,7 @@ test('Play prepares Venus B once while HOLD leaves the scene hidden without an a
     assert.ok(renderToStaticMarkup(render()[1]).includes(text));
     findButton('Continue')();
   }
-  assert.match(renderToStaticMarkup(render()[1]), /Will U fund her <strong>BBL<\/strong> or hold the Bronzes in the <strong>West<\/strong>\?/);
+  assert.match(renderToStaticMarkup(render()[1]), /Will U fund her <strong>BBL<\/strong> or hold the Benin Bronzes in the <strong>West<\/strong>\?/);
   const hold = findButton('HOLD');
   await Promise.all([hold(), hold()]);
   const [inactive, outcome] = render();
@@ -122,7 +122,7 @@ test('Play prepares Venus B once while HOLD leaves the scene hidden without an a
   assert.equal(inactive.props['data-preloading'], true);
   assert.equal(inactive.props['aria-hidden'], true);
   assert.equal(inactive.props.children.props.value.length, 0);
-  assert.match(renderToStaticMarkup(outcome), /12<\/strong>.*Visitors have chosen to HOLD/);
+  assert.match(renderToStaticMarkup(outcome), /class="mission-amount venus-label".*aria-label="12" aria-live="polite".*Visitors have chosen to HOLD/);
   findButton('RECONSIDER')();
   await findButton('FUND')();
   assert.deepEqual(submissions, [{ visitor, choice: 'HOLD' }, { visitor, choice: 'FUND' }]);

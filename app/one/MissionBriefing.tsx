@@ -29,13 +29,20 @@ function FundingCounter({ reduced, onComplete }: { reduced: boolean; onComplete?
   }, [amount, reduced, onComplete]);
 
   const display = dollars.format(amount).padStart(target.length);
-  return <strong className="mission-amount venus-label" aria-label={target}>
+  return <IntroNumber label={target} display={display} flare={amount === goal && !reduced} />;
+}
+
+export function IntroNumber({ label, display = label, flare = false, live = false }: {
+  label: string; display?: string; flare?: boolean; live?: boolean;
+}) {
+  return <strong className="mission-amount venus-label"
+    aria-label={label} aria-live={live ? 'polite' : undefined}>
     <span aria-hidden="true" className="mission-digits">
       {Array.from(display, (character, index) =>
-        <span key={index} className={target[index] === ',' ? 'separator' : undefined}>{character}</span>
+        <span key={index} className={label[index] === ',' ? 'separator' : undefined}>{character}</span>
       )}
     </span>
-    {amount === goal && !reduced && <span className="mission-flare" aria-hidden="true">✦</span>}
+    {flare && <span className="mission-flare" aria-hidden="true">✦</span>}
   </strong>;
 }
 
