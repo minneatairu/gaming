@@ -1,17 +1,15 @@
-import { createNotifications } from '/episode-one/notifications.js';
+import { createNotifications } from '/episode-one/notifications.js?v=funding-progress';
 import { createCharacterContacts } from '/episode-one/character-contacts.js';
 import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js?v=45-105';
 import { createStreetAudio } from '/episode-one/street-audio.js';
-import { createIgunStreet } from '/episode-one/igun-street.js?v=salon-notice';
+import { createIgunStreet } from '/episode-one/igun-street.js?v=bus-doors';
 import { createHeelClick } from '/episode-one/heel-click.js';
 import { createCastLighting } from '/episode-one/cast-lighting.js';
 import { createPopulation } from '/episode-one/population.js';
 import { readPreferences, volume } from '/episode-one/preferences.js?v=nepa';
 import { setupSettings } from '/episode-one/settings.js?v=nepa';
 import { separateCupids } from '/episode-one/cupid-collisions.js?v=street';
-import { createEscortPlay } from '/episode-one/escort-play.js?v=street';
-import { createFundPickups } from '/episode-one/fund-pickups.js?v=stall-pickups';
-import { moveEscort } from '/episode-one/escort.js?v=run';
+import { createFundPickups } from '/episode-one/fund-pickups.js?v=object-names';
 import { characterShadow } from '/episode-one/character-shadow.js';
 import { createMetalEnvironment, addCupidLighting, applySceneToneMapping, DESKTOP_GROUND_LEVEL } from '/episode-one/scene-look.js?v=nepa-fill';
 import { createIdiaShadowFollow } from '/episode-one/idia-shadow-follow.js?v=20261018';
@@ -268,8 +266,8 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=notices';
                 pickupAmount.removeAttribute('data-funding-outcome');
             }, 1800);
             playPickupChime();
+            notify('sale', detail.progressMessage);
             if (fundDialog.dataset.phase === 'complete') return;
-            notify('sale');
             if (detail.milestones.length) notify('milestone', detail.milestones.join(' · '));
         });
         fundDialog.addEventListener('fund-visibility', () => {
@@ -950,8 +948,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=notices';
                 this.targetProgressDistance = Infinity;
             }
 
-            update(delta, allGuards = [], idiaLeader = null, viewerIdle = false) {
-                const followingIdia = Boolean(idiaLeader);
+            update(delta, allGuards = [], viewerIdle = false) {
                 if (!this.model) return;
                 
                 if (this.state === 'hidden') return;
@@ -991,12 +988,12 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=notices';
                 }
 
                 if (this.sitIdleAction) {
-                    if (viewerIdle && !followingIdia && this.state === 'walking') {
+                    if (viewerIdle && this.state === 'walking') {
                         this.state = 'resting';
                         this.lastStepPhase = null;
                         this.walkAction.fadeOut(0.5);
                         this.sitIdleAction.reset().fadeIn(0.5).play();
-                    } else if ((!viewerIdle || followingIdia) && this.state === 'resting') {
+                    } else if (!viewerIdle && this.state === 'resting') {
                         this.state = 'walking';
                         this.sitIdleAction.fadeOut(0.5);
                         this.walkAction.reset().fadeIn(0.5).play();
@@ -1023,20 +1020,6 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=notices';
                     }
                 }
 
-                if (followingIdia) {
-                    const waypoint = street.waypoint(this.model.position, this.targetPosition);
-                    this.targetPosition.set(waypoint.x, this.groundY, waypoint.z);
-                    const speed = moveEscort(this, idiaLeader, allGuards, delta);
-                    const blend = 1 - Math.exp(-12 * Math.min(delta, 0.05));
-                    this.escortSpeed = THREE.MathUtils.lerp(this.escortSpeed ?? 0, speed, blend);
-                    const weight = THREE.MathUtils.smoothstep(this.escortSpeed, 0.1, WALK_SPEED);
-                    this.walkAction?.setEffectiveTimeScale(Math.min(2.8, this.escortSpeed / WALK_SPEED));
-                    if (this.escortIdle) {
-                        this.walkAction.setEffectiveWeight(weight);
-                        this.escortIdle.setEffectiveWeight(1 - weight).play();
-                    }
-                }
-
                 if (this.navAgent) {
                     if (this.state === 'walking') {
                         this.navAgent.updateParameters({
@@ -1060,7 +1043,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=notices';
                     }
                 }
 
-                if (!followingIdia && this.state === 'walking') {
+                if (this.state === 'walking') {
                 const direction = new THREE.Vector3().subVectors(this.targetPosition, this.model.position);
                 direction.y = 0;
                 let distance = direction.length();
@@ -1197,7 +1180,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=notices';
                 }
 
                 if (this.model && this.state !== 'entering' && this.state !== 'waiting') {
-                    this.model.position.y = this.groundY + (this.playHeight ?? 0);
+                    this.model.position.y = this.groundY;
                 }
             }
         }
@@ -1234,11 +1217,10 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=notices';
                     }
                 }
             }
-            const loyal = guard === idiaEscortCupid;
-            document.getElementById('cupid-behavior').textContent = loyal ? 'Loyal' : 'Obstructive';
-            document.getElementById('cupid-ability').textContent = loyal ? 'Companionship' : 'Encirclement';
-            document.getElementById('cupid-trait').textContent = loyal ? 'Threat' : 'Eliminable';
-            document.getElementById('cupid-trait-value').textContent = loyal ? 'None' : 'No';
+            document.getElementById('cupid-behavior').textContent = 'Obstructive';
+            document.getElementById('cupid-ability').textContent = 'Encirclement';
+            document.getElementById('cupid-trait').textContent = 'Eliminable';
+            document.getElementById('cupid-trait-value').textContent = 'No';
         }
 
         function openCupidIdCard(guardIndex, rosterPortrait = true) {
@@ -1402,7 +1384,6 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=notices';
             contacts,
             style: venusStyle,
             street,
-            onRelocate: () => { idiaCupidTrail.length = 0; },
             THREE, loader, world: rotatingWorld, camera, controls, groundLevel: GROUND_LEVEL, silverEnvMap, createMetalEnvMap, applyRimGlow, applyCastFill,
             reducedMotion: () => settings.reduced,
             visuals: () => settings.visuals,
@@ -1450,69 +1431,6 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=notices';
             if (!idiaPlayer.loading) return;
             const progress = idiaPlayer.loadPercent === null ? '…' : `${idiaPlayer.loadPercent}%`;
             if (loadingElement.textContent !== progress) loadingElement.textContent = progress;
-        }
-
-        const idiaCupidTrail = [];
-        const IDIA_CUPID_LEAD_GAP = 21;
-        let idiaEscortCupid = null;
-
-        function updateIdiaCupidTrail(delta) {
-            const leader = idiaPlayer.visibleModel;
-            if (!leader) {
-                if (idiaEscortCupid) {
-                    idiaEscortCupid.escortVelocity = null;
-                    idiaEscortCupid.playHeight = 0;
-                    idiaEscortCupid.play = null;
-                    idiaEscortCupid.escortSpeed = 0;
-                    idiaEscortCupid.escortIdle?.stop();
-                    idiaEscortCupid.walkAction?.setEffectiveWeight(1).setEffectiveTimeScale(1);
-                    idiaEscortCupid.pickNewTarget();
-                    registerGuardWithNavigation(idiaEscortCupid);
-                    idiaEscortCupid = null;
-                    idiaCupidTrail.length = 0;
-                }
-                return null;
-            }
-            if (!idiaEscortCupid) {
-                const orangeCupids = guards.filter(guard => guard.hasLanded && guard.model?.visible && guard.state !== 'leaving-for-rest');
-                idiaEscortCupid = orangeCupids[Math.floor(Math.random() * orangeCupids.length)] ?? null;
-                if (!idiaEscortCupid) return null;
-            }
-
-            const { x, z } = leader.position;
-            if (!idiaCupidTrail.length) {
-                idiaCupidTrail.push({
-                    x: x - Math.sin(leader.rotation.y) * IDIA_CUPID_LEAD_GAP,
-                    z: z - Math.cos(leader.rotation.y) * IDIA_CUPID_LEAD_GAP,
-                    distance: 0,
-                }, { x, z, distance: IDIA_CUPID_LEAD_GAP });
-            }
-
-            const last = idiaCupidTrail.at(-1);
-            const traveled = Math.hypot(x - last.x, z - last.z);
-            if (traveled > 0.001) {
-                idiaCupidTrail.push({ x, z, distance: last.distance + traveled });
-            }
-
-            const distance = idiaCupidTrail.at(-1).distance - IDIA_CUPID_LEAD_GAP;
-            while (idiaCupidTrail.length > 2 && idiaCupidTrail[1].distance <= distance) idiaCupidTrail.shift();
-
-            if (idiaEscortCupid.navAgent) {
-                navigationCrowd.removeAgent(idiaEscortCupid.navAgent);
-                idiaEscortCupid.navAgent = null;
-            }
-            const [before, after] = idiaCupidTrail;
-            const blend = (distance - before.distance) / (after.distance - before.distance);
-            idiaEscortCupid.targetPosition.set(
-                THREE.MathUtils.lerp(before.x, after.x, blend),
-                GROUND_LEVEL,
-                THREE.MathUtils.lerp(before.z, after.z, blend),
-            );
-            const idle = traveled <= 0.001 && cupidEntranceComplete && !idiaPlayer.presenting &&
-                !idiaPlayer.jumping;
-            idiaEscortCupid.play ??= createEscortPlay();
-            idiaEscortCupid.playHeight = idiaEscortCupid.play(idiaEscortCupid, leader, idle, delta, street.canWalk);
-            return leader;
         }
 
         const cupidPerformanceNotice = document.getElementById('cupid-performance-notice');
@@ -1568,7 +1486,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=notices';
                 }
                 return;
             }
-            if (!idiaPlayer.active || !idiaEscortCupid?.model.visible || idiaPlayer.presenting ||
+            if (!idiaPlayer.active || idiaPlayer.presenting ||
                 delta <= 0 || guards.length <= 4 || performanceRetiredCount >= 2 || sceneTime < nextPerformanceCheckAt) {
                 hqFrameTime = hqFrameCount = slowHQSamples = 0;
                 return;
@@ -1583,7 +1501,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=notices';
             if (slowHQSamples < 3) return;
 
             const candidates = guards.filter(guard =>
-                guard !== idiaEscortCupid && guard.model?.visible && guard.hasLanded && !guard.handoffMotion);
+                guard.model?.visible && guard.hasLanded && !guard.handoffMotion);
             const guard = candidates[0];
             if (!guard) return;
 
@@ -1623,7 +1541,6 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=notices';
         const vehicleMarkers = new Map();
         const cupidMapTracker = document.getElementById('map-cupid-tracker');
         const idiaPlayerMapMarker = document.getElementById('map-idia-player-marker');
-        const walkingMapTracker = document.getElementById('map-walking-tracker');
         const cupidMapMarkers = new Map();
         let nextMapPositionUpdateAt = 0;
 
@@ -1663,10 +1580,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=notices';
             nextMapPositionUpdateAt = sceneTime + 0.08;
             updateVehicleMarkers();
             guards.forEach(guard => {
-                const isEscort = idiaPlayer.active && guard === idiaEscortCupid;
-                const cupidTracker = isEscort ? walkingMapTracker : cupidMapTracker;
                 const marker = cupidMapMarkers.get(guard.id);
-                if (marker && marker.parentElement !== cupidTracker) cupidTracker.append(marker);
                 placeSceneMapMarker(marker, guard.model);
             });
             const playerModel = idiaPlayer.visibleModel;
@@ -1784,15 +1698,6 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=notices';
                 const speed = WALK_SPEED * 0.9 * speedVariation;
 
                 const guard = new AutonomousGuard(clone, mixer, action, sitIdleAction, startPos, speed, i + 1);
-                if (action) {
-                    const idle = clips.find(clip => clip !== walkClip && /idle/i.test(clip.name) && !/sit/i.test(clip.name));
-                    // With walk-only assets, blend to a fixed passing pose instead of freezing mid-stride.
-                    guard.escortIdle = mixer.clipAction(idle || walkClip.clone());
-                    if (!idle) {
-                        guard.escortIdle.paused = true;
-                        guard.escortIdle.time = walkClip.duration * 0.25;
-                    }
-                }
                 const modelHeight = box.max.y - box.min.y;
                 guard.bodyHeight = modelHeight;
                 // Keep the crowd's social spacing separate from physical contact.
@@ -1941,6 +1846,14 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=notices';
 
         function updateSceneStatusNotice() {
             if (!sceneStatusNotice) return;
+            const canReadStats = settings.hints && !isPaused && activeCupidCardGuardId === null &&
+                !idiaIdCamera && !isInfoModalOpen() && controls.enabled;
+            const hoveringVenus = hoveredCharacter === idiaCharacter;
+            const visibleCharacter = hoveringVenus ? idiaPlayer.visibleModel?.visible
+                : guardsById[hoveredCharacter]?.model?.visible;
+            notices.showStatsHint(canReadStats && visibleCharacter
+                ? hoveringVenus ? `Click ${idiaName()} to read stats` : 'Click cupid to read stats'
+                : '');
 
             let message = '';
             const zoomOut = 'Scroll down to zoom out ↓';
@@ -1953,12 +1866,6 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=notices';
             } else if (activeCupidCardGuardId === null && !idiaIdCamera && !isInfoModalOpen() &&
                 controls.enabled && controls.enableZoom && cameraOverlapsCupid()) {
                 message = zoomOut;
-            } else if (activeCupidCardGuardId === null && !idiaIdCamera && !isInfoModalOpen() &&
-                (hoveredCharacter === idiaCharacter ? idiaPlayer.visibleModel
-                    : guardsById[hoveredCharacter]?.model?.visible)) {
-                message = hoveredCharacter === idiaCharacter
-                    ? `Click ${idiaName()} to read stats`
-                    : 'Click cupid to read stats';
             } else if (activeCupidCardGuardId === null && !cameraFocusTransition &&
                 !isInfoModalOpen() && controls.enabled && controls.enableZoom) {
                 const distance = camera.position.distanceTo(controls.target);
@@ -2004,10 +1911,10 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=notices';
                 notify('salon');
             }
             if (!cupidEntranceComplete) return;
-            // Only count motion by CUPIDs themselves, excluding the friendly escort.
+            // Only count motion by CUPIDs themselves, not movement by Venus.
 
             for (const g of guards) {
-                if (g === idiaEscortCupid || !g.model?.visible || g.state !== 'walking') {
+                if (!g.model?.visible || g.state !== 'walking') {
                     approaching.delete(g);
                     continue;
                 }
@@ -2074,16 +1981,13 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=notices';
                 const allowJams = cupidEntranceComplete && idiaPlayer.hasWalked;
                 street.advanceTraffic(Math.min(delta, 0.1), idiaPlayer.visibleModel?.position, guards, allowJams);
             }
-            // Include escort play and departures in the movement checked below.
+            // Include performance departures in the movement checked below.
             for (const guard of guards) {
                 const p = guard.model?.position;
                 if (p) guard.previousPosition = { x: p.x, z: p.z };
             }
-            const idiaTrailLeader = updateIdiaCupidTrail(delta);
             updateHQPerformance(delta);
-            if (!idiaTrailLeader) {
-                updateOrangeGroupFormation(delta);
-            }
+            updateOrangeGroupFormation(delta);
             if (navigationCrowd) navigationCrowd.update(Math.min(delta, 0.1));
 
             const viewerIdle = episodeStartedAt !== null &&
@@ -2092,7 +1996,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=notices';
                 const position = guard.model?.position;
                 const x = position?.x, z = position?.z;
                 const phase = guard.walkAction?.time;
-                guard.update(Math.min(delta, 0.1), guards, guard === idiaEscortCupid ? idiaTrailLeader : null, viewerIdle);
+                guard.update(Math.min(delta, 0.1), guards, viewerIdle);
                 if (guard.model?.visible && guard.walkAction && !guard.handoffMotion &&
                     (guard.state === 'walking' || guard.state === 'entering') &&
                     Math.hypot(position.x - x, position.z - z) > delta * 0.1) {
@@ -2101,7 +2005,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=notices';
                     if (duration > 0 && beat(phase) !== beat(guard.walkAction.time)) playPawStep(guard.model);
                 }
             }
-            separateCupids(guards, idiaEscortCupid, delta);
+            separateCupids(guards, null, delta);
             for (const guard of guards) {
                 if (!guard.model?.visible || !guard.hasLanded || guard.handoffMotion) continue;
                 const p = guard.model.position, old = guard.previousPosition;
@@ -2127,7 +2031,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=notices';
                         guard.navRequestedTarget = null;
                     }
                 }
-                p.y = guard.groundY + street.elevation(p) + (guard.playHeight ?? 0);
+                p.y = guard.groundY + street.elevation(p);
             }
             // Traffic steering and crowd separation can both change the proposed step.
             for (const guard of guards) {

@@ -52,7 +52,7 @@ for (const choice of ['B', 'Q']) {
 test('Idia progress updates the percentage loader', () => {
   const loadingElement = {};
   const idiaPlayer = { loading: true, loadPercent: 42 };
-  const finish = runtime.indexOf('        const idiaCupidTrail', end);
+  const finish = runtime.indexOf('        const cupidPerformanceNotice', end);
   vm.runInNewContext(runtime.slice(end, finish) + 'updateIdiaProgress();', { loadingElement, idiaPlayer });
   assert.equal(loadingElement.textContent, '42%');
 });

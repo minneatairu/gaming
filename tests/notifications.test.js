@@ -71,11 +71,25 @@ test('stack keeps warnings, drops duplicate events and clears on session end', (
 
 test('sale uses the bottom-center notice without repeating the amount', () => {
   const { notify, texts, advance, power } = fixture();
-  notify('sale', '$2,450');
-  assert.equal(power.children[0].text, 'Benin Bronze sold!');
+  notify('sale', "You've funded 25% of the BBL!");
+  assert.equal(power.children[0].text, "You've funded 25% of the BBL!");
   assert.deepEqual(texts(), []);
   advance(3200);
   assert.ok(power.hidden);
+});
+
+test('read stats stays in the gameplay feed while hovering and clears independently', () => {
+  const { feed, notify, showStatsHint, advance } = fixture();
+  showStatsHint('Click cupid to read stats');
+  showStatsHint('Click cupid to read stats');
+  assert.equal(feed.children.length, 1);
+  assert.equal(feed.children[0].textContent, 'Click cupid to read stats');
+  notify('salon');
+  advance(5000);
+  assert.equal(feed.children.length, 1);
+  assert.equal(feed.hidden, false);
+  showStatsHint('');
+  assert.equal(feed.hidden, true);
 });
 
 test('power transitions supersede stale states and dynamic values stay in order', () => {
@@ -103,7 +117,7 @@ test('approach requires CUPID motion, and bus and auction updates fire only on e
     previousPosition: { x: 12, z: 0 } };
   const events = [];
   const state = { notify: type => events.push(type), idiaPlayer: {}, guards: [guard],
-    auctionPanel: { dataset: {} }, cupidEntranceComplete: true, idiaEscortCupid: null };
+    auctionPanel: { dataset: {} }, cupidEntranceComplete: true };
   const update = vm.runInNewContext(source.slice(source.indexOf('let announcing, boarded;'),
     source.indexOf('function animate()')) + '\nupdateNotices', state);
   const venus = { x: 0, z: 0 };
@@ -112,10 +126,7 @@ test('approach requires CUPID motion, and bus and auction updates fire only on e
   state.idiaPlayer.ride = { type: 'bus', v: 4 };
   state.auctionPanel.dataset.announcing = 'bronze';
   guard.previousPosition.x = 13;
-  state.idiaEscortCupid = guard;
   update(venus);
-  assert.deepEqual(events, ['announcement', 'bus']);
-  state.idiaEscortCupid = null;
   update(venus);
   update(venus);
   assert.deepEqual(events, ['announcement', 'bus', 'approaching']);

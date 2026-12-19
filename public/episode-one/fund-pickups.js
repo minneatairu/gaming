@@ -55,7 +55,7 @@ export function createFundPickups(THREE, world, groundLevel, sceneRoot, camera, 
           label.hidden = Math.abs(anchor.z) >= 1 || Math.abs(anchor.x) > 1 || Math.abs(anchor.y) > 1;
           label.style.left = (anchor.x + 1) * 50 + '%';
           label.style.top = (1 - anchor.y) * 50 + '%';
-          if (label.textContent !== lot.price) label.textContent = lot.price;
+          if (label.textContent !== lot.name) label.textContent = lot.name;
         }
         label.classList.toggle('announced', announced);
         label.classList.toggle('reduced', reduced);

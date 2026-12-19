@@ -2030,6 +2030,10 @@ button.episode-map-dot:focus-visible {
     z-index: 200;
     pointer-events: none;
     color: #fff1a8;
+    width: max-content;
+    max-width: min(80vw, 20rem);
+    text-align: center;
+    white-space: normal;
     font: 700 clamp(18px, 2vw, 30px)/1.2 var(--app-font);
     -webkit-text-stroke: .13em #000;
     paint-order: stroke fill;
@@ -2211,7 +2215,7 @@ button.episode-map-dot:focus-visible {
     bottom: 0;
     padding-bottom: calc(14px + env(safe-area-inset-bottom));
     width: min(23rem, calc(100vw - 28px - env(safe-area-inset-left) - env(safe-area-inset-right)));
-    color: #ead2b6;
+    color: #fed959;
     font: 700 clamp(.78rem, 1vw, .95rem)/1.35 var(--app-font);
     text-align: left;
     white-space: normal;
@@ -2220,10 +2224,8 @@ button.episode-map-dot:focus-visible {
 }
 .game-notices[hidden] { display: none; }
 .game-notices > div + div { margin-top: .55em; }
-.game-notices [data-tone=success] { color: #99c8a5; }
-.game-notices [data-tone=warning] { color: #e6948e; }
 @media (prefers-reduced-motion: no-preference) {
-    .game-notices:not([data-reduced]) > div { animation: game-update 5s ease-out both; }
+    .game-notices:not([data-reduced]) > div:not([data-stats-hint]) { animation: game-update 5s ease-out both; }
 }
 @keyframes game-update {
     from { opacity: 0; transform: translateY(6px); }

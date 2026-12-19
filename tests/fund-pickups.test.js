@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 
-test('prices appear nearby, fade on departure and clear when collected', () => {
+test('object names appear nearby, fade on departure and clear when collected', () => {
   const labels = [], collected = [];
   const document = { createElement() {
     const classes = new Set();
@@ -25,13 +25,13 @@ test('prices appear nearby, fade on departure and clear when collected', () => {
       getWorldPosition(target) { Object.assign(target, this.position); }
     },
   };
-  const lots = ['$250', '£400', '€3,500', '£55', '$1,000', '$3,000'].map((price, i) => ({ price, id: 'lot-' + i }));
+  const lots = ['$250', '£400', '€3,500', '£55', '$1,000', '$3,000'].map((price, i) => ({ price, name: 'Bronze ' + i, id: 'lot-' + i }));
   const batches = [];
   let nearby = 0;
   const update = create(THREE, { add() {}, remove() {} }, 0, { append: el => labels.push(el) }, {}, lots, [[-14, 0], [-10, -10], [0, -14], [10, -10], [14, 0]], lot => collected.push(lot), index => batches.push(index), () => nearby++);
   const first = labels[0];
   update({ x: -7, z: 0 }, 0, '', false);
-  assert.equal(first.textContent, '$250');
+  assert.equal(first.textContent, 'Bronze 0');
   assert.ok(first.classList.contains('near'));
   update({ x: 0, z: 0 }, 0, '', false);
   assert.ok(!first.classList.contains('near'));
@@ -41,7 +41,7 @@ test('prices appear nearby, fade on departure and clear when collected', () => {
   assert.deepEqual(collected, [lots[0]]);
   // Removing the first sphere must not shift the remaining auction assignments.
   update({ x: 0, z: 0 }, 0, 'lot-2', false);
-  assert.equal(labels[2].textContent, '€3,500');
+  assert.equal(labels[2].textContent, 'Bronze 2');
   assert.ok(labels[2].classList.contains('announced'));
   assert.equal(labels.filter(label => label.classList.contains('near')).length, 1);
   assert.equal(nearby, 0, 'a distant announcement is not proximity');
@@ -51,7 +51,7 @@ test('prices appear nearby, fade on departure and clear when collected', () => {
   update({ x: 0, z: 0 }, 0, 'lot-7', false);
   assert.ok(!labels[2].classList.contains('near'));
   update({ x: 7, z: 0 }, 0, '', true);
-  assert.equal(labels[4].textContent, '$1,000');
+  assert.equal(labels[4].textContent, 'Bronze 4');
   assert.ok(labels[4].classList.contains('reduced'));
 
   for (const [x,z] of [[-10,-10],[0,-14],[10,-10],[14,0],[14,0]]) update({x,z}, 0, '', false);

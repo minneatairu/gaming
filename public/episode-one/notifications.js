@@ -32,6 +32,7 @@ export function createNotifications(root, reduced) {
   const active = [];
   const cooldowns = new Map();
   let layoutTimer;
+  let statsHint;
 
   // Recheck only while visible, including when captions, controls or the roster change.
   function layout() {
@@ -57,23 +58,44 @@ export function createNotifications(root, reduced) {
     clearTimeout(item.timer);
     item.row.remove();
     active.splice(active.indexOf(item), 1);
-    if (!active.length) {
+    if (!active.length && !statsHint) {
       feed.hidden = true;
       clearInterval(layoutTimer);
     }
   }
 
   function clear() {
+    showStatsHint('');
     for (const item of [...active]) remove(item);
     cooldowns.clear();
     clearPower();
+  }
+
+  function showStatsHint(text) {
+    if (statsHint?.textContent === text || (!statsHint && !text)) return;
+    statsHint?.remove();
+    statsHint = null;
+    if (!text) {
+      if (!active.length) {
+        feed.hidden = true;
+        clearInterval(layoutTimer);
+      } else layout();
+      return;
+    }
+    statsHint = document.createElement('div');
+    statsHint.dataset.statsHint = '';
+    statsHint.textContent = text;
+    if (feed.hidden) layoutTimer = setInterval(layout, 250);
+    feed.hidden = false;
+    feed.append(statsHint);
+    layout();
   }
 
   function notify(type, value) {
     if (type === 'on' || type === 'off' || type === 'sale') {
       clearPower();
       const line = document.createElement('p');
-      line.append(type === 'sale' ? 'Benin Bronze sold!' : type === 'on' ? 'Power Back!' : 'Power out!');
+      line.append(type === 'sale' ? value : type === 'on' ? 'Power Back!' : 'Power out!');
       power.hidden = false;
       power.append(line);
       powerTimer = setTimeout(clearPower, 3200);
@@ -94,7 +116,7 @@ export function createNotifications(root, reduced) {
     row.append(text);
     if (cooldown) cooldowns.set(type, now + cooldown);
     const item = { row, text, type, rank };
-    if (!active.length) layoutTimer = setInterval(layout, 250);
+    if (feed.hidden) layoutTimer = setInterval(layout, 250);
     active.push(item);
     feed.hidden = false;
     feed.toggleAttribute('data-reduced', reduced());
@@ -102,5 +124,5 @@ export function createNotifications(root, reduced) {
     layout();
     item.timer = setTimeout(() => remove(item), 5000);
   }
-  return { notify, clear };
+  return { notify, clear, showStatsHint };
 }

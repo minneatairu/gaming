@@ -2591,7 +2591,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       mid = point(0.5, 0.5, -0.018);
     for (let i = 0; i < inner.length; i++) face([mid, inner[i], inner[(i + 1) % inner.length]], DARK, 5);
   }
-  function bus(c, lit) {
+  function bus(c, lit, doorsClosed = false) {
     data = [];
     let lights = [],
       half = 0.93,
@@ -2688,7 +2688,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     for (const s of [-1, 1]) {
       lower(s, -1.83, da);
       lower(s, db, rear);
-      if (s === 1) lower(s, da, db);
+      if (s === 1 || doorsClosed) lower(s, da, db);
       for (const [a, b] of [
         [base, 0.94],
         [0.94, split],
@@ -2715,6 +2715,12 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       band(s, db, rear);
       if (s === 1) band(s, da, db);
       box(s * 0.938, 1.14, -0.77, 0.018, 0.039, 0.14, '#282725');
+    }
+    if (doorsClosed) {
+      const middle = (da + db) / 2;
+      band(-1, da, middle);
+      band(-1, middle, db);
+      box(-half, base, middle, 0.025, top - base, 0.035, '#282725');
     }
     for (const z of [da, db])
       for (const [a, b, k] of [
@@ -2930,7 +2936,9 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     data = [];
     return { m, wheels: bw, lights };
   }
-  const buses = ['#B88E1F', '#C69A26', '#AA8118'].map((c) => [bus(c, true), bus(c, false)]);
+  const buses = ['#B88E1F', '#C69A26', '#AA8118'].map((c, index) => [
+    bus(c, true, index === 1), bus(c, false, index === 1),
+  ]);
   // Roof cargo: two fixed, independently designed loads, attached to real roof racks.
   // Repeatable woven polypropylene tartan, filtered with mipmaps at distant views.
   const ghanaPlaidTex = (() => {
