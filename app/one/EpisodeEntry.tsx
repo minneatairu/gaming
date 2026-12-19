@@ -13,7 +13,7 @@ import { generateAuctionList } from '../auctioneer/generateAuctionList';
 import items from '../auctioneer/items.json';
 import { hasPrice } from '../auctioneer/proceeds';
 
-const narrative = ['history', 'future', 'venus', 'terms'] as const;
+const narrative = ['history', 'venus', 'terms'] as const;
 const fundingReadTimeMs = 4000;
 // Shared by the gameplay HUD and the intro, which are sibling elements.
 const labelStyle = { '--venus-shadow': characterShadow(Math.PI / 4) } as CSSProperties;
@@ -266,17 +266,15 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
           <h1 className="intro-title" aria-label="Unconditionally">Unconditionally</h1>
           <GameButton size="large" onClick={() => { setPreparing(true); advance('history'); }}>Play</GameButton>
         </>}
-        {(screen === 'history' || screen === 'future') && <>
-          <p className="prologue-kicker">{screen === 'history' ? 'THE YEAR IS' : '769 years later'}</p>
-          <h1 className="prologue-type">{screen === 'history' ? '2666' : '2666'}</h1>
-          <div className="prologue-copy">
-            {screen === 'history' ? <>
-              <p>All looted Benin Bronzes have been </p>
-                            <p>repatriated from Western Museums to </p>
-              <p>Igùn Street, Benin City.</p>
-            </> : <p>All the Benin Bronzes are repatriated from Western Museums.</p>}
-          </div>
-        </>}
+      {screen === 'history' && <>
+  <p className="prologue-kicker">THE YEAR IS</p>
+  <h1 className="prologue-type">2666</h1>
+  <div className="prologue-copy">
+    <p>All looted Benin Bronzes have been</p>
+    <p>repatriated from Western Museums to</p>
+    <p>Igùn Street, Benin City.</p>
+  </div>
+</>}
         {screen === 'venus' && <div className="resale-stage">
           <div className="resale-line">
             <div className="resale-lead">
