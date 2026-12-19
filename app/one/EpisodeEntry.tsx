@@ -267,11 +267,11 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
           <GameButton size="large" onClick={() => { setPreparing(true); advance('history'); }}>Play</GameButton>
         </>}
         {(screen === 'history' || screen === 'future') && <>
-          <p className="prologue-kicker">{screen === 'history' ? 'THE YEAR IS' : '769 years after the 1897 British Colonial Inva'}</p>
-          <h1 className="prologue-type">{screen === 'history' ? '1897' : '2666'}</h1>
+          <p className="prologue-kicker">{screen === 'history' ? 'THE YEAR IS' : '769 years later'}</p>
+          <h1 className="prologue-type">{screen === 'history' ? '2666' : '2666'}</h1>
           <div className="prologue-copy">
             {screen === 'history' ? <>
-              <p>British colonial troops invade Benin Kingdom &amp; loot thousands of cultural objects.</p>
+              <p>All the Benin Bronzes are repatriated &amp; from Western Museums.</p>
               <p>Many end up in Western museums.</p>
             </> : <p>All the Benin Bronzes are repatriated from Western Museums.</p>}
           </div>
