@@ -30,6 +30,7 @@ export default function EpisodeExperience() {
         <p>{hints.evade}</p>
       </div>
       <p id="idia-player-status" role="status" />
+      <p id="bronze-pickup-amount" role="status" aria-atomic="true" />
       <p id="cupid-performance-notice" role="status" hidden />
       <div id="idia-player-entrance-name" className="cupid-name-tag venus-label">Venus<sup className="idia-suffix">(B)</sup></div>
       <div id="episode-hud">

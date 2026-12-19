@@ -783,9 +783,22 @@ body:has(#cupid-id-overlay.visible) :is(#venus-goals, #idia-map-tips) {
 }
 
 /* Screenshot mode only hides presentation; the episode keeps running. */
+#bronze-pickup-amount {
+    position: fixed;
+    inset: 50% auto auto 50%;
+    transform: translate(-50%, -50%);
+    z-index: 1000;
+    margin: 0;
+    color: #16b783;
+    font: 700 clamp(2.5rem, 9vw, 7rem)/1 var(--app-font);
+    -webkit-text-stroke: 1px #000;
+    text-shadow: 3px 3px #008de8;
+    white-space: nowrap;
+    pointer-events: none;
+}
 body[data-episode-screenshot="true"] :is(
   #controls-container, #scene-status-notice, #idia-player-status, #roster-list, #cupid-id-overlay,
-  #info-modal, .cupid-name-tag, .game-notices, #episode-hud, [aria-label="Viewing recommendation"]
+  #info-modal, .cupid-name-tag, .game-notices, #episode-hud, #bronze-pickup-amount, [aria-label="Viewing recommendation"]
 ) {
   visibility: hidden !important;
   pointer-events: none !important;
@@ -1662,6 +1675,7 @@ button.episode-map-dot:focus-visible {
 
 /* Prologue and the pause menu's fullscreen mission replay */
 .episode-entry, #fund-decision {
+    --intro-counter-gap: max(26px, 4dvh);
     --ink: #f4e6d0;
     --prologue-accent: #10b981;
     --gutter: clamp(20px, 5vw, 96px);
@@ -1819,11 +1833,13 @@ button.episode-map-dot:focus-visible {
 .episode-entry [data-screen=question]:has(> .intro-responses),
 #fund-decision[data-phase="decision"] > .prologue-page {
     padding-bottom: calc(max(4dvh, env(safe-area-inset-bottom), 16px) + 66px);
-    gap: max(26px, 4dvh);
+    gap: var(--intro-counter-gap);
 }
 .episode-entry [data-screen=hold] > h1 { margin-top: auto; }
 /* Reserve the 40-layer shadow’s vertical reach plus the digits’ optical offset. */
-.episode-entry [data-screen=hold] > .mission-amount { margin-bottom: calc(38.2px + .04em); }
+:is(.episode-entry [data-screen=hold], .mission-statement) > .mission-amount {
+    margin-bottom: calc(38.2px + .04em);
+}
 .episode-entry [data-screen=hold] > p { margin-bottom: auto; }
 .episode-entry [data-screen=question]:has(> .intro-responses) > .prologue-copy { margin-block: auto; }
 #fund-decision[data-phase="decision"] > .prologue-page > p:first-child { margin-top: auto; }
@@ -1881,13 +1897,15 @@ button.episode-map-dot:focus-visible {
 }
 .mission-heading { font-size: .85em; letter-spacing: .2em; }
 .mission .mission-statement {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--intro-counter-gap, max(26px, 4dvh));
     width: 100%;
     font-size: min(6vw, 6dvh);
     line-height: 1.05;
     font-weight: 700;
     color: var(--ink);
 }
-.mission-statement .mission-amount { margin-bottom: clamp(10px, 3dvh, 36px); }
 .mission-amount {
     paint-order: normal;
     position: relative;
@@ -1934,6 +1952,7 @@ button.episode-map-dot:focus-visible {
 }
 @media (max-height: 530px) and (orientation: landscape) {
     .prologue-page:not([data-screen=mission]) { padding-top: 12px; }
+    .episode-entry { --intro-counter-gap: 12px; }
     .prologue-page:not([data-screen=mission], [data-screen=title]) { gap: 12px; }
     [data-screen=title] button { margin-top: 12px; }
     .prologue-page:is([data-screen=history], [data-screen=future]) { padding-top: 12px; }

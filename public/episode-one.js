@@ -255,9 +255,15 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=notices';
         const GROUND_LEVEL = DESKTOP_GROUND_LEVEL;
         let updateFundPickups;
         const fundDialog = sceneRoot.querySelector('#fund-decision');
+        const pickupAmount = document.getElementById('bronze-pickup-amount');
+        let pickupAmountTimer;
         const notices = createNotifications(sceneRoot, () => settings.reduced);
         const { notify } = notices;
         fundDialog.addEventListener('bronze-sold', ({ detail }) => {
+            pickupAmount.textContent = detail.amount;
+            clearTimeout(pickupAmountTimer);
+            pickupAmountTimer = window.setTimeout(() => { pickupAmount.textContent = ''; }, 1800);
+            playPickupChime();
             if (fundDialog.dataset.phase === 'complete') return;
             notify('collected');
             notify('sale', detail.amount);
@@ -584,6 +590,23 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=notices';
             source.playbackRate.value = 0.88 + Math.random() * 0.24;
             source.connect(gain).connect(masterGainNode);
             source.start();
+        }
+
+        function playPickupChime() {
+            if (audioCtx?.state !== 'running' || !masterGainNode || !globalVolume) return;
+            const now = audioCtx.currentTime;
+            for (const [index, frequency] of [660, 880, 1100].entries()) {
+                const start = now + index * 0.075;
+                const tone = trackSceneAudioNode(audioCtx.createOscillator());
+                const envelope = audioCtx.createGain();
+                tone.frequency.value = frequency;
+                envelope.gain.setValueAtTime(0.001, start);
+                envelope.gain.exponentialRampToValueAtTime(0.16, start + 0.02);
+                envelope.gain.exponentialRampToValueAtTime(0.001, start + 0.2);
+                tone.connect(envelope).connect(masterGainNode);
+                tone.start(start);
+                tone.stop(start + 0.2);
+            }
         }
 
         function playSelectionSound() {
@@ -1354,7 +1377,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=notices';
                 street.frame(scene, camera, idiaPlayer.visibleModel?.position, settings.reduced || isPaused || isInfoModalOpen(), guards);
                 syncStreetAudio();
             } finally {
-                if (rosterPortrait) camera.clearViewOffset();
+                if (rosterPortrait) frameGameplayCamera();
                 hiddenModels.forEach(model => { model.visible = true; });
             }
         }
@@ -2152,11 +2175,16 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=notices';
             renderEpisodeFrame();
         }
 
+        function frameGameplayCamera(width = container.clientWidth || window.innerWidth,
+            height = container.clientHeight || window.innerHeight) {
+            // Lower the street in the viewport while keeping camera movement and world coordinates intact.
+            camera.setViewOffset(width, height, 0, -height * 0.1, width, height);
+        }
+
         function resizeSceneRenderer() {
             const width = container.clientWidth || window.innerWidth;
             const height = container.clientHeight || window.innerHeight;
-            camera.aspect = width / height;
-            camera.updateProjectionMatrix();
+            frameGameplayCamera(width, height);
             renderer.setSize(width, height, false);
         }
 
