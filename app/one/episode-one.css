@@ -2128,7 +2128,7 @@ button.episode-map-dot:focus-visible {
             width: max-content;
             font-size: var(--but-size);
             translate: -50% 0;
-            animation: resale-shift .3s .75s ease-out forwards;
+            animation: resale-shift .2s .25s ease-out forwards;
             scale: calc((1 - .8 * var(--g)) * (1 - .8 * var(--g)));
             transform-origin: center bottom;
             span {
@@ -2137,7 +2137,7 @@ button.episode-map-dot:focus-visible {
                 left: calc(100% - .035em);
                 position: absolute;
                 opacity: 0;
-                animation: resale-blink .9s 1.05s steps(1) 2;
+                animation: resale-blink .4s .45s steps(1) 2;
             }
         }
         .resale-line::after { content: none; }
