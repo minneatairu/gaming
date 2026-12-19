@@ -5,7 +5,7 @@ import "./game-button.css";
 import ButtonSounds from "@/components/ButtonSounds";
 import { Analytics } from "@vercel/analytics/react";
 
-export const metadata = { title: 'Igún Street' };
+export const metadata = { title: 'Unconditionally' };
 
 export default function RootLayout({
   children,
