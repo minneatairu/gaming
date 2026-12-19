@@ -39,7 +39,8 @@ export default function EpisodeExperience() {
             <dt>Runtime</dt>
             <dd id="episode-timecode">00:00:00</dd>
           </dl>
-          <div role="group" id="episode-scene-map" aria-label="Episode map">
+          <div role="group" id="episode-scene-map" aria-label="Episode map with the main street marked in red">
+            <span className="episode-map-main-street" aria-hidden="true" />
             <span className="episode-map-direction north" aria-hidden="true">N</span>
             <span className="episode-map-direction south" aria-hidden="true">S</span>
             <span className="episode-map-direction east" aria-hidden="true">E</span>
@@ -63,7 +64,6 @@ export default function EpisodeExperience() {
           <span>Vehicles <b id="traffic-count">—</b></span>
         </div>
         <VenusFund />
-        <small className="game-disclaimer">BBL is a commentary on anti-repatriation discourse.</small>
         <AuctionItem />
       </div>
     </main>

@@ -64,6 +64,7 @@ test('only the two NEPA transition clips are shipped as audio assets', () => {
 test('Play prepares Venus B once while HOLD leaves the scene hidden without an auction', async () => {
   const submissions = [];
   let visitor;
+  let rememberedChoice;
   const game = React.createElement('main');
   const state = [];
   let cursor;
@@ -84,7 +85,13 @@ test('Play prepares Venus B once while HOLD leaves the scene hidden without an a
     '../../public/episode-one/character-shadow': load('public/episode-one/character-shadow.js', {}),
   }, {
     AbortSignal, crypto: require('node:crypto'),
-    localStorage: { getItem: () => visitor, setItem: (_, value) => { visitor = value; } },
+    localStorage: {
+      getItem: key => key === 'bbl-intro-visitor' ? visitor : rememberedChoice,
+      setItem: (key, value) => {
+        if (key === 'bbl-intro-visitor') visitor = value;
+        else rememberedChoice = value;
+      },
+    },
     fetch: async (_, options) => {
       submissions.push(JSON.parse(options.body));
       return { ok: true, json: async () => ({ hold: 12, fund: 1 }) };
@@ -104,6 +111,8 @@ test('Play prepares Venus B once while HOLD leaves the scene hidden without an a
       if (click) return click;
     }
   }
+  render();
+  effects.forEach(effect => effect());
   assert.doesNotMatch(renderToStaticMarkup(render()[1]), /role="progressbar"/);
   findButton('Play')();
   assert.ok(renderToStaticMarkup(render()[1]).includes('2/6'));
@@ -118,6 +127,7 @@ test('Play prepares Venus B once while HOLD leaves the scene hidden without an a
   const hold = findButton('HOLD');
   await Promise.all([hold(), hold()]);
   const [inactive, outcome] = render();
+  const rememberedHold = rememberedChoice;
   assert.equal(inactive.props.children.props.children, game);
   assert.equal(inactive.props['data-preloading'], true);
   assert.equal(inactive.props['aria-hidden'], true);
@@ -173,6 +183,20 @@ test('Play prepares Venus B once while HOLD leaves the scene hidden without an a
   assert.equal(replay.ref.current.open, false);
   assert.equal(render()[0].props.children.props.value, auction);
   assert.equal(render()[0].props.children.props.children, game);
+  assert.equal(submissions.length, 2);
+
+  function reopen() {
+    state.length = 0;
+    render();
+    effects.forEach(effect => effect());
+    return renderToStaticMarkup(render()[1]);
+  }
+  assert.match(reopen(), /Loading Igùn Street/);
+  rememberedChoice = rememberedHold;
+  assert.match(reopen(), /Visitors have chosen to HOLD/);
+  rememberedChoice = JSON.stringify({ choice: 'FUND', savedAt: Date.now() - 86400000 });
+  reopen();
+  assert.ok(findButton('Play'));
   assert.equal(submissions.length, 2);
 });
 

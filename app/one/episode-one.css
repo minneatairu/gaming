@@ -792,7 +792,11 @@ body:has(#cupid-id-overlay.visible) :is(#venus-goals, #idia-map-tips) {
     color: #16b783;
     font: 700 clamp(2.5rem, 9vw, 7rem)/1 var(--app-font);
     -webkit-text-stroke: 1px #000;
-    text-shadow: 3px 3px #008de8;
+    text-shadow:
+        1px 1px #008de8, 2px 2px #008de8, 3px 3px #008de8,
+        4px 4px #008de8, 5px 5px #008de8, 6px 6px #008de8,
+        7px 7px #008de8, 8px 8px #008de8, 9px 9px #008de8,
+        10px 10px #008de8, 11px 11px #008de8, 12px 12px #008de8;
     white-space: nowrap;
     pointer-events: none;
 }
@@ -1065,6 +1069,17 @@ body[data-episode-screenshot="true"] :is(
     pointer-events: auto;
     touch-action: none;
 }
+.episode-map-main-street {
+    position: absolute;
+    /* The street center is x=0, with 5% map padding at both ends. */
+    inset-block: 5%;
+    left: 50%;
+    width: 2px;
+    transform: translateX(-50%);
+    background: #ef4444;
+    border-radius: 2px;
+    pointer-events: none;
+}
 .episode-map-direction {
     position: absolute;
     font-weight: 700;
@@ -1292,7 +1307,7 @@ button.episode-map-dot:focus-visible {
     animation-play-state: paused;
 }
 
-#episode-stats[hidden] ~ :is(#game-population, .venus-fund, .game-disclaimer, .auction-item) { display: none; }
+#episode-stats[hidden] ~ :is(#game-population, .venus-fund, .auction-item) { display: none; }
 
 #episode-hud > [aria-live=polite] { white-space: normal; }
 #episode-hud {
@@ -1425,16 +1440,6 @@ button.episode-map-dot:focus-visible {
     .venus-fund :is(td, th) { padding-block: 5px; }
 }
 
-.game-disclaimer {
-    width: min(18rem, 100%);
-    margin-left: auto;
-    font-size: inherit;
-    text-align: center;
-    white-space: normal;
-    text-wrap: balance;
-    text-shadow: 0 1px 3px #000, 0 0 5px #000;
-    pointer-events: none;
-}
 
 #scene-settings {
     --line: rgb(244 230 208 / 19%);
