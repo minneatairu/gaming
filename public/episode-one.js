@@ -2,7 +2,7 @@ import { createNotifications } from '/episode-one/notifications.js?v=funding-pro
 import { createCharacterContacts } from '/episode-one/character-contacts.js';
 import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js?v=45-105';
 import { createStreetAudio } from '/episode-one/street-audio.js';
-import { createIgunStreet } from '/episode-one/igun-street.js?v=bus-doors';
+import { createIgunStreet } from '/episode-one/igun-street.js?v=collection-bus';
 import { createHeelClick } from '/episode-one/heel-click.js';
 import { createCastLighting } from '/episode-one/cast-lighting.js';
 import { createPopulation } from '/episode-one/population.js';
@@ -258,6 +258,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=notices';
         const notices = createNotifications(sceneRoot, () => settings.reduced);
         const { notify } = notices;
         fundDialog.addEventListener('bronze-sold', ({ detail }) => {
+            addBallToCollectionBus();
             pickupAmount.textContent = detail.amount;
             pickupAmount.toggleAttribute('data-funding-outcome', Boolean(detail.outcome) && !settings.reduced);
             clearTimeout(pickupAmountTimer);
@@ -278,6 +279,25 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=notices';
         const groundSize = 240;
         const planeGeometry = new THREE.PlaneGeometry(groundSize, groundSize);
         const street = createIgunStreet(renderer, GROUND_LEVEL, 6.5);
+        const collectionCargo = new THREE.Group();
+        const cargoBallRadius = street.scale * 0.23;
+        const cargoBallGeometry = new THREE.SphereGeometry(cargoBallRadius, 16, 12);
+        const cargoBallMaterial = new THREE.MeshStandardMaterial({
+            color: 0xffd352, emissive: 0xff9500, emissiveIntensity: 0.6, roughness: 0.25,
+        });
+        scene.add(collectionCargo);
+
+        function addBallToCollectionBus() {
+            const index = collectionCargo.children.length;
+            const ball = new THREE.Mesh(cargoBallGeometry, cargoBallMaterial);
+            const spacing = cargoBallRadius * 2.08;
+            ball.position.set(
+                (index % 3 - 1) * spacing,
+                cargoBallRadius + Math.floor(index / 18) * spacing,
+                (Math.floor(index / 3) % 6 - 3) * spacing,
+            );
+            collectionCargo.add(ball);
+        }
 
         // Receive cast shadows on the street's procedural ground.
         const shadowPlane = new THREE.Mesh(
@@ -1248,7 +1268,8 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=notices';
             const target = bounds.getCenter(new THREE.Vector3());
             target.y = bounds.min.y + height * 0.72;
             const portraitTarget = model.worldToLocal(target);
-            focusOnGuard({ model, focusTarget: portraitTarget, portraitTarget, focusDistance: Math.max(controls.minDistance, height * 1.5) / 1.35 }, true);
+            const focusDistance = Math.max(controls.minDistance, height * 1.1) / 1.35;
+            focusOnGuard({ model, focusTarget: portraitTarget, portraitTarget, focusDistance }, true);
             sceneRoot.style.removeProperty('--cupid-portrait-image');
             const fund = document.querySelector('.venus-fund').dataset;
             document.getElementById('venus-fund-name').textContent = fund.label;
@@ -1352,6 +1373,9 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=notices';
         const cupidFinishes = createCupidFinishes(THREE, cupidColor);
         const venusStyle = createVenusStyle(THREE, loader, stylePreview, cupidFinishes.ear);
         function renderEpisodeFrame() {
+            const roof = street.collectionBusRoof();
+            collectionCargo.position.set(roof.x, roof.y, roof.z);
+            collectionCargo.rotation.y = roof.yaw;
             stylePreview.frame();
             const shadowCenter = idiaPlayer.visibleModel?.getWorldPosition(idiaShadowCenter);
             idiaShadowFollow.update(shadowCenter ?? null);
@@ -1977,10 +2001,8 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=notices';
             controls.enableRotate = !idiaPlayer.entranceCameraActive;
             controls.enableZoom = true;
 
-            if (!settings.reduced) {
-                const allowJams = cupidEntranceComplete && idiaPlayer.hasWalked;
-                street.advanceTraffic(Math.min(delta, 0.1), idiaPlayer.visibleModel?.position, guards, allowJams);
-            }
+            const allowJams = cupidEntranceComplete && idiaPlayer.hasWalked;
+            street.advanceTraffic(Math.min(delta, 0.1), idiaPlayer.visibleModel?.position, guards, allowJams, settings.reduced);
             // Include performance departures in the movement checked below.
             for (const guard of guards) {
                 const p = guard.model?.position;

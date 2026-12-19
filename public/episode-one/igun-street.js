@@ -1,5 +1,5 @@
 import { createCupidTraffic } from './cupid-traffic.js';
-import { createStreetPlayer } from './street-player.js?v=contacts';
+import { createStreetPlayer } from './street-player.js?v=collection-bus';
 import { createStreetNavigation } from './street-navigation.js?v=player';
 
 // Environment pass adapted from Igun Street Two Salon Posters.
@@ -3148,6 +3148,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     return [a, b];
   })();
   function cargoIndex(v) {
+    if (v.collector) return -1;
     return v.type === 'bus' && !v.extra ? (v.index === 0 ? 0 : v.index === 4 ? 1 : -1) : -1;
   }
 
@@ -4159,7 +4160,11 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       pitch: type === 'bus' ? rand(225, 280) : rand(390, 490),
     };
   }
+  const collectionBus = makeV('bus', -17, 1, 2.2, 7);
+  collectionBus.collector = true;
+  collectionBus.lane = 3.45;
   const fleet = [
+      collectionBus,
       makeV('bus', 34, -1, 3.1, 0),
       makeV('bus', 55, -1, 4.6, 1),
       makeV('bus', 6, 1, 3.5, 2),
@@ -4607,7 +4612,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   }
   function jam() {
     if (blocker) return;
-    let choices = traffic.filter((v) => v.type === 'bus' && v.state === 'cruise' && v.z > 3 && v.z < 100);
+    let choices = traffic.filter((v) => v.type === 'bus' && !v.collector && v.state === 'cruise' && v.z > 3 && v.z < 100);
     let v = choices[0];
     if (v) {
       blocker = v;
@@ -4650,6 +4655,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       }
     }
     for (const v of traffic) {
+      if (v.collector) continue;
       v.cooldown = Math.max(0, v.cooldown - dt);
       if (v.state === 'parked') {
         v.dwell -= dt;
@@ -5148,7 +5154,34 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     (stall.kind === 'collapsed' ? stall.side * 5.8 : stall.x) * scale,
     (entranceZ - stall.z) * scale,
   ]);
-  function advanceTraffic(dt, actor, guards = [], allowJams = false) {
+  function followWithCollectionBus(dt) {
+    const bus = collectionBus;
+    const side = Math.abs(player.x) > 2 ? Math.sign(player.x) : Math.sign(bus.x) || 1;
+    const gap = player.z - bus.z;
+    const targetZ = C(player.z - C(gap, -5, 5), -26, 147);
+    const dz = C(targetZ - bus.z, -1.3 * dt, bus.rate * dt);
+    const dx = C(side * 3.45 - bus.x, -0.9 * dt, 0.9 * dt);
+    bus.v = 0;
+    // Try the lane change with the forward step, then yield the lane change if blocked.
+    for (const stepX of [dx, 0]) {
+      if (!stepX && !dz) break;
+      const x = bus.x + stepX;
+      const z = bus.z + dz;
+      const steer = C(stepX / Math.max(Math.abs(dz), dt), -0.35, 0.35);
+      const yaw = PI + steer * (dz < 0 ? -1 : 1);
+      if (occupied(bus, x, z, yaw, 0.24)) continue;
+      const distance = Math.hypot(stepX, dz);
+      Object.assign(bus, { x, z, a: yaw, v: distance / dt });
+      bus.travel += Math.sign(dz || 1) * distance;
+      break;
+    }
+    bus.brake = bus.v < 0.1;
+  }
+  function collectionBusRoof() {
+    const [x, y, z] = local([0, 2.03, 0], collectionBus);
+    return { x: x * scale, y: groundLevel + y * scale, z: (entranceZ - z) * scale, yaw: -collectionBus.a };
+  }
+  function advanceTraffic(dt, actor, guards = [], allowJams = false, reduced = false) {
     // Let normal traffic move during the entrance without consuming the initial grace period.
     if (!allowJams) nextJam = clock + dt + firstJamDelay;
     pedestrians.length = 0;
@@ -5161,7 +5194,10 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       player.z = entranceZ - actor.z / scale;
     }
     const steps = Math.max(1, Math.ceil(dt / 0.025));
-    for (let i = 0; i < steps; i++) update(dt / steps);
+    for (let i = 0; i < steps; i++) {
+      if (!reduced) update(dt / steps);
+      if (actor && dt > 0) followWithCollectionBus(dt / steps);
+    }
     if (guards.length) cupidTraffic.predict(traffic);
   }
   function frame(scene, camera, actor, reduced = false, guards = []) {
@@ -5216,6 +5252,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     ...navigation,
     createPlayer,
     advanceTraffic,
+    collectionBusRoof,
     steerCupid: cupidTraffic.steer,
     vehicleCount,
     pickupPositions,

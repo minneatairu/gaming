@@ -64,7 +64,7 @@ test('only the two NEPA transition clips are shipped as audio assets', () => {
 test('Play prepares Venus B once while HOLD leaves the scene hidden without an auction', async () => {
   const submissions = [];
   let visitor;
-  let rememberedChoice;
+  const rememberedChoice = JSON.stringify({ choice: 'FUND', savedAt: Date.now() });
   const game = React.createElement('main');
   const state = [];
   let cursor;
@@ -89,7 +89,7 @@ test('Play prepares Venus B once while HOLD leaves the scene hidden without an a
       getItem: key => key === 'bbl-intro-visitor' ? visitor : rememberedChoice,
       setItem: (key, value) => {
         if (key === 'bbl-intro-visitor') visitor = value;
-        else rememberedChoice = value;
+        else assert.fail('unexpected intro cache write');
       },
     },
     fetch: async (_, options) => {
@@ -127,7 +127,6 @@ test('Play prepares Venus B once while HOLD leaves the scene hidden without an a
   const hold = findButton('HOLD');
   await Promise.all([hold(), hold()]);
   const [inactive, outcome] = render();
-  const rememberedHold = rememberedChoice;
   assert.equal(inactive.props.children.props.children, game);
   assert.equal(inactive.props['data-preloading'], true);
   assert.equal(inactive.props['aria-hidden'], true);
@@ -187,17 +186,9 @@ test('Play prepares Venus B once while HOLD leaves the scene hidden without an a
   assert.equal(render()[0].props.children.props.children, game);
   assert.equal(submissions.length, 2);
 
-  function reopen() {
-    state.length = 0;
-    render();
-    effects.forEach(effect => effect());
-    return renderToStaticMarkup(render()[1]);
-  }
-  assert.match(reopen(), /Loading Igùn Street/);
-  rememberedChoice = rememberedHold;
-  assert.match(reopen(), /Visitors have chosen to HOLD/);
-  rememberedChoice = JSON.stringify({ choice: 'FUND', savedAt: Date.now() - 86400000 });
-  reopen();
+  state.length = 0;
+  render();
+  effects.forEach(effect => effect());
   assert.ok(findButton('Play'));
   assert.equal(submissions.length, 2);
 });

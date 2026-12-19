@@ -89,7 +89,7 @@ export function createStreetPlayer({
   }
   function onBusRoof(v, x, z) {
     let [u, w] = roofLocal(v, x, z);
-    return v.type === 'bus' && cargoIndex(v) < 0 && Math.abs(u) <= 0.76 && w >= -1.25 && w <= 1.72;
+    return v.type === 'bus' && !v.collector && cargoIndex(v) < 0 && Math.abs(u) <= 0.76 && w >= -1.25 && w <= 1.72;
   }
   function setFootHeight(h) {
     player.y = Math.max(0, h - humpHeight(player.x, player.z));

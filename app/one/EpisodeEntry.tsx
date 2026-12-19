@@ -15,8 +15,6 @@ import { hasPrice } from '../auctioneer/proceeds';
 
 const narrative = ['history', 'future', 'venus', 'terms'] as const;
 const fundingReadTimeMs = 4000;
-const introChoiceKey = 'igun-street-intro-choice';
-const introChoiceLifetimeMs = 24 * 60 * 60 * 1000;
 // Shared by the gameplay HUD and the intro, which are sibling elements.
 const labelStyle = { '--venus-shadow': characterShadow(Math.PI / 4) } as CSSProperties;
 
@@ -86,12 +84,11 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
   const entering = initialScreen === 'mission';
   const [fading, setFading] = useState(false);
   const [countComplete, setCountComplete] = useState(false);
-  const [returningToGame, setReturningToGame] = useState(false);
   const [sceneFailed, setSceneFailed] = useState(false);
 
   useEffect(() => {
     if (!preparing || preparedScene.current) return;
-    const url = '/episode-one.js?v=street-updates';
+    const url = '/episode-one.js?v=collection-bus';
     const scene = import(/* webpackIgnore: true */ url).then(async module => {
       await module.ready;
       return module.beginEpisode;
@@ -110,7 +107,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
     let timer: number;
     // Give players time to read the final funding goal while the scene prepares.
     const briefing = new Promise<void>(resolve => {
-      timer = window.setTimeout(resolve, returningToGame ? 0 : fundingReadTimeMs);
+      timer = window.setTimeout(resolve, fundingReadTimeMs);
     });
     Promise.all([briefing, preparedScene.current]).then(([, beginEpisode]) => {
       if (disposed) return;
@@ -118,7 +115,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
       setFading(true);
     }).catch(() => { if (!disposed) setSceneFailed(true); });
     return () => { disposed = true; clearTimeout(timer); };
-  }, [entering, countComplete, returningToGame]);
+  }, [entering, countComplete]);
   const [auction, setAuction] = useState<typeof items>([]);
   const [supporters, setSupporters] = useState<number | null>(null);
   const [hold, setHold] = useState<number | null>(null);
@@ -126,31 +123,6 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
   const [failed, setFailed] = useState(false);
   const submitting = useRef(false);
   const showingHold = screen === 'hold';
-  const checkedRememberedChoice = useRef(false);
-
-  useEffect(() => {
-    if (checkedRememberedChoice.current) return;
-    checkedRememberedChoice.current = true;
-    try {
-      const raw = localStorage.getItem(introChoiceKey);
-      if (!raw) return;
-      const { choice, savedAt, hold } = JSON.parse(raw);
-      const age = Date.now() - savedAt;
-      if (!Number.isFinite(savedAt) || age < 0 || age >= introChoiceLifetimeMs) return;
-      if (choice === 'HOLD' && Number.isSafeInteger(hold) && hold >= 0) {
-        setHold(hold);
-        setInitialScreen('hold');
-      } else if (choice === 'FUND') {
-        setReturningToGame(true);
-        setPreparing(true);
-        setAuction(generateAuctionList(items.filter(hasPrice)));
-        setCountComplete(true);
-        setInitialScreen('mission');
-      }
-    } catch {
-      // If browser storage is unavailable or invalid, use the normal intro.
-    }
-  }, []);
 
   useEffect(() => {
     if (!showingHold) return;
@@ -194,11 +166,6 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
       if (!response.ok) throw new Error('Decision unavailable');
       const data = await response.json();
       if (!Number.isSafeInteger(data.hold)) throw new Error('Invalid count');
-      try {
-        localStorage.setItem(introChoiceKey, JSON.stringify({ choice, savedAt: Date.now(), hold: data.hold }));
-      } catch {
-        // A confirmed choice still takes effect if it cannot be remembered.
-      }
       if (choice === 'HOLD') {
         setHold(data.hold);
         advance('hold');
@@ -358,7 +325,6 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
         </>}
         {screen === 'mission' && (sceneFailed
           ? <p role="alert">The scene couldn’t load. Check your connection and WebGL support, then reload.</p>
-          : returningToGame ? <p role="status">Loading Igùn Street…</p>
           : <MissionBriefing onComplete={setCountComplete} playerCount={supporters} reduced={reduced} />)}
         {screen === 'hold' && hold !== null && <>
           <h1>The Bronzes remain in the West.</h1>
