@@ -158,5 +158,14 @@ export function createCharacterContacts(street, guards, ground) {
       }
     }
   }
-  return { movePlayer, moveCupid, recover };
+  function cameraBoxes() {
+    return guards.filter(g => visible(g) && g.bodyHeight > 0).map(g => {
+      const { x, y, z } = g.model.position;
+      const r = radius(g) / scale;
+      const cx = x / scale, cy = (y - ground) / scale, cz = entranceZ - z / scale;
+      return [cx - r, cy, cz - r, cx + r, cy + g.bodyHeight / scale, cz + r];
+    });
+  }
+
+  return { movePlayer, moveCupid, recover, cameraBoxes };
 }

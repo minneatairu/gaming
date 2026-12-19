@@ -337,13 +337,26 @@ export function createStreetPlayer({
     return limit;
   }
 
-  function camera(dt) {
+  function vehicleCameraCast(start, end, vehicle, radius = cameraRadius) {
+    const c = Math.cos(vehicle.a), s = Math.sin(vehicle.a);
+    const relative = ([x, y, z]) => {
+      const dx = x - vehicle.x, dz = z - vehicle.z;
+      return [dx * c - dz * s, y, dx * s + dz * c];
+    };
+    const halfWidth = vehicle.width / 2, halfLength = vehicle.length / 2;
+    const box = [-halfWidth, humpVehicleHeight(vehicle), -halfLength, halfWidth, vehicleTop(vehicle), halfLength];
+    return cameraCast(relative(start), relative(end), [box], radius);
+  }
+
+  function camera(dt, castBoxes = []) {
     const { distance, elevation } = presets[perspective];
     const p = player,
       h = height,
       d = distance;
     let focus = [p.x, p.y + humpHeight(p.x, p.z) + h * (perspective === 'shoulder' ? 0.76 : 0.59), p.z],
       side = perspective === 'shoulder' ? 0.92 : 0;
+    const nearbyVehicles = vehicles().filter(vehicle => !vehicle.remove &&
+      Math.hypot(vehicle.x - p.x, vehicle.z - p.z) <= d + 3);
     const option = (offset, lift = 0) => {
       let yaw = (perspective === 'third' ? orbitYaw : p.a) + offset,
         e = C(elevation + lift, -0.28, 1.34),
@@ -353,13 +366,17 @@ export function createStreetPlayer({
         focus[1] + Math.sin(e) * d,
         focus[2] - Math.cos(yaw) * back - Math.sin(yaw) * side,
       ];
+      let clearance = Math.min(cameraCast(focus, end), cameraCast(focus, end, castBoxes));
+      for (const vehicle of nearbyVehicles) {
+        clearance = Math.min(clearance, vehicleCameraCast(focus, end, vehicle));
+      }
       return {
         offset,
         lift,
         yaw,
         e,
         end,
-        f: cameraCast(focus, end),
+        f: clearance,
         length: Math.hypot(...end.map((v, i) => v - focus[i])),
       };
     };
@@ -411,6 +428,7 @@ export function createStreetPlayer({
     elevatedAbove,
     vehicleTop,
     cameraCast,
+    vehicleCameraCast,
     get perspective() {
       return perspective;
     },

@@ -1,5 +1,5 @@
 import { createCupidTraffic } from './cupid-traffic.js';
-import { createStreetPlayer } from './street-player.js?v=read-signs';
+import { createStreetPlayer } from './street-player.js?v=dynamic-camera';
 import { createStreetNavigation } from './street-navigation.js?v=player';
 
 // Environment pass adapted from Igun Street Two Salon Posters.
@@ -5125,17 +5125,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     const { point, axis, side } = sign;
     if ((from[axis] - point[axis]) * side <= 0) return false;
     if (motion.cameraCast(from, point, cameraObstacles, 0) < 1) return false;
-    return !traffic.some(vehicle => {
-      if (vehicle.remove) return false;
-      const c = Math.cos(vehicle.a), s = Math.sin(vehicle.a);
-      const relative = ([x, y, z]) => {
-        const dx = x - vehicle.x, dz = z - vehicle.z;
-        return [dx * c - dz * s, y, dx * s + dz * c];
-      };
-      const halfWidth = vehicle.width / 2, halfLength = vehicle.length / 2;
-      const box = [-halfWidth, humpVehicleHeight(vehicle), -halfLength, halfWidth, motion.vehicleTop(vehicle), halfLength];
-      return motion.cameraCast(relative(from), relative(point), [box], 0) < 1;
-    });
+    return !traffic.some(vehicle => !vehicle.remove && motion.vehicleCameraCast(from, point, vehicle, 0) < 1);
   }
 
   function readableSign(position, cameraPosition, isInView) {

@@ -164,3 +164,24 @@ test('a vehicle blocks a street sign until it moves, while a high sign stays vis
   assert.equal(canRead(eye, poster), true);
   assert.equal(canRead([9, 1.35, 0], poster), false);
 });
+
+test('the gameplay camera keeps clear of a turning bus and a CUPID, then restores zoom', () => {
+  const bus = { type: 'bus', x: 0, z: -4, a: Math.PI / 4, width: 1.86, length: 4.15 };
+  const traffic = [];
+  const motion = fixture(traffic);
+  const framing = motion.camera(0.025);
+  const focus = [0, 1.8 * 0.59, 0];
+  traffic.push(bus);
+  let view = motion.camera(0.025);
+  assert.equal(motion.vehicleCameraCast(focus, [view.x, view.y, view.z], bus), 1);
+  assert.ok(view.distance < framing.distance);
+
+  traffic.pop();
+  assert.ok(motion.camera(0.025).distance > view.distance);
+  const cupid = [-0.65, 0, -3, 0.65, 2.6, -2];
+  view = motion.camera(0.025, [cupid]);
+  assert.equal(motion.cameraCast(focus, [view.x, view.y, view.z], [cupid]), 1);
+  const restored = motion.camera(0.025);
+  assert.ok(restored.distance >= view.distance);
+  assert.equal(restored.yaw, framing.yaw);
+});
