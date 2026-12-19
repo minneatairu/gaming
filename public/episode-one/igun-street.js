@@ -5109,7 +5109,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       point: [sign.front - sign.stall.side * 0.025, (sign.top + sign.bottom) / 2, sign.z],
       axis: 0,
       side: -sign.stall.side,
-      range: 13,
+      range: 16,
     })),
     {
       title: 'Igùn Street Gate',
@@ -5117,7 +5117,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       point: [0, 7.65, -0.78],
       axis: 2,
       side: -1,
-      range: 19,
+      range: 22,
     },
   ];
 
@@ -5142,7 +5142,6 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     if (!motion) return null;
     const { x, z } = navigation.local(position);
     const camera = navigation.local(cameraPosition);
-    const eye = [x, (position.y - groundLevel) / scale + 1.35, z];
     const view = [camera.x, (cameraPosition.y - groundLevel) / scale, camera.z];
     let nearest = null, nearestDistance = Infinity;
     for (const sign of readableSigns) {
@@ -5150,7 +5149,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       const distance = Math.hypot(sx - x, sz - z);
       if (distance > sign.range || distance >= nearestDistance ||
           !isInView(sx * scale, groundLevel + sy * scale, (entranceZ - sz) * scale) ||
-          !signViewClear(eye, sign) || !signViewClear(view, sign)) continue;
+          !signViewClear(view, sign)) continue;
       nearest = sign;
       nearestDistance = distance;
     }
