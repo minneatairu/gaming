@@ -1012,31 +1012,30 @@ body[data-episode-screenshot="true"] :is(
     #street-read-prompt:not([hidden]) { display: none; }
 }
 #street-reading {
-    box-sizing: border-box;
-    width: min(92vw, 38rem);
+    width: fit-content;
+    max-width: 92vw;
     max-height: 90dvh;
-    padding: clamp(1rem, 4vw, 2rem);
-    border: 1px solid #19a0f5;
-    border-radius: 12px;
-    background: rgb(15 12 11 / 90%);
+    padding: 0;
+    border: 0;
+    background: transparent;
     color: #ead2b6;
     font-family: var(--app-font);
     text-align: center;
 }
-#street-reading::backdrop {
-    background: rgb(0 0 0 / 35%);
-    backdrop-filter: blur(6px);
-}
-#street-reading h2 { margin: 0 0 .75rem; }
+#street-reading::backdrop { background: transparent; }
 #street-reading img:not([hidden]) {
     display: block;
     max-width: 100%;
-    max-height: 52dvh;
-    margin: auto;
+    max-height: 86dvh;
     object-fit: contain;
 }
-#street-reading-transcript { white-space: pre-line; }
-#street-reading form { padding-bottom: .5rem; }
+#street-reading-transcript:not([hidden]) {
+    margin: 0;
+    font-size: clamp(1.4rem, 4vw, 3rem);
+    white-space: pre-line;
+    -webkit-text-stroke: 1px #000;
+    paint-order: stroke fill;
+}
 
 #venus-goals:not([hidden]),
 #power-notice:not([hidden]) {
@@ -1976,20 +1975,15 @@ button.episode-map-dot:focus-visible {
     padding-inline: .4em;
     font-size: min(10vw, 8dvh);
     font-weight: 700;
-    color: #17110a;
+    color: #fff;
+    -webkit-text-stroke: 1px #000;
 }
 .mission-support strong::before {
     content: "";
     position: absolute;
     z-index: -1;
     inset: 0;
-    background: #fed959;
-    clip-path: polygon(
-        50% 0%, 59.6% 14.3%, 75% 6.7%, 76.2% 23.8%, 93.3% 25%, 85.7% 40.4%,
-        100% 50%, 85.7% 59.6%, 93.3% 75%, 76.2% 76.2%, 75% 93.3%, 59.6% 85.7%,
-        50% 100%, 40.4% 85.7%, 25% 93.3%, 23.8% 76.2%, 6.7% 75%, 14.3% 59.6%,
-        0% 50%, 14.3% 40.4%, 6.7% 25%, 23.8% 23.8%, 25% 6.7%, 40.4% 14.3%
-    );
+    background: url("%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-1 -1 102 102' preserveAspectRatio='none'%3E%3Cpolygon points='50,0 59.6,14.3 75,6.7 76.2,23.8 93.3,25 85.7,40.4 100,50 85.7,59.6 93.3,75 76.2,76.2 75,93.3 59.6,85.7 50,100 40.4,85.7 25,93.3 23.8,76.2 6.7,75 14.3,59.6 0,50 14.3,40.4 6.7,25 23.8,23.8 25,6.7 40.4,14.3' fill='%23fed959' stroke='black' stroke-width='1' stroke-linejoin='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
 }
 .mission-flare { display: none; }
 @media (prefers-reduced-motion: no-preference) {
@@ -2117,6 +2111,7 @@ button.episode-map-dot:focus-visible {
     z-index: 200;
     pointer-events: none;
     color: var(--auction-subtitle-yellow, #e0bf2a);
+    text-shadow: var(--venus-shadow);
     width: max-content;
     max-width: min(80vw, 20rem);
     text-align: center;
@@ -2306,7 +2301,7 @@ button.episode-map-dot:focus-visible {
     font: 700 clamp(.78rem, 1vw, .95rem)/1.35 var(--app-font);
     text-align: left;
     white-space: normal;
-    text-shadow: 0 1px 3px #000, 0 0 5px #000;
+    text-shadow: none;
     pointer-events: none;
 }
 .game-notices[hidden] { display: none; }

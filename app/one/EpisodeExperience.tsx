@@ -24,13 +24,11 @@ export default function EpisodeExperience() {
         <GameButton size="icon" type="button" data-player-action="center" aria-label="Recenter camera">Center</GameButton>
       </div>
       <GameButton id="street-read-prompt" type="button" size="small" aria-keyshortcuts="R" hidden>Read</GameButton>
-      <dialog id="street-reading" aria-labelledby="street-reading-title">
-        <h2 id="street-reading-title" />
+      <dialog id="street-reading" aria-label="Street sign" aria-keyshortcuts="R Escape">
         {/* The game displays the original poster texture for the selected sign. */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img alt="" hidden />
         <p id="street-reading-transcript" />
-        <form method="dialog"><GameButton type="submit" autoFocus>Close</GameButton></form>
       </dialog>
       <div id="venus-goals" hidden aria-live="polite">
         <p data-listen={hints.listen} data-identify={hints.identify} />
