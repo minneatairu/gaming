@@ -4,6 +4,7 @@ import GameButton from '@/components/GameButton';
 import Image from "next/image";
 import { useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
 import VenusMenu from "./VenusMenu";
+import catalogue from "../auctioneer/items.json";
 import { creditFund, dollars, emptyFund, factoryGoal, finances, tiers, usd, type BronzeSale } from "./funding";
 
 function Receipt({ index, rows, paid, back }: {
@@ -97,6 +98,8 @@ export default function VenusFund() {
   }, [selected]);
 
   const next = tiers.find(tier => saved < tier.target);
+  const sold = new Set(fund.sales.map(sale => sale.id));
+  const retained = catalogue.filter(item => !sold.has(item.price_id)).length;
 
   return <>
     <details ref={panel} className="venus-fund" data-label={label} data-percent={percent} data-lots={lots}>
@@ -130,7 +133,7 @@ export default function VenusFund() {
     </details>
     <dialog ref={dialog} id="fund-decision" data-phase={phase} aria-labelledby="fund-question"
       onCancel={event => event.preventDefault()} onKeyDown={event => event.stopPropagation()}>
-      <div className="prologue-page" data-screen="question">
+      <div className="prologue-page" data-screen={phase === "decision" ? "question" : "certificate"}>
         {phase === "decision" ? <>
           <p>Remaining balance · {usd(balance)}</p>
           <h1 id="fund-question" tabIndex={-1} className="prologue-copy">Why stop at one BBL? Let&apos;s build a BBL Factory.</h1>
@@ -140,14 +143,27 @@ export default function VenusFund() {
             <GameButton size="large" type="button" onClick={() => credit("INVEST")}>INVEST</GameButton>
           </div>
         </> : phase === "complete" && <>
-          <h1 id="fund-question" tabIndex={-1} className="prologue-copy">{factory ? "BBL Factory funded" : "BBL funded"}</h1>
-          <dl>
-            <div><dt>Benin Bronzes sold</dt><dd>{lots}</dd></div>
-            <div><dt>Total proceeds</dt><dd>{usd(proceeds)}</dd></div>
-            <div><dt>BBL expenditure</dt><dd>{usd(personal)}</dd></div>
-            <div><dt>BBL Factory expenditure</dt><dd>{usd(factory)}</dd></div>
-            <div><dt>Remaining balance</dt><dd>{usd(balance)}</dd></div>
-          </dl>
+          <article className="fund-certificate" aria-labelledby="fund-question">
+            <h1 id="fund-question" tabIndex={-1}>Certificate of BBL</h1>
+            <p>The player hereby acknowledges the unconditional return of the Benin Bronzes and authorizes their subsequent liquidation pursuant to the articles below.</p>
+            <dl>
+              <div><dt><strong>Benin Bronzes</strong> liquidated</dt><dd>{lots.toLocaleString("en-US")}</dd></div>
+              <div><dt>Objects retained in Western collections</dt><dd>{retained.toLocaleString("en-US")}</dd></div>
+              <div><dt>Proceeds from liquidation</dt><dd>{usd(proceeds)}</dd></div>
+              <div><dt>Beneficiary</dt><dd>Venus</dd></div>
+              <div><dt>BBL expenditure</dt><dd>{usd(personal)}</dd></div>
+              <div><dt>BBL Factory expenditure</dt><dd>{usd(factory)}</dd></div>
+              <div><dt>Remaining balance</dt><dd>{usd(balance)}</dd></div>
+            </dl>
+            <section>
+              <h2>Article I — Unconditional Title</h2>
+              <p>The recipient reserves the right to deaccession, alter, exchange, or otherwise transfer returned Benin Bronzes without the authorization of the returning Museum.</p>
+            </section>
+            <section>
+              <h2>Article II — Unconditional Allocation</h2>
+              <p>Proceeds from returned Benin Bronzes may be allocated toward the cosmetic modification and maintenance of the beneficiary&apos;s body.</p>
+            </section>
+          </article>
           <a data-game-button="regular" href="/">Return to title</a>
         </>}
       </div>

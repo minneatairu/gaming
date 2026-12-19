@@ -1983,7 +1983,7 @@ button.episode-map-dot:focus-visible {
     position: absolute;
     z-index: -1;
     inset: 0;
-    background: url("%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-1 -1 102 102' preserveAspectRatio='none'%3E%3Cpolygon points='50,0 59.6,14.3 75,6.7 76.2,23.8 93.3,25 85.7,40.4 100,50 85.7,59.6 93.3,75 76.2,76.2 75,93.3 59.6,85.7 50,100 40.4,85.7 25,93.3 23.8,76.2 6.7,75 14.3,59.6 0,50 14.3,40.4 6.7,25 23.8,23.8 25,6.7 40.4,14.3' fill='%23fed959' stroke='black' stroke-width='1' stroke-linejoin='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-1 -1 102 102' preserveAspectRatio='none'%3E%3Cpolygon points='50,0 59.6,14.3 75,6.7 76.2,23.8 93.3,25 85.7,40.4 100,50 85.7,59.6 93.3,75 76.2,76.2 75,93.3 59.6,85.7 50,100 40.4,85.7 25,93.3 23.8,76.2 6.7,75 14.3,59.6 0,50 14.3,40.4 6.7,25 23.8,23.8 25,6.7 40.4,14.3' fill='%23fed959' stroke='black' stroke-width='1' stroke-linejoin='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
 }
 .mission-flare { display: none; }
 @media (prefers-reduced-motion: no-preference) {
@@ -2255,10 +2255,51 @@ button.episode-map-dot:focus-visible {
     -webkit-backdrop-filter: blur(16px) brightness(.55);
     backdrop-filter: blur(16px) brightness(.55);
 }
-#fund-decision dl { width: min(100%, 30em); font-variant-numeric: tabular-nums; }
-#fund-decision dl div { display: flex; justify-content: space-between; gap: 1em; text-align: left; }
-#fund-decision dl div:last-child { border-top: 1px solid currentColor; margin-top: .5em; padding-top: .5em; }
-#fund-decision a, #fund-decision dl div:last-child { color: var(--prologue-accent); }
+#fund-decision > [data-screen="certificate"] {
+    box-sizing: border-box;
+    padding: clamp(1.25rem, 4dvh, 3rem) clamp(1rem, 4vw, 3rem);
+    gap: 1.25rem;
+}
+.fund-certificate {
+    box-sizing: border-box;
+    width: min(100%, 46rem);
+    padding: clamp(1rem, 4vw, 2.5rem);
+    border: 3px double currentColor;
+    text-align: left;
+    text-wrap: wrap;
+    font-size: clamp(.9rem, 1.5vw, 1.15rem);
+}
+.fund-certificate h1 {
+    margin: 0;
+    padding-bottom: .55em;
+    border-bottom: 1px solid currentColor;
+    font-size: clamp(1.85rem, 5vw, 3.4rem);
+    line-height: 1.05;
+    text-align: center;
+}
+.fund-certificate p { margin: .65rem 0 0; }
+.fund-certificate dl {
+    margin: 1rem 0;
+    padding-block: .55rem;
+    border-block: 1px solid currentColor;
+    font-variant-numeric: tabular-nums;
+}
+.fund-certificate dl div {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: .75em;
+    padding-block: .18em;
+}
+.fund-certificate dd { margin: 0; text-align: right; }
+.fund-certificate dl div:last-child {
+    margin-top: .3em;
+    padding-top: .5em;
+    border-top: 1px solid currentColor;
+}
+.fund-certificate section + section { margin-top: .85rem; }
+.fund-certificate h2 { margin: 0; font-size: 1.15em; }
+.fund-certificate h2 + p { margin-top: .15rem; }
+#fund-decision a { color: var(--prologue-accent); }
 
 #intro-replay {
     position: fixed;
