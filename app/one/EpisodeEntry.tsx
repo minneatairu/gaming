@@ -88,7 +88,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!preparing || preparedScene.current) return;
-    const url = '/episode-one.js?v=louder-bubble-audio';
+    const url = '/episode-one.js?v=read-signs';
     const scene = import(/* webpackIgnore: true */ url).then(async module => {
       await module.ready;
       return module.beginEpisode;
@@ -326,7 +326,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
           ? <p role="alert">The scene couldn’t load. Check your connection and WebGL support, then reload.</p>
           : <MissionBriefing onComplete={setCountComplete} playerCount={supporters} reduced={reduced} />)}
         {screen === 'hold' && hold !== null && <>
-          <h1>The Museum retains custody of the Benin Bronzes on the grounds that their anticipated post-return use is deemed inappropriate.</h1>
+          <h1>You have decided that Western museums will retain the Benin Bronzes based on the proposed plans for their use after repatriation.</h1>
           <IntroNumber label={hold.toLocaleString('en-US')} live />
           <p>Visitors have chosen to HOLD.</p>
           <GameButton size="large" onClick={() => advance('question')}>RECONSIDER</GameButton>
