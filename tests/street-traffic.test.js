@@ -51,26 +51,38 @@ test('scripted jams wait for play and use a 15% chance per check', () => {
   assert.deepEqual(simulate(.15), [0, 0]);
 });
 
-test('the collection bus leads Venus and recovers around traffic', () => {
+test('collection bus plans around traffic and turns without jumping position', () => {
   const source = fs.readFileSync('public/episode-one/igun-street.js', 'utf8');
-  const bus = { x: 3.45, z: 10, a: Math.PI, rate: 2.2, travel: 0 };
+  const bus = { x: 3.45, z: 10, a: Math.PI, rate: 2.2 };
   const player = { x: 5, z: 40 };
-  let blocked = false;
-  const follow = new Function('collectionBus', 'player', 'occupied', 'C', 'PI',
-    source.slice(source.indexOf('function followWithCollectionBus'), source.indexOf('function collectionBusRoof')) +
-    'return followWithCollectionBus;')(bus, player, () => blocked,
-    (n, min, max) => Math.max(min, Math.min(max, n)), Math.PI);
+  const clamp = (n, min, max) => Math.max(min, Math.min(max, n));
+  const angle = n => Math.atan2(Math.sin(n), Math.cos(n));
+  const build = new Function('collectionBus', 'player', 'C', 'PI', 'angle', `
+    ${source.slice(source.indexOf('function makePath'), source.indexOf('function startRoute'))}
+    ${source.slice(source.indexOf('function collectionBusPath'), source.indexOf('function collectionBusRoof'))}
+    function freePath(_, route) { return route.p.at(-1)[0] < 0; }
+    function stepPath(v, route, dt, speed) {
+      route.s = Math.min(route.total, route.s + speed * dt);
+      Object.assign(v, sample(route, route.s), { v: speed });
+      return route.s >= route.total;
+    }
+    return followWithCollectionBus;
+  `);
+  const follow = build(bus, player, clamp, Math.PI, angle);
   follow(.025);
-  assert.equal(bus.z, 47);
-  blocked = true;
-  player.z = 53;
+  assert.deepEqual([bus.x, bus.z], [3.45, 10]);
+  assert.equal(bus.path.p.at(-1)[0], -3.45);
   follow(.025);
-  assert.ok(bus.z < 53, 'never relocates into occupied space');
-  blocked = false;
+  assert.ok(Math.hypot(bus.x - 3.45, bus.z - 10) <= bus.rate * .025 + 1e-6);
+  player.z = 39;
+  const beforeTurn = [bus.x, bus.z];
   follow(.025);
-  assert.equal(bus.z, 60);
-  player.z = 52;
-  follow(.025);
-  assert.equal(bus.z, 45);
-  assert.equal(bus.a, 0);
+  assert.deepEqual([bus.x, bus.z], beforeTurn);
+  for (let i = 0; i < 100; i++) {
+    const [x, z] = [bus.x, bus.z];
+    follow(.025);
+    assert.ok(Math.hypot(bus.x - x, bus.z - z) <= bus.rate * .025 + 1e-6);
+  }
+  assert.equal(bus.leadDirection, -1);
+  assert.ok(Math.abs(angle(bus.a - Math.PI)) > .3, 'the vehicle rotates along the turn');
 });

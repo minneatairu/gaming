@@ -4164,7 +4164,6 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   collectionBus.collector = true;
   collectionBus.lane = 3.45;
   const fleet = [
-      collectionBus,
       makeV('bus', 34, -1, 3.1, 0),
       makeV('bus', 55, -1, 4.6, 1),
       makeV('bus', 6, 1, 3.5, 2),
@@ -4178,6 +4177,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       makeV('bus', 26, 1, 3.5, 5),
       makeV('keke', 36, -1, 6.4, 3),
       makeV('keke', 14, 1, 6, 4),
+      collectionBus,
     ],
     extras = [
       makeV('keke', -27, 1, 6.8, 2, true),
@@ -5154,45 +5154,60 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     (stall.kind === 'collapsed' ? stall.side * 5.8 : stall.x) * scale,
     (entranceZ - stall.z) * scale,
   ]);
+  function collectionBusPath(bus, x, z, heading) {
+    const reach = C(Math.hypot(x - bus.x, z - bus.z) * 0.45, 1.5, 5);
+    const start = [bus.x, bus.z];
+    const end = [x, z];
+    const out = [bus.x - reach * Math.sin(bus.a), bus.z - reach * Math.cos(bus.a)];
+    const into = [x + reach * Math.sin(heading), z + reach * Math.cos(heading)];
+    return makePath(Array.from({ length: 49 }, (_, i) => {
+      const t = i / 48, u = 1 - t;
+      return start.map((v, k) => u ** 3 * v + 3 * u ** 2 * t * out[k] + 3 * u * t ** 2 * into[k] + t ** 3 * end[k]);
+    }));
+  }
   function followWithCollectionBus(dt) {
     const bus = collectionBus;
-    const side = Math.abs(player.x) > 2 ? Math.sign(player.x) : Math.sign(bus.x) || 1;
-    const step = player.z - (bus.lastPlayerZ ?? player.z);
+    const playerStep = player.z - (bus.lastPlayerZ ?? player.z);
     bus.lastPlayerZ = player.z;
-    if (Math.abs(step) > 0.01) bus.leadDirection = Math.sign(step);
-    const direction = bus.leadDirection ?? 1;
-    const heading = direction > 0 ? PI : 0;
-    const targetZ = C(player.z + direction * 7, -26, 147);
-    const dz = C(targetZ - bus.z, -bus.rate * dt, bus.rate * dt);
-    const needsLead = (bus.z - player.z) * direction < 3 && (targetZ - player.z) * direction >= 3;
-    const dx = C(side * 3.45 - bus.x, -0.9 * dt, 0.9 * dt);
-    bus.v = 0;
-    // Try the lane change with the forward step, then yield the lane change if blocked.
-    for (const stepX of [dx, 0]) {
-      if (!stepX && !dz) break;
-      const x = bus.x + stepX;
-      const z = bus.z + dz;
-      const steer = C(stepX / Math.max(Math.abs(dz), dt), -0.35, 0.35);
-      const yaw = heading + steer * (dz < 0 ? -1 : 1);
-      if (occupied(bus, x, z, yaw, 0.24)) continue;
-      const distance = Math.hypot(stepX, dz);
-      Object.assign(bus, { x, z, a: yaw, v: distance / dt });
-      bus.travel += Math.sign(dz || 1) * distance;
-      break;
+    const direction = Math.abs(playerStep) > 0.01 ? Math.sign(playerStep) : bus.leadDirection ?? 1;
+    if (bus.leadDirection && direction !== bus.leadDirection) bus.path = null;
+    bus.leadDirection = direction;
+
+    if (bus.path) {
+      const finished = stepPath(bus, bus.path, dt, Math.min(bus.rate, Math.sqrt(3 * (bus.path.total - bus.path.s))));
+      bus.blockedFor = bus.v < 0.05 ? (bus.blockedFor ?? 0) + dt : 0;
+      if (finished || bus.blockedFor > 0.6) bus.path = null;
+      return;
     }
-    // Recover the lead in a clear shoulder space when traffic blocks the next step.
-    if (needsLead || (dz && !bus.v && (targetZ - bus.z) * direction > 0.2)) {
-      for (const offset of [0, 3, 6, -2]) {
-        const z = C(targetZ + direction * offset, -26, 147);
-        for (const lane of [-side, side]) {
-          const x = lane * 3.45;
-          if (occupied(bus, x, z, heading, 0.35)) continue;
-          Object.assign(bus, { x, z, a: heading, v: 0, brake: true });
-          return;
-        }
+
+    bus.v = 0;
+    bus.brake = true;
+    bus.planDelay = (bus.planDelay ?? 0) - dt;
+    if (bus.planDelay > 0) return;
+    bus.planDelay = 0.3;
+    bus.blockedFor = 0;
+    const heading = direction > 0 ? PI : 0;
+    const turning = Math.abs(angle(heading - bus.a)) > PI / 2;
+    const side = Math.sign(bus.x) || 1;
+    const preferredSide = Math.abs(player.x) > 2 ? Math.sign(player.x) : side;
+    const targetZ = C(player.z + direction * 7, -26, 147);
+    if (!turning && Math.abs(targetZ - bus.z) < 1.25 && preferredSide === side) return;
+    const nextZ = C(targetZ, bus.z - 9, bus.z + 9);
+    const lanes = turning ? [-side, side] : [preferredSide, -preferredSide];
+    const candidates = turning ? [bus.z, bus.z + direction * 3, nextZ]
+      : [nextZ, nextZ - direction * 3, nextZ - direction * 6, bus.z + direction * 3];
+
+    for (const z of candidates) {
+      if (z < -26 || z > 147 || (!turning && (z - bus.z) * direction < 1)) continue;
+      for (const lane of lanes) {
+        const x = lane * 3.45;
+        if (Math.hypot(x - bus.x, z - bus.z) < 1.25) continue;
+        const route = collectionBusPath(bus, x, z, heading);
+        if (!freePath(bus, route)) continue;
+        bus.path = route;
+        return;
       }
     }
-    bus.brake = bus.v < 0.1;
   }
   function collectionBusRoof() {
     const [x, y, z] = local([0, 2.03, 0], collectionBus);

@@ -18,6 +18,10 @@ test('object names appear nearby, fade on departure and clear when collected', (
   const source = fs.readFileSync('public/episode-one/fund-pickups.js', 'utf8');
   const create = vm.runInNewContext(source.replace('export ', '') + '\ncreateFundPickups', { document });
   const THREE = {
+    Raycaster: class {
+      setFromCamera() {}
+      intersectObjects(spheres) { return [{ object: spheres[0] }]; }
+    },
     SphereGeometry: class { dispose() {} }, MeshStandardMaterial: class { dispose() {} },
     Vector3: class { project() { this.x = this.y = this.z = 0; } },
     Mesh: class {
@@ -33,6 +37,11 @@ test('object names appear nearby, fade on departure and clear when collected', (
   update({ x: -7, z: 0 }, 0, '', false);
   assert.equal(first.textContent, 'Bronze 0');
   assert.ok(first.classList.contains('near'));
+  update({ x: 0, z: 0 }, 0, '', false);
+  assert.ok(!first.classList.contains('near'));
+  update({ x: 0, z: 0 }, 0, '', false, { x: 0, y: 0 });
+  assert.ok(first.classList.contains('near'));
+  assert.equal(first.textContent, 'Bronze 0');
   update({ x: 0, z: 0 }, 0, '', false);
   assert.ok(!first.classList.contains('near'));
   assert.deepEqual(collected, []);

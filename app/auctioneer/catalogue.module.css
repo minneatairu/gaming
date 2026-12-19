@@ -48,7 +48,7 @@
   z-index:10;
   width:max-content;
   max-width:min(92vw, 42rem);
-  color:#e0bf2a;
+  color:var(--auction-subtitle-yellow, #e0bf2a);
   -webkit-text-stroke:.12em #000;
   paint-order:stroke fill;
   font: 700 clamp(20px, 2.3vw, 32px)/1.3 var(--app-font);

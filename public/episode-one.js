@@ -2,14 +2,14 @@ import { createNotifications } from '/episode-one/notifications.js?v=funding-pro
 import { createCharacterContacts } from '/episode-one/character-contacts.js';
 import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js?v=45-105';
 import { createStreetAudio } from '/episode-one/street-audio.js';
-import { createIgunStreet } from '/episode-one/igun-street.js?v=leading-bus';
+import { createIgunStreet } from '/episode-one/igun-street.js?v=bus-turning';
 import { createHeelClick } from '/episode-one/heel-click.js';
 import { createCastLighting } from '/episode-one/cast-lighting.js';
 import { createPopulation } from '/episode-one/population.js';
 import { readPreferences, volume } from '/episode-one/preferences.js?v=nepa';
 import { setupSettings } from '/episode-one/settings.js?v=nepa';
 import { separateCupids } from '/episode-one/cupid-collisions.js?v=street';
-import { createFundPickups } from '/episode-one/fund-pickups.js?v=object-names';
+import { createFundPickups } from '/episode-one/fund-pickups.js?v=hover-names';
 import { characterShadow } from '/episode-one/character-shadow.js';
 import { createMetalEnvironment, addCupidLighting, applySceneToneMapping, DESKTOP_GROUND_LEVEL } from '/episode-one/scene-look.js?v=nepa-fill';
 import { createIdiaShadowFollow } from '/episode-one/idia-shadow-follow.js?v=20261018';
@@ -2094,7 +2094,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=notices';
                     } }));
                 }, (offset, count) => window.dispatchEvent(new CustomEvent('auction-batch', { detail: { offset, count } })), () => notify('nearby'));
                 if (fundDialog.dataset.phase !== 'decision' && fundDialog.dataset.phase !== 'complete') {
-                    updateFundPickups(idiaPlayer.visibleModel.position, idiaPlayer.footHeight, auctionPanel.dataset.announcing, settings.reduced);
+                    updateFundPickups(idiaPlayer.visibleModel.position, idiaPlayer.footHeight, auctionPanel.dataset.announcing, settings.reduced, pickupPointer);
                 }
             }
             beginCupidEntrance();
@@ -2136,6 +2136,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=notices';
         const sceneCanvas = renderer.domElement;
         const cupidRaycaster = new THREE.Raycaster();
         const cupidPointer = new THREE.Vector2();
+        let pickupPointer = null;
         let cupidPress = null;
         let nextCupidHoverCheck = 0;
 
@@ -2145,6 +2146,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=notices';
         }
 
         sceneCanvas.addEventListener('pointerdown', (event) => {
+            pickupPointer = null;
             setHoveredCharacter(null);
             cupidPress = event.isPrimary && event.button === 0
                 ? { id: event.pointerId, x: event.clientX, y: event.clientY }
@@ -2157,13 +2159,24 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=notices';
 
         sceneCanvas.addEventListener('pointermove', (event) => {
             if (cupidPress?.id === event.pointerId && movedFromCupidPress(event, cupidPress)) cupidPress = null;
-            if (event.pointerType !== 'mouse' || event.buttons || performance.now() < nextCupidHoverCheck) return;
+            if (event.pointerType !== 'mouse' || event.buttons) {
+                pickupPointer = null;
+                return;
+            }
+            const bounds = sceneCanvas.getBoundingClientRect();
+            if (bounds.width && bounds.height) {
+                pickupPointer = {
+                    x: 2 * (event.clientX - bounds.left) / bounds.width - 1,
+                    y: 1 - 2 * (event.clientY - bounds.top) / bounds.height,
+                };
+            }
+            if (performance.now() < nextCupidHoverCheck) return;
             nextCupidHoverCheck = performance.now() + 100;
             const owner = cupidAtPointer(event);
             setHoveredCharacter(owner ?? null);
         });
-        sceneCanvas.addEventListener('pointerleave', () => { setHoveredCharacter(null); });
-        sceneCanvas.addEventListener('pointercancel', () => { cupidPress = null; setHoveredCharacter(null); });
+        sceneCanvas.addEventListener('pointerleave', () => { pickupPointer = null; setHoveredCharacter(null); });
+        sceneCanvas.addEventListener('pointercancel', () => { pickupPointer = null; cupidPress = null; setHoveredCharacter(null); });
 
         function cupidAtPointer(event) {
             if (sceneEntry?.getAttribute('aria-hidden') === 'true' || isInfoModalOpen()) return;

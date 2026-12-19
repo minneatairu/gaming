@@ -5,6 +5,7 @@
 @layer base {
   :root {
     --app-font: "bc-alphapipe", sans-serif;
+    --auction-subtitle-yellow: #e0bf2a;
       --background: 0 0% 100%;
       --foreground: 0 0% 3.9%;
 

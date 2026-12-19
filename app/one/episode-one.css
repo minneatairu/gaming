@@ -1716,9 +1716,6 @@ button.episode-map-dot:focus-visible {
     .episode-entry:not([data-reduced]) .intro-title span {
         animation: prologue-fade 2s ease-in-out backwards;
     }
-    .episode-entry:not([data-reduced]) .intro-title span:last-child {
-        animation-delay: .2s;
-    }
 }
 .episode-entry[data-reduced] .prologue-page { animation: none; }
 .episode-entry[data-reduced].episode-entry-exiting { animation-duration: 1ms; }
@@ -1757,7 +1754,6 @@ button.episode-map-dot:focus-visible {
         font: 700 min(18vw, 39dvh, calc((100dvh - 132px) / 1.85)) / 1.08 var(--app-font);
 }
 .intro-title span:first-child { font-size: min(7vw, 20dvh); line-height: 1; }
-.intro-title span:last-child { font-size: .75em; line-height: .9; }
 @media (min-aspect-ratio: 6/5) {
     .prologue-page[data-screen=title] { padding-top: 1dvh; }
 }
@@ -1848,7 +1844,7 @@ button.episode-map-dot:focus-visible {
 [data-screen=hold] h1 { font-weight: 700; }
 
 .runway:has(+ [data-screen=title]) { z-index: 1; }
-[data-screen=title] :is(.intro-title span:last-child, button) { z-index: 2; }
+[data-screen=title] button { z-index: 2; }
 .runway {
     position: absolute;
     inset: 0;
@@ -2028,7 +2024,7 @@ button.episode-map-dot:focus-visible {
     position: fixed;
     z-index: 200;
     pointer-events: none;
-    color: #fff1a8;
+    color: var(--auction-subtitle-yellow, #e0bf2a);
     width: max-content;
     max-width: min(80vw, 20rem);
     text-align: center;

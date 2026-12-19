@@ -6,6 +6,7 @@ export function createFundPickups(THREE, world, groundLevel, sceneRoot, camera, 
     color: 0xffd352, emissive: 0xff9500, emissiveIntensity: 0.6, roughness: 0.25,
   });
   const anchor = new THREE.Vector3();
+  let hoverRay;
   let offset = 0;
   const batch = () => positions.slice(0, lots.length - offset).map(([x, z], index) => {
     const sphere = new THREE.Mesh(geometry, material);
@@ -20,7 +21,7 @@ export function createFundPickups(THREE, world, groundLevel, sceneRoot, camera, 
   let target, nearby = false;
   let spheres = batch();
   onBatch?.(offset, spheres.length);
-  return function updatePickups(position, footHeight, announcing, reduced) {
+  return function updatePickups(position, footHeight, announcing, reduced, pointer) {
     if (!spheres.length && offset < lots.length) {
       // Wait until the player clears the last lot before placing its replacement.
       if (positions.some(([x, z]) => Math.hypot(x - position.x, z - position.z) <= radius + 1.75)) return;
@@ -30,6 +31,12 @@ export function createFundPickups(THREE, world, groundLevel, sceneRoot, camera, 
     if (announcing && announcing !== target) {
       target = announcing;
       nearby = false;
+    }
+    let hoveredSphere;
+    if (pointer && spheres.length) {
+      hoverRay ??= new THREE.Raycaster();
+      hoverRay.setFromCamera(pointer, camera);
+      hoveredSphere = hoverRay.intersectObjects(spheres.map(({ sphere }) => sphere), false)[0]?.object;
     }
     for (const pickup of spheres) {
       const { sphere, label, lot } = pickup;
@@ -46,7 +53,7 @@ export function createFundPickups(THREE, world, groundLevel, sceneRoot, camera, 
           } else if (distance > 11) nearby = false;
         }
         const announced = announcing === lot.id;
-        const near = distance <= 9 || announced;
+        const near = distance <= 9 || announced || sphere === hoveredSphere;
         if (!near && !label.classList.contains('near')) continue;
         if (near) {
           sphere.getWorldPosition(anchor);
