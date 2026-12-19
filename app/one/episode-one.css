@@ -291,7 +291,7 @@ body:has(.episode-one) {
 }
 
 
-/* Keep the crescent in the starfield layer, then reveal it after all CUPIDs land. */
+/* The street canvas occludes the crescent wherever scenery covers the sky. */
 .scene-moon-layer {
     position: fixed;
     inset: 0;
@@ -301,22 +301,17 @@ body:has(.episode-one) {
 }
 #scene-crescent {
     position: absolute;
-    top: clamp(54px, 9vh, 112px);
+    top: max(2dvh, env(safe-area-inset-top));
     left: clamp(24px, 6vw, 96px);
-    width: clamp(48px, 7vw, 92px);
+    width: min(clamp(40px, 7vw, 92px), 9dvh);
     height: auto;
     overflow: visible;
-    opacity: 0;
-    transform: rotate(-7deg) scale(0.88);
+    opacity: 0.94;
+    transform: rotate(2deg);
     filter: drop-shadow(0 0 12px #ffb6c1);
-    transition: opacity 2.2s ease, transform 3s ease-out;
 }
 #scene-crescent path {
     fill: #fed959;
-}
-#scene-crescent.visible {
-    opacity: 0.94;
-    transform: rotate(2deg) scale(1);
 }
 
 .episode-one {
@@ -1322,6 +1317,7 @@ button.episode-map-dot:focus-visible {
     box-shadow: none;
     filter: drop-shadow(0 0 3px currentColor);
 }
+.episode-map-dot.idia-player { width: 16px; height: 16px; }
 .episode-map-dot:is(.idia, .idia-player)::after {
     content: '';
     position: absolute;
@@ -1697,9 +1693,8 @@ button.episode-map-dot:focus-visible {
 #scene-settings footer { margin-top: 20px; }
 #scene-settings[open] ~ #scene-status-notice,
 [data-no-map] #episode-stats,
-[data-no-visuals] #episode-starfield { display: none; }
+[data-no-visuals] :is(#episode-starfield, .scene-moon-layer) { display: none; }
 [data-no-hints] :is(#venus-goals, #scene-status-notice) { visibility: hidden; }
-[data-reduced-motion] #episode-starfield * { animation-play-state: paused !important; }
 [data-reduced-motion] .episode-entry-portrait { animation: none !important; transform: none !important; }
 
 .episode-one:has(#scene-settings[open]) #venus-goals p { animation-play-state: paused; }
@@ -1983,7 +1978,7 @@ button.episode-map-dot:focus-visible {
     position: absolute;
     z-index: -1;
     inset: 0;
-    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-1 -1 102 102' preserveAspectRatio='none'%3E%3Cpolygon points='50,0 59.6,14.3 75,6.7 76.2,23.8 93.3,25 85.7,40.4 100,50 85.7,59.6 93.3,75 76.2,76.2 75,93.3 59.6,85.7 50,100 40.4,85.7 25,93.3 23.8,76.2 6.7,75 14.3,59.6 0,50 14.3,40.4 6.7,25 23.8,23.8 25,6.7 40.4,14.3' fill='%23fed959' stroke='black' stroke-width='1' stroke-linejoin='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-3 -3 106 106' preserveAspectRatio='none'%3E%3Cpolygon points='50,0 59.6,14.3 75,6.7 76.2,23.8 93.3,25 85.7,40.4 100,50 85.7,59.6 93.3,75 76.2,76.2 75,93.3 59.6,85.7 50,100 40.4,85.7 25,93.3 23.8,76.2 6.7,75 14.3,59.6 0,50 14.3,40.4 6.7,25 23.8,23.8 25,6.7 40.4,14.3' fill='%23fed959' stroke='black' stroke-width='2' stroke-linejoin='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
 }
 .mission-flare { display: none; }
 @media (prefers-reduced-motion: no-preference) {
@@ -2117,7 +2112,7 @@ button.episode-map-dot:focus-visible {
     text-align: center;
     white-space: normal;
     font: 700 clamp(18px, 2vw, 30px)/1.2 var(--app-font);
-    -webkit-text-stroke: .13em #000;
+    -webkit-text-stroke: .2em #000;
     paint-order: stroke fill;
     transform: translate(-50%, calc(-100% - 30px));
     opacity: 0;
@@ -2263,15 +2258,16 @@ button.episode-map-dot:focus-visible {
 .fund-certificate {
     box-sizing: border-box;
     width: min(100%, 46rem);
-    padding: clamp(1rem, 4vw, 2.5rem);
-    border: 3px double currentColor;
+    --certificate-inset: clamp(1rem, 4vw, 2.5rem);
+    padding: var(--certificate-inset);
+    border: 1px solid currentColor;
     text-align: left;
     text-wrap: wrap;
     font-size: clamp(.9rem, 1.5vw, 1.15rem);
 }
 .fund-certificate h1 {
-    margin: 0;
-    padding-bottom: .55em;
+    margin: 0 calc(-1 * var(--certificate-inset));
+    padding: 0 var(--certificate-inset) .55em;
     border-bottom: 1px solid currentColor;
     font-size: clamp(1.85rem, 5vw, 3.4rem);
     line-height: 1.05;
@@ -2279,7 +2275,7 @@ button.episode-map-dot:focus-visible {
 }
 .fund-certificate p { margin: .65rem 0 0; }
 .fund-certificate dl {
-    margin: 1rem 0;
+    margin: 1rem calc(-1 * var(--certificate-inset));
     padding-block: .55rem;
     border-block: 1px solid currentColor;
     font-variant-numeric: tabular-nums;
@@ -2288,7 +2284,7 @@ button.episode-map-dot:focus-visible {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     gap: .75em;
-    padding-block: .18em;
+    padding: .18em var(--certificate-inset);
 }
 .fund-certificate dd { margin: 0; text-align: right; }
 .fund-certificate dl div:last-child {
