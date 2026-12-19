@@ -17,7 +17,7 @@ import { createCupidFinishes, finishCupidMesh, chooseCupidColor, chooseOrangeCup
 import { createStylePreview } from '/episode-one/style-preview.js?v=medals';
 import { createVenusStyle } from '/episode-one/venus-style.js?v=medals';
 import { createPlayerMenu } from '/episode-one/player-menu.js?v=upgrades4';
-import { createIdiaPlayer } from '/episode-one/idia-player.js?v=bubble-audio';
+import { createIdiaPlayer } from '/episode-one/idia-player.js?v=louder-bubble-audio';
 
         import * as THREE from 'https://unpkg.com/three@0.158.0/build/three.module.js';
         import { GLTFLoader } from 'https://unpkg.com/three@0.158.0/examples/jsm/loaders/GLTFLoader.js';
@@ -588,17 +588,24 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=bubble-audio';
             const pop = sound === 'pop';
             if (!bubbleBuffers.has(sound)) {
                 const rate = audioCtx.sampleRate;
-                const buffer = audioCtx.createBuffer(1, Math.ceil(rate * (pop ? 0.07 : 0.11)), rate);
+                const buffer = audioCtx.createBuffer(1, Math.ceil(rate * (pop ? 0.12 : 0.18)), rate);
                 const samples = buffer.getChannelData(0);
-                const smoothing = 1 - Math.exp(-2 * Math.PI * (pop ? 1800 : 550) / rate);
+                const smoothing = 1 - Math.exp(-2 * Math.PI * (pop ? 2600 : 1500) / rate);
                 let filtered = 0;
                 for (let i = 0; i < samples.length; i++) {
                     const t = i / rate;
                     const noise = Math.random() * 2 - 1;
                     filtered += smoothing * (noise - filtered);
-                    const envelope = (1 - Math.exp(-(pop ? 2600 : 180) * t)) * Math.exp(-(pop ? 95 : 40) * t);
-                    const tone = Math.sin(2 * Math.PI * (pop ? 145 : 76) * t);
-                    samples[i] = envelope * (pop ? 0.18 * noise + 0.18 * tone : 0.23 * filtered + 0.025 * tone);
+                    if (pop) {
+                        const crack = 0.68 * noise * Math.exp(-105 * t);
+                        const snap = 0.61 * Math.sin(2 * Math.PI * (370 * t - 1800 * t * t)) * Math.exp(-46 * t);
+                        samples[i] = Math.tanh((crack + snap) * (1 - Math.exp(-2200 * t)));
+                    } else {
+                        const smack = 0.86 * filtered * Math.exp(-36 * t);
+                        const squish = 0.29 * Math.sin(2 * Math.PI * (220 * t - 450 * t * t)) * Math.exp(-22 * t);
+                        const release = 0.42 * filtered * Math.exp(-105 * Math.abs(t - 0.062));
+                        samples[i] = Math.tanh((smack + squish + release) * (1 - Math.exp(-490 * t)));
+                    }
                 }
                 bubbleBuffers.set(sound, buffer);
             }

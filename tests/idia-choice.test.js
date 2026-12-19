@@ -88,7 +88,7 @@ test('Cupids walk at floor level and join navigation only on arrival', () => {
 
 test('the camera advances while Idia Q holds still and Idia B keeps her idle animation', () => {
   const player = fs.readFileSync('public/episode-one/idia-player.js', 'utf8');
-  const update = player.slice(player.indexOf('  function update(delta)'), player.indexOf('    const held = new Set()'));
+  const update = player.slice(player.indexOf('  function advanceAnimation('), player.indexOf('    const held = new Set()'));
   for (const variant of ['Q', 'B']) {
     let cameraTime = 0, animationTime = 0;
     vm.runInNewContext(update + '} update(0.04);', {

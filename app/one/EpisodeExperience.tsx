@@ -39,13 +39,16 @@ export default function EpisodeExperience() {
             <dt>CUPIDs</dt><dd data-npcs="">—</dd>
             <dt>Vehicles</dt><dd id="traffic-count">—</dd>
           </dl>
-          <div role="group" id="episode-scene-map" aria-label="Episode map with Igùn Street marked in green and the entrance arch marked in orange">
+          <div role="group" id="episode-scene-map" aria-label="Episode map with Igùn Street marked in green and the gate marked in orange">
             <span className="episode-map-main-street" aria-hidden="true">
               <span className="episode-map-street-label">Igùn Street</span>
             </span>
-            <svg className="episode-map-entrance-arch" viewBox="0 0 48 16" preserveAspectRatio="none" aria-hidden="true">
-              <path d="M 1 15 C 1 -3 47 -3 47 15" vectorEffect="non-scaling-stroke" />
-            </svg>
+            <span className="episode-map-entrance" aria-hidden="true">
+              <svg className="episode-map-entrance-arch" viewBox="0 0 48 16" preserveAspectRatio="none">
+                <path d="M 1 15 C 1 -3 47 -3 47 15" vectorEffect="non-scaling-stroke" />
+              </svg>
+              <span className="episode-map-entrance-label">Gate</span>
+            </span>
             <span className="episode-map-direction north" aria-hidden="true">N</span>
             <span className="episode-map-direction south" aria-hidden="true">S</span>
             <span className="episode-map-direction east" aria-hidden="true">E</span>

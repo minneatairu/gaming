@@ -328,6 +328,18 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
     contacts.movePlayer(character, p, x, z, angle, foot, blocked);
   }
 
+  function advanceAnimation(step, playBubble) {
+    const idleTime = character.idle?.time;
+    character.mixer.update(step);
+    if (playBubble && character.bubbleCues && character.idle.isRunning()) {
+      const time = character.idle.time;
+      const wrapped = time < idleTime;
+      for (const { at, sound } of character.bubbleCues) {
+        if (wrapped ? at > idleTime || at <= time : at > idleTime && at <= time) onBubbleSound?.(sound);
+      }
+    }
+  }
+
   function update(delta) {
     const available = allowed();
     if (!available && (requested || status.textContent)) stop();
@@ -337,7 +349,7 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
       const step = Math.min(delta, 0.05);
       if (character.variant !== 'Q') {
         character.idle?.play();
-        character.mixer.update(step);
+        advanceAnimation(step, true);
       }
       updateEntranceCamera(step);
       updateGlints(step);
@@ -387,15 +399,7 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
       character.walk?.stop();
       character.idle?.play();
     }
-    const idleTime = character.idle?.time;
-    character.mixer.update(step);
-    if (!distance && !motion.airborne && character.bubbleCues && character.idle.isRunning()) {
-      const time = character.idle.time;
-      const wrapped = time < idleTime;
-      for (const { at, sound } of character.bubbleCues) {
-        if (wrapped ? at > idleTime || at <= time : at > idleTime && at <= time) onBubbleSound?.(sound);
-      }
-    }
+    advanceAnimation(step, distance === 0 && !motion.airborne);
 
     const { visual, shoes, baseVisualY } = character;
     // The animated soles can dip below the bounds measured when the model loads.
@@ -574,7 +578,7 @@ export function createPlayerPreparer({ THREE, silverEnvMap, createMetalEnvMap, a
     const walkClip = animations.find(clip => /^walk$/i.test(clip.name.split('|').pop().trim()) || (variant !== 'Q' && /walk/i.test(clip.name)))
       ?? (variant === 'walker' || variant === 'mother' ? animations[0] : null);
     const bubbleIdleClip = variant === 'B' ? animations.find(clip =>
-      /^(?:\d+[\s._-]+)?idle[\s._-]+bubble$/i.test(clip.name.split('|').pop().trim())) : null;
+      /\bidle\s*bubble\b/i.test(clip.name.replace(/[._-]/g, ' '))) : null;
     const idleClip = bubbleIdleClip ?? animations.find(clip => /idle|stand|rest/i.test(clip.name));
     const bubbleCues = bubbleIdleClip && bubbleIdleClip !== walkClip && bubbleIdleClip.duration > 0
       ? bubbleSoundCues(bubbleIdleClip) : null;
