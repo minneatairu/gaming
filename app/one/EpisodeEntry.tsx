@@ -6,7 +6,6 @@ import { createTitleTextShadow, TITLE_TEXT_COLORS } from '@/lib/title-theme';
 
 import { characterShadow } from '../../public/episode-one/character-shadow';
 import MissionBriefing, { IntroNumber } from './MissionBriefing';
-import FilmGrainOverlay from '@/components/venus-scene/FilmGrainOverlay';
 import Runway from './Runway';
 import { readPreferences, volume } from '../../public/episode-one/preferences';
 import { AuctionContext } from './AuctionItem';
@@ -258,7 +257,6 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
         if (event.target === event.currentTarget && event.animationName === 'episode-entry-exit') setStarted(true);
       }}
     >
-      <FilmGrainOverlay visibleWhen=".episode-entry:not([data-reduced])" />
       {(screen === 'title' || step >= 0) && <Runway visible={screen === 'title' || screen === 'venus'} />}
       <div key={screen} className="prologue-page" data-screen={screen} ref={page} tabIndex={-1}>
         {screen === 'title' && <>

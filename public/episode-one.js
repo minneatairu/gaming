@@ -494,7 +494,10 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=notices';
         }
 
         let playPowerAudio;
-        const advancePower = createPowerCycle(street.setBlackout, state => {
+        const advancePower = createPowerCycle(blackout => {
+            street.setBlackout(blackout);
+            keyLight.visible = !blackout;
+        }, state => {
             notify(state);
             playPowerAudio?.(state, settings.streetSound && globalVolume ? masterGainNode : null);
         });

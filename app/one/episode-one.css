@@ -1717,7 +1717,6 @@ button.episode-map-dot:focus-visible {
     z-index: 1500;
     isolation: isolate;
 }
-.episode-entry > .scene-film-grain { position: fixed; z-index: 1502; pointer-events: none; }
 .episode-entry::before {
     content: "";
     position: fixed;

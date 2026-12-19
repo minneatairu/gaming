@@ -19,7 +19,6 @@ const gameButton = load('components/GameButton.tsx', {});
 const auctionImports = {
   '@/components/GameButton': gameButton,
   '../auctioneer/proceeds': load('app/auctioneer/proceeds.ts', {}),
-  '@/components/venus-scene/FilmGrainOverlay': { default: () => null },
   './Runway': { default: () => null },
   './MissionBriefing': load('app/one/MissionBriefing.tsx', { '@/components/GameButton': gameButton, './funding': load('app/one/funding.ts', {}), './missionHints': load('app/one/missionHints.ts', {}) }),
   "../../public/episode-one/preferences": load("public/episode-one/preferences.js", {}),
