@@ -185,3 +185,28 @@ test('the gameplay camera keeps clear of a turning bus and a CUPID, then restore
   assert.ok(restored.distance >= view.distance);
   assert.equal(restored.yaw, framing.yaw);
 });
+
+test('reading a bus selects its own lettering when the rear window is in view', () => {
+  const street = require('node:fs').readFileSync('public/episode-one/igun-street.js', 'utf8');
+  const bus = { type: 'bus', index: 1, x: 0, z: 0, a: 0, width: 1.86, length: 4.15 };
+  const traffic = [bus];
+  const poster = { title: 'Poster', point: [4, 1.8, 3], axis: 0, side: -1, range: 16 };
+  const { read, click } = new Function('motion', 'traffic', 'readableSigns', 'cameraObstacles', `
+    const navigation = { local: ({ x, z }) => ({ x, z }) };
+    const scale = 1, groundLevel = 0, entranceZ = 0;
+    const sayings = [['GOD DEY'], ['NO CONDITION', 'IS PERMANENT']];
+    const vehicleWarp = point => point;
+    const humpVehicleHeight = () => 0;
+    const local = (point, vehicle) => [point[0] + vehicle.x, point[1], point[2] + vehicle.z];
+    ${street.slice(street.indexOf('function signViewClear('), street.indexOf('  let motion;', street.indexOf('function signViewClear(')))}
+    return { read: readableSign, click: busSignAtRay };
+  `)(fixture(traffic), traffic, [poster], []);
+  const venus = { x: 0, y: 0, z: 4 };
+  const rearCamera = { x: 0, y: 1.8, z: 8 };
+  assert.equal(read(venus, rearCamera, x => x === 0 ? 0.1 : 0.4).transcript, 'NO CONDITION\nIS PERMANENT');
+  assert.equal(read(venus, rearCamera, x => x === 0 ? null : 0.4), poster);
+  assert.equal(read(venus, { ...rearCamera, x: -3, z: -10 }, () => 0.1), poster);
+  assert.equal(click(venus, { origin: rearCamera, direction: { x: 0, y: 0, z: 1 } }).transcript,
+    'NO CONDITION\nIS PERMANENT');
+  assert.equal(click(venus, { origin: { ...rearCamera, x: 2 }, direction: { x: 0, y: 0, z: 1 } }), null);
+});
