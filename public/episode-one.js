@@ -2,7 +2,7 @@ import { createNotifications } from '/episode-one/notifications.js?v=funding-pro
 import { createCharacterContacts } from '/episode-one/character-contacts.js';
 import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js?v=45-105';
 import { createStreetAudio } from '/episode-one/street-audio.js';
-import { createIgunStreet } from '/episode-one/igun-street.js?v=collection-vehicle';
+import { createIgunStreet } from '/episode-one/igun-street.js?v=read-signs';
 import { createHeelClick } from '/episode-one/heel-click.js';
 import { createCastLighting } from '/episode-one/cast-lighting.js';
 import { createPopulation } from '/episode-one/population.js';
@@ -29,8 +29,9 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=louder-bubble-au
         const rimStrength = { value: settings.visuals ? 1 : 0 };
 
         const introReplay = document.getElementById('intro-replay');
+        const readingDialog = document.getElementById('street-reading');
         function isInfoModalOpen() {
-            return introReplay.open || document.getElementById('info-modal')?.open === true;
+            return introReplay.open || readingDialog?.open || document.getElementById('info-modal')?.open === true;
         }
 
         // Content and guard assignments are authored in the reusable React scene config.
@@ -1455,6 +1456,56 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=louder-bubble-au
             status: document.getElementById('idia-player-status'),
         });
 
+        const readPrompt = document.getElementById('street-read-prompt');
+        const signProjection = new THREE.Vector3();
+        let visibleSign = null;
+        let resumeReadingAudio = false;
+
+        function updateReadableSign() {
+            const actor = idiaPlayer.visibleModel;
+            visibleSign = actor && !idiaPlayer.presenting && episodeStartedAt !== null && !isPaused &&
+                !document.hidden && !isInfoModalOpen() && sceneEntry.getAttribute('aria-hidden') !== 'true'
+                ? street.readableSign(actor.position, camera.position, (x, y, z) => {
+                    signProjection.set(x, y, z).project(camera);
+                    return Math.abs(signProjection.x) < 0.8 && Math.abs(signProjection.y) < 0.9 &&
+                        signProjection.z >= -1 && signProjection.z <= 1;
+                }) : null;
+            readPrompt.hidden = !visibleSign;
+            if (visibleSign) readPrompt.setAttribute('aria-label', 'Read ' + visibleSign.title);
+        }
+
+        function openReadableSign() {
+            camera.updateMatrixWorld();
+            updateReadableSign();
+            if (!visibleSign) return;
+            const { title, transcript, image } = visibleSign;
+            const artwork = readingDialog.querySelector('img');
+            readingDialog.querySelector('h2').textContent = title;
+            readingDialog.querySelector('p').textContent = transcript;
+            artwork.hidden = !image;
+            if (image) artwork.src = image;
+            else artwork.removeAttribute('src');
+            readingDialog.showModal();
+            resumeReadingAudio = audioCtx?.state === 'running';
+            if (resumeReadingAudio) audioCtx.suspend().catch(() => {});
+            readPrompt.hidden = true;
+        }
+
+        readPrompt.addEventListener('click', openReadableSign);
+        window.addEventListener('keydown', event => {
+            if (event.code !== 'KeyE' || event.repeat || event.defaultPrevented || readPrompt.hidden ||
+                event.altKey || event.ctrlKey || event.metaKey ||
+                event.target?.closest?.('input, textarea, select, [contenteditable]')) return;
+            event.preventDefault();
+            openReadableSign();
+        });
+        readingDialog.addEventListener('close', () => {
+            if (resumeReadingAudio) resumeAudioContext();
+            resumeReadingAudio = false;
+            updateReadableSign();
+            if (!readPrompt.hidden) readPrompt.focus({ preventScroll: true });
+        });
+
         // Equip finishes inside the modal. Announce only the final selection on return.
         document.getElementById('players-dialog').addEventListener('close', () => {
             if (pendingUpgrade) notify('activated', pendingUpgrade);
@@ -2012,6 +2063,8 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=louder-bubble-au
             }
             
             if (isPaused || document.hidden || isInfoModalOpen()) {
+                readPrompt.hidden = true;
+                if (readingDialog.open && !document.hidden) updatePopulation(guards);
                 idiaPlayer.update(0);
                 updateIdiaProgress();
                 updateIdiaNameTags();
@@ -2149,6 +2202,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=louder-bubble-au
 
             updateSceneMapPositions();
             renderEpisodeFrame();
+            updateReadableSign();
         }
 
         function frameGameplayCamera(width = container.clientWidth || window.innerWidth,

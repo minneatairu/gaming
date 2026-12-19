@@ -410,6 +410,7 @@ export function createStreetPlayer({
     footHeight,
     elevatedAbove,
     vehicleTop,
+    cameraCast,
     get perspective() {
       return perspective;
     },

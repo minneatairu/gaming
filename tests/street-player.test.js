@@ -147,3 +147,20 @@ test('trackpad pinches change street camera distance only during gameplay', () =
   assert.equal(send('gesturestart', { scale: 1 }), true);
   close(distance(), start);
 });
+
+test('a vehicle blocks a street sign until it moves, while a high sign stays visible', () => {
+  const street = require('node:fs').readFileSync('public/episode-one/igun-street.js', 'utf8');
+  const bus = { type: 'bus', width: 1.86, length: 4.15, a: Math.PI / 4, x: 4, z: 0 };
+  const traffic = [bus];
+  const canRead = new Function('motion', 'traffic', 'humpVehicleHeight', 'cameraObstacles',
+    street.slice(street.indexOf('function signViewClear('), street.indexOf('  function readableSign(')) +
+    'return signViewClear;')(fixture(traffic), traffic, () => 0, []);
+  const eye = [0, 1.35, 0];
+  const poster = { point: [8, 1.8, 0], axis: 0, side: -1 };
+  const highSign = { ...poster, point: [8, 6, 0] };
+  assert.equal(canRead(eye, poster), false);
+  assert.equal(canRead(eye, highSign), true);
+  bus.z = 5;
+  assert.equal(canRead(eye, poster), true);
+  assert.equal(canRead([9, 1.35, 0], poster), false);
+});

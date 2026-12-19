@@ -1,5 +1,5 @@
 import { createCupidTraffic } from './cupid-traffic.js';
-import { createStreetPlayer } from './street-player.js?v=collection-bus';
+import { createStreetPlayer } from './street-player.js?v=read-signs';
 import { createStreetNavigation } from './street-navigation.js?v=player';
 
 // Environment pass adapted from Igun Street Two Salon Posters.
@@ -642,6 +642,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   }
   makeHump();
   floor();
+  const gateInscription = ['IGÚN STREET, 6.3366° N, 5.6293° E BY MINNE', 'WORLD HERITAGE SITE'];
   const arch = (r, t, z) => [r * Math.cos(t), 3.25 + r * 0.76 * Math.sin(t), z]; // Reference-inspired masonry abutments: a straight inner jamb and a broad,
   // outward-flared buttress, with a modest shoulder at the spring of the arch.
   // Preserve the original clear roadway and the existing curved lettering surface.
@@ -3904,8 +3905,8 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       px = (res * 168) / 256,
       glyphs = new Map(),
       lines = [
-        ['IGÚN STREET, 6.3366° N, 5.6293° E BY MINNE', 6.14, 0.48, 2.65],
-        ['WORLD HERITAGE SITE', 5.63, 0.36, 1.05],
+        [gateInscription[0], 6.14, 0.48, 2.65],
+        [gateInscription[1], 5.63, 0.36, 1.05],
       ];
     function makeGlyph(ch) {
       let c = canvas(res, res),
@@ -5099,6 +5100,63 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     return boxes;
   }
 
+  const cameraObstacles = buildCameraObstacles();
+  const readableSigns = [
+    ...[[salonSign, salonImage], [salonWideSign, salonWideImage]].map(([sign, image]) => ({
+      title: 'Super Weaving Salon',
+      transcript: 'Super Weaving Salon',
+      image: image.src,
+      point: [sign.front - sign.stall.side * 0.025, (sign.top + sign.bottom) / 2, sign.z],
+      axis: 0,
+      side: -sign.stall.side,
+      range: 13,
+    })),
+    {
+      title: 'Igùn Street Gate',
+      transcript: gateInscription.join('\n'),
+      point: [0, 7.65, -0.78],
+      axis: 2,
+      side: -1,
+      range: 19,
+    },
+  ];
+
+  function signViewClear(from, sign) {
+    const { point, axis, side } = sign;
+    if ((from[axis] - point[axis]) * side <= 0) return false;
+    if (motion.cameraCast(from, point, cameraObstacles, 0) < 1) return false;
+    return !traffic.some(vehicle => {
+      if (vehicle.remove) return false;
+      const c = Math.cos(vehicle.a), s = Math.sin(vehicle.a);
+      const relative = ([x, y, z]) => {
+        const dx = x - vehicle.x, dz = z - vehicle.z;
+        return [dx * c - dz * s, y, dx * s + dz * c];
+      };
+      const halfWidth = vehicle.width / 2, halfLength = vehicle.length / 2;
+      const box = [-halfWidth, humpVehicleHeight(vehicle), -halfLength, halfWidth, motion.vehicleTop(vehicle), halfLength];
+      return motion.cameraCast(relative(from), relative(point), [box], 0) < 1;
+    });
+  }
+
+  function readableSign(position, cameraPosition, isInView) {
+    if (!motion) return null;
+    const { x, z } = navigation.local(position);
+    const camera = navigation.local(cameraPosition);
+    const eye = [x, (position.y - groundLevel) / scale + 1.35, z];
+    const view = [camera.x, (cameraPosition.y - groundLevel) / scale, camera.z];
+    let nearest = null, nearestDistance = Infinity;
+    for (const sign of readableSigns) {
+      const [sx, sy, sz] = sign.point;
+      const distance = Math.hypot(sx - x, sz - z);
+      if (distance > sign.range || distance >= nearestDistance ||
+          !isInView(sx * scale, groundLevel + sy * scale, (entranceZ - sz) * scale) ||
+          !signViewClear(eye, sign) || !signViewClear(view, sign)) continue;
+      nearest = sign;
+      nearestDistance = distance;
+    }
+    return nearest;
+  }
+
   let motion;
   function createPlayer() {
     motion = createStreetPlayer({
@@ -5111,7 +5169,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       pedRadius,
       clear: navigation.clear,
       roofBoxes: stalls.flatMap((s) => s.roofBoxes),
-      cameraObstacles: buildCameraObstacles(),
+      cameraObstacles,
     });
     motion.reset(0, entranceZ);
     return motion;
@@ -5283,6 +5341,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     dispose, configureStreet, setBlackout, updateAudio,
     elevation,
     nearSalonPoster,
+    readableSign,
     ...navigation,
     createPlayer,
     advanceTraffic,
