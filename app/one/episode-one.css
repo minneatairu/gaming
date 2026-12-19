@@ -2137,7 +2137,7 @@ button.episode-map-dot:focus-visible {
                 left: calc(100% - .035em);
                 position: absolute;
                 opacity: 0;
-                animation: resale-blink .4s .45s steps(1) 2;
+                animation: resale-blink .9s 1.05s steps(1) 2;
             }
         }
         .resale-line::after { content: none; }
