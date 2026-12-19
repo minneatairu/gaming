@@ -34,17 +34,32 @@ test('auctioneer uses the configured voice and only reads known catalogue items'
   assert.equal(await clips[0].text(), 'clip');
   assert.equal(calls[0].url, 'https://api.elevenlabs.io/v1/text-to-speech/test-voice');
   assert.equal(calls[0].options.headers['xi-api-key'], 'test-key');
-  assert.equal(JSON.parse(calls[0].options.body).text, items[0].object_name + '. $3,761.');
+  const body = JSON.parse(calls[0].options.body);
+  assert.equal(body.text, items[0].object_name + '.\n\nthree thousand seven hundred sixty-one US dollars.');
+  assert.equal(body.language_code, 'en');
+  assert.equal(body.voice_settings.speed, 0.85);
   for (const currency of ['USD', 'GBP']) {
     const item = items.find(i => i.currency === currency);
     await read(item.price_id);
     const spoken = JSON.parse(calls.at(-1).options.body).text;
-    assert.equal(spoken, prices.auctionLine(item));
-    assert.ok(spoken.includes(prices.pickup(item).price));
+    assert.equal(spoken, prices.spokenAuctionLine(item));
+    assert.ok(spoken.endsWith(' US dollars.'));
   }
   const archived = items.find(i => i.currency === 'DEM_HISTORICAL_MARK');
   assert.equal((await read(archived.price_id)).status, 422);
   assert.equal(calls.length, 3);
+});
+
+test('spoken prices preserve millions, thousands and exact whole-dollar amounts', () => {
+  for (const [amount, words] of [
+    [2_000_000, 'two million US dollars'],
+    [2_000, 'two thousand US dollars'],
+    [2_001_025, 'two million one thousand twenty-five US dollars'],
+    [1, 'one US dollar'],
+  ]) {
+    assert.equal(prices.spokenAuctionLine({ ...items[0], gameplayPriceUSD: amount }),
+      items[0].object_name + '.\n\n' + words + '.');
+  }
 });
 
 test('migration is stable, derives only from source fields and preserves archive metadata', () => {

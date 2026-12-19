@@ -1,8 +1,8 @@
 import { createNotifications } from '/episode-one/notifications.js?v=funding-progress';
-import { createCharacterContacts } from '/episode-one/character-contacts.js';
+import { createCharacterContacts } from '/episode-one/character-contacts.js?v=dynamic-camera';
 import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js?v=45-105';
 import { createStreetAudio } from '/episode-one/street-audio.js';
-import { createIgunStreet } from '/episode-one/igun-street.js?v=read-shortcut';
+import { createIgunStreet } from '/episode-one/igun-street.js?v=dynamic-camera';
 import { createHeelClick } from '/episode-one/heel-click.js';
 import { createCastLighting } from '/episode-one/cast-lighting.js';
 import { createPopulation } from '/episode-one/population.js';
@@ -17,7 +17,7 @@ import { createCupidFinishes, finishCupidMesh, chooseCupidColor, chooseOrangeCup
 import { createStylePreview } from '/episode-one/style-preview.js?v=medals';
 import { createVenusStyle } from '/episode-one/venus-style.js?v=medals';
 import { createPlayerMenu } from '/episode-one/player-menu.js?v=upgrades4';
-import { createIdiaPlayer } from '/episode-one/idia-player.js?v=read-shortcut';
+import { createIdiaPlayer } from '/episode-one/idia-player.js?v=dynamic-camera';
 
         import * as THREE from 'https://unpkg.com/three@0.158.0/build/three.module.js';
         import { GLTFLoader } from 'https://unpkg.com/three@0.158.0/examples/jsm/loaders/GLTFLoader.js';
@@ -581,46 +581,6 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=read-shortcut';
         const playHeel = createHeelClick();
         function playHeelClick() {
             if (globalVolume > 0) playHeel(audioCtx, masterGainNode, trackSceneAudioNode);
-        }
-
-        const bubbleBuffers = new Map();
-        function playBubbleSound(sound) {
-            if (audioCtx?.state !== 'running' || !masterGainNode || !globalVolume) return;
-            const pop = sound === 'pop';
-            if (!bubbleBuffers.has(sound)) {
-                const rate = audioCtx.sampleRate;
-                const buffer = audioCtx.createBuffer(1, Math.ceil(rate * (pop ? 0.035 : 0.15)), rate);
-                const samples = buffer.getChannelData(0);
-                const slow = 1 - Math.exp(-2 * Math.PI * (pop ? 1800 : 520) / rate);
-                const fast = 1 - Math.exp(-2 * Math.PI * (pop ? 6800 : 3200) / rate);
-                let low = 0, high = 0;
-                for (let i = 0; i < samples.length; i++) {
-                    const t = i / rate;
-                    const noise = Math.random() * 2 - 1;
-                    low += slow * (noise - low);
-                    high += fast * (noise - high);
-                    const texture = high - low;
-                    if (pop) {
-                        // A dry crack with a tiny second tear as the gum collapses.
-                        const crack = 1.5 * Math.exp(-(((t - 0.0015) / 0.0008) ** 2));
-                        const tear = 0.65 * Math.exp(-(((t - 0.006) / 0.0016) ** 2));
-                        const air = 0.22 * Math.exp(-(((t - 0.013) / 0.005) ** 2));
-                        samples[i] = Math.tanh(texture * (crack + tear + air));
-                    } else {
-                        // A soft squeeze and two irregular releases of sticky gum.
-                        const squeeze = 0.8 * Math.exp(-(((t - 0.037) / 0.018) ** 2));
-                        const release = 0.95 * Math.exp(-(((t - 0.065) / 0.005) ** 2));
-                        const trailing = 0.51 * Math.exp(-(((t - 0.089) / 0.009) ** 2));
-                        samples[i] = Math.tanh(texture * (squeeze + release + trailing));
-                    }
-                }
-                bubbleBuffers.set(sound, buffer);
-            }
-            const source = trackSceneAudioNode(audioCtx.createBufferSource());
-            source.buffer = bubbleBuffers.get(sound);
-            if (!pop) source.playbackRate.value = 0.9 + Math.random() * 0.2;
-            source.connect(masterGainNode);
-            source.start();
         }
 
         const pawPosition = new THREE.Vector3();
@@ -1456,7 +1416,6 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=read-shortcut';
             visuals: () => settings.visuals,
             allowed: () => sceneEntry.isConnected,
             onHeelStrike: playHeelClick,
-            onBubbleSound: playBubbleSound,
             onTravel: distance => recordTravel(distance),
             canMove: () => episodeStartedAt !== null && !document.getElementById('players-dialog').open && !isPaused && !document.hidden && !isInfoModalOpen(),
             status: document.getElementById('idia-player-status'),
