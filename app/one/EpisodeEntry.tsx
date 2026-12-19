@@ -267,13 +267,13 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
           <GameButton size="large" onClick={() => { setPreparing(true); advance('history'); }}>Play</GameButton>
         </>}
         {(screen === 'history' || screen === 'future') && <>
-          <p className="prologue-kicker">{screen === 'history' ? 'THE YEAR IS' : '769 YEARS LATER'}</p>
+          <p className="prologue-kicker">{screen === 'history' ? 'THE YEAR IS' : '769 years after the 1897 British Colonial Inva'}</p>
           <h1 className="prologue-type">{screen === 'history' ? '1897' : '2666'}</h1>
           <div className="prologue-copy">
             {screen === 'history' ? <>
               <p>British colonial troops invade Benin Kingdom &amp; loot thousands of cultural objects.</p>
               <p>Many end up in Western museums.</p>
-            </> : <p>The looted objects are home.</p>}
+            </> : <p>All the Benin Bronzes are finally home.</p>}
           </div>
         </>}
         {screen === 'venus' && <div className="resale-stage">
@@ -293,7 +293,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
         {screen === 'terms' && <>
           <h1 className="prologue-type">After all,</h1>
           <div className="prologue-copy">
-            <p>Repatriation has no terms &amp; conditions.</p>
+            <p>Repatriation is unconditional.</p>
           </div>
           {replaying && <GameButton size="large" type="button" onClick={exitReplay}>Return to Game</GameButton>}
         </>}
