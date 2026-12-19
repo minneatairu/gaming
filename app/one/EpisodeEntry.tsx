@@ -279,7 +279,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
           <div className="resale-line">
             <div className="resale-lead">
               <h1 className="prologue-type">But<span aria-hidden="true">t</span></h1>
-              Venus wants to trade them for a
+              Venus wants to resell them for a
             </div>
             <span className="resale-bbl" role="img" aria-label="BBL, Brazilian Butt Lift">
               {['Brazilian', 'Butt', 'Lift'].map(word =>
