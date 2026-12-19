@@ -5131,6 +5131,11 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     const { x, z } = navigation.local(position);
     return scale * humpHeight(x, z);
   }
+  function nearSalonPoster(position, distance) {
+    const { x, z } = navigation.local(position);
+    return [salonSign, salonWideSign].some(({ bounds: [left, , start, right, , end] }) =>
+      Math.hypot(Math.max(left - x, 0, x - right), Math.max(start - z, 0, z - end)) <= distance);
+  }
   const pickupPositions = [...stalls].sort((a, b) => a.z - b.z).map(stall => [
     (stall.kind === 'collapsed' ? stall.side * 5.8 : stall.x) * scale,
     (entranceZ - stall.z) * scale,
@@ -5199,6 +5204,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     frame,
     dispose, configureStreet, setBlackout, updateAudio,
     elevation,
+    nearSalonPoster,
     ...navigation,
     createPlayer,
     advanceTraffic,

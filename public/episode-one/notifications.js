@@ -1,6 +1,7 @@
 const messages = {
   announcement: ['info', 'Auctioneer has announced a new Bronze.', 8000],
   nearby: ['info', 'Target Bronze nearby.', 10000],
+  salon: ['info', 'Just passed by Super weaving hair salon', 5000],
   milestone: ['success', name => name + ' unlocked.'],
   approaching: ['warning', 'CUPIDs are approaching.', 18000],
   activated: ['success', name => name + ' activated.'],

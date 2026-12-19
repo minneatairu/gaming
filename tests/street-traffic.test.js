@@ -2,10 +2,11 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 
-test('population row shows the vehicle total third and refreshes every quarter second', () => {
+test('runtime panel shows the vehicle total below population counts and refreshes every quarter second', () => {
   const markup = fs.readFileSync('app/one/EpisodeExperience.tsx', 'utf8');
-  const panel = markup.match(/<div id="game-population"[^>]*>([\s\S]*?)<\/div>/)[1];
-  assert.deepEqual([...panel.matchAll(/<span>([^<]+) <b/g)].map(match => match[1]), ['ONLINE', 'CUPIDs', 'Vehicles']);
+  const panel = markup.match(/<dl id="game-population"[^>]*>([\s\S]*?)<\/dl>/)[1];
+  assert.deepEqual([...panel.matchAll(/<dt>([^<]+)<\/dt>/g)].map(match => match[1]),
+    ['Runtime', 'Players online', 'CUPIDs', 'Vehicles']);
   const source = fs.readFileSync('public/episode-one/igun-street.js', 'utf8');
   const vehicles = [{ state: 'parked' }, { route: {} }, { state: 'cruise' }];
   const vehicleCount = new Function('traffic',

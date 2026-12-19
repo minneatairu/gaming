@@ -7,13 +7,13 @@ test('starts powered silently, then alternates normal outages and restorations',
   const events = [];
   const advance = createPowerCycle(v => events.push(v), cue => events.push(cue), () => 0.5);
   advance(0);
-  advance(59);
+  advance(74);
   assert.deepEqual(events, [false]);
   advance(1);
   advance(29);
   assert.deepEqual(events, [false, true, 'off']);
   advance(1);
-  advance(59);
+  advance(74);
   assert.deepEqual(events, [false, true, 'off', false, 'on']);
   advance(1);
   assert.deepEqual(events.slice(-2), [true, 'off']);

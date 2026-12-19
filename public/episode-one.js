@@ -1,8 +1,8 @@
 import { createNotifications } from '/episode-one/notifications.js';
 import { createCharacterContacts } from '/episode-one/character-contacts.js';
-import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js';
+import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js?v=45-105';
 import { createStreetAudio } from '/episode-one/street-audio.js';
-import { createIgunStreet } from '/episode-one/igun-street.js?v=stall-pickups';
+import { createIgunStreet } from '/episode-one/igun-street.js?v=salon-notice';
 import { createHeelClick } from '/episode-one/heel-click.js';
 import { createCastLighting } from '/episode-one/cast-lighting.js';
 import { createPopulation } from '/episode-one/population.js';
@@ -1497,7 +1497,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=notices';
                 THREE.MathUtils.lerp(before.z, after.z, blend),
             );
             const idle = traveled <= 0.001 && cupidEntranceComplete && !idiaPlayer.presenting &&
-                !idiaPlayer.jumping && idiaMapTips.hidden;
+                !idiaPlayer.jumping;
             idiaEscortCupid.play ??= createEscortPlay();
             idiaEscortCupid.playHeight = idiaEscortCupid.play(idiaEscortCupid, leader, idle, delta, street.canWalk);
             return leader;
@@ -1709,12 +1709,6 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=notices';
                 }
             }
         }
-
-        const idiaMapTips = document.getElementById('idia-map-tips');
-        let idiaMapTipsShown = false;
-        idiaMapTips.addEventListener('animationend', event => {
-            if (event.target === idiaMapTips.lastElementChild) idiaMapTips.hidden = true;
-        });
 
         function loadCupidModels() {
             return loader.loadAsync(orangeCupidUrl).catch(error => {
@@ -1980,6 +1974,8 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=notices';
         }
 
         let announcing, boarded;
+        let previousNoticePosition;
+        let nearSalon = false;
         const approaching = new WeakSet();
         function updateNotices(position) {
             const lot = auctionPanel.dataset.announcing;
@@ -1989,6 +1985,15 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=notices';
             if (ride !== boarded) {
                 boarded = ride;
                 if (ride?.type === 'bus' && ride.v > 0) notify('bus');
+            }
+            const moved = previousNoticePosition && Math.hypot(
+                position.x - previousNoticePosition.x, position.z - previousNoticePosition.z) > 0.01;
+            previousNoticePosition = { x: position.x, z: position.z };
+            if (nearSalon && !street.nearSalonPoster(position, 3.4)) nearSalon = false;
+            if (!nearSalon && moved && !ride && !idiaPlayer.jumping && idiaPlayer.hasWalked &&
+                street.nearSalonPoster(position, 2.6)) {
+                nearSalon = true;
+                notify('salon');
             }
             if (!cupidEntranceComplete) return;
             // Only count motion by CUPIDs themselves, excluding the friendly escort.
@@ -2162,12 +2167,6 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=notices';
             if (!identifiedHintShown && venusGoals.hidden && idiaPlayer.active && !idiaPlayer.presenting) {
                 identifiedHintShown = true;
                 showGoal('identify');
-            }
-            if (cupidEntranceComplete && venusGoals.hidden && !idiaMapTipsShown && idiaPlayer.hasWalked &&
-                idiaPlayer.visibleModel && guards.some(guard => guard !== idiaEscortCupid && guard.model?.visible &&
-                    guard.model.position.distanceTo(idiaPlayer.visibleModel.position) < 18)) {
-                idiaMapTipsShown = true;
-                idiaMapTips.hidden = false;
             }
             updateIdiaProgress();
             if (controls.enabled) controls.update();

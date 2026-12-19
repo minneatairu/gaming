@@ -26,18 +26,18 @@ export default function EpisodeExperience() {
       <div id="venus-goals" hidden aria-live="polite">
         <p data-listen={hints.listen} data-identify={hints.identify} />
       </div>
-      <div id="idia-map-tips" aria-live="polite" hidden>
-        <p>{hints.evade}</p>
-      </div>
       <p id="idia-player-status" role="status" />
       <p id="bronze-pickup-amount" role="status" aria-atomic="true" />
       <p id="cupid-performance-notice" role="status" hidden />
       <div id="idia-player-entrance-name" className="cupid-name-tag venus-label">Venus<sup className="idia-suffix">(B)</sup></div>
       <div id="episode-hud">
         <aside id="episode-stats" aria-label="Episode stats" hidden>
-          <dl className="episode-stat-rows">
+          <dl id="game-population" className="episode-stat-rows">
             <dt>Runtime</dt>
             <dd id="episode-timecode">00:00:00</dd>
+            <dt>Players online</dt><dd data-online="">—</dd>
+            <dt>CUPIDs</dt><dd data-npcs="">—</dd>
+            <dt>Vehicles</dt><dd id="traffic-count">—</dd>
           </dl>
           <div role="group" id="episode-scene-map" aria-label="Episode map with Igùn Street marked in green">
             <span className="episode-map-main-street" aria-hidden="true">
@@ -60,11 +60,6 @@ export default function EpisodeExperience() {
             <div id="map-cupid-tracker" className="episode-map-tracker episode-map-tracker--hq" />
           </div>
         </aside>
-        <div id="game-population" role="group" aria-label="Street counts">
-          <span>ONLINE <b data-online="">—</b></span>
-          <span>CUPIDs <b data-npcs="">—</b></span>
-          <span>Vehicles <b id="traffic-count">—</b></span>
-        </div>
         <VenusFund />
         <AuctionItem />
       </div>

@@ -10,7 +10,7 @@ export function createPowerCycle(setBlackout, playCue, random = Math.random) {
     }
     blackout = initial ? random() < 0.5 : !blackout;
     const brief = !initial && !blackout && random() < 0.15;
-    remaining = blackout ? 15 + random() * 30 : brief ? 2 + random() * 3 : 30 + random() * 60;
+    remaining = blackout ? 15 + random() * 30 : brief ? 2 + random() * 3 : 45 + random() * 60;
     setBlackout(blackout);
     if (!initial) playCue(blackout ? 'off' : 'on');
   };

@@ -215,9 +215,9 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
     }
   }
 
-  const step = narrative.findIndex(name => name === screen);
-  const introPages: Screen[] = ['title', ...narrative, 'question'];
+  const introPages: Screen[] = replaying ? ['title', ...narrative] : ['title', ...narrative, 'question'];
   const pageNumber = introPages.indexOf(screen) + 1;
+  const nextSlide = introPages[pageNumber];
   function previousSlide() {
     if (pageNumber < 2 || nextScreen || submitting.current) return;
     setFailed(false);
@@ -293,7 +293,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
         if (event.target === event.currentTarget && event.animationName === 'episode-entry-exit') setStarted(true);
       }}
     >
-      {(screen === 'title' || step >= 0) && <Runway visible={screen === 'title' || screen === 'venus'} />}
+      {(screen !== 'question' && pageNumber > 0) && <Runway visible={screen === 'title' || screen === 'venus'} />}
       <div key={screen} className="prologue-page" data-screen={screen} ref={page} tabIndex={-1}>
         {screen === 'title' && <>
           <h1 className="intro-title" aria-label="Igùn Street"><span>Igùn</span><span>Street</span></h1>
@@ -328,6 +328,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
           <div className="prologue-copy">
             <p>Repatriation has no terms &amp; conditions.</p>
           </div>
+          {replaying && <GameButton size="large" type="button" onClick={exitReplay}>Return to Game</GameButton>}
         </>}
         {pageNumber > 1 && <footer>
           <span className="prologue-progress" role="progressbar" aria-label="Intro screen"
@@ -339,7 +340,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
               <path d="M19 4v16L7 12zM6 4H4v16h2z" />
             </svg>
           </GameButton>
-          {step >= 0 && <GameButton size="icon" type="button" aria-label="Continue" onClick={() => advance(narrative[step + 1] ?? 'question')}>
+          {nextSlide && <GameButton size="icon" type="button" aria-label="Continue" onClick={() => advance(nextSlide)}>
             <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
               <path d="M5 4v16l12-8zM18 4h2v16h-2z" />
             </svg>
@@ -349,12 +350,11 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
           <h1 className="prologue-copy" data-selected={pending || undefined}>
             Will U fund her <strong>BBL</strong> or hold the Benin Bronzes in the <strong>West</strong>?
           </h1>
-          {replaying ? <GameButton size="large" type="button" onClick={exitReplay}>Return to Game</GameButton> :
           <div className="intro-responses" aria-busy={pending}>
             <GameButton size="large" disabled={pending} onClick={() => decide('FUND')}>FUND</GameButton>
             <GameButton size="large" disabled={pending} onClick={() => decide('HOLD')}>HOLD</GameButton>
-          </div>}
-          {!replaying && failed && <p role="alert">Couldn’t save your choice. Please try again.</p>}
+          </div>
+          {failed && <p role="alert">Couldn’t save your choice. Please try again.</p>}
         </>}
         {screen === 'mission' && (sceneFailed
           ? <p role="alert">The scene couldn’t load. Check your connection and WebGL support, then reload.</p>

@@ -172,7 +172,9 @@ test('Play prepares Venus B once while HOLD leaves the scene hidden without an a
   assert.ok(replayButton('Continue'));
   replayButton('Previous slide')();
   replayButton('Play')();
-  for (let i = 0; i < 4; i++) replayButton('Continue')();
+  for (let i = 0; i < 3; i++) replayButton('Continue')();
+  assert.equal(replayButton('Continue'), undefined);
+  assert.match(renderToStaticMarkup(render()[2]), /Repatriation has no terms/);
   assert.equal(replayButton('FUND'), undefined);
   assert.equal(replayButton('HOLD'), undefined);
   replayButton('Return to Game')();

@@ -246,7 +246,7 @@
             box-shadow: 0 0 8px #ff7700;
         }
 
-body.episode-info-modal-open :is(#venus-goals, #idia-map-tips) p {
+body.episode-info-modal-open #venus-goals p {
     animation-play-state: paused;
 }
 
@@ -744,7 +744,7 @@ body:has(.episode-one) {
     box-sizing: border-box;
     width: min(18rem, 42vw);
 }
-#episode-stats, #game-population, .venus-fund, .auction-item, #roster-list {
+#episode-stats, .venus-fund, .auction-item, #roster-list {
     padding: 0.6rem;
     border: 1px solid rgb(244 230 208 / 35%);
     border-radius: 9px;
@@ -777,7 +777,7 @@ body:has(.episode-one) {
     text-align: right;
 }
 
-body:has(#cupid-id-overlay.visible) :is(#venus-goals, #idia-map-tips) {
+body:has(#cupid-id-overlay.visible) #venus-goals {
     visibility: hidden !important;
     pointer-events: none !important;
 }
@@ -979,8 +979,7 @@ body[data-episode-screenshot="true"] :is(
 }
 #cupid-performance-notice,
 #venus-goals p,
-#power-notice p,
-#idia-map-tips p {
+#power-notice p {
     margin: 0 0 0.95em;
     font-size: clamp(2.375rem, min(7.5vw, 10dvh), 5.5rem);
     font-weight: 700;
@@ -1003,8 +1002,7 @@ body[data-episode-screenshot="true"] :is(
 }
 
 #venus-goals:not([hidden]),
-#power-notice:not([hidden]),
-#idia-map-tips:not([hidden]) {
+#power-notice:not([hidden]) {
     position: fixed;
     inset: 0;
     z-index: 600;
@@ -1017,8 +1015,7 @@ body[data-episode-screenshot="true"] :is(
     text-align: center;
 }
 #venus-goals p,
-#power-notice p,
-#idia-map-tips p {
+#power-notice p {
     grid-area: 1 / 1;
     font-size: clamp(1.5rem, min(5vw, 6.5dvh), 3.5rem);
     width: min(100%, 56rem);
@@ -1319,11 +1316,11 @@ button.episode-map-dot:focus-visible {
     background: #10b981;
     border: 1px solid #f4e6d0;
 }
-.episode-one:has(#players-dialog[open]) :is(#venus-goals, #idia-map-tips) p {
+.episode-one:has(#players-dialog[open]) #venus-goals p {
     animation-play-state: paused;
 }
 
-#episode-stats[hidden] ~ :is(#game-population, .venus-fund, .auction-item) { display: none; }
+#episode-stats[hidden] ~ :is(.venus-fund, .auction-item) { display: none; }
 
 #episode-hud > [aria-live=polite] { white-space: normal; }
 #episode-hud {
@@ -1635,11 +1632,11 @@ button.episode-map-dot:focus-visible {
 #scene-settings[open] ~ #scene-status-notice,
 [data-no-map] #episode-stats,
 [data-no-visuals] #episode-starfield { display: none; }
-[data-no-hints] :is(#venus-goals, #idia-map-tips, #scene-status-notice) { visibility: hidden; }
+[data-no-hints] :is(#venus-goals, #scene-status-notice) { visibility: hidden; }
 [data-reduced-motion] #episode-starfield * { animation-play-state: paused !important; }
 [data-reduced-motion] .episode-entry-portrait { animation: none !important; transform: none !important; }
 
-.episode-one:has(#scene-settings[open]) :is(#venus-goals, #idia-map-tips) p { animation-play-state: paused; }
+.episode-one:has(#scene-settings[open]) #venus-goals p { animation-play-state: paused; }
 
 #scene-settings #panel-Audio label.setting-row {
     gap: 6px;
@@ -1656,40 +1653,18 @@ button.episode-map-dot:focus-visible {
     font-variant-numeric: tabular-nums;
 }
 
-#game-population {
-    width: min(18rem, 100%);
-    box-sizing: border-box;
-    justify-content: center;
-    display: flex;
-    align-self: flex-end;
-    letter-spacing: .3px;
-    background: rgb(0 0 0 / 30%);
-    backdrop-filter: blur(8px);
-}
-#game-population span {
-    display: flex;
-    align-items: center;
-    gap: .3rem;
-}
-#game-population span + span {
-    border-left: 1px solid #f4e6d040;
-    margin-left: clamp(3px, 1vw, 8px);
-    padding-left: clamp(3px, 1vw, 8px);
-}
-#game-population span:first-child::before {
+#game-population [data-online]::before {
     content: '';
+    display: inline-block;
     width: 6px;
     height: 6px;
+    margin-inline-end: .35em;
     border-radius: 50%;
     background: #f4e6d066;
 }
-#game-population[data-connected="true"] span:first-child::before {
+#game-population[data-connected="true"] [data-online]::before {
     background: #10b981;
     box-shadow: 0 0 6px #10b98199;
-}
-#game-population b {
-    font-variant-numeric: tabular-nums;
-    min-width: 3ch;
 }
 
 #traffic-count { color: #ffda58; }
@@ -2058,10 +2033,10 @@ button.episode-map-dot:focus-visible {
     }
 }
 
-.episode-one button {
+:is(.episode-entry-scene, .episode-entry, #intro-replay) {
     -webkit-tap-highlight-color: transparent;
 }
-.episode-one button:focus:not(:focus-visible) {
+:is(.episode-entry-scene, .episode-entry, #intro-replay) :focus:not(:focus-visible) {
     outline: none;
 }
 .episode-one button:focus-visible {
@@ -2073,7 +2048,7 @@ button.episode-map-dot:focus-visible {
     position: fixed;
     z-index: 200;
     pointer-events: none;
-    color: #f4e6d0;
+    color: #fff1a8;
     font: 700 clamp(18px, 2vw, 30px)/1.2 var(--app-font);
     -webkit-text-stroke: .13em #000;
     paint-order: stroke fill;
@@ -2087,7 +2062,6 @@ button.episode-map-dot:focus-visible {
     transition: opacity .18s ease-in;
 }
 .bronze-price.announced {
-    color: #e0bf2a;
     transform: translate(-50%, calc(-100% - 12px));
     transition: opacity .18s ease-in, transform .42s ease-out;
 }
