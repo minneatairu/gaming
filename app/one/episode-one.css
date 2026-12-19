@@ -1128,6 +1128,8 @@ body[data-episode-screenshot="true"] :is(
     background: #ffdf00;
     clip-path: polygon(50% 0, 100% 100%, 50% 76%, 0 100%);
 }
+.episode-map-vehicle[data-collection-vehicle] { z-index: 1; }
+.episode-map-vehicle[data-collection-vehicle]::after { background: #ef4444; }
 .episode-map-tracker--walking {
     top: 0;
     height: 100%;
@@ -1753,7 +1755,7 @@ button.episode-map-dot:focus-visible {
     mix-blend-mode: difference;
         font: 700 min(18vw, 39dvh, calc((100dvh - 132px) / 1.85)) / 1.08 var(--app-font);
 }
-.intro-title span:first-child { font-size: min(7vw, 20dvh); line-height: 1; }
+.intro-title span:first-child { font-size: min(7.5vw, 20dvh); line-height: 1; }
 @media (min-aspect-ratio: 6/5) {
     .prologue-page[data-screen=title] { padding-top: 1dvh; }
 }

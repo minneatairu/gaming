@@ -4160,9 +4160,10 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       pitch: type === 'bus' ? rand(225, 280) : rand(390, 490),
     };
   }
-  const collectionBus = makeV('bus', -5, 1, 2.2, 7);
-  collectionBus.collector = true;
-  collectionBus.lane = 3.45;
+  const collectionVehicleType = Math.random() < 0.5 ? 'bus' : 'keke';
+  const collectionVehicle = makeV(collectionVehicleType, -5, 1, 2.2, 7);
+  collectionVehicle.collector = true;
+  collectionVehicle.lane = 3.45;
   const fleet = [
       makeV('bus', 34, -1, 3.1, 0),
       makeV('bus', 55, -1, 4.6, 1),
@@ -4177,7 +4178,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       makeV('bus', 26, 1, 3.5, 5),
       makeV('keke', 36, -1, 6.4, 3),
       makeV('keke', 14, 1, 6, 4),
-      collectionBus,
+      collectionVehicle,
     ],
     extras = [
       makeV('keke', -27, 1, 6.8, 2, true),
@@ -5154,64 +5155,65 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     (stall.kind === 'collapsed' ? stall.side * 5.8 : stall.x) * scale,
     (entranceZ - stall.z) * scale,
   ]);
-  function collectionBusPath(bus, x, z, heading) {
-    const reach = C(Math.hypot(x - bus.x, z - bus.z) * 0.45, 1.5, 5);
-    const start = [bus.x, bus.z];
+  function collectionVehiclePath(vehicle, x, z, heading) {
+    const reach = C(Math.hypot(x - vehicle.x, z - vehicle.z) * 0.45, 1.5, 5);
+    const start = [vehicle.x, vehicle.z];
     const end = [x, z];
-    const out = [bus.x - reach * Math.sin(bus.a), bus.z - reach * Math.cos(bus.a)];
+    const out = [vehicle.x - reach * Math.sin(vehicle.a), vehicle.z - reach * Math.cos(vehicle.a)];
     const into = [x + reach * Math.sin(heading), z + reach * Math.cos(heading)];
     return makePath(Array.from({ length: 49 }, (_, i) => {
       const t = i / 48, u = 1 - t;
       return start.map((v, k) => u ** 3 * v + 3 * u ** 2 * t * out[k] + 3 * u * t ** 2 * into[k] + t ** 3 * end[k]);
     }));
   }
-  function followWithCollectionBus(dt) {
-    const bus = collectionBus;
-    const playerStep = player.z - (bus.lastPlayerZ ?? player.z);
-    bus.lastPlayerZ = player.z;
-    const direction = Math.abs(playerStep) > 0.01 ? Math.sign(playerStep) : bus.leadDirection ?? 1;
-    if (bus.leadDirection && direction !== bus.leadDirection) bus.path = null;
-    bus.leadDirection = direction;
+  function followWithCollectionVehicle(dt) {
+    const vehicle = collectionVehicle;
+    const playerStep = player.z - (vehicle.lastPlayerZ ?? player.z);
+    vehicle.lastPlayerZ = player.z;
+    const direction = Math.abs(playerStep) > 0.01 ? Math.sign(playerStep) : vehicle.leadDirection ?? 1;
+    if (vehicle.leadDirection && direction !== vehicle.leadDirection) vehicle.path = null;
+    vehicle.leadDirection = direction;
 
-    if (bus.path) {
-      const finished = stepPath(bus, bus.path, dt, Math.min(bus.rate, Math.sqrt(3 * (bus.path.total - bus.path.s))));
-      bus.blockedFor = bus.v < 0.05 ? (bus.blockedFor ?? 0) + dt : 0;
-      if (finished || bus.blockedFor > 0.6) bus.path = null;
+    if (vehicle.path) {
+      const finished = stepPath(vehicle, vehicle.path, dt, Math.min(vehicle.rate, Math.sqrt(3 * (vehicle.path.total - vehicle.path.s))));
+      vehicle.blockedFor = vehicle.v < 0.05 ? (vehicle.blockedFor ?? 0) + dt : 0;
+      if (finished || vehicle.blockedFor > 0.6) vehicle.path = null;
       return;
     }
 
-    bus.v = 0;
-    bus.brake = true;
-    bus.planDelay = (bus.planDelay ?? 0) - dt;
-    if (bus.planDelay > 0) return;
-    bus.planDelay = 0.3;
-    bus.blockedFor = 0;
+    vehicle.v = 0;
+    vehicle.brake = true;
+    vehicle.planDelay = (vehicle.planDelay ?? 0) - dt;
+    if (vehicle.planDelay > 0) return;
+    vehicle.planDelay = 0.3;
+    vehicle.blockedFor = 0;
     const heading = direction > 0 ? PI : 0;
-    const turning = Math.abs(angle(heading - bus.a)) > PI / 2;
-    const side = Math.sign(bus.x) || 1;
+    const turning = Math.abs(angle(heading - vehicle.a)) > PI / 2;
+    const side = Math.sign(vehicle.x) || 1;
     const preferredSide = Math.abs(player.x) > 2 ? Math.sign(player.x) : side;
     const targetZ = C(player.z + direction * 7, -26, 147);
-    if (!turning && Math.abs(targetZ - bus.z) < 1.25 && preferredSide === side) return;
-    const nextZ = C(targetZ, bus.z - 9, bus.z + 9);
+    if (!turning && Math.abs(targetZ - vehicle.z) < 1.25 && preferredSide === side) return;
+    const nextZ = C(targetZ, vehicle.z - 9, vehicle.z + 9);
     const lanes = turning ? [-side, side] : [preferredSide, -preferredSide];
-    const candidates = turning ? [bus.z, bus.z + direction * 3, nextZ]
-      : [nextZ, nextZ - direction * 3, nextZ - direction * 6, bus.z + direction * 3];
+    const candidates = turning ? [vehicle.z, vehicle.z + direction * 3, nextZ]
+      : [nextZ, nextZ - direction * 3, nextZ - direction * 6, vehicle.z + direction * 3];
 
     for (const z of candidates) {
-      if (z < -26 || z > 147 || (!turning && (z - bus.z) * direction < 1)) continue;
+      if (z < -26 || z > 147 || (!turning && (z - vehicle.z) * direction < 1)) continue;
       for (const lane of lanes) {
         const x = lane * 3.45;
-        if (Math.hypot(x - bus.x, z - bus.z) < 1.25) continue;
-        const route = collectionBusPath(bus, x, z, heading);
-        if (!freePath(bus, route)) continue;
-        bus.path = route;
+        if (Math.hypot(x - vehicle.x, z - vehicle.z) < 1.25) continue;
+        const route = collectionVehiclePath(vehicle, x, z, heading);
+        if (!freePath(vehicle, route)) continue;
+        vehicle.path = route;
         return;
       }
     }
   }
-  function collectionBusRoof() {
-    const [x, y, z] = local([0, 2.03, 0], collectionBus);
-    return { x: x * scale, y: groundLevel + y * scale, z: (entranceZ - z) * scale, yaw: -collectionBus.a };
+  function collectionVehicleRoof() {
+    const roofHeight = collectionVehicleType === 'keke' ? 1.98 : 2.03;
+    const [x, y, z] = local([0, roofHeight, 0], collectionVehicle);
+    return { x: x * scale, y: groundLevel + y * scale, z: (entranceZ - z) * scale, yaw: -collectionVehicle.a };
   }
   function advanceTraffic(dt, actor, guards = [], allowJams = false, reduced = false) {
     // Let normal traffic move during the entrance without consuming the initial grace period.
@@ -5228,7 +5230,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     const steps = Math.max(1, Math.ceil(dt / 0.025));
     for (let i = 0; i < steps; i++) {
       if (!reduced) update(dt / steps);
-      if (actor && dt > 0) followWithCollectionBus(dt / steps);
+      if (actor && dt > 0) followWithCollectionVehicle(dt / steps);
     }
     if (guards.length) cupidTraffic.predict(traffic);
   }
@@ -5284,7 +5286,8 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     ...navigation,
     createPlayer,
     advanceTraffic,
-    collectionBusRoof,
+    collectionVehicleRoof,
+    collectionVehicleType,
     steerCupid: cupidTraffic.steer,
     vehicleCount,
     pickupPositions,

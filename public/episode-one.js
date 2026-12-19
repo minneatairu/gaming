@@ -2,7 +2,7 @@ import { createNotifications } from '/episode-one/notifications.js?v=funding-pro
 import { createCharacterContacts } from '/episode-one/character-contacts.js';
 import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js?v=45-105';
 import { createStreetAudio } from '/episode-one/street-audio.js';
-import { createIgunStreet } from '/episode-one/igun-street.js?v=bus-turning';
+import { createIgunStreet } from '/episode-one/igun-street.js?v=collection-vehicle';
 import { createHeelClick } from '/episode-one/heel-click.js';
 import { createCastLighting } from '/episode-one/cast-lighting.js';
 import { createPopulation } from '/episode-one/population.js';
@@ -258,7 +258,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=notices';
         const notices = createNotifications(sceneRoot, () => settings.reduced);
         const { notify } = notices;
         fundDialog.addEventListener('bronze-sold', ({ detail }) => {
-            addBallToCollectionBus();
+            addBallToCollectionVehicle();
             pickupAmount.textContent = detail.amount;
             pickupAmount.toggleAttribute('data-funding-outcome', Boolean(detail.outcome) && !settings.reduced);
             clearTimeout(pickupAmountTimer);
@@ -285,16 +285,18 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=notices';
         const cargoBallMaterial = new THREE.MeshStandardMaterial({
             color: 0xffd352, emissive: 0xff9500, emissiveIntensity: 0.6, roughness: 0.25,
         });
+        const cargoColumns = street.collectionVehicleType === 'keke' ? 2 : 3;
+        const cargoRows = street.collectionVehicleType === 'keke' ? 3 : 6;
         scene.add(collectionCargo);
 
-        function addBallToCollectionBus() {
+        function addBallToCollectionVehicle() {
             const index = collectionCargo.children.length;
             const ball = new THREE.Mesh(cargoBallGeometry, cargoBallMaterial);
             const spacing = cargoBallRadius * 2.08;
             ball.position.set(
-                (index % 3 - 1) * spacing,
-                cargoBallRadius + Math.floor(index / 18) * spacing,
-                (Math.floor(index / 3) % 6 - 3) * spacing,
+                (index % cargoColumns - (cargoColumns - 1) / 2) * spacing,
+                cargoBallRadius + Math.floor(index / (cargoColumns * cargoRows)) * spacing,
+                (Math.floor(index / cargoColumns) % cargoRows - (cargoRows - 1) / 2) * spacing,
             );
             collectionCargo.add(ball);
         }
@@ -1373,7 +1375,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=notices';
         const cupidFinishes = createCupidFinishes(THREE, cupidColor);
         const venusStyle = createVenusStyle(THREE, loader, stylePreview, cupidFinishes.ear);
         function renderEpisodeFrame() {
-            const roof = street.collectionBusRoof();
+            const roof = street.collectionVehicleRoof();
             collectionCargo.position.set(roof.x, roof.y, roof.z);
             collectionCargo.rotation.y = roof.yaw;
             stylePreview.frame();
@@ -1589,6 +1591,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=notices';
                 if (!marker) {
                     marker = document.createElement('span');
                     marker.className = 'episode-map-vehicle';
+                    marker.toggleAttribute('data-collection-vehicle', Boolean(vehicle.collector));
                     vehicleMapTracker.append(marker);
                     vehicleMarkers.set(vehicle, marker);
                 }

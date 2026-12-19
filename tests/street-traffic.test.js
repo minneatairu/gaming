@@ -51,22 +51,43 @@ test('scripted jams wait for play and use a 15% chance per check', () => {
   assert.deepEqual(simulate(.15), [0, 0]);
 });
 
-test('collection bus plans around traffic and turns without jumping position', () => {
+test('street startup chooses one collector with the corresponding roof height', () => {
+  const source = fs.readFileSync('public/episode-one/igun-street.js', 'utf8');
+  const start = new Function('roll', `
+    const Math = Object.create(globalThis.Math);
+    Math.random = () => roll;
+    const PI = Math.PI, rand = () => 1, laneOffset = 1.28;
+    const scale = 1, groundLevel = 0, entranceZ = 0;
+    const local = (point, vehicle) => [vehicle.x, point[1], vehicle.z];
+    ${source.slice(source.indexOf('function makeV('), source.indexOf('const bays = ['))}
+    ${source.slice(source.indexOf('function collectionVehicleRoof'), source.indexOf('function advanceTraffic'))}
+    return { collectors: fleet.filter(vehicle => vehicle.collector), roof: collectionVehicleRoof() };
+  `);
+  for (const [roll, type, length, height] of [[0.49, 'bus', 4.15, 2.03], [0.5, 'keke', 2.45, 1.98]]) {
+    const { collectors, roof } = start(roll);
+    assert.equal(collectors.length, 1);
+    assert.equal(collectors[0].type, type);
+    assert.equal(collectors[0].length, length);
+    assert.equal(roof.y, height);
+  }
+});
+
+test('collection vehicle plans around traffic and turns without jumping position', () => {
   const source = fs.readFileSync('public/episode-one/igun-street.js', 'utf8');
   const bus = { x: 3.45, z: 10, a: Math.PI, rate: 2.2 };
   const player = { x: 5, z: 40 };
   const clamp = (n, min, max) => Math.max(min, Math.min(max, n));
   const angle = n => Math.atan2(Math.sin(n), Math.cos(n));
-  const build = new Function('collectionBus', 'player', 'C', 'PI', 'angle', `
+  const build = new Function('collectionVehicle', 'player', 'C', 'PI', 'angle', `
     ${source.slice(source.indexOf('function makePath'), source.indexOf('function startRoute'))}
-    ${source.slice(source.indexOf('function collectionBusPath'), source.indexOf('function collectionBusRoof'))}
+    ${source.slice(source.indexOf('function collectionVehiclePath'), source.indexOf('function collectionVehicleRoof'))}
     function freePath(_, route) { return route.p.at(-1)[0] < 0; }
     function stepPath(v, route, dt, speed) {
       route.s = Math.min(route.total, route.s + speed * dt);
       Object.assign(v, sample(route, route.s), { v: speed });
       return route.s >= route.total;
     }
-    return followWithCollectionBus;
+    return followWithCollectionVehicle;
   `);
   const follow = build(bus, player, clamp, Math.PI, angle);
   follow(.025);
