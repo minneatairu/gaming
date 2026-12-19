@@ -1445,8 +1445,11 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=dynamic-camera';
             if (!visibleSign) return false;
             const { title, transcript, image } = visibleSign;
             const artwork = readingDialog.querySelector('img');
-            readingDialog.querySelector('h2').textContent = title;
-            readingDialog.querySelector('p').textContent = transcript;
+            readingDialog.setAttribute('aria-label', title);
+            const inscription = readingDialog.querySelector('p');
+            inscription.hidden = Boolean(image);
+            inscription.textContent = image ? '' : transcript;
+            artwork.alt = image ? transcript : '';
             artwork.hidden = !image;
             if (image) artwork.src = image;
             else artwork.removeAttribute('src');
@@ -1464,8 +1467,14 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=dynamic-camera';
             if (event.code !== 'KeyR' || event.repeat || event.defaultPrevented ||
                 event.altKey || event.ctrlKey || event.metaKey ||
                 event.target?.closest?.('input, textarea, select, [contenteditable]')) return;
-            if (openReadableSign()) event.preventDefault();
+            if (readingDialog.open) {
+                event.preventDefault();
+                readingDialog.close();
+            } else if (openReadableSign()) event.preventDefault();
         }, { capture: true });
+        readingDialog.addEventListener('click', event => {
+            if (event.pointerType === 'touch') readingDialog.close();
+        });
         readingDialog.addEventListener('close', () => {
             if (resumeReadingAudio) resumeAudioContext();
             resumeReadingAudio = false;
