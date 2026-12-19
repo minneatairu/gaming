@@ -589,23 +589,29 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=read-shortcut';
             const pop = sound === 'pop';
             if (!bubbleBuffers.has(sound)) {
                 const rate = audioCtx.sampleRate;
-                const buffer = audioCtx.createBuffer(1, Math.ceil(rate * (pop ? 0.12 : 0.18)), rate);
+                const buffer = audioCtx.createBuffer(1, Math.ceil(rate * (pop ? 0.035 : 0.15)), rate);
                 const samples = buffer.getChannelData(0);
-                const smoothing = 1 - Math.exp(-2 * Math.PI * (pop ? 2600 : 1500) / rate);
-                let filtered = 0;
+                const slow = 1 - Math.exp(-2 * Math.PI * (pop ? 1800 : 520) / rate);
+                const fast = 1 - Math.exp(-2 * Math.PI * (pop ? 6800 : 3200) / rate);
+                let low = 0, high = 0;
                 for (let i = 0; i < samples.length; i++) {
                     const t = i / rate;
                     const noise = Math.random() * 2 - 1;
-                    filtered += smoothing * (noise - filtered);
+                    low += slow * (noise - low);
+                    high += fast * (noise - high);
+                    const texture = high - low;
                     if (pop) {
-                        const crack = 0.68 * noise * Math.exp(-105 * t);
-                        const snap = 0.61 * Math.sin(2 * Math.PI * (370 * t - 1800 * t * t)) * Math.exp(-46 * t);
-                        samples[i] = Math.tanh((crack + snap) * (1 - Math.exp(-2200 * t)));
+                        // A dry crack with a tiny second tear as the gum collapses.
+                        const crack = 1.5 * Math.exp(-(((t - 0.0015) / 0.0008) ** 2));
+                        const tear = 0.65 * Math.exp(-(((t - 0.006) / 0.0016) ** 2));
+                        const air = 0.22 * Math.exp(-(((t - 0.013) / 0.005) ** 2));
+                        samples[i] = Math.tanh(texture * (crack + tear + air));
                     } else {
-                        const smack = 0.86 * filtered * Math.exp(-36 * t);
-                        const squish = 0.29 * Math.sin(2 * Math.PI * (220 * t - 450 * t * t)) * Math.exp(-22 * t);
-                        const release = 0.42 * filtered * Math.exp(-105 * Math.abs(t - 0.062));
-                        samples[i] = Math.tanh((smack + squish + release) * (1 - Math.exp(-490 * t)));
+                        // A soft squeeze and two irregular releases of sticky gum.
+                        const squeeze = 0.8 * Math.exp(-(((t - 0.037) / 0.018) ** 2));
+                        const release = 0.95 * Math.exp(-(((t - 0.065) / 0.005) ** 2));
+                        const trailing = 0.51 * Math.exp(-(((t - 0.089) / 0.009) ** 2));
+                        samples[i] = Math.tanh(texture * (squeeze + release + trailing));
                     }
                 }
                 bubbleBuffers.set(sound, buffer);

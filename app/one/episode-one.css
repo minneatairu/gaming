@@ -1970,24 +1970,25 @@ button.episode-map-dot:focus-visible {
     display: grid;
     place-items: center;
     width: fit-content;
-    min-width: 1.8em;
-    min-height: 1.55em;
+    min-width: 2.2em;
+    min-height: 1.95em;
     margin-inline: auto;
     padding-inline: .4em;
     font-size: min(10vw, 8dvh);
     font-weight: 700;
+    color: #17110a;
 }
 .mission-support strong::before {
     content: "";
     position: absolute;
     z-index: -1;
     inset: 0;
-    background: #0064a8;
+    background: #fed959;
     clip-path: polygon(
-        50% 0%, 62% 22%, 85% 15%, 78% 38%,
-        100% 50%, 78% 62%, 85% 85%, 62% 78%,
-        50% 100%, 38% 78%, 15% 85%, 22% 62%,
-        0% 50%, 22% 38%, 15% 15%, 38% 22%
+        50% 0%, 59.6% 14.3%, 75% 6.7%, 76.2% 23.8%, 93.3% 25%, 85.7% 40.4%,
+        100% 50%, 85.7% 59.6%, 93.3% 75%, 76.2% 76.2%, 75% 93.3%, 59.6% 85.7%,
+        50% 100%, 40.4% 85.7%, 25% 93.3%, 23.8% 76.2%, 6.7% 75%, 14.3% 59.6%,
+        0% 50%, 14.3% 40.4%, 6.7% 25%, 23.8% 23.8%, 25% 6.7%, 40.4% 14.3%
     );
 }
 .mission-flare { display: none; }
