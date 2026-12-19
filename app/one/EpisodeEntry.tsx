@@ -251,7 +251,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
       data-mission={screen === 'mission' || undefined}
       className={fading && !started ? 'episode-entry episode-entry-exiting' : 'episode-entry'}
       data-reduced={reduced || undefined}
-      aria-label={screen === 'title' ? 'Igùn Street' : 'Igún Street'}
+      aria-label={screen === 'title' ? 'Unconditionally' : 'Unconditionally'}
       onAnimationEnd={event => {
         if (event.target === page.current && event.animationName === 'prologue-out' && nextScreen) {
           setScreen(nextScreen);
@@ -263,7 +263,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
       {(screen !== 'question' && pageNumber > 0) && <Runway visible={screen === 'title' || screen === 'venus'} />}
       <div key={screen} className="prologue-page" data-screen={screen} ref={page} tabIndex={-1}>
         {screen === 'title' && <>
-          <h1 className="intro-title" aria-label="Igùn Street"><span>Igùn</span><span>Street</span></h1>
+          <h1 className="intro-title" aria-label="Unconditionally">Unconditionally</h1>
           <GameButton size="large" onClick={() => { setPreparing(true); advance('history'); }}>Play</GameButton>
         </>}
         {(screen === 'history' || screen === 'future') && <>
