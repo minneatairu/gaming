@@ -11,12 +11,12 @@
   overflow: hidden;
   border: var(--rule);
   border-radius: 20px;
-  background: rgb(15 14 17 / 86%);
+  background: transparent;
   color: var(--episode-ui-color, #f4e6d0);
   color-scheme: dark;
   font: 700 1rem/1.6 var(--app-font);
-  backdrop-filter: blur(24px);
-  -webkit-backdrop-filter: blur(24px);
+  backdrop-filter: blur(24px) brightness(.55);
+  -webkit-backdrop-filter: blur(24px) brightness(.55);
   box-shadow: 0 24px 90px #0005;
 }
 .dialog[open] { display: flex; flex-direction: column; }

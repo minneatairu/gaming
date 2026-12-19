@@ -99,10 +99,20 @@ export default function VenusMenu() {
         {upgrades.map(({key, ...props}) => (
           <div key={key} className={s.upgrade}>
             <Medallion id={key} {...props} />
-            <button type="button" id={'venus-' + key + '-caption'} className={s.details}
-              data-frame-title="" data-equip={key} disabled>
-              {props.description}
+            <button type="button" className={s.details}
+              aria-label={props.description} data-equip={key} disabled>
+              <svg viewBox="0 0 360 100" aria-hidden="true">
+                <defs>
+                  <path id={'venus-' + key + '-caption-arc'} d="M10 30 Q180 154 350 30" />
+                </defs>
+                <text data-frame-title="">
+                  <textPath href={'#venus-' + key + '-caption-arc'} startOffset="50%" textAnchor="middle">
+                    {props.description}
+                  </textPath>
+                </text>
+              </svg>
             </button>
+            <span className={s.sr} id={'venus-' + key + '-caption'}>{props.description}</span>
             <span className={s.sr} id={'venus-' + key + '-status'} data-status="" />
           </div>
         ))}

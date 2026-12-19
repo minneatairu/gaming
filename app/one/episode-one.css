@@ -756,7 +756,7 @@ body:has(.episode-one) {
 .episode-one .idia-suffix, .intro-character-name .idia-suffix {
     position: relative;
     top: auto;
-    z-index: -1;
+    z-index: 1;
     vertical-align: super;
     font-size: 0.6em;
     line-height: 0;
@@ -1443,6 +1443,7 @@ button.episode-map-dot:focus-visible {
 }
 #scene-settings::backdrop { background: #10081230; }
 #scene-settings:has(#settings-options[hidden]) { width: min(300px, 95vw); }
+#scene-settings:has(#pause-actions:not([hidden])) #settings-title { text-align: center; }
 #scene-settings h2 {
     font: 700 24px/1.2 var(--app-font);
     margin: 0 0 18px;
@@ -2196,8 +2197,8 @@ button.episode-map-dot:focus-visible {
 
 #fund-decision { pointer-events: auto; white-space: normal; text-shadow: none; -webkit-text-stroke: 0; }
 #fund-decision #fund-question:focus { outline: none; }
-#fund-decision[data-phase="decision"] { background: transparent; }
-#fund-decision[data-phase="decision"]::backdrop {
+#fund-decision:is([data-phase="decision"], [data-phase="complete"]) { background: transparent; }
+#fund-decision:is([data-phase="decision"], [data-phase="complete"])::backdrop {
     background: transparent;
     -webkit-backdrop-filter: blur(16px) brightness(.55);
     backdrop-filter: blur(16px) brightness(.55);

@@ -86,14 +86,12 @@
   padding: 0;
   opacity: 1;
   min-height: 32px;
-  text-align: center;
-  text-wrap: balance;
-  margin: 7px 0 0;
-  /* Match 30 units in the frame's 360-unit viewBox. */
-  font-size: calc(100cqw / 12);
+  width: 100%;
+  margin: 0;
   font-family: var(--app-font);
   color: var(--cupid-id-text-color, #10b981);
 }
+.details svg { display: block; width: 100%; }
 @media (max-width: 600px) {
   .menu:has(.upgrades:not([hidden])) { padding-inline: 10px; }
   .row { column-gap: 4px; }
@@ -138,15 +136,18 @@
   border-radius: 50%;
 }
 .medal svg { display: block; width: 100%; height: auto; }
-.medal text {
+.medal text, .details text {
   font-family: var(--app-font);
   font-size: 30px;
   fill: var(--cupid-id-text-color, #10b981);
   stroke: #000;
   stroke-width: min(1.2px, .055em);
 }
-.medal[aria-pressed=true] .ring { stroke: #008de8; stroke-width: 1px; }
-.character .medal[aria-pressed=true] .ring { stroke-dasharray: 6px 4px; }
+.medal[aria-pressed=true] .ring {
+  stroke: #008de8;
+  stroke-width: 2px;
+  stroke-dasharray: 6px 4px;
+}
 /* The live canvas shares the 246 × 318 portrait opening with the original art. */
 .opening {
   position: absolute;
@@ -183,7 +184,7 @@
   visibility: hidden;
   pointer-events: none;
   stroke: var(--blue);
-  stroke-width: 1.5px;
+  stroke-width: 2.5px;
   stroke-dasharray: 3 5;
   stroke-linecap: round;
 }

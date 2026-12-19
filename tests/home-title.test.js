@@ -158,7 +158,8 @@ test('Play prepares Venus B once while HOLD leaves the scene hidden without an a
   function replayButton(name) { return findButton(name, render()[2]); }
   begin();
   assert.equal(info.open, false);
-  replayButton('Play')();
+  assert.equal(replayButton('Play'), undefined);
+  assert.ok(replayButton('Continue'));
   replayButton('Previous slide')();
   replayButton('Play')();
   for (let i = 0; i < 4; i++) replayButton('Continue')();
@@ -167,7 +168,7 @@ test('Play prepares Venus B once while HOLD leaves the scene hidden without an a
   replayButton('Return to Game')();
   info.open = true;
   begin();
-  assert.ok(replayButton('Play'));
+  assert.ok(replayButton('Continue'));
   replayButton('Exit Replay')();
   assert.equal(replay.ref.current.open, false);
   assert.equal(render()[0].props.children.props.value, auction);

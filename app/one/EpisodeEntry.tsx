@@ -225,7 +225,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
       info.close();
       replay.current.showModal();
       setReduced(readPreferences().reduced);
-      setReplayScreen('title');
+      setReplayScreen(narrative[0]);
     }
     button.addEventListener('click', beginReplay);
     return () => button.removeEventListener('click', beginReplay);

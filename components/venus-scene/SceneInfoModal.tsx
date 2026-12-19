@@ -2,11 +2,9 @@
 
 import GameButton from '@/components/GameButton';
 import { useState, type ReactNode } from 'react';
-import content from './aboutContent.json';
 import s from './SceneInfoModal.module.css';
 
-const { credits } = content;
-const tabs = ['How to Play', 'About', 'Credits'];
+const tabs = ['How to Play', 'About'];
 
 const steps = [
   {
@@ -86,12 +84,6 @@ export default function SceneInfoModal({ children }: { children: ReactNode }) {
           aria-labelledby={'info-tab-' + index} hidden={active !== index} tabIndex={0}>
           {tab === 'How to Play' && <HowToPlay />}
           {tab === 'About' && <article>{children}</article>}
-          {tab === 'Credits' && <dl>{credits.map(({ heading, entries }) => (
-            <div key={heading}>
-              <dt>{heading}</dt>
-              <dd>{entries.map((entry, i) => <p key={i}>{entry}</p>)}</dd>
-            </div>
-          ))}</dl>}
         </section>
       ))}
     </dialog>
