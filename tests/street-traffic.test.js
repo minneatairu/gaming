@@ -2,40 +2,27 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 
-test('traffic readout separates locations, counts yielding independently and shows roof rides', () => {
-  const source = fs.readFileSync('public/episode-one/igun-street.js', 'utf8');
-  const stats = new Function('traffic', 'player', 'turns', 'horns', 'detours',
-    source.slice(source.indexOf('function trafficStats()'), source.indexOf('function reset()')) +
-    'return trafficStats();');
-  const vehicles = [{ state: 'parked' }, { route: {}, pedYield: true }, { state: 'cruise' }, { pedYield: true }];
-  const player = { ride: null };
-  assert.deepEqual(stats(vehicles, player, 8, 3, 1), {
-    main: 2, side: 1, parked: 1, turns: 8, horns: 3, yielding: 2, detours: 1, riding: false,
-  });
-  player.ride = vehicles[2];
-  assert.equal(stats(vehicles, player, 8, 3, 1).riding, true);
-});
-
-test('traffic panel below population refreshes every quarter second', () => {
+test('traffic panel shows only the current vehicle total and refreshes every quarter second', () => {
   const markup = fs.readFileSync('app/one/EpisodeExperience.tsx', 'utf8');
-  assert.match(markup, /id="game-population"[\s\S]*?<\/div>\s*<section id="game-traffic"/);
-  const fields = [...markup.matchAll(/data-traffic="(\w+)"/g)].map(([, traffic]) => ({ dataset: { traffic } }));
+  const panel = markup.match(/<section id="game-traffic"[\s\S]*?<\/section>/)[0];
+  assert.deepEqual([...panel.matchAll(/<dt>(.*?)<\/dt>/g)].map(match => match[1]), ['Vehicles']);
+  const source = fs.readFileSync('public/episode-one/igun-street.js', 'utf8');
+  const vehicles = [{ state: 'parked' }, { route: {} }, { state: 'cruise' }];
+  const vehicleCount = new Function('traffic',
+    source.slice(source.indexOf('function vehicleCount()'), source.indexOf('function reset()')) +
+    'return vehicleCount;')(vehicles);
   const runtime = fs.readFileSync('public/episode-one.js', 'utf8');
-  const indicator = {};
-  let horns = 5;
-  const update = new Function('street', 'trafficFields', 'ridingIndicator',
+  const field = {};
+  const update = new Function('street', 'trafficCount',
     runtime.slice(runtime.indexOf('let nextTrafficReadout'), runtime.indexOf('const episodeTimecode')) +
-    'let sceneTime; return t => { sceneTime = t; updateTrafficReadout(); };')({
-      trafficStats: () => ({ main: 7, side: 2, parked: 4, turns: 1, horns, yielding: 3, detours: 0, riding: horns > 5 }),
-    }, fields, indicator);
+    'let sceneTime; return t => { sceneTime = t; updateTrafficReadout(); };')({ vehicleCount }, field);
   update(0);
-  horns++;
+  assert.equal(field.textContent, '3');
+  vehicles.pop();
   update(.1);
-  assert.deepEqual(fields.map(f => f.textContent), ['7', '2', '4', '1', '5', '3', '0']);
-  assert.equal(indicator.hidden, true);
+  assert.equal(field.textContent, '3');
   update(.25);
-  assert.equal(fields[4].textContent, '6');
-  assert.equal(indicator.hidden, false);
+  assert.equal(field.textContent, '2');
 });
 
 test('scripted jams wait for play and use a 15% chance per check', () => {

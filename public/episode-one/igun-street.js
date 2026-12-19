@@ -4189,15 +4189,8 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     return [v.x + p[0] * c + p[2] * s, p[1] + humpVehicleHeight(v), v.z - p[0] * s + p[2] * c];
   }
   const model = (v) => (v.type === 'keke' ? kekes[v.lightsOff ? 1 : 0] : buses[v.index % 3][v.lightsOff ? 1 : 0]);
-  function trafficStats() {
-    let parked = 0, side = 0, yielding = 0;
-    for (const vehicle of traffic) {
-      if (vehicle.state === 'parked') parked++;
-      else if (vehicle.route) side++;
-      if (vehicle.pedYield) yielding++;
-    }
-    return { main: traffic.length - parked - side, side, parked, turns, horns, yielding, detours,
-      riding: Boolean(player.ride) };
+  function vehicleCount() {
+    return traffic.length;
   }
   function reset() {
     turns = horns = detours = 0;
@@ -5206,7 +5199,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     createPlayer,
     advanceTraffic,
     steerCupid: cupidTraffic.steer,
-    trafficStats,
+    vehicleCount,
     spawn,
     scale,
     entranceZ,

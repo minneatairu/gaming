@@ -75,7 +75,7 @@ test('power transitions supersede stale states and dynamic values stay in order'
   assert.equal(power.children[0].text, 'Electricity Restored!');
   advance(2000);
   notify('on');
-  assert.equal(power.children[0].text, 'Electricity Back!');
+  assert.equal(power.children[0].text, 'Power Back!');
   advance(2100);
   notify('off');
   notify('activated', 'The Giant');

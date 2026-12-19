@@ -2,7 +2,7 @@ import { createNotifications } from '/episode-one/notifications.js';
 import { createCharacterContacts } from '/episode-one/character-contacts.js';
 import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js';
 import { createStreetAudio } from '/episode-one/street-audio.js';
-import { createIgunStreet } from '/episode-one/igun-street.js?v=contacts';
+import { createIgunStreet } from '/episode-one/igun-street.js?v=vehicle-count';
 import { createHeelClick } from '/episode-one/heel-click.js';
 import { createCastLighting } from '/episode-one/cast-lighting.js';
 import { createPopulation } from '/episode-one/population.js';
@@ -13,7 +13,7 @@ import { createEscortPlay } from '/episode-one/escort-play.js?v=street';
 import { createFundPickups } from '/episode-one/fund-pickups.js?v=notices';
 import { moveEscort } from '/episode-one/escort.js?v=run';
 import { characterShadow } from '/episode-one/character-shadow.js';
-import { createMetalEnvironment, addCupidLighting, applySceneToneMapping, DESKTOP_GROUND_LEVEL } from '/episode-one/scene-look.js?v=runway';
+import { createMetalEnvironment, addCupidLighting, applySceneToneMapping, DESKTOP_GROUND_LEVEL } from '/episode-one/scene-look.js?v=nepa-ambient';
 import { createIdiaShadowFollow } from '/episode-one/idia-shadow-follow.js?v=20261018';
 import { createCupidFinishes, finishCupidMesh, chooseCupidColor, chooseOrangeCupidCount } from '/episode-one/cast.js?v=player-gold';
 import { createStylePreview } from '/episode-one/style-preview.js?v=medals';
@@ -198,18 +198,13 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=notices';
         let hoveredCharacter = null;
         const episodeStats = document.getElementById('episode-stats');
         const updatePopulation = createPopulation(document.getElementById('game-population'));
-        const trafficFields = document.querySelectorAll('#game-traffic [data-traffic]');
-        const ridingIndicator = document.getElementById('traffic-riding');
+        const trafficCount = document.getElementById('traffic-count');
         let nextTrafficReadout = 0;
         function updateTrafficReadout() {
             if (sceneTime < nextTrafficReadout) return;
             nextTrafficReadout = sceneTime + 0.25;
-            const stats = street.trafficStats();
-            for (const field of trafficFields) {
-                const value = String(stats[field.dataset.traffic]);
-                if (field.textContent !== value) field.textContent = value;
-            }
-            ridingIndicator.hidden = !stats.riding;
+            const value = String(street.vehicleCount());
+            if (trafficCount.textContent !== value) trafficCount.textContent = value;
         }
         const episodeTimecode = document.getElementById('episode-timecode');
         let episodeStartedAt = null;
@@ -241,7 +236,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=notices';
         renderer.shadowMap.type = THREE.PCFSoftShadowMap;
         container.appendChild(renderer.domElement);
 
-        const keyLight = addCupidLighting(THREE, scene);
+        const { ambientLight, keyLight } = addCupidLighting(THREE, scene);
         keyLight.castShadow = true;
         keyLight.shadow.mapSize.width = 2048;
         keyLight.shadow.mapSize.height = 2048;
@@ -497,6 +492,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=notices';
         const advancePower = createPowerCycle(blackout => {
             street.setBlackout(blackout);
             keyLight.visible = !blackout;
+            ambientLight.visible = !blackout;
         }, state => {
             notify(state);
             playPowerAudio?.(state, settings.streetSound && globalVolume ? masterGainNode : null);

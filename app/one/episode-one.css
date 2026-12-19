@@ -1653,8 +1653,7 @@ button.episode-map-dot:focus-visible {
     margin: 0;
     font-weight: 700;
 }
-#game-traffic dl:first-child dd, #traffic-riding { color: #ffda58; }
-#traffic-riding:not([hidden]) { display: block; text-align: center; margin-top: 6px; }
+#game-traffic dd { color: #ffda58; }
 
 #game-population {
     width: min(18rem, 100%);
@@ -1848,7 +1847,8 @@ button.episode-map-dot:focus-visible {
     line-height: 1.15;
 }
 .episode-entry [data-screen=hold],
-.episode-entry [data-screen=question]:has(> .intro-responses) {
+.episode-entry [data-screen=question]:has(> .intro-responses),
+#fund-decision[data-phase="decision"] > .prologue-page {
     padding-bottom: calc(max(4dvh, env(safe-area-inset-bottom), 16px) + 66px);
     gap: max(26px, 4dvh);
 }
@@ -1857,6 +1857,8 @@ button.episode-map-dot:focus-visible {
 .episode-entry [data-screen=hold] > .mission-amount { margin-bottom: calc(38.2px + .04em); }
 .episode-entry [data-screen=hold] > p { margin-bottom: auto; }
 .episode-entry [data-screen=question]:has(> .intro-responses) > .prologue-copy { margin-block: auto; }
+#fund-decision[data-phase="decision"] > .prologue-page > p:first-child { margin-top: auto; }
+#fund-decision[data-phase="decision"] > .prologue-page > p:last-of-type { margin-bottom: auto; }
 .episode-entry [data-screen=question] .prologue-copy { line-height: 0.8; }
 .episode-entry [data-screen=question] .prologue-copy strong {
     color: var(--prologue-accent);
