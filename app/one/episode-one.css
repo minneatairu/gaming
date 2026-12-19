@@ -2101,7 +2101,7 @@ button.episode-map-dot:focus-visible {
         --letter-scale: calc(1 + var(--g) * (var(--rise, 1) - 1));
         --but-size: min(32vw, 54dvh);
         --gap: min(3dvh, 2rem);
-        animation: resale-grow 1.45s 2.85s cubic-bezier(.64,0,.22,1) forwards;
+        animation: resale-grow 1.45s 2.85s cubic-bezier(.33,0,.2,1) forwards;
         .resale-line {
             position: absolute;
             display: flex;
@@ -2128,7 +2128,7 @@ button.episode-map-dot:focus-visible {
             width: max-content;
             font-size: var(--but-size);
             translate: -50% 0;
-            animation: resale-shift .2s .25s ease-out forwards;
+            animation: resale-shift .3s .2s ease-out forwards;
             scale: calc((1 - .8 * var(--g)) * (1 - .8 * var(--g)));
             transform-origin: center bottom;
             span {
