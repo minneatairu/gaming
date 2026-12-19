@@ -5,7 +5,7 @@ import { applyIdiaSilver, applyIdiaFit } from '/episode-one/idia-fits.js?v=q-mat
 import { applyBodysuitHead, createHeadMask } from '/episode-one/idia-bodysuit.js?v=playable-head-finish';
 
 const Q_MODEL_URL = 'https://pub-36e8ee32ae6c4abcbbbdc04c56be492c.r2.dev/idiaqgame.glb';
-export const MODEL_URL = 'https://pub-36e8ee32ae6c4abcbbbdc04c56be492c.r2.dev/idiahumanly.glb';
+export const MODEL_URL = 'https://pub-36e8ee32ae6c4abcbbbdc04c56be492c.r2.dev/biped-optimized.glb';
 
 export const PLAYER_HEIGHT = 11;
 const MIN_CAMERA_DISTANCE = 32;
@@ -474,7 +474,7 @@ export function createPlayerPreparer({ THREE, silverEnvMap, createMetalEnvMap, a
       const leopard = leopardMaterial(THREE, leopardMap, variant === 'Q' ? 3 : 1);
       const headBone = /^(?:mixamorig\d*|def|bip01)?headx?$/;
       const shoeName = /^shoes?(?:one|two|three|four|left|right|l|r)?\d*$/i;
-      const silverAccessory = /^(?:shoes?(?:one|two|three|four|left|right|l|r)?|glass(?:es)?|ears?(?:rings?|left|right|l|r)?|neck(?:lace)?)(?:\d+)?$/i;
+      const silverAccessory = /^(?:shoes?(?:one|two|three|four|left|right|l|r)?|glass(?:es)?|ears?(?:rings?|left|right|l|r)?|neck(?:lace)?|bangles?)(?:\d+)?$/i;
       model.traverseVisible(node => {
         if (!node.isMesh) return;
         // Standalone masks retain their imported finish. Shared body/head
@@ -537,7 +537,9 @@ export function createPlayerPreparer({ THREE, silverEnvMap, createMetalEnvMap, a
     const mixer = new THREE.AnimationMixer(model);
     const walkClip = animations.find(clip => /^walk$/i.test(clip.name.split('|').pop().trim()) || (variant !== 'Q' && /walk/i.test(clip.name)))
       ?? (variant === 'walker' || variant === 'mother' ? animations[0] : null);
-    const idleClip = animations.find(clip => /idle|stand|rest/i.test(clip.name));
+    const bubbleIdleClip = variant === 'B' ? animations.find(clip =>
+      /^(?:\d+[\s._-]+)?idle[\s._-]+bubble$/i.test(clip.name.split('|').pop().trim())) : null;
+    const idleClip = bubbleIdleClip ?? animations.find(clip => /idle|stand|rest/i.test(clip.name));
     return {
       variant,
       height: playerHeight,
