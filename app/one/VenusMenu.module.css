@@ -87,11 +87,12 @@
   opacity: 1;
   min-height: 32px;
   width: 100%;
-  margin: 0;
+  /* Offset the blank space above the curved text relative to the 360-unit oval. */
+  margin: -18cqw 0 0;
   font-family: var(--app-font);
   color: var(--cupid-id-text-color, #10b981);
 }
-.details svg { display: block; width: 100%; }
+.details svg { display: block; width: 100%; overflow: visible; }
 @media (max-width: 600px) {
   .menu:has(.upgrades:not([hidden])) { padding-inline: 10px; }
   .row { column-gap: 4px; }

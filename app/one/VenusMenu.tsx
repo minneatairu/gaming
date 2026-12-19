@@ -2,8 +2,8 @@ import { options } from '../../public/episode-one/style-options';
 import s from './VenusMenu.module.css';
 
 const characters = [
-  { key: 'B', title: 'Biped', image: '/idiab.png' },
-  { key: 'Q', title: 'Quadruped', image: '/idia-q.png' },
+  { key: 'B', title: 'Bipedal', image: '/idiab.png' },
+  { key: 'Q', title: 'Quadrupedal', image: '/idia-q.png' },
 ];
 const upgrades = [
   { key: 'walker', title: 'The Giant', image: '/idiab3.png', description: 'Skip over CUPIDs.' },

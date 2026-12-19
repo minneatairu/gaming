@@ -2132,7 +2132,7 @@ button.episode-map-dot:focus-visible {
         --letter-scale: calc(1 + var(--g) * (var(--rise, 1) - 1));
         --but-size: min(32vw, 54dvh);
         --gap: min(3dvh, 2rem);
-        animation: resale-grow 1.45s 3.4s cubic-bezier(.64,0,.22,1) forwards;
+        animation: resale-grow 1.45s 2.85s cubic-bezier(.64,0,.22,1) forwards;
         .resale-line {
             position: absolute;
             display: flex;
@@ -2168,7 +2168,7 @@ button.episode-map-dot:focus-visible {
                 left: calc(100% - .035em);
                 position: absolute;
                 opacity: 0;
-                animation: resale-blink .9s 1.05s steps(1) infinite;
+                animation: resale-blink .9s 1.05s steps(1) 2;
             }
         }
         .resale-line::after { content: none; }
@@ -2189,7 +2189,7 @@ button.episode-map-dot:focus-visible {
                 top: calc(50% + var(--label-offset));
                 left: 50%;
                 transform: translateX(-50%);
-                animation: resale-labels 1ms 4.86s forwards;
+                animation: resale-labels 1ms 4.31s forwards;
             }
         }
     }

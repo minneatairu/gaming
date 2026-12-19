@@ -14,6 +14,7 @@ import items from '../auctioneer/items.json';
 import { hasPrice } from '../auctioneer/proceeds';
 
 const narrative = ['history', 'future', 'venus', 'terms'] as const;
+const fundingReadTimeMs = 4000;
 // Shared by the gameplay HUD and the intro, which are sibling elements.
 const labelStyle = { '--venus-shadow': characterShadow(Math.PI / 4) } as CSSProperties;
 
@@ -104,15 +105,15 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
     if (!entering || !countComplete || !preparedScene.current) return;
     let disposed = false;
     let timer: number;
-    // Hold the exact goal briefly, even if scene preparation delayed a tick.
-    const briefing = new Promise<void>(resolve => { timer = window.setTimeout(resolve, reduced || window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 1200 : 300); });
+    // Give players time to read the final funding goal while the scene prepares.
+    const briefing = new Promise<void>(resolve => { timer = window.setTimeout(resolve, fundingReadTimeMs); });
     Promise.all([briefing, preparedScene.current]).then(([, beginEpisode]) => {
       if (disposed) return;
       beginEpisode();
       setFading(true);
     }).catch(() => { if (!disposed) setSceneFailed(true); });
     return () => { disposed = true; clearTimeout(timer); };
-  }, [entering, countComplete, reduced]);
+  }, [entering, countComplete]);
   const [auction, setAuction] = useState<typeof items>([]);
   const [supporters, setSupporters] = useState<number | null>(null);
   const [hold, setHold] = useState<number | null>(null);

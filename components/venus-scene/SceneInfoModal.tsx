@@ -4,7 +4,18 @@ import GameButton from '@/components/GameButton';
 import { useState, type ReactNode } from 'react';
 import s from './SceneInfoModal.module.css';
 
-const tabs = ['How to Play', 'About'];
+const tabs = ['How to Play', 'About', 'Accessibility'];
+const controls = [
+  ['Movement', 'WASD', '↑ ↓ ← →'],
+  ['Run', 'Hold Shift'],
+  ['Jump or board a bus', 'Space'],
+  ['Switch camera', 'V'],
+  ['Recenter camera', 'R'],
+  ['Orbit or steer', 'Drag', 'Q / E'],
+  ['Zoom', 'Scroll'],
+  ['Object interaction', 'Click character'],
+  ['Pause', 'Pause button'],
+];
 
 const steps = [
   {
@@ -38,7 +49,7 @@ function HowToPlay() {
         </li>
       ))}
     </ol>
-    <p>For key bindings, see <strong>Settings → Controls</strong>.</p>
+    <p>For key bindings, see <strong>Information → Accessibility</strong>.</p>
   </div>;
 }
 
@@ -84,6 +95,14 @@ export default function SceneInfoModal({ children }: { children: ReactNode }) {
           aria-labelledby={'info-tab-' + index} hidden={active !== index} tabIndex={0}>
           {tab === 'How to Play' && <HowToPlay />}
           {tab === 'About' && <article>{children}</article>}
+          {tab === 'Accessibility' && <dl className={s.bindings}>
+            {controls.map(([action, ...keys]) => (
+              <div key={action}>
+                <dt>{action}</dt>
+                <dd>{keys.map(key => <kbd key={key}>{key}</kbd>)}</dd>
+              </div>
+            ))}
+          </dl>}
         </section>
       ))}
     </dialog>

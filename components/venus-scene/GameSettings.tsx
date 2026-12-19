@@ -1,17 +1,6 @@
 import GameButton from '@/components/GameButton';
 
 const tabs = ['Audio', 'Controls', 'Graphics', 'Accessibility'];
-const controls = [
-  ['Movement', 'WASD', '↑ ↓ ← →'],
-  ['Run', 'Hold Shift'],
-  ['Jump or board a bus', 'Space'],
-  ['Switch camera', 'V'],
-  ['Recenter camera', 'R'],
-  ['Orbit or steer', 'Drag', 'Q / E'],
-  ['Zoom', 'Scroll'],
-  ['Object interaction', 'Click character'],
-  ['Pause', 'Pause button'],
-];
 
 function slider(name: string, label: string, min = 0, max = 100) {
   return <label className="setting-row" key={name}>
@@ -38,7 +27,9 @@ export default function GameSettings() {
       <GameButton size="small" type="button" id="settings-back">Back</GameButton>
       <div role="tablist" aria-label="Settings">
         {tabs.map((tab, i) => <GameButton size="small" key={tab} type="button" role="tab" id={'tab-' + tab}
-          aria-selected={i === 0} tabIndex={i ? -1 : 0} aria-controls={'panel-' + tab}>{tab}</GameButton>)}
+          aria-selected={i === 0} tabIndex={i ? -1 : 0} aria-controls={'panel-' + tab}>
+          {tab === 'Accessibility' ? 'Camera' : tab}
+        </GameButton>)}
       </div>
       <section role="tabpanel" id="panel-Audio" aria-labelledby="tab-Audio">
         {slider('master', 'Master volume')}
@@ -51,11 +42,6 @@ export default function GameSettings() {
         {toggle('streetActivity', 'Window lights and workshop sounds')}
       </section>
       <section role="tabpanel" id="panel-Controls" aria-labelledby="tab-Controls" hidden>
-        <dl>{controls.map(([action, ...keys]) => <div className="setting-row" key={action}>
-          <dt>{action}</dt><dd>{keys.map(key => key === 'Unavailable'
-            ? <span key={key}>{key}</span>
-            : <kbd key={key}>{key}</kbd>)}</dd>
-        </div>)}</dl>
         <div className="street-controls">
           <p>In third person, move relative to the camera. Over the shoulder, steer with A/D and walk forward or back with W/S.</p>
           <div>
