@@ -44,7 +44,7 @@ test('home renders Episode One with its stylesheet, stacked title and Play butto
   assert.equal(home.default, episode.default);
   const html = renderToStaticMarkup(React.createElement(home.default));
   assert.match(html, /episode-entry-scene/);
-assert.match(html, /<h1 class="intro-title" aria-label="Unconditionally"><span>Unconditionally<\/span><\/h1>.*Play/);
+  assert.match(html, /<h1 class="intro-title" aria-label="unconditionally Ⓤ"><span>unconditionally<\/span><span>Ⓤ<\/span><\/h1>.*Play/);
   assert.doesNotMatch(html, /BBL/);
   assert.doesNotMatch(html, /Opponents of repatriation/);
   assert.doesNotMatch(html, /episode-entry-portrait/);
@@ -115,11 +115,11 @@ test('Play prepares Venus B once while HOLD leaves the scene hidden without an a
   effects.forEach(effect => effect());
   assert.doesNotMatch(renderToStaticMarkup(render()[1]), /role="progressbar"/);
   findButton('Play')();
-  assert.ok(renderToStaticMarkup(render()[1]).includes('2/6'));
+  assert.ok(renderToStaticMarkup(render()[1]).includes('2/5'));
   findButton('Previous slide')();
   assert.ok(findButton('Play'));
   findButton('Play')();
-  for (const text of ['1897', '2666', 'But', 'After all,']) {
+  for (const text of ['2666', 'But', 'After all,']) {
     assert.ok(renderToStaticMarkup(render()[1]).includes(text));
     findButton('Continue')();
   }
@@ -171,9 +171,9 @@ test('Play prepares Venus B once while HOLD leaves the scene hidden without an a
   assert.ok(replayButton('Continue'));
   replayButton('Previous slide')();
   replayButton('Play')();
-  for (let i = 0; i < 3; i++) replayButton('Continue')();
+  for (let i = 0; i < 2; i++) replayButton('Continue')();
   assert.equal(replayButton('Continue'), undefined);
-  assert.match(renderToStaticMarkup(render()[2]), /Repatriation has no terms/);
+  assert.match(renderToStaticMarkup(render()[2]), /Repatriation is unconditional/);
   assert.equal(replayButton('FUND'), undefined);
   assert.equal(replayButton('HOLD'), undefined);
   replayButton('Return to Game')();

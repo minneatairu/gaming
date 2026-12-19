@@ -51,7 +51,7 @@ test('scripted jams wait for play and use a 15% chance per check', () => {
   assert.deepEqual(simulate(.15), [0, 0]);
 });
 
-test('the collection bus follows slowly, keeps a gap and yields to a blocked path', () => {
+test('the collection bus leads Venus and recovers around traffic', () => {
   const source = fs.readFileSync('public/episode-one/igun-street.js', 'utf8');
   const bus = { x: 3.45, z: 10, a: Math.PI, rate: 2.2, travel: 0 };
   const player = { x: 5, z: 40 };
@@ -61,14 +61,16 @@ test('the collection bus follows slowly, keeps a gap and yields to a blocked pat
     'return followWithCollectionBus;')(bus, player, () => blocked,
     (n, min, max) => Math.max(min, Math.min(max, n)), Math.PI);
   follow(.025);
-  assert.ok(Math.abs(bus.z - 10.055) < 1e-8);
+  assert.equal(bus.z, 47);
   blocked = true;
+  player.z = 53;
   follow(.025);
-  assert.equal(bus.v, 0);
+  assert.ok(bus.z < 53, 'never relocates into occupied space');
   blocked = false;
-  for (let i = 0; i < 600; i++) follow(.025);
-  assert.equal(bus.z, 35);
-  player.x = -5;
-  for (let i = 0; i < 400; i++) follow(.025);
-  assert.equal(bus.x, -3.45);
+  follow(.025);
+  assert.equal(bus.z, 60);
+  player.z = 52;
+  follow(.025);
+  assert.equal(bus.z, 45);
+  assert.equal(bus.a, 0);
 });

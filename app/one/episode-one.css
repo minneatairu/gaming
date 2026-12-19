@@ -1756,13 +1756,11 @@ button.episode-map-dot:focus-visible {
     mix-blend-mode: difference;
         font: 700 min(18vw, 39dvh, calc((100dvh - 132px) / 1.85)) / 1.08 var(--app-font);
 }
-.intro-title span:first-child { font-size: var(--intro-year-size); line-height: 1; }
+.intro-title span:first-child { font-size: min(7vw, 20dvh); line-height: 1; }
 .intro-title span:last-child { font-size: .75em; line-height: .9; }
 @media (min-aspect-ratio: 6/5) {
-    .prologue-page[data-screen=title] { padding-block: 1dvh; }
-    .prologue-page[data-screen=title] button { margin-top: 1dvh; }
+    .prologue-page[data-screen=title] { padding-top: 1dvh; }
 }
-[data-screen=title] button { margin-top: clamp(20px, 4dvh, 56px); }
 .prologue-copy { max-width: 38em; }
 .episode-entry :is([data-screen=history], [data-screen=future], [data-screen=terms]) .prologue-copy,
 .episode-entry [data-screen=hold] > :is(h1, p) {
@@ -1805,6 +1803,7 @@ button.episode-map-dot:focus-visible {
     font-weight: 700;
     line-height: 1.15;
 }
+.episode-entry [data-screen=title],
 .episode-entry [data-screen=hold],
 .episode-entry [data-screen=question]:has(> .intro-responses),
 #fund-decision[data-phase="decision"] > .prologue-page {
@@ -1817,6 +1816,7 @@ button.episode-map-dot:focus-visible {
     margin-bottom: calc(38.2px + .04em);
 }
 .episode-entry [data-screen=hold] > p { margin-bottom: auto; }
+.episode-entry [data-screen=title] > .intro-title { margin-block: auto; }
 .episode-entry [data-screen=question]:has(> .intro-responses) > .prologue-copy { margin-block: auto; }
 #fund-decision[data-phase="decision"] > .prologue-page > p:first-child { margin-top: auto; }
 #fund-decision[data-phase="decision"] > .prologue-page > p:last-of-type { margin-bottom: auto; }

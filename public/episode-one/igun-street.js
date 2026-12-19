@@ -4160,7 +4160,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       pitch: type === 'bus' ? rand(225, 280) : rand(390, 490),
     };
   }
-  const collectionBus = makeV('bus', -17, 1, 2.2, 7);
+  const collectionBus = makeV('bus', -5, 1, 2.2, 7);
   collectionBus.collector = true;
   collectionBus.lane = 3.45;
   const fleet = [
@@ -5157,9 +5157,14 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   function followWithCollectionBus(dt) {
     const bus = collectionBus;
     const side = Math.abs(player.x) > 2 ? Math.sign(player.x) : Math.sign(bus.x) || 1;
-    const gap = player.z - bus.z;
-    const targetZ = C(player.z - C(gap, -5, 5), -26, 147);
-    const dz = C(targetZ - bus.z, -1.3 * dt, bus.rate * dt);
+    const step = player.z - (bus.lastPlayerZ ?? player.z);
+    bus.lastPlayerZ = player.z;
+    if (Math.abs(step) > 0.01) bus.leadDirection = Math.sign(step);
+    const direction = bus.leadDirection ?? 1;
+    const heading = direction > 0 ? PI : 0;
+    const targetZ = C(player.z + direction * 7, -26, 147);
+    const dz = C(targetZ - bus.z, -bus.rate * dt, bus.rate * dt);
+    const needsLead = (bus.z - player.z) * direction < 3 && (targetZ - player.z) * direction >= 3;
     const dx = C(side * 3.45 - bus.x, -0.9 * dt, 0.9 * dt);
     bus.v = 0;
     // Try the lane change with the forward step, then yield the lane change if blocked.
@@ -5168,12 +5173,24 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       const x = bus.x + stepX;
       const z = bus.z + dz;
       const steer = C(stepX / Math.max(Math.abs(dz), dt), -0.35, 0.35);
-      const yaw = PI + steer * (dz < 0 ? -1 : 1);
+      const yaw = heading + steer * (dz < 0 ? -1 : 1);
       if (occupied(bus, x, z, yaw, 0.24)) continue;
       const distance = Math.hypot(stepX, dz);
       Object.assign(bus, { x, z, a: yaw, v: distance / dt });
       bus.travel += Math.sign(dz || 1) * distance;
       break;
+    }
+    // Recover the lead in a clear shoulder space when traffic blocks the next step.
+    if (needsLead || (dz && !bus.v && (targetZ - bus.z) * direction > 0.2)) {
+      for (const offset of [0, 3, 6, -2]) {
+        const z = C(targetZ + direction * offset, -26, 147);
+        for (const lane of [-side, side]) {
+          const x = lane * 3.45;
+          if (occupied(bus, x, z, heading, 0.35)) continue;
+          Object.assign(bus, { x, z, a: heading, v: 0, brake: true });
+          return;
+        }
+      }
     }
     bus.brake = bus.v < 0.1;
   }

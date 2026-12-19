@@ -88,7 +88,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!preparing || preparedScene.current) return;
-    const url = '/episode-one.js?v=collection-bus';
+    const url = '/episode-one.js?v=leading-bus';
     const scene = import(/* webpackIgnore: true */ url).then(async module => {
       await module.ready;
       return module.beginEpisode;
@@ -251,7 +251,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
       data-mission={screen === 'mission' || undefined}
       className={fading && !started ? 'episode-entry episode-entry-exiting' : 'episode-entry'}
       data-reduced={reduced || undefined}
-      aria-label={screen === 'title' ? 'Unconditionally' : 'Unconditionally'}
+      aria-label={screen === 'title' ? 'unconditionally Ⓤ' : 'Unconditionally'}
       onAnimationEnd={event => {
         if (event.target === page.current && event.animationName === 'prologue-out' && nextScreen) {
           setScreen(nextScreen);
@@ -263,7 +263,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
       {(screen !== 'question' && pageNumber > 0) && <Runway visible={screen === 'title' || screen === 'venus'} />}
       <div key={screen} className="prologue-page" data-screen={screen} ref={page} tabIndex={-1}>
         {screen === 'title' && <>
-          <h1 className="intro-title" aria-label="Unconditionally">Unconditionally</h1>
+          <h1 className="intro-title" aria-label="unconditionally Ⓤ"><span>unconditionally</span><span>Ⓤ</span></h1>
           <GameButton size="large" onClick={() => { setPreparing(true); advance('history'); }}>Play</GameButton>
         </>}
       {screen === 'history' && <>
@@ -326,7 +326,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
           ? <p role="alert">The scene couldn’t load. Check your connection and WebGL support, then reload.</p>
           : <MissionBriefing onComplete={setCountComplete} playerCount={supporters} reduced={reduced} />)}
         {screen === 'hold' && hold !== null && <>
-          <h1>The Bronzes remain in the West.</h1>
+          <h1>The Museum retains custody of the Benin Bronzes on the grounds that their anticipated post-return use is deemed inappropriate.</h1>
           <IntroNumber label={hold.toLocaleString('en-US')} live />
           <p>Visitors have chosen to HOLD.</p>
           <GameButton size="large" onClick={() => advance('question')}>RECONSIDER</GameButton>
