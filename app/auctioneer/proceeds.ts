@@ -48,7 +48,7 @@ export function spokenAuctionLine(item: Lot) {
     if (group) groups.unshift([speakGroup(group), placeValues[place]].filter(Boolean).join(' '));
     value = Math.floor(value / 1000);
   }
-  const currency = price === 1 ? 'US dollar' : 'US dollars';
+  const currency = price === 1 ? 'dollar' : 'dollars';
   return item.object_name + '.\n\n' + groups.join(' ') + ' ' + currency + '.';
 }
 

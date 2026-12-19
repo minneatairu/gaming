@@ -2,7 +2,7 @@ import { createNotifications } from '/episode-one/notifications.js?v=funding-pro
 import { createCharacterContacts } from '/episode-one/character-contacts.js?v=dynamic-camera';
 import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js?v=45-105';
 import { createStreetAudio } from '/episode-one/street-audio.js';
-import { createIgunStreet } from '/episode-one/igun-street.js?v=dynamic-camera';
+import { createIgunStreet } from '/episode-one/igun-street.js?v=starfield';
 import { createHeelClick } from '/episode-one/heel-click.js';
 import { createCastLighting } from '/episode-one/cast-lighting.js';
 import { createPopulation } from '/episode-one/population.js';
@@ -279,7 +279,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=dynamic-camera';
         let auctionPanel;
         const groundSize = 240;
         const planeGeometry = new THREE.PlaneGeometry(groundSize, groundSize);
-        const street = createIgunStreet(renderer, GROUND_LEVEL, 6.5);
+        const street = createIgunStreet(renderer, GROUND_LEVEL, 6.5, { transparentSky: true });
         const collectionCargo = new THREE.Group();
         const cargoBallRadius = street.scale * 0.23;
         const cargoBallGeometry = new THREE.SphereGeometry(cargoBallRadius, 16, 12);
@@ -1825,7 +1825,6 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=dynamic-camera';
             setTimeout(() => loadingElement.remove(), 500);
         }
 
-        let moonRevealed = false;
 
         function updateOrangeGroupFormation(delta) {
             const orangeGuards = guards
@@ -2132,10 +2131,6 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=dynamic-camera';
 
             const guardsReadyForHud = guards.length === numGuards && guards.every(g => g.state === 'walking');
             if (!hudShown && guardsReadyForHud) {
-                if (!moonRevealed) {
-                    document.getElementById('scene-crescent')?.classList.add('visible');
-                    moonRevealed = true;
-                }
                 const rosterList = document.getElementById('roster-list');
                 sceneTimeout(() => {
                     rosterList?.classList.add('visible');

@@ -4,7 +4,7 @@ import { createStreetNavigation } from './street-navigation.js?v=player';
 
 // Environment pass adapted from Igun Street Two Salon Posters.
 // The street faces +Z. Three's default camera faces -Z, so reflect Z on entry.
-export function createIgunStreet(renderer, groundLevel, scale = 6.5) {
+export function createIgunStreet(renderer, groundLevel, scale = 6.5, { transparentSky = false } = {}) {
   const gl = renderer.getContext();
   const buffers = [],
     textures = [];
@@ -282,7 +282,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   gl.useProgram(program);
   gl.enable(gl.DEPTH_TEST);
   gl.depthFunc(gl.LEQUAL);
-  gl.clearColor(0, 0, 0, 1);
+  gl.clearColor(0, 0, 0, transparentSky ? 0 : 1);
   const U = {};
   for (const k of [
     'shift',
@@ -5299,7 +5299,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       gl.useProgram(program);
       gl.enable(gl.DEPTH_TEST);
       gl.depthFunc(gl.LEQUAL);
-      gl.clearColor(0, 0, 0, 1);
+      gl.clearColor(0, 0, 0, transparentSky ? 0 : 1);
       if (!reduced) {
         windTime += dt;
         habitationTime += dt;

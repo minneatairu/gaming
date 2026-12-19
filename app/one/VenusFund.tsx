@@ -4,7 +4,6 @@ import GameButton from '@/components/GameButton';
 import Image from "next/image";
 import { useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
 import VenusMenu from "./VenusMenu";
-import catalogue from "../auctioneer/items.json";
 import { creditFund, dollars, emptyFund, factoryGoal, finances, tiers, usd, type BronzeSale } from "./funding";
 
 function Receipt({ index, rows, paid, back }: {
@@ -98,8 +97,6 @@ export default function VenusFund() {
   }, [selected]);
 
   const next = tiers.find(tier => saved < tier.target);
-  const sold = new Set(fund.sales.map(sale => sale.id));
-  const retained = catalogue.filter(item => !sold.has(item.price_id)).length;
 
   return <>
     <details ref={panel} className="venus-fund" data-label={label} data-percent={percent} data-lots={lots}>
@@ -147,20 +144,19 @@ export default function VenusFund() {
             <h1 id="fund-question" tabIndex={-1}>Certificate of BBL</h1>
             <p>The player hereby acknowledges the unconditional return of the Benin Bronzes and authorizes their subsequent liquidation pursuant to the articles below.</p>
             <dl>
-              <div><dt><strong>Benin Bronzes</strong> liquidated</dt><dd>{lots.toLocaleString("en-US")}</dd></div>
-              <div><dt>Objects retained in Western collections</dt><dd>{retained.toLocaleString("en-US")}</dd></div>
-              <div><dt>Proceeds from liquidation</dt><dd>{usd(proceeds)}</dd></div>
               <div><dt>Beneficiary</dt><dd>Venus</dd></div>
+              <div><dt><strong>Benin Bronzes</strong> liquidated</dt><dd>{lots.toLocaleString("en-US")}</dd></div>
+              <div><dt>Proceeds from liquidation</dt><dd>{usd(proceeds)}</dd></div>
               <div><dt>BBL expenditure</dt><dd>{usd(personal)}</dd></div>
               <div><dt>BBL Factory expenditure</dt><dd>{usd(factory)}</dd></div>
               <div><dt>Remaining balance</dt><dd>{usd(balance)}</dd></div>
             </dl>
             <section>
-              <h2>Article I — Unconditional Title</h2>
+              <h2>Article I: Unconditional Title</h2>
               <p>The recipient reserves the right to deaccession, alter, exchange, or otherwise transfer returned Benin Bronzes without the authorization of the returning Museum.</p>
             </section>
             <section>
-              <h2>Article II — Unconditional Allocation</h2>
+              <h2>Article II: Unconditional Allocation</h2>
               <p>Proceeds from returned Benin Bronzes may be allocated toward the cosmetic modification and maintenance of the beneficiary&apos;s body.</p>
             </section>
           </article>
