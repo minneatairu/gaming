@@ -475,12 +475,19 @@ export function createPlayerPreparer({ THREE, silverEnvMap, createMetalEnvMap, a
       const headBone = /^(?:mixamorig\d*|def|bip01)?headx?$/;
       const shoeName = /^shoes?(?:one|two|three|four|left|right|l|r)?\d*$/i;
       const silverAccessory = /^(?:shoes?(?:one|two|three|four|left|right|l|r)?|glass(?:es)?|ears?(?:rings?|left|right|l|r)?|neck(?:lace)?|bangles?)(?:\d+)?$/i;
+      let bubblegum;
       model.traverseVisible(node => {
         if (!node.isMesh) return;
         // Standalone masks retain their imported finish. Shared body/head
         // meshes use the skin-weight mask in applyBodysuitHead.
         for (let part = node; part && part !== model; part = part.parent) {
           if (/mask/i.test(part.name)) return;
+        }
+        if (variant === 'B' &&
+            (node.name === 'Circle' || node.geometry?.name === 'Circle' || node.parent?.name === 'Circle')) {
+          bubblegum ??= new THREE.MeshStandardMaterial({ color: 0xff77bc, roughness: 0.35, fog: false });
+          node.material = bubblegum;
+          return;
         }
         if (variant === 'Q') {
           node.castShadow = node.receiveShadow = true;
