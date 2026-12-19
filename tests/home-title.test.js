@@ -40,11 +40,11 @@ test('home renders Episode One with its stylesheet, stacked title and Play butto
   const episode = load('app/one/page.tsx', { './EpisodeEntry': entry, './EpisodeExperience': { default: () => null } });
   const home = load('app/page.tsx', { './one/page': episode, './one/episode-one.css': {} });
   assert.equal(home.metadata.title, undefined);
-  assert.equal(load('app/layout.tsx', { './globals.css': {}, './game-button.css': {}, '@/components/ButtonSounds': {} }).metadata.title, 'Igún Street');
+  assert.equal(load('app/layout.tsx', { './globals.css': {}, './game-button.css': {}, '@/components/ButtonSounds': {} }).metadata.title, 'Unconditionally');
   assert.equal(home.default, episode.default);
   const html = renderToStaticMarkup(React.createElement(home.default));
   assert.match(html, /episode-entry-scene/);
-  assert.match(html, /<h1 class="intro-title" aria-label="Igùn Street"><span>Igùn<\/span><span>Street<\/span><\/h1>.*Play/);
+assert.match(html, /<h1 class="intro-title" aria-label="Unconditionally"><span>Unconditionally<\/span><\/h1>.*Play/);
   assert.doesNotMatch(html, /BBL/);
   assert.doesNotMatch(html, /Opponents of repatriation/);
   assert.doesNotMatch(html, /episode-entry-portrait/);
