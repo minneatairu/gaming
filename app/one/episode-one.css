@@ -303,12 +303,12 @@ body:has(.episode-one) {
     position: absolute;
     top: max(2dvh, env(safe-area-inset-top));
     left: clamp(24px, 6vw, 96px);
-    width: min(clamp(40px, 7vw, 92px), 9dvh);
+    width: min(clamp(35px, 6vw, 80px), 8dvh);
     height: auto;
     overflow: visible;
     opacity: 0.94;
     transform: rotate(2deg);
-    filter: drop-shadow(0 0 12px #ffb6c1);
+    filter: blur(1px) drop-shadow(0 0 12px #ffb6c1);
 }
 #scene-crescent path {
     fill: #fed959;
@@ -344,6 +344,8 @@ body:has(.episode-one) {
     text-align: center;
 }
 .venus-label,
+.bronze-price,
+.mission-support strong,
 #venus-goals p,
 #power-notice p {
     -webkit-text-stroke: 1.2px #000;
@@ -1017,6 +1019,7 @@ body[data-episode-screenshot="true"] :is(
     font-family: var(--app-font);
     text-align: center;
 }
+#street-reading:focus, #street-reading img:focus { outline: none; }
 #street-reading::backdrop { background: transparent; }
 #street-reading img:not([hidden]) {
     display: block;
@@ -1971,14 +1974,14 @@ button.episode-map-dot:focus-visible {
     font-size: min(10vw, 8dvh);
     font-weight: 700;
     color: #fff;
-    -webkit-text-stroke: 1px #000;
+    paint-order: normal;
 }
 .mission-support strong::before {
     content: "";
     position: absolute;
     z-index: -1;
     inset: 0;
-    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-3 -3 106 106' preserveAspectRatio='none'%3E%3Cpolygon points='50,0 59.6,14.3 75,6.7 76.2,23.8 93.3,25 85.7,40.4 100,50 85.7,59.6 93.3,75 76.2,76.2 75,93.3 59.6,85.7 50,100 40.4,85.7 25,93.3 23.8,76.2 6.7,75 14.3,59.6 0,50 14.3,40.4 6.7,25 23.8,23.8 25,6.7 40.4,14.3' fill='%23fed959' stroke='black' stroke-width='2' stroke-linejoin='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-3 -3 106 106' preserveAspectRatio='none'%3E%3Cpolygon points='50,0 59.6,14.3 75,6.7 76.2,23.8 93.3,25 85.7,40.4 100,50 85.7,59.6 93.3,75 76.2,76.2 75,93.3 59.6,85.7 50,100 40.4,85.7 25,93.3 23.8,76.2 6.7,75 14.3,59.6 0,50 14.3,40.4 6.7,25 23.8,23.8 25,6.7 40.4,14.3' fill='%23fed959' stroke='black' stroke-width='1.2' stroke-linejoin='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
 }
 .mission-flare { display: none; }
 @media (prefers-reduced-motion: no-preference) {
@@ -2112,8 +2115,7 @@ button.episode-map-dot:focus-visible {
     text-align: center;
     white-space: normal;
     font: 700 clamp(18px, 2vw, 30px)/1.2 var(--app-font);
-    -webkit-text-stroke: .2em #000;
-    paint-order: stroke fill;
+    paint-order: normal;
     transform: translate(-50%, calc(-100% - 30px));
     opacity: 0;
     transition: opacity .45s ease-out, transform .45s ease-out;

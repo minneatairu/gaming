@@ -2,7 +2,7 @@ import { createNotifications } from '/episode-one/notifications.js?v=funding-pro
 import { createCharacterContacts } from '/episode-one/character-contacts.js?v=dynamic-camera';
 import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js?v=45-105';
 import { createStreetAudio } from '/episode-one/street-audio.js';
-import { createIgunStreet } from '/episode-one/igun-street.js?v=starfield';
+import { createIgunStreet } from '/episode-one/igun-street.js?v=click-bus-text';
 import { createHeelClick } from '/episode-one/heel-click.js';
 import { createCastLighting } from '/episode-one/cast-lighting.js';
 import { createPopulation } from '/episode-one/population.js';
@@ -286,19 +286,12 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=dynamic-camera';
         const cargoBallMaterial = new THREE.MeshStandardMaterial({
             color: 0xffd352, emissive: 0xff9500, emissiveIntensity: 0.6, roughness: 0.25,
         });
-        const cargoColumns = street.collectionVehicleType === 'keke' ? 2 : 3;
-        const cargoRows = street.collectionVehicleType === 'keke' ? 3 : 6;
         scene.add(collectionCargo);
 
         function addBallToCollectionVehicle() {
             const index = collectionCargo.children.length;
             const ball = new THREE.Mesh(cargoBallGeometry, cargoBallMaterial);
-            const spacing = cargoBallRadius * 2.08;
-            ball.position.set(
-                (index % cargoColumns - (cargoColumns - 1) / 2) * spacing,
-                cargoBallRadius + Math.floor(index / (cargoColumns * cargoRows)) * spacing,
-                (Math.floor(index / cargoColumns) % cargoRows - (cargoRows - 1) / 2) * spacing,
-            );
+            ball.position.set(0, cargoBallRadius * (2 * index + 1), 0);
             collectionCargo.add(ball);
         }
 
@@ -1426,24 +1419,31 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=dynamic-camera';
         let visibleSign = null;
         let resumeReadingAudio = false;
 
+        function readingActor() {
+            return !idiaPlayer.presenting && episodeStartedAt !== null && !isPaused && !document.hidden &&
+                !isInfoModalOpen() && sceneEntry.getAttribute('aria-hidden') !== 'true' ? idiaPlayer.visibleModel : null;
+        }
+
         function updateReadableSign() {
-            const actor = idiaPlayer.visibleModel;
-            visibleSign = actor && !idiaPlayer.presenting && episodeStartedAt !== null && !isPaused &&
-                !document.hidden && !isInfoModalOpen() && sceneEntry.getAttribute('aria-hidden') !== 'true'
-                ? street.readableSign(actor.position, camera.position, (x, y, z) => {
+            const actor = readingActor();
+            visibleSign = actor ? street.readableSign(actor.position, camera.position, (x, y, z) => {
                     signProjection.set(x, y, z).project(camera);
-                    return Math.abs(signProjection.x) <= 1 && Math.abs(signProjection.y) <= 1 &&
-                        signProjection.z >= -1 && signProjection.z <= 1;
+                    if (Math.abs(signProjection.x) > 1 || Math.abs(signProjection.y) > 1 ||
+                        signProjection.z < -1 || signProjection.z > 1) return null;
+                    return Math.hypot(signProjection.x, signProjection.y);
                 }) : null;
             readPrompt.hidden = !visibleSign;
             if (visibleSign) readPrompt.setAttribute('aria-label', 'Read ' + visibleSign.title);
         }
 
-        function openReadableSign() {
-            camera.updateMatrixWorld();
-            updateReadableSign();
-            if (!visibleSign) return false;
-            const { title, transcript, image } = visibleSign;
+        function openReadableSign(sign) {
+            if (!sign) {
+                camera.updateMatrixWorld();
+                updateReadableSign();
+                sign = visibleSign;
+            }
+            if (!sign) return false;
+            const { title, transcript, image } = sign;
             const artwork = readingDialog.querySelector('img');
             readingDialog.setAttribute('aria-label', title);
             const inscription = readingDialog.querySelector('p');
@@ -1462,7 +1462,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=dynamic-camera';
             return true;
         }
 
-        readPrompt.addEventListener('click', openReadableSign);
+        readPrompt.addEventListener('click', () => openReadableSign());
         window.addEventListener('keydown', event => {
             if (event.code !== 'KeyR' || event.repeat || event.defaultPrevented ||
                 event.altKey || event.ctrlKey || event.metaKey ||
@@ -2243,12 +2243,12 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=dynamic-camera';
         sceneCanvas.addEventListener('pointercancel', () => { pickupPointer = null; cupidPress = null; setHoveredCharacter(null); });
 
         function cupidAtPointer(event) {
-            if (sceneEntry?.getAttribute('aria-hidden') === 'true' || isInfoModalOpen()) return;
+            if (sceneEntry?.getAttribute('aria-hidden') === 'true' || isInfoModalOpen()) return null;
 
             const bounds = sceneCanvas.getBoundingClientRect();
             const x = (event.clientX - bounds.left) / bounds.width;
             const y = (event.clientY - bounds.top) / bounds.height;
-            if (!bounds.width || !bounds.height || x < 0 || x > 1 || y < 0 || y > 1) return;
+            if (!bounds.width || !bounds.height || x < 0 || x > 1 || y < 0 || y > 1) return null;
 
             const meshOwners = new Map();
             guards.forEach(guard => {
@@ -2279,6 +2279,10 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=dynamic-camera';
                 playSelectionSound();
             } else if (typeof owner === 'number') {
                 selectCupidInScene(owner);
+            } else if (owner === undefined) {
+                const actor = readingActor();
+                const sign = actor && street.busSignAtRay(actor.position, cupidRaycaster.ray);
+                if (sign) openReadableSign(sign);
             }
         });
 

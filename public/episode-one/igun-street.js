@@ -5122,26 +5122,73 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   ];
 
   function signViewClear(from, sign) {
-    const { point, axis, side } = sign;
-    if ((from[axis] - point[axis]) * side <= 0) return false;
+    const { point, axis, side, vehicle } = sign;
+    if (vehicle) {
+      const towardRear = (from[0] - point[0]) * Math.sin(vehicle.a) + (from[2] - point[2]) * Math.cos(vehicle.a);
+      if (towardRear <= 0) return false;
+    } else if ((from[axis] - point[axis]) * side <= 0) return false;
     if (motion.cameraCast(from, point, cameraObstacles, 0) < 1) return false;
-    return !traffic.some(vehicle => !vehicle.remove && motion.vehicleCameraCast(from, point, vehicle, 0) < 1);
+    return !traffic.some(other => other !== vehicle && !other.remove && motion.vehicleCameraCast(from, point, other, 0) < 1);
   }
 
-  function readableSign(position, cameraPosition, isInView) {
+  function busSign(vehicle) {
+    return {
+      title: 'Bus rear window',
+      transcript: sayings[vehicle.index % sayings.length].join('\n'),
+      point: local(vehicleWarp([0, 1.635, 1.8965], 'bus'), vehicle),
+      vehicle,
+      range: 10,
+    };
+  }
+
+  function busSignAtRay(position, ray) {
+    if (!motion) return null;
+    const player = navigation.local(position);
+    const origin = navigation.local(ray.origin);
+    const from = [origin.x, (ray.origin.y - groundLevel) / scale, origin.z];
+    const direction = [ray.direction.x, ray.direction.y, -ray.direction.z];
+    let nearest = null, nearestHit = Infinity;
+    for (const vehicle of traffic) {
+      if (vehicle.type !== 'bus' || vehicle.remove ||
+          Math.hypot(vehicle.x - player.x, vehicle.z - player.z) > 12) continue;
+      const sign = busSign(vehicle);
+      const [x, , z] = sign.point;
+      if (Math.hypot(x - player.x, z - player.z) > sign.range) continue;
+      const s = Math.sin(vehicle.a), c = Math.cos(vehicle.a);
+      const approach = direction[0] * s + direction[2] * c;
+      if (approach >= -1e-6) continue;
+      const hit = ((x - from[0]) * s + (z - from[2]) * c) / approach;
+      if (hit <= 0 || hit >= nearestHit) continue;
+      const point = from.map((value, axis) => value + direction[axis] * hit);
+      const across = (point[0] - x) * c - (point[2] - z) * s;
+      const height = point[1] - humpVehicleHeight(vehicle);
+      if (Math.abs(across) > vehicle.width / 2 || height < 0.4 || height > 2.03 ||
+          !signViewClear(from, { ...sign, point })) continue;
+      nearest = sign;
+      nearestHit = hit;
+    }
+    return nearest;
+  }
+
+  function readableSign(position, cameraPosition, screenDistance) {
     if (!motion) return null;
     const { x, z } = navigation.local(position);
     const camera = navigation.local(cameraPosition);
     const view = [camera.x, (cameraPosition.y - groundLevel) / scale, camera.z];
-    let nearest = null, nearestDistance = Infinity;
-    for (const sign of readableSigns) {
+    const busSigns = traffic.filter(vehicle => vehicle.type === 'bus' && !vehicle.remove &&
+      Math.hypot(vehicle.x - x, vehicle.z - z) <= 12).map(busSign);
+    let nearest = null, bestScore = Infinity;
+    for (const sign of [...readableSigns, ...busSigns]) {
       const [sx, sy, sz] = sign.point;
       const distance = Math.hypot(sx - x, sz - z);
-      if (distance > sign.range || distance >= nearestDistance ||
-          !isInView(sx * scale, groundLevel + sy * scale, (entranceZ - sz) * scale) ||
-          !signViewClear(view, sign)) continue;
+      if (distance > sign.range) continue;
+      const aim = screenDistance(sx * scale, groundLevel + sy * scale, (entranceZ - sz) * scale);
+      if (aim === null) continue;
+      // Follow the camera's aim, with a small preference for nearby bus lettering.
+      const score = aim + distance * 0.018 - (sign.vehicle ? 0.2 : 0);
+      if (score >= bestScore || !signViewClear(view, sign)) continue;
       nearest = sign;
-      nearestDistance = distance;
+      bestScore = score;
     }
     return nearest;
   }
@@ -5331,6 +5378,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     elevation,
     nearSalonPoster,
     readableSign,
+    busSignAtRay,
     ...navigation,
     createPlayer,
     advanceTraffic,
