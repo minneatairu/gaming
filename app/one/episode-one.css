@@ -1717,7 +1717,7 @@ button.episode-map-dot:focus-visible {
     z-index: 1500;
     isolation: isolate;
 }
-.episode-entry > .scene-film-grain { position: fixed; z-index: -1; }
+.episode-entry > .scene-film-grain { position: fixed; z-index: 1502; pointer-events: none; }
 .episode-entry::before {
     content: "";
     position: fixed;
@@ -1918,6 +1918,7 @@ button.episode-map-dot:focus-visible {
 }
 .mission-statement .mission-amount { margin-bottom: clamp(10px, 3dvh, 36px); }
 .mission-amount {
+    paint-order: normal;
     position: relative;
     display: block;
     width: 100%;

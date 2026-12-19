@@ -332,6 +332,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
           <GameButton size="large" onClick={() => advance('question')}>RECONSIDER</GameButton>
         </>}
       </div>
+      {replaying && <GameButton size="small" className="exit-replay" type="button" onClick={exitReplay}>Exit Replay</GameButton>}
     </section>
   );
 
@@ -370,10 +371,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
             else advance(next);
           }
         }}>
-        {replaying && <>
-          {intro}
-          <GameButton size="small" className="exit-replay" type="button" onClick={exitReplay}>Exit Replay</GameButton>
-        </>}
+        {replaying && intro}
       </dialog>
     </>
   );
