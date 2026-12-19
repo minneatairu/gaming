@@ -1711,12 +1711,13 @@ button.episode-map-dot:focus-visible {
     font: 700 clamp(1rem, min(2vw, 3dvh), 2rem)/1.45 var(--app-font);
 }
 .episode-entry, #intro-replay { --ink: #ddd9e0; }
-.episode-entry .prologue-page { -webkit-text-stroke: 1px #000; paint-order: stroke fill; }
+.episode-entry .prologue-page { -webkit-text-stroke: 3px #000; paint-order: stroke fill; }
 .episode-entry :is(.intro-title, button) { -webkit-text-stroke: 0; }
 .episode-entry {
     z-index: 1500;
     isolation: isolate;
 }
+.episode-entry > .scene-film-grain { position: fixed; z-index: -1; }
 .episode-entry::before {
     content: "";
     position: fixed;
@@ -1852,6 +1853,8 @@ button.episode-map-dot:focus-visible {
     gap: max(26px, 4dvh);
 }
 .episode-entry [data-screen=hold] > h1 { margin-top: auto; }
+/* Reserve the 40-layer shadow’s vertical reach plus the digits’ optical offset. */
+.episode-entry [data-screen=hold] > .mission-amount { margin-bottom: calc(38.2px + .04em); }
 .episode-entry [data-screen=hold] > p { margin-bottom: auto; }
 .episode-entry [data-screen=question]:has(> .intro-responses) > .prologue-copy { margin-block: auto; }
 .episode-entry [data-screen=question] .prologue-copy { line-height: 0.8; }
@@ -2175,7 +2178,7 @@ button.episode-map-dot:focus-visible {
             > span {
                 transform-origin: left center;
                 transform: scale(var(--letter-scale));
-                -webkit-text-stroke: calc(1px / var(--letter-scale)) #000;
+                -webkit-text-stroke: calc((3px - 2px * var(--g)) / var(--letter-scale)) #000;
                 color: color-mix(in srgb, var(--ink), var(--prologue-accent) calc(100% * var(--g)));
             }
             small {
