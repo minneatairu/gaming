@@ -271,8 +271,8 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
           <h1 className="prologue-type">{screen === 'history' ? '2666' : '2666'}</h1>
           <div className="prologue-copy">
             {screen === 'history' ? <>
-              <p>All Benin Bronzes have been repatriated </p>
-                            <p>from Western Museums to </p>
+              <p>All looted Benin Bronzes have been </p>
+                            <p>repatriated from Western Museums to </p>
               <p>Igùn Street, Benin City.</p>
             </> : <p>All the Benin Bronzes are repatriated from Western Museums.</p>}
           </div>
