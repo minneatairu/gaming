@@ -1,8 +1,6 @@
 const messages = {
   announcement: ['info', 'Auctioneer has announced a new Bronze.', 8000],
   nearby: ['info', 'Target Bronze nearby.', 10000],
-  collected: ['success', 'Bronze collected.'],
-  sale: ['success', amount => 'Sold for ' + amount + '.'],
   milestone: ['success', name => name + ' unlocked.'],
   approaching: ['warning', 'CUPIDs are approaching.', 18000],
   activated: ['success', name => name + ' activated.'],
@@ -71,10 +69,10 @@ export function createNotifications(root, reduced) {
   }
 
   function notify(type, value) {
-    if (type === 'on' || type === 'off') {
+    if (type === 'on' || type === 'off' || type === 'sale') {
       clearPower();
       const line = document.createElement('p');
-      line.append(type === 'on' ? 'Power Back!' : 'Power out!');
+      line.append(type === 'sale' ? 'Benin Bronze sold!' : type === 'on' ? 'Power Back!' : 'Power out!');
       power.hidden = false;
       power.append(line);
       powerTimer = setTimeout(clearPower, 3200);

@@ -45,30 +45,37 @@ export default function VenusFund() {
   const label = phase === "factory" ? "Factory Fund" : "BBL Fund";
   const [selected, select] = useState<number | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
-  useLayoutEffect(() => {
-    const modal = dialog.current!;
-    if (phase === "decision" || phase === "complete") {
-      if (!modal.open) modal.showModal();
-      modal.querySelector("h1")?.focus();
-    } else if (modal.open) {
-      modal.close();
-      select(null);
-    }
-    modal.dispatchEvent(new Event("fund-visibility"));
-  }, [phase]);
   const reported = useRef({ lots: 0, saved: 0 });
   useLayoutEffect(() => {
+    const modal = dialog.current!;
     const previous = reported.current;
     reported.current = { lots, saved };
-    if (lots <= previous.lots) return;
+    const outcome = phase === "decision" || phase === "complete";
+    const showOutcome = outcome && lots > previous.lots;
     const milestones = tiers.filter(t => previous.saved < t.target && t.target <= saved);
     for (const sale of fund.sales.slice(previous.lots)) {
-      dialog.current?.dispatchEvent(new CustomEvent("bronze-sold", {
-        detail: { amount: usd(sale.amount), milestones: sale === fund.sales[lots - 1]
-          ? milestones.map(t => t.name) : [] },
+      const finalSale = sale === fund.sales[lots - 1];
+      modal.dispatchEvent(new CustomEvent("bronze-sold", {
+        detail: { amount: usd(sale.amount), outcome: showOutcome && finalSale,
+          milestones: finalSale ? milestones.map(t => t.name) : [] },
       }));
     }
-  }, [fund.sales, lots, saved]);
+    function updateDialog() {
+      if (outcome && !modal.open) {
+        modal.showModal();
+        modal.querySelector("h1")?.focus();
+      } else if (!outcome && modal.open) {
+        modal.close();
+        select(null);
+      }
+      modal.dispatchEvent(new Event("fund-visibility"));
+    }
+    if (showOutcome) {
+      const timer = window.setTimeout(updateDialog, 1800);
+      return () => window.clearTimeout(timer);
+    }
+    updateDialog();
+  }, [fund.sales, lots, saved, phase]);
 
   const returning = useRef<number | null>(null);
   const panel = useRef<HTMLDetailsElement>(null);

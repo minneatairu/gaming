@@ -51,10 +51,10 @@ test('stack keeps warnings, drops duplicate events and clears on session end', (
   notify('approaching');
   notify('approaching');
   notify('bus');
-  notify('collected');
-  notify('sale', '$2,450');
+  notify('activated', 'The Giant');
+  notify('milestone', 'Surgery balance');
   notify('announcement');
-  assert.deepEqual(texts(), ['CUPIDs are approaching.', 'Bronze collected.', 'Sold for $2,450.']);
+  assert.deepEqual(texts(), ['CUPIDs are approaching.', 'The Giant activated.', 'Surgery balance unlocked.']);
   advance(4999);
   assert.equal(feed.hidden, false);
   advance(1);
@@ -67,6 +67,15 @@ test('stack keeps warnings, drops duplicate events and clears on session end', (
   clear();
   assert.ok(feed.hidden);
   assert.deepEqual(texts(), []);
+});
+
+test('sale uses the bottom-center notice without repeating the amount', () => {
+  const { notify, texts, advance, power } = fixture();
+  notify('sale', '$2,450');
+  assert.equal(power.children[0].text, 'Benin Bronze sold!');
+  assert.deepEqual(texts(), []);
+  advance(3200);
+  assert.ok(power.hidden);
 });
 
 test('power transitions supersede stale states and dynamic values stay in order', () => {

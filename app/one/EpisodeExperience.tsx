@@ -39,8 +39,10 @@ export default function EpisodeExperience() {
             <dt>Runtime</dt>
             <dd id="episode-timecode">00:00:00</dd>
           </dl>
-          <div role="group" id="episode-scene-map" aria-label="Episode map with the main street marked in red">
-            <span className="episode-map-main-street" aria-hidden="true" />
+          <div role="group" id="episode-scene-map" aria-label="Episode map with Igùn Street marked in green">
+            <span className="episode-map-main-street" aria-hidden="true">
+              <span className="episode-map-street-label">Igùn Street</span>
+            </span>
             <span className="episode-map-direction north" aria-hidden="true">N</span>
             <span className="episode-map-direction south" aria-hidden="true">S</span>
             <span className="episode-map-direction east" aria-hidden="true">E</span>

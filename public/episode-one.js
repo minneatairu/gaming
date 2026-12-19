@@ -261,12 +261,15 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=notices';
         const { notify } = notices;
         fundDialog.addEventListener('bronze-sold', ({ detail }) => {
             pickupAmount.textContent = detail.amount;
+            pickupAmount.toggleAttribute('data-funding-outcome', Boolean(detail.outcome) && !settings.reduced);
             clearTimeout(pickupAmountTimer);
-            pickupAmountTimer = window.setTimeout(() => { pickupAmount.textContent = ''; }, 1800);
+            pickupAmountTimer = window.setTimeout(() => {
+                pickupAmount.textContent = '';
+                pickupAmount.removeAttribute('data-funding-outcome');
+            }, 1800);
             playPickupChime();
             if (fundDialog.dataset.phase === 'complete') return;
-            notify('collected');
-            notify('sale', detail.amount);
+            notify('sale');
             if (detail.milestones.length) notify('milestone', detail.milestones.join(' · '));
         });
         fundDialog.addEventListener('fund-visibility', () => {
@@ -2151,7 +2154,9 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=notices';
                         amount: lot.amount,
                     } }));
                 }, (offset, count) => window.dispatchEvent(new CustomEvent('auction-batch', { detail: { offset, count } })), () => notify('nearby'));
-                updateFundPickups(idiaPlayer.visibleModel.position, idiaPlayer.footHeight, auctionPanel.dataset.announcing, settings.reduced);
+                if (fundDialog.dataset.phase !== 'decision' && fundDialog.dataset.phase !== 'complete') {
+                    updateFundPickups(idiaPlayer.visibleModel.position, idiaPlayer.footHeight, auctionPanel.dataset.announcing, settings.reduced);
+                }
             }
             beginCupidEntrance();
             if (!identifiedHintShown && venusGoals.hidden && idiaPlayer.active && !idiaPlayer.presenting) {

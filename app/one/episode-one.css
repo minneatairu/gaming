@@ -800,6 +800,14 @@ body:has(#cupid-id-overlay.visible) :is(#venus-goals, #idia-map-tips) {
     white-space: nowrap;
     pointer-events: none;
 }
+@media (prefers-reduced-motion: no-preference) {
+    #bronze-pickup-amount[data-funding-outcome] {
+        animation: pickup-outcome-blink .5s 1.3s ease-in-out;
+    }
+}
+@keyframes pickup-outcome-blink {
+    50% { opacity: .15; }
+}
 body[data-episode-screenshot="true"] :is(
   #controls-container, #scene-status-notice, #idia-player-status, #roster-list, #cupid-id-overlay,
   #info-modal, .cupid-name-tag, .game-notices, #episode-hud, #bronze-pickup-amount, [aria-label="Viewing recommendation"]
@@ -1076,9 +1084,17 @@ body[data-episode-screenshot="true"] :is(
     left: 50%;
     width: 2px;
     transform: translateX(-50%);
-    background: #ef4444;
+    background: repeating-linear-gradient(to bottom, #16b783 0 5px, transparent 5px 8px);
     border-radius: 2px;
     pointer-events: none;
+}
+.episode-map-street-label {
+    position: absolute;
+    top: 28%;
+    left: 6px;
+    color: #16b783;
+    font-size: .75em;
+    text-shadow: 0 1px 2px #000, 0 0 4px #000;
 }
 .episode-map-direction {
     position: absolute;
