@@ -273,14 +273,14 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
             {screen === 'history' ? <>
               <p>British colonial troops invade Benin Kingdom &amp; loot thousands of cultural objects.</p>
               <p>Many end up in Western museums.</p>
-            </> : <p>All the Benin Bronzes are finally home.</p>}
+            </> : <p>All the Benin Bronzes are repatriated from Western Museums.</p>}
           </div>
         </>}
         {screen === 'venus' && <div className="resale-stage">
           <div className="resale-line">
             <div className="resale-lead">
               <h1 className="prologue-type">But<span aria-hidden="true">t</span></h1>
-              Venus wants to resell them to fund a
+              Venus wants to trade them for a
             </div>
             <span className="resale-bbl" role="img" aria-label="BBL, Brazilian Butt Lift">
               {['Brazilian', 'Butt', 'Lift'].map(word =>
