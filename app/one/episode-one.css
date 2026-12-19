@@ -1093,6 +1093,21 @@ body[data-episode-screenshot="true"] :is(
     font-size: .75em;
     text-shadow: 0 1px 2px #000, 0 0 4px #000;
 }
+.episode-map-entrance-arch {
+    position: absolute;
+    /* The arch sits at street z=0 and spans x=-6.75 to x=6.75 in the map projection. */
+    left: 50%;
+    top: 80.08%;
+    width: 23.37%;
+    height: 14px;
+    transform: translate(-50%, -100%);
+    fill: none;
+    stroke: #ff9a36;
+    stroke-width: 2px;
+    stroke-dasharray: 3px 3px;
+    stroke-linecap: round;
+    pointer-events: none;
+}
 .episode-map-direction {
     position: absolute;
     font-weight: 700;

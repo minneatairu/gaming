@@ -26,7 +26,7 @@ const movementKeys = new Map([
   ['KeyD', 'right'], ['ArrowRight', 'right'],
 ]);
 
-export function createIdiaPlayer({ THREE, loader, world, camera, controls, groundLevel, silverEnvMap, createMetalEnvMap, applyRimGlow, applyCastFill, reducedMotion = () => false, allowed, canMove, street, contacts, onRelocate, status, onTravel, onHeelStrike, style, visuals = () => true }) {
+export function createIdiaPlayer({ THREE, loader, world, camera, controls, groundLevel, silverEnvMap, createMetalEnvMap, applyRimGlow, applyCastFill, reducedMotion = () => false, allowed, canMove, street, contacts, onRelocate, status, onTravel, onHeelStrike, onBubbleSound, style, visuals = () => true }) {
   const root = new THREE.Group();
   root.visible = false;
   world.add(root);
@@ -387,7 +387,15 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
       character.walk?.stop();
       character.idle?.play();
     }
+    const idleTime = character.idle?.time;
     character.mixer.update(step);
+    if (!distance && !motion.airborne && character.bubbleCues && character.idle.isRunning()) {
+      const time = character.idle.time;
+      const wrapped = time < idleTime;
+      for (const { at, sound } of character.bubbleCues) {
+        if (wrapped ? at > idleTime || at <= time : at > idleTime && at <= time) onBubbleSound?.(sound);
+      }
+    }
 
     const { visual, shoes, baseVisualY } = character;
     // The animated soles can dip below the bounds measured when the model loads.
@@ -438,6 +446,27 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
   };
 }
 
+
+export function bubbleSoundCues(clip) {
+  let popTime = clip.duration * 0.88;
+  let largestDrop = 0;
+  for (const { name, times, values } of clip.tracks) {
+    if (!/(?:^|[|/])Circle\.scale$/i.test(name) || values.length !== times.length * 3) continue;
+    for (let i = 1; i < times.length; i++) {
+      const before = Math.hypot(...values.slice((i - 1) * 3, i * 3));
+      const after = Math.hypot(...values.slice(i * 3, (i + 1) * 3));
+      const drop = before - after;
+      if (times[i] <= 0 || drop <= largestDrop) continue;
+      largestDrop = drop;
+      // An end key is heard just before the action wraps.
+      popTime = Math.min(times[i], clip.duration - Math.min(0.001, clip.duration / 2));
+    }
+  }
+  return [
+    ...[0.12, 0.27, 0.43].map(fraction => ({ at: popTime * fraction, sound: 'chew' })),
+    { at: popTime, sound: 'pop' },
+  ];
+}
 
 // The prologue uses the same visual and animation setup without installing gameplay controls.
 export function createPlayerPreparer({ THREE, silverEnvMap, createMetalEnvMap, applyRimGlow, applyCastFill, walkerMaterial }) {
@@ -547,6 +576,8 @@ export function createPlayerPreparer({ THREE, silverEnvMap, createMetalEnvMap, a
     const bubbleIdleClip = variant === 'B' ? animations.find(clip =>
       /^(?:\d+[\s._-]+)?idle[\s._-]+bubble$/i.test(clip.name.split('|').pop().trim())) : null;
     const idleClip = bubbleIdleClip ?? animations.find(clip => /idle|stand|rest/i.test(clip.name));
+    const bubbleCues = bubbleIdleClip && bubbleIdleClip !== walkClip && bubbleIdleClip.duration > 0
+      ? bubbleSoundCues(bubbleIdleClip) : null;
     return {
       variant,
       height: playerHeight,
@@ -554,7 +585,7 @@ export function createPlayerPreparer({ THREE, silverEnvMap, createMetalEnvMap, a
         (bounds.max.z - bounds.min.z) * visual.scale.z, playerHeight),
       mixer,
       visual,
-      shoes, prints, metals,
+      shoes, prints, metals, bubbleCues,
       baseVisualY: visual.position.y,
       walk: walkClip ? mixer.clipAction(walkClip) : null,
       idle: idleClip && idleClip !== walkClip ? mixer.clipAction(idleClip) : null,

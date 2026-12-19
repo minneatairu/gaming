@@ -17,7 +17,7 @@ import { createCupidFinishes, finishCupidMesh, chooseCupidColor, chooseOrangeCup
 import { createStylePreview } from '/episode-one/style-preview.js?v=medals';
 import { createVenusStyle } from '/episode-one/venus-style.js?v=medals';
 import { createPlayerMenu } from '/episode-one/player-menu.js?v=upgrades4';
-import { createIdiaPlayer } from '/episode-one/idia-player.js?v=biped-bubblegum';
+import { createIdiaPlayer } from '/episode-one/idia-player.js?v=bubble-audio';
 
         import * as THREE from 'https://unpkg.com/three@0.158.0/build/three.module.js';
         import { GLTFLoader } from 'https://unpkg.com/three@0.158.0/examples/jsm/loaders/GLTFLoader.js';
@@ -580,6 +580,33 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=biped-bubblegum'
         const playHeel = createHeelClick();
         function playHeelClick() {
             if (globalVolume > 0) playHeel(audioCtx, masterGainNode, trackSceneAudioNode);
+        }
+
+        const bubbleBuffers = new Map();
+        function playBubbleSound(sound) {
+            if (audioCtx?.state !== 'running' || !masterGainNode || !globalVolume) return;
+            const pop = sound === 'pop';
+            if (!bubbleBuffers.has(sound)) {
+                const rate = audioCtx.sampleRate;
+                const buffer = audioCtx.createBuffer(1, Math.ceil(rate * (pop ? 0.07 : 0.11)), rate);
+                const samples = buffer.getChannelData(0);
+                const smoothing = 1 - Math.exp(-2 * Math.PI * (pop ? 1800 : 550) / rate);
+                let filtered = 0;
+                for (let i = 0; i < samples.length; i++) {
+                    const t = i / rate;
+                    const noise = Math.random() * 2 - 1;
+                    filtered += smoothing * (noise - filtered);
+                    const envelope = (1 - Math.exp(-(pop ? 2600 : 180) * t)) * Math.exp(-(pop ? 95 : 40) * t);
+                    const tone = Math.sin(2 * Math.PI * (pop ? 145 : 76) * t);
+                    samples[i] = envelope * (pop ? 0.18 * noise + 0.18 * tone : 0.23 * filtered + 0.025 * tone);
+                }
+                bubbleBuffers.set(sound, buffer);
+            }
+            const source = trackSceneAudioNode(audioCtx.createBufferSource());
+            source.buffer = bubbleBuffers.get(sound);
+            if (!pop) source.playbackRate.value = 0.9 + Math.random() * 0.2;
+            source.connect(masterGainNode);
+            source.start();
         }
 
         const pawPosition = new THREE.Vector3();
@@ -1415,6 +1442,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=biped-bubblegum'
             visuals: () => settings.visuals,
             allowed: () => sceneEntry.isConnected,
             onHeelStrike: playHeelClick,
+            onBubbleSound: playBubbleSound,
             onTravel: distance => recordTravel(distance),
             canMove: () => episodeStartedAt !== null && !document.getElementById('players-dialog').open && !isPaused && !document.hidden && !isInfoModalOpen(),
             status: document.getElementById('idia-player-status'),
