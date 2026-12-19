@@ -304,6 +304,7 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
       return;
     }
     if (event.code === 'KeyV' || event.code === 'KeyR') {
+      if (event.defaultPrevented) return;
       event.preventDefault();
       if (!event.repeat) {
         if (event.code === 'KeyV') toggleView();

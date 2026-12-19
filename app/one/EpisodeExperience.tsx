@@ -23,7 +23,7 @@ export default function EpisodeExperience() {
         <GameButton size="icon" type="button" data-player-action="view" aria-label="Over the shoulder" aria-pressed="false">View</GameButton>
         <GameButton size="icon" type="button" data-player-action="center" aria-label="Recenter camera">Center</GameButton>
       </div>
-      <GameButton id="street-read-prompt" type="button" size="small" aria-keyshortcuts="E" hidden>Read</GameButton>
+      <GameButton id="street-read-prompt" type="button" size="small" aria-keyshortcuts="R" hidden>Read</GameButton>
       <dialog id="street-reading" aria-labelledby="street-reading-title">
         <h2 id="street-reading-title" />
         {/* The game displays the original poster texture for the selected sign. */}
@@ -48,7 +48,7 @@ export default function EpisodeExperience() {
             <dt>CUPIDs</dt><dd data-npcs="">—</dd>
             <dt>Vehicles</dt><dd id="traffic-count">—</dd>
           </dl>
-          <div role="group" id="episode-scene-map" aria-label="Episode map with Igùn Street marked in green and the gate marked in orange">
+          <div role="group" id="episode-scene-map" aria-label="Episode map with Igùn Street and the gate marked in green">
             <span className="episode-map-main-street" aria-hidden="true">
               <span className="episode-map-street-label">Igùn Street</span>
             </span>

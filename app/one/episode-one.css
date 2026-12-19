@@ -1008,6 +1008,9 @@ body[data-episode-screenshot="true"] :is(
     transform: translateX(-50%);
     z-index: 605;
 }
+@media (pointer: fine) {
+    #street-read-prompt:not([hidden]) { display: none; }
+}
 #street-reading {
     box-sizing: border-box;
     width: min(92vw, 38rem);
@@ -1087,6 +1090,7 @@ body[data-episode-screenshot="true"] :is(
 }
 
 #episode-scene-map {
+    --map-street-green: #16b783;
     position: relative;
     contain: layout;
     box-sizing: border-box;
@@ -1115,7 +1119,7 @@ body[data-episode-screenshot="true"] :is(
     left: 50%;
     width: 2px;
     transform: translateX(-50%);
-    background: repeating-linear-gradient(to bottom, #16b783 0 5px, transparent 5px 8px);
+    background: repeating-linear-gradient(to bottom, var(--map-street-green) 0 5px, transparent 5px 8px);
     border-radius: 2px;
     pointer-events: none;
 }
@@ -1123,7 +1127,7 @@ body[data-episode-screenshot="true"] :is(
     position: absolute;
     top: 28%;
     left: 6px;
-    color: #16b783;
+    color: var(--map-street-green);
 }
 .episode-map-street-label,
 .episode-map-entrance-label {
@@ -1138,7 +1142,7 @@ body[data-episode-screenshot="true"] :is(
     width: 23.37%;
     height: 14px;
     transform: translate(-50%, -100%);
-    color: #ff9a36;
+    color: var(--map-street-green);
     pointer-events: none;
 }
 .episode-map-entrance-arch {

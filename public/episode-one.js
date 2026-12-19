@@ -2,7 +2,7 @@ import { createNotifications } from '/episode-one/notifications.js?v=funding-pro
 import { createCharacterContacts } from '/episode-one/character-contacts.js';
 import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js?v=45-105';
 import { createStreetAudio } from '/episode-one/street-audio.js';
-import { createIgunStreet } from '/episode-one/igun-street.js?v=read-signs';
+import { createIgunStreet } from '/episode-one/igun-street.js?v=read-shortcut';
 import { createHeelClick } from '/episode-one/heel-click.js';
 import { createCastLighting } from '/episode-one/cast-lighting.js';
 import { createPopulation } from '/episode-one/population.js';
@@ -17,7 +17,7 @@ import { createCupidFinishes, finishCupidMesh, chooseCupidColor, chooseOrangeCup
 import { createStylePreview } from '/episode-one/style-preview.js?v=medals';
 import { createVenusStyle } from '/episode-one/venus-style.js?v=medals';
 import { createPlayerMenu } from '/episode-one/player-menu.js?v=upgrades4';
-import { createIdiaPlayer } from '/episode-one/idia-player.js?v=louder-bubble-audio';
+import { createIdiaPlayer } from '/episode-one/idia-player.js?v=read-shortcut';
 
         import * as THREE from 'https://unpkg.com/three@0.158.0/build/three.module.js';
         import { GLTFLoader } from 'https://unpkg.com/three@0.158.0/examples/jsm/loaders/GLTFLoader.js';
@@ -1467,7 +1467,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=louder-bubble-au
                 !document.hidden && !isInfoModalOpen() && sceneEntry.getAttribute('aria-hidden') !== 'true'
                 ? street.readableSign(actor.position, camera.position, (x, y, z) => {
                     signProjection.set(x, y, z).project(camera);
-                    return Math.abs(signProjection.x) < 0.8 && Math.abs(signProjection.y) < 0.9 &&
+                    return Math.abs(signProjection.x) <= 1 && Math.abs(signProjection.y) <= 1 &&
                         signProjection.z >= -1 && signProjection.z <= 1;
                 }) : null;
             readPrompt.hidden = !visibleSign;
@@ -1477,7 +1477,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=louder-bubble-au
         function openReadableSign() {
             camera.updateMatrixWorld();
             updateReadableSign();
-            if (!visibleSign) return;
+            if (!visibleSign) return false;
             const { title, transcript, image } = visibleSign;
             const artwork = readingDialog.querySelector('img');
             readingDialog.querySelector('h2').textContent = title;
@@ -1489,16 +1489,18 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=louder-bubble-au
             resumeReadingAudio = audioCtx?.state === 'running';
             if (resumeReadingAudio) audioCtx.suspend().catch(() => {});
             readPrompt.hidden = true;
+            visibleSign = null;
+            notices.showStatsHint('');
+            return true;
         }
 
         readPrompt.addEventListener('click', openReadableSign);
         window.addEventListener('keydown', event => {
-            if (event.code !== 'KeyE' || event.repeat || event.defaultPrevented || readPrompt.hidden ||
+            if (event.code !== 'KeyR' || event.repeat || event.defaultPrevented ||
                 event.altKey || event.ctrlKey || event.metaKey ||
                 event.target?.closest?.('input, textarea, select, [contenteditable]')) return;
-            event.preventDefault();
-            openReadableSign();
-        });
+            if (openReadableSign()) event.preventDefault();
+        }, { capture: true });
         readingDialog.addEventListener('close', () => {
             if (resumeReadingAudio) resumeAudioContext();
             resumeReadingAudio = false;
@@ -1964,7 +1966,8 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=louder-bubble-au
             const hoveringVenus = hoveredCharacter === idiaCharacter;
             const visibleCharacter = hoveringVenus ? idiaPlayer.visibleModel?.visible
                 : guardsById[hoveredCharacter]?.model?.visible;
-            notices.showStatsHint(canReadStats && visibleCharacter
+            const canReadSign = visibleSign && !isPaused && !isInfoModalOpen();
+            notices.showStatsHint(canReadSign ? 'Press R to read.' : canReadStats && visibleCharacter
                 ? hoveringVenus ? `Click ${idiaName()} to read stats` : 'Click cupid to read stats'
                 : '');
 
