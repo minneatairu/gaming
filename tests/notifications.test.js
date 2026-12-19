@@ -72,7 +72,7 @@ test('stack keeps warnings, drops duplicate events and clears on session end', (
 test('power transitions supersede stale states and dynamic values stay in order', () => {
   const { notify, texts, advance, power } = fixture();
   notify('off');
-  assert.equal(power.children[0].text, 'Electricity Restored!');
+  assert.equal(power.children[0].text, 'Power out!');
   advance(2000);
   notify('on');
   assert.equal(power.children[0].text, 'Power Back!');

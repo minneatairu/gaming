@@ -56,13 +56,11 @@ export default function EpisodeExperience() {
             <div id="map-cupid-tracker" className="episode-map-tracker episode-map-tracker--hq" />
           </div>
         </aside>
-        <div id="game-population" role="group" aria-label="Population">
+        <div id="game-population" role="group" aria-label="Street counts">
           <span>ONLINE <b data-online="">—</b></span>
           <span>CUPIDs <b data-npcs="">—</b></span>
+          <span>Vehicles <b id="traffic-count">—</b></span>
         </div>
-        <section id="game-traffic" aria-label="Vehicle traffic">
-          <dl><div><dt>Vehicles</dt><dd id="traffic-count">—</dd></div></dl>
-        </section>
         <VenusFund />
         <small className="game-disclaimer">BBL is a commentary on anti-repatriation discourse.</small>
         <AuctionItem />

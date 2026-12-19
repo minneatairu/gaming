@@ -744,7 +744,7 @@ body:has(.episode-one) {
     box-sizing: border-box;
     width: min(18rem, 42vw);
 }
-#episode-stats, #game-population, #game-traffic, .venus-fund, .auction-item, #roster-list {
+#episode-stats, #game-population, .venus-fund, .auction-item, #roster-list {
     padding: 0.6rem;
     border: 1px solid rgb(244 230 208 / 35%);
     border-radius: 9px;
@@ -1279,7 +1279,7 @@ button.episode-map-dot:focus-visible {
     animation-play-state: paused;
 }
 
-#episode-stats[hidden] ~ :is(#game-population, #game-traffic, .venus-fund, .game-disclaimer, .auction-item) { display: none; }
+#episode-stats[hidden] ~ :is(#game-population, .venus-fund, .game-disclaimer, .auction-item) { display: none; }
 
 #episode-hud > [aria-live=polite] { white-space: normal; }
 #episode-hud {
@@ -1622,58 +1622,25 @@ button.episode-map-dot:focus-visible {
     font-variant-numeric: tabular-nums;
 }
 
-#game-traffic {
-    width: min(18rem, 100%);
-    box-sizing: border-box;
-    align-self: flex-end;
-    background: rgb(0 0 0 / 45%);
-    backdrop-filter: blur(8px);
-    font-variant-numeric: tabular-nums;
-}
-#game-traffic dl {
-    display: grid;
-    margin: 0;
-    gap: 4px 16px;
-    grid-template-columns: 2fr 3fr;
-}
-#game-traffic dl:first-child {
-    grid-template-columns: auto auto auto;
-    justify-content: space-between;
-    gap: 4px;
-    padding-bottom: 6px;
-    margin-bottom: 6px;
-    border-bottom: 1px solid #f4e6d040;
-}
-#game-traffic dl > div {
-    display: flex;
-    justify-content: space-between;
-    gap: 6px;
-}
-#game-traffic dd {
-    margin: 0;
-    font-weight: 700;
-}
-#game-traffic dd { color: #ffda58; }
-
 #game-population {
     width: min(18rem, 100%);
     box-sizing: border-box;
     justify-content: center;
     display: flex;
     align-self: flex-end;
-    letter-spacing: 1px;
+    letter-spacing: .3px;
     background: rgb(0 0 0 / 30%);
     backdrop-filter: blur(8px);
 }
 #game-population span {
     display: flex;
     align-items: center;
-    gap: .5rem;
+    gap: .3rem;
 }
 #game-population span + span {
     border-left: 1px solid #f4e6d040;
-    margin-left: .8rem;
-    padding-left: .8rem;
+    margin-left: clamp(3px, 1vw, 8px);
+    padding-left: clamp(3px, 1vw, 8px);
 }
 #game-population span:first-child::before {
     content: '';
@@ -1690,6 +1657,8 @@ button.episode-map-dot:focus-visible {
     font-variant-numeric: tabular-nums;
     min-width: 3ch;
 }
+
+#traffic-count { color: #ffda58; }
 
 /* Prologue and the pause menu's fullscreen mission replay */
 .episode-entry, #fund-decision {

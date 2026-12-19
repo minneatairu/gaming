@@ -14,6 +14,7 @@ export default function AuctionItem() {
   const [index, setIndex] = useState(0);
   const initial = useContext(AuctionContext);
   const [offset, setOffset] = useState(0);
+  const [batchCount, setBatchCount] = useState<number>();
   const items = useMemo(() => {
     if (!initial.length) return [];
     // Preserve the opening draw, then offer each remaining catalogue ID once.
@@ -23,9 +24,10 @@ export default function AuctionItem() {
   useEffect(() => {
     function nextBatch(event: Event) {
       stop();
-      const start = (event as CustomEvent<number>).detail;
-      setOffset(start);
-      setIndex(start);
+      const { offset, count } = (event as CustomEvent<{ offset: number; count: number }>).detail;
+      setOffset(offset);
+      setIndex(offset);
+      setBatchCount(count);
     }
     window.addEventListener('auction-batch', nextBatch);
     return () => window.removeEventListener('auction-batch', nextBatch);
@@ -43,7 +45,7 @@ export default function AuctionItem() {
   const item = items[index];
   function move(step: number) {
     stop();
-    const count = Math.min(initial.length, items.length - offset);
+    const count = Math.min(batchCount ?? initial.length, items.length - offset);
     setIndex(i => offset + (i - offset + step + count) % count);
   }
 

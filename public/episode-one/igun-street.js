@@ -5131,6 +5131,10 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     const { x, z } = navigation.local(position);
     return scale * humpHeight(x, z);
   }
+  const pickupPositions = [...stalls].sort((a, b) => a.z - b.z).map(stall => [
+    (stall.kind === 'collapsed' ? stall.side * 5.8 : stall.x) * scale,
+    (entranceZ - stall.z) * scale,
+  ]);
   function advanceTraffic(dt, actor, guards = [], allowJams = false) {
     // Let normal traffic move during the entrance without consuming the initial grace period.
     if (!allowJams) nextJam = clock + dt + firstJamDelay;
@@ -5200,6 +5204,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     advanceTraffic,
     steerCupid: cupidTraffic.steer,
     vehicleCount,
+    pickupPositions,
     spawn,
     scale,
     entranceZ,

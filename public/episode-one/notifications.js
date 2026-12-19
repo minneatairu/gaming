@@ -74,7 +74,7 @@ export function createNotifications(root, reduced) {
     if (type === 'on' || type === 'off') {
       clearPower();
       const line = document.createElement('p');
-      line.append(type === 'on' ? 'Power Back!' : 'Electricity Restored!');
+      line.append(type === 'on' ? 'Power Back!' : 'Power out!');
       power.hidden = false;
       power.append(line);
       powerTimer = setTimeout(clearPower, 3200);

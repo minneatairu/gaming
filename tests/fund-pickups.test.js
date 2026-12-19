@@ -28,7 +28,7 @@ test('prices appear nearby, fade on departure and clear when collected', () => {
   const lots = ['$250', '£400', '€3,500', '£55', '$1,000', '$3,000'].map((price, i) => ({ price, id: 'lot-' + i }));
   const batches = [];
   let nearby = 0;
-  const update = create(THREE, { add() {}, remove() {} }, 0, { append: el => labels.push(el) }, {}, lots, lot => collected.push(lot), index => batches.push(index), () => nearby++);
+  const update = create(THREE, { add() {}, remove() {} }, 0, { append: el => labels.push(el) }, {}, lots, [[-14, 0], [-10, -10], [0, -14], [10, -10], [14, 0]], lot => collected.push(lot), index => batches.push(index), () => nearby++);
   const first = labels[0];
   update({ x: -7, z: 0 }, 0, '', false);
   assert.equal(first.textContent, '$250');
@@ -56,11 +56,11 @@ test('prices appear nearby, fade on departure and clear when collected', () => {
 
   for (const [x,z] of [[-10,-10],[0,-14],[10,-10],[14,0],[14,0]]) update({x,z}, 0, '', false);
   assert.deepEqual(collected, lots.slice(0, 5));
-  assert.deepEqual(batches, []);
+  assert.deepEqual(batches, [0]);
   update({ x: 0, z: 0 }, 0, '', false);
-  assert.deepEqual(batches, [5]);
+  assert.deepEqual(batches, [0, 5]);
   update({ x: -14, z: 0 }, 0, '', false);
   update({ x: 0, z: 0 }, 0, '', false);
   assert.deepEqual(collected, lots);
-  assert.deepEqual(batches, [5]);
+  assert.deepEqual(batches, [0, 5]);
 });

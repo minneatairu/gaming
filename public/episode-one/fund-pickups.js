@@ -1,7 +1,6 @@
-const positions = [[-14, 0], [-10, -10], [0, -14], [10, -10], [14, 0]];
 const radius = 1.5;
 
-export function createFundPickups(THREE, world, groundLevel, sceneRoot, camera, lots, onCollect, onBatch, onNearby) {
+export function createFundPickups(THREE, world, groundLevel, sceneRoot, camera, lots, positions, onCollect, onBatch, onNearby) {
   const geometry = new THREE.SphereGeometry(radius, 24, 16);
   const material = new THREE.MeshStandardMaterial({
     color: 0xffd352, emissive: 0xff9500, emissiveIntensity: 0.6, roughness: 0.25,
@@ -20,12 +19,13 @@ export function createFundPickups(THREE, world, groundLevel, sceneRoot, camera, 
 
   let target, nearby = false;
   let spheres = batch();
+  onBatch?.(offset, spheres.length);
   return function updatePickups(position, footHeight, announcing, reduced) {
     if (!spheres.length && offset < lots.length) {
       // Wait until the player clears the last lot before placing its replacement.
       if (positions.some(([x, z]) => Math.hypot(x - position.x, z - position.z) <= radius + 1.75)) return;
       spheres = batch();
-      onBatch?.(offset);
+      onBatch?.(offset, spheres.length);
     }
     if (announcing && announcing !== target) {
       target = announcing;

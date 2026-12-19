@@ -2,7 +2,7 @@ import { createNotifications } from '/episode-one/notifications.js';
 import { createCharacterContacts } from '/episode-one/character-contacts.js';
 import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js';
 import { createStreetAudio } from '/episode-one/street-audio.js';
-import { createIgunStreet } from '/episode-one/igun-street.js?v=vehicle-count';
+import { createIgunStreet } from '/episode-one/igun-street.js?v=stall-pickups';
 import { createHeelClick } from '/episode-one/heel-click.js';
 import { createCastLighting } from '/episode-one/cast-lighting.js';
 import { createPopulation } from '/episode-one/population.js';
@@ -10,10 +10,10 @@ import { readPreferences, volume } from '/episode-one/preferences.js?v=nepa';
 import { setupSettings } from '/episode-one/settings.js?v=nepa';
 import { separateCupids } from '/episode-one/cupid-collisions.js?v=street';
 import { createEscortPlay } from '/episode-one/escort-play.js?v=street';
-import { createFundPickups } from '/episode-one/fund-pickups.js?v=notices';
+import { createFundPickups } from '/episode-one/fund-pickups.js?v=stall-pickups';
 import { moveEscort } from '/episode-one/escort.js?v=run';
 import { characterShadow } from '/episode-one/character-shadow.js';
-import { createMetalEnvironment, addCupidLighting, applySceneToneMapping, DESKTOP_GROUND_LEVEL } from '/episode-one/scene-look.js?v=nepa-ambient';
+import { createMetalEnvironment, addCupidLighting, applySceneToneMapping, DESKTOP_GROUND_LEVEL } from '/episode-one/scene-look.js?v=nepa-fill';
 import { createIdiaShadowFollow } from '/episode-one/idia-shadow-follow.js?v=20261018';
 import { createCupidFinishes, finishCupidMesh, chooseCupidColor, chooseOrangeCupidCount } from '/episode-one/cast.js?v=player-gold';
 import { createStylePreview } from '/episode-one/style-preview.js?v=medals';
@@ -236,7 +236,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=notices';
         renderer.shadowMap.type = THREE.PCFSoftShadowMap;
         container.appendChild(renderer.domElement);
 
-        const { ambientLight, keyLight } = addCupidLighting(THREE, scene);
+        const { ambientLight, hemiLight, keyLight } = addCupidLighting(THREE, scene);
         keyLight.castShadow = true;
         keyLight.shadow.mapSize.width = 2048;
         keyLight.shadow.mapSize.height = 2048;
@@ -493,6 +493,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=notices';
             street.setBlackout(blackout);
             keyLight.visible = !blackout;
             ambientLight.visible = !blackout;
+            hemiLight.visible = !blackout;
         }, state => {
             notify(state);
             playPowerAudio?.(state, settings.streetSound && globalVolume ? masterGainNode : null);
@@ -2121,12 +2122,12 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=notices';
             updateTrafficReadout();
             if ((cupidEntranceSettling || cupidEntranceComplete) && idiaPlayer.visibleModel && !idiaPlayer.presenting) {
                 updateNotices(idiaPlayer.visibleModel.position);
-                updateFundPickups ??= createFundPickups(THREE, rotatingWorld, GROUND_LEVEL, sceneRoot, camera, JSON.parse(auctionPanel.dataset.pickups), lot => {
+                updateFundPickups ??= createFundPickups(THREE, rotatingWorld, GROUND_LEVEL, sceneRoot, camera, JSON.parse(auctionPanel.dataset.pickups), street.pickupPositions, lot => {
                     window.dispatchEvent(new CustomEvent('bbl-fund-pickup', { detail: {
                         id: lot.id, name: lot.name, image: /leopard/i.test(lot.name) ? '/leopard.png' : '/bronze.png',
                         amount: lot.amount,
                     } }));
-                }, offset => window.dispatchEvent(new CustomEvent('auction-batch', { detail: offset })), () => notify('nearby'));
+                }, (offset, count) => window.dispatchEvent(new CustomEvent('auction-batch', { detail: { offset, count } })), () => notify('nearby'));
                 updateFundPickups(idiaPlayer.visibleModel.position, idiaPlayer.footHeight, auctionPanel.dataset.announcing, settings.reduced);
             }
             beginCupidEntrance();
