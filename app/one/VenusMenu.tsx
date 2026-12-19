@@ -1,4 +1,3 @@
-import GameButton from '@/components/GameButton';
 import { options } from '../../public/episode-one/style-options';
 import s from './VenusMenu.module.css';
 
@@ -54,7 +53,7 @@ export default function VenusMenu() {
         <button type="button" data-frame-title="" role="tab" id="character-tab" aria-controls="venus-character" aria-selected="true">Character</button>
         <button type="button" data-frame-title="" role="tab" id="upgrades-tab" aria-controls="venus-upgrades" aria-selected="false" tabIndex={-1}>Upgrades</button>
       </div>
-      <form method="dialog"><GameButton size="icon" aria-label="Close VENUS">×</GameButton></form>
+      <form method="dialog"><button type="submit" data-frame-title="" aria-label="Close VENUS">X</button></form>
     </header>
     <section role="tabpanel" id="venus-character" aria-labelledby="character-tab" className={s.character}>
       <div className={s.pair}>
@@ -100,17 +99,10 @@ export default function VenusMenu() {
         {upgrades.map(({key, ...props}) => (
           <div key={key} className={s.upgrade}>
             <Medallion id={key} {...props} />
-            <button type="button" className={s.state} data-equip={key} disabled>
-              <svg viewBox="-15 -15 30 30" fill="none" stroke="#16B783" strokeWidth="1.7"
-                strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <g className={s.lock}>
-                  <rect x="-6" y="-1" width="12" height="10" rx="2" />
-                  <path d="M-4 -1V-5A4 4 0 0 1 4 -5V-1" />
-                </g>
-                <path className={s.check} d="M-6 0L-1 5L7 -5" />
-              </svg>
+            <button type="button" id={'venus-' + key + '-caption'} className={s.details}
+              data-frame-title="" data-equip={key} disabled>
+              {props.description}
             </button>
-            <p id={'venus-' + key + '-caption'} className={s.details} data-frame-title="">{props.description}</p>
             <span className={s.sr} id={'venus-' + key + '-status'} data-status="" />
           </div>
         ))}

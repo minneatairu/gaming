@@ -25,17 +25,17 @@
 .menu[open] { display: flex; flex-direction: column; }
 .menu::backdrop { background: transparent; -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
 .menu header form { justify-self: end; }
+.menu header form, .menu [role=tablist] { font-size: min(5cqw, 30px); }
 .menu [role=tablist] {
   grid-column: 2;
   display: flex;
   justify-content: center;
   gap: clamp(14px, 4cqw, 42px);
-  font-size: min(5cqw, 30px);
 }
 .menu button { color: inherit; cursor: pointer; background: none; }
 .menu button:disabled { cursor: default; }
 .menu :focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
-.menu form button { margin-right: 20px; width: 42px; height: 42px; font: 700 30px/1 var(--app-font); }
+.menu form button { margin-right: 20px; width: 42px; height: 42px; border: 0; padding: 0; font: inherit; }
 .menu header, .dock { --ellipse-inset: calc(var(--portrait-width) * 16 / 360); }
 .menu header {
   --portrait-width: calc((var(--grid-width) - var(--gap)) / 2);
@@ -80,17 +80,12 @@
   border-radius: 55% 12% 52% 14%;
   background: repeating-linear-gradient(115deg, #300510, #841924 12%, #300510 21%);
 }
-.menu .state {
-  display: grid;
-  place-items: center;
-  width: 40px;
-  padding: 0;
-  border: none;
-}
-.state svg { width: 24px; height: 24px; }
 .sr { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
-.medal[data-locked] + .state .check, .medal:not([data-locked]) + .state .lock { display: none; }
-.details {
+.menu .details {
+  border: 0;
+  padding: 0;
+  opacity: 1;
+  min-height: 32px;
   text-align: center;
   text-wrap: balance;
   margin: 7px 0 0;
@@ -102,7 +97,6 @@
 @media (max-width: 600px) {
   .menu:has(.upgrades:not([hidden])) { padding-inline: 10px; }
   .row { column-gap: 4px; }
-  .state svg { width: 19px; height: 19px; }
 }
 .menu [role=status] { text-align: center; }
 @media (max-width: 520px) {
@@ -114,7 +108,6 @@
 }
 
 .menu button { text-shadow: inherit; }
-.menu form button { text-shadow: none; -webkit-text-stroke: 0; }
 @container (max-width: 380px) {
   .menu [role=tablist] { flex-wrap: wrap; }
 }
@@ -129,7 +122,7 @@
 }
 .pair { row-gap: var(--link-gap); }
 .pair, .row {
-  --link-gap: clamp(28px, 5dvh, 56px);
+  --link-gap: calc(clamp(28px, 5dvh, 56px) + 12px);
   --blue: #19a0f5;
   display: grid;
   width: var(--grid-width);

@@ -1710,7 +1710,9 @@ button.episode-map-dot:focus-visible {
     background: #080707;
     font: 700 clamp(1rem, min(2vw, 3dvh), 2rem)/1.45 var(--app-font);
 }
-.episode-entry, #intro-replay { --ink: #ead2b6; }
+.episode-entry, #intro-replay { --ink: #ddd9e0; }
+.episode-entry .prologue-page { -webkit-text-stroke: 1px #000; paint-order: stroke fill; }
+.episode-entry :is(.intro-title, button) { -webkit-text-stroke: 0; }
 .episode-entry {
     z-index: 1500;
     isolation: isolate;
@@ -1752,16 +1754,11 @@ button.episode-map-dot:focus-visible {
 @keyframes prologue-fade { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: no-preference) {
     .episode-entry:not([data-reduced]) .intro-title span {
-        animation: title-enter 2s cubic-bezier(.18, .72, .22, 1) backwards;
+        animation: prologue-fade 2s ease-in-out backwards;
     }
     .episode-entry:not([data-reduced]) .intro-title span:last-child {
-        --entry-x: 100vw;
         animation-delay: .2s;
     }
-}
-@keyframes title-enter {
-    from { transform: translateX(var(--entry-x, -100vw)); }
-    to { transform: translateX(0); }
 }
 .episode-entry[data-reduced] .prologue-page { animation: none; }
 .episode-entry[data-reduced].episode-entry-exiting { animation-duration: 1ms; }
@@ -2178,7 +2175,7 @@ button.episode-map-dot:focus-visible {
             > span {
                 transform-origin: left center;
                 transform: scale(var(--letter-scale));
-                -webkit-text-stroke: calc(1px * var(--g) / var(--letter-scale)) #000;
+                -webkit-text-stroke: calc(1px / var(--letter-scale)) #000;
                 color: color-mix(in srgb, var(--ink), var(--prologue-accent) calc(100% * var(--g)));
             }
             small {
