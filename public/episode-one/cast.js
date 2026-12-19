@@ -11,7 +11,7 @@ export function chooseCupidColor(random = Math.random) {
 }
 
 export function chooseOrangeCupidCount(random = Math.random) {
-  return random() < 0.5 ? 2 : 3;
+  return 4 + Math.floor(random() * 3);
 }
 
 export function createCupidFinishes(THREE, color) {

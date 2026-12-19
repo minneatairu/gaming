@@ -6,7 +6,7 @@ test('runtime panel shows the vehicle total below population counts and refreshe
   const markup = fs.readFileSync('app/one/EpisodeExperience.tsx', 'utf8');
   const panel = markup.match(/<dl id="game-population"[^>]*>([\s\S]*?)<\/dl>/)[1];
   assert.deepEqual([...panel.matchAll(/<dt>([^<]+)<\/dt>/g)].map(match => match[1]),
-    ['Runtime', 'Players online', 'CUPIDs', 'Vehicles']);
+    ['Runtime', 'Players', 'CUPIDs', 'Vehicles']);
   const source = fs.readFileSync('public/episode-one/igun-street.js', 'utf8');
   const vehicles = [{ state: 'parked' }, { route: {} }, { state: 'cruise' }];
   const vehicleCount = new Function('traffic',

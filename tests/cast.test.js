@@ -5,11 +5,11 @@ const test = require('node:test');
 const source = fs.readFileSync('public/episode-one/cast.js', 'utf8').replaceAll('export function', 'function');
 const api = vm.runInNewContext(source + '\n({ chooseCupidColor, chooseOrangeCupidCount })');
 
-test('Cupid population is chosen as two or three for a fresh scene', () => {
-  assert.equal(api.chooseOrangeCupidCount(() => 0), 2);
-  assert.equal(api.chooseOrangeCupidCount(() => 0.49), 2);
-  assert.equal(api.chooseOrangeCupidCount(() => 0.5), 3);
-  assert.equal(api.chooseOrangeCupidCount(() => 0.999), 3);
+test('Cupid population is chosen as four, five or six for a fresh scene', () => {
+  assert.equal(api.chooseOrangeCupidCount(() => 0), 4);
+  assert.equal(api.chooseOrangeCupidCount(() => 1 / 3), 5);
+  assert.equal(api.chooseOrangeCupidCount(() => 2 / 3), 6);
+  assert.equal(api.chooseOrangeCupidCount(() => 0.999), 6);
 });
 
 test('the cast is emerald one quarter of the time and otherwise orange', () => {

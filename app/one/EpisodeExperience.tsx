@@ -35,7 +35,7 @@ export default function EpisodeExperience() {
           <dl id="game-population" className="episode-stat-rows">
             <dt>Runtime</dt>
             <dd id="episode-timecode">00:00:00</dd>
-            <dt>Players online</dt><dd data-online="">—</dd>
+            <dt>Players</dt><dd data-online="">—</dd>
             <dt>CUPIDs</dt><dd data-npcs="">—</dd>
             <dt>Vehicles</dt><dd id="traffic-count">—</dd>
           </dl>

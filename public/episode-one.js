@@ -15,7 +15,7 @@ import { moveEscort } from '/episode-one/escort.js?v=run';
 import { characterShadow } from '/episode-one/character-shadow.js';
 import { createMetalEnvironment, addCupidLighting, applySceneToneMapping, DESKTOP_GROUND_LEVEL } from '/episode-one/scene-look.js?v=nepa-fill';
 import { createIdiaShadowFollow } from '/episode-one/idia-shadow-follow.js?v=20261018';
-import { createCupidFinishes, finishCupidMesh, chooseCupidColor, chooseOrangeCupidCount } from '/episode-one/cast.js?v=player-gold';
+import { createCupidFinishes, finishCupidMesh, chooseCupidColor, chooseOrangeCupidCount } from '/episode-one/cast.js?v=cast-4-6';
 import { createStylePreview } from '/episode-one/style-preview.js?v=medals';
 import { createVenusStyle } from '/episode-one/venus-style.js?v=medals';
 import { createPlayerMenu } from '/episode-one/player-menu.js?v=upgrades4';
@@ -598,17 +598,29 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=notices';
         function playPickupChime() {
             if (audioCtx?.state !== 'running' || !masterGainNode || !globalVolume) return;
             const now = audioCtx.currentTime;
-            for (const [index, frequency] of [660, 880, 1100].entries()) {
-                const start = now + index * 0.075;
+            const notes = [
+                // A low accent, then a rising arpeggio that resolves into a chord.
+                { frequency: 130.81, delay: 0, duration: 0.35, peak: 0.15, type: 'sine' },
+                { frequency: 392, delay: 0, duration: 0.24, peak: 0.10, type: 'triangle' },
+                { frequency: 523.25, delay: 0.10, duration: 0.28, peak: 0.11, type: 'triangle' },
+                { frequency: 659.25, delay: 0.20, duration: 0.32, peak: 0.12, type: 'triangle' },
+                { frequency: 523.25, delay: 0.32, duration: 0.55, peak: 0.07, type: 'sine' },
+                { frequency: 659.25, delay: 0.32, duration: 0.55, peak: 0.07, type: 'sine' },
+                { frequency: 783.99, delay: 0.32, duration: 0.62, peak: 0.13, type: 'triangle' },
+            ];
+            for (const { frequency, delay, duration, peak, type } of notes) {
+                const start = now + delay;
+                const end = start + duration;
                 const tone = trackSceneAudioNode(audioCtx.createOscillator());
                 const envelope = audioCtx.createGain();
+                tone.type = type;
                 tone.frequency.value = frequency;
                 envelope.gain.setValueAtTime(0.001, start);
-                envelope.gain.exponentialRampToValueAtTime(0.16, start + 0.02);
-                envelope.gain.exponentialRampToValueAtTime(0.001, start + 0.2);
+                envelope.gain.exponentialRampToValueAtTime(peak, start + 0.02);
+                envelope.gain.exponentialRampToValueAtTime(0.001, end);
                 tone.connect(envelope).connect(masterGainNode);
                 tone.start(start);
-                tone.stop(start + 0.2);
+                tone.stop(end);
             }
         }
 
@@ -744,7 +756,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=notices';
             if (!success || !navMesh) throw new Error('Recast could not build the episode floor navmesh.');
             navigationQuery = new recastCore.NavMeshQuery(navMesh);
             navigationCrowd = new recastCore.Crowd(navMesh, {
-                maxAgents: CUPID_STEP_IDS.length - 1,
+                maxAgents: fullOrangeCupidCount,
                 maxAgentRadius: NAV_CROWD_MAX_RADIUS,
             });
             window.__VENUS_RECAST_NAV_READY__ = true;
@@ -841,7 +853,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=notices';
 
         fundDialog.addEventListener('fund-visibility', syncScenePause);
 
-        const ROMAN_NUMERALS = ['I', 'II', 'III', 'IV'];
+        const ROMAN_NUMERALS = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII'];
 
         let lastViewerInputAt = 0;
         for (const event of ['pointerdown', 'pointermove', 'wheel', 'keydown']) {
@@ -1557,22 +1569,18 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=notices';
                 return;
             }
             if (!idiaPlayer.active || !idiaEscortCupid?.model.visible || idiaPlayer.presenting ||
-                delta <= 0 || performanceRetiredCount >= 2 || sceneTime < nextPerformanceCheckAt) {
+                delta <= 0 || guards.length <= 4 || performanceRetiredCount >= 2 || sceneTime < nextPerformanceCheckAt) {
                 hqFrameTime = hqFrameCount = slowHQSamples = 0;
                 return;
             }
 
-            const fourCupidsAtHQ = guards.length === 4 && guards.every(guard =>
-                guard.model?.visible && guard.hasLanded && !guard.handoffMotion);
-            if (!fourCupidsAtHQ) {
-                // Below four CUPIDs, require sustained slowdown before reducing the cast again.
-                hqFrameTime += Math.min(delta, 0.1);
-                hqFrameCount += 1;
-                if (hqFrameTime < 2) return;
-                slowHQSamples = hqFrameTime / hqFrameCount > 1 / 30 ? slowHQSamples + 1 : 0;
-                hqFrameTime = hqFrameCount = 0;
-                if (slowHQSamples < 3) return;
-            }
+            // Require sustained slowdown before reducing the cast.
+            hqFrameTime += Math.min(delta, 0.1);
+            hqFrameCount += 1;
+            if (hqFrameTime < 2) return;
+            slowHQSamples = hqFrameTime / hqFrameCount > 1 / 30 ? slowHQSamples + 1 : 0;
+            hqFrameTime = hqFrameCount = 0;
+            if (slowHQSamples < 3) return;
 
             const candidates = guards.filter(guard =>
                 guard !== idiaEscortCupid && guard.model?.visible && guard.hasLanded && !guard.handoffMotion);

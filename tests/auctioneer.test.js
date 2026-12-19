@@ -68,7 +68,7 @@ test('migration is stable, derives only from source fields and preserves archive
   assert.throws(() => normalize({ ...items[0], currency: 'XYZ' }), /Unknown currency/);
 });
 
-test('the HUD and catalogue render the same prices as the auctioneer and pickup payload', () => {
+test('the HUD caption omits the price while the HUD panel, catalogue and pickup payload retain it', () => {
   const React = require('react');
   const { renderToStaticMarkup } = require('react-dom/server');
   const css = { default: { subtitle: 'subtitle' } };
@@ -93,7 +93,7 @@ test('the HUD and catalogue render the same prices as the auctioneer and pickup 
     active = item.price_id;
     const html = renderToStaticMarkup(React.createElement(hud.AuctionContext.Provider,
       { value: [item] }, React.createElement(hud.default)));
-    assert.ok(html.includes('aria-live="polite">' + prices.auctionLine(item) + '</p>'));
+    assert.ok(html.includes('aria-live="polite">' + item.object_name + '.</p>'));
     assert.ok(html.includes('<span>' + prices.auctionPrice(item) + '</span>'));
     const payload = html.match(/data-pickups="([^"]+)"/)[1].replaceAll('&quot;', '"').replaceAll('&amp;', '&').replaceAll('&#x27;', "'");
     assert.deepEqual(JSON.parse(payload), [item, ...items.filter(row => row !== item && prices.hasPrice(row))].map(prices.pickup));

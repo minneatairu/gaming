@@ -6,7 +6,7 @@ import { useAuctioneer } from '../auctioneer/useAuctioneer';
 import s from '../auctioneer/catalogue.module.css';
 import catalogue from '../auctioneer/items.json';
 
-import { auctionLine, auctionPrice, hasPrice, pickup } from '../auctioneer/proceeds';
+import { auctionPrice, hasPrice, pickup } from '../auctioneer/proceeds';
 
 export const AuctionContext = createContext<typeof catalogue>([]);
 
@@ -54,7 +54,7 @@ export default function AuctionItem() {
       <audio ref={player} onPlaying={() => setPlaying(true)}
         onWaiting={() => setPlaying(false)} onPause={() => setPlaying(false)} />
       {captions && playing && active === item.price_id && (
-        <p data-auction-caption="" className={s.subtitle} aria-live="polite">{auctionLine(item)}</p>
+        <p data-auction-caption="" className={s.subtitle} aria-live="polite">{item.object_name}.</p>
       )}
       <aside className="auction-item"
         data-announcing={playing ? active : ''}

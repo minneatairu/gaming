@@ -1,6 +1,6 @@
 import GameButton from '@/components/GameButton';
 
-const tabs = ['Audio', 'Controls', 'Graphics', 'Accessibility'];
+const tabs = ['Audio', 'Graphics', 'Accessibility'];
 
 function slider(name: string, label: string, min = 0, max = 100) {
   return <label className="setting-row" key={name}>
@@ -28,7 +28,7 @@ export default function GameSettings() {
       <div role="tablist" aria-label="Settings">
         {tabs.map((tab, i) => <GameButton size="small" key={tab} type="button" role="tab" id={'tab-' + tab}
           aria-selected={i === 0} tabIndex={i ? -1 : 0} aria-controls={'panel-' + tab}>
-          {tab === 'Accessibility' ? 'Camera' : tab}
+          {tab}
         </GameButton>)}
       </div>
       <section role="tabpanel" id="panel-Audio" aria-labelledby="tab-Audio">
@@ -41,22 +41,6 @@ export default function GameSettings() {
         {slider('horns', 'Vehicle horns')}
         {toggle('streetActivity', 'Window lights and workshop sounds')}
       </section>
-      <section role="tabpanel" id="panel-Controls" aria-labelledby="tab-Controls" hidden>
-        <div className="street-controls">
-          <p>In third person, move relative to the camera. Over the shoulder, steer with A/D and walk forward or back with W/S.</p>
-          <div>
-            <GameButton type="button" data-player-action="view" aria-pressed="false">Over the shoulder</GameButton>
-            <GameButton type="button" data-player-action="center">Recenter</GameButton>
-          </div>
-          <p>Jump toward an empty bus roof to ride it. Walk off or jump away to dismount.</p>
-          <p>Move your character when you resume</p>
-          <div>
-            <GameButton type="button" data-player-action="entrance" aria-pressed="false">Outside arch</GameButton>
-            <GameButton type="button" data-player-action="stall" aria-pressed="false">Beside stall</GameButton>
-          </div>
-        </div>
-        {slider('sensitivity', 'Camera sensitivity', 10, 200)}
-      </section>
       <section role="tabpanel" id="panel-Graphics" aria-labelledby="tab-Graphics" hidden>
         <label className="setting-row">Graphics quality
           <select name="quality">{['Low','Medium','High'].map(q => <option key={q}>{q}</option>)}</select>
@@ -67,6 +51,7 @@ export default function GameSettings() {
         <p role="status" />
       </section>
       <section role="tabpanel" id="panel-Accessibility" aria-labelledby="tab-Accessibility" hidden>
+        {slider('sensitivity', 'Camera sensitivity', 10, 200)}
         {toggle('captions', 'Auctioneer captions')}
         {toggle('hints', 'Contextual hints')}
         {toggle('reduced', 'Reduced motion')}

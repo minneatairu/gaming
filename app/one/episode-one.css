@@ -1473,6 +1473,12 @@ button.episode-map-dot:focus-visible {
     accent-color: #10b981;
 }
 #scene-settings::backdrop { background: #10081230; }
+#scene-settings:has(#settings-options:not([hidden])) {
+    background: transparent;
+    -webkit-backdrop-filter: blur(24px) brightness(.55);
+    backdrop-filter: blur(24px) brightness(.55);
+}
+#scene-settings:has(#settings-options:not([hidden]))::backdrop { background: transparent; }
 #scene-settings:has(#settings-options[hidden]) { width: min(300px, 95vw); }
 #scene-settings:has(#pause-actions:not([hidden])) #settings-title { text-align: center; }
 #scene-settings h2 {
@@ -1547,32 +1553,23 @@ button.episode-map-dot:focus-visible {
     white-space: nowrap;
     font: inherit;
 }
-#panel-Controls .street-controls {
-    display: grid;
-    gap: .75rem;
-    padding-top: 1rem;
-    font-size: .875rem;
-    line-height: 1.4;
-}
-.street-controls > div { display: flex; gap: .5rem; flex-wrap: wrap; }
-#scene-settings .street-controls [aria-pressed=true],
 #idia-directions button:is(:active, [aria-pressed=true]) {
     background: #08694c;
     border-color: #10b981;
 }
-#panel-Controls .setting-row {
+#panel-Accessibility .setting-row {
     padding: clamp(8px, 1.5dvh, 18px) 0;
     min-height: 34px;
     font-size: clamp(13px, 3.6vw, 16px);
 }
-:is(#panel-Controls, #panel-Audio) label.setting-row {
+:is(#panel-Accessibility, #panel-Audio) label.setting-row {
     display: grid;
     grid-template-columns: 1fr auto;
     gap: 14px;
     padding: 20px 0;
 }
-:is(#panel-Controls, #panel-Audio) output { grid-area: 1 / 2; }
-#scene-settings :is(#panel-Controls, #panel-Audio) input[type=range] {
+:is(#panel-Accessibility, #panel-Audio) output { grid-area: 1 / 2; }
+#scene-settings :is(#panel-Accessibility, #panel-Audio) input[type=range] {
     appearance: none;
     grid-column: 1 / -1;
     width: 100%;
@@ -1580,14 +1577,14 @@ button.episode-map-dot:focus-visible {
     background: #222;
     border-radius: 999px;
 }
-:is(#panel-Controls, #panel-Audio) input::-webkit-slider-thumb {
+:is(#panel-Accessibility, #panel-Audio) input::-webkit-slider-thumb {
     appearance: none;
     width: 20px;
     height: 20px;
     background: white;
     border-radius: 50%;
 }
-:is(#panel-Controls, #panel-Audio) input::-moz-range-thumb {
+:is(#panel-Accessibility, #panel-Audio) input::-moz-range-thumb {
     width: 20px;
     height: 20px;
     background: white;
@@ -1644,30 +1641,14 @@ button.episode-map-dot:focus-visible {
     border-bottom: none;
     font-size: clamp(14px, 3.6vw, 16px);
 }
-#panel-Audio {
-    padding-bottom: 24px;
-    border-bottom: 1px solid var(--line);
-}
+#panel-Audio { padding-bottom: 24px; }
+#scene-settings [role=tabpanel] > label.setting-row:last-of-type { border-bottom: none; }
 #panel-Audio output {
     color: #b7ac98;
     font-variant-numeric: tabular-nums;
 }
 
-#game-population [data-online]::before {
-    content: '';
-    display: inline-block;
-    width: 6px;
-    height: 6px;
-    margin-inline-end: .35em;
-    border-radius: 50%;
-    background: #f4e6d066;
-}
-#game-population[data-connected="true"] [data-online]::before {
-    background: #10b981;
-    box-shadow: 0 0 6px #10b98199;
-}
-
-#traffic-count { color: #ffda58; }
+#traffic-count { color: #fff; }
 
 /* Prologue and the pause menu's fullscreen mission replay */
 .episode-entry, #fund-decision {
