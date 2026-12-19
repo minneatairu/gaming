@@ -1769,7 +1769,6 @@ button.episode-map-dot:focus-visible {
     font-size: var(--intro-copy-size);
     line-height: 1.14;
 }
-.prologue-copy p + p { margin-top: .35em; }
 .prologue-page:is([data-screen=history], [data-screen=future]) {
     gap: 2dvh;
     justify-content: flex-start;
