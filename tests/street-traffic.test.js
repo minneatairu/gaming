@@ -60,11 +60,16 @@ test('street startup chooses separate ball and franc carriers with the correspon
     const scale = 1, groundLevel = 0, entranceZ = 0;
     const local = (point, vehicle) => [vehicle.x, point[1], vehicle.z];
     ${source.slice(source.indexOf('function makeV('), source.indexOf('const bays = ['))}
+    ${source.match(/const BUS_ROOF_HEIGHT = [\d.]+;/)[0]}
     ${source.slice(source.indexOf('function collectionVehicleRoof'), source.indexOf('function advanceTraffic'))}
-    return { vehicles: [...fleet, ...extras], collectors: fleet.filter(vehicle => vehicle.collector), roof: collectionVehicleRoof(), cashRoof: collectionVehicleRoof(cashVehicle) };
+    return { vehicles: [...fleet, ...extras], poweredFleet, outageFleet, collectors: fleet.filter(vehicle => vehicle.collector), roof: collectionVehicleRoof(), cashRoof: collectionVehicleRoof(cashVehicle) };
   `);
-  for (const [roll, type, length, height] of [[0.49, 'bus', 4.15, 2.03], [0.5, 'keke', 2.45, 1.98]]) {
-    const { vehicles, collectors, roof, cashRoof } = start(roll);
+  for (const [roll, type, length, height] of [[0.49, 'bus', 4.15, 2.2], [0.5, 'keke', 2.45, 1.98]]) {
+    const { vehicles, poweredFleet, outageFleet, collectors, roof, cashRoof } = start(roll);
+    assert.equal(poweredFleet.length, 12);
+    assert.equal(outageFleet.length, 9);
+    assert.ok(collectors.every(vehicle => poweredFleet.includes(vehicle)));
+    assert.ok(outageFleet.every(vehicle => vehicle.extra && !poweredFleet.includes(vehicle)));
     assert.deepEqual(vehicles.map(vehicle => vehicle.plateNumber),
       Array.from({ length: 21 }, (_, index) => 'U-' + String(index + 1).padStart(5, '0')));
     assert.equal(Object.getOwnPropertyDescriptor(vehicles.at(-1), 'plateNumber').writable, false);
@@ -73,7 +78,7 @@ test('street startup chooses separate ball and franc carriers with the correspon
     assert.equal(collectors[0].length, length);
     assert.equal(roof.y, height);
     assert.equal(collectors[1].type, type === "bus" ? "keke" : "bus");
-    assert.equal(cashRoof.y, type === "bus" ? 1.98 : 2.03);
+    assert.equal(cashRoof.y, type === "bus" ? 1.98 : 2.2);
   }
 });
 
