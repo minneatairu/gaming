@@ -114,11 +114,13 @@ test('scene shows auction goals without walking prompts or overhead CUPID names'
 test('briefing skips the default camera until the entrance camera is positioned', () => {
   const loopStart = runtime.indexOf('function animate() {');
   const loop = runtime.slice(loopStart, runtime.indexOf('\n        }', loopStart) + 10);
-  let frames = 0;
+  let frames = 0, audioFrames = 0, briefing = false;
   const ctx = {
     requestAnimationFrame() {},
     introReplay: { open: false },
     streetAudio: {},
+    briefingAudio: () => briefing,
+    syncStreetAudio() { audioFrames++; },
     stopStreetAudio() { ctx.streetAudio = null; },
     sceneEntry: { isConnected: true, getAttribute: () => 'true' },
     document: { hidden: false },
@@ -129,6 +131,11 @@ test('briefing skips the default camera until the entrance camera is positioned'
   vm.runInNewContext(loop, ctx);
   ctx.animate();
   assert.equal(ctx.streetAudio, null);
+  assert.equal(frames, 0);
+  assert.equal(audioFrames, 0);
+  briefing = true;
+  ctx.animate();
+  assert.equal(audioFrames, 1);
   assert.equal(frames, 0);
   ctx.entranceState = 'waiting-for-idia';
   ctx.animate();

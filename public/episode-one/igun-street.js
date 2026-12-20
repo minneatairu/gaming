@@ -1690,7 +1690,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       const z = (left + right) / 2;
       const front = side * 6.205, depth = 0.082, h = spec.h;
       const top = Math.max(leftEdge[1], rightEdge[1]) + 0.065, bottom = top - h;
-      const vertices = [], collisionBoxes = [];
+      const vertices = [], collisionBoxes = [], faces = [];
       // Continuous shallow LED housing, flush against the front hem and sloped roof sides.
       let points = [[front, left], [front, right]], pointTops = [top, top];
       if (spec.wrap) {
@@ -1720,6 +1720,10 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
           face([f0, f3, b3, b0], '#363D36', 13);
         if (i === lengths.length - 1)
           face([f1, b1, b2, f2], '#363D36', 13);
+        faces.push({
+          point: [(X + XX) / 2, (Y + YY - h) / 2, (Z + ZZ) / 2],
+          normal: normals[i], width: lengths[i], height: h, slope: (Y - YY) / lengths[i],
+        });
         const u0 = cellOffset / cols, u1 = (cellOffset + segmentCols[i]) / cols;
         cellOffset += segmentCols[i];
         face([f0, f1, f2, f3], [1, 1, 1], 0, [[u0, 0], [u1, 0], [u1, 1], [u0, 1]], vertices);
@@ -1737,14 +1741,14 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
             rod(p, [p[0], p[1] - .09, edge - outer * (depth + .02)], .024, '#4A5249', data, 8);
         }
       const image = makeNeonFace(spec);
-      return { spec, stall: s, front, z, bottom, top, mesh: mesh(vertices), texture: image.tex, cols, period: image.period, atlasWidth: image.atlasWidth, collisionBoxes, points };
+      return { spec, stall: s, front, z, bottom, top, mesh: mesh(vertices), texture: image.tex, cols, period: image.period, atlasWidth: image.atlasWidth, collisionBoxes, faces, points };
     }).filter(Boolean);
   })();
   // Entrance activity: small roadside parasols outside the arch, separate from stalls.
   const entranceUmbrellaSpecs = [
-    { x: -9.98, z: -1.50, r: 1.69, h: 2.77, angle: .17, tilt: [-.16, .12],
+    { x: -10.87, z: -1.55, r: 1.69, h: 2.47, angle: .17, tilt: [-.22, .12],
       palette: ['#00805B', '#DECCA2'], damaged: true },
-    { x: -13.65, z: -.59, r: 1.58, h: 2.72, angle: .53, tilt: [.10, -.15],
+    { x: -13.27, z: -.59, r: 1.58, h: 2.72, angle: .53, tilt: [.10, -.15],
       palette: ['#009CA9', '#EEECE2'] },
     { x: 10.02, z: -1.13, r: 1.80, h: 2.82, angle: .29, tilt: [.16, .09],
       palette: ['#B62E29', '#E1812F'] },
@@ -5563,6 +5567,47 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       !traffic.some(v => !v.remove && motion.vehicleCameraCast(start, end, v, 0) < 1);
   }
 
+  const inspectionFaces = [
+    ...[salonSign, salonWideSign].map(sign => ({
+      point: [sign.front, (sign.top + sign.bottom) / 2, sign.z],
+      normal: [-sign.stall.side, 0], width: sign.w, height: sign.h, slope: 0,
+    })),
+    ...neonSigns.flatMap(sign => sign.faces),
+  ];
+  function inspectableSignAtRay(position, ray, windowOnly = false) {
+    if (!motion) return null;
+    const origin = navigation.local(ray.origin);
+    const from = [origin.x, (ray.origin.y - groundLevel) / scale, origin.z];
+    const [dx, dy, dz] = [ray.direction.x, ray.direction.y, -ray.direction.z];
+    const vehicleSign = vehicleSignAtRay(position, ray, true, windowOnly);
+    let result = vehicleSign && {
+      id: vehicleSign.vehicle, point: vehicleSign.point, hit: vehicleSign.hit,
+      normal: [Math.sin(vehicleSign.vehicle.a), Math.cos(vehicleSign.vehicle.a)],
+      width: vehicleSign.width, height: vehicleSign.height,
+    };
+    for (const face of inspectionFaces) {
+      const [x, y, z] = face.point;
+      const [nx, nz] = face.normal;
+      const approach = dx * nx + dz * nz;
+      if (approach >= -1e-6) continue;
+      const hit = ((x - from[0]) * nx + (z - from[2]) * nz) / approach;
+      if (hit <= 0 || (result && hit >= result.hit)) continue;
+      const across = (from[0] + dx * hit - x) * nz - (from[2] + dz * hit - z) * nx;
+      if (Math.abs(across) > face.width / 2 ||
+          Math.abs(from[1] + dy * hit - y - across * face.slope) > face.height / 2) continue;
+      // End slightly in front of the surface so its own housing cannot occlude it.
+      const end = [from[0] + dx * hit + .04 * nx, from[1] + dy * hit, from[2] + dz * hit + .04 * nz];
+      if (motion.cameraCast(from, end, cameraObstacles, 0) < 1 ||
+          traffic.some(v => !v.remove && motion.vehicleCameraCast(from, end, v, 0) < 1)) continue;
+      result = { ...face, id: face, hit };
+    }
+    if (!result) return null;
+    const [x, y, z] = result.point;
+    const [nx, nz] = result.normal;
+    return { ...result, point: [x * scale, groundLevel + y * scale, (entranceZ - z) * scale],
+      normal: [nx, 0, -nz], width: result.width * scale, height: result.height * scale, hit: result.hit * scale };
+  }
+
   function signViewClear(from, sign) {
     const { point, axis, side, vehicle } = sign;
     if (vehicle) {
@@ -5586,6 +5631,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       point: local(bus ? vehicleWarp(point, 'bus') : point, vehicle),
       vehicle,
       range: 10,
+      width, height,
       aspectRatio: width / height,
       artworkURL() {
         const artwork = (bus ? decals : kdecals)[index]?.artwork;
@@ -5596,7 +5642,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     };
   }
 
-  function vehicleSignAtRay(position, ray) {
+  function vehicleSignAtRay(position, ray, inspect = false, windowOnly = false) {
     if (!motion) return null;
     const player = navigation.local(position);
     const origin = navigation.local(ray.origin);
@@ -5605,10 +5651,10 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     let nearest = null, nearestHit = Infinity;
     for (const vehicle of traffic) {
       if (vehicle.remove ||
-          Math.hypot(vehicle.x - player.x, vehicle.z - player.z) > 12) continue;
+          (!inspect && Math.hypot(vehicle.x - player.x, vehicle.z - player.z) > 12)) continue;
       const sign = vehicleSign(vehicle);
       const [x, , z] = sign.point;
-      if (Math.hypot(x - player.x, z - player.z) > sign.range) continue;
+      if (!inspect && Math.hypot(x - player.x, z - player.z) > sign.range) continue;
       const s = Math.sin(vehicle.a), c = Math.cos(vehicle.a);
       const approach = direction[0] * s + direction[2] * c;
       if (approach >= -1e-6) continue;
@@ -5618,9 +5664,10 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       const across = (point[0] - x) * c - (point[2] - z) * s;
       const height = point[1] - humpVehicleHeight(vehicle);
       const { lower, upper } = rearLettering[vehicle.type];
+      if (windowOnly && (Math.abs(across) > sign.width / 2 || Math.abs(point[1] - sign.point[1]) > sign.height / 2)) continue;
       if (Math.abs(across) > vehicle.width / 2 || height < lower || height > upper ||
           !signViewClear(from, { ...sign, point })) continue;
-      nearest = sign;
+      nearest = inspect ? { ...sign, hit } : sign;
       nearestHit = hit;
     }
     return nearest;
@@ -5817,7 +5864,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     }
     if (guards.length) cupidTraffic.predict(traffic);
   }
-  function frame(scene, camera, actor, reduced = false, guards = []) {
+  function frame(scene, camera, actor, reduced = false, guards = [], animateTicker = false) {
     const now = performance.now();
     const dt = Math.min(0.1, (now - (lastTime ?? now)) / 1000);
     lastTime = now;
@@ -5836,9 +5883,9 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       gl.enable(gl.DEPTH_TEST);
       gl.depthFunc(gl.LEQUAL);
       gl.clearColor(0, 0, 0, transparentSky ? 0 : 1);
+      if (!reduced || animateTicker) habitationTime += dt;
       if (!reduced) {
         windTime += dt;
-        habitationTime += dt;
         if (!motion) advanceTraffic(dt, actor, guards);
         updateCargoCloth(dt);
       }
@@ -5868,7 +5915,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     elevation,
     nearSalonPoster,
     readableSign,
-    vehicleSignAtRay,
+    inspectableSignAtRay,
     cashViewClear,
     ...navigation,
     createPlayer,
@@ -5877,6 +5924,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     cashVehicleRoof: () => collectionVehicleRoof(cashVehicle),
     toggleCashVehicleStop,
     collectionVehicleType,
+    cashVehicleType: cashVehicle.type,
     steerCupid: cupidTraffic.steer,
     vehicleCount,
     pickupPositions,

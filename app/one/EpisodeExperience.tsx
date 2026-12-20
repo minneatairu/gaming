@@ -30,11 +30,7 @@ export default function EpisodeExperience() {
         <img alt="" hidden />
         <p id="street-reading-transcript" />
       </dialog>
-      <dialog id="cash-inspection" aria-label="Money stack close-up" aria-keyshortcuts="Escape">
-        <form method="dialog">
-          <GameButton type="submit" size="small">Back</GameButton>
-        </form>
-      </dialog>
+      <dialog id="scene-inspection" aria-label="Scene close-up" aria-keyshortcuts="Escape" />
       <div id="venus-goals" hidden aria-live="polite">
         <p data-listen={hints.listen} data-identify={hints.identify} />
       </div>
