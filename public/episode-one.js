@@ -2,7 +2,7 @@ import { createNotifications } from '/episode-one/notifications.js?v=funding-pro
 import { createCharacterContacts } from '/episode-one/character-contacts.js?v=dynamic-camera';
 import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js?v=45-105';
 import { createStreetAudio } from '/episode-one/street-audio.js';
-import { createIgunStreet } from '/episode-one/igun-street.js?v=igun-rear-plates';
+import { createIgunStreet } from '/episode-one/igun-street.js?v=arch-strand-and-cash-stop';
 import { createHeelClick } from '/episode-one/heel-click.js';
 import { createCastLighting } from '/episode-one/cast-lighting.js';
 import { createPopulation } from '/episode-one/population.js';
@@ -17,7 +17,7 @@ import { createCupidFinishes, finishCupidMesh, chooseCupidColor, chooseOrangeCup
 import { createStylePreview } from '/episode-one/style-preview.js?v=medals';
 import { createVenusStyle } from '/episode-one/venus-style.js?v=medals';
 import { createPlayerMenu } from '/episode-one/player-menu.js?v=upgrades4';
-import { createIdiaPlayer } from '/episode-one/idia-player.js?v=dynamic-camera';
+import { createIdiaPlayer } from '/episode-one/idia-player.js?v=cash-stop';
 
         import * as THREE from 'https://unpkg.com/three@0.158.0/build/three.module.js';
         import { GLTFLoader } from 'https://unpkg.com/three@0.158.0/examples/jsm/loaders/GLTFLoader.js';
@@ -260,7 +260,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=dynamic-camera';
         const { notify } = notices;
         fundDialog.addEventListener('bronze-sold', ({ detail }) => {
             addBallToCollectionVehicle();
-            addFrancBundle();
+            addFrancBundles(detail.amountUSD);
             pickupAmount.textContent = detail.amount;
             pickupAmount.toggleAttribute('data-funding-outcome', Boolean(detail.outcome) && !settings.reduced);
             clearTimeout(pickupAmountTimer);
@@ -292,16 +292,16 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=dynamic-camera';
 
         const noteHost = 'https://pub-6ac46bb2758e4dd9acb46b3adf799d66.r2.dev';
         const noteLoader = new THREE.TextureLoader();
-        const paperEdge = new THREE.MeshStandardMaterial({ color: 0xc98e82, roughness: 0.9 });
-        const noteTint = 0xffaaa4;
+        const paperEdge = new THREE.MeshStandardMaterial({ color: 0xc9b68b, roughness: 0.9 });
         const noteFaces = ['front', 'back'].map(side => {
             const face = new THREE.MeshStandardMaterial({
-                color: noteTint, roughness: 0.85,
+                color: 0xd8c9a2, roughness: 0.85,
             });
             noteLoader.load(noteHost + '/francs-' + side + '.png', texture => {
                 texture.colorSpace = THREE.SRGBColorSpace;
+                face.color.set(0xffffff);
                 face.map = texture;
-                face.emissive.set(noteTint);
+                face.emissive.set(0xffffff);
                 face.emissiveMap = texture;
                 face.emissiveIntensity = 0.24;
                 face.needsUpdate = true;
@@ -318,6 +318,21 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=dynamic-camera';
         });
         // The negative Z face points toward the rear of the vehicle.
         const bundleMaterials = [paperEdge, paperEdge, paperEdge, paperEdge, noteFaces[1], noteFaces[0]];
+
+        function francBundleCount(amountUSD) {
+            if (!Number.isFinite(amountUSD) || amountUSD <= 0) return 0;
+            const dollarsPerBundle = amountUSD <= 100 ? 10
+                : amountUSD <= 1_000 ? 100
+                : amountUSD <= 10_000 ? 1_000
+                : amountUSD <= 100_000 ? 10_000
+                : 100_000;
+            return Math.max(1, Math.floor(amountUSD / dollarsPerBundle));
+        }
+
+        function addFrancBundles(amountUSD) {
+            const count = francBundleCount(amountUSD);
+            for (let i = 0; i < count; i++) addFrancBundle();
+        }
 
         function addFrancBundle() {
             const index = francCargo.children.length;
@@ -1521,6 +1536,15 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=dynamic-camera';
                 readingDialog.close();
             } else if (openReadableSign()) event.preventDefault();
         }, { capture: true });
+        window.addEventListener('keydown', event => {
+            if (event.code !== 'KeyM' || event.repeat || event.defaultPrevented ||
+                event.altKey || event.ctrlKey || event.metaKey ||
+                event.target?.closest?.('input, textarea, select, [contenteditable]') ||
+                document.querySelector('dialog[open]') || !readingActor()) return;
+            event.preventDefault();
+            const destination = street.toggleCashVehicleStop();
+            if (destination) idiaPlayer.relocate(destination);
+        });
         readingDialog.addEventListener('click', event => {
             if (event.pointerType === 'touch') readingDialog.close();
         });

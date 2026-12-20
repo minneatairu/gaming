@@ -56,7 +56,7 @@ export default function VenusFund() {
     for (const sale of fund.sales.slice(previous.lots)) {
       const finalSale = sale === fund.sales[lots - 1];
       modal.dispatchEvent(new CustomEvent("bronze-sold", {
-        detail: { amount: usd(sale.amount), outcome: showOutcome && finalSale,
+        detail: { amount: usd(sale.amount), amountUSD: sale.amount, outcome: showOutcome && finalSale,
           progressMessage: fund.decision === "INVEST"
             ? `You've reached ${percent}% of your goal.`
             : `You've funded ${percent}% of the BBL!`,

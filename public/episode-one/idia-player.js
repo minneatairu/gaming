@@ -421,8 +421,17 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
     camera.updateMatrixWorld();
   }
 
+  function relocate({ x, z, heading }) {
+    clearInput();
+    motion.reset(x, z, heading);
+    root.position.set(x * street.scale, groundLevel, (street.entranceZ - z) * street.scale);
+    root.position.y += street.elevation(root.position);
+    root.rotation.y = Math.PI - heading;
+    status.textContent = '';
+  }
+
   return {
-    start, stop, update, switchPlayer,
+    start, stop, update, switchPlayer, relocate,
     get footprint() { return character?.footprint; },
     get variant() { return character?.variant; },
     get height() { return character?.height ?? PLAYER_HEIGHT; },
