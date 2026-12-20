@@ -51,7 +51,7 @@ test('scripted jams wait for play and use a 15% chance per check', () => {
   assert.deepEqual(simulate(.15), [0, 0]);
 });
 
-test('street startup chooses one collector with the corresponding roof height', () => {
+test('street startup chooses separate ball and franc carriers with the corresponding roof heights', () => {
   const source = fs.readFileSync('public/episode-one/igun-street.js', 'utf8');
   const start = new Function('roll', `
     const Math = Object.create(globalThis.Math);
@@ -61,14 +61,16 @@ test('street startup chooses one collector with the corresponding roof height', 
     const local = (point, vehicle) => [vehicle.x, point[1], vehicle.z];
     ${source.slice(source.indexOf('function makeV('), source.indexOf('const bays = ['))}
     ${source.slice(source.indexOf('function collectionVehicleRoof'), source.indexOf('function advanceTraffic'))}
-    return { collectors: fleet.filter(vehicle => vehicle.collector), roof: collectionVehicleRoof() };
+    return { collectors: fleet.filter(vehicle => vehicle.collector), roof: collectionVehicleRoof(), cashRoof: collectionVehicleRoof(cashVehicle) };
   `);
   for (const [roll, type, length, height] of [[0.49, 'bus', 4.15, 2.03], [0.5, 'keke', 2.45, 1.98]]) {
-    const { collectors, roof } = start(roll);
-    assert.equal(collectors.length, 1);
+    const { collectors, roof, cashRoof } = start(roll);
+    assert.equal(collectors.length, 2);
     assert.equal(collectors[0].type, type);
     assert.equal(collectors[0].length, length);
     assert.equal(roof.y, height);
+    assert.equal(collectors[1].type, type === "bus" ? "keke" : "bus");
+    assert.equal(cashRoof.y, type === "bus" ? 1.98 : 2.03);
   }
 });
 
