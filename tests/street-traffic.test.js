@@ -66,7 +66,7 @@ test('street startup chooses separate ball and franc carriers with the correspon
   for (const [roll, type, length, height] of [[0.49, 'bus', 4.15, 2.03], [0.5, 'keke', 2.45, 1.98]]) {
     const { vehicles, collectors, roof, cashRoof } = start(roll);
     assert.deepEqual(vehicles.map(vehicle => vehicle.plateNumber),
-      Array.from({ length: 21 }, (_, index) => 'U-' + String(index + 1).padStart(3, '0')));
+      Array.from({ length: 21 }, (_, index) => 'U-' + String(index + 1).padStart(5, '0')));
     assert.equal(Object.getOwnPropertyDescriptor(vehicles.at(-1), 'plateNumber').writable, false);
     assert.equal(collectors.length, 2);
     assert.equal(collectors[0].type, type);
