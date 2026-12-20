@@ -2,7 +2,7 @@ import { createNotifications } from '/episode-one/notifications.js?v=funding-pro
 import { createCharacterContacts } from '/episode-one/character-contacts.js?v=dynamic-camera';
 import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js?v=45-105';
 import { createStreetAudio } from '/episode-one/street-audio.js';
-import { createIgunStreet } from '/episode-one/igun-street.js?v=resting-collection-passenger';
+import { createIgunStreet } from '/episode-one/igun-street.js?v=shorter-rear-plates';
 import { createHeelClick } from '/episode-one/heel-click.js';
 import { createCastLighting } from '/episode-one/cast-lighting.js';
 import { createPopulation } from '/episode-one/population.js';
@@ -294,7 +294,23 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=cash-stop';
 
         const noteHost = 'https://pub-6ac46bb2758e4dd9acb46b3adf799d66.r2.dev';
         const noteLoader = new THREE.TextureLoader();
-        const paperEdge = new THREE.MeshStandardMaterial({ color: 0x147343, roughness: 0.9 });
+        // Stripes follow the thickness of the stack, across the edge of each note.
+        const paperTextureCanvas = document.createElement('canvas');
+        paperTextureCanvas.width = paperTextureCanvas.height = 128;
+        const paperTextureContext = paperTextureCanvas.getContext('2d');
+        paperTextureContext.fillStyle = '#18784b';
+        paperTextureContext.fillRect(0, 0, 128, 128);
+        for (let x = 1; x < 128; x += 4) {
+            paperTextureContext.fillStyle = x % 3 === 0 ? '#328762' : '#105c3a';
+            paperTextureContext.fillRect(x + Math.round(Math.sin(x * 1.7)), 0, x % 3 === 0 ? 2 : 1, 128);
+        }
+        const paperTexture = new THREE.CanvasTexture(paperTextureCanvas);
+        paperTexture.colorSpace = THREE.SRGBColorSpace;
+        const topPaperTexture = paperTexture.clone();
+        topPaperTexture.center.set(0.5, 0.5);
+        topPaperTexture.rotation = Math.PI / 2;
+        const paperEdge = new THREE.MeshStandardMaterial({ map: paperTexture, roughness: 0.9 });
+        const paperTop = new THREE.MeshStandardMaterial({ map: topPaperTexture, roughness: 0.9 });
         const noteTint = 0xdeffe2;
         const noteFace = new THREE.MeshStandardMaterial({ color: 0xd8c9a2, roughness: 0.85 });
         noteLoader.load(noteHost + '/francs-front.png', texture => {
@@ -309,12 +325,55 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=cash-stop';
         const bundleWidth = street.scale * 0.645;
         const bundleDepth = street.scale * 0.19;
         const bundleHeight = street.scale * 0.43;
-        const bundleGeometry = new THREE.BoxGeometry(bundleWidth, bundleHeight, bundleDepth);
-        const bandGeometry = new THREE.BoxGeometry(bundleWidth * 0.12, bundleHeight * 1.015, bundleDepth * 1.015);
+        function paperBundleGeometry(width, height, depth) {
+            const geometry = new THREE.BoxGeometry(width, height, depth, 8, 6, 6);
+            const vertices = geometry.attributes.position;
+            for (let i = 0; i < vertices.count; i++) {
+                const x = vertices.getX(i), y = vertices.getY(i), z = vertices.getZ(i);
+                const vertical = Math.min(1, Math.abs(y) * 2 / bundleHeight);
+                const throughNotes = Math.min(1, Math.abs(z) * 2 / bundleDepth);
+                // Slightly rounded shoulders and uneven paper edges, with flat support faces.
+                const taper = 1 - 0.025 * vertical ** 3 - 0.014 * throughNotes ** 3;
+                const uneven = 0.003 * Math.sin(z / bundleDepth * 31 + y / bundleHeight * 3);
+                vertices.setXYZ(i, x * (taper + uneven), y, z * (1 - 0.025 * vertical ** 3));
+            }
+            geometry.computeVertexNormals();
+            return geometry;
+        }
+        const bundleGeometry = paperBundleGeometry(bundleWidth, bundleHeight, bundleDepth);
+        const bandGeometry = paperBundleGeometry(bundleWidth * 0.12, bundleHeight * 1.015, bundleDepth * 1.015);
         const bandMaterial = new THREE.MeshStandardMaterial({
             color: 0x00884b, roughness: 1, transparent: true, opacity: 0.5, depthWrite: false,
         });
-        const bundleMaterials = [paperEdge, paperEdge, paperEdge, paperEdge, noteFace, noteFace];
+        const bundleMaterials = [paperEdge, paperEdge, paperTop, paperTop, noteFace, noteFace];
+        const cashColumns = new Map();
+        const settlingCashColumns = new Set();
+        let lastCashSettlingTime = 0;
+
+        function settleCashBundles() {
+            const delta = Math.max(0, sceneTime - lastCashSettlingTime);
+            lastCashSettlingTime = sceneTime;
+            const ease = settings.reduced ? 1 : 1 - Math.exp(-delta * 9);
+            for (const column of settlingCashColumns) {
+                let height = 0, settled = true;
+                for (let i = 0; i < column.length; i++) {
+                    const bundle = column[i];
+                    const load = column.length - i - 1;
+                    const compression = 0.13 * load / (load + 3);
+                    const target = 1 - compression;
+                    const next = THREE.MathUtils.lerp(bundle.scale.y, target, ease);
+                    const atTarget = Math.abs(next - target) < 0.001;
+                    const vertical = atTarget ? target : next;
+                    const spread = 1 - vertical;
+                    bundle.scale.set(1 + spread * 0.14, vertical, 1 + spread * 0.20);
+                    const thickness = bundleHeight * 1.015 * vertical;
+                    bundle.position.y = height + thickness / 2;
+                    height += thickness;
+                    settled &&= atTarget;
+                }
+                if (settled) settlingCashColumns.delete(column);
+            }
+        }
 
         function francBundleCount(amountUSD) {
             if (!Number.isFinite(amountUSD) || amountUSD <= 0) return 0;
@@ -367,6 +426,11 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=cash-stop';
             );
             bundle.rotation.y = placement.yaw;
             francCargo.add(bundle);
+            const key = `${row}:${side}`;
+            if (!cashColumns.has(key)) cashColumns.set(key, []);
+            const column = cashColumns.get(key);
+            column.push(bundle);
+            settlingCashColumns.add(column);
         }
 
         function addBallToCollectionVehicle() {
@@ -1470,6 +1534,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=cash-stop';
             const cashRoof = street.cashVehicleRoof();
             francCargo.position.set(cashRoof.x, cashRoof.y, cashRoof.z);
             francCargo.rotation.y = cashRoof.yaw;
+            settleCashBundles();
             positionCollectionPassenger();
             stylePreview.frame();
             const shadowCenter = idiaPlayer.visibleModel?.getWorldPosition(idiaShadowCenter);

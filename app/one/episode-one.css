@@ -345,7 +345,6 @@ body:has(.episode-one) {
 }
 .venus-label,
 .bronze-price,
-.mission-support strong,
 #venus-goals p,
 #power-notice p {
     -webkit-text-stroke: 1.2px #000;
@@ -1998,6 +1997,7 @@ button.episode-map-dot:focus-visible {
 .mission-digits > span { width: .62em; text-align: center; }
 .mission-digits > .separator { width: .32em; }
 .mission-support { margin-top: 3dvh; line-height: 1.2; color: var(--ink); }
+.mission-plays { margin-top: .35em; font-size: .8em; color: var(--ink); }
 .mission-support strong {
     position: relative;
     isolation: isolate;
@@ -2010,7 +2010,8 @@ button.episode-map-dot:focus-visible {
     padding-inline: .75em;
     font-size: min(10vw, 8dvh);
     font-weight: 700;
-    color: #fff;
+    color: #f5b900;
+    -webkit-text-stroke: 2px #bd2b12;
     paint-order: normal;
 }
 .mission-support strong::before {

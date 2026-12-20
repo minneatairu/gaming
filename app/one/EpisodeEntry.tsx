@@ -88,7 +88,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!preparing || preparedScene.current) return;
-    const url = '/episode-one.js?v=larger-green-banknotes';
+    const url = '/episode-one.js?v=shorter-rear-plates';
     const scene = import(/* webpackIgnore: true */ url).then(async module => {
       await module.ready;
       return module.beginEpisode;
@@ -100,6 +100,22 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
       setSceneFailed(true);
     });
   }, [preparing]);
+
+  const [playCount, setPlayCount] = useState<number | null>(null);
+  const playSession = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!entering) return;
+    const controller = new AbortController();
+    void fetch('/api/game-plays', { cache: 'no-store', signal: controller.signal })
+      .then(async response => {
+        if (!response.ok) return;
+        const { plays } = await response.json();
+        if (!controller.signal.aborted && Number.isSafeInteger(plays) && plays >= 0)
+          setPlayCount(plays);
+      }).catch(() => {});
+    return () => controller.abort();
+  }, [entering]);
 
   useEffect(() => {
     if (!entering || !countComplete || !preparedScene.current) return;
@@ -113,6 +129,13 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
       if (disposed) return;
       beginEpisode();
       setFading(true);
+      playSession.current ??= crypto.randomUUID();
+      void fetch('/api/game-plays', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sessionId: playSession.current }),
+        keepalive: true,
+      }).catch(() => {});
     }).catch(() => { if (!disposed) setSceneFailed(true); });
     return () => { disposed = true; clearTimeout(timer); };
   }, [entering, countComplete]);
@@ -324,7 +347,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
         </>}
         {screen === 'mission' && (sceneFailed
           ? <p role="alert">The scene couldn’t load. Check your connection and WebGL support, then reload.</p>
-          : <MissionBriefing onComplete={setCountComplete} playerCount={supporters} reduced={reduced} />)}
+          : <MissionBriefing onComplete={setCountComplete} playerCount={supporters} playCount={playCount} reduced={reduced} />)}
         {screen === 'hold' && hold !== null && <>
           <h1>You have decided that Western museums will retain the Benin Bronzes based on the proposed plans for their use after repatriation.</h1>
           <IntroNumber label={hold.toLocaleString('en-US')} live />
