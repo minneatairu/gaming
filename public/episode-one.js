@@ -2,7 +2,7 @@ import { createNotifications } from '/episode-one/notifications.js?v=funding-pro
 import { createCharacterContacts } from '/episode-one/character-contacts.js?v=dynamic-camera';
 import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js?v=45-105';
 import { createStreetAudio } from '/episode-one/street-audio.js';
-import { createIgunStreet } from '/episode-one/igun-street.js?v=street-plastic-chairs';
+import { createIgunStreet } from '/episode-one/igun-street.js?v=weathered-chair-poses';
 import { createHeelClick } from '/episode-one/heel-click.js';
 import { createCastLighting } from '/episode-one/cast-lighting.js';
 import { createPopulation } from '/episode-one/population.js';
@@ -1924,7 +1924,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=cash-stop';
                 if (node.isBone) bones.push(node);
                 if (!node.isMesh) return;
                 node.layers.enable(1);
-                // The frozen seated pose can extend beyond the model's default culling bounds.
+                // The seated animation can extend beyond the model's default culling bounds.
                 node.frustumCulled = false;
                 finishCupidMesh(node, cupidFinishes, true);
             });
@@ -1957,23 +1957,26 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=cash-stop';
                     }
                 }
             }
-            cupid.rotation.x = 0.32;
-            const bounds = new THREE.Box3().setFromObject(cupid, true);
+            // Keep the doorway placement separate from the transforms driven by the GLB.
+            const seatPose = new THREE.Group();
+            seatPose.add(cupid);
+            seatPose.rotation.x = 0.40;
+            const bounds = new THREE.Box3().setFromObject(seatPose, true);
             const size = bounds.getSize(new THREE.Vector3());
             if (size.x <= 0 || size.y <= 0 || !Number.isFinite(size.lengthSq())) return;
-            const poseScale = Math.min(1.24 / size.y, 1.04 / size.x) * street.scale;
-            cupid.scale.multiplyScalar(poseScale);
-            bounds.setFromObject(cupid, true);
+            const poseScale = Math.min(0.94 / size.y, 0.79 / size.x) * street.scale;
+            seatPose.scale.setScalar(poseScale);
+            bounds.setFromObject(seatPose, true);
 
             const headBone = bones.find(bone => /(?:^|[:_. -]|mixamorig)head$/i.test(bone.name));
             const head = headBone?.getWorldPosition(new THREE.Vector3());
-            cupid.position.set(
+            seatPose.position.set(
                 -(head?.x ?? (bounds.min.x + bounds.max.x) / 2),
                 -bounds.max.y,
-                0.16 * street.scale - (head?.z ?? bounds.max.z),
+                0.25 * street.scale - (head?.z ?? bounds.max.z),
             );
             collectionPassenger = new THREE.Group();
-            collectionPassenger.add(cupid);
+            collectionPassenger.add(seatPose);
             scene.add(collectionPassenger);
             positionCollectionPassenger();
         }
