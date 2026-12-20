@@ -2,7 +2,7 @@ import { createNotifications } from '/episode-one/notifications.js?v=funding-pro
 import { createCharacterContacts } from '/episode-one/character-contacts.js?v=dynamic-camera';
 import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js?v=45-105';
 import { createStreetAudio } from '/episode-one/street-audio.js';
-import { createIgunStreet } from '/episode-one/igun-street.js?v=weathered-rear-plates';
+import { createIgunStreet } from '/episode-one/igun-street.js?v=cash-closeup';
 import { createHeelClick } from '/episode-one/heel-click.js';
 import { createCastLighting } from '/episode-one/cast-lighting.js';
 import { createPopulation } from '/episode-one/population.js';
@@ -30,8 +30,10 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=cash-stop';
 
         const introReplay = document.getElementById('intro-replay');
         const readingDialog = document.getElementById('street-reading');
+        const cashInspection = document.getElementById('cash-inspection');
+        let cashCamera = null;
         function isInfoModalOpen() {
-            return introReplay.open || readingDialog?.open || document.getElementById('info-modal')?.open === true;
+            return introReplay.open || cashInspection.open || readingDialog?.open || document.getElementById('info-modal')?.open === true;
         }
 
         // Content and guard assignments are authored in the reusable React scene config.
@@ -1707,6 +1709,14 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=cash-stop';
         const vehicleMapTracker = document.getElementById('map-vehicle-tracker');
         const vehicleMarkers = new Map();
         const cupidMapTracker = document.getElementById('map-cupid-tracker');
+        document.getElementById('episode-map-home')?.addEventListener('click', () => {
+            if (document.querySelector('dialog[open]') || !readingActor()) return;
+            const destination = street.spawn('gate');
+            if (destination) idiaPlayer.relocate({
+                ...destination,
+                heading: Math.atan2(-destination.x, -destination.z),
+            });
+        });
         const idiaPlayerMapMarker = document.getElementById('map-idia-player-marker');
         const cupidMapMarkers = new Map();
         let nextMapPositionUpdateAt = 0;
@@ -2119,7 +2129,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=cash-stop';
             
             if (isPaused || document.hidden || isInfoModalOpen()) {
                 readPrompt.hidden = true;
-                if (readingDialog.open && !document.hidden) updatePopulation(guards);
+                if ((readingDialog.open || cashInspection.open) && !document.hidden) updatePopulation(guards);
                 idiaPlayer.update(0);
                 updateIdiaProgress();
                 updateIdiaNameTags();
@@ -2127,7 +2137,8 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=cash-stop';
                 if (!performanceDeparture) updateHQPerformance(0);
                 const delta = clock.getDelta();
                 if (!document.hidden) {
-                    if ((activeCupidCardGuardId !== null || idiaIdCamera) && cameraFocusTransition?.guard) {
+                    if (cameraFocusTransition && (cashInspection.open ||
+                        ((activeCupidCardGuardId !== null || idiaIdCamera) && cameraFocusTransition.guard))) {
                         if (updateCameraFocus(delta)) cameraFocusTransition = null;
                         controls.update();
                     }
@@ -2279,13 +2290,14 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=cash-stop';
         const sceneCanvas = renderer.domElement;
         const cupidRaycaster = new THREE.Raycaster();
         const cupidPointer = new THREE.Vector2();
+        const cashStackTarget = Symbol('cash stack');
         let pickupPointer = null;
         let cupidPress = null;
         let nextCupidHoverCheck = 0;
 
         function setHoveredCharacter(character) {
             hoveredCharacter = character;
-            sceneCanvas.style.cursor = typeof character === 'number' || character === idiaCharacter ? 'pointer' : '';
+            sceneCanvas.style.cursor = typeof character === 'number' || character === idiaCharacter || character === cashStackTarget ? 'pointer' : '';
         }
 
         sceneCanvas.addEventListener('pointerdown', (event) => {
@@ -2340,20 +2352,57 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=cash-stop';
                     if (mesh.isMesh) meshOwners.set(mesh, idiaCharacter);
                 });
             }
+            if (readingActor() && !document.querySelector('dialog[open]')) {
+                for (const bundle of francCargo.children) meshOwners.set(bundle, cashStackTarget);
+            }
             cupidPointer.set(x * 2 - 1, 1 - y * 2);
             cupidRaycaster.layers.mask = camera.layers.mask;
             cupidRaycaster.setFromCamera(cupidPointer, camera);
             const [hit] = cupidRaycaster.intersectObjects([...meshOwners.keys()], false);
             const owner = hit ? meshOwners.get(hit.object) : undefined;
-            return owner;
+            return owner === cashStackTarget && !street.cashViewClear(camera.position, hit.point) ? undefined : owner;
         }
+
+        function inspectCashStack() {
+            const bounds = new THREE.Box3().setFromObject(francCargo);
+            const target = bounds.getCenter(new THREE.Vector3());
+            const size = bounds.getSize(new THREE.Vector3());
+            const halfFov = THREE.MathUtils.degToRad(camera.fov / 2);
+            const distance = size.length() * 0.6 / (Math.tan(halfFov) * Math.min(1, camera.aspect));
+            const facing = new THREE.Vector3(0, 0, 1).applyQuaternion(francCargo.quaternion);
+            const side = facing.dot(camera.position.clone().sub(target)) < 0 ? -1 : 1;
+            const destination = facing.multiplyScalar(side * distance);
+            destination.y = Math.max(size.y * 0.24, 1.5);
+            destination.add(target);
+            const fromCamera = camera.position.clone();
+            const fromTarget = controls.target.clone();
+            const toCamera = street.cashViewClear(destination, target) ? destination : fromCamera.clone();
+            cashCamera = { position: fromCamera, target: fromTarget };
+            cameraFocusTransition = {
+                fromCamera, fromTarget, toCamera, toTarget: target, elapsed: 0, duration: 0.5,
+            };
+            cashInspection.showModal();
+            setHoveredCharacter(null);
+            playSelectionSound();
+        }
+
+        cashInspection.addEventListener('close', () => {
+            if (!cashCamera) return;
+            cameraFocusTransition = null;
+            camera.position.copy(cashCamera.position);
+            controls.target.copy(cashCamera.target);
+            controls.update();
+            cashCamera = null;
+        });
 
         sceneCanvas.addEventListener('pointerup', (event) => {
             const press = cupidPress;
             cupidPress = null;
             if (!press || press.id !== event.pointerId || movedFromCupidPress(event, press)) return;
             const owner = cupidAtPointer(event);
-            if (owner === idiaCharacter) {
+            if (owner === cashStackTarget) {
+                inspectCashStack();
+            } else if (owner === idiaCharacter) {
                 openIdiaIdCard();
                 playSelectionSound();
             } else if (typeof owner === 'number') {
