@@ -1509,7 +1509,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=cash-stop';
         dracoLoader.setDecoderPath('https://unpkg.com/three@0.158.0/examples/jsm/libs/draco/');
         loader.setDRACOLoader(dracoLoader);
 
-        const orangeCupidUrl = 'https://pub-36e8ee32ae6c4abcbbbdc04c56be492c.r2.dev/cupidwithearingsssss.glb';
+        const orangeCupidUrl = 'https://pub-36e8ee32ae6c4abcbbbdc04c56be492c.r2.dev/cupid-igun.glb';
         const wakaUrl = 'https://pub-36e8ee32ae6c4abcbbbdc04c56be492c.r2.dev/waka.glb';
         const createMetalEnvMap = colors => createMetalEnvironment(THREE, colors);
         const silverEnvMap = createMetalEnvMap(['#020305', '#ffffff', '#11151b', '#eeeeff']);
@@ -1520,6 +1520,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=cash-stop';
         const cupidFinishes = createCupidFinishes(THREE, cupidColor);
         const venusStyle = createVenusStyle(THREE, loader, stylePreview, cupidFinishes.ear);
         let collectionPassenger;
+        let collectionPassengerMixer;
         function positionCollectionPassenger() {
             if (!collectionPassenger) return;
             const { x, y, z, yaw } = street.collectionBusPassengerPose();
@@ -1914,46 +1915,62 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=cash-stop';
 
         const seatedCupidClip = asset => asset.animations?.find(clip => /sit[\s_-]*idle|idle[\s_-]*sit/i.test(clip.name));
 
-        async function addCollectionPassenger(asset) {
-            if (!seatedCupidClip(asset)) {
-                try {
-                    asset = await loader.loadAsync(wakaUrl);
-                } catch (error) {
-                    console.warn('Could not load a seated CUPID for the collection bus:', error);
-                    return;
-                }
-            }
-            const clip = seatedCupidClip(asset);
-            if (!clip || !sceneEntry.isConnected) return;
+        function addCollectionPassenger(asset) {
+            if (!sceneEntry.isConnected) return;
 
             const cupid = SkeletonUtils.clone(asset.scene);
+            const bones = [];
             cupid.traverse(node => {
+                if (node.isBone) bones.push(node);
                 if (!node.isMesh) return;
                 node.layers.enable(1);
+                // The frozen seated pose can extend beyond the model's default culling bounds.
+                node.frustumCulled = false;
                 finishCupidMesh(node, cupidFinishes);
             });
             applyCastFill(cupid);
-            const mixer = new THREE.AnimationMixer(cupid);
-            mixer.clipAction(clip).play();
-            // Hold a settled frame of the existing sit-idle pose throughout the ride.
-            mixer.setTime(clip.duration * 0.25);
-            cupid.rotation.x = 0.25;
+            const clip = seatedCupidClip(asset);
+            if (clip) {
+                collectionPassengerMixer = new THREE.AnimationMixer(cupid);
+                const sitIdle = collectionPassengerMixer.clipAction(clip);
+                sitIdle.setLoop(THREE.LoopRepeat, Infinity).play();
+                // Sample the seated pose before measuring the model for the doorway.
+                collectionPassengerMixer.setTime(clip.duration * 0.25);
+            } else {
+                // Some CUPID assets supply walking only. Bend the loaded rig into a seated pose.
+                for (const [joint, direction] of [
+                    [/upleg|thigh|upperleg/i, new THREE.Vector3(0, -0.18, 1)],
+                    [/lowerleg|shin|calf|(?:left|right)leg$/i, new THREE.Vector3(0, -1, 0.12)],
+                ]) {
+                    for (const bone of bones.filter(b => joint.test(b.name) && !/twist|roll/i.test(b.name))) {
+                        const next = bone.children.find(child => child.isBone && !/twist|roll/i.test(child.name));
+                        if (!next || !bone.parent) continue;
+                        const origin = bone.getWorldPosition(new THREE.Vector3());
+                        const current = next.getWorldPosition(new THREE.Vector3()).sub(origin).normalize();
+                        if (!current.lengthSq()) continue;
+                        const inverseParent = bone.parent.getWorldQuaternion(new THREE.Quaternion()).invert();
+                        const turn = new THREE.Quaternion().setFromUnitVectors(
+                            current.applyQuaternion(inverseParent),
+                            direction.clone().normalize().applyQuaternion(inverseParent),
+                        );
+                        bone.quaternion.premultiply(turn);
+                    }
+                }
+            }
+            cupid.rotation.x = 0.32;
             const bounds = new THREE.Box3().setFromObject(cupid, true);
             const size = bounds.getSize(new THREE.Vector3());
             if (size.x <= 0 || size.y <= 0 || !Number.isFinite(size.lengthSq())) return;
-            const poseScale = Math.min(1.15 / size.y, 0.98 / size.x) * street.scale;
+            const poseScale = Math.min(1.24 / size.y, 1.04 / size.x) * street.scale;
             cupid.scale.multiplyScalar(poseScale);
             bounds.setFromObject(cupid, true);
 
-            let headBone;
-            cupid.traverse(node => {
-                if (node.isBone && /(?:^|[:_. -]|mixamorig)head$/i.test(node.name)) headBone = node;
-            });
+            const headBone = bones.find(bone => /(?:^|[:_. -]|mixamorig)head$/i.test(bone.name));
             const head = headBone?.getWorldPosition(new THREE.Vector3());
             cupid.position.set(
-                -(bounds.min.x + bounds.max.x) / 2,
+                -(head?.x ?? (bounds.min.x + bounds.max.x) / 2),
                 -bounds.max.y,
-                head ? 0.02 * street.scale - head.z : 0.11 * street.scale - bounds.max.z,
+                0.16 * street.scale - (head?.z ?? bounds.max.z),
             );
             collectionPassenger = new THREE.Group();
             collectionPassenger.add(cupid);
@@ -2301,6 +2318,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=cash-stop';
             }
 
             const delta = clock.getDelta();
+            if (!settings.reduced) collectionPassengerMixer?.update(Math.min(delta, 0.1));
             advancePower(delta);
             sceneTime += delta;
             updateEpisodeTimecode();
@@ -2691,7 +2709,11 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=cash-stop';
             .then(([asset]) => {
                 cupidAsset = asset;
                 applyRimGlow(cupidFinishes.body, cupidColor);
-                void addCollectionPassenger(asset).catch(error => console.warn('Could not prepare the collection bus passenger:', error));
+                try {
+                    addCollectionPassenger(asset);
+                } catch (error) {
+                    console.warn('Could not prepare the collection bus passenger:', error);
+                }
                 renderEpisodeFrame();
                 episodeStats.hidden = false;
             });
