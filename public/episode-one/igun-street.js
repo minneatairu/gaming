@@ -1753,7 +1753,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     { x: 10.02, z: -1.13, r: 1.80, h: 2.82, angle: .29, tilt: [.16, .09],
       palette: ['#B62E29', '#E1812F'] },
   ];
-  const entrancePropBoxes = [], entranceRoofBoxes = [];
+  const streetPropBoxes = [], entranceRoofBoxes = [];
   function umbrella(spec, index) {
     const { x, z, r, h, angle, tilt, palette, damaged } = spec;
     const ribs = 8, strips = 12, rings = 6;
@@ -1762,7 +1762,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     // Weathered concrete ballast anchors the leaning pole.
     rod([x, .01, z], [x, .20, z], .20, '#77766D', data, 12);
     rod([x, .19, z], [x, .26, z], .09, '#484943', data, 10);
-    entrancePropBoxes.push([x - .21, 0, z - .21, x + .21, .26, z + .21],
+    streetPropBoxes.push([x - .21, 0, z - .21, x + .21, .26, z + .21],
       [Math.min(x, pole[0]) - .065, .2, Math.min(z, pole[2]) - .065,
         Math.max(x, pole[0]) + .065, h, Math.max(z, pole[2]) + .065]);
 
@@ -1823,6 +1823,95 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   }
   for (let i = 0; i < entranceUmbrellaSpecs.length; i++)
     umbrella(entranceUmbrellaSpecs[i], i);
+  function moldedPlasticChair(x, z, yaw, color) {
+    const cos = Math.cos(yaw), sin = Math.sin(yaw);
+    const transform = ([u, y, v]) => [x + u * cos + v * sin, y, z - u * sin + v * cos];
+    const panel = (points, tone = 1) => face(points.map(transform), shade(color, tone));
+    function shell(rows) {
+      panel(rows[0].slice().reverse(), .83);
+      for (let i = 1; i < rows.length; i++) {
+        const previous = rows[i - 1], current = rows[i];
+        for (let j = 0; j < current.length; j++) {
+          const next = (j + 1) % current.length;
+          panel([previous[j], previous[next], current[next], current[j]], [.97, .91, .86, .95][j % 4]);
+        }
+      }
+      panel(rows.at(-1), 1.03);
+    }
+    function horizontal(u, y, v, width, depth) {
+      return [[u - width / 2, y, v - depth / 2], [u - width / 2, y, v + depth / 2],
+        [u + width / 2, y, v + depth / 2], [u + width / 2, y, v - depth / 2]];
+    }
+    // Rounded seat pan with a molded lip that joins the four splayed legs.
+    const rim = [[-.21, -.27], [-.27, -.22], [-.29, .15], [-.27, .22], [-.21, .26],
+      [.21, .26], [.27, .22], [.29, .15], [.27, -.22], [.21, -.27]];
+    shell([
+      rim.map(([u, v]) => [u * .95, .395, v * .96]),
+      rim.map(([u, v]) => [u, .444, v]),
+      rim.map(([u, v]) => [u * .95, .46, v * .95]),
+    ]);
+    for (const side of [-1, 1]) {
+      for (const end of [-1, 1]) {
+        shell([
+          horizontal(side * .265, .006, end * .245, .05, .055),
+          horizontal(side * .246, .34, end * .21, .074, .069),
+          horizontal(side * .228, .425, end * .194, .089, .082),
+        ]);
+      }
+      // Front supports flow into the armrests, leaving the side panels open.
+      shell([
+        horizontal(side * .253, .43, .19, .062, .065),
+        horizontal(side * .278, .60, .19, .072, .063),
+        horizontal(side * .276, .65, .18, .079, .076),
+      ]);
+      const arm = [[.18, .646, .277], [.085, .661, .285], [-.09, .674, .281], [-.22, .708, .256]];
+      shell(arm.map(([v, y, u]) => [
+        [side * u - .038, y - .021, v], [side * u + .038, y - .021, v],
+        [side * u + .035, y + .018, v], [side * u - .035, y + .018, v],
+      ]));
+      shell([
+        horizontal(side * .173, .438, -.217, .078, .055),
+        horizontal(side * .184, .61, -.253, .062, .046),
+        horizontal(side * .224, .756, -.285, .062, .047),
+      ]);
+    }
+
+    // The open back fans into a curved solid crown, with real gaps between its slats.
+    const crown = u => .708 + .208 * Math.sqrt(Math.max(0, 1 - u * u));
+    const crownPoints = Array.from({ length: 17 }, (_, i) => {
+      const t = i / 8 - 1;
+      const y = crown(t), v = -.27 - (y - .708) * .22;
+      return [[t * .258, y - .048, v + .018], [t * .275, y, v + .018],
+        [t * .275, y, v - .021], [t * .258, y - .048, v - .021]];
+    });
+    shell(crownPoints);
+    shell([horizontal(0, .449, -.223, .35, .056), horizontal(0, .54, -.246, .34, .042)]);
+    for (const fan of [-.75, -.50, -.25, 0, .25, .50, .75]) {
+      const top = crown(fan) - .028;
+      shell([
+        horizontal(fan * .164, .53, -.247, .026, .031),
+        horizontal(fan * .188, .69, -.271, .028, .031),
+        horizontal(fan * .254, top, -.27 - (top - .708) * .22, .035, .038),
+      ]);
+    }
+    streetPropBoxes.push(canopyBounds([
+      transform([-.327, 0, -.34]), transform([.327, 0, -.34]),
+      transform([-.327, .92, .28]), transform([.327, .92, .28]),
+    ], .015));
+  }
+
+  const redUmbrella = entranceUmbrellaSpecs[2];
+  moldedPlasticChair(redUmbrella.x - .68, redUmbrella.z + .20, -1.05, '#E8E7DD');
+  moldedPlasticChair(redUmbrella.x + .62, redUmbrella.z - .36, .70, '#F0EFE8');
+  // Seeded placements keep the chairs consistent without consuming the traffic random stream.
+  for (const [i, stall] of stalls.entries()) {
+    const placement = ((Math.imul(i + 1, 16807) ^ 0x69b9) >>> 0) % 101;
+    if (stall.kind === 'collapsed' || stall.w < 2.7 || placement >= 37) continue;
+    const offset = stall.w * (placement % 2 === 0 ? -.23 : .23);
+    const yaw = -stall.side * PI / 2 + (placement % 9 - 4) * .12;
+    moldedPlasticChair(stall.side * 7.55, stall.z + offset, yaw,
+      placement % 3 === 0 ? '#E0DED2' : '#EEECE3');
+  }
   const world = mesh(data);
   data = [];
   // Residential backdrop: separate static meshes and a separate random stream.
@@ -5456,7 +5545,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     for (let z = 8; z < 122; z += 24) block(side * 24, z, 0.5, 0.5);
   }
   for (const p of entrancePoles) block(p.x, p.z, 0.5, 0.5);
-  for (const [x, , z, right, , end] of entrancePropBoxes) obstacles.push([x, z, right, end]);
+  for (const [x, , z, right, , end] of streetPropBoxes) obstacles.push([x, z, right, end]);
   for (const s of stalls) {
     for (const [foot, top] of s.posts) {
       block(
@@ -5477,7 +5566,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     let boxes = neighborhoodBoxes.concat(
       entrancePoles.map((p) => [p.x - 0.25, 0, p.z - 0.25, p.x + 0.25, p.h, p.z + 0.25]),
       [salonSign.bounds, salonWideSign.bounds, ...neonSigns.flatMap(sign => sign.collisionBoxes)],
-      entrancePropBoxes,
+      streetPropBoxes,
       entranceRoofBoxes,
     );
     const add = (x0, y0, z0, x1, y1, z1) =>

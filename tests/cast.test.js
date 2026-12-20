@@ -34,6 +34,16 @@ test('only the body changes color and earrings remain gold in both casts', () =>
   }
 });
 
+test('generic Cupid materials get the cast color while gold and facial details are preserved', () => {
+  const finish = vm.runInNewContext(source + '\nfinishCupidMesh');
+  const finishes = { body: {}, ear: {} };
+  const eyes = { name: 'Eyes' };
+  const gold = { name: 'Material.002', metalness: .8, color: { r: .9, g: .6, b: .1 } };
+  const mesh = { name: 'Mesh_0', material: [{ name: 'Material.001' }, eyes, gold] };
+  finish(mesh, finishes, true);
+  assert.deepEqual(mesh.material, [finishes.body, eyes, finishes.ear]);
+});
+
 test('emerald Cupid map marker matches the body', () => {
   const runtime = fs.readFileSync('public/episode-one.js', 'utf8');
   const marker = { style: {} };

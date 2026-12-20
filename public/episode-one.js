@@ -2,7 +2,7 @@ import { createNotifications } from '/episode-one/notifications.js?v=funding-pro
 import { createCharacterContacts } from '/episode-one/character-contacts.js?v=dynamic-camera';
 import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js?v=45-105';
 import { createStreetAudio } from '/episode-one/street-audio.js';
-import { createIgunStreet } from '/episode-one/igun-street.js?v=shorter-rear-plates';
+import { createIgunStreet } from '/episode-one/igun-street.js?v=street-plastic-chairs';
 import { createHeelClick } from '/episode-one/heel-click.js';
 import { createCastLighting } from '/episode-one/cast-lighting.js';
 import { createPopulation } from '/episode-one/population.js';
@@ -13,7 +13,7 @@ import { createFundPickups } from '/episode-one/fund-pickups.js?v=hover-names';
 import { characterShadow } from '/episode-one/character-shadow.js';
 import { createMetalEnvironment, addCupidLighting, applySceneToneMapping, DESKTOP_GROUND_LEVEL } from '/episode-one/scene-look.js?v=nepa-fill';
 import { createIdiaShadowFollow } from '/episode-one/idia-shadow-follow.js?v=20261018';
-import { createCupidFinishes, finishCupidMesh, chooseCupidColor, chooseOrangeCupidCount } from '/episode-one/cast.js?v=cast-4-6';
+import { createCupidFinishes, finishCupidMesh, chooseCupidColor, chooseOrangeCupidCount } from '/episode-one/cast.js?v=cupid-materials';
 import { createStylePreview } from '/episode-one/style-preview.js?v=medals';
 import { createVenusStyle } from '/episode-one/venus-style.js?v=medals';
 import { createPlayerMenu } from '/episode-one/player-menu.js?v=upgrades4';
@@ -1926,7 +1926,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=cash-stop';
                 node.layers.enable(1);
                 // The frozen seated pose can extend beyond the model's default culling bounds.
                 node.frustumCulled = false;
-                finishCupidMesh(node, cupidFinishes);
+                finishCupidMesh(node, cupidFinishes, true);
             });
             applyCastFill(cupid);
             const clip = seatedCupidClip(asset);
@@ -1988,7 +1988,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=cash-stop';
                 clone.traverse((node) => {
                     node.layers.enable(1);
                     if (node.isMesh) {
-                        finishCupidMesh(node, finishes);
+                        finishCupidMesh(node, finishes, true);
                         node.castShadow = true;
                         node.receiveShadow = true;
                     }

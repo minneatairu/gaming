@@ -1,5 +1,5 @@
 import { createIgunStreet } from '/episode-one/igun-street.js';
-import { chooseCupidColor, createCupidFinishes, finishCupidMesh } from '/episode-one/cast.js?v=cast-ear';
+import { chooseCupidColor, createCupidFinishes, finishCupidMesh } from '/episode-one/cast.js?v=cupid-materials';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
@@ -132,7 +132,7 @@ export function mountMobileCupid(canvas, onReady, onError) {
         visual.position.sub(new THREE.Vector3(center.x, box.min.y, center.z));
         visual.traverse(node => {
             if (!node.isMesh) return;
-            finishCupidMesh(node, finishes);
+            finishCupidMesh(node, finishes, true);
             node.layers.enable(1);
         });
 
