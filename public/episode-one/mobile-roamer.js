@@ -11,7 +11,7 @@ const SCENE_SCALE = CUPID_SIZE / 9.5;
 const FRAME_INTERVAL = 1000 / 30;
 const WALK_SPEED_SCALE = 0.7;
 const MAX_RENDER_PIXELS = 240_000;
-const MODEL_URL = 'https://pub-36e8ee32ae6c4abcbbbdc04c56be492c.r2.dev/cupidwithearingsssss.glb';
+const MODEL_URL = 'https://pub-36e8ee32ae6c4abcbbbdc04c56be492c.r2.dev/cupid-igun.glb';
 const FALLBACK_MODEL_URL = 'https://pub-36e8ee32ae6c4abcbbbdc04c56be492c.r2.dev/waka.glb';
 
 export function mountMobileCupid(canvas, onReady, onError) {
