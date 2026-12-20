@@ -72,6 +72,11 @@ if(mode==3){
  float flap=t*t*windEnabled*(.018+.065*g.x);
  deformed.x+=flap*sin(windTime*3.1+u*7.+pos.z*.23);
  deformed.z+=flap*.24*sin(windTime*2.7+u*4.);
+}else if(mode==0 && tex.y < -.5){
+ vec2 g=gust(.62);float flex=tex.x*tex.x;
+ float sway=windEnabled*flex*(.022+.15*g.x);
+ deformed.x+=sway*sin(windTime*3.2-tex.x*2.);
+ deformed.z+=sway*.55*sin(windTime*2.7-tex.x*2.);
 }else if(mode==8){
  // A cable flexes sideways and vertically, tapering to zero at both poles.
  vec2 g=gust(tex.y);float t=clamp(tex.x,0.,1.);
@@ -782,12 +787,15 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     run([[0.35, 5.54], [0.65, 5.46], [0.97, 5.43], [1.27, 5.38]],
       0.009, fadedCable, 0.028);
 
-    drape(arch(5.49, 1.93, front), [-2.35, 6.38, -0.66], [0.13, 6.38, -0.74],
-      arch(5.46, 1.59, front), 0.012, darkCable);
-    drape(arch(5.48, 1.75, front), [-1.45, 6.35, -0.72], [1.25, 6.30, -0.67],
-      arch(5.45, 1.40, front), 0.009, fadedCable);
-    drape(arch(5.45, 1.54, front), [-0.72, 6.66, -0.69], [0.95, 6.57, -0.67],
-      arch(5.42, 1.31, front), 0.010, darkCable);
+    const [anchorX, anchorY] = arch(5.37, 1.53, front);
+    const strandLength = 0.46;
+    const strandStart = data.length;
+    trace(t => [anchorX + 0.09 * t * t, anchorY - strandLength * t, front - 0.045 * t],
+      12, 0.012, greenCable);
+    for (let i = strandStart; i < data.length; i += 12) {
+      data[i + 7] = C((anchorY - data[i + 1]) / strandLength, 0, 1);
+      data[i + 8] = -1; // Marks the one-ended strand for wind deformation.
+    }
     drape(arch(5.8, 2.82, front), [-5.75, 4.35, -0.61], [-5.61, 3.6, -0.66],
       [-5.79, 3.32, -0.61], 0.012, greenCable);
   }
@@ -4567,6 +4575,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
         state: 'cruise',
         bay: null,
         path: null,
+        heldForPickup: false,
         route: null,
         wait: 0,
         cooldown: 0,
@@ -5636,6 +5645,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     }));
   }
   function followWithCollectionVehicle(dt, vehicle = collectionVehicle) {
+    if (vehicle.heldForPickup) return;
     const playerStep = player.z - (vehicle.lastPlayerZ ?? player.z);
     vehicle.lastPlayerZ = player.z;
     const direction = Math.abs(playerStep) > 0.01 ? Math.sign(playerStep) : vehicle.leadDirection ?? 1;
@@ -5680,6 +5690,30 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
         return;
       }
     }
+  }
+  function toggleCashVehicleStop() {
+    const vehicle = cashVehicle;
+    if (vehicle.heldForPickup) {
+      vehicle.heldForPickup = false;
+      vehicle.lastPlayerZ = null;
+      vehicle.planDelay = 0;
+      return null;
+    }
+
+    const bumper = vehicle.length / 2;
+    for (const forward of [1.15, 1.75, 2.35, 3]) {
+      for (const side of [0, -0.85, 0.85, -1.6, 1.6]) {
+        const [x, , z] = local([side, 0, -bumper - forward], vehicle);
+        if (!navigation.clear(x, z, 0.7) || vehicleGap(x, z) < 0.3 ||
+            pedestrians.some(p => p !== player && Math.hypot(p.x - x, p.z - z) < 1.2)) continue;
+        vehicle.heldForPickup = true;
+        vehicle.path = null;
+        vehicle.v = 0;
+        vehicle.brake = true;
+        return { x, z, heading: Math.atan2(vehicle.x - x, vehicle.z - z) };
+      }
+    }
+    return null;
   }
   function collectionVehicleRoof(vehicle = collectionVehicle) {
     const roofHeight = vehicle.type === 'keke' ? 1.98 : 2.03;
@@ -5765,6 +5799,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     advanceTraffic,
     collectionVehicleRoof,
     cashVehicleRoof: () => collectionVehicleRoof(cashVehicle),
+    toggleCashVehicleStop,
     collectionVehicleType,
     steerCupid: cupidTraffic.steer,
     vehicleCount,
