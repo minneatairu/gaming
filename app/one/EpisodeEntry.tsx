@@ -88,7 +88,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!preparing || preparedScene.current) return;
-    const url = '/episode-one.js?v=cash-closeup';
+    const url = '/episode-one.js?v=scene-inspection';
     const scene = import(/* webpackIgnore: true */ url).then(async module => {
       await module.ready;
       return module.beginEpisode;
@@ -351,6 +351,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
         ref={sceneRef}
         tabIndex={-1}
         data-idia={preparing ? 'B' : undefined}
+        data-briefing={entering && !started || undefined}
         data-preloading={preparing && !entering || undefined}
         data-revealing={fading && !started || undefined}
         aria-hidden={started ? undefined : true}

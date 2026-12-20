@@ -2,7 +2,7 @@ import { createNotifications } from '/episode-one/notifications.js?v=funding-pro
 import { createCharacterContacts } from '/episode-one/character-contacts.js?v=dynamic-camera';
 import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js?v=45-105';
 import { createStreetAudio } from '/episode-one/street-audio.js';
-import { createIgunStreet } from '/episode-one/igun-street.js?v=cash-closeup';
+import { createIgunStreet } from '/episode-one/igun-street.js?v=scene-inspection';
 import { createHeelClick } from '/episode-one/heel-click.js';
 import { createCastLighting } from '/episode-one/cast-lighting.js';
 import { createPopulation } from '/episode-one/population.js';
@@ -30,10 +30,10 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=cash-stop';
 
         const introReplay = document.getElementById('intro-replay');
         const readingDialog = document.getElementById('street-reading');
-        const cashInspection = document.getElementById('cash-inspection');
-        let cashCamera = null;
+        const inspectionDialog = document.getElementById('scene-inspection');
+        let inspection = null;
         function isInfoModalOpen() {
-            return introReplay.open || cashInspection.open || readingDialog?.open || document.getElementById('info-modal')?.open === true;
+            return introReplay.open || inspectionDialog.open || readingDialog?.open || document.getElementById('info-modal')?.open === true;
         }
 
         // Content and guard assignments are authored in the reusable React scene config.
@@ -294,7 +294,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=cash-stop';
 
         const noteHost = 'https://pub-6ac46bb2758e4dd9acb46b3adf799d66.r2.dev';
         const noteLoader = new THREE.TextureLoader();
-        const paperEdge = new THREE.MeshStandardMaterial({ color: 0xc9b68b, roughness: 0.9 });
+        const paperEdge = new THREE.MeshStandardMaterial({ color: 0x147343, roughness: 0.9 });
         const noteFace = new THREE.MeshStandardMaterial({ color: 0xd8c9a2, roughness: 0.85 });
         noteLoader.load(noteHost + '/francs-front.png', texture => {
             texture.colorSpace = THREE.SRGBColorSpace;
@@ -311,7 +311,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=cash-stop';
         const bundleGeometry = new THREE.BoxGeometry(bundleWidth, bundleHeight, bundleDepth);
         const bandGeometry = new THREE.BoxGeometry(bundleWidth * 0.12, bundleHeight * 1.015, bundleDepth * 1.015);
         const bandMaterial = new THREE.MeshStandardMaterial({
-            color: 0xece0bd, roughness: 1, transparent: true, opacity: 0.5, depthWrite: false,
+            color: 0x00884b, roughness: 1, transparent: true, opacity: 0.5, depthWrite: false,
         });
         const bundleMaterials = [paperEdge, paperEdge, paperEdge, paperEdge, noteFace, noteFace];
 
@@ -339,16 +339,30 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=cash-stop';
             { outward: 0.035, depth: 0.04, yaw: -0.06 },
         ];
 
+        const busCashRows = [0, -1, 1, -2, 2, -3, 3, -4, 4].map(offset => ({ offset, count: 0 }));
+
+        function nextBusCashSlot() {
+            // Favor the center while letting the bottom rows spread as the pile rises.
+            const priority = row => Math.floor(row.count / 2) + Math.abs(row.offset) * 0.8;
+            const row = busCashRows.reduce((best, candidate) => priority(candidate) < priority(best) ? candidate : best);
+            const slot = row.count++;
+            return { row: row.offset, layer: Math.floor(slot / 2), side: slot % 2 === 0 ? -1 : 1 };
+        }
+
         function addFrancBundle() {
             const index = francCargo.children.length;
-            const side = index % 2 === 0 ? -1 : 1;
+            const { row, layer, side } = street.cashVehicleType === 'bus' ? nextBusCashSlot() : {
+                row: Math.floor(index / 2) % 3 - 1,
+                layer: Math.floor(index / 6),
+                side: index % 2 === 0 ? -1 : 1,
+            };
             const placement = bundlePlacements[index % bundlePlacements.length];
             const bundle = new THREE.Mesh(bundleGeometry, bundleMaterials);
             bundle.add(new THREE.Mesh(bandGeometry, bandMaterial));
             bundle.position.set(
                 side * bundleWidth * (0.52 + placement.outward),
-                (Math.floor(index / 6) + 0.5) * bundleHeight * 1.015,
-                ((Math.floor(index / 2) % 3 - 1) * 1.35 + placement.depth) * bundleDepth,
+                (layer + 0.5) * bundleHeight * 1.015,
+                (row * 1.35 + placement.depth) * bundleDepth,
             );
             bundle.rotation.y = placement.yaw;
             francCargo.add(bundle);
@@ -615,17 +629,23 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=cash-stop';
         }
 
         let streetAudio = null;
+        let briefingAudioAttempted = false;
+        const briefingAudio = () => sceneEntry.hasAttribute('data-briefing');
         function stopStreetAudio() {
             streetAudio?.shutdown();
             streetAudio = null;
             street.updateAudio(null, settings);
         }
         function syncStreetAudio() {
-            if (!sceneEntry.isConnected || sceneEntry.getAttribute('aria-hidden') === 'true' ||
+            if (!sceneEntry.isConnected || (sceneEntry.getAttribute('aria-hidden') === 'true' && !briefingAudio()) ||
                 document.hidden || performanceNoticeTimeout !== null || !globalVolume ||
                 !settings.streetSound || (!settings.horns && !settings.ambience)) {
                 if (streetAudio) stopStreetAudio();
                 return;
+            }
+            if (briefingAudio() && !briefingAudioAttempted && navigator.userActivation?.hasBeenActive) {
+                briefingAudioAttempted = true;
+                resumeAudioContext();
             }
             // The game's pause and info dialogs suspend the shared context.
             if (isPaused || isInfoModalOpen() || audioCtx?.state !== 'running') return;
@@ -1460,7 +1480,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=cash-stop';
                         camera.setViewOffset(width, height, width / 2 - cupidIdPortrait.offsetLeft, 0, width, height);
                     }
                 }
-                street.frame(scene, camera, idiaPlayer.visibleModel?.position, settings.reduced || isPaused || isInfoModalOpen(), guards);
+                street.frame(scene, camera, idiaPlayer.visibleModel?.position, settings.reduced || isPaused || isInfoModalOpen(), guards, inspectionDialog.open && !settings.reduced);
                 syncStreetAudio();
             } finally {
                 if (rosterPortrait) frameGameplayCamera();
@@ -2029,7 +2049,9 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=cash-stop';
             const visibleCharacter = hoveringVenus ? idiaPlayer.visibleModel?.visible
                 : guardsById[hoveredCharacter]?.model?.visible;
             const canReadSign = visibleSign && !isPaused && !isInfoModalOpen();
-            notices.showStatsHint(canReadSign ? 'Press R to read.' : canReadStats && visibleCharacter
+            const plateNumber = visibleSign?.vehicle?.plateNumber;
+            const readHint = plateNumber ? `Press R to read ${plateNumber}’s rear window.` : 'Press R to read.';
+            notices.showStatsHint(canReadSign ? readHint : canReadStats && visibleCharacter
                 ? hoveringVenus ? `Click ${idiaName()} to read stats` : 'Click cupid to read stats'
                 : '');
 
@@ -2108,7 +2130,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=cash-stop';
         }
 
         function animate() {
-            if (streetAudio && (!sceneEntry.isConnected || sceneEntry.getAttribute("aria-hidden") === "true")) stopStreetAudio();
+            if (streetAudio && (!sceneEntry.isConnected || (sceneEntry.getAttribute('aria-hidden') === 'true' && !briefingAudio()))) stopStreetAudio();
             requestAnimationFrame(animate);
             // Keep this visitor online without advancing the local clock or CUPIDs.
             if (introReplay.open) {
@@ -2121,6 +2143,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=cash-stop';
                 clock.getDelta();
                 // The default camera points at the floor from a different angle until Venus loads.
                 if (entranceState !== 'idle' && !document.hidden) renderEpisodeFrame();
+                else if (briefingAudio()) syncStreetAudio();
                 return;
             }
             if (!document.hidden) {
@@ -2129,7 +2152,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=cash-stop';
             
             if (isPaused || document.hidden || isInfoModalOpen()) {
                 readPrompt.hidden = true;
-                if ((readingDialog.open || cashInspection.open) && !document.hidden) updatePopulation(guards);
+                if ((readingDialog.open || inspectionDialog.open) && !document.hidden) updatePopulation(guards);
                 idiaPlayer.update(0);
                 updateIdiaProgress();
                 updateIdiaNameTags();
@@ -2137,10 +2160,17 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=cash-stop';
                 if (!performanceDeparture) updateHQPerformance(0);
                 const delta = clock.getDelta();
                 if (!document.hidden) {
-                    if (cameraFocusTransition && (cashInspection.open ||
+                    if (cameraFocusTransition && (inspectionDialog.open ||
                         ((activeCupidCardGuardId !== null || idiaIdCamera) && cameraFocusTransition.guard))) {
-                        if (updateCameraFocus(delta)) cameraFocusTransition = null;
-                        controls.update();
+                        if (updateCameraFocus(delta)) {
+                            cameraFocusTransition = null;
+                            if (inspection?.returning) {
+                                inspection = null;
+                                inspectionDialog.close();
+                            }
+                        }
+                        if (inspectionDialog.open) camera.lookAt(controls.target);
+                        else controls.update();
                     }
                     renderEpisodeFrame();
                 }
@@ -2363,36 +2393,55 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=cash-stop';
             return owner === cashStackTarget && !street.cashViewClear(camera.position, hit.point) ? undefined : owner;
         }
 
-        function inspectCashStack() {
-            const bounds = new THREE.Box3().setFromObject(francCargo);
-            const target = bounds.getCenter(new THREE.Vector3());
-            const size = bounds.getSize(new THREE.Vector3());
+        function beginInspection(id, target, normal, width, height, depth = 0) {
             const halfFov = THREE.MathUtils.degToRad(camera.fov / 2);
-            const distance = size.length() * 0.6 / (Math.tan(halfFov) * Math.min(1, camera.aspect));
-            const facing = new THREE.Vector3(0, 0, 1).applyQuaternion(francCargo.quaternion);
-            const side = facing.dot(camera.position.clone().sub(target)) < 0 ? -1 : 1;
-            const destination = facing.multiplyScalar(side * distance);
-            destination.y = Math.max(size.y * 0.24, 1.5);
-            destination.add(target);
+            const distance = Math.max(width / camera.aspect, height) * 0.68 / Math.tan(halfFov) + depth / 2;
+            const destination = target.clone().addScaledVector(normal, distance);
+            if (id === cashStackTarget) destination.y += Math.max(height * 0.24, 1.5);
             const fromCamera = camera.position.clone();
             const fromTarget = controls.target.clone();
-            const toCamera = street.cashViewClear(destination, target) ? destination : fromCamera.clone();
-            cashCamera = { position: fromCamera, target: fromTarget };
-            cameraFocusTransition = {
-                fromCamera, fromTarget, toCamera, toTarget: target, elapsed: 0, duration: 0.5,
-            };
-            cashInspection.showModal();
+            const toCamera = street.cashViewClear(destination, target.clone().addScaledVector(normal, 0.3))
+                ? destination : fromCamera.clone().lerp(target, 0.30);
+            inspection = { id, position: fromCamera, target: fromTarget, returning: false };
+            cameraFocusTransition = { fromCamera, fromTarget, toCamera, toTarget: target, elapsed: 0, duration: 0.55 };
+            inspectionDialog.showModal();
             setHoveredCharacter(null);
             playSelectionSound();
         }
 
-        cashInspection.addEventListener('close', () => {
-            if (!cashCamera) return;
-            cameraFocusTransition = null;
-            camera.position.copy(cashCamera.position);
-            controls.target.copy(cashCamera.target);
-            controls.update();
-            cashCamera = null;
+        function inspectCashStack() {
+            const bounds = new THREE.Box3().setFromObject(francCargo);
+            const target = bounds.getCenter(new THREE.Vector3());
+            const size = bounds.getSize(new THREE.Vector3());
+            const facing = new THREE.Vector3(0, 0, 1).applyQuaternion(francCargo.quaternion);
+            if (facing.dot(camera.position.clone().sub(target)) < 0) facing.negate();
+            beginInspection(cashStackTarget, target, facing, Math.hypot(size.x, size.z), size.y, Math.min(size.x, size.z));
+        }
+
+        function returnFromInspection() {
+            if (!inspection || inspection.returning) return;
+            inspection.returning = true;
+            cameraFocusTransition = {
+                fromCamera: camera.position.clone(), fromTarget: controls.target.clone(),
+                toCamera: inspection.position, toTarget: inspection.target, elapsed: 0, duration: 0.45,
+            };
+        }
+
+        inspectionDialog.addEventListener('cancel', event => {
+            event.preventDefault();
+            returnFromInspection();
+        });
+        inspectionDialog.addEventListener('click', event => {
+            if (!inspection || inspection.returning) return;
+            const bounds = sceneCanvas.getBoundingClientRect();
+            if (!bounds.width || !bounds.height) return;
+            cupidPointer.set(2 * (event.clientX - bounds.left) / bounds.width - 1,
+                1 - 2 * (event.clientY - bounds.top) / bounds.height);
+            cupidRaycaster.setFromCamera(cupidPointer, camera);
+            const hit = inspection.id === cashStackTarget
+                ? cupidRaycaster.intersectObjects(francCargo.children, false).length > 0
+                : street.inspectableSignAtRay(idiaPlayer.visibleModel.position, cupidRaycaster.ray, true)?.id === inspection.id;
+            if (!hit) returnFromInspection();
         });
 
         sceneCanvas.addEventListener('pointerup', (event) => {
@@ -2409,8 +2458,9 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=cash-stop';
                 selectCupidInScene(owner);
             } else if (owner === undefined) {
                 const actor = readingActor();
-                const sign = actor && street.vehicleSignAtRay(actor.position, cupidRaycaster.ray);
-                if (sign) openReadableSign(sign);
+                const sign = actor && street.inspectableSignAtRay(actor.position, cupidRaycaster.ray);
+                if (sign) beginInspection(sign.id, new THREE.Vector3(...sign.point),
+                    new THREE.Vector3(...sign.normal), sign.width, sign.height);
             }
         });
 
