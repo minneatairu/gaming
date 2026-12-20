@@ -2,7 +2,7 @@ import { createNotifications } from '/episode-one/notifications.js?v=funding-pro
 import { createCharacterContacts } from '/episode-one/character-contacts.js?v=dynamic-camera';
 import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js?v=45-105';
 import { createStreetAudio } from '/episode-one/street-audio.js';
-import { createIgunStreet } from '/episode-one/igun-street.js?v=arch-strand-and-cash-stop';
+import { createIgunStreet } from '/episode-one/igun-street.js?v=weathered-rear-plates';
 import { createHeelClick } from '/episode-one/heel-click.js';
 import { createCastLighting } from '/episode-one/cast-lighting.js';
 import { createPopulation } from '/episode-one/population.js';
@@ -293,21 +293,16 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=cash-stop';
         const noteHost = 'https://pub-6ac46bb2758e4dd9acb46b3adf799d66.r2.dev';
         const noteLoader = new THREE.TextureLoader();
         const paperEdge = new THREE.MeshStandardMaterial({ color: 0xc9b68b, roughness: 0.9 });
-        const noteFaces = ['front', 'back'].map(side => {
-            const face = new THREE.MeshStandardMaterial({
-                color: 0xd8c9a2, roughness: 0.85,
-            });
-            noteLoader.load(noteHost + '/francs-' + side + '.png', texture => {
-                texture.colorSpace = THREE.SRGBColorSpace;
-                face.color.set(0xffffff);
-                face.map = texture;
-                face.emissive.set(0xffffff);
-                face.emissiveMap = texture;
-                face.emissiveIntensity = 0.24;
-                face.needsUpdate = true;
-            }, undefined, () => console.warn('Could not load franc note artwork:', side));
-            return face;
-        });
+        const noteFace = new THREE.MeshStandardMaterial({ color: 0xd8c9a2, roughness: 0.85 });
+        noteLoader.load(noteHost + '/francs-front.png', texture => {
+            texture.colorSpace = THREE.SRGBColorSpace;
+            noteFace.color.set(0xffffff);
+            noteFace.map = texture;
+            noteFace.emissive.set(0xffffff);
+            noteFace.emissiveMap = texture;
+            noteFace.emissiveIntensity = 0.24;
+            noteFace.needsUpdate = true;
+        }, undefined, () => console.warn('Could not load the franc note artwork'));
         const bundleWidth = street.scale * 0.62;
         const bundleDepth = street.scale * 0.19;
         const bundleHeight = street.scale * 0.40;
@@ -316,8 +311,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=cash-stop';
         const bandMaterial = new THREE.MeshStandardMaterial({
             color: 0xece0bd, roughness: 1, transparent: true, opacity: 0.5, depthWrite: false,
         });
-        // The negative Z face points toward the rear of the vehicle.
-        const bundleMaterials = [paperEdge, paperEdge, paperEdge, paperEdge, noteFaces[1], noteFaces[0]];
+        const bundleMaterials = [paperEdge, paperEdge, paperEdge, paperEdge, noteFace, noteFace];
 
         function francBundleCount(amountUSD) {
             if (!Number.isFinite(amountUSD) || amountUSD <= 0) return 0;
@@ -334,15 +328,27 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=cash-stop';
             for (let i = 0; i < count; i++) addFrancBundle();
         }
 
+        // Small, fixed offsets keep the bundles resting flat while breaking up the grid.
+        const bundlePlacements = [
+            { outward: 0, depth: 0, yaw: 0 },
+            { outward: 0.045, depth: 0.06, yaw: 0.065 },
+            { outward: 0.02, depth: -0.06, yaw: -0.05 },
+            { outward: 0, depth: 0, yaw: 0 },
+            { outward: 0.035, depth: 0.04, yaw: -0.06 },
+        ];
+
         function addFrancBundle() {
             const index = francCargo.children.length;
+            const side = index % 2 === 0 ? -1 : 1;
+            const placement = bundlePlacements[index % bundlePlacements.length];
             const bundle = new THREE.Mesh(bundleGeometry, bundleMaterials);
             bundle.add(new THREE.Mesh(bandGeometry, bandMaterial));
             bundle.position.set(
-                (index % 2 - 0.5) * bundleWidth * 1.04,
+                side * bundleWidth * (0.52 + placement.outward),
                 (Math.floor(index / 6) + 0.5) * bundleHeight * 1.015,
-                (Math.floor(index / 2) % 3 - 1) * bundleDepth * 1.35,
+                ((Math.floor(index / 2) % 3 - 1) * 1.35 + placement.depth) * bundleDepth,
             );
+            bundle.rotation.y = placement.yaw;
             francCargo.add(bundle);
         }
 

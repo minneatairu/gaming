@@ -2867,6 +2867,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       mid = point(0.5, 0.5, -0.018);
     for (let i = 0; i < inner.length; i++) face([mid, inner[i], inner[(i + 1) % inner.length]], DARK, 5);
   }
+  const BUS_ROOF_HEIGHT = 2.2;
   function bus(c, lit, doorsClosed = false) {
     data = [];
     let lights = [],
@@ -3036,7 +3037,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     fp(0.925, 1, 0.1, 0.91, c);
     win([Q(0.075, 0.1), Q(0.925, 0.1), Q(0.925, 0.91), Q(0.075, 0.91)], [0, 0, -1]);
     let sections = [-1.32, -1.16, 1.7, rear],
-      hs = [2.09, 2.2, 2.2, 2.09],
+      hs = [2.09, BUS_ROOF_HEIGHT, BUS_ROOF_HEIGHT, 2.09],
       ring = (i) => [
         [-half, top, sections[i]],
         [-half * 0.94, hs[i] - 0.035, sections[i]],
@@ -4464,9 +4465,9 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       makeV(3, 'bus', 6, 1, 3.5, 2),
       makeV(4, 'keke', 68, -1, 6.7, 0),
       makeV(5, 'keke', -0.8, 1, 6.9, 1),
-      makeV(6, 'keke', 1, -1, 5.7, 2),
-      makeV(7, 'keke', 42, 1, 6.2, 3),
-      makeV(8, 'keke', 114, 1, 5.9, 4),
+      makeV(6, 'keke', 147, -1, 5.7, 2, true),
+      makeV(7, 'keke', -27, 1, 6.2, 3, true),
+      makeV(8, 'keke', -27, 1, 5.9, 4, true),
       makeV(9, 'bus', 4, 1, 3.8, 3),
       makeV(10, 'bus', 22, -1, 4.1, 4),
       makeV(11, 'bus', 26, 1, 3.5, 5),
@@ -4483,6 +4484,9 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       makeV(20, 'bus', -27, 1, 4.4, 2, true),
       makeV(21, 'keke', 147, -1, 5.9, 1, true),
     ];
+  // The powered fleet contains 12 vehicles, including both collection vehicles.
+  const poweredFleet = fleet.filter(vehicle => !vehicle.extra);
+  const outageFleet = [...extras, ...fleet.filter(vehicle => vehicle.extra)];
   const bays = [
     ['bus', 4.45, 4, 1, 0.26],
     ['bus', -4.28, 22, -1, -0.38],
@@ -4500,9 +4504,31 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     const ctx = artwork.getContext('2d');
     ctx.beginPath();
     ctx.roundRect(2, 2, 252, 124, 11);
-    ctx.fillStyle = '#deddd2';
+    const enamel = ctx.createLinearGradient(0, 0, 0, 128);
+    enamel.addColorStop(0, '#e4d5b4');
+    enamel.addColorStop(0.55, '#ddcb9f');
+    enamel.addColorStop(1, '#b9a47e');
+    ctx.fillStyle = enamel;
     ctx.fill();
-    ctx.strokeStyle = '#777a76';
+
+    ctx.save();
+    ctx.clip();
+    for (const [x, y, radius] of [[17, 13, 23], [235, 14, 28], [23, 111, 32], [236, 116, 33]]) {
+      const stain = ctx.createRadialGradient(x, y, 0, x, y, radius);
+      stain.addColorStop(0, 'rgba(93, 65, 36, 0.34)');
+      stain.addColorStop(1, 'rgba(93, 65, 36, 0)');
+      ctx.fillStyle = stain;
+      ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2);
+    }
+    ctx.fillStyle = 'rgba(84, 61, 40, 0.18)';
+    for (let i = 0; i < 150; i++) {
+      const x = (i * 97 + 13) % 256;
+      const y = (i * 43 + 11) % 128;
+      ctx.fillRect(x, y, 1 + i % 3, 1);
+    }
+    ctx.restore();
+
+    ctx.strokeStyle = '#8d7b5f';
     ctx.lineWidth = 3;
     ctx.stroke();
 
@@ -4516,10 +4542,10 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     ctx.font = '700 9px Arial, sans-serif';
     ctx.fillText('HEART BEAT OF THE NATION', 128, 43);
 
-    ctx.font = '900 48px Arial, sans-serif';
+    ctx.font = '900 44px Arial, sans-serif';
     ctx.textAlign = 'left';
     const glyphs = Array.from(number, glyph => ({ glyph, width: ctx.measureText(glyph).width }));
-    const idWidth = 220;
+    const idWidth = 210;
     const tracking = (idWidth - glyphs.reduce((total, glyph) => total + glyph.width, 0)) / (glyphs.length - 1);
     let x = (artwork.width - idWidth) / 2;
     for (const { glyph, width } of glyphs) {
@@ -4563,7 +4589,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     nextJam = firstJamDelay;
     spawnTimer = 0;
 
-    traffic = fleet.slice();
+    traffic = poweredFleet.slice();
     for (const b of bays) b.owner = null;
     for (const v of [...fleet, ...extras])
       Object.assign(v, {
@@ -4964,7 +4990,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   }
   function jam() {
     if (blocker) return;
-    let choices = traffic.filter((v) => v.type === 'bus' && !v.collector && v.state === 'cruise' && v.z > 3 && v.z < 100);
+    let choices = traffic.filter((v) => v.type === 'bus' && !v.collector && !v.retire && v.state === 'cruise' && v.z > 3 && v.z < 100);
     let v = choices[0];
     if (v) {
       blocker = v;
@@ -4987,7 +5013,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     if (nepa) {
       spawnTimer -= dt;
       if (spawnTimer <= 0) {
-        let v = extras.find((v) => !traffic.includes(v) && !occupied(v, v.lane, v.start, baseYaw(v)));
+        let v = outageFleet.find((v) => !traffic.includes(v) && !occupied(v, v.lane, v.start, baseYaw(v)));
         if (v) {
           Object.assign(v, {
             x: v.lane,
@@ -5716,13 +5742,13 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     return null;
   }
   function collectionVehicleRoof(vehicle = collectionVehicle) {
-    const roofHeight = vehicle.type === 'keke' ? 1.98 : 2.03;
+    const roofHeight = vehicle.type === 'keke' ? 1.98 : BUS_ROOF_HEIGHT;
     const [x, y, z] = local([0, roofHeight, 0], vehicle);
     return { x: x * scale, y: groundLevel + y * scale, z: (entranceZ - z) * scale, yaw: -vehicle.a };
   }
   function advanceTraffic(dt, actor, guards = [], allowJams = false, reduced = false) {
     // Let normal traffic move during the entrance without consuming the initial grace period.
-    if (!allowJams) nextJam = clock + dt + firstJamDelay;
+    if (!allowJams || reduced) nextJam = clock + dt + firstJamDelay;
     pedestrians.length = 0;
     for (const guard of guards) {
       if (guard.model?.visible) pedestrians.push({ ...navigation.local(guard.model.position), vx: 0, vz: 0 });
@@ -5734,7 +5760,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     }
     const steps = Math.max(1, Math.ceil(dt / 0.025));
     for (let i = 0; i < steps; i++) {
-      if (!reduced) update(dt / steps);
+      if (!reduced || nepa || traffic.some(vehicle => vehicle.retire)) update(dt / steps);
       if (actor && dt > 0) {
         followWithCollectionVehicle(dt / steps);
         followWithCollectionVehicle(dt / steps, cashVehicle);
