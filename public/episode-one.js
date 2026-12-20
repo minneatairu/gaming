@@ -2,7 +2,7 @@ import { createNotifications } from '/episode-one/notifications.js?v=funding-pro
 import { createCharacterContacts } from '/episode-one/character-contacts.js?v=dynamic-camera';
 import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js?v=45-105';
 import { createStreetAudio } from '/episode-one/street-audio.js';
-import { createIgunStreet } from '/episode-one/igun-street.js?v=stick-no-bills';
+import { createIgunStreet } from '/episode-one/igun-street.js?v=rear-plates';
 import { createHeelClick } from '/episode-one/heel-click.js';
 import { createCastLighting } from '/episode-one/cast-lighting.js';
 import { createPopulation } from '/episode-one/population.js';
@@ -303,13 +303,14 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=dynamic-camera';
             }, undefined, () => console.warn('Could not load franc note artwork:', side));
             return face;
         });
-        const bundleWidth = street.scale * 0.46;
-        const bundleDepth = street.scale * 0.29;
-        const bundleHeight = street.scale * 0.13;
+        const bundleWidth = street.scale * 0.52;
+        const bundleDepth = street.scale * 0.15;
+        const bundleHeight = street.scale * 0.33;
         const bundleGeometry = new THREE.BoxGeometry(bundleWidth, bundleHeight, bundleDepth);
         const bandGeometry = new THREE.BoxGeometry(bundleWidth * 0.25, bundleHeight * 1.015, bundleDepth * 1.015);
         const bandMaterial = new THREE.MeshStandardMaterial({ color: 0xece0bd, roughness: 1 });
-        const bundleMaterials = [paperEdge, paperEdge, noteFaces[0], noteFaces[1], paperEdge, paperEdge];
+        // The negative Z face points toward the rear of the vehicle.
+        const bundleMaterials = [paperEdge, paperEdge, paperEdge, paperEdge, noteFaces[1], noteFaces[0]];
 
         function addFrancBundle() {
             const index = francCargo.children.length;
@@ -318,7 +319,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=dynamic-camera';
             bundle.position.set(
                 (index % 2 - 0.5) * bundleWidth * 1.04,
                 (Math.floor(index / 6) + 0.5) * bundleHeight * 1.015,
-                (Math.floor(index / 2) % 3 - 1) * bundleDepth * 1.04,
+                (Math.floor(index / 2) % 3 - 1) * bundleDepth * 1.35,
             );
             francCargo.add(bundle);
         }

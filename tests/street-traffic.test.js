@@ -61,10 +61,13 @@ test('street startup chooses separate ball and franc carriers with the correspon
     const local = (point, vehicle) => [vehicle.x, point[1], vehicle.z];
     ${source.slice(source.indexOf('function makeV('), source.indexOf('const bays = ['))}
     ${source.slice(source.indexOf('function collectionVehicleRoof'), source.indexOf('function advanceTraffic'))}
-    return { collectors: fleet.filter(vehicle => vehicle.collector), roof: collectionVehicleRoof(), cashRoof: collectionVehicleRoof(cashVehicle) };
+    return { vehicles: [...fleet, ...extras], collectors: fleet.filter(vehicle => vehicle.collector), roof: collectionVehicleRoof(), cashRoof: collectionVehicleRoof(cashVehicle) };
   `);
   for (const [roll, type, length, height] of [[0.49, 'bus', 4.15, 2.03], [0.5, 'keke', 2.45, 1.98]]) {
-    const { collectors, roof, cashRoof } = start(roll);
+    const { vehicles, collectors, roof, cashRoof } = start(roll);
+    assert.deepEqual(vehicles.map(vehicle => vehicle.plateNumber),
+      Array.from({ length: 21 }, (_, index) => 'U-' + String(index + 1).padStart(3, '0')));
+    assert.equal(Object.getOwnPropertyDescriptor(vehicles.at(-1), 'plateNumber').writable, false);
     assert.equal(collectors.length, 2);
     assert.equal(collectors[0].type, type);
     assert.equal(collectors[0].length, length);
