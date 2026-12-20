@@ -186,7 +186,7 @@ test('the gameplay camera keeps clear of a turning bus and a CUPID, then restore
   assert.equal(restored.yaw, framing.yaw);
 });
 
-test('reading a bus selects its own lettering when the rear window is in view', () => {
+test('reading a bus or keke selects its own artwork when the rear window is in view', () => {
   const street = require('node:fs').readFileSync('public/episode-one/igun-street.js', 'utf8');
   const bus = { type: 'bus', index: 1, x: 0, z: 0, a: 0, width: 1.86, length: 4.15 };
   const traffic = [bus];
@@ -195,11 +195,18 @@ test('reading a bus selects its own lettering when the rear window is in view', 
     const navigation = { local: ({ x, z }) => ({ x, z }) };
     const scale = 1, groundLevel = 0, entranceZ = 0;
     const sayings = [['GOD DEY'], ['NO CONDITION', 'IS PERMANENT']];
+    const shortSayings = [['NO SHAKING']];
+    const rearLettering = {
+      bus: { width: 1.4, height: .5, y: 1.635, z: 1.8965, lower: .4, upper: 2.03 },
+      keke: { width: .76, height: .38, y: 1.413, z: 1.025, lower: .38, upper: 1.98 },
+    };
+    const decals = [null, { artwork: { toDataURL: () => 'data:image/png;base64,bus' } }];
+    const kdecals = [{ artwork: { toDataURL: () => 'data:image/png;base64,keke' } }];
     const vehicleWarp = point => point;
     const humpVehicleHeight = () => 0;
     const local = (point, vehicle) => [point[0] + vehicle.x, point[1], point[2] + vehicle.z];
     ${street.slice(street.indexOf('function signViewClear('), street.indexOf('  let motion;', street.indexOf('function signViewClear(')))}
-    return { read: readableSign, click: busSignAtRay };
+    return { read: readableSign, click: vehicleSignAtRay };
   `)(fixture(traffic), traffic, [poster], []);
   const venus = { x: 0, y: 0, z: 4 };
   const rearCamera = { x: 0, y: 1.8, z: 8 };
@@ -209,4 +216,10 @@ test('reading a bus selects its own lettering when the rear window is in view', 
   assert.equal(click(venus, { origin: rearCamera, direction: { x: 0, y: 0, z: 1 } }).transcript,
     'NO CONDITION\nIS PERMANENT');
   assert.equal(click(venus, { origin: { ...rearCamera, x: 2 }, direction: { x: 0, y: 0, z: 1 } }), null);
+  assert.equal(click(venus, { origin: rearCamera, direction: { x: 0, y: 0, z: 1 } }).artworkURL(),
+    'data:image/png;base64,bus');
+  traffic[0] = { ...bus, type: 'keke', index: 0, width: 1.38, length: 2.45 };
+  assert.equal(read(venus, rearCamera, () => 0.1).transcript, 'NO SHAKING');
+  assert.equal(click(venus, { origin: rearCamera, direction: { x: 0, y: 0, z: 1 } }).artworkURL(),
+    'data:image/png;base64,keke');
 });

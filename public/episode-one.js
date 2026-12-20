@@ -2,7 +2,7 @@ import { createNotifications } from '/episode-one/notifications.js?v=funding-pro
 import { createCharacterContacts } from '/episode-one/character-contacts.js?v=dynamic-camera';
 import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js?v=45-105';
 import { createStreetAudio } from '/episode-one/street-audio.js';
-import { createIgunStreet } from '/episode-one/igun-street.js?v=click-bus-text';
+import { createIgunStreet } from '/episode-one/igun-street.js?v=arch-word-spacing';
 import { createHeelClick } from '/episode-one/heel-click.js';
 import { createCastLighting } from '/episode-one/cast-lighting.js';
 import { createPopulation } from '/episode-one/population.js';
@@ -1443,7 +1443,8 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=dynamic-camera';
                 sign = visibleSign;
             }
             if (!sign) return false;
-            const { title, transcript, image } = sign;
+            const { title, transcript, aspectRatio } = sign;
+            const image = sign.artworkURL?.() ?? sign.image;
             const artwork = readingDialog.querySelector('img');
             readingDialog.setAttribute('aria-label', title);
             const inscription = readingDialog.querySelector('p');
@@ -1451,6 +1452,8 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=dynamic-camera';
             inscription.textContent = image ? '' : transcript;
             artwork.alt = image ? transcript : '';
             artwork.hidden = !image;
+            artwork.toggleAttribute('data-vehicle-lettering', Boolean(image && aspectRatio));
+            if (aspectRatio) artwork.style.setProperty('--lettering-aspect', String(aspectRatio));
             if (image) artwork.src = image;
             else artwork.removeAttribute('src');
             readingDialog.showModal();
@@ -2281,7 +2284,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=dynamic-camera';
                 selectCupidInScene(owner);
             } else if (owner === undefined) {
                 const actor = readingActor();
-                const sign = actor && street.busSignAtRay(actor.position, cupidRaycaster.ray);
+                const sign = actor && street.vehicleSignAtRay(actor.position, cupidRaycaster.ray);
                 if (sign) openReadableSign(sign);
             }
         });
