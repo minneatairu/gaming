@@ -30,6 +30,11 @@ export default function EpisodeExperience() {
         <img alt="" hidden />
         <p id="street-reading-transcript" />
       </dialog>
+      <dialog id="cash-inspection" aria-label="Money stack close-up" aria-keyshortcuts="Escape">
+        <form method="dialog">
+          <GameButton type="submit" size="small">Back</GameButton>
+        </form>
+      </dialog>
       <div id="venus-goals" hidden aria-live="polite">
         <p data-listen={hints.listen} data-identify={hints.identify} />
       </div>
@@ -56,6 +61,11 @@ export default function EpisodeExperience() {
               </svg>
               <span className="episode-map-entrance-label">Gate</span>
             </span>
+            <button type="button" id="episode-map-home" aria-label="Return to the gate" title="Return to the gate">
+              <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="m3 10 9-7 9 7M5 9v11h5v-6h4v6h5V9" />
+              </svg>
+            </button>
             <span className="episode-map-direction north" aria-hidden="true">N</span>
             <span className="episode-map-direction south" aria-hidden="true">S</span>
             <span className="episode-map-direction east" aria-hidden="true">E</span>

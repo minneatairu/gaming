@@ -1742,41 +1742,80 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   })();
   // Entrance activity: small roadside parasols outside the arch, separate from stalls.
   const entranceUmbrellaSpecs = [
-    { x: -9.88, z: -1.50, r: 1.38, h: 2.77, angle: .17, palette: ['#C08EBA', '#DAB1CE', '#B680AD', '#D1A3C3'] },
-    { x: -13.22, z: -.59, r: 1.25, h: 2.59, angle: .53, palette: ['#ACA5D3', '#CEC6EA', '#BDB4DF'] },
-    { x: 9.85, z: -1.13, r: 1.46, h: 2.72, angle: .29, palette: ['#BD3C56', '#D34E64', '#AA3048', '#C84159'] }
+    { x: -9.98, z: -1.50, r: 1.69, h: 2.77, angle: .17, tilt: [-.16, .12],
+      palette: ['#00805B', '#DECCA2'], damaged: true },
+    { x: -13.65, z: -.59, r: 1.58, h: 2.72, angle: .53, tilt: [.10, -.15],
+      palette: ['#009CA9', '#EEECE2'] },
+    { x: 10.02, z: -1.13, r: 1.80, h: 2.82, angle: .29, tilt: [.16, .09],
+      palette: ['#B62E29', '#E1812F'] },
   ];
   const entrancePropBoxes = [], entranceRoofBoxes = [];
   function umbrella(spec, index) {
-    const { x, z, r, h, angle, palette } = spec, N = 8;
-    let pole = [x + .09 * Math.sin(index * 2), h - .13, z + .055 * Math.cos(index * 2)];
-    rod([x, 0, z], pole, .031, '#68675D', data, 10);
-    // Rough concrete ballast and a collar, so the umbrella is anchored to the ground.
+    const { x, z, r, h, angle, tilt, palette, damaged } = spec;
+    const ribs = 8, strips = 12, rings = 6;
+    const pole = [x - tilt[0] * 1.3, h, z - tilt[1] * 1.3];
+    rod([x, 0, z], [pole[0], h - .13, pole[2]], .031, '#68675D', data, 10);
+    // Weathered concrete ballast anchors the leaning pole.
     rod([x, .01, z], [x, .20, z], .20, '#77766D', data, 12);
     rod([x, .19, z], [x, .26, z], .09, '#484943', data, 10);
-    entrancePropBoxes.push([x - .21, 0, z - .21, x + .21, .26, z + .21], [x - .065, .2, z - .065, x + .14, h, z + .12]);
-    const P = (j, u, t) => {
-      const a = angle + (j + u) * 2 * PI / N;
-      // Slight sag between ribs, flared lower hem, and independent small fabric variation.
-      const scallop = Math.sin(PI * u), rr = r * t * (1 - .045 * scallop * Math.pow(t, 3)), yy = h - .64 * Math.pow(t, 1.82) - .105 * scallop * Math.pow(t, 2.1) + .028 * t * Math.sin(a * 3 + index * 2);
-      return [pole[0] + rr * Math.cos(a), yy, pole[2] + rr * Math.sin(a)];
-    };
-    for (let j = 0; j < N; j++) {
-      for (let k = 0; k < 5; k++)
-        for (let q = 0; q < 4; q++) {
-          let u = q / 4, v = (q + 1) / 4, t = k / 5, T = (k + 1) / 5;
-          face([P(j, u, t), P(j, v, t), P(j, v, T), P(j, u, T)], shade(palette[j % palette.length], .93 + .065 * Math.sin(j * 1.9 + index)), 8);
-        }
-      let A = P(j, 0, 0), B = P(j, 0, .56), C = P(j, 0, 1);
-      rod(A.map((v, i) => i === 1 ? v - .028 : v), B.map((v, i) => i === 1 ? v - .027 : v), .011, '#6C6D64', data, 6);
-      rod(B.map((v, i) => i === 1 ? v - .027 : v), C.map((v, i) => i === 1 ? v - .025 : v), .011, '#6C6D64', data, 6);
-      for (let k = 0; k < 4; k++) {
-        const a = P(j, k / 4, 1), b = P(j, (k + 1) / 4, 1), aa = a.map((v, i) => i === 1 ? v - .095 : v), bb = b.map((v, i) => i === 1 ? v - .095 : v);
-        face([a, b, bb, aa], shade(palette[j % palette.length], .86), 8);
-      }
+    entrancePropBoxes.push([x - .21, 0, z - .21, x + .21, .26, z + .21],
+      [Math.min(x, pole[0]) - .065, .2, Math.min(z, pole[2]) - .065,
+        Math.max(x, pole[0]) + .065, h, Math.max(z, pole[2]) + .065]);
+
+    function point(panel, across, depth) {
+      const a = angle + (panel + across) * 2 * PI / ribs;
+      const scallop = Math.sin(PI * across);
+      // One quadrant folds inward around a bent rib, with a lower, uneven rim.
+      const fold = damaged ? Math.max(0, Math.cos(a - 3.85)) ** 4 : 0;
+      const reach = r * depth * (1 - .045 * scallop * depth ** 3 - .39 * fold * depth);
+      const dx = reach * Math.cos(a), dz = reach * Math.sin(a);
+      const y = h - .64 * depth ** 1.82 - .105 * scallop * depth ** 2.1
+        - .73 * fold * depth ** 1.4 + dx * tilt[0] + dz * tilt[1];
+      return [pole[0] + dx, y, pole[2] + dz];
     }
-    rod([pole[0], h - .07, pole[2]], [pole[0], h + .08, pole[2]], .042, '#59574B', data, 10);
-    entranceRoofBoxes.push([x - r, h - .84, z - r, x + r, h + .09, z + r]);
+
+    function fabricEdge(panel, across) {
+      if (!damaged || (panel !== 3 && panel !== 5 && panel !== 6)) return 1;
+      const center = panel === 5 ? .65 : .40;
+      const split = Math.max(0, 1 - Math.abs(across - center) / .34);
+      return 1 - split * (.65 + .12 * Math.sin(across * 57 + panel));
+    }
+
+    function lower(p, amount) {
+      return [p[0], p[1] - amount, p[2]];
+    }
+    let low = h, high = h;
+    for (let j = 0; j < ribs; j++) {
+      const color = palette[j % palette.length];
+      for (let q = 0; q < strips; q++) {
+        const u = q / strips, v = (q + 1) / strips;
+        const edge = fabricEdge(j, u), nextEdge = fabricEdge(j, v);
+        for (let k = 0; k < rings; k++) {
+          const t = k / rings, end = (k + 1) / rings;
+          const grime = .86 + .065 * Math.sin(j * 2.4 + q * .8 + k * .72 + index)
+            + .075 * Math.sin(q * 1.33 - k * 1.07 + j) - .095 * end;
+          const corners = [point(j, u, t * edge), point(j, v, t * nextEdge),
+            point(j, v, end * nextEdge), point(j, u, end * edge)];
+          for (const p of corners) {
+            low = Math.min(low, p[1]);
+            high = Math.max(high, p[1]);
+          }
+          face(corners, shade(color, grime), 8);
+        }
+        const a = point(j, u, edge), b = point(j, v, nextEdge);
+        // The intact rim has a hem. The tears expose the uneven cut edge.
+        if (edge === 1 && nextEdge === 1)
+          face([a, b, lower(b, .11), lower(a, .11)], shade(color, .73), 8);
+      }
+      const hub = lower(point(j, 0, 0), .028);
+      const middle = lower(point(j, 0, .56), .027);
+      const tip = lower(point(j, 0, 1), .025);
+      rod(hub, middle, .013, '#62594B', data, 6);
+      rod(middle, tip, .013, '#62594B', data, 6);
+    }
+    rod(lower(pole, .07), [pole[0], h + .08, pole[2]], .042, '#59574B', data, 10);
+    entranceRoofBoxes.push([pole[0] - r, low - .11, pole[2] - r,
+      pole[0] + r, Math.max(high, h + .08), pole[2] + r]);
   }
   for (let i = 0; i < entranceUmbrellaSpecs.length; i++)
     umbrella(entranceUmbrellaSpecs[i], i);
@@ -5517,6 +5556,13 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     },
   ];
 
+  function cashViewClear(from, point) {
+    const localPoint = p => [p.x / scale, (p.y - groundLevel) / scale, entranceZ - p.z / scale];
+    const start = localPoint(from), end = localPoint(point);
+    return motion.cameraCast(start, end, cameraObstacles, 0) >= 1 &&
+      !traffic.some(v => !v.remove && motion.vehicleCameraCast(start, end, v, 0) < 1);
+  }
+
   function signViewClear(from, sign) {
     const { point, axis, side, vehicle } = sign;
     if (vehicle) {
@@ -5634,6 +5680,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   const navigation = createStreetNavigation(scale, entranceZ, obstacles, vehicleGap);
   const cupidTraffic = createCupidTraffic(navigation, scale, sample, parkPath, baseYaw, pedClearance);
   function spawn(location) {
+    const gate = location === 'gate';
     const [x, z] = location === 'stall' ? [5.25, 8.7] : [3.7, -4.7];
     // Traffic may be parked on the requested spot. Use the closest clear approach.
     for (let r = 0; r < 6; r += 0.25) {
@@ -5641,10 +5688,12 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
         const a = (i * PI) / 8,
           px = x + r * Math.cos(a),
           pz = z + r * Math.sin(a);
-        if (navigation.clear(px, pz) && vehicleGap(px, pz) > 0.1) return { x: px, z: pz };
+        if (gate && (pz > -2 || pedestrians.some(p => p !== player && Math.hypot(p.x - px, p.z - pz) < 1.2))) continue;
+        if (navigation.clear(px, pz, gate ? 0.7 : undefined) && vehicleGap(px, pz) > (gate ? 0.3 : 0.1))
+          return { x: px, z: pz };
       }
     }
-    return { x: 0, z: entranceZ };
+    return gate ? null : { x: 0, z: entranceZ };
   }
   function elevation(position) {
     const { x, z } = navigation.local(position);
@@ -5820,6 +5869,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     nearSalonPoster,
     readableSign,
     vehicleSignAtRay,
+    cashViewClear,
     ...navigation,
     createPlayer,
     advanceTraffic,

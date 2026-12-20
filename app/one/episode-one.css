@@ -1008,6 +1008,16 @@ body[data-episode-screenshot="true"] :is(
 @media (pointer: fine) {
     #street-read-prompt:not([hidden]) { display: none; }
 }
+#cash-inspection {
+    position: fixed;
+    inset: auto 0 max(24px, env(safe-area-inset-bottom)) 0;
+    width: fit-content;
+    margin: auto;
+    padding: 0 8px 8px 0;
+    border: 0;
+    background: transparent;
+}
+#cash-inspection::backdrop { background: transparent; }
 #street-reading {
     width: fit-content;
     max-width: 92vw;
@@ -1114,6 +1124,24 @@ body[data-episode-screenshot="true"] :is(
     pointer-events: auto;
     touch-action: none;
 }
+#episode-map-home {
+    position: absolute;
+    inset: auto 5px 5px auto;
+    z-index: 3;
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    padding: 4px;
+    border: 1px solid currentColor;
+    border-radius: 4px;
+    background: rgb(0 0 0 / 50%);
+    color: var(--map-street-green);
+    cursor: pointer;
+}
+#episode-map-home svg { width: 100%; height: 100%; }
+#episode-map-home:hover { color: #f4e6d0; }
+#episode-map-home:focus-visible { outline: 2px solid #ffe12f; outline-offset: 2px; }
 .episode-map-main-street {
     position: absolute;
     /* The street center is x=0, with 5% map padding at both ends. */
