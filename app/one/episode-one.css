@@ -1028,13 +1028,13 @@ body[data-episode-screenshot="true"] :is(
     object-fit: contain;
 }
 #street-reading img[data-vehicle-lettering]:not([hidden]) {
-    width: min(84vw, 52rem, calc(75dvh * var(--lettering-aspect)));
+    width: min(92vw, calc(86dvh * var(--lettering-aspect)));
     aspect-ratio: var(--lettering-aspect);
     object-fit: fill;
 }
 #street-reading-transcript:not([hidden]) {
     margin: 0;
-    font-size: clamp(1.4rem, 4vw, 3rem);
+    font-size: clamp(2rem, min(7vw, 12dvh), 6rem);
     white-space: pre-line;
     -webkit-text-stroke: 1px #000;
     paint-order: stroke fill;

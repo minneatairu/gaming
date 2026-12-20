@@ -4310,8 +4310,8 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     far = 128;
   // Keep through traffic clear of the angled parking bays.
   const laneOffset = 1.28;
-  function makeV(type, z, dir, rate, index, extra = false) {
-    return {
+  function makeV(plateId, type, z, dir, rate, index, extra = false) {
+    return Object.defineProperty({
       type,
       start: z,
       z,
@@ -4342,39 +4342,39 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       remove: false,
       cornering: false,
       pitch: type === 'bus' ? rand(225, 280) : rand(390, 490),
-    };
+    }, "plateNumber", { value: `U-${String(plateId).padStart(3, "0")}`, enumerable: true });
   }
   const collectionVehicleType = Math.random() < 0.5 ? 'bus' : 'keke';
-  const collectionVehicle = makeV(collectionVehicleType, -5, 1, 2.2, 7);
+  const collectionVehicle = makeV(14, collectionVehicleType, -5, 1, 2.2, 7);
   collectionVehicle.collector = true;
   collectionVehicle.lane = 3.45;
-  const cashVehicle = makeV(collectionVehicleType === 'bus' ? 'keke' : 'bus', -10, 1, 2.2, 8);
+  const cashVehicle = makeV(15, collectionVehicleType === 'bus' ? 'keke' : 'bus', -10, 1, 2.2, 8);
   cashVehicle.collector = true;
   cashVehicle.lane = -3.45;
   const fleet = [
-      makeV('bus', 34, -1, 3.1, 0),
-      makeV('bus', 55, -1, 4.6, 1),
-      makeV('bus', 6, 1, 3.5, 2),
-      makeV('keke', 68, -1, 6.7, 0),
-      makeV('keke', -0.8, 1, 6.9, 1),
-      makeV('keke', 1, -1, 5.7, 2),
-      makeV('keke', 42, 1, 6.2, 3),
-      makeV('keke', 114, 1, 5.9, 4),
-      makeV('bus', 4, 1, 3.8, 3),
-      makeV('bus', 22, -1, 4.1, 4),
-      makeV('bus', 26, 1, 3.5, 5),
-      makeV('keke', 36, -1, 6.4, 3),
-      makeV('keke', 14, 1, 6, 4),
+      makeV(1, 'bus', 34, -1, 3.1, 0),
+      makeV(2, 'bus', 55, -1, 4.6, 1),
+      makeV(3, 'bus', 6, 1, 3.5, 2),
+      makeV(4, 'keke', 68, -1, 6.7, 0),
+      makeV(5, 'keke', -0.8, 1, 6.9, 1),
+      makeV(6, 'keke', 1, -1, 5.7, 2),
+      makeV(7, 'keke', 42, 1, 6.2, 3),
+      makeV(8, 'keke', 114, 1, 5.9, 4),
+      makeV(9, 'bus', 4, 1, 3.8, 3),
+      makeV(10, 'bus', 22, -1, 4.1, 4),
+      makeV(11, 'bus', 26, 1, 3.5, 5),
+      makeV(12, 'keke', 36, -1, 6.4, 3),
+      makeV(13, 'keke', 14, 1, 6, 4),
       collectionVehicle,
       cashVehicle,
     ],
     extras = [
-      makeV('keke', -27, 1, 6.8, 2, true),
-      makeV('bus', 147, -1, 4.6, 1, true),
-      makeV('keke', 147, -1, 6.1, 3, true),
-      makeV('keke', -27, 1, 7.2, 4, true),
-      makeV('bus', -27, 1, 4.4, 2, true),
-      makeV('keke', 147, -1, 5.9, 1, true),
+      makeV(16, 'keke', -27, 1, 6.8, 2, true),
+      makeV(17, 'bus', 147, -1, 4.6, 1, true),
+      makeV(18, 'keke', 147, -1, 6.1, 3, true),
+      makeV(19, 'keke', -27, 1, 7.2, 4, true),
+      makeV(20, 'bus', -27, 1, 4.4, 2, true),
+      makeV(21, 'keke', 147, -1, 5.9, 1, true),
     ];
   const bays = [
     ['bus', 4.45, 4, 1, 0.26],
@@ -4383,6 +4383,54 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     ['keke', -4.65, 36, -1, 0.38],
     ['keke', 4.65, 14, 1, -0.31],
   ].map((a) => ({ type: a[0], x: a[1], z: a[2], dir: a[3], a: a[4], owner: null }));
+  const rearPlateMeshes = {
+    bus: decal(0.53, 0.265, 0.66, 1.946),
+    keke: decal(0.44, 0.22, 0.63, 1.049),
+  };
+
+  function plateTexture(number) {
+    const artwork = canvas(256, 128);
+    const ctx = artwork.getContext('2d');
+    ctx.beginPath();
+    ctx.roundRect(2, 2, 252, 124, 11);
+    ctx.fillStyle = '#deddd2';
+    ctx.fill();
+    ctx.strokeStyle = '#777a76';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+
+    ctx.fillStyle = '#147151';
+    ctx.fillRect(13, 13, 8, 22);
+    ctx.fillRect(29, 13, 8, 22);
+    ctx.fillStyle = '#232827';
+    ctx.textAlign = 'center';
+    ctx.font = '900 23px serif';
+    ctx.fillText('EDO', 128, 24);
+    ctx.font = '700 9px sans-serif';
+    ctx.fillText('HEART BEAT OF THE NATION', 128, 36);
+    ctx.fillText('FEDERAL REPUBLIC OF NIGERIA', 128, 117);
+
+    ctx.font = '900 65px "Arial Narrow", sans-serif';
+    ctx.fillStyle = '#858986';
+    ctx.fillText(number, 129, 94, 224);
+    ctx.fillStyle = '#1b1a39';
+    ctx.fillText(number, 128, 92, 224);
+    ctx.fillStyle = '#848580';
+    for (const x of [19, 237]) {
+      for (const y of [11, 109]) {
+        ctx.beginPath();
+        ctx.arc(x, y, 2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    const plate = texture(artwork);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    return plate;
+  }
+  const plateTextures = new Map([...fleet, ...extras].map(vehicle =>
+    [vehicle.plateNumber, plateTexture(vehicle.plateNumber)]));
+
   const baseYaw = (v) => (v.dir === 1 ? PI : 0);
   function local(p, v) {
     let a = v.a,
@@ -5174,6 +5222,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       pose(v.x, v.z, v.a, 0, [0, 0, 0], 0, 1, humpVehicleHeight(v));
       const graphics = v.type === 'bus' ? decals : kdecals;
       draw(v.type === 'bus' ? bd : kd, 11, graphics[v.index % graphics.length]?.texture);
+      draw(rearPlateMeshes[v.type], 11, plateTextures.get(v.plateNumber));
     }
     let out = [],
       right = [Math.cos(cam.yaw), 0, -Math.sin(cam.yaw)],
