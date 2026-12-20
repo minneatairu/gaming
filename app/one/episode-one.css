@@ -1167,6 +1167,20 @@ body[data-episode-screenshot="true"] :is(
     font-size: .75em;
     text-shadow: 0 1px 2px #000, 0 0 4px #000;
 }
+#episode-map-clinic:not([hidden]) {
+    position: absolute;
+    z-index: 2;
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    transform: translate(-.35em, -50%);
+    color: #ff93c4;
+    font-size: .75em;
+    line-height: 1;
+    text-shadow: 0 1px 2px #000, 0 0 4px #000;
+    pointer-events: none;
+}
+#episode-map-clinic > span { font-size: 1.5em; }
 .episode-map-entrance {
     position: absolute;
     /* The arch sits at street z=0 and spans x=-6.75 to x=6.75 in the map projection. */
