@@ -2,7 +2,7 @@ import { createNotifications } from '/episode-one/notifications.js?v=funding-pro
 import { createCharacterContacts } from '/episode-one/character-contacts.js?v=dynamic-camera';
 import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js?v=45-105';
 import { createStreetAudio } from '/episode-one/street-audio.js';
-import { createIgunStreet } from '/episode-one/igun-street.js?v=arch-wiring';
+import { createIgunStreet } from '/episode-one/igun-street.js?v=igun-rear-plates';
 import { createHeelClick } from '/episode-one/heel-click.js';
 import { createCastLighting } from '/episode-one/cast-lighting.js';
 import { createPopulation } from '/episode-one/population.js';
@@ -292,16 +292,16 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=dynamic-camera';
 
         const noteHost = 'https://pub-6ac46bb2758e4dd9acb46b3adf799d66.r2.dev';
         const noteLoader = new THREE.TextureLoader();
-        const paperEdge = new THREE.MeshStandardMaterial({ color: 0xc9b68b, roughness: 0.9 });
+        const paperEdge = new THREE.MeshStandardMaterial({ color: 0xc98e82, roughness: 0.9 });
+        const noteTint = 0xffaaa4;
         const noteFaces = ['front', 'back'].map(side => {
             const face = new THREE.MeshStandardMaterial({
-                color: 0xd8c9a2, roughness: 0.85,
+                color: noteTint, roughness: 0.85,
             });
             noteLoader.load(noteHost + '/francs-' + side + '.png', texture => {
                 texture.colorSpace = THREE.SRGBColorSpace;
-                face.color.set(0xffffff);
                 face.map = texture;
-                face.emissive.set(0xffffff);
+                face.emissive.set(noteTint);
                 face.emissiveMap = texture;
                 face.emissiveIntensity = 0.24;
                 face.needsUpdate = true;
@@ -312,8 +312,10 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=dynamic-camera';
         const bundleDepth = street.scale * 0.19;
         const bundleHeight = street.scale * 0.40;
         const bundleGeometry = new THREE.BoxGeometry(bundleWidth, bundleHeight, bundleDepth);
-        const bandGeometry = new THREE.BoxGeometry(bundleWidth * 0.25, bundleHeight * 1.015, bundleDepth * 1.015);
-        const bandMaterial = new THREE.MeshStandardMaterial({ color: 0xece0bd, roughness: 1 });
+        const bandGeometry = new THREE.BoxGeometry(bundleWidth * 0.12, bundleHeight * 1.015, bundleDepth * 1.015);
+        const bandMaterial = new THREE.MeshStandardMaterial({
+            color: 0xece0bd, roughness: 1, transparent: true, opacity: 0.5, depthWrite: false,
+        });
         // The negative Z face points toward the rear of the vehicle.
         const bundleMaterials = [paperEdge, paperEdge, paperEdge, paperEdge, noteFaces[1], noteFaces[0]];
 

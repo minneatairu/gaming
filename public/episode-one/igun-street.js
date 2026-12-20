@@ -4441,7 +4441,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       remove: false,
       cornering: false,
       pitch: type === 'bus' ? rand(225, 280) : rand(390, 490),
-    }, "plateNumber", { value: `U-${String(plateId).padStart(3, "0")}`, enumerable: true });
+    }, "plateNumber", { value: `U-${String(plateId).padStart(5, "0")}`, enumerable: true });
   }
   const collectionVehicleType = Math.random() < 0.5 ? 'bus' : 'keke';
   const collectionVehicle = makeV(14, collectionVehicleType, -5, 1, 2.2, 7);
@@ -4483,8 +4483,8 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     ['keke', 4.65, 14, 1, -0.31],
   ].map((a) => ({ type: a[0], x: a[1], z: a[2], dir: a[3], a: a[4], owner: null }));
   const rearPlateMeshes = {
-    bus: decal(0.53, 0.265, 0.66, 1.946),
-    keke: decal(0.44, 0.22, 0.63, 1.049),
+    bus: decal(0.43, 0.215, 0.66, 1.946),
+    keke: decal(0.36, 0.18, 0.63, 1.049),
   };
 
   function plateTexture(number) {
@@ -4503,17 +4503,24 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     ctx.fillRect(29, 13, 8, 22);
     ctx.fillStyle = '#232827';
     ctx.textAlign = 'center';
-    ctx.font = '900 23px serif';
-    ctx.fillText('EDO', 128, 24);
-    ctx.font = '700 9px sans-serif';
-    ctx.fillText('HEART BEAT OF THE NATION', 128, 36);
-    ctx.fillText('FEDERAL REPUBLIC OF NIGERIA', 128, 117);
+    ctx.font = '900 23px Arial, sans-serif';
+    ctx.fillText('IGÙN STREET', 128, 29);
+    ctx.font = '700 9px Arial, sans-serif';
+    ctx.fillText('HEART BEAT OF THE NATION', 128, 43);
 
-    ctx.font = '900 65px "Arial Narrow", sans-serif';
-    ctx.fillStyle = '#858986';
-    ctx.fillText(number, 129, 94, 224);
-    ctx.fillStyle = '#1b1a39';
-    ctx.fillText(number, 128, 92, 224);
+    ctx.font = '900 48px Arial, sans-serif';
+    ctx.textAlign = 'left';
+    const glyphs = Array.from(number, glyph => ({ glyph, width: ctx.measureText(glyph).width }));
+    const idWidth = 220;
+    const tracking = (idWidth - glyphs.reduce((total, glyph) => total + glyph.width, 0)) / (glyphs.length - 1);
+    let x = (artwork.width - idWidth) / 2;
+    for (const { glyph, width } of glyphs) {
+      ctx.fillStyle = '#858986';
+      ctx.fillText(glyph, x + 1, 97);
+      ctx.fillStyle = '#1b1a39';
+      ctx.fillText(glyph, x, 95);
+      x += width + tracking;
+    }
     ctx.fillStyle = '#848580';
     for (const x of [19, 237]) {
       for (const y of [11, 109]) {
