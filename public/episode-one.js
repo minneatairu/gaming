@@ -2,7 +2,7 @@ import { createNotifications } from '/episode-one/notifications.js?v=funding-pro
 import { createCharacterContacts } from '/episode-one/character-contacts.js?v=dynamic-camera';
 import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js?v=45-105';
 import { createStreetAudio } from '/episode-one/street-audio.js';
-import { createIgunStreet } from '/episode-one/igun-street.js?v=scene-inspection';
+import { createIgunStreet } from '/episode-one/igun-street.js?v=resting-collection-passenger';
 import { createHeelClick } from '/episode-one/heel-click.js';
 import { createCastLighting } from '/episode-one/cast-lighting.js';
 import { createPopulation } from '/episode-one/population.js';
@@ -295,19 +295,20 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=cash-stop';
         const noteHost = 'https://pub-6ac46bb2758e4dd9acb46b3adf799d66.r2.dev';
         const noteLoader = new THREE.TextureLoader();
         const paperEdge = new THREE.MeshStandardMaterial({ color: 0x147343, roughness: 0.9 });
+        const noteTint = 0xdeffe2;
         const noteFace = new THREE.MeshStandardMaterial({ color: 0xd8c9a2, roughness: 0.85 });
         noteLoader.load(noteHost + '/francs-front.png', texture => {
             texture.colorSpace = THREE.SRGBColorSpace;
-            noteFace.color.set(0xffffff);
+            noteFace.color.set(noteTint);
             noteFace.map = texture;
-            noteFace.emissive.set(0xffffff);
+            noteFace.emissive.set(noteTint);
             noteFace.emissiveMap = texture;
             noteFace.emissiveIntensity = 0.24;
             noteFace.needsUpdate = true;
         }, undefined, () => console.warn('Could not load the franc note artwork'));
-        const bundleWidth = street.scale * 0.62;
+        const bundleWidth = street.scale * 0.645;
         const bundleDepth = street.scale * 0.19;
-        const bundleHeight = street.scale * 0.40;
+        const bundleHeight = street.scale * 0.43;
         const bundleGeometry = new THREE.BoxGeometry(bundleWidth, bundleHeight, bundleDepth);
         const bandGeometry = new THREE.BoxGeometry(bundleWidth * 0.12, bundleHeight * 1.015, bundleDepth * 1.015);
         const bandMaterial = new THREE.MeshStandardMaterial({
@@ -1454,6 +1455,14 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=cash-stop';
         const stylePreview = createStylePreview(THREE, scene, renderer);
         const cupidFinishes = createCupidFinishes(THREE, cupidColor);
         const venusStyle = createVenusStyle(THREE, loader, stylePreview, cupidFinishes.ear);
+        let collectionPassenger;
+        function positionCollectionPassenger() {
+            if (!collectionPassenger) return;
+            const { x, y, z, yaw } = street.collectionBusPassengerPose();
+            collectionPassenger.position.set(x, y, z);
+            collectionPassenger.rotation.y = yaw;
+        }
+
         function renderEpisodeFrame() {
             const roof = street.collectionVehicleRoof();
             collectionCargo.position.set(roof.x, roof.y, roof.z);
@@ -1461,6 +1470,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=cash-stop';
             const cashRoof = street.cashVehicleRoof();
             francCargo.position.set(cashRoof.x, cashRoof.y, cashRoof.z);
             francCargo.rotation.y = cashRoof.yaw;
+            positionCollectionPassenger();
             stylePreview.frame();
             const shadowCenter = idiaPlayer.visibleModel?.getWorldPosition(idiaShadowCenter);
             idiaShadowFollow.update(shadowCenter ?? null);
@@ -1837,10 +1847,58 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=cash-stop';
             });
         }
 
+        const seatedCupidClip = asset => asset.animations?.find(clip => /sit[\s_-]*idle|idle[\s_-]*sit/i.test(clip.name));
+
+        async function addCollectionPassenger(asset) {
+            if (!seatedCupidClip(asset)) {
+                try {
+                    asset = await loader.loadAsync(wakaUrl);
+                } catch (error) {
+                    console.warn('Could not load a seated CUPID for the collection bus:', error);
+                    return;
+                }
+            }
+            const clip = seatedCupidClip(asset);
+            if (!clip || !sceneEntry.isConnected) return;
+
+            const cupid = SkeletonUtils.clone(asset.scene);
+            cupid.traverse(node => {
+                if (!node.isMesh) return;
+                node.layers.enable(1);
+                finishCupidMesh(node, cupidFinishes);
+            });
+            applyCastFill(cupid);
+            const mixer = new THREE.AnimationMixer(cupid);
+            mixer.clipAction(clip).play();
+            // Hold a settled frame of the existing sit-idle pose throughout the ride.
+            mixer.setTime(clip.duration * 0.25);
+            cupid.rotation.x = 0.25;
+            const bounds = new THREE.Box3().setFromObject(cupid, true);
+            const size = bounds.getSize(new THREE.Vector3());
+            if (size.x <= 0 || size.y <= 0 || !Number.isFinite(size.lengthSq())) return;
+            const poseScale = Math.min(1.15 / size.y, 0.98 / size.x) * street.scale;
+            cupid.scale.multiplyScalar(poseScale);
+            bounds.setFromObject(cupid, true);
+
+            let headBone;
+            cupid.traverse(node => {
+                if (node.isBone && /(?:^|[:_. -]|mixamorig)head$/i.test(node.name)) headBone = node;
+            });
+            const head = headBone?.getWorldPosition(new THREE.Vector3());
+            cupid.position.set(
+                -(bounds.min.x + bounds.max.x) / 2,
+                -bounds.max.y,
+                head ? 0.02 * street.scale - head.z : 0.11 * street.scale - bounds.max.z,
+            );
+            collectionPassenger = new THREE.Group();
+            collectionPassenger.add(cupid);
+            scene.add(collectionPassenger);
+            positionCollectionPassenger();
+        }
+
         function createCupidCast(sourceGltf) {
 
             const finishes = cupidFinishes;
-            applyRimGlow(finishes.body, cupidColor);
             numGuards = fullOrangeCupidCount;
             for (let i = 0; i < numGuards; i++) {
                 const clone = SkeletonUtils.clone(sourceGltf.scene);
@@ -1875,7 +1933,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=cash-stop';
 
                 const clips = sourceGltf.animations || [];
                 const walkClip = clips.find((clip) => /walk/i.test(clip.name)) || clips[0] || null;
-                const sitIdleClip = clips.find((clip) => /sit[\s_-]*idle|idle[\s_-]*sit/i.test(clip.name));
+                const sitIdleClip = seatedCupidClip(sourceGltf);
 
                 if (walkClip) {
                     mixer = new THREE.AnimationMixer(clone);
@@ -2390,7 +2448,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=cash-stop';
             cupidRaycaster.setFromCamera(cupidPointer, camera);
             const [hit] = cupidRaycaster.intersectObjects([...meshOwners.keys()], false);
             const owner = hit ? meshOwners.get(hit.object) : undefined;
-            return owner === cashStackTarget && !street.cashViewClear(camera.position, hit.point) ? undefined : owner;
+            return owner === cashStackTarget && !street.inspectionViewClear(camera.position, hit.point) ? undefined : owner;
         }
 
         function beginInspection(id, target, normal, width, height, depth = 0) {
@@ -2400,8 +2458,10 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=cash-stop';
             if (id === cashStackTarget) destination.y += Math.max(height * 0.24, 1.5);
             const fromCamera = camera.position.clone();
             const fromTarget = controls.target.clone();
-            const toCamera = street.cashViewClear(destination, target.clone().addScaledVector(normal, 0.3))
-                ? destination : fromCamera.clone().lerp(target, 0.30);
+            const clear = street.inspectionViewClear(destination, target.clone().addScaledVector(normal, 0.3), id);
+            // Keep a bus close-up square to its rear. A blocked view stays in gameplay.
+            if (!clear && id.type === 'bus') return;
+            const toCamera = clear ? destination : fromCamera.clone().lerp(target, 0.30);
             inspection = { id, position: fromCamera, target: fromTarget, returning: false };
             cameraFocusTransition = { fromCamera, fromTarget, toCamera, toTarget: target, elapsed: 0, duration: 0.55 };
             inspectionDialog.showModal();
@@ -2565,6 +2625,8 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=cash-stop';
         export const ready = Promise.all([loadCupidModels(), startSelectedIdia(), navigationReady])
             .then(([asset]) => {
                 cupidAsset = asset;
+                applyRimGlow(cupidFinishes.body, cupidColor);
+                void addCollectionPassenger(asset).catch(error => console.warn('Could not prepare the collection bus passenger:', error));
                 renderEpisodeFrame();
                 episodeStats.hidden = false;
             });
