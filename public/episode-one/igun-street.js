@@ -4538,8 +4538,8 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     ['keke', 4.65, 14, 1, -0.31],
   ].map((a) => ({ type: a[0], x: a[1], z: a[2], dir: a[3], a: a[4], owner: null }));
   const rearPlateMeshes = {
-    bus: decal(0.43, 0.215, 0.66, 1.946),
-    keke: decal(0.36, 0.18, 0.63, 1.049),
+    bus: decal(0.43, 0.172, 0.66, 1.946),
+    keke: decal(0.36, 0.144, 0.63, 1.049),
   };
 
   function plateTexture(number) {

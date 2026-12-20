@@ -84,7 +84,7 @@ test('Play prepares Venus B once while HOLD leaves the scene hidden without an a
     '@/lib/title-theme': load('lib/title-theme.ts', {}),
     '../../public/episode-one/character-shadow': load('public/episode-one/character-shadow.js', {}),
   }, {
-    AbortSignal, crypto: require('node:crypto'),
+    AbortController, AbortSignal, crypto: require('node:crypto'),
     localStorage: {
       getItem: key => key === 'bbl-intro-visitor' ? visitor : rememberedChoice,
       setItem: (key, value) => {
@@ -92,7 +92,8 @@ test('Play prepares Venus B once while HOLD leaves the scene hidden without an a
         else assert.fail('unexpected intro cache write');
       },
     },
-    fetch: async (_, options) => {
+    fetch: async (url, options) => {
+      if (url === '/api/game-plays') return { ok: true, json: async () => ({ plays: 23 }) };
       submissions.push(JSON.parse(options.body));
       return { ok: true, json: async () => ({ hold: 12, fund: 1 }) };
     },
@@ -203,8 +204,10 @@ test('mission amount advances in thousands and stops at the configured goal', ()
   }
   assert.equal(nextAmount(amount), goal);
   assert.equal(nextAmount(goal), goal);
-  const html = renderToStaticMarkup(React.createElement(Mission, { playerCount: 42, reduced: true }));
+  const html = renderToStaticMarkup(React.createElement(Mission, { playerCount: 42, playCount: 1234, reduced: true }));
   assert.match(html, /<strong>42<\/strong>Players support the BBL/);
+  assert.match(html, /1,234 games started/);
+  assert.doesNotMatch(renderToStaticMarkup(React.createElement(Mission, { replay: true, playCount: 1234 })), /games started/);
   assert.doesNotMatch(html, /mission-flare|<button/);
   assert.doesNotMatch(renderToStaticMarkup(React.createElement(Mission)), /Players support/);
 });

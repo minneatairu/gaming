@@ -46,9 +46,9 @@ export function IntroNumber({ label, display = label, flare = false, live = fals
   </strong>;
 }
 
-type Props = { onComplete?: (done: boolean) => void; replay?: boolean; playerCount?: number | null; reduced?: boolean };
+type Props = { onComplete?: (done: boolean) => void; replay?: boolean; playerCount?: number | null; playCount?: number | null; reduced?: boolean };
 
-export default function MissionBriefing({ onComplete, replay = false, playerCount = null, reduced = false }: Props) {
+export default function MissionBriefing({ onComplete, replay = false, playerCount = null, playCount = null, reduced = false }: Props) {
   return <section className="mission">
     <p className="mission-heading">YOUR MISSION</p>
     <h1 className="mission-statement">
@@ -59,9 +59,14 @@ export default function MissionBriefing({ onComplete, replay = false, playerCoun
     {replay ? <>
       <div>{Object.values(hints).map(line => <p key={line}>{line}</p>)}</div>
       <form method="dialog"><GameButton type="submit">BACK TO PAUSE</GameButton></form>
-    </> : playerCount !== null && <p className="mission-support">
-      <strong>{playerCount.toLocaleString('en-US')}</strong>
-      {playerCount === 1 ? 'Player supports the BBL' : 'Players support the BBL'}
-    </p>}
+    </> : <>
+      {playerCount !== null && <p className="mission-support">
+        <strong>{playerCount.toLocaleString('en-US')}</strong>
+        {playerCount === 1 ? 'Player supports the BBL' : 'Players support the BBL'}
+      </p>}
+      {playCount !== null && <p className="mission-plays">
+        {playCount.toLocaleString('en-US')} {playCount === 1 ? 'game started' : 'games started'}
+      </p>}
+    </>}
   </section>;
 }
