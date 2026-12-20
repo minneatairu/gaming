@@ -2,7 +2,7 @@ import { createNotifications } from '/episode-one/notifications.js?v=funding-pro
 import { createCharacterContacts } from '/episode-one/character-contacts.js?v=dynamic-camera';
 import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js?v=45-105';
 import { createStreetAudio } from '/episode-one/street-audio.js';
-import { createIgunStreet } from '/episode-one/igun-street.js?v=weathered-chair-poses';
+import { createIgunStreet } from '/episode-one/igun-street.js?v=clinic-project-board';
 import { createHeelClick } from '/episode-one/heel-click.js';
 import { createCastLighting } from '/episode-one/cast-lighting.js';
 import { createPopulation } from '/episode-one/population.js';
@@ -399,30 +399,30 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=cash-stop';
             { outward: 0.035, depth: 0.04, yaw: -0.06 },
         ];
 
-        const busCashRows = [0, -1, 1, -2, 2, -3, 3, -4, 4].map(offset => ({ offset, count: 0 }));
+        const cashOnBus = street.cashVehicleType === 'bus';
+        const roofRowOffsets = cashOnBus ? [0, -1, 1, -2, 2, -3, 3, -4, 4] : [0, -1, 1, -2, 2];
+        const cashRows = roofRowOffsets.map(offset => ({ offset, count: 0 }));
+        // The Keke roof extends farther behind its origin than in front of it.
+        const cashRoofCenterZ = cashOnBus ? 0 : -0.18 * street.scale;
 
-        function nextBusCashSlot() {
+        function nextCashSlot() {
             // Favor the center while letting the bottom rows spread as the pile rises.
             const priority = row => Math.floor(row.count / 2) + Math.abs(row.offset) * 0.8;
-            const row = busCashRows.reduce((best, candidate) => priority(candidate) < priority(best) ? candidate : best);
+            const row = cashRows.reduce((best, candidate) => priority(candidate) < priority(best) ? candidate : best);
             const slot = row.count++;
             return { row: row.offset, layer: Math.floor(slot / 2), side: slot % 2 === 0 ? -1 : 1 };
         }
 
         function addFrancBundle() {
             const index = francCargo.children.length;
-            const { row, layer, side } = street.cashVehicleType === 'bus' ? nextBusCashSlot() : {
-                row: Math.floor(index / 2) % 3 - 1,
-                layer: Math.floor(index / 6),
-                side: index % 2 === 0 ? -1 : 1,
-            };
+            const { row, layer, side } = nextCashSlot();
             const placement = bundlePlacements[index % bundlePlacements.length];
             const bundle = new THREE.Mesh(bundleGeometry, bundleMaterials);
             bundle.add(new THREE.Mesh(bandGeometry, bandMaterial));
             bundle.position.set(
                 side * bundleWidth * (0.52 + placement.outward),
                 (layer + 0.5) * bundleHeight * 1.015,
-                (row * 1.35 + placement.depth) * bundleDepth,
+                cashRoofCenterZ + (row * 1.35 + placement.depth) * bundleDepth,
             );
             bundle.rotation.y = placement.yaw;
             francCargo.add(bundle);
@@ -1802,6 +1802,13 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=cash-stop';
         sceneMap.addEventListener('wheel', event => {
             event.preventDefault();
         }, { passive: false });
+        const clinicMarker = document.getElementById('episode-map-clinic');
+        if (clinicMarker && street.clinicMapPosition) {
+            const { left, top } = street.clinicMapPosition;
+            clinicMarker.style.left = left.toFixed(1) + '%';
+            clinicMarker.style.top = top.toFixed(1) + '%';
+            clinicMarker.hidden = false;
+        }
         const vehicleMapTracker = document.getElementById('map-vehicle-tracker');
         const vehicleMarkers = new Map();
         const cupidMapTracker = document.getElementById('map-cupid-tracker');
@@ -1960,7 +1967,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=cash-stop';
             // Keep the doorway placement separate from the transforms driven by the GLB.
             const seatPose = new THREE.Group();
             seatPose.add(cupid);
-            seatPose.rotation.x = 0.40;
+            seatPose.rotation.x = 0.55;
             const bounds = new THREE.Box3().setFromObject(seatPose, true);
             const size = bounds.getSize(new THREE.Vector3());
             if (size.x <= 0 || size.y <= 0 || !Number.isFinite(size.lengthSq())) return;
@@ -1973,7 +1980,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=cash-stop';
             seatPose.position.set(
                 -(head?.x ?? (bounds.min.x + bounds.max.x) / 2),
                 -bounds.max.y,
-                0.25 * street.scale - (head?.z ?? bounds.max.z),
+                0.41 * street.scale - (head?.z ?? bounds.max.z),
             );
             collectionPassenger = new THREE.Group();
             collectionPassenger.add(seatPose);

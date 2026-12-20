@@ -57,6 +57,9 @@ export default function EpisodeExperience() {
               </svg>
               <span className="episode-map-entrance-label">Gate</span>
             </span>
+            <span id="episode-map-clinic" hidden>
+              <span aria-hidden="true">+</span> BBL Clinic
+            </span>
             <button type="button" id="episode-map-home" aria-label="Return to the gate" title="Return to the gate">
               <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <path d="m3 10 9-7 9 7M5 9v11h5v-6h4v6h5V9" />

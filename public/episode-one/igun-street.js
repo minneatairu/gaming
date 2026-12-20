@@ -1197,6 +1197,39 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       stallLights.push(lampPos);
       z += d + 1.3;
     }
+  const clinic = houses.filter(house => house.c === PINK || house.c === '#A97772')
+    .reduce((last, house) => !last || house.z > last.z ? house : last, null);
+  const clinicSign = (() => {
+    if (!clinic) return null;
+    const { side, z, h, veranda } = clinic;
+    const x = veranda.front - side * .06;
+    const centerY = Math.max(h - .43, 3.18);
+    const halfWidth = 1.55, halfHeight = .30;
+    box(x + side * .032, centerY - halfHeight, z, .065, halfHeight * 2, halfWidth * 2, '#672D4A');
+    const vertices = [];
+    face([
+      [x - side * .006, centerY + halfHeight, z + side * halfWidth],
+      [x - side * .006, centerY + halfHeight, z - side * halfWidth],
+      [x - side * .006, centerY - halfHeight, z - side * halfWidth],
+      [x - side * .006, centerY - halfHeight, z + side * halfWidth],
+    ], '#ffffff', 0, UV, vertices);
+
+    const artwork = canvas(512, 96);
+    const ctx = artwork.getContext('2d');
+    ctx.fillStyle = '#672D4A';
+    ctx.fillRect(0, 0, 512, 96);
+    ctx.strokeStyle = '#FF93C4';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(5, 5, 502, 86);
+    ctx.fillStyle = '#FF93C4';
+    ctx.fillRect(47, 25, 12, 46);
+    ctx.fillRect(30, 42, 46, 12);
+    ctx.font = 'bold 54px Arial, sans-serif';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('BBL CLINIC', 100, 48);
+    return { mesh: mesh(vertices), texture: texture(artwork) };
+  })();
+
   // Cast concrete utility poles, galvanized crossarms and ribbed porcelain insulators.
   // Pole and hardware geometry is static; only the suspended wire spans flex in the wind.
   function poleProfile(x, z, profile, color, mat = 9, sides = 12) {
@@ -1754,6 +1787,72 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       palette: ['#B62E29', '#E1812F'] },
   ];
   const streetPropBoxes = [], entranceRoofBoxes = [];
+  const clinicProjectBoard = (() => {
+    if (!clinic) return null;
+    const { side, z } = clinic;
+    const x = side * 5.7, width = 2.7, height = 1.94, bottom = .69;
+    const top = bottom + height, halfWidth = width / 2;
+    const frame = '#384039';
+    box(x, bottom, z, .10, height, width, frame, 13);
+    for (const edge of [-1, 1]) {
+      const postZ = z + edge * (halfWidth + .045);
+      box(x, 0, postZ, .11, top + .055, .09, frame, 13);
+      box(x, 0, postZ, .25, .10, .25, '#898477', 9);
+    }
+    streetPropBoxes.push([x - .13, 0, z - halfWidth - .18, x + .13, top + .06, z + halfWidth + .18]);
+
+    const front = x - side * .054, vertices = [];
+    face([
+      [front, top - .045, z + side * (halfWidth - .04)],
+      [front, top - .045, z - side * (halfWidth - .04)],
+      [front, bottom + .045, z - side * (halfWidth - .04)],
+      [front, bottom + .045, z + side * (halfWidth - .04)],
+    ], '#ffffff', 0, UV, vertices);
+
+    const artwork = canvas(768, 540);
+    const g = artwork.getContext('2d');
+    let tex = null;
+    function renderLettering() {
+      const enamel = g.createLinearGradient(0, 0, 170, artwork.height);
+      enamel.addColorStop(0, '#C5C1A7');
+      enamel.addColorStop(.57, '#B9B6A1');
+      enamel.addColorStop(1, '#95937E');
+      g.fillStyle = enamel;
+      g.fillRect(0, 0, artwork.width, artwork.height);
+
+      const type = size => `800 ${size}px "Stick No Bills", "Arial Narrow", sans-serif`;
+      g.fillStyle = '#253B30';
+      g.font = type(83);
+      g.fillText('FEDERAL GOVERNMENT OF NIGERIA', 23, 101, 722);
+      g.fillStyle = '#222B23';
+      const entries = [
+        ['PROJECT:', 152, ['CONSTRUCTION OF SOLAR', 'STREET LIGHT AT CRAFT VILLAGE', 'IGUN, BENIN CITY']],
+        ['CLIENT:', 309, ['NATIONAL GALLERY OF ART']],
+        ['CONTRACTOR:', 369, ['RAYTAN LIMITED']],
+        ['FACILITATOR:', 430, ['SENATOR MATTHEW', 'ASAGBONRIODION URHOGHIDE', '(EDO SOUTH)']],
+      ];
+      for (const [label, y, lines] of entries) {
+        g.fillStyle = '#59614E';
+        g.font = type(36);
+        g.fillText(label, 23, y, 163);
+        g.fillStyle = '#222B23';
+        g.font = type(48);
+        lines.forEach((line, i) => g.fillText(line, 196, y + i * 42, 548));
+      }
+
+      // Flaking enamel across the lettering and rust concentrated near the frame.
+      for (let i = 0; i < 390; i++) {
+        const sx = (i * 113 + 29) % artwork.width;
+        const sy = (i * 173 + 37) % artwork.height;
+        const edge = sy > 505 || sx < 24 || sx > 744;
+        g.fillStyle = edge ? 'rgba(113, 61, 26, .32)' : 'rgba(192, 181, 152, .19)';
+        g.fillRect(sx, sy, 1 + i % 12, 1 + i % 5);
+      }
+      tex = texture(artwork, tex);
+    }
+    renderLettering();
+    return { mesh: mesh(vertices), get texture() { return tex; }, renderLettering };
+  })();
   function umbrella(spec, index) {
     const { x, z, r, h, angle, tilt, palette, damaged } = spec;
     const ribs = 8, strips = 12, rings = 6;
@@ -1949,6 +2048,8 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     streetPropBoxes.push(canopyBounds(corners, .015));
   }
 
+  const greenUmbrella = entranceUmbrellaSpecs[0];
+  placePlasticChairs(greenUmbrella.x + .42, greenUmbrella.z + .68, .37, 1, 1, 'overturned');
   const redUmbrella = entranceUmbrellaSpecs[2];
   placePlasticChairs(redUmbrella.x - .68, redUmbrella.z + .20, -1.05);
   placePlasticChairs(redUmbrella.x + .62, redUmbrella.z - .36, .70, 1, 2, 'dirty');
@@ -4560,6 +4661,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     if (!fonts.length || disposed) return;
     prepareTexture();
     renderVehicleLettering();
+    clinicProjectBoard?.renderLettering();
     renderer.resetState();
   }).catch(() => { /* Retain the fallback decals if the font cannot load. */ });
   const hc = canvas(128, 128),
@@ -4651,12 +4753,13 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   const cashVehicle = makeV(15, collectionVehicleType === 'bus' ? 'keke' : 'bus', -10, 1, 2.2, 8);
   cashVehicle.collector = true;
   cashVehicle.lane = -3.45;
+  const umbrellaKeke = makeV(5, 'keke', 0.45, 1, 6.9, 1);
   const fleet = [
       makeV(1, 'bus', 34, -1, 3.1, 0),
       makeV(2, 'bus', 55, -1, 4.6, 1),
       makeV(3, 'bus', 6, 1, 3.5, 2),
       makeV(4, 'keke', 68, -1, 6.7, 0),
-      makeV(5, 'keke', -0.8, 1, 6.9, 1),
+      umbrellaKeke,
       makeV(6, 'keke', 147, -1, 5.7, 2, true),
       makeV(7, 'keke', -27, 1, 6.2, 3, true),
       makeV(8, 'keke', -27, 1, 5.9, 4, true),
@@ -4686,17 +4789,21 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     ['keke', -4.65, 36, -1, 0.38],
     ['keke', 4.65, 14, 1, -0.31],
   ].map((a) => ({ type: a[0], x: a[1], z: a[2], dir: a[3], a: a[4], owner: null }));
+  const plateAspect = 2.5;
   const rearPlateMeshes = {
-    bus: decal(0.43, 0.172, 0.66, 1.946),
-    keke: decal(0.36, 0.144, 0.63, 1.049),
+    bus: decal(0.43, 0.43 / plateAspect, 0.66, 1.946),
+    keke: decal(0.36, 0.36 / plateAspect, 0.63, 1.049),
   };
 
   function plateTexture(number) {
     const artwork = canvas(256, 128);
     const ctx = artwork.getContext('2d');
+    const plateHeight = artwork.width / plateAspect;
+    // Keep a power-of-two texture for mipmaps, but draw in the plate's proportions.
+    ctx.scale(1, artwork.height / plateHeight);
     ctx.beginPath();
-    ctx.roundRect(2, 2, 252, 124, 11);
-    const enamel = ctx.createLinearGradient(0, 0, 0, 128);
+    ctx.roundRect(2, 2, 252, plateHeight - 4, 9);
+    const enamel = ctx.createLinearGradient(0, 0, 0, plateHeight);
     enamel.addColorStop(0, '#e4d5b4');
     enamel.addColorStop(0.55, '#ddcb9f');
     enamel.addColorStop(1, '#b9a47e');
@@ -4705,7 +4812,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
 
     ctx.save();
     ctx.clip();
-    for (const [x, y, radius] of [[17, 13, 23], [235, 14, 28], [23, 111, 32], [236, 116, 33]]) {
+    for (const [x, y, radius] of [[17, 13, 23], [235, 14, 28], [23, plateHeight - 13, 27], [236, plateHeight - 10, 28]]) {
       const stain = ctx.createRadialGradient(x, y, 0, x, y, radius);
       stain.addColorStop(0, 'rgba(93, 65, 36, 0.34)');
       stain.addColorStop(1, 'rgba(93, 65, 36, 0)');
@@ -4715,7 +4822,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     ctx.fillStyle = 'rgba(84, 61, 40, 0.18)';
     for (let i = 0; i < 150; i++) {
       const x = (i * 97 + 13) % 256;
-      const y = (i * 43 + 11) % 128;
+      const y = (i * 43 + 11) % Math.floor(plateHeight);
       ctx.fillRect(x, y, 1 + i % 3, 1);
     }
     ctx.restore();
@@ -4730,9 +4837,9 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     ctx.fillStyle = '#232827';
     ctx.textAlign = 'center';
     ctx.font = '900 23px Arial, sans-serif';
-    ctx.fillText('IGÙN STREET', 128, 29);
+    ctx.fillText('IGÙN STREET', 128, 24);
     ctx.font = '700 9px Arial, sans-serif';
-    ctx.fillText('HEART BEAT OF THE NATION', 128, 43);
+    ctx.fillText('HEART BEAT OF THE NATION', 128, 35);
 
     ctx.font = '900 44px Arial, sans-serif';
     ctx.textAlign = 'left';
@@ -4742,14 +4849,14 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     let x = (artwork.width - idWidth) / 2;
     for (const { glyph, width } of glyphs) {
       ctx.fillStyle = '#858986';
-      ctx.fillText(glyph, x + 1, 97);
+      ctx.fillText(glyph, x + 1, 82);
       ctx.fillStyle = '#1b1a39';
-      ctx.fillText(glyph, x, 95);
+      ctx.fillText(glyph, x, 80);
       x += width + tracking;
     }
     ctx.fillStyle = '#848580';
     for (const x of [19, 237]) {
-      for (const y of [11, 109]) {
+      for (const y of [10, plateHeight - 10]) {
         ctx.beginPath();
         ctx.arc(x, y, 2, 0, Math.PI * 2);
         ctx.fill();
@@ -4814,6 +4921,14 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
         pedRetry: 0,
         pass: false,
       });
+    // One of the powered fleet's vehicles stays parked beside the entrance umbrellas.
+    Object.assign(umbrellaKeke, {
+      x: -12.05,
+      a: .15,
+      state: 'parked',
+      v: 0,
+      lightsOff: true,
+    });
     for (let i = 0; i < 5; i++) {
       let v = fleet[8 + i],
         b = bays[i];
@@ -5230,7 +5345,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       }
     }
     for (const v of traffic) {
-      if (v.collector) continue;
+      if (v.collector || v === umbrellaKeke) continue;
       v.cooldown = Math.max(0, v.cooldown - dt);
       if (v.state === 'parked') {
         v.dwell -= dt;
@@ -5519,6 +5634,8 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     pose();
     draw(neighborhood);
     draw(world);
+    if (clinicSign) draw(clinicSign.mesh, 11, clinicSign.texture);
+    if (clinicProjectBoard) draw(clinicProjectBoard.mesh, 11, clinicProjectBoard.texture);
     if (salonTexture) draw(salonSign.mesh, 12, salonTexture);
     if (salonWideTexture) draw(salonWideSign.mesh, 12, salonWideTexture);
     for (const sign of neonSigns) {
@@ -6089,6 +6206,10 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     inspectableSignAtRay,
     inspectionViewClear,
     ...navigation,
+    clinicMapPosition: clinic ? navigation.mapPosition({
+      x: clinic.x * scale,
+      z: (entranceZ - clinic.z) * scale,
+    }) : null,
     createPlayer,
     advanceTraffic,
     collectionVehicleRoof,
