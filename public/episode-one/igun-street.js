@@ -1823,9 +1823,21 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   }
   for (let i = 0; i < entranceUmbrellaSpecs.length; i++)
     umbrella(entranceUmbrellaSpecs[i], i);
-  function moldedPlasticChair(x, z, yaw, color) {
+  const chairScale = 1.10;
+  function moldedPlasticChair(x, z, yaw, color, lift, condition) {
     const cos = Math.cos(yaw), sin = Math.sin(yaw);
-    const transform = ([u, y, v]) => [x + u * cos + v * sin, y, z - u * sin + v * cos];
+    const firstVertex = data.length;
+    function transform([u, y, v]) {
+      if (condition === 'sideways') [u, y] = [y, -u];
+      if (condition === 'overturned') [y, v] = [-y, -v];
+      if (condition === 'buckled') {
+        const leg = Math.max(0, .43 - y), back = Math.max(0, y - .46);
+        u += (u < 0 ? -.52 : .18) * leg + .38 * back;
+        v -= .65 * back;
+        y *= .56;
+      }
+      return [chairScale * (u * cos + v * sin), chairScale * y, chairScale * (v * cos - u * sin)];
+    }
     const panel = (points, tone = 1) => face(points.map(transform), shade(color, tone));
     function shell(rows) {
       panel(rows[0].slice().reverse(), .83);
@@ -1894,23 +1906,71 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
         horizontal(fan * .254, top, -.27 - (top - .708) * .22, .035, .038),
       ]);
     }
-    streetPropBoxes.push(canopyBounds([
-      transform([-.327, 0, -.34]), transform([.327, 0, -.34]),
-      transform([-.327, .92, .28]), transform([.327, .92, .28]),
-    ], .015));
+    if (condition === 'dirty' || condition === 'buckled') {
+      // Irregular scuffs molded onto the flat seat surface.
+      for (const [u, v, width, depth] of [[-.12, .08, .09, .05], [.11, -.04, .07, .035], [.17, .15, .043, .025]]) {
+        panel([[u - width, .461, v], [u - width * .3, .461, v + depth],
+          [u + width * .7, .461, v + depth * .7], [u + width, .461, v - depth * .3],
+          [u - width * .25, .461, v - depth]], .74);
+      }
+    }
+
+    // Ground and center the actual silhouette after tipping or buckling the chair.
+    const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
+    for (let i = firstVertex; i < data.length; i += 12) {
+      for (let axis = 0; axis < 3; axis++) {
+        min[axis] = Math.min(min[axis], data[i + axis]);
+        max[axis] = Math.max(max[axis], data[i + axis]);
+      }
+    }
+    const dx = x - (min[0] + max[0]) / 2, dy = lift - min[1], dz = z - (min[2] + max[2]) / 2;
+    for (let i = firstVertex; i < data.length; i += 12) {
+      data[i] += dx;
+      data[i + 1] += dy;
+      data[i + 2] += dz;
+    }
+    return [[min[0] + dx, lift, min[2] + dz], [max[0] + dx, max[1] + dy, max[2] + dz]];
+  }
+
+  function placePlasticChairs(x, z, yaw, count = 1, shadeIndex = 0, condition = 'upright') {
+    const cream = ['#EADBB9', '#E7D6B2', '#F0E3C6'];
+    const corners = [];
+    for (let i = 0; i < count; i++) {
+      // The chairs nest, with the seats a little higher and farther forward at each level.
+      const crooked = i === 0 ? 0 : Math.sin(i * 2.1 + shadeIndex) * .045;
+      const forward = i * .027;
+      const color = condition === 'dirty' || condition === 'buckled' ? '#C8B697' : cream[(shadeIndex + i) % cream.length];
+      corners.push(...moldedPlasticChair(
+        x + crooked * Math.cos(yaw) + forward * Math.sin(yaw),
+        z - crooked * Math.sin(yaw) + forward * Math.cos(yaw),
+        yaw + crooked * 2.4, color, i * .132, condition,
+      ));
+    }
+    streetPropBoxes.push(canopyBounds(corners, .015));
   }
 
   const redUmbrella = entranceUmbrellaSpecs[2];
-  moldedPlasticChair(redUmbrella.x - .68, redUmbrella.z + .20, -1.05, '#E8E7DD');
-  moldedPlasticChair(redUmbrella.x + .62, redUmbrella.z - .36, .70, '#F0EFE8');
-  // Seeded placements keep the chairs consistent without consuming the traffic random stream.
-  for (const [i, stall] of stalls.entries()) {
-    const placement = ((Math.imul(i + 1, 16807) ^ 0x69b9) >>> 0) % 101;
-    if (stall.kind === 'collapsed' || stall.w < 2.7 || placement >= 37) continue;
-    const offset = stall.w * (placement % 2 === 0 ? -.23 : .23);
-    const yaw = -stall.side * PI / 2 + (placement % 9 - 4) * .12;
-    moldedPlasticChair(stall.side * 7.55, stall.z + offset, yaw,
-      placement % 3 === 0 ? '#E0DED2' : '#EEECE3');
+  placePlasticChairs(redUmbrella.x - .68, redUmbrella.z + .20, -1.05);
+  placePlasticChairs(redUmbrella.x + .62, redUmbrella.z - .36, .70, 1, 2, 'dirty');
+  const singleChairConditions = ['sideways', 'dirty', 'overturned', 'buckled', 'upright'];
+  // Sample each lane independently, spacing the occupied stalls along its length.
+  for (const side of [-1, 1]) {
+    const lane = stalls.filter(stall => stall.side === side && stall.kind !== 'collapsed' && stall.w >= 2.7)
+      .sort((a, b) => a.z - b.z);
+    for (let start = 0; start < lane.length; start += 3) {
+      const group = lane.slice(start, start + 3);
+      const section = start / 3;
+      const seed = (Math.imul(section + 1, 2654435761) ^ (side < 0 ? 0x69b9 : 0x9451)) >>> 0;
+      const stall = group[seed % group.length];
+      const offset = stall.w * ((seed & 8) === 0 ? -.20 : .20);
+      const yaw = -side * PI / 2 + ((seed >>> 5) % 9 - 4) * .12;
+      const count = section % 2 === 0 ? 3 + (seed >>> 9) % 3 : 1;
+      const setback = 7.40 + ((seed >>> 12) % 4) * .09;
+      const condition = count === 1
+        ? singleChairConditions[(Math.floor(section / 2) + (side < 0 ? 0 : 2)) % singleChairConditions.length]
+        : 'upright';
+      placePlasticChairs(side * setback, stall.z + offset, yaw, count, (seed >>> 16) % 3, condition);
+    }
   }
   const world = mesh(data);
   data = [];
