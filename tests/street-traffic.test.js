@@ -62,10 +62,10 @@ test('street startup chooses separate ball and franc carriers with the correspon
     ${source.slice(source.indexOf('function makeV('), source.indexOf('const bays = ['))}
     ${source.match(/const BUS_ROOF_HEIGHT = [\d.]+;/)[0]}
     ${source.slice(source.indexOf('function collectionVehicleRoof'), source.indexOf('function advanceTraffic'))}
-    return { vehicles: [...fleet, ...extras], poweredFleet, outageFleet, collectors: fleet.filter(vehicle => vehicle.collector), roof: collectionVehicleRoof(), cashRoof: collectionVehicleRoof(cashVehicle) };
+    return { vehicles: [...fleet, ...extras], poweredFleet, outageFleet, collectors: fleet.filter(vehicle => vehicle.collector), roof: collectionVehicleRoof(), cashRoof: collectionVehicleRoof(cashVehicle), passenger: collectionBusPassengerPose() };
   `);
   for (const [roll, type, length, height] of [[0.49, 'bus', 4.15, 2.2], [0.5, 'keke', 2.45, 1.98]]) {
-    const { vehicles, poweredFleet, outageFleet, collectors, roof, cashRoof } = start(roll);
+    const { vehicles, poweredFleet, outageFleet, collectors, roof, cashRoof, passenger } = start(roll);
     assert.equal(poweredFleet.length, 12);
     assert.equal(outageFleet.length, 9);
     assert.ok(collectors.every(vehicle => poweredFleet.includes(vehicle)));
@@ -79,6 +79,8 @@ test('street startup chooses separate ball and franc carriers with the correspon
     assert.equal(roof.y, height);
     assert.equal(collectors[1].type, type === "bus" ? "keke" : "bus");
     assert.equal(cashRoof.y, type === "bus" ? 1.98 : 2.2);
+    assert.equal(passenger.z, type === "bus" ? roof.z : cashRoof.z);
+    assert.equal(passenger.y, 1.86);
   }
 });
 

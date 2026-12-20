@@ -4621,7 +4621,12 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       s = Math.sin(a);
     return [v.x + p[0] * c + p[2] * s, p[1] + humpVehicleHeight(v), v.z - p[0] * s + p[2] * c];
   }
-  const model = (v) => (v.type === 'keke' ? kekes[v.lightsOff ? 1 : 0] : buses[v.index % 3][v.lightsOff ? 1 : 0]);
+  const model = (v) => {
+    const lightVariant = v.lightsOff ? 1 : 0;
+    if (v.type === 'keke') return kekes[lightVariant];
+    const variant = v.index % buses.length;
+    return buses[v.collector && variant === 1 ? 0 : variant][lightVariant];
+  };
   function vehicleCount() {
     return traffic.length;
   }
@@ -5560,11 +5565,11 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     },
   ];
 
-  function cashViewClear(from, point) {
+  function inspectionViewClear(from, point, subject) {
     const localPoint = p => [p.x / scale, (p.y - groundLevel) / scale, entranceZ - p.z / scale];
     const start = localPoint(from), end = localPoint(point);
     return motion.cameraCast(start, end, cameraObstacles, 0) >= 1 &&
-      !traffic.some(v => !v.remove && motion.vehicleCameraCast(start, end, v, 0) < 1);
+      !traffic.some(v => v !== subject && !v.remove && motion.vehicleCameraCast(start, end, v, 0) < 1);
   }
 
   const inspectionFaces = [
@@ -5585,6 +5590,16 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       normal: [Math.sin(vehicleSign.vehicle.a), Math.cos(vehicleSign.vehicle.a)],
       width: vehicleSign.width, height: vehicleSign.height,
     };
+    if (vehicleSign?.vehicle.type === 'bus') {
+      const bus = vehicleSign.vehicle;
+      const bottom = 0.30;
+      result = {
+        ...result,
+        point: local([0, (bottom + BUS_ROOF_HEIGHT) / 2, 1.946], bus),
+        width: bus.width,
+        height: BUS_ROOF_HEIGHT - bottom,
+      };
+    }
     for (const face of inspectionFaces) {
       const [x, y, z] = face.point;
       const [nx, nz] = face.normal;
@@ -5663,8 +5678,9 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       const point = from.map((value, axis) => value + direction[axis] * hit);
       const across = (point[0] - x) * c - (point[2] - z) * s;
       const height = point[1] - humpVehicleHeight(vehicle);
-      const { lower, upper } = rearLettering[vehicle.type];
-      if (windowOnly && (Math.abs(across) > sign.width / 2 || Math.abs(point[1] - sign.point[1]) > sign.height / 2)) continue;
+      const fullBusRear = inspect && vehicle.type === 'bus';
+      const { lower, upper } = fullBusRear ? { lower: 0.30, upper: BUS_ROOF_HEIGHT } : rearLettering[vehicle.type];
+      if (windowOnly && !fullBusRear && (Math.abs(across) > sign.width / 2 || Math.abs(point[1] - sign.point[1]) > sign.height / 2)) continue;
       if (Math.abs(across) > vehicle.width / 2 || height < lower || height > upper ||
           !signViewClear(from, { ...sign, point })) continue;
       nearest = inspect ? { ...sign, hit } : sign;
@@ -5842,6 +5858,12 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     const [x, y, z] = local([0, roofHeight, 0], vehicle);
     return { x: x * scale, y: groundLevel + y * scale, z: (entranceZ - z) * scale, yaw: -vehicle.a };
   }
+  function collectionBusPassengerPose() {
+    const bus = collectionVehicle.type === 'bus' ? collectionVehicle : cashVehicle;
+    // Left-side door opening: local x=-0.93, z=-0.59 to 0.61.
+    const [x, y, z] = local([-0.93, 1.86, 0.01], bus);
+    return { x: x * scale, y: groundLevel + y * scale, z: (entranceZ - z) * scale, yaw: -bus.a - PI / 2 };
+  }
   function advanceTraffic(dt, actor, guards = [], allowJams = false, reduced = false) {
     // Let normal traffic move during the entrance without consuming the initial grace period.
     if (!allowJams || reduced) nextJam = clock + dt + firstJamDelay;
@@ -5916,11 +5938,12 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     nearSalonPoster,
     readableSign,
     inspectableSignAtRay,
-    cashViewClear,
+    inspectionViewClear,
     ...navigation,
     createPlayer,
     advanceTraffic,
     collectionVehicleRoof,
+    collectionBusPassengerPose,
     cashVehicleRoof: () => collectionVehicleRoof(cashVehicle),
     toggleCashVehicleStop,
     collectionVehicleType,
