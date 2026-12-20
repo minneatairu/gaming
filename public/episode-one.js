@@ -2,7 +2,7 @@ import { createNotifications } from '/episode-one/notifications.js?v=funding-pro
 import { createCharacterContacts } from '/episode-one/character-contacts.js?v=dynamic-camera';
 import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js?v=45-105';
 import { createStreetAudio } from '/episode-one/street-audio.js';
-import { createIgunStreet } from '/episode-one/igun-street.js?v=arch-word-spacing';
+import { createIgunStreet } from '/episode-one/igun-street.js?v=stick-no-bills';
 import { createHeelClick } from '/episode-one/heel-click.js';
 import { createCastLighting } from '/episode-one/cast-lighting.js';
 import { createPopulation } from '/episode-one/population.js';
@@ -260,6 +260,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=dynamic-camera';
         const { notify } = notices;
         fundDialog.addEventListener('bronze-sold', ({ detail }) => {
             addBallToCollectionVehicle();
+            addFrancBundle();
             pickupAmount.textContent = detail.amount;
             pickupAmount.toggleAttribute('data-funding-outcome', Boolean(detail.outcome) && !settings.reduced);
             clearTimeout(pickupAmountTimer);
@@ -286,7 +287,41 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=dynamic-camera';
         const cargoBallMaterial = new THREE.MeshStandardMaterial({
             color: 0xffd352, emissive: 0xff9500, emissiveIntensity: 0.6, roughness: 0.25,
         });
-        scene.add(collectionCargo);
+        const francCargo = new THREE.Group();
+        scene.add(collectionCargo, francCargo);
+
+        const noteHost = 'https://pub-6ac46bb2758e4dd9acb46b3adf799d66.r2.dev';
+        const noteLoader = new THREE.TextureLoader();
+        const paperEdge = new THREE.MeshStandardMaterial({ color: 0xc9b68b, roughness: 0.9 });
+        const noteFaces = ['front', 'back'].map(side => {
+            const face = new THREE.MeshStandardMaterial({ color: 0xd8c9a2, roughness: 0.85 });
+            noteLoader.load(noteHost + '/francs-' + side + '.png', texture => {
+                texture.colorSpace = THREE.SRGBColorSpace;
+                face.color.set(0xffffff);
+                face.map = texture;
+                face.needsUpdate = true;
+            }, undefined, () => console.warn('Could not load franc note artwork:', side));
+            return face;
+        });
+        const bundleWidth = street.scale * 0.46;
+        const bundleDepth = street.scale * 0.29;
+        const bundleHeight = street.scale * 0.13;
+        const bundleGeometry = new THREE.BoxGeometry(bundleWidth, bundleHeight, bundleDepth);
+        const bandGeometry = new THREE.BoxGeometry(bundleWidth * 0.25, bundleHeight * 1.015, bundleDepth * 1.015);
+        const bandMaterial = new THREE.MeshStandardMaterial({ color: 0xece0bd, roughness: 1 });
+        const bundleMaterials = [paperEdge, paperEdge, noteFaces[0], noteFaces[1], paperEdge, paperEdge];
+
+        function addFrancBundle() {
+            const index = francCargo.children.length;
+            const bundle = new THREE.Mesh(bundleGeometry, bundleMaterials);
+            bundle.add(new THREE.Mesh(bandGeometry, bandMaterial));
+            bundle.position.set(
+                (index % 2 - 0.5) * bundleWidth * 1.04,
+                (Math.floor(index / 6) + 0.5) * bundleHeight * 1.015,
+                (Math.floor(index / 2) % 3 - 1) * bundleDepth * 1.04,
+            );
+            francCargo.add(bundle);
+        }
 
         function addBallToCollectionVehicle() {
             const index = collectionCargo.children.length;
@@ -1372,6 +1407,9 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=dynamic-camera';
             const roof = street.collectionVehicleRoof();
             collectionCargo.position.set(roof.x, roof.y, roof.z);
             collectionCargo.rotation.y = roof.yaw;
+            const cashRoof = street.cashVehicleRoof();
+            francCargo.position.set(cashRoof.x, cashRoof.y, cashRoof.z);
+            francCargo.rotation.y = cashRoof.yaw;
             stylePreview.frame();
             const shadowCenter = idiaPlayer.visibleModel?.getWorldPosition(idiaShadowCenter);
             idiaShadowFollow.update(shadowCenter ?? null);

@@ -1538,9 +1538,9 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   salonWideImage.src = '/episode-one/salon-wide.webp';
   // Three individual elevated neon shop signs. Keep bronze display stalls open and salon artwork separate.
   const neonSpecs = [
-    { message: '100% Repatriated. 100% Authentic.', side: -1, target: 11, w: 2.88, h: .47, wrap: true, color: '#49EBC0', palette: ['#FFDA65', '#F9F1C4', '#54EBC2', '#64BAFF', '#FA765A'], speed: 16.2, phase: 0, light: 4 },
-    { message: 'Restitution Sale', side: 1, target: 26, w: 2.65, h: .44, color: '#FF673F', palette: ['#FF6651', '#FFB456', '#FFF0C5', '#53B7FF'], speed: 13.7, phase: 2, light: 5 },
-    { message: 'Buy Back Your Heritage', side: -1, target: 46, w: 2.76, h: .46, color: '#FFCE57', palette: ['#FFCF55', '#FFDFA2', '#39E6BD', '#61C5FF', '#F69372'], speed: 14.8, phase: 4, light: 6 }
+    { message: '100% Repatriated. 100% Authentic.', side: -1, target: 11, h: .47, wrap: true, color: '#49EBC0', palette: ['#FFDA65', '#F9F1C4', '#54EBC2', '#64BAFF', '#FA765A'], speed: 16.2, phase: 0, light: 4 },
+    { message: 'Restitution Sale', side: 1, target: 26, h: .44, color: '#FF673F', palette: ['#FF6651', '#FFB456', '#FFF0C5', '#53B7FF'], speed: 13.7, phase: 2, light: 5 },
+    { message: 'Buy Back Your Heritage', side: -1, target: 46, h: .46, color: '#FFCE57', palette: ['#FFCF55', '#FFDFA2', '#39E6BD', '#61C5FF', '#F69372'], speed: 14.8, phase: 4, light: 6 }
   ];
   // Classic 5-by-7 LED characters, including punctuation and lowercase letters.
   // Store the colored character mask once; the GPU advances whole LED columns.
@@ -1613,11 +1613,17 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
         return null;
       used.add(s);
       const posts = s.posts.slice(0, 2).sort((a, b) => a[0][2] - b[0][2]);
-      const a = posts[0][1], b = posts[1][1], z = (a[2] + b[2]) / 2, side = s.side;
-      const w = spec.wrap ? s.w * 1.1 + .14 : Math.min(spec.w, Math.abs(b[2] - a[2]) - .16), h = spec.h;
-      const front = side * 6.205, depth = .082;
-      const top = Math.max(canopyPoint(s, 0, 0)[1], canopyPoint(s, 0, 1)[1]) + .065, bottom = top - h;
-      const left = z + side * w / 2, right = z - side * w / 2, vertices = [], collisionBoxes = [];
+      const a = posts[0][1], b = posts[1][1], side = s.side;
+      const leftEdge = canopyPoint(s, 0, side < 0 ? 0 : 1);
+      const rightEdge = canopyPoint(s, 0, side < 0 ? 1 : 0);
+      const postCenter = (a[2] + b[2]) / 2;
+      const wrapHalfWidth = (s.w * 1.1 + 0.14) / 2;
+      const left = spec.wrap ? postCenter + side * wrapHalfWidth : leftEdge[2];
+      const right = spec.wrap ? postCenter - side * wrapHalfWidth : rightEdge[2];
+      const z = (left + right) / 2;
+      const front = side * 6.205, depth = 0.082, h = spec.h;
+      const top = Math.max(leftEdge[1], rightEdge[1]) + 0.065, bottom = top - h;
+      const vertices = [], collisionBoxes = [];
       // Continuous shallow LED housing, flush against the front hem and sloped roof sides.
       let points = [[front, left], [front, right]], pointTops = [top, top];
       if (spec.wrap) {
@@ -3777,7 +3783,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     titleMesh = mesh();
   let decals = [],
     kdecals = []; // Rear window graphics: six individual vinyl designs, with vehicle-local placement.
-  function busSticker(lines, index) {
+  function busSticker(lines, index, previousTexture) {
     // Transparent glass outside the individual cut-vinyl glyphs. No label backings.
     const w = 1152,
       h = 440,
@@ -3906,13 +3912,13 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     let texCanvas = canvas(1024, 512),
       tg = texCanvas.getContext('2d');
     tg.drawImage(c, 0, 0, 1024, 512);
-    let t = texture(texCanvas);
+    const t = texture(texCanvas, previousTexture);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
     gl.generateMipmap(gl.TEXTURE_2D);
     return { texture: t, artwork: texCanvas };
   }
   // Compact cut-vinyl lettering for the smaller keke rear panes.
-  function kekeSticker(lines, index) {
+  function kekeSticker(lines, index, previousTexture) {
     const w = 1024,
       h = 512,
       c = canvas(w, h),
@@ -4056,15 +4062,16 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       og.fillRect(rnd() * w, rnd() * h, 1 + rnd() * 2, 1 + rnd() * 1.5);
     }
     og.globalCompositeOperation = 'source-over';
-    let t = texture(out);
+    const t = texture(out, previousTexture);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
     gl.generateMipmap(gl.TEXTURE_2D);
     return { texture: t, artwork: out };
   }
+  function renderVehicleLettering() {
+    decals = sayings.map((lines, i) => busSticker(lines, i, decals[i]?.texture));
+    kdecals = shortSayings.map((lines, i) => kekeSticker(lines, i, kdecals[i]?.texture));
+  }
   function typography() {
-    for (const entry of [...decals, ...kdecals]) gl.deleteTexture(entry.texture);
-    decals = sayings.map((lines, i) => busSticker(lines, i));
-    kdecals = shortSayings.map((lines, i) => kekeSticker(lines, i)); // Each letter is a solid, extruded glyph generated from the same font's alpha mask.
     // Marching triangles preserve the counters in A, O, R, etc. and interpolate smooth outlines.
     let out = [],
       res = 48,
@@ -4173,7 +4180,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       }
       let chars = [...s],
         track = 0.037,
-        advances = chars.map(ch => glyphs.get(ch).w * em * (ch === " " ? 1.65 : 1)),
+        advances = chars.map(ch => glyphs.get(ch).w * em * (ch === " " ? 3.5 : 1)),
         width = advances.reduce((sum, advance) => sum + advance, 0) + (chars.length - 1) * track,
         sc = Math.min(1, (total * 0.96) / width);
       em *= sc;
@@ -4246,6 +4253,15 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     upload(titleMesh, out);
   }
   typography();
+  renderVehicleLettering();
+  let disposed = false;
+  const letteringSample = [...sayings, ...shortSayings].flat().join(' ');
+  document.fonts?.load('800 160px "Stick No Bills"', letteringSample).then(fonts => {
+    if (!fonts.length || disposed) return;
+    prepareTexture();
+    renderVehicleLettering();
+    renderer.resetState();
+  }).catch(() => { /* Retain the fallback decals if the font cannot load. */ });
   const hc = canvas(128, 128),
     hg = hc.getContext('2d'),
     grad = hg.createRadialGradient(64, 64, 0, 64, 64, 64);
@@ -4332,6 +4348,9 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   const collectionVehicle = makeV(collectionVehicleType, -5, 1, 2.2, 7);
   collectionVehicle.collector = true;
   collectionVehicle.lane = 3.45;
+  const cashVehicle = makeV(collectionVehicleType === 'bus' ? 'keke' : 'bus', -10, 1, 2.2, 8);
+  cashVehicle.collector = true;
+  cashVehicle.lane = -3.45;
   const fleet = [
       makeV('bus', 34, -1, 3.1, 0),
       makeV('bus', 55, -1, 4.6, 1),
@@ -4347,6 +4366,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       makeV('keke', 36, -1, 6.4, 3),
       makeV('keke', 14, 1, 6, 4),
       collectionVehicle,
+      cashVehicle,
     ],
     extras = [
       makeV('keke', -27, 1, 6.8, 2, true),
@@ -5457,8 +5477,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       return start.map((v, k) => u ** 3 * v + 3 * u ** 2 * t * out[k] + 3 * u * t ** 2 * into[k] + t ** 3 * end[k]);
     }));
   }
-  function followWithCollectionVehicle(dt) {
-    const vehicle = collectionVehicle;
+  function followWithCollectionVehicle(dt, vehicle = collectionVehicle) {
     const playerStep = player.z - (vehicle.lastPlayerZ ?? player.z);
     vehicle.lastPlayerZ = player.z;
     const direction = Math.abs(playerStep) > 0.01 ? Math.sign(playerStep) : vehicle.leadDirection ?? 1;
@@ -5481,8 +5500,11 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     const heading = direction > 0 ? PI : 0;
     const turning = Math.abs(angle(heading - vehicle.a)) > PI / 2;
     const side = Math.sign(vehicle.x) || 1;
-    const preferredSide = Math.abs(player.x) > 2 ? Math.sign(player.x) : side;
-    const targetZ = C(player.z + direction * 7, -26, 147);
+    const carriesCash = vehicle !== collectionVehicle;
+    const preferredSide = Math.abs(player.x) > 2
+      ? Math.sign(player.x) * (carriesCash ? -1 : 1)
+      : Math.sign(vehicle.lane) || side;
+    const targetZ = C(player.z + direction * (carriesCash ? 12 : 7), -26, 147);
     if (!turning && Math.abs(targetZ - vehicle.z) < 1.25 && preferredSide === side) return;
     const nextZ = C(targetZ, vehicle.z - 9, vehicle.z + 9);
     const lanes = turning ? [-side, side] : [preferredSide, -preferredSide];
@@ -5501,10 +5523,10 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       }
     }
   }
-  function collectionVehicleRoof() {
-    const roofHeight = collectionVehicleType === 'keke' ? 1.98 : 2.03;
-    const [x, y, z] = local([0, roofHeight, 0], collectionVehicle);
-    return { x: x * scale, y: groundLevel + y * scale, z: (entranceZ - z) * scale, yaw: -collectionVehicle.a };
+  function collectionVehicleRoof(vehicle = collectionVehicle) {
+    const roofHeight = vehicle.type === 'keke' ? 1.98 : 2.03;
+    const [x, y, z] = local([0, roofHeight, 0], vehicle);
+    return { x: x * scale, y: groundLevel + y * scale, z: (entranceZ - z) * scale, yaw: -vehicle.a };
   }
   function advanceTraffic(dt, actor, guards = [], allowJams = false, reduced = false) {
     // Let normal traffic move during the entrance without consuming the initial grace period.
@@ -5521,7 +5543,10 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     const steps = Math.max(1, Math.ceil(dt / 0.025));
     for (let i = 0; i < steps; i++) {
       if (!reduced) update(dt / steps);
-      if (actor && dt > 0) followWithCollectionVehicle(dt / steps);
+      if (actor && dt > 0) {
+        followWithCollectionVehicle(dt / steps);
+        followWithCollectionVehicle(dt / steps, cashVehicle);
+      }
     }
     if (guards.length) cupidTraffic.predict(traffic);
   }
@@ -5564,6 +5589,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     }
   }
   function dispose() {
+    disposed = true;
     salonImage.onload = salonWideImage.onload = null;
     for (const b of buffers) gl.deleteBuffer(b);
     for (const t of textures) gl.deleteTexture(t);
@@ -5580,6 +5606,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     createPlayer,
     advanceTraffic,
     collectionVehicleRoof,
+    cashVehicleRoof: () => collectionVehicleRoof(cashVehicle),
     collectionVehicleType,
     steerCupid: cupidTraffic.steer,
     vehicleCount,
