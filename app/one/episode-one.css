@@ -1027,6 +1027,11 @@ body[data-episode-screenshot="true"] :is(
     max-height: 86dvh;
     object-fit: contain;
 }
+#street-reading img[data-vehicle-lettering]:not([hidden]) {
+    width: min(84vw, 52rem, calc(75dvh * var(--lettering-aspect)));
+    aspect-ratio: var(--lettering-aspect);
+    object-fit: fill;
+}
 #street-reading-transcript:not([hidden]) {
     margin: 0;
     font-size: clamp(1.4rem, 4vw, 3rem);
