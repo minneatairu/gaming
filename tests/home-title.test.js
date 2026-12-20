@@ -137,7 +137,7 @@ test('Play prepares Venus B once while HOLD leaves the scene hidden without an a
   await findButton('FUND')();
   assert.deepEqual(submissions, [{ visitor, choice: 'HOLD' }, { visitor, choice: 'FUND' }]);
   assert.match(renderToStaticMarkup(render()[1]), /YOUR MISSION.*\$17,145/);
-  assert.match(renderToStaticMarkup(render()[1]), /SELL.*WORTH OF BRONZES.*<strong>1.*Player supports the BBL/);
+  assert.match(renderToStaticMarkup(render()[1]), /SELL.*WORTH OF BENIN BRONZES.*<strong>1.*Player supports the BBL/);
   assert.doesNotMatch(renderToStaticMarkup(render()[1]), /<button/);
   const [scene, exiting] = render();
   assert.equal(scene.props.children.props.children, game);

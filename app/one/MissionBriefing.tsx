@@ -54,7 +54,7 @@ export default function MissionBriefing({ onComplete, replay = false, playerCoun
     <h1 className="mission-statement">
       SELL
       <FundingCounter onComplete={onComplete} reduced={reduced || replay} />
-      WORTH OF BRONZES.
+      WORTH OF BENIN BRONZES.
     </h1>
     {replay ? <>
       <div>{Object.values(hints).map(line => <p key={line}>{line}</p>)}</div>
