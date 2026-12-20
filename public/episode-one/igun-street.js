@@ -3161,6 +3161,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     for (let i = 0; i < inner.length; i++) face([mid, inner[i], inner[(i + 1) % inner.length]], DARK, 5);
   }
   const BUS_ROOF_HEIGHT = 2.2;
+  const BUS_FLOOR_HEIGHT = 0.465;
   function bus(c, lit, doorsClosed = false) {
     data = [];
     let lights = [],
@@ -3199,7 +3200,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
           k,
         );
     }
-    box(0, 0.4, 0, 1.4, 0.065, 3.7, '#383630');
+    box(0, BUS_FLOOR_HEIGHT - 0.065, 0, 1.4, 0.065, 3.7, '#383630');
     for (const s of [-1, 1]) {
       box(s * 0.43, 0.69, -1.02, 0.6, 0.14, 0.42, '#45443f');
       box(s * 0.43, 0.83, -0.82, 0.6, 0.42, 0.13, '#515049');
@@ -6127,7 +6128,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   function collectionBusPassengerPose() {
     const bus = collectionVehicle.type === 'bus' ? collectionVehicle : cashVehicle;
     // Left-side door opening: local x=-0.93, z=-0.59 to 0.61.
-    const [x, y, z] = local([-0.93, 1.86, 0.01], bus);
+    const [x, y, z] = local([-0.93, BUS_FLOOR_HEIGHT, 0.01], bus);
     return { x: x * scale, y: groundLevel + y * scale, z: (entranceZ - z) * scale, yaw: -bus.a - PI / 2 };
   }
   function advanceTraffic(dt, actor, guards = [], allowJams = false, reduced = false) {

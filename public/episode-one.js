@@ -2,7 +2,7 @@ import { createNotifications } from '/episode-one/notifications.js?v=funding-pro
 import { createCharacterContacts } from '/episode-one/character-contacts.js?v=dynamic-camera';
 import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js?v=45-105';
 import { createStreetAudio } from '/episode-one/street-audio.js';
-import { createIgunStreet } from '/episode-one/igun-street.js?v=clinic-project-board';
+import { createIgunStreet } from '/episode-one/igun-street.js?v=bus-passenger-floor';
 import { createHeelClick } from '/episode-one/heel-click.js';
 import { createCastLighting } from '/episode-one/cast-lighting.js';
 import { createPopulation } from '/episode-one/population.js';
@@ -1979,8 +1979,8 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=cash-stop';
             const head = headBone?.getWorldPosition(new THREE.Vector3());
             seatPose.position.set(
                 -(head?.x ?? (bounds.min.x + bounds.max.x) / 2),
-                -bounds.max.y,
-                0.41 * street.scale - (head?.z ?? bounds.max.z),
+                -bounds.min.y,
+                0.24 * street.scale - (head?.z ?? bounds.max.z),
             );
             collectionPassenger = new THREE.Group();
             collectionPassenger.add(seatPose);

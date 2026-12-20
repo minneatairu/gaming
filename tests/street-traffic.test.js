@@ -61,6 +61,7 @@ test('street startup chooses separate ball and franc carriers with the correspon
     const local = (point, vehicle) => [vehicle.x, point[1], vehicle.z];
     ${source.slice(source.indexOf('function makeV('), source.indexOf('const bays = ['))}
     ${source.match(/const BUS_ROOF_HEIGHT = [\d.]+;/)[0]}
+    ${source.match(/const BUS_FLOOR_HEIGHT = [\d.]+;/)[0]}
     ${source.slice(source.indexOf('function collectionVehicleRoof'), source.indexOf('function advanceTraffic'))}
     return { vehicles: [...fleet, ...extras], poweredFleet, outageFleet, collectors: fleet.filter(vehicle => vehicle.collector), roof: collectionVehicleRoof(), cashRoof: collectionVehicleRoof(cashVehicle), passenger: collectionBusPassengerPose() };
   `);
@@ -80,7 +81,7 @@ test('street startup chooses separate ball and franc carriers with the correspon
     assert.equal(collectors[1].type, type === "bus" ? "keke" : "bus");
     assert.equal(cashRoof.y, type === "bus" ? 1.98 : 2.2);
     assert.equal(passenger.z, type === "bus" ? roof.z : cashRoof.z);
-    assert.equal(passenger.y, 1.86);
+    assert.equal(passenger.y, 0.465);
   }
 });
 
