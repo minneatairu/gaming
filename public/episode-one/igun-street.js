@@ -734,6 +734,65 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     face([s, r, v, w], shade(ARCH, 0.68), 9);
   }
 
+  // Cables clipped to the street entrance face, with slack between fasteners.
+  function archWiring() {
+    const darkCable = '#302724';
+    const fadedCable = '#827568';
+    const greenCable = '#4d8076';
+    const front = -0.556;
+    function trace(point, segments, radius, color) {
+      let previous = point(0);
+      for (let i = 1; i <= segments; i++) {
+        const next = point(i / segments);
+        rod(previous, next, radius, color, data, 6);
+        previous = next;
+      }
+    }
+    function run(anchors, radius, color, sag) {
+      for (let i = 1; i < anchors.length; i++) {
+        const [startAngle, startRadius] = anchors[i - 1];
+        const [endAngle, endRadius] = anchors[i];
+        trace((t) => {
+          const point = arch(startRadius + (endRadius - startRadius) * t,
+            startAngle + (endAngle - startAngle) * t, front);
+          point[1] -= 4 * sag * t * (1 - t);
+          return point;
+        }, 9, radius, color);
+      }
+      for (const [angle, radius] of anchors) {
+        const [x, y] = arch(radius, angle, front);
+        rod([x, y - 0.023, front - 0.013], [x, y + 0.023, front - 0.013],
+          0.011, fadedCable, data, 6);
+      }
+    }
+    function drape(a, b, c, d, radius, color) {
+      trace((t) => {
+        const u = 1 - t;
+        return a.map((v, i) =>
+          u ** 3 * v + 3 * u ** 2 * t * b[i] + 3 * u * t ** 2 * c[i] + t ** 3 * d[i]);
+      }, 22, radius, color);
+    }
+
+    run([[0.36, 5.62], [0.64, 6.45], [1.08, 6.53], [1.53, 6.56],
+      [1.98, 6.5], [2.41, 6.46], [2.76, 5.84]], 0.015, darkCable, 0.033);
+    run([[0.31, 5.58], [0.64, 5.83], [1.08, 5.88], [1.48, 5.87],
+      [1.94, 5.86], [2.35, 5.8], [2.91, 5.69]], 0.012, darkCable, 0.044);
+    run([[1.52, 5.91], [1.81, 5.49], [2.16, 5.48], [2.47, 5.51], [2.82, 5.8]],
+      0.015, greenCable, 0.065);
+    run([[0.35, 5.54], [0.65, 5.46], [0.97, 5.43], [1.27, 5.38]],
+      0.009, fadedCable, 0.028);
+
+    drape(arch(5.49, 1.93, front), [-2.35, 6.38, -0.66], [0.13, 6.38, -0.74],
+      arch(5.46, 1.59, front), 0.012, darkCable);
+    drape(arch(5.48, 1.75, front), [-1.45, 6.35, -0.72], [1.25, 6.30, -0.67],
+      arch(5.45, 1.40, front), 0.009, fadedCable);
+    drape(arch(5.45, 1.54, front), [-0.72, 6.66, -0.69], [0.95, 6.57, -0.67],
+      arch(5.42, 1.31, front), 0.010, darkCable);
+    drape(arch(5.8, 2.82, front), [-5.75, 4.35, -0.61], [-5.61, 3.6, -0.66],
+      [-5.79, 3.32, -0.61], 0.012, greenCable);
+  }
+  archWiring();
+
   // Street-facing concrete verandas, with genuine through-openings in cast screen blocks.
   function breezeBlock(x, y, z, cellW, cellH, depth, pattern, col) {
     // Use simpler screens farther down the street.
@@ -1673,6 +1732,46 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       return { spec, stall: s, front, z, bottom, top, mesh: mesh(vertices), texture: image.tex, cols, period: image.period, atlasWidth: image.atlasWidth, collisionBoxes, points };
     }).filter(Boolean);
   })();
+  // Entrance activity: small roadside parasols outside the arch, separate from stalls.
+  const entranceUmbrellaSpecs = [
+    { x: -9.88, z: -1.50, r: 1.38, h: 2.77, angle: .17, palette: ['#C08EBA', '#DAB1CE', '#B680AD', '#D1A3C3'] },
+    { x: -13.22, z: -.59, r: 1.25, h: 2.59, angle: .53, palette: ['#ACA5D3', '#CEC6EA', '#BDB4DF'] },
+    { x: 9.85, z: -1.13, r: 1.46, h: 2.72, angle: .29, palette: ['#BD3C56', '#D34E64', '#AA3048', '#C84159'] }
+  ];
+  const entrancePropBoxes = [], entranceRoofBoxes = [];
+  function umbrella(spec, index) {
+    const { x, z, r, h, angle, palette } = spec, N = 8;
+    let pole = [x + .09 * Math.sin(index * 2), h - .13, z + .055 * Math.cos(index * 2)];
+    rod([x, 0, z], pole, .031, '#68675D', data, 10);
+    // Rough concrete ballast and a collar, so the umbrella is anchored to the ground.
+    rod([x, .01, z], [x, .20, z], .20, '#77766D', data, 12);
+    rod([x, .19, z], [x, .26, z], .09, '#484943', data, 10);
+    entrancePropBoxes.push([x - .21, 0, z - .21, x + .21, .26, z + .21], [x - .065, .2, z - .065, x + .14, h, z + .12]);
+    const P = (j, u, t) => {
+      const a = angle + (j + u) * 2 * PI / N;
+      // Slight sag between ribs, flared lower hem, and independent small fabric variation.
+      const scallop = Math.sin(PI * u), rr = r * t * (1 - .045 * scallop * Math.pow(t, 3)), yy = h - .64 * Math.pow(t, 1.82) - .105 * scallop * Math.pow(t, 2.1) + .028 * t * Math.sin(a * 3 + index * 2);
+      return [pole[0] + rr * Math.cos(a), yy, pole[2] + rr * Math.sin(a)];
+    };
+    for (let j = 0; j < N; j++) {
+      for (let k = 0; k < 5; k++)
+        for (let q = 0; q < 4; q++) {
+          let u = q / 4, v = (q + 1) / 4, t = k / 5, T = (k + 1) / 5;
+          face([P(j, u, t), P(j, v, t), P(j, v, T), P(j, u, T)], shade(palette[j % palette.length], .93 + .065 * Math.sin(j * 1.9 + index)), 8);
+        }
+      let A = P(j, 0, 0), B = P(j, 0, .56), C = P(j, 0, 1);
+      rod(A.map((v, i) => i === 1 ? v - .028 : v), B.map((v, i) => i === 1 ? v - .027 : v), .011, '#6C6D64', data, 6);
+      rod(B.map((v, i) => i === 1 ? v - .027 : v), C.map((v, i) => i === 1 ? v - .025 : v), .011, '#6C6D64', data, 6);
+      for (let k = 0; k < 4; k++) {
+        const a = P(j, k / 4, 1), b = P(j, (k + 1) / 4, 1), aa = a.map((v, i) => i === 1 ? v - .095 : v), bb = b.map((v, i) => i === 1 ? v - .095 : v);
+        face([a, b, bb, aa], shade(palette[j % palette.length], .86), 8);
+      }
+    }
+    rod([pole[0], h - .07, pole[2]], [pole[0], h + .08, pole[2]], .042, '#59574B', data, 10);
+    entranceRoofBoxes.push([x - r, h - .84, z - r, x + r, h + .09, z + r]);
+  }
+  for (let i = 0; i < entranceUmbrellaSpecs.length; i++)
+    umbrella(entranceUmbrellaSpecs[i], i);
   const world = mesh(data);
   data = [];
   // Residential backdrop: separate static meshes and a separate random stream.
@@ -5267,6 +5366,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     for (let z = 8; z < 122; z += 24) block(side * 24, z, 0.5, 0.5);
   }
   for (const p of entrancePoles) block(p.x, p.z, 0.5, 0.5);
+  for (const [x, , z, right, , end] of entrancePropBoxes) obstacles.push([x, z, right, end]);
   for (const s of stalls) {
     for (const [foot, top] of s.posts) {
       block(
@@ -5287,6 +5387,8 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     let boxes = neighborhoodBoxes.concat(
       entrancePoles.map((p) => [p.x - 0.25, 0, p.z - 0.25, p.x + 0.25, p.h, p.z + 0.25]),
       [salonSign.bounds, salonWideSign.bounds, ...neonSigns.flatMap(sign => sign.collisionBoxes)],
+      entrancePropBoxes,
+      entranceRoofBoxes,
     );
     const add = (x0, y0, z0, x1, y1, z1) =>
       boxes.push([
@@ -5470,7 +5572,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       pedClearance,
       pedRadius,
       clear: navigation.clear,
-      roofBoxes: stalls.flatMap((s) => s.roofBoxes),
+      roofBoxes: [...stalls.flatMap((s) => s.roofBoxes), ...entranceRoofBoxes],
       cameraObstacles,
     });
     motion.reset(0, entranceZ);
