@@ -21,17 +21,25 @@ export function createCupidFinishes(THREE, color) {
   };
 }
 
-export function finishCupidMesh(node, finishes) {
+export function finishCupidMesh(node, finishes, colorUnnamedParts = false) {
   // GLTFLoader may split a named mesh into a group of material primitives.
-  for (let part = node; part; part = part.parent) {
+  let partLabel;
+  for (let part = node; part && !partLabel; part = part.parent) {
     for (const name of [part.name, part.geometry?.name]) {
-      const label = /^(body|ear)(?:[._-]?\d+)*$/i.exec(name?.trim());
-      if (!label) continue;
-      const finish = finishes[label[1].toLowerCase()];
-      node.material = Array.isArray(node.material) ? node.material.map(() => finish) : finish;
-      return;
+      partLabel = /^(body|ear)(?:[._-]?\d+)*$/i.exec(name?.trim())?.[1].toLowerCase();
+      if (partLabel) break;
     }
   }
+
+  const finish = material => {
+    if (!colorUnnamedParts) return partLabel ? finishes[partLabel] : material;
+    const names = [node.name, node.geometry?.name, material?.name].filter(Boolean).join(' ');
+    if (partLabel === 'ear' || /\bear[\s_-]*rings?\b/i.test(names) || (material && isCupidGold(node, material)))
+      return finishes.ear;
+    if (/eye|teeth|tongue|wing|hair|lash/i.test(names)) return material;
+    return finishes.body;
+  };
+  node.material = Array.isArray(node.material) ? node.material.map(finish) : finish(node.material);
 }
 
 // GLTFLoader can split a named accessory into several child meshes.
