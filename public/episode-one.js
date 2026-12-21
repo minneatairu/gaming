@@ -237,7 +237,8 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=collector-riding
         applySceneToneMapping(THREE, renderer);
         renderer.shadowMap.enabled = true;
         renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-        container.appendChild(renderer.domElement);
+        const sceneCanvas = renderer.domElement;
+        container.appendChild(sceneCanvas);
 
         const { ambientLight, hemiLight, keyLight } = addCupidLighting(THREE, scene);
         keyLight.castShadow = true;
@@ -2806,7 +2807,6 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=collector-riding
             playSelectionSound();
         }
 
-        const sceneCanvas = renderer.domElement;
         const cupidRaycaster = new THREE.Raycaster();
         const cupidPointer = new THREE.Vector2();
         let pickupPointer = null;
