@@ -120,3 +120,25 @@ test('collection vehicle plans around traffic and turns without jumping position
   assert.equal(bus.leadDirection, -1);
   assert.ok(Math.abs(angle(bus.a - Math.PI)) > .3, 'the vehicle rotates along the turn');
 });
+
+test('the clinic ticker works in the first street lighting pass', () => {
+  const source = fs.readFileSync('public/episode-one/igun-street.js', 'utf8');
+  const clinicStart = source.indexOf('  if (clinic) {');
+  const simulate = new Function('nepa', `
+    const clinic = { side: -1, z: 110, h: 4, veranda: { front: -8.1 } };
+    const neonSigns = [], occupiedWindows = [], lamps = [], stallLights = [], traffic = [];
+    const settings = { street: 1 };
+    const box = () => {}, face = () => {}, mesh = () => {}, canopyBounds = () => {};
+    const UV = [];
+    const rgb = color => color;
+    const makeNeonFace = () => ({});
+    ${source.slice(clinicStart, source.indexOf('  // Entrance activity:', clinicStart))}
+    ${source.slice(source.indexOf('  function lights()'), source.indexOf('  function render()'))}
+    return lights();
+  `);
+  const [light] = simulate(false);
+  assert.deepEqual(light.d, [1, 0]);
+  assert.equal(light.c, '#FF78BC');
+  assert.ok(light.p.every(Number.isFinite));
+  assert.deepEqual(simulate(true), []);
+});

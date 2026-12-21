@@ -1745,7 +1745,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
             rod(p, [p[0], p[1] - .09, edge - outer * (depth + .02)], .024, '#4A5249', data, 8);
         }
       const image = makeNeonFace(spec);
-      return { spec, stall: s, front, z, bottom, top, mesh: mesh(vertices), texture: image.tex, cols, period: image.period, atlasWidth: image.atlasWidth, collisionBoxes, faces, points };
+      return { spec, side, front, z, bottom, top, mesh: mesh(vertices), texture: image.tex, cols, period: image.period, atlasWidth: image.atlasWidth, collisionBoxes, faces, points };
     }).filter(Boolean);
   })();
   if (clinic) {
@@ -1753,7 +1753,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     const x = veranda.front - side * .06;
     const centerY = Math.max(h - .43, 3.18);
     const width = 3.1, height = .6;
-    const spec = { message: 'BBL Clinic', palette: ['#FF78BC', '#FFACD6'], speed: 15, phase: 0 };
+    const spec = { message: 'BBL Clinic', color: '#FF78BC', palette: ['#FF78BC', '#FFACD6'], speed: 15, phase: 0, light: 5 };
     box(x + side * .032, centerY - height / 2, z, .065, height, width, '#25252C', 13);
     const front = x - side * .006;
     const edges = [
@@ -1766,7 +1766,8 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     face(edges, '#ffffff', 0, UV, vertices);
     const image = makeNeonFace(spec);
     neonSigns.push({
-      spec, mesh: mesh(vertices), texture: image.tex, cols: Math.round(width / height * 11),
+      spec, side, front, z, bottom: centerY - height / 2, top: centerY + height / 2,
+      mesh: mesh(vertices), texture: image.tex, cols: Math.round(width / height * 11),
       period: image.period, atlasWidth: image.atlasWidth,
       faces: [{ point: [front, centerY, z], normal: [-side, 0], width, height, slope: 0 }],
       collisionBoxes: [canopyBounds(edges, .024)],
@@ -5532,10 +5533,10 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       for (const p of lamps) a.push({ p, k: 0, w: settings.street, d: [0, 0], c: [1, 0.73, 0.32], r: 1.55 });
       for (const p of stallLights) a.push({ p, k: 1, w: settings.street, d: [0, 0], c: [1, 0.83, 0.48], r: 0.5 });
       for (const sign of neonSigns) {
-        const { spec, stall, front, z, bottom, top, points } = sign;
+        const { spec, side, front, z, bottom, top, points } = sign;
         const y = (bottom + top) / 2;
-        const light = { k: spec.light, w: Math.min(settings.street, 1) * 0.42, d: [-stall.side, 0], c: rgb(spec.color), r: 0 };
-        a.push({ ...light, p: [front - stall.side * 0.2, y, z] });
+        const light = { k: spec.light, w: Math.min(settings.street, 1) * 0.42, d: [-side, 0], c: rgb(spec.color), r: 0 };
+        a.push({ ...light, p: [front - side * 0.2, y, z] });
         if (spec.wrap) {
           for (const point of [points[0], points.at(-1)]) {
             a.push({ ...light, w: light.w * 0.45, p: [(point[0] + front) / 2, y, point[1] + Math.sign(point[1] - z) * 0.15] });
