@@ -2,7 +2,7 @@ import { createNotifications } from '/episode-one/notifications.js?v=funding-pro
 import { createCharacterContacts } from '/episode-one/character-contacts.js?v=dynamic-camera';
 import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js?v=45-105';
 import { createStreetAudio } from '/episode-one/street-audio.js';
-import { createIgunStreet } from '/episode-one/igun-street.js?v=full-width-clinic-ticker';
+import { createIgunStreet } from '/episode-one/igun-street.js?v=clinic-cash-parking';
 import { createHeelClick } from '/episode-one/heel-click.js';
 import { createCastLighting } from '/episode-one/cast-lighting.js';
 import { createPopulation } from '/episode-one/population.js';
@@ -15,9 +15,9 @@ import { createMetalEnvironment, addCupidLighting, applySceneToneMapping, DESKTO
 import { createIdiaShadowFollow } from '/episode-one/idia-shadow-follow.js?v=20261018';
 import { createCupidFinishes, finishCupidMesh, chooseCupidColor, chooseOrangeCupidCount } from '/episode-one/cast.js?v=cupid-materials';
 import { createStylePreview } from '/episode-one/style-preview.js?v=medals';
-import { createVenusStyle } from '/episode-one/venus-style.js?v=medals';
+import { createVenusStyle } from '/episode-one/venus-style.js?v=jewelry';
 import { createPlayerMenu } from '/episode-one/player-menu.js?v=upgrades4';
-import { createIdiaPlayer } from '/episode-one/idia-player.js?v=cash-stop';
+import { createIdiaPlayer } from '/episode-one/idia-player.js?v=jewelry';
 
         import * as THREE from 'https://unpkg.com/three@0.158.0/build/three.module.js';
         import { GLTFLoader } from 'https://unpkg.com/three@0.158.0/examples/jsm/loaders/GLTFLoader.js';
@@ -365,13 +365,11 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=cash-stop';
         }
 
         function loadWaitingCash() {
+            if (!street.cashCarrier()) street.handOffCashVehicle();
             while (pendingBundles > 0) {
                 const vehicle = street.cashCarrier();
+                if (!vehicle) return;
                 let cargo = francCargo.get(vehicle);
-                if (cargo?.children.length === cashRoofCapacity) {
-                    if (!street.handOffCashVehicle()) return;
-                    continue;
-                }
                 if (!cargo) {
                     cargo = new THREE.Group();
                     francCargo.set(vehicle, cargo);
@@ -393,6 +391,10 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=cash-stop';
                     note.rotation.y = Math.sin(slot * 1.4) * 0.035;
                 }
                 pendingBundles--;
+                if (cargo.children.length === cashRoofCapacity) {
+                    street.sendCashVehicleToClinic();
+                    street.handOffCashVehicle();
+                }
             }
         }
 
@@ -1495,12 +1497,6 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=cash-stop';
             const roof = street.collectionVehicleRoof();
             collectionCargo.position.set(roof.x, roof.y, roof.z);
             collectionCargo.rotation.y = roof.yaw;
-            for (const [vehicle, cargo] of francCargo) {
-                if (vehicle !== street.cashCarrier() && !vehicle.cashDelivery) {
-                    scene.remove(cargo);
-                    francCargo.delete(vehicle);
-                }
-            }
             loadWaitingCash();
             for (const [vehicle, cargo] of francCargo) {
                 const roof = street.cashVehicleRoof(vehicle);

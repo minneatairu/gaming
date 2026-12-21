@@ -1,14 +1,18 @@
-import { options } from './style-options.js?v=medals';
+import { jewelryOptions, options } from './style-options.js?v=jewelry';
 
 const storageKey = 'bbl.venus.style.v1';
 const defaults = Object.fromEntries(Object.entries(options).map(([key, list]) => [key, list[0].id]));
+defaults.jewelry = Object.fromEntries(jewelryOptions.map(({ id }) => [id, true]));
 
 export function readStyle() {
-  const style = { ...defaults };
+  const style = { ...defaults, jewelry: { ...defaults.jewelry } };
   try {
     const saved = JSON.parse(localStorage.getItem(storageKey));
     for (const [key, choices] of Object.entries(options)) {
       if (choices.some(choice => choice.id === saved?.[key])) style[key] = saved[key];
+    }
+    for (const { id } of jewelryOptions) {
+      if (typeof saved?.jewelry?.[id] === 'boolean') style.jewelry[id] = saved.jewelry[id];
     }
   } catch { /* Storage may be disabled. */ }
   return style;
@@ -64,6 +68,7 @@ export function fitShoes(THREE, originals, asset) {
 export function createVenusStyle(THREE, loader, preview, cupidGold) {
   const panel = document.getElementById('venus-style');
   const buttons = [...panel.querySelectorAll('[data-style]')];
+  const jewelryButtons = [...panel.querySelectorAll('[data-jewelry]')];
   const note = panel.querySelector('[data-style-note]');
   const tint = { value: new THREE.Vector3() };
   const cache = new WeakMap();
@@ -113,11 +118,21 @@ export function createVenusStyle(THREE, loader, preview, cupidGold) {
       button.setAttribute('aria-pressed', String(supported && button.value === (key === 'shoes' ? shoes.id : style[key])));
       button.title = button.disabled ? choice.label + ' · Unavailable' : choice.label;
     }
+    for (const button of jewelryButtons) {
+      const available = supported && Boolean(character.jewelry?.get(button.value)?.length);
+      button.disabled = !available;
+      button.setAttribute('aria-pressed', String(available && style.jewelry[button.value]));
+      button.title = button.disabled ? button.getAttribute('aria-label') + ' · Unavailable' : button.getAttribute('aria-label');
+    }
     note.textContent = supported ? '' : 'Select Biped or Quadruped to style Venus.';
-    preview.showLook?.(Object.keys(defaults).some(key => style[key] !== defaults[key]));
+    preview.showLook?.(Object.keys(options).some(key => style[key] !== defaults[key]) ||
+      jewelryOptions.some(({ id }) => !style.jewelry[id] && character?.jewelry?.get(id)?.length));
     preview.invalidate();
     if (!supported) return;
-    const { prints, metals } = character;
+    const { prints, metals, jewelry } = character;
+    for (const [id, meshes] of jewelry ?? []) {
+      for (const mesh of meshes) mesh.visible = style.jewelry[id];
+    }
     const print = options.print.find(item => item.id === style.print);
     tint.value.fromArray(print.tint || [-1, 0, 0]);
     for (const [mesh, silver] of metals) {
@@ -169,6 +184,13 @@ export function createVenusStyle(THREE, loader, preview, cupidGold) {
   }
   for (const button of buttons) {
     button.onclick = () => save({ ...style, [button.dataset.style]: button.value });
+  }
+  for (const button of jewelryButtons) {
+    button.onclick = () => {
+      if (button.disabled) return;
+      const id = button.value;
+      save({ ...style, jewelry: { ...style.jewelry, [id]: !style.jewelry[id] } });
+    };
   }
   panel.querySelector('[data-reset-style]').onclick = () => save({ ...defaults });
   return {

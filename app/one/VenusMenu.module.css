@@ -241,6 +241,27 @@
   letter-spacing: .14em;
   text-transform: uppercase;
 }
+.jewelry { grid-column: 1 / -1; }
+.jewelryToggles {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 5px;
+}
+.jewelryToggles button {
+  min-height: 28px;
+  padding: 3px 6px;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: transparent;
+  color: #ead2b6;
+  font: inherit;
+}
+.jewelryToggles button[aria-pressed=true] {
+  border-color: var(--blue);
+  color: var(--blue);
+}
+.jewelryToggles button:disabled { opacity: .5; }
 .samples {
   display: flex;
   justify-content: center;

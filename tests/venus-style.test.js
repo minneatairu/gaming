@@ -9,12 +9,12 @@ function setup() {
       .replace(/^import .*$/gm, '').replaceAll('export ', '')).join('\n');
   const storage = new Map();
   const reset = {}, note = {};
-  const buttons = [];
+  const buttons = [], jewelry = [];
   const panel = {
-    querySelectorAll: () => buttons,
+    querySelectorAll: selector => selector === '[data-jewelry]' ? jewelry : buttons,
     querySelector: selector => selector.includes('reset') ? reset : note,
   };
-  const api = vm.runInNewContext(files + '\n({options, createVenusStyle, readStyle, tintPrint, applyBodysuitHead, fitShoes})', {
+  const api = vm.runInNewContext(files + '\n({options, jewelryOptions, createVenusStyle, readStyle, tintPrint, applyBodysuitHead, fitShoes})', {
     localStorage: { getItem: key => storage.get(key), setItem: (key, value) => storage.set(key, value) },
     document: { getElementById: () => panel },
   });
@@ -23,7 +23,10 @@ function setup() {
       dataset: { style: key }, value: id, setAttribute(name, value) { this[name] = value; },
     });
   }
-  return { ...api, storage, reset, button: id => buttons.find(b => b.value === id) };
+  for (const { id, label } of api.jewelryOptions) jewelry.push({
+    value: id, getAttribute: () => label, setAttribute(name, value) { this[name] = value; },
+  });
+  return { ...api, storage, reset, button: id => [...buttons, ...jewelry].find(b => b.value === id) };
 }
 
 test('print tint precedes the bronze head finish and keeps the texture', () => {
@@ -103,4 +106,27 @@ test('Venus textures follow the shared selection and Reset restores each origina
   assert.equal(q.map, classicQ);
   equip('B', b);
   assert.equal(b.map, classicB);
+});
+
+test('jewelry can be toggled independently, follows the existing shared look, and resets', () => {
+  const { createVenusStyle, button, reset, readStyle, storage } = setup();
+  const controller = createVenusStyle({ Vector3: class { fromArray() {} } }, {},
+    { invalidate() {}, setModel() {} }, {});
+  const equip = (variant, jewelry) => controller.equip({ variant, jewelry, metals: new Map(), prints: [], shoes: [] });
+  const necklace = {}, left = {}, right = {}, bracelet = {};
+  storage.set('bbl.venus.style.v1', JSON.stringify({ print: 'classic' }));
+  equip('B', new Map([['necklace', [necklace]], ['earrings', [left, right]], ['bracelet', [bracelet]]]));
+  assert.equal(button('earrings')['aria-pressed'], 'true');
+  button('earrings').onclick();
+  assert.deepEqual([left.visible, right.visible, necklace.visible, bracelet.visible], [false, false, true, true]);
+  assert.equal(readStyle().jewelry.earrings, false);
+  const quadEarring = {};
+  equip('Q', new Map([['earrings', [quadEarring]]]));
+  assert.equal(quadEarring.visible, false);
+  assert.equal(button('bracelet').disabled, true);
+  reset.onclick();
+  assert.equal(quadEarring.visible, true);
+  assert.equal(readStyle().jewelry.bracelet, true);
+  equip('walker', new Map());
+  assert.equal(button('earrings').disabled, true);
 });

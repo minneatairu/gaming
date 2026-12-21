@@ -18,3 +18,9 @@ export const options = {
     { id: 'alternate', label: 'Alternate shoes', models: {} },
   ],
 };
+
+export const jewelryOptions = [
+  { id: 'necklace', label: 'Necklace' },
+  { id: 'earrings', label: 'Earrings' },
+  { id: 'bracelet', label: 'Bracelet' },
+];

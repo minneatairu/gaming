@@ -2309,6 +2309,7 @@ button.episode-map-dot:focus-visible {
     --certificate-inset: clamp(1rem, 4vw, 2.5rem);
     padding: var(--certificate-inset);
     border: 1px solid currentColor;
+    border-radius: 16px;
     text-align: left;
     text-wrap: wrap;
     font-size: clamp(.9rem, 1.5vw, 1.15rem);
@@ -2324,7 +2325,6 @@ button.episode-map-dot:focus-visible {
 .fund-certificate p { margin: .65rem 0 0; }
 .fund-certificate dl {
     margin: 1rem calc(-1 * var(--certificate-inset));
-    padding-block: .55rem;
     border-block: 1px solid currentColor;
     font-variant-numeric: tabular-nums;
 }
@@ -2332,12 +2332,16 @@ button.episode-map-dot:focus-visible {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     gap: .75em;
-    padding: .18em var(--certificate-inset);
+    padding: .45em var(--certificate-inset);
 }
 .fund-certificate dd { margin: 0; text-align: right; }
 .fund-certificate dl div:last-child {
-    margin-top: .3em;
-    padding-top: .5em;
+    position: relative;
+}
+.fund-certificate dl div:last-child::before {
+    content: '';
+    position: absolute;
+    inset: 0 0 auto;
     border-top: 1px solid currentColor;
 }
 .fund-certificate section + section { margin-top: .85rem; }
