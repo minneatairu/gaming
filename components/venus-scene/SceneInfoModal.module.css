@@ -154,3 +154,47 @@
 .guide li p { color: #f4e6d0bd; margin-top: .15em; }
 .guide > p { margin-top: 1em; }
 .guide strong { font-weight: 700; }
+
+.dialog [role=tablist] { flex-wrap: wrap; }
+.dialog [role=tab] { min-inline-size: max-content; }
+
+.streetSection {
+  margin-top: 1.75em;
+  padding-top: 1.25em;
+  border-top: var(--rule);
+}
+.streetSection h3 {
+  margin: 0 0 .45em;
+  font-size: clamp(23px, 3vw, 38px);
+  line-height: 1.15;
+}
+.mapViews {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: .85em 0 .5em;
+}
+.mapViews button {
+  border: var(--rule);
+  border-radius: 100px;
+  padding: .2em .7em;
+  font-size: .85em;
+}
+.mapViews button[aria-pressed=true] {
+  border-color: currentColor;
+  background: #f4e6d01a;
+}
+.streetMap {
+  display: block;
+  width: 100%;
+  height: clamp(240px, 46dvh, 420px);
+  border: var(--rule);
+  border-radius: 10px;
+  background: #211e1c;
+}
+.mapsLink {
+  display: inline-block;
+  margin-top: .55em;
+  text-decoration: underline;
+  text-underline-offset: .2em;
+}

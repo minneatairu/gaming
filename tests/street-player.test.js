@@ -107,11 +107,10 @@ for (const jump of [true, false]) {
     assert.ok(m.player.z > 6.5);
   });
 }
-test('missed landings, cargo roofs and kekes leave the actor clear of the vehicle', () => {
+test('missed landings and cargo roofs leave the actor clear of the vehicle', () => {
   for (const [vehicle, x] of [
     [bus, 0.85],
     [{ ...bus, cargo: true }, 0],
-    [{ ...bus, type: 'keke' }, 0],
   ]) {
     const m = fixture([vehicle]);
     m.reset(x, -3.4);
@@ -120,6 +119,25 @@ test('missed landings, cargo roofs and kekes leave the actor clear of the vehicl
     close(m.footHeight(), 0);
     assert.ok(Math.abs(m.player.x) >= 1.53 || Math.abs(m.player.z) >= 2.675);
   }
+});
+
+test('jump onto a keke roof, ride it as it turns, and jump off', () => {
+  const keke = { type: 'keke', width: 1.38, length: 2.34, x: 0, z: 0, a: 0 };
+  const m = fixture([keke]);
+  m.reset(0, -2.6);
+  advance(m, 56, ['forward'], true);
+  assert.equal(m.player.ride, keke);
+  close(m.footHeight(), 1.98);
+
+  const offset = m.player.z;
+  Object.assign(keke, { x: 2, z: 5, a: Math.PI / 2 });
+  close(advance(m, 1).distance, 0);
+  close(m.player.x, keke.x + offset);
+  close(m.player.z, keke.z);
+
+  advance(m, 70, ['forward'], true);
+  assert.equal(m.player.ride, null);
+  close(m.footHeight(), 0);
 });
 
 test('trackpad pinches change street camera distance only during gameplay', () => {

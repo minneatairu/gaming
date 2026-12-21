@@ -27,7 +27,7 @@ export function createFundPickups(THREE, world, groundLevel, sceneRoot, camera, 
   let target, nearby = false;
   let spheres = batch();
   onBatch?.(offset, spheres.length);
-  return function updatePickups(position, footHeight, announcing, reduced, pointer) {
+  function updatePickups(position, footHeight, announcing, reduced, pointer) {
     if (!spheres.length && offset < lots.length) {
       // Show the entire new batch immediately. A ball that spawns within reach
       // becomes collectable after Venus steps away and approaches it again.
@@ -91,5 +91,18 @@ export function createFundPickups(THREE, world, groundLevel, sceneRoot, camera, 
       }
       break;
     }
+  }
+  updatePickups.clear = () => {
+    for (const { sphere, label } of spheres) {
+      world.remove(sphere);
+      label.remove();
+    }
+    spheres = [];
+    if (offset < lots.length) {
+      geometry.dispose();
+      material.dispose();
+    }
+    offset = lots.length;
   };
+  return updatePickups;
 }

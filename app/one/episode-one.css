@@ -829,7 +829,7 @@ body[data-episode-screenshot="true"] :is(
   outline: none;
 }
 
-#screenshot-mode-btn:focus-visible { outline: 2px solid #fed959; outline-offset: 4px; }
+#screenshot-mode-btn:focus-visible { outline: 2px solid #f4e6d0; outline-offset: 4px; }
 
 .screenshot-view-notice {
   position: fixed;
@@ -1131,10 +1131,11 @@ body[data-episode-screenshot="true"] :is(
     position: absolute;
     inset: auto 5px 5px auto;
     z-index: 3;
-    display: grid;
-    place-items: center;
-    width: 28px;
-    height: 28px;
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    min-height: 28px;
+    font: 700 10px var(--app-font);
     padding: 4px;
     border: 0;
     border-radius: 4px;
@@ -1144,7 +1145,7 @@ body[data-episode-screenshot="true"] :is(
 }
 #episode-map-home svg { width: 14px; height: 14px; }
 #episode-map-home:hover { color: #f4e6d0; }
-#episode-map-home:focus-visible { outline: 2px solid #ffe12f; outline-offset: 2px; }
+#episode-map-home:focus-visible { outline: 2px solid #f4e6d0; outline-offset: 2px; }
 .episode-map-main-street {
     position: absolute;
     /* The street center is x=0, with 5% map padding at both ends. */
@@ -1181,7 +1182,7 @@ body[data-episode-screenshot="true"] :is(
     line-height: 1;
     cursor: pointer;
 }
-#episode-map-clinic:focus-visible { outline: 2px solid #ffe12f; outline-offset: 2px; }
+#episode-map-clinic:focus-visible { outline: 2px solid #f4e6d0; outline-offset: 2px; }
 .episode-map-clinic-icon { width: 28px; font-size: 28px; }
 .episode-map-clinic-label { font-size: .75em; white-space: nowrap; }
 .episode-map-entrance {
@@ -1432,7 +1433,8 @@ button.episode-map-dot:focus-visible {
     animation-play-state: paused;
 }
 
-#episode-stats[hidden] ~ :is(.venus-fund, .auction-item) { display: none; }
+#episode-stats[hidden] ~ :is(.venus-fund, .auction-item),
+:is(.venus-fund, .auction-item)[hidden] { display: none; }
 
 #episode-hud > [aria-live=polite] { white-space: normal; }
 #episode-hud {

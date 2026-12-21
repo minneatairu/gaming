@@ -293,7 +293,7 @@
   color: #ffe12f;
   text-shadow: 2px 2px var(--blue);
 }
-.menu .upgrades button:focus-visible, .menu .character button:focus-visible { outline: 2px solid #ffe12f; outline-offset: 3px; }
+.menu .upgrades button:focus-visible, .menu .character button:focus-visible { outline: 2px solid #f4e6d0; outline-offset: 3px; }
 @container (max-width: 640px) {
   .controls {
     grid-template-columns: 2fr 1fr 1fr;

@@ -88,14 +88,16 @@ export function createStreetPlayer({
       s = Math.sin(v.a);
     return [dx * c - dz * s, dx * s + dz * c];
   }
-  function onBusRoof(v, x, z) {
-    let [u, w] = roofLocal(v, x, z);
-    return v.type === 'bus' && !v.collector && cargoIndex(v) < 0 && Math.abs(u) <= 0.76 && w >= -1.25 && w <= 1.72;
+  function onVehicleRoof(v, x, z) {
+    if (v.collector || cargoIndex(v) >= 0) return false;
+    const [u, w] = roofLocal(v, x, z);
+    if (v.type === 'keke') return Math.abs(u) <= 0.45 && w >= -0.45 && w <= 0.85;
+    return v.type === 'bus' && Math.abs(u) <= 0.76 && w >= -1.25 && w <= 1.72;
   }
   function setFootHeight(h) {
     player.y = Math.max(0, h - humpHeight(player.x, player.z));
   }
-  function boardBus(v) {
+  function boardVehicle(v) {
     let p = player;
     [p.rideX, p.rideZ] = roofLocal(v, p.x, p.z);
     p.ride = v;
@@ -219,10 +221,11 @@ export function createStreetPlayer({
       grounded = !!p.ride || (p.y <= 0.001 && p.vy <= 0),
       jumped = false;
     if (jumpRequested && grounded) {
-      let nearBus = traffic.some(
-        (o) => o.type === 'bus' && !o.remove && pedClearance(o, o.x, o.z, o.a, p.x, p.z) < 3.2,
+      let nearVehicle = traffic.some(
+        (o) => !o.remove && (o.type === 'bus' || o.type === 'keke') &&
+          pedClearance(o, o.x, o.z, o.a, p.x, p.z) < 3.2,
       );
-      p.vy = p.ride ? 5.4 : nearBus ? 8.7 : 4.8;
+      p.vy = p.ride ? 5.4 : nearVehicle ? 8.7 : 4.8;
       p.ride = null;
       jumped = true;
       grounded = false;
@@ -247,8 +250,8 @@ export function createStreetPlayer({
     p.vx = (p.x - ox) / dt;
     p.vz = (p.z - oz) / dt;
     if (p.ride) {
-      if (onBusRoof(p.ride, p.x, p.z)) {
-        boardBus(p.ride);
+      if (onVehicleRoof(p.ride, p.x, p.z)) {
+        boardVehicle(p.ride);
       } else {
         p.ride = null;
         grounded = false;
@@ -264,13 +267,13 @@ export function createStreetPlayer({
         let landed = null;
         if (p.vy <= 0) {
           for (const o of traffic) {
-            if (o.remove || !onBusRoof(o, p.x, p.z)) continue;
+            if (o.remove || !onVehicleRoof(o, p.x, p.z)) continue;
             let top = vehicleTop(o);
             if (prevFoot >= top - 0.06 && nextFoot <= top && (!landed || top > vehicleTop(landed))) landed = o;
           }
         }
         if (landed) {
-          boardBus(landed);
+          boardVehicle(landed);
         } else {
           // Prevent a missed landing from dropping the character through a side or bonnet.
           if (p.vy <= 0)

@@ -2,9 +2,10 @@
 
 import GameButton from '@/components/GameButton';
 import { useState, type ReactNode } from 'react';
+import IgunStreetIRL from './IgunStreetIRL';
 import s from './SceneInfoModal.module.css';
 
-const tabs = ['How to Play', 'About', 'Controls'];
+const tabs = ['How to Play', 'About', 'Controls', 'IGÙN STREET IRL'];
 const controls = [
   ['Movement', 'WASD', '↑ ↓ ← →'],
   ['Run', 'Hold Shift'],
@@ -96,6 +97,7 @@ export default function SceneInfoModal({ children }: { children: ReactNode }) {
           aria-labelledby={'info-tab-' + index} hidden={active !== index} tabIndex={0}>
           {tab === 'How to Play' && <HowToPlay />}
           {tab === 'About' && <article>{children}</article>}
+          {tab === 'IGÙN STREET IRL' && active === index && <IgunStreetIRL />}
           {tab === 'Controls' && <dl className={s.bindings}>
             {controls.map(([action, ...keys]) => (
               <div key={action}>
