@@ -2,7 +2,7 @@ import { createNotifications } from '/episode-one/notifications.js?v=funding-pro
 import { createCharacterContacts } from '/episode-one/character-contacts.js?v=dynamic-camera';
 import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js?v=45-105';
 import { createStreetAudio } from '/episode-one/street-audio.js';
-import { createIgunStreet } from '/episode-one/igun-street.js?v=clinic-map-shortcut';
+import { createIgunStreet } from '/episode-one/igun-street.js?v=full-width-clinic-ticker';
 import { createHeelClick } from '/episode-one/heel-click.js';
 import { createCastLighting } from '/episode-one/cast-lighting.js';
 import { createPopulation } from '/episode-one/population.js';
@@ -1975,30 +1975,36 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=cash-stop';
                 return { bounds, contactZ };
             }
 
-            const { bounds } = measurePose();
-            const size = bounds.getSize(new THREE.Vector3());
-            if (size.x <= 0 || size.y <= 0 || !Number.isFinite(size.lengthSq())) return;
-
             const sampleCount = mixer ? 16 : 1;
             const floorOffsets = [];
             let outermostContact = -Infinity;
+            let left = Infinity, right = -Infinity, front = -Infinity, height = 0;
             for (let i = 0; i < sampleCount; i++) {
                 mixer?.setTime(clip.duration * i / sampleCount);
-                const sample = measurePose();
-                floorOffsets.push(-sample.bounds.min.y);
-                outermostContact = Math.max(outermostContact, sample.contactZ);
+                const { bounds, contactZ } = measurePose();
+                if (bounds.isEmpty()) return;
+                floorOffsets.push(-bounds.min.y);
+                outermostContact = Math.max(outermostContact, contactZ);
+                left = Math.min(left, bounds.min.x);
+                right = Math.max(right, bounds.max.x);
+                front = Math.max(front, bounds.max.z);
+                height = Math.max(height, bounds.max.y - bounds.min.y);
             }
+            const width = right - left;
+            if (width <= 0 || height <= 0 || !Number.isFinite(width + height)) return;
+            // Leave clearance at the jambs and header for the whole seated idle.
+            const passengerScale = Math.min(0.9, 1.06 * street.scale / width, 1.43 * street.scale / height);
+            seatPose.scale.setScalar(passengerScale);
             mixer?.setTime(clip.duration * 0.25);
             seatPose.updateMatrixWorld(true);
             const headBone = bones.find(bone => /(?:^|[:_. -]|mixamorig)head$/i.test(bone.name));
             const head = headBone?.getWorldPosition(new THREE.Vector3());
-            // Allow the head to lean through the doorway while keeping the seated contact
-            // point inside the main floor edge (0.05 m outside the passenger anchor).
-            const outward = 0.28 * street.scale - (head?.z ?? bounds.max.z);
+            // Keep the seated contact inside the main floor edge as the head leans out.
+            const outward = 0.28 * street.scale - (head?.z ?? front * passengerScale);
             seatPose.position.set(
-                -(head?.x ?? (bounds.min.x + bounds.max.x) / 2),
-                floorOffsets[mixer ? sampleCount / 4 : 0],
-                Math.min(outward, 0.03 * street.scale - outermostContact),
+                -(left + right) * passengerScale / 2,
+                floorOffsets[mixer ? sampleCount / 4 : 0] * passengerScale,
+                Math.min(outward, 0.03 * street.scale - outermostContact * passengerScale),
             );
             if (mixer) {
                 advanceCollectionPassenger = delta => {
@@ -2009,7 +2015,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=cash-stop';
                         floorOffsets[index],
                         floorOffsets[(index + 1) % sampleCount],
                         frame - index,
-                    );
+                    ) * passengerScale;
                 };
             }
             collectionPassenger = new THREE.Group();

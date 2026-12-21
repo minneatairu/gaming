@@ -66,10 +66,6 @@ export default function EpisodeExperience() {
                 <path d="m3 10 9-7 9 7M5 9v11h5v-6h4v6h5V9" />
               </svg>
             </button>
-            <span className="episode-map-direction north" aria-hidden="true">N</span>
-            <span className="episode-map-direction south" aria-hidden="true">S</span>
-            <span className="episode-map-direction east" aria-hidden="true">E</span>
-            <span className="episode-map-direction west" aria-hidden="true">W</span>
             <div id="map-vehicle-tracker" className="episode-map-tracker episode-map-tracker--vehicles" aria-hidden="true" />
             <div id="map-walking-tracker" className="episode-map-tracker episode-map-tracker--walking">
               <span id="map-idia-player-marker" className="episode-map-dot idia-player" aria-hidden="true" hidden>

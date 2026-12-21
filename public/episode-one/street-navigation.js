@@ -14,11 +14,15 @@ export function createStreetNavigation(scale, entranceZ, obstacles, vehicleGap) 
       rows.get(z).push(box);
     }
   }
-  function clear(x, z, r = 0.47) {
-    if (x < west + r || x > east - r || z < south + r || z > north - r) return false;
-    return !rows
-      .get(Math.floor(z))
-      ?.some(([left, start, right, end]) => x > left - r && x < right + r && z > start - r && z < end + r);
+  function overlapDepth(x, z, r = 0.47) {
+    let depth = Math.max(0, west + r - x, x - (east - r), south + r - z, z - (north - r));
+    for (const [left, start, right, end] of rows.get(Math.floor(z)) ?? []) {
+      depth = Math.max(depth, Math.min(x - left + r, right + r - x, z - start + r, end + r - z));
+    }
+    return depth;
+  }
+  function clear(x, z, r) {
+    return overlapDepth(x, z, r) === 0;
   }
   function canWalk(next, from) {
     const { x, z } = local(next);
@@ -162,5 +166,5 @@ export function createStreetNavigation(scale, entranceZ, obstacles, vehicleGap) 
     while (previous[best] !== start) best = previous[best];
     return point(best);
   }
-  return { clear, canWalk, floor, patrol, waypoint, mapPosition, vehicleMarker, local };
+  return { clear, overlapDepth, canWalk, floor, patrol, waypoint, mapPosition, vehicleMarker, local };
 }
