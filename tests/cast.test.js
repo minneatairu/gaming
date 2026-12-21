@@ -82,3 +82,50 @@ test('intro Walker always wears leopard print and gold without rolling a color',
   assert.equal(mesh.material[0], print);
   assert.equal(mesh.material[1], gold);
 });
+
+test('all six walking CUPIDs register with finite camera bounds after sizing', () => {
+  const runtime = fs.readFileSync('public/episode-one.js', 'utf8');
+  class Vector {
+    constructor(x = 0, y = 0, z = 0) { Object.assign(this, { x, y, z }); }
+    clone() { return new Vector(this.x, this.y, this.z); }
+    divideScalar(s) { this.x /= s; this.y /= s; this.z /= s; return this; }
+  }
+  class Box {
+    constructor(min, max) { Object.assign(this, { min, max }); }
+    setFromObject(model) {
+      const size = model.scale.x;
+      this.min = new Vector(-size, 0, -size);
+      this.max = new Vector(size, 4 * size, size);
+      return this;
+    }
+    getSize() { return new Vector(this.max.x - this.min.x, this.max.y - this.min.y, this.max.z - this.min.z); }
+    getCenter() { return new Vector(0, this.max.y / 2, 0); }
+  }
+  const guards = [], guardsById = [];
+  vm.runInNewContext(
+    runtime.slice(runtime.indexOf('        function scaleCupid('), runtime.indexOf('        function addCollectionPassenger(')) +
+    runtime.slice(runtime.indexOf('        function createCupidCast('), runtime.indexOf('        function updateOrangeGroupFormation(')) +
+    '\ncreateCupidCast({ scene: {} });',
+    {
+      THREE: { Box3: Box, Vector3: Vector, MathUtils: { lerp: (a, b, t) => a + (b - a) * t } },
+      SkeletonUtils: { clone: () => ({
+        traverse() {}, position: {}, scale: { x: 1, setScalar(s) { this.x = s; } },
+      }) },
+      AutonomousGuard: class {
+        constructor(model, mixer, action, idle, position, speed, id) { Object.assign(this, { id, radius: 0.5 }); }
+      },
+      fullOrangeCupidCount: 6, numGuards: null, cupidFinishes: {}, guards, guardsById,
+      cupidMapTracker: null, PATROL_PHASE: 0, GROUND_LEVEL: 0, WALK_SPEED: 2.4,
+      controls: { minDistance: 1 }, applyCastFill() {}, rotatingWorld: { add() {} },
+      seatedCupidClip() {}, loadingElement: { style: {} }, setTimeout() {},
+    },
+  );
+  assert.equal(guards.length, 6);
+  for (const guard of guards) {
+    assert.equal(guardsById[guard.id], guard);
+    assert.equal(guard.bodyHeight, 9.5);
+    assert.equal(guard.focusTarget.y, 2);
+    assert.equal(guard.cameraBounds.max.y, 4);
+    assert.ok(Number.isFinite(guard.portraitTarget.z));
+  }
+});
