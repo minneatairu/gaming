@@ -814,23 +814,30 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=retry-at-gate';
         function playWrongItemCue() {
             if (audioCtx?.state !== 'running' || !masterGainNode || !globalVolume) return;
             const start = audioCtx.currentTime;
-            const end = start + 0.28;
-            const tone = trackSceneAudioNode(audioCtx.createOscillator());
-            const envelope = audioCtx.createGain();
-            tone.type = 'triangle';
-            tone.frequency.setValueAtTime(240, start);
-            tone.frequency.setValueAtTime(152, start + 0.11);
-            tone.frequency.exponentialRampToValueAtTime(108, end);
-            envelope.gain.setValueAtTime(0, start);
-            envelope.gain.linearRampToValueAtTime(0.22, start + 0.018);
-            envelope.gain.linearRampToValueAtTime(0, end);
-            tone.connect(envelope).connect(masterGainNode);
-            tone.onended = () => {
-                tone.disconnect();
-                envelope.disconnect();
-            };
-            tone.start(start);
-            tone.stop(end);
+            const voices = [
+                { type: 'sawtooth', from: 370, to: 122, delay: 0, duration: 0.32, peak: 0.24 },
+                { type: 'triangle', from: 155, to: 65, delay: 0.075, duration: 0.46, peak: 0.34 },
+            ];
+            for (const { type, from, to, delay, duration, peak } of voices) {
+                const attack = start + delay;
+                const end = attack + duration;
+                const tone = trackSceneAudioNode(audioCtx.createOscillator());
+                const envelope = audioCtx.createGain();
+                tone.type = type;
+                tone.frequency.setValueAtTime(from, attack);
+                tone.frequency.exponentialRampToValueAtTime(to, end);
+                envelope.gain.setValueAtTime(0, attack);
+                envelope.gain.linearRampToValueAtTime(peak, attack + 0.012);
+                envelope.gain.exponentialRampToValueAtTime(0.001, end - 0.02);
+                envelope.gain.linearRampToValueAtTime(0, end);
+                tone.connect(envelope).connect(masterGainNode);
+                tone.onended = () => {
+                    tone.disconnect();
+                    envelope.disconnect();
+                };
+                tone.start(attack);
+                tone.stop(end);
+            }
         }
 
         function playGameOverCue() {
