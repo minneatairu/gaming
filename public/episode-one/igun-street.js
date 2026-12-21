@@ -1,6 +1,7 @@
+import { placeRearParking } from './rear-parking.js';
 import { createCupidTraffic } from './cupid-traffic.js';
 import { createStreetPlayer } from './street-player.js?v=keke-roof';
-import { createStreetNavigation } from './street-navigation.js?v=stall-clearance';
+import { createStreetNavigation } from './street-navigation.js?v=cinematic-route';
 
 // Environment pass adapted from Igun Street Two Salon Posters.
 // The street faces +Z. Three's default camera faces -Z, so reflect Z on entry.
@@ -538,10 +539,10 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       for (const v of traffic) if (v.extra) v.retire = !nepa;
     }
   }
-  function updateAudio(engine, options) {
+  function updateAudio(engine, options, level = 1) {
     audio = engine;
     audio?.update({traffic, cam, nepa, street: settings.street, lamps, stallLights, clock,
-      volume: options.horns / 100, ambience: options.ambience / 100, activity});
+      volume: level * options.horns / 100, ambience: level * options.ambience / 100, activity});
   }
   const ground = mesh(),
     wire = mesh(),
@@ -920,9 +921,34 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       let t = n / 4294967296;
       return t < 0.4 ? 'two' : t < 0.77 ? 'three' : 'full';
     }
-    // The solid house volume is behind the veranda, not behind its railing.
+    const bays = Math.max(2, Math.round((d - 0.4) / 2.35)),
+      start = z - d / 2 + 0.18,
+      end = z + d / 2 - 0.18,
+      spacing = (end - start) / bays,
+      colX = front + side * 0.2;
+    const clinicDoor = H === clinic ? {
+      z: start + (index % bays + 0.5) * spacing,
+      width: Math.min(2.25, spacing - 0.4),
+      height: Math.min(2.55, (two ? split : top) - 0.32),
+      depth: Math.min(2.45, w - depth - 0.12),
+    } : null;
+
     let rearStart = data.length;
-    box(mid, 0, z, w - depth, h, d, c, 9);
+    if (clinicDoor) {
+      const { z: doorZ, width, height, depth: roomDepth } = clinicDoor;
+      const left = doorZ - width / 2, right = doorZ + width / 2;
+      const inside = recess + side * roomDepth;
+      const cut = (a, b, from, to, low, high, color = c) =>
+        box((a + b) / 2, low, (from + to) / 2, Math.abs(b - a), high - low, to - from, color, 9);
+      cut(recess, back, z - d / 2, left, 0, h);
+      cut(recess, back, right, z + d / 2, 0, h);
+      cut(recess, back, left, right, height, h);
+      cut(inside, back, left, right, 0, height, '#151015');
+      cut(recess, inside, left, right, 0.264, 0.27, '#433236');
+      H.cinematicEntrance = { recess, front, z: doorZ, y: 0.27, inside };
+    } else {
+      box(mid, 0, z, w - depth, h, d, c, 9);
+    }
     // Recessed walls receive less ambient light beneath the veranda slab.
     for (let i = rearStart; i < data.length; i += 12)
       if (Math.abs(data[i] - recess) < 0.001 && Math.abs(data[i + 9]) > 0.9)
@@ -931,11 +957,6 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     box(x, 0.19, z, w, 0.075, d, shade(c, 1.08));
     // Side return walls shelter the veranda; open street elevation remains recessed.
     for (let end of [-1, 1]) box((front + recess) / 2, 0.265, z + end * (d / 2 - 0.095), depth, h - 0.265, 0.19, c);
-    const bays = Math.max(2, Math.round((d - 0.4) / 2.35)),
-      start = z - d / 2 + 0.18,
-      end = z + d / 2 - 0.18,
-      spacing = (end - start) / bays,
-      colX = front + side * 0.2;
     let stories = two
       ? [
           [0.265, split - 0.1],
@@ -973,6 +994,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
           ww = Math.min(spacing * 0.68, door ? 0.92 : 1.12),
           wh = Math.min(openingH - 0.38, door ? 1.84 : 0.91),
           wy = door ? low : low + Math.min(0.88, openingH - wh - 0.18);
+        if (clinicDoor && door) continue;
         box(wallX, wy - 0.055, zz, 0.075, wh + 0.11, ww + 0.12, trim);
         box(wallX - side * 0.047, wy, zz, 0.04, wh, ww, door ? joinery : '#222c2d', 12);
         if (!door) H.veranda.windows.push({ x: wallX - side * 0.07, z: zz, y: wy, w: ww, h: wh, level });
@@ -1169,7 +1191,6 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
         r = special ? GREEN : roofs[Math.floor(random() * roofs.length)];
       if (side === -1 && z === 6) c = PINK;
       houses.push({ x, z, w, d, h, c, r, side });
-      detailedHouse(houses[houses.length - 1], houses.length - 1);
       let sw = Math.min(4.5, d * 0.73),
         sz = z;
       for (let p = -5; p < 130; p += 14)
@@ -1209,6 +1230,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     }
   const clinic = houses.filter(house => house.c === PINK || house.c === '#A97772')
     .reduce((last, house) => !last || house.z > last.z ? house : last, null);
+  houses.forEach(detailedHouse);
   // Cast concrete utility poles, galvanized crossarms and ribbed porcelain insulators.
   // Pole and hardware geometry is static; only the suspended wire spans flex in the wind.
   function poleProfile(x, z, profile, color, mat = 9, sides = 12) {
@@ -4192,6 +4214,12 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     return curtainSeed / 4294967296;
   }
   function drawCurtains(vehicle, dt) {
+    if (vehicle.scenery) {
+      gl.uniform3f(U.curtainMotion, 0, 0, 0);
+      draw(curtainMeshes[vehicle.index % curtainMeshes.length], 14,
+        curtainTextures[vehicle.index % curtainTextures.length]);
+      return;
+    }
     let look = curtainLooks.get(vehicle);
     if (!look) {
       look = {
@@ -5775,7 +5803,8 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     gl.colorMask(false, false, false, false);
     draw(ground, 7);
     gl.colorMask(true, true, true, true);
-    let visible = traffic.filter((v) => Math.hypot(v.x - cam.x, v.z - cam.z) < 78);
+    const nearby = v => Math.hypot(v.x - cam.x, v.z - cam.z) < 78;
+    const visible = traffic.filter(nearby).concat(rearParking.filter(nearby));
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     gl.depthMask(false);
@@ -5893,12 +5922,25 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   } of [salonSign, salonWideSign])
     obstacles.push([x, z, right, end]);
 
+  // Render-only vehicles share the fleet meshes. They never enter traffic,
+  // its audio/light lists, vehicle counts, or NEPA's preallocated spawn pool.
+  const rearParking = placeRearParking(houses, obstacles).map((spot, index) => ({
+    ...spot, scenery: true, lightsOff: true, travel: 0,
+    plateNumber: `U-${String(100 + index).padStart(5, '0')}`,
+  }));
+  for (const vehicle of rearParking) {
+    obstacles.push(vehicle.bounds);
+    plateTextures.set(vehicle.plateNumber, plateTexture(vehicle.plateNumber));
+  }
+
   function buildCameraObstacles() {
     let boxes = neighborhoodBoxes.concat(
       entrancePoles.map((p) => [p.x - 0.25, 0, p.z - 0.25, p.x + 0.25, p.h, p.z + 0.25]),
       [salonSign.bounds, salonWideSign.bounds, ...neonSigns.flatMap(sign => sign.collisionBoxes)],
       streetPropBoxes,
       entranceRoofBoxes,
+      rearParking.map(({ bounds: [left, start, right, end], height }) =>
+        [left, 0, start, right, height, end]),
     );
     const add = (x0, y0, z0, x1, y1, z1) =>
       boxes.push([
@@ -6371,7 +6413,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     const [x, y, z] = local([-0.65, BUS_FLOOR_HEIGHT, 0.01], bus);
     return { x: x * scale, y: groundLevel + y * scale, z: (entranceZ - z) * scale, yaw: -bus.a - PI / 2, bus };
   }
-  function advanceTraffic(dt, actor, guards = [], allowJams = false, reduced = false) {
+  function advanceTraffic(dt, actor, guards = [], allowJams = false, reduced = false, cinematic = false) {
     // Let normal traffic move during the entrance without consuming the initial grace period.
     if (!allowJams || reduced) nextJam = clock + dt + firstJamDelay;
     pedestrians.length = 0;
@@ -6386,14 +6428,14 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     const steps = Math.max(1, Math.ceil(dt / 0.025));
     for (let i = 0; i < steps; i++) {
       if (!reduced || nepa || traffic.some(vehicle => vehicle.retire)) update(dt / steps);
-      if (actor && dt > 0) {
+      if (actor && dt > 0 && !cinematic) {
         followWithCollectionVehicle(dt / steps);
         if (activeCashVehicle) followWithCollectionVehicle(dt / steps, activeCashVehicle);
       }
     }
     if (guards.length) cupidTraffic.predict(traffic);
   }
-  function frame(scene, camera, actor, reduced = false, guards = [], animateTicker = false) {
+  function frame(scene, camera, actor, reduced = false, guards = [], animateTicker = false, environmentalSpeed = 1) {
     const now = performance.now();
     const dt = Math.min(0.1, (now - (lastTime ?? now)) / 1000);
     lastTime = now;
@@ -6412,9 +6454,9 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       gl.enable(gl.DEPTH_TEST);
       gl.depthFunc(gl.LEQUAL);
       gl.clearColor(0, 0, 0, transparentSky ? 0 : 1);
-      if (!reduced || animateTicker) habitationTime += dt;
+      if (!reduced || animateTicker) habitationTime += dt * environmentalSpeed;
       if (!reduced) {
-        windTime += dt;
+        windTime += dt * environmentalSpeed;
         if (!motion) advanceTraffic(dt, actor, guards);
         updateCargoCloth(dt);
       }
@@ -6431,6 +6473,52 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       renderer.autoClear = autoClear;
     }
   }
+  function cinematicClinic() {
+    if (!clinic?.cinematicEntrance) return null;
+    const { front, z, y, inside } = clinic.cinematicEntrance;
+    const { side } = clinic;
+    const point = (x, height, atZ = z) => ({
+      x: x * scale, y: groundLevel + height * scale, z: (entranceZ - atZ) * scale,
+    });
+    // Use a clear drop-off in front of the closest gap between the stall posts.
+    const candidates = [z];
+    for (let offset = 0.2; offset <= 5; offset += 0.2) candidates.push(z - offset, z + offset);
+    const streetZ = candidates.find(atZ =>
+      Array.from({ length: 14 }, (_, i) => 4.9 + i * 0.2).every(x => navigation.clear(side * x, atZ, 0.5))) ?? z;
+    return {
+      side,
+      arrival: point(side * 4.9, 0, streetZ),
+      reveal: point(side * 4.9, 0, streetZ),
+      approach: point(front - side * 0.6, 0, streetZ),
+      threshold: point(front - side * 0.15, y, z),
+      inside: point(inside - side * 0.5, y, z),
+      porch: point((front + clinic.cinematicEntrance.recess) / 2, y, z),
+      lookout: point(side * 3.2, 1.55, streetZ - 2),
+    };
+  }
+
+  function cinematicTrafficHeight(point, clearance = 0.2) {
+    const { x, z } = navigation.local(point);
+    let height = 0;
+    for (const vehicle of traffic) {
+      if (vehicle.remove || Math.abs(x - vehicle.x) > 4 || Math.abs(z - vehicle.z) > 4 ||
+          pedClearance(vehicle, vehicle.x, vehicle.z, vehicle.a, x, z) > clearance) continue;
+      const roof = vehicle.type === 'bus' ? BUS_ROOF_HEIGHT : 1.98;
+      height = Math.max(height, (cargoIndex(vehicle) >= 0 ? 3.12 : roof) + humpVehicleHeight(vehicle));
+    }
+    return height * scale;
+  }
+
+  function cinematicCamera(from, to) {
+    const localPoint = p => [p.x / scale, (p.y - groundLevel) / scale, entranceZ - p.z / scale];
+    const start = localPoint(from), end = localPoint(to);
+    let reach = motion.cameraCast(start, end, cameraObstacles, 0.23);
+    for (const vehicle of traffic) {
+      if (!vehicle.remove) reach = Math.min(reach, motion.vehicleCameraCast(start, end, vehicle, 0.23));
+    }
+    return reach;
+  }
+
   function dispose() {
     disposed = true;
     salonImage.onload = salonWideImage.onload = null;
@@ -6446,6 +6534,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     readableSign,
     inspectableSignAtRay,
     inspectionViewClear,
+    cinematicClinic, cinematicCamera, cinematicTrafficHeight,
     ...navigation,
     clinicMapPosition: clinic ? navigation.mapPosition({
       x: clinic.x * scale,

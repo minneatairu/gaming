@@ -45,12 +45,14 @@ export default function VenusFund() {
   const label = phase === "factory" ? "Factory Fund" : "BBL Fund";
   const [selected, select] = useState<number | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
+  const [ending, setEnding] = useState<"summary" | "bonus" | null>(null);
+  const completionStarted = useRef(false);
   const reported = useRef({ lots: 0, saved: 0 });
   useLayoutEffect(() => {
     const modal = dialog.current!;
     const previous = reported.current;
     reported.current = { lots, saved };
-    const outcome = phase === "decision" || phase === "complete";
+    const outcome = phase === "complete" || (phase === "decision" && ending !== null);
     const showOutcome = outcome && lots > previous.lots;
     const milestones = tiers.filter(t => previous.saved < t.target && t.target <= saved);
     for (const sale of fund.sales.slice(previous.lots)) {
@@ -63,9 +65,13 @@ export default function VenusFund() {
           milestones: finalSale ? milestones.map(t => t.name) : [] },
       }));
     }
+    if (phase === "decision" && !completionStarted.current) {
+      completionStarted.current = true;
+      modal.dispatchEvent(new Event("bbl-completion-start"));
+    }
     function updateDialog() {
-      if (outcome && !modal.open) {
-        modal.showModal();
+      if (outcome) {
+        if (!modal.open) modal.showModal();
         modal.querySelector("h1")?.focus();
       } else if (!outcome && modal.open) {
         modal.close();
@@ -78,7 +84,19 @@ export default function VenusFund() {
       return () => window.clearTimeout(timer);
     }
     updateDialog();
-  }, [fund.sales, lots, saved, phase]);
+  }, [fund.sales, fund.decision, lots, saved, phase, percent, ending]);
+  useEffect(() => {
+    const modal = dialog.current!;
+    const summarize = () => setEnding("summary");
+    modal.addEventListener("bbl-completion-ready", summarize);
+    return () => modal.removeEventListener("bbl-completion-ready", summarize);
+  }, []);
+
+  function chooseFactory(choice: "KEEP" | "INVEST") {
+    credit(choice);
+    setEnding(null);
+    dialog.current?.dispatchEvent(new CustomEvent("bbl-completion-exit", { detail: { choice } }));
+  }
 
   const returning = useRef<number | null>(null);
   const panel = useRef<HTMLDetailsElement>(null);
@@ -128,16 +146,27 @@ export default function VenusFund() {
           </tbody>
         </table>}
     </details>
-    <dialog ref={dialog} id="fund-decision" data-phase={phase} aria-labelledby="fund-question"
+    <dialog ref={dialog} id="fund-decision" data-phase={phase} data-cinematic-summary={ending === "summary" ? "" : undefined} aria-labelledby="fund-question"
       onCancel={event => event.preventDefault()} onKeyDown={event => event.stopPropagation()}>
-      <div className="prologue-page" data-screen={phase === "decision" ? "question" : "certificate"}>
-        {phase === "decision" ? <>
+      <div className="prologue-page" data-screen={ending === "summary" ? "mission-summary" : phase === "decision" ? "question" : "certificate"}>
+        {ending === "summary" ? <div className="bbl-mission-summary">
+          <p>MISSION ACCOMPLISHED</p>
+          <h1 id="fund-question" tabIndex={-1} className="venus-label">BBL COMPLETE!</h1>
+          <dl>
+            <div><dt>Total money raised</dt><dd>{usd(proceeds)}</dd></div>
+            <div><dt>Total BBL expenditure</dt><dd>{usd(personal)}</dd></div>
+            <div><dt>Benin Bronzes liquidated</dt><dd>{lots.toLocaleString("en-US")}</dd></div>
+            <div><dt>Remaining balance</dt><dd>{usd(balance)}</dd></div>
+          </dl>
+          <GameButton type="button" onClick={() => setEnding("bonus")}>CONTINUE</GameButton>
+        </div> : phase === "decision" ? <>
+          <p>BONUS MISSION UNLOCKED</p>
           <p>Remaining balance · {usd(balance)}</p>
-          <h1 id="fund-question" tabIndex={-1} className="prologue-copy">Why stop at one BBL? Let&apos;s build a BBL Factory.</h1>
+          <h1 id="fund-question" tabIndex={-1} className="prologue-copy">Why stop at one BBL?<br />Let&apos;s build a BBL Factory.</h1>
           <p>Keep your balance and finish, or invest toward {usd(factoryGoal)}.</p>
           <div className="intro-responses">
-            <GameButton size="large" type="button" onClick={() => credit("KEEP")}>KEEP</GameButton>
-            <GameButton size="large" type="button" onClick={() => credit("INVEST")}>INVEST</GameButton>
+            <GameButton size="large" type="button" onClick={() => chooseFactory("KEEP")}>FINISH GAME</GameButton>
+            <GameButton size="large" type="button" onClick={() => chooseFactory("INVEST")}>INVEST</GameButton>
           </div>
         </> : phase === "complete" && <>
           <article className="fund-certificate" aria-labelledby="fund-question">

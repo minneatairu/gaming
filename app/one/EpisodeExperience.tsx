@@ -90,6 +90,22 @@ export default function EpisodeExperience() {
           <ol />
         </aside>
       </div>
+      <div id="bbl-cinematic" hidden>
+        <div className="bbl-letterbox bbl-letterbox-top" aria-hidden="true" />
+        <div className="bbl-letterbox bbl-letterbox-bottom" aria-hidden="true" />
+        <p id="bbl-achievement" className="venus-label" role="status" hidden>MISSION COMPLETE — BBL FULLY FUNDED!</p>
+        <svg id="bbl-clock" viewBox="0 0 120 120" aria-hidden="true">
+          <circle cx="60" cy="60" r="55" />
+          {Array.from({ length: 12 }, (_, i) =>
+            <line key={i} x1="60" y1="9" x2="60" y2="15" transform={`rotate(${i * 30} 60 60)`} />)}
+          <line data-hour-hand="" x1="60" y1="60" x2="60" y2="32" />
+          <line data-minute-hand="" x1="60" y1="60" x2="60" y2="19" />
+          <circle cx="60" cy="60" r="2" />
+        </svg>
+        <p id="bbl-time-title" className="venus-label" hidden>24 HOURS LATER…</p>
+        <p id="bbl-cinematic-status" role="status" hidden />
+        <button type="button" id="bbl-skip">Skip cinematic</button>
+      </div>
       <p id="auction-selection-warning" role="alert" hidden />
       <dialog id="auction-game-over" aria-labelledby="auction-game-over-title">
         <h1 id="auction-game-over-title" className="venus-label">GAME OVER.</h1>

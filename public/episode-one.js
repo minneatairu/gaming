@@ -1,9 +1,10 @@
+import { createBblCinematic } from '/episode-one/bbl-cinematic.js?v=1';
 import { createAuctionChances } from '/episode-one/auction-chances.js?v=distinct-strikes';
 import { createNotifications } from '/episode-one/notifications.js?v=inspection-hint';
 import { createCharacterContacts } from '/episode-one/character-contacts.js?v=dynamic-camera';
 import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js?v=45-105';
 import { createStreetAudio } from '/episode-one/street-audio.js';
-import { createIgunStreet } from '/episode-one/igun-street.js?v=keke-roof';
+import { createIgunStreet } from '/episode-one/igun-street.js?v=rear-parking';
 import { createHeelClick } from '/episode-one/heel-click.js';
 import { createCastLighting } from '/episode-one/cast-lighting.js';
 import { createPopulation } from '/episode-one/population.js';
@@ -18,7 +19,7 @@ import { createCupidFinishes, finishCupidMesh, chooseCupidColor, chooseOrangeCup
 import { createStylePreview } from '/episode-one/style-preview.js?v=medals';
 import { createVenusStyle } from '/episode-one/venus-style.js?v=jewelry';
 import { createPlayerMenu } from '/episode-one/player-menu.js?v=upgrades4';
-import { createIdiaPlayer } from '/episode-one/idia-player.js?v=keke-roof';
+import { createIdiaPlayer } from '/episode-one/idia-player.js?v=cinematic';
 
         import * as THREE from 'https://unpkg.com/three@0.158.0/build/three.module.js';
         import { GLTFLoader } from 'https://unpkg.com/three@0.158.0/examples/jsm/loaders/GLTFLoader.js';
@@ -259,6 +260,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=keke-roof';
         let auctionLots;
         let auctionChances;
         let gameOver = false;
+        let bblCinematic;
         let exploring = false;
         let wrongItemTimer;
         const targetPanel = document.getElementById('auction-targets');
@@ -280,6 +282,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=keke-roof';
         }
 
         function attemptAuctionPickup(lot) {
+            if (bblCinematic?.active || fundDialog.dataset.phase === 'decision') return false;
             const result = auctionChances.select(lot.id);
             if (result.kind === 'ignored') return false;
             if (result.kind === 'collected') {
@@ -356,6 +359,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=keke-roof';
                 pickupAmount.removeAttribute('data-funding-outcome');
             }, 1800);
             playPickupChime();
+            if (fundDialog.dataset.phase === 'decision') return;
             notify('sale', detail.progressMessage);
             if (fundDialog.dataset.phase === 'complete') return;
             if (detail.milestones.length) notify('milestone', detail.milestones.join(' · '));
@@ -721,12 +725,15 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=keke-roof';
         }
 
         let playPowerAudio;
-        const advancePower = createPowerCycle(blackout => {
+        let streetBlackout = false;
+        function applyStreetPower(blackout) {
+            streetBlackout = blackout;
             street.setBlackout(blackout);
             keyLight.visible = !blackout;
             ambientLight.visible = !blackout;
             hemiLight.visible = !blackout;
-        }, state => {
+        }
+        const advancePower = createPowerCycle(applyStreetPower, state => {
             notify(state);
             playPowerAudio?.(state, settings.streetSound && globalVolume ? masterGainNode : null);
         });
@@ -779,7 +786,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=keke-roof';
             // The game's pause and info dialogs suspend the shared context.
             if (isPaused || isInfoModalOpen() || audioCtx?.state !== 'running') return;
             streetAudio ??= createStreetAudio(audioCtx, masterGainNode);
-            street.updateAudio(streetAudio, settings);
+            street.updateAudio(streetAudio, settings, bblCinematic?.active ? bblCinematic.ambience : 1);
         }
         window.addEventListener('pagehide', stopStreetAudio);
         document.addEventListener('visibilitychange', () => {
@@ -1694,7 +1701,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=keke-roof';
                         camera.setViewOffset(width, height, width / 2 - cupidIdPortrait.offsetLeft, 0, width, height);
                     }
                 }
-                street.frame(scene, camera, idiaPlayer.visibleModel?.position, settings.reduced || isPaused || isInfoModalOpen(), guards, inspectionDialog.open && !settings.reduced);
+                street.frame(scene, camera, idiaPlayer.visibleModel?.position, settings.reduced || isPaused || isInfoModalOpen(), guards, inspectionDialog.open && !settings.reduced, bblCinematic?.speed ?? 1);
                 syncStreetAudio();
             } finally {
                 if (rosterPortrait) frameGameplayCamera();
@@ -1713,7 +1720,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=keke-roof';
             allowed: () => sceneEntry.isConnected,
             onHeelStrike: playHeelClick,
             onTravel: distance => { if (!exploring) recordTravel(distance); },
-            canMove: () => !gameOver && episodeStartedAt !== null && !document.getElementById('players-dialog').open && !isPaused && !document.hidden && !isInfoModalOpen(),
+            canMove: () => !bblCinematic?.active && !gameOver && episodeStartedAt !== null && !document.getElementById('players-dialog').open && !isPaused && !document.hidden && !isInfoModalOpen(),
             status: document.getElementById('idia-player-status'),
         });
 
@@ -1723,7 +1730,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=keke-roof';
         let resumeReadingAudio = false;
 
         function readingActor() {
-            return !gameOver && !idiaPlayer.presenting && episodeStartedAt !== null && !isPaused && !document.hidden &&
+            return !bblCinematic?.active && !gameOver && !idiaPlayer.presenting && episodeStartedAt !== null && !isPaused && !document.hidden &&
                 !isInfoModalOpen() && sceneEntry.getAttribute('aria-hidden') !== 'true' ? idiaPlayer.visibleModel : null;
         }
 
@@ -2441,6 +2448,93 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=keke-roof';
             setIdiaLabel(sceneStatusNotice, message);
         }
 
+        function playCinematicCue(cue) {
+            const ctx = audioCtx;
+            if (ctx?.state !== 'running' || !masterGainNode || !globalVolume) return;
+            const notes = cue === 'tick' ? [2300] : cue === 'reveal'
+                ? [196, 261.63, 329.63, 392, 523.25] : [392, 493.88, 587.33, 783.99];
+            const start = ctx.currentTime;
+            notes.forEach((pitch, index) => {
+                const tick = cue === 'tick';
+                const attack = start + index * (cue === 'reveal' ? 0.15 : 0.11);
+                const length = tick ? 0.035 : 0.42;
+                const tone = trackSceneAudioNode(ctx.createOscillator());
+                const gain = ctx.createGain();
+                tone.type = tick ? 'triangle' : cue === 'reveal' ? 'sawtooth' : 'triangle';
+                tone.frequency.setValueAtTime(pitch, attack);
+                if (tick) tone.frequency.exponentialRampToValueAtTime(560, attack + length);
+                gain.gain.setValueAtTime(0, attack);
+                gain.gain.linearRampToValueAtTime(tick ? 0.32 : 0.14, attack + (tick ? 0.002 : 0.027));
+                gain.gain.exponentialRampToValueAtTime(0.001, attack + length);
+                tone.connect(gain).connect(masterGainNode);
+                tone.onended = () => { tone.disconnect(); gain.disconnect(); };
+                tone.start(attack);
+                tone.stop(attack + length);
+            });
+        }
+
+        function makeClinicCupid() {
+            if (!cupidAsset?.scene) return null;
+            const model = SkeletonUtils.clone(cupidAsset.scene);
+            model.traverse(node => {
+                node.layers.enable(1);
+                if (!node.isMesh) return;
+                finishCupidMesh(node, cupidFinishes, true);
+                node.castShadow = true;
+            });
+            applyCastFill(model);
+            scaleCupid(model);
+            const soleOffset = -new THREE.Box3().setFromObject(model).min.y;
+            const mixer = new THREE.AnimationMixer(model);
+            const clip = cupidAsset.animations?.find(animation => /walk/i.test(animation.name));
+            const walk = clip && mixer.clipAction(clip);
+            rotatingWorld.add(model);
+            return { model, mixer, walk, soleOffset };
+        }
+
+        fundDialog.addEventListener('bbl-completion-start', () => {
+            if (bblCinematic?.active) return;
+            if (pickupAmountTimer) clearTimeout(pickupAmountTimer);
+            pickupAmount.textContent = '';
+            pickupAmount.removeAttribute('data-funding-outcome');
+            notices.clear();
+            window.dispatchEvent(new Event('venus-pause'));
+            resumeAudioContext();
+            bblCinematic = createBblCinematic({
+                THREE, root: sceneRoot, camera, controls, street, player: idiaPlayer, ground: GROUND_LEVEL,
+                companion: makeClinicCupid, sound: playCinematicCue, reduced: () => settings.reduced,
+                lighting: { get: () => streetBlackout, set: applyStreetPower },
+                onReady: () => fundDialog.dispatchEvent(new Event('bbl-completion-ready')),
+                onRestore: () => {
+                    selectedIdia = 'Q';
+                    alternatePlayer = null;
+                    setIdiaLabel(document.getElementById('idia-player-entrance-name'), idiaName());
+                    if (idiaRosterItem) setIdiaLabel(idiaRosterItem.querySelector('.roster-name'), idiaName());
+                },
+            });
+            bblCinematic.start();
+            // The clinic is present in the street. Fall back to the financial summary if the scene was torn down.
+            if (!bblCinematic.active) fundDialog.dispatchEvent(new Event('bbl-completion-ready'));
+        });
+        fundDialog.addEventListener('bbl-completion-exit', ({ detail }) => {
+            if (detail.choice === 'KEEP') {
+                exploring = true;
+                updateFundPickups?.clear();
+                targetPanel.hidden = true;
+                auctionPanel.hidden = true;
+            }
+            bblCinematic?.exit();
+        });
+        window.addEventListener('keydown', event => {
+            if (!bblCinematic?.active || fundDialog.open || event.key === 'Tab') return;
+            if (event.target?.id === 'bbl-skip' && ['Enter', ' '].includes(event.key)) return;
+            event.stopImmediatePropagation();
+            event.preventDefault();
+        }, { capture: true });
+        sceneCanvas.addEventListener('pointerdown', event => {
+            if (bblCinematic?.active) event.stopImmediatePropagation();
+        }, { capture: true });
+
         let announcing, boarded;
         let previousNoticePosition;
         let nearSalon = false;
@@ -2489,6 +2583,19 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=keke-roof';
                 return;
             }
             if (streetAudio && (!sceneEntry.isConnected || (sceneEntry.getAttribute('aria-hidden') === 'true' && !briefingAudio()))) stopStreetAudio();
+            if (bblCinematic?.active) {
+                const delta = Math.min(clock.getDelta(), 0.1);
+                if (document.hidden) return;
+                if (bblCinematic.restoring) {
+                    bblCinematic.restore(delta);
+                } else if (!fundDialog.open) {
+                    bblCinematic.update(delta);
+                    street.advanceTraffic(delta * bblCinematic.speed, idiaPlayer.visibleModel?.position,
+                        [], false, settings.reduced, true);
+                }
+                renderEpisodeFrame();
+                return;
+            }
             // Keep this visitor online without advancing the local clock or CUPIDs.
             if (introReplay.open) {
                 clock.getDelta();
@@ -2722,7 +2829,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=keke-roof';
         sceneCanvas.addEventListener('pointercancel', () => { pickupPointer = null; cupidPress = null; setHoveredCharacter(null); });
 
         function cupidAtPointer(event) {
-            if (sceneEntry?.getAttribute('aria-hidden') === 'true' || isInfoModalOpen()) return null;
+            if (bblCinematic?.active || sceneEntry?.getAttribute('aria-hidden') === 'true' || isInfoModalOpen()) return null;
 
             const bounds = sceneCanvas.getBoundingClientRect();
             const x = (event.clientX - bounds.left) / bounds.width;
@@ -2971,6 +3078,9 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=keke-roof';
                 }
                 renderEpisodeFrame();
                 episodeStats.hidden = false;
+                for (const key of ['B', 'Q']) {
+                    if (key !== idiaPlayer.variant) void idiaPlayer.preparePlayer(key).catch(() => {});
+                }
             });
         // The funding decision or an explicit retry supplies the auction and starts the simulation loop.
         export function beginEpisode() {

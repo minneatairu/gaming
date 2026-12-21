@@ -166,5 +166,25 @@ export function createStreetNavigation(scale, entranceZ, obstacles, vehicleGap) 
     while (previous[best] !== start) best = previous[best];
     return point(best);
   }
-  return { clear, overlapDepth, canWalk, floor, patrol, waypoint, mapPosition, vehicleMarker, local };
+  function cinematicRoute(from, target) {
+    const start = nearest(from), goal = nearest(target);
+    const previous = new Int32Array(reachable.length).fill(-1);
+    const queue = [start];
+    previous[start] = start;
+    for (const cell of queue) {
+      if (cell === goal) break;
+      for (const direction of directions) {
+        const next = cell + direction;
+        if (!reachable[next] || previous[next] !== -1) continue;
+        previous[next] = cell;
+        queue.push(next);
+      }
+    }
+    if (previous[goal] === -1) return [from];
+    const route = [target];
+    for (let cell = goal; cell !== start; cell = previous[cell]) route.push(point(cell));
+    route.push(point(start), from);
+    return route.reverse();
+  }
+  return { clear, overlapDepth, canWalk, floor, patrol, waypoint, cinematicRoute, mapPosition, vehicleMarker, local };
 }

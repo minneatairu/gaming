@@ -312,3 +312,27 @@ test('the money shortcut uses loaded clinic vehicles when the current collector 
   assert.equal(result.activeCashVehicle.v, 2);
   assert.equal(result.parked.state, 'clinic-parked');
 });
+
+test('rear parking fits both vehicle types on each side without blocking the traffic loop', () => {
+  const source = fs.readFileSync('public/episode-one/rear-parking.js', 'utf8');
+  const place = new Function(source.replace('export function', 'return function'))();
+  const houses = [-1, 1].flatMap(side => Array.from({ length: 13 }, (_, i) => ({
+    side, x: side * (10.2 + (i % 3) * .2), w: 4.4, d: 7, z: 6 + 8.8 * i,
+  })));
+  const obstacles = houses.map(({ x, z, w, d }) => [x - w / 2, z - d / 2, x + w / 2, z + d / 2]);
+  obstacles.push([-24.25, 30, -23.75, 30.5], [23.75, 59, 24.25, 59.5]);
+  const vehicles = place(houses, obstacles);
+  assert.deepEqual(place(houses, obstacles), vehicles);
+  const overlaps = ([a, b, c, d], [e, f, g, h]) => a < g && b < h && c > e && d > f;
+  for (const side of [-1, 1]) {
+    const parked = vehicles.filter(v => Math.sign(v.x) === side);
+    assert.ok(parked.length >= 7);
+    assert.deepEqual(new Set(parked.map(v => v.type)), new Set(['bus', 'keke']));
+    const lane = side < 0 ? -17.4 : 20;
+    for (const vehicle of parked) {
+      assert.ok(!overlaps(vehicle.bounds, [lane - 1.8, -3.1, lane + 1.8, 140]));
+      assert.ok(!obstacles.some(box => overlaps(box, vehicle.bounds)));
+      assert.ok(!parked.some(other => other !== vehicle && overlaps(other.bounds, vehicle.bounds)));
+    }
+  }
+});
