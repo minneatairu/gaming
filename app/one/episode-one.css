@@ -2307,6 +2307,7 @@ button.episode-map-dot:focus-visible {
     box-sizing: border-box;
     width: min(100%, 46rem);
     --certificate-inset: clamp(1rem, 4vw, 2.5rem);
+    --certificate-section-padding: clamp(.85rem, 2dvh, 1.25rem);
     padding: var(--certificate-inset);
     border: 1px solid currentColor;
     border-radius: 16px;
@@ -2316,15 +2317,17 @@ button.episode-map-dot:focus-visible {
 }
 .fund-certificate h1 {
     margin: 0 calc(-1 * var(--certificate-inset));
-    padding: 0 var(--certificate-inset) .55em;
+    padding: 0 var(--certificate-inset) var(--certificate-section-padding);
     border-bottom: 1px solid currentColor;
     font-size: clamp(1.85rem, 5vw, 3.4rem);
     line-height: 1.05;
     text-align: center;
 }
-.fund-certificate p { margin: .65rem 0 0; }
+.fund-certificate p { margin: 0; }
+.fund-certificate > p,
+.fund-certificate > section { padding-block: var(--certificate-section-padding); }
 .fund-certificate dl {
-    margin: 1rem calc(-1 * var(--certificate-inset));
+    margin: 0 calc(-1 * var(--certificate-inset));
     border-block: 1px solid currentColor;
     font-variant-numeric: tabular-nums;
 }
@@ -2332,7 +2335,7 @@ button.episode-map-dot:focus-visible {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     gap: .75em;
-    padding: .45em var(--certificate-inset);
+    padding: .65em var(--certificate-inset);
 }
 .fund-certificate dd { margin: 0; text-align: right; }
 .fund-certificate dl div:last-child {
@@ -2344,7 +2347,6 @@ button.episode-map-dot:focus-visible {
     inset: 0 0 auto;
     border-top: 1px solid currentColor;
 }
-.fund-certificate section + section { margin-top: .85rem; }
 .fund-certificate h2 { margin: 0; font-size: 1.15em; }
 .fund-certificate h2 + p { margin-top: .15rem; }
 #fund-decision a { color: var(--prologue-accent); }

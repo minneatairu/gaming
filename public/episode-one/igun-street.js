@@ -37,7 +37,7 @@ export function createIgunStreet(renderer, groundLevel, scale = 6.5, { transpare
   const vs =
     header +
     vary +
-    `attribute vec3 pos,norm;attribute vec4 col;attribute vec2 tex;uniform vec3 origin,pivot;uniform vec2 yaw,view,pitch,focal,spin;uniform float scale,windTime,windEnabled;uniform int mode;
+    `attribute vec3 pos,norm;attribute vec4 col;attribute vec2 tex;uniform vec3 origin,pivot;uniform vec2 yaw,view,pitch,focal,spin;uniform float scale,windTime,windEnabled;uniform vec3 curtainMotion;uniform int mode;
 // Each object has its own gust interval, phase, duration and amplitude.
 vec2 gust(float seed){
  float period=14.+19.*fract(seed*7.31+.17);
@@ -67,6 +67,14 @@ if(mode==3){
   deformed.x-=sign(pos.x)*torn*ripple;
   deformed.z+=torn*.35*sin(phase+1.8);
  }
+}else if(mode==14 && curtainMotion.z>0.){
+ // V is the distance below the rail. The vehicle's local +Z points aft.
+ float hem=tex.y*tex.y*curtainMotion.z;
+ float air=curtainMotion.y;
+ float wave=windTime*3.3+curtainMotion.x+tex.x*8.+tex.y*3.+sign(pos.x);
+ deformed.x+=sign(pos.x)*hem*(.018+.052*air)*sin(wave);
+ deformed.z+=hem*(.115*air+(.012+.023*air)*sin(wave+1.2));
+ deformed.y+=hem*(.023*air+.008*sin(wave+.6));
 }else if(mode==10){
  float u=tex.x,t=tex.y;vec2 g=gust(fract(abs(pos.z)*.173+abs(pos.x)*.39));
  float flap=t*t*windEnabled*(.018+.065*g.x);
@@ -95,6 +103,7 @@ vec2 tileAxes(vec2 q){return vec2(0.965925826*q.x+0.258819045*q.y,-0.258819045*q
 vec3 reflectWorld(vec3 R){float side=R.x>0.?1.:-1.,t=1000.,g=1000.;if(abs(R.x)>.001)t=(side*7.26-p.x)/R.x;if(R.y<-.001)g=(-.015-p.y)/R.y;if(t<0.)t=1000.;if(g<0.)g=1000.;vec3 e=vec3(.012,.018,.028);if(g<t&&g<100.){vec3 q=p+R*g;e=mix(floorLight*vec3(.51,.4851769912,.4423469388),floorDark*vec3(.8925,.8925,.95625),mod(dot(floor(tileAxes(q.xz)/max(tiles,.001)),vec2(1.)),2.));}else if(t<100.){vec3 q=p+R*t;float b=side>0.?.5:0.;if(q.y>0.&&q.y<8.)e=texture2D(environment,vec2(clamp((q.z+28.)/176.,0.,1.),clamp(b+(1.-q.y/8.)*.5,b+.003,b+.497))).rgb;}return e*(.20+.68*amb+.16*street)*exp(-min(t,g)*.009);}void main(){
 if(mode==7){gl_FragColor=vec4(0.);return;}
 vec3 surface=p;float surfaceDepth=depth;vec3 base=c.rgb;float groundHorizon=1.;
+if(mode==14)base*=texture2D(image,uv).rgb;
 if(mode==6){
  vec2 rayXY=(uv*2.-1.+shift)/focal;
  float rz=pitch.x-rayXY.y*pitch.y;
@@ -332,6 +341,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     'scale',
     'windTime',
     'windEnabled',
+    'curtainMotion',
     'tint',
     'aerialGround',
     'floorFinish',
@@ -4123,6 +4133,97 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     return { m, wheels: kw, lights };
   }
   const kekes = [keke(true), keke(false)];
+  function curtainMesh(style) {
+    const vertices = [];
+    const folded = style === 'tied';
+    const rows = folded ? [0, .24, .47, .51, .72, 1] : [0, .25, .5, .75, 1];
+    for (const side of [-1, 1]) {
+      function point(u, v) {
+        let z = (style === 'partial' ? -.04 : -.49) + u * (style === 'partial' ? .66 : 1.11);
+        if (folded) {
+          const gather = v < .49 ? v / .49 : 1 - .48 * (v - .49) / .51;
+          z = z * (1 - gather) + (.50 + (u - .5) * .22) * gather;
+        }
+        const pleat = Math.sin(u * Math.PI * 6) * (folded ? .019 : .027);
+        const rail = .53 + .16 * C((z + .645) / 1.225, 0, 1);
+        const y = 1.725 - v * (style === 'partial' ? .76 : .89) + .025 * v * u;
+        return vehicleWarp([side * (rail - .035 + pleat * (.45 + v * .55)), y, z], 'keke');
+      }
+      for (let row = 0; row < rows.length - 1; row++) {
+        const v = rows[row], nextV = rows[row + 1];
+        for (let column = 0; column < 8; column++) {
+          const u = column / 8, nextU = (column + 1) / 8;
+          const pigment = folded && row === 2 ? '#6B5540' : '#FFFFFF';
+          face([point(u, v), point(nextU, v), point(nextU, nextV), point(u, nextV)],
+            pigment, 8, [[u, v], [nextU, v], [nextU, nextV], [u, nextV]], vertices);
+        }
+      }
+    }
+    return mesh(vertices);
+  }
+
+  function curtainTexture(base, pattern) {
+    const size = 64;
+    const cloth = canvas(size, size), ctx = cloth.getContext('2d');
+    ctx.fillStyle = base;
+    ctx.fillRect(0, 0, size, size);
+    if (pattern === 'stripes') {
+      for (let x = 0; x < size; x += 16) {
+        ctx.fillStyle = '#D7AC77';
+        ctx.fillRect(x, 0, 4, size);
+        ctx.fillStyle = '#3B3144';
+        ctx.fillRect(x + 5, 0, 2, size);
+      }
+    } else if (pattern === 'leopard') {
+      for (let i = 0; i < 31; i++) {
+        const x = (i * 23 + (i % 3) * 5) % size, y = (i * 37 + 2) % size;
+        ctx.strokeStyle = '#39251E';
+        ctx.lineWidth = 1.65;
+        ctx.fillStyle = '#8D5935';
+        ctx.beginPath();
+        ctx.ellipse(x, y, 2.8 + i % 2, 1.8 + i % 3, i * .72, .16, Math.PI * 1.9);
+        ctx.fill();
+        ctx.stroke();
+      }
+    }
+    ctx.fillStyle = 'rgba(32,22,16,0.09)';
+    for (let y = 0; y < size; y += 3) ctx.fillRect(0, y, size, 1);
+    const tex = texture(cloth);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    return tex;
+  }
+
+  const curtainMeshes = ['drawn', 'partial', 'tied'].map(curtainMesh);
+  const curtainTextures = [
+    curtainTexture('#793B4D'), curtainTexture('#346254'), curtainTexture('#AB743D'),
+    curtainTexture('#52727B', 'stripes'), curtainTexture('#805065', 'stripes'),
+    curtainTexture('#C09661', 'leopard'),
+  ];
+  const curtainLooks = new WeakMap();
+  // Use a separate random stream so cosmetic variation never changes traffic rolls.
+  let curtainSeed = (performance.timeOrigin + performance.now() * 1000) >>> 0;
+  function curtainRandom() {
+    curtainSeed = (Math.imul(curtainSeed, 1664525) + 1013904223) >>> 0;
+    return curtainSeed / 4294967296;
+  }
+  function drawCurtains(vehicle, dt) {
+    let look = curtainLooks.get(vehicle);
+    if (!look) {
+      look = {
+        mesh: curtainMeshes[Math.floor(curtainRandom() * curtainMeshes.length)],
+        texture: curtainTextures[Math.floor(curtainRandom() * curtainTextures.length)],
+        phase: curtainRandom() * Math.PI * 2,
+        air: 0,
+      };
+      curtainLooks.set(vehicle, look);
+    }
+    const target = C(vehicle.v / 6.5, 0, 1);
+    look.air += (target - look.air) * (1 - Math.exp(-dt * 4));
+    const distance = Math.hypot(vehicle.x - cam.x, vehicle.z - cam.z);
+    gl.uniform3f(U.curtainMotion, look.phase, look.air, C((45 - distance) / 14, 0, 1));
+    draw(look.mesh, 14, look.texture);
+  }
   const sayings = [
       ['NO FOOD FOR LAZY MAN,', 'BUT LAZY WOMAN DEY CHOP', '✦ EVERY DAY ✦'],
       ['NO CONDITION', 'IS PERMANENT'],
@@ -5391,6 +5492,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
             path: null,
             lightsOff: false,
           });
+          curtainLooks.delete(v);
           traffic.push(v);
         }
         spawnTimer = 1.6;
@@ -5629,7 +5731,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       }
     return a;
   }
-  function render() {
+  function render(curtainDelta) {
     gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
     gl.uniform2f(U.renderSize, gl.drawingBufferWidth, gl.drawingBufferHeight);
     gl.uniform3fv(U.floorLight, rgb('#FBDEA7'));
@@ -5722,6 +5824,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       let m = model(v);
       pose(v.x, v.z, v.a, 0, [0, 0, 0], v.brake ? 1 : 0, 1, humpVehicleHeight(v));
       draw(m.m);
+      if (v.type === 'keke') drawCurtains(v, curtainDelta);
       let load = cargoIndex(v);
       if (load >= 0) {
         draw(cargoMeshes[load]);
@@ -6256,7 +6359,9 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     return { x: x * scale, y: groundLevel + y * scale, z: (entranceZ - z) * scale, yaw: -vehicle.a };
   }
   function collectionBusPassengerPose() {
-    const bus = collectionVehicle.type === 'bus' ? collectionVehicle : cashVehicle;
+    const bus = activeCashVehicle?.type === 'bus' ? activeCashVehicle
+      : traffic.find(vehicle => vehicle.type === 'bus' && vehicle.cashDelivery && !vehicle.remove);
+    if (!bus) return null;
     // Start inside the left edge of the main cabin floor (local x=-0.70).
     const [x, y, z] = local([-0.65, BUS_FLOOR_HEIGHT, 0.01], bus);
     return { x: x * scale, y: groundLevel + y * scale, z: (entranceZ - z) * scale, yaw: -bus.a - PI / 2 };
@@ -6308,7 +6413,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
         if (!motion) advanceTraffic(dt, actor, guards);
         updateCargoCloth(dt);
       }
-      render();
+      render(reduced ? 0 : dt);
     } finally {
       for (const index of A) gl.disableVertexAttribArray(index);
       renderer.resetState();

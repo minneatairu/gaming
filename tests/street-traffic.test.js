@@ -60,6 +60,7 @@ test('street startup chooses separate ball and franc carriers with the correspon
     const scale = 1, groundLevel = 0, entranceZ = 0;
     const local = (point, vehicle) => [vehicle.x + point[0], point[1], vehicle.z];
     ${source.slice(source.indexOf('function makeV('), source.indexOf('const bays = ['))}
+    const traffic = fleet;
     ${source.match(/const BUS_ROOF_HEIGHT = [\d.]+;/)[0]}
     ${source.match(/const BUS_FLOOR_HEIGHT = [\d.]+;/)[0]}
     ${source.slice(source.indexOf('function collectionVehicleRoof'), source.indexOf('function advanceTraffic'))}
@@ -80,9 +81,13 @@ test('street startup chooses separate ball and franc carriers with the correspon
     assert.equal(roof.y, height);
     assert.equal(collectors[1].type, type === "bus" ? "keke" : "bus");
     assert.equal(cashRoof.y, type === "bus" ? 1.98 : 2.2);
-    assert.equal(passenger.z, type === "bus" ? roof.z : cashRoof.z);
-    assert.equal(passenger.y, 0.465);
-    assert.ok(Math.abs(passenger.x - (type === "bus" ? roof.x : cashRoof.x) + 0.65) < 1e-9);
+    if (type === "bus") {
+      assert.equal(passenger, null, 'the golden-ball bus has no seated CUPID');
+    } else {
+      assert.equal(passenger.z, cashRoof.z);
+      assert.equal(passenger.y, 0.465);
+      assert.ok(Math.abs(passenger.x - cashRoof.x + 0.65) < 1e-9);
+    }
   }
 });
 
@@ -134,7 +139,7 @@ test('the full-width clinic ticker works in the first street lighting pass', () 
     const rgb = color => color;
     const makeNeonFace = () => ({});
     ${source.slice(clinicStart, source.indexOf('  // Entrance activity:', clinicStart))}
-    ${source.slice(source.indexOf('  function lights()'), source.indexOf('  function render()'))}
+    ${source.slice(source.indexOf('  function lights()'), source.indexOf('  function render('))}
     return { lights: lights(), width: neonSigns[0].faces[0].width };
   `);
   const { lights: [light], width } = simulate(false);
@@ -145,7 +150,7 @@ test('the full-width clinic ticker works in the first street lighting pass', () 
   assert.deepEqual(simulate(true).lights, []);
 });
 
-test('cash fills six roof slots before handing overflow and follow duty to another vehicle', () => {
+test('cash stacks six complete roof rows before handing overflow and follow duty to another vehicle', () => {
   const streetSource = fs.readFileSync('public/episode-one/igun-street.js', 'utf8');
   const sceneSource = fs.readFileSync('public/episode-one.js', 'utf8');
   const simulate = new Function(`
@@ -167,27 +172,33 @@ test('cash fills six roof slots before handing overflow and follow duty to anoth
       add(child) { this.children.push(child); }
     }
     class Mesh {
-      position = { set() {} };
+      position = {};
+      scale = {};
       rotation = {};
       add() {}
     }
     const THREE = { Group, Mesh };
     const bundleWidth = 1, bundleHeight = 1, bundleDepth = 1;
     const bundleGeometry = null, bundleMaterials = null, bandGeometry = null, bandMaterial = null;
-    const cashRoofCapacity = 6;
-    let pendingBundles = 6;
+    ${sceneSource.slice(sceneSource.indexOf('        const bundlesPerRoofRow'), sceneSource.indexOf('        function francBundleCount'))}
+    pendingBundles = 7;
     ${sceneSource.slice(sceneSource.indexOf('        function loadWaitingCash()'), sceneSource.indexOf('        function addBallToCollectionVehicle()'))}
     loadWaitingCash();
-    const dispatchedAtCapacity = original.cashDelivery && activeCashVehicle === nearby;
-    pendingBundles = 9;
+    const firstLoad = francCargo.get(original).children;
+    const stacks = activeCashVehicle === original &&
+      firstLoad[6].position.y > firstLoad[0].position.y &&
+      firstLoad[6].position.z === firstLoad[0].position.z &&
+      new Set(firstLoad.slice(0, 6).map(note => note.position.z)).size === 6;
+    pendingBundles = 28;
     loadWaitingCash();
-    const handedOff = activeCashVehicle === farther && nearby.cashDelivery && original.cashDelivery &&
-      !original.collector && !original.heldForPickup && farther.collector;
-    pendingBundles = 5;
+    const waitsForSixthRow = activeCashVehicle === original && firstLoad.length === 35;
+    pendingBundles = 2;
     loadWaitingCash();
-    return { dispatchedAtCapacity, handedOff, loads: [...francCargo.values()].map(cargo => cargo.children.length), pendingBundles };
+    const handedOff = activeCashVehicle === nearby && original.cashDelivery &&
+      !original.collector && !original.heldForPickup && nearby.collector;
+    return { stacks, waitsForSixthRow, handedOff, loads: [...francCargo.values()].map(cargo => cargo.children.length), pendingBundles };
   `);
-  assert.deepEqual(simulate(), { dispatchedAtCapacity: true, handedOff: true, loads: [6, 6, 6], pendingBundles: 2 });
+  assert.deepEqual(simulate(), { stacks: true, waitsForSixthRow: true, handedOff: true, loads: [36, 1], pendingBundles: 0 });
 });
 
 test('clinic shortcut finds a clear spot in front of the facade and faces the clinic', () => {
