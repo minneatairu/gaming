@@ -1,4 +1,4 @@
-import { createNotifications } from '/episode-one/notifications.js?v=funding-progress';
+import { createNotifications } from '/episode-one/notifications.js?v=inspection-hint';
 import { createCharacterContacts } from '/episode-one/character-contacts.js?v=dynamic-camera';
 import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js?v=45-105';
 import { createStreetAudio } from '/episode-one/street-audio.js';
@@ -9,7 +9,7 @@ import { createPopulation } from '/episode-one/population.js';
 import { readPreferences, volume } from '/episode-one/preferences.js?v=nepa';
 import { setupSettings } from '/episode-one/settings.js?v=nepa';
 import { separateCupids } from '/episode-one/cupid-collisions.js?v=street';
-import { createFundPickups } from '/episode-one/fund-pickups.js?v=hover-names';
+import { createFundPickups } from '/episode-one/fund-pickups.js?v=visible-batches';
 import { characterShadow } from '/episode-one/character-shadow.js';
 import { createMetalEnvironment, addCupidLighting, applySceneToneMapping, DESKTOP_GROUND_LEVEL } from '/episode-one/scene-look.js?v=nepa-fill';
 import { createIdiaShadowFollow } from '/episode-one/idia-shadow-follow.js?v=20261018';
@@ -2229,7 +2229,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=jewelry';
             const canReadSign = visibleSign && !isPaused && !isInfoModalOpen();
             const plateNumber = visibleSign?.vehicle?.plateNumber;
             const readHint = plateNumber ? `Press R to read ${plateNumber}’s rear window.` : 'Press R to read.';
-            notices.showStatsHint(canReadSign ? readHint : canReadStats && visibleCharacter
+            notices.showStatsHint(inspectionDialog.open ? 'Esc to zoom out' : canReadSign ? readHint : canReadStats && visibleCharacter
                 ? hoveringVenus ? `Click ${idiaName()} to read stats` : 'Click cupid to read stats'
                 : '');
 
@@ -2587,6 +2587,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=jewelry';
             inspection = { id, position: fromCamera, target: fromTarget, returning: false };
             cameraFocusTransition = { fromCamera, fromTarget, toCamera, toTarget: target, elapsed: 0, duration: 0.55 };
             inspectionDialog.showModal();
+            notices.showStatsHint('Esc to zoom out');
             setHoveredCharacter(null);
             playSelectionSound();
         }
@@ -2609,6 +2610,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=jewelry';
             };
         }
 
+        inspectionDialog.addEventListener('close', () => notices.showStatsHint(''));
         inspectionDialog.addEventListener('cancel', event => {
             event.preventDefault();
             returnFromInspection();

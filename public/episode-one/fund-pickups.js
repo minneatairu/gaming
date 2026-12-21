@@ -8,14 +8,20 @@ export function createFundPickups(THREE, world, groundLevel, sceneRoot, camera, 
   const anchor = new THREE.Vector3();
   let hoverRay;
   let offset = 0;
-  const batch = () => positions.slice(0, lots.length - offset).map(([x, z], index) => {
+  function inReach(sphere, position, footHeight) {
+    const distance = Math.hypot(sphere.position.x - position.x, sphere.position.z - position.z);
+    const height = Math.max(0, footHeight - sphere.position.y);
+    return Math.hypot(Math.max(0, distance - 1.75), height) <= radius;
+  }
+
+  const batch = (position, footHeight) => positions.slice(0, lots.length - offset).map(([x, z], index) => {
     const sphere = new THREE.Mesh(geometry, material);
     sphere.position.set(x, groundLevel + 2, z);
     world.add(sphere);
     const label = document.createElement('span');
     label.className = 'bronze-price';
     sceneRoot.append(label);
-    return { sphere, label, lot: lots[offset + index] };
+    return { sphere, label, lot: lots[offset + index], waitingForExit: Boolean(position && inReach(sphere, position, footHeight)) };
   });
 
   let target, nearby = false;
@@ -23,9 +29,9 @@ export function createFundPickups(THREE, world, groundLevel, sceneRoot, camera, 
   onBatch?.(offset, spheres.length);
   return function updatePickups(position, footHeight, announcing, reduced, pointer) {
     if (!spheres.length && offset < lots.length) {
-      // Wait until the player clears the last lot before placing its replacement.
-      if (positions.some(([x, z]) => Math.hypot(x - position.x, z - position.z) <= radius + 1.75)) return;
-      spheres = batch();
+      // Show the entire new batch immediately. A ball that spawns within reach
+      // becomes collectable after Venus steps away and approaches it again.
+      spheres = batch(position, footHeight);
       onBatch?.(offset, spheres.length);
     }
     if (announcing && announcing !== target) {
@@ -42,10 +48,11 @@ export function createFundPickups(THREE, world, groundLevel, sceneRoot, camera, 
       const { sphere, label, lot } = pickup;
       const dx = sphere.position.x - position.x;
       const dz = sphere.position.z - position.z;
-      // Use the animated soles when jumping or riding above a pickup.
-      const dy = Math.max(0, footHeight - sphere.position.y);
       const distance = Math.hypot(dx, dz);
-      if (Math.hypot(Math.max(0, distance - 1.75), dy) > radius) {
+      // Use the animated soles when jumping or riding above a pickup.
+      const reachable = inReach(sphere, position, footHeight);
+      if (!reachable) pickup.waitingForExit = false;
+      if (!reachable || pickup.waitingForExit) {
         if (lot.id === target) {
           if (!nearby && distance <= 9) {
             nearby = true;

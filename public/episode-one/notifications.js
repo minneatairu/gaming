@@ -38,7 +38,8 @@ export function createNotifications(root, reduced) {
   function layout() {
     // A funded sale can open the decision dialog in the same React commit.
     const decision = root.querySelector('#fund-decision[open]');
-    const host = decision || root;
+    const inspection = root.querySelector('#scene-inspection[open]');
+    const host = inspection || decision || root;
     if (feed.parentElement !== host) host.append(feed);
     const pad = 10;
     const { left, right, height } = feed.getBoundingClientRect();

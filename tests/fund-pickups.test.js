@@ -63,11 +63,15 @@ test('object names appear nearby, fade on departure and clear when collected', (
   assert.equal(labels[4].textContent, 'Bronze 4');
   assert.ok(labels[4].classList.contains('reduced'));
 
-  for (const [x,z] of [[-10,-10],[0,-14],[10,-10],[14,0],[14,0]]) update({x,z}, 0, '', false);
+  for (const [x,z] of [[-10,-10],[0,-14],[10,-10],[14,0]]) update({x,z}, 0, '', false);
   assert.deepEqual(collected, lots.slice(0, 5));
   assert.deepEqual(batches, [0]);
-  update({ x: 0, z: 0 }, 0, '', false);
+  // The next ball appears even when Venus is already at its stall.
+  update({ x: -14, z: 0 }, 0, '', false);
   assert.deepEqual(batches, [0, 5]);
+  assert.equal(labels[5].textContent, 'Bronze 5');
+  assert.deepEqual(collected, lots.slice(0, 5));
+  update({ x: 0, z: 0 }, 0, '', false);
   update({ x: -14, z: 0 }, 0, '', false);
   update({ x: 0, z: 0 }, 0, '', false);
   assert.deepEqual(collected, lots);
