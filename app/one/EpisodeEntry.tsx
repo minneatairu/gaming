@@ -89,7 +89,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!preparing || preparedScene.current) return;
-    const url = '/episode-one.js?v=keke-curtains';
+    const url = '/episode-one.js?v=full-cash-roof-grids';
     const scene = import(/* webpackIgnore: true */ url).then(async module => {
       await module.ready;
       return module.beginEpisode;
@@ -148,6 +148,21 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
     return () => { disposed = true; clearTimeout(timer); };
   }, [entering, countComplete]);
   const [auction, setAuction] = useState<typeof items>([]);
+  useEffect(() => {
+    const retryPrefix = '#retry=';
+    if (!window.location?.hash.startsWith(retryPrefix)) return;
+    const url = new URL(window.location.href);
+    const ids = new URLSearchParams(url.hash.slice(1)).get('retry')?.split(',') ?? [];
+    url.hash = '';
+    window.history.replaceState(window.history.state, '', url);
+    if (ids.length !== 15 || new Set(ids).size !== 15) return;
+    const catalogue = new Map(items.filter(hasPrice).map(item => [item.price_id, item]));
+    const retryItems = ids.map(id => catalogue.get(id));
+    if (!retryItems.every(item => item !== undefined)) return;
+    setAuction(retryItems);
+    setPreparing(true);
+    setInitialScreen('mission');
+  }, []);
   const [supporters, setSupporters] = useState<number | null>(null);
   const [hold, setHold] = useState<number | null>(null);
   const [pending, setPending] = useState(false);

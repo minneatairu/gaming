@@ -150,13 +150,13 @@ test('the full-width clinic ticker works in the first street lighting pass', () 
   assert.deepEqual(simulate(true).lights, []);
 });
 
-test('cash stacks six complete roof rows before handing overflow and follow duty to another vehicle', () => {
+test('cash stacks six complete roof grids before handing overflow and follow duty to another vehicle', () => {
   const streetSource = fs.readFileSync('public/episode-one/igun-street.js', 'utf8');
   const sceneSource = fs.readFileSync('public/episode-one.js', 'utf8');
-  const simulate = new Function(`
+  const simulate = new Function('type', `
     const player = { x: 0, z: 10 };
     const umbrellaKeke = { x: 0, z: 10, state: 'cruise' };
-    const original = { x: 2, z: 10, a: Math.PI, collector: true, heldForPickup: true };
+    const original = { type, x: 2, z: 10, a: Math.PI, collector: true, heldForPickup: true };
     const ballCarrier = { collector: true };
     const nearby = { x: 1, z: 12, a: Math.PI, state: 'cruise' };
     const farther = { x: 1, z: 20, a: Math.PI, state: 'cruise' };
@@ -180,25 +180,29 @@ test('cash stacks six complete roof rows before handing overflow and follow duty
     const THREE = { Group, Mesh };
     const bundleWidth = 1, bundleHeight = 1, bundleDepth = 1;
     const bundleGeometry = null, bundleMaterials = null, bandGeometry = null, bandMaterial = null;
-    ${sceneSource.slice(sceneSource.indexOf('        const bundlesPerRoofRow'), sceneSource.indexOf('        function francBundleCount'))}
-    pendingBundles = 7;
+    ${sceneSource.slice(sceneSource.indexOf('        const cashRoofLayers'), sceneSource.indexOf('        function francBundleCount'))}
+    const layerSize = type === 'bus' ? 18 : 10;
+    pendingBundles = layerSize + 1;
     ${sceneSource.slice(sceneSource.indexOf('        function loadWaitingCash()'), sceneSource.indexOf('        function addBallToCollectionVehicle()'))}
     loadWaitingCash();
     const firstLoad = francCargo.get(original).children;
     const stacks = activeCashVehicle === original &&
-      firstLoad[6].position.y > firstLoad[0].position.y &&
-      firstLoad[6].position.z === firstLoad[0].position.z &&
-      new Set(firstLoad.slice(0, 6).map(note => note.position.z)).size === 6;
-    pendingBundles = 28;
+      firstLoad[layerSize].position.y > firstLoad[0].position.y &&
+      Math.abs(firstLoad[layerSize].position.z - firstLoad[0].position.z) < 0.05 &&
+      firstLoad[0].position.x < 0 && firstLoad[1].position.x > 0 &&
+      Math.max(...firstLoad.slice(0, layerSize).map(note => note.position.z)) > 2;
+    pendingBundles = layerSize * 5 - 2;
     loadWaitingCash();
-    const waitsForSixthRow = activeCashVehicle === original && firstLoad.length === 35;
+    const waitsForSixthRow = activeCashVehicle === original && firstLoad.length === layerSize * 6 - 1;
     pendingBundles = 2;
     loadWaitingCash();
     const handedOff = activeCashVehicle === nearby && original.cashDelivery &&
       !original.collector && !original.heldForPickup && nearby.collector;
     return { stacks, waitsForSixthRow, handedOff, loads: [...francCargo.values()].map(cargo => cargo.children.length), pendingBundles };
   `);
-  assert.deepEqual(simulate(), { stacks: true, waitsForSixthRow: true, handedOff: true, loads: [36, 1], pendingBundles: 0 });
+  for (const [type, capacity] of [['bus', 108], ['keke', 60]]) {
+    assert.deepEqual(simulate(type), { stacks: true, waitsForSixthRow: true, handedOff: true, loads: [capacity, 1], pendingBundles: 0 });
+  }
 });
 
 test('clinic shortcut finds a clear spot in front of the facade and faces the clinic', () => {
@@ -279,4 +283,23 @@ test('full cash carriers claim the clinic frontage before parking farther along 
     return [tryClinicPark(vehicle), vehicle.state, vehicle.path, tryClinicPark(next), next.path];
   `);
   assert.deepEqual(simulate(), [true, 'clinic-parking', { x: -4.55, z: 115 }, true, { x: -4.55, z: 109.7 }]);
+});
+
+test('the money shortcut uses loaded clinic vehicles when the current collector is empty', () => {
+  const source = fs.readFileSync('public/episode-one/igun-street.js', 'utf8');
+  const simulate = new Function(`
+    const player = {}, pedestrians = [];
+    const activeCashVehicle = { x: 3, z: 20, width: 2, length: 4, v: 2 };
+    const parked = { x: 4, z: 110, width: 2, length: 4, state: 'clinic-parked' };
+    const navigation = { clear: (x, z) => z >= 100 && x < 2 };
+    const vehicleGap = () => 1;
+    const local = ([x, y, z], vehicle) => [vehicle.x + x, y, vehicle.z + z];
+    ${source.slice(source.indexOf('  function spotInFrontOfVehicle('), source.indexOf('  function sendCashVehicleToClinic('))}
+    return { destination: toggleCashVehicleStop([parked]), activeCashVehicle, parked };
+  `);
+  const result = simulate();
+  assert.equal(result.destination.z, 108);
+  assert.ok(result.destination.x < 2);
+  assert.equal(result.activeCashVehicle.v, 2);
+  assert.equal(result.parked.state, 'clinic-parked');
 });

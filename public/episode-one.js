@@ -1,15 +1,16 @@
+import { createAuctionChances } from '/episode-one/auction-chances.js';
 import { createNotifications } from '/episode-one/notifications.js?v=inspection-hint';
 import { createCharacterContacts } from '/episode-one/character-contacts.js?v=dynamic-camera';
 import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js?v=45-105';
 import { createStreetAudio } from '/episode-one/street-audio.js';
-import { createIgunStreet } from '/episode-one/igun-street.js?v=keke-curtains';
+import { createIgunStreet } from '/episode-one/igun-street.js?v=cash-shortcut';
 import { createHeelClick } from '/episode-one/heel-click.js';
 import { createCastLighting } from '/episode-one/cast-lighting.js';
 import { createPopulation } from '/episode-one/population.js';
 import { readPreferences, volume } from '/episode-one/preferences.js?v=nepa';
 import { setupSettings } from '/episode-one/settings.js?v=nepa';
 import { separateCupids } from '/episode-one/cupid-collisions.js?v=street';
-import { createFundPickups } from '/episode-one/fund-pickups.js?v=visible-batches';
+import { createFundPickups } from '/episode-one/fund-pickups.js?v=auction-chances';
 import { characterShadow } from '/episode-one/character-shadow.js';
 import { createMetalEnvironment, addCupidLighting, applySceneToneMapping, DESKTOP_GROUND_LEVEL } from '/episode-one/scene-look.js?v=nepa-fill';
 import { createIdiaShadowFollow } from '/episode-one/idia-shadow-follow.js?v=20261018';
@@ -255,6 +256,76 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=jewelry';
         // Environment
         const GROUND_LEVEL = DESKTOP_GROUND_LEVEL;
         let updateFundPickups;
+        let auctionLots;
+        let auctionChances;
+        let gameOver = false;
+        let wrongItemTimer;
+        const targetPanel = document.getElementById('auction-targets');
+        const chanceIndicator = document.getElementById('auction-chances');
+        const selectionWarning = document.getElementById('auction-selection-warning');
+        const gameOverDialog = document.getElementById('auction-game-over');
+        const targetRows = new Map();
+
+        function showAuctionTargets() {
+            auctionChances = createAuctionChances(auctionLots);
+            const list = targetPanel.querySelector('ol');
+            for (const lot of auctionChances.valid) {
+                const item = document.createElement('li');
+                item.textContent = lot.name;
+                list.append(item);
+                targetRows.set(lot.id, item);
+            }
+            targetPanel.hidden = false;
+        }
+
+        function attemptAuctionPickup(lot) {
+            const result = auctionChances.select(lot.id);
+            if (result.kind === 'ignored') return false;
+            if (result.kind === 'collected') {
+                const item = targetRows.get(lot.id);
+                item.dataset.collected = '';
+                item.setAttribute('aria-label', lot.name + ', collected');
+                window.dispatchEvent(new CustomEvent('bbl-fund-pickup', { detail: {
+                    id: lot.id, name: lot.name, image: /leopard/i.test(lot.name) ? '/leopard.png' : '/bronze.png',
+                    amount: lot.amount,
+                } }));
+                return true;
+            }
+
+            const { chances } = result;
+            const count = chances + (chances === 1 ? ' chance left' : ' chances left');
+            chanceIndicator.setAttribute('aria-label', count);
+            Array.from(chanceIndicator.children).forEach((marker, index) => {
+                marker.toggleAttribute('data-lost', index >= chances);
+            });
+            window.clearTimeout(wrongItemTimer);
+            if (chances > 0) {
+                selectionWarning.textContent = 'WRONG ITEM — ' + count.toUpperCase() + '.';
+                selectionWarning.hidden = false;
+                wrongItemTimer = window.setTimeout(() => { selectionWarning.hidden = true; }, 2600);
+                return false;
+            }
+
+            gameOver = true;
+            selectionWarning.hidden = true;
+            sceneTimers.length = 0;
+            controls.enabled = false;
+            window.dispatchEvent(new Event('venus-game-over'));
+            stopSceneAudioNodes();
+            if (audioCtx?.state === 'running') audioCtx.suspend().catch(() => {});
+            notices.clear();
+            gameOverDialog.showModal();
+            return false;
+        }
+
+        gameOverDialog.addEventListener('cancel', event => event.preventDefault());
+        gameOverDialog.addEventListener('keydown', event => event.stopPropagation());
+        document.getElementById('auction-try-again').addEventListener('click', () => {
+            const url = new URL(window.location.href);
+            url.hash = new URLSearchParams({ retry: auctionLots.map(lot => lot.id).join(',') }).toString();
+            window.history.replaceState(window.history.state, '', url);
+            window.location.reload();
+        });
         const fundDialog = sceneRoot.querySelector('#fund-decision');
         const pickupAmount = document.getElementById('bronze-pickup-amount');
         let pickupAmountTimer;
@@ -346,9 +417,9 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=jewelry';
             color: 0x00884b, roughness: 1, transparent: true, opacity: 0.5, depthWrite: false,
         });
         const bundleMaterials = [paperEdge, paperEdge, paperTop, paperTop, noteFace, noteFace];
-        const bundlesPerRoofRow = 6;
-        const cashRoofRows = 6;
-        const cashRoofCapacity = bundlesPerRoofRow * cashRoofRows;
+        const cashRoofLayers = 6;
+        const busRoofRows = [0, -1, 1, -2, 2, -3, 3, -4, 4];
+        const kekeRoofRows = [0, -1, 1, -2, 2];
         let pendingBundles = 0;
 
         function francBundleCount(amountUSD) {
@@ -380,27 +451,30 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=jewelry';
                 const index = cargo.children.length;
                 const bundle = new THREE.Mesh(bundleGeometry, bundleMaterials);
                 bundle.add(new THREE.Mesh(bandGeometry, bandMaterial));
-                const column = index % bundlesPerRoofRow;
-                // Fill each roof-wide row from the center out, then build a row above it.
-                const slot = (column % 2 === 0 ? -1 : 1) * (Math.floor(column / 2) + 0.5);
-                const spacing = bundleDepth * (vehicle.type === 'bus' ? 1.55 : 1.14);
-                const roofCenter = vehicle.type === 'bus' ? 0 : -0.18 * street.scale;
+                const isBus = vehicle.type === 'bus';
+                const rows = isBus ? busRoofRows : kekeRoofRows;
+                const bundlesPerLayer = rows.length * 2;
+                // Fill both sides of the roof from the center out before stacking above.
+                const slot = index % bundlesPerLayer;
+                const side = slot % 2 === 0 ? -1 : 1;
+                const row = rows[Math.floor(slot / 2)];
+                const roofCenter = isBus ? 0 : -0.18 * street.scale;
                 cargo.add(bundle);
-                bundle.position.x = Math.sin(index * 2.3) * bundleWidth * 0.055;
-                bundle.position.z = roofCenter + slot * spacing;
-                bundle.rotation.y = Math.sin(index * 1.4) * 0.025;
+                bundle.position.x = side * bundleWidth * 0.55 + Math.sin(index * 2.3) * bundleWidth * 0.025;
+                bundle.position.z = roofCenter + (row * 1.35 + Math.sin(index * 1.7) * 0.04) * bundleDepth;
+                bundle.rotation.y = Math.sin(index * 1.4) * 0.035;
 
                 let base = 0;
-                for (let i = column; i <= index; i += bundlesPerRoofRow) {
+                for (let i = slot; i <= index; i += bundlesPerLayer) {
                     const note = cargo.children[i];
-                    const load = (index - i) / bundlesPerRoofRow;
+                    const load = (index - i) / bundlesPerLayer;
                     note.scale.y = 1 - 0.12 * load / (load + 3);
                     const height = bundleHeight * 1.015 * note.scale.y;
                     note.position.y = base + height / 2;
                     base += height;
                 }
                 pendingBundles--;
-                if (cargo.children.length === cashRoofCapacity) {
+                if (cargo.children.length === bundlesPerLayer * cashRoofLayers) {
                     street.sendCashVehicleToClinic();
                     street.handOffCashVehicle();
                 }
@@ -660,7 +734,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=jewelry';
         }
         
         function resumeAudioContext() {
-            if (isInfoModalOpen()) return;
+            if (gameOver || isInfoModalOpen()) return;
             const ctx = getAudioContext();
             if (ctx && ctx.state === 'suspended' && !isPaused) {
                 ctx.resume().catch(e => console.warn("Audio resume blocked", e));
@@ -1554,7 +1628,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=jewelry';
             allowed: () => sceneEntry.isConnected,
             onHeelStrike: playHeelClick,
             onTravel: distance => recordTravel(distance),
-            canMove: () => episodeStartedAt !== null && !document.getElementById('players-dialog').open && !isPaused && !document.hidden && !isInfoModalOpen(),
+            canMove: () => !gameOver && episodeStartedAt !== null && !document.getElementById('players-dialog').open && !isPaused && !document.hidden && !isInfoModalOpen(),
             status: document.getElementById('idia-player-status'),
         });
 
@@ -1564,7 +1638,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=jewelry';
         let resumeReadingAudio = false;
 
         function readingActor() {
-            return !idiaPlayer.presenting && episodeStartedAt !== null && !isPaused && !document.hidden &&
+            return !gameOver && !idiaPlayer.presenting && episodeStartedAt !== null && !isPaused && !document.hidden &&
                 !isInfoModalOpen() && sceneEntry.getAttribute('aria-hidden') !== 'true' ? idiaPlayer.visibleModel : null;
         }
 
@@ -1627,7 +1701,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=jewelry';
             event.preventDefault();
             const destination = event.code === 'KeyB'
                 ? street.goldenBallVehicleApproach()
-                : street.toggleCashVehicleStop();
+                : street.toggleCashVehicleStop([...francCargo.keys()]);
             if (destination) idiaPlayer.relocate(destination);
         });
         readingDialog.addEventListener('click', event => {
@@ -2320,6 +2394,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=jewelry';
         }
 
         function animate() {
+            if (gameOver) return;
             if (streetAudio && (!sceneEntry.isConnected || (sceneEntry.getAttribute('aria-hidden') === 'true' && !briefingAudio()))) stopStreetAudio();
             requestAnimationFrame(animate);
             // Keep this visitor online without advancing the local clock or CUPIDs.
@@ -2461,14 +2536,11 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=jewelry';
             updateTrafficReadout();
             if ((cupidEntranceSettling || cupidEntranceComplete) && idiaPlayer.visibleModel && !idiaPlayer.presenting) {
                 updateNotices(idiaPlayer.visibleModel.position);
-                updateFundPickups ??= createFundPickups(THREE, rotatingWorld, GROUND_LEVEL, sceneRoot, camera, JSON.parse(auctionPanel.dataset.pickups), street.pickupPositions, lot => {
-                    window.dispatchEvent(new CustomEvent('bbl-fund-pickup', { detail: {
-                        id: lot.id, name: lot.name, image: /leopard/i.test(lot.name) ? '/leopard.png' : '/bronze.png',
-                        amount: lot.amount,
-                    } }));
-                }, (offset, count) => window.dispatchEvent(new CustomEvent('auction-batch', { detail: { offset, count } })), () => notify('nearby'));
+                updateFundPickups ??= createFundPickups(THREE, rotatingWorld, GROUND_LEVEL, sceneRoot,
+                    camera, auctionLots, street.pickupPositions, attemptAuctionPickup, undefined, () => notify('nearby'));
                 if (fundDialog.dataset.phase !== 'decision' && fundDialog.dataset.phase !== 'complete') {
                     updateFundPickups(idiaPlayer.visibleModel.position, idiaPlayer.footHeight, auctionPanel.dataset.announcing, settings.reduced, pickupPointer);
+                    if (gameOver) return;
                 }
             }
             beginCupidEntrance();
@@ -2775,6 +2847,8 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=jewelry';
             if (auctionPanel) return;
             auctionPanel = sceneRoot.querySelector('.auction-item');
             if (!auctionPanel) throw new Error('Auction panel unavailable');
+            auctionLots = JSON.parse(auctionPanel.dataset.pickups);
+            showAuctionTargets();
             animate();
         }
     
