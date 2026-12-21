@@ -3,14 +3,14 @@ import { createNotifications } from '/episode-one/notifications.js?v=inspection-
 import { createCharacterContacts } from '/episode-one/character-contacts.js?v=dynamic-camera';
 import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js?v=45-105';
 import { createStreetAudio } from '/episode-one/street-audio.js';
-import { createIgunStreet } from '/episode-one/igun-street.js?v=bus-cupid-inspection';
+import { createIgunStreet } from '/episode-one/igun-street.js?v=keke-roof';
 import { createHeelClick } from '/episode-one/heel-click.js';
 import { createCastLighting } from '/episode-one/cast-lighting.js';
 import { createPopulation } from '/episode-one/population.js';
 import { readPreferences, volume } from '/episode-one/preferences.js?v=nepa';
 import { setupSettings } from '/episode-one/settings.js?v=nepa';
 import { separateCupids } from '/episode-one/cupid-collisions.js?v=street';
-import { createFundPickups } from '/episode-one/fund-pickups.js?v=auction-chances';
+import { createFundPickups } from '/episode-one/fund-pickups.js?v=street-exploration';
 import { characterShadow } from '/episode-one/character-shadow.js';
 import { createMetalEnvironment, addCupidLighting, applySceneToneMapping, DESKTOP_GROUND_LEVEL } from '/episode-one/scene-look.js?v=nepa-fill';
 import { createIdiaShadowFollow } from '/episode-one/idia-shadow-follow.js?v=20261018';
@@ -18,7 +18,7 @@ import { createCupidFinishes, finishCupidMesh, chooseCupidColor, chooseOrangeCup
 import { createStylePreview } from '/episode-one/style-preview.js?v=medals';
 import { createVenusStyle } from '/episode-one/venus-style.js?v=jewelry';
 import { createPlayerMenu } from '/episode-one/player-menu.js?v=upgrades4';
-import { createIdiaPlayer } from '/episode-one/idia-player.js?v=retry-at-gate';
+import { createIdiaPlayer } from '/episode-one/idia-player.js?v=keke-roof';
 
         import * as THREE from 'https://unpkg.com/three@0.158.0/build/three.module.js';
         import { GLTFLoader } from 'https://unpkg.com/three@0.158.0/examples/jsm/loaders/GLTFLoader.js';
@@ -259,6 +259,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=retry-at-gate';
         let auctionLots;
         let auctionChances;
         let gameOver = false;
+        let exploring = false;
         let wrongItemTimer;
         const targetPanel = document.getElementById('auction-targets');
         const chanceIndicator = document.getElementById('auction-chances');
@@ -326,6 +327,18 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=retry-at-gate';
             url.hash = new URLSearchParams({ retry: auctionLots.map(lot => lot.id).join(',') }).toString();
             window.history.replaceState(window.history.state, '', url);
             window.location.reload();
+        });
+        document.getElementById('auction-explore').addEventListener('click', () => {
+            exploring = true;
+            gameOver = false;
+            updateFundPickups?.clear();
+            targetPanel.hidden = true;
+            auctionPanel.hidden = true;
+            sceneRoot.querySelector('.venus-fund').hidden = true;
+            venusGoals.hidden = true;
+            controls.enabled = true;
+            gameOverDialog.close();
+            resumeAudioContext();
         });
         const fundDialog = sceneRoot.querySelector('#fund-decision');
         const pickupAmount = document.getElementById('bronze-pickup-amount');
@@ -580,7 +593,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=retry-at-gate';
             venusGoals.hidden = true;
         });
         function showGoal(key) {
-            if (!settings.hints) return;
+            if (exploring || !settings.hints) return;
             const line = venusGoals.firstElementChild;
             line.textContent = line.dataset[key];
             venusGoals.hidden = false;
@@ -843,7 +856,9 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=retry-at-gate';
         function playGameOverCue() {
             const ctx = audioCtx;
             if (ctx?.state !== 'running') return;
-            const suspend = () => ctx.suspend().catch(() => {});
+            const suspend = () => {
+                if (gameOver) ctx.suspend().catch(() => {});
+            };
             if (!masterGainNode || !globalVolume) {
                 suspend();
                 return;
@@ -1600,7 +1615,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=retry-at-gate';
         });
 
         function updateEpisodeTimecode() {
-            if (!episodeTimecode || sceneEntry?.getAttribute('aria-hidden') === 'true') return;
+            if (exploring || !episodeTimecode || sceneEntry?.getAttribute('aria-hidden') === 'true') return;
             if (episodeStartedAt === null) {
                 episodeStartedAt = sceneTime;
                 void refreshCupidStepCounts();
@@ -1697,7 +1712,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=retry-at-gate';
             visuals: () => settings.visuals,
             allowed: () => sceneEntry.isConnected,
             onHeelStrike: playHeelClick,
-            onTravel: distance => recordTravel(distance),
+            onTravel: distance => { if (!exploring) recordTravel(distance); },
             canMove: () => !gameOver && episodeStartedAt !== null && !document.getElementById('players-dialog').open && !isPaused && !document.hidden && !isInfoModalOpen(),
             status: document.getElementById('idia-player-status'),
         });
@@ -2468,9 +2483,12 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=retry-at-gate';
         }
 
         function animate() {
-            if (gameOver) return;
-            if (streetAudio && (!sceneEntry.isConnected || (sceneEntry.getAttribute('aria-hidden') === 'true' && !briefingAudio()))) stopStreetAudio();
             requestAnimationFrame(animate);
+            if (gameOver) {
+                clock.getDelta();
+                return;
+            }
+            if (streetAudio && (!sceneEntry.isConnected || (sceneEntry.getAttribute('aria-hidden') === 'true' && !briefingAudio()))) stopStreetAudio();
             // Keep this visitor online without advancing the local clock or CUPIDs.
             if (introReplay.open) {
                 clock.getDelta();
@@ -2612,7 +2630,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=retry-at-gate';
             idiaPlayer.update(delta);
             contacts.recover(idiaPlayer);
             updateTrafficReadout();
-            if ((cupidEntranceSettling || cupidEntranceComplete) && idiaPlayer.visibleModel && !idiaPlayer.presenting) {
+            if (!exploring && (cupidEntranceSettling || cupidEntranceComplete) && idiaPlayer.visibleModel && !idiaPlayer.presenting) {
                 updateNotices(idiaPlayer.visibleModel.position);
                 updateFundPickups ??= createFundPickups(THREE, rotatingWorld, GROUND_LEVEL, sceneRoot,
                     camera, auctionLots, street.pickupPositions, attemptAuctionPickup, undefined, () => notify('nearby'));

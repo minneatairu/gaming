@@ -1,5 +1,5 @@
 import { createCupidTraffic } from './cupid-traffic.js';
-import { createStreetPlayer } from './street-player.js?v=stall-clearance';
+import { createStreetPlayer } from './street-player.js?v=keke-roof';
 import { createStreetNavigation } from './street-navigation.js?v=stall-clearance';
 
 // Environment pass adapted from Igun Street Two Salon Posters.
@@ -4919,14 +4919,14 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     ctx.stroke();
 
     ctx.fillStyle = '#147151';
-    ctx.fillRect(13, 13, 8, 22);
-    ctx.fillRect(29, 13, 8, 22);
+    ctx.fillRect(13, 18, 8, 22);
+    ctx.fillRect(29, 18, 8, 22);
     ctx.fillStyle = '#232827';
     ctx.textAlign = 'center';
     ctx.font = '900 23px Arial, sans-serif';
-    ctx.fillText('IGÙN STREET', 128, 24);
+    ctx.fillText('IGÙN STREET', 128, 30);
     ctx.font = '700 9px Arial, sans-serif';
-    ctx.fillText('HEART BEAT OF THE NATION', 128, 35);
+    ctx.fillText('HEART BEAT OF THE NATION', 128, 41);
 
     ctx.font = '900 44px Arial, sans-serif';
     ctx.textAlign = 'left';

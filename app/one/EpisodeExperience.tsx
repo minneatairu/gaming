@@ -61,10 +61,11 @@ export default function EpisodeExperience() {
               <span className="episode-map-clinic-label">BBL Clinic</span>
               <span className="episode-map-clinic-icon" aria-hidden="true">+</span>
             </button>
-            <button type="button" id="episode-map-home" aria-label="Return to the gate" title="Return to the gate">
-              <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <button type="button" id="episode-map-home" aria-label="Home, return to the gate" title="Return to the gate">
+              <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.25" strokeLinecap="round" strokeLinejoin="round">
                 <path d="m3 10 9-7 9 7M5 9v11h5v-6h4v6h5V9" />
               </svg>
+              <span>Home</span>
             </button>
             <div id="map-vehicle-tracker" className="episode-map-tracker episode-map-tracker--vehicles" aria-hidden="true" />
             <div id="map-walking-tracker" className="episode-map-tracker episode-map-tracker--walking">
@@ -94,7 +95,7 @@ export default function EpisodeExperience() {
         <h1 id="auction-game-over-title" className="venus-label">GAME OVER.</h1>
         <div className="auction-game-over-actions">
           <GameButton type="button" id="auction-try-again" autoFocus>TRY AGAIN</GameButton>
-          <a data-game-button="regular" href="/">MAIN MENU</a>
+          <GameButton type="button" id="auction-explore">EXPLORE IGÙN STREET</GameButton>
         </div>
       </dialog>
     </main>

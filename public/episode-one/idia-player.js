@@ -375,7 +375,7 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
     root.position.set(player.x * street.scale, groundLevel + motion.footHeight() * street.scale,
       (street.entranceZ - player.z) * street.scale);
     root.rotation.y = Math.PI - player.a;
-    if (wasRiding !== !!player.ride) status.textContent = player.ride ? 'Riding bus roof' : '';
+    if (wasRiding !== !!player.ride) status.textContent = player.ride ? (player.ride.type === 'keke' ? 'Riding keke roof' : 'Riding bus roof') : '';
     if (['B', 'Q'].includes(character.variant)) {
       if (landed) { untilHeelStrike = 0; strikeHeel(); }
       else if (distance > 0 && !motion.airborne) {

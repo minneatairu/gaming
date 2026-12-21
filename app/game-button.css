@@ -78,7 +78,7 @@
   }
   [data-game-button]:active:not(:disabled) { --lift: calc(var(--depth) - 1px); }
   [data-game-button]:disabled { filter: saturate(.28); cursor: not-allowed !important; }
-  [data-game-button]:focus-visible { outline: 2px solid #ffe12f !important; outline-offset: 5px !important; }
+  [data-game-button]:focus-visible { outline: 2px solid #f4e6d0 !important; outline-offset: 5px !important; }
   [data-game-button][hidden] { display: none !important; }
   @media (prefers-reduced-motion: reduce) {
     [data-game-button], [data-game-button]::before { transition: none !important; }
