@@ -6496,6 +6496,9 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       porch: point((front + clinic.cinematicEntrance.recess) / 2, y, z),
       lookout: point(side * 3.2, 1.55, streetZ - 2),
       sign: clinicSignPoint && point(clinicSignPoint[0], clinicSignPoint[1], clinicSignPoint[2]),
+      facade: point(front, h / 2, clinic.z),
+      facadeWidth: clinic.d * scale,
+      facadeHeight: clinic.h * scale,
     };
   }
 

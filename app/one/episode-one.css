@@ -2562,8 +2562,9 @@ button.episode-map-dot:focus-visible {
     inset: auto max(1rem, 5vw) 11% auto;
     width: min(29rem, calc(100% - 2rem));
     padding: clamp(12px, 2vw, 24px);
+    border: 2px solid #16b783;
     border-radius: 18px;
-    background: rgb(12 9 10 / 67%);
+    background: transparent;
     color: #f4e6d0;
     text-align: left;
     font-size: clamp(.9rem, 1.65vw, 1.25rem);

@@ -103,12 +103,13 @@ export function createBblCinematic({ THREE, root, camera, controls, street, play
   }
 
   function entranceCamera(dt) {
-    const threshold = vector(clinic.threshold).add(new THREE.Vector3(0, player.height * 0.52, 0));
-    const focus = clinic.sign ? mix(threshold, vector(clinic.sign), 0.55) : threshold;
+    const facade = vector(clinic.facade);
+    const frameHeight = Math.max(clinic.facadeHeight, clinic.facadeWidth * camera.aspect * 0.75);
+    const distance = frameHeight / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))) * 1.3;
+    // Frame the full facade and its ticker from across the street while Venus waits inside.
+    const lookout = facade.clone().add(new THREE.Vector3(-clinic.side * distance, clinic.facadeHeight * 0.12, 0));
     const anchor = vector(clinic.arrival).add(new THREE.Vector3(0, player.height * 0.65, 0));
-    // Pull back toward the middle of the street, keeping the clinic ticker above the entrance in frame.
-    const lookout = vector(clinic.lookout).add(new THREE.Vector3(-clinic.side * 7, 2, 0));
-    aim(focus, lookout, dt, anchor);
+    aim(facade, lookout, dt, anchor);
   }
 
   function prepareForm(key, done) {
@@ -167,7 +168,7 @@ export function createBblCinematic({ THREE, root, camera, controls, street, play
     { duration: config.float, enter: film, frame: tracking },
     { duration: config.entry, frame(t, _, dt) {
       const p = enterRoute(ease(t));
-      pose(p, clinic.side * Math.PI / 2, dt);
+      pose(p, clinic.side * Math.PI / 2, dt, true, t < 0.98);
       const arrived = mix(route(0.978).add(new THREE.Vector3(-clinic.side * 2.5, 0, 2)),
         waitingSpot, ease(Math.min(1, t * 1.7)));
       follow(arrived, 0, 0, dt, t < 0.6);
