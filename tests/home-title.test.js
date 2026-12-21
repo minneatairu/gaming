@@ -69,7 +69,19 @@ test('Play prepares Venus B once while HOLD leaves the scene hidden without an a
   const state = [];
   let cursor;
   const effects = [];
+  let scheduledSlide;
+  const window = {
+    setTimeout(callback, delay) {
+      assert.equal(delay, 2000);
+      scheduledSlide = callback;
+      return callback;
+    },
+    clearTimeout(callback) {
+      if (scheduledSlide === callback) scheduledSlide = undefined;
+    },
+  };
   const hooks = {
+    useCallback: callback => callback,
     useRef: () => state[cursor++] ??= { current: null },
     useEffect(effect) { effects.push(effect); },
     useState(initial) {
@@ -84,7 +96,7 @@ test('Play prepares Venus B once while HOLD leaves the scene hidden without an a
     '@/lib/title-theme': load('lib/title-theme.ts', {}),
     '../../public/episode-one/character-shadow': load('public/episode-one/character-shadow.js', {}),
   }, {
-    AbortController, AbortSignal, crypto: require('node:crypto'),
+    window, AbortController, AbortSignal, crypto: require('node:crypto'),
     localStorage: {
       getItem: key => key === 'bbl-intro-visitor' ? visitor : rememberedChoice,
       setItem: (key, value) => {
@@ -115,7 +127,10 @@ test('Play prepares Venus B once while HOLD leaves the scene hidden without an a
   render();
   effects.forEach(effect => effect());
   assert.doesNotMatch(renderToStaticMarkup(render()[1]), /role="progressbar"/);
-  findButton('Play')();
+  assert.ok(scheduledSlide);
+  const advanceTitle = scheduledSlide;
+  scheduledSlide = undefined;
+  advanceTitle();
   assert.ok(renderToStaticMarkup(render()[1]).includes('2/5'));
   findButton('Previous slide')();
   assert.ok(findButton('Play'));
@@ -124,6 +139,9 @@ test('Play prepares Venus B once while HOLD leaves the scene hidden without an a
     assert.ok(renderToStaticMarkup(render()[1]).includes(text));
     findButton('Continue')();
   }
+  render();
+  effects.find(effect => effect.name === 'scheduleIntroSlide')();
+  assert.equal(scheduledSlide, undefined);
   assert.match(renderToStaticMarkup(render()[1]), /Will U fund her <strong>BBL<\/strong> or hold the Benin Bronzes in the <strong>West<\/strong>\?/);
   const hold = findButton('HOLD');
   await Promise.all([hold(), hold()]);

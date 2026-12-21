@@ -2,7 +2,7 @@ import { createNotifications } from '/episode-one/notifications.js?v=funding-pro
 import { createCharacterContacts } from '/episode-one/character-contacts.js?v=dynamic-camera';
 import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js?v=45-105';
 import { createStreetAudio } from '/episode-one/street-audio.js';
-import { createIgunStreet } from '/episode-one/igun-street.js?v=passenger-floor-contact';
+import { createIgunStreet } from '/episode-one/igun-street.js?v=clinic-map-shortcut';
 import { createHeelClick } from '/episode-one/heel-click.js';
 import { createCastLighting } from '/episode-one/cast-lighting.js';
 import { createPopulation } from '/episode-one/population.js';
@@ -289,8 +289,8 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=cash-stop';
         const cargoBallMaterial = new THREE.MeshStandardMaterial({
             color: 0xffd352, emissive: 0xff9500, emissiveIntensity: 0.6, roughness: 0.25,
         });
-        const francCargo = new THREE.Group();
-        scene.add(collectionCargo, francCargo);
+        const francCargo = new Map();
+        scene.add(collectionCargo);
 
         const noteHost = 'https://pub-6ac46bb2758e4dd9acb46b3adf799d66.r2.dev';
         const noteLoader = new THREE.TextureLoader();
@@ -346,34 +346,8 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=cash-stop';
             color: 0x00884b, roughness: 1, transparent: true, opacity: 0.5, depthWrite: false,
         });
         const bundleMaterials = [paperEdge, paperEdge, paperTop, paperTop, noteFace, noteFace];
-        const cashColumns = new Map();
-        const settlingCashColumns = new Set();
-        let lastCashSettlingTime = 0;
-
-        function settleCashBundles() {
-            const delta = Math.max(0, sceneTime - lastCashSettlingTime);
-            lastCashSettlingTime = sceneTime;
-            const ease = settings.reduced ? 1 : 1 - Math.exp(-delta * 9);
-            for (const column of settlingCashColumns) {
-                let height = 0, settled = true;
-                for (let i = 0; i < column.length; i++) {
-                    const bundle = column[i];
-                    const load = column.length - i - 1;
-                    const compression = 0.13 * load / (load + 3);
-                    const target = 1 - compression;
-                    const next = THREE.MathUtils.lerp(bundle.scale.y, target, ease);
-                    const atTarget = Math.abs(next - target) < 0.001;
-                    const vertical = atTarget ? target : next;
-                    const spread = 1 - vertical;
-                    bundle.scale.set(1 + spread * 0.14, vertical, 1 + spread * 0.20);
-                    const thickness = bundleHeight * 1.015 * vertical;
-                    bundle.position.y = height + thickness / 2;
-                    height += thickness;
-                    settled &&= atTarget;
-                }
-                if (settled) settlingCashColumns.delete(column);
-            }
-        }
+        const cashRoofCapacity = 6;
+        let pendingBundles = 0;
 
         function francBundleCount(amountUSD) {
             if (!Number.isFinite(amountUSD) || amountUSD <= 0) return 0;
@@ -386,51 +360,40 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=cash-stop';
         }
 
         function addFrancBundles(amountUSD) {
-            const count = francBundleCount(amountUSD);
-            for (let i = 0; i < count; i++) addFrancBundle();
+            pendingBundles += francBundleCount(amountUSD);
+            loadWaitingCash();
         }
 
-        // Small, fixed offsets keep the bundles resting flat while breaking up the grid.
-        const bundlePlacements = [
-            { outward: 0, depth: 0, yaw: 0 },
-            { outward: 0.045, depth: 0.06, yaw: 0.065 },
-            { outward: 0.02, depth: -0.06, yaw: -0.05 },
-            { outward: 0, depth: 0, yaw: 0 },
-            { outward: 0.035, depth: 0.04, yaw: -0.06 },
-        ];
-
-        const cashOnBus = street.cashVehicleType === 'bus';
-        const roofRowOffsets = cashOnBus ? [0, -1, 1, -2, 2, -3, 3, -4, 4] : [0, -1, 1, -2, 2];
-        const cashRows = roofRowOffsets.map(offset => ({ offset, count: 0 }));
-        // The Keke roof extends farther behind its origin than in front of it.
-        const cashRoofCenterZ = cashOnBus ? 0 : -0.18 * street.scale;
-
-        function nextCashSlot() {
-            // Favor the center while letting the bottom rows spread as the pile rises.
-            const priority = row => Math.floor(row.count / 2) + Math.abs(row.offset) * 0.8;
-            const row = cashRows.reduce((best, candidate) => priority(candidate) < priority(best) ? candidate : best);
-            const slot = row.count++;
-            return { row: row.offset, layer: Math.floor(slot / 2), side: slot % 2 === 0 ? -1 : 1 };
-        }
-
-        function addFrancBundle() {
-            const index = francCargo.children.length;
-            const { row, layer, side } = nextCashSlot();
-            const placement = bundlePlacements[index % bundlePlacements.length];
-            const bundle = new THREE.Mesh(bundleGeometry, bundleMaterials);
-            bundle.add(new THREE.Mesh(bandGeometry, bandMaterial));
-            bundle.position.set(
-                side * bundleWidth * (0.52 + placement.outward),
-                (layer + 0.5) * bundleHeight * 1.015,
-                cashRoofCenterZ + (row * 1.35 + placement.depth) * bundleDepth,
-            );
-            bundle.rotation.y = placement.yaw;
-            francCargo.add(bundle);
-            const key = `${row}:${side}`;
-            if (!cashColumns.has(key)) cashColumns.set(key, []);
-            const column = cashColumns.get(key);
-            column.push(bundle);
-            settlingCashColumns.add(column);
+        function loadWaitingCash() {
+            while (pendingBundles > 0) {
+                const vehicle = street.cashCarrier();
+                let cargo = francCargo.get(vehicle);
+                if (cargo?.children.length === cashRoofCapacity) {
+                    if (!street.handOffCashVehicle()) return;
+                    continue;
+                }
+                if (!cargo) {
+                    cargo = new THREE.Group();
+                    francCargo.set(vehicle, cargo);
+                    scene.add(cargo);
+                }
+                const index = cargo.children.length;
+                const bundle = new THREE.Mesh(bundleGeometry, bundleMaterials);
+                bundle.add(new THREE.Mesh(bandGeometry, bandMaterial));
+                // Put the six bundles lengthwise on the roof, centered for a partial load.
+                const rowSpacing = bundleDepth * (vehicle.type === 'bus' ? 1.55 : 1.14);
+                const roofCenter = vehicle.type === 'bus' ? 0 : -0.18 * street.scale;
+                cargo.add(bundle);
+                for (const [slot, note] of cargo.children.entries()) {
+                    note.position.set(
+                        Math.sin(slot * 2.3) * bundleWidth * 0.055,
+                        bundleHeight * 1.015 / 2,
+                        roofCenter + (slot - index / 2) * rowSpacing,
+                    );
+                    note.rotation.y = Math.sin(slot * 1.4) * 0.035;
+                }
+                pendingBundles--;
+            }
         }
 
         function addBallToCollectionVehicle() {
@@ -1532,10 +1495,18 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=cash-stop';
             const roof = street.collectionVehicleRoof();
             collectionCargo.position.set(roof.x, roof.y, roof.z);
             collectionCargo.rotation.y = roof.yaw;
-            const cashRoof = street.cashVehicleRoof();
-            francCargo.position.set(cashRoof.x, cashRoof.y, cashRoof.z);
-            francCargo.rotation.y = cashRoof.yaw;
-            settleCashBundles();
+            for (const [vehicle, cargo] of francCargo) {
+                if (vehicle !== street.cashCarrier() && !vehicle.cashDelivery) {
+                    scene.remove(cargo);
+                    francCargo.delete(vehicle);
+                }
+            }
+            loadWaitingCash();
+            for (const [vehicle, cargo] of francCargo) {
+                const roof = street.cashVehicleRoof(vehicle);
+                cargo.position.set(roof.x, roof.y, roof.z);
+                cargo.rotation.y = roof.yaw;
+            }
             positionCollectionPassenger();
             stylePreview.frame();
             const shadowCenter = idiaPlayer.visibleModel?.getWorldPosition(idiaShadowCenter);
@@ -1810,6 +1781,11 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=cash-stop';
             clinicMarker.style.left = left.toFixed(1) + '%';
             clinicMarker.style.top = top.toFixed(1) + '%';
             clinicMarker.hidden = false;
+            clinicMarker.addEventListener('click', () => {
+                if (document.querySelector('dialog[open]') || !readingActor()) return;
+                const destination = street.spawn('clinic');
+                if (destination) idiaPlayer.relocate(destination);
+            });
         }
         const vehicleMapTracker = document.getElementById('map-vehicle-tracker');
         const vehicleMarkers = new Map();
@@ -1924,6 +1900,12 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=cash-stop';
 
         const seatedCupidClip = asset => asset.animations?.find(clip => /sit[\s_-]*idle|idle[\s_-]*sit/i.test(clip.name));
 
+        function scaleCupid(model, bounds = new THREE.Box3().setFromObject(model)) {
+            const size = bounds.getSize(new THREE.Vector3());
+            const maxDimension = Math.max(size.x, size.y, size.z) || 1;
+            model.scale.setScalar(9.5 / maxDimension);
+        }
+
         function addCollectionPassenger(asset) {
             if (!sceneEntry.isConnected) return;
 
@@ -1938,6 +1920,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=cash-stop';
                 finishCupidMesh(node, cupidFinishes, true);
             });
             applyCastFill(cupid);
+            scaleCupid(cupid);
             const clip = seatedCupidClip(asset);
             const mixer = clip?.duration > 0 ? new THREE.AnimationMixer(cupid) : null;
             if (mixer) {
@@ -1995,8 +1978,6 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=cash-stop';
             const { bounds } = measurePose();
             const size = bounds.getSize(new THREE.Vector3());
             if (size.x <= 0 || size.y <= 0 || !Number.isFinite(size.lengthSq())) return;
-            const poseScale = Math.min(0.94 / size.y, 0.79 / size.x) * street.scale;
-            seatPose.scale.setScalar(poseScale);
 
             const sampleCount = mixer ? 16 : 1;
             const floorOffsets = [];
@@ -2013,9 +1994,9 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=cash-stop';
             const head = headBone?.getWorldPosition(new THREE.Vector3());
             // Allow the head to lean through the doorway while keeping the seated contact
             // point inside the main floor edge (0.05 m outside the passenger anchor).
-            const outward = 0.28 * street.scale - (head?.z ?? bounds.max.z * poseScale);
+            const outward = 0.28 * street.scale - (head?.z ?? bounds.max.z);
             seatPose.position.set(
-                -(head?.x ?? (bounds.min.x + bounds.max.x) * poseScale / 2),
+                -(head?.x ?? (bounds.min.x + bounds.max.x) / 2),
                 floorOffsets[mixer ? sampleCount / 4 : 0],
                 Math.min(outward, 0.03 * street.scale - outermostContact),
             );
@@ -2055,13 +2036,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=cash-stop';
 
                 applyCastFill(clone);
                 const box = new THREE.Box3().setFromObject(clone);
-                const size = box.getSize(new THREE.Vector3());
-                const maxDim = Math.max(size.x, size.y, size.z) || 1.0;
-                const baseScale = 10.0 / maxDim;
-
-                const scaleFactor = 0.95;
-                const finalScale = baseScale * scaleFactor;
-                clone.scale.set(finalScale, finalScale, finalScale);
+                scaleCupid(clone, box);
 
                 box.setFromObject(clone);
                 clone.position.y = -box.min.y;
@@ -2520,14 +2495,13 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=cash-stop';
         const sceneCanvas = renderer.domElement;
         const cupidRaycaster = new THREE.Raycaster();
         const cupidPointer = new THREE.Vector2();
-        const cashStackTarget = Symbol('cash stack');
         let pickupPointer = null;
         let cupidPress = null;
         let nextCupidHoverCheck = 0;
 
         function setHoveredCharacter(character) {
             hoveredCharacter = character;
-            sceneCanvas.style.cursor = typeof character === 'number' || character === idiaCharacter || character === cashStackTarget ? 'pointer' : '';
+            sceneCanvas.style.cursor = typeof character === 'number' || character === idiaCharacter || character?.isGroup ? 'pointer' : '';
         }
 
         sceneCanvas.addEventListener('pointerdown', (event) => {
@@ -2583,21 +2557,23 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=cash-stop';
                 });
             }
             if (readingActor() && !document.querySelector('dialog[open]')) {
-                for (const bundle of francCargo.children) meshOwners.set(bundle, cashStackTarget);
+                for (const cargo of francCargo.values()) {
+                    for (const bundle of cargo.children) meshOwners.set(bundle, cargo);
+                }
             }
             cupidPointer.set(x * 2 - 1, 1 - y * 2);
             cupidRaycaster.layers.mask = camera.layers.mask;
             cupidRaycaster.setFromCamera(cupidPointer, camera);
             const [hit] = cupidRaycaster.intersectObjects([...meshOwners.keys()], false);
             const owner = hit ? meshOwners.get(hit.object) : undefined;
-            return owner === cashStackTarget && !street.inspectionViewClear(camera.position, hit.point) ? undefined : owner;
+            return owner?.isGroup && !street.inspectionViewClear(camera.position, hit.point) ? undefined : owner;
         }
 
         function beginInspection(id, target, normal, width, height, depth = 0) {
             const halfFov = THREE.MathUtils.degToRad(camera.fov / 2);
             const distance = Math.max(width / camera.aspect, height) * 0.68 / Math.tan(halfFov) + depth / 2;
             const destination = target.clone().addScaledVector(normal, distance);
-            if (id === cashStackTarget) destination.y += Math.max(height * 0.24, 1.5);
+            if (id?.isGroup) destination.y += Math.max(height * 0.24, 1.5);
             const fromCamera = camera.position.clone();
             const fromTarget = controls.target.clone();
             const clear = street.inspectionViewClear(destination, target.clone().addScaledVector(normal, 0.3), id);
@@ -2611,13 +2587,13 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=cash-stop';
             playSelectionSound();
         }
 
-        function inspectCashStack() {
-            const bounds = new THREE.Box3().setFromObject(francCargo);
+        function inspectCashStack(cargo) {
+            const bounds = new THREE.Box3().setFromObject(cargo);
             const target = bounds.getCenter(new THREE.Vector3());
             const size = bounds.getSize(new THREE.Vector3());
-            const facing = new THREE.Vector3(0, 0, 1).applyQuaternion(francCargo.quaternion);
+            const facing = new THREE.Vector3(0, 0, 1).applyQuaternion(cargo.quaternion);
             if (facing.dot(camera.position.clone().sub(target)) < 0) facing.negate();
-            beginInspection(cashStackTarget, target, facing, Math.hypot(size.x, size.z), size.y, Math.min(size.x, size.z));
+            beginInspection(cargo, target, facing, Math.hypot(size.x, size.z), size.y, Math.min(size.x, size.z));
         }
 
         function returnFromInspection() {
@@ -2640,8 +2616,8 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=cash-stop';
             cupidPointer.set(2 * (event.clientX - bounds.left) / bounds.width - 1,
                 1 - 2 * (event.clientY - bounds.top) / bounds.height);
             cupidRaycaster.setFromCamera(cupidPointer, camera);
-            const hit = inspection.id === cashStackTarget
-                ? cupidRaycaster.intersectObjects(francCargo.children, false).length > 0
+            const hit = inspection.id?.isGroup
+                ? cupidRaycaster.intersectObjects(inspection.id.children, false).length > 0
                 : street.inspectableSignAtRay(idiaPlayer.visibleModel.position, cupidRaycaster.ray, true)?.id === inspection.id;
             if (!hit) returnFromInspection();
         });
@@ -2651,8 +2627,8 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=cash-stop';
             cupidPress = null;
             if (!press || press.id !== event.pointerId || movedFromCupidPress(event, press)) return;
             const owner = cupidAtPointer(event);
-            if (owner === cashStackTarget) {
-                inspectCashStack();
+            if (owner?.isGroup) {
+                inspectCashStack(owner);
             } else if (owner === idiaCharacter) {
                 openIdiaIdCard();
                 playSelectionSound();
