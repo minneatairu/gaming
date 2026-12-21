@@ -1211,15 +1211,6 @@ body[data-episode-screenshot="true"] :is(
     left: calc(100% + 6px);
     transform: translateY(-50%);
 }
-.episode-map-direction {
-    position: absolute;
-    font-weight: 700;
-    pointer-events: none;
-}
-.episode-map-direction.north { top: 4px; left: 50%; transform: translateX(-50%); }
-.episode-map-direction.south { bottom: 4px; left: 50%; transform: translateX(-50%); }
-.episode-map-direction.east { right: 6px; top: 50%; transform: translateY(-50%); }
-.episode-map-direction.west { left: 6px; top: 50%; transform: translateY(-50%); }
 
 .episode-map-tracker {
     position: absolute;

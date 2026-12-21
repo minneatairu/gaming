@@ -13,6 +13,7 @@ export function createStreetPlayer({
   pedClearance,
   pedRadius,
   clear,
+  overlapDepth,
   roofBoxes,
   cameraObstacles,
 }) {
@@ -154,17 +155,27 @@ export function createStreetPlayer({
     return false;
   }
 
+  function roofOverlap(x, z, foot) {
+    let depth = 0;
+    for (const [left, bottom, start, right, top, end] of roofBoxes) {
+      if (bottom >= foot + height || top <= foot) continue;
+      depth = Math.max(depth, Math.min(x - left + 0.38, right + 0.38 - x, z - start + 0.38, end + 0.38 - z));
+    }
+    return depth;
+  }
+
   function blocked(x, z, foot) {
-    if (!clear(x, z)) return true;
+    // A jump, landing or relocation can leave an actor partly inside a collider.
+    // Let movement reduce that overlap while keeping entry into solid objects blocked.
+    if (!clear(x, z) &&
+        (!overlapDepth || overlapDepth(x, z) >= overlapDepth(player.x, player.z))) return true;
     for (const v of traffic) {
       if (v.remove || foot >= vehicleTop(v) - 0.025) continue;
       const gap = pedClearance(v, v.x, v.z, v.a, x, z);
       if (gap < 0.08 && gap <= pedClearance(v, v.x, v.z, v.a, player.x, player.z) + 1e-6) return true;
     }
-    return roofBoxes.some(
-      (b) =>
-        b[1] < foot + height && b[4] > foot && x > b[0] - 0.38 && x < b[3] + 0.38 && z > b[2] - 0.38 && z < b[5] + 0.38,
-    );
+    const depth = roofOverlap(x, z, foot);
+    return depth > 0 && depth >= roofOverlap(player.x, player.z, foot);
   }
   function step(dt, held, jumpRequested, actorHeight, constrainStep) {
     traffic = vehicles();

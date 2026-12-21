@@ -26,7 +26,7 @@ test('runtime panel shows the vehicle total below population counts and refreshe
   assert.equal(field.textContent, '2');
 });
 
-test('scripted jams wait for play and use a 15% chance per check', () => {
+test('scripted jams wait for play and use a 10% chance per check', () => {
   const source = fs.readFileSync('public/episode-one/igun-street.js', 'utf8');
   const runtime = fs.readFileSync('public/episode-one.js', 'utf8');
   assert.match(runtime, /const allowJams = cupidEntranceComplete && idiaPlayer\.hasWalked/);
@@ -47,8 +47,8 @@ test('scripted jams wait for play and use a 15% chance per check', () => {
     advanceTraffic(.2, null, [], true);
     return [early, jams];
   `);
-  assert.deepEqual(simulate(.1499), [0, 1]);
-  assert.deepEqual(simulate(.15), [0, 0]);
+  assert.deepEqual(simulate(.0999), [0, 1]);
+  assert.deepEqual(simulate(.10), [0, 0]);
 });
 
 test('street startup chooses separate ball and franc carriers with the corresponding roof heights', () => {
@@ -122,11 +122,11 @@ test('collection vehicle plans around traffic and turns without jumping position
   assert.ok(Math.abs(angle(bus.a - Math.PI)) > .3, 'the vehicle rotates along the turn');
 });
 
-test('the clinic ticker works in the first street lighting pass', () => {
+test('the full-width clinic ticker works in the first street lighting pass', () => {
   const source = fs.readFileSync('public/episode-one/igun-street.js', 'utf8');
   const clinicStart = source.indexOf('  if (clinic) {');
   const simulate = new Function('nepa', `
-    const clinic = { side: -1, z: 110, h: 4, veranda: { front: -8.1 } };
+    const clinic = { side: -1, z: 110, d: 7.5, h: 4, veranda: { front: -8.1 } };
     const neonSigns = [], occupiedWindows = [], lamps = [], stallLights = [], traffic = [];
     const settings = { street: 1 };
     const box = () => {}, face = () => {}, mesh = () => {}, canopyBounds = () => {};
@@ -135,13 +135,14 @@ test('the clinic ticker works in the first street lighting pass', () => {
     const makeNeonFace = () => ({});
     ${source.slice(clinicStart, source.indexOf('  // Entrance activity:', clinicStart))}
     ${source.slice(source.indexOf('  function lights()'), source.indexOf('  function render()'))}
-    return lights();
+    return { lights: lights(), width: neonSigns[0].faces[0].width };
   `);
-  const [light] = simulate(false);
+  const { lights: [light], width } = simulate(false);
+  assert.equal(width, 7.5);
   assert.deepEqual(light.d, [1, 0]);
   assert.equal(light.c, '#FF78BC');
   assert.ok(light.p.every(Number.isFinite));
-  assert.deepEqual(simulate(true), []);
+  assert.deepEqual(simulate(true).lights, []);
 });
 
 test('cash fills six roof slots before handing overflow and follow duty to another vehicle', () => {
@@ -191,9 +192,12 @@ test('cash fills six roof slots before handing overflow and follow duty to anoth
 
 test('clinic shortcut finds a clear spot in front of the facade and faces the clinic', () => {
   const source = fs.readFileSync('public/episode-one/igun-street.js', 'utf8');
-  const spawn = new Function('clinic', 'blocked', `
+  const spawn = new Function('clinic', 'blocked', 'occluded', `
     const PI = Math.PI, entranceZ = 0, player = {};
-    const pedestrians = [player, { x: -6.75, z: 110 }];
+    const pedestrians = [player, { x: -4.25, z: 110 }];
+    const clinicSignPoint = [-7.3, 3.5, 110], cameraObstacles = [], traffic = [];
+    const humpHeight = () => 0;
+    const motion = { cameraCast: () => occluded ? 0.5 : 1 };
     const navigation = { clear: () => !blocked };
     const vehicleGap = () => Infinity;
     ${source.slice(source.indexOf('  function spawn(location)'), source.indexOf('  function elevation(position)'))}
@@ -201,10 +205,50 @@ test('clinic shortcut finds a clear spot in front of the facade and faces the cl
   `);
   const clinic = { x: -10.6, z: 110, w: 5, d: 6, side: -1 };
   const destination = spawn(clinic, false);
-  assert.ok(destination.x < -4 && destination.x > -7.35);
+  assert.ok(destination.x >= -4.65 && destination.x <= -1.5);
   assert.ok(Math.abs(destination.z - clinic.z) <= clinic.d / 2);
-  assert.ok(Math.hypot(destination.x + 6.75, destination.z - 110) >= 1.2);
-  assert.equal(destination.heading, Math.atan2(clinic.x - destination.x, clinic.z - destination.z));
+  assert.ok(Math.hypot(destination.x + 4.25, destination.z - 110) >= 1.2);
+  assert.equal(destination.heading, Math.atan2(-7.3 - destination.x, clinic.z - destination.z));
   assert.equal(spawn(clinic, true), null);
+  assert.equal(spawn(clinic, false, true), null);
   assert.equal(spawn(null, false), null);
+});
+
+test('an expired jam sends the blocker back to cruise with time to clear the lane', () => {
+  const source = fs.readFileSync('public/episode-one/igun-street.js', 'utf8');
+  const clear = new Function('state', `
+    const clock = 100, rand = () => 20;
+    const bus = { state, nextPark: 50, wait: 7 };
+    let blocker = bus, nextJam = 0;
+    ${source.slice(source.indexOf('  function clearJam()'), source.indexOf('  function jam()'))}
+    clearJam();
+    return { bus, blocker, nextJam };
+  `);
+  for (const state of ['approach', 'blocked']) {
+    assert.deepEqual(clear(state), {
+      bus: { state: 'cruise', nextPark: 110, wait: 0 },
+      blocker: null,
+      nextJam: 120,
+    });
+  }
+});
+
+test('a stalled overtake backs out without moving into occupied space', () => {
+  const source = fs.readFileSync('public/episode-one/igun-street.js', 'utf8');
+  const simulate = new Function(`
+    const clock = 10;
+    const sample = (_, distance) => ({ x: 1.28 + distance, z: 20 + distance, a: Math.PI });
+    const pedAhead = () => Infinity;
+    const stepPath = () => false;
+    let rearBlocked = true;
+    const occupied = () => rearBlocked;
+    const vehicle = { path: { s: 2 }, state: 'pass', travel: 2, x: 3.28, z: 22 };
+    ${source.slice(source.indexOf('  function stepOvertake('), source.indexOf('  function jam()'))}
+    for (let i = 0; i < 31; i++) stepOvertake(vehicle, 0.1);
+    const held = vehicle.x === 3.28 && vehicle.path.reversing;
+    rearBlocked = false;
+    for (let i = 0; i < 20 && vehicle.path; i++) stepOvertake(vehicle, 0.1);
+    return { held, x: vehicle.x, z: vehicle.z, state: vehicle.state, path: vehicle.path, nextPass: vehicle.nextPass };
+  `);
+  assert.deepEqual(simulate(), { held: true, x: 1.28, z: 20, state: 'cruise', path: null, nextPass: 12 });
 });

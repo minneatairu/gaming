@@ -223,3 +223,12 @@ test('reading a bus or keke selects its own artwork when the rear window is in v
   assert.equal(click(venus, { origin: rearCamera, direction: { x: 0, y: 0, z: 1 } }).artworkURL(),
     'data:image/png;base64,keke');
 });
+
+test('Venus can walk out from under an overlapping stall roof after landing', () => {
+  const m = fixture([], { roofBoxes: [[-1, 1.4, -1, 1, 2, 1]] });
+  m.reset(0, 0.9);
+  advance(m, 20, ['forward']);
+  assert.ok(m.player.z > 1.38);
+  advance(m, 40, ['backward']);
+  assert.ok(m.player.z >= 1.38);
+});

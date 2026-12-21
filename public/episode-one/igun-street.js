@@ -1,6 +1,6 @@
 import { createCupidTraffic } from './cupid-traffic.js';
-import { createStreetPlayer } from './street-player.js?v=dynamic-camera';
-import { createStreetNavigation } from './street-navigation.js?v=player';
+import { createStreetPlayer } from './street-player.js?v=stall-clearance';
+import { createStreetNavigation } from './street-navigation.js?v=stall-clearance';
 
 // Environment pass adapted from Igun Street Two Salon Posters.
 // The street faces +Z. Three's default camera faces -Z, so reflect Z on entry.
@@ -513,7 +513,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       reflection: 0.56,
       fog: 1,
       speed: 1,
-      frequency: 0.15,
+      frequency: 0.10,
       tile: 2,
       sag: 1.7,
     },
@@ -1748,14 +1748,17 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       return { spec, side, front, z, bottom, top, mesh: mesh(vertices), texture: image.tex, cols, period: image.period, atlasWidth: image.atlasWidth, collisionBoxes, faces, points };
     }).filter(Boolean);
   })();
+  let clinicSignPoint;
   if (clinic) {
-    const { side, z, h, veranda } = clinic;
+    const { side, z, d, h, veranda } = clinic;
     const x = veranda.front - side * .06;
     const centerY = Math.max(h - .43, 3.18);
-    const width = 3.1, height = .6;
+    // The street-facing wall runs along the building's Z dimension.
+    const width = d, height = .6;
     const spec = { message: 'BBL Clinic', color: '#FF78BC', palette: ['#FF78BC', '#FFACD6'], speed: 15, phase: 0, light: 5 };
     box(x + side * .032, centerY - height / 2, z, .065, height, width, '#25252C', 13);
     const front = x - side * .006;
+    clinicSignPoint = [front - side * .04, centerY, z];
     const edges = [
       [front, centerY + height / 2, z + side * width / 2],
       [front, centerY + height / 2, z - side * width / 2],
@@ -5221,6 +5224,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
           !o.route &&
           o.dir === v.dir &&
           o.state !== 'parked' &&
+          o.v > 0.7 &&
           Math.abs(o.x - v.lane) < 2 &&
           (v.z - o.z) * v.dir >= 0 &&
           (v.z - o.z) * v.dir < Math.max(9, o.v * 2 + 5),
@@ -5294,13 +5298,42 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     return ns >= r.total - 0.00001;
   }
   function clearJam() {
-    if (blocker && ['approach', 'blocked'].includes(blocker.state)) blocker.state = 'cruise';
+    if (blocker && ['approach', 'blocked'].includes(blocker.state)) {
+      blocker.state = 'cruise';
+      blocker.nextPark = Math.max(blocker.nextPark, clock + 10);
+      blocker.wait = 0;
+    }
     blocker = null;
     nextJam = clock + rand(14, 26);
   }
+  function stepOvertake(v, dt) {
+    const route = v.path;
+    if (route.reversing) {
+      const distance = Math.max(0, route.s - dt * 1.35);
+      const pose = sample(route, distance);
+      if (occupied(v, pose.x, pose.z, pose.a, 0.1)) return false;
+      Object.assign(v, { x: pose.x, z: pose.z, a: pose.a, v: 0, brake: true });
+      v.travel += route.s - distance;
+      route.s = distance;
+      if (distance > 0) return false;
+      v.nextPass = clock + 2;
+      // The cancelled pass ends at its actual starting lane and heading.
+      v.path = null;
+      v.state = 'cruise';
+      v.pass = false;
+      return false;
+    }
+
+    const before = route.s;
+    if (stepPath(v, route, dt, 3)) return true;
+    route.stalled = route.s - before < dt * 0.1 && !Number.isFinite(pedAhead(v))
+      ? (route.stalled ?? 0) + dt : 0;
+    if (route.stalled >= 3) route.reversing = true;
+    return false;
+  }
   function jam() {
     if (blocker) return;
-    let choices = traffic.filter((v) => v.type === 'bus' && !v.collector && !v.cashDelivery && !v.retire && v.state === 'cruise' && v.z > 3 && v.z < 100);
+    let choices = traffic.filter((v) => v.type === 'bus' && !v.collector && !v.cashDelivery && !v.retire && !v.path && !v.route && v.state === 'cruise' && v.z > 3 && v.z < 100);
     let v = choices[0];
     if (v) {
       blocker = v;
@@ -5374,7 +5407,8 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       if (v.path) {
         let entering = v.state === 'entering',
           target = entering ? Math.min(2.5, Math.max(0.25, Math.sqrt(4 * (v.path.total - v.path.s)))) : 3;
-        if (stepPath(v, v.path, dt, target)) {
+        const finished = v.state === 'pass' ? stepOvertake(v, dt) : stepPath(v, v.path, dt, target);
+        if (finished) {
           v.path = null;
           v.pass = false;
           clearPed(v);
@@ -5433,6 +5467,10 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
           lead = o;
         }
       }
+      if (lead?.path?.reversing) {
+        const backingSpace = 3.5;
+        target = Math.min(target, Math.max(0, (gap - backingSpace) * 0.9));
+      }
       if (lead)
         target = Math.min(
           target,
@@ -5464,26 +5502,25 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
         lead.v < 0.7 &&
         gap < 8 &&
         !v.retire &&
+        clock >= (v.nextPass ?? 0) &&
         v.z > 5 &&
         v.z < 115
       ) {
-        for (let x of [v.dir * 3.65, v.dir * 4.65, -v.lane]) {
-          let end = v.z + v.dir * Math.max(5, gap + lead.length + v.length + 4),
-            p = path(
-              [
-                [v.x, v.z],
-                [x, v.z + v.dir * 5],
-                [x, end],
-                [v.lane, end + v.dir * 5],
-              ],
-              2,
-            );
-          if (freePath(v, p)) {
-            v.path = p;
-            v.state = 'pass';
-            break;
-          }
+        for (const x of [v.dir * 3.65, v.dir * 4.65, -v.lane]) {
+          const end = v.z + v.dir * Math.max(5, gap + lead.length + v.length + 4);
+          const approach = Math.min(5, Math.max(2, gap - 0.25));
+          const overtake = path([
+            [v.x, v.z],
+            [x, v.z + v.dir * approach],
+            [x, end],
+            [v.lane, end + v.dir * 5],
+          ], 2);
+          if (!freePath(v, overtake)) continue;
+          v.path = overtake;
+          v.state = 'pass';
+          break;
         }
+        if (!v.path) v.nextPass = clock + 0.5;
         if (v.path) continue;
       }
       let gate = v.dir === 1 ? far : near,
@@ -5991,6 +6028,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       pedClearance,
       pedRadius,
       clear: navigation.clear,
+      overlapDepth: navigation.overlapDepth,
       roofBoxes: [...stalls.flatMap((s) => s.roofBoxes), ...entranceRoofBoxes],
       cameraObstacles,
     });
@@ -6014,8 +6052,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     const gate = location === 'gate';
     const atClinic = location === 'clinic';
     if (atClinic && !clinic) return null;
-    const facade = atClinic ? Math.abs(clinic.x) - clinic.w / 2 : 0;
-    const [x, z] = atClinic ? [clinic.side * (facade - 1.35), clinic.z]
+    const [x, z] = atClinic ? [clinic.side * 4.25, clinic.z]
       : location === 'stall' ? [5.25, 8.7] : [3.7, -4.7];
     const landmark = gate || atClinic;
     // Traffic may be parked on the requested spot. Use the closest clear approach.
@@ -6025,11 +6062,15 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
           px = x + r * Math.cos(a),
           pz = z + r * Math.sin(a);
         if (gate && pz > -2) continue;
-        if (atClinic && (px * clinic.side < 4 || px * clinic.side > facade - 0.75 ||
+        if (atClinic && (px * clinic.side < 1.5 || px * clinic.side > 4.65 ||
             Math.abs(pz - clinic.z) > clinic.d / 2)) continue;
         if (landmark && pedestrians.some(p => p !== player && Math.hypot(p.x - px, p.z - pz) < 1.2)) continue;
         if (navigation.clear(px, pz, landmark ? 0.7 : undefined) && vehicleGap(px, pz) > (landmark ? 0.3 : 0.1)) {
-          return atClinic ? { x: px, z: pz, heading: Math.atan2(clinic.x - px, clinic.z - pz) } : { x: px, z: pz };
+          if (!atClinic) return { x: px, z: pz };
+          const eye = [px, 1.6 + humpHeight(px, pz), pz];
+          if (!motion || motion.cameraCast(eye, clinicSignPoint, cameraObstacles, 0) < 1 ||
+              traffic.some(v => !v.remove && motion.vehicleCameraCast(eye, clinicSignPoint, v, 0) < 1)) continue;
+          return { x: px, z: pz, heading: Math.atan2(clinicSignPoint[0] - px, clinicSignPoint[2] - pz) };
         }
       }
     }
