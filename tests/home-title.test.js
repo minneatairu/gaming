@@ -157,7 +157,7 @@ test('Play prepares Venus B once while HOLD leaves the scene hidden without an a
   assert.equal(inactive.props['data-preloading'], true);
   assert.equal(inactive.props['aria-hidden'], true);
   assert.equal(inactive.props.children.props.value.length, 0);
-  assert.match(renderToStaticMarkup(outcome), /class="mission-amount venus-label".*aria-label="12" aria-live="polite".*Visitors have chosen to HOLD/);
+  assert.match(renderToStaticMarkup(outcome), /class="mission-amount venus-label".*aria-label="You \+ 11" aria-live="polite".*Visitors have chosen to HOLD/);
   findButton('RECONSIDER')();
   await findButton('FUND')();
   assert.deepEqual(submissions, [{ visitor, choice: 'HOLD' }, { visitor, choice: 'FUND' }]);

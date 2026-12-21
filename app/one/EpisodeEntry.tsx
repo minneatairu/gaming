@@ -89,7 +89,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!preparing || preparedScene.current) return;
-    const url = '/episode-one.js?v=cupid-cast-spawn';
+    const url = '/episode-one.js?v=inspection-hint';
     const scene = import(/* webpackIgnore: true */ url).then(async module => {
       await module.ready;
       return module.beginEpisode;
@@ -154,6 +154,8 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
   const [failed, setFailed] = useState(false);
   const submitting = useRef(false);
   const showingHold = screen === 'hold';
+  // A successful HOLD is already included in the cumulative total.
+  const otherHolds = hold === null ? null : Math.max(0, hold - 1).toLocaleString('en-US');
 
   useEffect(() => {
     if (!showingHold) return;
@@ -284,7 +286,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
   const intro = (!started || replaying) && (
     <section
       data-leaving={nextScreen || undefined}
-      style={{ ...labelStyle, '--digits': hold?.toLocaleString('en-US').length } as CSSProperties}
+      style={{ ...labelStyle, '--digits': otherHolds === null ? undefined : otherHolds.length + 5 } as CSSProperties}
       data-mission={screen === 'mission' || undefined}
       className={fading && !started ? 'episode-entry episode-entry-exiting' : 'episode-entry'}
       data-reduced={reduced || undefined}
@@ -362,9 +364,9 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
         {screen === 'mission' && (sceneFailed
           ? <p role="alert">The scene couldn’t load. Check your connection and WebGL support, then reload.</p>
           : <MissionBriefing onComplete={setCountComplete} playerCount={supporters} playCount={playCount} reduced={reduced} />)}
-        {screen === 'hold' && hold !== null && <>
+        {screen === 'hold' && otherHolds !== null && <>
           <h1>You have decided that Western museums will retain the Benin Bronzes based on the proposed plans for their use after repatriation.</h1>
-          <IntroNumber label={hold.toLocaleString('en-US')} live />
+          <IntroNumber prefix="You + " label={otherHolds} live />
           <p>Visitors have chosen to HOLD.</p>
           <GameButton size="large" onClick={() => advance('question')}>RECONSIDER</GameButton>
         </>}
