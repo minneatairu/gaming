@@ -72,7 +72,7 @@ test('Play prepares Venus B once while HOLD leaves the scene hidden without an a
   let scheduledSlide;
   const window = {
     setTimeout(callback, delay) {
-      assert.equal(delay, 2000);
+      assert.equal(delay, 5000);
       scheduledSlide = callback;
       return callback;
     },
@@ -127,13 +127,20 @@ test('Play prepares Venus B once while HOLD leaves the scene hidden without an a
   render();
   effects.forEach(effect => effect());
   assert.doesNotMatch(renderToStaticMarkup(render()[1]), /role="progressbar"/);
-  assert.ok(scheduledSlide);
-  const advanceTitle = scheduledSlide;
-  scheduledSlide = undefined;
-  advanceTitle();
+  assert.equal(scheduledSlide, undefined);
+  findButton('Play')();
   assert.ok(renderToStaticMarkup(render()[1]).includes('2/5'));
+  effects.find(effect => effect.name === 'scheduleIntroSlide')();
+  assert.ok(scheduledSlide);
+  const advanceHistory = scheduledSlide;
+  scheduledSlide = undefined;
+  advanceHistory();
+  assert.ok(renderToStaticMarkup(render()[1]).includes('3/5'));
+  findButton('Previous slide')();
   findButton('Previous slide')();
   assert.ok(findButton('Play'));
+  effects.find(effect => effect.name === 'scheduleIntroSlide')();
+  assert.equal(scheduledSlide, undefined);
   findButton('Play')();
   for (const text of ['2666', 'But', 'After all,']) {
     assert.ok(renderToStaticMarkup(render()[1]).includes(text));
