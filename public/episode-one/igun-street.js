@@ -4162,30 +4162,13 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     return mesh(vertices);
   }
 
-  function curtainTexture(base, pattern) {
+  function curtainTexture(base, stripe) {
     const size = 64;
     const cloth = canvas(size, size), ctx = cloth.getContext('2d');
     ctx.fillStyle = base;
     ctx.fillRect(0, 0, size, size);
-    if (pattern === 'stripes') {
-      for (let x = 0; x < size; x += 16) {
-        ctx.fillStyle = '#D7AC77';
-        ctx.fillRect(x, 0, 4, size);
-        ctx.fillStyle = '#3B3144';
-        ctx.fillRect(x + 5, 0, 2, size);
-      }
-    } else if (pattern === 'leopard') {
-      for (let i = 0; i < 31; i++) {
-        const x = (i * 23 + (i % 3) * 5) % size, y = (i * 37 + 2) % size;
-        ctx.strokeStyle = '#39251E';
-        ctx.lineWidth = 1.65;
-        ctx.fillStyle = '#8D5935';
-        ctx.beginPath();
-        ctx.ellipse(x, y, 2.8 + i % 2, 1.8 + i % 3, i * .72, .16, Math.PI * 1.9);
-        ctx.fill();
-        ctx.stroke();
-      }
-    }
+    ctx.fillStyle = stripe;
+    for (let x = 8; x < size; x += 16) ctx.fillRect(x, 0, 8, size);
     ctx.fillStyle = 'rgba(32,22,16,0.09)';
     for (let y = 0; y < size; y += 3) ctx.fillRect(0, y, size, 1);
     const tex = texture(cloth);
@@ -4196,9 +4179,10 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
 
   const curtainMeshes = ['drawn', 'partial', 'tied'].map(curtainMesh);
   const curtainTextures = [
-    curtainTexture('#793B4D'), curtainTexture('#346254'), curtainTexture('#AB743D'),
-    curtainTexture('#52727B', 'stripes'), curtainTexture('#805065', 'stripes'),
-    curtainTexture('#C09661', 'leopard'),
+    curtainTexture('#00B8BA', '#FFF0CF'),
+    curtainTexture('#00A86B', '#FFF0CF'),
+    curtainTexture('#D92332', '#FF832B'),
+    curtainTexture('#D92332', '#FF88B3'),
   ];
   const curtainLooks = new WeakMap();
   // Use a separate random stream so cosmetic variation never changes traffic rolls.
@@ -6378,13 +6362,14 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     const [x, y, z] = local([0, roofHeight, 0], vehicle);
     return { x: x * scale, y: groundLevel + y * scale, z: (entranceZ - z) * scale, yaw: -vehicle.a };
   }
-  function collectionBusPassengerPose() {
-    const bus = activeCashVehicle?.type === 'bus' ? activeCashVehicle
+  function collectionBusPassengerPose(forGoldBalls = false) {
+    const bus = forGoldBalls ? collectionVehicle
+      : activeCashVehicle?.type === 'bus' ? activeCashVehicle
       : traffic.find(vehicle => vehicle.type === 'bus' && vehicle.cashDelivery && !vehicle.remove);
-    if (!bus) return null;
+    if (bus?.type !== 'bus') return null;
     // Start inside the left edge of the main cabin floor (local x=-0.70).
     const [x, y, z] = local([-0.65, BUS_FLOOR_HEIGHT, 0.01], bus);
-    return { x: x * scale, y: groundLevel + y * scale, z: (entranceZ - z) * scale, yaw: -bus.a - PI / 2 };
+    return { x: x * scale, y: groundLevel + y * scale, z: (entranceZ - z) * scale, yaw: -bus.a - PI / 2, bus };
   }
   function advanceTraffic(dt, actor, guards = [], allowJams = false, reduced = false) {
     // Let normal traffic move during the entrance without consuming the initial grace period.
