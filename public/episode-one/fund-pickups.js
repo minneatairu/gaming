@@ -77,6 +77,10 @@ export function createFundPickups(THREE, world, groundLevel, sceneRoot, camera, 
         continue;
       }
 
+      if (onCollect(lot) === false) {
+        pickup.waitingForExit = true;
+        break;
+      }
       label.remove();
       world.remove(sphere);
       spheres.splice(spheres.indexOf(pickup), 1);
@@ -85,7 +89,6 @@ export function createFundPickups(THREE, world, groundLevel, sceneRoot, camera, 
         geometry.dispose();
         material.dispose();
       }
-      onCollect(lot);
       break;
     }
   };

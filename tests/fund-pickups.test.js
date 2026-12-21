@@ -31,8 +31,11 @@ test('object names appear nearby, fade on departure and clear when collected', (
   };
   const lots = ['$250', '£400', '€3,500', '£55', '$1,000', '$3,000'].map((price, i) => ({ price, name: 'Bronze ' + i, id: 'lot-' + i }));
   const batches = [];
-  let nearby = 0;
-  const update = create(THREE, { add() {}, remove() {} }, 0, { append: el => labels.push(el) }, {}, lots, [[-14, 0], [-10, -10], [0, -14], [10, -10], [14, 0]], lot => collected.push(lot), index => batches.push(index), () => nearby++);
+  let nearby = 0, rejected = 0;
+  const update = create(THREE, { add() {}, remove() {} }, 0, { append: el => labels.push(el) }, {}, lots, [[-14, 0], [-10, -10], [0, -14], [10, -10], [14, 0]], lot => {
+    if (lot === lots[5] && rejected++ === 0) return false;
+    collected.push(lot);
+  }, index => batches.push(index), () => nearby++);
   const first = labels[0];
   update({ x: -7, z: 0 }, 0, '', false);
   assert.equal(first.textContent, 'Bronze 0');
@@ -73,7 +76,30 @@ test('object names appear nearby, fade on departure and clear when collected', (
   assert.deepEqual(collected, lots.slice(0, 5));
   update({ x: 0, z: 0 }, 0, '', false);
   update({ x: -14, z: 0 }, 0, '', false);
+  update({ x: -14, z: 0 }, 0, '', false);
   update({ x: 0, z: 0 }, 0, '', false);
+  assert.deepEqual(collected, lots.slice(0, 5));
+  assert.equal(rejected, 1, 'remaining inside a rejected pickup only triggers one attempt');
+  assert.equal(labels[5].removed, undefined);
+  update({ x: -14, z: 0 }, 0, '', false);
   assert.deepEqual(collected, lots);
   assert.deepEqual(batches, [0, 5]);
+});
+
+test('a session draws eight unique valid lots and closes on the third wrong attempt', () => {
+  const source = fs.readFileSync('public/episode-one/auction-chances.js', 'utf8');
+  const create = new Function(source.replace('export function', 'return function'))();
+  const lots = Array.from({ length: 15 }, (_, i) => ({ id: 'lot-' + i }));
+  const session = create(lots, () => 0);
+  assert.equal(new Set(session.valid.map(item => item.id)).size, 8);
+  assert.deepEqual(session.valid, lots.slice(0, 8));
+  assert.deepEqual(session.select(lots[0].id), { kind: 'collected' });
+  assert.deepEqual(session.select(lots[0].id), { kind: 'ignored' });
+  for (const [index, chances] of [[8, 2], [9, 1], [10, 0]]) {
+    assert.deepEqual(session.select(lots[index].id), { kind: 'wrong', chances });
+  }
+  assert.deepEqual(session.select(lots[1].id), { kind: 'ignored' });
+  const retry = create(lots, () => 0.999);
+  assert.notDeepEqual(retry.valid, session.valid);
+  assert.deepEqual(retry.select(lots[12].id), { kind: 'wrong', chances: 2 });
 });

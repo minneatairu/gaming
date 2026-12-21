@@ -81,7 +81,22 @@ export default function EpisodeExperience() {
         </aside>
         <VenusFund />
         <AuctionItem />
+        <aside id="auction-targets" aria-labelledby="auction-targets-title" hidden>
+          <h2 id="auction-targets-title">Valid auction items</h2>
+          <div id="auction-chances" role="status" aria-label="3 chances left">
+            <span aria-hidden="true" /><span aria-hidden="true" /><span aria-hidden="true" />
+          </div>
+          <ol />
+        </aside>
       </div>
+      <p id="auction-selection-warning" role="alert" hidden />
+      <dialog id="auction-game-over" aria-labelledby="auction-game-over-title">
+        <h1 id="auction-game-over-title">GAME OVER.</h1>
+        <div className="auction-game-over-actions">
+          <GameButton type="button" id="auction-try-again" autoFocus>TRY AGAIN</GameButton>
+          <a data-game-button="regular" href="/">MAIN MENU</a>
+        </div>
+      </dialog>
     </main>
   );
 }

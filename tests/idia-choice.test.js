@@ -116,6 +116,7 @@ test('briefing skips the default camera until the entrance camera is positioned'
   const loop = runtime.slice(loopStart, runtime.indexOf('\n        }', loopStart) + 10);
   let frames = 0, audioFrames = 0, briefing = false;
   const ctx = {
+    gameOver: false,
     requestAnimationFrame() {},
     introReplay: { open: false },
     streetAudio: {},
@@ -147,6 +148,7 @@ test('replay drains frame time and renews presence without stepping the local si
   const loop = runtime.slice(start, runtime.indexOf('\n        }', start) + 10);
   let frames = 0, beats = 0;
   const ctx = {
+    gameOver: false,
     requestAnimationFrame() {}, streetAudio: null, introReplay: { open: true },
     sceneTime: 55, episodeStartedAt: 3, guards: [], document: { hidden: false },
     clock: { getDelta() { frames++; return 1; } },

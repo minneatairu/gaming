@@ -1,52 +1,34 @@
 'use client';
 
 import GameButton from '@/components/GameButton';
-import { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, useContext, useEffect, useState } from 'react';
 import { useAuctioneer } from '../auctioneer/useAuctioneer';
 import s from '../auctioneer/catalogue.module.css';
 import catalogue from '../auctioneer/items.json';
 
-import { auctionPrice, hasPrice, pickup } from '../auctioneer/proceeds';
+import { auctionPrice, pickup } from '../auctioneer/proceeds';
 
 export const AuctionContext = createContext<typeof catalogue>([]);
 
 export default function AuctionItem() {
   const [index, setIndex] = useState(0);
-  const initial = useContext(AuctionContext);
-  const [offset, setOffset] = useState(0);
-  const [batchCount, setBatchCount] = useState<number>();
-  const items = useMemo(() => {
-    if (!initial.length) return [];
-    // Preserve the opening draw, then offer each remaining catalogue ID once.
-    return [...new Map([...initial, ...catalogue].map(item => [item.price_id, item])).values()].filter(hasPrice);
-  }, [initial]);
+  const items = useContext(AuctionContext);
   const { player, setPlaying, playing, active, captions, loading, error, read, stop } = useAuctioneer();
   useEffect(() => {
-    function nextBatch(event: Event) {
-      stop();
-      const { offset, count } = (event as CustomEvent<{ offset: number; count: number }>).detail;
-      setOffset(offset);
-      setIndex(offset);
-      setBatchCount(count);
-    }
-    window.addEventListener('auction-batch', nextBatch);
-    return () => window.removeEventListener('auction-batch', nextBatch);
-  }, [stop]);
-  useEffect(() => {
-    if (!active) return;
     window.addEventListener('venus-pause', stop);
+    window.addEventListener('venus-game-over', stop);
     window.addEventListener('venus-info-modal-open', stop);
     return () => {
       window.removeEventListener('venus-pause', stop);
+      window.removeEventListener('venus-game-over', stop);
       window.removeEventListener('venus-info-modal-open', stop);
     };
-  }, [active, stop]);
+  }, [stop]);
   if (!items.length) return null;
   const item = items[index];
   function move(step: number) {
     stop();
-    const count = Math.min(batchCount ?? initial.length, items.length - offset);
-    setIndex(i => offset + (i - offset + step + count) % count);
+    setIndex(i => (i + step + items.length) % items.length);
   }
 
   return (

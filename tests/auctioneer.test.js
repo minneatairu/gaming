@@ -111,7 +111,7 @@ test('the HUD caption omits the price while the HUD panel, catalogue and pickup 
     assert.ok(html.includes('aria-live="polite">' + item.object_name + '.</p>'));
     assert.ok(html.includes('<span>' + prices.auctionPrice(item) + '</span>'));
     const payload = html.match(/data-pickups="([^"]+)"/)[1].replaceAll('&quot;', '"').replaceAll('&amp;', '&').replaceAll('&#x27;', "'");
-    assert.deepEqual(JSON.parse(payload), [item, ...items.filter(row => row !== item && prices.hasPrice(row))].map(prices.pickup));
+    assert.deepEqual(JSON.parse(payload), [prices.pickup(item)]);
   }
   active = items[0].price_id;
   const archive = renderToStaticMarkup(React.createElement(catalogue.default));

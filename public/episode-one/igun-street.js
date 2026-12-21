@@ -6278,34 +6278,54 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       }
     }
   }
-  function spotInFrontOfVehicle(vehicle) {
+  function spotInFrontOfVehicle(vehicle, allowSide = false) {
     const bumper = vehicle.length / 2;
+    function safeSpot(side, forward) {
+      const [x, , z] = local([side, 0, forward], vehicle);
+      if (!navigation.clear(x, z, 0.7) || vehicleGap(x, z) < 0.3 ||
+          pedestrians.some(p => p !== player && Math.hypot(p.x - x, p.z - z) < 1.2)) return null;
+      return { x, z, heading: Math.atan2(vehicle.x - x, vehicle.z - z) };
+    }
     for (const forward of [1.15, 1.75, 2.35, 3]) {
       for (const side of [0, -0.85, 0.85, -1.6, 1.6]) {
-        const [x, , z] = local([side, 0, -bumper - forward], vehicle);
-        if (!navigation.clear(x, z, 0.7) || vehicleGap(x, z) < 0.3 ||
-            pedestrians.some(p => p !== player && Math.hypot(p.x - x, p.z - z) < 1.2)) continue;
-        return { x, z, heading: Math.atan2(vehicle.x - x, vehicle.z - z) };
+        const destination = safeSpot(side, -bumper - forward);
+        if (destination) return destination;
+      }
+    }
+    if (allowSide) {
+      const edge = vehicle.width / 2 + 1.15;
+      for (const forward of [-bumper, 0, bumper]) {
+        for (const side of [-edge, edge]) {
+          const destination = safeSpot(side, forward);
+          if (destination) return destination;
+        }
       }
     }
     return null;
   }
-  function toggleCashVehicleStop() {
-    const vehicle = activeCashVehicle;
-    if (!vehicle) return null;
-    if (vehicle.heldForPickup) {
-      vehicle.heldForPickup = false;
-      vehicle.lastPlayerZ = null;
-      vehicle.planDelay = 0;
+  function toggleCashVehicleStop(loadedVehicles = []) {
+    const active = activeCashVehicle;
+    if (active?.heldForPickup) {
+      active.heldForPickup = false;
+      active.lastPlayerZ = null;
+      active.planDelay = 0;
       return null;
     }
-    const destination = spotInFrontOfVehicle(vehicle);
-    if (!destination) return null;
-    vehicle.heldForPickup = true;
-    vehicle.path = null;
-    vehicle.v = 0;
-    vehicle.brake = true;
-    return destination;
+    const candidates = loadedVehicles.filter(vehicle => vehicle !== active).reverse();
+    if (active && (!loadedVehicles.length || loadedVehicles.includes(active))) candidates.unshift(active);
+    for (const vehicle of candidates) {
+      if (vehicle.remove) continue;
+      const destination = spotInFrontOfVehicle(vehicle, true);
+      if (!destination) continue;
+      if (vehicle === active) {
+        vehicle.heldForPickup = true;
+        vehicle.path = null;
+        vehicle.v = 0;
+        vehicle.brake = true;
+      }
+      return destination;
+    }
+    return null;
   }
   function sendCashVehicleToClinic() {
     const loaded = activeCashVehicle;
