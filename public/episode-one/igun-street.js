@@ -1199,37 +1199,6 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     }
   const clinic = houses.filter(house => house.c === PINK || house.c === '#A97772')
     .reduce((last, house) => !last || house.z > last.z ? house : last, null);
-  const clinicSign = (() => {
-    if (!clinic) return null;
-    const { side, z, h, veranda } = clinic;
-    const x = veranda.front - side * .06;
-    const centerY = Math.max(h - .43, 3.18);
-    const halfWidth = 1.55, halfHeight = .30;
-    box(x + side * .032, centerY - halfHeight, z, .065, halfHeight * 2, halfWidth * 2, '#672D4A');
-    const vertices = [];
-    face([
-      [x - side * .006, centerY + halfHeight, z + side * halfWidth],
-      [x - side * .006, centerY + halfHeight, z - side * halfWidth],
-      [x - side * .006, centerY - halfHeight, z - side * halfWidth],
-      [x - side * .006, centerY - halfHeight, z + side * halfWidth],
-    ], '#ffffff', 0, UV, vertices);
-
-    const artwork = canvas(512, 96);
-    const ctx = artwork.getContext('2d');
-    ctx.fillStyle = '#672D4A';
-    ctx.fillRect(0, 0, 512, 96);
-    ctx.strokeStyle = '#FF93C4';
-    ctx.lineWidth = 4;
-    ctx.strokeRect(5, 5, 502, 86);
-    ctx.fillStyle = '#FF93C4';
-    ctx.fillRect(47, 25, 12, 46);
-    ctx.fillRect(30, 42, 46, 12);
-    ctx.font = 'bold 54px Arial, sans-serif';
-    ctx.textBaseline = 'middle';
-    ctx.fillText('BBL CLINIC', 100, 48);
-    return { mesh: mesh(vertices), texture: texture(artwork) };
-  })();
-
   // Cast concrete utility poles, galvanized crossarms and ribbed porcelain insulators.
   // Pole and hardware geometry is static; only the suspended wire spans flex in the wind.
   function poleProfile(x, z, profile, color, mat = 9, sides = 12) {
@@ -1652,6 +1621,8 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     '.': ['00000', '00000', '00000', '00000', '00000', '00110', '00110'],
     'A': ['01110', '10001', '10001', '11111', '10001', '10001', '10001'],
     'B': ['11110', '10001', '10001', '11110', '10001', '10001', '11110'],
+    'C': ['01111', '10000', '10000', '10000', '10000', '10000', '01111'],
+    'L': ['10000', '10000', '10000', '10000', '10000', '10000', '11111'],
     'H': ['10001', '10001', '10001', '11111', '10001', '10001', '10001'],
     'R': ['11110', '10001', '10001', '11110', '10100', '10010', '10001'],
     'S': ['01111', '10000', '10000', '01110', '00001', '00001', '11110'],
@@ -1777,6 +1748,30 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       return { spec, stall: s, front, z, bottom, top, mesh: mesh(vertices), texture: image.tex, cols, period: image.period, atlasWidth: image.atlasWidth, collisionBoxes, faces, points };
     }).filter(Boolean);
   })();
+  if (clinic) {
+    const { side, z, h, veranda } = clinic;
+    const x = veranda.front - side * .06;
+    const centerY = Math.max(h - .43, 3.18);
+    const width = 3.1, height = .6;
+    const spec = { message: 'BBL Clinic', palette: ['#FF78BC', '#FFACD6'], speed: 15, phase: 0 };
+    box(x + side * .032, centerY - height / 2, z, .065, height, width, '#25252C', 13);
+    const front = x - side * .006;
+    const edges = [
+      [front, centerY + height / 2, z + side * width / 2],
+      [front, centerY + height / 2, z - side * width / 2],
+      [front, centerY - height / 2, z - side * width / 2],
+      [front, centerY - height / 2, z + side * width / 2],
+    ];
+    const vertices = [];
+    face(edges, '#ffffff', 0, UV, vertices);
+    const image = makeNeonFace(spec);
+    neonSigns.push({
+      spec, mesh: mesh(vertices), texture: image.tex, cols: Math.round(width / height * 11),
+      period: image.period, atlasWidth: image.atlasWidth,
+      faces: [{ point: [front, centerY, z], normal: [-side, 0], width, height, slope: 0 }],
+      collisionBoxes: [canopyBounds(edges, .024)],
+    });
+  }
   // Entrance activity: small roadside parasols outside the arch, separate from stalls.
   const entranceUmbrellaSpecs = [
     { x: -10.87, z: -1.55, r: 1.69, h: 2.47, angle: .17, tilt: [-.22, .12],
@@ -3161,6 +3156,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     for (let i = 0; i < inner.length; i++) face([mid, inner[i], inner[(i + 1) % inner.length]], DARK, 5);
   }
   const BUS_ROOF_HEIGHT = 2.2;
+  const BUS_FLOOR_HEIGHT = 0.465;
   function bus(c, lit, doorsClosed = false) {
     data = [];
     let lights = [],
@@ -3199,7 +3195,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
           k,
         );
     }
-    box(0, 0.4, 0, 1.4, 0.065, 3.7, '#383630');
+    box(0, BUS_FLOOR_HEIGHT - 0.065, 0, 1.4, 0.065, 3.7, '#383630');
     for (const s of [-1, 1]) {
       box(s * 0.43, 0.69, -1.02, 0.6, 0.14, 0.42, '#45443f');
       box(s * 0.43, 0.83, -0.82, 0.6, 0.42, 0.13, '#515049');
@@ -4753,7 +4749,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   const cashVehicle = makeV(15, collectionVehicleType === 'bus' ? 'keke' : 'bus', -10, 1, 2.2, 8);
   cashVehicle.collector = true;
   cashVehicle.lane = -3.45;
-  const umbrellaKeke = makeV(5, 'keke', 0.45, 1, 6.9, 1);
+  const umbrellaKeke = makeV(5, 'keke', -2.45, 1, 6.9, 1);
   const fleet = [
       makeV(1, 'bus', 34, -1, 3.1, 0),
       makeV(2, 'bus', 55, -1, 4.6, 1),
@@ -4923,7 +4919,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       });
     // One of the powered fleet's vehicles stays parked beside the entrance umbrellas.
     Object.assign(umbrellaKeke, {
-      x: -12.05,
+      x: -9.10,
       a: .15,
       state: 'parked',
       v: 0,
@@ -5634,7 +5630,6 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     pose();
     draw(neighborhood);
     draw(world);
-    if (clinicSign) draw(clinicSign.mesh, 11, clinicSign.texture);
     if (clinicProjectBoard) draw(clinicProjectBoard.mesh, 11, clinicProjectBoard.texture);
     if (salonTexture) draw(salonSign.mesh, 12, salonTexture);
     if (salonWideTexture) draw(salonWideSign.mesh, 12, salonWideTexture);
@@ -6095,6 +6090,18 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       }
     }
   }
+  function spotInFrontOfVehicle(vehicle) {
+    const bumper = vehicle.length / 2;
+    for (const forward of [1.15, 1.75, 2.35, 3]) {
+      for (const side of [0, -0.85, 0.85, -1.6, 1.6]) {
+        const [x, , z] = local([side, 0, -bumper - forward], vehicle);
+        if (!navigation.clear(x, z, 0.7) || vehicleGap(x, z) < 0.3 ||
+            pedestrians.some(p => p !== player && Math.hypot(p.x - x, p.z - z) < 1.2)) continue;
+        return { x, z, heading: Math.atan2(vehicle.x - x, vehicle.z - z) };
+      }
+    }
+    return null;
+  }
   function toggleCashVehicleStop() {
     const vehicle = cashVehicle;
     if (vehicle.heldForPickup) {
@@ -6103,21 +6110,13 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       vehicle.planDelay = 0;
       return null;
     }
-
-    const bumper = vehicle.length / 2;
-    for (const forward of [1.15, 1.75, 2.35, 3]) {
-      for (const side of [0, -0.85, 0.85, -1.6, 1.6]) {
-        const [x, , z] = local([side, 0, -bumper - forward], vehicle);
-        if (!navigation.clear(x, z, 0.7) || vehicleGap(x, z) < 0.3 ||
-            pedestrians.some(p => p !== player && Math.hypot(p.x - x, p.z - z) < 1.2)) continue;
-        vehicle.heldForPickup = true;
-        vehicle.path = null;
-        vehicle.v = 0;
-        vehicle.brake = true;
-        return { x, z, heading: Math.atan2(vehicle.x - x, vehicle.z - z) };
-      }
-    }
-    return null;
+    const destination = spotInFrontOfVehicle(vehicle);
+    if (!destination) return null;
+    vehicle.heldForPickup = true;
+    vehicle.path = null;
+    vehicle.v = 0;
+    vehicle.brake = true;
+    return destination;
   }
   function collectionVehicleRoof(vehicle = collectionVehicle) {
     const roofHeight = vehicle.type === 'keke' ? 1.98 : BUS_ROOF_HEIGHT;
@@ -6127,7 +6126,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   function collectionBusPassengerPose() {
     const bus = collectionVehicle.type === 'bus' ? collectionVehicle : cashVehicle;
     // Left-side door opening: local x=-0.93, z=-0.59 to 0.61.
-    const [x, y, z] = local([-0.93, 1.86, 0.01], bus);
+    const [x, y, z] = local([-0.93, BUS_FLOOR_HEIGHT, 0.01], bus);
     return { x: x * scale, y: groundLevel + y * scale, z: (entranceZ - z) * scale, yaw: -bus.a - PI / 2 };
   }
   function advanceTraffic(dt, actor, guards = [], allowJams = false, reduced = false) {
@@ -6216,6 +6215,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     collectionBusPassengerPose,
     cashVehicleRoof: () => collectionVehicleRoof(cashVehicle),
     toggleCashVehicleStop,
+    goldenBallVehicleApproach: () => spotInFrontOfVehicle(collectionVehicle),
     collectionVehicleType,
     cashVehicleType: cashVehicle.type,
     steerCupid: cupidTraffic.steer,

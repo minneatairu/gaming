@@ -11,6 +11,7 @@ const controls = [
   ['Jump or board a bus', 'Space'],
   ['Switch camera', 'V'],
   ['Recenter camera', 'R'],
+  ['Go to the golden-ball vehicle', 'B'],
   ['Orbit or steer', 'Drag', 'Q / E'],
   ['Zoom', 'Scroll'],
   ['Object interaction', 'Click character'],
