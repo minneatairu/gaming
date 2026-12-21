@@ -207,6 +207,8 @@ test('mission amount advances in thousands and stops at the configured goal', ()
   const html = renderToStaticMarkup(React.createElement(Mission, { playerCount: 42, playCount: 1234, reduced: true }));
   assert.match(html, /<strong>42<\/strong>Players support the BBL/);
   assert.match(html, /1,234 games started/);
+  assert.match(renderToStaticMarkup(React.createElement(Mission, { playCount: 0 })), /0 games started/);
+  assert.match(renderToStaticMarkup(React.createElement(Mission, { playCount: 'unavailable' })), /Play count unavailable/);
   assert.doesNotMatch(renderToStaticMarkup(React.createElement(Mission, { replay: true, playCount: 1234 })), /games started/);
   assert.doesNotMatch(html, /mission-flare|<button/);
   assert.doesNotMatch(renderToStaticMarkup(React.createElement(Mission)), /Players support/);

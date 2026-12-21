@@ -2,7 +2,7 @@ import { createNotifications } from '/episode-one/notifications.js?v=funding-pro
 import { createCharacterContacts } from '/episode-one/character-contacts.js?v=dynamic-camera';
 import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js?v=45-105';
 import { createStreetAudio } from '/episode-one/street-audio.js';
-import { createIgunStreet } from '/episode-one/igun-street.js?v=bus-passenger-floor';
+import { createIgunStreet } from '/episode-one/igun-street.js?v=golden-ball-shortcut';
 import { createHeelClick } from '/episode-one/heel-click.js';
 import { createCastLighting } from '/episode-one/cast-lighting.js';
 import { createPopulation } from '/episode-one/population.js';
@@ -1641,12 +1641,14 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=cash-stop';
             } else if (openReadableSign()) event.preventDefault();
         }, { capture: true });
         window.addEventListener('keydown', event => {
-            if (event.code !== 'KeyM' || event.repeat || event.defaultPrevented ||
+            if ((event.code !== 'KeyM' && event.code !== 'KeyB') || event.repeat || event.defaultPrevented ||
                 event.altKey || event.ctrlKey || event.metaKey ||
                 event.target?.closest?.('input, textarea, select, [contenteditable]') ||
                 document.querySelector('dialog[open]') || !readingActor()) return;
             event.preventDefault();
-            const destination = street.toggleCashVehicleStop();
+            const destination = event.code === 'KeyB'
+                ? street.goldenBallVehicleApproach()
+                : street.toggleCashVehicleStop();
             if (destination) idiaPlayer.relocate(destination);
         });
         readingDialog.addEventListener('click', event => {

@@ -46,9 +46,9 @@ export function IntroNumber({ label, display = label, flare = false, live = fals
   </strong>;
 }
 
-type Props = { onComplete?: (done: boolean) => void; replay?: boolean; playerCount?: number | null; playCount?: number | null; reduced?: boolean };
+type Props = { onComplete?: (done: boolean) => void; replay?: boolean; playerCount?: number | null; playCount?: number | 'loading' | 'unavailable'; reduced?: boolean };
 
-export default function MissionBriefing({ onComplete, replay = false, playerCount = null, playCount = null, reduced = false }: Props) {
+export default function MissionBriefing({ onComplete, replay = false, playerCount = null, playCount, reduced = false }: Props) {
   return <section className="mission">
     <p className="mission-heading">YOUR MISSION</p>
     <h1 className="mission-statement">
@@ -64,8 +64,10 @@ export default function MissionBriefing({ onComplete, replay = false, playerCoun
         <strong>{playerCount.toLocaleString('en-US')}</strong>
         {playerCount === 1 ? 'Player supports the BBL' : 'Players support the BBL'}
       </p>}
-      {playCount !== null && <p className="mission-plays">
-        {playCount.toLocaleString('en-US')} {playCount === 1 ? 'game started' : 'games started'}
+      {playCount !== undefined && <p className="mission-plays" role="status">
+        {typeof playCount === 'number'
+          ? `${playCount.toLocaleString('en-US')} ${playCount === 1 ? 'game started' : 'games started'}`
+          : playCount === 'loading' ? 'Loading play count…' : 'Play count unavailable'}
       </p>}
     </>}
   </section>;

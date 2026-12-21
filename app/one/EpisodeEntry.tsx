@@ -88,7 +88,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!preparing || preparedScene.current) return;
-    const url = '/episode-one.js?v=bus-passenger-floor';
+    const url = '/episode-one.js?v=golden-ball-shortcut';
     const scene = import(/* webpackIgnore: true */ url).then(async module => {
       await module.ready;
       return module.beginEpisode;
@@ -101,19 +101,26 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
     });
   }, [preparing]);
 
-  const [playCount, setPlayCount] = useState<number | null>(null);
+  const [playCount, setPlayCount] = useState<number | 'loading' | 'unavailable'>('loading');
   const playSession = useRef<string | null>(null);
 
   useEffect(() => {
     if (!entering) return;
     const controller = new AbortController();
-    void fetch('/api/game-plays', { cache: 'no-store', signal: controller.signal })
-      .then(async response => {
-        if (!response.ok) return;
-        const { plays } = await response.json();
-        if (!controller.signal.aborted && Number.isSafeInteger(plays) && plays >= 0)
-          setPlayCount(plays);
-      }).catch(() => {});
+    async function loadPlayCount() {
+      let count: number | 'unavailable' = 'unavailable';
+      try {
+        const response = await fetch('/api/game-plays', { cache: 'no-store', signal: controller.signal });
+        if (response.ok) {
+          const { plays } = await response.json();
+          if (Number.isSafeInteger(plays) && plays >= 0) count = plays;
+        }
+      } catch {
+        // Leave the briefing playable if the counter cannot be loaded.
+      }
+      if (!controller.signal.aborted) setPlayCount(count);
+    }
+    void loadPlayCount();
     return () => controller.abort();
   }, [entering]);
 
@@ -325,12 +332,12 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
             {pageNumber}/{introPages.length}
           </span>
           <GameButton size="icon" type="button" aria-label="Previous slide" disabled={pending} onClick={previousSlide}>
-            <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
               <path d="M19 4v16L7 12zM6 4H4v16h2z" />
             </svg>
           </GameButton>
           {nextSlide && <GameButton size="icon" type="button" aria-label="Continue" onClick={() => advance(nextSlide)}>
-            <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
               <path d="M5 4v16l12-8zM18 4h2v16h-2z" />
             </svg>
           </GameButton>}
