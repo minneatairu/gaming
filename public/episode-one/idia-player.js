@@ -466,6 +466,7 @@ export function createPlayerPreparer({ THREE, silverEnvMap, createMetalEnvMap, a
     const shoes = [];
     const prints = new Set();
     const metals = new Map();
+    const jewelry = new Map();
     if (variant === 'mother' || variant === 'walker') {
       if (!gold) {
         gold = new THREE.MeshStandardMaterial({
@@ -485,6 +486,11 @@ export function createPlayerPreparer({ THREE, silverEnvMap, createMetalEnvMap, a
       const headBone = /^(?:mixamorig\d*|def|bip01)?headx?$/;
       const shoeName = /^shoes?(?:one|two|three|four|left|right|l|r)?\d*$/i;
       const silverAccessory = /^(?:shoes?(?:one|two|three|four|left|right|l|r)?|glass(?:es)?|ears?(?:rings?|left|right|l|r)?|neck(?:lace)?|bangles?)(?:\d+)?$/i;
+      const jewelryNames = [
+        ['necklace', /^neck(?:laces?)?(?:\d+)?$/i],
+        ['earrings', /^ears?(?:rings?)?(?:left|right|l|r)?(?:\d+)?$/i],
+        ['bracelet', /^(?:bangles?|bracelets?)(?:left|right|l|r)?(?:\d+)?$/i],
+      ];
       let bubblegum;
       model.traverseVisible(node => {
         if (!node.isMesh) return;
@@ -498,6 +504,15 @@ export function createPlayerPreparer({ THREE, silverEnvMap, createMetalEnvMap, a
           bubblegum ??= new THREE.MeshStandardMaterial({ color: 0xff77bc, roughness: 0.35, fog: false });
           node.material = bubblegum;
           return;
+        }
+        for (let part = node; part && part !== model; part = part.parent) {
+          const name = part.name.replace(/[\s_.-]/g, '');
+          const match = jewelryNames.find(([, pattern]) => pattern.test(name));
+          if (!match) continue;
+          const [id] = match;
+          if (!jewelry.has(id)) jewelry.set(id, []);
+          jewelry.get(id).push(node);
+          break;
         }
         if (variant === 'Q') {
           node.castShadow = node.receiveShadow = true;
@@ -564,7 +579,7 @@ export function createPlayerPreparer({ THREE, silverEnvMap, createMetalEnvMap, a
         (bounds.max.z - bounds.min.z) * visual.scale.z, playerHeight),
       mixer,
       visual,
-      shoes, prints, metals,
+      shoes, prints, metals, jewelry,
       baseVisualY: visual.position.y,
       walk: walkClip ? mixer.clipAction(walkClip) : null,
       idle: idleClip && idleClip !== walkClip ? mixer.clipAction(idleClip) : null,

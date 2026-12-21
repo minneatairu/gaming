@@ -1,4 +1,4 @@
-import { options } from '../../public/episode-one/style-options';
+import { jewelryOptions, options } from '../../public/episode-one/style-options';
 import s from './VenusMenu.module.css';
 
 const characters = [
@@ -88,6 +88,17 @@ export default function VenusMenu() {
                   </div>
                 </div>
               ))}
+              <div className={`${s.group} ${s.jewelry}`} role="group" aria-labelledby="venus-jewelry">
+                <span id="venus-jewelry">Jewelry</span>
+                <div className={s.jewelryToggles}>
+                  {jewelryOptions.map(({ id, label }) => (
+                    <button key={id} type="button" data-jewelry="" value={id}
+                      aria-label={label} title={label} aria-pressed="false">
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
             </div>
           </section>
         </div>

@@ -4753,6 +4753,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   const cashVehicle = makeV(15, collectionVehicleType === 'bus' ? 'keke' : 'bus', -10, 1, 2.2, 8);
   cashVehicle.collector = true;
   let activeCashVehicle = cashVehicle;
+  let cashFollowDirection;
   cashVehicle.lane = -3.45;
   const umbrellaKeke = makeV(5, 'keke', -2.45, 1, 6.9, 1);
   const fleet = [
@@ -5215,6 +5216,26 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     }
     return false;
   }
+  function tryClinicPark(v) {
+    if (!clinic || clock < (v.nextClinicPark ?? 0)) return false;
+    v.nextClinicPark = clock + 0.5;
+    const x = clinic.side * 4.55;
+    // Fill the frontage first, then extend the line down the same curb.
+    for (let i = 0; i < poweredFleet.length; i++) {
+      const z = clinic.z - i * 5.3;
+      if (z < 6 || z > far - 3) continue;
+      if (traffic.some(other => other !== v && other.clinicBay === z)) continue;
+      const distance = (z - v.z) * v.dir;
+      if (distance < 7 || distance > 12) return false;
+      const route = parkPath(v, x, z, baseYaw(v));
+      if (!freePath(v, route)) return false;
+      v.clinicBay = z;
+      v.path = route;
+      v.state = 'clinic-parking';
+      return true;
+    }
+    return false;
+  }
   function leave(v) {
     v.lightsOff = false;
     if (
@@ -5378,6 +5399,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     for (const v of traffic) {
       if (v.collector || v === umbrellaKeke) continue;
       v.cooldown = Math.max(0, v.cooldown - dt);
+      if (v.state === 'clinic-parked') continue;
       if (v.state === 'parked') {
         v.dwell -= dt;
         v.v = 0;
@@ -5405,14 +5427,20 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
         continue;
       }
       if (v.path) {
+        const clinicParking = v.state === 'clinic-parking';
         let entering = v.state === 'entering',
-          target = entering ? Math.min(2.5, Math.max(0.25, Math.sqrt(4 * (v.path.total - v.path.s)))) : 3;
+          target = entering || clinicParking ? Math.min(2.5, Math.max(0.25, Math.sqrt(4 * (v.path.total - v.path.s)))) : 3;
         const finished = v.state === 'pass' ? stepOvertake(v, dt) : stepPath(v, v.path, dt, target);
         if (finished) {
           v.path = null;
           v.pass = false;
           clearPed(v);
-          if (entering) {
+          if (clinicParking) {
+            v.state = 'clinic-parked';
+            v.v = 0;
+            v.brake = false;
+            v.lightsOff = true;
+          } else if (entering) {
             v.state = 'parked';
             v.dwell = rand(10, 25);
             v.v = 0;
@@ -5429,7 +5457,6 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
         continue;
       }
       if (v.route) {
-        if (v.cashDelivery && Math.abs(v.x) > 17 && v.z > 40 && v.z < 100) v.cashDelivery = false;
         if (v.retire && player.ride !== v && Math.abs(v.x) > 17 && v.z > 40 && v.z < 100) {
           v.remove = true;
           continue;
@@ -5450,7 +5477,8 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
         clearPed(v);
         continue;
       }
-      if (v.state === 'cruise' && !v.cashDelivery && !Number.isFinite(pedAhead(v)) && tryPark(v)) continue;
+      if (v.state === 'cruise' &&
+          (v.cashDelivery ? tryClinicPark(v) : !Number.isFinite(pedAhead(v)) && tryPark(v))) continue;
       let target = v.rate * (0.92 + 0.1 * Math.sin(clock * 0.6 + v.index)),
         gap = Infinity,
         lead = null,
@@ -6161,6 +6189,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   }
   function toggleCashVehicleStop() {
     const vehicle = activeCashVehicle;
+    if (!vehicle) return null;
     if (vehicle.heldForPickup) {
       vehicle.heldForPickup = false;
       vehicle.lastPlayerZ = null;
@@ -6175,6 +6204,25 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     vehicle.brake = true;
     return destination;
   }
+  function sendCashVehicleToClinic() {
+    const loaded = activeCashVehicle;
+    loaded.collector = false;
+    loaded.cashDelivery = true;
+    loaded.heldForPickup = false;
+    loaded.dir = Math.cos(loaded.a) < 0 ? 1 : -1;
+    // Finish the current manoeuvre before joining the traffic loop toward the clinic.
+    if (loaded.path) {
+      const end = loaded.path.p.at(-1);
+      loaded.dir = end[1] >= loaded.path.p.at(-2)[1] ? 1 : -1;
+      loaded.lane = end[0];
+    } else {
+      loaded.lane = loaded.x;
+      loaded.a = baseYaw(loaded);
+    }
+    activeCashVehicle = null;
+    cashFollowDirection = loaded.leadDirection;
+  }
+
   function handOffCashVehicle() {
     // Recruit a moving vehicle already in the powered fleet, keeping the street's
     // capacity and number plates stable through outages and restorations.
@@ -6190,27 +6238,11 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     }
     if (!replacement) return false;
 
-    const loaded = activeCashVehicle;
-    loaded.collector = false;
-    loaded.cashDelivery = true;
-    loaded.heldForPickup = false;
-    loaded.dir = Math.cos(loaded.a) < 0 ? 1 : -1;
-    // Finish the planned movement first, then resume the normal traffic loop.
-    loaded.state = 'cruise';
-    if (loaded.path) {
-      const end = loaded.path.p.at(-1);
-      loaded.dir = end[1] >= loaded.path.p.at(-2)[1] ? 1 : -1;
-      loaded.lane = end[0];
-    } else {
-      loaded.lane = loaded.x;
-      loaded.a = baseYaw(loaded);
-    }
-
     Object.assign(replacement, {
       collector: true,
       heldForPickup: false,
       lastPlayerZ: player.z,
-      leadDirection: loaded.leadDirection,
+      leadDirection: cashFollowDirection,
       planDelay: 0,
       blockedFor: 0,
     });
@@ -6246,7 +6278,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       if (!reduced || nepa || traffic.some(vehicle => vehicle.retire)) update(dt / steps);
       if (actor && dt > 0) {
         followWithCollectionVehicle(dt / steps);
-        followWithCollectionVehicle(dt / steps, activeCashVehicle);
+        if (activeCashVehicle) followWithCollectionVehicle(dt / steps, activeCashVehicle);
       }
     }
     if (guards.length) cupidTraffic.predict(traffic);
@@ -6316,6 +6348,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     cashCarrier: () => activeCashVehicle,
     cashVehicleRoof: collectionVehicleRoof,
     handOffCashVehicle,
+    sendCashVehicleToClinic,
     toggleCashVehicleStop,
     goldenBallVehicleApproach: () => spotInFrontOfVehicle(collectionVehicle),
     collectionVehicleType,
