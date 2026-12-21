@@ -14,7 +14,7 @@ import items from '../auctioneer/items.json';
 import { hasPrice } from '../auctioneer/proceeds';
 
 const narrative = ['history', 'venus', 'terms'] as const;
-const introSlideTimeMs = 2000;
+const introSlideTimeMs = 5000;
 const fundingReadTimeMs = 4000;
 // Shared by the gameplay HUD and the intro, which are sibling elements.
 const labelStyle = { '--venus-shadow': characterShadow(Math.PI / 4) } as CSSProperties;
@@ -217,11 +217,8 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
   const pageNumber = introPages.indexOf(screen) + 1;
   const nextSlide = pageNumber > 0 ? introPages[pageNumber] : undefined;
   useEffect(function scheduleIntroSlide() {
-    if ((started && !replaying) || nextScreen || !nextSlide) return;
-    const timer = window.setTimeout(() => {
-      if (screen === 'title' && !replaying) setPreparing(true);
-      advance(nextSlide);
-    }, introSlideTimeMs);
+    if (screen === 'title' || (started && !replaying) || nextScreen || !nextSlide) return;
+    const timer = window.setTimeout(() => advance(nextSlide), introSlideTimeMs);
     return () => window.clearTimeout(timer);
   }, [advance, nextScreen, nextSlide, replaying, screen, started]);
 
