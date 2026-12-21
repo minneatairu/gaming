@@ -2440,12 +2440,17 @@ button.episode-map-dot:focus-visible {
 #auction-selection-warning {
     position: fixed;
     z-index: 450;
-    inset: auto 0 18%;
+    top: 50%;
+    left: 50%;
+    width: min(65rem, calc(100% - 4rem));
+    transform: translate(-50%, -50%);
     margin: 0;
-    color: #f6cb75;
+    color: #ef4444;
     text-align: center;
-    font: 700 clamp(1rem, 3vw, 2rem)/1.2 var(--app-font);
-    -webkit-text-stroke: 2px #000;
+    text-wrap: balance;
+    font: 700 clamp(1.5rem, min(6vw, 9dvh), 5rem)/1 var(--app-font);
+    text-shadow: var(--episode-title-shadow);
+    -webkit-text-stroke: 1px #000;
     paint-order: stroke fill;
     pointer-events: none;
 }

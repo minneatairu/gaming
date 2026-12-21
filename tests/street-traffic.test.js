@@ -64,10 +64,14 @@ test('street startup chooses separate ball and franc carriers with the correspon
     ${source.match(/const BUS_ROOF_HEIGHT = [\d.]+;/)[0]}
     ${source.match(/const BUS_FLOOR_HEIGHT = [\d.]+;/)[0]}
     ${source.slice(source.indexOf('function collectionVehicleRoof'), source.indexOf('function advanceTraffic'))}
-    return { vehicles: [...fleet, ...extras], poweredFleet, outageFleet, collectors: fleet.filter(vehicle => vehicle.collector), roof: collectionVehicleRoof(), cashRoof: collectionVehicleRoof(cashVehicle), passenger: collectionBusPassengerPose() };
+    const passenger = collectionBusPassengerPose();
+    const goldPassenger = collectionBusPassengerPose(true);
+    activeCashVehicle = fleet[0];
+    const newCashPassenger = collectionBusPassengerPose();
+    return { vehicles: [...fleet, ...extras], poweredFleet, outageFleet, collectors: fleet.filter(vehicle => vehicle.collector), roof: collectionVehicleRoof(), cashRoof: collectionVehicleRoof(cashVehicle), passenger, goldPassenger, newCashPassenger };
   `);
   for (const [roll, type, length, height] of [[0.49, 'bus', 4.15, 2.2], [0.5, 'keke', 2.45, 1.98]]) {
-    const { vehicles, poweredFleet, outageFleet, collectors, roof, cashRoof, passenger } = start(roll);
+    const { vehicles, poweredFleet, outageFleet, collectors, roof, cashRoof, passenger, goldPassenger, newCashPassenger } = start(roll);
     assert.equal(poweredFleet.length, 12);
     assert.equal(outageFleet.length, 9);
     assert.ok(collectors.every(vehicle => poweredFleet.includes(vehicle)));
@@ -82,8 +86,12 @@ test('street startup chooses separate ball and franc carriers with the correspon
     assert.equal(collectors[1].type, type === "bus" ? "keke" : "bus");
     assert.equal(cashRoof.y, type === "bus" ? 1.98 : 2.2);
     if (type === "bus") {
-      assert.equal(passenger, null, 'the golden-ball bus has no seated CUPID');
+      assert.equal(passenger, null, 'the cash keke has no passenger');
+      assert.equal(goldPassenger.z, roof.z);
+      assert.equal(goldPassenger.y, 0.465);
+      assert.notEqual(newCashPassenger.z, goldPassenger.z);
     } else {
+      assert.equal(goldPassenger, null);
       assert.equal(passenger.z, cashRoof.z);
       assert.equal(passenger.y, 0.465);
       assert.ok(Math.abs(passenger.x - cashRoof.x + 0.65) < 1e-9);
@@ -178,6 +186,7 @@ test('cash stacks six complete roof grids before handing overflow and follow dut
       add() {}
     }
     const THREE = { Group, Mesh };
+    const cashBundleScale = 0.85;
     const bundleWidth = 1, bundleHeight = 1, bundleDepth = 1;
     const bundleGeometry = null, bundleMaterials = null, bandGeometry = null, bandMaterial = null;
     ${sceneSource.slice(sceneSource.indexOf('        const cashRoofLayers'), sceneSource.indexOf('        function francBundleCount'))}

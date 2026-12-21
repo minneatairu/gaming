@@ -3,7 +3,7 @@ import { createNotifications } from '/episode-one/notifications.js?v=inspection-
 import { createCharacterContacts } from '/episode-one/character-contacts.js?v=dynamic-camera';
 import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js?v=45-105';
 import { createStreetAudio } from '/episode-one/street-audio.js';
-import { createIgunStreet } from '/episode-one/igun-street.js?v=keke-mirror-glass';
+import { createIgunStreet } from '/episode-one/igun-street.js?v=bus-cupid-inspection';
 import { createHeelClick } from '/episode-one/heel-click.js';
 import { createCastLighting } from '/episode-one/cast-lighting.js';
 import { createPopulation } from '/episode-one/population.js';
@@ -394,6 +394,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=retry-at-gate';
             noteFace.emissiveIntensity = 0.24;
             noteFace.needsUpdate = true;
         }, undefined, () => console.warn('Could not load the franc note artwork'));
+        const cashBundleScale = 0.85;
         const bundleWidth = street.scale * 0.645;
         const bundleDepth = street.scale * 0.19;
         const bundleHeight = street.scale * 0.43;
@@ -461,6 +462,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=retry-at-gate';
                 const row = rows[Math.floor(slot / 2)];
                 const roofCenter = isBus ? 0 : -0.18 * street.scale;
                 cargo.add(bundle);
+                bundle.scale.x = bundle.scale.z = cashBundleScale;
                 bundle.position.x = side * bundleWidth * 0.55 + Math.sin(index * 2.3) * bundleWidth * 0.025;
                 bundle.position.z = roofCenter + (row * 1.35 + Math.sin(index * 1.7) * 0.04) * bundleDepth;
                 bundle.rotation.y = Math.sin(index * 1.4) * 0.035;
@@ -469,7 +471,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=retry-at-gate';
                 for (let i = slot; i <= index; i += bundlesPerLayer) {
                     const note = cargo.children[i];
                     const load = (index - i) / bundlesPerLayer;
-                    note.scale.y = 1 - 0.12 * load / (load + 3);
+                    note.scale.y = cashBundleScale * (1 - 0.12 * load / (load + 3));
                     const height = bundleHeight * 1.015 * note.scale.y;
                     note.position.y = base + height / 2;
                     base += height;
@@ -1626,16 +1628,18 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=retry-at-gate';
         const stylePreview = createStylePreview(THREE, scene, renderer);
         const cupidFinishes = createCupidFinishes(THREE, cupidColor);
         const venusStyle = createVenusStyle(THREE, loader, stylePreview, cupidFinishes.ear);
-        let collectionPassenger;
-        let advanceCollectionPassenger;
-        function positionCollectionPassenger() {
-            if (!collectionPassenger) return;
-            const pose = street.collectionBusPassengerPose();
-            collectionPassenger.visible = Boolean(pose);
-            if (!pose) return;
-            const { x, y, z, yaw } = pose;
-            collectionPassenger.position.set(x, y, z);
-            collectionPassenger.rotation.y = yaw;
+        const collectionPassengers = [];
+        function positionCollectionPassengers() {
+            for (const passenger of collectionPassengers) {
+                const { model, forGoldBalls } = passenger;
+                const pose = street.collectionBusPassengerPose(forGoldBalls);
+                passenger.bus = pose?.bus;
+                model.visible = Boolean(pose);
+                if (!pose) continue;
+                const { x, y, z, yaw } = pose;
+                model.position.set(x, y, z);
+                model.rotation.y = yaw;
+            }
         }
 
         function renderEpisodeFrame() {
@@ -1648,7 +1652,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=retry-at-gate';
                 cargo.position.set(roof.x, roof.y, roof.z);
                 cargo.rotation.y = roof.yaw;
             }
-            positionCollectionPassenger();
+            positionCollectionPassengers();
             stylePreview.frame();
             const shadowCenter = idiaPlayer.visibleModel?.getWorldPosition(idiaShadowCenter);
             idiaShadowFollow.update(shadowCenter ?? null);
@@ -2051,7 +2055,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=retry-at-gate';
             return scale;
         }
 
-        function addCollectionPassenger(asset) {
+        function addCollectionPassenger(asset, forGoldBalls = false) {
             if (!sceneEntry.isConnected) return;
 
             const cupid = SkeletonUtils.clone(asset.scene);
@@ -2151,8 +2155,9 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=retry-at-gate';
                 floorOffsets[mixer ? sampleCount / 4 : 0] * passengerScale,
                 Math.min(outward, 0.03 * street.scale - outermostContact * passengerScale),
             );
+            let advance;
             if (mixer) {
-                advanceCollectionPassenger = delta => {
+                advance = delta => {
                     mixer.update(delta);
                     const frame = (mixer.time % clip.duration) * sampleCount / clip.duration;
                     const index = Math.floor(frame);
@@ -2163,10 +2168,11 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=retry-at-gate';
                     ) * passengerScale;
                 };
             }
-            collectionPassenger = new THREE.Group();
-            collectionPassenger.add(seatPose);
-            scene.add(collectionPassenger);
-            positionCollectionPassenger();
+            const model = new THREE.Group();
+            model.add(seatPose);
+            collectionPassengers.push({ model, forGoldBalls, advance });
+            scene.add(model);
+            positionCollectionPassengers();
         }
 
         function createCupidCast(sourceGltf) {
@@ -2504,7 +2510,11 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=retry-at-gate';
             }
 
             const delta = clock.getDelta();
-            if (!settings.reduced) advanceCollectionPassenger?.(Math.min(delta, 0.1));
+            if (!settings.reduced) {
+                for (const passenger of collectionPassengers) {
+                    if (passenger.model.visible) passenger.advance?.(Math.min(delta, 0.1));
+                }
+            }
             advancePower(delta);
             sceneTime += delta;
             updateEpisodeTimecode();
@@ -2709,23 +2719,37 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=retry-at-gate';
                 for (const cargo of francCargo.values()) {
                     for (const bundle of cargo.children) meshOwners.set(bundle, cargo);
                 }
+                for (const { model } of collectionPassengers) {
+                    model.traverseVisible(mesh => {
+                        if (mesh.isMesh) meshOwners.set(mesh, model);
+                    });
+                }
             }
             cupidPointer.set(x * 2 - 1, 1 - y * 2);
             cupidRaycaster.layers.mask = camera.layers.mask;
             cupidRaycaster.setFromCamera(cupidPointer, camera);
-            const [hit] = cupidRaycaster.intersectObjects([...meshOwners.keys()], false);
-            const owner = hit ? meshOwners.get(hit.object) : undefined;
-            return owner?.isGroup && !street.inspectionViewClear(camera.position, hit.point) ? undefined : owner;
+            for (const hit of cupidRaycaster.intersectObjects([...meshOwners.keys()], false)) {
+                const owner = meshOwners.get(hit.object);
+                const passenger = collectionPassengers.find(({ model }) => model === owner);
+                if (passenger) {
+                    const facing = new THREE.Vector3(0, 0, 1).applyQuaternion(owner.quaternion);
+                    if (facing.dot(camera.position.clone().sub(owner.position)) <= 0) continue;
+                }
+                if (!owner?.isGroup || street.inspectionViewClear(camera.position, hit.point, passenger?.bus)) {
+                    return owner;
+                }
+            }
+            return undefined;
         }
 
-        function beginInspection(id, target, normal, width, height, depth = 0) {
+        function beginInspection(id, target, normal, width, height, depth = 0, subject = id) {
             const halfFov = THREE.MathUtils.degToRad(camera.fov / 2);
             const distance = Math.max(width / camera.aspect, height) * 0.68 / Math.tan(halfFov) + depth / 2;
             const destination = target.clone().addScaledVector(normal, distance);
-            if (id?.isGroup) destination.y += Math.max(height * 0.24, 1.5);
+            if (id?.isGroup && subject === id) destination.y += Math.max(height * 0.24, 1.5);
             const fromCamera = camera.position.clone();
             const fromTarget = controls.target.clone();
-            const clear = street.inspectionViewClear(destination, target.clone().addScaledVector(normal, 0.3), id);
+            const clear = street.inspectionViewClear(destination, target.clone().addScaledVector(normal, 0.3), subject);
             // Keep a bus close-up square to its rear. A blocked view stays in gameplay.
             if (!clear && id.type === 'bus') return;
             const toCamera = clear ? destination : fromCamera.clone().lerp(target, 0.30);
@@ -2744,6 +2768,16 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=retry-at-gate';
             const facing = new THREE.Vector3(0, 0, 1).applyQuaternion(cargo.quaternion);
             if (facing.dot(camera.position.clone().sub(target)) < 0) facing.negate();
             beginInspection(cargo, target, facing, Math.hypot(size.x, size.z), size.y, Math.min(size.x, size.z));
+        }
+
+        function inspectBusPassenger({ model, bus }) {
+            const bounds = new THREE.Box3().setFromObject(model, true);
+            if (bounds.isEmpty()) return;
+            const target = bounds.getCenter(new THREE.Vector3());
+            const size = bounds.getSize(new THREE.Vector3());
+            const facing = new THREE.Vector3(0, 0, 1).applyQuaternion(model.quaternion);
+            beginInspection(model, target, facing, Math.hypot(size.x, size.z), size.y,
+                Math.min(size.x, size.z), bus);
         }
 
         function returnFromInspection() {
@@ -2767,8 +2801,14 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=retry-at-gate';
             cupidPointer.set(2 * (event.clientX - bounds.left) / bounds.width - 1,
                 1 - 2 * (event.clientY - bounds.top) / bounds.height);
             cupidRaycaster.setFromCamera(cupidPointer, camera);
+            const meshes = [];
+            if (inspection.id?.isGroup) {
+                inspection.id.traverseVisible(mesh => {
+                    if (mesh.isMesh) meshes.push(mesh);
+                });
+            }
             const hit = inspection.id?.isGroup
-                ? cupidRaycaster.intersectObjects(inspection.id.children, false).length > 0
+                ? cupidRaycaster.intersectObjects(meshes, false).length > 0
                 : street.inspectableSignAtRay(idiaPlayer.visibleModel.position, cupidRaycaster.ray, true)?.id === inspection.id;
             if (!hit) returnFromInspection();
         });
@@ -2778,7 +2818,10 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=retry-at-gate';
             cupidPress = null;
             if (!press || press.id !== event.pointerId || movedFromCupidPress(event, press)) return;
             const owner = cupidAtPointer(event);
-            if (owner?.isGroup) {
+            const passenger = collectionPassengers.find(({ model }) => model === owner);
+            if (passenger) {
+                inspectBusPassenger(passenger);
+            } else if (owner?.isGroup) {
                 inspectCashStack(owner);
             } else if (owner === idiaCharacter) {
                 openIdiaIdCard();
@@ -2897,6 +2940,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=retry-at-gate';
                 applyRimGlow(cupidFinishes.body, cupidColor);
                 try {
                     addCollectionPassenger(asset);
+                    if (street.collectionVehicleType === 'bus') addCollectionPassenger(asset, true);
                 } catch (error) {
                     console.warn('Could not prepare the collection bus passenger:', error);
                 }
