@@ -89,7 +89,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!preparing || preparedScene.current) return;
-    const url = '/episode-one.js?v=full-cash-roof-grids';
+    const url = '/episode-one.js?v=keke-mirror-glass';
     const scene = import(/* webpackIgnore: true */ url).then(async module => {
       await module.ready;
       return module.beginEpisode;
