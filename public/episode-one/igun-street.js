@@ -6126,8 +6126,8 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   }
   function collectionBusPassengerPose() {
     const bus = collectionVehicle.type === 'bus' ? collectionVehicle : cashVehicle;
-    // Left-side door opening: local x=-0.93, z=-0.59 to 0.61.
-    const [x, y, z] = local([-0.93, BUS_FLOOR_HEIGHT, 0.01], bus);
+    // Start inside the left edge of the main cabin floor (local x=-0.70).
+    const [x, y, z] = local([-0.65, BUS_FLOOR_HEIGHT, 0.01], bus);
     return { x: x * scale, y: groundLevel + y * scale, z: (entranceZ - z) * scale, yaw: -bus.a - PI / 2 };
   }
   function advanceTraffic(dt, actor, guards = [], allowJams = false, reduced = false) {

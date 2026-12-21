@@ -58,7 +58,7 @@ test('street startup chooses separate ball and franc carriers with the correspon
     Math.random = () => roll;
     const PI = Math.PI, rand = () => 1, laneOffset = 1.28;
     const scale = 1, groundLevel = 0, entranceZ = 0;
-    const local = (point, vehicle) => [vehicle.x, point[1], vehicle.z];
+    const local = (point, vehicle) => [vehicle.x + point[0], point[1], vehicle.z];
     ${source.slice(source.indexOf('function makeV('), source.indexOf('const bays = ['))}
     ${source.match(/const BUS_ROOF_HEIGHT = [\d.]+;/)[0]}
     ${source.match(/const BUS_FLOOR_HEIGHT = [\d.]+;/)[0]}
@@ -82,6 +82,7 @@ test('street startup chooses separate ball and franc carriers with the correspon
     assert.equal(cashRoof.y, type === "bus" ? 1.98 : 2.2);
     assert.equal(passenger.z, type === "bus" ? roof.z : cashRoof.z);
     assert.equal(passenger.y, 0.465);
+    assert.ok(Math.abs(passenger.x - (type === "bus" ? roof.x : cashRoof.x) + 0.65) < 1e-9);
   }
 });
 
