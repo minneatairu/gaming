@@ -1,4 +1,4 @@
-import { createAuctionChances } from '/episode-one/auction-chances.js';
+import { createAuctionChances } from '/episode-one/auction-chances.js?v=distinct-strikes';
 import { createNotifications } from '/episode-one/notifications.js?v=inspection-hint';
 import { createCharacterContacts } from '/episode-one/character-contacts.js?v=dynamic-camera';
 import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js?v=45-105';
@@ -18,7 +18,7 @@ import { createCupidFinishes, finishCupidMesh, chooseCupidColor, chooseOrangeCup
 import { createStylePreview } from '/episode-one/style-preview.js?v=medals';
 import { createVenusStyle } from '/episode-one/venus-style.js?v=jewelry';
 import { createPlayerMenu } from '/episode-one/player-menu.js?v=upgrades4';
-import { createIdiaPlayer } from '/episode-one/idia-player.js?v=jewelry';
+import { createIdiaPlayer } from '/episode-one/idia-player.js?v=retry-at-gate';
 
         import * as THREE from 'https://unpkg.com/three@0.158.0/build/three.module.js';
         import { GLTFLoader } from 'https://unpkg.com/three@0.158.0/examples/jsm/loaders/GLTFLoader.js';
@@ -300,6 +300,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=jewelry';
             });
             window.clearTimeout(wrongItemTimer);
             if (chances > 0) {
+                playWrongItemCue();
                 selectionWarning.textContent = 'WRONG ITEM — ' + count.toUpperCase() + '.';
                 selectionWarning.hidden = false;
                 wrongItemTimer = window.setTimeout(() => { selectionWarning.hidden = true; }, 2600);
@@ -312,7 +313,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=jewelry';
             controls.enabled = false;
             window.dispatchEvent(new Event('venus-game-over'));
             stopSceneAudioNodes();
-            if (audioCtx?.state === 'running') audioCtx.suspend().catch(() => {});
+            playGameOverCue();
             notices.clear();
             gameOverDialog.showModal();
             return false;
@@ -806,6 +807,64 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=jewelry';
             source.playbackRate.value = 0.88 + Math.random() * 0.24;
             source.connect(gain).connect(masterGainNode);
             source.start();
+        }
+
+        function playWrongItemCue() {
+            if (audioCtx?.state !== 'running' || !masterGainNode || !globalVolume) return;
+            const start = audioCtx.currentTime;
+            const end = start + 0.28;
+            const tone = trackSceneAudioNode(audioCtx.createOscillator());
+            const envelope = audioCtx.createGain();
+            tone.type = 'triangle';
+            tone.frequency.setValueAtTime(240, start);
+            tone.frequency.setValueAtTime(152, start + 0.11);
+            tone.frequency.exponentialRampToValueAtTime(108, end);
+            envelope.gain.setValueAtTime(0, start);
+            envelope.gain.linearRampToValueAtTime(0.22, start + 0.018);
+            envelope.gain.linearRampToValueAtTime(0, end);
+            tone.connect(envelope).connect(masterGainNode);
+            tone.onended = () => {
+                tone.disconnect();
+                envelope.disconnect();
+            };
+            tone.start(start);
+            tone.stop(end);
+        }
+
+        function playGameOverCue() {
+            const ctx = audioCtx;
+            if (ctx?.state !== 'running') return;
+            const suspend = () => ctx.suspend().catch(() => {});
+            if (!masterGainNode || !globalVolume) {
+                suspend();
+                return;
+            }
+            const start = ctx.currentTime;
+            const tone = trackSceneAudioNode(ctx.createOscillator());
+            const envelope = ctx.createGain();
+            const notes = [
+                [392, 0, 0.14],
+                [311.13, 0.17, 0.14],
+                [261.63, 0.34, 0.17],
+                [196, 0.55, 0.36],
+            ];
+            tone.type = 'square';
+            for (const [frequency, offset, duration] of notes) {
+                const beat = start + offset;
+                tone.frequency.setValueAtTime(frequency, beat);
+                envelope.gain.setValueAtTime(0, beat);
+                envelope.gain.linearRampToValueAtTime(0.18, beat + 0.012);
+                envelope.gain.linearRampToValueAtTime(0.10, beat + duration - 0.025);
+                envelope.gain.linearRampToValueAtTime(0, beat + duration);
+            }
+            tone.connect(envelope).connect(masterGainNode);
+            tone.onended = () => {
+                tone.disconnect();
+                envelope.disconnect();
+                suspend();
+            };
+            tone.start(start);
+            tone.stop(start + 0.92);
         }
 
         function playPickupChime() {
@@ -1735,7 +1794,9 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=jewelry';
             selectedIdia = choice;
             setIdiaLabel(document.getElementById('idia-player-entrance-name'), idiaName());
             if (idiaRosterItem) setIdiaLabel(idiaRosterItem.querySelector('.roster-name'), idiaName());
-            await idiaPlayer.start(choice);
+            const gate = sceneEntry.dataset.retry ? street.spawn('gate') : null;
+            const destination = gate ? { ...gate, heading: Math.atan2(-gate.x, -gate.z) } : null;
+            await idiaPlayer.start(choice, destination);
             if (!idiaPlayer.active) throw new Error('Venus could not load');
             loadingElement.style.opacity = '0';
             entranceState = 'waiting-for-idia';
@@ -2842,7 +2903,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=jewelry';
                 renderEpisodeFrame();
                 episodeStats.hidden = false;
             });
-        // Only FUND supplies the auction and starts the simulation loop.
+        // The funding decision or an explicit retry supplies the auction and starts the simulation loop.
         export function beginEpisode() {
             if (auctionPanel) return;
             auctionPanel = sceneRoot.querySelector('.auction-item');

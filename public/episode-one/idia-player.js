@@ -186,7 +186,7 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
     character.idle?.play();
   }
 
-  async function start(variant) {
+  async function start(variant, destination) {
     if (requested || !allowed()) return;
     requested = true;
     const id = ++requestId;
@@ -215,13 +215,18 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
         position: camera.position.clone(),
         target: controls.target.clone(),
       };
-      root.position.set(0, groundLevel, 0);
-      // Frame the full playable model immediately, even before the first step.
-      cameraShift.copy(savedCamera.position).sub(savedCamera.target);
-      cameraShift.y = 0;
-      if (cameraShift.lengthSq() < 0.001) cameraShift.set(0, 0, 1);
-      root.rotation.y = Math.atan2(cameraShift.x, cameraShift.z);
-      motion.reset(0, street.entranceZ, Math.PI - root.rotation.y, -root.rotation.y);
+      if (destination) {
+        relocate(destination);
+        cameraShift.set(-Math.sin(destination.heading), 0, Math.cos(destination.heading));
+      } else {
+        root.position.set(0, groundLevel, 0);
+        // Frame the full playable model immediately, even before the first step.
+        cameraShift.copy(savedCamera.position).sub(savedCamera.target);
+        cameraShift.y = 0;
+        if (cameraShift.lengthSq() < 0.001) cameraShift.set(0, 0, 1);
+        root.rotation.y = Math.atan2(cameraShift.x, cameraShift.z);
+        motion.reset(0, street.entranceZ, Math.PI - root.rotation.y, -root.rotation.y);
+      }
       cameraShift.setLength(MIN_CAMERA_DISTANCE);
       cameraShift.y = character.height * 0.3;
       root.getWorldPosition(controls.target);
@@ -229,7 +234,7 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
       camera.position.copy(controls.target).add(cameraShift);
       root.visible = true;
       controls.update();
-      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      if (destination || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
         enableWalkingControls();
       } else {
         entranceCamera = {
