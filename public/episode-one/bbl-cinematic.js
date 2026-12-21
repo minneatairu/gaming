@@ -16,7 +16,7 @@ export function createBblCinematic({ THREE, root, camera, controls, street, play
   const filmHud = '#episode-hud, #idia-directions, #controls-container, #roster-list, #street-read-prompt';
   let active = false, started = false, restoring = 0, summary = false;
   let mutedLevel = 1, speed = 1, tickAt, savedPower, lastPower, cast, origin, clinic;
-  let route, cameraStart, targetStart, waitingSpot, clearanceLift = 0, yaw, quadReady, bipedReady, requestPending, skipRequested;
+  let route, cameraStart, targetStart, waitingSpot, yaw, quadReady, bipedReady, requestPending, skipRequested;
 
   function text(element, visible) { element.toggleAttribute('hidden', !visible); }
   function setPower(value) {
@@ -85,21 +85,17 @@ export function createBblCinematic({ THREE, root, camera, controls, street, play
     cast.mixer?.update(dt);
   }
 
-  function tracking(t, elapsed, dt) {
+  function tracking(t, _elapsed, dt) {
     const ahead = route(Math.min(1, ease(t) + 0.018));
     const p = route(ease(t));
     const travel = ahead.clone().sub(p);
     const direction = travel.lengthSq() > 0.002 ? Math.atan2(travel.x, travel.z) : yaw;
-    p.y = THREE.MathUtils.lerp(origin.y, ground + street.elevation(p), ease(Math.min(1, t * 4))) +
-      (config.lift + Math.sin(elapsed * 5) * config.bob) * ease(Math.min(1, t * 4));
-    const clearance = Math.max(street.cinematicTrafficHeight(p), street.cinematicTrafficHeight(ahead));
-    clearanceLift = Math.max(clearance, clearanceLift * Math.exp(-dt * 7));
-    if (clearanceLift > 0.01) p.y = Math.max(p.y, ground + clearanceLift + 0.8);
-    pose(p, direction, dt);
+    p.y = ground + street.elevation(p);
+    pose(p, direction, dt, true, true);
     follow(route(Math.max(0, ease(t) - 0.022)), clinic.side * -2.5, 2, dt, true);
     const focus = p.clone().add(new THREE.Vector3(0, player.height * 0.48, 0));
-    const desired = focus.clone().add(new THREE.Vector3(-Math.cos(direction) * 11, 6, Math.sin(direction) * 11));
-    desired.addScaledVector(new THREE.Vector3(Math.sin(direction), 0, Math.cos(direction)), -14);
+    const desired = focus.clone().add(new THREE.Vector3(-Math.cos(direction) * 15, 7, Math.sin(direction) * 15));
+    desired.addScaledVector(new THREE.Vector3(Math.sin(direction), 0, Math.cos(direction)), -18);
     if (t < 0.23) {
       const blend = ease(t / 0.23);
       aim(mix(targetStart, focus, blend), mix(cameraStart, desired, blend), dt, focus);
@@ -107,9 +103,12 @@ export function createBblCinematic({ THREE, root, camera, controls, street, play
   }
 
   function entranceCamera(dt) {
-    const focus = vector(clinic.threshold).add(new THREE.Vector3(0, player.height * 0.52, 0));
+    const threshold = vector(clinic.threshold).add(new THREE.Vector3(0, player.height * 0.52, 0));
+    const focus = clinic.sign ? mix(threshold, vector(clinic.sign), 0.55) : threshold;
     const anchor = vector(clinic.arrival).add(new THREE.Vector3(0, player.height * 0.65, 0));
-    aim(focus, vector(clinic.lookout), dt, anchor);
+    // Pull back toward the middle of the street, keeping the clinic ticker above the entrance in frame.
+    const lookout = vector(clinic.lookout).add(new THREE.Vector3(-clinic.side * 7, 2, 0));
+    aim(focus, lookout, dt, anchor);
   }
 
   function prepareForm(key, done) {
@@ -136,6 +135,7 @@ export function createBblCinematic({ THREE, root, camera, controls, street, play
     p.y = ground + street.elevation(p);
     pose(p, -clinic.side * Math.PI / 2, dt);
     follow(mix(waitingSpot, p.clone().add(new THREE.Vector3(-clinic.side * 1.5, 0, 7)), ease(t)), 0, 0, dt, t < 0.95 && t > 0);
+    if (cast) cast.model.visible = true;
     const angle = -config.orbitAngle * 0.4 + config.orbitAngle * ease(t);
     const focus = p.clone().add(new THREE.Vector3(0, player.height * 0.48, 0));
     const desired = focus.clone().add(new THREE.Vector3(-clinic.side * Math.cos(angle) * config.orbitRadius, 2.5,
@@ -209,6 +209,7 @@ export function createBblCinematic({ THREE, root, camera, controls, street, play
       const p = enterRoute(1 - ease(t));
       pose(p, -clinic.side * Math.PI / 2, dt, true, true);
       follow(waitingSpot, 0, 0, dt, false);
+      if (cast) cast.model.visible = true;
       mutedLevel = ease(t);
       const focus = p.clone().add(new THREE.Vector3(0, player.height * 0.42, 0));
       const lens = vector(clinic.lookout).add(new THREE.Vector3(-clinic.side * (3 + 8 * ease(t)), -7 + 8 * ease(t), -3));
