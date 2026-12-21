@@ -192,9 +192,3 @@
   border-radius: 10px;
   background: #211e1c;
 }
-.mapsLink {
-  display: inline-block;
-  margin-top: .55em;
-  text-decoration: underline;
-  text-underline-offset: .2em;
-}

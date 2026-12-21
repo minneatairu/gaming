@@ -3,7 +3,6 @@ import s from './SceneInfoModal.module.css';
 
 const coordinates = '6.3366,5.6293';
 const street = 'Igùn Street, Benin City, Nigeria';
-const mapsLink = 'https://www.google.com/maps/search/?api=1&query=Igun+Street+Benin+City+Nigeria';
 
 export default function IgunStreetIRL() {
   const [view, setView] = useState<'m' | 'k'>('m');
@@ -30,14 +29,6 @@ export default function IgunStreetIRL() {
       </div>
       <iframe className={s.streetMap} title={street} loading="lazy"
         src={'https://maps.google.com/maps?' + mapQuery.toString()} />
-      <a className={s.mapsLink} href={mapsLink} target="_blank" rel="noopener noreferrer">Explore on Google Maps</a>
-    </div>
-
-    <div className={s.streetSection}>
-      <h3>From Reality to Speculation</h3>
-      <p>The Igùn Street depicted in this game is a speculative reimagining of the historic street in the year 2666, in a future where the Benin Bronzes have been repatriated.</p>
-      <p>Rather than reconstructing the street as it exists today, the game draws upon its geographical, cultural and artistic significance to imagine the economic and social lives of the Bronzes after their return.</p>
-      <p>Through Venus and her pursuit of bodily transformation, the game explores the tensions between cultural heritage, ownership, commodification, personal desire and custodial responsibility.</p>
     </div>
   </article>;
 }

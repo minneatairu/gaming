@@ -1135,7 +1135,7 @@ body[data-episode-screenshot="true"] :is(
     align-items: center;
     gap: 3px;
     min-height: 28px;
-    font: 700 10px var(--app-font);
+    font: 400 10px Arial, sans-serif;
     padding: 4px;
     border: 0;
     border-radius: 4px;
@@ -2478,4 +2478,103 @@ button.episode-map-dot:focus-visible {
     gap: 12px;
     width: min(100%, 26rem);
     margin-inline: auto;
+}
+
+#bbl-cinematic {
+    position: fixed;
+    inset: 0;
+    z-index: 460;
+    pointer-events: none;
+}
+#bbl-cinematic [hidden], #bbl-cinematic[hidden] { display: none; }
+.bbl-letterbox {
+    position: absolute;
+    inset-inline: 0;
+    height: 9%;
+    background: #000;
+    transition: transform .55s ease;
+}
+.bbl-letterbox-top { top: 0; transform: translateY(-100%); }
+.bbl-letterbox-bottom { bottom: 0; transform: translateY(100%); }
+.episode-one[data-bbl-cinematic="film"] .bbl-letterbox { transform: translateY(0); }
+
+.episode-one :is(#episode-hud, #idia-directions, #street-read-prompt, #controls-container,
+    #scene-status-notice, #idia-player-status, #roster-list, #venus-goals, .game-notices,
+    #power-notice, #bronze-pickup-amount, #idia-player-entrance-name, #cupid-performance-notice,
+    [data-auction-caption], .bronze-price, .cupid-name-tag) { transition: opacity .45s ease; }
+.episode-one[data-bbl-cinematic="film"] :is(#episode-hud, #idia-directions, #street-read-prompt,
+    #controls-container, #scene-status-notice, #idia-player-status, #roster-list, #venus-goals,
+    .game-notices, #power-notice, #bronze-pickup-amount, #idia-player-entrance-name,
+    #cupid-performance-notice, [data-auction-caption], .bronze-price, .cupid-name-tag) {
+    opacity: 0;
+    pointer-events: none;
+}
+#bbl-achievement, #bbl-time-title, #bbl-cinematic-status {
+    position: absolute;
+    inset: 50% auto auto 50%;
+    width: min(88vw, 60rem);
+    margin: 0;
+    transform: translate(-50%, -50%);
+    text-align: center;
+    text-wrap: balance;
+    font: 700 clamp(1.8rem, 6vw, 6rem)/1 var(--app-font);
+}
+#bbl-achievement { animation: bbl-achievement .45s ease-out both; }
+@keyframes bbl-achievement {
+    from { opacity: 0; transform: translate(-50%, -44%); }
+    to { opacity: 1; transform: translate(-50%, -50%); }
+}
+#bbl-cinematic-status {
+    inset-block-start: 72%;
+    color: #f4e6d0;
+    font-size: clamp(1rem, 2vw, 1.6rem);
+}
+#bbl-clock {
+    position: absolute;
+    inset: 50% auto auto 50%;
+    width: min(45vw, 47dvh);
+    transform: translate(-50%, -50%);
+    fill: #17151488;
+    stroke: #f4e6d0;
+    stroke-width: 2;
+    stroke-linecap: round;
+}
+#bbl-skip {
+    position: absolute;
+    right: max(14px, env(safe-area-inset-right));
+    bottom: max(10px, env(safe-area-inset-bottom));
+    padding: .25em .6em;
+    border: 1px solid #f4e6d06b;
+    border-radius: 100px;
+    background: #0b0909a8;
+    color: #f4e6d0;
+    font: 700 .85rem var(--app-font);
+    cursor: pointer;
+    pointer-events: auto;
+}
+#fund-decision[data-phase="decision"][data-cinematic-summary]::backdrop {
+    background: transparent;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+}
+#fund-decision .bbl-mission-summary {
+    position: absolute;
+    inset: auto max(1rem, 5vw) 11% auto;
+    width: min(29rem, calc(100% - 2rem));
+    padding: clamp(12px, 2vw, 24px);
+    border-radius: 18px;
+    background: rgb(12 9 10 / 67%);
+    color: #f4e6d0;
+    text-align: left;
+    font-size: clamp(.9rem, 1.65vw, 1.25rem);
+    animation: bbl-summary .45s ease both;
+}
+#fund-decision .bbl-mission-summary h1 { font-size: clamp(1.5rem, 4vw, 3.5rem); }
+.bbl-mission-summary dl { margin-block: .75rem; }
+.bbl-mission-summary dl div { display: flex; justify-content: space-between; gap: .75rem; }
+.bbl-mission-summary dd { margin: 0; white-space: nowrap; }
+@keyframes bbl-summary { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+    .bbl-letterbox, .episode-one[data-bbl-cinematic] * { transition-duration: 0s; }
+    #bbl-achievement, #fund-decision .bbl-mission-summary { animation: none; }
 }

@@ -166,21 +166,31 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
   const players = new Map();
   const prepare = createPlayerPreparer({ THREE, silverEnvMap, createMetalEnvMap, applyRimGlow, applyCastFill });
 
+  const pendingPlayers = new Map();
+  function preparePlayer(key) {
+    if (players.has(key)) return Promise.resolve(players.get(key));
+    if (!pendingPlayers.has(key)) {
+      pendingPlayers.set(key, loadPlayerAsset(loader, key).then(asset => {
+        const prepared = prepare(asset.scene, asset.animations, key);
+        players.set(key, prepared);
+        return prepared;
+      }).finally(() => pendingPlayers.delete(key)));
+    }
+    return pendingPlayers.get(key);
+  }
+
   async function switchPlayer(key, signal) {
     if (!root.visible || entranceCamera) throw new Error('Player is not ready');
-    let next = players.get(key);
-    if (!next) {
-      const asset = await loadPlayerAsset(loader, key);
-      if (signal?.aborted) return;
-      next = prepare(asset.scene, asset.animations, key);
-      players.set(key, next);
-    }
+    if (character.variant === key) return;
+    const next = await preparePlayer(key);
+    if (signal?.aborted) return;
     untilHeelStrike = 0;
     clearInput();
     character.mixer.stopAllAction();
     clearGlints();
     root.remove(character.visual);
     character = next;
+    character.visual.visible = true;
     root.add(character.visual);
     style?.equip(character);
     character.idle?.play();
@@ -411,6 +421,10 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
     visual.position.y = baseVisualY + lift;
     updateGlints(step);
 
+    followCamera(step);
+  }
+
+  function followCamera(step) {
     const view = motion.camera(step, contacts.cameraBoxes());
     const fov = THREE.MathUtils.radToDeg(2 * Math.atan(284 / (motion.perspective === 'third' ? 570 : 650)));
     if (camera.fov !== fov) {
@@ -435,8 +449,23 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
     status.textContent = '';
   }
 
+  function poseForCinematic(position, yaw, delta, visible = true, walking = false) {
+    clearInput();
+    root.position.copy(position);
+    root.rotation.y = yaw;
+    character.visual.visible = visible;
+    if (walking && character.walk) {
+      character.idle?.stop();
+      character.walk.setEffectiveTimeScale(0.85).play();
+    } else {
+      character.walk?.stop();
+      character.idle?.play();
+    }
+    character.mixer.update(delta);
+  }
+
   return {
-    start, stop, update, switchPlayer, relocate,
+    start, stop, update, switchPlayer, preparePlayer, relocate, poseForCinematic, clearInput, followCamera,
     get footprint() { return character?.footprint; },
     get variant() { return character?.variant; },
     get height() { return character?.height ?? PLAYER_HEIGHT; },
