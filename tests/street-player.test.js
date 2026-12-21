@@ -140,6 +140,42 @@ test('jump onto a keke roof, ride it as it turns, and jump off', () => {
   close(m.footHeight(), 0);
 });
 
+test('collection buses and kekes can be boarded beside cargo and carry the rider', () => {
+  for (const vehicle of [
+    { ...bus, collector: true },
+    { ...bus, type: 'keke', width: 1.38, length: 2.34, collector: true },
+  ]) {
+    const m = fixture([vehicle], {
+      roofCargoHeight: (_vehicle, x, z) => Math.abs(x) < 0.3 && Math.abs(z) < 0.7 ? 3 : 0,
+    });
+    m.reset(.39, vehicle.type === 'bus' ? -3.4 : -2.6);
+    advance(m, 56, ['forward'], true);
+    assert.equal(m.player.ride, vehicle);
+    close(m.footHeight(), vehicle.type === 'bus' ? 2.2 : 1.98);
+    const x = m.player.x;
+    advance(m, 8, ['left']);
+    assert.ok(m.player.x >= 0.3 && m.player.x <= x);
+    vehicle.z += 1;
+    const z = m.player.z;
+    close(advance(m, 1).distance, 0);
+    close(m.player.z, z + 1);
+    advance(m, 65, ['right'], true);
+    assert.equal(m.player.ride, null);
+    close(m.footHeight(), 0);
+  }
+});
+
+test('a low cargo stack supports landing at its actual height', () => {
+  const carrier = { ...bus, collector: true };
+  const m = fixture([carrier], {
+    roofCargoHeight: (_vehicle, x, z) => Math.abs(x) <= .7 && Math.abs(z) <= 1.15 ? .4 : 0,
+  });
+  m.reset(0, -3.4);
+  advance(m, 56, ['forward'], true);
+  assert.equal(m.player.ride, carrier);
+  close(m.footHeight(), 2.6);
+});
+
 test('trackpad pinches change street camera distance only during gameplay', () => {
   const player = require('node:fs').readFileSync('public/episode-one/idia-player.js', 'utf8');
   const bind = new Function('return ' + player.slice(player.indexOf('function bindCameraZoom')))();

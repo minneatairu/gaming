@@ -16,11 +16,11 @@ export default function RootLayout({
     <html lang="en">
       <head>
         <script type="importmap" dangerouslySetInnerHTML={{ __html: JSON.stringify({ imports: {
-          three: 'https://unpkg.com/three@0.158.0/build/three.module.js',
-          'three/addons/': 'https://unpkg.com/three@0.158.0/examples/jsm/',
-          '@recast-navigation/core': 'https://unpkg.com/@recast-navigation/core@0.43.0/dist/index.mjs',
-          '@recast-navigation/wasm': 'https://unpkg.com/@recast-navigation/wasm@0.43.0/dist/recast-navigation.wasm-compat.js',
-          '@recast-navigation/generators': 'https://unpkg.com/@recast-navigation/generators@0.43.0/dist/index.mjs',
+          three: 'https://cdn.jsdelivr.net/npm/three@0.158.0/build/three.module.js',
+          'three/addons/': 'https://cdn.jsdelivr.net/npm/three@0.158.0/examples/jsm/',
+          '@recast-navigation/core': 'https://cdn.jsdelivr.net/npm/@recast-navigation/core@0.43.0/dist/index.mjs',
+          '@recast-navigation/wasm': 'https://cdn.jsdelivr.net/npm/@recast-navigation/wasm@0.43.0/dist/recast-navigation.wasm-compat.js',
+          '@recast-navigation/generators': 'https://cdn.jsdelivr.net/npm/@recast-navigation/generators@0.43.0/dist/index.mjs',
         } }) }} />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />

@@ -37,7 +37,7 @@ export function mountMobileCupid(canvas, onReady, onError) {
     applySceneToneMapping(THREE, renderer);
 
     const draco = new DRACOLoader()
-        .setDecoderPath('https://unpkg.com/three@0.158.0/examples/jsm/libs/draco/')
+        .setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.158.0/examples/jsm/libs/draco/')
         .setWorkerLimit(1);
     const loader = new GLTFLoader().setDRACOLoader(draco);
     const finishes = createCupidFinishes(THREE, chooseCupidColor());

@@ -86,11 +86,11 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
   const retrying = initialScreen === 'retry';
   const [fading, setFading] = useState(false);
   const [countComplete, setCountComplete] = useState(false);
-  const [sceneFailed, setSceneFailed] = useState(false);
+  const [sceneError, setSceneError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!preparing || preparedScene.current) return;
-    const url = '/episode-one.js?v=rear-parking';
+    const url = '/episode-one.js?v=scene-loader';
     const scene = import(/* webpackIgnore: true */ url).then(async module => {
       await module.ready;
       return module.beginEpisode;
@@ -99,7 +99,14 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
     // A failed preload must not interrupt the intro or prevent HOLD.
     scene.catch(error => {
       console.error('Scene initialization failed', error);
-      setSceneFailed(true);
+      const reason = error instanceof Error ? error.message : '';
+      setSceneError(
+        reason === 'WebGL initialization failed' ? 'WebGL couldn’t start. Enable browser hardware acceleration and reload.'
+          : reason === 'Venus could not load' ? 'Venus’s character model couldn’t load. Reload to try again.'
+          : reason === 'CUPID models could not load' ? 'The CUPID character models couldn’t load. Reload to try again.'
+          : error instanceof TypeError && /fetch|import|module/i.test(reason) ? 'The scene’s 3D files couldn’t download. Reload to try again.'
+          : 'The scene encountered a startup error. Reload to try again.',
+      );
     });
   }, [preparing]);
 
@@ -139,14 +146,19 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
       beginEpisode();
       if (retrying) setStarted(true);
       else setFading(true);
-      playSession.current ??= crypto.randomUUID();
+      playSession.current ??= globalThis.crypto?.randomUUID?.() ?? null;
+      if (!playSession.current) return;
       void fetch('/api/game-plays', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ sessionId: playSession.current }),
         keepalive: true,
       }).catch(() => {});
-    }).catch(() => { if (!disposed) setSceneFailed(true); });
+    }).catch(error => {
+      if (disposed) return;
+      console.error('Could not enter the scene', error);
+      setSceneError(previous => previous ?? 'The scene couldn’t start. Reload to try again.');
+    });
     return () => { disposed = true; clearTimeout(timer); };
   }, [entering, countComplete, retrying]);
   const [auction, setAuction] = useState<typeof items>([]);
@@ -378,11 +390,11 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
           </div>
           {failed && <p role="alert">Couldn’t save your choice. Please try again.</p>}
         </>}
-        {screen === 'retry' && (sceneFailed
-          ? <p role="alert">The scene couldn’t load. Check your connection and WebGL support, then reload.</p>
+        {screen === 'retry' && (sceneError
+          ? <p role="alert">{sceneError}</p>
           : <p role="status">Loading Igùn Street…</p>)}
-        {screen === 'mission' && (sceneFailed
-          ? <p role="alert">The scene couldn’t load. Check your connection and WebGL support, then reload.</p>
+        {screen === 'mission' && (sceneError
+          ? <p role="alert">{sceneError}</p>
           : <MissionBriefing onComplete={setCountComplete} playerCount={supporters} playCount={playCount} reduced={reduced} />)}
         {screen === 'hold' && otherHolds !== null && <>
           <h1>You have decided that Western museums will retain the Benin Bronzes based on the proposed plans for their use after repatriation.</h1>
