@@ -1,6 +1,6 @@
 import { placeRearParking } from './rear-parking.js';
 import { createCupidTraffic } from './cupid-traffic.js';
-import { createStreetPlayer } from './street-player.js?v=keke-roof';
+import { createStreetPlayer } from './street-player.js?v=collector-riding';
 import { createStreetNavigation } from './street-navigation.js?v=cinematic-route';
 
 // Environment pass adapted from Igun Street Two Salon Posters.
@@ -3750,7 +3750,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     return [a, b];
   })();
   function cargoIndex(v) {
-    if (v.collector) return -1;
+    if (v.collector || v.cashDelivery) return -1;
     return v.type === 'bus' && !v.extra ? (v.index === 0 ? 0 : v.index === 4 ? 1 : -1) : -1;
   }
 
@@ -6175,11 +6175,12 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   }
 
   let motion;
-  function createPlayer() {
+  function createPlayer(roofCargoHeight) {
     motion = createStreetPlayer({
       player,
       vehicles: () => traffic,
       cargoIndex,
+      roofCargoHeight,
       humpHeight,
       humpVehicleHeight,
       pedClearance,
@@ -6551,6 +6552,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     toggleCashVehicleStop,
     goldenBallVehicleApproach: () => spotInFrontOfVehicle(collectionVehicle),
     collectionVehicleType,
+    carriesGoldenBalls: vehicle => vehicle === collectionVehicle,
     steerCupid: cupidTraffic.steer,
     vehicleCount,
     pickupPositions,

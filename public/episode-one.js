@@ -4,7 +4,7 @@ import { createNotifications } from '/episode-one/notifications.js?v=inspection-
 import { createCharacterContacts } from '/episode-one/character-contacts.js?v=dynamic-camera';
 import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js?v=45-105';
 import { createStreetAudio } from '/episode-one/street-audio.js';
-import { createIgunStreet } from '/episode-one/igun-street.js?v=rear-parking';
+import { createIgunStreet } from '/episode-one/igun-street.js?v=collector-riding';
 import { createHeelClick } from '/episode-one/heel-click.js';
 import { createCastLighting } from '/episode-one/cast-lighting.js';
 import { createPopulation } from '/episode-one/population.js';
@@ -19,13 +19,13 @@ import { createCupidFinishes, finishCupidMesh, chooseCupidColor, chooseOrangeCup
 import { createStylePreview } from '/episode-one/style-preview.js?v=medals';
 import { createVenusStyle } from '/episode-one/venus-style.js?v=jewelry';
 import { createPlayerMenu } from '/episode-one/player-menu.js?v=upgrades4';
-import { createIdiaPlayer } from '/episode-one/idia-player.js?v=cinematic';
+import { createIdiaPlayer } from '/episode-one/idia-player.js?v=collector-riding';
 
-        import * as THREE from 'https://unpkg.com/three@0.158.0/build/three.module.js';
-        import { GLTFLoader } from 'https://unpkg.com/three@0.158.0/examples/jsm/loaders/GLTFLoader.js';
-        import { DRACOLoader } from 'https://unpkg.com/three@0.158.0/examples/jsm/loaders/DRACOLoader.js';
-        import { OrbitControls } from 'https://unpkg.com/three@0.158.0/examples/jsm/controls/OrbitControls.js';
-        import * as SkeletonUtils from 'https://unpkg.com/three@0.158.0/examples/jsm/utils/SkeletonUtils.js';
+        import * as THREE from 'three';
+        import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+        import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+        import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 
         const settings = readPreferences();
         const rimStrength = { value: settings.visuals ? 1 : 0 };
@@ -230,7 +230,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=cinematic';
         } catch (error) {
             loadingElement.textContent = 'This scene needs WebGL. Enable hardware acceleration in your browser and reload.';
             loadingElement.setAttribute('role', 'alert');
-            throw error;
+            throw new Error('WebGL initialization failed', { cause: error });
         }
         renderer.setPixelRatio(window.devicePixelRatio);
         resizeSceneRenderer();
@@ -480,16 +480,16 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=cinematic';
                 const roofCenter = isBus ? 0 : -0.18 * street.scale;
                 cargo.add(bundle);
                 bundle.scale.x = bundle.scale.z = cashBundleScale;
-                bundle.position.x = side * bundleWidth * 0.55 + Math.sin(index * 2.3) * bundleWidth * 0.025;
-                bundle.position.z = roofCenter + (row * 1.35 + Math.sin(index * 1.7) * 0.04) * bundleDepth;
-                bundle.rotation.y = Math.sin(index * 1.4) * 0.035;
+                // Seat the rounded paper shoulders just inside the neighboring bundle.
+                bundle.position.x = side * bundleWidth * cashBundleScale * 0.475;
+                bundle.position.z = roofCenter + row * bundleDepth * cashBundleScale * 0.975;
 
                 let base = 0;
                 for (let i = slot; i <= index; i += bundlesPerLayer) {
                     const note = cargo.children[i];
                     const load = (index - i) / bundlesPerLayer;
                     note.scale.y = cashBundleScale * (1 - 0.12 * load / (load + 3));
-                    const height = bundleHeight * 1.015 * note.scale.y;
+                    const height = bundleHeight * note.scale.y;
                     note.position.y = base + height / 2;
                     base += height;
                 }
@@ -499,6 +499,27 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=cinematic';
                     street.handOffCashVehicle();
                 }
             }
+        }
+
+        function roofCargoHeight(vehicle, u, w) {
+            const scale = street.scale;
+            const x = u * scale, z = -w * scale;
+            if (street.carriesGoldenBalls(vehicle) && collectionCargo.children.length) {
+                const radius = cargoBallRadius + scale * 0.08;
+                return x * x + z * z <= radius * radius
+                    ? 2 * cargoBallRadius * collectionCargo.children.length / scale
+                    : 0;
+            }
+            const cash = francCargo.get(vehicle);
+            if (!cash) return 0;
+            const halfWidth = bundleWidth * cashBundleScale / 2 + scale * 0.06;
+            const halfDepth = bundleDepth * cashBundleScale / 2 + scale * 0.06;
+            let surface = 0;
+            for (const note of cash.children) {
+                if (Math.abs(x - note.position.x) > halfWidth || Math.abs(z - note.position.z) > halfDepth) continue;
+                surface = Math.max(surface, note.position.y + bundleHeight * note.scale.y / 2);
+            }
+            return surface / scale;
         }
 
         function addBallToCollectionVehicle() {
@@ -1644,7 +1665,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=cinematic';
         const loader = new GLTFLoader();
         
         const dracoLoader = new DRACOLoader();
-        dracoLoader.setDecoderPath('https://unpkg.com/three@0.158.0/examples/jsm/libs/draco/');
+        dracoLoader.setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.158.0/examples/jsm/libs/draco/');
         loader.setDRACOLoader(dracoLoader);
 
         const orangeCupidUrl = 'https://pub-36e8ee32ae6c4abcbbbdc04c56be492c.r2.dev/cupid-igun.glb';
@@ -1713,7 +1734,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=cinematic';
         const idiaPlayer = createIdiaPlayer({
             contacts,
             style: venusStyle,
-            street,
+            street, roofCargoHeight,
             THREE, loader, world: rotatingWorld, camera, controls, groundLevel: GROUND_LEVEL, silverEnvMap, createMetalEnvMap, applyRimGlow, applyCastFill,
             reducedMotion: () => settings.reduced,
             visuals: () => settings.visuals,
@@ -2070,7 +2091,9 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=cinematic';
         function loadCupidModels() {
             return loader.loadAsync(orangeCupidUrl).catch(error => {
                 console.warn('Could not load the orange CUPID model, using Waka:', error);
-                return loader.loadAsync(wakaUrl);
+                return loader.loadAsync(wakaUrl).catch(cause => {
+                    throw new Error('CUPID models could not load', { cause });
+                });
             });
         }
 

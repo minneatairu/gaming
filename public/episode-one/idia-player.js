@@ -26,14 +26,14 @@ const movementKeys = new Map([
   ['KeyD', 'right'], ['ArrowRight', 'right'],
 ]);
 
-export function createIdiaPlayer({ THREE, loader, world, camera, controls, groundLevel, silverEnvMap, createMetalEnvMap, applyRimGlow, applyCastFill, reducedMotion = () => false, allowed, canMove, street, contacts, onRelocate, status, onTravel, onHeelStrike, style, visuals = () => true }) {
+export function createIdiaPlayer({ THREE, loader, world, camera, controls, groundLevel, silverEnvMap, createMetalEnvMap, applyRimGlow, applyCastFill, reducedMotion = () => false, allowed, canMove, street, roofCargoHeight, contacts, onRelocate, status, onTravel, onHeelStrike, style, visuals = () => true }) {
   const root = new THREE.Group();
   root.visible = false;
   world.add(root);
 
 
   const keys = new Set();
-  const motion = street.createPlayer();
+  const motion = street.createPlayer(roofCargoHeight);
   const canvas = controls.domElement;
   const directions = document.getElementById('idia-directions');
   const initialFov = camera.fov;

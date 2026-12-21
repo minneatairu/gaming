@@ -8,7 +8,7 @@ import { addCupidLighting, applySceneToneMapping, createMetalEnvironment } from 
 
 export async function loadRunway() {
     const decoder = new DRACOLoader();
-    decoder.setDecoderPath('https://unpkg.com/three@0.158.0/examples/jsm/libs/draco/');
+    decoder.setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.158.0/examples/jsm/libs/draco/');
     const loader = new GLTFLoader().setDRACOLoader(decoder);
     const [asset, texture] = await Promise.all([
         loadPlayerAsset(loader, 'walker').finally(() => decoder.dispose()),

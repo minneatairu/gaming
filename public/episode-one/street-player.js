@@ -8,6 +8,7 @@ export function createStreetPlayer({
   player,
   vehicles,
   cargoIndex,
+  roofCargoHeight = () => 0,
   humpHeight,
   humpVehicleHeight,
   pedClearance,
@@ -73,7 +74,7 @@ export function createStreetPlayer({
   function localRide(v) {
     const c = Math.cos(v.a),
       s = Math.sin(v.a);
-    return [v.x + player.rideX * c + player.rideZ * s, vehicleTop(v), v.z - player.rideX * s + player.rideZ * c];
+    return [v.x + player.rideX * c + player.rideZ * s, roofHeight(v, player.rideX, player.rideZ), v.z - player.rideX * s + player.rideZ * c];
   }
   function footHeight() {
     return player.y + humpHeight(player.x, player.z);
@@ -89,10 +90,16 @@ export function createStreetPlayer({
     return [dx * c - dz * s, dx * s + dz * c];
   }
   function onVehicleRoof(v, x, z) {
-    if (v.collector || cargoIndex(v) >= 0) return false;
+    if (cargoIndex(v) >= 0) return false;
     const [u, w] = roofLocal(v, x, z);
     if (v.type === 'keke') return Math.abs(u) <= 0.45 && w >= -0.45 && w <= 0.85;
     return v.type === 'bus' && Math.abs(u) <= 0.76 && w >= -1.25 && w <= 1.72;
+  }
+  function roofHeight(v, u, w) {
+    return vehicleTop(v) + roofCargoHeight(v, u, w);
+  }
+  function surfaceHeight(v, x, z) {
+    return roofHeight(v, ...roofLocal(v, x, z));
   }
   function setFootHeight(h) {
     player.y = Math.max(0, h - humpHeight(player.x, player.z));
@@ -103,7 +110,7 @@ export function createStreetPlayer({
     p.ride = v;
     p.rideYaw = v.a;
     p.vy = 0;
-    setFootHeight(vehicleTop(v));
+    setFootHeight(roofHeight(v, p.rideX, p.rideZ));
   }
   function carryRider() {
     let p = player,
@@ -172,7 +179,12 @@ export function createStreetPlayer({
     if (!clear(x, z) &&
         (!overlapDepth || overlapDepth(x, z) >= overlapDepth(player.x, player.z))) return true;
     for (const v of traffic) {
-      if (v.remove || foot >= vehicleTop(v) - 0.025) continue;
+      if (v.remove) continue;
+      const top = vehicleTop(v);
+      if (foot >= top - 0.025) {
+        if (foot < surfaceHeight(v, x, z) - 0.025) return true;
+        continue;
+      }
       const gap = pedClearance(v, v.x, v.z, v.a, x, z);
       if (gap < 0.08 && gap <= pedClearance(v, v.x, v.z, v.a, player.x, player.z) + 1e-6) return true;
     }
@@ -264,12 +276,15 @@ export function createStreetPlayer({
         p.y = 0;
         p.vy = 0;
       } else {
-        let landed = null;
+        let landed = null, landingHeight = -Infinity;
         if (p.vy <= 0) {
           for (const o of traffic) {
             if (o.remove || !onVehicleRoof(o, p.x, p.z)) continue;
-            let top = vehicleTop(o);
-            if (prevFoot >= top - 0.06 && nextFoot <= top && (!landed || top > vehicleTop(landed))) landed = o;
+            const top = surfaceHeight(o, p.x, p.z);
+            if (prevFoot >= top - 0.06 && nextFoot <= top && top > landingHeight) {
+              landed = o;
+              landingHeight = top;
+            }
           }
         }
         if (landed) {

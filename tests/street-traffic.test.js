@@ -195,11 +195,17 @@ test('cash stacks six complete roof grids before handing overflow and follow dut
     ${sceneSource.slice(sceneSource.indexOf('        function loadWaitingCash()'), sceneSource.indexOf('        function addBallToCollectionVehicle()'))}
     loadWaitingCash();
     const firstLoad = francCargo.get(original).children;
+    const roofRows = firstLoad.slice(0, layerSize).map(note => note.position.z);
     const stacks = activeCashVehicle === original &&
       firstLoad[layerSize].position.y > firstLoad[0].position.y &&
       Math.abs(firstLoad[layerSize].position.z - firstLoad[0].position.z) < 0.05 &&
       firstLoad[0].position.x < 0 && firstLoad[1].position.x > 0 &&
-      Math.max(...firstLoad.slice(0, layerSize).map(note => note.position.z)) > 2;
+      Math.max(...roofRows) - Math.min(...roofRows) > 2;
+    const [left, right, nextRow] = firstLoad;
+    const upper = firstLoad[layerSize];
+    const flush = right.position.x - left.position.x <= left.scale.x &&
+      Math.abs(nextRow.position.z - left.position.z) <= left.scale.z &&
+      Math.abs(upper.position.y - left.position.y - (upper.scale.y + left.scale.y) / 2) < 1e-9;
     pendingBundles = layerSize * 5 - 2;
     loadWaitingCash();
     const waitsForSixthRow = activeCashVehicle === original && firstLoad.length === layerSize * 6 - 1;
@@ -207,10 +213,10 @@ test('cash stacks six complete roof grids before handing overflow and follow dut
     loadWaitingCash();
     const handedOff = activeCashVehicle === nearby && original.cashDelivery &&
       !original.collector && !original.heldForPickup && nearby.collector;
-    return { stacks, waitsForSixthRow, handedOff, loads: [...francCargo.values()].map(cargo => cargo.children.length), pendingBundles };
+    return { stacks, flush, waitsForSixthRow, handedOff, loads: [...francCargo.values()].map(cargo => cargo.children.length), pendingBundles };
   `);
   for (const [type, capacity] of [['bus', 108], ['keke', 60]]) {
-    assert.deepEqual(simulate(type), { stacks: true, waitsForSixthRow: true, handedOff: true, loads: [capacity, 1], pendingBundles: 0 });
+    assert.deepEqual(simulate(type), { stacks: true, flush: true, waitsForSixthRow: true, handedOff: true, loads: [capacity, 1], pendingBundles: 0 });
   }
 });
 
