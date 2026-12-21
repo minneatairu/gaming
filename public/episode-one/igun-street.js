@@ -176,7 +176,7 @@ if(mode==5){vec2 q=uv*2.-1.;float a=(1.-smoothstep(.35,1.,abs(q.x)))*(1.-smooths
  vec3 sign=board+mix(ledSoft*.68,led*lens,resolved)*power;
  gl_FragColor=vec4(min(sign,vec3(1.))*vis,1.);return;
 }if(mode==12){vec3 normal=normalize(n);vec3 illumination=vec3(.30+.55*amb);for(int i=0;i<${N};i++){vec4 l=lamps[i];if(l.w<=0.||directions[i].z>1.5)continue;vec3 d=l.xyz-surface;float dd=dot(d,d);float facing=max(dot(normal,d)*inversesqrt(max(dd,.001)),0.);illumination+=vec3(1.,.86,.68)*l.w*(.14+.86*facing)*3.2/(dd+3.);}
- vec3 photo=texture2D(image,uv).rgb;gl_FragColor=vec4(photo*min(illumination,vec3(1.0))*vis,1.);return;}if(mode==1||mode==11){vec4 t=texture2D(image,uv);if(t.a<.05)discard;float decalLight=mode==11?mix(.90+.10*amb,.48,blackout):mix(1.,.28,blackout);gl_FragColor=vec4(t.rgb*decalLight*vis,t.a);return;}vec3 V=normalize(eye-surface),nn=normalize(n);if(dot(nn,V)<0.)nn=-nn;vec3 R=reflect(-V,nn),light=vec3(.18,.20,.28)+vec3(.58,.58,.64)*amb,spec=vec3(0.),extra=vec3(0.);bool paint=c.a>3.5&&c.a<4.5;bool busGlass=mode==0&&c.a>18.5&&c.a<19.5;bool glass=(c.a>4.5&&c.a<5.5)||busGlass;bool metal=c.a>5.5&&c.a<6.5;bool rubber=c.a>6.5&&c.a<7.5;bool cloth=c.a>7.5&&c.a<8.5;bool masonry=mode==0&&c.a>8.5&&c.a<9.5;bool agedRoof=mode==0&&c.a>9.5&&c.a<10.5;bool paintedWood=mode==0&&c.a>11.5&&c.a<12.5;bool oldMetal=mode==0&&c.a>12.5&&c.a<13.5;bool raisedLetter=mode==0&&c.a>13.5&&c.a<14.5;bool ghanaBag=mode==0&&c.a>17.5&&c.a<18.5;bool cargo=mode==0&&((c.a>14.5&&c.a<15.5)||ghanaBag);bool architecture=masonry||agedRoof||paintedWood||oldMetal||raisedLetter||mode==3;vec3 archDirect=vec3(0.),archSpec=vec3(0.),paintDirect=vec3(0.),enamelSpec=vec3(0.);float ground=1.-smoothstep(.015,.07,surface.y);for(int i=0;i<${N};i++){vec4 l=lamps[i],a=directions[i];if(l.w<=0.)continue;vec3 d=surface-l.xyz;float dd=dot(d,d);if(dd>225.)continue;vec3 tc;float k,pool=0.;if(a.z<.5){tc=vec3(1.,.75,.41);k=l.w*11.5/(dd+5.)*max(0.,1.-dd/155.);vec2 q=d.xz/vec2(4.5,5.6);pool=exp(-dot(q,q)*1.8)*l.w*ground*1.25;}else if(a.z<1.5){tc=vec3(1.,.79,.49);k=l.w*5.2/(dd+1.3)*max(0.,1.-dd/27.)*(1.-smoothstep(2.62,3.05,surface.y));vec2 q=d.xz/vec2(1.65,2.2);pool=exp(-dot(q,q)*1.65)*l.w*ground*.85;}else if(a.z>3.5){tc=a.z<4.5?vec3(.28,1.,.76):a.z<5.5?vec3(1.,.27,.13):vec3(1.,.76,.22);k=l.w*1.8/(dd+.85)*max(0.,1.-dd/15.);}
+ vec3 photo=texture2D(image,uv).rgb;gl_FragColor=vec4(photo*min(illumination,vec3(1.0))*vis,1.);return;}if(mode==1||mode==11){vec4 t=texture2D(image,uv);if(t.a<.05)discard;float decalLight=mode==11?mix(.90+.10*amb,.48,blackout):mix(1.,.28,blackout);gl_FragColor=vec4(t.rgb*decalLight*vis,t.a);return;}vec3 V=normalize(eye-surface),nn=normalize(n);if(dot(nn,V)<0.)nn=-nn;vec3 R=reflect(-V,nn),light=vec3(.18,.20,.28)+vec3(.58,.58,.64)*amb,spec=vec3(0.),extra=vec3(0.);bool paint=c.a>3.5&&c.a<4.5;bool mirrorGlass=mode==0&&c.a>18.5&&c.a<19.5;bool glass=(c.a>4.5&&c.a<5.5)||mirrorGlass;bool metal=c.a>5.5&&c.a<6.5;bool rubber=c.a>6.5&&c.a<7.5;bool cloth=c.a>7.5&&c.a<8.5;bool masonry=mode==0&&c.a>8.5&&c.a<9.5;bool agedRoof=mode==0&&c.a>9.5&&c.a<10.5;bool paintedWood=mode==0&&c.a>11.5&&c.a<12.5;bool oldMetal=mode==0&&c.a>12.5&&c.a<13.5;bool raisedLetter=mode==0&&c.a>13.5&&c.a<14.5;bool ghanaBag=mode==0&&c.a>17.5&&c.a<18.5;bool cargo=mode==0&&((c.a>14.5&&c.a<15.5)||ghanaBag);bool architecture=masonry||agedRoof||paintedWood||oldMetal||raisedLetter||mode==3;vec3 archDirect=vec3(0.),archSpec=vec3(0.),paintDirect=vec3(0.),enamelSpec=vec3(0.);float ground=1.-smoothstep(.015,.07,surface.y);for(int i=0;i<${N};i++){vec4 l=lamps[i],a=directions[i];if(l.w<=0.)continue;vec3 d=surface-l.xyz;float dd=dot(d,d);if(dd>225.)continue;vec3 tc;float k,pool=0.;if(a.z<.5){tc=vec3(1.,.75,.41);k=l.w*11.5/(dd+5.)*max(0.,1.-dd/155.);vec2 q=d.xz/vec2(4.5,5.6);pool=exp(-dot(q,q)*1.8)*l.w*ground*1.25;}else if(a.z<1.5){tc=vec3(1.,.79,.49);k=l.w*5.2/(dd+1.3)*max(0.,1.-dd/27.)*(1.-smoothstep(2.62,3.05,surface.y));vec2 q=d.xz/vec2(1.65,2.2);pool=exp(-dot(q,q)*1.65)*l.w*ground*.85;}else if(a.z>3.5){tc=a.z<4.5?vec3(.28,1.,.76):a.z<5.5?vec3(1.,.27,.13):vec3(1.,.76,.22);k=l.w*1.8/(dd+.85)*max(0.,1.-dd/15.);}
 else if(a.z>3.5){tc=a.z<4.5?vec3(.28,1.,.76):a.z<5.5?vec3(1.,.27,.13):vec3(1.,.76,.22);k=l.w*1.8/(dd+.85)*max(0.,1.-dd/15.);}
 else{float f=dot(d.xz,a.xy),s=dot(d.xz,vec2(-a.y,a.x)),cone=smoothstep(-.05,.6,f);tc=a.z<2.5?vec3(1.,.94,.76):vec3(1.,.11,.045);k=l.w*3.1/(dd+1.5)*cone;float w=.65+max(f,0.)*.19,q=(f-3.1)/3.5;if(a.z<2.5)pool=exp(-s*s/(w*w)-q*q)*cone*l.w*ground*1.55;}light+=tc*(k+pool);extra+=tc*pool*.1;vec3 L=-d*inversesqrt(max(dd,.001)),B=L+V;B*=inversesqrt(max(dot(B,B),.001));if(architecture||cargo){float nd=max(dot(nn,L),0.);archDirect+=tc*k*(.12+.88*nd);if(agedRoof||oldMetal||raisedLetter)archSpec+=tc*k*pow(max(dot(nn,B),0.),agedRoof?15.:25.)*nd;}if(paint){float nd=max(dot(nn,L),0.);float nh=max(dot(nn,B),0.);paintDirect+=tc*k*(.19+.81*nd);enamelSpec+=tc*k*nd*(.64*pow(nh,mix(9.,32.,gloss))+.36*pow(nh,mix(22.,88.,gloss)));}
 if(glass||metal||mode==4)spec+=tc*k*2.7*pow(max(dot(nn,B),0.),mix(9.,68.,gloss))*max(dot(nn,L),0.);}vec3 colr=base*light+extra;if(architecture){
@@ -236,7 +236,7 @@ if(glass||metal||mode==4)spec+=tc*k*2.7*pow(max(dot(nn,B),0.),mix(9.,68.,gloss))
 if(metal){vec3 wear=texture2D(weatherMap,localPos.xz*.42+localPos.yy*.05).rgb;float F=.19+.36*pow(1.-clamp(dot(nn,V),0.,1.),3.);vec3 metalBase=base*(.82+.14*wear.g)-(vec3(.07,.06,.05)*smoothstep(.0,.8,.45-localPos.y));colr=metalBase*(light*.74+vec3(.05,.06,.07)*amb)+reflectWorld(R)*F*.38+spec/(vec3(1.)+spec)*.42;}
 if(rubber){float dust=(1.-smoothstep(.18,.82,localPos.y))*.18;colr*=.66+.24*abs(nn.y);colr=mix(colr,colr*vec3(.70,.66,.58),dust);}
 if(cloth){vec3 wear=texture2D(weatherMap,localPos.xz*.31+localPos.yy*.05).rgb;colr*=((.74+.18*max(dot(nn,normalize(vec3(-.3,.85,.25))),0.))*(.95+.08*wear.b));}
-if(busGlass){
+if(mirrorGlass){
  // Silver mirror film: opaque, neutral, highly reflective. Use an optically smooth
  // pane normal instead of the weathered body mesh normals for reflected imagery.
  vec3 ln=vec3(nn.x*yaw.x-nn.z*yaw.y,nn.y,nn.x*yaw.y+nn.z*yaw.x);
@@ -3093,7 +3093,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
         b = d.slice(i + 12, i + 24),
         c = d.slice(i + 24, i + 36),
         m = a[6],
-        n = m === 4 || m === 5 || m === 20 ? 4 : 1;
+        n = m === 4 || m === 5 || m === 20 || (m === 19 && type === 'keke') ? 4 : 1;
       const P = (u, v) => warp(a.slice(0, 3).map((x, k) => x + ((b[k] - x) * u) / n + ((c[k] - x) * v) / n));
       for (let u = 0; u < n; u++)
         for (let v = 0; v < n - u; v++) {
@@ -3975,7 +3975,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     q(0, 1, 0.94, 1, c);
     q(0, 0.065, 0.09, 0.94, c);
     q(0.935, 1, 0.09, 0.94, c);
-    q(0.065, 0.935, 0.09, 0.94, DARK, 5);
+    q(0.065, 0.935, 0.09, 0.94, DARK, 19);
     windowTrim([Q(0.065, 0.09), Q(0.935, 0.09), Q(0.935, 0.94), Q(0.065, 0.94)], 0.018);
     for (const s of [-1, 1]) {
       face(
@@ -4006,7 +4006,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     rp(0, 1, 0.82, 1, cloth);
     rp(0, 0.16, 0.36, 0.82, cloth);
     rp(0.84, 1, 0.36, 0.82, cloth);
-    rp(0.16, 0.84, 0.36, 0.82, DARK, 5);
+    rp(0.16, 0.84, 0.36, 0.82, DARK, 19);
     windowTrim([R(0.16, 0.36), R(0.84, 0.36), R(0.84, 0.82), R(0.16, 0.82)], 0.014);
     let roof = [
         [-0.645, 0.53, 1.86],

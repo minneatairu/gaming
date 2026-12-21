@@ -2004,7 +2004,7 @@ button.episode-map-dot:focus-visible {
 .mission-digits { display: inline-flex; justify-content: flex-end; }
 .mission-digits > span { width: .62em; text-align: center; }
 .mission-digits > .separator { width: .32em; }
-.mission-support { margin-top: 3dvh; line-height: 1.2; color: var(--ink); }
+.mission-support { margin-top: 3dvh; font-size: var(--intro-copy-size); line-height: 1.2; color: var(--ink); }
 .mission-plays { margin-top: .35em; font-size: .8em; color: var(--ink); }
 .mission-support strong {
     position: relative;
@@ -2227,7 +2227,9 @@ button.episode-map-dot:focus-visible {
         --letter-scale: calc(1 + var(--g) * (var(--rise, 1) - 1));
         --but-size: min(32vw, 54dvh);
         --gap: min(3dvh, 2rem);
-        animation: resale-grow .55s 1.08s cubic-bezier(.33,0,.2,1) forwards;
+        --resale-read-time: 3.4s;
+        --resale-grow-time: .65s;
+        animation: resale-grow var(--resale-grow-time) var(--resale-read-time) cubic-bezier(.33,0,.2,1) forwards;
         .resale-line {
             position: absolute;
             display: flex;
@@ -2284,7 +2286,7 @@ button.episode-map-dot:focus-visible {
                 top: calc(50% + var(--label-offset));
                 left: 50%;
                 transform: translateX(-50%);
-                animation: resale-labels 1ms 1.64s forwards;
+                animation: resale-labels 1ms calc(var(--resale-read-time) + var(--resale-grow-time)) forwards;
             }
         }
     }
@@ -2335,7 +2337,7 @@ button.episode-map-dot:focus-visible {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     gap: .75em;
-    padding: .65em var(--certificate-inset);
+    padding: .35em var(--certificate-inset);
 }
 .fund-certificate dd { margin: 0; text-align: right; }
 .fund-certificate dl div:last-child {

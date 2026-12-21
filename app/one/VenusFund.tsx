@@ -160,7 +160,12 @@ export default function VenusFund() {
               <p>Proceeds from returned Benin Bronzes may be allocated toward the cosmetic modification and maintenance of the beneficiary&apos;s body.</p>
             </section>
           </article>
-          <a data-game-button="regular" href="/">Return to title</a>
+          <GameButton type="button" onClick={() => {
+            const modal = dialog.current;
+            if (!modal?.open) return;
+            modal.close();
+            modal.dispatchEvent(new Event("fund-visibility"));
+          }}>Return to Game</GameButton>
         </>}
       </div>
     </dialog>
