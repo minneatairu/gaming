@@ -1,7 +1,7 @@
 'use client';
 
 import GameButton from '@/components/GameButton';
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { createTitleTextShadow, TITLE_TEXT_COLORS } from '@/lib/title-theme';
 
 import { characterShadow } from '../../public/episode-one/character-shadow';
@@ -14,6 +14,7 @@ import items from '../auctioneer/items.json';
 import { hasPrice } from '../auctioneer/proceeds';
 
 const narrative = ['history', 'venus', 'terms'] as const;
+const introSlideTimeMs = 2000;
 const fundingReadTimeMs = 4000;
 // Shared by the gameplay HUD and the intro, which are sibling elements.
 const labelStyle = { '--venus-shadow': characterShadow(Math.PI / 4) } as CSSProperties;
@@ -31,14 +32,14 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
   const [reduced, setReduced] = useState(false);
   useEffect(() => setReduced(readPreferences().reduced), []);
   const page = useRef<HTMLDivElement>(null);
-  function advance(next: Screen) {
+  const advance = useCallback((next: Screen) => {
     if (nextScreen) return;
     if (!page.current || reduced || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       setScreen(next);
     } else {
       setNextScreen(next);
     }
-  }
+  }, [nextScreen, reduced, setScreen]);
   useEffect(() => {
     page.current?.focus({ preventScroll: true });
     page.current?.parentElement?.scrollTo(0, 0);
@@ -88,7 +89,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!preparing || preparedScene.current) return;
-    const url = '/episode-one.js?v=passenger-floor-contact';
+    const url = '/episode-one.js?v=clinic-map-shortcut';
     const scene = import(/* webpackIgnore: true */ url).then(async module => {
       await module.ready;
       return module.beginEpisode;
@@ -214,7 +215,16 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
 
   const introPages: Screen[] = replaying ? ['title', ...narrative] : ['title', ...narrative, 'question'];
   const pageNumber = introPages.indexOf(screen) + 1;
-  const nextSlide = introPages[pageNumber];
+  const nextSlide = pageNumber > 0 ? introPages[pageNumber] : undefined;
+  useEffect(function scheduleIntroSlide() {
+    if ((started && !replaying) || nextScreen || !nextSlide) return;
+    const timer = window.setTimeout(() => {
+      if (screen === 'title' && !replaying) setPreparing(true);
+      advance(nextSlide);
+    }, introSlideTimeMs);
+    return () => window.clearTimeout(timer);
+  }, [advance, nextScreen, nextSlide, replaying, screen, started]);
+
   function previousSlide() {
     if (pageNumber < 2 || nextScreen || submitting.current) return;
     setFailed(false);

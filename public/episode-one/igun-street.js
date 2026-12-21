@@ -4749,6 +4749,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   collectionVehicle.lane = 3.45;
   const cashVehicle = makeV(15, collectionVehicleType === 'bus' ? 'keke' : 'bus', -10, 1, 2.2, 8);
   cashVehicle.collector = true;
+  let activeCashVehicle = cashVehicle;
   cashVehicle.lane = -3.45;
   const umbrellaKeke = makeV(5, 'keke', -2.45, 1, 6.9, 1);
   const fleet = [
@@ -4878,7 +4879,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     const lightVariant = v.lightsOff ? 1 : 0;
     if (v.type === 'keke') return kekes[lightVariant];
     const variant = v.index % buses.length;
-    return buses[v.collector && variant === 1 ? 0 : variant][lightVariant];
+    return buses[(v.collector || v.cashDelivery || v === cashVehicle) && variant === 1 ? 0 : variant][lightVariant];
   };
   function vehicleCount() {
     return traffic.length;
@@ -5156,7 +5157,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     v.route = path(
       v.dir < 0
         ? [
-            [v.lane, near],
+            [v.x, v.z],
             [v.lane, n],
             [back, n],
             [back, f],
@@ -5164,7 +5165,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
             [v.lane, far],
           ]
         : [
-            [v.lane, far],
+            [v.x, v.z],
             [v.lane, f],
             [back, f],
             [back, n],
@@ -5299,7 +5300,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   }
   function jam() {
     if (blocker) return;
-    let choices = traffic.filter((v) => v.type === 'bus' && !v.collector && !v.retire && v.state === 'cruise' && v.z > 3 && v.z < 100);
+    let choices = traffic.filter((v) => v.type === 'bus' && !v.collector && !v.cashDelivery && !v.retire && v.state === 'cruise' && v.z > 3 && v.z < 100);
     let v = choices[0];
     if (v) {
       blocker = v;
@@ -5394,6 +5395,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
         continue;
       }
       if (v.route) {
+        if (v.cashDelivery && Math.abs(v.x) > 17 && v.z > 40 && v.z < 100) v.cashDelivery = false;
         if (v.retire && player.ride !== v && Math.abs(v.x) > 17 && v.z > 40 && v.z < 100) {
           v.remove = true;
           continue;
@@ -5414,7 +5416,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
         clearPed(v);
         continue;
       }
-      if (v.state === 'cruise' && !Number.isFinite(pedAhead(v)) && tryPark(v)) continue;
+      if (v.state === 'cruise' && !v.cashDelivery && !Number.isFinite(pedAhead(v)) && tryPark(v)) continue;
       let target = v.rate * (0.92 + 0.1 * Math.sin(clock * 0.6 + v.index)),
         gap = Infinity,
         lead = null,
@@ -5486,6 +5488,10 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       }
       let gate = v.dir === 1 ? far : near,
         remaining = (gate - v.z) * v.dir;
+      if (v.cashDelivery && remaining < 0) {
+        startRoute(v);
+        continue;
+      }
       if (remaining >= 0 && remaining < 10) target = Math.min(target, 2.6 + remaining * 0.12);
       target = humpSpeed(v, target);
       let old = v.v;
@@ -6006,19 +6012,28 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   const cupidTraffic = createCupidTraffic(navigation, scale, sample, parkPath, baseYaw, pedClearance);
   function spawn(location) {
     const gate = location === 'gate';
-    const [x, z] = location === 'stall' ? [5.25, 8.7] : [3.7, -4.7];
+    const atClinic = location === 'clinic';
+    if (atClinic && !clinic) return null;
+    const facade = atClinic ? Math.abs(clinic.x) - clinic.w / 2 : 0;
+    const [x, z] = atClinic ? [clinic.side * (facade - 1.35), clinic.z]
+      : location === 'stall' ? [5.25, 8.7] : [3.7, -4.7];
+    const landmark = gate || atClinic;
     // Traffic may be parked on the requested spot. Use the closest clear approach.
     for (let r = 0; r < 6; r += 0.25) {
       for (let i = 0; i < 16; i++) {
         const a = (i * PI) / 8,
           px = x + r * Math.cos(a),
           pz = z + r * Math.sin(a);
-        if (gate && (pz > -2 || pedestrians.some(p => p !== player && Math.hypot(p.x - px, p.z - pz) < 1.2))) continue;
-        if (navigation.clear(px, pz, gate ? 0.7 : undefined) && vehicleGap(px, pz) > (gate ? 0.3 : 0.1))
-          return { x: px, z: pz };
+        if (gate && pz > -2) continue;
+        if (atClinic && (px * clinic.side < 4 || px * clinic.side > facade - 0.75 ||
+            Math.abs(pz - clinic.z) > clinic.d / 2)) continue;
+        if (landmark && pedestrians.some(p => p !== player && Math.hypot(p.x - px, p.z - pz) < 1.2)) continue;
+        if (navigation.clear(px, pz, landmark ? 0.7 : undefined) && vehicleGap(px, pz) > (landmark ? 0.3 : 0.1)) {
+          return atClinic ? { x: px, z: pz, heading: Math.atan2(clinic.x - px, clinic.z - pz) } : { x: px, z: pz };
+        }
       }
     }
-    return gate ? null : { x: 0, z: entranceZ };
+    return landmark ? null : { x: 0, z: entranceZ };
   }
   function elevation(position) {
     const { x, z } = navigation.local(position);
@@ -6053,7 +6068,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     vehicle.leadDirection = direction;
 
     if (vehicle.path) {
-      const finished = stepPath(vehicle, vehicle.path, dt, Math.min(vehicle.rate, Math.sqrt(3 * (vehicle.path.total - vehicle.path.s))));
+      const finished = stepPath(vehicle, vehicle.path, dt, Math.min(vehicle.rate, 2.2, Math.sqrt(3 * (vehicle.path.total - vehicle.path.s))));
       vehicle.blockedFor = vehicle.v < 0.05 ? (vehicle.blockedFor ?? 0) + dt : 0;
       if (finished || vehicle.blockedFor > 0.6) vehicle.path = null;
       return;
@@ -6104,7 +6119,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     return null;
   }
   function toggleCashVehicleStop() {
-    const vehicle = cashVehicle;
+    const vehicle = activeCashVehicle;
     if (vehicle.heldForPickup) {
       vehicle.heldForPickup = false;
       vehicle.lastPlayerZ = null;
@@ -6119,6 +6134,49 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     vehicle.brake = true;
     return destination;
   }
+  function handOffCashVehicle() {
+    // Recruit a moving vehicle already in the powered fleet, keeping the street's
+    // capacity and number plates stable through outages and restorations.
+    let replacement;
+    let closest = Infinity;
+    for (const v of poweredFleet) {
+      if (v.collector || v.cashDelivery || v === umbrellaKeke || v.remove ||
+          v.state !== 'cruise' || v.path || v.route || player.ride === v) continue;
+      const distance = Math.hypot(v.x - player.x, v.z - player.z);
+      if (distance >= closest) continue;
+      replacement = v;
+      closest = distance;
+    }
+    if (!replacement) return false;
+
+    const loaded = activeCashVehicle;
+    loaded.collector = false;
+    loaded.cashDelivery = true;
+    loaded.heldForPickup = false;
+    loaded.dir = Math.cos(loaded.a) < 0 ? 1 : -1;
+    // Finish the planned movement first, then resume the normal traffic loop.
+    loaded.state = 'cruise';
+    if (loaded.path) {
+      const end = loaded.path.p.at(-1);
+      loaded.dir = end[1] >= loaded.path.p.at(-2)[1] ? 1 : -1;
+      loaded.lane = end[0];
+    } else {
+      loaded.lane = loaded.x;
+      loaded.a = baseYaw(loaded);
+    }
+
+    Object.assign(replacement, {
+      collector: true,
+      heldForPickup: false,
+      lastPlayerZ: player.z,
+      leadDirection: loaded.leadDirection,
+      planDelay: 0,
+      blockedFor: 0,
+    });
+    activeCashVehicle = replacement;
+    return true;
+  }
+
   function collectionVehicleRoof(vehicle = collectionVehicle) {
     const roofHeight = vehicle.type === 'keke' ? 1.98 : BUS_ROOF_HEIGHT;
     const [x, y, z] = local([0, roofHeight, 0], vehicle);
@@ -6147,7 +6205,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       if (!reduced || nepa || traffic.some(vehicle => vehicle.retire)) update(dt / steps);
       if (actor && dt > 0) {
         followWithCollectionVehicle(dt / steps);
-        followWithCollectionVehicle(dt / steps, cashVehicle);
+        followWithCollectionVehicle(dt / steps, activeCashVehicle);
       }
     }
     if (guards.length) cupidTraffic.predict(traffic);
@@ -6214,11 +6272,12 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     advanceTraffic,
     collectionVehicleRoof,
     collectionBusPassengerPose,
-    cashVehicleRoof: () => collectionVehicleRoof(cashVehicle),
+    cashCarrier: () => activeCashVehicle,
+    cashVehicleRoof: collectionVehicleRoof,
+    handOffCashVehicle,
     toggleCashVehicleStop,
     goldenBallVehicleApproach: () => spotInFrontOfVehicle(collectionVehicle),
     collectionVehicleType,
-    cashVehicleType: cashVehicle.type,
     steerCupid: cupidTraffic.steer,
     vehicleCount,
     pickupPositions,

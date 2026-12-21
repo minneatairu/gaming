@@ -143,3 +143,68 @@ test('the clinic ticker works in the first street lighting pass', () => {
   assert.ok(light.p.every(Number.isFinite));
   assert.deepEqual(simulate(true), []);
 });
+
+test('cash fills six roof slots before handing overflow and follow duty to another vehicle', () => {
+  const streetSource = fs.readFileSync('public/episode-one/igun-street.js', 'utf8');
+  const sceneSource = fs.readFileSync('public/episode-one.js', 'utf8');
+  const simulate = new Function(`
+    const player = { x: 0, z: 10 };
+    const umbrellaKeke = { x: 0, z: 10, state: 'cruise' };
+    const original = { x: 2, z: 10, a: Math.PI, collector: true, heldForPickup: true };
+    const ballCarrier = { collector: true };
+    const nearby = { x: 1, z: 12, a: Math.PI, state: 'cruise' };
+    const farther = { x: 1, z: 20, a: Math.PI, state: 'cruise' };
+    const poweredFleet = [original, umbrellaKeke, ballCarrier, nearby, farther];
+    let activeCashVehicle = original;
+    const baseYaw = vehicle => vehicle.dir === 1 ? Math.PI : 0;
+    ${streetSource.slice(streetSource.indexOf('  function handOffCashVehicle()'), streetSource.indexOf('  function collectionVehicleRoof('))}
+    const street = { scale: 1, cashCarrier: () => activeCashVehicle, handOffCashVehicle };
+    const francCargo = new Map();
+    const scene = { add() {} };
+    class Group {
+      children = [];
+      add(child) { this.children.push(child); }
+    }
+    class Mesh {
+      position = { set() {} };
+      rotation = {};
+      add() {}
+    }
+    const THREE = { Group, Mesh };
+    const bundleWidth = 1, bundleHeight = 1, bundleDepth = 1;
+    const bundleGeometry = null, bundleMaterials = null, bandGeometry = null, bandMaterial = null;
+    const cashRoofCapacity = 6;
+    let pendingBundles = 6;
+    ${sceneSource.slice(sceneSource.indexOf('        function loadWaitingCash()'), sceneSource.indexOf('        function addBallToCollectionVehicle()'))}
+    loadWaitingCash();
+    const staysAtCapacity = activeCashVehicle === original;
+    pendingBundles = 9;
+    loadWaitingCash();
+    const handedOff = activeCashVehicle === farther && nearby.cashDelivery && original.cashDelivery &&
+      !original.collector && !original.heldForPickup && farther.collector;
+    pendingBundles = 5;
+    loadWaitingCash();
+    return { staysAtCapacity, handedOff, loads: [...francCargo.values()].map(cargo => cargo.children.length), pendingBundles };
+  `);
+  assert.deepEqual(simulate(), { staysAtCapacity: true, handedOff: true, loads: [6, 6, 6], pendingBundles: 2 });
+});
+
+test('clinic shortcut finds a clear spot in front of the facade and faces the clinic', () => {
+  const source = fs.readFileSync('public/episode-one/igun-street.js', 'utf8');
+  const spawn = new Function('clinic', 'blocked', `
+    const PI = Math.PI, entranceZ = 0, player = {};
+    const pedestrians = [player, { x: -6.75, z: 110 }];
+    const navigation = { clear: () => !blocked };
+    const vehicleGap = () => Infinity;
+    ${source.slice(source.indexOf('  function spawn(location)'), source.indexOf('  function elevation(position)'))}
+    return spawn('clinic');
+  `);
+  const clinic = { x: -10.6, z: 110, w: 5, d: 6, side: -1 };
+  const destination = spawn(clinic, false);
+  assert.ok(destination.x < -4 && destination.x > -7.35);
+  assert.ok(Math.abs(destination.z - clinic.z) <= clinic.d / 2);
+  assert.ok(Math.hypot(destination.x + 6.75, destination.z - 110) >= 1.2);
+  assert.equal(destination.heading, Math.atan2(clinic.x - destination.x, clinic.z - destination.z));
+  assert.equal(spawn(clinic, true), null);
+  assert.equal(spawn(null, false), null);
+});

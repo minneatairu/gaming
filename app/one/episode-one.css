@@ -1168,23 +1168,22 @@ body[data-episode-screenshot="true"] :is(
 }
 #episode-map-clinic:not([hidden]) {
     position: absolute;
-    z-index: 2;
-    display: grid;
-    place-items: center;
-    width: 20px;
-    height: 20px;
-    transform: translate(-50%, -50%);
+    z-index: 3;
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    transform: translate(calc(-100% + 14px), -50%);
     color: #ff93c4;
+    font: inherit;
     line-height: 1;
-    pointer-events: none;
+    cursor: pointer;
 }
-.episode-map-clinic-icon { font-size: 20px; }
-.episode-map-clinic-label {
-    position: absolute;
-    right: calc(100% + 3px);
-    font-size: .75em;
-    white-space: nowrap;
-}
+#episode-map-clinic:focus-visible { outline: 2px solid #ffe12f; outline-offset: 2px; }
+.episode-map-clinic-icon { width: 28px; font-size: 28px; }
+.episode-map-clinic-label { font-size: .75em; white-space: nowrap; }
 .episode-map-entrance {
     position: absolute;
     /* The arch sits at street z=0 and spans x=-6.75 to x=6.75 in the map projection. */
@@ -1835,7 +1834,7 @@ button.episode-map-dot:focus-visible {
 @keyframes prologue-fade { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: no-preference) {
     .episode-entry:not([data-reduced]) .intro-title span {
-        animation: prologue-fade 2s ease-in-out backwards;
+        animation: prologue-fade 1.6s ease-in-out backwards;
     }
 }
 .episode-entry[data-reduced] .prologue-page { animation: none; }
@@ -2237,7 +2236,7 @@ button.episode-map-dot:focus-visible {
         --letter-scale: calc(1 + var(--g) * (var(--rise, 1) - 1));
         --but-size: min(32vw, 54dvh);
         --gap: min(3dvh, 2rem);
-        animation: resale-grow 1.45s 2.85s cubic-bezier(.33,0,.2,1) forwards;
+        animation: resale-grow .55s 1.08s cubic-bezier(.33,0,.2,1) forwards;
         .resale-line {
             position: absolute;
             display: flex;
@@ -2264,7 +2263,7 @@ button.episode-map-dot:focus-visible {
             width: max-content;
             font-size: var(--but-size);
             translate: -50% 0;
-            animation: resale-shift .3s .2s ease-out forwards;
+            animation: resale-shift .16s .12s ease-out forwards;
             scale: calc((1 - .8 * var(--g)) * (1 - .8 * var(--g)));
             transform-origin: center bottom;
             span {
@@ -2273,7 +2272,7 @@ button.episode-map-dot:focus-visible {
                 left: calc(100% - .035em);
                 position: absolute;
                 opacity: 0;
-                animation: resale-blink .9s 1.05s steps(1) 2;
+                animation: resale-blink .38s .32s steps(1) 2;
             }
         }
         .resale-line::after { content: none; }
@@ -2294,7 +2293,7 @@ button.episode-map-dot:focus-visible {
                 top: calc(50% + var(--label-offset));
                 left: 50%;
                 transform: translateX(-50%);
-                animation: resale-labels 1ms 4.31s forwards;
+                animation: resale-labels 1ms 1.64s forwards;
             }
         }
     }
