@@ -2,7 +2,7 @@ import { createNotifications } from '/episode-one/notifications.js?v=inspection-
 import { createCharacterContacts } from '/episode-one/character-contacts.js?v=dynamic-camera';
 import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js?v=45-105';
 import { createStreetAudio } from '/episode-one/street-audio.js';
-import { createIgunStreet } from '/episode-one/igun-street.js?v=clinic-cash-parking';
+import { createIgunStreet } from '/episode-one/igun-street.js?v=keke-curtains';
 import { createHeelClick } from '/episode-one/heel-click.js';
 import { createCastLighting } from '/episode-one/cast-lighting.js';
 import { createPopulation } from '/episode-one/population.js';
@@ -346,7 +346,9 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=jewelry';
             color: 0x00884b, roughness: 1, transparent: true, opacity: 0.5, depthWrite: false,
         });
         const bundleMaterials = [paperEdge, paperEdge, paperTop, paperTop, noteFace, noteFace];
-        const cashRoofCapacity = 6;
+        const bundlesPerRoofRow = 6;
+        const cashRoofRows = 6;
+        const cashRoofCapacity = bundlesPerRoofRow * cashRoofRows;
         let pendingBundles = 0;
 
         function francBundleCount(amountUSD) {
@@ -378,17 +380,24 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=jewelry';
                 const index = cargo.children.length;
                 const bundle = new THREE.Mesh(bundleGeometry, bundleMaterials);
                 bundle.add(new THREE.Mesh(bandGeometry, bandMaterial));
-                // Put the six bundles lengthwise on the roof, centered for a partial load.
-                const rowSpacing = bundleDepth * (vehicle.type === 'bus' ? 1.55 : 1.14);
+                const column = index % bundlesPerRoofRow;
+                // Fill each roof-wide row from the center out, then build a row above it.
+                const slot = (column % 2 === 0 ? -1 : 1) * (Math.floor(column / 2) + 0.5);
+                const spacing = bundleDepth * (vehicle.type === 'bus' ? 1.55 : 1.14);
                 const roofCenter = vehicle.type === 'bus' ? 0 : -0.18 * street.scale;
                 cargo.add(bundle);
-                for (const [slot, note] of cargo.children.entries()) {
-                    note.position.set(
-                        Math.sin(slot * 2.3) * bundleWidth * 0.055,
-                        bundleHeight * 1.015 / 2,
-                        roofCenter + (slot - index / 2) * rowSpacing,
-                    );
-                    note.rotation.y = Math.sin(slot * 1.4) * 0.035;
+                bundle.position.x = Math.sin(index * 2.3) * bundleWidth * 0.055;
+                bundle.position.z = roofCenter + slot * spacing;
+                bundle.rotation.y = Math.sin(index * 1.4) * 0.025;
+
+                let base = 0;
+                for (let i = column; i <= index; i += bundlesPerRoofRow) {
+                    const note = cargo.children[i];
+                    const load = (index - i) / bundlesPerRoofRow;
+                    note.scale.y = 1 - 0.12 * load / (load + 3);
+                    const height = bundleHeight * 1.015 * note.scale.y;
+                    note.position.y = base + height / 2;
+                    base += height;
                 }
                 pendingBundles--;
                 if (cargo.children.length === cashRoofCapacity) {
@@ -1488,7 +1497,10 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=jewelry';
         let advanceCollectionPassenger;
         function positionCollectionPassenger() {
             if (!collectionPassenger) return;
-            const { x, y, z, yaw } = street.collectionBusPassengerPose();
+            const pose = street.collectionBusPassengerPose();
+            collectionPassenger.visible = Boolean(pose);
+            if (!pose) return;
+            const { x, y, z, yaw } = pose;
             collectionPassenger.position.set(x, y, z);
             collectionPassenger.rotation.y = yaw;
         }
