@@ -2,7 +2,7 @@ import { createNotifications } from '/episode-one/notifications.js?v=funding-pro
 import { createCharacterContacts } from '/episode-one/character-contacts.js?v=dynamic-camera';
 import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js?v=45-105';
 import { createStreetAudio } from '/episode-one/street-audio.js';
-import { createIgunStreet } from '/episode-one/igun-street.js?v=clinic-ticker-light-fix';
+import { createIgunStreet } from '/episode-one/igun-street.js?v=passenger-floor-contact';
 import { createHeelClick } from '/episode-one/heel-click.js';
 import { createCastLighting } from '/episode-one/cast-lighting.js';
 import { createPopulation } from '/episode-one/population.js';
@@ -1520,7 +1520,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=cash-stop';
         const cupidFinishes = createCupidFinishes(THREE, cupidColor);
         const venusStyle = createVenusStyle(THREE, loader, stylePreview, cupidFinishes.ear);
         let collectionPassenger;
-        let collectionPassengerMixer;
+        let advanceCollectionPassenger;
         function positionCollectionPassenger() {
             if (!collectionPassenger) return;
             const { x, y, z, yaw } = street.collectionBusPassengerPose();
@@ -1939,12 +1939,12 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=cash-stop';
             });
             applyCastFill(cupid);
             const clip = seatedCupidClip(asset);
-            if (clip) {
-                collectionPassengerMixer = new THREE.AnimationMixer(cupid);
-                const sitIdle = collectionPassengerMixer.clipAction(clip);
+            const mixer = clip?.duration > 0 ? new THREE.AnimationMixer(cupid) : null;
+            if (mixer) {
+                const sitIdle = mixer.clipAction(clip);
                 sitIdle.setLoop(THREE.LoopRepeat, Infinity).play();
                 // Sample the seated pose before measuring the model for the doorway.
-                collectionPassengerMixer.setTime(clip.duration * 0.25);
+                mixer.setTime(clip.duration * 0.25);
             } else {
                 // Some CUPID assets supply walking only. Bend the loaded rig into a seated pose.
                 for (const [joint, direction] of [
@@ -1970,20 +1970,67 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=cash-stop';
             const seatPose = new THREE.Group();
             seatPose.add(cupid);
             seatPose.rotation.x = 0.55;
-            const bounds = new THREE.Box3().setFromObject(seatPose, true);
+            const meshes = [];
+            cupid.traverse(node => {
+                if (node.isMesh && node.visible && node.geometry.attributes.position) meshes.push(node);
+            });
+            const vertex = new THREE.Vector3();
+            function measurePose() {
+                // Update the rig before reading skinned vertices. The rest-pose bounds
+                // do not describe where the seated legs touch the floor.
+                seatPose.updateMatrixWorld(true);
+                const bounds = new THREE.Box3();
+                let contactZ = -Infinity;
+                for (const mesh of meshes) {
+                    for (let i = 0; i < mesh.geometry.attributes.position.count; i++) {
+                        mesh.getVertexPosition(i, vertex).applyMatrix4(mesh.matrixWorld);
+                        if (vertex.y < bounds.min.y) contactZ = vertex.z;
+                        else if (vertex.y === bounds.min.y) contactZ = Math.max(contactZ, vertex.z);
+                        bounds.expandByPoint(vertex);
+                    }
+                }
+                return { bounds, contactZ };
+            }
+
+            const { bounds } = measurePose();
             const size = bounds.getSize(new THREE.Vector3());
             if (size.x <= 0 || size.y <= 0 || !Number.isFinite(size.lengthSq())) return;
             const poseScale = Math.min(0.94 / size.y, 0.79 / size.x) * street.scale;
             seatPose.scale.setScalar(poseScale);
-            bounds.setFromObject(seatPose, true);
 
+            const sampleCount = mixer ? 16 : 1;
+            const floorOffsets = [];
+            let outermostContact = -Infinity;
+            for (let i = 0; i < sampleCount; i++) {
+                mixer?.setTime(clip.duration * i / sampleCount);
+                const sample = measurePose();
+                floorOffsets.push(-sample.bounds.min.y);
+                outermostContact = Math.max(outermostContact, sample.contactZ);
+            }
+            mixer?.setTime(clip.duration * 0.25);
+            seatPose.updateMatrixWorld(true);
             const headBone = bones.find(bone => /(?:^|[:_. -]|mixamorig)head$/i.test(bone.name));
             const head = headBone?.getWorldPosition(new THREE.Vector3());
+            // Allow the head to lean through the doorway while keeping the seated contact
+            // point inside the main floor edge (0.05 m outside the passenger anchor).
+            const outward = 0.28 * street.scale - (head?.z ?? bounds.max.z * poseScale);
             seatPose.position.set(
-                -(head?.x ?? (bounds.min.x + bounds.max.x) / 2),
-                -bounds.min.y,
-                0.24 * street.scale - (head?.z ?? bounds.max.z),
+                -(head?.x ?? (bounds.min.x + bounds.max.x) * poseScale / 2),
+                floorOffsets[mixer ? sampleCount / 4 : 0],
+                Math.min(outward, 0.03 * street.scale - outermostContact),
             );
+            if (mixer) {
+                advanceCollectionPassenger = delta => {
+                    mixer.update(delta);
+                    const frame = (mixer.time % clip.duration) * sampleCount / clip.duration;
+                    const index = Math.floor(frame);
+                    seatPose.position.y = THREE.MathUtils.lerp(
+                        floorOffsets[index],
+                        floorOffsets[(index + 1) % sampleCount],
+                        frame - index,
+                    );
+                };
+            }
             collectionPassenger = new THREE.Group();
             collectionPassenger.add(seatPose);
             scene.add(collectionPassenger);
@@ -2330,7 +2377,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=cash-stop';
             }
 
             const delta = clock.getDelta();
-            if (!settings.reduced) collectionPassengerMixer?.update(Math.min(delta, 0.1));
+            if (!settings.reduced) advanceCollectionPassenger?.(Math.min(delta, 0.1));
             advancePower(delta);
             sceneTime += delta;
             updateEpisodeTimecode();
