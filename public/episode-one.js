@@ -1903,7 +1903,9 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=cash-stop';
         function scaleCupid(model, bounds = new THREE.Box3().setFromObject(model)) {
             const size = bounds.getSize(new THREE.Vector3());
             const maxDimension = Math.max(size.x, size.y, size.z) || 1;
-            model.scale.setScalar(9.5 / maxDimension);
+            const scale = 9.5 / maxDimension;
+            model.scale.setScalar(scale);
+            return scale;
         }
 
         function addCollectionPassenger(asset) {
@@ -2042,7 +2044,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=cash-stop';
 
                 applyCastFill(clone);
                 const box = new THREE.Box3().setFromObject(clone);
-                scaleCupid(clone, box);
+                const finalScale = scaleCupid(clone, box);
 
                 box.setFromObject(clone);
                 clone.position.y = -box.min.y;
