@@ -162,3 +162,18 @@ test('replay drains frame time and renews presence without stepping the local si
   assert.equal(beats, 1);
   assert.equal(ctx.sceneTime, 55);
 });
+
+test('retry passes the front-of-arch spawn and heading into Venus startup', async () => {
+  const calls = [];
+  const ctx = vm.createContext({
+    selectedIdia: null, entranceState: 'idle', sceneEntry: { dataset: { idia: 'B', retry: 'true' } },
+    idiaRosterItem: null, idiaName: () => 'Venus', setIdiaLabel() {},
+    document: { getElementById() {} }, loadingElement: { style: {} },
+    street: { spawn(location) { assert.equal(location, 'gate'); return { x: 3, z: -4 }; } },
+    idiaPlayer: { active: true, start(variant, destination) { calls.push([variant, { ...destination }]); } },
+  });
+  vm.runInContext(runtime.slice(start, end), ctx);
+  await ctx.startSelectedIdia();
+  assert.deepEqual(calls, [['B', { x: 3, z: -4, heading: Math.atan2(-3, 4) }]]);
+  assert.equal(ctx.entranceState, 'waiting-for-idia');
+});

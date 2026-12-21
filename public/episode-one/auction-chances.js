@@ -7,14 +7,14 @@ export function createAuctionChances(items, random = Math.random) {
   }
   const valid = pool.slice(0, 8);
   const remaining = new Set(valid.map(item => item.id));
-  const validIDs = new Set(remaining);
+  const seen = new Set();
   let chances = 3;
   return {
     valid,
     select(id) {
-      if (!chances) return { kind: 'ignored' };
+      if (!chances || seen.has(id)) return { kind: 'ignored' };
+      seen.add(id);
       if (remaining.delete(id)) return { kind: 'collected' };
-      if (validIDs.has(id)) return { kind: 'ignored' };
       return { kind: 'wrong', chances: --chances };
     },
   };

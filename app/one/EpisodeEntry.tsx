@@ -19,7 +19,7 @@ const fundingReadTimeMs = 4000;
 // Shared by the gameplay HUD and the intro, which are sibling elements.
 const labelStyle = { '--venus-shadow': characterShadow(Math.PI / 4) } as CSSProperties;
 
-type Screen = 'title' | typeof narrative[number] | 'question' | 'mission' | 'hold';
+type Screen = 'title' | typeof narrative[number] | 'question' | 'mission' | 'hold' | 'retry';
 
 export default function EpisodeEntry({ children }: { children: ReactNode }) {
   const [initialScreen, setInitialScreen] = useState<Screen>('title');
@@ -83,13 +83,14 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
   const [preparing, setPreparing] = useState(false);
   const preparedScene = useRef<Promise<() => void> | null>(null);
   const entering = initialScreen === 'mission';
+  const retrying = initialScreen === 'retry';
   const [fading, setFading] = useState(false);
   const [countComplete, setCountComplete] = useState(false);
   const [sceneFailed, setSceneFailed] = useState(false);
 
   useEffect(() => {
     if (!preparing || preparedScene.current) return;
-    const url = '/episode-one.js?v=keke-mirror-glass';
+    const url = '/episode-one.js?v=retry-at-gate';
     const scene = import(/* webpackIgnore: true */ url).then(async module => {
       await module.ready;
       return module.beginEpisode;
@@ -126,17 +127,18 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
   }, [entering]);
 
   useEffect(() => {
-    if (!entering || !countComplete || !preparedScene.current) return;
+    if (!(retrying || (entering && countComplete)) || !preparedScene.current) return;
     let disposed = false;
-    let timer: number;
+    let timer: number | undefined;
     // Give players time to read the final funding goal while the scene prepares.
-    const briefing = new Promise<void>(resolve => {
+    const briefing = retrying ? Promise.resolve() : new Promise<void>(resolve => {
       timer = window.setTimeout(resolve, fundingReadTimeMs);
     });
     Promise.all([briefing, preparedScene.current]).then(([, beginEpisode]) => {
       if (disposed) return;
       beginEpisode();
-      setFading(true);
+      if (retrying) setStarted(true);
+      else setFading(true);
       playSession.current ??= crypto.randomUUID();
       void fetch('/api/game-plays', {
         method: 'POST',
@@ -146,7 +148,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
       }).catch(() => {});
     }).catch(() => { if (!disposed) setSceneFailed(true); });
     return () => { disposed = true; clearTimeout(timer); };
-  }, [entering, countComplete]);
+  }, [entering, countComplete, retrying]);
   const [auction, setAuction] = useState<typeof items>([]);
   useEffect(() => {
     const retryPrefix = '#retry=';
@@ -161,7 +163,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
     if (!retryItems.every(item => item !== undefined)) return;
     setAuction(retryItems);
     setPreparing(true);
-    setInitialScreen('mission');
+    setInitialScreen('retry');
   }, []);
   const [supporters, setSupporters] = useState<number | null>(null);
   const [hold, setHold] = useState<number | null>(null);
@@ -376,6 +378,9 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
           </div>
           {failed && <p role="alert">Couldn’t save your choice. Please try again.</p>}
         </>}
+        {screen === 'retry' && (sceneFailed
+          ? <p role="alert">The scene couldn’t load. Check your connection and WebGL support, then reload.</p>
+          : <p role="status">Loading Igùn Street…</p>)}
         {screen === 'mission' && (sceneFailed
           ? <p role="alert">The scene couldn’t load. Check your connection and WebGL support, then reload.</p>
           : <MissionBriefing onComplete={setCountComplete} playerCount={supporters} playCount={playCount} reduced={reduced} />)}
@@ -405,8 +410,9 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
         ref={sceneRef}
         tabIndex={-1}
         data-idia={preparing ? 'B' : undefined}
+        data-retry={retrying || undefined}
         data-briefing={entering && !started || undefined}
-        data-preloading={preparing && !entering || undefined}
+        data-preloading={preparing && !entering && !started || undefined}
         data-revealing={fading && !started || undefined}
         aria-hidden={started ? undefined : true}
       >

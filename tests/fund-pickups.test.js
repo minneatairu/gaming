@@ -86,7 +86,7 @@ test('object names appear nearby, fade on departure and clear when collected', (
   assert.deepEqual(batches, [0, 5]);
 });
 
-test('a session draws eight unique valid lots and closes on the third wrong attempt', () => {
+test('a session draws eight unique valid lots and closes on the third distinct wrong item', () => {
   const source = fs.readFileSync('public/episode-one/auction-chances.js', 'utf8');
   const create = new Function(source.replace('export function', 'return function'))();
   const lots = Array.from({ length: 15 }, (_, i) => ({ id: 'lot-' + i }));
@@ -97,9 +97,10 @@ test('a session draws eight unique valid lots and closes on the third wrong atte
   assert.deepEqual(session.select(lots[0].id), { kind: 'ignored' });
   for (const [index, chances] of [[8, 2], [9, 1], [10, 0]]) {
     assert.deepEqual(session.select(lots[index].id), { kind: 'wrong', chances });
+    assert.deepEqual(session.select(lots[index].id), { kind: 'ignored' });
   }
   assert.deepEqual(session.select(lots[1].id), { kind: 'ignored' });
   const retry = create(lots, () => 0.999);
   assert.notDeepEqual(retry.valid, session.valid);
-  assert.deepEqual(retry.select(lots[12].id), { kind: 'wrong', chances: 2 });
+  assert.deepEqual(retry.select(lots[8].id), { kind: 'wrong', chances: 2 });
 });
