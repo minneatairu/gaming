@@ -1,10 +1,10 @@
-import { createBblCinematic } from '/episode-one/bbl-cinematic.js?v=clinic-rest';
+import { createBblCinematic } from '/episode-one/bbl-cinematic.js?v=clinic-cash';
 import { createAuctionChances } from '/episode-one/auction-chances.js?v=distinct-strikes';
-import { createNotifications } from '/episode-one/notifications.js?v=inspection-hint';
+import { createNotifications } from '/episode-one/notifications.js?v=reading-exit';
 import { createCharacterContacts } from '/episode-one/character-contacts.js?v=dynamic-camera';
 import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js?v=45-105';
 import { createStreetAudio } from '/episode-one/street-audio.js';
-import { createIgunStreet } from '/episode-one/igun-street.js?v=clinic-door';
+import { createIgunStreet } from '/episode-one/igun-street.js?v=clinic-cash';
 import { createHeelClick } from '/episode-one/heel-click.js';
 import { createCastLighting } from '/episode-one/cast-lighting.js';
 import { createPopulation } from '/episode-one/population.js';
@@ -19,7 +19,7 @@ import { createCupidFinishes, finishCupidMesh, chooseCupidColor, chooseOrangeCup
 import { createStylePreview } from '/episode-one/style-preview.js?v=medals';
 import { createVenusStyle } from '/episode-one/venus-style.js?v=jewelry';
 import { createPlayerMenu } from '/episode-one/player-menu.js?v=chapter-profile';
-import { createIdiaPlayer } from '/episode-one/idia-player.js?v=quadruped-hopping';
+import { createIdiaPlayer } from '/episode-one/idia-player.js?v=quadruped-grounding';
 
         import * as THREE from 'three';
         import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -306,7 +306,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=quadruped-hoppin
             window.clearTimeout(wrongItemTimer);
             if (chances > 0) {
                 playWrongItemCue();
-                selectionWarning.textContent = 'WRONG ITEM — ' + count.toUpperCase() + '.';
+                selectionWarning.querySelector('.wrong-item-chances').textContent = count;
                 selectionWarning.hidden = false;
                 wrongItemTimer = window.setTimeout(() => { selectionWarning.hidden = true; }, 2600);
                 return false;
@@ -1793,12 +1793,18 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=quadruped-hoppin
             if (resumeReadingAudio) audioCtx.suspend().catch(() => {});
             readPrompt.hidden = true;
             visibleSign = null;
-            notices.showStatsHint('');
+            notices.showStatsHint('Click or press Esc to exit');
             return true;
         }
 
         readPrompt.addEventListener('click', () => openReadableSign());
         window.addEventListener('keydown', event => {
+            if (readingDialog.open && event.key === 'Escape') {
+                event.preventDefault();
+                event.stopImmediatePropagation();
+                readingDialog.close();
+                return;
+            }
             if (event.code !== 'KeyR' || event.repeat || event.defaultPrevented ||
                 event.altKey || event.ctrlKey || event.metaKey ||
                 event.target?.closest?.('input, textarea, select, [contenteditable]')) return;
@@ -1818,10 +1824,13 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=quadruped-hoppin
                 : street.toggleCashVehicleStop([...francCargo.keys()]);
             if (destination) idiaPlayer.relocate(destination);
         });
-        readingDialog.addEventListener('click', event => {
-            if (event.pointerType === 'touch') readingDialog.close();
+        readingDialog.addEventListener('click', () => readingDialog.close());
+        readingDialog.addEventListener('cancel', event => {
+            event.preventDefault();
+            readingDialog.close();
         });
         readingDialog.addEventListener('close', () => {
+            notices.showStatsHint('');
             if (resumeReadingAudio) resumeAudioContext();
             resumeReadingAudio = false;
             updateReadableSign();
@@ -2248,8 +2257,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=quadruped-hoppin
                 const box = new THREE.Box3().setFromObject(clone);
                 const finalScale = scaleCupid(clone, box);
 
-                box.setFromObject(clone);
-                clone.position.y = -box.min.y;
+                box.setFromObject(clone, true);
 
                 rotatingWorld.add(clone);
 
@@ -2272,7 +2280,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=quadruped-hoppin
                 const patrolRadius = 15 + Math.random() * 3;
                 const startPos = new THREE.Vector3(
                     Math.cos(patrolAngle) * patrolRadius,
-                    GROUND_LEVEL,
+                    GROUND_LEVEL - box.min.y,
                     Math.sin(patrolAngle) * patrolRadius
                 );
 
@@ -2435,7 +2443,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=quadruped-hoppin
             const canReadSign = visibleSign && !isPaused && !isInfoModalOpen();
             const plateNumber = visibleSign?.vehicle?.plateNumber;
             const readHint = plateNumber ? `Press R to read ${plateNumber}’s rear window.` : 'Press R to read.';
-            notices.showStatsHint(inspectionDialog.open ? 'Esc to zoom out' : canReadSign ? readHint : canReadStats && visibleCharacter
+            notices.showStatsHint(inspectionDialog.open ? inspectionExitHint() : canReadSign ? readHint : canReadStats && visibleCharacter
                 ? hoveringVenus ? `Click ${idiaName()} to read stats` : 'Click cupid to read stats'
                 : '');
 
@@ -2475,6 +2483,30 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=quadruped-hoppin
         function playCinematicCue(cue) {
             const ctx = audioCtx;
             if (ctx?.state !== 'running' || !masterGainNode || !globalVolume) return;
+            if (cue === 'screech') {
+                const duration = 0.65;
+                const start = ctx.currentTime;
+                const buffer = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * duration), ctx.sampleRate);
+                const samples = buffer.getChannelData(0);
+                for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
+                const noise = trackSceneAudioNode(ctx.createBufferSource());
+                noise.buffer = buffer;
+                const squeal = ctx.createBiquadFilter();
+                squeal.type = 'bandpass';
+                squeal.Q.value = 11;
+                squeal.frequency.setValueAtTime(920, start);
+                squeal.frequency.exponentialRampToValueAtTime(2400, start + 0.16);
+                squeal.frequency.exponentialRampToValueAtTime(1200, start + duration);
+                const gain = ctx.createGain();
+                gain.gain.setValueAtTime(0.001, start);
+                gain.gain.exponentialRampToValueAtTime(0.65, start + 0.07);
+                gain.gain.exponentialRampToValueAtTime(0.001, start + duration);
+                noise.connect(squeal).connect(gain).connect(masterGainNode);
+                noise.onended = () => { noise.disconnect(); squeal.disconnect(); gain.disconnect(); };
+                noise.start(start);
+                noise.stop(start + duration);
+                return;
+            }
             const notes = cue === 'tick' ? [2300] : cue === 'reveal'
                 ? [196, 261.63, 329.63, 392, 523.25] : [392, 493.88, 587.33, 783.99];
             const start = ctx.currentTime;
@@ -2528,6 +2560,12 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=quadruped-hoppin
             resumeAudioContext();
             bblCinematic = createBblCinematic({
                 THREE, root: sceneRoot, world: rotatingWorld, camera, controls, street, player: idiaPlayer, ground: GROUND_LEVEL,
+                cashArrival: () => {
+                    const active = street.cashCarrier();
+                    const loaded = francCargo.has(active) ? active : [...francCargo.keys()].findLast(
+                        vehicle => !vehicle.remove && vehicle.state !== 'clinic-parked');
+                    return street.clinicCashSequence(loaded, playCinematicCue);
+                },
                 companion: makeClinicCupid, sound: playCinematicCue, reduced: () => settings.reduced,
                 lighting: { get: () => streetBlackout, set: applyStreetPower },
                 onReady: () => fundDialog.dispatchEvent(new Event('bbl-completion-ready')),
@@ -2918,7 +2956,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=quadruped-hoppin
             inspection = { id, position: fromCamera, target: fromTarget, returning: false };
             cameraFocusTransition = { fromCamera, fromTarget, toCamera, toTarget: target, elapsed: 0, duration: 0.55 };
             inspectionDialog.showModal();
-            notices.showStatsHint('Esc to zoom out');
+            notices.showStatsHint(inspectionExitHint());
             setHoveredCharacter(null);
             playSelectionSound();
         }
@@ -2942,6 +2980,10 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=quadruped-hoppin
                 Math.min(size.x, size.z), bus);
         }
 
+        function inspectionExitHint() {
+            return inspection?.id?.isGroup ? 'Click outside or press Esc to zoom out' : 'Click or press Esc to exit';
+        }
+
         function returnFromInspection() {
             if (!inspection || inspection.returning) return;
             inspection.returning = true;
@@ -2958,6 +3000,10 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=quadruped-hoppin
         });
         inspectionDialog.addEventListener('click', event => {
             if (!inspection || inspection.returning) return;
+            if (!inspection.id?.isGroup) {
+                returnFromInspection();
+                return;
+            }
             const bounds = sceneCanvas.getBoundingClientRect();
             if (!bounds.width || !bounds.height) return;
             cupidPointer.set(2 * (event.clientX - bounds.left) / bounds.width - 1,
@@ -2969,9 +3015,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=quadruped-hoppin
                     if (mesh.isMesh) meshes.push(mesh);
                 });
             }
-            const hit = inspection.id?.isGroup
-                ? cupidRaycaster.intersectObjects(meshes, false).length > 0
-                : street.inspectableSignAtRay(idiaPlayer.visibleModel.position, cupidRaycaster.ray, true)?.id === inspection.id;
+            const hit = cupidRaycaster.intersectObjects(meshes, false).length > 0;
             if (!hit) returnFromInspection();
         });
 

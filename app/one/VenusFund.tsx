@@ -92,10 +92,10 @@ export default function VenusFund() {
     return () => modal.removeEventListener("bbl-completion-ready", summarize);
   }, []);
 
-  function chooseFactory(choice: "KEEP" | "INVEST") {
-    credit(choice);
+  function investInFactory() {
+    credit("INVEST");
     setEnding(null);
-    dialog.current?.dispatchEvent(new CustomEvent("bbl-completion-exit", { detail: { choice } }));
+    dialog.current?.dispatchEvent(new CustomEvent("bbl-completion-exit", { detail: { choice: "INVEST" } }));
   }
 
   const returning = useRef<number | null>(null);
@@ -155,8 +155,8 @@ export default function VenusFund() {
           <h1 id="fund-question" tabIndex={-1} className="prologue-copy">Why stop at one BBL?<br />Let&apos;s build a BBL Factory.</h1>
           <p>Keep your balance and finish, or invest toward {usd(factoryGoal)}.</p>
           <div className="intro-responses">
-            <GameButton size="large" type="button" onClick={() => chooseFactory("KEEP")}>FINISH GAME</GameButton>
-            <GameButton size="large" type="button" onClick={() => chooseFactory("INVEST")}>INVEST</GameButton>
+            <GameButton size="large" type="button" onClick={() => window.location.reload()}>Finish Game</GameButton>
+            <GameButton size="large" type="button" onClick={investInFactory}>Invest</GameButton>
           </div>
         </> : (ending === "summary" || phase === "complete") && <>
           <article className="fund-certificate" aria-labelledby="fund-question">

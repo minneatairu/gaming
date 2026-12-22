@@ -5377,7 +5377,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     horns++;
     audio?.horn(v);
   }
-  function stepPath(v, r, dt, target) {
+  function stepPath(v, r, dt, target, acceleration = 2.2) {
     target = humpSpeed(v, target);
     let q = sample(r, r.s),
       look = sample(r, r.s + 2.6);
@@ -5413,7 +5413,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       target = Math.min(target, pedStop(v, pedGap));
       yieldToPed(v, dt, target < 0.35 && v.v < 0.7);
     } else clearPed(v);
-    v.v += C(target - v.v, -(pedGap !== Infinity ? 9 : 5.7) * dt, 2.2 * dt);
+    v.v += C(target - v.v, -(pedGap !== Infinity ? 9 : 5.7) * dt, acceleration * dt);
     let ns = Math.min(r.total, r.s + Math.max(0, v.v) * dt),
       p = sample(r, ns);
     if (occupied(v, p.x, p.z, p.a, 0.1)) {
@@ -5511,7 +5511,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       }
     }
     for (const v of traffic) {
-      if (v.collector || v === umbrellaKeke) continue;
+      if (v.collector || v.cinematicCash || v === umbrellaKeke) continue;
       v.cooldown = Math.max(0, v.cooldown - dt);
       if (v.state === 'clinic-parked') continue;
       if (v.state === 'parked') {
@@ -6429,6 +6429,72 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     const [x, y, z] = local([-0.65, BUS_FLOOR_HEIGHT, 0.01], bus);
     return { x: x * scale, y: groundLevel + y * scale, z: (entranceZ - z) * scale, yaw: -bus.a - PI / 2, bus };
   }
+  // Drive the loaded vehicle independently of the time-lapse traffic clock.
+  function clinicCashSequence(vehicle, sound) {
+    if (!clinic || !vehicle || vehicle.remove) return null;
+    const clinicX = clinic.side * 4.55;
+    const bay = [clinic.z + 4.8, clinic.z - 4.8, clinic.z + 10.1].find(z =>
+      z > near + 3 && z < far - 3 && !occupied(vehicle, clinicX, z, 0, 0.35));
+    if (bay === undefined) return null;
+
+    const dir = bay >= vehicle.z ? 1 : -1;
+    const lane = dir * 2.4;
+    const waypoints = [
+      [vehicle.x, vehicle.z],
+      [lane, vehicle.z + dir * Math.min(5, Math.abs(bay - vehicle.z) * 0.25)],
+      [lane, bay - dir * Math.min(7, Math.abs(bay - vehicle.z) * 0.4)],
+      [clinicX, bay],
+    ];
+    const approach = path(waypoints.filter((point, i) => !i ||
+      Math.hypot(point[0] - waypoints[i - 1][0], point[1] - waypoints[i - 1][1]) > 0.01), 3);
+    const previousLights = vehicle.lightsOff;
+    let route = approach;
+    let leaving = false;
+    let parked = false;
+    let finished = false;
+    let braking = false;
+    if (player.ride === vehicle) player.ride = null;
+    vehicle.cinematicCash = true;
+    vehicle.heldForPickup = false;
+    vehicle.lightsOff = false;
+    sound('screech');
+
+    function stop() {
+      if (finished) return;
+      finished = true;
+      delete vehicle.cinematicCash;
+      vehicle.lightsOff = previousLights;
+      vehicle.v = 0;
+      vehicle.brake = false;
+    }
+
+    return {
+      update(dt) {
+        if (finished || parked) return;
+        const remaining = route.total - route.s;
+        if (!leaving && !braking && remaining < 9 && vehicle.v > 3) {
+          braking = true;
+          sound('screech');
+        }
+        const target = Math.min(15, Math.max(0.8, Math.sqrt(18 * remaining)));
+        if (!stepPath(vehicle, route, dt, target, 9)) return;
+        vehicle.v = 0;
+        if (leaving) stop();
+        else parked = true;
+      },
+      depart() {
+        if (finished) return;
+        const exitZ = vehicle.z + dir * 20 < far - 2 && vehicle.z + dir * 20 > near + 2
+          ? vehicle.z + dir * 20 : vehicle.z - dir * 20;
+        route = path([[vehicle.x, vehicle.z], [lane, (vehicle.z + exitZ) / 2], [lane, exitZ]], 3);
+        parked = false;
+        leaving = true;
+        sound('screech');
+      },
+      stop,
+    };
+  }
+
   function advanceTraffic(dt, actor, guards = [], allowJams = false, reduced = false, cinematic = false) {
     // Let normal traffic move during the entrance without consuming the initial grace period.
     if (!allowJams || reduced) nextJam = clock + dt + firstJamDelay;
@@ -6568,6 +6634,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     collectionVehicleRoof,
     collectionBusPassengerPose,
     cashCarrier: () => activeCashVehicle,
+    clinicCashSequence,
     cashVehicleRoof: collectionVehicleRoof,
     handOffCashVehicle,
     sendCashVehicleToClinic,
