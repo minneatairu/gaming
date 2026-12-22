@@ -166,6 +166,16 @@ export function createStreetNavigation(scale, entranceZ, obstacles, vehicleGap) 
     while (previous[best] !== start) best = previous[best];
     return point(best);
   }
+  function lineClear(from, target, radius = 0.7) {
+    const a = local(from), b = local(target);
+    const distance = Math.hypot(b.x - a.x, b.z - a.z);
+    const steps = Math.max(1, Math.ceil(distance * 4));
+    for (let i = 1; i <= steps; i++) {
+      const t = i / steps;
+      if (!clear(a.x + (b.x - a.x) * t, a.z + (b.z - a.z) * t, radius)) return false;
+    }
+    return true;
+  }
   function cinematicRoute(from, target) {
     const start = nearest(from), goal = nearest(target);
     const previous = new Int32Array(reachable.length).fill(-1);
@@ -184,7 +194,22 @@ export function createStreetNavigation(scale, entranceZ, obstacles, vehicleGap) 
     const route = [target];
     for (let cell = goal; cell !== start; cell = previous[cell]) route.push(point(cell));
     route.push(point(start), from);
-    return route.reverse();
+    const raw = route.reverse();
+    // Prune redundant 4-way grid corners while keeping every segment clear of solid obstacles.
+    const smooth = [raw[0]];
+    let cursor = 0;
+    while (cursor < raw.length - 1) {
+      let farthest = cursor + 1;
+      for (let i = raw.length - 1; i > cursor + 1; i--) {
+        if (lineClear(raw[cursor], raw[i], 0.7)) {
+          farthest = i;
+          break;
+        }
+      }
+      smooth.push(raw[farthest]);
+      cursor = farthest;
+    }
+    return smooth;
   }
   return { clear, overlapDepth, canWalk, floor, patrol, waypoint, cinematicRoute, mapPosition, vehicleMarker, local };
 }

@@ -27,6 +27,8 @@ const auctionImports = {
     '../auctioneer/proceeds': load('app/auctioneer/proceeds.ts', {}),
     '../auctioneer/useAuctioneer': {}, '../auctioneer/catalogue.module.css': {},
   }),
+  './PlayerUsername': load('app/one/PlayerUsername.tsx', {}),
+  './username': load('app/one/username.ts', {}),
   '../auctioneer/generateAuctionList': load('app/auctioneer/generateAuctionList.ts', {}),
   '../auctioneer/items.json': { default: require('../app/auctioneer/items.json') },
 };
@@ -90,17 +92,28 @@ test('Play prepares Venus B once while HOLD leaves the scene hidden without an a
       return [state[index], value => { state[index] = value; }];
     },
   };
+  let assignedUsername = null;
   const Entry = load('app/one/EpisodeEntry.tsx', {
     ...auctionImports,
     react: hooks,
+    './username': load('app/one/username.ts', {}, {
+      localStorage: {
+        getItem: key => key === 'unconditional-username' ? assignedUsername : null,
+        setItem: (key, value) => {
+          if (key === 'unconditional-username') assignedUsername = value;
+          else assert.fail('unexpected username cache write');
+        },
+      },
+    }),
     '@/lib/title-theme': load('lib/title-theme.ts', {}),
     '../../public/episode-one/character-shadow': load('public/episode-one/character-shadow.js', {}),
   }, {
     window, AbortController, AbortSignal, crypto: require('node:crypto'),
     localStorage: {
-      getItem: key => key === 'bbl-intro-visitor' ? visitor : rememberedChoice,
+      getItem: key => key === 'bbl-intro-visitor' ? visitor : key === 'unconditional-username' ? assignedUsername : rememberedChoice,
       setItem: (key, value) => {
         if (key === 'bbl-intro-visitor') visitor = value;
+        else if (key === 'unconditional-username') assignedUsername = value;
         else assert.fail('unexpected intro cache write');
       },
     },
@@ -150,7 +163,7 @@ test('Play prepares Venus B once while HOLD leaves the scene hidden without an a
   effects.find(effect => effect.name === 'scheduleIntroSlide')();
   assert.equal(scheduledSlide, undefined);
   assert.match(renderToStaticMarkup(render()[1]), /Will U fund her <strong>BBL<\/strong> or hold the Benin Bronzes in the <strong>West<\/strong>\?/);
-  const hold = findButton('HOLD');
+  const hold = findButton('Hold');
   await Promise.all([hold(), hold()]);
   const [inactive, outcome] = render();
   assert.equal(inactive.props.children.props.children, game);
@@ -158,12 +171,16 @@ test('Play prepares Venus B once while HOLD leaves the scene hidden without an a
   assert.equal(inactive.props['aria-hidden'], true);
   assert.equal(inactive.props.children.props.value.length, 0);
   assert.match(renderToStaticMarkup(outcome), /class="mission-amount venus-label".*aria-label="You \+ 11" aria-live="polite".*Visitors have chosen to HOLD/);
-  findButton('RECONSIDER')();
-  await findButton('FUND')();
+  assert.equal(assignedUsername, null);
+  findButton('Reconsider')();
+  await findButton('Fund')();
   assert.deepEqual(submissions, [{ visitor, choice: 'HOLD' }, { visitor, choice: 'FUND' }]);
-  assert.match(renderToStaticMarkup(render()[1]), /YOUR MISSION.*\$17,145/);
-  assert.match(renderToStaticMarkup(render()[1]), /LIQUIDATE.*WORTH OF BENIN BRONZES.*<strong>1.*Player supports the BBL/);
-  assert.doesNotMatch(renderToStaticMarkup(render()[1]), /<button/);
+  assert.match(assignedUsername, /^unconditional_[a-z]+$/);
+  const missionHtml = renderToStaticMarkup(render()[1]);
+  assert.ok(missionHtml.includes(assignedUsername), 'Fund mission page should display the generated username');
+  assert.match(missionHtml, /YOUR MISSION.*\$17,145/);
+  assert.match(missionHtml, /LIQUIDATE.*WORTH OF BENIN BRONZES.*<strong>1.*Player supports the BBL/);
+  assert.doesNotMatch(missionHtml, /<button/);
   const [scene, exiting] = render();
   assert.equal(scene.props.children.props.children, game);
   const auction = scene.props.children.props.value;
@@ -200,8 +217,8 @@ test('Play prepares Venus B once while HOLD leaves the scene hidden without an a
   for (let i = 0; i < 2; i++) replayButton('Continue')();
   assert.equal(replayButton('Continue'), undefined);
   assert.match(renderToStaticMarkup(render()[2]), /Repatriation is unconditional/);
-  assert.equal(replayButton('FUND'), undefined);
-  assert.equal(replayButton('HOLD'), undefined);
+  assert.equal(replayButton('Fund'), undefined);
+  assert.equal(replayButton('Hold'), undefined);
   replayButton('Return to Game')();
   info.open = true;
   begin();

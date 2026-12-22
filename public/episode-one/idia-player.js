@@ -1,5 +1,5 @@
 import { playerFootprint } from './character-contacts.js';
-import { createIdiaMetalGlints, jewelryMeshes } from '/episode-one/idia-metal-glints.js?v=jewelry';
+import { createIdiaMetalGlints, jewelryMeshes } from '/episode-one/idia-metal-glints.js?v=light-flares';
 import { finishUnlockedPlayer } from '/episode-one/cast.js?v=walker-leopard';
 import { applyIdiaSilver, applyIdiaFit } from '/episode-one/idia-fits.js?v=q-materials';
 import { applyBodysuitHead, createHeadMask } from '/episode-one/idia-bodysuit.js?v=playable-head-finish';
@@ -17,6 +17,8 @@ const ENTRANCE_END_RADIUS = 44;
 const MAX_CAMERA_TARGET_HEIGHT = PLAYER_HEIGHT * 1.65;
 const WALK_SPEED = 2.2; // metres per second
 const SHOE_CLEARANCE = 0.015;
+const GUM_ZOOM_DELAY = 120;
+const GUM_POP_PEAK = 0.2;
 
 const movementKeys = new Map([
   ['KeyQ', 'q'], ['KeyE', 'e'], ['ShiftLeft', 'shift'], ['ShiftRight', 'shift'],
@@ -39,14 +41,26 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
   const initialFov = camera.fov;
   let jumpRequested = false;
   let bubblePeak = 0, gumClipTime = 0, gumPopped = false;
-  const gumSize = new THREE.Vector3();
+  let gumIdleTime = 0, gumZoomBlend = 0;
+  const gumFocus = new THREE.Vector3();
+  const gumCameraPos = new THREE.Vector3();
+  const followPos = new THREE.Vector3();
+  const glintProbe = new THREE.Vector3();
   let drag = null;
   let placement = null;
+
+  function resetGumZoom() {
+    gumIdleTime = 0;
+    gumZoomBlend = 0;
+  }
 
   function clearInput() {
     motion.clearMomentum();
     onGumSound?.(null);
+    gumPopped = false;
     bubblePeak = 0;
+    gumClipTime = 0;
+    gumIdleTime = 0;
     keys.clear();
     jumpRequested = false;
     drag = null;
@@ -79,6 +93,7 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
   for (const button of document.querySelectorAll('[data-player-action]')) {
     button.addEventListener('click', () => {
       if (!root.visible || entranceCamera) return;
+      gumIdleTime = 0;
       switch (button.dataset.playerAction) {
         case 'view': toggleView(); break;
         case 'center': motion.recenter(); break;
@@ -89,17 +104,21 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
   }
   canvas.addEventListener('pointerdown', event => {
     if (!playing() || !event.isPrimary || event.button !== 0) return;
+    gumIdleTime = 0;
     canvas.setPointerCapture(event.pointerId);
     drag = { id: event.pointerId, x: event.clientX, y: event.clientY };
   });
   canvas.addEventListener('pointermove', event => {
     if (!playing() || drag?.id !== event.pointerId) return;
-    motion.drag((event.clientX - drag.x) * controls.rotateSpeed, (event.clientY - drag.y) * controls.rotateSpeed);
+    const dx = event.clientX - drag.x;
+    const dy = event.clientY - drag.y;
+    if (Math.hypot(dx, dy) > 2) gumIdleTime = 0;
+    motion.drag(dx * controls.rotateSpeed, dy * controls.rotateSpeed);
     drag.x = event.clientX;
     drag.y = event.clientY;
   });
   canvas.addEventListener('lostpointercapture', event => { if (drag?.id === event.pointerId) drag = null; });
-  bindCameraZoom(canvas, playing, motion);
+  bindCameraZoom(canvas, playing, motion, () => { gumIdleTime = 0; });
   const followTarget = new THREE.Vector3();
   const cameraShift = new THREE.Vector3();
   const shoeBounds = new THREE.Box3();
@@ -135,16 +154,18 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
     if (glints === undefined) {
       const meshes = jewelryMeshes(character);
       glints = meshes.length ? createIdiaMetalGlints({
-        THREE, root, meshes, count: 4, minSize: PLAYER_HEIGHT * .25, sizeVariation: PLAYER_HEIGHT * .15,
+        THREE, root, meshes, count: 4, minSize: PLAYER_HEIGHT * .95, sizeVariation: PLAYER_HEIGHT * .55,
       }) : null;
     }
-    glints?.update(step);
+    const light = street.lightAt?.(facePosition(glintProbe));
+    glints?.update(step, light ? light.intensity : 1, light);
   }
 
   function stop() {
     clearGlints();
     untilHeelStrike = 0;
     clearInput();
+    resetGumZoom();
     requestId++;
     requested = false;
     selectPlacement(null);
@@ -191,6 +212,7 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
     if (signal?.aborted) return;
     untilHeelStrike = 0;
     clearInput();
+    resetGumZoom();
     character.mixer.stopAllAction();
     clearGlints();
     root.remove(character.motionVisual);
@@ -323,6 +345,7 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
       if (movementKeys.has(event.code)) event.preventDefault();
       return;
     }
+    gumIdleTime = 0;
     if (event.code === 'KeyV' || event.code === 'KeyR') {
       if (event.defaultPrevented) return;
       event.preventDefault();
@@ -392,7 +415,7 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
     root.position.set(player.x * street.scale, groundLevel + motion.footHeight() * street.scale,
       (street.entranceZ - player.z) * street.scale);
     root.rotation.y = Math.PI - player.a;
-    if (wasRiding !== !!player.ride) status.textContent = player.ride ? (player.ride.type === 'keke' ? 'Riding keke roof' : 'Riding bus roof') : '';
+    if (wasRiding !== !!player.ride) status.textContent = player.ride ? `Riding ${player.ride.type || 'vehicle'} roof` : '';
     if (['B', 'Q'].includes(character.variant)) {
       if (landed) { untilHeelStrike = 0; strikeHeel(); }
       else if (distance > 0 && !motion.airborne) {
@@ -419,17 +442,23 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
       character.idle?.play();
     }
     character.mixer.update(step);
-    if (character.variant === 'B' && character.gumMesh && distance < 0.001 && !motion.airborne && character.idle?.isRunning()) {
-      character.gumMesh.updateWorldMatrix(true, false);
+    const gumTarget = character.gumBone ?? character.gumMesh;
+    if (character.variant === 'B' && gumTarget && distance < 0.001 && !motion.airborne && character.idle?.isRunning()) {
       if (character.idle.time < gumClipTime) { gumPopped = false; bubblePeak = 0; }
       gumClipTime = character.idle.time;
-      const size = character.gumMesh.getWorldScale(gumSize).length();
-      if (!gumPopped && bubblePeak > 0 && size < bubblePeak * 0.55) {
+      const size = measureGumBubble(gumTarget);
+      if (!gumPopped && bubblePeak >= GUM_POP_PEAK && size < bubblePeak * 0.55) {
         onGumSound?.('pop'); gumPopped = true; bubblePeak = size;
       } else {
         bubblePeak = Math.max(bubblePeak, size);
       }
-    } else { onGumSound?.(null); bubblePeak = 0; }
+      gumIdleTime += step;
+    } else {
+      gumPopped = false;
+      bubblePeak = 0;
+      gumClipTime = 0;
+      gumIdleTime = 0;
+    }
 
     if (character.variant === 'Q') {
       character.motionVisual.rotation.set(0, 0, 0);
@@ -475,6 +504,20 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
     visual.position.y = baseVisualY + lift;
   }
 
+  function facePosition(target = new THREE.Vector3()) {
+    if (!character) return root.getWorldPosition(target);
+    root.updateMatrixWorld(true);
+    if (character.faceBone) {
+      character.faceBone.getWorldPosition(target);
+      // head.x sits at the base of the skull; lift slightly to the eyes/face midpoint.
+      target.y += character.height * (character.variant === 'B' ? 0.055 : 0.03);
+    } else {
+      root.getWorldPosition(target);
+      target.y += character.height * (character.variant === 'B' ? 0.80 : 0.68);
+    }
+    return target;
+  }
+
   function followCamera(step) {
     const view = motion.camera(step, contacts.cameraBoxes());
     const fov = THREE.MathUtils.radToDeg(2 * Math.atan(284 / (motion.perspective === 'third' ? 570 : 650)));
@@ -482,17 +525,53 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
       camera.fov = fov;
       camera.updateProjectionMatrix();
     }
-    camera.position.set(view.x * street.scale, groundLevel + view.y * street.scale,
+    followPos.set(view.x * street.scale, groundLevel + view.y * street.scale,
       (street.entranceZ - view.z) * street.scale);
     const reach = Math.max(0.1, view.distance) * street.scale;
-    controls.target.set(Math.sin(view.yaw) * Math.cos(view.pitch), Math.sin(view.pitch),
-      -Math.cos(view.yaw) * Math.cos(view.pitch)).multiplyScalar(reach).add(camera.position);
+    followTarget.set(Math.sin(view.yaw) * Math.cos(view.pitch), Math.sin(view.pitch),
+      -Math.cos(view.yaw) * Math.cos(view.pitch)).multiplyScalar(reach).add(followPos);
+
+    const chewing = character?.variant === 'B' && character?.gumMesh &&
+      !motion.airborne && !entranceCamera && !reducedMotion() &&
+      gumIdleTime >= GUM_ZOOM_DELAY;
+    const targetBlend = chewing ? 1 : 0;
+    const blendRate = chewing ? 3.2 : 7.5;
+    gumZoomBlend += (targetBlend - gumZoomBlend) * (1 - Math.exp(-blendRate * step));
+    if (gumZoomBlend < 0.001 && !chewing) gumZoomBlend = 0;
+
+    if (gumZoomBlend > 0) {
+      facePosition(gumFocus);
+      // Frame a front 3/4 portrait aligned with her head turn in IDLE BUBBLE GUM.
+      const portraitYaw = root.rotation.y + 0.35;
+      const portraitDistance = character.height * 0.80;
+      // Compensate for the gameplay camera's vertical view offset so her face stays centered.
+      const viewShift = camera.view?.enabled ? camera.view.offsetY / camera.view.fullHeight : 0;
+      const visibleHeight = 2 * portraitDistance * Math.tan(THREE.MathUtils.degToRad(camera.fov * 0.5));
+      const targetY = gumFocus.y + viewShift * visibleHeight;
+      gumCameraPos.set(
+        gumFocus.x + Math.sin(portraitYaw) * portraitDistance,
+        targetY,
+        gumFocus.z + Math.cos(portraitYaw) * portraitDistance,
+      );
+      gumFocus.y = targetY;
+      const clearance = street.cinematicCamera?.(gumFocus, gumCameraPos);
+      if (typeof clearance === 'number' && clearance < 0.99) {
+        gumCameraPos.lerpVectors(gumFocus, gumCameraPos, Math.max(0.35, clearance));
+      }
+      const smooth = gumZoomBlend * gumZoomBlend * (3 - 2 * gumZoomBlend);
+      camera.position.lerpVectors(followPos, gumCameraPos, smooth);
+      controls.target.lerpVectors(followTarget, gumFocus, smooth);
+    } else {
+      camera.position.copy(followPos);
+      controls.target.copy(followTarget);
+    }
     camera.lookAt(controls.target);
     camera.updateMatrixWorld();
   }
 
   function relocate({ x, z, heading }) {
     clearInput();
+    resetGumZoom();
     character?.motionVisual.rotation.set(0, 0, 0);
     character?.motionVisual.scale.setScalar(1);
     motion.reset(x, z, heading);
@@ -504,6 +583,7 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
 
   function poseForCinematic(position, yaw, delta, visible = true, walking = false) {
     clearInput();
+    resetGumZoom();
     character.hop?.stop();
     const distance = Math.hypot(position.x - root.position.x, position.z - root.position.z);
     if (visible && walking && delta > 0 && distance > 0) {
@@ -525,11 +605,16 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
       character.idle?.play();
     }
     character.mixer.update(delta);
-    if (visible) alignShoesToGround();
+    if (visible) {
+      alignShoesToGround();
+      updateGlints(delta);
+    } else {
+      glints?.update(delta, 0);
+    }
   }
 
   return {
-    start, stop, update, switchPlayer, preparePlayer, relocate, poseForCinematic, clearInput, followCamera,
+    start, stop, update, switchPlayer, preparePlayer, relocate, poseForCinematic, clearInput, followCamera, facePosition,
     get footprint() { return character?.footprint; },
     get variant() { return character?.variant; },
     get height() { return character?.height ?? PLAYER_HEIGHT; },
@@ -564,6 +649,14 @@ export function createPlayerPreparer({ THREE, silverEnvMap, createMetalEnvMap, a
     visual.position.set(-center.x, -bounds.min.y, -center.z).multiplyScalar(visual.scale.x);
     const shoes = [];
     let gumMesh = null;
+    let gumBone = null;
+    let faceBone = null;
+    model.traverse(node => {
+      if (!node.isBone) return;
+      const clean = node.name.replace(/[^a-z0-9]/gi, '').toLowerCase();
+      if (/^(?:mixamorig\d*|def|bip01)?headx$/.test(clean)) faceBone = node;
+      else if (!faceBone && /^(?:mixamorig\d*|def|bip01)?head$/.test(clean)) faceBone = node;
+    });
     const prints = new Set();
     const metals = new Map();
     const jewelry = new Map();
@@ -604,6 +697,7 @@ export function createPlayerPreparer({ THREE, silverEnvMap, createMetalEnvMap, a
           bubblegum ??= new THREE.MeshStandardMaterial({ color: 0xff77bc, roughness: 0.35, fog: false });
           node.material = bubblegum;
           gumMesh = node;
+          gumBone = findGumBone(node);
           return;
         }
         for (let part = node; part && part !== model; part = part.parent) {
@@ -685,7 +779,7 @@ export function createPlayerPreparer({ THREE, silverEnvMap, createMetalEnvMap, a
       mixer,
       motionVisual, squash: new THREE.Vector3(1, 1, 1), unitScale: new THREE.Vector3(1, 1, 1), spin: 0, spinning: false,
       visual,
-      shoes, prints, metals, jewelry, gumMesh,
+      shoes, prints, metals, jewelry, gumMesh, gumBone, faceBone,
       baseVisualY: visual.position.y,
       hop: hoppingClip ? mixer.clipAction(hoppingClip.clone()) : null,
       walk: walkClip ? mixer.clipAction(walkClip) : null,
@@ -724,9 +818,37 @@ export function leopardMaterial(THREE, leopardMap, repeat = 1) {
 }
 
 
+export function findGumBone(mesh) {
+  const bones = mesh?.skeleton?.bones;
+  const indices = mesh?.geometry?.attributes?.skinIndex;
+  const weights = mesh?.geometry?.attributes?.skinWeight;
+  if (!bones?.length || !indices || !weights) return null;
+  const totals = new Float32Array(bones.length);
+  const add = (j, w) => {
+    if (w > 0 && j >= 0 && j < totals.length) totals[j] += w;
+  };
+  for (let i = 0; i < indices.count; i++) {
+    add(indices.getX(i), weights.getX(i));
+    add(indices.getY(i), weights.getY(i));
+    add(indices.getZ(i), weights.getZ(i));
+    add(indices.getW(i), weights.getW(i));
+  }
+  let best = -1, bestWeight = 0;
+  for (let j = 0; j < totals.length; j++) {
+    if (totals[j] > bestWeight) { bestWeight = totals[j]; best = j; }
+  }
+  return best >= 0 ? bones[best] : null;
+}
+
+export function measureGumBubble(target) {
+  if (!target?.scale) return 0;
+  const { x, y, z } = target.scale;
+  return Math.min(Math.abs(x), Math.abs(y), Math.abs(z));
+}
+
 // Chromium and Firefox send pinch as small Ctrl-wheel deltas.
 // Safari reports a cumulative scale relative to gesturestart.
-export function bindCameraZoom(canvas, playing, motion) {
+export function bindCameraZoom(canvas, playing, motion, onZoom) {
   let scale = null;
   canvas.addEventListener('wheel', event => {
     if (!playing()) return;
@@ -734,6 +856,7 @@ export function bindCameraZoom(canvas, playing, motion) {
     if (event.ctrlKey && scale !== null) return;
     const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? canvas.clientHeight : 1;
     motion.zoom(event.deltaY * unit * (event.ctrlKey ? 10 : 1));
+    onZoom?.();
   }, { passive: false });
 
   canvas.addEventListener('gesturestart', event => {
@@ -747,6 +870,7 @@ export function bindCameraZoom(canvas, playing, motion) {
     // Invert the scale ratio for the camera's exponential distance control.
     motion.zoom(1000 * Math.log(scale / event.scale));
     scale = event.scale;
+    onZoom?.();
   }, { passive: false });
   canvas.addEventListener('gestureend', () => { scale = null; });
 }

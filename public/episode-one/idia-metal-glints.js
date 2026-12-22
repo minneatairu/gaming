@@ -6,25 +6,42 @@ export function glintEnvelope(progress) {
 
 export function createIdiaMetalGlints({ THREE, root, meshes, count = 8, renderOrder = 0, minSize = 14, sizeVariation = 6, random = Math.random }) {
   const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = 256;
+  canvas.width = canvas.height = 512;
   const context = canvas.getContext('2d');
-  const glow = context.createRadialGradient(128, 128, 0, 128, 128, 12);
+  const glow = context.createRadialGradient(256, 256, 0, 256, 256, 10);
   glow.addColorStop(0, 'rgba(255,255,255,1)');
-  glow.addColorStop(0.2, 'rgba(240,249,255,.9)');
+  glow.addColorStop(0.25, 'rgba(245,250,255,.85)');
   glow.addColorStop(1, 'rgba(230,245,255,0)');
   context.fillStyle = glow;
-  context.fillRect(0, 0, 256, 256);
-  context.translate(128, 128);
+  context.fillRect(0, 0, 512, 512);
+  context.translate(256, 256);
   context.rotate(-0.28);
-  for (let axis = 0; axis < 2; axis++) {
-    const ray = context.createLinearGradient(-126, 0, 126, 0);
+  const drawRay = (length, thickness, peakAlpha) => {
+    const ray = context.createLinearGradient(-length, 0, length, 0);
     ray.addColorStop(0, 'rgba(255,255,255,0)');
-    ray.addColorStop(0.45, 'rgba(235,247,255,.6)');
-    ray.addColorStop(0.5, 'rgba(255,255,255,1)');
-    ray.addColorStop(0.55, 'rgba(235,247,255,.6)');
+    ray.addColorStop(0.15, `rgba(235,247,255,${peakAlpha * 0.5})`);
+    ray.addColorStop(0.35, `rgba(245,252,255,${peakAlpha * 0.9})`);
+    ray.addColorStop(0.5, `rgba(255,255,255,${peakAlpha})`);
+    ray.addColorStop(0.65, `rgba(245,252,255,${peakAlpha * 0.9})`);
+    ray.addColorStop(0.85, `rgba(235,247,255,${peakAlpha * 0.5})`);
     ray.addColorStop(1, 'rgba(255,255,255,0)');
     context.fillStyle = ray;
-    context.fillRect(-126, -0.35, 252, 0.7);
+    context.beginPath();
+    context.moveTo(-length, 0);
+    context.lineTo(0, -thickness);
+    context.lineTo(length, 0);
+    context.lineTo(0, thickness);
+    context.closePath();
+    context.fill();
+  };
+  for (let axis = 0; axis < 2; axis++) {
+    drawRay(254, 1.5, 0.22);
+    drawRay(254, 0.7, 1);
+    context.rotate(Math.PI / 2);
+  }
+  context.rotate(Math.PI / 4);
+  for (let axis = 0; axis < 2; axis++) {
+    drawRay(95, 0.55, 0.45);
     context.rotate(Math.PI / 2);
   }
   const texture = new THREE.CanvasTexture(canvas);
@@ -44,6 +61,7 @@ export function createIdiaMetalGlints({ THREE, root, meshes, count = 8, renderOr
   const musePools = ['museone', 'musetwo', 'musethree'].map(name => eligible.filter(mesh => museLabel(mesh) === name));
   const accessoryMeshes = eligible.filter(mesh => !museLabel(mesh));
   let clusterTimer = 2 + random() * 3;
+  let wasLit = false;
   const glints = Array.from({ length: count }, (_, index) => {
     // Muse glints render over the mesh so a surface vertex cannot bury their rays.
     const material = new THREE.SpriteMaterial({ map: texture, transparent: true,
@@ -58,6 +76,7 @@ export function createIdiaMetalGlints({ THREE, root, meshes, count = 8, renderOr
   });
   function reset() {
     clusterTimer = 2 + random() * 3;
+    wasLit = false;
     glints.forEach((glint, index) => {
       glint.age = -index * 0.45 - random();
       glint.mesh = null;
@@ -71,18 +90,44 @@ export function createIdiaMetalGlints({ THREE, root, meshes, count = 8, renderOr
       glints.forEach(glint => glint.sprite.material.dispose());
       texture.dispose();
     },
-    update(delta, opacity = 1) {
-      group.visible = root.visible && eligible.length > 0;
+    update(delta, opacity = 1, tint = null) {
+      const lit = opacity > 0.02;
+      group.visible = root.visible && eligible.length > 0 && lit;
+      if (!lit) {
+        if (wasLit) {
+          for (const glint of glints) {
+            glint.mesh = null;
+            glint.sprite.visible = false;
+            if (glint.age > 0) glint.age = -0.3 - random();
+          }
+          wasLit = false;
+        }
+        return;
+      }
       if (!group.visible || delta <= 0) return;
+      if (!wasLit && opacity >= 0.2) {
+        let woken = 0;
+        for (const glint of glints) {
+          if (!glint.mesh && glint.pool.length) {
+            glint.age = -woken * 0.14;
+            if (++woken >= 2) break;
+          }
+        }
+        wasLit = true;
+      }
       root.updateMatrixWorld(true);
       clusterTimer -= delta;
       if (clusterTimer <= 0) {
         // Occasionally overlap a few flashes across the three muses and other accessories.
         clusterTimer = 3 + random() * 5;
-        const count = 2 + Math.floor(random() * 3);
+        const burstCount = 2 + Math.floor(random() * 3);
         const available = glints.filter(glint => !glint.mesh);
-        for (const glint of available.slice(0, count)) glint.age = -random() * 0.2;
+        for (const glint of available.slice(0, burstCount)) glint.age = -random() * 0.2;
       }
+      const sizeScale = 0.65 + 0.35 * opacity;
+      const tr = tint ? tint.r : 1;
+      const tg = tint ? tint.g : 1;
+      const tb = tint ? tint.b : 1;
       for (const glint of glints) {
         glint.age += delta;
         if (glint.age < 0 || !glint.pool.length) continue;
@@ -105,8 +150,9 @@ export function createIdiaMetalGlints({ THREE, root, meshes, count = 8, renderOr
         glint.sprite.position.copy(position);
         const intensity = glintEnvelope(glint.age / glint.duration);
         glint.sprite.material.opacity = intensity * opacity;
+        glint.sprite.material.color?.setRGB(tr, tg, tb);
         // Sprites are children of the unscaled character root.
-        glint.sprite.scale.setScalar(glint.size);
+        glint.sprite.scale.setScalar(glint.size * sizeScale);
         glint.sprite.visible = true;
       }
     },

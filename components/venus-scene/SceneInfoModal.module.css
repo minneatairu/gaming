@@ -1,5 +1,5 @@
 .dialog {
-  --rule: 1px solid rgb(244 230 208 / 21%);
+  --rule: var(--panel-surface-border, 1px solid rgb(244 230 208 / 21%));
   --space: clamp(20px, 4vw, 72px);
   position: fixed;
   inset: 0;
@@ -11,16 +11,12 @@
   overflow: hidden;
   border: var(--rule);
   border-radius: 20px;
-  background: transparent;
   color: var(--episode-ui-color, #f4e6d0);
   color-scheme: dark;
   font: 700 1rem/1.6 var(--app-font);
-  backdrop-filter: blur(24px) brightness(.55);
-  -webkit-backdrop-filter: blur(24px) brightness(.55);
   box-shadow: 0 24px 90px #0005;
 }
 .dialog[open] { display: flex; flex-direction: column; }
-.dialog::backdrop { background: transparent; }
 .dialog button {
   background: none;
   border: none;
@@ -31,13 +27,23 @@
 }
 .dialog :focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
 .dialog header {
-  padding: 18px var(--space) 0;
+  padding: 20px var(--space) 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.titleRow {
   display: flex;
   align-items: center;
-  gap: clamp(18px, 5vw, 90px);
+  justify-content: space-between;
+  gap: 16px;
+}
+.title {
+  margin: 0;
+  font: 700 clamp(22px, 2.2vw, 32px)/1.15 var(--app-font);
+  letter-spacing: .02em;
 }
 .dialog [role=tablist] {
-  flex: 1;
   display: flex;
   gap: 8px;
 }
@@ -64,15 +70,19 @@
   flex: 1;
   overflow: auto;
   overscroll-behavior: contain;
-  padding: var(--space);
+  padding: var(--space) 0;
   scrollbar-color: #f4e6d055 transparent;
 }
+.dialog .flushSection { padding-inline: 0; }
 .dialog article, .dialog dl {
-  max-width: 48rem;
-  margin: 0 auto;
+  max-width: none;
+  margin: 0;
   font-size: clamp(16px, 1.35vw, 21px);
   line-height: 1.75;
   text-wrap: pretty;
+}
+.dialog article > :not(button) {
+  padding-inline: max(var(--space), calc((100% - 48rem) / 2));
 }
 .dialog p, .dialog h2, .dialog dd { margin: 0; }
 .dialog article p + p { margin-top: 1.4em; }
@@ -86,12 +96,13 @@
   text-wrap: balance;
   margin-bottom: .7em;
 }
-.dialog dl > div { padding: 1.1em 0; border-bottom: var(--rule); }
+.dialog dl > div { padding: 1.1em max(var(--space), calc((100% - 48rem) / 2)); border-bottom: var(--rule); }
 .dialog dl > div:first-child { padding-top: 0; }
 .dialog dt { font-size: 1.24em; line-height: 1.35; font-weight: 700; }
 .dialog dd:not(:empty) { margin-top: .6em; color: #f4e6d0bd; }
 .dialog .bindings {
-  max-width: 616px;
+  max-width: none;
+  margin: 0;
   font: 700 14px/1.4 var(--app-font);
   text-wrap: wrap;
   color: #f4e6d0;
@@ -101,10 +112,10 @@
   justify-content: space-between;
   align-items: center;
   gap: 8px;
-  padding: 10px 0;
+  padding: 10px max(var(--space), calc((100% - 616px) / 2));
   min-height: 30px;
   box-sizing: content-box;
-  border-bottom: 1px solid rgb(244 230 208 / 19%);
+  border-bottom: var(--rule);
 }
 .dialog .bindings dt { font: inherit; }
 .dialog .bindings dd:not(:empty) {
@@ -126,12 +137,13 @@
 }
 @media (max-width: 760px) {
   .dialog { width: 94vw; height: 88dvh; --space: 16px; }
-  .dialog header { padding: 8px 10px 0; gap: 6px; }
+  .dialog header { padding: 12px 14px 0; gap: 10px; }
   .dialog [role=tab] { flex: auto; font-size: clamp(10px, 3vw, 14px); }
   .dialog form button { width: 34px; height: 34px; }
 }
 .dialog #replay-intro {
   margin-top: 1.4em;
+  margin-inline: max(var(--space), calc((100% - 48rem) / 2));
   padding: .45em 1.1em;
   border: var(--rule);
   border-radius: 100px;
@@ -139,18 +151,20 @@
 .dialog #replay-intro:hover { background: #f4e6d00d; }
 
 .guide {
-  max-width: 42rem;
-  margin-inline: auto;
   font-size: clamp(14px, 1.1vw, 17px);
   line-height: 1.45;
 }
 .guide ol { padding: 0; margin: 0; list-style: none; }
 .guide li {
-  padding-block: .85em;
+  padding: .85em max(var(--space), calc((100% - 42rem) / 2));
   border-bottom: var(--rule);
 }
 .guide li:first-child { padding-top: 0; }
 .guide h2 { font-size: 1.12em; font-weight: 700; }
+.guide > h2, .guide > p {
+  padding-inline: max(var(--space), calc((100% - 42rem) / 2));
+}
+.guide > h2 { margin-top: 1em; }
 .guide li p { color: #f4e6d0bd; margin-top: .15em; }
 .guide > p { margin-top: 1em; }
 .guide strong { font-weight: 700; }

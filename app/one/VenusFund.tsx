@@ -4,6 +4,7 @@ import GameButton from '@/components/GameButton';
 import Image from "next/image";
 import { useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
 import VenusMenu from "./VenusMenu";
+import { usePlayerUsername } from "./PlayerUsername";
 import { creditFund, dollars, emptyFund, factoryGoal, finances, tiers, usd, type BronzeSale } from "./funding";
 
 function Receipt({ index, rows, paid, back }: {
@@ -39,6 +40,7 @@ function Receipt({ index, rows, paid, back }: {
 }
 
 export default function VenusFund() {
+  const username = usePlayerUsername();
   const [fund, credit] = useReducer(creditFund, emptyFund);
   const { receipts } = fund;
   const { saved, lots, percent, phase, target, progress, outstanding, balance, personal, factory, proceeds } = finances(fund);
@@ -159,9 +161,33 @@ export default function VenusFund() {
           </div>
         </> : (ending === "summary" || phase === "complete") && <>
           <article className="fund-certificate" aria-labelledby="fund-question">
-            <h1 id="fund-question" tabIndex={-1}>Certificate of BBL</h1>
-            <p>The player hereby acknowledges the unconditional return of the Benin Bronzes and authorizes their subsequent liquidation pursuant to the articles below.</p>
-            <dl>
+            <span className="cert-corner cert-corner-tl" aria-hidden="true">
+              <svg viewBox="0 0 40 40" fill="none"><path d="M2 38V6a4 4 0 0 1 4-4h32M8 38V11a3 3 0 0 1 3-3h27M2 16h8M16 2v8" stroke="currentColor" strokeWidth="1.2" /><circle cx="11" cy="11" r="2" fill="currentColor" /></svg>
+            </span>
+            <span className="cert-corner cert-corner-tr" aria-hidden="true">
+              <svg viewBox="0 0 40 40" fill="none"><path d="M2 38V6a4 4 0 0 1 4-4h32M8 38V11a3 3 0 0 1 3-3h27M2 16h8M16 2v8" stroke="currentColor" strokeWidth="1.2" /><circle cx="11" cy="11" r="2" fill="currentColor" /></svg>
+            </span>
+            <span className="cert-corner cert-corner-bl" aria-hidden="true">
+              <svg viewBox="0 0 40 40" fill="none"><path d="M2 38V6a4 4 0 0 1 4-4h32M8 38V11a3 3 0 0 1 3-3h27M2 16h8M16 2v8" stroke="currentColor" strokeWidth="1.2" /><circle cx="11" cy="11" r="2" fill="currentColor" /></svg>
+            </span>
+            <span className="cert-corner cert-corner-br" aria-hidden="true">
+              <svg viewBox="0 0 40 40" fill="none"><path d="M2 38V6a4 4 0 0 1 4-4h32M8 38V11a3 3 0 0 1 3-3h27M2 16h8M16 2v8" stroke="currentColor" strokeWidth="1.2" /><circle cx="11" cy="11" r="2" fill="currentColor" /></svg>
+            </span>
+            <header className="cert-header">
+              <svg className="cert-crest" viewBox="0 0 64 36" fill="none" aria-hidden="true">
+                <path d="M8 22c6-1 10-5 12-10-3 6-2 11 2 14M56 22c-6-1-10-5-12-10 3 6 2 11-2 14" stroke="currentColor" strokeWidth="1.15" strokeLinecap="round" />
+                <path d="M14 27c5 0 9-2 12-6M50 27c-5 0-9-2-12-6" stroke="currentColor" strokeWidth="1.1" strokeLinecap="round" />
+                <circle cx="32" cy="18" r="9.5" stroke="currentColor" strokeWidth="1.25" />
+                <circle cx="32" cy="18" r="6.5" stroke="currentColor" strokeWidth=".75" strokeDasharray="1.8 1.8" />
+                <path d="M32 12.2l1.6 4.2 4.2 1.6-4.2 1.6L32 23.8l-1.6-4.2-4.2-1.6 4.2-1.6z" fill="currentColor" />
+              </svg>
+              <p className="cert-issuer">Igùn Street Registry of Unconditional Repatriation</p>
+              <h1 id="fund-question" tabIndex={-1}>BBL Certification</h1>
+              <div className="cert-divider" aria-hidden="true"><span /></div>
+              <p className="cert-preamble">Be it known to all whom these presents may come</p>
+            </header>
+            <p className="cert-attestation">{username ?? "The player"} hereby acknowledges the unconditional return of the Benin Bronzes and authorizes their subsequent liquidation pursuant to the articles below.</p>
+            <dl className="cert-ledger">
               <div><dt>Beneficiary</dt><dd>Venus</dd></div>
               <div><dt><strong>Benin Bronzes</strong> liquidated</dt><dd>{lots.toLocaleString("en-US")}</dd></div>
               <div><dt>Proceeds from liquidation</dt><dd>{usd(proceeds)}</dd></div>
@@ -169,14 +195,49 @@ export default function VenusFund() {
               <div><dt>BBL Factory expenditure</dt><dd>{usd(factory)}</dd></div>
               <div><dt>Remaining balance</dt><dd>{usd(balance)}</dd></div>
             </dl>
-            <section>
-              <h2>Article I: Unconditional Title</h2>
-              <p>The recipient reserves the right to deaccession, alter, exchange, or otherwise transfer returned Benin Bronzes without the authorization of the returning Museum.</p>
-            </section>
-            <section>
-              <h2>Article II: Unconditional Allocation</h2>
-              <p>Proceeds from returned Benin Bronzes may be allocated toward the cosmetic modification and maintenance of the beneficiary&apos;s body.</p>
-            </section>
+            <div className="cert-articles">
+              <section>
+                <h2>Article I: Unconditional Title</h2>
+                <p>The recipient reserves the right to deaccession, alter, exchange, or otherwise transfer returned Benin Bronzes without the authorization of the returning Museum.</p>
+              </section>
+              <section>
+                <h2>Article II: Unconditional Allocation</h2>
+                <p>Proceeds from returned Benin Bronzes may be allocated toward the cosmetic modification and maintenance of the beneficiary&apos;s body.</p>
+              </section>
+            </div>
+            <div className="cert-footer">
+              <div className="cert-signature">
+                <span className="cert-sig-mark">{username ?? "The player"}</span>
+                <span className="cert-sig-rule" aria-hidden="true" />
+                <span className="cert-sig-label">Authorized Signatory</span>
+              </div>
+              <div className="cert-seal" aria-hidden="true">
+                <svg viewBox="0 0 110 124" fill="none">
+                  <path d="M38 78L27 119l14-8 11 11 7-42z" fill="#0b523b" />
+                  <path d="M72 78l11 41-14-8-11 11-7-42z" fill="#11694c" />
+                  <path d="M38 78l-9 37 11-6 9 9 6-38" stroke="#8be3be" strokeWidth=".9" opacity=".68" />
+                  <path d="M72 78l9 37-11-6-9 9-6-38" stroke="#8be3be" strokeWidth=".9" opacity=".68" />
+                  <circle cx="55" cy="52" r="41" fill="#0f6c4e" stroke="#8be3be" strokeWidth="2" strokeDasharray="3.2 2.4" />
+                  <circle cx="55" cy="52" r="37" fill="url(#certSealGrad)" stroke="#a7f3d0" strokeWidth="1.4" />
+                  <circle cx="55" cy="52" r="30.5" stroke="#d1fae5" strokeWidth=".85" strokeDasharray="2 2" opacity=".82" />
+                  <circle cx="55" cy="52" r="22" stroke="#a7f3d0" strokeWidth="1" />
+                  <path d="M55 36l3.4 9.5 9.8.4-7.7 6 2.7 9.5L55 55.8l-8.2 5.6 2.7-9.5-7.7-6 9.8-.4z" fill="#d1fae5" />
+                  <defs>
+                    <radialGradient id="certSealGrad" cx="38%" cy="32%" r="70%">
+                      <stop offset="0%" stopColor="#20b484" />
+                      <stop offset="68%" stopColor="#0f6f50" />
+                      <stop offset="100%" stopColor="#08422f" />
+                    </radialGradient>
+                  </defs>
+                </svg>
+                <span className="cert-seal-caption">Certified · Igùn Street</span>
+              </div>
+              <div className="cert-signature">
+                <span className="cert-sig-mark cert-sig-venus">Venus</span>
+                <span className="cert-sig-rule" aria-hidden="true" />
+                <span className="cert-sig-label">Beneficiary</span>
+              </div>
+            </div>
           </article>
           {ending === "summary" ? (
             <GameButton type="button" onClick={() => setEnding("bonus")}>Play Chapter 2</GameButton>

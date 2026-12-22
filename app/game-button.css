@@ -1,5 +1,13 @@
 /* The face follows the label. Counter-translate the blue base to keep it planted.
    Layered overrides leave screen-specific positioning and visibility intact. */
+:root {
+  --button-text-color: #40e0d0;
+  --button-text-outline: #000;
+  --button-text-stroke: 2px;
+  --button-text-size: 1.25rem;
+  --button-text-spacing: 0.07em;
+}
+
 @layer game-button {
   [data-game-button] {
     --depth: 6px;
@@ -18,10 +26,12 @@
     background: transparent !important;
     box-shadow: none !important;
     text-shadow: none !important;
-    -webkit-text-stroke: 0 !important;
-    color: black !important;
-    font: 700 1rem/1.15 var(--app-font) !important;
-    letter-spacing: .025em !important;
+    -webkit-text-stroke: var(--button-text-stroke) var(--button-text-outline) !important;
+    paint-order: stroke fill !important;
+    color: var(--button-text-color) !important;
+    font: 700 var(--button-text-size)/1.15 var(--app-font) !important;
+    letter-spacing: var(--button-text-spacing) !important;
+    text-transform: none !important;
     text-decoration: none !important;
     text-align: center;
     cursor: pointer;
@@ -49,23 +59,19 @@
   [data-game-button=large] {
     --depth: 8px;
     --edge: 3px;
-    font-size: clamp(1.125rem, 1.7vw, 1.5rem) !important;
     padding: .6em 1.65em !important;
   }
   [data-game-button=small] {
     --depth: 5px;
-    font-size: clamp(.8rem, 1.15vw, 1rem) !important;
     padding: .48em .85em !important;
   }
   [data-game-button=icon] {
     --depth: 5px;
     padding: 4px !important;
-    font-size: 1.4rem !important;
     line-height: 1 !important;
   }
   [data-game-button][data-full-width] { width: 100%; }
   [data-game-button][role=tab] {
-    font-size: inherit !important;
     padding-inline: .45em !important;
   }
   [data-game-button][role=tab][aria-selected=true] { --lift: calc(var(--depth) - 1px); }
@@ -84,7 +90,22 @@
     [data-game-button], [data-game-button]::before { transition: none !important; }
   }
   .intro-responses [data-game-button] { padding-inline: .4em !important; }
-  #idia-directions [data-game-button]:nth-child(n+5) { font-size: .8rem !important; }
   #scene-settings [role=tab], #info-modal [role=tab] { padding-inline: .25em !important; }
-  #info-modal [role=tab] { font-size: clamp(10px, 3vw, 17px) !important; }
+
+  /* Keep standalone text buttons visually consistent with GameButton labels. */
+  :is(
+    #players-dialog form button,
+    #info-modal [class*="mapViews"] button,
+    .venus-fund th button
+  ) {
+    color: var(--button-text-color) !important;
+    -webkit-text-stroke: var(--button-text-stroke) var(--button-text-outline) !important;
+    paint-order: stroke fill !important;
+    text-shadow: none !important;
+    font-family: var(--app-font) !important;
+    font-weight: 700 !important;
+    font-size: var(--button-text-size) !important;
+    letter-spacing: var(--button-text-spacing) !important;
+    text-transform: none !important;
+  }
 }

@@ -1,3 +1,4 @@
+import GameButton from '@/components/GameButton';
 import { options } from '../../public/episode-one/style-options';
 import s from './VenusMenu.module.css';
 
@@ -46,8 +47,8 @@ export default function VenusMenu() {
   return <dialog id="players-dialog" className={s.menu} aria-label="Venus">
     <header>
       <div role="tablist" aria-label="Venus customization">
-        <button type="button" data-frame-title="" role="tab" id="character-tab" aria-controls="venus-character" aria-selected="true">Character</button>
-        <button type="button" data-frame-title="" role="tab" id="upgrades-tab" aria-controls="venus-upgrades" aria-selected="false" tabIndex={-1}>Upgrades</button>
+        <GameButton size="small" type="button" role="tab" id="character-tab" aria-controls="venus-character" aria-selected="true">Character</GameButton>
+        <GameButton size="small" type="button" role="tab" id="upgrades-tab" aria-controls="venus-upgrades" aria-selected="false" tabIndex={-1}>Upgrades</GameButton>
       </div>
       <form method="dialog"><button type="submit" data-frame-title="" aria-label="Close VENUS">X</button></form>
     </header>

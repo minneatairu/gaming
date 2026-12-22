@@ -34,3 +34,13 @@ test('starts dark silently, briefly restores power and schedules another outage 
   advance(1);
   assert.deepEqual(events.slice(-2), [false, 'on']);
 });
+
+test('episode-one initializes power state before rendering the first frame', () => {
+  const episode = require('node:fs').readFileSync('public/episode-one.js', 'utf8');
+  const createAt = episode.indexOf('const advancePower = createPowerCycle(');
+  const initAt = episode.indexOf('advancePower(0);', createAt);
+  const readyAt = episode.indexOf('export const ready =');
+  assert.ok(createAt > 0 && initAt > createAt && initAt < readyAt,
+    'Expected advancePower(0) to run during setup before ready renders the first frame');
+});
+

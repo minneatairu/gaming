@@ -1,11 +1,11 @@
 import { createGumAudio } from '/episode-one/gum-audio.js?v=realistic-pop-only';
-import { createBblCinematic } from '/episode-one/bbl-cinematic.js?v=stable-camera';
+import { createBblCinematic } from '/episode-one/bbl-cinematic.js?v=cinematic-heels-waist-body';
 import { createAuctionChances } from '/episode-one/auction-chances.js?v=chapter-reset';
 import { createNotifications } from '/episode-one/notifications.js?v=reading-exit';
 import { createCharacterContacts } from '/episode-one/character-contacts.js?v=dynamic-camera';
 import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js?v=45-105';
 import { createStreetAudio } from '/episode-one/street-audio.js';
-import { createIgunStreet } from '/episode-one/igun-street.js?v=visible-cash-arrival';
+import { createIgunStreet } from '/episode-one/igun-street.js?v=all-vehicles-rideable';
 import { createHeelClick } from '/episode-one/heel-click.js';
 import { createCastLighting } from '/episode-one/cast-lighting.js';
 import { createPopulation } from '/episode-one/population.js';
@@ -20,7 +20,7 @@ import { createCupidFinishes, finishCupidMesh, chooseCupidColor, chooseOrangeCup
 import { createStylePreview } from '/episode-one/style-preview.js?v=medals';
 import { createVenusStyle } from '/episode-one/venus-style.js?v=jewelry';
 import { createPlayerMenu } from '/episode-one/player-menu.js?v=chapter-profile';
-import { createIdiaPlayer } from '/episode-one/idia-player.js?v=fresh-gum';
+import { createIdiaPlayer } from '/episode-one/idia-player.js?v=all-vehicles-rideable';
 
         import * as THREE from 'three';
         import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -36,7 +36,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=fresh-gum';
         const inspectionDialog = document.getElementById('scene-inspection');
         let inspection = null;
         function isInfoModalOpen() {
-            return introReplay.open || inspectionDialog.open || readingDialog?.open || document.getElementById('info-modal')?.open === true;
+            return Boolean(introReplay?.open || inspectionDialog?.open || readingDialog?.open || document.getElementById('info-modal')?.open);
         }
 
         // Content and guard assignments are authored in the reusable React scene config.
@@ -765,6 +765,8 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=fresh-gum';
             notify(state);
             playPowerAudio?.(state, settings.streetSound && globalVolume ? masterGainNode : null);
         });
+        // Apply the initial power state before the first rendered frame so dark starts never flicker from lit to dark.
+        advancePower(0);
 
         function getAudioContext() {
             if (!audioCtx) {
@@ -1161,15 +1163,15 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=fresh-gum';
 
         function syncScenePause() {
             const viewingCupidId = activeCupidCardGuardId !== null || idiaIdCamera !== null;
-            pausePlayBtn.disabled = viewingCupidId;
-            const shouldPause = fundDialog.open || manuallyPaused || viewingCupidId || document.getElementById('players-dialog').open;
+            if (pausePlayBtn) pausePlayBtn.disabled = viewingCupidId;
+            const shouldPause = Boolean(fundDialog?.open || manuallyPaused || viewingCupidId || document.getElementById('players-dialog')?.open);
             if (isPaused === shouldPause) return;
             isPaused = shouldPause;
             controls.autoRotate = false;
-            pauseIcon.style.display = isPaused ? 'none' : '';
-            playIcon.style.display = isPaused ? '' : 'none';
-            pausePlayBtn.setAttribute('aria-label', isPaused ? 'Play scene' : 'Pause scene');
-            pausePlayBtn.title = isPaused ? 'Play scene' : 'Pause scene';
+            if (pauseIcon) pauseIcon.style.display = isPaused ? 'none' : '';
+            if (playIcon) playIcon.style.display = isPaused ? '' : 'none';
+            pausePlayBtn?.setAttribute('aria-label', isPaused ? 'Play scene' : 'Pause scene');
+            if (pausePlayBtn) pausePlayBtn.title = isPaused ? 'Play scene' : 'Pause scene';
 
             if (isPaused) {
                 window.dispatchEvent(new Event('venus-pause'));
@@ -1580,7 +1582,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=fresh-gum';
             const bounds = new THREE.Box3().setFromObject(model);
             const height = bounds.max.y - bounds.min.y;
             const target = bounds.getCenter(new THREE.Vector3());
-            target.y = bounds.min.y + height * 0.72;
+            target.y = bounds.min.y + height * 0.80;
             const portraitTarget = model.worldToLocal(target);
             const focusDistance = Math.max(controls.minDistance, height * 1.1) / 1.35;
             focusOnGuard({ model, focusTarget: portraitTarget, portraitTarget, focusDistance }, true);
@@ -1694,6 +1696,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=fresh-gum';
                 passenger.bus = pose?.bus;
                 model.visible = Boolean(pose);
                 if (!pose) continue;
+                passenger.setVehicleType?.(pose.vehicleType);
                 const { x, y, z, yaw } = pose;
                 model.position.set(x, y, z);
                 model.rotation.y = yaw;
@@ -1750,7 +1753,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=fresh-gum';
             onHeelStrike: playHeelClick,
             onGumSound: playGum,
             onTravel: distance => { if (!exploring) recordTravel(distance); },
-            canMove: () => !bblCinematic?.active && !gameOver && episodeStartedAt !== null && !document.getElementById('players-dialog').open && !isPaused && !document.hidden && !isInfoModalOpen(),
+            canMove: () => !bblCinematic?.active && !gameOver && episodeStartedAt !== null && !document.getElementById('players-dialog')?.open && !isPaused && !document.hidden && !isInfoModalOpen(),
             status: document.getElementById('idia-player-status'),
         });
 
@@ -1846,7 +1849,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=fresh-gum';
         });
 
         // Equip finishes inside the modal. Announce only the final selection on return.
-        document.getElementById('players-dialog').addEventListener('close', () => {
+        document.getElementById('players-dialog')?.addEventListener('close', () => {
             if (pendingUpgrade) notify('activated', pendingUpgrade);
             pendingUpgrade = null;
         });
@@ -2183,10 +2186,9 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=fresh-gum';
                     }
                 }
             }
-            // Keep the doorway placement separate from the transforms driven by the GLB.
+            // Keep the seating placement separate from the transforms driven by the GLB.
             const seatPose = new THREE.Group();
             seatPose.add(cupid);
-            seatPose.rotation.x = 0.55;
             const meshes = [];
             cupid.traverse(node => {
                 if (node.isMesh && node.visible && node.geometry.attributes.position) meshes.push(node);
@@ -2210,52 +2212,115 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=fresh-gum';
             }
 
             const sampleCount = mixer ? 16 : 1;
-            const floorOffsets = [];
-            let outermostContact = -Infinity;
-            let left = Infinity, right = -Infinity, front = -Infinity, height = 0;
-            for (let i = 0; i < sampleCount; i++) {
-                mixer?.setTime(clip.duration * i / sampleCount);
-                const { bounds, contactZ } = measurePose();
-                if (bounds.isEmpty()) return;
-                floorOffsets.push(-bounds.min.y);
-                outermostContact = Math.max(outermostContact, contactZ);
-                left = Math.min(left, bounds.min.x);
-                right = Math.max(right, bounds.max.x);
-                front = Math.max(front, bounds.max.z);
-                height = Math.max(height, bounds.max.y - bounds.min.y);
-            }
-            const width = right - left;
-            if (width <= 0 || height <= 0 || !Number.isFinite(width + height)) return;
-            // Leave clearance at the jambs and header for the whole seated idle.
-            const passengerScale = Math.min(0.9, 1.06 * street.scale / width, 1.43 * street.scale / height);
-            seatPose.scale.setScalar(passengerScale);
-            mixer?.setTime(clip.duration * 0.25);
-            seatPose.updateMatrixWorld(true);
             const headBone = bones.find(bone => /(?:^|[:_. -]|mixamorig)head$/i.test(bone.name));
-            const head = headBone?.getWorldPosition(new THREE.Vector3());
-            // Keep the seated contact inside the main floor edge as the head leans out.
-            const outward = 0.28 * street.scale - (head?.z ?? front * passengerScale);
-            seatPose.position.set(
-                -(left + right) * passengerScale / 2,
-                floorOffsets[mixer ? sampleCount / 4 : 0] * passengerScale,
-                Math.min(outward, 0.03 * street.scale - outermostContact * passengerScale),
-            );
+
+            function measureLayout(rotationX, fit) {
+                seatPose.scale.setScalar(1);
+                seatPose.position.set(0, 0, 0);
+                seatPose.rotation.x = rotationX;
+                const floorOffsets = [];
+                let outermostContact = -Infinity;
+                let left = Infinity, right = -Infinity, back = Infinity, front = -Infinity, height = 0;
+                for (let i = 0; i < sampleCount; i++) {
+                    mixer?.setTime(clip.duration * i / sampleCount);
+                    const { bounds, contactZ } = measurePose();
+                    if (bounds.isEmpty()) return null;
+                    floorOffsets.push(-bounds.min.y);
+                    outermostContact = Math.max(outermostContact, contactZ);
+                    left = Math.min(left, bounds.min.x);
+                    right = Math.max(right, bounds.max.x);
+                    back = Math.min(back, bounds.min.z);
+                    front = Math.max(front, bounds.max.z);
+                    height = Math.max(height, bounds.max.y - bounds.min.y);
+                }
+                const width = right - left;
+                const depth = front - back;
+                if (width <= 0 || height <= 0 || depth <= 0 || !Number.isFinite(width + height + depth)) return null;
+                return fit({ floorOffsets, outermostContact, left, right, back, front, width, height, depth });
+            }
+
+            const busLayout = measureLayout(0.55, ({ floorOffsets, outermostContact, left, right, front, width, height }) => {
+                // Leave clearance at the jambs and header for the whole seated idle.
+                const passengerScale = Math.min(0.9, 1.06 * street.scale / width, 1.43 * street.scale / height);
+                seatPose.scale.setScalar(passengerScale);
+                mixer?.setTime(clip.duration * 0.25);
+                seatPose.updateMatrixWorld(true);
+                const head = headBone?.getWorldPosition(new THREE.Vector3());
+                // Keep the seated contact inside the main floor edge as the head leans out.
+                const outward = 0.28 * street.scale - (head?.z ?? front * passengerScale);
+                return {
+                    rotationX: 0.55,
+                    scale: passengerScale,
+                    floorOffsets,
+                    x: -(left + right) * passengerScale / 2,
+                    z: Math.min(outward, 0.03 * street.scale - outermostContact * passengerScale),
+                };
+            });
+            if (!busLayout) return;
+
+            const kekeLayout = forGoldBalls ? null : measureLayout(0, ({ floorOffsets, left, right, back, front, width, height, depth }) => {
+                // Seat above the keke deck (y=0.98) with head clear of the canopy ceiling (y=1.79).
+                const passengerScale = Math.min(
+                    0.9,
+                    0.92 * street.scale / width,
+                    0.78 * street.scale / height,
+                    0.88 * street.scale / depth,
+                );
+                const backLimit = -0.12 * street.scale;
+                const frontLimit = 0.78 * street.scale;
+                const centeredZ = -(back + front) * passengerScale / 2;
+                return {
+                    rotationX: 0,
+                    scale: passengerScale,
+                    floorOffsets,
+                    x: -(left + right) * passengerScale / 2,
+                    z: Math.max(backLimit - back * passengerScale, Math.min(centeredZ, frontLimit - front * passengerScale)),
+                };
+            });
+
+            let activeLayout = null;
+            function applyLayout(layout) {
+                if (!layout || layout === activeLayout) return;
+                activeLayout = layout;
+                seatPose.rotation.x = layout.rotationX;
+                seatPose.scale.setScalar(layout.scale);
+                seatPose.position.x = layout.x;
+                seatPose.position.z = layout.z;
+                if (mixer) {
+                    const frame = (mixer.time % clip.duration) * sampleCount / clip.duration;
+                    const index = Math.floor(frame) % sampleCount;
+                    seatPose.position.y = THREE.MathUtils.lerp(
+                        layout.floorOffsets[index],
+                        layout.floorOffsets[(index + 1) % sampleCount],
+                        frame - Math.floor(frame),
+                    ) * layout.scale;
+                } else {
+                    seatPose.position.y = layout.floorOffsets[0] * layout.scale;
+                }
+            }
+            applyLayout(busLayout);
+
             let advance;
             if (mixer) {
                 advance = delta => {
                     mixer.update(delta);
                     const frame = (mixer.time % clip.duration) * sampleCount / clip.duration;
-                    const index = Math.floor(frame);
+                    const index = Math.floor(frame) % sampleCount;
                     seatPose.position.y = THREE.MathUtils.lerp(
-                        floorOffsets[index],
-                        floorOffsets[(index + 1) % sampleCount],
-                        frame - index,
-                    ) * passengerScale;
+                        activeLayout.floorOffsets[index],
+                        activeLayout.floorOffsets[(index + 1) % sampleCount],
+                        frame - Math.floor(frame),
+                    ) * activeLayout.scale;
                 };
             }
             const model = new THREE.Group();
             model.add(seatPose);
-            collectionPassengers.push({ model, forGoldBalls, advance });
+            collectionPassengers.push({
+                model,
+                forGoldBalls,
+                advance,
+                setVehicleType: type => applyLayout(type === 'keke' && kekeLayout ? kekeLayout : busLayout),
+            });
             scene.add(model);
             positionCollectionPassengers();
         }
@@ -2552,27 +2617,6 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=fresh-gum';
             });
         }
 
-        function makeClinicCupid() {
-            if (!cupidAsset?.scene) return null;
-            const model = SkeletonUtils.clone(cupidAsset.scene);
-            model.traverse(node => {
-                node.layers.enable(1);
-                if (!node.isMesh) return;
-                finishCupidMesh(node, cupidFinishes, true);
-                node.castShadow = true;
-            });
-            applyCastFill(model);
-            scaleCupid(model);
-            const soleOffset = -new THREE.Box3().setFromObject(model).min.y;
-            const mixer = new THREE.AnimationMixer(model);
-            const clip = cupidAsset.animations?.find(animation => /walk/i.test(animation.name));
-            const walk = clip && mixer.clipAction(clip);
-            rotatingWorld.add(model);
-            const restClip = seatedCupidClip(cupidAsset);
-            const rest = restClip && mixer.clipAction(restClip);
-            return { model, mixer, walk, rest, soleOffset };
-        }
-
         function startBblCinematic() {
             if (bblCinematic?.active) return;
             if (pickupAmountTimer) clearTimeout(pickupAmountTimer);
@@ -2589,7 +2633,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=fresh-gum';
                         vehicle => !vehicle.remove && vehicle.state !== 'clinic-parked');
                     return street.clinicCashSequence(loaded, playCinematicCue);
                 },
-                companion: makeClinicCupid, sound: playCinematicCue, reduced: () => settings.reduced,
+                companion: () => null, sound: playCinematicCue, reduced: () => settings.reduced,
                 lighting: { get: () => streetBlackout, set: applyStreetPower },
                 onReady: () => fundDialog.dispatchEvent(new Event('bbl-completion-ready')),
                 onRestore: () => {
@@ -2675,7 +2719,11 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=fresh-gum';
                 clock.getDelta();
                 return;
             }
-            if (streetAudio && (!sceneEntry.isConnected || (sceneEntry.getAttribute('aria-hidden') === 'true' && !briefingAudio()))) stopStreetAudio();
+            if (typeof sceneEntry !== 'undefined' && !sceneEntry.isConnected) {
+                if (streetAudio) stopStreetAudio();
+                return;
+            }
+            if (streetAudio && (sceneEntry.getAttribute('aria-hidden') === 'true' && !briefingAudio())) stopStreetAudio();
             // React can commit the funded state before the one-shot completion event is observed.
             if (fundDialog.dataset.phase === 'decision' && !bblCinematic?.active && !fundDialog.open) {
                 startBblCinematic();

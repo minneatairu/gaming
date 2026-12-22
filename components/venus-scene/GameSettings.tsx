@@ -18,13 +18,13 @@ function toggle(name: string, label: string) {
 
 export default function GameSettings() {
   return <>
-  <dialog id="scene-settings" aria-labelledby="settings-title">
+  <dialog id="scene-settings" data-panel-surface="glass" aria-labelledby="settings-title">
     <h2 id="settings-title">Paused</h2>
     <div id="pause-actions">
       <GameButton type="button" id="resume-game">Resume</GameButton>
     </div>
     <div id="settings-options" hidden>
-      <GameButton size="small" type="button" id="settings-back">Back</GameButton>
+      <GameButton size="icon" type="button" id="settings-back" aria-label="Close Settings">×</GameButton>
       <div role="tablist" aria-label="Settings">
         {tabs.map((tab, i) => <GameButton size="small" key={tab} type="button" role="tab" id={'tab-' + tab}
           aria-selected={i === 0} tabIndex={i ? -1 : 0} aria-controls={'panel-' + tab}>
@@ -58,7 +58,7 @@ export default function GameSettings() {
         {toggle('minimap', 'Show minimap')}
       </section>
       <footer>
-        <GameButton fullWidth type="button" id="settings-reset">Restore defaults</GameButton>
+        <GameButton fullWidth type="button" id="settings-reset">Restore Defaults</GameButton>
       </footer>
     </div>
   </dialog>

@@ -63,6 +63,8 @@ test('street startup chooses separate ball and franc carriers with the correspon
     const traffic = fleet;
     ${source.match(/const BUS_ROOF_HEIGHT = [\d.]+;/)[0]}
     ${source.match(/const BUS_FLOOR_HEIGHT = [\d.]+;/)[0]}
+    ${source.match(/const KEKE_FLOOR_HEIGHT = [\d.]+;/)[0]}
+    ${source.match(/const KEKE_SEAT_HEIGHT = [\d.]+;/)[0]}
     ${source.slice(source.indexOf('function collectionVehicleRoof'), source.indexOf('function advanceTraffic'))}
     const passenger = collectionBusPassengerPose();
     const goldPassenger = collectionBusPassengerPose(true);
@@ -86,12 +88,19 @@ test('street startup chooses separate ball and franc carriers with the correspon
     assert.equal(collectors[1].type, type === "bus" ? "keke" : "bus");
     assert.equal(cashRoof.y, type === "bus" ? 1.98 : 2.2);
     if (type === "bus") {
-      assert.equal(passenger, null, 'the cash keke has no passenger');
+      assert.equal(passenger.vehicleType, 'keke');
+      assert.equal(passenger.bus, collectors[1]);
+      assert.equal(passenger.y, 0.98);
+      assert.equal(passenger.x, cashRoof.x);
+      assert.equal(passenger.z, cashRoof.z);
+      assert.equal(passenger.yaw, cashRoof.yaw);
       assert.equal(goldPassenger.z, roof.z);
       assert.equal(goldPassenger.y, 0.465);
+      assert.equal(goldPassenger.vehicleType, 'bus');
       assert.notEqual(newCashPassenger.z, goldPassenger.z);
     } else {
       assert.equal(goldPassenger, null);
+      assert.equal(passenger.vehicleType, 'bus');
       assert.equal(passenger.z, cashRoof.z);
       assert.equal(passenger.y, 0.465);
       assert.ok(Math.abs(passenger.x - cashRoof.x + 0.65) < 1e-9);
@@ -342,3 +351,50 @@ test('rear parking fits both vehicle types on each side without blocking the tra
     }
   }
 });
+
+test('gate turnaround routes separate opposing tracks and clear parked gate vehicles', () => {
+  const source = fs.readFileSync('public/episode-one/igun-street.js', 'utf8');
+  const laneOffset = Number(source.match(/const laneOffset = ([\d.]+);/)[1]);
+  const simulate = new Function(`
+    const near = -0.9, far = 128;
+    const C = (n, min, max) => Math.max(min, Math.min(max, n));
+    ${source.slice(source.indexOf('  function makePath('), source.indexOf('  function parkPath('))}
+    function satOverlap(v, x, z, a, o, margin = 0.16) {
+      const axes = angle => [[Math.cos(angle), -Math.sin(angle)], [Math.sin(angle), Math.cos(angle)]];
+      const A = axes(a), B = axes(o.a), dot = (p, q) => p[0] * q[0] + p[1] * q[1];
+      const dx = o.x - x, dz = o.z - z;
+      for (const n of [...A, ...B]) {
+        const ar = Math.abs(dot(n, A[0])) * v.width / 2 + Math.abs(dot(n, A[1])) * v.length / 2;
+        const br = Math.abs(dot(n, B[0])) * o.width / 2 + Math.abs(dot(n, B[1])) * o.length / 2;
+        if (Math.abs(dx * n[0] + dz * n[1]) >= ar + br + margin) return false;
+      }
+      return true;
+    }
+    const obstacles = [
+      { name: 'umbrellaKeke', x: -9.10, z: -2.45, a: 0.15, width: 1.38, length: 2.45 },
+      { name: 'collectionBus', x: 3.45, z: -5, a: Math.PI, width: 1.86, length: 4.15 },
+      { name: 'cashBus', x: -3.45, z: -10, a: Math.PI, width: 1.86, length: 4.15 },
+      { name: 'venus', x: 0, z: -11, a: 0, width: 0.9, length: 0.9 },
+    ];
+    const results = {};
+    for (const dir of [-1, 1]) {
+      const lane = dir * ${laneOffset};
+      const bus = { dir, lane, x: lane, z: dir < 0 ? near : far, width: 1.86, length: 4.15 };
+      startRoute(bus);
+      const hits = new Set();
+      let minZ = Infinity;
+      for (let s = 0; s <= bus.route.total; s += 0.2) {
+        const q = sample(bus.route, s);
+        minZ = Math.min(minZ, q.z);
+        for (const o of obstacles) if (satOverlap(bus, q.x, q.z, q.a, o, 0.16)) hits.add(o.name);
+      }
+      results[dir] = { hits: [...hits], minZ };
+    }
+    return results;
+  `);
+  const results = simulate();
+  assert.deepEqual(results[-1].hits, []);
+  assert.deepEqual(results[1].hits, []);
+  assert.ok(Math.abs(results[-1].minZ - results[1].minZ) >= 3.5, 'exiting and returning gate tracks stay separated');
+});
+

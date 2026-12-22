@@ -4,6 +4,7 @@ import Starfield from '@/components/Starfield';
 import SceneCrescentMoon from '@/components/venus-scene/SceneCrescentMoon';
 import SceneCanvas from "@/components/venus-scene/SceneCanvas";
 import EpisodeHud from "./EpisodeHud";
+import { EpisodePlayerUsername } from "./PlayerUsername";
 import VenusFund from "./VenusFund";
 import AuctionItem from "./AuctionItem";
 
@@ -40,6 +41,7 @@ export default function EpisodeExperience() {
       <div id="idia-player-entrance-name" className="cupid-name-tag venus-label">Venus<sup className="idia-suffix">(B)</sup></div>
       <div id="episode-hud">
         <aside id="episode-stats" aria-label="Episode stats" hidden>
+          <EpisodePlayerUsername />
           <dl id="game-population" className="episode-stat-rows">
             <dt>Runtime</dt>
             <dd id="episode-timecode">00:00:00</dd>
@@ -106,7 +108,7 @@ export default function EpisodeExperience() {
         </svg>
         <p id="bbl-time-title" className="venus-label" hidden>24 HOURS LATER…</p>
         <p id="bbl-cinematic-status" role="status" hidden />
-        <button type="button" id="bbl-skip">Skip cinematic</button>
+        <button type="button" id="bbl-skip">Skip Cinematic</button>
       </div>
       <div id="auction-selection-warning" role="alert" hidden>
         <span className="wrong-item-title">Wrong Item</span>

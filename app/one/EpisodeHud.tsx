@@ -16,6 +16,7 @@ export default function EpisodeHud() {
         <div id="cupid-id-portrait" aria-hidden="true" />
         <section
           id="cupid-id-card"
+          data-panel-surface="glass"
           tabIndex={-1}
         >
           <header className="cupid-id-header">

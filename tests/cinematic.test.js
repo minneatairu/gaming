@@ -169,3 +169,229 @@ test('clinic cinematic geometry initializes with finite facade and door coordina
     assert.ok(Object.values(result[point]).every(Number.isFinite), point);
   }
 });
+
+test('cinematic route prunes redundant grid corners on open stretches', () => {
+  const source = readFileSync('public/episode-one/street-navigation.js', 'utf8');
+  const makeNavigation = new Function(source.replace('export function', 'return function'))();
+  const street = makeNavigation(1, 0, [], () => Infinity);
+  const points = street.cinematicRoute({ x: 0, z: 0 }, { x: 8, z: -12 });
+  assert.deepEqual(points, [{ x: 0, z: 0 }, { x: 8, z: -12 }]);
+});
+
+test('cinematic tracking camera damps smoothly without snapping when an obstacle crosses the shot', () => {
+  class Vector {
+    constructor(x = 0, y = 0, z = 0) { Object.assign(this, { x, y, z }); }
+    clone() { return new Vector(this.x, this.y, this.z); }
+    copy(point) { Object.assign(this, point); return this; }
+    add(point) {
+      return this.copy({ x: this.x + point.x, y: this.y + point.y, z: this.z + point.z });
+    }
+    sub(point) { return this.add(new Vector(-point.x, -point.y, -point.z)); }
+    lerp(point, t) {
+      return this.add(new Vector((point.x - this.x) * t, (point.y - this.y) * t, (point.z - this.z) * t));
+    }
+    distanceTo(point) { return this.clone().sub(point).length(); }
+    lengthSq() { return this.x * this.x + this.y * this.y + this.z * this.z; }
+    length() { return Math.hypot(this.x, this.y, this.z); }
+  }
+  const source = readFileSync('public/episode-one/bbl-cinematic.js', 'utf8').split('\n').slice(1).join('\n');
+  const create = new Function('bblShots', 'createCinematic',
+    source.replace('export function', 'return function'))(bblShots, createCinematic);
+  const origin = new Vector(0, 0, 0), arrival = new Vector(0, 0, -40), inside = new Vector(8, 0, -40);
+  const clinic = { side: 1, arrival, reveal: arrival, approach: arrival, threshold: inside,
+    porch: inside, inside, lookout: new Vector(0, 4, -36), facade: inside, facadeWidth: 10, facadeHeight: 10 };
+  const elements = new Map();
+  const get = id => {
+    if (!elements.has(id)) {
+      elements.set(id, Object.assign(new EventTarget(), {
+        textContent: 'Skip cinematic', focus() {}, toggleAttribute() {}, querySelector: get, style: {},
+      }));
+    }
+    return elements.get(id);
+  };
+  let reach = 1;
+  const cameraPos = new Vector(-6, 7.5, 15);
+  const cinema = create({
+    THREE: { Vector3: Vector, MathUtils: { clamp: (x, a, b) => Math.min(b, Math.max(a, x)), degToRad: d => d * Math.PI / 180, lerp: (a, b, t) => a + (b - a) * t } },
+    root: { dataset: {}, querySelector: get, querySelectorAll: () => [] },
+    camera: { position: cameraPos, fov: 50, aspect: 1.5, lookAt() {}, updateProjectionMatrix() {} },
+    controls: { target: new Vector(0, 5, 0) },
+    street: { cinematicClinic: () => clinic, cinematicRoute: () => [origin, arrival],
+      cinematicCamera: () => reach, elevation: () => 0 },
+    player: { height: 11, walkSpeed: 5, visibleModel: { position: origin, rotation: { y: Math.PI } },
+      async switchPlayer() {}, clearInput() {}, poseForCinematic() {} },
+    ground: 0, companion: () => null, reduced: () => false,
+    lighting: { get: () => true, set() {} }, sound() {}, onReady() {},
+  });
+  cinema.start();
+  // Advance past the achievement beat into the tracking shot (avoiding async wait by flushing microtasks).
+  return Promise.resolve().then(() => {
+    cinema.update(bblShots.achievement);
+    cinema.update(0.016);
+    const before = cameraPos.clone();
+    // Suddenly report a full obstacle hit on the line of sight.
+    reach = 0;
+    cinema.update(0.016);
+    const step = cameraPos.distanceTo(before);
+    // Must damp gradually rather than teleporting straight onto the focus anchor.
+    assert.ok(step < 2.5, `camera jumped too far on obstacle hit: ${step}`);
+    assert.ok(cameraPos.distanceTo(origin) > 5, 'camera must not collapse onto Venus');
+  });
+});
+
+test('cinematic camera obstacle list excludes thin utility poles and stall posts', () => {
+  const runtime = readFileSync('public/episode-one/igun-street.js', 'utf8');
+  assert.match(runtime, /const cameraObstacles = buildCameraObstacles\(true\);/);
+  assert.match(runtime, /const cinematicCameraObstacles = buildCameraObstacles\(false\);/);
+  assert.match(runtime, /motion\.cameraCast\(start, end, cinematicCameraObstacles,/);
+});
+
+test('cinematic walk to the clinic tracks Venus head bone across front, profile, upper-body, and reveal shots', async () => {
+  class Vector {
+    constructor(x = 0, y = 0, z = 0) { Object.assign(this, { x, y, z }); }
+    clone() { return new Vector(this.x, this.y, this.z); }
+    copy(point) { Object.assign(this, point); return this; }
+    add(point) {
+      return this.copy({ x: this.x + point.x, y: this.y + point.y, z: this.z + point.z });
+    }
+    sub(point) { return this.add(new Vector(-point.x, -point.y, -point.z)); }
+    lerp(point, t) {
+      return this.add(new Vector((point.x - this.x) * t, (point.y - this.y) * t, (point.z - this.z) * t));
+    }
+    distanceTo(point) { return this.clone().sub(point).length(); }
+    lengthSq() { return this.x * this.x + this.y * this.y + this.z * this.z; }
+    length() { return Math.hypot(this.x, this.y, this.z); }
+  }
+  const source = readFileSync('public/episode-one/bbl-cinematic.js', 'utf8').split('\n').slice(1).join('\n');
+  const create = new Function('bblShots', 'createCinematic',
+    source.replace('export function', 'return function'))(bblShots, createCinematic);
+  const origin = new Vector(0, 0, 0), arrival = new Vector(0, 0, -40), inside = new Vector(10, 0, -40);
+  const clinic = { side: 1, arrival, reveal: arrival, approach: arrival, threshold: inside,
+    porch: inside, inside, lookout: new Vector(0, 4, -36), facade: new Vector(12, 12, -40),
+    facadeWidth: 16, facadeHeight: 24 };
+  const elements = new Map();
+  const get = id => {
+    if (!elements.has(id)) {
+      elements.set(id, Object.assign(new EventTarget(), {
+        textContent: 'Skip Cinematic', focus() {}, toggleAttribute() {}, querySelector: get, style: {},
+      }));
+    }
+    return elements.get(id);
+  };
+  const cameraPos = new Vector(), target = new Vector(), posed = origin.clone();
+  const cinema = create({
+    THREE: { Vector3: Vector, MathUtils: { clamp: (x, a, b) => Math.min(b, Math.max(a, x)), degToRad: d => d * Math.PI / 180, lerp: (a, b, t) => a + (b - a) * t } },
+    root: { dataset: {}, querySelector: get, querySelectorAll: () => [] },
+    camera: { position: cameraPos, fov: 50, aspect: 1.5, lookAt() {}, updateProjectionMatrix() {} },
+    controls: { target },
+    street: { cinematicClinic: () => clinic, cinematicRoute: () => [origin, arrival],
+      cinematicCamera: () => 1, elevation: () => 0 },
+    player: { height: 11, walkSpeed: 5, visibleModel: { position: origin, rotation: { y: Math.PI } },
+      async switchPlayer() {}, clearInput() {},
+      poseForCinematic(pos) { posed.copy(pos); },
+      facePosition(out = new Vector()) { return out.copy({ x: posed.x, y: posed.y + 9.2, z: posed.z }); } },
+    ground: 0, companion: () => null, reduced: () => false,
+    lighting: { get: () => true, set() {} }, sound() {}, onReady() {},
+  });
+  cinema.start();
+  await Promise.resolve();
+  cinema.update(bblShots.achievement);
+  // Route length is 40, walkSpeed is 5 -> duration is 8s. Sample all Venus beats.
+  const sample = step => { cinema.update(step); return { p: cameraPos.clone(), t: target.clone() }; };
+  const feet = sample(0.32);     // t = 0.04 (brief low heels/feet close-up)
+  const waist = sample(0.80);    // t = 0.14 (waist-down stride)
+  const front = sample(1.04);    // t = 0.27 (front 3/4 portrait with glasses)
+  const earrings = sample(1.04); // t = 0.40 (close side profile showing earrings)
+  const behind = sample(1.04);   // t = 0.53 (mid-body from behind)
+  const full = sample(1.04);     // t = 0.66 (full-body legs-to-head side 3/4 sweep)
+  const reveal = sample(2.24);   // t = 0.94 (trailing full-figure clinic reveal)
+
+  // Brief opening close-up frames Venus's heels and feet low to the street.
+  assert.ok(feet.t.y > 1.0 && feet.t.y < 2.0 && feet.p.x < -5,
+    `feet beat should briefly frame heels close to ground, got target=${feet.t.y}, camX=${feet.p.x}`);
+  // Second beat pulls back to frame Venus from the waist down (heels, legs, hips, waist).
+  assert.ok(waist.t.y >= 3.7 && waist.t.y <= 4.7 && waist.p.x < -8,
+    `waist-down beat should frame waist to heels from open street side, got target=${waist.t.y}, camX=${waist.p.x}`);
+  // Front portrait tracks slightly above the head bone (~9.2) and pulls back ahead of Venus so her glasses stay in frame.
+  assert.ok(front.t.y > 9.6 && front.p.y > 9.9, `front portrait should frame glasses height, got target=${front.t.y}, cam=${front.p.y}`);
+  assert.ok(front.p.z < -10.8 - 10, `front portrait should zoom out ahead of Venus, got z=${front.p.z}`);
+  // Earrings profile pulls in close on the open street side near jaw/earring height (~8.8–9.1).
+  assert.ok(earrings.t.y > 8.6 && earrings.t.y < 9.2 && earrings.p.x < -6 && earrings.p.x > -8.5,
+    `earrings profile should frame side of head closely, got targetY=${earrings.t.y}, camX=${earrings.p.x}`);
+  // Mid-body rear shot trails behind Venus (+z since walking toward -z) at waist/back/shoulder height (~6.0–7.2).
+  assert.ok(behind.t.y >= 6.0 && behind.t.y <= 7.2 && behind.p.z > -21.2 + 8.5,
+    `behind beat should track mid-body/back from behind, got targetY=${behind.t.y}, camZ=${behind.p.z}`);
+  // Full-body sweep pulls back on the open street side and centers on upper mid-body so heels-to-head stay in frame.
+  assert.ok(full.p.x < -14 && full.t.y >= 5.8 && full.t.y <= 7.2,
+    `full-body sweep should frame entire figure from open street side, got (${full.p.x}, ${full.t.y})`);
+  // Reveal shot pulls behind Venus and pans focus toward the clinic facade (+x).
+  assert.ok(reveal.p.z > -37.6 + 10, 'reveal shot should be behind Venus');
+  assert.ok(reveal.t.x > 4, `reveal shot should pan focus toward clinic facade, got x=${reveal.t.x}`);
+});
+
+test('cinematic walk cuts to the arriving cash vehicle without screech and cuts back to Venus', async () => {
+  class Vector {
+    constructor(x = 0, y = 0, z = 0) { Object.assign(this, { x, y, z }); }
+    clone() { return new Vector(this.x, this.y, this.z); }
+    copy(point) { Object.assign(this, point); return this; }
+    add(point) {
+      return this.copy({ x: this.x + point.x, y: this.y + point.y, z: this.z + point.z });
+    }
+    sub(point) { return this.add(new Vector(-point.x, -point.y, -point.z)); }
+    lerp(point, t) {
+      return this.add(new Vector((point.x - this.x) * t, (point.y - this.y) * t, (point.z - this.z) * t));
+    }
+    distanceTo(point) { return this.clone().sub(point).length(); }
+    lengthSq() { return this.x * this.x + this.y * this.y + this.z * this.z; }
+    length() { return Math.hypot(this.x, this.y, this.z); }
+  }
+  const source = readFileSync('public/episode-one/bbl-cinematic.js', 'utf8').split('\n').slice(1).join('\n');
+  const create = new Function('bblShots', 'createCinematic',
+    source.replace('export function', 'return function'))(bblShots, createCinematic);
+  const origin = new Vector(0, 0, 0), arrival = new Vector(0, 0, -40), inside = new Vector(10, 0, -40);
+  const clinic = { side: 1, arrival, reveal: arrival, approach: arrival, threshold: inside,
+    porch: inside, inside, lookout: new Vector(0, 4, -36), facade: new Vector(12, 12, -40),
+    facadeWidth: 16, facadeHeight: 24 };
+  const elements = new Map(), cues = [];
+  const get = id => {
+    if (!elements.has(id)) {
+      elements.set(id, Object.assign(new EventTarget(), {
+        textContent: 'Skip Cinematic', focus() {}, toggleAttribute() {}, querySelector: get, style: {},
+      }));
+    }
+    return elements.get(id);
+  };
+  const cameraPos = new Vector(), target = new Vector();
+  const bay = { x: 30, y: 6, z: -100 };
+  const cashArrival = () => ({
+    parked: false, dir: 1, bay, position: { x: 16, y: 6, z: -70 }, update() {}, depart() {}, stop() {},
+  });
+  const cinema = create({
+    THREE: { Vector3: Vector, MathUtils: { clamp: (x, a, b) => Math.min(b, Math.max(a, x)), degToRad: d => d * Math.PI / 180, lerp: (a, b, t) => a + (b - a) * t } },
+    root: { dataset: {}, querySelector: get, querySelectorAll: () => [] },
+    camera: { position: cameraPos, fov: 50, aspect: 1.5, lookAt() {}, updateProjectionMatrix() {} },
+    controls: { target },
+    street: { cinematicClinic: () => clinic, cinematicRoute: () => [origin, arrival],
+      cinematicCamera: () => 1, elevation: () => 0 },
+    player: { height: 11, walkSpeed: 5, visibleModel: { position: origin, rotation: { y: Math.PI } },
+      async switchPlayer() {}, clearInput() {}, poseForCinematic() {} },
+    ground: 0, companion: () => null, cashArrival, reduced: () => false,
+    lighting: { get: () => true, set() {} }, sound: cue => cues.push(cue), onReady() {},
+  });
+  cinema.start();
+  await Promise.resolve();
+  cinema.update(bblShots.achievement);
+  cinema.update(0.4); // t = 0.05 (stride)
+  cinema.update(1.2); // t = 0.20 (front portrait)
+  cinema.update(1.2); // t = 0.35 (earrings profile)
+  cinema.update(1.2); // t = 0.50 (mid-body from behind)
+  cinema.update(1.2); // t = 0.65 (full-body sweep)
+  assert.ok(!cues.includes('screech'), 'screech must not fire during the walk');
+  // Cut to the arriving vehicle (t = 0.78).
+  cinema.update(1.04);
+  assert.ok(!cues.includes('screech'), 'screech must not fire on the cash vehicle arrival cut');
+  assert.ok(target.x > 18 && target.z < -70, `vehicle cut should frame the arriving vehicle, got (${target.x}, ${target.z})`);
+  // Cut back to Venus for the clinic reveal (t = 0.92).
+  cinema.update(1.12);
+  assert.ok(cameraPos.z > -36.8 + 7, `must cut back behind Venus, got z=${cameraPos.z}`);
+});

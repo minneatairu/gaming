@@ -5,7 +5,7 @@ import { useState, type ReactNode } from 'react';
 import IgunStreetIRL from './IgunStreetIRL';
 import s from './SceneInfoModal.module.css';
 
-const tabs = ['How to Play', 'About', 'Controls', 'Igún Street'];
+const tabs = ['About', 'Igùn Str.', 'Tips', 'Controls'];
 const controls = [
   ['Movement', 'WASD', '↑ ↓ ← →'],
   ['Run', 'Hold Shift'],
@@ -61,7 +61,7 @@ function HowToPlay() {
 export default function SceneInfoModal({ children }: { children: ReactNode }) {
   const [active, setActive] = useState(0);
   return (
-    <dialog id="info-modal" className={s.dialog} aria-label="Information"
+    <dialog id="info-modal" data-panel-surface="glass" className={s.dialog} aria-labelledby="info-modal-title"
       onClose={() => setActive(0)}
       onClick={event => {
         const dialog = event.currentTarget;
@@ -71,6 +71,12 @@ export default function SceneInfoModal({ children }: { children: ReactNode }) {
             event.clientY < box.top || event.clientY > box.bottom) dialog.close();
       }}>
       <header>
+        <div className={s.titleRow}>
+          <h2 id="info-modal-title" className={s.title}>About Unconditionally</h2>
+          <form method="dialog">
+            <GameButton size="icon" id="info-modal-close" aria-label="Close Information">×</GameButton>
+          </form>
+        </div>
         <div role="tablist" aria-label="Information sections">
           {tabs.map((tab, index) => (
             <GameButton size="small" key={tab} type="button" role="tab" id={'info-tab-' + index}
@@ -91,16 +97,14 @@ export default function SceneInfoModal({ children }: { children: ReactNode }) {
               }}>{tab}</GameButton>
           ))}
         </div>
-        <form method="dialog">
-          <GameButton size="icon" id="info-modal-close" aria-label="Close Information">×</GameButton>
-        </form>
       </header>
       {tabs.map((tab, index) => (
         <section key={tab} role="tabpanel" id={'info-section-' + index}
+          className={tab === 'Tips' || tab === 'Controls' ? s.flushSection : undefined}
           aria-labelledby={'info-tab-' + index} hidden={active !== index} tabIndex={0}>
-          {tab === 'How to Play' && <HowToPlay />}
+          {tab === 'Tips' && <HowToPlay />}
           {tab === 'About' && <article>{children}</article>}
-          {tab === 'Igún Street' && active === index && <IgunStreetIRL />}
+          {tab === 'Igùn Str.' && active === index && <IgunStreetIRL />}
           {tab === 'Controls' && <dl className={s.bindings}>
             {controls.map(([action, ...keys]) => (
               <div key={action}>

@@ -9,6 +9,8 @@ import MissionBriefing, { IntroNumber } from './MissionBriefing';
 import Runway from './Runway';
 import { readPreferences, volume } from '../../public/episode-one/preferences';
 import { AuctionContext } from './AuctionItem';
+import { PlayerUsernameContext } from './PlayerUsername';
+import { ensureUsername } from './username';
 import { generateAuctionList } from '../auctioneer/generateAuctionList';
 import items from '../auctioneer/items.json';
 import { hasPrice } from '../auctioneer/proceeds';
@@ -90,7 +92,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!preparing || preparedScene.current) return;
-    const url = '/episode-one.js?v=realistic-pop-only';
+    const url = '/episode-one.js?v=all-vehicles-rideable';
     const scene = import(/* webpackIgnore: true */ url).then(async module => {
       await module.ready;
       return module.beginEpisode;
@@ -162,6 +164,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
     return () => { disposed = true; clearTimeout(timer); };
   }, [entering, countComplete, retrying]);
   const [auction, setAuction] = useState<typeof items>([]);
+  const [username, setUsername] = useState<string | null>(null);
   useEffect(() => {
     const retryPrefix = '#retry=';
     if (!window.location?.hash.startsWith(retryPrefix)) return;
@@ -173,6 +176,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
     const catalogue = new Map(items.filter(hasPrice).map(item => [item.price_id, item]));
     const retryItems = ids.map(id => catalogue.get(id));
     if (!retryItems.every(item => item !== undefined)) return;
+    setUsername(ensureUsername());
     setAuction(retryItems);
     setPreparing(true);
     setInitialScreen('retry');
@@ -232,6 +236,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
         setHold(data.hold);
         advance('hold');
       } else {
+        setUsername(ensureUsername());
         setSupporters(Number.isSafeInteger(data.fund) && data.fund >= 0 ? data.fund : null);
         setAuction(generateAuctionList(items.filter(hasPrice)));
         advance('mission');
@@ -385,8 +390,8 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
             Will U fund her <strong>BBL</strong> or hold the Benin Bronzes in the <strong>West</strong>?
           </h1>
           <div className="intro-responses" aria-busy={pending}>
-            <GameButton size="large" disabled={pending} onClick={() => decide('FUND')}>FUND</GameButton>
-            <GameButton size="large" disabled={pending} onClick={() => decide('HOLD')}>HOLD</GameButton>
+            <GameButton size="large" disabled={pending} onClick={() => decide('FUND')}>Fund</GameButton>
+            <GameButton size="large" disabled={pending} onClick={() => decide('HOLD')}>Hold</GameButton>
           </div>
           {failed && <p role="alert">Couldn’t save your choice. Please try again.</p>}
         </>}
@@ -395,12 +400,12 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
           : <p role="status">Loading Igùn Street…</p>)}
         {screen === 'mission' && (sceneError
           ? <p role="alert">{sceneError}</p>
-          : <MissionBriefing onComplete={setCountComplete} playerCount={supporters} playCount={playCount} reduced={reduced} />)}
+          : <MissionBriefing onComplete={setCountComplete} playerCount={supporters} playCount={playCount} reduced={reduced} username={username} />)}
         {screen === 'hold' && otherHolds !== null && <>
           <h1>You have decided that Western museums will retain the Benin Bronzes based on the proposed plans for their use after repatriation.</h1>
           <IntroNumber prefix="You + " label={otherHolds} live />
           <p>Visitors have chosen to HOLD.</p>
-          <GameButton size="large" onClick={() => advance('question')}>RECONSIDER</GameButton>
+          <GameButton size="large" onClick={() => advance('question')}>Reconsider</GameButton>
         </>}
       </div>
       {replaying && <GameButton size="small" className="exit-replay" type="button" onClick={exitReplay}>Exit Replay</GameButton>}
@@ -408,7 +413,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
   );
 
   return (
-    <>
+    <PlayerUsernameContext.Provider value={username}>
       <div
         className="episode-entry-scene"
         style={{
@@ -446,6 +451,6 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
         }}>
         {replaying && intro}
       </dialog>
-    </>
+    </PlayerUsernameContext.Provider>
   );
 }

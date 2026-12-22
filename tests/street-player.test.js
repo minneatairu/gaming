@@ -109,17 +109,40 @@ for (const jump of [true, false]) {
     assert.ok(m.player.z > 6.5);
   });
 }
-test('missed landings and cargo roofs leave the actor clear of the vehicle', () => {
-  for (const [vehicle, x] of [
-    [bus, 0.85],
-    [{ ...bus, cargo: true }, 0],
-  ]) {
-    const m = fixture([vehicle]);
-    m.reset(x, -3.4);
-    advance(m, 80, ['forward'], true);
-    assert.equal(m.player.ride, null);
-    close(m.footHeight(), 0);
-    assert.ok(Math.abs(m.player.x) >= 1.53 || Math.abs(m.player.z) >= 2.675);
+test('missed landings leave the actor clear of the vehicle', () => {
+  const m = fixture([bus]);
+  m.reset(0.85, -3.4);
+  advance(m, 80, ['forward'], true);
+  assert.equal(m.player.ride, null);
+  close(m.footHeight(), 0);
+  assert.ok(Math.abs(m.player.x) >= 1.53 || Math.abs(m.player.z) >= 2.675);
+});
+
+test('both biped and quadruped Venus can jump onto and ride all vehicle types including cargo buses', () => {
+  const vehicles = [
+    { name: 'bus', v: { ...bus }, startZ: -3.4, top: 2.2 },
+    { name: 'cargo bus', v: { ...bus, cargo: true }, startZ: -3.4, top: 3.12 },
+    { name: 'keke', v: { type: 'keke', width: 1.38, length: 2.34, x: 0, z: 0, a: 0 }, startZ: -2.6, top: 1.98 },
+    { name: 'rear-parked bus', v: { ...bus, scenery: true }, startZ: -3.4, top: 2.2 },
+    { name: 'van', v: { type: 'van', width: 1.9, length: 4.2, x: 0, z: 0, a: 0 }, startZ: -3.4, top: 2.1 },
+    { name: 'tall truck', v: { type: 'truck', width: 2.2, length: 5.0, roofHeight: 3.4, x: 0, z: 0, a: 0 }, startZ: -3.8, top: 3.4 },
+  ];
+  for (const quadruped of [false, true]) {
+    for (const { name, v, startZ, top } of vehicles) {
+      const target = { ...v };
+      const m = fixture([target]);
+      m.reset(0, startZ);
+      let boarded = false;
+      for (let i = 0; i < 80; i++) {
+        m.step(0.025, new Set(['forward']), i === 0, quadruped ? 2.2 : 1.7, undefined, quadruped);
+        if (m.player.ride === target) {
+          boarded = true;
+          break;
+        }
+      }
+      assert.ok(boarded, `${quadruped ? 'Quadruped' : 'Biped'} Venus should board ${name}`);
+      close(m.footHeight(), top);
+    }
   }
 });
 

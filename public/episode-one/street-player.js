@@ -84,7 +84,8 @@ export function createStreetPlayer({
     return player.y + humpHeight(player.x, player.z);
   }
   function vehicleTop(v) {
-    return (cargoIndex(v) >= 0 ? 3.12 : v.type === 'bus' ? 2.2 : 1.98) + humpVehicleHeight(v);
+    const base = v.roofHeight ?? (cargoIndex(v) >= 0 ? 3.12 : v.type === 'bus' ? 2.2 : v.type === 'keke' ? 1.98 : 2.1);
+    return base + humpVehicleHeight(v);
   }
   function roofLocal(v, x, z) {
     let dx = x - v.x,
@@ -94,10 +95,10 @@ export function createStreetPlayer({
     return [dx * c - dz * s, dx * s + dz * c];
   }
   function onVehicleRoof(v, x, z) {
-    if (cargoIndex(v) >= 0) return false;
     const [u, w] = roofLocal(v, x, z);
     if (v.type === 'keke') return Math.abs(u) <= 0.45 && w >= -0.45 && w <= 0.85;
-    return v.type === 'bus' && Math.abs(u) <= 0.76 && w >= -1.25 && w <= 1.72;
+    if (v.type === 'bus') return Math.abs(u) <= 0.76 && w >= -1.25 && w <= 1.72;
+    return Math.abs(u) <= v.width * 0.41 && Math.abs(w) <= v.length * 0.41;
   }
   function roofHeight(v, u, w) {
     return vehicleTop(v) + roofCargoHeight(v, u, w);
@@ -250,11 +251,17 @@ export function createStreetPlayer({
     if (quadruped) v = 5.5 * unit * (running ? 1.8 : 1);
     const doubleHop = quadruped && jumpRequested && !grounded && jumpsLeft === 1;
     if (jumpRequested && (grounded || doubleHop)) {
-      let nearVehicle = traffic.some(
-        (o) => !o.remove && (o.type === 'bus' || o.type === 'keke') &&
-          pedClearance(o, o.x, o.z, o.a, p.x, p.z) < 3.2,
-      );
-      p.vy = quadruped ? (doubleHop ? 13 : 14.5) * unit : p.ride ? 5.4 : nearVehicle ? 9.2 : 6.8;
+      let nearTop = 0;
+      for (const o of traffic) {
+        if (!o.remove && pedClearance(o, o.x, o.z, o.a, p.x, p.z) < 3.2) {
+          nearTop = Math.max(nearTop, vehicleTop(o));
+        }
+      }
+      const nearVehicle = nearTop > 0;
+      const minVy = nearTop > 2.4 && !p.ride ? Math.sqrt(2 * gravity * (nearTop + 1.15)) : 0;
+      p.vy = quadruped
+        ? Math.max(minVy, (doubleHop ? 13 : nearVehicle && !p.ride ? 15.6 : 14.5) * unit)
+        : Math.max(minVy, p.ride ? 5.6 : nearVehicle ? 9.2 : 6.8);
       jumpsLeft = doubleHop ? 0 : 1;
       p.ride = null;
       jumped = true;
@@ -417,7 +424,8 @@ export function createStreetPlayer({
     const p = player,
       h = height,
       d = distance;
-    let focus = [p.x, p.y + humpHeight(p.x, p.z) + h * (perspective === 'shoulder' ? 0.76 : 0.59), p.z],
+    const zoomFocus = perspective === 'third' ? 0.59 + 0.22 * C((7.8 - d) / 5.0, 0, 1) : 0.76;
+    let focus = [p.x, p.y + humpHeight(p.x, p.z) + h * zoomFocus, p.z],
       side = perspective === 'shoulder' ? 0.92 : 0;
     const nearbyVehicles = vehicles().filter(vehicle => !vehicle.remove &&
       Math.hypot(vehicle.x - p.x, vehicle.z - p.z) <= d + 3);

@@ -6,6 +6,9 @@
   :root {
     --app-font: "bc-alphapipe", sans-serif;
     --auction-subtitle-yellow: #e0bf2a;
+    --panel-surface-bg: transparent;
+    --panel-surface-backdrop: blur(24px) brightness(.55);
+    --panel-surface-border: 1px solid rgb(244 230 208 / 21%);
       --background: 0 0% 100%;
       --foreground: 0 0% 3.9%;
 
@@ -193,4 +196,16 @@ body {
 .episodes-home-typography .episode-card .text-2xl {
   -webkit-text-stroke: 0;
   paint-order: normal;
+}
+
+/* Standardized transparent blurred surface shared across overlay panels. */
+.glass-panel,
+[data-panel-surface="glass"] {
+  background: var(--panel-surface-bg);
+  -webkit-backdrop-filter: var(--panel-surface-backdrop);
+  backdrop-filter: var(--panel-surface-backdrop);
+}
+.glass-panel::backdrop,
+[data-panel-surface="glass"]::backdrop {
+  background: transparent;
 }

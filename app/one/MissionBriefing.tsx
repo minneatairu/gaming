@@ -47,11 +47,14 @@ export function IntroNumber({ label, display = label, prefix = '', flare = false
   </strong>;
 }
 
-type Props = { onComplete?: (done: boolean) => void; replay?: boolean; playerCount?: number | null; playCount?: number | 'loading' | 'unavailable'; reduced?: boolean };
+type Props = { onComplete?: (done: boolean) => void; replay?: boolean; playerCount?: number | null; playCount?: number | 'loading' | 'unavailable'; reduced?: boolean; username?: string | null };
 
-export default function MissionBriefing({ onComplete, replay = false, playerCount = null, playCount, reduced = false }: Props) {
+export default function MissionBriefing({ onComplete, replay = false, playerCount = null, playCount, reduced = false, username = null }: Props) {
   return <section className="mission">
-    <p className="mission-heading">YOUR MISSION</p>
+    <div className="mission-header">
+      {!replay && username && <p className="mission-username" aria-label={`Player username ${username}`}>{username}</p>}
+      <p className="mission-heading">YOUR MISSION</p>
+    </div>
     <h1 className="mission-statement">
       LIQUIDATE
       <FundingCounter onComplete={onComplete} reduced={reduced || replay} />

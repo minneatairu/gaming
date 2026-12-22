@@ -62,11 +62,11 @@ export default function Catalogue() {
       <GameButton className={s.listen} onClick={() => showList(generateAuctionList(items.filter(hasPrice)))}>
         Generate Auction List
       </GameButton>
-      {auction && <GameButton onClick={() => showList(null)}>Full catalogue</GameButton>}
+      {auction && <GameButton onClick={() => showList(null)}>Full Catalogue</GameButton>}
       <span role="status">{results.length} of {source.length} {auction ? 'auction items' : 'records'}</span>
     </div>
     {error && <small role="alert">{error}</small>}
-    {!results.length && <GameButton onClick={() => { setCategory(''); setQuery(''); }}>Clear filters ×</GameButton>}
+    {!results.length && <GameButton onClick={() => { setCategory(''); setQuery(''); }}>Clear Filters ×</GameButton>}
     <ol>
       {results.map(item => <li key={item.price_id} aria-current={active === item.price_id || undefined}>
         <span>{item.year}</span>

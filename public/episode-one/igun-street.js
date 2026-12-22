@@ -1,6 +1,6 @@
 import { placeRearParking } from './rear-parking.js';
 import { createCupidTraffic } from './cupid-traffic.js';
-import { createStreetPlayer } from './street-player.js?v=biped-jump';
+import { createStreetPlayer } from './street-player.js?v=all-vehicles-rideable';
 import { createStreetNavigation } from './street-navigation.js?v=cinematic-route';
 
 // Environment pass adapted from Igun Street Two Salon Posters.
@@ -3893,6 +3893,8 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     draw(m);
   }
 
+  const KEKE_FLOOR_HEIGHT = 0.57;
+  const KEKE_SEAT_HEIGHT = 0.98;
   function keke(lit) {
     data = [];
     let c = '#B58A1D',
@@ -3986,7 +3988,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       c,
       4,
     );
-    box(0, 0.49, 0.2, 1.06, 0.08, 1.36, '#343631');
+    box(0, KEKE_FLOOR_HEIGHT - 0.08, 0.2, 1.06, 0.08, 1.36, '#343631');
     box(0, 0.67, -0.13, 0.56, 0.11, 0.41, '#494b43');
     box(0, 0.78, 0.055, 0.56, 0.35, 0.09, '#44463f');
     box(0, 0.84, 0.69, 1.19, 0.13, 0.39, '#41433b');
@@ -4234,7 +4236,9 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     look.air += (target - look.air) * (1 - Math.exp(-dt * 4));
     const distance = Math.hypot(vehicle.x - cam.x, vehicle.z - cam.z);
     gl.uniform3f(U.curtainMotion, look.phase, look.air, C((45 - distance) / 14, 0, 1));
-    draw(look.mesh, 14, look.texture);
+    const mesh = (vehicle === activeCashVehicle || vehicle.cashDelivery || vehicle.cinematicCash)
+      ? curtainMeshes[2] : look.mesh;
+    draw(mesh, 14, look.texture);
   }
   const sayings = [
       ['NO FOOD FOR LAZY MAN,', 'BUT LAZY WOMAN DEY CHOP', '✦ EVERY DAY ✦'],
@@ -4823,8 +4827,8 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     projection = null; // Route vehicles around the entrance, clear of the cast.
   const near = -0.9,
     far = 128;
-  // Keep through traffic clear of the angled parking bays.
-  const laneOffset = 1.28;
+  // Keep through traffic clear of the angled parking bays and parked collectors.
+  const laneOffset = 1.38;
   function makeV(plateId, type, z, dir, rate, index, extra = false) {
     return Object.defineProperty({
       type,
@@ -5156,9 +5160,9 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       v.state !== 'cruise' ||
       v.retire ||
       clock < (v.pedRetry || 0) ||
-      v.z < 6 ||
-      v.z > 115 ||
-      traffic.some((o) => o !== v && o.state === 'ped-pass')
+      v.z < 1 ||
+      v.z > 120 ||
+      traffic.filter((o) => o !== v && o.state === 'ped-pass').length >= 2
     )
       return false;
     v.pedRetry = clock + 0.75;
@@ -5269,7 +5273,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   function startRoute(v) {
     let side = v.dir,
       back = side * (18.7 + v.dir * 1.3),
-      n = -3.1,
+      n = v.dir < 0 ? -5.4 : -9.8,
       f = v.dir > 0 ? 134 : 139.2;
     v.route = path(
       v.dir < 0
@@ -5438,7 +5442,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       blocker.wait = 0;
     }
     blocker = null;
-    nextJam = clock + rand(14, 26);
+    nextJam = clock + rand(20, 34);
   }
   function stepOvertake(v, dt) {
     const route = v.path;
@@ -5467,14 +5471,14 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   }
   function jam() {
     if (blocker) return;
-    let choices = traffic.filter((v) => v.type === 'bus' && !v.collector && !v.cashDelivery && !v.retire && !v.path && !v.route && v.state === 'cruise' && v.z > 3 && v.z < 100);
+    let choices = traffic.filter((v) => v.type === 'bus' && !v.collector && !v.cashDelivery && !v.retire && !v.path && !v.route && v.state === 'cruise' && v.z > 16 && v.z < 96);
     let v = choices[0];
     if (v) {
       blocker = v;
       v.stopZ = v.z + v.dir * 6;
       v.state = 'approach';
-      jamTime = rand(16, 28);
-      v.jamDeadline = clock + 40;
+      jamTime = rand(10, 18);
+      v.jamDeadline = clock + 28;
     }
   }
   function update(dt) {
@@ -5485,7 +5489,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     } else if (blocker && clock > blocker.jamDeadline) clearJam();
     if (!blocker && clock >= nextJam) {
       if (Math.random() < settings.frequency) jam();
-      nextJam = clock + rand(12, 23) / (nepa ? 1.6 : 1);
+      nextJam = clock + rand(18, 30) / (nepa ? 1.6 : 1);
     }
     if (nepa) {
       spawnTimer -= dt;
@@ -5507,7 +5511,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
           curtainLooks.delete(v);
           traffic.push(v);
         }
-        spawnTimer = 1.6;
+        spawnTimer = 2.8;
       }
     }
     for (const v of traffic) {
@@ -5645,10 +5649,10 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
         gap < 8 &&
         !v.retire &&
         clock >= (v.nextPass ?? 0) &&
-        v.z > 5 &&
-        v.z < 115
+        v.z > 0.5 &&
+        v.z < 120
       ) {
-        for (const x of [v.dir * 3.65, v.dir * 4.65, -v.lane]) {
+        for (const x of [v.dir * 3.65, v.dir * 4.5, -v.lane, -v.dir * 3.4]) {
           const end = v.z + v.dir * Math.max(5, gap + lead.length + v.length + 4);
           const approach = Math.min(5, Math.max(2, gap - 0.25));
           const overtake = path([
@@ -5923,10 +5927,14 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   } of [salonSign, salonWideSign])
     obstacles.push([x, z, right, end]);
 
+  const staticObstacles = [...obstacles];
   // Render-only vehicles share the fleet meshes. They never enter traffic,
   // its audio/light lists, vehicle counts, or NEPA's preallocated spawn pool.
   const rearParking = placeRearParking(houses, obstacles).map((spot, index) => ({
-    ...spot, scenery: true, lightsOff: true, travel: 0,
+    ...spot,
+    width: spot.type === 'bus' ? 1.86 : 1.38,
+    length: spot.type === 'bus' ? 4.15 : 2.45,
+    scenery: true, lightsOff: true, travel: 0,
     plateNumber: `U-${String(100 + index).padStart(5, '0')}`,
   }));
   for (const vehicle of rearParking) {
@@ -5948,11 +5956,11 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   }
   const rearParkingLines = mesh(parkingPaint);
 
-  function buildCameraObstacles() {
+  function buildCameraObstacles(includeThin = true) {
     let boxes = neighborhoodBoxes.concat(
-      entrancePoles.map((p) => [p.x - 0.25, 0, p.z - 0.25, p.x + 0.25, p.h, p.z + 0.25]),
-      [salonSign.bounds, salonWideSign.bounds, ...neonSigns.flatMap(sign => sign.collisionBoxes)],
-      streetPropBoxes,
+      includeThin ? entrancePoles.map((p) => [p.x - 0.25, 0, p.z - 0.25, p.x + 0.25, p.h, p.z + 0.25]) : [],
+      includeThin ? [salonSign.bounds, salonWideSign.bounds, ...neonSigns.flatMap(sign => sign.collisionBoxes)] : [],
+      includeThin ? streetPropBoxes : [],
       entranceRoofBoxes,
       rearParking.map(({ bounds: [left, start, right, end], height }) =>
         [left, 0, start, right, height, end]),
@@ -5986,13 +5994,15 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
           dep = Math.max(d, D);
         add(side * archInner, y, -dep, side * edge, Y, dep);
       }
-      for (let z = -5; z < 130; z += 14) {
-        add(side * 7 - 0.24, 0, z - 0.24, side * 7 + 0.24, 6.65, z + 0.24);
-        add(side * 7, 4.98, z - 0.16, side * 4.8, 5.3, z + 0.16);
-      }
-      for (let z = 8; z < 122; z += 24) {
-        add(side * 24 - 0.24, 0, z - 0.24, side * 24 + 0.24, 6.65, z + 0.24);
-        add(side * 24, 4.98, z - 0.16, side * 21, 5.3, z + 0.16);
+      if (includeThin) {
+        for (let z = -5; z < 130; z += 14) {
+          add(side * 7 - 0.24, 0, z - 0.24, side * 7 + 0.24, 6.65, z + 0.24);
+          add(side * 7, 4.98, z - 0.16, side * 4.8, 5.3, z + 0.16);
+        }
+        for (let z = 8; z < 122; z += 24) {
+          add(side * 24 - 0.24, 0, z - 0.24, side * 24 + 0.24, 6.65, z + 0.24);
+          add(side * 24, 4.98, z - 0.16, side * 21, 5.3, z + 0.16);
+        }
       }
     }
     for (let i = 0; i < 42; i++) {
@@ -6009,11 +6019,13 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       );
     }
     for (const s of stalls) {
-      for (const [a, b] of s.posts) {
-        for (let j = 0; j < 4; j++) {
-          let p = a.map((v, k) => v + ((b[k] - v) * j) / 4),
-            q = a.map((v, k) => v + ((b[k] - v) * (j + 1)) / 4);
-          boxes.push(canopyBounds([p, q], 0.07));
+      if (includeThin) {
+        for (const [a, b] of s.posts) {
+          for (let j = 0; j < 4; j++) {
+            let p = a.map((v, k) => v + ((b[k] - v) * j) / 4),
+              q = a.map((v, k) => v + ((b[k] - v) * (j + 1)) / 4);
+            boxes.push(canopyBounds([p, q], 0.07));
+          }
         }
       }
       boxes.push(...s.roofBoxes);
@@ -6021,7 +6033,8 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     return boxes;
   }
 
-  const cameraObstacles = buildCameraObstacles();
+  const cameraObstacles = buildCameraObstacles(true);
+  const cinematicCameraObstacles = buildCameraObstacles(false);
   const readableSigns = [
     ...[[salonSign, salonImage], [salonWideSign, salonWideImage]].map(([sign, image]) => ({
       title: 'Super Weaving Salon',
@@ -6193,15 +6206,15 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   function createPlayer(roofCargoHeight) {
     motion = createStreetPlayer({
       player,
-      vehicles: () => traffic,
+      vehicles: () => [...traffic, ...rearParking],
       cargoIndex,
       roofCargoHeight,
       humpHeight,
       humpVehicleHeight,
       pedClearance,
       pedRadius,
-      clear: navigation.clear,
-      overlapDepth: navigation.overlapDepth,
+      clear: playerNavigation.clear,
+      overlapDepth: playerNavigation.overlapDepth,
       roofBoxes: [...stalls.flatMap((s) => s.roofBoxes), ...entranceRoofBoxes],
       houseRoofs: houses.map(h => ({ x: h.x, z: h.z, w: h.w, d: h.d, h: h.h })),
       cameraObstacles,
@@ -6221,6 +6234,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     return gap;
   }
   const navigation = createStreetNavigation(scale, entranceZ, obstacles, vehicleGap);
+  const playerNavigation = createStreetNavigation(scale, entranceZ, staticObstacles, vehicleGap);
   const cupidTraffic = createCupidTraffic(navigation, scale, sample, parkPath, baseYaw, pedClearance);
   function spawn(location) {
     const gate = location === 'gate';
@@ -6422,13 +6436,22 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     return { x: x * scale, y: groundLevel + y * scale, z: (entranceZ - z) * scale, yaw: -vehicle.a };
   }
   function collectionBusPassengerPose(forGoldBalls = false) {
-    const bus = forGoldBalls ? collectionVehicle
-      : activeCashVehicle?.type === 'bus' ? activeCashVehicle
-      : traffic.find(vehicle => vehicle.type === 'bus' && vehicle.cashDelivery && !vehicle.remove);
-    if (bus?.type !== 'bus') return null;
-    // Start inside the left edge of the main cabin floor (local x=-0.70).
-    const [x, y, z] = local([-0.65, BUS_FLOOR_HEIGHT, 0.01], bus);
-    return { x: x * scale, y: groundLevel + y * scale, z: (entranceZ - z) * scale, yaw: -bus.a - PI / 2, bus };
+    const vehicle = forGoldBalls ? collectionVehicle
+      : traffic.find(v => v.cinematicCash && !v.remove)
+      ?? (activeCashVehicle && (activeCashVehicle.type === 'bus' || activeCashVehicle.type === 'keke') && !activeCashVehicle.remove ? activeCashVehicle : null)
+      ?? traffic.find(v => (v.type === 'bus' || v.type === 'keke') && v.cashDelivery && !v.remove);
+    if (!vehicle) return null;
+    if (vehicle.type === 'bus') {
+      // Start inside the left edge of the main cabin floor (local x=-0.70).
+      const [x, y, z] = local([-0.65, BUS_FLOOR_HEIGHT, 0.01], vehicle);
+      return { x: x * scale, y: groundLevel + y * scale, z: (entranceZ - z) * scale, yaw: -vehicle.a - PI / 2, bus: vehicle, vehicleType: 'bus' };
+    }
+    if (!forGoldBalls && vehicle.type === 'keke') {
+      // Seat on top of the keke bench/deck so the full CUPID sits clearly above the body shell.
+      const [x, y, z] = local([0, KEKE_SEAT_HEIGHT, -0.13], vehicle);
+      return { x: x * scale, y: groundLevel + y * scale, z: (entranceZ - z) * scale, yaw: -vehicle.a, bus: vehicle, vehicleType: 'keke' };
+    }
+    return null;
   }
   // Drive the loaded vehicle independently of the time-lapse traffic clock.
   function clinicCashSequence(vehicle, sound) {
@@ -6449,16 +6472,15 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     const approach = path(waypoints.filter((point, i) => !i ||
       Math.hypot(point[0] - waypoints[i - 1][0], point[1] - waypoints[i - 1][1]) > 0.01), 3);
     const previousLights = vehicle.lightsOff;
+    const toWorld = (x, y, z) => ({ x: x * scale, y: groundLevel + y * scale, z: (entranceZ - z) * scale });
     let route = approach;
     let leaving = false;
     let parked = false;
     let finished = false;
-    let braking = false;
     if (player.ride === vehicle) player.ride = null;
     vehicle.cinematicCash = true;
     vehicle.heldForPickup = false;
     vehicle.lightsOff = false;
-    sound('screech');
 
     function stop() {
       if (finished) return;
@@ -6471,13 +6493,12 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
 
     return {
       get parked() { return parked; },
+      get position() { return finished || vehicle.remove ? null : toWorld(vehicle.x, 1.0, vehicle.z); },
+      get bay() { return toWorld(clinicX, 1.0, bay); },
+      get dir() { return dir; },
       update(dt) {
         if (finished || parked) return;
         const remaining = route.total - route.s;
-        if (!leaving && !braking && remaining < 9 && vehicle.v > 3) {
-          braking = true;
-          sound('screech');
-        }
         const target = leaving ? Math.min(10, Math.max(1, Math.sqrt(16 * remaining)))
           : Math.min(6.5, Math.max(0.8, Math.sqrt(9 * remaining)));
         if (!stepPath(vehicle, route, dt, target, 9)) return;
@@ -6604,11 +6625,91 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   function cinematicCamera(from, to) {
     const localPoint = p => [p.x / scale, (p.y - groundLevel) / scale, entranceZ - p.z / scale];
     const start = localPoint(from), end = localPoint(to);
-    let reach = motion.cameraCast(start, end, cameraObstacles, 0.23);
+    let reach = motion.cameraCast(start, end, cinematicCameraObstacles, 0.23);
     for (const vehicle of traffic) {
       if (!vehicle.remove) reach = Math.min(reach, motion.vehicleCameraCast(start, end, vehicle, 0.23));
     }
     return reach;
+  }
+
+  const lightSample = { intensity: 0, r: 1, g: 1, b: 1 };
+  const neonLightColors = neonSigns.map(sign => rgb(sign.spec.color));
+  function lightAt(point) {
+    const px = point.x / scale, py = (point.y - groundLevel) / scale, pz = entranceZ - point.z / scale;
+    let total = 0, r = 0, g = 0, b = 0;
+    if (!nepa && settings.street > 0) {
+      for (const p of lamps) {
+        const dx = px - p[0], dy = py - p[1], dz = pz - p[2];
+        const dd = dx * dx + dy * dy + dz * dz;
+        if (dd >= 110) continue;
+        const w = settings.street * 18 / (dd + 4) * (1 - dd / 110);
+        total += w; r += w; g += w * 0.73; b += w * 0.32;
+      }
+      for (const p of stallLights) {
+        const dx = px - p[0], dy = py - p[1], dz = pz - p[2];
+        const dd = dx * dx + dy * dy + dz * dz;
+        if (dd >= 36) continue;
+        const w = settings.street * 6.5 / (dd + 1.5) * (1 - dd / 36);
+        total += w; r += w; g += w * 0.83; b += w * 0.48;
+      }
+      const neonPower = Math.min(settings.street, 1);
+      for (let i = 0; i < neonSigns.length; i++) {
+        const sign = neonSigns[i];
+        const lx = sign.front - sign.side * 0.2;
+        const dx = px - lx;
+        if (dx * (-sign.side) < -0.5) continue;
+        const dy = py - (sign.bottom + sign.top) * 0.5, dz = pz - sign.z;
+        const dd = dx * dx + dy * dy + dz * dz;
+        if (dd >= 55) continue;
+        const w = neonPower * 4.5 / (dd + 2) * (1 - dd / 55);
+        const c = neonLightColors[i];
+        total += w; r += w * c[0]; g += w * c[1]; b += w * c[2];
+      }
+    }
+    if (settings.vehicle > 0) {
+      for (const v of traffic) {
+        if (v.remove) continue;
+        const vdx = px - v.x, vdz = pz - v.z;
+        if (vdx * vdx + vdz * vdz > 324) continue;
+        const ca = Math.cos(v.a), sa = Math.sin(v.a), humpY = humpVehicleHeight(v);
+        for (const l of model(v).lights) {
+          const lp = l.p;
+          const lx = v.x + lp[0] * ca + lp[2] * sa;
+          const ly = lp[1] + humpY;
+          const lz = v.z - lp[0] * sa + lp[2] * ca;
+          const dx = px - lx, dy = py - ly, dz = pz - lz;
+          const dir = l.kind === 2 ? -1 : 1;
+          const fx = sa * dir, fz = ca * dir;
+          const forward = dx * fx + dz * fz;
+          const sideDist = Math.abs(dx * (-fz) + dz * fx);
+          if (l.kind === 2) {
+            const halfWidth = 1.5 + forward * 0.25;
+            if (forward <= 0.2 || forward >= 15 || sideDist >= halfWidth) continue;
+            const dd = dx * dx + dy * dy + dz * dz;
+            const cone = (1 - sideDist / halfWidth) * (1 - forward / 15);
+            const w = settings.vehicle * 11 / (dd + 2.5) * cone;
+            total += w; r += w; g += w * 0.94; b += w * 0.74;
+          } else {
+            if (forward <= 0.1 || forward >= 5.5 || sideDist >= 1.5) continue;
+            const dd = dx * dx + dy * dy + dz * dz;
+            const cone = (1 - sideDist / 1.5) * (1 - forward / 5.5);
+            const w = settings.vehicle * (v.brake ? 3.2 : 1.6) / (dd + 1.8) * cone;
+            total += w; r += w; g += w * 0.12; b += w * 0.055;
+          }
+        }
+      }
+    }
+    const intensity = C((total - 0.18) / 0.55, 0, 1);
+    lightSample.intensity = intensity;
+    if (total > 0.001) {
+      const inv = 1 / total;
+      lightSample.r = C(0.55 + 0.45 * r * inv, 0, 1);
+      lightSample.g = C(0.55 + 0.45 * g * inv, 0, 1);
+      lightSample.b = C(0.55 + 0.45 * b * inv, 0, 1);
+    } else {
+      lightSample.r = lightSample.g = lightSample.b = 1;
+    }
+    return lightSample;
   }
 
   function dispose() {
@@ -6621,7 +6722,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   return {
     frame,
     dispose, configureStreet, setBlackout, updateAudio,
-    elevation,
+    elevation, lightAt,
     nearSalonPoster,
     readableSign,
     inspectableSignAtRay,
