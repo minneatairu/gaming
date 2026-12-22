@@ -4,7 +4,7 @@ import { finishUnlockedPlayer } from '/episode-one/cast.js?v=walker-leopard';
 import { applyIdiaSilver, applyIdiaFit } from '/episode-one/idia-fits.js?v=q-materials';
 import { applyBodysuitHead, createHeadMask } from '/episode-one/idia-bodysuit.js?v=playable-head-finish';
 
-const Q_MODEL_URL = 'https://pub-36e8ee32ae6c4abcbbbdc04c56be492c.r2.dev/idiaqgame.glb';
+const Q_MODEL_URL = 'https://pub-36e8ee32ae6c4abcbbbdc04c56be492c.r2.dev/quaddd.glb';
 export const MODEL_URL = 'https://pub-36e8ee32ae6c4abcbbbdc04c56be492c.r2.dev/biped-optimized.glb';
 
 export const PLAYER_HEIGHT = 11;

@@ -93,7 +93,7 @@ export default function EpisodeExperience() {
       <div id="bbl-cinematic" hidden>
         <div className="bbl-letterbox bbl-letterbox-top" aria-hidden="true" />
         <div className="bbl-letterbox bbl-letterbox-bottom" aria-hidden="true" />
-        <p id="bbl-achievement" className="venus-label" role="status" hidden>MISSION COMPLETE — BBL FULLY FUNDED!</p>
+        <p id="bbl-achievement" className="venus-label" role="status" hidden>BBL Fully Funded!</p>
         <svg id="bbl-clock" viewBox="0 0 120 120" aria-hidden="true">
           <circle cx="60" cy="60" r="55" />
           {Array.from({ length: 12 }, (_, i) =>
