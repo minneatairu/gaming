@@ -53,7 +53,7 @@ export default function MissionBriefing({ onComplete, replay = false, playerCoun
   return <section className="mission">
     <p className="mission-heading">YOUR MISSION</p>
     <h1 className="mission-statement">
-      SELL
+      LIQUIDATE
       <FundingCounter onComplete={onComplete} reduced={reduced || replay} />
       WORTH OF BENIN BRONZES.
     </h1>

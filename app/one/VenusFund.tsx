@@ -146,7 +146,7 @@ export default function VenusFund() {
           </tbody>
         </table>}
     </details>
-    <dialog ref={dialog} id="fund-decision" data-phase={phase} aria-labelledby="fund-question"
+    <dialog ref={dialog} id="fund-decision" data-phase={phase} data-cinematic-certificate={ending === "summary" ? "" : undefined} aria-labelledby="fund-question"
       onCancel={event => event.preventDefault()} onKeyDown={event => event.stopPropagation()}>
       <div className="prologue-page" data-screen={phase === "decision" && ending !== "summary" ? "question" : "certificate"}>
         {phase === "decision" && ending !== "summary" ? <>

@@ -1,45 +1,28 @@
-// Two marked rows behind the buildings, with a clear service lane between them.
-// Keep parking static scenery; the traffic system owns its own moving fleet.
+// Park on a fixed grid beside the rear service lanes.
 export function placeRearParking(houses, obstacles) {
   const placements = [];
-  const blocked = [...obstacles];
-  const overlaps = ([left, start, right, end], [a, b, c, d]) =>
-    left < c && right > a && start < d && end > b;
-
   for (const side of [-1, 1]) {
-    const frontage = houses.filter(house => house.side === side).sort((a, b) => a.z - b.z);
+    const frontage = houses.filter(house => house.side === side);
+    if (!frontage.length) continue;
+    const start = Math.max(2, Math.min(...frontage.map(house => house.z - house.d / 2)));
+    const end = Math.min(123, Math.max(...frontage.map(house => house.z + house.d / 2)));
     const lane = side < 0 ? 17.4 : 20;
-    for (const [i, house] of frontage.entries()) {
-      // Regular bays follow the building rhythm; every fifth bay is left open for access.
-      if (i % 5 === 4) continue;
-      const type = i % 3 === 0 ? 'bus' : 'keke';
-      const length = type === 'bus' ? 4.15 : 2.45;
-      const width = type === 'bus' ? 1.86 : 1.38;
-      const height = type === 'bus' ? 2.2 : 1.98;
-      const a = (i % 4 < 2 ? Math.PI : 0) + (side > 0 ? 0.035 : -0.035);
-      const halfX = (Math.abs(Math.cos(a)) * width + Math.abs(Math.sin(a)) * length) / 2;
-      const halfZ = (Math.abs(Math.cos(a)) * length + Math.abs(Math.sin(a)) * width) / 2;
-      const rear = Math.abs(house.x) + house.w / 2;
-      const rows = [lane - 1.85 - halfX, lane + 1.85 + halfX];
-      const preferred = i % 2 ? [rows[1], rows[0]] : rows;
-      let spot;
-      for (const absoluteX of preferred) {
-        const x = side * absoluteX;
-        if (absoluteX - halfX < rear + 0.35 || absoluteX + halfX > 24.9) continue;
-        for (const deltaZ of [0, 0.7, -0.7, 1.4, -1.4]) {
-          const z = house.z + deltaZ;
-          if (z - halfZ < 2 || z + halfZ > 123) continue;
-          const bounds = [x - halfX, z - halfZ, x + halfX, z + halfZ];
-          const padded = bounds.map((value, edge) => value + (edge < 2 ? -0.3 : 0.3));
-          if (blocked.some(box => overlaps(padded, box))) continue;
-          spot = { type, x, z, a, bounds, height, index: i + (side > 0 ? 1 : 0) };
-          break;
-        }
-        if (spot) break;
-      }
-      if (spot) {
-        placements.push(spot);
-        blocked.push(spot.bounds);
+    for (const row of [-1, 1]) {
+      const x = side * (lane + row * 3.1);
+      for (let index = 0, z = start + 2.7; z + 2.7 <= end; index++, z += 5.4) {
+        // Keep regular pedestrian openings in both rows.
+        if (index % 6 === 5 || index % 2 === (row < 0 ? 1 : 0)) continue;
+        const bay = [x - 1.15, z - 2.7, x + 1.15, z + 2.7];
+        const [left, near, right, far] = bay;
+        if (obstacles.some(([a, b, c, d]) => left < c && right > a && near < d && far > b)) continue;
+        const bus = index % 3 === 0;
+        const halfX = bus ? 0.93 : 0.69;
+        const halfZ = bus ? 2.075 : 1.225;
+        placements.push({
+          type: bus ? 'bus' : 'keke', x, z, a: side < 0 ? Math.PI : 0,
+          bounds: [x - halfX, z - halfZ, x + halfX, z + halfZ],
+          bay, height: bus ? 2.2 : 1.98, index,
+        });
       }
     }
   }

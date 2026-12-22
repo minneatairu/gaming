@@ -14,7 +14,7 @@ test('CUPID-II shares the regular child model', () => {
 
 test('both profile tabs share the leopard frame and the player retains its fur texture', () => {
   const menu = fs.readFileSync('app/one/VenusMenu.tsx', 'utf8');
-  assert.equal(menu.match(/<Medallion /g).length, 2);
+  assert.equal(menu.match(/<Medallion /g).length, 3);
   assert.match(menu, /\/venus\/frame\.webp/);
   assert.ok(fs.statSync('public/venus/frame.webp').size > 0);
   assert.ok(fs.statSync('public/leopard-fur.png').size > 0);

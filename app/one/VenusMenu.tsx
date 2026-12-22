@@ -1,4 +1,4 @@
-import { jewelryOptions, options } from '../../public/episode-one/style-options';
+import { options } from '../../public/episode-one/style-options';
 import s from './VenusMenu.module.css';
 
 const upgrades = [
@@ -7,9 +7,9 @@ const upgrades = [
   { key: 'odeshi', title: 'The Invisible', description: 'Hide in plain sight.' },
 ];
 
-function Medallion({ id, title, image, description }: { id: string; title: string; image?: string; description?: string }) {
+function Medallion({ id, title, image, description, hidden }: { id: string; title: string; image?: string; description?: string; hidden?: boolean }) {
   const prefix = 'venus-' + id;
-  return <button type="button" className={s.medal} data-player={id} data-description={description}
+  return <button type="button" className={s.medal} data-player={id} hidden={hidden} data-description={description}
     aria-label={(description ? 'View ' : 'Select ') + title}
     aria-describedby={description ? prefix + '-status ' + prefix + '-caption' : undefined}>
     <svg viewBox="0 0 360 440" aria-hidden="true">
@@ -54,6 +54,7 @@ export default function VenusMenu() {
     <section role="tabpanel" id="venus-character" aria-labelledby="character-tab" className={s.character}>
       <div className={s.pair}>
         <Medallion id="B" title="Bipedal" image="/idiab.png" />
+        <Medallion id="Q" title="Quadrupedal" image="/idia-q.png" hidden />
         <div className={s.dock}>
           <svg className={s.link} viewBox="0 0 2 60" preserveAspectRatio="none" aria-hidden="true">
             <path d="M1 0 V60" fill="none" vectorEffect="non-scaling-stroke" />
@@ -84,17 +85,6 @@ export default function VenusMenu() {
                   </div>
                 </div>
               ))}
-              <div className={`${s.group} ${s.jewelry}`} role="group" aria-labelledby="venus-jewelry">
-                <span id="venus-jewelry">Jewelry</span>
-                <div className={s.jewelryToggles}>
-                  {jewelryOptions.map(({ id, label }) => (
-                    <button key={id} type="button" data-jewelry="" value={id}
-                      aria-label={label} title={label} aria-pressed="false">
-                      {label}
-                    </button>
-                  ))}
-                </div>
-              </div>
             </div>
           </section>
         </div>
