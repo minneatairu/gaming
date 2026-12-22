@@ -150,7 +150,6 @@ export default function VenusFund() {
       onCancel={event => event.preventDefault()} onKeyDown={event => event.stopPropagation()}>
       <div className="prologue-page" data-screen={ending === "summary" ? "mission-summary" : phase === "decision" ? "question" : "certificate"}>
         {ending === "summary" ? <div className="bbl-mission-summary">
-          <p>MISSION ACCOMPLISHED</p>
           <h1 id="fund-question" tabIndex={-1} className="venus-label">BBL COMPLETE!</h1>
           <dl>
             <div><dt>Total money raised</dt><dd>{usd(proceeds)}</dd></div>
