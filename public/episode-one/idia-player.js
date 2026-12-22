@@ -38,7 +38,7 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
   const directions = document.getElementById('idia-directions');
   const initialFov = camera.fov;
   let jumpRequested = false;
-  let gumTime = 0, bubblePeak = 0, gumClipTime = 0, gumPopped = false;
+  let bubblePeak = 0, gumClipTime = 0, gumPopped = false;
   const gumSize = new THREE.Vector3();
   let drag = null;
   let placement = null;
@@ -46,7 +46,7 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
   function clearInput() {
     motion.clearMomentum();
     onGumSound?.(null);
-    gumTime = bubblePeak = 0;
+    bubblePeak = 0;
     keys.clear();
     jumpRequested = false;
     drag = null;
@@ -425,13 +425,11 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
       gumClipTime = character.idle.time;
       const size = character.gumMesh.getWorldScale(gumSize).length();
       if (!gumPopped && bubblePeak > 0 && size < bubblePeak * 0.55) {
-        onGumSound?.('pop'); gumPopped = true; bubblePeak = size; gumTime = 0;
+        onGumSound?.('pop'); gumPopped = true; bubblePeak = size;
       } else {
         bubblePeak = Math.max(bubblePeak, size);
-        gumTime += step;
-        if (gumTime > 0.55 + Math.random() * 0.2) { onGumSound?.('chew'); gumTime = 0; }
       }
-    } else { onGumSound?.(null); gumTime = bubblePeak = 0; }
+    } else { onGumSound?.(null); bubblePeak = 0; }
 
     if (character.variant === 'Q') {
       character.motionVisual.rotation.set(0, 0, 0);
