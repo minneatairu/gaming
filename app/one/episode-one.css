@@ -2446,6 +2446,8 @@ button.episode-map-dot:focus-visible {
     font: 700 2.15rem/1 system-ui, sans-serif;
     -webkit-text-stroke: 1px #000;
     paint-order: stroke fill;
+    text-shadow: 1px 1px 0 #b91c1c, 2px 2px 0 #b91c1c,
+        3px 3px 0 #b91c1c, 4px 4px 0 #b91c1c;
 }
 #auction-targets[hidden] + #auction-chances { display: none; }
 #auction-chances [data-lost] {
@@ -2600,4 +2602,15 @@ button.episode-map-dot:focus-visible {
     letter-spacing: normal;
     text-transform: none;
     line-height: 1.08;
+}
+
+/* A stroke alone is mostly covered by these heavy rounded glyphs and 3D shadows. */
+#auction-selection-warning > :is(.wrong-item-title, .wrong-item-chances) {
+    -webkit-text-stroke: 2px #000;
+    paint-order: stroke fill;
+    text-shadow:
+        -1px -1px 0 #000, 0 -2px 0 #000, 1px -1px 0 #000,
+        -2px 0 0 #000, 2px 0 0 #000,
+        -1px 1px 0 #000, 0 2px 0 #000, 1px 1px 0 #000,
+        var(--episode-title-shadow);
 }

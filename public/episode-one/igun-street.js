@@ -6470,6 +6470,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     }
 
     return {
+      get parked() { return parked; },
       update(dt) {
         if (finished || parked) return;
         const remaining = route.total - route.s;
@@ -6477,7 +6478,8 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
           braking = true;
           sound('screech');
         }
-        const target = Math.min(15, Math.max(0.8, Math.sqrt(18 * remaining)));
+        const target = leaving ? Math.min(10, Math.max(1, Math.sqrt(16 * remaining)))
+          : Math.min(6.5, Math.max(0.8, Math.sqrt(9 * remaining)));
         if (!stepPath(vehicle, route, dt, target, 9)) return;
         vehicle.v = 0;
         if (leaving) stop();
