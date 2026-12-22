@@ -4,7 +4,7 @@ import { createNotifications } from '/episode-one/notifications.js?v=reading-exi
 import { createCharacterContacts } from '/episode-one/character-contacts.js?v=dynamic-camera';
 import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js?v=45-105';
 import { createStreetAudio } from '/episode-one/street-audio.js';
-import { createIgunStreet } from '/episode-one/igun-street.js?v=clinic-cash';
+import { createIgunStreet } from '/episode-one/igun-street.js?v=quadruped-controls';
 import { createHeelClick } from '/episode-one/heel-click.js';
 import { createCastLighting } from '/episode-one/cast-lighting.js';
 import { createPopulation } from '/episode-one/population.js';
@@ -19,7 +19,7 @@ import { createCupidFinishes, finishCupidMesh, chooseCupidColor, chooseOrangeCup
 import { createStylePreview } from '/episode-one/style-preview.js?v=medals';
 import { createVenusStyle } from '/episode-one/venus-style.js?v=jewelry';
 import { createPlayerMenu } from '/episode-one/player-menu.js?v=chapter-profile';
-import { createIdiaPlayer } from '/episode-one/idia-player.js?v=quadruped-grounding';
+import { createIdiaPlayer } from '/episode-one/idia-player.js?v=quadruped-controls';
 
         import * as THREE from 'three';
         import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';

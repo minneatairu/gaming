@@ -42,6 +42,7 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
   let placement = null;
 
   function clearInput() {
+    motion.clearMomentum();
     keys.clear();
     jumpRequested = false;
     drag = null;
@@ -188,10 +189,10 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
     clearInput();
     character.mixer.stopAllAction();
     clearGlints();
-    root.remove(character.visual);
+    root.remove(character.motionVisual);
     character = next;
     character.visual.visible = true;
-    root.add(character.visual);
+    root.add(character.motionVisual);
     style?.equip(character);
     character.idle?.play();
   }
@@ -206,7 +207,7 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
       }).then(({ scene: model, animations }) => {
         const initial = prepare(model, animations, variant);
         players.set(variant, initial);
-        root.add(initial.visual);
+        root.add(initial.motionVisual);
         return initial;
       }).catch(error => {
         loadPromise = null;
@@ -361,7 +362,7 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
     }
 
     const held = new Set();
-    for (const key of keys) held.add(movementKeys.get(key));
+    for (const key of keys) held.add(movementKeys.get(key) ?? key);
     const step = Math.min(delta, 0.1);
     if (placement) {
       const spawn = street.spawn(placement);
@@ -374,13 +375,15 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
     }
     const { player } = motion;
     const wasRiding = !!player.ride;
-    let distance = 0, landed = false;
+    let distance = 0, landed = false, hopped = false, doubleHopped = false;
     const count = Math.ceil(step / 0.025);
     for (let i = 0; i < count; i++) {
-      const result = motion.step(step / count, held, jumpRequested, character.height / street.scale, constrainStep);
+      const result = motion.step(step / count, held, jumpRequested, character.height / street.scale, constrainStep, character.variant === 'Q');
       jumpRequested = false;
       distance += result.distance;
       landed ||= result.landed;
+      hopped ||= result.jumped;
+      doubleHopped ||= result.doubleHop;
     }
     root.position.set(player.x * street.scale, groundLevel + motion.footHeight() * street.scale,
       (street.entranceZ - player.z) * street.scale);
@@ -393,19 +396,48 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
         if (untilHeelStrike <= 0) strikeHeel();
       } else untilHeelStrike = 0;
     }
-    if (distance > 0) {
+    if (character.variant === 'Q' && motion.airborne) {
+      character.walk?.stop();
+      character.idle?.stop();
+      if (hopped) character.hop?.reset().setLoop(THREE.LoopOnce, 1).play();
+    } else if (distance > 0) {
+      character.hop?.stop();
       // Bus travel never counts toward walking unlocks.
       if (!motion.airborne) onTravel?.(distance * street.scale);
       hasWalked = true;
       character.idle?.stop();
-      character.walk?.setEffectiveTimeScale((player.running ? 1.8 : 1) * (player.reverse ? -1 : 1)).play();
+      character.walk?.setEffectiveTimeScale(character.variant === 'Q'
+        ? THREE.MathUtils.clamp(distance / step / (5.5 * character.height / street.scale / 5.4) * 0.75, 0.25, 2.5)
+        : (player.running ? 1.8 : 1) * (player.reverse ? -1 : 1)).play();
     } else {
+      character.hop?.stop();
       character.walk?.stop();
       character.idle?.play();
     }
     character.mixer.update(step);
 
+    if (character.variant === 'Q') {
+      character.motionVisual.rotation.set(0, 0, 0);
+      character.motionVisual.scale.setScalar(1);
+    }
     alignShoesToGround();
+    if (character.variant === 'Q') {
+      if (hopped) character.squash.set(0.8, 1.28, 0.8);
+      if (doubleHopped) { character.spin = 0; character.spinning = true; }
+      if (landed) { character.squash.set(1.22, 0.78, 1.22); character.spinning = false; }
+      character.squash.lerp(character.unitScale, 1 - Math.exp(-10 * step));
+      if (motion.airborne) {
+        const unit = character.height / street.scale / 5.4;
+        let tilt = THREE.MathUtils.clamp(-player.vy / unit * 0.022, -0.26, 0.28);
+        if (character.spinning) {
+          character.spin += step * 13.5;
+          if (character.spin >= Math.PI * 2) character.spinning = false;
+          else tilt += character.spin;
+        }
+        if (!reducedMotion()) character.motionVisual.rotation.x = tilt;
+      }
+      if (!reducedMotion()) character.motionVisual.scale.copy(character.squash);
+    }
     updateGlints(step);
 
     followCamera(step);
@@ -446,6 +478,8 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
 
   function relocate({ x, z, heading }) {
     clearInput();
+    character?.motionVisual.rotation.set(0, 0, 0);
+    character?.motionVisual.scale.setScalar(1);
     motion.reset(x, z, heading);
     root.position.set(x * street.scale, groundLevel, (street.entranceZ - z) * street.scale);
     root.position.y += street.elevation(root.position);
@@ -455,6 +489,7 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
 
   function poseForCinematic(position, yaw, delta, visible = true, walking = false) {
     clearInput();
+    character.hop?.stop();
     const distance = Math.hypot(position.x - root.position.x, position.z - root.position.z);
     if (visible && walking && delta > 0 && distance > 0) {
       untilHeelStrike -= Math.min(distance, WALK_SPEED * street.scale * delta);
@@ -462,6 +497,8 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
     } else {
       untilHeelStrike = 0;
     }
+    character.motionVisual.rotation.set(0, 0, 0);
+    character.motionVisual.scale.setScalar(1);
     root.position.copy(position);
     root.rotation.y = yaw;
     character.visual.visible = visible;
@@ -613,6 +650,8 @@ export function createPlayerPreparer({ THREE, silverEnvMap, createMetalEnvMap, a
         node.material = Array.isArray(node.material) ? node.material.map(prepare) : prepare(node.material);
       });
     }
+    const motionVisual = new THREE.Group();
+    motionVisual.add(visual);
     const mixer = new THREE.AnimationMixer(model);
     const hoppingClip = variant === 'Q' ? animations.find(clip =>
       /^hopping$/i.test(clip.name.split('|').pop().trim())) : null;
@@ -627,9 +666,11 @@ export function createPlayerPreparer({ THREE, silverEnvMap, createMetalEnvMap, a
       footprint: playerFootprint(variant, (bounds.max.x - bounds.min.x) * visual.scale.x,
         (bounds.max.z - bounds.min.z) * visual.scale.z, playerHeight),
       mixer,
+      motionVisual, squash: new THREE.Vector3(1, 1, 1), unitScale: new THREE.Vector3(1, 1, 1), spin: 0, spinning: false,
       visual,
       shoes, prints, metals, jewelry,
       baseVisualY: visual.position.y,
+      hop: hoppingClip ? mixer.clipAction(hoppingClip.clone()) : null,
       walk: walkClip ? mixer.clipAction(walkClip) : null,
       idle: idleClip && idleClip !== walkClip ? mixer.clipAction(idleClip) : null,
     };

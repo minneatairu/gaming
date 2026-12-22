@@ -286,3 +286,38 @@ test('Venus can walk out from under an overlapping stall roof after landing', ()
   advance(m, 40, ['backward']);
   assert.ok(m.player.z >= 1.38);
 });
+
+test('quadruped accelerates, sprints and decelerates while respecting walls', () => {
+  const m = fixture([], { clear: x => x <= 0 });
+  const step = keys => m.step(0.025, new Set(keys), false, 2.2, undefined, true);
+  step(['forward', 'right']);
+  const first = m.player.vz;
+  for (let i = 0; i < 80; i++) step(['forward', 'right']);
+  assert.ok(m.player.vz > first);
+  close(m.player.x, 0);
+  const walk = m.player.vz;
+  for (let i = 0; i < 80; i++) step(['forward', 'right', 'shift']);
+  assert.ok(m.player.vz > walk * 1.7);
+  const sprint = m.player.vz;
+  step([]);
+  assert.ok(m.player.vz > 0 && m.player.vz < sprint);
+  for (let i = 0; i < 80; i++) step([]);
+  assert.ok(m.player.vz < 0.001);
+});
+
+test('quadruped gets exactly two hops, recharges on landing, and resets on relocation', () => {
+  const m = fixture();
+  const step = jump => m.step(0.025, new Set(), jump, 2.2, undefined, true);
+  assert.equal(step(true).jumped, true);
+  for (let i = 0; i < 8; i++) step(false);
+  assert.equal(step(true).doubleHop, true);
+  const velocity = m.player.vy;
+  assert.equal(step(true).jumped, false);
+  assert.ok(m.player.vy < velocity);
+  for (let i = 0; i < 100; i++) step(false);
+  close(m.player.y, 0);
+  assert.equal(step(true).jumped, true);
+  m.reset(4, 5);
+  close(m.player.y, 0);
+  assert.equal(step(true).jumped, true);
+});

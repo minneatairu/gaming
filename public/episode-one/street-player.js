@@ -19,6 +19,7 @@ export function createStreetPlayer({
   cameraObstacles,
 }) {
   const presets = { third: { elevation: 0.28, distance: 7.8 }, shoulder: { elevation: 0.1, distance: 3.8 } };
+  let jumpsLeft = 2, glideX = 0, glideZ = 0;
   let perspective = 'third',
     orbitYaw = 0,
     traffic = [],
@@ -55,6 +56,8 @@ export function createStreetPlayer({
     preset.distance = C(preset.distance * Math.exp(delta * 0.001), 2.8, perspective === 'shoulder' ? 6 : 11.5);
   }
   function reset(x, z, a = 0, yaw = a) {
+    jumpsLeft = 2;
+    glideX = glideZ = 0;
     Object.assign(player, {
       x,
       z,
@@ -191,7 +194,7 @@ export function createStreetPlayer({
     const depth = roofOverlap(x, z, foot);
     return depth > 0 && depth >= roofOverlap(player.x, player.z, foot);
   }
-  function step(dt, held, jumpRequested, actorHeight, constrainStep) {
+  function step(dt, held, jumpRequested, actorHeight, constrainStep, quadruped = false) {
     traffic = vehicles();
     height = actorHeight;
     carryRider();
@@ -217,7 +220,7 @@ export function createStreetPlayer({
       if (dx || dz) {
         let target = Math.atan2(dx, dz),
           delta = angle(target - p.a);
-        p.a = angle(p.a + C(delta, -12 * dt, 12 * dt));
+        p.a = angle(p.a + (quadruped ? delta * (1 - Math.exp(-13 * dt)) : C(delta, -12 * dt, 12 * dt)));
       }
     } else {
       let steer = (keys.right || keys.e ? 1 : 0) - (keys.left || keys.q ? 1 : 0),
@@ -232,23 +235,37 @@ export function createStreetPlayer({
     let prevFoot = footHeight(),
       grounded = !!p.ride || (p.y <= 0.001 && p.vy <= 0),
       jumped = false;
-    if (jumpRequested && grounded) {
+    if (grounded) jumpsLeft = 2;
+    const unit = actorHeight / 5.4;
+    const gravity = quadruped ? 34 * unit : 11.5;
+    if (quadruped) v = 5.5 * unit * (running ? 1.8 : 1);
+    const doubleHop = quadruped && jumpRequested && !grounded && jumpsLeft === 1;
+    if (jumpRequested && (grounded || doubleHop)) {
       let nearVehicle = traffic.some(
         (o) => !o.remove && (o.type === 'bus' || o.type === 'keke') &&
           pedClearance(o, o.x, o.z, o.a, p.x, p.z) < 3.2,
       );
-      p.vy = p.ride ? 5.4 : nearVehicle ? 8.7 : 4.8;
+      p.vy = quadruped ? (doubleHop ? 13 : 14.5) * unit : p.ride ? 5.4 : nearVehicle ? 8.7 : 4.8;
+      jumpsLeft = doubleHop ? 0 : 1;
       p.ride = null;
       jumped = true;
       grounded = false;
     }
     let nextFoot = prevFoot;
     if (!grounded) {
-      nextFoot = prevFoot + p.vy * dt - 5.75 * dt * dt;
-      p.vy -= 11.5 * dt;
+      nextFoot = prevFoot + p.vy * dt - 0.5 * gravity * dt * dt;
+      p.vy -= gravity * dt;
     }
     let ox = p.x,
       oz = p.z;
+    if (quadruped) {
+      const input = dx !== 0 || dz !== 0;
+      const rate = input ? (grounded ? 38 : 22) * 0.18 : grounded ? 14 : 3.5;
+      const blend = 1 - Math.exp(-rate * dt);
+      glideX += (dx * v - glideX) * blend;
+      glideZ += (dz * v - glideZ) * blend;
+      dx = glideX; dz = glideZ; v = 1;
+    }
     if (dx || dz) {
       let nx = p.x + dx * v * dt,
         nz = p.z + dz * v * dt,
@@ -261,14 +278,15 @@ export function createStreetPlayer({
     const distance = Math.hypot(p.x - ox, p.z - oz);
     p.vx = (p.x - ox) / dt;
     p.vz = (p.z - oz) / dt;
+    if (quadruped) { glideX = p.vx; glideZ = p.vz; }
     if (p.ride) {
       if (onVehicleRoof(p.ride, p.x, p.z)) {
         boardVehicle(p.ride);
       } else {
         p.ride = null;
         grounded = false;
-        p.vy = -11.5 * dt;
-        nextFoot = prevFoot - 5.75 * dt * dt;
+        p.vy = -gravity * dt;
+        nextFoot = prevFoot - 0.5 * gravity * dt * dt;
       }
     }
     if (!p.ride) {
@@ -314,7 +332,8 @@ export function createStreetPlayer({
     p.walking = distance > 0.0001;
     p.running = running && p.walking;
     p.reverse = reverse;
-    return { distance, landed: !grounded && (!!p.ride || p.y === 0) };
+    if (p.ride || p.y === 0) jumpsLeft = 2;
+    return { distance, jumped, doubleHop, landed: !grounded && (!!p.ride || p.y === 0) };
   }
   function cameraCast(start, end, boxes = cameraObstacles, radius = cameraRadius) {
     let delta = end.map((v, i) => v - start[i]),
@@ -447,6 +466,7 @@ export function createStreetPlayer({
   return {
     player,
     reset,
+    clearMomentum() { glideX = glideZ = 0; },
     step,
     camera,
     drag,
