@@ -9,7 +9,8 @@ const tabs = ['How to Play', 'About', 'Controls', 'Igún Street'];
 const controls = [
   ['Movement', 'WASD', '↑ ↓ ← →'],
   ['Run', 'Hold Shift'],
-  ['Jump or board a bus', 'Space'],
+  ['Jump or board a vehicle', 'Space'],
+  ['Quadruped hop / mid-air flip', 'Space', 'Space again in the air'],
   ['Switch camera', 'V'],
   ['Recenter camera', 'R'],
   ['Go to the golden-ball vehicle', 'B'],
@@ -51,6 +52,8 @@ function HowToPlay() {
         </li>
       ))}
     </ol>
+    <h2>Chapter 2 — Quadruped Venus</h2>
+    <p>Move relative to the camera, sprint, and hop onto vehicles. Hop again in mid-air to perform a double-hop flip. Movement eases into a run and slows smoothly when released.</p>
     <p>For key bindings, see <strong>Information → Controls</strong>.</p>
   </div>;
 }
