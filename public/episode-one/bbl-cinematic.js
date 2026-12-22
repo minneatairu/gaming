@@ -1,7 +1,7 @@
 import { bblShots, createCinematic } from './cinematic.js';
 
 export function createBblCinematic({ THREE, root, world, camera, controls, street, player, ground,
-  companion, lighting, sound, onReady, onRestore, reduced, config = bblShots }) {
+  companion, cashArrival, lighting, sound, onReady, onRestore, reduced, config = bblShots }) {
   const overlay = root.querySelector('#bbl-cinematic');
   const shot = id => overlay.querySelector('#bbl-' + id);
   const clock = shot('clock');
@@ -152,6 +152,7 @@ export function createBblCinematic({ THREE, root, world, camera, controls, stree
   function complete() {
     if (summary) return;
     summary = true;
+    cashSequence?.stop();
     mutedLevel = 1;
     speed = 1;
     setPower(savedPower);
@@ -163,6 +164,8 @@ export function createBblCinematic({ THREE, root, world, camera, controls, stree
     onReady();
   }
 
+  let cashSequence;
+
   function film() {
     root.dataset.bblCinematic = 'film';
     text(shot('achievement'), false);
@@ -170,7 +173,7 @@ export function createBblCinematic({ THREE, root, world, camera, controls, stree
 
   const timeline = createCinematic([
     { duration: config.achievement, next: () => bipedReady && !skipRequested },
-    { duration: () => route.distance / player.walkSpeed, enter: film, frame: tracking },
+    { duration: () => route.distance / player.walkSpeed, enter() { film(); cashSequence = cashArrival?.(); }, frame: tracking },
     { duration: () => enterRoute.distance / player.walkSpeed, frame(t, _, dt) {
       const p = enterRoute(t);
       pose(p, clinic.side * Math.PI / 2, dt, true, t < 0.98);
@@ -178,6 +181,7 @@ export function createBblCinematic({ THREE, root, world, camera, controls, stree
       entranceCamera(dt);
     } },
     { duration: config.lapse, enter() {
+      cashSequence?.depart();
       hideInside();
       setDoor(0);
       prepareForm('Q', () => { quadReady = true; hideInside(); });
@@ -247,6 +251,7 @@ export function createBblCinematic({ THREE, root, world, camera, controls, stree
   function skipToReveal() {
     if (summary) return;
     skipRequested = true;
+    cashSequence?.stop();
     if (requestPending) return;
     film();
     hideInside();
@@ -297,6 +302,7 @@ export function createBblCinematic({ THREE, root, world, camera, controls, stree
         return;
       }
       timeline.update(dt);
+      cashSequence?.update(dt);
       cast?.mixer.update(dt);
     },
     exit() {

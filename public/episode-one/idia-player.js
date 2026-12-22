@@ -16,7 +16,7 @@ const ENTRANCE_END_RADIUS = 44;
 
 const MAX_CAMERA_TARGET_HEIGHT = PLAYER_HEIGHT * 1.65;
 const WALK_SPEED = 2.2; // metres per second
-const SHOE_CLEARANCE = 0.06;
+const SHOE_CLEARANCE = 0.015;
 
 const movementKeys = new Map([
   ['KeyQ', 'q'], ['KeyE', 'e'], ['ShiftLeft', 'shift'], ['ShiftRight', 'shift'],
@@ -405,23 +405,27 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
     }
     character.mixer.update(step);
 
-    const { visual, shoes, baseVisualY } = character;
-    // The animated soles can dip below the bounds measured when the model loads.
-    let lift = SHOE_CLEARANCE;
-    if (shoes.length) {
-      const floorY = root.getWorldPosition(followTarget).y;
-      root.updateMatrixWorld(true);
-      shoeBounds.makeEmpty();
-      for (const shoe of shoes) shoeBounds.expandByObject(shoe, true);
-      if (!shoeBounds.isEmpty()) {
-        const soleAtBaseHeight = shoeBounds.min.y - (visual.position.y - baseVisualY);
-        lift = Math.max(SHOE_CLEARANCE, floorY + SHOE_CLEARANCE - soleAtBaseHeight);
-      }
-    }
-    visual.position.y = baseVisualY + lift;
+    alignShoesToGround();
     updateGlints(step);
 
     followCamera(step);
+  }
+
+  function alignShoesToGround() {
+    const { visual, shoes, baseVisualY } = character;
+    // Ground the animated pose even if the model exports its shoes under unfamiliar names.
+    let lift = SHOE_CLEARANCE;
+    if (shoes.length || character.variant === 'Q') {
+      const floorY = root.getWorldPosition(followTarget).y;
+      root.updateMatrixWorld(true);
+      shoeBounds.makeEmpty();
+      for (const part of shoes.length ? shoes : [visual]) shoeBounds.expandByObject(part, true);
+      if (!shoeBounds.isEmpty()) {
+        const soleAtBaseHeight = shoeBounds.min.y - (visual.position.y - baseVisualY);
+        lift = floorY + SHOE_CLEARANCE - soleAtBaseHeight;
+      }
+    }
+    visual.position.y = baseVisualY + lift;
   }
 
   function followCamera(step) {
@@ -469,6 +473,7 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
       character.idle?.play();
     }
     character.mixer.update(delta);
+    if (visible) alignShoesToGround();
   }
 
   return {
@@ -484,7 +489,7 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
     get presenting() { return entranceCamera !== null; },
     get ride() { return motion.player.ride; },
     get jumping() { return motion.airborne || !!motion.player.ride; },
-    get footHeight() { return root.position.y + character.visual.position.y - character.baseVisualY; },
+    get footHeight() { return root.position.y; },
     get walkSpeed() { return WALK_SPEED * street.scale; },
     get visibleModel() { return root.visible ? root : null; },
   };

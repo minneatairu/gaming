@@ -84,11 +84,13 @@ export default function EpisodeExperience() {
         <AuctionItem />
         <aside id="auction-targets" aria-labelledby="auction-targets-title" hidden>
           <h2 id="auction-targets-title">Valid auction items</h2>
-          <div id="auction-chances" role="status" aria-label="3 chances left">
-            <span aria-hidden="true" /><span aria-hidden="true" /><span aria-hidden="true" />
-          </div>
           <ol />
         </aside>
+        <div id="auction-chances" role="status" aria-label="3 chances left">
+          {Array.from({ length: 3 }, (_, index) => (
+            <span key={index} aria-hidden="true">♥</span>
+          ))}
+        </div>
       </div>
       <div id="bbl-cinematic" hidden>
         <div className="bbl-letterbox bbl-letterbox-top" aria-hidden="true" />
@@ -106,7 +108,10 @@ export default function EpisodeExperience() {
         <p id="bbl-cinematic-status" role="status" hidden />
         <button type="button" id="bbl-skip">Skip cinematic</button>
       </div>
-      <p id="auction-selection-warning" role="alert" hidden />
+      <div id="auction-selection-warning" role="alert" hidden>
+        <span className="wrong-item-title">Wrong Item</span>
+        <span className="wrong-item-chances" />
+      </div>
       <dialog id="auction-game-over" aria-labelledby="auction-game-over-title">
         <h1 id="auction-game-over-title" className="venus-label">GAME OVER.</h1>
         <div className="auction-game-over-actions">

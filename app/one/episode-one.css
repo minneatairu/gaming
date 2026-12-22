@@ -2307,9 +2307,6 @@ button.episode-map-dot:focus-visible {
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
 }
-#fund-decision[data-cinematic-certificate] .fund-certificate {
-    border: 0;
-}
 #fund-decision > [data-screen="certificate"] {
     box-sizing: border-box;
     padding: clamp(1.25rem, 4dvh, 3rem) clamp(1rem, 4vw, 3rem);
@@ -2438,16 +2435,24 @@ button.episode-map-dot:focus-visible {
 #auction-targets ol { margin: .4rem 0 0; padding-inline-start: 1rem; }
 #auction-targets li + li { margin-top: .2rem; }
 #auction-targets li[data-collected] { text-decoration: line-through; opacity: .65; }
-#auction-chances { display: inline-flex; gap: .3rem; margin-inline-start: .5rem; }
-#auction-chances span {
-    inline-size: .58rem;
-    block-size: .58rem;
-    border: 1px solid #fed959;
-    border-radius: 50%;
-    background: #fed959;
+#auction-chances {
+    position: fixed;
+    top: calc(56px + env(safe-area-inset-top, 0px));
+    left: calc(12px + env(safe-area-inset-left, 0px));
+    display: flex;
+    gap: .3rem;
+    color: #ff78bc;
+    font: 700 1.55rem/1 system-ui, sans-serif;
+    -webkit-text-stroke: 1px #000;
+    paint-order: stroke fill;
 }
-#auction-chances [data-lost] { background: transparent; opacity: .55; }
-#auction-selection-warning {
+#auction-targets[hidden] + #auction-chances { display: none; }
+#auction-chances [data-lost] {
+    color: transparent;
+    -webkit-text-stroke-color: #ff78bc;
+    opacity: .55;
+}
+#auction-selection-warning > span {
     position: fixed;
     z-index: 450;
     top: 50%;
@@ -2463,6 +2468,14 @@ button.episode-map-dot:focus-visible {
     -webkit-text-stroke: 2px #000;
     paint-order: stroke fill;
     pointer-events: none;
+}
+#auction-selection-warning > .wrong-item-chances {
+    top: auto;
+    bottom: max(4dvh, env(safe-area-inset-bottom), 16px);
+    transform: translateX(-50%);
+    font-size: clamp(1rem, 3vw, 1.65rem);
+    text-shadow: 0 1px 3px #000;
+    -webkit-text-stroke-width: 1px;
 }
 #auction-game-over {
     width: min(54rem, calc(100vw - 2rem));
