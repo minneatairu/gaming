@@ -2552,28 +2552,7 @@ button.episode-map-dot:focus-visible {
     cursor: pointer;
     pointer-events: auto;
 }
-#fund-decision[data-phase="decision"][data-cinematic-summary]::backdrop {
-    background: transparent;
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-}
-#fund-decision .bbl-mission-summary {
-    position: absolute;
-    inset: auto max(1rem, 5vw) 11% auto;
-    width: min(29rem, calc(100% - 2rem));
-    padding: clamp(12px, 2vw, 24px);
-    background: transparent;
-    color: #f4e6d0;
-    text-align: left;
-    font-size: clamp(.9rem, 1.65vw, 1.25rem);
-    animation: bbl-summary .45s ease both;
-}
-#fund-decision .bbl-mission-summary h1 { font-size: clamp(1.5rem, 4vw, 3.5rem); }
-.bbl-mission-summary dl { margin-block: .75rem; }
-.bbl-mission-summary dl div { display: flex; justify-content: space-between; gap: .75rem; }
-.bbl-mission-summary dd { margin: 0; white-space: nowrap; }
-@keyframes bbl-summary { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) {
     .bbl-letterbox, .episode-one[data-bbl-cinematic] * { transition-duration: 0s; }
-    #bbl-achievement, #fund-decision .bbl-mission-summary { animation: none; }
+    #bbl-achievement { animation: none; }
 }

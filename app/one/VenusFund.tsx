@@ -146,19 +146,10 @@ export default function VenusFund() {
           </tbody>
         </table>}
     </details>
-    <dialog ref={dialog} id="fund-decision" data-phase={phase} data-cinematic-summary={ending === "summary" ? "" : undefined} aria-labelledby="fund-question"
+    <dialog ref={dialog} id="fund-decision" data-phase={phase} aria-labelledby="fund-question"
       onCancel={event => event.preventDefault()} onKeyDown={event => event.stopPropagation()}>
-      <div className="prologue-page" data-screen={ending === "summary" ? "mission-summary" : phase === "decision" ? "question" : "certificate"}>
-        {ending === "summary" ? <div className="bbl-mission-summary">
-          <h1 id="fund-question" tabIndex={-1} className="venus-label">BBL COMPLETE!</h1>
-          <dl>
-            <div><dt>Total money raised</dt><dd>{usd(proceeds)}</dd></div>
-            <div><dt>Total BBL expenditure</dt><dd>{usd(personal)}</dd></div>
-            <div><dt>Benin Bronzes liquidated</dt><dd>{lots.toLocaleString("en-US")}</dd></div>
-            <div><dt>Remaining balance</dt><dd>{usd(balance)}</dd></div>
-          </dl>
-          <GameButton type="button" onClick={() => setEnding("bonus")}>CONTINUE</GameButton>
-        </div> : phase === "decision" ? <>
+      <div className="prologue-page" data-screen={phase === "decision" && ending !== "summary" ? "question" : "certificate"}>
+        {phase === "decision" && ending !== "summary" ? <>
           <p>BONUS MISSION UNLOCKED</p>
           <p>Remaining balance · {usd(balance)}</p>
           <h1 id="fund-question" tabIndex={-1} className="prologue-copy">Why stop at one BBL?<br />Let&apos;s build a BBL Factory.</h1>
@@ -167,7 +158,7 @@ export default function VenusFund() {
             <GameButton size="large" type="button" onClick={() => chooseFactory("KEEP")}>FINISH GAME</GameButton>
             <GameButton size="large" type="button" onClick={() => chooseFactory("INVEST")}>INVEST</GameButton>
           </div>
-        </> : phase === "complete" && <>
+        </> : (ending === "summary" || phase === "complete") && <>
           <article className="fund-certificate" aria-labelledby="fund-question">
             <h1 id="fund-question" tabIndex={-1}>Certificate of BBL</h1>
             <p>The player hereby acknowledges the unconditional return of the Benin Bronzes and authorizes their subsequent liquidation pursuant to the articles below.</p>
@@ -188,12 +179,14 @@ export default function VenusFund() {
               <p>Proceeds from returned Benin Bronzes may be allocated toward the cosmetic modification and maintenance of the beneficiary&apos;s body.</p>
             </section>
           </article>
-          <GameButton type="button" onClick={() => {
+          {ending === "summary" ? (
+            <GameButton type="button" onClick={() => setEnding("bonus")}>Play Chapter 2</GameButton>
+          ) : <GameButton type="button" onClick={() => {
             const modal = dialog.current;
             if (!modal?.open) return;
             modal.close();
             modal.dispatchEvent(new Event("fund-visibility"));
-          }}>Return to Game</GameButton>
+          }}>Return to Game</GameButton>}
         </>}
       </div>
     </dialog>
