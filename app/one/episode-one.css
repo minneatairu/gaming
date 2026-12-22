@@ -1928,7 +1928,7 @@ button.episode-map-dot:focus-visible {
 .episode-entry [data-screen=hold] > p { margin-bottom: auto; }
 .episode-entry [data-screen=title] > .intro-title { margin-block: auto; }
 .episode-entry [data-screen=question]:has(> .intro-responses) > .prologue-copy { margin-block: auto; }
-#fund-decision[data-phase="decision"] > [data-screen="question"] > p:first-child { margin-top: auto; }
+#fund-decision[data-phase="decision"] > [data-screen="question"] > .prologue-copy { margin-top: auto; }
 #fund-decision[data-phase="decision"] > [data-screen="question"] > p:last-of-type { margin-bottom: auto; }
 .episode-entry [data-screen=question] .prologue-copy { line-height: 0.8; }
 .episode-entry [data-screen=question] .prologue-copy strong {
@@ -2586,4 +2586,18 @@ button.episode-map-dot:focus-visible {
 @media (prefers-reduced-motion: reduce) {
     .bbl-letterbox, .episode-one[data-bbl-cinematic] * { transition-duration: 0s; }
     #bbl-achievement { animation: none; }
+}
+
+/* Match the factory invitation to the bottom-center gameplay notices. */
+#fund-decision[data-phase="decision"] > [data-screen="question"] :is(h1, p, button) {
+    font-family: var(--app-font);
+    font-weight: 700;
+    font-style: normal;
+    color: var(--episode-title-color, #10b981) !important;
+    -webkit-text-stroke: 1.2px #000 !important;
+    paint-order: stroke fill;
+    text-shadow: var(--episode-title-shadow) !important;
+    letter-spacing: normal;
+    text-transform: none;
+    line-height: 1.08;
 }

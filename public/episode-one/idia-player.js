@@ -26,7 +26,7 @@ const movementKeys = new Map([
   ['KeyD', 'right'], ['ArrowRight', 'right'],
 ]);
 
-export function createIdiaPlayer({ THREE, loader, world, camera, controls, groundLevel, silverEnvMap, createMetalEnvMap, applyRimGlow, applyCastFill, reducedMotion = () => false, allowed, canMove, street, roofCargoHeight, contacts, onRelocate, status, onTravel, onHeelStrike, style, visuals = () => true }) {
+export function createIdiaPlayer({ THREE, loader, world, camera, controls, groundLevel, silverEnvMap, createMetalEnvMap, applyRimGlow, applyCastFill, reducedMotion = () => false, allowed, canMove, street, roofCargoHeight, contacts, onRelocate, status, onTravel, onHeelStrike, onGumSound, style, visuals = () => true }) {
   const root = new THREE.Group();
   root.visible = false;
   world.add(root);
@@ -38,11 +38,15 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
   const directions = document.getElementById('idia-directions');
   const initialFov = camera.fov;
   let jumpRequested = false;
+  let gumTime = 0, bubblePeak = 0, gumClipTime = 0, gumPopped = false;
+  const gumSize = new THREE.Vector3();
   let drag = null;
   let placement = null;
 
   function clearInput() {
     motion.clearMomentum();
+    onGumSound?.(null);
+    gumTime = bubblePeak = 0;
     keys.clear();
     jumpRequested = false;
     drag = null;
@@ -415,6 +419,19 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
       character.idle?.play();
     }
     character.mixer.update(step);
+    if (character.variant === 'B' && character.gumMesh && distance < 0.001 && !motion.airborne && character.idle?.isRunning()) {
+      character.gumMesh.updateWorldMatrix(true, false);
+      if (character.idle.time < gumClipTime) { gumPopped = false; bubblePeak = 0; }
+      gumClipTime = character.idle.time;
+      const size = character.gumMesh.getWorldScale(gumSize).length();
+      if (!gumPopped && bubblePeak > 0 && size < bubblePeak * 0.55) {
+        onGumSound?.('pop'); gumPopped = true; bubblePeak = size; gumTime = 0;
+      } else {
+        bubblePeak = Math.max(bubblePeak, size);
+        gumTime += step;
+        if (gumTime > 0.55 + Math.random() * 0.2) { onGumSound?.('chew'); gumTime = 0; }
+      }
+    } else { onGumSound?.(null); gumTime = bubblePeak = 0; }
 
     if (character.variant === 'Q') {
       character.motionVisual.rotation.set(0, 0, 0);
@@ -548,6 +565,7 @@ export function createPlayerPreparer({ THREE, silverEnvMap, createMetalEnvMap, a
     visual.scale.setScalar(playerHeight / height);
     visual.position.set(-center.x, -bounds.min.y, -center.z).multiplyScalar(visual.scale.x);
     const shoes = [];
+    let gumMesh = null;
     const prints = new Set();
     const metals = new Map();
     const jewelry = new Map();
@@ -587,6 +605,7 @@ export function createPlayerPreparer({ THREE, silverEnvMap, createMetalEnvMap, a
             (node.name === 'Circle' || node.geometry?.name === 'Circle' || node.parent?.name === 'Circle')) {
           bubblegum ??= new THREE.MeshStandardMaterial({ color: 0xff77bc, roughness: 0.35, fog: false });
           node.material = bubblegum;
+          gumMesh = node;
           return;
         }
         for (let part = node; part && part !== model; part = part.parent) {
@@ -668,7 +687,7 @@ export function createPlayerPreparer({ THREE, silverEnvMap, createMetalEnvMap, a
       mixer,
       motionVisual, squash: new THREE.Vector3(1, 1, 1), unitScale: new THREE.Vector3(1, 1, 1), spin: 0, spinning: false,
       visual,
-      shoes, prints, metals, jewelry,
+      shoes, prints, metals, jewelry, gumMesh,
       baseVisualY: visual.position.y,
       hop: hoppingClip ? mixer.clipAction(hoppingClip.clone()) : null,
       walk: walkClip ? mixer.clipAction(walkClip) : null,
