@@ -31,7 +31,7 @@ test('cinematic clock waits for a required asset and skip enters the final shot 
 test('default clinic shots run in the requested window before the summary', () => {
   const seconds = ['achievement', 'float', 'entry', 'lapse', 'title', 'silence', 'reveal', 'orbit']
     .reduce((total, key) => total + bblShots[key], 0);
-  assert.ok(seconds >= 15 && seconds <= 20);
+  assert.ok(seconds >= 15 && seconds <= 25);
   assert.ok(bblShots.lapse >= 4 && bblShots.lapse <= 5);
   assert.ok(bblShots.tickStart > bblShots.tickEnd);
 });

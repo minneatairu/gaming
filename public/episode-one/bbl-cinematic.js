@@ -50,7 +50,7 @@ export function createBblCinematic({ THREE, root, camera, controls, street, play
       new THREE.Vector3(deltaFromAnchor.z, 8, -deltaFromAnchor.x)]) {
       const candidate = anchor.clone().add(offset);
       const fraction = street.cinematicCamera(anchor, candidate);
-      if (fraction * offset.length() < player.height * 0.65) continue;
+      if (fraction * offset.length() < player.height * 1.5) continue;
       safe = mix(anchor, candidate, fraction);
       break;
     }
@@ -58,8 +58,7 @@ export function createBblCinematic({ THREE, root, camera, controls, street, play
       if (street.cinematicCamera(anchor, camera.position) > 0.99) {
         safe = camera.position.clone();
       } else {
-        safe = anchor.clone().add(new THREE.Vector3(0, player.height, 0));
-        safe.lerp(anchor, 1 - street.cinematicCamera(anchor, safe));
+        safe = anchor.clone().add(new THREE.Vector3(-clinic.side * player.height * 2, player.height, 0));
       }
     }
     const response = delta === 0 ? 1 : 1 - Math.exp(-delta * config.cameraResponse);

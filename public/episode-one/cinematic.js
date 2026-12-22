@@ -21,7 +21,7 @@ export function createCinematic(shots) {
 }
 
 export const bblShots = Object.freeze({
-  achievement: 1.8, float: 5.3, entry: 1.8, lapse: 4.5,
+  achievement: 1.8, float: 8, entry: 2.5, lapse: 4.5,
   title: 1.35, silence: 0.4, reveal: 2.2, orbit: 2.6,
   lapseSpeed: 7, cameraResponse: 6,
   orbitAngle: 0.95, orbitRadius: 20, tickStart: 0.44, tickEnd: 0.065,

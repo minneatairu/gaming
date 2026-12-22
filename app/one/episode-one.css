@@ -2535,8 +2535,8 @@ button.episode-map-dot:focus-visible {
     width: min(45vw, 47dvh);
     transform: translate(-50%, -50%);
     fill: #17151488;
-    stroke: #f4e6d0;
-    stroke-width: 2;
+    stroke: #ff78bc;
+    stroke-width: 1;
     stroke-linecap: round;
 }
 #bbl-skip {
