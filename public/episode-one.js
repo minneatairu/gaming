@@ -1,4 +1,4 @@
-import { createGumAudio } from '/episode-one/gum-audio.js?v=reference-pop';
+import { createGumAudio } from '/episode-one/gum-audio.js?v=realistic-pop-only';
 import { createBblCinematic } from '/episode-one/bbl-cinematic.js?v=stable-camera';
 import { createAuctionChances } from '/episode-one/auction-chances.js?v=chapter-reset';
 import { createNotifications } from '/episode-one/notifications.js?v=reading-exit';
