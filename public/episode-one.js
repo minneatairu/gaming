@@ -1,3 +1,4 @@
+import { createGumAudio } from '/episode-one/gum-audio.js';
 import { createBblCinematic } from '/episode-one/bbl-cinematic.js?v=clinic-wide-shot';
 import { createAuctionChances } from '/episode-one/auction-chances.js?v=chapter-reset';
 import { createNotifications } from '/episode-one/notifications.js?v=reading-exit';
@@ -19,7 +20,7 @@ import { createCupidFinishes, finishCupidMesh, chooseCupidColor, chooseOrangeCup
 import { createStylePreview } from '/episode-one/style-preview.js?v=medals';
 import { createVenusStyle } from '/episode-one/venus-style.js?v=jewelry';
 import { createPlayerMenu } from '/episode-one/player-menu.js?v=chapter-profile';
-import { createIdiaPlayer } from '/episode-one/idia-player.js?v=house-roofs';
+import { createIdiaPlayer } from '/episode-one/idia-player.js?v=fresh-gum';
 
         import * as THREE from 'three';
         import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -821,6 +822,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=house-roofs';
         });
 
         const playHeel = createHeelClick();
+        const playGum = createGumAudio(() => ({ context: audioCtx, output: masterGainNode, enabled: globalVolume > 0 && !document.hidden }));
         function playHeelClick() {
             if (globalVolume > 0) playHeel(audioCtx, masterGainNode, trackSceneAudioNode);
         }
@@ -1746,6 +1748,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=house-roofs';
             visuals: () => settings.visuals,
             allowed: () => sceneEntry.isConnected,
             onHeelStrike: playHeelClick,
+            onGumSound: playGum,
             onTravel: distance => { if (!exploring) recordTravel(distance); },
             canMove: () => !bblCinematic?.active && !gameOver && episodeStartedAt !== null && !document.getElementById('players-dialog').open && !isPaused && !document.hidden && !isInfoModalOpen(),
             status: document.getElementById('idia-player-status'),
