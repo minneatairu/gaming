@@ -1,10 +1,10 @@
-import { createBblCinematic } from '/episode-one/bbl-cinematic.js?v=1';
+import { createBblCinematic } from '/episode-one/bbl-cinematic.js?v=clinic-door';
 import { createAuctionChances } from '/episode-one/auction-chances.js?v=distinct-strikes';
 import { createNotifications } from '/episode-one/notifications.js?v=inspection-hint';
 import { createCharacterContacts } from '/episode-one/character-contacts.js?v=dynamic-camera';
 import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js?v=45-105';
 import { createStreetAudio } from '/episode-one/street-audio.js';
-import { createIgunStreet } from '/episode-one/igun-street.js?v=collector-riding';
+import { createIgunStreet } from '/episode-one/igun-street.js?v=clinic-door';
 import { createHeelClick } from '/episode-one/heel-click.js';
 import { createCastLighting } from '/episode-one/cast-lighting.js';
 import { createPopulation } from '/episode-one/population.js';
@@ -2516,7 +2516,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=collector-riding
             return { model, mixer, walk, soleOffset };
         }
 
-        fundDialog.addEventListener('bbl-completion-start', () => {
+        function startBblCinematic() {
             if (bblCinematic?.active) return;
             if (pickupAmountTimer) clearTimeout(pickupAmountTimer);
             pickupAmount.textContent = '';
@@ -2525,7 +2525,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=collector-riding
             window.dispatchEvent(new Event('venus-pause'));
             resumeAudioContext();
             bblCinematic = createBblCinematic({
-                THREE, root: sceneRoot, camera, controls, street, player: idiaPlayer, ground: GROUND_LEVEL,
+                THREE, root: sceneRoot, world: rotatingWorld, camera, controls, street, player: idiaPlayer, ground: GROUND_LEVEL,
                 companion: makeClinicCupid, sound: playCinematicCue, reduced: () => settings.reduced,
                 lighting: { get: () => streetBlackout, set: applyStreetPower },
                 onReady: () => fundDialog.dispatchEvent(new Event('bbl-completion-ready')),
@@ -2539,7 +2539,8 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=collector-riding
             bblCinematic.start();
             // The clinic is present in the street. Fall back to the financial summary if the scene was torn down.
             if (!bblCinematic.active) fundDialog.dispatchEvent(new Event('bbl-completion-ready'));
-        });
+        }
+        fundDialog.addEventListener('bbl-completion-start', startBblCinematic);
         fundDialog.addEventListener('bbl-completion-exit', ({ detail }) => {
             if (detail.choice === 'KEEP') {
                 exploring = true;
@@ -2607,6 +2608,10 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=collector-riding
                 return;
             }
             if (streetAudio && (!sceneEntry.isConnected || (sceneEntry.getAttribute('aria-hidden') === 'true' && !briefingAudio()))) stopStreetAudio();
+            // React can commit the funded state before the one-shot completion event is observed.
+            if (fundDialog.dataset.phase === 'decision' && !bblCinematic?.active && !fundDialog.open) {
+                startBblCinematic();
+            }
             if (bblCinematic?.active) {
                 const delta = Math.min(clock.getDelta(), 0.1);
                 if (document.hidden) return;

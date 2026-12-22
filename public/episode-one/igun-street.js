@@ -945,7 +945,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       cut(recess, back, left, right, height, h);
       cut(inside, back, left, right, 0, height, '#151015');
       cut(recess, inside, left, right, 0.264, 0.27, '#433236');
-      H.cinematicEntrance = { recess, front, z: doorZ, y: 0.27, inside };
+      H.cinematicEntrance = { recess, front, z: doorZ, y: 0.27, inside, width, height };
     } else {
       box(mid, 0, z, w - depth, h, d, c, 9);
     }
@@ -6476,7 +6476,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   }
   function cinematicClinic() {
     if (!clinic?.cinematicEntrance) return null;
-    const { front, z, y, inside } = clinic.cinematicEntrance;
+    const { front, recess, z, y, inside } = clinic.cinematicEntrance;
     const { side } = clinic;
     const point = (x, height, atZ = z) => ({
       x: x * scale, y: groundLevel + height * scale, z: (entranceZ - atZ) * scale,
@@ -6499,6 +6499,9 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       facade: point(front, h / 2, clinic.z),
       facadeWidth: clinic.d * scale,
       facadeHeight: clinic.h * scale,
+      door: point(recess, y, z),
+      doorWidth: clinic.cinematicEntrance.width * scale,
+      doorHeight: clinic.cinematicEntrance.height * scale,
     };
   }
 

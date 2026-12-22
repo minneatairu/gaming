@@ -1,6 +1,6 @@
 import { bblShots, createCinematic } from './cinematic.js';
 
-export function createBblCinematic({ THREE, root, camera, controls, street, player, ground,
+export function createBblCinematic({ THREE, root, world, camera, controls, street, player, ground,
   companion, lighting, sound, onReady, onRestore, reduced, config = bblShots }) {
   const overlay = root.querySelector('#bbl-cinematic');
   const shot = id => overlay.querySelector('#bbl-' + id);
@@ -168,6 +168,7 @@ export function createBblCinematic({ THREE, root, camera, controls, street, play
     { duration: config.entry, frame(t, _, dt) {
       const p = enterRoute(ease(t));
       pose(p, clinic.side * Math.PI / 2, dt, true, t < 0.98);
+      setDoor(ease(Math.min(1, t * 3)));
       const arrived = mix(route(0.978).add(new THREE.Vector3(-clinic.side * 2.5, 0, 2)),
         waitingSpot, ease(Math.min(1, t * 1.7)));
       follow(arrived, 0, 0, dt, t < 0.6);
@@ -175,6 +176,7 @@ export function createBblCinematic({ THREE, root, camera, controls, street, play
     } },
     { duration: config.lapse, enter() {
       hideInside();
+      setDoor(0);
       prepareForm('Q', () => { quadReady = true; hideInside(); });
       text(clock, true);
       tickAt = 0;
@@ -205,7 +207,7 @@ export function createBblCinematic({ THREE, root, camera, controls, street, play
       text(clock, false);
       text(shot('time-title'), false);
     }, next: () => quadReady && !skipRequested },
-    { duration: config.reveal, enter: () => sound('reveal'), frame(t, _, dt) {
+    { duration: config.reveal, enter: () => { setDoor(1); sound('reveal'); }, frame(t, _, dt) {
       const p = enterRoute(1 - ease(t));
       pose(p, -clinic.side * Math.PI / 2, dt, true, true);
       follow(waitingSpot, 0, 0, dt, false);
@@ -216,10 +218,28 @@ export function createBblCinematic({ THREE, root, camera, controls, street, play
       const anchor = vector(clinic.reveal).add(new THREE.Vector3(0, player.height * 0.5, 0));
       aim(focus, lens, dt, anchor);
     } },
-    { duration: config.orbit, frame: (t, _, dt) => hero(t, dt) },
+    { duration: config.orbit, frame: (t, _, dt) => { setDoor(1 - ease(Math.min(1, t * 2))); hero(t, dt); } },
     { duration: 0, enter: complete },
   ]);
-  let enterRoute, returnShot;
+  let enterRoute, returnShot, clinicDoor;
+  function setDoor(open) {
+    if (clinicDoor) clinicDoor.rotation.y = -clinic.side * open * Math.PI * 0.52;
+  }
+  function makeDoor() {
+    if (!clinic.door || !world) return null;
+    const hinge = vector(clinic.door);
+    hinge.z -= clinic.doorWidth / 2;
+    const pivot = new THREE.Group();
+    pivot.position.copy(hinge);
+    const panel = new THREE.Mesh(
+      new THREE.BoxGeometry(0.12, clinic.doorHeight, clinic.doorWidth),
+      new THREE.MeshStandardMaterial({ color: 0x574049, roughness: 0.83 }),
+    );
+    panel.position.set(0, clinic.doorHeight / 2, clinic.doorWidth / 2);
+    pivot.add(panel);
+    world.add(pivot);
+    return pivot;
+  }
 
   function skipToReveal() {
     if (summary) return;
@@ -227,6 +247,7 @@ export function createBblCinematic({ THREE, root, camera, controls, street, play
     if (requestPending) return;
     film();
     hideInside();
+    setDoor(1);
     if (!quadReady) prepareForm('Q', () => { quadReady = true; });
   }
 
@@ -237,6 +258,7 @@ export function createBblCinematic({ THREE, root, camera, controls, street, play
       if (!geometry || !player.visibleModel) return;
       started = active = true;
       clinic = geometry;
+      clinicDoor = makeDoor();
       savedPower = lastPower = lighting.get();
       origin = player.visibleModel.position.clone();
       yaw = player.visibleModel.rotation.y;
@@ -277,6 +299,9 @@ export function createBblCinematic({ THREE, root, camera, controls, street, play
       restoring = config.returnDuration;
       delete root.dataset.bblCinematic;
       cast?.model.removeFromParent();
+      clinicDoor?.removeFromParent();
+      clinicDoor?.children[0]?.geometry.dispose();
+      clinicDoor?.children[0]?.material.dispose();
       setPower(savedPower);
       const { x, z } = street.local(clinic.reveal);
       player.relocate({ x, z, heading: Math.PI + clinic.side * Math.PI / 2 });
