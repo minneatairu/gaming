@@ -90,7 +90,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!preparing || preparedScene.current) return;
-    const url = '/episode-one.js?v=quadruped-hopping';
+    const url = '/episode-one.js?v=chapter-profile';
     const scene = import(/* webpackIgnore: true */ url).then(async module => {
       await module.ready;
       return module.beginEpisode;

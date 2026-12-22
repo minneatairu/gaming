@@ -44,7 +44,8 @@ export function createPlayerMenu(player, onChange, syncPause, style) {
     for (const button of dialog.querySelectorAll('[data-player]')) {
       const key = button.dataset.player;
       if (key === 'B' || key === 'Q') {
-        button.disabled = busy;
+        button.hidden = embodiment !== key;
+        button.disabled = busy || button.hidden;
         button.setAttribute('aria-pressed', String(embodiment === key));
         continue;
       }
@@ -65,6 +66,10 @@ export function createPlayerMenu(player, onChange, syncPause, style) {
   trigger.addEventListener('click', () => {
     trigger.classList.remove('has-unlock');
     status.textContent = '';
+    if (player.variant) {
+      current = player.variant;
+      if (current === 'B' || current === 'Q') embodiment = current;
+    }
     render();
     selectTab(tabs[0]);
     dialog.showModal();

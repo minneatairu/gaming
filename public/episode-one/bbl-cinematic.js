@@ -75,15 +75,20 @@ export function createBblCinematic({ THREE, root, world, camera, controls, stree
     player.poseForCinematic(position, yaw, dt, visible, walking);
   }
 
-  function follow(position, offsetX, offsetZ, dt, walk) {
+  function poseCompanion(position, walk) {
     if (!cast) return;
-    const p = position.clone().add(new THREE.Vector3(offsetX, 0, offsetZ));
+    const p = position.clone();
     p.y = ground + street.elevation(p) + cast.soleOffset;
     cast.model.position.copy(p);
     cast.model.rotation.y = yaw;
-    if (walk) cast.walk?.play();
-    else cast.walk?.stop();
-    cast.mixer?.update(dt);
+    if (walk) {
+      cast.rest?.stop();
+      cast.walk?.play();
+    } else {
+      cast.walk?.stop();
+      cast.rest?.play();
+    }
+    cast.mixer?.update(0);
   }
 
   function tracking(t, _elapsed, dt) {
@@ -135,7 +140,7 @@ export function createBblCinematic({ THREE, root, world, camera, controls, stree
     const p = vector(clinic.reveal);
     p.y = ground + street.elevation(p);
     pose(p, -clinic.side * Math.PI / 2, dt);
-    follow(mix(waitingSpot, p.clone().add(new THREE.Vector3(-clinic.side * 1.5, 0, 7)), ease(t)), 0, 0, dt, t < 0.95 && t > 0);
+    poseCompanion(mix(waitingSpot, p.clone().add(new THREE.Vector3(-clinic.side * 1.5, 0, 7)), ease(t)), t < 0.95 && t > 0);
     if (cast) cast.model.visible = true;
     const angle = -config.orbitAngle * 0.4 + config.orbitAngle * ease(t);
     const focus = p.clone().add(new THREE.Vector3(0, player.height * 0.48, 0));
@@ -208,7 +213,7 @@ export function createBblCinematic({ THREE, root, world, camera, controls, stree
     { duration: config.reveal, enter: () => { setDoor(1); sound('reveal'); }, frame(t, _, dt) {
       const p = enterRoute(1 - ease(t));
       pose(p, -clinic.side * Math.PI / 2, dt, true, true);
-      follow(waitingSpot, 0, 0, dt, false);
+      poseCompanion(waitingSpot, false);
       if (cast) cast.model.visible = true;
       mutedLevel = ease(t);
       const focus = p.clone().add(new THREE.Vector3(0, player.height * 0.42, 0));
@@ -267,7 +272,7 @@ export function createBblCinematic({ THREE, root, world, camera, controls, stree
       enterRoute = routeSampler([clinic.arrival, clinic.approach, clinic.threshold, clinic.porch, clinic.inside].map(vector));
       waitingSpot = vector(clinic.arrival).add(new THREE.Vector3(-clinic.side * 2, 0, 5));
       cast = companion();
-      follow(waitingSpot, 0, 0, 0, false);
+      poseCompanion(waitingSpot, false);
       for (const element of root.querySelectorAll(filmHud)) element.inert = true;
       controls.enabled = false;
       player.clearInput();
@@ -292,6 +297,7 @@ export function createBblCinematic({ THREE, root, world, camera, controls, stree
         return;
       }
       timeline.update(dt);
+      cast?.mixer.update(dt);
     },
     exit() {
       if (!active || restoring) return;

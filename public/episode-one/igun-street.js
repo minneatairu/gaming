@@ -5817,6 +5817,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     pose();
     draw(neighborhood);
     draw(world);
+    draw(rearParkingLines);
     if (clinicProjectBoard) draw(clinicProjectBoard.mesh, 11, clinicProjectBoard.texture);
     if (salonTexture) draw(salonSign.mesh, 12, salonTexture);
     if (salonWideTexture) draw(salonWideSign.mesh, 12, salonWideTexture);
@@ -5932,6 +5933,20 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     obstacles.push(vehicle.bounds);
     plateTextures.set(vehicle.plateNumber, plateTexture(vehicle.plateNumber));
   }
+
+  const parkingPaint = [];
+  function paintBayLine(left, near, right, far) {
+    const y = 0.025;
+    face([[left, y, near], [left, y, far], [right, y, far], [right, y, near]],
+      '#D6C6A2', 0, null, parkingPaint);
+  }
+  for (const { bay: [left, near, right, far] } of rearParking) {
+    paintBayLine(left, near, right, near + 0.07);
+    paintBayLine(left, far - 0.07, right, far);
+    paintBayLine(left, near, left + 0.07, far);
+    paintBayLine(right - 0.07, near, right, far);
+  }
+  const rearParkingLines = mesh(parkingPaint);
 
   function buildCameraObstacles() {
     let boxes = neighborhoodBoxes.concat(

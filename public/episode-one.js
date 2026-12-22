@@ -1,4 +1,4 @@
-import { createBblCinematic } from '/episode-one/bbl-cinematic.js?v=clinic-door';
+import { createBblCinematic } from '/episode-one/bbl-cinematic.js?v=clinic-rest';
 import { createAuctionChances } from '/episode-one/auction-chances.js?v=distinct-strikes';
 import { createNotifications } from '/episode-one/notifications.js?v=inspection-hint';
 import { createCharacterContacts } from '/episode-one/character-contacts.js?v=dynamic-camera';
@@ -18,7 +18,7 @@ import { createIdiaShadowFollow } from '/episode-one/idia-shadow-follow.js?v=202
 import { createCupidFinishes, finishCupidMesh, chooseCupidColor, chooseOrangeCupidCount } from '/episode-one/cast.js?v=cupid-materials';
 import { createStylePreview } from '/episode-one/style-preview.js?v=medals';
 import { createVenusStyle } from '/episode-one/venus-style.js?v=jewelry';
-import { createPlayerMenu } from '/episode-one/player-menu.js?v=upgrades4';
+import { createPlayerMenu } from '/episode-one/player-menu.js?v=chapter-profile';
 import { createIdiaPlayer } from '/episode-one/idia-player.js?v=quadruped-hopping';
 
         import * as THREE from 'three';
@@ -2513,7 +2513,9 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=quadruped-hoppin
             const clip = cupidAsset.animations?.find(animation => /walk/i.test(animation.name));
             const walk = clip && mixer.clipAction(clip);
             rotatingWorld.add(model);
-            return { model, mixer, walk, soleOffset };
+            const restClip = seatedCupidClip(cupidAsset);
+            const rest = restClip && mixer.clipAction(restClip);
+            return { model, mixer, walk, rest, soleOffset };
         }
 
         function startBblCinematic() {

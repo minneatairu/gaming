@@ -48,7 +48,7 @@ function setup(storage = new Map()) {
 
 test('VENUS retains travel unlocks when switching embodiments and reopening', async () => {
   const storage = new Map();
-  const { travel, trigger, buttons, choose, played, counter, equip, actions } = setup(storage);
+  const { travel, trigger, buttons, choose, played, counter, equip, actions, player } = setup(storage);
   travel(99.5);
   trigger.open();
   assert.equal(counter.textContent, '0 / 3');
@@ -62,19 +62,23 @@ test('VENUS retains travel unlocks when switching embodiments and reopening', as
   await choose('walker');
   assert.deepEqual(played, []);
   await equip('walker');
-  await choose('Q');
+  player.variant = 'Q';
+  trigger.open();
+  assert.equal(buttons.B.hidden, true);
+  assert.equal(buttons.Q.hidden, false);
   assert.equal(buttons.Q['aria-pressed'], 'true');
   travel(200);
   trigger.open();
   assert.equal(counter.textContent, '2 / 3');
   await choose('mother');
-  assert.deepEqual(played, ['walker', 'Q']);
+  assert.deepEqual(played, ['walker']);
   await equip('mother');
   await choose('B');
+  assert.equal(buttons.B.hidden, true);
   await choose('odeshi');
   assert.equal(actions.odeshi.disabled, true);
   await equip('odeshi');
-  assert.deepEqual(played, ['walker', 'Q', 'mother', 'B']);
+  assert.deepEqual(played, ['walker', 'mother']);
   const reload = setup(storage);
   reload.trigger.open();
   assert.equal(reload.buttons.mother['data-locked'], false);
@@ -83,11 +87,12 @@ test('VENUS retains travel unlocks when switching embodiments and reopening', as
 });
 
 test('closing VENUS cancels pending changes', async () => {
-  const { trigger, dialog, buttons, choose, player } = setup();
+  const { trigger, dialog, buttons, equip, player, travel } = setup();
+  travel(100);
   let pending;
   player.switchPlayer = (_, signal) => { pending = signal; };
   trigger.open();
-  const result = choose('Q');
+  const result = equip('walker');
   dialog.close();
   await result;
   assert.equal(pending.aborted, true);

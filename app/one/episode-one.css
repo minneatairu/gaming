@@ -1915,7 +1915,7 @@ button.episode-map-dot:focus-visible {
 .episode-entry [data-screen=title],
 .episode-entry [data-screen=hold],
 .episode-entry [data-screen=question]:has(> .intro-responses),
-#fund-decision[data-phase="decision"] > .prologue-page {
+#fund-decision[data-phase="decision"] > [data-screen="question"] {
     padding-bottom: calc(max(4dvh, env(safe-area-inset-bottom), 16px) + 66px);
     gap: var(--intro-counter-gap);
 }
@@ -1927,8 +1927,8 @@ button.episode-map-dot:focus-visible {
 .episode-entry [data-screen=hold] > p { margin-bottom: auto; }
 .episode-entry [data-screen=title] > .intro-title { margin-block: auto; }
 .episode-entry [data-screen=question]:has(> .intro-responses) > .prologue-copy { margin-block: auto; }
-#fund-decision[data-phase="decision"] > .prologue-page > p:first-child { margin-top: auto; }
-#fund-decision[data-phase="decision"] > .prologue-page > p:last-of-type { margin-bottom: auto; }
+#fund-decision[data-phase="decision"] > [data-screen="question"] > p:first-child { margin-top: auto; }
+#fund-decision[data-phase="decision"] > [data-screen="question"] > p:last-of-type { margin-bottom: auto; }
 .episode-entry [data-screen=question] .prologue-copy { line-height: 0.8; }
 .episode-entry [data-screen=question] .prologue-copy strong {
     color: var(--prologue-accent);
@@ -2301,6 +2301,14 @@ button.episode-map-dot:focus-visible {
     background: transparent;
     -webkit-backdrop-filter: blur(16px) brightness(.55);
     backdrop-filter: blur(16px) brightness(.55);
+}
+#fund-decision[data-cinematic-certificate]::backdrop {
+    background: rgb(8 7 7 / 62%);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+}
+#fund-decision[data-cinematic-certificate] .fund-certificate {
+    border: 0;
 }
 #fund-decision > [data-screen="certificate"] {
     box-sizing: border-box;
