@@ -150,10 +150,9 @@ export default function VenusFund() {
       onCancel={event => event.preventDefault()} onKeyDown={event => event.stopPropagation()}>
       <div className="prologue-page" data-screen={phase === "decision" && ending !== "summary" ? "question" : "certificate"}>
         {phase === "decision" && ending !== "summary" ? <>
-          <p>BONUS MISSION UNLOCKED</p>
-          <p>Remaining balance · {usd(balance)}</p>
           <h1 id="fund-question" tabIndex={-1} className="prologue-copy">Why stop at one BBL?<br />Let&apos;s build a BBL Factory.</h1>
-          <p>Keep your balance and finish, or invest toward {usd(factoryGoal)}.</p>
+          <p>BBL factory cost = {usd(factoryGoal)}</p>
+          <p>Current balance = {usd(balance)}</p>
           <div className="intro-responses">
             <GameButton size="large" type="button" onClick={() => window.location.reload()}>Finish Game</GameButton>
             <GameButton size="large" type="button" onClick={investInFactory}>Invest</GameButton>

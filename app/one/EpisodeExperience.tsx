@@ -115,8 +115,8 @@ export default function EpisodeExperience() {
       <dialog id="auction-game-over" aria-labelledby="auction-game-over-title">
         <h1 id="auction-game-over-title" className="venus-label">GAME OVER.</h1>
         <div className="auction-game-over-actions">
-          <GameButton type="button" id="auction-try-again" autoFocus>TRY AGAIN</GameButton>
-          <GameButton type="button" id="auction-explore">EXPLORE IGÙN STREET</GameButton>
+          <GameButton type="button" id="auction-try-again" autoFocus>Try Again</GameButton>
+          <GameButton type="button" id="auction-explore">Explore Igùn Street</GameButton>
         </div>
       </dialog>
     </main>

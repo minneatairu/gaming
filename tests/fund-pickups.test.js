@@ -100,6 +100,10 @@ test('a session draws eight unique valid lots and closes on the third distinct w
     assert.deepEqual(session.select(lots[index].id), { kind: 'ignored' });
   }
   assert.deepEqual(session.select(lots[1].id), { kind: 'ignored' });
+  assert.equal(session.resetChances(), 3);
+  assert.deepEqual(session.select(lots[0].id), { kind: 'ignored' });
+  assert.deepEqual(session.select(lots[8].id), { kind: 'ignored' });
+  assert.deepEqual(session.select(lots[11].id), { kind: 'wrong', chances: 2 });
   const retry = create(lots, () => 0.999);
   assert.notDeepEqual(retry.valid, session.valid);
   assert.deepEqual(retry.select(lots[8].id), { kind: 'wrong', chances: 2 });

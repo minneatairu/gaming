@@ -1,5 +1,5 @@
 import { createBblCinematic } from '/episode-one/bbl-cinematic.js?v=clinic-cash';
-import { createAuctionChances } from '/episode-one/auction-chances.js?v=distinct-strikes';
+import { createAuctionChances } from '/episode-one/auction-chances.js?v=chapter-reset';
 import { createNotifications } from '/episode-one/notifications.js?v=reading-exit';
 import { createCharacterContacts } from '/episode-one/character-contacts.js?v=dynamic-camera';
 import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js?v=45-105';
@@ -270,6 +270,15 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=quadruped-ground
         const gameOverDialog = document.getElementById('auction-game-over');
         const targetRows = new Map();
 
+        function renderChances(chances) {
+            const count = chances + (chances === 1 ? ' chance left' : ' chances left');
+            chanceIndicator.setAttribute('aria-label', count);
+            Array.from(chanceIndicator.children).forEach((marker, index) => {
+                marker.toggleAttribute('data-lost', index >= chances);
+            });
+            return count;
+        }
+
         function showAuctionTargets() {
             auctionChances = createAuctionChances(auctionLots);
             const list = targetPanel.querySelector('ol');
@@ -298,11 +307,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=quadruped-ground
             }
 
             const { chances } = result;
-            const count = chances + (chances === 1 ? ' chance left' : ' chances left');
-            chanceIndicator.setAttribute('aria-label', count);
-            Array.from(chanceIndicator.children).forEach((marker, index) => {
-                marker.toggleAttribute('data-lost', index >= chances);
-            });
+            const count = renderChances(chances);
             window.clearTimeout(wrongItemTimer);
             if (chances > 0) {
                 playWrongItemCue();
@@ -2582,6 +2587,11 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=quadruped-ground
         }
         fundDialog.addEventListener('bbl-completion-start', startBblCinematic);
         fundDialog.addEventListener('bbl-completion-exit', ({ detail }) => {
+            if (detail.choice === 'INVEST' && auctionChances) {
+                renderChances(auctionChances.resetChances());
+                window.clearTimeout(wrongItemTimer);
+                selectionWarning.hidden = true;
+            }
             if (detail.choice === 'KEEP') {
                 exploring = true;
                 updateFundPickups?.clear();
