@@ -120,6 +120,11 @@
   -webkit-text-stroke: 0;
 }
 .pair { row-gap: var(--link-gap); }
+.pair > .medal {
+  grid-column: 1 / -1;
+  justify-self: center;
+  width: calc((100% - var(--gap)) / 2);
+}
 .pair, .row {
   --link-gap: calc(clamp(28px, 5dvh, 56px) + 12px);
   --blue: #19a0f5;
@@ -177,10 +182,10 @@
 .link {
   position: absolute;
   bottom: 100%;
-  right: 50%;
-  width: calc(50% - var(--portrait-width) / 2);
+  left: 50%;
+  width: 2px;
+  transform: translateX(-50%);
   overflow: visible;
-  transform-origin: right center;
   height: calc(var(--link-gap) + var(--ellipse-inset));
   visibility: hidden;
   pointer-events: none;
@@ -190,7 +195,6 @@
   stroke-linecap: round;
 }
 .pair:has(.medal[aria-pressed=true]) .link { visibility: visible; }
-.pair:has([data-player=Q][aria-pressed=true]) .link { transform: scaleX(-1); }
 .link path { animation: flow .85s linear infinite; }
 @keyframes flow { to { stroke-dashoffset: -8; } }
 .styling {
