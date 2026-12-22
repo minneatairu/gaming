@@ -287,8 +287,8 @@ test('full cash carriers claim the clinic frontage before parking farther along 
   const source = fs.readFileSync('public/episode-one/igun-street.js', 'utf8');
   const simulate = new Function(`
     const clinic = { side: -1, z: 115 };
-    const vehicle = { z: 105, dir: 1 };
-    const next = { z: 100, dir: 1 };
+    const vehicle = { z: 100, dir: 1 };
+    const next = { z: 94, dir: 1 };
     const traffic = [vehicle, next], poweredFleet = traffic;
     const far = 128, clock = 0;
     const baseYaw = () => Math.PI;
@@ -297,7 +297,7 @@ test('full cash carriers claim the clinic frontage before parking farther along 
     ${source.slice(source.indexOf('  function tryClinicPark('), source.indexOf('  function leave('))}
     return [tryClinicPark(vehicle), vehicle.state, vehicle.path, tryClinicPark(next), next.path];
   `);
-  assert.deepEqual(simulate(), [true, 'clinic-parking', { x: -4.55, z: 115 }, true, { x: -4.55, z: 109.7 }]);
+  assert.deepEqual(simulate(), [true, 'clinic-parking', { x: -4.55, z: 108.5 }, true, { x: -4.55, z: 103.2 }]);
 });
 
 test('the money shortcut uses loaded clinic vehicles when the current collector is empty', () => {

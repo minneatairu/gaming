@@ -1,10 +1,10 @@
-import { createBblCinematic } from '/episode-one/bbl-cinematic.js?v=clinic-cash';
+import { createBblCinematic } from '/episode-one/bbl-cinematic.js?v=clinic-wide-shot';
 import { createAuctionChances } from '/episode-one/auction-chances.js?v=chapter-reset';
 import { createNotifications } from '/episode-one/notifications.js?v=reading-exit';
 import { createCharacterContacts } from '/episode-one/character-contacts.js?v=dynamic-camera';
 import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js?v=45-105';
 import { createStreetAudio } from '/episode-one/street-audio.js';
-import { createIgunStreet } from '/episode-one/igun-street.js?v=quadruped-controls';
+import { createIgunStreet } from '/episode-one/igun-street.js?v=clear-clinic-door';
 import { createHeelClick } from '/episode-one/heel-click.js';
 import { createCastLighting } from '/episode-one/cast-lighting.js';
 import { createPopulation } from '/episode-one/population.js';
@@ -19,7 +19,7 @@ import { createCupidFinishes, finishCupidMesh, chooseCupidColor, chooseOrangeCup
 import { createStylePreview } from '/episode-one/style-preview.js?v=medals';
 import { createVenusStyle } from '/episode-one/venus-style.js?v=jewelry';
 import { createPlayerMenu } from '/episode-one/player-menu.js?v=chapter-profile';
-import { createIdiaPlayer } from '/episode-one/idia-player.js?v=quadruped-controls';
+import { createIdiaPlayer } from '/episode-one/idia-player.js?v=house-roofs';
 
         import * as THREE from 'three';
         import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -1987,6 +1987,15 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=quadruped-contro
         sceneMap.addEventListener('wheel', event => {
             event.preventDefault();
         }, { passive: false });
+        const restoreGameFocus = () => {
+            // A focused minimap button consumes Space and other game actions.
+            document.activeElement?.blur?.();
+            const canvas = document.querySelector('#canvas-container canvas');
+            if (canvas) {
+                canvas.tabIndex = -1;
+                canvas.focus({ preventScroll: true });
+            }
+        };
         const clinicMarker = document.getElementById('episode-map-clinic');
         if (clinicMarker && street.clinicMapPosition) {
             const { left, top } = street.clinicMapPosition;
@@ -1996,7 +2005,10 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=quadruped-contro
             clinicMarker.addEventListener('click', () => {
                 if (document.querySelector('dialog[open]') || !readingActor()) return;
                 const destination = street.spawn('clinic');
-                if (destination) idiaPlayer.relocate(destination);
+                if (destination) {
+                    idiaPlayer.relocate(destination);
+                    restoreGameFocus();
+                }
             });
         }
         const vehicleMapTracker = document.getElementById('map-vehicle-tracker');
@@ -2005,10 +2017,13 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=quadruped-contro
         document.getElementById('episode-map-home')?.addEventListener('click', () => {
             if (document.querySelector('dialog[open]') || !readingActor()) return;
             const destination = street.spawn('gate');
-            if (destination) idiaPlayer.relocate({
-                ...destination,
-                heading: Math.atan2(-destination.x, -destination.z),
-            });
+            if (destination) {
+                idiaPlayer.relocate({
+                    ...destination,
+                    heading: Math.atan2(-destination.x, -destination.z),
+                });
+                restoreGameFocus();
+            }
         });
         const idiaPlayerMapMarker = document.getElementById('map-idia-player-marker');
         const cupidMapMarkers = new Map();

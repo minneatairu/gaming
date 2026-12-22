@@ -427,7 +427,7 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
       if (landed) { character.squash.set(1.22, 0.78, 1.22); character.spinning = false; }
       character.squash.lerp(character.unitScale, 1 - Math.exp(-10 * step));
       if (motion.airborne) {
-        const unit = character.height / street.scale / 5.4;
+        const unit = 1;
         let tilt = THREE.MathUtils.clamp(-player.vy / unit * 0.022, -0.26, 0.28);
         if (character.spinning) {
           character.spin += step * 13.5;
