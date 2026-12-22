@@ -34,12 +34,14 @@ export function createBblCinematic({ THREE, root, world, camera, controls, stree
       legs.push({ a: points[i - 1], b: points[i], length, start: total });
       total += length;
     }
-    return t => {
+    const sample = t => {
       if (!legs.length) return points[0].clone();
       const distance = clamp(t, 0, 1) * total;
       const leg = legs.find(item => distance <= item.start + item.length) ?? legs.at(-1);
       return mix(leg.a, leg.b, (distance - leg.start) / leg.length);
     };
+    sample.distance = total;
+    return sample;
   }
 
   function aim(focus, destination, delta, anchor = focus) {
@@ -85,13 +87,12 @@ export function createBblCinematic({ THREE, root, world, camera, controls, stree
   }
 
   function tracking(t, _elapsed, dt) {
-    const ahead = route(Math.min(1, ease(t) + 0.018));
-    const p = route(ease(t));
+    const ahead = route(Math.min(1, t + 0.018));
+    const p = route(t);
     const travel = ahead.clone().sub(p);
     const direction = travel.lengthSq() > 0.002 ? Math.atan2(travel.x, travel.z) : yaw;
     p.y = ground + street.elevation(p);
     pose(p, direction, dt, true, true);
-    follow(route(Math.max(0, ease(t) - 0.022)), clinic.side * -2.5, 2, dt, true);
     const focus = p.clone().add(new THREE.Vector3(0, player.height * 0.48, 0));
     const desired = focus.clone().add(new THREE.Vector3(-Math.cos(direction) * 15, 7, Math.sin(direction) * 15));
     desired.addScaledVector(new THREE.Vector3(Math.sin(direction), 0, Math.cos(direction)), -18);
@@ -164,14 +165,11 @@ export function createBblCinematic({ THREE, root, world, camera, controls, stree
 
   const timeline = createCinematic([
     { duration: config.achievement, next: () => bipedReady && !skipRequested },
-    { duration: config.float, enter: film, frame: tracking },
-    { duration: config.entry, frame(t, _, dt) {
-      const p = enterRoute(ease(t));
+    { duration: () => route.distance / player.walkSpeed, enter: film, frame: tracking },
+    { duration: () => enterRoute.distance / player.walkSpeed, frame(t, _, dt) {
+      const p = enterRoute(t);
       pose(p, clinic.side * Math.PI / 2, dt, true, t < 0.98);
       setDoor(ease(Math.min(1, t * 3)));
-      const arrived = mix(route(0.978).add(new THREE.Vector3(-clinic.side * 2.5, 0, 2)),
-        waitingSpot, ease(Math.min(1, t * 1.7)));
-      follow(arrived, 0, 0, dt, t < 0.6);
       entranceCamera(dt);
     } },
     { duration: config.lapse, enter() {
@@ -269,6 +267,7 @@ export function createBblCinematic({ THREE, root, world, camera, controls, stree
       enterRoute = routeSampler([clinic.arrival, clinic.approach, clinic.threshold, clinic.porch, clinic.inside].map(vector));
       waitingSpot = vector(clinic.arrival).add(new THREE.Vector3(-clinic.side * 2, 0, 5));
       cast = companion();
+      follow(waitingSpot, 0, 0, 0, false);
       for (const element of root.querySelectorAll(filmHud)) element.inert = true;
       controls.enabled = false;
       player.clearInput();

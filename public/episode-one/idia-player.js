@@ -451,12 +451,19 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
 
   function poseForCinematic(position, yaw, delta, visible = true, walking = false) {
     clearInput();
+    const distance = Math.hypot(position.x - root.position.x, position.z - root.position.z);
+    if (visible && walking && delta > 0 && distance > 0) {
+      untilHeelStrike -= Math.min(distance, WALK_SPEED * street.scale * delta);
+      if (untilHeelStrike <= 0) strikeHeel();
+    } else {
+      untilHeelStrike = 0;
+    }
     root.position.copy(position);
     root.rotation.y = yaw;
     character.visual.visible = visible;
     if (walking && character.walk) {
       character.idle?.stop();
-      character.walk.setEffectiveTimeScale(0.85).play();
+      character.walk.setEffectiveTimeScale(1).play();
     } else {
       character.walk?.stop();
       character.idle?.play();
@@ -478,6 +485,7 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
     get ride() { return motion.player.ride; },
     get jumping() { return motion.airborne || !!motion.player.ride; },
     get footHeight() { return root.position.y + character.visual.position.y - character.baseVisualY; },
+    get walkSpeed() { return WALK_SPEED * street.scale; },
     get visibleModel() { return root.visible ? root : null; },
   };
 }
