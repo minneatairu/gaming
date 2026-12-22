@@ -153,3 +153,19 @@ test('skipping still equips quadruped Venus before acknowledging mission complet
   cinema.update(.1);
   assert.deepEqual(events, ['B', 'Q', 'visible Q', 'summary']);
 });
+
+
+test('clinic cinematic geometry initializes with finite facade and door coordinates', () => {
+  const runtime = readFileSync('public/episode-one/igun-street.js', 'utf8');
+  const start = runtime.indexOf('  function cinematicClinic() {');
+  const body = runtime.slice(start, runtime.indexOf('\n  function cinematicTrafficHeight', start));
+  const clinic = { side: 1, z: 100, h: 5, d: 8,
+    cinematicEntrance: { front: 8, recess: 9, z: 100, y: .27, inside: 11, width: 2, height: 2.5 } };
+  const create = new Function('clinic', 'scale', 'groundLevel', 'entranceZ', 'navigation', 'clinicSignPoint',
+    body + '; return cinematicClinic();');
+  const result = create(clinic, 6.5, -6, 0, { clear: () => true }, [8, 4.5, 100]);
+  assert.equal(result.facade.y, -6 + 2.5 * 6.5);
+  for (const point of ['facade', 'threshold', 'inside', 'door', 'lookout']) {
+    assert.ok(Object.values(result[point]).every(Number.isFinite), point);
+  }
+});
