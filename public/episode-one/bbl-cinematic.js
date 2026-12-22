@@ -109,11 +109,12 @@ export function createBblCinematic({ THREE, root, world, camera, controls, stree
 
   function entranceCamera(dt) {
     const facade = vector(clinic.facade);
-    const frameHeight = Math.max(clinic.facadeHeight, clinic.facadeWidth * camera.aspect * 0.75);
-    const distance = frameHeight / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))) * 1.3;
-    // Frame the full facade and its ticker from across the street while Venus waits inside.
-    const lookout = facade.clone().add(new THREE.Vector3(-clinic.side * distance, clinic.facadeHeight * 0.12, 0));
-    const anchor = vector(clinic.arrival).add(new THREE.Vector3(0, player.height * 0.65, 0));
+    // Frame the full building by both its height and width, with room for the roof and ground.
+    const halfFov = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+    const distance = Math.max(clinic.facadeHeight, clinic.facadeWidth / camera.aspect) / (2 * halfFov) * 2;
+    const lookout = facade.clone().add(new THREE.Vector3(-clinic.side * distance, clinic.facadeHeight * 0.32, 0));
+    // Start the collision cast from the open street rather than the facade wall.
+    const anchor = vector(clinic.arrival).add(new THREE.Vector3(0, clinic.facadeHeight * 0.35, 0));
     aim(facade, lookout, dt, anchor);
   }
 
@@ -140,7 +141,7 @@ export function createBblCinematic({ THREE, root, world, camera, controls, stree
     const p = vector(clinic.reveal);
     p.y = ground + street.elevation(p);
     pose(p, -clinic.side * Math.PI / 2, dt);
-    poseCompanion(mix(waitingSpot, p.clone().add(new THREE.Vector3(-clinic.side * 1.5, 0, 7)), ease(t)), t < 0.95 && t > 0);
+    poseCompanion(mix(waitingSpot, p.clone().add(new THREE.Vector3(-clinic.side * 1.5, 0, 9)), ease(t)), t < 0.95 && t > 0);
     if (cast) cast.model.visible = true;
     const angle = -config.orbitAngle * 0.4 + config.orbitAngle * ease(t);
     const focus = p.clone().add(new THREE.Vector3(0, player.height * 0.48, 0));
@@ -275,7 +276,7 @@ export function createBblCinematic({ THREE, root, world, camera, controls, stree
       route = routeSampler(street.cinematicRoute(origin, clinic.arrival).map(p =>
         new THREE.Vector3(p.x, ground, p.z)));
       enterRoute = routeSampler([clinic.arrival, clinic.approach, clinic.threshold, clinic.porch, clinic.inside].map(vector));
-      waitingSpot = vector(clinic.arrival).add(new THREE.Vector3(-clinic.side * 2, 0, 5));
+      waitingSpot = vector(clinic.arrival).add(new THREE.Vector3(-clinic.side * 1.5, 0, 10));
       cast = companion();
       poseCompanion(waitingSpot, false);
       for (const element of root.querySelectorAll(filmHud)) element.inert = true;

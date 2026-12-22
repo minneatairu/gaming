@@ -1,6 +1,6 @@
 import { placeRearParking } from './rear-parking.js';
 import { createCupidTraffic } from './cupid-traffic.js';
-import { createStreetPlayer } from './street-player.js?v=quadruped-controls';
+import { createStreetPlayer } from './street-player.js?v=biped-jump';
 import { createStreetNavigation } from './street-navigation.js?v=cinematic-route';
 
 // Environment pass adapted from Igun Street Two Salon Posters.
@@ -5335,7 +5335,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     const x = clinic.side * 4.55;
     // Fill the frontage first, then extend the line down the same curb.
     for (let i = 0; i < poweredFleet.length; i++) {
-      const z = clinic.z - i * 5.3;
+      const z = clinic.z - 6.5 - i * 5.3;
       if (z < 6 || z > far - 3) continue;
       if (traffic.some(other => other !== v && other.clinicBay === z)) continue;
       const distance = (z - v.z) * v.dir;
@@ -6203,6 +6203,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       clear: navigation.clear,
       overlapDepth: navigation.overlapDepth,
       roofBoxes: [...stalls.flatMap((s) => s.roofBoxes), ...entranceRoofBoxes],
+      houseRoofs: houses.map(h => ({ x: h.x, z: h.z, w: h.w, d: h.d, h: h.h })),
       cameraObstacles,
     });
     motion.reset(0, entranceZ);
@@ -6433,7 +6434,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   function clinicCashSequence(vehicle, sound) {
     if (!clinic || !vehicle || vehicle.remove) return null;
     const clinicX = clinic.side * 4.55;
-    const bay = [clinic.z + 4.8, clinic.z - 4.8, clinic.z + 10.1].find(z =>
+    const bay = [clinic.z + 10.1, clinic.z - 10.1, clinic.z + 15.4, clinic.z - 15.4].find(z =>
       z > near + 3 && z < far - 3 && !occupied(vehicle, clinicX, z, 0, 0.35));
     if (bay === undefined) return null;
 

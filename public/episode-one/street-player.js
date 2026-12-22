@@ -16,6 +16,7 @@ export function createStreetPlayer({
   clear,
   overlapDepth,
   roofBoxes,
+  houseRoofs = [],
   cameraObstacles,
 }) {
   const presets = { third: { elevation: 0.28, distance: 7.8 }, shoulder: { elevation: 0.1, distance: 3.8 } };
@@ -176,10 +177,18 @@ export function createStreetPlayer({
     return depth;
   }
 
-  function blocked(x, z, foot) {
+  function houseRoof(x, z) {
+    for (const h of houseRoofs) {
+      const u = Math.abs(x - h.x), w = Math.abs(z - h.z);
+      if (u > h.w / 2 || w > h.d / 2) continue;
+      return h.h + 0.85 * (1 - u / (h.w / 2 + 0.2));
+    }
+    return null;
+  }
+  function blocked(x, z, foot, quadruped = false) {
     // A jump, landing or relocation can leave an actor partly inside a collider.
     // Let movement reduce that overlap while keeping entry into solid objects blocked.
-    if (!clear(x, z) &&
+    if (!(quadruped && houseRoof(x, z) !== null && foot >= houseRoof(x, z) - 0.04) && !clear(x, z) &&
         (!overlapDepth || overlapDepth(x, z) >= overlapDepth(player.x, player.z))) return true;
     for (const v of traffic) {
       if (v.remove) continue;
@@ -233,10 +242,10 @@ export function createStreetPlayer({
     let v = (running ? 4.8 : 2.2) * (reverse ? 0.65 : 1);
     // Integrate vertical motion independently of the speed hump; land only while descending.
     let prevFoot = footHeight(),
-      grounded = !!p.ride || (p.y <= 0.001 && p.vy <= 0),
+      grounded = !!p.ride || (p.vy <= 0 && (p.y <= 0.001 || (quadruped && houseRoof(p.x, p.z) !== null && footHeight() <= houseRoof(p.x, p.z) + 0.04))),
       jumped = false;
     if (grounded) jumpsLeft = 2;
-    const unit = actorHeight / 5.4;
+    const unit = 1;
     const gravity = quadruped ? 34 * unit : 11.5;
     if (quadruped) v = 5.5 * unit * (running ? 1.8 : 1);
     const doubleHop = quadruped && jumpRequested && !grounded && jumpsLeft === 1;
@@ -245,7 +254,7 @@ export function createStreetPlayer({
         (o) => !o.remove && (o.type === 'bus' || o.type === 'keke') &&
           pedClearance(o, o.x, o.z, o.a, p.x, p.z) < 3.2,
       );
-      p.vy = quadruped ? (doubleHop ? 13 : 14.5) * unit : p.ride ? 5.4 : nearVehicle ? 8.7 : 4.8;
+      p.vy = quadruped ? (doubleHop ? 13 : 14.5) * unit : p.ride ? 5.4 : nearVehicle ? 9.2 : 6.8;
       jumpsLeft = doubleHop ? 0 : 1;
       p.ride = null;
       jumped = true;
@@ -270,10 +279,11 @@ export function createStreetPlayer({
       let nx = p.x + dx * v * dt,
         nz = p.z + dz * v * dt,
         collisionFoot = Math.max(prevFoot, nextFoot);
-      if (!blocked(nx, p.z, collisionFoot)) p.x = nx;
-      if (!blocked(p.x, nz, collisionFoot)) p.z = nz;
+      if (!blocked(nx, p.z, collisionFoot, quadruped)) p.x = nx;
+      if (!blocked(p.x, nz, collisionFoot, quadruped)) p.z = nz;
     }
-    constrainStep?.(p, ox, oz, oldAngle, Math.min(prevFoot, nextFoot), blocked);
+    constrainStep?.(p, ox, oz, oldAngle, Math.min(prevFoot, nextFoot),
+      (x, z, foot) => blocked(x, z, foot, quadruped));
     // Exclude vehicle transport and collision corrections from walking distance.
     const distance = Math.hypot(p.x - ox, p.z - oz);
     p.vx = (p.x - ox) / dt;
@@ -291,10 +301,12 @@ export function createStreetPlayer({
     }
     if (!p.ride) {
       if (grounded && !jumped) {
-        p.y = 0;
+        setFootHeight(quadruped ? houseRoof(p.x, p.z) ?? humpHeight(p.x, p.z) : humpHeight(p.x, p.z));
         p.vy = 0;
       } else {
         let landed = null, landingHeight = -Infinity;
+        const roof = quadruped ? houseRoof(p.x, p.z) : null;
+        const roofLanding = roof !== null && p.vy <= 0 && prevFoot >= roof - 0.06 && nextFoot <= roof;
         if (p.vy <= 0) {
           for (const o of traffic) {
             if (o.remove || !onVehicleRoof(o, p.x, p.z)) continue;
@@ -305,7 +317,10 @@ export function createStreetPlayer({
             }
           }
         }
-        if (landed) {
+        if (roofLanding && roof >= landingHeight) {
+          setFootHeight(roof);
+          p.vy = 0;
+        } else if (landed) {
           boardVehicle(landed);
         } else {
           // Prevent a missed landing from dropping the character through a side or bonnet.
@@ -320,9 +335,10 @@ export function createStreetPlayer({
                 }
               }
             }
-          let ground = humpHeight(p.x, p.z);
+          let ground = roof !== null && prevFoot >= roof - 0.06 && nextFoot >= roof
+            ? roof : humpHeight(p.x, p.z);
           if (nextFoot <= ground) {
-            p.y = 0;
+            setFootHeight(ground);
             p.vy = 0;
           } else setFootHeight(nextFoot);
         }
@@ -332,7 +348,7 @@ export function createStreetPlayer({
     p.walking = distance > 0.0001;
     p.running = running && p.walking;
     p.reverse = reverse;
-    if (p.ride || p.y === 0) jumpsLeft = 2;
+    if (p.ride || p.y === 0 || (quadruped && p.vy === 0 && houseRoof(p.x, p.z) !== null)) jumpsLeft = 2;
     return { distance, jumped, doubleHop, landed: !grounded && (!!p.ride || p.y === 0) };
   }
   function cameraCast(start, end, boxes = cameraObstacles, radius = cameraRadius) {

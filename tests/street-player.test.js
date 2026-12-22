@@ -79,10 +79,12 @@ test('camera retracts at a wall and gradually restores zoom', () => {
 test('gravity returns the player to street level and disallows midair jumps', () => {
   const m = fixture();
   advance(m, 16, [], true);
-  close(m.footHeight(), 1);
+  assert.ok(m.footHeight() > 1.7);
   advance(m, 16, [], true);
   assert.ok(m.player.vy < 0);
-  assert.ok(advance(m, 2).landed);
+  let landed = false;
+  for (let i = 0; i < 12; i++) landed ||= advance(m, 2).landed;
+  assert.ok(landed);
   close(m.footHeight(), 0);
 });
 
@@ -320,4 +322,42 @@ test('quadruped gets exactly two hops, recharges on landing, and resets on reloc
   m.reset(4, 5);
   close(m.player.y, 0);
   assert.equal(step(true).jumped, true);
+});
+
+test('quadruped lands on a house roof and can jump from it while biped remains blocked', () => {
+  const house = { x: 2, z: 0, w: 3, d: 4, h: 3 };
+  const options = { houseRoofs: [house], clear: x => x < 0.5 };
+  const q = fixture([], options);
+  const frame = (keys = [], jump = false) => q.step(0.025, new Set(keys), jump, 2.2, undefined, true);
+  q.reset(0.4, 0);
+  frame([], true);
+  for (let i = 0; i < 12; i++) frame();
+  frame([], true);
+  let reached = false;
+  for (let i = 0; i < 100; i++) {
+    frame(['right']);
+    if (q.player.x > 0.6) reached = true;
+  }
+  assert.ok(reached);
+  assert.ok(q.footHeight() > 3);
+  assert.equal(frame([], true).jumped, true);
+  const b = fixture([], options);
+  advance(b, 80, ['right']);
+  assert.ok(b.player.x < 0.5);
+});
+
+
+test('biped has a higher street jump and still lands without a mid-air repeat', () => {
+  const m = fixture();
+  const first = m.step(0.025, new Set(), true, 1.7);
+  assert.equal(first.jumped, true);
+  let apex = m.footHeight();
+  for (let i = 0; i < 24; i++) {
+    m.step(0.025, new Set(), false, 1.7);
+    apex = Math.max(apex, m.footHeight());
+  }
+  assert.ok(apex > 1.9);
+  assert.equal(m.step(0.025, new Set(), true, 1.7).jumped, false);
+  for (let i = 0; i < 80; i++) m.step(0.025, new Set(), false, 1.7);
+  close(m.footHeight(), 0);
 });
