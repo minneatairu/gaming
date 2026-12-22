@@ -1,10 +1,6 @@
 import { jewelryOptions, options } from '../../public/episode-one/style-options';
 import s from './VenusMenu.module.css';
 
-const characters = [
-  { key: 'B', title: 'Bipedal', image: '/idiab.png' },
-  { key: 'Q', title: 'Quadrupedal', image: '/idia-q.png' },
-];
 const upgrades = [
   { key: 'walker', title: 'The Giant', image: '/idiab3.png', description: 'Skip over CUPIDs.' },
   { key: 'mother', title: 'The Chameleon', image: '/mothercupid.png', description: 'Blend in with CUPIDs.' },
@@ -57,10 +53,10 @@ export default function VenusMenu() {
     </header>
     <section role="tabpanel" id="venus-character" aria-labelledby="character-tab" className={s.character}>
       <div className={s.pair}>
-        {characters.map(({key, ...props}) => <Medallion key={key} id={key} {...props} />)}
+        <Medallion id="B" title="Bipedal" image="/idiab.png" />
         <div className={s.dock}>
-          <svg className={s.link} viewBox="0 0 200 60" preserveAspectRatio="none" aria-hidden="true">
-            <path d="M200 60 V36 Q200 30 194 30 H6 Q0 30 0 24 V0" fill="none" vectorEffect="non-scaling-stroke" />
+          <svg className={s.link} viewBox="0 0 2 60" preserveAspectRatio="none" aria-hidden="true">
+            <path d="M1 0 V60" fill="none" vectorEffect="non-scaling-stroke" />
           </svg>
           <section id="venus-style" aria-label="Character Customizer" className={s.styling}>
             <div className={s.head}>

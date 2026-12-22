@@ -609,7 +609,9 @@ export function createPlayerPreparer({ THREE, silverEnvMap, createMetalEnvMap, a
       });
     }
     const mixer = new THREE.AnimationMixer(model);
-    const walkClip = animations.find(clip => /^walk$/i.test(clip.name.split('|').pop().trim()) || (variant !== 'Q' && /walk/i.test(clip.name)))
+    const hoppingClip = variant === 'Q' ? animations.find(clip =>
+      /^hopping$/i.test(clip.name.split('|').pop().trim())) : null;
+    const walkClip = hoppingClip ?? animations.find(clip => /^walk$/i.test(clip.name.split('|').pop().trim()) || (variant !== 'Q' && /walk/i.test(clip.name)))
       ?? (variant === 'walker' || variant === 'mother' ? animations[0] : null);
     const bubbleIdleClip = variant === 'B' ? animations.find(clip =>
       /\bidle\s*bubble\b/i.test(clip.name.replace(/[._-]/g, ' '))) : null;
