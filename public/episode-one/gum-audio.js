@@ -5,11 +5,55 @@ export function createGumAudio(getAudio) {
     for (const source of active) { try { source.stop(); } catch {} }
     active.clear();
   }
+  function playReferencePop(ctx, output) {
+    const now = ctx.currentTime;
+    const bus = ctx.createGain();
+    bus.gain.value = 0.68;
+    bus.connect(output);
+    const noise = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * 0.09), ctx.sampleRate);
+    const data = noise.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+    function layer(source, filter, gain, start, end) {
+      source.connect(filter).connect(gain).connect(bus);
+      active.add(source);
+      source.onended = () => {
+        active.delete(source);
+        source.disconnect(); filter.disconnect(); gain.disconnect();
+        if (!active.size) bus.disconnect();
+      };
+      source.start(start);
+      source.stop(end);
+    }
+    // The reference uses a short hollow plop under a thin-film snap.
+    const plop = ctx.createOscillator(), plopFilter = ctx.createBiquadFilter(), plopGain = ctx.createGain();
+    plop.type = 'sine';
+    plop.frequency.setValueAtTime(300, now);
+    plop.frequency.exponentialRampToValueAtTime(880, now + 0.006);
+    plop.frequency.exponentialRampToValueAtTime(220, now + 0.048);
+    plopFilter.type = 'highpass'; plopFilter.frequency.value = 180;
+    plopGain.gain.setValueAtTime(0.0001, now);
+    plopGain.gain.linearRampToValueAtTime(0.33, now + 0.003);
+    plopGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.056);
+    layer(plop, plopFilter, plopGain, now, now + 0.065);
+    function snap(start, end, frequency, peak, q) {
+      const source = ctx.createBufferSource(), filter = ctx.createBiquadFilter(), gain = ctx.createGain();
+      source.buffer = noise;
+      filter.type = 'bandpass'; filter.frequency.value = frequency; filter.Q.value = q;
+      gain.gain.setValueAtTime(0.0001, start);
+      gain.gain.linearRampToValueAtTime(peak, start + 0.0015);
+      gain.gain.exponentialRampToValueAtTime(0.0001, end);
+      layer(source, filter, gain, start, end + 0.002);
+    }
+    snap(now, now + 0.022, 2850, 0.52, 1.85);
+    snap(now + 0.004, now + 0.016, 4200, 0.26, 2.2);
+    snap(now + 0.026, now + 0.071, 1250, 0.16, 4);
+  }
   function play(kind) {
     if (!kind) return stop();
     const { context: ctx, output, enabled } = getAudio();
     if (!enabled || ctx?.state !== 'running' || !output) return;
-    const pop = kind === 'pop';
+    if (kind === 'pop') return playReferencePop(ctx, output);
+    const pop = false;
     const duration = pop ? 0.13 : 0.24 + Math.random() * 0.08;
     const buffer = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * duration), ctx.sampleRate);
     const samples = buffer.getChannelData(0);

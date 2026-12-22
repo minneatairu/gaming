@@ -1,11 +1,11 @@
-import { createGumAudio } from '/episode-one/gum-audio.js';
-import { createBblCinematic } from '/episode-one/bbl-cinematic.js?v=clinic-wide-shot';
+import { createGumAudio } from '/episode-one/gum-audio.js?v=reference-pop';
+import { createBblCinematic } from '/episode-one/bbl-cinematic.js?v=stable-camera';
 import { createAuctionChances } from '/episode-one/auction-chances.js?v=chapter-reset';
 import { createNotifications } from '/episode-one/notifications.js?v=reading-exit';
 import { createCharacterContacts } from '/episode-one/character-contacts.js?v=dynamic-camera';
 import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js?v=45-105';
 import { createStreetAudio } from '/episode-one/street-audio.js';
-import { createIgunStreet } from '/episode-one/igun-street.js?v=clear-clinic-door';
+import { createIgunStreet } from '/episode-one/igun-street.js?v=visible-cash-arrival';
 import { createHeelClick } from '/episode-one/heel-click.js';
 import { createCastLighting } from '/episode-one/cast-lighting.js';
 import { createPopulation } from '/episode-one/population.js';

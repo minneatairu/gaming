@@ -45,27 +45,15 @@ export function createBblCinematic({ THREE, root, world, camera, controls, stree
   }
 
   function aim(focus, destination, delta, anchor = focus) {
-    // Cast towards the camera from an unobstructed point on the street side of the subject.
-    const deltaFromAnchor = destination.clone().sub(anchor);
-    let safe;
-    for (const offset of [deltaFromAnchor, new THREE.Vector3(-deltaFromAnchor.z, 6, deltaFromAnchor.x),
-      new THREE.Vector3(deltaFromAnchor.z, 8, -deltaFromAnchor.x)]) {
-      const candidate = anchor.clone().add(offset);
-      const fraction = street.cinematicCamera(anchor, candidate);
-      if (fraction * offset.length() < player.height * 1.5) continue;
-      safe = mix(anchor, candidate, fraction);
-      break;
-    }
-    if (!safe) {
-      if (street.cinematicCamera(anchor, camera.position) > 0.99) {
-        safe = camera.position.clone();
-      } else {
-        safe = anchor.clone().add(new THREE.Vector3(-clinic.side * player.height * 2, player.height, 0));
-      }
-    }
+    // Stay on the scripted camera line. Alternate side candidates caused visible
+    // swings whenever a building briefly crossed the shot.
+    const offset = destination.clone().sub(anchor);
+    const reach = street.cinematicCamera(anchor, destination);
+    const safe = mix(anchor, destination, Math.max(0, Math.min(1, reach - 0.01)));
     const response = delta === 0 ? 1 : 1 - Math.exp(-delta * config.cameraResponse);
     const proposed = mix(camera.position, safe, response);
-    camera.position.copy(street.cinematicCamera(anchor, proposed) > 0.99 ? proposed : safe);
+    const proposedReach = street.cinematicCamera(anchor, proposed);
+    camera.position.copy(proposedReach >= 0.99 ? proposed : safe);
     controls.target.lerp(focus, response);
     camera.lookAt(controls.target);
   }
@@ -78,7 +66,7 @@ export function createBblCinematic({ THREE, root, world, camera, controls, stree
   function poseCompanion(position, walk) {
     if (!cast) return;
     const p = position.clone();
-    p.y = ground + street.elevation(p) + cast.soleOffset;
+    p.y = ground + street.elevation(p) + cast.soleOffset - (walk ? 0 : 0.65);
     cast.model.position.copy(p);
     cast.model.rotation.y = yaw;
     if (walk) {
@@ -165,7 +153,7 @@ export function createBblCinematic({ THREE, root, world, camera, controls, stree
     onReady();
   }
 
-  let cashSequence;
+  let cashSequence, cashWait = 0;
 
   function film() {
     root.dataset.bblCinematic = 'film';
@@ -175,6 +163,11 @@ export function createBblCinematic({ THREE, root, world, camera, controls, stree
   const timeline = createCinematic([
     { duration: config.achievement, next: () => bipedReady && !skipRequested },
     { duration: () => route.distance / player.walkSpeed, enter() { film(); cashSequence = cashArrival?.(); }, frame: tracking },
+    { duration: 1.5, enter() { cashWait = 0; }, next: () => !cashSequence || cashSequence.parked || cashWait >= 8, frame(_t, _elapsed, dt) {
+      cashWait += dt;
+      pose(route(1), yaw, dt, true, false);
+      entranceCamera(dt);
+    } },
     { duration: () => enterRoute.distance / player.walkSpeed, frame(t, _, dt) {
       const p = enterRoute(t);
       pose(p, clinic.side * Math.PI / 2, dt, true, t < 0.98);
