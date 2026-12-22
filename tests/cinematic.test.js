@@ -49,6 +49,29 @@ test('cinematic route uses street navigation to go around solid geometry', () =>
   }
 });
 
+test('funded gameplay starts the cinematic when the completion event was missed', () => {
+  const vm = require('node:vm');
+  const runtime = readFileSync('public/episode-one.js', 'utf8');
+  const start = runtime.indexOf('function animate() {');
+  const loop = runtime.slice(start, runtime.indexOf('\n        }', start) + 10);
+  let starts = 0;
+  const context = {
+    gameOver: false, requestAnimationFrame() {}, streetAudio: null,
+    bblCinematic: null, startBblCinematic() {
+      starts++;
+      context.bblCinematic = { active: true, restoring: false, speed: 1, update() {} };
+    },
+    fundDialog: { open: false, dataset: { phase: 'decision' } },
+    clock: { getDelta: () => 0.016 }, document: { hidden: false },
+    idiaPlayer: { visibleModel: { position: {} } }, settings: { reduced: false },
+    street: { advanceTraffic() {} }, renderEpisodeFrame() {},
+  };
+  vm.runInNewContext(loop, context);
+  context.animate();
+  context.animate();
+  assert.equal(starts, 1);
+});
+
 test('the episode renders cinematic traffic without stepping any gameplay clocks', () => {
   const vm = require('node:vm');
   const runtime = readFileSync('public/episode-one.js', 'utf8');
@@ -59,7 +82,7 @@ test('the episode renders cinematic traffic without stepping any gameplay clocks
     gameOver: false, requestAnimationFrame() {}, streetAudio: null,
     bblCinematic: { active: true, speed: 7, update: dt => frames.push(['cinema', dt]) },
     clock: { getDelta: () => .025 },
-    document: { hidden: false }, fundDialog: { open: false },
+    document: { hidden: false }, fundDialog: { open: false, dataset: { phase: 'personal' } },
     idiaPlayer: { visibleModel: { position: {} } }, settings: { reduced: false },
     street: { advanceTraffic: (dt, actor, guards, jams, reduced, film) => frames.push(['traffic', dt, film]) },
     renderEpisodeFrame: () => frames.push(['render']),
