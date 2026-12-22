@@ -11,6 +11,10 @@ export function createAuctionChances(items, random = Math.random) {
   let chances = 3;
   return {
     valid,
+    resetChances() {
+      chances = 3;
+      return chances;
+    },
     select(id) {
       if (!chances || seen.has(id)) return { kind: 'ignored' };
       seen.add(id);
