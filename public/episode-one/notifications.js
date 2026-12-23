@@ -41,6 +41,10 @@ const messages = {
   milestone: ['success', name => name + ' unlocked.'],
   unlock: ['success', text => text, 6000],
   approaching: ['warning', formatApproaching, 18000],
+  encircled: ['warning', value => value?.variant === 'Q'
+    ? 'Ring around Venus! Press Space to leap out of the CUPID circle.'
+    : 'Ring around Venus! Press Space + move to jump out of the CUPID circle.', 12000],
+  escapedRing: ['success', 'Jumped free of the CUPID circle!', 16000],
   wrong: ['warning', text => text],
   activated: ['success', name => name + ' activated.'],
   expiring: ['warning', name => name + ' wearing off.'],

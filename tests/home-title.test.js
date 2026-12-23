@@ -175,7 +175,7 @@ test('Play prepares Venus B once while HOLD leaves the scene hidden without an a
   findButton('Reconsider')();
   await findButton('Fund')();
   assert.deepEqual(submissions, [{ visitor, choice: 'HOLD' }, { visitor, choice: 'FUND' }]);
-  assert.match(assignedUsername, /^unconditional_[a-z]+$/);
+  assert.match(assignedUsername, /^Unconditional_[A-Z][a-z]+$/);
   const missionHtml = renderToStaticMarkup(render()[1]);
   assert.ok(missionHtml.includes(assignedUsername), 'Fund mission page should display the generated username');
   assert.match(missionHtml, /YOUR MISSION.*\$17,145/);

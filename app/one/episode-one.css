@@ -2581,16 +2581,19 @@ button.episode-map-dot:focus-visible {
 .fund-certificate {
     position: relative;
     box-sizing: border-box;
-    width: min(100%, 49rem);
-    --cert-paper: #e2f5ec;
-    --cert-ink: #0d2b22;
-    --cert-body: #183e32;
-    --cert-muted: #26614e;
-    --cert-accent: #157d5a;
-    --cert-accent-soft: rgb(21 125 90 / 34%);
-    --cert-frame: 11px;
-    --cert-inset: clamp(1.4rem, 4.2vw, 3rem);
+    width: min(100%, 54rem);
+    --cert-paper: #f6efe0;
+    --cert-ink: #1b1611;
+    --cert-body: #2d251d;
+    --cert-muted: #5e503d;
+    --cert-accent: #8c6a2b;
+    --cert-accent-deep: #5e4416;
+    --cert-accent-soft: rgb(140 106 43 / 34%);
+    --cert-emerald: #105c43;
+    --cert-frame: 14px;
+    --cert-inset: clamp(1.65rem, 4.6vw, 3.35rem);
     --cert-bleed: calc(var(--cert-inset) - var(--cert-frame));
+    --cert-blackletter: "Manufacturing Consent", "Cinzel", Georgia, "Times New Roman", serif;
     --cert-display: "Cinzel", Georgia, "Times New Roman", serif;
     --cert-serif: "Cormorant Garamond", Georgia, "Times New Roman", serif;
     padding: calc(var(--cert-inset) + .35rem) var(--cert-inset) var(--cert-inset);
@@ -2599,67 +2602,79 @@ button.episode-map-dot:focus-visible {
     font-weight: 500;
     font-style: normal;
     font-size: clamp(1rem, 1.45vw, 1.16rem);
-    line-height: 1.45;
+    line-height: 1.48;
     text-align: left;
     text-wrap: wrap;
-    border-radius: 3px;
-    border: 2px solid var(--cert-accent);
+    border-radius: 2px;
+    border: 2.5px solid var(--cert-accent-deep);
     background:
-        radial-gradient(ellipse at 50% 24%, rgb(243 254 249 / 90%), rgb(202 238 222 / 50%) 72%, rgb(166 220 197 / 58%) 100%),
-        repeating-linear-gradient(0deg, rgb(18 96 68 / 3%) 0 1px, transparent 1px 4px),
-        repeating-linear-gradient(90deg, rgb(18 96 68 / 2.2%) 0 1px, transparent 1px 5px),
+        radial-gradient(ellipse at 50% 24%, rgb(255 252 244 / 92%), rgb(242 232 211 / 62%) 70%, rgb(224 208 177 / 68%) 100%),
+        repeating-linear-gradient(0deg, rgb(94 68 22 / 2.6%) 0 1px, transparent 1px 4px),
+        repeating-linear-gradient(90deg, rgb(94 68 22 / 1.8%) 0 1px, transparent 1px 6px),
         var(--cert-paper);
     box-shadow:
-        0 28px 70px rgb(0 0 0 / 64%),
-        0 4px 14px rgb(0 0 0 / 38%),
-        inset 0 0 42px rgb(16 140 98 / 17%),
+        0 30px 76px rgb(0 0 0 / 68%),
+        0 6px 18px rgb(0 0 0 / 40%),
+        inset 0 0 48px rgb(138 104 42 / 16%),
         inset 0 0 0 5px var(--cert-paper),
-        inset 0 0 0 6.5px var(--cert-accent),
-        inset 0 0 0 10px var(--cert-paper),
-        inset 0 0 0 11px var(--cert-accent-soft);
+        inset 0 0 0 7px var(--cert-accent),
+        inset 0 0 0 11px var(--cert-paper),
+        inset 0 0 0 12px var(--cert-accent-soft),
+        inset 0 0 0 14px var(--cert-paper),
+        inset 0 0 0 15px rgb(94 68 22 / 24%);
 }
 .fund-certificate .cert-corner {
     position: absolute;
-    width: clamp(24px, 3.6vw, 34px);
-    height: clamp(24px, 3.6vw, 34px);
+    width: clamp(28px, 4.2vw, 40px);
+    height: clamp(28px, 4.2vw, 40px);
     color: var(--cert-accent);
     pointer-events: none;
 }
 .fund-certificate .cert-corner svg { display: block; width: 100%; height: 100%; }
-.fund-certificate .cert-corner-tl { top: 13px; left: 13px; }
-.fund-certificate .cert-corner-tr { top: 13px; right: 13px; transform: scaleX(-1); }
-.fund-certificate .cert-corner-bl { bottom: 13px; left: 13px; transform: scaleY(-1); }
-.fund-certificate .cert-corner-br { bottom: 13px; right: 13px; transform: scale(-1); }
+.fund-certificate .cert-corner-tl { top: 15px; left: 15px; }
+.fund-certificate .cert-corner-tr { top: 15px; right: 15px; transform: scaleX(-1); }
+.fund-certificate .cert-corner-bl { bottom: 15px; left: 15px; transform: scaleY(-1); }
+.fund-certificate .cert-corner-br { bottom: 15px; right: 15px; transform: scale(-1); }
 
 .fund-certificate .cert-header {
     text-align: center;
-    padding-bottom: clamp(.75rem, 1.8dvh, 1.15rem);
+    padding-bottom: clamp(.65rem, 1.6dvh, 1.05rem);
 }
 .fund-certificate .cert-crest {
     display: block;
-    width: clamp(46px, 6vw, 60px);
+    width: clamp(66px, 8.5vw, 88px);
     height: auto;
     margin: 0 auto .35rem;
-    color: var(--cert-accent);
+    color: var(--cert-accent-deep);
 }
 .fund-certificate .cert-issuer {
     margin: 0;
-    font-family: var(--cert-display);
+    font-family: var(--cert-blackletter);
+    font-weight: 400;
+    font-size: clamp(1.25rem, 2.5vw, 1.85rem);
+    letter-spacing: .02em;
+    line-height: 1.15;
+    text-transform: none;
+    color: var(--cert-ink);
+    text-wrap: balance;
+}
+.fund-certificate .cert-preamble {
+    margin: .35rem 0 .25rem;
+    font-family: var(--cert-serif);
+    font-style: italic;
     font-weight: 600;
-    font-size: clamp(.62rem, 1vw, .76rem);
-    letter-spacing: .16em;
-    text-transform: uppercase;
+    font-size: clamp(.96rem, 1.4vw, 1.14rem);
     color: var(--cert-muted);
 }
 .fund-certificate h1 {
-    margin: .3rem 0 .5rem;
+    margin: .15rem 0 .5rem;
     padding: 0;
     border: 0;
-    font-family: var(--cert-display);
-    font-weight: 700;
-    font-size: clamp(1.65rem, 4.2vw, 2.75rem);
-    letter-spacing: .07em;
-    line-height: 1.08;
+    font-family: var(--cert-blackletter);
+    font-weight: 400;
+    font-size: clamp(2.3rem, 5.6vw, 3.75rem);
+    letter-spacing: .02em;
+    line-height: 1.04;
     color: var(--cert-ink);
     text-align: center;
     text-wrap: balance;
@@ -2669,8 +2684,8 @@ button.episode-map-dot:focus-visible {
     align-items: center;
     justify-content: center;
     gap: .75rem;
-    width: min(100%, 24rem);
-    margin: 0 auto .55rem;
+    width: min(100%, 26rem);
+    margin: 0 auto .2rem;
 }
 .fund-certificate .cert-divider::before,
 .fund-certificate .cert-divider::after {
@@ -2682,34 +2697,26 @@ button.episode-map-dot:focus-visible {
 .fund-certificate .cert-divider span {
     width: 7px;
     height: 7px;
-    border: 1px solid var(--cert-accent);
+    border: 1px solid var(--cert-accent-deep);
     background: var(--cert-paper);
     transform: rotate(45deg);
     flex: none;
 }
-.fund-certificate .cert-preamble {
-    margin: 0;
-    font-family: var(--cert-serif);
-    font-style: italic;
-    font-weight: 600;
-    font-size: clamp(.92rem, 1.35vw, 1.08rem);
-    color: var(--cert-muted);
-}
 .fund-certificate p { margin: 0; }
 .fund-certificate .cert-attestation {
-    max-width: 58ch;
-    margin: 0 auto clamp(.85rem, 2dvh, 1.25rem);
+    max-width: 60ch;
+    margin: 0 auto clamp(.95rem, 2.2dvh, 1.35rem);
     text-align: center;
-    font-size: clamp(1.02rem, 1.55vw, 1.2rem);
+    font-size: clamp(1.04rem, 1.55vw, 1.22rem);
     font-weight: 600;
-    line-height: 1.48;
+    line-height: 1.52;
     color: var(--cert-ink);
 }
 .fund-certificate .cert-ledger {
     margin: 0 calc(-1 * var(--cert-bleed));
     padding: 0;
-    border-block: 1px solid var(--cert-accent);
-    background: rgb(16 140 98 / 7%);
+    border-block: 1.5px double var(--cert-accent);
+    background: rgb(140 106 43 / 6%);
     font-variant-numeric: tabular-nums;
 }
 .fund-certificate .cert-ledger div {
@@ -2717,11 +2724,11 @@ button.episode-map-dot:focus-visible {
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: baseline;
     gap: .75rem;
-    padding: .34rem var(--cert-inset);
-    border-bottom: 1px dotted rgb(21 125 90 / 30%);
+    padding: .36rem var(--cert-inset);
+    border-bottom: 1px dotted rgb(140 106 43 / 36%);
 }
 .fund-certificate .cert-ledger div:last-child {
-    padding-block: .48rem;
+    padding-block: .5rem;
     border-top: 1px solid var(--cert-accent);
     border-bottom: 0;
     font-weight: 700;
@@ -2748,26 +2755,27 @@ button.episode-map-dot:focus-visible {
     border-bottom: 1px solid var(--cert-accent-soft);
 }
 .fund-certificate .cert-articles section {
-    padding: clamp(.9rem, 2dvh, 1.25rem) var(--cert-inset);
+    padding: clamp(.95rem, 2dvh, 1.3rem) var(--cert-inset);
 }
 .fund-certificate .cert-articles section:first-child {
-    padding-right: clamp(.9rem, 2vw, 1.5rem);
+    padding-right: clamp(.95rem, 2vw, 1.55rem);
 }
 .fund-certificate .cert-articles section + section {
-    padding-left: clamp(.9rem, 2vw, 1.5rem);
+    padding-left: clamp(.95rem, 2vw, 1.55rem);
     border-left: 1px solid var(--cert-accent-soft);
 }
 .fund-certificate h2 {
-    margin: 0 0 .3rem;
-    font-family: var(--cert-display);
-    font-weight: 700;
-    font-size: clamp(.78rem, 1.1vw, .92rem);
-    letter-spacing: .06em;
+    margin: 0 0 .35rem;
+    font-family: var(--cert-blackletter);
+    font-weight: 400;
+    font-size: clamp(1.12rem, 1.85vw, 1.42rem);
+    letter-spacing: .015em;
+    line-height: 1.15;
     color: var(--cert-ink);
 }
 .fund-certificate .cert-articles p {
-    font-size: clamp(.92rem, 1.3vw, 1.04rem);
-    line-height: 1.42;
+    font-size: clamp(.94rem, 1.3vw, 1.06rem);
+    line-height: 1.46;
     color: var(--cert-body);
 }
 .fund-certificate .cert-footer {
@@ -2775,7 +2783,7 @@ button.episode-map-dot:focus-visible {
     grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
     align-items: end;
     gap: clamp(.75rem, 2.2vw, 1.75rem);
-    padding-top: clamp(.85rem, 1.8dvh, 1.15rem);
+    padding-top: clamp(.95rem, 2dvh, 1.3rem);
 }
 .fund-certificate .cert-signature {
     display: flex;
@@ -2800,16 +2808,16 @@ button.episode-map-dot:focus-visible {
 }
 .fund-certificate .cert-sig-rule {
     width: 100%;
-    max-width: 12rem;
+    max-width: 13rem;
     height: 1px;
-    margin: .3rem 0 .25rem;
-    background: var(--cert-accent);
+    margin: .32rem 0 .28rem;
+    background: var(--cert-accent-deep);
 }
 .fund-certificate .cert-sig-label {
     font-family: var(--cert-display);
-    font-size: clamp(.58rem, .9vw, .7rem);
+    font-size: clamp(.58rem, .88vw, .7rem);
     font-weight: 600;
-    letter-spacing: .12em;
+    letter-spacing: .14em;
     text-transform: uppercase;
     color: var(--cert-muted);
 }
@@ -2817,21 +2825,21 @@ button.episode-map-dot:focus-visible {
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: .2rem;
+    gap: .22rem;
 }
 .fund-certificate .cert-seal svg {
     display: block;
-    width: clamp(64px, 8.5vw, 84px);
+    width: clamp(68px, 9vw, 90px);
     height: auto;
-    filter: drop-shadow(0 3px 5px rgb(13 43 34 / 30%));
+    filter: drop-shadow(0 3px 6px rgb(48 34 10 / 32%));
 }
 .fund-certificate .cert-seal-caption {
     font-family: var(--cert-display);
-    font-size: clamp(.54rem, .8vw, .64rem);
+    font-size: clamp(.54rem, .78vw, .64rem);
     font-weight: 600;
-    letter-spacing: .12em;
+    letter-spacing: .14em;
     text-transform: uppercase;
-    color: var(--cert-muted);
+    color: var(--cert-emerald);
     white-space: nowrap;
 }
 @media (max-width: 620px) {

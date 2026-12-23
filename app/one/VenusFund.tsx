@@ -193,29 +193,31 @@ export default function VenusFund() {
         </> : (ending === "summary" || phase === "complete") && <>
           <article className="fund-certificate" aria-labelledby="fund-question">
             <span className="cert-corner cert-corner-tl" aria-hidden="true">
-              <svg viewBox="0 0 40 40" fill="none"><path d="M2 38V6a4 4 0 0 1 4-4h32M8 38V11a3 3 0 0 1 3-3h27M2 16h8M16 2v8" stroke="currentColor" strokeWidth="1.2" /><circle cx="11" cy="11" r="2" fill="currentColor" /></svg>
+              <svg viewBox="0 0 48 48" fill="none"><path d="M2 46V7a5 5 0 0 1 5-5h39M7 46V12a5 5 0 0 1 5-5h34M13 46V16a3 3 0 0 1 3-3h30" stroke="currentColor" strokeWidth="1.1" /><path d="M13 13l5 5M7 22h6M22 7v6" stroke="currentColor" strokeWidth="1" /><circle cx="13" cy="13" r="2.2" fill="currentColor" /></svg>
             </span>
             <span className="cert-corner cert-corner-tr" aria-hidden="true">
-              <svg viewBox="0 0 40 40" fill="none"><path d="M2 38V6a4 4 0 0 1 4-4h32M8 38V11a3 3 0 0 1 3-3h27M2 16h8M16 2v8" stroke="currentColor" strokeWidth="1.2" /><circle cx="11" cy="11" r="2" fill="currentColor" /></svg>
+              <svg viewBox="0 0 48 48" fill="none"><path d="M2 46V7a5 5 0 0 1 5-5h39M7 46V12a5 5 0 0 1 5-5h34M13 46V16a3 3 0 0 1 3-3h30" stroke="currentColor" strokeWidth="1.1" /><path d="M13 13l5 5M7 22h6M22 7v6" stroke="currentColor" strokeWidth="1" /><circle cx="13" cy="13" r="2.2" fill="currentColor" /></svg>
             </span>
             <span className="cert-corner cert-corner-bl" aria-hidden="true">
-              <svg viewBox="0 0 40 40" fill="none"><path d="M2 38V6a4 4 0 0 1 4-4h32M8 38V11a3 3 0 0 1 3-3h27M2 16h8M16 2v8" stroke="currentColor" strokeWidth="1.2" /><circle cx="11" cy="11" r="2" fill="currentColor" /></svg>
+              <svg viewBox="0 0 48 48" fill="none"><path d="M2 46V7a5 5 0 0 1 5-5h39M7 46V12a5 5 0 0 1 5-5h34M13 46V16a3 3 0 0 1 3-3h30" stroke="currentColor" strokeWidth="1.1" /><path d="M13 13l5 5M7 22h6M22 7v6" stroke="currentColor" strokeWidth="1" /><circle cx="13" cy="13" r="2.2" fill="currentColor" /></svg>
             </span>
             <span className="cert-corner cert-corner-br" aria-hidden="true">
-              <svg viewBox="0 0 40 40" fill="none"><path d="M2 38V6a4 4 0 0 1 4-4h32M8 38V11a3 3 0 0 1 3-3h27M2 16h8M16 2v8" stroke="currentColor" strokeWidth="1.2" /><circle cx="11" cy="11" r="2" fill="currentColor" /></svg>
+              <svg viewBox="0 0 48 48" fill="none"><path d="M2 46V7a5 5 0 0 1 5-5h39M7 46V12a5 5 0 0 1 5-5h34M13 46V16a3 3 0 0 1 3-3h30" stroke="currentColor" strokeWidth="1.1" /><path d="M13 13l5 5M7 22h6M22 7v6" stroke="currentColor" strokeWidth="1" /><circle cx="13" cy="13" r="2.2" fill="currentColor" /></svg>
             </span>
             <header className="cert-header">
-              <svg className="cert-crest" viewBox="0 0 64 36" fill="none" aria-hidden="true">
-                <path d="M8 22c6-1 10-5 12-10-3 6-2 11 2 14M56 22c-6-1-10-5-12-10 3 6 2 11-2 14" stroke="currentColor" strokeWidth="1.15" strokeLinecap="round" />
-                <path d="M14 27c5 0 9-2 12-6M50 27c-5 0-9-2-12-6" stroke="currentColor" strokeWidth="1.1" strokeLinecap="round" />
-                <circle cx="32" cy="18" r="9.5" stroke="currentColor" strokeWidth="1.25" />
-                <circle cx="32" cy="18" r="6.5" stroke="currentColor" strokeWidth=".75" strokeDasharray="1.8 1.8" />
-                <path d="M32 12.2l1.6 4.2 4.2 1.6-4.2 1.6L32 23.8l-1.6-4.2-4.2-1.6 4.2-1.6z" fill="currentColor" />
+              <svg className="cert-crest" viewBox="0 0 96 48" fill="none" aria-hidden="true">
+                <path d="M14 31c8-2 14-8 17-16-4 8-2 15 4 20M82 31c-8-2-14-8-17-16 4 8 2 15-4 20" stroke="currentColor" strokeWidth="1.15" strokeLinecap="round" />
+                <path d="M20 37c7 0 13-3 17-8M76 37c-7 0-13-3-17-8" stroke="currentColor" strokeWidth="1.05" strokeLinecap="round" />
+                <path d="M25 22c3-2 6-6 7-10M71 22c-3-2-6-6-7-10" stroke="currentColor" strokeWidth=".95" strokeLinecap="round" />
+                <path d="M38 11h20v14c0 9-10 14-10 14s-10-5-10-14V11z" stroke="currentColor" strokeWidth="1.35" fill="rgb(138 106 47 / 10%)" />
+                <path d="M41.5 14.5h13v10c0 6.5-6.5 10.2-6.5 10.2s-6.5-3.7-6.5-10.2v-10z" stroke="currentColor" strokeWidth=".8" />
+                <path d="M48 16.5l1.6 4.1 4.1 1.6-4.1 1.6-1.6 4.1-1.6-4.1-4.1-1.6 4.1-1.6z" fill="currentColor" />
+                <path d="M43 7.5l2.5 2.5L48 6l2.5 4 2.5-2.5" stroke="currentColor" strokeWidth="1" strokeLinecap="round" strokeLinejoin="round" />
               </svg>
               <p className="cert-issuer">Ministry of Unconditional Repatriation</p>
+              <p className="cert-preamble">Be it known to all whom these presents may come</p>
               <h1 id="fund-question" tabIndex={-1}>BBL Certification</h1>
               <div className="cert-divider" aria-hidden="true"><span /></div>
-              <p className="cert-preamble">Be it known to all whom these presents may come</p>
             </header>
             <p className="cert-attestation">{username ?? "The player"} hereby acknowledges the unconditional return of the Benin Bronzes and authorizes their subsequent liquidation pursuant to the articles below.</p>
             <dl className="cert-ledger">
@@ -241,21 +243,24 @@ export default function VenusFund() {
                 <span className="cert-sig-label">Authorized Signatory</span>
               </div>
               <div className="cert-seal" aria-hidden="true">
-                <svg viewBox="0 0 110 124" fill="none">
-                  <path d="M38 78L27 119l14-8 11 11 7-42z" fill="#0b523b" />
-                  <path d="M72 78l11 41-14-8-11 11-7-42z" fill="#11694c" />
-                  <path d="M38 78l-9 37 11-6 9 9 6-38" stroke="#8be3be" strokeWidth=".9" opacity=".68" />
-                  <path d="M72 78l9 37-11-6-9 9-6-38" stroke="#8be3be" strokeWidth=".9" opacity=".68" />
-                  <circle cx="55" cy="52" r="41" fill="#0f6c4e" stroke="#8be3be" strokeWidth="2" strokeDasharray="3.2 2.4" />
-                  <circle cx="55" cy="52" r="37" fill="url(#certSealGrad)" stroke="#a7f3d0" strokeWidth="1.4" />
-                  <circle cx="55" cy="52" r="30.5" stroke="#d1fae5" strokeWidth=".85" strokeDasharray="2 2" opacity=".82" />
-                  <circle cx="55" cy="52" r="22" stroke="#a7f3d0" strokeWidth="1" />
-                  <path d="M55 36l3.4 9.5 9.8.4-7.7 6 2.7 9.5L55 55.8l-8.2 5.6 2.7-9.5-7.7-6 9.8-.4z" fill="#d1fae5" />
+                <svg viewBox="0 0 116 130" fill="none">
+                  <path d="M41 80L28 125l15-9 11 12 8-46z" fill="#0d4f3a" />
+                  <path d="M75 80l13 45-15-9-11 12-8-46z" fill="#13664b" />
+                  <path d="M41 80l-10 40 12-7 9 9 6-40" stroke="#d8ba76" strokeWidth=".95" opacity=".75" />
+                  <path d="M75 80l10 40-12-7-9 9-6-40" stroke="#d8ba76" strokeWidth=".95" opacity=".75" />
+                  <circle cx="58" cy="54" r="43" fill="#9a7732" stroke="#f0d797" strokeWidth="2.4" strokeDasharray="3.4 2.4" />
+                  <circle cx="58" cy="54" r="38.5" fill="url(#certSealGrad)" stroke="#f6e3ad" strokeWidth="1.5" />
+                  <circle cx="58" cy="54" r="32" stroke="#fff2cc" strokeWidth=".9" strokeDasharray="2 2" opacity=".88" />
+                  <circle cx="58" cy="54" r="24" stroke="#6f521a" strokeWidth="1" opacity=".7" />
+                  <circle cx="58" cy="54" r="22.5" stroke="#fae7b2" strokeWidth=".95" />
+                  <path d="M50 43h16v10c0 6.5-8 10.5-8 10.5S50 59.5 50 53V43z" fill="rgb(84 58 14 / 24%)" stroke="#fff4d2" strokeWidth="1.15" />
+                  <path d="M58 46.5l1.5 3.7 3.8 1.4-3.8 1.4-1.5 3.7-1.5-3.7-3.8-1.4 3.8-1.4z" fill="#fff6da" />
                   <defs>
-                    <radialGradient id="certSealGrad" cx="38%" cy="32%" r="70%">
-                      <stop offset="0%" stopColor="#20b484" />
-                      <stop offset="68%" stopColor="#0f6f50" />
-                      <stop offset="100%" stopColor="#08422f" />
+                    <radialGradient id="certSealGrad" cx="35%" cy="28%" r="74%">
+                      <stop offset="0%" stopColor="#f3d88c" />
+                      <stop offset="48%" stopColor="#c59c47" />
+                      <stop offset="86%" stopColor="#946f27" />
+                      <stop offset="100%" stopColor="#6c4f18" />
                     </radialGradient>
                   </defs>
                 </svg>

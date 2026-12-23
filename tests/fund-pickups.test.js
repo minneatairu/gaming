@@ -72,6 +72,8 @@ test('object names appear nearby, fade on departure and clear when collected', (
   // The next ball appears even when Venus is already at its stall.
   update({ x: -14, z: 0 }, 0, '', false);
   assert.deepEqual(batches, [0, 5]);
+  assert.deepEqual(update.getTargets().map(target => target.id), [],
+    'wrong items remain collectible but cannot attract Cupid encirclement');
   assert.equal(update.wrongItemAhead({ x: -8, z: 0 }, { x: -7, z: 0 }), true,
     'an active wrong item ahead of Venus should discourage circling');
   assert.equal(update.wrongItemAhead({ x: -8, z: 0 }, { x: -9, z: 0 }), false);

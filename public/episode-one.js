@@ -1,19 +1,20 @@
 import { createGumAudio } from '/episode-one/gum-audio.js?v=realistic-pop-only';
-import { createBblCinematic } from '/episode-one/bbl-cinematic.js?v=cinematic-no-feet-centered-earring';
+import { createBblCinematic } from '/episode-one/bbl-cinematic.js?v=cinematic-rear-bangles';
 import { createAuctionChances } from '/episode-one/auction-chances.js?v=chapter-reset';
-import { createNotifications } from '/episode-one/notifications.js?v=dynamic-behavior-tips';
-import { createBehaviorCoach } from '/episode-one/behavior-coach.js?v=dynamic-behavior-tips';
-import { createCharacterContacts } from '/episode-one/character-contacts.js?v=dynamic-camera';
+import { createNotifications } from '/episode-one/notifications.js?v=cupid-ring-rosie';
+import { createBehaviorCoach } from '/episode-one/behavior-coach.js?v=cupid-ring-rosie';
+import { createCharacterContacts } from '/episode-one/character-contacts.js?v=cupid-ground-only';
+import { createCupidEncirclement } from '/episode-one/cupid-encirclement.js?v=cupid-pink-hearts';
 import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js?v=45-105';
 import { createStreetAudio } from '/episode-one/street-audio.js';
-import { createIgunStreet } from '/episode-one/igun-street.js?v=realistic-taillights';
+import { createIgunStreet } from '/episode-one/igun-street.js?v=cupid-auction-guard';
 import { createHeelClick } from '/episode-one/heel-click.js';
 import { createCastLighting } from '/episode-one/cast-lighting.js';
 import { createPopulation } from '/episode-one/population.js';
 import { readPreferences, volume } from '/episode-one/preferences.js?v=nepa';
 import { setupSettings } from '/episode-one/settings.js?v=nepa';
 import { separateCupids } from '/episode-one/cupid-collisions.js?v=street';
-import { createFundPickups } from '/episode-one/fund-pickups.js?v=dynamic-behavior-tips';
+import { createFundPickups } from '/episode-one/fund-pickups.js?v=cupid-ring-rosie';
 import { characterShadow } from '/episode-one/character-shadow.js';
 import { createMetalEnvironment, addCupidLighting, applySceneToneMapping, DESKTOP_GROUND_LEVEL } from '/episode-one/scene-look.js?v=nepa-fill';
 import { createIdiaShadowFollow } from '/episode-one/idia-shadow-follow.js?v=20261018';
@@ -21,7 +22,7 @@ import { createCupidFinishes, finishCupidMesh, chooseCupidColor, chooseOrangeCup
 import { createStylePreview } from '/episode-one/style-preview.js?v=medals';
 import { createVenusStyle } from '/episode-one/venus-style.js?v=jewelry';
 import { createPlayerMenu } from '/episode-one/player-menu.js?v=dynamic-behavior-tips';
-import { createIdiaPlayer } from '/episode-one/idia-player.js?v=all-vehicles-rideable';
+import { createIdiaPlayer } from '/episode-one/idia-player.js?v=cupid-camera-clear';
 
         import * as THREE from 'three';
         import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -298,6 +299,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=all-vehicles-rid
             const result = auctionChances.select(lot.id);
             if (result.kind === 'ignored') return false;
             if (result.kind === 'collected') {
+                encirclement?.onItemCollected(guards, lot.id);
                 const item = targetRows.get(lot.id);
                 item.dataset.collected = '';
                 item.setAttribute('aria-label', lot.name + ', collected');
@@ -330,6 +332,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=all-vehicles-rid
             playGameOverCue();
             notices.clear();
             behaviorCoach.clear();
+            encirclement?.reset(guards);
             gameOverDialog.showModal();
             return false;
         }
@@ -345,6 +348,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=all-vehicles-rid
         document.getElementById('auction-explore').addEventListener('click', () => {
             exploring = true;
             gameOver = false;
+            encirclement?.reset(guards);
             updateFundPickups?.clear();
             targetPanel.hidden = true;
             auctionPanel.hidden = true;
@@ -997,6 +1001,59 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=all-vehicles-rid
             }
         }
 
+        function playRingLockCue() {
+            if (audioCtx?.state !== 'running' || !masterGainNode || !globalVolume) return;
+            const now = audioCtx.currentTime;
+            // Playful Ring-Around-the-Rosie bouncing chime cadence (G5 - G5 - E5 - A5 - G5).
+            const notes = [
+                { frequency: 783.99, delay: 0.00, duration: 0.14, peak: 0.09 },
+                { frequency: 783.99, delay: 0.14, duration: 0.12, peak: 0.08 },
+                { frequency: 659.25, delay: 0.27, duration: 0.16, peak: 0.10 },
+                { frequency: 880.00, delay: 0.43, duration: 0.16, peak: 0.10 },
+                { frequency: 783.99, delay: 0.60, duration: 0.26, peak: 0.11 },
+            ];
+            for (const { frequency, delay, duration, peak } of notes) {
+                const start = now + delay;
+                const end = start + duration;
+                const tone = trackSceneAudioNode(audioCtx.createOscillator());
+                const envelope = audioCtx.createGain();
+                tone.type = 'triangle';
+                tone.frequency.value = frequency;
+                envelope.gain.setValueAtTime(0.001, start);
+                envelope.gain.exponentialRampToValueAtTime(peak, start + 0.018);
+                envelope.gain.exponentialRampToValueAtTime(0.001, end);
+                tone.connect(envelope).connect(masterGainNode);
+                tone.start(start);
+                tone.stop(end);
+            }
+        }
+
+        function playRingEscapeCue() {
+            if (audioCtx?.state !== 'running' || !masterGainNode || !globalVolume) return;
+            const now = audioCtx.currentTime;
+            // Bright upward vault sparkle when Venus leaps free of the ring.
+            const notes = [
+                { frequency: 523.25, delay: 0.00, duration: 0.16, peak: 0.09 },
+                { frequency: 659.25, delay: 0.08, duration: 0.18, peak: 0.10 },
+                { frequency: 783.99, delay: 0.16, duration: 0.22, peak: 0.11 },
+                { frequency: 1046.50, delay: 0.24, duration: 0.34, peak: 0.12 },
+            ];
+            for (const { frequency, delay, duration, peak } of notes) {
+                const start = now + delay;
+                const end = start + duration;
+                const tone = trackSceneAudioNode(audioCtx.createOscillator());
+                const envelope = audioCtx.createGain();
+                tone.type = 'sine';
+                tone.frequency.value = frequency;
+                envelope.gain.setValueAtTime(0.001, start);
+                envelope.gain.exponentialRampToValueAtTime(peak, start + 0.015);
+                envelope.gain.exponentialRampToValueAtTime(0.001, end);
+                tone.connect(envelope).connect(masterGainNode);
+                tone.start(start);
+                tone.stop(end);
+            }
+        }
+
         function playSelectionSound() {
             try {
                 const ctx = getAudioContext();
@@ -1234,7 +1291,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=all-vehicles-rid
         }
 
         class AutonomousGuard {
-            constructor(model, mixer, walkAction, sitIdleAction, startPosition, walkSpeed = WALK_SPEED, id = 0) {
+            constructor(model, mixer, walkAction, sitIdleAction, startPosition, walkSpeed = WALK_SPEED, id = 0, entryStart = null, initialYaw = null) {
                 this.model = model;
                 this.mixer = mixer;
                 this.walkAction = walkAction;
@@ -1251,12 +1308,18 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=all-vehicles-rid
                 this.gaitCadence = 0.8 + Math.random() * 0.3; 
 
                 this.groundY = startPosition.y;
-                // Approach each patrol sector from its outer edge, facing inward.
+                // Spawn already inside the Igùn Street gate on clear walkways rather than outside in front of the gate.
                 this.entryTarget = startPosition.clone();
-                const angle = Math.atan2(startPosition.x, startPosition.z);
-                this.model.position.set(Math.sin(angle) * ENTRY_RADIUS, this.groundY, Math.cos(angle) * ENTRY_RADIUS);
-                this.model.rotation.y = angle + Math.PI;
-                this.entryDelay = (this.id - 1) * 0.45;
+                if (entryStart) {
+                    this.model.position.set(entryStart.x, this.groundY, entryStart.z);
+                    this.model.rotation.y = initialYaw ?? Math.atan2(startPosition.x - entryStart.x, startPosition.z - entryStart.z);
+                    this.entryDelay = (this.id - 1) * 0.22;
+                } else {
+                    const angle = Math.atan2(startPosition.x, startPosition.z);
+                    this.model.position.set(Math.sin(angle) * ENTRY_RADIUS, this.groundY, Math.cos(angle) * ENTRY_RADIUS);
+                    this.model.rotation.y = angle + Math.PI;
+                    this.entryDelay = (this.id - 1) * 0.45;
+                }
                 this.state = 'waiting';
                 this.hasLanded = false;
                 this.model.visible = false;
@@ -1306,8 +1369,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=all-vehicles-rid
             }
 
             pickNewTarget() {
-                // Choose a different movement style on each arrival. Recast still
-                // finds a walkable route and its crowd separation still spaces the guards.
+                // Choose a different movement style on each arrival while staying inside the gate with the golden balls.
                 const sampled = Math.random();
                 let mode = sampled < 0.55 ? 'wander' : sampled < 0.8 ? 'crossing' : 'nearby';
                 if (mode === this.lastPatrolMode) {
@@ -1316,7 +1378,9 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=all-vehicles-rid
                 this.lastPatrolMode = mode;
 
                 this.detour = null;
-                const target = street.patrol(this.model.position, mode);
+                const target = street.patrolInsideGate
+                    ? street.patrolInsideGate(this.model.position, mode, idiaPlayer?.visibleModel?.position)
+                    : street.patrol(this.model.position, mode);
                 this.targetPosition.set(target.x, this.groundY, target.z);
                 requestGuardNavigationTarget(this, this.targetPosition);
                 this.targetProgressTimer = 0;
@@ -1395,7 +1459,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=all-vehicles-rid
                     }
                 }
 
-                if (this.navAgent) {
+                if (!this.encirclementManaged && this.navAgent) {
                     if (this.state === 'walking') {
                         this.navAgent.updateParameters({
                             maxSpeed: Math.max(0.1, this.currentWalkSpeed),
@@ -1418,7 +1482,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=all-vehicles-rid
                     }
                 }
 
-                if (this.state === 'walking') {
+                if (this.state === 'walking' && !this.encirclementManaged) {
                 const direction = new THREE.Vector3().subVectors(this.targetPosition, this.model.position);
                 direction.y = 0;
                 let distance = direction.length();
@@ -1780,11 +1844,29 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=all-vehicles-rid
             }
         }
 
-        const contacts = createCharacterContacts(street, guards, GROUND_LEVEL);
+        const encirclement = createCupidEncirclement({
+            THREE,
+            world: rotatingWorld,
+            groundLevel: GROUND_LEVEL,
+            color: cupidColor,
+            street,
+            onLock: () => {
+                playRingLockCue();
+                behaviorCoach.onCupidEncircle({ variant: idiaPlayer?.variant || selectedIdia });
+            },
+            onEscape: ({ method }) => {
+                if (method === 'jump' || method === 'ride') playRingEscapeCue();
+                behaviorCoach.onRingEscape({ method });
+            },
+        });
+        const contacts = createCharacterContacts(street, guards, GROUND_LEVEL, encirclement);
         const idiaPlayer = createIdiaPlayer({
             contacts,
             style: venusStyle,
             street, roofCargoHeight,
+            jumpBoost: () => (encirclement.isTrapped() ? 8.8 : 0),
+            isEncircled: () => encirclement.isActive(),
+            onRelocate: () => encirclement.reset(guards),
             THREE, loader, world: rotatingWorld, camera, controls, groundLevel: GROUND_LEVEL, silverEnvMap, createMetalEnvMap, applyRimGlow, applyCastFill,
             reducedMotion: () => settings.reduced,
             visuals: () => settings.visuals,
@@ -2381,6 +2463,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=all-vehicles-rid
 
             const finishes = cupidFinishes;
             numGuards = fullOrangeCupidCount;
+            const insideSpawns = street.cupidSpawns ? street.cupidSpawns(numGuards) : null;
             for (let i = 0; i < numGuards; i++) {
                 const clone = SkeletonUtils.clone(sourceGltf.scene);
 
@@ -2415,21 +2498,32 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=all-vehicles-rid
                     if (sitIdleClip) sitIdleAction = mixer.clipAction(sitIdleClip);
                 }
 
-                const patrolSectorPosition = (i + 0.2 + Math.random() * 0.6) / numGuards;
-                const patrolAngle = PATROL_PHASE + patrolSectorPosition * Math.PI * 2;
-                const patrolRadius = 15 + Math.random() * 3;
-                const startPos = new THREE.Vector3(
-                    Math.cos(patrolAngle) * patrolRadius,
-                    GROUND_LEVEL - box.min.y,
-                    Math.sin(patrolAngle) * patrolRadius
-                );
+                const insideSpawn = insideSpawns?.[i] ?? null;
+                let startPos;
+                let entryStart = null;
+                let initialYaw = null;
+                if (insideSpawn) {
+                    startPos = new THREE.Vector3(insideSpawn.x, GROUND_LEVEL - box.min.y, insideSpawn.z);
+                    entryStart = { x: insideSpawn.entryX, z: insideSpawn.entryZ };
+                    initialYaw = insideSpawn.yaw;
+                } else {
+                    const patrolSectorPosition = (i + 0.2 + Math.random() * 0.6) / numGuards;
+                    const patrolAngle = PATROL_PHASE + patrolSectorPosition * Math.PI * 2;
+                    const patrolRadius = 15 + Math.random() * 3;
+                    startPos = new THREE.Vector3(
+                        Math.cos(patrolAngle) * patrolRadius,
+                        GROUND_LEVEL - box.min.y,
+                        Math.sin(patrolAngle) * patrolRadius
+                    );
+                }
 
                 const speedVariation = 0.9 + Math.random() * 0.2;
                 const speed = WALK_SPEED * 0.9 * speedVariation;
 
-                const guard = new AutonomousGuard(clone, mixer, action, sitIdleAction, startPos, speed, i + 1);
+                const guard = new AutonomousGuard(clone, mixer, action, sitIdleAction, startPos, speed, i + 1, entryStart, initialYaw);
                 const modelHeight = box.max.y - box.min.y;
                 guard.bodyHeight = modelHeight;
+                guard.bodyTopOffset = box.max.y;
                 // Keep the crowd's social spacing separate from physical contact.
                 guard.bodyRadius = Math.max(guard.radius, Math.max(box.max.x - box.min.x, box.max.z - box.min.z) / 2);
                 guard.focusTarget = box.getCenter(new THREE.Vector3()).divideScalar(finalScale);
@@ -2682,6 +2776,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=all-vehicles-rid
 
         function startBblCinematic() {
             if (bblCinematic?.active) return;
+            encirclement?.reset(guards);
             if (pickupAmountTimer) clearTimeout(pickupAmountTimer);
             pickupAmount.textContent = '';
             pickupAmount.removeAttribute('data-funding-outcome');
@@ -2915,14 +3010,30 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=all-vehicles-rid
                 if (p) guard.previousPosition = { x: p.x, z: p.z };
             }
             updateHQPerformance(delta);
-            updateOrangeGroupFormation(delta);
-            if (navigationCrowd) navigationCrowd.update(Math.min(delta, 0.1));
-
             const viewerIdle = episodeStartedAt !== null &&
                 sceneTime - Math.max(episodeStartedAt, lastViewerInputAt) >= 60;
+            encirclement.update({
+                delta: Math.min(delta, 0.1),
+                active: !exploring && cupidEntranceComplete && Boolean(idiaPlayer.visibleModel) && !idiaPlayer.presenting &&
+                    fundDialog.dataset.phase !== 'decision' && fundDialog.dataset.phase !== 'complete',
+                guards,
+                venusPos: idiaPlayer.visibleModel?.position ?? null,
+                venusFootHeight: idiaPlayer.footHeight,
+                venusVariant: idiaPlayer.variant,
+                venusRiding: Boolean(idiaPlayer.ride),
+                venusHasWalked: idiaPlayer.hasWalked,
+                viewerIdle,
+                balls: updateFundPickups?.getTargets?.(auctionPanel.dataset.announcing) ?? [],
+                reducedMotion: settings.reduced,
+                showVisuals: settings.visuals,
+            });
+            if (!encirclement.isActive()) updateOrangeGroupFormation(delta);
+            if (navigationCrowd) navigationCrowd.update(Math.min(delta, 0.1));
+
             for (const guard of guards) {
                 const position = guard.model?.position;
-                const x = position?.x, z = position?.z;
+                const x = guard.encirclementManaged && guard.previousPosition ? guard.previousPosition.x : position?.x;
+                const z = guard.encirclementManaged && guard.previousPosition ? guard.previousPosition.z : position?.z;
                 const phase = guard.walkAction?.time;
                 guard.update(Math.min(delta, 0.1), guards, viewerIdle);
                 if (guard.model?.visible && guard.walkAction && !guard.handoffMotion &&
@@ -2937,10 +3048,17 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=all-vehicles-rid
             for (const guard of guards) {
                 if (!guard.model?.visible || !guard.hasLanded || guard.handoffMotion) continue;
                 const p = guard.model.position, old = guard.previousPosition;
-                if (!street.canWalk(p, old)) {
+                const stepDelta = Math.min(delta, 0.1);
+                if (street.steerCupid(old, p, stepDelta)) {
+                    guard.detour = null;
+                    if (guard.navAgent) {
+                        guard.navAgent.teleport(p);
+                        guard.navRequestedTarget = null;
+                    }
+                } else if (!street.canWalk(p, old)) {
                     const waypoint = street.waypoint(old, guard.targetPosition);
                     const dx = waypoint.x - old.x, dz = waypoint.z - old.z;
-                    const step = Math.min(1, guard.currentWalkSpeed * Math.min(delta, 0.1) / (Math.hypot(dx, dz) || 1));
+                    const step = Math.min(1, guard.currentWalkSpeed * stepDelta / (Math.hypot(dx, dz) || 1));
                     p.x = old.x + dx * step;
                     p.z = old.z + dz * step;
                     if (!street.canWalk(p, old)) { p.x = old.x; p.z = old.z; }
@@ -2950,16 +3068,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=all-vehicles-rid
                         guard.navRequestedTarget = null;
                     }
                 }
-                if (!settings.reduced && street.steerCupid(old, p, Math.min(delta, 0.1))) {
-                    const moving = p.x !== old.x || p.z !== old.z;
-                    if (moving) guard.model.rotation.y = Math.atan2(p.x - old.x, p.z - old.z);
-                    guard.walkAction?.setEffectiveTimeScale(moving ? 2.8 : 0);
-                    if (guard.navAgent) {
-                        guard.navAgent.teleport(p);
-                        guard.navRequestedTarget = null;
-                    }
-                }
-                p.y = guard.groundY + street.elevation(p);
+                p.y = guard.groundY + street.elevation(p) + (guard.encircleHop || 0);
             }
             // Traffic steering and crowd separation can both change the proposed step.
             for (const guard of guards) {

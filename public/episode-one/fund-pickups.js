@@ -1,6 +1,6 @@
 const radius = 1.5;
 
-export function createFundPickups(THREE, world, groundLevel, sceneRoot, camera, lots, positions, onCollect, onBatch, onNearby, validIds = []) {
+export function createFundPickups(THREE, world, groundLevel, sceneRoot, camera, lots, positions, onCollect, onBatch, onNearby, validIds = null) {
   const geometry = new THREE.SphereGeometry(radius, 24, 16);
   const material = new THREE.MeshStandardMaterial({
     color: 0xffd352, emissive: 0xff9500, emissiveIntensity: 0.6, roughness: 0.25,
@@ -26,7 +26,7 @@ export function createFundPickups(THREE, world, groundLevel, sceneRoot, camera, 
 
   let target, nearby = false;
   let spheres = batch();
-  const valid = new Set(validIds);
+  const valid = new Set(validIds ?? []);
   onBatch?.(offset, spheres.length);
   function wrongItemAhead(position, previous) {
     if (!position || !previous) return false;
@@ -104,6 +104,12 @@ export function createFundPickups(THREE, world, groundLevel, sceneRoot, camera, 
       break;
     }
   }
+  updatePickups.getTargets = (announcing = '') => spheres.filter(({ lot }) => !validIds || valid.has(lot.id)).map(({ sphere, lot }) => ({
+    x: sphere.position.x,
+    z: sphere.position.z,
+    id: lot.id,
+    announced: Boolean(announcing) && lot.id === announcing,
+  }));
   updatePickups.clear = () => {
     for (const { sphere, label } of spheres) {
       world.remove(sphere);
