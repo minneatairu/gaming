@@ -712,6 +712,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=all-vehicles-rid
             phase: 0,
             progress: 0,
         }; 
+        let previousVenusFormationPosition = null;
 
         let hudShown = false;
 
@@ -2467,6 +2468,10 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=all-vehicles-rid
 
 
         function updateOrangeGroupFormation(delta) {
+            const venusPosition = idiaPlayer?.visibleModel?.position;
+            const wrongItemAhead = !exploring && updateFundPickups?.wrongItemAhead(
+                venusPosition, previousVenusFormationPosition);
+            previousVenusFormationPosition = venusPosition?.clone() ?? null;
             const orangeGuards = guards
                 .filter((guard) => guard.id > 0 && guard.model && guard.state === 'walking')
                 .sort((a, b) => a.id - b.id);
@@ -2476,6 +2481,13 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=all-vehicles-rid
             }
             if (orangeGuards.length < 2) return;
 
+            if (wrongItemAhead && orangeFormation.kind === 'circle') {
+                orangeFormation.kind = 'wander';
+                orangeFormation.nextStartAt = sceneTime + 28 + Math.random() * 28;
+                for (const guard of orangeGuards) guard.pickNewTarget();
+                return;
+            }
+
             if (orangeFormation.kind !== 'wander' && sceneTime >= orangeFormation.endsAt) {
                 orangeFormation.kind = 'wander';
                 orangeFormation.nextStartAt = sceneTime + 28 + Math.random() * 28;
@@ -2484,7 +2496,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=all-vehicles-rid
             }
 
             if (orangeFormation.kind === 'wander' && sceneTime >= orangeFormation.nextStartAt) {
-                orangeFormation.kind = Math.random() < 0.5 ? 'line' : 'circle';
+                orangeFormation.kind = wrongItemAhead || Math.random() < 0.5 ? 'line' : 'circle';
                 orangeFormation.endsAt = sceneTime + 9 + Math.random() * 4;
                 orangeFormation.elapsed = 0;
                 orangeFormation.progress = 0;
@@ -2979,7 +2991,8 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=all-vehicles-rid
                 updateNotices(idiaPlayer.visibleModel.position, Math.min(delta, 0.1));
                 updateFundPickups ??= createFundPickups(THREE, rotatingWorld, GROUND_LEVEL, sceneRoot,
                     camera, auctionLots, street.pickupPositions, attemptAuctionPickup, undefined,
-                    lot => behaviorCoach.onNearby(lot, Boolean(idiaPlayer.ride)));
+                    lot => behaviorCoach.onNearby(lot, Boolean(idiaPlayer.ride)),
+                    auctionChances.valid.map(lot => lot.id));
                 if (fundDialog.dataset.phase !== 'decision' && fundDialog.dataset.phase !== 'complete') {
                     updateFundPickups(idiaPlayer.visibleModel.position, idiaPlayer.footHeight, auctionPanel.dataset.announcing, settings.reduced, pickupPointer);
                     if (gameOver) return;

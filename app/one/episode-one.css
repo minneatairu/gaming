@@ -2554,17 +2554,29 @@ button.episode-map-dot:focus-visible {
 #fund-decision { pointer-events: auto; white-space: normal; text-shadow: none; -webkit-text-stroke: 0; }
 #fund-decision #fund-question:focus { outline: none; }
 #fund-decision:is([data-phase="decision"], [data-phase="complete"]) { background: transparent; }
-#fund-decision:is([data-phase="decision"], [data-phase="complete"])::backdrop,
-#fund-decision[data-cinematic-certificate]::backdrop {
+#fund-decision:is([data-phase="decision"], [data-phase="complete"])::backdrop {
     background: var(--panel-surface-bg);
     -webkit-backdrop-filter: var(--panel-surface-backdrop);
     backdrop-filter: var(--panel-surface-backdrop);
 }
+#fund-decision[data-cinematic-certificate]::backdrop {
+    background: var(--panel-surface-bg);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+}
 #fund-decision > [data-screen="certificate"] {
     box-sizing: border-box;
     justify-content: safe center;
-    padding: clamp(1rem, 3.5dvh, 2.5rem) clamp(.85rem, 3.5vw, 2.5rem);
+    padding: clamp(1rem, 3.5dvh, 2.5rem) clamp(.85rem, 3.5vw, 2.5rem) 6rem;
     gap: 1.25rem;
+}
+.fund-certificate-action {
+    position: fixed;
+    z-index: 1;
+    left: 50%;
+    bottom: max(1rem, env(safe-area-inset-bottom));
+    transform: translateX(-50%);
+    white-space: nowrap;
 }
 .fund-certificate {
     position: relative;
@@ -2773,17 +2785,17 @@ button.episode-map-dot:focus-visible {
     min-width: 0;
 }
 .fund-certificate .cert-sig-mark {
-    font-family: var(--cert-serif);
-    font-style: italic;
-    font-weight: 600;
-    font-size: clamp(1rem, 1.6vw, 1.25rem);
+    font-family: "Miss Fajardose", cursive;
+    font-style: normal;
+    font-weight: 400;
+    font-size: clamp(1.75rem, 2.8vw, 2.25rem);
     line-height: 1.15;
     color: var(--cert-ink);
     max-width: 100%;
     overflow-wrap: anywhere;
 }
 .fund-certificate .cert-sig-venus {
-    font-size: clamp(1.25rem, 2vw, 1.55rem);
+    font-size: clamp(2rem, 3.2vw, 2.5rem);
     letter-spacing: .03em;
 }
 .fund-certificate .cert-sig-rule {
@@ -3083,29 +3095,10 @@ button.episode-map-dot:focus-visible {
     position: absolute;
     right: max(12px, env(safe-area-inset-right));
     bottom: max(10px, env(safe-area-inset-bottom));
-    padding: .28em .62em;
-    border: 1px solid #f4e6d038;
-    border-radius: 100px;
-    background: #0b090988;
-    color: #f4e6d0a6;
-    font: 600 .68rem/1.1 var(--app-font);
-    letter-spacing: .02em;
-    opacity: .72;
-    cursor: pointer;
+    --button-text-size: .8rem;
+    --button-text-stroke: 1px;
+    --depth: 4px;
     pointer-events: auto;
-    outline: none;
-    box-shadow: none;
-    transition: opacity .15s ease, color .15s ease, border-color .15s ease;
-}
-#bbl-skip:is(:hover, :focus, :focus-visible) {
-    opacity: 1;
-    color: #f4e6d0;
-    border-color: #f4e6d080;
-    outline: none;
-    box-shadow: none;
-}
-#bbl-skip:focus-visible {
-    border-color: #f4e6d0;
 }
 @media (prefers-reduced-motion: reduce) {
     .bbl-letterbox, .episode-one[data-bbl-cinematic] * { transition-duration: 0s; }

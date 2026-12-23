@@ -1,6 +1,6 @@
 const radius = 1.5;
 
-export function createFundPickups(THREE, world, groundLevel, sceneRoot, camera, lots, positions, onCollect, onBatch, onNearby) {
+export function createFundPickups(THREE, world, groundLevel, sceneRoot, camera, lots, positions, onCollect, onBatch, onNearby, validIds = []) {
   const geometry = new THREE.SphereGeometry(radius, 24, 16);
   const material = new THREE.MeshStandardMaterial({
     color: 0xffd352, emissive: 0xff9500, emissiveIntensity: 0.6, roughness: 0.25,
@@ -26,7 +26,19 @@ export function createFundPickups(THREE, world, groundLevel, sceneRoot, camera, 
 
   let target, nearby = false;
   let spheres = batch();
+  const valid = new Set(validIds);
   onBatch?.(offset, spheres.length);
+  function wrongItemAhead(position, previous) {
+    if (!position || !previous) return false;
+    const vx = position.x - previous.x, vz = position.z - previous.z;
+    if (Math.hypot(vx, vz) < 0.01) return false;
+    return spheres.some(({ sphere, lot }) => {
+      if (valid.has(lot.id)) return false;
+      const dx = sphere.position.x - position.x, dz = sphere.position.z - position.z;
+      const distance = Math.hypot(dx, dz);
+      return distance < 18 && distance > 1.5 && vx * dx + vz * dz > 0;
+    });
+  }
   function updatePickups(position, footHeight, announcing, reduced, pointer) {
     if (!spheres.length && offset < lots.length) {
       // Show the entire new batch immediately. A ball that spawns within reach
@@ -104,5 +116,6 @@ export function createFundPickups(THREE, world, groundLevel, sceneRoot, camera, 
     }
     offset = lots.length;
   };
+  updatePickups.wrongItemAhead = wrongItemAhead;
   return updatePickups;
 }

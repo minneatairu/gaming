@@ -108,7 +108,7 @@ export default function EpisodeExperience() {
         </svg>
         <p id="bbl-time-title" className="venus-label" hidden>24 HOURS LATER…</p>
         <p id="bbl-cinematic-status" role="status" hidden />
-        <button type="button" id="bbl-skip">Skip Cinematic</button>
+        <GameButton type="button" size="small" id="bbl-skip">Skip Cinematic</GameButton>
       </div>
       <div id="auction-selection-warning" role="alert" hidden>
         <span className="wrong-item-title">Wrong Item</span>

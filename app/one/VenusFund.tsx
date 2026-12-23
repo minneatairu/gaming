@@ -219,11 +219,9 @@ export default function VenusFund() {
             </header>
             <p className="cert-attestation">{username ?? "The player"} hereby acknowledges the unconditional return of the Benin Bronzes and authorizes their subsequent liquidation pursuant to the articles below.</p>
             <dl className="cert-ledger">
-              <div><dt>Beneficiary</dt><dd>Venus</dd></div>
               <div><dt><strong>Benin Bronzes</strong> liquidated</dt><dd>{lots.toLocaleString("en-US")}</dd></div>
               <div><dt>Proceeds from liquidation</dt><dd>{usd(proceeds)}</dd></div>
               <div><dt>BBL expenditure</dt><dd>{usd(personal)}</dd></div>
-              <div><dt>BBL Factory expenditure</dt><dd>{usd(factory)}</dd></div>
               <div><dt>Remaining balance</dt><dd>{usd(balance)}</dd></div>
             </dl>
             <div className="cert-articles">
@@ -233,7 +231,7 @@ export default function VenusFund() {
               </section>
               <section>
                 <h2>Article II: Unconditional Allocation</h2>
-                <p>Proceeds from returned Benin Bronzes may be allocated toward the cosmetic modification and maintenance of the beneficiary&apos;s body.</p>
+                <p>Proceeds from returned Benin Bronzes may be allocated toward the cosmetic modification and maintenance of the recipient&apos;s body.</p>
               </section>
             </div>
             <div className="cert-footer">
@@ -266,18 +264,20 @@ export default function VenusFund() {
               <div className="cert-signature">
                 <span className="cert-sig-mark cert-sig-venus">Venus</span>
                 <span className="cert-sig-rule" aria-hidden="true" />
-                <span className="cert-sig-label">Beneficiary</span>
+                <span className="cert-sig-label">Recipient</span>
               </div>
             </div>
           </article>
-          {ending === "summary" ? (
-            <GameButton type="button" onClick={() => setEnding("bonus")}>Play Chapter 2</GameButton>
-          ) : <GameButton type="button" onClick={() => {
-            const modal = dialog.current;
-            if (!modal?.open) return;
-            modal.close();
-            modal.dispatchEvent(new Event("fund-visibility"));
-          }}>Return to Game</GameButton>}
+          <div className="fund-certificate-action">
+            {ending === "summary" ? (
+              <GameButton type="button" onClick={() => setEnding("bonus")}>Play Chapter 2</GameButton>
+            ) : <GameButton type="button" onClick={() => {
+              const modal = dialog.current;
+              if (!modal?.open) return;
+              modal.close();
+              modal.dispatchEvent(new Event("fund-visibility"));
+            }}>Return to Game</GameButton>}
+          </div>
         </>}
       </div>
     </dialog>
