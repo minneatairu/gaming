@@ -188,7 +188,8 @@ export function createCharacterContacts(street, guards, ground, encirclement = n
     }
   }
   function cameraBoxes() {
-    return guards.filter(g => visible(g) && g.bodyHeight > 0).map(g => {
+    if (encirclement?.isActive?.()) return [];
+    return guards.filter(g => visible(g) && g.bodyHeight > 0 && !g.encircling && !g.encirclementManaged && !(g.vehicleHopHeight > 0.5)).map(g => {
       const { x, y, z } = g.model.position;
       const r = radius(g) / scale;
       const cx = x / scale, cy = (y - ground) / scale, cz = entranceZ - z / scale;

@@ -28,7 +28,7 @@ const movementKeys = new Map([
   ['KeyD', 'right'], ['ArrowRight', 'right'],
 ]);
 
-export function createIdiaPlayer({ THREE, loader, world, camera, controls, groundLevel, silverEnvMap, createMetalEnvMap, applyRimGlow, applyCastFill, reducedMotion = () => false, allowed, canMove, street, roofCargoHeight, jumpBoost, contacts, onRelocate, status, onTravel, onHeelStrike, onGumSound, style, visuals = () => true }) {
+export function createIdiaPlayer({ THREE, loader, world, camera, controls, groundLevel, silverEnvMap, createMetalEnvMap, applyRimGlow, applyCastFill, reducedMotion = () => false, allowed, canMove, street, roofCargoHeight, jumpBoost, isEncircled = () => false, contacts, onRelocate, status, onTravel, onHeelStrike, onGumSound, style, visuals = () => true }) {
   const root = new THREE.Group();
   root.visible = false;
   world.add(root);
@@ -443,7 +443,7 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
     }
     character.mixer.update(step);
     const gumTarget = character.gumBone ?? character.gumMesh;
-    if (character.variant === 'B' && gumTarget && distance < 0.001 && !motion.airborne && character.idle?.isRunning()) {
+    if (character.variant === 'B' && gumTarget && distance < 0.001 && !motion.airborne && !isEncircled() && character.idle?.isRunning()) {
       if (character.idle.time < gumClipTime) { gumPopped = false; bubblePeak = 0; }
       gumClipTime = character.idle.time;
       const size = measureGumBubble(gumTarget);
@@ -532,7 +532,7 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
       -Math.cos(view.yaw) * Math.cos(view.pitch)).multiplyScalar(reach).add(followPos);
 
     const chewing = character?.variant === 'B' && character?.gumMesh &&
-      !motion.airborne && !entranceCamera && !reducedMotion() &&
+      !motion.airborne && !entranceCamera && !isEncircled() && !reducedMotion() &&
       gumIdleTime >= GUM_ZOOM_DELAY;
     const targetBlend = chewing ? 1 : 0;
     const blendRate = chewing ? 3.2 : 7.5;

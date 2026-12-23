@@ -3,7 +3,7 @@ import { createBblCinematic } from '/episode-one/bbl-cinematic.js?v=cinematic-re
 import { createAuctionChances } from '/episode-one/auction-chances.js?v=chapter-reset';
 import { createNotifications } from '/episode-one/notifications.js?v=cupid-ring-rosie';
 import { createBehaviorCoach } from '/episode-one/behavior-coach.js?v=cupid-ring-rosie';
-import { createCharacterContacts } from '/episode-one/character-contacts.js?v=cupid-inside-hop';
+import { createCharacterContacts } from '/episode-one/character-contacts.js?v=cupid-camera-clear';
 import { createCupidEncirclement } from '/episode-one/cupid-encirclement.js?v=cupid-inside-hop';
 import { createCupidVehicleHop } from '/episode-one/cupid-vehicle-hop.js?v=cupid-inside-hop';
 import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js?v=45-105';
@@ -23,7 +23,7 @@ import { createCupidFinishes, finishCupidMesh, chooseCupidColor, chooseOrangeCup
 import { createStylePreview } from '/episode-one/style-preview.js?v=medals';
 import { createVenusStyle } from '/episode-one/venus-style.js?v=jewelry';
 import { createPlayerMenu } from '/episode-one/player-menu.js?v=dynamic-behavior-tips';
-import { createIdiaPlayer } from '/episode-one/idia-player.js?v=cupid-ring-rosie';
+import { createIdiaPlayer } from '/episode-one/idia-player.js?v=cupid-camera-clear';
 
         import * as THREE from 'three';
         import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -1868,6 +1868,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=cupid-ring-rosie
             style: venusStyle,
             street, roofCargoHeight,
             jumpBoost: () => (encirclement.isTrapped() ? 8.8 : 0),
+            isEncircled: () => encirclement.isActive(),
             onRelocate: () => encirclement.reset(guards),
             THREE, loader, world: rotatingWorld, camera, controls, groundLevel: GROUND_LEVEL, silverEnvMap, createMetalEnvMap, applyRimGlow, applyCastFill,
             reducedMotion: () => settings.reduced,

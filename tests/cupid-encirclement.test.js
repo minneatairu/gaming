@@ -189,6 +189,30 @@ test('works with 4-Cupid minimum cast, respects reduced motion, and scatters for
   assert.equal(events.find(e => e.type === 'escape')?.method, 'giant');
 });
 
+test('encircling Cupids never trap the gameplay camera in a low view and allow full orbit/pitch control', () => {
+  const { guards, encirclement, contacts, motion, tick } = createFixture('B', 6);
+  for (let i = 0; i < 420 && encirclement.phase !== 'encircling'; i++) {
+    tick(0.025);
+  }
+  assert.equal(encirclement.phase, 'encircling');
+  assert.equal(contacts.cameraBoxes().length, 0, 'encircling Cupids should not emit camera-blocking cages');
+
+  const initialView = motion.camera(0.025, contacts.cameraBoxes());
+  assert.ok(initialView.distance >= 7.5, `camera should stay at full distance outside the ring (got ${initialView.distance})`);
+  assert.ok(initialView.y >= 3.0, `camera should keep a clear elevated view over the ring (got y=${initialView.y})`);
+
+  // Drag horizontally and vertically to verify user has full unobstructed camera control.
+  motion.drag(-180, 60);
+  const rotatedView = motion.camera(0.025, contacts.cameraBoxes());
+  assert.ok(rotatedView.distance >= 7.5, 'dragging camera stays unobstructed during encirclement');
+  assert.ok(Math.abs(rotatedView.yaw - initialView.yaw) > 0.8, 'user can freely orbit the camera while encircled');
+  assert.ok(rotatedView.y > initialView.y + 0.5, 'user can freely pitch higher to look over the ring');
+
+  // After resetting to patrol, normal Cupid camera boxes remain available.
+  encirclement.reset(guards);
+  assert.equal(contacts.cameraBoxes().length, guards.length);
+});
+
 test('fund-pickups exposes getTargets with announced flag for Cupid interception', () => {
   const source = fs.readFileSync('public/episode-one/fund-pickups.js', 'utf8');
   assert.match(source, /updatePickups\.getTargets\s*=/);
