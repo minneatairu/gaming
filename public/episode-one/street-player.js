@@ -18,6 +18,7 @@ export function createStreetPlayer({
   roofBoxes,
   houseRoofs = [],
   cameraObstacles,
+  jumpBoost = () => 0,
 }) {
   const presets = { third: { elevation: 0.28, distance: 7.8 }, shoulder: { elevation: 0.1, distance: 3.8 } };
   let jumpsLeft = 2, glideX = 0, glideZ = 0;
@@ -259,9 +260,10 @@ export function createStreetPlayer({
       }
       const nearVehicle = nearTop > 0;
       const minVy = nearTop > 2.4 && !p.ride ? Math.sqrt(2 * gravity * (nearTop + 1.15)) : 0;
+      const boostVy = !p.ride ? (jumpBoost?.() || 0) : 0;
       p.vy = quadruped
-        ? Math.max(minVy, (doubleHop ? 13 : nearVehicle && !p.ride ? 15.6 : 14.5) * unit)
-        : Math.max(minVy, p.ride ? 5.6 : nearVehicle ? 9.2 : 6.8);
+        ? Math.max(minVy, boostVy, (doubleHop ? 13 : nearVehicle && !p.ride ? 15.6 : 14.5) * unit)
+        : Math.max(minVy, boostVy, p.ride ? 5.6 : nearVehicle ? 9.2 : 6.8);
       jumpsLeft = doubleHop ? 0 : 1;
       p.ride = null;
       jumped = true;

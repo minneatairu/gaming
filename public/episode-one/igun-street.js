@@ -6269,7 +6269,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   }
 
   let motion;
-  function createPlayer(roofCargoHeight) {
+  function createPlayer(roofCargoHeight, jumpBoost) {
     motion = createStreetPlayer({
       player,
       vehicles: () => [...traffic, ...rearParking],
@@ -6284,12 +6284,13 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       roofBoxes: [...stalls.flatMap((s) => s.roofBoxes), ...entranceRoofBoxes],
       houseRoofs: houses.map(h => ({ x: h.x, z: h.z, w: h.w, d: h.d, h: h.h })),
       cameraObstacles,
+      jumpBoost,
     });
     motion.reset(0, entranceZ);
     return motion;
   }
   function ignoresVehicle(p, v) {
-    return p === player && motion?.elevatedAbove(v);
+    return (p === player && motion?.elevatedAbove(v)) || Boolean(p?.elevated);
   }
   function vehicleGap(x, z) {
     let gap = Infinity;
@@ -6299,9 +6300,126 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     }
     return gap;
   }
+  function vehicleRoofWorldHeight(v) {
+    const base = v.roofHeight ?? (cargoIndex(v) >= 0 ? 3.12 : v.type === 'bus' ? 2.2 : v.type === 'keke' ? 1.98 : 2.1);
+    return (base + humpVehicleHeight(v)) * scale;
+  }
+  function vehicleAt(worldPos, margin = 0.3) {
+    const { x, z } = navigation.local(worldPos);
+    let best = null;
+    for (const list of [traffic, rearParking]) {
+      for (const v of list) {
+        if (v.remove) continue;
+        if (Math.abs(v.z - z) > 5.5 || Math.abs(v.x - x) > 5.5) continue;
+        const clear = pedClearance(v, v.x, v.z, v.a, x, z);
+        if (clear < margin) {
+          const roofY = vehicleRoofWorldHeight(v);
+          if (!best || roofY > best.roofY) best = { vehicle: v, roofY, clear };
+        }
+      }
+    }
+    return best;
+  }
+  function canWalkIgnoringVehicles(next) {
+    const { x, z } = navigation.local(next);
+    return navigation.clear(x, z);
+  }
   const navigation = createStreetNavigation(scale, entranceZ, obstacles, vehicleGap);
   const playerNavigation = createStreetNavigation(scale, entranceZ, staticObstacles, vehicleGap);
   const cupidTraffic = createCupidTraffic(navigation, scale, sample, parkPath, baseYaw, pedClearance);
+  function cupidSpawns(count) {
+    const chosen = [];
+    const worldPoint = (lx, lz) => ({ x: lx * scale, z: (entranceZ - lz) * scale });
+    const allVehicleGap = (lx, lz) => {
+      let gap = vehicleGap(lx, lz);
+      for (const v of rearParking) {
+        if (v.remove || Math.abs(v.z - lz) > 5 || Math.abs(v.x - lx) > 5) continue;
+        gap = Math.min(gap, pedClearance(v, v.x, v.z, v.a, lx, lz));
+      }
+      return gap;
+    };
+    const isClearSpawn = (lx, lz, minGap = 0.85) =>
+      lz >= 9 && lz <= 120 &&
+      navigation.clear(lx, lz, 0.72) &&
+      allVehicleGap(lx, lz) >= minGap &&
+      chosen.every(c => Math.hypot(c.lx - lx, c.lz - lz) >= 2.4);
+
+    for (let i = 0; i < count; i++) {
+      const side = i % 2 === 0 ? -1 : 1;
+      // Distribute inside the gate along the golden-ball market stretch on the clear pedestrian walkways.
+      const baseZ = 12 + i * 8.5;
+      let picked = null;
+      outer: for (const dz of [0, 2, -2, 4, -4, 7, -7, 11]) {
+        for (const xMag of [5.2, 4.6, 5.8, 4.1, 6.3, 3.6]) {
+          for (const s of [side, -side]) {
+            const lx = s * xMag;
+            const lz = baseZ + dz;
+            if (isClearSpawn(lx, lz, 0.85)) {
+              picked = { lx, lz, side: s };
+              break outer;
+            }
+          }
+        }
+      }
+      if (!picked) {
+        // Fallback: relax vehicle margin slightly while staying strictly inside the gate on static-clear ground.
+        outerFallback: for (let dz = 0; dz <= 40; dz += 2) {
+          for (const xMag of [5.2, 4.5, 5.9, 3.8]) {
+            for (const s of [side, -side]) {
+              const lx = s * xMag;
+              const lz = 12 + ((i * 7 + dz) % 60);
+              if (isClearSpawn(lx, lz, 0.2)) {
+                picked = { lx, lz, side: s };
+                break outerFallback;
+              }
+            }
+          }
+        }
+      }
+      picked ??= { lx: side * 5.0, lz: 12 + i * 7, side };
+      // Short step-in strictly inside the gate so Cupids start visible inside the street, never in front of the gate.
+      let entryLx = picked.lx;
+      let entryLz = picked.lz;
+      for (const [ox, oz] of [[picked.side * 0.9, 1.2], [0, 1.4], [picked.side * 0.7, -1.0]]) {
+        const ex = picked.lx + ox;
+        const ez = picked.lz + oz;
+        if (ez >= 9 && navigation.clear(ex, ez, 0.65) && allVehicleGap(ex, ez) >= 0.5) {
+          entryLx = ex;
+          entryLz = ez;
+          break;
+        }
+      }
+      const target = worldPoint(picked.lx, picked.lz);
+      const entry = worldPoint(entryLx, entryLz);
+      // Face toward the center road / incoming gate where Venus walks in.
+      const yaw = Math.atan2(-target.x, 0 - target.z);
+      chosen.push({ lx: picked.lx, lz: picked.lz, x: target.x, z: target.z, entryX: entry.x, entryZ: entry.z, yaw });
+    }
+    return chosen;
+  }
+  function patrolInsideGate(position, mode, focusPosition = null) {
+    const focusLocal = focusPosition ? navigation.local(focusPosition) : null;
+    // Keep Cupids patrolling inside Igùn Street (localZ >= 6) where the golden balls are,
+    // biasing nearby Venus's stretch when she is inside the street.
+    if (focusLocal && focusLocal.z >= 4 && Math.random() < 0.6) {
+      for (let attempt = 0; attempt < 12; attempt++) {
+        const side = Math.random() < 0.5 ? -1 : 1;
+        const lx = side * (3.6 + Math.random() * 2.8);
+        const lz = C(focusLocal.z + (Math.random() - 0.5) * 32, 8, 126);
+        if (navigation.clear(lx, lz, 0.65)) {
+          return { x: lx * scale, z: (entranceZ - lz) * scale };
+        }
+      }
+    }
+    for (let attempt = 0; attempt < 16; attempt++) {
+      const candidate = navigation.patrol(position, mode);
+      const loc = navigation.local(candidate);
+      if (loc.z >= 6 && loc.z <= 135) return candidate;
+    }
+    const lx = (Math.random() < 0.5 ? -1 : 1) * 5.0;
+    const lz = 14 + Math.random() * 70;
+    return { x: lx * scale, z: (entranceZ - lz) * scale };
+  }
   function spawn(location) {
     const gate = location === 'gate';
     const atClinic = location === 'clinic';
@@ -6590,12 +6708,29 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     if (!allowJams || reduced) nextJam = clock + dt + firstJamDelay;
     pedestrians.length = 0;
     for (const guard of guards) {
-      if (guard.model?.visible) pedestrians.push({ ...navigation.local(guard.model.position), vx: 0, vz: 0 });
+      if (guard.model?.visible) {
+        pedestrians.push({
+          ...navigation.local(guard.model.position),
+          vx: 0,
+          vz: 0,
+          elevated: Boolean(guard.vehicleHop?.phase && guard.vehicleHop.phase !== 'ground'),
+        });
+      }
     }
     if (actor) {
       pedestrians.push(player);
-      player.x = actor.x / scale;
-      player.z = entranceZ - actor.z / scale;
+      const nextX = actor.x / scale;
+      const nextZ = entranceZ - actor.z / scale;
+      if (cinematic && dt > 0.0001 && Number.isFinite(player.x) && Number.isFinite(player.z)) {
+        const maxSpeed = 6;
+        player.vx = C((nextX - player.x) / dt, -maxSpeed, maxSpeed);
+        player.vz = C((nextZ - player.z) / dt, -maxSpeed, maxSpeed);
+      } else if (cinematic) {
+        player.vx = 0;
+        player.vz = 0;
+      }
+      player.x = nextX;
+      player.z = nextZ;
     }
     const steps = Math.max(1, Math.ceil(dt / 0.025));
     for (let i = 0; i < steps; i++) {
@@ -6686,6 +6821,84 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       height = Math.max(height, (cargoIndex(vehicle) >= 0 ? 3.12 : roof) + humpVehicleHeight(vehicle));
     }
     return height * scale;
+  }
+
+  function cinematicVehicleClearance(px, pz, horizon = 0) {
+    let gap = Infinity;
+    for (const v of traffic) {
+      if (v.remove) continue;
+      if (Math.hypot(v.x - px, v.z - pz) > 14) continue;
+      gap = Math.min(gap, pedClearance(v, v.x, v.z, v.a, px, pz));
+      if (horizon > 0 && v.v > 0.25) {
+        const vx = -Math.sin(v.a) * v.v;
+        const vz = -Math.cos(v.a) * v.v;
+        for (const t of [horizon * 0.5, horizon]) {
+          gap = Math.min(gap, pedClearance(v, v.x + vx * t, v.z + vz * t, v.a, px, pz));
+        }
+      }
+    }
+    return gap;
+  }
+
+  function cinematicAvoidVehicle(target, heading, current = target, hard = false) {
+    const tx = target.x / scale;
+    const tz = entranceZ - target.z / scale;
+    const cx = (current?.x ?? target.x) / scale;
+    const cz = entranceZ - (current?.z ?? target.z) / scale;
+    const fx = Math.sin(heading);
+    const fz = -Math.cos(heading);
+    const rx = -fz;
+    const rz = fx;
+    const requiredGap = hard ? 0.24 : 0.45;
+    if (hard) {
+      if (cinematicVehicleClearance(tx, tz, 0) >= requiredGap) return target;
+    } else {
+      let clearAhead = true;
+      for (const d of [0, 1.1, 2.2, 3.4]) {
+        const gap = cinematicVehicleClearance(tx + fx * d, tz + fz * d, d === 0 ? 0.5 : 0.75);
+        if (gap < requiredGap) {
+          clearAhead = false;
+          break;
+        }
+      }
+      if (clearAhead) return target;
+    }
+
+    const currentSide = (cx - tx) * rx + (cz - tz) * rz;
+    const sideSteps = [0];
+    for (let s = 0.4; s <= 7.21; s += 0.4) sideSteps.push(s, -s);
+    const forwardSteps = hard ? [0, -0.8, 0.8, -1.6, 1.6, -2.6] : [0, -0.9, 0.9, -1.8, -2.8];
+
+    let best = null;
+    let bestCost = Infinity;
+    let fallback = null;
+    let fallbackGap = -Infinity;
+
+    for (const f of forwardSteps) {
+      for (const s of sideSteps) {
+        const px = tx + rx * s + fx * f;
+        const pz = tz + rz * s + fz * f;
+        if (!navigation.clear(px, pz, 0.52)) continue;
+        const immediateGap = cinematicVehicleClearance(px, pz, 0);
+        if (immediateGap > fallbackGap) {
+          fallbackGap = immediateGap;
+          fallback = [px, pz];
+        }
+        const gap = hard ? immediateGap : cinematicVehicleClearance(px, pz, 0.6);
+        if (gap < requiredGap) continue;
+        const forwardGap = hard ? gap : cinematicVehicleClearance(px + fx * 1.4, pz + fz * 1.4, 0.5);
+        const cost = Math.abs(s) + Math.abs(f) * 1.6 + Math.abs(s - currentSide) * 0.8 + (forwardGap < 0.35 ? 2.5 : 0);
+        if (cost < bestCost) {
+          bestCost = cost;
+          best = [px, pz];
+        }
+      }
+      if (best && f === 0) break;
+    }
+
+    const chosen = best || fallback;
+    if (!chosen) return target;
+    return { x: chosen[0] * scale, y: target.y, z: (entranceZ - chosen[1]) * scale };
   }
 
   function cinematicCamera(from, to) {
@@ -6793,7 +7006,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     readableSign,
     inspectableSignAtRay,
     inspectionViewClear,
-    cinematicClinic, cinematicCamera, cinematicTrafficHeight,
+    cinematicClinic, cinematicCamera, cinematicTrafficHeight, cinematicAvoidVehicle,
     ...navigation,
     clinicMapPosition: clinic ? navigation.mapPosition({
       x: clinic.x * scale,
@@ -6813,6 +7026,10 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     collectionVehicleType,
     carriesGoldenBalls: vehicle => vehicle === collectionVehicle,
     steerCupid: cupidTraffic.steer,
+    vehicleAt,
+    canWalkIgnoringVehicles,
+    cupidSpawns,
+    patrolInsideGate,
     vehicleCount,
     pickupPositions,
     spawn,

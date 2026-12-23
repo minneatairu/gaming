@@ -8,12 +8,19 @@ export function playerFootprint(variant, width, depth, height) {
   return { radius, half: long ? Math.max(0, depth / 2 - radius) : 0 };
 }
 
-export function createCharacterContacts(street, guards, ground) {
+export function createCharacterContacts(street, guards, ground, encirclement = null) {
   const { scale, entranceZ } = street;
   const skin = 0.015;
   const visible = g => g.model?.visible && g.state !== 'hidden';
   const radius = g => g.bodyRadius ?? g.radius;
-  const above = (foot, g) => foot >= g.model.position.y + g.bodyHeight;
+  const above = (foot, g, barrier = null) => {
+    const top = g.model.position.y + (g.bodyTopOffset ?? g.bodyHeight);
+    if (g.vehicleHopHeight > 2 && g.model.position.y >= foot + 8) return true;
+    if (g.encircling && barrier?.active) {
+      return foot >= Math.min(top, barrier.groundY + barrier.wallHeight);
+    }
+    return foot >= top;
+  };
 
   // Normal points from the nearest point on Venus's spine toward the CUPID.
   function contact(shape, x, z, yaw, g, point) {
@@ -38,13 +45,33 @@ export function createCharacterContacts(street, guards, ground) {
     const x = ox * scale, z = (entranceZ - oz) * scale;
     let dx = (p.x - ox) * scale, dz = (oz - p.z) * scale;
     const travel = Math.hypot(dx, dz);
+    const footWorld = ground + foot * scale;
+    const barrier = encirclement?.getBarrier?.() ?? null;
     const planes = [];
     for (const g of guards) {
-      if (!visible(g) || above(ground + foot * scale, g)) continue;
+      if (!visible(g) || above(footWorld, g, barrier)) continue;
       const q = g.model.position;
       if (Math.hypot(x - q.x, z - q.z) > shape.half + shape.radius + radius(g) + travel + skin) continue;
       const plane = contact(shape, x, z, Math.PI - oldAngle, g, q);
       if (plane.gap < travel) planes.push(plane);
+    }
+    // When Cupids have locked a Ring Around the Rosie circle around Venus, the linked
+    // perimeter forms a playful circular wall that blocks walking out until she jumps over it.
+    if (barrier?.active && footWorld < barrier.groundY + barrier.wallHeight) {
+      const rx = x - barrier.cx;
+      const rz = z - barrier.cz;
+      const rDist = Math.hypot(rx, rz);
+      const maxDist = Math.max(0.5, barrier.innerRadius - shape.radius - shape.half * 0.45);
+      if (rDist <= barrier.radius + 0.5) {
+        const nextRx = x + dx - barrier.cx;
+        const nextRz = z + dz - barrier.cz;
+        const nextDist = Math.hypot(nextRx, nextRz);
+        if (nextDist > maxDist && nextDist >= rDist) {
+          const nx = nextDist > 1e-6 ? nextRx / nextDist : 1;
+          const nz = nextDist > 1e-6 ? nextRz / nextDist : 0;
+          planes.push({ gap: Math.max(0, maxDist - rDist), nx, nz });
+        }
+      }
     }
     for (const { gap, nx, nz } of planes) {
       const inward = dx * nx + dz * nz - Math.max(0, gap);
@@ -72,7 +99,7 @@ export function createCharacterContacts(street, guards, ground) {
     const steps = Math.ceil(Math.abs(turn) / 0.04);
     for (let i = 1; i <= steps; i++) {
       const yaw = Math.PI - oldAngle - turn * i / steps;
-      if (guards.some(g => visible(g) && !above(ground + foot * scale, g) &&
+      if (guards.some(g => visible(g) && !above(footWorld, g, barrier) &&
           contact(shape, x + dx, z + dz, yaw, g, g.model.position).gap < -1e-8)) {
         p.a = oldAngle + turn * (i - 1) / steps;
         break;
@@ -102,7 +129,8 @@ export function createCharacterContacts(street, guards, ground) {
 
   function moveCupid(g, venus, dt) {
     const root = venus.visibleModel;
-    if (!root || !visible(g) || above(venus.footHeight, g)) return;
+    const barrier = encirclement?.getBarrier?.() ?? null;
+    if (!root || !visible(g) || above(venus.footHeight, g, barrier)) return;
     const old = g.previousPosition, p = g.model.position;
     const { x, z } = root.position;
     const { gap, nx, nz } = contact(venus.footprint, x, z, root.rotation.y, g, old);
@@ -140,8 +168,9 @@ export function createCharacterContacts(street, guards, ground) {
     const root = venus.visibleModel;
     if (!root || venus.variant === 'walker') return;
     const { x, z } = root.position;
+    const barrier = encirclement?.getBarrier?.() ?? null;
     for (const g of guards) {
-      if (!visible(g) || above(venus.footHeight, g)) continue;
+      if (!visible(g) || above(venus.footHeight, g, barrier)) continue;
       const p = g.model.position;
       const measure = point => contact(venus.footprint, x, z, root.rotation.y, g, point);
       const { gap, nx, nz } = measure(p);

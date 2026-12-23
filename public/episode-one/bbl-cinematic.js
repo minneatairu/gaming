@@ -18,6 +18,7 @@ export function createBblCinematic({ THREE, root, world, camera, controls, stree
   let mutedLevel = 1, speed = 1, tickAt, savedPower, lastPower, cast, origin, clinic;
   let route, cameraStart, targetStart, waitingSpot, yaw, quadReady, bipedReady, requestPending, skipRequested;
   let cameraHeading = 0, cameraReach = 1, trackingSide = 1, walkShot = -1;
+  let walkPos = null, dodgeOffset = new THREE.Vector3();
 
   function text(element, visible) { element.toggleAttribute('hidden', !visible); }
   function setPower(value) {
@@ -60,12 +61,18 @@ export function createBblCinematic({ THREE, root, world, camera, controls, stree
     return base.clone().add(new THREE.Vector3(0, player.height * fallbackFraction, 0));
   }
 
+  const MIN_CAMERA_CLEARANCE = 1.8;
+
+  function minCameraY(point) {
+    return ground + (street.elevation?.(point) ?? 0) + MIN_CAMERA_CLEARANCE;
+  }
+
   function aim(focus, destination, delta, anchor = focus, lockTarget = false) {
     // Stay on the scripted camera line and damp boom changes smoothly instead of
     // snapping inward or swiveling laterally when roadside geometry crosses the shot.
-    const shift = viewOffsetShift(focus, destination);
-    const aimedFocus = shift ? focus.clone().add(new THREE.Vector3(0, shift, 0)) : focus;
-    const aimedDest = shift ? destination.clone().add(new THREE.Vector3(0, shift, 0)) : destination;
+    const destShift = clamp(viewOffsetShift(focus, destination), -3, 3);
+    const aimedDest = destShift ? destination.clone().add(new THREE.Vector3(0, destShift, 0)) : destination.clone();
+    aimedDest.y = Math.max(aimedDest.y, minCameraY(aimedDest));
     const rawReach = street.cinematicCamera(anchor, aimedDest);
     const targetReach = clamp(rawReach - 0.02, 0.28, 1);
     if (delta === 0) {
@@ -75,9 +82,13 @@ export function createBblCinematic({ THREE, root, world, camera, controls, stree
       cameraReach += (targetReach - cameraReach) * (1 - Math.exp(-delta * rate));
     }
     const safe = mix(anchor, aimedDest, cameraReach);
+    safe.y = Math.max(safe.y, minCameraY(safe));
+    const focusShift = viewOffsetShift(focus, safe);
+    const aimedFocus = focusShift ? focus.clone().add(new THREE.Vector3(0, focusShift, 0)) : focus;
     const posRate = lockTarget ? config.cameraResponse * 3 : config.cameraResponse;
     const response = delta === 0 ? 1 : 1 - Math.exp(-delta * posRate);
     camera.position.lerp(safe, response);
+    camera.position.y = Math.max(camera.position.y, minCameraY(camera.position));
     if (lockTarget || delta === 0) controls.target.copy(aimedFocus);
     else controls.target.lerp(aimedFocus, response);
     camera.lookAt(controls.target);
@@ -104,16 +115,53 @@ export function createBblCinematic({ THREE, root, world, camera, controls, stree
     cast.mixer?.update(0);
   }
 
+  function dodgeStep(nominal, nominalDir, dt, allowPredictive = true) {
+    const prevPos = walkPos ? walkPos.clone() : nominal.clone();
+    let p = nominal.clone();
+    if (street.cinematicAvoidVehicle) {
+      if (allowPredictive) {
+        const avoided = street.cinematicAvoidVehicle(nominal, nominalDir, prevPos, false);
+        const targetOffset = avoided
+          ? new THREE.Vector3(avoided.x - nominal.x, 0, avoided.z - nominal.z)
+          : new THREE.Vector3(0, 0, 0);
+        if (dt === 0) {
+          dodgeOffset.copy(targetOffset);
+        } else {
+          const dodgingOut = targetOffset.lengthSq() > dodgeOffset.lengthSq();
+          const rate = dodgingOut ? 5.5 : 3.0;
+          dodgeOffset.lerp(targetOffset, 1 - Math.exp(-dt * rate));
+        }
+        p.add(dodgeOffset);
+      } else {
+        dodgeOffset.copy(new THREE.Vector3(0, 0, 0));
+      }
+      const clear = street.cinematicAvoidVehicle(p, nominalDir, prevPos, true);
+      if (clear) {
+        p.x = clear.x;
+        p.z = clear.z;
+        if (allowPredictive) dodgeOffset.copy(new THREE.Vector3(p.x - nominal.x, 0, p.z - nominal.z));
+      }
+    }
+    const moveX = p.x - prevPos.x;
+    const moveZ = p.z - prevPos.z;
+    const direction = dt > 0.0001 && moveX * moveX + moveZ * moveZ > 0.0004
+      ? Math.atan2(moveX, moveZ)
+      : nominalDir;
+    walkPos = p.clone();
+    return { p, direction };
+  }
+
   function tracking(t, _elapsed, dt) {
     const ahead = route(Math.min(1, t + 0.018));
-    const p = route(t);
-    const travel = ahead.clone().sub(p);
-    const direction = travel.lengthSq() > 0.002 ? Math.atan2(travel.x, travel.z) : yaw;
+    const nominal = route(t);
+    const travel = ahead.clone().sub(nominal);
+    const nominalDir = travel.lengthSq() > 0.002 ? Math.atan2(travel.x, travel.z) : yaw;
+    const { p, direction } = dodgeStep(nominal, nominalDir, dt, true);
     p.y = ground + street.elevation(p);
     pose(p, direction, dt, true, true);
     // Decouple camera heading from short path bends using a longer lookahead and gentle damping.
     const camAhead = route(Math.min(1, t + 0.1));
-    const camTravel = camAhead.clone().sub(p);
+    const camTravel = camAhead.clone().sub(nominal);
     const desiredHeading = camTravel.lengthSq() > 0.02 ? Math.atan2(camTravel.x, camTravel.z) : cameraHeading;
     cameraHeading = turn(cameraHeading, desiredHeading, dt === 0 ? 1 : 1 - Math.exp(-dt * 2.0));
 
@@ -136,60 +184,76 @@ export function createBblCinematic({ THREE, root, world, camera, controls, stree
 
     // Choreograph open-street cinematic beats covering a waist-down stride opener,
     // front glasses portrait, centered earrings side profile, mid-body/back from behind,
-    // full figure head-to-heels, arriving cash vehicle, and clinic reveal.
+    // high-angle rear bangles crane-up, full figure head-to-heels, arriving cash vehicle, and clinic reveal.
     const carPos = cashSequence?.position ? vector(cashSequence.position) : null;
     const bayPos = cashSequence?.bay ? vector(cashSequence.bay) : null;
     const showCar = Boolean(carPos && bayPos);
     let index, focus, desired, anchor, lockTarget = false;
-    if (t < 0.18) {
+    if (t < 0.15) {
       // 1. Waist-down open-street tracking shot framing her legs, hips, and waist without starting on her feet.
       index = 0;
-      const u = ease(t / 0.18);
+      const u = ease(t / 0.15);
       focus = bodyOffset(0.3, 0, lerp(0.42, 0.48, u));
       desired = bodyOffset(lerp(5.8, 4.4, u), lerp(8.8, 9.6, u), lerp(0.44, 0.50, u));
       anchor = bodyOffset(0, 0, 0.45);
-    } else if (t < 0.33) {
+    } else if (t < 0.28) {
       // 2. Front 3/4 portrait anchored on her head bone, framed to show her glasses, face, and upper torso.
       index = 1;
-      const u = ease((t - 0.18) / 0.15);
+      const u = ease((t - 0.15) / 0.13);
       focus = headOffset(0, 0, lerp(0.45, 0.75, u));
       desired = headOffset(lerp(12.6, 11.0, u), lerp(4.2, 5.2, u), lerp(0.75, 1.1, u));
       anchor = headOffset(0, 0, 0.65);
-    } else if (t < 0.47) {
+    } else if (t < 0.41) {
       // 3. Centered close side-profile tracking shot highlighting her earrings catching the street light.
       index = 2;
       lockTarget = true;
-      const u = ease((t - 0.33) / 0.14);
+      const u = ease((t - 0.28) / 0.13);
       focus = headOffset(0, 0, lerp(-0.35, -0.20, u));
       desired = headOffset(lerp(1.0, -0.8, u), lerp(7.6, 7.0, u), lerp(-0.35, -0.20, u));
       anchor = headOffset(0, 0, -0.28);
-    } else if (t < 0.60) {
+    } else if (t < 0.52) {
       // 4. Mid-body tracking shot from behind framing her waist, hips, back, and shoulders.
       index = 3;
-      const u = ease((t - 0.47) / 0.13);
+      const u = ease((t - 0.41) / 0.11);
       focus = bodyOffset(0, 0, lerp(0.56, 0.64, u));
       desired = bodyOffset(lerp(-9.6, -11.0, u), lerp(2.0, 3.2, u), lerp(0.58, 0.66, u));
       anchor = bodyOffset(0, 0, 0.60);
-    } else if (t < 0.73 || (!showCar && t < 0.84)) {
-      // 5. Full-body sweeping side 3/4 shot framed wide enough to show her entire figure from heels to head.
+    } else if (t < 0.64) {
+      // 5. High-angle rear crane shot rising higher behind her back to showcase her bangles from behind.
       index = 4;
-      const span = showCar ? 0.13 : 0.24;
-      const u = ease(clamp((t - 0.60) / span, 0, 1));
+      lockTarget = true;
+      const u = ease((t - 0.52) / 0.12);
+      focus = bodyOffset(0, 0, lerp(0.56, 0.52, u));
+      desired = bodyOffset(lerp(-9.0, -10.2, u), lerp(1.4, 2.2, u), lerp(0.96, 1.42, u));
+      anchor = bodyOffset(0, 0, 0.72);
+    } else if (t < 0.75 || (!showCar && t < 0.85)) {
+      // 6. Full-body sweeping side 3/4 shot framed wide enough to show her entire figure from heels to head.
+      index = 5;
+      const span = showCar ? 0.11 : 0.21;
+      const u = ease(clamp((t - 0.64) / span, 0, 1));
       focus = bodyOffset(lerp(-0.4, 0.6, u), 0, lerp(0.54, 0.62, u));
       desired = bodyOffset(lerp(-5.5, 4.5, u), lerp(17.2, 15.6, u), lerp(0.56, 0.66, u));
       anchor = bodyOffset(0, 0, 0.58);
-    } else if (t < 0.84 && showCar) {
-      // 6. Cut to the cash vehicle arriving at the clinic bay from the open street side.
-      index = 5;
-      focus = mix(bayPos, carPos, 0.55);
-      anchor = focus.clone();
+    } else if (t < 0.85 && showCar) {
+      // 7. Cut to the cash vehicle arriving at the clinic bay from the open street side.
+      index = 6;
+      const carToBay = bayPos.distanceTo(carPos);
+      const carWeight = clamp(0.55 + Math.max(0, carToBay - 45) / 90, 0.55, 1);
+      focus = mix(bayPos, carPos, carWeight);
+      const baseT = clamp((carToBay - 45) / 60, 0, 1);
+      const cameraBase = mix(bayPos, carPos, baseT);
       const approachSide = -clinic.side * 24;
       const aheadZ = -(cashSequence.dir || 1) * 26;
-      desired = bayPos.clone().add(new THREE.Vector3(approachSide, 5, aheadZ));
+      desired = new THREE.Vector3(bayPos.x + approachSide, bayPos.y + 5, cameraBase.z + aheadZ);
+      const toCamera = desired.clone().sub(focus);
+      const toCameraLen = toCamera.length();
+      const lead = toCameraLen > 0.001 ? Math.min(10, toCameraLen * 0.35) / toCameraLen : 0;
+      anchor = mix(focus, desired, lead);
+      anchor.y = Math.max(anchor.y, focus.y + 3);
     } else {
-      // 7. Cut back behind Venus showing her full walking silhouette as focus pans up to the clinic.
-      index = 6;
-      const u = ease((t - 0.84) / 0.16);
+      // 8. Cut back behind Venus showing her full walking silhouette as focus pans up to the clinic.
+      index = 7;
+      const u = ease((t - 0.85) / 0.15);
       const figure = bodyOffset(0, 0, 0.60);
       const facade = clinic.facade ? vector(clinic.facade) : figure;
       focus = mix(figure, facade, u * 0.65);
@@ -274,12 +338,18 @@ export function createBblCinematic({ THREE, root, world, camera, controls, stree
     { duration: () => route.distance / player.walkSpeed, enter() { film(); cashSequence = cashArrival?.(); }, frame: tracking },
     { duration: 1.5, enter() { cashWait = 0; }, next: () => !cashSequence || cashSequence.parked || cashWait >= 8, frame(_t, _elapsed, dt) {
       cashWait += dt;
-      pose(route(1), yaw, dt, true, false);
+      const waitGoal = route(1);
+      const { p } = dodgeStep(waitGoal, yaw, dt, true);
+      p.y = ground + street.elevation(p);
+      const moving = walkPos && p.distanceTo(waitGoal) > 0.35;
+      pose(p, yaw, dt, true, Boolean(moving));
       entranceCamera(dt);
     } },
     { duration: () => enterRoute.distance / player.walkSpeed, frame(t, _, dt) {
-      const p = enterRoute(t);
-      pose(p, clinic.side * Math.PI / 2, dt, true, t < 0.98);
+      const nominal = enterRoute(t);
+      const enterDir = clinic.side * Math.PI / 2;
+      const p = t < 0.35 ? dodgeStep(nominal, enterDir, dt, false).p : nominal;
+      pose(p, enterDir, dt, true, t < 0.98);
       setDoor(ease(Math.min(1, t * 3)));
       entranceCamera(dt);
     } },
@@ -384,6 +454,8 @@ export function createBblCinematic({ THREE, root, world, camera, controls, stree
         : yaw;
       cameraReach = 1;
       walkShot = -1;
+      walkPos = route(0);
+      dodgeOffset.copy(new THREE.Vector3(0, 0, 0));
       trackingSide = clinic.side * (Math.cos(cameraHeading) >= 0 ? 1 : -1) || 1;
       enterRoute = routeSampler([clinic.arrival, clinic.approach, clinic.threshold, clinic.porch, clinic.inside].map(vector));
       waitingSpot = vector(clinic.arrival).add(new THREE.Vector3(-clinic.side * 1.5, 0, 10));
@@ -446,6 +518,7 @@ export function createBblCinematic({ THREE, root, world, camera, controls, stree
       const anchor = vector(clinic.reveal).add(new THREE.Vector3(0, player.height * 0.55, 0));
       const fraction = street.cinematicCamera(anchor, position);
       camera.position.copy(mix(anchor, position, clamp(fraction, 0.28, 1)));
+      camera.position.y = Math.max(camera.position.y, minCameraY(camera.position));
       controls.target.copy(mix(fromTarget, target, t));
       camera.fov = THREE.MathUtils.lerp(fov, nextFov, t);
       camera.updateProjectionMatrix();

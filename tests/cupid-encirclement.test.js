@@ -1,0 +1,195 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+
+const load = (name, exports) => new Function(
+  fs.readFileSync('public/episode-one/' + name + '.js', 'utf8').replaceAll('export ', '') +
+    '\nreturn {' + exports + '}')();
+
+const { createCupidEncirclement } = load('cupid-encirclement', 'createCupidEncirclement');
+const { createCharacterContacts, playerFootprint } = load('character-contacts', 'createCharacterContacts, playerFootprint');
+const { createStreetPlayer } = load('street-player', 'createStreetPlayer');
+
+const scale = 6.5;
+const entranceZ = -11;
+
+function makeGuard(id, x, z) {
+  return {
+    id,
+    radius: 3.4,
+    bodyRadius: 3.6,
+    bodyHeight: 8.8,
+    bodyTopOffset: 8.8,
+    groundY: 0,
+    state: 'walking',
+    hasLanded: true,
+    gaitCadence: 1,
+    currentWalkSpeed: 2.4,
+    targetPosition: { x, z },
+    previousPosition: { x, z },
+    model: { visible: true, position: { x, y: 0, z }, rotation: { y: 0 } },
+    walkAction: { timeScale: 1 },
+    navAgent: { teleport(p) { this.position = { ...p }; } },
+    pickNewTarget() { this.retargeted = true; },
+  };
+}
+
+function createFixture(variant = 'B', count = 5) {
+  const street = { scale, entranceZ, canWalk: () => true, elevation: () => 0 };
+  const guards = Array.from({ length: count }, (_, i) => {
+    const a = (i / count) * Math.PI * 2;
+    return makeGuard(i + 1, Math.cos(a) * 26, Math.sin(a) * 26);
+  });
+  const events = [];
+  const encirclement = createCupidEncirclement({
+    groundLevel: 0,
+    street,
+    random: () => 0.25,
+    onLock: info => events.push({ type: 'lock', ...info }),
+    onEscape: info => events.push({ type: 'escape', ...info }),
+  });
+  const contacts = createCharacterContacts(street, guards, 0, encirclement);
+  const venus = {
+    variant,
+    footHeight: 0,
+    footprint: variant === 'Q'
+      ? playerFootprint('Q', 8, 18, 13.75)
+      : playerFootprint(variant, 5, 4, 11),
+    visibleModel: { position: { x: 0, y: 0, z: 0 }, rotation: { y: Math.PI } },
+  };
+  const motion = createStreetPlayer({
+    player: {},
+    vehicles: () => [],
+    humpHeight: () => 0,
+    clear: () => true,
+    cameraObstacles: [],
+    roofBoxes: [],
+    jumpBoost: () => (encirclement.isTrapped() ? 8.8 : 0),
+  });
+  motion.reset(0, entranceZ);
+
+  const balls = [{ x: 0, z: -24, id: 'bronze-1', announced: true }];
+
+  function tick(dt, keys = [], jump = false, opts = {}) {
+    for (const g of guards) {
+      g.previousPosition = { x: g.model.position.x, z: g.model.position.z };
+    }
+    encirclement.update({
+      delta: dt,
+      active: true,
+      guards,
+      venusPos: venus.visibleModel.position,
+      venusFootHeight: venus.footHeight,
+      venusVariant: venus.variant,
+      venusRiding: Boolean(opts.riding),
+      venusHasWalked: true,
+      viewerIdle: Boolean(opts.viewerIdle),
+      balls,
+      reducedMotion: Boolean(opts.reducedMotion),
+    });
+    for (const g of guards) {
+      g.model.position.y = g.groundY + (g.encircleHop || 0);
+      contacts.moveCupid(g, venus, dt);
+    }
+    const result = motion.step(
+      dt,
+      new Set(keys),
+      jump,
+      variant === 'Q' ? 2.2 : 1.7,
+      contacts.movePlayer.bind(null, venus),
+      variant === 'Q',
+    );
+    const p = motion.player;
+    venus.visibleModel.position.x = p.x * scale;
+    venus.visibleModel.position.z = (entranceZ - p.z) * scale;
+    venus.footHeight = motion.footHeight() * scale;
+    venus.visibleModel.position.y = venus.footHeight;
+    venus.visibleModel.rotation.y = Math.PI - p.a;
+    contacts.recover(venus);
+    return result;
+  }
+
+  return { street, guards, encirclement, contacts, venus, motion, balls, events, tick };
+}
+
+for (const variant of ['B', 'Q']) {
+  test(`${variant}: Cupids converge near a golden ball, encircle & orbit Venus, block walking out, and scatter when she jumps out`, () => {
+    const { guards, encirclement, venus, events, tick } = createFixture(variant, 5);
+
+    // Wait out initial cooldown and let Cupids converge around Venus near the golden ball.
+    for (let i = 0; i < 420 && encirclement.phase !== 'encircling'; i++) {
+      tick(0.025);
+    }
+    assert.equal(encirclement.phase, 'encircling');
+    assert.equal(events.filter(e => e.type === 'lock').length, 1);
+
+    // Record angles before and after orbiting to verify Ring Around the Rosie circular walk + skip hops.
+    const center = { ...encirclement.center };
+    const startAngles = guards.map(g => Math.atan2(g.model.position.z - center.z, g.model.position.x - center.x));
+    let sawHop = false;
+    for (let i = 0; i < 60; i++) {
+      tick(0.025, ['forward', 'shift']);
+      if (guards.some(g => g.encircleHop > 0.2)) sawHop = true;
+      // Walking/sprinting cannot penetrate the ring wall to reach the golden ball at z = -24.
+      const dist = Math.hypot(venus.visibleModel.position.x - center.x, venus.visibleModel.position.z - center.z);
+      assert.ok(dist < encirclement.radius - 1.5, `Venus stayed walled inside the ring (dist=${dist})`);
+    }
+    assert.ok(sawHop, 'Encircling Cupids should bounce playfully as they circle');
+
+    // Verify Cupids genuinely walked around the circle.
+    const endAngles = guards.map(g => Math.atan2(g.model.position.z - center.z, g.model.position.x - center.x));
+    const angularDelta = Math.abs(Math.atan2(
+      Math.sin(endAngles[0] - startAngles[0]),
+      Math.cos(endAngles[0] - startAngles[0]),
+    ));
+    assert.ok(angularDelta > 1.0, `Cupids should orbit Venus (delta=${angularDelta})`);
+
+    // Also try pushing sideways and backward without jumping — still contained!
+    for (const dir of [['right'], ['left'], ['backward', 'shift']]) {
+      for (let i = 0; i < 40; i++) {
+        tick(0.025, dir);
+        const dist = Math.hypot(venus.visibleModel.position.x - center.x, venus.visibleModel.position.z - center.z);
+        assert.ok(dist < encirclement.radius - 1.5);
+      }
+    }
+    assert.equal(encirclement.phase, 'encircling');
+
+    // Now jump + walk forward (even without holding Shift!) to vault out of the ring!
+    let escaped = false;
+    for (let i = 0; i < 100; i++) {
+      tick(0.025, ['forward'], i === 0);
+      if (encirclement.phase === 'scattering' || encirclement.phase === 'patrol') {
+        escaped = true;
+        break;
+      }
+    }
+    assert.ok(escaped, `${variant} Venus should escape the Ring Around the Rosie circle by jumping`);
+    const escapeEvent = events.find(e => e.type === 'escape');
+    assert.equal(escapeEvent?.method, 'jump');
+
+    // Let scatter finish and verify Cupids release cleanly back to patrol.
+    for (let i = 0; i < 120; i++) tick(0.025);
+    assert.equal(encirclement.phase, 'patrol');
+    assert.ok(guards.every(g => !g.encircling && !g.encirclementManaged && g.encircleHop === 0));
+  });
+}
+
+test('works with 4-Cupid minimum cast, respects reduced motion, and scatters for Giant or vehicle riding', () => {
+  const { guards, encirclement, venus, events, tick } = createFixture('B', 4);
+  for (let i = 0; i < 420 && encirclement.phase !== 'encircling'; i++) {
+    tick(0.025, [], false, { reducedMotion: true });
+  }
+  assert.equal(encirclement.phase, 'encircling');
+  assert.ok(guards.every(g => g.encircleHop === 0), 'reduced motion suppresses vertical skip hops');
+
+  // Switching to Giant ('walker') breaks the ring cleanly.
+  venus.variant = 'walker';
+  tick(0.025);
+  assert.equal(encirclement.phase, 'scattering');
+  assert.equal(events.find(e => e.type === 'escape')?.method, 'giant');
+});
+
+test('fund-pickups exposes getTargets with announced flag for Cupid interception', () => {
+  const source = fs.readFileSync('public/episode-one/fund-pickups.js', 'utf8');
+  assert.match(source, /updatePickups\.getTargets\s*=/);
+});

@@ -88,6 +88,17 @@ export function createBehaviorCoach({ notify, hintsEnabled = () => true, now = (
     });
   }
 
+  function onCupidEncircle({ variant = 'B' } = {}) {
+    notify('encircled', { variant });
+  }
+
+  function onRingEscape({ method = 'jump' } = {}) {
+    if (method === 'jump') {
+      record('jump');
+      notify('escapedRing');
+    }
+  }
+
   function onWrongPickup({ chances, announcedName } = {}) {
     wrongPicks += 1;
     const target = announcedName || announcedLot?.name;
@@ -275,6 +286,8 @@ export function createBehaviorCoach({ notify, hintsEnabled = () => true, now = (
     onNearby,
     onBoardVehicle,
     onCupidApproach,
+    onCupidEncircle,
+    onRingEscape,
     onWrongPickup,
     onBronzeCollected,
     onUpgradeUnlocked,

@@ -92,6 +92,12 @@ export function createFundPickups(THREE, world, groundLevel, sceneRoot, camera, 
       break;
     }
   }
+  updatePickups.getTargets = (announcing = '') => spheres.map(({ sphere, lot }) => ({
+    x: sphere.position.x,
+    z: sphere.position.z,
+    id: lot.id,
+    announced: Boolean(announcing) && lot.id === announcing,
+  }));
   updatePickups.clear = () => {
     for (const { sphere, label } of spheres) {
       world.remove(sphere);
