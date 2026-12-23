@@ -72,6 +72,7 @@ test('idle gum pop triggers once per blown bubble and ignores flat chewing pulse
     gumIdleTime: 0,
     GUM_POP_PEAK,
     measureGumBubble,
+    isEncircled: () => false,
     onGumSound(kind) { if (kind === 'pop') pops.push(idle.time); },
   };
   const stepGum = vm.runInNewContext(`(function () {\n${gumBlock}\n})`, ctx);

@@ -35,7 +35,7 @@ test('object names appear nearby, fade on departure and clear when collected', (
   const update = create(THREE, { add() {}, remove() {} }, 0, { append: el => labels.push(el) }, {}, lots, [[-14, 0], [-10, -10], [0, -14], [10, -10], [14, 0]], lot => {
     if (lot === lots[5] && rejected++ === 0) return false;
     collected.push(lot);
-  }, index => batches.push(index), () => nearby++);
+  }, index => batches.push(index), () => nearby++, lots.slice(0, 5).map(lot => lot.id));
   const first = labels[0];
   update({ x: -7, z: 0 }, 0, '', false);
   assert.equal(first.textContent, 'Bronze 0');
@@ -72,6 +72,12 @@ test('object names appear nearby, fade on departure and clear when collected', (
   // The next ball appears even when Venus is already at its stall.
   update({ x: -14, z: 0 }, 0, '', false);
   assert.deepEqual(batches, [0, 5]);
+  assert.deepEqual(update.getTargets().map(target => target.id), [],
+    'wrong items remain collectible but cannot attract Cupid encirclement');
+  assert.equal(update.wrongItemAhead({ x: -8, z: 0 }, { x: -7, z: 0 }), true,
+    'an active wrong item ahead of Venus should discourage circling');
+  assert.equal(update.wrongItemAhead({ x: -8, z: 0 }, { x: -9, z: 0 }), false);
+  assert.equal(update.wrongItemAhead({ x: -8, z: 0 }, { x: -8, z: 0 }), false);
   assert.equal(labels[5].textContent, 'Bronze 5');
   assert.deepEqual(collected, lots.slice(0, 5));
   update({ x: 0, z: 0 }, 0, '', false);

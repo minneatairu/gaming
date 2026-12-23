@@ -116,7 +116,7 @@ test('all six walking CUPIDs register with finite camera bounds after sizing', (
       },
       fullOrangeCupidCount: 6, numGuards: null, cupidFinishes: {}, guards, guardsById,
       cupidMapTracker: null, PATROL_PHASE: 0, GROUND_LEVEL: 0, WALK_SPEED: 2.4,
-      controls: { minDistance: 1 }, applyCastFill() {}, rotatingWorld: { add() {} },
+      controls: { minDistance: 1 }, street: { cupidSpawns: () => null }, applyCastFill() {}, rotatingWorld: { add() {} },
       seatedCupidClip() {}, loadingElement: { style: {} }, setTimeout() {},
     },
   );

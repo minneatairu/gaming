@@ -336,7 +336,7 @@ export function createBblCinematic({ THREE, root, world, camera, controls, stree
   const timeline = createCinematic([
     { duration: config.achievement, next: () => bipedReady && !skipRequested },
     { duration: () => route.distance / player.walkSpeed, enter() { film(); cashSequence = cashArrival?.(); }, frame: tracking },
-    { duration: 1.5, enter() { cashWait = 0; }, next: () => !cashSequence || cashSequence.parked || cashWait >= 8, frame(_t, _elapsed, dt) {
+    { duration: 0.6, enter() { cashWait = 0; }, next: () => !cashSequence || cashSequence.parked || cashWait >= 3, frame(_t, _elapsed, dt) {
       cashWait += dt;
       const waitGoal = route(1);
       const { p } = dodgeStep(waitGoal, yaw, dt, true);

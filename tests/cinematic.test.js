@@ -597,5 +597,3 @@ test('cinematic walk smoothly sidesteps around a car on the route and returns to
   assert.ok(maxDodgeX >= carCenter.halfX + 2, `expected Venus to step around car, maxDodgeX=${maxDodgeX}`);
   assert.ok(Math.abs(posed.at(-1).x) < 1.5, `expected Venus to return to route after passing, final x=${posed.at(-1).x}`);
 });
-
-

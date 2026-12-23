@@ -550,7 +550,7 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
       const targetY = gumFocus.y + viewShift * visibleHeight;
       gumCameraPos.set(
         gumFocus.x + Math.sin(portraitYaw) * portraitDistance,
-        targetY,
+        targetY + character.height * 0.12,
         gumFocus.z + Math.cos(portraitYaw) * portraitDistance,
       );
       gumFocus.y = targetY;
