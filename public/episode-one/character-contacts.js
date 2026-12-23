@@ -15,7 +15,6 @@ export function createCharacterContacts(street, guards, ground, encirclement = n
   const radius = g => g.bodyRadius ?? g.radius;
   const above = (foot, g, barrier = null) => {
     const top = g.model.position.y + (g.bodyTopOffset ?? g.bodyHeight);
-    if (g.vehicleHopHeight > 2 && g.model.position.y >= foot + 8) return true;
     if (g.encircling && barrier?.active) {
       return foot >= Math.min(top, barrier.groundY + barrier.wallHeight);
     }
@@ -189,7 +188,7 @@ export function createCharacterContacts(street, guards, ground, encirclement = n
   }
   function cameraBoxes() {
     if (encirclement?.isActive?.()) return [];
-    return guards.filter(g => visible(g) && g.bodyHeight > 0 && !g.encircling && !g.encirclementManaged && !(g.vehicleHopHeight > 0.5)).map(g => {
+    return guards.filter(g => visible(g) && g.bodyHeight > 0 && !g.encircling && !g.encirclementManaged).map(g => {
       const { x, y, z } = g.model.position;
       const r = radius(g) / scale;
       const cx = x / scale, cy = (y - ground) / scale, cz = entranceZ - z / scale;

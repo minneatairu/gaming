@@ -3,12 +3,11 @@ import { createBblCinematic } from '/episode-one/bbl-cinematic.js?v=cinematic-re
 import { createAuctionChances } from '/episode-one/auction-chances.js?v=chapter-reset';
 import { createNotifications } from '/episode-one/notifications.js?v=cupid-ring-rosie';
 import { createBehaviorCoach } from '/episode-one/behavior-coach.js?v=cupid-ring-rosie';
-import { createCharacterContacts } from '/episode-one/character-contacts.js?v=cupid-camera-clear';
-import { createCupidEncirclement } from '/episode-one/cupid-encirclement.js?v=cupid-inside-hop';
-import { createCupidVehicleHop } from '/episode-one/cupid-vehicle-hop.js?v=cupid-inside-hop';
+import { createCharacterContacts } from '/episode-one/character-contacts.js?v=cupid-ground-only';
+import { createCupidEncirclement } from '/episode-one/cupid-encirclement.js?v=cupid-pink-hearts';
 import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js?v=45-105';
 import { createStreetAudio } from '/episode-one/street-audio.js';
-import { createIgunStreet } from '/episode-one/igun-street.js?v=cupid-inside-hop';
+import { createIgunStreet } from '/episode-one/igun-street.js?v=cupid-auction-guard';
 import { createHeelClick } from '/episode-one/heel-click.js';
 import { createCastLighting } from '/episode-one/cast-lighting.js';
 import { createPopulation } from '/episode-one/population.js';
@@ -300,6 +299,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=cupid-camera-cle
             const result = auctionChances.select(lot.id);
             if (result.kind === 'ignored') return false;
             if (result.kind === 'collected') {
+                encirclement?.onItemCollected(guards, lot.id);
                 const item = targetRows.get(lot.id);
                 item.dataset.collected = '';
                 item.setAttribute('aria-label', lot.name + ', collected');
@@ -1843,10 +1843,6 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=cupid-camera-cle
             }
         }
 
-        const cupidVehicleHop = createCupidVehicleHop({
-            street,
-            reducedMotion: () => settings.reduced,
-        });
         const encirclement = createCupidEncirclement({
             THREE,
             world: rotatingWorld,
@@ -2108,7 +2104,6 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=cupid-camera-cle
             }
             guard.state = 'leaving-for-rest';
             guard.handoffMotion = true;
-            cupidVehicleHop.reset(guard);
             guard.model.position.y = guard.groundY;
             guard.model.rotation.y = Math.atan2(direction.x, direction.z);
             guard.sitIdleAction?.fadeOut(0.3);
@@ -3042,32 +3037,26 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=cupid-camera-cle
                 if (!guard.model?.visible || !guard.hasLanded || guard.handoffMotion) continue;
                 const p = guard.model.position, old = guard.previousPosition;
                 const stepDelta = Math.min(delta, 0.1);
-                const hopResult = cupidVehicleHop.step(guard, old, p, stepDelta);
-                if (hopResult.active) {
-                    if (!hopResult.allowMove) {
-                        p.x = old.x;
-                        p.z = old.z;
-                        if (guard.navAgent) {
-                            guard.navAgent.teleport(p);
-                            guard.navRequestedTarget = null;
-                        }
+                if (street.steerCupid(old, p, stepDelta)) {
+                    guard.detour = null;
+                    if (guard.navAgent) {
+                        guard.navAgent.teleport(p);
+                        guard.navRequestedTarget = null;
                     }
-                    guard.walkAction?.setEffectiveTimeScale(1.85 * (guard.gaitCadence || 1));
                 } else if (!street.canWalk(p, old)) {
                     const waypoint = street.waypoint(old, guard.targetPosition);
                     const dx = waypoint.x - old.x, dz = waypoint.z - old.z;
                     const step = Math.min(1, guard.currentWalkSpeed * stepDelta / (Math.hypot(dx, dz) || 1));
                     p.x = old.x + dx * step;
                     p.z = old.z + dz * step;
-                    const staticClear = street.canWalkIgnoringVehicles ? street.canWalkIgnoringVehicles(p) : street.canWalk(p, old);
-                    if (!staticClear) { p.x = old.x; p.z = old.z; }
+                    if (!street.canWalk(p, old)) { p.x = old.x; p.z = old.z; }
                     if (guard.navAgent) {
                         guard.detour = waypoint === guard.targetPosition ? null : waypoint;
                         guard.navAgent.teleport(p);
                         guard.navRequestedTarget = null;
                     }
                 }
-                p.y = guard.groundY + street.elevation(p) + (guard.encircleHop || 0) + (guard.vehicleHopHeight || 0);
+                p.y = guard.groundY + street.elevation(p) + (guard.encircleHop || 0);
             }
             // Traffic steering and crowd separation can both change the proposed step.
             for (const guard of guards) {

@@ -6290,7 +6290,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     return motion;
   }
   function ignoresVehicle(p, v) {
-    return (p === player && motion?.elevatedAbove(v)) || Boolean(p?.elevated);
+    return p === player && motion?.elevatedAbove(v);
   }
   function vehicleGap(x, z) {
     let gap = Infinity;
@@ -6299,30 +6299,6 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       gap = Math.min(gap, pedClearance(v, v.x, v.z, v.a, x, z));
     }
     return gap;
-  }
-  function vehicleRoofWorldHeight(v) {
-    const base = v.roofHeight ?? (cargoIndex(v) >= 0 ? 3.12 : v.type === 'bus' ? 2.2 : v.type === 'keke' ? 1.98 : 2.1);
-    return (base + humpVehicleHeight(v)) * scale;
-  }
-  function vehicleAt(worldPos, margin = 0.3) {
-    const { x, z } = navigation.local(worldPos);
-    let best = null;
-    for (const list of [traffic, rearParking]) {
-      for (const v of list) {
-        if (v.remove) continue;
-        if (Math.abs(v.z - z) > 5.5 || Math.abs(v.x - x) > 5.5) continue;
-        const clear = pedClearance(v, v.x, v.z, v.a, x, z);
-        if (clear < margin) {
-          const roofY = vehicleRoofWorldHeight(v);
-          if (!best || roofY > best.roofY) best = { vehicle: v, roofY, clear };
-        }
-      }
-    }
-    return best;
-  }
-  function canWalkIgnoringVehicles(next) {
-    const { x, z } = navigation.local(next);
-    return navigation.clear(x, z);
   }
   const navigation = createStreetNavigation(scale, entranceZ, obstacles, vehicleGap);
   const playerNavigation = createStreetNavigation(scale, entranceZ, staticObstacles, vehicleGap);
@@ -6399,9 +6375,9 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   }
   function patrolInsideGate(position, mode, focusPosition = null) {
     const focusLocal = focusPosition ? navigation.local(focusPosition) : null;
-    // Keep Cupids patrolling inside Igùn Street (localZ >= 6) where the golden balls are,
-    // biasing nearby Venus's stretch when she is inside the street.
-    if (focusLocal && focusLocal.z >= 4 && Math.random() < 0.6) {
+    // Keep Cupids patrolling naturally inside Igùn Street (localZ >= 6) where the auction items are,
+    // with only a light occasional drift toward Venus's stretch of the street.
+    if (focusLocal && focusLocal.z >= 4 && Math.random() < 0.25) {
       for (let attempt = 0; attempt < 12; attempt++) {
         const side = Math.random() < 0.5 ? -1 : 1;
         const lx = side * (3.6 + Math.random() * 2.8);
@@ -6708,14 +6684,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     if (!allowJams || reduced) nextJam = clock + dt + firstJamDelay;
     pedestrians.length = 0;
     for (const guard of guards) {
-      if (guard.model?.visible) {
-        pedestrians.push({
-          ...navigation.local(guard.model.position),
-          vx: 0,
-          vz: 0,
-          elevated: Boolean(guard.vehicleHop?.phase && guard.vehicleHop.phase !== 'ground'),
-        });
-      }
+      if (guard.model?.visible) pedestrians.push({ ...navigation.local(guard.model.position), vx: 0, vz: 0 });
     }
     if (actor) {
       pedestrians.push(player);
@@ -7026,8 +6995,6 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     collectionVehicleType,
     carriesGoldenBalls: vehicle => vehicle === collectionVehicle,
     steerCupid: cupidTraffic.steer,
-    vehicleAt,
-    canWalkIgnoringVehicles,
     cupidSpawns,
     patrolInsideGate,
     vehicleCount,

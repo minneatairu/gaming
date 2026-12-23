@@ -213,6 +213,170 @@ test('encircling Cupids never trap the gameplay camera in a low view and allow f
   assert.equal(contacts.cameraBoxes().length, guards.length);
 });
 
+test('Cupid encirclement scales guard count to available space and refuses to squeeze into tiny areas', () => {
+  function runSpaceCase(canWalkFn, guardCount = 6) {
+    const street = {
+      scale,
+      entranceZ,
+      canWalk: canWalkFn,
+      canWalkIgnoringVehicles: canWalkFn,
+      elevation: () => 0,
+    };
+    const guards = Array.from({ length: guardCount }, (_, i) => {
+      const a = (i / guardCount) * Math.PI * 2;
+      return makeGuard(i + 1, Math.cos(a) * 14, Math.sin(a) * 14);
+    });
+    const encirclement = createCupidEncirclement({ groundLevel: 0, street, random: () => 0.25 });
+    const venusPos = { x: 0, y: 0, z: 0 };
+    const balls = [{ x: 0, z: -20, id: 'b1', announced: true }];
+    for (let i = 0; i < 420 && encirclement.phase !== 'encircling'; i++) {
+      encirclement.update({
+        delta: 0.025,
+        active: true,
+        guards,
+        venusPos,
+        venusFootHeight: 0,
+        venusVariant: 'B',
+        venusRiding: false,
+        venusHasWalked: true,
+        viewerIdle: false,
+        balls,
+        reducedMotion: false,
+      });
+    }
+    return { encirclement, guards };
+  }
+
+  // 1. Wide-open street with 8 Cupids caps cleanly at 6 so the ring never overcrowds.
+  const open = runSpaceCase(() => true, 8);
+  assert.equal(open.encirclement.phase, 'encircling');
+  assert.equal(open.encirclement.count, 6);
+  assert.equal(open.guards.filter(g => g.encircling).length, 6);
+
+  // 2. Wall close on one side (x <= 3) leaves roughly half the perimeter open -> fewer Cupids than 6.
+  const halfWall = runSpaceCase((p) => p.x <= 3, 6);
+  assert.equal(halfWall.encirclement.phase, 'encircling');
+  assert.ok(
+    halfWall.encirclement.count >= 2 && halfWall.encirclement.count <= 4,
+    `half-walled space should only fit 2-4 Cupids (got ${halfWall.encirclement.count})`,
+  );
+  const halfActive = halfWall.guards.filter(g => g.encircling);
+  assert.equal(halfActive.length, halfWall.encirclement.count);
+  assert.ok(halfWall.guards.some(g => !g.encirclementManaged), 'extra Cupids remain free in patrol');
+
+  // 3. Narrow corridor (|x| <= 4.5, open along Z) -> only 2 Cupids flank Venus cleanly.
+  const corridor = runSpaceCase((p) => Math.abs(p.x) <= 4.5, 6);
+  assert.equal(corridor.encirclement.phase, 'encircling');
+  assert.equal(corridor.encirclement.count, 2, 'narrow corridor should only place 2 Cupids');
+  const corridorActive = corridor.guards.filter(g => g.encircling);
+  const pairDist = Math.hypot(
+    corridorActive[0].model.position.x - corridorActive[1].model.position.x,
+    corridorActive[0].model.position.z - corridorActive[1].model.position.z,
+  );
+  assert.ok(pairDist >= 12, `corridor Cupids stay cleanly spaced on opposite sides (dist=${pairDist})`);
+
+  // 4. Tiny cramped nook (radius <= 7) -> Cupids stay in patrol instead of squeezing in.
+  const tiny = runSpaceCase((p) => Math.hypot(p.x, p.z) <= 7, 6);
+  assert.equal(tiny.encirclement.phase, 'patrol');
+  assert.equal(tiny.encirclement.count, 0);
+});
+
+test('Cupids stay in patrol away from auction items, engage when Venus approaches one, and break off if she leaves', () => {
+  const street = { scale, entranceZ, canWalk: () => true, elevation: () => 0 };
+  const guards = Array.from({ length: 5 }, (_, i) => {
+    const a = (i / 5) * Math.PI * 2;
+    return makeGuard(i + 1, Math.cos(a) * 28, Math.sin(a) * 28);
+  });
+  const encirclement = createCupidEncirclement({ groundLevel: 0, street, random: () => 0.25 });
+  const balls = [{ x: 0, z: -140, id: 'lot-1', announced: true }];
+  const venusPos = { x: 0, y: 0, z: 0 };
+
+  // Walk around the street far from any auction item for 30 seconds -> never encircles.
+  for (let i = 0; i < 600; i++) {
+    encirclement.update({
+      delta: 0.05,
+      active: true,
+      guards,
+      venusPos,
+      venusFootHeight: 0,
+      venusVariant: 'B',
+      venusRiding: false,
+      venusHasWalked: true,
+      viewerIdle: false,
+      balls,
+      reducedMotion: false,
+    });
+  }
+  assert.equal(encirclement.phase, 'patrol', 'Cupids should not encircle far from auction items');
+
+  // Approach the announced auction item -> Cupids immediately begin converging.
+  venusPos.z = -110; // dist = 30 <= 42
+  encirclement.update({
+    delta: 0.05,
+    active: true,
+    guards,
+    venusPos,
+    venusFootHeight: 0,
+    venusVariant: 'B',
+    venusRiding: false,
+    venusHasWalked: true,
+    viewerIdle: false,
+    balls,
+    reducedMotion: false,
+  });
+  assert.equal(encirclement.phase, 'converging', 'Cupids should converge when Venus approaches an auction item');
+
+  // Walk away from the auction item before the ring locks -> Cupids break off and return to patrol.
+  venusPos.z = -50; // dist = 90 > 56
+  encirclement.update({
+    delta: 0.05,
+    active: true,
+    guards,
+    venusPos,
+    venusFootHeight: 0,
+    venusVariant: 'B',
+    venusRiding: false,
+    venusHasWalked: true,
+    viewerIdle: false,
+    balls,
+    reducedMotion: false,
+  });
+  assert.equal(encirclement.phase, 'patrol', 'Cupids should break off converging when Venus moves away from the auction item');
+});
+
+test('Cupids immediately stop converging or dissolve the ring when Venus collects the auction item', () => {
+  const { guards, encirclement, balls, events, tick } = createFixture('B', 5);
+
+  // 1. Start converging on the auction item, then collect it before lock -> immediately returns to patrol.
+  for (let i = 0; i < 240 && encirclement.phase !== 'converging'; i++) tick(0.025);
+  assert.equal(encirclement.phase, 'converging');
+  encirclement.onItemCollected(guards, balls[0].id);
+  assert.equal(encirclement.phase, 'patrol', 'Cupids should immediately abort converging once Venus gets the item');
+  assert.ok(guards.every(g => !g.encirclementManaged && !g.encircling));
+
+  // 2. If Venus is already encircled and collects the item (disappears from balls), the ring immediately dissolves.
+  balls[0] = { x: 0, z: -24, id: 'bronze-2', announced: true };
+  for (let i = 0; i < 600 && encirclement.phase !== 'encircling'; i++) tick(0.025);
+  assert.equal(encirclement.phase, 'encircling');
+  balls.length = 0;
+  tick(0.025);
+  assert.equal(encirclement.phase, 'scattering', 'Active ring should immediately dissolve once the item is collected');
+  assert.equal(events.find(e => e.type === 'escape')?.method, 'collected');
+});
+
+test('Cupids stay strictly on street ground (never climbing onto cars) while still spawning inside the gate', () => {
+  const streetSource = fs.readFileSync('public/episode-one/igun-street.js', 'utf8');
+  assert.match(streetSource, /function cupidSpawns\(count\)/);
+  assert.match(streetSource, /function patrolInsideGate\(position/);
+  assert.doesNotMatch(streetSource, /vehicleRoofWorldHeight|canWalkIgnoringVehicles/);
+
+  const episodeSource = fs.readFileSync('public/episode-one.js', 'utf8');
+  assert.match(episodeSource, /street\.cupidSpawns\(numGuards\)/);
+  assert.match(episodeSource, /street\.patrolInsideGate\(/);
+  assert.match(episodeSource, /street\.steerCupid\(old,\s*p,\s*stepDelta\)/);
+  assert.doesNotMatch(episodeSource, /cupidVehicleHop|vehicleHopHeight/);
+});
+
 test('fund-pickups exposes getTargets with announced flag for Cupid interception', () => {
   const source = fs.readFileSync('public/episode-one/fund-pickups.js', 'utf8');
   assert.match(source, /updatePickups\.getTargets\s*=/);
