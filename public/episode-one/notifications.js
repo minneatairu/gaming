@@ -1,12 +1,50 @@
+function formatAnnouncement(value) {
+  if (!value || typeof value !== 'object') return 'Auctioneer has announced a new Bronze.';
+  const { name, price, first, hadWrongPick } = value;
+  if (!name) return 'Auctioneer has announced a new Bronze.';
+  if (first) return `Auctioneer called "${name}" — find the gold sphere tagged in yellow.`;
+  const priced = price ? `${name} (${price})` : name;
+  if (hadWrongPick) return `New lot: ${priced}. Check the yellow tag before stepping in.`;
+  return `New lot announced: ${priced}.`;
+}
+
+function formatNearby(value) {
+  if (!value || typeof value !== 'object') return 'Target Bronze nearby.';
+  const name = value.name || 'Target Bronze';
+  if (value.riding) return `${name} is below — press Space to hop off and collect it.`;
+  return `${name} is nearby — walk into the gold sphere to collect it.`;
+}
+
+function formatVehicle(value) {
+  if (!value || typeof value !== 'object') return "You've boarded a moving bus.";
+  const label = value.type === 'keke' ? 'keke' : value.type === 'bus' ? 'bus' : 'vehicle';
+  if (value.firstRide && value.moving) return `Riding a moving ${label} — stay above CUPIDs, press Space to hop off.`;
+  if (value.moving) return `Boarded a moving ${label} — jump off near a gold sphere with Space.`;
+  return `On a parked ${label} roof — press Space to drop down or hop onto traffic.`;
+}
+
+function formatApproaching(value) {
+  if (!value || typeof value !== 'object') return 'CUPIDs are approaching.';
+  if (value.riding) return 'CUPID below — stay on the roof until they pass.';
+  if (value.hasUnlock && !value.upgradeActive) return 'CUPID closing in — open Player → Upgrades to equip your unlocked ability.';
+  if (value.idle) return 'CUPID approaching — move with WASD/arrows or hold Shift to sprint.';
+  if (value.nearVehicle) return 'CUPID nearby — press Space to jump onto a vehicle roof.';
+  if (value.variant === 'Q' && value.canDoubleHop) return 'CUPID ahead — double-tap Space mid-air to flip right over them.';
+  if (value.canSprint) return 'CUPIDs approaching — hold Shift to sprint away.';
+  return 'CUPIDs closing in — weave wide or jump onto a passing vehicle.';
+}
+
 const messages = {
-  announcement: ['info', 'Auctioneer has announced a new Bronze.', 8000],
-  nearby: ['info', 'Target Bronze nearby.', 10000],
+  announcement: ['info', formatAnnouncement, 8000],
+  nearby: ['info', formatNearby, 10000],
   salon: ['info', 'Just passed by Super weaving hair salon', 5000],
   milestone: ['success', name => name + ' unlocked.'],
-  approaching: ['warning', 'CUPIDs are approaching.', 18000],
+  unlock: ['success', text => text, 6000],
+  approaching: ['warning', formatApproaching, 18000],
+  wrong: ['warning', text => text],
   activated: ['success', name => name + ' activated.'],
   expiring: ['warning', name => name + ' wearing off.'],
-  bus: ['info', "You've boarded a moving bus.", 10000],
+  bus: ['info', formatVehicle, 10000],
   claimed: ['warning', 'Bronze claimed by another player.'],
 };
 
@@ -103,11 +141,24 @@ export function createNotifications(root, reduced) {
       powerTimer = setTimeout(clearPower, 3200);
       return;
     }
-    const [tone, message, cooldown] = messages[type];
-    const text = typeof message === 'function' ? message(value) : message;
+    let tone, text, cooldown, cooldownKey = type, duration = 5000;
+    if (type === 'tip') {
+      if (!value?.text) return;
+      tone = value.tone || 'tip';
+      text = value.text;
+      cooldown = value.cooldown ?? 25000;
+      cooldownKey = value.key ? `tip:${value.key}` : `tip:${text}`;
+      duration = value.duration ?? 6500;
+    } else {
+      const entry = messages[type];
+      if (!entry) return;
+      let message;
+      [tone, message, cooldown] = entry;
+      text = typeof message === 'function' ? message(value) : message;
+    }
     const now = performance.now();
-    if (now < cooldowns.get(type) || active.some(item => item.text === text)) return;
-    const rank = { info: 0, success: 1, warning: 2 }[tone];
+    if (now < cooldowns.get(cooldownKey) || active.some(item => item.text === text)) return;
+    const rank = { tip: 0, info: 0, success: 1, warning: 2 }[tone] ?? 0;
     if (active.length === 3) {
       const lowest = active.reduce((a, b) => a.rank <= b.rank ? a : b);
       if (lowest.rank > rank) return;
@@ -116,15 +167,15 @@ export function createNotifications(root, reduced) {
     const row = document.createElement('div');
     row.dataset.tone = tone;
     row.append(text);
-    if (cooldown) cooldowns.set(type, now + cooldown);
-    const item = { row, text, type, rank };
+    if (cooldown) cooldowns.set(cooldownKey, now + cooldown);
+    const item = { row, text, type: cooldownKey, rank };
     if (feed.hidden) layoutTimer = setInterval(layout, 250);
     active.push(item);
     feed.hidden = false;
     feed.toggleAttribute('data-reduced', reduced());
     feed.append(row);
     layout();
-    item.timer = setTimeout(() => remove(item), 5000);
+    item.timer = setTimeout(() => remove(item), duration);
   }
   return { notify, clear, showStatsHint };
 }

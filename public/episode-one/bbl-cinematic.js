@@ -60,7 +60,7 @@ export function createBblCinematic({ THREE, root, world, camera, controls, stree
     return base.clone().add(new THREE.Vector3(0, player.height * fallbackFraction, 0));
   }
 
-  function aim(focus, destination, delta, anchor = focus) {
+  function aim(focus, destination, delta, anchor = focus, lockTarget = false) {
     // Stay on the scripted camera line and damp boom changes smoothly instead of
     // snapping inward or swiveling laterally when roadside geometry crosses the shot.
     const shift = viewOffsetShift(focus, destination);
@@ -75,9 +75,11 @@ export function createBblCinematic({ THREE, root, world, camera, controls, stree
       cameraReach += (targetReach - cameraReach) * (1 - Math.exp(-delta * rate));
     }
     const safe = mix(anchor, aimedDest, cameraReach);
-    const response = delta === 0 ? 1 : 1 - Math.exp(-delta * config.cameraResponse);
+    const posRate = lockTarget ? config.cameraResponse * 3 : config.cameraResponse;
+    const response = delta === 0 ? 1 : 1 - Math.exp(-delta * posRate);
     camera.position.lerp(safe, response);
-    controls.target.lerp(aimedFocus, response);
+    if (lockTarget || delta === 0) controls.target.copy(aimedFocus);
+    else controls.target.lerp(aimedFocus, response);
     camera.lookAt(controls.target);
   }
 
@@ -132,67 +134,61 @@ export function createBblCinematic({ THREE, root, world, camera, controls, stree
       fz * forward + sz * side,
     ));
 
-    // Choreograph open-street cinematic beats covering a brief heels/feet opener, waist-down stride,
-    // front glasses portrait, earrings side profile, mid-body/back from behind, full figure head-to-heels,
-    // arriving cash vehicle, and clinic reveal.
+    // Choreograph open-street cinematic beats covering a waist-down stride opener,
+    // front glasses portrait, centered earrings side profile, mid-body/back from behind,
+    // full figure head-to-heels, arriving cash vehicle, and clinic reveal.
     const carPos = cashSequence?.position ? vector(cashSequence.position) : null;
     const bayPos = cashSequence?.bay ? vector(cashSequence.bay) : null;
     const showCar = Boolean(carPos && bayPos);
-    let index, focus, desired, anchor;
-    if (t < 0.08) {
-      // 1. Brief low close-up of Venus's heels and feet stepping down Igùn Street.
+    let index, focus, desired, anchor, lockTarget = false;
+    if (t < 0.18) {
+      // 1. Waist-down open-street tracking shot framing her legs, hips, and waist without starting on her feet.
       index = 0;
-      const u = ease(t / 0.08);
-      focus = bodyOffset(0.3, 0, lerp(0.10, 0.16, u));
-      desired = bodyOffset(lerp(5.2, 4.0, u), lerp(5.4, 6.2, u), lerp(0.10, 0.16, u));
-      anchor = bodyOffset(0, 0, 0.16);
-    } else if (t < 0.20) {
-      // 2. Waist-down open-street tracking shot framing her heels, legs, hips, and waist as she walks.
+      const u = ease(t / 0.18);
+      focus = bodyOffset(0.3, 0, lerp(0.42, 0.48, u));
+      desired = bodyOffset(lerp(5.8, 4.4, u), lerp(8.8, 9.6, u), lerp(0.44, 0.50, u));
+      anchor = bodyOffset(0, 0, 0.45);
+    } else if (t < 0.33) {
+      // 2. Front 3/4 portrait anchored on her head bone, framed to show her glasses, face, and upper torso.
       index = 1;
-      const u = ease((t - 0.08) / 0.12);
-      focus = bodyOffset(0.3, 0, lerp(0.34, 0.42, u));
-      desired = bodyOffset(lerp(5.8, 4.4, u), lerp(8.6, 9.6, u), lerp(0.36, 0.44, u));
-      anchor = bodyOffset(0, 0, 0.40);
-    } else if (t < 0.34) {
-      // 3. Front 3/4 portrait anchored on her head bone, framed to show her glasses, face, and upper torso.
-      index = 2;
-      const u = ease((t - 0.20) / 0.14);
+      const u = ease((t - 0.18) / 0.15);
       focus = headOffset(0, 0, lerp(0.45, 0.75, u));
       desired = headOffset(lerp(12.6, 11.0, u), lerp(4.2, 5.2, u), lerp(0.75, 1.1, u));
       anchor = headOffset(0, 0, 0.65);
     } else if (t < 0.47) {
-      // 4. Close side-profile tracking shot highlighting her earrings catching the street light.
-      index = 3;
-      const u = ease((t - 0.34) / 0.13);
-      focus = headOffset(0, 0, lerp(-0.4, -0.15, u));
-      desired = headOffset(lerp(2.2, -1.6, u), lerp(7.4, 6.6, u), lerp(-0.35, -0.1, u));
-      anchor = headOffset(0, 0, -0.25);
+      // 3. Centered close side-profile tracking shot highlighting her earrings catching the street light.
+      index = 2;
+      lockTarget = true;
+      const u = ease((t - 0.33) / 0.14);
+      focus = headOffset(0, 0, lerp(-0.35, -0.20, u));
+      desired = headOffset(lerp(1.0, -0.8, u), lerp(7.6, 7.0, u), lerp(-0.35, -0.20, u));
+      anchor = headOffset(0, 0, -0.28);
     } else if (t < 0.60) {
-      // 5. Mid-body tracking shot from behind framing her waist, hips, back, and shoulders.
-      index = 4;
+      // 4. Mid-body tracking shot from behind framing her waist, hips, back, and shoulders.
+      index = 3;
       const u = ease((t - 0.47) / 0.13);
       focus = bodyOffset(0, 0, lerp(0.56, 0.64, u));
       desired = bodyOffset(lerp(-9.6, -11.0, u), lerp(2.0, 3.2, u), lerp(0.58, 0.66, u));
       anchor = bodyOffset(0, 0, 0.60);
     } else if (t < 0.73 || (!showCar && t < 0.84)) {
-      // 6. Full-body sweeping side 3/4 shot framed wide enough to show her entire figure from heels to head.
-      index = 5;
+      // 5. Full-body sweeping side 3/4 shot framed wide enough to show her entire figure from heels to head.
+      index = 4;
       const span = showCar ? 0.13 : 0.24;
       const u = ease(clamp((t - 0.60) / span, 0, 1));
       focus = bodyOffset(lerp(-0.4, 0.6, u), 0, lerp(0.54, 0.62, u));
       desired = bodyOffset(lerp(-5.5, 4.5, u), lerp(17.2, 15.6, u), lerp(0.56, 0.66, u));
       anchor = bodyOffset(0, 0, 0.58);
     } else if (t < 0.84 && showCar) {
-      // 7. Cut to the cash vehicle arriving at the clinic bay from the open street side.
-      index = 6;
+      // 6. Cut to the cash vehicle arriving at the clinic bay from the open street side.
+      index = 5;
       focus = mix(bayPos, carPos, 0.55);
       anchor = focus.clone();
       const approachSide = -clinic.side * 24;
       const aheadZ = -(cashSequence.dir || 1) * 26;
       desired = bayPos.clone().add(new THREE.Vector3(approachSide, 5, aheadZ));
     } else {
-      // 8. Cut back behind Venus showing her full walking silhouette as focus pans up to the clinic.
-      index = 7;
+      // 7. Cut back behind Venus showing her full walking silhouette as focus pans up to the clinic.
+      index = 6;
       const u = ease((t - 0.84) / 0.16);
       const figure = bodyOffset(0, 0, 0.60);
       const facade = clinic.facade ? vector(clinic.facade) : figure;
@@ -204,7 +200,7 @@ export function createBblCinematic({ THREE, root, world, camera, controls, stree
     const cut = index !== walkShot;
     walkShot = index;
     // Cut cleanly between beats so the lens never sweeps through roadside geometry.
-    aim(focus, desired, cut ? 0 : dt, anchor);
+    aim(focus, desired, cut ? 0 : dt, anchor, lockTarget);
   }
 
   function entranceCamera(dt) {

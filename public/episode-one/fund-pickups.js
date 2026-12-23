@@ -56,7 +56,7 @@ export function createFundPickups(THREE, world, groundLevel, sceneRoot, camera, 
         if (lot.id === target) {
           if (!nearby && distance <= 9) {
             nearby = true;
-            onNearby?.();
+            onNearby?.(lot);
           } else if (distance > 11) nearby = false;
         }
         const announced = announcing === lot.id;

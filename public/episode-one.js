@@ -1,25 +1,26 @@
 import { createGumAudio } from '/episode-one/gum-audio.js?v=realistic-pop-only';
-import { createBblCinematic } from '/episode-one/bbl-cinematic.js?v=cinematic-heels-waist-body';
+import { createBblCinematic } from '/episode-one/bbl-cinematic.js?v=cinematic-no-feet-centered-earring';
 import { createAuctionChances } from '/episode-one/auction-chances.js?v=chapter-reset';
-import { createNotifications } from '/episode-one/notifications.js?v=reading-exit';
+import { createNotifications } from '/episode-one/notifications.js?v=dynamic-behavior-tips';
+import { createBehaviorCoach } from '/episode-one/behavior-coach.js?v=dynamic-behavior-tips';
 import { createCharacterContacts } from '/episode-one/character-contacts.js?v=dynamic-camera';
 import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js?v=45-105';
 import { createStreetAudio } from '/episode-one/street-audio.js';
-import { createIgunStreet } from '/episode-one/igun-street.js?v=all-vehicles-rideable';
+import { createIgunStreet } from '/episode-one/igun-street.js?v=realistic-taillights';
 import { createHeelClick } from '/episode-one/heel-click.js';
 import { createCastLighting } from '/episode-one/cast-lighting.js';
 import { createPopulation } from '/episode-one/population.js';
 import { readPreferences, volume } from '/episode-one/preferences.js?v=nepa';
 import { setupSettings } from '/episode-one/settings.js?v=nepa';
 import { separateCupids } from '/episode-one/cupid-collisions.js?v=street';
-import { createFundPickups } from '/episode-one/fund-pickups.js?v=street-exploration';
+import { createFundPickups } from '/episode-one/fund-pickups.js?v=dynamic-behavior-tips';
 import { characterShadow } from '/episode-one/character-shadow.js';
 import { createMetalEnvironment, addCupidLighting, applySceneToneMapping, DESKTOP_GROUND_LEVEL } from '/episode-one/scene-look.js?v=nepa-fill';
 import { createIdiaShadowFollow } from '/episode-one/idia-shadow-follow.js?v=20261018';
 import { createCupidFinishes, finishCupidMesh, chooseCupidColor, chooseOrangeCupidCount } from '/episode-one/cast.js?v=cupid-materials';
 import { createStylePreview } from '/episode-one/style-preview.js?v=medals';
 import { createVenusStyle } from '/episode-one/venus-style.js?v=jewelry';
-import { createPlayerMenu } from '/episode-one/player-menu.js?v=chapter-profile';
+import { createPlayerMenu } from '/episode-one/player-menu.js?v=dynamic-behavior-tips';
 import { createIdiaPlayer } from '/episode-one/idia-player.js?v=all-vehicles-rideable';
 
         import * as THREE from 'three';
@@ -315,6 +316,8 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=all-vehicles-rid
                 selectionWarning.querySelector('.wrong-item-chances').textContent = count;
                 selectionWarning.hidden = false;
                 wrongItemTimer = window.setTimeout(() => { selectionWarning.hidden = true; }, 2600);
+                const announcedLotObj = auctionLots.find(item => item.id === auctionPanel?.dataset.announcing);
+                behaviorCoach.onWrongPickup({ chances, announcedName: announcedLotObj?.name });
                 return false;
             }
 
@@ -326,6 +329,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=all-vehicles-rid
             stopSceneAudioNodes();
             playGameOverCue();
             notices.clear();
+            behaviorCoach.clear();
             gameOverDialog.showModal();
             return false;
         }
@@ -355,6 +359,30 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=all-vehicles-rid
         let pickupAmountTimer;
         const notices = createNotifications(sceneRoot, () => settings.reduced);
         const { notify } = notices;
+        const behaviorCoach = createBehaviorCoach({ notify, hintsEnabled: () => settings.hints });
+        const venusFundPanel = sceneRoot.querySelector('.venus-fund');
+        venusFundPanel?.addEventListener('toggle', () => {
+            if (venusFundPanel.open) behaviorCoach.record('openFund');
+        });
+        window.addEventListener('keydown', event => {
+            if (event.repeat || document.querySelector('dialog[open]')) return;
+            if (event.code === 'ShiftLeft' || event.code === 'ShiftRight') behaviorCoach.record('sprint');
+            if (event.code === 'KeyV') behaviorCoach.record('switchCamera');
+            if (event.code === 'Space') {
+                if (idiaPlayer.variant === 'Q' && idiaPlayer.jumping && !idiaPlayer.ride) behaviorCoach.record('doubleHop');
+                behaviorCoach.record('jump');
+            }
+        });
+        document.getElementById('idia-directions')?.addEventListener('pointerdown', event => {
+            const btn = event.target?.closest?.('button');
+            if (!btn) return;
+            if (btn.dataset.move === 'ShiftLeft') behaviorCoach.record('sprint');
+            if (btn.dataset.playerAction === 'jump') {
+                if (idiaPlayer.variant === 'Q' && idiaPlayer.jumping && !idiaPlayer.ride) behaviorCoach.record('doubleHop');
+                behaviorCoach.record('jump');
+            }
+            if (btn.dataset.playerAction === 'view') behaviorCoach.record('switchCamera');
+        });
         fundDialog.addEventListener('bronze-sold', ({ detail }) => {
             addBallToCollectionVehicle();
             addFrancBundles(detail.amountUSD);
@@ -370,11 +398,20 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=all-vehicles-rid
             notify('sale', detail.progressMessage);
             if (fundDialog.dataset.phase === 'complete') return;
             if (detail.milestones.length) notify('milestone', detail.milestones.join(' · '));
+            const percent = Number(venusFundPanel?.dataset.percent) || 0;
+            const nextTier = venusFundPanel?.querySelector('[aria-current="step"] [data-stage-name]')?.textContent?.trim() || '';
+            behaviorCoach.onBronzeCollected({ percent, nextTier });
         });
         fundDialog.addEventListener('fund-visibility', () => {
-            if (fundDialog.dataset.phase === 'complete') notices.clear();
+            if (fundDialog.dataset.phase === 'complete') {
+                notices.clear();
+                behaviorCoach.clear();
+            }
         });
-        window.addEventListener('pagehide', notices.clear);
+        window.addEventListener('pagehide', () => {
+            notices.clear();
+            behaviorCoach.clear();
+        });
         let auctionPanel;
         const groundSize = 240;
         const planeGeometry = new THREE.PlaneGeometry(groundSize, groundSize);
@@ -763,6 +800,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=all-vehicles-rid
         }
         const advancePower = createPowerCycle(applyStreetPower, state => {
             notify(state);
+            if (state === 'off') behaviorCoach.onPowerOutage();
             playPowerAudio?.(state, settings.streetSound && globalVolume ? masterGainNode : null);
         });
         // Apply the initial power state before the first rendered frame so dark starts never flicker from lit to dark.
@@ -1822,7 +1860,10 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=all-vehicles-rid
             if (readingDialog.open) {
                 event.preventDefault();
                 readingDialog.close();
-            } else if (openReadableSign()) event.preventDefault();
+            } else if (openReadableSign()) {
+                behaviorCoach.record('readSign');
+                event.preventDefault();
+            }
         }, { capture: true });
         window.addEventListener('keydown', event => {
             if ((event.code !== 'KeyM' && event.code !== 'KeyB') || event.repeat || event.defaultPrevented ||
@@ -1833,7 +1874,10 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=all-vehicles-rid
             const destination = event.code === 'KeyB'
                 ? street.goldenBallVehicleApproach()
                 : street.toggleCashVehicleStop([...francCargo.keys()]);
-            if (destination) idiaPlayer.relocate(destination);
+            if (destination) {
+                if (event.code === 'KeyB') behaviorCoach.record('visitCollection');
+                idiaPlayer.relocate(destination);
+            }
         });
         readingDialog.addEventListener('click', () => readingDialog.close());
         readingDialog.addEventListener('cancel', event => {
@@ -1849,8 +1893,14 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=all-vehicles-rid
         });
 
         // Equip finishes inside the modal. Announce only the final selection on return.
+        document.getElementById('players-btn')?.addEventListener('click', () => {
+            behaviorCoach.record('openPlayerMenu');
+        });
         document.getElementById('players-dialog')?.addEventListener('close', () => {
-            if (pendingUpgrade) notify('activated', pendingUpgrade);
+            if (pendingUpgrade) {
+                behaviorCoach.record('equipUpgrade');
+                notify('activated', pendingUpgrade);
+            }
             pendingUpgrade = null;
         });
         let pendingUpgrade = null;
@@ -1861,7 +1911,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=all-vehicles-rid
             pendingUpgrade = name;
             setIdiaLabel(document.getElementById('idia-player-entrance-name'), idiaName());
             if (idiaRosterItem) setIdiaLabel(idiaRosterItem.querySelector('.roster-name'), idiaName());
-        }, syncScenePause, venusStyle);
+        }, syncScenePause, venusStyle, name => behaviorCoach.onUpgradeUnlocked(name));
 
         async function startSelectedIdia() {
             const choice = sceneEntry.dataset.idia;
@@ -2024,6 +2074,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=all-vehicles-rid
             if (document.querySelector('dialog[open]') || !readingActor()) return;
             const destination = street.spawn('gate');
             if (destination) {
+                behaviorCoach.record('useHome');
                 idiaPlayer.relocate({
                     ...destination,
                     heading: Math.atan2(-destination.x, -destination.z),
@@ -2674,26 +2725,57 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=all-vehicles-rid
 
         let announcing, boarded;
         let previousNoticePosition;
-        let nearSalon = false;
         const approaching = new WeakSet();
-        function updateNotices(position) {
+        function updateNotices(position, delta = 0) {
+            const coach = typeof behaviorCoach !== 'undefined' ? behaviorCoach : null;
             const lot = auctionPanel.dataset.announcing;
-            if (lot && announcing !== lot) notify('announcement');
+            const announcedLotObj = lot && typeof auctionLots !== 'undefined'
+                ? auctionLots.find(item => item.id === lot) : null;
+            if (lot && announcing !== lot) {
+                if (coach) coach.onAnnouncement(announcedLotObj);
+                else notify('announcement');
+            }
             announcing = lot;
             const ride = idiaPlayer.ride;
             if (ride !== boarded) {
                 boarded = ride;
-                if (ride?.type === 'bus' && ride.v > 0) notify('bus');
+                if (coach && ride) coach.onBoardVehicle(ride);
+                else if (ride?.type === 'bus' && ride.v > 0) notify('bus');
             }
-            const moved = previousNoticePosition && Math.hypot(
-                position.x - previousNoticePosition.x, position.z - previousNoticePosition.z) > 0.01;
+            const moved = Boolean(previousNoticePosition && Math.hypot(
+                position.x - previousNoticePosition.x, position.z - previousNoticePosition.z) > 0.01);
             previousNoticePosition = { x: position.x, z: position.z };
-            if (nearSalon && !street.nearSalonPoster(position, 3.4)) nearSalon = false;
-            if (!nearSalon && moved && !ride && !idiaPlayer.jumping && idiaPlayer.hasWalked &&
-                street.nearSalonPoster(position, 2.6)) {
-                nearSalon = true;
-                notify('salon');
+
+            const nearVehicle = Boolean(typeof street !== 'undefined' && street.vehicles?.some(v => {
+                if (v.remove) return false;
+                const vx = v.x * street.scale;
+                const vz = (street.entranceZ - v.z) * street.scale;
+                return Math.hypot(vx - position.x, vz - position.z) < 22;
+            }));
+            const hasUnlock = Boolean(typeof document !== 'undefined' &&
+                document.getElementById('players-btn')?.classList.contains('has-unlock'));
+            const upgradeActive = Boolean(typeof alternatePlayer !== 'undefined' && alternatePlayer);
+            const variant = idiaPlayer.variant || (typeof selectedIdia !== 'undefined' ? selectedIdia : 'B');
+
+            if (coach && delta > 0) {
+                const distanceFromGate = Math.hypot(position.x, position.z);
+                const nearReadableSign = Boolean(typeof visibleSign !== 'undefined' && visibleSign);
+                coach.update({
+                    dt: delta,
+                    active: Boolean(idiaPlayer.active && !idiaPlayer.presenting),
+                    moved,
+                    riding: Boolean(ride),
+                    nearVehicle,
+                    nearReadableSign,
+                    announcing: Boolean(lot),
+                    announcedName: announcedLotObj?.name || '',
+                    hasUnlock,
+                    upgradeActive,
+                    variant,
+                    distanceFromGate,
+                });
             }
+
             if (!cupidEntranceComplete) return;
             // Only count motion by CUPIDs themselves, not movement by Venus.
 
@@ -2708,7 +2790,18 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=all-vehicles-rid
                 if (distance < 18 && old && !approaching.has(g) &&
                     Math.hypot(old.x - position.x, old.z - position.z) > distance + .01) {
                     approaching.add(g);
-                    notify('approaching');
+                    if (coach) {
+                        coach.onCupidApproach({
+                            riding: Boolean(ride),
+                            idle: !moved,
+                            hasUnlock,
+                            upgradeActive,
+                            nearVehicle,
+                            variant,
+                        });
+                    } else {
+                        notify('approaching');
+                    }
                 }
             }
         }
@@ -2883,9 +2976,10 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=all-vehicles-rid
             contacts.recover(idiaPlayer);
             updateTrafficReadout();
             if (!exploring && (cupidEntranceSettling || cupidEntranceComplete) && idiaPlayer.visibleModel && !idiaPlayer.presenting) {
-                updateNotices(idiaPlayer.visibleModel.position);
+                updateNotices(idiaPlayer.visibleModel.position, Math.min(delta, 0.1));
                 updateFundPickups ??= createFundPickups(THREE, rotatingWorld, GROUND_LEVEL, sceneRoot,
-                    camera, auctionLots, street.pickupPositions, attemptAuctionPickup, undefined, () => notify('nearby'));
+                    camera, auctionLots, street.pickupPositions, attemptAuctionPickup, undefined,
+                    lot => behaviorCoach.onNearby(lot, Boolean(idiaPlayer.ride)));
                 if (fundDialog.dataset.phase !== 'decision' && fundDialog.dataset.phase !== 'complete') {
                     updateFundPickups(idiaPlayer.visibleModel.position, idiaPlayer.footHeight, auctionPanel.dataset.announcing, settings.reduced, pickupPointer);
                     if (gameOver) return;

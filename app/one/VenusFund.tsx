@@ -22,11 +22,11 @@ function Receipt({ index, rows, paid, back }: {
         </svg>
       </GameButton>
       <h3>{tier.name}</h3>
-      <span>{dollars.format(tier.cost)}</span>
+      <span className="fund-receipt-cost">{dollars.format(tier.cost)}</span>
     </header>
-    <p>Funded at {dollars.format(tier.target)} in total proceeds.</p>
-    {rows.length === 0 ? <p>No Bronzes sold for this tier yet.</p> : <>
-      <p>These Bronzes {paid ? "paid for" : "are funding"} your {tier.name.toLowerCase()}.</p>
+    <p className="fund-receipt-meta">Clears at {dollars.format(tier.target)} total loot.</p>
+    {rows.length === 0 ? <p className="fund-receipt-empty">No Bronzes claimed for this stage yet.</p> : <>
+      <p className="fund-receipt-sub">Claimed Bronzes {paid ? "that cleared" : "powering"} this stage:</p>
       <div className="fund-objects" tabIndex={0}>
         {rows.map(({ id, image, name, amount }) =>
           <figure key={id}>
@@ -111,42 +111,73 @@ export default function VenusFund() {
   }, []);
   useEffect(() => {
     if (selected === null && returning.current !== null) {
-      panel.current?.querySelectorAll<HTMLButtonElement>("tbody button")[returning.current]?.focus();
+      panel.current?.querySelectorAll<HTMLButtonElement>(".fund-stage-btn")[returning.current]?.focus();
       returning.current = null;
     }
   }, [selected]);
 
   const next = tiers.find(tier => saved < tier.target);
+  const completedStages = tiers.filter(tier => saved >= tier.target).length;
+  const fillPercent = target > 0 ? Math.min(100, (progress / target) * 100) : 0;
 
   return <>
-    <details ref={panel} className="venus-fund" data-label={label} data-percent={percent} data-lots={lots}>
+    <details ref={panel} className="venus-fund" data-label={label} data-percent={percent} data-lots={lots} data-complete={percent >= 100 ? "" : undefined}>
       <summary hidden={selected !== null} aria-label={`${label}, ${percent}% funded`}>
-        <span className="fund-title" aria-live="polite">{label}: {percent}%</span>
-        <progress aria-label="Fund progress" value={progress} max={target} />
+        <span className="fund-title" aria-live="polite">
+          <span className="fund-label-group">
+            <span className="fund-name">{label}</span>
+            <span className="fund-stage-count">{completedStages}/{tiers.length}</span>
+          </span>
+          <span className="fund-pct">{percent}%</span>
+        </span>
+        <span className="fund-meter" aria-hidden="true">
+          <span className="fund-meter-fill" style={{ width: `${fillPercent}%` }} />
+          <span className="fund-meter-ticks"><span /><span /><span /></span>
+        </span>
+        <progress className="fund-sr-progress" aria-label="Fund progress" value={progress} max={target} />
+        <span className="fund-loot-strip" aria-live="polite">
+          <strong className="fund-loot-now">{usd(progress)}</strong>
+          <span className="fund-loot-goal">
+            {phase === "factory" ? `${usd(outstanding)} left` : `Goal ${usd(target)}`}
+          </span>
+        </span>
       </summary>
-      <p aria-live="polite">{usd(progress)} / {usd(target)}</p>
-      {phase === "factory" && <p>{usd(outstanding)} outstanding</p>}
       {selected !== null ? <Receipt index={selected} rows={receipts[selected]}
         paid={saved >= tiers[selected].target} back={() => {
           returning.current = selected;
           select(null);
         }} /> :
-        <table aria-label="Savings milestones">
-          <thead><tr><th>Tier</th><th>Cost</th></tr></thead>
-          <tbody>
-            {tiers.map((tier, index) => (
-              <tr key={tier.name} data-reached={saved >= tier.target} aria-current={next === tier ? "step" : undefined}>
-                <th scope="row">
-                  <button type="button" onClick={() => select(index)}>
-                    <span aria-hidden="true">{saved >= tier.target ? "✓" : ["I", "II", "III", "IV"][index]}</span>
-                    {tier.name}
-                  </button>
-                </th>
-                <td>{dollars.format(tier.cost)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>}
+        <ol className="fund-stages" aria-label="BBL funding stages">
+          {tiers.map((tier, index) => {
+            const prevTarget = index === 0 ? 0 : tiers[index - 1].target;
+            const tierFill = Math.max(0, Math.min(100, ((saved - prevTarget) / tier.cost) * 100));
+            const reached = saved >= tier.target;
+            const isCurrent = next === tier;
+            return (
+              <li key={tier.name} className="fund-stage" data-reached={reached} aria-current={isCurrent ? "step" : undefined}>
+                <button type="button" className="fund-stage-btn" onClick={() => select(index)}>
+                  <span className="fund-stage-badge" aria-hidden="true">
+                    {reached ? "✓" : `0${index + 1}`}
+                  </span>
+                  <span className="fund-stage-body">
+                    <span className="fund-stage-top">
+                      <span className="fund-stage-name" data-stage-name="">{tier.name}</span>
+                      <span className="fund-stage-cost">{dollars.format(tier.cost)}</span>
+                    </span>
+                    <span className="fund-stage-bar-row">
+                      <span className="fund-stage-bar" aria-hidden="true">
+                        <span style={{ width: `${tierFill}%` }} />
+                      </span>
+                      <span className="fund-stage-state">
+                        {reached ? "Cleared" : isCurrent ? "Active" : "Locked"}
+                      </span>
+                    </span>
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ol>}
     </details>
     <dialog ref={dialog} id="fund-decision" data-phase={phase} data-cinematic-certificate={ending === "summary" ? "" : undefined} aria-labelledby="fund-question"
       onCancel={event => event.preventDefault()} onKeyDown={event => event.stopPropagation()}>
@@ -181,7 +212,7 @@ export default function VenusFund() {
                 <circle cx="32" cy="18" r="6.5" stroke="currentColor" strokeWidth=".75" strokeDasharray="1.8 1.8" />
                 <path d="M32 12.2l1.6 4.2 4.2 1.6-4.2 1.6L32 23.8l-1.6-4.2-4.2-1.6 4.2-1.6z" fill="currentColor" />
               </svg>
-              <p className="cert-issuer">Igùn Street Registry of Unconditional Repatriation</p>
+              <p className="cert-issuer">Ministry of Unconditional Repatriation</p>
               <h1 id="fund-question" tabIndex={-1}>BBL Certification</h1>
               <div className="cert-divider" aria-hidden="true"><span /></div>
               <p className="cert-preamble">Be it known to all whom these presents may come</p>

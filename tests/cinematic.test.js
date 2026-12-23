@@ -297,27 +297,29 @@ test('cinematic walk to the clinic tracks Venus head bone across front, profile,
   await Promise.resolve();
   cinema.update(bblShots.achievement);
   // Route length is 40, walkSpeed is 5 -> duration is 8s. Sample all Venus beats.
-  const sample = step => { cinema.update(step); return { p: cameraPos.clone(), t: target.clone() }; };
-  const feet = sample(0.32);     // t = 0.04 (brief low heels/feet close-up)
-  const waist = sample(0.80);    // t = 0.14 (waist-down stride)
+  const sample = step => { cinema.update(step); return { p: cameraPos.clone(), t: target.clone(), z: posed.z }; };
+  const opener = sample(0.32);   // t = 0.04 (waist-down stride opener, no feet close-up)
+  const waist = sample(0.80);    // t = 0.14 (waist-down stride continuation)
   const front = sample(1.04);    // t = 0.27 (front 3/4 portrait with glasses)
-  const earrings = sample(1.04); // t = 0.40 (close side profile showing earrings)
-  const behind = sample(1.04);   // t = 0.53 (mid-body from behind)
+  const earrings = sample(1.04); // t = 0.40 (centered close side profile showing earrings)
+  const earringsMid = sample(0.24); // t = 0.43 (still centered while walking forward)
+  const behind = sample(0.80);   // t = 0.53 (mid-body from behind)
   const full = sample(1.04);     // t = 0.66 (full-body legs-to-head side 3/4 sweep)
   const reveal = sample(2.24);   // t = 0.94 (trailing full-figure clinic reveal)
 
-  // Brief opening close-up frames Venus's heels and feet low to the street.
-  assert.ok(feet.t.y > 1.0 && feet.t.y < 2.0 && feet.p.x < -5,
-    `feet beat should briefly frame heels close to ground, got target=${feet.t.y}, camX=${feet.p.x}`);
-  // Second beat pulls back to frame Venus from the waist down (heels, legs, hips, waist).
-  assert.ok(waist.t.y >= 3.7 && waist.t.y <= 4.7 && waist.p.x < -8,
-    `waist-down beat should frame waist to heels from open street side, got target=${waist.t.y}, camX=${waist.p.x}`);
+  // Opening beat starts on Venus's waist/legs stride rather than a low feet close-up.
+  assert.ok(opener.t.y >= 4.4 && opener.p.x < -8,
+    `opening beat should skip feet and start on waist/legs stride, got target=${opener.t.y}, camX=${opener.p.x}`);
+  assert.ok(waist.t.y >= 4.6 && waist.t.y <= 5.5 && waist.p.x < -8,
+    `waist-down beat should frame waist/legs from open street side, got target=${waist.t.y}, camX=${waist.p.x}`);
   // Front portrait tracks slightly above the head bone (~9.2) and pulls back ahead of Venus so her glasses stay in frame.
   assert.ok(front.t.y > 9.6 && front.p.y > 9.9, `front portrait should frame glasses height, got target=${front.t.y}, cam=${front.p.y}`);
   assert.ok(front.p.z < -10.8 - 10, `front portrait should zoom out ahead of Venus, got z=${front.p.z}`);
-  // Earrings profile pulls in close on the open street side near jaw/earring height (~8.8–9.1).
+  // Earrings profile pulls in close on the open street side and locks centered on her head without trailing lag.
   assert.ok(earrings.t.y > 8.6 && earrings.t.y < 9.2 && earrings.p.x < -6 && earrings.p.x > -8.5,
     `earrings profile should frame side of head closely, got targetY=${earrings.t.y}, camX=${earrings.p.x}`);
+  assert.ok(Math.abs(earringsMid.t.z - earringsMid.z) < 0.05,
+    `earrings profile should stay centered on Venus while walking, got drift=${earringsMid.t.z - earringsMid.z}`);
   // Mid-body rear shot trails behind Venus (+z since walking toward -z) at waist/back/shoulder height (~6.0–7.2).
   assert.ok(behind.t.y >= 6.0 && behind.t.y <= 7.2 && behind.p.z > -21.2 + 8.5,
     `behind beat should track mid-body/back from behind, got targetY=${behind.t.y}, camZ=${behind.p.z}`);

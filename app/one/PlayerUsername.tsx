@@ -11,14 +11,18 @@ export function usePlayerUsername(): string | null {
 export function EpisodePlayerUsername() {
   const username = usePlayerUsername();
   if (!username) return null;
+  const displayName = username
+    .split('_')
+    .map(part => (part ? part[0].toUpperCase() + part.slice(1).toLowerCase() : part))
+    .join('_');
   return (
     <p
       id="episode-player-username"
       className="episode-player-username"
-      title={username}
-      aria-label={`Player username ${username}`}
+      title={displayName}
+      aria-label={`Player username ${displayName}`}
     >
-      {username}
+      {displayName}
     </p>
   );
 }

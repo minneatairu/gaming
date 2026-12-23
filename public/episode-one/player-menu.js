@@ -2,7 +2,7 @@ const milestones = { walker: 100, mother: 300 };
 const names = { B: 'Biped', Q: 'Quadruped', walker: 'The Giant', mother: 'The Chameleon', odeshi: 'The Invisible' };
 const storageKey = 'bbl.walked.v1';
 
-export function createPlayerMenu(player, onChange, syncPause, style) {
+export function createPlayerMenu(player, onChange, syncPause, style, onUnlock) {
   const trigger = document.getElementById('players-btn');
   const dialog = document.getElementById('players-dialog');
   const status = dialog.querySelector('[role="status"]');
@@ -126,8 +126,11 @@ export function createPlayerMenu(player, onChange, syncPause, style) {
     distance = Math.min(milestones.mother, distance + traveled);
     if (Math.floor(distance) === Math.floor(previous)) return;
     try { localStorage.setItem(storageKey, String(distance)); } catch { /* Session only. */ }
-    if (Object.values(milestones).some(limit => previous < limit && distance >= limit)) {
-      trigger.classList.add('has-unlock');
+    for (const [key, limit] of Object.entries(milestones)) {
+      if (previous < limit && distance >= limit) {
+        trigger.classList.add('has-unlock');
+        onUnlock?.(names[key], key);
+      }
     }
   };
 }

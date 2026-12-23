@@ -47,7 +47,7 @@ export default function VenusMenu() {
   return <dialog id="players-dialog" className={s.menu} aria-label="Venus">
     <header>
       <div role="tablist" aria-label="Venus customization">
-        <GameButton size="small" type="button" role="tab" id="character-tab" aria-controls="venus-character" aria-selected="true">Character</GameButton>
+        <GameButton size="small" type="button" role="tab" id="character-tab" aria-controls="venus-character" aria-selected="true">Player</GameButton>
         <GameButton size="small" type="button" role="tab" id="upgrades-tab" aria-controls="venus-upgrades" aria-selected="false" tabIndex={-1}>Upgrades</GameButton>
       </div>
       <form method="dialog"><button type="submit" data-frame-title="" aria-label="Close VENUS">X</button></form>
@@ -60,7 +60,7 @@ export default function VenusMenu() {
           <svg className={s.link} viewBox="0 0 2 60" preserveAspectRatio="none" aria-hidden="true">
             <path d="M1 0 V60" fill="none" vectorEffect="non-scaling-stroke" />
           </svg>
-          <section id="venus-style" aria-label="Character Customizer" className={s.styling}>
+          <section id="venus-style" aria-label="Player Customizer" className={s.styling}>
             <div className={s.head}>
               <span className={s.led} aria-hidden="true" />
               <p data-style-note="" aria-live="polite" />

@@ -15,8 +15,8 @@ function load(file, imports = {}, globals = {}) {
   return module.exports;
 }
 
-test('generateUsername always prefixes unconditional_ with a deduplicated fruit, vegetable, or grain', () => {
-  const { FRUITS, VEGETABLES, GRAINS, USERNAME_WORDS, USERNAME_PREFIX, generateUsername, isValidUsername } = load('app/one/username.ts');
+test('generateUsername always prefixes Unconditional_ with a title-cased deduplicated fruit, vegetable, or grain', () => {
+  const { FRUITS, VEGETABLES, GRAINS, USERNAME_WORDS, USERNAME_PREFIX, formatUsername, generateUsername, isValidUsername } = load('app/one/username.ts');
   assert.ok(FRUITS.length >= 20);
   assert.ok(VEGETABLES.length >= 20);
   assert.ok(GRAINS.length >= 10);
@@ -24,14 +24,14 @@ test('generateUsername always prefixes unconditional_ with a deduplicated fruit,
   assert.equal(new Set(USERNAME_WORDS).size, USERNAME_WORDS.length, 'username word list should not contain duplicates');
   for (let i = 0; i < USERNAME_WORDS.length; i++) {
     const name = generateUsername(() => (i + 0.5) / USERNAME_WORDS.length);
-    assert.equal(name, `${USERNAME_PREFIX}${USERNAME_WORDS[i]}`);
+    assert.equal(name, formatUsername(`${USERNAME_PREFIX}${USERNAME_WORDS[i]}`));
     assert.equal(isValidUsername(name), true);
   }
-  assert.equal(generateUsername(() => 1), `${USERNAME_PREFIX}${USERNAME_WORDS[USERNAME_WORDS.length - 1]}`);
-  assert.equal(generateUsername(() => -1), `${USERNAME_PREFIX}${USERNAME_WORDS[0]}`);
+  assert.equal(generateUsername(() => 1), formatUsername(`${USERNAME_PREFIX}${USERNAME_WORDS[USERNAME_WORDS.length - 1]}`));
+  assert.equal(generateUsername(() => -1), formatUsername(`${USERNAME_PREFIX}${USERNAME_WORDS[0]}`));
 });
 
-test('ensureUsername generates once, persists in storage, and reuses valid stored names', () => {
+test('ensureUsername generates once, persists in storage, upgrades legacy lowercase names, and reuses valid stored names', () => {
   const { ensureUsername, USERNAME_STORAGE_KEY } = load('app/one/username.ts');
   const store = new Map();
   const storage = {
@@ -39,19 +39,24 @@ test('ensureUsername generates once, persists in storage, and reuses valid store
     setItem: (key, value) => store.set(key, value),
   };
   const first = ensureUsername(storage, () => 0);
-  assert.equal(first, 'unconditional_mango');
-  assert.equal(store.get(USERNAME_STORAGE_KEY), 'unconditional_mango');
+  assert.equal(first, 'Unconditional_Mango');
+  assert.equal(store.get(USERNAME_STORAGE_KEY), 'Unconditional_Mango');
   // Subsequent calls reuse the stored username instead of overwriting it.
   const second = ensureUsername(storage, () => 0.5);
-  assert.equal(second, 'unconditional_mango');
+  assert.equal(second, 'Unconditional_Mango');
+  // Legacy lowercase stored usernames are upgraded to Title Case in place.
+  store.set(USERNAME_STORAGE_KEY, 'unconditional_guava');
+  const upgraded = ensureUsername(storage, () => 0.5);
+  assert.equal(upgraded, 'Unconditional_Guava');
+  assert.equal(store.get(USERNAME_STORAGE_KEY), 'Unconditional_Guava');
   // Corrupted stored values are replaced with a fresh valid username.
   store.set(USERNAME_STORAGE_KEY, 'not-valid!');
   const repaired = ensureUsername(storage, () => 0.5);
-  assert.match(repaired, /^unconditional_[a-z]+$/);
+  assert.match(repaired, /^Unconditional_[A-Z][a-z]+$/);
   assert.equal(store.get(USERNAME_STORAGE_KEY), repaired);
 });
 
-test('EpisodePlayerUsername renders the provided username above the map', () => {
+test('EpisodePlayerUsername renders the provided username in title case above the map', () => {
   const { PlayerUsernameContext, EpisodePlayerUsername } = load('app/one/PlayerUsername.tsx');
   const emptyHtml = renderToStaticMarkup(
     React.createElement(PlayerUsernameContext.Provider, { value: null }, React.createElement(EpisodePlayerUsername)),
@@ -61,7 +66,7 @@ test('EpisodePlayerUsername renders the provided username above the map', () => 
     React.createElement(PlayerUsernameContext.Provider, { value: 'unconditional_guava' }, React.createElement(EpisodePlayerUsername)),
   );
   assert.match(populatedHtml, /id="episode-player-username"/);
-  assert.ok(populatedHtml.includes('unconditional_guava'));
+  assert.ok(populatedHtml.includes('Unconditional_Guava'));
 });
 
 test('EpisodeExperience places EpisodePlayerUsername inside #episode-stats above #episode-scene-map and VenusFund uses it in the certificate', () => {

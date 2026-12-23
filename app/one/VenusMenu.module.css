@@ -23,7 +23,11 @@
   overflow: auto;
 }
 .menu[open] { display: flex; flex-direction: column; }
-.menu::backdrop { background: transparent; -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
+.menu::backdrop {
+  background: var(--panel-surface-bg);
+  -webkit-backdrop-filter: var(--panel-surface-backdrop);
+  backdrop-filter: var(--panel-surface-backdrop);
+}
 .menu header form { justify-self: end; }
 .menu header form, .menu [role=tablist] { font-size: min(5cqw, 30px); }
 .menu [role=tablist] {

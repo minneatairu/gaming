@@ -131,3 +131,62 @@ test('approach requires CUPID motion, and bus and auction updates fire only on e
   update(venus);
   assert.deepEqual(events, ['announcement', 'bus', 'approaching']);
 });
+
+test('behavior coach adapts tips to player habits and suppresses mastered skills', () => {
+  const { notify, texts, advance, clear } = fixture();
+  let clock = 0;
+  let hintsOn = true;
+  const coachSource = fs.readFileSync('public/episode-one/behavior-coach.js', 'utf8');
+  const createCoach = vm.runInNewContext(coachSource.replace('export ', '') + '\ncreateBehaviorCoach', {});
+  const coach = createCoach({ notify, hintsEnabled: () => hintsOn, now: () => clock });
+
+  // 1. Standing still for 7s nudges movement.
+  coach.update({ dt: 7, active: true, moved: false });
+  assert.match(texts().at(-1), /WASD or arrow keys/);
+
+  // 2. Moving clears idle and after 11s without playing the auctioneer, nudges Play.
+  clock += 13000;
+  advance(13000);
+  coach.update({ dt: 11, active: true, moved: true, announcing: false });
+  assert.match(texts().at(-1), /Press Play in the Auction panel/);
+
+  // 3. Announcement uses real lot name & price; wrong pickup coaches based on chances left.
+  coach.onAnnouncement({ name: 'Plaque of a Chief', amount: 12000 });
+  assert.match(texts().at(-1), /Plaque of a Chief/);
+  coach.onWrongPickup({ chances: 2, announcedName: 'Plaque of a Chief' });
+  assert.match(texts().at(-1), /2 chances left/);
+  coach.onWrongPickup({ chances: 1, announcedName: 'Plaque of a Chief' });
+  assert.match(texts().at(-1), /Final chance/);
+
+  // 4. Long search recommends sprint first, then camera once sprint is mastered.
+  clear();
+  clock += 13000;
+  coach.update({ dt: 22, active: true, moved: true, announcing: true, announcedName: 'Plaque of a Chief' });
+  assert.match(texts().at(-1), /Hold Shift to sprint/);
+
+  coach.record('sprint');
+  clock += 13000;
+  coach.update({ dt: 22, active: true, moved: true, announcing: true, announcedName: 'Plaque of a Chief' });
+  assert.match(texts().at(-1), /Press V to switch camera/);
+
+  // 5. Vehicle boarding and CUPID approach adapt to vehicle type and player context.
+  clear();
+  coach.onBoardVehicle({ type: 'keke', v: 3 });
+  assert.match(texts().at(-1), /moving keke/);
+  coach.onCupidApproach({ riding: true });
+  assert.match(texts().at(-1), /stay on the roof/);
+
+  clear();
+  coach.onCupidApproach({ riding: false, hasUnlock: true, upgradeActive: false });
+  assert.match(texts().at(-1), /Player → Upgrades/);
+
+  // 6. Disabling hints pauses unsolicited tips while allowing direct unlock alerts.
+  clear();
+  hintsOn = false;
+  clock += 20000;
+  coach.update({ dt: 15, active: true, moved: true, nearReadableSign: true, variant: 'Q', distanceFromGate: 220 });
+  assert.deepEqual(texts(), []);
+  coach.onUpgradeUnlocked('The Giant');
+  assert.match(texts().at(-1), /The Giant unlocked/);
+});
+

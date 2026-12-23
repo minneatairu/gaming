@@ -97,8 +97,6 @@
             padding: 8px 16px;
             border-radius: 99px;
             box-shadow: none;
-            backdrop-filter: none;
-            -webkit-backdrop-filter: none;
             opacity: 0;
             visibility: hidden;
             pointer-events: none;
@@ -164,7 +162,7 @@
             box-sizing: border-box;
             display: flex;
             align-items: center;
-            gap: 8px;
+            gap: 10px;
         }
 
         #controls-container svg {
@@ -544,12 +542,18 @@ body:has(.episode-one) {
 }
 
 
-/* Align the icon row with the population panel. */
+/* Align the grouped icon bar with the population and fund panels. */
 #controls-container {
     top: calc(12px + env(safe-area-inset-top, 0px));
     right: calc(12px + env(safe-area-inset-right, 0px));
     bottom: auto;
-    padding: 0;
+    box-sizing: border-box;
+    padding: 7px 12px 12px 7px;
+    border: 1px solid rgb(244 230 208 / 35%);
+    border-radius: 9px;
+    background: var(--panel-surface-bg);
+    -webkit-backdrop-filter: var(--panel-surface-backdrop);
+    backdrop-filter: var(--panel-surface-backdrop);
     width: min(18rem, calc(100vw - 24px - env(safe-area-inset-right, 0px)));
 }
 /* The user-star icon toggles the roster beside the bar. */
@@ -664,7 +668,6 @@ body:has(.episode-one) {
     color: var(--episode-ui-color);
     font: 700 0.625rem/1.25 var(--app-font);
     letter-spacing: 1px;
-    backdrop-filter: blur(8px);
 }
 #roster-list .roster-item {
     flex: none;
@@ -743,6 +746,9 @@ body:has(.episode-one) {
     padding: 0.6rem;
     border: 1px solid rgb(244 230 208 / 35%);
     border-radius: 9px;
+    background: var(--panel-surface-bg);
+    -webkit-backdrop-filter: var(--panel-surface-backdrop);
+    backdrop-filter: var(--panel-surface-backdrop);
 }
 #roster-list {
     padding: 0;
@@ -766,8 +772,8 @@ body:has(.episode-one) {
 }
 
 .episode-player-username {
-    margin: 0 calc(-1 * var(--panel-pad)) 0.45rem;
-    padding: 0 var(--panel-pad) 0.4rem;
+    margin: 0 calc(-1 * var(--panel-pad));
+    padding: 0 var(--panel-pad) 0.38rem;
     border-bottom: 1px solid rgb(244 230 208 / 25%);
     color: #16b783;
     font-weight: 700;
@@ -779,16 +785,27 @@ body:has(.episode-one) {
 .episode-stat-rows {
     display: grid;
     grid-template-columns: minmax(0, 1fr) max-content;
-    column-gap: 0.75rem;
-    margin: 0;
+    column-gap: 0;
+    margin: 0 calc(-1 * var(--panel-pad));
 }
 .episode-stat-rows dt {
+    padding: 0.32rem 0.75rem 0.32rem var(--panel-pad);
     text-align: left;
     white-space: normal;
 }
 .episode-stat-rows dd {
     margin: 0;
+    padding: 0.32rem var(--panel-pad) 0.32rem 0;
     text-align: right;
+}
+.episode-stat-rows :is(dt, dd):not(:last-of-type) {
+    border-bottom: 1px solid rgb(244 230 208 / 25%);
+}
+.episode-stat-rows:first-child :is(dt:first-of-type, dd:first-of-type) {
+    padding-top: 0;
+}
+.episode-stat-rows :is(dt:last-of-type, dd:last-of-type) {
+    padding-bottom: 0;
 }
 
 body:has(#cupid-id-overlay.visible) #venus-goals {
@@ -1130,10 +1147,9 @@ body[data-episode-screenshot="true"] :is(
     box-sizing: border-box;
     width: 100%;
     height: 8.75rem;
-    margin: 0.65rem 0 0;
-    border: 1px solid currentColor;
+    margin: 0.55rem 0 0;
+    border: 1px solid rgb(244 230 208 / 35%);
     border-radius: 4px;
-    backdrop-filter: blur(8px);
     background-image:
         linear-gradient(to bottom, transparent calc(50% - 0.5px), rgb(244 230 208 / 45%) 50%, transparent calc(50% + 0.5px)),
         linear-gradient(to right, rgb(244 230 208 / 15%) 1px, transparent 1px),
@@ -1154,7 +1170,8 @@ body[data-episode-screenshot="true"] :is(
     align-items: center;
     gap: 3px;
     min-height: 28px;
-    font: 400 10px Arial, sans-serif;
+    font: inherit;
+    letter-spacing: inherit;
     padding: 4px;
     border: 0;
     border-radius: 4px;
@@ -1183,7 +1200,8 @@ body[data-episode-screenshot="true"] :is(
     color: var(--map-street-green);
 }
 .episode-map-street-label,
-.episode-map-entrance-label {
+.episode-map-entrance-label,
+#episode-map-home span {
     font-size: .75em;
 }
 #episode-map-clinic:not([hidden]) {
@@ -1324,8 +1342,9 @@ button.episode-map-dot:focus-visible {
     content: '';
     position: absolute;
     inset: 0;
-    background: rgb(0 0 0 / 20%);
-    backdrop-filter: blur(10px);
+    background: var(--panel-surface-bg);
+    -webkit-backdrop-filter: var(--panel-surface-backdrop);
+    backdrop-filter: var(--panel-surface-backdrop);
     mask-image: radial-gradient(
         ellipse calc(var(--cupid-portrait-width) / 2) calc(var(--cupid-portrait-width) * 2 / 3)
         at var(--cupid-portrait-center) 50%,
@@ -1357,6 +1376,9 @@ button.episode-map-dot:focus-visible {
     width: var(--cupid-portrait-card-width);
     height: calc(var(--cupid-portrait-width) * 4 / 3);
     max-height: calc(100% - 2rem);
+    background: transparent;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
     z-index: 2;
 }
 .cupid-roster-portrait .cupid-id-stats dt { white-space: normal; }
@@ -1457,11 +1479,11 @@ button.episode-map-dot:focus-visible {
 
 #episode-hud > [aria-live=polite] { white-space: normal; }
 #episode-hud {
-    top: calc(56px + env(safe-area-inset-top, 0px));
+    top: calc(76px + env(safe-area-inset-top, 0px));
     display: flex;
     flex-direction: column;
     gap: 8px;
-    max-height: calc(100dvh - 14rem - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    max-height: calc(100dvh - 15.25rem - env(safe-area-inset-top) - env(safe-area-inset-bottom));
 }
 .auction-item {
     flex: none;
@@ -1502,38 +1524,69 @@ button.episode-map-dot:focus-visible {
     margin-left: auto;
     width: min(18rem, 100%);
     font-variant-numeric: tabular-nums;
-    backdrop-filter: blur(8px);
 }
 .venus-fund summary {
     list-style: none;
     cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
 }
 .venus-fund summary::-webkit-details-marker { display: none; }
 .fund-title {
     display: flex;
-    align-items: center;
+    align-items: baseline;
     justify-content: space-between;
-    min-height: 1.4rem;
+    gap: 8px;
+    min-height: 1.25rem;
+}
+.fund-label-group {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 6px;
+    min-width: 0;
+}
+.fund-name {
+    color: var(--episode-ui-color);
+    font-size: 1.05em;
+    letter-spacing: 0.08em;
+}
+.fund-stage-count {
+    color: rgb(244 230 208 / 60%);
+    font-size: 0.88em;
+    letter-spacing: 0.04em;
+}
+.fund-pct {
+    margin-left: auto;
+    color: #16b783;
+    font-size: 1.28em;
+    line-height: 1;
+    letter-spacing: 0.04em;
+}
+.venus-fund[data-complete] .fund-pct {
+    color: #fed959;
 }
 .fund-title::after {
     content: "";
-    width: 7px;
-    height: 7px;
-    margin-right: 4px;
-    border: solid currentColor;
+    flex: none;
+    width: 6px;
+    height: 6px;
+    margin: 0 3px 2px 2px;
+    border: solid rgb(244 230 208 / 75%);
     border-width: 0 1.5px 1.5px 0;
     transform: rotate(45deg);
 }
-.venus-fund[open] .fund-title::after { transform: rotate(225deg); }
+.venus-fund[open] .fund-title::after { transform: rotate(225deg) translate(-1px, -1px); }
 @media (prefers-reduced-motion: no-preference) {
-    .fund-title::after { transition: transform 280ms ease; }
+    .fund-title::after { transition: transform 200ms ease; }
+    .fund-meter-fill, .fund-stage-bar > span { transition: width 260ms cubic-bezier(0.16, 1, 0.3, 1); }
     @supports (interpolate-size: allow-keywords) and selector(details::details-content) {
         .venus-fund::details-content {
             interpolate-size: allow-keywords;
             height: 0;
             overflow: hidden;
             opacity: 0;
-            transition: height 280ms ease, opacity 220ms ease, content-visibility 280ms allow-discrete;
+            transition: height 240ms ease, opacity 200ms ease, content-visibility 240ms allow-discrete;
         }
         .venus-fund[open]::details-content {
             height: auto;
@@ -1541,51 +1594,194 @@ button.episode-map-dot:focus-visible {
         }
     }
 }
-.venus-fund progress {
-    display: block;
-    appearance: none;
-    width: 100%;
-    height: 6px;
-    margin: 4px 0 0;
-    border: none;
-    border-radius: 6px;
+.fund-sr-progress {
+    position: absolute;
+    width: 1px;
+    height: 1px;
     overflow: hidden;
-    background: #f4e6d024;
+    clip-path: inset(50%);
+    pointer-events: none;
 }
-.venus-fund progress::-webkit-progress-bar { background: transparent; }
-.venus-fund progress::-webkit-progress-value { background: var(--episode-ui-color); }
-.venus-fund progress::-moz-progress-bar { background: var(--episode-ui-color); }
-.venus-fund table {
-    letter-spacing: inherit;
-    width: calc(100% + 1.2rem);
-    margin: 12px -0.6rem 0;
-    border-collapse: collapse;
+.fund-meter {
+    position: relative;
+    display: block;
+    width: 100%;
+    height: 11px;
+    border: 1px solid rgb(244 230 208 / 32%);
+    border-radius: 3px;
+    overflow: hidden;
+    background: rgb(0 0 0 / 55%);
+    box-shadow: inset 0 1px 3px rgb(0 0 0 / 70%);
+}
+.fund-meter-fill {
+    position: relative;
+    display: block;
+    height: 100%;
+    background: linear-gradient(90deg, #0b8a60 0%, #16b783 68%, #6ee7b7 100%);
+    box-shadow: 0 0 10px rgb(22 183 131 / 55%);
+}
+.venus-fund[data-complete] .fund-meter-fill {
+    background: linear-gradient(90deg, #16b783 0%, #fed959 100%);
+    box-shadow: 0 0 12px rgb(254 217 89 / 60%);
+}
+.fund-meter-fill::after {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: 3px;
+    background: rgb(255 255 255 / 26%);
+}
+.fund-meter-ticks {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    pointer-events: none;
+}
+.fund-meter-ticks span {
+    border-right: 1px solid rgb(8 7 10 / 72%);
+}
+.fund-loot-strip {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 0.92em;
+    line-height: 1.1;
+}
+.fund-loot-now {
+    color: #fed959;
+    font-weight: 700;
+}
+.fund-loot-goal {
+    color: rgb(244 230 208 / 65%);
+}
+.fund-stages {
+    list-style: none;
+    margin: 0.55rem -0.6rem -0.6rem;
+    padding: 0;
+    border-top: 1px solid rgb(244 230 208 / 25%);
+}
+.fund-stage {
+    position: relative;
+}
+.fund-stage + .fund-stage {
+    border-top: 1px solid rgb(244 230 208 / 18%);
+}
+.fund-stage-btn {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    padding: 0.5rem 0.6rem;
+    border: 0;
+    background: transparent;
     color: inherit;
     font: inherit;
-    text-align: right;
+    letter-spacing: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition: background-color 140ms ease;
 }
-.venus-fund :is(td, th) { padding: 8px 0 8px 5px; font-weight: inherit; }
-.venus-fund th:first-child { text-align: left; padding-left: 0.6rem; }
-.venus-fund :is(td, th):last-child { padding-right: 0.6rem; }
-.venus-fund thead {
-    text-transform: uppercase;
-    opacity: .75;
+.fund-stage-btn:hover,
+.fund-stage-btn:focus-visible {
+    background: rgb(244 230 208 / 8%);
 }
-.venus-fund tbody tr { border-top: 1px solid #f4e6d01f; }
-.venus-fund tr[data-reached="false"] { opacity: 0.55; }
-.venus-fund tbody th span {
-    display: inline-block;
-    margin-right: 6px;
-    width: 21px;
-    line-height: 21px;
-    text-align: center;
+.fund-stage[aria-current="step"] .fund-stage-btn {
+    background: rgb(22 183 131 / 12%);
 }
-.venus-fund [aria-current] span { font-weight: 700; }
+.fund-stage[data-reached="false"]:not([aria-current="step"]) {
+    opacity: 0.62;
+}
+.fund-stage[data-reached="false"]:not([aria-current="step"]):is(:hover, :focus-within) {
+    opacity: 1;
+}
+.fund-stage-badge {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 22px;
+    height: 22px;
+    border: 1px solid rgb(244 230 208 / 30%);
+    border-radius: 4px;
+    background: rgb(0 0 0 / 40%);
+    color: rgb(244 230 208 / 78%);
+    font-size: 0.85em;
+    line-height: 1;
+}
+.fund-stage[data-reached="true"] .fund-stage-badge {
+    border-color: #16b783;
+    background: rgb(22 183 131 / 22%);
+    color: #8be3be;
+}
+.fund-stage[aria-current="step"] .fund-stage-badge {
+    border-color: #fed959;
+    background: rgb(254 217 89 / 16%);
+    color: #fed959;
+}
+.fund-stage-body {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+.fund-stage-top {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 6px;
+}
+.fund-stage-name {
+    color: var(--episode-ui-color);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.fund-stage-cost {
+    flex: none;
+    color: rgb(244 230 208 / 88%);
+}
+.fund-stage[data-reached="true"] .fund-stage-cost {
+    color: #8be3be;
+}
+.fund-stage-bar-row {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+}
+.fund-stage-bar {
+    flex: 1;
+    height: 4px;
+    border-radius: 2px;
+    overflow: hidden;
+    background: rgb(244 230 208 / 15%);
+}
+.fund-stage-bar > span {
+    display: block;
+    height: 100%;
+    background: #16b783;
+}
+.fund-stage[aria-current="step"] .fund-stage-bar > span {
+    background: #fed959;
+}
+.fund-stage-state {
+    flex: none;
+    font-size: 0.8em;
+    letter-spacing: 0.06em;
+    color: rgb(244 230 208 / 55%);
+}
+.fund-stage[data-reached="true"] .fund-stage-state {
+    color: #16b783;
+}
+.fund-stage[aria-current="step"] .fund-stage-state {
+    color: #fed959;
+}
 @media (max-width: 520px) {
     #episode-stats { width: calc(100vw - 216px); --panel-pad: 5px; padding: var(--panel-pad); }
     #episode-scene-map { height: 6rem; }
     .episode-map-vehicle { width: 6px; height: 6px; }
-    .venus-fund :is(td, th) { padding-block: 5px; }
+    .fund-stage-btn { padding: 0.4rem 0.5rem; }
 }
 
 
@@ -1711,13 +1907,19 @@ button.episode-map-dot:focus-visible {
     border-radius: 0;
 }
 :is(#panel-Accessibility, #panel-Audio) input[type=range]::-webkit-slider-runnable-track {
-    height: 2px;
-    background: #10b981;
+    height: 1px;
+    background: white;
     border-radius: 999px;
 }
 :is(#panel-Accessibility, #panel-Audio) input[type=range]::-moz-range-track {
-    height: 2px;
-    background: #10b981;
+    height: 1px;
+    background: white;
+    border: none;
+    border-radius: 999px;
+}
+:is(#panel-Accessibility, #panel-Audio) input[type=range]::-moz-range-progress {
+    height: 1px;
+    background: white;
     border: none;
     border-radius: 999px;
 }
@@ -1726,7 +1928,7 @@ button.episode-map-dot:focus-visible {
     -webkit-appearance: none;
     width: 16px;
     height: 16px;
-    margin-top: -7px;
+    margin-top: -7.5px;
     background: white;
     border-radius: 50%;
 }
@@ -2134,46 +2336,50 @@ button.episode-map-dot:focus-visible {
 }
 .runway[hidden] { display: none; }
 
-.venus-fund tbody tr { position: relative; }
 .venus-fund button { color: inherit; font: inherit; letter-spacing: inherit; cursor: pointer; }
-.venus-fund th button { text-align: left; }
-.venus-fund th button::after { content: ''; position: absolute; inset: 0; }
-.venus-fund tbody tr:is(:hover, :focus-within) { opacity: 1; }
-.venus-fund td::after {
-    content: '';
-    display: inline-block;
-    width: 6px;
-    height: 6px;
-    margin: 0 3px 1px 12px;
-    border: solid currentColor;
-    border-width: 1px 1px 0 0;
-    transform: rotate(45deg);
+.fund-receipt { line-height: 1.45; }
+.fund-receipt header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: -0.6rem -0.6rem 0.65rem;
+    padding: 0.45rem 0.6rem;
+    border-bottom: 1px solid rgb(244 230 208 / 25%);
 }
-.venus-fund thead th:last-child { padding-right: 21px; }
-.fund-receipt { line-height: 1.5; }
-.fund-receipt header { display: flex; align-items: center; gap: 6px; }
-.fund-receipt header button { display: grid; place-items: center; width: 32px; height: 32px; margin-left: -6px; }
+.fund-receipt header button { display: grid; place-items: center; width: 30px; height: 30px; flex: none; }
 .fund-receipt header span { margin-left: auto; }
-.fund-receipt h3, .fund-objects strong { font-weight: 700; }
-.fund-receipt p { margin: 14px 0 20px; text-wrap: balance; }
+.fund-receipt-cost { color: #16b783; font-size: 1.08em; }
+.fund-receipt h3 { margin: 0; font-size: 1.05em; font-weight: 700; }
+.fund-receipt p { margin: 0 0 0.65rem; text-wrap: pretty; }
+.fund-receipt-meta { color: rgb(244 230 208 / 72%); }
+.fund-receipt-empty { color: rgb(244 230 208 / 60%); margin-bottom: 0; }
+.fund-receipt-sub { color: #fed959; }
 .fund-objects {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 105px), 1fr));
-    gap: 22px 14px;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 96px), 1fr));
+    gap: 10px;
     max-height: min(38dvh, 340px);
     overflow-y: auto;
     overscroll-behavior: contain;
     scrollbar-color: #f4e6d059 transparent;
     text-align: center;
 }
+.fund-objects figure {
+    margin: 0;
+    padding: 0.5rem 0.4rem;
+    border: 1px solid rgb(244 230 208 / 20%);
+    border-radius: 6px;
+    background: rgb(0 0 0 / 34%);
+}
 .fund-objects img {
     width: 100%;
-    max-width: 180px;
+    max-width: 112px;
     aspect-ratio: 1;
     object-fit: contain;
-    margin: 0 auto 12px;
+    margin: 0 auto 6px;
 }
-.fund-objects strong { display: block; margin-top: 4px; }
+.fund-objects figcaption { line-height: 1.3; }
+.fund-objects strong { display: block; margin-top: 4px; color: #16b783; font-weight: 700; }
 .venus-fund[open] {
     flex: none;
     max-height: calc(100dvh - 90px);
@@ -2188,7 +2394,7 @@ button.episode-map-dot:focus-visible {
     }
     .venus-fund[open] {
         position: relative;
-        background: rgb(17 14 17 / 85%);
+        background: var(--panel-surface-bg);
     }
 }
 
@@ -2348,15 +2554,11 @@ button.episode-map-dot:focus-visible {
 #fund-decision { pointer-events: auto; white-space: normal; text-shadow: none; -webkit-text-stroke: 0; }
 #fund-decision #fund-question:focus { outline: none; }
 #fund-decision:is([data-phase="decision"], [data-phase="complete"]) { background: transparent; }
-#fund-decision:is([data-phase="decision"], [data-phase="complete"])::backdrop {
-    background: transparent;
-    -webkit-backdrop-filter: blur(16px) brightness(.55);
-    backdrop-filter: blur(16px) brightness(.55);
-}
+#fund-decision:is([data-phase="decision"], [data-phase="complete"])::backdrop,
 #fund-decision[data-cinematic-certificate]::backdrop {
-    background: rgb(8 7 7 / 62%);
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
+    background: var(--panel-surface-bg);
+    -webkit-backdrop-filter: var(--panel-surface-backdrop);
+    backdrop-filter: var(--panel-surface-backdrop);
 }
 #fund-decision > [data-screen="certificate"] {
     box-sizing: border-box;
@@ -2689,8 +2891,11 @@ button.episode-map-dot:focus-visible {
 }
 .game-notices[hidden] { display: none; }
 .game-notices > div + div { margin-top: .55em; }
+.game-notices > div[data-tone="tip"] { color: #f4e6d0; }
+.game-notices > div[data-tone="success"] { color: #8be3be; }
 @media (prefers-reduced-motion: no-preference) {
     .game-notices:not([data-reduced]) > div:not([data-stats-hint]) { animation: game-update 5s ease-out both; }
+    .game-notices:not([data-reduced]) > div[data-tone="tip"] { animation-duration: 6.5s; }
 }
 @keyframes game-update {
     from { opacity: 0; transform: translateY(6px); }
@@ -2709,7 +2914,9 @@ button.episode-map-dot:focus-visible {
     padding: .55rem .65rem;
     border: 1px solid rgb(244 230 208 / 35%);
     border-radius: 9px;
-    background: rgb(8 7 7 / 55%);
+    background: var(--panel-surface-bg);
+    -webkit-backdrop-filter: var(--panel-surface-backdrop);
+    backdrop-filter: var(--panel-surface-backdrop);
     text-align: left;
     white-space: normal;
     pointer-events: auto;
@@ -2722,8 +2929,16 @@ button.episode-map-dot:focus-visible {
     position: fixed;
     top: calc(12px + env(safe-area-inset-top, 0px));
     left: calc(12px + env(safe-area-inset-left, 0px));
+    box-sizing: border-box;
     display: flex;
-    gap: .3rem;
+    align-items: center;
+    gap: .45rem;
+    padding: .35rem .72rem .5rem .58rem;
+    border: 1px solid rgb(244 230 208 / 35%);
+    border-radius: 9px;
+    background: var(--panel-surface-bg);
+    -webkit-backdrop-filter: var(--panel-surface-backdrop);
+    backdrop-filter: var(--panel-surface-backdrop);
     color: #ff78bc;
     font: 700 2.15rem/1 system-ui, sans-serif;
     -webkit-text-stroke: 3px #000;
@@ -2783,7 +2998,11 @@ button.episode-map-dot:focus-visible {
     text-align: center;
     font-family: var(--app-font);
 }
-#auction-game-over::backdrop { background: rgb(8 7 7 / 55%); backdrop-filter: blur(10px); }
+#auction-game-over::backdrop {
+    background: var(--panel-surface-bg);
+    -webkit-backdrop-filter: var(--panel-surface-backdrop);
+    backdrop-filter: var(--panel-surface-backdrop);
+}
 #auction-game-over h1 {
     margin: 0 0 clamp(2.75rem, 7vh, 4rem);
     font-size: clamp(2.5rem, 10vw, 7rem);

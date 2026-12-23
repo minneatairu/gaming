@@ -141,14 +141,14 @@
   .dialog [role=tab] { flex: auto; font-size: clamp(10px, 3vw, 14px); }
   .dialog form button { width: 34px; height: 34px; }
 }
-.dialog #replay-intro {
+.dialog :global(#replay-intro) {
   margin-top: 1.4em;
   margin-inline: max(var(--space), calc((100% - 48rem) / 2));
   padding: .45em 1.1em;
   border: var(--rule);
   border-radius: 100px;
 }
-.dialog #replay-intro:hover { background: #f4e6d00d; }
+.dialog :global(#replay-intro):hover { background: #f4e6d00d; }
 
 .guide {
   font-size: clamp(14px, 1.1vw, 17px);

@@ -177,10 +177,9 @@ if(mode==5){vec2 q=uv*2.-1.;float a=(1.-smoothstep(.35,1.,abs(q.x)))*(1.-smooths
  vec3 sign=board+mix(ledSoft*.68,led*lens,resolved)*power;
  gl_FragColor=vec4(min(sign,vec3(1.))*vis,1.);return;
 }if(mode==12){vec3 normal=normalize(n);vec3 illumination=vec3(.30+.55*amb);for(int i=0;i<${N};i++){vec4 l=lamps[i];if(l.w<=0.||directions[i].z>1.5)continue;vec3 d=l.xyz-surface;float dd=dot(d,d);float facing=max(dot(normal,d)*inversesqrt(max(dd,.001)),0.);illumination+=vec3(1.,.86,.68)*l.w*(.14+.86*facing)*3.2/(dd+3.);}
- vec3 photo=texture2D(image,uv).rgb;gl_FragColor=vec4(photo*min(illumination,vec3(1.0))*vis,1.);return;}if(mode==1||mode==11){vec4 t=texture2D(image,uv);if(t.a<.05)discard;float decalLight=mode==11?mix(.90+.10*amb,.48,blackout):mix(1.,.28,blackout);gl_FragColor=vec4(t.rgb*decalLight*vis,t.a);return;}vec3 V=normalize(eye-surface),nn=normalize(n);if(dot(nn,V)<0.)nn=-nn;vec3 R=reflect(-V,nn),light=vec3(.18,.20,.28)+vec3(.58,.58,.64)*amb,spec=vec3(0.),extra=vec3(0.);bool paint=c.a>3.5&&c.a<4.5;bool mirrorGlass=mode==0&&c.a>18.5&&c.a<19.5;bool glass=(c.a>4.5&&c.a<5.5)||mirrorGlass;bool metal=c.a>5.5&&c.a<6.5;bool rubber=c.a>6.5&&c.a<7.5;bool cloth=c.a>7.5&&c.a<8.5;bool masonry=mode==0&&c.a>8.5&&c.a<9.5;bool agedRoof=mode==0&&c.a>9.5&&c.a<10.5;bool paintedWood=mode==0&&c.a>11.5&&c.a<12.5;bool oldMetal=mode==0&&c.a>12.5&&c.a<13.5;bool raisedLetter=mode==0&&c.a>13.5&&c.a<14.5;bool ghanaBag=mode==0&&c.a>17.5&&c.a<18.5;bool cargo=mode==0&&((c.a>14.5&&c.a<15.5)||ghanaBag);bool architecture=masonry||agedRoof||paintedWood||oldMetal||raisedLetter||mode==3;vec3 archDirect=vec3(0.),archSpec=vec3(0.),paintDirect=vec3(0.),enamelSpec=vec3(0.);float ground=1.-smoothstep(.015,.07,surface.y);for(int i=0;i<${N};i++){vec4 l=lamps[i],a=directions[i];if(l.w<=0.)continue;vec3 d=surface-l.xyz;float dd=dot(d,d);if(dd>225.)continue;vec3 tc;float k,pool=0.;if(a.z<.5){tc=vec3(1.,.75,.41);k=l.w*11.5/(dd+5.)*max(0.,1.-dd/155.);vec2 q=d.xz/vec2(4.5,5.6);pool=exp(-dot(q,q)*1.8)*l.w*ground*1.25;}else if(a.z<1.5){tc=vec3(1.,.79,.49);k=l.w*5.2/(dd+1.3)*max(0.,1.-dd/27.)*(1.-smoothstep(2.62,3.05,surface.y));vec2 q=d.xz/vec2(1.65,2.2);pool=exp(-dot(q,q)*1.65)*l.w*ground*.85;}else if(a.z>3.5){tc=a.z<4.5?vec3(.28,1.,.76):a.z<5.5?vec3(1.,.27,.13):vec3(1.,.76,.22);k=l.w*1.8/(dd+.85)*max(0.,1.-dd/15.);}
-else if(a.z>3.5){tc=a.z<4.5?vec3(.28,1.,.76):a.z<5.5?vec3(1.,.27,.13):vec3(1.,.76,.22);k=l.w*1.8/(dd+.85)*max(0.,1.-dd/15.);}
-else{float f=dot(d.xz,a.xy),s=dot(d.xz,vec2(-a.y,a.x)),cone=smoothstep(-.05,.6,f);tc=a.z<2.5?vec3(1.,.94,.76):vec3(1.,.11,.045);k=l.w*3.1/(dd+1.5)*cone;float w=.65+max(f,0.)*.19,q=(f-3.1)/3.5;if(a.z<2.5)pool=exp(-s*s/(w*w)-q*q)*cone*l.w*ground*1.55;}light+=tc*(k+pool);extra+=tc*pool*.1;vec3 L=-d*inversesqrt(max(dd,.001)),B=L+V;B*=inversesqrt(max(dot(B,B),.001));if(architecture||cargo){float nd=max(dot(nn,L),0.);archDirect+=tc*k*(.12+.88*nd);if(agedRoof||oldMetal||raisedLetter)archSpec+=tc*k*pow(max(dot(nn,B),0.),agedRoof?15.:25.)*nd;}if(paint){float nd=max(dot(nn,L),0.);float nh=max(dot(nn,B),0.);paintDirect+=tc*k*(.19+.81*nd);enamelSpec+=tc*k*nd*(.64*pow(nh,mix(9.,32.,gloss))+.36*pow(nh,mix(22.,88.,gloss)));}
-if(glass||metal||mode==4)spec+=tc*k*2.7*pow(max(dot(nn,B),0.),mix(9.,68.,gloss))*max(dot(nn,L),0.);}vec3 colr=base*light+extra;if(architecture){
+ vec3 photo=texture2D(image,uv).rgb;gl_FragColor=vec4(photo*min(illumination,vec3(1.0))*vis,1.);return;}if(mode==1||mode==11){vec4 t=texture2D(image,uv);if(t.a<.05)discard;float decalLight=mode==11?mix(.90+.10*amb,.48,blackout):mix(1.,.28,blackout);gl_FragColor=vec4(t.rgb*decalLight*vis,t.a);return;}vec3 V=normalize(eye-surface),nn=normalize(n);if(dot(nn,V)<0.)nn=-nn;vec3 R=reflect(-V,nn),light=vec3(.18,.20,.28)+vec3(.58,.58,.64)*amb,spec=vec3(0.),extra=vec3(0.);bool tailLens=c.a>=1.5&&c.a<2.5;bool paint=c.a>3.5&&c.a<4.5;bool mirrorGlass=mode==0&&c.a>18.5&&c.a<19.5;bool glass=(c.a>4.5&&c.a<5.5)||mirrorGlass;bool metal=c.a>5.5&&c.a<6.5;bool rubber=c.a>6.5&&c.a<7.5;bool cloth=c.a>7.5&&c.a<8.5;bool masonry=mode==0&&c.a>8.5&&c.a<9.5;bool agedRoof=mode==0&&c.a>9.5&&c.a<10.5;bool paintedWood=mode==0&&c.a>11.5&&c.a<12.5;bool oldMetal=mode==0&&c.a>12.5&&c.a<13.5;bool raisedLetter=mode==0&&c.a>13.5&&c.a<14.5;bool ghanaBag=mode==0&&c.a>17.5&&c.a<18.5;bool cargo=mode==0&&((c.a>14.5&&c.a<15.5)||ghanaBag);bool architecture=masonry||agedRoof||paintedWood||oldMetal||raisedLetter||mode==3;vec3 archDirect=vec3(0.),archSpec=vec3(0.),paintDirect=vec3(0.),enamelSpec=vec3(0.);float ground=1.-smoothstep(.015,.07,surface.y);for(int i=0;i<${N};i++){vec4 l=lamps[i],a=directions[i];if(l.w<=0.)continue;vec3 d=surface-l.xyz;float dd=dot(d,d);if(dd>225.)continue;vec3 tc;float k,pool=0.;if(a.z<.5){tc=vec3(1.,.75,.41);k=l.w*11.5/(dd+5.)*max(0.,1.-dd/155.);vec2 q=d.xz/vec2(4.5,5.6);pool=exp(-dot(q,q)*1.8)*l.w*ground*1.25;}else if(a.z<1.5){tc=vec3(1.,.79,.49);k=l.w*5.2/(dd+1.3)*max(0.,1.-dd/27.)*(1.-smoothstep(2.62,3.05,surface.y));vec2 q=d.xz/vec2(1.65,2.2);pool=exp(-dot(q,q)*1.65)*l.w*ground*.85;}else if(a.z>3.5){tc=a.z<4.5?vec3(.28,1.,.76):a.z<5.5?vec3(1.,.27,.13):vec3(1.,.76,.22);k=l.w*1.8/(dd+.85)*max(0.,1.-dd/15.);}
+else{float f=dot(d.xz,a.xy),s=dot(d.xz,vec2(-a.y,a.x)),cone=smoothstep(-.05,.6,f);bool head=a.z<2.5;tc=head?vec3(1.,.94,.76):vec3(1.,.09,.03);k=l.w*(head?3.1:1.85)/(dd+(head?1.5:1.1))*cone;if(head){float w=.65+max(f,0.)*.19,q=(f-3.1)/3.5;pool=exp(-s*s/(w*w)-q*q)*cone*l.w*ground*1.55;}else{float w=.55+max(f,0.)*.24,q=(f-1.05)/1.45;pool=exp(-s*s/(w*w)-q*q)*cone*l.w*ground*.68;}}light+=tc*(k+pool);extra+=tc*pool*.1;vec3 L=-d*inversesqrt(max(dd,.001)),B=L+V;B*=inversesqrt(max(dot(B,B),.001));if(architecture||cargo){float nd=max(dot(nn,L),0.);archDirect+=tc*k*(.12+.88*nd);if(agedRoof||oldMetal||raisedLetter)archSpec+=tc*k*pow(max(dot(nn,B),0.),agedRoof?15.:25.)*nd;}if(paint){float nd=max(dot(nn,L),0.);float nh=max(dot(nn,B),0.);paintDirect+=tc*k*(.19+.81*nd);enamelSpec+=tc*k*nd*(.64*pow(nh,mix(9.,32.,gloss))+.36*pow(nh,mix(22.,88.,gloss)));}
+if(glass||metal||tailLens||mode==4)spec+=tc*k*2.7*pow(max(dot(nn,B),0.),mix(9.,68.,gloss))*max(dot(nn,L),0.);}vec3 colr=base*light+extra;if(architecture){
  // A world-anchored, mipmapped material map supplies plaster pores, patches and streaks.
  vec3 an=abs(nn);vec2 st=an.y>max(an.x,an.z)?surface.xz:(an.x>an.z?surface.zy:surface.xy);
  vec3 grain=texture2D(weatherMap,st*.35).rgb;
@@ -295,7 +294,7 @@ if(mirrorGlass){
  finish*=.46+.34*amb+.36*street;
  colr=mix(vec3(.023,.026,.030),finish,reflectance);
 }else if(glass){vec3 wear=texture2D(weatherMap,localPos.xz*.28+localPos.yy*.03).rgb;float F=.16+.54*pow(1.-clamp(dot(nn,V),0.,1.),4.);vec3 env=reflectWorld(R);colr=vec3(.016,.021,.025)+refl*(env*vec3(.78,.84,.90)*F*.92+spec/(vec3(1.)+spec)*.34);colr*=.92+.08*wear.b;}
-if(c.a>.5&&c.a<1.5)colr=mix(colr,vec3(1.,.97,.83),min(1.,car*.96));if(c.a>=1.5&&c.a<2.5)colr=mix(colr,vec3(1.,.16,.08),min(1.,car*(.55+.45*brake)));if(c.a>=2.5&&c.a<3.5)colr=mix(colr,vec3(1.,.87,.57),min(1.,street));// Ground only: preserve the dark pigment, soften direct illumination and prevent additive glow.
+if(c.a>.5&&c.a<1.5)colr=mix(colr,vec3(1.,.97,.83),min(1.,car*.96));if(tailLens){vec2 lp=uv*2.-1.;float r2=dot(lp*vec2(1.05,1.2),lp*vec2(1.05,1.2));float filament=exp(-r2*3.1);float chamber=exp(-r2*1.15)*smoothstep(1.06,.48,max(abs(lp.x),abs(lp.y)));float ribs=.88+.12*(.65*cos(uv.x*25.1327)+.35*cos(uv.y*18.8495));float power=min(1.,car*(.58+.42*brake));float lensF=.06+.32*pow(1.-clamp(dot(nn,V),0.,1.),3.2);vec3 acrylic=base*(.45+.55*light*.75)+reflectWorld(R)*lensF*.48+spec/(vec3(1.)+spec)*.52;vec3 glow=mix(vec3(.48,.018,.012),vec3(.96,.055,.022),clamp(chamber*1.25,0.,1.));glow=mix(glow,mix(vec3(1.,.34,.11),vec3(1.,.64,.30),brake),filament*(.48+.42*brake))*ribs*(.78+.48*brake);colr=mix(acrylic,glow+reflectWorld(R)*lensF*.22+spec/(vec3(1.)+spec)*.35,power);}if(c.a>=2.5&&c.a<3.5)colr=mix(colr,vec3(1.,.87,.57),min(1.,street));// Ground only: preserve the dark pigment, soften direct illumination and prevent additive glow.
 if(mode==6 && floorFinish<.5){
  vec3 ambientLight=vec3(.18,.20,.28)+vec3(.58,.58,.64)*amb;
  vec3 direct=max(light-ambientLight,vec3(0.));
@@ -3117,14 +3116,57 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
         m = a[6],
         n = m === 4 || m === 5 || m === 20 || (m === 19 && type === 'keke') ? 4 : 1;
       const P = (u, v) => warp(a.slice(0, 3).map((x, k) => x + ((b[k] - x) * u) / n + ((c[k] - x) * v) / n));
+      const T = (u, v) => [
+        a[7] + ((b[7] - a[7]) * u + (c[7] - a[7]) * v) / n,
+        a[8] + ((b[8] - a[8]) * u + (c[8] - a[8]) * v) / n,
+      ];
       for (let u = 0; u < n; u++)
         for (let v = 0; v < n - u; v++) {
-          face([P(u, v), P(u + 1, v), P(u, v + 1)], a.slice(3, 6), m, null, out);
-          if (u + v < n - 1) face([P(u + 1, v), P(u + 1, v + 1), P(u, v + 1)], a.slice(3, 6), m, null, out);
+          face([P(u, v), P(u + 1, v), P(u, v + 1)], a.slice(3, 6), m, [T(u, v), T(u + 1, v), T(u, v + 1)], out);
+          if (u + v < n - 1)
+            face([P(u + 1, v), P(u + 1, v + 1), P(u, v + 1)], a.slice(3, 6), m, [T(u + 1, v), T(u + 1, v + 1), T(u, v + 1)], out);
         }
     }
     for (let i = 6; i < out.length; i += 12) if (out[i] === 20) out[i] = 7;
     return smoothVehicle(out, type === 'bus');
+  }
+  // UV-mapped acrylic lens block so the rear lens face gets optical Fresnel ribs & filament falloff.
+  function rearLensBox(x, y, z, w, h, d, c, m = 2) {
+    const a = x - w / 2,
+      b = x + w / 2,
+      f = z - d / 2,
+      g = z + d / 2,
+      t = y + h,
+      p = [
+        [a, y, f],
+        [b, y, f],
+        [b, t, f],
+        [a, t, f],
+        [a, y, g],
+        [b, y, g],
+        [b, t, g],
+        [a, t, g],
+      ],
+      rimX = [
+        [0.14, 0.5],
+        [0.14, 0.5],
+        [0.14, 0.5],
+        [0.14, 0.5],
+      ],
+      rimY = [
+        [0.5, 0.14],
+        [0.5, 0.14],
+        [0.5, 0.14],
+        [0.5, 0.14],
+      ];
+    [
+      [[0, 1, 2, 3], 0.72, rimY],
+      [[5, 4, 7, 6], 1.0, UV],
+      [[4, 0, 3, 7], 0.88, rimX],
+      [[1, 5, 6, 2], 0.88, rimX],
+      [[3, 2, 6, 7], 0.96, rimY],
+      [[4, 5, 1, 0], 0.72, rimY],
+    ].forEach(([q, k, uv]) => face(q.map((j) => p[j]), shade(c, k), m, uv));
   }
   // Glass sits within a continuous molded rubber gasket, not on top of the paint.
   // A small overlapping flange covers tessellation seams at the original opening.
@@ -3444,10 +3486,18 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       disk(s * 0.675, 0.766, 0.108, 0.082, '#dcd5b8', lit ? 1 : 0);
       for (let i = 0; i < 6; i++) rect(s * 0.456, 0.666 + i * 0.039, 0.08, 0.012, 0.065, '#090a0a');
       rect(s * 0.886, 0.766, 0.064, 0.272, 0.059, '#D78A20');
-      box(s * 0.73, 0.66, rear + 0.015, 0.23, 0.23, 0.03, '#922b24', lit ? 2 : 0);
+      // Multi-chamber rear taillight cluster: dark gasket housing, amber turn signal,
+      // UV-mapped ruby tail/brake lens, frosted reverse lamp, and corner wrap marker.
+      box(s * 0.73, 0.62, rear + 0.015, 0.228, 0.28, 0.028, '#17191a', 7);
+      box(s * 0.73, 0.632, rear + 0.026, 0.208, 0.256, 0.01, '#26292a', 7);
+      box(s * 0.73, 0.822, rear + 0.031, 0.194, 0.06, 0.012, '#cc7d18', 4);
+      rearLensBox(s * 0.73, 0.706, rear + 0.032, 0.194, 0.102, 0.014, '#6b1212', lit ? 2 : 4);
+      box(s * 0.68, 0.638, rear + 0.031, 0.088, 0.054, 0.012, '#c8c2b2', 4);
+      rearLensBox(s * 0.778, 0.638, rear + 0.031, 0.092, 0.054, 0.012, '#7c1814', lit ? 2 : 4);
+      rearLensBox(s * 0.842, 0.706, rear + 0.018, 0.01, 0.102, 0.024, '#751513', lit ? 2 : 4);
       if (lit) {
         lights.push({ p: [s * 0.675, 0.766, nose(0.766) - 0.1], kind: 2 });
-        lights.push({ p: [s * 0.73, 0.78, rear + 0.05], kind: 3 });
+        lights.push({ p: [s * 0.73, 0.757, rear + 0.042], kind: 3 });
       }
     }
     roundedBox(0, 0.4, -1.985, 1.84, 0.16, 0.14, 0.045, '#343936', 7);
@@ -4078,8 +4128,13 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     disk(0.078, -1.192, '#e9dfbc', lit ? 1 : 0);
     if (lit) lights.push({ p: [0, 0.785, -1.2], kind: 2 });
     for (const s of [-1, 1]) {
-      box(s * 0.395, 0.63, 1.025, 0.15, 0.13, 0.03, '#A33125', lit ? 2 : 0);
-      if (lit) lights.push({ p: [s * 0.395, 0.68, 1.045], kind: 3 });
+      // Compact 3-zone keke rear lamp pod: black rubber bezel, amber turn signal,
+      // UV-mapped ruby tail/brake lens, and inboard frosted reverse reflector.
+      box(s * 0.395, 0.635, 1.018, 0.214, 0.12, 0.026, '#17191a', 7);
+      box(s * 0.458, 0.648, 1.031, 0.062, 0.094, 0.012, '#cc7d18', 4);
+      rearLensBox(s * 0.382, 0.648, 1.032, 0.076, 0.094, 0.014, '#6b1212', lit ? 2 : 4);
+      box(s * 0.316, 0.648, 1.031, 0.042, 0.094, 0.012, '#c4beb0', 4);
+      if (lit) lights.push({ p: [s * 0.382, 0.695, 1.042], kind: 3 });
     } // Front apron grille, bumper, mirrors and canopy stitching.
     for (let i = 0; i < 4; i++) {
       let y = 0.63 + i * 0.035;
@@ -5736,13 +5791,14 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     for (const v of traffic)
       for (const l of model(v).lights) {
         let s = l.kind === 2 ? -1 : 1;
+        let brakeBoost = v.brake ? 1 : 0;
         a.push({
           p: local(l.p, v),
           k: l.kind,
-          w: settings.vehicle * (l.kind === 2 ? 1 : v.brake ? 1 : 0.6),
+          w: settings.vehicle * (l.kind === 2 ? 1 : 0.48 + 0.52 * brakeBoost),
           d: [Math.sin(v.a) * s, Math.cos(v.a) * s],
-          c: l.kind === 2 ? [1, 0.94, 0.74] : [1, 0.12, 0.055],
-          r: l.kind === 2 ? 0.44 : 0.3,
+          c: l.kind === 2 ? [1, 0.94, 0.74] : brakeBoost ? [1, 0.14, 0.04] : [0.98, 0.06, 0.02],
+          r: l.kind === 2 ? 0.44 : v.type === 'bus' ? (brakeBoost ? 0.3 : 0.22) : brakeBoost ? 0.23 : 0.16,
         });
       }
     return a;
@@ -5874,13 +5930,23 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       let p = l.p.slice(),
         d = Math.hypot(cam.x - p[0], cam.y - p[1], cam.z - p[2]) || 1;
       if (d > 100 || l.w <= 0) continue;
+      let gain = l.w,
+        rx = l.r,
+        ry = l.r;
       if (l.k >= 2) {
-        if ((cam.x - p[0]) * l.d[0] + (cam.z - p[2]) * l.d[1] <= 0) continue;
-        p[0] += l.d[0] * 0.05;
-        p[2] += l.d[1] * 0.05;
+        let facing = ((cam.x - p[0]) * l.d[0] + (cam.z - p[2]) * l.d[1]) / d;
+        if (facing <= 0.02) continue;
+        let angleFade = Math.pow(C(facing, 0, 1), l.k === 3 ? 1.35 : 0.85);
+        gain *= (l.k === 3 ? 0.56 : 0.68) * angleFade;
+        if (l.k === 3) {
+          rx *= 1.18;
+          ry *= 0.88;
+        }
+        p[0] += l.d[0] * (l.k === 3 ? 0.022 : 0.05);
+        p[2] += l.d[1] * (l.k === 3 ? 0.022 : 0.05);
       } else p = p.map((n, i) => n + (([cam.x, cam.y, cam.z][i] - n) / d) * 0.15);
-      let q = (a, b) => p.map((n, i) => n + l.r * (a * right[i] + b * up[i]));
-      face([q(-1, 1), q(1, 1), q(1, -1), q(-1, -1)], l.c, l.w * (l.k >= 2 ? 0.68 : 1), UV, out);
+      let q = (a, b) => p.map((n, i) => n + a * rx * right[i] + b * ry * up[i]);
+      face([q(-1, 1), q(1, 1), q(1, -1), q(-1, -1)], l.c, gain, UV, out);
     }
     upload(halos, out);
     pose();
