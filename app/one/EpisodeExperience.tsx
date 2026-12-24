@@ -7,6 +7,7 @@ import EpisodeHud from "./EpisodeHud";
 import { EpisodePlayerUsername } from "./PlayerUsername";
 import VenusFund from "./VenusFund";
 import AuctionItem from "./AuctionItem";
+import PowerupsHud from "./PowerupsHud";
 
 export default function EpisodeExperience() {
   return (
@@ -43,8 +44,6 @@ export default function EpisodeExperience() {
         <aside id="episode-stats" aria-label="Episode stats" hidden>
           <EpisodePlayerUsername />
           <dl id="game-population" className="episode-stat-rows">
-            <dt>Runtime</dt>
-            <dd id="episode-timecode">00:00:00</dd>
             <dt>Players</dt><dd data-online="">—</dd>
             <dt>CUPIDs</dt><dd data-npcs="">—</dd>
             <dt>Vehicles</dt><dd id="traffic-count">—</dd>
@@ -82,6 +81,8 @@ export default function EpisodeExperience() {
             <div id="map-cupid-tracker" className="episode-map-tracker episode-map-tracker--hq" />
           </div>
         </aside>
+        <div id="episode-timecode" role="timer" aria-label="Elapsed time">00:00</div>
+        <PowerupsHud />
         <VenusFund />
         <AuctionItem />
         <aside id="auction-targets" aria-labelledby="auction-targets-title" hidden>
@@ -98,14 +99,18 @@ export default function EpisodeExperience() {
         <div className="bbl-letterbox bbl-letterbox-top" aria-hidden="true" />
         <div className="bbl-letterbox bbl-letterbox-bottom" aria-hidden="true" />
         <p id="bbl-achievement" className="venus-label" role="status" hidden>BBL Fully Funded!</p>
-        <svg id="bbl-clock" viewBox="0 0 120 120" aria-hidden="true">
-          <circle cx="60" cy="60" r="55" />
-          {Array.from({ length: 12 }, (_, i) =>
-            <line key={i} x1="60" y1="9" x2="60" y2="15" transform={`rotate(${i * 30} 60 60)`} />)}
-          <line data-hour-hand="" x1="60" y1="60" x2="60" y2="32" />
-          <line data-minute-hand="" x1="60" y1="60" x2="60" y2="19" />
-          <circle cx="60" cy="60" r="2" />
-        </svg>
+        <div id="bbl-clock" hidden aria-hidden="true">
+          <div className="bbl-clock-readout" data-clock-readout="">
+            <span className="bbl-clock-cell bbl-clock-digit" data-clock-char="0">0</span>
+            <span className="bbl-clock-cell bbl-clock-digit" data-clock-char="1">0</span>
+            <span className="bbl-clock-cell bbl-clock-sep" data-clock-char="2">:</span>
+            <span className="bbl-clock-cell bbl-clock-digit" data-clock-char="3">0</span>
+            <span className="bbl-clock-cell bbl-clock-digit" data-clock-char="4">0</span>
+            <span className="bbl-clock-cell bbl-clock-sep" data-clock-char="5">:</span>
+            <span className="bbl-clock-cell bbl-clock-digit" data-clock-char="6">0</span>
+            <span className="bbl-clock-cell bbl-clock-digit" data-clock-char="7">0</span>
+          </div>
+        </div>
         <p id="bbl-time-title" className="venus-label" hidden>24 HOURS LATER…</p>
         <p id="bbl-cinematic-status" role="status" hidden />
         <GameButton type="button" size="small" id="bbl-skip">Skip Cinematic</GameButton>

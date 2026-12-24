@@ -16,8 +16,19 @@ function load(file, imports, globals = {}) {
 }
 
 const gameButton = load('components/GameButton.tsx', {});
+const howToPlayModal = load('components/venus-scene/HowToPlayModal.tsx', {
+  '@/components/GameButton': gameButton,
+  './SceneInfoModal.module.css': { default: {} },
+});
+const sceneInfoModal = load('components/venus-scene/SceneInfoModal.tsx', {
+  '@/components/GameButton': gameButton,
+  './IgunStreetIRL': { default: () => null },
+  './SceneInfoModal.module.css': { default: {} },
+});
 const auctionImports = {
   '@/components/GameButton': gameButton,
+  '@/components/venus-scene/HowToPlayModal': howToPlayModal,
+  '@/components/venus-scene/SceneInfoModal': sceneInfoModal,
   '../auctioneer/proceeds': load('app/auctioneer/proceeds.ts', {}),
   './Runway': { default: () => null },
   './MissionBriefing': load('app/one/MissionBriefing.tsx', { '@/components/GameButton': gameButton, './funding': load('app/one/funding.ts', {}), './missionHints': load('app/one/missionHints.ts', {}) }),
@@ -46,8 +57,10 @@ test('home renders Episode One with its stylesheet, title and Play button', () =
   assert.equal(home.default, episode.default);
   const html = renderToStaticMarkup(React.createElement(home.default));
   assert.match(html, /episode-entry-scene/);
-  assert.match(html, /<h1 class="intro-title" aria-label="unconditionally"><span>unconditionally<\/span><\/h1>.*Play/);
-  assert.doesNotMatch(html, /BBL/);
+  assert.match(html, /<h1 class="intro-title" aria-label="unconditionally"><span>unconditionally<\/span><\/h1>.*<nav class="title-menu" aria-label="Main menu">.*Play.*How to Play.*About.*<\/nav>/);
+  assert.match(html, /id="how-to-play-modal"/);
+  assert.match(html, /id="info-modal"/);
+  assert.doesNotMatch(html, /id="replay-intro"/);
   assert.doesNotMatch(html, /Opponents of repatriation/);
   assert.doesNotMatch(html, /episode-entry-portrait/);
   assert.doesNotMatch(html, /optimized/i);
@@ -93,6 +106,7 @@ test('Play prepares Venus B once while HOLD leaves the scene hidden without an a
     },
   };
   let assignedUsername = null;
+  const info = { open: true, close() { this.open = false; } };
   const Entry = load('app/one/EpisodeEntry.tsx', {
     ...auctionImports,
     react: hooks,
@@ -108,7 +122,9 @@ test('Play prepares Venus B once while HOLD leaves the scene hidden without an a
     '@/lib/title-theme': load('lib/title-theme.ts', {}),
     '../../public/episode-one/character-shadow': load('public/episode-one/character-shadow.js', {}),
   }, {
-    window, AbortController, AbortSignal, crypto: require('node:crypto'),
+    window,
+    document: { getElementById: id => (id === 'info-modal' ? info : null) },
+    AbortController, AbortSignal, crypto: require('node:crypto'),
     localStorage: {
       getItem: key => key === 'bbl-intro-visitor' ? visitor : key === 'unconditional-username' ? assignedUsername : rememberedChoice,
       setItem: (key, value) => {
@@ -155,7 +171,7 @@ test('Play prepares Venus B once while HOLD leaves the scene hidden without an a
   effects.find(effect => effect.name === 'scheduleIntroSlide')();
   assert.equal(scheduledSlide, undefined);
   findButton('Play')();
-  for (const text of ['2666', 'But', 'After all,']) {
+  for (const text of ['2097', 'But', 'After all,']) {
     assert.ok(renderToStaticMarkup(render()[1]).includes(text));
     findButton('Continue')();
   }
@@ -175,7 +191,7 @@ test('Play prepares Venus B once while HOLD leaves the scene hidden without an a
   findButton('Reconsider')();
   await findButton('Fund')();
   assert.deepEqual(submissions, [{ visitor, choice: 'HOLD' }, { visitor, choice: 'FUND' }]);
-  assert.match(assignedUsername, /^Unconditional_[A-Z][a-z]+$/);
+  assert.match(assignedUsername, /^unconditional_[a-z]+$/i);
   const missionHtml = renderToStaticMarkup(render()[1]);
   assert.ok(missionHtml.includes(assignedUsername), 'Fund mission page should display the generated username');
   assert.match(missionHtml, /YOUR MISSION.*\$17,145/);
@@ -199,14 +215,12 @@ test('Play prepares Venus B once while HOLD leaves the scene hidden without an a
   assert.equal(panel, false);
 
   // Run the mounted scene effects without starting WebGL.
-  let begin;
-  const info = {
-    open: true, close() { this.open = false; },
-    querySelector: () => ({ addEventListener: (_, fn) => { begin = fn; } }),
-  };
-  activeScene.ref.current = { querySelector: () => info, focus() {} };
+  const renderedAfterStart = render();
+  activeScene.ref.current = { focus() {} };
   replay.ref.current = { showModal() { this.open = true; }, close() { this.open = false; } };
   effects.forEach(effect => effect());
+  const begin = findButton('Replay Intro', React.createElement(React.Fragment, null, renderedAfterStart[4].props.children));
+  assert.ok(begin, 'Replay Intro button should appear inside About modal during gameplay');
   function replayButton(name) { return findButton(name, render()[2]); }
   begin();
   assert.equal(info.open, false);

@@ -21,7 +21,10 @@ export default function GameSettings() {
   <dialog id="scene-settings" data-panel-surface="glass" aria-labelledby="settings-title">
     <h2 id="settings-title">Paused</h2>
     <div id="pause-actions">
-      <GameButton type="button" id="resume-game">Resume</GameButton>
+      <GameButton fullWidth type="button" id="resume-game">Resume</GameButton>
+      <GameButton fullWidth type="button" id="restart-chapter" className="pause-menu-secondary">Restart Chapter</GameButton>
+      <GameButton fullWidth type="button" id="pause-about" className="pause-menu-secondary">About</GameButton>
+      <GameButton fullWidth type="button" id="return-to-title" className="pause-menu-secondary">Return to Title</GameButton>
     </div>
     <div id="settings-options" hidden>
       <GameButton size="icon" type="button" id="settings-back" aria-label="Close Settings">×</GameButton>

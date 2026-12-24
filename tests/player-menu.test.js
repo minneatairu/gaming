@@ -3,122 +3,219 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 
-function setup(storage = new Map()) {
-  const buttons = {}, actions = {};
-  for (const player of ['walker', 'mother', 'odeshi', 'B', 'Q']) {
-    actions[player] = { dataset: { equip: player }, setAttribute(k, v) { this[k] = v; } };
-    buttons[player] = {
-      parentElement: { querySelector: selector => selector === '[data-equip]' ? actions[player] : {} },
-      dataset: { player, description: player.length > 1 ? player : undefined },
-      querySelector: () => ({}),
-      toggleAttribute(key, enabled) { this[key] = enabled; },
-      hasAttribute(key) { return Boolean(this[key]); },
+function setup(storage = new Map(), extraOptions = {}) {
+  const dialogButtons = {};
+  for (const player of ['B', 'Q']) {
+    dialogButtons[player] = {
+      dataset: { player },
       setAttribute(key, value) { this[key] = value; },
     };
   }
-  const trigger = { classList: new Set(), addEventListener(_, fn) { this.open = fn; } };
-  trigger.classList.remove = trigger.classList.delete;
-  const counter = {};
-  const tabs = ['character', 'upgrades'].map(id => ({
-    getAttribute: () => id, setAttribute(key, value) { this[key] = value; }, focus() {},
-  }));
-  const fields = {};
-  const dialog = {
-    querySelector: selector => fields[selector] ??= {},
-    querySelectorAll: selector => ({
-      '[data-player]': Object.values(buttons), '[role=tab]': tabs,
-      '[data-unlocks]': [counter],
-    })[selector],
-    addEventListener(name, fn) { this[name] = fn; }, showModal() { this.open = true; },
+
+  const slots = {};
+  const slotTimers = {};
+  const slotStatuses = {};
+  ['walker', 'mother', 'odeshi'].forEach((key, index) => {
+    const timer = { hidden: true, textContent: '' };
+    const status = { textContent: '' };
+    const attrs = new Map();
+    const styles = new Map();
+    slotTimers[key] = timer;
+    slotStatuses[key] = status;
+    slots[key] = {
+      dataset: { powerup: key, state: 'locked', hotkey: String(index + 1) },
+      parentElement: { querySelector: selector => selector === '[data-powerup-status]' ? status : null },
+      querySelector: selector => selector === '[data-powerup-timer]' ? timer : null,
+      style: { setProperty: (prop, val) => styles.set(prop, val), getProperty: prop => styles.get(prop) },
+      setAttribute(name, value) { this[name] = value; attrs.set(name, value); },
+      getAttribute(name) { return attrs.get(name) ?? null; },
+      removeAttribute(name) { delete this[name]; attrs.delete(name); },
+      toggleAttribute(name, enabled) {
+        if (enabled) { this[name] = true; attrs.set(name, ''); }
+        else { delete this[name]; attrs.delete(name); }
+      },
+      hasAttribute(name) { return attrs.has(name); },
+      focus() { this.focused = true; },
+      blur() { this.blurred = true; },
+    };
+  });
+
+  const hudAttrs = new Map();
+  const hud = {
+    querySelectorAll: selector => selector === '[data-powerup]' ? Object.values(slots) : [],
+    addEventListener(name, fn) { this[name] = fn; },
+    toggleAttribute(name, enabled) {
+      if (enabled) hudAttrs.set(name, '');
+      else hudAttrs.delete(name);
+    },
+    hasAttribute(name) { return hudAttrs.has(name); },
   };
+
+  const trigger = { addEventListener(_, fn) { this.open = fn; } };
+  const closeBtn = { focus() { this.focused = true; } };
+  const fields = { 'form button[type="submit"]': closeBtn };
+  const dialog = {
+    open: false,
+    querySelector: selector => fields[selector] ??= {},
+    querySelectorAll: selector => selector === '[data-player]' ? Object.values(dialogButtons) : [],
+    addEventListener(name, fn) { this[name] = fn; },
+    showModal() { this.open = true; },
+  };
+
+  const windowListeners = {};
+  const gamepads = [];
   const create = vm.runInNewContext(fs.readFileSync('public/episode-one/player-menu.js', 'utf8')
     .replace('export ', '') + '\ncreatePlayerMenu', {
     AbortController,
-    document: { getElementById: id => id === 'players-btn' ? trigger : dialog, querySelector: () => null },
+    window: { addEventListener(name, fn) { windowListeners[name] = fn; } },
+    navigator: { getGamepads: () => gamepads },
+    document: {
+      getElementById: id => id === 'players-btn' ? trigger : id === 'powerups-hud' ? hud : dialog,
+      querySelector: () => null,
+    },
     localStorage: { getItem: key => storage.get(key), setItem: (key, value) => storage.set(key, value) },
+    setTimeout: () => 1,
+    clearTimeout() {},
   });
+
   const played = [];
-  const player = { active: true, entranceCameraActive: false, switchPlayer: key => played.push(key) };
+  const changes = [];
+  const unlocks = [];
+  let pauseCalls = 0;
+  const player = { active: true, entranceCameraActive: false, switchPlayer: key => { played.push(key); } };
   const preview = [];
-  const travel = create(player, () => {}, () => {}, { show: visible => preview.push(visible) });
-  const choose = key => dialog.click({ target: { closest: () => buttons[key] } });
-  const equip = key => dialog.click({ target: { closest: () => actions[key] } });
-  return { equip, actions, preview, tabs, fields, travel, trigger, dialog, buttons, counter, choose, played, player };
+  const travel = create(
+    player,
+    (variant, name, meta) => changes.push({ variant, name, meta }),
+    () => { pauseCalls += 1; },
+    { show: visible => preview.push(visible) },
+    (name, key) => unlocks.push({ name, key }),
+    extraOptions,
+  );
+  const clickDialog = key => dialog.click({ target: { closest: () => dialogButtons[key] } });
+  const clickSlot = (key, detail = 1) => hud.click({ detail, target: { closest: () => slots[key] } });
+  return {
+    travel, trigger, dialog, dialogButtons, hud, slots, slotTimers, slotStatuses,
+    played, changes, unlocks, preview, player, windowListeners, gamepads,
+    get pauseCalls() { return pauseCalls; },
+    clickDialog, clickSlot,
+  };
 }
 
-test('VENUS retains travel unlocks when switching embodiments and reopening', async () => {
+test('Power-ups HUD preserves travel unlocks, persists, and activates directly without pausing or opening Profile', async () => {
   const storage = new Map();
-  const { travel, trigger, buttons, choose, played, counter, equip, actions, player } = setup(storage);
-  travel(99.5);
-  trigger.open();
-  assert.equal(counter.textContent, '0 / 3');
-  await choose('walker');
-  assert.deepEqual(played, []);
-  travel(0.5);
-  assert.ok(trigger.classList.has('has-unlock'));
-  trigger.open();
-  assert.ok(!trigger.classList.has('has-unlock'));
-  assert.equal(buttons.mother['data-locked'], true);
-  await choose('walker');
-  assert.deepEqual(played, []);
-  await equip('walker');
-  player.variant = 'Q';
-  trigger.open();
-  assert.equal(buttons.B.hidden, true);
-  assert.equal(buttons.Q.hidden, false);
-  assert.equal(buttons.Q['aria-pressed'], 'true');
-  travel(200);
-  trigger.open();
-  assert.equal(counter.textContent, '2 / 3');
-  await choose('mother');
-  assert.deepEqual(played, ['walker']);
-  await equip('mother');
-  await choose('B');
-  assert.equal(buttons.B.hidden, true);
-  await choose('odeshi');
-  assert.equal(actions.odeshi.disabled, true);
-  await equip('odeshi');
-  assert.deepEqual(played, ['walker', 'mother']);
+  const env = setup(storage);
+
+  // Below 100m all slots remain locked.
+  env.travel(99.5);
+  assert.equal(env.slots.walker.dataset.state, 'locked');
+  assert.equal(env.slots.mother.dataset.state, 'locked');
+  assert.equal(env.slots.odeshi.dataset.state, 'locked');
+  assert.equal(env.hud.hasAttribute('data-has-unlock'), false);
+  await env.clickSlot('walker');
+  assert.deepEqual(env.played, []);
+
+  // Crossing 100m unlocks The Giant on the HUD directly.
+  env.travel(0.5);
+  assert.equal(env.slots.walker.dataset.state, 'available');
+  assert.equal(env.slots.mother.dataset.state, 'locked');
+  assert.equal(env.hud.hasAttribute('data-has-unlock'), true);
+  assert.deepEqual(env.unlocks, [{ name: 'The Giant', key: 'walker' }]);
+
+  // Activating from HUD switches immediately without opening #players-dialog or calling syncPause.
+  await env.clickSlot('walker');
+  assert.deepEqual(env.played, ['walker']);
+  assert.equal(env.slots.walker.dataset.state, 'active');
+  assert.equal(env.slots.walker['aria-pressed'], 'true');
+  assert.equal(env.dialog.open, false);
+  assert.equal(env.pauseCalls, 0);
+  assert.equal(env.changes.at(-1).name, 'The Giant');
+  assert.equal(env.changes.at(-1).meta.source, 'hud');
+
+  // Crossing 300m unlocks The Chameleon; Odeshi remains locked.
+  env.travel(200);
+  assert.equal(env.slots.mother.dataset.state, 'available');
+  assert.equal(env.slots.odeshi.dataset.state, 'locked');
+  await env.clickSlot('mother');
+  await env.clickSlot('odeshi');
+  assert.deepEqual(env.played, ['walker', 'mother']);
+  assert.equal(env.slots.mother.dataset.state, 'active');
+  assert.equal(env.slots.walker.dataset.state, 'available');
+
+  // Reloading restores persisted distance unlocks from localStorage.
   const reload = setup(storage);
-  reload.trigger.open();
-  assert.equal(reload.buttons.mother['data-locked'], false);
-  assert.equal(reload.buttons.odeshi['data-locked'], true);
-  assert.equal(reload.buttons.B['aria-pressed'], 'true');
+  assert.equal(reload.slots.walker.dataset.state, 'available');
+  assert.equal(reload.slots.mother.dataset.state, 'available');
+  assert.equal(reload.slots.odeshi.dataset.state, 'locked');
 });
 
-test('closing VENUS cancels pending changes', async () => {
-  const { trigger, dialog, buttons, equip, player, travel } = setup();
-  travel(100);
+test('Keyboard hotkeys (1-3) and controller buttons activate available power-ups directly', async () => {
+  const env = setup();
+  env.travel(300);
+
+  let prevented = false;
+  env.windowListeners.keydown({
+    code: 'Digit1',
+    preventDefault() { prevented = true; },
+    target: { closest: () => null },
+  });
+  await Promise.resolve();
+  assert.equal(prevented, true);
+  assert.deepEqual(env.played, ['walker']);
+  assert.equal(env.slots.walker.dataset.state, 'active');
+
+  // Controller RB (button 5) activates slot 2 (The Chameleon).
+  env.gamepads[0] = {
+    index: 0,
+    connected: true,
+    buttons: Array.from({ length: 16 }, (_, idx) => ({ pressed: idx === 5 })),
+  };
+  env.travel.tick();
+  await Promise.resolve();
+  assert.deepEqual(env.played, ['walker', 'mother']);
+  assert.equal(env.slots.mother.dataset.state, 'active');
+});
+
+test('Power-ups HUD displays active duration, exhausted state, and cooldown timer inside the slot', async () => {
+  const runtime = {
+    walker: { remaining: 14.2, duration: 20 },
+    mother: { exhausted: true, cooldown: 8.4, cooldownDuration: 16 },
+  };
+  const env = setup(new Map(), { getPowerupStatus: key => runtime[key] ?? null });
+  env.travel(300);
+  await env.clickSlot('walker');
+  env.travel.tick();
+
+  assert.equal(env.slots.walker.dataset.state, 'active');
+  assert.equal(env.slotTimers.walker.hidden, false);
+  assert.equal(env.slotTimers.walker.textContent, '15s');
+  assert.equal(env.slots.walker.hasAttribute('data-has-timer'), true);
+
+  assert.equal(env.slots.mother.dataset.state, 'exhausted');
+  assert.equal(env.slotTimers.mother.hidden, false);
+  assert.equal(env.slotTimers.mother.textContent, '9s');
+  assert.equal(env.slots.mother['aria-disabled'], 'true');
+  // Exhausted power-up cannot be activated.
+  await env.clickSlot('mother');
+  assert.deepEqual(env.played, ['walker']);
+});
+
+test('Profile modal focuses on Venus customizer, shows live preview on open/close, and cancels pending dialog switch on close', async () => {
+  const env = setup();
+  env.travel(100);
+  await env.clickSlot('walker');
+
+  // Opening Profile modal shows live style preview without tabs.
+  env.trigger.open();
+  assert.deepEqual(env.preview, [true]);
+  assert.equal(env.dialogButtons.B.hidden, false);
+  assert.equal(env.dialogButtons.Q.hidden, true);
+
   let pending;
-  player.switchPlayer = (_, signal) => { pending = signal; };
-  trigger.open();
-  const result = equip('walker');
-  dialog.close();
-  await result;
+  env.player.switchPlayer = (_, signal) => new Promise(() => { pending = signal; });
+  const pendingSwitch = env.clickDialog('B');
+  env.dialog.close();
   assert.equal(pending.aborted, true);
-  trigger.open();
-  assert.equal(buttons.B['aria-pressed'], 'true');
-});
-
-test('VENUS shows locked portrait details without switching and reopens on Character', async () => {
-  const { trigger, dialog, tabs, choose, played, buttons } = setup();
-  trigger.open();
-  tabs[1].onclick();
-  assert.equal(tabs[1]['aria-selected'], 'true');
-  await choose('mother');
-  assert.equal(buttons.mother['aria-pressed'], 'true');
-  assert.equal(buttons.mother['data-locked'], true);
-  assert.deepEqual(played, []);
-  dialog.close();
-  trigger.open();
-  assert.equal(tabs[0]['aria-selected'], 'true');
-});
-
-test('Style Venus preview follows the Character tab and dialog visibility', () => {
-  const { trigger, tabs, dialog, preview } = setup();
-  trigger.open();
-  tabs[1].onclick();
-  tabs[0].onclick();
-  dialog.close();
-  assert.deepEqual(preview, [true, false, true, false]);
+  assert.deepEqual(env.preview, [true, false]);
+  void pendingSwitch;
 });

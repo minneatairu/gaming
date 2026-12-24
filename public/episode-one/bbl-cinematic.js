@@ -5,8 +5,10 @@ export function createBblCinematic({ THREE, root, world, camera, controls, stree
   const overlay = root.querySelector('#bbl-cinematic');
   const shot = id => overlay.querySelector('#bbl-' + id);
   const clock = shot('clock');
-  const hour = clock.querySelector('[data-hour-hand]');
-  const minute = clock.querySelector('[data-minute-hand]');
+  const clockReadout = clock?.querySelector?.('[data-clock-readout]') ?? clock;
+  const clockCells = clockReadout?.querySelectorAll
+    ? Array.from(clockReadout.querySelectorAll('[data-clock-char]'))
+    : [];
   const skip = shot('skip');
   const vector = point => new THREE.Vector3(point.x, point.y, point.z);
   const mix = (from, to, t) => from.clone().lerp(to, t);
@@ -14,13 +16,56 @@ export function createBblCinematic({ THREE, root, world, camera, controls, stree
   const ease = t => t * t * (3 - 2 * t);
   const turn = (a, b, t) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * t;
   const filmHud = '#episode-hud, #idia-directions, #controls-container, #roster-list, #street-read-prompt';
+  const CLOCK_FONT_SPEC = '700 48px "overtime-lcd-pro"';
+  const CLOCK_FONT_TIMEOUT = 2.5;
+  const CLOCK_HOLD_SECONDS = 0.75;
+  const DAY_SECONDS = 24 * 60 * 60;
   let active = false, started = false, restoring = 0, summary = false;
   let mutedLevel = 1, speed = 1, tickAt, savedPower, lastPower, cast, origin, clinic;
   let route, cameraStart, targetStart, waitingSpot, yaw, quadReady, bipedReady, requestPending, skipRequested;
   let cameraHeading = 0, cameraReach = 1, trackingSide = 1, walkShot = -1;
   let walkPos = null, dodgeOffset = new THREE.Vector3();
+  let clockFontReady = false, clockFontRequested = false, clockFontWait = 0;
 
   function text(element, visible) { element.toggleAttribute('hidden', !visible); }
+  function formatDigitalClock(totalSeconds) {
+    const clamped = Math.max(0, Math.min(DAY_SECONDS, Math.floor(totalSeconds)));
+    if (clamped >= DAY_SECONDS) return '24:00:00';
+    const hours = Math.floor(clamped / 3600);
+    const minutes = Math.floor((clamped % 3600) / 60);
+    const seconds = clamped % 60;
+    return (
+      String(hours).padStart(2, '0') + ':' +
+      String(minutes).padStart(2, '0') + ':' +
+      String(seconds).padStart(2, '0')
+    );
+  }
+  function setClockText(formatted) {
+    if (clock?.dataset) clock.dataset.time = formatted;
+    if (clockCells.length === 8) {
+      for (let i = 0; i < 8; i++) {
+        if (clockCells[i].textContent !== formatted[i]) clockCells[i].textContent = formatted[i];
+      }
+    } else if (clockReadout) {
+      clockReadout.textContent = formatted;
+    }
+  }
+  function ensureClockFont() {
+    if (clockFontReady || clockFontRequested) return;
+    clockFontRequested = true;
+    const fonts = typeof document !== 'undefined' ? document.fonts : null;
+    if (!fonts || typeof fonts.load !== 'function') {
+      clockFontReady = true;
+      return;
+    }
+    const ready = fonts.ready?.catch?.(() => {}) ?? Promise.resolve();
+    Promise.all([
+      fonts.load(CLOCK_FONT_SPEC, '0123456789:').catch(() => []),
+      ready.then(() => fonts.load(CLOCK_FONT_SPEC, '0123456789:').catch(() => [])),
+    ]).then(() => {
+      clockFontReady = true;
+    });
+  }
   function setPower(value) {
     if (value === lastPower) return;
     lastPower = value;
@@ -319,6 +364,8 @@ export function createBblCinematic({ THREE, root, world, camera, controls, stree
     speed = 1;
     setPower(savedPower);
     text(clock, false);
+    if (clock?.style) clock.style.opacity = '';
+    if (clockReadout?.style) clockReadout.style.opacity = '';
     text(shot('time-title'), false);
     text(shot('achievement'), false);
     text(shot('cinematic-status'), false);
@@ -353,38 +400,58 @@ export function createBblCinematic({ THREE, root, world, camera, controls, stree
       setDoor(ease(Math.min(1, t * 3)));
       entranceCamera(dt);
     } },
-    { duration: config.lapse, enter() {
+    { duration: 0, enter() {
       cashSequence?.depart();
       hideInside();
       setDoor(0);
       prepareForm('Q', () => { quadReady = true; hideInside(); });
+      clockFontWait = 0;
+      ensureClockFont();
       text(clock, true);
+      if (clock?.style) clock.style.opacity = '1';
+      if (clockReadout?.style) clockReadout.style.opacity = clockFontReady ? '1' : '0';
+      setClockText('00:00:00');
+      entranceCamera(0);
+    }, frame(_t, _elapsed, dt) {
+      clockFontWait += dt;
+      if (clockFontWait >= CLOCK_FONT_TIMEOUT) clockFontReady = true;
+      if (clockFontReady && clockReadout?.style) clockReadout.style.opacity = '1';
+    }, next: () => Boolean(clockFontReady || skipRequested) },
+    { duration: config.lapse, enter() {
+      text(clock, true);
+      if (clock?.style) clock.style.opacity = '1';
+      if (clockReadout?.style) clockReadout.style.opacity = '1';
+      setClockText('00:00:00');
       tickAt = 0;
       speed = config.lapseSpeed;
-      entranceCamera(0);
     }, frame(t, elapsed) {
-      const accelerated = t ** 2;
-      hour.setAttribute('transform', 'rotate(' + (720 * accelerated) + ' 60 60)');
-      minute.setAttribute('transform', 'rotate(' + (8640 * accelerated) + ' 60 60)');
-      clock.style.opacity = String(Math.min(0.82, t * 9));
+      const holdDuration = Math.min(config.clockHold ?? CLOCK_HOLD_SECONDS, config.lapse * 0.4);
+      const countSpan = Math.max(0.05, 1 - holdDuration / config.lapse);
+      const countProgress = clamp(t / countSpan, 0, 1);
+      const paced = countProgress >= 1 ? 1 : (0.3 * countProgress + 0.7 * ease(countProgress));
+      setClockText(formatDigitalClock(paced * DAY_SECONDS));
+      if (clock?.style) clock.style.opacity = '1';
+      if (clockReadout?.style) clockReadout.style.opacity = '1';
       mutedLevel = THREE.MathUtils.lerp(1, config.ambienceFloor, ease(Math.min(1, t * 2)));
       setPower(t > 0.12 && t < 0.42 || t > 0.63 && t < 0.82);
-      if (elapsed >= tickAt && t < 0.99) {
+      if (countProgress < 1 && elapsed >= tickAt) {
         sound('tick');
-        tickAt = elapsed + THREE.MathUtils.lerp(config.tickStart, config.tickEnd, Math.sqrt(t));
+        tickAt = elapsed + THREE.MathUtils.lerp(config.tickStart, config.tickEnd, Math.sqrt(countProgress));
       }
     } },
     { duration: config.title, enter() {
       speed = 1;
       mutedLevel = 0;
       setPower(savedPower);
+      setClockText('24:00:00');
       text(shot('time-title'), true);
     }, frame(t) {
-      clock.style.opacity = String(Math.max(0, 0.82 - 5 * t));
+      if (clock?.style) clock.style.opacity = String(Math.max(0, 1 - 4.5 * t));
       shot('time-title').style.opacity = String(Math.min(1, t * 6, (1 - t) * 7));
     } },
     { duration: config.silence, enter() {
       text(clock, false);
+      if (clock?.style) clock.style.opacity = '';
       text(shot('time-title'), false);
     }, next: () => quadReady && !skipRequested },
     { duration: config.reveal, enter: () => { setDoor(1); sound('reveal'); }, frame(t, _, dt) {
@@ -467,6 +534,8 @@ export function createBblCinematic({ THREE, root, world, camera, controls, stree
       root.dataset.bblCinematic = 'achievement';
       overlay.hidden = false;
       text(clock, false);
+      setClockText('00:00:00');
+      ensureClockFont();
       text(shot('achievement'), true);
       sound('achievement');
       skip.addEventListener('click', skipToReveal);

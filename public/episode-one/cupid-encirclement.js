@@ -426,13 +426,15 @@ export function createCupidEncirclement({
     });
   }
 
-  // Find the most relevant active golden ball Venus is trying to reach.
+  // Find the most relevant active valid golden ball Venus is trying to reach.
+  // Cupids recognize wrong/decoy items (valid === false) and ignore them.
   function findPriorityBall(venusPos, balls) {
     if (!balls?.length) return null;
     let announced = null;
     let nearest = null;
     let nearestDist = Infinity;
     for (const b of balls) {
+      if (b.valid === false) continue;
       const d = Math.hypot(b.x - venusPos.x, b.z - venusPos.z);
       if (b.announced) announced = { ...b, dist: d };
       if (d < nearestDist) {
@@ -801,7 +803,7 @@ export function createCupidEncirclement({
       ringGuards = ringGuards.filter(g => available.includes(g));
       // Continuously adapt Cupid count to the actual walkable space around Venus so they
       // release extra Cupids instead of squeezing if she enters a narrow spot.
-      const targetStillPresent = !targetBallId || balls.some(b => b.id === targetBallId);
+      const targetStillPresent = !targetBallId || balls.some(b => b.id === targetBallId && b.valid !== false);
       const priorityBall = findPriorityBall(venusPos, balls);
       const walkedAwayFromItem = !priorityBall || priorityBall.dist > INTERCEPT_ABORT_RANGE;
       if (targetStillPresent && priorityBall && priorityBall.dist > 1) {
@@ -886,7 +888,7 @@ export function createCupidEncirclement({
     } else if (phase === 'encircling') {
       ringTime += dt;
       ringGuards = ringGuards.filter(g => available.includes(g));
-      const targetCollected = Boolean(targetBallId && !balls.some(b => b.id === targetBallId));
+      const targetCollected = Boolean(targetBallId && !balls.some(b => b.id === targetBallId && b.valid !== false));
       if (targetCollected) {
         triggerScatter(guards, 'collected');
       } else if (ringGuards.length < MIN_RING_GUARDS) {

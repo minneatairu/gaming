@@ -8,7 +8,6 @@ export default function SceneControls() {
       <div id="controls-container" aria-label="Scene controls">
       <div className="scene-control-icons">
         <GameButton size="icon" id="players-btn" type="button" aria-label="VENUS" title="VENUS" aria-haspopup="dialog" aria-controls="players-dialog">
-          <span className="unlock-dot" aria-hidden="true" />
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" aria-hidden="true">
             <circle cx="12" cy="7" r="4" />
             <path d="M3 22v-2a9 7 0 0 1 18 0v2Z" />
@@ -21,7 +20,7 @@ export default function SceneControls() {
             <circle cx="10" cy="7" r="4" />
           </svg>
         </GameButton> */}
-        <GameButton size="icon" id="info-btn" type="button" aria-haspopup="dialog" aria-controls="info-modal" aria-label="Information" title="About BBL">
+        <GameButton size="icon" id="info-btn" type="button" aria-haspopup="dialog" aria-controls="how-to-play-modal" aria-label="How to Play" title="How to Play">
         <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
           <path d="M7.5 7.5a4.5 4.5 0 1 1 7.1 3.7c-1.7 1.2-2.6 2-2.6 3.8"
             stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />

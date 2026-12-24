@@ -29,12 +29,13 @@
   backdrop-filter: var(--panel-surface-backdrop);
 }
 .menu header form { justify-self: end; }
-.menu header form, .menu [role=tablist] { font-size: min(5cqw, 30px); }
-.menu [role=tablist] {
+.menu header form, .menu .title { font-size: min(5cqw, 30px); }
+.menu .title {
   grid-column: 2;
-  display: flex;
-  justify-content: center;
-  gap: clamp(14px, 4cqw, 42px);
+  margin: 0;
+  text-align: center;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
 }
 .menu button { color: inherit; cursor: pointer; background: none; }
 .menu button:disabled { cursor: default; }
@@ -59,47 +60,15 @@
   border-radius: 22px;
   background: linear-gradient(rgb(0 0 0 / 54%), rgb(0 0 0 / 54%)), url('/venus/frame.webp') center / cover;
 }
-.menu [role=tab] { font: inherit; border: 0; padding: 6px 0; }
-.menu [role=tab][aria-selected=false]:not(:hover, :focus-visible) { opacity: .7; }
-.menu button:not([role=tab]):enabled:hover { color: white; opacity: 1; }
-.character:not([hidden]), .upgrades:not([hidden]) {
+.menu button:enabled:hover { color: white; opacity: 1; }
+.character:not([hidden]) {
   flex: 1 0 auto;
   display: flex;
   flex-direction: column;
   justify-content: safe center;
   padding-block: 1rem;
-}
-.upgrades:not([hidden]) {
   text-shadow: none;
   -webkit-text-stroke: 0;
-}
-.row { align-items: start; row-gap: 16px; }
-.upgrade { display: grid; align-content: start; justify-items: center; min-width: 0; container-type: inline-size; }
-.upgrade .medal { width: 100%; }
-.upgrade .opening { background: #000; }
-.upgrade .opening img { top: 10%; height: 80%; object-fit: contain; }
-.fabric {
-  position: absolute;
-  inset: 12% 18%;
-  border-radius: 55% 12% 52% 14%;
-  background: repeating-linear-gradient(115deg, #300510, #841924 12%, #300510 21%);
-}
-.sr { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
-.menu .details {
-  border: 0;
-  padding: 0;
-  opacity: 1;
-  min-height: 32px;
-  width: 100%;
-  /* Offset the blank space above the curved text relative to the 360-unit oval. */
-  margin: -18cqw 0 0;
-  font-family: var(--app-font);
-  color: var(--cupid-id-text-color, #10b981);
-}
-.details svg { display: block; width: 100%; overflow: visible; }
-@media (max-width: 600px) {
-  .menu:has(.upgrades:not([hidden])) { padding-inline: 10px; }
-  .row { column-gap: 4px; }
 }
 .menu [role=status] { text-align: center; }
 @media (max-width: 520px) {
@@ -107,21 +76,13 @@
 }
 @media (max-height: 500px) {
   .menu { padding-bottom: 4px; }
-  .menu [role=tab] { padding: 4px 0; }
 }
 
 .menu button { text-shadow: inherit; }
-@container (max-width: 380px) {
-  .menu [role=tablist] { flex-wrap: wrap; }
-}
 
-.menu:has(.upgrades:not([hidden])), .menu:has(.character:not([hidden])) {
+.menu:has(.character:not([hidden])) {
   width: min(100vw, 1080px);
   padding-inline: clamp(8px, 3vw, 36px);
-}
-.character:not([hidden]) {
-  text-shadow: none;
-  -webkit-text-stroke: 0;
 }
 .pair { row-gap: var(--link-gap); }
 .pair > .medal[hidden] { display: none; }
@@ -130,7 +91,7 @@
   justify-self: center;
   width: calc((100% - var(--gap)) / 2);
 }
-.pair, .row {
+.pair {
   --link-gap: calc(clamp(28px, 5dvh, 56px) + 12px);
   --blue: #19a0f5;
   display: grid;
@@ -147,7 +108,7 @@
   border-radius: 50%;
 }
 .medal svg { display: block; width: 100%; height: auto; }
-.medal text, .details text {
+.medal text {
   font-family: var(--app-font);
   font-size: 30px;
   fill: var(--cupid-id-text-color, #10b981);
@@ -281,7 +242,7 @@
   color: #ffe12f;
   text-shadow: 2px 2px var(--blue);
 }
-.menu .upgrades button:focus-visible, .menu .character button:focus-visible { outline: 2px solid #f4e6d0; outline-offset: 3px; }
+.menu .character button:focus-visible { outline: 2px solid #f4e6d0; outline-offset: 3px; }
 @container (max-width: 640px) {
   .controls {
     grid-template-columns: 2fr 1fr 1fr;

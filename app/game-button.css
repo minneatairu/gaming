@@ -90,7 +90,30 @@
     [data-game-button], [data-game-button]::before { transition: none !important; }
   }
   .intro-responses [data-game-button] { padding-inline: .4em !important; }
-  #scene-settings [role=tab], #info-modal [role=tab] { padding-inline: .25em !important; }
+  #scene-settings [role=tab], #info-modal [role=tab], #how-to-play-modal [role=tab] { padding-inline: .25em !important; }
+
+  /* Subordinate menu actions keep the same pill and 3D depth language beneath the primary CTA. */
+  [data-game-button].title-menu-secondary,
+  [data-game-button].pause-menu-secondary {
+    --depth: 5px;
+    --edge: 2px;
+    font-size: 1.05rem !important;
+    color: #d6f5ee !important;
+  }
+  [data-game-button].title-menu-secondary::after,
+  [data-game-button].pause-menu-secondary::after {
+    background: #144d47;
+  }
+  [data-game-button].title-menu-secondary::before,
+  [data-game-button].pause-menu-secondary::before {
+    background: #103b66;
+  }
+  @media (hover:hover) {
+    [data-game-button].title-menu-secondary:hover:not(:disabled)::after,
+    [data-game-button].pause-menu-secondary:hover:not(:disabled)::after {
+      background: #19635b;
+    }
+  }
 
   /* Keep standalone text buttons visually consistent with GameButton labels. */
   :is(

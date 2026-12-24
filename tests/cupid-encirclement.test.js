@@ -381,3 +381,66 @@ test('fund-pickups exposes getTargets with announced flag for Cupid interception
   const source = fs.readFileSync('public/episode-one/fund-pickups.js', 'utf8');
   assert.match(source, /updatePickups\.getTargets\s*=/);
 });
+
+test('Cupids recognize wrong auction items and do not encircle Venus when she approaches them', () => {
+  const { createAuctionChances } = load('auction-chances', 'createAuctionChances');
+  const lots = Array.from({ length: 12 }, (_, i) => ({ id: `lot-${i + 1}`, name: `Lot ${i + 1}`, amount: 100 }));
+  const chances = createAuctionChances(lots, () => 0);
+  const validId = chances.valid[0].id;
+  const wrongLot = lots.find(l => !chances.valid.some(v => v.id === l.id));
+
+  assert.equal(chances.isValid(validId), true, 'valid uncollected item should report valid');
+  assert.equal(chances.isValid(wrongLot.id), false, 'wrong/decoy item should report invalid');
+
+  const street = { scale, entranceZ, canWalk: () => true, elevation: () => 0 };
+  const guards = Array.from({ length: 5 }, (_, i) => {
+    const a = (i / 5) * Math.PI * 2;
+    return makeGuard(i + 1, Math.cos(a) * 26, Math.sin(a) * 26);
+  });
+  const encirclement = createCupidEncirclement({ groundLevel: 0, street, random: () => 0.25 });
+  const venusPos = { x: 0, y: 0, z: -20 };
+
+  // Venus stands right beside a wrong item (valid: false) while a valid item is far away.
+  const balls = [
+    { x: 0, z: -22, id: wrongLot.id, announced: true, valid: chances.isValid(wrongLot.id) },
+    { x: 0, z: -240, id: validId, announced: false, valid: chances.isValid(validId) },
+  ];
+  for (let i = 0; i < 400; i++) {
+    encirclement.update({
+      delta: 0.05,
+      active: true,
+      guards,
+      venusPos,
+      venusFootHeight: 0,
+      venusVariant: 'B',
+      venusRiding: false,
+      venusHasWalked: true,
+      viewerIdle: false,
+      balls,
+      reducedMotion: false,
+    });
+  }
+  assert.equal(encirclement.phase, 'patrol', 'Cupids must not bother encircling Venus at a wrong item');
+
+  // Once Venus walks toward the valid item, Cupids converge to intercept her.
+  venusPos.z = -225;
+  encirclement.update({
+    delta: 0.05,
+    active: true,
+    guards,
+    venusPos,
+    venusFootHeight: 0,
+    venusVariant: 'B',
+    venusRiding: false,
+    venusHasWalked: true,
+    viewerIdle: false,
+    balls,
+    reducedMotion: false,
+  });
+  assert.equal(encirclement.phase, 'converging', 'Cupids should engage when Venus approaches a valid item');
+
+  // After collecting the valid item, isValid becomes false and Cupids stand down.
+  assert.equal(chances.select(validId).kind, 'collected');
+  assert.equal(chances.isValid(validId), false, 'collected valid item should no longer report valid');
+});
+

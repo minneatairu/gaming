@@ -178,7 +178,7 @@ test('behavior coach adapts tips to player habits and suppresses mastered skills
 
   clear();
   coach.onCupidApproach({ riding: false, hasUnlock: true, upgradeActive: false });
-  assert.match(texts().at(-1), /Player → Upgrades/);
+  assert.match(texts().at(-1), /bottom bar/);
 
   // 6. Disabling hints pauses unsolicited tips while allowing direct unlock alerts.
   clear();

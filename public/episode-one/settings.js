@@ -1,6 +1,6 @@
 import { defaults, savePreferences } from './preferences.js?v=nepa';
 
-export function setupSettings(settings, apply, pause) {
+export function setupSettings(settings, apply, pause, callbacks = {}) {
   const dialog = document.getElementById('scene-settings');
   const actions = dialog.querySelector('#pause-actions');
   const options = dialog.querySelector('#settings-options');
@@ -8,6 +8,9 @@ export function setupSettings(settings, apply, pause) {
   const fields = [...dialog.querySelectorAll('input, select')];
   const status = dialog.querySelector('[role=status]');
   const fullscreen = dialog.querySelector('[name=fullscreen]');
+  const infoModal = document.getElementById('info-modal');
+  const introReplay = document.getElementById('intro-replay');
+  let returnToPause = false;
 
   function selectTab(index) {
     tabs.forEach((tab, i) => {
@@ -78,27 +81,62 @@ export function setupSettings(settings, apply, pause) {
     apply('reset');
   };
 
-  function show(editing) {
+  function show(editing, focusSelector) {
     pause(true);
     actions.hidden = editing;
     options.hidden = !editing;
     dialog.querySelector('h2').textContent = editing ? 'Settings' : 'Paused';
     if (!dialog.open) dialog.showModal();
     refresh();
-    if (editing) dialog.querySelector('[aria-selected=true]').focus();
-    else dialog.querySelector('#resume-game').focus();
+    if (focusSelector) dialog.querySelector(focusSelector)?.focus({ preventScroll: true });
+    else if (editing) dialog.querySelector('[aria-selected=true]')?.focus();
+    else dialog.querySelector('#resume-game')?.focus();
   }
   function resume() {
+    returnToPause = false;
     dialog.close();
     pause(false);
     document.querySelector('.episode-entry-scene')?.focus({ preventScroll: true });
   }
+  function reopenPauseMenu() {
+    if (!returnToPause) return;
+    if (infoModal?.open || introReplay?.open) return;
+    returnToPause = false;
+    show(false, '#pause-about');
+  }
+  infoModal?.addEventListener('close', reopenPauseMenu);
+  introReplay?.addEventListener('close', reopenPauseMenu);
+
   dialog.oncancel = event => {
     event.preventDefault();
-    if (options.hidden) resume();
-    else show(false);
+    resume();
   };
   dialog.querySelector('#resume-game').onclick = resume;
+  const restartBtn = dialog.querySelector('#restart-chapter');
+  if (restartBtn) {
+    restartBtn.onclick = () => {
+      returnToPause = false;
+      dialog.close();
+      callbacks.onRestartChapter?.();
+    };
+  }
+  const aboutBtn = dialog.querySelector('#pause-about');
+  if (aboutBtn) {
+    aboutBtn.onclick = () => {
+      returnToPause = true;
+      // Keep gameplay paused while transitioning from Pause Menu to About.
+      dialog.close();
+      callbacks.onOpenAbout?.();
+    };
+  }
+  const titleBtn = dialog.querySelector('#return-to-title');
+  if (titleBtn) {
+    titleBtn.onclick = () => {
+      returnToPause = false;
+      dialog.close();
+      callbacks.onReturnToTitle?.();
+    };
+  }
   dialog.querySelector('#settings-back').onclick = resume;
   document.getElementById('settings-btn').onclick = () => show(true);
   document.getElementById('pause-play-btn').onclick = () => show(false);

@@ -1,10 +1,10 @@
 import { createGumAudio } from '/episode-one/gum-audio.js?v=realistic-pop-only';
-import { createBblCinematic } from '/episode-one/bbl-cinematic.js?v=cinematic-rear-bangles';
-import { createAuctionChances } from '/episode-one/auction-chances.js?v=chapter-reset';
-import { createNotifications } from '/episode-one/notifications.js?v=cupid-ring-rosie';
-import { createBehaviorCoach } from '/episode-one/behavior-coach.js?v=cupid-ring-rosie';
+import { createBblCinematic } from '/episode-one/bbl-cinematic.js?v=digital-clock-24h-v2';
+import { createAuctionChances } from '/episode-one/auction-chances.js?v=cupid-valid-items';
+import { createNotifications } from '/episode-one/notifications.js?v=powerups-hud-v1';
+import { createBehaviorCoach } from '/episode-one/behavior-coach.js?v=powerups-hud-v1';
 import { createCharacterContacts } from '/episode-one/character-contacts.js?v=cupid-ground-only';
-import { createCupidEncirclement } from '/episode-one/cupid-encirclement.js?v=cupid-pink-hearts';
+import { createCupidEncirclement } from '/episode-one/cupid-encirclement.js?v=cupid-valid-items';
 import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js?v=45-105';
 import { createStreetAudio } from '/episode-one/street-audio.js';
 import { createIgunStreet } from '/episode-one/igun-street.js?v=cupid-auction-guard';
@@ -12,7 +12,7 @@ import { createHeelClick } from '/episode-one/heel-click.js';
 import { createCastLighting } from '/episode-one/cast-lighting.js';
 import { createPopulation } from '/episode-one/population.js';
 import { readPreferences, volume } from '/episode-one/preferences.js?v=nepa';
-import { setupSettings } from '/episode-one/settings.js?v=nepa';
+import { setupSettings } from '/episode-one/settings.js?v=pause-menu-actions';
 import { separateCupids } from '/episode-one/cupid-collisions.js?v=street';
 import { createFundPickups } from '/episode-one/fund-pickups.js?v=cupid-ring-rosie';
 import { characterShadow } from '/episode-one/character-shadow.js';
@@ -21,7 +21,7 @@ import { createIdiaShadowFollow } from '/episode-one/idia-shadow-follow.js?v=202
 import { createCupidFinishes, finishCupidMesh, chooseCupidColor, chooseOrangeCupidCount } from '/episode-one/cast.js?v=cupid-materials';
 import { createStylePreview } from '/episode-one/style-preview.js?v=medals';
 import { createVenusStyle } from '/episode-one/venus-style.js?v=jewelry';
-import { createPlayerMenu } from '/episode-one/player-menu.js?v=dynamic-behavior-tips';
+import { createPlayerMenu } from '/episode-one/player-menu.js?v=powerups-hud-v1';
 import { createIdiaPlayer } from '/episode-one/idia-player.js?v=cupid-camera-clear';
 
         import * as THREE from 'three';
@@ -38,7 +38,13 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=cupid-camera-cle
         const inspectionDialog = document.getElementById('scene-inspection');
         let inspection = null;
         function isInfoModalOpen() {
-            return Boolean(introReplay?.open || inspectionDialog?.open || readingDialog?.open || document.getElementById('info-modal')?.open);
+            return Boolean(
+                introReplay?.open ||
+                inspectionDialog?.open ||
+                readingDialog?.open ||
+                document.getElementById('info-modal')?.open ||
+                document.getElementById('how-to-play-modal')?.open
+            );
         }
 
         // Content and guard assignments are authored in the reusable React scene config.
@@ -1260,7 +1266,15 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=cupid-camera-cle
         function syncScenePause() {
             const viewingCupidId = activeCupidCardGuardId !== null || idiaIdCamera !== null;
             if (pausePlayBtn) pausePlayBtn.disabled = viewingCupidId;
-            const shouldPause = Boolean(fundDialog?.open || manuallyPaused || viewingCupidId || document.getElementById('players-dialog')?.open);
+            const shouldPause = Boolean(
+                fundDialog?.open ||
+                manuallyPaused ||
+                viewingCupidId ||
+                document.getElementById('players-dialog')?.open ||
+                document.getElementById('how-to-play-modal')?.open ||
+                document.getElementById('info-modal')?.open ||
+                introReplay?.open
+            );
             if (isPaused === shouldPause) return;
             isPaused = shouldPause;
             controls.autoRotate = false;
@@ -1766,13 +1780,12 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=cupid-camera-cle
                 showGoal('listen');
             }
 
-            const elapsedSeconds = Math.floor(sceneTime - episodeStartedAt);
+            const elapsedSeconds = Math.max(0, Math.floor(sceneTime - episodeStartedAt));
             if (elapsedSeconds === displayedEpisodeSeconds) return;
             displayedEpisodeSeconds = elapsedSeconds;
-            const hours = Math.floor(elapsedSeconds / 3600);
-            const minutes = Math.floor(elapsedSeconds / 60) % 60;
+            const minutes = Math.floor(elapsedSeconds / 60);
             const seconds = elapsedSeconds % 60;
-            episodeTimecode.textContent = [hours, minutes, seconds].map(value => String(value).padStart(2, '0')).join(':');
+            episodeTimecode.textContent = `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
         }
 
         const loader = new GLTFLoader();
@@ -1975,7 +1988,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=cupid-camera-cle
             if (!readPrompt.hidden) readPrompt.focus({ preventScroll: true });
         });
 
-        // Equip finishes inside the modal. Announce only the final selection on return.
+        // Profile modal records customization visits; HUD power-ups activate immediately without pausing.
         document.getElementById('players-btn')?.addEventListener('click', () => {
             behaviorCoach.record('openPlayerMenu');
         });
@@ -1987,14 +2000,34 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=cupid-camera-cle
             pendingUpgrade = null;
         });
         let pendingUpgrade = null;
-        const recordTravel = createPlayerMenu(idiaPlayer, (variant, name) => {
+        const recordTravel = createPlayerMenu(idiaPlayer, (variant, name, meta) => {
             contacts.recover(idiaPlayer);
             selectedIdia = variant;
             alternatePlayer = name;
-            pendingUpgrade = name;
             setIdiaLabel(document.getElementById('idia-player-entrance-name'), idiaName());
             if (idiaRosterItem) setIdiaLabel(idiaRosterItem.querySelector('.roster-name'), idiaName());
-        }, syncScenePause, venusStyle, name => behaviorCoach.onUpgradeUnlocked(name));
+            if (meta?.source === 'hud') {
+                if (name) {
+                    behaviorCoach.record('equipUpgrade');
+                    notify('activated', name);
+                }
+            } else {
+                pendingUpgrade = name;
+            }
+        }, syncScenePause, venusStyle, name => behaviorCoach.onUpgradeUnlocked(name), {
+            canActivate: () => (
+                !bblCinematic?.active &&
+                !gameOver &&
+                episodeStartedAt !== null &&
+                sceneEntry.getAttribute('aria-hidden') !== 'true' &&
+                !isPaused &&
+                !document.hidden &&
+                !isInfoModalOpen() &&
+                !document.getElementById('players-dialog')?.open &&
+                !fundDialog?.open &&
+                !document.getElementById('auction-game-over')?.open
+            ),
+        });
 
         async function startSelectedIdia() {
             const choice = sceneEntry.dataset.idia;
@@ -2860,7 +2893,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=cupid-camera-cle
                 return Math.hypot(vx - position.x, vz - position.z) < 22;
             }));
             const hasUnlock = Boolean(typeof document !== 'undefined' &&
-                document.getElementById('players-btn')?.classList.contains('has-unlock'));
+                document.getElementById('powerups-hud')?.hasAttribute('data-has-unlock'));
             const upgradeActive = Boolean(typeof alternatePlayer !== 'undefined' && alternatePlayer);
             const variant = idiaPlayer.variant || (typeof selectedIdia !== 'undefined' ? selectedIdia : 'B');
 
@@ -3010,6 +3043,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=cupid-camera-cle
                 if (p) guard.previousPosition = { x: p.x, z: p.z };
             }
             updateHQPerformance(delta);
+            recordTravel.tick?.();
             const viewerIdle = episodeStartedAt !== null &&
                 sceneTime - Math.max(episodeStartedAt, lastViewerInputAt) >= 60;
             encirclement.update({
@@ -3023,7 +3057,11 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=cupid-camera-cle
                 venusRiding: Boolean(idiaPlayer.ride),
                 venusHasWalked: idiaPlayer.hasWalked,
                 viewerIdle,
-                balls: updateFundPickups?.getTargets?.(auctionPanel.dataset.announcing) ?? [],
+                balls: (updateFundPickups?.getTargets?.(auctionPanel.dataset.announcing) ?? [])
+                    .map(target => ({
+                        ...target,
+                        valid: auctionChances ? auctionChances.isValid(target.id) : true,
+                    })),
                 reducedMotion: settings.reduced,
                 showVisuals: settings.visuals,
             });
@@ -3376,6 +3414,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=cupid-camera-cle
 
         const infoBtn = document.getElementById('info-btn');
         const infoModal = document.getElementById('info-modal');
+        const howToPlayModal = document.getElementById('how-to-play-modal');
         function applySettings() {
             street.configureStreet(settings);
             applyEffectsVolume();
@@ -3398,38 +3437,59 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=cupid-camera-cle
                 track.volume = volume(settings, 'music');
             }
         }
+
+        const openGameplayModal = modal => {
+            if (!modal || modal.open) return;
+            modal.showModal();
+            document.body.classList.add('episode-info-modal-open');
+            window.dispatchEvent(new Event('venus-info-modal-open'));
+            syncScenePause();
+            modal.querySelector('[aria-selected="true"]')?.focus({ preventScroll: true });
+        };
+
+        const handleGameplayModalClose = returnFocusEl => {
+            if (!isInfoModalOpen() && document.body.classList.contains('episode-info-modal-open')) {
+                document.body.classList.remove('episode-info-modal-open');
+                window.dispatchEvent(new Event('venus-info-modal-close'));
+            }
+            syncScenePause();
+            if (returnFocusEl && !isPaused && !isInfoModalOpen()) {
+                returnFocusEl.focus({ preventScroll: true });
+            }
+        };
+
         setupSettings(settings, applySettings, paused => {
             manuallyPaused = paused;
             syncScenePause();
+        }, {
+            onRestartChapter: () => {
+                const url = new URL(window.location.href);
+                if (auctionLots.length) {
+                    url.hash = new URLSearchParams({ retry: auctionLots.map(lot => lot.id).join(',') }).toString();
+                }
+                window.history.replaceState(window.history.state, '', url);
+                window.location.reload();
+            },
+            onOpenAbout: () => {
+                openGameplayModal(infoModal);
+            },
+            onReturnToTitle: () => {
+                const url = new URL(window.location.href);
+                url.hash = '';
+                window.history.replaceState(window.history.state, '', url);
+                window.location.reload();
+            },
         });
 
-        if (infoBtn && infoModal) {
-            let audioWasRunningBeforeInfo = false;
-            const pauseSceneForInfo = () => {
-                document.body.classList.add('episode-info-modal-open');
-                audioWasRunningBeforeInfo = audioCtx?.state === 'running';
-                if (audioWasRunningBeforeInfo) audioCtx?.suspend().catch(() => {});
-                window.dispatchEvent(new Event('venus-info-modal-open'));
-            };
-            const resumeSceneAfterInfo = () => {
-                // Closing About to open replay transfers the existing local suspension.
-                if (isInfoModalOpen() || !document.body.classList.contains('episode-info-modal-open')) return;
-                document.body.classList.remove('episode-info-modal-open');
-                if (audioWasRunningBeforeInfo && !isPaused) resumeAudioContext();
-                audioWasRunningBeforeInfo = false;
-                window.dispatchEvent(new Event('venus-info-modal-close'));
-                infoBtn.focus({ preventScroll: true });
-            };
+        if (infoBtn && howToPlayModal) {
             infoBtn.addEventListener('click', event => {
                 event.stopPropagation();
-                if (infoModal.open) return;
-                infoModal.showModal();
-                pauseSceneForInfo();
-                infoModal.querySelector('[aria-selected="true"]')?.focus({ preventScroll: true });
+                openGameplayModal(howToPlayModal);
             });
-            infoModal.addEventListener('close', resumeSceneAfterInfo);
-            introReplay.addEventListener('close', resumeSceneAfterInfo);
+            howToPlayModal.addEventListener('close', () => handleGameplayModalClose(infoBtn));
         }
+        infoModal?.addEventListener('close', () => handleGameplayModalClose(null));
+        introReplay?.addEventListener('close', () => handleGameplayModalClose(null));
 
         let cupidAsset;
         export const ready = Promise.all([loadCupidModels(), startSelectedIdia(), navigationReady])

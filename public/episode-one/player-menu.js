@@ -1,126 +1,375 @@
 const milestones = { walker: 100, mother: 300 };
 const names = { B: 'Biped', Q: 'Quadruped', walker: 'The Giant', mother: 'The Chameleon', odeshi: 'The Invisible' };
+const powerupOrder = ['walker', 'mother', 'odeshi'];
+const hotkeys = { Digit1: 'walker', Digit2: 'mother', Digit3: 'odeshi' };
+// Standard Gamepad buttons: LB (4) -> Slot 1, RB (5) -> Slot 2, Y/Triangle (3) -> Slot 3.
+const gamepadBindings = [
+  { button: 4, key: 'walker' },
+  { button: 5, key: 'mother' },
+  { button: 3, key: 'odeshi' },
+];
 const storageKey = 'bbl.walked.v1';
 
-export function createPlayerMenu(player, onChange, syncPause, style, onUnlock) {
+function formatTimer(seconds) {
+  const whole = Math.max(0, Math.ceil(seconds));
+  if (whole >= 60) {
+    const mins = Math.floor(whole / 60);
+    const secs = whole % 60;
+    return `${mins}:${String(secs).padStart(2, '0')}`;
+  }
+  return `${whole}s`;
+}
+
+function clamp01(value) {
+  return Math.max(0, Math.min(1, Number(value) || 0));
+}
+
+export function createPlayerMenu(player, onChange, syncPause, style, onUnlock, options = {}) {
   const trigger = document.getElementById('players-btn');
   const dialog = document.getElementById('players-dialog');
-  const status = dialog.querySelector('[role="status"]');
+  const hud = document.getElementById('powerups-hud');
+  const status = dialog?.querySelector('[role="status"]');
   let distance = 0;
   let embodiment = 'B';
   let current = embodiment;
-  let pending;
+  let pending = null;
+  let pendingKey = null;
+  let pendingFromDialog = false;
+  const newlyUnlocked = new Set();
+  const prevGamepadPressed = new Map();
+  let previewTimeout = null;
+  let lastRenderKey = '';
+
   try {
     distance = Math.max(0, Math.min(milestones.mother, Number(localStorage.getItem(storageKey)) || 0));
   } catch { /* Private browsing can restrict storage. */ }
 
-  const tabs = [...dialog.querySelectorAll('[role=tab]')];
-  let inspected = 'walker';
+  const slots = hud ? [...hud.querySelectorAll('[data-powerup]')] : [];
 
-  function selectTab(selected) {
-    for (const tab of tabs) {
-      const active = tab === selected;
-      tab.setAttribute('aria-selected', String(active));
-      tab.tabIndex = active ? 0 : -1;
-      document.getElementById(tab.getAttribute('aria-controls')).hidden = !active;
+  function syncVariantFromPlayer() {
+    if (player.variant) {
+      current = player.variant;
+      if (current === 'B' || current === 'Q') embodiment = current;
     }
-    style?.show(selected === tabs[0]);
   }
-  tabs.forEach((tab, i) => {
-    tab.onclick = () => selectTab(tab);
-    tab.onkeydown = event => {
-      const next = { ArrowLeft: (i + tabs.length - 1) % tabs.length, ArrowRight: (i + 1) % tabs.length, Home: 0, End: tabs.length - 1 }[event.key];
-      if (next === undefined) return;
-      event.preventDefault();
-      selectTab(tabs[next]);
-      tabs[next].focus();
-    };
-  });
 
-  function render() {
-    const unlocked = Object.values(milestones).filter(limit => distance >= limit).length;
-    for (const count of dialog.querySelectorAll('[data-unlocks]')) count.textContent = unlocked + ' / 3';
+  function getPowerupRuntime(key) {
+    return options.getPowerupStatus?.(key) ?? player.getPowerupStatus?.(key) ?? null;
+  }
+
+  function computeSlotState(key) {
+    const limit = milestones[key];
+    const locked = !limit || distance < limit;
+    const runtime = getPowerupRuntime(key);
+    const remaining = Number(runtime?.remaining) || 0;
+    const duration = Number(runtime?.duration) || 0;
+    const cooldown = Number(runtime?.cooldown) || 0;
+    const cooldownDuration = Number(runtime?.cooldownDuration) || 0;
+    const isActive = !locked && current === key;
+    const isExhausted = !locked && !isActive && Boolean(runtime?.exhausted || cooldown > 0);
+    const state = locked ? 'locked' : isActive ? 'active' : isExhausted ? 'exhausted' : 'available';
+    return { state, limit, remaining, duration, cooldown, cooldownDuration };
+  }
+
+  function canActivateInGameplay() {
+    if (!player.active || player.entranceCameraActive) return false;
+    if (typeof options.canActivate === 'function') return Boolean(options.canActivate());
+    if (dialog?.open) return false;
+    return true;
+  }
+
+  function closeTooltipPreviews(exceptSlot = null) {
+    if (previewTimeout) {
+      clearTimeout(previewTimeout);
+      previewTimeout = null;
+    }
+    for (const slot of slots) {
+      if (slot !== exceptSlot) slot.removeAttribute?.('data-tooltip-open');
+    }
+  }
+
+  function previewSlotTooltip(slot) {
+    if (!slot) return;
+    const alreadyOpen = slot.getAttribute?.('data-tooltip-open') === 'true';
+    closeTooltipPreviews();
+    if (alreadyOpen) return;
+    slot.setAttribute?.('data-tooltip-open', 'true');
+    if (typeof setTimeout === 'function') {
+      previewTimeout = setTimeout(() => {
+        slot.removeAttribute?.('data-tooltip-open');
+        previewTimeout = null;
+      }, 2400);
+    }
+  }
+
+  function renderDialog() {
+    if (!dialog) return;
     const busy = Boolean(pending) || !player.active || player.entranceCameraActive;
     for (const button of dialog.querySelectorAll('[data-player]')) {
       const key = button.dataset.player;
       if (key === 'B' || key === 'Q') {
         button.hidden = embodiment !== key;
         button.disabled = busy || button.hidden;
-        button.setAttribute('aria-pressed', String(embodiment === key));
-        continue;
+        button.setAttribute('aria-pressed', String(current === key));
       }
-      const limit = milestones[key];
-      const locked = !limit || distance < limit;
-      const state = locked ? 'Locked' : current === key ? 'Equipped' : 'Unlocked';
-      button.toggleAttribute('data-locked', locked);
-      button.setAttribute('aria-pressed', String(inspected === key));
-      const equip = button.parentElement.querySelector('[data-equip]');
-      const label = (locked || current === key) ? names[key] + ' · ' + state : 'Equip ' + names[key];
-      equip.disabled = locked || busy || current === key;
-      equip.title = label;
-      equip.setAttribute('aria-label', label);
-      button.parentElement.querySelector('[data-status]').textContent = state;
     }
   }
 
-  trigger.addEventListener('click', () => {
-    trigger.classList.remove('has-unlock');
-    status.textContent = '';
-    if (player.variant) {
-      current = player.variant;
-      if (current === 'B' || current === 'Q') embodiment = current;
+  function renderHud() {
+    if (!hud) return;
+    const busy = Boolean(pending) || !player.active || player.entranceCameraActive;
+    let hasAvailable = false;
+    let stateDigest = `${current}|${Math.floor(distance)}|${busy ? 1 : 0}|${pendingKey || ''}`;
+
+    slots.forEach((slot, index) => {
+      const key = slot.dataset.powerup;
+      const hotkey = slot.dataset.hotkey || String(index + 1);
+      const { state, limit, remaining, duration, cooldown, cooldownDuration } = computeSlotState(key);
+      if (state === 'available') hasAvailable = true;
+
+      let statusText = 'Locked';
+      let timerText = '';
+      let progress = 0;
+
+      if (state === 'locked') {
+        if (limit) {
+          const left = Math.max(1, Math.ceil(limit - distance));
+          statusText = `Walk ${left} m more to unlock`;
+        } else {
+          statusText = 'Locked';
+        }
+      } else if (state === 'available') {
+        statusText = `Ready · Press ${hotkey}`;
+      } else if (state === 'active') {
+        if (remaining > 0) {
+          timerText = formatTimer(remaining);
+          progress = duration > 0 ? clamp01(remaining / duration) : 1;
+          statusText = `Active · ${timerText} left`;
+        } else {
+          statusText = 'Active';
+        }
+      } else if (state === 'exhausted') {
+        if (cooldown > 0) {
+          timerText = formatTimer(cooldown);
+          progress = cooldownDuration > 0 ? clamp01(1 - cooldown / cooldownDuration) : 0;
+          statusText = `Recharging · ${timerText}`;
+        } else {
+          statusText = 'Exhausted';
+        }
+      }
+
+      const ariaState = state === 'available' ? `Available (Press ${hotkey})` : statusText;
+      slot.dataset.state = state;
+      slot.setAttribute('aria-pressed', String(state === 'active'));
+      slot.setAttribute('aria-disabled', String(state !== 'available' || busy));
+      slot.setAttribute('aria-label', `${names[key] || key} — ${ariaState}`);
+      slot.toggleAttribute?.('data-loading', pendingKey === key);
+      slot.toggleAttribute?.('data-newly-unlocked', newlyUnlocked.has(key) && state === 'available');
+      slot.toggleAttribute?.('data-has-timer', Boolean(timerText));
+      slot.style?.setProperty?.('--powerup-progress', String(progress));
+
+      const timerEl = slot.querySelector?.('[data-powerup-timer]');
+      if (timerEl) {
+        timerEl.hidden = !timerText;
+        if (timerEl.textContent !== timerText) timerEl.textContent = timerText;
+      }
+
+      const statusEl = slot.parentElement?.querySelector?.('[data-powerup-status]');
+      if (statusEl && statusEl.textContent !== statusText) {
+        statusEl.textContent = statusText;
+      }
+
+      stateDigest += `|${key}:${state}:${timerText}:${newlyUnlocked.has(key) ? 1 : 0}`;
+    });
+
+    hud.toggleAttribute?.('data-has-unlock', hasAvailable);
+    lastRenderKey = stateDigest;
+  }
+
+  function render() {
+    syncVariantFromPlayer();
+    renderDialog();
+    renderHud();
+  }
+
+  async function switchTo(key, { source = 'hud', fromDialog = false } = {}) {
+    if (pending || current === key || !player.active || player.entranceCameraActive) return false;
+    if (key !== 'B' && key !== 'Q') {
+      if (source === 'hud' && !canActivateInGameplay()) return false;
+      const { state } = computeSlotState(key);
+      if (state !== 'available') return false;
     }
-    render();
-    selectTab(tabs[0]);
-    dialog.showModal();
-    tabs[0].focus();
-    syncPause();
-  });
-  dialog.addEventListener('close', () => {
-    style?.show(false);
-    pending?.abort();
-    pending = null;
-    syncPause();
-    document.querySelector('.episode-entry-scene')?.focus({ preventScroll: true });
-  });
-  dialog.addEventListener('click', async event => {
-    const button = event.target.closest('[data-player], [data-equip]');
-    if (!button || button.disabled) return;
-    if (button.dataset.description) {
-      inspected = button.dataset.player;
-      render();
-      return;
-    }
-    const key = button.dataset.equip || button.dataset.player;
-    if (pending || current === key || !player.active || player.entranceCameraActive) return;
-    if (button.dataset.equip && !(distance >= milestones[key])) return;
+
     const request = new AbortController();
     pending = request;
+    pendingKey = key;
+    pendingFromDialog = fromDialog;
     render();
-    status.textContent = 'Loading ' + names[key] + '…';
+    if (fromDialog && status) status.textContent = 'Loading ' + names[key] + '…';
+
     try {
       await player.switchPlayer(key, request.signal);
     } catch (error) {
       if (!request.signal.aborted) {
         console.warn('Player switch failed', error);
-        status.textContent = 'Could not load this player. Try again.';
+        if (fromDialog && status) status.textContent = 'Could not load this player. Try again.';
       }
-      return;
+      return false;
     } finally {
       if (pending === request) {
         pending = null;
+        pendingKey = null;
+        pendingFromDialog = false;
         render();
       }
     }
-    if (request.signal.aborted) return;
+
+    if (request.signal.aborted) return false;
     current = key;
-    if (key === 'B' || key === 'Q') embodiment = key;
-    onChange(embodiment, current === embodiment ? null : names[current]);
-    status.textContent = '';
+    if (key === 'B' || key === 'Q') {
+      embodiment = key;
+    } else {
+      newlyUnlocked.delete(key);
+      closeTooltipPreviews();
+    }
+    onChange(embodiment, current === embodiment ? null : names[current], { source, key });
+    if (fromDialog && status) status.textContent = '';
     render();
+    return true;
+  }
+
+  // Profile modal (Character / Customizer only)
+  trigger?.addEventListener('click', () => {
+    if (status) status.textContent = '';
+    render();
+    style?.show(true);
+    dialog.showModal();
+    const closeBtn = dialog.querySelector('form button[type="submit"]');
+    closeBtn?.focus?.();
+    syncPause();
   });
 
-  return traveled => {
+  dialog?.addEventListener('close', () => {
+    style?.show(false);
+    if (pendingFromDialog) {
+      pending?.abort();
+      pending = null;
+      pendingKey = null;
+      pendingFromDialog = false;
+    }
+    syncPause();
+    document.querySelector('.episode-entry-scene')?.focus({ preventScroll: true });
+  });
+
+  dialog?.addEventListener('click', async event => {
+    const button = event.target?.closest?.('[data-player]');
+    if (!button || button.disabled) return;
+    const key = button.dataset.player;
+    if (key !== 'B' && key !== 'Q') return;
+    await switchTo(key, { source: 'dialog', fromDialog: true });
+  });
+
+  // Compact bottom-center Power-ups HUD interactions (Mouse, Touch, Keyboard Toolbar)
+  if (hud) {
+    slots.forEach((slot, index) => {
+      slot.tabIndex = index === 0 ? 0 : -1;
+    });
+
+    hud.addEventListener('click', async event => {
+      const slot = event.target?.closest?.('[data-powerup]');
+      if (!slot) return;
+      const key = slot.dataset.powerup;
+      const { state } = computeSlotState(key);
+      if (state === 'available') {
+        await switchTo(key, { source: 'hud' });
+        // Return focus to the game canvas after pointer activation so movement stays seamless.
+        if (event.detail > 0) slot.blur?.();
+      } else {
+        // Allow touch / click inspection of locked, active, or exhausted slots without pausing.
+        previewSlotTooltip(slot);
+      }
+    });
+
+    hud.addEventListener('keydown', event => {
+      const slot = event.target?.closest?.('[data-powerup]');
+      if (!slot) return;
+      const index = slots.indexOf(slot);
+      if (index === -1) return;
+      const next = {
+        ArrowLeft: (index + slots.length - 1) % slots.length,
+        ArrowRight: (index + 1) % slots.length,
+        Home: 0,
+        End: slots.length - 1,
+      }[event.key];
+      if (next !== undefined) {
+        event.preventDefault();
+        slots.forEach((item, i) => { item.tabIndex = i === next ? 0 : -1; });
+        slots[next]?.focus?.();
+      }
+    });
+  }
+
+  // Global keyboard shortcuts (1, 2, 3) during active gameplay
+  if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+    window.addEventListener('keydown', event => {
+      if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
+      const key = hotkeys[event.code];
+      if (!key) return;
+      if (event.target?.closest?.('input, textarea, select, [contenteditable]')) return;
+      if (!canActivateInGameplay()) return;
+      const slot = slots.find(item => item.dataset.powerup === key);
+      const { state } = computeSlotState(key);
+      event.preventDefault();
+      if (state === 'available') {
+        void switchTo(key, { source: 'hud' });
+      } else if (slot) {
+        previewSlotTooltip(slot);
+      }
+    });
+
+    window.addEventListener('pointerdown', event => {
+      if (hud && !event.target?.closest?.('#powerups-hud')) {
+        closeTooltipPreviews();
+      }
+    });
+  }
+
+  // Controller / Gamepad polling (called from animation frame when gameplay is active)
+  function pollGamepad() {
+    if (typeof navigator === 'undefined' || typeof navigator.getGamepads !== 'function') return;
+    if (!canActivateInGameplay()) return;
+    const pads = navigator.getGamepads();
+    if (!pads) return;
+    for (const pad of pads) {
+      if (!pad || !pad.connected || !pad.buttons) continue;
+      let prev = prevGamepadPressed.get(pad.index);
+      if (!prev) {
+        prev = new Set();
+        prevGamepadPressed.set(pad.index, prev);
+      }
+      for (const { button, key } of gamepadBindings) {
+        const pressed = Boolean(pad.buttons[button]?.pressed);
+        const wasPressed = prev.has(button);
+        if (pressed && !wasPressed) {
+          prev.add(button);
+          const { state } = computeSlotState(key);
+          if (state === 'available') {
+            void switchTo(key, { source: 'hud' });
+          } else {
+            const slot = slots.find(item => item.dataset.powerup === key);
+            if (slot) previewSlotTooltip(slot);
+          }
+        } else if (!pressed && wasPressed) {
+          prev.delete(button);
+        }
+      }
+    }
+  }
+
+  // Initial render so HUD reflects persisted distance immediately on boot.
+  render();
+
+  const recordTravel = traveled => {
     if (distance >= milestones.mother) return;
     const previous = distance;
     distance = Math.min(milestones.mother, distance + traveled);
@@ -128,9 +377,22 @@ export function createPlayerMenu(player, onChange, syncPause, style, onUnlock) {
     try { localStorage.setItem(storageKey, String(distance)); } catch { /* Session only. */ }
     for (const [key, limit] of Object.entries(milestones)) {
       if (previous < limit && distance >= limit) {
-        trigger.classList.add('has-unlock');
+        newlyUnlocked.add(key);
         onUnlock?.(names[key], key);
       }
     }
+    renderHud();
   };
+
+  recordTravel.sync = render;
+  recordTravel.tick = () => {
+    syncVariantFromPlayer();
+    renderHud();
+    pollGamepad();
+  };
+  recordTravel.activate = key => switchTo(key, { source: 'hud' });
+  recordTravel.hasAvailable = () => powerupOrder.some(key => computeSlotState(key).state === 'available');
+  recordTravel.getDigest = () => lastRenderKey;
+
+  return recordTravel;
 }

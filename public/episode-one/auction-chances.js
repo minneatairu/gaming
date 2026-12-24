@@ -11,6 +11,9 @@ export function createAuctionChances(items, random = Math.random) {
   let chances = 3;
   return {
     valid,
+    isValid(id) {
+      return remaining.has(id);
+    },
     resetChances() {
       chances = 3;
       return chances;

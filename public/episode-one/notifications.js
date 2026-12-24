@@ -26,7 +26,7 @@ function formatVehicle(value) {
 function formatApproaching(value) {
   if (!value || typeof value !== 'object') return 'CUPIDs are approaching.';
   if (value.riding) return 'CUPID below — stay on the roof until they pass.';
-  if (value.hasUnlock && !value.upgradeActive) return 'CUPID closing in — open Player → Upgrades to equip your unlocked ability.';
+  if (value.hasUnlock && !value.upgradeActive) return 'CUPID closing in — activate your unlocked power-up from the bottom bar (1–3).';
   if (value.idle) return 'CUPID approaching — move with WASD/arrows or hold Shift to sprint.';
   if (value.nearVehicle) return 'CUPID nearby — press Space to jump onto a vehicle roof.';
   if (value.variant === 'Q' && value.canDoubleHop) return 'CUPID ahead — double-tap Space mid-air to flip right over them.';
@@ -87,7 +87,7 @@ export function createNotifications(root, reduced) {
     const pad = 10;
     const { left, right, height } = feed.getBoundingClientRect();
     let bottom = innerHeight - parseFloat(getComputedStyle(feed).getPropertyValue('padding-bottom'));
-    const obstacles = root.querySelectorAll(decision ? '#fund-decision .prologue-page > *' : '#power-notice p, #roster-list.roster-expanded, #idia-directions, #episode-stats, [data-auction-caption], .auction-item, .venus-fund, .game-disclaimer, #game-traffic, #game-population');
+    const obstacles = root.querySelectorAll(decision ? '#fund-decision .prologue-page > *' : '#power-notice p, #roster-list.roster-expanded, #idia-directions, #powerups-hud, #episode-stats, [data-auction-caption], .auction-item, .venus-fund, .game-disclaimer, #game-traffic, #game-population');
     const boxes = Array.from(obstacles, el => el.getBoundingClientRect())
       .filter(b => b.width && b.left < right + pad && b.right > left - pad)
       .sort((a, b) => b.bottom - a.bottom);

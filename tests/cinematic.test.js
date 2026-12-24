@@ -597,3 +597,166 @@ test('cinematic walk smoothly sidesteps around a car on the route and returns to
   assert.ok(maxDodgeX >= carCenter.halfX + 2, `expected Venus to step around car, maxDodgeX=${maxDodgeX}`);
   assert.ok(Math.abs(posed.at(-1).x) < 1.5, `expected Venus to return to route after passing, final x=${posed.at(-1).x}`);
 });
+
+test('Chapter I cinematic digital clock waits for overtime-lcd-pro font, advances 00:00:00 to 24:00:00, and holds before next shot', async () => {
+  class Vector {
+    constructor(x = 0, y = 0, z = 0) { Object.assign(this, { x, y, z }); }
+    clone() { return new Vector(this.x, this.y, this.z); }
+    copy(point) { Object.assign(this, point); return this; }
+    add(point) {
+      return this.copy({ x: this.x + point.x, y: this.y + point.y, z: this.z + point.z });
+    }
+    sub(point) { return this.add(new Vector(-point.x, -point.y, -point.z)); }
+    lerp(point, t) {
+      return this.add(new Vector((point.x - this.x) * t, (point.y - this.y) * t, (point.z - this.z) * t));
+    }
+    distanceTo(point) { return this.clone().sub(point).length(); }
+    lengthSq() { return this.x * this.x + this.y * this.y + this.z * this.z; }
+    length() { return Math.hypot(this.x, this.y, this.z); }
+  }
+
+  let resolveFont;
+  const fontLoaded = new Promise(resolve => { resolveFont = resolve; });
+  const fontRequests = [];
+  const prevDocument = globalThis.document;
+  globalThis.document = {
+    fonts: {
+      check: () => false,
+      load(spec, sample) {
+        fontRequests.push({ spec, sample });
+        return fontLoaded;
+      },
+      ready: fontLoaded,
+    },
+  };
+
+  try {
+    const source = readFileSync('public/episode-one/bbl-cinematic.js', 'utf8').split('\n').slice(1).join('\n');
+    const create = new Function('bblShots', 'createCinematic',
+      source.replace('export function', 'return function'))(bblShots, createCinematic);
+    const origin = new Vector(0, 0, 0), arrival = new Vector(0, 0, -10), inside = new Vector(10, 0, -10);
+    const clinic = {
+      side: 1, arrival, reveal: arrival, approach: arrival, threshold: inside,
+      porch: inside, inside, lookout: new Vector(0, 4, -6), facade: new Vector(12, 12, -10),
+      facadeWidth: 16, facadeHeight: 24,
+    };
+    const elements = new Map();
+    const get = id => {
+      if (!elements.has(id)) {
+        const el = Object.assign(new EventTarget(), {
+          textContent: 'Skip Cinematic',
+          hidden: true,
+          dataset: {},
+          style: {},
+          focus() {},
+          toggleAttribute(name, force) { if (name === 'hidden') this.hidden = force; },
+          querySelector: get,
+        });
+        elements.set(id, el);
+      }
+      return elements.get(id);
+    };
+    const clockEl = get('#bbl-clock');
+    const readoutEl = get('[data-clock-readout]');
+    const titleEl = get('#bbl-time-title');
+    const cells = Array.from({ length: 8 }, (_, idx) => ({ textContent: idx === 2 || idx === 5 ? ':' : '0' }));
+    readoutEl.querySelectorAll = () => cells;
+
+    const cinema = create({
+      THREE: {
+        Vector3: Vector,
+        MathUtils: {
+          clamp: (x, a, b) => Math.min(b, Math.max(a, x)),
+          degToRad: d => d * Math.PI / 180,
+          lerp: (a, b, t) => a + (b - a) * t,
+        },
+      },
+      root: { dataset: {}, querySelector: get, querySelectorAll: () => [] },
+      camera: { position: new Vector(0, 6, 8), fov: 50, aspect: 1.5, lookAt() {}, updateProjectionMatrix() {} },
+      controls: { target: new Vector() },
+      street: {
+        cinematicClinic: () => clinic,
+        cinematicRoute: () => [origin, arrival],
+        cinematicCamera: () => 1,
+        elevation: () => 0,
+      },
+      player: {
+        height: 11, walkSpeed: 10,
+        visibleModel: { position: origin, rotation: { y: Math.PI } },
+        async switchPlayer() {}, clearInput() {}, poseForCinematic() {},
+      },
+      ground: 0, companion: () => null, reduced: () => false,
+      lighting: { get: () => true, set() {} }, sound() {}, onReady() {},
+    });
+
+    cinema.start();
+    assert.ok(fontRequests.some(r => r.spec.includes('overtime-lcd-pro')),
+      'cinematic should preload overtime-lcd-pro font');
+    await Promise.resolve();
+
+    // Advance past achievement (2.4s), walk (1.0s), wait (1.5s), and clinic entrance (1.0s) into the clock font gate.
+    cinema.update(bblShots.achievement);
+    cinema.update(1.0);
+    cinema.update(1.5);
+    cinema.update(1.0);
+
+    // While the font is still loading, the clock must stay paused at 00:00:00 and hidden from unstyled paint.
+    cinema.update(0.3);
+    assert.equal(clockEl.hidden, false);
+    assert.equal(clockEl.dataset.time, '00:00:00');
+    assert.equal(readoutEl.style.opacity, '0');
+
+    // Finish loading the font and advance into the 24-hour count.
+    resolveFont();
+    await new Promise(resolve => setImmediate(resolve));
+    cinema.update(0.016); // exits font gate into lapse
+    assert.equal(readoutEl.style.opacity, '1');
+
+    const readings = [];
+    for (let i = 0; i < 45; i++) {
+      cinema.update(0.1);
+      readings.push({
+        t: Number(((i + 1) * 0.1).toFixed(2)),
+        time: cells.map(c => c.textContent).join(''),
+        titleHidden: titleEl.hidden,
+      });
+    }
+
+    for (const r of readings) {
+      assert.match(r.time, /^(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d|24:00:00$/, `invalid HH:MM:SS reading: ${r.time}`);
+    }
+    const mid = readings.find(r => r.t === 2.0);
+    assert.notEqual(mid.time, '00:00:00');
+    assert.notEqual(mid.time, '24:00:00');
+
+    // Verify it reaches 24:00:00 and holds there for multiple frames before transitioning to 24 HOURS LATER.
+    const holdFrames = readings.filter(r => r.time === '24:00:00' && r.titleHidden);
+    assert.ok(holdFrames.length >= 5, `expected a clear hold at 24:00:00 before title transition, got ${holdFrames.length} frames`);
+
+    // After the hold completes, it transitions to the next shot (#bbl-time-title).
+    cinema.update(0.1);
+    assert.equal(titleEl.hidden, false, 'next shot should begin after holding at 24:00:00');
+  } finally {
+    globalThis.document = prevDocument;
+  }
+});
+
+test('Chapter I digital clock loads Adobe Fonts stylesheet and enforces overtime-lcd-pro tabular numerals on black', () => {
+  const layout = readFileSync('app/layout.tsx', 'utf8');
+  assert.match(layout, /https:\/\/use\.typekit\.net\/lfo3wly\.css/);
+
+  const markup = readFileSync('app/one/EpisodeExperience.tsx', 'utf8');
+  assert.match(markup, /id="bbl-clock"/);
+  assert.match(markup, /data-clock-readout/);
+  assert.doesNotMatch(markup, /data-hour-hand|data-minute-hand/);
+
+  const css = readFileSync('app/one/episode-one.css', 'utf8');
+  assert.match(css, /font-family:\s*"overtime-lcd-pro",\s*sans-serif/);
+  assert.match(css, /font-weight:\s*700/);
+  assert.match(css, /font-style:\s*normal/);
+  assert.match(css, /font-variant-numeric:\s*tabular-nums/);
+  assert.match(css, /#bbl-clock\s*\{[^}]*background:\s*#000/s);
+});
+
+
+

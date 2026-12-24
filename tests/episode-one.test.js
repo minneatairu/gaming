@@ -12,22 +12,60 @@ test('CUPID-II shares the regular child model', () => {
   assert.doesNotMatch(scene, /gucci|triggerLVPattern|marketQuotes|getCupidStockTrend|episode-soundtrack/i);
 });
 
-test('both profile tabs share the leopard frame and the player retains its fur texture', () => {
+test('Profile modal retains the leopard frame for Venus embodiments and removes Power-ups and tabs', () => {
   const menu = fs.readFileSync('app/one/VenusMenu.tsx', 'utf8');
-  assert.equal(menu.match(/<Medallion /g).length, 3);
+  assert.equal(menu.match(/<Medallion /g).length, 2);
   assert.match(menu, /\/venus\/frame\.webp/);
+  assert.doesNotMatch(menu, /role="tablist"|upgrades-tab|venus-upgrades|data-equip/);
   assert.ok(fs.statSync('public/venus/frame.webp').size > 0);
   assert.ok(fs.statSync('public/leopard-fur.png').size > 0);
   assert.match(fs.readFileSync('public/episode-one/idia-player.js', 'utf8'), /\/leopard-fur\.png/);
 });
 
-test('information dialog contains only the four statement paragraphs', () => {
-  const hud = fs.readFileSync('app/one/EpisodeHud.tsx', 'utf8');
-  const body = hud.split('<SceneInfoModal>')[1].split('</SceneInfoModal>')[0];
+test('Power-ups HUD sits at bottom-center with compact icon slots, clearance, and How to Play details', () => {
+  const experience = fs.readFileSync('app/one/EpisodeExperience.tsx', 'utf8');
+  assert.match(experience, /<PowerupsHud \/>/);
+
+  const hud = fs.readFileSync('app/one/PowerupsHud.tsx', 'utf8');
+  assert.match(hud, /id="powerups-hud"/);
+  assert.match(hud, /\/idiab3\.png/);
+  assert.match(hud, /\/mothercupid\.png/);
+  assert.match(hud, /powerup-fabric/);
+  assert.match(hud, /role="tooltip"/);
+  assert.match(hud, /data-powerup-timer/);
+
+  const css = fs.readFileSync('app/one/episode-one.css', 'utf8');
+  assert.match(css, /#episode-stats\[hidden\]\s*~\s*:is\([^)]*#powerups-hud[^)]*\)/);
+  assert.match(css, /#powerups-hud\s*\{[^}]*left:\s*50%[^}]*bottom:[^}]*transform:\s*translateX\(-50%\)/s);
+  assert.match(css, /\.powerup-slot\[data-state="locked"\]/);
+  assert.match(css, /\.powerup-slot\[data-state="available"\]/);
+  assert.match(css, /\.powerup-slot\[data-state="active"\]/);
+  assert.match(css, /\.powerup-slot\[data-state="exhausted"\]/);
+
+  const notices = fs.readFileSync('public/episode-one/notifications.js', 'utf8');
+  assert.match(notices, /#powerups-hud/);
+
+  const howToPlay = fs.readFileSync('components/venus-scene/HowToPlayModal.tsx', 'utf8');
+  assert.match(howToPlay, /<h2>Power-ups<\/h2>/);
+  assert.match(howToPlay, /Activate power-ups/);
+});
+
+test('About modal contains only the four statement paragraphs and no gameplay tips or controls', () => {
+  const entry = fs.readFileSync('app/one/EpisodeEntry.tsx', 'utf8');
+  const body = entry.split('<SceneInfoModal>')[1].split('</SceneInfoModal>')[0];
   assert.equal(body.match(/<p>/g).length, 4);
   assert.match(body, /<strong>BBL: Igún Street<\/strong>/);
   assert.match(body, /the right to decide its fate\.<\/p>/);
   assert.doesNotMatch(body, /<img|<h2|<table/);
+
+  const aboutModal = fs.readFileSync('components/venus-scene/SceneInfoModal.tsx', 'utf8');
+  assert.doesNotMatch(aboutModal, /Igùn Str\.|IgunStreetIRL|'Tips'|'Controls'|Chapter 2 — Quadruped Venus|role="tablist"/);
+
+  const howToPlay = fs.readFileSync('components/venus-scene/HowToPlayModal.tsx', 'utf8');
+  assert.match(howToPlay, /id="how-to-play-modal"/);
+  assert.match(howToPlay, /const tabs = \['Tips', 'Controls'\];/);
+  assert.match(howToPlay, /Chapter 2 — Quadruped Venus/);
+  assert.match(howToPlay, /Quadruped hop \/ mid-air flip/);
 });
 
 test('the map retains runtime without the listing readout or museum photo', () => {
@@ -57,3 +95,241 @@ test('desktop and mobile checkerboards alternate cream and black without a palet
     colors.forEach((color, i) => assert.equal(color, (Math.floor(i / 8) + i) % 2 ? '#050505' : '#efe7da'));
   }
 });
+
+test('elapsed-time counter is standalone at top-center in MM:SS using overtime-lcd-pro', () => {
+  const markup = fs.readFileSync('app/one/EpisodeExperience.tsx', 'utf8');
+  const statsBlock = markup.slice(markup.indexOf('<aside id="episode-stats"'), markup.indexOf('</aside>') + 8);
+  assert.doesNotMatch(statsBlock, /id="episode-timecode"|<dt>Runtime<\/dt>/,
+    'elapsed-time counter must be removed from the mini map panel');
+  assert.match(markup, /<div id="episode-timecode"[^>]*>00:00<\/div>/);
+
+  const css = fs.readFileSync('app/one/episode-one.css', 'utf8');
+  assert.match(css, /#episode-timecode\s*\{[^}]*left:\s*50%[^}]*transform:\s*translateX\(-50%\)[^}]*font-family:\s*"overtime-lcd-pro",\s*sans-serif/s);
+
+  const vm = require('node:vm');
+  const start = scene.indexOf('function updateEpisodeTimecode() {');
+  const fnSource = scene.slice(start, scene.indexOf('\n        }', start) + 10);
+  const el = { textContent: '00:00' };
+  const ctx = {
+    exploring: false,
+    episodeTimecode: el,
+    sceneEntry: { getAttribute: () => 'false' },
+    episodeStartedAt: 10,
+    sceneTime: 10,
+    displayedEpisodeSeconds: -1,
+    refreshCupidStepCounts() {},
+    syncCupidStepCounts() {},
+    window: { setInterval() {} },
+    document: { getElementById: () => null },
+    showGoal() {},
+  };
+  vm.runInNewContext(fnSource, ctx);
+  ctx.updateEpisodeTimecode();
+  assert.equal(el.textContent, '00:00');
+  ctx.sceneTime = 75;
+  ctx.updateEpisodeTimecode();
+  assert.equal(el.textContent, '01:05');
+  ctx.sceneTime = 3919;
+  ctx.updateEpisodeTimecode();
+  assert.equal(el.textContent, '65:09');
+});
+
+test('in-game toolbar keeps all four buttons in order and routes Help to How to Play', () => {
+  const controls = fs.readFileSync('components/venus-scene/SceneControls.tsx', 'utf8');
+  const ids = [...controls.matchAll(/id="(players-btn|info-btn|pause-play-btn|settings-btn)"/g)].map(m => m[1]);
+  assert.deepEqual(ids, ['players-btn', 'info-btn', 'pause-play-btn', 'settings-btn']);
+  assert.match(controls, /id="info-btn"[^>]*aria-controls="how-to-play-modal"[^>]*aria-label="How to Play"/);
+  assert.match(scene, /const howToPlayModal = document\.getElementById\('how-to-play-modal'\);/);
+  assert.match(scene, /openGameplayModal\(howToPlayModal\)/);
+});
+
+test('pause menu orders Resume, Restart Chapter, About, Return to Title and keeps game paused when opening About', () => {
+  const settingsMarkup = fs.readFileSync('components/venus-scene/GameSettings.tsx', 'utf8');
+  const pauseBlock = settingsMarkup.split('<div id="pause-actions">')[1].split('</div>')[0];
+  const pauseIds = [...pauseBlock.matchAll(/id="([^"]+)"/g)].map(m => m[1]);
+  assert.deepEqual(pauseIds, ['resume-game', 'restart-chapter', 'pause-about', 'return-to-title']);
+
+  const vm = require('node:vm');
+  const source = fs.readFileSync('public/episode-one/settings.js', 'utf8')
+    .replace(/import .*?;\n/, '')
+    .replace('export function setupSettings', 'function setupSettings');
+
+  const listeners = new Map();
+  const makeDialog = id => ({
+    id,
+    open: false,
+    showModal() { this.open = true; },
+    close() {
+      this.open = false;
+      (listeners.get(id) ?? []).forEach(fn => fn());
+    },
+    addEventListener(type, fn) {
+      if (type === 'close') {
+        listeners.set(id, [...(listeners.get(id) ?? []), fn]);
+      }
+    },
+    focus() {},
+  });
+
+  const infoModal = makeDialog('info-modal');
+  const introReplay = makeDialog('intro-replay');
+  const pauseBtn = { onclick: null };
+  const settingsBtn = { onclick: null };
+  const actions = { hidden: false };
+  const options = { hidden: true };
+  const title = { textContent: 'Paused' };
+  const focusable = () => ({ onclick: null, focus() {} });
+  const buttons = {
+    '#resume-game': focusable(),
+    '#restart-chapter': focusable(),
+    '#pause-about': focusable(),
+    '#return-to-title': focusable(),
+    '#settings-back': focusable(),
+    '#settings-reset': focusable(),
+    '[aria-selected=true]': focusable(),
+  };
+  const fullscreen = { name: 'fullscreen', type: 'checkbox', checked: false, disabled: false, onchange: null };
+  const dialog = {
+    open: false,
+    showModal() { this.open = true; },
+    close() { this.open = false; },
+    querySelector(sel) {
+      if (sel === '#pause-actions') return actions;
+      if (sel === '#settings-options') return options;
+      if (sel === '[role=status]') return { textContent: '' };
+      if (sel === '[name=fullscreen]') return fullscreen;
+      if (sel === 'h2') return title;
+      return buttons[sel] ?? null;
+    },
+    querySelectorAll() { return []; },
+  };
+  const pauseLog = [];
+  let restarted = false;
+  let returnedToTitle = false;
+
+  const ctx = {
+    defaults: {},
+    savePreferences() {},
+    document: {
+      fullscreenElement: null,
+      fullscreenEnabled: true,
+      addEventListener() {},
+      querySelector() { return { focus() {} }; },
+      getElementById(id) {
+        if (id === 'scene-settings') return dialog;
+        if (id === 'info-modal') return infoModal;
+        if (id === 'intro-replay') return introReplay;
+        if (id === 'pause-play-btn') return pauseBtn;
+        if (id === 'settings-btn') return settingsBtn;
+        return null;
+      },
+    },
+  };
+  vm.runInNewContext(source, ctx);
+  ctx.setupSettings({}, () => {}, paused => pauseLog.push(paused), {
+    onOpenAbout: () => infoModal.showModal(),
+    onRestartChapter: () => { restarted = true; },
+    onReturnToTitle: () => { returnedToTitle = true; },
+  });
+
+  // Open Pause Menu -> paused
+  pauseBtn.onclick();
+  assert.equal(dialog.open, true);
+  assert.equal(actions.hidden, false);
+  assert.equal(pauseLog.at(-1), true);
+
+  // Open About from Pause Menu -> stays paused, does NOT unpause
+  buttons['#pause-about'].onclick();
+  assert.equal(dialog.open, false);
+  assert.equal(infoModal.open, true);
+  assert.equal(pauseLog.includes(false), false, 'opening About from Pause must keep gameplay paused');
+
+  // Close About -> returns to Pause Menu, STILL paused
+  infoModal.close();
+  assert.equal(infoModal.open, false);
+  assert.equal(dialog.open, true);
+  assert.equal(actions.hidden, false);
+  assert.equal(pauseLog.includes(false), false, 'closing About must return to Pause Menu without resuming gameplay');
+
+  // Resume -> unpauses
+  buttons['#resume-game'].onclick();
+  assert.equal(dialog.open, false);
+  assert.equal(pauseLog.at(-1), false);
+
+  // Restart Chapter & Return to Title callbacks fire
+  pauseBtn.onclick();
+  buttons['#restart-chapter'].onclick();
+  assert.equal(restarted, true);
+  pauseBtn.onclick();
+  buttons['#return-to-title'].onclick();
+  assert.equal(returnedToTitle, true);
+});
+
+test('all gameplay modals (How to Play, About, Profile, Settings) pause gameplay and timers', () => {
+  assert.match(scene, /document\.getElementById\('players-dialog'\)\?\.open/);
+  assert.match(scene, /document\.getElementById\('how-to-play-modal'\)\?\.open/);
+  assert.match(scene, /document\.getElementById\('info-modal'\)\?\.open/);
+});
+
+test('Chapter I completion displays results screen with live stats and opt-in certificate before Chapter II', () => {
+  const ts = require('typescript');
+  const vm = require('node:vm');
+  const React = require('react');
+  const { renderToStaticMarkup } = require('react-dom/server');
+
+  function loadTs(file, imports = {}) {
+    const mod = { exports: {} };
+    const code = ts.transpileModule(fs.readFileSync(file, 'utf8'), {
+      compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX },
+    }).outputText;
+    vm.runInNewContext(code, { module: mod, exports: mod.exports, require: name => imports[name] ?? require(name) });
+    return mod.exports;
+  }
+
+  const gameButton = loadTs('components/GameButton.tsx');
+  const funding = loadTs('app/one/funding.ts');
+  const prefs = loadTs('public/episode-one/preferences.js');
+  const resultsMod = loadTs('app/one/ChapterResults.tsx', {
+    '@/components/GameButton': gameButton,
+    '../../public/episode-one/preferences': prefs,
+    './funding': funding,
+  });
+
+  assert.equal(resultsMod.formatChapterElapsed(0), '00:00');
+  assert.equal(resultsMod.formatChapterElapsed(125), '02:05');
+
+  const html = renderToStaticMarkup(React.createElement(resultsMod.default, {
+    stats: {
+      bronzesLiquidated: 4,
+      totalProceedsUSD: 42500,
+      elapsedSeconds: 125,
+      incorrectSelections: 2,
+    },
+    onContinueChapterTwo() {},
+    onViewCertificate() {},
+  }));
+  assert.match(html, /CHAPTER I/);
+  assert.match(html, /LIQUIDATION COMPLETE/);
+  assert.match(html, /Bronzes liquidated.*4/);
+  assert.match(html, /Total proceeds \(USD\)/);
+  assert.match(html, /Time elapsed.*02:05/);
+  assert.match(html, /Incorrect selections.*2/);
+  assert.match(html, /CONTINUE TO CHAPTER II.*END &amp; VIEW BBL CERTIFICATE/);
+
+  // Verify VenusFund shows results (not certificate) when cinematic finishes, and routes both actions.
+  const venusFund = fs.readFileSync('app/one/VenusFund.tsx', 'utf8');
+  assert.match(venusFund, /setEnding\("results"\)/);
+  assert.doesNotMatch(venusFund, /setEnding\("summary"\)/);
+  assert.match(venusFund, /onContinueChapterTwo=\{continueToChapterTwo\}/);
+  assert.match(venusFund, /onViewCertificate=\{\(\) => setEnding\("certificate"\)\}/);
+  assert.match(venusFund, /choice: "INVEST"/);
+
+  // Verify episode-one.js tracks Chapter I incorrect selections and elapsed time and passes them on completion.
+  assert.match(scene, /chapterOneIncorrectSelections \+= 1;/);
+  assert.match(scene, /chapterOneElapsedSeconds = episodeStartedAt === null/);
+  assert.match(scene, /new CustomEvent\('bbl-completion-ready'/);
+  assert.match(scene, /selectedIdia = 'Q';/);
+});
+
+
+

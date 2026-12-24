@@ -1,6 +1,8 @@
 'use client';
 
 import GameButton from '@/components/GameButton';
+import HowToPlayModal from '@/components/venus-scene/HowToPlayModal';
+import SceneInfoModal from '@/components/venus-scene/SceneInfoModal';
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { createTitleTextShadow, TITLE_TEXT_COLORS } from '@/lib/title-theme';
 
@@ -92,7 +94,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!preparing || preparedScene.current) return;
-    const url = '/episode-one.js?v=cupid-pink-hearts';
+    const url = '/episode-one.js?v=powerups-hud-v1';
     const scene = import(/* webpackIgnore: true */ url).then(async module => {
       await module.ready;
       return module.beginEpisode;
@@ -291,21 +293,24 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
   }, [started]);
 
 
-  useEffect(() => {
-    if (!started) return;
-    const info = sceneRef.current?.querySelector<HTMLDialogElement>('#info-modal');
-    const button = info?.querySelector('#replay-intro');
-    if (!info || !button) return;
-    function beginReplay() {
-      if (!info?.open || !replay.current || replay.current.open) return;
-      info.close();
-      replay.current.showModal();
-      setReduced(readPreferences().reduced);
-      setReplayScreen(narrative[0]);
-    }
-    button.addEventListener('click', beginReplay);
-    return () => button.removeEventListener('click', beginReplay);
-  }, [started]);
+  const beginReplay = useCallback(() => {
+    const info = document.getElementById('info-modal') as HTMLDialogElement | null;
+    if (!info?.open || !replay.current || replay.current.open) return;
+    replay.current.showModal();
+    info.close();
+    setReduced(readPreferences().reduced);
+    setReplayScreen(narrative[0]);
+  }, []);
+
+  const openTitleModal = useCallback((id: 'how-to-play-modal' | 'info-modal', trigger: HTMLButtonElement) => {
+    const dialog = document.getElementById(id) as HTMLDialogElement | null;
+    if (!dialog || dialog.open) return;
+    dialog.addEventListener('close', () => {
+      trigger.focus({ preventScroll: true });
+    }, { once: true });
+    dialog.showModal();
+    dialog.querySelector<HTMLElement>('[aria-selected="true"], section, button')?.focus({ preventScroll: true });
+  }, []);
 
   function exitReplay() {
     setNextScreen(null);
@@ -324,7 +329,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
       data-mission={screen === 'mission' || undefined}
       className={fading && !started ? 'episode-entry episode-entry-exiting' : 'episode-entry'}
       data-reduced={reduced || undefined}
-      aria-label={screen === 'title' ? 'unconditionally' : 'Unconditionally'}
+      aria-label="Unconditionally Yours"
       onAnimationEnd={event => {
         if (event.target === page.current && event.animationName === 'prologue-out' && nextScreen) {
           setScreen(nextScreen);
@@ -336,12 +341,22 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
       {(screen !== 'question' && pageNumber > 0) && <Runway visible={screen === 'title' || screen === 'venus'} />}
       <div key={screen} className="prologue-page" data-screen={screen} ref={page} tabIndex={-1}>
         {screen === 'title' && <>
-          <h1 className="intro-title" aria-label="unconditionally"><span>unconditionally</span></h1>
-          <GameButton size="large" onClick={() => { setPreparing(true); advance('history'); }}>Play</GameButton>
+          <div className="title-screen-stack">
+            <h1 className="intro-title" aria-label="Unconditionally Yours"><span>Unconditionally Yours</span></h1>
+            <nav className="title-menu" aria-label="Main menu">
+              <GameButton size="large" fullWidth className="title-menu-primary" onClick={() => { setPreparing(true); advance('history'); }}>Play</GameButton>
+              <GameButton size="regular" fullWidth className="title-menu-secondary" onClick={event => openTitleModal('how-to-play-modal', event.currentTarget)}>How to Play</GameButton>
+              <GameButton size="regular" fullWidth className="title-menu-secondary" onClick={event => openTitleModal('info-modal', event.currentTarget)}>About</GameButton>
+            </nav>
+          </div>
+          <div className="title-screen-meta">
+            <span className="title-screen-copyright">© 2027 Minne Atairu</span>
+            <span className="title-screen-version">v0.5.0 · ALPHA</span>
+          </div>
         </>}
       {screen === 'history' && <>
   <p className="prologue-kicker">THE YEAR IS</p>
-  <h1 className="prologue-type">2666</h1>
+  <h1 className="prologue-type">2097</h1>
   <div className="prologue-copy">
     <p>All looted Benin Bronzes have been</p>
     <p>repatriated from Western Museums to</p>
@@ -451,6 +466,14 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
         }}>
         {replaying && intro}
       </dialog>
+      <HowToPlayModal />
+      <SceneInfoModal>
+        <p><strong>BBL: Igún Street</strong> is a browser-based game that takes up a recurring argument against the repatriation of looted West African art: that its rightful owners might resell it.</p>
+        <p>Set in a fictional post-repatriation world, the game follows Venus, who intends to finance her Brazilian butt lift (BBL) by selling Benin Bronzes. Guided by an AI-voiced auctioneer, players navigate a 3D environment, identify announced lots, and accumulate funds toward Venus’s surgery and recovery. The lots are priced using documented historical transactions involving Benin objects, spanning early colonial sales to contemporary auctions.</p>
+        <p>Obstructing Venus are her CUPIDs, manifestations of her inner voices. Players must dodge, outrun, and outmaneuver them without destroying them.</p>
+        <p>Through satire and gameplay, BBL interrogates the politics of ownership and self-determination following repatriation, asking whether the return of looted cultural property also entails the return of the right to decide its fate.</p>
+        {started && <GameButton type="button" id="replay-intro" onClick={beginReplay}>Replay Intro</GameButton>}
+      </SceneInfoModal>
     </PlayerUsernameContext.Provider>
   );
 }

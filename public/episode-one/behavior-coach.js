@@ -142,7 +142,7 @@ export function createBehaviorCoach({ notify, hintsEnabled = () => true, now = (
 
   function onUpgradeUnlocked(name) {
     if (!name) return;
-    notify('unlock', `${name} unlocked — open Player → Upgrades to equip it.`);
+    notify('unlock', `${name} unlocked — activate it from the power-ups bar below (or press 1–3).`);
   }
 
   function onPowerOutage() {
@@ -212,7 +212,7 @@ export function createBehaviorCoach({ notify, hintsEnabled = () => true, now = (
 
     // 3. Upgrade is unlocked and waiting to be equipped.
     if (hasUnlock && !upgradeActive && !skills.has('equipUpgrade') && walkedTime >= 6) {
-      suggest('equip-upgrade', 'You have an upgrade ready — open Player → Upgrades to equip it.');
+      suggest('equip-upgrade', 'You have a power-up ready — activate it from the power-ups bar below (or press 1–3).');
       return;
     }
 

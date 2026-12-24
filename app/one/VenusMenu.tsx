@@ -1,18 +1,10 @@
-import GameButton from '@/components/GameButton';
 import { options } from '../../public/episode-one/style-options';
 import s from './VenusMenu.module.css';
 
-const upgrades = [
-  { key: 'walker', title: 'The Giant', image: '/idiab3.png', description: 'Skip over CUPIDs.' },
-  { key: 'mother', title: 'The Chameleon', image: '/mothercupid.png', description: 'Blend in with CUPIDs.' },
-  { key: 'odeshi', title: 'The Invisible', description: 'Hide in plain sight.' },
-];
-
-function Medallion({ id, title, image, description, hidden }: { id: string; title: string; image?: string; description?: string; hidden?: boolean }) {
+function Medallion({ id, title, image, hidden }: { id: string; title: string; image: string; hidden?: boolean }) {
   const prefix = 'venus-' + id;
-  return <button type="button" className={s.medal} data-player={id} hidden={hidden} data-description={description}
-    aria-label={(description ? 'View ' : 'Select ') + title}
-    aria-describedby={description ? prefix + '-status ' + prefix + '-caption' : undefined}>
+  return <button type="button" className={s.medal} data-player={id} hidden={hidden}
+    aria-label={'Select ' + title}>
     <svg viewBox="0 0 360 440" aria-hidden="true">
       <defs>
         <clipPath id={prefix + '-outer'}><ellipse cx="180" cy="220" rx="164" ry="204" /></clipPath>
@@ -31,28 +23,25 @@ function Medallion({ id, title, image, description, hidden }: { id: string; titl
       {['top', 'bottom'].map(side => (
         <text key={side} data-frame-title="" transform={side === 'top' ? 'translate(0 10)' : undefined}>
           <textPath href={'#' + prefix + '-' + side} startOffset="50%" textAnchor="middle">
-            {side === 'top' ? (description ? 'The' : 'Venus') : title.replace(/^The /, '')}
+            {side === 'top' ? 'Venus' : title}
           </textPath>
         </text>
       ))}
       <ellipse className={s.ring} cx="180" cy="220" rx="164" ry="204" fill="none" vectorEffect="non-scaling-stroke" />
     </svg>
     <span className={s.opening} data-portrait={id}>
-      {image ? <img src={image} alt="" draggable={false} /> : <span className={s.fabric} />}
+      <img src={image} alt="" draggable={false} />
     </span>
   </button>;
 }
 
 export default function VenusMenu() {
-  return <dialog id="players-dialog" className={s.menu} aria-label="Venus">
+  return <dialog id="players-dialog" className={s.menu} aria-labelledby="players-dialog-title">
     <header>
-      <div role="tablist" aria-label="Venus customization">
-        <GameButton size="small" type="button" role="tab" id="character-tab" aria-controls="venus-character" aria-selected="true">Player</GameButton>
-        <GameButton size="small" type="button" role="tab" id="upgrades-tab" aria-controls="venus-upgrades" aria-selected="false" tabIndex={-1}>Upgrades</GameButton>
-      </div>
+      <h2 id="players-dialog-title" className={s.title} data-frame-title="">Venus</h2>
       <form method="dialog"><button type="submit" data-frame-title="" aria-label="Close VENUS">X</button></form>
     </header>
-    <section role="tabpanel" id="venus-character" aria-labelledby="character-tab" className={s.character}>
+    <section id="venus-character" className={s.character}>
       <div className={s.pair}>
         <Medallion id="B" title="Bipedal" image="/idiab.png" />
         <Medallion id="Q" title="Quadrupedal" image="/idia-q.png" hidden />
@@ -89,31 +78,6 @@ export default function VenusMenu() {
             </div>
           </section>
         </div>
-      </div>
-    </section>
-    <section role="tabpanel" id="venus-upgrades" aria-labelledby="upgrades-tab" className={s.upgrades} hidden>
-      <p className={s.sr}><span data-unlocks="" /> unlocked</p>
-      <div className={s.row}>
-        {upgrades.map(({key, ...props}) => (
-          <div key={key} className={s.upgrade}>
-            <Medallion id={key} {...props} />
-            <button type="button" className={s.details}
-              aria-label={props.description} data-equip={key} disabled>
-              <svg viewBox="0 0 360 100" aria-hidden="true">
-                <defs>
-                  <path id={'venus-' + key + '-caption-arc'} d="M10 30 Q180 154 350 30" />
-                </defs>
-                <text data-frame-title="">
-                  <textPath href={'#venus-' + key + '-caption-arc'} startOffset="50%" textAnchor="middle">
-                    {props.description}
-                  </textPath>
-                </text>
-              </svg>
-            </button>
-            <span className={s.sr} id={'venus-' + key + '-caption'}>{props.description}</span>
-            <span className={s.sr} id={'venus-' + key + '-status'} data-status="" />
-          </div>
-        ))}
       </div>
     </section>
     <p role="status" />
