@@ -86,10 +86,14 @@ export function createBehaviorCoach({ notify, hintsEnabled = () => true, now = (
     notify('encircled', { variant });
   }
 
-  function onRingEscape({ method = 'jump' } = {}) {
+  function onCupidGuardItem({ variant = 'B' } = {}) {
+    notify('guardingItem', { variant });
+  }
+
+  function onRingEscape({ method = 'jump', mode = 'venus' } = {}) {
     if (method === 'jump') {
       record('jump');
-      notify('escapedRing');
+      notify(mode === 'item' ? 'breachedRing' : 'escapedRing');
     }
   }
 
@@ -269,6 +273,7 @@ export function createBehaviorCoach({ notify, hintsEnabled = () => true, now = (
     onBoardVehicle,
     onCupidApproach,
     onCupidEncircle,
+    onCupidGuardItem,
     onRingEscape,
     onWrongPickup,
     onBronzeCollected,

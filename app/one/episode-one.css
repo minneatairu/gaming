@@ -539,11 +539,12 @@ body:has(.episode-one) {
 }
 
 
-/* Align the grouped icon bar with the population and fund panels. */
+/* Anchor the grouped menu icon bar at the bottom right, aligned with the right HUD column. */
 #controls-container {
-    top: calc(12px + env(safe-area-inset-top, 0px));
+    top: auto;
     right: calc(12px + env(safe-area-inset-right, 0px));
-    bottom: auto;
+    bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+    z-index: 415;
     box-sizing: border-box;
     padding: 7px 12px 12px 7px;
     border: 1px solid rgb(244 230 208 / 35%);
@@ -734,11 +735,12 @@ body:has(.episode-one) {
 
 #episode-stats {
     letter-spacing: 1px;
-    position: fixed;
-    right: calc(12px + env(safe-area-inset-right, 0px));
-    bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+    position: relative;
+    flex: none;
+    margin-left: auto;
     box-sizing: border-box;
-    width: min(18rem, 42vw);
+    width: min(18rem, 42vw, 100%);
+    pointer-events: auto;
 }
 #episode-stats, .venus-fund, .auction-item, #roster-list {
     padding: 0.6rem;
@@ -1016,7 +1018,7 @@ body[data-episode-screenshot="true"] :is(
     #idia-directions button:nth-child(n+5) {
         position: fixed;
         right: calc(1rem + env(safe-area-inset-right, 0px));
-        bottom: 1rem;
+        bottom: calc(4.75rem + env(safe-area-inset-bottom, 0px));
         width: 3.25rem;
         height: 3.25rem;
         font-size: .8rem;
@@ -1024,7 +1026,7 @@ body[data-episode-screenshot="true"] :is(
     #idia-directions button:is([data-move="ShiftLeft"], [data-player-action="view"]) {
         right: calc(4.6rem + env(safe-area-inset-right, 0px));
     }
-    #idia-directions button:is([data-player-action="view"], [data-player-action="center"]) { bottom: 4.6rem; }
+    #idia-directions button:is([data-player-action="view"], [data-player-action="center"]) { bottom: calc(8.35rem + env(safe-area-inset-bottom, 0px)); }
     #idia-directions button:first-child { grid-column: 2; }
     #idia-directions button:nth-child(2) { grid-column: 1; }
 }
@@ -1885,11 +1887,11 @@ button.episode-map-dot:focus-visible {
 
 #episode-hud > [aria-live=polite] { white-space: normal; }
 #episode-hud {
-    top: calc(76px + env(safe-area-inset-top, 0px));
+    top: calc(12px + env(safe-area-inset-top, 0px));
     display: flex;
     flex-direction: column;
     gap: 8px;
-    max-height: calc(100dvh - 15.25rem - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    max-height: calc(100dvh - 5.25rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
 }
 .auction-item {
     flex: none;
@@ -2174,7 +2176,8 @@ button.episode-map-dot:focus-visible {
     color: #fed959;
 }
 @media (max-width: 520px) {
-    #episode-stats { width: calc(100vw - 216px); --panel-pad: 5px; padding: var(--panel-pad); }
+    #episode-stats { width: min(14rem, 38vw); --panel-pad: 5px; padding: var(--panel-pad); }
+    #controls-container { width: min(13.5rem, calc(100vw - 24px - env(safe-area-inset-right, 0px))); }
     #episode-timecode { font-size: 1.05rem; padding: 0.28rem 0.6rem; }
     #episode-scene-map { height: 6rem; }
     .episode-map-vehicle { width: 6px; height: 6px; }
@@ -2833,8 +2836,9 @@ button.episode-map-dot:focus-visible {
 .fund-objects figcaption { line-height: 1.3; }
 .fund-objects strong { display: block; margin-top: 4px; color: #16b783; font-weight: 700; }
 .venus-fund[open] {
-    flex: none;
-    max-height: calc(100dvh - 90px);
+    flex: 0 1 auto;
+    min-height: 7.5rem;
+    max-height: calc(100dvh - 18rem);
     overscroll-behavior: contain;
 }
 @media (max-height: 620px) {

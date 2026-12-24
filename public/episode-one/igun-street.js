@@ -6375,13 +6375,13 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   }
   function patrolInsideGate(position, mode, focusPosition = null) {
     const focusLocal = focusPosition ? navigation.local(focusPosition) : null;
-    // Keep Cupids patrolling naturally inside Igùn Street (localZ >= 6) where the auction items are,
-    // with only a light occasional drift toward Venus's stretch of the street.
-    if (focusLocal && focusLocal.z >= 4 && Math.random() < 0.25) {
+    // Keep Cupids actively patrolling near Venus's stretch of Igùn Street (localZ >= 6)
+    // so they stay close enough to cut off her path and guard nearby Bronzes.
+    if (focusLocal && focusLocal.z >= 4 && Math.random() < 0.65) {
       for (let attempt = 0; attempt < 12; attempt++) {
         const side = Math.random() < 0.5 ? -1 : 1;
-        const lx = side * (3.6 + Math.random() * 2.8);
-        const lz = C(focusLocal.z + (Math.random() - 0.5) * 32, 8, 126);
+        const lx = side * (2.2 + Math.random() * 3.8);
+        const lz = C(focusLocal.z + (Math.random() - 0.5) * 18, 8, 126);
         if (navigation.clear(lx, lz, 0.65)) {
           return { x: lx * scale, z: (entranceZ - lz) * scale };
         }

@@ -48,7 +48,11 @@ const messages = {
   encircled: ['warning', value => value?.variant === 'Q'
     ? 'Ring around Venus! Press Space to leap out of the CUPID circle.'
     : 'Ring around Venus! Press Space + move to jump out of the CUPID circle.', 12000],
+  guardingItem: ['warning', value => value?.variant === 'Q'
+    ? 'CUPIDs are blocking a Bronze! Press Space to leap over their circle.'
+    : 'CUPIDs are blocking a Bronze! Press Space + move to jump over their circle.', 14000],
   escapedRing: ['success', 'Jumped free of the CUPID circle!', 16000],
+  breachedRing: ['success', 'Leapt right past the CUPID blockade!', 16000],
   wrong: ['warning', text => text],
   activated: ['success', name => name + ' activated.'],
   expiring: ['warning', name => name + ' wearing off.'],
@@ -80,7 +84,7 @@ export function createNotifications(root, reduced) {
     const pad = 10;
     const { left, right, height } = feed.getBoundingClientRect();
     let bottom = innerHeight - parseFloat(getComputedStyle(feed).getPropertyValue('padding-bottom'));
-    const obstacles = root.querySelectorAll(decision ? '#fund-decision .prologue-page > *' : '#roster-list.roster-expanded, #idia-directions, #powerups-hud, #episode-stats, [data-auction-caption], .auction-item, .venus-fund, .game-disclaimer, #game-traffic, #game-population');
+    const obstacles = root.querySelectorAll(decision ? '#fund-decision .prologue-page > *' : '#roster-list.roster-expanded, #idia-directions, #powerups-hud, #controls-container, #episode-stats, [data-auction-caption], .auction-item, .venus-fund, .game-disclaimer, #game-traffic, #game-population');
     const boxes = Array.from(obstacles, el => el.getBoundingClientRect())
       .filter(b => b.width && b.left < right + pad && b.right > left - pad)
       .sort((a, b) => b.bottom - a.bottom);

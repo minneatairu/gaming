@@ -54,21 +54,36 @@ export function createCharacterContacts(street, guards, ground, encirclement = n
       const plane = contact(shape, x, z, Math.PI - oldAngle, g, q);
       if (plane.gap < travel) planes.push(plane);
     }
-    // When Cupids have locked a Ring Around the Rosie circle around Venus, the linked
-    // perimeter forms a playful circular wall that blocks walking out until she jumps over it.
+    // When Cupids have locked a Ring Around the Rosie circle, the linked perimeter forms
+    // a playful circular wall: in 'venus' mode it blocks walking out until she jumps over,
+    // and in 'item' mode it blocks walking into the guarded Bronze until she vaults over.
     if (barrier?.active && footWorld < barrier.groundY + barrier.wallHeight) {
       const rx = x - barrier.cx;
       const rz = z - barrier.cz;
       const rDist = Math.hypot(rx, rz);
-      const maxDist = Math.max(0.5, barrier.innerRadius - shape.radius - shape.half * 0.45);
-      if (rDist <= barrier.radius + 0.5) {
-        const nextRx = x + dx - barrier.cx;
-        const nextRz = z + dz - barrier.cz;
-        const nextDist = Math.hypot(nextRx, nextRz);
-        if (nextDist > maxDist && nextDist >= rDist) {
-          const nx = nextDist > 1e-6 ? nextRx / nextDist : 1;
-          const nz = nextDist > 1e-6 ? nextRz / nextDist : 0;
-          planes.push({ gap: Math.max(0, maxDist - rDist), nx, nz });
+      if (barrier.mode === 'item') {
+        const minDist = (barrier.outerRadius ?? barrier.radius + 1.8) + shape.radius + shape.half * 0.2;
+        if (rDist >= barrier.radius - 1.0) {
+          const nextRx = x + dx - barrier.cx;
+          const nextRz = z + dz - barrier.cz;
+          const nextDist = Math.hypot(nextRx, nextRz);
+          if (nextDist < minDist && nextDist <= rDist) {
+            const nx = rDist > 1e-6 ? -rx / rDist : -1;
+            const nz = rDist > 1e-6 ? -rz / rDist : 0;
+            planes.push({ gap: Math.max(0, rDist - minDist), nx, nz });
+          }
+        }
+      } else {
+        const maxDist = Math.max(0.5, barrier.innerRadius - shape.radius - shape.half * 0.45);
+        if (rDist <= barrier.radius + 0.5) {
+          const nextRx = x + dx - barrier.cx;
+          const nextRz = z + dz - barrier.cz;
+          const nextDist = Math.hypot(nextRx, nextRz);
+          if (nextDist > maxDist && nextDist >= rDist) {
+            const nx = nextDist > 1e-6 ? nextRx / nextDist : 1;
+            const nz = nextDist > 1e-6 ? nextRz / nextDist : 0;
+            planes.push({ gap: Math.max(0, maxDist - rDist), nx, nz });
+          }
         }
       }
     }

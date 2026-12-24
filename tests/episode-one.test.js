@@ -141,6 +141,23 @@ test('in-game toolbar keeps all four buttons in order and routes Help to How to 
   assert.match(controls, /id="info-btn"[^>]*aria-controls="how-to-play-modal"[^>]*aria-label="How to Play"/);
   assert.match(scene, /const howToPlayModal = document\.getElementById\('how-to-play-modal'\);/);
   assert.match(scene, /openGameplayModal\(howToPlayModal\)/);
+
+  const css = fs.readFileSync('app/one/episode-one.css', 'utf8');
+  assert.match(
+    css,
+    /#controls-container\s*\{[^}]*top:\s*auto;[^}]*right:\s*calc\(12px[^;]*\);[^}]*bottom:\s*calc\(12px/s,
+    'menu icons bar must be anchored at the bottom right',
+  );
+  assert.match(
+    css,
+    /#episode-hud\s*\{\s*top:\s*calc\(12px[^;]*\);\s*display:\s*flex;\s*flex-direction:\s*column;/s,
+    'right HUD column with minimap must start at the top right',
+  );
+  assert.match(
+    css,
+    /#episode-stats\s*\{[^}]*position:\s*relative;[^}]*margin-left:\s*auto;/s,
+    'minimap panel must flow at the top right inside #episode-hud rather than fixed at the bottom',
+  );
 });
 
 test('pause menu orders Resume, Restart Chapter, About, Return to Title and keeps game paused when opening About', () => {

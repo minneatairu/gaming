@@ -1,13 +1,13 @@
 import { createGumAudio } from '/episode-one/gum-audio.js?v=realistic-pop-only';
 import { createBblCinematic } from '/episode-one/bbl-cinematic.js?v=transparent-clock-v1';
 import { createAuctionChances } from '/episode-one/auction-chances.js?v=cupid-valid-items';
-import { createNotifications } from '/episode-one/notifications.js?v=bottom-left-notices-v1';
-import { createBehaviorCoach } from '/episode-one/behavior-coach.js?v=contextual-prompts-v1';
-import { createCharacterContacts } from '/episode-one/character-contacts.js?v=cupid-ground-only';
-import { createCupidEncirclement } from '/episode-one/cupid-encirclement.js?v=cupid-valid-items';
+import { createNotifications } from '/episode-one/notifications.js?v=proactive-cupids-v1';
+import { createBehaviorCoach } from '/episode-one/behavior-coach.js?v=proactive-cupids-v1';
+import { createCharacterContacts } from '/episode-one/character-contacts.js?v=proactive-cupids-v1';
+import { createCupidEncirclement } from '/episode-one/cupid-encirclement.js?v=relentless-cupids-v1';
 import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js?v=45-105';
 import { createStreetAudio } from '/episode-one/street-audio.js';
-import { createIgunStreet } from '/episode-one/igun-street.js?v=cupid-auction-guard';
+import { createIgunStreet } from '/episode-one/igun-street.js?v=relentless-cupids-v1';
 import { createHeelClick } from '/episode-one/heel-click.js';
 import { createCastLighting } from '/episode-one/cast-lighting.js';
 import { createPopulation } from '/episode-one/population.js';
@@ -715,8 +715,8 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
                 item.setAttribute('aria-label', `CUPID-${ROMAN_NUMERALS[index]}: ${status === 'resting' ? 'resting offscreen' : visible ? 'visible in this scene' : guard ? 'not visible in this scene' : 'not in the current cast'}`);
             });
         }
-        const WALK_SPEED = 2.4;
-        const TURN_SPEED = 1.8;
+        const WALK_SPEED = 5.2;
+        const TURN_SPEED = 2.6;
         const ARRIVAL_DISTANCE = 1.2;
         const ENTRY_RADIUS = 42;
         const PATROL_PHASE = Math.random() * Math.PI * 2;
@@ -1893,13 +1893,21 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
             groundLevel: GROUND_LEVEL,
             color: cupidColor,
             street,
-            onLock: () => {
-                playRingLockCue();
-                behaviorCoach.onCupidEncircle({ variant: idiaPlayer?.variant || selectedIdia });
+            onLock: ({ mode, center } = {}) => {
+                const variant = idiaPlayer?.variant || selectedIdia;
+                if (mode === 'item') {
+                    const pos = idiaPlayer?.visibleModel?.position;
+                    const dist = pos && center ? Math.hypot(pos.x - center.x, pos.z - center.z) : 0;
+                    if (dist <= 95) playRingLockCue();
+                    behaviorCoach.onCupidGuardItem({ variant });
+                } else {
+                    playRingLockCue();
+                    behaviorCoach.onCupidEncircle({ variant });
+                }
             },
-            onEscape: ({ method }) => {
+            onEscape: ({ method, mode } = {}) => {
                 if (method === 'jump' || method === 'ride') playRingEscapeCue();
-                behaviorCoach.onRingEscape({ method });
+                behaviorCoach.onRingEscape({ method, mode });
             },
         });
         const contacts = createCharacterContacts(street, guards, GROUND_LEVEL, encirclement);
@@ -1907,8 +1915,8 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
             contacts,
             style: venusStyle,
             street, roofCargoHeight,
-            jumpBoost: () => (encirclement.isTrapped() ? 8.8 : 0),
-            isEncircled: () => encirclement.isActive(),
+            jumpBoost: () => (encirclement.shouldBoostJump(idiaPlayer?.visibleModel?.position) ? 8.8 : 0),
+            isEncircled: () => encirclement.isTrapped(),
             onRelocate: () => encirclement.reset(guards),
             THREE, loader, world: rotatingWorld, camera, controls, groundLevel: GROUND_LEVEL, silverEnvMap, createMetalEnvMap, applyRimGlow, applyCastFill,
             reducedMotion: () => settings.reduced,
@@ -3254,7 +3262,7 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
                 reducedMotion: settings.reduced,
                 showVisuals: settings.visuals,
             });
-            if (!encirclement.isActive()) updateOrangeGroupFormation(delta);
+            if (!encirclement.isActive() && !encirclement.isHarassing()) updateOrangeGroupFormation(delta);
             if (navigationCrowd) navigationCrowd.update(Math.min(delta, 0.1));
 
             const cupidsResting = viewerIdle || exploring || fundDialog.dataset.phase === 'complete';
