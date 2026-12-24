@@ -3749,12 +3749,12 @@ button.episode-map-dot:focus-visible {
 
 .episode-one :is(#episode-hud, #idia-directions, #street-read-prompt, #world-interaction-prompt, #controls-container,
     #scene-status-notice, #idia-player-status, #roster-list, #venus-goals, .game-notices,
-    #power-notice, #bronze-pickup-amount, #idia-player-entrance-name, #cupid-performance-notice,
+    #power-notice, #bronze-pickup-amount, #cupid-performance-notice,
     [data-auction-caption], .bronze-price, .cupid-name-tag) { transition: opacity .45s ease; }
 .episode-one[data-bbl-cinematic="film"] :is(#episode-hud, #idia-directions, #street-read-prompt,
     #world-interaction-prompt:not([data-cinematic-prompt="true"]),
     #controls-container, #scene-status-notice, #idia-player-status, #roster-list, #venus-goals,
-    .game-notices, #power-notice, #bronze-pickup-amount, #idia-player-entrance-name,
+    .game-notices, #power-notice, #bronze-pickup-amount,
     #cupid-performance-notice, [data-auction-caption], .bronze-price, .cupid-name-tag) {
     opacity: 0;
     pointer-events: none;

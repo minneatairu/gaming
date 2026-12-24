@@ -8,7 +8,7 @@ const INTERCEPT_ANY_BALL_RANGE = 56;
 const INTERCEPT_ABORT_RANGE = 94;
 const HARASS_RANGE = 125;
 const PROACTIVE_GUARD_RANGE = 180;
-const ITEM_RING_CLEARANCE = 15.5;
+const ITEM_RING_CLEARANCE = 24;
 const PROACTIVE_INTERCEPT_ITEM_CHANCE = 0.45;
 const DEFENDED_BALL_GRACE = 5.5;
 const CONVERGE_TIMEOUT = 14;
@@ -20,10 +20,15 @@ const ORBIT_ANGULAR_SPEED = 1.22; // rad/s (~5.15s per joyful revolution)
 const RING_WALL_HEIGHT = 7.4; // world units: blocks walking, cleanly cleared by jumping
 const RING_RIBBON_HEIGHT = 4.35;
 const RING_GROUND_LIFT = 0.09;
-const SPARKLE_COUNT = 28;
+const SPARKLE_COUNT = 44;
+const HEART_SKY_HEIGHT = 76;
+const LEVITATION_MOTE_COUNT = 26;
 const RIBBON_SEGMENTS_PER_ARC = 10;
 const MIN_CUPID_SPACING = 10.6; // world units center-to-center so Cupids never squeeze together
 const MAX_RING_GUARDS = 4;
+const MAX_ITEM_BLOCKERS = 3;
+const ITEM_GUARD_FRONT_DIST = 9.0;
+const ITEM_GUARD_SPACING = 10.4;
 const PREFERRED_MIN_RING_GUARDS = 3;
 const MIN_RING_GUARDS = 2;
 const SPACE_PROBE_COUNT = 24;
@@ -36,7 +41,44 @@ function clamp(v, lo, hi) {
   return Math.max(lo, Math.min(hi, v));
 }
 
-function createGroundRingTexture(THREE, colorHex) {
+function deriveCupidPalette(colorHex = 0xff7700) {
+  const hex = typeof colorHex === 'number' ? colorHex : 0xff7700;
+  const r = (hex >> 16) & 255;
+  const g = (hex >> 8) & 255;
+  const b = hex & 255;
+
+  const mix = (tr, tg, tb, t) => ({
+    r: Math.round(r + (tr - r) * t),
+    g: Math.round(g + (tg - g) * t),
+    b: Math.round(b + (tb - b) * t),
+  });
+  const toRgb = ({ r: cr, g: cg, b: cb }) => `${cr}, ${cg}, ${cb}`;
+  const toHex = ({ r: cr, g: cg, b: cb }) => (cr << 16) | (cg << 8) | cb;
+
+  const base = { r, g, b };
+  const deep = mix(10, 6, 4, 0.86);
+  const dark = mix(0, 0, 0, 0.28);
+  const mid = mix(255, 255, 255, 0.22);
+  const light = mix(255, 255, 255, 0.48);
+  const pale = mix(255, 255, 255, 0.74);
+  const highlight = mix(255, 255, 255, 0.90);
+
+  return {
+    baseHex: hex,
+    midHex: toHex(mid),
+    lightHex: toHex(light),
+    paleHex: toHex(pale),
+    baseRgb: toRgb(base),
+    deepRgb: toRgb(deep),
+    darkRgb: toRgb(dark),
+    midRgb: toRgb(mid),
+    lightRgb: toRgb(light),
+    paleRgb: toRgb(pale),
+    highlightRgb: toRgb(highlight),
+  };
+}
+
+function createGroundRingTexture(THREE, palette) {
   if (typeof document === 'undefined') return null;
   const size = 256;
   const canvas = document.createElement('canvas');
@@ -48,25 +90,23 @@ function createGroundRingTexture(THREE, colorHex) {
   const cx = size / 2;
   const cy = size / 2;
   const r = size * 0.43;
-  const color = new THREE.Color(colorHex);
-  const rgb = `${Math.round(color.r * 255)}, ${Math.round(color.g * 255)}, ${Math.round(color.b * 255)}`;
 
   ctx.clearRect(0, 0, size, size);
 
-  // Soft glowing halo band
+  // Soft glowing halo band in Cupid's color
   const halo = ctx.createRadialGradient(cx, cy, r - 18, cx, cy, r + 18);
-  halo.addColorStop(0, `rgba(${rgb}, 0)`);
-  halo.addColorStop(0.45, `rgba(${rgb}, 0.24)`);
-  halo.addColorStop(0.55, 'rgba(255, 240, 185, 0.55)');
-  halo.addColorStop(0.75, `rgba(${rgb}, 0.22)`);
-  halo.addColorStop(1, `rgba(${rgb}, 0)`);
+  halo.addColorStop(0, `rgba(${palette.baseRgb}, 0)`);
+  halo.addColorStop(0.45, `rgba(${palette.baseRgb}, 0.26)`);
+  halo.addColorStop(0.55, `rgba(${palette.paleRgb}, 0.58)`);
+  halo.addColorStop(0.75, `rgba(${palette.baseRgb}, 0.22)`);
+  halo.addColorStop(1, `rgba(${palette.baseRgb}, 0)`);
   ctx.fillStyle = halo;
   ctx.beginPath();
   ctx.arc(cx, cy, r + 18, 0, Math.PI * 2);
   ctx.fill();
 
   // Playful scalloped / dotted Ring Around the Rosie circle
-  ctx.strokeStyle = 'rgba(255, 244, 200, 0.85)';
+  ctx.strokeStyle = `rgba(${palette.paleRgb}, 0.88)`;
   ctx.lineWidth = 4;
   ctx.setLineDash([12, 10]);
   ctx.beginPath();
@@ -75,7 +115,7 @@ function createGroundRingTexture(THREE, colorHex) {
 
   // Inner subtle ring
   ctx.setLineDash([]);
-  ctx.strokeStyle = `rgba(${rgb}, 0.52)`;
+  ctx.strokeStyle = `rgba(${palette.baseRgb}, 0.56)`;
   ctx.lineWidth = 2;
   ctx.beginPath();
   ctx.arc(cx, cy, r - 9, 0, Math.PI * 2);
@@ -86,7 +126,7 @@ function createGroundRingTexture(THREE, colorHex) {
   return texture;
 }
 
-function createPinkHeartTexture(THREE) {
+function createCupidHeartTexture(THREE, palette) {
   if (typeof document === 'undefined') return null;
   const size = 128;
   const canvas = document.createElement('canvas');
@@ -98,7 +138,7 @@ function createPinkHeartTexture(THREE) {
   ctx.clearRect(0, 0, size, size);
   ctx.save();
 
-  // Draw a plump, symmetrical Cupid heart centered on the sprite canvas.
+  // Draw a plump, symmetrical Cupid heart matched to the active Cupid color.
   const cx = size * 0.5;
   ctx.beginPath();
   ctx.moveTo(cx, size * 0.84);
@@ -109,18 +149,18 @@ function createPinkHeartTexture(THREE) {
   ctx.closePath();
 
   const fill = ctx.createRadialGradient(size * 0.38, size * 0.32, size * 0.04, cx, size * 0.48, size * 0.42);
-  fill.addColorStop(0, '#ffd6ec');
-  fill.addColorStop(0.38, '#ff69b4');
-  fill.addColorStop(1, '#e0247a');
+  fill.addColorStop(0, `rgb(${palette.paleRgb})`);
+  fill.addColorStop(0.38, `rgb(${palette.baseRgb})`);
+  fill.addColorStop(1, `rgb(${palette.darkRgb})`);
 
-  ctx.shadowColor = 'rgba(255, 105, 180, 0.7)';
+  ctx.shadowColor = `rgba(${palette.baseRgb}, 0.72)`;
   ctx.shadowBlur = 12;
   ctx.fillStyle = fill;
   ctx.fill();
 
-  // Soft glossy highlight on the upper-left lobe for clear readability at a glance.
+  // Soft glossy highlight on the upper-left lobe for clear readability against the sky.
   ctx.shadowBlur = 0;
-  ctx.fillStyle = 'rgba(255, 240, 248, 0.55)';
+  ctx.fillStyle = `rgba(${palette.highlightRgb}, 0.62)`;
   ctx.beginPath();
   ctx.ellipse(size * 0.35, size * 0.33, size * 0.08, size * 0.045, -0.55, 0, Math.PI * 2);
   ctx.fill();
@@ -131,15 +171,217 @@ function createPinkHeartTexture(THREE) {
   return texture;
 }
 
+function createLevitationShadowTexture(THREE, palette) {
+  if (typeof document === 'undefined') return null;
+  const size = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+
+  const cx = size / 2;
+  const cy = size / 2;
+  ctx.clearRect(0, 0, size, size);
+
+  const grad = ctx.createRadialGradient(cx, cy, size * 0.04, cx, cy, size * 0.46);
+  grad.addColorStop(0, `rgba(${palette.deepRgb}, 0.86)`);
+  grad.addColorStop(0.38, `rgba(${palette.deepRgb}, 0.68)`);
+  grad.addColorStop(0.72, `rgba(${palette.darkRgb}, 0.22)`);
+  grad.addColorStop(1, `rgba(${palette.deepRgb}, 0)`);
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.arc(cx, cy, size * 0.48, 0, Math.PI * 2);
+  ctx.fill();
+
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
+}
+
+function createLevitationSigilTexture(THREE, palette) {
+  if (typeof document === 'undefined') return null;
+  const size = 512;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+
+  const cx = size / 2;
+  const cy = size / 2;
+  ctx.clearRect(0, 0, size, size);
+
+  // Soft glowing well beneath Venus matched to the Cupid color
+  const core = ctx.createRadialGradient(cx, cy, size * 0.03, cx, cy, size * 0.47);
+  core.addColorStop(0, `rgba(${palette.paleRgb}, 0.42)`);
+  core.addColorStop(0.34, `rgba(${palette.lightRgb}, 0.24)`);
+  core.addColorStop(0.74, `rgba(${palette.baseRgb}, 0.14)`);
+  core.addColorStop(1, `rgba(${palette.baseRgb}, 0)`);
+  ctx.fillStyle = core;
+  ctx.beginPath();
+  ctx.arc(cx, cy, size * 0.48, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Concentric arcane circles
+  ctx.save();
+  ctx.shadowColor = `rgba(${palette.baseRgb}, 0.85)`;
+  ctx.shadowBlur = 12;
+
+  ctx.strokeStyle = `rgba(${palette.paleRgb}, 0.92)`;
+  ctx.lineWidth = 3.5;
+  ctx.beginPath();
+  ctx.arc(cx, cy, size * 0.42, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.strokeStyle = `rgba(${palette.midRgb}, 0.76)`;
+  ctx.lineWidth = 2;
+  ctx.setLineDash([14, 9, 4, 9]);
+  ctx.beginPath();
+  ctx.arc(cx, cy, size * 0.37, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.setLineDash([]);
+  ctx.strokeStyle = `rgba(${palette.lightRgb}, 0.70)`;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(cx, cy, size * 0.26, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // Inscribed eight-point celestial geometry (two rotated squares)
+  const polyRadius = size * 0.365;
+  ctx.strokeStyle = `rgba(${palette.lightRgb}, 0.54)`;
+  ctx.lineWidth = 1.8;
+  for (let pass = 0; pass < 2; pass++) {
+    const offset = pass * (Math.PI / 4);
+    ctx.beginPath();
+    for (let i = 0; i <= 4; i++) {
+      const a = offset + (i * Math.PI) / 2;
+      const px = cx + Math.cos(a) * polyRadius;
+      const py = cy + Math.sin(a) * polyRadius;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.stroke();
+  }
+
+  // 12 celestial meridian ticks & tiny luminous nodes
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2;
+    const cos = Math.cos(a);
+    const sin = Math.sin(a);
+    ctx.strokeStyle = i % 3 === 0 ? `rgba(${palette.highlightRgb}, 0.92)` : `rgba(${palette.midRgb}, 0.68)`;
+    ctx.lineWidth = i % 3 === 0 ? 2.6 : 1.5;
+    ctx.beginPath();
+    ctx.moveTo(cx + cos * size * 0.375, cy + sin * size * 0.375);
+    ctx.lineTo(cx + cos * size * 0.445, cy + sin * size * 0.445);
+    ctx.stroke();
+
+    if (i % 3 === 0) {
+      const rx = cx + cos * size * 0.42;
+      const ry = cy + sin * size * 0.42;
+      ctx.fillStyle = `rgba(${palette.highlightRgb}, 0.96)`;
+      ctx.beginPath();
+      ctx.arc(rx, ry, 4.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  ctx.restore();
+
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
+}
+
+function createLevitationVeilTexture(THREE, palette) {
+  if (typeof document === 'undefined') return null;
+  const size = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+
+  ctx.clearRect(0, 0, size, size);
+
+  // Soft vertical ethereal streaks in Cupid's hue fading cleanly to zero at both top and bottom edges
+  const streaks = [
+    { x: 0.08, w: 0.09, alpha: 0.28 },
+    { x: 0.24, w: 0.13, alpha: 0.36 },
+    { x: 0.41, w: 0.08, alpha: 0.24 },
+    { x: 0.57, w: 0.14, alpha: 0.38 },
+    { x: 0.74, w: 0.10, alpha: 0.30 },
+    { x: 0.90, w: 0.11, alpha: 0.26 },
+  ];
+  for (const s of streaks) {
+    const gx = s.x * size;
+    const gw = s.w * size;
+    const hGrad = ctx.createLinearGradient(gx - gw, 0, gx + gw, 0);
+    hGrad.addColorStop(0, `rgba(${palette.baseRgb}, 0)`);
+    hGrad.addColorStop(0.5, `rgba(${palette.lightRgb}, ${s.alpha})`);
+    hGrad.addColorStop(1, `rgba(${palette.baseRgb}, 0)`);
+    ctx.fillStyle = hGrad;
+    ctx.fillRect(gx - gw, 0, gw * 2, size);
+  }
+
+  // Mask vertically so top and bottom edges taper softly to complete transparency
+  ctx.globalCompositeOperation = 'destination-in';
+  const vMask = ctx.createLinearGradient(0, 0, 0, size);
+  vMask.addColorStop(0, 'rgba(255, 255, 255, 0)');
+  vMask.addColorStop(0.18, 'rgba(255, 255, 255, 0.52)');
+  vMask.addColorStop(0.58, 'rgba(255, 255, 255, 0.92)');
+  vMask.addColorStop(0.86, 'rgba(255, 255, 255, 0.55)');
+  vMask.addColorStop(1, 'rgba(255, 255, 255, 0)');
+  ctx.fillStyle = vMask;
+  ctx.fillRect(0, 0, size, size);
+  ctx.globalCompositeOperation = 'source-over';
+
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.wrapS = THREE.RepeatWrapping;
+  texture.wrapT = THREE.ClampToEdgeWrapping;
+  return texture;
+}
+
+function createSpectralMoteTexture(THREE, palette) {
+  if (typeof document === 'undefined') return null;
+  const size = 64;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+
+  const cx = size / 2;
+  const cy = size / 2;
+  ctx.clearRect(0, 0, size, size);
+
+  const grad = ctx.createRadialGradient(cx, cy, 1, cx, cy, size * 0.46);
+  grad.addColorStop(0, `rgba(${palette.highlightRgb}, 1)`);
+  grad.addColorStop(0.28, `rgba(${palette.lightRgb}, 0.84)`);
+  grad.addColorStop(0.62, `rgba(${palette.baseRgb}, 0.30)`);
+  grad.addColorStop(1, `rgba(${palette.baseRgb}, 0)`);
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.arc(cx, cy, size * 0.48, 0, Math.PI * 2);
+  ctx.fill();
+
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
+}
+
 function createRingVisuals(THREE, world, colorHex) {
   if (!THREE || !world) return null;
+
+  const palette = deriveCupidPalette(colorHex);
 
   const group = new THREE.Group();
   group.visible = false;
   world.add(group);
 
   // 1. Rotating glowing ground ring
-  const groundTex = createGroundRingTexture(THREE, colorHex);
+  const groundTex = createGroundRingTexture(THREE, palette);
   const groundGeo = new THREE.PlaneGeometry(2, 2);
   groundGeo.rotateX(-Math.PI / 2);
   const groundMat = new THREE.MeshBasicMaterial({
@@ -165,7 +407,7 @@ function createRingVisuals(THREE, world, colorHex) {
   ribbonGeo.setDrawRange(0, 0);
 
   const ribbonMat = new THREE.LineBasicMaterial({
-    color: colorHex,
+    color: palette.baseHex,
     transparent: true,
     opacity: 0,
     blending: THREE.AdditiveBlending,
@@ -176,13 +418,13 @@ function createRingVisuals(THREE, world, colorHex) {
   ribbonLine.frustumCulled = false;
   group.add(ribbonLine);
 
-  // Second slightly higher warm gold accent thread for playful depth
+  // Second slightly higher pale Cupid-tinted accent thread for depth
   const accentPositions = new Float32Array(maxRibbonPoints * 3);
   const accentGeo = new THREE.BufferGeometry();
   accentGeo.setAttribute('position', new THREE.BufferAttribute(accentPositions, 3));
   accentGeo.setDrawRange(0, 0);
   const accentMat = new THREE.LineBasicMaterial({
-    color: 0xffe484,
+    color: palette.paleHex,
     transparent: true,
     opacity: 0,
     blending: THREE.AdditiveBlending,
@@ -193,21 +435,24 @@ function createRingVisuals(THREE, world, colorHex) {
   accentLine.frustumCulled = false;
   group.add(accentLine);
 
-  // 3. Playful rising pink hearts around the ring perimeter
-  const heartTex = createPinkHeartTexture(THREE);
+  // 3. Cupid-colored hearts drifting high up into the sky from the encircling ring
+  const heartTex = createCupidHeartTexture(THREE, palette);
   const sparklePositions = new Float32Array(SPARKLE_COUNT * 3);
   const sparkleSeeds = Array.from({ length: SPARKLE_COUNT }, (_, i) => ({
     angle: (i / SPARKLE_COUNT) * Math.PI * 2,
     phase: (i * 0.37) % 1,
-    speed: 0.45 + (i % 5) * 0.11,
-    radialJitter: ((i % 7) - 3) * 0.35,
+    speed: 0.11 + (i % 5) * 0.026,
+    radialJitter: ((i % 7) - 3) * 0.45,
+    maxHeight: HEART_SKY_HEIGHT + (i % 4) * 8,
+    skyOutward: 2.2 + (i % 6) * 1.15,
+    driftSpin: (i % 2 === 0 ? 1 : -1) * (0.45 + (i % 4) * 0.18),
   }));
   const sparkleGeo = new THREE.BufferGeometry();
   sparkleGeo.setAttribute('position', new THREE.BufferAttribute(sparklePositions, 3));
   const sparkleMat = new THREE.PointsMaterial({
     map: heartTex,
     color: 0xffffff,
-    size: 2.35,
+    size: 2.65,
     sizeAttenuation: true,
     transparent: true,
     alphaTest: 0.04,
@@ -220,18 +465,215 @@ function createRingVisuals(THREE, world, colorHex) {
   sparkles.frustumCulled = false;
   group.add(sparkles);
 
-  let visualAlpha = 0;
+  // 4. Mysterious supernatural levitation aura anchored beneath/around Venus when she is encircled
+  const levitationGroup = new THREE.Group();
+  levitationGroup.visible = false;
+  world.add(levitationGroup);
 
-  function updateVisuals({ active, phase, cx, cz, groundY, radius, orbitPhase, ringTime, ringGuards, reducedMotion, dt, showVisuals }) {
-    const targetAlpha = (active && showVisuals && phase === 'encircling' && ringGuards.length >= MIN_RING_GUARDS) ? 1 : 0;
+  const shadowTex = createLevitationShadowTexture(THREE, palette);
+  const shadowGeo = new THREE.PlaneGeometry(2, 2);
+  shadowGeo.rotateX(-Math.PI / 2);
+  const shadowMat = new THREE.MeshBasicMaterial({
+    map: shadowTex,
+    color: 0xffffff,
+    transparent: true,
+    opacity: 0,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -1,
+  });
+  const shadowMesh = new THREE.Mesh(shadowGeo, shadowMat);
+  shadowMesh.renderOrder = 1;
+  levitationGroup.add(shadowMesh);
+
+  const sigilTex = createLevitationSigilTexture(THREE, palette);
+  const sigilGeo = new THREE.PlaneGeometry(2, 2);
+  sigilGeo.rotateX(-Math.PI / 2);
+  const sigilMat = new THREE.MeshBasicMaterial({
+    map: sigilTex,
+    color: 0xffffff,
+    transparent: true,
+    opacity: 0,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -2,
+    toneMapped: false,
+  });
+  const sigilMesh = new THREE.Mesh(sigilGeo, sigilMat);
+  sigilMesh.renderOrder = 2;
+  levitationGroup.add(sigilMesh);
+
+  const veilTex = createLevitationVeilTexture(THREE, palette);
+  const veilGeo = new THREE.CylinderGeometry(2.35, 3.65, 11.8, 28, 1, true);
+  const veilMat = new THREE.MeshBasicMaterial({
+    map: veilTex,
+    color: palette.lightHex,
+    transparent: true,
+    opacity: 0,
+    side: THREE.DoubleSide,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    toneMapped: false,
+  });
+  const veilMesh = new THREE.Mesh(veilGeo, veilMat);
+  veilMesh.renderOrder = 3;
+  levitationGroup.add(veilMesh);
+
+  const haloGeo = new THREE.TorusGeometry(2.75, 0.055, 8, 48);
+  const haloMaterials = [
+    new THREE.MeshBasicMaterial({
+      color: palette.midHex,
+      transparent: true,
+      opacity: 0,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      toneMapped: false,
+    }),
+    new THREE.MeshBasicMaterial({
+      color: palette.paleHex,
+      transparent: true,
+      opacity: 0,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      toneMapped: false,
+    }),
+  ];
+  const haloMeshes = haloMaterials.map((mat) => {
+    const mesh = new THREE.Mesh(haloGeo, mat);
+    mesh.rotation.x = Math.PI / 2;
+    mesh.renderOrder = 3;
+    levitationGroup.add(mesh);
+    return mesh;
+  });
+
+  const moteTex = createSpectralMoteTexture(THREE, palette);
+  const motePositions = new Float32Array(LEVITATION_MOTE_COUNT * 3);
+  const moteSeeds = Array.from({ length: LEVITATION_MOTE_COUNT }, (_, i) => ({
+    angle: (i / LEVITATION_MOTE_COUNT) * Math.PI * 2,
+    phase: (i * 0.41) % 1,
+    speed: 0.24 + (i % 5) * 0.065,
+    baseRadius: 1.55 + (i % 6) * 0.42,
+    swirlDir: i % 2 === 0 ? 1 : -1,
+  }));
+  const moteGeo = new THREE.BufferGeometry();
+  moteGeo.setAttribute('position', new THREE.BufferAttribute(motePositions, 3));
+  const moteMat = new THREE.PointsMaterial({
+    map: moteTex,
+    color: 0xffffff,
+    size: 1.35,
+    sizeAttenuation: true,
+    transparent: true,
+    opacity: 0,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    toneMapped: false,
+  });
+  const motes = new THREE.Points(moteGeo, moteMat);
+  motes.frustumCulled = false;
+  motes.renderOrder = 4;
+  levitationGroup.add(motes);
+
+  const underLight = typeof THREE.PointLight === 'function'
+    ? new THREE.PointLight(palette.midHex, 0, 22, 1.8)
+    : null;
+  if (underLight) levitationGroup.add(underLight);
+
+  let visualAlpha = 0;
+  let levitationAlpha = 0;
+  let lastAuraX = 0;
+  let lastAuraZ = 0;
+
+  function updateVisuals({ active, phase, mode = 'venus', cx, cz, groundY, radius, orbitPhase, ringTime, ringGuards, reducedMotion, dt, showVisuals, venusPos = null, venusLevitation = 0 }) {
+    const targetAlpha = (active && showVisuals && phase === 'encircling' && mode === 'venus' && ringGuards.length >= MIN_RING_GUARDS) ? 1 : 0;
     const rate = targetAlpha > visualAlpha ? 7.5 : 9.5;
     visualAlpha += (targetAlpha - visualAlpha) * (1 - Math.exp(-rate * dt));
-    if (visualAlpha < 0.01 && targetAlpha === 0) {
+    const showRing = visualAlpha >= 0.01 || targetAlpha > 0;
+    if (!showRing) {
       visualAlpha = 0;
       group.visible = false;
-      return;
+    } else {
+      group.visible = true;
     }
-    group.visible = true;
+
+    const levitationTarget = (active && showVisuals && phase === 'encircling' && mode === 'venus' && ringGuards.length >= MIN_RING_GUARDS) ? 1 : 0;
+    const levRate = levitationTarget > levitationAlpha ? 4.2 : 8.5;
+    levitationAlpha += (levitationTarget - levitationAlpha) * (1 - Math.exp(-levRate * dt));
+    if (levitationAlpha < 0.01 && levitationTarget === 0) {
+      levitationAlpha = 0;
+      levitationGroup.visible = false;
+      if (underLight) underLight.intensity = 0;
+    } else {
+      levitationGroup.visible = true;
+      const vx = venusPos ? venusPos.x : (levitationTarget > 0 ? cx : lastAuraX);
+      const vz = venusPos ? venusPos.z : (levitationTarget > 0 ? cz : lastAuraZ);
+      lastAuraX = vx;
+      lastAuraZ = vz;
+      const lift = Math.max(0, venusLevitation || 0);
+      const liftRatio = clamp(lift / 3.2, 0, 1.2);
+      const breathe = reducedMotion ? 1 : 1 + Math.sin(ringTime * 2.15) * 0.06;
+
+      // Detached ground shadow pool widens and softens slightly as Venus rises higher
+      shadowMesh.position.set(vx, groundY + 0.06, vz);
+      shadowMesh.scale.setScalar(2.85 + liftRatio * 0.78);
+      shadowMat.opacity = levitationAlpha * (0.74 - liftRatio * 0.14);
+
+      // Counter-rotating arcane sigil beneath her detached shadow
+      sigilMesh.position.set(vx, groundY + 0.135, vz);
+      sigilMesh.scale.setScalar((4.15 + liftRatio * 0.35) * breathe);
+      sigilMesh.rotation.y = reducedMotion ? 0 : orbitPhase * 0.55 + ringTime * 0.42;
+      sigilMat.opacity = levitationAlpha * (0.78 + (reducedMotion ? 0 : Math.sin(ringTime * 2.8) * 0.1));
+
+      // Translucent spectral updraft veil rising around her floating silhouette
+      veilMesh.position.set(vx, groundY + 5.9, vz);
+      veilMesh.rotation.y = reducedMotion ? 0 : -ringTime * 0.46;
+      veilMat.opacity = levitationAlpha * (reducedMotion ? 0.22 : 0.28 + Math.sin(ringTime * 2.4) * 0.05);
+
+      // Ascending tilted anti-gravity halo rings drifting up through the air gap beneath her feet
+      for (let i = 0; i < haloMeshes.length; i++) {
+        const halo = haloMeshes[i];
+        const mat = haloMaterials[i];
+        const cycle = reducedMotion ? (0.18 + i * 0.34) : (ringTime * 0.34 + i * 0.5) % 1;
+        const envelope = Math.sin(cycle * Math.PI);
+        const haloY = groundY + 0.45 + cycle * 9.8;
+        const haloScale = 1.06 - cycle * 0.22;
+        halo.position.set(vx, haloY, vz);
+        halo.scale.setScalar(haloScale);
+        halo.rotation.x = Math.PI / 2 + (reducedMotion ? 0 : Math.sin(ringTime * 1.4 + i * 2.2) * 0.16);
+        halo.rotation.y = reducedMotion ? 0 : Math.cos(ringTime * 1.15 + i * 1.7) * 0.14;
+        halo.rotation.z = reducedMotion ? 0 : ringTime * (i === 0 ? 0.65 : -0.55);
+        mat.opacity = levitationAlpha * envelope * 0.62;
+      }
+
+      // Spiraling upward spectral motes floating through the gap under her shoes
+      if (!reducedMotion) {
+        motes.visible = true;
+        for (let i = 0; i < LEVITATION_MOTE_COUNT; i++) {
+          const seed = moteSeeds[i];
+          const cycle = (seed.phase + ringTime * seed.speed) % 1;
+          const swirlAngle = seed.angle + ringTime * 0.85 * seed.swirlDir + cycle * 2.4;
+          const radial = seed.baseRadius * (1.08 - cycle * 0.28) + Math.sin(ringTime * 2.2 + i) * 0.24;
+          motePositions[i * 3] = vx + Math.cos(swirlAngle) * radial;
+          motePositions[i * 3 + 1] = groundY + 0.35 + cycle * 11.4;
+          motePositions[i * 3 + 2] = vz + Math.sin(swirlAngle) * radial;
+        }
+        moteGeo.attributes.position.needsUpdate = true;
+        moteMat.opacity = levitationAlpha * 0.84;
+      } else {
+        motes.visible = false;
+      }
+
+      // Eerie pale-violet under-glow illuminating the undersides of her floating shoes and legs
+      if (underLight) {
+        underLight.position.set(vx, groundY + 1.35 + lift * 0.2, vz);
+        const lightPulse = reducedMotion ? 1 : 1 + Math.sin(ringTime * 2.7) * 0.18;
+        underLight.intensity = levitationAlpha * 2.8 * lightPulse;
+      }
+    }
+
+    if (!showRing) return;
 
     // Ground ring follows the circle center & spins gently with the Cupids
     const pulse = reducedMotion ? 1 : 1 + Math.sin(ringTime * 4.2) * 0.03;
@@ -335,20 +777,23 @@ function createRingVisuals(THREE, world, colorHex) {
       accentGeo.setDrawRange(0, 0);
     }
 
-    // Rising playful sparkles around the ring perimeter
+    // Rising Cupid-colored hearts drifting high up into the sky from the ring perimeter
     if (!reducedMotion) {
       sparkles.visible = true;
       for (let i = 0; i < SPARKLE_COUNT; i++) {
         const seed = sparkleSeeds[i];
         const cycle = (seed.phase + ringTime * seed.speed) % 1;
-        const theta = seed.angle + orbitPhase * 0.65;
-        const r = radius + seed.radialJitter;
+        const ascent = Math.pow(cycle, 1.08);
+        const theta = seed.angle + orbitPhase * 0.45 + cycle * seed.driftSpin;
+        const skySpread = cycle * cycle * seed.skyOutward;
+        const sway = Math.sin(ringTime * 1.45 + seed.phase * Math.PI * 2) * (0.45 + cycle * 2.4);
+        const r = radius + seed.radialJitter + skySpread + sway;
         sparklePositions[i * 3] = cx + Math.cos(theta) * r;
-        sparklePositions[i * 3 + 1] = groundY + 0.8 + cycle * (RING_WALL_HEIGHT + 1.8);
+        sparklePositions[i * 3 + 1] = groundY + 1.2 + ascent * seed.maxHeight;
         sparklePositions[i * 3 + 2] = cz + Math.sin(theta) * r;
       }
       sparkleGeo.attributes.position.needsUpdate = true;
-      sparkleMat.opacity = visualAlpha * 0.78;
+      sparkleMat.opacity = visualAlpha * 0.84;
     } else {
       sparkles.visible = false;
     }
@@ -356,6 +801,7 @@ function createRingVisuals(THREE, world, colorHex) {
 
   function dispose() {
     group.removeFromParent();
+    levitationGroup.removeFromParent();
     groundGeo.dispose();
     groundMat.dispose();
     groundTex?.dispose();
@@ -366,6 +812,20 @@ function createRingVisuals(THREE, world, colorHex) {
     sparkleGeo.dispose();
     sparkleMat.dispose();
     heartTex?.dispose();
+    shadowGeo.dispose();
+    shadowMat.dispose();
+    shadowTex?.dispose();
+    sigilGeo.dispose();
+    sigilMat.dispose();
+    sigilTex?.dispose();
+    veilGeo.dispose();
+    veilMat.dispose();
+    veilTex?.dispose();
+    haloGeo.dispose();
+    for (const mat of haloMaterials) mat.dispose();
+    moteGeo.dispose();
+    moteMat.dispose();
+    moteTex?.dispose();
   }
 
   return { updateVisuals, dispose };
@@ -402,6 +862,8 @@ export function createCupidEncirclement({
   let ringGuards = [];
   let ringFullCircle = true;
   let ringAnchorAngles = [];
+  let itemFrontAngle = 0;
+  let itemBlockSlots = [];
   let targetBallId = null;
   let defendedBallId = null;
   let defendedBallTimer = 0;
@@ -427,7 +889,8 @@ export function createCupidEncirclement({
   function eligibleGuards(guards) {
     return guards.filter(
       g => g && g.model?.visible && g.hasLanded !== false &&
-        g.state === 'walking' && !g.handoffMotion && !g.performanceRetired
+        (g.state === 'walking' || (g.state === 'resting' && g.guardResting)) &&
+        !g.handoffMotion && !g.performanceRetired
     );
   }
 
@@ -435,9 +898,11 @@ export function createCupidEncirclement({
     for (const g of guards) {
       g.encirclementManaged = false;
       g.encircling = false;
+      g.guardResting = false;
       g.encircleHop = 0;
     }
     ringGuards = [];
+    itemBlockSlots = [];
     scatterTargets.clear();
   }
 
@@ -457,8 +922,9 @@ export function createCupidEncirclement({
     venusVel = { x: 0, z: 0 };
     clearGuardFlags(guards);
     visuals?.updateVisuals({
-      active: false, phase, cx: 0, cz: 0, groundY: groundLevel, radius: ringRadius,
+      active: false, phase, mode, cx: 0, cz: 0, groundY: groundLevel, radius: ringRadius,
       orbitPhase, ringTime, ringGuards, reducedMotion: false, dt: 0.1, showVisuals: false,
+      venusPos: null, venusLevitation: 0,
     });
   }
 
@@ -801,6 +1267,41 @@ export function createCupidEncirclement({
     return moved;
   }
 
+  function computeItemFrontSlots(cx, cz, frontAngle, count, fallbackPos) {
+    const fx = Math.cos(frontAngle);
+    const fz = Math.sin(frontAngle);
+    const px = -fz;
+    const pz = fx;
+    const slots = [];
+    for (let i = 0; i < count; i++) {
+      const offsetIdx = i - (count - 1) / 2;
+      const lateral = offsetIdx * ITEM_GUARD_SPACING;
+      const forward = ITEM_GUARD_FRONT_DIST - Math.abs(offsetIdx) * 1.1;
+      const candidate = {
+        x: cx + fx * forward + px * lateral,
+        z: cz + fz * forward + pz * lateral,
+      };
+      if (canWalkStatic(candidate, fallbackPos)) {
+        slots.push(candidate);
+      } else {
+        slots.push(
+          walkableSlotPoint(cx, cz, frontAngle + offsetIdx * 0.45, ITEM_GUARD_FRONT_DIST, 5.8, fallbackPos)
+        );
+      }
+    }
+    return slots;
+  }
+
+  function orderGuardsAcrossFront(chosen, cx, cz, frontAngle) {
+    const px = -Math.sin(frontAngle);
+    const pz = Math.cos(frontAngle);
+    return [...chosen].sort(
+      (a, b) =>
+        ((a.model.position.x - cx) * px + (a.model.position.z - cz) * pz) -
+        ((b.model.position.x - cx) * px + (b.model.position.z - cz) * pz)
+    );
+  }
+
   function triggerScatter(guards, method) {
     const previousMode = mode;
     phase = 'scattering';
@@ -813,10 +1314,12 @@ export function createCupidEncirclement({
       defendedBallTimer = DEFENDED_BALL_GRACE;
     }
     targetBallId = null;
+    itemBlockSlots = [];
     scatterTargets.clear();
     for (let i = 0; i < ringGuards.length; i++) {
       const g = ringGuards[i];
       g.encircling = false;
+      g.guardResting = false;
       g.encirclementManaged = true;
       const p = g.model.position;
       const awayAngle = Math.atan2(p.z - ringCenter.z, p.x - ringCenter.x) + (random() - 0.5) * 0.45;
@@ -833,6 +1336,7 @@ export function createCupidEncirclement({
       if (!scatterTargets.has(g)) {
         g.encirclementManaged = false;
         g.encircling = false;
+        g.guardResting = false;
         g.encircleHop = 0;
       }
     }
@@ -845,6 +1349,7 @@ export function createCupidEncirclement({
     guards = [],
     venusPos = null,
     venusFootHeight = groundLevel,
+    venusLevitation = 0,
     venusVariant = 'B',
     venusRiding = false,
     venusHasWalked = false,
@@ -872,8 +1377,9 @@ export function createCupidEncirclement({
       prevVenusPos = venusPos ? { x: venusPos.x, z: venusPos.z } : null;
       venusVel = { x: 0, z: 0 };
       visuals?.updateVisuals({
-        active: false, phase, cx: ringCenter.x, cz: ringCenter.z, groundY: ringGroundY,
+        active: false, phase, mode, cx: ringCenter.x, cz: ringCenter.z, groundY: ringGroundY,
         radius: ringRadius, orbitPhase, ringTime, ringGuards, reducedMotion, dt, showVisuals,
+        venusPos, venusLevitation,
       });
       return phase;
     }
@@ -915,8 +1421,8 @@ export function createCupidEncirclement({
           (cupidsAtBallAhead || random() >= (1 - PROACTIVE_INTERCEPT_ITEM_CHANCE));
         if (preferItemBlock) {
           const preferredAngle = Math.atan2(venusPos.z - priorityBall.z, venusPos.x - priorityBall.x);
-          const space = probeRingSpace(priorityBall.x, priorityBall.z, 'B', desiredRingGuardCount(available.length), preferredAngle);
-          if (space.count >= MIN_RING_GUARDS) {
+          const blockerCount = Math.min(available.length, MAX_ITEM_BLOCKERS);
+          if (blockerCount >= MIN_RING_GUARDS) {
             mode = 'item';
             phase = 'converging';
             convergeElapsed = 0;
@@ -924,18 +1430,21 @@ export function createCupidEncirclement({
             ringVariant = 'B';
             ringCenter = { x: priorityBall.x, z: priorityBall.z };
             ringGroundY = groundLevel + (street?.elevation?.(ringCenter) ?? 0);
-            ringFullCircle = space.fullCircle;
-            ringAnchorAngles = space.anchors;
-            ringRadius = space.fullCircle ? radiusForVariant('B', space.count) : space.radius;
-            ringInnerRadius = innerRadiusForVariant('B', ringRadius);
-            ringOuterRadius = outerRadiusForRing(ringRadius);
+            ringFullCircle = false;
+            ringAnchorAngles = [];
+            itemFrontAngle = preferredAngle;
+            ringRadius = ITEM_GUARD_FRONT_DIST;
+            ringInnerRadius = 5.5;
+            ringOuterRadius = ITEM_GUARD_FRONT_DIST + 2.6;
             orbitPhase = preferredAngle;
-            const chosen = selectNearestGuards(available, priorityBall.x, priorityBall.z, space.count);
-            ringGuards = assignRingOrder(chosen, priorityBall.x, priorityBall.z, orbitPhase);
+            const chosen = selectNearestGuards(available, priorityBall.x, priorityBall.z, blockerCount);
+            ringGuards = orderGuardsAcrossFront(chosen, priorityBall.x, priorityBall.z, itemFrontAngle);
+            itemBlockSlots = computeItemFrontSlots(ringCenter.x, ringCenter.z, itemFrontAngle, ringGuards.length, ringGuards[0]?.model.position);
             for (const g of guards) {
               const inRing = ringGuards.includes(g);
               g.encirclementManaged = inRing;
               g.encircling = false;
+              g.guardResting = false;
               g.encircleHop = 0;
             }
             started = true;
@@ -962,6 +1471,7 @@ export function createCupidEncirclement({
               const inRing = ringGuards.includes(g);
               g.encirclementManaged = inRing;
               g.encircling = false;
+              g.guardResting = false;
               g.encircleHop = 0;
             }
             started = true;
@@ -970,13 +1480,13 @@ export function createCupidEncirclement({
       }
 
       // 2. Proactive item-blocking: even before Venus gets close to an auction item,
-      // Cupids sometimes run ahead to encircle and block a valid Bronze on Igùn Street.
+      // Cupids sometimes run ahead and sit in rest mode in front of a valid Bronze to deter her.
       if (!started && cooldown <= 0 && proactiveCooldown <= 0) {
         const proactiveBall = findProactiveBall(venusPos, balls, available);
         if (proactiveBall) {
           const preferredAngle = Math.atan2(venusPos.z - proactiveBall.z, venusPos.x - proactiveBall.x);
-          const space = probeRingSpace(proactiveBall.x, proactiveBall.z, 'B', desiredRingGuardCount(available.length), preferredAngle);
-          if (space.count >= MIN_RING_GUARDS) {
+          const blockerCount = Math.min(available.length, MAX_ITEM_BLOCKERS);
+          if (blockerCount >= MIN_RING_GUARDS) {
             mode = 'item';
             phase = 'converging';
             convergeElapsed = 0;
@@ -984,18 +1494,21 @@ export function createCupidEncirclement({
             ringVariant = 'B';
             ringCenter = { x: proactiveBall.x, z: proactiveBall.z };
             ringGroundY = groundLevel + (street?.elevation?.(ringCenter) ?? 0);
-            ringFullCircle = space.fullCircle;
-            ringAnchorAngles = space.anchors;
-            ringRadius = space.fullCircle ? radiusForVariant('B', space.count) : space.radius;
-            ringInnerRadius = innerRadiusForVariant('B', ringRadius);
-            ringOuterRadius = outerRadiusForRing(ringRadius);
+            ringFullCircle = false;
+            ringAnchorAngles = [];
+            itemFrontAngle = preferredAngle;
+            ringRadius = ITEM_GUARD_FRONT_DIST;
+            ringInnerRadius = 5.5;
+            ringOuterRadius = ITEM_GUARD_FRONT_DIST + 2.6;
             orbitPhase = preferredAngle;
-            const chosen = selectNearestGuards(available, proactiveBall.x, proactiveBall.z, space.count);
-            ringGuards = assignRingOrder(chosen, proactiveBall.x, proactiveBall.z, orbitPhase);
+            const chosen = selectNearestGuards(available, proactiveBall.x, proactiveBall.z, blockerCount);
+            ringGuards = orderGuardsAcrossFront(chosen, proactiveBall.x, proactiveBall.z, itemFrontAngle);
+            itemBlockSlots = computeItemFrontSlots(ringCenter.x, ringCenter.z, itemFrontAngle, ringGuards.length, ringGuards[0]?.model.position);
             for (const g of guards) {
               const inRing = ringGuards.includes(g);
               g.encirclementManaged = inRing;
               g.encircling = false;
+              g.guardResting = false;
               g.encircleHop = 0;
             }
             started = true;
@@ -1102,9 +1615,9 @@ export function createCupidEncirclement({
           return d <= INTERCEPT_ANY_BALL_RANGE || (b.announced && d <= INTERCEPT_ANNOUNCED_RANGE);
         });
         const towardVenus = Math.atan2(venusPos.z - ringCenter.z, venusPos.x - ringCenter.x);
-        orbitPhase += normalizeAngle(towardVenus - orbitPhase) * (1 - Math.exp(-3 * dt));
-        const space = probeRingSpace(ringCenter.x, ringCenter.z, 'B', Math.min(available.length, ringGuards.length), orbitPhase);
-        if (!targetStillPresent || venusChasingOtherBall || space.count < MIN_RING_GUARDS || ringGuards.length < MIN_RING_GUARDS || convergeElapsed >= ITEM_CONVERGE_TIMEOUT) {
+        itemFrontAngle += normalizeAngle(towardVenus - itemFrontAngle) * (1 - Math.exp(-3.5 * dt));
+        orbitPhase = itemFrontAngle;
+        if (!targetStillPresent || venusChasingOtherBall || ringGuards.length < MIN_RING_GUARDS || convergeElapsed >= ITEM_CONVERGE_TIMEOUT) {
           clearGuardFlags(guards);
           targetBallId = null;
           mode = 'venus';
@@ -1112,31 +1625,21 @@ export function createCupidEncirclement({
           cooldown = venusChasingOtherBall ? 0 : !targetStillPresent ? Math.max(cooldown, 2.2) : 2.0;
           proactiveCooldown = venusChasingOtherBall ? 1.0 : 3.5 + random() * 2.0;
           visuals?.updateVisuals({
-            active: false, phase, cx: ringCenter.x, cz: ringCenter.z, groundY: ringGroundY,
+            active: false, phase, mode, cx: ringCenter.x, cz: ringCenter.z, groundY: ringGroundY,
             radius: ringRadius, orbitPhase, ringTime, ringGuards, reducedMotion, dt, showVisuals,
+            venusPos, venusLevitation,
           });
           return phase;
         }
 
-        if (space.count < ringGuards.length) {
-          const kept = selectNearestGuards(ringGuards, ringCenter.x, ringCenter.z, space.count);
-          for (const g of ringGuards) {
-            if (!kept.includes(g)) {
-              g.encirclementManaged = false;
-              g.encircling = false;
-              g.encircleHop = 0;
-              g.pickNewTarget?.();
-            }
-          }
-          ringGuards = assignRingOrder(kept, ringCenter.x, ringCenter.z, orbitPhase);
-        }
-
         ringVariant = 'B';
-        ringFullCircle = space.fullCircle;
-        ringAnchorAngles = space.anchors;
-        ringRadius = space.fullCircle ? radiusForVariant('B', ringGuards.length) : space.radius;
-        ringInnerRadius = innerRadiusForVariant('B', ringRadius);
-        ringOuterRadius = outerRadiusForRing(ringRadius);
+        ringFullCircle = false;
+        ringAnchorAngles = [];
+        ringRadius = ITEM_GUARD_FRONT_DIST;
+        ringInnerRadius = 5.5;
+        ringOuterRadius = ITEM_GUARD_FRONT_DIST + 2.6;
+        ringGuards = orderGuardsAcrossFront(ringGuards, ringCenter.x, ringCenter.z, itemFrontAngle);
+        itemBlockSlots = computeItemFrontSlots(ringCenter.x, ringCenter.z, itemFrontAngle, ringGuards.length, ringGuards[0]?.model.position);
         keepBystandersClear(guards, ringCenter.x, ringCenter.z, ringRadius + 13);
 
         let closeEnough = 0;
@@ -1145,36 +1648,32 @@ export function createCupidEncirclement({
           const g = ringGuards[i];
           g.encirclementManaged = true;
           g.encircling = false;
+          g.guardResting = false;
           g.encircleHop = 0;
-          const slotAngle = ringFullCircle
-            ? orbitPhase + (i * Math.PI * 2) / n
-            : (ringAnchorAngles[i] ?? (orbitPhase + (i * Math.PI * 2) / n));
-          const slot = walkableSlotPoint(ringCenter.x, ringCenter.z, slotAngle, ringRadius, ringInnerRadius, g.model.position);
+          const slot = itemBlockSlots[i] ?? { x: ringCenter.x + Math.cos(itemFrontAngle) * ITEM_GUARD_FRONT_DIST, z: ringCenter.z + Math.sin(itemFrontAngle) * ITEM_GUARD_FRONT_DIST };
           const distToSlot = Math.hypot(slot.x - g.model.position.x, slot.z - g.model.position.z);
           const speed = clamp(distToSlot * 2.8, 22.0, 38.0);
+          const faceVenusYaw = Math.atan2(venusPos.x - g.model.position.x, venusPos.z - g.model.position.z);
           g.currentWalkSpeed = speed;
-          moveGuardToward(g, slot, speed, dt);
+          moveGuardToward(g, slot, speed, dt, distToSlot < 3.6 ? faceVenusYaw : null);
           if (g.walkAction) g.walkAction.timeScale = clamp((speed / 10) * (g.gaitCadence || 1), 1.4, 2.6);
-          const radialDist = Math.hypot(g.model.position.x - ringCenter.x, g.model.position.z - ringCenter.z);
-          if (distToSlot <= 4.4 || radialDist <= ringRadius + 3.8) closeEnough++;
+          if (distToSlot <= 3.8) closeEnough++;
         }
 
         const needed = Math.max(MIN_RING_GUARDS, Math.ceil(n * 0.75));
         if (closeEnough >= needed) {
           phase = 'encircling';
           ringTime = 0;
-          orbitDir = -orbitDir;
-          const lockedSpace = probeRingSpace(ringCenter.x, ringCenter.z, 'B', ringGuards.length, orbitPhase);
-          ringFullCircle = lockedSpace.fullCircle;
-          ringAnchorAngles = lockedSpace.anchors;
-          ringRadius = lockedSpace.fullCircle ? radiusForVariant('B', ringGuards.length) : lockedSpace.radius;
-          ringInnerRadius = innerRadiusForVariant('B', ringRadius);
-          ringOuterRadius = outerRadiusForRing(ringRadius);
-          ringGuards = assignRingOrder(ringGuards, ringCenter.x, ringCenter.z, ringFullCircle ? orbitPhase : (ringAnchorAngles[0] ?? orbitPhase));
-          for (const g of ringGuards) {
+          itemBlockSlots = computeItemFrontSlots(ringCenter.x, ringCenter.z, itemFrontAngle, ringGuards.length, ringGuards[0]?.model.position);
+          for (let i = 0; i < ringGuards.length; i++) {
+            const g = ringGuards[i];
+            const slot = itemBlockSlots[i];
+            const distToSlot = slot ? Math.hypot(slot.x - g.model.position.x, slot.z - g.model.position.z) : 0;
             g.encirclementManaged = true;
-            g.encircling = true;
+            g.encircling = false;
+            g.guardResting = distToSlot <= 1.8;
             g.encircleHop = 0;
+            if (g.guardResting) g.currentWalkSpeed = 0;
           }
           onLock?.({ mode: 'item', center: { ...ringCenter }, radius: ringRadius, count: ringGuards.length, ballId: targetBallId });
         }
@@ -1194,8 +1693,9 @@ export function createCupidEncirclement({
           phase = 'patrol';
           cooldown = !targetStillPresent ? Math.max(cooldown, 2.2) : walkedAwayFromItem ? 0.9 : 2.0;
           visuals?.updateVisuals({
-            active: false, phase, cx: ringCenter.x, cz: ringCenter.z, groundY: ringGroundY,
+            active: false, phase, mode, cx: ringCenter.x, cz: ringCenter.z, groundY: ringGroundY,
             radius: ringRadius, orbitPhase, ringTime, ringGuards, reducedMotion, dt, showVisuals,
+            venusPos, venusLevitation,
           });
           return phase;
         }
@@ -1287,7 +1787,7 @@ export function createCupidEncirclement({
 
         const venusDist = Math.hypot(venusPos.x - ringCenter.x, venusPos.z - ringCenter.z);
         const footAboveGround = venusFootHeight - ringGroundY;
-        const clearedWallHeight = footAboveGround >= RING_WALL_HEIGHT * 0.65;
+        const clearedSeatedHeight = footAboveGround >= 5.2;
 
         // If Venus ignores this guarded Bronze and goes for a DIFFERENT valid Bronze,
         // immediately release this blockade so Cupids pivot right onto her!
@@ -1299,8 +1799,8 @@ export function createCupidEncirclement({
             return d <= INTERCEPT_ANY_BALL_RANGE || (b.announced && d <= INTERCEPT_ANNOUNCED_RANGE);
           });
 
-        const vaultRadius = ringRadius + (venusVariant === 'Q' ? 2.4 : 1.1);
-        if ((clearedWallHeight && venusDist <= vaultRadius) || venusDist <= ringInnerRadius - 0.5) {
+        const vaultRadius = ITEM_GUARD_FRONT_DIST + (venusVariant === 'Q' ? 5.2 : 4.2);
+        if ((clearedSeatedHeight && venusDist <= vaultRadius) || venusDist <= 6.2) {
           triggerScatter(guards, 'jump');
         } else if (venusAtOtherValidBall) {
           clearGuardFlags(guards);
@@ -1312,34 +1812,35 @@ export function createCupidEncirclement({
         } else if (ringTime >= MAX_ITEM_GUARD_DURATION) {
           triggerScatter(guards, 'timeout');
         } else {
-          // Playful Ring Around the Rosie guarding the Bronze!
-          const cadenceBoost = reducedMotion ? 1 : 1 + 0.14 * Math.sin(ringTime * 5.2);
-          orbitPhase += orbitDir * ORBIT_ANGULAR_SPEED * cadenceBoost * dt;
-          const swayOffset = reducedMotion ? 0 : Math.sin(ringTime * 2.2) * 0.24 * orbitDir;
+          // Cupids lounge in rest mode right in front of the golden ball to deter Venus.
+          if (itemBlockSlots.length !== ringGuards.length) {
+            itemBlockSlots = computeItemFrontSlots(ringCenter.x, ringCenter.z, itemFrontAngle, ringGuards.length, ringGuards[0]?.model.position);
+          }
           const n = ringGuards.length;
           for (let i = 0; i < n; i++) {
             const g = ringGuards[i];
             g.encirclementManaged = true;
-            g.encircling = true;
-            const slotAngle = ringFullCircle
-              ? orbitPhase + (i * Math.PI * 2) / n
-              : (ringAnchorAngles[i] ?? (orbitPhase + (i * Math.PI * 2) / n)) + swayOffset;
-            const slot = walkableSlotPoint(ringCenter.x, ringCenter.z, slotAngle, ringRadius, ringInnerRadius + 0.8, g.model.position);
-            const tangentX = -Math.sin(slotAngle) * orbitDir;
-            const tangentZ = Math.cos(slotAngle) * orbitDir;
-            const tangentYaw = Math.atan2(tangentX, tangentZ);
-            const towardVenusYaw = Math.atan2(venusPos.x - g.model.position.x, venusPos.z - g.model.position.z);
-            const playfulYaw = ringFullCircle ? tangentYaw - orbitDir * 0.25 : towardVenusYaw;
-
-            const distToSlot = Math.hypot(slot.x - g.model.position.x, slot.z - g.model.position.z);
-            const orbitLinearSpeed = Math.max(13.5, ringRadius * ORBIT_ANGULAR_SPEED * 1.45, distToSlot * 5.2);
-            g.currentWalkSpeed = orbitLinearSpeed;
-            moveGuardToward(g, slot, orbitLinearSpeed, dt, playfulYaw);
-
-            g.encircleHop = reducedMotion
-              ? 0
-              : Math.abs(Math.sin(ringTime * 5.2 + i * 0.55)) * 1.15;
-            if (g.walkAction) g.walkAction.timeScale = 1.55 * (g.gaitCadence || 1);
+            g.encircling = false;
+            g.encircleHop = 0;
+            const slot = itemBlockSlots[i];
+            const faceVenusYaw = Math.atan2(venusPos.x - g.model.position.x, venusPos.z - g.model.position.z);
+            const distToSlot = slot ? Math.hypot(slot.x - g.model.position.x, slot.z - g.model.position.z) : 0;
+            if (slot && distToSlot > 1.25 && !g.guardResting) {
+              const settleSpeed = clamp(distToSlot * 3.4, 10.0, 22.0);
+              g.currentWalkSpeed = settleSpeed;
+              moveGuardToward(g, slot, settleSpeed, dt, faceVenusYaw);
+              if (g.walkAction) g.walkAction.timeScale = clamp((settleSpeed / 10) * (g.gaitCadence || 1), 1.1, 2.0);
+            } else {
+              g.guardResting = true;
+              g.currentWalkSpeed = 0;
+              g.model.position.y = groundLevel + (street?.elevation?.(g.model.position) ?? 0);
+              const turn = normalizeAngle(faceVenusYaw - g.model.rotation.y);
+              g.model.rotation.y += turn * (1 - Math.exp(-5.5 * dt));
+              if (g.navAgent) {
+                g.navAgent.teleport(g.model.position);
+                g.navRequestedTarget = null;
+              }
+            }
           }
         }
       } else {
@@ -1440,6 +1941,7 @@ export function createCupidEncirclement({
     visuals?.updateVisuals({
       active,
       phase,
+      mode,
       cx: ringCenter.x,
       cz: ringCenter.z,
       groundY: ringGroundY,
@@ -1450,13 +1952,15 @@ export function createCupidEncirclement({
       reducedMotion,
       dt,
       showVisuals,
+      venusPos,
+      venusLevitation,
     });
 
     return phase;
   }
 
   function getBarrier() {
-    if (phase !== 'encircling') return null;
+    if (phase !== 'encircling' || mode !== 'venus') return null;
     return {
       active: true,
       mode,
@@ -1511,8 +2015,9 @@ export function createCupidEncirclement({
       cooldown = Math.max(cooldown, 2.2);
       proactiveCooldown = Math.max(proactiveCooldown, 2.6);
       visuals?.updateVisuals({
-        active: false, phase, cx: ringCenter.x, cz: ringCenter.z, groundY: ringGroundY,
+        active: false, phase, mode, cx: ringCenter.x, cz: ringCenter.z, groundY: ringGroundY,
         radius: ringRadius, orbitPhase, ringTime, ringGuards, reducedMotion: false, dt: 0.1, showVisuals: false,
+        venusPos: null, venusLevitation: 0,
       });
     } else {
       cooldown = Math.max(cooldown, 2.2);

@@ -49,8 +49,8 @@ const messages = {
     ? 'Ring around Venus! Press Space to leap out of the CUPID circle.'
     : 'Ring around Venus! Press Space + move to jump out of the CUPID circle.', 12000],
   guardingItem: ['warning', value => value?.variant === 'Q'
-    ? 'CUPIDs are blocking a Bronze! Press Space to leap over their circle.'
-    : 'CUPIDs are blocking a Bronze! Press Space + move to jump over their circle.', 14000],
+    ? 'CUPIDs are blocking a Bronze! Press Space to leap over them.'
+    : 'CUPIDs are blocking a Bronze! Press Space + move to jump over them.', 14000],
   escapedRing: ['success', 'Jumped free of the CUPID circle!', 16000],
   breachedRing: ['success', 'Leapt right past the CUPID blockade!', 16000],
   wrong: ['warning', text => text],

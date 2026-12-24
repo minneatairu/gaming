@@ -107,8 +107,8 @@ test('scene shows auction goals without walking prompts or overhead CUPID names'
   assert.match(mission, /Listen to the auctioneer\.[\s\S]*Identify the announced Bronze\.[\s\S]*Evade the CUPIDs\./);
   assert.doesNotMatch(scene, /hints.evade/);
   assert.match(scene, /hints.listen[\s\S]*hints.identify/);
-  assert.doesNotMatch(scene, /Walk with the arrows|Esc to stop/);
-  assert.doesNotMatch(runtime, /this\.nameTag|cupid-scene-label/);
+  assert.doesNotMatch(scene, /Walk with the arrows|Esc to stop|idia-player-entrance-name/);
+  assert.doesNotMatch(runtime, /this\.nameTag|cupid-scene-label|idia-player-entrance-name/);
 });
 
 test('briefing skips the default camera until the entrance camera is positioned', () => {

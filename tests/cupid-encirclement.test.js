@@ -408,31 +408,41 @@ test('Cupids patrol when no valid items are in range, proactively guard an item 
 });
 
 for (const variant of ['B', 'Q']) {
-  test(`${variant}: Cupids proactively encircle a Bronze before Venus reaches it, physically block walking into it, and scatter when she jumps over the circle`, () => {
+  test(`${variant}: Cupids proactively sit in rest mode in front of a Bronze to deter Venus, physically block walking straight through, and scatter when she jumps over them`, () => {
     const { guards, encirclement, venus, motion, balls, events, tick } = createFixture(variant, 5);
     // Place the announced Bronze down the street so Venus hasn't reached it yet.
     balls[0] = { x: 0, z: -65, id: 'bronze-proactive', announced: true, valid: true };
-    // Position Cupids mid-street so they converge around the Bronze ahead of Venus.
+    // Position Cupids mid-street so they hustle in front of the Bronze ahead of Venus.
     for (let i = 0; i < guards.length; i++) {
       const a = (i / guards.length) * Math.PI * 2;
       guards[i].model.position.x = Math.cos(a) * 28;
       guards[i].model.position.z = -55 + Math.sin(a) * 28;
     }
 
-    // Venus stays at z = 0 while Cupids proactively run to and encircle the Bronze at z = -65.
+    // Venus stays at z = 0 while Cupids proactively take up a seated blockade in front of the Bronze at z = -65.
     for (let i = 0; i < 600 && encirclement.phase !== 'encircling'; i++) {
       tick(0.025);
     }
-    assert.equal(encirclement.phase, 'encircling', 'Cupids should proactively lock a circle around the Bronze');
+    assert.equal(encirclement.phase, 'encircling', 'Cupids should proactively set up in front of the Bronze');
     assert.equal(encirclement.mode, 'item');
     assert.equal(encirclement.isGuardingItem(), true);
     assert.equal(encirclement.isTrapped(), false);
+    assert.equal(encirclement.getBarrier(), null, 'seated item blockade should not create a circular ring barrier');
     assert.equal(events.find(e => e.type === 'lock')?.mode, 'item');
+
+    // Step a few ticks so all blockers settle into rest mode right in front of the Bronze.
+    for (let i = 0; i < 40; i++) tick(0.025);
+    const restingBlockers = guards.filter(g => g.encirclementManaged && g.guardResting);
+    assert.ok(restingBlockers.length >= 2 && restingBlockers.length <= 3, `2-3 Cupids should sit in rest mode in front of the Bronze (got ${restingBlockers.length})`);
+    for (const g of restingBlockers) {
+      assert.equal(g.encircling, false, 'seated blockers should not be running Ring Around the Rosie');
+      assert.ok(g.model.position.z > -65, 'seated blockers should sit in front of the Bronze facing Venus');
+    }
 
     const center = { ...encirclement.center };
     assert.equal(center.z, -65);
 
-    // Sprint straight forward toward the guarded Bronze without jumping — Venus must be blocked outside the ring!
+    // Sprint straight forward toward the guarded Bronze without jumping — Venus must be deterred by the seated Cupids!
     let minBlockedDist = Infinity;
     for (let i = 0; i < 160; i++) {
       tick(0.025, ['forward', 'shift']);
@@ -440,12 +450,12 @@ for (const variant of ['B', 'Q']) {
       if (d < minBlockedDist) minBlockedDist = d;
     }
     assert.ok(
-      minBlockedDist >= encirclement.outerRadius - 0.5,
-      `${variant} Venus should never penetrate the CUPID blockade while walking/sprinting (minDist=${minBlockedDist}, outerRadius=${encirclement.outerRadius})`,
+      minBlockedDist >= encirclement.radius + 2.0,
+      `${variant} Venus should be blocked from walking straight through the seated Cupids (minDist=${minBlockedDist}, frontDist=${encirclement.radius})`,
     );
-    assert.equal(encirclement.phase, 'encircling', 'Walking/sprinting into the blockade should not break it');
+    assert.equal(encirclement.phase, 'encircling', 'Walking/sprinting into the seated Cupids should not break them');
 
-    // Reset Venus directly in front of the blockade edge, then jump + walk forward to vault OVER the circle!
+    // Reset Venus directly in front of the seated Cupids, then jump + walk forward to vault OVER them!
     motion.reset(0, entranceZ - (center.z + encirclement.outerRadius + 4.5) / scale);
     tick(0.025);
     let breached = false;
@@ -456,7 +466,8 @@ for (const variant of ['B', 'Q']) {
         break;
       }
     }
-    assert.ok(breached, `${variant} Venus should vault over the CUPID item blockade by jumping`);
+    assert.ok(breached, `${variant} Venus should vault over the seated CUPID blockade by jumping`);
+    assert.equal(guards.some(g => g.guardResting), false, 'scattering Cupids should stand up out of rest mode');
     const escapeEvent = events.find(e => e.type === 'escape');
     assert.equal(escapeEvent?.method, 'jump');
     assert.equal(escapeEvent?.mode, 'item');
@@ -726,6 +737,408 @@ test('Cupids converging on one Bronze immediately pivot when Venus approaches an
   });
   assert.equal(encirclement.phase, 'converging', 'Cupids should immediately pivot to intercept Venus at the Bronze she actually approaches');
   assert.equal(encirclement.targetBallId, 'lot-other');
+});
+
+function makeThreeMock() {
+  class Vec3 {
+    constructor(x = 0, y = 0, z = 0) { this.x = x; this.y = y; this.z = z; }
+    set(x, y, z) { this.x = x; this.y = y; this.z = z; return this; }
+    setScalar(s) { this.x = s; this.y = s; this.z = s; return this; }
+  }
+  class Node {
+    constructor() {
+      this.visible = true;
+      this.children = [];
+      this.parent = null;
+      this.position = new Vec3();
+      this.rotation = new Vec3();
+      this.scale = new Vec3(1, 1, 1);
+      this.renderOrder = 0;
+    }
+    add(child) { child.parent = this; this.children.push(child); return this; }
+    removeFromParent() {
+      if (this.parent) this.parent.children = this.parent.children.filter(c => c !== this);
+      this.parent = null;
+    }
+  }
+  class Geometry {
+    constructor() { this.attributes = {}; this.disposed = false; }
+    rotateX() { return this; }
+    setAttribute(name, attr) { this.attributes[name] = attr; }
+    setDrawRange(start, count) { this.drawRange = { start, count }; }
+    dispose() { this.disposed = true; }
+  }
+  class Material {
+    constructor(opts = {}) { Object.assign(this, opts); this.disposed = false; }
+    dispose() { this.disposed = true; }
+  }
+  class Mesh extends Node {
+    constructor(geometry, material) { super(); this.geometry = geometry; this.material = material; }
+  }
+  class PointLight extends Node {
+    constructor(color, intensity = 0, distance = 0, decay = 2) {
+      super();
+      this.color = color;
+      this.intensity = intensity;
+      this.distance = distance;
+      this.decay = decay;
+    }
+  }
+  return {
+    AdditiveBlending: 2,
+    NormalBlending: 1,
+    DoubleSide: 2,
+    SRGBColorSpace: 'srgb',
+    RepeatWrapping: 1000,
+    ClampToEdgeWrapping: 1001,
+    Group: Node,
+    PlaneGeometry: Geometry,
+    CylinderGeometry: Geometry,
+    TorusGeometry: Geometry,
+    BufferGeometry: Geometry,
+    BufferAttribute: class { constructor(array, itemSize) { this.array = array; this.itemSize = itemSize; this.needsUpdate = false; } },
+    MeshBasicMaterial: Material,
+    LineBasicMaterial: Material,
+    PointsMaterial: Material,
+    Mesh,
+    Line: Mesh,
+    Points: Mesh,
+    PointLight,
+    Color: class { constructor() { this.r = 1; this.g = 0.5; this.b = 0; } },
+  };
+}
+
+test('Supernatural levitation aura activates only while Cupids encircle Venus, tracks her position, and stays hidden for item rings', () => {
+  const THREE = makeThreeMock();
+  const world = new THREE.Group();
+  const street = { scale, entranceZ, canWalk: () => true, elevation: () => 0 };
+  const guards = Array.from({ length: 4 }, (_, i) => {
+    const a = (i / 4) * Math.PI * 2;
+    return makeGuard(i + 1, Math.cos(a) * 14, Math.sin(a) * 14);
+  });
+  const encirclement = createCupidEncirclement({
+    THREE,
+    world,
+    groundLevel: 0,
+    street,
+    random: () => 0.1,
+  });
+
+  // Ring group + dedicated supernatural levitation aura group are added to world
+  assert.equal(world.children.length, 2, 'world should hold ring visuals group and levitation aura group');
+  const [, levitationGroup] = world.children;
+  assert.equal(levitationGroup.visible, false, 'levitation aura starts hidden during patrol');
+
+  const venusPos = { x: 2.5, y: 0, z: -1.5 };
+  const balls = [{ x: 10, z: 0, id: 'lot-lev', announced: true, valid: true }];
+
+  // Advance until Cupids encircle Venus
+  for (let i = 0; i < 160 && !encirclement.isTrapped(); i++) {
+    encirclement.update({
+      delta: 0.05,
+      active: true,
+      guards,
+      venusPos,
+      venusFootHeight: 0,
+      venusLevitation: 2.8,
+      venusVariant: 'B',
+      venusRiding: false,
+      venusHasWalked: true,
+      viewerIdle: false,
+      balls,
+      reducedMotion: false,
+      showVisuals: true,
+    });
+  }
+  assert.equal(encirclement.isTrapped(), true, 'Cupids should lock encirclement around Venus');
+
+  // Step a few frames while encircled so levitation aura ramps up visibly
+  for (let i = 0; i < 12; i++) {
+    encirclement.update({
+      delta: 0.05,
+      active: true,
+      guards,
+      venusPos,
+      venusFootHeight: 0,
+      venusLevitation: 2.8,
+      venusVariant: 'B',
+      venusRiding: false,
+      venusHasWalked: true,
+      viewerIdle: false,
+      balls,
+      reducedMotion: false,
+      showVisuals: true,
+    });
+  }
+
+  assert.equal(levitationGroup.visible, true, 'levitation aura should be visible while Venus is encircled');
+  const shadowMesh = levitationGroup.children[0];
+  const sigilMesh = levitationGroup.children[1];
+  const underLight = levitationGroup.children.find(c => c instanceof THREE.PointLight);
+  assert.ok(shadowMesh.material.opacity > 0.3, 'detached ground shadow should be clearly visible beneath Venus');
+  assert.ok(sigilMesh.material.opacity > 0.3, 'arcane levitation sigil should glow beneath Venus');
+  assert.equal(shadowMesh.position.x, venusPos.x, 'detached shadow should track Venus X position');
+  assert.equal(shadowMesh.position.z, venusPos.z, 'detached shadow should track Venus Z position');
+  assert.ok(underLight && underLight.intensity > 0.5, 'eerie under-glow light should illuminate Venus from below');
+
+  // Jumping out over the ring perimeter breaks the ring and fades out the supernatural levitation aura cleanly
+  const escapedPos = { x: encirclement.center.x + encirclement.radius, y: 0, z: encirclement.center.z };
+  for (let i = 0; i < 40; i++) {
+    encirclement.update({
+      delta: 0.05,
+      active: true,
+      guards,
+      venusPos: escapedPos,
+      venusFootHeight: i === 0 ? 8.5 : 0,
+      venusLevitation: 0,
+      venusVariant: 'B',
+      venusRiding: false,
+      venusHasWalked: true,
+      viewerIdle: false,
+      balls,
+      reducedMotion: false,
+      showVisuals: true,
+    });
+  }
+  assert.equal(encirclement.isTrapped(), false, 'jumping over the ring should release Venus');
+  assert.equal(levitationGroup.visible, false, 'levitation aura should hide once the ring scatters');
+  assert.equal(underLight.intensity, 0, 'under-glow light should turn off once released');
+
+  // Item-guard encirclement must NOT trigger Venus's levitation aura
+  const itemWorld = new THREE.Group();
+  const itemEncirclement = createCupidEncirclement({
+    THREE,
+    world: itemWorld,
+    groundLevel: 0,
+    street,
+    random: () => 0.1,
+  });
+  const itemGuards = Array.from({ length: 4 }, (_, i) => {
+    const a = (i / 4) * Math.PI * 2;
+    return makeGuard(i + 1, Math.cos(a) * 14, -120 + Math.sin(a) * 14);
+  });
+  const farBalls = [{ x: 0, z: -120, id: 'lot-item-only', announced: true, valid: true }];
+  for (let i = 0; i < 200; i++) {
+    itemEncirclement.update({
+      delta: 0.05,
+      active: true,
+      guards: itemGuards,
+      venusPos: { x: 0, y: 0, z: 0 },
+      venusFootHeight: 0,
+      venusLevitation: 0,
+      venusVariant: 'B',
+      venusRiding: false,
+      venusHasWalked: true,
+      viewerIdle: false,
+      balls: farBalls,
+      reducedMotion: false,
+      showVisuals: true,
+    });
+  }
+  assert.equal(itemEncirclement.isGuardingItem(), true, 'Cupids should guard in front of the distant Bronze');
+  assert.equal(itemEncirclement.isTrapped(), false, 'Venus is not trapped in an item blockade');
+  assert.equal(itemWorld.children[0].visible, false, 'seated item blockade must not show Ring Around the Rosie visuals');
+  assert.equal(itemWorld.children[1].visible, false, 'seated item blockade must keep Venus levitation aura hidden');
+
+  encirclement.dispose();
+  itemEncirclement.dispose();
+  assert.equal(world.children.length, 0, 'dispose should remove both ring and levitation groups from world');
+});
+
+test('idia-player lifts motionVisual cleanly after shoe grounding while preserving grounded footHeight physics', () => {
+  const playerSrc = fs.readFileSync('public/episode-one/idia-player.js', 'utf8');
+  const episodeSrc = fs.readFileSync('public/episode-one.js', 'utf8');
+
+  assert.match(playerSrc, /const LEVITATION_BASE_HEIGHT = 2\.75;/);
+  assert.match(playerSrc, /const levitating = isEncircled\(\) && !motion\.airborne && character\.variant !== 'walker';/);
+  assert.match(playerSrc, /get footHeight\(\) \{ return root\.position\.y; \}/);
+  assert.match(playerSrc, /get levitationHeight\(\) \{ return levitationOffset; \}/);
+
+  const resetIdx = playerSrc.indexOf('character.motionVisual.position.set(0, 0, 0);');
+  const alignIdx = playerSrc.indexOf('alignShoesToGround();');
+  const applyIdx = playerSrc.indexOf('character.motionVisual.position.y = levitationOffset;');
+  assert.ok(resetIdx > 0 && alignIdx > resetIdx && applyIdx > alignIdx,
+    'motionVisual must reset before alignShoesToGround() and apply levitationOffset afterward');
+
+  assert.match(episodeSrc, /venusLevitation:\s*idiaPlayer\.levitationHeight/);
+});
+
+test('Encirclement design elements match the active Cupid color and hearts rise high into the sky', () => {
+  const THREE = makeThreeMock();
+  const street = { scale, entranceZ, canWalk: () => true, elevation: () => 0 };
+
+  for (const cupidHex of [0xff7700, 0x00a86b]) {
+    const world = new THREE.Group();
+    const guards = Array.from({ length: 4 }, (_, i) => {
+      const a = (i / 4) * Math.PI * 2;
+      return makeGuard(i + 1, Math.cos(a) * 14, Math.sin(a) * 14);
+    });
+    const encirclement = createCupidEncirclement({
+      THREE,
+      world,
+      groundLevel: 0,
+      color: cupidHex,
+      street,
+      random: () => 0.1,
+    });
+    const venusPos = { x: 0, y: 0, z: 0 };
+    const balls = [{ x: 10, z: 0, id: 'lot-color', announced: true, valid: true }];
+
+    for (let i = 0; i < 180; i++) {
+      encirclement.update({
+        delta: 0.05,
+        active: true,
+        guards,
+        venusPos,
+        venusFootHeight: 0,
+        venusLevitation: 2.75,
+        venusVariant: 'B',
+        venusRiding: false,
+        venusHasWalked: true,
+        viewerIdle: false,
+        balls,
+        reducedMotion: false,
+        showVisuals: true,
+      });
+    }
+    assert.equal(encirclement.isTrapped(), true);
+
+    const [ringGroup, levitationGroup] = world.children;
+    const ribbonLine = ringGroup.children[1];
+    const accentLine = ringGroup.children[2];
+    const heartsPoints = ringGroup.children[3];
+    const veilMesh = levitationGroup.children[2];
+    const haloMesh0 = levitationGroup.children[3];
+    const haloMesh1 = levitationGroup.children[4];
+    const underLight = levitationGroup.children.find(c => c instanceof THREE.PointLight);
+
+    assert.equal(ribbonLine.material.color, cupidHex, 'main ribbon should match exact Cupid hex');
+
+    const dominantChannel = hex => ({
+      r: (hex >> 16) & 255,
+      g: (hex >> 8) & 255,
+      b: hex & 255,
+    });
+    for (const colorVal of [accentLine.material.color, veilMesh.material.color, haloMesh0.material.color, haloMesh1.material.color, underLight.color]) {
+      const { r, g, b } = dominantChannel(colorVal);
+      if (cupidHex === 0x00a86b) {
+        assert.ok(g > r && g >= b, `emerald Cupid tint 0x${colorVal.toString(16)} should remain green-dominant`);
+      } else {
+        assert.ok(r > b && r >= g, `orange Cupid tint 0x${colorVal.toString(16)} should remain warm orange-dominant`);
+      }
+    }
+
+    const posArray = heartsPoints.geometry.attributes.position.array;
+    let maxHeartY = 0;
+    for (let i = 1; i < posArray.length; i += 3) {
+      if (posArray[i] > maxHeartY) maxHeartY = posArray[i];
+    }
+    assert.ok(maxHeartY >= 60, `hearts should rise high into the sky (got maxHeartY=${maxHeartY.toFixed(1)})`);
+    encirclement.dispose();
+  }
+});
+
+function makeAudioCtxMock() {
+  const makeParam = (initial = 0) => ({
+    value: initial,
+    events: [],
+    setValueAtTime(v, t) { this.value = v; this.events.push(['set', v, t]); },
+    linearRampToValueAtTime(v, t) { this.value = v; this.events.push(['linear', v, t]); },
+    exponentialRampToValueAtTime(v, t) { this.value = v; this.events.push(['exp', v, t]); },
+    cancelScheduledValues(t) { this.events.push(['cancel', t]); },
+  });
+  const makeNode = (kind) => ({
+    kind,
+    connectedTo: [],
+    started: false,
+    stopped: false,
+    disconnected: false,
+    onended: null,
+    connect(dest) { this.connectedTo.push(dest); return dest; },
+    disconnect() { this.disconnected = true; },
+    start() { this.started = true; },
+    stop() { this.stopped = true; this.onended?.(); },
+  });
+  const created = { oscs: [], filters: [], panners: [], buffers: [], gains: [] };
+  const ctx = {
+    state: 'running',
+    currentTime: 1.0,
+    sampleRate: 44100,
+    created,
+    createGain() {
+      const node = { ...makeNode('gain'), gain: makeParam(1) };
+      created.gains.push(node);
+      return node;
+    },
+    createOscillator() {
+      const node = { ...makeNode('osc'), type: 'sine', frequency: makeParam(440) };
+      created.oscs.push(node);
+      return node;
+    },
+    createBiquadFilter() {
+      const node = { ...makeNode('filter'), type: 'lowpass', frequency: makeParam(1000), Q: makeParam(1) };
+      created.filters.push(node);
+      return node;
+    },
+    createStereoPanner() {
+      const node = { ...makeNode('panner'), pan: makeParam(0) };
+      created.panners.push(node);
+      return node;
+    },
+    createBuffer(channels, length) {
+      const data = new Float32Array(length);
+      return { numberOfChannels: channels, length, getChannelData: () => data };
+    },
+    createBufferSource() {
+      const node = { ...makeNode('bufferSource'), buffer: null };
+      created.buffers.push(node);
+      return node;
+    },
+  };
+  return ctx;
+}
+
+test('Web Audio cupid-encirclement-audio plays Ring Around the Rosie, excited formant Cupid voices, and stops cleanly', () => {
+  const { createCupidEncirclementAudio, RING_AROUND_THE_ROSIE_SCORE } = load(
+    'cupid-encirclement-audio',
+    'createCupidEncirclementAudio, RING_AROUND_THE_ROSIE_SCORE'
+  );
+  assert.ok(RING_AROUND_THE_ROSIE_SCORE.length >= 20, 'score should contain full Ring Around the Rosie phrases');
+
+  const ctx = makeAudioCtxMock();
+  const output = ctx.createGain();
+  let enabled = true;
+  const ringAudio = createCupidEncirclementAudio(
+    () => ({ context: ctx, output, enabled }),
+    { random: () => 0.3 }
+  );
+
+  // Idle when not encircling
+  ringAudio.update({ active: false, dt: 0.05, guardCount: 3 });
+  assert.equal(ringAudio.isPlaying, false);
+  assert.equal(ctx.created.oscs.length, 0);
+
+  // Active encirclement starts Ring Around the Rosie melody + excited formant Cupid chorus + shimmer
+  for (let i = 0; i < 40; i++) {
+    ctx.currentTime += 0.05;
+    ringAudio.update({ active: true, dt: 0.05, guardCount: 4, reducedMotion: false });
+  }
+  assert.equal(ringAudio.isPlaying, true);
+  assert.ok(ctx.created.oscs.some(o => o.type === 'triangle' && o.started), 'melody marimba oscillators should play');
+  assert.ok(ctx.created.oscs.some(o => o.type === 'sawtooth' && o.started), 'excited Cupid voiced glottal oscillators should play');
+  assert.ok(ctx.created.filters.some(f => f.type === 'bandpass'), 'Cupid vocalizations should pass through formant bandpass filters');
+  assert.ok(ctx.created.panners.length >= 2, 'Cupid cheers/giggles should pan in stereo around Venus');
+
+  // Escape scatter plays startled vocalization and stops the looping melody
+  const oscCountBeforeScatter = ctx.created.oscs.length;
+  ringAudio.playScatter(3);
+  assert.equal(ringAudio.isPlaying, false);
+  assert.ok(ctx.created.oscs.length > oscCountBeforeScatter, 'scatter should synthesize playful startled Cupid voices');
+
+  // Muted/disabled state never restarts playback
+  enabled = false;
+  ringAudio.update({ active: true, dt: 0.05, guardCount: 3 });
+  assert.equal(ringAudio.isPlaying, false);
 });
 
 

@@ -1,10 +1,11 @@
 import { createGumAudio } from '/episode-one/gum-audio.js?v=realistic-pop-only';
 import { createBblCinematic } from '/episode-one/bbl-cinematic.js?v=transparent-clock-v1';
 import { createAuctionChances } from '/episode-one/auction-chances.js?v=cupid-valid-items';
-import { createNotifications } from '/episode-one/notifications.js?v=hud-layout-v3';
+import { createNotifications } from '/episode-one/notifications.js?v=seated-blockade-v1';
 import { createBehaviorCoach } from '/episode-one/behavior-coach.js?v=no-home-v1';
-import { createCharacterContacts } from '/episode-one/character-contacts.js?v=proactive-cupids-v1';
-import { createCupidEncirclement } from '/episode-one/cupid-encirclement.js?v=ring-size-3-4-v1';
+import { createCharacterContacts } from '/episode-one/character-contacts.js?v=seated-blockade-v1';
+import { createCupidEncirclement } from '/episode-one/cupid-encirclement.js?v=seated-blockade-v1';
+import { createCupidEncirclementAudio } from '/episode-one/cupid-encirclement-audio.js?v=ring-rosie-v1';
 import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js?v=45-105';
 import { createStreetAudio } from '/episode-one/street-audio.js';
 import { createIgunStreet } from '/episode-one/igun-street.js?v=inscription-focus-v1';
@@ -23,7 +24,7 @@ import { createCupidFinishes, finishCupidMesh, chooseCupidColor, chooseOrangeCup
 import { createStylePreview } from '/episode-one/style-preview.js?v=medals';
 import { createVenusStyle } from '/episode-one/venus-style.js?v=jewelry';
 import { createPlayerMenu } from '/episode-one/player-menu.js?v=powerups-hud-v1';
-import { createIdiaPlayer } from '/episode-one/idia-player.js?v=contextual-prompts-v1';
+import { createIdiaPlayer } from '/episode-one/idia-player.js?v=levitation-v1';
 import { createInteractionPromptController } from '/episode-one/interaction-prompts.js?v=inscription-focus-v1';
 
         import * as THREE from 'three';
@@ -815,6 +816,7 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
         }
         function stopSceneAudioNodes() {
             stopStreetAudio();
+            cupidRingAudio?.stop(true);
             for (const node of activeSceneAudioNodes) {
                 try { node.stop(); } catch {}
                 node.disconnect();
@@ -900,13 +902,24 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
             streetAudio ??= createStreetAudio(audioCtx, masterGainNode);
             street.updateAudio(streetAudio, settings, bblCinematic?.active ? bblCinematic.ambience : 1);
         }
-        window.addEventListener('pagehide', stopStreetAudio);
+        window.addEventListener('pagehide', () => {
+            stopStreetAudio();
+            cupidRingAudio.stop(true);
+        });
         document.addEventListener('visibilitychange', () => {
-            if (document.hidden) stopStreetAudio();
+            if (document.hidden) {
+                stopStreetAudio();
+                cupidRingAudio.stop(true);
+            }
         });
 
         const playHeel = createHeelClick();
         const playGum = createGumAudio(() => ({ context: audioCtx, output: masterGainNode, enabled: globalVolume > 0 && !document.hidden }));
+        const cupidRingAudio = createCupidEncirclementAudio(() => ({
+            context: audioCtx,
+            output: masterGainNode,
+            enabled: globalVolume > 0 && !document.hidden && !isPaused && !isInfoModalOpen() && performanceNoticeTimeout === null,
+        }));
         function playHeelClick() {
             if (globalVolume > 0) playHeel(audioCtx, masterGainNode, trackSceneAudioNode);
         }
@@ -1494,16 +1507,17 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
                 }
 
                 if (this.sitIdleAction) {
-                    if (viewerIdle && this.state === 'walking') {
+                    const shouldRest = viewerIdle || Boolean(this.guardResting);
+                    if (shouldRest && this.state === 'walking') {
                         this.state = 'resting';
                         this.lastStepPhase = null;
-                        this.walkAction.fadeOut(0.5);
-                        this.sitIdleAction.reset().fadeIn(0.5).play();
-                    } else if (!viewerIdle && this.state === 'resting') {
+                        this.walkAction.fadeOut(0.45);
+                        this.sitIdleAction.reset().fadeIn(0.45).play();
+                    } else if (!shouldRest && this.state === 'resting') {
                         this.state = 'walking';
-                        this.sitIdleAction.fadeOut(0.5);
-                        this.walkAction.reset().fadeIn(0.5).play();
-                        this.pickNewTarget();
+                        this.sitIdleAction.fadeOut(0.35);
+                        this.walkAction.reset().fadeIn(0.35).play();
+                        if (!this.encirclementManaged) this.pickNewTarget();
                     }
                 }
 
@@ -1916,20 +1930,22 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
             groundLevel: GROUND_LEVEL,
             color: cupidColor,
             street,
-            onLock: ({ mode, center } = {}) => {
+            onLock: ({ mode } = {}) => {
                 const variant = idiaPlayer?.variant || selectedIdia;
                 if (mode === 'item') {
-                    const pos = idiaPlayer?.visibleModel?.position;
-                    const dist = pos && center ? Math.hypot(pos.x - center.x, pos.z - center.z) : 0;
-                    if (dist <= 95) playRingLockCue();
                     behaviorCoach.onCupidGuardItem({ variant });
                 } else {
-                    playRingLockCue();
                     behaviorCoach.onCupidEncircle({ variant });
                 }
             },
             onEscape: ({ method, mode } = {}) => {
-                if (method === 'jump' || method === 'ride') playRingEscapeCue();
+                if (method === 'jump' || method === 'ride') {
+                    playRingEscapeCue();
+                    if (mode === 'venus') cupidRingAudio.playScatter(encirclement.count);
+                    else cupidRingAudio.stop();
+                } else {
+                    cupidRingAudio.stop();
+                }
                 behaviorCoach.onRingEscape({ method, mode });
             },
         });
@@ -1940,7 +1956,10 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
             street, roofCargoHeight,
             jumpBoost: () => (encirclement.shouldBoostJump(idiaPlayer?.visibleModel?.position) ? 8.8 : 0),
             isEncircled: () => encirclement.isTrapped(),
-            onRelocate: () => encirclement.reset(guards),
+            onRelocate: () => {
+                cupidRingAudio.stop();
+                encirclement.reset(guards);
+            },
             THREE, loader, world: rotatingWorld, camera, controls, groundLevel: GROUND_LEVEL, silverEnvMap, createMetalEnvMap, applyRimGlow, applyCastFill,
             reducedMotion: () => settings.reduced,
             visuals: () => settings.visuals,
@@ -2233,7 +2252,6 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
             contacts.recover(idiaPlayer);
             selectedIdia = variant;
             alternatePlayer = name;
-            setIdiaLabel(document.getElementById('idia-player-entrance-name'), idiaName());
             if (idiaRosterItem) setIdiaLabel(idiaRosterItem.querySelector('.roster-name'), idiaName());
             if (meta?.source === 'hud') {
                 if (name) {
@@ -2262,7 +2280,6 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
             const choice = sceneEntry.dataset.idia;
             if (selectedIdia || !['B', 'Q'].includes(choice)) return;
             selectedIdia = choice;
-            setIdiaLabel(document.getElementById('idia-player-entrance-name'), idiaName());
             if (idiaRosterItem) setIdiaLabel(idiaRosterItem.querySelector('.roster-name'), idiaName());
             const gate = sceneEntry.dataset.retry ? street.spawn('gate') : null;
             const destination = gate ? { ...gate, heading: Math.atan2(-gate.x, -gate.z) } : null;
@@ -2476,38 +2493,6 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
             list?.setAttribute('inert', '');
             button?.setAttribute('aria-expanded', 'false');
             button?.setAttribute('aria-label', 'Show CUPID roster');
-        }
-        const idiaNameTags = [
-            { character: idiaPlayer, element: document.getElementById('idia-player-entrance-name'), shownAt: null },
-        ];
-        const idiaNamePosition = new THREE.Vector3();
-
-        function updateIdiaNameTags() {
-            for (const tag of idiaNameTags) {
-                const model = tag.character.visibleModel;
-                if (!model) {
-                    tag.shownAt = null;
-                    tag.element.classList.remove('visible');
-                    continue;
-                }
-                if (tag.shownAt !== null && sceneTime - tag.shownAt >= 5.35) {
-                    tag.element.classList.remove('visible');
-                    continue;
-                }
-
-                idiaNamePosition.set(model.position.x, GROUND_LEVEL + tag.character.height + 1, model.position.z);
-                const { x, y, z } = rotatingWorld.localToWorld(idiaNamePosition).project(camera);
-                const inView = Math.abs(x) < 0.9 && y > -0.9 && Math.abs(z) < 1;
-                if (inView && tag.shownAt === null) {
-                    tag.shownAt = sceneTime;
-                    applyDimensionalShadow(tag.element);
-                }
-                tag.element.classList.toggle('visible', inView);
-                if (inView) {
-                    tag.element.style.left = `${(x + 1) * 50}%`;
-                    tag.element.style.top = `${(1 - Math.min(y, 0.84)) * 50}%`;
-                }
-            }
         }
 
         function loadCupidModels() {
@@ -3054,7 +3039,6 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
                 onRestore: () => {
                     selectedIdia = 'Q';
                     alternatePlayer = null;
-                    setIdiaLabel(document.getElementById('idia-player-entrance-name'), idiaName());
                     if (idiaRosterItem) setIdiaLabel(idiaRosterItem.querySelector('.roster-name'), idiaName());
                 },
             });
@@ -3236,7 +3220,6 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
                 if ((readingDialog.open || inspectionDialog.open) && !document.hidden) updatePopulation(guards);
                 idiaPlayer.update(0);
                 updateIdiaProgress();
-                updateIdiaNameTags();
 
                 if (!performanceDeparture) updateHQPerformance(0);
                 const delta = clock.getDelta();
@@ -3292,6 +3275,7 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
                 guards,
                 venusPos: idiaPlayer.visibleModel?.position ?? null,
                 venusFootHeight: idiaPlayer.footHeight,
+                venusLevitation: idiaPlayer.levitationHeight,
                 venusVariant: idiaPlayer.variant,
                 venusRiding: Boolean(idiaPlayer.ride),
                 venusHasWalked: idiaPlayer.hasWalked,
@@ -3303,6 +3287,13 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
                     })),
                 reducedMotion: settings.reduced,
                 showVisuals: settings.visuals,
+            });
+            cupidRingAudio.update({
+                active: encirclement.isTrapped() && !exploring && !isPaused && !isInfoModalOpen() &&
+                    fundDialog.dataset.phase !== 'decision' && fundDialog.dataset.phase !== 'complete',
+                dt: Math.min(delta, 0.1),
+                guardCount: encirclement.count,
+                reducedMotion: settings.reduced,
             });
             if (!encirclement.isActive() && !encirclement.isHarassing()) updateOrangeGroupFormation(delta);
             if (navigationCrowd) navigationCrowd.update(Math.min(delta, 0.1));
@@ -3395,7 +3386,6 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
             if (focusFinished) {
                 cameraFocusTransition = null;
             }
-            updateIdiaNameTags();
 
             updateSceneMapPositions();
             renderEpisodeFrame();

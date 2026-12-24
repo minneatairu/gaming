@@ -15,6 +15,9 @@ export function createCharacterContacts(street, guards, ground, encirclement = n
   const radius = g => g.bodyRadius ?? g.radius;
   const above = (foot, g, barrier = null) => {
     const top = g.model.position.y + (g.bodyTopOffset ?? g.bodyHeight);
+    if (g.guardResting) {
+      return foot >= Math.min(top, g.model.position.y + 6.2);
+    }
     if (g.encircling && barrier?.active) {
       return foot >= Math.min(top, barrier.groundY + barrier.wallHeight);
     }
