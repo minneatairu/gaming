@@ -1,0 +1,173 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+
+function makeTHREE() {
+  class Vector3 {
+    constructor(x = 0, y = 0, z = 0) { this.x = x; this.y = y; this.z = z; }
+    set(x, y, z) { this.x = x; this.y = y; this.z = z; return this; }
+    copy(v) { this.x = v.x; this.y = v.y; this.z = v.z; return this; }
+    project(camera) {
+      // Simple pinhole projection looking down -Z from camera.position for unit testing.
+      const dx = this.x - camera.position.x;
+      const dy = this.y - camera.position.y;
+      const dz = camera.position.z - this.z;
+      if (dz <= 0.1) {
+        this.x = 0; this.y = 0; this.z = 2;
+        return this;
+      }
+      this.x = dx / dz;
+      this.y = dy / dz;
+      this.z = 0.5;
+      return this;
+    }
+  }
+  return { Vector3 };
+}
+
+function makeFixture({ isViewClear = null } = {}) {
+  const THREE = makeTHREE();
+  const keyEl = { textContent: '' };
+  const labelEl = { textContent: '' };
+  const attrs = new Map();
+  const element = {
+    hidden: true,
+    style: { transform: '' },
+    querySelector: sel => sel === '[data-prompt-key]' ? keyEl : sel === '[data-prompt-label]' ? labelEl : null,
+    setAttribute(k, v) { attrs.set(k, v); },
+    getAttribute(k) { return attrs.get(k) ?? null; },
+    removeAttribute(k) { attrs.delete(k); },
+    addEventListener(name, fn) { this[name] = fn; },
+    blur() { this.blurred = true; },
+  };
+  const camera = { position: new THREE.Vector3(0, 5, 20) };
+  const source = fs.readFileSync('public/episode-one/interaction-prompts.js', 'utf8').replace('export ', '');
+  const create = vm.runInNewContext(source + '\ncreateInteractionPromptController', {});
+  const controller = create({
+    THREE,
+    element,
+    camera,
+    isViewClear,
+    viewport: () => ({ width: 1000, height: 800 }),
+  });
+  return { controller, element, keyEl, labelEl, attrs, camera };
+}
+
+test('anchors prompt to 3D object, tracks moving vehicles, and hides when out of range or obstructed', () => {
+  let occluded = false;
+  const { controller, element, keyEl, labelEl } = makeFixture({
+    isViewClear: () => !occluded,
+  });
+
+  const bus = { x: 0, y: 5, z: 0 };
+  const run = (distance = 6) => controller.update({
+    active: true,
+    actorPos: { x: 0, y: 0, z: 6 },
+    actorYaw: Math.PI,
+    candidates: [{
+      id: 'vehicle-bus-1',
+      kind: 'vehicle',
+      key: 'Space',
+      label: 'Board Bus',
+      position: bus,
+      distance,
+      range: 13,
+    }],
+  });
+
+  // In range & visible -> anchored to bus.
+  run(6);
+  assert.equal(element.hidden, false);
+  assert.equal(keyEl.textContent, 'Space');
+  assert.equal(labelEl.textContent, 'Board Bus');
+  const firstTransform = element.style.transform;
+  assert.match(firstTransform, /translate3d\(500\.0px, 400\.0px, 0\)/);
+
+  // Moving vehicle updates screen-space anchor smoothly.
+  bus.x = 4;
+  run(6);
+  assert.notEqual(element.style.transform, firstTransform);
+
+  // Obstructed object automatically hides prompt.
+  occluded = true;
+  run(6);
+  assert.equal(element.hidden, true);
+
+  // Unobstructed again, then out of range -> hides prompt.
+  occluded = false;
+  run(15);
+  assert.equal(element.hidden, true);
+});
+
+test('prioritizes object Venus is facing/targeting and never overlaps multiple prompts', () => {
+  const { controller, keyEl, labelEl } = makeFixture();
+  let triggered = '';
+
+  const candidates = [
+    {
+      id: 'poster-salon',
+      kind: 'poster',
+      key: 'R',
+      label: 'Read Poster',
+      position: { x: -8, y: 5, z: 0 },
+      distance: 6,
+      range: 16,
+      priority: 0.3,
+      onTrigger: () => { triggered = 'poster'; },
+    },
+    {
+      id: 'bronze-1',
+      kind: 'bronze',
+      key: 'E',
+      label: 'Liquidate',
+      position: { x: 0, y: 5, z: 0 },
+      distance: 6,
+      range: 9,
+      priority: 0.5,
+      onTrigger: () => { triggered = 'bronze'; },
+    },
+    {
+      id: 'powerup-1',
+      kind: 'powerup',
+      key: 'E',
+      label: 'Collect Power-up',
+      position: { x: 8, y: 5, z: 0 },
+      distance: 6,
+      range: 9,
+      priority: 0.2,
+      onTrigger: () => { triggered = 'powerup'; },
+    },
+  ];
+
+  // Facing directly toward the centered Bronze at (0, 5, 0) from (0, 0, 6) -> yaw = PI (-Z).
+  const active = controller.update({
+    active: true,
+    actorPos: { x: 0, y: 0, z: 6 },
+    actorYaw: Math.PI,
+    candidates,
+  });
+  assert.equal(active.id, 'bronze-1');
+  assert.equal(keyEl.textContent, 'E');
+  assert.equal(labelEl.textContent, 'Liquidate');
+  assert.equal(controller.triggerActive(), true);
+  assert.equal(triggered, 'bronze');
+});
+
+test('episode-one wires contextual 3D prompts and removes duplicate interaction text from bottom-left notices', () => {
+  const scene = fs.readFileSync('public/episode-one.js', 'utf8');
+  assert.match(scene, /createInteractionPromptController/);
+  assert.match(scene, /label: isPoster \? 'Read Poster' : 'Read Inscription'/);
+  assert.match(scene, /label: 'Liquidate'/);
+  assert.match(scene, /label: isBus \? 'Board Bus' : 'Board Keke'/);
+  assert.match(scene, /label: 'Read Stats'/);
+  assert.doesNotMatch(scene, /Press R to read\./);
+  assert.doesNotMatch(scene, /Click cupid to read stats/);
+
+  const hudMarkup = fs.readFileSync('app/one/EpisodeExperience.tsx', 'utf8');
+  assert.match(hudMarkup, /<InteractionPrompt \/>/);
+  const promptMarkup = fs.readFileSync('app/one/InteractionPrompt.tsx', 'utf8');
+  assert.match(promptMarkup, /id="world-interaction-prompt"/);
+  assert.match(promptMarkup, /data-prompt-key/);
+  assert.match(promptMarkup, /data-prompt-label/);
+});

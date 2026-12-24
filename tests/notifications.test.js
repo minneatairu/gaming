@@ -37,7 +37,8 @@ function fixture() {
   });
   const api = create(root, () => false);
   const feed = root.children[0];
-  return { ...api, feed, power: root.children[1], texts: () => feed.children.map(row => row.text),
+  return { ...api, root, feed, texts: () => feed.children.map(row => row.text),
+    tones: () => feed.children.map(row => row.dataset.tone),
     advance(ms) {
       now += ms;
       for (const [fn, time] of timers) if (time <= now) fn();
@@ -69,13 +70,15 @@ test('stack keeps warnings, drops duplicate events and clears on session end', (
   assert.deepEqual(texts(), []);
 });
 
-test('sale uses the bottom-center notice without repeating the amount', () => {
-  const { notify, texts, advance, power } = fixture();
+test('sale and goal notices render in the bottom-left feed with bottom-left tones', () => {
+  const { root, feed, notify, texts, tones, advance } = fixture();
+  assert.equal(root.children.length, 1, 'no separate bottom-center power notice overlay should be created');
+  notify('goal', 'Listen to the auctioneer.');
   notify('sale', "You've funded 25% of the BBL!");
-  assert.equal(power.children[0].text, "You've funded 25% of the BBL!");
-  assert.deepEqual(texts(), []);
-  advance(3200);
-  assert.ok(power.hidden);
+  assert.deepEqual(texts(), ['Listen to the auctioneer.', "You've funded 25% of the BBL!"]);
+  assert.deepEqual(tones(), ['info', 'success']);
+  advance(5000);
+  assert.ok(feed.hidden);
 });
 
 test('read stats stays in the gameplay feed while hovering and clears independently', () => {
@@ -92,23 +95,27 @@ test('read stats stays in the gameplay feed while hovering and clears independen
   assert.equal(feed.hidden, true);
 });
 
-test('power transitions supersede stale states and dynamic values stay in order', () => {
-  const { notify, texts, advance, power } = fixture();
+test('power transitions supersede stale states in the bottom-left feed and stack cleanly with other updates', () => {
+  const { feed, notify, texts, tones, advance } = fixture();
   notify('off');
-  assert.equal(power.children[0].text, 'Power out!');
+  assert.deepEqual(texts(), ['Power out!']);
+  assert.deepEqual(tones(), ['warning']);
   advance(2000);
   notify('on');
-  assert.equal(power.children[0].text, 'Power Back!');
+  assert.deepEqual(texts(), ['Power Back!']);
+  assert.deepEqual(tones(), ['success']);
   advance(2100);
   notify('off');
   notify('activated', 'The Giant');
   notify('milestone', 'Surgery balance');
-  assert.deepEqual(texts(), ['The Giant activated.', 'Surgery balance unlocked.']);
-  assert.equal(power.children.length, 1);
-  advance(3200);
-  assert.ok(power.hidden);
-  advance(1800);
+  assert.deepEqual(texts(), ['Power out!', 'The Giant activated.', 'Surgery balance unlocked.']);
+  advance(5000);
+  assert.ok(feed.hidden);
   assert.deepEqual(texts(), []);
+
+  const css = fs.readFileSync('app/one/episode-one.css', 'utf8');
+  assert.match(css, /#venus-goals:not\(\[hidden\]\),\s*#power-notice:not\(\[hidden\]\)\s*\{[^}]*left:\s*calc\(14px\s*\+\s*env\(safe-area-inset-left\)\)[^}]*text-align:\s*left/s);
+  assert.match(css, /#auction-selection-warning\s*>\s*\.wrong-item-chances\s*\{\s*display:\s*none;\s*\}/);
 });
 
 test('approach requires CUPID motion, and bus and auction updates fire only on entry', () => {
@@ -169,10 +176,11 @@ test('behavior coach adapts tips to player habits and suppresses mastered skills
   coach.update({ dt: 22, active: true, moved: true, announcing: true, announcedName: 'Plaque of a Chief' });
   assert.match(texts().at(-1), /Press V to switch camera/);
 
-  // 5. Vehicle boarding and CUPID approach adapt to vehicle type and player context.
+  // 5. Vehicle boarding records skill without duplicating object prompts in notifications; CUPID alerts adapt to context.
   clear();
   coach.onBoardVehicle({ type: 'keke', v: 3 });
-  assert.match(texts().at(-1), /moving keke/);
+  assert.equal(coach.hasSkill('boardVehicle'), true);
+  assert.deepEqual(texts(), []);
   coach.onCupidApproach({ riding: true });
   assert.match(texts().at(-1), /stay on the roof/);
 

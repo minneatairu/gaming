@@ -37,7 +37,11 @@ function formatApproaching(value) {
 const messages = {
   announcement: ['info', formatAnnouncement, 8000],
   nearby: ['info', formatNearby, 10000],
+  goal: ['info', text => text],
   salon: ['info', 'Just passed by Super weaving hair salon', 5000],
+  sale: ['success', text => text],
+  on: ['success', 'Power Back!'],
+  off: ['warning', 'Power out!'],
   milestone: ['success', name => name + ' unlocked.'],
   unlock: ['success', text => text, 6000],
   approaching: ['warning', formatApproaching, 18000],
@@ -59,17 +63,6 @@ export function createNotifications(root, reduced) {
   feed.setAttribute('aria-label', 'Gameplay updates');
   feed.hidden = true;
   root.append(feed);
-  const power = document.createElement('div');
-  power.id = 'power-notice';
-  power.setAttribute('role', 'status');
-  power.hidden = true;
-  root.append(power);
-  let powerTimer;
-  function clearPower() {
-    clearTimeout(powerTimer);
-    power.hidden = true;
-    power.replaceChildren();
-  }
 
   const active = [];
   const cooldowns = new Map();
@@ -87,7 +80,7 @@ export function createNotifications(root, reduced) {
     const pad = 10;
     const { left, right, height } = feed.getBoundingClientRect();
     let bottom = innerHeight - parseFloat(getComputedStyle(feed).getPropertyValue('padding-bottom'));
-    const obstacles = root.querySelectorAll(decision ? '#fund-decision .prologue-page > *' : '#power-notice p, #roster-list.roster-expanded, #idia-directions, #powerups-hud, #episode-stats, [data-auction-caption], .auction-item, .venus-fund, .game-disclaimer, #game-traffic, #game-population');
+    const obstacles = root.querySelectorAll(decision ? '#fund-decision .prologue-page > *' : '#roster-list.roster-expanded, #idia-directions, #powerups-hud, #episode-stats, [data-auction-caption], .auction-item, .venus-fund, .game-disclaimer, #game-traffic, #game-population');
     const boxes = Array.from(obstacles, el => el.getBoundingClientRect())
       .filter(b => b.width && b.left < right + pad && b.right > left - pad)
       .sort((a, b) => b.bottom - a.bottom);
@@ -112,7 +105,6 @@ export function createNotifications(root, reduced) {
     showStatsHint('');
     for (const item of [...active]) remove(item);
     cooldowns.clear();
-    clearPower();
   }
 
   function showStatsHint(text) {
@@ -136,15 +128,6 @@ export function createNotifications(root, reduced) {
   }
 
   function notify(type, value) {
-    if (type === 'on' || type === 'off' || type === 'sale') {
-      clearPower();
-      const line = document.createElement('p');
-      line.append(type === 'sale' ? value : type === 'on' ? 'Power Back!' : 'Power out!');
-      power.hidden = false;
-      power.append(line);
-      powerTimer = setTimeout(clearPower, 3200);
-      return;
-    }
     let tone, text, cooldown, cooldownKey = type, duration = 5000;
     if (type === 'tip') {
       if (!value?.text) return;
@@ -159,6 +142,16 @@ export function createNotifications(root, reduced) {
       let message;
       [tone, message, cooldown] = entry;
       text = typeof message === 'function' ? message(value) : message;
+    }
+    if (!text) return;
+    if (type === 'on' || type === 'off') {
+      for (const existing of [...active]) {
+        if (existing.type === 'on' || existing.type === 'off') remove(existing);
+      }
+    } else if (type === 'sale' || type === 'goal') {
+      for (const existing of [...active]) {
+        if (existing.type === type) remove(existing);
+      }
     }
     const now = performance.now();
     if (now < cooldowns.get(cooldownKey) || active.some(item => item.text === text)) return;

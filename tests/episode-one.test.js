@@ -331,5 +331,43 @@ test('Chapter I completion displays results screen with live stats and opt-in ce
   assert.match(scene, /selectedIdia = 'Q';/);
 });
 
+test('Epilogue skip label, Bureau certificate fit & download, and CUPID seated rest mode on BBL funding', () => {
+  const experience = fs.readFileSync('app/one/EpisodeExperience.tsx', 'utf8');
+  const venusFund = fs.readFileSync('app/one/VenusFund.tsx', 'utf8');
+  const css = fs.readFileSync('app/one/episode-one.css', 'utf8');
+
+  // 1. Skip Cinematic -> Skip Epilogue
+  assert.match(experience, /id="bbl-skip">Skip Epilogue</);
+  assert.doesNotMatch(experience, /Skip Cinematic/);
+
+  // 2. Bureau of Unconditional Repatriation
+  assert.match(venusFund, /Bureau of Unconditional Repatriation/);
+  assert.doesNotMatch(venusFund, /Ministry of Unconditional Repatriation/);
+
+  // 3. Certificate sized to fit viewport without scrolling
+  assert.match(css, /#fund-decision > \[data-screen="certificate"\]\s*\{[^}]*height:\s*100dvh;[^}]*overflow:\s*hidden;/s);
+
+  // 4. Certificate download helper & button
+  assert.match(venusFund, /id="download-bbl-certificate"/);
+  assert.match(venusFund, /Download Certificate/);
+  const ts = require('typescript');
+  const certDownloadSrc = fs.readFileSync('app/one/certificateDownload.ts', 'utf8');
+  const certExports = {};
+  new Function('exports', 'require', ts.transpileModule(certDownloadSrc, {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
+  }).outputText)(certExports, () => ({ usd: v => `$${v}` }));
+  assert.equal(certExports.certificateFilename('Unconditional_Mango'), 'bbl-certificate-unconditional-mango.png');
+  assert.equal(certExports.certificateFilename('  '), 'bbl-certificate-player.png');
+  assert.match(certDownloadSrc, /Bureau of Unconditional Repatriation/);
+  assert.doesNotMatch(certDownloadSrc, /Ministry of Unconditional Repatriation/);
+
+  // 5. CUPIDs switch into keke-CUPID seated rest mode when BBL is funded
+  assert.match(scene, /enterRestMode\(instant = false\)/);
+  assert.match(scene, /this\.sitIdleAction\.setLoop\(THREE\.LoopRepeat, Infinity\)/);
+  assert.match(scene, /guard\.enterRestMode\(settings\.reduced\)/);
+  assert.match(scene, /guard\.state === 'resting'\) guard\.mixer\?\.update\(delta\)/);
+});
+
+
 
 

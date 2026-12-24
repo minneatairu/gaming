@@ -66,13 +66,7 @@ export function createBehaviorCoach({ notify, hintsEnabled = () => true, now = (
 
   function onBoardVehicle(ride) {
     if (!ride) return;
-    const firstRide = !skills.has('boardVehicle');
     record('boardVehicle');
-    notify('bus', {
-      type: ride.type || 'vehicle',
-      moving: (ride.v || 0) > 0.05,
-      firstRide,
-    });
   }
 
   function onCupidApproach({ riding = false, idle = false, hasUnlock = false, upgradeActive = false, nearVehicle = false, variant = 'B' } = {}) {
@@ -246,25 +240,13 @@ export function createBehaviorCoach({ notify, hintsEnabled = () => true, now = (
       }
     }
 
-    // 6. Player is right beside a vehicle on foot and hasn't tried hopping onto one yet.
-    if (!riding && nearVehicle && !skills.has('boardVehicle') && walkedTime >= 14) {
-      suggest('board-vehicle', 'Tip: press Space near any bus or keke to hop onto its roof.');
-      return;
-    }
-
-    // 7. Player has walked for a stretch without ever holding Shift to sprint.
+    // 6. Player has walked for a stretch without ever holding Shift to sprint.
     if (!skills.has('sprint') && walkedTime >= 16) {
       suggest('try-sprint', 'Tip: hold Shift while moving to run faster down Igùn Street.');
       return;
     }
 
-    // 8. Player passes near a readable sign/poster without having read one yet.
-    if (nearReadableSign && !skills.has('readSign')) {
-      suggest('read-signs', 'Press R near shop posters or rear windows to read Igùn Street stories.');
-      return;
-    }
-
-    // 9. Player has traveled far down Igùn Street without trying the minimap Home shortcut.
+    // 7. Player has traveled far down Igùn Street without trying the minimap Home shortcut.
     if (distanceFromGate >= 180 && !skills.has('useHome')) {
       suggest('minimap-home', 'Far down Igùn Street — tap Home on the minimap anytime to return to the gate.');
     }

@@ -93,3 +93,28 @@ test('original catalogue supports factory completion without selling any lot twi
   }
   assert.equal(finances(fund).factory, factoryGoal);
 });
+
+test('BBL Fund HUD renders as an in-game currency counter with banknote image, animated balance, OF target, and no progress bar or percentage', () => {
+  const fs = require('node:fs');
+  const component = fs.readFileSync('app/one/VenusFund.tsx', 'utf8');
+  const css = fs.readFileSync('app/one/episode-one.css', 'utf8');
+
+  // In-game banknote asset exists and is placed to the left of the balance readout.
+  assert.ok(fs.existsSync('public/episode-one/francs-hud.webp'), 'in-game banknote image should exist');
+  assert.match(component, /src="\/episode-one\/francs-hud\.webp"/);
+  assert.ok(component.indexOf('fund-currency-art') < component.indexOf('fund-currency-readout'),
+    'money image should appear to the left of the monetary balance');
+
+  // Large bold balance and dynamic OF target underneath; no progress bar or percentage in summary.
+  assert.match(component, /className="fund-balance"[^>]*>\{usd\(displayedBalance\)\}/);
+  assert.match(component, /className="fund-target"[^>]*>OF \{usd\(target\)\}/);
+  assert.doesNotMatch(component, /fund-meter|fund-pct|<progress/);
+
+  // Balance count-up animation via requestAnimationFrame and preserved milestone dropdown / notifications.
+  assert.match(component, /requestAnimationFrame/);
+  assert.match(component, /className="fund-stages"/);
+  assert.match(component, /new CustomEvent\("bronze-sold"/);
+  assert.match(css, /\.fund-balance\s*\{/);
+  assert.match(css, /\.fund-target\s*\{/);
+});
+

@@ -1,8 +1,8 @@
 import { createGumAudio } from '/episode-one/gum-audio.js?v=realistic-pop-only';
-import { createBblCinematic } from '/episode-one/bbl-cinematic.js?v=digital-clock-24h-v2';
+import { createBblCinematic } from '/episode-one/bbl-cinematic.js?v=transparent-clock-v1';
 import { createAuctionChances } from '/episode-one/auction-chances.js?v=cupid-valid-items';
-import { createNotifications } from '/episode-one/notifications.js?v=powerups-hud-v1';
-import { createBehaviorCoach } from '/episode-one/behavior-coach.js?v=powerups-hud-v1';
+import { createNotifications } from '/episode-one/notifications.js?v=bottom-left-notices-v1';
+import { createBehaviorCoach } from '/episode-one/behavior-coach.js?v=contextual-prompts-v1';
 import { createCharacterContacts } from '/episode-one/character-contacts.js?v=cupid-ground-only';
 import { createCupidEncirclement } from '/episode-one/cupid-encirclement.js?v=cupid-valid-items';
 import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js?v=45-105';
@@ -14,7 +14,7 @@ import { createPopulation } from '/episode-one/population.js';
 import { readPreferences, volume } from '/episode-one/preferences.js?v=nepa';
 import { setupSettings } from '/episode-one/settings.js?v=pause-menu-actions';
 import { separateCupids } from '/episode-one/cupid-collisions.js?v=street';
-import { createFundPickups } from '/episode-one/fund-pickups.js?v=cupid-ring-rosie';
+import { createFundPickups } from '/episode-one/fund-pickups.js?v=contextual-prompts-v1';
 import { characterShadow } from '/episode-one/character-shadow.js';
 import { createMetalEnvironment, addCupidLighting, applySceneToneMapping, DESKTOP_GROUND_LEVEL } from '/episode-one/scene-look.js?v=nepa-fill';
 import { createIdiaShadowFollow } from '/episode-one/idia-shadow-follow.js?v=20261018';
@@ -22,7 +22,8 @@ import { createCupidFinishes, finishCupidMesh, chooseCupidColor, chooseOrangeCup
 import { createStylePreview } from '/episode-one/style-preview.js?v=medals';
 import { createVenusStyle } from '/episode-one/venus-style.js?v=jewelry';
 import { createPlayerMenu } from '/episode-one/player-menu.js?v=powerups-hud-v1';
-import { createIdiaPlayer } from '/episode-one/idia-player.js?v=cupid-camera-clear';
+import { createIdiaPlayer } from '/episode-one/idia-player.js?v=contextual-prompts-v1';
+import { createInteractionPromptController } from '/episode-one/interaction-prompts.js?v=contextual-prompts-v1';
 
         import * as THREE from 'three';
         import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -221,6 +222,8 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=cupid-camera-cle
         const episodeTimecode = document.getElementById('episode-timecode');
         let episodeStartedAt = null;
         let displayedEpisodeSeconds = 0;
+        let chapterOneIncorrectSelections = 0;
+        let chapterOneElapsedSeconds = 0;
         
         const scene = new THREE.Scene();
         const rotatingWorld = new THREE.Group();
@@ -317,6 +320,9 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=cupid-camera-cle
             }
 
             const { chances } = result;
+            if (fundDialog.dataset.phase !== 'factory' && fundDialog.dataset.phase !== 'complete') {
+                chapterOneIncorrectSelections += 1;
+            }
             const count = renderChances(chances);
             window.clearTimeout(wrongItemTimer);
             if (chances > 0) {
@@ -360,6 +366,8 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=cupid-camera-cle
             auctionPanel.hidden = true;
             sceneRoot.querySelector('.venus-fund').hidden = true;
             venusGoals.hidden = true;
+            goalActive = false;
+            window.clearTimeout(goalTimer);
             controls.enabled = true;
             gameOverDialog.close();
             resumeAudioContext();
@@ -668,14 +676,16 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=cupid-camera-cle
         }
 
         const venusGoals = document.getElementById('venus-goals');
-        venusGoals.lastElementChild.addEventListener('animationend', () => {
-            venusGoals.hidden = true;
-        });
+        let goalActive = false;
+        let goalTimer = null;
         function showGoal(key) {
             if (exploring || !settings.hints) return;
-            const line = venusGoals.firstElementChild;
-            line.textContent = line.dataset[key];
-            venusGoals.hidden = false;
+            const text = venusGoals?.firstElementChild?.dataset?.[key];
+            if (!text) return;
+            goalActive = true;
+            window.clearTimeout(goalTimer);
+            goalTimer = window.setTimeout(() => { goalActive = false; }, 3500);
+            notify('goal', text);
         }
         let identifiedHintShown = false;
         let entranceState = 'idle';
@@ -1401,6 +1411,26 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=cupid-camera-cle
                 this.targetProgressDistance = Infinity;
             }
 
+            enterRestMode(instant = false) {
+                if (!this.model || this.state === 'hidden' || this.performanceRetired) return;
+                this.state = 'resting';
+                this.lastStepPhase = null;
+                if (this.navAgent) {
+                    this.navAgent.requestMoveVelocity({ x: 0, y: 0, z: 0 });
+                    this.navRequestedTarget = null;
+                }
+                if (!this.sitIdleAction) return;
+                this.sitIdleAction.setLoop(THREE.LoopRepeat, Infinity);
+                if (instant) {
+                    this.walkAction?.stop();
+                    this.sitIdleAction.reset().setEffectiveWeight(1).play();
+                    this.mixer?.update(0.25);
+                } else {
+                    this.walkAction?.fadeOut(0.45);
+                    this.sitIdleAction.reset().fadeIn(0.45).play();
+                }
+            }
+
             update(delta, allGuards = [], viewerIdle = false) {
                 if (!this.model) return;
                 
@@ -1892,13 +1922,22 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=cupid-camera-cle
         });
 
         const readPrompt = document.getElementById('street-read-prompt');
+        const interactionPrompts = createInteractionPromptController({
+            THREE,
+            element: document.getElementById('world-interaction-prompt'),
+            camera,
+            isViewClear: (from, point, subject) => street.inspectionViewClear(from, point, subject),
+        });
+        const extraInteractionProviders = [];
         const signProjection = new THREE.Vector3();
         let visibleSign = null;
         let resumeReadingAudio = false;
 
         function readingActor() {
             return !bblCinematic?.active && !gameOver && !idiaPlayer.presenting && episodeStartedAt !== null && !isPaused && !document.hidden &&
-                !isInfoModalOpen() && sceneEntry.getAttribute('aria-hidden') !== 'true' ? idiaPlayer.visibleModel : null;
+                !isInfoModalOpen() && !document.getElementById('players-dialog')?.open &&
+                !fundDialog?.open && !document.getElementById('auction-game-over')?.open &&
+                sceneEntry.getAttribute('aria-hidden') !== 'true' ? idiaPlayer.visibleModel : null;
         }
 
         function updateReadableSign() {
@@ -1909,8 +1948,129 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=cupid-camera-cle
                         signProjection.z < -1 || signProjection.z > 1) return null;
                     return Math.hypot(signProjection.x, signProjection.y);
                 }) : null;
-            readPrompt.hidden = !visibleSign;
-            if (visibleSign) readPrompt.setAttribute('aria-label', 'Read ' + visibleSign.title);
+            if (readPrompt) readPrompt.hidden = true;
+        }
+
+        function updateInteractionPrompts() {
+            const actor = readingActor();
+            if (!actor) {
+                interactionPrompts.hide();
+                return;
+            }
+            const candidates = [];
+            const actorPos = actor.position;
+
+            // 1. Posters, gate inscriptions, and moving vehicle rear-window lettering.
+            if (visibleSign && visibleSign.point) {
+                const [sx, sy, sz] = visibleSign.point;
+                const wx = sx * street.scale;
+                const wy = GROUND_LEVEL + (sy + (visibleSign.vehicle ? 0.55 : 0.72)) * street.scale;
+                const wz = (street.entranceZ - sz) * street.scale;
+                const isPoster = Boolean(visibleSign.image && !visibleSign.vehicle);
+                candidates.push({
+                    id: visibleSign.vehicle ? `sign-vehicle-${visibleSign.vehicle.index}` : `sign-${visibleSign.title}`,
+                    kind: isPoster ? 'poster' : 'inscription',
+                    key: 'R',
+                    label: isPoster ? 'Read Poster' : 'Read Inscription',
+                    position: { x: wx, y: wy, z: wz },
+                    distance: Math.hypot(wx - actorPos.x, wz - actorPos.z),
+                    range: (visibleSign.range || 16) * street.scale,
+                    alreadyCleared: true,
+                    priority: 0.45,
+                    onTrigger: () => {
+                        if (openReadableSign(visibleSign)) {
+                            behaviorCoach.record('readSign');
+                            return true;
+                        }
+                        return false;
+                    },
+                });
+            }
+
+            // 2. Benin Bronzes within liquidation reach.
+            if (!exploring && updateFundPickups && fundDialog.dataset.phase !== 'decision' && fundDialog.dataset.phase !== 'complete') {
+                const nearbyBronzes = updateFundPickups.getNearbyCandidates?.(actorPos, auctionPanel.dataset.announcing, 9) ?? [];
+                for (const item of nearbyBronzes) {
+                    candidates.push({
+                        id: `bronze-${item.id}`,
+                        kind: 'bronze',
+                        key: 'E',
+                        label: 'Liquidate',
+                        position: { x: item.x, y: item.y, z: item.z },
+                        distance: item.distance,
+                        range: 9,
+                        priority: item.announced ? 0.58 : 0.34,
+                        onTrigger: () => updateFundPickups.collectById(item.id),
+                    });
+                }
+            }
+
+            // 3. Nearby moving or parked buses and kekes that Venus can board.
+            if (!idiaPlayer.ride && street.vehicles) {
+                for (const vehicle of street.vehicles) {
+                    if (vehicle.remove) continue;
+                    const vx = vehicle.x * street.scale;
+                    const vz = (street.entranceZ - vehicle.z) * street.scale;
+                    const distance = Math.hypot(vx - actorPos.x, vz - actorPos.z);
+                    if (distance > 13) continue;
+                    const isBus = vehicle.type === 'bus';
+                    candidates.push({
+                        id: `vehicle-${vehicle.type}-${vehicle.index}`,
+                        kind: 'vehicle',
+                        key: 'Space',
+                        label: isBus ? 'Board Bus' : 'Board Keke',
+                        position: {
+                            x: vx,
+                            y: GROUND_LEVEL + (isBus ? 3.35 : 2.15) * street.scale,
+                            z: vz,
+                        },
+                        distance,
+                        range: 13,
+                        subject: vehicle,
+                        priority: 0.14,
+                        onTrigger: () => idiaPlayer.triggerJump?.(),
+                    });
+                }
+            }
+
+            // 4. Hovered CUPID or Venus character stats prompt (when orbit inspection is active).
+            const canReadStats = settings.hints && !isPaused && activeCupidCardGuardId === null &&
+                !idiaIdCamera && !isInfoModalOpen() && controls.enabled;
+            if (canReadStats && hoveredCharacter !== null) {
+                const hoveringVenus = hoveredCharacter === idiaCharacter;
+                const model = hoveringVenus ? idiaPlayer.visibleModel : guardsById[hoveredCharacter]?.model;
+                if (model?.visible) {
+                    const pos = model.position;
+                    candidates.push({
+                        id: hoveringVenus ? 'character-venus' : `character-cupid-${hoveredCharacter}`,
+                        kind: 'character',
+                        key: 'Click',
+                        label: 'Read Stats',
+                        position: {
+                            x: pos.x,
+                            y: pos.y + (hoveringVenus ? idiaPlayer.height + 1.2 : 11.2),
+                            z: pos.z,
+                        },
+                        distance: Math.hypot(pos.x - actorPos.x, pos.z - actorPos.z),
+                        range: 120,
+                        alreadyCleared: true,
+                        priority: 0.68,
+                    });
+                }
+            }
+
+            // 5. Extensible providers for future interactive world objects (e.g., power-up pickups).
+            for (const provide of extraInteractionProviders) {
+                const items = provide(actorPos);
+                if (Array.isArray(items)) candidates.push(...items);
+            }
+
+            interactionPrompts.update({
+                active: true,
+                actorPos,
+                actorYaw: actor.rotation?.y,
+                candidates,
+            });
         }
 
         function openReadableSign(sign) {
@@ -1936,13 +2096,14 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=cupid-camera-cle
             readingDialog.showModal();
             resumeReadingAudio = audioCtx?.state === 'running';
             if (resumeReadingAudio) audioCtx.suspend().catch(() => {});
-            readPrompt.hidden = true;
+            if (readPrompt) readPrompt.hidden = true;
+            interactionPrompts.hide();
             visibleSign = null;
             notices.showStatsHint('Click or press Esc to exit');
             return true;
         }
 
-        readPrompt.addEventListener('click', () => openReadableSign());
+        readPrompt?.addEventListener('click', () => openReadableSign());
         window.addEventListener('keydown', event => {
             if (readingDialog.open && event.key === 'Escape') {
                 event.preventDefault();
@@ -1950,9 +2111,17 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=cupid-camera-cle
                 readingDialog.close();
                 return;
             }
-            if (event.code !== 'KeyR' || event.repeat || event.defaultPrevented ||
+            if (event.repeat || event.defaultPrevented ||
                 event.altKey || event.ctrlKey || event.metaKey ||
                 event.target?.closest?.('input, textarea, select, [contenteditable]')) return;
+            if (event.code === 'KeyE') {
+                const activePrompt = interactionPrompts.getActive();
+                if (activePrompt?.key === 'E' && interactionPrompts.triggerActive()) {
+                    event.preventDefault();
+                }
+                return;
+            }
+            if (event.code !== 'KeyR') return;
             if (readingDialog.open) {
                 event.preventDefault();
                 readingDialog.close();
@@ -2525,9 +2694,9 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=cupid-camera-cle
                 const walkClip = clips.find((clip) => /walk/i.test(clip.name)) || clips[0] || null;
                 const sitIdleClip = seatedCupidClip(sourceGltf);
 
-                if (walkClip) {
+                if (walkClip || sitIdleClip) {
                     mixer = new THREE.AnimationMixer(clone);
-                    action = mixer.clipAction(walkClip);
+                    if (walkClip) action = mixer.clipAction(walkClip);
                     if (sitIdleClip) sitIdleAction = mixer.clipAction(sitIdleClip);
                 }
 
@@ -2713,17 +2882,8 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=cupid-camera-cle
 
         function updateSceneStatusNotice() {
             if (!sceneStatusNotice) return;
-            const canReadStats = settings.hints && !isPaused && activeCupidCardGuardId === null &&
-                !idiaIdCamera && !isInfoModalOpen() && controls.enabled;
-            const hoveringVenus = hoveredCharacter === idiaCharacter;
-            const visibleCharacter = hoveringVenus ? idiaPlayer.visibleModel?.visible
-                : guardsById[hoveredCharacter]?.model?.visible;
-            const canReadSign = visibleSign && !isPaused && !isInfoModalOpen();
-            const plateNumber = visibleSign?.vehicle?.plateNumber;
-            const readHint = plateNumber ? `Press R to read ${plateNumber}’s rear window.` : 'Press R to read.';
-            notices.showStatsHint(inspectionDialog.open ? inspectionExitHint() : canReadSign ? readHint : canReadStats && visibleCharacter
-                ? hoveringVenus ? `Click ${idiaName()} to read stats` : 'Click cupid to read stats'
-                : '');
+            // Object interaction prompts are anchored in 3D space; keep the bottom-left feed for modal exits and gameplay events only.
+            notices.showStatsHint(inspectionDialog.open ? inspectionExitHint() : readingDialog.open ? 'Click or press Esc to exit' : '');
 
             let message = '';
             const zoomOut = 'Scroll down to zoom out ↓';
@@ -2809,11 +2969,24 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=cupid-camera-cle
 
         function startBblCinematic() {
             if (bblCinematic?.active) return;
+            chapterOneElapsedSeconds = episodeStartedAt === null
+                ? 0
+                : Math.max(0, Math.floor(sceneTime - episodeStartedAt));
+            const dispatchCompletionReady = () => fundDialog.dispatchEvent(new CustomEvent('bbl-completion-ready', {
+                detail: {
+                    elapsedSeconds: chapterOneElapsedSeconds,
+                    incorrectSelections: chapterOneIncorrectSelections,
+                },
+            }));
             encirclement?.reset(guards);
+            for (const guard of guards) {
+                if (guard.model?.visible) guard.enterRestMode(settings.reduced);
+            }
             if (pickupAmountTimer) clearTimeout(pickupAmountTimer);
             pickupAmount.textContent = '';
             pickupAmount.removeAttribute('data-funding-outcome');
             notices.clear();
+            interactionPrompts.hide();
             window.dispatchEvent(new Event('venus-pause'));
             resumeAudioContext();
             bblCinematic = createBblCinematic({
@@ -2825,8 +2998,9 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=cupid-camera-cle
                     return street.clinicCashSequence(loaded, playCinematicCue);
                 },
                 companion: () => null, sound: playCinematicCue, reduced: () => settings.reduced,
+                interactionPrompt: interactionPrompts,
                 lighting: { get: () => streetBlackout, set: applyStreetPower },
-                onReady: () => fundDialog.dispatchEvent(new Event('bbl-completion-ready')),
+                onReady: dispatchCompletionReady,
                 onRestore: () => {
                     selectedIdia = 'Q';
                     alternatePlayer = null;
@@ -2835,8 +3009,8 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=cupid-camera-cle
                 },
             });
             bblCinematic.start();
-            // The clinic is present in the street. Fall back to the financial summary if the scene was torn down.
-            if (!bblCinematic.active) fundDialog.dispatchEvent(new Event('bbl-completion-ready'));
+            // The clinic is present in the street. Fall back to the results screen if the scene was torn down.
+            if (!bblCinematic.active) dispatchCompletionReady();
         }
         fundDialog.addEventListener('bbl-completion-start', startBblCinematic);
         fundDialog.addEventListener('bbl-completion-exit', ({ detail }) => {
@@ -2856,6 +3030,15 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=cupid-camera-cle
         window.addEventListener('keydown', event => {
             if (!bblCinematic?.active || fundDialog.open || event.key === 'Tab') return;
             if (event.target?.id === 'bbl-skip' && ['Enter', ' '].includes(event.key)) return;
+            if (bblCinematic.awaitingEntrance && !event.repeat && !event.altKey && !event.ctrlKey && !event.metaKey) {
+                if (event.code === 'KeyE' ||
+                    (event.target?.id === 'world-interaction-prompt' && ['Enter', ' '].includes(event.key))) {
+                    event.stopImmediatePropagation();
+                    event.preventDefault();
+                    bblCinematic.confirmEntrance();
+                    return;
+                }
+            }
             event.stopImmediatePropagation();
             event.preventDefault();
         }, { capture: true });
@@ -2970,6 +3153,11 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=cupid-camera-cle
                     bblCinematic.update(delta);
                     street.advanceTraffic(delta * bblCinematic.speed, idiaPlayer.visibleModel?.position,
                         [], false, settings.reduced, true);
+                    if (typeof guards !== 'undefined') {
+                        for (const guard of guards) {
+                            if (guard.model?.visible && guard.state === 'resting') guard.mixer?.update(delta);
+                        }
+                    }
                 }
                 renderEpisodeFrame();
                 return;
@@ -2993,7 +3181,8 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=cupid-camera-cle
             }
             
             if (isPaused || document.hidden || isInfoModalOpen()) {
-                readPrompt.hidden = true;
+                if (readPrompt) readPrompt.hidden = true;
+                interactionPrompts.hide();
                 if ((readingDialog.open || inspectionDialog.open) && !document.hidden) updatePopulation(guards);
                 idiaPlayer.update(0);
                 updateIdiaProgress();
@@ -3068,12 +3257,13 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=cupid-camera-cle
             if (!encirclement.isActive()) updateOrangeGroupFormation(delta);
             if (navigationCrowd) navigationCrowd.update(Math.min(delta, 0.1));
 
+            const cupidsResting = viewerIdle || exploring || fundDialog.dataset.phase === 'complete';
             for (const guard of guards) {
                 const position = guard.model?.position;
                 const x = guard.encirclementManaged && guard.previousPosition ? guard.previousPosition.x : position?.x;
                 const z = guard.encirclementManaged && guard.previousPosition ? guard.previousPosition.z : position?.z;
                 const phase = guard.walkAction?.time;
-                guard.update(Math.min(delta, 0.1), guards, viewerIdle);
+                guard.update(Math.min(delta, 0.1), guards, cupidsResting);
                 if (guard.model?.visible && guard.walkAction && !guard.handoffMotion &&
                     (guard.state === 'walking' || guard.state === 'entering') &&
                     Math.hypot(position.x - x, position.z - z) > delta * 0.1) {
@@ -3138,7 +3328,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=cupid-camera-cle
                 updateNotices(idiaPlayer.visibleModel.position, Math.min(delta, 0.1));
                 updateFundPickups ??= createFundPickups(THREE, rotatingWorld, GROUND_LEVEL, sceneRoot,
                     camera, auctionLots, street.pickupPositions, attemptAuctionPickup, undefined,
-                    lot => behaviorCoach.onNearby(lot, Boolean(idiaPlayer.ride)),
+                    null,
                     auctionChances.valid.map(lot => lot.id));
                 if (fundDialog.dataset.phase !== 'decision' && fundDialog.dataset.phase !== 'complete') {
                     updateFundPickups(idiaPlayer.visibleModel.position, idiaPlayer.footHeight, auctionPanel.dataset.announcing, settings.reduced, pickupPointer);
@@ -3146,7 +3336,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=cupid-camera-cle
                 }
             }
             beginCupidEntrance();
-            if (!identifiedHintShown && venusGoals.hidden && idiaPlayer.active && !idiaPlayer.presenting) {
+            if (!identifiedHintShown && !goalActive && idiaPlayer.active && !idiaPlayer.presenting) {
                 identifiedHintShown = true;
                 showGoal('identify');
             }
@@ -3160,6 +3350,7 @@ import { createIdiaPlayer } from '/episode-one/idia-player.js?v=cupid-camera-cle
             updateSceneMapPositions();
             renderEpisodeFrame();
             updateReadableSign();
+            updateInteractionPrompts();
         }
 
         function frameGameplayCamera(width = container.clientWidth || window.innerWidth,

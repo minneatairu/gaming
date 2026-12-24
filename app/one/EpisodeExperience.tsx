@@ -8,6 +8,7 @@ import { EpisodePlayerUsername } from "./PlayerUsername";
 import VenusFund from "./VenusFund";
 import AuctionItem from "./AuctionItem";
 import PowerupsHud from "./PowerupsHud";
+import InteractionPrompt from "./InteractionPrompt";
 
 export default function EpisodeExperience() {
   return (
@@ -25,6 +26,7 @@ export default function EpisodeExperience() {
         <GameButton size="icon" type="button" data-player-action="view" aria-label="Over the shoulder" aria-pressed="false">View</GameButton>
         <GameButton size="icon" type="button" data-player-action="center" aria-label="Recenter camera">Center</GameButton>
       </div>
+      <InteractionPrompt />
       <GameButton id="street-read-prompt" type="button" size="small" aria-keyshortcuts="R" hidden>Read</GameButton>
       <dialog id="street-reading" aria-label="Street sign" aria-keyshortcuts="R Escape">
         {/* The game displays the original poster texture for the selected sign. */}
@@ -111,9 +113,8 @@ export default function EpisodeExperience() {
             <span className="bbl-clock-cell bbl-clock-digit" data-clock-char="7">0</span>
           </div>
         </div>
-        <p id="bbl-time-title" className="venus-label" hidden>24 HOURS LATER…</p>
         <p id="bbl-cinematic-status" role="status" hidden />
-        <GameButton type="button" size="small" id="bbl-skip">Skip Cinematic</GameButton>
+        <GameButton type="button" size="small" id="bbl-skip">Skip Epilogue</GameButton>
       </div>
       <div id="auction-selection-warning" role="alert" hidden>
         <span className="wrong-item-title">Wrong Item</span>

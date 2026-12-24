@@ -4,8 +4,11 @@ import GameButton from '@/components/GameButton';
 import Image from "next/image";
 import { useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
 import VenusMenu from "./VenusMenu";
+import ChapterResults from "./ChapterResults";
+import { downloadCertificate } from "./certificateDownload";
 import { usePlayerUsername } from "./PlayerUsername";
-import { creditFund, dollars, emptyFund, factoryGoal, finances, tiers, usd, type BronzeSale } from "./funding";
+import { creditFund, dollars, emptyFund, finances, tiers, usd, type BronzeSale } from "./funding";
+import { readPreferences } from "../../public/episode-one/preferences";
 
 function Receipt({ index, rows, paid, back }: {
   index: number;
@@ -43,11 +46,12 @@ export default function VenusFund() {
   const username = usePlayerUsername();
   const [fund, credit] = useReducer(creditFund, emptyFund);
   const { receipts } = fund;
-  const { saved, lots, percent, phase, target, progress, outstanding, balance, personal, factory, proceeds } = finances(fund);
+  const { saved, lots, percent, phase, target, progress, balance, personal, factory, proceeds } = finances(fund);
   const label = phase === "factory" ? "Factory Fund" : "BBL Fund";
   const [selected, select] = useState<number | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
-  const [ending, setEnding] = useState<"summary" | "bonus" | null>(null);
+  const [ending, setEnding] = useState<"results" | "certificate" | null>(null);
+  const [chapterStats, setChapterStats] = useState({ elapsedSeconds: 0, incorrectSelections: 0 });
   const completionStarted = useRef(false);
   const reported = useRef({ lots: 0, saved: 0 });
   useLayoutEffect(() => {
@@ -89,15 +93,45 @@ export default function VenusFund() {
   }, [fund.sales, fund.decision, lots, saved, phase, percent, ending]);
   useEffect(() => {
     const modal = dialog.current!;
-    const summarize = () => setEnding("summary");
-    modal.addEventListener("bbl-completion-ready", summarize);
-    return () => modal.removeEventListener("bbl-completion-ready", summarize);
+    const showResults = (event: Event) => {
+      const detail = (event as CustomEvent<{ elapsedSeconds?: number; incorrectSelections?: number }>).detail;
+      setChapterStats({
+        elapsedSeconds: typeof detail?.elapsedSeconds === "number" ? detail.elapsedSeconds : 0,
+        incorrectSelections: typeof detail?.incorrectSelections === "number" ? detail.incorrectSelections : 0,
+      });
+      setEnding("results");
+    };
+    modal.addEventListener("bbl-completion-ready", showResults);
+    return () => modal.removeEventListener("bbl-completion-ready", showResults);
   }, []);
 
-  function investInFactory() {
+  const [downloadingCertificate, setDownloadingCertificate] = useState(false);
+  const [downloadedCertificate, setDownloadedCertificate] = useState(false);
+
+  function continueToChapterTwo() {
     credit("INVEST");
     setEnding(null);
     dialog.current?.dispatchEvent(new CustomEvent("bbl-completion-exit", { detail: { choice: "INVEST" } }));
+  }
+
+  async function handleDownloadCertificate() {
+    if (downloadingCertificate) return;
+    setDownloadingCertificate(true);
+    try {
+      await downloadCertificate({
+        username: username ?? "The player",
+        lots,
+        proceeds,
+        personal,
+        balance,
+      });
+      setDownloadedCertificate(true);
+      window.setTimeout(() => setDownloadedCertificate(false), 2200);
+    } catch (error) {
+      console.warn("Could not download BBL certificate", error);
+    } finally {
+      setDownloadingCertificate(false);
+    }
   }
 
   const returning = useRef<number | null>(null);
@@ -117,30 +151,80 @@ export default function VenusFund() {
   }, [selected]);
 
   const next = tiers.find(tier => saved < tier.target);
-  const completedStages = tiers.filter(tier => saved >= tier.target).length;
-  const fillPercent = target > 0 ? Math.min(100, (progress / target) * 100) : 0;
+  const [displayedBalance, setDisplayedBalance] = useState(progress);
+  const [counting, setCounting] = useState(false);
+  const displayedRef = useRef(progress);
+
+  useEffect(() => {
+    const from = displayedRef.current;
+    const to = progress;
+    if (from === to) return;
+
+    const prefersReduced =
+      readPreferences().reduced ||
+      (typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
+
+    if (to < from || prefersReduced || typeof window === "undefined" || typeof window.requestAnimationFrame !== "function") {
+      displayedRef.current = to;
+      setDisplayedBalance(to);
+      setCounting(false);
+      return;
+    }
+
+    const delta = to - from;
+    const hasCents = !Number.isInteger(from) || !Number.isInteger(to);
+    const duration = Math.min(900, Math.max(420, 420 + Math.log10(Math.max(10, delta)) * 120));
+    const start = window.performance.now();
+    let frameId = 0;
+
+    setCounting(true);
+    const tick = (now: number) => {
+      const t = Math.min(1, (now - start) / duration);
+      const eased = 1 - Math.pow(1 - t, 3);
+      const raw = from + delta * eased;
+      const nextValue = t >= 1 ? to : (hasCents ? Math.round(raw * 100) / 100 : Math.round(raw));
+      displayedRef.current = nextValue;
+      setDisplayedBalance(nextValue);
+      if (t < 1) {
+        frameId = window.requestAnimationFrame(tick);
+      } else {
+        setCounting(false);
+      }
+    };
+
+    frameId = window.requestAnimationFrame(tick);
+    return () => {
+      window.cancelAnimationFrame(frameId);
+      setCounting(false);
+    };
+  }, [progress]);
 
   return <>
-    <details ref={panel} className="venus-fund" data-label={label} data-percent={percent} data-lots={lots} data-complete={percent >= 100 ? "" : undefined}>
-      <summary hidden={selected !== null} aria-label={`${label}, ${percent}% funded`}>
-        <span className="fund-title" aria-live="polite">
-          <span className="fund-label-group">
-            <span className="fund-name">{label}</span>
-            <span className="fund-stage-count">{completedStages}/{tiers.length}</span>
-          </span>
-          <span className="fund-pct">{percent}%</span>
+    <details
+      ref={panel}
+      className="venus-fund"
+      data-label={label}
+      data-percent={percent}
+      data-lots={lots}
+      data-counting={counting ? "true" : undefined}
+      data-complete={percent >= 100 ? "" : undefined}
+    >
+      <summary hidden={selected !== null} aria-label={`${label}, ${usd(progress)} of ${usd(target)}`}>
+        <span className="fund-currency-art" aria-hidden="true">
+          <Image
+            src="/episode-one/francs-hud.webp"
+            alt=""
+            width={72}
+            height={46}
+            className="fund-currency-note"
+            priority
+          />
         </span>
-        <span className="fund-meter" aria-hidden="true">
-          <span className="fund-meter-fill" style={{ width: `${fillPercent}%` }} />
-          <span className="fund-meter-ticks"><span /><span /><span /></span>
+        <span className="fund-currency-readout" aria-live="polite">
+          <strong className="fund-balance">{usd(displayedBalance)}</strong>
+          <span className="fund-target">OF {usd(target)}</span>
         </span>
-        <progress className="fund-sr-progress" aria-label="Fund progress" value={progress} max={target} />
-        <span className="fund-loot-strip" aria-live="polite">
-          <strong className="fund-loot-now">{usd(progress)}</strong>
-          <span className="fund-loot-goal">
-            {phase === "factory" ? `${usd(outstanding)} left` : `Goal ${usd(target)}`}
-          </span>
-        </span>
+        <span className="fund-chevron" aria-hidden="true" />
       </summary>
       {selected !== null ? <Receipt index={selected} rows={receipts[selected]}
         paid={saved >= tiers[selected].target} back={() => {
@@ -179,18 +263,28 @@ export default function VenusFund() {
           })}
         </ol>}
     </details>
-    <dialog ref={dialog} id="fund-decision" data-phase={phase} data-cinematic-certificate={ending === "summary" ? "" : undefined} aria-labelledby="fund-question"
-      onCancel={event => event.preventDefault()} onKeyDown={event => event.stopPropagation()}>
-      <div className="prologue-page" data-screen={phase === "decision" && ending !== "summary" ? "question" : "certificate"}>
-        {phase === "decision" && ending !== "summary" ? <>
-          <h1 id="fund-question" tabIndex={-1} className="prologue-copy">Why stop at one BBL?<br />Let&apos;s build a BBL Factory.</h1>
-          <p>BBL factory cost = {usd(factoryGoal)}</p>
-          <p>Current balance = {usd(balance)}</p>
-          <div className="intro-responses">
-            <GameButton size="large" type="button" onClick={() => window.location.reload()}>Finish Game</GameButton>
-            <GameButton size="large" type="button" onClick={investInFactory}>Invest</GameButton>
-          </div>
-        </> : (ending === "summary" || phase === "complete") && <>
+    <dialog
+      ref={dialog}
+      id="fund-decision"
+      data-phase={phase}
+      data-cinematic-certificate={ending !== null ? "" : undefined}
+      aria-labelledby="fund-question"
+      onCancel={event => event.preventDefault()}
+      onKeyDown={event => event.stopPropagation()}
+    >
+      <div className="prologue-page" data-screen={phase === "decision" && ending === "results" ? "results" : "certificate"}>
+        {phase === "decision" && ending === "results" ? (
+          <ChapterResults
+            stats={{
+              bronzesLiquidated: lots,
+              totalProceedsUSD: proceeds,
+              elapsedSeconds: chapterStats.elapsedSeconds,
+              incorrectSelections: chapterStats.incorrectSelections,
+            }}
+            onContinueChapterTwo={continueToChapterTwo}
+            onViewCertificate={() => setEnding("certificate")}
+          />
+        ) : (ending === "certificate" || phase === "complete") && <>
           <article className="fund-certificate" aria-labelledby="fund-question">
             <span className="cert-corner cert-corner-tl" aria-hidden="true">
               <svg viewBox="0 0 48 48" fill="none"><path d="M2 46V7a5 5 0 0 1 5-5h39M7 46V12a5 5 0 0 1 5-5h34M13 46V16a3 3 0 0 1 3-3h30" stroke="currentColor" strokeWidth="1.1" /><path d="M13 13l5 5M7 22h6M22 7v6" stroke="currentColor" strokeWidth="1" /><circle cx="13" cy="13" r="2.2" fill="currentColor" /></svg>
@@ -214,7 +308,7 @@ export default function VenusFund() {
                 <path d="M48 16.5l1.6 4.1 4.1 1.6-4.1 1.6-1.6 4.1-1.6-4.1-4.1-1.6 4.1-1.6z" fill="currentColor" />
                 <path d="M43 7.5l2.5 2.5L48 6l2.5 4 2.5-2.5" stroke="currentColor" strokeWidth="1" strokeLinecap="round" strokeLinejoin="round" />
               </svg>
-              <p className="cert-issuer">Ministry of Unconditional Repatriation</p>
+              <p className="cert-issuer">Bureau of Unconditional Repatriation</p>
               <p className="cert-preamble">Be it known to all whom these presents may come</p>
               <h1 id="fund-question" tabIndex={-1}>BBL Certification</h1>
               <div className="cert-divider" aria-hidden="true"><span /></div>
@@ -274,8 +368,19 @@ export default function VenusFund() {
             </div>
           </article>
           <div className="fund-certificate-action">
-            {ending === "summary" ? (
-              <GameButton type="button" onClick={() => setEnding("bonus")}>Play Chapter 2</GameButton>
+            <GameButton
+              type="button"
+              id="download-bbl-certificate"
+              disabled={downloadingCertificate}
+              onClick={handleDownloadCertificate}
+            >
+              {downloadingCertificate ? "Preparing…" : downloadedCertificate ? "Downloaded" : "Download Certificate"}
+            </GameButton>
+            {ending === "certificate" ? (
+              <>
+                <GameButton type="button" onClick={continueToChapterTwo}>Continue to Chapter II</GameButton>
+                <GameButton type="button" className="title-menu-secondary" onClick={() => window.location.reload()}>Return to Title</GameButton>
+              </>
             ) : <GameButton type="button" onClick={() => {
               const modal = dialog.current;
               if (!modal?.open) return;

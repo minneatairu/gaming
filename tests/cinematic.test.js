@@ -658,7 +658,6 @@ test('Chapter I cinematic digital clock waits for overtime-lcd-pro font, advance
     };
     const clockEl = get('#bbl-clock');
     const readoutEl = get('[data-clock-readout]');
-    const titleEl = get('#bbl-time-title');
     const cells = Array.from({ length: 8 }, (_, idx) => ({ textContent: idx === 2 || idx === 5 ? ':' : '0' }));
     readoutEl.querySelectorAll = () => cells;
 
@@ -694,11 +693,14 @@ test('Chapter I cinematic digital clock waits for overtime-lcd-pro font, advance
       'cinematic should preload overtime-lcd-pro font');
     await Promise.resolve();
 
-    // Advance past achievement (2.4s), walk (1.0s), wait (1.5s), and clinic entrance (1.0s) into the clock font gate.
+    // Advance past achievement (2.4s), walk (1.0s), and wait (1.5s) to reach the clinic entrance prompt.
     cinema.update(bblShots.achievement);
     cinema.update(1.0);
     cinema.update(1.5);
-    cinema.update(1.0);
+    assert.equal(cinema.awaitingEntrance, true, 'Venus should wait at the clinic entrance for player confirmation');
+    assert.equal(cinema.confirmEntrance(), true);
+    cinema.update(0.016); // exits entrance wait gate into enterRoute
+    cinema.update(1.0); // walks into clinic and enters clock font gate
 
     // While the font is still loading, the clock must stay paused at 00:00:00 and hidden from unstyled paint.
     cinema.update(0.3);
@@ -718,7 +720,7 @@ test('Chapter I cinematic digital clock waits for overtime-lcd-pro font, advance
       readings.push({
         t: Number(((i + 1) * 0.1).toFixed(2)),
         time: cells.map(c => c.textContent).join(''),
-        titleHidden: titleEl.hidden,
+        clockOpacity: clockEl.style.opacity,
       });
     }
 
@@ -729,33 +731,176 @@ test('Chapter I cinematic digital clock waits for overtime-lcd-pro font, advance
     assert.notEqual(mid.time, '00:00:00');
     assert.notEqual(mid.time, '24:00:00');
 
-    // Verify it reaches 24:00:00 and holds there for multiple frames before transitioning to 24 HOURS LATER.
-    const holdFrames = readings.filter(r => r.time === '24:00:00' && r.titleHidden);
-    assert.ok(holdFrames.length >= 5, `expected a clear hold at 24:00:00 before title transition, got ${holdFrames.length} frames`);
+    // Verify it reaches 24:00:00 and holds at full opacity before fading out into the reveal.
+    const holdFrames = readings.filter(r => r.time === '24:00:00' && r.clockOpacity === '1');
+    assert.ok(holdFrames.length >= 5, `expected a clear hold at 24:00:00 before fade-out, got ${holdFrames.length} frames`);
 
-    // After the hold completes, it transitions to the next shot (#bbl-time-title).
-    cinema.update(0.1);
-    assert.equal(titleEl.hidden, false, 'next shot should begin after holding at 24:00:00');
+    // After the hold completes, it fades the clock out cleanly without showing 24 HOURS LATER.
+    cinema.update(0.2);
+    assert.ok(Number(clockEl.style.opacity) < 1, 'clock should begin fading out directly after holding at 24:00:00');
+    cinema.update(0.3);
+    assert.equal(clockEl.hidden, true, 'clock should hide once reveal begins');
   } finally {
     globalThis.document = prevDocument;
   }
 });
 
-test('Chapter I digital clock loads Adobe Fonts stylesheet and enforces overtime-lcd-pro tabular numerals on black', () => {
+test('Chapter I cinematic pauses at clinic entrance with [E] Enter Clinic prompt until player activates it', async () => {
+  const { createBblCinematic: create } = await import('../public/episode-one/bbl-cinematic.js');
+  const { bblShots } = await import('../public/episode-one/cinematic.js');
+
+  class Vector {
+    constructor(x = 0, y = 0, z = 0) { this.x = x; this.y = y; this.z = z; }
+    clone() { return new Vector(this.x, this.y, this.z); }
+    copy(v) { this.x = v.x; this.y = v.y; this.z = v.z; return this; }
+    add(v) { this.x += v.x; this.y += v.y; this.z += v.z; return this; }
+    sub(v) { this.x -= v.x; this.y -= v.y; this.z -= v.z; return this; }
+    lerp(v, t) {
+      this.x += (v.x - this.x) * t;
+      this.y += (v.y - this.y) * t;
+      this.z += (v.z - this.z) * t;
+      return this;
+    }
+    distanceTo(v) { return Math.hypot(this.x - v.x, this.y - v.y, this.z - v.z); }
+    lengthSq() { return this.x * this.x + this.y * this.y + this.z * this.z; }
+  }
+
+  const origin = new Vector(0, 0, 0);
+  const arrival = new Vector(10, 0, -10);
+  const threshold = new Vector(16, 0, -10);
+  const inside = new Vector(20, 0, -10);
+  const clinic = {
+    side: 1, arrival, reveal: arrival, approach: arrival, threshold,
+    porch: inside, inside, lookout: new Vector(0, 4, -6), facade: new Vector(16, 12, -10),
+    door: threshold, doorWidth: 4, doorHeight: 10, facadeWidth: 16, facadeHeight: 24,
+  };
+
+  const elements = new Map();
+  const get = id => {
+    if (!elements.has(id)) {
+      const attrs = new Map();
+      const el = Object.assign(new EventTarget(), {
+        textContent: 'Skip Cinematic',
+        hidden: true,
+        dataset: {},
+        style: {},
+        focus() {},
+        setAttribute(name, value) { attrs.set(name, String(value)); },
+        getAttribute(name) { return attrs.get(name) ?? null; },
+        removeAttribute(name) { attrs.delete(name); },
+        toggleAttribute(name, force) { if (name === 'hidden') this.hidden = force; },
+        querySelector: get,
+      });
+      elements.set(id, el);
+    }
+    return elements.get(id);
+  };
+  const promptEl = get('#world-interaction-prompt');
+
+  const promptCalls = [];
+  let promptHiddenCount = 0;
+  let lastCandidate = null;
+  const interactionPrompt = {
+    update(payload) {
+      promptCalls.push(payload);
+      lastCandidate = payload.candidates?.[0] ?? null;
+      return lastCandidate;
+    },
+    hide() {
+      promptHiddenCount += 1;
+      lastCandidate = null;
+    },
+  };
+
+  const poses = [];
+  const cinema = create({
+    THREE: {
+      Vector3: Vector,
+      MathUtils: {
+        clamp: (x, a, b) => Math.min(b, Math.max(a, x)),
+        degToRad: d => d * Math.PI / 180,
+        lerp: (a, b, t) => a + (b - a) * t,
+      },
+    },
+    root: { dataset: {}, querySelector: get, querySelectorAll: () => [] },
+    camera: { position: new Vector(0, 6, 8), fov: 50, aspect: 1.5, lookAt() {}, updateProjectionMatrix() {}, updateMatrixWorld() {} },
+    controls: { target: new Vector() },
+    street: {
+      cinematicClinic: () => clinic,
+      cinematicRoute: () => [origin, arrival],
+      cinematicCamera: () => 1,
+      elevation: () => 0,
+    },
+    player: {
+      height: 11, walkSpeed: 10,
+      visibleModel: { position: origin, rotation: { y: Math.PI } },
+      async switchPlayer() {}, clearInput() {},
+      poseForCinematic(pos, yaw, dt, visible, walking) {
+        poses.push({ pos: pos.clone(), yaw, dt, visible, walking });
+      },
+    },
+    ground: 0, companion: () => null, reduced: () => false,
+    interactionPrompt,
+    lighting: { get: () => true, set() {} }, sound() {}, onReady() {},
+  });
+
+  cinema.start();
+  await Promise.resolve();
+
+  // Walk down Igùn Street and complete arrival at clinic entrance.
+  cinema.update(bblShots.achievement);
+  cinema.update(1.5);
+  cinema.update(0.7);
+
+  // Venus must now be stopped at the clinic entrance awaiting player input.
+  assert.equal(cinema.active, true, 'cinematic stays active so gameplay timers/CUPIDs remain disabled');
+  assert.equal(cinema.awaitingEntrance, true);
+  assert.equal(promptEl.getAttribute('data-cinematic-prompt'), 'true');
+  assert.ok(lastCandidate, 'clinic entrance prompt candidate should be active');
+  assert.equal(lastCandidate.key, 'E');
+  assert.equal(lastCandidate.label, 'Enter Clinic');
+  assert.equal(lastCandidate.id, 'clinic-entrance');
+  assert.equal(poses.at(-1).walking, false, 'Venus automatic walking must stop at clinic entrance');
+
+  // Waiting several seconds without player input must NOT automatically enter the clinic.
+  const waitingStartPos = poses.at(-1).pos.clone();
+  for (let i = 0; i < 10; i++) cinema.update(0.5);
+  assert.equal(cinema.awaitingEntrance, true, 'must not auto-enter clinic without player input');
+  assert.equal(poses.at(-1).walking, false);
+  assert.ok(poses.at(-1).pos.distanceTo(waitingStartPos) < 0.01, 'Venus remains stationary while waiting');
+
+  // Activating Enter Clinic via the reusable prompt trigger hides the prompt and resumes entering.
+  const hidesBefore = promptHiddenCount;
+  assert.equal(lastCandidate.onTrigger(), true);
+  assert.equal(cinema.awaitingEntrance, false);
+  assert.equal(promptEl.getAttribute('data-cinematic-prompt'), null);
+  assert.ok(promptHiddenCount > hidesBefore, 'prompt must hide immediately on activation');
+
+  // Advancing resumes walking into the clinic automatically.
+  cinema.update(0.016);
+  cinema.update(0.35);
+  assert.equal(poses.at(-1).walking, true, 'Venus resumes walking into the clinic automatically');
+  assert.ok(poses.at(-1).pos.x > arrival.x + 1, 'Venus moves past arrival toward the clinic doorway');
+});
+
+test('Chapter I digital clock is transparent over the scene, omits 24 HOURS LATER, and results dividers sit flush', () => {
   const layout = readFileSync('app/layout.tsx', 'utf8');
   assert.match(layout, /https:\/\/use\.typekit\.net\/lfo3wly\.css/);
 
   const markup = readFileSync('app/one/EpisodeExperience.tsx', 'utf8');
   assert.match(markup, /id="bbl-clock"/);
   assert.match(markup, /data-clock-readout/);
-  assert.doesNotMatch(markup, /data-hour-hand|data-minute-hand/);
+  assert.doesNotMatch(markup, /data-hour-hand|data-minute-hand|bbl-time-title|24 HOURS LATER/i);
 
   const css = readFileSync('app/one/episode-one.css', 'utf8');
   assert.match(css, /font-family:\s*"overtime-lcd-pro",\s*sans-serif/);
   assert.match(css, /font-weight:\s*700/);
   assert.match(css, /font-style:\s*normal/);
   assert.match(css, /font-variant-numeric:\s*tabular-nums/);
-  assert.match(css, /#bbl-clock\s*\{[^}]*background:\s*#000/s);
+  assert.match(css, /#bbl-clock\s*\{[^}]*background:\s*transparent/s);
+  assert.doesNotMatch(css, /#bbl-clock\s*\{[^}]*background:\s*#000/s);
+  assert.match(css, /\.chapter-results-rule\s*\{[^}]*margin:\s*1\.1rem\s+calc\(var\(--chapter-results-pad-x\)\s*\*\s*-1\)\s+0/s);
+  assert.match(css, /\.chapter-results-stats\s*\{[^}]*margin:\s*0\s+calc\(var\(--chapter-results-pad-x\)\s*\*\s*-1\)/s);
 });
 
 

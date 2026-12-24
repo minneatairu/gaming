@@ -89,21 +89,52 @@ export function createFundPickups(THREE, world, groundLevel, sceneRoot, camera, 
         continue;
       }
 
-      if (onCollect(lot) === false) {
-        pickup.waitingForExit = true;
-        break;
-      }
-      label.remove();
-      world.remove(sphere);
-      spheres.splice(spheres.indexOf(pickup), 1);
-      if (!spheres.length) offset += positions.length;
-      if (offset >= lots.length) {
-        geometry.dispose();
-        material.dispose();
-      }
+      if (!collectPickup(pickup)) break;
       break;
     }
   }
+  function collectPickup(pickup) {
+    if (!pickup) return false;
+    const { sphere, label, lot } = pickup;
+    if (onCollect(lot) === false) {
+      pickup.waitingForExit = true;
+      return false;
+    }
+    label.remove();
+    world.remove(sphere);
+    const index = spheres.indexOf(pickup);
+    if (index !== -1) spheres.splice(index, 1);
+    if (!spheres.length) offset += positions.length;
+    if (offset >= lots.length) {
+      geometry.dispose();
+      material.dispose();
+    }
+    return true;
+  }
+  updatePickups.getNearbyCandidates = (position, announcing = '', maxRange = 9) => {
+    if (!position || !spheres.length) return [];
+    const results = [];
+    for (const pickup of spheres) {
+      if (pickup.waitingForExit) continue;
+      const { sphere, lot } = pickup;
+      const distance = Math.hypot(sphere.position.x - position.x, sphere.position.z - position.z);
+      if (distance > maxRange) continue;
+      results.push({
+        id: lot.id,
+        lot,
+        x: sphere.position.x,
+        y: sphere.position.y + radius + 0.55,
+        z: sphere.position.z,
+        distance,
+        announced: Boolean(announcing) && lot.id === announcing,
+      });
+    }
+    return results;
+  };
+  updatePickups.collectById = id => {
+    const pickup = spheres.find(item => item.lot.id === id && !item.waitingForExit);
+    return pickup ? collectPickup(pickup) : false;
+  };
   updatePickups.getTargets = (announcing = '') => spheres.filter(({ lot }) => !validIds || valid.has(lot.id)).map(({ sphere, lot }) => ({
     x: sphere.position.x,
     z: sphere.position.z,

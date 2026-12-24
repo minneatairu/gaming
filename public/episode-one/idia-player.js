@@ -361,7 +361,7 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
       if (!event.repeat) jumpRequested = true;
       return;
     }
-    if (!movementKeys.has(event.code)) return;
+    if (event.defaultPrevented || !movementKeys.has(event.code)) return;
     event.preventDefault();
     keys.add(event.code);
   });
@@ -614,8 +614,15 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
     }
   }
 
+  function triggerJump() {
+    if (!requested || !root.visible || entranceCamera || !canMove()) return false;
+    gumIdleTime = 0;
+    jumpRequested = true;
+    return true;
+  }
+
   return {
-    start, stop, update, switchPlayer, preparePlayer, relocate, poseForCinematic, clearInput, followCamera, facePosition,
+    start, stop, update, switchPlayer, preparePlayer, relocate, poseForCinematic, clearInput, followCamera, facePosition, triggerJump,
     get footprint() { return character?.footprint; },
     get variant() { return character?.variant; },
     get height() { return character?.height ?? PLAYER_HEIGHT; },

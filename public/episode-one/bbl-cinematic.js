@@ -1,8 +1,9 @@
 import { bblShots, createCinematic } from './cinematic.js';
 
 export function createBblCinematic({ THREE, root, world, camera, controls, street, player, ground,
-  companion, cashArrival, lighting, sound, onReady, onRestore, reduced, config = bblShots }) {
+  companion, cashArrival, lighting, sound, onReady, onRestore, reduced, interactionPrompt = null, config = bblShots }) {
   const overlay = root.querySelector('#bbl-cinematic');
+  const promptElement = root.querySelector?.('#world-interaction-prompt') ?? null;
   const shot = id => overlay.querySelector('#bbl-' + id);
   const clock = shot('clock');
   const clockReadout = clock?.querySelector?.('[data-clock-readout]') ?? clock;
@@ -26,8 +27,9 @@ export function createBblCinematic({ THREE, root, world, camera, controls, stree
   let cameraHeading = 0, cameraReach = 1, trackingSide = 1, walkShot = -1;
   let walkPos = null, dodgeOffset = new THREE.Vector3();
   let clockFontReady = false, clockFontRequested = false, clockFontWait = 0;
+  let awaitingEntrance = false, enterConfirmed = false, entranceStopPos = null;
 
-  function text(element, visible) { element.toggleAttribute('hidden', !visible); }
+  function text(element, visible) { element?.toggleAttribute?.('hidden', !visible); }
   function formatDigitalClock(totalSeconds) {
     const clamped = Math.max(0, Math.min(DAY_SECONDS, Math.floor(totalSeconds)));
     if (clamped >= DAY_SECONDS) return '24:00:00';
@@ -356,9 +358,59 @@ export function createBblCinematic({ THREE, root, world, camera, controls, stree
     aim(focus, desired, dt);
   }
 
+  function clinicPromptAnchor() {
+    const base = clinic.threshold ?? clinic.door ?? clinic.arrival;
+    const heightOffset = clinic.doorHeight ? clinic.doorHeight * 0.62 : (player.height ? player.height * 0.95 : 5.5);
+    const sideOffset = clinic.doorWidth ? clinic.doorWidth * 0.72 : 3.2;
+    return new THREE.Vector3(
+      base.x - clinic.side * 0.4,
+      base.y + heightOffset,
+      base.z + sideOffset,
+    );
+  }
+
+  function hideEntrancePrompt() {
+    promptElement?.removeAttribute?.('data-cinematic-prompt');
+    interactionPrompt?.hide?.();
+  }
+
+  function updateEntrancePrompt() {
+    if (!awaitingEntrance || !interactionPrompt) return;
+    promptElement?.setAttribute?.('data-cinematic-prompt', 'true');
+    camera.updateMatrixWorld?.();
+    const enterDir = clinic.side * Math.PI / 2;
+    interactionPrompt.update({
+      active: true,
+      actorPos: entranceStopPos ?? route(1),
+      actorYaw: enterDir,
+      candidates: [{
+        id: 'clinic-entrance',
+        kind: 'clinic',
+        key: 'E',
+        label: 'Enter Clinic',
+        position: clinicPromptAnchor(),
+        distance: 0,
+        range: 999,
+        alreadyCleared: true,
+        priority: 1,
+        onTrigger: confirmEntrance,
+      }],
+    });
+  }
+
+  function confirmEntrance() {
+    if (!awaitingEntrance || enterConfirmed || summary || restoring) return false;
+    enterConfirmed = true;
+    awaitingEntrance = false;
+    hideEntrancePrompt();
+    return true;
+  }
+
   function complete() {
     if (summary) return;
     summary = true;
+    awaitingEntrance = false;
+    hideEntrancePrompt();
     cashSequence?.stop();
     mutedLevel = 1;
     speed = 1;
@@ -366,7 +418,6 @@ export function createBblCinematic({ THREE, root, world, camera, controls, stree
     text(clock, false);
     if (clock?.style) clock.style.opacity = '';
     if (clockReadout?.style) clockReadout.style.opacity = '';
-    text(shot('time-title'), false);
     text(shot('achievement'), false);
     text(shot('cinematic-status'), false);
     text(skip, false);
@@ -392,7 +443,26 @@ export function createBblCinematic({ THREE, root, world, camera, controls, stree
       pose(p, yaw, dt, true, Boolean(moving));
       entranceCamera(dt);
     } },
-    { duration: () => enterRoute.distance / player.walkSpeed, frame(t, _, dt) {
+    { duration: 0, enter() {
+      awaitingEntrance = true;
+      enterConfirmed = false;
+      entranceStopPos = (walkPos ? walkPos.clone() : route(1));
+      entranceStopPos.y = ground + street.elevation(entranceStopPos);
+      const enterDir = clinic.side * Math.PI / 2;
+      pose(entranceStopPos, enterDir, 0, true, false);
+      entranceCamera(0);
+      updateEntrancePrompt();
+    }, frame(_t, _elapsed, dt) {
+      if (!awaitingEntrance || enterConfirmed || skipRequested) return;
+      const enterDir = clinic.side * Math.PI / 2;
+      pose(entranceStopPos, enterDir, dt, true, false);
+      entranceCamera(dt);
+      updateEntrancePrompt();
+    }, next: () => Boolean(enterConfirmed || skipRequested) },
+    { duration: () => enterRoute.distance / player.walkSpeed, enter() {
+      awaitingEntrance = false;
+      hideEntrancePrompt();
+    }, frame(t, _, dt) {
       const nominal = enterRoute(t);
       const enterDir = clinic.side * Math.PI / 2;
       const p = t < 0.35 ? dodgeStep(nominal, enterDir, dt, false).p : nominal;
@@ -439,22 +509,20 @@ export function createBblCinematic({ THREE, root, world, camera, controls, stree
         tickAt = elapsed + THREE.MathUtils.lerp(config.tickStart, config.tickEnd, Math.sqrt(countProgress));
       }
     } },
-    { duration: config.title, enter() {
+    { duration: config.silence, enter() {
       speed = 1;
       mutedLevel = 0;
       setPower(savedPower);
       setClockText('24:00:00');
-      text(shot('time-title'), true);
     }, frame(t) {
-      if (clock?.style) clock.style.opacity = String(Math.max(0, 1 - 4.5 * t));
-      shot('time-title').style.opacity = String(Math.min(1, t * 6, (1 - t) * 7));
-    } },
-    { duration: config.silence, enter() {
+      if (clock?.style) clock.style.opacity = String(Math.max(0, 1 - t * 2.5));
+    }, next: () => quadReady && !skipRequested },
+    { duration: config.reveal, enter: () => {
       text(clock, false);
       if (clock?.style) clock.style.opacity = '';
-      text(shot('time-title'), false);
-    }, next: () => quadReady && !skipRequested },
-    { duration: config.reveal, enter: () => { setDoor(1); sound('reveal'); }, frame(t, _, dt) {
+      setDoor(1);
+      sound('reveal');
+    }, frame(t, _, dt) {
       const p = enterRoute(1 - ease(t));
       pose(p, -clinic.side * Math.PI / 2, dt, true, true);
       poseCompanion(waitingSpot, false);
@@ -492,6 +560,8 @@ export function createBblCinematic({ THREE, root, world, camera, controls, stree
   function skipToReveal() {
     if (summary) return;
     skipRequested = true;
+    awaitingEntrance = false;
+    hideEntrancePrompt();
     cashSequence?.stop();
     if (requestPending) return;
     film();
@@ -559,6 +629,8 @@ export function createBblCinematic({ THREE, root, world, camera, controls, stree
     },
     exit() {
       if (!active || restoring) return;
+      awaitingEntrance = false;
+      hideEntrancePrompt();
       restoring = config.returnDuration;
       delete root.dataset.bblCinematic;
       cast?.model.removeFromParent();
@@ -597,6 +669,8 @@ export function createBblCinematic({ THREE, root, world, camera, controls, stree
       for (const element of root.querySelectorAll(filmHud)) element.inert = false;
       active = false;
     },
+    confirmEntrance,
+    get awaitingEntrance() { return awaitingEntrance; },
     get active() { return active; },
     get restoring() { return restoring > 0; },
     get speed() { return speed; },
