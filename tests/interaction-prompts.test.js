@@ -168,6 +168,10 @@ test('episode-one wires contextual 3D prompts and removes duplicate interaction 
   assert.match(hudMarkup, /<InteractionPrompt \/>/);
   const promptMarkup = fs.readFileSync('app/one/InteractionPrompt.tsx', 'utf8');
   assert.match(promptMarkup, /id="world-interaction-prompt"/);
-  assert.match(promptMarkup, /data-prompt-key/);
-  assert.match(promptMarkup, /data-prompt-label/);
+  assert.match(promptMarkup, /data-prompt-key.*data-prompt-label/s);
+
+  const css = fs.readFileSync('app/one/episode-one.css', 'utf8');
+  assert.match(css, /\.world-prompt\s*\{[^}]*gap:\s*8px;[^}]*padding:\s*0;[^}]*border:\s*0;[^}]*border-radius:\s*0;[^}]*background:\s*transparent;[^}]*box-shadow:\s*none;/s);
+  assert.match(css, /\.world-prompt-key\s*\{[^}]*border:\s*1\.25px solid rgb\(246 239 228 \/ 88%\);[^}]*border-radius:\s*4px;[^}]*background:\s*transparent;/s);
+  assert.match(css, /\.world-prompt-label\s*\{[^}]*text-shadow:\s*0 1px 3px rgb\(0 0 0 \/ 90%\)/s);
 });

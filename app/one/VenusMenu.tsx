@@ -36,11 +36,10 @@ function Medallion({ id, title, image, hidden }: { id: string; title: string; im
 }
 
 export default function VenusMenu() {
-  return <dialog id="players-dialog" className={s.menu} aria-labelledby="players-dialog-title">
-    <header>
-      <h2 id="players-dialog-title" className={s.title} data-frame-title="">Venus</h2>
-      <form method="dialog"><button type="submit" data-frame-title="" aria-label="Close VENUS">X</button></form>
-    </header>
+  return <dialog id="players-dialog" className={s.menu} aria-label="Venus Customizer">
+    <form method="dialog" className={s.closeForm}>
+      <button type="submit" className={s.closeButton} data-frame-title="" aria-label="Close VENUS">X</button>
+    </form>
     <section id="venus-character" className={s.character}>
       <div className={s.pair}>
         <Medallion id="B" title="Bipedal" image="/idiab.png" />

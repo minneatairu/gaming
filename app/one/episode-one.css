@@ -774,7 +774,7 @@ body:has(.episode-one) {
     bottom: calc(12px + env(safe-area-inset-bottom, 0px));
     z-index: 410;
     box-sizing: border-box;
-    width: min(18rem, 42vw);
+    width: min(11rem, 30vw);
     padding: 0;
     border: 0;
     border-radius: 0;
@@ -1105,13 +1105,14 @@ body[data-episode-screenshot="true"] :is(
     top: 0;
     z-index: 390;
     display: inline-flex;
+    flex-direction: row;
     align-items: center;
     gap: 8px;
-    padding: 6px 11px 6px 7px;
+    padding: 0;
     border: 0;
-    border-radius: 9px;
-    background: rgb(10 11 13 / 84%);
-    box-shadow: 0 6px 20px rgb(0 0 0 / 48%), inset 0 0 0 1px rgb(244 230 208 / 18%);
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
     color: #f6efe4;
     font-family: var(--app-font);
     font-size: 0.84rem;
@@ -1128,47 +1129,47 @@ body[data-episode-screenshot="true"] :is(
 }
 .world-prompt[hidden] { display: none; }
 .world-prompt:hover {
-    background: rgb(16 18 22 / 92%);
-    box-shadow: 0 8px 22px rgb(0 0 0 / 56%), inset 0 0 0 1px rgb(244 230 208 / 38%);
+    background: transparent;
+    box-shadow: none;
+    color: #ffffff;
+}
+.world-prompt:hover .world-prompt-key {
+    border-color: #ffffff;
+    color: #ffffff;
 }
 .world-prompt:focus-visible {
     outline: 2px solid #f6efe4;
-    outline-offset: 2px;
+    outline-offset: 4px;
+    border-radius: 4px;
 }
 .world-prompt-key {
+    box-sizing: border-box;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    min-width: 24px;
-    height: 24px;
-    padding: 0 7px;
-    border: 1px solid rgb(244 230 208 / 42%);
-    border-bottom-width: 2.5px;
-    border-radius: 6px;
-    background: linear-gradient(180deg, rgb(255 250 242 / 18%), rgb(244 230 208 / 8%));
-    color: #fffaf0;
+    flex: 0 0 auto;
+    min-width: 22px;
+    height: 22px;
+    padding: 0 6px;
+    border: 1.25px solid rgb(246 239 228 / 88%);
+    border-radius: 4px;
+    background: transparent;
+    color: #f6efe4;
     font-family: var(--app-font);
-    font-size: 0.78rem;
-    font-weight: 800;
+    font-size: 0.74rem;
+    font-weight: 700;
     line-height: 1;
     letter-spacing: 0.04em;
     text-transform: uppercase;
-    box-shadow: 0 1px 0 rgb(0 0 0 / 60%);
-}
-.world-prompt[data-kind="bronze"] .world-prompt-key {
-    border-color: rgb(254 217 89 / 68%);
-    color: #ffe37a;
-}
-.world-prompt[data-kind="powerup"] .world-prompt-key {
-    border-color: rgb(16 185 129 / 72%);
-    color: #6ee7b7;
+    text-shadow: 0 1px 3px rgb(0 0 0 / 90%), 0 0 6px rgb(0 0 0 / 65%);
+    filter: drop-shadow(0 1px 2px rgb(0 0 0 / 80%));
 }
 .world-prompt[data-cinematic-prompt="true"] {
     z-index: 465;
 }
 .world-prompt-label {
-    color: #f6efe4;
-    text-shadow: 0 1px 2px rgb(0 0 0 / 85%);
+    color: inherit;
+    text-shadow: 0 1px 3px rgb(0 0 0 / 90%), 0 0 6px rgb(0 0 0 / 65%);
 }
 @keyframes world-prompt-in {
     from { opacity: 0; }
@@ -1273,16 +1274,13 @@ body[data-episode-screenshot="true"] :is(
     contain: layout;
     box-sizing: border-box;
     width: 100%;
-    height: 8.75rem;
+    aspect-ratio: 2 / 3;
+    height: auto;
+    max-height: min(16.5rem, 38dvh);
     margin: 0.4rem 0 0;
     border: 0;
     border-radius: 0;
-    background-color: transparent;
-    background-image:
-        linear-gradient(to bottom, transparent calc(50% - 0.5px), rgb(244 230 208 / 45%) 50%, transparent calc(50% + 0.5px)),
-        linear-gradient(to right, rgb(244 230 208 / 15%) 1px, transparent 1px),
-        linear-gradient(to bottom, rgb(244 230 208 / 15%) 1px, transparent 1px);
-    background-size: 100% 100%, 1.1rem 1.1rem, 1.1rem 1.1rem;
+    background: transparent;
     color: inherit;
     font: inherit;
     text-align: center;
@@ -1290,98 +1288,96 @@ body[data-episode-screenshot="true"] :is(
     pointer-events: auto;
     touch-action: none;
 }
-.episode-map-main-street,
-.episode-map-entrance,
+.episode-map-canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    pointer-events: none;
+    z-index: 0;
+}
 #episode-map-home,
 #episode-map-clinic {
-    filter: drop-shadow(0 1px 2px rgb(0 0 0 / 85%));
+    filter: drop-shadow(0 1px 2px rgb(0 0 0 / 90%));
 }
 #episode-map-home {
     position: absolute;
     inset: auto 5px 5px auto;
-    z-index: 3;
+    z-index: 4;
     display: flex;
     align-items: center;
     gap: 3px;
-    min-height: 28px;
+    min-height: 24px;
     font: inherit;
     letter-spacing: inherit;
-    padding: 4px;
+    padding: 2px 4px;
     border: 0;
     border-radius: 4px;
     background: transparent;
-    color: var(--map-street-green);
+    color: #f4e6d0;
+    text-shadow: 0 1px 2px rgb(0 0 0 / 95%), 0 0 4px rgb(0 0 0 / 85%);
     cursor: pointer;
 }
-#episode-map-home svg { width: 14px; height: 14px; }
-#episode-map-home:hover { color: #f4e6d0; }
+#episode-map-home svg { width: 13px; height: 13px; color: var(--map-street-green); }
+#episode-map-home span { font-size: .72em; }
+#episode-map-home:hover { color: #ffffff; }
 #episode-map-home:focus-visible { outline: 2px solid #f4e6d0; outline-offset: 2px; }
-.episode-map-main-street {
-    position: absolute;
-    /* The street center is x=0, with 5% map padding at both ends. */
-    inset-block: 5%;
-    left: 50%;
-    width: 2px;
-    transform: translateX(-50%);
-    background: repeating-linear-gradient(to bottom, var(--map-street-green) 0 5px, transparent 5px 8px);
-    border-radius: 2px;
-    pointer-events: none;
-}
-.episode-map-street-label {
-    position: absolute;
-    top: 28%;
-    left: 6px;
-    color: var(--map-street-green);
-}
-.episode-map-street-label,
-.episode-map-entrance-label,
-#episode-map-home span {
-    font-size: .75em;
-}
 #episode-map-clinic:not([hidden]) {
     position: absolute;
-    z-index: 3;
-    display: flex;
-    align-items: center;
-    gap: 3px;
+    z-index: 4;
+    display: grid;
+    place-items: center;
+    width: 18px;
+    height: 18px;
     padding: 0;
     border: 0;
     background: transparent;
-    transform: translate(calc(-100% + 14px), -50%);
-    color: #ff93c4;
+    transform: translate(-50%, -50%);
+    color: #fff6fa;
     font: inherit;
     line-height: 1;
     cursor: pointer;
 }
-#episode-map-clinic:focus-visible { outline: 2px solid #f4e6d0; outline-offset: 2px; }
-.episode-map-clinic-icon { width: 28px; font-size: 28px; }
-.episode-map-clinic-label { font-size: .75em; white-space: nowrap; }
-.episode-map-entrance {
-    position: absolute;
-    /* The arch sits at street z=0 and spans x=-6.75 to x=6.75 in the map projection. */
-    left: 50%;
-    top: 80.08%;
-    width: 23.37%;
-    height: 14px;
-    transform: translate(-50%, -100%);
-    color: var(--map-street-green);
-    pointer-events: none;
+#episode-map-clinic:focus-visible { outline: 2px solid #f4e6d0; outline-offset: 2px; border-radius: 50%; }
+.episode-map-clinic-icon {
+    display: grid;
+    place-items: center;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: #e85a9c;
+    border: 1.5px solid #14161a;
+    box-shadow: 0 0 0 1px rgb(255 147 196 / 70%), 0 1px 4px rgb(0 0 0 / 85%);
+    color: #ffffff;
+    transition: transform 140ms ease, background-color 140ms ease;
 }
-.episode-map-entrance-arch {
+.episode-map-clinic-icon svg {
+    width: 10px;
+    height: 10px;
     display: block;
-    width: 100%;
-    height: 100%;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 2px;
-    stroke-dasharray: 3px 3px;
-    stroke-linecap: round;
 }
-.episode-map-entrance-label {
+#episode-map-clinic:hover .episode-map-clinic-icon,
+#episode-map-clinic:focus-visible .episode-map-clinic-icon {
+    transform: scale(1.14);
+    background: #ff7ab8;
+}
+.episode-map-clinic-label {
     position: absolute;
     top: 50%;
-    left: calc(100% + 6px);
+    right: calc(100% + 4px);
     transform: translateY(-50%);
+    font-size: 0.68em;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    white-space: nowrap;
+    color: #ffbad9;
+    text-shadow: 0 1px 2px rgb(0 0 0 / 98%), 0 0 4px rgb(0 0 0 / 95%);
+    pointer-events: none;
+}
+#episode-map-clinic[data-side="west"] .episode-map-clinic-label {
+    right: auto;
+    left: calc(100% + 4px);
 }
 
 .episode-map-tracker {
@@ -1400,7 +1396,7 @@ body[data-episode-screenshot="true"] :is(
     width: 7px;
     height: 8px;
     translate: -50% -50%;
-    filter: drop-shadow(0 1px 1px #241900);
+    filter: drop-shadow(0 0 1.4px rgb(0 0 0 / 95%)) drop-shadow(0 1px 1.5px rgb(0 0 0 / 85%));
 }
 .episode-map-vehicle::after {
     content: '';
@@ -1430,7 +1426,7 @@ body[data-episode-screenshot="true"] :is(
     transform: translate(-50%, -50%);
     background: currentColor;
     color: #ff8a26;
-    box-shadow: 0 0 5px currentColor;
+    box-shadow: 0 0 0 1px rgb(10 12 16 / 90%), 0 0 5px currentColor;
 }
 button.episode-map-dot {
     width: 22px;
@@ -1447,7 +1443,7 @@ button.episode-map-dot::after {
     inset: 7px;
     border-radius: 50%;
     background: currentColor;
-    box-shadow: 0 0 5px currentColor;
+    box-shadow: 0 0 0 1.25px rgb(10 12 16 / 92%), 0 0 5px currentColor;
     content: '';
 }
 button.episode-map-dot:focus-visible {
@@ -1538,7 +1534,7 @@ button.episode-map-dot:focus-visible {
     border-radius: 0;
     background: transparent;
     box-shadow: none;
-    filter: drop-shadow(0 0 3px currentColor);
+    filter: drop-shadow(0 0 1.5px rgb(0 0 0 / 95%)) drop-shadow(0 0 3px currentColor);
 }
 .episode-map-dot.idia-player { width: 16px; height: 16px; }
 .episode-map-dot:is(.idia, .idia-player)::after {
@@ -2244,10 +2240,11 @@ button.episode-map-dot:focus-visible {
     color: #fed959;
 }
 @media (max-width: 520px) {
-    #episode-stats { width: min(13.5rem, 42vw); --panel-pad: 0px; padding: 0; }
+    #episode-stats { width: min(7.75rem, 30vw); --panel-pad: 0px; padding: 0; }
     #controls-container { width: max-content; }
     #episode-timecode { font-size: 1.05rem; padding: 0; }
-    #episode-scene-map { height: 6rem; }
+    #episode-scene-map { height: auto; aspect-ratio: 2 / 3; max-height: min(11.75rem, 30dvh); }
+    .episode-map-clinic-label { font-size: 0.6rem; }
     #auction-chances { margin-top: 5px; gap: 3px; }
     #auction-chances .chance-segment { height: 6px; }
     .episode-map-vehicle { width: 6px; height: 6px; }

@@ -2108,6 +2108,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   // Residential backdrop: separate static meshes and a separate random stream.
   // The traffic circuit remains within |x| < 25 and the original end junctions.
   const neighborhoodBoxes = [],
+    neighborhoodTrees = [],
     neighborhoodStats = { near: 0, middle: 0, far: 0, walls: 0, gates: 0, trees: 0 };
   const neighborhood = (() => {
     let seed = 762901;
@@ -2280,6 +2281,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
           face([q, p, bottom], shade(c, 0.78));
         }
       }
+      neighborhoodTrees.push({ x, z });
       neighborhoodStats.trees++;
     }
     for (let side of [-1, 1])
@@ -6967,6 +6969,86 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     for (const t of textures) gl.deleteTexture(t);
     gl.deleteProgram(program);
   }
+  const mapGeometry = {
+    bounds: { west: -26, east: 26, south: -30, north: 151 },
+    mainRoadSouth: -10,
+    mainRoadNorth: 138,
+    roads: [
+      // Main Igùn Street roadway running north-south through the entrance arch.
+      { left: -5.25, near: -30, right: 5.25, far: 151, kind: 'main' },
+      // South cross-junction connecting Igùn Street to both rear service lanes.
+      { left: -19.4, near: -11.8, right: 22.0, far: -3.6, kind: 'junction' },
+      // North cross-junction connecting Igùn Street to both rear service lanes.
+      { left: -19.4, near: 131.8, right: 22.0, far: 141.4, kind: 'junction' },
+      // West rear service lane (x = -17.4).
+      { left: -19.4, near: -11.8, right: -15.4, far: 141.4, kind: 'service' },
+      // East rear service lane (x = +20.0).
+      { left: 18.0, near: -11.8, right: 22.0, far: 141.4, kind: 'service' },
+    ],
+    sidewalks: [
+      // West & east pedestrian promenades flanking the main roadway in front of shops/stalls.
+      { left: -8.1, near: -3.6, right: -5.25, far: 131.8 },
+      { left: 5.25, near: -3.6, right: 8.1, far: 131.8 },
+      // Pedestrian shoulders outside the arch where the entrance parasols sit.
+      { left: -15.4, near: -3.6, right: -8.1, far: 5.2 },
+      { left: 8.1, near: -3.6, right: 14.5, far: 5.2 },
+    ],
+    houses: houses.map(house => ({
+      x: house.x,
+      z: house.z,
+      w: house.w,
+      d: house.d,
+      side: house.side,
+      color: house.c,
+      roof: house.r,
+      verandaDepth: Math.min(1.48, house.w * 0.32),
+      isClinic: house === clinic,
+      isHeritageCorner: house.side === 1 && house.z === 6,
+    })),
+    stalls: stalls.map(stall => {
+      const corners = [
+        canopyPoint(stall, 0, 0),
+        canopyPoint(stall, 0, 1),
+        canopyPoint(stall, 1, 0),
+        canopyPoint(stall, 1, 1),
+      ];
+      const xs = corners.map(p => p[0]);
+      const zs = corners.map(p => p[2]);
+      return {
+        left: Math.min(...xs),
+        right: Math.max(...xs),
+        near: Math.min(...zs),
+        far: Math.max(...zs),
+        side: stall.side,
+        kind: stall.kind,
+        isSalon: stall === salonSign?.stall || stall === salonWideSign?.stall,
+      };
+    }),
+    umbrellas: entranceUmbrellaSpecs.map(u => ({
+      x: u.x,
+      z: u.z,
+      r: u.r,
+      colors: u.palette,
+    })),
+    arch: {
+      inner: archInner,
+      outer: archOuter,
+      depth: archDepth,
+      humpWidth,
+      humpHalf,
+    },
+    clinic: clinic ? {
+      x: clinic.x,
+      z: clinic.z,
+      w: clinic.w,
+      d: clinic.d,
+      side: clinic.side,
+      doorZ: clinic.cinematicEntrance?.z ?? clinic.z,
+    } : null,
+    parkingBays: rearParking.map(spot => spot.bay),
+    trees: neighborhoodTrees,
+  };
+
   return {
     frame,
     dispose, configureStreet, setBlackout, updateAudio,
@@ -6977,6 +7059,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     inspectionViewClear,
     cinematicClinic, cinematicCamera, cinematicTrafficHeight, cinematicAvoidVehicle,
     ...navigation,
+    mapGeometry,
     clinicMapPosition: clinic ? navigation.mapPosition({
       x: clinic.x * scale,
       z: (entranceZ - clinic.z) * scale,

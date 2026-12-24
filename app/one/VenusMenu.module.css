@@ -5,12 +5,12 @@
   inset: 0;
   margin: auto;
   box-sizing: border-box;
-  width: 50vw;
+  width: 100vw;
   container-type: inline-size;
   max-width: none;
   height: 100dvh;
   max-height: none;
-  padding: 0 clamp(16px, 5vw, 55px) clamp(12px, 3dvh, 30px);
+  padding: clamp(16px, 3dvh, 28px) clamp(16px, 5vw, 55px);
   border: 0;
   background: transparent;
   color: var(--cupid-id-text-color, #10b981);
@@ -28,60 +28,60 @@
   -webkit-backdrop-filter: var(--panel-surface-backdrop);
   backdrop-filter: var(--panel-surface-backdrop);
 }
-.menu header form { justify-self: end; }
-.menu header form, .menu .title { font-size: min(5cqw, 30px); }
-.menu .title {
-  grid-column: 2;
+.closeForm {
+  position: fixed;
+  top: calc(clamp(12px, 2.2dvh, 22px) + env(safe-area-inset-top, 0px));
+  right: calc(clamp(12px, 2.2vw, 24px) + env(safe-area-inset-right, 0px));
+  z-index: 4;
   margin: 0;
-  text-align: center;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  padding: 0;
+  border: 0;
+  background: none;
 }
 .menu button { color: inherit; cursor: pointer; background: none; }
 .menu button:disabled { cursor: default; }
 .menu :focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
-.menu form button { margin-right: 20px; width: 42px; height: 42px; border: 0; padding: 0; font: inherit; }
-.menu header, .dock { --ellipse-inset: calc(var(--portrait-width) * 16 / 360); }
-.menu header {
-  --portrait-width: calc((var(--grid-width) - var(--gap)) / 2);
-  box-sizing: border-box;
-  width: calc(var(--grid-width) - 2 * var(--ellipse-inset));
-  margin-inline: auto;
+.closeButton {
   display: grid;
-  grid-template-columns: minmax(62px, 1fr) auto minmax(62px, 1fr);
-  align-items: center;
-  column-gap: 8px;
-  position: sticky;
-  margin-top: clamp(8px, 2dvh, 24px);
-  top: 0;
-  z-index: 2;
-  padding: calc(10px + env(safe-area-inset-top, 0px)) 8px 13px;
-  border: 1px solid #19a0f5;
-  border-radius: 22px;
-  background: linear-gradient(rgb(0 0 0 / 54%), rgb(0 0 0 / 54%)), url('/venus/frame.webp') center / cover;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin: 0;
+  border: 0;
+  padding: 0;
+  background: none;
+  font: inherit;
+  font-size: clamp(22px, 2.6vw, 30px);
+  line-height: 1;
 }
+.dock { --ellipse-inset: calc(var(--portrait-width) * 16 / 360); }
 .menu button:enabled:hover { color: white; opacity: 1; }
 .character:not([hidden]) {
   flex: 1 0 auto;
   display: flex;
   flex-direction: column;
   justify-content: safe center;
-  padding-block: 1rem;
+  align-items: center;
+  padding-block: clamp(8px, 2dvh, 20px);
   text-shadow: none;
   -webkit-text-stroke: 0;
 }
-.menu [role=status] { text-align: center; }
+.menu [role=status] {
+  margin: 0.5rem 0 0;
+  text-align: center;
+}
+.menu [role=status]:empty { display: none; }
 @media (max-width: 520px) {
   .menu { padding-inline: 6px; }
 }
 @media (max-height: 500px) {
-  .menu { padding-bottom: 4px; }
+  .menu { padding-block: 8px; }
 }
 
 .menu button { text-shadow: inherit; }
 
 .menu:has(.character:not([hidden])) {
-  width: min(100vw, 1080px);
+  width: 100vw;
   padding-inline: clamp(8px, 3vw, 36px);
 }
 .pair { row-gap: var(--link-gap); }
@@ -89,10 +89,10 @@
 .pair > .medal {
   grid-column: 1 / -1;
   justify-self: center;
-  width: calc((100% - var(--gap)) / 2);
+  width: min(100%, calc((100% - var(--gap)) * 0.64));
 }
 .pair {
-  --link-gap: calc(clamp(28px, 5dvh, 56px) + 12px);
+  --link-gap: clamp(22px, 3.6dvh, 42px);
   --blue: #19a0f5;
   display: grid;
   width: var(--grid-width);
@@ -142,8 +142,8 @@
   position: relative;
   grid-column: 1 / -1;
   container-type: inline-size;
-  /* One portrait canvas, excluding the space between the two. */
-  --portrait-width: calc((100cqw - var(--gap)) / 2);
+  /* Match the enlarged portrait width so the animated link meets the oval rim cleanly. */
+  --portrait-width: min(100cqw, calc((100cqw - var(--gap)) * 0.64));
 }
 .link {
   position: absolute;

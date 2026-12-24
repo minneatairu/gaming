@@ -12,11 +12,18 @@ test('CUPID-II shares the regular child model', () => {
   assert.doesNotMatch(scene, /gucci|triggerLVPattern|marketQuotes|getCupidStockTrend|episode-soundtrack/i);
 });
 
-test('Profile modal retains the leopard frame for Venus embodiments and removes Power-ups and tabs', () => {
+test('Profile modal retains the leopard frame for Venus embodiments and simplifies into a headerless customizer', () => {
   const menu = fs.readFileSync('app/one/VenusMenu.tsx', 'utf8');
+  const menuCss = fs.readFileSync('app/one/VenusMenu.module.css', 'utf8');
   assert.equal(menu.match(/<Medallion /g).length, 2);
   assert.match(menu, /\/venus\/frame\.webp/);
   assert.doesNotMatch(menu, /role="tablist"|upgrades-tab|venus-upgrades|data-equip/);
+  assert.doesNotMatch(menu, /<header>|players-dialog-title|<h2/);
+  assert.match(menu, /<form method="dialog" className=\{s\.closeForm\}>/);
+  assert.match(menuCss, /\.closeForm\s*\{[^}]*position:\s*fixed;[^}]*top:[^;]+;[^}]*right:[^;]+;[^}]*border:\s*0;[^}]*background:\s*none;/s);
+  assert.match(menuCss, /\.pair\s*>\s*\.medal\s*\{[^}]*width:\s*min\(100%,\s*calc\(\(100%\s*-\s*var\(--gap\)\)\s*\*\s*0\.64\)\);/s);
+  assert.match(menuCss, /\.character:not\(\[hidden\]\)\s*\{[^}]*justify-content:\s*safe center;/s);
+  assert.match(menuCss, /\.menu \[role=status\]:empty\s*\{\s*display:\s*none;\s*\}/);
   assert.ok(fs.statSync('public/venus/frame.webp').size > 0);
   assert.ok(fs.statSync('public/leopard-fur.png').size > 0);
   assert.match(fs.readFileSync('public/episode-one/idia-player.js', 'utf8'), /\/leopard-fur\.png/);
@@ -477,4 +484,133 @@ test('remaining-chances indicator is a 3-segment GTA-style bar under the minimap
   assert.deepEqual(markers.map(m => m.hasAttribute('data-lost')), [false, false, false]);
   assert.deepEqual(markers.map(m => m.hasAttribute('data-depleting')), [false, false, false]);
 });
+
+test('minimap renders cached 2D Igùn Street cartography aligned 1:1 with live entity markers', async () => {
+  const path = require('node:path');
+  const { pathToFileURL } = require('node:url');
+  const cartography = await import(pathToFileURL(path.resolve('public/episode-one/minimap-cartography.js')).href);
+  const streetNav = await import(pathToFileURL(path.resolve('public/episode-one/street-navigation.js')).href);
+  const nav = streetNav.createStreetNavigation(1, 0, [], () => 1);
+
+  // 1. Coordinate projection must match street-navigation.js 1:1.
+  const testPoints = [
+    { x: 0, z: 0 },
+    { x: -26, z: -30 },
+    { x: 26, z: 151 },
+    { x: 11.4, z: 62.5 },
+    { x: -14.2, z: 18.8 },
+  ];
+  for (const pt of testPoints) {
+    const projected = cartography.projectStreetPoint(pt.x, pt.z, cartography.DEFAULT_MAP_BOUNDS, 100, 100);
+    const liveActor = nav.mapPosition({ x: pt.x, z: -pt.z });
+    const liveVehicle = nav.vehicleMarker({ x: pt.x, z: pt.z, a: 0 });
+    assert.ok(Math.abs(projected.x - liveActor.left) < 1e-9, `actor x mismatch for (${pt.x}, ${pt.z})`);
+    assert.ok(Math.abs(projected.y - liveActor.top) < 1e-9, `actor y mismatch for (${pt.x}, ${pt.z})`);
+    assert.ok(Math.abs(projected.x - liveVehicle.left) < 1e-9, `vehicle x mismatch for (${pt.x}, ${pt.z})`);
+    assert.ok(Math.abs(projected.y - liveVehicle.top) < 1e-9, `vehicle y mismatch for (${pt.x}, ${pt.z})`);
+  }
+
+  // 2. igun-street.js exports live 3D mapGeometry and episode-one.js attaches it.
+  const streetSrc = fs.readFileSync('public/episode-one/igun-street.js', 'utf8');
+  assert.match(streetSrc, /const mapGeometry = \{/);
+  for (const key of ['bounds', 'roads', 'sidewalks', 'houses', 'stalls', 'umbrellas', 'arch', 'clinic', 'parkingBays', 'trees']) {
+    assert.match(streetSrc, new RegExp(`\\b${key}\\b`), `igun-street.js mapGeometry must include ${key}`);
+  }
+  assert.match(scene, /attachMinimapCartography\(sceneMap,\s*street\.mapGeometry\)/);
+  assert.match(scene, /minimapCartography\.redraw\(\)/);
+
+  // 3. Markup uses the cartographic canvas and preserves clinic, home, and live entity trackers.
+  const markup = fs.readFileSync('app/one/EpisodeExperience.tsx', 'utf8');
+  assert.match(markup, /id="episode-map-canvas"/);
+  assert.doesNotMatch(markup, /episode-map-main-street/);
+  assert.doesNotMatch(markup, /episode-map-entrance/);
+  for (const id of ['episode-map-clinic', 'episode-map-home', 'map-vehicle-tracker', 'map-walking-tracker', 'map-idia-player-marker', 'map-cupid-tracker']) {
+    assert.match(markup, new RegExp(`id="${id}"`), `minimap must preserve #${id}`);
+  }
+
+  // 3b. Minimap uses a portrait aspect ratio to reveal more of Igùn Street vertically.
+  const css = fs.readFileSync('app/one/episode-one.css', 'utf8');
+  assert.match(css, /#episode-scene-map\s*\{[^}]*aspect-ratio:\s*2\s*\/\s*3;/s);
+
+  // 4. Static cartography draws filled shapes and caches its offscreen bitmap across identical draws.
+  const ops = { fillRect: 0, strokeRect: 0, arc: 0, stroke: 0, fillText: 0, drawImage: 0 };
+  const makeCtx = () => ({
+    fillStyle: '',
+    strokeStyle: '',
+    lineWidth: 1,
+    font: '',
+    textAlign: 'left',
+    textBaseline: 'alphabetic',
+    clearRect() {},
+    save() {},
+    restore() {},
+    beginPath() {},
+    moveTo() {},
+    lineTo() {},
+    quadraticCurveTo() {},
+    rect() {},
+    roundRect() {},
+    fill() {},
+    stroke() { ops.stroke += 1; },
+    fillRect() { ops.fillRect += 1; },
+    strokeRect() { ops.strokeRect += 1; },
+    arc() { ops.arc += 1; },
+    setLineDash() {},
+    strokeText() {},
+    fillText() { ops.fillText += 1; },
+    setTransform() {},
+    drawImage() { ops.drawImage += 1; },
+  });
+
+  const sampleGeometry = {
+    bounds: cartography.DEFAULT_MAP_BOUNDS,
+    mainRoadSouth: -10,
+    mainRoadNorth: 138,
+    roads: [{ left: -5.4, near: -10, right: 5.4, far: 138 }],
+    sidewalks: [{ left: -8.6, near: -4, right: -5.4, far: 136 }],
+    houses: [{ x: 13.5, z: 48, w: 8, d: 11, side: 1, verandaDepth: 1.5, color: '#A97772', isClinic: true, isHeritageCorner: false }],
+    stalls: [{ left: -8.4, near: 20, right: -5.6, far: 25, side: -1, kind: 'intact', isSalon: true }],
+    umbrellas: [{ x: -8.2, z: -6.2, r: 2.35, colors: ['#c2413b', '#f4e6d0'] }],
+    arch: { inner: 6.0, outer: 7.5, depth: 1.35, humpWidth: 6.0, humpHalf: 0.9 },
+    clinic: { x: 13.5, z: 48, side: 1 },
+    parkingBays: [[-24, 30, -21, 36]],
+    trees: [{ x: -24, z: 12 }],
+  };
+
+  const prevDoc = globalThis.document;
+  globalThis.document = {
+    createElement(tag) {
+      assert.equal(tag, 'canvas');
+      const ctx = makeCtx();
+      return { width: 0, height: 0, getContext: () => ctx };
+    },
+  };
+  try {
+    const cache = cartography.createMinimapCartographyCache(sampleGeometry);
+    const targetCtx = makeCtx();
+    const targetCanvas = { width: 0, height: 0, getContext: () => targetCtx };
+
+    assert.equal(cache.renderTo(targetCanvas, 176, 264, 2), true);
+    const firstFillRects = ops.fillRect;
+    // 1 sidewalk + 1 road + 1 house + 1 stall + 1 threshold + 2 arch piers = 7 flat filled rectangles (no parking bays, shadows, verandas, curbs, or stripes).
+    assert.equal(firstFillRects, 7, 'simplified cartography should draw only clean flat polygons without curbs, parking bays, or minor architectural details');
+    assert.equal(ops.strokeRect, 0, 'simplified cartography must omit unnecessary rectangle outlines');
+    assert.equal(ops.arc, 1, 'simplified cartography should omit decorative trees and parasol hub dots');
+    assert.equal(ops.stroke, 2, 'simplified cartography should stroke only the centerline and entrance arch');
+    assert.ok(ops.fillText >= 2, 'portrait map should keep GATE and IGÙN ST labels legible');
+    assert.equal(ops.drawImage, 1);
+
+    // Second render at identical size/DPR reuses the cached offscreen canvas without redrawing static geometry.
+    assert.equal(cache.renderTo(targetCanvas, 176, 264, 2), true);
+    assert.equal(ops.fillRect, firstFillRects, 'cached bitmap should prevent redundant static geometry redraws');
+    assert.equal(ops.drawImage, 2);
+
+    // Resizing triggers a fresh cache rasterization.
+    assert.equal(cache.renderTo(targetCanvas, 120, 180, 2), true);
+    assert.ok(ops.fillRect > firstFillRects, 'resizing the minimap should re-rasterize the cached bitmap');
+  } finally {
+    globalThis.document = prevDoc;
+  }
+});
+
 

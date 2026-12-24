@@ -1,13 +1,14 @@
 import { createGumAudio } from '/episode-one/gum-audio.js?v=realistic-pop-only';
 import { createBblCinematic } from '/episode-one/bbl-cinematic.js?v=transparent-clock-v1';
 import { createAuctionChances } from '/episode-one/auction-chances.js?v=cupid-valid-items';
-import { createNotifications } from '/episode-one/notifications.js?v=hud-layout-v2';
+import { createNotifications } from '/episode-one/notifications.js?v=hud-layout-v3';
 import { createBehaviorCoach } from '/episode-one/behavior-coach.js?v=proactive-cupids-v1';
 import { createCharacterContacts } from '/episode-one/character-contacts.js?v=proactive-cupids-v1';
 import { createCupidEncirclement } from '/episode-one/cupid-encirclement.js?v=relentless-cupids-v1';
 import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js?v=45-105';
 import { createStreetAudio } from '/episode-one/street-audio.js';
-import { createIgunStreet } from '/episode-one/igun-street.js?v=relentless-cupids-v1';
+import { createIgunStreet } from '/episode-one/igun-street.js?v=minimap-cartography-v1';
+import { attachMinimapCartography } from '/episode-one/minimap-cartography.js?v=minimap-cartography-v3';
 import { createHeelClick } from '/episode-one/heel-click.js';
 import { createCastLighting } from '/episode-one/cast-lighting.js';
 import { createPopulation } from '/episode-one/population.js';
@@ -2354,6 +2355,7 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
         }
 
         const sceneMap = document.getElementById('episode-scene-map');
+        const minimapCartography = attachMinimapCartography(sceneMap, street.mapGeometry);
         // The map sits above the canvas and receives wheel input before OrbitControls.
         sceneMap.addEventListener('wheel', event => {
             event.preventDefault();
@@ -2372,6 +2374,7 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
             const { left, top } = street.clinicMapPosition;
             clinicMarker.style.left = left.toFixed(1) + '%';
             clinicMarker.style.top = top.toFixed(1) + '%';
+            clinicMarker.dataset.side = (street.mapGeometry?.clinic?.side ?? 1) < 0 ? 'west' : 'east';
             clinicMarker.hidden = false;
             clinicMarker.addEventListener('click', () => {
                 if (document.querySelector('dialog[open]') || !readingActor()) return;
@@ -3725,6 +3728,7 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
                 }
                 renderEpisodeFrame();
                 episodeStats.hidden = false;
+                minimapCartography.redraw();
                 for (const key of ['B', 'Q']) {
                     if (key !== idiaPlayer.variant) void idiaPlayer.preparePlayer(key).catch(() => {});
                 }
