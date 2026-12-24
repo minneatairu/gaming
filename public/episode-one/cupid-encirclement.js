@@ -23,7 +23,8 @@ const RING_GROUND_LIFT = 0.09;
 const SPARKLE_COUNT = 28;
 const RIBBON_SEGMENTS_PER_ARC = 10;
 const MIN_CUPID_SPACING = 10.6; // world units center-to-center so Cupids never squeeze together
-const MAX_RING_GUARDS = 6;
+const MAX_RING_GUARDS = 4;
+const PREFERRED_MIN_RING_GUARDS = 3;
 const MIN_RING_GUARDS = 2;
 const SPACE_PROBE_COUNT = 24;
 
@@ -283,11 +284,25 @@ function createRingVisuals(THREE, world, colorHex) {
           const b = ringGuards[(i + 1) % count].model.position;
           const aY = groundY + RING_RIBBON_HEIGHT + (ringGuards[i].encircleHop || 0) * 0.7;
           const bY = groundY + RING_RIBBON_HEIGHT + (ringGuards[(i + 1) % count].encircleHop || 0) * 0.7;
+          const rA = Math.hypot(a.x - cx, a.z - cz);
+          const rB = Math.hypot(b.x - cx, b.z - cz);
           for (let s = 0; s < RIBBON_SEGMENTS_PER_ARC; s++) {
             const t = s / RIBBON_SEGMENTS_PER_ARC;
             const sag = Math.sin(t * Math.PI) * (reducedMotion ? 0.55 : 0.7 + Math.sin(ringTime * 5.2 + i) * 0.22);
-            const x = a.x + (b.x - a.x) * t;
-            const z = a.z + (b.z - a.z) * t;
+            let x = a.x + (b.x - a.x) * t;
+            let z = a.z + (b.z - a.z) * t;
+            // With 3-4 Cupids, bow the chord outward onto the circular ring perimeter so the ribbon never cuts across Venus.
+            const rx = x - cx;
+            const rz = z - cz;
+            const chordR = Math.hypot(rx, rz);
+            const targetR = rA + (rB - rA) * t;
+            if (chordR > 0.5 && targetR > chordR) {
+              const bow = Math.sin(t * Math.PI);
+              const blendedR = chordR + (targetR - chordR) * bow;
+              const scaleR = blendedR / chordR;
+              x = cx + rx * scaleR;
+              z = cz + rz * scaleR;
+            }
             const y = aY + (bY - aY) * t - sag;
             ribbonPositions[ptr * 3] = x;
             ribbonPositions[ptr * 3 + 1] = y;
@@ -673,6 +688,15 @@ export function createCupidEncirclement({
     };
   }
 
+  // 3–4 Cupids are enough for Ring Around the Rosie; leave the remaining Cupids
+  // free to patrol Igùn Street instead of pulling the entire cast into one ring.
+  function desiredRingGuardCount(availableCount) {
+    if (availableCount <= PREFERRED_MIN_RING_GUARDS) {
+      return Math.min(availableCount, MAX_RING_GUARDS);
+    }
+    return random() < 0.5 ? PREFERRED_MIN_RING_GUARDS : MAX_RING_GUARDS;
+  }
+
   // Pick the closest `count` Cupids to (cx, cz) so nearby Cupids form the ring
   // and extra Cupids stay free patrolling elsewhere.
   function selectNearestGuards(available, cx, cz, count) {
@@ -891,7 +915,7 @@ export function createCupidEncirclement({
           (cupidsAtBallAhead || random() >= (1 - PROACTIVE_INTERCEPT_ITEM_CHANCE));
         if (preferItemBlock) {
           const preferredAngle = Math.atan2(venusPos.z - priorityBall.z, venusPos.x - priorityBall.x);
-          const space = probeRingSpace(priorityBall.x, priorityBall.z, 'B', available.length, preferredAngle);
+          const space = probeRingSpace(priorityBall.x, priorityBall.z, 'B', desiredRingGuardCount(available.length), preferredAngle);
           if (space.count >= MIN_RING_GUARDS) {
             mode = 'item';
             phase = 'converging';
@@ -919,7 +943,7 @@ export function createCupidEncirclement({
         }
         if (!started) {
           const preferredAngle = Math.atan2(priorityBall.z - venusPos.z, priorityBall.x - venusPos.x);
-          const space = probeRingSpace(venusPos.x, venusPos.z, venusVariant, available.length, preferredAngle);
+          const space = probeRingSpace(venusPos.x, venusPos.z, venusVariant, desiredRingGuardCount(available.length), preferredAngle);
           if (space.count >= MIN_RING_GUARDS) {
             mode = 'venus';
             phase = 'converging';
@@ -951,7 +975,7 @@ export function createCupidEncirclement({
         const proactiveBall = findProactiveBall(venusPos, balls, available);
         if (proactiveBall) {
           const preferredAngle = Math.atan2(venusPos.z - proactiveBall.z, venusPos.x - proactiveBall.x);
-          const space = probeRingSpace(proactiveBall.x, proactiveBall.z, 'B', available.length, preferredAngle);
+          const space = probeRingSpace(proactiveBall.x, proactiveBall.z, 'B', desiredRingGuardCount(available.length), preferredAngle);
           if (space.count >= MIN_RING_GUARDS) {
             mode = 'item';
             phase = 'converging';

@@ -1269,14 +1269,13 @@ body[data-episode-screenshot="true"] :is(
 }
 
 #episode-scene-map {
-    --map-street-green: #16b783;
     position: relative;
     contain: layout;
     box-sizing: border-box;
     width: 100%;
     aspect-ratio: 2 / 3;
     height: auto;
-    max-height: min(16.5rem, 38dvh);
+    max-height: min(17.5rem, 45dvh);
     margin: 0.4rem 0 0;
     border: 0;
     border-radius: 0;
@@ -1284,6 +1283,7 @@ body[data-episode-screenshot="true"] :is(
     color: inherit;
     font: inherit;
     text-align: center;
+    text-shadow: none;
     white-space: nowrap;
     pointer-events: auto;
     touch-action: none;
@@ -1297,70 +1297,48 @@ body[data-episode-screenshot="true"] :is(
     pointer-events: none;
     z-index: 0;
 }
-#episode-map-home,
 #episode-map-clinic {
-    filter: drop-shadow(0 1px 2px rgb(0 0 0 / 90%));
+    filter: none;
 }
-#episode-map-home {
-    position: absolute;
-    inset: auto 5px 5px auto;
-    z-index: 4;
-    display: flex;
-    align-items: center;
-    gap: 3px;
-    min-height: 24px;
-    font: inherit;
-    letter-spacing: inherit;
-    padding: 2px 4px;
-    border: 0;
-    border-radius: 4px;
-    background: transparent;
-    color: #f4e6d0;
-    text-shadow: 0 1px 2px rgb(0 0 0 / 95%), 0 0 4px rgb(0 0 0 / 85%);
-    cursor: pointer;
-}
-#episode-map-home svg { width: 13px; height: 13px; color: var(--map-street-green); }
-#episode-map-home span { font-size: .72em; }
-#episode-map-home:hover { color: #ffffff; }
-#episode-map-home:focus-visible { outline: 2px solid #f4e6d0; outline-offset: 2px; }
 #episode-map-clinic:not([hidden]) {
     position: absolute;
     z-index: 4;
     display: grid;
     place-items: center;
-    width: 18px;
-    height: 18px;
+    width: 22px;
+    height: 16px;
     padding: 0;
     border: 0;
+    border-radius: 0;
     background: transparent;
     transform: translate(-50%, -50%);
-    color: #fff6fa;
+    color: #ffffff;
     font: inherit;
     line-height: 1;
     cursor: pointer;
 }
-#episode-map-clinic:focus-visible { outline: 2px solid #f4e6d0; outline-offset: 2px; border-radius: 50%; }
+#episode-map-clinic:focus-visible { outline: 2px solid #f4e6d0; outline-offset: 2px; border-radius: 2px; }
 .episode-map-clinic-icon {
     display: grid;
     place-items: center;
-    width: 16px;
-    height: 16px;
-    border-radius: 50%;
-    background: #e85a9c;
-    border: 1.5px solid #14161a;
-    box-shadow: 0 0 0 1px rgb(255 147 196 / 70%), 0 1px 4px rgb(0 0 0 / 85%);
+    width: auto;
+    height: auto;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
     color: #ffffff;
-    transition: transform 140ms ease, background-color 140ms ease;
+    transition: transform 140ms ease;
 }
 .episode-map-clinic-icon svg {
-    width: 10px;
-    height: 10px;
+    width: 8px;
+    height: 8px;
     display: block;
+    filter: none;
 }
 #episode-map-clinic:hover .episode-map-clinic-icon,
 #episode-map-clinic:focus-visible .episode-map-clinic-icon {
-    transform: scale(1.14);
-    background: #ff7ab8;
+    transform: scale(1.18);
 }
 .episode-map-clinic-label {
     position: absolute;
@@ -1371,8 +1349,8 @@ body[data-episode-screenshot="true"] :is(
     font-weight: 700;
     letter-spacing: 0.03em;
     white-space: nowrap;
-    color: #ffbad9;
-    text-shadow: 0 1px 2px rgb(0 0 0 / 98%), 0 0 4px rgb(0 0 0 / 95%);
+    color: #D58EAC;
+    text-shadow: none;
     pointer-events: none;
 }
 #episode-map-clinic[data-side="west"] .episode-map-clinic-label {
@@ -1396,7 +1374,7 @@ body[data-episode-screenshot="true"] :is(
     width: 7px;
     height: 8px;
     translate: -50% -50%;
-    filter: drop-shadow(0 0 1.4px rgb(0 0 0 / 95%)) drop-shadow(0 1px 1.5px rgb(0 0 0 / 85%));
+    filter: none;
 }
 .episode-map-vehicle::after {
     content: '';
@@ -1426,7 +1404,7 @@ body[data-episode-screenshot="true"] :is(
     transform: translate(-50%, -50%);
     background: currentColor;
     color: #ff8a26;
-    box-shadow: 0 0 0 1px rgb(10 12 16 / 90%), 0 0 5px currentColor;
+    box-shadow: none;
 }
 button.episode-map-dot {
     width: 22px;
@@ -1443,7 +1421,7 @@ button.episode-map-dot::after {
     inset: 7px;
     border-radius: 50%;
     background: currentColor;
-    box-shadow: 0 0 0 1.25px rgb(10 12 16 / 92%), 0 0 5px currentColor;
+    box-shadow: none;
     content: '';
 }
 button.episode-map-dot:focus-visible {
@@ -1529,20 +1507,20 @@ button.episode-map-dot:focus-visible {
 .cupid-roster-portrait #cupid-id-headshot { display: none; }
 
 .episode-map-dot:is(.idia, .idia-player) {
-    width: 10px;
-    height: 10px;
+    width: 9px;
+    height: 9px;
     border-radius: 0;
     background: transparent;
     box-shadow: none;
-    filter: drop-shadow(0 0 1.5px rgb(0 0 0 / 95%)) drop-shadow(0 0 3px currentColor);
+    filter: none;
 }
-.episode-map-dot.idia-player { width: 16px; height: 16px; }
+.episode-map-dot.idia-player { width: 11px; height: 11px; color: #4da6ff; }
 .episode-map-dot:is(.idia, .idia-player)::after {
     content: '';
     position: absolute;
     inset: 0;
     background: currentColor;
-    clip-path: polygon(50% 0, 100% 100%, 0 100%);
+    clip-path: polygon(50% 0, 100% 100%, 50% 78%, 0 100%);
     rotate: var(--idia-map-heading, 0rad);
 }
 
@@ -1554,16 +1532,16 @@ button.episode-map-dot:focus-visible {
 .idia-map-heading-trail > span {
     position: absolute;
     left: 50%;
-    top: -6px;
-    width: 5px;
-    height: 5px;
-    border-top: 1.5px solid currentColor;
-    border-left: 1.5px solid currentColor;
+    top: -5px;
+    width: 4px;
+    height: 4px;
+    border-top: 1.4px solid currentColor;
+    border-left: 1.4px solid currentColor;
     transform: translateX(-50%) rotate(45deg);
-    opacity: 0.7;
+    opacity: 0.72;
 }
-.idia-map-heading-trail > span:nth-child(2) { top: -12px; }
-.idia-map-heading-trail > span:nth-child(3) { top: -18px; }
+.idia-map-heading-trail > span:nth-child(2) { top: -9px; }
+.idia-map-heading-trail > span:nth-child(3) { top: -13px; }
 @media (prefers-reduced-motion: no-preference) {
     .idia-map-heading-trail > span { animation: idia-map-chevron 1.2s ease-in-out infinite; }
     .idia-map-heading-trail > span:nth-child(2) { animation-delay: 0.16s; }
@@ -2243,7 +2221,8 @@ button.episode-map-dot:focus-visible {
     #episode-stats { width: min(7.75rem, 30vw); --panel-pad: 0px; padding: 0; }
     #controls-container { width: max-content; }
     #episode-timecode { font-size: 1.05rem; padding: 0; }
-    #episode-scene-map { height: auto; aspect-ratio: 2 / 3; max-height: min(11.75rem, 30dvh); }
+    #episode-scene-map { height: auto; aspect-ratio: 2 / 3; max-height: min(12.5rem, 36dvh); }
+    .episode-map-clinic-icon svg { width: 6.5px; height: 6.5px; }
     .episode-map-clinic-label { font-size: 0.6rem; }
     #auction-chances { margin-top: 5px; gap: 3px; }
     #auction-chances .chance-segment { height: 6px; }

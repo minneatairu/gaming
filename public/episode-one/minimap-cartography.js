@@ -3,41 +3,37 @@
 // (Venus, CUPIDs, vehicles, clinic pin) align 1:1 with the static 3D world geometry.
 
 export const DEFAULT_MAP_BOUNDS = Object.freeze({
-  west: -26,
-  east: 26,
+  west: -19.4,
+  east: 22.0,
   south: -30,
   north: 151,
 });
 
 const PALETTE = Object.freeze({
-  compoundGround: 'rgba(14, 16, 20, 0.72)',
-  roadFill: '#242931',
-  roadCenter: 'rgba(22, 183, 131, 0.45)',
-  sidewalkFill: '#524b42',
-  buildingFill: '#6d645b',
-  clinicFill: '#b0507c',
-  heritageFill: '#4e6c5b',
-  stallFill: '#1f8a66',
-  stallCollapsed: 'rgba(31, 138, 102, 0.4)',
-  archPierFill: '#dfd0b4',
-  archSpan: '#16b783',
-  archThreshold: 'rgba(197, 142, 136, 0.55)',
-  archLabel: '#f4e6d0',
-  labelFill: 'rgba(244, 230, 208, 0.72)',
-  labelHalo: 'rgba(12, 14, 18, 0.85)',
+  mapBackground: '#191410',
+  roadFill: '#50443A',
+  roadCenter: 'rgba(193, 184, 168, 0.25)',
+  sidewalkFill: '#3D3027',
+  buildingFill: '#30251E',
+  clinicFill: '#D58EAC',
+  stallFill: '#30251E',
+  stallCollapsed: '#30251E',
+  umbrellaFill: '#30251E',
+  archPierFill: '#C1B8A8',
+  archSpan: '#E5D9CA',
+  archThreshold: 'rgba(193, 184, 168, 0.25)',
+  archLabel: '#E5D9CA',
 });
 
 function buildingFillColor(house) {
-  if (house.isClinic) return PALETTE.clinicFill;
-  if (house.isHeritageCorner) return PALETTE.heritageFill;
-  return PALETTE.buildingFill;
+  return house.isClinic ? PALETTE.clinicFill : PALETTE.buildingFill;
 }
 
 export function projectStreetPoint(x, z, bounds = DEFAULT_MAP_BOUNDS, width = 100, height = 100) {
   const spanX = bounds.east - bounds.west;
   const spanZ = bounds.north - bounds.south;
-  const leftPct = 5 + (90 * (x - bounds.west)) / spanX;
-  const topPct = 5 + (90 * (bounds.north - z)) / spanZ;
+  const leftPct = (100 * (x - bounds.west)) / spanX;
+  const topPct = (100 * (bounds.north - z)) / spanZ;
   return {
     x: (leftPct / 100) * width,
     y: (topPct / 100) * height,
@@ -63,20 +59,11 @@ export function drawMinimapCartography(ctx, geometry, width, height) {
 
   ctx.clearRect(0, 0, width, height);
 
-  // 1. Clean ground silhouette for the playable street footprint (no outer border).
-  const compound = rect(bounds.west, bounds.south, bounds.east, bounds.north);
-  ctx.save();
-  ctx.fillStyle = PALETTE.compoundGround;
-  ctx.beginPath();
-  if (typeof ctx.roundRect === 'function') {
-    ctx.roundRect(compound.x, compound.y, compound.w, compound.h, 3);
-  } else {
-    ctx.rect(compound.x, compound.y, compound.w, compound.h);
-  }
-  ctx.fill();
-  ctx.restore();
+  // 1. Near-black espresso map background.
+  ctx.fillStyle = PALETTE.mapBackground;
+  ctx.fillRect(0, 0, width, height);
 
-  // 2. Sidewalks & pedestrian areas (flat warm sandstone polygons, no outlines).
+  // 2. Sidewalks & pedestrian areas (muted chocolate brown flanking the roadway).
   if (Array.isArray(geometry.sidewalks)) {
     ctx.fillStyle = PALETTE.sidewalkFill;
     for (const sw of geometry.sidewalks) {
@@ -85,7 +72,7 @@ export function drawMinimapCartography(ctx, geometry, width, height) {
     }
   }
 
-  // 3. Roads & intersections (seamless filled asphalt network, no curb outlines).
+  // 3. Navigable roads & intersections (warm mocha so accessible routes read immediately).
   if (Array.isArray(geometry.roads)) {
     ctx.fillStyle = PALETTE.roadFill;
     for (const rd of geometry.roads) {
@@ -94,7 +81,7 @@ export function drawMinimapCartography(ctx, geometry, width, height) {
     }
   }
 
-  // Subtle dashed centerline along Igùn Street for quick orientation.
+  // Subtle neutral dashed centerline along Igùn Street.
   const roadTop = pt(0, geometry.mainRoadNorth ?? 138);
   const roadBottom = pt(0, geometry.mainRoadSouth ?? -10);
   ctx.save();
@@ -107,7 +94,7 @@ export function drawMinimapCartography(ctx, geometry, width, height) {
   ctx.stroke();
   ctx.restore();
 
-  // 4. Building footprints (clean flat roof polygons, clinic & heritage corner highlighted).
+  // 4. Building footprints (dark espresso brown, with BBL Clinic as the sole dusty-pink footprint).
   if (Array.isArray(geometry.houses)) {
     for (const house of geometry.houses) {
       const box = rect(
@@ -121,7 +108,7 @@ export function drawMinimapCartography(ctx, geometry, width, height) {
     }
   }
 
-  // 5. Market stalls & canopies (flat emerald-teal shapes contrasting with sidewalks & buildings).
+  // 5. Market stalls & canopies (dark espresso brown).
   if (Array.isArray(geometry.stalls)) {
     for (const stall of geometry.stalls) {
       const box = rect(stall.left, stall.near, stall.right, stall.far);
@@ -130,20 +117,20 @@ export function drawMinimapCartography(ctx, geometry, width, height) {
     }
   }
 
-  // 6. Entrance roadside parasols (clean flat circular canopies, no outlines or hub dots).
+  // 6. Entrance roadside parasols (dark espresso brown canopies).
   if (Array.isArray(geometry.umbrellas)) {
-    const pxPerMeterX = (width * 0.9) / (bounds.east - bounds.west);
+    const pxPerMeterX = width / (bounds.east - bounds.west);
+    ctx.fillStyle = PALETTE.umbrellaFill;
     for (const u of geometry.umbrellas) {
       const p = pt(u.x, u.z);
       const r = Math.max(2.4, Math.min(5.2, u.r * pxPerMeterX * 0.4));
       ctx.beginPath();
       ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
-      ctx.fillStyle = u.colors?.[0] || PALETTE.stallFill;
       ctx.fill();
     }
   }
 
-  // 7. Igùn Street Entrance Arch (clean threshold band, flat piers, and single emerald arch symbol).
+  // 7. Igùn Street Entrance Arch (warm taupe threshold/piers and warm ivory spanning arch).
   if (geometry.arch) {
     const { inner, outer, depth, humpWidth, humpHalf } = geometry.arch;
     const archCenter = pt(0, 0);
@@ -159,7 +146,7 @@ export function drawMinimapCartography(ctx, geometry, width, height) {
     const archLift = Math.max(5.5, Math.min(8.5, height * 0.032));
     ctx.save();
     ctx.strokeStyle = PALETTE.archSpan;
-    ctx.lineWidth = 2;
+    ctx.lineWidth = 1.9;
     ctx.lineCap = 'round';
     ctx.beginPath();
     ctx.moveTo(leftEdge, archCenter.y);
@@ -179,28 +166,10 @@ export function drawMinimapCartography(ctx, geometry, width, height) {
       ctx.font = `700 ${width < 150 ? 7 : 8}px "bc-alphapipe", sans-serif`;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
-      ctx.lineWidth = 2.4;
-      ctx.strokeStyle = PALETTE.labelHalo;
-      ctx.strokeText('GATE', eastPierRight, archCenter.y);
       ctx.fillStyle = PALETTE.archLabel;
       ctx.fillText('GATE', eastPierRight, archCenter.y);
       ctx.restore();
     }
-  }
-
-  // Subtle street name label on the upper left shoulder, clear of traffic.
-  if (width >= 105) {
-    const labelPos = pt(-24.4, 146.5);
-    ctx.save();
-    ctx.font = `700 ${width < 150 ? 7 : 8}px "bc-alphapipe", sans-serif`;
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'top';
-    ctx.lineWidth = 2.4;
-    ctx.strokeStyle = PALETTE.labelHalo;
-    ctx.strokeText('IGÙN ST', labelPos.x, labelPos.y);
-    ctx.fillStyle = PALETTE.labelFill;
-    ctx.fillText('IGÙN ST', labelPos.x, labelPos.y);
-    ctx.restore();
   }
 }
 

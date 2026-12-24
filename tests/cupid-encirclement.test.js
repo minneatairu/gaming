@@ -125,11 +125,13 @@ for (const variant of ['B', 'Q']) {
 
     // Record angles before and after orbiting to verify Ring Around the Rosie circular walk + skip hops.
     const center = { ...encirclement.center };
-    const startAngles = guards.map(g => Math.atan2(g.model.position.z - center.z, g.model.position.x - center.x));
+    const ringMembers = guards.filter(g => g.encircling);
+    assert.ok(ringMembers.length >= 3 && ringMembers.length <= 4, `ring should use 3-4 Cupids (got ${ringMembers.length})`);
+    const startAngles = ringMembers.map(g => Math.atan2(g.model.position.z - center.z, g.model.position.x - center.x));
     let sawHop = false;
     for (let i = 0; i < 60; i++) {
       tick(0.025, ['forward', 'shift']);
-      if (guards.some(g => g.encircleHop > 0.2)) sawHop = true;
+      if (ringMembers.some(g => g.encircleHop > 0.2)) sawHop = true;
       // Walking/sprinting cannot penetrate the ring wall to reach the golden ball at z = -24.
       const dist = Math.hypot(venus.visibleModel.position.x - center.x, venus.visibleModel.position.z - center.z);
       assert.ok(dist < encirclement.radius - 1.5, `Venus stayed walled inside the ring (dist=${dist})`);
@@ -137,7 +139,7 @@ for (const variant of ['B', 'Q']) {
     assert.ok(sawHop, 'Encircling Cupids should bounce playfully as they circle');
 
     // Verify Cupids genuinely walked around the circle.
-    const endAngles = guards.map(g => Math.atan2(g.model.position.z - center.z, g.model.position.x - center.x));
+    const endAngles = ringMembers.map(g => Math.atan2(g.model.position.z - center.z, g.model.position.x - center.x));
     const angularDelta = Math.abs(Math.atan2(
       Math.sin(endAngles[0] - startAngles[0]),
       Math.cos(endAngles[0] - startAngles[0]),
@@ -213,8 +215,8 @@ test('encircling Cupids never trap the gameplay camera in a low view and allow f
   assert.equal(contacts.cameraBoxes().length, guards.length);
 });
 
-test('Cupid encirclement scales guard count to available space and refuses to squeeze into tiny areas', () => {
-  function runSpaceCase(canWalkFn, guardCount = 6) {
+test('Cupid encirclement caps Ring Around the Rosie at 3-4 Cupids, scales to space, and refuses tiny areas', () => {
+  function runSpaceCase(canWalkFn, guardCount = 6, randValue = 0.25) {
     const street = {
       scale,
       entranceZ,
@@ -226,7 +228,7 @@ test('Cupid encirclement scales guard count to available space and refuses to sq
       const a = (i / guardCount) * Math.PI * 2;
       return makeGuard(i + 1, Math.cos(a) * 14, Math.sin(a) * 14);
     });
-    const encirclement = createCupidEncirclement({ groundLevel: 0, street, random: () => 0.25 });
+    const encirclement = createCupidEncirclement({ groundLevel: 0, street, random: () => randValue });
     const venusPos = { x: 0, y: 0, z: 0 };
     const balls = [{ x: 0, z: -20, id: 'b1', announced: true }];
     for (let i = 0; i < 420 && encirclement.phase !== 'encircling'; i++) {
@@ -247,14 +249,27 @@ test('Cupid encirclement scales guard count to available space and refuses to sq
     return { encirclement, guards };
   }
 
-  // 1. Wide-open street with 8 Cupids caps cleanly at 6 so the ring never overcrowds.
-  const open = runSpaceCase(() => true, 8);
-  assert.equal(open.encirclement.phase, 'encircling');
-  assert.equal(open.encirclement.count, 6);
-  assert.equal(open.guards.filter(g => g.encircling).length, 6);
+  // 1. Wide-open street with 6 Cupids recruits only 3-4 Cupids, leaving the remaining 2-3 free to patrol.
+  const openThree = runSpaceCase(() => true, 6, 0.25);
+  assert.equal(openThree.encirclement.phase, 'encircling');
+  assert.equal(openThree.encirclement.count, 3);
+  assert.equal(openThree.guards.filter(g => g.encircling).length, 3);
+  assert.equal(openThree.guards.filter(g => !g.encirclementManaged).length, 3);
 
-  // 2. Wall close on one side (x <= 3) leaves roughly half the perimeter open -> fewer Cupids than 6.
-  const halfWall = runSpaceCase((p) => p.x <= 3, 6);
+  const openFour = runSpaceCase(() => true, 6, 0.75);
+  assert.equal(openFour.encirclement.phase, 'encircling');
+  assert.equal(openFour.encirclement.count, 4);
+  assert.equal(openFour.guards.filter(g => g.encircling).length, 4);
+  assert.equal(openFour.guards.filter(g => !g.encirclementManaged).length, 2);
+
+  // Even with 8 Cupids available, the ring never exceeds 4 Cupids.
+  const openEight = runSpaceCase(() => true, 8, 0.75);
+  assert.equal(openEight.encirclement.phase, 'encircling');
+  assert.equal(openEight.encirclement.count, 4);
+  assert.equal(openEight.guards.filter(g => !g.encirclementManaged).length, 4);
+
+  // 2. Wall close on one side (x <= 3) leaves roughly half the perimeter open -> fits 2-4 Cupids.
+  const halfWall = runSpaceCase((p) => p.x <= 3, 6, 0.75);
   assert.equal(halfWall.encirclement.phase, 'encircling');
   assert.ok(
     halfWall.encirclement.count >= 2 && halfWall.encirclement.count <= 4,

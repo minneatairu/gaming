@@ -41,7 +41,8 @@ test('walk through the arch to the compound walls and along both side roads', ()
     assert.equal(street.canWalk(world(x, z)), false);
   }
   const points = [-11, 0, 10, 85, 150].map((z) => street.mapPosition(world(0, z)));
-  assert.ok(points.every((p, i) => p.left === 50 && (!i || p.top < points[i - 1].top)));
+  const centerLeft = (100 * (0 - -19.4)) / (22.0 - -19.4);
+  assert.ok(points.every((p, i) => Math.abs(p.left - centerLeft) < 1e-9 && (!i || p.top < points[i - 1].top)));
 });
 
 test('Recast floor and patrol targets span the street and exclude solid geometry', () => {

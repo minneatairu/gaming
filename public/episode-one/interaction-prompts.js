@@ -1,6 +1,8 @@
 const DEFAULT_SCREEN_MARGIN_X = 96;
 const DEFAULT_SCREEN_MARGIN_TOP = 64;
 const DEFAULT_SCREEN_MARGIN_BOTTOM = 92;
+const DEFAULT_FOCUS_DWELL_MS = 750;
+const DEFAULT_FOCUS_RADIUS = 0.36;
 
 /**
  * Reusable 3D contextual interaction prompt controller.
@@ -9,12 +11,19 @@ const DEFAULT_SCREEN_MARGIN_BOTTOM = 92;
  * power-ups, characters) into screen space so the active prompt stays anchored
  * to its 3D object, oriented toward the camera, constant in on-screen size,
  * hidden when out of range or obstructed, and prioritized so prompts never overlap.
+ *
+ * Candidates with `focusDwellMs > 0` (such as vehicle inscriptions) use intentional
+ * focus-based activation: they only activate when no higher-priority gameplay
+ * interaction is available and the player's camera remains aimed within `focusRadius`
+ * of the inscription for `focusDwellMs` milliseconds, dismissing immediately when
+ * the player looks away, moves out of range, or loses visibility.
  */
 export function createInteractionPromptController({
   THREE,
   element,
   camera,
   isViewClear = null,
+  now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now()),
   viewport = () => ({
     width: typeof window !== 'undefined' ? window.innerWidth : 1280,
     height: typeof window !== 'undefined' ? window.innerHeight : 720,
@@ -25,15 +34,19 @@ export function createInteractionPromptController({
 
   // Pre-allocated math helpers (zero per-frame allocations).
   const proj = new THREE.Vector3();
+  const focusProj = new THREE.Vector3();
   const anchor = new THREE.Vector3();
+  const focusAnchor = new THREE.Vector3();
 
   let activeCandidate = null;
   let activeId = null;
   let displayedX = 0;
   let displayedY = 0;
   let hasScreenPos = false;
+  let focusedId = null;
+  let focusStartedAt = 0;
 
-  function hide() {
+  function clearDisplay() {
     activeCandidate = null;
     activeId = null;
     hasScreenPos = false;
@@ -41,6 +54,16 @@ export function createInteractionPromptController({
     if (!element.hidden) element.hidden = true;
     element.removeAttribute?.('data-visible');
     element.removeAttribute?.('data-kind');
+  }
+
+  function resetFocus() {
+    focusedId = null;
+    focusStartedAt = 0;
+  }
+
+  function hide() {
+    resetFocus();
+    clearDisplay();
   }
 
   function scoreCandidate(candidate, ndcX, ndcY, actorPos, actorYaw) {
@@ -68,50 +91,7 @@ export function createInteractionPromptController({
     return distRatio * 0.9 + cameraAim * 0.85 + facingPenalty * 0.75 - priorityBoost;
   }
 
-  function update({ active = false, actorPos = null, actorYaw = null, candidates = [] } = {}) {
-    if (!element || !active || !candidates.length) {
-      hide();
-      return null;
-    }
-
-    const { width, height } = viewport();
-    let best = null;
-    let bestScore = Infinity;
-    let bestScreenX = 0;
-    let bestScreenY = 0;
-
-    for (let i = 0; i < candidates.length; i++) {
-      const candidate = candidates[i];
-      if (!candidate || !candidate.position) continue;
-      const range = Number(candidate.range);
-      if (Number.isFinite(range) && candidate.distance > range) continue;
-
-      const { x, y, z } = candidate.position;
-      anchor.set(x, y, z);
-      proj.copy(anchor).project(camera);
-
-      // Behind camera or outside visible viewport frustum.
-      if (proj.z < -1 || proj.z > 1 || Math.abs(proj.x) > 0.96 || Math.abs(proj.y) > 0.94) continue;
-
-      // Line-of-sight obstruction check (buildings, stalls, other vehicles).
-      if (!candidate.alreadyCleared && isViewClear) {
-        if (!isViewClear(camera.position, anchor, candidate.subject ?? null)) continue;
-      }
-
-      const score = scoreCandidate(candidate, proj.x, proj.y, actorPos, actorYaw);
-      if (score >= bestScore) continue;
-
-      bestScore = score;
-      best = candidate;
-      bestScreenX = ((proj.x + 1) * 0.5) * width;
-      bestScreenY = ((1 - proj.y) * 0.5) * height;
-    }
-
-    if (!best) {
-      hide();
-      return null;
-    }
-
+  function showCandidate(best, bestScreenX, bestScreenY, width, height) {
     const clampedX = Math.max(DEFAULT_SCREEN_MARGIN_X, Math.min(width - DEFAULT_SCREEN_MARGIN_X, bestScreenX));
     const clampedY = Math.max(DEFAULT_SCREEN_MARGIN_TOP, Math.min(height - DEFAULT_SCREEN_MARGIN_BOTTOM, bestScreenY));
 
@@ -140,6 +120,108 @@ export function createInteractionPromptController({
     }
     if (element.hidden) element.hidden = false;
     return best;
+  }
+
+  function update({ active = false, actorPos = null, actorYaw = null, candidates = [] } = {}) {
+    if (!element || !active || !candidates.length) {
+      hide();
+      return null;
+    }
+
+    const { width, height } = viewport();
+    let bestStandard = null;
+    let bestStandardScore = Infinity;
+    let bestStandardScreenX = 0;
+    let bestStandardScreenY = 0;
+
+    let bestFocus = null;
+    let bestFocusAim = Infinity;
+    let bestFocusScreenX = 0;
+    let bestFocusScreenY = 0;
+
+    for (let i = 0; i < candidates.length; i++) {
+      const candidate = candidates[i];
+      if (!candidate || !candidate.position) continue;
+      const range = Number(candidate.range);
+      if (Number.isFinite(range) && candidate.distance > range) continue;
+
+      const { x, y, z } = candidate.position;
+      anchor.set(x, y, z);
+      proj.copy(anchor).project(camera);
+
+      // Behind camera or outside visible viewport frustum.
+      if (proj.z < -1 || proj.z > 1 || Math.abs(proj.x) > 0.96 || Math.abs(proj.y) > 0.94) continue;
+
+      // Line-of-sight obstruction check (buildings, stalls, other vehicles).
+      if (!candidate.alreadyCleared && isViewClear) {
+        const sightPos = candidate.focusPosition ?? anchor;
+        focusAnchor.set(sightPos.x, sightPos.y, sightPos.z);
+        if (!isViewClear(camera.position, focusAnchor, candidate.subject ?? null)) continue;
+      }
+
+      const screenX = ((proj.x + 1) * 0.5) * width;
+      const screenY = ((1 - proj.y) * 0.5) * height;
+      const dwellMs = Number(candidate.focusDwellMs) || 0;
+
+      if (dwellMs > 0) {
+        // Measure camera aim directly toward the inscription itself when focusPosition is provided.
+        let aimNdcX = proj.x;
+        let aimNdcY = proj.y;
+        if (candidate.focusPosition) {
+          const fp = candidate.focusPosition;
+          focusAnchor.set(fp.x, fp.y, fp.z);
+          focusProj.copy(focusAnchor).project(camera);
+          if (focusProj.z < -1 || focusProj.z > 1) continue;
+          aimNdcX = focusProj.x;
+          aimNdcY = focusProj.y;
+        }
+        const focusRadius = Number(candidate.focusRadius) > 0 ? Number(candidate.focusRadius) : DEFAULT_FOCUS_RADIUS;
+        const focusAim = Math.hypot(aimNdcX, aimNdcY);
+        if (focusAim > focusRadius) continue;
+
+        // Prioritize the focused inscription closest to the center of the player's view.
+        if (focusAim < bestFocusAim) {
+          bestFocusAim = focusAim;
+          bestFocus = candidate;
+          bestFocusScreenX = screenX;
+          bestFocusScreenY = screenY;
+        }
+        continue;
+      }
+
+      const score = scoreCandidate(candidate, proj.x, proj.y, actorPos, actorYaw);
+      if (score >= bestStandardScore) continue;
+
+      bestStandardScore = score;
+      bestStandard = candidate;
+      bestStandardScreenX = screenX;
+      bestStandardScreenY = screenY;
+    }
+
+    // Any higher-priority gameplay interaction suppresses focus-gated vehicle inscription prompts.
+    if (bestStandard) {
+      resetFocus();
+      return showCandidate(bestStandard, bestStandardScreenX, bestStandardScreenY, width, height);
+    }
+
+    if (!bestFocus) {
+      hide();
+      return null;
+    }
+
+    const currentTime = now();
+    if (focusedId !== bestFocus.id) {
+      focusedId = bestFocus.id;
+      focusStartedAt = currentTime;
+    }
+
+    const requiredDwell = Number(bestFocus.focusDwellMs) || DEFAULT_FOCUS_DWELL_MS;
+    if (currentTime - focusStartedAt < requiredDwell) {
+      clearDisplay();
+      return null;
+    }
+
+    return showCandidate(bestFocus, bestFocusScreenX, bestFocusScreenY, width, height);
   }
 
   function triggerActive() {

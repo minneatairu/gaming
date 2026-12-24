@@ -1,7 +1,7 @@
 import { placeRearParking } from './rear-parking.js';
 import { createCupidTraffic } from './cupid-traffic.js';
 import { createStreetPlayer } from './street-player.js?v=all-vehicles-rideable';
-import { createStreetNavigation } from './street-navigation.js?v=cinematic-route';
+import { createStreetNavigation } from './street-navigation.js?v=map-full-width-v1';
 
 // Environment pass adapted from Igun Street Two Salon Posters.
 // The street faces +Z. Three's default camera faces -Z, so reflect Z on entry.
@@ -6247,6 +6247,25 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     return nearest;
   }
 
+  function readableSignCandidates(position, cameraPosition, screenDistance) {
+    if (!motion) return [];
+    const { x, z } = navigation.local(position);
+    const camera = navigation.local(cameraPosition);
+    const view = [camera.x, (cameraPosition.y - groundLevel) / scale, camera.z];
+    const vehicleSigns = traffic.filter(vehicle => !vehicle.remove &&
+      Math.hypot(vehicle.x - x, vehicle.z - z) <= 12).map(vehicleSign);
+    const visible = [];
+    for (const sign of [...readableSigns, ...vehicleSigns]) {
+      const [sx, sy, sz] = sign.point;
+      const distance = Math.hypot(sx - x, sz - z);
+      if (distance > sign.range) continue;
+      const aim = screenDistance(sx * scale, groundLevel + sy * scale, (entranceZ - sz) * scale);
+      if (aim === null || !signViewClear(view, sign)) continue;
+      visible.push({ sign, distance, aim });
+    }
+    return visible;
+  }
+
   function readableSign(position, cameraPosition, screenDistance) {
     if (!motion) return null;
     const { x, z } = navigation.local(position);
@@ -6970,7 +6989,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     gl.deleteProgram(program);
   }
   const mapGeometry = {
-    bounds: { west: -26, east: 26, south: -30, north: 151 },
+    bounds: { west: -19.4, east: 22.0, south: -30, north: 151 },
     mainRoadSouth: -10,
     mainRoadNorth: 138,
     roads: [
@@ -7055,6 +7074,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     elevation, lightAt,
     nearSalonPoster,
     readableSign,
+    readableSignCandidates,
     inspectableSignAtRay,
     inspectionViewClear,
     cinematicClinic, cinematicCamera, cinematicTrafficHeight, cinematicAvoidVehicle,

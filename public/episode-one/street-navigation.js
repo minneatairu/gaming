@@ -7,6 +7,11 @@ export function createStreetNavigation(scale, entranceZ, obstacles, vehicleGap) 
     east = 26,
     south = -30,
     north = 151;
+  // Visible street + service-lane extent projected edge-to-edge across the minimap.
+  const mapWest = -19.4,
+    mapEast = 22.0,
+    mapSouth = -30,
+    mapNorth = 151;
   const rows = new Map();
   for (const box of obstacles) {
     for (let z = Math.floor(box[1] - 1); z <= box[3] + 1; z++) {
@@ -37,7 +42,9 @@ export function createStreetNavigation(scale, entranceZ, obstacles, vehicleGap) 
     return streetMapPosition(local(position));
   }
   function streetMapPosition({ x, z }) {
-    return { left: 5 + (90 * (x - west)) / (east - west), top: 5 + (90 * (north - z)) / (north - south) };
+    const left = Math.max(0, Math.min(100, (100 * (x - mapWest)) / (mapEast - mapWest)));
+    const top = Math.max(0, Math.min(100, (100 * (mapNorth - z)) / (mapNorth - mapSouth)));
+    return { left, top };
   }
 
   function vehicleMarker(vehicle) {

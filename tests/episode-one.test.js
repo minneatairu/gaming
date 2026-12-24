@@ -492,11 +492,11 @@ test('minimap renders cached 2D Igùn Street cartography aligned 1:1 with live e
   const streetNav = await import(pathToFileURL(path.resolve('public/episode-one/street-navigation.js')).href);
   const nav = streetNav.createStreetNavigation(1, 0, [], () => 1);
 
-  // 1. Coordinate projection must match street-navigation.js 1:1.
+  // 1. Coordinate projection must match street-navigation.js 1:1 and span 0-100% edge-to-edge.
   const testPoints = [
     { x: 0, z: 0 },
-    { x: -26, z: -30 },
-    { x: 26, z: 151 },
+    { x: -19.4, z: -30 },
+    { x: 22.0, z: 151 },
     { x: 11.4, z: 62.5 },
     { x: -14.2, z: 18.8 },
   ];
@@ -509,6 +509,8 @@ test('minimap renders cached 2D Igùn Street cartography aligned 1:1 with live e
     assert.ok(Math.abs(projected.x - liveVehicle.left) < 1e-9, `vehicle x mismatch for (${pt.x}, ${pt.z})`);
     assert.ok(Math.abs(projected.y - liveVehicle.top) < 1e-9, `vehicle y mismatch for (${pt.x}, ${pt.z})`);
   }
+  assert.ok(Math.abs(cartography.projectStreetPoint(-19.4, 0, cartography.DEFAULT_MAP_BOUNDS, 100, 100).x - 0) < 1e-9);
+  assert.ok(Math.abs(cartography.projectStreetPoint(22.0, 0, cartography.DEFAULT_MAP_BOUNDS, 100, 100).x - 100) < 1e-9);
 
   // 2. igun-street.js exports live 3D mapGeometry and episode-one.js attaches it.
   const streetSrc = fs.readFileSync('public/episode-one/igun-street.js', 'utf8');
@@ -519,21 +521,45 @@ test('minimap renders cached 2D Igùn Street cartography aligned 1:1 with live e
   assert.match(scene, /attachMinimapCartography\(sceneMap,\s*street\.mapGeometry\)/);
   assert.match(scene, /minimapCartography\.redraw\(\)/);
 
-  // 3. Markup uses the cartographic canvas and preserves clinic, home, and live entity trackers.
+  // 3. Markup uses the cartographic canvas and preserves clinic and live entity trackers without a Home icon.
   const markup = fs.readFileSync('app/one/EpisodeExperience.tsx', 'utf8');
   assert.match(markup, /id="episode-map-canvas"/);
   assert.doesNotMatch(markup, /episode-map-main-street/);
   assert.doesNotMatch(markup, /episode-map-entrance/);
-  for (const id of ['episode-map-clinic', 'episode-map-home', 'map-vehicle-tracker', 'map-walking-tracker', 'map-idia-player-marker', 'map-cupid-tracker']) {
+  assert.doesNotMatch(markup, /episode-map-home/);
+  for (const id of ['episode-map-clinic', 'map-vehicle-tracker', 'map-walking-tracker', 'map-idia-player-marker', 'map-cupid-tracker']) {
     assert.match(markup, new RegExp(`id="${id}"`), `minimap must preserve #${id}`);
   }
 
-  // 3b. Minimap uses a portrait aspect ratio to reveal more of Igùn Street vertically.
+  // 3b. Minimap uses a portrait aspect ratio, transparent background (no black card behind the map),
+  // full width matching the bottom indicator, zero shadows behind markers/text, charcoal buildings/stalls,
+  // lighter gray roads, dusty-pink clinic footprint with ringless white cross, and a smaller Venus arrow.
   const css = fs.readFileSync('app/one/episode-one.css', 'utf8');
-  assert.match(css, /#episode-scene-map\s*\{[^}]*aspect-ratio:\s*2\s*\/\s*3;/s);
+  assert.match(css, /#episode-scene-map\s*\{[^}]*width:\s*100%;[^}]*aspect-ratio:\s*2\s*\/\s*3;[^}]*background:\s*transparent;[^}]*text-shadow:\s*none;/s);
+  assert.match(css, /#episode-map-clinic\s*\{\s*filter:\s*none;\s*\}/);
+  assert.match(css, /\.episode-map-clinic-icon\s*\{[^}]*border:\s*0;[^}]*border-radius:\s*0;[^}]*background:\s*transparent;[^}]*box-shadow:\s*none;/s);
+  assert.match(css, /\.episode-map-clinic-icon svg\s*\{[^}]*width:\s*8px;[^}]*height:\s*8px;[^}]*filter:\s*none;/s);
+  assert.match(css, /\.episode-map-clinic-label\s*\{[^}]*color:\s*#D58EAC;[^}]*text-shadow:\s*none;/s);
+  assert.match(css, /\.episode-map-vehicle\s*\{[^}]*filter:\s*none;/s);
+  assert.match(css, /\.episode-map-dot\s*\{[^}]*box-shadow:\s*none;/s);
+  assert.match(css, /button\.episode-map-dot::after\s*\{[^}]*box-shadow:\s*none;/s);
+  assert.match(css, /\.episode-map-dot:is\(\.idia,\s*\.idia-player\)\s*\{[^}]*box-shadow:\s*none;[^}]*filter:\s*none;/s);
+  assert.match(css, /\.episode-map-dot\.idia-player\s*\{\s*width:\s*11px;\s*height:\s*11px;/);
+
+  const cartoSrc = fs.readFileSync('public/episode-one/minimap-cartography.js', 'utf8');
+  assert.doesNotMatch(cartoSrc, /IGÙN ST|labelHalo|strokeText/);
+  assert.match(cartoSrc, /mapBackground:\s*'#191410'/);
+  assert.match(cartoSrc, /roadFill:\s*'#50443A'/);
+  assert.match(cartoSrc, /roadCenter:\s*'rgba\(193, 184, 168, 0\.25\)'/);
+  assert.match(cartoSrc, /sidewalkFill:\s*'#3D3027'/);
+  assert.match(cartoSrc, /buildingFill:\s*'#30251E'/);
+  assert.match(cartoSrc, /clinicFill:\s*'#D58EAC'/);
+  assert.match(cartoSrc, /stallFill:\s*'#30251E'/);
+  assert.match(cartoSrc, /archLabel:\s*'#E5D9CA'/);
+  assert.doesNotMatch(cartoSrc, /#1f8a66|#16b783|#4e6c5b|#8b919b|#4a4e57|#2f3238/);
 
   // 4. Static cartography draws filled shapes and caches its offscreen bitmap across identical draws.
-  const ops = { fillRect: 0, strokeRect: 0, arc: 0, stroke: 0, fillText: 0, drawImage: 0 };
+  const ops = { fillRect: 0, strokeRect: 0, fill: 0, arc: 0, stroke: 0, fillText: 0, drawImage: 0 };
   const makeCtx = () => ({
     fillStyle: '',
     strokeStyle: '',
@@ -550,7 +576,7 @@ test('minimap renders cached 2D Igùn Street cartography aligned 1:1 with live e
     quadraticCurveTo() {},
     rect() {},
     roundRect() {},
-    fill() {},
+    fill() { ops.fill += 1; },
     stroke() { ops.stroke += 1; },
     fillRect() { ops.fillRect += 1; },
     strokeRect() { ops.strokeRect += 1; },
@@ -592,12 +618,13 @@ test('minimap renders cached 2D Igùn Street cartography aligned 1:1 with live e
 
     assert.equal(cache.renderTo(targetCanvas, 176, 264, 2), true);
     const firstFillRects = ops.fillRect;
-    // 1 sidewalk + 1 road + 1 house + 1 stall + 1 threshold + 2 arch piers = 7 flat filled rectangles (no parking bays, shadows, verandas, curbs, or stripes).
-    assert.equal(firstFillRects, 7, 'simplified cartography should draw only clean flat polygons without curbs, parking bays, or minor architectural details');
+    // 1 espresso background + 1 sidewalk + 1 road + 1 house + 1 stall + 1 threshold + 2 arch piers = 8 flat filled rectangles.
+    assert.equal(firstFillRects, 8, 'simplified cartography should draw only clean flat polygons without curbs, parking bays, or minor architectural details');
     assert.equal(ops.strokeRect, 0, 'simplified cartography must omit unnecessary rectangle outlines');
+    assert.equal(ops.fill, 1, 'cartography should fill only the umbrella arc');
     assert.equal(ops.arc, 1, 'simplified cartography should omit decorative trees and parasol hub dots');
     assert.equal(ops.stroke, 2, 'simplified cartography should stroke only the centerline and entrance arch');
-    assert.ok(ops.fillText >= 2, 'portrait map should keep GATE and IGÙN ST labels legible');
+    assert.equal(ops.fillText, 1, 'portrait map should keep only the GATE label and omit the IGÙN ST label');
     assert.equal(ops.drawImage, 1);
 
     // Second render at identical size/DPR reuses the cached offscreen canvas without redrawing static geometry.

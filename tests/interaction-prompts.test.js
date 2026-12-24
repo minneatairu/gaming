@@ -26,7 +26,7 @@ function makeTHREE() {
   return { Vector3 };
 }
 
-function makeFixture({ isViewClear = null } = {}) {
+function makeFixture({ isViewClear = null, now = () => 0 } = {}) {
   const THREE = makeTHREE();
   const keyEl = { textContent: '' };
   const labelEl = { textContent: '' };
@@ -49,6 +49,7 @@ function makeFixture({ isViewClear = null } = {}) {
     element,
     camera,
     isViewClear,
+    now,
     viewport: () => ({ width: 1000, height: 800 }),
   });
   return { controller, element, keyEl, labelEl, attrs, camera };
@@ -154,9 +155,113 @@ test('prioritizes object Venus is facing/targeting and never overlaps multiple p
   assert.equal(triggered, 'bronze');
 });
 
+test('vehicle inscription requires ~750ms intentional camera focus, ignores passing vehicles, prioritizes centermost, suppresses for higher-priority actions, and dismisses immediately', () => {
+  let clock = 1000;
+  let visible = true;
+  const { controller, element, keyEl, labelEl } = makeFixture({
+    isViewClear: () => visible,
+    now: () => clock,
+  });
+
+  const makeVehicleInscription = (id, x, distance = 8) => ({
+    id,
+    kind: 'inscription',
+    key: 'R',
+    label: 'Read Inscription',
+    position: { x, y: 6, z: 0 },
+    focusPosition: { x, y: 5, z: 0 },
+    distance,
+    range: 10,
+    priority: 0.05,
+    focusDwellMs: 750,
+    focusRadius: 0.36,
+  });
+
+  // 1. A vehicle passing near Venus off-center (x = 12 => ndcX = 0.6 > 0.36) never triggers even after 2 seconds.
+  const passingBus = makeVehicleInscription('sign-vehicle-bus-1', 12, 5);
+  controller.update({ active: true, candidates: [passingBus] });
+  clock += 2000;
+  assert.equal(controller.update({ active: true, candidates: [passingBus] }), null);
+  assert.equal(element.hidden, true);
+
+  // 2. Directing the camera toward the inscription starts the 750ms dwell timer (stays hidden before 750ms).
+  const centeredBus = makeVehicleInscription('sign-vehicle-bus-1', 0.5, 6);
+  assert.equal(controller.update({ active: true, candidates: [centeredBus] }), null);
+  assert.equal(element.hidden, true);
+
+  clock += 700;
+  assert.equal(controller.update({ active: true, candidates: [centeredBus] }), null);
+  assert.equal(element.hidden, true);
+
+  // Reaching 750ms continuous focus displays [R] Read Inscription.
+  clock += 50;
+  const active = controller.update({ active: true, candidates: [centeredBus] });
+  assert.equal(active?.id, 'sign-vehicle-bus-1');
+  assert.equal(element.hidden, false);
+  assert.equal(keyEl.textContent, 'R');
+  assert.equal(labelEl.textContent, 'Read Inscription');
+
+  // 3. Looking away immediately dismisses the prompt and resets dwell.
+  const lookedAwayBus = makeVehicleInscription('sign-vehicle-bus-1', 10, 6);
+  clock += 16;
+  assert.equal(controller.update({ active: true, candidates: [lookedAwayBus] }), null);
+  assert.equal(element.hidden, true);
+
+  // Re-centering requires a fresh 750ms dwell (does not pop back instantaneously).
+  clock += 16;
+  assert.equal(controller.update({ active: true, candidates: [centeredBus] }), null);
+  assert.equal(element.hidden, true);
+  clock += 750;
+  assert.equal(controller.update({ active: true, candidates: [centeredBus] })?.id, 'sign-vehicle-bus-1');
+
+  // 4. Losing visibility (occluded) immediately dismisses the prompt.
+  visible = false;
+  clock += 16;
+  assert.equal(controller.update({ active: true, candidates: [centeredBus] }), null);
+  assert.equal(element.hidden, true);
+
+  // Restore visibility and dwell again, then move out of range -> immediately dismissed.
+  visible = true;
+  clock += 16;
+  controller.update({ active: true, candidates: [centeredBus] });
+  clock += 750;
+  assert.equal(controller.update({ active: true, candidates: [centeredBus] })?.id, 'sign-vehicle-bus-1');
+  clock += 16;
+  assert.equal(controller.update({ active: true, candidates: [makeVehicleInscription('sign-vehicle-bus-1', 0.5, 12)] }), null);
+  assert.equal(element.hidden, true);
+
+  // 5. With multiple inscriptions in focus, prioritize the single one closest to view center.
+  const offCenterKeke = makeVehicleInscription('sign-vehicle-keke-2', 4, 4); // closer physically, ndcX = 0.2
+  const deadCenterBus = makeVehicleInscription('sign-vehicle-bus-3', 0, 8);  // dead center, ndcX = 0.0
+  clock += 16;
+  controller.update({ active: true, candidates: [offCenterKeke, deadCenterBus] });
+  clock += 750;
+  const chosen = controller.update({ active: true, candidates: [offCenterKeke, deadCenterBus] });
+  assert.equal(chosen?.id, 'sign-vehicle-bus-3');
+
+  // 6. Any higher-priority gameplay interaction (e.g., Board Bus or Liquidate) immediately suppresses the inscription prompt.
+  const bronze = {
+    id: 'bronze-1',
+    kind: 'bronze',
+    key: 'E',
+    label: 'Liquidate',
+    position: { x: 6, y: 5, z: 0 },
+    distance: 6,
+    range: 9,
+    priority: 0.34,
+  };
+  clock += 16;
+  const suppressed = controller.update({ active: true, candidates: [deadCenterBus, bronze] });
+  assert.equal(suppressed?.id, 'bronze-1');
+  assert.equal(keyEl.textContent, 'E');
+  assert.equal(labelEl.textContent, 'Liquidate');
+});
+
 test('episode-one wires contextual 3D prompts and removes duplicate interaction text from bottom-left notices', () => {
   const scene = fs.readFileSync('public/episode-one.js', 'utf8');
   assert.match(scene, /createInteractionPromptController/);
+  assert.match(scene, /readableSignCandidates/);
+  assert.match(scene, /focusDwellMs:\s*isVehicleInscription\s*\?\s*750\s*:\s*0/);
   assert.match(scene, /label: isPoster \? 'Read Poster' : 'Read Inscription'/);
   assert.match(scene, /label: 'Liquidate'/);
   assert.match(scene, /label: isBus \? 'Board Bus' : 'Board Keke'/);

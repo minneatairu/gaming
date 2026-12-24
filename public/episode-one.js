@@ -2,13 +2,13 @@ import { createGumAudio } from '/episode-one/gum-audio.js?v=realistic-pop-only';
 import { createBblCinematic } from '/episode-one/bbl-cinematic.js?v=transparent-clock-v1';
 import { createAuctionChances } from '/episode-one/auction-chances.js?v=cupid-valid-items';
 import { createNotifications } from '/episode-one/notifications.js?v=hud-layout-v3';
-import { createBehaviorCoach } from '/episode-one/behavior-coach.js?v=proactive-cupids-v1';
+import { createBehaviorCoach } from '/episode-one/behavior-coach.js?v=no-home-v1';
 import { createCharacterContacts } from '/episode-one/character-contacts.js?v=proactive-cupids-v1';
-import { createCupidEncirclement } from '/episode-one/cupid-encirclement.js?v=relentless-cupids-v1';
+import { createCupidEncirclement } from '/episode-one/cupid-encirclement.js?v=ring-size-3-4-v1';
 import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js?v=45-105';
 import { createStreetAudio } from '/episode-one/street-audio.js';
-import { createIgunStreet } from '/episode-one/igun-street.js?v=minimap-cartography-v1';
-import { attachMinimapCartography } from '/episode-one/minimap-cartography.js?v=minimap-cartography-v3';
+import { createIgunStreet } from '/episode-one/igun-street.js?v=inscription-focus-v1';
+import { attachMinimapCartography } from '/episode-one/minimap-cartography.js?v=espresso-palette-v1';
 import { createHeelClick } from '/episode-one/heel-click.js';
 import { createCastLighting } from '/episode-one/cast-lighting.js';
 import { createPopulation } from '/episode-one/population.js';
@@ -24,7 +24,7 @@ import { createStylePreview } from '/episode-one/style-preview.js?v=medals';
 import { createVenusStyle } from '/episode-one/venus-style.js?v=jewelry';
 import { createPlayerMenu } from '/episode-one/player-menu.js?v=powerups-hud-v1';
 import { createIdiaPlayer } from '/episode-one/idia-player.js?v=contextual-prompts-v1';
-import { createInteractionPromptController } from '/episode-one/interaction-prompts.js?v=contextual-prompts-v1';
+import { createInteractionPromptController } from '/episode-one/interaction-prompts.js?v=inscription-focus-v1';
 
         import * as THREE from 'three';
         import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -1962,6 +1962,7 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
         const extraInteractionProviders = [];
         const signProjection = new THREE.Vector3();
         let visibleSign = null;
+        let visibleSignCandidates = [];
         let resumeReadingAudio = false;
 
         function readingActor() {
@@ -1971,14 +1972,24 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
                 sceneEntry.getAttribute('aria-hidden') !== 'true' ? idiaPlayer.visibleModel : null;
         }
 
+        function projectSignAim(x, y, z) {
+            signProjection.set(x, y, z).project(camera);
+            if (Math.abs(signProjection.x) > 1 || Math.abs(signProjection.y) > 1 ||
+                signProjection.z < -1 || signProjection.z > 1) return null;
+            return Math.hypot(signProjection.x, signProjection.y);
+        }
+
         function updateReadableSign() {
             const actor = readingActor();
-            visibleSign = actor ? street.readableSign(actor.position, camera.position, (x, y, z) => {
-                    signProjection.set(x, y, z).project(camera);
-                    if (Math.abs(signProjection.x) > 1 || Math.abs(signProjection.y) > 1 ||
-                        signProjection.z < -1 || signProjection.z > 1) return null;
-                    return Math.hypot(signProjection.x, signProjection.y);
-                }) : null;
+            if (!actor) {
+                visibleSign = null;
+                visibleSignCandidates = [];
+            } else {
+                visibleSignCandidates = street.readableSignCandidates
+                    ? street.readableSignCandidates(actor.position, camera.position, projectSignAim)
+                    : [];
+                visibleSign = street.readableSign(actor.position, camera.position, projectSignAim);
+            }
             if (readPrompt) readPrompt.hidden = true;
         }
 
@@ -1992,24 +2003,37 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
             const actorPos = actor.position;
 
             // 1. Posters, gate inscriptions, and moving vehicle rear-window lettering.
-            if (visibleSign && visibleSign.point) {
-                const [sx, sy, sz] = visibleSign.point;
+            // Vehicle inscriptions use intentional focus-based activation (750ms camera dwell,
+            // centered prioritization, and automatic suppression by higher-priority gameplay actions).
+            const signEntries = visibleSignCandidates.length
+                ? visibleSignCandidates
+                : (visibleSign ? [{ sign: visibleSign }] : []);
+            for (const { sign } of signEntries) {
+                if (!sign?.point) continue;
+                const [sx, sy, sz] = sign.point;
                 const wx = sx * street.scale;
-                const wy = GROUND_LEVEL + (sy + (visibleSign.vehicle ? 0.55 : 0.72)) * street.scale;
+                const focusY = GROUND_LEVEL + sy * street.scale;
+                const wy = GROUND_LEVEL + (sy + (sign.vehicle ? 0.55 : 0.72)) * street.scale;
                 const wz = (street.entranceZ - sz) * street.scale;
-                const isPoster = Boolean(visibleSign.image && !visibleSign.vehicle);
+                const isVehicleInscription = Boolean(sign.vehicle);
+                const isPoster = Boolean(sign.image && !isVehicleInscription);
                 candidates.push({
-                    id: visibleSign.vehicle ? `sign-vehicle-${visibleSign.vehicle.index}` : `sign-${visibleSign.title}`,
+                    id: isVehicleInscription
+                        ? `sign-vehicle-${sign.vehicle.type}-${sign.vehicle.index}`
+                        : `sign-${sign.title}`,
                     kind: isPoster ? 'poster' : 'inscription',
                     key: 'R',
                     label: isPoster ? 'Read Poster' : 'Read Inscription',
                     position: { x: wx, y: wy, z: wz },
+                    focusPosition: isVehicleInscription ? { x: wx, y: focusY, z: wz } : null,
                     distance: Math.hypot(wx - actorPos.x, wz - actorPos.z),
-                    range: (visibleSign.range || 16) * street.scale,
+                    range: (sign.range || 16) * street.scale,
                     alreadyCleared: true,
-                    priority: 0.45,
+                    priority: isVehicleInscription ? 0.05 : 0.45,
+                    focusDwellMs: isVehicleInscription ? 750 : 0,
+                    focusRadius: isVehicleInscription ? 0.36 : 0,
                     onTrigger: () => {
-                        if (openReadableSign(visibleSign)) {
+                        if (openReadableSign(sign)) {
                             behaviorCoach.record('readSign');
                             return true;
                         }
@@ -2156,9 +2180,14 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
             if (readingDialog.open) {
                 event.preventDefault();
                 readingDialog.close();
-            } else if (openReadableSign()) {
-                behaviorCoach.record('readSign');
-                event.preventDefault();
+            } else {
+                const activePrompt = interactionPrompts.getActive();
+                if (activePrompt?.key === 'R' && interactionPrompts.triggerActive()) {
+                    event.preventDefault();
+                } else if (openReadableSign()) {
+                    behaviorCoach.record('readSign');
+                    event.preventDefault();
+                }
             }
         }, { capture: true });
         window.addEventListener('keydown', event => {
@@ -2388,18 +2417,6 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
         const vehicleMapTracker = document.getElementById('map-vehicle-tracker');
         const vehicleMarkers = new Map();
         const cupidMapTracker = document.getElementById('map-cupid-tracker');
-        document.getElementById('episode-map-home')?.addEventListener('click', () => {
-            if (document.querySelector('dialog[open]') || !readingActor()) return;
-            const destination = street.spawn('gate');
-            if (destination) {
-                behaviorCoach.record('useHome');
-                idiaPlayer.relocate({
-                    ...destination,
-                    heading: Math.atan2(-destination.x, -destination.z),
-                });
-                restoreGameFocus();
-            }
-        });
         const idiaPlayerMapMarker = document.getElementById('map-idia-player-marker');
         const cupidMapMarkers = new Map();
         let nextMapPositionUpdateAt = 0;
@@ -3115,7 +3132,7 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
 
             if (coach && delta > 0) {
                 const distanceFromGate = Math.hypot(position.x, position.z);
-                const nearReadableSign = Boolean(typeof visibleSign !== 'undefined' && visibleSign);
+                const nearReadableSign = Boolean(interactionPrompts.getActive()?.key === 'R');
                 coach.update({
                     dt: delta,
                     active: Boolean(idiaPlayer.active && !idiaPlayer.presenting),

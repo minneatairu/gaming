@@ -233,11 +233,6 @@ export function createBehaviorCoach({ notify, hintsEnabled = () => true, now = (
           searchTime = 0;
           return;
         }
-      } else if (distanceFromGate >= 120 && !skills.has('useHome')) {
-        if (suggest('search-home', 'Lots spawn along the whole street — tap Home on the minimap to sweep from the gate.')) {
-          searchTime = 0;
-          return;
-        }
       } else if (suggest('search-yellow', `Follow the gold sphere with the yellow label to collect ${lotLabel}.`, { once: false, cooldown: 40000 })) {
         searchTime = 0;
         return;
@@ -248,11 +243,6 @@ export function createBehaviorCoach({ notify, hintsEnabled = () => true, now = (
     if (!skills.has('sprint') && walkedTime >= 16) {
       suggest('try-sprint', 'Tip: hold Shift while moving to run faster down Igùn Street.');
       return;
-    }
-
-    // 7. Player has traveled far down Igùn Street without trying the minimap Home shortcut.
-    if (distanceFromGate >= 180 && !skills.has('useHome')) {
-      suggest('minimap-home', 'Far down Igùn Street — tap Home on the minimap anytime to return to the gate.');
     }
   }
 

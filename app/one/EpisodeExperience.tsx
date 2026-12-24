@@ -60,12 +60,6 @@ export default function EpisodeExperience() {
               </span>
               <span className="episode-map-clinic-label">BBL Clinic</span>
             </button>
-            <button type="button" id="episode-map-home" aria-label="Home, return to the gate" title="Return to the gate">
-              <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.25" strokeLinecap="round" strokeLinejoin="round">
-                <path d="m3 10 9-7 9 7M5 9v11h5v-6h4v6h5V9" />
-              </svg>
-              <span>Home</span>
-            </button>
             <div id="map-vehicle-tracker" className="episode-map-tracker episode-map-tracker--vehicles" aria-hidden="true" />
             <div id="map-walking-tracker" className="episode-map-tracker episode-map-tracker--walking">
               <span id="map-idia-player-marker" className="episode-map-dot idia-player" aria-hidden="true" hidden>
