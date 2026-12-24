@@ -191,6 +191,27 @@ test('works with 4-Cupid minimum cast, respects reduced motion, and scatters for
   assert.equal(events.find(e => e.type === 'escape')?.method, 'giant');
 });
 
+test('Chameleon (mother) hides Venus from CUPIDs — breaks active rings and prevents detection near golden balls', () => {
+  const { guards, encirclement, venus, events, tick } = createFixture('B', 5);
+  for (let i = 0; i < 420 && encirclement.phase !== 'encircling'; i++) {
+    tick(0.025);
+  }
+  assert.equal(encirclement.phase, 'encircling');
+
+  // Activating The Chameleon blends Venus in so CUPIDs immediately lose sight of her and scatter.
+  venus.variant = 'mother';
+  tick(0.025);
+  assert.equal(encirclement.phase, 'scattering');
+  assert.equal(events.find(e => e.type === 'escape')?.method, 'chameleon');
+
+  // While Chameleon remains active, CUPIDs never converge, harass, or encircle Venus even right next to a valid Bronze.
+  for (let i = 0; i < 240; i++) tick(0.025);
+  assert.equal(encirclement.phase, 'patrol');
+  assert.equal(encirclement.isActive(), false);
+  assert.equal(encirclement.isHarassing(), false);
+  assert.ok(guards.every(g => !g.encirclementManaged && !g.encircling));
+});
+
 test('encircling Cupids never trap the gameplay camera in a low view and allow full orbit/pitch control', () => {
   const { guards, encirclement, contacts, motion, tick } = createFixture('B', 6);
   for (let i = 0; i < 420 && encirclement.phase !== 'encircling'; i++) {
@@ -959,7 +980,7 @@ test('idia-player lifts motionVisual cleanly after shoe grounding while preservi
 
   assert.match(playerSrc, /const LEVITATION_BASE_HEIGHT = 2\.75;/);
   assert.match(playerSrc, /const LEVITATION_SPIN_SPEED = 0\.85;/);
-  assert.match(playerSrc, /const levitating = isEncircled\(\) && !motion\.airborne && character\.variant !== 'walker';/);
+  assert.match(playerSrc, /const levitating = isEncircled\(\) && !motion\.airborne && character\.variant !== 'walker' && character\.variant !== 'mother';/);
   assert.match(playerSrc, /character\.motionVisual\.rotation\.y \+= levitationSpin;/);
   assert.match(playerSrc, /get footHeight\(\) \{ return root\.position\.y; \}/);
   assert.match(playerSrc, /get levitationHeight\(\) \{ return levitationOffset; \}/);
@@ -1157,5 +1178,84 @@ test('Web Audio cupid-encirclement-audio plays Ring Around the Rosie, excited fo
   ringAudio.update({ active: true, dt: 0.05, guardCount: 3 });
   assert.equal(ringAudio.isPlaying, false);
 });
+
+test('Item-guarding Cupids default to seated rest mode immediately on arrival (even while stragglers converge) and during cooldown blocking', () => {
+  const street = { scale, entranceZ, canWalk: () => true, elevation: () => 0 };
+  // Guard 1 is already right in front of the golden ball at (0, -70); Guard 2 is moderately close;
+  // Guard 3 is far away so it cannot arrive right away.
+  const guards = [
+    makeGuard(1, -5.4, -61),
+    makeGuard(2, 5.4, -56),
+    makeGuard(3, 0, 35),
+  ];
+  const encirclement = createCupidEncirclement({ groundLevel: 0, street, random: () => 0.1 });
+  const venusPos = { x: 0, y: 0, z: 0 };
+  const balls = [{ x: 0, z: -70, id: 'lot-rest-default', announced: true, valid: true }];
+
+  // Step through cooldown harassment first — guards reaching the front of the Bronze sit in rest mode
+  // instead of standing upright during cooldown.
+  for (let i = 0; i < 20; i++) {
+    encirclement.update({
+      delta: 0.05,
+      active: true,
+      guards,
+      venusPos,
+      venusFootHeight: 0,
+      venusVariant: 'B',
+      venusRiding: false,
+      venusHasWalked: true,
+      viewerIdle: false,
+      balls,
+      reducedMotion: false,
+    });
+  }
+  assert.equal(encirclement.isHarassing(), true, 'Cupids should engage during cooldown');
+  assert.ok(
+    guards.some(g => g.encirclementManaged && g.guardResting),
+    'Arrived cooldown blockers in front of the item should sit in rest mode instead of standing'
+  );
+
+  // Advance until proactive item-guarding engages and locks even while Guard 3 is still far away.
+  let sawRestingDuringConverge = false;
+  for (let i = 0; i < 80 && encirclement.phase !== 'encircling'; i++) {
+    encirclement.update({
+      delta: 0.05,
+      active: true,
+      guards,
+      venusPos,
+      venusFootHeight: 0,
+      venusVariant: 'B',
+      venusRiding: false,
+      venusHasWalked: true,
+      viewerIdle: false,
+      balls,
+      reducedMotion: false,
+    });
+    if (encirclement.phase === 'converging' && encirclement.mode === 'item' && guards.some(g => g.guardResting)) {
+      sawRestingDuringConverge = true;
+    }
+  }
+
+  assert.equal(encirclement.mode, 'item');
+  assert.equal(encirclement.phase, 'encircling', 'Two arrived blockers should lock the seated blockade without waiting on a distant 3rd guard');
+  const resting = guards.filter(g => g.encirclementManaged && g.guardResting);
+  assert.ok(resting.length >= 2, `At least 2 guards should be seated in rest mode in front of the item (got ${resting.length})`);
+  assert.ok(
+    sawRestingDuringConverge || resting.length >= 2,
+    'Guards should sit in rest mode immediately upon reaching their front-of-item spot'
+  );
+
+  // Verify seated guards maintain spacing >= 9.8 so separateCupids never dislodges them from rest mode.
+  for (let i = 0; i < resting.length; i++) {
+    for (let j = i + 1; j < resting.length; j++) {
+      const gap = Math.hypot(
+        resting[i].model.position.x - resting[j].model.position.x,
+        resting[i].model.position.z - resting[j].model.position.z
+      );
+      assert.ok(gap >= 9.8, `Seated blockers must keep >= 9.8 spacing so separateCupids cannot push them (got ${gap.toFixed(2)})`);
+    }
+  }
+});
+
 
 

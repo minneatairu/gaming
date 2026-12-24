@@ -4,7 +4,7 @@ import { createAuctionChances } from '/episode-one/auction-chances.js?v=cupid-va
 import { createNotifications } from '/episode-one/notifications.js?v=seated-blockade-v1';
 import { createBehaviorCoach } from '/episode-one/behavior-coach.js?v=no-home-v1';
 import { createCharacterContacts } from '/episode-one/character-contacts.js?v=seated-blockade-v1';
-import { createCupidEncirclement } from '/episode-one/cupid-encirclement.js?v=pink-hearts-v3';
+import { createCupidEncirclement } from '/episode-one/cupid-encirclement.js?v=item-rest-default-v1';
 import { createCupidEncirclementAudio } from '/episode-one/cupid-encirclement-audio.js?v=ring-rosie-v1';
 import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js?v=45-105';
 import { createStreetAudio } from '/episode-one/street-audio.js';
@@ -20,11 +20,11 @@ import { createFundPickups } from '/episode-one/fund-pickups.js?v=contextual-pro
 import { characterShadow } from '/episode-one/character-shadow.js';
 import { createMetalEnvironment, addCupidLighting, applySceneToneMapping, DESKTOP_GROUND_LEVEL } from '/episode-one/scene-look.js?v=nepa-fill';
 import { createIdiaShadowFollow } from '/episode-one/idia-shadow-follow.js?v=20261018';
-import { createCupidFinishes, finishCupidMesh, chooseCupidColor, chooseOrangeCupidCount } from '/episode-one/cast.js?v=cupid-materials';
+import { createCupidFinishes, finishCupidMesh, chooseCupidColor, chooseOrangeCupidCount } from '/episode-one/cast.js?v=chameleon-cupid-color-v1';
 import { createStylePreview } from '/episode-one/style-preview.js?v=medals';
 import { createVenusStyle } from '/episode-one/venus-style.js?v=jewelry';
-import { createPlayerMenu } from '/episode-one/player-menu.js?v=powerups-hud-v1';
-import { createIdiaPlayer } from '/episode-one/idia-player.js?v=levitation-spin-v2';
+import { createPlayerMenu } from '/episode-one/player-menu.js?v=powerups-15s-once-v1';
+import { createIdiaPlayer } from '/episode-one/idia-player.js?v=chameleon-cupid-color-v1';
 import { createInteractionPromptController } from '/episode-one/interaction-prompts.js?v=inscription-focus-v1';
 
         import * as THREE from 'three';
@@ -1511,12 +1511,13 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
                     if (shouldRest && this.state === 'walking') {
                         this.state = 'resting';
                         this.lastStepPhase = null;
-                        this.walkAction.fadeOut(0.45);
-                        this.sitIdleAction.reset().fadeIn(0.45).play();
+                        this.sitIdleAction.setLoop(THREE.LoopRepeat, Infinity);
+                        this.walkAction?.fadeOut(0.35);
+                        this.sitIdleAction.reset().setEffectiveTimeScale(1).setEffectiveWeight(1).fadeIn(0.35).play();
                     } else if (!shouldRest && this.state === 'resting') {
                         this.state = 'walking';
-                        this.sitIdleAction.fadeOut(0.35);
-                        this.walkAction.reset().fadeIn(0.35).play();
+                        this.sitIdleAction.fadeOut(0.3);
+                        this.walkAction?.reset().setEffectiveTimeScale(this.gaitCadence).setEffectiveWeight(1).fadeIn(0.3).play();
                         if (!this.encirclementManaged) this.pickNewTarget();
                     }
                 }
@@ -1960,7 +1961,7 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
                 cupidRingAudio.stop();
                 encirclement.reset(guards);
             },
-            THREE, loader, world: rotatingWorld, camera, controls, groundLevel: GROUND_LEVEL, silverEnvMap, createMetalEnvMap, applyRimGlow, applyCastFill,
+            THREE, loader, world: rotatingWorld, camera, controls, groundLevel: GROUND_LEVEL, silverEnvMap, createMetalEnvMap, applyRimGlow, applyCastFill, cupidColor,
             reducedMotion: () => settings.reduced,
             visuals: () => settings.visuals,
             allowed: () => sceneEntry.isConnected,
@@ -2262,6 +2263,7 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
                 pendingUpgrade = name;
             }
         }, syncScenePause, venusStyle, name => behaviorCoach.onUpgradeUnlocked(name), {
+            onExpiring: name => notify('expiring', name),
             canActivate: () => (
                 !bblCinematic?.active &&
                 !gameOver &&
@@ -2707,6 +2709,7 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
                 clone.traverse((node) => {
                     node.layers.enable(1);
                     if (node.isMesh) {
+                        node.frustumCulled = false;
                         finishCupidMesh(node, finishes, true);
                         node.castShadow = true;
                         node.receiveShadow = true;
@@ -3133,7 +3136,7 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
                 });
             }
 
-            if (!cupidEntranceComplete) return;
+            if (!cupidEntranceComplete || variant === 'mother') return;
             // Only count motion by CUPIDs themselves, not movement by Venus.
 
             for (const g of guards) {
@@ -3265,7 +3268,7 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
                 if (p) guard.previousPosition = { x: p.x, z: p.z };
             }
             updateHQPerformance(delta);
-            recordTravel.tick?.();
+            recordTravel.tick?.(Math.min(delta, 0.1));
             const viewerIdle = episodeStartedAt !== null &&
                 sceneTime - Math.max(episodeStartedAt, lastViewerInputAt) >= 60;
             encirclement.update({

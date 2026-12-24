@@ -339,10 +339,15 @@ test('Chapter I completion displays results screen with live stats and opt-in ce
   assert.match(html, /Time elapsed.*02:05/);
   assert.match(html, /Incorrect selections.*2/);
   assert.match(html, /CONTINUE TO CHAPTER II.*END &amp; VIEW BBL CERTIFICATE/);
+  assert.doesNotMatch(html, /chapter-results-rule|data-panel-surface="glass"/);
 
-  // Verify VenusFund shows results (not certificate) when cinematic finishes, and routes both actions.
+  // Verify VenusFund shows results when cinematic finishes, transitions to the centered Chapter II question
+  // when clicking Continue to Chapter II, and launches Chapter II (INVEST) from that screen.
   const venusFund = fs.readFileSync('app/one/VenusFund.tsx', 'utf8');
   assert.match(venusFund, /setEnding\("results"\)/);
+  assert.match(venusFund, /setEnding\("question"\)/);
+  assert.match(venusFund, /Why stop at one BBL when you can build a factory\?/);
+  assert.match(venusFund, /data-cinematic-overlay=/);
   assert.doesNotMatch(venusFund, /setEnding\("summary"\)/);
   assert.match(venusFund, /onContinueChapterTwo=\{continueToChapterTwo\}/);
   assert.match(venusFund, /onViewCertificate=\{\(\) => setEnding\("certificate"\)\}/);
@@ -398,7 +403,7 @@ test('persistent gameplay HUD sits directly over the game environment without ba
   const framelessSelectors = [
     /#controls-container\s*\{[^}]*padding:\s*0;[^}]*border:\s*0;[^}]*background:\s*transparent;[^}]*backdrop-filter:\s*none;/s,
     /#controls-container\s+\[data-game-button\]::before,\s*#controls-container\s+\[data-game-button\]::after\s*\{[^}]*content:\s*none;[^}]*display:\s*none;/s,
-    /#episode-stats\s*\{[^}]*padding:\s*0;[^}]*border:\s*0;[^}]*background:\s*transparent;[^}]*backdrop-filter:\s*none;/s,
+    /#episode-stats\s*\{[^}]*padding:\s*0;[^}]*border:\s*0;[^}]*background:\s*transparent;[^}]*backdrop-filter:\s*none;[^}]*text-shadow:\s*none;/s,
     /#episode-timecode\s*\{[^}]*padding:\s*0;[^}]*border:\s*0;[^}]*background:\s*transparent;[^}]*backdrop-filter:\s*none;/s,
     /#powerups-hud\s*\{[^}]*padding:\s*0;[^}]*border:\s*0;[^}]*background:\s*transparent;[^}]*backdrop-filter:\s*none;/s,
     /\.venus-fund,\s*\.auction-item\s*\{[^}]*padding:\s*0;[^}]*border:\s*0;[^}]*background:\s*transparent;[^}]*backdrop-filter:\s*none;/s,

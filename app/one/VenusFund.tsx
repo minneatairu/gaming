@@ -50,7 +50,7 @@ export default function VenusFund() {
   const label = phase === "factory" ? "Factory Fund" : "BBL Fund";
   const [selected, select] = useState<number | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
-  const [ending, setEnding] = useState<"results" | "certificate" | null>(null);
+  const [ending, setEnding] = useState<"results" | "question" | "certificate" | null>(null);
   const [chapterStats, setChapterStats] = useState({ elapsedSeconds: 0, incorrectSelections: 0 });
   const completionStarted = useRef(false);
   const reported = useRef({ lots: 0, saved: 0 });
@@ -109,6 +109,10 @@ export default function VenusFund() {
   const [downloadedCertificate, setDownloadedCertificate] = useState(false);
 
   function continueToChapterTwo() {
+    setEnding("question");
+  }
+
+  function startChapterTwo() {
     credit("INVEST");
     setEnding(null);
     dialog.current?.dispatchEvent(new CustomEvent("bbl-completion-exit", { detail: { choice: "INVEST" } }));
@@ -210,16 +214,6 @@ export default function VenusFund() {
       data-complete={percent >= 100 ? "" : undefined}
     >
       <summary hidden={selected !== null} aria-label={`${label}, ${usd(progress)} of ${usd(target)}`}>
-        <span className="fund-currency-art" aria-hidden="true">
-          <Image
-            src="/episode-one/francs-hud.webp"
-            alt=""
-            width={72}
-            height={46}
-            className="fund-currency-note"
-            priority
-          />
-        </span>
         <span className="fund-currency-readout" aria-live="polite">
           <strong className="fund-balance">{usd(displayedBalance)}</strong>
           <span className="fund-target">OF {usd(target)}</span>
@@ -267,12 +261,22 @@ export default function VenusFund() {
       ref={dialog}
       id="fund-decision"
       data-phase={phase}
-      data-cinematic-certificate={ending !== null ? "" : undefined}
+      data-cinematic-overlay={phase === "decision" && (ending === "results" || ending === "question") ? ending : undefined}
+      data-cinematic-certificate={ending === "certificate" ? "" : undefined}
       aria-labelledby="fund-question"
       onCancel={event => event.preventDefault()}
       onKeyDown={event => event.stopPropagation()}
     >
-      <div className="prologue-page" data-screen={phase === "decision" && ending === "results" ? "results" : "certificate"}>
+      <div
+        className="prologue-page"
+        data-screen={
+          phase === "decision" && ending === "results"
+            ? "results"
+            : phase === "decision" && ending === "question"
+              ? "chapter-question"
+              : "certificate"
+        }
+      >
         {phase === "decision" && ending === "results" ? (
           <ChapterResults
             stats={{
@@ -284,6 +288,23 @@ export default function VenusFund() {
             onContinueChapterTwo={continueToChapterTwo}
             onViewCertificate={() => setEnding("certificate")}
           />
+        ) : phase === "decision" && ending === "question" ? (
+          <section className="chapter-question" aria-labelledby="fund-question">
+            <p className="chapter-question-eyebrow">CHAPTER II</p>
+            <h1 id="fund-question" tabIndex={-1} className="chapter-question-prompt">
+              Why stop at one BBL when you can build a factory?
+            </h1>
+            <div className="chapter-question-actions">
+              <GameButton
+                size="large"
+                type="button"
+                id="start-chapter-two"
+                onClick={startChapterTwo}
+              >
+                START CHAPTER II
+              </GameButton>
+            </div>
+          </section>
         ) : (ending === "certificate" || phase === "complete") && <>
           <article className="fund-certificate" aria-labelledby="fund-question">
             <span className="cert-corner cert-corner-tl" aria-hidden="true">

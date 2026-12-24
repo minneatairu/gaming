@@ -94,16 +94,13 @@ test('original catalogue supports factory completion without selling any lot twi
   assert.equal(finances(fund).factory, factoryGoal);
 });
 
-test('BBL Fund HUD renders as an in-game currency counter with banknote image, animated balance, OF target, and no progress bar or percentage', () => {
+test('BBL Fund HUD renders as an in-game currency counter without banknote image, with animated balance, OF target, and no progress bar or percentage', () => {
   const fs = require('node:fs');
   const component = fs.readFileSync('app/one/VenusFund.tsx', 'utf8');
   const css = fs.readFileSync('app/one/episode-one.css', 'utf8');
 
-  // In-game banknote asset exists and is placed to the left of the balance readout.
-  assert.ok(fs.existsSync('public/episode-one/francs-hud.webp'), 'in-game banknote image should exist');
-  assert.match(component, /src="\/episode-one\/francs-hud\.webp"/);
-  assert.ok(component.indexOf('fund-currency-art') < component.indexOf('fund-currency-readout'),
-    'money image should appear to the left of the monetary balance');
+  // Top-right banknote image has been removed from the HUD counter.
+  assert.doesNotMatch(component, /francs-hud\.webp|fund-currency-art|fund-currency-note/);
 
   // Large bold balance and dynamic OF target underneath; no progress bar or percentage in summary.
   assert.match(component, /className="fund-balance"[^>]*>\{usd\(displayedBalance\)\}/);

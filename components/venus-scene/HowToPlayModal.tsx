@@ -56,7 +56,7 @@ function GameplayGuide() {
         ))}
       </ol>
       <h2>Power-ups</h2>
-      <p>Hover or focus any slot in the bottom power-ups HUD to check its ability and unlock progress. Available slots light up in green and can be activated immediately during play.</p>
+      <p>Hover or focus any slot in the bottom power-ups HUD to check its ability and unlock progress. Available slots light up in green and can be activated immediately during play. Each power-up lasts 15 seconds and can only be used once.</p>
       <ul>
         {POWERUPS.map(powerup => (
           <li key={powerup.key}>

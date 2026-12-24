@@ -140,13 +140,89 @@ test('Power-ups HUD preserves travel unlocks, persists, and activates directly w
   await env.clickSlot('odeshi');
   assert.deepEqual(env.played, ['walker', 'mother']);
   assert.equal(env.slots.mother.dataset.state, 'active');
-  assert.equal(env.slots.walker.dataset.state, 'available');
+  assert.equal(env.slots.walker.dataset.state, 'exhausted');
+  assert.equal(env.slots.walker['aria-disabled'], 'true');
+
+  // Once used, The Giant cannot be reused.
+  await env.clickSlot('walker');
+  assert.deepEqual(env.played, ['walker', 'mother']);
 
   // Reloading restores persisted distance unlocks from localStorage.
   const reload = setup(storage);
   assert.equal(reload.slots.walker.dataset.state, 'available');
   assert.equal(reload.slots.mother.dataset.state, 'available');
   assert.equal(reload.slots.odeshi.dataset.state, 'locked');
+});
+
+test('Each power-up lasts 15 seconds, reverts Venus on expiration, pauses while paused, and cannot be reused', async () => {
+  let active = true;
+  const expiring = [];
+  const env = setup(new Map(), {
+    canActivate: () => active,
+    onExpiring: (name, key) => expiring.push({ name, key }),
+  });
+  env.travel(300);
+
+  await env.clickSlot('walker');
+  assert.equal(env.slots.walker.dataset.state, 'active');
+  assert.equal(env.slotTimers.walker.hidden, false);
+  assert.equal(env.slotTimers.walker.textContent, '15s');
+
+  // Advance 5 seconds -> 10s left, no warning yet.
+  env.travel.tick(5);
+  assert.equal(env.slotTimers.walker.textContent, '10s');
+  assert.equal(expiring.length, 0);
+
+  // While paused (canActivate returns false), the timer does not count down.
+  active = false;
+  env.travel.tick(10);
+  assert.equal(env.slotTimers.walker.textContent, '10s');
+  assert.equal(env.slots.walker.dataset.state, 'active');
+
+  // Resume and advance to 2.5s remaining -> warning fires once.
+  active = true;
+  env.travel.tick(7.5);
+  assert.equal(env.slotTimers.walker.textContent, '3s');
+  assert.deepEqual(expiring, [{ name: 'The Giant', key: 'walker' }]);
+
+  // Remaining 2.5s elapses -> automatically reverts to Venus (B) and locks the slot permanently for this run.
+  env.travel.tick(2.5);
+  await Promise.resolve();
+  assert.deepEqual(env.played, ['walker', 'B']);
+  assert.equal(env.slots.walker.dataset.state, 'exhausted');
+  assert.equal(env.slots.walker['aria-disabled'], 'true');
+  assert.equal(env.slotTimers.walker.hidden, true);
+  assert.equal(env.slotStatuses.walker.textContent, 'Used');
+  assert.equal(env.changes.at(-1).name, null);
+  assert.equal(env.changes.at(-1).meta.source, 'expire');
+
+  // Clicking, pressing Digit1, or pressing gamepad LB cannot reuse The Giant.
+  await env.clickSlot('walker');
+  env.windowListeners.keydown({
+    code: 'Digit1',
+    preventDefault() {},
+    target: { closest: () => null },
+  });
+  env.gamepads[0] = {
+    index: 0,
+    connected: true,
+    buttons: Array.from({ length: 16 }, (_, idx) => ({ pressed: idx === 4 })),
+  };
+  env.travel.tick(0.05);
+  await Promise.resolve();
+  assert.deepEqual(env.played, ['walker', 'B']);
+
+  // The Chameleon is still available for its own 15 seconds, then also becomes non-reusable.
+  assert.equal(env.slots.mother.dataset.state, 'available');
+  await env.clickSlot('mother');
+  assert.equal(env.slots.mother.dataset.state, 'active');
+  assert.equal(env.slotTimers.mother.textContent, '15s');
+  env.travel.tick(15);
+  await Promise.resolve();
+  assert.deepEqual(env.played, ['walker', 'B', 'mother', 'B']);
+  assert.equal(env.slots.mother.dataset.state, 'exhausted');
+  await env.clickSlot('mother');
+  assert.deepEqual(env.played, ['walker', 'B', 'mother', 'B']);
 });
 
 test('Keyboard hotkeys (1-3) and controller buttons activate available power-ups directly', async () => {

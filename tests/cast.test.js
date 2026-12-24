@@ -72,6 +72,14 @@ test('unlocked players tint bodies and share reflective gold across accessory gr
     assert.equal(mixed.material[1], gold);
     for (const item of accessories) assert.equal(item.material, gold);
   }
+
+  // The Chameleon ('mother') adopts the active CUPID cast color (orange or emerald green).
+  for (const cupidColor of [0xff7700, 0x00a86b]) {
+    const body = { name: 'body', isMesh: true, layers: { enable() {} }, material: original };
+    finish({ traverse(fn) { fn(body); } }, 'mother', gold, (mat, hex) => { mat.rim = hex; }, () => 0, undefined, cupidColor);
+    assert.equal(body.material.color.hex, cupidColor);
+    assert.equal(body.material.rim, cupidColor);
+  }
 });
 
 test('intro Walker always wears leopard print and gold without rolling a color', () => {

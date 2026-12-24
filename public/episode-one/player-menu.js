@@ -9,6 +9,8 @@ const gamepadBindings = [
   { button: 3, key: 'odeshi' },
 ];
 const storageKey = 'bbl.walked.v1';
+const DEFAULT_POWERUP_DURATION = 15;
+const EXPIRING_WARNING_SECONDS = 3;
 
 function formatTimer(seconds) {
   const whole = Math.max(0, Math.ceil(seconds));
@@ -29,12 +31,16 @@ export function createPlayerMenu(player, onChange, syncPause, style, onUnlock, o
   const dialog = document.getElementById('players-dialog');
   const hud = document.getElementById('powerups-hud');
   const status = dialog?.querySelector('[role="status"]');
+  const powerupDuration = Math.max(1, Number(options.duration) || DEFAULT_POWERUP_DURATION);
   let distance = 0;
   let embodiment = 'B';
   let current = embodiment;
   let pending = null;
   let pendingKey = null;
   let pendingFromDialog = false;
+  let activePowerup = null;
+  let expiringPowerup = false;
+  const usedPowerups = new Set();
   const newlyUnlocked = new Set();
   const prevGamepadPressed = new Map();
   let previewTimeout = null;
@@ -50,11 +56,22 @@ export function createPlayerMenu(player, onChange, syncPause, style, onUnlock, o
     if (player.variant) {
       current = player.variant;
       if (current === 'B' || current === 'Q') embodiment = current;
+      if (activePowerup && current !== activePowerup.key) {
+        activePowerup = null;
+      }
     }
   }
 
   function getPowerupRuntime(key) {
-    return options.getPowerupStatus?.(key) ?? player.getPowerupStatus?.(key) ?? null;
+    const external = options.getPowerupStatus?.(key) ?? player.getPowerupStatus?.(key) ?? null;
+    if (external) return external;
+    if (activePowerup && activePowerup.key === key) {
+      return { remaining: activePowerup.remaining, duration: activePowerup.duration };
+    }
+    if (usedPowerups.has(key)) {
+      return { exhausted: true };
+    }
+    return null;
   }
 
   function computeSlotState(key) {
@@ -66,7 +83,7 @@ export function createPlayerMenu(player, onChange, syncPause, style, onUnlock, o
     const cooldown = Number(runtime?.cooldown) || 0;
     const cooldownDuration = Number(runtime?.cooldownDuration) || 0;
     const isActive = !locked && current === key;
-    const isExhausted = !locked && !isActive && Boolean(runtime?.exhausted || cooldown > 0);
+    const isExhausted = !locked && !isActive && Boolean(runtime?.exhausted || cooldown > 0 || usedPowerups.has(key));
     const state = locked ? 'locked' : isActive ? 'active' : isExhausted ? 'exhausted' : 'available';
     return { state, limit, remaining, duration, cooldown, cooldownDuration };
   }
@@ -154,7 +171,7 @@ export function createPlayerMenu(player, onChange, syncPause, style, onUnlock, o
           progress = cooldownDuration > 0 ? clamp01(1 - cooldown / cooldownDuration) : 0;
           statusText = `Recharging · ${timerText}`;
         } else {
-          statusText = 'Exhausted';
+          statusText = 'Used';
         }
       }
 
@@ -192,8 +209,30 @@ export function createPlayerMenu(player, onChange, syncPause, style, onUnlock, o
     renderHud();
   }
 
+  async function expireActivePowerup() {
+    if (!activePowerup || expiringPowerup || pending) return;
+    const expiredKey = activePowerup.key;
+    activePowerup = null;
+    usedPowerups.add(expiredKey);
+    expiringPowerup = true;
+    renderHud();
+    try {
+      if (player.active && !player.entranceCameraActive && current === expiredKey) {
+        await player.switchPlayer(embodiment);
+        current = embodiment;
+        onChange(embodiment, null, { source: 'expire', key: expiredKey });
+        options.onExpire?.(names[expiredKey], expiredKey);
+      }
+    } catch (error) {
+      console.warn('Could not revert expired power-up', error);
+    } finally {
+      expiringPowerup = false;
+      render();
+    }
+  }
+
   async function switchTo(key, { source = 'hud', fromDialog = false } = {}) {
-    if (pending || current === key || !player.active || player.entranceCameraActive) return false;
+    if (pending || expiringPowerup || current === key || !player.active || player.entranceCameraActive) return false;
     if (key !== 'B' && key !== 'Q') {
       if (source === 'hud' && !canActivateInGameplay()) return false;
       const { state } = computeSlotState(key);
@@ -228,7 +267,15 @@ export function createPlayerMenu(player, onChange, syncPause, style, onUnlock, o
     current = key;
     if (key === 'B' || key === 'Q') {
       embodiment = key;
+      activePowerup = null;
     } else {
+      usedPowerups.add(key);
+      activePowerup = {
+        key,
+        remaining: powerupDuration,
+        duration: powerupDuration,
+        warned: false,
+      };
       newlyUnlocked.delete(key);
       closeTooltipPreviews();
     }
@@ -385,8 +432,18 @@ export function createPlayerMenu(player, onChange, syncPause, style, onUnlock, o
   };
 
   recordTravel.sync = render;
-  recordTravel.tick = () => {
+  recordTravel.tick = (dt = 0) => {
     syncVariantFromPlayer();
+    if (activePowerup && dt > 0 && canActivateInGameplay() && !pending && !expiringPowerup) {
+      activePowerup.remaining = Math.max(0, activePowerup.remaining - dt);
+      if (!activePowerup.warned && activePowerup.remaining > 0 && activePowerup.remaining <= EXPIRING_WARNING_SECONDS) {
+        activePowerup.warned = true;
+        options.onExpiring?.(names[activePowerup.key], activePowerup.key);
+      }
+      if (activePowerup.remaining <= 0) {
+        void expireActivePowerup();
+      }
+    }
     renderHud();
     pollGamepad();
   };

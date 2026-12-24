@@ -1,6 +1,6 @@
 import { playerFootprint } from './character-contacts.js';
 import { createIdiaMetalGlints, jewelryMeshes } from '/episode-one/idia-metal-glints.js?v=light-flares';
-import { finishUnlockedPlayer } from '/episode-one/cast.js?v=walker-leopard';
+import { finishUnlockedPlayer } from '/episode-one/cast.js?v=chameleon-cupid-color-v1';
 import { applyIdiaSilver, applyIdiaFit } from '/episode-one/idia-fits.js?v=q-materials';
 import { applyBodysuitHead, createHeadMask } from '/episode-one/idia-bodysuit.js?v=playable-head-finish';
 
@@ -32,7 +32,7 @@ const movementKeys = new Map([
   ['KeyD', 'right'], ['ArrowRight', 'right'],
 ]);
 
-export function createIdiaPlayer({ THREE, loader, world, camera, controls, groundLevel, silverEnvMap, createMetalEnvMap, applyRimGlow, applyCastFill, reducedMotion = () => false, allowed, canMove, street, roofCargoHeight, jumpBoost, isEncircled = () => false, contacts, onRelocate, status, onTravel, onHeelStrike, onGumSound, style, visuals = () => true }) {
+export function createIdiaPlayer({ THREE, loader, world, camera, controls, groundLevel, silverEnvMap, createMetalEnvMap, applyRimGlow, applyCastFill, cupidColor, reducedMotion = () => false, allowed, canMove, street, roofCargoHeight, jumpBoost, isEncircled = () => false, contacts, onRelocate, status, onTravel, onHeelStrike, onGumSound, style, visuals = () => true }) {
   const root = new THREE.Group();
   root.visible = false;
   world.add(root);
@@ -205,7 +205,7 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
   }
 
   const players = new Map();
-  const prepare = createPlayerPreparer({ THREE, silverEnvMap, createMetalEnvMap, applyRimGlow, applyCastFill });
+  const prepare = createPlayerPreparer({ THREE, silverEnvMap, createMetalEnvMap, applyRimGlow, applyCastFill, cupidColor });
 
   const pendingPlayers = new Map();
   function preparePlayer(key) {
@@ -432,7 +432,7 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
       (street.entranceZ - player.z) * street.scale);
     root.rotation.y = Math.PI - player.a;
     if (wasRiding !== !!player.ride) status.textContent = player.ride ? `Riding ${player.ride.type || 'vehicle'} roof` : '';
-    const levitating = isEncircled() && !motion.airborne && character.variant !== 'walker';
+    const levitating = isEncircled() && !motion.airborne && character.variant !== 'walker' && character.variant !== 'mother';
     const levitationRate = levitating ? 3.2 : (motion.airborne ? 5.5 : 7.5);
     levitationBlend += ((levitating ? 1 : 0) - levitationBlend) * (1 - Math.exp(-levitationRate * step));
     if (levitationBlend < 0.001 && !levitating) {
@@ -701,7 +701,7 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
 
 
 // The prologue uses the same visual and animation setup without installing gameplay controls.
-export function createPlayerPreparer({ THREE, silverEnvMap, createMetalEnvMap, applyRimGlow, applyCastFill, walkerMaterial }) {
+export function createPlayerPreparer({ THREE, silverEnvMap, createMetalEnvMap, applyRimGlow, applyCastFill, walkerMaterial, cupidColor }) {
   let gold;
 
   return function prepare(model, animations, variant) {
@@ -736,7 +736,7 @@ export function createPlayerPreparer({ THREE, silverEnvMap, createMetalEnvMap, a
         gold.userData.isGolden = true;
         applyRimGlow(gold, 0xcc7700);
       }
-      finishUnlockedPlayer(model, variant, gold, applyRimGlow, Math.random, walkerMaterial);
+      finishUnlockedPlayer(model, variant, gold, applyRimGlow, Math.random, walkerMaterial, cupidColor);
       applyCastFill(model);
     } else {
       const silver = new THREE.MeshStandardMaterial({ fog: false });

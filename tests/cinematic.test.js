@@ -883,7 +883,7 @@ test('Chapter I cinematic pauses at clinic entrance with [E] Enter Clinic prompt
   assert.ok(poses.at(-1).pos.x > arrival.x + 1, 'Venus moves past arrival toward the clinic doorway');
 });
 
-test('Chapter I digital clock is transparent over the scene, omits 24 HOURS LATER, and results dividers sit flush', () => {
+test('Chapter I digital clock and completion results display cinematically over the scene without card borders or stat dividers', () => {
   const layout = readFileSync('app/layout.tsx', 'utf8');
   assert.match(layout, /https:\/\/use\.typekit\.net\/lfo3wly\.css/);
 
@@ -892,6 +892,10 @@ test('Chapter I digital clock is transparent over the scene, omits 24 HOURS LATE
   assert.match(markup, /data-clock-readout/);
   assert.doesNotMatch(markup, /data-hour-hand|data-minute-hand|bbl-time-title|24 HOURS LATER/i);
 
+  const resultsMarkup = readFileSync('app/one/ChapterResults.tsx', 'utf8');
+  assert.doesNotMatch(resultsMarkup, /data-panel-surface="glass"/);
+  assert.doesNotMatch(resultsMarkup, /chapter-results-rule/);
+
   const css = readFileSync('app/one/episode-one.css', 'utf8');
   assert.match(css, /font-family:\s*"overtime-lcd-pro",\s*sans-serif/);
   assert.match(css, /font-weight:\s*700/);
@@ -899,8 +903,12 @@ test('Chapter I digital clock is transparent over the scene, omits 24 HOURS LATE
   assert.match(css, /font-variant-numeric:\s*tabular-nums/);
   assert.match(css, /#bbl-clock\s*\{[^}]*background:\s*transparent/s);
   assert.doesNotMatch(css, /#bbl-clock\s*\{[^}]*background:\s*#000/s);
-  assert.match(css, /\.chapter-results-rule\s*\{[^}]*margin:\s*1\.1rem\s+calc\(var\(--chapter-results-pad-x\)\s*\*\s*-1\)\s+0/s);
-  assert.match(css, /\.chapter-results-stats\s*\{[^}]*margin:\s*0\s+calc\(var\(--chapter-results-pad-x\)\s*\*\s*-1\)/s);
+  assert.match(css, /#fund-decision\[data-cinematic-overlay\]::backdrop\s*\{[^}]*background:\s*transparent/s);
+  assert.match(css, /\.chapter-results\s*\{[^}]*border:\s*0;[^}]*border-radius:\s*0;[^}]*background:\s*transparent/s);
+  assert.match(css, /\.chapter-results-row\s*\{[^}]*border:\s*0;/s);
+  assert.doesNotMatch(css, /\.chapter-results-rule\s*\{/);
+  assert.match(css, /\.world-prompt\[data-cinematic-prompt="true"\],\s*\.world-prompt\[data-kind="clinic"\]\s*\{[^}]*font-size:\s*clamp\(1\.2rem/s);
+  assert.match(css, /\.world-prompt\[data-kind="clinic"\]\s+\.world-prompt-key\s*\{[^}]*min-width:\s*38px;[^}]*height:\s*38px;/s);
 });
 
 

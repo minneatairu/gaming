@@ -202,13 +202,12 @@ export default function ChapterResults({
   }, [stats.bronzesLiquidated, stats.totalProceedsUSD, stats.elapsedSeconds, stats.incorrectSelections]);
 
   return (
-    <section className="chapter-results" data-panel-surface="glass" aria-labelledby="fund-question">
+    <section className="chapter-results" aria-labelledby="fund-question">
       <header className="chapter-results-header">
         <p className="chapter-results-eyebrow">CHAPTER I</p>
         <h1 ref={headingRef} id="fund-question" tabIndex={-1} className="chapter-results-title">
           LIQUIDATION COMPLETE
         </h1>
-        <div className="chapter-results-rule" aria-hidden="true" />
       </header>
 
       <dl className="chapter-results-stats" aria-label="Chapter I statistics">

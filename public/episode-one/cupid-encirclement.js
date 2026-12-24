@@ -795,7 +795,7 @@ export function createCupidEncirclement({
     mode = 'venus';
     harassing = false;
     cooldown = 2.5;
-    proactiveCooldown = 3.5;
+    proactiveCooldown = 1.6;
     convergeElapsed = 0;
     ringTime = 0;
     scatterTime = 0;
@@ -1157,21 +1157,54 @@ export function createCupidEncirclement({
     const px = -fz;
     const pz = fx;
     const slots = [];
+    const farEnoughFromExisting = pt =>
+      slots.every(s => Math.hypot(s.x - pt.x, s.z - pt.z) >= MIN_CUPID_SPACING - 0.15);
+
     for (let i = 0; i < count; i++) {
       const offsetIdx = i - (count - 1) / 2;
-      const lateral = offsetIdx * ITEM_GUARD_SPACING;
-      const forward = ITEM_GUARD_FRONT_DIST - Math.abs(offsetIdx) * 1.1;
+      const lateral = offsetIdx * Math.max(ITEM_GUARD_SPACING, MIN_CUPID_SPACING + 0.2);
+      const forward = ITEM_GUARD_FRONT_DIST - Math.abs(offsetIdx) * 0.9;
       const candidate = {
         x: cx + fx * forward + px * lateral,
         z: cz + fz * forward + pz * lateral,
       };
-      if (canWalkStatic(candidate, fallbackPos)) {
+      if (canWalkStatic(candidate, fallbackPos) && farEnoughFromExisting(candidate)) {
         slots.push(candidate);
-      } else {
-        slots.push(
-          walkableSlotPoint(cx, cz, frontAngle + offsetIdx * 0.45, ITEM_GUARD_FRONT_DIST, 5.8, fallbackPos)
-        );
+        continue;
       }
+
+      // Search walkable spots across the front arc while preserving >= MIN_CUPID_SPACING
+      // so separateCupids never shoves seated blockers out of rest mode.
+      let picked = null;
+      const baseOffset = offsetIdx * 0.55;
+      const angleOffsets = [
+        baseOffset,
+        baseOffset + 0.28,
+        baseOffset - 0.28,
+        baseOffset + 0.58,
+        baseOffset - 0.58,
+        baseOffset + 0.92,
+        baseOffset - 0.92,
+      ];
+      const radii = [ITEM_GUARD_FRONT_DIST, ITEM_GUARD_FRONT_DIST + 2.2, ITEM_GUARD_FRONT_DIST + 4.4, 7.2];
+      for (const r of radii) {
+        for (const off of angleOffsets) {
+          const probe = {
+            x: cx + Math.cos(frontAngle + off) * r,
+            z: cz + Math.sin(frontAngle + off) * r,
+          };
+          if (canWalkStatic(probe, fallbackPos) && farEnoughFromExisting(probe)) {
+            picked = probe;
+            break;
+          }
+        }
+        if (picked) break;
+      }
+      if (picked) slots.push(picked);
+    }
+
+    if (slots.length === 0) {
+      slots.push(walkableSlotPoint(cx, cz, frontAngle, ITEM_GUARD_FRONT_DIST, 5.8, fallbackPos));
     }
     return slots;
   }
@@ -1245,15 +1278,16 @@ export function createCupidEncirclement({
     const dt = Math.min(Math.max(delta || 0, 0), 0.1);
     const available = eligibleGuards(guards);
 
-    // If gameplay isn't active, Venus is Giant ('walker'), viewer is idle, or fewer than 2 Cupids exist,
-    // stand down cleanly.
+    // If gameplay isn't active, Venus is Giant ('walker') or disguised as Chameleon ('mother'),
+    // viewer is idle, or fewer than 2 Cupids exist, stand down cleanly.
+    const disguised = venusVariant === 'mother';
     const canOperate = active && !viewerIdle && Boolean(venusPos) && venusHasWalked &&
-      venusVariant !== 'walker' && available.length >= MIN_RING_GUARDS;
+      venusVariant !== 'walker' && !disguised && available.length >= MIN_RING_GUARDS;
 
     if (!canOperate) {
       harassing = false;
-      if (phase === 'encircling' && venusVariant === 'walker') {
-        triggerScatter(guards, 'giant');
+      if (phase === 'encircling' && (venusVariant === 'walker' || disguised)) {
+        triggerScatter(guards, disguised ? 'chameleon' : 'giant');
       } else if (phase !== 'patrol') {
         clearGuardFlags(guards);
         phase = 'patrol';
@@ -1325,10 +1359,13 @@ export function createCupidEncirclement({
             ringGuards = orderGuardsAcrossFront(chosen, priorityBall.x, priorityBall.z, itemFrontAngle);
             itemBlockSlots = computeItemFrontSlots(ringCenter.x, ringCenter.z, itemFrontAngle, ringGuards.length, ringGuards[0]?.model.position);
             for (const g of guards) {
-              const inRing = ringGuards.includes(g);
+              const slotIdx = ringGuards.indexOf(g);
+              const inRing = slotIdx !== -1;
+              const slot = inRing ? itemBlockSlots[slotIdx] : null;
+              const alreadyAtSlot = Boolean(slot && Math.hypot(slot.x - g.model.position.x, slot.z - g.model.position.z) <= 2.4);
               g.encirclementManaged = inRing;
               g.encircling = false;
-              g.guardResting = false;
+              g.guardResting = alreadyAtSlot;
               g.encircleHop = 0;
             }
             started = true;
@@ -1389,10 +1426,13 @@ export function createCupidEncirclement({
             ringGuards = orderGuardsAcrossFront(chosen, proactiveBall.x, proactiveBall.z, itemFrontAngle);
             itemBlockSlots = computeItemFrontSlots(ringCenter.x, ringCenter.z, itemFrontAngle, ringGuards.length, ringGuards[0]?.model.position);
             for (const g of guards) {
-              const inRing = ringGuards.includes(g);
+              const slotIdx = ringGuards.indexOf(g);
+              const inRing = slotIdx !== -1;
+              const slot = inRing ? itemBlockSlots[slotIdx] : null;
+              const alreadyAtSlot = Boolean(slot && Math.hypot(slot.x - g.model.position.x, slot.z - g.model.position.z) <= 2.4);
               g.encirclementManaged = inRing;
               g.encircling = false;
-              g.guardResting = false;
+              g.guardResting = alreadyAtSlot;
               g.encircleHop = 0;
             }
             started = true;
@@ -1416,25 +1456,33 @@ export function createCupidEncirclement({
             const perpZ = dirX;
             const midX = venusPos.x + dirX * Math.min(dist * 0.45, 22);
             const midZ = venusPos.z + dirZ * Math.min(dist * 0.45, 22);
-            const screeners = selectNearestGuards(available, midX, midZ, Math.min(4, available.length));
-            if (screeners.length > 0) {
+            const totalScreeners = Math.min(4, available.length);
+            const goalLineCount = Math.min(2, totalScreeners);
+            const goalLineDefenders = selectNearestGuards(available, harassBall.x, harassBall.z, goalLineCount);
+            const remainingForFront = available.filter(g => !goalLineDefenders.includes(g));
+            const frontLineBlockers = selectNearestGuards(remainingForFront, midX, midZ, totalScreeners - goalLineDefenders.length);
+            const assignments = [
+              ...frontLineBlockers.map((g, idx) => ({ g, role: 'front', idx, count: frontLineBlockers.length })),
+              ...goalLineDefenders.map((g, idx) => ({ g, role: 'goal', idx, count: goalLineDefenders.length })),
+            ];
+            if (assignments.length > 0) {
               harassing = true;
               const leadDist = Math.min(dist * 0.46, 12.0);
               const frontDist = Math.min(dist * 0.42, 11.5);
-              for (let i = 0; i < screeners.length; i++) {
-                const g = screeners[i];
+              for (const { g, role, idx, count } of assignments) {
                 g.encirclementManaged = true;
                 g.encircling = false;
                 g.encircleHop = 0;
                 let tx, tz;
-                if (i < 2) {
-                  // Front-line body-blockers: plant directly across Venus's path toward the Bronze.
-                  const lateral = screeners.length === 1 ? 0 : (i === 0 ? -4.2 : 4.2);
+                if (role === 'front') {
+                  // Front-line body-blockers: plant across Venus's path toward the Bronze.
+                  const lateral = count === 1 ? 0 : (idx === 0 ? -5.5 : 5.5);
                   tx = venusPos.x + dirX * leadDist + perpX * lateral;
                   tz = venusPos.z + dirZ * leadDist + perpZ * lateral;
                 } else {
-                  // Goal-line defenders: hustle directly in front of the Bronze facing Venus.
-                  const lateral = i === 2 ? -5.4 : 5.4;
+                  // Goal-line defenders: hustle directly in front of the Bronze facing Venus
+                  // and sit down in rest mode once in position to deter her.
+                  const lateral = count === 1 ? 0 : (idx === 0 ? -5.6 : 5.6);
                   tx = harassBall.x - dirX * frontDist + perpX * lateral;
                   tz = harassBall.z - dirZ * frontDist + perpZ * lateral;
                 }
@@ -1442,11 +1490,27 @@ export function createCupidEncirclement({
                   ? { x: tx, z: tz }
                   : walkableSlotPoint(harassBall.x, harassBall.z, Math.atan2(venusPos.z - harassBall.z, venusPos.x - harassBall.x), 11.0, 8.0, g.model.position);
                 const dToTarget = Math.hypot(target.x - g.model.position.x, target.z - g.model.position.z);
-                const speed = clamp(dToTarget * 2.4, 19.0, 33.0);
                 const faceVenusYaw = Math.atan2(venusPos.x - g.model.position.x, venusPos.z - g.model.position.z);
-                g.currentWalkSpeed = speed;
-                moveGuardToward(g, target, speed, dt, dToTarget < 3.5 ? faceVenusYaw : null);
-                if (g.walkAction) g.walkAction.timeScale = clamp((speed / 10) * (g.gaitCadence || 1), 1.35, 2.5);
+                const isGoalLineDefender = role === 'goal';
+                const dToBall = Math.hypot(harassBall.x - g.model.position.x, harassBall.z - g.model.position.z);
+                if (dToTarget <= 2.6 || (isGoalLineDefender && dToBall <= ITEM_GUARD_FRONT_DIST + 5.5 && dToTarget <= 4.8)) {
+                  // Sit in rest mode once stationed in front of the item/corridor instead of standing upright.
+                  g.guardResting = true;
+                  g.currentWalkSpeed = 0;
+                  g.model.position.y = (g.groundY ?? groundLevel) + (street?.elevation?.(g.model.position) ?? 0);
+                  const turn = normalizeAngle(faceVenusYaw - g.model.rotation.y);
+                  g.model.rotation.y += turn * (1 - Math.exp(-5.5 * dt));
+                  if (g.navAgent) {
+                    g.navAgent.teleport(g.model.position);
+                    g.navRequestedTarget = null;
+                  }
+                } else {
+                  g.guardResting = false;
+                  const speed = clamp(dToTarget * 2.4, 19.0, 33.0);
+                  g.currentWalkSpeed = speed;
+                  moveGuardToward(g, target, speed, dt, dToTarget < 3.5 ? faceVenusYaw : null);
+                  if (g.walkAction) g.walkAction.timeScale = clamp((speed / 10) * (g.gaitCadence || 1), 1.35, 2.5);
+                }
               }
             }
           }
@@ -1498,8 +1562,11 @@ export function createCupidEncirclement({
           const d = Math.hypot(b.x - venusPos.x, b.z - venusPos.z);
           return d <= INTERCEPT_ANY_BALL_RANGE || (b.announced && d <= INTERCEPT_ANNOUNCED_RANGE);
         });
-        const towardVenus = Math.atan2(venusPos.z - ringCenter.z, venusPos.x - ringCenter.x);
-        itemFrontAngle += normalizeAngle(towardVenus - itemFrontAngle) * (1 - Math.exp(-3.5 * dt));
+        const anyAlreadyResting = ringGuards.some(g => g.guardResting);
+        if (!anyAlreadyResting) {
+          const towardVenus = Math.atan2(venusPos.z - ringCenter.z, venusPos.x - ringCenter.x);
+          itemFrontAngle += normalizeAngle(towardVenus - itemFrontAngle) * (1 - Math.exp(-3.5 * dt));
+        }
         orbitPhase = itemFrontAngle;
         if (!targetStillPresent || venusChasingOtherBall || ringGuards.length < MIN_RING_GUARDS || convergeElapsed >= ITEM_CONVERGE_TIMEOUT) {
           clearGuardFlags(guards);
@@ -1522,40 +1589,74 @@ export function createCupidEncirclement({
         ringRadius = ITEM_GUARD_FRONT_DIST;
         ringInnerRadius = 5.5;
         ringOuterRadius = ITEM_GUARD_FRONT_DIST + 2.6;
-        ringGuards = orderGuardsAcrossFront(ringGuards, ringCenter.x, ringCenter.z, itemFrontAngle);
-        itemBlockSlots = computeItemFrontSlots(ringCenter.x, ringCenter.z, itemFrontAngle, ringGuards.length, ringGuards[0]?.model.position);
+        if (!anyAlreadyResting || itemBlockSlots.length === 0) {
+          ringGuards = orderGuardsAcrossFront(ringGuards, ringCenter.x, ringCenter.z, itemFrontAngle);
+          itemBlockSlots = computeItemFrontSlots(ringCenter.x, ringCenter.z, itemFrontAngle, ringGuards.length, ringGuards[0]?.model.position);
+          if (itemBlockSlots.length < ringGuards.length && itemBlockSlots.length >= MIN_RING_GUARDS) {
+            const kept = ringGuards.slice(0, itemBlockSlots.length);
+            for (const g of ringGuards) {
+              if (!kept.includes(g)) {
+                g.encirclementManaged = false;
+                g.encircling = false;
+                g.guardResting = false;
+                g.encircleHop = 0;
+                g.pickNewTarget?.();
+              }
+            }
+            ringGuards = kept;
+          }
+        }
         keepBystandersClear(guards, ringCenter.x, ringCenter.z, ringRadius + 13);
 
         let closeEnough = 0;
+        let restingCount = 0;
         const n = ringGuards.length;
         for (let i = 0; i < n; i++) {
           const g = ringGuards[i];
           g.encirclementManaged = true;
           g.encircling = false;
-          g.guardResting = false;
           g.encircleHop = 0;
           const slot = itemBlockSlots[i] ?? { x: ringCenter.x + Math.cos(itemFrontAngle) * ITEM_GUARD_FRONT_DIST, z: ringCenter.z + Math.sin(itemFrontAngle) * ITEM_GUARD_FRONT_DIST };
           const distToSlot = Math.hypot(slot.x - g.model.position.x, slot.z - g.model.position.z);
-          const speed = clamp(distToSlot * 2.8, 22.0, 38.0);
           const faceVenusYaw = Math.atan2(venusPos.x - g.model.position.x, venusPos.z - g.model.position.z);
-          g.currentWalkSpeed = speed;
-          moveGuardToward(g, slot, speed, dt, distToSlot < 3.6 ? faceVenusYaw : null);
-          if (g.walkAction) g.walkAction.timeScale = clamp((speed / 10) * (g.gaitCadence || 1), 1.4, 2.6);
-          if (distToSlot <= 3.8) closeEnough++;
+          // Default to seated rest mode the moment each guard arrives in front of the item,
+          // instead of standing upright waiting for stragglers.
+          if (g.guardResting || distToSlot <= 2.4) {
+            g.guardResting = true;
+            g.currentWalkSpeed = 0;
+            g.model.position.y = (g.groundY ?? groundLevel) + (street?.elevation?.(g.model.position) ?? 0);
+            const turn = normalizeAngle(faceVenusYaw - g.model.rotation.y);
+            g.model.rotation.y += turn * (1 - Math.exp(-5.5 * dt));
+            if (g.navAgent) {
+              g.navAgent.teleport(g.model.position);
+              g.navRequestedTarget = null;
+            }
+            closeEnough++;
+            restingCount++;
+          } else {
+            g.guardResting = false;
+            const speed = clamp(distToSlot * 2.8, 22.0, 38.0);
+            g.currentWalkSpeed = speed;
+            moveGuardToward(g, slot, speed, dt, distToSlot < 3.6 ? faceVenusYaw : null);
+            if (g.walkAction) g.walkAction.timeScale = clamp((speed / 10) * (g.gaitCadence || 1), 1.4, 2.6);
+            if (distToSlot <= 3.8) closeEnough++;
+          }
         }
 
-        const needed = Math.max(MIN_RING_GUARDS, Math.ceil(n * 0.75));
-        if (closeEnough >= needed) {
+        const needed = Math.min(n, MIN_RING_GUARDS);
+        if (closeEnough >= needed || (restingCount >= 1 && convergeElapsed >= 2.5)) {
           phase = 'encircling';
           ringTime = 0;
-          itemBlockSlots = computeItemFrontSlots(ringCenter.x, ringCenter.z, itemFrontAngle, ringGuards.length, ringGuards[0]?.model.position);
+          if (itemBlockSlots.length !== ringGuards.length) {
+            itemBlockSlots = computeItemFrontSlots(ringCenter.x, ringCenter.z, itemFrontAngle, ringGuards.length, ringGuards[0]?.model.position);
+          }
           for (let i = 0; i < ringGuards.length; i++) {
             const g = ringGuards[i];
             const slot = itemBlockSlots[i];
             const distToSlot = slot ? Math.hypot(slot.x - g.model.position.x, slot.z - g.model.position.z) : 0;
             g.encirclementManaged = true;
             g.encircling = false;
-            g.guardResting = distToSlot <= 1.8;
+            g.guardResting = Boolean(g.guardResting) || distToSlot <= 2.8;
             g.encircleHop = 0;
             if (g.guardResting) g.currentWalkSpeed = 0;
           }
@@ -1615,6 +1716,7 @@ export function createCupidEncirclement({
           const g = ringGuards[i];
           g.encirclementManaged = true;
           g.encircling = false;
+          g.guardResting = false;
           g.encircleHop = 0;
           const slotAngle = ringFullCircle
             ? orbitPhase + (i * Math.PI * 2) / n
@@ -1648,6 +1750,7 @@ export function createCupidEncirclement({
           for (const g of ringGuards) {
             g.encirclementManaged = true;
             g.encircling = true;
+            g.guardResting = false;
             g.encircleHop = 0;
           }
           onLock?.({ mode: 'venus', center: { ...ringCenter }, radius: ringRadius, count: ringGuards.length, ballId: targetBallId });
@@ -1709,15 +1812,17 @@ export function createCupidEncirclement({
             const slot = itemBlockSlots[i];
             const faceVenusYaw = Math.atan2(venusPos.x - g.model.position.x, venusPos.z - g.model.position.z);
             const distToSlot = slot ? Math.hypot(slot.x - g.model.position.x, slot.z - g.model.position.z) : 0;
-            if (slot && distToSlot > 1.25 && !g.guardResting) {
-              const settleSpeed = clamp(distToSlot * 3.4, 10.0, 22.0);
+            const distToBall = Math.hypot(ringCenter.x - g.model.position.x, ringCenter.z - g.model.position.z);
+            const settledByTime = ringTime >= 2.0 && distToBall <= ITEM_GUARD_FRONT_DIST + 8.5;
+            if (slot && distToSlot > 2.4 && !g.guardResting && !settledByTime) {
+              const settleSpeed = clamp(distToSlot * 3.4, 12.0, 24.0);
               g.currentWalkSpeed = settleSpeed;
               moveGuardToward(g, slot, settleSpeed, dt, faceVenusYaw);
               if (g.walkAction) g.walkAction.timeScale = clamp((settleSpeed / 10) * (g.gaitCadence || 1), 1.1, 2.0);
             } else {
               g.guardResting = true;
               g.currentWalkSpeed = 0;
-              g.model.position.y = groundLevel + (street?.elevation?.(g.model.position) ?? 0);
+              g.model.position.y = (g.groundY ?? groundLevel) + (street?.elevation?.(g.model.position) ?? 0);
               const turn = normalizeAngle(faceVenusYaw - g.model.rotation.y);
               g.model.rotation.y += turn * (1 - Math.exp(-5.5 * dt));
               if (g.navAgent) {
@@ -1739,13 +1844,13 @@ export function createCupidEncirclement({
 
         const venusDist = Math.hypot(venusPos.x - ringCenter.x, venusPos.z - ringCenter.z);
         const footAboveGround = venusFootHeight - ringGroundY;
-        const clearedWallHeight = footAboveGround >= RING_WALL_HEIGHT * 0.68;
+        const clearedWallHeight = footAboveGround >= RING_WALL_HEIGHT * 0.65;
 
         // Check escape conditions!
         if (venusRiding) {
           triggerScatter(guards, 'ride');
         } else if (
-          (clearedWallHeight && venusDist >= ringRadius - 1.1) ||
+          clearedWallHeight ||
           venusDist >= ringRadius + 1.2
         ) {
           triggerScatter(guards, 'jump');
@@ -1763,6 +1868,7 @@ export function createCupidEncirclement({
             const g = ringGuards[i];
             g.encirclementManaged = true;
             g.encircling = true;
+            g.guardResting = false;
             const slotAngle = ringFullCircle
               ? orbitPhase + (i * Math.PI * 2) / n
               : (ringAnchorAngles[i] ?? (orbitPhase + (i * Math.PI * 2) / n)) + swayOffset;
