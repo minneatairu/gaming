@@ -4,8 +4,8 @@ import { createAuctionChances } from '/episode-one/auction-chances.js?v=cupid-va
 import { createNotifications } from '/episode-one/notifications.js?v=seated-blockade-v1';
 import { createBehaviorCoach } from '/episode-one/behavior-coach.js?v=no-home-v1';
 import { createCharacterContacts } from '/episode-one/character-contacts.js?v=seated-blockade-v1';
-import { createCupidEncirclement } from '/episode-one/cupid-encirclement.js?v=item-rest-default-v1';
-import { createCupidEncirclementAudio } from '/episode-one/cupid-encirclement-audio.js?v=ring-rosie-v1';
+import { createCupidEncirclement } from '/episode-one/cupid-encirclement.js?v=passive-observe-v1';
+import { createCupidEncirclementAudio } from '/episode-one/cupid-encirclement-audio.js?v=ring-rosie-v2';
 import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js?v=45-105';
 import { createStreetAudio } from '/episode-one/street-audio.js';
 import { createIgunStreet } from '/episode-one/igun-street.js?v=inscription-focus-v1';
@@ -1507,7 +1507,7 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
                 }
 
                 if (this.sitIdleAction) {
-                    const shouldRest = viewerIdle || Boolean(this.guardResting);
+                    const shouldRest = viewerIdle || Boolean(this.guardResting) || Boolean(this.observingVenus);
                     if (shouldRest && this.state === 'walking') {
                         this.state = 'resting';
                         this.lastStepPhase = null;
@@ -1518,7 +1518,7 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
                         this.state = 'walking';
                         this.sitIdleAction.fadeOut(0.3);
                         this.walkAction?.reset().setEffectiveTimeScale(this.gaitCadence).setEffectiveWeight(1).fadeIn(0.3).play();
-                        if (!this.encirclementManaged) this.pickNewTarget();
+                        if (!this.encirclementManaged && !this.passiveYieldTarget) this.pickNewTarget();
                     }
                 }
 
@@ -1543,6 +1543,8 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
 
                 if (!this.encirclementManaged && this.navAgent) {
                     if (this.state === 'walking') {
+                        const yieldTarget = this.passiveYieldTarget;
+                        this.currentWalkSpeed = yieldTarget ? this.walkSpeed * 1.45 : this.walkSpeed;
                         this.navAgent.updateParameters({
                             maxSpeed: Math.max(0.1, this.currentWalkSpeed),
                             radius: Math.min(NAV_CROWD_MAX_RADIUS, this.radius + 1.5),
@@ -1551,7 +1553,7 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
                         // until the guard reaches it, then resume the original patrol.
                         if (this.detour && Math.hypot(this.detour.x - this.model.position.x,
                             this.detour.z - this.model.position.z) < ARRIVAL_DISTANCE) this.detour = null;
-                        requestGuardNavigationTarget(this, this.detour ?? this.targetPosition);
+                        requestGuardNavigationTarget(this, yieldTarget ?? this.detour ?? this.targetPosition);
                     } else {
                         this.navAgent.requestMoveVelocity({ x: 0, y: 0, z: 0 });
                         const stoppedPosition = this.navAgent.position();
@@ -1565,11 +1567,11 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
                 }
 
                 if (this.state === 'walking' && !this.encirclementManaged) {
-                const direction = new THREE.Vector3().subVectors(this.targetPosition, this.model.position);
-                direction.y = 0;
+                const activeTarget = this.passiveYieldTarget ?? this.targetPosition;
+                const direction = new THREE.Vector3(activeTarget.x - this.model.position.x, 0, activeTarget.z - this.model.position.z);
                 let distance = direction.length();
 
-                if (this.groupPatternTarget) {
+                if (this.groupPatternTarget || this.passiveYieldTarget) {
                     this.targetProgressTimer = 0;
                     this.targetProgressDistance = distance;
                 } else {
@@ -1589,7 +1591,7 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
                     }
                 }
 
-                this.currentWalkSpeed = this.walkSpeed;
+                this.currentWalkSpeed = this.passiveYieldTarget ? this.walkSpeed * 1.45 : this.walkSpeed;
                 const walkingAnimationTimeScale = Math.max(
                     0.8,
                     (this.currentWalkSpeed / WALK_SPEED) * this.gaitCadence
@@ -1632,7 +1634,7 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
                         if (this.walkAction) this.walkAction.timeScale = 0;
                     }
                 } else if (distance > ARRIVAL_DISTANCE) {
-                    const waypoint = street.waypoint(this.model.position, this.targetPosition);
+                    const waypoint = street.waypoint(this.model.position, activeTarget);
                     direction.set(waypoint.x - this.model.position.x, 0, waypoint.z - this.model.position.z).normalize();
 
                     const separation = new THREE.Vector3(0, 0, 0);
@@ -2807,7 +2809,8 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
                 venusPosition, previousVenusFormationPosition);
             previousVenusFormationPosition = venusPosition?.clone() ?? null;
             const orangeGuards = guards
-                .filter((guard) => guard.id > 0 && guard.model && guard.state === 'walking')
+                .filter((guard) => guard.id > 0 && guard.model && guard.state === 'walking' &&
+                    !guard.observingVenus && !guard.passiveYieldTarget)
                 .sort((a, b) => a.id - b.id);
 
             for (const guard of guards) {
@@ -2830,12 +2833,16 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
             }
 
             if (orangeFormation.kind === 'wander' && sceneTime >= orangeFormation.nextStartAt) {
+                const centerX = orangeGuards.reduce((sum, guard) => sum + guard.model.position.x, 0) / orangeGuards.length;
+                const centerZ = orangeGuards.reduce((sum, guard) => sum + guard.model.position.z, 0) / orangeGuards.length;
+                if (venusPosition && Math.hypot(centerX - venusPosition.x, centerZ - venusPosition.z) < 30) {
+                    orangeFormation.nextStartAt = sceneTime + 6;
+                    return;
+                }
                 orangeFormation.kind = wrongItemAhead || Math.random() < 0.5 ? 'line' : 'circle';
                 orangeFormation.endsAt = sceneTime + 9 + Math.random() * 4;
                 orangeFormation.elapsed = 0;
                 orangeFormation.progress = 0;
-                const centerX = orangeGuards.reduce((sum, guard) => sum + guard.model.position.x, 0) / orangeGuards.length;
-                const centerZ = orangeGuards.reduce((sum, guard) => sum + guard.model.position.z, 0) / orangeGuards.length;
                 orangeFormation.centerX = centerX;
                 orangeFormation.centerZ = centerZ;
                 const angle = Math.random() * Math.PI * 2;
@@ -3017,8 +3024,12 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
                 },
             }));
             encirclement?.reset(guards);
+            let visibleCupids = 0;
             for (const guard of guards) {
-                if (guard.model?.visible) guard.enterRestMode(settings.reduced);
+                if (guard.model?.visible) {
+                    visibleCupids++;
+                    guard.enterRestMode(settings.reduced);
+                }
             }
             if (pickupAmountTimer) clearTimeout(pickupAmountTimer);
             pickupAmount.textContent = '';
@@ -3027,6 +3038,7 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
             interactionPrompts.hide();
             window.dispatchEvent(new Event('venus-pause'));
             resumeAudioContext();
+            cupidRingAudio.playSad(Math.max(1, visibleCupids));
             bblCinematic = createBblCinematic({
                 THREE, root: sceneRoot, world: rotatingWorld, camera, controls, street, player: idiaPlayer, ground: GROUND_LEVEL,
                 cashArrival: () => {
@@ -3316,7 +3328,7 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
                     if (duration > 0 && beat(phase) !== beat(guard.walkAction.time)) playPawStep(guard.model);
                 }
             }
-            separateCupids(guards, null, delta);
+            separateCupids(guards, null, delta, street.canWalk);
             for (const guard of guards) {
                 if (!guard.model?.visible || !guard.hasLanded || guard.handoffMotion) continue;
                 const p = guard.model.position, old = guard.previousPosition;
@@ -3328,16 +3340,25 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
                         guard.navRequestedTarget = null;
                     }
                 } else if (!street.canWalk(p, old)) {
-                    const waypoint = street.waypoint(old, guard.targetPosition);
-                    const dx = waypoint.x - old.x, dz = waypoint.z - old.z;
-                    const step = Math.min(1, guard.currentWalkSpeed * stepDelta / (Math.hypot(dx, dz) || 1));
-                    p.x = old.x + dx * step;
-                    p.z = old.z + dz * step;
-                    if (!street.canWalk(p, old)) { p.x = old.x; p.z = old.z; }
-                    if (guard.navAgent) {
-                        guard.detour = waypoint === guard.targetPosition ? null : waypoint;
-                        guard.navAgent.teleport(p);
-                        guard.navRequestedTarget = null;
+                    if (guard.encircling) {
+                        p.x = old.x;
+                        p.z = old.z;
+                        if (guard.navAgent) {
+                            guard.navAgent.teleport(p);
+                            guard.navRequestedTarget = null;
+                        }
+                    } else {
+                        const waypoint = street.waypoint(old, guard.targetPosition);
+                        const dx = waypoint.x - old.x, dz = waypoint.z - old.z;
+                        const step = Math.min(1, guard.currentWalkSpeed * stepDelta / (Math.hypot(dx, dz) || 1));
+                        p.x = old.x + dx * step;
+                        p.z = old.z + dz * step;
+                        if (!street.canWalk(p, old)) { p.x = old.x; p.z = old.z; }
+                        if (guard.navAgent) {
+                            guard.detour = waypoint === guard.targetPosition ? null : waypoint;
+                            guard.navAgent.teleport(p);
+                            guard.navRequestedTarget = null;
+                        }
                     }
                 }
                 p.y = guard.groundY + street.elevation(p) + (guard.encircleHop || 0);

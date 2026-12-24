@@ -335,11 +335,17 @@ test('Chapter I completion displays results screen with live stats and opt-in ce
   assert.match(html, /CHAPTER I/);
   assert.match(html, /LIQUIDATION COMPLETE/);
   assert.match(html, /Bronzes liquidated.*4/);
-  assert.match(html, /Total proceeds \(USD\)/);
+  assert.match(html, /<dt>Total proceeds<\/dt>/);
+  assert.doesNotMatch(html, /Total proceeds \(USD\)/);
   assert.match(html, /Time elapsed.*02:05/);
-  assert.match(html, /Incorrect selections.*2/);
+  assert.match(html, /Failed attempts.*2/);
+  assert.doesNotMatch(html, /Incorrect selections/);
   assert.match(html, /CONTINUE TO CHAPTER II.*END &amp; VIEW BBL CERTIFICATE/);
   assert.doesNotMatch(html, /chapter-results-rule|data-panel-surface="glass"/);
+
+  const entryMarkup = fs.readFileSync('app/one/EpisodeEntry.tsx', 'utf8');
+  assert.match(entryMarkup, /<p className="prologue-kicker">200 YEARS LATER<\/p>/);
+  assert.doesNotMatch(entryMarkup, /THE YEAR IS/i);
 
   // Verify VenusFund shows results when cinematic finishes, transitions to the centered Chapter II question
   // when clicking Continue to Chapter II, and launches Chapter II (INVEST) from that screen.

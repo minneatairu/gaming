@@ -3,11 +3,20 @@
 // lock into a rotating linked ring wall that blocks walking escape,
 // and scatter playfully when Venus jumps out over the circle.
 
-const INTERCEPT_ANNOUNCED_RANGE = 78;
-const INTERCEPT_ANY_BALL_RANGE = 56;
-const INTERCEPT_ABORT_RANGE = 94;
-const HARASS_RANGE = 125;
-const PROACTIVE_GUARD_RANGE = 180;
+const INTERCEPT_ANNOUNCED_RANGE = 42;
+const INTERCEPT_ANY_BALL_RANGE = 32;
+const INTERCEPT_ABORT_RANGE = 52;
+const HARASS_RANGE = 46;
+const PROACTIVE_GUARD_RANGE = 140;
+const PROACTIVE_VENUS_RANGE = 68;
+const PROACTIVE_VENUS_UNANNOUNCED_RANGE = 52;
+const PROACTIVE_VENUS_ABORT_RANGE = 96;
+const OBSERVE_WATCH_ENTER = 44;
+const OBSERVE_WATCH_EXIT = 50;
+const OBSERVE_YIELD_ENTER = 17.5;
+const OBSERVE_YIELD_EXIT = 19.5;
+const OBSERVE_PATH_LOOKAHEAD = 25;
+const OBSERVE_PATH_HALF_WIDTH = 10.5;
 const ITEM_RING_CLEARANCE = 24;
 const PROACTIVE_INTERCEPT_ITEM_CHANCE = 0.45;
 const DEFENDED_BALL_GRACE = 5.5;
@@ -22,7 +31,8 @@ const RING_RIBBON_HEIGHT = 4.35;
 const SPARKLE_COUNT = 44;
 const HEART_SKY_HEIGHT = 76;
 const LEVITATION_MOTE_COUNT = 26;
-const RIBBON_SEGMENTS_PER_ARC = 10;
+const RIBBON_SEGMENTS_PER_ARC = 24;
+const HALO_TUBE_RATIO = 0.016;
 const MIN_CUPID_SPACING = 10.6; // world units center-to-center so Cupids never squeeze together
 const MAX_RING_GUARDS = 4;
 const MAX_ITEM_BLOCKERS = 3;
@@ -30,7 +40,10 @@ const ITEM_GUARD_FRONT_DIST = 9.0;
 const ITEM_GUARD_SPACING = 10.4;
 const PREFERRED_MIN_RING_GUARDS = 3;
 const MIN_RING_GUARDS = 2;
-const SPACE_PROBE_COUNT = 24;
+const SPACE_PROBE_COUNT = 36;
+const FULL_CIRCLE_SAMPLES = 36;
+const SLOT_CLEARANCE_MARGIN = 1.6;
+const MAX_PARTIAL_SWAY = 0.18;
 
 function normalizeAngle(a) {
   return Math.atan2(Math.sin(a), Math.cos(a));
@@ -257,6 +270,148 @@ function createSpectralMoteTexture(THREE, palette) {
   return texture;
 }
 
+function createHypnoticBandTexture(THREE, repeats = 6) {
+  if (typeof document === 'undefined') return null;
+  const width = 256;
+  const height = 32;
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+
+  ctx.clearRect(0, 0, width, height);
+  // Smooth sinusoidal luminous pulse wave along U (hypnotic flowing glow, no hard dashes)
+  const img = ctx.createImageData(width, height);
+  const data = img.data;
+  for (let x = 0; x < width; x++) {
+    const u = (x / width) * Math.PI * 2;
+    const wave = 0.42 + 0.58 * Math.pow(0.5 + 0.5 * Math.sin(u), 1.4);
+    for (let y = 0; y < height; y++) {
+      const vNorm = Math.abs((y + 0.5) / height - 0.5) * 2;
+      const core = 0.58 + 0.42 * Math.cos(vNorm * Math.PI * 0.5);
+      const alpha = Math.round(clamp(wave * core, 0, 1) * 255);
+      const idx = (y * width + x) * 4;
+      data[idx] = 255;
+      data[idx + 1] = 255;
+      data[idx + 2] = 255;
+      data[idx + 3] = alpha;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.wrapS = THREE.RepeatWrapping;
+  texture.wrapT = THREE.RepeatWrapping;
+  texture.repeat.set(repeats, 1);
+  return texture;
+}
+
+// Fill a pre-allocated non-indexed 4-sided cylindrical tube BufferGeometry around a closed loop
+// of points with an exact uniform world-space tube radius so every Ring Around the Rosie line
+// has identical thickness from every viewing angle.
+function writeUniformClosedTube(pts, segCount, tubeRadius, posArray, uvArray) {
+  if (segCount < 3) return 0;
+  const ringX = new Float32Array((segCount + 1) * 4);
+  const ringY = new Float32Array((segCount + 1) * 4);
+  const ringZ = new Float32Array((segCount + 1) * 4);
+
+  for (let k = 0; k <= segCount; k++) {
+    const idx = k % segCount;
+    const prevIdx = (idx - 1 + segCount) % segCount;
+    const nextIdx = (idx + 1) % segCount;
+    const px = pts[idx * 3];
+    const py = pts[idx * 3 + 1];
+    const pz = pts[idx * 3 + 2];
+
+    let tx = pts[nextIdx * 3] - pts[prevIdx * 3];
+    let ty = pts[nextIdx * 3 + 1] - pts[prevIdx * 3 + 1];
+    let tz = pts[nextIdx * 3 + 2] - pts[prevIdx * 3 + 2];
+    const tLen = Math.hypot(tx, ty, tz) || 1;
+    tx /= tLen;
+    ty /= tLen;
+    tz /= tLen;
+
+    // Orthonormal cross-section frame (N = normalize(T x Up), B = normalize(N x T))
+    let nx = -tz;
+    let ny = 0;
+    let nz = tx;
+    const nLen = Math.hypot(nx, ny, nz);
+    if (nLen > 1e-4) {
+      nx /= nLen;
+      nz /= nLen;
+    } else {
+      nx = 1;
+      ny = 0;
+      nz = 0;
+    }
+    let bx = ny * tz - nz * ty;
+    let by = nz * tx - nx * tz;
+    let bz = nx * ty - ny * tx;
+    const bLen = Math.hypot(bx, by, bz) || 1;
+    bx /= bLen;
+    by /= bLen;
+    bz /= bLen;
+
+    const base = k * 4;
+    ringX[base] = px + nx * tubeRadius;
+    ringY[base] = py + ny * tubeRadius;
+    ringZ[base] = pz + nz * tubeRadius;
+
+    ringX[base + 1] = px + bx * tubeRadius;
+    ringY[base + 1] = py + by * tubeRadius;
+    ringZ[base + 1] = pz + bz * tubeRadius;
+
+    ringX[base + 2] = px - nx * tubeRadius;
+    ringY[base + 2] = py - ny * tubeRadius;
+    ringZ[base + 2] = pz - nz * tubeRadius;
+
+    ringX[base + 3] = px - bx * tubeRadius;
+    ringY[base + 3] = py - by * tubeRadius;
+    ringZ[base + 3] = pz - bz * tubeRadius;
+  }
+
+  let vPtr = 0;
+  for (let i = 0; i < segCount; i++) {
+    const u0 = i / segCount;
+    const u1 = (i + 1) / segCount;
+    const aBase = i * 4;
+    const bBase = (i + 1) * 4;
+    for (let f = 0; f < 4; f++) {
+      const fNext = (f + 1) & 3;
+      const v0 = f * 0.25;
+      const v1 = (f + 1) * 0.25;
+
+      const a0 = aBase + f;
+      const a1 = aBase + fNext;
+      const b0 = bBase + f;
+      const b1 = bBase + fNext;
+
+      // Triangle 1: a0 -> b0 -> b1
+      posArray[vPtr * 3] = ringX[a0]; posArray[vPtr * 3 + 1] = ringY[a0]; posArray[vPtr * 3 + 2] = ringZ[a0];
+      uvArray[vPtr * 2] = u0; uvArray[vPtr * 2 + 1] = v0; vPtr++;
+
+      posArray[vPtr * 3] = ringX[b0]; posArray[vPtr * 3 + 1] = ringY[b0]; posArray[vPtr * 3 + 2] = ringZ[b0];
+      uvArray[vPtr * 2] = u1; uvArray[vPtr * 2 + 1] = v0; vPtr++;
+
+      posArray[vPtr * 3] = ringX[b1]; posArray[vPtr * 3 + 1] = ringY[b1]; posArray[vPtr * 3 + 2] = ringZ[b1];
+      uvArray[vPtr * 2] = u1; uvArray[vPtr * 2 + 1] = v1; vPtr++;
+
+      // Triangle 2: a0 -> b1 -> a1
+      posArray[vPtr * 3] = ringX[a0]; posArray[vPtr * 3 + 1] = ringY[a0]; posArray[vPtr * 3 + 2] = ringZ[a0];
+      uvArray[vPtr * 2] = u0; uvArray[vPtr * 2 + 1] = v0; vPtr++;
+
+      posArray[vPtr * 3] = ringX[b1]; posArray[vPtr * 3 + 1] = ringY[b1]; posArray[vPtr * 3 + 2] = ringZ[b1];
+      uvArray[vPtr * 2] = u1; uvArray[vPtr * 2 + 1] = v1; vPtr++;
+
+      posArray[vPtr * 3] = ringX[a1]; posArray[vPtr * 3 + 1] = ringY[a1]; posArray[vPtr * 3 + 2] = ringZ[a1];
+      uvArray[vPtr * 2] = u0; uvArray[vPtr * 2 + 1] = v1; vPtr++;
+    }
+  }
+  return vPtr;
+}
+
 function createRingVisuals(THREE, world, colorHex) {
   if (!THREE || !world) return null;
 
@@ -266,40 +421,57 @@ function createRingVisuals(THREE, world, colorHex) {
   group.visible = false;
   world.add(group);
 
-  // 1. Scalloped catenary garland / linked-hands glowing ribbon between Cupids
-  const maxRibbonPoints = 8 * RIBBON_SEGMENTS_PER_ARC + 1;
-  const ribbonPositions = new Float32Array(maxRibbonPoints * 3);
+  // 1. Twin counter-weaving hypnotic glowing garlands between Cupids (exact uniform tube width)
+  const maxRibbonSegments = 8 * RIBBON_SEGMENTS_PER_ARC;
+  const maxTubeVertices = maxRibbonSegments * 24;
+  const ribbonCurvePoints = new Float32Array((maxRibbonSegments + 1) * 3);
+  const accentCurvePoints = new Float32Array((maxRibbonSegments + 1) * 3);
+
+  const ribbonPositions = new Float32Array(maxTubeVertices * 3);
+  const ribbonUvs = new Float32Array(maxTubeVertices * 2);
   const ribbonGeo = new THREE.BufferGeometry();
   ribbonGeo.setAttribute('position', new THREE.BufferAttribute(ribbonPositions, 3));
+  ribbonGeo.setAttribute('uv', new THREE.BufferAttribute(ribbonUvs, 2));
   ribbonGeo.setDrawRange(0, 0);
 
-  const ribbonMat = new THREE.LineBasicMaterial({
+  const ribbonTex = createHypnoticBandTexture(THREE, 8);
+  const ribbonMat = new THREE.MeshBasicMaterial({
+    map: ribbonTex,
     color: palette.baseHex,
     transparent: true,
     opacity: 0,
+    side: THREE.DoubleSide,
     blending: THREE.AdditiveBlending,
     depthWrite: false,
     toneMapped: false,
   });
-  const ribbonLine = new THREE.Line(ribbonGeo, ribbonMat);
+  const ribbonLine = new THREE.Mesh(ribbonGeo, ribbonMat);
   ribbonLine.frustumCulled = false;
+  ribbonLine.renderOrder = 3;
   group.add(ribbonLine);
 
-  // Second slightly higher pale Cupid-tinted accent thread for depth
-  const accentPositions = new Float32Array(maxRibbonPoints * 3);
+  // Counter-phased twin hypnotic helix strand with identical uniform width
+  const accentPositions = new Float32Array(maxTubeVertices * 3);
+  const accentUvs = new Float32Array(maxTubeVertices * 2);
   const accentGeo = new THREE.BufferGeometry();
   accentGeo.setAttribute('position', new THREE.BufferAttribute(accentPositions, 3));
+  accentGeo.setAttribute('uv', new THREE.BufferAttribute(accentUvs, 2));
   accentGeo.setDrawRange(0, 0);
-  const accentMat = new THREE.LineBasicMaterial({
+
+  const accentTex = createHypnoticBandTexture(THREE, 8);
+  const accentMat = new THREE.MeshBasicMaterial({
+    map: accentTex,
     color: palette.paleHex,
     transparent: true,
     opacity: 0,
+    side: THREE.DoubleSide,
     blending: THREE.AdditiveBlending,
     depthWrite: false,
     toneMapped: false,
   });
-  const accentLine = new THREE.Line(accentGeo, accentMat);
+  const accentLine = new THREE.Mesh(accentGeo, accentMat);
   accentLine.frustumCulled = false;
+  accentLine.renderOrder = 3;
   group.add(accentLine);
 
   // 2. Pink hearts drifting high up into the sky from the encircling ring
@@ -389,10 +561,16 @@ function createRingVisuals(THREE, world, colorHex) {
   veilMesh.renderOrder = 3;
   levitationGroup.add(veilMesh);
 
-  // Unit-radius torus scaled to auraRadius so luminous rings orbit around Venus's hovering body
-  const haloGeo = new THREE.TorusGeometry(1, 0.022, 10, 64);
+  // Unit-radius torus with uniform tube thickness shared across all hypnotic levitation rings
+  const haloGeo = new THREE.TorusGeometry(1, HALO_TUBE_RATIO, 12, 80);
+  const haloTextures = [
+    createHypnoticBandTexture(THREE, 5),
+    createHypnoticBandTexture(THREE, 5),
+    createHypnoticBandTexture(THREE, 5),
+  ];
   const haloMaterials = [
     new THREE.MeshBasicMaterial({
+      map: haloTextures[0],
       color: palette.midHex,
       transparent: true,
       opacity: 0,
@@ -401,6 +579,7 @@ function createRingVisuals(THREE, world, colorHex) {
       toneMapped: false,
     }),
     new THREE.MeshBasicMaterial({
+      map: haloTextures[1],
       color: palette.paleHex,
       transparent: true,
       opacity: 0,
@@ -409,6 +588,7 @@ function createRingVisuals(THREE, world, colorHex) {
       toneMapped: false,
     }),
     new THREE.MeshBasicMaterial({
+      map: haloTextures[2],
       color: palette.lightHex,
       transparent: true,
       opacity: 0,
@@ -509,35 +689,28 @@ function createRingVisuals(THREE, world, colorHex) {
       veilMesh.rotation.y = reducedMotion ? 0 : -ringTime * 0.46;
       veilMat.opacity = levitationAlpha * (reducedMotion ? 0.18 : 0.24 + Math.sin(ringTime * 2.4) * 0.05);
 
-      // Luminous 3D levitation circles orbiting around Venus's hovering body (waist, torso & shoulders)
+      // Synchronized gyroscopic levitation rings orbiting Venus — all identical diameter & tube width
       {
-        const centerHalo = haloMeshes[0];
-        const centerMat = haloMaterials[0];
-        centerHalo.position.set(
-          vx,
-          groundY + lift + 5.2 + (reducedMotion ? 0 : Math.sin(ringTime * 1.9) * 0.75),
-          vz,
-        );
-        centerHalo.scale.setScalar(auraRadius * breathe);
-        centerHalo.rotation.x = Math.PI / 2 + (reducedMotion ? 0.12 : Math.sin(ringTime * 1.15) * 0.22);
-        centerHalo.rotation.y = reducedMotion ? -0.1 : Math.cos(ringTime * 0.95) * 0.18;
-        centerHalo.rotation.z = reducedMotion ? 0 : ringTime * 0.55;
-        centerMat.opacity = levitationAlpha * (0.78 + (reducedMotion ? 0 : Math.sin(ringTime * 2.5) * 0.1));
-
-        for (let i = 1; i < haloMeshes.length; i++) {
+        const phaseStep = (Math.PI * 2) / haloMeshes.length;
+        for (let i = 0; i < haloMeshes.length; i++) {
           const halo = haloMeshes[i];
           const mat = haloMaterials[i];
-          const offset = (i - 1) * 0.5;
-          const cycle = reducedMotion ? (0.26 + (i - 1) * 0.44) : (ringTime * 0.28 + offset) % 1;
-          const envelope = Math.sin(cycle * Math.PI);
-          const haloY = groundY + lift + 1.2 + cycle * 9.6;
-          const haloScale = auraRadius * (i === 1 ? (1.08 - cycle * 0.16) : (0.94 + envelope * 0.16));
+          const phase = i * phaseStep;
+          const dir = i % 2 === 0 ? 1 : -1;
+          const wave = reducedMotion ? Math.sin(phase) : Math.sin(ringTime * 1.65 + phase);
+          const tiltWave = reducedMotion ? Math.cos(phase) : Math.cos(ringTime * 1.15 + phase);
+          const haloY = groundY + lift + 5.4 + wave * 1.55;
           halo.position.set(vx, haloY, vz);
-          halo.scale.setScalar(haloScale);
-          halo.rotation.x = Math.PI / 2 + (reducedMotion ? (i === 1 ? -0.14 : 0.16) : Math.sin(ringTime * 1.35 + i * 2.1) * 0.24);
-          halo.rotation.y = reducedMotion ? (i === 1 ? 0.12 : -0.14) : Math.cos(ringTime * 1.1 + i * 1.6) * 0.20;
-          halo.rotation.z = reducedMotion ? 0 : ringTime * (i === 1 ? -0.62 : 0.48);
-          mat.opacity = levitationAlpha * (0.22 + envelope * 0.66);
+          // Lock every levitation ring to the exact same radius so none appears larger or thicker
+          halo.scale.setScalar(auraRadius);
+          halo.rotation.x = Math.PI / 2 + (reducedMotion ? 0.24 * dir : Math.sin(ringTime * 1.25 + phase) * 0.38);
+          halo.rotation.y = reducedMotion ? 0.22 * tiltWave : Math.cos(ringTime * 1.05 + phase) * 0.34;
+          halo.rotation.z = reducedMotion ? phase : ringTime * 1.45 * dir + phase;
+          if (haloTextures[i] && !reducedMotion) {
+            haloTextures[i].offset.x = (haloTextures[i].offset.x - dt * 1.35 * dir + 1) % 1;
+          }
+          const pulse = reducedMotion ? 0.14 : (0.5 + 0.5 * Math.sin(ringTime * 2.8 + phase)) * 0.28;
+          mat.opacity = levitationAlpha * (0.64 + pulse);
         }
       }
 
@@ -569,10 +742,34 @@ function createRingVisuals(THREE, world, colorHex) {
 
     if (!showRing) return;
 
-    // Ribbon connecting adjacent Cupids in catenary arcs (like linked hands)
+    // Twin hypnotic braided garlands connecting adjacent Cupids at the exact same tube width as the halos
+    const auraRadius = clamp((radius || 10.6) * 0.56, 5.4, 9.2);
+    const uniformTubeRadius = auraRadius * HALO_TUBE_RATIO;
     const count = Math.min(ringGuards.length, 8);
     if (count >= MIN_RING_GUARDS) {
       let ptr = 0;
+      const totalSegs = count * RIBBON_SEGMENTS_PER_ARC;
+      const writeHelixPoint = (baseX, baseY, baseZ, sampleIdx) => {
+        const loopFrac = sampleIdx / totalSegs;
+        const helixPhase = loopFrac * Math.PI * 2 * 4 - (reducedMotion ? 0 : ringTime * 3.4);
+        const vWave = Math.sin(helixPhase) * (reducedMotion ? 0.32 : 0.56);
+        const rWave = Math.cos(helixPhase) * (reducedMotion ? 0.18 : 0.34);
+        const dx = baseX - cx;
+        const dz = baseZ - cz;
+        const radLen = Math.hypot(dx, dz) || 1;
+        const outX = dx / radLen;
+        const outZ = dz / radLen;
+
+        ribbonCurvePoints[ptr * 3] = baseX + outX * rWave;
+        ribbonCurvePoints[ptr * 3 + 1] = baseY + vWave;
+        ribbonCurvePoints[ptr * 3 + 2] = baseZ + outZ * rWave;
+
+        accentCurvePoints[ptr * 3] = baseX - outX * rWave;
+        accentCurvePoints[ptr * 3 + 1] = baseY - vWave;
+        accentCurvePoints[ptr * 3 + 2] = baseZ - outZ * rWave;
+        ptr++;
+      };
+
       if (count === 2) {
         // Bow the two ribbon arcs smoothly around the ring perimeter so they never cut across Venus.
         const a = ringGuards[0].model.position;
@@ -594,17 +791,11 @@ function createRingVisuals(THREE, world, colorHex) {
             const t = s / RIBBON_SEGMENTS_PER_ARC;
             const theta = arc.startAng + arc.sweep * t;
             const rr = arc.startR + (arc.endR - arc.startR) * t;
-            const sag = Math.sin(t * Math.PI) * (reducedMotion ? 0.5 : 0.65 + Math.sin(ringTime * 5.2 + arc.idx) * 0.2);
+            const sag = Math.sin(t * Math.PI) * (reducedMotion ? 0.45 : 0.62 + Math.sin(ringTime * 3.8 + arc.idx) * 0.18);
             const x = cx + Math.cos(theta) * rr;
             const z = cz + Math.sin(theta) * rr;
             const y = arc.startY + (arc.endY - arc.startY) * t - sag;
-            ribbonPositions[ptr * 3] = x;
-            ribbonPositions[ptr * 3 + 1] = y;
-            ribbonPositions[ptr * 3 + 2] = z;
-            accentPositions[ptr * 3] = x;
-            accentPositions[ptr * 3 + 1] = y + 0.45;
-            accentPositions[ptr * 3 + 2] = z;
-            ptr++;
+            writeHelixPoint(x, y, z, ptr);
           }
         }
       } else {
@@ -617,7 +808,7 @@ function createRingVisuals(THREE, world, colorHex) {
           const rB = Math.hypot(b.x - cx, b.z - cz);
           for (let s = 0; s < RIBBON_SEGMENTS_PER_ARC; s++) {
             const t = s / RIBBON_SEGMENTS_PER_ARC;
-            const sag = Math.sin(t * Math.PI) * (reducedMotion ? 0.55 : 0.7 + Math.sin(ringTime * 5.2 + i) * 0.22);
+            const sag = Math.sin(t * Math.PI) * (reducedMotion ? 0.5 : 0.65 + Math.sin(ringTime * 3.8 + i) * 0.18);
             let x = a.x + (b.x - a.x) * t;
             let z = a.z + (b.z - a.z) * t;
             // With 3-4 Cupids, bow the chord outward onto the circular ring perimeter so the ribbon never cuts across Venus.
@@ -633,32 +824,30 @@ function createRingVisuals(THREE, world, colorHex) {
               z = cz + rz * scaleR;
             }
             const y = aY + (bY - aY) * t - sag;
-            ribbonPositions[ptr * 3] = x;
-            ribbonPositions[ptr * 3 + 1] = y;
-            ribbonPositions[ptr * 3 + 2] = z;
-
-            accentPositions[ptr * 3] = x;
-            accentPositions[ptr * 3 + 1] = y + 0.45;
-            accentPositions[ptr * 3 + 2] = z;
-            ptr++;
+            writeHelixPoint(x, y, z, ptr);
           }
         }
       }
-      // Close the loop back to first point
-      ribbonPositions[ptr * 3] = ribbonPositions[0];
-      ribbonPositions[ptr * 3 + 1] = ribbonPositions[1];
-      ribbonPositions[ptr * 3 + 2] = ribbonPositions[2];
-      accentPositions[ptr * 3] = accentPositions[0];
-      accentPositions[ptr * 3 + 1] = accentPositions[1];
-      accentPositions[ptr * 3 + 2] = accentPositions[2];
-      ptr++;
 
-      ribbonGeo.setDrawRange(0, ptr);
+      const ribbonVerts = writeUniformClosedTube(ribbonCurvePoints, ptr, uniformTubeRadius, ribbonPositions, ribbonUvs);
+      const accentVerts = writeUniformClosedTube(accentCurvePoints, ptr, uniformTubeRadius, accentPositions, accentUvs);
+
+      ribbonGeo.setDrawRange(0, ribbonVerts);
       ribbonGeo.attributes.position.needsUpdate = true;
-      accentGeo.setDrawRange(0, ptr);
+      ribbonGeo.attributes.uv.needsUpdate = true;
+      accentGeo.setDrawRange(0, accentVerts);
       accentGeo.attributes.position.needsUpdate = true;
-      ribbonMat.opacity = visualAlpha * 0.88;
-      accentMat.opacity = visualAlpha * 0.65;
+      accentGeo.attributes.uv.needsUpdate = true;
+
+      if (!reducedMotion) {
+        if (ribbonTex) ribbonTex.offset.x = (ribbonTex.offset.x - dt * 1.15 + 1) % 1;
+        if (accentTex) accentTex.offset.x = (accentTex.offset.x + dt * 1.15 + 1) % 1;
+      }
+
+      const shimmerA = reducedMotion ? 0.86 : 0.74 + 0.2 * Math.sin(ringTime * 3.1);
+      const shimmerB = reducedMotion ? 0.78 : 0.74 + 0.2 * Math.cos(ringTime * 3.1);
+      ribbonMat.opacity = visualAlpha * shimmerA;
+      accentMat.opacity = visualAlpha * shimmerB;
     } else {
       ribbonGeo.setDrawRange(0, 0);
       accentGeo.setDrawRange(0, 0);
@@ -691,8 +880,10 @@ function createRingVisuals(THREE, world, colorHex) {
     levitationGroup.removeFromParent();
     ribbonGeo.dispose();
     ribbonMat.dispose();
+    ribbonTex?.dispose();
     accentGeo.dispose();
     accentMat.dispose();
+    accentTex?.dispose();
     sparkleGeo.dispose();
     sparkleMat.dispose();
     heartTex?.dispose();
@@ -706,6 +897,7 @@ function createRingVisuals(THREE, world, colorHex) {
     veilMat.dispose();
     veilTex?.dispose();
     haloGeo.dispose();
+    for (const tex of haloTextures) tex?.dispose();
     for (const mat of haloMaterials) mat.dispose();
     moteGeo.dispose();
     moteMat.dispose();
@@ -730,6 +922,7 @@ export function createCupidEncirclement({
   let phase = 'patrol'; // 'patrol' | 'converging' | 'encircling' | 'scattering'
   let mode = 'venus'; // 'venus' (trap Venus inside) | 'item' (proactively encircle & block a Bronze)
   let harassing = false;
+  let observingCount = 0;
   let cooldown = 1.6;
   let proactiveCooldown = 2.4;
   let convergeElapsed = 0;
@@ -746,6 +939,7 @@ export function createCupidEncirclement({
   let ringGuards = [];
   let ringFullCircle = true;
   let ringAnchorAngles = [];
+  let ringAnchorSlots = [];
   let itemFrontAngle = 0;
   let itemBlockSlots = [];
   let targetBallId = null;
@@ -773,7 +967,7 @@ export function createCupidEncirclement({
   function eligibleGuards(guards) {
     return guards.filter(
       g => g && g.model?.visible && g.hasLanded !== false &&
-        (g.state === 'walking' || (g.state === 'resting' && g.guardResting)) &&
+        (g.state === 'walking' || (g.state === 'resting' && (g.guardResting || g.observingVenus))) &&
         !g.handoffMotion && !g.performanceRetired
     );
   }
@@ -783,9 +977,13 @@ export function createCupidEncirclement({
       g.encirclementManaged = false;
       g.encircling = false;
       g.guardResting = false;
+      g.observingVenus = false;
+      g.passiveYieldTarget = null;
       g.encircleHop = 0;
     }
     ringGuards = [];
+    ringAnchorAngles = [];
+    ringAnchorSlots = [];
     itemBlockSlots = [];
     scatterTargets.clear();
   }
@@ -794,6 +992,7 @@ export function createCupidEncirclement({
     phase = 'patrol';
     mode = 'venus';
     harassing = false;
+    observingCount = 0;
     cooldown = 2.5;
     proactiveCooldown = 1.6;
     convergeElapsed = 0;
@@ -841,7 +1040,7 @@ export function createCupidEncirclement({
         nearestDist = d;
         nearest = entry;
       }
-      if (closing >= 4.0 && d <= INTERCEPT_ANNOUNCED_RANGE) {
+      if (closing >= 4.0 && d <= HARASS_RANGE) {
         const score = d - closing * 1.4 - (b.announced ? 14 : 0);
         if (score < headingScore) {
           headingScore = score;
@@ -855,8 +1054,9 @@ export function createCupidEncirclement({
     return announced || nearest;
   }
 
-  // Pick a valid uncollected Bronze that Cupids can proactively run to and block/encircle
-  // before Venus reaches it. Prioritizes the Bronze Venus is heading toward or nearest to.
+  // Pick a valid uncollected Bronze that Cupids can proactively guard once Venus
+  // begins approaching its stretch of Igùn Street. While she is simply exploring
+  // elsewhere, Cupids stay passive and observant rather than sprinting across the street.
   function findProactiveBall(venusPos, balls, available) {
     if (!balls?.length || !available.length) return null;
     const minGuardDist = (ball) => {
@@ -874,11 +1074,12 @@ export function createCupidEncirclement({
       if (defendedBallId && b.id === defendedBallId && defendedBallTimer > 0) continue;
       const venusDist = Math.hypot(b.x - venusPos.x, b.z - venusPos.z);
       if (venusDist < ITEM_RING_CLEARANCE) continue;
+      const closing = closingRateToward(venusPos, b);
+      const baseVenusCap = b.announced ? PROACTIVE_VENUS_RANGE : PROACTIVE_VENUS_UNANNOUNCED_RANGE;
+      const venusCap = closing >= 3.0 ? Math.max(baseVenusCap, PROACTIVE_VENUS_RANGE + 8) : baseVenusCap;
+      if (venusDist > venusCap) continue;
       const guardDist = minGuardDist(b);
       if (guardDist > PROACTIVE_GUARD_RANGE) continue;
-      const closing = closingRateToward(venusPos, b);
-      // Strongly prefer the Bronze Venus is actually walking toward, or the announced Bronze
-      // near her path, rather than camping on a distant irrelevant ball.
       const score = venusDist * 0.72 + guardDist * 0.28 - (b.announced ? 26 : 0) - Math.max(0, closing) * 2.2;
       if (score < bestScore) {
         bestScore = score;
@@ -888,8 +1089,8 @@ export function createCupidEncirclement({
     return best;
   }
 
-  // Pick a valid non-grace Bronze within active harassment range so patrolling Cupids
-  // aggressively sprint into Venus's path to body-block and waste her time.
+  // Pick a valid non-grace Bronze only when Venus is genuinely approaching it so Cupids
+  // become alert and obstruct her approach without interfering when she is just walking the street.
   function findHarassBall(venusPos, balls) {
     if (!balls?.length) return null;
     let best = null;
@@ -900,13 +1101,94 @@ export function createCupidEncirclement({
       const d = Math.hypot(b.x - venusPos.x, b.z - venusPos.z);
       if (d > HARASS_RANGE) continue;
       const closing = closingRateToward(venusPos, b);
-      const score = d - (b.announced ? 22 : 0) - Math.max(0, closing) * 2.5;
+      const approaching = d <= INTERCEPT_ANY_BALL_RANGE ||
+        (b.announced && d <= INTERCEPT_ANNOUNCED_RANGE) ||
+        (closing >= 3.0 && d <= HARASS_RANGE);
+      if (!approaching) continue;
+      const score = d - (b.announced ? 16 : 0) - Math.max(0, closing) * 2.5;
       if (score < bestScore) {
         bestScore = score;
         best = { ...b, dist: d, closing };
       }
     }
     return best;
+  }
+
+  // While Venus is simply exploring Igùn Street (not approaching an auction item), nearby Cupids
+  // stay passive and calmly observe her from a respectful distance — stepping aside if she walks
+  // directly toward them so they never obstruct her from simply walking.
+  function updatePassiveObservation(available, venusPos, venusRiding, prevObserving, dt) {
+    observingCount = 0;
+    if (!venusPos || venusRiding) return;
+    const vSpeed = Math.hypot(venusVel.x, venusVel.z);
+    const moving = vSpeed > 1.0;
+    const vDirX = moving ? venusVel.x / vSpeed : 0;
+    const vDirZ = moving ? venusVel.z / vSpeed : 0;
+
+    for (const g of available) {
+      if (g.encirclementManaged || g.encircling) continue;
+      const p = g.model.position;
+      const rx = p.x - venusPos.x;
+      const rz = p.z - venusPos.z;
+      const dist = Math.hypot(rx, rz);
+      const wasObs = prevObserving.has(g);
+
+      const ahead = moving ? (rx * vDirX + rz * vDirZ) : 0;
+      const lateral = moving ? (rx * (-vDirZ) + rz * vDirX) : 0;
+      const blockingLane = moving && ahead > 0 && ahead < OBSERVE_PATH_LOOKAHEAD &&
+        Math.abs(lateral) < OBSERVE_PATH_HALF_WIDTH;
+      const yieldDist = wasObs ? OBSERVE_YIELD_ENTER : OBSERVE_YIELD_EXIT;
+      const tooClose = dist < yieldDist;
+
+      if (tooClose || blockingLane) {
+        g.observingVenus = false;
+        // Pick a clear step-aside point off Venus's walking line so she passes unobstructed.
+        let picked = null;
+        if (blockingLane) {
+          const sideSign = lateral >= 0 ? 1 : -1;
+          const lateralTarget = Math.max(OBSERVE_PATH_HALF_WIDTH + 5.0, Math.abs(lateral) + 7.0);
+          for (const sign of [sideSign, -sideSign]) {
+            const cand = {
+              x: venusPos.x + vDirX * Math.max(ahead, 8) + (-vDirZ) * lateralTarget * sign,
+              z: venusPos.z + vDirZ * Math.max(ahead, 8) + vDirX * lateralTarget * sign,
+            };
+            if (canWalkStatic(cand, p)) {
+              picked = cand;
+              break;
+            }
+          }
+        }
+        if (!picked) {
+          const awayAngle = dist > 0.1 ? Math.atan2(rz, rx) : (g.id || 1) * 1.3;
+          const targetDist = OBSERVE_YIELD_EXIT + 5.5;
+          for (const off of [0, 0.55, -0.55, 1.1, -1.1]) {
+            const cand = {
+              x: venusPos.x + Math.cos(awayAngle + off) * targetDist,
+              z: venusPos.z + Math.sin(awayAngle + off) * targetDist,
+            };
+            if (canWalkStatic(cand, p)) {
+              picked = cand;
+              break;
+            }
+          }
+        }
+        g.passiveYieldTarget = picked;
+        continue;
+      }
+
+      const watchLimit = wasObs ? OBSERVE_WATCH_EXIT : OBSERVE_WATCH_ENTER;
+      if (dist <= watchLimit) {
+        g.observingVenus = true;
+        g.passiveYieldTarget = null;
+        observingCount += 1;
+        const faceVenusYaw = Math.atan2(venusPos.x - p.x, venusPos.z - p.z);
+        const turn = normalizeAngle(faceVenusYaw - g.model.rotation.y);
+        g.model.rotation.y += turn * (1 - Math.exp(-3.4 * dt));
+      } else {
+        g.observingVenus = false;
+        g.passiveYieldTarget = null;
+      }
+    }
   }
 
   // Assign Cupids to evenly spaced angular slots around a center in cyclic angular order
@@ -938,9 +1220,138 @@ export function createCupidEncirclement({
     return ordered;
   }
 
+  // Assign Cupids to partial-arc slots minimizing total squared travel distance
+  // (guaranteed non-crossing in 2D) while preserving the slots' monotonic arc order.
+  function assignArcOrder(activeGuards, cx, cz, slots) {
+    const n = activeGuards.length;
+    if (!n) return [];
+    if (!slots || slots.length < n) return assignRingOrder(activeGuards, cx, cz, slots?.[0]?.angle ?? 0);
+    if (n <= 4) {
+      let bestOrder = null;
+      let bestCost = Infinity;
+      const used = new Array(n).fill(false);
+      const current = new Array(n);
+      const search = (slotIdx, cost) => {
+        if (cost >= bestCost) return;
+        if (slotIdx === n) {
+          bestCost = cost;
+          bestOrder = current.slice();
+          return;
+        }
+        const target = slots[slotIdx].point;
+        for (let i = 0; i < n; i++) {
+          if (used[i]) continue;
+          const p = activeGuards[i].model.position;
+          const dx = p.x - target.x;
+          const dz = p.z - target.z;
+          used[i] = true;
+          current[slotIdx] = activeGuards[i];
+          search(slotIdx + 1, cost + dx * dx + dz * dz);
+          used[i] = false;
+        }
+      };
+      search(0, 0);
+      if (bestOrder) return bestOrder;
+    }
+    const startAng = slots[0].angle;
+    const endAng = slots[n - 1].angle;
+    const arcSpan = ((endAng - startAng) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
+    const gapMid = normalizeAngle(endAng + (Math.PI * 2 - arcSpan) * 0.5);
+    const progressFromGap = ang => ((ang - gapMid) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
+    return [...activeGuards].sort((a, b) => {
+      const angA = Math.atan2(a.model.position.z - cz, a.model.position.x - cx);
+      const angB = Math.atan2(b.model.position.z - cz, b.model.position.x - cx);
+      return progressFromGap(angA) - progressFromGap(angB);
+    });
+  }
+
   // Project a desired ring point onto walkable street ground (respecting walls, stalls, and vehicles).
   function canWalkStatic(point, fallback) {
     return street?.canWalk ? street.canWalk(point, fallback) : true;
+  }
+
+  // True when a point has extra breathing room around it so Cupids don't wedge
+  // themselves tightly against stall posts or house walls.
+  function hasClearMargin(point, margin = SLOT_CLEARANCE_MARGIN) {
+    if (!canWalkStatic(point)) return false;
+    if (margin <= 0) return true;
+    return (
+      canWalkStatic({ x: point.x + margin, z: point.z }, point) &&
+      canWalkStatic({ x: point.x - margin, z: point.z }, point) &&
+      canWalkStatic({ x: point.x, z: point.z + margin }, point) &&
+      canWalkStatic({ x: point.x, z: point.z - margin }, point)
+    );
+  }
+
+  // Verify the entire 360° circular orbit path at `radius` is free of stall posts,
+  // poles, and walls before allowing full-circle orbiting.
+  function isFullRingClear(cx, cz, radius) {
+    for (let i = 0; i < FULL_CIRCLE_SAMPLES; i++) {
+      const ang = (i * Math.PI * 2) / FULL_CIRCLE_SAMPLES;
+      const pt = { x: cx + Math.cos(ang) * radius, z: cz + Math.sin(ang) * radius };
+      if (!canWalkStatic(pt)) return false;
+    }
+    return true;
+  }
+
+  // Order partial-arc anchors sequentially starting just after the largest angular gap
+  // so the open arc never wraps back across a stall or wall.
+  function orderArcSlots(picked) {
+    if (picked.length <= 1) return picked;
+    const sorted = [...picked].sort((a, b) => normalizeAngle(a.angle) - normalizeAngle(b.angle));
+    let largestGap = -1;
+    let startIdx = 0;
+    for (let i = 0; i < sorted.length; i++) {
+      const curr = normalizeAngle(sorted[i].angle);
+      const next = normalizeAngle(sorted[(i + 1) % sorted.length].angle);
+      const gap = ((next - curr) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) || Math.PI * 2;
+      if (gap > largestGap) {
+        largestGap = gap;
+        startIdx = (i + 1) % sorted.length;
+      }
+    }
+    const ordered = [];
+    for (let i = 0; i < sorted.length; i++) ordered.push(sorted[(startIdx + i) % sorted.length]);
+    return ordered;
+  }
+
+  // Compute safe per-slot angular sway bounds [swayMin, swayMax] so swaying Cupids
+  // in a partial arc near stalls never collide with stall posts or crowd each other.
+  function attachSafeSwayBounds(cx, cz, slots) {
+    const step = 0.03;
+    const maxSteps = Math.round(MAX_PARTIAL_SWAY / step);
+    const results = slots.map(s => ({ ...s, swayMin: 0, swayMax: 0 }));
+    for (let i = 0; i < results.length; i++) {
+      const slot = results[i];
+      for (const dir of [-1, 1]) {
+        let best = 0;
+        let prevPt = slot.point;
+        for (let k = 1; k <= maxSteps; k++) {
+          const offset = dir * k * step;
+          const pt = {
+            x: cx + Math.cos(slot.angle + offset) * slot.r,
+            z: cz + Math.sin(slot.angle + offset) * slot.r,
+          };
+          if (!canWalkStatic(pt, prevPt)) break;
+          // Ensure swayed position stays clear of every neighbor's base & worst-case swayed position.
+          let crowded = false;
+          for (let j = 0; j < results.length; j++) {
+            if (j === i) continue;
+            const other = results[j];
+            if (Math.hypot(pt.x - other.point.x, pt.z - other.point.z) < MIN_CUPID_SPACING) {
+              crowded = true;
+              break;
+            }
+          }
+          if (crowded) break;
+          best = offset;
+          prevPt = pt;
+        }
+        if (dir < 0) slot.swayMin = best;
+        else slot.swayMax = best;
+      }
+    }
+    return results;
   }
 
   // Probe static-walkable ground around (cx, cz) to determine how many Cupids
@@ -953,64 +1364,61 @@ export function createCupidEncirclement({
     for (let j = 0; j < SPACE_PROBE_COUNT; j++) {
       const ang = preferredAngle + (j * Math.PI * 2) / SPACE_PROBE_COUNT;
       let found = null;
-      for (const rScale of [1.0, 0.92, 1.12]) {
-        const r = Math.max(minVenusR, baseR * rScale);
-        const pt = { x: cx + Math.cos(ang) * r, z: cz + Math.sin(ang) * r };
-        if (canWalkStatic(pt)) {
-          found = { angle: ang, point: pt, r };
-          break;
+      // Prefer spots outside stall posts with extra clearance margin first, then fall back to exact walkable spots.
+      for (const requireMargin of [true, false]) {
+        for (const rScale of [1.0, 1.16, 1.32, 0.92]) {
+          const r = Math.max(minVenusR, baseR * rScale);
+          const pt = { x: cx + Math.cos(ang) * r, z: cz + Math.sin(ang) * r };
+          const ok = requireMargin ? hasClearMargin(pt, SLOT_CLEARANCE_MARGIN) : canWalkStatic(pt);
+          if (ok) {
+            found = { angle: ang, point: pt, r, buffered: requireMargin };
+            break;
+          }
         }
+        if (found) break;
       }
       if (found) probes.push(found);
     }
 
     const openFraction = probes.length / SPACE_PROBE_COUNT;
-    const fullCircle = openFraction >= 0.85;
     if (probes.length < MIN_RING_GUARDS) {
-      return { count: 0, fullCircle: false, openFraction, anchors: [], radius: baseR };
+      return { count: 0, fullCircle: false, openFraction, anchors: [], slots: [], radius: baseR };
     }
 
-    // In wide-open space, prefer the largest evenly-spaced 360° ring where every slot
-    // stands on clear ground and keeps >= MIN_CUPID_SPACING from every neighbor.
-    if (fullCircle) {
+    // Only allow a 360° full-circle orbit when the ENTIRE perimeter at radius `r`
+    // is completely free of stall posts, poles, and walls.
+    if (openFraction >= 0.95) {
       for (let k = limit; k >= MIN_RING_GUARDS; k--) {
         const r = radiusForVariant(variant, k);
-        const minR = Math.max(minVenusR, innerRadiusForVariant(variant, r) + 0.8);
-        for (const shift of [0, Math.PI / k]) {
-          const slots = [];
-          let valid = true;
-          for (let i = 0; i < k; i++) {
-            const ang = preferredAngle + shift + (i * Math.PI * 2) / k;
-            let pt = null;
-            for (const rScale of [1.0, 0.92, 1.12]) {
-              const rr = Math.max(minR, r * rScale);
-              const candidate = { x: cx + Math.cos(ang) * rr, z: cz + Math.sin(ang) * rr };
-              if (canWalkStatic(candidate)) { pt = candidate; break; }
-            }
-            if (!pt) { valid = false; break; }
-            if (slots.some(s => Math.hypot(s.point.x - pt.x, s.point.z - pt.z) < MIN_CUPID_SPACING - 0.15)) {
-              valid = false;
-              break;
-            }
-            slots.push({ angle: ang, point: pt });
+        if (!isFullRingClear(cx, cz, r)) continue;
+        const slots = [];
+        let valid = true;
+        for (let i = 0; i < k; i++) {
+          const ang = preferredAngle + (i * Math.PI * 2) / k;
+          const pt = { x: cx + Math.cos(ang) * r, z: cz + Math.sin(ang) * r };
+          if (slots.some(s => Math.hypot(s.point.x - pt.x, s.point.z - pt.z) < MIN_CUPID_SPACING - 0.15)) {
+            valid = false;
+            break;
           }
-          if (valid) {
-            return {
-              count: k,
-              fullCircle: true,
-              openFraction,
-              anchors: slots.map(s => s.angle),
-              radius: r,
-            };
-          }
+          slots.push({ angle: ang, point: pt, r, buffered: true, swayMin: -MAX_PARTIAL_SWAY, swayMax: MAX_PARTIAL_SWAY });
+        }
+        if (valid) {
+          return {
+            count: k,
+            fullCircle: true,
+            openFraction,
+            anchors: slots.map(s => s.angle),
+            slots,
+            radius: r,
+          };
         }
       }
     }
 
-    // In partial or narrow spaces (next to stalls, walls, or alleys), greedily pack
-    // the largest set of walkable spots separated by >= MIN_CUPID_SPACING so Cupids
-    // never force themselves into a cramped space.
+    // In partial or stall-adjacent spaces, pick the cleanest walkable spots separated by
+    // >= MIN_CUPID_SPACING, favoring buffered spots cleanly outside stall posts.
     let bestSet = [];
+    let bestScore = -Infinity;
     for (let start = 0; start < probes.length; start++) {
       const picked = [probes[start]];
       for (let step = 1; step < probes.length && picked.length < limit; step++) {
@@ -1019,22 +1427,34 @@ export function createCupidEncirclement({
           picked.push(cand);
         }
       }
-      if (picked.length > bestSet.length) bestSet = picked;
+      const bufferedCount = picked.reduce((s, p) => s + (p.buffered ? 1 : 0), 0);
+      let minPair = Infinity;
+      for (let a = 0; a < picked.length; a++) {
+        for (let b = a + 1; b < picked.length; b++) {
+          minPair = Math.min(minPair, Math.hypot(picked[a].point.x - picked[b].point.x, picked[a].point.z - picked[b].point.z));
+        }
+      }
+      const score = picked.length * 100 + bufferedCount * 12 + (Number.isFinite(minPair) ? Math.min(minPair, 30) * 0.2 : 0);
+      if (score > bestScore) {
+        bestScore = score;
+        bestSet = picked;
+      }
     }
 
     if (bestSet.length < MIN_RING_GUARDS) {
-      return { count: 0, fullCircle: false, openFraction, anchors: [], radius: baseR };
+      return { count: 0, fullCircle: false, openFraction, anchors: [], slots: [], radius: baseR };
     }
 
-    // Sort picked anchors in cyclic angular order around (cx, cz).
-    bestSet.sort((a, b) => normalizeAngle(a.angle - preferredAngle) - normalizeAngle(b.angle - preferredAngle));
-    const count = Math.min(bestSet.length, limit);
+    const ordered = orderArcSlots(bestSet.slice(0, Math.min(bestSet.length, limit)));
+    const safeSlots = attachSafeSwayBounds(cx, cz, ordered);
+    const avgRadius = safeSlots.reduce((s, p) => s + p.r, 0) / safeSlots.length;
     return {
-      count,
+      count: safeSlots.length,
       fullCircle: false,
       openFraction,
-      anchors: bestSet.slice(0, count).map(p => p.angle),
-      radius: baseR,
+      anchors: safeSlots.map(p => p.angle),
+      slots: safeSlots,
+      radius: avgRadius,
     };
   }
 
@@ -1056,6 +1476,42 @@ export function createCupidEncirclement({
         Math.hypot(a.model.position.x - cx, a.model.position.z - cz) -
         Math.hypot(b.model.position.x - cx, b.model.position.z - cz))
       .slice(0, count);
+  }
+
+  // For partial-arc encirclements near stalls/walls/corridors, greedily match the
+  // closest available guards directly to each open slot instead of the slot centroid
+  // (which collapses to Venus in corridors) or behind an obstructing wall.
+  function selectGuardsForSpace(pool, cx, cz, space) {
+    if (pool.length <= space.count) return [...pool];
+    if (!space.fullCircle && space.slots?.length >= space.count) {
+      const chosen = [];
+      const usedGuards = new Set();
+      const usedSlots = new Set();
+      while (chosen.length < space.count) {
+        let bestGuard = null;
+        let bestSlotIdx = -1;
+        let bestDist = Infinity;
+        for (let si = 0; si < space.count; si++) {
+          if (usedSlots.has(si)) continue;
+          const pt = space.slots[si].point;
+          for (const g of pool) {
+            if (usedGuards.has(g)) continue;
+            const d = Math.hypot(g.model.position.x - pt.x, g.model.position.z - pt.z);
+            if (d < bestDist) {
+              bestDist = d;
+              bestGuard = g;
+              bestSlotIdx = si;
+            }
+          }
+        }
+        if (!bestGuard) break;
+        usedGuards.add(bestGuard);
+        usedSlots.add(bestSlotIdx);
+        chosen.push(bestGuard);
+      }
+      if (chosen.length === space.count) return chosen;
+    }
+    return selectNearestGuards(pool, cx, cz, space.count);
   }
 
   // Keep bystander (non-ring) Cupids from wandering into a tight encirclement space.
@@ -1100,7 +1556,7 @@ export function createCupidEncirclement({
     return fallback ? { x: fallback.x, z: fallback.z } : desired;
   }
 
-  function moveGuardToward(guard, target, maxSpeed, dt, faceAngle = null) {
+  function moveGuardToward(guard, target, maxSpeed, dt, faceAngle = null, { allowWaypoint = true } = {}) {
     const p = guard.model.position;
     const dx = target.x - p.x;
     const dz = target.z - p.z;
@@ -1108,6 +1564,7 @@ export function createCupidEncirclement({
     let moved = 0;
     if (dist > 0.02) {
       const stepDist = Math.min(dist, maxSpeed * dt);
+      const baseAngle = Math.atan2(dz, dx);
       const nx = p.x + (dx / dist) * stepDist;
       const nz = p.z + (dz / dist) * stepDist;
       const candidate = { x: nx, z: nz };
@@ -1115,18 +1572,34 @@ export function createCupidEncirclement({
         p.x = nx;
         p.z = nz;
         moved = stepDist;
-      } else if (street?.waypoint) {
-        const wp = street.waypoint(p, target);
-        const wdx = wp.x - p.x;
-        const wdz = wp.z - p.z;
-        const wd = Math.hypot(wdx, wdz);
-        if (wd > 0.01) {
-          const ws = Math.min(wd, maxSpeed * dt);
-          const alt = { x: p.x + (wdx / wd) * ws, z: p.z + (wdz / wd) * ws };
+      } else {
+        // First try smooth local slide deflections around stall posts/edges before any BFS waypoint.
+        for (const deflection of [0.35, -0.35, 0.72, -0.72, 1.08, -1.08]) {
+          const slideDist = stepDist * (Math.abs(deflection) > 0.8 ? 0.65 : 0.85);
+          const alt = {
+            x: p.x + Math.cos(baseAngle + deflection) * slideDist,
+            z: p.z + Math.sin(baseAngle + deflection) * slideDist,
+          };
           if (canWalkStatic(alt, p)) {
             p.x = alt.x;
             p.z = alt.z;
-            moved = ws;
+            moved = slideDist;
+            break;
+          }
+        }
+        if (moved === 0 && allowWaypoint && dist > 3.5 && street?.waypoint) {
+          const wp = street.waypoint(p, target);
+          const wdx = wp.x - p.x;
+          const wdz = wp.z - p.z;
+          const wd = Math.hypot(wdx, wdz);
+          if (wd > 0.01) {
+            const ws = Math.min(wd, maxSpeed * dt);
+            const alt = { x: p.x + (wdx / wd) * ws, z: p.z + (wdz / wd) * ws };
+            if (canWalkStatic(alt, p)) {
+              p.x = alt.x;
+              p.z = alt.z;
+              moved = ws;
+            }
           }
         }
       }
@@ -1286,11 +1759,17 @@ export function createCupidEncirclement({
 
     if (!canOperate) {
       harassing = false;
+      observingCount = 0;
       if (phase === 'encircling' && (venusVariant === 'walker' || disguised)) {
         triggerScatter(guards, disguised ? 'chameleon' : 'giant');
       } else if (phase !== 'patrol') {
         clearGuardFlags(guards);
         phase = 'patrol';
+      } else {
+        for (const g of guards) {
+          g.observingVenus = false;
+          g.passiveYieldTarget = null;
+        }
       }
       prevVenusPos = venusPos ? { x: venusPos.x, z: venusPos.z } : null;
       venusVel = { x: 0, z: 0 };
@@ -1317,8 +1796,10 @@ export function createCupidEncirclement({
     }
 
     if (phase === 'patrol') {
+      const prevObserving = new WeakSet(guards.filter(g => g.observingVenus));
       clearGuardFlags(guards);
       harassing = false;
+      observingCount = 0;
       cooldown = Math.max(0, cooldown - dt);
       proactiveCooldown = Math.max(0, proactiveCooldown - dt);
 
@@ -1326,7 +1807,7 @@ export function createCupidEncirclement({
       const sameGraceBall = Boolean(priorityBall && defendedBallId && priorityBall.id === defendedBallId && defendedBallTimer > 0);
       const nearAnnounced = Boolean(priorityBall?.announced && priorityBall.dist <= INTERCEPT_ANNOUNCED_RANGE);
       const nearAnyBall = Boolean(priorityBall && priorityBall.dist <= INTERCEPT_ANY_BALL_RANGE);
-      const headingToBall = Boolean(priorityBall && priorityBall.closing >= 4.0 && priorityBall.dist <= INTERCEPT_ANNOUNCED_RANGE);
+      const headingToBall = Boolean(priorityBall && priorityBall.closing >= 4.0 && priorityBall.dist <= HARASS_RANGE);
 
       let started = false;
       // 1. Reactive engagement when Venus is approaching or heading toward a valid Bronze:
@@ -1334,7 +1815,7 @@ export function createCupidEncirclement({
       if (!venusRiding && cooldown <= 0 && !sameGraceBall && (nearAnnounced || nearAnyBall || headingToBall)) {
         const avgGuardToBall = available.reduce((s, g) => s + Math.hypot(g.model.position.x - priorityBall.x, g.model.position.z - priorityBall.z), 0) / available.length;
         const avgGuardToVenus = available.reduce((s, g) => s + Math.hypot(g.model.position.x - venusPos.x, g.model.position.z - venusPos.z), 0) / available.length;
-        const cupidsAtBallAhead = priorityBall.dist >= 52 && avgGuardToBall < avgGuardToVenus;
+        const cupidsAtBallAhead = priorityBall.dist >= 34 && avgGuardToBall < avgGuardToVenus;
         const preferItemBlock = priorityBall.dist >= ITEM_RING_CLEARANCE &&
           (cupidsAtBallAhead || random() >= (1 - PROACTIVE_INTERCEPT_ITEM_CHANCE));
         if (preferItemBlock) {
@@ -1382,12 +1863,15 @@ export function createCupidEncirclement({
             ringVariant = venusVariant;
             ringFullCircle = space.fullCircle;
             ringAnchorAngles = space.anchors;
+            ringAnchorSlots = space.slots;
             ringRadius = space.fullCircle ? radiusForVariant(venusVariant, space.count) : space.radius;
             ringInnerRadius = innerRadiusForVariant(venusVariant, ringRadius);
             ringOuterRadius = outerRadiusForRing(ringRadius);
             orbitPhase = preferredAngle;
-            const chosen = selectNearestGuards(available, venusPos.x, venusPos.z, space.count);
-            ringGuards = assignRingOrder(chosen, venusPos.x, venusPos.z, orbitPhase);
+            const chosen = selectGuardsForSpace(available, venusPos.x, venusPos.z, space);
+            ringGuards = space.fullCircle
+              ? assignRingOrder(chosen, venusPos.x, venusPos.z, orbitPhase)
+              : assignArcOrder(chosen, venusPos.x, venusPos.z, space.slots);
             for (const g of guards) {
               const inRing = ringGuards.includes(g);
               g.encirclementManaged = inRing;
@@ -1516,7 +2000,14 @@ export function createCupidEncirclement({
           }
         }
       }
+
+      // 4. Passive observation while Venus is simply exploring Igùn Street:
+      // Cupids calmly watch her from a respectful distance and step aside if she walks toward them.
+      if (!started && !harassing) {
+        updatePassiveObservation(available, venusPos, venusRiding, prevObserving, dt);
+      }
     } else if (phase === 'converging') {
+      observingCount = 0;
       convergeElapsed += dt;
       // Refresh membership in case a Cupid retired or went hidden.
       ringGuards = ringGuards.filter(g => available.includes(g));
@@ -1535,10 +2026,27 @@ export function createCupidEncirclement({
             ringVariant = venusVariant;
             ringFullCircle = vSpace.fullCircle;
             ringAnchorAngles = vSpace.anchors;
+            ringAnchorSlots = vSpace.slots;
             ringRadius = vSpace.fullCircle ? radiusForVariant(venusVariant, vSpace.count) : vSpace.radius;
             ringInnerRadius = innerRadiusForVariant(venusVariant, ringRadius);
             ringOuterRadius = outerRadiusForRing(ringRadius);
             orbitPhase = preferredAngle;
+            if (vSpace.count < ringGuards.length) {
+              const kept = selectGuardsForSpace(ringGuards, venusPos.x, venusPos.z, vSpace);
+              for (const g of ringGuards) {
+                if (!kept.includes(g)) {
+                  g.encirclementManaged = false;
+                  g.encircling = false;
+                  g.guardResting = false;
+                  g.encircleHop = 0;
+                  g.pickNewTarget?.();
+                }
+              }
+              ringGuards = kept;
+            }
+            ringGuards = vSpace.fullCircle
+              ? assignRingOrder(ringGuards, venusPos.x, venusPos.z, orbitPhase)
+              : assignArcOrder(ringGuards, venusPos.x, venusPos.z, vSpace.slots);
           } else {
             clearGuardFlags(guards);
             targetBallId = null;
@@ -1568,7 +2076,8 @@ export function createCupidEncirclement({
           itemFrontAngle += normalizeAngle(towardVenus - itemFrontAngle) * (1 - Math.exp(-3.5 * dt));
         }
         orbitPhase = itemFrontAngle;
-        if (!targetStillPresent || venusChasingOtherBall || ringGuards.length < MIN_RING_GUARDS || convergeElapsed >= ITEM_CONVERGE_TIMEOUT) {
+        const venusLeftItemNeighborhood = venusToBall > PROACTIVE_VENUS_ABORT_RANGE;
+        if (!targetStillPresent || venusChasingOtherBall || venusLeftItemNeighborhood || ringGuards.length < MIN_RING_GUARDS || convergeElapsed >= ITEM_CONVERGE_TIMEOUT) {
           clearGuardFlags(guards);
           targetBallId = null;
           mode = 'venus';
@@ -1619,9 +2128,9 @@ export function createCupidEncirclement({
           const slot = itemBlockSlots[i] ?? { x: ringCenter.x + Math.cos(itemFrontAngle) * ITEM_GUARD_FRONT_DIST, z: ringCenter.z + Math.sin(itemFrontAngle) * ITEM_GUARD_FRONT_DIST };
           const distToSlot = Math.hypot(slot.x - g.model.position.x, slot.z - g.model.position.z);
           const faceVenusYaw = Math.atan2(venusPos.x - g.model.position.x, venusPos.z - g.model.position.z);
-          // Default to seated rest mode the moment each guard arrives in front of the item,
-          // instead of standing upright waiting for stragglers.
-          if (g.guardResting || distToSlot <= 2.4) {
+          // Default to seated rest mode the moment each guard arrives on its front-of-item slot,
+          // tightly enough that outer blockers do not leave a walkable gap beside the center guard.
+          if (g.guardResting || distToSlot <= 0.95) {
             g.guardResting = true;
             g.currentWalkSpeed = 0;
             g.model.position.y = (g.groundY ?? groundLevel) + (street?.elevation?.(g.model.position) ?? 0);
@@ -1639,7 +2148,7 @@ export function createCupidEncirclement({
             g.currentWalkSpeed = speed;
             moveGuardToward(g, slot, speed, dt, distToSlot < 3.6 ? faceVenusYaw : null);
             if (g.walkAction) g.walkAction.timeScale = clamp((speed / 10) * (g.gaitCadence || 1), 1.4, 2.6);
-            if (distToSlot <= 3.8) closeEnough++;
+            if (distToSlot <= 1.2) closeEnough++;
           }
         }
 
@@ -1656,7 +2165,7 @@ export function createCupidEncirclement({
             const distToSlot = slot ? Math.hypot(slot.x - g.model.position.x, slot.z - g.model.position.z) : 0;
             g.encirclementManaged = true;
             g.encircling = false;
-            g.guardResting = Boolean(g.guardResting) || distToSlot <= 2.8;
+            g.guardResting = Boolean(g.guardResting) || distToSlot <= 1.2;
             g.encircleHop = 0;
             if (g.guardResting) g.currentWalkSpeed = 0;
           }
@@ -1686,29 +2195,36 @@ export function createCupidEncirclement({
         }
 
         if (space.count < ringGuards.length) {
-          const kept = selectNearestGuards(ringGuards, venusPos.x, venusPos.z, space.count);
+          const kept = selectGuardsForSpace(ringGuards, venusPos.x, venusPos.z, space);
           for (const g of ringGuards) {
             if (!kept.includes(g)) {
               g.encirclementManaged = false;
               g.encircling = false;
+              g.guardResting = false;
               g.encircleHop = 0;
               g.pickNewTarget?.();
             }
           }
-          ringGuards = assignRingOrder(kept, venusPos.x, venusPos.z, orbitPhase);
+          ringGuards = space.fullCircle
+            ? assignRingOrder(kept, venusPos.x, venusPos.z, orbitPhase)
+            : assignArcOrder(kept, venusPos.x, venusPos.z, space.slots);
+        } else if (!space.fullCircle) {
+          ringGuards = assignArcOrder(ringGuards, venusPos.x, venusPos.z, space.slots);
         }
 
         ringVariant = venusVariant;
         ringFullCircle = space.fullCircle;
         ringAnchorAngles = space.anchors;
+        ringAnchorSlots = space.slots;
         ringRadius = space.fullCircle ? radiusForVariant(venusVariant, ringGuards.length) : space.radius;
         ringInnerRadius = innerRadiusForVariant(venusVariant, ringRadius);
         ringOuterRadius = outerRadiusForRing(ringRadius);
         keepBystandersClear(guards, venusPos.x, venusPos.z, ringRadius + 13);
 
-        // Lead slightly ahead of moving Venus so Cupids cut off her path instead of trailing behind.
-        const leadX = venusPos.x + clamp(venusVel.x * 0.32, -8.5, 8.5);
-        const leadZ = venusPos.z + clamp(venusVel.z * 0.32, -8.5, 8.5);
+        // In wide-open space, lead slightly ahead of moving Venus; near stalls/walls,
+        // converge directly onto the verified stall-clear anchor slots around Venus.
+        const leadX = ringFullCircle ? venusPos.x + clamp(venusVel.x * 0.32, -8.5, 8.5) : venusPos.x;
+        const leadZ = ringFullCircle ? venusPos.z + clamp(venusVel.z * 0.32, -8.5, 8.5) : venusPos.z;
 
         let closeEnough = 0;
         const n = ringGuards.length;
@@ -1718,42 +2234,73 @@ export function createCupidEncirclement({
           g.encircling = false;
           g.guardResting = false;
           g.encircleHop = 0;
+          const anchor = !ringFullCircle ? ringAnchorSlots[i] : null;
           const slotAngle = ringFullCircle
             ? orbitPhase + (i * Math.PI * 2) / n
-            : (ringAnchorAngles[i] ?? (orbitPhase + (i * Math.PI * 2) / n));
-          const slot = walkableSlotPoint(leadX, leadZ, slotAngle, ringRadius, ringInnerRadius, g.model.position);
+            : (anchor?.angle ?? (orbitPhase + (i * Math.PI * 2) / n));
+          const slot = anchor && canWalkStatic(anchor.point, g.model.position)
+            ? anchor.point
+            : walkableSlotPoint(leadX, leadZ, slotAngle, anchor?.r ?? ringRadius, ringInnerRadius, g.model.position);
           const distToSlot = Math.hypot(slot.x - g.model.position.x, slot.z - g.model.position.z);
           const speed = clamp(distToSlot * 2.8, 20.0, 36.0);
           g.currentWalkSpeed = speed;
           moveGuardToward(g, slot, speed, dt);
           if (g.walkAction) g.walkAction.timeScale = clamp((speed / 10) * (g.gaitCadence || 1), 1.4, 2.6);
           const radialDist = Math.hypot(g.model.position.x - venusPos.x, g.model.position.z - venusPos.z);
-          if (distToSlot <= 4.6 || radialDist <= ringRadius + 4.2) closeEnough++;
+          const alignedWithSlot = radialDist > 0.5 && (
+            ((g.model.position.x - venusPos.x) * Math.cos(slotAngle) +
+             (g.model.position.z - venusPos.z) * Math.sin(slotAngle)) / radialDist
+          ) >= 0.35;
+          if (distToSlot <= 5.0 || (radialDist <= ringRadius + 4.2 && (ringFullCircle || alignedWithSlot))) closeEnough++;
         }
 
         const venusOnGround = venusFootHeight <= groundLevel + (street?.elevation?.(venusPos) ?? 0) + 3.2;
         const needed = Math.max(MIN_RING_GUARDS, Math.ceil(n * 0.75));
         if (venusOnGround && closeEnough >= needed) {
-          phase = 'encircling';
-          ringTime = 0;
-          orbitDir = -orbitDir;
-          ringCenter = { x: venusPos.x, z: venusPos.z };
-          ringGroundY = groundLevel + (street?.elevation?.(ringCenter) ?? 0);
-          const lockedSpace = probeRingSpace(ringCenter.x, ringCenter.z, venusVariant, ringGuards.length, orbitPhase);
-          ringFullCircle = lockedSpace.fullCircle;
-          ringAnchorAngles = lockedSpace.anchors;
-          ringRadius = lockedSpace.fullCircle ? radiusForVariant(venusVariant, ringGuards.length) : lockedSpace.radius;
-          ringInnerRadius = innerRadiusForVariant(venusVariant, ringRadius);
-          ringOuterRadius = outerRadiusForRing(ringRadius);
-          // Re-order cleanly around the locked center to guarantee zero criss-cross.
-          ringGuards = assignRingOrder(ringGuards, ringCenter.x, ringCenter.z, ringFullCircle ? orbitPhase : (ringAnchorAngles[0] ?? orbitPhase));
-          for (const g of ringGuards) {
-            g.encirclementManaged = true;
-            g.encircling = true;
-            g.guardResting = false;
-            g.encircleHop = 0;
+          const lockCenter = { x: venusPos.x, z: venusPos.z };
+          const lockedSpace = probeRingSpace(lockCenter.x, lockCenter.z, venusVariant, ringGuards.length, orbitPhase);
+          if (lockedSpace.count < MIN_RING_GUARDS) {
+            clearGuardFlags(guards);
+            targetBallId = null;
+            phase = 'patrol';
+            cooldown = 2.0;
+          } else {
+            if (lockedSpace.count < ringGuards.length) {
+              const kept = selectGuardsForSpace(ringGuards, lockCenter.x, lockCenter.z, lockedSpace);
+              for (const g of ringGuards) {
+                if (!kept.includes(g)) {
+                  g.encirclementManaged = false;
+                  g.encircling = false;
+                  g.guardResting = false;
+                  g.encircleHop = 0;
+                  g.pickNewTarget?.();
+                }
+              }
+              ringGuards = kept;
+            }
+            phase = 'encircling';
+            ringTime = 0;
+            orbitDir = -orbitDir;
+            ringCenter = lockCenter;
+            ringGroundY = groundLevel + (street?.elevation?.(ringCenter) ?? 0);
+            ringFullCircle = lockedSpace.fullCircle;
+            ringAnchorAngles = lockedSpace.anchors;
+            ringAnchorSlots = lockedSpace.slots;
+            ringRadius = lockedSpace.fullCircle ? radiusForVariant(venusVariant, ringGuards.length) : lockedSpace.radius;
+            ringInnerRadius = innerRadiusForVariant(venusVariant, ringRadius);
+            ringOuterRadius = outerRadiusForRing(ringRadius);
+            // Re-order cleanly around the locked center to guarantee zero criss-cross.
+            ringGuards = ringFullCircle
+              ? assignRingOrder(ringGuards, ringCenter.x, ringCenter.z, orbitPhase)
+              : assignArcOrder(ringGuards, ringCenter.x, ringCenter.z, ringAnchorSlots);
+            for (const g of ringGuards) {
+              g.encirclementManaged = true;
+              g.encircling = true;
+              g.guardResting = false;
+              g.encircleHop = 0;
+            }
+            onLock?.({ mode: 'venus', center: { ...ringCenter }, radius: ringRadius, count: ringGuards.length, ballId: targetBallId });
           }
-          onLock?.({ mode: 'venus', center: { ...ringCenter }, radius: ringRadius, count: ringGuards.length, ballId: targetBallId });
         }
       }
     } else if (phase === 'encircling') {
@@ -1787,15 +2334,16 @@ export function createCupidEncirclement({
           });
 
         const vaultRadius = ITEM_GUARD_FRONT_DIST + (venusVariant === 'Q' ? 5.2 : 4.2);
+        const venusWanderedAway = ringTime >= 2.0 && venusDist > PROACTIVE_VENUS_ABORT_RANGE;
         if ((clearedSeatedHeight && venusDist <= vaultRadius) || venusDist <= 6.2) {
           triggerScatter(guards, 'jump');
-        } else if (venusAtOtherValidBall) {
+        } else if (venusAtOtherValidBall || venusWanderedAway) {
           clearGuardFlags(guards);
           targetBallId = null;
           mode = 'venus';
           phase = 'patrol';
-          cooldown = 0;
-          proactiveCooldown = 1.5;
+          cooldown = venusAtOtherValidBall ? 0 : 1.5;
+          proactiveCooldown = venusAtOtherValidBall ? 1.5 : 3.5;
         } else if (ringTime >= MAX_ITEM_GUARD_DURATION) {
           triggerScatter(guards, 'timeout');
         } else {
@@ -1814,7 +2362,7 @@ export function createCupidEncirclement({
             const distToSlot = slot ? Math.hypot(slot.x - g.model.position.x, slot.z - g.model.position.z) : 0;
             const distToBall = Math.hypot(ringCenter.x - g.model.position.x, ringCenter.z - g.model.position.z);
             const settledByTime = ringTime >= 2.0 && distToBall <= ITEM_GUARD_FRONT_DIST + 8.5;
-            if (slot && distToSlot > 2.4 && !g.guardResting && !settledByTime) {
+            if (slot && distToSlot > 0.95 && !g.guardResting && !settledByTime) {
               const settleSpeed = clamp(distToSlot * 3.4, 12.0, 24.0);
               g.currentWalkSpeed = settleSpeed;
               moveGuardToward(g, slot, settleSpeed, dt, faceVenusYaw);
@@ -1836,9 +2384,35 @@ export function createCupidEncirclement({
         // Dynamically accommodate if player switched between Biped and Quadruped inside the ring.
         if (ringVariant !== venusVariant) {
           ringVariant = venusVariant;
-          ringRadius = radiusForVariant(venusVariant, ringGuards.length);
-          ringInnerRadius = innerRadiusForVariant(venusVariant, ringRadius);
-          ringOuterRadius = outerRadiusForRing(ringRadius);
+          const adapted = probeRingSpace(ringCenter.x, ringCenter.z, venusVariant, ringGuards.length, orbitPhase);
+          if (adapted.count >= MIN_RING_GUARDS) {
+            if (adapted.count < ringGuards.length) {
+              const kept = selectGuardsForSpace(ringGuards, ringCenter.x, ringCenter.z, adapted);
+              for (const g of ringGuards) {
+                if (!kept.includes(g)) {
+                  g.encirclementManaged = false;
+                  g.encircling = false;
+                  g.guardResting = false;
+                  g.encircleHop = 0;
+                  g.pickNewTarget?.();
+                }
+              }
+              ringGuards = kept;
+            }
+            ringFullCircle = adapted.fullCircle;
+            ringAnchorAngles = adapted.anchors;
+            ringAnchorSlots = adapted.slots;
+            ringRadius = adapted.fullCircle ? radiusForVariant(venusVariant, ringGuards.length) : adapted.radius;
+            ringInnerRadius = innerRadiusForVariant(venusVariant, ringRadius);
+            ringOuterRadius = outerRadiusForRing(ringRadius);
+            ringGuards = ringFullCircle
+              ? assignRingOrder(ringGuards, ringCenter.x, ringCenter.z, orbitPhase)
+              : assignArcOrder(ringGuards, ringCenter.x, ringCenter.z, ringAnchorSlots);
+          } else {
+            ringRadius = radiusForVariant(venusVariant, ringGuards.length);
+            ringInnerRadius = innerRadiusForVariant(venusVariant, ringRadius);
+            ringOuterRadius = outerRadiusForRing(ringRadius);
+          }
         }
         keepBystandersClear(guards, ringCenter.x, ringCenter.z, ringRadius + 13);
 
@@ -1858,21 +2432,60 @@ export function createCupidEncirclement({
           triggerScatter(guards, 'timeout');
         } else {
           // Playful Ring Around the Rosie!
-          // In open space, orbit smoothly 360°; in walled/narrow spaces, dance playfully
-          // within the open perimeter without pressing Cupids into walls or each other.
+          // In wide-open space, orbit smoothly 360°; near stalls/walls, dance playfully
+          // within each Cupid's verified stall-clear sway window so they never glitch into posts.
           const cadenceBoost = reducedMotion ? 1 : 1 + 0.14 * Math.sin(ringTime * 5.2);
           orbitPhase += orbitDir * ORBIT_ANGULAR_SPEED * cadenceBoost * dt;
-          const swayOffset = reducedMotion ? 0 : Math.sin(ringTime * 2.2) * 0.24 * orbitDir;
+          const rawSway = reducedMotion ? 0 : Math.sin(ringTime * 2.2) * MAX_PARTIAL_SWAY * orbitDir;
           const n = ringGuards.length;
           for (let i = 0; i < n; i++) {
             const g = ringGuards[i];
             g.encirclementManaged = true;
             g.encircling = true;
             g.guardResting = false;
-            const slotAngle = ringFullCircle
-              ? orbitPhase + (i * Math.PI * 2) / n
-              : (ringAnchorAngles[i] ?? (orbitPhase + (i * Math.PI * 2) / n)) + swayOffset;
-            const slot = walkableSlotPoint(ringCenter.x, ringCenter.z, slotAngle, ringRadius, ringInnerRadius + 0.8, g.model.position);
+            let slotAngle;
+            let slot;
+            if (ringFullCircle) {
+              slotAngle = orbitPhase + (i * Math.PI * 2) / n;
+              const desired = {
+                x: ringCenter.x + Math.cos(slotAngle) * ringRadius,
+                z: ringCenter.z + Math.sin(slotAngle) * ringRadius,
+              };
+              if (canWalkStatic(desired, g.model.position)) {
+                slot = desired;
+              } else {
+                // Only happens if a dynamic vehicle crosses the open circle: gently nudge without teleporting.
+                slot = g.model.position;
+                for (const rScale of [1.06, 0.94, 1.12]) {
+                  const r = Math.max(ringInnerRadius + 0.8, ringRadius * rScale);
+                  const probe = { x: ringCenter.x + Math.cos(slotAngle) * r, z: ringCenter.z + Math.sin(slotAngle) * r };
+                  if (canWalkStatic(probe, g.model.position)) {
+                    slot = probe;
+                    break;
+                  }
+                }
+              }
+            } else {
+              const anchor = ringAnchorSlots[i];
+              if (anchor) {
+                const clampedSway = clamp(rawSway, anchor.swayMin, anchor.swayMax);
+                slotAngle = anchor.angle + clampedSway;
+                const desired = {
+                  x: ringCenter.x + Math.cos(slotAngle) * anchor.r,
+                  z: ringCenter.z + Math.sin(slotAngle) * anchor.r,
+                };
+                if (canWalkStatic(desired, g.model.position)) {
+                  slot = desired;
+                } else if (canWalkStatic(anchor.point, g.model.position)) {
+                  slot = anchor.point;
+                } else {
+                  slot = g.model.position;
+                }
+              } else {
+                slotAngle = ringAnchorAngles[i] ?? (orbitPhase + (i * Math.PI * 2) / n);
+                slot = g.model.position;
+              }
+            }
             // Face along the circle tangent in full orbit, or playfully toward Venus in partial arcs.
             const tangentX = -Math.sin(slotAngle) * orbitDir;
             const tangentZ = Math.cos(slotAngle) * orbitDir;
@@ -1881,9 +2494,9 @@ export function createCupidEncirclement({
             const playfulYaw = ringFullCircle ? tangentYaw - orbitDir * 0.30 : towardVenusYaw;
 
             const distToSlot = Math.hypot(slot.x - g.model.position.x, slot.z - g.model.position.z);
-            const orbitLinearSpeed = Math.max(13.5, ringRadius * ORBIT_ANGULAR_SPEED * 1.45, distToSlot * 5.2);
+            const orbitLinearSpeed = Math.max(13.5, ringRadius * ORBIT_ANGULAR_SPEED * 1.45, distToSlot * 4.2);
             g.currentWalkSpeed = orbitLinearSpeed;
-            moveGuardToward(g, slot, orbitLinearSpeed, dt, playfulYaw);
+            moveGuardToward(g, slot, orbitLinearSpeed, dt, playfulYaw, { allowWaypoint: !ringFullCircle && distToSlot > 9.0 });
 
             // Playful skipping hop synchronized with Ring Around the Rosie!
             g.encircleHop = reducedMotion
@@ -1988,12 +2601,21 @@ export function createCupidEncirclement({
     return harassing;
   }
 
+  function isAlert() {
+    return phase !== 'patrol' || harassing;
+  }
+
+  function isObserving() {
+    return phase === 'patrol' && !harassing && observingCount > 0;
+  }
+
   function onItemCollected(guards = [], itemId = null) {
     if (itemId) {
       defendedBallId = itemId;
       defendedBallTimer = DEFENDED_BALL_GRACE;
     }
     harassing = false;
+    observingCount = 0;
     if (phase === 'encircling') {
       triggerScatter(guards, 'collected');
     } else if (phase === 'converging') {
@@ -2029,6 +2651,8 @@ export function createCupidEncirclement({
     shouldBoostJump,
     isActive,
     isHarassing,
+    isAlert,
+    isObserving,
     dispose,
     get phase() { return phase; },
     get mode() { return mode; },

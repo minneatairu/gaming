@@ -345,8 +345,27 @@ test('Cupids patrol when no valid items are in range, proactively guard an item 
   }
   assert.equal(encirclement.phase, 'patrol', 'Cupids should patrol when no valid item is within proactive range');
 
-  // 2. Place an announced valid Bronze within proactive range while Venus is still far away -> Cupids proactively encircle it!
+  // 2. When Venus is still far down the street (dist = 140), Cupids remain passive/observing instead of rushing away.
   const midBalls = [{ x: 0, z: -140, id: 'lot-1', announced: true }];
+  for (let i = 0; i < 120; i++) {
+    encirclement.update({
+      delta: 0.05,
+      active: true,
+      guards,
+      venusPos,
+      venusFootHeight: 0,
+      venusVariant: 'B',
+      venusRiding: false,
+      venusHasWalked: true,
+      viewerIdle: false,
+      balls: midBalls,
+      reducedMotion: false,
+    });
+  }
+  assert.equal(encirclement.phase, 'patrol', 'Cupids should stay passive when Venus is far away simply exploring');
+
+  // Once Venus approaches the item's stretch of Igùn Street (dist = 60), Cupids proactively guard it ahead of her!
+  venusPos.z = -80;
   for (let i = 0; i < 400 && encirclement.phase !== 'encircling'; i++) {
     encirclement.update({
       delta: 0.05,
@@ -362,7 +381,7 @@ test('Cupids patrol when no valid items are in range, proactively guard an item 
       reducedMotion: false,
     });
   }
-  assert.equal(encirclement.phase, 'encircling', 'Cupids should proactively encircle an unreached valid Bronze');
+  assert.equal(encirclement.phase, 'encircling', 'Cupids should proactively guard an announced Bronze as Venus approaches its block');
   assert.equal(encirclement.mode, 'item');
   assert.equal(encirclement.center.z, -140);
 
@@ -661,7 +680,7 @@ test('Cupids recognize wrong auction items and do not encircle Venus when she ap
   assert.equal(chances.isValid(validId), false, 'collected valid item should no longer report valid');
 });
 
-test('Cupids actively rush into Venus path to body-block her when she heads for a valid Bronze, even during ring cooldown', () => {
+test('Cupids stay passive when Venus is far from a Bronze, then actively obstruct her path when she approaches a valid Bronze even during ring cooldown', () => {
   const street = { scale, entranceZ, canWalk: () => true, elevation: () => 0 };
   const guards = Array.from({ length: 5 }, (_, i) => {
     const a = (i / 5) * Math.PI * 2;
@@ -671,8 +690,7 @@ test('Cupids actively rush into Venus path to body-block her when she heads for 
   const venusPos = { x: 0, y: 0, z: 0 };
   const balls = [{ x: 0, z: -95, id: 'lot-ahead', announced: true, valid: true }];
 
-  // Even on frame 1 (while ring cooldown is still active), Cupids immediately rush into
-  // the blocking corridor between Venus and the valid Bronze.
+  // When Venus is far from the Bronze (dist = 95) just exploring Igùn Street, Cupids stay passive and do NOT obstruct her.
   for (let i = 0; i < 15; i++) {
     encirclement.update({
       delta: 0.05,
@@ -689,8 +707,37 @@ test('Cupids actively rush into Venus path to body-block her when she heads for 
     });
   }
   assert.equal(encirclement.phase, 'patrol');
-  assert.equal(encirclement.isHarassing(), true, 'Cupids should actively harass/block Venus path during cooldown');
-  const blockersBetween = guards.filter(g => g.encirclementManaged && g.model.position.z < -2 && g.model.position.z > -95);
+  assert.equal(encirclement.isHarassing(), false, 'Cupids should NOT harass Venus when she is far from any Bronze');
+  assert.equal(encirclement.isAlert(), false, 'Cupids should remain passive while Venus explores far from Bronzes');
+
+  // Once Venus approaches the Bronze (dist = 35 <= 42), even during ring cooldown, Cupids snap alert
+  // and move into the blocking corridor between Venus and the Bronze.
+  encirclement.reset(guards);
+  venusPos.z = -60;
+  for (let i = 0; i < guards.length; i++) {
+    const a = (i / guards.length) * Math.PI * 2;
+    guards[i].model.position.x = Math.cos(a) * 18;
+    guards[i].model.position.z = -75 + Math.sin(a) * 18;
+  }
+  for (let i = 0; i < 15; i++) {
+    encirclement.update({
+      delta: 0.05,
+      active: true,
+      guards,
+      venusPos,
+      venusFootHeight: 0,
+      venusVariant: 'B',
+      venusRiding: false,
+      venusHasWalked: true,
+      viewerIdle: false,
+      balls,
+      reducedMotion: false,
+    });
+  }
+  assert.equal(encirclement.phase, 'patrol');
+  assert.equal(encirclement.isHarassing(), true, 'Cupids should actively obstruct Venus path when she approaches a valid Bronze during cooldown');
+  assert.equal(encirclement.isAlert(), true);
+  const blockersBetween = guards.filter(g => g.encirclementManaged && g.model.position.z < -62 && g.model.position.z > -95);
   assert.ok(blockersBetween.length >= 2, `At least 2 Cupids should move into the corridor between Venus and the Bronze (got ${blockersBetween.length})`);
 });
 
@@ -701,7 +748,7 @@ test('Cupids converging on one Bronze immediately pivot when Venus approaches an
     return makeGuard(i + 1, Math.cos(a) * 22, -135 + Math.sin(a) * 22);
   });
   const encirclement = createCupidEncirclement({ groundLevel: 0, street, random: () => 0.25 });
-  const venusPos = { x: 0, y: 0, z: 0 };
+  const venusPos = { x: 0, y: 0, z: -75 }; // dist = 60 from lot-far-announced
   const balls = [
     { x: 0, z: -135, id: 'lot-far-announced', announced: true, valid: true },
     { x: 0, z: -260, id: 'lot-other', announced: false, valid: true },
@@ -728,7 +775,7 @@ test('Cupids converging on one Bronze immediately pivot when Venus approaches an
   assert.equal(encirclement.targetBallId, 'lot-far-announced');
 
   // Venus moves near lot-other instead -> Cupids immediately drop lot-far-announced and re-engage on lot-other!
-  venusPos.z = -230;
+  venusPos.z = -235;
   encirclement.update({
     delta: 0.05,
     active: true,
@@ -904,10 +951,20 @@ test('Supernatural levitation aura activates only while Cupids encircle Venus, t
   assert.equal(haloMeshes.length, 3, 'three levitation circles should orbit around Venus');
   for (const halo of haloMeshes) {
     assert.ok(halo.scale.x >= 5.0, `levitation circle should be wide enough to surround Venus (got radius=${halo.scale.x})`);
+    assert.equal(halo.scale.x, haloMeshes[0].scale.x, 'all levitation circles should share the exact same diameter and uniform width');
+    assert.equal(halo.scale.y, haloMeshes[0].scale.y, 'all levitation circles should keep uniform Y scale');
+    assert.equal(halo.scale.z, haloMeshes[0].scale.z, 'all levitation circles should keep uniform Z scale');
     assert.ok(halo.position.y >= 3.8, `levitation circle should orbit around Venus's hovering body (got y=${halo.position.y})`);
     assert.equal(halo.position.x, venusPos.x);
     assert.equal(halo.position.z, venusPos.z);
   }
+  const [ringGroup] = world.children;
+  assert.ok(ringGroup.children[0].geometry.drawRange.count > 0, 'primary hypnotic braided ribbon tube should render vertices');
+  assert.equal(
+    ringGroup.children[0].geometry.drawRange.count,
+    ringGroup.children[1].geometry.drawRange.count,
+    'both counter-weaving hypnotic ribbons should have identical tube geometry count',
+  );
   assert.ok(underLight && underLight.intensity > 0.5, 'Cupid-tinted under-glow light should illuminate Venus from below');
 
   // Jumping out over the ring perimeter breaks the ring and fades out the supernatural levitation aura cleanly
@@ -952,7 +1009,7 @@ test('Supernatural levitation aura activates only while Cupids encircle Venus, t
       delta: 0.05,
       active: true,
       guards: itemGuards,
-      venusPos: { x: 0, y: 0, z: 0 },
+      venusPos: { x: 0, y: 0, z: -60 },
       venusFootHeight: 0,
       venusLevitation: 0,
       venusVariant: 'B',
@@ -964,7 +1021,7 @@ test('Supernatural levitation aura activates only while Cupids encircle Venus, t
       showVisuals: true,
     });
   }
-  assert.equal(itemEncirclement.isGuardingItem(), true, 'Cupids should guard in front of the distant Bronze');
+  assert.equal(itemEncirclement.isGuardingItem(), true, 'Cupids should guard in front of the approached Bronze');
   assert.equal(itemEncirclement.isTrapped(), false, 'Venus is not trapped in an item blockade');
   assert.equal(itemWorld.children[0].visible, false, 'seated item blockade must not show Ring Around the Rosie visuals');
   assert.equal(itemWorld.children[1].visible, false, 'seated item blockade must keep Venus levitation aura hidden');
@@ -1173,8 +1230,21 @@ test('Web Audio cupid-encirclement-audio plays Ring Around the Rosie, excited fo
   assert.equal(ringAudio.isPlaying, false);
   assert.ok(ctx.created.oscs.length > oscCountBeforeScatter, 'scatter should synthesize playful startled Cupid voices');
 
-  // Muted/disabled state never restarts playback
+  // BBL fully funded plays sad drooping Cupid sighs and descending music-box cadence
+  const oscCountBeforeSad = ctx.created.oscs.length;
+  const filterCountBeforeSad = ctx.created.filters.length;
+  ringAudio.playSad(3);
+  assert.equal(ringAudio.isPlaying, false);
+  assert.ok(ctx.created.oscs.length >= oscCountBeforeSad + 10, 'sad cue should synthesize Cupid sighs and descending music-box notes');
+  assert.ok(ctx.created.filters.length > filterCountBeforeSad, 'sad Cupid sighs should pass through vocal formant filters');
+  const episodeSrc = fs.readFileSync('public/episode-one.js', 'utf8');
+  assert.match(episodeSrc, /cupidRingAudio\.playSad\(/, 'BBL full-funding handler should play the sad Cupid sound');
+
+  // Muted/disabled state never restarts playback or plays sad cue
   enabled = false;
+  const oscCountDisabled = ctx.created.oscs.length;
+  ringAudio.playSad(3);
+  assert.equal(ctx.created.oscs.length, oscCountDisabled);
   ringAudio.update({ active: true, dt: 0.05, guardCount: 3 });
   assert.equal(ringAudio.isPlaying, false);
 });
@@ -1189,7 +1259,7 @@ test('Item-guarding Cupids default to seated rest mode immediately on arrival (e
     makeGuard(3, 0, 35),
   ];
   const encirclement = createCupidEncirclement({ groundLevel: 0, street, random: () => 0.1 });
-  const venusPos = { x: 0, y: 0, z: 0 };
+  const venusPos = { x: 0, y: 0, z: -30 }; // dist = 40 <= 42 approaching the announced Bronze at -70
   const balls = [{ x: 0, z: -70, id: 'lot-rest-default', announced: true, valid: true }];
 
   // Step through cooldown harassment first — guards reaching the front of the Bronze sit in rest mode
@@ -1215,7 +1285,9 @@ test('Item-guarding Cupids default to seated rest mode immediately on arrival (e
     'Arrived cooldown blockers in front of the item should sit in rest mode instead of standing'
   );
 
-  // Advance until proactive item-guarding engages and locks even while Guard 3 is still far away.
+  // Step back slightly to proactive-approach distance (dist = 55) so Cupids lock into seated item-guarding mode
+  // even while Guard 3 is still far away.
+  venusPos.z = -15;
   let sawRestingDuringConverge = false;
   for (let i = 0; i < 80 && encirclement.phase !== 'encircling'; i++) {
     encirclement.update({
@@ -1256,6 +1328,217 @@ test('Item-guarding Cupids default to seated rest mode immediately on arrival (e
     }
   }
 });
+
+test('Cupids encircle smoothly without glitching or clipping into stall posts when Venus is inside or next to a stall', () => {
+  const { separateCupids } = load('cupid-collisions', 'separateCupids');
+  // Realistic Igùn Street stall at x = +7.26m (+47.19 world), z = 0, flanked by 4 corner posts
+  // (clearance radius ~3.5 world units each) and a house wall at x >= +58.5 world (+9m).
+  const stallPosts = [
+    { x: 42.2, z: -9.5 },
+    { x: 42.2, z: 9.5 },
+    { x: 52.1, z: -9.5 },
+    { x: 52.1, z: 9.5 },
+    // Neighboring stall posts along the same sidewalk
+    { x: 42.2, z: -22.0 },
+    { x: 42.2, z: 22.0 },
+  ];
+  const postClearance = 3.5;
+  const houseWallX = 58.5;
+  const canWalkStall = (pt) => {
+    if (pt.x >= houseWallX) return false;
+    for (const post of stallPosts) {
+      if (Math.hypot(pt.x - post.x, pt.z - post.z) < postClearance) return false;
+    }
+    return true;
+  };
+
+  const street = {
+    scale,
+    entranceZ,
+    canWalk: canWalkStall,
+    elevation: () => 0,
+  };
+
+  for (const scenario of [
+    { name: 'inside stall', venus: { x: 47.2, y: 0, z: 0 } },
+    { name: 'right next to stall front', venus: { x: 38.0, y: 0, z: 0 } },
+  ]) {
+    const guards = [
+      makeGuard(1, 24, -14),
+      makeGuard(2, 22, 0),
+      makeGuard(3, 24, 14),
+      makeGuard(4, 18, -6),
+      makeGuard(5, 18, 6),
+    ];
+    const encirclement = createCupidEncirclement({ groundLevel: 0, street, random: () => 0.1 });
+    const balls = [{ x: 47.2, z: 0, id: 'lot-stall', announced: true, valid: true }];
+    const dt = 0.025;
+
+    for (let i = 0; i < 360 && encirclement.phase !== 'encircling'; i++) {
+      for (const g of guards) g.previousPosition = { x: g.model.position.x, z: g.model.position.z };
+      encirclement.update({
+        delta: dt,
+        active: true,
+        guards,
+        venusPos: scenario.venus,
+        venusFootHeight: 0,
+        venusVariant: 'B',
+        venusRiding: false,
+        venusHasWalked: true,
+        viewerIdle: false,
+        balls,
+        reducedMotion: false,
+      });
+      separateCupids(guards, null, dt, street.canWalk);
+      for (const g of guards) {
+        assert.equal(canWalkStall(g.model.position), true, `${scenario.name}: converging guard ${g.id} must stay on walkable ground`);
+      }
+    }
+
+    assert.equal(encirclement.phase, 'encircling', `${scenario.name}: Cupids should lock encirclement cleanly`);
+    const ringMembers = guards.filter(g => g.encircling);
+    assert.ok(ringMembers.length >= 2 && ringMembers.length <= 4);
+
+    // Run 120 frames (~3s) of active encircling next to/inside the stall and verify:
+    // 1) Zero clipping into stall posts or house wall.
+    // 2) Zero sudden glitch/teleport jumps or snap-back oscillation.
+    // 3) Clean spacing between encircling Cupids.
+    let settleFrames = 0;
+    for (let f = 0; f < 120; f++) {
+      const before = ringMembers.map(g => ({ x: g.model.position.x, z: g.model.position.z }));
+      for (const g of guards) g.previousPosition = { x: g.model.position.x, z: g.model.position.z };
+      encirclement.update({
+        delta: dt,
+        active: true,
+        guards,
+        venusPos: scenario.venus,
+        venusFootHeight: 0,
+        venusVariant: 'B',
+        venusRiding: false,
+        venusHasWalked: true,
+        viewerIdle: false,
+        balls,
+        reducedMotion: false,
+      });
+      separateCupids(guards, null, dt, street.canWalk);
+      for (let i = 0; i < ringMembers.length; i++) {
+        const g = ringMembers[i];
+        assert.equal(canWalkStall(g.model.position), true, `${scenario.name}: encircling guard ${g.id} entered stall post/wall on frame ${f}`);
+        const step = Math.hypot(g.model.position.x - before[i].x, g.model.position.z - before[i].z);
+        assert.ok(step <= 2.4, `${scenario.name}: guard ${g.id} glitched/jumped ${step.toFixed(2)} units in one frame`);
+      }
+      if (f >= 45) {
+        settleFrames++;
+        for (let i = 0; i < ringMembers.length; i++) {
+          for (let j = i + 1; j < ringMembers.length; j++) {
+            const gap = Math.hypot(
+              ringMembers[i].model.position.x - ringMembers[j].model.position.x,
+              ringMembers[i].model.position.z - ringMembers[j].model.position.z
+            );
+            assert.ok(gap >= 9.6, `${scenario.name}: encircling guards ${i} and ${j} squeezed too close (gap=${gap.toFixed(2)})`);
+          }
+        }
+      }
+    }
+    assert.ok(settleFrames > 0);
+  }
+
+  // Verify separateCupids redirects separation push away from a stall post instead of pushing a guard into it.
+  const pinnedA = makeGuard(10, 42.2 - postClearance - 0.15, -9.5); // right next to stall post on +X side
+  const overlapB = makeGuard(11, pinnedA.model.position.x - 4.0, -9.5); // overlapping from the open -X street side
+  separateCupids([pinnedA, overlapB], null, 0.025, canWalkStall);
+  assert.equal(canWalkStall(pinnedA.model.position), true, 'separateCupids must never shove a guard into a stall post');
+  assert.equal(canWalkStall(overlapB.model.position), true, 'separateCupids must keep the pushed guard on walkable ground');
+  const resolvedGap = Math.hypot(
+    pinnedA.model.position.x - overlapB.model.position.x,
+    pinnedA.model.position.z - overlapB.model.position.z
+  );
+  assert.ok(resolvedGap >= 9.7, `open-side guard should absorb the separation push (gap=${resolvedGap.toFixed(2)})`);
+});
+
+test('Cupids stay passive and observe Venus while exploring Igùn Street, yield out of her walking path, and snap alert only when she approaches an item', () => {
+  const street = { scale, entranceZ, canWalk: () => true, elevation: () => 0 };
+  const observerSidewalk = makeGuard(1, 28, -40); // comfortable sidewalk observation spot (dist ~28 when Venus is at (0, -40))
+  const inPathGuard = makeGuard(2, 0, -54);       // standing directly ahead in Venus's walking lane
+  const distantGuard = makeGuard(3, -32, -160);   // far away exploring elsewhere
+  const nearItemGuard = makeGuard(4, 38, -110);   // near a roadside stall Bronze at (47.2, -120)
+  const guards = [observerSidewalk, inPathGuard, distantGuard, nearItemGuard];
+  const encirclement = createCupidEncirclement({ groundLevel: 0, street, random: () => 0.25 });
+
+  // Realistic Igùn Street roadside Bronze stalls at |x| = 47.2 world units (7.26m from road center).
+  const balls = [
+    { x: 47.2, z: -40, id: 'stall-side-pass', announced: false, valid: true },
+    { x: 47.2, z: -120, id: 'stall-target', announced: true, valid: true },
+  ];
+
+  // 1. Venus walks straight down the center of Igùn Street (x = 0) past roadside stalls.
+  const venusPos = { x: 0, y: 0, z: -30 };
+  for (let i = 0; i < 20; i++) {
+    venusPos.z -= 0.5; // walking smoothly down the center road from z = -30 to z = -40
+    encirclement.update({
+      delta: 0.05,
+      active: true,
+      guards,
+      venusPos,
+      venusFootHeight: 0,
+      venusVariant: 'B',
+      venusRiding: false,
+      venusHasWalked: true,
+      viewerIdle: false,
+      balls,
+      reducedMotion: false,
+    });
+  }
+
+  // Cupids MUST remain passive (not obstructing her walk down the road!).
+  assert.equal(encirclement.phase, 'patrol', 'Cupids should stay in patrol while Venus simply walks down the center of Igùn Street');
+  assert.equal(encirclement.isAlert(), false, 'Cupids should not become alert just because Venus walks down the middle of the street');
+  assert.equal(encirclement.isHarassing(), false, 'Cupids should not harass/body-block Venus while simply exploring');
+  assert.equal(encirclement.isObserving(), true, 'Nearby sidewalk Cupids should calmly observe Venus as she explores');
+  assert.equal(observerSidewalk.observingVenus, true, 'Sidewalk Cupid at comfortable distance should calmly observe Venus');
+  assert.equal(observerSidewalk.encirclementManaged, false, 'Passive observing Cupid should not be locked into obstruction');
+  // Observing Cupid should have rotated toward Venus (facing -X toward road center).
+  const expectedYaw = Math.atan2(venusPos.x - observerSidewalk.model.position.x, venusPos.z - observerSidewalk.model.position.z);
+  const yawDiff = Math.abs(Math.atan2(Math.sin(expectedYaw - observerSidewalk.model.rotation.y), Math.cos(expectedYaw - observerSidewalk.model.rotation.y)));
+  assert.ok(yawDiff < 0.35, `Observing Cupid should smoothly turn to watch Venus (yawDiff=${yawDiff.toFixed(2)})`);
+
+  // The Cupid directly ahead in Venus's walking lane must NOT sit in her way — it yields aside!
+  assert.equal(inPathGuard.observingVenus, false, 'Cupid directly in Venus walking lane must not sit blocking her path');
+  assert.ok(inPathGuard.passiveYieldTarget, 'Cupid directly in Venus walking lane should compute a polite step-aside yield target');
+  assert.ok(Math.abs(inPathGuard.passiveYieldTarget.x) >= 12, `Yield target should step cleanly off Venus center lane (x=${inPathGuard.passiveYieldTarget.x.toFixed(1)})`);
+
+  // Distant Cupid stays unbothered on patrol.
+  assert.equal(distantGuard.observingVenus, false);
+  assert.equal(distantGuard.passiveYieldTarget, null);
+
+  // 2. Now Venus turns off the road and approaches the Bronze at stall-target (47.2, -120).
+  venusPos.x = 22;
+  venusPos.z = -114; // dist = ~25.9 <= 42 -> actively approaching the Bronze!
+  observerSidewalk.model.position.x = 30;
+  observerSidewalk.model.position.z = -105;
+  inPathGuard.model.position.x = 24;
+  inPathGuard.model.position.z = -126;
+  for (let i = 0; i < 60 && !encirclement.isAlert(); i++) {
+    encirclement.update({
+      delta: 0.05,
+      active: true,
+      guards,
+      venusPos,
+      venusFootHeight: 0,
+      venusVariant: 'B',
+      venusRiding: false,
+      venusHasWalked: true,
+      viewerIdle: false,
+      balls,
+      reducedMotion: false,
+    });
+  }
+  assert.equal(encirclement.isAlert(), true, 'Cupids should immediately become alert and begin obstructing once Venus approaches a valid Bronze');
+  assert.equal(guards.some(g => g.observingVenus), false, 'Cupids should snap out of passive observation once alert');
+  assert.ok(guards.some(g => g.encirclementManaged), 'Alert Cupids should actively obstruct Venus near the Bronze');
+});
+
+
 
 
 

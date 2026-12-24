@@ -262,6 +262,7 @@ export function createCupidEncirclementAudio(getAudio, { random = Math.random } 
     formant2End,
     volume = 0.068,
     breath = 0.012,
+    vibratoRate = 7.8,
   }) {
     const end = start + duration;
     const peakTime = start + duration * 0.34;
@@ -279,11 +280,11 @@ export function createCupidEncirclementAudio(getAudio, { random = Math.random } 
     warmth.frequency.exponentialRampToValueAtTime(f0Peak, peakTime);
     warmth.frequency.exponentialRampToValueAtTime(f0End, end);
 
-    // Subtle lively vocal vibrato
+    // Subtle vocal vibrato
     const vib = ctx.createOscillator();
     const vibGain = ctx.createGain();
     vib.type = 'sine';
-    vib.frequency.setValueAtTime(7.8, start);
+    vib.frequency.setValueAtTime(vibratoRate, start);
     vibGain.gain.setValueAtTime(f0Start * 0.022, start);
     vib.connect(vibGain);
     vibGain.connect(glottis.frequency);
@@ -437,6 +438,36 @@ export function createCupidEncirclementAudio(getAudio, { random = Math.random } 
         volume: 0.07,
         breath: 0.014,
       });
+    } else if (kind === 'sad') {
+      // Defeated drooping "awww... ooooh..." Cupid vocal sigh when Venus fully funds her BBL
+      playCupidSyllable(ctx, panOut, {
+        start: t0,
+        duration: 0.46,
+        f0Start: 560 * p,
+        f0Peak: 580 * p,
+        f0End: 300 * p,
+        formant1Start: 700 * f,
+        formant1End: 430 * f,
+        formant2Start: 1480 * f,
+        formant2End: 880 * f,
+        volume: 0.095,
+        breath: 0.018,
+        vibratoRate: 4.8,
+      });
+      playCupidSyllable(ctx, panOut, {
+        start: t0 + 0.42,
+        duration: 0.36,
+        f0Start: 350 * p,
+        f0Peak: 335 * p,
+        f0End: 235 * p,
+        formant1Start: 540 * f,
+        formant1End: 390 * f,
+        formant2Start: 1220 * f,
+        formant2End: 820 * f,
+        volume: 0.072,
+        breath: 0.014,
+        vibratoRate: 4.4,
+      });
     } else {
       // Bouncy two-syllable sing-song "la-la!" / "oo-ee!" chant synced with skipping
       playCupidSyllable(ctx, panOut, {
@@ -512,6 +543,52 @@ export function createCupidEncirclementAudio(getAudio, { random = Math.random } 
     } catch {}
   }
 
+  // Gentle descending chromatic music-box droop ("wah-wah-wah-waaah") backing the Cupids' sad sighs
+  function playSadMusicBoxSigh(ctx, output) {
+    const now = ctx.currentTime;
+    const steps = [
+      { offset: 0.0, freq: 622.25, endFreq: 612.0, duration: 0.28, bass: 261.63, volume: 0.068 }, // Eb5
+      { offset: 0.27, freq: 587.33, endFreq: 578.0, duration: 0.28, bass: 0, volume: 0.064 },     // D5
+      { offset: 0.54, freq: 554.37, endFreq: 545.0, duration: 0.30, bass: 220.0, volume: 0.062 }, // Db5
+      { offset: 0.84, freq: 523.25, endFreq: 486.0, duration: 0.68, bass: 196.0, volume: 0.074 }, // C5 drooping down
+    ];
+    for (const step of steps) {
+      const start = now + step.offset;
+      const end = start + step.duration;
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(2400, start);
+      filter.connect(output);
+
+      const tone = ctx.createOscillator();
+      const toneGain = ctx.createGain();
+      tone.type = 'triangle';
+      tone.frequency.setValueAtTime(step.freq, start);
+      tone.frequency.exponentialRampToValueAtTime(step.endFreq, end);
+      toneGain.gain.setValueAtTime(0.0001, start);
+      toneGain.gain.linearRampToValueAtTime(step.volume, start + 0.02);
+      toneGain.gain.exponentialRampToValueAtTime(0.0001, end);
+      tone.connect(toneGain).connect(filter);
+      trackNode(tone, () => { try { toneGain.disconnect(); filter.disconnect(); } catch {} });
+      tone.start(start);
+      tone.stop(end + 0.02);
+
+      if (step.bass > 0) {
+        const bass = ctx.createOscillator();
+        const bassGain = ctx.createGain();
+        bass.type = 'sine';
+        bass.frequency.setValueAtTime(step.bass, start);
+        bassGain.gain.setValueAtTime(0.0001, start);
+        bassGain.gain.linearRampToValueAtTime(0.036, start + 0.02);
+        bassGain.gain.exponentialRampToValueAtTime(0.0001, end);
+        bass.connect(bassGain).connect(output);
+        trackNode(bass, () => { try { bassGain.disconnect(); } catch {} });
+        bass.start(start);
+        bass.stop(end + 0.02);
+      }
+    }
+  }
+
   function playScatter(guardCount = 3) {
     stop(false);
     const { context: ctx, output, enabled } = getAudio?.() ?? {};
@@ -520,6 +597,18 @@ export function createCupidEncirclementAudio(getAudio, { random = Math.random } 
     const count = Math.min(2, Math.max(1, guardCount));
     for (let i = 0; i < count; i++) {
       playCupidExcitement(ctx, output, 'scatter', i * 0.09, i);
+    }
+  }
+
+  function playSad(guardCount = 3) {
+    stop(false);
+    const { context: ctx, output, enabled } = getAudio?.() ?? {};
+    if (!enabled || ctx?.state !== 'running' || !output) return;
+    // Route defeated Cupid sighs + descending minor music-box droop directly to output
+    playSadMusicBoxSigh(ctx, output);
+    const count = Math.min(3, Math.max(1, guardCount));
+    for (let i = 0; i < count; i++) {
+      playCupidExcitement(ctx, output, 'sad', i * 0.22, i);
     }
   }
 
@@ -574,6 +663,7 @@ export function createCupidEncirclementAudio(getAudio, { random = Math.random } 
     update,
     stop,
     playScatter,
+    playSad,
     get isPlaying() { return running; },
   };
 }

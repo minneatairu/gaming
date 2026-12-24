@@ -2005,7 +2005,7 @@ button.episode-map-dot:focus-visible {
     gap: 2px;
 }
 .fund-balance {
-    color: #fed959;
+    color: #fffff0;
     font-size: clamp(1.32rem, 2.15vw, 1.6rem);
     font-weight: 800;
     line-height: 1.05;
@@ -2021,8 +2021,8 @@ button.episode-map-dot:focus-visible {
     filter: brightness(1.14);
 }
 .venus-fund[data-complete] .fund-balance {
-    color: #ffe37a;
-    text-shadow: 0 0 12px rgb(254 217 89 / 45%), 0 2px 8px rgb(0 0 0 / 85%);
+    color: #fffff0;
+    text-shadow: 0 0 12px rgb(255 255 240 / 45%), 0 2px 8px rgb(0 0 0 / 85%);
 }
 .fund-target {
     color: rgb(244 230 208 / 88%);
@@ -2611,7 +2611,7 @@ button.episode-map-dot:focus-visible {
 }
 .title-screen-meta {
     position: absolute;
-    inset: auto max(var(--gutter), env(safe-area-inset-right), 20px) max(18px, env(safe-area-inset-bottom)) max(var(--gutter), env(safe-area-inset-left), 20px);
+    inset: auto max(16px, env(safe-area-inset-right)) max(18px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
     z-index: 2;
     display: flex;
     align-items: center;
@@ -3086,6 +3086,7 @@ button.episode-map-dot:focus-visible {
     color: #faf4e8;
     font-family: var(--app-font);
     text-align: center;
+    text-shadow: none;
 }
 .chapter-results-header {
     display: flex;
@@ -3102,6 +3103,11 @@ button.episode-map-dot:focus-visible {
     font-weight: 700;
     letter-spacing: 0.34em;
     line-height: 1.1;
+}
+.chapter-results-eyebrow {
+    text-shadow: none;
+}
+.chapter-question-eyebrow {
     text-shadow: 0 2px 12px rgb(0 0 0 / 88%), 0 1px 3px rgb(0 0 0 / 95%);
 }
 .chapter-results-title {
@@ -3112,7 +3118,7 @@ button.episode-map-dot:focus-visible {
     letter-spacing: 0.1em;
     line-height: 1.08;
     text-wrap: balance;
-    text-shadow: 0 4px 28px rgb(0 0 0 / 84%), 0 1px 4px rgb(0 0 0 / 92%);
+    text-shadow: none;
 }
 .chapter-results-stats {
     width: min(100%, 28rem);
@@ -3143,7 +3149,7 @@ button.episode-map-dot:focus-visible {
     font-weight: 500;
     letter-spacing: 0.04em;
     text-align: left;
-    text-shadow: 0 2px 12px rgb(0 0 0 / 90%), 0 1px 3px rgb(0 0 0 / 95%);
+    text-shadow: none;
 }
 .chapter-results-row dd {
     margin: 0;
@@ -3154,20 +3160,24 @@ button.episode-map-dot:focus-visible {
     letter-spacing: 0.04em;
     text-align: right;
     white-space: nowrap;
-    text-shadow: 0 2px 14px rgb(0 0 0 / 90%), 0 1px 3px rgb(0 0 0 / 95%);
+    text-shadow: none;
+}
+.chapter-results-row--proceeds dt {
+    color: #fffff0;
 }
 .chapter-results-row--proceeds dd {
-    color: #fed959;
+    color: #fffff0;
     font-size: clamp(1.36rem, 2.5vw, 1.7rem);
-    transition: transform 220ms cubic-bezier(0.16, 1, 0.3, 1), text-shadow 220ms ease;
+    transition: transform 220ms cubic-bezier(0.16, 1, 0.3, 1);
+    text-shadow: none;
 }
 .chapter-results-row--proceeds[data-settled="true"] dd {
-    text-shadow: 0 0 20px rgb(254 217 89 / 52%), 0 2px 14px rgb(0 0 0 / 92%);
+    text-shadow: none;
 }
 .chapter-results-time {
-    font-family: "overtime-lcd-pro", sans-serif;
+    font-family: inherit;
     font-weight: 700;
-    letter-spacing: 0.06em;
+    letter-spacing: 0.04em;
 }
 .chapter-results-actions {
     display: flex;
@@ -3211,18 +3221,26 @@ button.episode-map-dot:focus-visible {
 .chapter-question-prompt {
     margin: 0;
     max-width: 24ch;
-    color: #faf4e8;
-    font-size: clamp(1.85rem, 4.6vw, 3.35rem);
+    color: var(--episode-title-color, #10b981);
+    font-family: var(--app-font);
+    font-size: clamp(1.95rem, 4.8vw, 3.6rem);
     font-weight: 700;
-    letter-spacing: 0.02em;
-    line-height: 1.16;
+    font-style: normal;
+    letter-spacing: normal;
+    line-height: 1.12;
     text-wrap: balance;
-    text-shadow: 0 4px 32px rgb(0 0 0 / 88%), 0 2px 10px rgb(0 0 0 / 94%);
+    -webkit-text-stroke: 1.2px #000;
+    paint-order: stroke fill;
+    text-shadow:
+        -1px -1px 0 #000, 0 -1px 0 #000, 1px -1px 0 #000,
+        -1px 0 0 #000, 1px 0 0 #000,
+        -1px 1px 0 #000, 0 1px 0 #000, 1px 1px 0 #000,
+        var(--episode-title-shadow);
 }
 .chapter-question-actions {
     display: flex;
     justify-content: center;
-    margin-top: 0.35rem;
+    margin-top: clamp(1.5rem, 4dvh, 2.5rem);
 }
 @media (prefers-reduced-motion: reduce) {
     .chapter-results-row,

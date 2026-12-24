@@ -148,7 +148,7 @@ export default function ChapterResults({
       sound.playReveal(0);
     });
 
-    // Step 2: Total proceeds (USD) with animated count-up
+    // Step 2: Total proceeds with animated count-up
     schedule(720, () => {
       setStage(2);
       sound.playReveal(1);
@@ -181,7 +181,7 @@ export default function ChapterResults({
       sound.playReveal(2);
     });
 
-    // Step 4: Incorrect selections
+    // Step 4: Failed attempts
     schedule(2380, () => {
       setStage(4);
       sound.playReveal(3);
@@ -220,7 +220,7 @@ export default function ChapterResults({
           data-revealed={stage >= 2 ? "true" : "false"}
           data-settled={proceedsDone ? "true" : "false"}
         >
-          <dt>Total proceeds (USD)</dt>
+          <dt>Total proceeds</dt>
           <dd data-stat="proceeds" aria-live="off">{usd(displayedProceeds)}</dd>
         </div>
         <div className="chapter-results-row" data-revealed={stage >= 3 ? "true" : "false"}>
@@ -228,7 +228,7 @@ export default function ChapterResults({
           <dd data-stat="elapsed" className="chapter-results-time">{formatChapterElapsed(stats.elapsedSeconds)}</dd>
         </div>
         <div className="chapter-results-row" data-revealed={stage >= 4 ? "true" : "false"}>
-          <dt>Incorrect selections</dt>
+          <dt>Failed attempts</dt>
           <dd data-stat="incorrect">{stats.incorrectSelections.toLocaleString("en-US")}</dd>
         </div>
       </dl>

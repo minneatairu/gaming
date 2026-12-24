@@ -355,7 +355,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
           </div>
         </>}
       {screen === 'history' && <>
-  <p className="prologue-kicker">THE YEAR IS</p>
+  <p className="prologue-kicker">200 YEARS LATER</p>
   <h1 className="prologue-type">2097</h1>
   <div className="prologue-copy">
     <p>All looted Benin Bronzes have been</p>
