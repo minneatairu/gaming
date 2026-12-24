@@ -4,7 +4,7 @@ import { createAuctionChances } from '/episode-one/auction-chances.js?v=cupid-va
 import { createNotifications } from '/episode-one/notifications.js?v=seated-blockade-v1';
 import { createBehaviorCoach } from '/episode-one/behavior-coach.js?v=no-home-v1';
 import { createCharacterContacts } from '/episode-one/character-contacts.js?v=seated-blockade-v1';
-import { createCupidEncirclement } from '/episode-one/cupid-encirclement.js?v=seated-blockade-v1';
+import { createCupidEncirclement } from '/episode-one/cupid-encirclement.js?v=pink-hearts-v3';
 import { createCupidEncirclementAudio } from '/episode-one/cupid-encirclement-audio.js?v=ring-rosie-v1';
 import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js?v=45-105';
 import { createStreetAudio } from '/episode-one/street-audio.js';
@@ -24,7 +24,7 @@ import { createCupidFinishes, finishCupidMesh, chooseCupidColor, chooseOrangeCup
 import { createStylePreview } from '/episode-one/style-preview.js?v=medals';
 import { createVenusStyle } from '/episode-one/venus-style.js?v=jewelry';
 import { createPlayerMenu } from '/episode-one/player-menu.js?v=powerups-hud-v1';
-import { createIdiaPlayer } from '/episode-one/idia-player.js?v=levitation-v1';
+import { createIdiaPlayer } from '/episode-one/idia-player.js?v=levitation-spin-v2';
 import { createInteractionPromptController } from '/episode-one/interaction-prompts.js?v=inscription-focus-v1';
 
         import * as THREE from 'three';

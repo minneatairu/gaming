@@ -19,7 +19,6 @@ const SCATTER_DURATION = 1.35;
 const ORBIT_ANGULAR_SPEED = 1.22; // rad/s (~5.15s per joyful revolution)
 const RING_WALL_HEIGHT = 7.4; // world units: blocks walking, cleanly cleared by jumping
 const RING_RIBBON_HEIGHT = 4.35;
-const RING_GROUND_LIFT = 0.09;
 const SPARKLE_COUNT = 44;
 const HEART_SKY_HEIGHT = 76;
 const LEVITATION_MOTE_COUNT = 26;
@@ -78,55 +77,7 @@ function deriveCupidPalette(colorHex = 0xff7700) {
   };
 }
 
-function createGroundRingTexture(THREE, palette) {
-  if (typeof document === 'undefined') return null;
-  const size = 256;
-  const canvas = document.createElement('canvas');
-  canvas.width = size;
-  canvas.height = size;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return null;
-
-  const cx = size / 2;
-  const cy = size / 2;
-  const r = size * 0.43;
-
-  ctx.clearRect(0, 0, size, size);
-
-  // Soft glowing halo band in Cupid's color
-  const halo = ctx.createRadialGradient(cx, cy, r - 18, cx, cy, r + 18);
-  halo.addColorStop(0, `rgba(${palette.baseRgb}, 0)`);
-  halo.addColorStop(0.45, `rgba(${palette.baseRgb}, 0.26)`);
-  halo.addColorStop(0.55, `rgba(${palette.paleRgb}, 0.58)`);
-  halo.addColorStop(0.75, `rgba(${palette.baseRgb}, 0.22)`);
-  halo.addColorStop(1, `rgba(${palette.baseRgb}, 0)`);
-  ctx.fillStyle = halo;
-  ctx.beginPath();
-  ctx.arc(cx, cy, r + 18, 0, Math.PI * 2);
-  ctx.fill();
-
-  // Playful scalloped / dotted Ring Around the Rosie circle
-  ctx.strokeStyle = `rgba(${palette.paleRgb}, 0.88)`;
-  ctx.lineWidth = 4;
-  ctx.setLineDash([12, 10]);
-  ctx.beginPath();
-  ctx.arc(cx, cy, r, 0, Math.PI * 2);
-  ctx.stroke();
-
-  // Inner subtle ring
-  ctx.setLineDash([]);
-  ctx.strokeStyle = `rgba(${palette.baseRgb}, 0.56)`;
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.arc(cx, cy, r - 9, 0, Math.PI * 2);
-  ctx.stroke();
-
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  return texture;
-}
-
-function createCupidHeartTexture(THREE, palette) {
+function createCupidHeartTexture(THREE) {
   if (typeof document === 'undefined') return null;
   const size = 128;
   const canvas = document.createElement('canvas');
@@ -138,7 +89,7 @@ function createCupidHeartTexture(THREE, palette) {
   ctx.clearRect(0, 0, size, size);
   ctx.save();
 
-  // Draw a plump, symmetrical Cupid heart matched to the active Cupid color.
+  // Draw a plump, symmetrical pink Cupid heart regardless of the active Cupid color.
   const cx = size * 0.5;
   ctx.beginPath();
   ctx.moveTo(cx, size * 0.84);
@@ -149,18 +100,18 @@ function createCupidHeartTexture(THREE, palette) {
   ctx.closePath();
 
   const fill = ctx.createRadialGradient(size * 0.38, size * 0.32, size * 0.04, cx, size * 0.48, size * 0.42);
-  fill.addColorStop(0, `rgb(${palette.paleRgb})`);
-  fill.addColorStop(0.38, `rgb(${palette.baseRgb})`);
-  fill.addColorStop(1, `rgb(${palette.darkRgb})`);
+  fill.addColorStop(0, 'rgb(255, 214, 236)');
+  fill.addColorStop(0.38, 'rgb(255, 88, 174)');
+  fill.addColorStop(1, 'rgb(212, 34, 122)');
 
-  ctx.shadowColor = `rgba(${palette.baseRgb}, 0.72)`;
+  ctx.shadowColor = 'rgba(255, 88, 174, 0.72)';
   ctx.shadowBlur = 12;
   ctx.fillStyle = fill;
   ctx.fill();
 
   // Soft glossy highlight on the upper-left lobe for clear readability against the sky.
   ctx.shadowBlur = 0;
-  ctx.fillStyle = `rgba(${palette.highlightRgb}, 0.62)`;
+  ctx.fillStyle = 'rgba(255, 240, 248, 0.68)';
   ctx.beginPath();
   ctx.ellipse(size * 0.35, size * 0.33, size * 0.08, size * 0.045, -0.55, 0, Math.PI * 2);
   ctx.fill();
@@ -199,9 +150,9 @@ function createLevitationShadowTexture(THREE, palette) {
   return texture;
 }
 
-function createLevitationSigilTexture(THREE, palette) {
+function createLevitationGlowTexture(THREE, palette) {
   if (typeof document === 'undefined') return null;
-  const size = 512;
+  const size = 256;
   const canvas = document.createElement('canvas');
   canvas.width = size;
   canvas.height = size;
@@ -212,81 +163,16 @@ function createLevitationSigilTexture(THREE, palette) {
   const cy = size / 2;
   ctx.clearRect(0, 0, size, size);
 
-  // Soft glowing well beneath Venus matched to the Cupid color
-  const core = ctx.createRadialGradient(cx, cy, size * 0.03, cx, cy, size * 0.47);
-  core.addColorStop(0, `rgba(${palette.paleRgb}, 0.42)`);
-  core.addColorStop(0.34, `rgba(${palette.lightRgb}, 0.24)`);
-  core.addColorStop(0.74, `rgba(${palette.baseRgb}, 0.14)`);
+  // Soft diffuse ground glow beneath Venus matched to the Cupid color (no dashed rings)
+  const core = ctx.createRadialGradient(cx, cy, size * 0.04, cx, cy, size * 0.48);
+  core.addColorStop(0, `rgba(${palette.paleRgb}, 0.34)`);
+  core.addColorStop(0.35, `rgba(${palette.lightRgb}, 0.20)`);
+  core.addColorStop(0.72, `rgba(${palette.baseRgb}, 0.09)`);
   core.addColorStop(1, `rgba(${palette.baseRgb}, 0)`);
   ctx.fillStyle = core;
   ctx.beginPath();
   ctx.arc(cx, cy, size * 0.48, 0, Math.PI * 2);
   ctx.fill();
-
-  // Concentric arcane circles
-  ctx.save();
-  ctx.shadowColor = `rgba(${palette.baseRgb}, 0.85)`;
-  ctx.shadowBlur = 12;
-
-  ctx.strokeStyle = `rgba(${palette.paleRgb}, 0.92)`;
-  ctx.lineWidth = 3.5;
-  ctx.beginPath();
-  ctx.arc(cx, cy, size * 0.42, 0, Math.PI * 2);
-  ctx.stroke();
-
-  ctx.strokeStyle = `rgba(${palette.midRgb}, 0.76)`;
-  ctx.lineWidth = 2;
-  ctx.setLineDash([14, 9, 4, 9]);
-  ctx.beginPath();
-  ctx.arc(cx, cy, size * 0.37, 0, Math.PI * 2);
-  ctx.stroke();
-
-  ctx.setLineDash([]);
-  ctx.strokeStyle = `rgba(${palette.lightRgb}, 0.70)`;
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.arc(cx, cy, size * 0.26, 0, Math.PI * 2);
-  ctx.stroke();
-
-  // Inscribed eight-point celestial geometry (two rotated squares)
-  const polyRadius = size * 0.365;
-  ctx.strokeStyle = `rgba(${palette.lightRgb}, 0.54)`;
-  ctx.lineWidth = 1.8;
-  for (let pass = 0; pass < 2; pass++) {
-    const offset = pass * (Math.PI / 4);
-    ctx.beginPath();
-    for (let i = 0; i <= 4; i++) {
-      const a = offset + (i * Math.PI) / 2;
-      const px = cx + Math.cos(a) * polyRadius;
-      const py = cy + Math.sin(a) * polyRadius;
-      if (i === 0) ctx.moveTo(px, py);
-      else ctx.lineTo(px, py);
-    }
-    ctx.stroke();
-  }
-
-  // 12 celestial meridian ticks & tiny luminous nodes
-  for (let i = 0; i < 12; i++) {
-    const a = (i / 12) * Math.PI * 2;
-    const cos = Math.cos(a);
-    const sin = Math.sin(a);
-    ctx.strokeStyle = i % 3 === 0 ? `rgba(${palette.highlightRgb}, 0.92)` : `rgba(${palette.midRgb}, 0.68)`;
-    ctx.lineWidth = i % 3 === 0 ? 2.6 : 1.5;
-    ctx.beginPath();
-    ctx.moveTo(cx + cos * size * 0.375, cy + sin * size * 0.375);
-    ctx.lineTo(cx + cos * size * 0.445, cy + sin * size * 0.445);
-    ctx.stroke();
-
-    if (i % 3 === 0) {
-      const rx = cx + cos * size * 0.42;
-      const ry = cy + sin * size * 0.42;
-      ctx.fillStyle = `rgba(${palette.highlightRgb}, 0.96)`;
-      ctx.beginPath();
-      ctx.arc(rx, ry, 4.2, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  }
-  ctx.restore();
 
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
@@ -380,26 +266,7 @@ function createRingVisuals(THREE, world, colorHex) {
   group.visible = false;
   world.add(group);
 
-  // 1. Rotating glowing ground ring
-  const groundTex = createGroundRingTexture(THREE, palette);
-  const groundGeo = new THREE.PlaneGeometry(2, 2);
-  groundGeo.rotateX(-Math.PI / 2);
-  const groundMat = new THREE.MeshBasicMaterial({
-    map: groundTex,
-    color: 0xffffff,
-    transparent: true,
-    opacity: 0,
-    blending: THREE.AdditiveBlending,
-    depthWrite: false,
-    polygonOffset: true,
-    polygonOffsetFactor: -1,
-    polygonOffsetUnits: -1,
-    toneMapped: false,
-  });
-  const groundMesh = new THREE.Mesh(groundGeo, groundMat);
-  group.add(groundMesh);
-
-  // 2. Scalloped catenary garland / linked-hands glowing ribbon between Cupids
+  // 1. Scalloped catenary garland / linked-hands glowing ribbon between Cupids
   const maxRibbonPoints = 8 * RIBBON_SEGMENTS_PER_ARC + 1;
   const ribbonPositions = new Float32Array(maxRibbonPoints * 3);
   const ribbonGeo = new THREE.BufferGeometry();
@@ -435,8 +302,8 @@ function createRingVisuals(THREE, world, colorHex) {
   accentLine.frustumCulled = false;
   group.add(accentLine);
 
-  // 3. Cupid-colored hearts drifting high up into the sky from the encircling ring
-  const heartTex = createCupidHeartTexture(THREE, palette);
+  // 2. Pink hearts drifting high up into the sky from the encircling ring
+  const heartTex = createCupidHeartTexture(THREE);
   const sparklePositions = new Float32Array(SPARKLE_COUNT * 3);
   const sparkleSeeds = Array.from({ length: SPARKLE_COUNT }, (_, i) => ({
     angle: (i / SPARKLE_COUNT) * Math.PI * 2,
@@ -487,11 +354,11 @@ function createRingVisuals(THREE, world, colorHex) {
   shadowMesh.renderOrder = 1;
   levitationGroup.add(shadowMesh);
 
-  const sigilTex = createLevitationSigilTexture(THREE, palette);
-  const sigilGeo = new THREE.PlaneGeometry(2, 2);
-  sigilGeo.rotateX(-Math.PI / 2);
-  const sigilMat = new THREE.MeshBasicMaterial({
-    map: sigilTex,
+  const glowTex = createLevitationGlowTexture(THREE, palette);
+  const glowGeo = new THREE.PlaneGeometry(2, 2);
+  glowGeo.rotateX(-Math.PI / 2);
+  const glowMat = new THREE.MeshBasicMaterial({
+    map: glowTex,
     color: 0xffffff,
     transparent: true,
     opacity: 0,
@@ -502,12 +369,12 @@ function createRingVisuals(THREE, world, colorHex) {
     polygonOffsetUnits: -2,
     toneMapped: false,
   });
-  const sigilMesh = new THREE.Mesh(sigilGeo, sigilMat);
-  sigilMesh.renderOrder = 2;
-  levitationGroup.add(sigilMesh);
+  const glowMesh = new THREE.Mesh(glowGeo, glowMat);
+  glowMesh.renderOrder = 2;
+  levitationGroup.add(glowMesh);
 
   const veilTex = createLevitationVeilTexture(THREE, palette);
-  const veilGeo = new THREE.CylinderGeometry(2.35, 3.65, 11.8, 28, 1, true);
+  const veilGeo = new THREE.CylinderGeometry(0.76, 1.04, 12.2, 32, 1, true);
   const veilMat = new THREE.MeshBasicMaterial({
     map: veilTex,
     color: palette.lightHex,
@@ -522,7 +389,8 @@ function createRingVisuals(THREE, world, colorHex) {
   veilMesh.renderOrder = 3;
   levitationGroup.add(veilMesh);
 
-  const haloGeo = new THREE.TorusGeometry(2.75, 0.055, 8, 48);
+  // Unit-radius torus scaled to auraRadius so luminous rings orbit around Venus's hovering body
+  const haloGeo = new THREE.TorusGeometry(1, 0.022, 10, 64);
   const haloMaterials = [
     new THREE.MeshBasicMaterial({
       color: palette.midHex,
@@ -534,6 +402,14 @@ function createRingVisuals(THREE, world, colorHex) {
     }),
     new THREE.MeshBasicMaterial({
       color: palette.paleHex,
+      transparent: true,
+      opacity: 0,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      toneMapped: false,
+    }),
+    new THREE.MeshBasicMaterial({
+      color: palette.lightHex,
       transparent: true,
       opacity: 0,
       blending: THREE.AdditiveBlending,
@@ -555,7 +431,7 @@ function createRingVisuals(THREE, world, colorHex) {
     angle: (i / LEVITATION_MOTE_COUNT) * Math.PI * 2,
     phase: (i * 0.41) % 1,
     speed: 0.24 + (i % 5) * 0.065,
-    baseRadius: 1.55 + (i % 6) * 0.42,
+    radiusFactor: 0.72 + (i % 6) * 0.085,
     swirlDir: i % 2 === 0 ? 1 : -1,
   }));
   const moteGeo = new THREE.BufferGeometry();
@@ -615,48 +491,66 @@ function createRingVisuals(THREE, world, colorHex) {
       const liftRatio = clamp(lift / 3.2, 0, 1.2);
       const breathe = reducedMotion ? 1 : 1 + Math.sin(ringTime * 2.15) * 0.06;
 
+      const auraRadius = clamp((radius || 10.6) * 0.56, 5.4, 9.2);
+
       // Detached ground shadow pool widens and softens slightly as Venus rises higher
       shadowMesh.position.set(vx, groundY + 0.06, vz);
       shadowMesh.scale.setScalar(2.85 + liftRatio * 0.78);
       shadowMat.opacity = levitationAlpha * (0.74 - liftRatio * 0.14);
 
-      // Counter-rotating arcane sigil beneath her detached shadow
-      sigilMesh.position.set(vx, groundY + 0.135, vz);
-      sigilMesh.scale.setScalar((4.15 + liftRatio * 0.35) * breathe);
-      sigilMesh.rotation.y = reducedMotion ? 0 : orbitPhase * 0.55 + ringTime * 0.42;
-      sigilMat.opacity = levitationAlpha * (0.78 + (reducedMotion ? 0 : Math.sin(ringTime * 2.8) * 0.1));
+      // Soft diffuse ambient glow pool beneath her detached shadow
+      glowMesh.position.set(vx, groundY + 0.12, vz);
+      glowMesh.scale.setScalar((auraRadius * 1.12) * breathe);
+      glowMat.opacity = levitationAlpha * (0.58 + (reducedMotion ? 0 : Math.sin(ringTime * 2.4) * 0.08));
 
-      // Translucent spectral updraft veil rising around her floating silhouette
-      veilMesh.position.set(vx, groundY + 5.9, vz);
+      // Translucent spectral updraft veil wrapping around her floating silhouette
+      veilMesh.position.set(vx, groundY + lift + 5.6, vz);
+      veilMesh.scale.set(auraRadius, 1, auraRadius);
       veilMesh.rotation.y = reducedMotion ? 0 : -ringTime * 0.46;
-      veilMat.opacity = levitationAlpha * (reducedMotion ? 0.22 : 0.28 + Math.sin(ringTime * 2.4) * 0.05);
+      veilMat.opacity = levitationAlpha * (reducedMotion ? 0.18 : 0.24 + Math.sin(ringTime * 2.4) * 0.05);
 
-      // Ascending tilted anti-gravity halo rings drifting up through the air gap beneath her feet
-      for (let i = 0; i < haloMeshes.length; i++) {
-        const halo = haloMeshes[i];
-        const mat = haloMaterials[i];
-        const cycle = reducedMotion ? (0.18 + i * 0.34) : (ringTime * 0.34 + i * 0.5) % 1;
-        const envelope = Math.sin(cycle * Math.PI);
-        const haloY = groundY + 0.45 + cycle * 9.8;
-        const haloScale = 1.06 - cycle * 0.22;
-        halo.position.set(vx, haloY, vz);
-        halo.scale.setScalar(haloScale);
-        halo.rotation.x = Math.PI / 2 + (reducedMotion ? 0 : Math.sin(ringTime * 1.4 + i * 2.2) * 0.16);
-        halo.rotation.y = reducedMotion ? 0 : Math.cos(ringTime * 1.15 + i * 1.7) * 0.14;
-        halo.rotation.z = reducedMotion ? 0 : ringTime * (i === 0 ? 0.65 : -0.55);
-        mat.opacity = levitationAlpha * envelope * 0.62;
+      // Luminous 3D levitation circles orbiting around Venus's hovering body (waist, torso & shoulders)
+      {
+        const centerHalo = haloMeshes[0];
+        const centerMat = haloMaterials[0];
+        centerHalo.position.set(
+          vx,
+          groundY + lift + 5.2 + (reducedMotion ? 0 : Math.sin(ringTime * 1.9) * 0.75),
+          vz,
+        );
+        centerHalo.scale.setScalar(auraRadius * breathe);
+        centerHalo.rotation.x = Math.PI / 2 + (reducedMotion ? 0.12 : Math.sin(ringTime * 1.15) * 0.22);
+        centerHalo.rotation.y = reducedMotion ? -0.1 : Math.cos(ringTime * 0.95) * 0.18;
+        centerHalo.rotation.z = reducedMotion ? 0 : ringTime * 0.55;
+        centerMat.opacity = levitationAlpha * (0.78 + (reducedMotion ? 0 : Math.sin(ringTime * 2.5) * 0.1));
+
+        for (let i = 1; i < haloMeshes.length; i++) {
+          const halo = haloMeshes[i];
+          const mat = haloMaterials[i];
+          const offset = (i - 1) * 0.5;
+          const cycle = reducedMotion ? (0.26 + (i - 1) * 0.44) : (ringTime * 0.28 + offset) % 1;
+          const envelope = Math.sin(cycle * Math.PI);
+          const haloY = groundY + lift + 1.2 + cycle * 9.6;
+          const haloScale = auraRadius * (i === 1 ? (1.08 - cycle * 0.16) : (0.94 + envelope * 0.16));
+          halo.position.set(vx, haloY, vz);
+          halo.scale.setScalar(haloScale);
+          halo.rotation.x = Math.PI / 2 + (reducedMotion ? (i === 1 ? -0.14 : 0.16) : Math.sin(ringTime * 1.35 + i * 2.1) * 0.24);
+          halo.rotation.y = reducedMotion ? (i === 1 ? 0.12 : -0.14) : Math.cos(ringTime * 1.1 + i * 1.6) * 0.20;
+          halo.rotation.z = reducedMotion ? 0 : ringTime * (i === 1 ? -0.62 : 0.48);
+          mat.opacity = levitationAlpha * (0.22 + envelope * 0.66);
+        }
       }
 
-      // Spiraling upward spectral motes floating through the gap under her shoes
+      // Spiraling upward spectral motes floating around Venus's levitating body
       if (!reducedMotion) {
         motes.visible = true;
         for (let i = 0; i < LEVITATION_MOTE_COUNT; i++) {
           const seed = moteSeeds[i];
           const cycle = (seed.phase + ringTime * seed.speed) % 1;
           const swirlAngle = seed.angle + ringTime * 0.85 * seed.swirlDir + cycle * 2.4;
-          const radial = seed.baseRadius * (1.08 - cycle * 0.28) + Math.sin(ringTime * 2.2 + i) * 0.24;
+          const radial = auraRadius * seed.radiusFactor * (1.04 - cycle * 0.16) + Math.sin(ringTime * 2.2 + i) * 0.35;
           motePositions[i * 3] = vx + Math.cos(swirlAngle) * radial;
-          motePositions[i * 3 + 1] = groundY + 0.35 + cycle * 11.4;
+          motePositions[i * 3 + 1] = groundY + 0.8 + cycle * (lift + 10.6);
           motePositions[i * 3 + 2] = vz + Math.sin(swirlAngle) * radial;
         }
         moteGeo.attributes.position.needsUpdate = true;
@@ -665,7 +559,7 @@ function createRingVisuals(THREE, world, colorHex) {
         motes.visible = false;
       }
 
-      // Eerie pale-violet under-glow illuminating the undersides of her floating shoes and legs
+      // Cupid-tinted under-glow illuminating the undersides of her floating shoes and legs
       if (underLight) {
         underLight.position.set(vx, groundY + 1.35 + lift * 0.2, vz);
         const lightPulse = reducedMotion ? 1 : 1 + Math.sin(ringTime * 2.7) * 0.18;
@@ -674,13 +568,6 @@ function createRingVisuals(THREE, world, colorHex) {
     }
 
     if (!showRing) return;
-
-    // Ground ring follows the circle center & spins gently with the Cupids
-    const pulse = reducedMotion ? 1 : 1 + Math.sin(ringTime * 4.2) * 0.03;
-    groundMesh.position.set(cx, groundY + RING_GROUND_LIFT, cz);
-    groundMesh.scale.setScalar((radius + 1.6) * pulse);
-    groundMesh.rotation.y = reducedMotion ? 0 : -orbitPhase;
-    groundMat.opacity = visualAlpha * 0.72;
 
     // Ribbon connecting adjacent Cupids in catenary arcs (like linked hands)
     const count = Math.min(ringGuards.length, 8);
@@ -802,9 +689,6 @@ function createRingVisuals(THREE, world, colorHex) {
   function dispose() {
     group.removeFromParent();
     levitationGroup.removeFromParent();
-    groundGeo.dispose();
-    groundMat.dispose();
-    groundTex?.dispose();
     ribbonGeo.dispose();
     ribbonMat.dispose();
     accentGeo.dispose();
@@ -815,9 +699,9 @@ function createRingVisuals(THREE, world, colorHex) {
     shadowGeo.dispose();
     shadowMat.dispose();
     shadowTex?.dispose();
-    sigilGeo.dispose();
-    sigilMat.dispose();
-    sigilTex?.dispose();
+    glowGeo.dispose();
+    glowMat.dispose();
+    glowTex?.dispose();
     veilGeo.dispose();
     veilMat.dispose();
     veilTex?.dispose();

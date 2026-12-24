@@ -22,6 +22,7 @@ const GUM_POP_PEAK = 0.2;
 const LEVITATION_BASE_HEIGHT = 2.75;
 const LEVITATION_BOB_AMP = 0.38;
 const LEVITATION_BOB_SECONDARY = 0.14;
+const LEVITATION_SPIN_SPEED = 0.85;
 
 const movementKeys = new Map([
   ['KeyQ', 'q'], ['KeyE', 'e'], ['ShiftLeft', 'shift'], ['ShiftRight', 'shift'],
@@ -45,7 +46,7 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
   let jumpRequested = false;
   let bubblePeak = 0, gumClipTime = 0, gumPopped = false;
   let gumIdleTime = 0, gumZoomBlend = 0;
-  let levitationBlend = 0, levitationTime = 0, levitationOffset = 0;
+  let levitationBlend = 0, levitationTime = 0, levitationOffset = 0, levitationSpin = 0;
   const gumFocus = new THREE.Vector3();
   const gumCameraPos = new THREE.Vector3();
   const followPos = new THREE.Vector3();
@@ -62,6 +63,7 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
     levitationBlend = 0;
     levitationTime = 0;
     levitationOffset = 0;
+    levitationSpin = 0;
     character?.motionVisual.position.set(0, 0, 0);
     character?.motionVisual.rotation.set(0, 0, 0);
   }
@@ -437,6 +439,7 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
       levitationBlend = 0;
       levitationTime = 0;
       levitationOffset = 0;
+      levitationSpin = 0;
     } else {
       levitationTime += step;
       const hoverWave = reducedMotion()
@@ -445,6 +448,14 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
           Math.sin(levitationTime * 0.85 + 0.7) * LEVITATION_BOB_SECONDARY;
       const easedLevitation = levitationBlend * levitationBlend * (3 - 2 * levitationBlend);
       levitationOffset = Math.max(0, (LEVITATION_BASE_HEIGHT + hoverWave) * easedLevitation);
+      if (reducedMotion()) {
+        levitationSpin = 0;
+      } else if (levitating) {
+        const nextSpin = levitationSpin + step * LEVITATION_SPIN_SPEED * easedLevitation;
+        levitationSpin = Math.atan2(Math.sin(nextSpin), Math.cos(nextSpin));
+      } else {
+        levitationSpin *= Math.exp(-8.5 * step);
+      }
     }
 
     if (['B', 'Q'].includes(character.variant)) {
@@ -524,6 +535,7 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
     if (levitationOffset > 0) {
       character.motionVisual.position.y = levitationOffset;
       if (!reducedMotion()) {
+        character.motionVisual.rotation.y += levitationSpin;
         character.motionVisual.rotation.x += Math.sin(levitationTime * 1.35) * 0.048 * levitationBlend;
         character.motionVisual.rotation.z += Math.cos(levitationTime * 1.05) * 0.056 * levitationBlend;
       }

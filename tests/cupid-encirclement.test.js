@@ -873,13 +873,21 @@ test('Supernatural levitation aura activates only while Cupids encircle Venus, t
 
   assert.equal(levitationGroup.visible, true, 'levitation aura should be visible while Venus is encircled');
   const shadowMesh = levitationGroup.children[0];
-  const sigilMesh = levitationGroup.children[1];
+  const glowMesh = levitationGroup.children[1];
+  const haloMeshes = levitationGroup.children.slice(3, 6);
   const underLight = levitationGroup.children.find(c => c instanceof THREE.PointLight);
   assert.ok(shadowMesh.material.opacity > 0.3, 'detached ground shadow should be clearly visible beneath Venus');
-  assert.ok(sigilMesh.material.opacity > 0.3, 'arcane levitation sigil should glow beneath Venus');
+  assert.ok(glowMesh.material.opacity > 0.3, 'soft ambient glow pool should sit beneath Venus');
   assert.equal(shadowMesh.position.x, venusPos.x, 'detached shadow should track Venus X position');
   assert.equal(shadowMesh.position.z, venusPos.z, 'detached shadow should track Venus Z position');
-  assert.ok(underLight && underLight.intensity > 0.5, 'eerie under-glow light should illuminate Venus from below');
+  assert.equal(haloMeshes.length, 3, 'three levitation circles should orbit around Venus');
+  for (const halo of haloMeshes) {
+    assert.ok(halo.scale.x >= 5.0, `levitation circle should be wide enough to surround Venus (got radius=${halo.scale.x})`);
+    assert.ok(halo.position.y >= 3.8, `levitation circle should orbit around Venus's hovering body (got y=${halo.position.y})`);
+    assert.equal(halo.position.x, venusPos.x);
+    assert.equal(halo.position.z, venusPos.z);
+  }
+  assert.ok(underLight && underLight.intensity > 0.5, 'Cupid-tinted under-glow light should illuminate Venus from below');
 
   // Jumping out over the ring perimeter breaks the ring and fades out the supernatural levitation aura cleanly
   const escapedPos = { x: encirclement.center.x + encirclement.radius, y: 0, z: encirclement.center.z };
@@ -950,7 +958,9 @@ test('idia-player lifts motionVisual cleanly after shoe grounding while preservi
   const episodeSrc = fs.readFileSync('public/episode-one.js', 'utf8');
 
   assert.match(playerSrc, /const LEVITATION_BASE_HEIGHT = 2\.75;/);
+  assert.match(playerSrc, /const LEVITATION_SPIN_SPEED = 0\.85;/);
   assert.match(playerSrc, /const levitating = isEncircled\(\) && !motion\.airborne && character\.variant !== 'walker';/);
+  assert.match(playerSrc, /character\.motionVisual\.rotation\.y \+= levitationSpin;/);
   assert.match(playerSrc, /get footHeight\(\) \{ return root\.position\.y; \}/);
   assert.match(playerSrc, /get levitationHeight\(\) \{ return levitationOffset; \}/);
 
@@ -1004,12 +1014,14 @@ test('Encirclement design elements match the active Cupid color and hearts rise 
     assert.equal(encirclement.isTrapped(), true);
 
     const [ringGroup, levitationGroup] = world.children;
-    const ribbonLine = ringGroup.children[1];
-    const accentLine = ringGroup.children[2];
-    const heartsPoints = ringGroup.children[3];
+    assert.equal(ringGroup.children.length, 3, 'ring group should contain only the linked ribbons and rising hearts (no dashed floor circle)');
+    const ribbonLine = ringGroup.children[0];
+    const accentLine = ringGroup.children[1];
+    const heartsPoints = ringGroup.children[2];
     const veilMesh = levitationGroup.children[2];
     const haloMesh0 = levitationGroup.children[3];
     const haloMesh1 = levitationGroup.children[4];
+    const haloMesh2 = levitationGroup.children[5];
     const underLight = levitationGroup.children.find(c => c instanceof THREE.PointLight);
 
     assert.equal(ribbonLine.material.color, cupidHex, 'main ribbon should match exact Cupid hex');
@@ -1019,7 +1031,7 @@ test('Encirclement design elements match the active Cupid color and hearts rise 
       g: (hex >> 8) & 255,
       b: hex & 255,
     });
-    for (const colorVal of [accentLine.material.color, veilMesh.material.color, haloMesh0.material.color, haloMesh1.material.color, underLight.color]) {
+    for (const colorVal of [accentLine.material.color, veilMesh.material.color, haloMesh0.material.color, haloMesh1.material.color, haloMesh2.material.color, underLight.color]) {
       const { r, g, b } = dominantChannel(colorVal);
       if (cupidHex === 0x00a86b) {
         assert.ok(g > r && g >= b, `emerald Cupid tint 0x${colorVal.toString(16)} should remain green-dominant`);
@@ -1027,6 +1039,11 @@ test('Encirclement design elements match the active Cupid color and hearts rise 
         assert.ok(r > b && r >= g, `orange Cupid tint 0x${colorVal.toString(16)} should remain warm orange-dominant`);
       }
     }
+
+    const src = fs.readFileSync('public/episode-one/cupid-encirclement.js', 'utf8');
+    assert.doesNotMatch(src, /setLineDash|createGroundRingTexture/, 'dashed floor circle should be removed');
+    assert.match(src, /function createCupidHeartTexture\(THREE\)/, 'hearts should stay pink independently of Cupid color palette');
+    assert.match(src, /rgb\(255,\s*88,\s*174\)/, 'hearts should render in vibrant pink');
 
     const posArray = heartsPoints.geometry.attributes.position.array;
     let maxHeartY = 0;
