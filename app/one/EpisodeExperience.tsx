@@ -82,6 +82,11 @@ export default function EpisodeExperience() {
             </div>
             <div id="map-cupid-tracker" className="episode-map-tracker episode-map-tracker--hq" />
           </div>
+          <div id="auction-chances" role="status" aria-label="3 chances left">
+            {Array.from({ length: 3 }, (_, index) => (
+              <span key={index} className="chance-segment" aria-hidden="true" />
+            ))}
+          </div>
         </aside>
         <div id="episode-timecode" role="timer" aria-label="Elapsed time">00:00</div>
         <PowerupsHud />
@@ -91,11 +96,6 @@ export default function EpisodeExperience() {
           <h2 id="auction-targets-title">Valid auction items</h2>
           <ol />
         </aside>
-        <div id="auction-chances" role="status" aria-label="3 chances left">
-          {Array.from({ length: 3 }, (_, index) => (
-            <span key={index} aria-hidden="true">♥</span>
-          ))}
-        </div>
       </div>
       <div id="bbl-cinematic" hidden>
         <div className="bbl-letterbox bbl-letterbox-top" aria-hidden="true" />

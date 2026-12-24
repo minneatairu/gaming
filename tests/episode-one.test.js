@@ -150,13 +150,13 @@ test('in-game toolbar keeps all four buttons in order and routes Help to How to 
   );
   assert.match(
     css,
-    /#episode-hud\s*\{\s*top:\s*calc\(12px[^;]*\);\s*display:\s*flex;\s*flex-direction:\s*column;/s,
-    'right HUD column with minimap must start at the top right',
+    /#episode-stats\s*\{[^}]*position:\s*fixed;[^}]*left:\s*calc\(12px[^;]*\);[^}]*bottom:\s*calc\(12px/s,
+    'minimap panel must be anchored at the bottom left',
   );
   assert.match(
     css,
-    /#episode-stats\s*\{[^}]*position:\s*relative;[^}]*margin-left:\s*auto;/s,
-    'minimap panel must flow at the top right inside #episode-hud rather than fixed at the bottom',
+    /\.game-notices\s*\{[^}]*left:\s*calc\(12px[^;]*\);[^}]*top:\s*0;[^}]*bottom:\s*auto;/s,
+    'notifications feed must be anchored on the top left',
   );
 });
 
@@ -385,6 +385,96 @@ test('Epilogue skip label, Bureau certificate fit & download, and CUPID seated r
   assert.match(scene, /guard\.state === 'resting'\) guard\.mixer\?\.update\(delta\)/);
 });
 
+test('persistent gameplay HUD sits directly over the game environment without backgrounds, borders, or card containers', () => {
+  const css = fs.readFileSync('app/one/episode-one.css', 'utf8');
 
+  const framelessSelectors = [
+    /#controls-container\s*\{[^}]*padding:\s*0;[^}]*border:\s*0;[^}]*background:\s*transparent;[^}]*backdrop-filter:\s*none;/s,
+    /#controls-container\s+\[data-game-button\]::before,\s*#controls-container\s+\[data-game-button\]::after\s*\{[^}]*content:\s*none;[^}]*display:\s*none;/s,
+    /#episode-stats\s*\{[^}]*padding:\s*0;[^}]*border:\s*0;[^}]*background:\s*transparent;[^}]*backdrop-filter:\s*none;/s,
+    /#episode-timecode\s*\{[^}]*padding:\s*0;[^}]*border:\s*0;[^}]*background:\s*transparent;[^}]*backdrop-filter:\s*none;/s,
+    /#powerups-hud\s*\{[^}]*padding:\s*0;[^}]*border:\s*0;[^}]*background:\s*transparent;[^}]*backdrop-filter:\s*none;/s,
+    /\.venus-fund,\s*\.auction-item\s*\{[^}]*padding:\s*0;[^}]*border:\s*0;[^}]*background:\s*transparent;[^}]*backdrop-filter:\s*none;/s,
+    /#auction-targets\s*\{[^}]*padding:\s*0;[^}]*border:\s*0;[^}]*background:\s*transparent;[^}]*backdrop-filter:\s*none;/s,
+    /#auction-chances\s*\{[^}]*padding:\s*0;[^}]*border:\s*0;[^}]*background:\s*transparent;[^}]*backdrop-filter:\s*none;/s,
+  ];
 
+  for (const pattern of framelessSelectors) {
+    assert.match(css, pattern);
+  }
+});
+
+test('remaining-chances indicator is a 3-segment GTA-style bar under the minimap that depletes right-to-left with a brief flash', () => {
+  const markup = fs.readFileSync('app/one/EpisodeExperience.tsx', 'utf8');
+  const statsBlock = markup.slice(markup.indexOf('<aside id="episode-stats"'), markup.indexOf('</aside>') + 8);
+  assert.match(statsBlock, /id="episode-scene-map".*id="auction-chances"/s,
+    'chances bar must sit directly underneath the minimap inside #episode-stats');
+  assert.match(statsBlock, /className="chance-segment"/);
+  assert.doesNotMatch(statsBlock, /♥/, 'heart glyphs must be replaced by horizontal bar segments');
+
+  const css = fs.readFileSync('app/one/episode-one.css', 'utf8');
+  assert.match(css, /#auction-chances\s*\{[^}]*display:\s*grid;[^}]*grid-template-columns:\s*repeat\(3,\s*minmax\(0,\s*1fr\)\);[^}]*width:\s*100%;/s);
+  assert.match(css, /#auction-chances \.chance-segment\s*\{[^}]*height:\s*7px;[^}]*background:\s*#d48c9e;/s);
+  assert.match(css, /#auction-chances \.chance-segment\[data-lost\]\s*\{[^}]*background:\s*#3e3c40;/s);
+  assert.match(css, /#auction-chances \.chance-segment\[data-depleting\]\s*\{[^}]*animation:\s*chance-segment-deplete/s);
+  assert.match(css, /@keyframes chance-segment-deplete\s*\{/);
+
+  const vm = require('node:vm');
+  const start = scene.indexOf('const chanceFlashTimers = new WeakMap();');
+  const end = scene.indexOf('function showAuctionTargets()');
+  const fnSource = scene.slice(start, end);
+
+  const makeMarker = () => {
+    const attrs = new Set();
+    return {
+      offsetWidth: 40,
+      hasAttribute: name => attrs.has(name),
+      setAttribute: name => attrs.add(name),
+      removeAttribute: name => attrs.delete(name),
+      toggleAttribute: (name, force) => {
+        if (force) attrs.add(name);
+        else attrs.delete(name);
+      },
+    };
+  };
+  const markers = [makeMarker(), makeMarker(), makeMarker()];
+  const pendingTimers = new Map();
+  let nextTimerId = 1;
+  let ariaLabel = '';
+  const ctx = {
+    chanceIndicator: {
+      children: markers,
+      setAttribute(name, value) { if (name === 'aria-label') ariaLabel = value; },
+    },
+    window: {
+      setTimeout(fn) { const id = nextTimerId++; pendingTimers.set(id, fn); return id; },
+      clearTimeout(id) { pendingTimers.delete(id); },
+    },
+  };
+  vm.runInNewContext(fnSource + '\nthis.renderChances = renderChances;', ctx);
+
+  // First miss: rightmost segment (index 2) flashes and depletes.
+  ctx.renderChances(2);
+  assert.equal(ariaLabel, '2 chances left');
+  assert.deepEqual(markers.map(m => m.hasAttribute('data-lost')), [false, false, true]);
+  assert.deepEqual(markers.map(m => m.hasAttribute('data-depleting')), [false, false, true]);
+
+  // Flash finishes and clears data-depleting while keeping data-lost.
+  for (const fn of [...pendingTimers.values()]) fn();
+  pendingTimers.clear();
+  assert.deepEqual(markers.map(m => m.hasAttribute('data-lost')), [false, false, true]);
+  assert.deepEqual(markers.map(m => m.hasAttribute('data-depleting')), [false, false, false]);
+
+  // Second miss: middle segment (index 1) flashes and depletes.
+  ctx.renderChances(1);
+  assert.equal(ariaLabel, '1 chance left');
+  assert.deepEqual(markers.map(m => m.hasAttribute('data-lost')), [false, true, true]);
+  assert.deepEqual(markers.map(m => m.hasAttribute('data-depleting')), [false, true, false]);
+
+  // Reset restores all three segments without flash.
+  ctx.renderChances(3);
+  assert.equal(ariaLabel, '3 chances left');
+  assert.deepEqual(markers.map(m => m.hasAttribute('data-lost')), [false, false, false]);
+  assert.deepEqual(markers.map(m => m.hasAttribute('data-depleting')), [false, false, false]);
+});
 

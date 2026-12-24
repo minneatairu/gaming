@@ -114,8 +114,19 @@ test('power transitions supersede stale states in the bottom-left feed and stack
   assert.deepEqual(texts(), []);
 
   const css = fs.readFileSync('app/one/episode-one.css', 'utf8');
-  assert.match(css, /#venus-goals:not\(\[hidden\]\),\s*#power-notice:not\(\[hidden\]\)\s*\{[^}]*left:\s*calc\(14px\s*\+\s*env\(safe-area-inset-left\)\)[^}]*text-align:\s*left/s);
+  assert.match(css, /#venus-goals:not\(\[hidden\]\),\s*#power-notice:not\(\[hidden\]\)\s*\{[^}]*left:\s*calc\(12px\s*\+\s*env\(safe-area-inset-left,\s*0px\)\)[^}]*top:\s*calc\(74px[^}]*text-align:\s*left/s);
   assert.match(css, /#auction-selection-warning\s*>\s*\.wrong-item-chances\s*\{\s*display:\s*none;\s*\}/);
+});
+
+test('notifications anchor cleanly at top-left when #auction-chances sits under the bottom-left minimap', () => {
+  const { root, feed, notify } = fixture();
+  root.querySelector = sel => sel === '#auction-chances'
+    ? { getBoundingClientRect: () => ({ left: 12, right: 280, top: 681, bottom: 688, width: 268, height: 7 }) }
+    : null;
+  notify('announcement');
+  assert.equal(feed.style.top, '0px');
+  assert.equal(feed.style.bottom, 'auto');
+  assert.equal(feed.style.visibility, '');
 });
 
 test('approach requires CUPID motion, and bus and auction updates fire only on entry', () => {

@@ -1,7 +1,7 @@
 import { createGumAudio } from '/episode-one/gum-audio.js?v=realistic-pop-only';
 import { createBblCinematic } from '/episode-one/bbl-cinematic.js?v=transparent-clock-v1';
 import { createAuctionChances } from '/episode-one/auction-chances.js?v=cupid-valid-items';
-import { createNotifications } from '/episode-one/notifications.js?v=proactive-cupids-v1';
+import { createNotifications } from '/episode-one/notifications.js?v=hud-layout-v2';
 import { createBehaviorCoach } from '/episode-one/behavior-coach.js?v=proactive-cupids-v1';
 import { createCharacterContacts } from '/episode-one/character-contacts.js?v=proactive-cupids-v1';
 import { createCupidEncirclement } from '/episode-one/cupid-encirclement.js?v=relentless-cupids-v1';
@@ -282,11 +282,33 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
         const gameOverDialog = document.getElementById('auction-game-over');
         const targetRows = new Map();
 
+        const chanceFlashTimers = new WeakMap();
+
         function renderChances(chances) {
             const count = chances + (chances === 1 ? ' chance left' : ' chances left');
             chanceIndicator.setAttribute('aria-label', count);
             Array.from(chanceIndicator.children).forEach((marker, index) => {
-                marker.toggleAttribute('data-lost', index >= chances);
+                const isLost = index >= chances;
+                const wasLost = marker.hasAttribute('data-lost');
+                const existingTimer = chanceFlashTimers.get(marker);
+                if (existingTimer) {
+                    window.clearTimeout(existingTimer);
+                    chanceFlashTimers.delete(marker);
+                }
+                if (isLost && !wasLost) {
+                    marker.setAttribute('data-lost', '');
+                    marker.removeAttribute('data-depleting');
+                    // Force reflow so rapid consecutive misses always replay the flash.
+                    void marker.offsetWidth;
+                    marker.setAttribute('data-depleting', '');
+                    chanceFlashTimers.set(marker, window.setTimeout(() => {
+                        marker.removeAttribute('data-depleting');
+                        chanceFlashTimers.delete(marker);
+                    }, 440));
+                } else {
+                    marker.removeAttribute('data-depleting');
+                    marker.toggleAttribute('data-lost', isLost);
+                }
             });
             return count;
         }

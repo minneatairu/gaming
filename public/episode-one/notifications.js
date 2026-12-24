@@ -73,7 +73,8 @@ export function createNotifications(root, reduced) {
   let layoutTimer;
   let statsHint;
 
-  // Recheck only while visible, including when captions, controls or the roster change.
+  // Recheck only while visible, anchoring directly below the top-left health bar
+  // and keeping clear of the bottom-left minimap and other HUD panels.
   function layout() {
     // A funded sale can open the decision dialog in the same React commit.
     const decision = root.querySelector('#fund-decision[open]');
@@ -83,16 +84,32 @@ export function createNotifications(root, reduced) {
     if (feed.parentElement !== host) host.append(feed);
     const pad = 10;
     const { left, right, height } = feed.getBoundingClientRect();
-    let bottom = innerHeight - parseFloat(getComputedStyle(feed).getPropertyValue('padding-bottom'));
-    const obstacles = root.querySelectorAll(decision ? '#fund-decision .prologue-page > *' : '#roster-list.roster-expanded, #idia-directions, #powerups-hud, #controls-container, #episode-stats, [data-auction-caption], .auction-item, .venus-fund, .game-disclaimer, #game-traffic, #game-population');
-    const boxes = Array.from(obstacles, el => el.getBoundingClientRect())
-      .filter(b => b.width && b.left < right + pad && b.right > left - pad)
-      .sort((a, b) => b.bottom - a.bottom);
-    for (const box of boxes) {
-      if (bottom > box.top - pad && bottom - height < box.bottom + pad) bottom = box.top - pad;
+    const padTop = parseFloat(getComputedStyle(feed).getPropertyValue('padding-top')) || 12;
+    let top = padTop;
+    const healthBar = !decision ? root.querySelector('#auction-chances') : null;
+    const healthBox = healthBar?.getBoundingClientRect?.();
+    if (healthBox && healthBox.width > 0 && healthBox.height > 0 && healthBox.bottom < innerHeight * 0.45) {
+      top = Math.max(top, healthBox.bottom + pad);
     }
-    feed.style.visibility = bottom < height ? 'hidden' : '';
-    feed.style.bottom = Math.max(0, innerHeight - bottom) + 'px';
+    const obstacles = root.querySelectorAll(
+      decision
+        ? '#fund-decision .prologue-page > *'
+        : '#episode-stats, #roster-list.roster-expanded, #idia-directions, #powerups-hud, #controls-container, [data-auction-caption], .auction-item, .venus-fund, .game-disclaimer'
+    );
+    const boxes = Array.from(obstacles, el => el.getBoundingClientRect())
+      .filter(b => b.width && b.height && b.left < right + pad && b.right > left - pad);
+    let maxBottom = innerHeight - 12;
+    for (const box of boxes) {
+      if (box.top >= top && box.top - pad < maxBottom) {
+        maxBottom = box.top - pad;
+      } else if (box.bottom > top && box.bottom < innerHeight * 0.45) {
+        top = Math.max(top, box.bottom + pad);
+      }
+    }
+    const contentHeight = Math.max(0, height - padTop);
+    feed.style.top = Math.max(0, top - padTop) + 'px';
+    feed.style.bottom = 'auto';
+    feed.style.visibility = top + contentHeight > maxBottom && maxBottom < innerHeight - 12 ? 'hidden' : '';
   }
 
   function remove(item) {
