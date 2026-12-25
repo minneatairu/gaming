@@ -15,18 +15,19 @@ describe('Restitution FM — placement & exterior landmark structure', () => {
     assert.match(igunStreetSource, /!house\.isRestitutionFmSlot && \(house\.c === PINK \|\| house\.c === '#A97772'\)/);
   });
 
-  it('recreates the reference architectural form with terracotta open-brickwork rotunda, terracotta columns & steps, continuous Igùn Street stucco walls to y = 0, and updated curved signage', () => {
-    assert.match(igunStreetSource, /const TERRACOTTA = '#8E3728'/);
-    assert.match(igunStreetSource, /const CREAM_STUCCO = '#CAB89E'/);
-    assert.match(igunStreetSource, /const GREEN_GLASS = '#2D8A57'/);
-    assert.match(igunStreetSource, /box\(wingCenterX, 0, wingCenterZ, wingW, wingH, wingD, CREAM_STUCCO, 9\)/);
-    assert.match(igunStreetSource, /box\(connX, 0, connZ, rearX - 9\.75, 6\.79, 1\.45, CREAM_SHADOW, 9\)/);
-    assert.match(igunStreetSource, /box\(8\.85, 0, cz \+ dir \* 2\.95, 1\.18, 0\.72, 0\.72, CREAM_STUCCO, 9\)/);
-    assert.doesNotMatch(igunStreetSource, /CHOC_PLINTH|JADE_GREEN|#463026|#2A7A60|#7A6C5C/);
+  it('applies the pistachio and forest green architectural palette with warm cream columns/frames/steps, muted green glazing, continuous walls to y = 0, and warm ivory & cobalt blue signage', () => {
+    assert.match(igunStreetSource, /const PISTACHIO_WALL = '#B9C6A1'/);
+    assert.match(igunStreetSource, /const FOREST_GREEN = '#365D49'/);
+    assert.match(igunStreetSource, /const WARM_CREAM = '#DAD4B8'/);
+    assert.match(igunStreetSource, /const MUTED_GREEN_GLASS = '#76998D'/);
+    assert.match(igunStreetSource, /box\(wingCenterX, 0, wingCenterZ, wingW, wingH, wingD, PISTACHIO_WALL, 9\)/);
+    assert.match(igunStreetSource, /box\(connX, 0, connZ, rearX - 9\.75, 6\.79, 1\.45, PISTACHIO_SHADOW, 9\)/);
+    assert.match(igunStreetSource, /box\(8\.85, 0, cz \+ dir \* 2\.95, 1\.18, 0\.72, 0\.72, PISTACHIO_WALL, 9\)/);
+    assert.doesNotMatch(igunStreetSource, /CHOC_PLINTH|JADE_GREEN|#463026|#2A7A60|#7A6C5C|#8E3728|#E9B5CB/);
     assert.doesNotMatch(igunStreetSource, /box\(wingCenterX, 1\.22, wingCenterZ/);
     assert.match(igunStreetSource, /for \(const ang of \[-1\.02, -0\.51, 0, 0\.51, 1\.02\]\)/);
-    assert.match(igunStreetSource, /cylBand\(colX, colZ, 0\.140, 0\.136, 1\.78, 2\.88, 8, Math\.PI, -Math\.PI, TERRACOTTA, 9\)/);
-    assert.match(igunStreetSource, /cylBand\(cx, cz, rStep, rStep, y0, y1, 16, 1\.24, -1\.24, TERRACOTTA, 9\)/);
+    assert.match(igunStreetSource, /cylBand\(colX, colZ, 0\.140, 0\.136, 1\.78, 2\.88, 8, Math\.PI, -Math\.PI, WARM_CREAM, 9\)/);
+    assert.match(igunStreetSource, /cylBand\(cx, cz, rStep, rStep, y0, y1, 16, 1\.24, -1\.24, WARM_CREAM, 9\)/);
     assert.match(igunStreetSource, /'89\.7'/);
     assert.match(igunStreetSource, /'RESTITUTION FM'/);
     assert.match(igunStreetSource, /'THE VOICE OF UNCONDITIONAL RESTITUTION'/);
@@ -153,28 +154,28 @@ describe('Restitution FM — continuous curved open brickwork and Stick No Bills
   const episodeCss = readFileSync(new URL('../app/one/episode-one.css', import.meta.url), 'utf8');
   const episodeMarkup = readFileSync(new URL('../app/one/EpisodeExperience.tsx', import.meta.url), 'utf8');
 
-  it('replaces the solid terracotta upper semicylindrical wall with continuous curved terracotta open brickwork reusing Igùn Street patterns', () => {
+  it('renders continuous curved forest green open brickwork reusing Igùn Street patterns', () => {
     assert.match(igunStreetSource, /function breezeBlockProfile\(pattern\)/);
     assert.match(igunStreetSource, /function curvedBreezeBlockBand\(cx, cz, outerR, depth, yBottom, yTop, aStart, aEnd, cols, rows, pattern, col\)/);
     assert.match(igunStreetSource, /const \{ pts, outer \} = breezeBlockProfile\(pattern\);/);
     assert.match(
       igunStreetSource,
-      /curvedBreezeBlockBand\(cx, cz, rotundaR, 0\.16, 3\.98, rotundaH - 0\.11, 1\.54, -1\.54, 22, 7, 'diamond', TERRACOTTA\)/,
-      'upper rotunda façade should wrap continuous curved terracotta diamond open brickwork around the entire 1.54..-1.54 arc',
+      /curvedBreezeBlockBand\(cx, cz, rotundaR, 0\.16, 3\.98, rotundaH - 0\.11, 1\.54, -1\.54, 22, 7, 'diamond', FOREST_GREEN\)/,
+      'upper rotunda façade should wrap continuous curved forest green diamond open brickwork around the entire 1.54..-1.54 arc',
     );
     assert.doesNotMatch(
       igunStreetSource,
-      /cylBand\(cx, cz, rotundaR, rotundaR, 3\.89, rotundaH, 16, 1\.54, -1\.54, TERRACOTTA/,
-      'solid terracotta cylinder wall should be replaced by curved open brickwork',
+      /cylBand\(cx, cz, rotundaR, rotundaR, 3\.89, rotundaH, 16, 1\.54, -1\.54, FOREST_GREEN/,
+      'solid upper cylinder wall should be replaced by curved open brickwork',
     );
   });
 
-  it('uses Stick No Bills and the matte painted deep-green / powder-pink / dark-green / warm-ivory palette for Restitution FM signage', () => {
+  it('uses Stick No Bills and the matte painted warm-ivory / cobalt-blue / warm-ivory palette for Restitution FM signage', () => {
     // 3D Restitution FM curved matte painted fascia
-    assert.match(igunStreetSource, /fgCtx\.fillStyle = '#183F35';/);
-    assert.match(igunStreetSource, /fgCtx\.fillStyle = '#102D26';/);
-    assert.match(igunStreetSource, /fgCtx\.fillStyle = '#E9B5CB';/);
+    assert.match(igunStreetSource, /fgCtx\.fillStyle = '#E9E2CF';/);
+    assert.match(igunStreetSource, /fgCtx\.fillStyle = '#294D91';/);
     assert.match(igunStreetSource, /fgCtx\.fillStyle = '#F5EDDF';/);
+    assert.doesNotMatch(igunStreetSource, /#183F35|#102D26|#E9B5CB/);
     assert.match(igunStreetSource, /fgCtx\.font = '700 44px "Stick No Bills"/);
     assert.match(igunStreetSource, /fgCtx\.font = '800 108px "Stick No Bills"/);
     assert.match(igunStreetSource, /fgCtx\.font = '700 30px "Stick No Bills"/);

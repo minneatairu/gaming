@@ -1,5 +1,5 @@
 import { playerFootprint } from './character-contacts.js';
-import { createIdiaMetalGlints, jewelryMeshes } from '/episode-one/idia-metal-glints.js?v=light-flares';
+import { createIdiaMetalGlints, jewelryMeshes, shoeMeshes, legFootFocusFactor } from '/episode-one/idia-metal-glints.js?v=shoe-flares-v1';
 import { finishUnlockedPlayer } from '/episode-one/cast.js?v=chameleon-cupid-color-v1';
 import { applyIdiaSilver, applyIdiaFit } from '/episode-one/idia-fits.js?v=q-materials';
 import { applyBodysuitHead, createHeadMask } from '/episode-one/idia-bodysuit.js?v=playable-head-finish';
@@ -50,6 +50,7 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
   const gumCameraPos = new THREE.Vector3();
   const followPos = new THREE.Vector3();
   const glintProbe = new THREE.Vector3();
+  const shoeGlintProbe = new THREE.Vector3();
   let drag = null;
   let placement = null;
 
@@ -157,24 +158,58 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
   }
 
   let glints;
+  let shoeGlints;
   function clearGlints() {
     glints?.dispose();
     glints = undefined;
+    shoeGlints?.dispose();
+    shoeGlints = undefined;
   }
 
   function updateGlints(step) {
-    if (character.variant !== 'B' || !visuals() || reducedMotion()) {
+    if (!visuals() || reducedMotion()) {
       clearGlints();
       return;
     }
-    if (glints === undefined) {
-      const meshes = jewelryMeshes(character);
-      glints = meshes.length ? createIdiaMetalGlints({
-        THREE, root, meshes, count: 4, minSize: PLAYER_HEIGHT * .95, sizeVariation: PLAYER_HEIGHT * .55,
+    if (character.variant === 'B') {
+      if (glints === undefined) {
+        const meshes = jewelryMeshes(character);
+        glints = meshes.length ? createIdiaMetalGlints({
+          THREE, root, meshes, count: 4, minSize: PLAYER_HEIGHT * .95, sizeVariation: PLAYER_HEIGHT * .55,
+        }) : null;
+      }
+      const light = street.lightAt?.(facePosition(glintProbe));
+      glints?.update(step, light ? light.intensity : 1, light);
+    } else if (glints) {
+      glints.dispose();
+      glints = undefined;
+    }
+
+    if (shoeGlints === undefined) {
+      const meshes = shoeMeshes(character);
+      const h = character.height || PLAYER_HEIGHT;
+      shoeGlints = meshes.length ? createIdiaMetalGlints({
+        THREE, root, meshes, count: 5, renderOrder: 6, depthTest: false,
+        minSize: h * 0.62, sizeVariation: h * 0.36,
       }) : null;
     }
-    const light = street.lightAt?.(facePosition(glintProbe));
-    glints?.update(step, light ? light.intensity : 1, light);
+    if (shoeGlints) {
+      const focus = legFootFocusFactor({
+        camera,
+        target: controls?.target,
+        footPosition: root.position,
+        characterHeight: character.height || PLAYER_HEIGHT,
+      });
+      if (focus > 0.02) {
+        shoeGlintProbe.set(root.position.x, root.position.y + 0.8, root.position.z);
+        const footLight = street.lightAt?.(shoeGlintProbe);
+        const gleam = footLight ? Math.max(0.78, footLight.intensity) : 1;
+        const tint = footLight && footLight.intensity > 0.05 ? footLight : null;
+        shoeGlints.update(step, focus * gleam, tint);
+      } else {
+        shoeGlints.update(step, 0, null);
+      }
+    }
   }
 
   function stop() {
@@ -322,6 +357,13 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
     status.textContent = '';
     directions.hidden = false;
     controls.enabled = false;
+  }
+
+  function completeEntranceCamera() {
+    if (!entranceCamera) return false;
+    entranceCamera = null;
+    enableWalkingControls();
+    return true;
   }
 
 
@@ -751,6 +793,7 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
       updateGlints(delta);
     } else {
       glints?.update(delta, 0);
+      shoeGlints?.update(delta, 0);
     }
   }
 
@@ -762,7 +805,7 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
   }
 
   return {
-    start, stop, update, switchPlayer, preparePlayer, relocate, poseForCinematic, clearInput, followCamera, getGameplayCameraPose, facePosition, triggerJump,
+    start, stop, update, switchPlayer, preparePlayer, relocate, poseForCinematic, clearInput, followCamera, getGameplayCameraPose, facePosition, triggerJump, completeEntranceCamera,
     get footprint() { return character?.footprint; },
     get variant() { return character?.variant; },
     get height() { return character?.height ?? PLAYER_HEIGHT; },

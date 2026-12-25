@@ -178,8 +178,10 @@ test('pause menu orders Resume, Restart Chapter, About, Return to Title and keep
   assert.deepEqual(pauseIds, ['resume-game', 'restart-chapter', 'pause-about', 'return-to-title']);
 
   const vm = require('node:vm');
+  const menuNavSource = fs.readFileSync('public/episode-one/menu-navigation.js', 'utf8')
+    .replace(/^export\s+/gm, '');
   const source = fs.readFileSync('public/episode-one/settings.js', 'utf8')
-    .replace(/import .*?;\n/, '')
+    .replace(/^import[\s\S]*?;\n/gm, '')
     .replace('export function setupSettings', 'function setupSettings');
 
   const listeners = new Map();
@@ -253,7 +255,7 @@ test('pause menu orders Resume, Restart Chapter, About, Return to Title and keep
       },
     },
   };
-  vm.runInNewContext(source, ctx);
+  vm.runInNewContext(`${menuNavSource}\n${source}`, ctx);
   ctx.setupSettings({}, () => {}, paused => pauseLog.push(paused), {
     onOpenAbout: () => infoModal.showModal(),
     onRestartChapter: () => { restarted = true; },

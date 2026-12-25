@@ -42,27 +42,27 @@ test('Igùn Street uses full-scale 16.0 world scale with towering buildings, ful
   const venusBLevitatingTop = venusB + maxLevitationLift; // ~14.27 wu
   const venusQLevitatingTop = venusQ + maxLevitationLift; // ~17.02 wu
 
-  // 1. Checkerboard tiles remain significantly smaller than Venus (no giant chessboard look).
+  // 1. Checkerboard tiles are bold and well-proportioned across the 16.0-scale street.
   const tileMatch = streetSource.match(/tile:\s*([0-9.]+),/);
   assert.ok(tileMatch, 'settings.tile must be defined');
   const tileWorldSize = Number(tileMatch[1]) * scale;
   assert.ok(
-    tileWorldSize > 5.5 && tileWorldSize < venusB * 0.72,
-    `checkerboard tile (${tileWorldSize.toFixed(2)} wu) should be significantly smaller than Venus (${venusB} wu)`,
+    tileWorldSize >= 14.0 && tileWorldSize <= 20.0,
+    `checkerboard tile (${tileWorldSize.toFixed(2)} wu) should form a bold, readable floor pattern`,
   );
 
-  // 2. Plastic chairs stay ergonomic (NOT uniformly inflated with buildings & vehicles).
+  // 2. Plastic chairs stay ergonomic while slightly enlarged for clear presence next to Venus.
   const chairMatch = streetSource.match(/const chairScale = ([0-9.]+);/);
   assert.ok(chairMatch, 'chairScale must be defined');
   const chairScale = Number(chairMatch[1]);
   const chairBackWorld = 0.78 * chairScale * scale;
   const chairSeatWorld = 0.40 * chairScale * scale;
   assert.ok(
-    chairBackWorld >= 5.0 && chairBackWorld <= 6.8,
-    `plastic chair back (${chairBackWorld.toFixed(2)} wu) should remain human-scale (~0.5-0.6x Venus)`,
+    chairBackWorld >= 6.4 && chairBackWorld <= 7.8,
+    `plastic chair back (${chairBackWorld.toFixed(2)} wu) should remain human-scale (~0.6-0.7x Venus)`,
   );
   assert.ok(
-    chairSeatWorld >= 2.6 && chairSeatWorld <= 3.5,
+    chairSeatWorld >= 3.2 && chairSeatWorld <= 4.1,
     `plastic chair seat (${chairSeatWorld.toFixed(2)} wu) should remain ergonomic relative to Venus`,
   );
 

@@ -532,7 +532,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       fog: 1,
       speed: 1,
       frequency: 0.10,
-      tile: 0.45,
+      tile: 1.0,
       sag: 1.7,
     },
     paused = false;
@@ -987,13 +987,25 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       const { z: doorZ, width, height, depth: roomDepth } = clinicDoor;
       const left = doorZ - width / 2, right = doorZ + width / 2;
       const inside = recess + side * roomDepth;
-      const cut = (a, b, from, to, low, high, color = c) =>
-        box((a + b) / 2, low, (from + to) / 2, Math.abs(b - a), high - low, to - from, color, 9);
+      const cut = (a, b, from, to, low, high, color = c, mat = 9) =>
+        box((a + b) / 2, low, (from + to) / 2, Math.abs(b - a), high - low, to - from, color, mat);
       cut(recess, back, z - d / 2, left, 0, h);
       cut(recess, back, right, z + d / 2, 0, h);
       cut(recess, back, left, right, height, h);
-      cut(inside, back, left, right, 0, height, '#151015');
-      cut(recess, inside, left, right, 0.264, 0.27, '#433236');
+      // Warm softly lit BBL Clinic reception vestibule (visible through frosted glazing & when doors swing open).
+      cut(inside, back, left, right, 0, height, '#59454E', 9);
+      cut(recess, inside, left - 0.05, left + 0.02, 0.27, height, '#4C3A42', 9);
+      cut(recess, inside, right - 0.02, right + 0.05, 0.27, height, '#4C3A42', 9);
+      cut(recess, inside, left, right, height - 0.06, height, '#68545C', 9);
+      // Warm glowing interior clinic reception ceiling light panel.
+      cut(recess + side * 0.35, inside - side * 0.25, left + width * 0.22, right - width * 0.22, height - 0.09, height - 0.05, '#F3DFCE', 3);
+      // Cream terrazzo vestibule floor & molded concrete entrance threshold step.
+      cut(recess, inside, left, right, 0.264, 0.27, '#7F6C6E', 9);
+      box(recess - side * 0.08, 0.215, doorZ, 0.22, 0.055, width + 0.28, shade(c, 1.06), 9);
+      // Subtle exterior masonry architrave reveal framing the storefront door casing.
+      box(recess - side * 0.03, 0.27, left - 0.055, 0.07, height - 0.27 + 0.09, 0.11, trim, 9);
+      box(recess - side * 0.03, 0.27, right + 0.055, 0.07, height - 0.27 + 0.09, 0.11, trim, 9);
+      box(recess - side * 0.03, height, doorZ, 0.09, 0.12, width + 0.24, trim, 9);
       H.cinematicEntrance = { recess, front, z: doorZ, y: 0.27, inside, width, height };
     } else {
       box(mid, 0, z, w - depth, h, d, c, 9);
@@ -1310,11 +1322,11 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     const rotundaH = 6.86;
     const rotundaR = 2.74;
 
-    const TERRACOTTA = '#8E3728';
-    const CREAM_STUCCO = '#CAB89E';
-    const CREAM_SHADOW = '#B5A188';
-    const WHITE_TRIM = '#ECE8DF';
-    const GREEN_GLASS = '#2D8A57';
+    const PISTACHIO_WALL = '#B9C6A1';
+    const PISTACHIO_SHADOW = '#A3B28C';
+    const FOREST_GREEN = '#365D49';
+    const WARM_CREAM = '#DAD4B8';
+    const MUTED_GREEN_GLASS = '#76998D';
     const TIMBER = '#3C231A';
     const IRON = '#2D2A28';
     const TOWER_RED = '#BA2D25';
@@ -1385,25 +1397,25 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       face([p0, p1, p2, p3], tint, 0, null, litWindowVerts);
     };
 
-    // Helper for white-framed green-tinted studio windows on flat street-facing (-x) wing walls.
-    function flatGreenWindow(wallX, yBot, zCenter, width, height, { panes = 2, verticalSplit = false, lit = false, litTint = '#9DD9AD' } = {}) {
+    // Helper for warm-cream-framed muted-green studio windows on flat street-facing (-x) wing walls.
+    function flatGreenWindow(wallX, yBot, zCenter, width, height, { panes = 2, verticalSplit = false, lit = false, litTint = '#9ECBB9' } = {}) {
       const fx = wallX - 0.032;
       const gx = wallX - 0.018;
       const mx = wallX - 0.044;
       const frameT = 0.065;
-      // Outer white frame
-      box(fx, yBot, zCenter, 0.065, frameT, width + frameT * 2, WHITE_TRIM, 9);
-      box(fx, yBot + height - frameT, zCenter, 0.065, frameT, width + frameT * 2, WHITE_TRIM, 9);
-      box(fx, yBot, zCenter - width / 2 - frameT * 0.5, 0.065, height, frameT, WHITE_TRIM, 9);
-      box(fx, yBot, zCenter + width / 2 + frameT * 0.5, 0.065, height, frameT, WHITE_TRIM, 9);
-      // Green-tinted reflective glass pane
-      box(gx, yBot + frameT * 0.7, zCenter, 0.025, height - frameT * 1.4, width, GREEN_GLASS, 5);
+      // Outer warm cream frame
+      box(fx, yBot, zCenter, 0.065, frameT, width + frameT * 2, WARM_CREAM, 9);
+      box(fx, yBot + height - frameT, zCenter, 0.065, frameT, width + frameT * 2, WARM_CREAM, 9);
+      box(fx, yBot, zCenter - width / 2 - frameT * 0.5, 0.065, height, frameT, WARM_CREAM, 9);
+      box(fx, yBot, zCenter + width / 2 + frameT * 0.5, 0.065, height, frameT, WARM_CREAM, 9);
+      // Muted-green reflective glass pane
+      box(gx, yBot + frameT * 0.7, zCenter, 0.025, height - frameT * 1.4, width, MUTED_GREEN_GLASS, 5);
       // Mullion divider
       if (panes > 1) {
         if (verticalSplit) {
-          box(mx, yBot + height * 0.5 - 0.026, zCenter, 0.045, 0.052, width, WHITE_TRIM, 9);
+          box(mx, yBot + height * 0.5 - 0.026, zCenter, 0.045, 0.052, width, WARM_CREAM, 9);
         } else {
-          box(mx, yBot + frameT * 0.6, zCenter, 0.045, height - frameT * 1.2, 0.052, WHITE_TRIM, 9);
+          box(mx, yBot + frameT * 0.6, zCenter, 0.045, height - frameT * 1.2, 0.052, WARM_CREAM, 9);
         }
       }
       // Subtle interior illumination quad (mode 9, switched off during NEPA blackout)
@@ -1421,35 +1433,35 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       }
     }
 
-    // 1. 4 sweeping curved terracotta entrance steps & portico deck meeting the street cleanly at y = 0
+    // 1. 4 sweeping curved warm-cream entrance steps & portico deck meeting the street cleanly at y = 0
     for (let s = 0; s < 4; s++) {
       const rStep = 3.22 - s * 0.18;
       const y0 = s * 0.155;
       const y1 = (s + 1) * 0.155;
-      cylBand(cx, cz, rStep, rStep, y0, y1, 16, 1.24, -1.24, TERRACOTTA, 9);
-      cylRing(cx, cz, Math.max(1.92, rStep - 0.22), rStep, y1, 16, 1.24, -1.24, shade(TERRACOTTA, 1.07), 9, true);
+      cylBand(cx, cz, rStep, rStep, y0, y1, 16, 1.24, -1.24, WARM_CREAM, 9);
+      cylRing(cx, cz, Math.max(1.92, rStep - 0.22), rStep, y1, 16, 1.24, -1.24, shade(WARM_CREAM, 1.05), 9, true);
     }
     // Portico deck inside the top step
-    cylRing(cx, cz, 1.88, 2.68, 0.62, 16, 1.38, -1.38, shade(TERRACOTTA, 0.94), 9, true);
-    // Flanking cream stucco cheek walls beside the steps, extending continuously to the ground (y = 0)
+    cylRing(cx, cz, 1.88, 2.68, 0.62, 16, 1.38, -1.38, shade(WARM_CREAM, 0.94), 9, true);
+    // Flanking pistachio stucco cheek walls beside the steps, extending continuously to the ground (y = 0)
     for (const dir of [-1, 1]) {
-      box(8.85, 0, cz + dir * 2.95, 1.18, 0.72, 0.72, CREAM_STUCCO, 9);
+      box(8.85, 0, cz + dir * 2.95, 1.18, 0.72, 0.72, PISTACHIO_WALL, 9);
     }
 
-    // 2. Central Cylindrical Terracotta Rotunda (ground recessed portico + 5 terracotta columns + upper open-brickwork drum)
+    // 2. Central Cylindrical Forest Green Rotunda (ground recessed portico + 5 warm cream columns + upper open-brickwork drum)
     // Recessed ground-floor curved portico wall (shaded interior radius 1.98)
-    cylBand(cx, cz, 1.98, 1.98, 0.62, 2.90, 14, 1.48, -1.48, '#85604C', 9);
+    cylBand(cx, cz, 1.98, 1.98, 0.62, 2.90, 14, 1.48, -1.48, shade(FOREST_GREEN, 0.90), 9);
     // Solid structural rear drum & core connecting to wings
-    box((cx + rearX) * 0.5, 0, cz, rearX - cx, rotundaH, 5.2, CREAM_SHADOW, 9);
+    box((cx + rearX) * 0.5, 0, cz, rearX - cx, rotundaH, 5.2, PISTACHIO_SHADOW, 9);
     // Portico soffit ceiling underneath the overhanging fascia
-    cylRing(cx, cz, 1.96, 2.86, 2.87, 16, 1.44, -1.44, '#6A5041', 9, false);
+    cylRing(cx, cz, 1.96, 2.86, 2.87, 16, 1.44, -1.44, '#2A4738', 9, false);
 
-    // 5 slender cylindrical terracotta columns
+    // 5 slender cylindrical warm cream supporting columns
     for (const ang of [-1.02, -0.51, 0, 0.51, 1.02]) {
       const [colX, , colZ] = arcPt(cx, cz, 2.54, 0, ang);
-      cylBand(colX, colZ, 0.142, 0.142, 0.62, 1.66, 8, Math.PI, -Math.PI, shade(TERRACOTTA, 0.94), 9);
-      cylBand(colX, colZ, 0.145, 0.145, 1.66, 1.78, 8, Math.PI, -Math.PI, shade(TERRACOTTA, 1.04), 9);
-      cylBand(colX, colZ, 0.140, 0.136, 1.78, 2.88, 8, Math.PI, -Math.PI, TERRACOTTA, 9);
+      cylBand(colX, colZ, 0.142, 0.142, 0.62, 1.66, 8, Math.PI, -Math.PI, shade(WARM_CREAM, 0.95), 9);
+      cylBand(colX, colZ, 0.145, 0.145, 1.66, 1.78, 8, Math.PI, -Math.PI, shade(WARM_CREAM, 1.03), 9);
+      cylBand(colX, colZ, 0.140, 0.136, 1.78, 2.88, 8, Math.PI, -Math.PI, WARM_CREAM, 9);
     }
 
     // Recessed ground-floor double entrance doors, flanking grilled windows, and portico bench
@@ -1469,9 +1481,9 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     // Small portico waiting bench left of doors
     box(doorX - 0.26, 0.62, cz + 1.18, 0.34, 0.42, 0.92, TIMBER, 12);
 
-    // Overhanging curved fascia structural shell & top lip in matching deep green
-    cylBand(cx, cz, 2.84, 2.84, 2.87, 3.89, 16, 1.44, -1.44, '#183F35', 9);
-    cylRing(cx, cz, 2.70, 2.86, 3.89, 16, 1.44, -1.44, '#102D26', 9, true);
+    // Overhanging curved fascia structural shell & top lip matching the forest green central façade
+    cylBand(cx, cz, 2.84, 2.84, 2.87, 3.89, 16, 1.44, -1.44, FOREST_GREEN, 9);
+    cylRing(cx, cz, 2.70, 2.86, 3.89, 16, 1.44, -1.44, shade(FOREST_GREEN, 0.92), 9, true);
 
     // Curved front signage mesh ("89.7 / RESTITUTION FM / THE VOICE OF UNCONDITIONAL RESTITUTION")
     const fasciaVerts = [];
@@ -1497,22 +1509,22 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       );
     }
 
-    // Upper semicylindrical rotunda drum (y = 3.89..6.86): continuous decorative curved terracotta open brickwork
+    // Upper semicylindrical rotunda drum (y = 3.89..6.86): continuous decorative curved forest green open brickwork
     // reusing Igùn Street's cast breeze-block screen pattern around the entire curved façade without windows.
     // Dark recessed interior studio drum behind the perforated blocks creates crisp architectural shadow depth.
-    cylBand(cx, cz, rotundaR - 0.28, rotundaR - 0.28, 3.89, rotundaH, 18, 1.54, -1.54, '#29201B', 9, true);
-    // Crisp terracotta lower sill band & upper roof coping ring framing the continuous curved open brickwork.
-    cylBand(cx, cz, rotundaR + 0.01, rotundaR + 0.01, 3.89, 3.98, 18, 1.54, -1.54, shade(TERRACOTTA, 0.92), 9, true);
-    cylBand(cx, cz, rotundaR + 0.01, rotundaR + 0.01, rotundaH - 0.11, rotundaH, 18, 1.54, -1.54, shade(TERRACOTTA, 0.98), 9, true, true);
-    curvedBreezeBlockBand(cx, cz, rotundaR, 0.16, 3.98, rotundaH - 0.11, 1.54, -1.54, 22, 7, 'diamond', TERRACOTTA);
-    // Subtle dark masonry roof terrace deck inside the rotunda rim
-    cylRing(cx, cz, 0.2, rotundaR - 0.08, rotundaH + 0.02, 16, 1.54, -1.54, '#7A6E62', 9, true);
+    cylBand(cx, cz, rotundaR - 0.28, rotundaR - 0.28, 3.89, rotundaH, 18, 1.54, -1.54, '#1B2B23', 9, true);
+    // Crisp forest green lower sill band & upper roof coping ring framing the continuous curved open brickwork.
+    cylBand(cx, cz, rotundaR + 0.01, rotundaR + 0.01, 3.89, 3.98, 18, 1.54, -1.54, shade(FOREST_GREEN, 0.94), 9, true);
+    cylBand(cx, cz, rotundaR + 0.01, rotundaR + 0.01, rotundaH - 0.11, rotundaH, 18, 1.54, -1.54, shade(FOREST_GREEN, 1.02), 9, true, true);
+    curvedBreezeBlockBand(cx, cz, rotundaR, 0.16, 3.98, rotundaH - 0.11, 1.54, -1.54, 22, 7, 'diamond', FOREST_GREEN);
+    // Subtle weathered masonry roof terrace deck inside the rotunda rim
+    cylRing(cx, cz, 0.2, rotundaR - 0.08, rotundaH + 0.02, 16, 1.54, -1.54, '#6B7369', 9, true);
 
-    // Curved rooftop dark-iron balustrade crowning the rotunda rim + 4 terracotta parapet piers
+    // Curved rooftop dark-iron balustrade crowning the rotunda rim + 4 forest green parapet piers
     const railR = rotundaR - 0.11;
     for (const pierAng of [-1.22, -0.42, 0.42, 1.22]) {
       const [px, , pz] = arcPt(cx, cz, railR, rotundaH, pierAng);
-      box(px, rotundaH, pz, 0.24, 0.66, 0.24, TERRACOTTA, 9);
+      box(px, rotundaH, pz, 0.24, 0.66, 0.24, FOREST_GREEN, 9);
     }
     const railSegs = 14;
     for (let i = 0; i < railSegs; i++) {
@@ -1525,12 +1537,12 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       metalRod(arcPt(cx, cz, railR, rotundaH + 0.02, midA), arcPt(cx, cz, railR, rotundaH + 0.64, midA), 0.013, IRON, 4);
     }
 
-    // 3. Two Symmetrical Flanking 3-Story Cream/Sandstone Stucco Wings
+    // 3. Two Symmetrical Flanking 3-Story Pistachio Green Painted Masonry Wings
     for (const dir of [-1, 1]) {
-      // Inner recessed connector linking rotunda to outer wing block (continuous stucco to y = 0)
+      // Inner recessed connector linking rotunda to outer wing block (continuous painted masonry to y = 0)
       const connZ = cz + dir * 2.95;
       const connX = 11.7;
-      box(connX, 0, connZ, rearX - 9.75, 6.79, 1.45, CREAM_SHADOW, 9);
+      box(connX, 0, connZ, rearX - 9.75, 6.79, 1.45, PISTACHIO_SHADOW, 9);
       // Recessed connector ground doorway & upper small studio window
       box(9.72, 0, connZ + dir * 0.15, 0.10, 2.15, 0.88, '#1B1615', 12);
       flatGreenWindow(9.76, 3.85, connZ + dir * 0.18, 0.56, 0.92, { panes: 1, lit: false });
@@ -1540,7 +1552,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
         box(9.47, 1.94, connZ - 0.20, 0.04, 0.30, 0.30, '#2C302E', 13);
       }
 
-      // Main 3-story outer cream/sandstone wing block
+      // Main 3-story outer pistachio green wing block
       const wingW = rearX - wingFrontX;
       const wingCenterX = (wingFrontX + rearX) * 0.5;
       const wingInnerZ = cz + dir * 3.55;
@@ -1548,35 +1560,35 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       const wingD = Math.abs(wingOuterZ - wingInnerZ);
       const wingCenterZ = (wingInnerZ + wingOuterZ) * 0.5;
 
-      // Continuous cream stucco body from foundation (y = 0) up to 3rd-floor parapet,
+      // Continuous pistachio green masonry body from foundation (y = 0) up to 3rd-floor parapet,
       // matching the wall-to-ground masonry transition of the other Igùn Street buildings.
-      box(wingCenterX, 0, wingCenterZ, wingW, wingH, wingD, CREAM_STUCCO, 9);
+      box(wingCenterX, 0, wingCenterZ, wingW, wingH, wingD, PISTACHIO_WALL, 9);
       // Dark weathered roof cap recessed inside parapet
-      box(wingCenterX, wingH - 0.02, wingCenterZ, wingW - 0.28, 0.08, wingD - 0.28, '#7A7266', 9);
+      box(wingCenterX, wingH - 0.02, wingCenterZ, wingW - 0.28, 0.08, wingD - 0.28, '#6E7469', 9);
       // Roof parapet rim around outer wing top
-      box(wingFrontX + 0.12, wingH, wingCenterZ, 0.24, 0.22, wingD, CREAM_STUCCO, 9);
-      box(wingCenterX, wingH, wingOuterZ - dir * 0.12, wingW, 0.22, 0.24, CREAM_STUCCO, 9);
+      box(wingFrontX + 0.12, wingH, wingCenterZ, 0.24, 0.22, wingD, PISTACHIO_WALL, 9);
+      box(wingCenterX, wingH, wingOuterZ - dir * 0.12, wingW, 0.22, 0.24, PISTACHIO_WALL, 9);
 
       // Tall outer wing-wall fin & rooftop corner pilaster (iconic reference silhouette!)
       const finZ = wingOuterZ - dir * 0.11;
-      box(wingFrontX - 0.18, 2.65, finZ, 0.86, 2.75, 0.22, CREAM_STUCCO, 9);
-      box(wingFrontX - 0.48, 5.40, finZ, 0.24, 1.28, 0.24, shade(CREAM_STUCCO, 0.94), 9);
+      box(wingFrontX - 0.18, 2.65, finZ, 0.86, 2.75, 0.22, PISTACHIO_WALL, 9);
+      box(wingFrontX - 0.48, 5.40, finZ, 0.24, 1.28, 0.24, shade(PISTACHIO_WALL, 0.94), 9);
 
-      // Second-floor cantilevered balcony parapet + horizontal white metal pipe railing
+      // Second-floor cantilevered balcony parapet + horizontal warm cream metal pipe railing
       const balFrontX = wingFrontX - 0.54;
-      box((balFrontX + wingFrontX) * 0.5, 2.64, wingCenterZ, 0.62, 0.18, wingD + 0.06, shade(CREAM_STUCCO, 0.92), 9);
-      box(balFrontX + 0.08, 2.82, wingCenterZ, 0.16, 0.72, wingD + 0.04, CREAM_STUCCO, 9);
-      // Horizontal white balcony pipe rail + corner posts
-      metalRod([balFrontX + 0.08, 3.74, wingInnerZ], [balFrontX + 0.08, 3.74, wingOuterZ - dir * 0.12], 0.026, WHITE_TRIM, 6);
+      box((balFrontX + wingFrontX) * 0.5, 2.64, wingCenterZ, 0.62, 0.18, wingD + 0.06, shade(PISTACHIO_WALL, 0.92), 9);
+      box(balFrontX + 0.08, 2.82, wingCenterZ, 0.16, 0.72, wingD + 0.04, PISTACHIO_WALL, 9);
+      // Horizontal warm cream balcony pipe rail + corner posts
+      metalRod([balFrontX + 0.08, 3.74, wingInnerZ], [balFrontX + 0.08, 3.74, wingOuterZ - dir * 0.12], 0.026, WARM_CREAM, 6);
       for (const pz of [wingInnerZ + dir * 0.08, wingCenterZ, wingOuterZ - dir * 0.18]) {
-        metalRod([balFrontX + 0.08, 3.52, pz], [balFrontX + 0.08, 3.76, pz], 0.022, WHITE_TRIM, 4);
+        metalRod([balFrontX + 0.08, 3.52, pz], [balFrontX + 0.08, 3.76, pz], 0.022, WARM_CREAM, 4);
       }
 
-      // Ground-floor wide white-framed studio window
+      // Ground-floor wide warm-cream-framed studio window
       flatGreenWindow(wingFrontX, 1.38, wingCenterZ, 1.18, 0.82, {
         panes: 2,
         lit: dir === 1,
-        litTint: '#B4DDB2',
+        litTint: '#A9D3C0',
       });
       // Second-floor balcony windows
       flatGreenWindow(wingFrontX, 3.58, wingInnerZ + dir * 0.62, 0.58, 0.82, {
@@ -1586,20 +1598,20 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       flatGreenWindow(wingFrontX, 3.58, wingOuterZ - dir * 0.72, 0.82, 0.74, {
         panes: 2,
         lit: dir === -1,
-        litTint: '#A6DBB4',
+        litTint: '#9ECBB9',
       });
-      // Third-floor asymmetric green-tinted window pair (tall vertical inner + wide horizontal outer)
+      // Third-floor asymmetric muted-green-tinted window pair (tall vertical inner + wide horizontal outer)
       flatGreenWindow(wingFrontX, 5.14, wingInnerZ + dir * 0.52, 0.58, 1.62, {
         panes: 2,
         verticalSplit: true,
         lit: dir === 1,
-        litTint: '#9CD9AE',
+        litTint: '#94C4B0',
       });
       flatGreenWindow(wingFrontX, 5.84, wingOuterZ - dir * 0.84, 1.24, 0.88, {
         panes: 2,
         verticalSplit: false,
         lit: dir === -1,
-        litTint: '#A9DFB6',
+        litTint: '#A2CEBC',
       });
       // Subtle rooftop corner vertical aerial/rebar stubs (authentic reference detail)
       metalRod([wingFrontX + 0.12, wingH + 0.20, wingInnerZ + dir * 0.12], [wingFrontX + 0.12, wingH + 0.62, wingInnerZ + dir * 0.12], 0.012, IRON, 4);
@@ -1838,24 +1850,24 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     }
 
     function renderLettering() {
-      // Matte painted deep green main signage background (no gradients, metallic effects, or heavy outlines)
-      fgCtx.fillStyle = '#183F35';
+      // Matte painted warm ivory main signage background (no gradients, metallic effects, or heavy outlines)
+      fgCtx.fillStyle = '#E9E2CF';
       fgCtx.fillRect(0, 0, 1024, 192);
 
-      // Lower horizontal dark green slogan band
-      fgCtx.fillStyle = '#102D26';
+      // Lower horizontal cobalt blue slogan band
+      fgCtx.fillStyle = '#294D91';
       fgCtx.fillRect(0, 192, 1024, 64);
 
       fgCtx.textAlign = 'center';
       fgCtx.textBaseline = 'middle';
 
-      // Frequency centrally above the station name (powder pink)
-      fgCtx.fillStyle = '#E9B5CB';
+      // Frequency centered above the station name (cobalt blue)
+      fgCtx.fillStyle = '#294D91';
       fgCtx.font = '700 44px "Stick No Bills", "Arial Narrow", sans-serif';
       drawSpacedLine(fgCtx, '89.7', 512, 42, 3, 280);
 
-      // Primary headline: RESTITUTION FM (largest & most prominent, powder pink)
-      fgCtx.fillStyle = '#E9B5CB';
+      // Primary headline: RESTITUTION FM (largest & most prominent, cobalt blue)
+      fgCtx.fillStyle = '#294D91';
       fgCtx.font = '800 108px "Stick No Bills", "Arial Narrow", sans-serif';
       fgCtx.fillText('RESTITUTION FM', 512, 126, 860);
 
@@ -2648,7 +2660,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   }
   for (let i = 0; i < entranceUmbrellaSpecs.length; i++)
     umbrella(entranceUmbrellaSpecs[i], i);
-  const chairScale = 0.47;
+  const chairScale = 0.56;
   function moldedPlasticChair(x, z, yaw, color, lift, condition) {
     const cos = Math.cos(yaw), sin = Math.sin(yaw);
     const firstVertex = data.length;
@@ -2762,13 +2774,14 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     const corners = [];
     for (let i = 0; i < count; i++) {
       // The chairs nest, with the seats a little higher and farther forward at each level.
-      const crooked = i === 0 ? 0 : Math.sin(i * 2.1 + shadeIndex) * .045;
-      const forward = i * .027;
+      const stackRatio = chairScale / 1.1;
+      const crooked = i === 0 ? 0 : Math.sin(i * 2.1 + shadeIndex) * .045 * stackRatio;
+      const forward = i * .027 * stackRatio;
       const color = condition === 'dirty' || condition === 'buckled' ? '#C8B697' : cream[(shadeIndex + i) % cream.length];
       corners.push(...moldedPlasticChair(
         x + crooked * Math.cos(yaw) + forward * Math.sin(yaw),
         z - crooked * Math.sin(yaw) + forward * Math.cos(yaw),
-        yaw + crooked * 2.4, color, i * .132, condition,
+        yaw + crooked * 2.4, color, i * .132 * stackRatio, condition,
       ));
     }
     streetPropBoxes.push(canopyBounds(corners, .015));
@@ -3557,14 +3570,15 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       rect(h.side, h.z, h.h, h.d, 0.85, h.r);
     }
     if (restitutionFm) {
-      // Paint Restitution FM's cream wings, terracotta open-brickwork rotunda, deep-green fascia, and terracotta portico into the street reflection map.
-      rect(1, restitutionFm.z, 0, restitutionFm.d, restitutionFm.h, '#CAB89E');
-      rect(1, restitutionFm.z, 3.85, 5.4, 3.0, '#8E3728');
+      // Paint Restitution FM's pistachio wings, forest green open-brickwork rotunda, warm ivory & cobalt fascia, and warm cream portico into the street reflection map.
+      rect(1, restitutionFm.z, 0, restitutionFm.d, restitutionFm.h, '#B9C6A1');
+      rect(1, restitutionFm.z, 3.85, 5.4, 3.0, '#365D49');
       for (let row = 0; row < 7; row++)
         for (let k = 0; k < 14; k++)
-          rect(1, restitutionFm.z - 2.45 + (k + 0.5) * 0.35, 3.98 + (row + 0.3) * 0.39, 0.16, 0.17, '#302b2a');
-      rect(1, restitutionFm.z, 2.88, 5.6, 0.96, '#183F35');
-      rect(1, restitutionFm.z, 0.62, 5.2, 2.25, '#8E3728');
+          rect(1, restitutionFm.z - 2.45 + (k + 0.5) * 0.35, 3.98 + (row + 0.3) * 0.39, 0.16, 0.17, '#1B2B23');
+      rect(1, restitutionFm.z, 3.12, 5.6, 0.72, '#E9E2CF');
+      rect(1, restitutionFm.z, 2.88, 5.6, 0.24, '#294D91');
+      rect(1, restitutionFm.z, 0.62, 5.2, 2.25, '#DAD4B8');
     }
     for (const s of stalls) {
       g.drawImage(
@@ -7738,6 +7752,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       door: point(recess, y, z),
       doorWidth: clinic.cinematicEntrance.width * scale,
       doorHeight: clinic.cinematicEntrance.height * scale,
+      doorOpeningHeight: (clinic.cinematicEntrance.height - clinic.cinematicEntrance.y) * scale,
     };
   }
 
@@ -7971,8 +7986,8 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
         w: restitutionFm.w,
         d: restitutionFm.d,
         side: restitutionFm.side,
-        color: '#8E3728',
-        roof: '#7A7266',
+        color: '#365D49',
+        roof: '#6E7469',
         verandaDepth: 0,
         isClinic: false,
         isHeritageCorner: false,

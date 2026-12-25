@@ -1,7 +1,7 @@
 import { bblShots, createCinematic } from './cinematic.js';
 
 export function createBblCinematic({ THREE, root, world, camera, controls, street, player, ground,
-  companion, cashArrival, lighting, sound, onReady, onRestore, reduced, interactionPrompt = null, config = bblShots }) {
+  companion, cashArrival, lighting, sound, onReady, onRestore, reduced, interactionPrompt = null, clinicDoor: externalDoor = null, config = bblShots }) {
   const overlay = root.querySelector('#bbl-cinematic');
   const promptElement = root.querySelector?.('#world-interaction-prompt') ?? null;
   const shot = id => overlay.querySelector('#bbl-' + id);
@@ -34,6 +34,8 @@ export function createBblCinematic({ THREE, root, world, camera, controls, stree
   let clinicCupidLeaving = false, clinicCupidGone = false;
   let clinicCupidLeavePos = null, clinicCupidLeaveGoal = null;
   let clinicCupidLeaveStartHeight = 0, clinicCupidLeaveElapsed = 0;
+  let doorOpenAmount = 0, doorRattleTime = 0;
+  let entryBangPlayed = false, exitCloseSoundPlayed = false, ownedClinicDoor = false;
 
   function text(element, visible) { element?.toggleAttribute?.('hidden', !visible); }
   function formatDigitalClock(totalSeconds) {
@@ -573,17 +575,35 @@ export function createBblCinematic({ THREE, root, world, camera, controls, stree
       awaitingEntrance = false;
       hideEntrancePrompt();
       startClinicCupidLeave();
+      entryBangPlayed = false;
+      doorRattleTime = 0;
+      sound('door-open');
     }, frame(t, _, dt) {
       const nominal = enterRoute(t);
       const enterDir = clinic.side * Math.PI / 2;
       const p = t < 0.35 ? dodgeStep(nominal, enterDir, dt, false).p : nominal;
       pose(p, enterDir, dt, true, t < 0.98);
-      setDoor(ease(Math.min(1, t * 3)));
+      if (t < 0.78) {
+        setDoor(ease(Math.min(1, t / 0.3)));
+      } else {
+        const slamT = clamp((t - 0.78) / 0.18, 0, 1);
+        setDoor(1 - slamT * slamT);
+        if (slamT >= 1 && !entryBangPlayed) {
+          entryBangPlayed = true;
+          doorRattleTime = 0.22;
+          sound('door-bang');
+        }
+      }
       entranceCamera(dt);
     } },
     { duration: 0, enter() {
       cashSequence?.depart();
       hideInside();
+      if (!entryBangPlayed) {
+        entryBangPlayed = true;
+        doorRattleTime = 0.22;
+        sound('door-bang');
+      }
       setDoor(0);
       prepareForm('Q', () => { quadReady = true; hideInside(); });
       clockFontWait = 0;
@@ -631,9 +651,12 @@ export function createBblCinematic({ THREE, root, world, camera, controls, stree
     { duration: config.reveal, enter: () => {
       text(clock, false);
       if (clock?.style) clock.style.opacity = '';
-      setDoor(1);
+      doorRattleTime = 0;
+      setDoor(0);
+      sound('door-open');
       sound('reveal');
     }, frame(t, _, dt) {
+      setDoor(ease(Math.min(1, t * 4.5)));
       const p = enterRoute(1 - ease(t));
       pose(p, -clinic.side * Math.PI / 2, dt, true, true);
       if (cast && !clinicCupidLeaving && !clinicCupidGone) cast.model.visible = true;
@@ -646,27 +669,57 @@ export function createBblCinematic({ THREE, root, world, camera, controls, stree
     } },
     { duration: config.orbit, enter() {
       clinicHopActive = false;
+      exitCloseSoundPlayed = false;
       if (clinicCupidBaseScale && cast?.model?.scale?.copy) {
         cast.model.scale.copy(clinicCupidBaseScale);
       }
-    }, frame: (t, _, dt) => { setDoor(1 - ease(Math.min(1, t * 2))); hero(t, dt); } },
+    }, frame: (t, _, dt) => {
+      const nextOpen = 1 - ease(Math.min(1, t * 2));
+      setDoor(nextOpen);
+      if (nextOpen <= 0.22 && !exitCloseSoundPlayed) {
+        exitCloseSoundPlayed = true;
+        sound('door-close');
+      }
+      hero(t, dt);
+    } },
     { duration: 0, enter: complete },
   ]);
   let enterRoute, returnShot, clinicDoor;
+  function applyDoorPose() {
+    if (!clinicDoor) return;
+    const rattle = doorRattleTime > 0
+      ? Math.abs(Math.sin(doorRattleTime * 54)) * 0.042 * (doorRattleTime / 0.22)
+      : 0;
+    if (typeof clinicDoor.setOpen === 'function') {
+      clinicDoor.setOpen(doorOpenAmount, { rattle });
+    } else {
+      clinicDoor.rotation.y = clinic.side * (doorOpenAmount * Math.PI * 0.54 + rattle);
+    }
+  }
   function setDoor(open) {
-    if (clinicDoor) clinicDoor.rotation.y = -clinic.side * open * Math.PI * 0.52;
+    doorOpenAmount = clamp(Number(open) || 0, 0, 1);
+    applyDoorPose();
   }
   function makeDoor() {
-    if (!clinic.door || !world) return null;
+    if (externalDoor) {
+      ownedClinicDoor = false;
+      return externalDoor;
+    }
+    if (!clinic.door || !world || !THREE.Group || !THREE.Mesh || !THREE.BoxGeometry || !THREE.MeshStandardMaterial) {
+      ownedClinicDoor = false;
+      return null;
+    }
+    ownedClinicDoor = true;
     const hinge = vector(clinic.door);
     hinge.z -= clinic.doorWidth / 2;
     const pivot = new THREE.Group();
     pivot.position.copy(hinge);
+    const doorH = clinic.doorOpeningHeight ?? clinic.doorHeight;
     const panel = new THREE.Mesh(
-      new THREE.BoxGeometry(0.12, clinic.doorHeight, clinic.doorWidth),
-      new THREE.MeshStandardMaterial({ color: 0x574049, roughness: 0.83 }),
+      new THREE.BoxGeometry(0.18, doorH, clinic.doorWidth),
+      new THREE.MeshStandardMaterial({ color: 0x4b2c35, roughness: 0.52 }),
     );
-    panel.position.set(0, clinic.doorHeight / 2, clinic.doorWidth / 2);
+    panel.position.set(0, doorH / 2, clinic.doorWidth / 2);
     pivot.add(panel);
     world.add(pivot);
     return pivot;
@@ -758,6 +811,10 @@ export function createBblCinematic({ THREE, root, world, camera, controls, stree
         return;
       }
       timeline.update(dt);
+      if (doorRattleTime > 0) {
+        doorRattleTime = Math.max(0, doorRattleTime - Math.max(0, dt || 0));
+        applyDoorPose();
+      }
       cashSequence?.update(dt);
       if (clinicHopActive) stepClinicHopping(dt, entranceStopPos ?? walkPos ?? vector(clinic.arrival));
       else if (clinicCupidLeaving) stepClinicCupidLeave(dt);
@@ -770,9 +827,14 @@ export function createBblCinematic({ THREE, root, world, camera, controls, stree
       restoring = config.returnDuration;
       delete root.dataset.bblCinematic;
       cast?.model.removeFromParent();
-      clinicDoor?.removeFromParent();
-      clinicDoor?.children[0]?.geometry.dispose();
-      clinicDoor?.children[0]?.material.dispose();
+      doorRattleTime = 0;
+      if (ownedClinicDoor && clinicDoor) {
+        clinicDoor.removeFromParent?.();
+        clinicDoor.children?.[0]?.geometry?.dispose?.();
+        clinicDoor.children?.[0]?.material?.dispose?.();
+      } else {
+        setDoor(0);
+      }
       setPower(savedPower);
       const { x, z } = street.local(clinic.reveal);
       player.relocate({ x, z, heading: Math.PI + clinic.side * Math.PI / 2 });

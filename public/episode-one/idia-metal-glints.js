@@ -4,7 +4,7 @@ export function glintEnvelope(progress) {
   return Math.sin(Math.PI * progress) ** 3;
 }
 
-export function createIdiaMetalGlints({ THREE, root, meshes, count = 8, renderOrder = 0, minSize = 14, sizeVariation = 6, random = Math.random }) {
+export function createIdiaMetalGlints({ THREE, root, meshes, count = 8, renderOrder = 0, minSize = 14, sizeVariation = 6, depthTest = null, random = Math.random }) {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 512;
   const context = canvas.getContext('2d');
@@ -64,8 +64,9 @@ export function createIdiaMetalGlints({ THREE, root, meshes, count = 8, renderOr
   let wasLit = false;
   const glints = Array.from({ length: count }, (_, index) => {
     // Muse glints render over the mesh so a surface vertex cannot bury their rays.
+    const useDepthTest = depthTest === null ? index >= 3 : Boolean(depthTest);
     const material = new THREE.SpriteMaterial({ map: texture, transparent: true,
-      blending: THREE.AdditiveBlending, depthTest: index >= 3, depthWrite: false, fog: false,
+      blending: THREE.AdditiveBlending, depthTest: useDepthTest, depthWrite: false, fog: false,
       opacity: 0, rotation: -0.2 + random() * 0.4 });
     const sprite = new THREE.Sprite(material);
     sprite.layers.enable(1);
@@ -175,4 +176,66 @@ export function jewelryMeshes(character) {
     }
   });
   return meshes;
+}
+
+export function shoeMeshes(character) {
+  if (!character) return [];
+  const seen = new Set();
+  const meshes = [];
+  const add = mesh => {
+    if (!mesh || !mesh.isMesh || seen.has(mesh)) return;
+    seen.add(mesh);
+    meshes.push(mesh);
+  };
+  if (Array.isArray(character.shoes) && character.shoes.length) {
+    for (const mesh of character.shoes) add(mesh);
+    if (meshes.length) return meshes;
+  }
+  if (!character.visual?.traverseVisible) return meshes;
+  const matches = name => /^shoes?(?:one|two|three|four|left|right|l|r)?(?:[._ -]*\d+)*$/i.test((name || '').replace(/[\s_.-]/g, ''));
+  character.visual.traverseVisible(mesh => {
+    if (!mesh.isMesh) return;
+    for (let part = mesh; part && part !== character.visual; part = part.parent) {
+      if (part.isBone) break;
+      if (matches(part.name) || matches(part.geometry?.name)) {
+        add(mesh);
+        break;
+      }
+    }
+  });
+  return meshes;
+}
+
+function focusRamp(value, fullMax, zeroAt) {
+  if (value <= fullMax) return 1;
+  if (value >= zeroAt) return 0;
+  const t = (zeroAt - value) / (zeroAt - fullMax);
+  return t * t * (3 - 2 * t);
+}
+
+// Returns a 0..1 focus factor when the camera frames Venus's legs, ankles, or feet/shoes.
+export function legFootFocusFactor({ camera, target, footPosition, characterHeight = 11 } = {}) {
+  const camPos = camera?.position;
+  if (!camPos || !target || !footPosition) return 0;
+  const h = Number.isFinite(characterHeight) && characterHeight > 0 ? characterHeight : 11;
+
+  const horizTargetDist = Math.hypot(target.x - footPosition.x, target.z - footPosition.z);
+  const horizWeight = focusRamp(horizTargetDist, Math.max(3.6, h * 0.36), Math.max(5.5, h * 0.56));
+  if (horizWeight <= 0) return 0;
+
+  const relTargetY = (target.y - footPosition.y) / h;
+  if (relTargetY < -0.15) return 0;
+  const targetYWeight = focusRamp(relTargetY, 0.48, 0.56);
+  if (targetYWeight <= 0) return 0;
+
+  const relCamY = (camPos.y - footPosition.y) / h;
+  const camYWeight = focusRamp(relCamY, 0.62, 0.84);
+  if (camYWeight <= 0) return 0;
+
+  const lowerY = footPosition.y + h * 0.18;
+  const camDist = Math.hypot(camPos.x - footPosition.x, camPos.y - lowerY, camPos.z - footPosition.z);
+  const distWeight = focusRamp(camDist, Math.max(15, h * 1.45), Math.max(21, h * 2.0));
+  if (distWeight <= 0) return 0;
+
+  return horizWeight * targetYWeight * camYWeight * distWeight;
 }

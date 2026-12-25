@@ -430,43 +430,66 @@ test('mission briefing frames a wider unobstructed shot of Venus, guards foregro
   cinematic.skipToDecision();
   const briefSnap = cinematic.beginBriefing();
   assert.equal(briefSnap.phase, 'briefing');
+  assert.equal(briefSnap.subshot, 'orbit');
   assert.equal(cinematic.active, true);
   assert.equal(relocatedCount, 1);
-  assert.equal(camera.fov, 50);
-  // Wide shot stays on open lateral side of Venus and activates foreground sightline guard.
-  assert.ok(camera.position.x > 5.1 * 6.5 + 8, 'briefing camera should frame Venus from a wider unobstructed angle');
+  assert.ok(Math.abs(camera.fov - gameplayTargetPose.fov) < 0.05);
+  const venusX = 5.1 * 6.5;
+  const venusZ = (-11 - -4.7) * 6.5;
+  const startRadius = Math.hypot(camera.position.x - venusX, camera.position.z - venusZ);
+  const endRadius = Math.hypot(gameplayTargetPose.position.x - venusX, gameplayTargetPose.position.z - venusZ);
+  assert.ok(startRadius <= 28.5 && startRadius < endRadius, 'briefing must start immediately at close 360 orbit radius instead of pulling out');
   const activeSightline = sightlineCalls.at(-1);
   assert.ok(activeSightline && activeSightline.from && activeSightline.to, 'briefing must activate foreground vehicle sightline guard');
   assert.equal(posed.at(-1).walking, false);
   assert.equal(posed.at(-1).yaw, Math.PI, 'Venus should face down Igùn Street during briefing');
 
-  // Begin handoff: sightline guard clears and camera glides smoothly into gameplay pose & viewOffset.
+  // Step through the 360° briefing orbit and verify it orbits around to the opposite side without pulling out first,
+  // then settles directly into the third-person gameplay pose.
+  let minZOffset = Infinity;
+  let maxXOffset = -Infinity;
+  let minXOffset = Infinity;
+  for (let i = 0; i < 55; i++) {
+    cinematic.update(0.1);
+    minZOffset = Math.min(minZOffset, camera.position.z - venusZ);
+    maxXOffset = Math.max(maxXOffset, camera.position.x - venusX);
+    minXOffset = Math.min(minXOffset, camera.position.x - venusX);
+  }
+  assert.ok(minZOffset < -20, 'briefing 360 orbit must sweep around to the front of Venus');
+  assert.ok(maxXOffset > 20 && minXOffset < -20, 'briefing 360 orbit must sweep both sides of Venus');
+  assert.ok(camera.position.distanceTo(gameplayTargetPose.position) < 0.05, 'briefing 360 orbit must settle directly into gameplay pose');
+  assert.ok(controls.target.distanceTo(gameplayTargetPose.target) < 0.05);
+
+  // Begin handoff: sightline guard clears and camera holds steady at the settled gameplay pose & viewOffset.
   let handoffResolved = false;
   cinematic.beginHandoff(() => { handoffResolved = true; });
   assert.equal(sightlineCalls.at(-1), null, 'handoff must release the foreground traffic sightline guard');
   assert.equal(handoffResolved, false);
 
-  for (let i = 0; i < 15; i++) {
+  for (let i = 0; i < 4; i++) {
     cinematic.update(0.1);
   }
-  assert.equal(handoffResolved, true, 'handoff callback must resolve once camera reaches third-person gameplay perspective');
+  assert.equal(handoffResolved, true, 'handoff callback must resolve cleanly once letterbox settle completes');
   assert.ok(camera.position.distanceTo(gameplayTargetPose.position) < 0.05);
   assert.ok(controls.target.distanceTo(gameplayTargetPose.target) < 0.05);
   assert.ok(Math.abs(camera.fov - gameplayTargetPose.fov) < 0.05);
   const finalOffset = viewOffsets.at(-1);
-  assert.ok(finalOffset && Math.abs(finalOffset.y - (-72)) < 0.5, 'handoff must smoothly blend viewOffset to match frameGameplayCamera');
+  assert.ok(finalOffset && Math.abs(finalOffset.y - (-72)) < 0.5, 'handoff must preserve viewOffset matching frameGameplayCamera');
 
   // Stopping with preservePose keeps Venus in place without snapping.
   cinematic.stop({ restoreGameplay: false, preservePose: true });
   assert.equal(relocatedCount, 1, 'stop({ preservePose: true }) must not re-relocate Venus');
 
-  // Verify igun-street.js exports setCinematicSightline and episode-one.js exports startMissionBriefing/beginGameplayHandoff.
+  // Verify igun-street.js exports setCinematicSightline and episode-one.js completes the player entrance camera to prevent a second 360 spin.
   const streetSrc = fs.readFileSync('public/episode-one/igun-street.js', 'utf8');
   assert.match(streetSrc, /function setCinematicSightline\(fromWorld, toWorld/);
   assert.match(streetSrc, /vehicleInCinematicCorridor\(/);
   const runtimeSrc = fs.readFileSync('public/episode-one.js', 'utf8');
   assert.match(runtimeSrc, /export function startMissionBriefing\(\)/);
   assert.match(runtimeSrc, /export function beginGameplayHandoff\(\)/);
+  assert.match(runtimeSrc, /idiaPlayer\.completeEntranceCamera\?\.\(\)/);
+  const playerSrc = fs.readFileSync('public/episode-one/idia-player.js', 'utf8');
+  assert.match(playerSrc, /function completeEntranceCamera\(\)/);
 });
 
 

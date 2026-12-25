@@ -1,6 +1,7 @@
 'use client';
 
 import GameButton from '@/components/GameButton';
+import GameMenu from '@/components/GameMenu';
 import HowToPlayModal from '@/components/venus-scene/HowToPlayModal';
 import SceneInfoModal from '@/components/venus-scene/SceneInfoModal';
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
@@ -83,6 +84,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
   const briefingStartedRef = useRef(false);
   const [countComplete, setCountComplete] = useState(false);
   const [sceneError, setSceneError] = useState<string | null>(null);
+  const [loadAttempt, setLoadAttempt] = useState(0);
 
   // Preload Igùn Street in the background while on the title screen so the 0 in 2097
   // opens directly onto the live street when Play is clicked.
@@ -93,19 +95,25 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!preparing || preparedScene.current) return;
-    const baseUrl = '/episode-one.js?v=world-scale-v3';
-    const importWithRetry = async (maxAttempts = 3): Promise<EpisodeSceneApi & { ready: Promise<void> }> => {
+    const baseUrl = '/episode-one.js?v=shoe-flares-v1';
+    const retryDelaysMs = [450, 900, 1500, 2400, 3500];
+    const importWithRetry = async (): Promise<EpisodeSceneApi & { ready: Promise<void> }> => {
       let lastError: unknown;
-      for (let attempt = 0; attempt < maxAttempts; attempt++) {
+      const totalAttempts = retryDelaysMs.length + 1;
+      for (let attempt = 0; attempt < totalAttempts; attempt++) {
         const url = attempt === 0 ? baseUrl : `${baseUrl}&retry=${attempt}`;
         try {
+          if (attempt > 0) {
+            const probe = await fetch(baseUrl, { cache: 'no-store' });
+            if (!probe.ok) throw new TypeError(`Failed to fetch module (${probe.status})`);
+          }
           return await import(/* webpackIgnore: true */ url);
         } catch (error) {
           lastError = error;
           const reason = error instanceof Error ? error.message : '';
-          const transientFetch = error instanceof TypeError && /fetch|import|module/i.test(reason);
-          if (!transientFetch || attempt === maxAttempts - 1) throw error;
-          await new Promise(resolve => window.setTimeout(resolve, 350 * (attempt + 1)));
+          const transientFetch = error instanceof TypeError && /fetch|import|module|load|network/i.test(reason);
+          if (!transientFetch || attempt === totalAttempts - 1) throw error;
+          await new Promise(resolve => window.setTimeout(resolve, retryDelaysMs[attempt]));
         }
       }
       throw lastError;
@@ -121,6 +129,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
         subscribeIntroCinematic: module.subscribeIntroCinematic,
       };
       sceneApiRef.current = api;
+      setSceneError(null);
       setSceneReady(true);
       return { api, ready: module.ready };
     });
@@ -135,17 +144,18 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
     // A failed preload must not trap the intro or prevent HOLD.
     scene.catch(error => {
       preparedScene.current = null;
+      introScenePromise.current = null;
       console.error('Scene initialization failed', error);
       const reason = error instanceof Error ? error.message : '';
       setSceneError(
         reason === 'WebGL initialization failed' ? 'WebGL couldn’t start. Enable browser hardware acceleration and reload.'
           : reason === 'Venus could not load' ? 'Venus’s character model couldn’t load. Reload to try again.'
           : reason === 'CUPID models could not load' ? 'The CUPID character models couldn’t load. Reload to try again.'
-          : error instanceof TypeError && /fetch|import|module/i.test(reason) ? 'The scene’s 3D files couldn’t download. Reload to try again.'
+          : error instanceof TypeError && /fetch|import|module|load|network/i.test(reason) ? 'The scene’s 3D files couldn’t download. Reload to try again.'
           : 'The scene encountered a startup error. Reload to try again.',
       );
     });
-  }, [preparing]);
+  }, [preparing, loadAttempt]);
 
   // Connect the live in-engine cinematic controller whenever the cinematic screen is active.
   useEffect(() => {
@@ -367,11 +377,14 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
     skipRequestedRef.current = false;
     cinematicStartedRef.current = false;
     setFailed(false);
+    setSceneError(null);
     setCinematicState(INITIAL_INTRO_STATE);
     setPreparing(true);
     if (sceneApiRef.current) {
       cinematicStartedRef.current = true;
       sceneApiRef.current.startIntroCinematic?.({ replay: false });
+    } else if (!preparedScene.current) {
+      setLoadAttempt(attempt => attempt + 1);
     }
     setScreen('cinematic');
   }, [setScreen]);
@@ -444,11 +457,11 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
     setReplayScreen('cinematic');
   }, []);
 
-  const openTitleModal = useCallback((id: 'how-to-play-modal' | 'info-modal', trigger: HTMLButtonElement) => {
+  const openTitleModal = useCallback((id: 'how-to-play-modal' | 'info-modal', trigger: HTMLButtonElement | null) => {
     const dialog = document.getElementById(id) as HTMLDialogElement | null;
     if (!dialog || dialog.open) return;
     dialog.addEventListener('close', () => {
-      trigger.focus({ preventScroll: true });
+      trigger?.focus({ preventScroll: true });
     }, { once: true });
     dialog.showModal();
     dialog.querySelector<HTMLElement>('[aria-selected="true"], section, button')?.focus({ preventScroll: true });
@@ -510,11 +523,17 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
           {screen === 'title' && <>
             <div className="title-screen-stack">
               <h1 className="intro-title" aria-label="Yours Unconditionally"><span>Yours Unconditionally</span></h1>
-              <nav className="title-menu" aria-label="Main menu">
-                <GameButton size="large" fullWidth className="title-menu-primary" onClick={handlePlay}>Play</GameButton>
-                <GameButton size="regular" fullWidth className="title-menu-secondary" onClick={event => openTitleModal('how-to-play-modal', event.currentTarget)}>How to Play</GameButton>
-                <GameButton size="regular" fullWidth className="title-menu-secondary" onClick={event => openTitleModal('info-modal', event.currentTarget)}>About</GameButton>
-              </nav>
+              <GameMenu
+                className="title-menu"
+                ariaLabel="Main menu"
+                active={screen === 'title' && !started && !replaying && !nextScreen}
+                defaultSelectedIndex={0}
+                items={[
+                  { id: 'title-play', label: 'Play', onSelect: () => handlePlay() },
+                  { id: 'title-how-to-play', label: 'How to Play', onSelect: button => openTitleModal('how-to-play-modal', button) },
+                  { id: 'title-about', label: 'About', onSelect: button => openTitleModal('info-modal', button) },
+                ]}
+              />
             </div>
             <div className="title-screen-meta">
               <span className="title-screen-copyright">© 2027 Minne Atairu</span>

@@ -31,8 +31,15 @@ const introCinematicOverlay = load('app/one/IntroCinematicOverlay.tsx', {
   '../../public/episode-one/preferences': load('public/episode-one/preferences.js', {}),
   '../../public/episode-one/intro-cinematic': introCinematicModule,
 });
+const preferencesModule = load('public/episode-one/preferences.js', {});
+const menuNavigationModule = load('public/episode-one/menu-navigation.js', {});
+const gameMenu = load('components/GameMenu.tsx', {
+  '../public/episode-one/preferences': preferencesModule,
+  '../public/episode-one/menu-navigation': menuNavigationModule,
+});
 const auctionImports = {
   '@/components/GameButton': gameButton,
+  '@/components/GameMenu': gameMenu,
   '@/components/venus-scene/HowToPlayModal': howToPlayModal,
   '@/components/venus-scene/SceneInfoModal': sceneInfoModal,
   '../auctioneer/proceeds': load('app/auctioneer/proceeds.ts', {}),
@@ -41,7 +48,7 @@ const auctionImports = {
   './CinematicLetterbox': load('app/one/CinematicLetterbox.tsx', {}),
   '../../public/episode-one/intro-cinematic': introCinematicModule,
   './MissionBriefing': load('app/one/MissionBriefing.tsx', { '@/components/GameButton': gameButton, './counterAudio': { playMoneyCounterTick() {}, playMoneyCounterComplete() {} }, './funding': load('app/one/funding.ts', {}), './missionHints': load('app/one/missionHints.ts', {}) }),
-  "../../public/episode-one/preferences": load("public/episode-one/preferences.js", {}),
+  "../../public/episode-one/preferences": preferencesModule,
   './AuctionItem': load('app/one/AuctionItem.tsx', { '@/components/GameButton': gameButton,
     '../auctioneer/items.json': { default: require('../app/auctioneer/items.json') },
     '../auctioneer/proceeds': load('app/auctioneer/proceeds.ts', {}),
@@ -68,6 +75,13 @@ test('home renders Episode One with its stylesheet, title and Play button', () =
   const html = renderToStaticMarkup(React.createElement(home.default));
   assert.match(html, /episode-entry-scene/);
   assert.match(html, /<h1 class="intro-title" aria-label="Yours Unconditionally"><span>Yours Unconditionally<\/span><\/h1>.*<nav class="title-menu" aria-label="Main menu">.*Play.*How to Play.*About.*<\/nav>/);
+  assert.match(html, /<button[^>]*class="game-menu-option"[^>]*data-custom-sound="true"[^>]*data-selected="true"[^>]*aria-current="true"[^>]*id="title-play"[^>]*>.*Play<\/span><\/button>/);
+  assert.match(html, /<button[^>]*class="game-menu-option"[^>]*data-custom-sound="true"[^>]*id="title-how-to-play"/);
+  assert.doesNotMatch(html, /data-selected="true"[^>]*id="title-how-to-play"/);
+  assert.doesNotMatch(html, /data-selected="true"[^>]*id="title-about"/);
+  assert.doesNotMatch(html, /title-menu-primary|title-menu-secondary/);
+  assert.match(html, /© 2027 Minne Atairu/);
+  assert.match(html, /v0\.5\.0 · ALPHA/);
   assert.match(html, /id="how-to-play-modal"/);
   assert.match(html, /id="info-modal"/);
   assert.doesNotMatch(html, /id="replay-intro"/);
@@ -116,13 +130,19 @@ test('Play launches the in-engine cinematic, Skip lands on freestanding FUND/HOL
   };
   const overlayWithHooks = load('app/one/IntroCinematicOverlay.tsx', {
     react: overlayHooks,
-    '../../public/episode-one/preferences': load('public/episode-one/preferences.js', {}),
+    '../../public/episode-one/preferences': preferencesModule,
     '../../public/episode-one/intro-cinematic': introCinematicModule,
+  });
+  const gameMenuWithHooks = load('components/GameMenu.tsx', {
+    react: overlayHooks,
+    '../public/episode-one/preferences': preferencesModule,
+    '../public/episode-one/menu-navigation': menuNavigationModule,
   });
   let assignedUsername = null;
   const info = { open: true, close() { this.open = false; } };
   const Entry = load('app/one/EpisodeEntry.tsx', {
     ...auctionImports,
+    '@/components/GameMenu': gameMenuWithHooks,
     react: hooks,
     './IntroCinematicOverlay': overlayWithHooks,
     './username': load('app/one/username.ts', {}, {

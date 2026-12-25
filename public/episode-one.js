@@ -1,6 +1,8 @@
 import { createGumAudio } from '/episode-one/gum-audio.js?v=realistic-pop-only';
-import { createBblCinematic } from '/episode-one/bbl-cinematic.js?v=restitution-fm-v4';
-import { createIntroCinematic } from '/episode-one/intro-cinematic.js?v=world-scale-v3';
+import { createBblCinematic } from '/episode-one/bbl-cinematic.js?v=realistic-door-v1';
+import { createClinicDoor } from '/episode-one/clinic-door.js?v=realistic-door-v1';
+import { playClinicDoorSound } from '/episode-one/clinic-door-audio.js?v=realistic-door-v1';
+import { createIntroCinematic } from '/episode-one/intro-cinematic.js?v=immediate-360-v1';
 import { createAuctionChances } from '/episode-one/auction-chances.js?v=cupid-valid-items';
 import { createNotifications } from '/episode-one/notifications.js?v=hud-hierarchy-v1';
 import { createBehaviorCoach } from '/episode-one/behavior-coach.js?v=hud-refinement-v1';
@@ -10,14 +12,14 @@ import { createCupidEncirclement } from '/episode-one/cupid-encirclement.js?v=wo
 import { createCupidEncirclementAudio } from '/episode-one/cupid-encirclement-audio.js?v=restitution-fm-v4';
 import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js?v=45-105';
 import { createStreetAudio } from '/episode-one/street-audio.js';
-import { createIgunStreet } from '/episode-one/igun-street.js?v=world-scale-v3';
+import { createIgunStreet } from '/episode-one/igun-street.js?v=realistic-door-v1';
 import { attachMinimapCartography, computeWaypointEdgeIndicator } from '/episode-one/minimap-cartography.js?v=restitution-fm-v2';
 import { createTacticalMap } from '/episode-one/tactical-map.js?v=restitution-fm-v2';
 import { createHeelClick } from '/episode-one/heel-click.js?v=intro-emphasis-v1';
 import { createCastLighting } from '/episode-one/cast-lighting.js';
 import { createPopulation } from '/episode-one/population.js?v=hud-hierarchy-v1';
 import { readPreferences, volume } from '/episode-one/preferences.js?v=nepa';
-import { setupSettings } from '/episode-one/settings.js?v=native-pause-v1';
+import { setupSettings } from '/episode-one/settings.js?v=shared-menu-v1';
 import { separateCupids } from '/episode-one/cupid-collisions.js?v=street';
 import { createFundPickups } from '/episode-one/fund-pickups.js?v=world-scale-v1';
 import { characterShadow } from '/episode-one/character-shadow.js';
@@ -27,7 +29,7 @@ import { createCupidFinishes, finishCupidMesh, chooseCupidColor, chooseOrangeCup
 import { createStylePreview } from '/episode-one/style-preview.js?v=medals';
 import { createVenusStyle } from '/episode-one/venus-style.js?v=jewelry';
 import { createPlayerMenu } from '/episode-one/player-menu.js?v=hud-refinement-v1';
-import { createIdiaPlayer } from '/episode-one/idia-player.js?v=smooth-orbit-v1';
+import { createIdiaPlayer } from '/episode-one/idia-player.js?v=shoe-flares-v1';
 import { createInteractionPromptController } from '/episode-one/interaction-prompts.js?v=inscription-focus-v1';
 
         import * as THREE from 'three';
@@ -860,9 +862,11 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
 
         let playPowerAudio;
         let streetBlackout = false;
+        let permanentClinicDoor = null;
         function applyStreetPower(blackout) {
             streetBlackout = blackout;
             street.setBlackout(blackout);
+            permanentClinicDoor?.setPower?.(!blackout);
             keyLight.visible = !blackout;
             ambientLight.visible = !blackout;
             hemiLight.visible = !blackout;
@@ -1903,6 +1907,15 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
         const wakaUrl = 'https://pub-36e8ee32ae6c4abcbbbdc04c56be492c.r2.dev/waka.glb';
         const createMetalEnvMap = colors => createMetalEnvironment(THREE, colors);
         const silverEnvMap = createMetalEnvMap(['#020305', '#ffffff', '#11151b', '#eeeeff']);
+        const clinicDoorEnvMap = createMetalEnvMap(['#1a1317', '#fff2df', '#2e2228', '#ffe7d1']);
+        const initialClinicGeometry = street.cinematicClinic?.();
+        permanentClinicDoor = initialClinicGeometry
+            ? createClinicDoor({ THREE, clinic: initialClinicGeometry, envMap: clinicDoorEnvMap })
+            : null;
+        if (permanentClinicDoor) {
+            rotatingWorld.add(permanentClinicDoor.group);
+            permanentClinicDoor.setPower(!streetBlackout);
+        }
 
         const { applyCastFill, applyRimGlow } = createCastLighting(THREE, rimStrength);
 
@@ -3219,6 +3232,7 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
             }
             const ctx = audioCtx;
             if (ctx?.state !== 'running' || !masterGainNode || !globalVolume) return;
+            if (playClinicDoorSound(ctx, masterGainNode, cue, trackSceneAudioNode)) return;
             if (cue === 'screech') {
                 const duration = 0.65;
                 const start = ctx.currentTime;
@@ -3327,6 +3341,7 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
                 },
                 companion: createClinicCupid, sound: playCinematicCue, reduced: () => settings.reduced,
                 interactionPrompt: interactionPrompts,
+                clinicDoor: permanentClinicDoor,
                 lighting: { get: () => streetBlackout, set: applyStreetPower },
                 onReady: dispatchCompletionReady,
                 onRestore: () => {
@@ -4184,8 +4199,8 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
             const preservePose = Boolean(introCinematic?.active && (introCinematic.phase === 'handoff' || introCinematic.phase === 'briefing'));
             introCinematic?.stop({ restoreGameplay: false, preservePose });
             if (preservePose) {
+                idiaPlayer.completeEntranceCamera?.();
                 idiaPlayer.followCamera(0);
-                controls.enabled = true;
             }
             auctionPanel = sceneRoot.querySelector('.auction-item');
             if (!auctionPanel) throw new Error('Auction panel unavailable');

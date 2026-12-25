@@ -1,13 +1,17 @@
 "use client";
 
 import GameButton from '@/components/GameButton';
+import GameMenu from '@/components/GameMenu';
 import Image from "next/image";
 import { useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
 import VenusMenu from "./VenusMenu";
 import ChapterResults from "./ChapterResults";
 import {
+  formatCertificateElapsed,
+  formatCertificateIssuedDate,
   formatCertificateLabel,
   formatPendingCertificateLabel,
+  parseElapsedTimecode,
   UUID_V4_PATTERN,
 } from "@/lib/certificates";
 import { usePlayerUsername } from "./PlayerUsername";
@@ -128,7 +132,34 @@ export default function VenusFund() {
   const certificateVisible = ending === "certificate" || phase === "complete";
   const certificateChapter = phase === "complete" && fund.decision === "INVEST" ? 2 : 1;
   const [certificateNumbers, setCertificateNumbers] = useState<Record<number, string>>({});
+  const [certificateIssuedDates, setCertificateIssuedDates] = useState<Record<number, string>>({});
+  const [certificateElapsedByChapter, setCertificateElapsedByChapter] = useState<Record<number, number>>({});
   const issuedCertificateCode = certificateNumbers[certificateChapter] ?? null;
+  const issuedCertificateDate = certificateIssuedDates[certificateChapter] ?? null;
+  const displayedCertificateElapsed =
+    certificateElapsedByChapter[certificateChapter] ?? chapterStats.elapsedSeconds;
+
+  useEffect(() => {
+    if (!certificateVisible) return;
+    setCertificateIssuedDates(prev => (
+      prev[certificateChapter]
+        ? prev
+        : { ...prev, [certificateChapter]: new Date().toISOString() }
+    ));
+    setCertificateElapsedByChapter(prev => {
+      if (typeof prev[certificateChapter] === "number" && prev[certificateChapter] > 0) return prev;
+      const domElapsed =
+        typeof document !== "undefined"
+          ? parseElapsedTimecode(document.getElementById("episode-timecode")?.textContent)
+          : null;
+      const resolved =
+        certificateChapter === 2
+          ? (domElapsed ?? chapterStats.elapsedSeconds)
+          : (chapterStats.elapsedSeconds > 0 ? chapterStats.elapsedSeconds : (domElapsed ?? 0));
+      if (prev[certificateChapter] === resolved) return prev;
+      return { ...prev, [certificateChapter]: resolved };
+    });
+  }, [certificateVisible, certificateChapter, chapterStats.elapsedSeconds]);
 
   useEffect(() => {
     if (!certificateVisible || issuedCertificateCode) return;
@@ -147,7 +178,7 @@ export default function VenusFund() {
     })
       .then(async response => {
         if (!response.ok) return null;
-        return (await response.json()) as { certificateNumber?: unknown };
+        return (await response.json()) as { certificateNumber?: unknown; issuedAt?: unknown };
       })
       .then(data => {
         const issued = data?.certificateNumber;
@@ -155,6 +186,13 @@ export default function VenusFund() {
           setCertificateNumbers(prev => ({
             ...prev,
             [certificateChapter]: issued,
+          }));
+        }
+        const issuedAt = data?.issuedAt;
+        if (typeof issuedAt === "string" && issuedAt.length > 0) {
+          setCertificateIssuedDates(prev => ({
+            ...prev,
+            [certificateChapter]: issuedAt,
           }));
         }
       })
@@ -333,16 +371,18 @@ export default function VenusFund() {
             <h1 id="fund-question" tabIndex={-1} className="chapter-question-prompt">
               Why stop at one BBL when you can build a BBL factory?
             </h1>
-            <div className="chapter-question-actions">
-              <GameButton
-                size="large"
-                type="button"
-                id="start-chapter-two"
-                onClick={startChapterTwo}
-              >
-                START CHAPTER II
-              </GameButton>
-            </div>
+            <GameMenu
+              key="chapter-question-menu"
+              className="chapter-question-actions"
+              ariaLabel="Chapter II options"
+              active={phase === "decision" && ending === "question"}
+              defaultSelectedIndex={0}
+              withinDialog
+              autoFocusSelected
+              items={[
+                { id: "start-chapter-two", label: "Start Chapter II", onSelect: () => startChapterTwo() },
+              ]}
+            />
           </section>
         ) : (ending === "certificate" || phase === "complete") && <>
           <article className="fund-certificate" aria-labelledby="fund-question">
@@ -371,7 +411,7 @@ export default function VenusFund() {
                 <path d="M14 31c8-2 14-8 17-16-4 8-2 15 4 20M82 31c-8-2-14-8-17-16 4 8 2 15-4 20" stroke="currentColor" strokeWidth="1.15" strokeLinecap="round" />
                 <path d="M20 37c7 0 13-3 17-8M76 37c-7 0-13-3-17-8" stroke="currentColor" strokeWidth="1.05" strokeLinecap="round" />
                 <path d="M25 22c3-2 6-6 7-10M71 22c-3-2-6-6-7-10" stroke="currentColor" strokeWidth=".95" strokeLinecap="round" />
-                <path d="M38 11h20v14c0 9-10 14-10 14s-10-5-10-14V11z" stroke="currentColor" strokeWidth="1.35" fill="rgb(138 106 47 / 10%)" />
+                <path d="M38 11h20v14c0 9-10 14-10 14s-10-5-10-14V11z" stroke="currentColor" strokeWidth="1.35" fill="rgb(108 74 30 / 13%)" />
                 <path d="M41.5 14.5h13v10c0 6.5-6.5 10.2-6.5 10.2s-6.5-3.7-6.5-10.2v-10z" stroke="currentColor" strokeWidth=".8" />
                 <path d="M48 16.5l1.6 4.1 4.1 1.6-4.1 1.6-1.6 4.1-1.6-4.1-4.1-1.6 4.1-1.6z" fill="currentColor" />
                 <path d="M43 7.5l2.5 2.5L48 6l2.5 4 2.5-2.5" stroke="currentColor" strokeWidth="1" strokeLinecap="round" strokeLinejoin="round" />
@@ -382,12 +422,6 @@ export default function VenusFund() {
               <div className="cert-divider" aria-hidden="true"><span /></div>
             </header>
             <p className="cert-attestation">{username ?? "The player"} hereby acknowledges the unconditional return of the Benin Bronzes and authorizes their subsequent liquidation pursuant to the articles below.</p>
-            <dl className="cert-ledger">
-              <div><dt><strong>Benin Bronzes</strong> liquidated</dt><dd>{lots.toLocaleString("en-US")}</dd></div>
-              <div><dt>Proceeds from liquidation</dt><dd>{usd(proceeds)}</dd></div>
-              <div><dt>BBL expenditure</dt><dd>{usd(personal)}</dd></div>
-              <div><dt>Remaining balance</dt><dd>{usd(balance)}</dd></div>
-            </dl>
             <div className="cert-articles">
               <section>
                 <h2>Article I: Unconditional Title</h2>
@@ -398,6 +432,20 @@ export default function VenusFund() {
                 <p>Proceeds from returned Benin Bronzes may be allocated toward the cosmetic modification and maintenance of the recipient&apos;s body.</p>
               </section>
             </div>
+            <section className="cert-statement" aria-labelledby="cert-statement-title">
+              <h2 id="cert-statement-title" className="cert-statement-title">Statement of Liquidation</h2>
+              <dl className="cert-ledger">
+                <div><dt><strong>Benin Bronzes</strong> liquidated</dt><dd>{lots.toLocaleString("en-US")}</dd></div>
+                <div><dt>Proceeds from liquidation</dt><dd>{usd(proceeds)}</dd></div>
+                <div><dt>BBL expenditure</dt><dd>{usd(personal)}</dd></div>
+                <div><dt>Remaining balance</dt><dd>{usd(balance)}</dd></div>
+              </dl>
+              <div className="cert-meta">
+                <span className="cert-meta-item" data-cert-issued="">{formatCertificateIssuedDate(issuedCertificateDate)}</span>
+                <span className="cert-meta-sep" aria-hidden="true">·</span>
+                <span className="cert-meta-item" data-cert-elapsed="">{formatCertificateElapsed(displayedCertificateElapsed)}</span>
+              </div>
+            </section>
             <div className="cert-footer">
               <div className="cert-signature">
                 <span className="cert-sig-mark">{username ?? "The player"}</span>
@@ -406,23 +454,23 @@ export default function VenusFund() {
               </div>
               <div className="cert-seal" aria-hidden="true">
                 <svg viewBox="0 0 116 130" fill="none">
-                  <path d="M41 80L28 125l15-9 11 12 8-46z" fill="#0d4f3a" />
-                  <path d="M75 80l13 45-15-9-11 12-8-46z" fill="#13664b" />
-                  <path d="M41 80l-10 40 12-7 9 9 6-40" stroke="#d8ba76" strokeWidth=".95" opacity=".75" />
-                  <path d="M75 80l10 40-12-7-9 9-6-40" stroke="#d8ba76" strokeWidth=".95" opacity=".75" />
-                  <circle cx="58" cy="54" r="43" fill="#9a7732" stroke="#f0d797" strokeWidth="2.4" strokeDasharray="3.4 2.4" />
-                  <circle cx="58" cy="54" r="38.5" fill="url(#certSealGrad)" stroke="#f6e3ad" strokeWidth="1.5" />
-                  <circle cx="58" cy="54" r="32" stroke="#fff2cc" strokeWidth=".9" strokeDasharray="2 2" opacity=".88" />
-                  <circle cx="58" cy="54" r="24" stroke="#6f521a" strokeWidth="1" opacity=".7" />
-                  <circle cx="58" cy="54" r="22.5" stroke="#fae7b2" strokeWidth=".95" />
-                  <path d="M50 43h16v10c0 6.5-8 10.5-8 10.5S50 59.5 50 53V43z" fill="rgb(84 58 14 / 24%)" stroke="#fff4d2" strokeWidth="1.15" />
-                  <path d="M58 46.5l1.5 3.7 3.8 1.4-3.8 1.4-1.5 3.7-1.5-3.7-3.8-1.4 3.8-1.4z" fill="#fff6da" />
+                  <path d="M41 80L28 125l15-9 11 12 8-46z" fill="#183f30" />
+                  <path d="M75 80l13 45-15-9-11 12-8-46z" fill="#21503e" />
+                  <path d="M41 80l-10 40 12-7 9 9 6-40" stroke="#c09f5c" strokeWidth=".95" opacity=".7" />
+                  <path d="M75 80l10 40-12-7-9 9-6-40" stroke="#c09f5c" strokeWidth=".95" opacity=".7" />
+                  <circle cx="58" cy="54" r="43" fill="#7c5d26" stroke="#d9be7c" strokeWidth="2.4" strokeDasharray="3.4 2.4" />
+                  <circle cx="58" cy="54" r="38.5" fill="url(#certSealGrad)" stroke="#e4cb8e" strokeWidth="1.5" />
+                  <circle cx="58" cy="54" r="32" stroke="#f0dfb0" strokeWidth=".9" strokeDasharray="2 2" opacity=".82" />
+                  <circle cx="58" cy="54" r="24" stroke="#533a13" strokeWidth="1" opacity=".75" />
+                  <circle cx="58" cy="54" r="22.5" stroke="#e4ca8b" strokeWidth=".95" />
+                  <path d="M50 43h16v10c0 6.5-8 10.5-8 10.5S50 59.5 50 53V43z" fill="rgb(64 42 12 / 28%)" stroke="#f0dfb0" strokeWidth="1.15" />
+                  <path d="M58 46.5l1.5 3.7 3.8 1.4-3.8 1.4-1.5 3.7-1.5-3.7-3.8-1.4 3.8-1.4z" fill="#f3e3b8" />
                   <defs>
                     <radialGradient id="certSealGrad" cx="35%" cy="28%" r="74%">
-                      <stop offset="0%" stopColor="#f3d88c" />
-                      <stop offset="48%" stopColor="#c59c47" />
-                      <stop offset="86%" stopColor="#946f27" />
-                      <stop offset="100%" stopColor="#6c4f18" />
+                      <stop offset="0%" stopColor="#d9bc72" />
+                      <stop offset="48%" stopColor="#a47f36" />
+                      <stop offset="86%" stopColor="#72521d" />
+                      <stop offset="100%" stopColor="#4f3712" />
                     </radialGradient>
                   </defs>
                 </svg>
@@ -435,19 +483,44 @@ export default function VenusFund() {
               </div>
             </div>
           </article>
-          <div className="fund-certificate-action">
-            {ending === "certificate" ? (
-              <>
-                <GameButton type="button" onClick={continueToChapterTwo}>Continue to Chapter II</GameButton>
-                <GameButton type="button" className="title-menu-secondary" onClick={() => window.location.reload()}>Return to Title</GameButton>
-              </>
-            ) : <GameButton type="button" onClick={() => {
-              const modal = dialog.current;
-              if (!modal?.open) return;
-              modal.close();
-              modal.dispatchEvent(new Event("fund-visibility"));
-            }}>Return to Game</GameButton>}
-          </div>
+          {ending === "certificate" ? (
+            <GameMenu
+              key="certificate-ending-menu"
+              className="fund-certificate-action"
+              ariaLabel="Certificate options"
+              active={ending === "certificate"}
+              defaultSelectedIndex={0}
+              orientation="horizontal"
+              withinDialog
+              autoFocusSelected
+              items={[
+                { id: "certificate-continue-chapter-two", label: "Continue to Chapter II", onSelect: () => continueToChapterTwo() },
+                { id: "certificate-return-to-title", label: "Return to Title", onSelect: () => window.location.reload() },
+              ]}
+            />
+          ) : (
+            <GameMenu
+              key="certificate-complete-menu"
+              className="fund-certificate-action"
+              ariaLabel="Certificate options"
+              active={phase === "complete"}
+              defaultSelectedIndex={0}
+              withinDialog
+              autoFocusSelected
+              items={[
+                {
+                  id: "certificate-return-to-game",
+                  label: "Return to Game",
+                  onSelect: () => {
+                    const modal = dialog.current;
+                    if (!modal?.open) return;
+                    modal.close();
+                    modal.dispatchEvent(new Event("fund-visibility"));
+                  },
+                },
+              ]}
+            />
+          )}
         </>}
       </div>
     </dialog>

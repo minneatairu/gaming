@@ -4,8 +4,10 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 
 function createPauseTestHarness({ withAnimation = true } = {}) {
+  const menuNavSource = fs.readFileSync('public/episode-one/menu-navigation.js', 'utf8')
+    .replace(/^export\s+/gm, '');
   const source = fs.readFileSync('public/episode-one/settings.js', 'utf8')
-    .replace(/import .*?;\n/, '')
+    .replace(/^import[\s\S]*?;\n/gm, '')
     .replace('export function setupSettings', 'function setupSettings');
 
   let now = 1000;
@@ -171,7 +173,7 @@ function createPauseTestHarness({ withAnimation = true } = {}) {
     },
   };
 
-  vm.runInNewContext(source, ctx);
+  vm.runInNewContext(`${menuNavSource}\n${source}`, ctx);
   const api = ctx.setupSettings({ reduced: false }, () => {}, paused => pauseLog.push(paused), {
     onOpenAbout: () => infoModal.showModal(),
     onRestartChapter: () => { restarted = true; },
@@ -361,3 +363,22 @@ test('pause menu supports controller D-pad/stick navigation, A confirmation, and
   assert.equal(h.dialog.open, false);
   assert.equal(h.pauseLog.at(-1), false);
 });
+
+test('title screen menu reuses shared native GameMenu component, styling, and audio/input helpers', () => {
+  const entrySource = fs.readFileSync('app/one/EpisodeEntry.tsx', 'utf8');
+  const settingsMarkup = fs.readFileSync('components/venus-scene/GameSettings.tsx', 'utf8');
+  const css = fs.readFileSync('app/one/episode-one.css', 'utf8');
+
+  assert.match(entrySource, /import GameMenu from '@\/components\/GameMenu';/);
+  assert.match(settingsMarkup, /import \{ GameMenuOption \} from '@\/components\/GameMenu';/);
+  assert.match(entrySource, /<GameMenu[\s\S]*className="title-menu"[\s\S]*defaultSelectedIndex=\{0\}/);
+  assert.doesNotMatch(entrySource, /title-menu-primary|title-menu-secondary/);
+
+  // Shared CSS rules unify .game-menu-option / .title-menu with pause menu styles
+  assert.match(css, /\.game-menu-list,\s*\.title-menu,\s*#scene-settings\[data-mode="pause"\] #pause-actions:not\(\[hidden\]\)/);
+  assert.match(css, /\.game-menu-option,\s*#scene-settings\[data-mode="pause"\] \.pause-menu-option\s*\{/);
+  assert.match(css, /\.game-menu-option\[data-selected="true"\],\s*#scene-settings\[data-mode="pause"\] \.pause-menu-option\[data-selected="true"\]\s*\{/);
+  assert.match(css, /\.game-menu-chevron,\s*#scene-settings\[data-mode="pause"\] \.pause-option-chevron\s*\{/);
+  assert.match(css, /\.title-menu\s*\{[^}]*--game-menu-text-shadow:/s);
+});
+

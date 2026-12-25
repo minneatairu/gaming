@@ -1,4 +1,5 @@
 import GameButton from '@/components/GameButton';
+import { GameMenuOption } from '@/components/GameMenu';
 
 const tabs = ['Audio', 'Graphics', 'Accessibility'];
 
@@ -16,38 +17,16 @@ function toggle(name: string, label: string) {
   </label>;
 }
 
-function PauseChevron() {
-  return (
-    <span className="pause-option-chevron" aria-hidden="true">
-      <svg viewBox="0 0 10 14" fill="none">
-        <path d="M2.25 2.25L7.75 7L2.25 11.75" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" />
-      </svg>
-    </span>
-  );
-}
-
 export default function GameSettings() {
   return <>
   <dialog id="scene-settings" data-panel-surface="glass" data-mode="pause" aria-labelledby="settings-title">
     <div className="pause-menu-shell">
       <h2 id="settings-title">PAUSED</h2>
       <div id="pause-actions">
-        <button type="button" id="resume-game" className="pause-menu-option" data-custom-sound="true" data-selected="true" aria-current="true">
-          <PauseChevron />
-          <span className="pause-option-label">Resume</span>
-        </button>
-        <button type="button" id="restart-chapter" className="pause-menu-option" data-custom-sound="true">
-          <PauseChevron />
-          <span className="pause-option-label">Restart Chapter</span>
-        </button>
-        <button type="button" id="pause-about" className="pause-menu-option" data-custom-sound="true">
-          <PauseChevron />
-          <span className="pause-option-label">About</span>
-        </button>
-        <button type="button" id="return-to-title" className="pause-menu-option" data-custom-sound="true">
-          <PauseChevron />
-          <span className="pause-option-label">Return to Title</span>
-        </button>
+        <GameMenuOption id="resume-game" className="pause-menu-option" data-custom-sound="true" selected>Resume</GameMenuOption>
+        <GameMenuOption id="restart-chapter" className="pause-menu-option" data-custom-sound="true">Restart Chapter</GameMenuOption>
+        <GameMenuOption id="pause-about" className="pause-menu-option" data-custom-sound="true">About</GameMenuOption>
+        <GameMenuOption id="return-to-title" className="pause-menu-option" data-custom-sound="true">Return to Title</GameMenuOption>
       </div>
     </div>
     <div id="settings-options" hidden>

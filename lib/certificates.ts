@@ -27,3 +27,36 @@ export function sanitizeCertificateUsername(value: unknown): string | null {
   const trimmed = value.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 64);
   return trimmed.length > 0 ? trimmed : null;
 }
+
+const CERTIFICATE_MONTHS = [
+  'JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN',
+  'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC',
+] as const;
+
+export function formatCertificateIssuedDate(dateInput?: Date | string | number | null): string {
+  const parsed =
+    dateInput instanceof Date
+      ? dateInput
+      : dateInput !== undefined && dateInput !== null
+        ? new Date(dateInput)
+        : new Date();
+  const date = Number.isNaN(parsed.getTime()) ? new Date() : parsed;
+  const month = CERTIFICATE_MONTHS[date.getMonth()];
+  const day = date.getDate();
+  const year = date.getFullYear();
+  return `ISSUED: ${month} ${day}, ${year}`;
+}
+
+export function formatCertificateElapsed(totalSeconds: number): string {
+  const safe = Math.max(0, Math.floor(Number.isFinite(totalSeconds) ? totalSeconds : 0));
+  const minutes = Math.floor(safe / 60);
+  const seconds = safe % 60;
+  return `TIME ELAPSED: ${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+}
+
+export function parseElapsedTimecode(text: string | null | undefined): number | null {
+  if (typeof text !== 'string') return null;
+  const match = text.trim().match(/^(\d+):([0-5]\d)$/);
+  if (!match) return null;
+  return Number(match[1]) * 60 + Number(match[2]);
+}

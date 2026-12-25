@@ -143,3 +143,92 @@ test('street lightAt responds to lamps, neon signs, NEPA blackout, and headlight
   assert.ok(inHeadlights.intensity > 0.4, `Expected headlight glare during blackout, got ${inHeadlights.intensity}`);
 });
 
+test('shoeMeshes selects Biped and Quadruped shoe meshes while excluding bones and non-shoe meshes', () => {
+  const { shoeMeshes } = vm.runInNewContext(
+    source.replaceAll('export function', 'function') + '\n({ shoeMeshes })',
+  );
+  const preparedLeft = { name: 'Shoe_L', isMesh: true };
+  const preparedRight = { name: 'Shoe_R', isMesh: true };
+  assert.deepEqual([...shoeMeshes({ variant: 'B', shoes: [preparedLeft, preparedRight] })], [preparedLeft, preparedRight]);
+
+  const fallbackParts = [
+    { name: 'shoeone', isMesh: true },
+    { name: 'ShoeTwo.001', isMesh: true },
+    { name: 'ear', isMesh: true },
+    { isMesh: true, parent: { name: 'shoe_left' } },
+    { isMesh: true, parent: { name: 'shoe', isBone: true } },
+  ];
+  const visual = { traverseVisible: fn => fallbackParts.forEach(fn) };
+  assert.deepEqual([...shoeMeshes({ variant: 'Q', visual })], [fallbackParts[0], fallbackParts[1], fallbackParts[3]]);
+});
+
+test('legFootFocusFactor activates on leg/foot focus shots and stays off on upper-body, face, and wide cameras', () => {
+  const { legFootFocusFactor } = vm.runInNewContext(
+    source.replaceAll('export function', 'function') + '\n({ legFootFocusFactor })',
+  );
+  const foot = { x: 0, y: -6, z: -40 };
+  const h = 11;
+
+  // Intro Act 2A heels close-up.
+  assert.equal(legFootFocusFactor({
+    camera: { position: { x: -4.5, y: -6 + 1.8, z: -44 } },
+    target: { x: 0, y: -6 + 1.6, z: -40.5 },
+    footPosition: foot,
+    characterHeight: h,
+  }), 1);
+
+  // Intro Act 2B calves/knees stride.
+  assert.ok(legFootFocusFactor({
+    camera: { position: { x: -7.5, y: -6 + 3.6, z: -45.2 } },
+    target: { x: 0, y: -6 + h * 0.36, z: -40.5 },
+    footPosition: foot,
+    characterHeight: h,
+  }) > 0.85);
+
+  // BBL Cinematic Shot 1 waist-down stride.
+  assert.equal(legFootFocusFactor({
+    camera: { position: { x: 9.2, y: -6 + h * 0.46, z: -35 } },
+    target: { x: 0, y: -6 + h * 0.45, z: -39.7 },
+    footPosition: foot,
+    characterHeight: h,
+  }), 1);
+
+  // Face close-up must NOT trigger shoe flares.
+  assert.equal(legFootFocusFactor({
+    camera: { position: { x: 5, y: -6 + h * 0.84, z: -32 } },
+    target: { x: 0, y: -6 + h * 0.82, z: -40 },
+    footPosition: foot,
+    characterHeight: h,
+  }), 0);
+
+  // Normal third-person gameplay follow camera must NOT trigger shoe flares.
+  assert.equal(legFootFocusFactor({
+    camera: { position: { x: 0, y: -6 + 20.8, z: 7.5 } },
+    target: { x: 0, y: -6 + 6.9, z: -40 },
+    footPosition: foot,
+    characterHeight: h,
+  }), 0);
+
+  // Briefing 360° orbit is too far for leg/foot focus.
+  assert.equal(legFootFocusFactor({
+    camera: { position: { x: 28, y: -6 + h * 0.57, z: -40 } },
+    target: { x: 0, y: -6 + h * 0.35, z: -40 },
+    footPosition: foot,
+    characterHeight: h,
+  }), 0);
+
+  // Looking away at another street object must NOT trigger shoe flares.
+  assert.equal(legFootFocusFactor({
+    camera: { position: { x: 14, y: -6 + 2.5, z: -34 } },
+    target: { x: 14, y: -6 + 2.0, z: -40 },
+    footPosition: foot,
+    characterHeight: h,
+  }), 0);
+
+  const playerSrc = fs.readFileSync('public/episode-one/idia-player.js', 'utf8');
+  assert.match(playerSrc, /shoeMeshes/);
+  assert.match(playerSrc, /legFootFocusFactor/);
+  assert.match(playerSrc, /shoeGlints/);
+});
+
+

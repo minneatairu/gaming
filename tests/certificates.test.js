@@ -70,3 +70,78 @@ test('POST /api/certificates validates inputs and delegates atomic issuance to i
   assert.match(route, /supabaseRequest<CertificateRpcRow\[\]>\('\/rpc\/issue_certificate'/);
   assert.match(route, /'Cache-Control': 'no-store'/);
 });
+
+test('certificate issued date and elapsed time formatters match archival sample formats', () => {
+  const sampleDate = new Date(2026, 11, 23, 12, 0, 0);
+  assert.equal(certs.formatCertificateIssuedDate(sampleDate), 'ISSUED: DEC 23, 2026');
+  assert.equal(certs.formatCertificateIssuedDate(new Date(2027, 0, 5, 9, 0, 0)), 'ISSUED: JAN 5, 2027');
+  assert.match(certs.formatCertificateIssuedDate('invalid-date'), /^ISSUED: [A-Z]{3} \d{1,2}, \d{4}$/);
+
+  assert.equal(certs.formatCertificateElapsed(252), 'TIME ELAPSED: 04:12');
+  assert.equal(certs.formatCertificateElapsed(0), 'TIME ELAPSED: 00:00');
+  assert.equal(certs.formatCertificateElapsed(3661), 'TIME ELAPSED: 61:01');
+  assert.equal(certs.formatCertificateElapsed(-10), 'TIME ELAPSED: 00:00');
+
+  assert.equal(certs.parseElapsedTimecode('04:12'), 252);
+  assert.equal(certs.parseElapsedTimecode('00:00'), 0);
+  assert.equal(certs.parseElapsedTimecode('not-a-time'), null);
+});
+
+test('BBL certificate renders aged vintage styling with Statement of Liquidation, issued date, and elapsed time below articles', () => {
+  const venusFund = fs.readFileSync('app/one/VenusFund.tsx', 'utf8');
+  const certDownload = fs.readFileSync('app/one/certificateDownload.ts', 'utf8');
+  const css = fs.readFileSync('app/one/episode-one.css', 'utf8');
+
+  // Statement of Liquidation appears after Articles I & II, followed by small ISSUED & TIME ELAPSED metadata.
+  const articlesPos = venusFund.indexOf('className="cert-articles"');
+  const statementPos = venusFund.indexOf('Statement of Liquidation');
+  const ledgerPos = venusFund.indexOf('className="cert-ledger"');
+  const metaPos = venusFund.indexOf('className="cert-meta"');
+  assert.ok(articlesPos > 0 && statementPos > articlesPos, 'Statement of Liquidation must come below the articles');
+  assert.ok(ledgerPos > statementPos, 'liquidation ledger must follow the Statement of Liquidation heading');
+  assert.ok(metaPos > ledgerPos, 'issued date and elapsed time must sit below the liquidation list');
+
+  assert.match(venusFund, /formatCertificateIssuedDate\(issuedCertificateDate\)/);
+  assert.match(venusFund, /formatCertificateElapsed\(displayedCertificateElapsed\)/);
+
+  // Canvas certificate export stays aligned with DOM layout.
+  const dlArticlesPos = certDownload.indexOf('"Article I: Unconditional Title"');
+  const dlStatementPos = certDownload.indexOf('ctx.fillText("Statement of Liquidation"');
+  const dlMetaPos = certDownload.indexOf('formatCertificateIssuedDate(data.issuedAt)');
+  assert.ok(dlArticlesPos > 0 && dlStatementPos > dlArticlesPos);
+  assert.ok(dlMetaPos > dlStatementPos);
+  assert.match(certDownload, /formatCertificateElapsed\(data\.elapsedSeconds \?\? 0\)/);
+
+  // Aged vintage parchment CSS treatment (aged ochre paper, grain/foxing overlay, fold crease, sepia ink).
+  assert.match(css, /\.fund-certificate\s*\{[^}]*--cert-paper:\s*#dfcea9;[^}]*--cert-ink:\s*#261b12;/s);
+  assert.match(css, /\.fund-certificate::before\s*\{[^}]*feTurbulence[^}]*mix-blend-mode:\s*multiply;/s);
+  assert.match(css, /\.fund-certificate::after\s*\{[^}]*linear-gradient\(180deg,/s);
+  assert.match(css, /\.fund-certificate \.cert-statement-title\s*\{/);
+  assert.match(css, /\.fund-certificate \.cert-meta\s*\{[^}]*font-variant-numeric:\s*tabular-nums;/s);
+});
+
+test('Start Chapter II, Continue to Chapter II, and Return to Title use shared GameMenu without pill chrome', async () => {
+  const venusFund = fs.readFileSync('app/one/VenusFund.tsx', 'utf8');
+  const gameMenu = fs.readFileSync('components/GameMenu.tsx', 'utf8');
+  const menuNav = await import('../public/episode-one/menu-navigation.js');
+
+  assert.match(venusFund, /import GameMenu from '@\/components\/GameMenu';/);
+  assert.match(venusFund, /className="chapter-question-actions"[\s\S]*defaultSelectedIndex=\{0\}[\s\S]*withinDialog[\s\S]*id: "start-chapter-two", label: "Start Chapter II"/);
+  assert.match(venusFund, /className="fund-certificate-action"[\s\S]*defaultSelectedIndex=\{0\}[\s\S]*orientation="horizontal"[\s\S]*withinDialog[\s\S]*label: "Continue to Chapter II"[\s\S]*label: "Return to Title"/);
+  assert.doesNotMatch(venusFund, /title-menu-secondary/);
+  assert.doesNotMatch(venusFund, /<GameButton[^>]*id="start-chapter-two"/);
+  assert.doesNotMatch(venusFund, /<GameButton[^>]*>Continue to Chapter II<\/GameButton>/);
+  assert.doesNotMatch(venusFund, /<GameButton[^>]*>Return to Title<\/GameButton>/);
+
+  // GameMenu handles modal dialog containment and capture-phase keyboard navigation.
+  assert.match(gameMenu, /hasOtherOpenModalDialog/);
+  assert.match(gameMenu, /window\.addEventListener\('keydown', handleKeyDown, true\)/);
+
+  // Horizontal key mapping supports Left/Right/A/D when enabled, without altering vertical default.
+  assert.equal(menuNav.getMenuKeyAction({ key: 'ArrowLeft' }), null);
+  assert.equal(menuNav.getMenuKeyAction({ key: 'ArrowLeft' }, { horizontal: true }), 'prev');
+  assert.equal(menuNav.getMenuKeyAction({ key: 'ArrowRight' }, { horizontal: true }), 'next');
+  assert.equal(menuNav.getMenuKeyAction({ key: 'ArrowUp' }, { horizontal: true }), 'prev');
+  assert.equal(menuNav.getMenuKeyAction({ key: 'ArrowDown' }, { horizontal: true }), 'next');
+});
+

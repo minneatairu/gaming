@@ -1,10 +1,11 @@
 import { defaults, savePreferences, volume } from './preferences.js?v=nepa';
+import {
+  createGamepadMenuPoller,
+  createMenuAudio,
+  getMenuKeyAction,
+} from './menu-navigation.js?v=shared-menu-v1';
 
 const PAUSE_FADE_OUT_MS = 160;
-const PAD_NAV_INITIAL_DELAY_MS = 340;
-const PAD_NAV_REPEAT_MS = 150;
-const PAD_CONFIRM_GUARD_MS = 180;
-const PAD_CLOSE_GUARD_MS = 240;
 
 export function setupSettings(settings, apply, pause, callbacks = {}) {
   const dialog = document.getElementById('scene-settings');
@@ -29,21 +30,14 @@ export function setupSettings(settings, apply, pause, callbacks = {}) {
   let closing = false;
   let closeTimer = null;
   let openRaf = null;
-  let uiAudioCtx = null;
 
-  // Gamepad polling state while the pause menu is open.
-  let padRaf = null;
-  let openedAt = 0;
-  let prevPadButtons = new Map();
-  let padNavDir = 0;
-  let padNavNextAt = 0;
-
-  function getNow() {
-    if (typeof performance !== 'undefined' && typeof performance.now === 'function') {
-      return performance.now();
+  const menuAudio = createMenuAudio(() => {
+    try {
+      return typeof volume === 'function' ? volume(settings, 'effects') : 1;
+    } catch {
+      return 1;
     }
-    return Date.now();
-  }
+  });
 
   function prefersReducedMotion() {
     if (settings?.reduced) return true;
@@ -53,75 +47,12 @@ export function setupSettings(settings, apply, pause, callbacks = {}) {
     return false;
   }
 
-  function effectsLevel() {
-    try {
-      return typeof volume === 'function' ? volume(settings, 'effects') : 1;
-    } catch {
-      return 1;
-    }
-  }
-
-  function ensureUiAudio() {
-    const AudioCtx = typeof AudioContext !== 'undefined'
-      ? AudioContext
-      : (typeof window !== 'undefined' ? window.webkitAudioContext : undefined);
-    if (!AudioCtx) return null;
-    try {
-      uiAudioCtx ??= new AudioCtx();
-      if (uiAudioCtx.state !== 'running') {
-        void uiAudioCtx.resume?.().catch(() => {});
-      }
-      return uiAudioCtx;
-    } catch {
-      return null;
-    }
-  }
-
   function playNavigateSound() {
-    const level = effectsLevel();
-    if (!level) return;
-    const ctx = ensureUiAudio();
-    if (!ctx) return;
-    try {
-      const now = ctx.currentTime;
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(420, now);
-      osc.frequency.exponentialRampToValueAtTime(510, now + 0.038);
-      gain.gain.setValueAtTime(0.0001, now);
-      gain.gain.linearRampToValueAtTime(0.042 * level, now + 0.006);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.046);
-      osc.connect(gain).connect(ctx.destination);
-      osc.start(now);
-      osc.stop(now + 0.05);
-    } catch { /* Keep navigation usable when audio is unavailable. */ }
+    menuAudio.playNavigate();
   }
 
   function playConfirmSound() {
-    const level = effectsLevel();
-    if (!level) return;
-    const ctx = ensureUiAudio();
-    if (!ctx) return;
-    try {
-      const now = ctx.currentTime;
-      const notes = [
-        { freq: 587.33, start: 0, dur: 0.068, amp: 0.052 },
-        { freq: 880, start: 0.042, dur: 0.095, amp: 0.044 },
-      ];
-      for (const note of notes) {
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(note.freq, now + note.start);
-        gain.gain.setValueAtTime(0.0001, now + note.start);
-        gain.gain.linearRampToValueAtTime(note.amp * level, now + note.start + 0.006);
-        gain.gain.exponentialRampToValueAtTime(0.0001, now + note.start + note.dur);
-        osc.connect(gain).connect(ctx.destination);
-        osc.start(now + note.start);
-        osc.stop(now + note.start + note.dur + 0.008);
-      }
-    } catch { /* Keep actions usable when audio is unavailable. */ }
+    menuAudio.playConfirm();
   }
 
   function isPauseMode() {
@@ -144,32 +75,6 @@ export function setupSettings(settings, apply, pause, callbacks = {}) {
       openRaf = null;
     }
     closing = false;
-  }
-
-  function stopGamepadPoll() {
-    if (padRaf !== null && typeof cancelAnimationFrame === 'function') {
-      cancelAnimationFrame(padRaf);
-      padRaf = null;
-    }
-    padNavDir = 0;
-    padNavNextAt = 0;
-  }
-
-  function readConnectedPad() {
-    if (typeof navigator === 'undefined' || typeof navigator.getGamepads !== 'function') return null;
-    for (const pad of navigator.getGamepads()) {
-      if (pad && pad.connected) return pad;
-    }
-    return null;
-  }
-
-  function seedGamepadState() {
-    prevPadButtons = new Map();
-    const pad = readConnectedPad();
-    if (!pad || !Array.isArray(pad.buttons)) return;
-    pad.buttons.forEach((button, index) => {
-      prevPadButtons.set(index, Boolean(button?.pressed));
-    });
   }
 
   function setSelectedIndex(index, { sound = false, focus = true } = {}) {
@@ -336,63 +241,19 @@ export function setupSettings(settings, apply, pause, callbacks = {}) {
     }
   }
 
-  function pollPauseGamepad() {
-    padRaf = null;
-    if (!dialog.open || !isPauseMode() || closing) return;
-    const now = getNow();
-    const pad = readConnectedPad();
-    if (pad) {
-      const btn = index => Boolean(pad.buttons?.[index]?.pressed);
-      const justPressed = index => {
-        const pressed = btn(index);
-        const was = prevPadButtons.get(index) || false;
-        prevPadButtons.set(index, pressed);
-        return pressed && !was;
-      };
+  const gamepadPoller = createGamepadMenuPoller({
+    isActive: () => Boolean(dialog.open && isPauseMode() && !closing),
+    onNavigate: delta => moveSelection(delta),
+    onConfirm: () => triggerOption(selectedIndex, { sound: true }),
+    onCancel: () => resume({ sound: true }),
+  });
 
-      const ly = typeof pad.axes?.[1] === 'number' ? pad.axes[1] : 0;
-      const upHeld = btn(12) || ly < -0.55;
-      const downHeld = btn(13) || ly > 0.55;
-      const dir = upHeld && !downHeld ? -1 : (downHeld && !upHeld ? 1 : 0);
-
-      if (dir !== 0) {
-        if (dir !== padNavDir) {
-          padNavDir = dir;
-          padNavNextAt = now + PAD_NAV_INITIAL_DELAY_MS;
-          moveSelection(dir);
-        } else if (now >= padNavNextAt) {
-          padNavNextAt = now + PAD_NAV_REPEAT_MS;
-          moveSelection(dir);
-        }
-      } else {
-        padNavDir = 0;
-        padNavNextAt = 0;
-      }
-
-      const confirmPressed = justPressed(0);
-      const cancelPressed = justPressed(1) || justPressed(9);
-
-      if (cancelPressed && now - openedAt >= PAD_CLOSE_GUARD_MS) {
-        resume({ sound: true });
-        return;
-      }
-      if (confirmPressed && now - openedAt >= PAD_CONFIRM_GUARD_MS) {
-        triggerOption(selectedIndex, { sound: true });
-        return;
-      }
-    }
-    if (typeof requestAnimationFrame === 'function') {
-      padRaf = requestAnimationFrame(pollPauseGamepad);
-    }
+  function stopGamepadPoll() {
+    gamepadPoller.stop();
   }
 
   function startGamepadPoll() {
-    stopGamepadPoll();
-    openedAt = getNow();
-    seedGamepadState();
-    if (typeof window !== 'undefined' && typeof requestAnimationFrame === 'function') {
-      padRaf = requestAnimationFrame(pollPauseGamepad);
-    }
+    gamepadPoller.start();
   }
 
   function show(editing, focusSelector) {
@@ -456,40 +317,21 @@ export function setupSettings(settings, apply, pause, callbacks = {}) {
 
   dialog.addEventListener?.('keydown', event => {
     if (!dialog.open || !isPauseMode() || closing) return;
-    if (event.altKey || event.ctrlKey || event.metaKey) return;
-    if (event.key === 'Escape') {
-      event.preventDefault();
-      event.stopPropagation();
+    const action = getMenuKeyAction(event);
+    if (!action) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (action === 'cancel') {
       if (!event.repeat) resume({ sound: true });
-      return;
-    }
-    if (event.key === 'ArrowUp' || event.code === 'KeyW' || event.key === 'w' || event.key === 'W') {
-      event.preventDefault();
-      event.stopPropagation();
+    } else if (action === 'prev') {
       moveSelection(-1);
-      return;
-    }
-    if (event.key === 'ArrowDown' || event.code === 'KeyS' || event.key === 's' || event.key === 'S') {
-      event.preventDefault();
-      event.stopPropagation();
+    } else if (action === 'next') {
       moveSelection(1);
-      return;
-    }
-    if (event.key === 'Home') {
-      event.preventDefault();
-      event.stopPropagation();
+    } else if (action === 'first') {
       setSelectedIndex(0, { sound: true, focus: true });
-      return;
-    }
-    if (event.key === 'End') {
-      event.preventDefault();
-      event.stopPropagation();
+    } else if (action === 'last') {
       setSelectedIndex(pauseOptions.length - 1, { sound: true, focus: true });
-      return;
-    }
-    if (event.key === 'Enter' || event.key === ' ') {
-      event.preventDefault();
-      event.stopPropagation();
+    } else if (action === 'confirm') {
       if (!event.repeat) triggerOption(selectedIndex, { sound: true });
     }
   });
