@@ -1,7 +1,45 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { readPreferences, volume } from '../../public/episode-one/preferences';
+
+interface AudioAnalyserGraph {
+  ctx: AudioContext;
+  source: MediaElementAudioSourceNode;
+  analyser: AnalyserNode;
+}
+
+// Each HTMLAudioElement can only be bound to one MediaElementAudioSourceNode in its lifetime.
+const elementGraphs = new WeakMap<HTMLAudioElement, AudioAnalyserGraph>();
+
+function getAudioContextConstructor(): typeof AudioContext | null {
+  if (typeof window === 'undefined') return null;
+  const win = window as Window & { webkitAudioContext?: typeof AudioContext };
+  return window.AudioContext || win.webkitAudioContext || null;
+}
+
+function ensureAudioGraph(audio: HTMLAudioElement): AudioAnalyserGraph | null {
+  const existing = elementGraphs.get(audio);
+  if (existing) return existing;
+  const AudioCtx = getAudioContextConstructor();
+  if (!AudioCtx) return null;
+  try {
+    const ctx = new AudioCtx();
+    const source = ctx.createMediaElementSource(audio);
+    const analyser = ctx.createAnalyser();
+    analyser.fftSize = 256;
+    analyser.smoothingTimeConstant = 0.68;
+    analyser.minDecibels = -82;
+    analyser.maxDecibels = -18;
+    source.connect(analyser);
+    analyser.connect(ctx.destination);
+    const graph: AudioAnalyserGraph = { ctx, source, analyser };
+    elementGraphs.set(audio, graph);
+    return graph;
+  } catch {
+    return null;
+  }
+}
 
 export function useAuctioneer(onEnd?: () => void) {
   const player = useRef<HTMLAudioElement>(null);
@@ -11,17 +49,38 @@ export function useAuctioneer(onEnd?: () => void) {
   const [playing, setPlaying] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string>();
+  const [analyser, setAnalyser] = useState<AnalyserNode | null>(null);
+  const [muted, setMuted] = useState(false);
 
   useEffect(() => () => current.current?.abort(), []);
 
-  function stop() {
+  useEffect(() => {
+    function syncPreferences() {
+      const preferences = readPreferences();
+      const level = volume(preferences, 'auctioneer');
+      setCaptions(preferences.captions);
+      setMuted(level <= 0);
+      if (player.current) {
+        player.current.volume = level;
+      }
+    }
+    syncPreferences();
+    window.addEventListener('venus-audio-settings', syncPreferences);
+    window.addEventListener('storage', syncPreferences);
+    return () => {
+      window.removeEventListener('venus-audio-settings', syncPreferences);
+      window.removeEventListener('storage', syncPreferences);
+    };
+  }, []);
+
+  const stop = useCallback(() => {
     current.current?.abort();
     current.current = null;
     setLoading(false);
     setPlaying(false);
     setActive('');
     setError(undefined);
-  }
+  }, []);
 
   async function read(id: string) {
     stop();
@@ -55,8 +114,17 @@ export function useAuctioneer(onEnd?: () => void) {
       }, { signal });
       audio.addEventListener('error', () => fail('Unable to play this recording.'), { signal });
       const preferences = readPreferences();
-      audio.volume = volume(preferences, 'auctioneer');
+      const level = volume(preferences, 'auctioneer');
+      audio.volume = level;
+      setMuted(level <= 0);
       setCaptions(preferences.captions);
+      const graph = ensureAudioGraph(audio);
+      if (graph) {
+        setAnalyser(graph.analyser);
+        if (graph.ctx.state === 'suspended') {
+          await graph.ctx.resume().catch(() => {});
+        }
+      }
       audio.src = url;
       await audio.play();
       if (!signal.aborted) setLoading(false);
@@ -65,5 +133,6 @@ export function useAuctioneer(onEnd?: () => void) {
     }
   }
 
-  return { player, setPlaying, playing, active, captions, loading, error, read, stop };
+  return { player, setPlaying, playing, active, captions, loading, error, read, stop, analyser, muted };
 }
+

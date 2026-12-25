@@ -1601,8 +1601,8 @@ button.episode-map-dot:focus-visible {
     animation-play-state: paused;
 }
 
-#episode-stats[hidden] ~ :is(.venus-fund, .auction-item, #episode-timecode, #powerups-hud),
-:is(.venus-fund, .auction-item, #episode-timecode, #powerups-hud)[hidden] { display: none; }
+#episode-stats[hidden] ~ :is(.venus-fund, .auction-item, #episode-timecode, #powerups-hud, #restitution-radio-hud),
+:is(.venus-fund, .auction-item, #episode-timecode, #powerups-hud, #restitution-radio-hud)[hidden] { display: none; }
 
 #powerups-hud {
     position: fixed;
@@ -1634,8 +1634,8 @@ button.episode-map-dot:focus-visible {
     position: relative;
     display: grid;
     place-items: center;
-    width: 48px;
-    height: 48px;
+    width: 78px;
+    height: 78px;
     padding: 0;
     border: 0;
     border-radius: 50%;
@@ -1643,6 +1643,8 @@ button.episode-map-dot:focus-visible {
     color: #f4e6d0;
     cursor: pointer;
     touch-action: manipulation;
+    box-shadow: none;
+    filter: none;
     transition: transform 160ms ease, filter 180ms ease, opacity 180ms ease;
 }
 .powerup-slot:focus-visible {
@@ -1653,11 +1655,12 @@ button.episode-map-dot:focus-visible {
     position: relative;
     display: grid;
     place-items: center;
-    width: 34px;
-    height: 34px;
+    width: 66px;
+    height: 66px;
     overflow: hidden;
-    border-radius: 7px;
-    filter: drop-shadow(0 2px 6px rgb(0 0 0 / 85%));
+    border-radius: 0;
+    box-shadow: none;
+    filter: none;
     transition: filter 180ms ease, opacity 180ms ease, transform 180ms ease;
 }
 .powerup-icon img {
@@ -1665,15 +1668,17 @@ button.episode-map-dot:focus-visible {
     height: 100%;
     object-fit: contain;
     display: block;
+    box-shadow: none;
+    filter: none;
     pointer-events: none;
 }
 .powerup-fabric {
     display: block;
-    width: 24px;
-    height: 28px;
+    width: 44px;
+    height: 50px;
     border-radius: 55% 12% 52% 14%;
     background: repeating-linear-gradient(115deg, #300510, #841924 12%, #300510 21%);
-    box-shadow: inset 0 0 0 1px rgb(244 230 208 / 16%);
+    box-shadow: none;
 }
 .powerup-ring {
     position: absolute;
@@ -1683,7 +1688,7 @@ button.episode-map-dot:focus-visible {
     transform: rotate(-90deg);
     pointer-events: none;
     opacity: 0;
-    filter: drop-shadow(0 1px 3px rgb(0 0 0 / 85%));
+    filter: none;
     transition: opacity 180ms ease;
 }
 .powerup-ring-track,
@@ -1709,22 +1714,22 @@ button.episode-map-dot:focus-visible {
 }
 .powerup-lock-icon {
     position: absolute;
-    right: 3px;
-    bottom: 3px;
+    right: 4px;
+    bottom: 4px;
     display: none;
     align-items: center;
     justify-content: center;
-    width: 14px;
-    height: 14px;
+    width: 16px;
+    height: 16px;
     border-radius: 0;
     background: transparent;
     color: rgb(244 230 208 / 88%);
-    filter: drop-shadow(0 1px 2px rgb(0 0 0 / 95%));
+    filter: none;
     pointer-events: none;
 }
 .powerup-lock-icon svg {
-    width: 10px;
-    height: 10px;
+    width: 12px;
+    height: 12px;
 }
 .powerup-state-dot {
     position: absolute;
@@ -1736,7 +1741,7 @@ button.episode-map-dot:focus-visible {
     transform: translateX(-50%);
     opacity: 0;
     pointer-events: none;
-    transition: opacity 180ms ease, background-color 180ms ease, box-shadow 180ms ease;
+    transition: opacity 180ms ease, background-color 180ms ease;
 }
 .powerup-timer {
     position: absolute;
@@ -1746,7 +1751,7 @@ button.episode-map-dot:focus-visible {
     border-radius: inherit;
     background: transparent;
     color: #f4e6d0;
-    font: 700 0.72rem/1 "overtime-lcd-pro", var(--app-font), sans-serif;
+    font: 700 0.78rem/1 "overtime-lcd-pro", var(--app-font), sans-serif;
     font-variant-numeric: tabular-nums;
     letter-spacing: 0.02em;
     text-shadow: 0 1px 4px rgb(0 0 0 / 95%), 0 0 2px #000;
@@ -1761,7 +1766,7 @@ button.episode-map-dot:focus-visible {
     background: transparent;
 }
 .powerup-slot[data-state="locked"] .powerup-icon {
-    filter: grayscale(0.9) brightness(0.75) drop-shadow(0 2px 5px rgb(0 0 0 / 85%));
+    filter: grayscale(0.9) brightness(0.75);
     opacity: 0.8;
 }
 .powerup-slot[data-state="locked"] .powerup-lock-icon {
@@ -1775,7 +1780,7 @@ button.episode-map-dot:focus-visible {
 .powerup-slot[data-state="available"] .powerup-state-dot {
     opacity: 0.9;
     background: #10b981;
-    box-shadow: 0 0 6px rgb(16 185 129 / 80%);
+    box-shadow: none;
 }
 .powerup-slot[data-state="available"]:hover,
 .powerup-slot[data-state="available"]:focus-visible {
@@ -1783,7 +1788,7 @@ button.episode-map-dot:focus-visible {
 }
 .powerup-slot[data-state="available"]:hover .powerup-icon,
 .powerup-slot[data-state="available"]:focus-visible .powerup-icon {
-    filter: drop-shadow(0 2px 8px rgb(16 185 129 / 65%)) drop-shadow(0 2px 5px rgb(0 0 0 / 85%));
+    filter: none;
 }
 .powerup-slot[data-state="available"]:active {
     transform: translateY(0);
@@ -1792,8 +1797,8 @@ button.episode-map-dot:focus-visible {
     animation: powerup-unlock-glow 1.35s ease-out 2;
 }
 @keyframes powerup-unlock-glow {
-    0%, 100% { filter: drop-shadow(0 0 0 rgb(16 185 129 / 0%)); }
-    45% { filter: drop-shadow(0 0 12px rgb(16 185 129 / 90%)); }
+    0%, 100% { transform: scale(1); }
+    45% { transform: scale(1.08); }
 }
 
 /* Active state */
@@ -1802,12 +1807,12 @@ button.episode-map-dot:focus-visible {
 }
 .powerup-slot[data-state="active"] .powerup-icon {
     transform: scale(1.06);
-    filter: drop-shadow(0 0 10px rgb(16 185 129 / 75%)) drop-shadow(0 2px 6px rgb(0 0 0 / 85%));
+    filter: none;
 }
 .powerup-slot[data-state="active"] .powerup-state-dot {
     opacity: 1;
     background: #6ee7b7;
-    box-shadow: 0 0 6px #10b981;
+    box-shadow: none;
 }
 
 /* Exhausted state */
@@ -1817,7 +1822,7 @@ button.episode-map-dot:focus-visible {
     background: transparent;
 }
 .powerup-slot[data-state="exhausted"] .powerup-icon {
-    filter: grayscale(0.9) brightness(0.6) drop-shadow(0 2px 5px rgb(0 0 0 / 85%));
+    filter: grayscale(0.9) brightness(0.6);
     opacity: 0.72;
 }
 
@@ -1910,16 +1915,16 @@ button.episode-map-dot:focus-visible {
 @media (pointer: coarse) and (max-width: 640px) {
     #powerups-hud {
         bottom: calc(8.4rem + env(safe-area-inset-bottom, 0px));
-        gap: 6px;
+        gap: 8px;
         padding: 0;
     }
     .powerup-slot {
-        width: 44px;
-        height: 44px;
+        width: 64px;
+        height: 64px;
     }
     .powerup-icon {
-        width: 30px;
-        height: 30px;
+        width: 54px;
+        height: 54px;
     }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -3930,8 +3935,8 @@ button.episode-map-dot:focus-visible {
     font-size: clamp(2.5rem, 10.5vw, 9.5rem);
     line-height: 1;
     letter-spacing: 0;
-    color: #f3f1ea;
-    text-shadow: 0 2px 14px rgb(0 0 0 / 72%), 0 0 32px rgb(0 0 0 / 48%);
+    color: #ff69b4;
+    text-shadow: 0 2px 14px rgb(0 0 0 / 74%), 0 0 28px rgb(255 105 180 / 48%);
     white-space: nowrap;
     user-select: none;
     -webkit-font-smoothing: antialiased;
@@ -4317,4 +4322,162 @@ button.episode-map-dot:focus-visible {
         transform: none;
     }
 }
+
+/* ============================================================================
+   RESTITUTION FM — BORDERLESS RADIO BROADCAST HUD (BOTTOM-RIGHT ABOVE CONTROLS)
+   ============================================================================ */
+#restitution-radio-hud {
+    position: fixed;
+    right: calc(12px + env(safe-area-inset-right, 0px));
+    bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+    z-index: 410;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 4px;
+    width: max-content;
+    padding: 0;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    box-shadow: none;
+    pointer-events: none;
+    user-select: none;
+    font-family: var(--app-font);
+    text-align: right;
+    transition: opacity 260ms ease, filter 260ms ease;
+}
+
+.radio-status-row {
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 6px;
+    line-height: 1;
+}
+
+.radio-status-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #ef4444;
+    box-shadow: 0 0 8px rgb(239 68 68 / 85%), 0 1px 3px rgb(0 0 0 / 90%);
+    transition: background-color 240ms ease, box-shadow 240ms ease, opacity 240ms ease;
+}
+
+.radio-status-label {
+    color: #ef4444;
+    font-size: 0.64rem;
+    font-weight: 800;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    text-shadow: 0 1px 4px rgb(0 0 0 / 95%), 0 0 2px rgb(0 0 0 / 95%);
+    transition: color 240ms ease, opacity 240ms ease;
+}
+
+.radio-wordmark {
+    color: #f4e6d0;
+    font-size: 0.86rem;
+    font-weight: 800;
+    line-height: 1.05;
+    letter-spacing: 0.11em;
+    text-transform: uppercase;
+    text-shadow: 0 2px 6px rgb(0 0 0 / 92%), 0 0 2px rgb(0 0 0 / 95%);
+    transition: opacity 240ms ease, color 240ms ease;
+}
+
+.radio-waveform {
+    display: flex;
+    align-items: flex-end;
+    justify-content: flex-end;
+    gap: 3px;
+    height: 18px;
+    padding-top: 2px;
+}
+
+.radio-wave-bar {
+    display: block;
+    width: 2.5px;
+    height: 100%;
+    border-radius: 1px;
+    background: var(--prologue-accent, #10b981);
+    transform: scaleY(0.08);
+    transform-origin: center bottom;
+    will-change: transform;
+    filter: drop-shadow(0 1px 3px rgb(0 0 0 / 88%));
+    transition: background-color 240ms ease, opacity 240ms ease;
+}
+
+#restitution-radio-hud[data-broadcast="speaking"] .radio-wave-bar {
+    box-shadow: 0 0 6px rgb(16 185 129 / 45%);
+}
+
+#restitution-radio-hud[data-broadcast="silent"] .radio-wave-bar {
+    opacity: 0.82;
+}
+
+/* OFF AIR — NEPA Outage state */
+#restitution-radio-hud[data-broadcast="off-air"] {
+    opacity: 0.48;
+}
+
+#restitution-radio-hud[data-broadcast="off-air"] .radio-status-dot {
+    background: #8a8279;
+    box-shadow: 0 1px 2px rgb(0 0 0 / 80%);
+}
+
+#restitution-radio-hud[data-broadcast="off-air"] .radio-status-label {
+    color: rgb(244 230 208 / 68%);
+}
+
+#restitution-radio-hud[data-broadcast="off-air"] .radio-wordmark {
+    color: rgb(244 230 208 / 65%);
+}
+
+#restitution-radio-hud[data-broadcast="off-air"] .radio-wave-bar {
+    background: rgb(16 185 129 / 45%);
+    box-shadow: none;
+    transform: scaleY(0.08) !important;
+}
+
+/* Display during active gameplay ONLY: hide during cinematics, decision, completion & GAME OVER */
+.episode-entry-scene[aria-hidden="true"] #restitution-radio-hud,
+.episode-entry-scene[data-intro-cinematic] #restitution-radio-hud,
+.episode-one[data-bbl-cinematic="film"] #restitution-radio-hud,
+.episode-one:has(#fund-decision[open], #auction-game-over[open]) #restitution-radio-hud,
+body[data-episode-screenshot="true"] #restitution-radio-hud {
+    display: none !important;
+}
+
+@media (max-width: 760px) {
+    #restitution-radio-hud {
+        right: calc(4px + env(safe-area-inset-right, 0px));
+        bottom: calc(60px + env(safe-area-inset-bottom, 0px));
+        gap: 3px;
+    }
+    .radio-wordmark {
+        font-size: 0.78rem;
+    }
+    .radio-waveform {
+        height: 16px;
+        gap: 2.5px;
+    }
+    .radio-wave-bar {
+        width: 2px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #restitution-radio-hud,
+    .radio-status-dot,
+    .radio-status-label,
+    .radio-wordmark,
+    .radio-wave-bar {
+        transition: none;
+    }
+}
+
 

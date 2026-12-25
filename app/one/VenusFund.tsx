@@ -7,6 +7,7 @@ import VenusMenu from "./VenusMenu";
 import ChapterResults from "./ChapterResults";
 import { downloadCertificate } from "./certificateDownload";
 import { usePlayerUsername } from "./PlayerUsername";
+import { playMoneyCounterTick } from "./counterAudio";
 import { creditFund, dollars, emptyFund, finances, tiers, usd, type BronzeSale } from "./funding";
 import { readPreferences } from "../../public/episode-one/preferences";
 
@@ -179,6 +180,7 @@ export default function VenusFund() {
     const hasCents = !Number.isInteger(from) || !Number.isInteger(to);
     const duration = Math.min(900, Math.max(420, 420 + Math.log10(Math.max(10, delta)) * 120));
     const start = window.performance.now();
+    let lastTickAt = start - 65;
     let frameId = 0;
 
     setCounting(true);
@@ -187,6 +189,10 @@ export default function VenusFund() {
       const eased = 1 - Math.pow(1 - t, 3);
       const raw = from + delta * eased;
       const nextValue = t >= 1 ? to : (hasCents ? Math.round(raw * 100) / 100 : Math.round(raw));
+      if (nextValue !== displayedRef.current && now - lastTickAt >= 62) {
+        lastTickAt = now;
+        playMoneyCounterTick(Math.min(1, nextValue / Math.max(1, target)));
+      }
       displayedRef.current = nextValue;
       setDisplayedBalance(nextValue);
       if (t < 1) {
@@ -201,7 +207,7 @@ export default function VenusFund() {
       window.cancelAnimationFrame(frameId);
       setCounting(false);
     };
-  }, [progress]);
+  }, [progress, target]);
 
   return <>
     <details

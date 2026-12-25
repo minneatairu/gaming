@@ -1,7 +1,8 @@
 "use client";
 
 import GameButton from '@/components/GameButton';
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { playMoneyCounterComplete, playMoneyCounterTick } from './counterAudio';
 import { dollars, goal } from './funding';
 
 import { hints } from './missionHints';
@@ -14,8 +15,13 @@ const target = dollars.format(goal);
 
 function FundingCounter({ reduced, onComplete }: { reduced: boolean; onComplete?: (done: boolean) => void }) {
   const [amount, setAmount] = useState(reduced ? goal : 0);
+  const completedAudioRef = useRef(false);
   useEffect(() => {
     if (amount === goal) {
+      if (!reduced && !completedAudioRef.current) {
+        completedAudioRef.current = true;
+        playMoneyCounterComplete();
+      }
       onComplete?.(true);
       return;
     }
@@ -24,7 +30,13 @@ function FundingCounter({ reduced, onComplete }: { reduced: boolean; onComplete?
       return;
     }
     // Schedule from the committed value so a busy frame cannot skip thousands.
-    const timer = window.setTimeout(() => setAmount(nextAmount), 50);
+    const timer = window.setTimeout(() => {
+      setAmount(prev => {
+        const next = nextAmount(prev);
+        if (next < goal) playMoneyCounterTick(next / goal);
+        return next;
+      });
+    }, 50);
     return () => window.clearTimeout(timer);
   }, [amount, reduced, onComplete]);
 

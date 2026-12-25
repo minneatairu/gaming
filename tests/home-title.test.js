@@ -39,12 +39,13 @@ const auctionImports = {
   './Runway': { default: () => null },
   './IntroCinematicOverlay': introCinematicOverlay,
   '../../public/episode-one/intro-cinematic': introCinematicModule,
-  './MissionBriefing': load('app/one/MissionBriefing.tsx', { '@/components/GameButton': gameButton, './funding': load('app/one/funding.ts', {}), './missionHints': load('app/one/missionHints.ts', {}) }),
+  './MissionBriefing': load('app/one/MissionBriefing.tsx', { '@/components/GameButton': gameButton, './counterAudio': { playMoneyCounterTick() {}, playMoneyCounterComplete() {} }, './funding': load('app/one/funding.ts', {}), './missionHints': load('app/one/missionHints.ts', {}) }),
   "../../public/episode-one/preferences": load("public/episode-one/preferences.js", {}),
   './AuctionItem': load('app/one/AuctionItem.tsx', { '@/components/GameButton': gameButton,
     '../auctioneer/items.json': { default: require('../app/auctioneer/items.json') },
     '../auctioneer/proceeds': load('app/auctioneer/proceeds.ts', {}),
     '../auctioneer/useAuctioneer': {}, '../auctioneer/catalogue.module.css': {},
+    './RestitutionRadioHud': load('app/one/RestitutionRadioHud.tsx', { './radioWaveform': load('app/one/radioWaveform.ts', {}) }),
   }),
   './PlayerUsername': load('app/one/PlayerUsername.tsx', {}),
   './username': load('app/one/username.ts', {}),
@@ -65,7 +66,7 @@ test('home renders Episode One with its stylesheet, title and Play button', () =
   assert.equal(home.default, episode.default);
   const html = renderToStaticMarkup(React.createElement(home.default));
   assert.match(html, /episode-entry-scene/);
-  assert.match(html, /<h1 class="intro-title" aria-label="Unconditionally Yours"><span>Unconditionally Yours<\/span><\/h1>.*<nav class="title-menu" aria-label="Main menu">.*Play.*How to Play.*About.*<\/nav>/);
+  assert.match(html, /<h1 class="intro-title" aria-label="Yours Unconditionally"><span>Yours Unconditionally<\/span><\/h1>.*<nav class="title-menu" aria-label="Main menu">.*Play.*How to Play.*About.*<\/nav>/);
   assert.match(html, /id="how-to-play-modal"/);
   assert.match(html, /id="info-modal"/);
   assert.doesNotMatch(html, /id="replay-intro"/);

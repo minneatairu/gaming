@@ -16,7 +16,7 @@ export default function SceneInfoModal({ children }: { children: ReactNode }) {
       }}>
       <header>
         <div className={s.titleRow}>
-          <h2 id="info-modal-title" className={s.title}>About Unconditionally Yours</h2>
+          <h2 id="info-modal-title" className={s.title}>About Yours Unconditionally</h2>
           <form method="dialog">
             <GameButton size="icon" id="info-modal-close" aria-label="Close About">×</GameButton>
           </form>

@@ -78,7 +78,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!preparing || preparedScene.current) return;
-    const url = '/episode-one.js?v=in-engine-intro-v2';
+    const url = '/episode-one.js?v=clinic-cupid-polish-v1';
     const scene = import(/* webpackIgnore: true */ url).then(async (module: EpisodeSceneApi & { ready: Promise<void> }) => {
       await module.ready;
       const api: EpisodeSceneApi = {
@@ -389,7 +389,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
       data-cinematic={showingCinematic ? 'true' : undefined}
       className={fading && !started ? 'episode-entry episode-entry-exiting' : 'episode-entry'}
       data-reduced={reduced || undefined}
-      aria-label="Unconditionally Yours"
+      aria-label="Yours Unconditionally"
       onAnimationEnd={event => {
         if (event.target === page.current && event.animationName === 'prologue-out' && nextScreen) {
           setScreen(nextScreen);
@@ -415,7 +415,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
         <div key={screen} className="prologue-page" data-screen={screen} ref={page} tabIndex={-1}>
           {screen === 'title' && <>
             <div className="title-screen-stack">
-              <h1 className="intro-title" aria-label="Unconditionally Yours"><span>Unconditionally Yours</span></h1>
+              <h1 className="intro-title" aria-label="Yours Unconditionally"><span>Yours Unconditionally</span></h1>
               <nav className="title-menu" aria-label="Main menu">
                 <GameButton size="large" fullWidth className="title-menu-primary" onClick={handlePlay}>Play</GameButton>
                 <GameButton size="regular" fullWidth className="title-menu-secondary" onClick={event => openTitleModal('how-to-play-modal', event.currentTarget)}>How to Play</GameButton>

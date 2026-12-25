@@ -28,6 +28,9 @@ export function createBblCinematic({ THREE, root, world, camera, controls, stree
   let walkPos = null, dodgeOffset = new THREE.Vector3();
   let clockFontReady = false, clockFontRequested = false, clockFontWait = 0;
   let awaitingEntrance = false, enterConfirmed = false, entranceStopPos = null;
+  let clinicHopActive = false, clinicHopCount = 0, clinicHopElapsed = 0;
+  let clinicHopDuration = 0.56, clinicHopPeak = 1.15, clinicHopHeight = 0;
+  let clinicCupidBaseScale = null;
 
   function text(element, visible) { element?.toggleAttribute?.('hidden', !visible); }
   function formatDigitalClock(totalSeconds) {
@@ -146,12 +149,18 @@ export function createBblCinematic({ THREE, root, world, camera, controls, stree
     player.poseForCinematic(position, yaw, dt, visible, walking);
   }
 
-  function poseCompanion(position, walk) {
+  function poseCompanion(position, walk, hopOffset = 0, facingPoint = null) {
     if (!cast) return;
     const p = position.clone();
-    p.y = ground + street.elevation(p) + cast.soleOffset - (walk ? 0 : 0.65);
+    p.y = ground + street.elevation(p) + cast.soleOffset + Math.max(0, hopOffset);
     cast.model.position.copy(p);
-    cast.model.rotation.y = yaw;
+    if (facingPoint) {
+      const dx = facingPoint.x - p.x;
+      const dz = facingPoint.z - p.z;
+      if (dx * dx + dz * dz > 0.001) cast.model.rotation.y = Math.atan2(dx, dz);
+    } else {
+      cast.model.rotation.y = yaw;
+    }
     if (walk) {
       cast.rest?.stop();
       cast.walk?.play();
@@ -160,6 +169,52 @@ export function createBblCinematic({ THREE, root, world, camera, controls, stree
       cast.rest?.play();
     }
     cast.mixer?.update(0);
+  }
+
+  function startClinicHopping() {
+    if (!cast || clinicHopActive) return;
+    clinicHopActive = true;
+    clinicHopCount = 0;
+    clinicHopElapsed = 0;
+    clinicHopHeight = 0;
+    clinicHopPeak = reduced() ? 0.55 : 1.15;
+    clinicHopDuration = reduced() ? 0.65 : 0.56;
+    cast.model.visible = true;
+    sound('cupid-sad', 0);
+  }
+
+  function stepClinicHopping(dt, targetPoint = null) {
+    if (!cast || !clinicHopActive || !waitingSpot) return;
+    const step = Math.max(0, dt || 0);
+    if (step > 0) {
+      clinicHopElapsed += step;
+      while (clinicHopElapsed >= clinicHopDuration) {
+        clinicHopElapsed -= clinicHopDuration;
+        clinicHopCount += 1;
+        // Escalate peak hop height on every consecutive hop so the Cupid hops higher and higher
+        clinicHopPeak = reduced()
+          ? Math.min(2.6, 0.55 + clinicHopCount * 0.25)
+          : Math.min(10.5, 1.15 + clinicHopCount * 0.82);
+        clinicHopDuration = reduced()
+          ? 0.68
+          : Math.min(1.18, 0.44 + Math.sqrt(clinicHopPeak) * 0.17);
+        sound('cupid-sad', clinicHopCount);
+      }
+    }
+    const phase = clamp(clinicHopElapsed / Math.max(0.05, clinicHopDuration), 0, 1);
+    const arc = Math.sin(phase * Math.PI);
+    clinicHopHeight = arc * clinicHopPeak;
+    if (clinicCupidBaseScale && cast.model?.scale?.set) {
+      const stretch = reduced() ? 0 : (arc > 0.18 ? 0.09 * arc : -0.1 * (1 - arc / 0.18));
+      const sy = 1 + stretch;
+      const sxz = 1 / Math.sqrt(Math.max(0.6, sy));
+      cast.model.scale.set(
+        clinicCupidBaseScale.x * sxz,
+        clinicCupidBaseScale.y * sy,
+        clinicCupidBaseScale.z * sxz,
+      );
+    }
+    poseCompanion(waitingSpot, true, clinicHopHeight, targetPoint);
   }
 
   function dodgeStep(nominal, nominalDir, dt, allowPredictive = true) {
@@ -434,7 +489,7 @@ export function createBblCinematic({ THREE, root, world, camera, controls, stree
   const timeline = createCinematic([
     { duration: config.achievement, next: () => bipedReady && !skipRequested },
     { duration: () => route.distance / player.walkSpeed, enter() { film(); cashSequence = cashArrival?.(); }, frame: tracking },
-    { duration: 0.6, enter() { cashWait = 0; }, next: () => !cashSequence || cashSequence.parked || cashWait >= 3, frame(_t, _elapsed, dt) {
+    { duration: 0.6, enter() { cashWait = 0; startClinicHopping(); }, next: () => !cashSequence || cashSequence.parked || cashWait >= 3, frame(_t, _elapsed, dt) {
       cashWait += dt;
       const waitGoal = route(1);
       const { p } = dodgeStep(waitGoal, yaw, dt, true);
@@ -444,6 +499,7 @@ export function createBblCinematic({ THREE, root, world, camera, controls, stree
       entranceCamera(dt);
     } },
     { duration: 0, enter() {
+      startClinicHopping();
       awaitingEntrance = true;
       enterConfirmed = false;
       entranceStopPos = (walkPos ? walkPos.clone() : route(1));
@@ -525,7 +581,6 @@ export function createBblCinematic({ THREE, root, world, camera, controls, stree
     }, frame(t, _, dt) {
       const p = enterRoute(1 - ease(t));
       pose(p, -clinic.side * Math.PI / 2, dt, true, true);
-      poseCompanion(waitingSpot, false);
       if (cast) cast.model.visible = true;
       mutedLevel = ease(t);
       const head = headPosition(p, 0.68);
@@ -534,7 +589,12 @@ export function createBblCinematic({ THREE, root, world, camera, controls, stree
       const anchor = vector(clinic.reveal).add(new THREE.Vector3(0, player.height * 0.58, 0));
       aim(focus, lens, dt, anchor);
     } },
-    { duration: config.orbit, frame: (t, _, dt) => { setDoor(1 - ease(Math.min(1, t * 2))); hero(t, dt); } },
+    { duration: config.orbit, enter() {
+      clinicHopActive = false;
+      if (clinicCupidBaseScale && cast?.model?.scale?.copy) {
+        cast.model.scale.copy(clinicCupidBaseScale);
+      }
+    }, frame: (t, _, dt) => { setDoor(1 - ease(Math.min(1, t * 2))); hero(t, dt); } },
     { duration: 0, enter: complete },
   ]);
   let enterRoute, returnShot, clinicDoor;
@@ -595,9 +655,16 @@ export function createBblCinematic({ THREE, root, world, camera, controls, stree
       dodgeOffset.copy(new THREE.Vector3(0, 0, 0));
       trackingSide = clinic.side * (Math.cos(cameraHeading) >= 0 ? 1 : -1) || 1;
       enterRoute = routeSampler([clinic.arrival, clinic.approach, clinic.threshold, clinic.porch, clinic.inside].map(vector));
-      waitingSpot = vector(clinic.arrival).add(new THREE.Vector3(-clinic.side * 1.5, 0, 10));
+      const entranceAnchor = vector(clinic.approach ?? clinic.threshold ?? clinic.arrival);
+      const entranceSideZ = Math.max(2.6, (clinic.doorWidth || 3.6) * 0.72);
+      waitingSpot = entranceAnchor.clone().add(new THREE.Vector3(-clinic.side * 0.7, 0, entranceSideZ));
+      clinicHopActive = false;
+      clinicHopCount = 0;
+      clinicHopElapsed = 0;
+      clinicHopHeight = 0;
       cast = companion();
-      poseCompanion(waitingSpot, false);
+      clinicCupidBaseScale = cast?.model?.scale?.clone ? cast.model.scale.clone() : null;
+      poseCompanion(waitingSpot, false, 0, vector(clinic.arrival));
       for (const element of root.querySelectorAll(filmHud)) element.inert = true;
       controls.enabled = false;
       player.clearInput();
@@ -625,7 +692,8 @@ export function createBblCinematic({ THREE, root, world, camera, controls, stree
       }
       timeline.update(dt);
       cashSequence?.update(dt);
-      cast?.mixer.update(dt);
+      if (clinicHopActive) stepClinicHopping(dt, entranceStopPos ?? walkPos ?? vector(clinic.arrival));
+      cast?.mixer?.update(dt);
     },
     exit() {
       if (!active || restoring) return;

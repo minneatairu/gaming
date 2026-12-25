@@ -88,17 +88,27 @@ test('the HUD caption omits the price while the HUD panel, catalogue and pickup 
   const { renderToStaticMarkup } = require('react-dom/server');
   const css = { default: { subtitle: 'subtitle' } };
   let active;
+  const moduleCache = new Map();
   function renderModule(file) {
-    const imports = {
-      '@/components/GameButton': file === 'components/GameButton.tsx' ? undefined : renderModule('components/GameButton.tsx'),
-      './items.json': { default: items }, './proceeds': prices,
-      './catalogue.module.css': css, './generateAuctionList': {},
-      './useAuctioneer': { useAuctioneer: () => ({ playing: true, captions: true, active }) },
-    };
+    if (moduleCache.has(file)) return moduleCache.get(file);
     const api = {};
+    moduleCache.set(file, api);
+    const imports = {
+      '@/components/GameButton': () => renderModule('components/GameButton.tsx'),
+      './items.json': () => ({ default: items }),
+      './proceeds': () => prices,
+      './catalogue.module.css': () => css,
+      './generateAuctionList': () => ({}),
+      './useAuctioneer': () => ({ useAuctioneer: () => ({ playing: true, captions: true, active }) }),
+      './radioWaveform': () => renderModule('app/one/radioWaveform.ts'),
+      './RestitutionRadioHud': () => renderModule('app/one/RestitutionRadioHud.tsx'),
+    };
     new Function('exports', 'require', ts.transpileModule(require('node:fs').readFileSync(file, 'utf8'), {
       compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX },
-    }).outputText)(api, name => imports[name.replace('../auctioneer/', './')] ?? require(name));
+    }).outputText)(api, name => {
+      const key = name.replace('../auctioneer/', './');
+      return imports[key] ? imports[key]() : require(name);
+    });
     return api;
   }
   const hud = renderModule('app/one/AuctionItem.tsx');

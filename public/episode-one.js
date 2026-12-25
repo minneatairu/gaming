@@ -1,12 +1,12 @@
 import { createGumAudio } from '/episode-one/gum-audio.js?v=realistic-pop-only';
-import { createBblCinematic } from '/episode-one/bbl-cinematic.js?v=transparent-clock-v1';
+import { createBblCinematic } from '/episode-one/bbl-cinematic.js?v=clinic-hop-cupid-v1';
 import { createIntroCinematic } from '/episode-one/intro-cinematic.js?v=in-engine-intro-v1';
 import { createAuctionChances } from '/episode-one/auction-chances.js?v=cupid-valid-items';
 import { createNotifications } from '/episode-one/notifications.js?v=seated-blockade-v1';
 import { createBehaviorCoach } from '/episode-one/behavior-coach.js?v=no-home-v1';
 import { createCharacterContacts } from '/episode-one/character-contacts.js?v=seated-blockade-v1';
 import { createCupidEncirclement } from '/episode-one/cupid-encirclement.js?v=escape-cooldown-v1';
-import { createCupidEncirclementAudio } from '/episode-one/cupid-encirclement-audio.js?v=ring-rosie-v2';
+import { createCupidEncirclementAudio } from '/episode-one/cupid-encirclement-audio.js?v=clinic-hop-sad-v1';
 import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js?v=45-105';
 import { createStreetAudio } from '/episode-one/street-audio.js';
 import { createIgunStreet } from '/episode-one/igun-street.js?v=inscription-focus-v1';
@@ -382,21 +382,6 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
             url.hash = new URLSearchParams({ retry: auctionLots.map(lot => lot.id).join(',') }).toString();
             window.history.replaceState(window.history.state, '', url);
             window.location.reload();
-        });
-        document.getElementById('auction-explore').addEventListener('click', () => {
-            exploring = true;
-            gameOver = false;
-            encirclement?.reset(guards);
-            updateFundPickups?.clear();
-            targetPanel.hidden = true;
-            auctionPanel.hidden = true;
-            sceneRoot.querySelector('.venus-fund').hidden = true;
-            venusGoals.hidden = true;
-            goalActive = false;
-            window.clearTimeout(goalTimer);
-            controls.enabled = true;
-            gameOverDialog.close();
-            resumeAudioContext();
         });
         const fundDialog = sceneRoot.querySelector('#fund-decision');
         const pickupAmount = document.getElementById('bronze-pickup-amount');
@@ -845,6 +830,8 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
             keyLight.visible = !blackout;
             ambientLight.visible = !blackout;
             hemiLight.visible = !blackout;
+            sceneRoot.dataset.nepaOutage = blackout ? 'true' : 'false';
+            window.dispatchEvent(new CustomEvent('venus-power-change', { detail: { blackout } }));
         }
         const advancePower = createPowerCycle(applyStreetPower, state => {
             notify(state);
@@ -1348,6 +1335,7 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
                 videosPlayingBeforePause.forEach(video => video.play().catch(() => {}));
                 videosPlayingBeforePause = [];
                 resumeAudioContext();
+                window.dispatchEvent(new Event('venus-resume'));
             }
         }
 
@@ -2974,7 +2962,11 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
             setIdiaLabel(sceneStatusNotice, message);
         }
 
-        function playCinematicCue(cue) {
+        function playCinematicCue(cue, detail) {
+            if (cue === 'cupid-sad') {
+                cupidRingAudio.playSadHop(detail);
+                return;
+            }
             const ctx = audioCtx;
             if (ctx?.state !== 'running' || !masterGainNode || !globalVolume) return;
             if (cue === 'screech') {
@@ -3050,6 +3042,31 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
             window.dispatchEvent(new Event('venus-pause'));
             resumeAudioContext();
             cupidRingAudio.playSad(Math.max(1, visibleCupids));
+            function createClinicCupid() {
+                if (!cupidAsset?.scene) return null;
+                const clone = SkeletonUtils.clone(cupidAsset.scene);
+                clone.traverse(node => {
+                    node.layers.enable(1);
+                    if (node.isMesh) {
+                        node.frustumCulled = false;
+                        finishCupidMesh(node, cupidFinishes, true);
+                        node.castShadow = true;
+                        node.receiveShadow = true;
+                    }
+                });
+                applyCastFill(clone);
+                const box = new THREE.Box3().setFromObject(clone);
+                scaleCupid(clone, box);
+                box.setFromObject(clone, true);
+                rotatingWorld.add(clone);
+                const clips = cupidAsset.animations || [];
+                const walkClip = clips.find(clip => /walk/i.test(clip.name)) || clips[0] || null;
+                const restClip = seatedCupidClip(cupidAsset);
+                const mixer = (walkClip || restClip) ? new THREE.AnimationMixer(clone) : null;
+                const walk = mixer && walkClip ? mixer.clipAction(walkClip) : null;
+                const rest = mixer && restClip ? mixer.clipAction(restClip) : null;
+                return { model: clone, mixer, walk, rest, soleOffset: -box.min.y };
+            }
             bblCinematic = createBblCinematic({
                 THREE, root: sceneRoot, world: rotatingWorld, camera, controls, street, player: idiaPlayer, ground: GROUND_LEVEL,
                 cashArrival: () => {
@@ -3058,7 +3075,7 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
                         vehicle => !vehicle.remove && vehicle.state !== 'clinic-parked');
                     return street.clinicCashSequence(loaded, playCinematicCue);
                 },
-                companion: () => null, sound: playCinematicCue, reduced: () => settings.reduced,
+                companion: createClinicCupid, sound: playCinematicCue, reduced: () => settings.reduced,
                 interactionPrompt: interactionPrompts,
                 lighting: { get: () => streetBlackout, set: applyStreetPower },
                 onReady: dispatchCompletionReady,
@@ -3711,6 +3728,7 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
             for (const track of document.querySelectorAll('audio[data-music]')) {
                 track.volume = volume(settings, 'music');
             }
+            window.dispatchEvent(new Event('venus-audio-settings'));
         }
 
         const openGameplayModal = modal => {

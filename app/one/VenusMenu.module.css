@@ -119,7 +119,9 @@
   stroke: #008de8;
   stroke-width: 2px;
   stroke-dasharray: 6px 4px;
+  animation: ringFlow 1.1s linear infinite;
 }
+@keyframes ringFlow { to { stroke-dashoffset: -10; } }
 /* The live canvas shares the 246 × 318 portrait opening with the original art. */
 .opening {
   position: absolute;
@@ -254,5 +256,5 @@
   .head { padding-inline: 10px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .led, .link path { animation: none; }
+  .led, .link path, .medal[aria-pressed=true] .ring { animation: none; }
 }

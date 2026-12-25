@@ -612,6 +612,31 @@ export function createCupidEncirclementAudio(getAudio, { random = Math.random } 
     }
   }
 
+  function playSadHop(hopIndex = 0) {
+    const { context: ctx, output, enabled } = getAudio?.() ?? {};
+    if (!enabled || ctx?.state !== 'running' || !output) return;
+    const idx = Math.max(0, Math.floor(hopIndex));
+    // Expressive sad whimper + descending minor droop on each escalating hop
+    playCupidExcitement(ctx, output, 'sad', 0, idx % 3);
+    const now = ctx.currentTime;
+    const peakPitch = Math.min(760, 440 + idx * 36);
+    const endPitch = peakPitch * 0.7;
+    const dur = Math.min(0.48, 0.28 + idx * 0.028);
+    const tone = ctx.createOscillator();
+    const gain = ctx.createGain();
+    tone.type = 'triangle';
+    tone.frequency.setValueAtTime(peakPitch * 0.86, now);
+    tone.frequency.exponentialRampToValueAtTime(peakPitch, now + 0.06);
+    tone.frequency.exponentialRampToValueAtTime(endPitch, now + dur);
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(0.078, now + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+    tone.connect(gain).connect(output);
+    trackNode(tone, () => { try { gain.disconnect(); } catch {} });
+    tone.start(now);
+    tone.stop(now + dur + 0.02);
+  }
+
   function update({ active = false, dt = 0, guardCount = 3, reducedMotion = false } = {}) {
     const { context: ctx, output, enabled } = getAudio?.() ?? {};
     const canPlay = Boolean(active && enabled && ctx?.state === 'running' && output);
@@ -664,6 +689,7 @@ export function createCupidEncirclementAudio(getAudio, { random = Math.random } 
     stop,
     playScatter,
     playSad,
+    playSadHop,
     get isPlaying() { return running; },
   };
 }
