@@ -177,7 +177,7 @@ if(mode==5){vec2 q=uv*2.-1.;float a=(1.-smoothstep(.35,1.,abs(q.x)))*(1.-smooths
  vec3 sign=board+mix(ledSoft*.68,led*lens,resolved)*power;
  gl_FragColor=vec4(min(sign,vec3(1.))*vis,1.);return;
 }if(mode==12){vec3 normal=normalize(n);vec3 illumination=vec3(.30+.55*amb);for(int i=0;i<${N};i++){vec4 l=lamps[i];if(l.w<=0.||directions[i].z>1.5)continue;vec3 d=l.xyz-surface;float dd=dot(d,d);float facing=max(dot(normal,d)*inversesqrt(max(dd,.001)),0.);illumination+=vec3(1.,.86,.68)*l.w*(.14+.86*facing)*3.2/(dd+3.);}
- vec3 photo=texture2D(image,uv).rgb;gl_FragColor=vec4(photo*min(illumination,vec3(1.0))*vis,1.);return;}if(mode==1||mode==11){vec4 t=texture2D(image,uv);if(t.a<.05)discard;float decalLight=mode==11?mix(.90+.10*amb,.48,blackout):mix(1.,.28,blackout);gl_FragColor=vec4(t.rgb*decalLight*vis,t.a);return;}vec3 V=normalize(eye-surface),nn=normalize(n);if(dot(nn,V)<0.)nn=-nn;vec3 R=reflect(-V,nn),light=vec3(.18,.20,.28)+vec3(.58,.58,.64)*amb,spec=vec3(0.),extra=vec3(0.);bool tailLens=c.a>=1.5&&c.a<2.5;bool paint=c.a>3.5&&c.a<4.5;bool mirrorGlass=mode==0&&c.a>18.5&&c.a<19.5;bool glass=(c.a>4.5&&c.a<5.5)||mirrorGlass;bool metal=c.a>5.5&&c.a<6.5;bool rubber=c.a>6.5&&c.a<7.5;bool cloth=c.a>7.5&&c.a<8.5;bool masonry=mode==0&&c.a>8.5&&c.a<9.5;bool agedRoof=mode==0&&c.a>9.5&&c.a<10.5;bool paintedWood=mode==0&&c.a>11.5&&c.a<12.5;bool oldMetal=mode==0&&c.a>12.5&&c.a<13.5;bool raisedLetter=mode==0&&c.a>13.5&&c.a<14.5;bool ghanaBag=mode==0&&c.a>17.5&&c.a<18.5;bool cargo=mode==0&&((c.a>14.5&&c.a<15.5)||ghanaBag);bool architecture=masonry||agedRoof||paintedWood||oldMetal||raisedLetter||mode==3;vec3 archDirect=vec3(0.),archSpec=vec3(0.),paintDirect=vec3(0.),enamelSpec=vec3(0.);float ground=1.-smoothstep(.015,.07,surface.y);for(int i=0;i<${N};i++){vec4 l=lamps[i],a=directions[i];if(l.w<=0.)continue;vec3 d=surface-l.xyz;float dd=dot(d,d);if(dd>225.)continue;vec3 tc;float k,pool=0.;if(a.z<.5){tc=vec3(1.,.75,.41);k=l.w*11.5/(dd+5.)*max(0.,1.-dd/155.);vec2 q=d.xz/vec2(4.5,5.6);pool=exp(-dot(q,q)*1.8)*l.w*ground*1.25;}else if(a.z<1.5){tc=vec3(1.,.79,.49);k=l.w*5.2/(dd+1.3)*max(0.,1.-dd/27.)*(1.-smoothstep(2.62,3.05,surface.y));vec2 q=d.xz/vec2(1.65,2.2);pool=exp(-dot(q,q)*1.65)*l.w*ground*.85;}else if(a.z>3.5){tc=a.z<4.5?vec3(.28,1.,.76):a.z<5.5?vec3(1.,.27,.13):vec3(1.,.76,.22);k=l.w*1.8/(dd+.85)*max(0.,1.-dd/15.);}
+ vec3 photo=texture2D(image,uv).rgb;gl_FragColor=vec4(photo*min(illumination,vec3(1.0))*vis,1.);return;}if(mode==1||mode==11){vec4 t=texture2D(image,uv);if(t.a<.05)discard;float decalLight=mode==11?mix(.90+.10*amb,.48,blackout):mix(1.,.28,blackout);gl_FragColor=vec4(t.rgb*decalLight*vis,t.a);return;}vec3 V=normalize(eye-surface),nn=normalize(n);if(dot(nn,V)<0.)nn=-nn;vec3 R=reflect(-V,nn),light=vec3(.18,.20,.28)+vec3(.58,.58,.64)*amb,spec=vec3(0.),extra=vec3(0.);bool tailLens=c.a>=1.5&&c.a<2.5;bool paint=c.a>3.5&&c.a<4.5;bool mirrorGlass=mode==0&&c.a>18.5&&c.a<19.5;bool sideMirror=mode==0&&c.a>20.5&&c.a<21.5;bool glass=(c.a>4.5&&c.a<5.5)||mirrorGlass||sideMirror;bool metal=c.a>5.5&&c.a<6.5;bool rubber=c.a>6.5&&c.a<7.5;bool cloth=c.a>7.5&&c.a<8.5;bool masonry=mode==0&&c.a>8.5&&c.a<9.5;bool agedRoof=mode==0&&c.a>9.5&&c.a<10.5;bool paintedWood=mode==0&&c.a>11.5&&c.a<12.5;bool oldMetal=mode==0&&c.a>12.5&&c.a<13.5;bool raisedLetter=mode==0&&c.a>13.5&&c.a<14.5;bool ghanaBag=mode==0&&c.a>17.5&&c.a<18.5;bool cargo=mode==0&&((c.a>14.5&&c.a<15.5)||ghanaBag);bool architecture=masonry||agedRoof||paintedWood||oldMetal||raisedLetter||mode==3;vec3 archDirect=vec3(0.),archSpec=vec3(0.),paintDirect=vec3(0.),enamelSpec=vec3(0.);float ground=1.-smoothstep(.015,.07,surface.y);for(int i=0;i<${N};i++){vec4 l=lamps[i],a=directions[i];if(l.w<=0.)continue;vec3 d=surface-l.xyz;float dd=dot(d,d);if(dd>225.)continue;vec3 tc;float k,pool=0.;if(a.z<.5){tc=vec3(1.,.75,.41);k=l.w*11.5/(dd+5.)*max(0.,1.-dd/155.);vec2 q=d.xz/vec2(4.5,5.6);pool=exp(-dot(q,q)*1.8)*l.w*ground*1.25;}else if(a.z<1.5){tc=vec3(1.,.79,.49);k=l.w*5.2/(dd+1.3)*max(0.,1.-dd/27.)*(1.-smoothstep(2.62,3.05,surface.y));vec2 q=d.xz/vec2(1.65,2.2);pool=exp(-dot(q,q)*1.65)*l.w*ground*.85;}else if(a.z>3.5){tc=a.z<4.5?vec3(.28,1.,.76):a.z<5.5?vec3(1.,.27,.13):vec3(1.,.76,.22);k=l.w*1.8/(dd+.85)*max(0.,1.-dd/15.);}
 else{float f=dot(d.xz,a.xy),s=dot(d.xz,vec2(-a.y,a.x)),cone=smoothstep(-.05,.6,f);bool head=a.z<2.5;tc=head?vec3(1.,.94,.76):vec3(1.,.09,.03);k=l.w*(head?3.1:1.85)/(dd+(head?1.5:1.1))*cone;if(head){float w=.65+max(f,0.)*.19,q=(f-3.1)/3.5;pool=exp(-s*s/(w*w)-q*q)*cone*l.w*ground*1.55;}else{float w=.55+max(f,0.)*.24,q=(f-1.05)/1.45;pool=exp(-s*s/(w*w)-q*q)*cone*l.w*ground*.68;}}light+=tc*(k+pool);extra+=tc*pool*.1;vec3 L=-d*inversesqrt(max(dd,.001)),B=L+V;B*=inversesqrt(max(dot(B,B),.001));if(architecture||cargo){float nd=max(dot(nn,L),0.);archDirect+=tc*k*(.12+.88*nd);if(agedRoof||oldMetal||raisedLetter)archSpec+=tc*k*pow(max(dot(nn,B),0.),agedRoof?15.:25.)*nd;}if(paint){float nd=max(dot(nn,L),0.);float nh=max(dot(nn,B),0.);paintDirect+=tc*k*(.19+.81*nd);enamelSpec+=tc*k*nd*(.64*pow(nh,mix(9.,32.,gloss))+.36*pow(nh,mix(22.,88.,gloss)));}
 if(glass||metal||tailLens||mode==4)spec+=tc*k*2.7*pow(max(dot(nn,B),0.),mix(9.,68.,gloss))*max(dot(nn,L),0.);}vec3 colr=base*light+extra;if(architecture){
  // A world-anchored, mipmapped material map supplies plaster pores, patches and streaks.
@@ -236,15 +236,20 @@ if(glass||metal||tailLens||mode==4)spec+=tc*k*2.7*pow(max(dot(nn,B),0.),mix(9.,6
 if(metal){vec3 wear=texture2D(weatherMap,localPos.xz*.42+localPos.yy*.05).rgb;float F=.19+.36*pow(1.-clamp(dot(nn,V),0.,1.),3.);vec3 metalBase=base*(.82+.14*wear.g)-(vec3(.07,.06,.05)*smoothstep(.0,.8,.45-localPos.y));colr=metalBase*(light*.74+vec3(.05,.06,.07)*amb)+reflectWorld(R)*F*.38+spec/(vec3(1.)+spec)*.42;}
 if(rubber){float dust=(1.-smoothstep(.18,.82,localPos.y))*.18;colr*=.66+.24*abs(nn.y);colr=mix(colr,colr*vec3(.70,.66,.58),dust);}
 if(cloth){vec3 wear=texture2D(weatherMap,localPos.xz*.31+localPos.yy*.05).rgb;colr*=((.74+.18*max(dot(nn,normalize(vec3(-.3,.85,.25))),0.))*(.95+.08*wear.b));}
-if(mirrorGlass){
- // Silver mirror film: opaque, neutral, highly reflective. Use an optically smooth
- // pane normal instead of the weathered body mesh normals for reflected imagery.
- vec3 ln=vec3(nn.x*yaw.x-nn.z*yaw.y,nn.y,nn.x*yaw.y+nn.z*yaw.x);
- vec3 pn;
- if(abs(ln.x)>.70){pn=normalize(vec3(sign(localPos.x),.035+(localPos.y-1.63)*.12,0.));}
- else if(localPos.z<0.){pn=normalize(vec3(localPos.x*.055,.60,-.80));}
- else{pn=normalize(vec3(localPos.x*.055,.025,1.));}
- vec3 gn=vec3(pn.x*yaw.x+pn.z*yaw.y,pn.y,-pn.x*yaw.y+pn.z*yaw.x);
+if(mirrorGlass||sideMirror){
+ // Silver mirror film: opaque, neutral, highly reflective. Bus window panes use an optically
+ // smooth pane normal; round side mirrors use their true convex dish normals for crisp reflections.
+ vec3 gn;
+ if(sideMirror){
+  gn=nn;
+ }else{
+  vec3 ln=vec3(nn.x*yaw.x-nn.z*yaw.y,nn.y,nn.x*yaw.y+nn.z*yaw.x);
+  vec3 pn;
+  if(abs(ln.x)>.70){pn=normalize(vec3(sign(localPos.x),.035+(localPos.y-1.63)*.12,0.));}
+  else if(localPos.z<0.){pn=normalize(vec3(localPos.x*.055,.60,-.80));}
+  else{pn=normalize(vec3(localPos.x*.055,.025,1.));}
+  gn=vec3(pn.x*yaw.x+pn.z*yaw.y,pn.y,-pn.x*yaw.y+pn.z*yaw.x);
+ }
  if(dot(gn,V)<0.)gn=-gn;
  vec3 rr=reflect(-V,gn);
  // Sample the projected street facade atlas and actual checkerboard coordinates.
@@ -285,13 +290,16 @@ if(mirrorGlass){
  }
  // Mostly neutral silver with readable reflected silhouettes and soft light streaks.
  float luma=dot(scene,vec3(.2126,.7152,.0722));
- vec3 silver=mix(vec3(luma),scene,.18);
- float reflectance=clamp(refl*1.50,0.,1.);
+ vec3 silver=mix(vec3(luma),scene,sideMirror?.42:.18);
+ float reflectance=sideMirror?clamp(.82+refl*.35,0.,1.):clamp(refl*1.50,0.,1.);
  float facing=clamp(dot(gn,V),0.,1.);
  float sweep=exp(-pow((rr.y-.10-.075*cos(az*2.))/ .095,2.));
- vec3 finish=vec3(.12,.13,.145)+silver*1.24+vec3(.19)*sweep+spec/(vec3(1.)+spec)*.36;
- finish*=.86+.14*(1.-facing);
- finish*=.46+.34*amb+.36*street;
+ float fresnel=pow(1.-facing,3.);
+ vec3 finish=sideMirror
+  ?(vec3(.20,.22,.24)+silver*1.48+vec3(.28)*sweep+vec3(.22,.24,.27)*fresnel+spec/(vec3(1.)+spec)*.65)
+  :(vec3(.12,.13,.145)+silver*1.24+vec3(.19)*sweep+spec/(vec3(1.)+spec)*.36);
+ finish*=sideMirror?(.92+.18*(1.-facing)):(.86+.14*(1.-facing));
+ finish*=sideMirror?(.66+.30*amb+.32*street):(.46+.34*amb+.36*street);
  colr=mix(vec3(.023,.026,.030),finish,reflectance);
 }else if(glass){vec3 wear=texture2D(weatherMap,localPos.xz*.28+localPos.yy*.03).rgb;float F=.16+.54*pow(1.-clamp(dot(nn,V),0.,1.),4.);vec3 env=reflectWorld(R);colr=vec3(.016,.021,.025)+refl*(env*vec3(.78,.84,.90)*F*.92+spec/(vec3(1.)+spec)*.34);colr*=.92+.08*wear.b;}
 if(c.a>.5&&c.a<1.5)colr=mix(colr,vec3(1.,.97,.83),min(1.,car*.96));if(tailLens){vec2 lp=uv*2.-1.;float r2=dot(lp*vec2(1.05,1.2),lp*vec2(1.05,1.2));float filament=exp(-r2*3.1);float chamber=exp(-r2*1.15)*smoothstep(1.06,.48,max(abs(lp.x),abs(lp.y)));float ribs=.88+.12*(.65*cos(uv.x*25.1327)+.35*cos(uv.y*18.8495));float power=min(1.,car*(.58+.42*brake));float lensF=.06+.32*pow(1.-clamp(dot(nn,V),0.,1.),3.2);vec3 acrylic=base*(.45+.55*light*.75)+reflectWorld(R)*lensF*.48+spec/(vec3(1.)+spec)*.52;vec3 glow=mix(vec3(.48,.018,.012),vec3(.96,.055,.022),clamp(chamber*1.25,0.,1.));glow=mix(glow,mix(vec3(1.,.34,.11),vec3(1.,.64,.30),brake),filament*(.48+.42*brake))*ribs*(.78+.48*brake);colr=mix(acrylic,glow+reflectWorld(R)*lensF*.22+spec/(vec3(1.)+spec)*.35,power);}if(c.a>=2.5&&c.a<3.5)colr=mix(colr,vec3(1.,.87,.57),min(1.,street));// Ground only: preserve the dark pigment, soften direct illumination and prevent additive glow.
@@ -1776,7 +1784,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
             rod(p, [p[0], p[1] - .09, edge - outer * (depth + .02)], .024, '#4A5249', data, 8);
         }
       const image = makeNeonFace(spec);
-      return { spec, side, front, z, bottom, top, mesh: mesh(vertices), texture: image.tex, cols, period: image.period, atlasWidth: image.atlasWidth, collisionBoxes, faces, points };
+      return { stall: s, spec, side, front, z, bottom, top, mesh: mesh(vertices), texture: image.tex, cols, period: image.period, atlasWidth: image.atlasWidth, collisionBoxes, faces, points };
     }).filter(Boolean);
   })();
   let clinicSignPoint;
@@ -2955,7 +2963,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     let groups = new Map();
     for (let i = 0; i < d.length; i += 12) {
       let m = d[i + 6];
-      if (m !== 4 && m !== 6 && m !== 7 && m !== 8 && m !== 15 && m !== 18 && !(smoothGlass && m === 5)) continue;
+      if (m !== 4 && m !== 6 && m !== 7 && m !== 8 && m !== 15 && m !== 18 && m !== 21 && !(smoothGlass && m === 5)) continue;
       let key =
         d
           .slice(i, i + 3)
@@ -3015,6 +3023,85 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   }
   function windowTrim(points, r = 0.016) {
     trimPath([...points, points[0]], r, '#171b1c');
+  }
+  // Round, slightly convex, reflective side mirror assembly (domed shell + chrome bezel + mirror glass).
+  function roundSideMirror(cx, cy, cz, radius, depth, sideSign, housingColor = '#252a2a') {
+    const segs = 24;
+    const tilt = -sideSign * 0.16;
+    const ct = Math.cos(tilt);
+    const st = Math.sin(tilt);
+    const P = (lx, ly, lz) => [cx + lx * ct + lz * st, cy + ly, cz - lx * st + lz * ct];
+    const ringPt = (r, z, i) => {
+      const a = (i * 2 * PI) / segs;
+      return P(r * Math.cos(a), r * Math.sin(a), z);
+    };
+
+    // 1. Sculpted domed back shell curving forward into -z.
+    const backProfile = [
+      [0.0, -depth],
+      [radius * 0.42, -depth * 0.92],
+      [radius * 0.78, -depth * 0.66],
+      [radius * 0.98, -depth * 0.24],
+      [radius, 0.0],
+    ];
+    for (let j = 0; j < backProfile.length - 1; j++) {
+      const [r0, z0] = backProfile[j];
+      const [r1, z1] = backProfile[j + 1];
+      for (let i = 0; i < segs; i++) {
+        const next = (i + 1) % segs;
+        if (r0 === 0) {
+          face([P(0, 0, z0), ringPt(r1, z1, next), ringPt(r1, z1, i)], housingColor, 7);
+        } else {
+          face(
+            [ringPt(r0, z0, i), ringPt(r0, z0, next), ringPt(r1, z1, next), ringPt(r1, z1, i)],
+            housingColor,
+            7,
+          );
+        }
+      }
+    }
+
+    // 2. Polished chrome circular bezel lip framing the mirror glass.
+    const bezelR = radius * 0.89;
+    const bezelFrontZ = depth * 0.16;
+    const glassZ = depth * 0.09;
+    for (let i = 0; i < segs; i++) {
+      const next = (i + 1) % segs;
+      // Outer chrome rim
+      face(
+        [ringPt(radius, 0.0, i), ringPt(radius, 0.0, next), ringPt(radius * 0.97, bezelFrontZ, next), ringPt(radius * 0.97, bezelFrontZ, i)],
+        '#c2ccce',
+        6,
+      );
+      // Front chamfered chrome lip
+      face(
+        [ringPt(radius * 0.97, bezelFrontZ, i), ringPt(radius * 0.97, bezelFrontZ, next), ringPt(bezelR, bezelFrontZ, next), ringPt(bezelR, bezelFrontZ, i)],
+        '#d6dfe2',
+        6,
+      );
+      // Inner recessed lip down to mirror glass
+      face(
+        [ringPt(bezelR, bezelFrontZ, i), ringPt(bezelR, bezelFrontZ, next), ringPt(bezelR, glassZ, next), ringPt(bezelR, glassZ, i)],
+        '#9ea8ab',
+        6,
+      );
+    }
+
+    // 3. Slightly convex circular silver reflective mirror glass (material 21 = sideMirror).
+    const glassR = bezelR * 0.995;
+    const midR = glassR * 0.52;
+    const centerBulge = depth * 0.145;
+    const midBulge = depth * 0.128;
+    const centerPt = P(0, 0, centerBulge);
+    for (let i = 0; i < segs; i++) {
+      const next = (i + 1) % segs;
+      face([centerPt, ringPt(midR, midBulge, i), ringPt(midR, midBulge, next)], '#e2e8ec', 21);
+      face(
+        [ringPt(midR, midBulge, i), ringPt(glassR, glassZ, i), ringPt(glassR, glassZ, next), ringPt(midR, midBulge, next)],
+        '#e2e8ec',
+        21,
+      );
+    }
   }
   function wheel(x, y, z, r) {
     let save = data;
@@ -3553,22 +3640,12 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       trimPath(
         [
           [sideSign * 0.88, 1.47, -1.55],
-          [sideSign * 0.99, 1.48, -1.57],
+          [sideSign * 1.04, 1.5, -1.57],
         ],
-        0.027,
+        0.025,
         '#2c3030',
       );
-      roundedBox(sideSign * 0.996, 1.37, -1.57, 0.14, 0.23, 0.105, 0.032, '#252a2a', 7);
-      face(
-        [
-          [sideSign * 0.996 - 0.05, 1.4, -1.511],
-          [sideSign * 0.996 + 0.05, 1.4, -1.511],
-          [sideSign * 0.996 + 0.05, 1.57, -1.511],
-          [sideSign * 0.996 - 0.05, 1.57, -1.511],
-        ],
-        '#737c7c',
-        6,
-      );
+      roundSideMirror(sideSign * 1.07, 1.5, -1.57, 0.135, 0.078, sideSign, '#252a2a');
       let w0 = [sideSign * 0.15, 1.36, nose(1.36) + 0.004],
         w1 = [sideSign * 0.63, 1.49, nose(1.49) + 0.004];
       rod(w0, w1, 0.014, '#171b1b');
@@ -4153,18 +4230,8 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     roundedBox(0, 0.56, -1.152, 0.55, 0.085, 0.085, 0.027, '#272c2a', 7);
     roundedBox(0, 0.39, 1.025, 1.12, 0.11, 0.08, 0.03, '#292d29', 7);
     for (const s of [-1, 1]) {
-      rod([s * 0.46, 1.46, -0.82], [s * 0.64, 1.53, -0.9], 0.018, '#353a37');
-      roundedBox(s * 0.66, 1.46, -0.9, 0.12, 0.17, 0.075, 0.03, '#292e2d', 7);
-      face(
-        [
-          [s * 0.66 - 0.045, 1.48, -0.858],
-          [s * 0.66 + 0.045, 1.48, -0.858],
-          [s * 0.66 + 0.045, 1.61, -0.858],
-          [s * 0.66 - 0.045, 1.61, -0.858],
-        ],
-        '#8a9390',
-        6,
-      );
+      rod([s * 0.46, 1.46, -0.82], [s * 0.69, 1.55, -0.9], 0.018, '#353a37');
+      roundSideMirror(s * 0.72, 1.56, -0.9, 0.105, 0.064, s, '#292e2d');
       trimPath(
         [
           [s * 0.693, 0.85, 0.16],
@@ -7026,7 +7093,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       isClinic: house === clinic,
       isHeritageCorner: house.side === 1 && house.z === 6,
     })),
-    stalls: stalls.map(stall => {
+    stalls: stalls.map((stall, index) => {
       const corners = [
         canopyPoint(stall, 0, 0),
         canopyPoint(stall, 0, 1),
@@ -7035,14 +7102,29 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       ];
       const xs = corners.map(p => p[0]);
       const zs = corners.map(p => p[2]);
+      const left = Math.min(...xs);
+      const right = Math.max(...xs);
+      const near = Math.min(...zs);
+      const far = Math.max(...zs);
+      const isSalon = stall === salonSign?.stall || stall === salonWideSign?.stall;
+      const neonSign = neonSigns.find(n => n.stall === stall) || null;
+      const name = isSalon
+        ? 'Super Weaving Salon'
+        : (neonSign?.spec?.message ?? null);
+      const signType = isSalon ? 'salon' : (neonSign ? 'neon' : null);
       return {
-        left: Math.min(...xs),
-        right: Math.max(...xs),
-        near: Math.min(...zs),
-        far: Math.max(...zs),
+        id: `stall-${index}`,
+        left,
+        right,
+        near,
+        far,
+        x: (left + right) * 0.5,
+        z: (near + far) * 0.5,
         side: stall.side,
         kind: stall.kind,
-        isSalon: stall === salonSign?.stall || stall === salonWideSign?.stall,
+        isSalon,
+        name,
+        signType,
       };
     }),
     umbrellas: entranceUmbrellaSpecs.map(u => ({

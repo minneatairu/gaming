@@ -50,7 +50,7 @@ export default function EpisodeExperience() {
             <dt>CUPIDs</dt><dd data-npcs="">—</dd>
             <dt>Vehicles</dt><dd id="traffic-count">—</dd>
           </dl>
-          <div role="group" id="episode-scene-map" aria-label="Top-down map of Igùn Street showing roads, sidewalks, buildings, stalls, entrance arch, and BBL Clinic">
+          <div role="group" id="episode-scene-map" title="Open tactical map (M)" aria-label="Top-down map of Igùn Street showing roads, sidewalks, buildings, stalls, entrance arch, and BBL Clinic">
             <canvas id="episode-map-canvas" className="episode-map-canvas" aria-hidden="true" />
             <button type="button" id="episode-map-clinic" aria-label="Go to BBL Clinic" title="Go to BBL Clinic" hidden>
               <span className="episode-map-clinic-icon" aria-hidden="true">
@@ -71,6 +71,8 @@ export default function EpisodeExperience() {
               </span>
             </div>
             <div id="map-cupid-tracker" className="episode-map-tracker episode-map-tracker--hq" />
+            <span id="map-waypoint-marker" className="episode-map-waypoint" aria-hidden="true" hidden />
+            <span id="map-waypoint-edge" className="episode-map-waypoint-edge" aria-hidden="true" hidden />
           </div>
           <div id="auction-chances" role="status" aria-label="3 chances left">
             {Array.from({ length: 3 }, (_, index) => (
@@ -115,6 +117,39 @@ export default function EpisodeExperience() {
         <h1 id="auction-game-over-title" className="venus-label">GAME OVER.</h1>
         <div className="auction-game-over-actions">
           <GameButton type="button" id="auction-try-again" autoFocus>Try Again</GameButton>
+        </div>
+      </dialog>
+      <dialog id="tactical-map-dialog" className="tactical-map-dialog" aria-labelledby="tactical-map-title" aria-keyshortcuts="Escape M">
+        <div className="tactical-map-shell">
+          <header className="tactical-map-header">
+            <div className="tactical-map-heading">
+              <h1 id="tactical-map-title">IGÙN STREET — 2666</h1>
+              <span id="tactical-map-zoom-readout" className="tactical-map-zoom" aria-label="Zoom level">1.0×</span>
+            </div>
+            <div id="tactical-map-selection" className="tactical-map-selection" role="status" aria-live="polite" hidden />
+            <div className="tactical-map-header-actions">
+              <button type="button" id="tactical-map-recenter" className="tactical-map-action-btn" title="Recenter on Venus (C)">Recenter</button>
+              <button type="button" id="tactical-map-reset" className="tactical-map-action-btn" title="Full-street overview (R)">Overview</button>
+              <button type="button" id="tactical-map-clear-waypoint" className="tactical-map-action-btn" title="Remove waypoint (Backspace)" hidden>Clear Waypoint</button>
+              <button type="button" id="tactical-map-back" className="tactical-map-action-btn tactical-map-back-btn" title="Return to Igùn Street (Esc / M)">Back</button>
+            </div>
+          </header>
+          <div className="tactical-map-body">
+            <div id="tactical-map-stage" className="tactical-map-stage" tabIndex={0} aria-label="Interactive tactical map of Igùn Street">
+              <canvas id="tactical-map-canvas" className="tactical-map-canvas" />
+              <div id="tactical-map-crosshair" className="tactical-map-crosshair" aria-hidden="true" hidden />
+              <p id="tactical-map-status" className="tactical-map-status" role="status" aria-live="polite" hidden />
+            </div>
+            <aside id="tactical-map-sidebar" className="tactical-map-sidebar" aria-label="Igùn Street map directory">
+              <div className="tactical-sidebar-head">
+                <h2 className="tactical-sidebar-title">Directory</h2>
+              </div>
+              <ul id="tactical-map-directory" className="tactical-dir-list" />
+            </aside>
+          </div>
+          <footer className="tactical-map-footer">
+            <div id="tactical-map-controls" className="tactical-map-controls" aria-label="Map controls" />
+          </footer>
         </div>
       </dialog>
     </main>

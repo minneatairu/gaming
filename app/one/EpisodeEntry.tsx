@@ -86,7 +86,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!preparing || preparedScene.current) return;
-    const url = '/episode-one.js?v=scrolling-minimap-v1';
+    const url = '/episode-one.js?v=round-mirrors-v1';
     const loaded = import(/* webpackIgnore: true */ url).then((module: EpisodeSceneApi & { ready: Promise<void> }) => {
       const api: EpisodeSceneApi = {
         beginEpisode: module.beginEpisode,

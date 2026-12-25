@@ -113,6 +113,34 @@ export function projectToViewport(x, z, viewport = DEFAULT_MAP_BOUNDS, marginPct
   return { left, top, visible };
 }
 
+// Compute a clamped edge indicator position and rotation angle (radians, 0 = up/north)
+// when a custom waypoint falls outside the visible compact minimap viewport.
+export function computeWaypointEdgeIndicator(leftPct, topPct, insetPct = 7) {
+  const inBounds = leftPct >= 0 && leftPct <= 100 && topPct >= 0 && topPct <= 100;
+  if (inBounds) {
+    return {
+      offscreen: false,
+      left: leftPct,
+      top: topPct,
+      angleRad: 0,
+    };
+  }
+  const dx = leftPct - 50;
+  const dy = topPct - 50;
+  const halfLimit = Math.max(1, 50 - insetPct);
+  const scale = Math.max(Math.abs(dx) / halfLimit, Math.abs(dy) / halfLimit, 1);
+  const clampedLeft = 50 + dx / scale;
+  const clampedTop = 50 + dy / scale;
+  // Angle in CSS rotate radians where 0rad points straight up (-Y in screen coords).
+  const angleRad = Math.atan2(dx, -dy);
+  return {
+    offscreen: true,
+    left: clampedLeft,
+    top: clampedTop,
+    angleRad,
+  };
+}
+
 export function createMinimapViewportController({
   bounds = DEFAULT_MAP_BOUNDS,
   spanX = DEFAULT_VIEWPORT_SPAN.x,
@@ -206,8 +234,10 @@ export function createMinimapViewportController({
   };
 }
 
-export function drawMinimapCartography(ctx, geometry, width, height) {
+export function drawMinimapCartography(ctx, geometry, width, height, options = {}) {
   if (!ctx || !geometry || width <= 0 || height <= 0) return;
+  const detailed = Boolean(options?.detailed);
+  const hideArchLabel = Boolean(options?.hideArchLabel);
   const bounds = geometry.bounds || DEFAULT_MAP_BOUNDS;
   const rect = (l, n, r, f) => projectStreetRect(l, n, r, f, bounds, width, height);
   const pt = (x, z) => projectStreetPoint(x, z, bounds, width, height);
@@ -218,13 +248,63 @@ export function drawMinimapCartography(ctx, geometry, width, height) {
   ctx.fillStyle = PALETTE.mapBackground;
   ctx.fillRect(0, 0, width, height);
 
+  // Expanded map: subtle cartographic grid lines spaced every 20 street metres.
+  if (detailed) {
+    ctx.save();
+    ctx.strokeStyle = 'rgba(229, 217, 202, 0.05)';
+    ctx.lineWidth = 1;
+    const startX = Math.ceil(bounds.west / 10) * 10;
+    for (let x = startX; x <= bounds.east; x += 10) {
+      const pTop = pt(x, bounds.north);
+      const pBot = pt(x, bounds.south);
+      ctx.beginPath();
+      ctx.moveTo(pTop.x, pTop.y);
+      ctx.lineTo(pBot.x, pBot.y);
+      ctx.stroke();
+    }
+    const startZ = Math.ceil(bounds.south / 20) * 20;
+    for (let z = startZ; z <= bounds.north; z += 20) {
+      const pLeft = pt(bounds.west, z);
+      const pRight = pt(bounds.east, z);
+      ctx.beginPath();
+      ctx.moveTo(pLeft.x, pLeft.y);
+      ctx.lineTo(pRight.x, pRight.y);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
   // 2. Sidewalks & pedestrian areas (muted chocolate brown flanking the roadway).
   if (Array.isArray(geometry.sidewalks)) {
     ctx.fillStyle = PALETTE.sidewalkFill;
     for (const sw of geometry.sidewalks) {
       const box = rect(sw.left, sw.near, sw.right, sw.far);
       ctx.fillRect(box.x, box.y, box.w, box.h);
+      if (detailed) {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(229, 217, 202, 0.1)';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(box.x + 0.5, box.y + 0.5, Math.max(0, box.w - 1), Math.max(0, box.h - 1));
+        ctx.restore();
+      }
     }
+  }
+
+  // Expanded map: rear parking bays alongside service lanes.
+  if (detailed && Array.isArray(geometry.parkingBays)) {
+    ctx.save();
+    ctx.fillStyle = '#362A22';
+    ctx.strokeStyle = 'rgba(193, 184, 168, 0.16)';
+    ctx.lineWidth = 1;
+    for (const bay of geometry.parkingBays) {
+      if (!bay || !Number.isFinite(bay.x) || !Number.isFinite(bay.z)) continue;
+      const bw = bay.w || 2.8;
+      const bd = bay.d || 5.2;
+      const box = rect(bay.x - bw / 2, bay.z - bd / 2, bay.x + bw / 2, bay.z + bd / 2);
+      ctx.fillRect(box.x, box.y, box.w, box.h);
+      ctx.strokeRect(box.x + 0.5, box.y + 0.5, Math.max(0, box.w - 1), Math.max(0, box.h - 1));
+    }
+    ctx.restore();
   }
 
   // 3. Navigable roads & intersections (warm mocha so accessible routes read immediately).
@@ -233,6 +313,19 @@ export function drawMinimapCartography(ctx, geometry, width, height) {
     for (const rd of geometry.roads) {
       const box = rect(rd.left, rd.near, rd.right, rd.far);
       ctx.fillRect(box.x, box.y, box.w, box.h);
+      if (detailed && rd.kind === 'main') {
+        // Curb edge lines along main Igùn Street roadway.
+        ctx.save();
+        ctx.strokeStyle = 'rgba(229, 217, 202, 0.2)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(box.x + 0.5, box.y);
+        ctx.lineTo(box.x + 0.5, box.y + box.h);
+        ctx.moveTo(box.x + box.w - 0.5, box.y);
+        ctx.lineTo(box.x + box.w - 0.5, box.y + box.h);
+        ctx.stroke();
+        ctx.restore();
+      }
     }
   }
 
@@ -241,8 +334,8 @@ export function drawMinimapCartography(ctx, geometry, width, height) {
   const roadBottom = pt(0, geometry.mainRoadSouth ?? -10);
   ctx.save();
   ctx.strokeStyle = PALETTE.roadCenter;
-  ctx.lineWidth = 1;
-  ctx.setLineDash([3.5, 3]);
+  ctx.lineWidth = detailed ? 1.4 : 1;
+  ctx.setLineDash(detailed ? [6, 5] : [3.5, 3]);
   ctx.beginPath();
   ctx.moveTo(roadTop.x, roadTop.y);
   ctx.lineTo(roadBottom.x, roadBottom.y);
@@ -260,16 +353,57 @@ export function drawMinimapCartography(ctx, geometry, width, height) {
       );
       ctx.fillStyle = buildingFillColor(house);
       ctx.fillRect(box.x, box.y, box.w, box.h);
+      if (detailed) {
+        ctx.save();
+        // Subtle roof ridge / veranda strip facing the street for architectural legibility.
+        const verandaW = Math.min(box.w * 0.3, Math.max(2, (house.verandaDepth || 1.2) * (width / (bounds.east - bounds.west))));
+        const streetEdgeX = house.side < 0 ? box.x + box.w - verandaW : box.x;
+        ctx.fillStyle = house.isClinic ? 'rgba(255, 224, 238, 0.22)' : 'rgba(229, 217, 202, 0.06)';
+        ctx.fillRect(streetEdgeX, box.y, verandaW, box.h);
+        ctx.strokeStyle = house.isClinic ? 'rgba(255, 220, 236, 0.55)' : 'rgba(229, 217, 202, 0.14)';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(box.x + 0.5, box.y + 0.5, Math.max(0, box.w - 1), Math.max(0, box.h - 1));
+        ctx.restore();
+      }
     }
   }
 
-  // 5. Market stalls & canopies (dark espresso brown).
+  // 5. Market stalls & canopies (dark espresso brown; crisp awning outline in detailed mode).
   if (Array.isArray(geometry.stalls)) {
     for (const stall of geometry.stalls) {
       const box = rect(stall.left, stall.near, stall.right, stall.far);
       ctx.fillStyle = stall.kind === 'collapsed' ? PALETTE.stallCollapsed : PALETTE.stallFill;
       ctx.fillRect(box.x, box.y, box.w, box.h);
+      if (detailed) {
+        ctx.save();
+        ctx.strokeStyle = stall.name ? 'rgba(244, 230, 208, 0.42)' : 'rgba(229, 217, 202, 0.18)';
+        ctx.lineWidth = stall.name ? 1.25 : 0.85;
+        ctx.strokeRect(box.x + 0.5, box.y + 0.5, Math.max(0, box.w - 1), Math.max(0, box.h - 1));
+        ctx.restore();
+      }
     }
+  }
+
+  // Expanded map: neighborhood trees rendered subtly in warm espresso tones.
+  if (detailed && Array.isArray(geometry.trees)) {
+    const pxPerMeterX = width / (bounds.east - bounds.west);
+    ctx.save();
+    for (const tree of geometry.trees) {
+      const tx = Array.isArray(tree) ? tree[0] : tree?.x;
+      const tz = Array.isArray(tree) ? tree[1] : tree?.z;
+      const tr = (Array.isArray(tree) ? tree[2] : tree?.r) || 1.6;
+      if (!Number.isFinite(tx) || !Number.isFinite(tz)) continue;
+      const p = pt(tx, tz);
+      const r = Math.max(2.5, Math.min(10, tr * pxPerMeterX * 0.55));
+      ctx.fillStyle = '#25211A';
+      ctx.strokeStyle = 'rgba(193, 184, 168, 0.14)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.restore();
   }
 
   // 6. Entrance roadside parasols (dark espresso brown canopies).
@@ -278,10 +412,17 @@ export function drawMinimapCartography(ctx, geometry, width, height) {
     ctx.fillStyle = PALETTE.umbrellaFill;
     for (const u of geometry.umbrellas) {
       const p = pt(u.x, u.z);
-      const r = Math.max(2.4, Math.min(5.2, u.r * pxPerMeterX * 0.4));
+      const r = Math.max(2.4, Math.min(detailed ? 8.5 : 5.2, u.r * pxPerMeterX * 0.4));
       ctx.beginPath();
       ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
       ctx.fill();
+      if (detailed) {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(229, 217, 202, 0.24)';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        ctx.restore();
+      }
     }
   }
 
@@ -298,10 +439,10 @@ export function drawMinimapCartography(ctx, geometry, width, height) {
     ctx.fillStyle = PALETTE.archThreshold;
     ctx.fillRect(leftEdge, archCenter.y - humpBandH / 2, rightEdge - leftEdge, humpBandH);
 
-    const archLift = Math.max(5.5, Math.min(8.5, height * 0.032));
+    const archLift = Math.max(5.5, Math.min(detailed ? 14 : 8.5, height * 0.032));
     ctx.save();
     ctx.strokeStyle = PALETTE.archSpan;
-    ctx.lineWidth = 1.9;
+    ctx.lineWidth = detailed ? 2.4 : 1.9;
     ctx.lineCap = 'round';
     ctx.beginPath();
     ctx.moveTo(leftEdge, archCenter.y);
@@ -315,7 +456,7 @@ export function drawMinimapCartography(ctx, geometry, width, height) {
       ctx.fillRect(raw.x, pierTop, Math.max(3.5, raw.w), pierHeight);
     }
 
-    if (width >= 105) {
+    if (!hideArchLabel && width >= 105) {
       const eastPierRight = pt(outer + 1.1, 0).x;
       ctx.save();
       ctx.font = `700 ${width < 150 ? 7 : 8}px "bc-alphapipe", sans-serif`;
@@ -330,17 +471,18 @@ export function drawMinimapCartography(ctx, geometry, width, height) {
 
 // Cache the rendered static cartography per (fullWidth, fullHeight, dpr) so scrolling
 // across the street only performs a single GPU drawImage crop blit with zero per-frame redraws.
-export function createMinimapCartographyCache(geometry) {
+export function createMinimapCartographyCache(geometry, drawOptions = {}) {
   let cachedCanvas = null;
   let cachedKey = '';
   const bounds = geometry?.bounds || DEFAULT_MAP_BOUNDS;
   const fullSpanX = Math.max(1e-6, bounds.east - bounds.west);
   const fullSpanZ = Math.max(1e-6, bounds.north - bounds.south);
+  const optionsTag = `${drawOptions?.detailed ? 'D1' : 'D0'}-${drawOptions?.hideArchLabel ? 'H1' : 'H0'}`;
 
   function ensureBitmap(width, height, dpr) {
     const pixelW = Math.max(1, Math.round(width * dpr));
     const pixelH = Math.max(1, Math.round(height * dpr));
-    const key = `${pixelW}x${pixelH}x${dpr}`;
+    const key = `${pixelW}x${pixelH}x${dpr}x${optionsTag}`;
     if (cachedCanvas && cachedKey === key) return cachedCanvas;
 
     if (!cachedCanvas) {
@@ -351,7 +493,7 @@ export function createMinimapCartographyCache(geometry) {
     const ctx = cachedCanvas.getContext('2d');
     if (ctx) {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      drawMinimapCartography(ctx, geometry, width, height);
+      drawMinimapCartography(ctx, geometry, width, height, drawOptions);
     }
     cachedKey = key;
     return cachedCanvas;

@@ -10,8 +10,9 @@ import { createCupidEncirclement } from '/episode-one/cupid-encirclement.js?v=es
 import { createCupidEncirclementAudio } from '/episode-one/cupid-encirclement-audio.js?v=clinic-hop-sad-v1';
 import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js?v=45-105';
 import { createStreetAudio } from '/episode-one/street-audio.js';
-import { createIgunStreet } from '/episode-one/igun-street.js?v=inscription-focus-v1';
-import { attachMinimapCartography } from '/episode-one/minimap-cartography.js?v=scrolling-minimap-v1';
+import { createIgunStreet } from '/episode-one/igun-street.js?v=round-mirrors-v1';
+import { attachMinimapCartography, computeWaypointEdgeIndicator } from '/episode-one/minimap-cartography.js?v=tactical-map-v1';
+import { createTacticalMap } from '/episode-one/tactical-map.js?v=tactical-map-v1';
 import { createHeelClick } from '/episode-one/heel-click.js?v=intro-emphasis-v1';
 import { createCastLighting } from '/episode-one/cast-lighting.js';
 import { createPopulation } from '/episode-one/population.js';
@@ -41,6 +42,7 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
         const introReplay = document.getElementById('intro-replay');
         const readingDialog = document.getElementById('street-reading');
         const inspectionDialog = document.getElementById('scene-inspection');
+        const tacticalMapDialog = document.getElementById('tactical-map-dialog');
         let inspection = null;
         let introCinematic = null;
         function isInfoModalOpen() {
@@ -48,6 +50,7 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
                 introReplay?.open ||
                 inspectionDialog?.open ||
                 readingDialog?.open ||
+                tacticalMapDialog?.open ||
                 document.getElementById('info-modal')?.open ||
                 document.getElementById('how-to-play-modal')?.open
             );
@@ -1354,6 +1357,7 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
                 fundDialog?.open ||
                 manuallyPaused ||
                 viewingCupidId ||
+                tacticalMapDialog?.open ||
                 document.getElementById('players-dialog')?.open ||
                 document.getElementById('how-to-play-modal')?.open ||
                 document.getElementById('info-modal')?.open ||
@@ -2252,16 +2256,14 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
             }
         }, { capture: true });
         window.addEventListener('keydown', event => {
-            if ((event.code !== 'KeyM' && event.code !== 'KeyB') || event.repeat || event.defaultPrevented ||
+            if (event.code !== 'KeyB' || event.repeat || event.defaultPrevented ||
                 event.altKey || event.ctrlKey || event.metaKey ||
                 event.target?.closest?.('input, textarea, select, [contenteditable]') ||
                 document.querySelector('dialog[open]') || !readingActor()) return;
             event.preventDefault();
-            const destination = event.code === 'KeyB'
-                ? street.goldenBallVehicleApproach()
-                : street.toggleCashVehicleStop([...francCargo.keys()]);
+            const destination = street.goldenBallVehicleApproach();
             if (destination) {
-                if (event.code === 'KeyB') behaviorCoach.record('visitCollection');
+                behaviorCoach.record('visitCollection');
                 idiaPlayer.relocate(destination);
             }
         });
@@ -2484,7 +2486,135 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
         const vehicleMarkers = new Map();
         const cupidMapTracker = document.getElementById('map-cupid-tracker');
         const idiaPlayerMapMarker = document.getElementById('map-idia-player-marker');
+        const waypointMapMarker = document.getElementById('map-waypoint-marker');
+        const waypointEdgeMarker = document.getElementById('map-waypoint-edge');
         const cupidMapMarkers = new Map();
+        let activeCustomWaypoint = null;
+
+        function canOpenTacticalMap() {
+            return Boolean(
+                tacticalMapDialog &&
+                !introCinematic?.active &&
+                !bblCinematic?.active &&
+                !gameOver &&
+                episodeStartedAt !== null &&
+                sceneEntry.getAttribute('aria-hidden') !== 'true' &&
+                !document.hidden &&
+                !document.querySelector('dialog[open]') &&
+                activeCupidCardGuardId === null &&
+                idiaIdCamera === null &&
+                idiaPlayer.visibleModel
+            );
+        }
+
+        function captureTacticalSnapshot() {
+            const playerModel = idiaPlayer.visibleModel;
+            const localPlayer = playerModel ? street.local(playerModel.position) : null;
+            const venus = localPlayer
+                ? {
+                    x: localPlayer.x,
+                    z: localPlayer.z,
+                    heading: Math.PI - playerModel.rotation.y,
+                }
+                : null;
+            const cupids = guards
+                .filter(guard => guard.model?.visible)
+                .map(guard => {
+                    const localPos = street.local(guard.model.position);
+                    return {
+                        id: guard.id,
+                        name: guard.guardName,
+                        x: localPos.x,
+                        z: localPos.z,
+                    };
+                });
+            const vehicles = street.vehicles.map((vehicle, index) => ({
+                id: `vehicle-${index}`,
+                x: vehicle.x,
+                z: vehicle.z,
+                heading: vehicle.a - Math.PI,
+                collector: Boolean(vehicle.collector),
+            }));
+            return { venus, cupids, vehicles };
+        }
+
+        const tacticalMap = createTacticalMap({
+            dialog: tacticalMapDialog,
+            geometry: street.mapGeometry,
+            getSnapshot: captureTacticalSnapshot,
+            isAccessible: (x, z, r) => street.clear(x, z, r),
+            isReducedMotion: () => settings.reduced,
+            onOpenChange: () => {
+                syncScenePause();
+            },
+            onWaypointChange: nextWaypoint => {
+                activeCustomWaypoint = nextWaypoint;
+                updateCustomWaypointMarker();
+            },
+            onRestoreFocus: restoreGameFocus,
+        });
+
+        // Open expanded tactical map by clicking the compact minimap (excluding its interactive buttons).
+        sceneMap.addEventListener('click', event => {
+            if (event.target?.closest?.('button')) return;
+            if (!canOpenTacticalMap()) return;
+            event.preventDefault();
+            tacticalMap.open({ source: 'keyboard' });
+        });
+
+        // Toggle expanded tactical map with M (Escape is handled directly inside the map dialog).
+        window.addEventListener('keydown', event => {
+            if (event.code !== 'KeyM' || event.repeat || event.defaultPrevented ||
+                event.altKey || event.ctrlKey || event.metaKey ||
+                event.target?.closest?.('input, textarea, select, [contenteditable]')) return;
+            if (tacticalMap.isOpen) {
+                event.preventDefault();
+                tacticalMap.close();
+            } else if (canOpenTacticalMap()) {
+                event.preventDefault();
+                tacticalMap.open({ source: 'keyboard' });
+            }
+        });
+
+        let prevTacticalMapPadPressed = false;
+        function pollTacticalMapGamepadTrigger() {
+            if (typeof navigator === 'undefined' || typeof navigator.getGamepads !== 'function') return;
+            let pressed = false;
+            for (const pad of navigator.getGamepads()) {
+                if (pad?.connected && pad.buttons?.[8]?.pressed) {
+                    pressed = true;
+                    break;
+                }
+            }
+            const justPressed = pressed && !prevTacticalMapPadPressed;
+            prevTacticalMapPadPressed = pressed;
+            if (justPressed && !tacticalMap.isOpen && canOpenTacticalMap()) {
+                tacticalMap.open({ source: 'gamepad' });
+            }
+        }
+
+        function updateCustomWaypointMarker() {
+            if (!waypointMapMarker || !waypointEdgeMarker) return;
+            if (!activeCustomWaypoint) {
+                waypointMapMarker.hidden = true;
+                waypointEdgeMarker.hidden = true;
+                return;
+            }
+            const { left, top } = minimapCartography.project(activeCustomWaypoint.x, activeCustomWaypoint.z, 0);
+            const indicator = computeWaypointEdgeIndicator(left, top, 7);
+            if (!indicator.offscreen) {
+                waypointMapMarker.hidden = false;
+                waypointMapMarker.style.left = `${indicator.left.toFixed(2)}%`;
+                waypointMapMarker.style.top = `${indicator.top.toFixed(2)}%`;
+                waypointEdgeMarker.hidden = true;
+            } else {
+                waypointMapMarker.hidden = true;
+                waypointEdgeMarker.hidden = false;
+                waypointEdgeMarker.style.left = `${indicator.left.toFixed(2)}%`;
+                waypointEdgeMarker.style.top = `${indicator.top.toFixed(2)}%`;
+                waypointEdgeMarker.style.rotate = `${indicator.angleRad}rad`;
+            }
+        }
 
         function placeSceneMapMarker(marker, model, marginPct = 8) {
             if (!marker) return;
@@ -2555,6 +2685,7 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
             if (playerModel && idiaPlayerMapMarker) {
                 idiaPlayerMapMarker.style.setProperty('--idia-map-heading', `${Math.PI - playerModel.rotation.y}rad`);
             }
+            updateCustomWaypointMarker();
         }
 
         function closeRosterList() {
@@ -3345,7 +3476,7 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
 
                 if (!performanceDeparture) updateHQPerformance(0);
                 const delta = clock.getDelta();
-                if (!document.hidden) {
+                if (!document.hidden && !tacticalMapDialog?.open) {
                     if (cameraFocusTransition && (inspectionDialog.open ||
                         ((activeCupidCardGuardId !== null || idiaIdCamera) && cameraFocusTransition.guard))) {
                         if (updateCameraFocus(delta)) {
@@ -3362,6 +3493,7 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
                 }
                 return;
             }
+            pollTacticalMapGamepadTrigger();
 
             const delta = clock.getDelta();
             if (!settings.reduced) {
