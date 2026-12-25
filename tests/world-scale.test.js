@@ -17,22 +17,30 @@ test('Venus and CUPID character heights remain preserved as the world-scale refe
   assert.match(episodeSource, /const scale = 9\.5 \/ maxDimension;/, 'CUPID height must stay 9.5 world units');
 });
 
-test('Igùn Street uses full-scale 11.5 world scale with towering buildings and full-size passenger vehicles relative to Venus', () => {
+test('Igùn Street uses full-scale 16.0 world scale with towering buildings, full-size vehicles, and generous stall levitation clearance', () => {
   const streetSource = fs.readFileSync('public/episode-one/igun-street.js', 'utf8');
   const episodeSource = fs.readFileSync('public/episode-one.js', 'utf8');
+  const idiaSource = fs.readFileSync('public/episode-one/idia-player.js', 'utf8');
 
   const scaleMatch = streetSource.match(/export function createIgunStreet\(renderer, groundLevel, scale = ([0-9.]+)/);
   assert.ok(scaleMatch, 'createIgunStreet default scale must be defined');
   const scale = Number(scaleMatch[1]);
-  assert.equal(scale, 11.5, 'Igùn Street default world scale should be 11.5');
+  assert.equal(scale, 16.0, 'Igùn Street default world scale should be 16.0');
   assert.match(
     episodeSource,
-    /createIgunStreet\(renderer, GROUND_LEVEL, 11\.5,/,
-    'episode-one.js must initialize Igùn Street at scale 11.5',
+    /createIgunStreet\(renderer, GROUND_LEVEL, 16\.0,/,
+    'episode-one.js must initialize Igùn Street at scale 16.0',
   );
 
   const venusB = 11.0;
   const venusQ = 13.75;
+  const levBaseMatch = idiaSource.match(/const LEVITATION_BASE_HEIGHT = ([0-9.]+);/);
+  const levBobMatch = idiaSource.match(/const LEVITATION_BOB_AMP = ([0-9.]+);/);
+  const levSecMatch = idiaSource.match(/const LEVITATION_BOB_SECONDARY = ([0-9.]+);/);
+  assert.ok(levBaseMatch && levBobMatch && levSecMatch, 'levitation constants must be defined');
+  const maxLevitationLift = Number(levBaseMatch[1]) + Number(levBobMatch[1]) + Number(levSecMatch[1]);
+  const venusBLevitatingTop = venusB + maxLevitationLift; // ~14.27 wu
+  const venusQLevitatingTop = venusQ + maxLevitationLift; // ~17.02 wu
 
   // 1. Checkerboard tiles remain significantly smaller than Venus (no giant chessboard look).
   const tileMatch = streetSource.match(/tile:\s*([0-9.]+),/);
@@ -62,20 +70,35 @@ test('Igùn Street uses full-scale 11.5 world scale with towering buildings and 
   const busHeightWorld = 2.2 * scale;
   const busLengthWorld = 4.15 * scale;
   const kekeHeightWorld = 1.98 * scale;
-  assert.ok(busHeightWorld >= venusB * 2.2, `bus height (${busHeightWorld.toFixed(2)} wu) must be >= 2.2x Venus(B)`);
-  assert.ok(busHeightWorld >= venusQ * 1.8, `bus height (${busHeightWorld.toFixed(2)} wu) must be >= 1.8x Venus(Q)`);
-  assert.ok(busLengthWorld >= venusB * 4.2, `bus length (${busLengthWorld.toFixed(2)} wu) must be >= 4.2x Venus(B)`);
-  assert.ok(kekeHeightWorld >= venusB * 2.0, `keke height (${kekeHeightWorld.toFixed(2)} wu) must be >= 2.0x Venus(B)`);
-  assert.ok(kekeHeightWorld >= venusQ * 1.6, `keke height (${kekeHeightWorld.toFixed(2)} wu) must be >= 1.6x Venus(Q)`);
+  assert.ok(busHeightWorld >= venusB * 3.0, `bus height (${busHeightWorld.toFixed(2)} wu) must be >= 3.0x Venus(B)`);
+  assert.ok(busHeightWorld >= venusQ * 2.5, `bus height (${busHeightWorld.toFixed(2)} wu) must be >= 2.5x Venus(Q)`);
+  assert.ok(busLengthWorld >= venusB * 5.8, `bus length (${busLengthWorld.toFixed(2)} wu) must be >= 5.8x Venus(B)`);
+  assert.ok(kekeHeightWorld >= venusB * 2.8, `keke height (${kekeHeightWorld.toFixed(2)} wu) must be >= 2.8x Venus(B)`);
+  assert.ok(kekeHeightWorld >= venusQ * 2.25, `keke height (${kekeHeightWorld.toFixed(2)} wu) must be >= 2.25x Venus(Q)`);
 
-  // 4. Market stalls clear Venus generously even when sagging.
+  // 4. Market stalls allow Venus to enter comfortably AND have abundant headroom when CUPIDs lift her up.
   const stallMatch = streetSource.match(/s\.front = range\(([0-9.]+),\s*([0-9.]+)\);/);
-  assert.ok(stallMatch, 'market stall canopy height must be defined');
+  const sagMatch = streetSource.match(/s\.sag = sagging \? range\(([0-9.]+),\s*([0-9.]+)\)/);
+  assert.ok(stallMatch && sagMatch, 'market stall canopy height and sag must be defined');
   const minStallFrontWorld = Number(stallMatch[1]) * scale;
-  const maxSagWorld = 0.6 * scale;
+  const maxSagWorld = Number(sagMatch[2]) * scale;
+  const minSaggingCanopyWorld = minStallFrontWorld - maxSagWorld;
+  const worstFrontHemWorld = minStallFrontWorld - 0.35 * scale;
   assert.ok(
-    minStallFrontWorld - maxSagWorld >= venusQ * 1.75,
-    `sagging market stall clearance (${(minStallFrontWorld - maxSagWorld).toFixed(2)} wu) must comfortably clear Venus`,
+    minStallFrontWorld >= venusB * 4.2,
+    `intact stall canopy (${minStallFrontWorld.toFixed(2)} wu) must be >= 4.2x Venus(B)`,
+  );
+  assert.ok(
+    minSaggingCanopyWorld >= venusBLevitatingTop * 2.5,
+    `even sagging stall ceiling (${minSaggingCanopyWorld.toFixed(2)} wu) must clear levitating Venus(B) (${venusBLevitatingTop.toFixed(2)} wu) by >= 2.5x`,
+  );
+  assert.ok(
+    minSaggingCanopyWorld >= venusQLevitatingTop * 2.2,
+    `even sagging stall ceiling (${minSaggingCanopyWorld.toFixed(2)} wu) must clear levitating Venus(Q) (${venusQLevitatingTop.toFixed(2)} wu) by >= 2.2x`,
+  );
+  assert.ok(
+    worstFrontHemWorld >= venusQLevitatingTop * 2.2,
+    `even front hanging hem (${worstFrontHemWorld.toFixed(2)} wu) must sit well above levitating Venus`,
   );
 
   // 5. Buildings and doors establish substantial, believable architectural scale.
@@ -83,14 +106,14 @@ test('Igùn Street uses full-scale 11.5 world scale with towering buildings and 
   assert.ok(houseHMatch, 'streetfront house height range must be defined');
   const minHouseWorld = Number(houseHMatch[1]) * scale;
   const maxHouseWorld = (Number(houseHMatch[1]) + Number(houseHMatch[2])) * scale;
-  assert.ok(minHouseWorld >= venusB * 3.5, `1-story buildings (${minHouseWorld.toFixed(1)} wu) must be >= 3.5x Venus`);
-  assert.ok(maxHouseWorld >= venusB * 7.0, `2-story buildings (${maxHouseWorld.toFixed(1)} wu) must be >= 7.0x Venus`);
+  assert.ok(minHouseWorld >= venusB * 5.5, `1-story buildings (${minHouseWorld.toFixed(1)} wu) must be >= 5.5x Venus`);
+  assert.ok(maxHouseWorld >= venusB * 10.0, `2-story buildings (${maxHouseWorld.toFixed(1)} wu) must be >= 10.0x Venus`);
   assert.ok(maxHouseWorld / scale + 0.85 < 8.0, 'tallest building ridge must stay within reflection atlas height limit');
 
   const doorMatch = streetSource.match(/door \? ([0-9.]+) : ([0-9.]+)\),\s*\n\s*wy =/);
   assert.ok(doorMatch, 'house door height must be defined');
   const doorHeightWorld = Number(doorMatch[1]) * scale;
-  assert.ok(doorHeightWorld >= venusQ * 1.55, `house doors (${doorHeightWorld.toFixed(2)} wu) must comfortably clear Venus(Q)`);
+  assert.ok(doorHeightWorld >= venusQ * 2.2, `house doors (${doorHeightWorld.toFixed(2)} wu) must comfortably clear Venus(Q)`);
 
   // 6. Streetlights & utility poles rise above taller 2-story roofs with connected wires.
   const poleRiseMatch = streetSource.match(/const POLE_RISE = ([0-9.]+);/);
@@ -102,9 +125,40 @@ test('Igùn Street uses full-scale 11.5 world scale with towering buildings and 
   );
   assert.match(streetSource, /6\.5 \+ POLE_RISE/, 'overhead street wire anchors must stay matched to raised insulators');
 
-  // 7. Camera far plane covers the expanded full-scale street + backdrop length (~2875 wu).
+  // 7. Camera far plane covers the expanded full-scale street + backdrop length (~3840 wu).
   const farMatch = episodeSource.match(/new THREE\.PerspectiveCamera\(45, 1, 0\.1, (\d+)\)/);
-  assert.ok(farMatch && Number(farMatch[1]) >= 3200, 'camera far plane must cover the expanded Igùn Street length');
+  assert.ok(farMatch && Number(farMatch[1]) >= 4800, 'camera far plane must cover the expanded Igùn Street length');
+});
+
+test('Venus can walk freely inside a market stall without roof collision even at levitation peak', () => {
+  const scale = 16.0;
+  // Simulate a sagging stall roofBox at local x=[6.3, 8.14], y=[2.50, 3.45], z=[10, 14]
+  const stallRoofBox = [6.3, 2.5, 10, 8.14, 3.45, 14];
+  const player = {};
+  const motion = createStreetPlayer({
+    player,
+    vehicles: () => [],
+    cargoIndex: () => -1,
+    humpHeight: () => 0,
+    humpVehicleHeight: () => 0,
+    pedClearance: () => 5,
+    pedRadius: () => 0.24,
+    clear: () => true,
+    roofBoxes: [stallRoofBox],
+    cameraObstacles: [stallRoofBox],
+    worldScale: scale,
+  });
+
+  // Start outside stall at x=6.0, walk into stall interior toward +x (x > 6.5) while tall (levitating height)
+  motion.reset(6.0, 12.0, 0);
+  const levitatingHeightLocal = (13.75 + 3.27) / scale; // Venus(Q) + full levitation lift
+  for (let i = 0; i < 40; i++) {
+    motion.step(0.025, new Set(['right']), false, levitatingHeightLocal);
+  }
+  assert.ok(
+    player.x > 6.8,
+    `Venus should walk cleanly inside the market stall interior (reached x=${player.x.toFixed(2)} su)`,
+  );
 });
 
 test('gameplay camera preserves world-space distance to Venus instead of pulling farther away', () => {
@@ -115,7 +169,7 @@ test('gameplay camera preserves world-space distance to Venus instead of pulling
     humpHeight: () => 0,
     humpVehicleHeight: () => 0,
     pedClearance: () => 5,
-    pedRadius: () => 0.34,
+    pedRadius: () => 0.24,
     clear: () => true,
     roofBoxes: [],
     cameraObstacles: [],
@@ -124,11 +178,11 @@ test('gameplay camera preserves world-space distance to Venus instead of pulling
 
   const legacy = makeMotion(6.5);
   legacy.reset(0, 0);
-  const fullScale = makeMotion(11.5);
+  const fullScale = makeMotion(16.0);
   fullScale.reset(0, 0);
 
   const legacyThirdWorld = legacy.camera(0.025).distance * 6.5;
-  const fullThirdWorld = fullScale.camera(0.025).distance * 11.5;
+  const fullThirdWorld = fullScale.camera(0.025).distance * 16.0;
   assert.ok(
     Math.abs(fullThirdWorld - legacyThirdWorld) < 0.05,
     `third-person world camera distance must stay ~${legacyThirdWorld.toFixed(2)} wu, got ${fullThirdWorld.toFixed(2)} wu`,
@@ -137,7 +191,7 @@ test('gameplay camera preserves world-space distance to Venus instead of pulling
   legacy.setPerspective('shoulder');
   fullScale.setPerspective('shoulder');
   const legacyShoulderWorld = legacy.camera(0.025).distance * 6.5;
-  const fullShoulderWorld = fullScale.camera(0.025).distance * 11.5;
+  const fullShoulderWorld = fullScale.camera(0.025).distance * 16.0;
   assert.ok(
     Math.abs(fullShoulderWorld - legacyShoulderWorld) < 0.05,
     `shoulder world camera distance must stay ~${legacyShoulderWorld.toFixed(2)} wu, got ${fullShoulderWorld.toFixed(2)} wu`,
@@ -151,15 +205,15 @@ test('pedRadius preserves Venus physical collision envelope in world units acros
   const makePedRadius = new Function('scale', streetSource.slice(start, end) + '\nreturn pedRadius();');
 
   const rLegacyWorld = makePedRadius(6.5) * 6.5;
-  const rFullWorld = makePedRadius(11.5) * 11.5;
+  const rFullWorld = makePedRadius(16.0) * 16.0;
   assert.ok(
     Math.abs(rFullWorld - rLegacyWorld) < 0.15,
     `pedestrian collision radius in world units should stay ~${rLegacyWorld.toFixed(2)} wu, got ${rFullWorld.toFixed(2)} wu`,
   );
 });
 
-test('CUPID encirclement scales street-wide engagement ranges cleanly at world scale 11.5', () => {
-  const street = { scale: 11.5, entranceZ: -11, canWalk: () => true, elevation: () => 0 };
+test('CUPID encirclement scales street-wide engagement ranges cleanly at world scale 16.0', () => {
+  const street = { scale: 16.0, entranceZ: -11, canWalk: () => true, elevation: () => 0 };
   const guards = Array.from({ length: 4 }, (_, i) => {
     const a = (i / 4) * Math.PI * 2;
     return {
@@ -172,10 +226,10 @@ test('CUPID encirclement scales street-wide engagement ranges cleanly at world s
       state: 'walking',
       hasLanded: true,
       gaitCadence: 1,
-      currentWalkSpeed: 7.8,
-      targetPosition: { x: Math.cos(a) * 36, z: Math.sin(a) * 36 },
-      previousPosition: { x: Math.cos(a) * 36, z: Math.sin(a) * 36 },
-      model: { visible: true, position: { x: Math.cos(a) * 36, y: 0, z: Math.sin(a) * 36 }, rotation: { y: 0 } },
+      currentWalkSpeed: 10.2,
+      targetPosition: { x: Math.cos(a) * 42, z: Math.sin(a) * 42 },
+      previousPosition: { x: Math.cos(a) * 42, z: Math.sin(a) * 42 },
+      model: { visible: true, position: { x: Math.cos(a) * 42, y: 0, z: Math.sin(a) * 42 }, rotation: { y: 0 } },
       walkAction: { timeScale: 1 },
       pickNewTarget() {},
     };
@@ -186,11 +240,10 @@ test('CUPID encirclement scales street-wide engagement ranges cleanly at world s
     random: () => 0.1,
   });
 
-  // At 68 world units from an announced ball, 6.5 scale (range 42) would ignore it,
-  // while 11.5 scale (range ~74.3) properly triggers reactive interception!
-  const balls = [{ x: 0, z: -68, id: 'bronze-announced', announced: true, valid: true }];
+  // At 95 world units from an announced ball, 16.0 scale (range ~103.4) triggers reactive interception!
+  const balls = [{ x: 0, z: -95, id: 'bronze-announced', announced: true, valid: true }];
   let converged = false;
-  for (let i = 0; i < 120; i++) {
+  for (let i = 0; i < 140; i++) {
     const phase = encirclement.update({
       delta: 0.05,
       active: true,
@@ -209,5 +262,5 @@ test('CUPID encirclement scales street-wide engagement ranges cleanly at world s
       break;
     }
   }
-  assert.ok(converged, 'CUPIDs should intercept an announced Bronze at 68 wu in the expanded 11.5-scale street');
+  assert.ok(converged, 'CUPIDs should intercept an announced Bronze at 95 wu in the expanded 16.0-scale street');
 });

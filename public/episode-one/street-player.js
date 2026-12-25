@@ -25,7 +25,7 @@ export function createStreetPlayer({
   const speedScale = worldScale > 6.5 ? Math.pow(6.5 / worldScale, 0.35) : 1;
   const thirdBaseDistance = 7.8 * cameraScale;
   const presets = {
-    third: { elevation: worldScale >= 10 ? 0.2 : worldScale > 7 ? 0.24 : 0.28, distance: thirdBaseDistance },
+    third: { elevation: worldScale >= 14 ? 0.17 : worldScale >= 10 ? 0.2 : worldScale > 7 ? 0.24 : 0.28, distance: thirdBaseDistance },
     shoulder: { elevation: 0.1, distance: 3.8 * cameraScale },
   };
   let jumpsLeft = 2, glideX = 0, glideZ = 0;
@@ -183,9 +183,10 @@ export function createStreetPlayer({
 
   function roofOverlap(x, z, foot) {
     let depth = 0;
+    const pad = 0.38 * cameraScale;
     for (const [left, bottom, start, right, top, end] of roofBoxes) {
       if (bottom >= foot + height || top <= foot) continue;
-      depth = Math.max(depth, Math.min(x - left + 0.38, right + 0.38 - x, z - start + 0.38, end + 0.38 - z));
+      depth = Math.max(depth, Math.min(x - left + pad, right + pad - x, z - start + pad, end + pad - z));
     }
     return depth;
   }

@@ -1,11 +1,11 @@
 import { placeRearParking } from './rear-parking.js';
 import { createCupidTraffic } from './cupid-traffic.js';
-import { createStreetPlayer } from './street-player.js?v=world-scale-v2';
-import { createStreetNavigation } from './street-navigation.js?v=world-scale-v2';
+import { createStreetPlayer } from './street-player.js?v=world-scale-v3';
+import { createStreetNavigation } from './street-navigation.js?v=world-scale-v3';
 
 // Environment pass adapted from Igun Street Two Salon Posters.
 // The street faces +Z. Three's default camera faces -Z, so reflect Z on entry.
-export function createIgunStreet(renderer, groundLevel, scale = 11.5, { transparentSky = false } = {}) {
+export function createIgunStreet(renderer, groundLevel, scale = 16.0, { transparentSky = false } = {}) {
   const gl = renderer.getContext();
   const buffers = [],
     textures = [];
@@ -532,7 +532,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       fog: 1,
       speed: 1,
       frequency: 0.10,
-      tile: 0.62,
+      tile: 0.45,
       sag: 1.7,
     },
     paused = false;
@@ -941,7 +941,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       rail = shade(c, 0.98),
       panel = shade(c, 0.72),
       joinery = index % 3 === 0 ? '#532B37' : GREEN,
-      two = h > 4.95,
+      two = h > 5.25,
       split = two ? h * 0.51 : h,
       base = 0.19,
       top = h - 0.15;
@@ -978,7 +978,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     const clinicDoor = H === clinic ? {
       z: start + (index % bays + 0.5) * spacing,
       width: Math.min(2.45, spacing - 0.36),
-      height: Math.min(2.75, (two ? split : top) - 0.28),
+      height: Math.min(2.9, (two ? split : top) - 0.28),
       depth: Math.min(2.55, w - depth - 0.12),
     } : null;
 
@@ -1041,7 +1041,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
           wallX = recess - side * 0.024,
           door = level === 0 && j === index % bays,
           ww = Math.min(spacing * 0.68, door ? 1.0 : 1.24),
-          wh = Math.min(openingH - (door ? 0.22 : 0.36), door ? 1.95 : 1.04),
+          wh = Math.min(openingH - (door ? 0.22 : 0.36), door ? 2.0 : 1.08),
           wy = door ? low : low + Math.min(0.92, openingH - wh - 0.18);
         if (clinicDoor && door) continue;
         box(wallX, wy - 0.055, zz, 0.075, wh + 0.11, ww + 0.12, trim);
@@ -1162,10 +1162,10 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       sagging = s.kind === 'sagging',
       torn = s.kind === 'torn';
     s.mirror = rand() < 0.5;
-    s.damage = collapsed ? range(1.3, 1.58) : 0;
-    s.sag = sagging ? range(0.36, 0.6) : collapsed ? range(0.16, 0.38) : torn ? range(0.025, 0.075) : 0;
-    s.front = range(2.75, 2.95);
-    s.pitch = range(0.22, 0.65);
+    s.damage = collapsed ? range(0.85, 1.12) : 0;
+    s.sag = sagging ? range(0.22, 0.38) : collapsed ? range(0.14, 0.28) : torn ? range(0.025, 0.065) : 0;
+    s.front = range(3.0, 3.25);
+    s.pitch = range(0.24, 0.55);
     s.twist = collapsed ? range(-0.17, 0.17) : 0;
     s.sagBias = range(-0.42, 0.42);
     s.leanX = collapsed ? range(0.19, 0.42) : 0;
@@ -1233,8 +1233,8 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   for (const side of [-1, 1])
     for (let z = 6; z < 119;) {
       let d = 5 + random() * 5,
-        w = 4.5 + random() * 2.1,
-        h = 3.45 + random() * 3.6,
+        w = 4.6 + random() * 2.1,
+        h = 3.85 + random() * 3.25,
         special = side === 1 && z === 6,
         x = side * (8.1 + w / 2),
         c = special ? BRASS : walls[Math.floor(random() * walls.length)],
@@ -1277,7 +1277,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
         }
         for (let i = postStart; i < data.length; i += 12) data[i + 6] = 13;
         // Damaged canopies keep the lamp on the higher side of the frame.
-        let lampPos = [side * 7.26, Math.min(2.82, canopyPoint(stall, 0.52, 0.5)[1] - 0.22), sz];
+        let lampPos = [side * 7.26, Math.min(3.35, canopyPoint(stall, 0.52, 0.5)[1] - 0.18), sz];
         box(lampPos[0], lampPos[1] + 0.01, lampPos[2], 0.22, 0.07, 0.17, '#dcd0b6', 3);
         stallLights.push(lampPos);
       }
@@ -1955,7 +1955,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     // Galvanized tie wire and cap meet the moving conductor at its fixed endpoint.
     hardwareRod([x - 0.035, top - 0.004, z], [x + 0.035, top - 0.004, z], 0.015, '#5E655F');
   }
-  const POLE_RISE = 1.25;
+  const POLE_RISE = 1.3;
   function lamp(x, z, a, utility = false) {
     let side = Math.sign(a),
       steel = '#686D67',
@@ -2194,7 +2194,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       foot = post[0];
     const h = 1.48,
       w = (h * 896) / 1119,
-      top = Math.min(2.68, post[1][1] - 0.14),
+      top = Math.min(3.15, post[1][1] - 0.14),
       bottom = top - h;
     const z = foot[2] + w / 2 - 0.09,
       x = foot[0] - s.side * 0.127,
@@ -2258,7 +2258,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       foot = post[0];
     const w = 2.08,
       h = (w * 756) / 1344,
-      top = Math.min(2.68, post[1][1] - 0.14),
+      top = Math.min(3.15, post[1][1] - 0.14),
       bottom = top - h;
     const z = foot[2] + w / 2 - 0.09,
       x = foot[0] - s.side * 0.127,
@@ -2505,11 +2505,11 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   }
   // Entrance activity: small roadside parasols outside the arch, separate from stalls.
   const entranceUmbrellaSpecs = [
-    { x: -10.87, z: -1.55, r: 1.69, h: 2.47, angle: .17, tilt: [-.22, .12],
+    { x: -10.87, z: -1.55, r: 1.69, h: 2.85, angle: .17, tilt: [-.22, .12],
       palette: ['#00805B', '#DECCA2'], damaged: true },
-    { x: -13.27, z: -.59, r: 1.58, h: 2.72, angle: .53, tilt: [.10, -.15],
+    { x: -13.27, z: -.59, r: 1.58, h: 3.05, angle: .53, tilt: [.10, -.15],
       palette: ['#009CA9', '#EEECE2'] },
-    { x: 10.02, z: -1.13, r: 1.80, h: 2.82, angle: .29, tilt: [.16, .09],
+    { x: 10.02, z: -1.13, r: 1.80, h: 3.15, angle: .29, tilt: [.16, .09],
       palette: ['#B62E29', '#E1812F'] },
   ];
   const streetPropBoxes = [], entranceRoofBoxes = [];
@@ -2648,7 +2648,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   }
   for (let i = 0; i < entranceUmbrellaSpecs.length; i++)
     umbrella(entranceUmbrellaSpecs[i], i);
-  const chairScale = 0.65;
+  const chairScale = 0.47;
   function moldedPlasticChair(x, z, yaw, color, lift, condition) {
     const cos = Math.cos(yaw), sin = Math.sin(yaw);
     const firstVertex = data.length;
@@ -3570,7 +3570,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       g.drawImage(
         fc,
         ((s.z - s.w * 0.55 + 28) / 176) * 2048,
-        (s.side > 0 ? 128 : 0) + 128 - (3.36 - s.damage * 0.4) * 16,
+        (s.side > 0 ? 128 : 0) + 128 - (3.75 - s.damage * 0.4) * 16,
         ((s.w * 1.1) / 176) * 2048,
         14 + s.damage * 7,
       );
@@ -5918,7 +5918,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     return pedestrians.length > 0;
   }
   function pedRadius() {
-    return Math.max(0.34, 0.6 * (6.5 / scale));
+    return Math.max(0.24, 0.6 * (6.5 / scale));
   }
   function pedClearance(v, x, z, a, px = player.x, pz = player.z) {
     let dx = px - x,

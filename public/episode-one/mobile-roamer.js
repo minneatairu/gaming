@@ -1,4 +1,4 @@
-import { createIgunStreet } from '/episode-one/igun-street.js';
+import { createIgunStreet } from '/episode-one/igun-street.js?v=world-scale-v3';
 import { chooseCupidColor, createCupidFinishes, finishCupidMesh } from '/episode-one/cast.js?v=cupid-materials';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -27,9 +27,9 @@ export function mountMobileCupid(canvas, onReady, onError) {
 
     addCupidLighting(THREE, scene, { scale: SCENE_SCALE, groundLevel: 0 });
 
-    const street = createIgunStreet(renderer, 0, 11.5 * SCENE_SCALE);
+    const street = createIgunStreet(renderer, 0, 16.0 * SCENE_SCALE);
 
-    const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 80);
+    const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 120);
     camera.layers.enable(1);
     camera.position.set(0, 2, 16);
     camera.lookAt(0, 3.1, 0);

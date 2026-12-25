@@ -1,6 +1,6 @@
 import { createGumAudio } from '/episode-one/gum-audio.js?v=realistic-pop-only';
 import { createBblCinematic } from '/episode-one/bbl-cinematic.js?v=restitution-fm-v4';
-import { createIntroCinematic } from '/episode-one/intro-cinematic.js?v=world-scale-v2';
+import { createIntroCinematic } from '/episode-one/intro-cinematic.js?v=world-scale-v3';
 import { createAuctionChances } from '/episode-one/auction-chances.js?v=cupid-valid-items';
 import { createNotifications } from '/episode-one/notifications.js?v=hud-hierarchy-v1';
 import { createBehaviorCoach } from '/episode-one/behavior-coach.js?v=hud-refinement-v1';
@@ -10,7 +10,7 @@ import { createCupidEncirclement } from '/episode-one/cupid-encirclement.js?v=wo
 import { createCupidEncirclementAudio } from '/episode-one/cupid-encirclement-audio.js?v=restitution-fm-v4';
 import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js?v=45-105';
 import { createStreetAudio } from '/episode-one/street-audio.js';
-import { createIgunStreet } from '/episode-one/igun-street.js?v=world-scale-v2';
+import { createIgunStreet } from '/episode-one/igun-street.js?v=world-scale-v3';
 import { attachMinimapCartography, computeWaypointEdgeIndicator } from '/episode-one/minimap-cartography.js?v=restitution-fm-v2';
 import { createTacticalMap } from '/episode-one/tactical-map.js?v=restitution-fm-v2';
 import { createHeelClick } from '/episode-one/heel-click.js?v=intro-emphasis-v1';
@@ -228,10 +228,10 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
         const scene = new THREE.Scene();
         const rotatingWorld = new THREE.Group();
         scene.add(rotatingWorld);
-        scene.fog = new THREE.Fog(0x000000, 120, 340);
+        scene.fog = new THREE.Fog(0x000000, 165, 480);
 
         // Camera Setup
-        const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 3600);
+        const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 5200);
         camera.layers.enable(1);
         camera.position.set(0, 6, 58);
 
@@ -257,11 +257,11 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
         keyLight.shadow.mapSize.width = 2048;
         keyLight.shadow.mapSize.height = 2048;
         keyLight.shadow.camera.near = 0.5;
-        keyLight.shadow.camera.far = 180;
-        keyLight.shadow.camera.left = -55;
-        keyLight.shadow.camera.right = 55;
-        keyLight.shadow.camera.top = 55;
-        keyLight.shadow.camera.bottom = -55;
+        keyLight.shadow.camera.far = 220;
+        keyLight.shadow.camera.left = -65;
+        keyLight.shadow.camera.right = 65;
+        keyLight.shadow.camera.top = 65;
+        keyLight.shadow.camera.bottom = -65;
         keyLight.shadow.bias = -0.0002;
         keyLight.shadow.radius = 2.0;
         const idiaShadowFollow = createIdiaShadowFollow(keyLight);
@@ -449,7 +449,7 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
         let auctionPanel;
         const groundSize = 240;
         const planeGeometry = new THREE.PlaneGeometry(groundSize, groundSize);
-        const street = createIgunStreet(renderer, GROUND_LEVEL, 11.5, { transparentSky: true });
+        const street = createIgunStreet(renderer, GROUND_LEVEL, 16.0, { transparentSky: true });
         const collectionCargo = new THREE.Group();
         const cargoBallRadius = street.scale * 0.23;
         const cargoBallGeometry = new THREE.SphereGeometry(cargoBallRadius, 16, 12);
@@ -762,10 +762,10 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
                 item.setAttribute('aria-label', `CUPID-${ROMAN_NUMERALS[index]}: ${status === 'resting' ? 'resting offscreen' : visible ? 'visible in this scene' : guard ? 'not visible in this scene' : 'not in the current cast'}`);
             });
         }
-        const WALK_SPEED = 7.8;
+        const WALK_SPEED = 10.2;
         const TURN_SPEED = 2.6;
-        const ARRIVAL_DISTANCE = 1.8;
-        const ENTRY_RADIUS = 68;
+        const ARRIVAL_DISTANCE = 2.2;
+        const ENTRY_RADIUS = 92;
         const PATROL_PHASE = Math.random() * Math.PI * 2;
         const orangeFormation = {
             kind: 'wander',
@@ -1254,13 +1254,13 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
             const { positions: floorPositions, indices: floorIndices } = street.floor(GROUND_LEVEL);
             const { success, navMesh } = recastGenerators.generateSoloNavMesh(floorPositions, floorIndices, {
                 borderSize: 0,
-                cs: 1.5,
+                cs: 2.0,
                 ch: 0.2,
                 walkableSlopeAngle: 45,
                 walkableHeight: 1,
                 walkableClimb: 1,
                 walkableRadius: 1,
-                maxEdgeLen: 64,
+                maxEdgeLen: 80,
                 maxSimplificationError: 1.3,
                 minRegionArea: 0,
                 mergeRegionArea: 0,
@@ -2125,7 +2125,7 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
                     const vz = (street.entranceZ - vehicle.z) * street.scale;
                     const distance = Math.hypot(vx - actorPos.x, vz - actorPos.z);
                     const isBus = vehicle.type === 'bus';
-                    const maxBoardRange = isBus ? 28 : 20;
+                    const maxBoardRange = isBus ? 38 : 28;
                     if (distance > maxBoardRange) continue;
                     candidates.push({
                         id: `vehicle-${vehicle.type}-${vehicle.index}`,
