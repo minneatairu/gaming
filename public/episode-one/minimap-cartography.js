@@ -26,6 +26,7 @@ const PALETTE = Object.freeze({
   sidewalkFill: '#3D3027',
   buildingFill: '#30251E',
   clinicFill: '#D58EAC',
+  radioFill: '#92C5EB',
   stallFill: '#30251E',
   stallCollapsed: '#30251E',
   umbrellaFill: '#30251E',
@@ -36,7 +37,9 @@ const PALETTE = Object.freeze({
 });
 
 function buildingFillColor(house) {
-  return house.isClinic ? PALETTE.clinicFill : PALETTE.buildingFill;
+  if (house.isClinic) return PALETTE.clinicFill;
+  if (house.isRestitutionFm) return PALETTE.radioFill;
+  return PALETTE.buildingFill;
 }
 
 export function projectStreetPoint(x, z, bounds = DEFAULT_MAP_BOUNDS, width = 100, height = 100) {
@@ -342,7 +345,7 @@ export function drawMinimapCartography(ctx, geometry, width, height, options = {
   ctx.stroke();
   ctx.restore();
 
-  // 4. Building footprints (dark espresso brown, with BBL Clinic as the sole dusty-pink footprint).
+  // 4. Building footprints (dark espresso brown, with BBL Clinic in dusty pink and Restitution FM in pastel blue).
   if (Array.isArray(geometry.houses)) {
     for (const house of geometry.houses) {
       const box = rect(
@@ -364,7 +367,7 @@ export function drawMinimapCartography(ctx, geometry, width, height, options = {
         ctx.fillStyle = buildingFillColor(house);
         ctx.fill();
         if (detailed) {
-          ctx.strokeStyle = 'rgba(229, 217, 202, 0.34)';
+          ctx.strokeStyle = 'rgba(196, 228, 250, 0.62)';
           ctx.lineWidth = 1.1;
           ctx.stroke();
         }
@@ -380,7 +383,7 @@ export function drawMinimapCartography(ctx, geometry, width, height, options = {
         ctx.strokeStyle = house.isClinic
           ? 'rgba(255, 220, 236, 0.55)'
           : house.isRestitutionFm
-            ? 'rgba(229, 217, 202, 0.30)'
+            ? 'rgba(196, 228, 250, 0.58)'
             : 'rgba(229, 217, 202, 0.14)';
         ctx.lineWidth = 1;
         ctx.strokeRect(box.x + 0.5, box.y + 0.5, Math.max(0, box.w - 1), Math.max(0, box.h - 1));

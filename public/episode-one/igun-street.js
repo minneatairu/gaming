@@ -820,14 +820,12 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   archWiring();
 
   // Street-facing concrete verandas, with genuine through-openings in cast screen blocks.
-  function breezeBlock(x, y, z, cellW, cellH, depth, pattern, col) {
-    // Use simpler screens farther down the street.
-    if (z > 24) {
-      box(x, y, z, depth, cellH, cellW, shade(col, 0.72), 9);
-      return;
-    }
+  const breezeBlockProfiles = new Map();
+  function breezeBlockProfile(pattern) {
+    const key = pattern || 'diamond';
+    if (breezeBlockProfiles.has(key)) return breezeBlockProfiles.get(key);
     let inner;
-    if (pattern === 'cross') {
+    if (key === 'cross') {
       let a = 0.16,
         b = 0.36;
       inner = [
@@ -845,12 +843,12 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
         [-a, -a],
       ];
     } else {
-      let n = pattern === 'circle' ? 12 : 8;
+      let n = key === 'circle' ? 12 : 8;
       inner = Array.from({ length: n }, (_, i) => {
         let t = (2 * PI * i) / n,
           cs = Math.cos(t),
           sn = Math.sin(t),
-          r = pattern === 'circle' ? 0.33 : 0.38 / (Math.abs(cs) + Math.abs(sn));
+          r = key === 'circle' ? 0.33 : 0.38 / (Math.abs(cs) + Math.abs(sn));
         return [r * cs, r * sn];
       });
     }
@@ -870,10 +868,22 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       for (let t of hits.sort((a, b) => a - b)) pts.push(a.map((v, k) => v + (b[k] - v) * t));
     }
     let outer = pts.map((p) => {
-        let k = 0.5 / Math.max(Math.abs(p[0]), Math.abs(p[1]));
-        return p.map((v) => v * k);
-      }),
-      P = (p, side) => [x + (side * depth) / 2, y + cellH * (p[1] + 0.5), z + cellW * p[0]];
+      let k = 0.5 / Math.max(Math.abs(p[0]), Math.abs(p[1]));
+      return p.map((v) => v * k);
+    });
+    const profile = { pts, outer };
+    breezeBlockProfiles.set(key, profile);
+    return profile;
+  }
+
+  function breezeBlock(x, y, z, cellW, cellH, depth, pattern, col) {
+    // Use simpler screens farther down the street.
+    if (z > 24) {
+      box(x, y, z, depth, cellH, cellW, shade(col, 0.72), 9);
+      return;
+    }
+    const { pts, outer } = breezeBlockProfile(pattern);
+    const P = (p, side) => [x + (side * depth) / 2, y + cellH * (p[1] + 0.5), z + cellW * p[0]];
     let tone = 0.96 + 0.045 * Math.sin(z * 12.7 + y * 9.3 + x * 2.7),
       stone = shade(col, tone);
     for (let i = 0; i < pts.length; i++) {
@@ -885,6 +895,38 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       const side = -Math.sign(x);
       face([P(a, side), P(b, side), P(v, side), P(u, side)], stone, 9);
       face([P(u, -1), P(v, -1), P(v, 1), P(u, 1)], shade(stone, 0.62), 9);
+    }
+  }
+
+  // Continuous curved open brickwork adapting the street's cast breeze-block profiles around a cylinder.
+  function curvedBreezeBlockBand(cx, cz, outerR, depth, yBottom, yTop, aStart, aEnd, cols, rows, pattern, col) {
+    const { pts, outer } = breezeBlockProfile(pattern);
+    const innerR = outerR - depth;
+    const cellH = (yTop - yBottom) / rows;
+    const dAng = Math.abs(aStart - aEnd) / cols;
+    const aMin = Math.min(aStart, aEnd);
+    for (let row = 0; row < rows; row++) {
+      const y0 = yBottom + row * cellH;
+      for (let colIdx = 0; colIdx < cols; colIdx++) {
+        const aCenter = aMin + (colIdx + 0.5) * dAng;
+        const P = (p, r) => {
+          const ang = aCenter + p[0] * dAng;
+          return [cx - r * Math.cos(ang), y0 + cellH * (p[1] + 0.5), cz + r * Math.sin(ang)];
+        };
+        const curveLight = 0.88 + 0.14 * Math.cos(aCenter - 0.35);
+        const blockVar = 0.96 + 0.045 * Math.sin(colIdx * 4.7 + row * 9.3 + cz * 0.7);
+        const stone = shade(col, curveLight * blockVar);
+        const jamb = shade(stone, 0.58);
+        for (let i = 0; i < pts.length; i++) {
+          const j = (i + 1) % pts.length;
+          const a = outer[i],
+            b = outer[j],
+            u = pts[i],
+            v = pts[j];
+          face([P(a, outerR), P(b, outerR), P(v, outerR), P(u, outerR)], stone, 9);
+          face([P(u, outerR), P(v, outerR), P(v, innerR), P(u, innerR)], jamb, 9);
+        }
+      }
     }
   }
   function detailedHouse(H, index) {
@@ -1461,8 +1503,14 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       );
     }
 
-    // Upper terracotta-red cylindrical rotunda drum (y = 3.89..6.86)
-    cylBand(cx, cz, rotundaR, rotundaR, 3.89, rotundaH, 16, 1.54, -1.54, TERRACOTTA, 9, true);
+    // Upper semicylindrical rotunda drum (y = 3.89..6.86): continuous decorative curved open brickwork
+    // reusing Igùn Street's cast breeze-block screen pattern around the entire curved façade.
+    // Dark recessed interior studio drum behind the perforated blocks creates crisp architectural shadow depth.
+    cylBand(cx, cz, rotundaR - 0.28, rotundaR - 0.28, 3.89, rotundaH, 18, 1.54, -1.54, '#29201B', 9, true);
+    // Crisp lower sill band & upper roof coping ring framing the continuous curved open brickwork.
+    cylBand(cx, cz, rotundaR + 0.01, rotundaR + 0.01, 3.89, 3.98, 18, 1.54, -1.54, shade(CREAM_STUCCO, 0.92), 9, true);
+    cylBand(cx, cz, rotundaR + 0.01, rotundaR + 0.01, rotundaH - 0.11, rotundaH, 18, 1.54, -1.54, shade(CREAM_STUCCO, 0.98), 9, true, true);
+    curvedBreezeBlockBand(cx, cz, rotundaR, 0.16, 3.98, rotundaH - 0.11, 1.54, -1.54, 22, 7, 'diamond', shade(CREAM_STUCCO, 0.97));
     // Subtle dark masonry roof terrace deck inside the rotunda rim
     cylRing(cx, cz, 0.2, rotundaR - 0.08, rotundaH + 0.02, 16, 1.54, -1.54, '#7A6E62', 9, true);
 
@@ -1880,17 +1928,17 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
 
       // Top line: IGÙN STREET, BENIN CITY
       fgCtx.fillStyle = '#8A2E22';
-      fgCtx.font = '800 34px "Arial Narrow", "Helvetica Neue", Arial, sans-serif';
+      fgCtx.font = '700 36px "Stick No Bills", "Arial Narrow", sans-serif';
       fgCtx.fillText('IGÙN STREET, BENIN CITY', 512, 46, 760);
 
       // Headline: RESTITUTION FM
       fgCtx.fillStyle = '#1B4382';
-      fgCtx.font = '900 94px "Impact", "Arial Black", "Helvetica Neue", sans-serif';
-      fgCtx.fillText('RESTITUTION FM', 512, 126, 800);
+      fgCtx.font = '800 98px "Stick No Bills", "Arial Narrow", sans-serif';
+      fgCtx.fillText('RESTITUTION FM', 512, 126, 820);
 
       // Bottom white tagline: 100% REPATRIATED. 100% AUTHENTIC.
       fgCtx.fillStyle = '#F7F3EA';
-      fgCtx.font = '800 36px "Arial Narrow", "Helvetica Neue", Arial, sans-serif';
+      fgCtx.font = '700 38px "Stick No Bills", "Arial Narrow", sans-serif';
       fgCtx.fillText('100% REPATRIATED. 100% AUTHENTIC.', 512, 224, 920);
 
       // Light architectural weathering grain
@@ -1915,7 +1963,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       onAirLitCtx.textAlign = 'center';
       onAirLitCtx.textBaseline = 'middle';
       onAirLitCtx.fillStyle = '#FFF7EE';
-      onAirLitCtx.font = '900 50px "Arial Black", "Impact", sans-serif';
+      onAirLitCtx.font = '800 56px "Stick No Bills", "Arial Narrow", sans-serif';
       onAirLitCtx.fillText('ON AIR', 128, 50, 224);
       onAirLitTexture = texture(onAirLitCanvas, onAirLitTexture);
 
@@ -1928,7 +1976,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       onAirOffCtx.textAlign = 'center';
       onAirOffCtx.textBaseline = 'middle';
       onAirOffCtx.fillStyle = '#534141';
-      onAirOffCtx.font = '900 50px "Arial Black", "Impact", sans-serif';
+      onAirOffCtx.font = '800 56px "Stick No Bills", "Arial Narrow", sans-serif';
       onAirOffCtx.fillText('ON AIR', 128, 50, 224);
       onAirOffTexture = texture(onAirOffCanvas, onAirOffTexture);
     }
@@ -3600,10 +3648,13 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       rect(h.side, h.z, h.h, h.d, 0.85, h.r);
     }
     if (restitutionFm) {
-      // Paint Restitution FM's cream wings, terracotta rotunda, and white fascia into the street reflection map.
+      // Paint Restitution FM's cream wings, open-brickwork rotunda, and white fascia into the street reflection map.
       rect(1, restitutionFm.z, 0, restitutionFm.d, restitutionFm.h, '#CAB89E');
       rect(1, restitutionFm.z, 0, restitutionFm.d, 1.25, '#463026');
-      rect(1, restitutionFm.z, 3.85, 5.4, 3.0, '#8E3728');
+      rect(1, restitutionFm.z, 3.85, 5.4, 3.0, '#C2B097');
+      for (let row = 0; row < 7; row++)
+        for (let k = 0; k < 14; k++)
+          rect(1, restitutionFm.z - 2.45 + (k + 0.5) * 0.35, 3.98 + (row + 0.3) * 0.39, 0.16, 0.17, '#302b2a');
       rect(1, restitutionFm.z, 2.88, 5.6, 0.96, '#ECE7DC');
       rect(1, restitutionFm.z, 0.62, 5.2, 2.25, '#2A7A60');
     }
@@ -5638,13 +5689,23 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   typography();
   renderVehicleLettering();
   let disposed = false;
-  const letteringSample = [...sayings, ...shortSayings].flat().join(' ');
-  document.fonts?.load('800 160px "Stick No Bills"', letteringSample).then(fonts => {
-    if (!fonts.length || disposed) return;
+  let refreshPlateTextures = null;
+  const letteringSample = [
+    ...sayings,
+    ...shortSayings,
+    'IGÙN STREET, BENIN CITY RESTITUTION FM 100% REPATRIATED. AUTHENTIC. ON AIR HEART BEAT OF THE NATION U-0123456789',
+  ].flat().join(' ');
+  Promise.all([
+    document.fonts?.load('700 48px "Stick No Bills"', letteringSample),
+    document.fonts?.load('800 160px "Stick No Bills"', letteringSample),
+  ]).then(results => {
+    const loaded = results.some(fonts => Array.isArray(fonts) && fonts.length > 0);
+    if (!loaded || disposed) return;
     prepareTexture();
     renderVehicleLettering();
     clinicProjectBoard?.renderLettering();
     restitutionFm?.renderLettering();
+    refreshPlateTextures?.();
     renderer.resetState();
   }).catch(() => { /* Retain the fallback decals if the font cannot load. */ });
   const hc = canvas(128, 128),
@@ -5780,7 +5841,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     keke: decal(0.36, 0.36 / plateAspect, 0.63, 1.049),
   };
 
-  function plateTexture(number) {
+  function plateTexture(number, existingTexture = null) {
     const artwork = canvas(256, 128);
     const ctx = artwork.getContext('2d');
     const plateHeight = artwork.width / plateAspect;
@@ -5821,12 +5882,12 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     ctx.fillRect(29, 18, 8, 22);
     ctx.fillStyle = '#232827';
     ctx.textAlign = 'center';
-    ctx.font = '900 23px Arial, sans-serif';
+    ctx.font = '800 26px "Stick No Bills", "Arial Narrow", sans-serif';
     ctx.fillText('IGÙN STREET', 128, 30);
-    ctx.font = '700 9px Arial, sans-serif';
+    ctx.font = '700 11px "Stick No Bills", "Arial Narrow", sans-serif';
     ctx.fillText('HEART BEAT OF THE NATION', 128, 41);
 
-    ctx.font = '900 44px Arial, sans-serif';
+    ctx.font = '800 50px "Stick No Bills", "Arial Narrow", sans-serif';
     ctx.textAlign = 'left';
     const glyphs = Array.from(number, glyph => ({ glyph, width: ctx.measureText(glyph).width }));
     const idWidth = 210;
@@ -5847,13 +5908,18 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
         ctx.fill();
       }
     }
-    const plate = texture(artwork);
+    const plate = texture(artwork, existingTexture);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
     gl.generateMipmap(gl.TEXTURE_2D);
     return plate;
   }
   const plateTextures = new Map([...fleet, ...extras].map(vehicle =>
     [vehicle.plateNumber, plateTexture(vehicle.plateNumber)]));
+  refreshPlateTextures = () => {
+    for (const [plateNumber, existing] of plateTextures) {
+      plateTexture(plateNumber, existing);
+    }
+  };
 
   const baseYaw = (v) => (v.dir === 1 ? PI : 0);
   function local(p, v) {
@@ -7278,10 +7344,14 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   function spawn(location) {
     const gate = location === 'gate';
     const atClinic = location === 'clinic';
+    const radioStation = typeof restitutionFm !== 'undefined' ? restitutionFm : null;
+    const atRadio = location === 'radio';
     if (atClinic && !clinic) return null;
+    if (atRadio && !radioStation) return null;
     const [x, z] = atClinic ? [clinic.side * 4.25, clinic.z]
+      : atRadio ? [radioStation.side * 4.25, radioStation.z]
       : location === 'stall' ? [5.25, 8.7] : [3.7, -4.7];
-    const landmark = gate || atClinic;
+    const landmark = gate || atClinic || atRadio;
     // Traffic may be parked on the requested spot. Use the closest clear approach.
     for (let r = 0; r < 6; r += 0.25) {
       for (let i = 0; i < 16; i++) {
@@ -7291,8 +7361,13 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
         if (gate && pz > -2) continue;
         if (atClinic && (px * clinic.side < 1.5 || px * clinic.side > 4.65 ||
             Math.abs(pz - clinic.z) > clinic.d / 2)) continue;
+        if (atRadio && (px * radioStation.side < 1.5 || px * radioStation.side > 4.65 ||
+            Math.abs(pz - radioStation.z) > radioStation.d / 2)) continue;
         if (landmark && pedestrians.some(p => p !== player && Math.hypot(p.x - px, p.z - pz) < 1.2)) continue;
         if (navigation.clear(px, pz, landmark ? 0.7 : undefined) && vehicleGap(px, pz) > (landmark ? 0.3 : 0.1)) {
+          if (atRadio) {
+            return { x: px, z: pz, heading: Math.atan2(radioStation.frontX - px, radioStation.z - pz) };
+          }
           if (!atClinic) return { x: px, z: pz };
           const eye = [px, 1.6 + humpHeight(px, pz), pz];
           if (!motion || motion.cameraCast(eye, clinicSignPoint, cameraObstacles, 0) < 1 ||

@@ -91,8 +91,21 @@ describe('Restitution FM — lighting, ON AIR signage, and NEPA integration', ()
       textBaseline: '',
     };
 
+    const fillStyles = [];
+    const trackedCtx = {
+      ...mockCtx,
+      fillRect(...args) {
+        fillStyles.push(this.fillStyle);
+        ops.push(['fillRect', ...args]);
+      },
+      fill() {
+        fillStyles.push(this.fillStyle);
+        ops.push(['fill']);
+      },
+    };
+
     drawMinimapCartography(
-      mockCtx,
+      trackedCtx,
       {
         bounds: { west: -19.4, east: 22, south: -30, north: 151 },
         roads: [],
@@ -119,5 +132,56 @@ describe('Restitution FM — lighting, ON AIR signage, and NEPA integration', ()
     );
 
     assert.ok(ops.some(([op]) => op === 'ellipse'), 'Restitution FM rotunda arc should be drawn on the cartography canvas');
+    assert.ok(fillStyles.includes('#92C5EB'), 'Restitution FM footprint should be highlighted in pastel blue (#92C5EB)');
+  });
+});
+
+describe('Restitution FM — continuous curved open brickwork and Stick No Bills typography', () => {
+  const episodeCss = readFileSync(new URL('../app/one/episode-one.css', import.meta.url), 'utf8');
+  const episodeMarkup = readFileSync(new URL('../app/one/EpisodeExperience.tsx', import.meta.url), 'utf8');
+
+  it('replaces the solid terracotta upper semicylindrical wall with continuous curved open brickwork reusing Igùn Street patterns', () => {
+    assert.match(igunStreetSource, /function breezeBlockProfile\(pattern\)/);
+    assert.match(igunStreetSource, /function curvedBreezeBlockBand\(cx, cz, outerR, depth, yBottom, yTop, aStart, aEnd, cols, rows, pattern, col\)/);
+    assert.match(igunStreetSource, /const \{ pts, outer \} = breezeBlockProfile\(pattern\);/);
+    assert.match(
+      igunStreetSource,
+      /curvedBreezeBlockBand\(cx, cz, rotundaR, 0\.16, 3\.98, rotundaH - 0\.11, 1\.54, -1\.54, 22, 7, 'diamond'/,
+      'upper rotunda façade should wrap continuous curved diamond open brickwork around the entire 1.54..-1.54 arc',
+    );
+    assert.doesNotMatch(
+      igunStreetSource,
+      /cylBand\(cx, cz, rotundaR, rotundaR, 3\.89, rotundaH, 16, 1\.54, -1\.54, TERRACOTTA/,
+      'solid terracotta cylinder wall should be replaced by curved open brickwork',
+    );
+  });
+
+  it('uses Stick No Bills for Restitution FM signage, radio HUD, and vehicle license plates with font-load refresh', () => {
+    // 3D Restitution FM fascia & ON AIR lightboxes
+    assert.match(igunStreetSource, /fgCtx\.font = '700 36px "Stick No Bills"/);
+    assert.match(igunStreetSource, /fgCtx\.font = '800 98px "Stick No Bills"/);
+    assert.match(igunStreetSource, /fgCtx\.font = '700 38px "Stick No Bills"/);
+    assert.match(igunStreetSource, /onAirLitCtx\.font = '800 56px "Stick No Bills"/);
+    assert.match(igunStreetSource, /onAirOffCtx\.font = '800 56px "Stick No Bills"/);
+
+    // On-screen radio HUD
+    const radioHudRule = episodeCss.match(/#restitution-radio-hud\s*\{[^}]*\}/);
+    assert.ok(radioHudRule, 'expected #restitution-radio-hud rule');
+    assert.match(radioHudRule[0], /font-family:\s*"Stick No Bills"/);
+
+    // Vehicle license plates & font-load refresh
+    assert.match(igunStreetSource, /function plateTexture\(number, existingTexture = null\)/);
+    assert.match(igunStreetSource, /ctx\.font = '800 26px "Stick No Bills"/);
+    assert.match(igunStreetSource, /ctx\.font = '700 11px "Stick No Bills"/);
+    assert.match(igunStreetSource, /ctx\.font = '800 50px "Stick No Bills"/);
+    assert.match(igunStreetSource, /refreshPlateTextures\?\.\(\);/);
+  });
+
+  it('exposes Restitution FM as a pastel-blue landmark on the compact minimap alongside BBL Clinic', () => {
+    assert.match(episodeMarkup, /id="episode-map-radio"/);
+    assert.match(episodeMarkup, />Restitution FM<\/span>/);
+    assert.match(episodeCss, /\.episode-map-radio-label\s*\{[^}]*color:\s*#92C5EB;/s);
+    assert.match(episodeOneSource, /const radioMarker = document\.getElementById\('episode-map-radio'\);/);
+    assert.match(episodeOneSource, /street\.spawn\('radio'\)/);
   });
 });

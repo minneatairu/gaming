@@ -51,7 +51,7 @@ export default function EpisodeExperience() {
             <dt>CUPIDs</dt><dd data-npcs="">—</dd>
             <dt>Vehicles</dt><dd id="traffic-count">—</dd>
           </dl>
-          <div role="group" id="episode-scene-map" title="Open tactical map (M)" aria-label="Top-down map of Igùn Street showing roads, sidewalks, buildings, stalls, entrance arch, and BBL Clinic">
+          <div role="group" id="episode-scene-map" title="Open tactical map (M)" aria-label="Top-down map of Igùn Street showing roads, sidewalks, buildings, stalls, entrance arch, Restitution FM, and BBL Clinic">
             <canvas id="episode-map-canvas" className="episode-map-canvas" aria-hidden="true" />
             <button type="button" id="episode-map-clinic" aria-label="Go to BBL Clinic" title="Go to BBL Clinic" hidden>
               <span className="episode-map-clinic-icon" aria-hidden="true">
@@ -60,6 +60,15 @@ export default function EpisodeExperience() {
                 </svg>
               </span>
               <span className="episode-map-clinic-label">BBL Clinic</span>
+            </button>
+            <button type="button" id="episode-map-radio" aria-label="Go to Restitution FM" title="Go to Restitution FM" hidden>
+              <span className="episode-map-radio-icon" aria-hidden="true">
+                <svg viewBox="0 0 16 16" fill="none">
+                  <circle cx="8" cy="6.6" r="1.5" fill="currentColor" />
+                  <path d="M8 8.2v4.6M4.8 4.2a4.4 4.4 0 0 0 0 4.8M11.2 4.2a4.4 4.4 0 0 1 0 4.8" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" />
+                </svg>
+              </span>
+              <span className="episode-map-radio-label">Restitution FM</span>
             </button>
             <div id="map-vehicle-tracker" className="episode-map-tracker episode-map-tracker--vehicles" aria-hidden="true" />
             <div id="map-walking-tracker" className="episode-map-tracker episode-map-tracker--walking">

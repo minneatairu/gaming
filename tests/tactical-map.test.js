@@ -278,3 +278,29 @@ test('Bottom control strip provides distinct keyboard and controller prompts for
   }
   assert.notDeepEqual(CONTROL_HINTS.keyboard, CONTROL_HINTS.gamepad);
 });
+
+test('Restitution FM is listed in the tactical map directory as a pastel-blue landmark like the clinic', () => {
+  const tacticalSource = fs.readFileSync(new URL('../public/episode-one/tactical-map.js', import.meta.url), 'utf8');
+  assert.match(tacticalSource, /radio:\s*'#92C5EB'/);
+  assert.match(tacticalSource, /case 'radio':/);
+  assert.match(tacticalSource, /if \(directory\.radio\)/);
+
+  const dir = buildTacticalDirectory(
+    {
+      bounds: DEFAULT_MAP_BOUNDS,
+      clinic: { x: -10.5, z: 110, side: -1 },
+      restitutionFm: { name: 'Restitution FM', x: 11.63, z: 25.08, side: 1 },
+      arch: { inner: 5.5, outer: 7.4 },
+      stalls: [],
+    },
+    { venus: { x: 0, z: 10, heading: 0 }, vehicles: [], cupids: [] },
+    null,
+  );
+
+  assert.ok(dir.radio, 'Restitution FM should appear in the directory');
+  assert.equal(dir.radio.id, 'restitution-fm');
+  assert.equal(dir.radio.kind, 'radio');
+  assert.equal(dir.radio.name, 'Restitution FM');
+  assert.equal(dir.radio.x, 11.63);
+  assert.equal(dir.radio.z, 25.08);
+});

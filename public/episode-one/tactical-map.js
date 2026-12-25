@@ -5,7 +5,7 @@
 import {
   DEFAULT_MAP_BOUNDS,
   createMinimapCartographyCache,
-} from './minimap-cartography.js?v=restitution-fm-v1';
+} from './minimap-cartography.js?v=restitution-fm-v2';
 
 export const TACTICAL_MAP_ZOOM = Object.freeze({
   min: 1,
@@ -18,6 +18,7 @@ export const TACTICAL_MAP_COLORS = Object.freeze({
   background: '#191410',
   venus: '#409cff',
   clinic: '#D58EAC',
+  radio: '#92C5EB',
   arch: '#E5D9CA',
   stall: '#D8C3A5',
   vehicle: '#ffdf00',
@@ -190,6 +191,17 @@ export function buildTacticalDirectory(geometry, snapshot = {}, waypoint = null)
       }
     : null;
 
+  const radio = geometry?.restitutionFm
+    ? {
+        id: 'restitution-fm',
+        kind: 'radio',
+        name: geometry.restitutionFm.name || 'Restitution FM',
+        x: geometry.restitutionFm.x,
+        z: geometry.restitutionFm.z,
+        side: geometry.restitutionFm.side ?? 1,
+      }
+    : null;
+
   const arch = geometry?.arch
     ? {
         id: 'entrance-arch',
@@ -265,6 +277,7 @@ export function buildTacticalDirectory(geometry, snapshot = {}, waypoint = null)
   return {
     venus,
     clinic,
+    radio,
     arch,
     marketStalls,
     vehicles,
@@ -280,6 +293,8 @@ function iconSvg(kind) {
       return `<svg viewBox="0 0 16 16" aria-hidden="true"><polygon points="8,1.8 13.4,13.6 8,10.8 2.6,13.6" fill="${TACTICAL_MAP_COLORS.venus}" stroke="#191410" stroke-width="1.2" stroke-linejoin="round"/></svg>`;
     case 'clinic':
       return `<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="2" width="12" height="12" rx="2" fill="${TACTICAL_MAP_COLORS.clinic}"/><path d="M8 4.4v7.2M4.4 8h7.2" stroke="#ffffff" stroke-width="2" stroke-linecap="round"/></svg>`;
+    case 'radio':
+      return `<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="2" width="12" height="12" rx="2" fill="${TACTICAL_MAP_COLORS.radio}"/><circle cx="8" cy="6.8" r="1.2" fill="#ffffff"/><path d="M8 8.1v4M5.4 4.8a3.6 3.6 0 0 0 0 4M10.6 4.8a3.6 3.6 0 0 1 0 4" fill="none" stroke="#ffffff" stroke-width="1.4" stroke-linecap="round"/></svg>`;
     case 'arch':
       return `<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2.2" y="6.5" width="2.5" height="7" fill="#C1B8A8"/><rect x="11.3" y="6.5" width="2.5" height="7" fill="#C1B8A8"/><path d="M2.2 6.8Q8 1.5 13.8 6.8" fill="none" stroke="${TACTICAL_MAP_COLORS.arch}" stroke-width="2" stroke-linecap="round"/></svg>`;
     case 'stall':
@@ -453,6 +468,7 @@ export function createTacticalMap({
     const items = [];
     if (directory.venus) items.push(directory.venus);
     if (directory.clinic) items.push(directory.clinic);
+    if (directory.radio) items.push(directory.radio);
     if (directory.arch) items.push(directory.arch);
     if (visibility.stalls) items.push(...directory.marketStalls);
     if (visibility.vehicles) items.push(...directory.vehicles);
@@ -465,6 +481,7 @@ export function createTacticalMap({
     if (!id) return null;
     if (directory.venus?.id === id) return directory.venus;
     if (directory.clinic?.id === id) return directory.clinic;
+    if (directory.radio?.id === id) return directory.radio;
     if (directory.arch?.id === id) return directory.arch;
     if (directory.waypoint?.id === id) return directory.waypoint;
     return (
@@ -752,6 +769,10 @@ export function createTacticalMap({
       const dist = computeDistanceMeters(directory.venus, directory.clinic);
       nodes.push(createSingleRow(directory.clinic, { secondaryText: dist !== null ? formatDistanceMeters(dist) : '' }));
     }
+    if (directory.radio) {
+      const dist = computeDistanceMeters(directory.venus, directory.radio);
+      nodes.push(createSingleRow(directory.radio, { secondaryText: dist !== null ? formatDistanceMeters(dist) : '' }));
+    }
     if (directory.arch) {
       const dist = computeDistanceMeters(directory.venus, directory.arch);
       nodes.push(createSingleRow(directory.arch, { secondaryText: dist !== null ? formatDistanceMeters(dist) : '' }));
@@ -875,6 +896,33 @@ export function createTacticalMap({
         ctx.lineTo(0, 3.8);
         ctx.moveTo(-3.8, 0);
         ctx.lineTo(3.8, 0);
+        ctx.stroke();
+        break;
+      }
+      case 'radio': {
+        ctx.fillStyle = TACTICAL_MAP_COLORS.radio;
+        ctx.strokeStyle = '#191410';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.roundRect?.(-7, -7, 14, 14, 2.5) ?? ctx.rect(-7, -7, 14, 14);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(0, -1.2, 1.35, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.5;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(0, 0.2);
+        ctx.lineTo(0, 4.4);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(0, -1.2, 3.6, Math.PI * 0.72, Math.PI * 1.28);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(0, -1.2, 3.6, -Math.PI * 0.28, Math.PI * 0.28);
         ctx.stroke();
         break;
       }
@@ -1060,6 +1108,7 @@ export function createTacticalMap({
     }
     if (directory.arch) layered.push(directory.arch);
     if (directory.clinic) layered.push(directory.clinic);
+    if (directory.radio) layered.push(directory.radio);
     if (visibility.vehicles) {
       for (const vehicle of directory.vehicles) layered.push(vehicle);
     }
@@ -1077,10 +1126,10 @@ export function createTacticalMap({
       if (sx < -32 || sx > viewportW + 32 || sy < -32 || sy > viewportH + 32) continue;
       const isSelected = item.id === selectedId;
       drawMarkerIcon(ctx, item, sx, sy, isSelected);
-      renderedHitTargets.push({ item, sx, sy, radius: item.kind === 'venus' || item.kind === 'clinic' ? 16 : 14 });
+      renderedHitTargets.push({ item, sx, sy, radius: item.kind === 'venus' || item.kind === 'clinic' || item.kind === 'radio' ? 16 : 14 });
 
       // Crisp inline micro-labels for permanent landmarks & zoomed-in named stalls.
-      if (!isSelected && (item.kind === 'clinic' || item.kind === 'arch' || (item.kind === 'stall' && camera.zoom >= 1.9))) {
+      if (!isSelected && (item.kind === 'clinic' || item.kind === 'radio' || item.kind === 'arch' || (item.kind === 'stall' && camera.zoom >= 1.9))) {
         ctx.save();
         ctx.font = '700 10px "bc-alphapipe", system-ui, sans-serif';
         ctx.textAlign = item.side < 0 ? 'right' : 'left';
@@ -1091,7 +1140,11 @@ export function createTacticalMap({
         ctx.strokeStyle = 'rgba(25, 20, 16, 0.88)';
         const text = item.kind === 'arch' ? 'ENTRANCE ARCH' : item.name;
         ctx.strokeText(text, labelX, sy);
-        ctx.fillStyle = item.kind === 'clinic' ? '#F1B7CE' : '#E5D9CA';
+        ctx.fillStyle = item.kind === 'clinic'
+          ? '#F1B7CE'
+          : item.kind === 'radio'
+            ? '#B8DCFA'
+            : '#E5D9CA';
         ctx.fillText(text, labelX, sy);
         ctx.restore();
       }

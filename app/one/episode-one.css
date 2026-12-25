@@ -1397,6 +1397,66 @@ body[data-episode-screenshot="true"] :is(
     right: auto;
     left: calc(100% + 4px);
 }
+#episode-map-radio {
+    filter: none;
+}
+#episode-map-radio:not([hidden]) {
+    position: absolute;
+    z-index: 4;
+    display: grid;
+    place-items: center;
+    width: 22px;
+    height: 16px;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    transform: translate(-50%, -50%);
+    color: #ffffff;
+    font: inherit;
+    line-height: 1;
+    cursor: pointer;
+}
+#episode-map-radio:focus-visible { outline: 2px solid #f4e6d0; outline-offset: 2px; border-radius: 2px; }
+.episode-map-radio-icon {
+    display: grid;
+    place-items: center;
+    width: auto;
+    height: auto;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    color: #ffffff;
+    transition: transform 140ms ease;
+}
+.episode-map-radio-icon svg {
+    width: 9px;
+    height: 9px;
+    display: block;
+    filter: none;
+}
+#episode-map-radio:hover .episode-map-radio-icon,
+#episode-map-radio:focus-visible .episode-map-radio-icon {
+    transform: scale(1.18);
+}
+.episode-map-radio-label {
+    position: absolute;
+    top: 50%;
+    right: calc(100% + 4px);
+    transform: translateY(-50%);
+    font-size: 0.68em;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    white-space: nowrap;
+    color: #92C5EB;
+    text-shadow: none;
+    pointer-events: none;
+}
+#episode-map-radio[data-side="west"] .episode-map-radio-label {
+    right: auto;
+    left: calc(100% + 4px);
+}
 
 .episode-map-tracker {
     position: absolute;
@@ -1472,7 +1532,7 @@ button.episode-map-dot:focus-visible {
 .episode-map-dot.idia-player { color: #409cff; }
 @media (prefers-reduced-motion: no-preference) {
     .episode-map-dot, .episode-map-vehicle { transition: left 80ms linear, top 80ms linear; }
-    #episode-scene-map[data-scrolling] :is(.episode-map-dot, .episode-map-vehicle, #episode-map-clinic) {
+    #episode-scene-map[data-scrolling] :is(.episode-map-dot, .episode-map-vehicle, #episode-map-radio, #episode-map-clinic) {
         transition: none;
     }
 }
@@ -2360,6 +2420,8 @@ body[data-episode-screenshot="true"] #mission-guidance {
     #episode-scene-map { height: auto; aspect-ratio: 2 / 3; max-height: min(12.5rem, 36dvh); }
     .episode-map-clinic-icon svg { width: 6.5px; height: 6.5px; }
     .episode-map-clinic-label { font-size: 0.6rem; }
+    .episode-map-radio-icon svg { width: 7.5px; height: 7.5px; }
+    .episode-map-radio-label { font-size: 0.6rem; }
     #auction-chances { margin-top: 5px; gap: 3px; }
     #auction-chances .chance-segment { height: 6px; }
     .episode-map-vehicle { width: 6px; height: 6px; }
@@ -4538,7 +4600,7 @@ body[data-episode-screenshot="true"] #mission-guidance {
     box-shadow: none;
     pointer-events: none;
     user-select: none;
-    font-family: var(--app-font);
+    font-family: "Stick No Bills", var(--app-font);
     text-align: right;
     transition: opacity 260ms ease, filter 260ms ease;
 }

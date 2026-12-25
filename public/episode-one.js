@@ -10,9 +10,9 @@ import { createCupidEncirclement } from '/episode-one/cupid-encirclement.js?v=es
 import { createCupidEncirclementAudio } from '/episode-one/cupid-encirclement-audio.js?v=clinic-hop-sad-v1';
 import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js?v=45-105';
 import { createStreetAudio } from '/episode-one/street-audio.js';
-import { createIgunStreet } from '/episode-one/igun-street.js?v=restitution-fm-v1';
-import { attachMinimapCartography, computeWaypointEdgeIndicator } from '/episode-one/minimap-cartography.js?v=restitution-fm-v1';
-import { createTacticalMap } from '/episode-one/tactical-map.js?v=tactical-map-2097-v1';
+import { createIgunStreet } from '/episode-one/igun-street.js?v=restitution-fm-v2';
+import { attachMinimapCartography, computeWaypointEdgeIndicator } from '/episode-one/minimap-cartography.js?v=restitution-fm-v2';
+import { createTacticalMap } from '/episode-one/tactical-map.js?v=restitution-fm-v2';
 import { createHeelClick } from '/episode-one/heel-click.js?v=intro-emphasis-v1';
 import { createCastLighting } from '/episode-one/cast-lighting.js';
 import { createPopulation } from '/episode-one/population.js';
@@ -2482,6 +2482,22 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
                 }
             });
         }
+        const radioMarker = document.getElementById('episode-map-radio');
+        const radioLocal = street.mapGeometry?.restitutionFm
+            ? { x: street.mapGeometry.restitutionFm.x, z: street.mapGeometry.restitutionFm.z }
+            : null;
+        if (radioMarker && radioLocal) {
+            radioMarker.dataset.side = (street.mapGeometry?.restitutionFm?.side ?? 1) < 0 ? 'west' : 'east';
+            radioMarker.addEventListener('click', () => {
+                if (document.querySelector('dialog[open]') || !readingActor()) return;
+                const destination = street.spawn('radio');
+                if (destination) {
+                    idiaPlayer.relocate(destination);
+                    updateSceneMapPositions(0, { snap: true });
+                    restoreGameFocus();
+                }
+            });
+        }
         const vehicleMapTracker = document.getElementById('map-vehicle-tracker');
         const vehicleMarkers = new Map();
         const cupidMapTracker = document.getElementById('map-cupid-tracker');
@@ -2640,6 +2656,16 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
             clinicMarker.style.top = top.toFixed(2) + '%';
         }
 
+        function updateRadioMarker() {
+            if (!radioMarker || !radioLocal) return;
+            // Generous margin lets the Restitution FM label glide cleanly across the clipped edge.
+            const { left, top, visible } = minimapCartography.project(radioLocal.x, radioLocal.z, 36);
+            radioMarker.hidden = !visible;
+            if (!visible) return;
+            radioMarker.style.left = left.toFixed(2) + '%';
+            radioMarker.style.top = top.toFixed(2) + '%';
+        }
+
         function updateVehicleMarkers() {
             const vehicles = street.vehicles;
             for (const [vehicle, marker] of vehicleMarkers) {
@@ -2676,6 +2702,7 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
                 });
             }
             updateClinicMarker();
+            updateRadioMarker();
             updateVehicleMarkers();
             guards.forEach(guard => {
                 const marker = cupidMapMarkers.get(guard.id);

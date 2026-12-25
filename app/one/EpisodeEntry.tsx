@@ -87,7 +87,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!preparing || preparedScene.current) return;
-    const baseUrl = '/episode-one.js?v=tactical-map-2097-v1';
+    const baseUrl = '/episode-one.js?v=restitution-fm-v2';
     const importWithRetry = async (maxAttempts = 3): Promise<EpisodeSceneApi & { ready: Promise<void> }> => {
       let lastError: unknown;
       for (let attempt = 0; attempt < maxAttempts; attempt++) {
