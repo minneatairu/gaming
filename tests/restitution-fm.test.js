@@ -1,0 +1,123 @@
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { drawMinimapCartography } from '../public/episode-one/minimap-cartography.js';
+
+const igunStreetSource = readFileSync(new URL('../public/episode-one/igun-street.js', import.meta.url), 'utf8');
+const episodeOneSource = readFileSync(new URL('../public/episode-one.js', import.meta.url), 'utf8');
+
+describe('Restitution FM — placement & exterior landmark structure', () => {
+  it('places Restitution FM on the right side of Igùn Street ~2 houses past the gate without shifting PRNG', () => {
+    assert.match(igunStreetSource, /const isRestitutionFmSlot = side === 1 && \(rightSideHouseCount === 2 \|\| rightSideHouseCount === 3\);/);
+    assert.match(igunStreetSource, /function buildRestitutionFm\(slots\)/);
+    assert.match(igunStreetSource, /const restitutionFm = buildRestitutionFm\(houses\.filter\(house => house\.isRestitutionFmSlot\)\);/);
+    // Verify clinic selection explicitly excludes the Restitution FM slots.
+    assert.match(igunStreetSource, /!house\.isRestitutionFmSlot && \(house\.c === PINK \|\| house\.c === '#A97772'\)/);
+  });
+
+  it('recreates the reference architectural form with central terracotta rotunda, columns, curved steps, and flanking wings', () => {
+    assert.match(igunStreetSource, /const TERRACOTTA = '#8E3728'/);
+    assert.match(igunStreetSource, /const CREAM_STUCCO = '#CAB89E'/);
+    assert.match(igunStreetSource, /const JADE_GREEN = '#2A7A60'/);
+    assert.match(igunStreetSource, /const GREEN_GLASS = '#2D8A57'/);
+    assert.match(igunStreetSource, /for \(const ang of \[-1\.02, -0\.51, 0, 0\.51, 1\.02\]\)/);
+    assert.match(igunStreetSource, /IGÙN STREET, BENIN CITY/);
+    assert.match(igunStreetSource, /RESTITUTION FM/);
+    assert.match(igunStreetSource, /100% REPATRIATED\. 100% AUTHENTIC\./);
+  });
+
+  it('includes lightweight radio transmission infrastructure: angled satellite dish, red-and-white lattice tower, smaller antennas, and blinking red lights', () => {
+    assert.match(igunStreetSource, /Large angled parabolic satellite dish on central rotunda rooftop/);
+    assert.match(igunStreetSource, /const TOWER_RED = '#BA2D25'/);
+    assert.match(igunStreetSource, /const TOWER_WHITE = '#EAE8E0'/);
+    assert.match(igunStreetSource, /const col = t % 2 === 0 \? TOWER_RED : TOWER_WHITE;/);
+    assert.match(igunStreetSource, /FM broadcast Yagi & dipole directional antenna attachments/);
+    assert.match(igunStreetSource, /Smaller Rooftop Antennas/);
+    assert.match(igunStreetSource, /const towerBeaconPoints = \[/);
+    assert.match(igunStreetSource, /blink: true/);
+  });
+
+  it('enforces exterior-only collision (no accessible interior) and registers the building footprint in mapGeometry', () => {
+    assert.match(igunStreetSource, /Solid exterior-only collision boxes \(no accessible interior\)/);
+    assert.match(igunStreetSource, /for \(const \[x0, , z0, x1, , z1\] of restitutionFm\.collisionBoxes\) obstacles\.push\(\[x0, z0, x1, z1\]\);/);
+    assert.match(igunStreetSource, /for \(const b of restitutionFm\.collisionBoxes\) boxes\.push\(b\);/);
+    assert.match(igunStreetSource, /isRestitutionFm: true/);
+    assert.match(igunStreetSource, /restitutionFm: restitutionFm \?/);
+  });
+});
+
+describe('Restitution FM — lighting, ON AIR signage, and NEPA integration', () => {
+  it('illuminates main signage at night, renders ON AIR sign & lit windows, and switches them off during NEPA outages', () => {
+    assert.match(igunStreetSource, /const stationPowered = !nepa;/);
+    assert.match(igunStreetSource, /const signIlluminated = stationPowered && settings\.street > 0\.05;/);
+    assert.match(igunStreetSource, /draw\(restitutionFm\.fasciaMesh, signIlluminated \? 1 : 12, restitutionFm\.fasciaTexture\);/);
+    assert.match(igunStreetSource, /stationPowered \? restitutionFm\.onAirLitTexture : restitutionFm\.onAirOffTexture/);
+    assert.match(igunStreetSource, /if \(stationPowered && activity\) draw\(restitutionFm\.litWindowsMesh, 9\);/);
+    assert.match(igunStreetSource, /if \(restitutionFm && !nepa\)/);
+    // Verify no extra dynamic point lights were added inside lights() for Restitution FM
+    const lightsFnMatch = igunStreetSource.match(/function lights\(\) \{[\s\S]*?\n  \}/);
+    assert.ok(lightsFnMatch, 'lights() should exist');
+    assert.doesNotMatch(lightsFnMatch[0], /restitutionFm/);
+  });
+
+  it('keeps NEPA power state synchronized with street.setBlackout and radio broadcast restoration', () => {
+    assert.match(episodeOneSource, /street\.setBlackout\(blackout\);/);
+    assert.match(episodeOneSource, /window\.dispatchEvent\(new CustomEvent\('venus-power-change', \{ detail: \{ blackout \} \}\)\);/);
+  });
+
+  it('draws the curved rotunda footprint cleanly in minimap cartography', () => {
+    const ops = [];
+    const mockCtx = {
+      clearRect() {},
+      fillRect(...args) { ops.push(['fillRect', ...args]); },
+      strokeRect(...args) { ops.push(['strokeRect', ...args]); },
+      save() {},
+      restore() {},
+      beginPath() {},
+      closePath() {},
+      moveTo() {},
+      lineTo() {},
+      ellipse(...args) { ops.push(['ellipse', ...args]); },
+      arc(...args) { ops.push(['arc', ...args]); },
+      fill() { ops.push(['fill']); },
+      stroke() { ops.push(['stroke']); },
+      setLineDash() {},
+      fillText() {},
+      fillStyle: '',
+      strokeStyle: '',
+      lineWidth: 1,
+      font: '',
+      textAlign: '',
+      textBaseline: '',
+    };
+
+    drawMinimapCartography(
+      mockCtx,
+      {
+        bounds: { west: -19.4, east: 22, south: -30, north: 151 },
+        roads: [],
+        sidewalks: [],
+        houses: [
+          {
+            x: 11.63,
+            z: 25.08,
+            w: 6.43,
+            d: 11.6,
+            side: 1,
+            isClinic: false,
+            isRestitutionFm: true,
+            rotundaX: 10.65,
+            rotundaZ: 25.08,
+            rotundaR: 2.74,
+          },
+        ],
+        stalls: [],
+      },
+      200,
+      300,
+      { detailed: true },
+    );
+
+    assert.ok(ops.some(([op]) => op === 'ellipse'), 'Restitution FM rotunda arc should be drawn on the cartography canvas');
+  });
+});

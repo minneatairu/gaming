@@ -353,14 +353,35 @@ export function drawMinimapCartography(ctx, geometry, width, height, options = {
       );
       ctx.fillStyle = buildingFillColor(house);
       ctx.fillRect(box.x, box.y, box.w, box.h);
+      if (house.isRestitutionFm && Number.isFinite(house.rotundaX) && Number.isFinite(house.rotundaZ)) {
+        const rotCenter = pt(house.rotundaX, house.rotundaZ);
+        const rx = (house.rotundaR || 2.74) * (width / (bounds.east - bounds.west));
+        const ry = (house.rotundaR || 2.74) * (height / (bounds.north - bounds.south));
+        ctx.save();
+        ctx.beginPath();
+        ctx.ellipse(rotCenter.x, rotCenter.y, Math.max(1.5, rx), Math.max(1.5, ry), 0, Math.PI * 0.5, Math.PI * 1.5);
+        ctx.closePath();
+        ctx.fillStyle = buildingFillColor(house);
+        ctx.fill();
+        if (detailed) {
+          ctx.strokeStyle = 'rgba(229, 217, 202, 0.34)';
+          ctx.lineWidth = 1.1;
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
       if (detailed) {
         ctx.save();
         // Subtle roof ridge / veranda strip facing the street for architectural legibility.
         const verandaW = Math.min(box.w * 0.3, Math.max(2, (house.verandaDepth || 1.2) * (width / (bounds.east - bounds.west))));
         const streetEdgeX = house.side < 0 ? box.x + box.w - verandaW : box.x;
         ctx.fillStyle = house.isClinic ? 'rgba(255, 224, 238, 0.22)' : 'rgba(229, 217, 202, 0.06)';
-        ctx.fillRect(streetEdgeX, box.y, verandaW, box.h);
-        ctx.strokeStyle = house.isClinic ? 'rgba(255, 220, 236, 0.55)' : 'rgba(229, 217, 202, 0.14)';
+        if (!house.isRestitutionFm) ctx.fillRect(streetEdgeX, box.y, verandaW, box.h);
+        ctx.strokeStyle = house.isClinic
+          ? 'rgba(255, 220, 236, 0.55)'
+          : house.isRestitutionFm
+            ? 'rgba(229, 217, 202, 0.30)'
+            : 'rgba(229, 217, 202, 0.14)';
         ctx.lineWidth = 1;
         ctx.strokeRect(box.x + 0.5, box.y + 0.5, Math.max(0, box.w - 1), Math.max(0, box.h - 1));
         ctx.restore();

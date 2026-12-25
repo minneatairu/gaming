@@ -10,9 +10,9 @@ import { createCupidEncirclement } from '/episode-one/cupid-encirclement.js?v=es
 import { createCupidEncirclementAudio } from '/episode-one/cupid-encirclement-audio.js?v=clinic-hop-sad-v1';
 import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js?v=45-105';
 import { createStreetAudio } from '/episode-one/street-audio.js';
-import { createIgunStreet } from '/episode-one/igun-street.js?v=round-mirrors-v1';
-import { attachMinimapCartography, computeWaypointEdgeIndicator } from '/episode-one/minimap-cartography.js?v=tactical-map-v1';
-import { createTacticalMap } from '/episode-one/tactical-map.js?v=tactical-map-v1';
+import { createIgunStreet } from '/episode-one/igun-street.js?v=restitution-fm-v1';
+import { attachMinimapCartography, computeWaypointEdgeIndicator } from '/episode-one/minimap-cartography.js?v=restitution-fm-v1';
+import { createTacticalMap } from '/episode-one/tactical-map.js?v=restitution-fm-v1';
 import { createHeelClick } from '/episode-one/heel-click.js?v=intro-emphasis-v1';
 import { createCastLighting } from '/episode-one/cast-lighting.js';
 import { createPopulation } from '/episode-one/population.js';

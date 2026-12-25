@@ -5,7 +5,7 @@
 import {
   DEFAULT_MAP_BOUNDS,
   createMinimapCartographyCache,
-} from './minimap-cartography.js?v=tactical-map-v1';
+} from './minimap-cartography.js?v=restitution-fm-v1';
 
 export const TACTICAL_MAP_ZOOM = Object.freeze({
   min: 1,

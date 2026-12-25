@@ -86,8 +86,24 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!preparing || preparedScene.current) return;
-    const url = '/episode-one.js?v=round-mirrors-v1';
-    const loaded = import(/* webpackIgnore: true */ url).then((module: EpisodeSceneApi & { ready: Promise<void> }) => {
+    const baseUrl = '/episode-one.js?v=restitution-fm-v2';
+    const importWithRetry = async (maxAttempts = 3): Promise<EpisodeSceneApi & { ready: Promise<void> }> => {
+      let lastError: unknown;
+      for (let attempt = 0; attempt < maxAttempts; attempt++) {
+        const url = attempt === 0 ? baseUrl : `${baseUrl}&retry=${attempt}`;
+        try {
+          return await import(/* webpackIgnore: true */ url);
+        } catch (error) {
+          lastError = error;
+          const reason = error instanceof Error ? error.message : '';
+          const transientFetch = error instanceof TypeError && /fetch|import|module/i.test(reason);
+          if (!transientFetch || attempt === maxAttempts - 1) throw error;
+          await new Promise(resolve => window.setTimeout(resolve, 350 * (attempt + 1)));
+        }
+      }
+      throw lastError;
+    };
+    const loaded = importWithRetry().then((module: EpisodeSceneApi & { ready: Promise<void> }) => {
       const api: EpisodeSceneApi = {
         beginEpisode: module.beginEpisode,
         startIntroCinematic: module.startIntroCinematic,
@@ -109,6 +125,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
     preparedScene.current = scene;
     // A failed preload must not trap the intro or prevent HOLD.
     scene.catch(error => {
+      preparedScene.current = null;
       console.error('Scene initialization failed', error);
       const reason = error instanceof Error ? error.message : '';
       setSceneError(
