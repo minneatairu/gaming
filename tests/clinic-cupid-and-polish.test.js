@@ -85,6 +85,10 @@ describe('Title rename, Explore removal, pink clinic timer, power-up sizing, cou
     assert.match(venusMenuCss, /@keyframes ringFlow\s*\{\s*to\s*\{\s*stroke-dashoffset:\s*-10;\s*\}\s*\}/);
     assert.match(venusMenuCss, /@media \(prefers-reduced-motion: reduce\)\s*\{[^}]*\.medal\[aria-pressed=true\] \.ring/s);
   });
+
+  it('removes the leopard-print background from the HOLD and FUND screens', () => {
+    assert.match(css, /\.episode-entry\[data-mission\]::before,\s*\.episode-entry:has\(\[data-screen="mission"\], \[data-screen="hold"\]\)::before\s*\{\s*display:\s*none;\s*\}/);
+  });
 });
 
 describe('Clinic entrance Cupid hopping higher and higher with sad sounds on Venus arrival', () => {

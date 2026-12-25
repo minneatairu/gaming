@@ -259,9 +259,27 @@ test('IntroCinematicOverlay preserves exact narrative wording, masks the 2097 ze
   assert.match(openingHtml, /200 YEARS LATER/);
   assert.match(openingHtml, /<mask id="[^"]+">/);
   assert.match(openingHtml, /<ellipse[^>]*fill="#000000"/);
+  assert.match(openingHtml, /class="intro-year-leopard" style="opacity:1"/);
+  assert.match(openingHtml, /class="intro-year-leopard-image"[^>]*background2\.jpeg/);
   assert.match(openingHtml, /2097/);
   assert.match(openingHtml, /All looted Benin Bronzes have been[\s\S]*repatriated from Western Museums to[\s\S]*Igùn Street, Benin City\./);
   assert.match(openingHtml, /class="intro-skip-control"/);
+
+  // Mid-zoom and late-zoom: leopard background dissolves smoothly as camera travels through the zero
+  const midZoomHtml = renderToStaticMarkup(React.createElement(Overlay, {
+    ...baseProps,
+    state: { ...introMod.computeIntroSnapshot(7.2), active: true, replay: false },
+  }));
+  const midOpacityMatch = midZoomHtml.match(/class="intro-year-leopard" style="opacity:([^"]+)"/);
+  assert.ok(midOpacityMatch, 'leopard background group should render during mid-zoom');
+  const midOpacity = Number(midOpacityMatch[1]);
+  assert.ok(midOpacity > 0.05 && midOpacity < 0.95, `expected partial leopard dissolve mid-zoom, got ${midOpacity}`);
+
+  const lateZoomHtml = renderToStaticMarkup(React.createElement(Overlay, {
+    ...baseProps,
+    state: { ...introMod.computeIntroSnapshot(8.5), active: true, replay: false },
+  }));
+  assert.match(lateZoomHtml, /class="intro-year-leopard" style="opacity:0"/);
 
   // Act 2: Venus "But" + "Venus wants to resell them for a BBL."
   const venusHtml = renderToStaticMarkup(React.createElement(Overlay, {
@@ -294,6 +312,10 @@ test('IntroCinematicOverlay preserves exact narrative wording, masks the 2097 ze
 
   const css = fs.readFileSync('app/one/episode-one.css', 'utf8');
   assert.match(css, /\.episode-entry\[data-cinematic="true"\]::before\s*\{\s*display:\s*none;/);
+  assert.match(css, /\.intro-but-wink\[data-visible="true"\]\s*\{[^}]*animation:\s*intro-but-blink/s);
+  assert.match(css, /@keyframes intro-but-blink\s*\{/);
+  assert.match(css, /\[data-screen=question\] \.prologue-copy strong\s*\{[^}]*font-size:\s*inherit;/s);
+  assert.match(css, /\.intro-decision-question strong\s*\{[^}]*font-size:\s*inherit;/s);
   assert.match(css, /\.intro-decision-option\s*\{[^}]*border:\s*0;[^}]*border-radius:\s*0;[^}]*background:\s*transparent;[^}]*box-shadow:\s*none;/s);
   assert.match(css, /\.episode-entry-scene\[data-intro-cinematic\]\s*:is\([\s\S]*#episode-hud[\s\S]*#world-interaction-prompt[\s\S]*visibility:\s*hidden !important;/);
 });

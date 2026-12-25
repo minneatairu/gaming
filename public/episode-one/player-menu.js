@@ -43,6 +43,8 @@ export function createPlayerMenu(player, onChange, syncPause, style, onUnlock, o
   const usedPowerups = new Set();
   const newlyUnlocked = new Set();
   const prevGamepadPressed = new Map();
+  const prevSlotStates = new Map();
+  let inputMode = 'keyboard';
   let previewTimeout = null;
   let lastRenderKey = '';
 
@@ -136,12 +138,20 @@ export function createPlayerMenu(player, onChange, syncPause, style, onUnlock, o
     if (!hud) return;
     const busy = Boolean(pending) || !player.active || player.entranceCameraActive;
     let hasAvailable = false;
-    let stateDigest = `${current}|${Math.floor(distance)}|${busy ? 1 : 0}|${pendingKey || ''}`;
+    let stateDigest = `${current}|${Math.floor(distance)}|${busy ? 1 : 0}|${pendingKey || ''}|${inputMode}`;
+    const defaultGamepadLabels = ['LB', 'RB', 'Y'];
 
     slots.forEach((slot, index) => {
       const key = slot.dataset.powerup;
       const hotkey = slot.dataset.hotkey || String(index + 1);
+      const gamepadKey = slot.dataset.gamepadKey || defaultGamepadLabels[index] || hotkey;
+      const inputLabel = inputMode === 'gamepad' ? gamepadKey : hotkey;
       const { state, limit, remaining, duration, cooldown, cooldownDuration } = computeSlotState(key);
+      const prevState = prevSlotStates.get(key);
+      if (prevState === 'exhausted' && state === 'available') {
+        options.onReplenished?.(names[key] || key, key);
+      }
+      prevSlotStates.set(key, state);
       if (state === 'available') hasAvailable = true;
 
       let statusText = 'Locked';
@@ -156,7 +166,7 @@ export function createPlayerMenu(player, onChange, syncPause, style, onUnlock, o
           statusText = 'Locked';
         }
       } else if (state === 'available') {
-        statusText = `Ready · Press ${hotkey}`;
+        statusText = `Ready · Press ${inputLabel}`;
       } else if (state === 'active') {
         if (remaining > 0) {
           timerText = formatTimer(remaining);
@@ -175,8 +185,11 @@ export function createPlayerMenu(player, onChange, syncPause, style, onUnlock, o
         }
       }
 
-      const ariaState = state === 'available' ? `Available (Press ${hotkey})` : statusText;
+      const ariaState = state === 'available' ? `Available (Press ${inputLabel})` : statusText;
       slot.dataset.state = state;
+      if (slot.parentElement?.dataset) {
+        slot.parentElement.dataset.state = state;
+      }
       slot.setAttribute('aria-pressed', String(state === 'active'));
       slot.setAttribute('aria-disabled', String(state !== 'available' || busy));
       slot.setAttribute('aria-label', `${names[key] || key} — ${ariaState}`);
@@ -191,6 +204,16 @@ export function createPlayerMenu(player, onChange, syncPause, style, onUnlock, o
         if (timerEl.textContent !== timerText) timerEl.textContent = timerText;
       }
 
+      const inputHintEl = slot.parentElement?.querySelector?.('[data-powerup-input]');
+      if (inputHintEl && inputHintEl.textContent !== inputLabel) {
+        inputHintEl.textContent = inputLabel;
+      }
+
+      const tooltipKeyEl = slot.parentElement?.querySelector?.('[data-powerup-tooltip-key]');
+      if (tooltipKeyEl && tooltipKeyEl.textContent !== inputLabel) {
+        tooltipKeyEl.textContent = inputLabel;
+      }
+
       const statusEl = slot.parentElement?.querySelector?.('[data-powerup-status]');
       if (statusEl && statusEl.textContent !== statusText) {
         statusEl.textContent = statusText;
@@ -200,6 +223,7 @@ export function createPlayerMenu(player, onChange, syncPause, style, onUnlock, o
     });
 
     hud.toggleAttribute?.('data-has-unlock', hasAvailable);
+    hud.dataset && (hud.dataset.inputMode = inputMode);
     lastRenderKey = stateDigest;
   }
 
@@ -316,7 +340,7 @@ export function createPlayerMenu(player, onChange, syncPause, style, onUnlock, o
     await switchTo(key, { source: 'dialog', fromDialog: true });
   });
 
-  // Compact bottom-center Power-ups HUD interactions (Mouse, Touch, Keyboard Toolbar)
+  // Center-right vertical Power-ups HUD interactions (Mouse, Touch, Keyboard Toolbar)
   if (hud) {
     slots.forEach((slot, index) => {
       slot.tabIndex = index === 0 ? 0 : -1;
@@ -343,6 +367,8 @@ export function createPlayerMenu(player, onChange, syncPause, style, onUnlock, o
       const index = slots.indexOf(slot);
       if (index === -1) return;
       const next = {
+        ArrowUp: (index + slots.length - 1) % slots.length,
+        ArrowDown: (index + 1) % slots.length,
         ArrowLeft: (index + slots.length - 1) % slots.length,
         ArrowRight: (index + 1) % slots.length,
         Home: 0,
@@ -359,6 +385,10 @@ export function createPlayerMenu(player, onChange, syncPause, style, onUnlock, o
   // Global keyboard shortcuts (1, 2, 3) during active gameplay
   if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
     window.addEventListener('keydown', event => {
+      if (inputMode !== 'keyboard') {
+        inputMode = 'keyboard';
+        renderHud();
+      }
       if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
       const key = hotkeys[event.code];
       if (!key) return;
@@ -371,6 +401,13 @@ export function createPlayerMenu(player, onChange, syncPause, style, onUnlock, o
         void switchTo(key, { source: 'hud' });
       } else if (slot) {
         previewSlotTooltip(slot);
+      }
+    });
+
+    window.addEventListener('gamepadconnected', () => {
+      if (inputMode !== 'gamepad') {
+        inputMode = 'gamepad';
+        renderHud();
       }
     });
 
@@ -389,6 +426,12 @@ export function createPlayerMenu(player, onChange, syncPause, style, onUnlock, o
     if (!pads) return;
     for (const pad of pads) {
       if (!pad || !pad.connected || !pad.buttons) continue;
+      const hasAnyInput = pad.buttons.some(btn => btn?.pressed) ||
+        Boolean(pad.axes?.some(axis => Math.abs(axis) > 0.35));
+      if (hasAnyInput && inputMode !== 'gamepad') {
+        inputMode = 'gamepad';
+        renderHud();
+      }
       let prev = prevGamepadPressed.get(pad.index);
       if (!prev) {
         prev = new Set();

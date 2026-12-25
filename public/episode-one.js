@@ -2,8 +2,9 @@ import { createGumAudio } from '/episode-one/gum-audio.js?v=realistic-pop-only';
 import { createBblCinematic } from '/episode-one/bbl-cinematic.js?v=clinic-hop-cupid-v1';
 import { createIntroCinematic } from '/episode-one/intro-cinematic.js?v=in-engine-intro-v1';
 import { createAuctionChances } from '/episode-one/auction-chances.js?v=cupid-valid-items';
-import { createNotifications } from '/episode-one/notifications.js?v=seated-blockade-v1';
-import { createBehaviorCoach } from '/episode-one/behavior-coach.js?v=no-home-v1';
+import { createNotifications } from '/episode-one/notifications.js?v=hud-refinement-v1';
+import { createBehaviorCoach } from '/episode-one/behavior-coach.js?v=hud-refinement-v1';
+import { createMissionGuidance } from '/episode-one/mission-guidance.js?v=hud-refinement-v1';
 import { createCharacterContacts } from '/episode-one/character-contacts.js?v=seated-blockade-v1';
 import { createCupidEncirclement } from '/episode-one/cupid-encirclement.js?v=escape-cooldown-v1';
 import { createCupidEncirclementAudio } from '/episode-one/cupid-encirclement-audio.js?v=clinic-hop-sad-v1';
@@ -24,7 +25,7 @@ import { createIdiaShadowFollow } from '/episode-one/idia-shadow-follow.js?v=202
 import { createCupidFinishes, finishCupidMesh, chooseCupidColor, chooseOrangeCupidCount } from '/episode-one/cast.js?v=chameleon-cupid-color-v1';
 import { createStylePreview } from '/episode-one/style-preview.js?v=medals';
 import { createVenusStyle } from '/episode-one/venus-style.js?v=jewelry';
-import { createPlayerMenu } from '/episode-one/player-menu.js?v=powerups-15s-once-v1';
+import { createPlayerMenu } from '/episode-one/player-menu.js?v=hud-refinement-v1';
 import { createIdiaPlayer } from '/episode-one/idia-player.js?v=chameleon-cupid-color-v1';
 import { createInteractionPromptController } from '/episode-one/interaction-prompts.js?v=inscription-focus-v1';
 
@@ -370,6 +371,7 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
             playGameOverCue();
             notices.clear();
             behaviorCoach.clear();
+            missionGuidance?.hide();
             encirclement?.reset(guards);
             gameOverDialog.showModal();
             return false;
@@ -388,6 +390,9 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
         let pickupAmountTimer;
         const notices = createNotifications(sceneRoot, () => settings.reduced);
         const { notify } = notices;
+        const missionGuidance = createMissionGuidance(document.getElementById('mission-guidance'), {
+            reduced: () => settings.reduced,
+        });
         const behaviorCoach = createBehaviorCoach({ notify, hintsEnabled: () => settings.hints });
         const venusFundPanel = sceneRoot.querySelector('.venus-fund');
         venusFundPanel?.addEventListener('toggle', () => {
@@ -430,16 +435,21 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
             const percent = Number(venusFundPanel?.dataset.percent) || 0;
             const nextTier = venusFundPanel?.querySelector('[aria-current="step"] [data-stage-name]')?.textContent?.trim() || '';
             behaviorCoach.onBronzeCollected({ percent, nextTier });
+            syncMissionGuidance();
         });
         fundDialog.addEventListener('fund-visibility', () => {
-            if (fundDialog.dataset.phase === 'complete') {
+            if (fundDialog.dataset.phase === 'complete' || fundDialog.open) {
                 notices.clear();
                 behaviorCoach.clear();
+                missionGuidance.hide();
+            } else {
+                syncMissionGuidance();
             }
         });
         window.addEventListener('pagehide', () => {
             notices.clear();
             behaviorCoach.clear();
+            missionGuidance.hide();
         });
         let auctionPanel;
         const groundSize = 240;
@@ -689,14 +699,45 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
         const venusGoals = document.getElementById('venus-goals');
         let goalActive = false;
         let goalTimer = null;
-        function showGoal(key) {
-            if (exploring || !settings.hints) return;
-            const text = venusGoals?.firstElementChild?.dataset?.[key];
-            if (!text) return;
+        function syncMissionGuidance() {
+            const clinicReady = Boolean(typeof bblCinematic !== 'undefined' && bblCinematic?.awaitingEntrance);
+            const activeGameplay = Boolean(
+                !exploring &&
+                episodeStartedAt !== null &&
+                !gameOver &&
+                !introCinematic?.active &&
+                !(typeof bblCinematic !== 'undefined' && bblCinematic?.active) &&
+                sceneEntry.getAttribute('aria-hidden') !== 'true' &&
+                fundDialog?.dataset.phase !== 'decision' &&
+                fundDialog?.dataset.phase !== 'complete' &&
+                !fundDialog?.open &&
+                !gameOverDialog?.open
+            );
+            const hidden = Boolean(
+                (!activeGameplay && !clinicReady) ||
+                introCinematic?.active ||
+                (typeof bblCinematic !== 'undefined' && bblCinematic?.active && !clinicReady) ||
+                gameOver ||
+                fundDialog?.open ||
+                gameOverDialog?.open
+            );
+            missionGuidance.update({
+                active: activeGameplay || clinicReady,
+                hidden,
+                clinicReady,
+                encircled: Boolean(typeof encirclement !== 'undefined' && encirclement?.isActive?.()),
+                announcing: Boolean(auctionPanel?.dataset.announcing),
+                blackout: sceneRoot.getAttribute('data-nepa-outage') === 'true',
+                collectedCount: Number(venusFundPanel?.dataset.lots) || 0,
+                fundPercent: Number(venusFundPanel?.dataset.percent) || 0,
+            });
+        }
+        function showGoal() {
+            if (exploring) return;
             goalActive = true;
             window.clearTimeout(goalTimer);
             goalTimer = window.setTimeout(() => { goalActive = false; }, 3500);
-            notify('goal', text);
+            syncMissionGuidance();
         }
         let identifiedHintShown = false;
         let entranceState = 'idle';
@@ -2264,6 +2305,7 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
             }
         }, syncScenePause, venusStyle, name => behaviorCoach.onUpgradeUnlocked(name), {
             onExpiring: name => notify('expiring', name),
+            onReplenished: name => notify('replenished', name),
             canActivate: () => (
                 !introCinematic?.active &&
                 !bblCinematic?.active &&
@@ -3222,6 +3264,7 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
                 startBblCinematic();
             }
             if (bblCinematic?.active) {
+                missionGuidance.hide();
                 const delta = Math.min(clock.getDelta(), 0.1);
                 if (document.hidden) return;
                 if (bblCinematic.restoring) {
@@ -3240,6 +3283,7 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
                 return;
             }
             if (typeof introCinematic !== 'undefined' && introCinematic?.active) {
+                missionGuidance.hide();
                 const delta = Math.min(clock.getDelta(), 0.1);
                 if (document.hidden) return;
                 introCinematic.update(delta);
@@ -3451,6 +3495,7 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
             renderEpisodeFrame();
             updateReadableSign();
             updateInteractionPrompts();
+            syncMissionGuidance();
         }
 
         function frameGameplayCamera(width = container.clientWidth || window.innerWidth,
@@ -3885,6 +3930,7 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
             if (!auctionPanel) throw new Error('Auction panel unavailable');
             auctionLots = JSON.parse(auctionPanel.dataset.pickups);
             showAuctionTargets();
+            syncMissionGuidance();
             ensureAnimateLoop();
         }
 

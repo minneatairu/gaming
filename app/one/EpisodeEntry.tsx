@@ -78,7 +78,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!preparing || preparedScene.current) return;
-    const url = '/episode-one.js?v=clinic-cupid-polish-v1';
+    const url = '/episode-one.js?v=hud-refinement-v1';
     const scene = import(/* webpackIgnore: true */ url).then(async (module: EpisodeSceneApi & { ready: Promise<void> }) => {
       await module.ready;
       const api: EpisodeSceneApi = {

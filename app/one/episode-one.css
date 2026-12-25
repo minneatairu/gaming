@@ -1601,18 +1601,21 @@ button.episode-map-dot:focus-visible {
     animation-play-state: paused;
 }
 
-#episode-stats[hidden] ~ :is(.venus-fund, .auction-item, #episode-timecode, #powerups-hud, #restitution-radio-hud),
-:is(.venus-fund, .auction-item, #episode-timecode, #powerups-hud, #restitution-radio-hud)[hidden] { display: none; }
+#episode-stats[hidden] ~ :is(.venus-fund, .auction-item, #episode-timecode, #powerups-hud, #mission-guidance, #restitution-radio-hud),
+:is(.venus-fund, .auction-item, #episode-timecode, #powerups-hud, #mission-guidance, #restitution-radio-hud)[hidden] { display: none; }
 
 #powerups-hud {
     position: fixed;
-    left: 50%;
-    bottom: calc(14px + env(safe-area-inset-bottom, 0px));
-    transform: translateX(-50%);
+    top: 50%;
+    right: calc(12px + env(safe-area-inset-right, 0px));
+    left: auto;
+    bottom: auto;
+    transform: translateY(-50%);
     z-index: 220;
     display: inline-flex;
-    align-items: center;
-    gap: 10px;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 12px;
     padding: 0;
     border: 0;
     border-radius: 0;
@@ -1625,9 +1628,33 @@ button.episode-map-dot:focus-visible {
 }
 .powerup-slot-wrap {
     position: relative;
-    display: flex;
+    display: inline-flex;
     align-items: center;
-    justify-content: center;
+    justify-content: flex-end;
+    gap: 6px;
+}
+.powerup-input-hint {
+    min-width: 1.35ch;
+    color: #f4e6d0;
+    font: 700 0.78rem/1 var(--app-font);
+    letter-spacing: 0.05em;
+    text-align: right;
+    text-transform: uppercase;
+    text-shadow: 0 1px 4px rgb(0 0 0 / 95%), 0 0 2px #000;
+    pointer-events: none;
+    transition: opacity 180ms ease, color 180ms ease;
+}
+.powerup-slot-wrap[data-state="locked"] .powerup-input-hint,
+.powerup-slot-wrap[data-state="exhausted"] .powerup-input-hint {
+    opacity: 0.42;
+}
+.powerup-slot-wrap[data-state="available"] .powerup-input-hint {
+    opacity: 0.96;
+    color: #fed959;
+}
+.powerup-slot-wrap[data-state="active"] .powerup-input-hint {
+    opacity: 1;
+    color: #6ee7b7;
 }
 .powerup-slot {
     --powerup-progress: 0;
@@ -1834,12 +1861,14 @@ button.episode-map-dot:focus-visible {
     50% { opacity: 0.55; }
 }
 
-/* Hover / focus tooltip (hidden at rest) */
+/* Hover / focus tooltip (opens to the left of the center-right power-ups stack) */
 .powerup-tooltip {
     position: absolute;
-    left: 50%;
-    bottom: calc(100% + 10px);
-    transform: translate(-50%, 4px);
+    right: calc(100% + 12px);
+    top: 50%;
+    left: auto;
+    bottom: auto;
+    transform: translate(4px, -50%);
     width: max-content;
     max-width: min(14.5rem, calc(100vw - 24px));
     padding: 8px 10px;
@@ -1864,7 +1893,7 @@ button.episode-map-dot:focus-visible {
 .powerup-slot[data-tooltip-open="true"] + .powerup-tooltip {
     opacity: 1;
     visibility: visible;
-    transform: translate(-50%, 0);
+    transform: translate(0, -50%);
 }
 .powerup-tooltip-head {
     display: flex;
@@ -1912,29 +1941,127 @@ button.episode-map-dot:focus-visible {
     color: #6ee7b7;
 }
 
+@media (max-height: 700px), (max-width: 760px) {
+    #powerups-hud {
+        right: calc(8px + env(safe-area-inset-right, 0px));
+        gap: 8px;
+    }
+    .powerup-slot {
+        width: 62px;
+        height: 62px;
+    }
+    .powerup-icon {
+        width: 52px;
+        height: 52px;
+    }
+    .powerup-input-hint {
+        font-size: 0.72rem;
+    }
+}
 @media (pointer: coarse) and (max-width: 640px) {
     #powerups-hud {
-        bottom: calc(8.4rem + env(safe-area-inset-bottom, 0px));
+        top: 50%;
+        right: calc(8px + env(safe-area-inset-right, 0px));
+        bottom: auto;
+        transform: translateY(-50%);
         gap: 8px;
         padding: 0;
     }
     .powerup-slot {
-        width: 64px;
-        height: 64px;
+        width: 60px;
+        height: 60px;
     }
     .powerup-icon {
-        width: 54px;
-        height: 54px;
+        width: 50px;
+        height: 50px;
     }
 }
 @media (prefers-reduced-motion: reduce) {
     .powerup-slot,
     .powerup-icon,
+    .powerup-input-hint,
     .powerup-tooltip,
     .powerup-ring,
     .powerup-ring-fill {
         transition: none;
         animation: none;
+    }
+}
+
+/* Dedicated bottom-center mission guidance (fixed directly above the auctioneer subtitle lane) */
+#mission-guidance {
+    position: fixed;
+    left: 50%;
+    bottom: calc(6.5rem + env(safe-area-inset-bottom, 0px));
+    transform: translateX(-50%);
+    z-index: 215;
+    width: max-content;
+    max-width: min(calc(100vw - 24rem), 38rem);
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    box-shadow: none;
+    text-align: center;
+    pointer-events: none;
+    user-select: none;
+    opacity: 1;
+    transition: opacity 220ms ease;
+}
+#mission-guidance[hidden] {
+    display: none;
+}
+#mission-guidance[data-visible="false"],
+#mission-guidance[data-transitioning="true"] {
+    opacity: 0;
+}
+.mission-guidance-text {
+    margin: 0;
+    color: #f4e6d0;
+    font: 700 clamp(0.95rem, 1.35vw, 1.24rem)/1.28 var(--app-font);
+    letter-spacing: 0.015em;
+    text-align: center;
+    text-wrap: balance;
+    white-space: normal;
+    text-shadow: 0 2px 8px rgb(0 0 0 / 92%), 0 0 3px rgb(0 0 0 / 96%);
+}
+.mission-guidance-key {
+    color: #fed959;
+    font-weight: inherit;
+}
+.episode-entry-scene[aria-hidden="true"] #mission-guidance,
+.episode-entry-scene[data-intro-cinematic] #mission-guidance,
+.episode-one[data-bbl-cinematic="film"] #mission-guidance,
+.episode-one:has(#fund-decision[open], #auction-game-over[open]) #mission-guidance,
+body[data-episode-screenshot="true"] #mission-guidance {
+    display: none !important;
+}
+@media (max-width: 900px) {
+    #mission-guidance {
+        bottom: calc(5.8rem + env(safe-area-inset-bottom, 0px));
+        max-width: min(calc(100vw - 16rem), 32rem);
+    }
+}
+@media (max-width: 640px) {
+    #mission-guidance {
+        bottom: calc(5.2rem + env(safe-area-inset-bottom, 0px));
+        max-width: min(90vw, 24rem);
+    }
+    .mission-guidance-text {
+        font-size: 0.92rem;
+    }
+}
+@media (pointer: coarse) and (max-width: 640px) {
+    #mission-guidance {
+        bottom: calc(11.6rem + env(safe-area-inset-bottom, 0px));
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    #mission-guidance {
+        transition: none;
     }
 }
 
@@ -2667,13 +2794,13 @@ button.episode-map-dot:focus-visible {
 .episode-entry [data-screen=question]:has(> .intro-responses) > .prologue-copy { margin-block: auto; }
 #fund-decision[data-phase="decision"] > [data-screen="question"] > .prologue-copy { margin-top: auto; }
 #fund-decision[data-phase="decision"] > [data-screen="question"] > p:last-of-type { margin-bottom: auto; }
-.episode-entry [data-screen=question] .prologue-copy { line-height: 0.8; }
+.episode-entry [data-screen=question] .prologue-copy { line-height: 1.15; }
 .episode-entry [data-screen=question] .prologue-copy strong {
     color: var(--prologue-accent);
     -webkit-text-stroke: 1px #000;
 }
 [data-screen=question] .prologue-copy strong {
-    font-size: min(3em, 25dvh);
+    font-size: inherit;
     font-weight: inherit;
 }
 @keyframes choice-emphasis {
@@ -3998,6 +4125,10 @@ button.episode-map-dot:focus-visible {
 .episode-entry[data-cinematic="true"]::before {
     display: none;
 }
+.episode-entry[data-mission]::before,
+.episode-entry:has([data-screen="mission"], [data-screen="hold"])::before {
+    display: none;
+}
 #intro-replay[data-cinematic="true"],
 #intro-replay[data-cinematic="true"]::backdrop {
     background: transparent;
@@ -4028,11 +4159,15 @@ button.episode-map-dot:focus-visible {
     height: 100%;
     display: block;
 }
+.intro-year-leopard-image {
+    filter: grayscale(100%);
+}
 .intro-year-svg-text {
     fill: var(--prologue-accent, #10b981);
     font-family: var(--app-font);
     font-weight: 700;
     letter-spacing: -0.045em;
+    filter: drop-shadow(0 3px 16px rgb(0 0 0 / 55%));
     user-select: none;
 }
 .intro-year-kicker {
@@ -4049,6 +4184,7 @@ button.episode-map-dot:focus-visible {
     white-space: nowrap;
     text-align: center;
     -webkit-text-stroke: 0;
+    text-shadow: 0 2px 12px rgb(0 0 0 / 85%), 0 0 24px rgb(0 0 0 / 65%);
     transition: opacity 280ms ease-out;
 }
 .intro-year-statement {
@@ -4064,7 +4200,7 @@ button.episode-map-dot:focus-visible {
     font-weight: 700;
     line-height: 1.18;
     -webkit-text-stroke: 0;
-    text-shadow: 0 2px 14px rgb(0 0 0 / 70%);
+    text-shadow: 0 2px 16px rgb(0 0 0 / 88%), 0 0 28px rgb(0 0 0 / 68%);
     transition: opacity 420ms ease-out;
 }
 .intro-year-statement p {
@@ -4096,6 +4232,8 @@ button.episode-map-dot:focus-visible {
 }
 .intro-kinetic-word {
     margin: 0;
+    padding-right: 0.12em;
+    overflow: visible;
     color: var(--prologue-accent, #10b981);
     font-family: var(--app-font);
     font-size: clamp(4.2rem, min(17vw, 28dvh), 16rem);
@@ -4117,16 +4255,18 @@ button.episode-map-dot:focus-visible {
     transform: translateY(0);
 }
 .intro-but-wink {
-    display: inline-block;
+    display: inline;
     opacity: 0;
-    max-width: 0;
-    overflow: hidden;
-    vertical-align: bottom;
-    transition: opacity 280ms ease-out, max-width 360ms cubic-bezier(0.22, 1, 0.36, 1);
+    overflow: visible;
 }
 .intro-but-wink[data-visible="true"] {
     opacity: 1;
-    max-width: 0.7em;
+    animation: intro-but-blink 860ms linear infinite;
+}
+@keyframes intro-but-blink {
+    0%, 48% { opacity: 1; }
+    50%, 98% { opacity: 0; }
+    100% { opacity: 1; }
 }
 .intro-kinetic-line {
     margin: 0;
@@ -4169,7 +4309,7 @@ button.episode-map-dot:focus-visible {
     font-family: var(--app-font);
     font-size: clamp(1.45rem, min(4.2vw, 5.4dvh), 3.4rem);
     font-weight: 700;
-    line-height: 1.02;
+    line-height: 1.15;
     text-wrap: balance;
     -webkit-text-stroke: 1.2px #000;
     paint-order: stroke fill;
@@ -4177,7 +4317,7 @@ button.episode-map-dot:focus-visible {
 }
 .intro-decision-question strong {
     color: var(--prologue-accent, #10b981);
-    font-size: min(2.35em, 17dvh);
+    font-size: inherit;
     font-weight: inherit;
     -webkit-text-stroke: 1.2px #000;
     paint-order: stroke fill;
@@ -4308,7 +4448,7 @@ button.episode-map-dot:focus-visible {
 
 .intro-cinematic-overlay[data-reduced="true"] :is(.intro-kinetic-word, .intro-kinetic-line, .intro-but-wink, .intro-decision-stage) {
     transition-duration: 1ms;
-    animation-duration: 1ms;
+    animation: none;
     transform: none;
 }
 
@@ -4318,7 +4458,7 @@ button.episode-map-dot:focus-visible {
     .intro-but-wink,
     .intro-decision-stage {
         transition-duration: 1ms;
-        animation-duration: 1ms;
+        animation: none;
         transform: none;
     }
 }

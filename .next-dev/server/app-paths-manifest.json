@@ -1,0 +1,4 @@
+{
+  "/api/auctioneer/route": "app/api/auctioneer/route.js",
+  "/page": "app/page.js"
+}

@@ -70,13 +70,20 @@ test('stack keeps warnings, drops duplicate events and clears on session end', (
   assert.deepEqual(texts(), []);
 });
 
-test('sale and goal notices render in the bottom-left feed with bottom-left tones', () => {
+test('sale and event notices render in the top-left feed while ongoing goal instructions are excluded', () => {
   const { root, feed, notify, texts, tones, advance } = fixture();
   assert.equal(root.children.length, 1, 'no separate bottom-center power notice overlay should be created');
   notify('goal', 'Listen to the auctioneer.');
+  assert.deepEqual(texts(), [], 'ongoing mission instructions must not appear in top-left notifications');
   notify('sale', "You've funded 25% of the BBL!");
-  assert.deepEqual(texts(), ['Listen to the auctioneer.', "You've funded 25% of the BBL!"]);
-  assert.deepEqual(tones(), ['info', 'success']);
+  notify('replenished', 'The Giant');
+  notify('marked', 'Bronze Head');
+  assert.deepEqual(texts(), [
+    "You've funded 25% of the BBL!",
+    'The Giant replenished.',
+    'Bronze Head location marked.',
+  ]);
+  assert.deepEqual(tones(), ['success', 'success', 'info']);
   advance(5000);
   assert.ok(feed.hidden);
 });
@@ -162,13 +169,7 @@ test('behavior coach adapts tips to player habits and suppresses mastered skills
   coach.update({ dt: 7, active: true, moved: false });
   assert.match(texts().at(-1), /WASD or arrow keys/);
 
-  // 2. Moving clears idle and after 11s without playing the auctioneer, nudges Play.
-  clock += 13000;
-  advance(13000);
-  coach.update({ dt: 11, active: true, moved: true, announcing: false });
-  assert.match(texts().at(-1), /Press Play in the Auction panel/);
-
-  // 3. Announcement uses real lot name & price; wrong pickup coaches based on chances left.
+  // 2. Announcement uses real lot name & price; wrong pickup coaches based on chances left.
   coach.onAnnouncement({ name: 'Plaque of a Chief', amount: 12000 });
   assert.match(texts().at(-1), /Plaque of a Chief/);
   coach.onWrongPickup({ chances: 2, announcedName: 'Plaque of a Chief' });
@@ -176,7 +177,7 @@ test('behavior coach adapts tips to player habits and suppresses mastered skills
   coach.onWrongPickup({ chances: 1, announcedName: 'Plaque of a Chief' });
   assert.match(texts().at(-1), /Final chance/);
 
-  // 4. Long search recommends sprint first, then camera once sprint is mastered.
+  // 3. Long search recommends sprint first, then camera once sprint is mastered.
   clear();
   clock += 13000;
   coach.update({ dt: 22, active: true, moved: true, announcing: true, announcedName: 'Plaque of a Chief' });
@@ -187,7 +188,7 @@ test('behavior coach adapts tips to player habits and suppresses mastered skills
   coach.update({ dt: 22, active: true, moved: true, announcing: true, announcedName: 'Plaque of a Chief' });
   assert.match(texts().at(-1), /Press V to switch camera/);
 
-  // 5. Vehicle boarding records skill without duplicating object prompts in notifications; CUPID alerts adapt to context.
+  // 4. Vehicle boarding records skill without duplicating object prompts in notifications; CUPID alerts adapt to context.
   clear();
   coach.onBoardVehicle({ type: 'keke', v: 3 });
   assert.equal(coach.hasSkill('boardVehicle'), true);
@@ -197,7 +198,7 @@ test('behavior coach adapts tips to player habits and suppresses mastered skills
 
   clear();
   coach.onCupidApproach({ riding: false, hasUnlock: true, upgradeActive: false });
-  assert.match(texts().at(-1), /bottom bar/);
+  assert.match(texts().at(-1), /on the right/);
 
   // 6. Disabling hints pauses unsolicited tips while allowing direct unlock alerts.
   clear();

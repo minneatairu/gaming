@@ -75,6 +75,13 @@ describe('Restitution FM — Web Audio AnalyserNode and NEPA sync wiring', () =>
     assert.match(useAuctioneerSource, /source\.connect\(analyser\)/);
     assert.match(useAuctioneerSource, /analyser\.connect\(ctx\.destination\)/);
     assert.match(useAuctioneerSource, /new WeakMap<HTMLAudioElement/);
+    assert.match(useAuctioneerSource, /if \(!ctx \|\| ctx\.state !== 'running'\) return null;/);
+    assert.ok(
+      useAuctioneerSource.indexOf('const ctx = primeAudioContext(audio);') > 0 &&
+        useAuctioneerSource.indexOf('const ctx = primeAudioContext(audio);') <
+        useAuctioneerSource.indexOf("fetch('/api/auctioneer"),
+      'AudioContext must be primed synchronously inside the click gesture before awaiting /api/auctioneer',
+    );
     // Ensure only the single existing /api/auctioneer fetch exists (no duplicate ElevenLabs calls)
     const fetchMatches = useAuctioneerSource.match(/\/api\/auctioneer/g) ?? [];
     assert.equal(fetchMatches.length, 1);

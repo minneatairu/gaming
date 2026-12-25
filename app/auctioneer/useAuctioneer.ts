@@ -10,6 +10,7 @@ interface AudioAnalyserGraph {
 }
 
 // Each HTMLAudioElement can only be bound to one MediaElementAudioSourceNode in its lifetime.
+const elementContexts = new WeakMap<HTMLAudioElement, AudioContext>();
 const elementGraphs = new WeakMap<HTMLAudioElement, AudioAnalyserGraph>();
 
 function getAudioContextConstructor(): typeof AudioContext | null {
@@ -18,13 +19,49 @@ function getAudioContextConstructor(): typeof AudioContext | null {
   return window.AudioContext || win.webkitAudioContext || null;
 }
 
-function ensureAudioGraph(audio: HTMLAudioElement): AudioAnalyserGraph | null {
+// Create and resume the AudioContext synchronously inside the user's click gesture
+// (before awaiting the audio fetch) so autoplay policies never leave it suspended.
+function primeAudioContext(audio: HTMLAudioElement): AudioContext | null {
+  let ctx = elementContexts.get(audio);
+  if (!ctx) {
+    const AudioCtx = getAudioContextConstructor();
+    if (!AudioCtx) return null;
+    try {
+      ctx = new AudioCtx();
+      elementContexts.set(audio, ctx);
+    } catch {
+      return null;
+    }
+  }
+  if (ctx.state === 'suspended') {
+    void ctx.resume().catch(() => {});
+  }
+  return ctx;
+}
+
+function resumeWithTimeout(ctx: AudioContext, timeoutMs = 150): Promise<void> {
+  if (ctx.state !== 'suspended') return Promise.resolve();
+  return Promise.race([
+    ctx.resume().catch(() => {}),
+    new Promise<void>(resolve => {
+      if (typeof window !== 'undefined') window.setTimeout(resolve, timeoutMs);
+      else setTimeout(resolve, timeoutMs);
+    }),
+  ]);
+}
+
+function ensureAudioGraph(audio: HTMLAudioElement, ctx: AudioContext | null): AudioAnalyserGraph | null {
   const existing = elementGraphs.get(audio);
-  if (existing) return existing;
-  const AudioCtx = getAudioContextConstructor();
-  if (!AudioCtx) return null;
+  if (existing) {
+    if (existing.ctx.state === 'suspended') {
+      void existing.ctx.resume().catch(() => {});
+    }
+    return existing;
+  }
+  // Never hijack <audio> with createMediaElementSource unless the AudioContext is actually running;
+  // attaching to a suspended context permanently silences the HTMLAudioElement.
+  if (!ctx || ctx.state !== 'running') return null;
   try {
-    const ctx = new AudioCtx();
     const source = ctx.createMediaElementSource(audio);
     const analyser = ctx.createAnalyser();
     analyser.fftSize = 256;
@@ -61,6 +98,7 @@ export function useAuctioneer(onEnd?: () => void) {
       setCaptions(preferences.captions);
       setMuted(level <= 0);
       if (player.current) {
+        player.current.muted = level <= 0;
         player.current.volume = level;
       }
     }
@@ -86,6 +124,8 @@ export function useAuctioneer(onEnd?: () => void) {
     stop();
     const audio = player.current;
     if (!audio || id === active) return;
+    // Unlock Web Audio synchronously while still inside the click gesture.
+    const ctx = primeAudioContext(audio);
     const controller = new AbortController();
     current.current = controller;
     const { signal } = controller;
@@ -106,6 +146,7 @@ export function useAuctioneer(onEnd?: () => void) {
       signal.addEventListener('abort', () => {
         audio.pause();
         audio.removeAttribute('src');
+        audio.load();
         URL.revokeObjectURL(url);
       }, { once: true });
       audio.addEventListener('ended', () => {
@@ -115,15 +156,17 @@ export function useAuctioneer(onEnd?: () => void) {
       audio.addEventListener('error', () => fail('Unable to play this recording.'), { signal });
       const preferences = readPreferences();
       const level = volume(preferences, 'auctioneer');
+      audio.muted = level <= 0;
       audio.volume = level;
       setMuted(level <= 0);
       setCaptions(preferences.captions);
-      const graph = ensureAudioGraph(audio);
+      if (ctx) {
+        await resumeWithTimeout(ctx);
+      }
+      if (signal.aborted) return;
+      const graph = ensureAudioGraph(audio, ctx);
       if (graph) {
         setAnalyser(graph.analyser);
-        if (graph.ctx.state === 'suspended') {
-          await graph.ctx.resume().catch(() => {});
-        }
       }
       audio.src = url;
       await audio.play();

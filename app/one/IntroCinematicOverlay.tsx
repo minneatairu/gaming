@@ -130,8 +130,13 @@ type ZeroPortalProps = {
   reduced: boolean;
 };
 
+const LEOPARD_TEXTURE_URL =
+  'https://www.dropbox.com/scl/fi/1v2xe2wfj87kc6srmoud9/background2.jpeg?rlkey=7m8wdsq7d9psoh9n0mtlzgrl5&raw=1';
+
 function ZeroPortal({ zoomProgress, statementOpacity, sceneReady, reduced }: ZeroPortalProps) {
-  const maskId = useId().replace(/:/g, '');
+  const baseId = useId().replace(/:/g, '');
+  const maskId = `${baseId}-mask`;
+  const vignetteId = `${baseId}-vignette`;
   const textRef = useRef<SVGTextElement>(null);
   const [viewport, setViewport] = useState({ w: 1280, h: 720 });
   const [zeroBox, setZeroBox] = useState({
@@ -220,6 +225,8 @@ function ZeroPortal({ zoomProgress, statementOpacity, sceneReady, reduced }: Zer
   const zoomScale = reduced ? (z > 0.5 ? 40 : 1) : Math.pow(38, z);
   const portalTransform = `translate(${zeroBox.cx} ${zeroBox.cy}) scale(${zoomScale}) translate(${-zeroBox.cx} ${-zeroBox.cy})`;
   const svgOpacity = z > 0.92 ? clamp01((1 - z) / 0.08) : 1;
+  // Leopard texture is fully visible when 200 YEARS LATER / 2097 appear, then dissolves as the camera travels through the zero.
+  const leopardOpacity = reduced ? (z > 0.4 ? 0 : 1) : 1 - smoothstep(0.0, 0.62, z);
   const kickerOpacity = 1 - smoothstep(0.0, 0.24, z);
   const statementAlpha = clamp01(statementOpacity) * (1 - smoothstep(0.0, 0.14, z));
 
@@ -245,15 +252,37 @@ function ZeroPortal({ zoomProgress, statementOpacity, sceneReady, reduced }: Zer
               />
             </g>
           </mask>
+          <radialGradient id={vignetteId} cx="50%" cy="50%" r="70.71%">
+            <stop offset="30%" stopColor="#000000" stopOpacity="0" />
+            <stop offset="70%" stopColor="#000000" stopOpacity="0.62" />
+            <stop offset="100%" stopColor="#000000" stopOpacity="0.98" />
+          </radialGradient>
         </defs>
 
-        {/* Solid black matte with the interior opening of the zero punched cleanly open. */}
-        <rect
-          width={viewport.w}
-          height={viewport.h}
-          fill="#000000"
-          mask={`url(#${maskId})`}
-        />
+        {/* Matte with the interior opening of the zero punched cleanly open; monochrome leopard dissolves during zoom. */}
+        <g mask={`url(#${maskId})`}>
+          <rect
+            width={viewport.w}
+            height={viewport.h}
+            fill="#080707"
+          />
+          <g className="intro-year-leopard" style={{ opacity: leopardOpacity }}>
+            <image
+              className="intro-year-leopard-image"
+              href={LEOPARD_TEXTURE_URL}
+              x={0}
+              y={0}
+              width={viewport.w}
+              height={viewport.h}
+              preserveAspectRatio="xMidYMid slice"
+            />
+            <rect
+              width={viewport.w}
+              height={viewport.h}
+              fill={`url(#${vignetteId})`}
+            />
+          </g>
+        </g>
 
         {/* Soft black veil inside the zero until the live 3D scene has rendered its first frame. */}
         <g transform={portalTransform} style={{ opacity: sceneReady ? 0 : 1, transition: 'opacity 480ms ease-out' }}>
@@ -468,7 +497,7 @@ export default function IntroCinematicOverlay({
   // Kinetic typography visibility windows synced cleanly to each act's camera choreography.
   const venusLocal = Math.max(0, state.time - INTRO_TIMING.venusStart);
   const showBut = state.phase === 'venus' && venusLocal >= 1.5 && venusLocal <= 9.8;
-  const showButTail = state.phase === 'venus' && venusLocal >= 2.25 && venusLocal <= 4.15;
+  const showButTail = showBut;
   const showVenusStatement = state.phase === 'venus' && venusLocal >= 4.2 && venusLocal <= 10.1;
 
   const bronzeLocal = Math.max(0, state.time - INTRO_TIMING.bronzeStart);

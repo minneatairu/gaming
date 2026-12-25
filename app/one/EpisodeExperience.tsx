@@ -8,6 +8,7 @@ import { EpisodePlayerUsername } from "./PlayerUsername";
 import VenusFund from "./VenusFund";
 import AuctionItem from "./AuctionItem";
 import PowerupsHud from "./PowerupsHud";
+import MissionGuidance from "./MissionGuidance";
 import InteractionPrompt from "./InteractionPrompt";
 
 export default function EpisodeExperience() {
@@ -79,6 +80,7 @@ export default function EpisodeExperience() {
         </aside>
         <div id="episode-timecode" role="timer" aria-label="Elapsed time">00:00</div>
         <PowerupsHud />
+        <MissionGuidance />
         <VenusFund />
         <AuctionItem />
         <aside id="auction-targets" aria-labelledby="auction-targets-title" hidden>

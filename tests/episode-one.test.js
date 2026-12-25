@@ -29,12 +29,15 @@ test('Profile modal retains the leopard frame for Venus embodiments and simplifi
   assert.match(fs.readFileSync('public/episode-one/idia-player.js', 'utf8'), /\/leopard-fur\.png/);
 });
 
-test('Power-ups HUD sits at bottom-center with compact icon slots, clearance, and How to Play details', () => {
+test('Power-ups HUD sits vertically at center-right with input hints, clearance, and How to Play details', () => {
   const experience = fs.readFileSync('app/one/EpisodeExperience.tsx', 'utf8');
   assert.match(experience, /<PowerupsHud \/>/);
+  assert.match(experience, /<MissionGuidance \/>/);
 
   const hud = fs.readFileSync('app/one/PowerupsHud.tsx', 'utf8');
   assert.match(hud, /id="powerups-hud"/);
+  assert.match(hud, /aria-orientation="vertical"/);
+  assert.match(hud, /data-powerup-input/);
   assert.match(hud, /\/idiab3\.png/);
   assert.match(hud, /\/mothercupid\.png/);
   assert.match(hud, /powerup-fabric/);
@@ -42,8 +45,8 @@ test('Power-ups HUD sits at bottom-center with compact icon slots, clearance, an
   assert.match(hud, /data-powerup-timer/);
 
   const css = fs.readFileSync('app/one/episode-one.css', 'utf8');
-  assert.match(css, /#episode-stats\[hidden\]\s*~\s*:is\([^)]*#powerups-hud[^)]*\)/);
-  assert.match(css, /#powerups-hud\s*\{[^}]*left:\s*50%[^}]*bottom:[^}]*transform:\s*translateX\(-50%\)/s);
+  assert.match(css, /#episode-stats\[hidden\]\s*~\s*:is\([^)]*#powerups-hud[^)]*#mission-guidance[^)]*\)/);
+  assert.match(css, /#powerups-hud\s*\{[^}]*top:\s*50%[^}]*right:[^}]*transform:\s*translateY\(-50%\)[^}]*flex-direction:\s*column/s);
   assert.match(css, /\.powerup-slot\[data-state="locked"\]/);
   assert.match(css, /\.powerup-slot\[data-state="available"\]/);
   assert.match(css, /\.powerup-slot\[data-state="active"\]/);
@@ -51,6 +54,7 @@ test('Power-ups HUD sits at bottom-center with compact icon slots, clearance, an
 
   const notices = fs.readFileSync('public/episode-one/notifications.js', 'utf8');
   assert.match(notices, /#powerups-hud/);
+  assert.match(notices, /#mission-guidance/);
 
   const howToPlay = fs.readFileSync('components/venus-scene/HowToPlayModal.tsx', 'utf8');
   assert.match(howToPlay, /<h2>Power-ups<\/h2>/);

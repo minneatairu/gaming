@@ -5,6 +5,7 @@ export interface PowerupMeta {
   unlockRequirement: string;
   milestone?: number;
   hotkey: string;
+  gamepadKey: string;
   image?: string;
 }
 
@@ -16,6 +17,7 @@ export const POWERUPS: PowerupMeta[] = [
     unlockRequirement: 'Walk 100 m along Igùn Street',
     milestone: 100,
     hotkey: '1',
+    gamepadKey: 'LB',
     image: '/idiab3.png',
   },
   {
@@ -25,6 +27,7 @@ export const POWERUPS: PowerupMeta[] = [
     unlockRequirement: 'Walk 300 m along Igùn Street',
     milestone: 300,
     hotkey: '2',
+    gamepadKey: 'RB',
     image: '/mothercupid.png',
   },
   {
@@ -33,6 +36,7 @@ export const POWERUPS: PowerupMeta[] = [
     description: 'Hide in plain sight.',
     unlockRequirement: 'Locked',
     hotkey: '3',
+    gamepadKey: 'Y',
   },
 ];
 
@@ -42,18 +46,26 @@ export default function PowerupsHud() {
       id="powerups-hud"
       role="toolbar"
       aria-label="Power-ups"
-      aria-orientation="horizontal"
+      aria-orientation="vertical"
     >
       {POWERUPS.map(powerup => {
         const tooltipId = `powerup-tooltip-${powerup.key}`;
         return (
-          <div key={powerup.key} className="powerup-slot-wrap">
+          <div key={powerup.key} className="powerup-slot-wrap" data-state="locked">
+            <span
+              className="powerup-input-hint"
+              data-powerup-input=""
+              aria-hidden="true"
+            >
+              {powerup.hotkey}
+            </span>
             <button
               type="button"
               className="powerup-slot"
               data-powerup={powerup.key}
               data-state="locked"
               data-hotkey={powerup.hotkey}
+              data-gamepad-key={powerup.gamepadKey}
               aria-label={`${powerup.title} — Locked`}
               aria-describedby={tooltipId}
               aria-pressed="false"
@@ -84,7 +96,7 @@ export default function PowerupsHud() {
             <div id={tooltipId} className="powerup-tooltip" role="tooltip">
               <div className="powerup-tooltip-head">
                 <span className="powerup-tooltip-name">{powerup.title}</span>
-                <kbd className="powerup-tooltip-key">{powerup.hotkey}</kbd>
+                <kbd className="powerup-tooltip-key" data-powerup-tooltip-key="">{powerup.hotkey}</kbd>
               </div>
               <p className="powerup-tooltip-desc">{powerup.description}</p>
               <p className="powerup-tooltip-status" data-powerup-status="">

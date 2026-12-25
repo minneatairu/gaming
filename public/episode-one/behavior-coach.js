@@ -140,7 +140,7 @@ export function createBehaviorCoach({ notify, hintsEnabled = () => true, now = (
 
   function onUpgradeUnlocked(name) {
     if (!name) return;
-    notify('unlock', `${name} unlocked — activate it from the power-ups bar below (or press 1–3).`);
+    notify('unlock', `${name} unlocked — activate it on the right (or press 1–3).`);
   }
 
   function onPowerOutage() {
@@ -202,25 +202,19 @@ export function createBehaviorCoach({ notify, hintsEnabled = () => true, now = (
       return;
     }
 
-    // 2. Player has walked around without starting the auctioneer yet.
-    if (skills.has('move') && !skills.has('playAuction') && !announcing && noAuctionTime >= 11) {
-      suggest('start-auction', 'Press Play in the Auction panel to hear which Bronze to collect.');
-      return;
-    }
-
-    // 3. Upgrade is unlocked and waiting to be equipped.
+    // 2. Upgrade is unlocked and waiting to be equipped.
     if (hasUnlock && !upgradeActive && !skills.has('equipUpgrade') && walkedTime >= 6) {
-      suggest('equip-upgrade', 'You have a power-up ready — activate it from the power-ups bar below (or press 1–3).');
+      suggest('equip-upgrade', 'You have a power-up ready — activate it on the right (or press 1–3).');
       return;
     }
 
-    // 4. Quadruped Venus mid-air double-hop tip in Chapter 2.
+    // 3. Quadruped Venus mid-air double-hop tip in Chapter 2.
     if (variant === 'Q' && !skills.has('doubleHop') && (skills.has('jump') || quadTime >= 10)) {
       suggest('quad-double-hop', 'Quadruped tip: press Space again in mid-air for a double-hop flip.');
       return;
     }
 
-    // 5. Player has been searching for an announced lot for a while — adapt to unmastered tools.
+    // 4. Player has been searching for an announced lot for a while — adapt to unmastered tools.
     if (announcing && searchTime >= 22) {
       const lotLabel = announcedName || announcedLot?.name || 'the announced Bronze';
       if (!skills.has('sprint')) {
@@ -233,9 +227,6 @@ export function createBehaviorCoach({ notify, hintsEnabled = () => true, now = (
           searchTime = 0;
           return;
         }
-      } else if (suggest('search-yellow', `Follow the gold sphere with the yellow label to collect ${lotLabel}.`, { once: false, cooldown: 40000 })) {
-        searchTime = 0;
-        return;
       }
     }
 

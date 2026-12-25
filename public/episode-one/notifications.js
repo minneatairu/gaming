@@ -26,7 +26,7 @@ function formatVehicle(value) {
 function formatApproaching(value) {
   if (!value || typeof value !== 'object') return 'CUPIDs are approaching.';
   if (value.riding) return 'CUPID below — stay on the roof until they pass.';
-  if (value.hasUnlock && !value.upgradeActive) return 'CUPID closing in — activate your unlocked power-up from the bottom bar (1–3).';
+  if (value.hasUnlock && !value.upgradeActive) return 'CUPID closing in — activate your unlocked power-up on the right (1–3).';
   if (value.idle) return 'CUPID approaching — move with WASD/arrows or hold Shift to sprint.';
   if (value.nearVehicle) return 'CUPID nearby — press Space to jump onto a vehicle roof.';
   if (value.variant === 'Q' && value.canDoubleHop) return 'CUPID ahead — double-tap Space mid-air to flip right over them.';
@@ -36,14 +36,15 @@ function formatApproaching(value) {
 
 const messages = {
   announcement: ['info', formatAnnouncement, 8000],
+  marked: ['info', name => name ? `${name} location marked.` : 'Bronze location marked.', 8000],
   nearby: ['info', formatNearby, 10000],
-  goal: ['info', text => text],
   salon: ['info', 'Just passed by Super weaving hair salon', 5000],
   sale: ['success', text => text],
   on: ['success', 'Power Back!'],
   off: ['warning', 'Power out!'],
   milestone: ['success', name => name + ' unlocked.'],
   unlock: ['success', text => text, 6000],
+  replenished: ['success', name => `${name} replenished.`, 6000],
   approaching: ['warning', formatApproaching, 18000],
   encircled: ['warning', value => value?.variant === 'Q'
     ? 'Ring around Venus! Press Space to leap out of the CUPID circle.'
@@ -59,6 +60,19 @@ const messages = {
   bus: ['info', formatVehicle, 10000],
   claimed: ['warning', 'Bronze claimed by another player.'],
 };
+
+const SUPERSEDE_TYPES = new Set([
+  'sale',
+  'milestone',
+  'wrong',
+  'announcement',
+  'marked',
+  'nearby',
+  'activated',
+  'expiring',
+  'unlock',
+  'replenished',
+]);
 
 export function createNotifications(root, reduced) {
   const feed = document.createElement('div');
@@ -94,7 +108,7 @@ export function createNotifications(root, reduced) {
     const obstacles = root.querySelectorAll(
       decision
         ? '#fund-decision .prologue-page > *'
-        : '#episode-stats, #roster-list.roster-expanded, #idia-directions, #powerups-hud, #controls-container, #restitution-radio-hud, [data-auction-caption], .auction-item, .venus-fund, .game-disclaimer'
+        : '#episode-stats, #roster-list.roster-expanded, #idia-directions, #powerups-hud, #mission-guidance, #controls-container, #restitution-radio-hud, [data-auction-caption], .auction-item, .venus-fund, .game-disclaimer'
     );
     const boxes = Array.from(obstacles, el => el.getBoundingClientRect())
       .filter(b => b.width && b.height && b.left < right + pad && b.right > left - pad);
@@ -169,7 +183,7 @@ export function createNotifications(root, reduced) {
       for (const existing of [...active]) {
         if (existing.type === 'on' || existing.type === 'off') remove(existing);
       }
-    } else if (type === 'sale' || type === 'goal') {
+    } else if (SUPERSEDE_TYPES.has(type)) {
       for (const existing of [...active]) {
         if (existing.type === type) remove(existing);
       }
@@ -177,7 +191,7 @@ export function createNotifications(root, reduced) {
     const now = performance.now();
     if (now < cooldowns.get(cooldownKey) || active.some(item => item.text === text)) return;
     const rank = { tip: 0, info: 0, success: 1, warning: 2 }[tone] ?? 0;
-    if (active.length === 3) {
+    if (active.length >= 3) {
       const lowest = active.reduce((a, b) => a.rank <= b.rank ? a : b);
       if (lowest.rank > rank) return;
       remove(lowest);
