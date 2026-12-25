@@ -3997,23 +3997,34 @@ body[data-episode-screenshot="true"] #mission-guidance {
     margin-inline: auto;
 }
 
-#bbl-cinematic {
+:root {
+    --bbl-letterbox-height: 9%;
+}
+#bbl-cinematic,
+.bbl-letterbox-frame {
     position: fixed;
     inset: 0;
-    z-index: 460;
     pointer-events: none;
+}
+#bbl-cinematic {
+    z-index: 460;
+}
+.bbl-letterbox-frame {
+    z-index: 10;
+    overflow: hidden;
 }
 #bbl-cinematic [hidden], #bbl-cinematic[hidden] { display: none; }
 .bbl-letterbox {
     position: absolute;
     inset-inline: 0;
-    height: 9%;
+    height: var(--bbl-letterbox-height, 9%);
     background: #000;
     transition: transform .55s ease;
 }
 .bbl-letterbox-top { top: 0; transform: translateY(-100%); }
 .bbl-letterbox-bottom { bottom: 0; transform: translateY(100%); }
-.episode-one[data-bbl-cinematic="film"] .bbl-letterbox { transform: translateY(0); }
+.episode-one[data-bbl-cinematic="film"] .bbl-letterbox,
+.episode-entry[data-bbl-cinematic="film"] .bbl-letterbox { transform: translateY(0); }
 
 .episode-one :is(#episode-hud, #idia-directions, #street-read-prompt, #world-interaction-prompt, #controls-container,
     #scene-status-notice, #idia-player-status, #roster-list, #venus-goals, .game-notices,
@@ -4102,6 +4113,7 @@ body[data-episode-screenshot="true"] #mission-guidance {
     --depth: 4px;
     pointer-events: auto;
 }
+.episode-entry[data-reduced] .bbl-letterbox { transition-duration: 0s; }
 @media (prefers-reduced-motion: reduce) {
     .bbl-letterbox, .episode-one[data-bbl-cinematic] * { transition-duration: 0s; }
     #bbl-achievement { animation: none; }
@@ -4149,12 +4161,25 @@ body[data-episode-screenshot="true"] #mission-guidance {
 .episode-entry :is([data-screen="mission"], [data-screen="hold"]) {
     text-shadow: 0 2px 18px rgb(0 0 0 / 82%), 0 0 32px rgb(0 0 0 / 48%);
 }
+.episode-entry[data-bbl-cinematic="film"] .prologue-page[data-screen="hold"] {
+    padding-top: calc(var(--bbl-letterbox-height, 9%) + clamp(16px, 3dvh, 36px));
+    padding-bottom: calc(var(--bbl-letterbox-height, 9%) + max(20px, env(safe-area-inset-bottom), 3dvh));
+}
+@media (max-height: 530px) and (orientation: landscape) {
+    .episode-entry[data-bbl-cinematic="film"] .prologue-page[data-screen="hold"] {
+        padding-top: calc(var(--bbl-letterbox-height, 9%) + 12px);
+        padding-bottom: calc(var(--bbl-letterbox-height, 9%) + max(12px, env(safe-area-inset-bottom)));
+    }
+}
 #intro-replay[data-cinematic="true"],
 #intro-replay[data-cinematic="true"]::backdrop {
     background: transparent;
 }
 #intro-replay[data-cinematic="true"] {
     --prologue-accent: #B5D8F0;
+}
+#intro-replay[data-cinematic="true"] .exit-replay {
+    top: calc(var(--bbl-letterbox-height, 9%) + max(10px, env(safe-area-inset-top)));
 }
 
 .intro-cinematic-overlay {
@@ -4234,10 +4259,10 @@ body[data-episode-screenshot="true"] #mission-guidance {
 /* Act 2 & Act 3: Kinetic Shot-Timed Typography */
 .intro-shot-copy {
     position: absolute;
-    inset: 0;
+    inset: var(--bbl-letterbox-height, 9%) 0;
     display: flex;
     flex-direction: column;
-    padding: clamp(24px, 6dvh, 72px) clamp(24px, 6vw, 88px);
+    padding: clamp(16px, 3dvh, 40px) clamp(24px, 6vw, 88px);
     pointer-events: none;
 }
 .intro-shot-copy--venus {
@@ -4245,7 +4270,7 @@ body[data-episode-screenshot="true"] #mission-guidance {
     align-items: flex-start;
     text-align: left;
     gap: clamp(8px, 1.8dvh, 22px);
-    padding-bottom: clamp(44px, 9dvh, 96px);
+    padding-bottom: clamp(24px, 4.5dvh, 52px);
 }
 .intro-shot-copy--bronze {
     justify-content: center;
@@ -4316,12 +4341,12 @@ body[data-episode-screenshot="true"] #mission-guidance {
 /* Act 4: Decision Stage & Freestanding FUND / HOLD Selection */
 .intro-decision-stage {
     position: absolute;
-    inset: 0;
+    inset: var(--bbl-letterbox-height, 9%) 0;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: space-between;
-    padding: clamp(32px, 7dvh, 78px) clamp(20px, 5vw, 80px) clamp(40px, 8dvh, 88px);
+    padding: clamp(18px, 3.5dvh, 44px) clamp(20px, 5vw, 80px) clamp(22px, 4.5dvh, 52px);
     text-align: center;
     pointer-events: auto;
     animation: prologue-fade 520ms ease-out both;
@@ -4419,7 +4444,7 @@ body[data-episode-screenshot="true"] #mission-guidance {
 /* Replay completion freestanding return link */
 .intro-replay-complete {
     position: absolute;
-    inset: auto 0 clamp(44px, 9dvh, 96px);
+    inset: auto 0 calc(var(--bbl-letterbox-height, 9%) + clamp(20px, 4dvh, 48px));
     display: flex;
     justify-content: center;
     pointer-events: auto;
@@ -4429,7 +4454,7 @@ body[data-episode-screenshot="true"] #mission-guidance {
 .intro-skip-control {
     position: absolute;
     right: max(22px, env(safe-area-inset-right));
-    bottom: max(18px, env(safe-area-inset-bottom));
+    bottom: calc(var(--bbl-letterbox-height, 9%) + max(14px, env(safe-area-inset-bottom)));
     z-index: 4;
     pointer-events: auto;
     padding: 8px 12px;
@@ -4460,10 +4485,13 @@ body[data-episode-screenshot="true"] #mission-guidance {
 }
 
 @media (max-width: 720px) {
+    .intro-shot-copy--venus {
+        padding-bottom: clamp(44px, 7.5dvh, 64px);
+    }
     .intro-shot-copy--bronze {
         max-width: 88vw;
         justify-content: flex-end;
-        padding-bottom: clamp(56px, 12dvh, 108px);
+        padding-bottom: clamp(44px, 7.5dvh, 64px);
     }
     .intro-decision-options {
         gap: clamp(28px, 10vw, 64px);

@@ -339,3 +339,34 @@ test('episode-one.js keeps gameplay simulation, CUPIDs, prompts, and power-ups i
     'introCinematic must be initialized before resizeSceneRenderer() runs during scene setup',
   );
 });
+
+test('opening cinematic and HOLD reuse the Chapter I outro bbl-letterbox system and keep all UI within the visible frame between the bars', () => {
+  const experience = fs.readFileSync('app/one/EpisodeExperience.tsx', 'utf8');
+  const entry = fs.readFileSync('app/one/EpisodeEntry.tsx', 'utf8');
+  const letterbox = fs.readFileSync('app/one/CinematicLetterbox.tsx', 'utf8');
+  const css = fs.readFileSync('app/one/episode-one.css', 'utf8');
+
+  assert.match(letterbox, /className="bbl-letterbox bbl-letterbox-top"/);
+  assert.match(letterbox, /className="bbl-letterbox bbl-letterbox-bottom"/);
+  assert.match(experience, /import CinematicLetterbox from "\.\/CinematicLetterbox";/);
+  assert.match(experience, /<div id="bbl-cinematic" hidden>\s*<CinematicLetterbox \/>/);
+  assert.match(entry, /import CinematicLetterbox from '\.\/CinematicLetterbox';/);
+  assert.match(entry, /const showingLetterbox = showingCinematic \|\| screen === 'hold';/);
+  assert.match(entry, /data-bbl-cinematic=\{showingLetterbox \? 'film' : undefined\}/);
+  assert.match(entry, /<div className="bbl-letterbox-frame" aria-hidden="true">\s*<CinematicLetterbox \/>\s*<\/div>/);
+
+  // Exact bar height, color, and animation timing shared between outro and opening/HOLD
+  assert.match(css, /--bbl-letterbox-height:\s*9%;/);
+  assert.match(css, /\.bbl-letterbox\s*\{[^}]*height:\s*var\(--bbl-letterbox-height,\s*9%\);[^}]*background:\s*#000;[^}]*transition:\s*transform \.55s ease;/s);
+  assert.match(css, /\.episode-one\[data-bbl-cinematic="film"\] \.bbl-letterbox,\s*\.episode-entry\[data-bbl-cinematic="film"\] \.bbl-letterbox\s*\{\s*transform:\s*translateY\(0\);\s*\}/);
+  assert.match(css, /\.episode-entry\[data-reduced\] \.bbl-letterbox\s*\{\s*transition-duration:\s*0s;\s*\}/);
+
+  // Safe-area clearance between the bars for all opening cinematic, decision, Skip, replay, and HOLD UI
+  assert.match(css, /\.intro-shot-copy\s*\{[^}]*inset:\s*var\(--bbl-letterbox-height,\s*9%\) 0;/s);
+  assert.match(css, /\.intro-decision-stage\s*\{[^}]*inset:\s*var\(--bbl-letterbox-height,\s*9%\) 0;/s);
+  assert.match(css, /\.intro-skip-control\s*\{[^}]*bottom:\s*calc\(var\(--bbl-letterbox-height,\s*9%\) \+/s);
+  assert.match(css, /\.intro-replay-complete\s*\{[^}]*calc\(var\(--bbl-letterbox-height,\s*9%\) \+/s);
+  assert.match(css, /#intro-replay\[data-cinematic="true"\] \.exit-replay\s*\{[^}]*top:\s*calc\(var\(--bbl-letterbox-height,\s*9%\) \+/s);
+  assert.match(css, /\.episode-entry\[data-bbl-cinematic="film"\] \.prologue-page\[data-screen="hold"\]\s*\{[^}]*padding-top:\s*calc\(var\(--bbl-letterbox-height,\s*9%\) \+[^}]*padding-bottom:\s*calc\(var\(--bbl-letterbox-height,\s*9%\) \+/s);
+});
+

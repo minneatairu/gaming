@@ -38,6 +38,7 @@ const auctionImports = {
   '../auctioneer/proceeds': load('app/auctioneer/proceeds.ts', {}),
   './Runway': { default: () => null },
   './IntroCinematicOverlay': introCinematicOverlay,
+  './CinematicLetterbox': load('app/one/CinematicLetterbox.tsx', {}),
   '../../public/episode-one/intro-cinematic': introCinematicModule,
   './MissionBriefing': load('app/one/MissionBriefing.tsx', { '@/components/GameButton': gameButton, './counterAudio': { playMoneyCounterTick() {}, playMoneyCounterComplete() {} }, './funding': load('app/one/funding.ts', {}), './missionHints': load('app/one/missionHints.ts', {}) }),
   "../../public/episode-one/preferences": load("public/episode-one/preferences.js", {}),
@@ -182,14 +183,20 @@ test('Play launches the in-engine cinematic, Skip lands on freestanding FUND/HOL
 
   render();
   effects.forEach(effect => effect());
-  assert.doesNotMatch(renderToStaticMarkup(render()[1]), /role="progressbar"/);
+  const titleSection = render()[1];
+  assert.equal(titleSection.props['data-bbl-cinematic'], undefined, 'title screen must not activate letterbox bars');
+  const titleHtml = renderToStaticMarkup(titleSection);
+  assert.doesNotMatch(titleHtml, /role="progressbar"/);
+  assert.match(titleHtml, /bbl-letterbox bbl-letterbox-top/);
+  assert.match(titleHtml, /bbl-letterbox bbl-letterbox-bottom/);
 
-  // Clicking Play starts the in-engine opening cinematic (Act 1: 2097 zero-portal).
+  // Clicking Play starts the in-engine opening cinematic (Act 1: 2097 zero-portal) with letterbox bars active.
   findButton('Play')();
   const [cinematicScene, cinematicSection] = render();
   assert.equal(cinematicScene.props['data-intro-cinematic'], 'true');
   assert.equal(cinematicScene.props['aria-hidden'], true);
   assert.equal(cinematicSection.props['data-cinematic'], 'true');
+  assert.equal(cinematicSection.props['data-bbl-cinematic'], 'film', 'opening cinematic must activate shared bbl-letterbox bars');
   const openingHtml = renderToStaticMarkup(cinematicSection);
   assert.match(openingHtml, /200 YEARS LATER/);
   assert.match(openingHtml, /2097/);
@@ -198,11 +205,12 @@ test('Play launches the in-engine cinematic, Skip lands on freestanding FUND/HOL
   assert.match(openingHtml, /class="intro-skip-control"/);
   assert.doesNotMatch(openingHtml, /role="progressbar"|Previous slide|Continue/);
 
-  // Clicking Skip takes the player directly to the FUND / HOLD decision (not gameplay!).
+  // Clicking Skip takes the player directly to the FUND / HOLD decision (not gameplay!) with letterboxing retained.
   findButton('Skip')();
   const [decisionScene, decisionSection] = render();
   assert.equal(decisionScene.props['aria-hidden'], true);
   assert.equal(decisionScene.props.children.props.value.length, 0);
+  assert.equal(decisionSection.props['data-bbl-cinematic'], 'film', 'FUND/HOLD decision shot must retain letterboxing');
   const decisionHtml = renderToStaticMarkup(decisionSection);
   assert.match(decisionHtml, /Will U fund her <strong>BBL<\/strong> or hold the Benin Bronzes in the <strong>West<\/strong>\?/);
   assert.match(decisionHtml, /intro-decision-option[^>]*data-selected="false"[\s\S]*FUND/);
@@ -210,7 +218,7 @@ test('Play launches the in-engine cinematic, Skip lands on freestanding FUND/HOL
   assert.doesNotMatch(decisionHtml, /intro-decision-option[^>]*data-selected="true"/, 'neither FUND nor HOLD may be selected before interaction');
   assert.doesNotMatch(decisionHtml, /intro-skip-control/);
 
-  // Choosing HOLD hides the scene without creating an auction.
+  // Choosing HOLD hides the scene without creating an auction and retains letterbox bars throughout HOLD.
   const hold = findButton('HOLD');
   await Promise.all([hold(), hold()]);
   const [inactive, outcome] = render();
@@ -219,15 +227,21 @@ test('Play launches the in-engine cinematic, Skip lands on freestanding FUND/HOL
   assert.equal(inactive.props['data-intro-cinematic'], undefined);
   assert.equal(inactive.props['aria-hidden'], true);
   assert.equal(inactive.props.children.props.value.length, 0);
+  assert.equal(outcome.props['data-bbl-cinematic'], 'film', 'HOLD outcome sequence must retain letterboxing');
   assert.match(renderToStaticMarkup(outcome), /class="mission-amount venus-label".*aria-label="You \+ 11" aria-live="polite".*Visitors have chosen to HOLD/);
   assert.equal(assignedUsername, null);
 
-  // Reconsider returns directly to the FUND / HOLD decision shot.
+  // Reconsider returns directly to the FUND / HOLD decision shot while maintaining letterboxing.
   findButton('Reconsider')();
+  const [, reconsideredSection] = render();
+  assert.equal(reconsideredSection.props['data-bbl-cinematic'], 'film', 'Reconsider must maintain letterboxing on return to FUND/HOLD');
   await findButton('FUND')();
   assert.deepEqual(submissions, [{ visitor, choice: 'HOLD' }, { visitor, choice: 'FUND' }]);
   assert.match(assignedUsername, /^unconditional_[a-z]+$/i);
-  const missionHtml = renderToStaticMarkup(render()[1]);
+  const missionSection = render()[1];
+  assert.equal(missionSection.props['data-bbl-cinematic'], undefined, 'selecting FUND must retract letterbox bars as camera transitions into gameplay');
+  const missionHtml = renderToStaticMarkup(missionSection);
+  assert.match(missionHtml, /bbl-letterbox bbl-letterbox-top/, 'letterbox bars must remain mounted while smoothly retracting');
   assert.ok(missionHtml.includes(assignedUsername), 'Fund mission page should display the generated username');
   assert.match(missionHtml, /YOUR MISSION.*\$17,145/);
   assert.match(missionHtml, /LIQUIDATE.*WORTH OF BENIN BRONZES.*<strong>1.*Player supports the BBL/);
@@ -251,7 +265,7 @@ test('Play launches the in-engine cinematic, Skip lands on freestanding FUND/HOL
   assert.equal(activeScene.props['aria-hidden'], undefined);
   assert.equal(panel, false);
 
-  // Replay Intro starts the in-engine cinematic in replay mode and exits cleanly back to gameplay.
+  // Replay Intro starts the in-engine cinematic in replay mode with letterbox bars active and exits cleanly back to gameplay.
   const renderedAfterStart = render();
   activeScene.ref.current = { focus() {} };
   replay.ref.current = { showModal() { this.open = true; }, close() { this.open = false; } };
@@ -263,6 +277,8 @@ test('Play launches the in-engine cinematic, Skip lands on freestanding FUND/HOL
   const replayDialog = render()[2];
   assert.equal(replayDialog.props['data-cinematic'], 'true');
   const replayHtml = renderToStaticMarkup(replayDialog);
+  assert.match(replayHtml, /data-bbl-cinematic="film"/);
+  assert.match(replayHtml, /bbl-letterbox bbl-letterbox-top/);
   assert.match(replayHtml, /2097/);
   assert.doesNotMatch(replayHtml, /intro-decision-options/);
   const exitReplayBtn = findButton('Exit Replay', replayDialog);

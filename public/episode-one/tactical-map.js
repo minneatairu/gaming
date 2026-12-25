@@ -9,7 +9,7 @@ import {
 
 export const TACTICAL_MAP_ZOOM = Object.freeze({
   min: 1,
-  max: 4.5,
+  max: 10,
   step: 1.25,
   focusZoom: 2.35,
 });
@@ -60,6 +60,36 @@ export function computeOverviewCamera(bounds = DEFAULT_MAP_BOUNDS, viewportW = 8
     centerZ: (bounds.south + bounds.north) * 0.5,
     basePxPerMeter,
     zoom: TACTICAL_MAP_ZOOM.min,
+  };
+}
+
+// Compute the initial zoomed-in camera when opening the expanded map:
+// fills the available viewport while preserving isotropic architectural proportions,
+// centered on Venus's current world position (clamped cleanly within map bounds).
+export function computeInitialVenusCamera(
+  bounds = DEFAULT_MAP_BOUNDS,
+  viewportW = 800,
+  viewportH = 600,
+  venus = null,
+  padding = 0.06,
+) {
+  const overview = computeOverviewCamera(bounds, viewportW, viewportH, padding);
+  const spanX = Math.max(1e-6, bounds.east - bounds.west);
+  const spanZ = Math.max(1e-6, bounds.north - bounds.south);
+  const safeW = Math.max(1, viewportW);
+  const safeH = Math.max(1, viewportH);
+  // Fit/fill the viewport cleanly across the narrower mapped axis without distorting aspect ratio.
+  const fitPxPerMeter = Math.max(safeW / spanX, safeH / spanZ);
+  const rawZoom = fitPxPerMeter / Math.max(1e-6, overview.basePxPerMeter);
+  const targetZoom = Math.max(TACTICAL_MAP_ZOOM.focusZoom, Math.min(TACTICAL_MAP_ZOOM.max, rawZoom));
+  const focusX = Number.isFinite(venus?.x) ? venus.x : overview.centerX;
+  const focusZ = Number.isFinite(venus?.z) ? venus.z : overview.centerZ;
+  const clamped = clampCameraCenter(focusX, focusZ, targetZoom, bounds, safeW, safeH, overview.basePxPerMeter);
+  return {
+    centerX: clamped.centerX,
+    centerZ: clamped.centerZ,
+    basePxPerMeter: overview.basePxPerMeter,
+    zoom: clamped.zoom,
   };
 }
 
@@ -501,7 +531,7 @@ export function createTacticalMap({
   function recenterOnVenus() {
     if (!directory.venus) return false;
     selectedId = 'venus';
-    centerOnWorld(directory.venus.x, directory.venus.z, Math.max(targetCamera.zoom, 2.2));
+    centerOnWorld(directory.venus.x, directory.venus.z, targetCamera.zoom);
     renderDirectory();
     updateSelectionBanner();
     return true;
@@ -986,11 +1016,12 @@ export function createTacticalMap({
       const drawW = Math.max(1, bottomRight.sx - topLeft.sx);
       const drawH = Math.max(1, bottomRight.sy - topLeft.sy);
 
-      // Quantize offscreen cartography resolution so smooth zoom interpolation hits the cache 100% of frames.
+      // Quantize offscreen cartography resolution so smooth zoom interpolation hits the cache 100% of frames
+      // while staying sharp when zoomed in to fit desktop viewports (keeping height <= 4096px for mobile safety).
       const spanX = bounds.east - bounds.west;
       const spanZ = bounds.north - bounds.south;
       const aspect = spanZ / Math.max(1e-6, spanX);
-      const cacheW = 640;
+      const cacheW = Math.min(920, Math.floor(4096 / Math.max(1, aspect)));
       const cacheH = Math.round(cacheW * aspect);
       cartographyCache.renderTo(cachedMapBlitCanvas, cacheW, cacheH, 1, null);
       ctx.drawImage(cachedMapBlitCanvas, topLeft.sx, topLeft.sy, drawW, drawH);
@@ -1484,7 +1515,9 @@ export function createTacticalMap({
     }
 
     measureStage();
-    resetOverview({ snap: true });
+    const initial = computeInitialVenusCamera(bounds, viewportW, viewportH, directory.venus);
+    camera = { ...initial };
+    targetCamera = { ...initial };
     renderControlStrip();
     renderDirectory();
     updateSelectionBanner();

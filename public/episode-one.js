@@ -12,7 +12,7 @@ import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js?v=45-10
 import { createStreetAudio } from '/episode-one/street-audio.js';
 import { createIgunStreet } from '/episode-one/igun-street.js?v=restitution-fm-v1';
 import { attachMinimapCartography, computeWaypointEdgeIndicator } from '/episode-one/minimap-cartography.js?v=restitution-fm-v1';
-import { createTacticalMap } from '/episode-one/tactical-map.js?v=restitution-fm-v1';
+import { createTacticalMap } from '/episode-one/tactical-map.js?v=tactical-map-2097-v1';
 import { createHeelClick } from '/episode-one/heel-click.js?v=intro-emphasis-v1';
 import { createCastLighting } from '/episode-one/cast-lighting.js';
 import { createPopulation } from '/episode-one/population.js';

@@ -10,6 +10,7 @@ import { characterShadow } from '../../public/episode-one/character-shadow';
 import { INTRO_TIMING } from '../../public/episode-one/intro-cinematic';
 import MissionBriefing, { IntroNumber } from './MissionBriefing';
 import IntroCinematicOverlay, { INITIAL_INTRO_STATE, type IntroCinematicState } from './IntroCinematicOverlay';
+import CinematicLetterbox from './CinematicLetterbox';
 import Runway from './Runway';
 import { readPreferences } from '../../public/episode-one/preferences';
 import { AuctionContext } from './AuctionItem';
@@ -86,7 +87,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!preparing || preparedScene.current) return;
-    const baseUrl = '/episode-one.js?v=restitution-fm-v2';
+    const baseUrl = '/episode-one.js?v=tactical-map-2097-v1';
     const importWithRetry = async (maxAttempts = 3): Promise<EpisodeSceneApi & { ready: Promise<void> }> => {
       let lastError: unknown;
       for (let attempt = 0; attempt < maxAttempts; attempt++) {
@@ -419,6 +420,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
   const titleShadow = createTitleTextShadow(colors.shadow, 40);
   const titleColor = colors.primary;
   const showingCinematic = screen === 'cinematic' && (!started || replaying);
+  const showingLetterbox = showingCinematic || screen === 'hold';
 
   const intro = (!started || replaying) && (
     <section
@@ -426,6 +428,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
       style={{ ...labelStyle, '--digits': otherHolds === null ? undefined : otherHolds.length + 5 } as CSSProperties}
       data-mission={screen === 'mission' || undefined}
       data-cinematic={showingCinematic ? 'true' : undefined}
+      data-bbl-cinematic={showingLetterbox ? 'film' : undefined}
       className={fading && !started ? 'episode-entry episode-entry-exiting' : 'episode-entry'}
       data-reduced={reduced || undefined}
       aria-label="Yours Unconditionally"
@@ -437,6 +440,9 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
         if (event.target === event.currentTarget && event.animationName === 'episode-entry-exit') setStarted(true);
       }}
     >
+      <div className="bbl-letterbox-frame" aria-hidden="true">
+        <CinematicLetterbox />
+      </div>
       {screen === 'title' && <Runway visible />}
       {showingCinematic ? (
         <IntroCinematicOverlay

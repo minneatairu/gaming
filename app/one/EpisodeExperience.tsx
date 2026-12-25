@@ -10,6 +10,7 @@ import AuctionItem from "./AuctionItem";
 import PowerupsHud from "./PowerupsHud";
 import MissionGuidance from "./MissionGuidance";
 import InteractionPrompt from "./InteractionPrompt";
+import CinematicLetterbox from "./CinematicLetterbox";
 
 export default function EpisodeExperience() {
   return (
@@ -91,8 +92,7 @@ export default function EpisodeExperience() {
         </aside>
       </div>
       <div id="bbl-cinematic" hidden>
-        <div className="bbl-letterbox bbl-letterbox-top" aria-hidden="true" />
-        <div className="bbl-letterbox bbl-letterbox-bottom" aria-hidden="true" />
+        <CinematicLetterbox />
         <p id="bbl-achievement" className="venus-label" role="status" hidden>BBL Fully Funded!</p>
         <div id="bbl-clock" hidden aria-hidden="true">
           <div className="bbl-clock-readout" data-clock-readout="">
@@ -123,7 +123,7 @@ export default function EpisodeExperience() {
         <div className="tactical-map-shell">
           <header className="tactical-map-header">
             <div className="tactical-map-heading">
-              <h1 id="tactical-map-title">IGÙN STREET — 2666</h1>
+              <h1 id="tactical-map-title">IGÙN STREET, 2097</h1>
               <span id="tactical-map-zoom-readout" className="tactical-map-zoom" aria-label="Zoom level">1.0×</span>
             </div>
             <div id="tactical-map-selection" className="tactical-map-selection" role="status" aria-live="polite" hidden />

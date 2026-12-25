@@ -12,6 +12,7 @@ import {
   TACTICAL_MAP_ZOOM,
   CONTROL_HINTS,
   computeOverviewCamera,
+  computeInitialVenusCamera,
   clampCameraCenter,
   worldToScreen,
   screenToWorld,
@@ -29,7 +30,8 @@ test('Phase 3 tactical map markup, title, pause hooks, and opening triggers are 
   const css = fs.readFileSync(path.join(ROOT, 'app/one/episode-one.css'), 'utf8');
 
   assert.match(experience, /id="tactical-map-dialog"/);
-  assert.match(experience, /IGÙN STREET — 2666/);
+  assert.match(experience, /IGÙN STREET, 2097/);
+  assert.doesNotMatch(experience, /IGÙN STREET — 2666/);
   assert.match(experience, /id="tactical-map-directory"/);
   assert.match(experience, /id="tactical-map-controls"/);
   assert.match(experience, /id="tactical-map-back"/);
@@ -132,6 +134,36 @@ test('Overview camera preserves true spatial proportions and round-trips world/s
   const tenEast = worldToScreen(10, 0, cam, 1000, 800);
   const tenNorth = worldToScreen(0, 10, cam, 1000, 800);
   assert.ok(Math.abs((tenEast.sx - origin.sx) - (origin.sy - tenNorth.sy)) < 1e-6);
+});
+
+test('Opening the expanded map zooms in to fit the viewport centered on Venus and Recenter preserves zoom', () => {
+  const tacticalSource = fs.readFileSync(path.join(ROOT, 'public/episode-one/tactical-map.js'), 'utf8');
+  const venus = { x: 1.5, z: 42 };
+  const initial = computeInitialVenusCamera(DEFAULT_MAP_BOUNDS, 1100, 760, venus);
+  const overview = computeOverviewCamera(DEFAULT_MAP_BOUNDS, 1100, 760);
+
+  // Zoomed in substantially past full-street overview to fit the street width to the viewport
+  assert.ok(initial.zoom > overview.zoom);
+  assert.ok(initial.zoom >= TACTICAL_MAP_ZOOM.focusZoom);
+  assert.ok(initial.zoom <= TACTICAL_MAP_ZOOM.max);
+
+  // Centered directly on Venus's current world position
+  assert.ok(Math.abs(initial.centerX - venus.x) < 1e-6);
+  assert.ok(Math.abs(initial.centerZ - venus.z) < 1e-6);
+
+  // Preserves isotropic proportions & fixed north-up orientation
+  const vScreen = worldToScreen(venus.x, venus.z, initial, 1100, 760);
+  assert.ok(Math.abs(vScreen.sx - 550) < 1e-6);
+  assert.ok(Math.abs(vScreen.sy - 380) < 1e-6);
+  const north = worldToScreen(venus.x, venus.z + 10, initial, 1100, 760);
+  const east = worldToScreen(venus.x + 10, venus.z, initial, 1100, 760);
+  assert.ok(north.sy < vScreen.sy);
+  assert.ok(Math.abs((east.sx - vScreen.sx) - (vScreen.sy - north.sy)) < 1e-6);
+
+  // openMap initializes from computeInitialVenusCamera rather than full overview,
+  // and recenterOnVenus preserves targetCamera.zoom without resetting zoom.
+  assert.match(tacticalSource, /const initial = computeInitialVenusCamera\(bounds, viewportW, viewportH, directory\.venus\);/);
+  assert.match(tacticalSource, /function recenterOnVenus\(\) \{[\s\S]*?centerOnWorld\(directory\.venus\.x, directory\.venus\.z, targetCamera\.zoom\);/);
 });
 
 test('Camera pan and zoom stay clamped within playable Igùn Street limits', () => {
