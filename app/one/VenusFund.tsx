@@ -5,11 +5,30 @@ import Image from "next/image";
 import { useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
 import VenusMenu from "./VenusMenu";
 import ChapterResults from "./ChapterResults";
-import { downloadCertificate } from "./certificateDownload";
+import {
+  formatCertificateLabel,
+  formatPendingCertificateLabel,
+  UUID_V4_PATTERN,
+} from "@/lib/certificates";
 import { usePlayerUsername } from "./PlayerUsername";
 import { playMoneyCounterTick } from "./counterAudio";
 import { creditFund, dollars, emptyFund, finances, tiers, usd, type BronzeSale } from "./funding";
 import { readPreferences } from "../../public/episode-one/preferences";
+
+function ensureCertificateVisitor(): string | null {
+  if (typeof window === "undefined") return null;
+  const key = "bbl-intro-visitor";
+  try {
+    const existing = window.localStorage.getItem(key);
+    if (existing && UUID_V4_PATTERN.test(existing)) return existing;
+    if (typeof window.crypto?.randomUUID !== "function") return null;
+    const next = window.crypto.randomUUID();
+    window.localStorage.setItem(key, next);
+    return next;
+  } catch {
+    return typeof window.crypto?.randomUUID === "function" ? window.crypto.randomUUID() : null;
+  }
+}
 
 function Receipt({ index, rows, paid, back }: {
   index: number;
@@ -106,8 +125,42 @@ export default function VenusFund() {
     return () => modal.removeEventListener("bbl-completion-ready", showResults);
   }, []);
 
-  const [downloadingCertificate, setDownloadingCertificate] = useState(false);
-  const [downloadedCertificate, setDownloadedCertificate] = useState(false);
+  const certificateVisible = ending === "certificate" || phase === "complete";
+  const certificateChapter = phase === "complete" && fund.decision === "INVEST" ? 2 : 1;
+  const [certificateNumbers, setCertificateNumbers] = useState<Record<number, string>>({});
+  const issuedCertificateCode = certificateNumbers[certificateChapter] ?? null;
+
+  useEffect(() => {
+    if (!certificateVisible || issuedCertificateCode) return;
+    const visitor = ensureCertificateVisitor();
+    if (!visitor) return;
+    const controller = new AbortController();
+    fetch("/api/certificates", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        visitor,
+        chapter: certificateChapter,
+        username: username ?? undefined,
+      }),
+      signal: controller.signal,
+    })
+      .then(async response => {
+        if (!response.ok) return null;
+        return (await response.json()) as { certificateNumber?: unknown };
+      })
+      .then(data => {
+        const issued = data?.certificateNumber;
+        if (typeof issued === "string" && issued.length > 0) {
+          setCertificateNumbers(prev => ({
+            ...prev,
+            [certificateChapter]: issued,
+          }));
+        }
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [certificateVisible, certificateChapter, issuedCertificateCode, username]);
 
   function continueToChapterTwo() {
     setEnding("question");
@@ -117,26 +170,6 @@ export default function VenusFund() {
     credit("INVEST");
     setEnding(null);
     dialog.current?.dispatchEvent(new CustomEvent("bbl-completion-exit", { detail: { choice: "INVEST" } }));
-  }
-
-  async function handleDownloadCertificate() {
-    if (downloadingCertificate) return;
-    setDownloadingCertificate(true);
-    try {
-      await downloadCertificate({
-        username: username ?? "The player",
-        lots,
-        proceeds,
-        personal,
-        balance,
-      });
-      setDownloadedCertificate(true);
-      window.setTimeout(() => setDownloadedCertificate(false), 2200);
-    } catch (error) {
-      console.warn("Could not download BBL certificate", error);
-    } finally {
-      setDownloadingCertificate(false);
-    }
   }
 
   const returning = useRef<number | null>(null);
@@ -325,6 +358,14 @@ export default function VenusFund() {
             <span className="cert-corner cert-corner-br" aria-hidden="true">
               <svg viewBox="0 0 48 48" fill="none"><path d="M2 46V7a5 5 0 0 1 5-5h39M7 46V12a5 5 0 0 1 5-5h34M13 46V16a3 3 0 0 1 3-3h30" stroke="currentColor" strokeWidth="1.1" /><path d="M13 13l5 5M7 22h6M22 7v6" stroke="currentColor" strokeWidth="1" /><circle cx="13" cy="13" r="2.2" fill="currentColor" /></svg>
             </span>
+            <p
+              className="cert-number"
+              data-cert-number={issuedCertificateCode ?? undefined}
+            >
+              {issuedCertificateCode
+                ? formatCertificateLabel(issuedCertificateCode)
+                : formatPendingCertificateLabel(certificateChapter)}
+            </p>
             <header className="cert-header">
               <svg className="cert-crest" viewBox="0 0 96 48" fill="none" aria-hidden="true">
                 <path d="M14 31c8-2 14-8 17-16-4 8-2 15 4 20M82 31c-8-2-14-8-17-16 4 8 2 15-4 20" stroke="currentColor" strokeWidth="1.15" strokeLinecap="round" />
@@ -395,14 +436,6 @@ export default function VenusFund() {
             </div>
           </article>
           <div className="fund-certificate-action">
-            <GameButton
-              type="button"
-              id="download-bbl-certificate"
-              disabled={downloadingCertificate}
-              onClick={handleDownloadCertificate}
-            >
-              {downloadingCertificate ? "Preparing…" : downloadedCertificate ? "Downloaded" : "Download Certificate"}
-            </GameButton>
             {ending === "certificate" ? (
               <>
                 <GameButton type="button" onClick={continueToChapterTwo}>Continue to Chapter II</GameButton>

@@ -15,15 +15,24 @@ describe('Restitution FM — placement & exterior landmark structure', () => {
     assert.match(igunStreetSource, /!house\.isRestitutionFmSlot && \(house\.c === PINK \|\| house\.c === '#A97772'\)/);
   });
 
-  it('recreates the reference architectural form with central terracotta rotunda, columns, curved steps, and flanking wings', () => {
+  it('recreates the reference architectural form with terracotta open-brickwork rotunda, terracotta columns & steps, continuous Igùn Street stucco walls to y = 0, and updated curved signage', () => {
     assert.match(igunStreetSource, /const TERRACOTTA = '#8E3728'/);
     assert.match(igunStreetSource, /const CREAM_STUCCO = '#CAB89E'/);
-    assert.match(igunStreetSource, /const JADE_GREEN = '#2A7A60'/);
     assert.match(igunStreetSource, /const GREEN_GLASS = '#2D8A57'/);
+    assert.match(igunStreetSource, /box\(wingCenterX, 0, wingCenterZ, wingW, wingH, wingD, CREAM_STUCCO, 9\)/);
+    assert.match(igunStreetSource, /box\(connX, 0, connZ, rearX - 9\.75, 6\.79, 1\.45, CREAM_SHADOW, 9\)/);
+    assert.match(igunStreetSource, /box\(8\.85, 0, cz \+ dir \* 2\.95, 1\.18, 0\.72, 0\.72, CREAM_STUCCO, 9\)/);
+    assert.doesNotMatch(igunStreetSource, /CHOC_PLINTH|JADE_GREEN|#463026|#2A7A60|#7A6C5C/);
+    assert.doesNotMatch(igunStreetSource, /box\(wingCenterX, 1\.22, wingCenterZ/);
     assert.match(igunStreetSource, /for \(const ang of \[-1\.02, -0\.51, 0, 0\.51, 1\.02\]\)/);
-    assert.match(igunStreetSource, /IGÙN STREET, BENIN CITY/);
-    assert.match(igunStreetSource, /RESTITUTION FM/);
-    assert.match(igunStreetSource, /100% REPATRIATED\. 100% AUTHENTIC\./);
+    assert.match(igunStreetSource, /cylBand\(colX, colZ, 0\.140, 0\.136, 1\.78, 2\.88, 8, Math\.PI, -Math\.PI, TERRACOTTA, 9\)/);
+    assert.match(igunStreetSource, /cylBand\(cx, cz, rStep, rStep, y0, y1, 16, 1\.24, -1\.24, TERRACOTTA, 9\)/);
+    assert.match(igunStreetSource, /'89\.7'/);
+    assert.match(igunStreetSource, /'RESTITUTION FM'/);
+    assert.match(igunStreetSource, /'THE VOICE OF UNCONDITIONAL RESTITUTION'/);
+    assert.doesNotMatch(igunStreetSource, /IGÙN STREET, BENIN CITY/);
+    assert.doesNotMatch(igunStreetSource, /100% REPATRIATED\. 100% AUTHENTIC\./);
+    assert.doesNotMatch(igunStreetSource, /rotundaWindowSpecs/);
   });
 
   it('includes lightweight radio transmission infrastructure: angled satellite dish, red-and-white lattice tower, smaller antennas, and blinking red lights', () => {
@@ -47,11 +56,15 @@ describe('Restitution FM — placement & exterior landmark structure', () => {
 });
 
 describe('Restitution FM — lighting, ON AIR signage, and NEPA integration', () => {
-  it('illuminates main signage at night, renders ON AIR sign & lit windows, and switches them off during NEPA outages', () => {
+  it('illuminates main signage at night, renders a ticking neon ON AIR marquee & lit windows, removes the perpendicular blade, and switches off during NEPA outages', () => {
     assert.match(igunStreetSource, /const stationPowered = !nepa;/);
     assert.match(igunStreetSource, /const signIlluminated = stationPowered && settings\.street > 0\.05;/);
     assert.match(igunStreetSource, /draw\(restitutionFm\.fasciaMesh, signIlluminated \? 1 : 12, restitutionFm\.fasciaTexture\);/);
-    assert.match(igunStreetSource, /stationPowered \? restitutionFm\.onAirLitTexture : restitutionFm\.onAirOffTexture/);
+    assert.match(igunStreetSource, /restitutionFm\.onAirTicker = \{/);
+    assert.match(igunStreetSource, /message: 'ON AIR'/);
+    assert.match(igunStreetSource, /makeNeonFace\(onAirSpec\)/);
+    assert.match(igunStreetSource, /if \(restitutionFm\.onAirTicker\) \{\s*const sign = restitutionFm\.onAirTicker;[\s\S]*?draw\(sign\.mesh, 13, sign\.texture\);/);
+    assert.doesNotMatch(igunStreetSource, /bladeAng|bladeY0|bx0|Projecting perpendicular ON AIR/);
     assert.match(igunStreetSource, /if \(stationPowered && activity\) draw\(restitutionFm\.litWindowsMesh, 9\);/);
     assert.match(igunStreetSource, /if \(restitutionFm && !nepa\)/);
     // Verify no extra dynamic point lights were added inside lights() for Restitution FM
@@ -140,14 +153,14 @@ describe('Restitution FM — continuous curved open brickwork and Stick No Bills
   const episodeCss = readFileSync(new URL('../app/one/episode-one.css', import.meta.url), 'utf8');
   const episodeMarkup = readFileSync(new URL('../app/one/EpisodeExperience.tsx', import.meta.url), 'utf8');
 
-  it('replaces the solid terracotta upper semicylindrical wall with continuous curved open brickwork reusing Igùn Street patterns', () => {
+  it('replaces the solid terracotta upper semicylindrical wall with continuous curved terracotta open brickwork reusing Igùn Street patterns', () => {
     assert.match(igunStreetSource, /function breezeBlockProfile\(pattern\)/);
     assert.match(igunStreetSource, /function curvedBreezeBlockBand\(cx, cz, outerR, depth, yBottom, yTop, aStart, aEnd, cols, rows, pattern, col\)/);
     assert.match(igunStreetSource, /const \{ pts, outer \} = breezeBlockProfile\(pattern\);/);
     assert.match(
       igunStreetSource,
-      /curvedBreezeBlockBand\(cx, cz, rotundaR, 0\.16, 3\.98, rotundaH - 0\.11, 1\.54, -1\.54, 22, 7, 'diamond'/,
-      'upper rotunda façade should wrap continuous curved diamond open brickwork around the entire 1.54..-1.54 arc',
+      /curvedBreezeBlockBand\(cx, cz, rotundaR, 0\.16, 3\.98, rotundaH - 0\.11, 1\.54, -1\.54, 22, 7, 'diamond', TERRACOTTA\)/,
+      'upper rotunda façade should wrap continuous curved terracotta diamond open brickwork around the entire 1.54..-1.54 arc',
     );
     assert.doesNotMatch(
       igunStreetSource,
@@ -156,18 +169,22 @@ describe('Restitution FM — continuous curved open brickwork and Stick No Bills
     );
   });
 
-  it('uses Stick No Bills for Restitution FM signage, radio HUD, and vehicle license plates with font-load refresh', () => {
-    // 3D Restitution FM fascia & ON AIR lightboxes
-    assert.match(igunStreetSource, /fgCtx\.font = '700 36px "Stick No Bills"/);
-    assert.match(igunStreetSource, /fgCtx\.font = '800 98px "Stick No Bills"/);
-    assert.match(igunStreetSource, /fgCtx\.font = '700 38px "Stick No Bills"/);
-    assert.match(igunStreetSource, /onAirLitCtx\.font = '800 56px "Stick No Bills"/);
-    assert.match(igunStreetSource, /onAirOffCtx\.font = '800 56px "Stick No Bills"/);
+  it('uses Stick No Bills and the matte painted deep-green / powder-pink / dark-green / warm-ivory palette for Restitution FM signage', () => {
+    // 3D Restitution FM curved matte painted fascia
+    assert.match(igunStreetSource, /fgCtx\.fillStyle = '#183F35';/);
+    assert.match(igunStreetSource, /fgCtx\.fillStyle = '#102D26';/);
+    assert.match(igunStreetSource, /fgCtx\.fillStyle = '#E9B5CB';/);
+    assert.match(igunStreetSource, /fgCtx\.fillStyle = '#F5EDDF';/);
+    assert.match(igunStreetSource, /fgCtx\.font = '700 44px "Stick No Bills"/);
+    assert.match(igunStreetSource, /fgCtx\.font = '800 108px "Stick No Bills"/);
+    assert.match(igunStreetSource, /fgCtx\.font = '700 30px "Stick No Bills"/);
+    assert.doesNotMatch(igunStreetSource, /fgCtx\.createLinearGradient/);
 
-    // On-screen radio HUD
+    // On-screen radio HUD uses the app's default font family
     const radioHudRule = episodeCss.match(/#restitution-radio-hud\s*\{[^}]*\}/);
     assert.ok(radioHudRule, 'expected #restitution-radio-hud rule');
-    assert.match(radioHudRule[0], /font-family:\s*"Stick No Bills"/);
+    assert.match(radioHudRule[0], /font-family:\s*var\(--app-font\);/);
+    assert.doesNotMatch(radioHudRule[0], /Stick No Bills/);
 
     // Vehicle license plates & font-load refresh
     assert.match(igunStreetSource, /function plateTexture\(number, existingTexture = null\)/);

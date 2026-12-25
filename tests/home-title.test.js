@@ -239,13 +239,14 @@ test('Play launches the in-engine cinematic, Skip lands on freestanding FUND/HOL
   assert.deepEqual(submissions, [{ visitor, choice: 'HOLD' }, { visitor, choice: 'FUND' }]);
   assert.match(assignedUsername, /^unconditional_[a-z]+$/i);
   const missionSection = render()[1];
-  assert.equal(missionSection.props['data-bbl-cinematic'], undefined, 'selecting FUND must retract letterbox bars as camera transitions into gameplay');
+  assert.equal(missionSection.props['data-bbl-cinematic'], 'film', 'selecting FUND must retain letterbox bars throughout the cinematic mission briefing');
+  assert.equal(missionSection.props['data-briefing-phase'], 'showing');
   const missionHtml = renderToStaticMarkup(missionSection);
-  assert.match(missionHtml, /bbl-letterbox bbl-letterbox-top/, 'letterbox bars must remain mounted while smoothly retracting');
+  assert.match(missionHtml, /bbl-letterbox bbl-letterbox-top/, 'letterbox bars must remain mounted during the mission briefing');
   assert.ok(missionHtml.includes(assignedUsername), 'Fund mission page should display the generated username');
-  assert.match(missionHtml, /YOUR MISSION.*\$17,145/);
-  assert.match(missionHtml, /LIQUIDATE.*WORTH OF BENIN BRONZES.*<strong>1.*Player supports the BBL/);
-  assert.doesNotMatch(missionHtml, /<button/);
+  assert.match(missionHtml, /YOUR MISSION[\s\S]*Liquidate[\s\S]*\$17,145[\s\S]*worth of Benin Bronzes\./);
+  assert.match(missionHtml, /<strong>1<\/strong>\s*player supports the BBL\./);
+  assert.doesNotMatch(missionHtml, /<button|games started/);
 
   const [scene, exiting] = render();
   assert.equal(scene.props.children.props.children, game);
@@ -300,11 +301,11 @@ test('mission amount advances in thousands and stops at the configured goal', ()
   assert.equal(nextAmount(amount), goal);
   assert.equal(nextAmount(goal), goal);
   const html = renderToStaticMarkup(React.createElement(Mission, { playerCount: 42, playCount: 1234, reduced: true }));
-  assert.match(html, /<strong>42<\/strong>Players support the BBL/);
+  assert.match(html, /<strong>42<\/strong>\s*players support the BBL\./);
   assert.match(html, /1,234 games started/);
   assert.match(renderToStaticMarkup(React.createElement(Mission, { playCount: 0 })), /0 games started/);
   assert.match(renderToStaticMarkup(React.createElement(Mission, { playCount: 'unavailable' })), /Play count unavailable/);
   assert.doesNotMatch(renderToStaticMarkup(React.createElement(Mission, { replay: true, playCount: 1234 })), /games started/);
   assert.doesNotMatch(html, /mission-flare|<button/);
-  assert.doesNotMatch(renderToStaticMarkup(React.createElement(Mission)), /Players support/);
+  assert.doesNotMatch(renderToStaticMarkup(React.createElement(Mission)), /players support/);
 });

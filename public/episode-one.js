@@ -1,23 +1,23 @@
 import { createGumAudio } from '/episode-one/gum-audio.js?v=realistic-pop-only';
-import { createBblCinematic } from '/episode-one/bbl-cinematic.js?v=clinic-hop-cupid-v1';
-import { createIntroCinematic } from '/episode-one/intro-cinematic.js?v=in-engine-intro-v1';
+import { createBblCinematic } from '/episode-one/bbl-cinematic.js?v=restitution-fm-v4';
+import { createIntroCinematic } from '/episode-one/intro-cinematic.js?v=briefing-cinematic-v1';
 import { createAuctionChances } from '/episode-one/auction-chances.js?v=cupid-valid-items';
-import { createNotifications } from '/episode-one/notifications.js?v=hud-refinement-v1';
+import { createNotifications } from '/episode-one/notifications.js?v=hud-hierarchy-v1';
 import { createBehaviorCoach } from '/episode-one/behavior-coach.js?v=hud-refinement-v1';
-import { createMissionGuidance } from '/episode-one/mission-guidance.js?v=hud-refinement-v1';
+import { createMissionGuidance } from '/episode-one/mission-guidance.js?v=cert-hud-polish-v1';
 import { createCharacterContacts } from '/episode-one/character-contacts.js?v=seated-blockade-v1';
 import { createCupidEncirclement } from '/episode-one/cupid-encirclement.js?v=escape-cooldown-v1';
-import { createCupidEncirclementAudio } from '/episode-one/cupid-encirclement-audio.js?v=clinic-hop-sad-v1';
+import { createCupidEncirclementAudio } from '/episode-one/cupid-encirclement-audio.js?v=restitution-fm-v4';
 import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js?v=45-105';
 import { createStreetAudio } from '/episode-one/street-audio.js';
-import { createIgunStreet } from '/episode-one/igun-street.js?v=restitution-fm-v2';
+import { createIgunStreet } from '/episode-one/igun-street.js?v=arch-clear-v1';
 import { attachMinimapCartography, computeWaypointEdgeIndicator } from '/episode-one/minimap-cartography.js?v=restitution-fm-v2';
 import { createTacticalMap } from '/episode-one/tactical-map.js?v=restitution-fm-v2';
 import { createHeelClick } from '/episode-one/heel-click.js?v=intro-emphasis-v1';
 import { createCastLighting } from '/episode-one/cast-lighting.js';
-import { createPopulation } from '/episode-one/population.js';
+import { createPopulation } from '/episode-one/population.js?v=hud-hierarchy-v1';
 import { readPreferences, volume } from '/episode-one/preferences.js?v=nepa';
-import { setupSettings } from '/episode-one/settings.js?v=pause-menu-actions';
+import { setupSettings } from '/episode-one/settings.js?v=native-pause-v1';
 import { separateCupids } from '/episode-one/cupid-collisions.js?v=street';
 import { createFundPickups } from '/episode-one/fund-pickups.js?v=contextual-prompts-v1';
 import { characterShadow } from '/episode-one/character-shadow.js';
@@ -27,7 +27,7 @@ import { createCupidFinishes, finishCupidMesh, chooseCupidColor, chooseOrangeCup
 import { createStylePreview } from '/episode-one/style-preview.js?v=medals';
 import { createVenusStyle } from '/episode-one/venus-style.js?v=jewelry';
 import { createPlayerMenu } from '/episode-one/player-menu.js?v=hud-refinement-v1';
-import { createIdiaPlayer } from '/episode-one/idia-player.js?v=chameleon-cupid-color-v1';
+import { createIdiaPlayer } from '/episode-one/idia-player.js?v=smooth-orbit-v1';
 import { createInteractionPromptController } from '/episode-one/interaction-prompts.js?v=inscription-focus-v1';
 
         import * as THREE from 'three';
@@ -219,14 +219,6 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
         let hoveredCharacter = null;
         const episodeStats = document.getElementById('episode-stats');
         const updatePopulation = createPopulation(document.getElementById('game-population'));
-        const trafficCount = document.getElementById('traffic-count');
-        let nextTrafficReadout = 0;
-        function updateTrafficReadout() {
-            if (sceneTime < nextTrafficReadout) return;
-            nextTrafficReadout = sceneTime + 0.25;
-            const value = String(street.vehicleCount());
-            if (trafficCount.textContent !== value) trafficCount.textContent = value;
-        }
         const episodeTimecode = document.getElementById('episode-timecode');
         let episodeStartedAt = null;
         let displayedEpisodeSeconds = 0;
@@ -2593,18 +2585,48 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
         });
 
         let prevTacticalMapPadPressed = false;
+        let prevPausePadPressed = false;
+        let lastPauseClosedAt = 0;
+        let settingsController = null;
+
+        function canOpenPauseMenu() {
+            return Boolean(
+                settingsController &&
+                !settingsController.isPauseOpen() &&
+                !isPaused &&
+                !document.body.hasAttribute('data-episode-screenshot') &&
+                canOpenTacticalMap()
+            );
+        }
+
+        window.addEventListener('keydown', event => {
+            if (event.key !== 'Escape' || event.repeat || event.defaultPrevented ||
+                event.altKey || event.ctrlKey || event.metaKey ||
+                event.target?.closest?.('input, textarea, select, [contenteditable]')) return;
+            if (!canOpenPauseMenu()) return;
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            settingsController.openPause();
+        }, true);
+
         function pollTacticalMapGamepadTrigger() {
             if (typeof navigator === 'undefined' || typeof navigator.getGamepads !== 'function') return;
-            let pressed = false;
+            let mapPressed = false;
+            let pausePressed = false;
             for (const pad of navigator.getGamepads()) {
-                if (pad?.connected && pad.buttons?.[8]?.pressed) {
-                    pressed = true;
-                    break;
-                }
+                if (!pad?.connected) continue;
+                if (pad.buttons?.[8]?.pressed) mapPressed = true;
+                if (pad.buttons?.[9]?.pressed) pausePressed = true;
             }
-            const justPressed = pressed && !prevTacticalMapPadPressed;
-            prevTacticalMapPadPressed = pressed;
-            if (justPressed && !tacticalMap.isOpen && canOpenTacticalMap()) {
+            const mapJustPressed = mapPressed && !prevTacticalMapPadPressed;
+            prevTacticalMapPadPressed = mapPressed;
+            const pauseJustPressed = pausePressed && !prevPausePadPressed;
+            prevPausePadPressed = pausePressed;
+            if (pauseJustPressed && canOpenPauseMenu() && performance.now() - lastPauseClosedAt > 320) {
+                settingsController.openPause();
+                return;
+            }
+            if (mapJustPressed && !tacticalMap.isOpen && canOpenTacticalMap()) {
                 tacticalMap.open({ source: 'gamepad' });
             }
         }
@@ -3654,7 +3676,6 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
             const focusFinished = updateCameraFocus(delta);
             idiaPlayer.update(delta);
             contacts.recover(idiaPlayer);
-            updateTrafficReadout();
             if (!exploring && (cupidEntranceSettling || cupidEntranceComplete) && idiaPlayer.visibleModel && !idiaPlayer.presenting) {
                 updateNotices(idiaPlayer.visibleModel.position, Math.min(delta, 0.1));
                 updateFundPickups ??= createFundPickups(THREE, rotatingWorld, GROUND_LEVEL, sceneRoot,
@@ -3982,10 +4003,15 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
             }
         };
 
-        setupSettings(settings, applySettings, paused => {
+        settingsController = setupSettings(settings, applySettings, paused => {
             manuallyPaused = paused;
             syncScenePause();
         }, {
+            onPauseClosed: () => {
+                lastPauseClosedAt = performance.now();
+                // Keep Start button edge state latched until released after resuming.
+                prevPausePadPressed = true;
+            },
             onRestartChapter: () => {
                 const url = new URL(window.location.href);
                 if (auctionLots.length) {
@@ -4036,6 +4062,10 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
                 player: idiaPlayer,
                 ground: GROUND_LEVEL,
                 reduced: () => settings.reduced,
+                viewport: () => ({
+                    width: container.clientWidth || window.innerWidth,
+                    height: container.clientHeight || window.innerHeight,
+                }),
                 onEnter: () => {
                     controls.enabled = false;
                     interactionPrompts.hide();
@@ -4090,6 +4120,23 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
             return cinema.snapshot;
         }
 
+        export function startMissionBriefing() {
+            const cinema = ensureIntroCinematic();
+            const snap = cinema.beginBriefing();
+            renderEpisodeFrame();
+            ensureAnimateLoop();
+            return snap;
+        }
+
+        export function beginGameplayHandoff() {
+            const cinema = ensureIntroCinematic();
+            ensureAnimateLoop();
+            return new Promise(resolve => {
+                cinema.beginHandoff(resolve);
+                renderEpisodeFrame();
+            });
+        }
+
         export function skipIntroCinematic() {
             const cinema = ensureIntroCinematic();
             ensureAnimateLoop();
@@ -4132,7 +4179,12 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
         // The funding decision or an explicit retry supplies the auction and starts the simulation loop.
         export function beginEpisode() {
             if (auctionPanel) return;
-            introCinematic?.stop({ restoreGameplay: false });
+            const preservePose = Boolean(introCinematic?.active && (introCinematic.phase === 'handoff' || introCinematic.phase === 'briefing'));
+            introCinematic?.stop({ restoreGameplay: false, preservePose });
+            if (preservePose) {
+                idiaPlayer.followCamera(0);
+                controls.enabled = true;
+            }
             auctionPanel = sceneRoot.querySelector('.auction-item');
             if (!auctionPanel) throw new Error('Auction panel unavailable');
             auctionLots = JSON.parse(auctionPanel.dataset.pickups);

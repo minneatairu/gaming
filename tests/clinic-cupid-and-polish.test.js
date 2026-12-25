@@ -141,6 +141,7 @@ describe('Clinic entrance Cupid hopping higher and higher with sad sounds on Ven
       soleOffset: 0.5,
     });
 
+    const igunStreetScript = readFileSync(new URL('../public/episode-one/igun-street.js', import.meta.url), 'utf8');
     const clinic = {
       side: 1,
       arrival: { x: 10, y: 0, z: 0 },
@@ -150,6 +151,8 @@ describe('Clinic entrance Cupid hopping higher and higher with sad sounds on Ven
       porch: { x: 14, y: 0, z: 0 },
       inside: { x: 16, y: 0, z: 0 },
       lookout: { x: 4, y: 3, z: -2 },
+      signBoard: { x: 11.4, y: 0, z: 3 },
+      signBoardFront: { x: 10.1, y: 0, z: 3 },
       facade: { x: 13, y: 5, z: 0 },
       facadeWidth: 10,
       facadeHeight: 10,
@@ -204,13 +207,16 @@ describe('Clinic entrance Cupid hopping higher and higher with sad sounds on Ven
     // Wait a microtask for bipedReady promise
     await Promise.resolve();
 
-    // Closer to clinic entrance than the old z + 10 spot
+    // Positioned directly in front of the clinic sign board
+    assert.equal(cupidModel.position.x, clinic.signBoardFront.x, 'clinic Cupid should spawn in front of the clinic sign board (x)');
+    assert.equal(cupidModel.position.z, clinic.signBoardFront.z, 'clinic Cupid should spawn in front of the clinic sign board (z)');
+    assert.match(igunStreetScript, /signBoardFront:\s*point\(side \* 5\.05, 0, clinic\.z\)/);
     const entranceDist = Math.hypot(
       cupidModel.position.x - clinic.approach.x,
       cupidModel.position.z - clinic.approach.z,
     );
     assert.ok(entranceDist < 5, `clinic Cupid should stand close to entrance (got dist=${entranceDist})`);
-    assert.equal(sadCues.length, 0, 'no sad hops before Venus arrives at the clinic');
+    assert.equal(sadCues.length, 0, 'no hops before Venus arrives at the clinic');
 
     // Walk Venus to the clinic entrance (achievement 0.1s + walk 1.0s)
     for (let i = 0; i < 30; i++) cinema.update(0.05);
@@ -226,11 +232,27 @@ describe('Clinic entrance Cupid hopping higher and higher with sad sounds on Ven
       }
     }
 
-    assert.ok(sadCues.length >= 4, `expected multiple sad hop cues (got ${sadCues.length})`);
+    assert.ok(sadCues.length >= 4, `expected multiple hop cues (got ${sadCues.length})`);
     assert.ok(hopPeaks.get(1) > hopPeaks.get(0), 'hop 1 must be higher than hop 0');
     assert.ok(hopPeaks.get(2) > hopPeaks.get(1), 'hop 2 must be higher than hop 1');
     assert.ok(hopPeaks.get(3) > hopPeaks.get(2), 'hop 3 must be higher than hop 2');
+
+    // When Venus confirms and enters the clinic, Cupid stops bouncing and walks away
+    assert.equal(cinema.awaitingEntrance, true, 'should be awaiting entrance before confirm');
+    const cuesBeforeEnter = sadCues.length;
+    assert.equal(cinema.confirmEntrance(), true, 'confirmEntrance should trigger Venus entering the clinic');
+    for (let i = 0; i < 20; i++) cinema.update(0.05);
+    assert.equal(sadCues.length, cuesBeforeEnter, 'Cupid must stop hopping once Venus enters the clinic');
+    assert.ok(Math.abs(cupidModel.position.y - 0.5) < 0.01, `Cupid should settle back on the ground (got y=${cupidModel.position.y})`);
+    assert.ok(Math.abs(cupidModel.position.z - clinic.signBoardFront.z) > 1.5, 'Cupid should be walking away along the street');
+
+    // Advance until Cupid walks completely out of frame
+    for (let i = 0; i < 220; i++) cinema.update(0.05);
+    assert.equal(cupidModel.visible, false, 'Cupid should hide once it has walked away out of frame');
+    assert.equal(sadCues.length, cuesBeforeEnter, 'no further hop cues after Cupid leaves');
+
     assert.match(episodeScript, /companion:\s*createClinicCupid/);
     assert.match(cupidAudioScript, /playSadHop/);
+    assert.match(cupidAudioScript, /playCupidExcitement\(ctx, output, 'plead'/);
   });
 });

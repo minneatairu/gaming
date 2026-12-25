@@ -379,35 +379,33 @@ test('Chapter I completion displays results screen with live stats and opt-in ce
   assert.match(scene, /selectedIdia = 'Q';/);
 });
 
-test('Epilogue skip label, Bureau certificate fit & download, and CUPID seated rest mode on BBL funding', () => {
+test('Epilogue text-only skip, Bureau certificate fit & numbering, centered Game Over button, and CUPID seated rest mode on BBL funding', () => {
   const experience = fs.readFileSync('app/one/EpisodeExperience.tsx', 'utf8');
   const venusFund = fs.readFileSync('app/one/VenusFund.tsx', 'utf8');
+  const layout = fs.readFileSync('app/layout.tsx', 'utf8');
   const css = fs.readFileSync('app/one/episode-one.css', 'utf8');
 
-  // 1. Skip Cinematic -> Skip Epilogue
-  assert.match(experience, /id="bbl-skip">Skip Epilogue</);
+  // 1. Skip Epilogue is text-only with transparent background and no shadow
+  assert.match(experience, /<button type="button" id="bbl-skip">Skip Epilogue<\/button>/);
   assert.doesNotMatch(experience, /Skip Cinematic/);
+  assert.match(css, /#bbl-skip\s*\{[^}]*background:\s*transparent;[^}]*box-shadow:\s*none;[^}]*text-shadow:\s*none;/s);
 
-  // 2. Bureau of Unconditional Repatriation
+  // 2. Bureau of Unconditional Repatriation & Download Certificate removed
   assert.match(venusFund, /Bureau of Unconditional Repatriation/);
   assert.doesNotMatch(venusFund, /Ministry of Unconditional Repatriation/);
+  assert.doesNotMatch(venusFund, /id="download-bbl-certificate"/);
+  assert.doesNotMatch(venusFund, /Download Certificate/);
 
-  // 3. Certificate sized to fit viewport without scrolling
+  // 3. Certificate sized to fit viewport without scrolling & displays top-right Special Elite certificate number
   assert.match(css, /#fund-decision > \[data-screen="certificate"\]\s*\{[^}]*height:\s*100dvh;[^}]*overflow:\s*hidden;/s);
+  assert.match(layout, /fonts\.googleapis\.com\/css2\?family=Special\+Elite&display=swap/);
+  assert.match(venusFund, /className="cert-number"/);
+  assert.match(venusFund, /fetch\("\/api\/certificates"/);
+  assert.match(css, /\.fund-certificate \.cert-number\s*\{[^}]*position:\s*absolute;[^}]*font-family:\s*"Special Elite"/s);
 
-  // 4. Certificate download helper & button
-  assert.match(venusFund, /id="download-bbl-certificate"/);
-  assert.match(venusFund, /Download Certificate/);
-  const ts = require('typescript');
-  const certDownloadSrc = fs.readFileSync('app/one/certificateDownload.ts', 'utf8');
-  const certExports = {};
-  new Function('exports', 'require', ts.transpileModule(certDownloadSrc, {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
-  }).outputText)(certExports, () => ({ usd: v => `$${v}` }));
-  assert.equal(certExports.certificateFilename('Unconditional_Mango'), 'bbl-certificate-unconditional-mango.png');
-  assert.equal(certExports.certificateFilename('  '), 'bbl-certificate-player.png');
-  assert.match(certDownloadSrc, /Bureau of Unconditional Repatriation/);
-  assert.doesNotMatch(certDownloadSrc, /Ministry of Unconditional Repatriation/);
+  // 4. Game Over "Try Again" button is centered on screen
+  assert.match(css, /#auction-game-over\[open\]\s*\{[^}]*margin:\s*auto;[^}]*align-items:\s*center;[^}]*justify-content:\s*center;/s);
+  assert.match(css, /\.auction-game-over-actions\s*\{[^}]*display:\s*flex;[^}]*justify-content:\s*center;/s);
 
   // 5. CUPIDs switch into keke-CUPID seated rest mode when BBL is funded
   assert.match(scene, /enterRestMode\(instant = false\)/);
@@ -428,6 +426,7 @@ test('persistent gameplay HUD sits directly over the game environment without ba
     /\.venus-fund,\s*\.auction-item\s*\{[^}]*padding:\s*0;[^}]*border:\s*0;[^}]*background:\s*transparent;[^}]*backdrop-filter:\s*none;/s,
     /#auction-targets\s*\{[^}]*padding:\s*0;[^}]*border:\s*0;[^}]*background:\s*transparent;[^}]*backdrop-filter:\s*none;/s,
     /#auction-chances\s*\{[^}]*padding:\s*0;[^}]*border:\s*0;[^}]*background:\s*transparent;[^}]*backdrop-filter:\s*none;/s,
+    /#game-population\s*\{[^}]*padding:\s*0;[^}]*border:\s*0;[^}]*background:\s*transparent;[^}]*backdrop-filter:\s*none;/s,
   ];
 
   for (const pattern of framelessSelectors) {
@@ -771,6 +770,28 @@ test('minimap scrolls smoothly around Venus along both axes, clamps at bounds, c
   assert.match(css, /#episode-scene-map\s*\{[^}]*overflow:\s*hidden;/s);
   assert.match(css, /#episode-scene-map\[data-scrolling\]\s*:is\([^)]*\.episode-map-dot[^)]*\.episode-map-vehicle[^)]*#episode-map-clinic\)\s*\{\s*transition:\s*none;\s*\}/s);
 });
+
+test('gameplay HUD keeps only pseudonym above minimap and places CUPID and online counters beneath BBL fund', () => {
+  const markup = fs.readFileSync('app/one/EpisodeExperience.tsx', 'utf8');
+  const statsBlock = markup.slice(markup.indexOf('<aside id="episode-stats"'), markup.indexOf('</aside>') + 8);
+  assert.match(statsBlock, /<EpisodePlayerUsername \/>\s*<div role="group" id="episode-scene-map"/);
+  assert.match(statsBlock, /id="auction-chances"/);
+  assert.doesNotMatch(statsBlock, /id="game-population"|data-online|data-npcs|traffic-count|Players|CUPIDs|Vehicles/);
+
+  const hudBlock = markup.slice(markup.indexOf('<div id="episode-hud">'), markup.indexOf('<div id="bbl-cinematic"'));
+  assert.match(hudBlock, /<VenusFund \/>\s*<div id="game-population"[^>]*className="episode-population-meta"[^>]*>[\s\S]*?data-npcs=""[\s\S]*?className="episode-online-dot"[\s\S]*?data-online=""[\s\S]*?<\/div>\s*<AuctionItem \/>/);
+
+  const css = fs.readFileSync('app/one/episode-one.css', 'utf8');
+  assert.match(css, /#episode-stats\[hidden\]\s*~\s*:is\([^)]*\.venus-fund[^)]*#game-population[^)]*\)/);
+  assert.match(css, /#game-population\s*\{[^}]*align-items:\s*flex-end;[^}]*text-align:\s*right;/s);
+  assert.match(css, /\.episode-online-dot\s*\{[^}]*border-radius:\s*50%;[^}]*background:\s*#16b783;/s);
+  assert.match(css, /#episode-scene-map\s*\{[^}]*margin:\s*0;/s);
+  assert.doesNotMatch(css, /#traffic-count/);
+
+  const notices = fs.readFileSync('public/episode-one/notifications.js', 'utf8');
+  assert.match(notices, /#game-population/);
+});
+
 
 
 

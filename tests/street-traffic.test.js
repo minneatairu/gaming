@@ -2,28 +2,21 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 
-test('runtime panel shows the vehicle total below population counts and refreshes every quarter second', () => {
+test('vehicle count is removed from the persistent HUD while street.vehicleCount and the expanded map directory retain live vehicles', () => {
   const markup = fs.readFileSync('app/one/EpisodeExperience.tsx', 'utf8');
-  const panel = markup.match(/<dl id="game-population"[^>]*>([\s\S]*?)<\/dl>/)[1];
-  assert.deepEqual([...panel.matchAll(/<dt>([^<]+)<\/dt>/g)].map(match => match[1]),
-    ['Runtime', 'Players', 'CUPIDs', 'Vehicles']);
+  assert.doesNotMatch(markup, /id="traffic-count"|<dt>Vehicles<\/dt>/);
+  const runtime = fs.readFileSync('public/episode-one.js', 'utf8');
+  assert.doesNotMatch(runtime, /traffic-count|updateTrafficReadout/);
+  const tacticalMap = fs.readFileSync('public/episode-one/tactical-map.js', 'utf8');
+  assert.match(tacticalMap, /label:\s*'Vehicles'/);
   const source = fs.readFileSync('public/episode-one/igun-street.js', 'utf8');
   const vehicles = [{ state: 'parked' }, { route: {} }, { state: 'cruise' }];
   const vehicleCount = new Function('traffic',
     source.slice(source.indexOf('function vehicleCount()'), source.indexOf('function reset()')) +
     'return vehicleCount;')(vehicles);
-  const runtime = fs.readFileSync('public/episode-one.js', 'utf8');
-  const field = {};
-  const update = new Function('street', 'trafficCount',
-    runtime.slice(runtime.indexOf('let nextTrafficReadout'), runtime.indexOf('const episodeTimecode')) +
-    'let sceneTime; return t => { sceneTime = t; updateTrafficReadout(); };')({ vehicleCount }, field);
-  update(0);
-  assert.equal(field.textContent, '3');
+  assert.equal(vehicleCount(), 3);
   vehicles.pop();
-  update(.1);
-  assert.equal(field.textContent, '3');
-  update(.25);
-  assert.equal(field.textContent, '2');
+  assert.equal(vehicleCount(), 2);
 });
 
 test('scripted jams wait for play and use a 10% chance per check', () => {

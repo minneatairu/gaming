@@ -134,6 +134,7 @@ export function createIntroCinematic({
   player,
   ground = -6,
   reduced = () => false,
+  viewport = null,
   onState = () => {},
   onEnter = () => {},
   onExit = () => {},
@@ -142,17 +143,29 @@ export function createIntroCinematic({
 
   let active = false;
   let replayMode = false;
+  let mode = 'intro'; // 'intro' | 'briefing' | 'handoff'
   let time = 0;
+  let briefingTime = 0;
+  let handoffTime = 0;
+  let handoffDuration = 1.25;
+  let handoffDone = false;
+  let handoffCallback = null;
   let lastSnapshot = computeIntroSnapshot(0);
   let lastSubshot = '';
   let lastPhase = '';
 
   const venusPos = vec();
   const prevVenusPos = vec();
+  const briefingVenusPos = vec();
+  let briefingGate = { x: 0, z: -11 };
+  let briefingSideBias = 1;
   const desiredCam = vec();
   const desiredTarget = vec();
   const smoothCam = vec();
   const smoothTarget = vec();
+  const handoffStartCam = vec();
+  const handoffStartTarget = vec();
+  let handoffStartFov = 50;
   const facePos = vec();
   let cameraSeeded = false;
 
@@ -469,6 +482,161 @@ export function createIntroCinematic({
     applyCamera(desiredCam, desiredTarget, delta, cut);
   }
 
+  function resolveBriefingSideBias(gate) {
+    // Keep camera on the open lateral side relative to the parked collection vehicle (~localX 3.45)
+    // and prefer the side with unobstructed clearance from walls/stalls.
+    const scale = Number.isFinite(street?.scale) && street.scale > 0 ? street.scale : 6.5;
+    const entranceZ = Number.isFinite(street?.entranceZ) ? street.entranceZ : -11;
+    const preferred = gate.x >= 3.45 ? 1 : -1;
+    const candidates = [preferred, -preferred];
+    const targetWorld = vec(
+      gate.x * 0.44 * scale,
+      ground + 1.85 * scale,
+      (entranceZ - (gate.z + 11.5)) * scale,
+    );
+    let bestSide = preferred;
+    let bestScore = -Infinity;
+    for (const side of candidates) {
+      const camLocalX = side > 0 ? Math.min(7.8, gate.x + 2.3) : Math.max(-2.2, gate.x - 2.1);
+      const camLocalZ = gate.z - 5.4;
+      const camWorld = vec(camLocalX * scale, ground + 2.75 * scale, (entranceZ - camLocalZ) * scale);
+      const clearance = typeof street?.cinematicCamera === 'function'
+        ? street.cinematicCamera(targetWorld, camWorld)
+        : 1;
+      // Penalize lines of sight that pass close to the parked collection vehicle at local (3.45, -5.0).
+      const midX = (camLocalX + gate.x) * 0.5;
+      const midZ = (camLocalZ + gate.z) * 0.5;
+      const collectorDist = Math.hypot(midX - 3.45, midZ + 5.0);
+      const score = clearance * 2 + Math.min(collectorDist, 5) * 0.35 + (side === preferred ? 0.25 : 0);
+      if (score > bestScore) {
+        bestScore = score;
+        bestSide = side;
+      }
+    }
+    return bestSide;
+  }
+
+  function evaluateBriefing(delta, hardCut = false) {
+    if (bronzeMesh) bronzeMesh.visible = false;
+    if (player?.visibleModel) {
+      player.poseForCinematic(briefingVenusPos, Math.PI, delta, true, false);
+    }
+
+    const scale = Number.isFinite(street?.scale) && street.scale > 0 ? street.scale : 6.5;
+    const entranceZ = Number.isFinite(street?.entranceZ) ? street.entranceZ : -11;
+    const drift = reduced() ? 0 : easeInOutCubic(clamp01(briefingTime / 6.5));
+
+    const startLocalX = briefingSideBias > 0
+      ? Math.min(7.8, briefingGate.x + 2.35)
+      : Math.max(-2.1, briefingGate.x - 2.1);
+    const endLocalX = briefingSideBias > 0
+      ? Math.min(7.2, briefingGate.x + 1.55)
+      : Math.max(-1.6, briefingGate.x - 1.35);
+
+    const camLocalX = lerp(startLocalX, endLocalX, drift);
+    const camLocalZ = lerp(briefingGate.z - 5.3, briefingGate.z - 6.1, drift);
+    const camLocalY = lerp(2.7, 2.95, drift);
+
+    desiredCam.set(
+      camLocalX * scale,
+      ground + camLocalY * scale,
+      (entranceZ - camLocalZ) * scale,
+    );
+    desiredTarget.set(
+      lerp(briefingGate.x * 0.42, briefingGate.x * 0.52, drift) * scale,
+      ground + lerp(1.92, 1.72, drift) * scale,
+      (entranceZ - (briefingGate.z + 11.5)) * scale,
+    );
+
+    camera?.clearViewOffset?.();
+    setCameraFov(50);
+    applyCamera(desiredCam, desiredTarget, delta, hardCut || !cameraSeeded);
+    street?.setCinematicSightline?.(smoothCam, briefingVenusPos, 1.25);
+
+    return {
+      phase: 'briefing',
+      subshot: 'wide',
+      time: briefingTime,
+      actProgress: clamp01(briefingTime / 6.5),
+      zoomProgress: 1,
+      statementOpacity: 0,
+      decisionReady: false,
+      replayComplete: false,
+      ambience: 0.68,
+      heelEmphasis: 1,
+      settled: true,
+    };
+  }
+
+  function resolveGameplayPose() {
+    if (typeof player?.getGameplayCameraPose === 'function') {
+      const pose = player.getGameplayCameraPose();
+      if (pose?.position && pose?.target) return pose;
+    }
+    const scale = Number.isFinite(street?.scale) && street.scale > 0 ? street.scale : 6.5;
+    const entranceZ = Number.isFinite(street?.entranceZ) ? street.entranceZ : -11;
+    const position = vec(
+      briefingGate.x * scale,
+      ground + 3.21 * scale,
+      (entranceZ - (briefingGate.z - 7.5)) * scale,
+    );
+    const target = vec(
+      briefingGate.x * scale,
+      ground + 1.06 * scale,
+      (entranceZ - briefingGate.z) * scale,
+    );
+    return { position, target, fov: 52.97 };
+  }
+
+  function evaluateHandoff(delta) {
+    if (bronzeMesh) bronzeMesh.visible = false;
+    if (player?.visibleModel) {
+      player.poseForCinematic(briefingVenusPos, Math.PI, delta, true, false);
+    }
+
+    const rawT = handoffDuration > 0 ? clamp01(handoffTime / handoffDuration) : 1;
+    const eased = reduced() ? 1 : easeInOutCubic(rawT);
+    const targetPose = resolveGameplayPose();
+
+    smoothCam.copy(handoffStartCam).lerp(targetPose.position, eased);
+    smoothTarget.copy(handoffStartTarget).lerp(targetPose.target, eased);
+    setCameraFov(lerp(handoffStartFov, targetPose.fov ?? 52.97, eased));
+
+    const vp = typeof viewport === 'function' ? viewport() : null;
+    if (vp && vp.width > 0 && vp.height > 0 && typeof camera?.setViewOffset === 'function') {
+      camera.setViewOffset(vp.width, vp.height, 0, -vp.height * 0.1 * eased, vp.width, vp.height);
+    }
+
+    camera.position.copy(smoothCam);
+    controls?.target?.copy(smoothTarget);
+    camera.lookAt(smoothTarget);
+    camera.updateMatrixWorld?.();
+
+    const complete = rawT >= 1;
+    const snap = {
+      phase: 'handoff',
+      subshot: complete ? 'complete' : 'glide',
+      time: handoffTime,
+      actProgress: eased,
+      zoomProgress: 1,
+      statementOpacity: 0,
+      decisionReady: false,
+      replayComplete: false,
+      ambience: lerp(0.68, 1.0, eased),
+      heelEmphasis: 1,
+      settled: complete,
+      handoffComplete: complete,
+    };
+
+    if (complete && !handoffDone) {
+      handoffDone = true;
+      const done = handoffCallback;
+      handoffCallback = null;
+      done?.();
+    }
+    return snap;
+  }
+
   function emit(snapshot) {
     lastSnapshot = snapshot;
     onState({
@@ -479,8 +647,12 @@ export function createIntroCinematic({
   }
 
   function start({ replay = false } = {}) {
-    if (active && replayMode === replay) return;
+    if (active && mode === 'intro' && replayMode === replay) return;
     replayMode = Boolean(replay);
+    mode = 'intro';
+    handoffCallback = null;
+    handoffDone = false;
+    street?.setCinematicSightline?.(null);
 
     if (replayMode && !savedGameplay) {
       savedGameplay = {
@@ -511,9 +683,86 @@ export function createIntroCinematic({
     emit(snap);
   }
 
+  function beginBriefing() {
+    const wasActive = active;
+    active = true;
+    replayMode = false;
+    mode = 'briefing';
+    briefingTime = 0;
+    handoffTime = 0;
+    handoffDone = false;
+    handoffCallback = null;
+    cameraSeeded = false;
+    disposeBronzeProp();
+    player?.clearInput?.();
+    if (controls) controls.enabled = false;
+    camera?.clearViewOffset?.();
+    if (!wasActive) onEnter({ replay: false });
+
+    const gate = street?.spawn?.() ?? { x: 0, z: street?.entranceZ ?? -11 };
+    briefingGate = { x: gate.x, z: gate.z };
+    player?.relocate?.({ x: briefingGate.x, z: briefingGate.z, heading: 0 });
+
+    const scale = Number.isFinite(street?.scale) && street.scale > 0 ? street.scale : 6.5;
+    const entranceZ = Number.isFinite(street?.entranceZ) ? street.entranceZ : -11;
+    const wx = briefingGate.x * scale;
+    const wz = (entranceZ - briefingGate.z) * scale;
+    const wy = ground + (street?.elevation?.({ x: wx, z: wz }) ?? 0);
+    briefingVenusPos.set(wx, wy, wz);
+    venusPos.copy(briefingVenusPos);
+    prevVenusPos.copy(briefingVenusPos);
+
+    briefingSideBias = resolveBriefingSideBias(briefingGate);
+    const snap = evaluateBriefing(0, true);
+    lastPhase = snap.phase;
+    lastSubshot = snap.subshot;
+    emit(snap);
+    return snap;
+  }
+
+  function beginHandoff(onComplete) {
+    if (!active) {
+      beginBriefing();
+    }
+    mode = 'handoff';
+    handoffTime = 0;
+    handoffDone = false;
+    handoffDuration = reduced() ? 0 : 1.25;
+    handoffCallback = typeof onComplete === 'function' ? onComplete : null;
+    handoffStartCam.copy(camera?.position ?? smoothCam);
+    handoffStartTarget.copy(controls?.target ?? smoothTarget);
+    handoffStartFov = Number.isFinite(camera?.fov) ? camera.fov : 50;
+    street?.setCinematicSightline?.(null);
+
+    const snap = evaluateHandoff(0);
+    lastPhase = snap.phase;
+    lastSubshot = snap.subshot;
+    emit(snap);
+    return snap;
+  }
+
   function update(rawDelta = 0) {
     if (!active) return lastSnapshot;
     const delta = Math.max(0, Math.min(Number.isFinite(rawDelta) ? rawDelta : 0, 0.1));
+
+    if (mode === 'briefing') {
+      briefingTime += delta;
+      const snap = evaluateBriefing(delta, false);
+      lastPhase = snap.phase;
+      lastSubshot = snap.subshot;
+      emit(snap);
+      return snap;
+    }
+
+    if (mode === 'handoff') {
+      handoffTime += delta;
+      const snap = evaluateHandoff(delta);
+      lastPhase = snap.phase;
+      lastSubshot = snap.subshot;
+      emit(snap);
+      return snap;
+    }
+
     time += delta;
 
     // During Replay Intro, hold cleanly at the end of Act 3 (after "Repatriation is unconditional.")
@@ -541,7 +790,7 @@ export function createIntroCinematic({
   }
 
   function skipToDecision() {
-    if (!active) {
+    if (!active || mode !== 'intro') {
       start({ replay: false });
     }
     time = INTRO_TIMING.decisionSettledAt;
@@ -554,9 +803,16 @@ export function createIntroCinematic({
     return snap;
   }
 
-  function stop({ restoreGameplay = false } = {}) {
-    if (!active && !bronzeMesh) return;
+  function stop({ restoreGameplay = false, preservePose = false } = {}) {
+    street?.setCinematicSightline?.(null);
+    const pendingHandoff = handoffCallback;
+    handoffCallback = null;
+    if (!active && !bronzeMesh) {
+      pendingHandoff?.();
+      return;
+    }
     active = false;
+    mode = 'intro';
     cameraSeeded = false;
     disposeBronzeProp();
 
@@ -568,15 +824,16 @@ export function createIntroCinematic({
       if (savedGameplay.target && controls?.target) controls.target.copy(savedGameplay.target);
       setCameraFov(savedGameplay.fov);
       camera?.lookAt?.(controls?.target ?? vec());
-    } else if (player?.relocate) {
-      // Restore Venus cleanly to the start of Igùn Street ready for gameplay when FUND is chosen.
+    } else if (!preservePose && player?.relocate) {
+      // Restore Venus cleanly to the start of Igùn Street ready for gameplay when FUND is chosen directly.
       const gate = street?.spawn?.() ?? { x: 0, z: street?.entranceZ ?? -11 };
       player.relocate({ x: gate.x, z: gate.z, heading: 0 });
     }
 
     savedGameplay = null;
     replayMode = false;
-    onExit({ restoreGameplay });
+    onExit({ restoreGameplay, preservePose });
+    pendingHandoff?.();
     emit({
       ...lastSnapshot,
       active: false,
@@ -585,6 +842,8 @@ export function createIntroCinematic({
 
   return {
     start,
+    beginBriefing,
+    beginHandoff,
     update,
     skipToDecision,
     stop,

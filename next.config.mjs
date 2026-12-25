@@ -13,9 +13,18 @@ const baseConfig = {
 };
 
 export default function nextConfig(phase) {
+  const isDev = phase === 'phase-development-server';
   return {
     ...baseConfig,
-    distDir: phase === 'phase-development-server' ? '.next-dev' : '.next',
+    distDir: isDev ? '.next-dev' : '.next',
+    ...(isDev
+      ? {
+          onDemandEntries: {
+            maxInactiveAge: 60 * 60 * 1000,
+            pagesBufferLength: 16,
+          },
+        }
+      : {}),
   };
 }
 

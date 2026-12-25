@@ -46,11 +46,6 @@ export default function EpisodeExperience() {
       <div id="episode-hud">
         <aside id="episode-stats" aria-label="Episode stats" hidden>
           <EpisodePlayerUsername />
-          <dl id="game-population" className="episode-stat-rows">
-            <dt>Players</dt><dd data-online="">—</dd>
-            <dt>CUPIDs</dt><dd data-npcs="">—</dd>
-            <dt>Vehicles</dt><dd id="traffic-count">—</dd>
-          </dl>
           <div role="group" id="episode-scene-map" title="Open tactical map (M)" aria-label="Top-down map of Igùn Street showing roads, sidewalks, buildings, stalls, entrance arch, Restitution FM, and BBL Clinic">
             <canvas id="episode-map-canvas" className="episode-map-canvas" aria-hidden="true" />
             <button type="button" id="episode-map-clinic" aria-label="Go to BBL Clinic" title="Go to BBL Clinic" hidden>
@@ -94,6 +89,13 @@ export default function EpisodeExperience() {
         <PowerupsHud />
         <MissionGuidance />
         <VenusFund />
+        <div id="game-population" className="episode-population-meta" aria-label="Live status" data-connected="false">
+          <span className="episode-population-cupids" data-npcs="">—</span>
+          <span className="episode-population-online">
+            <span className="episode-online-dot" aria-hidden="true" />
+            <span data-online="">—</span>
+          </span>
+        </div>
         <AuctionItem />
         <aside id="auction-targets" aria-labelledby="auction-targets-title" hidden>
           <h2 id="auction-targets-title">Valid auction items</h2>
@@ -116,7 +118,7 @@ export default function EpisodeExperience() {
           </div>
         </div>
         <p id="bbl-cinematic-status" role="status" hidden />
-        <GameButton type="button" size="small" id="bbl-skip">Skip Epilogue</GameButton>
+        <button type="button" id="bbl-skip">Skip Epilogue</button>
       </div>
       <div id="auction-selection-warning" role="alert" hidden>
         <span className="wrong-item-title">Wrong Item</span>

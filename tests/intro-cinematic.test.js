@@ -351,22 +351,122 @@ test('opening cinematic and HOLD reuse the Chapter I outro bbl-letterbox system 
   assert.match(experience, /import CinematicLetterbox from "\.\/CinematicLetterbox";/);
   assert.match(experience, /<div id="bbl-cinematic" hidden>\s*<CinematicLetterbox \/>/);
   assert.match(entry, /import CinematicLetterbox from '\.\/CinematicLetterbox';/);
-  assert.match(entry, /const showingLetterbox = showingCinematic \|\| screen === 'hold';/);
+  assert.match(entry, /const showingLetterbox = showingCinematic \|\| screen === 'hold' \|\| \(inBriefing && briefingPhase !== 'handoff'\);/);
   assert.match(entry, /data-bbl-cinematic=\{showingLetterbox \? 'film' : undefined\}/);
   assert.match(entry, /<div className="bbl-letterbox-frame" aria-hidden="true">\s*<CinematicLetterbox \/>\s*<\/div>/);
 
-  // Exact bar height, color, and animation timing shared between outro and opening/HOLD
+  // Exact bar height, color, and animation timing shared between outro and opening/HOLD/briefing
   assert.match(css, /--bbl-letterbox-height:\s*9%;/);
   assert.match(css, /\.bbl-letterbox\s*\{[^}]*height:\s*var\(--bbl-letterbox-height,\s*9%\);[^}]*background:\s*#000;[^}]*transition:\s*transform \.55s ease;/s);
   assert.match(css, /\.episode-one\[data-bbl-cinematic="film"\] \.bbl-letterbox,\s*\.episode-entry\[data-bbl-cinematic="film"\] \.bbl-letterbox\s*\{\s*transform:\s*translateY\(0\);\s*\}/);
   assert.match(css, /\.episode-entry\[data-reduced\] \.bbl-letterbox\s*\{\s*transition-duration:\s*0s;\s*\}/);
 
-  // Safe-area clearance between the bars for all opening cinematic, decision, Skip, replay, and HOLD UI
+  // Safe-area clearance between the bars for all opening cinematic, decision, Skip, replay, HOLD, and mission briefing UI
   assert.match(css, /\.intro-shot-copy\s*\{[^}]*inset:\s*var\(--bbl-letterbox-height,\s*9%\) 0;/s);
   assert.match(css, /\.intro-decision-stage\s*\{[^}]*inset:\s*var\(--bbl-letterbox-height,\s*9%\) 0;/s);
   assert.match(css, /\.intro-skip-control\s*\{[^}]*bottom:\s*calc\(var\(--bbl-letterbox-height,\s*9%\) \+/s);
   assert.match(css, /\.intro-replay-complete\s*\{[^}]*calc\(var\(--bbl-letterbox-height,\s*9%\) \+/s);
   assert.match(css, /#intro-replay\[data-cinematic="true"\] \.exit-replay\s*\{[^}]*top:\s*calc\(var\(--bbl-letterbox-height,\s*9%\) \+/s);
   assert.match(css, /\.episode-entry\[data-bbl-cinematic="film"\] \.prologue-page\[data-screen="hold"\]\s*\{[^}]*padding-top:\s*calc\(var\(--bbl-letterbox-height,\s*9%\) \+[^}]*padding-bottom:\s*calc\(var\(--bbl-letterbox-height,\s*9%\) \+/s);
+  assert.match(css, /\.episode-entry\[data-mission\] \.prologue-page\[data-screen="mission"\]\s*\{[^}]*calc\(var\(--bbl-letterbox-height,\s*9%\) \+/s);
+  assert.match(css, /\.mission--cinematic \.mission-support strong::before\s*\{\s*display:\s*none;\s*content:\s*none;\s*\}/);
 });
+
+test('mission briefing frames a wider unobstructed shot of Venus, guards foreground traffic sightline, and glides smoothly into gameplay camera', async () => {
+  const introMod = await import('../public/episode-one/intro-cinematic.js');
+  const THREE = makeThreeStub();
+  const viewOffsets = [];
+  const camera = {
+    fov: 50,
+    position: new THREE.Vector3(),
+    lookAt() {},
+    updateProjectionMatrix() {},
+    updateMatrixWorld() {},
+    clearViewOffset() { viewOffsets.push(null); },
+    setViewOffset(fw, fh, x, y, w, h) { viewOffsets.push({ fw, fh, x, y, w, h }); },
+  };
+  const controls = { enabled: true, target: new THREE.Vector3() };
+  const sightlineCalls = [];
+  let relocatedCount = 0;
+  const street = {
+    scale: 6.5,
+    entranceZ: -11,
+    spawn: () => ({ x: 5.1, z: -4.7 }),
+    elevation: () => 0,
+    cinematicCamera: () => 1,
+    setCinematicSightline(from, to) {
+      sightlineCalls.push(from && to ? { from: from.clone(), to: to.clone() } : null);
+    },
+  };
+  const gameplayTargetPose = {
+    position: new THREE.Vector3(5.1 * 6.5, -6 + 3.21 * 6.5, (-11 - (-4.7 - 7.5)) * 6.5),
+    target: new THREE.Vector3(5.1 * 6.5, -6 + 1.06 * 6.5, (-11 - -4.7) * 6.5),
+    fov: 52.97,
+  };
+  const posed = [];
+  const player = {
+    height: 11,
+    visibleModel: { position: new THREE.Vector3(), rotation: { y: Math.PI } },
+    clearInput() {},
+    relocate() { relocatedCount++; },
+    poseForCinematic(pos, yaw, delta, visible, walking) {
+      posed.push({ pos: pos.clone(), yaw, delta, visible, walking });
+    },
+    getGameplayCameraPose: () => gameplayTargetPose,
+  };
+
+  const cinematic = introMod.createIntroCinematic({
+    THREE,
+    world: { add() {}, remove() {} },
+    camera,
+    controls,
+    street,
+    player,
+    ground: -6,
+    viewport: () => ({ width: 1280, height: 720 }),
+  });
+
+  cinematic.start({ replay: false });
+  cinematic.skipToDecision();
+  const briefSnap = cinematic.beginBriefing();
+  assert.equal(briefSnap.phase, 'briefing');
+  assert.equal(cinematic.active, true);
+  assert.equal(relocatedCount, 1);
+  assert.equal(camera.fov, 50);
+  // Wide shot stays on open lateral side of Venus and activates foreground sightline guard.
+  assert.ok(camera.position.x > 5.1 * 6.5 + 8, 'briefing camera should frame Venus from a wider unobstructed angle');
+  const activeSightline = sightlineCalls.at(-1);
+  assert.ok(activeSightline && activeSightline.from && activeSightline.to, 'briefing must activate foreground vehicle sightline guard');
+  assert.equal(posed.at(-1).walking, false);
+  assert.equal(posed.at(-1).yaw, Math.PI, 'Venus should face down Igùn Street during briefing');
+
+  // Begin handoff: sightline guard clears and camera glides smoothly into gameplay pose & viewOffset.
+  let handoffResolved = false;
+  cinematic.beginHandoff(() => { handoffResolved = true; });
+  assert.equal(sightlineCalls.at(-1), null, 'handoff must release the foreground traffic sightline guard');
+  assert.equal(handoffResolved, false);
+
+  for (let i = 0; i < 15; i++) {
+    cinematic.update(0.1);
+  }
+  assert.equal(handoffResolved, true, 'handoff callback must resolve once camera reaches third-person gameplay perspective');
+  assert.ok(camera.position.distanceTo(gameplayTargetPose.position) < 0.05);
+  assert.ok(controls.target.distanceTo(gameplayTargetPose.target) < 0.05);
+  assert.ok(Math.abs(camera.fov - gameplayTargetPose.fov) < 0.05);
+  const finalOffset = viewOffsets.at(-1);
+  assert.ok(finalOffset && Math.abs(finalOffset.y - (-72)) < 0.5, 'handoff must smoothly blend viewOffset to match frameGameplayCamera');
+
+  // Stopping with preservePose keeps Venus in place without snapping.
+  cinematic.stop({ restoreGameplay: false, preservePose: true });
+  assert.equal(relocatedCount, 1, 'stop({ preservePose: true }) must not re-relocate Venus');
+
+  // Verify igun-street.js exports setCinematicSightline and episode-one.js exports startMissionBriefing/beginGameplayHandoff.
+  const streetSrc = fs.readFileSync('public/episode-one/igun-street.js', 'utf8');
+  assert.match(streetSrc, /function setCinematicSightline\(fromWorld, toWorld/);
+  assert.match(streetSrc, /vehicleInCinematicCorridor\(/);
+  const runtimeSrc = fs.readFileSync('public/episode-one.js', 'utf8');
+  assert.match(runtimeSrc, /export function startMissionBriefing\(\)/);
+  assert.match(runtimeSrc, /export function beginGameplayHandoff\(\)/);
+});
+
 

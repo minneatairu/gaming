@@ -9,12 +9,11 @@ export const MODEL_URL = 'https://pub-36e8ee32ae6c4abcbbbdc04c56be492c.r2.dev/bi
 
 export const PLAYER_HEIGHT = 11;
 const MIN_CAMERA_DISTANCE = 32;
+const ENTRANCE_ENTRY_SECONDS = 0.75;
 const ENTRANCE_ORBIT_SECONDS = 4;
-const ENTRANCE_PAN_SECONDS = 0.9;
-const ENTRANCE_PULLBACK_SECONDS = 1.8;
-const ENTRANCE_END_RADIUS = 44;
+const ENTRANCE_PULLBACK_START = 2.8;
+const ENTRANCE_TOTAL_SECONDS = 5.2;
 
-const MAX_CAMERA_TARGET_HEIGHT = PLAYER_HEIGHT * 1.65;
 const WALK_SPEED = 2.2; // metres per second
 const SHOE_CLEARANCE = 0.015;
 const GUM_ZOOM_DELAY = 120;
@@ -135,6 +134,9 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
   bindCameraZoom(canvas, playing, motion, () => { gumIdleTime = 0; });
   const followTarget = new THREE.Vector3();
   const cameraShift = new THREE.Vector3();
+  const entranceRootPos = new THREE.Vector3();
+  const entranceOrbitPos = new THREE.Vector3();
+  const entranceOrbitTarget = new THREE.Vector3();
   const shoeBounds = new THREE.Box3();
   let loadPromise;
   let loadPercent = null;
@@ -294,6 +296,10 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
           elapsed: 0,
           angle: root.rotation.y,
           controlsEnabled: controls.enabled,
+          started: false,
+          startPos: null,
+          startTarget: null,
+          startFov: camera.fov,
         };
         controls.enabled = false;
         status.textContent = '';
@@ -321,26 +327,85 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
 
   function updateEntranceCamera(delta) {
     const shot = entranceCamera;
-    shot.elapsed += reducedMotion() ? ENTRANCE_ORBIT_SECONDS + ENTRANCE_PAN_SECONDS + ENTRANCE_PULLBACK_SECONDS : delta;
-    const orbit = Math.min(1, shot.elapsed / ENTRANCE_ORBIT_SECONDS);
-    const panEnd = ENTRANCE_ORBIT_SECONDS + ENTRANCE_PAN_SECONDS;
-    const pan = THREE.MathUtils.smoothstep(shot.elapsed, ENTRANCE_ORBIT_SECONDS, panEnd);
-    const pullback = THREE.MathUtils.smoothstep(shot.elapsed, panEnd, panEnd + ENTRANCE_PULLBACK_SECONDS);
-    const angle = shot.angle + Math.PI * 2 * THREE.MathUtils.smoothstep(orbit, 0, 1);
-    const orbitHeight = THREE.MathUtils.lerp(0.2, 0.88, orbit) * character.height;
-    const height = THREE.MathUtils.lerp(orbitHeight, MAX_CAMERA_TARGET_HEIGHT, pan);
-    const endRadius = character.variant === 'B' ? 48 : ENTRANCE_END_RADIUS;
-    const orbitRadius = THREE.MathUtils.lerp(MIN_CAMERA_DISTANCE - 4, endRadius, pullback);
+    const endPose = getGameplayCameraPose();
+    root.getWorldPosition(entranceRootPos);
+    const endAngle = Math.atan2(
+      endPose.position.x - entranceRootPos.x,
+      endPose.position.z - entranceRootPos.z,
+    );
+    const endHorizontalRadius = Math.hypot(
+      endPose.position.x - entranceRootPos.x,
+      endPose.position.z - entranceRootPos.z,
+    );
+    const endTargetOffsetY = endPose.target.y - entranceRootPos.y;
+    const endCamOffsetY = endPose.position.y - entranceRootPos.y;
 
-    root.getWorldPosition(controls.target);
-    controls.target.y += height;
-    camera.position.copy(controls.target);
-    camera.position.x += Math.sin(angle) * orbitRadius;
-    camera.position.z += Math.cos(angle) * orbitRadius;
-    camera.position.y += character.height * 0.14;
-    controls.update();
+    if (!shot.started) {
+      shot.angle = endAngle;
+      if (delta > 0) {
+        shot.started = true;
+        shot.startPos = camera.position.clone();
+        shot.startTarget = controls.target.clone();
+        shot.startFov = camera.fov;
+      }
+    }
+
+    shot.elapsed += reducedMotion() ? ENTRANCE_TOTAL_SECONDS : delta;
+    const orbit = THREE.MathUtils.smoothstep(shot.elapsed, 0, ENTRANCE_ORBIT_SECONDS);
+    const pullback = THREE.MathUtils.smoothstep(shot.elapsed, ENTRANCE_PULLBACK_START, ENTRANCE_TOTAL_SECONDS);
+    const settle = THREE.MathUtils.smoothstep(pullback, 0.35, 1);
+    const angle = shot.angle + Math.PI * 2 * orbit;
+
+    const targetY = THREE.MathUtils.lerp(character.height * 0.35, endTargetOffsetY, orbit);
+    const camY = targetY + THREE.MathUtils.lerp(character.height * 0.22, endCamOffsetY - endTargetOffsetY, orbit);
+    const orbitRadius = THREE.MathUtils.lerp(MIN_CAMERA_DISTANCE - 4, endHorizontalRadius, pullback);
+
+    entranceOrbitTarget.set(entranceRootPos.x, entranceRootPos.y + targetY, entranceRootPos.z);
+    entranceOrbitPos.set(
+      entranceRootPos.x + Math.sin(angle) * orbitRadius,
+      entranceRootPos.y + camY,
+      entranceRootPos.z + Math.cos(angle) * orbitRadius,
+    );
+
+    if (pullback < 1) {
+      const clearance = street.cinematicCamera?.(entranceOrbitTarget, entranceOrbitPos);
+      if (typeof clearance === 'number' && clearance < 0.99) {
+        const pull = THREE.MathUtils.lerp(Math.max(0.35, clearance), 1, settle);
+        entranceOrbitPos.lerpVectors(entranceOrbitTarget, entranceOrbitPos, pull);
+      }
+    }
+
+    entranceOrbitPos.lerp(endPose.position, settle);
+    entranceOrbitTarget.lerp(endPose.target, settle);
+
+    const entry = shot.startPos
+      ? THREE.MathUtils.smoothstep(shot.elapsed, 0, ENTRANCE_ENTRY_SECONDS)
+      : 1;
+    if (entry < 1 && shot.startPos && shot.startTarget) {
+      camera.position.lerpVectors(shot.startPos, entranceOrbitPos, entry);
+      controls.target.lerpVectors(shot.startTarget, entranceOrbitTarget, entry);
+    } else {
+      camera.position.copy(entranceOrbitPos);
+      controls.target.copy(entranceOrbitTarget);
+    }
+
+    const targetFov = THREE.MathUtils.lerp(shot.startFov ?? endPose.fov, endPose.fov, entry);
+    if (Math.abs(camera.fov - targetFov) > 1e-4) {
+      camera.fov = targetFov;
+      camera.updateProjectionMatrix();
+    }
+    camera.lookAt(controls.target);
+    camera.updateMatrixWorld();
 
     if (pullback === 1) {
+      camera.position.copy(endPose.position);
+      controls.target.copy(endPose.target);
+      if (camera.fov !== endPose.fov) {
+        camera.fov = endPose.fov;
+        camera.updateProjectionMatrix();
+      }
+      camera.lookAt(controls.target);
+      camera.updateMatrixWorld();
       controls.enabled = shot.controlsEnabled;
       entranceCamera = null;
       enableWalkingControls();
@@ -627,6 +692,23 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
     camera.updateMatrixWorld();
   }
 
+  function getGameplayCameraPose() {
+    const view = motion.camera(0, contacts.cameraBoxes());
+    const fov = THREE.MathUtils.radToDeg(2 * Math.atan(284 / (motion.perspective === 'third' ? 570 : 650)));
+    const position = new THREE.Vector3(
+      view.x * street.scale,
+      groundLevel + view.y * street.scale,
+      (street.entranceZ - view.z) * street.scale,
+    );
+    const reach = Math.max(0.1, view.distance) * street.scale;
+    const target = new THREE.Vector3(
+      Math.sin(view.yaw) * Math.cos(view.pitch),
+      Math.sin(view.pitch),
+      -Math.cos(view.yaw) * Math.cos(view.pitch),
+    ).multiplyScalar(reach).add(position);
+    return { position, target, fov };
+  }
+
   function relocate({ x, z, heading }) {
     clearInput();
     resetGumZoom();
@@ -680,7 +762,7 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
   }
 
   return {
-    start, stop, update, switchPlayer, preparePlayer, relocate, poseForCinematic, clearInput, followCamera, facePosition, triggerJump,
+    start, stop, update, switchPlayer, preparePlayer, relocate, poseForCinematic, clearInput, followCamera, getGameplayCameraPose, facePosition, triggerJump,
     get footprint() { return character?.footprint; },
     get variant() { return character?.variant; },
     get height() { return character?.height ?? PLAYER_HEIGHT; },

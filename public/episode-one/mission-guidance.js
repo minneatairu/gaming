@@ -33,14 +33,6 @@ export const MISSION_OBJECTIVES = {
       { text: '.' },
     ],
   },
-  nepa: {
-    id: 'nepa',
-    segments: [
-      { text: 'Wait for ' },
-      { text: 'NEPA power', highlight: true },
-      { text: ' to return.' },
-    ],
-  },
   clinic: {
     id: 'clinic',
     segments: [
@@ -56,7 +48,6 @@ export function resolveMissionObjective(state = {}) {
   if (state.clinicReady) return MISSION_OBJECTIVES.clinic;
   if (state.encircled) return MISSION_OBJECTIVES.evade;
   if (state.announcing) return MISSION_OBJECTIVES.locate;
-  if (state.blackout) return MISSION_OBJECTIVES.nepa;
   if ((Number(state.collectedCount) || 0) > 0 && (Number(state.fundPercent) || 0) < 100) {
     return MISSION_OBJECTIVES.continueFunding;
   }

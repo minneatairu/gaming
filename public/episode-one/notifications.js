@@ -108,7 +108,7 @@ export function createNotifications(root, reduced) {
     const obstacles = root.querySelectorAll(
       decision
         ? '#fund-decision .prologue-page > *'
-        : '#episode-stats, #roster-list.roster-expanded, #idia-directions, #powerups-hud, #mission-guidance, #controls-container, #restitution-radio-hud, [data-auction-caption], .auction-item, .venus-fund, .game-disclaimer'
+        : '#episode-stats, #game-population, #roster-list.roster-expanded, #idia-directions, #powerups-hud, #mission-guidance, #controls-container, #restitution-radio-hud, [data-auction-caption], .auction-item, .venus-fund, .game-disclaimer'
     );
     const boxes = Array.from(obstacles, el => el.getBoundingClientRect())
       .filter(b => b.width && b.height && b.left < right + pad && b.right > left - pad);

@@ -10,8 +10,8 @@ export default function ButtonSounds() {
     function beep(event: MouseEvent) {
       if (!event.isTrusted || !(event.target instanceof Element)) return;
       const button = event.target.closest('button, a[data-game-button]');
-      // Previous slide already has a descending navigation tone.
-      if (!button || button.matches(':disabled, [aria-disabled="true"], [aria-label="Previous slide"]')) return;
+      // Controls with dedicated UI audio (e.g., pause menu, previous slide) play their own tones.
+      if (!button || button.matches(':disabled, [aria-disabled="true"], [aria-label="Previous slide"], [data-custom-sound="true"]')) return;
       const level = volume(readPreferences(), 'effects');
       if (!level || typeof AudioContext === 'undefined') return;
       try {

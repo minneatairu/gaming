@@ -89,9 +89,9 @@ test('resolveMissionObjective synchronizes cleanly with active gameplay states a
   assert.equal(formatObjectiveText(continuing), 'Continue funding Venus’s BBL.');
   assert.ok(continuing.segments.some(s => s.highlight && s.text === 'Venus’s BBL'));
 
-  const blackout = resolveMissionObjective({ active: true, announcing: false, blackout: true });
-  assert.equal(blackout.id, 'nepa');
-  assert.equal(formatObjectiveText(blackout), 'Wait for NEPA power to return.');
+  const blackout = resolveMissionObjective({ active: true, announcing: false, blackout: true, collectedCount: 0, fundPercent: 0 });
+  assert.equal(blackout.id, 'listen');
+  assert.doesNotMatch(formatObjectiveText(blackout), /NEPA/i);
 
   const clinic = resolveMissionObjective({ active: true, clinicReady: true });
   assert.equal(clinic.id, 'clinic');

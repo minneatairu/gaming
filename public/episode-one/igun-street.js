@@ -1313,11 +1313,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     const TERRACOTTA = '#8E3728';
     const CREAM_STUCCO = '#CAB89E';
     const CREAM_SHADOW = '#B5A188';
-    const CHOC_PLINTH = '#463026';
-    const JADE_GREEN = '#2A7A60';
-    const PEACH_COL = '#D8B296';
     const WHITE_TRIM = '#ECE8DF';
-    const CONCRETE = '#9B9385';
     const GREEN_GLASS = '#2D8A57';
     const TIMBER = '#3C231A';
     const IRON = '#2D2A28';
@@ -1425,24 +1421,22 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       }
     }
 
-    // 1. Concrete forecourt slab & 4 sweeping curved entrance steps
-    box((wingFrontX + rearX) * 0.5 - 0.3, 0, cz, (rearX - wingFrontX) + 0.7, 0.07, totalD + 0.3, CONCRETE, 9);
+    // 1. 4 sweeping curved terracotta entrance steps & portico deck meeting the street cleanly at y = 0
     for (let s = 0; s < 4; s++) {
       const rStep = 3.22 - s * 0.18;
       const y0 = s * 0.155;
       const y1 = (s + 1) * 0.155;
-      cylBand(cx, cz, rStep, rStep, y0, y1, 16, 1.24, -1.24, CONCRETE, 9);
-      cylRing(cx, cz, Math.max(1.92, rStep - 0.22), rStep, y1, 16, 1.24, -1.24, shade(CONCRETE, 1.07), 9, true);
+      cylBand(cx, cz, rStep, rStep, y0, y1, 16, 1.24, -1.24, TERRACOTTA, 9);
+      cylRing(cx, cz, Math.max(1.92, rStep - 0.22), rStep, y1, 16, 1.24, -1.24, shade(TERRACOTTA, 1.07), 9, true);
     }
     // Portico deck inside the top step
-    cylRing(cx, cz, 1.88, 2.68, 0.62, 16, 1.38, -1.38, shade(CONCRETE, 0.94), 9, true);
-    // Flanking low concrete/cream cheek walls beside the steps
+    cylRing(cx, cz, 1.88, 2.68, 0.62, 16, 1.38, -1.38, shade(TERRACOTTA, 0.94), 9, true);
+    // Flanking cream stucco cheek walls beside the steps, extending continuously to the ground (y = 0)
     for (const dir of [-1, 1]) {
-      box(8.85, 0.07, cz + dir * 2.95, 1.18, 0.62, 0.72, CREAM_STUCCO, 9);
-      box(8.85, 0.69, cz + dir * 2.95, 1.24, 0.07, 0.78, '#7A6C5C', 9);
+      box(8.85, 0, cz + dir * 2.95, 1.18, 0.72, 0.72, CREAM_STUCCO, 9);
     }
 
-    // 2. Central Cylindrical Terracotta Rotunda (ground recessed portico + 5 three-tone columns + upper drum)
+    // 2. Central Cylindrical Terracotta Rotunda (ground recessed portico + 5 terracotta columns + upper open-brickwork drum)
     // Recessed ground-floor curved portico wall (shaded interior radius 1.98)
     cylBand(cx, cz, 1.98, 1.98, 0.62, 2.90, 14, 1.48, -1.48, '#85604C', 9);
     // Solid structural rear drum & core connecting to wings
@@ -1450,12 +1444,12 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     // Portico soffit ceiling underneath the overhanging fascia
     cylRing(cx, cz, 1.96, 2.86, 2.87, 16, 1.44, -1.44, '#6A5041', 9, false);
 
-    // 5 slender cylindrical three-tone columns (jade-green base, crisp white band, warm peach upper shaft)
+    // 5 slender cylindrical terracotta columns
     for (const ang of [-1.02, -0.51, 0, 0.51, 1.02]) {
       const [colX, , colZ] = arcPt(cx, cz, 2.54, 0, ang);
-      cylBand(colX, colZ, 0.142, 0.142, 0.62, 1.66, 8, Math.PI, -Math.PI, JADE_GREEN, 9);
-      cylBand(colX, colZ, 0.145, 0.145, 1.66, 1.78, 8, Math.PI, -Math.PI, WHITE_TRIM, 9);
-      cylBand(colX, colZ, 0.140, 0.136, 1.78, 2.88, 8, Math.PI, -Math.PI, PEACH_COL, 9);
+      cylBand(colX, colZ, 0.142, 0.142, 0.62, 1.66, 8, Math.PI, -Math.PI, shade(TERRACOTTA, 0.94), 9);
+      cylBand(colX, colZ, 0.145, 0.145, 1.66, 1.78, 8, Math.PI, -Math.PI, shade(TERRACOTTA, 1.04), 9);
+      cylBand(colX, colZ, 0.140, 0.136, 1.78, 2.88, 8, Math.PI, -Math.PI, TERRACOTTA, 9);
     }
 
     // Recessed ground-floor double entrance doors, flanking grilled windows, and portico bench
@@ -1475,11 +1469,11 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     // Small portico waiting bench left of doors
     box(doorX - 0.26, 0.62, cz + 1.18, 0.34, 0.42, 0.92, TIMBER, 12);
 
-    // Overhanging curved fascia structural shell & top/bottom crimson trim bands
-    cylBand(cx, cz, 2.84, 2.84, 2.87, 3.89, 16, 1.44, -1.44, '#6E241B', 9);
-    cylRing(cx, cz, 2.70, 2.86, 3.89, 16, 1.44, -1.44, '#7E2B20', 9, true);
+    // Overhanging curved fascia structural shell & top lip in matching deep green
+    cylBand(cx, cz, 2.84, 2.84, 2.87, 3.89, 16, 1.44, -1.44, '#183F35', 9);
+    cylRing(cx, cz, 2.70, 2.86, 3.89, 16, 1.44, -1.44, '#102D26', 9, true);
 
-    // Curved front signage mesh ("IGÙN STREET, BENIN CITY / RESTITUTION FM / 100% REPATRIATED. 100% AUTHENTIC.")
+    // Curved front signage mesh ("89.7 / RESTITUTION FM / THE VOICE OF UNCONDITIONAL RESTITUTION")
     const fasciaVerts = [];
     const fasciaSegs = 16;
     const fasciaArc = 1.34;
@@ -1503,43 +1497,16 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       );
     }
 
-    // Upper semicylindrical rotunda drum (y = 3.89..6.86): continuous decorative curved open brickwork
-    // reusing Igùn Street's cast breeze-block screen pattern around the entire curved façade.
+    // Upper semicylindrical rotunda drum (y = 3.89..6.86): continuous decorative curved terracotta open brickwork
+    // reusing Igùn Street's cast breeze-block screen pattern around the entire curved façade without windows.
     // Dark recessed interior studio drum behind the perforated blocks creates crisp architectural shadow depth.
     cylBand(cx, cz, rotundaR - 0.28, rotundaR - 0.28, 3.89, rotundaH, 18, 1.54, -1.54, '#29201B', 9, true);
-    // Crisp lower sill band & upper roof coping ring framing the continuous curved open brickwork.
-    cylBand(cx, cz, rotundaR + 0.01, rotundaR + 0.01, 3.89, 3.98, 18, 1.54, -1.54, shade(CREAM_STUCCO, 0.92), 9, true);
-    cylBand(cx, cz, rotundaR + 0.01, rotundaR + 0.01, rotundaH - 0.11, rotundaH, 18, 1.54, -1.54, shade(CREAM_STUCCO, 0.98), 9, true, true);
-    curvedBreezeBlockBand(cx, cz, rotundaR, 0.16, 3.98, rotundaH - 0.11, 1.54, -1.54, 22, 7, 'diamond', shade(CREAM_STUCCO, 0.97));
+    // Crisp terracotta lower sill band & upper roof coping ring framing the continuous curved open brickwork.
+    cylBand(cx, cz, rotundaR + 0.01, rotundaR + 0.01, 3.89, 3.98, 18, 1.54, -1.54, shade(TERRACOTTA, 0.92), 9, true);
+    cylBand(cx, cz, rotundaR + 0.01, rotundaR + 0.01, rotundaH - 0.11, rotundaH, 18, 1.54, -1.54, shade(TERRACOTTA, 0.98), 9, true, true);
+    curvedBreezeBlockBand(cx, cz, rotundaR, 0.16, 3.98, rotundaH - 0.11, 1.54, -1.54, 22, 7, 'diamond', TERRACOTTA);
     // Subtle dark masonry roof terrace deck inside the rotunda rim
     cylRing(cx, cz, 0.2, rotundaR - 0.08, rotundaH + 0.02, 16, 1.54, -1.54, '#7A6E62', 9, true);
-
-    // 3 curved-drum white-framed green-tinted double windows (center + left/right at ±46°)
-    const rotundaWindowSpecs = [
-      { ang: 0.78, w: 0.96, h: 1.06, lit: false },
-      { ang: 0.0, w: 1.36, h: 1.06, lit: true, tint: '#B2E4BA' },
-      { ang: -0.78, w: 0.96, h: 1.06, lit: true, tint: '#95CFA8' },
-    ];
-    for (const rw of rotundaWindowSpecs) {
-      const cosA = Math.cos(rw.ang), sinA = Math.sin(rw.ang);
-      const nx = -cosA, nz = sinA; // outward radial normal
-      const tx = -sinA, tz = -cosA; // right-hand tangent along drum (from +z toward -z)
-      const rBase = rotundaR + 0.015;
-      const yBot = 4.66, yTop = yBot + rw.h;
-      const hw = rw.w * 0.5;
-      const pt = (dr, y, dt) => [cx + (rBase + dr) * nx + dt * tx, y, cz + (rBase + dr) * nz + dt * tz];
-      // White surround frame (slight relief proud of terracotta drum)
-      face([pt(0.032, yTop + 0.055, -hw - 0.055), pt(0.032, yTop + 0.055, hw + 0.055), pt(0.032, yBot - 0.055, hw + 0.055), pt(0.032, yBot - 0.055, -hw - 0.055)], WHITE_TRIM, 9);
-      // Green glass recess
-      face([pt(0.042, yTop, -hw), pt(0.042, yTop, hw), pt(0.042, yBot, hw), pt(0.042, yBot, -hw)], GREEN_GLASS, 5);
-      // Center white vertical mullion & thin transom bar
-      face([pt(0.056, yTop + 0.01, -0.028), pt(0.056, yTop + 0.01, 0.028), pt(0.056, yBot - 0.01, 0.028), pt(0.056, yBot - 0.01, -0.028)], WHITE_TRIM, 9);
-      face([pt(0.056, yBot + rw.h * 0.26, -hw), pt(0.056, yBot + rw.h * 0.26, hw), pt(0.056, yBot + rw.h * 0.21, hw), pt(0.056, yBot + rw.h * 0.21, -hw)], WHITE_TRIM, 9);
-      if (rw.lit) {
-        addLitQuad(pt(0.049, yTop - 0.03, -hw + 0.03), pt(0.049, yTop - 0.03, -0.034), pt(0.049, yBot + 0.03, -0.034), pt(0.049, yBot + 0.03, -hw + 0.03), shade(rw.tint, 0.96));
-        addLitQuad(pt(0.049, yTop - 0.03, 0.034), pt(0.049, yTop - 0.03, hw - 0.03), pt(0.049, yBot + 0.03, hw - 0.03), pt(0.049, yBot + 0.03, 0.034), shade(rw.tint, 0.86));
-      }
-    }
 
     // Curved rooftop dark-iron balustrade crowning the rotunda rim + 4 terracotta parapet piers
     const railR = rotundaR - 0.11;
@@ -1560,12 +1527,12 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
 
     // 3. Two Symmetrical Flanking 3-Story Cream/Sandstone Stucco Wings
     for (const dir of [-1, 1]) {
-      // Inner recessed connector linking rotunda to outer wing block
+      // Inner recessed connector linking rotunda to outer wing block (continuous stucco to y = 0)
       const connZ = cz + dir * 2.95;
       const connX = 11.7;
-      box(connX, 0.07, connZ, rearX - 9.75, 6.72, 1.45, CREAM_SHADOW, 9);
+      box(connX, 0, connZ, rearX - 9.75, 6.79, 1.45, CREAM_SHADOW, 9);
       // Recessed connector ground doorway & upper small studio window
-      box(9.72, 0.07, connZ + dir * 0.15, 0.10, 2.08, 0.88, '#1B1615', 12);
+      box(9.72, 0, connZ + dir * 0.15, 0.10, 2.15, 0.88, '#1B1615', 12);
       flatGreenWindow(9.76, 3.85, connZ + dir * 0.18, 0.56, 0.92, { panes: 1, lit: false });
       // Exterior AC condenser box on the right-hand (-z) connector wall (matching reference detail)
       if (dir === -1) {
@@ -1581,13 +1548,9 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       const wingD = Math.abs(wingOuterZ - wingInnerZ);
       const wingCenterZ = (wingInnerZ + wingOuterZ) * 0.5;
 
-      // Ground floor: chocolate-brown dado plinth + crisp white horizontal stripe + jade-green inner return
-      box(wingCenterX, 0.07, wingCenterZ, wingW, 1.15, wingD, CHOC_PLINTH, 9);
-      box(wingCenterX, 1.22, wingCenterZ, wingW + 0.03, 0.11, wingD + 0.03, WHITE_TRIM, 9);
-      // Jade-green lower dado accent on inner return wall facing the rotunda
-      box(wingCenterX - 0.35, 0.07, wingInnerZ - dir * 0.02, wingW - 0.7, 1.15, 0.08, JADE_GREEN, 9);
-      // Cream stucco body from ground dado up to 3rd-floor parapet
-      box(wingCenterX, 1.33, wingCenterZ, wingW, wingH - 1.33, wingD, CREAM_STUCCO, 9);
+      // Continuous cream stucco body from foundation (y = 0) up to 3rd-floor parapet,
+      // matching the wall-to-ground masonry transition of the other Igùn Street buildings.
+      box(wingCenterX, 0, wingCenterZ, wingW, wingH, wingD, CREAM_STUCCO, 9);
       // Dark weathered roof cap recessed inside parapet
       box(wingCenterX, wingH - 0.02, wingCenterZ, wingW - 0.28, 0.08, wingD - 0.28, '#7A7266', 9);
       // Roof parapet rim around outer wing top
@@ -1643,13 +1606,14 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       metalRod([wingFrontX + 0.12, wingH + 0.20, wingOuterZ - dir * 0.12], [wingFrontX + 0.12, wingH + 0.68, wingOuterZ - dir * 0.12], 0.012, IRON, 4);
     }
 
-    // 4. Prominent Illuminated "ON AIR" Sign (Front studio lightbox + projecting double-sided rotunda blade)
+    // 4. Prominent Illuminated "ON AIR" Ticking Neon Marquee centered right above the curved RESTITUTION FM fascia
+    const onAirFrontX = cx - rotundaR - 0.08;
+    const onAirFrontY0 = 4.02, onAirFrontY1 = 4.46;
+    const onAirHeight = onAirFrontY1 - onAirFrontY0;
+    const onAirHalfW = 0.82;
+    const onAirWidth = onAirHalfW * 2;
+    box(onAirFrontX + 0.09, onAirFrontY0 - 0.025, cz, 0.18, onAirHeight + 0.05, onAirWidth + 0.06, '#232022', 13);
     const onAirVerts = [];
-    // 4a. Front-facing ON AIR lightbox centered right above the curved RESTITUTION FM fascia
-    const onAirFrontX = cx - rotundaR - 0.10;
-    const onAirFrontY0 = 4.02, onAirFrontY1 = 4.42;
-    const onAirHalfW = 0.62;
-    box(onAirFrontX + 0.075, onAirFrontY0 - 0.03, cz, 0.15, 0.46, onAirHalfW * 2 + 0.06, '#232022', 13);
     face(
       [
         [onAirFrontX - 0.008, onAirFrontY1, cz + onAirHalfW],
@@ -1662,25 +1626,15 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       UV,
       onAirVerts,
     );
-    // 4b. Projecting perpendicular ON AIR blade lightbox at the exact reference bracket position (+0.42 rad)
-    const bladeAng = 0.42;
-    const [bx0, , bz0] = arcPt(cx, cz, rotundaR - 0.02, 4.90, bladeAng);
-    const [bx1, , bz1] = arcPt(cx, cz, rotundaR + 0.82, 4.90, bladeAng);
-    const bladeY0 = 4.62, bladeY1 = 5.12;
-    metalRod([bx0, bladeY1 + 0.04, bz0], [bx1, bladeY1 + 0.04, bz1], 0.022, IRON, 4);
-    metalRod([bx0, bladeY0 - 0.04, bz0], [bx1, bladeY0 - 0.04, bz1], 0.022, IRON, 4);
-    const bdx = bx1 - bx0, bdz = bz1 - bz0;
-    const blen = Math.hypot(bdx, bdz) || 1;
-    const bnx = -bdz / blen, bnz = bdx / blen; // perpendicular normal to blade plane
-    const bHalfT = 0.042;
-    // Blade housing sides
-    const bp = (t, y, s) => [bx0 + bdx * t + bnx * s, y, bz0 + bdz * t + bnz * s];
-    face([bp(0.12, bladeY1 + 0.03, -bHalfT), bp(1, bladeY1 + 0.03, -bHalfT), bp(1, bladeY1 + 0.03, bHalfT), bp(0.12, bladeY1 + 0.03, bHalfT)], '#252224', 13);
-    face([bp(0.12, bladeY0 - 0.03, bHalfT), bp(1, bladeY0 - 0.03, bHalfT), bp(1, bladeY0 - 0.03, -bHalfT), bp(0.12, bladeY0 - 0.03, -bHalfT)], '#252224', 13);
-    face([bp(1, bladeY1 + 0.03, -bHalfT), bp(1, bladeY0 - 0.03, -bHalfT), bp(1, bladeY0 - 0.03, bHalfT), bp(1, bladeY1 + 0.03, bHalfT)], '#252224', 13);
-    // Double-sided ON AIR faces (readable approaching from both gate and clinic directions)
-    face([bp(0.14, bladeY1, bHalfT + 0.005), bp(0.98, bladeY1, bHalfT + 0.005), bp(0.98, bladeY0, bHalfT + 0.005), bp(0.14, bladeY0, bHalfT + 0.005)], '#ffffff', 0, UV, onAirVerts);
-    face([bp(0.98, bladeY1, -bHalfT - 0.005), bp(0.14, bladeY1, -bHalfT - 0.005), bp(0.14, bladeY0, -bHalfT - 0.005), bp(0.98, bladeY0, -bHalfT - 0.005)], '#ffffff', 0, UV, onAirVerts);
+    const onAirSignBounds = {
+      front: onAirFrontX - 0.008,
+      bottom: onAirFrontY0,
+      top: onAirFrontY1,
+      width: onAirWidth,
+      height: onAirHeight,
+      z: cz,
+      cols: Math.round((onAirWidth / onAirHeight) * 11),
+    };
 
     // 3 small architectural gooseneck downlights mounted above the curved RESTITUTION FM signage
     const fasciaLampBeacons = [];
@@ -1855,130 +1809,62 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
         phase: tb.phase,
         nightOnly: false,
       })),
-      // Subtle crimson ON AIR glow sprites (zero extra dynamic point lights)
+      // Subtle crimson ON AIR glow sprite (zero extra dynamic point lights)
       { p: [onAirFrontX - 0.08, (onAirFrontY0 + onAirFrontY1) * 0.5, cz], r: 0.58, c: [1.0, 0.16, 0.12], min: 0.52, max: 0.52, blink: false, nightOnly: false },
-      { p: [(bx0 + bx1) * 0.5, (bladeY0 + bladeY1) * 0.5, (bz0 + bz1) * 0.5], r: 0.46, c: [1.0, 0.16, 0.12], min: 0.44, max: 0.44, blink: false, nightOnly: false },
       ...fasciaLampBeacons,
     ];
 
-    // 6. Lightweight procedural textures for the curved main signage & ON AIR sign (lit + NEPA unlit)
+    // 6. Lightweight matte painted texture for the curved main signage
     const fasciaCanvas = canvas(1024, 256);
     const fgCtx = fasciaCanvas.getContext('2d');
     let fasciaTexture = null;
 
-    const onAirLitCanvas = canvas(256, 96);
-    const onAirLitCtx = onAirLitCanvas.getContext('2d');
-    let onAirLitTexture = null;
-
-    const onAirOffCanvas = canvas(256, 96);
-    const onAirOffCtx = onAirOffCanvas.getContext('2d');
-    let onAirOffTexture = null;
-
-    function drawMastIcon(g, x, y, h) {
+    function drawSpacedLine(g, text, centerX, centerY, spacing, maxWidth) {
+      const chars = Array.from(text);
+      const widths = chars.map(ch => g.measureText(ch).width);
+      const rawTotal = widths.reduce((sum, w) => sum + w, 0) + Math.max(0, chars.length - 1) * spacing;
+      const scaleX = rawTotal > maxWidth ? maxWidth / rawTotal : 1;
       g.save();
-      g.strokeStyle = '#5E4638';
-      g.lineWidth = 2.5;
-      g.beginPath();
-      g.moveTo(x, y);
-      g.lineTo(x - 18, y + h);
-      g.moveTo(x, y);
-      g.lineTo(x + 18, y + h);
-      for (let i = 1; i <= 4; i++) {
-        const ty = y + (h * i) / 5;
-        const hw = (18 * i) / 5;
-        g.moveTo(x - hw, ty);
-        g.lineTo(x + hw, ty);
-      }
-      g.stroke();
-      // Subtle broadcast wave arcs
-      g.lineWidth = 2;
-      for (const r of [14, 24]) {
-        g.beginPath();
-        g.arc(x, y + 10, r, -0.65, 0.65);
-        g.stroke();
-        g.beginPath();
-        g.arc(x, y + 10, r, PI - 0.65, PI + 0.65);
-        g.stroke();
+      g.translate(centerX, centerY);
+      g.scale(scaleX, 1);
+      g.textAlign = 'left';
+      g.textBaseline = 'middle';
+      let cursor = -rawTotal * 0.5;
+      for (let i = 0; i < chars.length; i++) {
+        g.fillText(chars[i], cursor, 0);
+        cursor += widths[i] + spacing;
       }
       g.restore();
     }
 
     function renderLettering() {
-      // Main curved signage fascia matching the reference image
-      const grad = fgCtx.createLinearGradient(0, 0, 0, fasciaCanvas.height);
-      grad.addColorStop(0, '#F1ECE2');
-      grad.addColorStop(0.7, '#E6DFD2');
-      grad.addColorStop(1, '#D8CEBE');
-      fgCtx.fillStyle = grad;
-      fgCtx.fillRect(0, 0, 1024, 256);
+      // Matte painted deep green main signage background (no gradients, metallic effects, or heavy outlines)
+      fgCtx.fillStyle = '#183F35';
+      fgCtx.fillRect(0, 0, 1024, 192);
 
-      // Top terracotta border strip
-      fgCtx.fillStyle = '#872F22';
-      fgCtx.fillRect(0, 0, 1024, 14);
-      // Bottom deep crimson tagline band
-      fgCtx.fillStyle = '#6E241B';
-      fgCtx.fillRect(0, 190, 1024, 66);
-
-      // Flanking wireframe radio-mast icons
-      drawMastIcon(fgCtx, 74, 34, 148);
-      drawMastIcon(fgCtx, 950, 34, 148);
+      // Lower horizontal dark green slogan band
+      fgCtx.fillStyle = '#102D26';
+      fgCtx.fillRect(0, 192, 1024, 64);
 
       fgCtx.textAlign = 'center';
       fgCtx.textBaseline = 'middle';
 
-      // Top line: IGÙN STREET, BENIN CITY
-      fgCtx.fillStyle = '#8A2E22';
-      fgCtx.font = '700 36px "Stick No Bills", "Arial Narrow", sans-serif';
-      fgCtx.fillText('IGÙN STREET, BENIN CITY', 512, 46, 760);
+      // Frequency centrally above the station name (powder pink)
+      fgCtx.fillStyle = '#E9B5CB';
+      fgCtx.font = '700 44px "Stick No Bills", "Arial Narrow", sans-serif';
+      drawSpacedLine(fgCtx, '89.7', 512, 42, 3, 280);
 
-      // Headline: RESTITUTION FM
-      fgCtx.fillStyle = '#1B4382';
-      fgCtx.font = '800 98px "Stick No Bills", "Arial Narrow", sans-serif';
-      fgCtx.fillText('RESTITUTION FM', 512, 126, 820);
+      // Primary headline: RESTITUTION FM (largest & most prominent, powder pink)
+      fgCtx.fillStyle = '#E9B5CB';
+      fgCtx.font = '800 108px "Stick No Bills", "Arial Narrow", sans-serif';
+      fgCtx.fillText('RESTITUTION FM', 512, 126, 860);
 
-      // Bottom white tagline: 100% REPATRIATED. 100% AUTHENTIC.
-      fgCtx.fillStyle = '#F7F3EA';
-      fgCtx.font = '700 38px "Stick No Bills", "Arial Narrow", sans-serif';
-      fgCtx.fillText('100% REPATRIATED. 100% AUTHENTIC.', 512, 224, 920);
+      // Lower horizontal slogan band lettering (warm ivory, smaller uppercase with subtle letter spacing)
+      fgCtx.fillStyle = '#F5EDDF';
+      fgCtx.font = '700 30px "Stick No Bills", "Arial Narrow", sans-serif';
+      drawSpacedLine(fgCtx, 'THE VOICE OF UNCONDITIONAL RESTITUTION', 512, 224, 2.6, 920);
 
-      // Light architectural weathering grain
-      for (let i = 0; i < 160; i++) {
-        const sx = (i * 137 + 19) % 1024;
-        const sy = (i * 89 + 11) % 256;
-        fgCtx.fillStyle = i % 3 === 0 ? 'rgba(92, 62, 44, 0.08)' : 'rgba(255, 250, 240, 0.08)';
-        fgCtx.fillRect(sx, sy, 2 + (i % 10), 2 + (i % 4));
-      }
       fasciaTexture = texture(fasciaCanvas, fasciaTexture);
-
-      // ON AIR illuminated red studio lightbox texture (active when power & broadcast are ON)
-      const litGrad = onAirLitCtx.createRadialGradient(128, 48, 8, 128, 48, 132);
-      litGrad.addColorStop(0, '#F02C22');
-      litGrad.addColorStop(0.7, '#C61C18');
-      litGrad.addColorStop(1, '#8D1311');
-      onAirLitCtx.fillStyle = litGrad;
-      onAirLitCtx.fillRect(0, 0, 256, 96);
-      onAirLitCtx.strokeStyle = '#FF9C8E';
-      onAirLitCtx.lineWidth = 4;
-      onAirLitCtx.strokeRect(5, 5, 246, 86);
-      onAirLitCtx.textAlign = 'center';
-      onAirLitCtx.textBaseline = 'middle';
-      onAirLitCtx.fillStyle = '#FFF7EE';
-      onAirLitCtx.font = '800 56px "Stick No Bills", "Arial Narrow", sans-serif';
-      onAirLitCtx.fillText('ON AIR', 128, 50, 224);
-      onAirLitTexture = texture(onAirLitCanvas, onAirLitTexture);
-
-      // ON AIR unlit dark acrylic texture (during NEPA outage)
-      onAirOffCtx.fillStyle = '#261717';
-      onAirOffCtx.fillRect(0, 0, 256, 96);
-      onAirOffCtx.strokeStyle = '#3B2828';
-      onAirOffCtx.lineWidth = 4;
-      onAirOffCtx.strokeRect(5, 5, 246, 86);
-      onAirOffCtx.textAlign = 'center';
-      onAirOffCtx.textBaseline = 'middle';
-      onAirOffCtx.fillStyle = '#534141';
-      onAirOffCtx.font = '800 56px "Stick No Bills", "Arial Narrow", sans-serif';
-      onAirOffCtx.fillText('ON AIR', 128, 50, 224);
-      onAirOffTexture = texture(onAirOffCanvas, onAirOffTexture);
     }
     renderLettering();
 
@@ -2007,10 +1893,10 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       towerTopY: apexY,
       fasciaMesh: mesh(fasciaVerts),
       onAirMesh: mesh(onAirVerts),
+      onAirSignBounds,
+      onAirTicker: null,
       litWindowsMesh: mesh(litWindowVerts),
       get fasciaTexture() { return fasciaTexture; },
-      get onAirLitTexture() { return onAirLitTexture; },
-      get onAirOffTexture() { return onAirOffTexture; },
       renderLettering,
       beacons,
       collisionBoxes,
@@ -2440,8 +2326,11 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     'A': ['01110', '10001', '10001', '11111', '10001', '10001', '10001'],
     'B': ['11110', '10001', '10001', '11110', '10001', '10001', '11110'],
     'C': ['01111', '10000', '10000', '10000', '10000', '10000', '01111'],
-    'L': ['10000', '10000', '10000', '10000', '10000', '10000', '11111'],
     'H': ['10001', '10001', '10001', '11111', '10001', '10001', '10001'],
+    'I': ['01110', '00100', '00100', '00100', '00100', '00100', '01110'],
+    'L': ['10000', '10000', '10000', '10000', '10000', '10000', '11111'],
+    'N': ['10001', '11001', '10101', '10011', '10001', '10001', '10001'],
+    'O': ['01110', '10001', '10001', '10001', '10001', '10001', '01110'],
     'R': ['11110', '10001', '10001', '11110', '10100', '10010', '10001'],
     'S': ['01111', '10000', '10000', '01110', '00001', '00001', '11110'],
     'Y': ['10001', '10001', '01010', '00100', '00100', '00100', '00100'],
@@ -2593,6 +2482,25 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       faces: [{ point: [front, centerY, z], normal: [-side, 0], width, height, slope: 0 }],
       collisionBoxes: [canopyBounds(edges, .024)],
     });
+  }
+  if (restitutionFm?.onAirMesh && restitutionFm.onAirSignBounds) {
+    const onAirSpec = {
+      message: 'ON AIR',
+      color: '#FF3B30',
+      palette: ['#FF3329', '#FF6B5A', '#FFD0C4'],
+      speed: 13.5,
+      phase: 1,
+      light: 5,
+    };
+    const onAirImage = makeNeonFace(onAirSpec);
+    restitutionFm.onAirTicker = {
+      spec: onAirSpec,
+      mesh: restitutionFm.onAirMesh,
+      texture: onAirImage.tex,
+      cols: restitutionFm.onAirSignBounds.cols,
+      period: onAirImage.period,
+      atlasWidth: onAirImage.atlasWidth,
+    };
   }
   // Entrance activity: small roadside parasols outside the arch, separate from stalls.
   const entranceUmbrellaSpecs = [
@@ -3648,15 +3556,14 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       rect(h.side, h.z, h.h, h.d, 0.85, h.r);
     }
     if (restitutionFm) {
-      // Paint Restitution FM's cream wings, open-brickwork rotunda, and white fascia into the street reflection map.
+      // Paint Restitution FM's cream wings, terracotta open-brickwork rotunda, deep-green fascia, and terracotta portico into the street reflection map.
       rect(1, restitutionFm.z, 0, restitutionFm.d, restitutionFm.h, '#CAB89E');
-      rect(1, restitutionFm.z, 0, restitutionFm.d, 1.25, '#463026');
-      rect(1, restitutionFm.z, 3.85, 5.4, 3.0, '#C2B097');
+      rect(1, restitutionFm.z, 3.85, 5.4, 3.0, '#8E3728');
       for (let row = 0; row < 7; row++)
         for (let k = 0; k < 14; k++)
           rect(1, restitutionFm.z - 2.45 + (k + 0.5) * 0.35, 3.98 + (row + 0.3) * 0.39, 0.16, 0.17, '#302b2a');
-      rect(1, restitutionFm.z, 2.88, 5.6, 0.96, '#ECE7DC');
-      rect(1, restitutionFm.z, 0.62, 5.2, 2.25, '#2A7A60');
+      rect(1, restitutionFm.z, 2.88, 5.6, 0.96, '#183F35');
+      rect(1, restitutionFm.z, 0.62, 5.2, 2.25, '#8E3728');
     }
     for (const s of stalls) {
       g.drawImage(
@@ -5693,7 +5600,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   const letteringSample = [
     ...sayings,
     ...shortSayings,
-    'IGÙN STREET, BENIN CITY RESTITUTION FM 100% REPATRIATED. AUTHENTIC. ON AIR HEART BEAT OF THE NATION U-0123456789',
+    'IGÙN STREET, 89.7 RESTITUTION FM THE VOICE OF UNCONDITIONAL RESTITUTION ON AIR HEART BEAT OF THE NATION U-0123456789',
   ].flat().join(' ');
   Promise.all([
     document.fonts?.load('700 48px "Stick No Bills"', letteringSample),
@@ -5791,10 +5698,10 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     }, "plateNumber", { value: `U-${String(plateId).padStart(5, "0")}`, enumerable: true });
   }
   const collectionVehicleType = Math.random() < 0.5 ? 'bus' : 'keke';
-  const collectionVehicle = makeV(14, collectionVehicleType, -5, 1, 2.2, 7);
+  const collectionVehicle = makeV(14, collectionVehicleType, 9.5, 1, 2.2, 7);
   collectionVehicle.collector = true;
   collectionVehicle.lane = 3.45;
-  const cashVehicle = makeV(15, collectionVehicleType === 'bus' ? 'keke' : 'bus', -10, 1, 2.2, 8);
+  const cashVehicle = makeV(15, collectionVehicleType === 'bus' ? 'keke' : 'bus', 14.5, 1, 2.2, 8);
   cashVehicle.collector = true;
   let activeCashVehicle = cashVehicle;
   let cashFollowDirection;
@@ -5951,7 +5858,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
         x: v.lane,
         z: v.start,
         a: baseYaw(v),
-        v: v.rate,
+        v: v.collector ? 0 : v.rate,
         travel: 0,
         state: 'cruise',
         bay: null,
@@ -6058,6 +5965,67 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   function clearPed(v) {
     v.pedYield = false;
     v.pedWait = 0;
+  }
+  let cinematicCorridor = null;
+  function pointToSegmentDist(px, pz, ax, az, bx, bz) {
+    const dx = bx - ax;
+    const dz = bz - az;
+    const lenSq = dx * dx + dz * dz;
+    if (lenSq < 1e-6) return Math.hypot(px - ax, pz - az);
+    const t = Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / lenSq));
+    return Math.hypot(px - (ax + t * dx), pz - (az + t * dz));
+  }
+  function vehicleInCinematicCorridor(v, x, z, a = v.a, extraPad = 0.55) {
+    if (!cinematicCorridor) return false;
+    const { ax, az, bx, bz, halfWidth } = cinematicCorridor;
+    const reach = v.width * 0.5 + halfWidth + extraPad;
+    const halfLen = v.length * 0.45;
+    const sa = Math.sin(a);
+    const ca = Math.cos(a);
+    for (const offset of [-halfLen, 0, halfLen]) {
+      const sx = x + sa * offset;
+      const sz = z + ca * offset;
+      if (pointToSegmentDist(sx, sz, ax, az, bx, bz) < reach) return true;
+    }
+    return false;
+  }
+  function setCinematicSightline(fromWorld, toWorld, halfWidth = 1.2) {
+    if (!fromWorld || !toWorld) {
+      cinematicCorridor = null;
+      return;
+    }
+    const wasActive = cinematicCorridor !== null;
+    const ax = fromWorld.x / scale;
+    const az = entranceZ - fromWorld.z / scale;
+    const rawBx = toWorld.x / scale;
+    const rawBz = entranceZ - toWorld.z / scale;
+    // Trim slightly short of Venus so only the foreground corridor between camera and Venus is guarded,
+    // keeping background traffic further down Igùn Street moving naturally.
+    const bx = ax + (rawBx - ax) * 0.92;
+    const bz = az + (rawBz - az) * 0.92;
+    cinematicCorridor = { ax, az, bx, bz, halfWidth };
+    if (!wasActive) {
+      for (const v of traffic) {
+        if (v.collector || v.cinematicCash || v === umbrellaKeke || v.state === 'parked' || v.state === 'clinic-parked') continue;
+        if (!vehicleInCinematicCorridor(v, v.x, v.z, v.a, 0.5)) continue;
+        // Move any moving vehicle already caught directly in front of the lens into active street traffic.
+        const yaw = baseYaw(v);
+        for (let z = 12; z <= 52; z += 5) {
+          if (!occupied(v, v.lane, z, yaw, 0.4) && !vehicleInCinematicCorridor(v, v.lane, z, yaw, 0.6)) {
+            v.x = v.lane;
+            v.z = z;
+            v.a = yaw;
+            v.route = null;
+            v.path = null;
+            v.state = 'cruise';
+            v.v = v.rate;
+            v.brake = false;
+            v.cornering = false;
+            break;
+          }
+        }
+      }
+    }
   }
   // Check the complete bypass corridor, including vehicle body sweep and other traffic.
   function safePedPath(v, r) {
@@ -6345,7 +6313,18 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
         break;
       }
     }
+    let corridorGap = Infinity;
+    if (cinematicCorridor && !v.collector && !v.cinematicCash && v !== umbrellaKeke) {
+      for (let d = 0.35; d <= lookahead; d += 0.35) {
+        let p = sample(r, r.s + d);
+        if (vehicleInCinematicCorridor(v, p.x, p.z, p.a, 0.55)) {
+          corridorGap = d - 0.35;
+          break;
+        }
+      }
+    }
     if (gap !== Infinity) target = Math.min(target, Math.sqrt(4 * Math.max(0, gap - 0.35)));
+    if (corridorGap !== Infinity) target = Math.min(target, Math.sqrt(3.5 * Math.max(0, corridorGap - 0.5)));
     if (pedGap !== Infinity) {
       target = Math.min(target, pedStop(v, pedGap));
       yieldToPed(v, dt, target < 0.35 && v.v < 0.7);
@@ -6353,6 +6332,12 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     v.v += C(target - v.v, -(pedGap !== Infinity ? 9 : 5.7) * dt, acceleration * dt);
     let ns = Math.min(r.total, r.s + Math.max(0, v.v) * dt),
       p = sample(r, ns);
+    if (cinematicCorridor && !v.collector && !v.cinematicCash && v !== umbrellaKeke &&
+        vehicleInCinematicCorridor(v, p.x, p.z, p.a, 0.35)) {
+      v.v = 0;
+      v.brake = true;
+      return false;
+    }
     if (occupied(v, p.x, p.z, p.a, 0.1)) {
       v.v = 0;
       v.brake = true;
@@ -6609,20 +6594,34 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
         continue;
       }
       if (remaining >= 0 && remaining < 10) target = Math.min(target, 2.6 + remaining * 0.12);
+      let corridorHold = false;
+      if (cinematicCorridor) {
+        const corridorLook = Math.max(8, v.v * 1.4 + 3.5);
+        for (let stepD = 0.4; stepD <= corridorLook; stepD += 0.4) {
+          if (vehicleInCinematicCorridor(v, v.x, v.z + v.dir * stepD, v.a, 0.55)) {
+            corridorHold = true;
+            const room = Math.max(0, stepD - 0.9);
+            target = Math.min(target, Math.sqrt(3.5 * room));
+            gap = Math.min(gap, stepD);
+            break;
+          }
+        }
+      }
       target = humpSpeed(v, target);
       let old = v.v;
       v.v += C(target - v.v, -(Number.isFinite(pg) ? 9 : 5.7) * dt, (v.type === 'bus' ? 1.5 : 3.2) * dt);
       let d = Math.min(Math.max(0, v.v) * dt, Math.max(0, gap - 0.8));
       if (remaining >= 0) d = Math.min(d, remaining);
       let z = v.z + v.dir * d;
-      if (occupied(v, v.x, z, v.a, 0.1)) {
+      if (occupied(v, v.x, z, v.a, 0.1) || (cinematicCorridor && vehicleInCinematicCorridor(v, v.x, z, v.a, 0.35))) {
         d = 0;
         v.v = 0;
+        if (cinematicCorridor && vehicleInCinematicCorridor(v, v.x, z, v.a, 0.35)) corridorHold = true;
       } else {
         v.z = z;
         v.travel += d;
       }
-      v.brake = v.v < 0.65 || target < old - 0.18 || (Number.isFinite(pg) && target < v.rate - 0.3);
+      v.brake = corridorHold || v.v < 0.65 || target < old - 0.18 || (Number.isFinite(pg) && target < v.rate - 0.3);
       if (remaining >= 0 && remaining - d < 0.001) {
         v.z = gate;
         startRoute(v);
@@ -6761,11 +6760,12 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       const stationPowered = !nepa;
       const signIlluminated = stationPowered && settings.street > 0.05;
       draw(restitutionFm.fasciaMesh, signIlluminated ? 1 : 12, restitutionFm.fasciaTexture);
-      draw(
-        restitutionFm.onAirMesh,
-        stationPowered ? 1 : 12,
-        stationPowered ? restitutionFm.onAirLitTexture : restitutionFm.onAirOffTexture,
-      );
+      if (restitutionFm.onAirTicker) {
+        const sign = restitutionFm.onAirTicker;
+        gl.uniform4f(U.tickerInfo, sign.cols, sign.atlasWidth, tickerOffset(sign, habitationTime), sign.period);
+        gl.uniform1f(U.tickerBorder, Math.floor(habitationTime * 8.5) + sign.spec.phase);
+        draw(sign.mesh, 13, sign.texture);
+      }
       if (stationPowered && activity) draw(restitutionFm.litWindowsMesh, 9);
     }
     if (salonTexture) draw(salonSign.mesh, 12, salonTexture);
@@ -7034,7 +7034,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     },
     ...(restitutionFm ? [{
       title: 'Restitution FM',
-      transcript: 'IGÙN STREET, BENIN CITY\nRESTITUTION FM\n100% REPATRIATED. 100% AUTHENTIC.',
+      transcript: '89.7\nRESTITUTION FM\nTHE VOICE OF UNCONDITIONAL RESTITUTION',
       point: [restitutionFm.frontX - 0.12, 3.4, restitutionFm.z],
       axis: 0,
       side: -1,
@@ -7427,10 +7427,13 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     const turning = Math.abs(angle(heading - vehicle.a)) > PI / 2;
     const side = Math.sign(vehicle.x) || 1;
     const carriesCash = vehicle !== collectionVehicle;
-    const preferredSide = Math.abs(player.x) > 2
+    const waitingInsideStreet = direction > 0 && player.z < 2.5;
+    const preferredSide = !waitingInsideStreet && Math.abs(player.x) > 2
       ? Math.sign(player.x) * (carriesCash ? -1 : 1)
       : Math.sign(vehicle.lane) || side;
-    const targetZ = C(player.z + direction * (carriesCash ? 12 : 7), -26, 147);
+    const minInsideStreetZ = carriesCash ? 14.5 : 9.5;
+    const rawTargetZ = C(player.z + direction * (carriesCash ? 12 : 7), -26, 147);
+    const targetZ = waitingInsideStreet ? Math.max(rawTargetZ, minInsideStreetZ) : rawTargetZ;
     if (!turning && Math.abs(targetZ - vehicle.z) < 1.25 && preferredSide === side) return;
     const nextZ = C(targetZ, vehicle.z - 9, vehicle.z + 9);
     const lanes = turning ? [-side, side] : [preferredSide, -preferredSide];
@@ -7725,6 +7728,8 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       porch: point((front + clinic.cinematicEntrance.recess) / 2, y, z),
       lookout: point(side * 3.2, 1.55, streetZ - 2),
       sign: clinicSignPoint && point(clinicSignPoint[0], clinicSignPoint[1], clinicSignPoint[2]),
+      signBoard: point(side * 5.7, 0, clinic.z),
+      signBoardFront: point(side * 5.05, 0, clinic.z),
       facade: point(front, clinic.h / 2, clinic.z),
       facadeWidth: clinic.d * scale,
       facadeHeight: clinic.h * scale,
@@ -8054,7 +8059,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     readableSignCandidates,
     inspectableSignAtRay,
     inspectionViewClear,
-    cinematicClinic, cinematicCamera, cinematicTrafficHeight, cinematicAvoidVehicle,
+    cinematicClinic, cinematicCamera, cinematicTrafficHeight, cinematicAvoidVehicle, setCinematicSightline,
     ...navigation,
     mapGeometry,
     clinicMapPosition: clinic ? navigation.mapPosition({

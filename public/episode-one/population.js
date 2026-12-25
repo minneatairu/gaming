@@ -1,6 +1,8 @@
-const format = count => String(count).padStart(3, '0');
+const formatCupids = count => `${count} ${count === 1 ? 'CUPID' : 'CUPIDs'}`;
+const formatOnline = count => `${count} online`;
 
 export function createPopulation(panel) {
+    if (!panel) return () => {};
     const online = panel.querySelector('[data-online]');
     const npcs = panel.querySelector('[data-npcs]');
     let previous = -1;
@@ -21,10 +23,10 @@ export function createPopulation(panel) {
             if (!response.ok) throw new Error('Presence unavailable');
             const { online: count } = await response.json();
             if (!Number.isSafeInteger(count) || count < 0) throw new Error('Invalid count');
-            online.textContent = format(count);
+            if (online) online.textContent = formatOnline(count);
             panel.dataset.connected = 'true';
         } catch {
-            online.textContent = '—';
+            if (online) online.textContent = '—';
             panel.dataset.connected = 'false';
         } finally {
             pending = false;
@@ -44,7 +46,7 @@ export function createPopulation(panel) {
             if (guard.model?.visible && guard.model.parent && guard.state !== 'hidden' && !guard.performanceRetired) count++;
         }
         if (previous !== count) {
-            npcs.textContent = format(count);
+            if (npcs) npcs.textContent = formatCupids(count);
             previous = count;
         }
     };

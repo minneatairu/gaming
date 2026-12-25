@@ -20,17 +20,21 @@ import { generateAuctionList } from '../auctioneer/generateAuctionList';
 import items from '../auctioneer/items.json';
 import { hasPrice } from '../auctioneer/proceeds';
 
-const fundingReadTimeMs = 4000;
+const fundingReadTimeMs = 3600;
+const briefingFadeOutMs = 640;
 // Shared by the gameplay HUD and the intro, which are sibling elements.
 const labelStyle = { '--venus-shadow': characterShadow(Math.PI / 4) } as CSSProperties;
 
 type Screen = 'title' | 'cinematic' | 'mission' | 'hold' | 'retry';
+type BriefingPhase = 'idle' | 'showing' | 'fading' | 'handoff';
 
 type EpisodeSceneApi = {
   beginEpisode: () => void;
   startIntroCinematic?: (options?: { replay?: boolean }) => unknown;
+  startMissionBriefing?: () => unknown;
+  beginGameplayHandoff?: () => Promise<void>;
   skipIntroCinematic?: () => unknown;
-  stopIntroCinematic?: (options?: { restoreGameplay?: boolean }) => void;
+  stopIntroCinematic?: (options?: { restoreGameplay?: boolean; preservePose?: boolean }) => void;
   subscribeIntroCinematic?: (listener: (state: IntroCinematicState) => void) => () => void;
 };
 
@@ -75,6 +79,8 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
   const entering = initialScreen === 'mission';
   const retrying = initialScreen === 'retry';
   const [fading, setFading] = useState(false);
+  const [briefingPhase, setBriefingPhase] = useState<BriefingPhase>('idle');
+  const briefingStartedRef = useRef(false);
   const [countComplete, setCountComplete] = useState(false);
   const [sceneError, setSceneError] = useState<string | null>(null);
 
@@ -87,7 +93,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!preparing || preparedScene.current) return;
-    const baseUrl = '/episode-one.js?v=restitution-fm-v2';
+    const baseUrl = '/episode-one.js?v=smooth-orbit-v1';
     const importWithRetry = async (maxAttempts = 3): Promise<EpisodeSceneApi & { ready: Promise<void> }> => {
       let lastError: unknown;
       for (let attempt = 0; attempt < maxAttempts; attempt++) {
@@ -108,6 +114,8 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
       const api: EpisodeSceneApi = {
         beginEpisode: module.beginEpisode,
         startIntroCinematic: module.startIntroCinematic,
+        startMissionBriefing: module.startMissionBriefing,
+        beginGameplayHandoff: module.beginGameplayHandoff,
         skipIntroCinematic: module.skipIntroCinematic,
         stopIntroCinematic: module.stopIntroCinematic,
         subscribeIntroCinematic: module.subscribeIntroCinematic,
@@ -177,57 +185,90 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
     };
   }, [replaying, screen, started]);
 
-  const [playCount, setPlayCount] = useState<number | 'loading' | 'unavailable'>('loading');
   const playSession = useRef<string | null>(null);
 
+  // Ensure the wide mission briefing camera activates even if the scene finishes loading after FUND.
   useEffect(() => {
-    if (!entering) return;
-    const controller = new AbortController();
-    async function loadPlayCount() {
-      let count: number | 'unavailable' = 'unavailable';
-      try {
-        const response = await fetch('/api/game-plays', { cache: 'no-store', signal: controller.signal });
-        if (response.ok) {
-          const { plays } = await response.json();
-          if (Number.isSafeInteger(plays) && plays >= 0) count = plays;
-        }
-      } catch {
-        // Leave the briefing playable if the counter cannot be loaded.
-      }
-      if (!controller.signal.aborted) setPlayCount(count);
+    if (!(entering && !started)) {
+      briefingStartedRef.current = false;
+      return;
     }
-    void loadPlayCount();
-    return () => controller.abort();
-  }, [entering]);
+    let cancelled = false;
+    const startBriefing = (api: EpisodeSceneApi) => {
+      if (cancelled || briefingStartedRef.current) return;
+      briefingStartedRef.current = true;
+      api.startMissionBriefing?.();
+    };
+    if (sceneApiRef.current) {
+      startBriefing(sceneApiRef.current);
+    } else if (introScenePromise.current) {
+      void introScenePromise.current.then(startBriefing).catch(() => {});
+    }
+    return () => { cancelled = true; };
+  }, [entering, started]);
 
   useEffect(() => {
     if (!(retrying || (entering && countComplete)) || !preparedScene.current) return;
     let disposed = false;
-    let timer: number | undefined;
-    // Give players time to read the final funding goal while the scene prepares.
-    const briefing = retrying ? Promise.resolve() : new Promise<void>(resolve => {
-      timer = window.setTimeout(resolve, fundingReadTimeMs);
-    });
-    Promise.all([briefing, preparedScene.current]).then(([, api]) => {
-      if (disposed) return;
-      api.beginEpisode();
-      if (retrying) setStarted(true);
-      else setFading(true);
-      playSession.current ??= globalThis.crypto?.randomUUID?.() ?? null;
-      if (!playSession.current) return;
-      void fetch('/api/game-plays', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ sessionId: playSession.current }),
-        keepalive: true,
-      }).catch(() => {});
-    }).catch(error => {
-      if (disposed) return;
-      console.error('Could not enter the scene', error);
-      setSceneError(previous => previous ?? 'The scene couldn’t start. Reload to try again.');
-    });
-    return () => { disposed = true; clearTimeout(timer); };
-  }, [entering, countComplete, retrying]);
+    let readTimer: number | undefined;
+    let fadeTimer: number | undefined;
+    const isReduced = reduced || (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches);
+
+    const run = async () => {
+      try {
+        if (retrying) {
+          const api = await preparedScene.current!;
+          if (disposed) return;
+          api.beginEpisode();
+          setStarted(true);
+        } else {
+          const waitForRead = new Promise<void>(resolve => {
+            readTimer = window.setTimeout(resolve, fundingReadTimeMs);
+          });
+          const [, api] = await Promise.all([waitForRead, preparedScene.current!]);
+          if (disposed) return;
+
+          // Fade out the briefing typography and atmospheric darkening before moving the camera.
+          setBriefingPhase('fading');
+          if (!isReduced) {
+            await new Promise<void>(resolve => {
+              fadeTimer = window.setTimeout(resolve, briefingFadeOutMs);
+            });
+          }
+          if (disposed) return;
+
+          // Retract the cinematic letterbox bars as the camera glides into third-person gameplay behind Venus.
+          setBriefingPhase('handoff');
+          if (api.beginGameplayHandoff) {
+            await api.beginGameplayHandoff();
+          }
+          if (disposed) return;
+
+          api.beginEpisode();
+          setFading(true);
+        }
+
+        playSession.current ??= globalThis.crypto?.randomUUID?.() ?? null;
+        if (!playSession.current) return;
+        void fetch('/api/game-plays', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ sessionId: playSession.current }),
+          keepalive: true,
+        }).catch(() => {});
+      } catch (error) {
+        if (disposed) return;
+        console.error('Could not enter the scene', error);
+        setSceneError(previous => previous ?? 'The scene couldn’t start. Reload to try again.');
+      }
+    };
+    void run();
+    return () => {
+      disposed = true;
+      window.clearTimeout(readTimer);
+      window.clearTimeout(fadeTimer);
+    };
+  }, [entering, countComplete, retrying, reduced]);
 
   const [auction, setAuction] = useState<typeof items>([]);
   const [username, setUsername] = useState<string | null>(null);
@@ -306,7 +347,12 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
         setUsername(ensureUsername());
         setSupporters(Number.isSafeInteger(data.fund) && data.fund >= 0 ? data.fund : null);
         setAuction(generateAuctionList(items.filter(hasPrice)));
-        sceneApiRef.current?.stopIntroCinematic?.({ restoreGameplay: false });
+        setCountComplete(false);
+        setBriefingPhase('showing');
+        if (sceneApiRef.current?.startMissionBriefing) {
+          briefingStartedRef.current = true;
+          sceneApiRef.current.startMissionBriefing();
+        }
         setScreen('mission');
       }
     } catch {
@@ -420,13 +466,16 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
   const titleShadow = createTitleTextShadow(colors.shadow, 40);
   const titleColor = colors.primary;
   const showingCinematic = screen === 'cinematic' && (!started || replaying);
-  const showingLetterbox = showingCinematic || screen === 'hold';
+  const inBriefing = screen === 'mission' && !started;
+  const briefingFadingOut = briefingPhase === 'fading' || briefingPhase === 'handoff';
+  const showingLetterbox = showingCinematic || screen === 'hold' || (inBriefing && briefingPhase !== 'handoff');
 
   const intro = (!started || replaying) && (
     <section
       data-leaving={nextScreen || undefined}
       style={{ ...labelStyle, '--digits': otherHolds === null ? undefined : otherHolds.length + 5 } as CSSProperties}
       data-mission={screen === 'mission' || undefined}
+      data-briefing-phase={inBriefing ? briefingPhase : undefined}
       data-cinematic={showingCinematic ? 'true' : undefined}
       data-bbl-cinematic={showingLetterbox ? 'film' : undefined}
       className={fading && !started ? 'episode-entry episode-entry-exiting' : 'episode-entry'}
@@ -477,7 +526,16 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
             : <p role="status">Loading Igùn Street…</p>)}
           {screen === 'mission' && (sceneError
             ? <p role="alert">{sceneError}</p>
-            : <MissionBriefing onComplete={setCountComplete} playerCount={supporters} playCount={playCount} reduced={reduced} username={username} />)}
+            : (
+              <MissionBriefing
+                cinematic
+                fadingOut={briefingFadingOut}
+                onComplete={setCountComplete}
+                playerCount={supporters}
+                reduced={reduced}
+                username={username}
+              />
+            ))}
           {screen === 'hold' && otherHolds !== null && <>
             <h1>You have decided that Western museums will retain the Benin Bronzes based on the proposed plans for their use after repatriation.</h1>
             <IntroNumber prefix="You + " label={otherHolds} live />
@@ -507,7 +565,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
         data-idia={preparing ? 'B' : undefined}
         data-retry={retrying || undefined}
         data-briefing={entering && !started || undefined}
-        data-intro-cinematic={showingCinematic ? 'true' : undefined}
+        data-intro-cinematic={(showingCinematic || inBriefing) && !fading ? 'true' : undefined}
         data-preloading={preparing && !entering && !started || undefined}
         data-revealing={fading && !started || undefined}
         aria-hidden={started ? undefined : true}

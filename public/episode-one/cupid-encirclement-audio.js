@@ -468,6 +468,50 @@ export function createCupidEncirclementAudio(getAudio, { random = Math.random } 
         breath: 0.014,
         vibratoRate: 4.4,
       });
+    } else if (kind === 'plead') {
+      // Earnest, slightly wistful cherub chatter — articulated 2-3 syllable phrases as if trying to speak to Venus
+      const phrases = [
+        // "hey, wait—uh?" (bright urgent pickup, earnest mid vowel, gentle questioning lift)
+        [
+          { at: 0.00, dur: 0.085, f0: [510, 625, 575], f1: [720, 880], f2: [1950, 2450], vol: 0.072, breath: 0.016 },
+          { at: 0.105, dur: 0.115, f0: [570, 665, 595], f1: [660, 780], f2: [1650, 2150], vol: 0.076, breath: 0.014 },
+          { at: 0.245, dur: 0.145, f0: [540, 585, 615], f1: [620, 720], f2: [1480, 1860], vol: 0.068, breath: 0.012 },
+        ],
+        // "ve-nu-uh!" (three distinct spoken vowel transitions trying to call her name)
+        [
+          { at: 0.00, dur: 0.08, f0: [550, 650, 595], f1: [640, 820], f2: [2100, 2550], vol: 0.074, breath: 0.017 },
+          { at: 0.095, dur: 0.09, f0: [585, 640, 545], f1: [520, 640], f2: [1280, 1560], vol: 0.070, breath: 0.013 },
+          { at: 0.205, dur: 0.15, f0: [525, 610, 560], f1: [740, 640], f2: [1580, 1360], vol: 0.066, breath: 0.012 },
+        ],
+        // "eh-oo-ee?" (curious, slightly pleading two-to-three beat inflection)
+        [
+          { at: 0.00, dur: 0.095, f0: [490, 575, 535], f1: [700, 580], f2: [1820, 1420], vol: 0.070, breath: 0.015 },
+          { at: 0.12, dur: 0.14, f0: [545, 670, 635], f1: [560, 840], f2: [1380, 2380], vol: 0.076, breath: 0.015 },
+        ],
+        // "wa-da-ey!" (quick expressive appeal, gentle taper)
+        [
+          { at: 0.00, dur: 0.075, f0: [530, 615, 560], f1: [760, 660], f2: [1460, 1780], vol: 0.070, breath: 0.016 },
+          { at: 0.09, dur: 0.085, f0: [590, 685, 635], f1: [820, 720], f2: [1920, 2240], vol: 0.074, breath: 0.014 },
+          { at: 0.195, dur: 0.135, f0: [615, 650, 565], f1: [680, 590], f2: [2080, 1720], vol: 0.064, breath: 0.011 },
+        ],
+      ];
+      const phrase = phrases[vIdx % phrases.length];
+      for (const syl of phrase) {
+        playCupidSyllable(ctx, panOut, {
+          start: t0 + syl.at,
+          duration: syl.dur,
+          f0Start: syl.f0[0] * p,
+          f0Peak: syl.f0[1] * p,
+          f0End: syl.f0[2] * p,
+          formant1Start: syl.f1[0] * f,
+          formant1End: syl.f1[1] * f,
+          formant2Start: syl.f2[0] * f,
+          formant2End: syl.f2[1] * f,
+          volume: syl.vol,
+          breath: syl.breath,
+          vibratoRate: 6.2,
+        });
+      }
     } else {
       // Bouncy two-syllable sing-song "la-la!" / "oo-ee!" chant synced with skipping
       playCupidSyllable(ctx, panOut, {
@@ -616,20 +660,21 @@ export function createCupidEncirclementAudio(getAudio, { random = Math.random } 
     const { context: ctx, output, enabled } = getAudio?.() ?? {};
     if (!enabled || ctx?.state !== 'running' || !output) return;
     const idx = Math.max(0, Math.floor(hopIndex));
-    // Expressive sad whimper + descending minor droop on each escalating hop
-    playCupidExcitement(ctx, output, 'sad', 0, idx % 3);
+    // Earnest, slightly wistful spoken-style cherub appeal as the CUPID bounces trying to talk to Venus
+    playCupidExcitement(ctx, output, 'plead', 0, idx % 4);
     const now = ctx.currentTime;
-    const peakPitch = Math.min(760, 440 + idx * 36);
-    const endPitch = peakPitch * 0.7;
-    const dur = Math.min(0.48, 0.28 + idx * 0.028);
+    const basePitch = Math.min(680, 490 + (idx % 4) * 28);
+    const liftPitch = basePitch * 1.12;
+    const settlePitch = basePitch * 1.04;
+    const dur = 0.24;
     const tone = ctx.createOscillator();
     const gain = ctx.createGain();
     tone.type = 'triangle';
-    tone.frequency.setValueAtTime(peakPitch * 0.86, now);
-    tone.frequency.exponentialRampToValueAtTime(peakPitch, now + 0.06);
-    tone.frequency.exponentialRampToValueAtTime(endPitch, now + dur);
+    tone.frequency.setValueAtTime(basePitch, now);
+    tone.frequency.exponentialRampToValueAtTime(liftPitch, now + 0.11);
+    tone.frequency.exponentialRampToValueAtTime(settlePitch, now + dur);
     gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.linearRampToValueAtTime(0.078, now + 0.02);
+    gain.gain.linearRampToValueAtTime(0.032, now + 0.018);
     gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
     tone.connect(gain).connect(output);
     trackNode(tone, () => { try { gain.disconnect(); } catch {} });
