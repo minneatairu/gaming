@@ -126,14 +126,13 @@ const DECISION_OPTIONS = [
 type ZeroPortalProps = {
   zoomProgress: number;
   statementOpacity: number;
-  sceneReady: boolean;
   reduced: boolean;
 };
 
 const LEOPARD_TEXTURE_URL =
   'https://www.dropbox.com/scl/fi/1v2xe2wfj87kc6srmoud9/background2.jpeg?rlkey=7m8wdsq7d9psoh9n0mtlzgrl5&raw=1';
 
-function ZeroPortal({ zoomProgress, statementOpacity, sceneReady, reduced }: ZeroPortalProps) {
+function ZeroPortal({ zoomProgress, statementOpacity, reduced }: ZeroPortalProps) {
   const baseId = useId().replace(/:/g, '');
   const maskId = `${baseId}-mask`;
   const vignetteId = `${baseId}-vignette`;
@@ -259,7 +258,7 @@ function ZeroPortal({ zoomProgress, statementOpacity, sceneReady, reduced }: Zer
           </radialGradient>
         </defs>
 
-        {/* Matte with the interior opening of the zero punched cleanly open; monochrome leopard dissolves during zoom. */}
+        {/* Matte with the interior opening of the zero punched cleanly open to the live scene; monochrome leopard dissolves during zoom. */}
         <g mask={`url(#${maskId})`}>
           <rect
             width={viewport.w}
@@ -284,18 +283,7 @@ function ZeroPortal({ zoomProgress, statementOpacity, sceneReady, reduced }: Zer
           </g>
         </g>
 
-        {/* Soft black veil inside the zero until the live 3D scene has rendered its first frame. */}
-        <g transform={portalTransform} style={{ opacity: sceneReady ? 0 : 1, transition: 'opacity 480ms ease-out' }}>
-          <ellipse
-            cx={zeroBox.cx}
-            cy={zeroBox.cy}
-            rx={zeroBox.rx + 2}
-            ry={zeroBox.ry + 2}
-            fill="#000000"
-          />
-        </g>
-
-        {/* Oversized green 2097 aligned mathematically with the masked zero portal. */}
+        {/* Oversized 2097 aligned mathematically with the masked zero portal. */}
         <g transform={portalTransform}>
           <text
             ref={textRef}
@@ -339,7 +327,6 @@ function ZeroPortal({ zoomProgress, statementOpacity, sceneReady, reduced }: Zer
 
 export default function IntroCinematicOverlay({
   state,
-  sceneReady,
   reduced,
   pending,
   failed,
@@ -349,7 +336,7 @@ export default function IntroCinematicOverlay({
   onExitReplay,
 }: {
   state: IntroCinematicState;
-  sceneReady: boolean;
+  sceneReady?: boolean;
   reduced: boolean;
   pending: boolean;
   failed: boolean;
@@ -515,7 +502,6 @@ export default function IntroCinematicOverlay({
         <ZeroPortal
           zoomProgress={state.zoomProgress}
           statementOpacity={state.statementOpacity}
-          sceneReady={sceneReady}
           reduced={reduced}
         />
       )}

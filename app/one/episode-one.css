@@ -1318,6 +1318,7 @@ body[data-episode-screenshot="true"] :is(
     white-space: nowrap;
     pointer-events: auto;
     touch-action: none;
+    overflow: hidden;
 }
 .episode-map-canvas {
     position: absolute;
@@ -1463,6 +1464,9 @@ button.episode-map-dot:focus-visible {
 .episode-map-dot.idia-player { color: #409cff; }
 @media (prefers-reduced-motion: no-preference) {
     .episode-map-dot, .episode-map-vehicle { transition: left 80ms linear, top 80ms linear; }
+    #episode-scene-map[data-scrolling] :is(.episode-map-dot, .episode-map-vehicle, #episode-map-clinic) {
+        transition: none;
+    }
 }
 
 .cupid-roster-portrait {
@@ -4121,6 +4125,7 @@ body[data-episode-screenshot="true"] #mission-guidance {
     background: transparent;
     overflow: hidden;
     --ink: #faf4e8;
+    --prologue-accent: #B5D8F0;
 }
 .episode-entry[data-cinematic="true"]::before {
     display: none;
@@ -4133,6 +4138,9 @@ body[data-episode-screenshot="true"] #mission-guidance {
 #intro-replay[data-cinematic="true"]::backdrop {
     background: transparent;
 }
+#intro-replay[data-cinematic="true"] {
+    --prologue-accent: #B5D8F0;
+}
 
 .intro-cinematic-overlay {
     position: fixed;
@@ -4144,6 +4152,7 @@ body[data-episode-screenshot="true"] #mission-guidance {
     pointer-events: none;
     font-family: var(--app-font);
     color: #faf4e8;
+    --prologue-accent: #B5D8F0;
 }
 
 /* Act 1: 2097 Zero-Portal */
@@ -4163,7 +4172,7 @@ body[data-episode-screenshot="true"] #mission-guidance {
     filter: grayscale(100%);
 }
 .intro-year-svg-text {
-    fill: var(--prologue-accent, #10b981);
+    fill: var(--prologue-accent, #B5D8F0);
     font-family: var(--app-font);
     font-weight: 700;
     letter-spacing: -0.045em;
@@ -4234,7 +4243,7 @@ body[data-episode-screenshot="true"] #mission-guidance {
     margin: 0;
     padding-right: 0.12em;
     overflow: visible;
-    color: var(--prologue-accent, #10b981);
+    color: var(--prologue-accent, #B5D8F0);
     font-family: var(--app-font);
     font-size: clamp(4.2rem, min(17vw, 28dvh), 16rem);
     font-weight: 700;
@@ -4316,7 +4325,7 @@ body[data-episode-screenshot="true"] #mission-guidance {
     text-shadow: 0 3px 22px rgb(0 0 0 / 78%);
 }
 .intro-decision-question strong {
-    color: var(--prologue-accent, #10b981);
+    color: var(--prologue-accent, #B5D8F0);
     font-size: inherit;
     font-weight: inherit;
     -webkit-text-stroke: 1.2px #000;

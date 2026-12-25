@@ -66,9 +66,10 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
   }, [screen]);
 
   const [started, setStarted] = useState(false);
-  // Keep the same inert scene mounted across cinematic, HOLD, reconsideration, and gameplay.
+  // Keep the same inert scene mounted across title preload, cinematic, HOLD, reconsideration, and gameplay.
   const [preparing, setPreparing] = useState(false);
   const preparedScene = useRef<Promise<EpisodeSceneApi> | null>(null);
+  const introScenePromise = useRef<Promise<EpisodeSceneApi> | null>(null);
   const sceneApiRef = useRef<EpisodeSceneApi | null>(null);
   const entering = initialScreen === 'mission';
   const retrying = initialScreen === 'retry';
@@ -76,11 +77,17 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
   const [countComplete, setCountComplete] = useState(false);
   const [sceneError, setSceneError] = useState<string | null>(null);
 
+  // Preload Igùn Street in the background while on the title screen so the 0 in 2097
+  // opens directly onto the live street when Play is clicked.
+  useEffect(() => {
+    const timer = window.setTimeout(() => setPreparing(true), 0);
+    return () => window.clearTimeout(timer);
+  }, []);
+
   useEffect(() => {
     if (!preparing || preparedScene.current) return;
-    const url = '/episode-one.js?v=hud-refinement-v1';
-    const scene = import(/* webpackIgnore: true */ url).then(async (module: EpisodeSceneApi & { ready: Promise<void> }) => {
-      await module.ready;
+    const url = '/episode-one.js?v=scrolling-minimap-v1';
+    const loaded = import(/* webpackIgnore: true */ url).then((module: EpisodeSceneApi & { ready: Promise<void> }) => {
       const api: EpisodeSceneApi = {
         beginEpisode: module.beginEpisode,
         startIntroCinematic: module.startIntroCinematic,
@@ -90,6 +97,13 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
       };
       sceneApiRef.current = api;
       setSceneReady(true);
+      return { api, ready: module.ready };
+    });
+    const introReady = loaded.then(({ api }) => api);
+    introReady.catch(() => {});
+    introScenePromise.current = introReady;
+    const scene = loaded.then(async ({ api, ready }) => {
+      await ready;
       return api;
     });
     preparedScene.current = scene;
@@ -135,8 +149,8 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
 
     if (sceneApiRef.current) {
       attach(sceneApiRef.current);
-    } else if (preparedScene.current) {
-      void preparedScene.current.then(attach).catch(() => {});
+    } else if (introScenePromise.current) {
+      void introScenePromise.current.then(attach).catch(() => {});
     }
 
     return () => {
@@ -291,6 +305,10 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
     setFailed(false);
     setCinematicState(INITIAL_INTRO_STATE);
     setPreparing(true);
+    if (sceneApiRef.current) {
+      cinematicStartedRef.current = true;
+      sceneApiRef.current.startIntroCinematic?.({ replay: false });
+    }
     setScreen('cinematic');
   }, [setScreen]);
 
@@ -355,6 +373,10 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
     cinematicStartedRef.current = false;
     setReduced(readPreferences().reduced);
     setCinematicState({ ...INITIAL_INTRO_STATE, replay: true });
+    if (sceneApiRef.current) {
+      cinematicStartedRef.current = true;
+      sceneApiRef.current.startIntroCinematic?.({ replay: true });
+    }
     setReplayScreen('cinematic');
   }, []);
 

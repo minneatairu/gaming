@@ -11,7 +11,7 @@ import { createCupidEncirclementAudio } from '/episode-one/cupid-encirclement-au
 import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js?v=45-105';
 import { createStreetAudio } from '/episode-one/street-audio.js';
 import { createIgunStreet } from '/episode-one/igun-street.js?v=inscription-focus-v1';
-import { attachMinimapCartography } from '/episode-one/minimap-cartography.js?v=espresso-palette-v1';
+import { attachMinimapCartography } from '/episode-one/minimap-cartography.js?v=scrolling-minimap-v1';
 import { createHeelClick } from '/episode-one/heel-click.js?v=intro-emphasis-v1';
 import { createCastLighting } from '/episode-one/cast-lighting.js';
 import { createPopulation } from '/episode-one/population.js';
@@ -2332,6 +2332,10 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
             if (!idiaPlayer.active) throw new Error('Venus could not load');
             loadingElement.style.opacity = '0';
             entranceState = 'waiting-for-idia';
+            if (introCinematic?.active) {
+                introCinematic.update(0);
+                renderEpisodeFrame();
+            }
         }
 
         function beginCupidEntrance() {
@@ -2461,17 +2465,17 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
             }
         };
         const clinicMarker = document.getElementById('episode-map-clinic');
-        if (clinicMarker && street.clinicMapPosition) {
-            const { left, top } = street.clinicMapPosition;
-            clinicMarker.style.left = left.toFixed(1) + '%';
-            clinicMarker.style.top = top.toFixed(1) + '%';
+        const clinicLocal = street.mapGeometry?.clinic
+            ? { x: street.mapGeometry.clinic.x, z: street.mapGeometry.clinic.z }
+            : null;
+        if (clinicMarker && clinicLocal) {
             clinicMarker.dataset.side = (street.mapGeometry?.clinic?.side ?? 1) < 0 ? 'west' : 'east';
-            clinicMarker.hidden = false;
             clinicMarker.addEventListener('click', () => {
                 if (document.querySelector('dialog[open]') || !readingActor()) return;
                 const destination = street.spawn('clinic');
                 if (destination) {
                     idiaPlayer.relocate(destination);
+                    updateSceneMapPositions(0, { snap: true });
                     restoreGameFocus();
                 }
             });
@@ -2481,15 +2485,29 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
         const cupidMapTracker = document.getElementById('map-cupid-tracker');
         const idiaPlayerMapMarker = document.getElementById('map-idia-player-marker');
         const cupidMapMarkers = new Map();
-        let nextMapPositionUpdateAt = 0;
 
-        function placeSceneMapMarker(marker, model) {
+        function placeSceneMapMarker(marker, model, marginPct = 8) {
             if (!marker) return;
-            marker.hidden = !model?.visible;
-            if (marker.hidden) return;
-            const { left, top } = street.mapPosition(model.position);
-            marker.style.left = left.toFixed(1) + '%';
-            marker.style.top = top.toFixed(1) + '%';
+            if (!model?.visible) {
+                marker.hidden = true;
+                return;
+            }
+            const localPos = street.local(model.position);
+            const { left, top, visible } = minimapCartography.project(localPos.x, localPos.z, marginPct);
+            marker.hidden = !visible;
+            if (!visible) return;
+            marker.style.left = left.toFixed(2) + '%';
+            marker.style.top = top.toFixed(2) + '%';
+        }
+
+        function updateClinicMarker() {
+            if (!clinicMarker || !clinicLocal) return;
+            // Generous margin lets the BBL Clinic text label glide cleanly across the clipped edge.
+            const { left, top, visible } = minimapCartography.project(clinicLocal.x, clinicLocal.z, 32);
+            clinicMarker.hidden = !visible;
+            if (!visible) return;
+            clinicMarker.style.left = left.toFixed(2) + '%';
+            clinicMarker.style.top = top.toFixed(2) + '%';
         }
 
         function updateVehicleMarkers() {
@@ -2508,23 +2526,32 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
                     vehicleMapTracker.append(marker);
                     vehicleMarkers.set(vehicle, marker);
                 }
-                const { left, top, heading } = street.vehicleMarker(vehicle);
+                const { left, top, visible } = minimapCartography.project(vehicle.x, vehicle.z, 8);
+                marker.hidden = !visible;
+                if (!visible) continue;
+                const heading = vehicle.a - Math.PI;
                 marker.style.left = left.toFixed(2) + '%';
                 marker.style.top = top.toFixed(2) + '%';
                 marker.style.rotate = heading + 'rad';
             }
         }
 
-        function updateSceneMapPositions() {
-            if (sceneTime < nextMapPositionUpdateAt) return;
-            nextMapPositionUpdateAt = sceneTime + 0.08;
+        function updateSceneMapPositions(delta = 0, options = {}) {
+            const playerModel = idiaPlayer.visibleModel;
+            if (playerModel) {
+                const localPlayer = street.local(playerModel.position);
+                minimapCartography.update(localPlayer.x, localPlayer.z, delta, {
+                    reduced: settings.reduced,
+                    ...options,
+                });
+            }
+            updateClinicMarker();
             updateVehicleMarkers();
             guards.forEach(guard => {
                 const marker = cupidMapMarkers.get(guard.id);
-                placeSceneMapMarker(marker, guard.model);
+                placeSceneMapMarker(marker, guard.model, 8);
             });
-            const playerModel = idiaPlayer.visibleModel;
-            placeSceneMapMarker(idiaPlayerMapMarker, playerModel);
+            placeSceneMapMarker(idiaPlayerMapMarker, playerModel, 10);
             if (playerModel && idiaPlayerMapMarker) {
                 idiaPlayerMapMarker.style.setProperty('--idia-map-heading', `${Math.PI - playerModel.rotation.y}rad`);
             }
@@ -3491,7 +3518,7 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
                 cameraFocusTransition = null;
             }
 
-            updateSceneMapPositions();
+            updateSceneMapPositions(delta);
             renderEpisodeFrame();
             updateReadableSign();
             updateInteractionPrompts();
@@ -3887,9 +3914,19 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
             return () => introStateListeners.delete(listener);
         }
 
+        function frameOpeningVista() {
+            camera.fov = 48;
+            camera.updateProjectionMatrix();
+            camera.position.set(-2.2, GROUND_LEVEL + 11.2, 8);
+            controls.target.set(0, GROUND_LEVEL + 6.5, -145);
+            camera.lookAt(controls.target);
+            camera.updateMatrixWorld();
+        }
+
         export function startIntroCinematic(options = {}) {
             const cinema = ensureIntroCinematic();
             cinema.start(options);
+            renderEpisodeFrame();
             ensureAnimateLoop();
             return cinema.snapshot;
         }
@@ -3904,6 +3941,11 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
             introCinematic?.stop(options);
         }
 
+        // Paint the opening Igùn Street vista immediately so the 2097 zero portal
+        // starts directly with the live street instead of an empty black frame.
+        frameOpeningVista();
+        renderEpisodeFrame();
+
         let cupidAsset;
         export const ready = Promise.all([loadCupidModels(), startSelectedIdia(), navigationReady])
             .then(([asset]) => {
@@ -3915,9 +3957,15 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
                 } catch (error) {
                     console.warn('Could not prepare the collection bus passenger:', error);
                 }
+                if (introCinematic?.active) {
+                    introCinematic.update(0);
+                } else if (sceneEntry.getAttribute('aria-hidden') === 'true' && !sceneEntry.dataset.retry && !sceneEntry.hasAttribute('data-briefing')) {
+                    frameOpeningVista();
+                }
                 renderEpisodeFrame();
                 episodeStats.hidden = false;
                 minimapCartography.redraw();
+                updateSceneMapPositions(0, { snap: true });
                 for (const key of ['B', 'Q']) {
                     if (key !== idiaPlayer.variant) void idiaPlayer.preparePlayer(key).catch(() => {});
                 }
@@ -3931,6 +3979,7 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
             auctionLots = JSON.parse(auctionPanel.dataset.pickups);
             showAuctionTargets();
             syncMissionGuidance();
+            updateSceneMapPositions(0, { snap: true });
             ensureAnimateLoop();
         }
 

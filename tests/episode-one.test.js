@@ -664,4 +664,113 @@ test('minimap renders cached 2D Igùn Street cartography aligned 1:1 with live e
   }
 });
 
+test('minimap scrolls smoothly around Venus along both axes, clamps at bounds, clips off-screen markers, caches zoomed bitmap, and preserves full overview when expanded', async () => {
+  const path = require('node:path');
+  const { pathToFileURL } = require('node:url');
+  const cartography = await import(pathToFileURL(path.resolve('public/episode-one/minimap-cartography.js')).href);
+  const bounds = cartography.DEFAULT_MAP_BOUNDS;
+
+  const controller = cartography.createMinimapViewportController({ bounds });
+  controller.setSize(176, 264);
+
+  // 1. Interior position centers Venus at (50%, 50%) on a zoomed slice of Igùn Street.
+  const midView = controller.update(1.5, 52, 0.016, { snap: true });
+  assert.ok(midView.spanX < bounds.east - bounds.west, 'compact minimap must zoom horizontally');
+  assert.ok(midView.spanZ < bounds.north - bounds.south, 'compact minimap must zoom vertically');
+  const centeredVenus = controller.project(1.5, 52);
+  assert.ok(Math.abs(centeredVenus.left - 50) < 1e-6, 'Venus should be centered horizontally in interior');
+  assert.ok(Math.abs(centeredVenus.top - 50) < 1e-6, 'Venus should be centered vertically in interior');
+  assert.equal(centeredVenus.visible, true);
+
+  // 2. Markers outside the zoomed viewport are marked invisible for clipping.
+  const farNorth = controller.project(0, 145, 8);
+  assert.equal(farNorth.visible, false, 'markers far north of viewport should be clipped');
+  const farSouth = controller.project(0, -25, 8);
+  assert.equal(farSouth.visible, false, 'markers far south of viewport should be clipped');
+
+  // 3. Smooth interpolation advances gradually along both axes without jumping.
+  const step1 = controller.update(4.5, 60, 0.016);
+  assert.ok(step1.centerX > 1.5 && step1.centerX < 4.5, 'X scroll should interpolate smoothly');
+  assert.ok(step1.centerZ > 52 && step1.centerZ < 60, 'Z scroll should interpolate smoothly');
+
+  // 4. Viewport clamps strictly inside map bounds at all four corners (no empty margins).
+  for (const [tx, tz] of [
+    [-25, -40],
+    [30, -40],
+    [-25, 160],
+    [30, 160],
+  ]) {
+    const clamped = controller.update(tx, tz, 0.016, { snap: true });
+    assert.ok(clamped.west >= bounds.west - 1e-9, `west bound breached: ${clamped.west}`);
+    assert.ok(clamped.east <= bounds.east + 1e-9, `east bound breached: ${clamped.east}`);
+    assert.ok(clamped.south >= bounds.south - 1e-9, `south bound breached: ${clamped.south}`);
+    assert.ok(clamped.north <= bounds.north + 1e-9, `north bound breached: ${clamped.north}`);
+  }
+
+  // 5. Expanded mode restores the complete street overview; collapsing returns to zoomed follow view.
+  const expandedView = controller.setExpanded(true);
+  assert.equal(controller.expanded, true);
+  assert.equal(expandedView.west, bounds.west);
+  assert.equal(expandedView.east, bounds.east);
+  assert.equal(expandedView.south, bounds.south);
+  assert.equal(expandedView.north, bounds.north);
+  assert.equal(controller.project(0, 145).visible, true, 'expanded overview should show the entire street');
+
+  const compactAgain = controller.setExpanded(false);
+  assert.equal(controller.expanded, false);
+  assert.ok(compactAgain.spanZ < bounds.north - bounds.south, 'collapsing should restore zoomed viewport');
+
+  // 6. Scrolling blits from a single cached zoomed offscreen bitmap with zero per-frame geometry redraws.
+  let fillRects = 0;
+  const drawCalls = [];
+  const makeCtx = () => ({
+    fillStyle: '', strokeStyle: '', lineWidth: 1, font: '', textAlign: 'left', textBaseline: 'alphabetic',
+    clearRect() {}, save() {}, restore() {}, beginPath() {}, moveTo() {}, lineTo() {}, quadraticCurveTo() {},
+    fill() {}, stroke() {}, setLineDash() {}, fillText() {}, setTransform() {}, arc() {},
+    fillRect() { fillRects += 1; },
+    drawImage(...args) { drawCalls.push(args); },
+  });
+  const sampleGeometry = {
+    bounds,
+    mainRoadSouth: -10,
+    mainRoadNorth: 138,
+    roads: [{ left: -5.4, near: -10, right: 5.4, far: 138 }],
+    sidewalks: [{ left: -8.6, near: -4, right: -5.4, far: 136 }],
+    houses: [{ x: 13.5, z: 48, w: 8, d: 11, side: 1, isClinic: true }],
+    stalls: [],
+    umbrellas: [],
+    arch: { inner: 6.0, outer: 7.5, depth: 1.35, humpWidth: 6.0, humpHalf: 0.9 },
+  };
+  const prevDoc = globalThis.document;
+  globalThis.document = {
+    createElement() {
+      const ctx = makeCtx();
+      return { width: 0, height: 0, getContext: () => ctx };
+    },
+  };
+  try {
+    const cache = cartography.createMinimapCartographyCache(sampleGeometry);
+    const targetCanvas = { width: 0, height: 0, getContext: () => makeCtx() };
+    const vpA = cartography.computeClampedViewport(0, 20, bounds);
+    const vpB = cartography.computeClampedViewport(3, 80, bounds);
+    assert.equal(cache.renderTo(targetCanvas, 176, 264, 2, vpA), true);
+    const afterFirstRaster = fillRects;
+    assert.ok(afterFirstRaster > 0);
+    assert.equal(cache.renderTo(targetCanvas, 176, 264, 2, vpB), true);
+    assert.equal(fillRects, afterFirstRaster, 'scrolling to a new viewport must reuse the cached offscreen bitmap');
+    assert.equal(drawCalls.length, 2);
+    assert.equal(drawCalls[0].length, 9, 'zoomed viewport render should use 9-arg cropped drawImage');
+    assert.notEqual(drawCalls[0][2], drawCalls[1][2], 'scrolling along Z should shift crop source Y');
+    assert.notEqual(drawCalls[0][1], drawCalls[1][1], 'scrolling along X should shift crop source X');
+  } finally {
+    globalThis.document = prevDoc;
+  }
+
+  // 7. CSS clips overflowing markers at the minimap edge and disables transition lag while scrolling.
+  const css = fs.readFileSync('app/one/episode-one.css', 'utf8');
+  assert.match(css, /#episode-scene-map\s*\{[^}]*overflow:\s*hidden;/s);
+  assert.match(css, /#episode-scene-map\[data-scrolling\]\s*:is\([^)]*\.episode-map-dot[^)]*\.episode-map-vehicle[^)]*#episode-map-clinic\)\s*\{\s*transition:\s*none;\s*\}/s);
+});
+
+
 

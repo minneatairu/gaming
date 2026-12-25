@@ -251,14 +251,16 @@ test('IntroCinematicOverlay preserves exact narrative wording, masks the 2097 ze
     onExitReplay() {},
   };
 
-  // Act 1: 2097 zero-portal opening
+  // Act 1: 2097 zero-portal opening (starts directly with live scene, no black veil over the 0)
   const openingHtml = renderToStaticMarkup(React.createElement(Overlay, {
     ...baseProps,
+    sceneReady: false,
     state: { ...introMod.computeIntroSnapshot(1.5), active: true, replay: false },
   }));
   assert.match(openingHtml, /200 YEARS LATER/);
   assert.match(openingHtml, /<mask id="[^"]+">/);
   assert.match(openingHtml, /<ellipse[^>]*fill="#000000"/);
+  assert.equal((openingHtml.match(/<ellipse\b/g) || []).length, 1, 'only the mask cutout ellipse should exist; no black veil may cover the 0');
   assert.match(openingHtml, /class="intro-year-leopard" style="opacity:1"/);
   assert.match(openingHtml, /class="intro-year-leopard-image"[^>]*background2\.jpeg/);
   assert.match(openingHtml, /2097/);
@@ -315,7 +317,10 @@ test('IntroCinematicOverlay preserves exact narrative wording, masks the 2097 ze
   assert.match(css, /\.intro-but-wink\[data-visible="true"\]\s*\{[^}]*animation:\s*intro-but-blink/s);
   assert.match(css, /@keyframes intro-but-blink\s*\{/);
   assert.match(css, /\[data-screen=question\] \.prologue-copy strong\s*\{[^}]*font-size:\s*inherit;/s);
-  assert.match(css, /\.intro-decision-question strong\s*\{[^}]*font-size:\s*inherit;/s);
+  assert.match(css, /\.intro-cinematic-overlay\s*\{[^}]*--prologue-accent:\s*#B5D8F0;/s);
+  assert.match(css, /\.intro-year-svg-text\s*\{[^}]*fill:\s*var\(--prologue-accent,\s*#B5D8F0\);/s);
+  assert.match(css, /\.intro-kinetic-word\s*\{[^}]*color:\s*var\(--prologue-accent,\s*#B5D8F0\);/s);
+  assert.match(css, /\.intro-decision-question strong\s*\{[^}]*color:\s*var\(--prologue-accent,\s*#B5D8F0\);[^}]*font-size:\s*inherit;/s);
   assert.match(css, /\.intro-decision-option\s*\{[^}]*border:\s*0;[^}]*border-radius:\s*0;[^}]*background:\s*transparent;[^}]*box-shadow:\s*none;/s);
   assert.match(css, /\.episode-entry-scene\[data-intro-cinematic\]\s*:is\([\s\S]*#episode-hud[\s\S]*#world-interaction-prompt[\s\S]*visibility:\s*hidden !important;/);
 });
