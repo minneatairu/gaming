@@ -1,16 +1,16 @@
 import { createGumAudio } from '/episode-one/gum-audio.js?v=realistic-pop-only';
 import { createBblCinematic } from '/episode-one/bbl-cinematic.js?v=restitution-fm-v4';
-import { createIntroCinematic } from '/episode-one/intro-cinematic.js?v=briefing-cinematic-v1';
+import { createIntroCinematic } from '/episode-one/intro-cinematic.js?v=world-scale-v2';
 import { createAuctionChances } from '/episode-one/auction-chances.js?v=cupid-valid-items';
 import { createNotifications } from '/episode-one/notifications.js?v=hud-hierarchy-v1';
 import { createBehaviorCoach } from '/episode-one/behavior-coach.js?v=hud-refinement-v1';
 import { createMissionGuidance } from '/episode-one/mission-guidance.js?v=cert-hud-polish-v1';
 import { createCharacterContacts } from '/episode-one/character-contacts.js?v=seated-blockade-v1';
-import { createCupidEncirclement } from '/episode-one/cupid-encirclement.js?v=escape-cooldown-v1';
+import { createCupidEncirclement } from '/episode-one/cupid-encirclement.js?v=world-scale-v1';
 import { createCupidEncirclementAudio } from '/episode-one/cupid-encirclement-audio.js?v=restitution-fm-v4';
 import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js?v=45-105';
 import { createStreetAudio } from '/episode-one/street-audio.js';
-import { createIgunStreet } from '/episode-one/igun-street.js?v=arch-clear-v1';
+import { createIgunStreet } from '/episode-one/igun-street.js?v=world-scale-v2';
 import { attachMinimapCartography, computeWaypointEdgeIndicator } from '/episode-one/minimap-cartography.js?v=restitution-fm-v2';
 import { createTacticalMap } from '/episode-one/tactical-map.js?v=restitution-fm-v2';
 import { createHeelClick } from '/episode-one/heel-click.js?v=intro-emphasis-v1';
@@ -19,7 +19,7 @@ import { createPopulation } from '/episode-one/population.js?v=hud-hierarchy-v1'
 import { readPreferences, volume } from '/episode-one/preferences.js?v=nepa';
 import { setupSettings } from '/episode-one/settings.js?v=native-pause-v1';
 import { separateCupids } from '/episode-one/cupid-collisions.js?v=street';
-import { createFundPickups } from '/episode-one/fund-pickups.js?v=contextual-prompts-v1';
+import { createFundPickups } from '/episode-one/fund-pickups.js?v=world-scale-v1';
 import { characterShadow } from '/episode-one/character-shadow.js';
 import { createMetalEnvironment, addCupidLighting, applySceneToneMapping, DESKTOP_GROUND_LEVEL } from '/episode-one/scene-look.js?v=nepa-fill';
 import { createIdiaShadowFollow } from '/episode-one/idia-shadow-follow.js?v=20261018';
@@ -228,10 +228,10 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
         const scene = new THREE.Scene();
         const rotatingWorld = new THREE.Group();
         scene.add(rotatingWorld);
-        scene.fog = new THREE.Fog(0x000000, 60, 155);
+        scene.fog = new THREE.Fog(0x000000, 120, 340);
 
         // Camera Setup
-        const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 1000);
+        const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 3600);
         camera.layers.enable(1);
         camera.position.set(0, 6, 58);
 
@@ -257,11 +257,11 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
         keyLight.shadow.mapSize.width = 2048;
         keyLight.shadow.mapSize.height = 2048;
         keyLight.shadow.camera.near = 0.5;
-        keyLight.shadow.camera.far = 110;
-        keyLight.shadow.camera.left = -35;
-        keyLight.shadow.camera.right = 35;
-        keyLight.shadow.camera.top = 35;
-        keyLight.shadow.camera.bottom = -35;
+        keyLight.shadow.camera.far = 180;
+        keyLight.shadow.camera.left = -55;
+        keyLight.shadow.camera.right = 55;
+        keyLight.shadow.camera.top = 55;
+        keyLight.shadow.camera.bottom = -55;
         keyLight.shadow.bias = -0.0002;
         keyLight.shadow.radius = 2.0;
         const idiaShadowFollow = createIdiaShadowFollow(keyLight);
@@ -449,7 +449,7 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
         let auctionPanel;
         const groundSize = 240;
         const planeGeometry = new THREE.PlaneGeometry(groundSize, groundSize);
-        const street = createIgunStreet(renderer, GROUND_LEVEL, 6.5, { transparentSky: true });
+        const street = createIgunStreet(renderer, GROUND_LEVEL, 11.5, { transparentSky: true });
         const collectionCargo = new THREE.Group();
         const cargoBallRadius = street.scale * 0.23;
         const cargoBallGeometry = new THREE.SphereGeometry(cargoBallRadius, 16, 12);
@@ -762,10 +762,10 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
                 item.setAttribute('aria-label', `CUPID-${ROMAN_NUMERALS[index]}: ${status === 'resting' ? 'resting offscreen' : visible ? 'visible in this scene' : guard ? 'not visible in this scene' : 'not in the current cast'}`);
             });
         }
-        const WALK_SPEED = 5.2;
+        const WALK_SPEED = 7.8;
         const TURN_SPEED = 2.6;
-        const ARRIVAL_DISTANCE = 1.2;
-        const ENTRY_RADIUS = 42;
+        const ARRIVAL_DISTANCE = 1.8;
+        const ENTRY_RADIUS = 68;
         const PATROL_PHASE = Math.random() * Math.PI * 2;
         const orangeFormation = {
             kind: 'wander',
@@ -1254,13 +1254,13 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
             const { positions: floorPositions, indices: floorIndices } = street.floor(GROUND_LEVEL);
             const { success, navMesh } = recastGenerators.generateSoloNavMesh(floorPositions, floorIndices, {
                 borderSize: 0,
-                cs: 1,
+                cs: 1.5,
                 ch: 0.2,
                 walkableSlopeAngle: 45,
                 walkableHeight: 1,
                 walkableClimb: 1,
                 walkableRadius: 1,
-                maxEdgeLen: 48,
+                maxEdgeLen: 64,
                 maxSimplificationError: 1.3,
                 minRegionArea: 0,
                 mergeRegionArea: 0,
@@ -2101,7 +2101,7 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
 
             // 2. Benin Bronzes within liquidation reach.
             if (!exploring && updateFundPickups && fundDialog.dataset.phase !== 'decision' && fundDialog.dataset.phase !== 'complete') {
-                const nearbyBronzes = updateFundPickups.getNearbyCandidates?.(actorPos, auctionPanel.dataset.announcing, 9) ?? [];
+                const nearbyBronzes = updateFundPickups.getNearbyCandidates?.(actorPos, auctionPanel.dataset.announcing, 11.5) ?? [];
                 for (const item of nearbyBronzes) {
                     candidates.push({
                         id: `bronze-${item.id}`,
@@ -2110,7 +2110,7 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
                         label: 'Liquidate',
                         position: { x: item.x, y: item.y, z: item.z },
                         distance: item.distance,
-                        range: 9,
+                        range: 11.5,
                         priority: item.announced ? 0.58 : 0.34,
                         onTrigger: () => updateFundPickups.collectById(item.id),
                     });
@@ -2124,8 +2124,9 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
                     const vx = vehicle.x * street.scale;
                     const vz = (street.entranceZ - vehicle.z) * street.scale;
                     const distance = Math.hypot(vx - actorPos.x, vz - actorPos.z);
-                    if (distance > 13) continue;
                     const isBus = vehicle.type === 'bus';
+                    const maxBoardRange = isBus ? 28 : 20;
+                    if (distance > maxBoardRange) continue;
                     candidates.push({
                         id: `vehicle-${vehicle.type}-${vehicle.index}`,
                         kind: 'vehicle',
@@ -2137,7 +2138,7 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
                             z: vz,
                         },
                         distance,
-                        range: 13,
+                        range: maxBoardRange,
                         subject: vehicle,
                         priority: 0.14,
                         onTrigger: () => idiaPlayer.triggerJump?.(),
@@ -4104,10 +4105,11 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
         }
 
         function frameOpeningVista() {
+            const s = street.scale / 6.5;
             camera.fov = 48;
             camera.updateProjectionMatrix();
-            camera.position.set(-2.2, GROUND_LEVEL + 11.2, 8);
-            controls.target.set(0, GROUND_LEVEL + 6.5, -145);
+            camera.position.set(-2.2 * s, GROUND_LEVEL + 11.2 * s, 8 * s);
+            controls.target.set(0, GROUND_LEVEL + 6.5 * s, -145 * s);
             camera.lookAt(controls.target);
             camera.updateMatrixWorld();
         }

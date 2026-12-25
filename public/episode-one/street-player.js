@@ -19,14 +19,21 @@ export function createStreetPlayer({
   houseRoofs = [],
   cameraObstacles,
   jumpBoost = () => 0,
+  worldScale = 6.5,
 }) {
-  const presets = { third: { elevation: 0.28, distance: 7.8 }, shoulder: { elevation: 0.1, distance: 3.8 } };
+  const cameraScale = 6.5 / (Number.isFinite(worldScale) && worldScale > 0 ? worldScale : 6.5);
+  const speedScale = worldScale > 6.5 ? Math.pow(6.5 / worldScale, 0.35) : 1;
+  const thirdBaseDistance = 7.8 * cameraScale;
+  const presets = {
+    third: { elevation: worldScale >= 10 ? 0.2 : worldScale > 7 ? 0.24 : 0.28, distance: thirdBaseDistance },
+    shoulder: { elevation: 0.1, distance: 3.8 * cameraScale },
+  };
   let jumpsLeft = 2, glideX = 0, glideZ = 0;
   let perspective = 'third',
     orbitYaw = 0,
     traffic = [],
     height = 1.8;
-  const cameraRadius = 0.3;
+  const cameraRadius = 0.3 * cameraScale;
   let cameraBoom = 1,
     cameraOrbit = 0,
     cameraLift = 0;
@@ -55,7 +62,11 @@ export function createStreetPlayer({
   }
   function zoom(delta) {
     const preset = presets[perspective];
-    preset.distance = C(preset.distance * Math.exp(delta * 0.001), 2.8, perspective === 'shoulder' ? 6 : 11.5);
+    preset.distance = C(
+      preset.distance * Math.exp(delta * 0.001),
+      2.8 * cameraScale,
+      (perspective === 'shoulder' ? 6 : 11.5) * cameraScale,
+    );
   }
   function reset(x, z, a = 0, yaw = a) {
     jumpsLeft = 2;
@@ -241,7 +252,7 @@ export function createStreetPlayer({
       dz = Math.cos(p.a) * throttle;
       reverse = throttle < 0;
     }
-    let v = (running ? 4.8 : 2.2) * (reverse ? 0.65 : 1);
+    let v = (running ? 4.8 : 2.2) * speedScale * (reverse ? 0.65 : 1);
     // Integrate vertical motion independently of the speed hump; land only while descending.
     let prevFoot = footHeight(),
       grounded = !!p.ride || (p.vy <= 0 && (p.y <= 0.001 || (quadruped && houseRoof(p.x, p.z) !== null && footHeight() <= houseRoof(p.x, p.z) + 0.04))),
@@ -249,7 +260,7 @@ export function createStreetPlayer({
     if (grounded) jumpsLeft = 2;
     const unit = 1;
     const gravity = quadruped ? 34 * unit : 11.5;
-    if (quadruped) v = 5.5 * unit * (running ? 1.8 : 1);
+    if (quadruped) v = 5.5 * unit * speedScale * (running ? 1.8 : 1);
     const doubleHop = quadruped && jumpRequested && !grounded && jumpsLeft === 1;
     if (jumpRequested && (grounded || doubleHop)) {
       let nearTop = 0;
@@ -426,9 +437,9 @@ export function createStreetPlayer({
     const p = player,
       h = height,
       d = distance;
-    const zoomFocus = perspective === 'third' ? 0.59 + 0.22 * C((7.8 - d) / 5.0, 0, 1) : 0.76;
+    const zoomFocus = perspective === 'third' ? 0.59 + 0.22 * C((thirdBaseDistance - d) / (5.0 * cameraScale), 0, 1) : 0.76;
     let focus = [p.x, p.y + humpHeight(p.x, p.z) + h * zoomFocus, p.z],
-      side = perspective === 'shoulder' ? 0.92 : 0;
+      side = perspective === 'shoulder' ? 0.92 * cameraScale : 0;
     const nearbyVehicles = vehicles().filter(vehicle => !vehicle.remove &&
       Math.hypot(vehicle.x - p.x, vehicle.z - p.z) <= d + 3);
     const option = (offset, lift = 0) => {
@@ -456,7 +467,7 @@ export function createStreetPlayer({
     };
     let normal = option(0),
       chosen = normal,
-      minDistance = Math.min(d * 0.75, 2.0);
+      minDistance = Math.min(d * 0.75, 2.0 * cameraScale);
     // If backing straight into a wall leaves too little room to see the player, try a raised
     // or slightly side-on angle. Do not rotate the character or change input controls.
     if (normal.f * normal.length < minDistance * (cameraOrbit || cameraLift ? 1.25 : 1)) {

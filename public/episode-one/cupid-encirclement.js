@@ -920,6 +920,21 @@ export function createCupidEncirclement({
   onEscape,
 } = {}) {
   const visuals = createRingVisuals(THREE, world, color);
+  const worldRangeScale = (Number.isFinite(street?.scale) && street.scale > 0 ? street.scale : 6.5) / 6.5;
+  const interceptAnnouncedRange = INTERCEPT_ANNOUNCED_RANGE * worldRangeScale;
+  const interceptAnyBallRange = INTERCEPT_ANY_BALL_RANGE * worldRangeScale;
+  const interceptAbortRange = INTERCEPT_ABORT_RANGE * worldRangeScale;
+  const harassRange = HARASS_RANGE * worldRangeScale;
+  const proactiveGuardRange = PROACTIVE_GUARD_RANGE * worldRangeScale;
+  const proactiveVenusRange = PROACTIVE_VENUS_RANGE * worldRangeScale;
+  const proactiveVenusUnannouncedRange = PROACTIVE_VENUS_UNANNOUNCED_RANGE * worldRangeScale;
+  const proactiveVenusAbortRange = PROACTIVE_VENUS_ABORT_RANGE * worldRangeScale;
+  const observeWatchEnter = OBSERVE_WATCH_ENTER * worldRangeScale;
+  const observeWatchExit = OBSERVE_WATCH_EXIT * worldRangeScale;
+  const observePathLookahead = OBSERVE_PATH_LOOKAHEAD * worldRangeScale;
+  const itemRingClearance = ITEM_RING_CLEARANCE * worldRangeScale;
+  const switchBallThreshold = 34 * worldRangeScale;
+  const otherBallThreshold = 42 * worldRangeScale;
 
   let phase = 'patrol'; // 'patrol' | 'converging' | 'encircling' | 'scattering'
   let mode = 'venus'; // 'venus' (trap Venus inside) | 'item' (proactively encircle & block a Bronze)
@@ -1044,7 +1059,7 @@ export function createCupidEncirclement({
         nearestDist = d;
         nearest = entry;
       }
-      if (closing >= 4.0 && d <= HARASS_RANGE) {
+      if (closing >= 4.0 && d <= harassRange) {
         const score = d - closing * 1.4 - (b.announced ? 14 : 0);
         if (score < headingScore) {
           headingScore = score;
@@ -1053,8 +1068,8 @@ export function createCupidEncirclement({
       }
     }
     if (headingCand) return headingCand;
-    if (announced && announced.dist <= INTERCEPT_ANNOUNCED_RANGE) return announced;
-    if (nearest && nearest.dist <= INTERCEPT_ANY_BALL_RANGE) return nearest;
+    if (announced && announced.dist <= interceptAnnouncedRange) return announced;
+    if (nearest && nearest.dist <= interceptAnyBallRange) return nearest;
     return announced || nearest;
   }
 
@@ -1077,13 +1092,13 @@ export function createCupidEncirclement({
       if (b.valid === false) continue;
       if (defendedBallId && b.id === defendedBallId && defendedBallTimer > 0) continue;
       const venusDist = Math.hypot(b.x - venusPos.x, b.z - venusPos.z);
-      if (venusDist < ITEM_RING_CLEARANCE) continue;
+      if (venusDist < itemRingClearance) continue;
       const closing = closingRateToward(venusPos, b);
-      const baseVenusCap = b.announced ? PROACTIVE_VENUS_RANGE : PROACTIVE_VENUS_UNANNOUNCED_RANGE;
-      const venusCap = closing >= 3.0 ? Math.max(baseVenusCap, PROACTIVE_VENUS_RANGE + 8) : baseVenusCap;
+      const baseVenusCap = b.announced ? proactiveVenusRange : proactiveVenusUnannouncedRange;
+      const venusCap = closing >= 3.0 ? Math.max(baseVenusCap, proactiveVenusRange + 8 * worldRangeScale) : baseVenusCap;
       if (venusDist > venusCap) continue;
       const guardDist = minGuardDist(b);
-      if (guardDist > PROACTIVE_GUARD_RANGE) continue;
+      if (guardDist > proactiveGuardRange) continue;
       const score = venusDist * 0.72 + guardDist * 0.28 - (b.announced ? 26 : 0) - Math.max(0, closing) * 2.2;
       if (score < bestScore) {
         bestScore = score;
@@ -1103,11 +1118,11 @@ export function createCupidEncirclement({
       if (b.valid === false) continue;
       if (defendedBallId && b.id === defendedBallId && defendedBallTimer > 0) continue;
       const d = Math.hypot(b.x - venusPos.x, b.z - venusPos.z);
-      if (d > HARASS_RANGE) continue;
+      if (d > harassRange) continue;
       const closing = closingRateToward(venusPos, b);
-      const approaching = d <= INTERCEPT_ANY_BALL_RANGE ||
-        (b.announced && d <= INTERCEPT_ANNOUNCED_RANGE) ||
-        (closing >= 3.0 && d <= HARASS_RANGE);
+      const approaching = d <= interceptAnyBallRange ||
+        (b.announced && d <= interceptAnnouncedRange) ||
+        (closing >= 3.0 && d <= harassRange);
       if (!approaching) continue;
       const score = d - (b.announced ? 16 : 0) - Math.max(0, closing) * 2.5;
       if (score < bestScore) {
@@ -1139,7 +1154,7 @@ export function createCupidEncirclement({
 
       const ahead = moving ? (rx * vDirX + rz * vDirZ) : 0;
       const lateral = moving ? (rx * (-vDirZ) + rz * vDirX) : 0;
-      const blockingLane = moving && ahead > 0 && ahead < OBSERVE_PATH_LOOKAHEAD &&
+      const blockingLane = moving && ahead > 0 && ahead < observePathLookahead &&
         Math.abs(lateral) < OBSERVE_PATH_HALF_WIDTH;
       const yieldDist = wasObs ? OBSERVE_YIELD_ENTER : OBSERVE_YIELD_EXIT;
       const tooClose = dist < yieldDist;
@@ -1180,7 +1195,7 @@ export function createCupidEncirclement({
         continue;
       }
 
-      const watchLimit = wasObs ? OBSERVE_WATCH_EXIT : OBSERVE_WATCH_ENTER;
+      const watchLimit = wasObs ? observeWatchExit : observeWatchEnter;
       if (dist <= watchLimit) {
         g.observingVenus = true;
         g.passiveYieldTarget = null;
@@ -1813,9 +1828,9 @@ export function createCupidEncirclement({
 
       const priorityBall = findPriorityBall(venusPos, balls);
       const sameGraceBall = Boolean(priorityBall && defendedBallId && priorityBall.id === defendedBallId && defendedBallTimer > 0);
-      const nearAnnounced = Boolean(priorityBall?.announced && priorityBall.dist <= INTERCEPT_ANNOUNCED_RANGE);
-      const nearAnyBall = Boolean(priorityBall && priorityBall.dist <= INTERCEPT_ANY_BALL_RANGE);
-      const headingToBall = Boolean(priorityBall && priorityBall.closing >= 4.0 && priorityBall.dist <= HARASS_RANGE);
+      const nearAnnounced = Boolean(priorityBall?.announced && priorityBall.dist <= interceptAnnouncedRange);
+      const nearAnyBall = Boolean(priorityBall && priorityBall.dist <= interceptAnyBallRange);
+      const headingToBall = Boolean(priorityBall && priorityBall.closing >= 4.0 && priorityBall.dist <= harassRange);
 
       let started = false;
       // 1. Reactive engagement when Venus is approaching or heading toward a valid Bronze:
@@ -1823,8 +1838,8 @@ export function createCupidEncirclement({
       if (!venusRiding && cooldown <= 0 && !sameGraceBall && (nearAnnounced || nearAnyBall || headingToBall)) {
         const avgGuardToBall = available.reduce((s, g) => s + Math.hypot(g.model.position.x - priorityBall.x, g.model.position.z - priorityBall.z), 0) / available.length;
         const avgGuardToVenus = available.reduce((s, g) => s + Math.hypot(g.model.position.x - venusPos.x, g.model.position.z - venusPos.z), 0) / available.length;
-        const cupidsAtBallAhead = priorityBall.dist >= 34 && avgGuardToBall < avgGuardToVenus;
-        const preferItemBlock = priorityBall.dist >= ITEM_RING_CLEARANCE &&
+        const cupidsAtBallAhead = priorityBall.dist >= switchBallThreshold && avgGuardToBall < avgGuardToVenus;
+        const preferItemBlock = priorityBall.dist >= itemRingClearance &&
           (cupidsAtBallAhead || random() >= (1 - PROACTIVE_INTERCEPT_ITEM_CHANCE));
         if (preferItemBlock) {
           const preferredAngle = Math.atan2(venusPos.z - priorityBall.z, venusPos.x - priorityBall.x);
@@ -2073,11 +2088,11 @@ export function createCupidEncirclement({
         const venusToBall = Math.hypot(venusPos.x - ringCenter.x, venusPos.z - ringCenter.z);
         // If Venus goes after a DIFFERENT valid Bronze while Cupids are still running to this one,
         // immediately drop this stale target so Cupids swarm where she actually is!
-        const venusChasingOtherBall = !venusRiding && venusToBall > 34 && balls.some(b => {
+        const venusChasingOtherBall = !venusRiding && venusToBall > switchBallThreshold && balls.some(b => {
           if (b.valid === false || b.id === targetBallId) return false;
           if (defendedBallId && b.id === defendedBallId && defendedBallTimer > 0) return false;
           const d = Math.hypot(b.x - venusPos.x, b.z - venusPos.z);
-          return d <= INTERCEPT_ANY_BALL_RANGE || (b.announced && d <= INTERCEPT_ANNOUNCED_RANGE);
+          return d <= interceptAnyBallRange || (b.announced && d <= interceptAnnouncedRange);
         });
         const anyAlreadyResting = ringGuards.some(g => g.guardResting);
         if (!anyAlreadyResting) {
@@ -2085,7 +2100,7 @@ export function createCupidEncirclement({
           itemFrontAngle += normalizeAngle(towardVenus - itemFrontAngle) * (1 - Math.exp(-3.5 * dt));
         }
         orbitPhase = itemFrontAngle;
-        const venusLeftItemNeighborhood = venusToBall > PROACTIVE_VENUS_ABORT_RANGE;
+        const venusLeftItemNeighborhood = venusToBall > proactiveVenusAbortRange;
         if (!targetStillPresent || venusChasingOtherBall || venusLeftItemNeighborhood || ringGuards.length < MIN_RING_GUARDS || convergeElapsed >= ITEM_CONVERGE_TIMEOUT) {
           clearGuardFlags(guards);
           targetBallId = null;
@@ -2184,7 +2199,7 @@ export function createCupidEncirclement({
         // Continuously adapt Cupid count to the actual walkable space around Venus so they
         // release extra Cupids instead of squeezing if she enters a narrow spot.
         const priorityBall = findPriorityBall(venusPos, balls);
-        const walkedAwayFromItem = !priorityBall || priorityBall.dist > INTERCEPT_ABORT_RANGE;
+        const walkedAwayFromItem = !priorityBall || priorityBall.dist > interceptAbortRange;
         if (targetStillPresent && priorityBall && priorityBall.dist > 1) {
           const towardBall = Math.atan2(priorityBall.z - venusPos.z, priorityBall.x - venusPos.x);
           orbitPhase += normalizeAngle(towardBall - orbitPhase) * (1 - Math.exp(-3 * dt));
@@ -2334,16 +2349,16 @@ export function createCupidEncirclement({
 
         // If Venus ignores this guarded Bronze and goes for a DIFFERENT valid Bronze,
         // immediately release this blockade so Cupids pivot right onto her!
-        const venusAtOtherValidBall = venusDist > 42 && !venusRiding &&
+        const venusAtOtherValidBall = venusDist > otherBallThreshold && !venusRiding &&
           balls.some(b => {
             if (b.valid === false || b.id === targetBallId) return false;
             if (defendedBallId && b.id === defendedBallId && defendedBallTimer > 0) return false;
             const d = Math.hypot(b.x - venusPos.x, b.z - venusPos.z);
-            return d <= INTERCEPT_ANY_BALL_RANGE || (b.announced && d <= INTERCEPT_ANNOUNCED_RANGE);
+            return d <= interceptAnyBallRange || (b.announced && d <= interceptAnnouncedRange);
           });
 
         const vaultRadius = ITEM_GUARD_FRONT_DIST + (venusVariant === 'Q' ? 5.2 : 4.2);
-        const venusWanderedAway = ringTime >= 2.0 && venusDist > PROACTIVE_VENUS_ABORT_RANGE;
+        const venusWanderedAway = ringTime >= 2.0 && venusDist > proactiveVenusAbortRange;
         if ((clearedSeatedHeight && venusDist <= vaultRadius) || venusDist <= 6.2) {
           triggerScatter(guards, 'jump');
         } else if (venusAtOtherValidBall || venusWanderedAway) {

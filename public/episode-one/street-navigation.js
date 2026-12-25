@@ -19,7 +19,8 @@ export function createStreetNavigation(scale, entranceZ, obstacles, vehicleGap) 
       rows.get(z).push(box);
     }
   }
-  function overlapDepth(x, z, r = 0.47) {
+  const defaultRadius = Math.max(0.28, 0.47 * (6.5 / scale));
+  function overlapDepth(x, z, r = defaultRadius) {
     let depth = Math.max(0, west + r - x, x - (east - r), south + r - z, z - (north - r));
     for (const [left, start, right, end] of rows.get(Math.floor(z)) ?? []) {
       depth = Math.max(depth, Math.min(x - left + r, right + r - x, z - start + r, end + r - z));

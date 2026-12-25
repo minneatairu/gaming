@@ -27,7 +27,7 @@ export function mountMobileCupid(canvas, onReady, onError) {
 
     addCupidLighting(THREE, scene, { scale: SCENE_SCALE, groundLevel: 0 });
 
-    const street = createIgunStreet(renderer, 0, 6.5 * SCENE_SCALE);
+    const street = createIgunStreet(renderer, 0, 11.5 * SCENE_SCALE);
 
     const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 80);
     camera.layers.enable(1);

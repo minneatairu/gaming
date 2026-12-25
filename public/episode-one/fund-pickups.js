@@ -36,7 +36,7 @@ export function createFundPickups(THREE, world, groundLevel, sceneRoot, camera, 
       if (valid.has(lot.id)) return false;
       const dx = sphere.position.x - position.x, dz = sphere.position.z - position.z;
       const distance = Math.hypot(dx, dz);
-      return distance < 18 && distance > 1.5 && vx * dx + vz * dz > 0;
+      return distance < 23 && distance > 1.5 && vx * dx + vz * dz > 0;
     });
   }
   function updatePickups(position, footHeight, announcing, reduced, pointer) {
@@ -66,13 +66,13 @@ export function createFundPickups(THREE, world, groundLevel, sceneRoot, camera, 
       if (!reachable) pickup.waitingForExit = false;
       if (!reachable || pickup.waitingForExit) {
         if (lot.id === target) {
-          if (!nearby && distance <= 9) {
+          if (!nearby && distance <= 11.5) {
             nearby = true;
             onNearby?.(lot);
-          } else if (distance > 11) nearby = false;
+          } else if (distance > 13.5) nearby = false;
         }
         const announced = announcing === lot.id;
-        const near = distance <= 9 || announced || sphere === hoveredSphere;
+        const near = distance <= 11.5 || announced || sphere === hoveredSphere;
         if (!near && !label.classList.contains('near')) continue;
         if (near) {
           sphere.getWorldPosition(anchor);
@@ -111,7 +111,7 @@ export function createFundPickups(THREE, world, groundLevel, sceneRoot, camera, 
     }
     return true;
   }
-  updatePickups.getNearbyCandidates = (position, announcing = '', maxRange = 9) => {
+  updatePickups.getNearbyCandidates = (position, announcing = '', maxRange = 11.5) => {
     if (!position || !spheres.length) return [];
     const results = [];
     for (const pickup of spheres) {

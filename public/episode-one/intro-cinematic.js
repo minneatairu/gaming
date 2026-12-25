@@ -181,9 +181,10 @@ export function createIntroCinematic({
 
   function pickBronzeAnchor() {
     const positions = Array.isArray(street?.pickupPositions) ? street.pickupPositions : [];
-    const chosen = positions.find(([x, z]) => Number.isFinite(x) && Number.isFinite(z) && z <= -45 && z >= -240)
+    const s = worldScaleRatio();
+    const chosen = positions.find(([x, z]) => Number.isFinite(x) && Number.isFinite(z) && z <= -45 * s && z >= -240 * s)
       ?? positions[0]
-      ?? [14, -118];
+      ?? [14 * s, -118 * s];
     const bx = chosen[0];
     const bz = chosen[1];
     const lift = street?.elevation?.({ x: bx, z: bz }) ?? 0;
@@ -259,8 +260,12 @@ export function createIntroCinematic({
     camera.updateMatrixWorld?.();
   }
 
+  function worldScaleRatio() {
+    return (Number.isFinite(street?.scale) && street.scale > 0 ? street.scale : 6.5) / 6.5;
+  }
+
   function venusStartZ() {
-    return -32;
+    return -32 * worldScaleRatio();
   }
 
   function venusWalkSpeed() {
@@ -270,7 +275,7 @@ export function createIntroCinematic({
   }
 
   function venusDecisionPoint() {
-    const z = -44;
+    const z = -44 * worldScaleRatio();
     const x = 0;
     const lift = street?.elevation?.({ x, z }) ?? 0;
     return vec(x, ground + lift, z);
@@ -297,13 +302,14 @@ export function createIntroCinematic({
     poseVenusForOpening(snapshot.time, delta);
 
     const zt = snapshot.zoomProgress;
+    const s = worldScaleRatio();
     // Vista point looking down sunlit Igùn Street through the 0 counter.
     const vistaCam = vec(
-      lerp(-2.2, 0.0, smoothstep(0, 0.55, snapshot.actProgress)),
-      ground + 11.2,
-      lerp(8, -8, smoothstep(0, 0.55, snapshot.actProgress)),
+      lerp(-2.2, 0.0, smoothstep(0, 0.55, snapshot.actProgress)) * s,
+      ground + 11.2 * s,
+      lerp(8, -8, smoothstep(0, 0.55, snapshot.actProgress)) * s,
     );
-    const vistaTarget = vec(0, ground + 6.5, -145);
+    const vistaTarget = vec(0, ground + 6.5 * s, -145 * s);
 
     // Exact handoff camera matching Act 2 Shot 2A (low-angle heels close-up).
     const handoffCam = vec(venusPos.x - 4.2, venusPos.y + 1.65, venusPos.z - 5.2);
@@ -524,18 +530,19 @@ export function createIntroCinematic({
 
     const scale = Number.isFinite(street?.scale) && street.scale > 0 ? street.scale : 6.5;
     const entranceZ = Number.isFinite(street?.entranceZ) ? street.entranceZ : -11;
+    const cameraScale = 6.5 / scale;
     const drift = reduced() ? 0 : easeInOutCubic(clamp01(briefingTime / 6.5));
 
     const startLocalX = briefingSideBias > 0
-      ? Math.min(7.8, briefingGate.x + 2.35)
-      : Math.max(-2.1, briefingGate.x - 2.1);
+      ? Math.min(7.8, briefingGate.x + 2.35 * (0.25 + 0.75 * cameraScale))
+      : Math.max(-2.1, briefingGate.x - 2.1 * (0.25 + 0.75 * cameraScale));
     const endLocalX = briefingSideBias > 0
-      ? Math.min(7.2, briefingGate.x + 1.55)
-      : Math.max(-1.6, briefingGate.x - 1.35);
+      ? Math.min(7.2, briefingGate.x + 1.55 * (0.25 + 0.75 * cameraScale))
+      : Math.max(-1.6, briefingGate.x - 1.35 * (0.25 + 0.75 * cameraScale));
 
     const camLocalX = lerp(startLocalX, endLocalX, drift);
-    const camLocalZ = lerp(briefingGate.z - 5.3, briefingGate.z - 6.1, drift);
-    const camLocalY = lerp(2.7, 2.95, drift);
+    const camLocalZ = briefingGate.z - lerp(5.3, 6.1, drift) * (0.25 + 0.75 * cameraScale);
+    const camLocalY = lerp(2.7, 2.95, drift) * (0.35 + 0.65 * cameraScale);
 
     desiredCam.set(
       camLocalX * scale,
@@ -544,7 +551,7 @@ export function createIntroCinematic({
     );
     desiredTarget.set(
       lerp(briefingGate.x * 0.42, briefingGate.x * 0.52, drift) * scale,
-      ground + lerp(1.92, 1.72, drift) * scale,
+      ground + lerp(1.92, 1.72, drift) * (0.35 + 0.65 * cameraScale) * scale,
       (entranceZ - (briefingGate.z + 11.5)) * scale,
     );
 
@@ -575,14 +582,15 @@ export function createIntroCinematic({
     }
     const scale = Number.isFinite(street?.scale) && street.scale > 0 ? street.scale : 6.5;
     const entranceZ = Number.isFinite(street?.entranceZ) ? street.entranceZ : -11;
+    const cameraScale = 6.5 / scale;
     const position = vec(
       briefingGate.x * scale,
-      ground + 3.21 * scale,
-      (entranceZ - (briefingGate.z - 7.5)) * scale,
+      ground + 3.21 * cameraScale * scale,
+      (entranceZ - (briefingGate.z - 7.5 * cameraScale)) * scale,
     );
     const target = vec(
       briefingGate.x * scale,
-      ground + 1.06 * scale,
+      ground + 1.06 * cameraScale * scale,
       (entranceZ - briefingGate.z) * scale,
     );
     return { position, target, fov: 52.97 };

@@ -1,11 +1,11 @@
 import { placeRearParking } from './rear-parking.js';
 import { createCupidTraffic } from './cupid-traffic.js';
-import { createStreetPlayer } from './street-player.js?v=all-vehicles-rideable';
-import { createStreetNavigation } from './street-navigation.js?v=map-full-width-v1';
+import { createStreetPlayer } from './street-player.js?v=world-scale-v2';
+import { createStreetNavigation } from './street-navigation.js?v=world-scale-v2';
 
 // Environment pass adapted from Igun Street Two Salon Posters.
 // The street faces +Z. Three's default camera faces -Z, so reflect Z on entry.
-export function createIgunStreet(renderer, groundLevel, scale = 6.5, { transparentSky = false } = {}) {
+export function createIgunStreet(renderer, groundLevel, scale = 11.5, { transparentSky = false } = {}) {
   const gl = renderer.getContext();
   const buffers = [],
     textures = [];
@@ -532,7 +532,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       fog: 1,
       speed: 1,
       frequency: 0.10,
-      tile: 2,
+      tile: 0.62,
       sag: 1.7,
     },
     paused = false;
@@ -941,7 +941,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       rail = shade(c, 0.98),
       panel = shade(c, 0.72),
       joinery = index % 3 === 0 ? '#532B37' : GREEN,
-      two = h > 4.45,
+      two = h > 4.95,
       split = two ? h * 0.51 : h,
       base = 0.19,
       top = h - 0.15;
@@ -977,9 +977,9 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       colX = front + side * 0.2;
     const clinicDoor = H === clinic ? {
       z: start + (index % bays + 0.5) * spacing,
-      width: Math.min(2.25, spacing - 0.4),
-      height: Math.min(2.55, (two ? split : top) - 0.32),
-      depth: Math.min(2.45, w - depth - 0.12),
+      width: Math.min(2.45, spacing - 0.36),
+      height: Math.min(2.75, (two ? split : top) - 0.28),
+      depth: Math.min(2.55, w - depth - 0.12),
     } : null;
 
     let rearStart = data.length;
@@ -1040,9 +1040,9 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
         let zz = start + (j + 0.5) * spacing,
           wallX = recess - side * 0.024,
           door = level === 0 && j === index % bays,
-          ww = Math.min(spacing * 0.68, door ? 0.92 : 1.12),
-          wh = Math.min(openingH - 0.38, door ? 1.84 : 0.91),
-          wy = door ? low : low + Math.min(0.88, openingH - wh - 0.18);
+          ww = Math.min(spacing * 0.68, door ? 1.0 : 1.24),
+          wh = Math.min(openingH - (door ? 0.22 : 0.36), door ? 1.95 : 1.04),
+          wy = door ? low : low + Math.min(0.92, openingH - wh - 0.18);
         if (clinicDoor && door) continue;
         box(wallX, wy - 0.055, zz, 0.075, wh + 0.11, ww + 0.12, trim);
         box(wallX - side * 0.047, wy, zz, 0.04, wh, ww, door ? joinery : '#222c2d', 12);
@@ -1164,7 +1164,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     s.mirror = rand() < 0.5;
     s.damage = collapsed ? range(1.3, 1.58) : 0;
     s.sag = sagging ? range(0.36, 0.6) : collapsed ? range(0.16, 0.38) : torn ? range(0.025, 0.075) : 0;
-    s.front = range(2.61, 2.77);
+    s.front = range(2.75, 2.95);
     s.pitch = range(0.22, 0.65);
     s.twist = collapsed ? range(-0.17, 0.17) : 0;
     s.sagBias = range(-0.42, 0.42);
@@ -1233,8 +1233,8 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   for (const side of [-1, 1])
     for (let z = 6; z < 119;) {
       let d = 5 + random() * 5,
-        w = 4 + random() * 2,
-        h = 2.7 + random() * 2.9,
+        w = 4.5 + random() * 2.1,
+        h = 3.45 + random() * 3.6,
         special = side === 1 && z === 6,
         x = side * (8.1 + w / 2),
         c = special ? BRASS : walls[Math.floor(random() * walls.length)],
@@ -1277,7 +1277,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
         }
         for (let i = postStart; i < data.length; i += 12) data[i + 6] = 13;
         // Damaged canopies keep the lamp on the higher side of the frame.
-        let lampPos = [side * 7.26, Math.min(2.54, canopyPoint(stall, 0.52, 0.5)[1] - 0.22), sz];
+        let lampPos = [side * 7.26, Math.min(2.82, canopyPoint(stall, 0.52, 0.5)[1] - 0.22), sz];
         box(lampPos[0], lampPos[1] + 0.01, lampPos[2], 0.22, 0.07, 0.17, '#dcd0b6', 3);
         stallLights.push(lampPos);
       }
@@ -1955,13 +1955,14 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     // Galvanized tie wire and cap meet the moving conductor at its fixed endpoint.
     hardwareRod([x - 0.035, top - 0.004, z], [x + 0.035, top - 0.004, z], 0.015, '#5E655F');
   }
+  const POLE_RISE = 1.25;
   function lamp(x, z, a, utility = false) {
     let side = Math.sign(a),
       steel = '#686D67',
       darkSteel = '#444D48',
       concrete = '#9B9990';
     // A tapered, octagonal reinforced-concrete shaft; no shiny plastic cylinder.
-    let h = utility ? 6.4 : 6.6;
+    let h = (utility ? 6.4 : 6.6) + POLE_RISE;
     poleProfile(
       x,
       z,
@@ -1970,7 +1971,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
         [0.16, 0.155],
         [1.3, 0.139],
         [3.3, 0.112],
-        [5.3, 0.092],
+        [5.3 + POLE_RISE * 0.5, 0.092],
         [h - 0.07, 0.076],
         [h, 0.071],
       ],
@@ -2001,8 +2002,8 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       x,
       z,
       [
-        [4.94, 0.104],
-        [5.0, 0.104],
+        [4.94 + POLE_RISE, 0.104],
+        [5.0 + POLE_RISE, 0.104],
       ],
       darkSteel,
       13,
@@ -2012,53 +2013,53 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       x,
       z,
       [
-        [5.19, 0.102],
-        [5.25, 0.102],
+        [5.19 + POLE_RISE, 0.102],
+        [5.25 + POLE_RISE, 0.102],
       ],
       steel,
       13,
       12,
     );
-    let root = [x + side * 0.08, 5.04, z],
-      bend = [x + a * 0.28, 5.2, z],
-      mid = [x + a * 0.72, 5.23, z],
-      end = [x + a, 5.18, z];
+    let root = [x + side * 0.08, 5.04 + POLE_RISE, z],
+      bend = [x + a * 0.28, 5.2 + POLE_RISE, z],
+      mid = [x + a * 0.72, 5.23 + POLE_RISE, z],
+      end = [x + a, 5.18 + POLE_RISE, z];
     hardwareRod(root, bend, 0.039, steel);
     hardwareRod(bend, mid, 0.035, steel);
     hardwareRod(mid, end, 0.032, steel);
-    hardwareRod([x + side * 0.085, 4.9, z], [x + a * 0.35, 5.19, z], 0.02, darkSteel);
+    hardwareRod([x + side * 0.085, 4.9 + POLE_RISE, z], [x + a * 0.35, 5.19 + POLE_RISE, z], 0.02, darkSteel);
     // A dark cast-aluminum luminaire housing, with the original warm light source beneath it.
-    box(x + a, 5.155, z, 0.43, 0.075, 0.255, '#4C524E', 13);
-    box(x + a, 5.23, z, 0.34, 0.045, 0.205, '#626962', 13);
-    box(x + a, 5.075, z, 0.3, 0.08, 0.18, '#D6C9A9', 3);
-    lamps.push([x + a, 5.07, z]);
+    box(x + a, 5.155 + POLE_RISE, z, 0.43, 0.075, 0.255, '#4C524E', 13);
+    box(x + a, 5.23 + POLE_RISE, z, 0.34, 0.045, 0.205, '#626962', 13);
+    box(x + a, 5.075 + POLE_RISE, z, 0.3, 0.08, 0.18, '#D6C9A9', 3);
+    lamps.push([x + a, 5.07 + POLE_RISE, z]);
     if (utility) {
-      box(x, 6.12, z, 1.2, 0.1, 0.12, steel, 13);
-      box(x, 6.08, z, 0.19, 0.19, 0.22, darkSteel, 13);
+      box(x, 6.12 + POLE_RISE, z, 1.2, 0.1, 0.12, steel, 13);
+      box(x, 6.08 + POLE_RISE, z, 0.19, 0.19, 0.22, darkSteel, 13);
       for (const s of [-1, 1]) {
-        hardwareRod([x, 5.88, z], [x + s * 0.49, 6.13, z], 0.022, darkSteel);
-        box(x + s * 0.5, 6.1, z, 0.07, 0.15, 0.19, '#777C73', 13);
+        hardwareRod([x, 5.88 + POLE_RISE, z], [x + s * 0.49, 6.13 + POLE_RISE, z], 0.022, darkSteel);
+        box(x + s * 0.5, 6.1 + POLE_RISE, z, 0.07, 0.15, 0.19, '#777C73', 13);
       }
-      for (let i = 0; i < 3; i++) insulator(x + (i - 1) * 0.39, z, 6.22, 6.5);
+      for (let i = 0; i < 3; i++) insulator(x + (i - 1) * 0.39, z, 6.22 + POLE_RISE, 6.5 + POLE_RISE);
       // Cross-street service line has its own bracket and insulator, not a floating endpoint.
       let sx = x + side * 0.22;
-      hardwareRod([x + side * 0.065, 5.48, z], [sx, 5.48, z], 0.026, steel);
-      insulator(sx, z, 5.48, 5.6);
+      hardwareRod([x + side * 0.065, 5.48 + POLE_RISE, z], [sx, 5.48 + POLE_RISE, z], 0.026, steel);
+      insulator(sx, z, 5.48 + POLE_RISE, 5.6 + POLE_RISE);
       // Separate upper service conductor, with its own fixed support and insulator.
       // This is distinct from the three primary conductors and the lower cross-street feed.
       let ax = x - side * 0.43;
-      hardwareRod([x - side * 0.065, 5.75, z], [ax, 5.75, z], 0.024, steel);
-      hardwareRod([x - side * 0.08, 5.53, z], [ax, 5.75, z], 0.017, darkSteel);
-      insulator(ax, z, 5.75, 5.96);
+      hardwareRod([x - side * 0.065, 5.75 + POLE_RISE, z], [ax, 5.75 + POLE_RISE, z], 0.024, steel);
+      hardwareRod([x - side * 0.08, 5.53 + POLE_RISE, z], [ax, 5.75 + POLE_RISE, z], 0.017, darkSteel);
+      insulator(ax, z, 5.75 + POLE_RISE, 5.96 + POLE_RISE);
       // Narrow weathered conduit feeds the street lamp; secured with bands.
-      hardwareRod([x - side * 0.118, 0.28, z + 0.04], [x - side * 0.09, 4.96, z + 0.04], 0.015, '#515950');
-      for (let y of [0.65, 2.3, 3.9])
+      hardwareRod([x - side * 0.118, 0.28, z + 0.04], [x - side * 0.09, 4.96 + POLE_RISE, z + 0.04], 0.015, '#515950');
+      for (let y of [0.65, 2.3, 3.9, 5.4])
         poleProfile(
           x,
           z,
           [
-            [y, 0.154 - y * 0.01],
-            [y + 0.028, 0.154 - y * 0.01],
+            [y, 0.154 - y * 0.009],
+            [y + 0.028, 0.154 - y * 0.009],
           ],
           '#70746B',
           13,
@@ -2077,11 +2078,11 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   function streetAnchors(side, z) {
     let x = side * 7;
     return [
-      [x - 0.39, 6.5, z],
-      [x, 6.5, z],
-      [x + 0.39, 6.5, z],
-      [x + side * 0.43, 5.96, z],
-      [x - side * 0.22, 5.6, z],
+      [x - 0.39, 6.5 + POLE_RISE, z],
+      [x, 6.5 + POLE_RISE, z],
+      [x + 0.39, 6.5 + POLE_RISE, z],
+      [x + side * 0.43, 5.96 + POLE_RISE, z],
+      [x - side * 0.22, 5.6 + POLE_RISE, z],
     ];
   }
   for (const side of [-1, 1]) {
@@ -2089,15 +2090,15 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     for (let z = 8; z < 122; z += 24) lamp(side * 24, z, -side * 3);
   }
   const entrancePoles = [
-    { x: -7.85, z: 1.55, h: 9.55 },
-    { x: 7.85, z: 2.1, h: 9.72 },
+    { x: -7.85, z: 1.55, h: 9.55 + POLE_RISE },
+    { x: 7.85, z: 2.1, h: 9.72 + POLE_RISE },
   ];
   const entranceHeights = [
-    [9.25, 9.4, 0.1],
-    [8.72, 8.83, 0.16],
-    [8.12, 8.23, 0.22],
-    [7.54, 7.67, 0.31],
-    [6.91, 7.09, 0.57],
+    [9.25 + POLE_RISE, 9.4 + POLE_RISE, 0.1],
+    [8.72 + POLE_RISE, 8.83 + POLE_RISE, 0.16],
+    [8.12 + POLE_RISE, 8.23 + POLE_RISE, 0.22],
+    [7.54 + POLE_RISE, 7.67 + POLE_RISE, 0.31],
+    [6.91 + POLE_RISE, 7.09 + POLE_RISE, 0.57],
   ];
   const entranceAnchors = entrancePoles.map((p, i) => {
     const { x, z, h } = p,
@@ -2193,7 +2194,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       foot = post[0];
     const h = 1.48,
       w = (h * 896) / 1119,
-      top = Math.min(2.4, post[1][1] - 0.14),
+      top = Math.min(2.68, post[1][1] - 0.14),
       bottom = top - h;
     const z = foot[2] + w / 2 - 0.09,
       x = foot[0] - s.side * 0.127,
@@ -2257,7 +2258,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       foot = post[0];
     const w = 2.08,
       h = (w * 756) / 1344,
-      top = Math.min(2.4, post[1][1] - 0.14),
+      top = Math.min(2.68, post[1][1] - 0.14),
       bottom = top - h;
     const z = foot[2] + w / 2 - 0.09,
       x = foot[0] - s.side * 0.127,
@@ -2647,7 +2648,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   }
   for (let i = 0; i < entranceUmbrellaSpecs.length; i++)
     umbrella(entranceUmbrellaSpecs[i], i);
-  const chairScale = 1.10;
+  const chairScale = 0.65;
   function moldedPlasticChair(x, z, yaw, color, lift, condition) {
     const cos = Math.cos(yaw), sin = Math.sin(yaw);
     const firstVertex = data.length;
@@ -2867,7 +2868,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
         }
         box(fx, 0.1, z, 0.1, 0.26, d, shade(c, 0.72), 9);
         if (rng() < 0.6) {
-          box(fx, 0.24, z + d * 0.28, 0.08, 1.88, 0.84, '#554F44', 12);
+          box(fx, 0.24, z + d * 0.28, 0.08, 2.04, 0.92, '#554F44', 12);
         }
         if (rng() < 0.28) {
           box(x, h + 0.08, z, 0.5, 0.75, 0.5, '#5C6259', 13);
@@ -2878,7 +2879,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     }
     // Segmented boundary walls with access gates. These coincide with existing playable limits.
     function fence(x, z, len, axis) {
-      const height = range(1.65, 2.25),
+      const height = range(1.85, 2.45),
         t = 0.24,
         gap = range(2.4, 3.5),
         pos = (q) => (axis === 'z' ? [x, z + q] : [x + q, z]);
@@ -2938,7 +2939,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
           let d = range(6.6, 12.5) * (level === 3 ? 1.18 : 1),
             w = range(6, 10.5),
             x = side * (base + range(-1.6, 1.9)),
-            h = range(2.8, 5.2) + (rng() < 0.28 ? range(1.3, 3.1) : 0);
+            h = range(3.35, 6.1) + (rng() < 0.28 ? range(1.5, 3.4) : 0);
           if (level === 1 || rng() < 0.91) home(x, z + d / 2, w, d, h, level, side);
           z += d + range(2.5, 6.4);
         }
@@ -2951,7 +2952,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
         while (x < 24) {
           let w = range(6, 10),
             d = range(6, 11),
-            h = range(2.9, 6.2);
+            h = range(3.45, 7.1);
           home(x + w / 2, z + range(-1.2, 1.2), w, d, h, level, x < 0 ? -1 : 1);
           x += w + range(2.4, 5.8);
         }
@@ -5917,7 +5918,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     return pedestrians.length > 0;
   }
   function pedRadius() {
-    return 0.6;
+    return Math.max(0.34, 0.6 * (6.5 / scale));
   }
   function pedClearance(v, x, z, a, px = player.x, pz = player.z) {
     let dx = px - x,
@@ -7228,6 +7229,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       ],
       cameraObstacles,
       jumpBoost,
+      worldScale: scale,
     });
     motion.reset(0, entranceZ);
     return motion;
