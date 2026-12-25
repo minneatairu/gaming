@@ -1,5 +1,6 @@
 import { createGumAudio } from '/episode-one/gum-audio.js?v=realistic-pop-only';
 import { createBblCinematic } from '/episode-one/bbl-cinematic.js?v=transparent-clock-v1';
+import { createIntroCinematic } from '/episode-one/intro-cinematic.js?v=in-engine-intro-v1';
 import { createAuctionChances } from '/episode-one/auction-chances.js?v=cupid-valid-items';
 import { createNotifications } from '/episode-one/notifications.js?v=seated-blockade-v1';
 import { createBehaviorCoach } from '/episode-one/behavior-coach.js?v=no-home-v1';
@@ -10,7 +11,7 @@ import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js?v=45-10
 import { createStreetAudio } from '/episode-one/street-audio.js';
 import { createIgunStreet } from '/episode-one/igun-street.js?v=inscription-focus-v1';
 import { attachMinimapCartography } from '/episode-one/minimap-cartography.js?v=espresso-palette-v1';
-import { createHeelClick } from '/episode-one/heel-click.js';
+import { createHeelClick } from '/episode-one/heel-click.js?v=intro-emphasis-v1';
 import { createCastLighting } from '/episode-one/cast-lighting.js';
 import { createPopulation } from '/episode-one/population.js';
 import { readPreferences, volume } from '/episode-one/preferences.js?v=nepa';
@@ -40,6 +41,7 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
         const readingDialog = document.getElementById('street-reading');
         const inspectionDialog = document.getElementById('scene-inspection');
         let inspection = null;
+        let introCinematic = null;
         function isInfoModalOpen() {
             return Boolean(
                 introReplay?.open ||
@@ -881,26 +883,32 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
         let streetAudio = null;
         let briefingAudioAttempted = false;
         const briefingAudio = () => sceneEntry.hasAttribute('data-briefing');
+        const introCinematicAudio = () => Boolean(introCinematic?.active);
         function stopStreetAudio() {
             streetAudio?.shutdown();
             streetAudio = null;
             street.updateAudio(null, settings);
         }
         function syncStreetAudio() {
-            if (!sceneEntry.isConnected || (sceneEntry.getAttribute('aria-hidden') === 'true' && !briefingAudio()) ||
+            if (!sceneEntry.isConnected || (sceneEntry.getAttribute('aria-hidden') === 'true' && !briefingAudio() && !introCinematicAudio()) ||
                 document.hidden || performanceNoticeTimeout !== null || !globalVolume ||
                 !settings.streetSound || (!settings.horns && !settings.ambience)) {
                 if (streetAudio) stopStreetAudio();
                 return;
             }
-            if (briefingAudio() && !briefingAudioAttempted && navigator.userActivation?.hasBeenActive) {
+            if ((briefingAudio() || introCinematicAudio()) && !briefingAudioAttempted && navigator.userActivation?.hasBeenActive) {
                 briefingAudioAttempted = true;
                 resumeAudioContext();
             }
             // The game's pause and info dialogs suspend the shared context.
-            if (isPaused || isInfoModalOpen() || audioCtx?.state !== 'running') return;
+            if ((!introCinematicAudio() && (isPaused || isInfoModalOpen())) || audioCtx?.state !== 'running') return;
             streetAudio ??= createStreetAudio(audioCtx, masterGainNode);
-            street.updateAudio(streetAudio, settings, bblCinematic?.active ? bblCinematic.ambience : 1);
+            const ambienceScale = bblCinematic?.active
+                ? bblCinematic.ambience
+                : introCinematic?.active
+                    ? introCinematic.ambience
+                    : 1;
+            street.updateAudio(streetAudio, settings, ambienceScale);
         }
         window.addEventListener('pagehide', () => {
             stopStreetAudio();
@@ -921,7 +929,9 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
             enabled: globalVolume > 0 && !document.hidden && !isPaused && !isInfoModalOpen() && performanceNoticeTimeout === null,
         }));
         function playHeelClick() {
-            if (globalVolume > 0) playHeel(audioCtx, masterGainNode, trackSceneAudioNode);
+            if (globalVolume > 0) {
+                playHeel(audioCtx, masterGainNode, trackSceneAudioNode, introCinematic?.active ? introCinematic.heelEmphasis : 1);
+            }
         }
 
         const pawPosition = new THREE.Vector3();
@@ -1919,10 +1929,10 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
                         camera.setViewOffset(width, height, width / 2 - cupidIdPortrait.offsetLeft, 0, width, height);
                     }
                 }
-                street.frame(scene, camera, idiaPlayer.visibleModel?.position, settings.reduced || isPaused || isInfoModalOpen(), guards, inspectionDialog.open && !settings.reduced, bblCinematic?.speed ?? 1);
+                street.frame(scene, camera, idiaPlayer.visibleModel?.position, settings.reduced || (!introCinematic?.active && (isPaused || isInfoModalOpen())), guards, inspectionDialog.open && !settings.reduced, bblCinematic?.speed ?? 1);
                 syncStreetAudio();
             } finally {
-                if (rosterPortrait) frameGameplayCamera();
+                if (rosterPortrait && !introCinematic?.active) frameGameplayCamera();
                 hiddenModels.forEach(model => { model.visible = true; });
             }
         }
@@ -1970,7 +1980,7 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
             onHeelStrike: playHeelClick,
             onGumSound: playGum,
             onTravel: distance => { if (!exploring) recordTravel(distance); },
-            canMove: () => !bblCinematic?.active && !gameOver && episodeStartedAt !== null && !document.getElementById('players-dialog')?.open && !isPaused && !document.hidden && !isInfoModalOpen(),
+            canMove: () => !introCinematic?.active && !bblCinematic?.active && !gameOver && episodeStartedAt !== null && !document.getElementById('players-dialog')?.open && !isPaused && !document.hidden && !isInfoModalOpen(),
             status: document.getElementById('idia-player-status'),
         });
 
@@ -1988,7 +1998,7 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
         let resumeReadingAudio = false;
 
         function readingActor() {
-            return !bblCinematic?.active && !gameOver && !idiaPlayer.presenting && episodeStartedAt !== null && !isPaused && !document.hidden &&
+            return !introCinematic?.active && !bblCinematic?.active && !gameOver && !idiaPlayer.presenting && episodeStartedAt !== null && !isPaused && !document.hidden &&
                 !isInfoModalOpen() && !document.getElementById('players-dialog')?.open &&
                 !fundDialog?.open && !document.getElementById('auction-game-over')?.open &&
                 sceneEntry.getAttribute('aria-hidden') !== 'true' ? idiaPlayer.visibleModel : null;
@@ -2267,6 +2277,7 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
         }, syncScenePause, venusStyle, name => behaviorCoach.onUpgradeUnlocked(name), {
             onExpiring: name => notify('expiring', name),
             canActivate: () => (
+                !introCinematic?.active &&
                 !bblCinematic?.active &&
                 !gameOver &&
                 episodeStartedAt !== null &&
@@ -3092,7 +3103,7 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
             event.preventDefault();
         }, { capture: true });
         sceneCanvas.addEventListener('pointerdown', event => {
-            if (bblCinematic?.active) event.stopImmediatePropagation();
+            if (bblCinematic?.active || introCinematic?.active) event.stopImmediatePropagation();
         }, { capture: true });
 
         let announcing, boarded;
@@ -3188,7 +3199,7 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
                 if (streetAudio) stopStreetAudio();
                 return;
             }
-            if (streetAudio && (sceneEntry.getAttribute('aria-hidden') === 'true' && !briefingAudio())) stopStreetAudio();
+            if (streetAudio && (sceneEntry.getAttribute('aria-hidden') === 'true' && !briefingAudio() && !(typeof introCinematic !== 'undefined' && introCinematic?.active))) stopStreetAudio();
             // React can commit the funded state before the one-shot completion event is observed.
             if (fundDialog.dataset.phase === 'decision' && !bblCinematic?.active && !fundDialog.open) {
                 startBblCinematic();
@@ -3208,6 +3219,14 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
                         }
                     }
                 }
+                renderEpisodeFrame();
+                return;
+            }
+            if (typeof introCinematic !== 'undefined' && introCinematic?.active) {
+                const delta = Math.min(clock.getDelta(), 0.1);
+                if (document.hidden) return;
+                introCinematic.update(delta);
+                street.advanceTraffic(delta, idiaPlayer.visibleModel?.position, [], false, settings.reduced, true);
                 renderEpisodeFrame();
                 return;
             }
@@ -3426,7 +3445,8 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
         function resizeSceneRenderer() {
             const width = container.clientWidth || window.innerWidth;
             const height = container.clientHeight || window.innerHeight;
-            frameGameplayCamera(width, height);
+            if (introCinematic?.active) camera.clearViewOffset();
+            else frameGameplayCamera(width, height);
             renderer.setSize(width, height, false);
         }
 
@@ -3746,6 +3766,81 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
         infoModal?.addEventListener('close', () => handleGameplayModalClose(null));
         introReplay?.addEventListener('close', () => handleGameplayModalClose(null));
 
+        const introStateListeners = new Set();
+        let hiddenReplayGuards = [];
+        let animateLoopStarted = false;
+
+        function ensureAnimateLoop() {
+            if (animateLoopStarted) return;
+            animateLoopStarted = true;
+            clock.getDelta();
+            animate();
+        }
+
+        function ensureIntroCinematic() {
+            introCinematic ??= createIntroCinematic({
+                THREE,
+                world: rotatingWorld,
+                camera,
+                controls,
+                street,
+                player: idiaPlayer,
+                ground: GROUND_LEVEL,
+                reduced: () => settings.reduced,
+                onEnter: () => {
+                    controls.enabled = false;
+                    interactionPrompts.hide();
+                    notices.clear();
+                    if (readPrompt) readPrompt.hidden = true;
+                    hiddenReplayGuards = [];
+                    for (const guard of guards) {
+                        if (guard.model?.visible) {
+                            guard.model.visible = false;
+                            hiddenReplayGuards.push(guard);
+                        }
+                    }
+                    resumeAudioContext();
+                },
+                onExit: ({ restoreGameplay } = {}) => {
+                    for (const guard of hiddenReplayGuards) {
+                        if (guard.model) guard.model.visible = true;
+                    }
+                    hiddenReplayGuards = [];
+                    frameGameplayCamera();
+                    if (restoreGameplay) controls.enabled = true;
+                },
+                onState: state => {
+                    for (const listener of introStateListeners) listener(state);
+                },
+            });
+            return introCinematic;
+        }
+
+        export function subscribeIntroCinematic(listener) {
+            introStateListeners.add(listener);
+            if (introCinematic) {
+                listener({ ...introCinematic.snapshot, active: introCinematic.active, replay: introCinematic.replay });
+            }
+            return () => introStateListeners.delete(listener);
+        }
+
+        export function startIntroCinematic(options = {}) {
+            const cinema = ensureIntroCinematic();
+            cinema.start(options);
+            ensureAnimateLoop();
+            return cinema.snapshot;
+        }
+
+        export function skipIntroCinematic() {
+            const cinema = ensureIntroCinematic();
+            ensureAnimateLoop();
+            return cinema.skipToDecision();
+        }
+
+        export function stopIntroCinematic(options = {}) {
+            introCinematic?.stop(options);
+        }
+
         let cupidAsset;
         export const ready = Promise.all([loadCupidModels(), startSelectedIdia(), navigationReady])
             .then(([asset]) => {
@@ -3767,10 +3862,12 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
         // The funding decision or an explicit retry supplies the auction and starts the simulation loop.
         export function beginEpisode() {
             if (auctionPanel) return;
+            introCinematic?.stop({ restoreGameplay: false });
             auctionPanel = sceneRoot.querySelector('.auction-item');
             if (!auctionPanel) throw new Error('Auction panel unavailable');
             auctionLots = JSON.parse(auctionPanel.dataset.pickups);
             showAuctionTargets();
-            animate();
+            ensureAnimateLoop();
         }
+
     

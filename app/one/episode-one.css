@@ -959,7 +959,19 @@ body[data-episode-screenshot="true"] :is(
     position: relative;
     z-index: 0;
 }
-.episode-entry-scene[data-preloading] { opacity: 0; pointer-events: none; }
+.episode-entry-scene[data-preloading]:not([data-intro-cinematic]) { opacity: 0; pointer-events: none; }
+.episode-entry-scene[data-intro-cinematic] { opacity: 1; pointer-events: none; }
+.episode-entry-scene[data-intro-cinematic] :is(
+    #episode-hud, #loading, #idia-directions, #controls-container,
+    #world-interaction-prompt, #street-read-prompt, #scene-status-notice,
+    #idia-player-status, #roster-list, #venus-goals, .game-notices,
+    #power-notice, #bronze-pickup-amount, #cupid-performance-notice,
+    [data-auction-caption], .bronze-price, .cupid-name-tag
+) {
+    opacity: 0 !important;
+    visibility: hidden !important;
+    pointer-events: none !important;
+}
 .episode-entry-scene:focus { outline: none; }
 .episode-entry-scene:not([data-idia]) #loading { display: none; }
 .episode-entry-scene[aria-hidden="true"] :is(.cupid-name-tag, #scene-status-notice, #idia-player-status) { display: none; }
@@ -3968,3 +3980,341 @@ button.episode-map-dot:focus-visible {
     text-transform: none;
     line-height: 1.08;
 }
+
+/* ============================================================
+   In-Engine Opening Cinematic (2097 Zero-Portal, Kinetic Copy,
+   Discreet Skip, & Freestanding FUND / HOLD Decision Menu)
+   ============================================================ */
+.episode-entry[data-cinematic="true"] {
+    background: transparent;
+    overflow: hidden;
+    --ink: #faf4e8;
+}
+.episode-entry[data-cinematic="true"]::before {
+    display: none;
+}
+#intro-replay[data-cinematic="true"],
+#intro-replay[data-cinematic="true"]::backdrop {
+    background: transparent;
+}
+
+.intro-cinematic-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 2;
+    width: 100%;
+    height: 100dvh;
+    overflow: hidden;
+    pointer-events: none;
+    font-family: var(--app-font);
+    color: #faf4e8;
+}
+
+/* Act 1: 2097 Zero-Portal */
+.intro-year-stage {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+}
+.intro-year-portal {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+}
+.intro-year-svg-text {
+    fill: var(--prologue-accent, #10b981);
+    font-family: var(--app-font);
+    font-weight: 700;
+    letter-spacing: -0.045em;
+    user-select: none;
+}
+.intro-year-kicker {
+    position: absolute;
+    left: 50%;
+    transform: translate(-50%, -100%);
+    margin: 0;
+    color: #faf4e8;
+    font-family: var(--app-font);
+    font-size: clamp(0.75rem, 1.25vw, 1.2rem);
+    font-weight: 700;
+    letter-spacing: 0.24em;
+    padding-left: 0.24em;
+    white-space: nowrap;
+    text-align: center;
+    -webkit-text-stroke: 0;
+    transition: opacity 280ms ease-out;
+}
+.intro-year-statement {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(88vw, 48rem);
+    text-align: center;
+    text-wrap: balance;
+    color: #faf4e8;
+    font-family: var(--app-font);
+    font-size: clamp(1.2rem, min(2.9vw, 4.2dvh), 3.1rem);
+    font-weight: 700;
+    line-height: 1.18;
+    -webkit-text-stroke: 0;
+    text-shadow: 0 2px 14px rgb(0 0 0 / 70%);
+    transition: opacity 420ms ease-out;
+}
+.intro-year-statement p {
+    margin: 0;
+}
+
+/* Act 2 & Act 3: Kinetic Shot-Timed Typography */
+.intro-shot-copy {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    padding: clamp(24px, 6dvh, 72px) clamp(24px, 6vw, 88px);
+    pointer-events: none;
+}
+.intro-shot-copy--venus {
+    justify-content: flex-end;
+    align-items: flex-start;
+    text-align: left;
+    gap: clamp(8px, 1.8dvh, 22px);
+    padding-bottom: clamp(44px, 9dvh, 96px);
+}
+.intro-shot-copy--bronze {
+    justify-content: center;
+    align-items: flex-start;
+    text-align: left;
+    gap: clamp(10px, 2dvh, 26px);
+    max-width: min(56vw, 42rem);
+}
+.intro-kinetic-word {
+    margin: 0;
+    color: var(--prologue-accent, #10b981);
+    font-family: var(--app-font);
+    font-size: clamp(4.2rem, min(17vw, 28dvh), 16rem);
+    font-weight: 700;
+    line-height: 0.92;
+    letter-spacing: -0.045em;
+    -webkit-text-stroke: 1.2px #000;
+    paint-order: stroke fill;
+    text-shadow: 0 4px 28px rgb(0 0 0 / 52%);
+    opacity: 0;
+    transform: translateY(18px);
+    transition: opacity 520ms cubic-bezier(0.22, 1, 0.36, 1), transform 640ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.intro-kinetic-word--bronze {
+    font-size: clamp(3.4rem, min(12vw, 22dvh), 11.5rem);
+}
+.intro-kinetic-word[data-visible="true"] {
+    opacity: 1;
+    transform: translateY(0);
+}
+.intro-but-wink {
+    display: inline-block;
+    opacity: 0;
+    max-width: 0;
+    overflow: hidden;
+    vertical-align: bottom;
+    transition: opacity 280ms ease-out, max-width 360ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.intro-but-wink[data-visible="true"] {
+    opacity: 1;
+    max-width: 0.7em;
+}
+.intro-kinetic-line {
+    margin: 0;
+    max-width: min(76vw, 34rem);
+    color: #faf4e8;
+    font-family: var(--app-font);
+    font-size: clamp(1.35rem, min(3.2vw, 4.6dvh), 3.1rem);
+    font-weight: 700;
+    line-height: 1.16;
+    text-wrap: balance;
+    -webkit-text-stroke: 0.8px rgb(0 0 0 / 75%);
+    paint-order: stroke fill;
+    text-shadow: 0 2px 18px rgb(0 0 0 / 82%), 0 0 32px rgb(0 0 0 / 48%);
+    opacity: 0;
+    transform: translateY(14px);
+    transition: opacity 540ms cubic-bezier(0.22, 1, 0.36, 1), transform 620ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.intro-kinetic-line[data-visible="true"] {
+    opacity: 1;
+    transform: translateY(0);
+}
+
+/* Act 4: Decision Stage & Freestanding FUND / HOLD Selection */
+.intro-decision-stage {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    padding: clamp(32px, 7dvh, 78px) clamp(20px, 5vw, 80px) clamp(40px, 8dvh, 88px);
+    text-align: center;
+    pointer-events: auto;
+    animation: prologue-fade 520ms ease-out both;
+}
+.intro-decision-question {
+    margin: 0;
+    max-width: min(92vw, 24em);
+    color: #faf4e8;
+    font-family: var(--app-font);
+    font-size: clamp(1.45rem, min(4.2vw, 5.4dvh), 3.4rem);
+    font-weight: 700;
+    line-height: 1.02;
+    text-wrap: balance;
+    -webkit-text-stroke: 1.2px #000;
+    paint-order: stroke fill;
+    text-shadow: 0 3px 22px rgb(0 0 0 / 78%);
+}
+.intro-decision-question strong {
+    color: var(--prologue-accent, #10b981);
+    font-size: min(2.35em, 17dvh);
+    font-weight: inherit;
+    -webkit-text-stroke: 1.2px #000;
+    paint-order: stroke fill;
+}
+.intro-decision-options {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: clamp(36px, 9vw, 112px);
+    margin-top: auto;
+    padding-top: clamp(16px, 3dvh, 36px);
+}
+.intro-decision-option {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding: 8px 14px 8px 4px;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    outline: none;
+    color: #faf4e8;
+    font-family: var(--app-font);
+    font-size: clamp(1.3rem, min(2.8vw, 3.6dvh), 2.2rem);
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    line-height: 1.15;
+    text-transform: uppercase;
+    -webkit-text-stroke: 0;
+    text-shadow: 0 2px 14px rgb(0 0 0 / 82%);
+    cursor: pointer;
+    user-select: none;
+    transition: color 160ms ease, transform 160ms ease, opacity 160ms ease;
+}
+.intro-decision-option::before,
+.intro-decision-option::after {
+    display: none;
+    content: none;
+}
+.intro-decision-option[data-selected="true"] {
+    color: #fed959;
+    transform: translateX(3px);
+}
+.intro-decision-option:focus-visible {
+    outline: 2px solid #fed959;
+    outline-offset: 6px;
+}
+.intro-decision-option:disabled {
+    opacity: 0.55;
+    cursor: default;
+}
+.intro-decision-chevron {
+    flex: none;
+    color: currentColor;
+    opacity: 0;
+    transform: translateX(-6px);
+    transition: opacity 160ms ease, transform 160ms ease;
+}
+.intro-decision-option[data-selected="true"] .intro-decision-chevron {
+    opacity: 1;
+    transform: translateX(0);
+}
+.intro-decision-error {
+    margin: 12px 0 0;
+    color: #ffd7d7;
+    font-size: clamp(0.9rem, 1.5vw, 1.1rem);
+    font-weight: 600;
+    text-shadow: 0 2px 10px rgb(0 0 0 / 85%);
+}
+
+/* Replay completion freestanding return link */
+.intro-replay-complete {
+    position: absolute;
+    inset: auto 0 clamp(44px, 9dvh, 96px);
+    display: flex;
+    justify-content: center;
+    pointer-events: auto;
+}
+
+/* Discreet freestanding Skip control */
+.intro-skip-control {
+    position: absolute;
+    right: max(22px, env(safe-area-inset-right));
+    bottom: max(18px, env(safe-area-inset-bottom));
+    z-index: 4;
+    pointer-events: auto;
+    padding: 8px 12px;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    color: rgb(250 244 232 / 64%);
+    font-family: var(--app-font);
+    font-size: clamp(0.82rem, 1.1vw, 0.96rem);
+    font-weight: 700;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    -webkit-text-stroke: 0;
+    text-shadow: 0 1px 8px rgb(0 0 0 / 75%);
+    cursor: pointer;
+    transition: color 160ms ease, opacity 160ms ease;
+}
+.intro-skip-control:hover,
+.intro-skip-control:focus-visible {
+    color: #fed959;
+    outline: none;
+}
+.intro-skip-control:focus-visible {
+    outline: 2px solid #fed959;
+    outline-offset: 4px;
+}
+
+@media (max-width: 720px) {
+    .intro-shot-copy--bronze {
+        max-width: 88vw;
+        justify-content: flex-end;
+        padding-bottom: clamp(56px, 12dvh, 108px);
+    }
+    .intro-decision-options {
+        gap: clamp(28px, 10vw, 64px);
+    }
+}
+
+.intro-cinematic-overlay[data-reduced="true"] :is(.intro-kinetic-word, .intro-kinetic-line, .intro-but-wink, .intro-decision-stage) {
+    transition-duration: 1ms;
+    animation-duration: 1ms;
+    transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .intro-kinetic-word,
+    .intro-kinetic-line,
+    .intro-but-wink,
+    .intro-decision-stage {
+        transition-duration: 1ms;
+        animation-duration: 1ms;
+        transform: none;
+    }
+}
+

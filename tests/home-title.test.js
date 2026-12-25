@@ -18,6 +18,7 @@ function load(file, imports, globals = {}) {
 const gameButton = load('components/GameButton.tsx', {});
 const howToPlayModal = load('components/venus-scene/HowToPlayModal.tsx', {
   '@/components/GameButton': gameButton,
+  '@/app/one/PowerupsHud': { POWERUPS: [] },
   './SceneInfoModal.module.css': { default: {} },
 });
 const sceneInfoModal = load('components/venus-scene/SceneInfoModal.tsx', {
@@ -25,12 +26,19 @@ const sceneInfoModal = load('components/venus-scene/SceneInfoModal.tsx', {
   './IgunStreetIRL': { default: () => null },
   './SceneInfoModal.module.css': { default: {} },
 });
+const introCinematicModule = load('public/episode-one/intro-cinematic.js', {});
+const introCinematicOverlay = load('app/one/IntroCinematicOverlay.tsx', {
+  '../../public/episode-one/preferences': load('public/episode-one/preferences.js', {}),
+  '../../public/episode-one/intro-cinematic': introCinematicModule,
+});
 const auctionImports = {
   '@/components/GameButton': gameButton,
   '@/components/venus-scene/HowToPlayModal': howToPlayModal,
   '@/components/venus-scene/SceneInfoModal': sceneInfoModal,
   '../auctioneer/proceeds': load('app/auctioneer/proceeds.ts', {}),
   './Runway': { default: () => null },
+  './IntroCinematicOverlay': introCinematicOverlay,
+  '../../public/episode-one/intro-cinematic': introCinematicModule,
   './MissionBriefing': load('app/one/MissionBriefing.tsx', { '@/components/GameButton': gameButton, './funding': load('app/one/funding.ts', {}), './missionHints': load('app/one/missionHints.ts', {}) }),
   "../../public/episode-one/preferences": load("public/episode-one/preferences.js", {}),
   './AuctionItem': load('app/one/AuctionItem.tsx', { '@/components/GameButton': gameButton,
@@ -57,7 +65,7 @@ test('home renders Episode One with its stylesheet, title and Play button', () =
   assert.equal(home.default, episode.default);
   const html = renderToStaticMarkup(React.createElement(home.default));
   assert.match(html, /episode-entry-scene/);
-  assert.match(html, /<h1 class="intro-title" aria-label="unconditionally"><span>unconditionally<\/span><\/h1>.*<nav class="title-menu" aria-label="Main menu">.*Play.*How to Play.*About.*<\/nav>/);
+  assert.match(html, /<h1 class="intro-title" aria-label="Unconditionally Yours"><span>Unconditionally Yours<\/span><\/h1>.*<nav class="title-menu" aria-label="Main menu">.*Play.*How to Play.*About.*<\/nav>/);
   assert.match(html, /id="how-to-play-modal"/);
   assert.match(html, /id="info-modal"/);
   assert.doesNotMatch(html, /id="replay-intro"/);
@@ -76,7 +84,7 @@ test('only the two NEPA transition clips are shipped as audio assets', () => {
   }
 });
 
-test('Play prepares Venus B once while HOLD leaves the scene hidden without an auction', async () => {
+test('Play launches the in-engine cinematic, Skip lands on freestanding FUND/HOLD, HOLD hides scene without auction, and FUND starts gameplay', async () => {
   const submissions = [];
   let visitor;
   const rememberedChoice = JSON.stringify({ choice: 'FUND', savedAt: Date.now() });
@@ -84,32 +92,37 @@ test('Play prepares Venus B once while HOLD leaves the scene hidden without an a
   const state = [];
   let cursor;
   const effects = [];
-  let scheduledSlide;
-  const window = {
-    setTimeout(callback, delay) {
-      assert.equal(delay, 5000);
-      scheduledSlide = callback;
-      return callback;
-    },
-    clearTimeout(callback) {
-      if (scheduledSlide === callback) scheduledSlide = undefined;
-    },
-  };
   const hooks = {
     useCallback: callback => callback,
-    useRef: () => state[cursor++] ??= { current: null },
+    useId: () => ':intro:',
+    useLayoutEffect(effect) { effects.push(effect); },
+    useRef: initial => state[cursor++] ??= { current: initial ?? null },
     useEffect(effect) { effects.push(effect); },
     useState(initial) {
       const index = cursor++;
       if (!(index in state)) state[index] = initial;
-      return [state[index], value => { state[index] = value; }];
+      return [state[index], value => { state[index] = typeof value === 'function' ? value(state[index]) : value; }];
     },
   };
+  const overlayHooks = {
+    useCallback: callback => callback,
+    useId: () => ':intro:',
+    useLayoutEffect() {},
+    useRef: initial => ({ current: initial ?? null }),
+    useEffect() {},
+    useState: initial => [initial, () => {}],
+  };
+  const overlayWithHooks = load('app/one/IntroCinematicOverlay.tsx', {
+    react: overlayHooks,
+    '../../public/episode-one/preferences': load('public/episode-one/preferences.js', {}),
+    '../../public/episode-one/intro-cinematic': introCinematicModule,
+  });
   let assignedUsername = null;
   const info = { open: true, close() { this.open = false; } };
   const Entry = load('app/one/EpisodeEntry.tsx', {
     ...auctionImports,
     react: hooks,
+    './IntroCinematicOverlay': overlayWithHooks,
     './username': load('app/one/username.ts', {}, {
       localStorage: {
         getItem: key => key === 'unconditional-username' ? assignedUsername : null,
@@ -122,7 +135,7 @@ test('Play prepares Venus B once while HOLD leaves the scene hidden without an a
     '@/lib/title-theme': load('lib/title-theme.ts', {}),
     '../../public/episode-one/character-shadow': load('public/episode-one/character-shadow.js', {}),
   }, {
-    window,
+    window: { setTimeout: () => 0, clearTimeout() {}, addEventListener() {}, removeEventListener() {} },
     document: { getElementById: id => (id === 'info-modal' ? info : null) },
     AbortController, AbortSignal, crypto: require('node:crypto'),
     localStorage: {
@@ -139,57 +152,78 @@ test('Play prepares Venus B once while HOLD leaves the scene hidden without an a
       return { ok: true, json: async () => ({ hold: 12, fund: 1 }) };
     },
   }).default;
+
   function render() {
     cursor = 0;
     effects.length = 0;
     return Entry({ children: game }).props.children;
   }
+  function textOf(node) {
+    if (typeof node === 'string' || typeof node === 'number') return String(node);
+    if (Array.isArray(node)) return node.map(textOf).join('');
+    if (React.isValidElement(node)) return textOf(node.props.children);
+    return '';
+  }
   function findButton(label, element = render()[1]) {
     if (!React.isValidElement(element)) return;
-    if (element.type === gameButton.default && (element.props['aria-label'] ?? element.props.children) === label) return element.props.onClick;
+    if (element.type === gameButton.default && (element.props['aria-label'] ?? textOf(element.props.children)).trim() === label) {
+      return element.props.onClick;
+    }
+    if (element.type === 'button' && (element.props['aria-label'] ?? textOf(element.props.children)).trim() === label) {
+      return element.props.onClick;
+    }
     if (typeof element.type === 'function') return findButton(label, element.type(element.props));
     for (const child of React.Children.toArray(element.props.children)) {
       const click = findButton(label, child);
       if (click) return click;
     }
   }
+
   render();
   effects.forEach(effect => effect());
   assert.doesNotMatch(renderToStaticMarkup(render()[1]), /role="progressbar"/);
-  assert.equal(scheduledSlide, undefined);
+
+  // Clicking Play starts the in-engine opening cinematic (Act 1: 2097 zero-portal).
   findButton('Play')();
-  assert.ok(renderToStaticMarkup(render()[1]).includes('2/5'));
-  effects.find(effect => effect.name === 'scheduleIntroSlide')();
-  assert.ok(scheduledSlide);
-  const advanceHistory = scheduledSlide;
-  scheduledSlide = undefined;
-  advanceHistory();
-  assert.ok(renderToStaticMarkup(render()[1]).includes('3/5'));
-  findButton('Previous slide')();
-  findButton('Previous slide')();
-  assert.ok(findButton('Play'));
-  effects.find(effect => effect.name === 'scheduleIntroSlide')();
-  assert.equal(scheduledSlide, undefined);
-  findButton('Play')();
-  for (const text of ['2097', 'But', 'After all,']) {
-    assert.ok(renderToStaticMarkup(render()[1]).includes(text));
-    findButton('Continue')();
-  }
-  render();
-  effects.find(effect => effect.name === 'scheduleIntroSlide')();
-  assert.equal(scheduledSlide, undefined);
-  assert.match(renderToStaticMarkup(render()[1]), /Will U fund her <strong>BBL<\/strong> or hold the Benin Bronzes in the <strong>West<\/strong>\?/);
-  const hold = findButton('Hold');
+  const [cinematicScene, cinematicSection] = render();
+  assert.equal(cinematicScene.props['data-intro-cinematic'], 'true');
+  assert.equal(cinematicScene.props['aria-hidden'], true);
+  assert.equal(cinematicSection.props['data-cinematic'], 'true');
+  const openingHtml = renderToStaticMarkup(cinematicSection);
+  assert.match(openingHtml, /200 YEARS LATER/);
+  assert.match(openingHtml, /2097/);
+  assert.match(openingHtml, /All looted Benin Bronzes have been/);
+  assert.match(openingHtml, /class="intro-year-portal"/);
+  assert.match(openingHtml, /class="intro-skip-control"/);
+  assert.doesNotMatch(openingHtml, /role="progressbar"|Previous slide|Continue/);
+
+  // Clicking Skip takes the player directly to the FUND / HOLD decision (not gameplay!).
+  findButton('Skip')();
+  const [decisionScene, decisionSection] = render();
+  assert.equal(decisionScene.props['aria-hidden'], true);
+  assert.equal(decisionScene.props.children.props.value.length, 0);
+  const decisionHtml = renderToStaticMarkup(decisionSection);
+  assert.match(decisionHtml, /Will U fund her <strong>BBL<\/strong> or hold the Benin Bronzes in the <strong>West<\/strong>\?/);
+  assert.match(decisionHtml, /intro-decision-option[^>]*data-selected="false"[\s\S]*FUND/);
+  assert.match(decisionHtml, /intro-decision-option[^>]*data-selected="false"[\s\S]*HOLD/);
+  assert.doesNotMatch(decisionHtml, /intro-decision-option[^>]*data-selected="true"/, 'neither FUND nor HOLD may be selected before interaction');
+  assert.doesNotMatch(decisionHtml, /intro-skip-control/);
+
+  // Choosing HOLD hides the scene without creating an auction.
+  const hold = findButton('HOLD');
   await Promise.all([hold(), hold()]);
   const [inactive, outcome] = render();
   assert.equal(inactive.props.children.props.children, game);
   assert.equal(inactive.props['data-preloading'], true);
+  assert.equal(inactive.props['data-intro-cinematic'], undefined);
   assert.equal(inactive.props['aria-hidden'], true);
   assert.equal(inactive.props.children.props.value.length, 0);
   assert.match(renderToStaticMarkup(outcome), /class="mission-amount venus-label".*aria-label="You \+ 11" aria-live="polite".*Visitors have chosen to HOLD/);
   assert.equal(assignedUsername, null);
+
+  // Reconsider returns directly to the FUND / HOLD decision shot.
   findButton('Reconsider')();
-  await findButton('Fund')();
+  await findButton('FUND')();
   assert.deepEqual(submissions, [{ visitor, choice: 'HOLD' }, { visitor, choice: 'FUND' }]);
   assert.match(assignedUsername, /^unconditional_[a-z]+$/i);
   const missionHtml = renderToStaticMarkup(render()[1]);
@@ -197,6 +231,7 @@ test('Play prepares Venus B once while HOLD leaves the scene hidden without an a
   assert.match(missionHtml, /YOUR MISSION.*\$17,145/);
   assert.match(missionHtml, /LIQUIDATE.*WORTH OF BENIN BRONZES.*<strong>1.*Player supports the BBL/);
   assert.doesNotMatch(missionHtml, /<button/);
+
   const [scene, exiting] = render();
   assert.equal(scene.props.children.props.children, game);
   const auction = scene.props.children.props.value;
@@ -207,6 +242,7 @@ test('Play prepares Venus B once while HOLD leaves the scene hidden without an a
   assert.equal(scene.props['data-idia'], 'B');
   assert.equal(scene.props['data-preloading'], undefined);
   assert.equal(exiting.props['data-mission'], true);
+
   const target = {};
   exiting.props.onAnimationEnd({ target, currentTarget: target, animationName: 'episode-entry-exit' });
   const [activeScene, panel, replay] = render();
@@ -214,39 +250,25 @@ test('Play prepares Venus B once while HOLD leaves the scene hidden without an a
   assert.equal(activeScene.props['aria-hidden'], undefined);
   assert.equal(panel, false);
 
-  // Run the mounted scene effects without starting WebGL.
+  // Replay Intro starts the in-engine cinematic in replay mode and exits cleanly back to gameplay.
   const renderedAfterStart = render();
   activeScene.ref.current = { focus() {} };
   replay.ref.current = { showModal() { this.open = true; }, close() { this.open = false; } };
   effects.forEach(effect => effect());
   const begin = findButton('Replay Intro', React.createElement(React.Fragment, null, renderedAfterStart[4].props.children));
   assert.ok(begin, 'Replay Intro button should appear inside About modal during gameplay');
-  function replayButton(name) { return findButton(name, render()[2]); }
   begin();
   assert.equal(info.open, false);
-  assert.equal(replayButton('Play'), undefined);
-  assert.ok(replayButton('Continue'));
-  replayButton('Previous slide')();
-  replayButton('Play')();
-  for (let i = 0; i < 2; i++) replayButton('Continue')();
-  assert.equal(replayButton('Continue'), undefined);
-  assert.match(renderToStaticMarkup(render()[2]), /Repatriation is unconditional/);
-  assert.equal(replayButton('Fund'), undefined);
-  assert.equal(replayButton('Hold'), undefined);
-  replayButton('Return to Game')();
-  info.open = true;
-  begin();
-  assert.ok(replayButton('Continue'));
-  replayButton('Exit Replay')();
+  const replayDialog = render()[2];
+  assert.equal(replayDialog.props['data-cinematic'], 'true');
+  const replayHtml = renderToStaticMarkup(replayDialog);
+  assert.match(replayHtml, /2097/);
+  assert.doesNotMatch(replayHtml, /intro-decision-options/);
+  const exitReplayBtn = findButton('Exit Replay', replayDialog);
+  assert.ok(exitReplayBtn);
+  exitReplayBtn();
   assert.equal(replay.ref.current.open, false);
   assert.equal(render()[0].props.children.props.value, auction);
-  assert.equal(render()[0].props.children.props.children, game);
-  assert.equal(submissions.length, 2);
-
-  state.length = 0;
-  render();
-  effects.forEach(effect => effect());
-  assert.ok(findButton('Play'));
   assert.equal(submissions.length, 2);
 });
 

@@ -352,9 +352,9 @@ test('Chapter I completion displays results screen with live stats and opt-in ce
   assert.match(resultsSource, /playSelect\(\)/);
   assert.match(resultsSource, /playConfirm\(\)/);
 
-  const entryMarkup = fs.readFileSync('app/one/EpisodeEntry.tsx', 'utf8');
-  assert.match(entryMarkup, /<p className="prologue-kicker">200 YEARS LATER<\/p>/);
-  assert.doesNotMatch(entryMarkup, /THE YEAR IS/i);
+  const introOverlayMarkup = fs.readFileSync('app/one/IntroCinematicOverlay.tsx', 'utf8');
+  assert.match(introOverlayMarkup, /prologue-kicker intro-year-kicker[\s\S]*200 YEARS LATER/);
+  assert.doesNotMatch(introOverlayMarkup, /THE YEAR IS/i);
 
   // Verify VenusFund shows results when cinematic finishes, transitions to the centered Chapter II question
   // when clicking Continue to Chapter II, and launches Chapter II (INVEST) from that screen.

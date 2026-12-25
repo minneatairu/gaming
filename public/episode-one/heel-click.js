@@ -33,13 +33,23 @@ export function createHeelClick() {
         return buffer;
     }
 
-    return function play(audioCtx, masterGainNode, trackSceneAudioNode = node => node) {
+    return function play(audioCtx, masterGainNode, trackSceneAudioNode = node => node, gainMultiplier = 1) {
         if (audioCtx?.state !== 'running' || !masterGainNode) return;
         const strike = trackSceneAudioNode(audioCtx.createBufferSource());
         strike.buffer = heelBuffers[heelIndex] ??= makeHeelStrike(audioCtx, audioCtx.sampleRate);
         strike.playbackRate.value = (heelIndex % 2 ? 0.97 : 1.02) + Math.random() * 0.02;
         heelIndex = (heelIndex + 1) % 6;
-        strike.connect(masterGainNode);
+        if (gainMultiplier !== 1 && Number.isFinite(gainMultiplier) && gainMultiplier > 0 && typeof audioCtx.createGain === 'function') {
+            const boost = audioCtx.createGain();
+            boost.gain.value = gainMultiplier;
+            strike.connect(boost);
+            boost.connect(masterGainNode);
+            strike.onended = () => {
+                try { strike.disconnect(); boost.disconnect(); } catch {}
+            };
+        } else {
+            strike.connect(masterGainNode);
+        }
         strike.start();
     };
 }

@@ -7,9 +7,11 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties, type Reac
 import { createTitleTextShadow, TITLE_TEXT_COLORS } from '@/lib/title-theme';
 
 import { characterShadow } from '../../public/episode-one/character-shadow';
+import { INTRO_TIMING } from '../../public/episode-one/intro-cinematic';
 import MissionBriefing, { IntroNumber } from './MissionBriefing';
+import IntroCinematicOverlay, { INITIAL_INTRO_STATE, type IntroCinematicState } from './IntroCinematicOverlay';
 import Runway from './Runway';
-import { readPreferences, volume } from '../../public/episode-one/preferences';
+import { readPreferences } from '../../public/episode-one/preferences';
 import { AuctionContext } from './AuctionItem';
 import { PlayerUsernameContext } from './PlayerUsername';
 import { ensureUsername } from './username';
@@ -17,13 +19,19 @@ import { generateAuctionList } from '../auctioneer/generateAuctionList';
 import items from '../auctioneer/items.json';
 import { hasPrice } from '../auctioneer/proceeds';
 
-const narrative = ['history', 'venus', 'terms'] as const;
-const introSlideTimeMs = 5000;
 const fundingReadTimeMs = 4000;
 // Shared by the gameplay HUD and the intro, which are sibling elements.
 const labelStyle = { '--venus-shadow': characterShadow(Math.PI / 4) } as CSSProperties;
 
-type Screen = 'title' | typeof narrative[number] | 'question' | 'mission' | 'hold' | 'retry';
+type Screen = 'title' | 'cinematic' | 'mission' | 'hold' | 'retry';
+
+type EpisodeSceneApi = {
+  beginEpisode: () => void;
+  startIntroCinematic?: (options?: { replay?: boolean }) => unknown;
+  skipIntroCinematic?: () => unknown;
+  stopIntroCinematic?: (options?: { restoreGameplay?: boolean }) => void;
+  subscribeIntroCinematic?: (listener: (state: IntroCinematicState) => void) => () => void;
+};
 
 export default function EpisodeEntry({ children }: { children: ReactNode }) {
   const [initialScreen, setInitialScreen] = useState<Screen>('title');
@@ -35,57 +43,33 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
   const [nextScreen, setNextScreen] = useState<Screen | null>(null);
   const [reduced, setReduced] = useState(false);
   useEffect(() => setReduced(readPreferences().reduced), []);
+
+  const [cinematicState, setCinematicState] = useState<IntroCinematicState>(INITIAL_INTRO_STATE);
+  const [sceneReady, setSceneReady] = useState(false);
+  const skipRequestedRef = useRef(false);
+  const cinematicStartedRef = useRef(false);
+
   const page = useRef<HTMLDivElement>(null);
   const advance = useCallback((next: Screen) => {
     if (nextScreen) return;
-    if (!page.current || reduced || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    if (!page.current || reduced || typeof window === 'undefined' || window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches) {
       setScreen(next);
     } else {
       setNextScreen(next);
     }
   }, [nextScreen, reduced, setScreen]);
+
   useEffect(() => {
+    if (screen === 'cinematic') return;
     page.current?.focus({ preventScroll: true });
     page.current?.parentElement?.scrollTo(0, 0);
   }, [screen]);
-  useEffect(() => {
-    if (screen !== 'venus' || reduced || !page.current) return;
-    const stage = page.current.querySelector<HTMLElement>('.resale-stage')!;
-    const motion = window.matchMedia('(prefers-reduced-motion: no-preference)');
-    const lead = stage.querySelector<HTMLElement>('.resale-lead')!;
-    const letters = Array.from(stage.querySelectorAll<HTMLElement>('.resale-letter'));
-    const glyphs = letters.map(letter => letter.querySelector('span')!);
-    const fit = () => {
-      if (!motion.matches) return;
-      // Layout widths ignore the glyph transforms, including during a resize.
-      const widths = glyphs.map(glyph => parseFloat(getComputedStyle(glyph).width));
-      const total = widths.reduce((sum, width) => sum + width, 0);
-      if (!total || !stage.clientWidth) return;
-      const size = parseFloat(getComputedStyle(glyphs[0]).fontSize);
-      const height = Math.min(stage.clientWidth * 0.42, stage.clientHeight * 0.76, stage.clientWidth * 0.94 * size / total);
-      const lineWidth = lead.getBoundingClientRect().width + size * 0.28 + total;
-      stage.style.setProperty('--start-edge', (stage.clientWidth - lineWidth) / 2 + 'px');
-      stage.style.setProperty('--end-edge', (stage.clientWidth - total * height / size) / 2 + 'px');
-      stage.style.setProperty('--rise', String(height / size));
-      stage.style.setProperty('--label-offset', height * 0.41 + 'px');
-      stage.style.setProperty('--inline-half', total / 2 + size * 0.14 + 'px');
-      letters.forEach((letter, i) => letter.style.setProperty('--natural', widths[i] + 'px'));
-    };
-    const observer = new ResizeObserver(fit);
-    observer.observe(stage);
-    observer.observe(lead);
-    glyphs.forEach(glyph => observer.observe(glyph));
-    motion.addEventListener('change', fit);
-    fit();
-    return () => {
-      observer.disconnect();
-      motion.removeEventListener('change', fit);
-    };
-  }, [screen, reduced]);
+
   const [started, setStarted] = useState(false);
-  // Keep the same inert scene mounted across Back, HOLD and reconsideration.
+  // Keep the same inert scene mounted across cinematic, HOLD, reconsideration, and gameplay.
   const [preparing, setPreparing] = useState(false);
-  const preparedScene = useRef<Promise<() => void> | null>(null);
+  const preparedScene = useRef<Promise<EpisodeSceneApi> | null>(null);
+  const sceneApiRef = useRef<EpisodeSceneApi | null>(null);
   const entering = initialScreen === 'mission';
   const retrying = initialScreen === 'retry';
   const [fading, setFading] = useState(false);
@@ -94,13 +78,22 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!preparing || preparedScene.current) return;
-    const url = '/episode-one.js?v=hud-layout-v2';
-    const scene = import(/* webpackIgnore: true */ url).then(async module => {
+    const url = '/episode-one.js?v=in-engine-intro-v2';
+    const scene = import(/* webpackIgnore: true */ url).then(async (module: EpisodeSceneApi & { ready: Promise<void> }) => {
       await module.ready;
-      return module.beginEpisode;
+      const api: EpisodeSceneApi = {
+        beginEpisode: module.beginEpisode,
+        startIntroCinematic: module.startIntroCinematic,
+        skipIntroCinematic: module.skipIntroCinematic,
+        stopIntroCinematic: module.stopIntroCinematic,
+        subscribeIntroCinematic: module.subscribeIntroCinematic,
+      };
+      sceneApiRef.current = api;
+      setSceneReady(true);
+      return api;
     });
     preparedScene.current = scene;
-    // A failed preload must not interrupt the intro or prevent HOLD.
+    // A failed preload must not trap the intro or prevent HOLD.
     scene.catch(error => {
       console.error('Scene initialization failed', error);
       const reason = error instanceof Error ? error.message : '';
@@ -113,6 +106,44 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
       );
     });
   }, [preparing]);
+
+  // Connect the live in-engine cinematic controller whenever the cinematic screen is active.
+  useEffect(() => {
+    const activeCinematicScreen = screen === 'cinematic' && (!started || replaying);
+    if (!activeCinematicScreen) {
+      cinematicStartedRef.current = false;
+      return;
+    }
+
+    let cancelled = false;
+    let unsubscribe: (() => void) | undefined;
+
+    const attach = (api: EpisodeSceneApi) => {
+      if (cancelled) return;
+      unsubscribe = api.subscribeIntroCinematic?.(nextState => {
+        if (!cancelled) setCinematicState(nextState);
+      });
+      if (!cinematicStartedRef.current) {
+        cinematicStartedRef.current = true;
+        if (skipRequestedRef.current && !replaying) {
+          api.skipIntroCinematic?.();
+        } else {
+          api.startIntroCinematic?.({ replay: replaying });
+        }
+      }
+    };
+
+    if (sceneApiRef.current) {
+      attach(sceneApiRef.current);
+    } else if (preparedScene.current) {
+      void preparedScene.current.then(attach).catch(() => {});
+    }
+
+    return () => {
+      cancelled = true;
+      unsubscribe?.();
+    };
+  }, [replaying, screen, started]);
 
   const [playCount, setPlayCount] = useState<number | 'loading' | 'unavailable'>('loading');
   const playSession = useRef<string | null>(null);
@@ -145,9 +176,9 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
     const briefing = retrying ? Promise.resolve() : new Promise<void>(resolve => {
       timer = window.setTimeout(resolve, fundingReadTimeMs);
     });
-    Promise.all([briefing, preparedScene.current]).then(([, beginEpisode]) => {
+    Promise.all([briefing, preparedScene.current]).then(([, api]) => {
       if (disposed) return;
-      beginEpisode();
+      api.beginEpisode();
       if (retrying) setStarted(true);
       else setFading(true);
       playSession.current ??= globalThis.crypto?.randomUUID?.() ?? null;
@@ -165,6 +196,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
     });
     return () => { disposed = true; clearTimeout(timer); };
   }, [entering, countComplete, retrying]);
+
   const [auction, setAuction] = useState<typeof items>([]);
   const [username, setUsername] = useState<string | null>(null);
   useEffect(() => {
@@ -183,6 +215,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
     setPreparing(true);
     setInitialScreen('retry');
   }, []);
+
   const [supporters, setSupporters] = useState<number | null>(null);
   const [hold, setHold] = useState<number | null>(null);
   const [pending, setPending] = useState(false);
@@ -236,12 +269,13 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
       if (!Number.isSafeInteger(data.hold)) throw new Error('Invalid count');
       if (choice === 'HOLD') {
         setHold(data.hold);
-        advance('hold');
+        setScreen('hold');
       } else {
         setUsername(ensureUsername());
         setSupporters(Number.isSafeInteger(data.fund) && data.fund >= 0 ? data.fund : null);
         setAuction(generateAuctionList(items.filter(hasPrice)));
-        advance('mission');
+        sceneApiRef.current?.stopIntroCinematic?.({ restoreGameplay: false });
+        setScreen('mission');
       }
     } catch {
       setFailed(true);
@@ -251,39 +285,59 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
     }
   }
 
-  const introPages: Screen[] = replaying ? ['title', ...narrative] : ['title', ...narrative, 'question'];
-  const pageNumber = introPages.indexOf(screen) + 1;
-  const nextSlide = pageNumber > 0 ? introPages[pageNumber] : undefined;
-  useEffect(function scheduleIntroSlide() {
-    if (screen === 'title' || (started && !replaying) || nextScreen || !nextSlide) return;
-    const timer = window.setTimeout(() => advance(nextSlide), introSlideTimeMs);
-    return () => window.clearTimeout(timer);
-  }, [advance, nextScreen, nextSlide, replaying, screen, started]);
-
-  function previousSlide() {
-    if (pageNumber < 2 || nextScreen || submitting.current) return;
+  const handlePlay = useCallback(() => {
+    skipRequestedRef.current = false;
+    cinematicStartedRef.current = false;
     setFailed(false);
-    advance(introPages[pageNumber - 2]);
-    if (typeof AudioContext === 'undefined') return;
-    const level = volume(readPreferences(), 'effects');
-    if (!level) return;
-    // A brief descending cue follows the game's effects volume.
-    try {
-      const audio = new AudioContext();
-      const tone = audio.createOscillator();
-      const gain = audio.createGain();
-      const now = audio.currentTime;
-      tone.frequency.setValueAtTime(520, now);
-      tone.frequency.exponentialRampToValueAtTime(320, now + .1);
-      gain.gain.setValueAtTime(0, now);
-      gain.gain.linearRampToValueAtTime(.08 * level, now + .008);
-      gain.gain.linearRampToValueAtTime(0, now + .11);
-      tone.connect(gain).connect(audio.destination);
-      tone.onended = () => { void audio.close(); };
-      tone.start();
-      tone.stop(now + .12);
-    } catch { /* Navigation remains available without audio. */ }
-  }
+    setCinematicState(INITIAL_INTRO_STATE);
+    setPreparing(true);
+    setScreen('cinematic');
+  }, [setScreen]);
+
+  const handleSkipCinematic = useCallback(() => {
+    skipRequestedRef.current = true;
+    setFailed(false);
+    setCinematicState({
+      active: true,
+      replay: false,
+      phase: 'decision',
+      subshot: 'hold',
+      time: INTRO_TIMING.decisionSettledAt,
+      actProgress: 1,
+      zoomProgress: 1,
+      statementOpacity: 0,
+      decisionReady: true,
+      replayComplete: false,
+      ambience: 0.72,
+      heelEmphasis: 1,
+      settled: true,
+    });
+    sceneApiRef.current?.skipIntroCinematic?.();
+  }, []);
+
+  const handleReconsider = useCallback(() => {
+    skipRequestedRef.current = true;
+    cinematicStartedRef.current = false;
+    setFailed(false);
+    setCinematicState({
+      active: true,
+      replay: false,
+      phase: 'decision',
+      subshot: 'hold',
+      time: INTRO_TIMING.decisionSettledAt,
+      actProgress: 1,
+      zoomProgress: 1,
+      statementOpacity: 0,
+      decisionReady: true,
+      replayComplete: false,
+      ambience: 0.72,
+      heelEmphasis: 1,
+      settled: true,
+    });
+    setScreen('cinematic');
+    sceneApiRef.current?.skipIntroCinematic?.();
+  }, [setScreen]);
+
   const sceneRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const scene = sceneRef.current;
@@ -292,14 +346,16 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
     if (started) scene.focus({ preventScroll: true });
   }, [started]);
 
-
   const beginReplay = useCallback(() => {
     const info = document.getElementById('info-modal') as HTMLDialogElement | null;
     if (!info?.open || !replay.current || replay.current.open) return;
     replay.current.showModal();
     info.close();
+    skipRequestedRef.current = false;
+    cinematicStartedRef.current = false;
     setReduced(readPreferences().reduced);
-    setReplayScreen(narrative[0]);
+    setCinematicState({ ...INITIAL_INTRO_STATE, replay: true });
+    setReplayScreen('cinematic');
   }, []);
 
   const openTitleModal = useCallback((id: 'how-to-play-modal' | 'info-modal', trigger: HTMLButtonElement) => {
@@ -312,21 +368,25 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
     dialog.querySelector<HTMLElement>('[aria-selected="true"], section, button')?.focus({ preventScroll: true });
   }, []);
 
-  function exitReplay() {
+  const exitReplay = useCallback(() => {
+    sceneApiRef.current?.stopIntroCinematic?.({ restoreGameplay: true });
+    cinematicStartedRef.current = false;
     setNextScreen(null);
     setReplayScreen(null);
     replay.current?.close();
-  }
+  }, []);
 
   const colors = TITLE_TEXT_COLORS;
   const titleShadow = createTitleTextShadow(colors.shadow, 40);
   const titleColor = colors.primary;
+  const showingCinematic = screen === 'cinematic' && (!started || replaying);
 
   const intro = (!started || replaying) && (
     <section
       data-leaving={nextScreen || undefined}
       style={{ ...labelStyle, '--digits': otherHolds === null ? undefined : otherHolds.length + 5 } as CSSProperties}
       data-mission={screen === 'mission' || undefined}
+      data-cinematic={showingCinematic ? 'true' : undefined}
       className={fading && !started ? 'episode-entry episode-entry-exiting' : 'episode-entry'}
       data-reduced={reduced || undefined}
       aria-label="Unconditionally Yours"
@@ -338,91 +398,49 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
         if (event.target === event.currentTarget && event.animationName === 'episode-entry-exit') setStarted(true);
       }}
     >
-      {(screen !== 'question' && pageNumber > 0) && <Runway visible={screen === 'title' || screen === 'venus'} />}
-      <div key={screen} className="prologue-page" data-screen={screen} ref={page} tabIndex={-1}>
-        {screen === 'title' && <>
-          <div className="title-screen-stack">
-            <h1 className="intro-title" aria-label="Unconditionally Yours"><span>Unconditionally Yours</span></h1>
-            <nav className="title-menu" aria-label="Main menu">
-              <GameButton size="large" fullWidth className="title-menu-primary" onClick={() => { setPreparing(true); advance('history'); }}>Play</GameButton>
-              <GameButton size="regular" fullWidth className="title-menu-secondary" onClick={event => openTitleModal('how-to-play-modal', event.currentTarget)}>How to Play</GameButton>
-              <GameButton size="regular" fullWidth className="title-menu-secondary" onClick={event => openTitleModal('info-modal', event.currentTarget)}>About</GameButton>
-            </nav>
-          </div>
-          <div className="title-screen-meta">
-            <span className="title-screen-copyright">© 2027 Minne Atairu</span>
-            <span className="title-screen-version">v0.5.0 · ALPHA</span>
-          </div>
-        </>}
-      {screen === 'history' && <>
-  <p className="prologue-kicker">200 YEARS LATER</p>
-  <h1 className="prologue-type">2097</h1>
-  <div className="prologue-copy">
-    <p>All looted Benin Bronzes have been</p>
-    <p>repatriated from Western Museums to</p>
-    <p>Igùn Street, Benin City.</p>
-  </div>
-</>}
-        {screen === 'venus' && <div className="resale-stage">
-          <div className="resale-line">
-            <div className="resale-lead">
-              <h1 className="prologue-type">But<span aria-hidden="true">t</span></h1>
-              Venus wants to resell them for a
+      {screen === 'title' && <Runway visible />}
+      {showingCinematic ? (
+        <IntroCinematicOverlay
+          state={cinematicState}
+          sceneReady={sceneReady}
+          reduced={reduced}
+          pending={pending}
+          failed={failed}
+          replaying={replaying}
+          onSkip={handleSkipCinematic}
+          onDecide={decide}
+          onExitReplay={exitReplay}
+        />
+      ) : (
+        <div key={screen} className="prologue-page" data-screen={screen} ref={page} tabIndex={-1}>
+          {screen === 'title' && <>
+            <div className="title-screen-stack">
+              <h1 className="intro-title" aria-label="Unconditionally Yours"><span>Unconditionally Yours</span></h1>
+              <nav className="title-menu" aria-label="Main menu">
+                <GameButton size="large" fullWidth className="title-menu-primary" onClick={handlePlay}>Play</GameButton>
+                <GameButton size="regular" fullWidth className="title-menu-secondary" onClick={event => openTitleModal('how-to-play-modal', event.currentTarget)}>How to Play</GameButton>
+                <GameButton size="regular" fullWidth className="title-menu-secondary" onClick={event => openTitleModal('info-modal', event.currentTarget)}>About</GameButton>
+              </nav>
             </div>
-            <span className="resale-bbl" role="img" aria-label="BBL, Brazilian Butt Lift">
-              {['Brazilian', 'Butt', 'Lift'].map(word =>
-                <span className="resale-letter" key={word}>
-                  <span>{word[0]}</span><small>{word}</small>
-                </span>)}
-            </span>
-          </div>
-        </div>}
-        {screen === 'terms' && <>
-          <h1 className="prologue-type">After all,</h1>
-          <div className="prologue-copy">
-            <p>Repatriation is unconditional.</p>
-          </div>
-          {replaying && <GameButton size="large" type="button" onClick={exitReplay}>Return to Game</GameButton>}
-        </>}
-        {pageNumber > 1 && <footer>
-          <span className="prologue-progress" role="progressbar" aria-label="Intro screen"
-            aria-valuemin={1} aria-valuenow={pageNumber} aria-valuemax={introPages.length}>
-            {pageNumber}/{introPages.length}
-          </span>
-          <GameButton size="icon" type="button" aria-label="Previous slide" disabled={pending} onClick={previousSlide}>
-            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
-              <path d="M19 4v16L7 12zM6 4H4v16h2z" />
-            </svg>
-          </GameButton>
-          {nextSlide && <GameButton size="icon" type="button" aria-label="Continue" onClick={() => advance(nextSlide)}>
-            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
-              <path d="M5 4v16l12-8zM18 4h2v16h-2z" />
-            </svg>
-          </GameButton>}
-        </footer>}
-        {screen === 'question' && <>
-          <h1 className="prologue-copy" data-selected={pending || undefined}>
-            Will U fund her <strong>BBL</strong> or hold the Benin Bronzes in the <strong>West</strong>?
-          </h1>
-          <div className="intro-responses" aria-busy={pending}>
-            <GameButton size="large" disabled={pending} onClick={() => decide('FUND')}>Fund</GameButton>
-            <GameButton size="large" disabled={pending} onClick={() => decide('HOLD')}>Hold</GameButton>
-          </div>
-          {failed && <p role="alert">Couldn’t save your choice. Please try again.</p>}
-        </>}
-        {screen === 'retry' && (sceneError
-          ? <p role="alert">{sceneError}</p>
-          : <p role="status">Loading Igùn Street…</p>)}
-        {screen === 'mission' && (sceneError
-          ? <p role="alert">{sceneError}</p>
-          : <MissionBriefing onComplete={setCountComplete} playerCount={supporters} playCount={playCount} reduced={reduced} username={username} />)}
-        {screen === 'hold' && otherHolds !== null && <>
-          <h1>You have decided that Western museums will retain the Benin Bronzes based on the proposed plans for their use after repatriation.</h1>
-          <IntroNumber prefix="You + " label={otherHolds} live />
-          <p>Visitors have chosen to HOLD.</p>
-          <GameButton size="large" onClick={() => advance('question')}>Reconsider</GameButton>
-        </>}
-      </div>
+            <div className="title-screen-meta">
+              <span className="title-screen-copyright">© 2027 Minne Atairu</span>
+              <span className="title-screen-version">v0.5.0 · ALPHA</span>
+            </div>
+          </>}
+          {screen === 'retry' && (sceneError
+            ? <p role="alert">{sceneError}</p>
+            : <p role="status">Loading Igùn Street…</p>)}
+          {screen === 'mission' && (sceneError
+            ? <p role="alert">{sceneError}</p>
+            : <MissionBriefing onComplete={setCountComplete} playerCount={supporters} playCount={playCount} reduced={reduced} username={username} />)}
+          {screen === 'hold' && otherHolds !== null && <>
+            <h1>You have decided that Western museums will retain the Benin Bronzes based on the proposed plans for their use after repatriation.</h1>
+            <IntroNumber prefix="You + " label={otherHolds} live />
+            <p>Visitors have chosen to HOLD.</p>
+            <GameButton size="large" onClick={handleReconsider}>Reconsider</GameButton>
+          </>}
+        </div>
+      )}
       {replaying && <GameButton size="small" className="exit-replay" type="button" onClick={exitReplay}>Exit Replay</GameButton>}
     </section>
   );
@@ -444,6 +462,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
         data-idia={preparing ? 'B' : undefined}
         data-retry={retrying || undefined}
         data-briefing={entering && !started || undefined}
+        data-intro-cinematic={showingCinematic ? 'true' : undefined}
         data-preloading={preparing && !entering && !started || undefined}
         data-revealing={fading && !started || undefined}
         aria-hidden={started ? undefined : true}
@@ -452,17 +471,10 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
       </div>
       {!replaying && intro}
       <dialog id="intro-replay" ref={replay} aria-label="Replay Intro"
+        data-cinematic={replaying ? 'true' : undefined}
         onCancel={event => { event.preventDefault(); exitReplay(); }}
         onKeyDown={event => {
           event.stopPropagation();
-          if (!replaying || event.altKey || event.ctrlKey || event.metaKey) return;
-          const offset = event.key === 'ArrowLeft' ? -1 : event.key === 'ArrowRight' ? 1 : 0;
-          const next = introPages[pageNumber - 1 + offset];
-          if (offset && next) {
-            event.preventDefault();
-            if (offset < 0) previousSlide();
-            else advance(next);
-          }
         }}>
         {replaying && intro}
       </dialog>
