@@ -4,7 +4,7 @@ import { createAuctionChances } from '/episode-one/auction-chances.js?v=cupid-va
 import { createNotifications } from '/episode-one/notifications.js?v=seated-blockade-v1';
 import { createBehaviorCoach } from '/episode-one/behavior-coach.js?v=no-home-v1';
 import { createCharacterContacts } from '/episode-one/character-contacts.js?v=seated-blockade-v1';
-import { createCupidEncirclement } from '/episode-one/cupid-encirclement.js?v=passive-observe-v1';
+import { createCupidEncirclement } from '/episode-one/cupid-encirclement.js?v=escape-cooldown-v1';
 import { createCupidEncirclementAudio } from '/episode-one/cupid-encirclement-audio.js?v=ring-rosie-v2';
 import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js?v=45-105';
 import { createStreetAudio } from '/episode-one/street-audio.js';

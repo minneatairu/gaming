@@ -905,6 +905,7 @@ test('Chapter I digital clock and completion results display cinematically over 
   assert.doesNotMatch(css, /#bbl-clock\s*\{[^}]*background:\s*#000/s);
   assert.match(css, /#fund-decision\[data-cinematic-overlay\]::backdrop\s*\{[^}]*background:\s*transparent/s);
   assert.match(css, /\.chapter-results\s*\{[^}]*border:\s*0;[^}]*border-radius:\s*0;[^}]*background:\s*transparent/s);
+  assert.match(css, /\.chapter-results-eyebrow,\s*\.chapter-question-eyebrow\s*\{[^}]*color:\s*var\(--episode-title-color,\s*#10b981\);/s);
   assert.match(css, /\.chapter-results-eyebrow\s*\{[^}]*text-shadow:\s*none;/s);
   assert.match(css, /\.chapter-results-title\s*\{[^}]*text-shadow:\s*none;/s);
   assert.match(css, /\.chapter-results-row\s+dt\s*\{[^}]*text-shadow:\s*none;/s);
@@ -912,6 +913,10 @@ test('Chapter I digital clock and completion results display cinematically over 
   assert.match(css, /\.chapter-results-row--proceeds\s+dd\s*\{[^}]*color:\s*#fffff0;[^}]*text-shadow:\s*none;/s);
   assert.match(css, /\.chapter-results-row--proceeds\[data-settled="true"\]\s+dd\s*\{[^}]*text-shadow:\s*none;/s);
   assert.match(css, /\.chapter-results-time\s*\{[^}]*font-family:\s*inherit;/s);
+  assert.match(css, /\.chapter-results-option\s*\{[^}]*border:\s*0;[^}]*border-radius:\s*0;[^}]*background:\s*transparent;[^}]*box-shadow:\s*none;/s);
+  assert.match(css, /\.chapter-results-option\[data-selected="true"\]\s*\{[^}]*color:\s*#fed959;/s);
+  assert.match(css, /\.chapter-results-option\[data-selected="false"\]\s*\{[^}]*color:\s*#faf4e8;/s);
+  assert.match(css, /\.chapter-results-chevron\s*\{[^}]*right:\s*calc\(100%\s*\+\s*0\.5rem\);[^}]*color:\s*#fed959;/s);
   assert.match(css, /\.chapter-question-prompt\s*\{[^}]*color:\s*var\(--episode-title-color,\s*#10b981\);[^}]*-webkit-text-stroke:\s*1\.2px\s+#000;[^}]*paint-order:\s*stroke\s+fill;[^}]*var\(--episode-title-shadow\);/s);
   assert.match(css, /\.title-screen-meta\s*\{[^}]*inset:\s*auto\s+max\(16px,\s*env\(safe-area-inset-right\)\)\s+max\(18px,\s*env\(safe-area-inset-bottom\)\)\s+max\(16px,\s*env\(safe-area-inset-left\)\);/s);
   assert.match(css, /\.chapter-results-row\s*\{[^}]*border:\s*0;/s);

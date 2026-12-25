@@ -1538,6 +1538,106 @@ test('Cupids stay passive and observe Venus while exploring Igùn Street, yield 
   assert.ok(guards.some(g => g.encirclementManaged), 'Alert Cupids should actively obstruct Venus near the Bronze');
 });
 
+test('CUPIDs observe an 8 to 12 second cooldown after Venus escapes before harassing or encircling again', () => {
+  for (const [randVal, expectedCooldown] of [[0, 8], [1, 12]]) {
+    const street = { scale, entranceZ, canWalk: () => true, elevation: () => 0 };
+    const guards = Array.from({ length: 5 }, (_, i) => {
+      const a = (i / 5) * Math.PI * 2;
+      return makeGuard(i + 1, Math.cos(a) * 18, Math.sin(a) * 18);
+    });
+    const encirclement = createCupidEncirclement({ groundLevel: 0, street, random: () => randVal });
+    const venusPos = { x: 0, y: 0, z: 0 };
+    const balls = [
+      { x: 0, z: -20, id: 'lot-1', announced: true, valid: true },
+      { x: 18, z: 0, id: 'lot-2', announced: false, valid: true },
+    ];
+
+    // Wait for Cupids to encircle Venus near lot-1 (use random 0.25 if randVal=1 would prefer item mode -> use lot-1 at dist 20 < ITEM_RING_CLEARANCE 24 so it always locks 'venus' mode!).
+    for (let i = 0; i < 400 && encirclement.phase !== 'encircling'; i++) {
+      encirclement.update({
+        delta: 0.025,
+        active: true,
+        guards,
+        venusPos,
+        venusFootHeight: 0,
+        venusVariant: 'B',
+        venusRiding: false,
+        venusHasWalked: true,
+        viewerIdle: false,
+        balls,
+        reducedMotion: false,
+      });
+    }
+    assert.equal(encirclement.phase, 'encircling');
+    assert.equal(encirclement.mode, 'venus');
+
+    // Venus jumps over the ring to escape!
+    encirclement.update({
+      delta: 0.025,
+      active: true,
+      guards,
+      venusPos,
+      venusFootHeight: 7.5,
+      venusVariant: 'B',
+      venusRiding: false,
+      venusHasWalked: true,
+      viewerIdle: false,
+      balls,
+      reducedMotion: false,
+    });
+    assert.equal(encirclement.phase, 'scattering');
+    assert.ok(
+      Math.abs(encirclement.escapeCooldown - expectedCooldown) < 0.05,
+      `escapeCooldown should start at ${expectedCooldown}s for random=${randVal} (got ${encirclement.escapeCooldown.toFixed(2)})`
+    );
+
+    // Venus lands right next to lot-2 (dist = 18) and stays there while the 8-12s cooldown elapses.
+    // Cupids must finish scattering and remain completely passive (no harassment, no convergence) for the entire cooldown!
+    let elapsed = 0;
+    const dt = 0.05;
+    while (elapsed < expectedCooldown - 0.15) {
+      encirclement.update({
+        delta: dt,
+        active: true,
+        guards,
+        venusPos,
+        venusFootHeight: 0,
+        venusVariant: 'B',
+        venusRiding: false,
+        venusHasWalked: true,
+        viewerIdle: false,
+        balls,
+        reducedMotion: false,
+      });
+      elapsed += dt;
+      if (elapsed > 1.5) {
+        assert.equal(encirclement.phase, 'patrol', `Cupids must stay in patrol during post-escape cooldown (t=${elapsed.toFixed(2)}s / ${expectedCooldown}s)`);
+        assert.equal(encirclement.isHarassing(), false, `Cupids must not harass Venus during post-escape cooldown (t=${elapsed.toFixed(2)}s)`);
+        assert.equal(encirclement.isAlert(), false, `Cupids must stay passive during post-escape cooldown (t=${elapsed.toFixed(2)}s)`);
+      }
+    }
+
+    // Advance just past the cooldown boundary -> Cupids can become alert and obstruct Venus again!
+    for (let i = 0; i < 20 && !encirclement.isAlert(); i++) {
+      encirclement.update({
+        delta: dt,
+        active: true,
+        guards,
+        venusPos,
+        venusFootHeight: 0,
+        venusVariant: 'B',
+        venusRiding: false,
+        venusHasWalked: true,
+        viewerIdle: false,
+        balls,
+        reducedMotion: false,
+      });
+    }
+    assert.equal(encirclement.isAlert(), true, `Cupids should re-engage once the ${expectedCooldown}s post-escape cooldown expires`);
+  }
+});
+
+
 
 
 

@@ -292,7 +292,7 @@ export default function VenusFund() {
           <section className="chapter-question" aria-labelledby="fund-question">
             <p className="chapter-question-eyebrow">CHAPTER II</p>
             <h1 id="fund-question" tabIndex={-1} className="chapter-question-prompt">
-              Why stop at one BBL when you can build a factory?
+              Why stop at one BBL when you can build a BBL factory?
             </h1>
             <div className="chapter-question-actions">
               <GameButton

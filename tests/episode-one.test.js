@@ -341,7 +341,16 @@ test('Chapter I completion displays results screen with live stats and opt-in ce
   assert.match(html, /Failed attempts.*2/);
   assert.doesNotMatch(html, /Incorrect selections/);
   assert.match(html, /CONTINUE TO CHAPTER II.*END &amp; VIEW BBL CERTIFICATE/);
-  assert.doesNotMatch(html, /chapter-results-rule|data-panel-surface="glass"/);
+  assert.match(html, /class="chapter-results-option"[^>]*data-selected="true"/);
+  assert.match(html, /class="chapter-results-option"[^>]*data-selected="false"/);
+  assert.match(html, /class="chapter-results-chevron"/);
+  assert.doesNotMatch(html, /chapter-results-rule|data-panel-surface="glass"|game-button/);
+
+  const resultsSource = fs.readFileSync('app/one/ChapterResults.tsx', 'utf8');
+  assert.doesNotMatch(resultsSource, /GameButton/);
+  assert.match(resultsSource, /navigator\.getGamepads/);
+  assert.match(resultsSource, /playSelect\(\)/);
+  assert.match(resultsSource, /playConfirm\(\)/);
 
   const entryMarkup = fs.readFileSync('app/one/EpisodeEntry.tsx', 'utf8');
   assert.match(entryMarkup, /<p className="prologue-kicker">200 YEARS LATER<\/p>/);
@@ -352,7 +361,7 @@ test('Chapter I completion displays results screen with live stats and opt-in ce
   const venusFund = fs.readFileSync('app/one/VenusFund.tsx', 'utf8');
   assert.match(venusFund, /setEnding\("results"\)/);
   assert.match(venusFund, /setEnding\("question"\)/);
-  assert.match(venusFund, /Why stop at one BBL when you can build a factory\?/);
+  assert.match(venusFund, /Why stop at one BBL when you can build a BBL factory\?/);
   assert.match(venusFund, /data-cinematic-overlay=/);
   assert.doesNotMatch(venusFund, /setEnding\("summary"\)/);
   assert.match(venusFund, /onContinueChapterTwo=\{continueToChapterTwo\}/);

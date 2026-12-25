@@ -1,7 +1,6 @@
 "use client";
 
-import GameButton from "@/components/GameButton";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { readPreferences, volume } from "../../public/episode-one/preferences";
 import { usd } from "./funding";
 
@@ -22,6 +21,7 @@ export function formatChapterElapsed(totalSeconds: number): string {
 function createResultsSound() {
   let ctx: AudioContext | null = null;
   let lastTickAt = 0;
+  let closeDelayTimer = 0;
 
   function getContext() {
     if (typeof AudioContext === "undefined") return null;
@@ -88,12 +88,39 @@ function createResultsSound() {
     playActionsReady() {
       tone(659.25, 0.26, 0.03, "sine", 0);
     },
+    playSelect() {
+      tone(587.33, 0.065, 0.026, "triangle", 0);
+      tone(783.99, 0.05, 0.014, "sine", 0.016);
+    },
+    playConfirm() {
+      tone(523.25, 0.16, 0.042, "triangle", 0);
+      tone(783.99, 0.24, 0.038, "sine", 0.045);
+      if (typeof window !== "undefined") {
+        window.clearTimeout(closeDelayTimer);
+        closeDelayTimer = window.setTimeout(() => {
+          closeDelayTimer = 0;
+        }, 320);
+      }
+    },
     dispose() {
-      if (ctx && ctx.state !== "closed") void ctx.close().catch(() => {});
+      const activeCtx = ctx;
       ctx = null;
+      if (!activeCtx || activeCtx.state === "closed") return;
+      if (closeDelayTimer && typeof window !== "undefined") {
+        window.setTimeout(() => {
+          if (activeCtx.state !== "closed") void activeCtx.close().catch(() => {});
+        }, 340);
+      } else {
+        void activeCtx.close().catch(() => {});
+      }
     },
   };
 }
+
+const MENU_OPTIONS = [
+  { id: "continue-chapter-two", label: "CONTINUE TO CHAPTER II" },
+  { id: "view-bbl-certificate", label: "END & VIEW BBL CERTIFICATE" },
+] as const;
 
 export default function ChapterResults({
   stats,
@@ -107,7 +134,36 @@ export default function ChapterResults({
   const [stage, setStage] = useState(0);
   const [displayedProceeds, setDisplayedProceeds] = useState(0);
   const [proceedsDone, setProceedsDone] = useState(false);
+  const [selectedIndex, setSelectedIndex] = useState(0);
   const headingRef = useRef<HTMLHeadingElement>(null);
+  const optionRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const soundRef = useRef<ReturnType<typeof createResultsSound> | null>(null);
+  const selectedRef = useRef(0);
+  const confirmedRef = useRef(false);
+
+  useEffect(() => {
+    selectedRef.current = selectedIndex;
+  }, [selectedIndex]);
+
+  const actionsReady = stage >= 5;
+
+  const selectOption = useCallback((nextIndex: number, playCue = true) => {
+    const normalized = ((nextIndex % MENU_OPTIONS.length) + MENU_OPTIONS.length) % MENU_OPTIONS.length;
+    if (normalized === selectedRef.current) return;
+    selectedRef.current = normalized;
+    setSelectedIndex(normalized);
+    if (playCue) soundRef.current?.playSelect();
+  }, []);
+
+  const confirmOption = useCallback((index: number) => {
+    if (!actionsReady || confirmedRef.current) return;
+    confirmedRef.current = true;
+    selectedRef.current = index;
+    setSelectedIndex(index);
+    soundRef.current?.playConfirm();
+    if (index === 0) onContinueChapterTwo();
+    else onViewCertificate();
+  }, [actionsReady, onContinueChapterTwo, onViewCertificate]);
 
   useEffect(() => {
     const prefersReduced =
@@ -115,6 +171,8 @@ export default function ChapterResults({
       (typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches);
 
     const sound = createResultsSound();
+    soundRef.current = sound;
+    confirmedRef.current = false;
     let cancelled = false;
     let rafId = 0;
     const timers: number[] = [];
@@ -134,12 +192,15 @@ export default function ChapterResults({
       return () => {
         cancelled = true;
         sound.dispose();
+        if (soundRef.current === sound) soundRef.current = null;
       };
     }
 
     setStage(0);
     setDisplayedProceeds(0);
     setProceedsDone(false);
+    setSelectedIndex(0);
+    selectedRef.current = 0;
     sound.playHeader();
 
     // Step 1: Bronzes liquidated
@@ -187,7 +248,7 @@ export default function ChapterResults({
       sound.playReveal(3);
     });
 
-    // Step 5: Action buttons
+    // Step 5: Navigation options
     schedule(2760, () => {
       setStage(5);
       sound.playActionsReady();
@@ -198,8 +259,97 @@ export default function ChapterResults({
       timers.forEach(id => window.clearTimeout(id));
       if (rafId) window.cancelAnimationFrame(rafId);
       sound.dispose();
+      if (soundRef.current === sound) soundRef.current = null;
     };
   }, [stats.bronzesLiquidated, stats.totalProceedsUSD, stats.elapsedSeconds, stats.incorrectSelections]);
+
+  // Focus the selected freestanding option once navigation becomes ready.
+  useEffect(() => {
+    if (!actionsReady) return;
+    optionRefs.current[selectedRef.current]?.focus({ preventScroll: true });
+  }, [actionsReady]);
+
+  // Keyboard navigation (ArrowUp/ArrowDown/W/S/Enter/Space).
+  useEffect(() => {
+    if (!actionsReady) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.altKey || event.ctrlKey || event.metaKey) return;
+      const key = event.key;
+      if (key === "ArrowUp" || key === "w" || key === "W") {
+        event.preventDefault();
+        event.stopPropagation();
+        const next = (selectedRef.current - 1 + MENU_OPTIONS.length) % MENU_OPTIONS.length;
+        selectOption(next, true);
+        optionRefs.current[next]?.focus({ preventScroll: true });
+      } else if (key === "ArrowDown" || key === "s" || key === "S") {
+        event.preventDefault();
+        event.stopPropagation();
+        const next = (selectedRef.current + 1) % MENU_OPTIONS.length;
+        selectOption(next, true);
+        optionRefs.current[next]?.focus({ preventScroll: true });
+      } else if (key === "Enter" || key === " ") {
+        event.preventDefault();
+        event.stopPropagation();
+        confirmOption(selectedRef.current);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
+  }, [actionsReady, confirmOption, selectOption]);
+
+  // Controller / Gamepad navigation (D-pad, left stick, and A / Start confirm).
+  useEffect(() => {
+    if (!actionsReady || typeof navigator === "undefined" || typeof navigator.getGamepads !== "function") return;
+    let rafId = 0;
+    let initialized = false;
+    let prevUp = false;
+    let prevDown = false;
+    let prevConfirm = false;
+
+    const poll = () => {
+      const pads = navigator.getGamepads();
+      let up = false;
+      let down = false;
+      let confirm = false;
+      for (const pad of pads) {
+        if (!pad) continue;
+        const axisY = pad.axes?.[1] ?? 0;
+        if (pad.buttons?.[12]?.pressed || axisY < -0.55) up = true;
+        if (pad.buttons?.[13]?.pressed || axisY > 0.55) down = true;
+        if (pad.buttons?.[0]?.pressed || pad.buttons?.[9]?.pressed) confirm = true;
+      }
+
+      if (!initialized) {
+        initialized = true;
+        prevUp = up;
+        prevDown = down;
+        prevConfirm = confirm;
+      } else {
+        if (up && !prevUp) {
+          const next = (selectedRef.current - 1 + MENU_OPTIONS.length) % MENU_OPTIONS.length;
+          selectOption(next, true);
+          optionRefs.current[next]?.focus({ preventScroll: true });
+        } else if (down && !prevDown) {
+          const next = (selectedRef.current + 1) % MENU_OPTIONS.length;
+          selectOption(next, true);
+          optionRefs.current[next]?.focus({ preventScroll: true });
+        } else if (confirm && !prevConfirm) {
+          confirmOption(selectedRef.current);
+          return;
+        }
+        prevUp = up;
+        prevDown = down;
+        prevConfirm = confirm;
+      }
+
+      rafId = window.requestAnimationFrame(poll);
+    };
+
+    rafId = window.requestAnimationFrame(poll);
+    return () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+    };
+  }, [actionsReady, confirmOption, selectOption]);
 
   return (
     <section className="chapter-results" aria-labelledby="fund-question">
@@ -233,29 +383,45 @@ export default function ChapterResults({
         </div>
       </dl>
 
-      <div className="chapter-results-actions" data-revealed={stage >= 5 ? "true" : "false"}>
-        <GameButton
-          size="large"
-          fullWidth
-          type="button"
-          id="continue-chapter-two"
-          tabIndex={stage < 5 ? -1 : 0}
-          onClick={onContinueChapterTwo}
-        >
-          CONTINUE TO CHAPTER II
-        </GameButton>
-        <GameButton
-          size="regular"
-          fullWidth
-          type="button"
-          id="view-bbl-certificate"
-          className="title-menu-secondary"
-          tabIndex={stage < 5 ? -1 : 0}
-          onClick={onViewCertificate}
-        >
-          END &amp; VIEW BBL CERTIFICATE
-        </GameButton>
-      </div>
+      <nav
+        className="chapter-results-actions"
+        aria-label="Chapter I completion options"
+        data-revealed={actionsReady ? "true" : "false"}
+      >
+        {MENU_OPTIONS.map((option, index) => {
+          const isSelected = selectedIndex === index;
+          return (
+            <button
+              key={option.id}
+              ref={el => { optionRefs.current[index] = el; }}
+              id={option.id}
+              type="button"
+              className="chapter-results-option"
+              data-selected={isSelected ? "true" : "false"}
+              aria-current={isSelected ? "true" : undefined}
+              tabIndex={actionsReady ? 0 : -1}
+              onMouseEnter={() => {
+                if (actionsReady) selectOption(index, true);
+              }}
+              onFocus={() => {
+                if (actionsReady) selectOption(index, true);
+              }}
+              onClick={() => confirmOption(index)}
+            >
+              <svg
+                className="chapter-results-chevron"
+                aria-hidden="true"
+                viewBox="0 0 10 12"
+                width="10"
+                height="12"
+              >
+                <path d="M2 1.5L8.5 6L2 10.5V1.5Z" fill="currentColor" />
+              </svg>
+              <span className="chapter-results-option-label">{option.label}</span>
+            </button>
+          );
+        })}
+      </nav>
     </section>
   );
 }

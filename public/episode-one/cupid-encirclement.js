@@ -20,6 +20,8 @@ const OBSERVE_PATH_HALF_WIDTH = 10.5;
 const ITEM_RING_CLEARANCE = 24;
 const PROACTIVE_INTERCEPT_ITEM_CHANCE = 0.45;
 const DEFENDED_BALL_GRACE = 5.5;
+const ESCAPE_COOLDOWN_MIN = 8.0;
+const ESCAPE_COOLDOWN_MAX = 12.0;
 const CONVERGE_TIMEOUT = 14;
 const ITEM_CONVERGE_TIMEOUT = 16;
 const MAX_ENCIRCLE_DURATION = 22;
@@ -925,6 +927,7 @@ export function createCupidEncirclement({
   let observingCount = 0;
   let cooldown = 1.6;
   let proactiveCooldown = 2.4;
+  let escapeCooldown = 0;
   let convergeElapsed = 0;
   let ringTime = 0;
   let scatterTime = 0;
@@ -995,6 +998,7 @@ export function createCupidEncirclement({
     observingCount = 0;
     cooldown = 2.5;
     proactiveCooldown = 1.6;
+    escapeCooldown = 0;
     convergeElapsed = 0;
     ringTime = 0;
     scatterTime = 0;
@@ -1696,12 +1700,15 @@ export function createCupidEncirclement({
     const previousMode = mode;
     phase = 'scattering';
     harassing = false;
+    observingCount = 0;
     scatterTime = 0;
-    cooldown = method === 'timeout' ? 3.2 : 3.8 + random() * 1.4;
-    proactiveCooldown = method === 'timeout' ? 3.6 + random() * 1.6 : 4.2 + random() * 2.0;
+    const escapeWait = ESCAPE_COOLDOWN_MIN + random() * (ESCAPE_COOLDOWN_MAX - ESCAPE_COOLDOWN_MIN);
+    cooldown = escapeWait;
+    proactiveCooldown = escapeWait;
+    escapeCooldown = escapeWait;
     if (targetBallId) {
       defendedBallId = targetBallId;
-      defendedBallTimer = DEFENDED_BALL_GRACE;
+      defendedBallTimer = Math.max(DEFENDED_BALL_GRACE, escapeWait);
     }
     targetBallId = null;
     itemBlockSlots = [];
@@ -1802,6 +1809,7 @@ export function createCupidEncirclement({
       observingCount = 0;
       cooldown = Math.max(0, cooldown - dt);
       proactiveCooldown = Math.max(0, proactiveCooldown - dt);
+      escapeCooldown = Math.max(0, escapeCooldown - dt);
 
       const priorityBall = findPriorityBall(venusPos, balls);
       const sameGraceBall = Boolean(priorityBall && defendedBallId && priorityBall.id === defendedBallId && defendedBallTimer > 0);
@@ -1927,7 +1935,8 @@ export function createCupidEncirclement({
       // 3. Active path-blocking harassment while in patrol / brief cooldown:
       // never stand idle when Venus is going for a valid Bronze — rush directly into
       // the corridor between Venus and the Bronze to body-block her and waste her time!
-      if (!started && !venusRiding) {
+      // Respect the full 8-12s post-escape cooldown after Venus breaks free.
+      if (!started && !venusRiding && escapeCooldown <= 0) {
         const harassBall = findHarassBall(venusPos, balls);
         if (harassBall) {
           const dx = harassBall.x - venusPos.x;
@@ -2508,6 +2517,9 @@ export function createCupidEncirclement({
       }
     } else if (phase === 'scattering') {
       scatterTime += dt;
+      cooldown = Math.max(0, cooldown - dt);
+      proactiveCooldown = Math.max(0, proactiveCooldown - dt);
+      escapeCooldown = Math.max(0, escapeCooldown - dt);
       const t = clamp(scatterTime / SCATTER_DURATION, 0, 1);
       for (const [g, info] of scatterTargets.entries()) {
         if (!available.includes(g)) continue;
@@ -2661,5 +2673,6 @@ export function createCupidEncirclement({
     get radius() { return ringRadius; },
     get outerRadius() { return ringOuterRadius; },
     get count() { return ringGuards.length; },
+    get escapeCooldown() { return escapeCooldown; },
   };
 }
