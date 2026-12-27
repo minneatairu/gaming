@@ -590,7 +590,7 @@ export default function IntroCinematicOverlay({
             className="prologue-copy intro-kinetic-title"
             data-visible={showSisterhoodName ? 'true' : 'false'}
           >
-            SISTERHOOD OF BENIN BABES
+            Sisterhood of Benin Babes
           </h1>
           <p
             className="prologue-type intro-kinetic-word intro-kinetic-acronym"

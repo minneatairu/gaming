@@ -12,7 +12,8 @@ import { createCupidEncirclement } from '/episode-one/cupid-encirclement.js?v=cu
 import { createCupidEncirclementAudio } from '/episode-one/cupid-encirclement-audio.js?v=restitution-fm-v4';
 import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js?v=45-105';
 import { createStreetAudio } from '/episode-one/street-audio.js';
-import { createIgunStreet } from '/episode-one/igun-street.js?v=realistic-door-v1';
+import { publishRestitutionPaPose } from '/episode-one/restitution-pa-audio.js?v=restitution-pa-v1';
+import { createIgunStreet } from '/episode-one/igun-street.js?v=restitution-pa-v3';
 import { attachMinimapCartography, computeWaypointEdgeIndicator } from '/episode-one/minimap-cartography.js?v=restitution-fm-v2';
 import { createTacticalMap } from '/episode-one/tactical-map.js?v=starred-bronzes-v1';
 import { createHeelClick } from '/episode-one/heel-click.js?v=intro-emphasis-v1';
@@ -29,9 +30,12 @@ import { createCupidFinishes, finishCupidMesh, chooseCupidColor, chooseOrangeCup
 import { createStylePreview } from '/episode-one/style-preview.js?v=medals';
 import { createVenusStyle } from '/episode-one/venus-style.js?v=jewelry';
 import { createPlayerMenu } from '/episode-one/player-menu.js?v=hud-refinement-v1';
-import { createIdiaPlayer } from '/episode-one/idia-player.js?v=shoe-flares-v1';
+import { createIdiaPlayer, MODEL_URL, Q_MODEL_URL } from '/episode-one/idia-player.js?v=sb2-characters-v1';
 import { createInteractionPromptController } from '/episode-one/interaction-prompts.js?v=starred-bronzes-v1';
 import { createStarredBronzesStore, starIconSvg, resolveBronzeThumbnail } from '/episode-one/starred-bronzes.js?v=starred-bronzes-v1';
+import { sb2ColorPresets } from '/episode-one/sb2-presets.js?v=sb2-characters-v1';
+import { createSharedCharacterAssetStore, createSb2Ensemble } from '/episode-one/sb2-characters.js?v=sb2-characters-v1';
+import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-characters-v1';
 
         import * as THREE from 'three';
         import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -277,6 +281,10 @@ import { createStarredBronzesStore, starIconSvg, resolveBronzeThumbnail } from '
         let auctionChances;
         let gameOver = false;
         let bblCinematic;
+        let isPaused = false;
+        let encirclement = null;
+        let idiaPlayer = null;
+        let sb2DevPreview = null;
         let exploring = false;
         let wrongItemTimer;
         const targetPanel = document.getElementById('auction-targets');
@@ -1131,6 +1139,58 @@ import { createStarredBronzesStore, starIconSvg, resolveBronzeThumbnail } from '
         let playPowerAudio;
         let streetBlackout = false;
         let permanentClinicDoor = null;
+        const restitutionPaSpeakers = (street.mapGeometry?.restitutionFm?.speakers ?? []).map(sp => ({
+            id: sp.id,
+            x: sp.x * street.scale,
+            y: GROUND_LEVEL + sp.y * street.scale,
+            z: (street.entranceZ - sp.z) * street.scale,
+            dir: {
+                x: sp.aim[0],
+                y: sp.aim[1],
+                z: -sp.aim[2],
+            },
+        }));
+        const _paListenerPos = { x: 0, y: 0, z: 0 };
+        const _paForwardVec = new THREE.Vector3();
+        const _paListenerForward = { x: 0, y: 0, z: -1 };
+        function syncRestitutionPaAudio(forceInactive = false) {
+            if (!restitutionPaSpeakers.length) return;
+            const venusPos = idiaPlayer?.visibleModel?.position ?? null;
+            if (venusPos) {
+                _paListenerPos.x = venusPos.x;
+                _paListenerPos.y = venusPos.y + 1.55 * street.scale;
+                _paListenerPos.z = venusPos.z;
+            } else {
+                _paListenerPos.x = camera.position.x;
+                _paListenerPos.y = camera.position.y;
+                _paListenerPos.z = camera.position.z;
+            }
+            camera.getWorldDirection(_paForwardVec);
+            _paListenerForward.x = _paForwardVec.x;
+            _paListenerForward.y = 0;
+            _paListenerForward.z = _paForwardVec.z;
+            if (Math.hypot(_paListenerForward.x, _paListenerForward.z) < 1e-4) {
+                _paListenerForward.x = 0;
+                _paListenerForward.z = -1;
+            }
+            const active = !forceInactive &&
+                !streetBlackout &&
+                !gameOver &&
+                !isPaused &&
+                !document.hidden &&
+                !isInfoModalOpen() &&
+                !introCinematic?.active &&
+                !bblCinematic?.active &&
+                !sb2DevPreview?.active;
+            publishRestitutionPaPose({
+                active,
+                blackout: streetBlackout,
+                scale: street.scale,
+                listenerPos: _paListenerPos,
+                listenerForward: _paListenerForward,
+                speakers: restitutionPaSpeakers,
+            });
+        }
         function applyStreetPower(blackout) {
             streetBlackout = blackout;
             street.setBlackout(blackout);
@@ -1139,6 +1199,7 @@ import { createStarredBronzesStore, starIconSvg, resolveBronzeThumbnail } from '
             ambientLight.visible = !blackout;
             hemiLight.visible = !blackout;
             sceneRoot.dataset.nepaOutage = blackout ? 'true' : 'false';
+            syncRestitutionPaAudio();
             window.dispatchEvent(new CustomEvent('venus-power-change', { detail: { blackout } }));
         }
         const advancePower = createPowerCycle(applyStreetPower, state => {
@@ -1208,11 +1269,13 @@ import { createStarredBronzesStore, starIconSvg, resolveBronzeThumbnail } from '
         window.addEventListener('pagehide', () => {
             stopStreetAudio();
             cupidRingAudio.stop(true);
+            syncRestitutionPaAudio(true);
         });
         document.addEventListener('visibilitychange', () => {
             if (document.hidden) {
                 stopStreetAudio();
                 cupidRingAudio.stop(true);
+                syncRestitutionPaAudio(true);
             }
         });
 
@@ -1630,7 +1693,6 @@ import { createStarredBronzesStore, starIconSvg, resolveBronzeThumbnail } from '
         }
 
         let manuallyPaused = false;
-        let isPaused = false;
         const pausePlayBtn = document.getElementById('pause-play-btn');
         const pauseIcon = document.getElementById('pause-icon');
         const playIcon = document.getElementById('play-icon');
@@ -2279,7 +2341,7 @@ import { createStarredBronzesStore, starIconSvg, resolveBronzeThumbnail } from '
             }
         }
 
-        const encirclement = createCupidEncirclement({
+        encirclement = createCupidEncirclement({
             THREE,
             world: rotatingWorld,
             groundLevel: GROUND_LEVEL,
@@ -2307,7 +2369,12 @@ import { createStarredBronzesStore, starIconSvg, resolveBronzeThumbnail } from '
             },
         });
         const contacts = createCharacterContacts(street, guards, GROUND_LEVEL, encirclement);
-        const idiaPlayer = createIdiaPlayer({
+        const sharedCharacterAssets = createSharedCharacterAssetStore({
+            loader,
+            SkeletonUtils,
+            modelUrls: { B: MODEL_URL, Q: Q_MODEL_URL },
+        });
+        idiaPlayer = createIdiaPlayer({
             contacts,
             style: venusStyle,
             street, roofCargoHeight,
@@ -2317,16 +2384,71 @@ import { createStarredBronzesStore, starIconSvg, resolveBronzeThumbnail } from '
                 cupidRingAudio.stop();
                 encirclement.reset(guards);
             },
-            THREE, loader, world: rotatingWorld, camera, controls, groundLevel: GROUND_LEVEL, silverEnvMap, createMetalEnvMap, applyRimGlow, applyCastFill, cupidColor,
+            THREE, loader,
+            loadSharedAsset: (key, onProgress) => sharedCharacterAssets.acquireClone(key, onProgress),
+            world: rotatingWorld, camera, controls, groundLevel: GROUND_LEVEL, silverEnvMap, createMetalEnvMap, applyRimGlow, applyCastFill, cupidColor,
             reducedMotion: () => settings.reduced,
             visuals: () => settings.visuals,
             allowed: () => sceneEntry.isConnected,
             onHeelStrike: playHeelClick,
             onGumSound: playGum,
             onTravel: distance => { if (!exploring) recordTravel(distance); },
-            canMove: () => !introCinematic?.active && !bblCinematic?.active && !gameOver && episodeStartedAt !== null && !document.getElementById('players-dialog')?.open && !isPaused && !document.hidden && !isInfoModalOpen(),
+            canMove: () => !introCinematic?.active && !sb2DevPreview?.active && !bblCinematic?.active && !gameOver && episodeStartedAt !== null && !document.getElementById('players-dialog')?.open && !isPaused && !document.hidden && !isInfoModalOpen(),
             status: document.getElementById('idia-player-status'),
         });
+
+        const sb2GroundProbe = new THREE.Vector3();
+        const sb2Ensemble = createSb2Ensemble({
+            THREE,
+            world: rotatingWorld,
+            assetStore: sharedCharacterAssets,
+            silverEnvMap,
+            colorRegistry: sb2ColorPresets,
+            groundAt: ({ x, z }) => {
+                sb2GroundProbe.set(x, GROUND_LEVEL, z);
+                return GROUND_LEVEL + street.elevation(sb2GroundProbe);
+            },
+        });
+        let hiddenPreviewGuards = [];
+        function ensureSb2DevPreview() {
+            sb2DevPreview ??= createSb2DevPreview({
+                THREE,
+                root: sceneRoot,
+                renderer,
+                camera,
+                controls,
+                street,
+                groundLevel: GROUND_LEVEL,
+                idiaPlayer,
+                ensemble: sb2Ensemble,
+                viewport: () => ({
+                    width: container.clientWidth || window.innerWidth,
+                    height: container.clientHeight || window.innerHeight,
+                }),
+                renderFrame: renderEpisodeFrame,
+                onEnter: () => {
+                    interactionPrompts.hide();
+                    missionGuidance.hide();
+                    if (readPrompt) readPrompt.hidden = true;
+                    hiddenPreviewGuards = [];
+                    for (const guard of guards) {
+                        if (guard.model?.visible) {
+                            guard.model.visible = false;
+                            hiddenPreviewGuards.push(guard);
+                        }
+                    }
+                    sceneRoot.dataset.sb2Preview = 'true';
+                },
+                onExit: () => {
+                    delete sceneRoot.dataset.sb2Preview;
+                    for (const guard of hiddenPreviewGuards) {
+                        if (guard.model) guard.model.visible = true;
+                    }
+                    hiddenPreviewGuards = [];
+                },
+            });
+            return sb2DevPreview;
+        }
 
         const readPrompt = document.getElementById('street-read-prompt');
         const interactionPrompts = createInteractionPromptController({
@@ -2663,7 +2785,7 @@ import { createStarredBronzesStore, starIconSvg, resolveBronzeThumbnail } from '
             if (!idiaPlayer.active) throw new Error('Venus could not load');
             loadingElement.style.opacity = '0';
             entranceState = 'waiting-for-idia';
-            if (introCinematic?.active) {
+            if (typeof introCinematic !== 'undefined' && introCinematic?.active) {
                 introCinematic.update(0);
                 renderEpisodeFrame();
             }
@@ -3880,6 +4002,13 @@ import { createStarredBronzesStore, starIconSvg, resolveBronzeThumbnail } from '
                 return;
             }
             if (streetAudio && (sceneEntry.getAttribute('aria-hidden') === 'true' && !briefingAudio() && !(typeof introCinematic !== 'undefined' && introCinematic?.active))) stopStreetAudio();
+            if (typeof sb2DevPreview !== 'undefined' && sb2DevPreview?.active) {
+                const delta = Math.min(clock.getDelta(), 0.1);
+                if (document.hidden) return;
+                sb2DevPreview.update(delta);
+                renderEpisodeFrame();
+                return;
+            }
             // React can commit the funded state before the one-shot completion event is observed.
             if (fundDialog.dataset.phase === 'decision' && !bblCinematic?.active && !fundDialog.open) {
                 startBblCinematic();
@@ -4014,6 +4143,8 @@ import { createStarredBronzesStore, starIconSvg, resolveBronzeThumbnail } from '
             });
             if (!encirclement.isActive() && !encirclement.isHarassing()) updateOrangeGroupFormation(delta);
             if (navigationCrowd) navigationCrowd.update(Math.min(delta, 0.1));
+            if (sb2Ensemble.hasActiveMembers) sb2Ensemble.update(Math.min(delta, 0.1));
+            syncRestitutionPaAudio();
 
             const cupidsResting = viewerIdle || exploring || fundDialog.dataset.phase === 'complete';
             for (const guard of guards) {
@@ -4564,6 +4695,44 @@ import { createStarredBronzesStore, starIconSvg, resolveBronzeThumbnail } from '
         export function stopIntroCinematic(options = {}) {
             introCinematic?.stop(options);
         }
+
+        export async function openSb2Preview() {
+            await ready;
+            ensureAnimateLoop();
+            return ensureSb2DevPreview().open();
+        }
+
+        export function closeSb2Preview() {
+            return sb2DevPreview ? sb2DevPreview.close() : false;
+        }
+
+        export async function runSb2Benchmark(options = {}) {
+            await ready;
+            ensureAnimateLoop();
+            return ensureSb2DevPreview().runBenchmark(options);
+        }
+
+        export function getSb2Ensemble() {
+            return sb2Ensemble;
+        }
+
+        export function getSb2ColorPresets() {
+            return sb2ColorPresets;
+        }
+
+        window.addEventListener('keydown', event => {
+            if (!event.ctrlKey || !event.shiftKey || event.altKey || event.metaKey || event.repeat) return;
+            if (event.code !== 'Digit7') return;
+            const host = window.location?.hostname || '';
+            const isDevHost = host === 'localhost' || host === '127.0.0.1' || host.includes('ais-dev') || Boolean(window.__sb2Dev);
+            if (!isDevHost) return;
+            event.preventDefault();
+            if (sb2DevPreview?.active) {
+                closeSb2Preview();
+            } else {
+                void openSb2Preview();
+            }
+        });
 
         // Paint the opening Igùn Street vista immediately so the 2097 zero portal
         // starts directly with the live street instead of an empty black frame.

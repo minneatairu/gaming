@@ -1,0 +1,681 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+
+import {
+  DEFAULT_SB2_COLOR_PRESETS,
+  SB2_MEMBER_IDS,
+  SB2_NPC_MEMBER_IDS,
+  SB2_PERMANENT_MEMBERS,
+  SB2_PREVIEW_LINEUP_ORDER,
+  SB2_ACCESSORY_SLOTS,
+  createSb2ColorPresetRegistry,
+} from '../public/episode-one/sb2-presets.js';
+import {
+  SB2_TWO_TONE_LEOPARD_GLSL,
+  applyTwoToneLeopardShader,
+  createSb2LeopardMaterial,
+  getSharedLeopardTexture,
+} from '../public/episode-one/sb2-leopard-material.js';
+import {
+  createSharedCharacterAssetStore,
+  createSb2Ensemble,
+} from '../public/episode-one/sb2-characters.js';
+import {
+  summarizeBenchmarkSamples,
+  buildBenchmarkComparison,
+} from '../public/episode-one/sb2-dev-preview.js';
+import { options as venusStyleOptions } from '../public/episode-one/style-options.js';
+
+const ROOT = process.cwd();
+
+function createMockTHREE() {
+  class Vector3 {
+    constructor(x = 0, y = 0, z = 0) { this.x = x; this.y = y; this.z = z; }
+    set(x, y, z) { this.x = x; this.y = y; this.z = z; return this; }
+    setScalar(s) { this.x = this.y = this.z = s; return this; }
+    copy(v) { this.x = v.x; this.y = v.y; this.z = v.z; return this; }
+    clone() { return new Vector3(this.x, this.y, this.z); }
+    multiplyScalar(s) { this.x *= s; this.y *= s; this.z *= s; return this; }
+  }
+
+  class Box3 {
+    constructor() {
+      this.min = new Vector3(Infinity, Infinity, Infinity);
+      this.max = new Vector3(-Infinity, -Infinity, -Infinity);
+    }
+    makeEmpty() {
+      this.min.set(Infinity, Infinity, Infinity);
+      this.max.set(-Infinity, -Infinity, -Infinity);
+      return this;
+    }
+    isEmpty() { return this.max.x < this.min.x; }
+    setFromObject() {
+      this.min.set(-0.5, 0, -0.5);
+      this.max.set(0.5, 2.0, 0.5);
+      return this;
+    }
+    expandByObject() {
+      this.min.set(-0.4, 0.02, -0.4);
+      this.max.set(0.4, 0.3, 0.4);
+      return this;
+    }
+    getCenter(target) {
+      return target.set(
+        (this.min.x + this.max.x) * 0.5,
+        (this.min.y + this.max.y) * 0.5,
+        (this.min.z + this.max.z) * 0.5,
+      );
+    }
+  }
+
+  class Color {
+    constructor(val = 0xffffff) {
+      this.hex = 0xffffff;
+      this.set(val);
+    }
+    set(val) {
+      if (typeof val === 'string') {
+        this.hex = Number.parseInt(val.replace('#', ''), 16) || 0;
+      } else if (typeof val === 'number') {
+        this.hex = val;
+      } else if (val && typeof val.hex === 'number') {
+        this.hex = val.hex;
+      }
+      return this;
+    }
+    copy(c) { this.hex = c.hex; return this; }
+    getHex() { return this.hex; }
+    getHexString() { return this.hex.toString(16).padStart(6, '0'); }
+  }
+
+  class BufferAttribute {
+    constructor(array, itemSize) {
+      this.array = array;
+      this.itemSize = itemSize;
+      this.count = array.length / itemSize;
+    }
+    getX(i) { return this.array[i * this.itemSize]; }
+    getY(i) { return this.array[i * this.itemSize + 1] ?? 0; }
+    getZ(i) { return this.array[i * this.itemSize + 2] ?? 0; }
+    getW(i) { return this.array[i * this.itemSize + 3] ?? 0; }
+  }
+
+  class Object3D {
+    constructor(name = '') {
+      this.name = name;
+      this.children = [];
+      this.parent = null;
+      this.visible = true;
+      this.position = new Vector3();
+      this.rotation = new Vector3();
+      this.scale = new Vector3(1, 1, 1);
+      this.userData = {};
+    }
+    add(child) {
+      if (!child) return this;
+      if (child.parent) child.removeFromParent();
+      child.parent = this;
+      this.children.push(child);
+      return this;
+    }
+    removeFromParent() {
+      if (!this.parent) return this;
+      const i = this.parent.children.indexOf(this);
+      if (i >= 0) this.parent.children.splice(i, 1);
+      this.parent = null;
+      return this;
+    }
+    traverse(fn) {
+      fn(this);
+      for (const child of [...this.children]) child.traverse(fn);
+    }
+    traverseVisible(fn) {
+      if (!this.visible) return;
+      fn(this);
+      for (const child of [...this.children]) child.traverseVisible(fn);
+    }
+    updateMatrixWorld() {}
+    getWorldPosition(target) {
+      return target.copy(this.position);
+    }
+  }
+
+  class Group extends Object3D {}
+  class Bone extends Object3D {
+    constructor(name = '') {
+      super(name);
+      this.isBone = true;
+    }
+  }
+
+  class Texture {
+    constructor(url) {
+      this.url = url;
+      this.repeat = { x: 1, y: 1, set(x, y) { this.x = x; this.y = y; } };
+      this.needsUpdate = false;
+    }
+    clone() {
+      const copy = new Texture(this.url);
+      copy.source = this.source || this;
+      copy.colorSpace = this.colorSpace;
+      copy.flipY = this.flipY;
+      copy.wrapS = this.wrapS;
+      copy.wrapT = this.wrapT;
+      copy.anisotropy = this.anisotropy;
+      return copy;
+    }
+  }
+
+  let textureLoads = 0;
+  class TextureLoader {
+    load(url) {
+      textureLoads += 1;
+      const tex = new Texture(url);
+      tex.source = { url, loadIndex: textureLoads };
+      return tex;
+    }
+  }
+
+  class MeshStandardMaterial {
+    constructor(opts = {}) {
+      this.color = new Color(opts.color ?? 0xffffff);
+      this.emissive = new Color(0x000000);
+      this.map = opts.map ?? null;
+      this.envMap = opts.envMap ?? null;
+      this.roughness = opts.roughness ?? 0.5;
+      this.metalness = opts.metalness ?? 0;
+      this.fog = opts.fog ?? true;
+      this.userData = {};
+      this.needsUpdate = false;
+      this.disposed = false;
+    }
+    customProgramCacheKey() { return 'std'; }
+    onBeforeCompile() {}
+    clone() {
+      const copy = new MeshStandardMaterial({
+        color: this.color.getHex(),
+        map: this.map,
+        envMap: this.envMap,
+        roughness: this.roughness,
+        metalness: this.metalness,
+        fog: this.fog,
+      });
+      return copy;
+    }
+    dispose() { this.disposed = true; }
+  }
+
+  class AnimationAction {
+    constructor(clip) {
+      this._clip = clip;
+      this.playing = false;
+      this.time = 0;
+      this.timeScale = 1;
+    }
+    getClip() { return this._clip; }
+    setEffectiveTimeScale(s) { this.timeScale = s; return this; }
+    play() { this.playing = true; return this; }
+    stop() { this.playing = false; return this; }
+    isRunning() { return this.playing; }
+  }
+
+  class AnimationMixer {
+    constructor(root) {
+      this.root = root;
+      this.actions = [];
+      this.updates = 0;
+      this.elapsed = 0;
+    }
+    clipAction(clip) {
+      const action = new AnimationAction(clip);
+      this.actions.push(action);
+      return action;
+    }
+    stopAllAction() {
+      for (const a of this.actions) a.stop();
+    }
+    update(dt) {
+      this.updates += 1;
+      this.elapsed += dt;
+    }
+  }
+
+  function makeMockRig(form) {
+    const root = new Group(`rig-${form}`);
+    const hips = new Bone('mixamorigHips');
+    const spine = new Bone('mixamorigSpine2');
+    const neck = new Bone('mixamorigNeck');
+    const head = new Bone('head.x');
+    const rightForearm = new Bone('mixamorigRightForeArm');
+    const rightHand = new Bone('mixamorigRightHand');
+    const leftFoot = new Bone('mixamorigLeftFoot');
+    const rightFoot = new Bone('mixamorigRightFoot');
+
+    hips.add(spine);
+    spine.add(neck);
+    neck.add(head);
+    spine.add(rightForearm);
+    rightForearm.add(rightHand);
+    hips.add(leftFoot);
+    hips.add(rightFoot);
+    root.add(hips);
+
+    const bones = [hips, spine, neck, head, rightForearm, rightHand, leftFoot, rightFoot];
+
+    const makeGeo = (name, hasHeadWeights = false) => {
+      const attrs = {
+        position: new BufferAttribute(new Float32Array(9), 3),
+        skinIndex: new BufferAttribute(new Float32Array([0, 0, 0, 0, 3, 0, 0, 0, 0, 0, 0, 0]), 4),
+        skinWeight: new BufferAttribute(
+          new Float32Array(hasHeadWeights ? [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0] : [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]),
+          4,
+        ),
+      };
+      return {
+        name,
+        attributes: attrs,
+        index: { count: 36 },
+        getAttribute(k) { return attrs[k] || null; },
+        setAttribute(k, v) { attrs[k] = v; },
+      };
+    };
+
+    const makeSkinned = (name, geo) => {
+      const mesh = new Object3D(name);
+      mesh.isMesh = true;
+      mesh.isSkinnedMesh = true;
+      mesh.geometry = geo;
+      mesh.skeleton = { bones };
+      mesh.material = new MeshStandardMaterial();
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      return mesh;
+    };
+
+    root.add(makeSkinned('museone', makeGeo(`body-${form}`, true)));
+    root.add(makeSkinned('shoesone', makeGeo(`shoes-${form}`, false)));
+    root.add(makeSkinned('earleft', makeGeo(`earrings-${form}`, false)));
+    root.add(makeSkinned('neck', makeGeo(`necklace-${form}`, false)));
+    root.add(makeSkinned('glasses', makeGeo(`glasses-${form}`, false)));
+    root.add(makeSkinned('bangles', makeGeo(`bangles-${form}`, false)));
+    if (form === 'B') {
+      root.add(makeSkinned('Circle', makeGeo('Circle', false)));
+    }
+
+    const animations = form === 'Q'
+      ? [{ name: 'Armature|Hopping', duration: 0.72 }, { name: 'Armature|Idle', duration: 2.0 }]
+      : [{ name: 'Armature|Walk', duration: 0.84 }, { name: 'Armature|Idle Bubble', duration: 3.2 }];
+
+    return { scene: root, animations };
+  }
+
+  function cloneRig(source) {
+    const boneMap = new Map();
+    function cloneNode(node) {
+      let copy;
+      if (node.isBone) {
+        copy = new Bone(node.name);
+        boneMap.set(node, copy);
+      } else if (node.isMesh) {
+        copy = new Object3D(node.name);
+        copy.isMesh = true;
+        copy.isSkinnedMesh = node.isSkinnedMesh;
+        // SkeletonUtils.clone shares geometry references!
+        copy.geometry = node.geometry;
+        copy.material = node.material;
+        copy.castShadow = node.castShadow;
+        copy.receiveShadow = node.receiveShadow;
+      } else {
+        copy = new Group(node.name);
+      }
+      copy.position.copy(node.position);
+      copy.rotation.copy(node.rotation);
+      copy.scale.copy(node.scale);
+      for (const child of node.children) {
+        copy.add(cloneNode(child));
+      }
+      return copy;
+    }
+    const cloned = cloneNode(source);
+    // Rebind cloned SkinnedMeshes to their own independent cloned skeleton bones.
+    cloned.traverse(node => {
+      if (!node.isSkinnedMesh) return;
+      const origBones = [];
+      source.traverse(orig => {
+        if (orig.name === node.name && orig.skeleton) {
+          for (const b of orig.skeleton.bones) origBones.push(b);
+        }
+      });
+      node.skeleton = {
+        bones: origBones.map(b => boneMap.get(b)).filter(Boolean),
+      };
+    });
+    return cloned;
+  }
+
+  return {
+    THREE: {
+      Vector3,
+      Box3,
+      Color,
+      BufferAttribute,
+      Group,
+      Bone,
+      Texture,
+      TextureLoader,
+      MeshStandardMaterial,
+      AnimationMixer,
+      SRGBColorSpace: 'srgb',
+      RepeatWrapping: 1000,
+    },
+    SkeletonUtils: { clone: cloneRig },
+    makeMockRig,
+    getTextureLoadCount: () => textureLoads,
+  };
+}
+
+test('Phase 4B.1 §1–2: Permanent SB² roster, exact two-tone colorways, central preset updates, and Venus isolation', () => {
+  assert.deepEqual(SB2_MEMBER_IDS, ['sb2-venus', 'sb2-2', 'sb2-3', 'sb2-4', 'sb2-5', 'sb2-6', 'sb2-7']);
+  assert.deepEqual(SB2_PERMANENT_MEMBERS.map(m => m.displayName), [
+    'VENUS', 'SB²-2', 'SB²-3', 'SB²-4', 'SB²-5', 'SB²-6', 'SB²-7',
+  ]);
+  assert.deepEqual(SB2_PREVIEW_LINEUP_ORDER, [
+    'sb2-2', 'sb2-3', 'sb2-4', 'sb2-venus', 'sb2-5', 'sb2-6', 'sb2-7',
+  ]);
+  assert.equal(SB2_PREVIEW_LINEUP_ORDER[3], 'sb2-venus', 'VENUS sits centrally in the 7-member lineup');
+
+  // Verify exact specification hex values for all six additional members.
+  const expectedColors = {
+    'sb2-2': ['#F65AB0', '#3154A5'], // Bubblegum pink / Cobalt blue
+    'sb2-3': ['#19D5E6', '#B45D23'], // Cyan / Copper orange
+    'sb2-4': ['#FFDF36', '#176A75'], // Canary yellow / Deep teal
+    'sb2-5': ['#B6C75A', '#E85B9D'], // Chartreuse / Hot pink
+    'sb2-6': ['#EBA16E', '#244B83'], // Apricot / Royal blue
+    'sb2-7': ['#273B56', '#E7B953'], // Midnight blue / Marigold
+  };
+  for (const [id, [base, spot]] of Object.entries(expectedColors)) {
+    assert.equal(DEFAULT_SB2_COLOR_PRESETS[id].baseColor, base);
+    assert.equal(DEFAULT_SB2_COLOR_PRESETS[id].spotColor, spot);
+  }
+
+  // Verify Venus preserves all four existing customizable leopard-print colorways exclusively.
+  assert.deepEqual(venusStyleOptions.print.map(p => p.id), ['classic', 'red', 'cream', 'green']);
+
+  // Central preset registry supports independent base & spot adjustments + reset.
+  const registry = createSb2ColorPresetRegistry();
+  const events = [];
+  const unsub = registry.subscribe(e => events.push(e));
+  registry.set('sb2-2', { baseColor: '#ff00aa' });
+  assert.equal(registry.get('sb2-2').baseColor, '#FF00AA');
+  assert.equal(registry.get('sb2-2').spotColor, '#3154A5', 'spot color stays untouched when base changes');
+  registry.set('sb2-2', { spotColor: '#112233' });
+  assert.equal(registry.get('sb2-2').spotColor, '#112233');
+  assert.equal(events.length, 2);
+
+  registry.reset('sb2-2');
+  assert.equal(registry.get('sb2-2').baseColor, '#F65AB0');
+  assert.equal(registry.get('sb2-2').spotColor, '#3154A5');
+  unsub();
+});
+
+test('Phase 4B.1 §2: Two-tone leopard shader shares /leopard-fur.png texture and shader program while recoloring base & spots independently', () => {
+  const { THREE, getTextureLoadCount } = createMockTHREE();
+
+  const matA = createSb2LeopardMaterial(THREE, {
+    variant: 'B',
+    baseColor: '#F65AB0',
+    spotColor: '#3154A5',
+  });
+  const matB = createSb2LeopardMaterial(THREE, {
+    variant: 'B',
+    baseColor: '#273B56',
+    spotColor: '#E7B953',
+  });
+  const matQ = createSb2LeopardMaterial(THREE, {
+    variant: 'Q',
+    baseColor: '#19D5E6',
+    spotColor: '#B45D23',
+  });
+
+  // /leopard-fur.png loaded only ONCE across Biped & Quadruped materials!
+  assert.equal(getTextureLoadCount(), 1);
+  assert.equal(matA.map, matB.map, 'Biped SB² members share exact leopard texture instance');
+  assert.equal(matQ.map.repeat.x, 3, 'Quadruped form preserves 3x repeat scale');
+  assert.equal(matA.roughness, 0.85, 'Biped PBR roughness preserved');
+  assert.equal(matQ.roughness, 0.4, 'Quadruped PBR roughness preserved');
+  assert.equal(matA.customProgramCacheKey(), matB.customProgramCacheKey(), 'All SB² members share one WebGL shader program');
+
+  // Verify GLSL injection preserves map sampling, independent two-tone uniforms, and bronze head blend.
+  const fakeMesh = {
+    geometry: {
+      attrs: {},
+      getAttribute(k) { return this.attrs[k] || null; },
+      setAttribute(k, v) { this.attrs[k] = v; },
+    },
+  };
+  const headedMat = new THREE.MeshStandardMaterial({ map: getSharedLeopardTexture(THREE, 1) });
+  applyTwoToneLeopardShader(THREE, headedMat, {
+    baseColor: '#273B56',
+    spotColor: '#E7B953',
+    headMask: new Float32Array([0, 1, 0]),
+    mesh: fakeMesh,
+  });
+
+  const shader = {
+    uniforms: {},
+    vertexShader: 'void main() { #include <begin_vertex> }',
+    fragmentShader: 'void main() { #include <map_fragment> #include <roughnessmap_fragment> #include <metalnessmap_fragment> #include <emissivemap_fragment> }',
+  };
+  headedMat.onBeforeCompile(shader);
+  assert.match(shader.fragmentShader, /uniform vec3 uSb2BaseColor;/);
+  assert.match(shader.fragmentShader, /uniform vec3 uSb2SpotColor;/);
+  assert.match(shader.fragmentShader, /sb2SpotMask/);
+  assert.match(shader.fragmentShader, /idiaHeadBronze/);
+  assert.ok(SB2_TWO_TONE_LEOPARD_GLSL.includes('mix(sb2RecoloredBase, sb2RecoloredSpot, sb2SpotMask)'));
+
+  // Updating colors live updates uniforms without recompiling shaders.
+  headedMat.userData.sb2TwoTone.setColors({ baseColor: '#123456', spotColor: '#ABCDEF' });
+  assert.deepEqual(headedMat.userData.sb2TwoTone.getColors(), {
+    baseColor: '#123456',
+    spotColor: '#ABCDEF',
+  });
+});
+
+test('Phase 4B.1 §1, §3, §4, §5: Shared GLB loading, skeleton-aware cloning, independent BBL & animations, accessory sockets, and inactive-by-default optimization', async () => {
+  const { THREE, SkeletonUtils, makeMockRig } = createMockTHREE();
+  const loadCalls = { B: 0, Q: 0 };
+  const masterRigs = { B: makeMockRig('B'), Q: makeMockRig('Q') };
+
+  const loader = {
+    async loadAsync(url) {
+      if (url.includes('quad')) {
+        loadCalls.Q += 1;
+        return masterRigs.Q;
+      }
+      loadCalls.B += 1;
+      return masterRigs.B;
+    },
+  };
+
+  const assetStore = createSharedCharacterAssetStore({
+    loader,
+    SkeletonUtils,
+    modelUrls: { B: 'https://example.test/biped-optimized.glb', Q: 'https://example.test/quaddd.glb' },
+  });
+
+  // Simulate Venus acquiring Biped first, then SB²-2..7 cloning from the exact same store.
+  const venusClone = await assetStore.acquireClone('B');
+  assert.equal(loadCalls.B, 1);
+
+  const world = new THREE.Group();
+  const colorRegistry = createSb2ColorPresetRegistry();
+  const venusPoses = [];
+  const ensemble = createSb2Ensemble({
+    THREE,
+    world,
+    assetStore,
+    silverEnvMap: { isEnvMap: true },
+    colorRegistry,
+    venusAdapter: {
+      setPose(pose) { venusPoses.push(pose); },
+    },
+    groundAt: () => 0,
+  });
+
+  // During ordinary gameplay, ALL six NPC members start deactivated with zero clones loaded!
+  assert.equal(ensemble.hasActiveMembers, false);
+  assert.equal(ensemble.getActiveCount(), 0);
+  ensemble.update(0.016); // No-op when inactive
+
+  // Arrange all 7 members in the preview lineup with VENUS centrally positioned.
+  const placements = await ensemble.arrangeLineup({
+    center: { x: 0, y: 0, z: 0 },
+    facingYaw: 0,
+    spacing: 7.4,
+    arcDepth: 2.6,
+    animation: 'walk',
+  });
+
+  assert.equal(loadCalls.B, 1, 'Biped GLB loaded ONLY ONCE across all 7 characters');
+  assert.equal(loadCalls.Q, 0, 'Quadruped GLB not loaded until a member transforms');
+  assert.equal(placements.length, 7);
+  assert.equal(placements[3].id, 'sb2-venus');
+  assert.equal(placements[3].x, 0, 'VENUS is centrally positioned at x=0');
+  assert.equal(venusPoses.length, 1);
+  assert.equal(ensemble.getActiveCount(), 6);
+
+  // Verify shared geometry and independent skeletons + materials across all 6 NPC clones.
+  const m2 = ensemble.getMember('sb2-2');
+  const m3 = ensemble.getMember('sb2-3');
+  const m2Body = m2._getFormsMap().get('B').model.children.find(c => c.name === 'museone');
+  const m3Body = m3._getFormsMap().get('B').model.children.find(c => c.name === 'museone');
+  const venusBody = venusClone.scene.children.find(c => c.name === 'museone');
+
+  assert.equal(m2Body.geometry, venusBody.geometry, 'SB²-2 shares BufferGeometry with Venus');
+  assert.equal(m3Body.geometry, venusBody.geometry, 'SB²-3 shares BufferGeometry with Venus');
+  assert.notEqual(m2Body.skeleton.bones[0], m3Body.skeleton.bones[0], 'Independent cloned skeletons per member');
+  assert.notEqual(m2Body.material, m3Body.material, 'Independent two-tone leopard materials per member');
+  assert.equal(m2Body.castShadow, false, 'Dynamic shadows disabled on lightweight NPC clones');
+
+  // Verify simultaneous walking animation advances every active member's mixer independently.
+  ensemble.update(0.05);
+  for (const id of SB2_NPC_MEMBER_IDS) {
+    const formB = ensemble.getMember(id)._getFormsMap().get('B');
+    assert.ok(formB.mixer.elapsed >= 0.05, `${id} mixer advanced during simultaneous walk`);
+  }
+
+  // Verify independent BBL transformation: transforming SB²-3 leaves all other members in Biped ('B')!
+  await m3.setBblForm('Q');
+  assert.equal(loadCalls.Q, 1, 'Quadruped GLB loaded once on first transformation');
+  assert.equal(m3.bblForm, 'Q');
+  assert.equal(m3.transformed, true);
+  for (const id of SB2_NPC_MEMBER_IDS.filter(x => x !== 'sb2-3')) {
+    assert.equal(ensemble.getMember(id).bblForm, 'B', `${id} remains pre-BBL when SB²-3 transforms`);
+  }
+
+  // Central preset update propagates live to BOTH Biped & Quadruped materials of SB²-3 only!
+  colorRegistry.set('sb2-3', { baseColor: '#11AAFF', spotColor: '#FF4400' });
+  for (const mat of m3.printMaterials) {
+    assert.deepEqual(mat.userData.sb2TwoTone.getColors(), {
+      baseColor: '#11AAFF',
+      spotColor: '#FF4400',
+    });
+  }
+  assert.deepEqual(m2.printMaterials[0].userData.sb2TwoTone.getColors(), {
+    baseColor: '#F65AB0',
+    spotColor: '#3154A5',
+  });
+
+  // Future accessory sockets & per-member visibility controls (§4).
+  const manifest = m2.getAccessoryManifest();
+  assert.equal(manifest.loaded, true);
+  assert.ok(manifest.sockets.includes('head'));
+  assert.ok(manifest.sockets.includes('rightHand'));
+  assert.ok(manifest.sockets.includes('leftFoot'));
+  assert.equal(manifest.builtInMeshes.earrings.count, 1);
+  assert.equal(manifest.builtInMeshes.sunglasses.count, 1);
+  assert.equal(manifest.builtInMeshes.shoes.count, 1);
+
+  const customEarrings = new THREE.Group();
+  customEarrings.name = 'future-custom-hoops';
+  assert.equal(m2.attachAccessory('earrings', customEarrings, { hideBuiltIn: true }), true);
+  assert.equal(m2.getAccessoryManifest().builtInMeshes.earrings.visible, false);
+  assert.equal(m3.getAccessoryManifest().builtInMeshes.earrings.visible, true, 'Accessory changes stay isolated to target member');
+  assert.equal(m2.detachAccessory('earrings', { restoreBuiltIn: true }), true);
+  assert.equal(m2.getAccessoryManifest().builtInMeshes.earrings.visible, true);
+
+  // Deactivating all NPCs halts mixer updates completely.
+  const prevUpdates = m2._getFormsMap().get('B').mixer.updates;
+  ensemble.deactivateAll();
+  assert.equal(ensemble.hasActiveMembers, false);
+  assert.equal(ensemble.getActiveCount(), 0);
+  ensemble.update(0.1);
+  assert.equal(m2._getFormsMap().get('B').mixer.updates, prevUpdates, 'Deactivated members perform zero mixer updates');
+
+  // Resource stats confirm zero geometry duplication across all 6 NPC clones.
+  const stats = ensemble.getResourceStats();
+  assert.equal(stats.npcMemberCount, 6);
+  assert.equal(stats.assetStore.loadedMasters, 2);
+  assert.ok(stats.uniqueGeometryCount <= 13, 'All 6 Biped clones share the exact same 7 geometries (+6 Q geometries)');
+
+  ensemble.dispose();
+});
+
+test('Phase 4B.1 §6–8: Benchmark report builder and episode-one / EpisodeEntry integration wiring', () => {
+  const baseline = summarizeBenchmarkSamples({
+    label: 'single-venus-idle',
+    activeCharacters: 1,
+    frameTimesMs: [16.2, 16.5, 16.8, 16.4, 17.0],
+    drawCalls: 42,
+    triangles: 68000,
+    geometries: 110,
+    textures: 24,
+    jsHeapBytes: 120 * 1024 * 1024,
+  });
+  const sevenIdle = summarizeBenchmarkSamples({
+    label: 'all-seven-idle',
+    activeCharacters: 7,
+    frameTimesMs: [17.1, 17.4, 17.6, 17.2, 18.0],
+    drawCalls: 78,
+    triangles: 146000,
+    geometries: 110,
+    textures: 25,
+    jsHeapBytes: 126 * 1024 * 1024,
+  });
+
+  const comparison = buildBenchmarkComparison(baseline, [sevenIdle]);
+  assert.equal(comparison.scenarios[0].deltas.geometries, 0);
+  assert.equal(comparison.scenarios[0].deltas.drawCalls, 36);
+  assert.equal(comparison.bottlenecks.length, 0);
+
+  // Verify bottleneck flagging catches geometry duplication if it ever regresses.
+  const duped = buildBenchmarkComparison(baseline, [{ ...sevenIdle, geometries: 145 }]);
+  assert.ok(duped.bottlenecks.some(b => /Geometry duplication/i.test(b)));
+
+  // Verify runtime wiring in episode-one.js, idia-player.js, EpisodeEntry.tsx, and CSS.
+  const episodeScript = fs.readFileSync(path.join(ROOT, 'public/episode-one.js'), 'utf8');
+  const idiaPlayerSrc = fs.readFileSync(path.join(ROOT, 'public/episode-one/idia-player.js'), 'utf8');
+  const entryTsx = fs.readFileSync(path.join(ROOT, 'app/one/EpisodeEntry.tsx'), 'utf8');
+  const css = fs.readFileSync(path.join(ROOT, 'app/one/episode-one.css'), 'utf8');
+
+  assert.match(idiaPlayerSrc, /export const Q_MODEL_URL/);
+  assert.match(idiaPlayerSrc, /loadSharedAsset/);
+  assert.match(episodeScript, /createSharedCharacterAssetStore/);
+  assert.match(episodeScript, /createSb2Ensemble/);
+  assert.match(episodeScript, /createSb2DevPreview/);
+  assert.match(episodeScript, /export async function openSb2Preview/);
+  assert.match(episodeScript, /export async function runSb2Benchmark/);
+  assert.match(episodeScript, /if \(sb2Ensemble\.hasActiveMembers\)/);
+  assert.match(entryTsx, /openPreview:/);
+  assert.match(entryTsx, /runBenchmark:/);
+  assert.match(entryTsx, /sb2Preview/);
+  assert.match(css, /\.sb2-dev-preview/);
+  assert.match(css, /\.sb2-preview-dock-wrap/);
+  assert.ok(Object.keys(SB2_ACCESSORY_SLOTS).includes('earrings'));
+  assert.ok(Object.keys(SB2_ACCESSORY_SLOTS).includes('hairstyle'));
+  assert.ok(Object.keys(SB2_ACCESSORY_SLOTS).includes('sunglasses'));
+  assert.ok(Object.keys(SB2_ACCESSORY_SLOTS).includes('handbag'));
+  assert.ok(Object.keys(SB2_ACCESSORY_SLOTS).includes('shoes'));
+});

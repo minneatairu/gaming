@@ -1,7 +1,7 @@
 'use client';
 
 import GameButton from '@/components/GameButton';
-import { createContext, useContext, useEffect, useState } from 'react';
+import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { useAuctioneer } from '../auctioneer/useAuctioneer';
 import s from '../auctioneer/catalogue.module.css';
 import catalogue from '../auctioneer/items.json';
@@ -18,11 +18,25 @@ export default function AuctionItem() {
   const [gameOver, setGameOver] = useState(false);
   const [cupidOwnedIds, setCupidOwnedIds] = useState<string[]>([]);
   const items = useContext(AuctionContext);
-  const { player, setPlaying, playing, active, captions, loading, error, read, stop, analyser, muted } = useAuctioneer();
+  const { player, setPlaying, playing, active, captions, loading, error, read, stop, analyser, muted } =
+    useAuctioneer(undefined, { enableOutdoorPa: true });
+  const nepaResumeIdRef = useRef<string | null>(null);
+  const activeRef = useRef(active);
+  const pausedRef = useRef(paused);
+  const gameOverRef = useRef(gameOver);
+  const cupidOwnedRef = useRef(cupidOwnedIds);
+  const readRef = useRef(read);
+
+  activeRef.current = active;
+  pausedRef.current = paused;
+  gameOverRef.current = gameOver;
+  cupidOwnedRef.current = cupidOwnedIds;
+  readRef.current = read;
 
   useEffect(() => {
     setIndex(0);
     setCupidOwnedIds([]);
+    nepaResumeIdRef.current = null;
   }, [items]);
 
   useEffect(() => {
@@ -33,6 +47,7 @@ export default function AuctionItem() {
 
     const handlePause = () => {
       setPaused(true);
+      nepaResumeIdRef.current = null;
       stop?.();
     };
     const handleResume = () => {
@@ -42,6 +57,7 @@ export default function AuctionItem() {
     };
     const handleModalOpen = () => {
       setPaused(true);
+      nepaResumeIdRef.current = null;
       stop?.();
     };
     const handleModalClose = () => {
@@ -49,18 +65,37 @@ export default function AuctionItem() {
     };
     const handleGameOver = () => {
       setGameOver(true);
+      nepaResumeIdRef.current = null;
       stop?.();
     };
     const handlePowerChange = (event: Event) => {
       const blackout = Boolean((event as CustomEvent<{ blackout?: boolean }>).detail?.blackout);
       setNepaOutage(blackout);
+      if (blackout && activeRef.current && !cupidOwnedRef.current.includes(activeRef.current)) {
+        nepaResumeIdRef.current = activeRef.current;
+      }
       if (blackout) stop?.();
+      if (!blackout && nepaResumeIdRef.current) {
+        const resumeId = nepaResumeIdRef.current;
+        nepaResumeIdRef.current = null;
+        if (
+          !pausedRef.current &&
+          !gameOverRef.current &&
+          !cupidOwnedRef.current.includes(resumeId) &&
+          items.some(entry => entry.price_id === resumeId)
+        ) {
+          void readRef.current?.(resumeId);
+        }
+      }
     };
     const handleCupidCollected = (event: Event) => {
       const detail = (event as CustomEvent<{ id?: string }>).detail;
       const collectedId = detail?.id;
       if (!collectedId) return;
       setCupidOwnedIds(prev => (prev.includes(collectedId) ? prev : [...prev, collectedId]));
+      if (nepaResumeIdRef.current === collectedId) {
+        nepaResumeIdRef.current = null;
+      }
       if (active === collectedId) {
         stop?.();
       }
@@ -74,6 +109,7 @@ export default function AuctionItem() {
       });
     };
     const handleRoundAdvanced = () => {
+      nepaResumeIdRef.current = null;
       stop?.();
       setCupidOwnedIds([]);
       setIndex(0);
@@ -105,11 +141,13 @@ export default function AuctionItem() {
   const inCupidPossession = cupidOwnedIds.includes(item.price_id);
 
   function move(step: number) {
+    nepaResumeIdRef.current = null;
     stop?.();
     setIndex(i => (i + step + items.length) % items.length);
   }
   function listen() {
     if (nepaOutage || inCupidPossession) return;
+    nepaResumeIdRef.current = null;
     read?.(item.price_id);
   }
 

@@ -2,16 +2,24 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { readPreferences, volume } from '../../public/episode-one/preferences';
+import { createRestitutionPaGraph } from '../../public/episode-one/restitution-pa-audio';
 
 interface AudioAnalyserGraph {
   ctx: AudioContext;
   source: MediaElementAudioSourceNode;
   analyser: AnalyserNode;
+  paGraph?: ReturnType<typeof createRestitutionPaGraph> | null;
+}
+
+export interface UseAuctioneerOptions {
+  enableOutdoorPa?: boolean;
 }
 
 // Each HTMLAudioElement can only be bound to one MediaElementAudioSourceNode in its lifetime.
 const elementContexts = new WeakMap<HTMLAudioElement, AudioContext>();
 const elementGraphs = new WeakMap<HTMLAudioElement, AudioAnalyserGraph>();
+// Reuse already-fetched auctioneer recordings (e.g. when resuming after NEPA power returns).
+const clipBlobCache = new Map<string, Blob>();
 
 function getAudioContextConstructor(): typeof AudioContext | null {
   if (typeof window === 'undefined') return null;
@@ -50,7 +58,11 @@ function resumeWithTimeout(ctx: AudioContext, timeoutMs = 150): Promise<void> {
   ]);
 }
 
-function ensureAudioGraph(audio: HTMLAudioElement, ctx: AudioContext | null): AudioAnalyserGraph | null {
+function ensureAudioGraph(
+  audio: HTMLAudioElement,
+  ctx: AudioContext | null,
+  enableOutdoorPa = false,
+): AudioAnalyserGraph | null {
   const existing = elementGraphs.get(audio);
   if (existing) {
     if (existing.ctx.state === 'suspended') {
@@ -69,8 +81,13 @@ function ensureAudioGraph(audio: HTMLAudioElement, ctx: AudioContext | null): Au
     analyser.minDecibels = -82;
     analyser.maxDecibels = -18;
     source.connect(analyser);
-    analyser.connect(ctx.destination);
-    const graph: AudioAnalyserGraph = { ctx, source, analyser };
+    let paGraph: ReturnType<typeof createRestitutionPaGraph> | null = null;
+    if (enableOutdoorPa) {
+      paGraph = createRestitutionPaGraph(ctx, source, analyser);
+    } else {
+      analyser.connect(ctx.destination);
+    }
+    const graph: AudioAnalyserGraph = { ctx, source, analyser, paGraph };
     elementGraphs.set(audio, graph);
     return graph;
   } catch {
@@ -78,7 +95,8 @@ function ensureAudioGraph(audio: HTMLAudioElement, ctx: AudioContext | null): Au
   }
 }
 
-export function useAuctioneer(onEnd?: () => void) {
+export function useAuctioneer(onEnd?: () => void, options?: UseAuctioneerOptions) {
+  const enableOutdoorPa = Boolean(options?.enableOutdoorPa);
   const player = useRef<HTMLAudioElement>(null);
   const current = useRef<AbortController | null>(null);
   const [active, setActive] = useState('');
@@ -137,10 +155,15 @@ export function useAuctioneer(onEnd?: () => void) {
       setError(message);
     }
     try {
-      const response = await fetch('/api/auctioneer?id=' + encodeURIComponent(id), { method: 'POST', signal });
-      if (response.status === 503) return fail('The auctioneer voice has not been configured yet.');
-      if (!response.ok) throw new Error();
-      const clip = await response.blob();
+      let clip = clipBlobCache.get(id);
+      if (!clip) {
+        const response = await fetch('/api/auctioneer?id=' + encodeURIComponent(id), { method: 'POST', signal });
+        if (response.status === 503) return fail('The auctioneer voice has not been configured yet.');
+        if (!response.ok) throw new Error();
+        clip = await response.blob();
+        if (signal.aborted) return;
+        clipBlobCache.set(id, clip);
+      }
       if (signal.aborted) return;
       const url = URL.createObjectURL(clip);
       signal.addEventListener('abort', () => {
@@ -164,7 +187,7 @@ export function useAuctioneer(onEnd?: () => void) {
         await resumeWithTimeout(ctx);
       }
       if (signal.aborted) return;
-      const graph = ensureAudioGraph(audio, ctx);
+      const graph = ensureAudioGraph(audio, ctx, enableOutdoorPa);
       if (graph) {
         setAnalyser(graph.analyser);
       }

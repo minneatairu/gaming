@@ -366,7 +366,7 @@ test('IntroCinematicOverlay renders exact 7-shot SB² narrative copy, superscrip
   }));
   assert.match(sisterhoodHtml, /data-shot="4"/);
   assert.match(sisterhoodHtml, /Leader of the/);
-  assert.match(sisterhoodHtml, /SISTERHOOD OF BENIN BABES/);
+  assert.match(sisterhoodHtml, /Sisterhood of Benin Babes/);
   assert.match(sisterhoodHtml, /aria-label="SB²"[^>]*>SB<sup class="sb2-sup"[^>]*>2<\/sup>/);
   assert.match(sisterhoodHtml, /class="intro-skip-control"/);
 

@@ -1658,6 +1658,184 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       fasciaLampBeacons.push({ p: [lx1, 3.90, lz1], r: 0.32, c: [1.0, 0.86, 0.62], min: 0.35, max: 0.35, blink: false, nightOnly: true });
     }
 
+    // 4b. Two Outdoor Flared Public-Address Horn Loudspeakers at either end of the curved façade
+    // Mounted slightly above the main Restitution FM signage on short metal brackets, angled slightly
+    // downward and outward in opposite directions along Igùn Street without obstructing signage,
+    // ON AIR marquee, windows, or open brickwork. One lightweight speaker model is reused twice.
+    const HORN_BLUE = '#3B6FB6';
+    const HORN_BLUE_TRIM = '#2C5694';
+    const HORN_INNER = '#244778';
+    const HORN_THROAT = '#16263D';
+    const HORN_PLUG = '#6893CC';
+    const BRACKET_IRON = '#363937';
+
+    function buildHornLoudspeakerMesh() {
+      const verts = [];
+      const hornY = 0.12; // Centerline height above the U-yoke swivel pivot at local (0, 0, 0)
+      const segs = 12;
+      const ringPt = (r, z, idx) => {
+        const t = (idx * 2 * PI) / segs;
+        return [r * Math.cos(t), hornY + r * Math.sin(t), z];
+      };
+      const addLatheSection = (profile, colorFn, inward = false) => {
+        for (let s = 0; s < profile.length - 1; s++) {
+          const [z0, r0] = profile[s];
+          const [z1, r1] = profile[s + 1];
+          for (let i = 0; i < segs; i++) {
+            const next = (i + 1) % segs;
+            const tMid = ((i + 0.5) * 2 * PI) / segs;
+            const c = colorFn(s, tMid);
+            if (r0 < 1e-4) {
+              const pTip = [0, hornY, z0];
+              const p10 = ringPt(r1, z1, i);
+              const p11 = ringPt(r1, z1, next);
+              face(inward ? [pTip, p11, p10] : [pTip, p10, p11], c, 13, null, verts);
+            } else if (r1 < 1e-4) {
+              const pTip = [0, hornY, z1];
+              const p00 = ringPt(r0, z0, i);
+              const p01 = ringPt(r0, z0, next);
+              face(inward ? [p00, p01, pTip] : [p00, pTip, p01], c, 13, null, verts);
+            } else {
+              const p00 = ringPt(r0, z0, i);
+              const p01 = ringPt(r0, z0, next);
+              const p11 = ringPt(r1, z1, next);
+              const p10 = ringPt(r1, z1, i);
+              face(inward ? [p00, p01, p11, p10] : [p00, p10, p11, p01], c, 13, null, verts);
+            }
+          }
+        }
+      };
+
+      // Rear cylindrical compression driver unit (weathered cobalt blue + dark rear weather cap)
+      addLatheSection(
+        [
+          [-0.31, 0.0],
+          [-0.295, 0.068],
+          [-0.275, 0.086],
+          [-0.175, 0.086],
+          [-0.145, 0.060],
+        ],
+        (s, t) => {
+          const base = s <= 1 ? '#223856' : HORN_BLUE_TRIM;
+          const weather = 0.86 + 0.14 * Math.sin(t) - (s === 2 ? 0.04 : 0);
+          return shade(base, weather);
+        },
+        false,
+      );
+
+      // Exponentially flared circular PA horn outer bell + rolled mouth lip (weathered blue)
+      addLatheSection(
+        [
+          [-0.145, 0.058],
+          [-0.075, 0.076],
+          [0.02, 0.112],
+          [0.13, 0.168],
+          [0.245, 0.232],
+          [0.295, 0.248],
+          [0.312, 0.244],
+          [0.315, 0.228],
+        ],
+        (s, t) => {
+          // Subtle sun-faded blue crown & slightly duskier weathered underside
+          const base = s >= 5 ? HORN_BLUE_TRIM : HORN_BLUE;
+          const exposure = 0.90 + 0.12 * Math.sin(t) + (s === 4 ? 0.03 : 0);
+          return shade(base, exposure);
+        },
+        false,
+      );
+
+      // Hollow flared interior acoustic bell stepping back into dark shaded throat
+      addLatheSection(
+        [
+          [0.315, 0.228],
+          [0.24, 0.205],
+          [0.13, 0.148],
+          [0.02, 0.095],
+          [-0.055, 0.052],
+          [-0.065, 0.0],
+        ],
+        (s, t) => {
+          const depthDarken = 1 - s * 0.14;
+          const base = s >= 3 ? HORN_THROAT : HORN_INNER;
+          return shade(base, depthDarken * (0.88 - 0.10 * Math.sin(t)));
+        },
+        true,
+      );
+
+      // Central bullet-shaped acoustic phase plug / reflex diffuser inside the horn mouth
+      addLatheSection(
+        [
+          [-0.04, 0.036],
+          [0.06, 0.064],
+          [0.145, 0.054],
+          [0.195, 0.026],
+          [0.215, 0.0],
+        ],
+        (s, t) => shade(HORN_PLUG, 0.86 + 0.14 * Math.sin(t) + (s >= 2 ? 0.05 : 0)),
+        false,
+      );
+
+      // U-shaped metal swivel yoke & clamping bolts attached to the driver collar
+      const yokeRod = (a, b, r) => {
+        const start = verts.length;
+        rod(a, b, r, BRACKET_IRON, verts, 5);
+        for (let i = start; i < verts.length; i += 12) verts[i + 6] = 13;
+      };
+      yokeRod([0, -0.012, 0], [0, 0.018, 0], 0.022);
+      yokeRod([-0.098, 0.012, 0], [0.098, 0.012, 0], 0.015);
+      yokeRod([-0.098, 0.012, 0], [-0.098, hornY, -0.14], 0.014);
+      yokeRod([0.098, 0.012, 0], [0.098, hornY, -0.14], 0.014);
+      yokeRod([-0.106, hornY, -0.14], [-0.072, hornY, -0.14], 0.018);
+      yokeRod([0.072, hornY, -0.14], [0.106, hornY, -0.14], 0.018);
+
+      return mesh(verts);
+    }
+
+    const speakerMesh = buildHornLoudspeakerMesh();
+    const speakerScale = 1.55; // Larger, street-legible PA horn silhouette
+    const speakerPitch = 0.24; // ~13.8° downward tilt toward street level
+    const speakerAzimuthOffset = 0.58; // ~33° outward toward Igùn Street (-x) while facing ±z
+    const speakerArcAngle = 0.96; // Outer ends of the curved rotunda façade, clear of lamps & wings
+    const speakers = [];
+
+    for (const dir of [-1, 1]) {
+      const ang = dir * speakerArcAngle;
+      const [wallX, , wallZ] = arcPt(cx, cz, rotundaR + 0.03, 3.96, ang);
+      const [lowerWallX, , lowerWallZ] = arcPt(cx, cz, 2.83, 3.85, ang);
+      const [pivX, , pivZ] = arcPt(cx, cz, 3.26, 4.26, ang);
+      const pivY = 4.26;
+
+      // Short metal wall mounting plate & bracket arms anchored onto the solid curved sill/fascia rim
+      box(wallX, 3.86, wallZ, 0.13, 0.18, 0.13, BRACKET_IRON, 13);
+      metalRod([wallX, 3.96, wallZ], [pivX, pivY, pivZ], 0.032, BRACKET_IRON, 6);
+      metalRod(
+        [lowerWallX, 3.85, lowerWallZ],
+        [pivX + (wallX - pivX) * 0.24, pivY - 0.05, pivZ + (wallZ - pivZ) * 0.24],
+        0.022,
+        BRACKET_IRON,
+        4,
+      );
+      box(pivX, pivY - 0.025, pivZ, 0.09, 0.05, 0.09, BRACKET_IRON, 13);
+
+      // Opposite directions along Igùn Street (+z for dir=+1, -z for dir=-1), angled outward (-x) and downward (-y)
+      const yaw = dir > 0 ? -speakerAzimuthOffset : -(PI - speakerAzimuthOffset);
+      const aimX = Math.cos(speakerPitch) * Math.sin(yaw);
+      const aimY = -Math.sin(speakerPitch);
+      const aimZ = Math.cos(speakerPitch) * Math.cos(yaw);
+
+      speakers.push({
+        id: dir > 0 ? 'north' : 'south',
+        dirSign: dir,
+        x: pivX,
+        y: pivY,
+        z: pivZ,
+        yaw,
+        pitch: speakerPitch,
+        scale: speakerScale,
+        aim: [aimX, aimY, aimZ],
+      });
+    }
+
     // 5. Radio Transmission Infrastructure (Lightweight Geometry)
     // 5a. Large angled parabolic satellite dish on central rotunda rooftop
     const dishBaseX = cx - 0.12, dishBaseZ = cz + 0.42, dishRoofY = rotundaH + 0.04;
@@ -1908,6 +2086,8 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       onAirSignBounds,
       onAirTicker: null,
       litWindowsMesh: mesh(litWindowVerts),
+      speakerMesh,
+      speakers,
       get fasciaTexture() { return fasciaTexture; },
       renderLettering,
       beacons,
@@ -6782,6 +6962,13 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
         draw(sign.mesh, 13, sign.texture);
       }
       if (stationPowered && activity) draw(restitutionFm.litWindowsMesh, 9);
+      if (restitutionFm.speakerMesh && restitutionFm.speakers) {
+        for (const sp of restitutionFm.speakers) {
+          pose(sp.x, sp.z, sp.yaw, sp.pitch, [0, 0, 0], 0, sp.scale ?? 1, sp.y);
+          draw(restitutionFm.speakerMesh, 0);
+        }
+        pose();
+      }
     }
     if (salonTexture) draw(salonSign.mesh, 12, salonTexture);
     if (salonWideTexture) draw(salonWideSign.mesh, 12, salonWideTexture);
@@ -8062,6 +8249,13 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       rotundaX: restitutionFm.rotundaX,
       rotundaZ: restitutionFm.rotundaZ,
       rotundaR: restitutionFm.rotundaR,
+      speakers: restitutionFm.speakers.map(sp => ({
+        id: sp.id,
+        x: sp.x,
+        y: sp.y,
+        z: sp.z,
+        aim: sp.aim,
+      })),
     } : null,
     parkingBays: rearParking.map(spot => spot.bay),
     trees: neighborhoodTrees,

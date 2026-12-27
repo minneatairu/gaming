@@ -6500,5 +6500,247 @@ dialog#tactical-map-dialog:not([open]) {
     }
 }
 
+/* Temporary SB² Phase 4B.1 Development Preview (7-member Igùn Street showcase + benchmark dock) */
+[data-sb2-preview="true"] #episode-hud,
+[data-sb2-preview="true"] #idia-directions,
+[data-sb2-preview="true"] #controls-container,
+[data-sb2-preview="true"] #roster-list,
+[data-sb2-preview="true"] #powerups-hud,
+[data-sb2-preview="true"] #mission-guidance,
+[data-sb2-preview="true"] #restitution-radio-hud,
+[data-sb2-preview="true"] #world-interaction-prompt,
+[data-sb2-preview="true"] .game-notices {
+    display: none !important;
+}
+
+.sb2-dev-preview {
+    position: fixed;
+    inset: 0;
+    z-index: 420;
+    pointer-events: none;
+    font-family: var(--app-font);
+    color: #f6ede0;
+}
+
+.sb2-dev-preview[hidden] {
+    display: none;
+}
+
+.sb2-preview-badge {
+    position: fixed;
+    top: max(14px, env(safe-area-inset-top, 0px));
+    left: max(16px, env(safe-area-inset-left, 0px));
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 8px 12px;
+    border-radius: 6px;
+    background: rgb(25 19 16 / 90%);
+    border: 1px solid rgb(233 181 203 / 40%);
+    font-size: 0.72rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+.sb2-preview-badge strong {
+    color: #e9b5cb;
+    font-weight: 700;
+}
+
+.sb2-preview-badge span {
+    color: rgb(246 237 224 / 76%);
+    font-size: 0.65rem;
+}
+
+.sb2-preview-labels {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    overflow: hidden;
+}
+
+.sb2-preview-label {
+    position: fixed;
+    top: 0;
+    left: 0;
+    padding: 3px 8px;
+    border-radius: 4px;
+    background: rgb(24 18 15 / 88%);
+    border: 1px solid rgb(233 181 203 / 52%);
+    color: #f9f2e7;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    white-space: nowrap;
+    will-change: transform;
+}
+
+.sb2-preview-label.is-venus {
+    border-color: #10b981;
+    color: #6ee7b7;
+}
+
+.sb2-preview-dock-wrap {
+    position: fixed;
+    bottom: max(14px, env(safe-area-inset-bottom, 0px));
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(960px, 95vw);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    pointer-events: none;
+    transition: transform 180ms ease;
+}
+
+.sb2-preview-dock-wrap.is-collapsed .sb2-preview-dock {
+    display: none;
+}
+
+.sb2-preview-collapse-btn {
+    pointer-events: auto;
+    appearance: none;
+    padding: 4px 12px;
+    border-radius: 5px;
+    border: 1px solid rgb(233 181 203 / 44%);
+    background: rgb(25 19 16 / 94%);
+    color: #f6ede0;
+    font: inherit;
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    cursor: pointer;
+}
+
+.sb2-preview-dock {
+    pointer-events: auto;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 10px 14px;
+    border-radius: 8px;
+    background: rgb(25 19 16 / 95%);
+    border: 1px solid rgb(229 217 202 / 24%);
+    box-shadow: 0 10px 28px rgb(0 0 0 / 42%);
+}
+
+.sb2-preview-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 12px;
+}
+
+.sb2-preview-group {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+}
+
+.sb2-preview-group-label {
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: rgb(233 181 203 / 85%);
+}
+
+.sb2-preview-btn {
+    appearance: none;
+    padding: 4px 9px;
+    border-radius: 4px;
+    border: 1px solid rgb(229 217 202 / 28%);
+    background: rgb(44 35 29 / 92%);
+    color: #f6ede0;
+    font: inherit;
+    font-size: 0.72rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.sb2-preview-btn:hover,
+.sb2-preview-btn:focus-visible {
+    border-color: #e9b5cb;
+    outline: none;
+}
+
+.sb2-preview-btn.is-active {
+    background: #10b981;
+    border-color: #10b981;
+    color: #0b1914;
+}
+
+.sb2-preview-btn--compact {
+    padding: 4px 7px;
+    font-size: 0.68rem;
+}
+
+.sb2-preview-btn--accent {
+    border-color: #e9b5cb;
+    color: #ffdbe9;
+}
+
+.sb2-preview-btn--exit {
+    border-color: rgb(239 68 68 / 55%);
+    color: #fecaca;
+}
+
+.sb2-preview-select {
+    padding: 4px 8px;
+    border-radius: 4px;
+    border: 1px solid rgb(229 217 202 / 28%);
+    background: rgb(44 35 29 / 95%);
+    color: #f6ede0;
+    font: inherit;
+    font-size: 0.72rem;
+    font-weight: 600;
+}
+
+.sb2-preview-swatch {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 0.7rem;
+    color: rgb(246 237 224 / 86%);
+}
+
+.sb2-preview-swatch input[type="color"] {
+    width: 24px;
+    height: 22px;
+    padding: 0;
+    border: 1px solid rgb(229 217 202 / 40%);
+    border-radius: 3px;
+    background: transparent;
+    cursor: pointer;
+}
+
+.sb2-preview-swatch code {
+    font-size: 0.68rem;
+    color: #e9b5cb;
+}
+
+.sb2-preview-telemetry {
+    font-size: 0.7rem;
+    color: rgb(246 237 224 / 82%);
+    font-variant-numeric: tabular-nums;
+}
+
+.sb2-preview-bench-out {
+    margin: 0;
+    padding: 8px 10px;
+    border-radius: 5px;
+    background: rgb(16 12 10 / 92%);
+    border: 1px solid rgb(229 217 202 / 18%);
+    color: #d1fae5;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.68rem;
+    line-height: 1.45;
+    white-space: pre-wrap;
+}
+
 
 

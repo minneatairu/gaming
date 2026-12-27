@@ -49,6 +49,15 @@ type EpisodeSceneApi = {
   skipIntroCinematic?: () => unknown;
   stopIntroCinematic?: (options?: { restoreGameplay?: boolean; preservePose?: boolean }) => void;
   subscribeIntroCinematic?: (listener: (state: IntroCinematicState) => void) => () => void;
+  openSb2Preview?: () => Promise<boolean>;
+  closeSb2Preview?: () => boolean;
+  runSb2Benchmark?: (options?: { sampleCount?: number }) => Promise<unknown>;
+  getSb2Ensemble?: () => unknown;
+  getSb2ColorPresets?: () => {
+    getAll: () => Record<string, { baseColor: string; spotColor: string }>;
+    set: (memberId: string, update: { baseColor?: string; spotColor?: string }) => unknown;
+    reset: (memberId?: string | null) => unknown;
+  };
 };
 
 export default function EpisodeEntry({ children }: { children: ReactNode }) {
@@ -110,7 +119,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!preparing || preparedScene.current) return;
-    const baseUrl = '/episode-one.js?v=starred-bronzes-v1';
+    const baseUrl = '/episode-one.js?v=restitution-pa-v3';
     const retryDelaysMs = [450, 900, 1500, 2400, 3500];
     const importWithRetry = async (): Promise<EpisodeSceneApi & { ready: Promise<void> }> => {
       let lastError: unknown;
@@ -142,6 +151,11 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
         skipIntroCinematic: module.skipIntroCinematic,
         stopIntroCinematic: module.stopIntroCinematic,
         subscribeIntroCinematic: module.subscribeIntroCinematic,
+        openSb2Preview: module.openSb2Preview,
+        closeSb2Preview: module.closeSb2Preview,
+        runSb2Benchmark: module.runSb2Benchmark,
+        getSb2Ensemble: module.getSb2Ensemble,
+        getSb2ColorPresets: module.getSb2ColorPresets,
       };
       sceneApiRef.current = api;
       setSceneError(null);
@@ -326,7 +340,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  // Temporary development-only balance/testing hooks (never alters production randomization).
+  // Temporary development-only balance/testing + SB² character preview hooks (never alters production gameplay).
   useEffect(() => {
     if (!isDevelopmentTestingEnabled() || typeof window === 'undefined') return;
     const win = window as Window & {
@@ -336,6 +350,13 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
         getCupidCollectedLotIds: () => string[];
         getAchievability: (remainingTargetUSD?: number) => ReturnType<typeof evaluatePlaythroughAchievability>;
         testWithCount: (count: number, options?: { includeVenus?: boolean }) => void;
+        openPreview: () => Promise<boolean>;
+        closePreview: () => boolean;
+        runBenchmark: (options?: { sampleCount?: number }) => Promise<unknown>;
+        getEnsemble: () => unknown;
+        getColorPresets: () => Record<string, { baseColor: string; spotColor: string }> | null;
+        setMemberColors: (memberId: string, update: { baseColor?: string; spotColor?: string }) => unknown;
+        resetColors: (memberId?: string | null) => unknown;
       };
     };
     win.__sb2Dev = {
@@ -361,11 +382,43 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
         }
         window.location.assign(url.toString());
       },
+      openPreview: async () => {
+        setStarted(true);
+        const api = sceneApiRef.current ?? (preparedScene.current ? await preparedScene.current : null);
+        return Boolean(await api?.openSb2Preview?.());
+      },
+      closePreview: () => Boolean(sceneApiRef.current?.closeSb2Preview?.()),
+      runBenchmark: async (options?: { sampleCount?: number }) => {
+        setStarted(true);
+        const api = sceneApiRef.current ?? (preparedScene.current ? await preparedScene.current : null);
+        return api?.runSb2Benchmark?.(options) ?? null;
+      },
+      getEnsemble: () => sceneApiRef.current?.getSb2Ensemble?.() ?? null,
+      getColorPresets: () => sceneApiRef.current?.getSb2ColorPresets?.().getAll() ?? null,
+      setMemberColors: (memberId: string, update: { baseColor?: string; spotColor?: string }) =>
+        sceneApiRef.current?.getSb2ColorPresets?.().set(memberId, update) ?? null,
+      resetColors: (memberId: string | null = null) =>
+        sceneApiRef.current?.getSb2ColorPresets?.().reset(memberId) ?? null,
     };
     return () => {
       delete win.__sb2Dev;
     };
   }, [auction, mission]);
+
+  // Allow direct dev entry to the 7-member Igùn Street preview via ?sb2Preview=1.
+  useEffect(() => {
+    if (!isDevelopmentTestingEnabled() || typeof window === 'undefined' || !sceneReady) return;
+    const params = new URLSearchParams(window.location.search);
+    const previewParam = params.get('sb2Preview');
+    if (previewParam !== '1' && previewParam !== 'true') return;
+    let cancelled = false;
+    setStarted(true);
+    void (async () => {
+      const api = sceneApiRef.current ?? (preparedScene.current ? await preparedScene.current : null);
+      if (!cancelled) await api?.openSb2Preview?.();
+    })();
+    return () => { cancelled = true; };
+  }, [sceneReady]);
 
   useEffect(() => {
     const retryPrefix = '#retry=';

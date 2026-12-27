@@ -4,7 +4,7 @@ import { finishUnlockedPlayer } from '/episode-one/cast.js?v=chameleon-cupid-col
 import { applyIdiaSilver, applyIdiaFit } from '/episode-one/idia-fits.js?v=q-materials';
 import { applyBodysuitHead, createHeadMask } from '/episode-one/idia-bodysuit.js?v=playable-head-finish';
 
-const Q_MODEL_URL = 'https://pub-36e8ee32ae6c4abcbbbdc04c56be492c.r2.dev/quaddd.glb';
+export const Q_MODEL_URL = 'https://pub-36e8ee32ae6c4abcbbbdc04c56be492c.r2.dev/quaddd.glb';
 export const MODEL_URL = 'https://pub-36e8ee32ae6c4abcbbbdc04c56be492c.r2.dev/biped-optimized.glb';
 
 export const PLAYER_HEIGHT = 11;
@@ -31,7 +31,7 @@ const movementKeys = new Map([
   ['KeyD', 'right'], ['ArrowRight', 'right'],
 ]);
 
-export function createIdiaPlayer({ THREE, loader, world, camera, controls, groundLevel, silverEnvMap, createMetalEnvMap, applyRimGlow, applyCastFill, cupidColor, reducedMotion = () => false, allowed, canMove, street, roofCargoHeight, jumpBoost, isEncircled = () => false, contacts, onRelocate, status, onTravel, onHeelStrike, onGumSound, style, visuals = () => true }) {
+export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world, camera, controls, groundLevel, silverEnvMap, createMetalEnvMap, applyRimGlow, applyCastFill, cupidColor, reducedMotion = () => false, allowed, canMove, street, roofCargoHeight, jumpBoost, isEncircled = () => false, contacts, onRelocate, status, onTravel, onHeelStrike, onGumSound, style, visuals = () => true }) {
   const root = new THREE.Group();
   root.visible = false;
   world.add(root);
@@ -244,11 +244,18 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
   const players = new Map();
   const prepare = createPlayerPreparer({ THREE, silverEnvMap, createMetalEnvMap, applyRimGlow, applyCastFill, cupidColor });
 
+  function loadFormAsset(key, onProgress) {
+    if (loadSharedAsset && (key === 'B' || key === 'Q')) {
+      return loadSharedAsset(key, onProgress);
+    }
+    return loadPlayerAsset(loader, key);
+  }
+
   const pendingPlayers = new Map();
   function preparePlayer(key) {
     if (players.has(key)) return Promise.resolve(players.get(key));
     if (!pendingPlayers.has(key)) {
-      pendingPlayers.set(key, loadPlayerAsset(loader, key).then(asset => {
+      pendingPlayers.set(key, loadFormAsset(key).then(asset => {
         const prepared = prepare(asset.scene, asset.animations, key);
         players.set(key, prepared);
         return prepared;
@@ -281,9 +288,16 @@ export function createIdiaPlayer({ THREE, loader, world, camera, controls, groun
     requested = true;
     const id = ++requestId;
     try {
-      loadPromise ??= loader.loadAsync(variant === 'Q' ? Q_MODEL_URL : MODEL_URL, ({ loaded, total }) => {
-        if (total > 0) loadPercent = Math.min(100, Math.floor(100 * loaded / total));
-      }).then(({ scene: model, animations }) => {
+      const initialLoad = () => {
+        const onProgress = ({ loaded, total } = {}) => {
+          if (total > 0) loadPercent = Math.min(100, Math.floor(100 * loaded / total));
+        };
+        if (loadSharedAsset && (variant === 'B' || variant === 'Q')) {
+          return loadSharedAsset(variant, onProgress);
+        }
+        return loader.loadAsync(variant === 'Q' ? Q_MODEL_URL : MODEL_URL, onProgress);
+      };
+      loadPromise ??= initialLoad().then(({ scene: model, animations }) => {
         const initial = prepare(model, animations, variant);
         players.set(variant, initial);
         root.add(initial.motionVisual);
