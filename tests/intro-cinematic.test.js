@@ -258,6 +258,7 @@ test('7-shot SB² opening cinematic spans 30-40s, transitions 2097 into Igùn St
   // Shot 4 — Introduce the Sisterhood (ground-level leg/foot view of clockwise procession, 18.2s -> 24.4s)
   for (let i = 0; i < 20; i++) cinema.update(0.1); // t = 19.2
   assert.equal(cinema.shot, 4);
+  assert.ok(poses.at(-1).options.processionTime > 0);
   assert.equal(cinema.phase, 'sisterhood');
   assert.equal(cinema.subshot, 'formation');
   assert.ok(sightlines.at(-1) !== null, 'Shot 4 should maintain its formation sightline guard');
@@ -272,6 +273,7 @@ test('7-shot SB² opening cinematic spans 30-40s, transitions 2097 into Igùn St
   // Shot 5 — Collective Ambition (hard cut to elevated, oblique wide-angle formation reveal, 24.4s -> 29.8s)
   for (let i = 0; i < 62; i++) cinema.update(0.1); // t = 25.4
   assert.equal(cinema.shot, 5);
+  assert.ok(poses.at(-1).options.processionTime > 6.2);
   assert.equal(cinema.phase, 'ambition');
   assert.equal(cinema.subshot, 'closeup');
   assert.ok(camera.fov > shot4Fov + 20, 'Shot 5 should widen to reveal the full 7-character circular formation');
@@ -280,6 +282,7 @@ test('7-shot SB² opening cinematic spans 30-40s, transitions 2097 into Igùn St
   // Shot 6 — Unconditional Repatriation (golden Bronze orbital close-up, 29.8s -> 35.6s)
   for (let i = 0; i < 55; i++) cinema.update(0.1); // t = 30.9
   assert.equal(cinema.shot, 6);
+  assert.equal(poses.at(-1).options?.processionTime, undefined);
   assert.equal(cinema.phase, 'bronze');
   assert.equal(worldObjects.size, 1, 'showcase golden Bronze should be present in Shot 6');
   const bronzeOrbStart = camera.position.clone();

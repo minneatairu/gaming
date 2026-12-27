@@ -1,3 +1,4 @@
+import { createVenusProcessionPose } from './venus-procession-pose.js';
 import { playerFootprint } from './character-contacts.js';
 import { createVenusHeadTracker, resolveHeadNeckBones, clipTargetsBoneRotation } from './venus-head-tracking.js?v=venus-head-track-v2';
 import { createIdiaMetalGlints, jewelryMeshes, shoeMeshes, legFootFocusFactor } from '/episode-one/idia-metal-glints.js?v=shoe-flares-v1';
@@ -837,7 +838,15 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
     onRelocate?.();
   }
 
+  let processionPose;
+  function clearProcessionPose() {
+    processionPose?.restore();
+    processionPose = null;
+  }
+
   function poseForCinematic(position, yaw, delta, visible = true, walking = false, options = {}) {
+    if (options?.processionTime == null) clearProcessionPose();
+    else processionPose?.restore();
     const {
       resetIdle = false,
       gumAudio = false,
@@ -894,6 +903,10 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
       }
     }
     character.mixer.update(delta);
+    if (options?.processionTime != null) {
+      processionPose ??= createVenusProcessionPose(THREE, root, character);
+      processionPose.apply(options.processionTime);
+    }
     const cinematicGumTarget = character.gumBone ?? character.gumMesh;
     if (casualChew && !walking && cinematicGumTarget?.scale) {
       // Never allow an exaggerated inflated bubble during casual alias chewing.
@@ -942,6 +955,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
   }
 
   return {
+    clearProcessionPose,
     start, stop, update, switchPlayer, preparePlayer, relocate, poseForCinematic, clearInput, followCamera, getGameplayCameraPose, facePosition, triggerJump, completeEntranceCamera,
     get footprint() { return character?.footprint; },
     get variant() { return character?.variant; },

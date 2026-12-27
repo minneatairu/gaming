@@ -102,16 +102,17 @@ export const DEFAULT_SISTERHOOD_CINEMATIC_CONFIG = Object.freeze({
   shot4: Object.freeze({
     fov: 30,
     camForwardStart: 33.8,
-    camForwardEnd: 34.8,
+    camForwardEnd: 39.0,
     camRightStart: 16.2,
-    camRightEnd: 14.4,
+    camRightEnd: 8.0,
     camHeightFactorStart: 0.185,
-    camHeightFactorEnd: 0.195,
+    camHeightFactorEnd: 0.42,
     targetRightStart: -6.2,
-    targetRightEnd: -7.2,
+    targetRightEnd: 0,
     targetForward: 17.8,
+    targetForwardEnd: 0,
     targetHeightFactorStart: 0.28,
-    targetHeightFactorEnd: 0.28,
+    targetHeightFactorEnd: 0.69,
   }),
   shot5: Object.freeze({
     fov: 56,
@@ -761,13 +762,13 @@ export function createIntroCinematic({
   function poseSisterhoodFormation(stage, processionTime, delta, visible) {
     latestProcessionTime = Math.max(0, Number.isFinite(processionTime) ? processionTime : 0);
 
-    // Venus remains stationary at the exact center of the circle with her subtle idle animation.
+    // Venus remains stationary at the exact center of the circle with an open-arm pose layered over idle.
     const venusSlot = SISTERHOOD_FORMATION_SLOTS[0];
     const venusTransform = computeSlotWorldTransform(stage, venusSlot, latestProcessionTime);
     venusPos.set(venusTransform.wx, venusTransform.wy, venusTransform.wz);
     prevVenusPos.copy(venusPos);
     if (player?.visibleModel) {
-      player.poseForCinematic(venusPos, venusTransform.yaw, delta, visible, false);
+      player.poseForCinematic(venusPos, venusTransform.yaw, delta, visible, false, { processionTime: latestProcessionTime });
     }
 
     // Activate once on Shot 4 entry and advance continuously across Shots 4 and 5 without resetting.
@@ -799,6 +800,7 @@ export function createIntroCinematic({
   }
 
   function hideAdditionalSisterhoodActors() {
+    player?.clearProcessionPose?.();
     ensembleStagingToken += 1;
     if (ensembleStaged) {
       ensembleStaged = false;
@@ -1011,9 +1013,9 @@ export function createIntroCinematic({
       stage.anchor.z - camRight * sinY + camForward * cosY,
     );
     desiredTarget.set(
-      stage.anchor.x + targetRight * cosY + cfg.targetForward * sinY,
+      stage.anchor.x + targetRight * cosY + lerp(cfg.targetForward, cfg.targetForwardEnd ?? cfg.targetForward, st) * sinY,
       stage.anchor.y + lerp(h * cfg.targetHeightFactorStart, h * cfg.targetHeightFactorEnd, st),
-      stage.anchor.z - targetRight * sinY + cfg.targetForward * cosY,
+      stage.anchor.z - targetRight * sinY + lerp(cfg.targetForward, cfg.targetForwardEnd ?? cfg.targetForward, st) * cosY,
     );
 
     street?.setCinematicSightline?.(desiredCam, desiredTarget);
