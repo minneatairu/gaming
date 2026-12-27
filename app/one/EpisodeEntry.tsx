@@ -112,34 +112,88 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
   const [sceneError, setSceneError] = useState<string | null>(null);
   const [loadAttempt, setLoadAttempt] = useState(0);
 
-  // Preload Igùn Street in the background while on the title screen so the 0 in 2097
-  // opens directly onto the live street when Play is clicked.
+  // Preload Igùn Street in the background once the initial title-screen assets settle
+  // so we don't collide with Next.js chunk downloads and trip proxy burst rate limits (429).
   useEffect(() => {
-    const timer = window.setTimeout(() => setPreparing(true), 0);
-    return () => window.clearTimeout(timer);
-  }, []);
+    if (preparing) return;
+    let settleTimer: number | undefined;
+    const schedulePreload = (delayMs: number) => {
+      window.clearTimeout(settleTimer);
+      settleTimer = window.setTimeout(() => setPreparing(true), delayMs);
+    };
+    const readyState = typeof document !== 'undefined' ? document.readyState : 'complete';
+    if (readyState === 'complete') {
+      schedulePreload(750);
+    } else {
+      const onLoad = () => schedulePreload(750);
+      window.addEventListener('load', onLoad, { once: true });
+      // Fallback in case load event already fired or is delayed by external media.
+      schedulePreload(2200);
+      return () => {
+        window.removeEventListener('load', onLoad);
+        window.clearTimeout(settleTimer);
+      };
+    }
+    return () => window.clearTimeout(settleTimer);
+  }, [preparing]);
 
   useEffect(() => {
     if (!preparing || preparedScene.current) return;
     const baseUrl = '/episode-one.js?v=sb2-cinematic-v2';
-    const retryDelaysMs = [450, 900, 1500, 2400, 3500];
+    const baseBackoffMs = [1200, 2600, 5000, 9000, 14000];
+    const rateLimitBackoffMs = [3000, 6000, 10000, 15000, 20000];
+
+    const parseRetryAfterMs = (header: string | null): number | null => {
+      if (!header) return null;
+      const seconds = Number(header.trim());
+      if (Number.isFinite(seconds) && seconds > 0) {
+        return Math.min(25000, Math.max(1500, Math.round(seconds * 1000)));
+      }
+      const dateMs = Date.parse(header);
+      if (Number.isFinite(dateMs)) {
+        const delta = dateMs - Date.now();
+        if (delta > 0) return Math.min(25000, Math.max(1500, delta));
+      }
+      return null;
+    };
+
+    const waitMs = (ms: number) => new Promise<void>(resolve => {
+      window.setTimeout(resolve, ms);
+    });
+
     const importWithRetry = async (): Promise<EpisodeSceneApi & { ready: Promise<void> }> => {
       let lastError: unknown;
-      const totalAttempts = retryDelaysMs.length + 1;
+      const totalAttempts = baseBackoffMs.length + 1;
       for (let attempt = 0; attempt < totalAttempts; attempt++) {
+        // After a failed ES module import, browsers cache the rejected specifier per exact URL,
+        // so append a deterministic retry parameter on subsequent attempts.
         const url = attempt === 0 ? baseUrl : `${baseUrl}&retry=${attempt}`;
+        let nextDelayMs = baseBackoffMs[attempt] ?? 10000;
         try {
           if (attempt > 0) {
-            const probe = await fetch(baseUrl, { cache: 'no-store' });
-            if (!probe.ok) throw new TypeError(`Failed to fetch module (${probe.status})`);
+            // Lightweight readiness check avoids launching a full ~45-module burst while 429 is active.
+            const probe = await fetch(baseUrl, { method: 'HEAD', cache: 'default' });
+            if (probe.status === 429) {
+              const retryAfter = parseRetryAfterMs(probe.headers?.get?.('retry-after') ?? null);
+              nextDelayMs = retryAfter ?? rateLimitBackoffMs[Math.min(attempt - 1, rateLimitBackoffMs.length - 1)];
+              throw new TypeError('Failed to fetch module (429)');
+            }
+            if (!probe.ok && probe.status !== 405) {
+              throw new TypeError(`Failed to fetch module (${probe.status})`);
+            }
           }
           return await import(/* webpackIgnore: true */ url);
         } catch (error) {
           lastError = error;
           const reason = error instanceof Error ? error.message : '';
-          const transientFetch = error instanceof TypeError && /fetch|import|module|load|network/i.test(reason);
+          const isRateLimited = /\b429\b/.test(reason);
+          const transientFetch = error instanceof TypeError && /fetch|import|module|load|network|429/i.test(reason);
           if (!transientFetch || attempt === totalAttempts - 1) throw error;
-          await new Promise(resolve => window.setTimeout(resolve, retryDelaysMs[attempt]));
+          const delay = isRateLimited
+            ? Math.max(nextDelayMs, rateLimitBackoffMs[Math.min(attempt, rateLimitBackoffMs.length - 1)])
+            : nextDelayMs;
+          const jitter = Math.round(Math.random() * 450);
+          await waitMs(delay + jitter);
         }
       }
       throw lastError;
@@ -184,6 +238,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
         reason === 'WebGL initialization failed' ? 'WebGL couldn’t start. Enable browser hardware acceleration and reload.'
           : reason === 'Venus could not load' ? 'Venus’s character model couldn’t load. Reload to try again.'
           : reason === 'CUPID models could not load' ? 'The CUPID character models couldn’t load. Reload to try again.'
+          : /\b429\b/.test(reason) ? 'The server is temporarily busy loading 3D files. Wait a moment and try again.'
           : error instanceof TypeError && /fetch|import|module|load|network/i.test(reason) ? 'The scene’s 3D files couldn’t download. Reload to try again.'
           : 'The scene encountered a startup error. Reload to try again.',
       );

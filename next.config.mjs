@@ -1,6 +1,22 @@
 /** @type {import('next').NextConfig} */
 const baseConfig = {
   output: 'standalone',
+  async headers() {
+    return [
+      {
+        source: '/episode-one.js',
+        headers: [
+          { key: 'Cache-Control', value: 'public, max-age=300, stale-while-revalidate=600' },
+        ],
+      },
+      {
+        source: '/episode-one/:path*',
+        headers: [
+          { key: 'Cache-Control', value: 'public, max-age=300, stale-while-revalidate=600' },
+        ],
+      },
+    ];
+  },
   images: {
     remotePatterns: [
       {
