@@ -1,7 +1,7 @@
 export default function MissionGuidance() {
   return (
     <div
-      id="mission-guidance"
+      id="mission-guidance" data-tutorial-hud="objectives"
       role="status"
       aria-live="polite"
       aria-atomic="true"

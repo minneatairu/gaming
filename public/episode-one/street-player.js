@@ -533,6 +533,7 @@ export function createStreetPlayer({
     vehicleTop,
     cameraCast,
     vehicleCameraCast,
+    get lookAngles() { return { yaw: perspective === 'third' ? orbitYaw : player.a, pitch: presets[perspective].elevation }; },
     get perspective() {
       return perspective;
     },

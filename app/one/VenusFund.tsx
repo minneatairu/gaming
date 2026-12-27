@@ -325,6 +325,7 @@ export default function VenusFund() {
   const panel = useRef<HTMLDetailsElement>(null);
   useEffect(() => {
     function collect(event: Event) {
+      if (document.querySelector('.episode-one')?.getAttribute('data-tutorial-active') === 'true') return;
       credit((event as CustomEvent<BronzeSale>).detail);
     }
     window.addEventListener("bbl-fund-pickup", collect);
@@ -401,7 +402,7 @@ export default function VenusFund() {
   return <>
     <details
       ref={panel}
-      className="venus-fund"
+      className="venus-fund" data-tutorial-hud="funding"
       data-label={label}
       data-percent={percent}
       data-lots={lots}

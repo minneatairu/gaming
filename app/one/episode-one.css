@@ -7265,3 +7265,122 @@ dialog#tactical-map-dialog:not([open]) {
 }
 
 
+
+/* Tutorial visibility belongs to each HUD group, so later stages can reveal
+   one group without restoring mission activity or overriding its normal state. */
+.episode-one[data-tutorial-active="true"] [data-tutorial-hud]:not([data-tutorial-revealed]) {
+    display: none !important;
+}
+#gameplay-tutorial[hidden] { display: none; }
+#gameplay-tutorial {
+    position: absolute;
+    inset: 0;
+    z-index: 120;
+    pointer-events: none;
+    color: #faf4e8;
+    font-family: var(--app-font);
+    font-size: clamp(0.72rem, 1.2vw, 0.9rem);
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-shadow: 0 1px 5px #000;
+    -webkit-text-stroke: 0;
+}
+.gameplay-tutorial-label,
+#skip-gameplay-tutorial {
+    position: absolute;
+    top: calc(env(safe-area-inset-top, 0px) + 20px);
+    padding: 10px 14px;
+    border-radius: 4px;
+    background: rgb(9 9 9 / 72%);
+}
+.gameplay-tutorial-label { left: calc(env(safe-area-inset-left, 0px) + 16px); }
+#skip-gameplay-tutorial {
+    right: calc(env(safe-area-inset-right, 0px) + 16px);
+    min-height: 44px;
+    border: 1px solid rgb(250 244 232 / 35%);
+    color: inherit;
+    font: inherit;
+    letter-spacing: inherit;
+    pointer-events: auto;
+    cursor: pointer;
+}
+#skip-gameplay-tutorial:hover { background: rgb(9 9 9 / 90%); }
+#skip-gameplay-tutorial:focus-visible { outline: 2px solid #E9B5CB; outline-offset: 3px; }
+
+#gameplay-tutorial-prompt {
+    position: absolute;
+    top: calc(env(safe-area-inset-top, 0px) + 78px);
+    left: 50%;
+    width: max-content;
+    max-width: min(620px, calc(100% - 32px));
+    box-sizing: border-box;
+    padding: 14px 20px;
+    border: 1px solid rgb(250 244 232 / 12%);
+    border-radius: 6px;
+    background: rgb(9 9 9 / 64%);
+    color: #f6efe4;
+    font-family: var(--app-font);
+    /* Contextual gameplay prompts are .84rem: this is 28% larger. */
+    font-size: 1.0752rem;
+    font-weight: 700;
+    line-height: 1.35;
+    letter-spacing: 0.02em;
+    text-align: center;
+    transform: translateX(-50%) translateY(-4px);
+    opacity: 0;
+    transition: opacity 180ms ease, transform 180ms ease;
+}
+#gameplay-tutorial-prompt[data-visible="true"] {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+}
+#gameplay-tutorial-instruction { margin: 0; }
+#gameplay-tutorial-keycaps {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 7px;
+    margin-top: 10px;
+}
+#gameplay-tutorial-keycaps:empty { display: none; }
+.gameplay-tutorial-keycap {
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    box-sizing: border-box;
+    min-width: 28px;
+    min-height: 28px;
+    padding: 3px 8px;
+    border: 1.25px solid rgb(246 239 228 / 88%);
+    border-radius: 4px;
+    font-family: var(--app-font);
+    font-size: 0.9472rem;
+    line-height: 1;
+    letter-spacing: 0.04em;
+    text-shadow: 0 1px 3px rgb(0 0 0 / 90%);
+}
+@media (prefers-reduced-motion: reduce) {
+    #gameplay-tutorial-prompt { transition: none; }
+}
+#gameplay-tutorial-skip-hint {
+    margin-left: 6px;
+    padding: 2px 4px;
+    border: 1px solid rgb(250 244 232 / 50%);
+    border-radius: 3px;
+    font: inherit;
+    font-size: 0.8em;
+}
+@media (max-width: 400px) {
+    .gameplay-tutorial-label,
+    #skip-gameplay-tutorial {
+        padding-inline: 8px;
+        font-size: 0.65rem;
+        letter-spacing: 0.05em;
+    }
+    .gameplay-tutorial-label { left: calc(env(safe-area-inset-left, 0px) + 12px); }
+    #skip-gameplay-tutorial { right: calc(env(safe-area-inset-right, 0px) + 12px); }
+}
+.episode-entry[data-cinematic="true"] #gameplay-tutorial,
+.episode-entry-scene[aria-hidden="true"] #gameplay-tutorial {
+    visibility: hidden;
+}

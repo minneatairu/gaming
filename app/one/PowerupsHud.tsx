@@ -43,7 +43,7 @@ export const POWERUPS: PowerupMeta[] = [
 export default function PowerupsHud() {
   return (
     <div
-      id="powerups-hud"
+      id="powerups-hud" data-tutorial-hud="powerups"
       role="toolbar"
       aria-label="Power-ups"
       aria-orientation="vertical"
