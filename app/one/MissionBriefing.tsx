@@ -156,6 +156,13 @@ type Props = {
   fadingOut?: boolean;
   targetAmount?: number;
   mission?: SisterhoodMission | null;
+  portraits?: Partial<Record<SisterhoodMemberId, string>>;
+};
+
+type Sb2PortraitsBridge = {
+  getSnapshot?: () => Partial<Record<SisterhoodMemberId, string>>;
+  subscribe?: (listener: (snapshot: Partial<Record<SisterhoodMemberId, string>>) => void) => () => void;
+  ensureAll?: () => Promise<Partial<Record<SisterhoodMemberId, string>>>;
 };
 
 export default function MissionBriefing({
@@ -172,7 +179,41 @@ export default function MissionBriefing({
   fadingOut = false,
   targetAmount,
   mission: missionProp,
+  portraits: portraitsProp,
 }: Props) {
+  const [cachedPortraits, setCachedPortraits] = useState<Partial<Record<SisterhoodMemberId, string>>>(() => {
+    if (typeof window === 'undefined') return {};
+    const bridge = (window as Window & { __sb2PortraitsBridge?: Sb2PortraitsBridge }).__sb2PortraitsBridge;
+    return bridge?.getSnapshot?.() ?? {};
+  });
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const win = window as Window & { __sb2PortraitsBridge?: Sb2PortraitsBridge };
+    const syncFromBridge = () => {
+      const snap = win.__sb2PortraitsBridge?.getSnapshot?.();
+      if (snap) setCachedPortraits(snap);
+    };
+    syncFromBridge();
+    const unsub = win.__sb2PortraitsBridge?.subscribe?.(snapshot => {
+      setCachedPortraits(snapshot);
+    });
+    const onPortraitsUpdated = (event: Event) => {
+      const detail = (event as CustomEvent<Partial<Record<SisterhoodMemberId, string>>>).detail;
+      if (detail && typeof detail === 'object') setCachedPortraits(detail);
+    };
+    window.addEventListener('sb2-portraits-updated', onPortraitsUpdated);
+    return () => {
+      unsub?.();
+      window.removeEventListener('sb2-portraits-updated', onPortraitsUpdated);
+    };
+  }, []);
+
+  const resolvedPortraits = useMemo<Partial<Record<SisterhoodMemberId, string>>>(
+    () => (portraitsProp ? { ...cachedPortraits, ...portraitsProp } : cachedPortraits),
+    [cachedPortraits, portraitsProp],
+  );
+
   const contextMission = useSisterhoodMission();
   const contextTarget = useFundingTarget();
   const activeMission = missionProp ?? contextMission;
@@ -374,6 +415,7 @@ export default function MissionBriefing({
                       member={member}
                       selected={selected}
                       illuminated={illuminated}
+                      portraitOverride={resolvedPortraits[member.id] ?? null}
                     />
                   </li>
                 );

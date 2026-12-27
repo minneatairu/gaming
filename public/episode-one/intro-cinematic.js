@@ -29,20 +29,61 @@ export const INTRO_SHOTS = Object.freeze([
 ]);
 
 /**
- * Modular 7-member formation layout for Shots 4, 5, and 7.
- * Venus stands centered at (0, 0) while SB²-2 through SB²-7 flank symmetrically
- * in an editorial V-formation outside the future Unconditional Cathedral.
+ * Modular 7-member staggered formation layout for Shots 4 and 5.
+ * Venus stands centrally at offsetX = 0 while three members flank each side
+ * (viewer left: SB²-2, SB²-3, SB²-4; viewer right: SB²-5, SB²-6, SB²-7)
+ * in a slightly staggered fashion-editorial chevron with offset idle phases.
  * Offsets are in local stage units (+X right, +Z forward toward camera).
  */
 export const SISTERHOOD_FORMATION_SLOTS = Object.freeze([
-  Object.freeze({ memberId: 'sb2-venus', role: 'Leader', offsetX: 0.0, offsetZ: 0.0 }),
-  Object.freeze({ memberId: 'sb2-2', role: 'Member', offsetX: -4.2, offsetZ: -1.4 }),
-  Object.freeze({ memberId: 'sb2-3', role: 'Member', offsetX: 4.2, offsetZ: -1.4 }),
-  Object.freeze({ memberId: 'sb2-4', role: 'Member', offsetX: -8.2, offsetZ: -3.2 }),
-  Object.freeze({ memberId: 'sb2-5', role: 'Member', offsetX: 8.2, offsetZ: -3.2 }),
-  Object.freeze({ memberId: 'sb2-6', role: 'Member', offsetX: -12.0, offsetZ: -5.2 }),
-  Object.freeze({ memberId: 'sb2-7', role: 'Member', offsetX: 12.0, offsetZ: -5.2 }),
+  Object.freeze({ memberId: 'sb2-venus', role: 'Leader', offsetX: 0.0, offsetZ: 0.55, yawOffset: 0.0, phaseOffset: 0.0, timeScale: 1.0 }),
+  Object.freeze({ memberId: 'sb2-4', role: 'Member', offsetX: -4.2, offsetZ: -1.25, yawOffset: 0.08, phaseOffset: 0.71, timeScale: 0.94 }),
+  Object.freeze({ memberId: 'sb2-5', role: 'Member', offsetX: 4.3, offsetZ: -1.65, yawOffset: -0.07, phaseOffset: 1.49, timeScale: 1.05 }),
+  Object.freeze({ memberId: 'sb2-3', role: 'Member', offsetX: -8.3, offsetZ: -3.05, yawOffset: 0.13, phaseOffset: 2.27, timeScale: 0.92 }),
+  Object.freeze({ memberId: 'sb2-6', role: 'Member', offsetX: 8.4, offsetZ: -2.65, yawOffset: -0.12, phaseOffset: 3.09, timeScale: 1.04 }),
+  Object.freeze({ memberId: 'sb2-2', role: 'Member', offsetX: -12.3, offsetZ: -4.45, yawOffset: 0.18, phaseOffset: 3.83, timeScale: 0.96 }),
+  Object.freeze({ memberId: 'sb2-7', role: 'Member', offsetX: 12.4, offsetZ: -4.95, yawOffset: -0.17, phaseOffset: 4.61, timeScale: 1.06 }),
 ]);
+
+/**
+ * Configurable stage placement and camera presets for Shots 4 and 5 so the
+ * entire Sisterhood group sequence can be relocated seamlessly when the
+ * Unconditional Cathedral exterior is constructed.
+ */
+export const DEFAULT_SISTERHOOD_CINEMATIC_CONFIG = Object.freeze({
+  fallbackStage: Object.freeze({
+    x: 0,
+    z: -44,
+    facingYaw: 0,
+  }),
+  shot4: Object.freeze({
+    fov: 45,
+    camForwardStart: 31.2,
+    camForwardEnd: 28.4,
+    camRightStart: -0.8,
+    camRightEnd: 0.0,
+    camHeightFactorStart: 0.50,
+    camHeightFactorEnd: 0.54,
+    targetRight: 0.0,
+    targetForward: -1.4,
+    targetHeightFactorStart: 0.39,
+    targetHeightFactorEnd: 0.42,
+  }),
+  shot5: Object.freeze({
+    fov: 39,
+    camForwardStart: 25.8,
+    camForwardEnd: 23.6,
+    camRightStart: 7.4,
+    camRightEnd: -3.6,
+    camHeightFactorStart: 0.36,
+    camHeightFactorEnd: 0.41,
+    targetRightStart: -1.0,
+    targetRightEnd: -2.2,
+    targetForward: -1.8,
+    targetHeightFactorStart: 0.47,
+    targetHeightFactorEnd: 0.51,
+  }),
+});
 
 const BRIEFING_ORBIT_SECONDS = 4.2;
 const BRIEFING_PULLBACK_START = 3.0;
@@ -239,6 +280,7 @@ export function resolveSisterhoodStage({
   street,
   ground = -6,
   cathedralAnchor = null,
+  sisterhoodConfig = null,
   scaleRatio = 1,
 } = {}) {
   const customAnchor = typeof cathedralAnchor === 'function' ? cathedralAnchor() : cathedralAnchor;
@@ -253,13 +295,14 @@ export function resolveSisterhoodStage({
     };
   }
 
-  // Modular fallback stage along open Igùn Street until the Unconditional Cathedral is constructed.
-  const z = -44 * scaleRatio;
-  const x = 0;
+  // Modular configurable fallback stage along open Igùn Street until the Unconditional Cathedral is constructed.
+  const fallback = sisterhoodConfig?.fallbackStage ?? DEFAULT_SISTERHOOD_CINEMATIC_CONFIG.fallbackStage;
+  const x = (Number.isFinite(fallback.x) ? fallback.x : 0) * scaleRatio;
+  const z = (Number.isFinite(fallback.z) ? fallback.z : -44) * scaleRatio;
   const lift = street?.elevation?.({ x, z }) ?? 0;
   return {
     anchor: { x, y: ground + lift, z },
-    facingYaw: 0,
+    facingYaw: Number.isFinite(fallback.facingYaw) ? fallback.facingYaw : 0,
     hasCathedral: false,
   };
 }
@@ -275,12 +318,30 @@ export function createIntroCinematic({
   reduced = () => false,
   viewport = null,
   cathedralAnchor = null,
+  sisterhoodConfig = null,
   sisterhoodActors = null,
+  sisterhoodEnsemble = null,
+  onSisterhoodStaged = null,
   onState = () => {},
   onEnter = () => {},
   onExit = () => {},
 } = {}) {
   const vec = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
+
+  const mergedSisterhoodConfig = {
+    fallbackStage: {
+      ...DEFAULT_SISTERHOOD_CINEMATIC_CONFIG.fallbackStage,
+      ...(sisterhoodConfig?.fallbackStage || {}),
+    },
+    shot4: {
+      ...DEFAULT_SISTERHOOD_CINEMATIC_CONFIG.shot4,
+      ...(sisterhoodConfig?.shot4 || {}),
+    },
+    shot5: {
+      ...DEFAULT_SISTERHOOD_CINEMATIC_CONFIG.shot5,
+      ...(sisterhoodConfig?.shot5 || {}),
+    },
+  };
 
   let active = false;
   let replayMode = false;
@@ -294,6 +355,10 @@ export function createIntroCinematic({
   let lastSnapshot = computeIntroSnapshot(0);
   let lastSubshot = '';
   let lastPhase = '';
+  let ensemblePrewarmed = false;
+  let ensembleStaged = false;
+  let ensembleStagingToken = 0;
+  let sisterhoodStagedNotified = false;
 
   const venusPos = vec();
   const prevVenusPos = vec();
@@ -428,37 +493,138 @@ export function createIntroCinematic({
       street,
       ground,
       cathedralAnchor,
+      sisterhoodConfig: mergedSisterhoodConfig,
       scaleRatio: worldScaleRatio(),
     });
   }
 
-  function poseSisterhoodFormation(stage, delta, visible) {
+  function resolveEnsemble() {
+    return typeof sisterhoodEnsemble === 'function' ? sisterhoodEnsemble() : sisterhoodEnsemble;
+  }
+
+  function prewarmSisterhoodEnsemble() {
+    if (ensemblePrewarmed) return;
+    const ensemble = resolveEnsemble();
+    if (!ensemble?.ensureMembers) return;
+    ensemblePrewarmed = true;
+    // Lazily clone & bind the 6 additional SB² members offscreen during Shots 1–3 so
+    // they activate instantaneously on Shot 4 without any frame hitch or extra GLB loads.
+    Promise.resolve(ensemble.ensureMembers(undefined, 'B')).catch(() => {
+      ensemblePrewarmed = false;
+    });
+  }
+
+  function computeSlotWorldTransform(stage, slot) {
     const cosY = Math.cos(stage.facingYaw);
     const sinY = Math.sin(stage.facingYaw);
+    const wx = stage.anchor.x + slot.offsetX * cosY + slot.offsetZ * sinY;
+    const wz = stage.anchor.z - slot.offsetX * sinY + slot.offsetZ * cosY;
+    const wy = ground + (street?.elevation?.({ x: wx, z: wz }) ?? 0);
+    const yaw = stage.facingYaw + (slot.yawOffset || 0);
+    return { wx, wy, wz, yaw };
+  }
 
+  function stageEnsembleInFormation(stage) {
+    const ensemble = resolveEnsemble();
+    if (!ensemble) return;
+    if (ensembleStaged) return;
+
+    const token = ++ensembleStagingToken;
+    ensembleStaged = true;
+
+    const placeMembers = () => {
+      if (!active || !ensembleStaged || token !== ensembleStagingToken) return;
+      for (const slot of SISTERHOOD_FORMATION_SLOTS) {
+        if (slot.memberId === 'sb2-venus') continue;
+        const member = ensemble.getMember?.(slot.memberId);
+        if (!member) continue;
+        const { wx, wy, wz, yaw } = computeSlotWorldTransform(stage, slot);
+        member.setPosition(wx, wy, wz);
+        member.setRotationY(yaw);
+        member.setActive(true);
+        member.setAnimation('idle', {
+          timeScale: slot.timeScale ?? 1,
+          phaseOffset: slot.phaseOffset ?? 0,
+        });
+        member.update(0);
+      }
+      if (!sisterhoodStagedNotified) {
+        sisterhoodStagedNotified = true;
+        onSisterhoodStaged?.();
+      }
+    };
+
+    // Check if all 6 members already have form 'B' loaded synchronously so there is zero async frame gap.
+    const allLoaded = SISTERHOOD_FORMATION_SLOTS.every(slot => {
+      if (slot.memberId === 'sb2-venus') return true;
+      const member = ensemble.getMember?.(slot.memberId);
+      return Boolean(member && member.loadedForms?.includes?.('B'));
+    });
+
+    if (allLoaded) {
+      placeMembers();
+    } else if (ensemble.ensureMembers) {
+      Promise.resolve(ensemble.ensureMembers(undefined, 'B'))
+        .then(placeMembers)
+        .catch(() => {
+          if (token === ensembleStagingToken) ensembleStaged = false;
+        });
+    } else {
+      placeMembers();
+    }
+  }
+
+  function poseVenusSoloAtStage(stage, delta, visible) {
     venusPos.set(stage.anchor.x, stage.anchor.y, stage.anchor.z);
     prevVenusPos.copy(venusPos);
     if (player?.visibleModel) {
       player.poseForCinematic(venusPos, stage.facingYaw, delta, visible, false);
     }
+  }
 
-    // Modular hook: when future SB² member actors (sb2-2..sb2-7) are provided,
-    // position them automatically along SISTERHOOD_FORMATION_SLOTS flanking Venus.
+  function poseSisterhoodFormation(stage, delta, visible) {
+    const venusSlot = SISTERHOOD_FORMATION_SLOTS[0];
+    const venusTransform = computeSlotWorldTransform(stage, venusSlot);
+    venusPos.set(venusTransform.wx, venusTransform.wy, venusTransform.wz);
+    prevVenusPos.copy(venusPos);
+    if (player?.visibleModel) {
+      player.poseForCinematic(venusPos, venusTransform.yaw, delta, visible, false);
+    }
+
+    // Activate & advance the six real Phase 4B.1 SB² ensemble members during Shots 4 and 5 only.
+    const ensemble = resolveEnsemble();
+    if (ensemble) {
+      if (visible) {
+        stageEnsembleInFormation(stage);
+        if (delta > 0) ensemble.update?.(delta);
+      } else {
+        hideAdditionalSisterhoodActors();
+      }
+    }
+
+    // Modular compatibility hook for custom actor maps (used in unit tests or future overrides).
     const actors = typeof sisterhoodActors === 'function' ? sisterhoodActors() : sisterhoodActors;
     if (!actors) return;
     for (const slot of SISTERHOOD_FORMATION_SLOTS) {
       if (slot.memberId === 'sb2-venus') continue;
       const actor = typeof actors.get === 'function' ? actors.get(slot.memberId) : actors[slot.memberId];
       if (!actor || typeof actor.poseForCinematic !== 'function') continue;
-      const wx = stage.anchor.x + slot.offsetX * cosY + slot.offsetZ * sinY;
-      const wz = stage.anchor.z - slot.offsetX * sinY + slot.offsetZ * cosY;
-      const wy = ground + (street?.elevation?.({ x: wx, z: wz }) ?? 0);
+      const { wx, wy, wz, yaw } = computeSlotWorldTransform(stage, slot);
       slotPosScratch.set(wx, wy, wz);
-      actor.poseForCinematic(slotPosScratch, stage.facingYaw, delta, visible, false);
+      actor.poseForCinematic(slotPosScratch, yaw, delta, visible, false);
     }
   }
 
   function hideAdditionalSisterhoodActors() {
+    ensembleStagingToken += 1;
+    if (ensembleStaged) {
+      ensembleStaged = false;
+    }
+    const ensemble = resolveEnsemble();
+    if (ensemble && typeof ensemble.deactivateAll === 'function') {
+      ensemble.deactivateAll();
+    }
+
     const actors = typeof sisterhoodActors === 'function' ? sisterhoodActors() : sisterhoodActors;
     if (!actors) return;
     for (const slot of SISTERHOOD_FORMATION_SLOTS) {
@@ -616,7 +782,7 @@ export function createIntroCinematic({
     applyCamera(desiredCam, desiredTarget, delta, cut);
   }
 
-  // Shot 4 — Introduce the Sisterhood: Symmetrical wide group composition (Venus centered + 6 flanking slots)
+  // Shot 4 — Introduce the Sisterhood: Wide fashion-editorial group composition featuring all 7 SB² members
   function evaluateSisterhood(snapshot, delta, cut) {
     if (bronzeMesh) bronzeMesh.visible = false;
     const stage = currentStage();
@@ -626,11 +792,12 @@ export function createIntroCinematic({
     const st = easeInOutCubic(snapshot.actProgress);
     const cosY = Math.cos(stage.facingYaw);
     const sinY = Math.sin(stage.facingYaw);
+    const cfg = mergedSisterhoodConfig.shot4;
 
-    // Wide symmetrical low-hero framing with room for Venus + 6 flanking SB² members and Unconditional Cathedral backdrop.
-    const camForward = lerp(29.5, 24.5, st);
-    const camRight = lerp(-1.2, 0.0, st);
-    const camHeight = lerp(h * 0.48, h * 0.56, st);
+    // Wide symmetrical framing showing all 7 staggered SB² members clearly above the bottom-center text.
+    const camForward = lerp(cfg.camForwardStart, cfg.camForwardEnd, st);
+    const camRight = lerp(cfg.camRightStart, cfg.camRightEnd, st);
+    const camHeight = lerp(h * cfg.camHeightFactorStart, h * cfg.camHeightFactorEnd, st);
 
     desiredCam.set(
       stage.anchor.x + camRight * cosY + camForward * sinY,
@@ -638,16 +805,17 @@ export function createIntroCinematic({
       stage.anchor.z - camRight * sinY + camForward * cosY,
     );
     desiredTarget.set(
-      stage.anchor.x,
-      stage.anchor.y + lerp(h * 0.54, h * 0.58, st),
-      stage.anchor.z,
+      stage.anchor.x + cfg.targetRight * cosY + cfg.targetForward * sinY,
+      stage.anchor.y + lerp(h * cfg.targetHeightFactorStart, h * cfg.targetHeightFactorEnd, st),
+      stage.anchor.z - cfg.targetRight * sinY + cfg.targetForward * cosY,
     );
 
-    setCameraFov(43);
+    street?.setCinematicSightline?.(desiredCam, desiredTarget);
+    setCameraFov(cfg.fov);
     applyCamera(desiredCam, desiredTarget, delta, cut);
   }
 
-  // Shot 5 — Collective Ambition: Closer editorial 3/4 continuation of the Sisterhood composition
+  // Shot 5 — Collective Ambition: Distinct low-angle lateral tracking shot across the same 7-member formation
   function evaluateAmbition(snapshot, delta, cut) {
     if (bronzeMesh) bronzeMesh.visible = false;
     const stage = currentStage();
@@ -657,12 +825,13 @@ export function createIntroCinematic({
     const st = easeInOutCubic(snapshot.actProgress);
     const cosY = Math.cos(stage.facingYaw);
     const sinY = Math.sin(stage.facingYaw);
+    const cfg = mergedSisterhoodConfig.shot5;
 
-    // Closer 3/4 push-in keeping left-aligned copy legible while framing Venus / Sisterhood heroically right-of-center.
-    const camForward = lerp(17.8, 14.6, st);
-    const camRight = lerp(-7.2, -4.6, st);
-    const camHeight = lerp(h * 0.60, h * 0.68, st);
-    const targetRight = -1.6;
+    // Closer slightly low-angle fashion-editorial lateral glide across all 7 members, balanced clear of bottom-left copy.
+    const camForward = lerp(cfg.camForwardStart, cfg.camForwardEnd, st);
+    const camRight = lerp(cfg.camRightStart, cfg.camRightEnd, st);
+    const camHeight = lerp(h * cfg.camHeightFactorStart, h * cfg.camHeightFactorEnd, st);
+    const targetRight = lerp(cfg.targetRightStart, cfg.targetRightEnd, st);
 
     desiredCam.set(
       stage.anchor.x + camRight * cosY + camForward * sinY,
@@ -670,17 +839,19 @@ export function createIntroCinematic({
       stage.anchor.z - camRight * sinY + camForward * cosY,
     );
     desiredTarget.set(
-      stage.anchor.x + targetRight * cosY,
-      stage.anchor.y + lerp(h * 0.62, h * 0.68, st),
-      stage.anchor.z - targetRight * sinY,
+      stage.anchor.x + targetRight * cosY + cfg.targetForward * sinY,
+      stage.anchor.y + lerp(h * cfg.targetHeightFactorStart, h * cfg.targetHeightFactorEnd, st),
+      stage.anchor.z - targetRight * sinY + cfg.targetForward * cosY,
     );
 
-    setCameraFov(38);
+    street?.setCinematicSightline?.(desiredCam, desiredTarget);
+    setCameraFov(cfg.fov);
     applyCamera(desiredCam, desiredTarget, delta, cut);
   }
 
   // Shot 6 — Unconditional Repatriation: Golden Benin Bronze close-up & controlled orbital movement
   function evaluateBronze(snapshot, delta, cut) {
+    street?.setCinematicSightline?.(null);
     ensureBronzeProp();
     if (bronzeMesh) {
       bronzeMesh.visible = true;
@@ -689,7 +860,7 @@ export function createIntroCinematic({
       bronzeMesh.rotation.y = snapshot.time * 0.35;
     }
 
-    // Keep Venus & any Sisterhood actors out of the Bronze close-up frame.
+    // Deactivate the six additional SB² instances immediately after Shot 5 and keep Venus clear of the Bronze frame.
     if (player?.visibleModel) {
       player.poseForCinematic(venusPos, Math.PI, 0, false, false);
     }
@@ -719,11 +890,13 @@ export function createIntroCinematic({
     applyCamera(desiredCam, desiredTarget, delta, cut);
   }
 
-  // Shot 7 — FUND / HOLD Decision: Stationary hero shot facing Venus / Sisterhood stage
+  // Shot 7 — FUND / HOLD Decision: Stationary hero shot facing Venus (six additional SB² instances stay deactivated after Shot 5)
   function evaluateDecision(snapshot, delta, cut) {
+    street?.setCinematicSightline?.(null);
     if (bronzeMesh) bronzeMesh.visible = false;
     const stage = currentStage();
-    poseSisterhoodFormation(stage, delta, true);
+    hideAdditionalSisterhoodActors();
+    poseVenusSoloAtStage(stage, delta, true);
 
     const h = Number.isFinite(player?.height) && player.height > 0 ? player.height : 11;
     const st = snapshot.actProgress; // 0 -> 1 over decisionSettleDuration, then holds at 1 forever!
@@ -940,12 +1113,14 @@ export function createIntroCinematic({
     cameraSeeded = false;
     lastPhase = '';
     lastSubshot = '';
+    sisterhoodStagedNotified = false;
     prevVenusPos.set(0, ground, venusStartZ());
     venusPos.copy(prevVenusPos);
     player?.clearInput?.();
     if (controls) controls.enabled = false;
     camera?.clearViewOffset?.();
     onEnter({ replay: replayMode });
+    prewarmSisterhoodEnsemble();
 
     const snap = computeIntroSnapshot(0, { replay: replayMode });
     evaluateOpening(snap, 0);

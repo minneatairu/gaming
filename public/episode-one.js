@@ -2,7 +2,7 @@ import { createGumAudio } from '/episode-one/gum-audio.js?v=realistic-pop-only';
 import { createBblCinematic } from '/episode-one/bbl-cinematic.js?v=realistic-door-v1';
 import { createClinicDoor } from '/episode-one/clinic-door.js?v=realistic-door-v1';
 import { playClinicDoorSound } from '/episode-one/clinic-door-audio.js?v=realistic-door-v1';
-import { createIntroCinematic } from '/episode-one/intro-cinematic.js?v=sb2-phase2-v1';
+import { createIntroCinematic } from '/episode-one/intro-cinematic.js?v=sb2-cinematic-v1';
 import { createAuctionChances } from '/episode-one/auction-chances.js?v=sb2-phase4a-v1';
 import { createNotifications } from '/episode-one/notifications.js?v=starred-bronzes-v1';
 import { createBehaviorCoach } from '/episode-one/behavior-coach.js?v=sb2-phase4a-v1';
@@ -28,13 +28,14 @@ import { createMetalEnvironment, addCupidLighting, applySceneToneMapping, DESKTO
 import { createIdiaShadowFollow } from '/episode-one/idia-shadow-follow.js?v=20261018';
 import { createCupidFinishes, finishCupidMesh, chooseCupidColor, chooseOrangeCupidCount } from '/episode-one/cast.js?v=chameleon-cupid-color-v1';
 import { createStylePreview } from '/episode-one/style-preview.js?v=medals';
-import { createVenusStyle } from '/episode-one/venus-style.js?v=jewelry';
+import { createVenusStyle } from '/episode-one/venus-style.js?v=sb2-cinematic-v1';
 import { createPlayerMenu } from '/episode-one/player-menu.js?v=hud-refinement-v1';
 import { createIdiaPlayer, MODEL_URL, Q_MODEL_URL } from '/episode-one/idia-player.js?v=sb2-characters-v1';
 import { createInteractionPromptController } from '/episode-one/interaction-prompts.js?v=starred-bronzes-v1';
 import { createStarredBronzesStore, starIconSvg, resolveBronzeThumbnail } from '/episode-one/starred-bronzes.js?v=starred-bronzes-v1';
 import { sb2ColorPresets } from '/episode-one/sb2-presets.js?v=sb2-characters-v1';
 import { createSharedCharacterAssetStore, createSb2Ensemble } from '/episode-one/sb2-characters.js?v=sb2-characters-v1';
+import { createSb2PortraitCache } from '/episode-one/sb2-portraits.js?v=sb2-cinematic-v1';
 import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-characters-v1';
 
         import * as THREE from 'three';
@@ -2409,6 +2410,23 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
                 return GROUND_LEVEL + street.elevation(sb2GroundProbe);
             },
         });
+        const sb2PortraitCache = createSb2PortraitCache({
+            THREE,
+            scene,
+            renderer,
+            idiaPlayer,
+            ensemble: sb2Ensemble,
+            venusStyle,
+            colorRegistry: sb2ColorPresets,
+            renderMainFrame: renderEpisodeFrame,
+        });
+        if (typeof window !== 'undefined') {
+            window.__sb2PortraitsBridge = {
+                getSnapshot: () => sb2PortraitCache.getSnapshot(),
+                subscribe: listener => sb2PortraitCache.subscribe(listener),
+                ensureAll: options => sb2PortraitCache.ensureAll(options),
+            };
+        }
         let hiddenPreviewGuards = [];
         function ensureSb2DevPreview() {
             sb2DevPreview ??= createSb2DevPreview({
@@ -4608,6 +4626,11 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
                 controls,
                 street,
                 player: idiaPlayer,
+                sisterhoodEnsemble: sb2Ensemble,
+                onSisterhoodStaged: () => {
+                    // Capture & cache all seven 3D bust portraits while the ensemble is already staged in Shots 4–5.
+                    void sb2PortraitCache.ensureAll();
+                },
                 ground: GROUND_LEVEL,
                 reduced: () => settings.reduced,
                 viewport: () => ({
@@ -4718,6 +4741,15 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
 
         export function getSb2ColorPresets() {
             return sb2ColorPresets;
+        }
+
+        export async function ensureSisterhoodPortraits(options = {}) {
+            await ready;
+            return sb2PortraitCache.ensureAll(options);
+        }
+
+        export function getSisterhoodPortraits() {
+            return sb2PortraitCache.getSnapshot();
         }
 
         window.addEventListener('keydown', event => {

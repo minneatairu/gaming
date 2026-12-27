@@ -140,22 +140,31 @@ type ZeroPortalProps = {
 const LEOPARD_TEXTURE_URL =
   'https://www.dropbox.com/scl/fi/1v2xe2wfj87kc6srmoud9/background2.jpeg?rlkey=7m8wdsq7d9psoh9n0mtlzgrl5&raw=1';
 
+function computeYearLayout(w: number, h: number) {
+  const fontSize = Math.min(w * 0.34, h * 0.50, 440);
+  // Shift 2097 slightly below 50% by half the kicker+gap offset so the combined
+  // "200 YEARS LATER" + "2097" lockup sits optically centered in the viewport.
+  const textCenterY = h * 0.5 + fontSize * 0.045;
+  const baselineY = textCenterY + fontSize * 0.355;
+  const kickerTopPx = textCenterY - fontSize * 0.43;
+  return { fontSize, textCenterY, baselineY, kickerTopPx };
+}
+
 function ZeroPortal({ zoomProgress, reduced }: ZeroPortalProps) {
   const baseId = useId().replace(/:/g, '');
   const maskId = `${baseId}-mask`;
   const vignetteId = `${baseId}-vignette`;
   const textRef = useRef<SVGTextElement>(null);
   const [viewport, setViewport] = useState({ w: 1280, h: 720 });
+  const initialLayout = computeYearLayout(1280, 720);
   const [zeroBox, setZeroBox] = useState({
-    cx: 640 - 320 * 0.22,
-    cy: 720 * 0.44,
-    rx: 320 * 0.19,
-    ry: 320 * 0.29,
+    cx: 640 - initialLayout.fontSize * 0.21,
+    cy: initialLayout.textCenterY,
+    rx: initialLayout.fontSize * 0.195,
+    ry: initialLayout.fontSize * 0.305,
   });
 
-  const fontSize = Math.min(viewport.w * 0.34, viewport.h * 0.50, 440);
-  const textCenterY = viewport.h * 0.44;
-  const baselineY = textCenterY + fontSize * 0.355;
+  const { fontSize, baselineY, kickerTopPx } = computeYearLayout(viewport.w, viewport.h);
 
   const measureZero = useCallback(() => {
     if (typeof window === 'undefined') return;
@@ -163,12 +172,11 @@ function ZeroPortal({ zoomProgress, reduced }: ZeroPortalProps) {
     const h = window.innerHeight || 720;
     setViewport(prev => (prev.w === w && prev.h === h ? prev : { w, h }));
 
-    const nextFontSize = Math.min(w * 0.34, h * 0.50, 440);
-    const nextBaselineY = h * 0.44 + nextFontSize * 0.355;
+    const { fontSize: nextFontSize, textCenterY: nextCenterY, baselineY: nextBaselineY } = computeYearLayout(w, h);
     const textEl = textRef.current;
 
     let cx = w * 0.5 - nextFontSize * 0.21;
-    let cy = h * 0.44;
+    let cy = nextCenterY;
     let rx = nextFontSize * 0.195;
     let ry = nextFontSize * 0.305;
 
@@ -309,7 +317,7 @@ function ZeroPortal({ zoomProgress, reduced }: ZeroPortalProps) {
         className="prologue-kicker intro-year-kicker"
         style={{
           opacity: kickerOpacity,
-          top: `${Math.max(12, ((textCenterY - fontSize * 0.48) / viewport.h) * 100)}%`,
+          top: `${Math.max(12, (kickerTopPx / viewport.h) * 100)}%`,
         }}
       >
         200 YEARS LATER

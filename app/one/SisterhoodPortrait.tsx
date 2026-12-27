@@ -175,11 +175,14 @@ type PortraitMemberLike = Readonly<{
 export function SisterhoodPortraitOval({
   member,
   className = 'sb2-portrait-oval',
+  portraitOverride = null,
 }: {
   member: PortraitMemberLike;
   className?: string;
+  portraitOverride?: string | null;
 }) {
-  const portraitSrc = member.portrait || (member.id === 'sb2-venus' ? VENUS_LIKENESS_PORTRAIT_SRC : null);
+  const explicitPortrait = portraitOverride || member.portrait;
+  const portraitSrc = explicitPortrait || (member.id === 'sb2-venus' ? VENUS_LIKENESS_PORTRAIT_SRC : null);
   const isVenus = member.id === 'sb2-venus';
   const placeholderKey = (member.id in TEMPORARY_PLACEHOLDER_PROFILES
     ? member.id
@@ -193,7 +196,7 @@ export function SisterhoodPortraitOval({
           alt=""
           aria-hidden="true"
           draggable={false}
-          className={isVenus && !member.portrait ? 'sb2-portrait-img sb2-portrait-img--venus' : 'sb2-portrait-img'}
+          className={isVenus && !explicitPortrait ? 'sb2-portrait-img sb2-portrait-img--venus' : 'sb2-portrait-img'}
         />
       ) : (
         <TemporaryPlaceholderArtwork memberId={placeholderKey} />
@@ -206,12 +209,14 @@ type SisterhoodPortraitProps = {
   member: SisterhoodMember;
   selected: boolean;
   illuminated: boolean;
+  portraitOverride?: string | null;
 };
 
 export default function SisterhoodPortrait({
   member,
   selected,
   illuminated,
+  portraitOverride = null,
 }: SisterhoodPortraitProps) {
   return (
     <figure
@@ -220,7 +225,7 @@ export default function SisterhoodPortrait({
       data-selected={selected ? 'true' : 'false'}
       data-illuminated={illuminated ? 'true' : 'false'}
     >
-      <SisterhoodPortraitOval member={member} />
+      <SisterhoodPortraitOval member={member} portraitOverride={portraitOverride} />
       <figcaption className="sb2-portrait-label">
         <SisterhoodMemberLabel displayName={member.displayName} />
       </figcaption>

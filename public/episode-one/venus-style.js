@@ -75,6 +75,20 @@ export function createVenusStyle(THREE, loader, preview, cupidGold) {
   const maps = new WeakMap();
   const textures = new WeakMap();
 
+  const listeners = new Set();
+  function getSignature() {
+    const jewelrySig = jewelryOptions.map(({ id }) => `${id}:${style.jewelry[id] ? 1 : 0}`).join(',');
+    return `${style.print}|${style.metal}|${style.shoes}|${jewelrySig}`;
+  }
+  function notifyStyleChange() {
+    const signature = getSignature();
+    for (const listener of listeners) {
+      try {
+        listener({ style: { ...style, jewelry: { ...style.jewelry } }, signature });
+      } catch { /* Ignore subscriber errors. */ }
+    }
+  }
+
   function applyPrint(material, print) {
     if (!maps.has(material)) {
       tintPrint(material, tint);
@@ -88,7 +102,10 @@ export function createVenusStyle(THREE, loader, preview, cupidGold) {
     if (!textures.has(base)) textures.set(base, new Map());
     const variants = textures.get(base);
     if (!variants.has(print.texture)) {
-      const texture = new THREE.TextureLoader().load(print.texture, preview.invalidate, undefined, () => {
+      const texture = new THREE.TextureLoader().load(print.texture, () => {
+        preview.invalidate();
+        notifyStyleChange();
+      }, undefined, () => {
         variants.delete(print.texture);
         if (style.print === print.id) save({ ...style, print: defaults.print });
       });
@@ -128,7 +145,10 @@ export function createVenusStyle(THREE, loader, preview, cupidGold) {
     preview.showLook?.(Object.keys(options).some(key => style[key] !== defaults[key]) ||
       jewelryOptions.some(({ id }) => !style.jewelry[id] && character?.jewelry?.get(id)?.length));
     preview.invalidate();
-    if (!supported) return;
+    if (!supported) {
+      notifyStyleChange();
+      return;
+    }
     const { prints, metals, jewelry } = character;
     for (const [id, meshes] of jewelry ?? []) {
       for (const mesh of meshes) mesh.visible = style.jewelry[id];
@@ -152,6 +172,7 @@ export function createVenusStyle(THREE, loader, preview, cupidGold) {
         }
       }
       preview.invalidate();
+      notifyStyleChange();
     }
     const url = shoes.models[variant];
     if (!url) return display();
@@ -200,5 +221,11 @@ export function createVenusStyle(THREE, loader, preview, cupidGold) {
       refresh();
     },
     show: preview.show,
+    getSignature,
+    subscribe(listener) {
+      if (typeof listener !== 'function') return () => {};
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
   };
 }

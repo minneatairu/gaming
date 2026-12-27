@@ -58,6 +58,8 @@ type EpisodeSceneApi = {
     set: (memberId: string, update: { baseColor?: string; spotColor?: string }) => unknown;
     reset: (memberId?: string | null) => unknown;
   };
+  ensureSisterhoodPortraits?: (options?: { force?: boolean }) => Promise<Record<string, string>>;
+  getSisterhoodPortraits?: () => Record<string, string>;
 };
 
 export default function EpisodeEntry({ children }: { children: ReactNode }) {
@@ -119,7 +121,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!preparing || preparedScene.current) return;
-    const baseUrl = '/episode-one.js?v=restitution-pa-v3';
+    const baseUrl = '/episode-one.js?v=sb2-cinematic-v1';
     const retryDelaysMs = [450, 900, 1500, 2400, 3500];
     const importWithRetry = async (): Promise<EpisodeSceneApi & { ready: Promise<void> }> => {
       let lastError: unknown;
@@ -156,6 +158,8 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
         runSb2Benchmark: module.runSb2Benchmark,
         getSb2Ensemble: module.getSb2Ensemble,
         getSb2ColorPresets: module.getSb2ColorPresets,
+        ensureSisterhoodPortraits: module.ensureSisterhoodPortraits,
+        getSisterhoodPortraits: module.getSisterhoodPortraits,
       };
       sceneApiRef.current = api;
       setSceneError(null);
@@ -225,6 +229,22 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
   }, [replaying, screen, started]);
 
   const playSession = useRef<string | null>(null);
+
+  // Ensure cached 3D SB² character portraits are available for Shot 8 (even if the player skipped Shots 4–5).
+  useEffect(() => {
+    if (!(entering && !started && briefingShot === 8 && !briefingSkipped)) return;
+    let cancelled = false;
+    const ensure = (api: EpisodeSceneApi) => {
+      if (cancelled) return;
+      void api.ensureSisterhoodPortraits?.();
+    };
+    if (sceneApiRef.current) {
+      ensure(sceneApiRef.current);
+    } else if (introScenePromise.current) {
+      void introScenePromise.current.then(ensure).catch(() => {});
+    }
+    return () => { cancelled = true; };
+  }, [briefingShot, briefingSkipped, entering, started]);
 
   // Activate the live 3D Igùn Street orbit camera when Shot 9 begins (Shot 8 uses a dark minimal backdrop).
   useEffect(() => {
