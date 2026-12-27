@@ -28,13 +28,12 @@ export function createHeelClick() {
             }
         }
         contact(0, 0.43, 1);
-        contact(0.009, 0.105, 0.8);
-        contact(0.065 + Math.random() * 0.018, 0.19, 0.48);
+        // One impact per animation contact; delayed taps sound like extra steps.
         return buffer;
     }
 
     return function play(audioCtx, masterGainNode, trackSceneAudioNode = node => node, gainMultiplier = 1) {
-        if (audioCtx?.state !== 'running' || !masterGainNode) return;
+        if (audioCtx?.state !== 'running' || !masterGainNode || !(gainMultiplier > 0)) return;
         const strike = trackSceneAudioNode(audioCtx.createBufferSource());
         strike.buffer = heelBuffers[heelIndex] ??= makeHeelStrike(audioCtx, audioCtx.sampleRate);
         strike.playbackRate.value = (heelIndex % 2 ? 0.97 : 1.02) + Math.random() * 0.02;

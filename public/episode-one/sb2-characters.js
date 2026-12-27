@@ -1,3 +1,4 @@
+import { createWalkFootsteps } from './walk-footsteps.js';
 // SB² (Sisterhood of Benin Babes) lightweight cinematic character instances.
 //
 // Shares Venus's GLB model geometry, textures, and animation clips across all five
@@ -545,14 +546,7 @@ export function createSb2Ensemble({
     let currentAnim = 'idle';
     let animTimeScale = 1;
     let needsGroundAlign = true;
-    let walkFootHalf = null;
-
-    function walkHalfForAction(walkAction) {
-      const duration = walkAction?.getClip?.()?.duration || 0;
-      if (!(duration > 0)) return null;
-      const wrapped = ((walkAction.time % duration) + duration) % duration;
-      return wrapped < duration * 0.5;
-    }
+    const footsteps = new WeakMap();
 
     function getCurrentColors() {
       return colorRegistry.get(memberId) || { baseColor: '#F65AB0', spotColor: '#3154A5' };
@@ -602,9 +596,6 @@ export function createSb2Ensemble({
           }
         }
       }
-      walkFootHalf = currentAnim === 'walk' && chosen === prepared.walk
-        ? walkHalfForAction(prepared.walk)
-        : null;
     }
 
     function measureCurrentSoleLift(prepared) {
@@ -731,7 +722,6 @@ export function createSb2Ensemble({
           alignFormToGround(prepared);
         }
       } else {
-        walkFootHalf = null;
         for (const prepared of forms.values()) {
           prepared.mixer.stopAllAction();
         }
@@ -892,18 +882,15 @@ export function createSb2Ensemble({
       const dynamicGroundAlign = currentAnim === 'hop' || prepared.form === 'Q';
       if (dt > 0) {
         const trackHeel = currentAnim === 'walk' && prepared.walk && (prepared.form === 'B' || prepared.form === 'Q');
-        const prevHalf = trackHeel
-          ? (walkFootHalf !== null ? walkFootHalf : walkHalfForAction(prepared.walk))
-          : null;
+        const previousTime = prepared.walk?.time;
         prepared.mixer.update(dt);
-        if (trackHeel && prevHalf !== null) {
-          const nextHalf = walkHalfForAction(prepared.walk);
-          if (nextHalf !== null && nextHalf !== prevHalf) {
-            onHeelStrike?.();
+        if (trackHeel) {
+          let emitSteps = footsteps.get(prepared);
+          if (!emitSteps) {
+            emitSteps = createWalkFootsteps(THREE, prepared.model, prepared.mixer, onHeelStrike);
+            footsteps.set(prepared, emitSteps);
           }
-          walkFootHalf = nextHalf;
-        } else {
-          walkFootHalf = null;
+          emitSteps(prepared.walk, previousTime, dt);
         }
         if (dynamicGroundAlign || needsGroundAlign) {
           alignFormToGround(prepared);
