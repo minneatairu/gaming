@@ -9,6 +9,7 @@ export function createStreetPlayer({
   vehicles,
   cargoIndex,
   roofCargoHeight = () => 0,
+  vehicleVisualScale = 1,
   humpHeight,
   humpVehicleHeight,
   pedClearance,
@@ -97,7 +98,7 @@ export function createStreetPlayer({
   }
   function vehicleTop(v) {
     const base = v.roofHeight ?? (cargoIndex(v) >= 0 ? 3.12 : v.type === 'bus' ? 2.2 : v.type === 'keke' ? 1.98 : 2.1);
-    return base + humpVehicleHeight(v);
+    return base * vehicleVisualScale + humpVehicleHeight(v);
   }
   function roofLocal(v, x, z) {
     let dx = x - v.x,
@@ -108,8 +109,8 @@ export function createStreetPlayer({
   }
   function onVehicleRoof(v, x, z) {
     const [u, w] = roofLocal(v, x, z);
-    if (v.type === 'keke') return Math.abs(u) <= 0.45 && w >= -0.45 && w <= 0.85;
-    if (v.type === 'bus') return Math.abs(u) <= 0.76 && w >= -1.25 && w <= 1.72;
+    if (v.type === 'keke') return Math.abs(u) <= 0.45 * vehicleVisualScale && w >= -0.45 * vehicleVisualScale && w <= 0.85 * vehicleVisualScale;
+    if (v.type === 'bus') return Math.abs(u) <= 0.76 * vehicleVisualScale && w >= -1.25 * vehicleVisualScale && w <= 1.72 * vehicleVisualScale;
     return Math.abs(u) <= v.width * 0.41 && Math.abs(w) <= v.length * 0.41;
   }
   function roofHeight(v, u, w) {

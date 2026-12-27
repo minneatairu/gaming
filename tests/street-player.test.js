@@ -436,3 +436,19 @@ test('setActorHeight keeps pre-step 360 camera pose identical to first gameplay 
 });
 
 
+
+test('scaled bus and keke roofs support Venus at their rendered height', () => {
+  for (const [type, width, length, startZ, roof] of [
+    ['bus', 2.19, 4.90, -3.4, 2.2],
+    ['keke', 1.63, 2.89, -2.6, 1.98],
+  ]) {
+    const vehicle = { type, width, length, x: 0, z: 0, a: 0 };
+    const motion = fixture([vehicle], { vehicleVisualScale: 1.18 });
+    motion.reset(0, startZ);
+    for (let frame = 0; frame < 100 && motion.player.ride !== vehicle; frame++) {
+      motion.step(0.025, new Set(['forward']), frame === 0, 1.7);
+    }
+    assert.equal(motion.player.ride, vehicle, `Venus should land on the ${type}`);
+    close(motion.footHeight(), roof * 1.18);
+  }
+});

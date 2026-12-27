@@ -5004,7 +5004,7 @@ body[data-pause-menu="open"] :is(
 }
 
 .mission--fund-shot8 {
-    max-width: min(94vw, 76rem);
+    max-width: min(96vw, 95rem);
     justify-content: center;
     padding-block: 0;
     gap: 0;
@@ -5127,8 +5127,8 @@ body[data-pause-menu="open"] :is(
 
 /* Five centered leopard-framed portraits in one row */
 .sb2-portrait-row {
-    --sb2-portrait-w: clamp(64px, min(16vw, 23dvh), 270px);
-    --sb2-col-gap: clamp(14px, min(2.8vw, 4.2dvh), 58px);
+    --sb2-portrait-w: clamp(80px, min(19vw, 31dvh), 310px);
+    --sb2-col-gap: clamp(8px, min(1.7vw, 3dvh), 32px);
     --sb2-row-gap: clamp(10px, 2dvh, 26px);
     list-style: none;
     margin: 0;
@@ -5271,6 +5271,13 @@ body[data-pause-menu="open"] :is(
     gap: clamp(4px, 1.1dvh, 14px);
     animation: none;
 }
+/* Keep the five-name sentence legible inside the cinematic letterbox. */
+.mission--cinematic .fund-shot9-line:first-child {
+    max-width: min(92vw, 880px);
+    white-space: normal;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+}
 .mission--cinematic .fund-shot9-line,
 .mission--cinematic .fund-shot9-amount-wrap,
 .mission--cinematic .fund-shot9-support {
@@ -5310,8 +5317,8 @@ body[data-pause-menu="open"] :is(
         font-size: clamp(1.1rem, 4.4vw, 1.55rem);
     }
     .sb2-portrait-row {
-        --sb2-portrait-w: clamp(54px, min(19vw, 17.5dvh), 120px);
-        --sb2-col-gap: clamp(8px, 2.6vw, 18px);
+        --sb2-portrait-w: clamp(54px, min(23vw, 24dvh), 140px);
+        --sb2-col-gap: clamp(4px, 1.3vw, 12px);
         --sb2-row-gap: clamp(8px, 1.8dvh, 16px);
     }
     .sb2-portrait-label {
@@ -5335,8 +5342,8 @@ body[data-pause-menu="open"] :is(
         font-size: clamp(0.95rem, min(2.4vw, 4.2dvh), 1.55rem);
     }
     .sb2-portrait-row {
-        --sb2-portrait-w: clamp(42px, min(11.5vw, 18dvh), 98px);
-        --sb2-col-gap: clamp(10px, min(2.4vw, 3.6dvh), 24px);
+        --sb2-portrait-w: clamp(48px, min(16vw, 22dvh), 118px);
+        --sb2-col-gap: clamp(6px, min(1.6vw, 2.4dvh), 18px);
         --sb2-row-gap: clamp(5px, 1.5dvh, 10px);
     }
     .sb2-portrait {

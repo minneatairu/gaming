@@ -148,11 +148,14 @@ test('Shot 9 displays exact dynamic financial target, collective support copy, a
   for (const { beneficiaryCount, fundingTargetUSD } of targets) {
     const beneficiaryIds = sisterhood.SISTERHOOD_MEMBERS.slice(0, beneficiaryCount).map(m => m.id);
     const mission = sisterhood.createSisterhoodMission({ beneficiaryIds });
-    const html = renderShot(mission, { initialShot: 9, playerCount: beneficiaryCount === 1 ? 1 : 42 });
+    const html = renderShot(mission, { initialShot: 9, playerCount: beneficiaryCount === 1 ? 1 : 42, username: 'Unconditional_Guava' });
 
     const formatted = funding.dollars.format(fundingTargetUSD);
     assert.match(html, /data-fund-shot="9"/);
-    assert.match(html, /To do so,/);
+    assert.match(html, /Hi, Unconditional_Guava!/);
+    const names = sisterhood.SISTERHOOD_MEMBERS.slice(0, beneficiaryCount).map(member => member.displayName);
+    const naturalNames = names.length < 3 ? names.join(' and ') : `${names.slice(0, -1).join(', ')}, and ${names.at(-1)}`;
+    assert.ok(html.includes(`To fund ${naturalNames}’s ${beneficiaryCount === 1 ? 'BBL' : 'BBLs'},`));
     assert.match(html, /you’ll need to liquidate/);
     assert.match(html, new RegExp(`aria-label="\\${formatted}"`));
     assert.match(html, /worth of Benin Bronzes\./);

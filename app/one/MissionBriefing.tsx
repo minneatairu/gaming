@@ -243,6 +243,13 @@ export default function MissionBriefing({
     [selectedBeneficiarySet],
   );
   const beneficiaryCount = orderedSelectedIds.length;
+  const fundedCharacterNames = SISTERHOOD_MEMBERS
+    .filter(member => selectedBeneficiarySet.has(member.id))
+    .map(member => member.displayName);
+  const fundedCharacterList = fundedCharacterNames.length < 3
+    ? fundedCharacterNames.join(' and ')
+    : `${fundedCharacterNames.slice(0, -1).join(', ')}, and ${fundedCharacterNames.at(-1)}`;
+
 
   const [shot, setShot] = useState<8 | 9>(initialShot);
   const [shot8IntroVisible, setShot8IntroVisible] = useState(reduced);
@@ -251,7 +258,7 @@ export default function MissionBriefing({
   const [shot8CountVisible, setShot8CountVisible] = useState(reduced);
   const [shot8Exiting, setShot8Exiting] = useState(false);
 
-  // Shot 9 reveal stages: 0 = blank, 1 = "To do so,", 2 = "you'll need to liquidate",
+  // Shot 9 reveal stages: 0 = blank, 1 = beneficiary sentence, 2 = liquidation instruction,
   // 3 = amount counting up, 4 = "worth of Benin Bronzes.", 5 = player support stat
   const [shot9Stage, setShot9Stage] = useState(reduced ? 5 : 0);
   const shot9CompleteNotifiedRef = useRef(false);
@@ -435,13 +442,13 @@ export default function MissionBriefing({
           </div>
         ) : (
           <div className="fund-shot9-stage">
-            {resolvedUsername && <p className="fund-shot8-username" data-visible="true">{resolvedUsername},</p>}
+            {resolvedUsername && <p className="fund-shot8-username" data-visible="true">Hi, {resolvedUsername}!</p>}
             <h1 className="mission-statement fund-shot9-statement">
               <span
                 className="mission-lead fund-shot9-line"
                 data-visible={shot9Stage >= 1 ? 'true' : 'false'}
               >
-                To do so,
+                To fund {fundedCharacterList}’s {beneficiaryCount === 1 ? 'BBL' : 'BBLs'},
               </span>
               <span
                 className="mission-lead fund-shot9-line fund-shot9-line--sub"

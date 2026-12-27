@@ -7424,6 +7424,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       vehicles: () => [...traffic, ...rearParking],
       cargoIndex,
       roofCargoHeight,
+      vehicleVisualScale: VEHICLE_SCALE,
       humpHeight,
       humpVehicleHeight,
       pedClearance,
@@ -7957,7 +7958,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       if (vehicle.remove || Math.abs(x - vehicle.x) > 4 || Math.abs(z - vehicle.z) > 4 ||
           pedClearance(vehicle, vehicle.x, vehicle.z, vehicle.a, x, z) > clearance) continue;
       const roof = vehicle.type === 'bus' ? BUS_ROOF_HEIGHT : 1.98;
-      height = Math.max(height, (cargoIndex(vehicle) >= 0 ? 3.12 : roof) + humpVehicleHeight(vehicle));
+      height = Math.max(height, (cargoIndex(vehicle) >= 0 ? 3.12 : roof) * VEHICLE_SCALE + humpVehicleHeight(vehicle));
     }
     return height * scale;
   }
