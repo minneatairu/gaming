@@ -6,8 +6,6 @@ import { SISTERHOOD_MEMBERS, type SisterhoodMemberId, type SisterhoodMission } f
 import { playMoneyCounterComplete, playMoneyCounterTick } from './counterAudio';
 import { dollars, goal } from './funding';
 import { useFundingTarget, useSisterhoodMission } from './SisterhoodMissionContext';
-import { usePlayerUsername } from './PlayerUsername';
-import { formatUsername, readStoredUsername } from './username';
 import SisterhoodPortrait, { SisterhoodMark } from './SisterhoodPortrait';
 import { hints } from './missionHints';
 
@@ -155,7 +153,6 @@ type Props = {
   playerCount?: number | null;
   playCount?: number | 'loading' | 'unavailable';
   reduced?: boolean;
-  username?: string | null;
   cinematic?: boolean;
   fadingOut?: boolean;
   targetAmount?: number;
@@ -179,7 +176,6 @@ export default function MissionBriefing({
   playerCount = null,
   playCount,
   reduced = false,
-  username = null,
   cinematic = false,
   fadingOut = false,
   targetAmount,
@@ -218,10 +214,6 @@ export default function MissionBriefing({
     () => (portraitsProp ? { ...cachedPortraits, ...portraitsProp } : cachedPortraits),
     [cachedPortraits, portraitsProp],
   );
-
-  const contextUsername = usePlayerUsername();
-  const rawUsername = username ?? contextUsername ?? readStoredUsername();
-  const resolvedUsername = rawUsername ? (formatUsername(rawUsername) || rawUsername) : null;
 
   const contextMission = useSisterhoodMission();
   const contextTarget = useFundingTarget();
@@ -442,7 +434,6 @@ export default function MissionBriefing({
           </div>
         ) : (
           <div className="fund-shot9-stage">
-            {resolvedUsername && <p className="fund-shot8-username" data-visible="true">Hi, {resolvedUsername}!</p>}
             <h1 className="mission-statement fund-shot9-statement">
               <span
                 className="mission-lead fund-shot9-line"
@@ -518,11 +509,6 @@ export default function MissionBriefing({
       data-fading={fadingOut ? 'true' : undefined}
     >
       <div className="mission-header">
-        {!replay && resolvedUsername && (
-          <p className="mission-username" aria-label={`Player username ${resolvedUsername}`}>
-            {resolvedUsername}
-          </p>
-        )}
         <p className="mission-heading">YOUR MISSION</p>
       </div>
       <h1 className="mission-statement">

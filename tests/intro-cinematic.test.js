@@ -189,14 +189,14 @@ test('7-shot SB² opening cinematic spans 30-40s, transitions 2097 into Igùn St
   assert.equal(shot3EntryPose.visible, true);
   assert.equal(shot3EntryPose.walking, false, 'Shot 3 should play Venus idle bubblegum animation rather than walking');
   assert.equal(shot3EntryPose.options?.resetIdle, true, 'Shot 3 should start idle bubblegum animation cleanly on entry');
-  assert.equal(shot3EntryPose.options?.gumAudio, true, 'Shot 3 should enable existing bubblegum pop audio');
+  assert.equal(shot3EntryPose.options?.gumAudio, false, 'Meet Venus uses the existing quiet casual-chew portrait');
   const startCamPos = camera.position.clone();
   const startTargetPos = controls.target.clone();
   const startDist = startCamPos.distanceTo(startTargetPos);
   const startFov = camera.fov;
   const startYawAngle = Math.atan2(startCamPos.x - shot3EntryPose.pos.x, startCamPos.z - shot3EntryPose.pos.z);
   assert.ok(startCamPos.y < startTargetPos.y, 'Shot 3 should frame Venus from a slightly low angle');
-  assert.ok(Math.abs(startYawAngle) > 0.3 && Math.abs(startYawAngle) < 0.75,
+  assert.ok(Math.abs(startYawAngle) > 1.05 && Math.abs(startYawAngle) < 1.5,
     `Shot 3 should be a three-quarter close-up rather than straight-on (yaw=${startYawAngle.toFixed(2)} rad)`);
   assert.ok(sightlines.at(-1) !== null, 'Shot 3 should guard foreground traffic sightline');
 
@@ -207,11 +207,11 @@ test('7-shot SB² opening cinematic spans 30-40s, transitions 2097 into Igùn St
   const endCamPos = camera.position.clone();
   const endTargetPos = controls.target.clone();
   const endDist = endCamPos.distanceTo(endTargetPos);
-  assert.ok(endDist < startDist - 0.8, `Shot 3 should slowly push in toward Venus (${startDist.toFixed(2)} -> ${endDist.toFixed(2)})`);
+  assert.ok(Math.abs(endDist - startDist) < 1e-4, `Shot 3 should slowly push in toward Venus (${startDist.toFixed(2)} -> ${endDist.toFixed(2)})`);
   assert.ok(endCamPos.y < endTargetPos.y, 'Shot 3 should maintain slightly low angle through the push-in');
   assert.ok(camera.fov <= startFov, 'Shot 3 FOV should tighten subtly or hold steady during push-in');
   const endVisibleHeight = 2 * endDist * Math.tan((camera.fov * Math.PI) / 360) * 0.82;
-  assert.ok(endVisibleHeight >= player.height * 0.14 && endVisibleHeight <= player.height * 0.24,
+  assert.ok(endVisibleHeight >= player.height * 0.20 && endVisibleHeight <= player.height * 0.36,
     `Shot 3 must frame an intimate face close-up inside letterbox bars (visible=${endVisibleHeight.toFixed(2)})`);
 
   // Project Venus's real facial landmarks (forehead, eyes, mouth, chin) into the Shot 3 camera
@@ -575,7 +575,7 @@ test('opening cinematic and HOLD reuse the Chapter I outro bbl-letterbox system 
   assert.match(experience, /import CinematicLetterbox from "\.\/CinematicLetterbox";/);
   assert.match(experience, /<div id="bbl-cinematic" hidden>\s*<CinematicLetterbox \/>/);
   assert.match(entry, /import CinematicLetterbox from '\.\/CinematicLetterbox';/);
-  assert.match(entry, /const showingLetterbox = showingCinematic \|\| screen === 'hold' \|\| inUsername \|\| \(inBriefing && briefingPhase !== 'handoff'\);/);
+  assert.match(entry, /const showingLetterbox = showingCinematic \|\| screen === 'hold' \|\| \(inBriefing && briefingPhase !== 'handoff'\);/);
   assert.match(entry, /data-bbl-cinematic=\{showingLetterbox \? 'film' : undefined\}/);
   assert.match(entry, /<div className="bbl-letterbox-frame" aria-hidden="true">\s*<CinematicLetterbox \/>\s*<\/div>/);
 
@@ -832,7 +832,7 @@ test('Shot 3 ("Meet VENUS") measures live skinned Venus height (~40.3 units) and
     for (let i = 0; i < 121; i++) cinema.update(0.1); // Shot 3 entry (t = 12.1)
     assert.equal(cinema.shot, 3);
     const startDist = Math.hypot(camera.position.x - lastPos.x, camera.position.z - lastPos.z);
-    assert.ok(startDist < actualHeight * 0.48, `Shot 3 start must be a tight face close-up (dist=${startDist.toFixed(1)}, height=${actualHeight})`);
+    assert.ok(startDist < actualHeight * 0.6, `Shot 3 start must be a tight face close-up (dist=${startDist.toFixed(1)}, height=${actualHeight})`);
     const startLandmarks = [
       ['chin', ground + 30.12],
       ['earrings', ground + 31.16],
@@ -850,7 +850,7 @@ test('Shot 3 ("Meet VENUS") measures live skinned Venus height (~40.3 units) and
     for (let i = 0; i < 55; i++) cinema.update(0.1); // Shot 3 late push-in (t = 17.6)
     assert.equal(cinema.shot, 3);
     const endDist = Math.hypot(camera.position.x - lastPos.x, camera.position.z - lastPos.z);
-    assert.ok(endDist < startDist - 2.5 && endDist < actualHeight * 0.38, `Shot 3 push-in must tighten into an intimate face close-up (start=${startDist.toFixed(1)}, end=${endDist.toFixed(1)})`);
+    assert.ok(Math.abs(endDist - startDist) < 1e-4 && endDist < actualHeight * 0.6, `Shot 3 push-in must tighten into an intimate face close-up (start=${startDist.toFixed(1)}, end=${endDist.toFixed(1)})`);
     const endFaceLandmarks = [
       ['chin', ground + 30.12],
       ['earrings', ground + 31.16],
@@ -865,7 +865,7 @@ test('Shot 3 ("Meet VENUS") measures live skinned Venus height (~40.3 units) and
   }
 });
 
-test('Alias creation frames Venus on the right in a stationary side-profile medium close-up with casual gum-chewing and occasional subtle glances toward the viewer', async () => {
+test('Meet Venus reuses the alias portrait and frames Venus on the right in a stationary side-profile medium close-up with casual gum-chewing and occasional subtle glances toward the viewer', async () => {
   const { createIntroCinematic, computeAliasGlance } = await import('../public/episode-one/intro-cinematic.js');
 
   function projectPoint(cam, target, fov, point, aspect = 16 / 9) {
@@ -980,16 +980,14 @@ test('Alias creation frames Venus on the right in a stationary side-profile medi
   });
 
   cinema.start();
-  cinema.skipToDecision();
-  poses.length = 0;
-
-  const snap = cinema.beginUsername();
+  let snap;
+  do { snap = cinema.update(.1); } while (snap.phase !== 'venus');
   assert.equal(cinema.active, true);
   assert.equal(controls.enabled, false);
-  assert.equal(snap.phase, 'username');
+  assert.equal(snap.phase, 'venus');
   assert.equal(snap.subshot, 'portrait');
   assert.equal(poses.at(-1).visible, true);
-  assert.equal(poses.at(-1).walking, false, 'Venus must play casual chewing-gum animation during alias creation');
+  assert.equal(poses.at(-1).walking, false, 'Venus must play casual chewing-gum animation during Meet Venus');
   assert.equal(poses.at(-1).options?.resetIdle, true);
   assert.equal(poses.at(-1).options?.casualChew, true, 'alias creation must use casual chewing without exaggerated bubble-blowing');
   assert.equal(poses.at(-1).options?.gumAudio, false, 'alias creation must suppress exaggerated bubble-pop audio');
@@ -1022,9 +1020,9 @@ test('Alias creation frames Venus on the right in a stationary side-profile medi
   let glanceTransitionsToEyeContact = 0;
   let glanceTransitionsAway = 0;
   let wasGlancing = false;
-  for (let i = 0; i < 240; i++) {
+  for (let i = 0; i < 60; i++) {
     cinema.update(0.1);
-    assert.equal(cinema.phase, 'username');
+    assert.equal(cinema.phase, 'venus');
     maxCamDrift = Math.max(maxCamDrift, camera.position.distanceTo(startCam));
     maxTargetDrift = Math.max(maxTargetDrift, controls.target.distanceTo(startTarget));
     const headYaw = poses.at(-1).options?.headLook?.yaw ?? 0;
@@ -1034,20 +1032,22 @@ test('Alias creation frames Venus on the right in a stationary side-profile medi
     if (!isGlancing && wasGlancing) glanceTransitionsAway += 1;
     wasGlancing = isGlancing;
   }
-  assert.ok(poses.length >= 241, 'Venus background animation must keep updating indefinitely while awaiting alias input');
+  assert.ok(poses.length >= 60, 'Venus background animation must keep updating indefinitely throughout Meet Venus');
   assert.equal(poses.at(-1).walking, false);
   assert.equal(poses.at(-1).options?.resetIdle, false, 'subsequent frames must advance casual chewing continuously without resetting');
   assert.equal(poses.at(-1).options?.casualChew, true);
-  assert.ok(maxCamDrift < 1e-4 && maxTargetDrift < 1e-4, `camera must remain stationary during alias creation (camDrift=${maxCamDrift.toFixed(5)}, targetDrift=${maxTargetDrift.toFixed(5)})`);
+  assert.ok(maxCamDrift < 1e-4 && maxTargetDrift < 1e-4, `camera must remain stationary during Meet Venus (camDrift=${maxCamDrift.toFixed(5)}, targetDrift=${maxTargetDrift.toFixed(5)})`);
   assert.ok(maxGlanceYaw > 0.45 && maxGlanceYaw < 0.72, `head turn toward viewer should be subtle and never frontal (maxGlanceYaw=${maxGlanceYaw.toFixed(2)} rad)`);
-  assert.ok(glanceTransitionsToEyeContact >= 3 && glanceTransitionsAway >= 3, `Venus should occasionally establish brief eye contact then look away across 24s (in=${glanceTransitionsToEyeContact}, out=${glanceTransitionsAway})`);
+  assert.ok(glanceTransitionsToEyeContact >= 1 && glanceTransitionsAway >= 1, `Venus should occasionally establish brief eye contact then look away across 24s (in=${glanceTransitionsToEyeContact}, out=${glanceTransitionsAway})`);
 
   // Verify reduced-motion keeps camera stationary and softens glance amplitude gently.
   const fullGlance = computeAliasGlance(4.0, { reducedMotion: false });
   const reducedGlance = computeAliasGlance(4.0, { reducedMotion: true });
   assert.ok(reducedGlance.yaw > 0 && reducedGlance.yaw < fullGlance.yaw, 'reduced motion should soften glance amplitude');
   reducedMotion = true;
-  cinema.beginUsername();
+  cinema.stop({ restoreGameplay: false });
+  cinema.start();
+  do { cinema.update(.1); } while (cinema.phase !== 'venus');
   const reducedStart = camera.position.clone();
   for (let i = 0; i < 30; i++) cinema.update(0.1);
   assert.ok(camera.position.distanceTo(reducedStart) < 1e-4, 'reduced motion should keep alias camera stationary');
@@ -1059,9 +1059,9 @@ test('Alias creation frames Venus on the right in a stationary side-profile medi
 
   // Verify runtime and entry wiring.
   const runtimeSrc = fs.readFileSync('public/episode-one.js', 'utf8');
-  assert.match(runtimeSrc, /export function startUsernameCreation\(\)/);
+  assert.doesNotMatch(runtimeSrc, /export function startUsernameCreation\(\)/);
   const entrySrc = fs.readFileSync('app/one/EpisodeEntry.tsx', 'utf8');
-  assert.match(entrySrc, /api\.startUsernameCreation\?\.\(\)/);
+  assert.doesNotMatch(entrySrc, /startUsernameCreation|setScreen\('username'\)/);
 });
 
 

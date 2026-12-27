@@ -14,12 +14,15 @@ type Props = {
   prompt: UsernamePrompt;
   onConfirm: (username: string) => void;
   exiting?: boolean;
+  certificate?: boolean;
+  initialUsername?: string | null;
+  onCancel?: () => void;
 };
 
-export default function UsernameCreation({ prompt, onConfirm, exiting = false }: Props) {
+export default function UsernameCreation({ prompt, onConfirm, exiting = false, certificate = false, initialUsername = null, onCancel }: Props) {
   const inputId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
-  const [suffix, setSuffix] = useState('');
+  const [suffix, setSuffix] = useState(() => initialUsername?.startsWith(USERNAME_PREFIX) ? initialUsername.slice(USERNAME_PREFIX.length) : '');
 
   useEffect(() => {
     if (exiting) return;
@@ -53,7 +56,7 @@ export default function UsernameCreation({ prompt, onConfirm, exiting = false }:
   return (
     <section
       className="mission mission--cinematic mission--username"
-      aria-label="Create your alias"
+      aria-label={certificate ? "Name your BBL certificate" : "Create your alias"}
     >
       <form
         className="username-creation-stage"
@@ -62,7 +65,7 @@ export default function UsernameCreation({ prompt, onConfirm, exiting = false }:
         onKeyDown={handleKeyDown}
         noValidate
       >
-        <h1 className="username-creation-heading">Every Babe needs an alias.</h1>
+        <h1 id={certificate ? "fund-question" : undefined} className="username-creation-heading">{certificate ? "Name your BBL certificate." : "Every Babe needs an alias."}</h1>
 
         <label className="username-creation-prompt" htmlFor={inputId}>
           {prompt}
@@ -112,8 +115,9 @@ export default function UsernameCreation({ prompt, onConfirm, exiting = false }:
           >
             <path d="M2 1.5L8.5 6L2 10.5V1.5Z" fill="currentColor" />
           </svg>
-          <span className="intro-decision-option-label">CONTINUE</span>
+          <span className="intro-decision-option-label">{certificate ? "VIEW BBL CERTIFICATE" : "CONTINUE"}</span>
         </button>
+        {onCancel && <button type="button" className="intro-decision-option" onClick={onCancel}>BACK TO RESULTS</button>}
       </form>
     </section>
   );

@@ -403,7 +403,7 @@ function smootherstep01(t) {
 }
 
 /**
- * Computes Venus's subtle, occasional head-turn toward the viewer during alias creation.
+ * Computes Venus's subtle, occasional head-turn toward the viewer in the Meet Venus portrait.
  * Starts at 0 (calm side profile looking away), occasionally turns gently toward the viewer
  * for brief eye contact without turning frontal, then smoothly looks away again.
  */
@@ -495,9 +495,8 @@ export function createIntroCinematic({
 
   let active = false;
   let replayMode = false;
-  let mode = 'intro'; // 'intro' | 'username' | 'briefing' | 'handoff'
+  let mode = 'intro'; // 'intro' | 'briefing' | 'handoff'
   let time = 0;
-  let usernameTime = 0;
   let briefingTime = 0;
   let handoffTime = 0;
   let handoffDuration = 1.25;
@@ -932,59 +931,9 @@ export function createIntroCinematic({
     return venusPortraitHeight;
   }
 
-  // Shot 3 — Introduce Venus: Slightly low-angle three-quarter bubblegum close-up with slow cinematic push-in
+  // Meet Venus reuses the former alias-screen portrait: casual chewing and occasional eye contact.
   function evaluateVenus(snapshot, delta, cut) {
-    if (bronzeMesh) bronzeMesh.visible = false;
-    hideAdditionalSisterhoodActors();
-    camera?.clearViewOffset?.();
-
-    const stage = currentStage();
-    venusPos.set(stage.anchor.x, stage.anchor.y, stage.anchor.z);
-    prevVenusPos.copy(venusPos);
-
-    if (player?.visibleModel) {
-      player.poseForCinematic(venusPos, stage.facingYaw, delta, true, false, {
-        resetIdle: Boolean(cut),
-        gumAudio: true,
-      });
-    }
-
-    const portraitH = measureVenusPortraitBounds(cut);
-    // Gentle continuous dolly push-in (mostly linear with soft ends so movement starts immediately and feels theatrical).
-    const st = lerp(snapshot.actProgress, easeInOutCubic(snapshot.actProgress), 0.35);
-    // Front three-quarter close-up angle aligned with Venus's head turn in IDLE BUBBLE GUM so full face, earrings, and bubble stay clear.
-    const portraitYaw = stage.facingYaw + lerp(0.42, 0.34, st);
-    // Intimate cinematic close-up focused tightly on Venus's face (forehead, eyes, earrings, bubblegum, and chin).
-    const distance = lerp(portraitH * 0.44, portraitH * 0.34, st);
-
-    // Center vertically between Venus's eyes and mouth/bubblegum so her full face fills the letterboxed close-up cleanly.
-    const targetY = venusPortraitTopY - lerp(portraitH * 0.182, portraitH * 0.192, st);
-    // Subtle slightly-low camera angle for a relaxed, confident, unbothered presence without clipping her forehead or chin.
-    const camY = targetY - lerp(portraitH * 0.018, portraitH * 0.012, st);
-
-    // Shift look-at gently screen-left so Venus's face sits cleanly right-of-center away from the bottom-left "Meet Venus" title.
-    const rightX = Math.cos(portraitYaw);
-    const rightZ = -Math.sin(portraitYaw);
-    const leftShift = lerp(portraitH * 0.040, portraitH * 0.028, st);
-
-    desiredTarget.set(
-      venusPortraitAnchor.x - rightX * leftShift,
-      targetY,
-      venusPortraitAnchor.z - rightZ * leftShift,
-    );
-    desiredCam.set(
-      venusPortraitAnchor.x + Math.sin(portraitYaw) * distance - rightX * (leftShift * 0.35),
-      camY,
-      venusPortraitAnchor.z + Math.cos(portraitYaw) * distance - rightZ * (leftShift * 0.35),
-    );
-
-    // Keep foreground traffic out of the portrait sightline while retaining Igùn Street behind Venus.
-    street?.setCinematicSightline?.(desiredCam, venusPos, 2.2);
-
-    const fov = lerp(34, 31, st);
-    setCameraFov(fov);
-    // Preserve intended vertical framing even if passing street obstacles momentarily shorten the camera boom.
-    applyCamera(desiredCam, desiredTarget, delta, cut, fov);
+    evaluateVenusPortrait(delta, cut, Math.max(0, snapshot.time - INTRO_TIMING.venusStart));
   }
 
   // Shot 4 — Introduce the Sisterhood: Ground-level view of deliberate walking legs and feet
@@ -1154,9 +1103,9 @@ export function createIntroCinematic({
     applyCamera(desiredCam, desiredTarget, delta, cut, decisionFov);
   }
 
-  // FUND Branch — Alias Creation: Stationary side-profile medium close-up of Venus framed on the right
+  // Meet Venus: the former alias-screen side-profile portrait, framed on the right
   // while casually chewing her gum and occasionally turning her head subtly toward the viewer for brief eye contact.
-  function evaluateUsername(delta, cut) {
+  function evaluateVenusPortrait(delta, cut, portraitTime = 0) {
     if (bronzeMesh) bronzeMesh.visible = false;
     hideAdditionalSisterhoodActors();
     camera?.clearViewOffset?.();
@@ -1165,7 +1114,7 @@ export function createIntroCinematic({
     venusPos.set(stage.anchor.x, stage.anchor.y, stage.anchor.z);
     prevVenusPos.copy(venusPos);
 
-    computeAliasGlance(usernameTime, { reducedMotion: reduced(), out: aliasHeadLook });
+    computeAliasGlance(portraitTime, { reducedMotion: reduced(), out: aliasHeadLook });
 
     if (player?.visibleModel) {
       player.poseForCinematic(venusPos, stage.facingYaw, delta, true, false, {
@@ -1193,7 +1142,7 @@ export function createIntroCinematic({
       : 16 / 9;
     const halfW = distance * Math.tan((fov * Math.PI) / 360) * aspect;
     // Shift look-at screen-left so Venus sits comfortably toward the right side of the frame,
-    // opening clean negative space on the left for the compact left-aligned alias interface.
+    // opening clean negative space on the left for the Meet Venus title.
     const rightFraction = aspect >= 1.15 ? 0.36 : 0.16;
     const leftShift = Math.min(portraitH * 0.125, halfW * rightFraction);
 
@@ -1214,21 +1163,6 @@ export function createIntroCinematic({
     street?.setCinematicSightline?.(desiredCam, venusPos, 2.2);
     setCameraFov(fov);
     applyCamera(desiredCam, desiredTarget, delta, cut, fov);
-
-    return {
-      shot: 7,
-      phase: 'username',
-      subshot: 'portrait',
-      time: usernameTime,
-      actProgress: 1,
-      zoomProgress: 1,
-      statementOpacity: 0,
-      decisionReady: false,
-      replayComplete: false,
-      ambience: 0.48,
-      heelEmphasis: 0.35,
-      settled: true,
-    };
   }
 
   function applyBriefingOrbitAt(orbitTime) {
@@ -1445,30 +1379,6 @@ export function createIntroCinematic({
     emit(snap);
   }
 
-  function beginUsername() {
-    const wasActive = active;
-    active = true;
-    replayMode = false;
-    mode = 'username';
-    usernameTime = 0;
-    handoffCallback = null;
-    handoffDone = false;
-    cameraSeeded = false;
-    venusPortraitAnchorValid = false;
-    disposeBronzeProp();
-    hideAdditionalSisterhoodActors();
-    player?.clearInput?.();
-    if (controls) controls.enabled = false;
-    camera?.clearViewOffset?.();
-    if (!wasActive) onEnter({ replay: false });
-
-    const snap = evaluateUsername(0, true);
-    lastPhase = snap.phase;
-    lastSubshot = snap.subshot;
-    emit(snap);
-    return snap;
-  }
-
   function beginBriefing() {
     const wasActive = active;
     active = true;
@@ -1538,15 +1448,6 @@ export function createIntroCinematic({
   function update(rawDelta = 0) {
     if (!active) return lastSnapshot;
     const delta = Math.max(0, Math.min(Number.isFinite(rawDelta) ? rawDelta : 0, 0.1));
-
-    if (mode === 'username') {
-      usernameTime += delta;
-      const snap = evaluateUsername(delta, false);
-      lastPhase = snap.phase;
-      lastSubshot = snap.subshot;
-      emit(snap);
-      return snap;
-    }
 
     if (mode === 'briefing') {
       briefingTime += delta;
@@ -1649,7 +1550,6 @@ export function createIntroCinematic({
 
   return {
     start,
-    beginUsername,
     beginBriefing,
     beginHandoff,
     update,
