@@ -165,6 +165,11 @@ test('Shots 4 & 5 stage all 7 SB² members in a staggered formation with Venus c
   assert.equal(rightMembers.length, 3, 'three SB² members must stand on Venus’s right');
   const uniqueZ = new Set(SISTERHOOD_FORMATION_SLOTS.map(s => s.offsetZ));
   assert.ok(uniqueZ.size >= 5, 'formation must be staggered rather than a straight line');
+  const orderedSlots = [...SISTERHOOD_FORMATION_SLOTS].sort((a, b) => a.offsetX - b.offsetX);
+  for (let i = 1; i < orderedSlots.length; i++) {
+    assert.ok(orderedSlots[i].offsetX - orderedSlots[i - 1].offsetX >= 6.5,
+      'adjacent members need room for their stance and idle motion');
+  }
   const uniquePhases = new Set(SISTERHOOD_FORMATION_SLOTS.map(s => s.phaseOffset));
   assert.equal(uniquePhases.size, 7, 'every SB² member must have a distinct idle phase offset');
 
