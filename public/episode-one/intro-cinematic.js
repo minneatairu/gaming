@@ -36,19 +36,23 @@ export const INTRO_SHOTS = Object.freeze([
  * Offsets are in local stage units (+X right, +Z forward toward camera).
  */
 export const SISTERHOOD_FORMATION_SLOTS = Object.freeze([
-  Object.freeze({ memberId: 'sb2-venus', role: 'Leader', offsetX: 0.0, offsetZ: 0.55, yawOffset: 0.0, phaseOffset: 0.0, timeScale: 1.0 }),
-  Object.freeze({ memberId: 'sb2-4', role: 'Member', offsetX: -4.2, offsetZ: -1.25, yawOffset: 0.08, phaseOffset: 0.71, timeScale: 0.94 }),
-  Object.freeze({ memberId: 'sb2-5', role: 'Member', offsetX: 4.3, offsetZ: -1.65, yawOffset: -0.07, phaseOffset: 1.49, timeScale: 1.05 }),
-  Object.freeze({ memberId: 'sb2-3', role: 'Member', offsetX: -8.3, offsetZ: -3.05, yawOffset: 0.13, phaseOffset: 2.27, timeScale: 0.92 }),
-  Object.freeze({ memberId: 'sb2-6', role: 'Member', offsetX: 8.4, offsetZ: -2.65, yawOffset: -0.12, phaseOffset: 3.09, timeScale: 1.04 }),
-  Object.freeze({ memberId: 'sb2-2', role: 'Member', offsetX: -12.3, offsetZ: -4.45, yawOffset: 0.18, phaseOffset: 3.83, timeScale: 0.96 }),
-  Object.freeze({ memberId: 'sb2-7', role: 'Member', offsetX: 12.4, offsetZ: -4.95, yawOffset: -0.17, phaseOffset: 4.61, timeScale: 1.06 }),
+  Object.freeze({ memberId: 'sb2-venus', role: 'Leader', offsetX: 0.0, offsetZ: 0.45, yawOffset: 0.0, phaseOffset: 0.0, timeScale: 1.0 }),
+  Object.freeze({ memberId: 'sb2-4', role: 'Member', offsetX: -4.2, offsetZ: -1.05, yawOffset: 0.08, phaseOffset: 0.71, timeScale: 0.94 }),
+  Object.freeze({ memberId: 'sb2-5', role: 'Member', offsetX: 4.3, offsetZ: -1.35, yawOffset: -0.07, phaseOffset: 1.49, timeScale: 1.05 }),
+  Object.freeze({ memberId: 'sb2-3', role: 'Member', offsetX: -8.3, offsetZ: -2.25, yawOffset: 0.13, phaseOffset: 2.27, timeScale: 0.92 }),
+  Object.freeze({ memberId: 'sb2-6', role: 'Member', offsetX: 8.4, offsetZ: -2.05, yawOffset: -0.12, phaseOffset: 3.09, timeScale: 1.04 }),
+  Object.freeze({ memberId: 'sb2-2', role: 'Member', offsetX: -12.3, offsetZ: -3.35, yawOffset: 0.18, phaseOffset: 3.83, timeScale: 0.96 }),
+  Object.freeze({ memberId: 'sb2-7', role: 'Member', offsetX: 12.4, offsetZ: -3.70, yawOffset: -0.17, phaseOffset: 4.61, timeScale: 1.06 }),
 ]);
 
 /**
  * Configurable stage placement and camera presets for Shots 4 and 5 so the
  * entire Sisterhood group sequence can be relocated seamlessly when the
  * Unconditional Cathedral exterior is constructed.
+ *
+ * Shot 4 frames the collective from an oblique left side-angle (~45°) sweeping
+ * diagonally across all seven staggered members; Shot 5 cuts to an opposing,
+ * closer low-angle right side-rake (~52°) tracking along the group.
  */
 export const DEFAULT_SISTERHOOD_CINEMATIC_CONFIG = Object.freeze({
   fallbackStage: Object.freeze({
@@ -58,30 +62,30 @@ export const DEFAULT_SISTERHOOD_CINEMATIC_CONFIG = Object.freeze({
   }),
   shot4: Object.freeze({
     fov: 45,
-    camForwardStart: 31.2,
-    camForwardEnd: 28.4,
-    camRightStart: -0.8,
-    camRightEnd: 0.0,
-    camHeightFactorStart: 0.50,
-    camHeightFactorEnd: 0.54,
-    targetRight: 0.0,
+    camForwardStart: 21.5,
+    camForwardEnd: 23.8,
+    camRightStart: -23.5,
+    camRightEnd: -18.8,
+    camHeightFactorStart: 0.44,
+    camHeightFactorEnd: 0.50,
+    targetRight: -1.4,
     targetForward: -1.4,
     targetHeightFactorStart: 0.39,
-    targetHeightFactorEnd: 0.42,
+    targetHeightFactorEnd: 0.43,
   }),
   shot5: Object.freeze({
-    fov: 39,
-    camForwardStart: 25.8,
-    camForwardEnd: 23.6,
-    camRightStart: 7.4,
-    camRightEnd: -3.6,
-    camHeightFactorStart: 0.36,
-    camHeightFactorEnd: 0.41,
-    targetRightStart: -1.0,
-    targetRightEnd: -2.2,
-    targetForward: -1.8,
-    targetHeightFactorStart: 0.47,
-    targetHeightFactorEnd: 0.51,
+    fov: 38,
+    camForwardStart: 14.8,
+    camForwardEnd: 18.4,
+    camRightStart: 23.0,
+    camRightEnd: 15.6,
+    camHeightFactorStart: 0.31,
+    camHeightFactorEnd: 0.37,
+    targetRightStart: 0.8,
+    targetRightEnd: -0.6,
+    targetForward: -1.6,
+    targetHeightFactorStart: 0.45,
+    targetHeightFactorEnd: 0.49,
   }),
 });
 

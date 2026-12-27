@@ -291,8 +291,9 @@ test('Shots 4 & 5 stage all 7 SB² members in a staggered formation with Venus c
   assert.equal(shot4Phases.size, 6, 'all 6 NPC members must have distinct idle phase offsets');
   const shot4CamPos = camera.position.clone();
   const shot4Fov = camera.fov;
+  assert.ok(shot4CamPos.x <= -14, 'Shot 4 must frame the sisterhood from a distinct left side angle rather than head-on');
 
-  // Shot 5: exact same formation & continuity, distinct closer lower-angle lateral camera sweep.
+  // Shot 5: exact same formation & continuity, distinct closer lower-angle opposite side-rake sweep.
   for (let i = 0; i < 60; i++) cinema.update(0.1); // t = 25.0 (Shot 5 start)
   assert.equal(cinema.shot, 5);
   assert.equal(sisterhoodEnsemble.getActiveCount(), 6, 'all 6 additional SB² members must remain active in Shot 5');
@@ -301,6 +302,7 @@ test('Shots 4 & 5 stage all 7 SB² members in a staggered formation with Venus c
     assert.ok(members.get(id).position.distanceTo(shot4Positions.get(id)) < 0.001, `${id} must hold exact formation continuity from Shot 4 to Shot 5`);
   }
   const shot5StartCam = camera.position.clone();
+  assert.ok(shot5StartCam.x >= 14, 'Shot 5 must cut to an opposing right side angle rather than head-on');
   assert.ok(camera.fov < shot4Fov, 'Shot 5 must use a tighter framing than Shot 4');
   assert.ok(shot5StartCam.y < shot4CamPos.y, 'Shot 5 must compose a lower fashion-editorial perspective than Shot 4');
   for (let i = 0; i < 38; i++) cinema.update(0.1); // t = 28.8 (late Shot 5)

@@ -121,7 +121,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!preparing || preparedScene.current) return;
-    const baseUrl = '/episode-one.js?v=sb2-cinematic-v1';
+    const baseUrl = '/episode-one.js?v=sb2-cinematic-v2';
     const retryDelaysMs = [450, 900, 1500, 2400, 3500];
     const importWithRetry = async (): Promise<EpisodeSceneApi & { ready: Promise<void> }> => {
       let lastError: unknown;
