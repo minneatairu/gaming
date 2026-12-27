@@ -31,13 +31,13 @@ test('prompt-based username utilities pick between the two prompts, strip spaces
 
   assert.equal(USERNAME_PREFIX, 'Unconditional_');
   assert.deepEqual(Array.from(USERNAME_PROMPTS), [
-    "What's the last thing you ate?",
-    "What's the last thing you bought?",
+    'Your alias is Unconditional + the last thing you ate.',
+    'Your alias is Unconditional + the last thing you bought.',
   ]);
-  assert.equal(pickUsernamePrompt(() => 0), "What's the last thing you ate?");
-  assert.equal(pickUsernamePrompt(() => 0.49), "What's the last thing you ate?");
-  assert.equal(pickUsernamePrompt(() => 0.5), "What's the last thing you bought?");
-  assert.equal(pickUsernamePrompt(() => 0.99), "What's the last thing you bought?");
+  assert.equal(pickUsernamePrompt(() => 0), 'Your alias is Unconditional + the last thing you ate.');
+  assert.equal(pickUsernamePrompt(() => 0.49), 'Your alias is Unconditional + the last thing you ate.');
+  assert.equal(pickUsernamePrompt(() => 0.5), 'Your alias is Unconditional + the last thing you bought.');
+  assert.equal(pickUsernamePrompt(() => 0.99), 'Your alias is Unconditional + the last thing you bought.');
 
   // Sanitization removes spaces and unsupported characters.
   assert.equal(sanitizeUsernameSuffix('  guava  '), 'guava');
@@ -95,7 +95,7 @@ test('UsernameCreation renders heading, fixed prompt, non-editable prefix, real-
   }).default;
 
   const confirmed = [];
-  const prompt = "What's the last thing you ate?";
+  const prompt = 'Your alias is Unconditional + the last thing you ate.';
   function render() {
     cursor = 0;
     return UsernameCreation({ prompt, onConfirm: value => confirmed.push(value) });
@@ -110,12 +110,14 @@ test('UsernameCreation renders heading, fixed prompt, non-editable prefix, real-
     return null;
   }
 
-  // Initial empty state: CONTINUE disabled, submitting does nothing, preview shows prefix only.
+  // Initial empty state: CONTINUE disabled, submitting does nothing, no example placeholder.
   const initialTree = render();
   const initialHtml = renderToStaticMarkup(initialTree);
-  assert.match(initialHtml, /Every baddie needs a name\./);
-  assert.match(initialHtml, /What&#x27;s the last thing you ate\?/);
+  assert.match(initialHtml, /Every Babe needs an alias\./);
+  assert.match(initialHtml, /Your alias is Unconditional \+ the last thing you ate\./);
   assert.match(initialHtml, /class="username-creation-prefix"[^>]*>Unconditional_<\/span>/);
+  assert.doesNotMatch(initialHtml, /placeholder=/, 'suffix input must have no placeholder text');
+  assert.doesNotMatch(initialHtml, /Guava/, 'example placeholder text must be removed');
   assert.match(initialHtml, /class="intro-decision-option username-creation-continue"[^>]*disabled=""/);
   assert.match(initialHtml, /CONTINUE/);
 
@@ -123,15 +125,15 @@ test('UsernameCreation renders heading, fixed prompt, non-editable prefix, real-
   form.props.onSubmit({ preventDefault() {} });
   assert.deepEqual(confirmed, [], 'empty suffix must block confirmation');
 
-  // Typing spaces & unsupported characters strips them and displays the complete username in real time.
+  // Typing spaces & unsupported characters strips them and displays the response directly after Unconditional_.
   const input = findByType(initialTree, 'input');
   input.props.onChange({ target: { value: ' guava! 2 ' } });
 
   const updatedTree = render();
   const updatedHtml = renderToStaticMarkup(updatedTree);
-  assert.match(updatedHtml, /What&#x27;s the last thing you ate\?/, 'prompt must stay unchanged throughout interaction');
+  assert.match(updatedHtml, /Your alias is Unconditional \+ the last thing you ate\./, 'prompt must stay unchanged throughout interaction');
   assert.match(updatedHtml, /value="Guava2"/, 'input strips spaces/unsupported characters and formats live suffix beside Unconditional_');
-  assert.match(updatedHtml, /data-username-live="Unconditional_Guava2"[^>]*>Unconditional_Guava2<\/span>/, 'real-time readout displays complete username');
+  assert.match(updatedHtml, /data-username-live="Unconditional_Guava2"[^>]*>Unconditional_Guava2<\/span>/, 'screen-reader live region updates with complete alias');
   assert.doesNotMatch(updatedHtml, /username-creation-continue"[^>]*disabled=""/, 'CONTINUE enables once suffix is non-empty');
 
   findByType(updatedTree, 'form').props.onSubmit({ preventDefault() {} });

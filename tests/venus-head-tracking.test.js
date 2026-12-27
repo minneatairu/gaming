@@ -619,3 +619,58 @@ test('idia-player.js and episode-one.js wire head tracking safely around gamepla
   assert.match(episodeSource, /getThreatContext/, 'episode-one.js should pass live CUPID threat context to createIdiaPlayer');
   assert.match(episodeSource, /encirclement\.isTrapped\(\)/, 'episode-one.js should reuse existing encirclement proximity state');
 });
+
+test('applyPose turns Venus head subtly toward a left-side camera without drift and returns cleanly to neutral', () => {
+  const rig = createBipedRig({ venusYaw: 0 });
+  const tracker = createVenusHeadTracker({ THREE, random: () => 0.5 });
+
+  // Apply a subtle positive yaw (~0.6 rad) matching the alias-creation side glance toward Venus's left (+X).
+  const applied = tracker.applyPose({
+    root: rig.root,
+    headBone: rig.head,
+    neckBone: rig.neck,
+    headAnimated: false,
+    neckAnimated: false,
+    yaw: 0.6,
+    pitch: -0.02,
+    roll: -0.03,
+  });
+  assert.ok(Math.abs(applied.yaw - 0.6) < 1e-4);
+
+  rig.root.updateMatrixWorld(true);
+  const headWorldQuat = rig.head.getWorldQuaternion(new THREE.Quaternion());
+  const headFwd = new THREE.Vector3(0, 0, 1).applyQuaternion(headWorldQuat);
+  assert.ok(headFwd.x > 0.45 && headFwd.z > 0.7, `head should turn gently toward +X viewer without going fully frontal (fwd=${headFwd.x.toFixed(2)},${headFwd.z.toFixed(2)})`);
+
+  // Repeated frames at the same pose must not accumulate drift.
+  for (let i = 0; i < 10; i++) {
+    tracker.applyPose({
+      root: rig.root,
+      headBone: rig.head,
+      neckBone: rig.neck,
+      headAnimated: false,
+      neckAnimated: false,
+      yaw: 0.6,
+      pitch: -0.02,
+      roll: -0.03,
+    });
+  }
+  rig.root.updateMatrixWorld(true);
+  const headFwdRepeated = new THREE.Vector3(0, 0, 1).applyQuaternion(rig.head.getWorldQuaternion(new THREE.Quaternion()));
+  assert.ok(Math.abs(headFwdRepeated.x - headFwd.x) < 1e-3, 'applyPose must not accumulate rotational drift');
+
+  // Returning to zero restores exact side-profile neutral orientation.
+  tracker.applyPose({
+    root: rig.root,
+    headBone: rig.head,
+    neckBone: rig.neck,
+    headAnimated: false,
+    neckAnimated: false,
+    yaw: 0,
+    pitch: 0,
+    roll: 0,
+  });
+  assert.ok(rig.head.quaternion.angleTo(new THREE.Quaternion()) < 1e-4);
+  assert.ok(rig.neck.quaternion.angleTo(new THREE.Quaternion()) < 1e-4);
+});
+

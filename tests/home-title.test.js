@@ -291,8 +291,8 @@ test('Play launches the in-engine cinematic, Skip lands on freestanding FUND/HOL
   assert.equal(usernameSection.props['data-mission'], undefined, 'Shot 8 must wait for username confirmation');
   assert.equal(usernameSection.props['data-bbl-cinematic'], 'film', 'username creation must retain letterbox bars');
   const usernameHtml = renderToStaticMarkup(usernameSection);
-  assert.match(usernameHtml, /Every baddie needs a name\./);
-  assert.match(usernameHtml, /What&#x27;s the last thing you (ate|bought)\?/);
+  assert.match(usernameHtml, /Every Babe needs an alias\./);
+  assert.match(usernameHtml, /Your alias is Unconditional \+ the last thing you (ate|bought)\./);
   assert.match(usernameHtml, /Unconditional_/);
   assert.match(usernameHtml, /CONTINUE/);
   assert.doesNotMatch(usernameHtml, /Today, you are funding/);

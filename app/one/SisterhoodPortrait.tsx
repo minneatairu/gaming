@@ -255,6 +255,16 @@ export function SisterhoodPortraitOval({
   );
 }
 
+export const FUNDING_REVEAL_MEMBER_NAMES: Readonly<Record<SisterhoodMemberId, string>> = Object.freeze({
+  'sb2-venus': 'VENU$',
+  'sb2-2': '$PENDA',
+  'sb2-3': 'CA$H',
+  'sb2-4': 'XCE$$IVE',
+  'sb2-5': 'BLI$$',
+  'sb2-6': 'DE$IRE',
+  'sb2-7': 'ENV££',
+});
+
 type SisterhoodPortraitProps = {
   member: SisterhoodMember;
   selected: boolean;
@@ -268,6 +278,7 @@ export default function SisterhoodPortrait({
   illuminated,
   portraitOverride = null,
 }: SisterhoodPortraitProps) {
+  const displayName = FUNDING_REVEAL_MEMBER_NAMES[member.id] ?? member.displayName;
   return (
     <figure
       className="sb2-portrait"
@@ -277,7 +288,7 @@ export default function SisterhoodPortrait({
     >
       <SisterhoodPortraitOval member={member} portraitOverride={portraitOverride} framed />
       <figcaption className="sb2-portrait-label">
-        <SisterhoodMemberLabel displayName={member.displayName} />
+        <SisterhoodMemberLabel displayName={displayName} />
       </figcaption>
     </figure>
   );

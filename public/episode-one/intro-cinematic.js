@@ -381,6 +381,76 @@ export function computeProcessionSlotTransform({
   return { wx, wy, wz, yaw, angle };
 }
 
+const ALIAS_GLANCE_CYCLES = Object.freeze([
+  // Beat 1: side profile for 2.6s -> subtle turn toward viewer (0.75s) -> brief eye contact (1.35s) -> look away (0.85s) -> rest (1.65s)
+  Object.freeze({ lead: 2.6, turnIn: 0.75, hold: 1.35, turnOut: 0.85, tail: 1.65, yaw: 0.62, pitch: -0.025, roll: -0.035 }),
+  // Beat 2: relaxed pause (3.4s) -> slightly softer briefer glance (1.15s) -> look away
+  Object.freeze({ lead: 3.4, turnIn: 0.78, hold: 1.15, turnOut: 0.88, tail: 1.39, yaw: 0.56, pitch: -0.018, roll: -0.028 }),
+  // Beat 3: relaxed pause (3.0s) -> slightly warmer glance (1.55s) -> look away
+  Object.freeze({ lead: 3.0, turnIn: 0.8, hold: 1.55, turnOut: 0.9, tail: 1.55, yaw: 0.64, pitch: -0.028, roll: -0.038 }),
+]);
+
+const ALIAS_GLANCE_TOTAL_SECONDS = ALIAS_GLANCE_CYCLES.reduce(
+  (sum, c) => sum + c.lead + c.turnIn + c.hold + c.turnOut + c.tail,
+  0,
+);
+
+function smootherstep01(t) {
+  const x = clamp01(t);
+  return x * x * x * (x * (x * 6 - 15) + 10);
+}
+
+/**
+ * Computes Venus's subtle, occasional head-turn toward the viewer during alias creation.
+ * Starts at 0 (calm side profile looking away), occasionally turns gently toward the viewer
+ * for brief eye contact without turning frontal, then smoothly looks away again.
+ */
+export function computeAliasGlance(timeSeconds, { reducedMotion = false, out = null } = {}) {
+  const target = out ?? { yaw: 0, pitch: 0, roll: 0, weight: 0 };
+  const t = Number.isFinite(timeSeconds) && timeSeconds > 0
+    ? timeSeconds % ALIAS_GLANCE_TOTAL_SECONDS
+    : 0;
+
+  let cursor = 0;
+  let cycle = ALIAS_GLANCE_CYCLES[0];
+  let local = t;
+  for (let i = 0; i < ALIAS_GLANCE_CYCLES.length; i++) {
+    const c = ALIAS_GLANCE_CYCLES[i];
+    const dur = c.lead + c.turnIn + c.hold + c.turnOut + c.tail;
+    if (t < cursor + dur || i === ALIAS_GLANCE_CYCLES.length - 1) {
+      cycle = c;
+      local = t - cursor;
+      break;
+    }
+    cursor += dur;
+  }
+
+  const turnInEnd = cycle.lead + cycle.turnIn;
+  const holdEnd = turnInEnd + cycle.hold;
+  const turnOutEnd = holdEnd + cycle.turnOut;
+
+  let weight = 0;
+  let microSettle = 0;
+  if (local >= cycle.lead && local < turnInEnd) {
+    weight = smootherstep01((local - cycle.lead) / cycle.turnIn);
+  } else if (local >= turnInEnd && local < holdEnd) {
+    weight = 1;
+    if (!reducedMotion) {
+      const holdP = (local - turnInEnd) / cycle.hold;
+      microSettle = Math.sin(holdP * Math.PI) * 0.014;
+    }
+  } else if (local >= holdEnd && local < turnOutEnd) {
+    weight = 1 - smootherstep01((local - holdEnd) / cycle.turnOut);
+  }
+
+  const scale = reducedMotion ? 0.58 : 1;
+  target.weight = weight;
+  target.yaw = (cycle.yaw * scale + microSettle) * weight;
+  target.pitch = cycle.pitch * scale * weight;
+  target.roll = cycle.roll * scale * weight;
+  return target;
+}
+
 export function createIntroCinematic({
   THREE,
   world,
@@ -466,6 +536,7 @@ export function createIntroCinematic({
   let venusPortraitAnchorValid = false;
   let venusPortraitHeight = 11;
   let venusPortraitTopY = ground + 11;
+  const aliasHeadLook = { yaw: 0, pitch: 0, roll: 0, weight: 0 };
   let cameraSeeded = false;
 
   // Temporary showcase Benin Bronze golden ball matching fund-pickups.js appearance.
@@ -1079,8 +1150,8 @@ export function createIntroCinematic({
     applyCamera(desiredCam, desiredTarget, delta, cut, decisionFov);
   }
 
-  // FUND Branch — Username Creation: Medium close-up, three-quarter angle of Venus framed on the right
-  // with negative space on the left for the interface, subtle slow drift, and continuous chewing-gum idle.
+  // FUND Branch — Alias Creation: Stationary side-profile medium close-up of Venus framed on the right
+  // while casually chewing her gum and occasionally turning her head subtly toward the viewer for brief eye contact.
   function evaluateUsername(delta, cut) {
     if (bronzeMesh) bronzeMesh.visible = false;
     hideAdditionalSisterhoodActors();
@@ -1090,27 +1161,26 @@ export function createIntroCinematic({
     venusPos.set(stage.anchor.x, stage.anchor.y, stage.anchor.z);
     prevVenusPos.copy(venusPos);
 
+    computeAliasGlance(usernameTime, { reducedMotion: reduced(), out: aliasHeadLook });
+
     if (player?.visibleModel) {
       player.poseForCinematic(venusPos, stage.facingYaw, delta, true, false, {
         resetIdle: Boolean(cut),
-        gumAudio: true,
+        gumAudio: false,
+        casualChew: true,
+        headLook: aliasHeadLook,
       });
     }
 
     const portraitH = measureVenusPortraitBounds(cut);
-    const driftScale = reduced() ? 0 : 1;
 
-    // Gentle, continuous low-frequency drift (~26s sway / breathing) while keeping focus locked on Venus.
-    const yawDrift = driftScale * Math.sin(usernameTime * 0.24) * 0.045;
-    const distDrift = driftScale * Math.sin(usernameTime * 0.17 + 0.6) * portraitH * 0.016;
-    const vertDrift = driftScale * Math.sin(usernameTime * 0.21 + 1.1) * portraitH * 0.006;
-
-    // Three-quarter angle aligned with Venus's head turn in IDLE BUBBLE GUM so face, earrings, and bubble read clearly.
-    const portraitYaw = stage.facingYaw + 0.44 + yawDrift;
-    // Medium close-up capturing Venus's face, earrings, chewing-gum idle, and upper shoulders inside letterbox bars.
-    const distance = portraitH * 0.54 + distDrift;
+    // Stationary side-profile view (~72° off Venus's torso forward on her left side):
+    // Venus faces screen-left across the frame from the right side, leaving clean negative space on the left.
+    const portraitYaw = stage.facingYaw + 1.26;
+    // Medium close-up capturing Venus's profile, earrings, casual chewing, and upper shoulders inside letterbox bars.
+    const distance = portraitH * 0.56;
     const targetY = venusPortraitTopY - portraitH * 0.205;
-    const camY = targetY - portraitH * 0.014 + vertDrift;
+    const camY = targetY - portraitH * 0.012;
 
     const fov = 34;
     const vp = typeof viewport === 'function' ? viewport() : null;
@@ -1119,9 +1189,9 @@ export function createIntroCinematic({
       : 16 / 9;
     const halfW = distance * Math.tan((fov * Math.PI) / 360) * aspect;
     // Shift look-at screen-left so Venus sits comfortably toward the right side of the frame,
-    // opening clean negative space on the left for the compact left-aligned username interface.
+    // opening clean negative space on the left for the compact left-aligned alias interface.
     const rightFraction = aspect >= 1.15 ? 0.36 : 0.16;
-    const leftShift = Math.min(portraitH * 0.12, halfW * rightFraction);
+    const leftShift = Math.min(portraitH * 0.125, halfW * rightFraction);
 
     const rightX = Math.cos(portraitYaw);
     const rightZ = -Math.sin(portraitYaw);

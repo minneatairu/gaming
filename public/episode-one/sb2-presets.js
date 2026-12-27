@@ -1,7 +1,7 @@
 // Central SB² (Sisterhood of Benin Babes) character definitions, two-tone leopard-print
 // clothing presets, and future skeletal accessory slot descriptors.
 //
-// Preserves VENUS's existing customizable leopard-print colorways exclusively for VENUS
+// Preserves Venus's existing customizable leopard-print colorways exclusively for VENUS
 // while supplying independently configurable base + spot colors for SB²-2 through SB²-7.
 
 export const SB2_MEMBER_IDS = Object.freeze([

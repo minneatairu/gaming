@@ -1,5 +1,5 @@
 import { playerFootprint } from './character-contacts.js';
-import { createVenusHeadTracker, resolveHeadNeckBones, clipTargetsBoneRotation } from './venus-head-tracking.js?v=venus-head-track-v1';
+import { createVenusHeadTracker, resolveHeadNeckBones, clipTargetsBoneRotation } from './venus-head-tracking.js?v=venus-head-track-v2';
 import { createIdiaMetalGlints, jewelryMeshes, shoeMeshes, legFootFocusFactor } from '/episode-one/idia-metal-glints.js?v=shoe-flares-v1';
 import { finishUnlockedPlayer } from '/episode-one/cast.js?v=chameleon-cupid-color-v1';
 import { applyIdiaSilver, applyIdiaFit } from '/episode-one/idia-fits.js?v=q-materials';
@@ -605,10 +605,12 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
       } else untilHeelStrike = 0;
     }
     if (character.variant === 'Q' && motion.airborne) {
+      character.casualChew?.stop();
       character.walk?.stop();
       character.idle?.stop();
       if (hopped) character.hop?.reset().setLoop(THREE.LoopOnce, 1).play();
     } else if (distance > 0) {
+      character.casualChew?.stop();
       character.hop?.stop();
       // Bus travel never counts toward walking unlocks.
       if (!motion.airborne) onTravel?.(distance * street.scale);
@@ -618,6 +620,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
         ? THREE.MathUtils.clamp(distance / step / (5.5 * character.height / street.scale / 5.4) * 0.75, 0.25, 2.5)
         : (player.running ? 1.8 : 1) * (player.reverse ? -1 : 1)).play();
     } else {
+      character.casualChew?.stop();
       character.hop?.stop();
       character.walk?.stop();
       character.idle?.play();
@@ -835,11 +838,28 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
   }
 
   function poseForCinematic(position, yaw, delta, visible = true, walking = false, options = {}) {
-    const { resetIdle = false, gumAudio = false } = options || {};
+    const {
+      resetIdle = false,
+      gumAudio = false,
+      casualChew = false,
+      headLook = null,
+    } = options || {};
     clearInput(Boolean(gumAudio && !resetIdle));
     resetGumZoom();
     resetLevitation();
-    headTracker.reset({ immediate: true });
+    if (!headLook && character.headBone) {
+      headTracker.applyPose?.({
+        root,
+        headBone: character.headBone,
+        neckBone: character.neckBone,
+        headAnimated: Boolean(character.headTrackFlags?.idle),
+        neckAnimated: Boolean(character.neckTrackFlags?.idle),
+        yaw: 0,
+        pitch: 0,
+        roll: 0,
+      });
+    }
+    if (!headLook) headTracker.reset({ immediate: true });
     character.hop?.stop();
     const distance = Math.hypot(position.x - root.position.x, position.z - root.position.z);
     if (visible && walking && delta > 0 && distance > 0) {
@@ -853,9 +873,19 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
     root.rotation.y = yaw;
     character.visual.visible = visible;
     if (walking && character.walk) {
+      character.casualChew?.stop();
       character.idle?.stop();
       character.walk.setEffectiveTimeScale(1).play();
+    } else if (casualChew && character.casualChew) {
+      character.walk?.stop();
+      character.idle?.stop();
+      if (resetIdle) {
+        character.casualChew.reset().play();
+      } else {
+        character.casualChew.play();
+      }
     } else {
+      character.casualChew?.stop();
       character.walk?.stop();
       if (resetIdle && character.idle) {
         character.idle.reset().play();
@@ -864,14 +894,32 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
       }
     }
     character.mixer.update(delta);
+    const cinematicGumTarget = character.gumBone ?? character.gumMesh;
+    if (casualChew && !walking && cinematicGumTarget?.scale) {
+      // Never allow an exaggerated inflated bubble during casual alias chewing.
+      if (measureGumBubble(cinematicGumTarget) >= 0.14) {
+        cinematicGumTarget.scale.set(0.01, 0.01, 0.01);
+      }
+    }
     if (visible) {
       alignShoesToGround();
+      if (headLook && character.headBone) {
+        headTracker.applyPose?.({
+          root,
+          headBone: character.headBone,
+          neckBone: character.neckBone,
+          headAnimated: Boolean(character.headTrackFlags?.idle),
+          neckAnimated: Boolean(character.neckTrackFlags?.idle),
+          yaw: headLook.yaw ?? 0,
+          pitch: headLook.pitch ?? 0,
+          roll: headLook.roll ?? 0,
+        });
+      }
       updateGlints(delta);
-      const gumTarget = character.gumBone ?? character.gumMesh;
-      if (gumAudio && !walking && character.variant === 'B' && gumTarget && character.idle?.isRunning()) {
+      if (gumAudio && !casualChew && !walking && character.variant === 'B' && cinematicGumTarget && character.idle?.isRunning()) {
         if (character.idle.time < gumClipTime) { gumPopped = false; bubblePeak = 0; }
         gumClipTime = character.idle.time;
-        const size = measureGumBubble(gumTarget);
+        const size = measureGumBubble(cinematicGumTarget);
         if (!gumPopped && bubblePeak >= GUM_POP_PEAK && size < bubblePeak * 0.55) {
           onGumSound?.('pop');
           gumPopped = true;
@@ -1063,6 +1111,14 @@ export function createPlayerPreparer({ THREE, silverEnvMap, createMetalEnvMap, a
       walk: clipTargetsBoneRotation(walkClip, resolvedNeckBone?.name),
       hop: clipTargetsBoneRotation(hoppingClip, resolvedNeckBone?.name),
     };
+    const casualChewClip = variant === 'B' && bubbleIdleClip
+      ? createCasualChewClip(THREE, bubbleIdleClip, gumBone?.name ?? gumMesh?.name ?? null)
+      : null;
+    const casualChew = casualChewClip ? mixer.clipAction(casualChewClip) : null;
+    if (casualChew) {
+      if (THREE.LoopPingPong !== undefined) casualChew.setLoop(THREE.LoopPingPong, Infinity);
+      casualChew.setEffectiveTimeScale?.(0.92);
+    }
     return {
       variant,
       height: playerHeight,
@@ -1080,8 +1136,72 @@ export function createPlayerPreparer({ THREE, silverEnvMap, createMetalEnvMap, a
       hop: hoppingClip ? mixer.clipAction(hoppingClip.clone()) : null,
       walk: walkClip ? mixer.clipAction(walkClip) : null,
       idle: idleClip && idleClip !== walkClip ? mixer.clipAction(idleClip) : null,
+      casualChew,
     };
   };
+}
+
+/**
+ * Extracts the casual gum-chewing phase of Venus's IDLE BUBBLE GUM clip, ending cleanly
+ * at the last chew collapse before the exaggerated bubble-blowing inflation begins.
+ */
+export function createCasualChewClip(THREE, idleClip, gumTargetName = null) {
+  if (!idleClip || !Number.isFinite(idleClip.duration) || idleClip.duration <= 0.4) return null;
+  if (typeof THREE?.AnimationUtils?.subclip !== 'function') return null;
+
+  let endTime = Math.min(idleClip.duration * 0.64, 2.33);
+  if (Array.isArray(idleClip.tracks)) {
+    const normalizedGum = gumTargetName ? String(gumTargetName).replace(/[^a-z0-9]/gi, '').toLowerCase() : '';
+    const scaleTrack = idleClip.tracks.find(track => {
+      const name = String(track?.name || '');
+      if (!name.endsWith('.scale')) return false;
+      const trackNode = name.slice(0, -'.scale'.length).split('.').pop() || '';
+      if (gumTargetName && (name === `${gumTargetName}.scale` || name.endsWith(`.${gumTargetName}.scale`))) {
+        return true;
+      }
+      if (normalizedGum && trackNode.replace(/[^a-z0-9]/gi, '').toLowerCase() === normalizedGum) {
+        return true;
+      }
+      return /circle\.scale$/i.test(name);
+    });
+    if (scaleTrack?.times?.length && scaleTrack?.values?.length >= scaleTrack.times.length * 3) {
+      let inflateIdx = -1;
+      for (let i = 0; i < scaleTrack.times.length; i++) {
+        const sx = Math.abs(scaleTrack.values[i * 3]);
+        const sy = Math.abs(scaleTrack.values[i * 3 + 1]);
+        const sz = Math.abs(scaleTrack.values[i * 3 + 2]);
+        if (Math.min(sx, sy, sz) >= 0.16) {
+          inflateIdx = i;
+          break;
+        }
+      }
+      if (inflateIdx > 0) {
+        let collapseTime = scaleTrack.times[inflateIdx - 1];
+        for (let i = inflateIdx - 1; i >= 0; i--) {
+          const sx = Math.abs(scaleTrack.values[i * 3]);
+          const sy = Math.abs(scaleTrack.values[i * 3 + 1]);
+          const sz = Math.abs(scaleTrack.values[i * 3 + 2]);
+          if (Math.min(sx, sy, sz) < 0.025) {
+            collapseTime = scaleTrack.times[i];
+            break;
+          }
+        }
+        if (Number.isFinite(collapseTime) && collapseTime > 0.6) {
+          endTime = Math.min(collapseTime, idleClip.duration);
+        }
+      }
+    }
+  }
+
+  const startTime = endTime > 1.25 ? 0.33 : 0;
+  const fps = 30;
+  const startFrame = Math.max(0, Math.round(startTime * fps));
+  const endFrame = Math.max(startFrame + 6, Math.round(endTime * fps));
+  try {
+    return THREE.AnimationUtils.subclip(idleClip, `${idleClip.name || 'idle'}_casual_chew`, startFrame, endFrame, fps);
+  } catch {
+    return null;
+  }
 }
 
 export function loadPlayerAsset(loader, key) {

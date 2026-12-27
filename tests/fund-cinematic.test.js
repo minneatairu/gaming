@@ -97,11 +97,10 @@ test('Shot 8 renders all 7 beneficiary counts accurately, uses singular/plural B
     assert.equal(unselectedMatches.length, 7 - count, `expected ${7 - count} unselected portraits`);
     assert.equal(illuminatedMatches.length, count, `expected ${count} illuminated portraits in completed state`);
 
-    // Permanent labels beneath portraits
-    assert.match(html, /<figcaption class="sb2-portrait-label">VENUS<\/figcaption>/);
-    for (let n = 2; n <= 7; n++) {
-      assert.match(html, new RegExp(`aria-label="SB²-${n}">SB<sup class="sb2-sup" aria-hidden="true">2<\\/sup>-${n}<\\/span>`));
-    }
+    // Stylized labels beneath portraits on Shot 8 funding reveal
+    const expectedLabels = ['VENU$', '$PENDA', 'CA$H', 'XCE$$IVE', 'BLI$$', 'DE$IRE', 'ENV££'];
+    const renderedLabels = [...html.matchAll(/<figcaption class="sb2-portrait-label">([^<]+)<\/figcaption>/g)].map(m => m[1]);
+    assert.deepEqual(renderedLabels, expectedLabels);
 
     // Venus uses existing character likeness; SB²-2..SB²-7 use temporary distinguishable SVG placeholders; all 7 reuse the leopard-print profile frame
     assert.match(html, /src="\/idiab\.png"/);
@@ -190,7 +189,7 @@ test('Shot 8 and Shot 9 pacing durations sit cleanly within the ~5 to 7 second t
     const countReveal = lastIllumination + t.shot8CountRevealDelayAfterLastMs;
     const holdMs = count <= 2 ? t.shot8HoldShortMs : t.shot8HoldStandardMs;
     const totalShot8Ms = countReveal + holdMs + t.shot8TransitionOutMs;
-    assert.ok(totalShot8Ms >= 4900 && totalShot8Ms <= 7000, `Shot 8 duration for ${count} beneficiaries (${totalShot8Ms}ms) should be ~5–7s`);
+    assert.ok(totalShot8Ms >= 6200 && totalShot8Ms <= 8000, `Shot 8 duration for ${count} beneficiaries (${totalShot8Ms}ms) should be ~6.2–8s`);
   }
 
   // Shot 9 counter takes ~18 ticks * 52ms + 120ms ≈ 1056ms
@@ -209,7 +208,7 @@ test('CSS defines two-row 4+3 centered portrait grid, single-line desktop headli
   assert.match(css, /\.sb2-portrait-slot:nth-child\(7\)\s*\{[^}]*grid-column:\s*6\s*\/\s*span 2;/s);
   assert.match(css, /\.sb2-portrait-oval\s*\{[^}]*aspect-ratio:\s*3\s*\/\s*4;[^}]*border-radius:\s*50%/s);
   assert.match(css, /\.sb2-portrait-oval--framed\s*\{[^}]*aspect-ratio:\s*328\s*\/\s*408;[^}]*border:\s*0;/s);
-  assert.match(css, /\.sb2-portrait-opening\s*\{[^}]*inset:\s*calc\(45 \/ 408 \* 100%\) calc\(41 \/ 328 \* 100%\);[^}]*border-radius:\s*50%;/s);
+  assert.match(css, /\.sb2-portrait-opening\s*\{[^}]*inset:\s*calc\(64 \/ 408 \* 100%\) calc\(56 \/ 328 \* 100%\);[^}]*border-radius:\s*50%;/s);
   assert.match(css, /\.sb2-portrait\[data-illuminated="true"\] \.sb2-portrait-oval\s*\{[^}]*border-color:\s*#E9B5CB/s);
   assert.match(css, /\.fund-shot8-count\s*\{[^}]*color:\s*#E9B5CB/s);
   assert.match(css, /\.mission--cinematic \.mission-amount\s*\{[^}]*color:\s*#fed959/s);
@@ -297,7 +296,7 @@ test('Skipping during Shot 8 or Shot 9 transitions directly to gameplay without 
     './AuctionItem': { AuctionContext: React.createContext([]) },
     './PlayerUsername': { PlayerUsernameContext: React.createContext(null) },
     './username': {
-      pickUsernamePrompt: () => "What's the last thing you ate?",
+      pickUsernamePrompt: () => 'Your alias is Unconditional + the last thing you ate.',
       readStoredUsername: () => assignedUsername,
       saveUsername: value => (assignedUsername = value),
     },

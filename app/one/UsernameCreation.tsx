@@ -53,7 +53,7 @@ export default function UsernameCreation({ prompt, onConfirm, exiting = false }:
   return (
     <section
       className="mission mission--cinematic mission--username"
-      aria-label="Create your username"
+      aria-label="Create your alias"
     >
       <form
         className="username-creation-stage"
@@ -62,7 +62,7 @@ export default function UsernameCreation({ prompt, onConfirm, exiting = false }:
         onKeyDown={handleKeyDown}
         noValidate
       >
-        <h1 className="username-creation-heading">Every baddie needs a name.</h1>
+        <h1 className="username-creation-heading">Every Babe needs an alias.</h1>
 
         <label className="username-creation-prompt" htmlFor={inputId}>
           {prompt}
@@ -87,8 +87,7 @@ export default function UsernameCreation({ prompt, onConfirm, exiting = false }:
             value={formattedSuffix}
             onChange={event => handleChange(event.target.value)}
             disabled={exiting}
-            placeholder="Guava"
-            aria-label={`${prompt} Enter your username suffix after ${USERNAME_PREFIX}`}
+            aria-label={`${prompt} Enter your alias suffix after ${USERNAME_PREFIX}`}
             aria-required="true"
             className="username-creation-input"
           />

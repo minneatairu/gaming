@@ -518,6 +518,7 @@ export default function IntroCinematicOverlay({
     state.phase === 'sisterhood' &&
     sisterhoodLocal >= 1.85 &&
     sisterhoodLocal <= INTRO_TIMING.sisterhoodDuration - 0.4;
+  const showSisterhoodScrim = showLeaderOf || showSb2Mark || showSocietyName || showEstYear;
 
   const ambitionLocal = Math.max(0, state.time - INTRO_TIMING.ambitionStart);
   const showAmbitionLead =
@@ -591,7 +592,10 @@ export default function IntroCinematicOverlay({
 
       {/* Shot 4 — Introduce the Society of Benin Babes */}
       {state.phase === 'sisterhood' && (
-        <div className="intro-shot-copy intro-shot-copy--sisterhood">
+        <div
+          className="intro-shot-copy intro-shot-copy--sisterhood"
+          data-scrim={showSisterhoodScrim ? 'true' : 'false'}
+        >
           <p
             className="prologue-copy intro-kinetic-lead intro-kinetic-lead--sisterhood"
             data-visible={showLeaderOf ? 'true' : 'false'}
@@ -609,7 +613,7 @@ export default function IntroCinematicOverlay({
             className="prologue-copy intro-kinetic-society"
             data-visible={showSocietyName ? 'true' : 'false'}
           >
-            Society of Benin Babes
+            $ociety of Benin Babes
           </p>
           <p
             className="prologue-copy intro-kinetic-est"
@@ -627,7 +631,7 @@ export default function IntroCinematicOverlay({
             className="prologue-copy intro-kinetic-line intro-kinetic-line--ambition"
             data-visible={showAmbitionLead ? 'true' : 'false'}
           >
-            They want to resell the Benin Bronzes
+            They plan to resell the Benin Bronzes
             <br />
             to fund their
           </p>

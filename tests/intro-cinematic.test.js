@@ -471,7 +471,7 @@ test('IntroCinematicOverlay renders exact 7-shot SB² narrative copy, superscrip
   const introCss = fs.readFileSync('app/one/episode-one.css', 'utf8');
   assert.match(introCss, /\.intro-kinetic-lead--venus\s*\{[^}]*text-transform:\s*none;/s);
 
-  // Shot 4 — Introduce the Society of Benin Babes (Leader of the -> SB² -> SOCIETY OF BENIN BABES -> EST. 2097)
+  // Shot 4 — Introduce the $ociety of Benin Babes (Leader of the -> SB² -> $OCIETY OF BENIN BABES -> EST. 2097)
   const sisterhoodHtml = renderToStaticMarkup(React.createElement(Overlay, {
     ...baseProps,
     state: { ...introMod.computeIntroSnapshot(21.2), active: true, replay: false },
@@ -479,19 +479,23 @@ test('IntroCinematicOverlay renders exact 7-shot SB² narrative copy, superscrip
   assert.match(sisterhoodHtml, /data-shot="4"/);
   assert.match(sisterhoodHtml, /intro-kinetic-lead--sisterhood[^>]*data-visible="true"[^>]*>Leader of the<\/p>/);
   assert.match(sisterhoodHtml, /<h1[^>]*intro-kinetic-acronym[^>]*data-visible="true"[^>]*aria-label="SB²"[^>]*>SB<sup class="sb2-sup"[^>]*>2<\/sup><\/h1>/);
-  assert.match(sisterhoodHtml, /intro-kinetic-society[^>]*data-visible="true"[^>]*>Society of Benin Babes<\/p>/);
+  assert.match(sisterhoodHtml, /intro-kinetic-society[^>]*data-visible="true"[^>]*>\$ociety of Benin Babes<\/p>/);
   assert.match(sisterhoodHtml, /intro-kinetic-est[^>]*data-visible="true"[^>]*>EST\. 2097<\/p>/);
   assert.doesNotMatch(sisterhoodHtml, /Sisterhood of Benin Babes/);
   const leadIdx = sisterhoodHtml.indexOf('Leader of the');
   const sb2Idx = sisterhoodHtml.indexOf('aria-label="SB²"');
-  const societyIdx = sisterhoodHtml.indexOf('Society of Benin Babes');
+  const societyIdx = sisterhoodHtml.indexOf('$ociety of Benin Babes');
   const estIdx = sisterhoodHtml.indexOf('EST. 2097');
-  assert.ok(leadIdx > -1 && leadIdx < sb2Idx && sb2Idx < societyIdx && societyIdx < estIdx, 'Shot 4 should stack Leader of the -> SB² -> Society of Benin Babes -> EST. 2097');
+  assert.ok(leadIdx > -1 && leadIdx < sb2Idx && sb2Idx < societyIdx && societyIdx < estIdx, 'Shot 4 should stack Leader of the -> SB² -> $ociety of Benin Babes -> EST. 2097');
+  assert.match(sisterhoodHtml, /intro-shot-copy--sisterhood[^>]*data-scrim="true"/);
   assert.match(sisterhoodHtml, /class="intro-skip-control"/);
-  assert.match(introCss, /\.intro-shot-copy--sisterhood\s*\{[^}]*justify-content:\s*flex-end;[^}]*align-items:\s*center;[^}]*text-align:\s*center;/s);
-  assert.match(introCss, /\.intro-kinetic-acronym\s*\{[^}]*color:\s*#E9B5CB;/s);
+  assert.match(introCss, /\.intro-shot-copy--sisterhood\s*\{[^}]*justify-content:\s*center;[^}]*align-items:\s*center;[^}]*text-align:\s*center;/s);
+  assert.match(introCss, /\.intro-shot-copy--sisterhood::before\s*\{[^}]*radial-gradient\(/s);
+  assert.match(introCss, /\.intro-shot-copy--sisterhood\[data-scrim="true"\]::before\s*\{\s*opacity:\s*1;\s*\}/s);
+  assert.match(introCss, /\.intro-kinetic-acronym\s*\{[^}]*color:\s*#E9B5CB;[^}]*44dvh/s);
+  assert.match(introCss, /\.intro-kinetic-acronym \.sb2-sup\s*\{[^}]*margin-left:\s*-0\.01em;/s);
   assert.match(introCss, /\.intro-kinetic-society\s*\{[^}]*letter-spacing:\s*0\.28em;[^}]*text-transform:\s*uppercase;/s);
-  assert.match(introCss, /\.intro-kinetic-est\s*\{[^}]*font-size:\s*clamp\(0\.65rem,[^}]*text-transform:\s*uppercase;/s);
+  assert.match(introCss, /\.intro-kinetic-est\s*\{[^}]*font-size:\s*clamp\(0\.72rem,[^}]*text-transform:\s*uppercase;/s);
 
   // Shot 5 — Collective Ambition
   const ambitionHtml = renderToStaticMarkup(React.createElement(Overlay, {
@@ -499,7 +503,7 @@ test('IntroCinematicOverlay renders exact 7-shot SB² narrative copy, superscrip
     state: { ...introMod.computeIntroSnapshot(27.0), active: true, replay: false },
   }));
   assert.match(ambitionHtml, /data-shot="5"/);
-  assert.match(ambitionHtml, /They want to resell the Benin Bronzes[\s\S]*to fund their/);
+  assert.match(ambitionHtml, /They plan to resell the Benin Bronzes[\s\S]*to fund their/);
   assert.match(ambitionHtml, /intro-kinetic-word--bbls[^>]*data-visible="true"[^>]*>BBLs\.<\/h1>/);
   assert.match(ambitionHtml, /class="intro-skip-control"/);
 
@@ -858,8 +862,8 @@ test('Shot 3 ("Meet VENUS") measures live skinned Venus height (~40.3 units) and
   }
 });
 
-test('Phase 2 username creation frames Venus in a right-positioned 3/4 medium close-up with subtle slow camera drift and continuous chewing-gum idle', async () => {
-  const { createIntroCinematic } = await import('../public/episode-one/intro-cinematic.js');
+test('Alias creation frames Venus on the right in a stationary side-profile medium close-up with casual gum-chewing and occasional subtle glances toward the viewer', async () => {
+  const { createIntroCinematic, computeAliasGlance } = await import('../public/episode-one/intro-cinematic.js');
 
   function projectPoint(cam, target, fov, point, aspect = 16 / 9) {
     const dx = target.x - cam.x;
@@ -934,7 +938,14 @@ test('Phase 2 username creation frames Venus in a right-positioned 3/4 medium cl
     relocate() {},
     poseForCinematic(pos, yaw, dt, visible, walking, options) {
       lastPos = pos.clone();
-      poses.push({ pos: pos.clone(), yaw, dt, visible, walking, options });
+      poses.push({
+        pos: pos.clone(),
+        yaw,
+        dt,
+        visible,
+        walking,
+        options: options ? { ...options, headLook: options.headLook ? { ...options.headLook } : null } : null,
+      });
     },
     facePosition(out = new Vec3()) {
       return out.set(lastPos.x, lastPos.y + 30.73, lastPos.z);
@@ -975,16 +986,19 @@ test('Phase 2 username creation frames Venus in a right-positioned 3/4 medium cl
   assert.equal(snap.phase, 'username');
   assert.equal(snap.subshot, 'portrait');
   assert.equal(poses.at(-1).visible, true);
-  assert.equal(poses.at(-1).walking, false, 'Venus must play chewing-gum idle animation during username creation');
+  assert.equal(poses.at(-1).walking, false, 'Venus must play casual chewing-gum animation during alias creation');
   assert.equal(poses.at(-1).options?.resetIdle, true);
-  assert.equal(poses.at(-1).options?.gumAudio, true);
-  assert.ok(sightlines.at(-1) !== null, 'username portrait must guard foreground traffic sightline');
+  assert.equal(poses.at(-1).options?.casualChew, true, 'alias creation must use casual chewing without exaggerated bubble-blowing');
+  assert.equal(poses.at(-1).options?.gumAudio, false, 'alias creation must suppress exaggerated bubble-pop audio');
+  assert.equal(poses.at(-1).options?.headLook?.yaw, 0, 'Venus must initially be viewed from the side looking away');
+  assert.ok(sightlines.at(-1) !== null, 'alias portrait must guard foreground traffic sightline');
 
   const startCam = camera.position.clone();
+  const startTarget = controls.target.clone();
   const yawAngle = Math.atan2(startCam.x - lastPos.x, startCam.z - lastPos.z);
-  assert.ok(yawAngle > 0.25 && yawAngle < 0.72, `username portrait should use a three-quarter angle (yaw=${yawAngle.toFixed(2)} rad)`);
+  assert.ok(yawAngle > 1.05 && yawAngle < 1.50, `alias portrait should be viewed from the side (yaw=${yawAngle.toFixed(2)} rad)`);
 
-  // Verify Venus's face, earrings, mouth/bubblegum, eyes, and forehead sit cleanly on the right side inside letterbox bars.
+  // Verify Venus's profile, earrings, mouth, eyes, and forehead sit cleanly on the right side inside letterbox bars.
   const landmarks = [
     ['chin', ground + 30.12],
     ['earrings', ground + 31.16],
@@ -998,24 +1012,47 @@ test('Phase 2 username creation frames Venus in a right-positioned 3/4 medium cl
     assert.ok(p.x >= 0.18 && p.x <= 0.58, `Venus ${label} must sit toward the right side of the frame (ndcX=${p.x.toFixed(2)})`);
   }
 
-  // Advance for 24 seconds (long player typing time): idle keeps advancing every frame & camera exhibits subtle bounded drift.
-  let maxDrift = 0;
+  // Advance for 24 seconds (long player typing time): camera stays stationary while Venus casually chews and occasionally glances toward the viewer.
+  let maxCamDrift = 0;
+  let maxTargetDrift = 0;
+  let maxGlanceYaw = 0;
+  let glanceTransitionsToEyeContact = 0;
+  let glanceTransitionsAway = 0;
+  let wasGlancing = false;
   for (let i = 0; i < 240; i++) {
     cinema.update(0.1);
     assert.equal(cinema.phase, 'username');
-    maxDrift = Math.max(maxDrift, camera.position.distanceTo(startCam));
+    maxCamDrift = Math.max(maxCamDrift, camera.position.distanceTo(startCam));
+    maxTargetDrift = Math.max(maxTargetDrift, controls.target.distanceTo(startTarget));
+    const headYaw = poses.at(-1).options?.headLook?.yaw ?? 0;
+    maxGlanceYaw = Math.max(maxGlanceYaw, headYaw);
+    const isGlancing = headYaw > 0.35;
+    if (isGlancing && !wasGlancing) glanceTransitionsToEyeContact += 1;
+    if (!isGlancing && wasGlancing) glanceTransitionsAway += 1;
+    wasGlancing = isGlancing;
   }
-  assert.ok(poses.length >= 241, 'Venus idle animation must keep updating indefinitely while awaiting username input');
+  assert.ok(poses.length >= 241, 'Venus background animation must keep updating indefinitely while awaiting alias input');
   assert.equal(poses.at(-1).walking, false);
-  assert.equal(poses.at(-1).options?.resetIdle, false, 'subsequent frames must advance idle continuously without resetting');
-  assert.ok(maxDrift > 0.35 && maxDrift < 3.5, `camera drift should be subtle and bounded (maxDrift=${maxDrift.toFixed(2)})`);
+  assert.equal(poses.at(-1).options?.resetIdle, false, 'subsequent frames must advance casual chewing continuously without resetting');
+  assert.equal(poses.at(-1).options?.casualChew, true);
+  assert.ok(maxCamDrift < 1e-4 && maxTargetDrift < 1e-4, `camera must remain stationary during alias creation (camDrift=${maxCamDrift.toFixed(5)}, targetDrift=${maxTargetDrift.toFixed(5)})`);
+  assert.ok(maxGlanceYaw > 0.45 && maxGlanceYaw < 0.72, `head turn toward viewer should be subtle and never frontal (maxGlanceYaw=${maxGlanceYaw.toFixed(2)} rad)`);
+  assert.ok(glanceTransitionsToEyeContact >= 3 && glanceTransitionsAway >= 3, `Venus should occasionally establish brief eye contact then look away across 24s (in=${glanceTransitionsToEyeContact}, out=${glanceTransitionsAway})`);
 
-  // Verify reduced-motion keeps camera steady while preserving right-side framing.
+  // Verify reduced-motion keeps camera stationary and softens glance amplitude gently.
+  const fullGlance = computeAliasGlance(4.0, { reducedMotion: false });
+  const reducedGlance = computeAliasGlance(4.0, { reducedMotion: true });
+  assert.ok(reducedGlance.yaw > 0 && reducedGlance.yaw < fullGlance.yaw, 'reduced motion should soften glance amplitude');
   reducedMotion = true;
   cinema.beginUsername();
   const reducedStart = camera.position.clone();
   for (let i = 0; i < 30; i++) cinema.update(0.1);
-  assert.ok(camera.position.distanceTo(reducedStart) < 1e-3, 'reduced motion should hold username portrait camera steady');
+  assert.ok(camera.position.distanceTo(reducedStart) < 1e-4, 'reduced motion should keep alias camera stationary');
+
+  // Verify casual chewing subclip truncates cleanly before bubble-blowing inflation.
+  const playerSrc = fs.readFileSync('public/episode-one/idia-player.js', 'utf8');
+  assert.match(playerSrc, /export function createCasualChewClip\(/);
+  assert.match(playerSrc, /THREE\.LoopPingPong/);
 
   // Verify runtime and entry wiring.
   const runtimeSrc = fs.readFileSync('public/episode-one.js', 'utf8');

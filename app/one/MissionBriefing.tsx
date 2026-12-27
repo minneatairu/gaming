@@ -12,15 +12,15 @@ import SisterhoodPortrait, { SisterhoodMark } from './SisterhoodPortrait';
 import { hints } from './missionHints';
 
 export const FUND_CINEMATIC_TIMING = Object.freeze({
-  // Shot 8 — Beneficiary Reveal (~5.1s–6.4s total across 1–7 beneficiaries)
+  // Shot 8 — Beneficiary Reveal (~6.4s–7.7s total across 1–7 beneficiaries)
   shot8UsernameRevealMs: 180,
   shot8IntroRevealMs: 620,
   shot8PortraitsRevealMs: 1220,
   shot8IlluminationStartMs: 1920,
   shot8CountRevealDelayAfterLastMs: 440,
-  shot8HoldShortMs: 2350,
-  shot8HoldStandardMs: 1900,
-  shot8ReducedHoldMs: 2200,
+  shot8HoldShortMs: 3600,
+  shot8HoldStandardMs: 3150,
+  shot8ReducedHoldMs: 3450,
   shot8TransitionOutMs: 460,
   // Shot 9 — Financial Objective (~5.6s–6.2s total)
   shot9Line1Ms: 240,

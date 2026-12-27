@@ -3,8 +3,8 @@ export const USERNAME_STORAGE_KEY = 'unconditional-username';
 export const USERNAME_SUFFIX_MAX_LENGTH = 24;
 
 export const USERNAME_PROMPTS = [
-  "What's the last thing you ate?",
-  "What's the last thing you bought?",
+  'Your alias is Unconditional + the last thing you ate.',
+  'Your alias is Unconditional + the last thing you bought.',
 ] as const;
 
 export type UsernamePrompt = (typeof USERNAME_PROMPTS)[number];

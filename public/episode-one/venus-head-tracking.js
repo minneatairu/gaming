@@ -571,8 +571,50 @@ export function createVenusHeadTracker({ THREE, random = Math.random, config = {
     };
   }
 
+  function applyPose({
+    root,
+    headBone,
+    neckBone = null,
+    headAnimated = true,
+    neckAnimated = true,
+    yaw = 0,
+    pitch = 0,
+    roll = 0,
+  }) {
+    if (!root || !headBone) {
+      return { yaw: 0, pitch: 0, roll: 0 };
+    }
+    const hasNeck = Boolean(neckBone && neckBone !== headBone);
+    const yawLimit = hasNeck ? cfg.maxSideYaw : cfg.maxSingleBoneYaw;
+    const clampedYaw = clamp(Number.isFinite(yaw) ? yaw : 0, -yawLimit, yawLimit);
+    const clampedPitch = clamp(Number.isFinite(pitch) ? pitch : 0, cfg.maxPitchUp, cfg.maxPitchDown);
+    const clampedRoll = clamp(Number.isFinite(roll) ? roll : 0, -cfg.maxRoll, cfg.maxRoll);
+
+    root.updateMatrixWorld(true);
+    root.getWorldQuaternion(rootWorldQuat);
+    rootWorldQuatInv.copy(rootWorldQuat).invert();
+
+    currentYaw = clampedYaw;
+    currentPitch = clampedPitch;
+    currentRoll = clampedRoll;
+
+    if (hasNeck) {
+      const neckYaw = clampedYaw * cfg.neckYawShare;
+      const neckPitch = clampedPitch * cfg.neckPitchShare;
+      const headYaw = clampedYaw - neckYaw;
+      const headPitch = clampedPitch - neckPitch;
+      appliedToNeck = applyBoneRotation(neckBone, neckYaw, neckPitch, 0, neckAnimated, lastNeckDelta, appliedToNeck);
+      appliedToHead = applyBoneRotation(headBone, headYaw, headPitch, clampedRoll, headAnimated, lastHeadDelta, appliedToHead);
+    } else {
+      appliedToHead = applyBoneRotation(headBone, clampedYaw, clampedPitch, clampedRoll, headAnimated, lastHeadDelta, appliedToHead);
+    }
+
+    return { yaw: clampedYaw, pitch: clampedPitch, roll: clampedRoll };
+  }
+
   return {
     update,
+    applyPose,
     reset,
     get state() {
       return {
