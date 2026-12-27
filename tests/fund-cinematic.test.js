@@ -75,7 +75,7 @@ test('Shot 8 renders all 7 beneficiary counts accurately, uses singular/plural B
 
     const html = renderShot(mission, { initialShot: 8, username: 'Unconditional_Guava' });
     assert.match(html, /data-fund-shot="8"/);
-    assert.match(html, /<div class="fund-shot8-header"><p class="fund-shot8-username" data-visible="true">Unconditional_Guava,<\/p><div class="fund-shot8-copy">/);
+    assert.doesNotMatch(html, /Unconditional_Guava/);
     assert.match(html, /Today, you are funding/);
 
     const expectedCountLabel = count === 1 ? '1 BBL' : `${count} BBLs`;
@@ -214,7 +214,7 @@ test('CSS defines two-row 4+3 centered portrait grid, single-line desktop headli
   assert.match(css, /\.mission--cinematic \.mission-amount\s*\{[^}]*color:\s*#fed959/s);
 });
 
-test('Skipping during Shot 8 or Shot 9 transitions directly to gameplay without rerandomizing mission or re-posting FUND', async () => {
+test('Skipping the funding reveal keeps the mission and proceeds to alias creation', async () => {
   const decisions = [];
   const gamePlays = [];
   let beginEpisodeCalls = 0;
@@ -366,14 +366,13 @@ test('Skipping during Shot 8 or Shot 9 transitions directly to gameplay without 
   findButton('Skip', render()[1])();
   await findButton('FUND', render()[1])();
   assert.equal(assignedUsername, null, 'FUND must wait for player username confirmation');
-  findButton('CONTINUE', render()[1])();
-  assert.equal(assignedUsername, 'Unconditional_Guava');
+  assert.equal(assignedUsername, null);
 
   const [shot8Scene, shot8Section] = render();
   const initialBeneficiaries = shot8Scene.props['data-mission-beneficiaries'];
   const initialTarget = shot8Scene.props['data-funding-target'];
   assert.ok(initialBeneficiaries, 'FUND must assign beneficiaries');
-  assert.equal(shot8Section.props['data-briefing-shot'], '8', 'confirming username must start Shot 8');
+  assert.equal(shot8Section.props['data-briefing-shot'], '8', 'FUND must start Shot 8 before alias creation');
   assert.equal(startMissionBriefingCalls, 0, 'Shot 8 dark backdrop must not prematurely start Shot 9 3D orbit');
   assert.equal(decisions.length, 1, 'FUND must submit exactly one decision');
 
@@ -399,8 +398,8 @@ test('Skipping during Shot 8 or Shot 9 transitions directly to gameplay without 
   const [afterSkipScene, afterSkipSection] = render();
   assert.equal(afterSkipScene.props['data-mission-beneficiaries'], initialBeneficiaries, 'Skip must never rerandomize beneficiaries');
   assert.equal(afterSkipScene.props['data-funding-target'], initialTarget, 'Skip must never alter funding target');
-  assert.equal(afterSkipSection.props['data-briefing-phase'], 'handoff', 'Skip must immediately transition to gameplay handoff');
-  assert.equal(afterSkipSection.props['data-bbl-cinematic'], undefined, 'Skip must retract letterbox bars');
+  assert.equal(assignedUsername, null, 'Shot 8 skip must still require alias creation');
+  assert.equal(afterSkipSection.props['data-bbl-cinematic'], 'film', 'Alias creation retains the cinematic frame');
   assert.equal(decisions.length, 1, 'Skip must never register an additional FUND decision');
   assert.equal(beginEpisodeCalls, 0);
   void scenePromise;

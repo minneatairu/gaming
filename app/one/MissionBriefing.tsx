@@ -148,6 +148,7 @@ export function IntroNumber({
 type Props = {
   onComplete?: (done: boolean) => void;
   onShotChange?: (shot: 8 | 9) => void;
+  onRevealComplete?: () => void;
   onSkip?: () => void;
   initialShot?: 8 | 9;
   replay?: boolean;
@@ -171,6 +172,7 @@ type Sb2PortraitsBridge = {
 export default function MissionBriefing({
   onComplete,
   onShotChange,
+  onRevealComplete,
   onSkip,
   initialShot = 8,
   replay = false,
@@ -243,7 +245,6 @@ export default function MissionBriefing({
   const beneficiaryCount = orderedSelectedIds.length;
 
   const [shot, setShot] = useState<8 | 9>(initialShot);
-  const [shot8UsernameVisible, setShot8UsernameVisible] = useState(reduced);
   const [shot8IntroVisible, setShot8IntroVisible] = useState(reduced);
   const [shot8PortraitsVisible, setShot8PortraitsVisible] = useState(reduced);
   const [illuminatedCount, setIlluminatedCount] = useState(reduced ? beneficiaryCount : 0);
@@ -268,27 +269,24 @@ export default function MissionBriefing({
     };
 
     if (isReducedMotion()) {
-      setShot8UsernameVisible(true);
       setShot8IntroVisible(true);
       setShot8PortraitsVisible(true);
       setIlluminatedCount(beneficiaryCount);
       setShot8CountVisible(true);
       setShot8Exiting(false);
       schedule(() => {
-        setShot(9);
-        onShotChange?.(9);
+        if (onRevealComplete) onRevealComplete();
+        else { setShot(9); onShotChange?.(9); }
       }, FUND_CINEMATIC_TIMING.shot8ReducedHoldMs);
       return () => timers.forEach(id => window.clearTimeout(id));
     }
 
-    setShot8UsernameVisible(false);
     setShot8IntroVisible(false);
     setShot8PortraitsVisible(false);
     setIlluminatedCount(0);
     setShot8CountVisible(false);
     setShot8Exiting(false);
 
-    schedule(() => setShot8UsernameVisible(true), FUND_CINEMATIC_TIMING.shot8UsernameRevealMs);
     schedule(() => setShot8IntroVisible(true), FUND_CINEMATIC_TIMING.shot8IntroRevealMs);
     schedule(() => setShot8PortraitsVisible(true), FUND_CINEMATIC_TIMING.shot8PortraitsRevealMs);
 
@@ -307,12 +305,12 @@ export default function MissionBriefing({
     const exitAt = countRevealAt + holdMs;
     schedule(() => setShot8Exiting(true), exitAt);
     schedule(() => {
-      setShot(9);
-      onShotChange?.(9);
+      if (onRevealComplete) onRevealComplete();
+      else { setShot(9); onShotChange?.(9); }
     }, exitAt + FUND_CINEMATIC_TIMING.shot8TransitionOutMs);
 
     return () => timers.forEach(id => window.clearTimeout(id));
-  }, [beneficiaryCount, cinematic, isReducedMotion, onShotChange, shot]);
+  }, [beneficiaryCount, cinematic, isReducedMotion, onShotChange, onRevealComplete, shot]);
 
   // Shot 9 timeline: "To do so," -> "you'll need to liquidate" -> counter -> "worth of Benin Bronzes." -> support stat -> hold -> complete
   useEffect(() => {
@@ -395,14 +393,6 @@ export default function MissionBriefing({
         {shot === 8 ? (
           <div className="fund-shot8-stage" data-exiting={shot8Exiting ? 'true' : undefined}>
             <div className="fund-shot8-header">
-              {resolvedUsername && (
-                <p
-                  className="fund-shot8-username"
-                  data-visible={shot8UsernameVisible ? 'true' : 'false'}
-                >
-                  {resolvedUsername},
-                </p>
-              )}
               <div className="fund-shot8-copy">
                 <p
                   className="fund-shot8-intro"
@@ -445,6 +435,7 @@ export default function MissionBriefing({
           </div>
         ) : (
           <div className="fund-shot9-stage">
+            {resolvedUsername && <p className="fund-shot8-username" data-visible="true">{resolvedUsername},</p>}
             <h1 className="mission-statement fund-shot9-statement">
               <span
                 className="mission-lead fund-shot9-line"

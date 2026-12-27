@@ -661,7 +661,8 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
         setBriefingSkipped(false);
         setBriefingShot(8);
         setBriefingPhase('idle');
-        setScreen('username');
+        setScreen('mission');
+        setBriefingPhase('showing');
       }
     } catch {
       setFailed(true);
@@ -671,18 +672,23 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
     }
   }
 
+  const handleFundingRevealComplete = useCallback(() => {
+    setBriefingPhase('idle');
+    setScreen('username');
+  }, [setScreen]);
+
   const handleConfirmUsername = useCallback((confirmedUsername: string) => {
     if (usernameExiting) return;
     const saved = saveUsername(confirmedUsername);
     if (!saved) return;
     setUsername(saved);
 
-    const enterShot8 = () => {
+    const enterShot9 = () => {
       briefingStartedRef.current = false;
       playPostedRef.current = false;
       setCountComplete(false);
       setBriefingSkipped(false);
-      setBriefingShot(8);
+      setBriefingShot(9);
       setBriefingPhase('showing');
       setUsernameExiting(false);
       setScreen('mission');
@@ -695,7 +701,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
       Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches);
 
     if (immediate) {
-      enterShot8();
+      enterShot9();
       return;
     }
 
@@ -705,7 +711,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
     }
     usernameExitTimerRef.current = window.setTimeout(() => {
       usernameExitTimerRef.current = null;
-      enterShot8();
+      enterShot9();
     }, usernameExitTransitionMs);
   }, [reduced, setScreen, usernameExiting]);
 
@@ -773,9 +779,10 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
 
   const handleSkipBriefing = useCallback(() => {
     if (briefingSkipped || started || !entering || briefingPhase === 'fading' || briefingPhase === 'handoff') return;
+    if (briefingShot === 8) { handleFundingRevealComplete(); return; }
     setBriefingSkipped(true);
     setBriefingPhase('handoff');
-  }, [briefingPhase, briefingSkipped, entering, started]);
+  }, [briefingPhase, briefingShot, briefingSkipped, entering, handleFundingRevealComplete, started]);
 
   const sceneRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -906,6 +913,9 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
                 fadingOut={briefingFadingOut}
                 onComplete={setCountComplete}
                 onShotChange={setBriefingShot}
+                onRevealComplete={briefingShot === 8 ? handleFundingRevealComplete : undefined}
+                key={briefingShot}
+                initialShot={briefingShot}
                 onSkip={handleSkipBriefing}
                 playerCount={supporters}
                 reduced={reduced}
