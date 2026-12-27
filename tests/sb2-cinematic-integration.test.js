@@ -178,7 +178,7 @@ test('Shots 4 & 5 stage all 7 SB² members in a staggered formation with Venus c
   assert.equal(customStage.anchor.x, 18);
   assert.equal(customStage.anchor.z, -120);
   assert.equal(customStage.facingYaw, Math.PI * 0.25);
-  assert.ok(DEFAULT_SISTERHOOD_CINEMATIC_CONFIG.shot4.fov > DEFAULT_SISTERHOOD_CINEMATIC_CONFIG.shot5.fov);
+  assert.ok(DEFAULT_SISTERHOOD_CINEMATIC_CONFIG.shot4.fov < DEFAULT_SISTERHOOD_CINEMATIC_CONFIG.shot5.fov);
 
   // Build mock SB² ensemble mirroring Phase 4B.1 API.
   const npcIds = ['sb2-2', 'sb2-3', 'sb2-4', 'sb2-5', 'sb2-6', 'sb2-7'];
@@ -293,7 +293,7 @@ test('Shots 4 & 5 stage all 7 SB² members in a staggered formation with Venus c
   const shot4Fov = camera.fov;
   assert.ok(shot4CamPos.x <= -14, 'Shot 4 must frame the sisterhood from a distinct left side angle rather than head-on');
 
-  // Shot 5: exact same formation & continuity, distinct closer lower-angle opposite side-rake sweep.
+  // Shot 5: exact same formation & continuity, distinct wider lower-angle opposite side-rake sweep.
   for (let i = 0; i < 60; i++) cinema.update(0.1); // t = 25.0 (Shot 5 start)
   assert.equal(cinema.shot, 5);
   assert.equal(sisterhoodEnsemble.getActiveCount(), 6, 'all 6 additional SB² members must remain active in Shot 5');
@@ -303,9 +303,37 @@ test('Shots 4 & 5 stage all 7 SB² members in a staggered formation with Venus c
   }
   const shot5StartCam = camera.position.clone();
   assert.ok(shot5StartCam.x >= 14, 'Shot 5 must cut to an opposing right side angle rather than head-on');
-  assert.ok(camera.fov < shot4Fov, 'Shot 5 must use a tighter framing than Shot 4');
+  assert.ok(camera.fov > shot4Fov, 'Shot 5 must widen the framing to reveal the lower bodies');
   assert.ok(shot5StartCam.y < shot4CamPos.y, 'Shot 5 must compose a lower fashion-editorial perspective than Shot 4');
-  for (let i = 0; i < 38; i++) cinema.update(0.1); // t = 28.8 (late Shot 5)
+  // Project each member's waist and feet into the actual moving camera frame.
+  // Keep a 10% vertical margin so the lower bodies do not get cropped during the sweep.
+  function assertLowerBodiesVisible() {
+    const cam = camera.position;
+    const target = controls.target;
+    const dx = target.x - cam.x;
+    const dy = target.y - cam.y;
+    const dz = target.z - cam.z;
+    const horizontal = Math.hypot(dx, dz);
+    const length = Math.hypot(horizontal, dy);
+    const forward = { x: dx / length, y: dy / length, z: dz / length };
+    const up = { x: -dx * dy / (horizontal * length), y: horizontal / length, z: -dz * dy / (horizontal * length) };
+    const tanHalfFov = Math.tan(camera.fov * Math.PI / 360);
+    for (const pos of [lastVenusPose.pos, ...[...members.values()].map(m => m.position)]) {
+      for (const height of [0, player.height * 0.5]) {
+        const x = pos.x - cam.x;
+        const y = pos.y + height - cam.y;
+        const z = pos.z - cam.z;
+        const depth = x * forward.x + y * forward.y + z * forward.z;
+        const vertical = (x * up.x + y * up.y + z * up.z) / (depth * tanHalfFov);
+        assert.ok(depth > 0 && Math.abs(vertical) < 0.9, 'every waist and foot must stay inside the frame');
+      }
+    }
+  }
+  assertLowerBodiesVisible();
+  for (let i = 0; i < 38; i++) {
+    cinema.update(0.1); // t = 28.8 (late Shot 5)
+    assertLowerBodiesVisible();
+  }
   assert.equal(cinema.shot, 5);
   assert.ok(Math.abs(camera.position.x - shot5StartCam.x) > 4.0, 'Shot 5 should execute a lateral tracking sweep across the group');
   assert.ok(updateCalls > 30, 'ensemble idle animations must update during Shots 4 and 5');
