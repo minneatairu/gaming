@@ -1,3 +1,4 @@
+import { createWalkFootsteps } from './walk-footsteps.js';
 import { createVenusProcessionPose } from './venus-procession-pose.js';
 import { playerFootprint } from './character-contacts.js';
 import { createVenusHeadTracker, resolveHeadNeckBones, clipTargetsBoneRotation } from './venus-head-tracking.js?v=venus-head-track-v2';
@@ -158,12 +159,14 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
   let hasWalked = false;
 
 
-  let untilHeelStrike = 0;
-
-  function strikeHeel() {
-    onHeelStrike?.();
-    const stride = character.walk?.getClip().duration || 0.84;
-    untilHeelStrike += street.scale * WALK_SPEED * THREE.MathUtils.clamp(stride / 2, 0.3, 0.55);
+  const footsteps = new WeakMap();
+  function emitWalkFootsteps(previousTime, delta, enabled) {
+    let emit = footsteps.get(character);
+    if (!emit) {
+      emit = createWalkFootsteps(THREE, character.motionVisual, character.mixer, onHeelStrike);
+      footsteps.set(character, emit);
+    }
+    emit(character.walk, previousTime, delta, enabled);
   }
 
   let glints;
@@ -223,7 +226,6 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
 
   function stop() {
     clearGlints();
-    untilHeelStrike = 0;
     clearInput();
     resetGumZoom();
     resetLevitation();
@@ -279,7 +281,6 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
     if (character.variant === key) return;
     const next = await preparePlayer(key);
     if (signal?.aborted) return;
-    untilHeelStrike = 0;
     clearInput();
     resetGumZoom();
     resetLevitation();
@@ -596,15 +597,6 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
       }
     }
 
-    if (['B', 'Q'].includes(character.variant)) {
-      if (levitationBlend > 0.2) {
-        untilHeelStrike = 0;
-      } else if (landed) { untilHeelStrike = 0; strikeHeel(); }
-      else if (distance > 0 && !motion.airborne) {
-        untilHeelStrike -= street.scale * WALK_SPEED * step * (player.running ? 1.8 : 1);
-        if (untilHeelStrike <= 0) strikeHeel();
-      } else untilHeelStrike = 0;
-    }
     if (character.variant === 'Q' && motion.airborne) {
       character.casualChew?.stop();
       character.walk?.stop();
@@ -630,7 +622,11 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
     const tranceScale = levitationBlend > 0
       ? (distance > 0.001 ? 1 - 0.16 * levitationBlend : 1 - 0.42 * levitationBlend)
       : 1;
+    const previousWalkTime = character.walk?.time;
     character.mixer.update(step * tranceScale);
+    if (landed && ['B', 'Q'].includes(character.variant) && levitationBlend <= 0.2) onHeelStrike?.();
+    else emitWalkFootsteps(previousWalkTime, step * tranceScale,
+      ['B', 'Q'].includes(character.variant) && distance > 0 && !motion.airborne && levitationBlend <= 0.2);
     const gumTarget = character.gumBone ?? character.gumMesh;
     if (character.variant === 'B' && gumTarget && distance < 0.001 && !motion.airborne && !isEncircled() && character.idle?.isRunning()) {
       if (character.idle.time < gumClipTime) { gumPopped = false; bubblePeak = 0; }
@@ -871,12 +867,6 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
     if (!headLook) headTracker.reset({ immediate: true });
     character.hop?.stop();
     const distance = Math.hypot(position.x - root.position.x, position.z - root.position.z);
-    if (visible && walking && delta > 0 && distance > 0) {
-      untilHeelStrike -= Math.min(distance, WALK_SPEED * street.scale * delta);
-      if (untilHeelStrike <= 0) strikeHeel();
-    } else {
-      untilHeelStrike = 0;
-    }
     character.motionVisual.scale.setScalar(1);
     root.position.copy(position);
     root.rotation.y = yaw;
@@ -902,7 +892,9 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
         character.idle?.play();
       }
     }
+    const previousWalkTime = character.walk?.time;
     character.mixer.update(delta);
+    emitWalkFootsteps(previousWalkTime, delta, visible && walking && distance > 0 && ['B', 'Q'].includes(character.variant));
     if (options?.processionTime != null) {
       processionPose ??= createVenusProcessionPose(THREE, root, character);
       processionPose.apply(options.processionTime);

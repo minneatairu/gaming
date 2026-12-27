@@ -16,7 +16,7 @@ import { publishRestitutionPaPose } from '/episode-one/restitution-pa-audio.js?v
 import { createIgunStreet } from '/episode-one/igun-street.js?v=checkerboard-sign-v1';
 import { attachMinimapCartography, computeWaypointEdgeIndicator } from '/episode-one/minimap-cartography.js?v=terracotta-gate-v1';
 import { createTacticalMap } from '/episode-one/tactical-map.js?v=terracotta-gate-v1';
-import { createHeelClick } from '/episode-one/heel-click.js?v=intro-emphasis-v1';
+import { createHeelClick } from '/episode-one/heel-click.js?v=foot-contacts-v2';
 import { createCastLighting } from '/episode-one/cast-lighting.js';
 import { createPopulation } from '/episode-one/population.js?v=hud-hierarchy-v1';
 import { readPreferences, volume } from '/episode-one/preferences.js?v=nepa';
@@ -30,11 +30,11 @@ import { createCupidFinishes, finishCupidMesh, chooseCupidColor, chooseOrangeCup
 import { createStylePreview } from '/episode-one/style-preview.js?v=medals';
 import { createVenusStyle } from '/episode-one/venus-style.js?v=sb2-cinematic-v1';
 import { createPlayerMenu } from '/episode-one/player-menu.js?v=hud-refinement-v1';
-import { createIdiaPlayer, MODEL_URL, Q_MODEL_URL } from '/episode-one/idia-player.js?v=alias-side-glance-v1';
+import { createIdiaPlayer, MODEL_URL, Q_MODEL_URL } from '/episode-one/idia-player.js?v=foot-contacts-v2';
 import { createInteractionPromptController } from '/episode-one/interaction-prompts.js?v=starred-bronzes-v1';
 import { createStarredBronzesStore, starIconSvg, resolveBronzeThumbnail } from '/episode-one/starred-bronzes.js?v=starred-bronzes-v1';
 import { sb2ColorPresets } from '/episode-one/sb2-presets.js?v=sb2-characters-v1';
-import { createSharedCharacterAssetStore, createSb2Ensemble } from '/episode-one/sb2-characters.js?v=sb2-characters-v3';
+import { createSharedCharacterAssetStore, createSb2Ensemble } from '/episode-one/sb2-characters.js?v=foot-contacts-v4';
 import { createSb2PortraitCache } from '/episode-one/sb2-portraits.js?v=sb2-cinematic-v1';
 import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-characters-v1';
 
@@ -1288,7 +1288,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
             enabled: globalVolume > 0 && !document.hidden && !isPaused && !isInfoModalOpen() && performanceNoticeTimeout === null,
         }));
         function playHeelClick() {
-            if (globalVolume > 0 && !document.hidden) {
+            if (globalVolume > 0 && !document.hidden && !isPaused && !isInfoModalOpen()) {
                 const gain = introCinematic?.active ? introCinematic.heelEmphasis : 1;
                 playHeel(audioCtx, masterGainNode, trackSceneAudioNode, gain);
             }
@@ -2425,7 +2425,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
             silverEnvMap,
             colorRegistry: sb2ColorPresets,
             onHeelStrike: () => {
-                if (globalVolume > 0 && !document.hidden) {
+                if (globalVolume > 0 && !document.hidden && !isPaused && !isInfoModalOpen()) {
                     const gain = introCinematic?.active ? introCinematic.heelEmphasis : 1;
                     playHeel(audioCtx, masterGainNode, trackSceneAudioNode, gain * 0.28);
                 }
