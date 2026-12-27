@@ -4661,7 +4661,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
                 player: idiaPlayer,
                 sisterhoodEnsemble: sb2Ensemble,
                 onSisterhoodStaged: () => {
-                    // Capture & cache all seven 3D bust portraits while the ensemble is already staged in Shots 4–5.
+                    // Capture & cache all five 3D bust portraits while the ensemble is already staged in Shots 4–5.
                     void sb2PortraitCache.ensureAll();
                 },
                 ground: GROUND_LEVEL,

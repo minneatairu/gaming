@@ -64,12 +64,12 @@ function renderShot(mission, props = {}) {
   );
 }
 
-test('Shot 8 renders all 7 beneficiary counts accurately, uses singular/plural BBL copy, and preserves permanent portrait order', () => {
+test('Shot 8 renders all 5 beneficiary counts accurately, uses singular/plural BBL copy, and preserves permanent portrait order', () => {
   const allIds = sisterhood.SISTERHOOD_MEMBERS.map(m => m.id);
 
-  for (let count = 1; count <= 7; count++) {
-    // Test both Venus-excluded (when count < 7) and Venus-included sets
-    const beneficiaryIds = count < 7 ? allIds.slice(1, 1 + count) : allIds;
+  for (let count = 1; count <= 5; count++) {
+    // Test both Venus-excluded (when count < 5) and Venus-included sets
+    const beneficiaryIds = [allIds[0], ...allIds.slice(1, count)];
     const mission = sisterhood.createSisterhoodMission({ beneficiaryIds });
     assert.equal(mission.playableLeaderId, 'sb2-venus', 'Venus remains playable even when excluded from beneficiaries');
 
@@ -85,28 +85,28 @@ test('Shot 8 renders all 7 beneficiary counts accurately, uses singular/plural B
     }
     assert.match(html, /for <span class="sb2-mark" aria-label="SB²">SB<sup class="sb2-sup" aria-hidden="true">2<\/sup><\/span>/);
 
-    // Permanent order of all seven portraits
+    // Permanent order of all five portraits
     const memberIdsInOrder = [...html.matchAll(/data-member-id="([^"]+)"/g)].map(m => m[1]);
-    assert.deepEqual(memberIdsInOrder, Array.from(allIds), 'all seven portraits must appear in permanent order starting with VENUS');
+    assert.deepEqual(memberIdsInOrder, Array.from(allIds), 'all five portraits must appear in permanent order starting with VENUS');
 
     // Exact selected & illuminated counts
     const selectedMatches = [...html.matchAll(/data-selected="true"/g)];
     const unselectedMatches = [...html.matchAll(/data-selected="false"/g)];
     const illuminatedMatches = [...html.matchAll(/data-illuminated="true"/g)];
     assert.equal(selectedMatches.length, count, `expected ${count} selected portraits`);
-    assert.equal(unselectedMatches.length, 7 - count, `expected ${7 - count} unselected portraits`);
+    assert.equal(unselectedMatches.length, 5 - count, `expected ${5 - count} unselected portraits`);
     assert.equal(illuminatedMatches.length, count, `expected ${count} illuminated portraits in completed state`);
 
     // Stylized labels beneath portraits on Shot 8 funding reveal
-    const expectedLabels = ['VENU$', '$PENDA', 'CA$H', 'XCE$$IVE', 'BLI$$', 'DE$IRE', 'ENV££'];
+    const expectedLabels = ['VENU$', '$PENDA', 'CA$H', 'XCE$$IVE', 'ENV££'];
     const renderedLabels = [...html.matchAll(/<figcaption class="sb2-portrait-label">([^<]+)<\/figcaption>/g)].map(m => m[1]);
     assert.deepEqual(renderedLabels, expectedLabels);
 
-    // Venus uses existing character likeness; SB²-2..SB²-7 use temporary distinguishable SVG placeholders; all 7 reuse the leopard-print profile frame
+    // Venus uses existing character likeness; SB²-2..SB²-7 use temporary distinguishable SVG placeholders; all 5 reuse the leopard-print profile frame
     assert.match(html, /src="\/idiab\.png"/);
-    assert.equal([...html.matchAll(/class="sb2-portrait-placeholder"/g)].length, 6);
-    assert.equal([...html.matchAll(/href="\/venus\/frame\.webp"/g)].length, 7, 'all seven portraits must reuse /venus/frame.webp');
-    assert.equal([...html.matchAll(/class="sb2-portrait-opening"/g)].length, 7, 'all seven portraits must render inside the framed oval opening');
+    assert.equal([...html.matchAll(/class="sb2-portrait-placeholder"/g)].length, 4);
+    assert.equal([...html.matchAll(/href="\/venus\/frame\.webp"/g)].length, 5, 'all five portraits must reuse /venus/frame.webp');
+    assert.equal([...html.matchAll(/class="sb2-portrait-opening"/g)].length, 5, 'all five portraits must render inside the framed oval opening');
 
     // Strict Shot 8 exclusions: no dollar target, no unit cost, no progress bar, no checkboxes, no confirmation buttons
     const formattedTarget = funding.dollars.format(mission.fundingTargetUSD);
@@ -183,7 +183,7 @@ test('Shot 8 and Shot 9 pacing durations sit cleanly within the ~5 to 7 second t
     t.shot8UsernameRevealMs < t.shot8IntroRevealMs && t.shot8IntroRevealMs < t.shot8PortraitsRevealMs,
     'Shot 8 must fade in the player username first, followed by the funding statement and portrait reveal',
   );
-  for (let count = 1; count <= 7; count++) {
+  for (let count = 1; count <= 5; count++) {
     const stepMs = missionBriefingMod.getShot8IlluminationStepMs(count);
     const lastIllumination = t.shot8IlluminationStartMs + (count - 1) * stepMs;
     const countReveal = lastIllumination + t.shot8CountRevealDelayAfterLastMs;
@@ -197,15 +197,12 @@ test('Shot 8 and Shot 9 pacing durations sit cleanly within the ~5 to 7 second t
   assert.ok(approxShot9Ms >= 5000 && approxShot9Ms <= 7000, `Shot 9 duration (${approxShot9Ms}ms) should be ~5–7s`);
 });
 
-test('CSS defines two-row 4+3 centered portrait grid, single-line desktop headline, pink Shot 8 username with overflow safety, dusty-pink #E9B5CB selected oval borders, dimmed unselected states, dark Shot 8 backdrop, and gold #fed959 Shot 9 target', () => {
+test('CSS defines single-row five portrait grid, single-line desktop headline, pink Shot 8 username with overflow safety, dusty-pink #E9B5CB selected oval borders, dimmed unselected states, dark Shot 8 backdrop, and gold #fed959 Shot 9 target', () => {
   assert.match(css, /\.episode-entry\[data-mission\]\[data-briefing-shot="8"\] \.prologue-page\[data-screen="mission"\]::before/);
   assert.match(css, /\.fund-shot8-username\s*\{[^}]*color:\s*#E9B5CB;[^}]*overflow-wrap:\s*anywhere;/s);
   assert.match(css, /\.fund-shot8-copy\s*\{[^}]*flex-direction:\s*row;[^}]*flex-wrap:\s*nowrap;/s);
-  assert.match(css, /\.sb2-portrait-row\s*\{[^}]*grid-template-columns:\s*repeat\(8,\s*minmax\(0,\s*1fr\)\)/s);
-  assert.match(css, /\.sb2-portrait-slot\s*\{[^}]*grid-column:\s*span 2;/s);
-  assert.match(css, /\.sb2-portrait-slot:nth-child\(5\)\s*\{[^}]*grid-column:\s*2\s*\/\s*span 2;/s);
-  assert.match(css, /\.sb2-portrait-slot:nth-child\(6\)\s*\{[^}]*grid-column:\s*4\s*\/\s*span 2;/s);
-  assert.match(css, /\.sb2-portrait-slot:nth-child\(7\)\s*\{[^}]*grid-column:\s*6\s*\/\s*span 2;/s);
+  assert.match(css, /\.sb2-portrait-row\s*\{[^}]*grid-template-columns:\s*repeat\(5,\s*minmax\(0,\s*1fr\)\)/s);
+  assert.match(css, /\.sb2-portrait-slot\s*\{[^}]*grid-column:\s*auto;/s);
   assert.match(css, /\.sb2-portrait-oval\s*\{[^}]*aspect-ratio:\s*3\s*\/\s*4;[^}]*border-radius:\s*50%/s);
   assert.match(css, /\.sb2-portrait-oval--framed\s*\{[^}]*aspect-ratio:\s*328\s*\/\s*408;[^}]*border:\s*0;/s);
   assert.match(css, /\.sb2-portrait-opening\s*\{[^}]*inset:\s*calc\(64 \/ 408 \* 100%\) calc\(56 \/ 328 \* 100%\);[^}]*border-radius:\s*50%;/s);

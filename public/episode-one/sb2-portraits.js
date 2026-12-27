@@ -2,7 +2,7 @@
 //
 // Generates and caches 3:4 bust portraits directly from the live Three.js character
 // instances (VENUS + SB²-2..SB²-7) without continuous portrait rendering, extra GLB
-// loads, or keeping the six additional SB² instances active outside Shots 4 and 5.
+// loads, or keeping the four additional SB² instances active outside Shots 4 and 5.
 
 import {
   SB2_MEMBER_IDS,

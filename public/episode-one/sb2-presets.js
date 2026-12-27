@@ -9,8 +9,6 @@ export const SB2_MEMBER_IDS = Object.freeze([
   'sb2-2',
   'sb2-3',
   'sb2-4',
-  'sb2-5',
-  'sb2-6',
   'sb2-7',
 ]);
 
@@ -18,68 +16,50 @@ export const SB2_NPC_MEMBER_IDS = Object.freeze([
   'sb2-2',
   'sb2-3',
   'sb2-4',
-  'sb2-5',
-  'sb2-6',
   'sb2-7',
 ]);
 
-// Symmetric lineup order placing VENUS centrally among the seven members.
+// Symmetric lineup order placing VENUS centrally among the five members.
 export const SB2_PREVIEW_LINEUP_ORDER = Object.freeze([
   'sb2-2',
   'sb2-3',
-  'sb2-4',
   'sb2-venus',
-  'sb2-5',
-  'sb2-6',
+  'sb2-4',
   'sb2-7',
 ]);
 
 export const SB2_PERMANENT_MEMBERS = Object.freeze([
   Object.freeze({
     id: 'sb2-venus',
-    displayName: 'VENUS',
+    displayName: 'VENU$',
     role: 'Leader',
     isPlayableLeader: true,
     usesPlayerCustomizer: true,
   }),
   Object.freeze({
     id: 'sb2-2',
-    displayName: 'SB²-2',
+    displayName: '$PENDA',
     role: 'Member',
     isPlayableLeader: false,
     usesPlayerCustomizer: false,
   }),
   Object.freeze({
     id: 'sb2-3',
-    displayName: 'SB²-3',
+    displayName: 'CA$H',
     role: 'Member',
     isPlayableLeader: false,
     usesPlayerCustomizer: false,
   }),
   Object.freeze({
     id: 'sb2-4',
-    displayName: 'SB²-4',
-    role: 'Member',
-    isPlayableLeader: false,
-    usesPlayerCustomizer: false,
-  }),
-  Object.freeze({
-    id: 'sb2-5',
-    displayName: 'SB²-5',
-    role: 'Member',
-    isPlayableLeader: false,
-    usesPlayerCustomizer: false,
-  }),
-  Object.freeze({
-    id: 'sb2-6',
-    displayName: 'SB²-6',
+    displayName: 'XCE$$IVE',
     role: 'Member',
     isPlayableLeader: false,
     usesPlayerCustomizer: false,
   }),
   Object.freeze({
     id: 'sb2-7',
-    displayName: 'SB²-7',
+    displayName: 'ENV££',
     role: 'Member',
     isPlayableLeader: false,
     usesPlayerCustomizer: false,

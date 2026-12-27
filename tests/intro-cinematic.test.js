@@ -81,7 +81,7 @@ test('7-shot SB² opening cinematic spans 30-40s, transitions 2097 into Igùn St
     INTRO_SHOTS.map(entry => entry.phase),
     ['opening', 'repatriation', 'venus', 'sisterhood', 'ambition', 'bronze', 'decision'],
   );
-  assert.equal(SISTERHOOD_FORMATION_SLOTS.length, 7);
+  assert.equal(SISTERHOOD_FORMATION_SLOTS.length, 5);
   assert.equal(SISTERHOOD_FORMATION_SLOTS[0].memberId, 'sb2-venus');
   assert.equal(SISTERHOOD_FORMATION_SLOTS[0].offsetX, 0);
   assert.ok(INTRO_TIMING.decisionStart >= 30 && INTRO_TIMING.decisionStart <= 40,
@@ -124,7 +124,7 @@ test('7-shot SB² opening cinematic spans 30-40s, transitions 2097 into Igùn St
 
   // Modular future SB² actors hook verifies 6 flanking slots populate automatically when provided.
   const sisterhoodActors = new Map(
-    ['sb2-2', 'sb2-3', 'sb2-4', 'sb2-5', 'sb2-6', 'sb2-7'].map(id => [
+    ['sb2-2', 'sb2-3', 'sb2-4', 'sb2-7'].map(id => [
       id,
       {
         poseForCinematic(pos, yaw, dt, visible) {
@@ -264,7 +264,7 @@ test('7-shot SB² opening cinematic spans 30-40s, transitions 2097 into Igùn St
   assert.ok(sightlines.at(-1) !== null, 'Shot 4 should maintain its formation sightline guard');
   assert.equal(poses.at(-1).walking, false, 'Venus should remain stationary in idle at the center');
   assert.equal(poses.at(-1).yaw, 0);
-  for (const id of ['sb2-2', 'sb2-3', 'sb2-4', 'sb2-5', 'sb2-6', 'sb2-7']) {
+  for (const id of ['sb2-2', 'sb2-3', 'sb2-4', 'sb2-7']) {
     assert.equal(memberPoses.get(id)?.visible, true, `${id} should be positioned visibly in Shot 4 when supplied`);
   }
   const shot4Fov = camera.fov;

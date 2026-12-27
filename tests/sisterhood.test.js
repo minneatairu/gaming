@@ -53,19 +53,17 @@ function createMemoryStorage() {
   };
 }
 
-test('establishes seven permanent immutable SB² members with unique IDs, display names, roles, and portrait fields', () => {
+test('establishes five permanent immutable SB² members with unique IDs, display names, roles, and portrait fields', () => {
   const members = sisterhood.SISTERHOOD_MEMBERS;
-  assert.equal(members.length, 7);
+  assert.equal(members.length, 5);
   assert.ok(Object.isFrozen(members));
 
   const expected = [
-    { id: 'sb2-venus', displayName: 'VENUS', role: 'Leader', isPlayableLeader: true },
-    { id: 'sb2-2', displayName: 'SB²-2', role: 'Member', isPlayableLeader: false },
-    { id: 'sb2-3', displayName: 'SB²-3', role: 'Member', isPlayableLeader: false },
-    { id: 'sb2-4', displayName: 'SB²-4', role: 'Member', isPlayableLeader: false },
-    { id: 'sb2-5', displayName: 'SB²-5', role: 'Member', isPlayableLeader: false },
-    { id: 'sb2-6', displayName: 'SB²-6', role: 'Member', isPlayableLeader: false },
-    { id: 'sb2-7', displayName: 'SB²-7', role: 'Member', isPlayableLeader: false },
+    { id: 'sb2-venus', displayName: 'VENU$', role: 'Leader', isPlayableLeader: true },
+    { id: 'sb2-2', displayName: '$PENDA', role: 'Member', isPlayableLeader: false },
+    { id: 'sb2-3', displayName: 'CA$H', role: 'Member', isPlayableLeader: false },
+    { id: 'sb2-4', displayName: 'XCE$$IVE', role: 'Member', isPlayableLeader: false },
+    { id: 'sb2-7', displayName: 'ENV££', role: 'Member', isPlayableLeader: false },
   ];
 
   const ids = new Set();
@@ -80,7 +78,7 @@ test('establishes seven permanent immutable SB² members with unique IDs, displa
     assert.equal(member.portrait, null);
     ids.add(member.id);
   }
-  assert.equal(ids.size, 7);
+  assert.equal(ids.size, 5);
 });
 
 test('randomization uses the balanced 25/25/20/15/15 distribution across 1 to 5 BBLs, selects unique SB² members, and keeps Venus playable', () => {
@@ -180,18 +178,16 @@ test('randomization uses the balanced 25/25/20/15/15 distribution across 1 to 5 
     assert.ok((memberSelections.get(member.id) ?? 0) > 0, `${member.id} should be selectable`);
   }
   assert.ok(venusIncluded > 0, 'Venus should be selected in some playthroughs');
-  assert.ok(venusExcluded > 0, 'Venus should be excluded in some playthroughs');
+  assert.equal(venusExcluded, 0, 'Venus must be included in every playthrough');
 });
 
-test('calculates all seven dynamic funding targets and supports configurable individual BBL cost', () => {
+test('calculates all five dynamic funding targets and supports configurable individual BBL cost', () => {
   const expectedTargets = [
     { beneficiaryCount: 1, fundingTargetUSD: 17145 },
     { beneficiaryCount: 2, fundingTargetUSD: 34290 },
     { beneficiaryCount: 3, fundingTargetUSD: 51435 },
     { beneficiaryCount: 4, fundingTargetUSD: 68580 },
     { beneficiaryCount: 5, fundingTargetUSD: 85725 },
-    { beneficiaryCount: 6, fundingTargetUSD: 102870 },
-    { beneficiaryCount: 7, fundingTargetUSD: 120015 },
   ];
 
   assert.equal(sisterhood.DEFAULT_BBL_COST_USD, 17145);
@@ -204,7 +200,7 @@ test('calculates all seven dynamic funding targets and supports configurable ind
   // Configurable individual cost
   assert.equal(sisterhood.calculateFundingTarget(4, 20000), 80000);
   const customMission = sisterhood.createSisterhoodMission({
-    beneficiaryIds: ['sb2-2', 'sb2-5', 'sb2-7'],
+    beneficiaryIds: ['sb2-venus', 'sb2-2', 'sb2-7'],
     unitCostUSD: 18500,
   });
   assert.equal(customMission.fundingTargetUSD, 55500);
@@ -275,7 +271,7 @@ test('funding ledger, scaled tiers, receipts, completion, and briefing counter w
 test('playthrough state persists across chapter restarts, resets on clear, and structures async multiplayer metadata', () => {
   const storage = createMemoryStorage();
   const mission = sisterhood.createSisterhoodMission({
-    beneficiaryIds: ['sb2-3', 'sb2-venus', 'sb2-6'],
+    beneficiaryIds: ['sb2-3', 'sb2-venus', 'sb2-7'],
     missionId: 'mission-fixed-001',
     createdAt: '2026-12-26T00:00:00.000Z',
   });
@@ -289,7 +285,7 @@ test('playthrough state persists across chapter restarts, resets on clear, and s
     [
       { id: 'sb2-3', target: 17145, funded: false },
       { id: 'sb2-venus', target: 17145, funded: false },
-      { id: 'sb2-6', target: 17145, funded: false },
+      { id: 'sb2-7', target: 17145, funded: false },
     ],
   );
 
@@ -304,12 +300,12 @@ test('playthrough state persists across chapter restarts, resets on clear, and s
   // Save + restore via retry (both storage + hash param) preserves exact missionId & beneficiaries
   sisterhood.saveMissionToStorage(mission, storage);
   const hashParam = sisterhood.serializeBeneficiaryIdsParam(mission.beneficiaryIds);
-  assert.equal(hashParam, 'sb2-3,sb2-venus,sb2-6');
+  assert.equal(hashParam, 'sb2-3,sb2-venus,sb2-7');
 
   const restored = sisterhood.restoreMissionForRetry(hashParam, storage);
   assert.ok(restored);
   assert.equal(restored.missionId, 'mission-fixed-001');
-  assert.deepEqual(restored.beneficiaryIds, ['sb2-3', 'sb2-venus', 'sb2-6']);
+  assert.deepEqual(restored.beneficiaryIds, ['sb2-3', 'sb2-venus', 'sb2-7']);
   assert.equal(restored.fundingTargetUSD, 51435);
 
   // Fallback restoration from hash param alone when storage is cleared
@@ -317,7 +313,7 @@ test('playthrough state persists across chapter restarts, resets on clear, and s
   assert.equal(sisterhood.restoreMissionFromStorage(storage), null);
   const restoredFromHash = sisterhood.restoreMissionForRetry(hashParam, storage);
   assert.ok(restoredFromHash);
-  assert.deepEqual(restoredFromHash.beneficiaryIds, ['sb2-3', 'sb2-venus', 'sb2-6']);
+  assert.deepEqual(restoredFromHash.beneficiaryIds, ['sb2-3', 'sb2-venus', 'sb2-7']);
   assert.equal(restoredFromHash.fundingTargetUSD, 51435);
 
   // Duplicate or unknown IDs are rejected safely
@@ -336,4 +332,17 @@ test('all seven funding targets are mathematically achievable using documented h
     assert.ok(report.minimumLotsRequired >= 1);
     assert.ok(report.maximumLotsRequired <= priced.length);
   }
+});
+
+test('restores older seven-member missions with the active five-member roster and Venus included', () => {
+  const storage = createMemoryStorage();
+  storage.setItem(sisterhood.ACTIVE_MISSION_STORAGE_KEY, JSON.stringify({
+    missionId: 'legacy-mission',
+    beneficiaryIds: ['sb2-2', 'sb2-5', 'sb2-6', 'sb2-7'],
+    unitCostUSD: sisterhood.DEFAULT_BBL_COST_USD,
+  }));
+  const restored = sisterhood.restoreMissionFromStorage(storage);
+  assert.ok(restored);
+  assert.deepEqual(restored.beneficiaryIds, ['sb2-venus', 'sb2-2', 'sb2-7']);
+  assert.equal(restored.fundingTargetUSD, 3 * sisterhood.DEFAULT_BBL_COST_USD);
 });

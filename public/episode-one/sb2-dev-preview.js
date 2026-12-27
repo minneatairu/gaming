@@ -1,9 +1,9 @@
 // Temporary Development Preview & Performance Benchmark for SB² (Phase 4B.1).
 //
-// Displays all seven SB² members together on Igùn Street under the live game lighting
+// Displays all five SB² members together on Igùn Street under the live game lighting
 // environment, with VENUS centrally positioned, floating permanent identifiers, live
 // central color preset editing, independent animation & BBL transformation toggles,
-// and an automated 1-character vs 7-character performance benchmark.
+// and an automated 1-character vs 5-character performance benchmark.
 
 import {
   SB2_MEMBER_BY_ID,
@@ -52,7 +52,7 @@ export function summarizeBenchmarkSamples({
 }
 
 /**
- * Compares single-character baseline metrics against 7-character ensemble scenarios
+ * Compares single-character baseline metrics against 5-character ensemble scenarios
  * and flags any notable bottlenecks (geometry/texture duplication, frame-time spikes).
  */
 export function buildBenchmarkComparison(baseline, scenarios) {
@@ -83,7 +83,7 @@ export function buildBenchmarkComparison(baseline, scenarios) {
 
   const bottlenecks = [];
   for (const row of rows) {
-    if (row.label === 'all-seven-idle' && row.deltas.geometries > 0) {
+    if (row.label === 'all-five-idle' && row.deltas.geometries > 0) {
       bottlenecks.push(`Geometry duplication detected in ${row.label}: +${row.deltas.geometries} geometries`);
     }
     if (row.deltas.textures > 2) {
@@ -160,7 +160,7 @@ export function createSb2DevPreview({
   let unsubscribeColors = null;
 
   function computeLineupCenter() {
-    // Open central stretch of Igùn Street where streetlights and sky illuminate all 7 evenly.
+    // Open central stretch of Igùn Street where streetlights and sky illuminate all 5 evenly.
     const streetZ = Math.min(street.entranceZ - 26, Math.max(18, street.entranceZ * 0.42));
     const worldZ = (street.entranceZ - streetZ) * street.scale;
     const pos = new THREE.Vector3(0, groundLevel, worldZ);
@@ -170,7 +170,7 @@ export function createSb2DevPreview({
 
   function frameLineupCamera(center) {
     const target = new THREE.Vector3(center.x, center.y + 6.4, center.z);
-    // Pull back along +Z looking straight at all 7 members (facing +Z toward the camera).
+    // Pull back along +Z looking straight at all 5 members (facing +Z toward the camera).
     camera.fov = 44;
     camera.updateProjectionMatrix();
     camera.position.set(center.x, center.y + 8.6, center.z + 44);
@@ -192,7 +192,7 @@ export function createSb2DevPreview({
     // Minimal top-left spec badge
     const badge = document.createElement('div');
     badge.className = 'sb2-preview-badge';
-    badge.innerHTML = '<strong>SB² CHARACTER PREVIEW</strong><span>Igùn Street Lighting · 7 Members</span>';
+    badge.innerHTML = '<strong>SB² CHARACTER PREVIEW</strong><span>Igùn Street Lighting · 5 Members</span>';
 
     // Screen-space member identifier labels layer
     labelsLayer = document.createElement('div');
@@ -242,7 +242,7 @@ export function createSb2DevPreview({
     animWalkBtn = document.createElement('button');
     animWalkBtn.type = 'button';
     animWalkBtn.className = 'sb2-preview-btn';
-    animWalkBtn.textContent = 'Walk All 7';
+    animWalkBtn.textContent = 'Walk All 5';
     animWalkBtn.addEventListener('click', () => setLineupAnimation('walk'));
     animGroup.append(animLabel, animIdleBtn, animWalkBtn);
 
@@ -339,7 +339,7 @@ export function createSb2DevPreview({
     runBenchBtn = document.createElement('button');
     runBenchBtn.type = 'button';
     runBenchBtn.className = 'sb2-preview-btn sb2-preview-btn--accent';
-    runBenchBtn.textContent = 'Run 1 vs 7 Benchmark';
+    runBenchBtn.textContent = 'Run 1 vs 5 Benchmark';
     runBenchBtn.addEventListener('click', () => { void runBenchmark(); });
     telemetryEl = document.createElement('span');
     telemetryEl.className = 'sb2-preview-telemetry';
@@ -615,7 +615,7 @@ export function createSb2DevPreview({
       renderFrame?.();
       const baseline = await sampleFrames('single-venus-idle', 1, sampleCount);
 
-      // Scenario 1: All 7 active in Idle
+      // Scenario 1: All 5 active in Idle
       await ensemble.arrangeLineup({
         center: lineupCenter,
         facingYaw: 0,
@@ -624,26 +624,24 @@ export function createSb2DevPreview({
         animation: 'idle',
       });
       setLineupAnimation('idle');
-      const allIdle = await sampleFrames('all-seven-idle', 7, sampleCount);
+      const allIdle = await sampleFrames('all-five-idle', 5, sampleCount);
 
-      // Scenario 2: All 7 active walking simultaneously
+      // Scenario 2: All 5 active walking simultaneously
       setLineupAnimation('walk');
-      const allWalk = await sampleFrames('all-seven-walking', 7, sampleCount);
+      const allWalk = await sampleFrames('all-five-walking', 5, sampleCount);
 
-      // Scenario 3: Independent BBL transformations (3 members in Quadruped 'Q', 4 in Biped 'B')
+      // Scenario 3: Independent BBL transformations (2 members in Quadrup 'Q', 3 in Biped 'B')
       await Promise.all([
         ensemble.getMember('sb2-2').setBblForm('Q'),
         ensemble.getMember('sb2-4').setBblForm('Q'),
-        ensemble.getMember('sb2-6').setBblForm('Q'),
       ]);
       syncBblButtons();
-      const mixedBbl = await sampleFrames('all-seven-mixed-bbl', 7, sampleCount);
+      const mixedBbl = await sampleFrames('all-five-mixed-bbl', 5, sampleCount);
 
       // Restore all NPCs to Biped 'B' idle cleanly after benchmark
       await Promise.all([
         ensemble.getMember('sb2-2').setBblForm('B'),
         ensemble.getMember('sb2-4').setBblForm('B'),
-        ensemble.getMember('sb2-6').setBblForm('B'),
       ]);
       setLineupAnimation('idle');
       syncBblButtons();
@@ -671,7 +669,7 @@ export function createSb2DevPreview({
       benchmarkRunning = false;
       if (runBenchBtn) {
         runBenchBtn.disabled = false;
-        runBenchBtn.textContent = 'Run 1 vs 7 Benchmark';
+        runBenchBtn.textContent = 'Run 1 vs 5 Benchmark';
       }
       if (!wasOpen) close();
     }

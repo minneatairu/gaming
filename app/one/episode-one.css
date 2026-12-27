@@ -4988,7 +4988,7 @@ body[data-pause-menu="open"] :is(
    Phase 3: Two-Shot FUND Cinematic (Shot 8 Beneficiary Reveal & Shot 9 Objective)
    ============================================================================ */
 
-/* Shot 8 uses a dark, minimal studio backdrop so the seven oval portraits are the focal point. */
+/* Shot 8 uses a dark, minimal studio backdrop so the five oval portraits are the focal point. */
 .episode-entry[data-mission][data-briefing-shot="8"] .prologue-page[data-screen="mission"]::before {
     background: radial-gradient(
         ellipse 86% 78% at 50% 48%,
@@ -5125,17 +5125,17 @@ body[data-pause-menu="open"] :is(
     font-weight: 500;
 }
 
-/* Compact two-row grid of seven oval portraits: 4 on top, 3 centered beneath */
+/* Five centered leopard-framed portraits in one row */
 .sb2-portrait-row {
-    --sb2-portrait-w: clamp(64px, min(14.5vw, 19.2dvh), 270px);
+    --sb2-portrait-w: clamp(64px, min(16vw, 23dvh), 270px);
     --sb2-col-gap: clamp(14px, min(2.8vw, 4.2dvh), 58px);
     --sb2-row-gap: clamp(10px, 2dvh, 26px);
     list-style: none;
     margin: 0;
     padding: 0;
-    width: min(100%, calc(4 * var(--sb2-portrait-w) + 3 * var(--sb2-col-gap)));
+    width: min(100%, calc(5 * var(--sb2-portrait-w) + 4 * var(--sb2-col-gap)));
     display: grid;
-    grid-template-columns: repeat(8, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     align-items: start;
     column-gap: var(--sb2-col-gap);
     row-gap: var(--sb2-row-gap);
@@ -5152,20 +5152,10 @@ body[data-pause-menu="open"] :is(
 
 .sb2-portrait-slot {
     min-width: 0;
-    grid-column: span 2;
+    grid-column: auto;
     display: flex;
     justify-content: center;
 }
-.sb2-portrait-slot:nth-child(5) {
-    grid-column: 2 / span 2;
-}
-.sb2-portrait-slot:nth-child(6) {
-    grid-column: 4 / span 2;
-}
-.sb2-portrait-slot:nth-child(7) {
-    grid-column: 6 / span 2;
-}
-
 .sb2-portrait {
     margin: 0;
     width: 100%;
@@ -6719,7 +6709,7 @@ dialog#tactical-map-dialog:not([open]) {
     }
 }
 
-/* Temporary SB² Phase 4B.1 Development Preview (7-member Igùn Street showcase + benchmark dock) */
+/* Temporary SB² Phase 4B.1 Development Preview (5-member Igùn Street showcase + benchmark dock) */
 [data-sb2-preview="true"] #episode-hud,
 [data-sb2-preview="true"] #idia-directions,
 [data-sb2-preview="true"] #controls-container,

@@ -1,6 +1,6 @@
 // SB² (Sisterhood of Benin Babes) lightweight cinematic character instances.
 //
-// Shares Venus's GLB model geometry, textures, and animation clips across all seven
+// Shares Venus's GLB model geometry, textures, and animation clips across all five
 // members using SkeletonUtils.clone(), while giving SB²-2 through SB²-7 independent:
 //   - skeletons & AnimationMixers
 //   - positions, rotations, and visibility / activation states
@@ -483,10 +483,10 @@ function prepareMemberForm({
 }
 
 /**
- * Creates a complete SB² seven-member ensemble controller.
+ * Creates a complete SB² five-member ensemble controller.
  * - VENUS ('sb2-venus') wraps the existing playable idiaPlayer (never duplicated).
  * - SB²-2..SB²-7 are lightweight cinematic NPCs created lazily from the shared GLB cache.
- * - All six NPCs start deactivated (visible = false, zero mixer updates) so ordinary
+ * - All four NPCs start deactivated (visible = false, zero mixer updates) so ordinary
  *   gameplay has zero added cost unless a cinematic or dev preview explicitly activates them.
  */
 export function createSb2Ensemble({
@@ -504,7 +504,7 @@ export function createSb2Ensemble({
   group.visible = false;
   world.add(group);
 
-  // Single shared metallic + bubblegum materials across all six NPC instances.
+  // Single shared metallic + bubblegum materials across all four NPC instances.
   const sharedSilver = new THREE.MeshStandardMaterial({
     color: '#d8dce2',
     envMap: silverEnvMap,
@@ -1035,7 +1035,7 @@ export function createSb2Ensemble({
   }
 
   /**
-   * Arranges all seven SB² members in a gentle showcase arc with VENUS centrally positioned
+   * Arranges all five SB² members in a gentle showcase arc with VENUS centrally positioned
    * (SB²-2, SB²-3, SB²-4, VENUS, SB²-5, SB²-6, SB²-7).
    */
   async function arrangeLineup({
@@ -1055,10 +1055,10 @@ export function createSb2Ensemble({
 
     for (let i = 0; i < SB2_PREVIEW_LINEUP_ORDER.length; i++) {
       const id = SB2_PREVIEW_LINEUP_ORDER[i];
-      const slotOffset = i - 3; // -3, -2, -1, 0 (VENUS), +1, +2, +3
-      const norm = slotOffset / 3;
+      const slotOffset = i - (SB2_PREVIEW_LINEUP_ORDER.length - 1) / 2; // VENUS at the center
+      const norm = slotOffset / ((SB2_PREVIEW_LINEUP_ORDER.length - 1) / 2);
       const lateral = slotOffset * spacing;
-      // Gentle forward curve on the outer edges so all 7 face nicely toward the camera.
+      // Gentle forward curve on the outer edges so all 5 face nicely toward the camera.
       const forward = (norm * norm) * arcDepth;
       const x = center.x + rightX * lateral + fwdX * forward;
       const z = center.z + rightZ * lateral + fwdZ * forward;

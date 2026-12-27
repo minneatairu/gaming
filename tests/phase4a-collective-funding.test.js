@@ -133,15 +133,8 @@ test('Phase 4A §2–3: sequential beneficiary allocation preserves selection or
     ['sb2-7', 'sb2-2'],
   );
 
-  // Also test Venus-excluded single-beneficiary mission
-  const nonVenusMission = createSisterhoodMission({ beneficiaryIds: ['sb2-6'] });
-  const nonVenusDone = computeBeneficiaryProgress(
-    nonVenusMission.beneficiaries,
-    [{ id: 'lot-x', name: 'Bronze Leopard', image: '/l.png', amount: 20_000 }],
-  );
-  assert.equal(nonVenusDone.fundedCount, 1);
-  assert.equal(nonVenusDone.allFunded, true);
-  assert.equal(nonVenusDone.beneficiaries[0].memberId, 'sb2-6');
+  // Venus is mandatory in every active mission.
+  assert.throws(() => createSisterhoodMission({ beneficiaryIds: ['sb2-6'] }));
 });
 
 test('Phase 4A §4: BBL FUNDED notifications format Venus and SB² members cleanly and queue sequentially without overlap', () => {
@@ -358,7 +351,7 @@ test('Phase 4A §1, §3, §6–7: HUD, dropdown, completion gating, and gameplay
   assert.equal(el.textContent, '01:05', 'timer must stop once Chapter I mission completes');
 });
 
-test('Phase 4A §5 & §8: Bronze achievability evaluation across all 1–7 beneficiary counts and dev-only testing controls', () => {
+test('Phase 4A §5 & §8: Bronze achievability evaluation across all 1–5 beneficiary counts and dev-only testing controls', () => {
   const items = JSON.parse(read('app/auctioneer/items.json'));
   const priced = items.filter((item) => typeof item.gameplayPriceUSD === 'number' && item.gameplayPriceUSD > 0);
   const catalogueTotal = priced.reduce((sum, item) => sum + item.gameplayPriceUSD, 0);
@@ -366,8 +359,8 @@ test('Phase 4A §5 & §8: Bronze achievability evaluation across all 1–7 benef
   // Verify 10-minute benchmark is retained
   assert.equal(DEFAULT_ALLOCATED_MISSION_SECONDS, 600);
 
-  // Verify all 1–7 beneficiary counts are well within documented historical catalogue value
-  for (let count = 1; count <= 7; count += 1) {
+  // Verify all 1–5 beneficiary counts are well within documented historical catalogue value
+  for (let count = 1; count <= 5; count += 1) {
     const target = count * DEFAULT_BBL_COST_USD;
     const report = evaluatePlaythroughAchievability({
       catalogue: priced,
@@ -416,24 +409,24 @@ test('Phase 4A §5 & §8: Bronze achievability evaluation across all 1–7 benef
   try {
     process.env.NODE_ENV = 'production';
     assert.equal(isDevelopmentTestingEnabled(), false);
-    assert.equal(resolveDevMissionOverride('?sb2Count=7'), null);
+    assert.equal(resolveDevMissionOverride('?sb2Count=5'), null);
 
     process.env.NODE_ENV = 'development';
     assert.equal(isDevelopmentTestingEnabled(), true);
 
-    const devSeven = resolveDevMissionOverride('?sb2Count=7');
-    assert.ok(devSeven);
-    assert.equal(devSeven.beneficiaryCount, 7);
-    assert.equal(devSeven.fundingTargetUSD, 7 * DEFAULT_BBL_COST_USD);
+    const devFive = resolveDevMissionOverride('?sb2Count=5');
+    assert.ok(devFive);
+    assert.equal(devFive.beneficiaryCount, 5);
+    assert.equal(devFive.fundingTargetUSD, 5 * DEFAULT_BBL_COST_USD);
 
     const devNoVenus = resolveDevMissionOverride('?sb2Count=3&sb2IncludeVenus=false');
     assert.ok(devNoVenus);
     assert.equal(devNoVenus.beneficiaryCount, 3);
-    assert.equal(devNoVenus.beneficiaryIds.includes('sb2-venus'), false);
+    assert.equal(devNoVenus.beneficiaryIds.includes('sb2-venus'), true);
 
-    const devExplicit = resolveDevMissionOverride('?sb2Beneficiaries=sb2-5,sb2-venus,sb2-2');
+    const devExplicit = resolveDevMissionOverride('?sb2Beneficiaries=sb2-7,sb2-venus,sb2-2');
     assert.ok(devExplicit);
-    assert.deepEqual(devExplicit.beneficiaryIds, ['sb2-5', 'sb2-venus', 'sb2-2']);
+    assert.deepEqual(devExplicit.beneficiaryIds, ['sb2-7', 'sb2-venus', 'sb2-2']);
   } finally {
     process.env.NODE_ENV = origNodeEnv;
   }

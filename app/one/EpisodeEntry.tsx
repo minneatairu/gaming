@@ -464,7 +464,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
         getSoldLotIds: () => string[];
         getCupidCollectedLotIds: () => string[];
         getAchievability: (remainingTargetUSD?: number) => ReturnType<typeof evaluatePlaythroughAchievability>;
-        testWithCount: (count: number, options?: { includeVenus?: boolean }) => void;
+        testWithCount: (count: number) => void;
         openPreview: () => Promise<boolean>;
         closePreview: () => boolean;
         runBenchmark: (options?: { sampleCount?: number }) => Promise<unknown>;
@@ -485,16 +485,12 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
         currentRoundValidIds: auction.map(item => item.price_id),
         remainingTargetUSD: remainingTargetUSD ?? mission?.fundingTargetUSD ?? 0,
       }),
-      testWithCount: (count: number, options?: { includeVenus?: boolean }) => {
-        const clamped = Math.max(1, Math.min(7, Math.trunc(count)));
+      testWithCount: (count: number) => {
+        const clamped = Math.max(1, Math.min(5, Math.trunc(count)));
         const url = new URL(window.location.href);
         url.searchParams.delete('sb2Beneficiaries');
         url.searchParams.set('sb2Count', String(clamped));
-        if (options?.includeVenus === false) {
-          url.searchParams.set('sb2IncludeVenus', 'false');
-        } else {
-          url.searchParams.delete('sb2IncludeVenus');
-        }
+        url.searchParams.delete('sb2IncludeVenus');
         window.location.assign(url.toString());
       },
       openPreview: async () => {
@@ -520,7 +516,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
     };
   }, [auction, mission]);
 
-  // Allow direct dev entry to the 7-member Igùn Street preview via ?sb2Preview=1.
+  // Allow direct dev entry to the 5-member Igùn Street preview via ?sb2Preview=1.
   useEffect(() => {
     if (!isDevelopmentTestingEnabled() || typeof window === 'undefined' || !sceneReady) return;
     const params = new URLSearchParams(window.location.search);

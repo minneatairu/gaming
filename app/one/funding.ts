@@ -215,7 +215,7 @@ export const individualBblMilestones: readonly FundingTier[] = tiersForTarget(bb
 export function formatBeneficiaryPossessive(displayName: string): string {
   const trimmed = displayName.trim();
   if (!trimmed) return "SB²'s";
-  const label = trimmed.toUpperCase() === "VENUS" ? "Venus" : trimmed;
+  const label = ["VENUS", "VENU$"].includes(trimmed.toUpperCase()) ? "Venus" : trimmed;
   return `${label}'s`;
 }
 

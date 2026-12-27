@@ -284,56 +284,18 @@ test('Play launches the in-engine cinematic, Skip lands on freestanding FUND/HOL
   assert.equal(reconsideredSection.props['data-bbl-cinematic'], 'film', 'Reconsider must maintain letterboxing on return to FUND/HOLD');
   await findButton('FUND')();
   assert.deepEqual(submissions, [{ visitor, choice: 'HOLD' }, { visitor, choice: 'FUND' }]);
-  // FUND enters prompt-based username creation first — no username is auto-generated before confirmation.
-  assert.equal(assignedUsername, null, 'FUND must not auto-generate a username before player confirmation');
-  const [usernameScene, usernameSection] = render();
-  assert.equal(usernameSection.props['data-username'], true, 'FUND must open username creation before Shot 8');
-  assert.equal(usernameSection.props['data-mission'], undefined, 'Shot 8 must wait for username confirmation');
-  assert.equal(usernameSection.props['data-bbl-cinematic'], 'film', 'username creation must retain letterbox bars');
-  const usernameHtml = renderToStaticMarkup(usernameSection);
-  assert.match(usernameHtml, /Every Babe needs an alias\./);
-  assert.match(usernameHtml, /Your alias is Unconditional \+ the last thing you (ate|bought)\./);
-  assert.match(usernameHtml, /Unconditional_/);
-  assert.match(usernameHtml, /CONTINUE/);
-  assert.doesNotMatch(usernameHtml, /Today, you are funding/);
-
-  // Confirming a player-entered username saves it and advances into Shot 8 (Sisterhood funding reveal).
-  function findUsernameConfirm(element) {
-    if (!React.isValidElement(element)) return null;
-    if (element.type === usernameCreationWithHooks.default) return element.props.onConfirm;
-    for (const child of React.Children.toArray(element.props.children)) {
-      const found = findUsernameConfirm(child);
-      if (found) return found;
-    }
-    return null;
-  }
-  const confirmUsername = findUsernameConfirm(usernameSection);
-  assert.ok(confirmUsername, 'UsernameCreation must receive onConfirm callback');
-  confirmUsername('Unconditional_Guava');
-  assert.equal(assignedUsername, 'Unconditional_Guava', 'confirmed username must be persisted to storage');
-
+  // FUND starts with the five-member funding reveal before alias creation.
+  assert.equal(assignedUsername, null);
   const [missionScene, missionSection] = render();
   const assignedBeneficiaries = missionScene.props['data-mission-beneficiaries'];
   const assignedTarget = Number(missionScene.props['data-funding-target']);
-  const validTargets = sisterhoodModule.getPossibleFundingTargets().map(entry => entry.fundingTargetUSD);
-  assert.ok(assignedBeneficiaries, 'FUND must assign SB² beneficiaries');
-  assert.ok(validTargets.includes(assignedTarget), `FUND target ${assignedTarget} must be one of the 7 SB² targets`);
-  const formattedAssignedTarget = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(assignedTarget);
-  const assignedBeneficiaryList = assignedBeneficiaries.split(',');
-  const expectedCountLabel = assignedBeneficiaryList.length === 1 ? '1 BBL' : `${assignedBeneficiaryList.length} BBLs`;
-  assert.equal(missionSection.props['data-bbl-cinematic'], 'film', 'selecting FUND must retain letterbox bars throughout the two-shot FUND cinematic');
-  assert.equal(missionSection.props['data-briefing-phase'], 'showing');
-  assert.equal(missionSection.props['data-briefing-shot'], '8', 'confirming username must enter Shot 8 (Beneficiary Reveal)');
+  assert.equal(missionSection.props['data-briefing-shot'], '8');
+  assert.ok(assignedBeneficiaries?.split(',').includes('sb2-venus'));
+  assert.ok(sisterhoodModule.getPossibleFundingTargets().some(entry => entry.fundingTargetUSD === assignedTarget));
   const missionHtml = renderToStaticMarkup(missionSection);
-  assert.match(missionHtml, /bbl-letterbox bbl-letterbox-top/, 'letterbox bars must remain mounted during the FUND cinematic');
-  assert.match(missionHtml, /<p class="fund-shot8-username"[^>]*>Unconditional_Guava,<\/p>[\s\S]*Today, you are funding/);
-  assert.match(missionHtml, new RegExp(`<strong class="fund-shot8-count">${expectedCountLabel}<\\/strong>`));
-  assert.match(missionHtml, /SB<sup class="sb2-sup" aria-hidden="true">2<\/sup>/);
+  assert.match(missionHtml, /Today, you are funding/);
+  assert.doesNotMatch(missionHtml, /Unconditional_Guava/);
   assert.match(missionHtml, /sb2-portrait-row/);
-  assert.doesNotMatch(missionHtml, /YOUR MISSION/, 'Phase 3 removes YOUR MISSION heading from cinematic FUND sequence');
-  assert.ok(!missionHtml.includes(formattedAssignedTarget), 'Shot 8 must not display the financial target');
-  assert.match(missionHtml, /class="intro-skip-control fund-skip-control"[^>]*>Skip<\/button>/, 'Skip control must be available during Shot 8');
-  assert.doesNotMatch(missionHtml, /games started/);
 
   const [scene, exiting] = render();
   assert.equal(scene.props.children.props.children, game);

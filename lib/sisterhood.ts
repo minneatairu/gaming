@@ -62,49 +62,35 @@ export const ACTIVE_MISSION_STORAGE_KEY = 'sb2-active-mission-v1';
 export const SISTERHOOD_MEMBERS: readonly SisterhoodMember[] = Object.freeze([
   Object.freeze({
     id: 'sb2-venus' as const,
-    displayName: 'VENUS',
+    displayName: 'VENU$',
     role: 'Leader' as const,
     portrait: null,
     isPlayableLeader: true,
   }),
   Object.freeze({
     id: 'sb2-2' as const,
-    displayName: 'SB²-2',
+    displayName: '$PENDA',
     role: 'Member' as const,
     portrait: null,
     isPlayableLeader: false,
   }),
   Object.freeze({
     id: 'sb2-3' as const,
-    displayName: 'SB²-3',
+    displayName: 'CA$H',
     role: 'Member' as const,
     portrait: null,
     isPlayableLeader: false,
   }),
   Object.freeze({
     id: 'sb2-4' as const,
-    displayName: 'SB²-4',
-    role: 'Member' as const,
-    portrait: null,
-    isPlayableLeader: false,
-  }),
-  Object.freeze({
-    id: 'sb2-5' as const,
-    displayName: 'SB²-5',
-    role: 'Member' as const,
-    portrait: null,
-    isPlayableLeader: false,
-  }),
-  Object.freeze({
-    id: 'sb2-6' as const,
-    displayName: 'SB²-6',
+    displayName: 'XCE$$IVE',
     role: 'Member' as const,
     portrait: null,
     isPlayableLeader: false,
   }),
   Object.freeze({
     id: 'sb2-7' as const,
-    displayName: 'SB²-7',
+    displayName: 'ENV££',
     role: 'Member' as const,
     portrait: null,
     isPlayableLeader: false,
@@ -191,12 +177,12 @@ export function selectRandomBeneficiaryCount(random: () => number = Math.random)
 
 export function selectRandomBeneficiaries(random: () => number = Math.random): SisterhoodMember[] {
   const count = selectRandomBeneficiaryCount(random);
-  const pool = [...SISTERHOOD_MEMBERS];
+  const pool = SISTERHOOD_MEMBERS.filter(member => member.id !== 'sb2-venus');
   for (let i = pool.length - 1; i > 0; i--) {
     const swapIndex = Math.floor(normalizedRandom(random) * (i + 1));
     [pool[i], pool[swapIndex]] = [pool[swapIndex], pool[i]];
   }
-  return pool.slice(0, count);
+  return [SISTERHOOD_MEMBER_BY_ID.get('sb2-venus')!, ...pool.slice(0, count - 1)];
 }
 
 export function allocateFundingToBeneficiaries(
@@ -251,7 +237,7 @@ export function resolveBeneficiariesFromIds(ids: readonly string[]): SisterhoodM
     if (!member) return null;
     resolved.push(member);
   }
-  return resolved;
+  return seen.has('sb2-venus') ? resolved : null;
 }
 
 export function createSisterhoodMission(options: CreateSisterhoodMissionOptions = {}): SisterhoodMission {
@@ -342,8 +328,14 @@ export function restoreMissionFromStorage(storage: Storage | null = defaultStora
     if (!raw) return null;
     const parsed = JSON.parse(raw) as StoredMissionPayload | null;
     if (!parsed || !Array.isArray(parsed.beneficiaryIds)) return null;
-    const beneficiaryIds = resolveBeneficiariesFromIds(parsed.beneficiaryIds.map(String))?.map(m => m.id);
-    if (!beneficiaryIds) return null;
+    // Older saved missions may include the two archived members. Keep the active
+    // selections and the leader when restoring under the five-member roster.
+    const activeIds = [...new Set(parsed.beneficiaryIds.map(String))]
+      .filter(isSisterhoodMemberId);
+    const beneficiaryIds = (activeIds.includes('sb2-venus')
+      ? activeIds
+      : ['sb2-venus', ...activeIds]) as SisterhoodMemberId[];
+    if (!resolveBeneficiariesFromIds(beneficiaryIds)) return null;
     const unitCostUSD =
       typeof parsed.unitCostUSD === 'number' && Number.isFinite(parsed.unitCostUSD) && parsed.unitCostUSD > 0
         ? parsed.unitCostUSD
@@ -547,8 +539,8 @@ export function isDevelopmentTestingEnabled(): boolean {
 }
 
 /**
- * Temporary development-only override parser for testing any of the 7 beneficiary counts
- * (`?sb2Count=1..7` with optional `&sb2IncludeVenus=false`, or `?sb2Beneficiaries=sb2-2,sb2-4`)
+ * Temporary development-only override parser for testing any of the 5 beneficiary counts
+ * (`?sb2Count=1..5`, or `?sb2Beneficiaries=sb2-venus,sb2-2`)
  * without altering production randomization behavior.
  */
 export function resolveDevMissionOverride(
@@ -567,16 +559,13 @@ export function resolveDevMissionOverride(
   if (!Number.isInteger(count) || count < MIN_BENEFICIARIES || count > MAX_BENEFICIARIES) {
     return null;
   }
-  const includeVenusParam = params.get('sb2IncludeVenus');
-  const pool = includeVenusParam === 'false' && count < MAX_BENEFICIARIES
-    ? SISTERHOOD_MEMBERS.filter(member => member.id !== 'sb2-venus')
-    : [...SISTERHOOD_MEMBERS];
+  const pool = SISTERHOOD_MEMBERS.filter(member => member.id !== 'sb2-venus');
   for (let i = pool.length - 1; i > 0; i--) {
     const swapIndex = Math.floor(normalizedRandom(random) * (i + 1));
     [pool[i], pool[swapIndex]] = [pool[swapIndex], pool[i]];
   }
   return createSisterhoodMission({
-    beneficiaryIds: pool.slice(0, count).map(member => member.id),
+    beneficiaryIds: ['sb2-venus', ...pool.slice(0, count - 1).map(member => member.id)],
   });
 }
 

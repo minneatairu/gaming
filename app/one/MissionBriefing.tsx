@@ -12,7 +12,7 @@ import SisterhoodPortrait, { SisterhoodMark } from './SisterhoodPortrait';
 import { hints } from './missionHints';
 
 export const FUND_CINEMATIC_TIMING = Object.freeze({
-  // Shot 8 — Beneficiary Reveal (~6.4s–7.7s total across 1–7 beneficiaries)
+  // Shot 8 — Beneficiary Reveal (~6.4s–7.7s total across 1–5 beneficiaries)
   shot8UsernameRevealMs: 180,
   shot8IntroRevealMs: 620,
   shot8PortraitsRevealMs: 1220,
@@ -260,7 +260,7 @@ export default function MissionBriefing({
     return reduced || (typeof window !== 'undefined' && Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches));
   }, [reduced]);
 
-  // Shot 8 timeline: introductory text -> 7 portraits -> sequential beneficiary illumination -> count emphasis -> transition to Shot 9
+  // Shot 8 timeline: introductory text -> 5 portraits -> sequential beneficiary illumination -> count emphasis -> transition to Shot 9
   useEffect(() => {
     if (!cinematic || shot !== 8) return;
     const timers: number[] = [];

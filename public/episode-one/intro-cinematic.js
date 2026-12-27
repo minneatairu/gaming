@@ -30,24 +30,24 @@ export const INTRO_SHOTS = Object.freeze([
 
 /**
  * Ceremonial circular procession parameters shared seamlessly across Shots 4 and 5.
- * Six Sisterhood members walk clockwise around stationary Venus at the center,
- * maintaining exact 60° spacing and consistent distance along a predetermined circle.
+ * Four Sisterhood members walk clockwise around stationary Venus at the center,
+ * maintaining exact 90° spacing and consistent distance along a predetermined circle.
  */
 export const SISTERHOOD_PROCESSION_CONFIG = Object.freeze({
-  radius: 16.5,
+  radius: 14.8,
   angularSpeed: 0.32, // rad/s clockwise (~18.3 deg/s, ~5.28 u/s ceremonial pace)
   direction: -1, // decreasing polar angle = clockwise when viewed from above (+Y)
   walkTimeScale: 0.66, // slow, deliberate stride matched to circular path speed (~4.8 u/step)
   startAngleOffset: 0.24, // places one member immediately striding through Shot 4's foreground
 });
 
-const CIRCLE_STEP = (Math.PI * 2) / 6;
-const PROCESSION_WALK_OFFSETS = Object.freeze([0.08, 0.31, 0.57, 0.79, 1.04, 1.29]);
+const CIRCLE_STEP = (Math.PI * 2) / 4;
+const PROCESSION_WALK_OFFSETS = Object.freeze([0.08, 0.39, 0.7, 1.01]);
 
 /**
- * Modular 7-member circular ceremonial procession layout for Shots 4 and 5.
+ * Modular 5-member circular ceremonial procession layout for Shots 4 and 5.
  * Venus remains stationary at the exact center (offsetX = 0, offsetZ = 0) with a subtle
- * idle animation while SB²-2 through SB²-7 orbit clockwise at evenly spaced 60° intervals
+ * idle animation while the four active members orbit clockwise at evenly spaced 90° intervals
  * with staggered walking animation phases to avoid mechanically synchronized footsteps.
  */
 export const SISTERHOOD_FORMATION_SLOTS = Object.freeze([
@@ -64,7 +64,7 @@ export const SISTERHOOD_FORMATION_SLOTS = Object.freeze([
     phaseOffset: 0.0,
     timeScale: 1.0,
   }),
-  ...['sb2-2', 'sb2-3', 'sb2-4', 'sb2-5', 'sb2-6', 'sb2-7'].map((memberId, index) => {
+  ...['sb2-2', 'sb2-3', 'sb2-4', 'sb2-7'].map((memberId, index) => {
     const baseAngle = SISTERHOOD_PROCESSION_CONFIG.startAngleOffset + index * CIRCLE_STEP;
     const radius = SISTERHOOD_PROCESSION_CONFIG.radius;
     return Object.freeze({
@@ -89,7 +89,7 @@ export const SISTERHOOD_FORMATION_SLOTS = Object.freeze([
  * Shot 4 positions a tight ground-level camera grazing the outer rim of the circle to
  * frame only the Sisterhood's deliberate footsteps, legs, and heels while concealing
  * their upper bodies, Venus, and the circular formation.
- * Shot 5 hard-cuts to an elevated, oblique wide-angle view revealing all seven characters
+ * Shot 5 hard-cuts to an elevated, oblique wide-angle view revealing all five characters
  * and the surrounding Igùn Street environment without resetting the continuous procession.
  */
 export const DEFAULT_SISTERHOOD_CINEMATIC_CONFIG = Object.freeze({
@@ -102,7 +102,7 @@ export const DEFAULT_SISTERHOOD_CINEMATIC_CONFIG = Object.freeze({
   shot4: Object.freeze({
     fov: 30,
     camForwardStart: 33.8,
-    camForwardEnd: 39.0,
+    camForwardEnd: 35.0,
     camRightStart: 16.2,
     camRightEnd: 8.0,
     camHeightFactorStart: 0.185,
@@ -119,7 +119,7 @@ export const DEFAULT_SISTERHOOD_CINEMATIC_CONFIG = Object.freeze({
     fovEnd: 38,
     orbitAngleStart: -0.62,
     orbitAngleEnd: 0.24,
-    orbitRadiusStart: 37.0,
+    orbitRadiusStart: 34.0,
     orbitRadiusEnd: 23.0,
     camHeightFactorStart: 0.47,
     camHeightFactorEnd: 0.43,
@@ -1025,7 +1025,7 @@ export function createIntroCinematic({
   }
 
   // Shot 5 — Collective Ambition: Hard cut to elevated, oblique wide-angle formation reveal
-  // Gradually orbits counter-clockwise around the group, opposing the six Sisterhood members' clockwise walk for dynamic parallax.
+  // Gradually orbits counter-clockwise around the group, opposing the four Sisterhood members' clockwise walk for dynamic parallax.
   function evaluateAmbition(snapshot, delta, cut) {
     if (bronzeMesh) bronzeMesh.visible = false;
     const stage = currentStage();
@@ -1044,7 +1044,7 @@ export function createIntroCinematic({
     const orbitRadius = lerp(cfg.orbitRadiusStart, cfg.orbitRadiusEnd, st);
     const camHeight = lerp(h * cfg.camHeightFactorStart, h * cfg.camHeightFactorEnd, st);
 
-    // Lead the look-at gently along the foreground walkers' tangential forward motion while keeping all seven framed.
+    // Lead the look-at gently along the foreground walkers' tangential forward motion while keeping all five framed.
     const forwardTangentX = processionDirection * Math.cos(orbitAngle);
     const forwardTangentZ = -processionDirection * Math.sin(orbitAngle);
     const targetLead = Number.isFinite(cfg.targetForwardLead) ? cfg.targetForwardLead : 0;
@@ -1077,7 +1077,7 @@ export function createIntroCinematic({
       bronzeMesh.rotation.y = snapshot.time * 0.35;
     }
 
-    // Deactivate the six additional SB² instances immediately after Shot 5 and keep Venus clear of the Bronze frame.
+    // Deactivate the four additional SB² instances immediately after Shot 5 and keep Venus clear of the Bronze frame.
     if (player?.visibleModel) {
       player.poseForCinematic(venusPos, Math.PI, 0, false, false);
     }

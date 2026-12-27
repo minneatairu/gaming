@@ -389,14 +389,14 @@ function createMockTHREE() {
 }
 
 test('Phase 4B.1 §1–2: Permanent SB² roster, exact two-tone colorways, central preset updates, and Venus isolation', () => {
-  assert.deepEqual(SB2_MEMBER_IDS, ['sb2-venus', 'sb2-2', 'sb2-3', 'sb2-4', 'sb2-5', 'sb2-6', 'sb2-7']);
+  assert.deepEqual(SB2_MEMBER_IDS, ['sb2-venus', 'sb2-2', 'sb2-3', 'sb2-4', 'sb2-7']);
   assert.deepEqual(SB2_PERMANENT_MEMBERS.map(m => m.displayName), [
-    'VENUS', 'SB²-2', 'SB²-3', 'SB²-4', 'SB²-5', 'SB²-6', 'SB²-7',
+    'VENU$', '$PENDA', 'CA$H', 'XCE$$IVE', 'ENV££',
   ]);
   assert.deepEqual(SB2_PREVIEW_LINEUP_ORDER, [
-    'sb2-2', 'sb2-3', 'sb2-4', 'sb2-venus', 'sb2-5', 'sb2-6', 'sb2-7',
+    'sb2-2', 'sb2-3', 'sb2-venus', 'sb2-4', 'sb2-7',
   ]);
-  assert.equal(SB2_PREVIEW_LINEUP_ORDER[3], 'sb2-venus', 'VENUS sits centrally in the 7-member lineup');
+  assert.equal(SB2_PREVIEW_LINEUP_ORDER[2], 'sb2-venus', 'VENUS sits centrally in the 5-member lineup');
 
   // Verify exact specification hex values for all six additional members.
   const expectedColors = {
@@ -404,7 +404,7 @@ test('Phase 4B.1 §1–2: Permanent SB² roster, exact two-tone colorways, centr
     'sb2-3': ['#19D5E6', '#B45D23'], // Cyan / Copper orange
     'sb2-4': ['#FFDF36', '#176A75'], // Canary yellow / Deep teal
     'sb2-5': ['#B6C75A', '#E85B9D'], // Chartreuse / Hot pink
-    'sb2-6': ['#EBA16E', '#244B83'], // Apricot / Royal blue
+    'sb2-7': ['#EBA16E', '#244B83'], // Apricot / Royal blue
     'sb2-7': ['#273B56', '#E7B953'], // Midnight blue / Marigold
   };
   for (const [id, [base, spot]] of Object.entries(expectedColors)) {
@@ -550,13 +550,13 @@ test('Phase 4B.1 §1, §3, §4, §5: Shared GLB loading, skeleton-aware cloning,
     animation: 'walk',
   });
 
-  assert.equal(loadCalls.B, 1, 'Biped GLB loaded ONLY ONCE across all 7 characters');
+  assert.equal(loadCalls.B, 1, 'Biped GLB loaded ONLY ONCE across all 5 characters');
   assert.equal(loadCalls.Q, 0, 'Quadruped GLB not loaded until a member transforms');
-  assert.equal(placements.length, 7);
-  assert.equal(placements[3].id, 'sb2-venus');
-  assert.equal(placements[3].x, 0, 'VENUS is centrally positioned at x=0');
+  assert.equal(placements.length, 5);
+  assert.equal(placements[2].id, 'sb2-venus');
+  assert.equal(placements[2].x, 0, 'VENUS is centrally positioned at x=0');
   assert.equal(venusPoses.length, 1);
-  assert.equal(ensemble.getActiveCount(), 6);
+  assert.equal(ensemble.getActiveCount(), 4);
 
   // Verify shared geometry and independent skeletons + materials across all 6 NPC clones.
   const m2 = ensemble.getMember('sb2-2');
@@ -628,7 +628,7 @@ test('Phase 4B.1 §1, §3, §4, §5: Shared GLB loading, skeleton-aware cloning,
 
   // Resource stats confirm zero geometry duplication across all 6 NPC clones.
   const stats = ensemble.getResourceStats();
-  assert.equal(stats.npcMemberCount, 6);
+  assert.equal(stats.npcMemberCount, 4);
   assert.equal(stats.assetStore.loadedMasters, 2);
   assert.ok(stats.uniqueGeometryCount <= 13, 'All 6 Biped clones share the exact same 7 geometries (+6 Q geometries)');
 
@@ -647,7 +647,7 @@ test('Phase 4B.1 §6–8: Benchmark report builder and episode-one / EpisodeEntr
     jsHeapBytes: 120 * 1024 * 1024,
   });
   const sevenIdle = summarizeBenchmarkSamples({
-    label: 'all-seven-idle',
+    label: 'all-five-idle',
     activeCharacters: 7,
     frameTimesMs: [17.1, 17.4, 17.6, 17.2, 18.0],
     drawCalls: 78,

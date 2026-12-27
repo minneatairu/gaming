@@ -157,17 +157,17 @@ test('Shots 4 & 5 stage a continuous clockwise ceremonial procession around Venu
     computeProcessionSlotTransform,
   } = await import('../public/episode-one/intro-cinematic.js');
 
-  // Verify circular formation geometry: Venus centered, 6 Sisterhood members evenly spaced at 60° intervals, staggered walk phases.
-  assert.equal(SISTERHOOD_FORMATION_SLOTS.length, 7);
+  // Verify circular formation geometry: Venus centered, 6 Sisterhood members evenly spaced at 90° intervals, staggered walk phases.
+  assert.equal(SISTERHOOD_FORMATION_SLOTS.length, 5);
   assert.equal(SISTERHOOD_FORMATION_SLOTS[0].memberId, 'sb2-venus');
   assert.equal(SISTERHOOD_FORMATION_SLOTS[0].isCenter, true);
   assert.equal(SISTERHOOD_FORMATION_SLOTS[0].offsetX, 0);
   assert.equal(SISTERHOOD_FORMATION_SLOTS[0].offsetZ, 0);
 
   const walkers = SISTERHOOD_FORMATION_SLOTS.slice(1);
-  assert.equal(walkers.length, 6, 'six Sisterhood members must orbit Venus');
+  assert.equal(walkers.length, 4, 'four Sisterhood members must orbit Venus');
   const expectedRadius = SISTERHOOD_PROCESSION_CONFIG.radius;
-  const expectedStep = (Math.PI * 2) / 6;
+  const expectedStep = (Math.PI * 2) / 4;
   for (let i = 0; i < walkers.length; i++) {
     const slot = walkers[i];
     assert.equal(slot.animation, 'walk');
@@ -175,10 +175,10 @@ test('Shots 4 & 5 stage a continuous clockwise ceremonial procession around Venu
     assert.ok(Math.abs(r - expectedRadius) < 0.01, `${slot.memberId} must lie on radius ${expectedRadius}, got ${r}`);
     const next = walkers[(i + 1) % walkers.length];
     const diff = ((next.baseAngle - slot.baseAngle) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
-    assert.ok(Math.abs(diff - expectedStep) < 1e-4, 'adjacent Sisterhood members must be spaced evenly at 60°');
+    assert.ok(Math.abs(diff - expectedStep) < 1e-4, 'adjacent Sisterhood members must be spaced evenly at 90°');
   }
   const uniqueWalkPhases = new Set(walkers.map(s => s.phaseOffset));
-  assert.equal(uniqueWalkPhases.size, 6, 'all 6 walking members must have distinct staggered walk phase offsets');
+  assert.equal(uniqueWalkPhases.size, 4, 'all 4 walking members must have distinct staggered walk phase offsets');
 
   // Verify clockwise motion (viewed from +Y) and tangential orientation along the circular path.
   const testStage = { anchor: { x: 0, y: -6, z: -44 }, facingYaw: 0 };
@@ -207,7 +207,7 @@ test('Shots 4 & 5 stage a continuous clockwise ceremonial procession around Venu
   assert.ok(DEFAULT_SISTERHOOD_CINEMATIC_CONFIG.shot4.fov < DEFAULT_SISTERHOOD_CINEMATIC_CONFIG.shot5.fov);
 
   // Build mock SB² ensemble mirroring Phase 4B.1 API.
-  const npcIds = ['sb2-2', 'sb2-3', 'sb2-4', 'sb2-5', 'sb2-6', 'sb2-7'];
+  const npcIds = ['sb2-2', 'sb2-3', 'sb2-4', 'sb2-7'];
   let ensureCalls = 0;
   let updateCalls = 0;
   let deactivateAllCalls = 0;
@@ -320,13 +320,13 @@ test('Shots 4 & 5 stage a continuous clockwise ceremonial procession around Venu
   assert.equal(sisterhoodEnsemble.getActiveCount(), 0, 'Shot 1 must have 0 active NPCs');
   for (let i = 0; i < 180; i++) cinema.update(0.1); // t = 18.0 (still Shot 3)
   assert.equal(cinema.shot, 3);
-  assert.equal(sisterhoodEnsemble.getActiveCount(), 0, 'Shots 1–3 must keep all 6 NPCs inactive');
+  assert.equal(sisterhoodEnsemble.getActiveCount(), 0, 'Shots 1–3 must keep all 4 NPCs inactive');
 
-  // Shot 4: all 6 NPCs activate synchronously in clockwise circular walk around stationary Venus;
+  // Shot 4: all 4 NPCs activate synchronously in clockwise circular walk around stationary Venus;
   // camera sits close to street level framing walking legs/feet while concealing upper bodies & Venus.
   for (let i = 0; i < 6; i++) cinema.update(0.1); // t = 18.6 (early Shot 4)
   assert.equal(cinema.shot, 4);
-  assert.equal(sisterhoodEnsemble.getActiveCount(), 6, 'all 6 additional SB² members must be active in Shot 4');
+  assert.equal(sisterhoodEnsemble.getActiveCount(), 4, 'all 6 additional SB² members must be active in Shot 4');
   assert.equal(stagedCallbackCount, 1, 'onSisterhoodStaged should trigger portrait caching once');
   assert.equal(lastVenusPose.pos.x, 0, 'Venus must remain stationary at the center in Shot 4');
   assert.equal(lastVenusPose.walking, false, 'Venus must remain stationary with idle animation at center');
@@ -343,7 +343,7 @@ test('Shots 4 & 5 stage a continuous clockwise ceremonial procession around Venu
     const distFromVenus = Math.hypot(m.position.x - shot4VenusPos.x, m.position.z - shot4VenusPos.z);
     assert.ok(Math.abs(distFromVenus - expectedRadius) < 0.05, `${id} must maintain consistent radius from Venus`);
   }
-  assert.equal(shot4Phases.size, 6, 'all 6 NPC members must have distinct walking phase offsets');
+  assert.equal(shot4Phases.size, 4, 'all 4 NPC members must have distinct walking phase offsets');
 
   const shot4CamPos = camera.position.clone();
   const shot4Fov = camera.fov;
@@ -380,7 +380,7 @@ test('Shots 4 & 5 stage a continuous clockwise ceremonial procession around Venu
   // Hard cut into Shot 5 (t = 24.4 -> 24.5): continuous positions & animations (zero reset), elevated oblique wide reveal.
   cinema.update(0.1); // t = 24.4 (Shot 5 entry frame)
   assert.equal(cinema.shot, 5);
-  assert.equal(sisterhoodEnsemble.getActiveCount(), 6, 'all 6 additional SB² members must remain active in Shot 5');
+  assert.equal(sisterhoodEnsemble.getActiveCount(), 4, 'all 6 additional SB² members must remain active in Shot 5');
   assert.equal(stagedCallbackCount, 1, 'Shot 4 -> Shot 5 must not re-stage the Sisterhood');
   assert.ok(lastVenusPose.pos.distanceTo(shot4VenusPos) < 1e-4, 'Venus must remain stationary at the center across Shot 4 -> Shot 5');
   assert.equal(lastVenusPose.walking, false);
@@ -444,12 +444,12 @@ test('Shots 4 & 5 stage a continuous clockwise ceremonial procession around Venu
   // Shot 7: Venus stands alone, 6 additional SB² members stay deactivated.
   for (let i = 0; i < 70; i++) cinema.update(0.1); // t = 37.8 (Shot 7 settled)
   assert.equal(cinema.shot, 7);
-  assert.equal(sisterhoodEnsemble.getActiveCount(), 0, 'Shot 7 must keep all 6 NPC instances deactivated');
+  assert.equal(sisterhoodEnsemble.getActiveCount(), 0, 'Shot 7 must keep all 4 NPC instances deactivated');
   assert.equal(lastVenusPose.visible, true);
 
   // Briefing (Shot 9) and Stop (gameplay): 6 additional SB² members stay deactivated.
   cinema.beginBriefing();
-  assert.equal(sisterhoodEnsemble.getActiveCount(), 0, 'Shot 9 briefing must keep all 6 NPC instances deactivated');
+  assert.equal(sisterhoodEnsemble.getActiveCount(), 0, 'Shot 9 briefing must keep all 4 NPC instances deactivated');
   cinema.stop({ restoreGameplay: false });
   assert.equal(sisterhoodEnsemble.getActiveCount(), 0, 'gameplay must have 0 active SB² NPC instances');
 });
@@ -519,7 +519,7 @@ test('SB² portrait cache renders 3D instances once, reuses cached data URLs wit
     facePosition: out => out.set(0, 3.6, -44),
   };
 
-  const npcIds = ['sb2-2', 'sb2-3', 'sb2-4', 'sb2-5', 'sb2-6', 'sb2-7'];
+  const npcIds = ['sb2-2', 'sb2-3', 'sb2-4', 'sb2-7'];
   const npcMap = new Map(npcIds.map(id => {
     const root = new THREE.Group();
     const visual = new THREE.Group();
@@ -575,10 +575,10 @@ test('SB² portrait cache renders 3D instances once, reuses cached data URLs wit
     createCanvas,
   });
 
-  // First ensureAll renders all 7 members once, restores scene/NPC states, and caches results.
+  // First ensureAll renders all 5 members once, restores scene/NPC states, and caches results.
   const firstSnap = await portraitCache.ensureAll();
-  assert.equal(Object.keys(firstSnap).length, 7, 'all 7 SB² portraits must be generated');
-  assert.equal(renderCalls, 7, 'initial capture should render each of the 7 members exactly once');
+  assert.equal(Object.keys(firstSnap).length, 5, 'all 5 SB² portraits must be generated');
+  assert.equal(renderCalls, 5, 'initial capture should render each of the 5 members exactly once');
   assert.equal(mainFrameRestores, 1, 'main frame should be redrawn after batch capture');
   assert.equal(venusVisual.visible, false, 'Venus prior visibility state must be restored');
   assert.equal(scene.background, 'sky', 'scene background must be restored');
@@ -590,13 +590,13 @@ test('SB² portrait cache renders 3D instances once, reuses cached data URLs wit
   // Second ensureAll hits cache with ZERO additional renders.
   const secondSnap = await portraitCache.ensureAll();
   assert.deepEqual(secondSnap, firstSnap);
-  assert.equal(renderCalls, 7, 'cached portraits must be reused without continuous re-rendering');
+  assert.equal(renderCalls, 5, 'cached portraits must be reused without continuous re-rendering');
 
   // Customizing Venus invalidates & re-renders ONLY Venus, keeping SB²-2..SB²-7 cached.
   styleSig = 'snow|gold|default|earrings:1';
   for (const fn of styleListeners) fn({ signature: styleSig });
   const thirdSnap = await portraitCache.ensureAll();
-  assert.equal(renderCalls, 8, 'customizing Venus should re-render only Venus (1 render, not 7)');
+  assert.equal(renderCalls, 6, 'customizing Venus should re-render only Venus (1 render, not 5)');
   assert.notEqual(thirdSnap['sb2-venus'], firstSnap['sb2-venus'], 'Venus portrait must refresh after customization');
   for (const id of npcIds) {
     assert.equal(thirdSnap[id], firstSnap[id], `${id} portrait must stay cached when only Venus changes`);
@@ -627,7 +627,7 @@ test('Shot 8 MissionBriefing renders cached 3D SB² portrait images in permanent
   const mockPortraits = Object.fromEntries(
     sisterhood.SISTERHOOD_MEMBERS.map((m, idx) => [m.id, `data:image/webp;base64,SB2_RENDER_${idx + 1}`]),
   );
-  const mission = sisterhood.createSisterhoodMission({ beneficiaryIds: ['sb2-venus', 'sb2-3', 'sb2-6'] });
+  const mission = sisterhood.createSisterhoodMission({ beneficiaryIds: ['sb2-venus', 'sb2-3', 'sb2-7'] });
 
   const html = renderToStaticMarkup(
     React.createElement(
@@ -644,15 +644,15 @@ test('Shot 8 MissionBriefing renders cached 3D SB² portrait images in permanent
     ),
   );
 
-  // All 7 cached 3D portrait images appear in permanent order with zero SVG placeholders left.
+  // All 5 cached 3D portrait images appear in permanent order with zero SVG placeholders left.
   assert.equal((html.match(/sb2-portrait-placeholder/g) || []).length, 0, 'cached 3D portraits must replace temporary SVG placeholders');
-  for (let i = 1; i <= 7; i++) {
+  for (let i = 1; i <= 5; i++) {
     assert.ok(html.includes(`data:image/webp;base64,SB2_RENDER_${i}`), `expected cached 3D portrait #${i} in Shot 8`);
   }
   const memberIdsInOrder = [...html.matchAll(/data-member-id="([^"]+)"/g)].map(m => m[1]);
-  assert.deepEqual(memberIdsInOrder, ['sb2-venus', 'sb2-2', 'sb2-3', 'sb2-4', 'sb2-5', 'sb2-6', 'sb2-7']);
+  assert.deepEqual(memberIdsInOrder, ['sb2-venus', 'sb2-2', 'sb2-3', 'sb2-4', 'sb2-7']);
   assert.equal((html.match(/data-selected="true"/g) || []).length, 3);
-  assert.equal((html.match(/data-selected="false"/g) || []).length, 4);
+  assert.equal((html.match(/data-selected="false"/g) || []).length, 2);
   assert.equal((html.match(/data-illuminated="true"/g) || []).length, 3);
   assert.match(html, /<strong class="fund-shot8-count">3 BBLs<\/strong>/);
 
