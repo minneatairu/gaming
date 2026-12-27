@@ -174,7 +174,7 @@ type PortraitMemberLike = Readonly<{
 
 export const PROFILE_FRAME_SRC = '/venus/frame.webp';
 
-function ProfileLeopardFrame({ memberId }: { memberId: string }) {
+function ProfileLeopardFrame({ memberId, title }: { memberId: string; title?: string }) {
   const prefix = `sb2-frame-${memberId}`;
   return (
     <svg
@@ -193,6 +193,7 @@ function ProfileLeopardFrame({ memberId }: { memberId: string }) {
           <stop offset=".73" stopColor="#100a05" stopOpacity="0" />
           <stop offset="1" stopColor="#100a05" stopOpacity=".78" />
         </linearGradient>
+        <path id={`${prefix}-top`} d="M61 113 A145 185 0 0 1 299 113" />
       </defs>
       <image
         href={PROFILE_FRAME_SRC}
@@ -203,6 +204,13 @@ function ProfileLeopardFrame({ memberId }: { memberId: string }) {
         clipPath={`url(#${prefix}-outer)`}
       />
       <ellipse cx="180" cy="220" rx="164" ry="204" fill={`url(#${prefix}-shade)`} />
+      {title && (
+        <text className="profile-frame-title" data-frame-title="" transform="translate(0 10)">
+          <textPath href={`#${prefix}-top`} startOffset="50%" textAnchor="middle">
+            {title}
+          </textPath>
+        </text>
+      )}
     </svg>
   );
 }
@@ -212,11 +220,13 @@ export function SisterhoodPortraitOval({
   className = 'sb2-portrait-oval',
   portraitOverride = null,
   framed = false,
+  frameTitle,
 }: {
   member: PortraitMemberLike;
   className?: string;
   portraitOverride?: string | null;
   framed?: boolean;
+  frameTitle?: string;
 }) {
   const explicitPortrait = portraitOverride || member.portrait;
   const portraitSrc = explicitPortrait || (member.id === 'sb2-venus' ? VENUS_LIKENESS_PORTRAIT_SRC : null);
@@ -240,7 +250,7 @@ export function SisterhoodPortraitOval({
   if (framed) {
     return (
       <div className={`${className} sb2-portrait-oval--framed`}>
-        <ProfileLeopardFrame memberId={member.id} />
+        <ProfileLeopardFrame memberId={member.id} title={frameTitle} />
         <span className="sb2-portrait-opening">
           {artwork}
         </span>
@@ -286,7 +296,7 @@ export default function SisterhoodPortrait({
       data-selected={selected ? 'true' : 'false'}
       data-illuminated={illuminated ? 'true' : 'false'}
     >
-      <SisterhoodPortraitOval member={member} portraitOverride={portraitOverride} framed />
+      <SisterhoodPortraitOval member={member} portraitOverride={portraitOverride} framed frameTitle={displayName} />
       <figcaption className="sb2-portrait-label">
         <SisterhoodMemberLabel displayName={displayName} />
       </figcaption>
