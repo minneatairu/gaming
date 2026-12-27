@@ -162,7 +162,10 @@ export default function RestitutionRadioHud({
       aria-label={`Restitution FM, ${offAir ? 'off air due to power outage' : broadcastState === 'speaking' ? 'on air, presenter speaking' : 'on air'}`}
     >
       <div className="radio-status-row" data-tutorial-hud="nepa">
-        <span className="radio-status-dot" aria-hidden="true" />
+        <svg className="nepa-lightbulb" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"
+          role="img" aria-label={offAir ? 'NEPA power off' : 'NEPA power on'} data-powered={!offAir}>
+          <path d="M9 18h6M9 21h6M8.5 14.5a6 6 0 1 1 7 0c-1 .8-1.5 1.5-1.5 3.5h-4c0-2-.5-2.7-1.5-3.5Z" />
+        </svg>
         <span className="radio-status-label">{statusText}</span>
       </div>
       <div className="radio-wordmark" data-tutorial-hud="radio">RESTITUTION FM</div>

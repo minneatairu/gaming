@@ -2,7 +2,21 @@
 export function createPowerCycle(setBlackout, playCue, random = Math.random) {
   let blackout;
   let remaining = 0;
-  return function advancePower(delta) {
+  let controlled = null;
+  function advancePower(delta) {
+    if (controlled) {
+      controlled.remaining -= Math.max(0, delta || 0);
+      if (controlled.remaining <= 1e-8) {
+        const restored = controlled.restored;
+        controlled = null;
+        blackout = false;
+        remaining = 45 + random() * 60;
+        setBlackout(false);
+        playCue('on');
+        restored();
+      }
+      return;
+    }
     const initial = blackout === undefined;
     if (!initial) {
       remaining -= delta;
@@ -13,10 +27,30 @@ export function createPowerCycle(setBlackout, playCue, random = Math.random) {
     remaining = blackout ? 15 + random() * 30 : brief ? 2 + random() * 3 : 45 + random() * 60;
     setBlackout(blackout);
     if (!initial) playCue(blackout ? 'off' : 'on');
+  }
+  advancePower.capture = () => ({ blackout, remaining });
+  advancePower.restore = state => {
+    controlled = null;
+    blackout = Boolean(state.blackout); remaining = state.remaining;
+    setBlackout(blackout);
   };
+  advancePower.controlledOutage = (seconds = 5, restored = () => {}) => {
+    if (controlled) return false;
+    controlled = { remaining: Math.max(0, seconds), restored };
+    blackout = true;
+    setBlackout(true);
+    playCue('off');
+    return true;
+  };
+  advancePower.cancelControlledOutage = () => {
+    controlled = null;
+    blackout = false; remaining = 45 + random() * 60;
+    setBlackout(false);
+  };
+  return advancePower;
 }
 
-export function createPowerAudio(ctx, track) {
+export function createPowerAudio(ctx, track, onPlayback = () => {}) {
   const clips = {};
   let active;
   for (const state of ['off', 'on']) {
@@ -29,17 +63,28 @@ export function createPowerAudio(ctx, track) {
       .then(buffer => { clips[state] = buffer; })
       .catch(error => console.warn('Could not load NEPA ' + state, error));
   }
-  return (state, output) => {
-    active?.stop();
+  const play = (state, output) => {
+    play.stop();
     if (!output || !clips[state] || ctx.state !== 'running') return;
     const source = track(ctx.createBufferSource());
     source.buffer = clips[state];
-    source.connect(output);
+    const analyser = ctx.createAnalyser?.();
+    if (analyser) { analyser.fftSize = 256; source.connect(analyser); analyser.connect(output); }
+    else source.connect(output);
     source.onended = () => {
       source.disconnect();
-      if (active === source) active = null;
+      analyser?.disconnect();
+      if (active === source) { active = null; onPlayback({ state, playing: false, analyser: null }); }
     };
     active = source;
     source.start();
+    onPlayback({ state, playing: true, analyser, duration: source.buffer.duration });
   };
+  play.stop = () => {
+    if (!active) return;
+    try { active.stop(); active.disconnect(); } catch {}
+    active = null;
+    onPlayback({ playing: false, analyser: null });
+  };
+  return play;
 }

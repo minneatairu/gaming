@@ -223,3 +223,44 @@ test('removeByCupid immediately disables player interaction, runs a brief neutra
   assert.equal(added[0].material.disposed, true);
 });
 
+
+test('tutorial manual interaction reuses pickups without collecting on contact, and cleanup leaves the lot list intact', () => {
+  const source = fs.readFileSync('public/episode-one/fund-pickups.js', 'utf8');
+  const labels = [], objects = [], collected = [];
+  const create = vm.runInNewContext(source.replace('export ', '') + '\ncreateFundPickups', {
+    document: { createElement() { const label = { style: {}, classList: { contains: () => false, toggle() {} }, remove() {} }; labels.push(label); return label; } },
+  });
+  class Vec { constructor() { this.x=0;this.y=0;this.z=0; } set(x,y,z) { Object.assign(this,{x,y,z});return this; } project() { this.x=0;this.y=0;this.z=0;return this; } }
+  const THREE = { Vector3: Vec, SphereGeometry: class { dispose() {} }, MeshStandardMaterial: class { dispose() {} },
+    Mesh: class { constructor() { this.position=new Vec(); } getWorldPosition(out) { return out.set(this.position.x,this.position.y,this.position.z); } },
+  };
+  const lots = [{ id: 'practice', name: 'Bronze', amount: 500 }];
+  const update = create(THREE, { add: obj => objects.push(obj), remove() {} }, 0, { append() {} }, {}, lots, [[0,0]], lot => { collected.push(lot.id); return true; }, null, null, ['practice'], { automaticCollection: false });
+  update({x:0,y:0,z:0}, 0, 'practice', true, null, .1);
+  assert.equal(collected.length, 0);
+  assert.equal(update.collectById('practice'), true);
+  assert.deepEqual(collected, ['practice']);
+  update.clear();
+  assert.deepEqual(lots.map(l => l.id), ['practice']);
+});
+
+test('suspending live pickups for replay preserves collected inventory and resumes only the remaining lot', () => {
+  const source=fs.readFileSync('public/episode-one/fund-pickups.js','utf8');
+  const meshes=[],labels=[],collected=[];
+  const create=vm.runInNewContext(source.replace('export ','')+'\ncreateFundPickups',{document:{createElement(){const label={hidden:false,style:{},classList:{contains:()=>false,toggle(){}},remove(){this.removed=true;}};labels.push(label);return label;}}});
+  class Vec{constructor(){this.x=this.y=this.z=0;}set(x,y,z){Object.assign(this,{x,y,z});return this;}project(){return this;}}
+  const THREE={Vector3:Vec,SphereGeometry:class{dispose(){}},MeshStandardMaterial:class{dispose(){}},Mesh:class{constructor(){this.visible=true;this.position=new Vec();meshes.push(this);}getWorldPosition(out){return out.set(this.position.x,this.position.y,this.position.z);}}};
+  const lots=[{id:'already-sold',name:'First',amount:50},{id:'remaining',name:'Second',amount:75}];
+  const update=create(THREE,{add(){},remove(){}},0,{append(){}},{},lots,[[0,0],[30,0]],lot=>{collected.push(lot.id);return true;});
+  update({x:0,y:0,z:0},0,'',true,null,.1);
+  assert.deepEqual(collected,['already-sold']);
+  update.setVisible(false);
+  assert.equal(meshes[1].visible,false);assert.equal(labels[1].hidden,true);
+  update({x:30,y:0,z:0},0,'',true,null,.1);
+  assert.deepEqual(collected,['already-sold']);
+  update.setVisible(true);
+  assert.equal(meshes[1].visible,true);assert.equal(labels[1].hidden,false);
+  assert.deepEqual(Array.from(update.getTargets(),t=>t.id),['remaining']);
+  update({x:30,y:0,z:0},0,'',true,null,.1);
+  assert.deepEqual(collected,['already-sold','remaining']);
+});

@@ -94,6 +94,12 @@ function Receipt({ milestone, ownerName, rows, paid, back }: {
 export default function VenusFund() {
   const username = usePlayerUsername();
   const mission = useSisterhoodMission();
+  const [practiceSale, setPracticeSale] = useState<BronzeSale | null>(null);
+  useEffect(() => {
+    const preview = (event: Event) => setPracticeSale((event as CustomEvent<BronzeSale | null>).detail);
+    window.addEventListener('venus-tutorial-practice', preview);
+    return () => window.removeEventListener('venus-tutorial-practice', preview);
+  }, []);
   const missionTarget = useFundingTarget();
   const [fund, credit] = useReducer(creditFund, missionTarget, createEmptyFund);
   useEffect(() => {
@@ -397,13 +403,19 @@ export default function VenusFund() {
     };
   }, [progress, target]);
 
+  const previewBreakdown = practiceSale ? computeBeneficiaryProgress(selectedBeneficiaries, [practiceSale], unitCostUSD) : breakdown;
   const beneficiarySummaryLabel = `${breakdown.fundedCount} OF ${breakdown.totalCount} ${breakdown.totalCount === 1 ? "BBL" : "BBLs"} FUNDED`;
+
+  const displayedBeneficiarySummaryLabel = practiceSale
+    ? `${previewBreakdown.fundedCount} OF ${previewBreakdown.totalCount} ${previewBreakdown.totalCount === 1 ? "BBL" : "BBLs"} FUNDED`
+    : beneficiarySummaryLabel;
 
   return <>
     <details
       ref={panel}
       className="venus-fund" data-tutorial-hud="funding"
       data-label={label}
+      data-practice={practiceSale ? "true" : undefined}
       data-percent={percent}
       data-lots={lots}
       data-funded-count={breakdown.fundedCount}
@@ -421,18 +433,19 @@ export default function VenusFund() {
         }
       >
         <span className="fund-currency-readout" aria-live="polite">
-          <strong className="fund-balance">{usd(displayedBalance)}</strong>
+          <strong className="fund-balance">{usd(practiceSale ? Math.min(practiceSale.amount, target) : displayedBalance)}</strong>
           <span className="fund-target">OF {usd(target)}</span>
           {phase !== "factory" && (
             <span
               className="fund-beneficiary-counter"
-              data-funded={breakdown.fundedCount}
+              data-funded={previewBreakdown.fundedCount}
               data-total={breakdown.totalCount}
             >
-              {beneficiarySummaryLabel}
+              {displayedBeneficiarySummaryLabel}
             </span>
           )}
         </span>
+        {practiceSale && <span className="fund-practice-note">Practice · {Math.min(100, Math.round(practiceSale.amount / target * 100))}% toward SB²’s BBL fund · not saved</span>}
         <span className="fund-chevron" aria-hidden="true" />
       </summary>
       {activeBeneficiaryEntry && activeMilestoneEntry ? (

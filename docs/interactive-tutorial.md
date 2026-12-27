@@ -14,10 +14,28 @@ The player reports accepted movement distance, running state, actual manual came
 
 Exercises progress automatically: move 8 world units; rotate the camera by a cumulative 60 degrees; sprint at least 6 world units over 0.6 seconds; successfully jump. Each exercise resets its own progress and fades out before the next instruction appears. No action is credited during a transition or pause.
 
-After jumping, a brief completion message precedes `TUTORIAL · 2/5`. This is an active holding state: it does **not** complete the tutorial, resume mission gameplay, or start auction/liquidation exercises.
+After jumping, a brief completion message precedes `TUTORIAL · 2/5`.
 
-Keyboard/mouse hints use existing WASD/arrows, mouse drag/Q/E, Shift and Space controls. Standard gamepads feed the same locomotion methods: left stick/D-pad to move, right stick to look, L3 while moving to sprint, A/Cross to jump, and View/Select to skip. Device changes update hints without resetting exercise progress. Deadzones, button edges and pause seeding prevent drift or repeated jumps/skips.
+## Listening, practice liquidation and evasion
+
+Stage 2 designates the nearest valid existing Bronze and calls the same `useAuctioneer` player and `/api/auctioneer` endpoint used by regular play. A token identifies the one scripted announcement; only its real media `ended` event advances. Other requests cannot replace it. Menus and tab visibility pause/resume the same clip. Errors show a retry control (X/Square on a gamepad) and never silently pass the exercise. The existing ElevenLabs key and voice ID must be configured for live narration.
+
+Stage 3 reveals the minimap and a temporary marker, using the existing pickup and contextual interaction systems in manual-collection mode. E or X/Square liquidates; incorrect selections give corrective feedback without touching auction chances. The existing sale chime, amount feedback and sparkle run for the practice sale. A separate presentation-only funding preview uses the existing funding calculations; the real reducer, sold inventory, collection vehicle, telemetry and auction records are untouched. The preview clears before Stage 4.
+
+Stage 4 relocates one existing CUPID to a clear nearby walkway and uses its normal navigation, walking animation and physical contact to approach Venus. Other CUPIDs remain passive and encirclement is disabled. Evasion requires accepted, non-riding movement and sustained separation. The selected CUPID's original position and behavior are restored after success or skip.
+
+Successful evasion enters `TUTORIAL · 5/5`. The existing `createPowerCycle` owns one controlled five-second outage; its usual lighting, environmental, power-change events and existing off/on recordings are reused. The NEPA bulb goes inactive, radio waveform freezes, and Venus can keep moving. On restoration, “Up NEPA!” remains visible while the existing restoration reaction finishes. The tutorial then completes, cleans up, fades the regular HUD back in and briefly shows “LET THE AUCTION BEGIN.” Normal mission time and auction playback resume.
+
+The controlled outage has explicit cancellation and cannot run alongside another controlled outage. Skipping cancels its callback, stops temporary power audio and restores powered conditions. Pause/tab-hidden states do not advance its active-play clock. Night vision and other existing blackout presentation remain in the normal NEPA path.
+
+## Replay
+
+The runtime `replayGameplayTutorial()` entry point owns replay setup and cleanup; callers should use that entry point rather than resetting controller state directly. How to Play exposes REPLAY TUTORIAL once gameplay is ready and no tutorial is active. Replay keeps the existing auction chances, sold inventory, funds, elapsed mission time, customization, position and camera. The live pickup instance is hidden and retained while a temporary practice instance uses the same pickup implementation; the original instance is restored on exit. A playing normal announcement is saved and resumed at its previous playback time. Completed/dismissed persistence markers survive replay. Replay is rejected during chapter completion or a pending auction round change. It never calls `beginEpisode` or recreates the mission.
+
+`createTutorialScenario` coordinates these existing services and owns cleanup. Skipping aborts pending narration, invalidates stale completion callbacks, removes markers and practice pickups, resets the preview and temporary audio, restores lighting and CUPID state, and allows regular pickups to be recreated from the unchanged auction list.
+
+Keyboard/mouse hints use existing WASD/arrows, mouse drag/Q/E, Shift and Space controls. Standard gamepads feed the same locomotion methods: left stick/D-pad to move, right stick to look, L3 while moving to sprint, A/Cross to jump, X/Square to liquidate or retry a failed announcement, and View/Select to skip (even while the minimap is revealed). Device changes update hints without resetting exercise progress. Deadzones, button edges and pause seeding prevent drift or repeated jumps/skips.
 
 ## Validation
 
-Run `node --test tests/gameplay-tutorial.test.js tests/tutorial-movement.test.js tests/street-player.test.js` and `npm run build`. The tutorial tests cover persistence, blocked actions, independent HUD reveals, the actual scene loop's suspended mission/active environment behavior, controller locomotion, automatic transitions and the Stage 2 holding state.
+Run `node --test tests/gameplay-tutorial.test.js tests/tutorial-movement.test.js tests/street-player.test.js tests/tutorial-scenario.test.js tests/fund-pickups.test.js` and `npm run build`. The tutorial tests cover persistence, blocked actions, independent HUD reveals, the actual scene loop's suspended mission/active environment behavior, controller locomotion, automatic transitions and the complete Stage 5 outage/restoration, completion persistence, replay preservation and cleanup at each stage.

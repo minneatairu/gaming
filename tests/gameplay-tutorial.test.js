@@ -139,7 +139,7 @@ test('the actual scene loop keeps traffic and ambient animation running while tu
     collectionPassengers: [{ model: { visible: true }, advance: dt => observed.ambient += dt }],
     advancePower: () => observed.power++, sceneTime: 0,
     sceneTimers: [{ at: 0.2, callback: () => observed.timer++ }],
-    updateSceneStatusNotice: noop, updateEpisodeTimecode: noop, controls: { enabled: true, update: noop },
+    updateTutorialWorld: noop, updateSceneStatusNotice: noop, updateEpisodeTimecode: noop, controls: { enabled: true, update: noop },
     cupidEntranceComplete: true, cupidEntranceSettling: false,
     idiaPlayer: { hasWalked: true, active: true, visibleModel: { position: { x: 0, y: 0, z: 0 } }, update: noop },
     street: { advanceTraffic(dt) { observed.traffic += dt; }, canWalk: () => true },

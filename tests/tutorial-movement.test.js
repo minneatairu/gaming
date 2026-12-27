@@ -35,8 +35,8 @@ test('movement exercises advance sequentially with fades and stop in active Stag
   assert.equal(tutorial.snapshot.stage, 1);
   for (let i = 0; i < 17; i++) tutorial.update(0.1);
   assert.equal(tutorial.snapshot.stage, 2);
-  assert.equal(tutorial.snapshot.exercise, 'stage2');
-  assert.equal(tutorial.snapshot.promptVisible, false);
+  assert.equal(tutorial.snapshot.exercise, 'listen');
+  assert.equal(tutorial.snapshot.promptVisible, true);
   assert.equal(tutorial.active, true);
   assert.equal(tutorial.missionDelta(10), 0);
   tutorial.observe({ distance: 100, cameraRadians: 10, jumped: true, running: true, delta: 0.1 });

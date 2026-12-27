@@ -1,7 +1,7 @@
 const radius = 1.5;
 const CUPID_REMOVE_DURATION = 0.55;
 
-export function createFundPickups(THREE, world, groundLevel, sceneRoot, camera, lots, positions, onCollect, onBatch, onNearby, validIds = null) {
+export function createFundPickups(THREE, world, groundLevel, sceneRoot, camera, lots, positions, onCollect, onBatch, onNearby, validIds = null, { automaticCollection = true } = {}) {
   const geometry = new THREE.SphereGeometry(radius, 24, 16);
   const material = new THREE.MeshStandardMaterial({
     color: 0xffd352, emissive: 0xff9500, emissiveIntensity: 0.6, roughness: 0.25,
@@ -9,7 +9,8 @@ export function createFundPickups(THREE, world, groundLevel, sceneRoot, camera, 
   const anchor = new THREE.Vector3();
   let hoverRay;
   let offset = 0;
-  let disposed = false;
+  let disposed = false, visible = true;
+  const savedVisibility = new Map();
   const removing = [];
   const sparkles = [];
   let sparkleGeo = null;
@@ -152,6 +153,7 @@ export function createFundPickups(THREE, world, groundLevel, sceneRoot, camera, 
   }
 
   function updatePickups(position, footHeight, announcing, reduced, pointer, dt = 0.016) {
+    if (!visible) return;
     advanceRemovals(dt);
     advanceSparkles(dt);
     if (!spheres.length && offset < lots.length) {
@@ -178,7 +180,7 @@ export function createFundPickups(THREE, world, groundLevel, sceneRoot, camera, 
       // Use the animated soles when jumping or riding above a pickup.
       const reachable = inReach(sphere, position, footHeight);
       if (!reachable) pickup.waitingForExit = false;
-      if (!reachable || pickup.waitingForExit) {
+      if (!reachable || pickup.waitingForExit || !automaticCollection) {
         if (lot.id === target) {
           if (!nearby && distance <= 11.5) {
             nearby = true;
@@ -295,6 +297,18 @@ export function createFundPickups(THREE, world, groundLevel, sceneRoot, camera, 
     id: lot.id,
     announced: Boolean(announcing) && lot.id === announcing,
   }));
+  updatePickups.setVisible = next => {
+    if (visible === next) return;
+    visible = next;
+    for (const { sphere, label } of spheres) {
+      if (!next) { savedVisibility.set(label, label.hidden); savedVisibility.set(sphere, sphere.visible); }
+      label.hidden = next ? savedVisibility.get(label) : true;
+      sphere.visible = next ? savedVisibility.get(sphere) : false;
+    }
+    for (const entry of removing) entry.sphere.visible = next;
+    for (const burst of sparkles) for (const p of burst.particles) p.mesh.visible = next;
+    if (next) savedVisibility.clear();
+  };
   updatePickups.clear = () => {
     for (const { sphere, label } of spheres) {
       world.remove(sphere);

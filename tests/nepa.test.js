@@ -44,3 +44,34 @@ test('episode-one initializes power state before rendering the first frame', () 
     'Expected advancePower(0) to run during setup before ready renders the first frame');
 });
 
+
+test('controlled outage uses the existing power path for five seconds then restores once', () => {
+  const events = []; let restored = 0;
+  const advance = createPowerCycle(value => events.push(value), cue => events.push(cue), () => .5);
+  advance(0);
+  assert.equal(advance.controlledOutage(5, () => restored++), true);
+  assert.equal(advance.controlledOutage(5, () => restored++), false, 'only one controlled outage can own the timer');
+  for (let i = 0; i < 49; i++) advance(.1);
+  assert.deepEqual(events, [false, true, 'off']);
+  assert.equal(restored, 0);
+  advance(.1);
+  assert.deepEqual(events, [false, true, 'off', false, 'on']);
+  assert.equal(restored, 1);
+  advance(1);
+  assert.equal(restored, 1);
+});
+
+test('skip cancels every controlled outage callback and restores one normal randomized cycle', () => {
+  for (const elapsed of [.1, 2.5, 4.9]) {
+    const events = []; let restored = 0;
+    const advance = createPowerCycle(value => events.push(value), cue => events.push(cue), () => .5);
+    advance(0); advance.controlledOutage(5, () => restored++); advance(elapsed);
+    advance.cancelControlledOutage();
+    advance(5);
+    assert.equal(events.at(-1), false);
+    assert.equal(restored, 0);
+    advance(70);
+    assert.deepEqual(events.slice(-2), [true, 'off'], 'normal NEPA scheduling resumes after cancellation');
+    assert.equal(restored, 0);
+  }
+});
