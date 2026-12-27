@@ -2167,12 +2167,13 @@ button.episode-map-dot:focus-visible {
     }
 }
 
-/* Dedicated bottom-center mission guidance (fixed directly above the auctioneer subtitle lane) */
+/* Dedicated bottom-center mission guidance (anchored near viewport bottom, lifting smoothly above active subtitles) */
 #mission-guidance {
+    --mission-guidance-lift: 0px;
     position: fixed;
     left: 50%;
-    bottom: calc(6.5rem + env(safe-area-inset-bottom, 0px));
-    transform: translateX(-50%);
+    bottom: calc(28px + env(safe-area-inset-bottom, 0px));
+    transform: translate3d(-50%, calc(var(--mission-guidance-lift, 0px) * -1), 0);
     z-index: 215;
     width: max-content;
     max-width: min(calc(100vw - 24rem), 38rem);
@@ -2188,7 +2189,7 @@ button.episode-map-dot:focus-visible {
     pointer-events: none;
     user-select: none;
     opacity: 1;
-    transition: opacity 220ms ease;
+    transition: opacity 220ms ease, transform 250ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 #mission-guidance[hidden] {
     display: none;
@@ -2220,13 +2221,13 @@ body[data-episode-screenshot="true"] #mission-guidance {
 }
 @media (max-width: 900px) {
     #mission-guidance {
-        bottom: calc(5.8rem + env(safe-area-inset-bottom, 0px));
+        bottom: calc(28px + env(safe-area-inset-bottom, 0px));
         max-width: min(calc(100vw - 16rem), 32rem);
     }
 }
 @media (max-width: 640px) {
     #mission-guidance {
-        bottom: calc(5.2rem + env(safe-area-inset-bottom, 0px));
+        bottom: calc(24px + env(safe-area-inset-bottom, 0px));
         max-width: min(90vw, 24rem);
     }
     .mission-guidance-text {
@@ -2235,7 +2236,7 @@ body[data-episode-screenshot="true"] #mission-guidance {
 }
 @media (pointer: coarse) and (max-width: 640px) {
     #mission-guidance {
-        bottom: calc(11.6rem + env(safe-area-inset-bottom, 0px));
+        bottom: calc(8.6rem + env(safe-area-inset-bottom, 0px));
     }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -5167,12 +5168,39 @@ body[data-pause-menu="open"] :is(
     filter: saturate(1) brightness(1);
 }
 
+.sb2-portrait-oval--framed {
+    aspect-ratio: 328 / 408;
+    background: transparent;
+    border: 0;
+}
+.sb2-portrait[data-illuminated="true"] .sb2-portrait-oval--framed {
+    border: 0;
+    box-shadow: 0 10px 26px rgb(0 0 0 / 60%);
+}
+.sb2-portrait-frame {
+    display: block;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+}
+.sb2-portrait-opening {
+    position: absolute;
+    inset: calc(45 / 408 * 100%) calc(41 / 328 * 100%);
+    overflow: hidden;
+    border-radius: 50%;
+    background: #090909;
+    box-shadow: inset 0 0 0 1px rgb(16 10 5 / 65%);
+}
+
 .sb2-portrait-img,
 .sb2-portrait-placeholder {
     display: block;
     width: 100%;
     height: 100%;
     object-fit: cover;
+}
+.sb2-portrait-opening .sb2-portrait-img:not(.sb2-portrait-img--venus) {
+    object-position: 50% 35%;
 }
 .sb2-portrait-img--venus {
     object-position: 50% 8%;
@@ -6820,6 +6848,16 @@ dialog#tactical-map-dialog:not([open]) {
 }
 .mission--hold .hold-reconsider {
     margin-top: clamp(4px, 1.5dvh, 16px);
+}
+.mission--hold .hold-reconsider:hover,
+.mission--hold .hold-reconsider:focus-visible {
+    color: #fed959;
+    transform: translateX(3px);
+}
+.mission--hold .hold-reconsider:hover .intro-decision-chevron,
+.mission--hold .hold-reconsider:focus-visible .intro-decision-chevron {
+    opacity: 1;
+    transform: translateX(0);
 }
 @media (max-height: 530px) and (orientation: landscape) {
     .hold-stage { gap: clamp(6px, 2dvh, 12px); }

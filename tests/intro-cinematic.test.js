@@ -207,15 +207,15 @@ test('7-shot SB² opening cinematic spans 30-40s, transitions 2097 into Igùn St
   const endCamPos = camera.position.clone();
   const endTargetPos = controls.target.clone();
   const endDist = endCamPos.distanceTo(endTargetPos);
-  assert.ok(endDist < startDist - 1.0, `Shot 3 should slowly push in toward Venus (${startDist.toFixed(2)} -> ${endDist.toFixed(2)})`);
+  assert.ok(endDist < startDist - 0.8, `Shot 3 should slowly push in toward Venus (${startDist.toFixed(2)} -> ${endDist.toFixed(2)})`);
   assert.ok(endCamPos.y < endTargetPos.y, 'Shot 3 should maintain slightly low angle through the push-in');
   assert.ok(camera.fov <= startFov, 'Shot 3 FOV should tighten subtly or hold steady during push-in');
   const endVisibleHeight = 2 * endDist * Math.tan((camera.fov * Math.PI) / 360) * 0.82;
-  assert.ok(endVisibleHeight >= player.height * 0.25 && endVisibleHeight <= player.height * 0.42,
-    `Shot 3 must frame a true close-up of face and upper shoulders inside letterbox bars (visible=${endVisibleHeight.toFixed(2)})`);
+  assert.ok(endVisibleHeight >= player.height * 0.14 && endVisibleHeight <= player.height * 0.24,
+    `Shot 3 must frame an intimate face close-up inside letterbox bars (visible=${endVisibleHeight.toFixed(2)})`);
 
-  // Project Venus's real anatomical landmarks (crown, forehead, eyes, mouth, upper shoulders) into the Shot 3 camera
-  // and verify her full face and upper shoulders stay framed inside the 9% top/bottom letterbox bars (|ndcY| <= 0.82).
+  // Project Venus's real facial landmarks (forehead, eyes, mouth, chin) into the Shot 3 camera
+  // and verify her full face stays framed inside the 9% top/bottom letterbox bars (|ndcY| <= 0.82).
   function projectY(cam, target, fov, point) {
     const dx = target.x - cam.x;
     const dy = target.y - cam.y;
@@ -232,26 +232,24 @@ test('7-shot SB² opening cinematic spans 30-40s, transitions 2097 into Igùn St
   }
   const venusBase = shot3EntryPose.pos;
   const h = player.height;
-  const startLandmarks = [
-    ['shoulders', venusBase.y + h * 0.68],
-    ['mouth', venusBase.y + h * 0.78],
-    ['eyes', venusBase.y + h * 0.82],
-    ['forehead', venusBase.y + h * 0.87],
-    ['crown', venusBase.y + h * 1.0],
+  const faceLandmarks = [
+    ['chin', venusBase.y + h * 0.75],
+    ['mouth', venusBase.y + h * 0.785],
+    ['eyes', venusBase.y + h * 0.824],
+    ['forehead', venusBase.y + h * 0.874],
   ];
-  const endLandmarks = startLandmarks.filter(([label]) => label !== 'crown');
-  for (const [label, y] of startLandmarks) {
+  for (const [label, y] of faceLandmarks) {
     const startNdcY = projectY(startCamPos, startTargetPos, startFov, new Vec3(venusBase.x, y, venusBase.z));
     assert.ok(Math.abs(startNdcY) < 0.80, `Shot 3 start must keep Venus ${label} inside letterbox bars (ndcY=${startNdcY.toFixed(2)})`);
   }
-  for (const [label, y] of endLandmarks) {
+  for (const [label, y] of faceLandmarks) {
     const endNdcY = projectY(endCamPos, endTargetPos, camera.fov, new Vec3(venusBase.x, y, venusBase.z));
     assert.ok(Math.abs(endNdcY) < 0.82, `Shot 3 end must keep Venus ${label} inside letterbox bars (ndcY=${endNdcY.toFixed(2)})`);
   }
-  // Verify passing street obstacles cannot crop her upper face thanks to preserveFov compensation.
+  // Verify passing street obstacles cannot crop her face thanks to preserveFov compensation.
   street.cinematicCamera = () => 0.45;
   cinema.update(0.1); // t = 17.1
-  for (const [label, y] of endLandmarks) {
+  for (const [label, y] of faceLandmarks) {
     const obsNdcY = projectY(camera.position, controls.target, camera.fov, new Vec3(venusBase.x, y, venusBase.z));
     assert.ok(Math.abs(obsNdcY) < 0.82, `Shot 3 must preserve Venus ${label} even when street obstacles shorten boom (ndcY=${obsNdcY.toFixed(2)})`);
   }
@@ -289,19 +287,59 @@ test('7-shot SB² opening cinematic spans 30-40s, transitions 2097 into Igùn St
   assert.equal(cinema.phase, 'bronze');
   assert.ok(camera.position.distanceTo(bronzeOrbStart) > 0.8, 'camera should slowly orbit the golden Bronze');
 
-  // Shot 7 — FUND/HOLD Decision (35.6s+, settled at 37.4s)
+  // Shot 7 — FUND/HOLD Decision (35.6s+, settled at 37.4s): low-angle 3/4 view (30°–45°),
+  // giant legs in the right third, silver heels & pavement visible, and subtle slow lateral drift.
   for (let i = 0; i < 36; i++) cinema.update(0.1); // t = 38.0 (settled)
   assert.equal(cinema.shot, 7);
   assert.equal(cinema.phase, 'decision');
   assert.equal(cinema.subshot, 'hold');
-  assert.equal(poses.at(-1).walking, false, 'Venus should stand facing the camera on decision screen');
-  assert.equal(poses.at(-1).yaw, 0, 'Venus should face +Z toward the decision camera');
+  assert.equal(poses.at(-1).walking, false, 'Venus should stand idle on decision screen');
+  assert.equal(poses.at(-1).yaw, 0, 'Venus should face +Z on decision screen');
+  assert.equal(sightlines.at(-1), null, 'Shot 7 must not clear street buses from view');
+
+  function projectDecision(cam, target, fov, point, aspect = 16 / 9) {
+    const dx = target.x - cam.x;
+    const dy = target.y - cam.y;
+    const dz = target.z - cam.z;
+    const horiz = Math.hypot(dx, dz);
+    const len = Math.hypot(horiz, dy);
+    const fwd = { x: dx / len, y: dy / len, z: dz / len };
+    const right = { x: -dz / horiz, y: 0, z: dx / horiz };
+    const up = { x: (-dx * dy) / (horiz * len), y: horiz / len, z: (-dz * dy) / (horiz * len) };
+    const rx = point.x - cam.x;
+    const ry = point.y - cam.y;
+    const rz = point.z - cam.z;
+    const depth = rx * fwd.x + ry * fwd.y + rz * fwd.z;
+    const tanHalf = Math.tan((fov * Math.PI) / 360);
+    return {
+      depth,
+      x: (rx * right.x + ry * right.y + rz * right.z) / (depth * tanHalf * aspect),
+      y: (rx * up.x + ry * up.y + rz * up.z) / (depth * tanHalf),
+    };
+  }
+
+  const decisionVenus = poses.at(-1).pos;
   const settledCam = camera.position.clone();
-  const settledTarget = controls.target.clone();
-  for (let i = 0; i < 50; i++) cinema.update(0.1); // +5 seconds hold
-  assert.equal(cinema.phase, 'decision');
-  assert.ok(camera.position.distanceTo(settledCam) < 0.01, 'decision camera must remain stationary indefinitely');
-  assert.ok(controls.target.distanceTo(settledTarget) < 0.01);
+  assert.ok(settledCam.y < controls.target.y - 2.0, 'Shot 7 must use a low-angle upward perspective');
+  assert.ok(settledCam.y < decisionVenus.y + player.height * 0.35, 'Shot 7 camera must sit low near pavement level');
+  const startOffDeg = Math.abs(Math.atan2(settledCam.x - decisionVenus.x, settledCam.z - decisionVenus.z) * (180 / Math.PI));
+  assert.ok(startOffDeg >= 30 && startOffDeg <= 45, `Shot 7 must sit 30°–45° off-center (got ${startOffDeg.toFixed(1)}°)`);
+  const heelsProj = projectDecision(settledCam, controls.target, camera.fov, new Vec3(decisionVenus.x, decisionVenus.y + 0.5, decisionVenus.z));
+  assert.ok(heelsProj.x >= 0.20 && heelsProj.x <= 0.42, `giant legs must sit toward the right third of the frame (ndcX=${heelsProj.x.toFixed(2)})`);
+  assert.ok(heelsProj.y >= -0.74 && heelsProj.y <= -0.30, `silver heels & checkerboard pavement must remain visible above the bottom letterbox bar (ndcY=${heelsProj.y.toFixed(2)})`);
+
+  // Subtle, slow lateral drift while awaiting player decision (stays strictly within 30°–45° and right third).
+  let maxDriftFromStart = 0;
+  for (let i = 0; i < 60; i++) {
+    cinema.update(0.1); // +6 seconds awaiting decision
+    assert.equal(cinema.phase, 'decision');
+    const curOffDeg = Math.abs(Math.atan2(camera.position.x - decisionVenus.x, camera.position.z - decisionVenus.z) * (180 / Math.PI));
+    assert.ok(curOffDeg >= 30 && curOffDeg <= 45, `lateral drift must remain within 30°–45° (got ${curOffDeg.toFixed(1)}°)`);
+    const curHeels = projectDecision(camera.position, controls.target, camera.fov, new Vec3(decisionVenus.x, decisionVenus.y + 0.5, decisionVenus.z));
+    assert.ok(curHeels.x >= 0.18 && curHeels.x <= 0.44, `giant legs must stay in the right third during drift (ndcX=${curHeels.x.toFixed(2)})`);
+    maxDriftFromStart = Math.max(maxDriftFromStart, camera.position.distanceTo(settledCam));
+  }
+  assert.ok(maxDriftFromStart > 0.6 && maxDriftFromStart < 4.5, `Shot 7 must exhibit subtle, bounded lateral camera movement while awaiting decision (drift=${maxDriftFromStart.toFixed(2)})`);
 
   // Stopping disposes temporary Bronze prop cleanly and prepares Venus for gameplay.
   cinema.stop({ restoreGameplay: false });
@@ -776,29 +814,26 @@ test('Shot 3 ("Meet VENUS") measures live skinned Venus height (~40.3 units) and
     for (let i = 0; i < 121; i++) cinema.update(0.1); // Shot 3 entry (t = 12.1)
     assert.equal(cinema.shot, 3);
     const startDist = Math.hypot(camera.position.x - lastPos.x, camera.position.z - lastPos.z);
-    assert.ok(startDist < actualHeight * 0.70, `Shot 3 start must be a true close-up (dist=${startDist.toFixed(1)}, height=${actualHeight})`);
+    assert.ok(startDist < actualHeight * 0.48, `Shot 3 start must be a tight face close-up (dist=${startDist.toFixed(1)}, height=${actualHeight})`);
     const startLandmarks = [
-      ['shoulders', ground + 27.80],
       ['chin', ground + 30.12],
       ['earrings', ground + 31.16],
       ['mouth', ground + 31.70],
       ['eyes', ground + 33.22],
       ['forehead', ground + 35.20],
-      ['crown', ground + 40.29],
     ];
     for (const [label, y] of startLandmarks) {
       const ndcY = projectY(camera.position, controls.target, camera.fov, new Vec3(lastPos.x, y, lastPos.z));
       assert.ok(Math.abs(ndcY) < 0.80, `Shot 3 start (box3=${useBox3}) must frame Venus ${label} inside letterbox bars (ndcY=${ndcY.toFixed(2)})`);
     }
     const eyesStartY = projectY(camera.position, controls.target, camera.fov, new Vec3(lastPos.x, ground + 33.22, lastPos.z));
-    assert.ok(Math.abs(eyesStartY) < 0.2, `Shot 3 start (box3=${useBox3}) should center near Venus eyes, not legs (eyes ndcY=${eyesStartY.toFixed(2)})`);
+    assert.ok(Math.abs(eyesStartY) < 0.25, `Shot 3 start (box3=${useBox3}) should center near Venus eyes, not legs (eyes ndcY=${eyesStartY.toFixed(2)})`);
 
     for (let i = 0; i < 55; i++) cinema.update(0.1); // Shot 3 late push-in (t = 17.6)
     assert.equal(cinema.shot, 3);
     const endDist = Math.hypot(camera.position.x - lastPos.x, camera.position.z - lastPos.z);
-    assert.ok(endDist < startDist - 3.0 && endDist < actualHeight * 0.56, `Shot 3 push-in must tighten into an intimate close-up (start=${startDist.toFixed(1)}, end=${endDist.toFixed(1)})`);
+    assert.ok(endDist < startDist - 2.5 && endDist < actualHeight * 0.38, `Shot 3 push-in must tighten into an intimate face close-up (start=${startDist.toFixed(1)}, end=${endDist.toFixed(1)})`);
     const endFaceLandmarks = [
-      ['shoulders', ground + 27.80],
       ['chin', ground + 30.12],
       ['earrings', ground + 31.16],
       ['mouth', ground + 31.70],

@@ -532,7 +532,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       fog: 1,
       speed: 1,
       frequency: 0.10,
-      tile: 1.0,
+      tile: 1.22,
       sag: 1.7,
     },
     paused = false;
@@ -2005,7 +2005,9 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     ];
 
     // 6. Lightweight matte painted texture for the curved main signage
-    const fasciaCanvas = canvas(1024, 256);
+    // Match the physical arc aspect ratio (arcWidth / height ≈ 8.18) so lettering renders unstretched.
+    const fasciaCanvas = canvas(2048, 256);
+    const fasciaAspect = (fasciaR * 2 * fasciaArc) / (3.85 - 2.91);
     const fgCtx = fasciaCanvas.getContext('2d');
     let fasciaTexture = null;
 
@@ -2030,29 +2032,33 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     function renderLettering() {
       // Matte painted warm ivory main signage background (no gradients, metallic effects, or heavy outlines)
       fgCtx.fillStyle = '#E9E2CF';
-      fgCtx.fillRect(0, 0, 1024, 192);
+      fgCtx.fillRect(0, 0, 2048, 192);
 
       // Lower horizontal cobalt blue slogan band
       fgCtx.fillStyle = '#294D91';
-      fgCtx.fillRect(0, 192, 1024, 64);
+      fgCtx.fillRect(0, 192, 2048, 64);
 
+      fgCtx.save();
+      fgCtx.translate(1024, 0);
+      fgCtx.scale((2048 / 256) / fasciaAspect, 1);
       fgCtx.textAlign = 'center';
       fgCtx.textBaseline = 'middle';
 
       // Frequency centered above the station name (cobalt blue)
       fgCtx.fillStyle = '#294D91';
       fgCtx.font = '700 44px "Stick No Bills", "Arial Narrow", sans-serif';
-      drawSpacedLine(fgCtx, '89.7', 512, 42, 3, 280);
+      drawSpacedLine(fgCtx, '89.7', 0, 42, 3, 520);
 
       // Primary headline: RESTITUTION FM (largest & most prominent, cobalt blue)
       fgCtx.fillStyle = '#294D91';
       fgCtx.font = '800 108px "Stick No Bills", "Arial Narrow", sans-serif';
-      fgCtx.fillText('RESTITUTION FM', 512, 126, 860);
+      fgCtx.fillText('RESTITUTION FM', 0, 126, 1680);
 
       // Lower horizontal slogan band lettering (warm ivory, smaller uppercase with subtle letter spacing)
       fgCtx.fillStyle = '#F5EDDF';
       fgCtx.font = '700 30px "Stick No Bills", "Arial Narrow", sans-serif';
-      drawSpacedLine(fgCtx, 'THE VOICE OF UNCONDITIONAL RESTITUTION', 512, 224, 2.6, 920);
+      drawSpacedLine(fgCtx, 'THE VOICE OF UNCONDITIONAL RESTITUTION', 0, 224, 2.6, 1780);
+      fgCtx.restore();
 
       fasciaTexture = texture(fasciaCanvas, fasciaTexture);
     }
@@ -6878,8 +6884,8 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   function render(curtainDelta) {
     gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
     gl.uniform2f(U.renderSize, gl.drawingBufferWidth, gl.drawingBufferHeight);
-    gl.uniform3fv(U.floorLight, rgb('#FBDEA7'));
-    gl.uniform3fv(U.floorDark, rgb('#322D2A'));
+    gl.uniform3fv(U.floorLight, rgb('#9c907c'));
+    gl.uniform3fv(U.floorDark, rgb('#35312e'));
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.uniform3f(U.eye, cam.x, cam.y, cam.z);
     gl.uniform2f(U.view, Math.cos(cam.yaw), Math.sin(cam.yaw));

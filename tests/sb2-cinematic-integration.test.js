@@ -657,10 +657,10 @@ test('Shot 8 MissionBriefing renders cached 3D SB² portrait images in permanent
   assert.equal((html.match(/data-illuminated="true"/g) || []).length, 3);
   assert.match(html, /<strong class="fund-shot8-count">3 BBLs<\/strong>/);
 
-  // Verify episode-one.js wires Venus's exact playHeelClick directly into createSb2Ensemble as well as idiaPlayer.
+  // Verify episode-one.js keeps the Sisterhood ensemble walk silent (no heel-click audio on duplicates).
   const runtime = fs.readFileSync('public/episode-one.js', 'utf8');
   assert.match(runtime, /createSb2PortraitCache/);
   assert.match(runtime, /sisterhoodEnsemble:\s*sb2Ensemble/);
-  assert.match(runtime, /createSb2Ensemble\(\{[\s\S]*?onHeelStrike:\s*playHeelClick/);
+  assert.doesNotMatch(runtime, /createSb2Ensemble\(\{[^}]*onHeelStrike/s);
   assert.match(runtime, /export async function ensureSisterhoodPortraits/);
 });

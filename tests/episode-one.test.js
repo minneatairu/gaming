@@ -580,7 +580,9 @@ test('minimap renders cached 2D Igùn Street cartography aligned 1:1 with live e
   assert.match(cartoSrc, /buildingFill:\s*'#30251E'/);
   assert.match(cartoSrc, /clinicFill:\s*'#D58EAC'/);
   assert.match(cartoSrc, /stallFill:\s*'#30251E'/);
-  assert.match(cartoSrc, /archLabel:\s*'#E5D9CA'/);
+  assert.match(cartoSrc, /archPierFill:\s*'#C46243'/);
+  assert.match(cartoSrc, /archSpan:\s*'#D97B59'/);
+  assert.match(cartoSrc, /archLabel:\s*'#E08A68'/);
   assert.doesNotMatch(cartoSrc, /#1f8a66|#16b783|#4e6c5b|#8b919b|#4a4e57|#2f3238/);
 
   // 4. Static cartography draws filled shapes and caches its offscreen bitmap across identical draws.

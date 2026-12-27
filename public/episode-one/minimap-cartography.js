@@ -30,10 +30,10 @@ const PALETTE = Object.freeze({
   stallFill: '#30251E',
   stallCollapsed: '#30251E',
   umbrellaFill: '#30251E',
-  archPierFill: '#C1B8A8',
-  archSpan: '#E5D9CA',
-  archThreshold: 'rgba(193, 184, 168, 0.25)',
-  archLabel: '#E5D9CA',
+  archPierFill: '#C46243',
+  archSpan: '#D97B59',
+  archThreshold: 'rgba(217, 123, 89, 0.32)',
+  archLabel: '#E08A68',
 });
 
 function buildingFillColor(house) {
@@ -450,7 +450,7 @@ export function drawMinimapCartography(ctx, geometry, width, height, options = {
     }
   }
 
-  // 7. Igùn Street Entrance Arch (warm taupe threshold/piers and warm ivory spanning arch).
+  // 7. Igùn Street Entrance Arch (terracotta threshold, piers, spanning arch, and label).
   if (geometry.arch) {
     const { inner, outer, depth, humpWidth, humpHalf } = geometry.arch;
     const archCenter = pt(0, 0);

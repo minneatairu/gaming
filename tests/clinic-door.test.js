@@ -81,7 +81,7 @@ function createMockThree() {
   };
 }
 
-test('createClinicDoor builds composite double-door assembly that swings inward symmetrically and responds to NEPA power', () => {
+test('createClinicDoor builds reflective bi-parting sliding glass door assembly that slides symmetrically and responds to NEPA power', () => {
   const THREE = createMockThree();
   for (const side of [1, -1]) {
     const door = createClinicDoor({
@@ -95,17 +95,28 @@ test('createClinicDoor builds composite double-door assembly that swings inward 
       },
     });
     assert.ok(door, 'door controller should be created');
-    assert.equal(door.group.children.length, 3, 'root should contain static frame plus left and right hinged leaves');
-    assert.ok(door.group.children[0].children.length >= 20, 'outer storefront frame should include jambs, transom, threshold, sconce, and hinges');
-    assert.ok(door.leftPivot.children.length >= 25, 'left leaf should include stiles, rails, glass, kickplates, pull handles, and closer');
-    assert.ok(door.rightPivot.children.length >= 25, 'right leaf should include stiles, rails, glass, astragal, kickplates, and pull handles');
+    assert.equal(door.sliding, true, 'clinic door should be configured as a sliding door');
+    assert.equal(door.group.children.length, 3, 'root should contain static frame plus left and right sliding leaves');
+    assert.ok(door.group.children[0].children.length >= 20, 'outer storefront frame should include jambs, operator header, track, motion sensor, transom, and floor rail');
+    assert.ok(door.leftPivot.children.length >= 20, 'left sliding leaf should include slim stiles, reflective glass, hangers, and pulls');
+    assert.ok(door.rightPivot.children.length >= 20, 'right sliding leaf should include slim stiles, reflective glass, hangers, pulls, and astragal');
+
+    const glassMesh = door.leftPivot.children.find(child => child.material?.transparent && child.material?.roughness <= 0.08);
+    assert.ok(glassMesh, 'sliding leaf should include highly reflective mirror-glass material');
+    assert.ok(glassMesh.material.metalness >= 0.75, 'sliding glass should have strong specular reflectivity');
+
+    const leftClosedZ = door.leftPivot.position.z;
+    const rightClosedZ = door.rightPivot.position.z;
 
     door.setOpen(1);
-    assert.ok(door.leftPivot.rotation.y * side > 1.5, 'left leaf should swing inward');
-    assert.ok(door.rightPivot.rotation.y * side < -1.5, 'right leaf should swing inward symmetrically');
+    assert.ok(door.leftPivot.position.z < leftClosedZ - 10, 'left leaf should slide outward along -Z');
+    assert.ok(door.rightPivot.position.z > rightClosedZ + 10, 'right leaf should slide outward along +Z symmetrically');
+    assert.equal(door.leftPivot.rotation.y, 0, 'sliding leaves must not swing around Y');
+    assert.equal(door.rightPivot.rotation.y, 0, 'sliding leaves must not swing around Y');
 
     door.setOpen(0, { rattle: 0.03 });
-    assert.ok(Math.abs(door.leftPivot.rotation.y) > 0.02, 'rattle offset should slightly vibrate closed leaves');
+    assert.ok(door.leftPivot.position.z < leftClosedZ - 0.05, 'rattle offset should slightly shudder closed sliding leaves in the track');
+    assert.ok(door.rightPivot.position.z > rightClosedZ + 0.05, 'rattle offset should symmetrically shudder right sliding leaf');
 
     door.setPower(false);
     door.setPower(true);

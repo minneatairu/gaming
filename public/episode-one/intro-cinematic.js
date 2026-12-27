@@ -876,18 +876,18 @@ export function createIntroCinematic({
     const st = lerp(snapshot.actProgress, easeInOutCubic(snapshot.actProgress), 0.35);
     // Front three-quarter close-up angle aligned with Venus's head turn in IDLE BUBBLE GUM so full face, earrings, and bubble stay clear.
     const portraitYaw = stage.facingYaw + lerp(0.42, 0.34, st);
-    // True cinematic close-up filling the letterboxed aperture with Venus's face, earrings, bubblegum, crown, and upper shoulders.
-    const distance = lerp(portraitH * 0.64, portraitH * 0.52, st);
+    // Intimate cinematic close-up focused tightly on Venus's face (forehead, eyes, earrings, bubblegum, and chin).
+    const distance = lerp(portraitH * 0.44, portraitH * 0.34, st);
 
-    // Center vertically between Venus's eyes and bubblegum so her full face, forehead, earrings, bubblegum, and upper shoulders fill the close-up cleanly.
-    const targetY = venusPortraitTopY - lerp(portraitH * 0.172, portraitH * 0.184, st);
-    // Gentle slightly-low camera angle (~2.5°) for a relaxed, confident, unbothered presence without clipping her upper face.
-    const camY = targetY - lerp(portraitH * 0.032, portraitH * 0.022, st);
+    // Center vertically between Venus's eyes and mouth/bubblegum so her full face fills the letterboxed close-up cleanly.
+    const targetY = venusPortraitTopY - lerp(portraitH * 0.182, portraitH * 0.192, st);
+    // Subtle slightly-low camera angle for a relaxed, confident, unbothered presence without clipping her forehead or chin.
+    const camY = targetY - lerp(portraitH * 0.018, portraitH * 0.012, st);
 
-    // Shift look-at gently screen-left so Venus sits cleanly right-of-center away from the bottom-left "Meet Venus" title.
+    // Shift look-at gently screen-left so Venus's face sits cleanly right-of-center away from the bottom-left "Meet Venus" title.
     const rightX = Math.cos(portraitYaw);
     const rightZ = -Math.sin(portraitYaw);
-    const leftShift = lerp(portraitH * 0.062, portraitH * 0.048, st);
+    const leftShift = lerp(portraitH * 0.040, portraitH * 0.028, st);
 
     desiredTarget.set(
       venusPortraitAnchor.x - rightX * leftShift,
@@ -903,7 +903,7 @@ export function createIntroCinematic({
     // Keep foreground traffic out of the portrait sightline while retaining Igùn Street behind Venus.
     street?.setCinematicSightline?.(desiredCam, venusPos, 2.2);
 
-    const fov = lerp(38, 36, st);
+    const fov = lerp(34, 31, st);
     setCameraFov(fov);
     // Preserve intended vertical framing even if passing street obstacles momentarily shorten the camera boom.
     applyCamera(desiredCam, desiredTarget, delta, cut, fov);
@@ -1028,7 +1028,8 @@ export function createIntroCinematic({
     applyCamera(desiredCam, desiredTarget, delta, cut);
   }
 
-  // Shot 7 — FUND / HOLD Decision: Stationary hero shot facing Venus (six additional SB² instances stay deactivated after Shot 5)
+  // Shot 7 — FUND / HOLD Decision: Low-angle 3/4 perspective (~37° off-center) with giant legs
+  // framed in the right third, full street/bus/checkerboard/heels visibility, and slow lateral drift.
   function evaluateDecision(snapshot, delta, cut) {
     street?.setCinematicSightline?.(null);
     if (bronzeMesh) bronzeMesh.visible = false;
@@ -1037,25 +1038,41 @@ export function createIntroCinematic({
     poseVenusSoloAtStage(stage, delta, true);
 
     const h = Number.isFinite(player?.height) && player.height > 0 ? player.height : 11;
-    const st = snapshot.actProgress; // 0 -> 1 over decisionSettleDuration, then holds at 1 forever!
-    const cosY = Math.cos(stage.facingYaw);
-    const sinY = Math.sin(stage.facingYaw);
-    const camRight = lerp(-1.8, 0.0, st);
-    const camForward = lerp(19.5, 24.5, st);
+    const st = easeOutCubic(snapshot.actProgress); // 0 -> 1 settle over decisionSettleDuration
+    const local = Math.max(0, snapshot.time - INTRO_TIMING.decisionStart);
+
+    // Three-quarter off-center angle (~37° viewer-left of Venus's front axis, sweeping gently within 30°–45°).
+    const baseAngle = stage.facingYaw - (37 * Math.PI) / 180;
+    const radius = lerp(25.5, 27.5, st);
+    const baseCamX = stage.anchor.x + Math.sin(baseAngle) * radius;
+    const baseCamZ = stage.anchor.z + Math.cos(baseAngle) * radius;
+
+    // Camera horizontal screen-right unit vector for lateral drift and right-third leg placement.
+    const rightX = Math.cos(baseAngle);
+    const rightZ = -Math.sin(baseAngle);
+
+    // Subtle, slow lateral camera glide (~18s period) while awaiting the player's decision.
+    const driftEnvelope = reduced() ? 0 : smoothstep(0, INTRO_TIMING.decisionSettleDuration, local);
+    const lateralDrift = driftEnvelope * Math.sin(local * 0.35) * 2.0;
+
+    // Shift look-at screen-left so the giant legs sit cleanly in the right third while opening Igùn Street on the left.
+    const targetLeftShift = lerp(5.4, 5.8, st);
+    const targetDrift = lateralDrift * 0.35;
 
     desiredCam.set(
-      stage.anchor.x + camRight * cosY + camForward * sinY,
-      stage.anchor.y + lerp(h * 0.58, h * 0.60, st),
-      stage.anchor.z - camRight * sinY + camForward * cosY,
+      baseCamX + rightX * lateralDrift,
+      stage.anchor.y + lerp(h * 0.22, h * 0.23, st),
+      baseCamZ + rightZ * lateralDrift,
     );
     desiredTarget.set(
-      stage.anchor.x,
-      stage.anchor.y + h * 0.56,
-      stage.anchor.z,
+      stage.anchor.x - rightX * targetLeftShift + rightX * targetDrift,
+      stage.anchor.y + lerp(h * 0.60, h * 0.62, st),
+      stage.anchor.z - rightZ * targetLeftShift + rightZ * targetDrift,
     );
 
-    setCameraFov(44);
-    applyCamera(desiredCam, desiredTarget, delta, cut);
+    const decisionFov = 46;
+    setCameraFov(decisionFov);
+    applyCamera(desiredCam, desiredTarget, delta, cut, decisionFov);
   }
 
   function applyBriefingOrbitAt(orbitTime) {

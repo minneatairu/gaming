@@ -139,7 +139,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!preparing || preparedScene.current) return;
-    const baseUrl = '/episode-one.js?v=sb2-cinematic-v17';
+    const baseUrl = '/episode-one.js?v=subtitle-position-v1';
     const baseBackoffMs = [1200, 2600, 5000, 9000, 14000];
     const rateLimitBackoffMs = [3000, 6000, 10000, 15000, 20000];
 
@@ -829,7 +829,22 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
                 </h1>
                 <IntroNumber prefix="You + " label={otherHolds} live cinematic />
                 <p className="mission-support">Visitors have chosen to HOLD.</p>
-                <GameButton size="large" className="hold-reconsider" onClick={handleReconsider}>Reconsider</GameButton>
+                <button
+                  type="button"
+                  className="intro-decision-option hold-reconsider"
+                  onClick={handleReconsider}
+                >
+                  <svg
+                    className="intro-decision-chevron"
+                    aria-hidden="true"
+                    viewBox="0 0 10 12"
+                    width="11"
+                    height="13"
+                  >
+                    <path d="M2 1.5L8.5 6L2 10.5V1.5Z" fill="currentColor" />
+                  </svg>
+                  <span className="intro-decision-option-label">Reconsider</span>
+                </button>
               </div>
             </section>
           )}

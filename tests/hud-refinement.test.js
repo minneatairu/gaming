@@ -151,7 +151,99 @@ test('createMissionGuidance persists until objective changes, cross-fades cleanl
   }
 });
 
-test('HUD CSS reserves independent bottom-center lanes for mission guidance and subtitles, and stacks power-ups on center-right', () => {
+test('createMissionGuidance shifts smoothly above active subtitles with a 14px gap, avoids bouncing between consecutive lines, and ignores radio ON AIR status when no subtitle is visible', () => {
+  const dom = createFakeDom();
+  const styles = new Map();
+  dom.container.style = {
+    setProperty(k, v) { styles.set(k, v); },
+    getPropertyValue(k) { return styles.get(k) || ''; },
+  };
+  const viewportH = 900;
+  const restingBottom = viewportH - 28; // 872px (28px above bottom edge)
+  dom.container.getBoundingClientRect = () => {
+    const lift = Number.parseFloat(styles.get('--mission-guidance-lift') || '0') || 0;
+    return { top: restingBottom - lift - 24, bottom: restingBottom - lift, width: 220, height: 24 };
+  };
+
+  let activeSubtitle = null;
+  const fakeRoot = {
+    querySelectorAll() {
+      return activeSubtitle ? [activeSubtitle] : [];
+    },
+  };
+
+  try {
+    const guidance = createMissionGuidance(dom.container, {
+      reduced: () => false,
+      observeRoot: fakeRoot,
+      returnDelayMs: 320,
+    });
+
+    // 1. Default resting state with no visible subtitle (even if radio is ON AIR): anchored at 0 lift (28px bottom).
+    guidance.update({ active: true, announcing: false, collectedCount: 0, fundPercent: 0 });
+    assert.equal(guidance.liftPx, 0);
+    assert.equal(styles.get('--mission-guidance-lift'), undefined);
+    assert.equal(dom.container.dataset.subtitleActive, 'false');
+
+    // 2. Single-line auctioneer/radio subtitle appears at bottom: 10px (height 35px -> top = 855px).
+    // Resting bottom is 872px; 14px above 855px is 841px -> exact lift = 31px.
+    activeSubtitle = {
+      hidden: false,
+      textContent: 'Bronze Head of an Oba.',
+      getBoundingClientRect: () => ({ top: 855, bottom: 890, width: 320, height: 35 }),
+    };
+    guidance.syncSubtitleOffset();
+    assert.equal(guidance.liftPx, 31, 'instruction should lift cleanly to leave a 14px gap above the subtitle');
+    assert.equal(styles.get('--mission-guidance-lift'), '31px');
+    assert.equal(dom.container.dataset.subtitleActive, 'true');
+
+    // 3. Consecutive dialogue line: brief unmount followed immediately by next subtitle does NOT dip back to 0.
+    activeSubtitle = null;
+    guidance.syncSubtitleOffset();
+    assert.equal(guidance.liftPx, 31, 'instruction must hold elevation briefly between consecutive subtitle lines');
+
+    // Next consecutive line has a 1px sub-pixel height variance -> suppressed to avoid jitter.
+    activeSubtitle = {
+      hidden: false,
+      textContent: 'Queen Idia Pendant Mask.',
+      getBoundingClientRect: () => ({ top: 854, bottom: 890, width: 340, height: 36 }),
+    };
+    guidance.syncSubtitleOffset();
+    assert.equal(guidance.liftPx, 31, 'minor sub-pixel variance between consecutive lines should not cause movement');
+
+    // Multi-line subtitle shifts smoothly higher to preserve the exact 14px gap.
+    activeSubtitle = {
+      hidden: false,
+      textContent: 'Ceremonial Bronze Plaque Depicting Palace Warriors.',
+      getBoundingClientRect: () => ({ top: 820, bottom: 890, width: 420, height: 70 }),
+    };
+    guidance.syncSubtitleOffset();
+    assert.equal(guidance.liftPx, 66, 'multi-line subtitle should maintain the 14px gap (872 - (820 - 14) = 66px)');
+    assert.equal(styles.get('--mission-guidance-lift'), '66px');
+
+    // 4. Subtitle disappears and stays gone -> returns smoothly to default lower anchor after continuity delay.
+    activeSubtitle = null;
+    guidance.syncSubtitleOffset();
+    assert.equal(guidance.liftPx, 66);
+    dom.flush();
+    assert.equal(guidance.liftPx, 0);
+    assert.equal(styles.get('--mission-guidance-lift'), '0px');
+    assert.equal(dom.container.dataset.subtitleActive, 'false');
+
+    // 5. Hidden or empty subtitle element does not shift the instruction.
+    activeSubtitle = {
+      hidden: true,
+      textContent: 'Hidden line',
+      getBoundingClientRect: () => ({ top: 855, bottom: 890, width: 320, height: 35 }),
+    };
+    guidance.syncSubtitleOffset();
+    assert.equal(guidance.liftPx, 0);
+  } finally {
+    dom.restore();
+  }
+});
+
+test('HUD CSS anchors mission guidance 24-32px above bottom by default with smooth transform transition and independent subtitles, and stacks power-ups on center-right', () => {
   const css = fs.readFileSync('app/one/episode-one.css', 'utf8');
   const subCss = fs.readFileSync('app/auctioneer/catalogue.module.css', 'utf8');
 
@@ -160,14 +252,14 @@ test('HUD CSS reserves independent bottom-center lanes for mission guidance and 
   assert.match(css, /\.powerup-input-hint\s*\{/);
   assert.match(css, /\.powerup-tooltip\s*\{[^}]*right:\s*calc\(100%\s*\+\s*12px\);/s);
 
-  // Mission guidance fixed directly above subtitles, off-white + golden yellow highlight, no box/panel
-  assert.match(css, /#mission-guidance\s*\{[^}]*position:\s*fixed;[^}]*left:\s*50%;[^}]*bottom:\s*calc\(6\.5rem[^;]+;[^}]*border:\s*0;[^}]*background:\s*transparent;[^}]*box-shadow:\s*none;/s);
+  // Mission guidance anchored 28px above viewport bottom by default, smooth 250ms transform lift, no box/panel
+  assert.match(css, /#mission-guidance\s*\{[^}]*--mission-guidance-lift:\s*0px;[^}]*position:\s*fixed;[^}]*left:\s*50%;[^}]*bottom:\s*calc\(28px[^;]+;[^}]*transform:\s*translate3d\(-50%,\s*calc\(var\(--mission-guidance-lift,\s*0px\)\s*\*\s*-1\),\s*0\);[^}]*border:\s*0;[^}]*background:\s*transparent;[^}]*box-shadow:\s*none;[^}]*transition:[^;]*transform\s+250ms/s);
   assert.match(css, /\.mission-guidance-text\s*\{[^}]*color:\s*#f4e6d0;[^}]*text-shadow:/s);
   assert.match(css, /\.mission-guidance-key\s*\{[^}]*color:\s*#fed959;/s);
   assert.match(css, /\.episode-entry-scene\[data-intro-cinematic\] #mission-guidance/);
   assert.match(css, /\.episode-one\[data-bbl-cinematic="film"\] #mission-guidance/);
   assert.match(css, /#fund-decision\[open\],\s*#auction-game-over\[open\]\)\s*#mission-guidance/);
 
-  // Auctioneer subtitles fixed independently below mission guidance
+  // Auctioneer subtitles fixed independently at bottom edge
   assert.match(subCss, /\.subtitle\s*\{[^}]*position:\s*fixed;[^}]*bottom:\s*calc\(10px/s);
 });

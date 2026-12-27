@@ -172,14 +172,51 @@ type PortraitMemberLike = Readonly<{
   portrait: string | null;
 }>;
 
+export const PROFILE_FRAME_SRC = '/venus/frame.webp';
+
+function ProfileLeopardFrame({ memberId }: { memberId: string }) {
+  const prefix = `sb2-frame-${memberId}`;
+  return (
+    <svg
+      className="sb2-portrait-frame"
+      viewBox="16 16 328 408"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <defs>
+        <clipPath id={`${prefix}-outer`}>
+          <ellipse cx="180" cy="220" rx="164" ry="204" />
+        </clipPath>
+        <linearGradient id={`${prefix}-shade`} x1="0" y1="0" x2="0" y2="1">
+          <stop stopColor="#100a05" stopOpacity=".49" />
+          <stop offset=".24" stopColor="#100a05" stopOpacity="0" />
+          <stop offset=".73" stopColor="#100a05" stopOpacity="0" />
+          <stop offset="1" stopColor="#100a05" stopOpacity=".78" />
+        </linearGradient>
+      </defs>
+      <image
+        href={PROFILE_FRAME_SRC}
+        x="-60"
+        width="480"
+        height="440"
+        preserveAspectRatio="xMidYMid slice"
+        clipPath={`url(#${prefix}-outer)`}
+      />
+      <ellipse cx="180" cy="220" rx="164" ry="204" fill={`url(#${prefix}-shade)`} />
+    </svg>
+  );
+}
+
 export function SisterhoodPortraitOval({
   member,
   className = 'sb2-portrait-oval',
   portraitOverride = null,
+  framed = false,
 }: {
   member: PortraitMemberLike;
   className?: string;
   portraitOverride?: string | null;
+  framed?: boolean;
 }) {
   const explicitPortrait = portraitOverride || member.portrait;
   const portraitSrc = explicitPortrait || (member.id === 'sb2-venus' ? VENUS_LIKENESS_PORTRAIT_SRC : null);
@@ -188,19 +225,32 @@ export function SisterhoodPortraitOval({
     ? member.id
     : 'sb2-2') as Exclude<SisterhoodMemberId, 'sb2-venus'>;
 
+  const artwork = portraitSrc ? (
+    <img
+      src={portraitSrc}
+      alt=""
+      aria-hidden="true"
+      draggable={false}
+      className={isVenus && !explicitPortrait ? 'sb2-portrait-img sb2-portrait-img--venus' : 'sb2-portrait-img'}
+    />
+  ) : (
+    <TemporaryPlaceholderArtwork memberId={placeholderKey} />
+  );
+
+  if (framed) {
+    return (
+      <div className={`${className} sb2-portrait-oval--framed`}>
+        <ProfileLeopardFrame memberId={member.id} />
+        <span className="sb2-portrait-opening">
+          {artwork}
+        </span>
+      </div>
+    );
+  }
+
   return (
     <div className={className}>
-      {portraitSrc ? (
-        <img
-          src={portraitSrc}
-          alt=""
-          aria-hidden="true"
-          draggable={false}
-          className={isVenus && !explicitPortrait ? 'sb2-portrait-img sb2-portrait-img--venus' : 'sb2-portrait-img'}
-        />
-      ) : (
-        <TemporaryPlaceholderArtwork memberId={placeholderKey} />
-      )}
+      {artwork}
     </div>
   );
 }
@@ -225,7 +275,7 @@ export default function SisterhoodPortrait({
       data-selected={selected ? 'true' : 'false'}
       data-illuminated={illuminated ? 'true' : 'false'}
     >
-      <SisterhoodPortraitOval member={member} portraitOverride={portraitOverride} />
+      <SisterhoodPortraitOval member={member} portraitOverride={portraitOverride} framed />
       <figcaption className="sb2-portrait-label">
         <SisterhoodMemberLabel displayName={member.displayName} />
       </figcaption>

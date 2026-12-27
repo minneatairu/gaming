@@ -1,21 +1,21 @@
 import { createGumAudio } from '/episode-one/gum-audio.js?v=realistic-pop-only';
 import { createBblCinematic } from '/episode-one/bbl-cinematic.js?v=realistic-door-v1';
-import { createClinicDoor } from '/episode-one/clinic-door.js?v=realistic-door-v1';
+import { createClinicDoor } from '/episode-one/clinic-door.js?v=reflective-sliding-door-v1';
 import { playClinicDoorSound } from '/episode-one/clinic-door-audio.js?v=realistic-door-v1';
-import { createIntroCinematic } from '/episode-one/intro-cinematic.js?v=sb2-cinematic-v17';
+import { createIntroCinematic } from '/episode-one/intro-cinematic.js?v=meet-venus-closeup-v1';
 import { createAuctionChances } from '/episode-one/auction-chances.js?v=sb2-phase4a-v1';
 import { createNotifications } from '/episode-one/notifications.js?v=starred-bronzes-v1';
 import { createBehaviorCoach } from '/episode-one/behavior-coach.js?v=sb2-phase4a-v1';
-import { createMissionGuidance } from '/episode-one/mission-guidance.js?v=sb2-phase4a-v1';
+import { createMissionGuidance } from '/episode-one/mission-guidance.js?v=subtitle-position-v1';
 import { createCharacterContacts } from '/episode-one/character-contacts.js?v=seated-blockade-v1';
 import { createCupidEncirclement } from '/episode-one/cupid-encirclement.js?v=cupid-collect-v1';
 import { createCupidEncirclementAudio } from '/episode-one/cupid-encirclement-audio.js?v=restitution-fm-v4';
 import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js?v=45-105';
 import { createStreetAudio } from '/episode-one/street-audio.js';
 import { publishRestitutionPaPose } from '/episode-one/restitution-pa-audio.js?v=restitution-pa-v1';
-import { createIgunStreet } from '/episode-one/igun-street.js?v=restitution-pa-v4';
-import { attachMinimapCartography, computeWaypointEdgeIndicator } from '/episode-one/minimap-cartography.js?v=restitution-fm-v2';
-import { createTacticalMap } from '/episode-one/tactical-map.js?v=starred-bronzes-v1';
+import { createIgunStreet } from '/episode-one/igun-street.js?v=checkerboard-sign-v1';
+import { attachMinimapCartography, computeWaypointEdgeIndicator } from '/episode-one/minimap-cartography.js?v=terracotta-gate-v1';
+import { createTacticalMap } from '/episode-one/tactical-map.js?v=terracotta-gate-v1';
 import { createHeelClick } from '/episode-one/heel-click.js?v=intro-emphasis-v1';
 import { createCastLighting } from '/episode-one/cast-lighting.js';
 import { createPopulation } from '/episode-one/population.js?v=hud-hierarchy-v1';
@@ -2275,7 +2275,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
         const wakaUrl = 'https://pub-36e8ee32ae6c4abcbbbdc04c56be492c.r2.dev/waka.glb';
         const createMetalEnvMap = colors => createMetalEnvironment(THREE, colors);
         const silverEnvMap = createMetalEnvMap(['#020305', '#ffffff', '#11151b', '#eeeeff']);
-        const clinicDoorEnvMap = createMetalEnvMap(['#1a1317', '#fff2df', '#2e2228', '#ffe7d1']);
+        const clinicDoorEnvMap = createMetalEnvMap(['#222630', '#ffffff', '#7a8a9e', '#fff4dc']);
         const initialClinicGeometry = street.cinematicClinic?.();
         permanentClinicDoor = initialClinicGeometry
             ? createClinicDoor({ THREE, clinic: initialClinicGeometry, envMap: clinicDoorEnvMap })
@@ -2424,7 +2424,6 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
             assetStore: sharedCharacterAssets,
             silverEnvMap,
             colorRegistry: sb2ColorPresets,
-            onHeelStrike: playHeelClick,
             groundAt: ({ x, z }) => {
                 sb2GroundProbe.set(x, GROUND_LEVEL, z);
                 return GROUND_LEVEL + street.elevation(sb2GroundProbe);

@@ -96,9 +96,11 @@ test('Shot 8 renders all 7 beneficiary counts accurately, uses singular/plural B
       assert.match(html, new RegExp(`aria-label="SB²-${n}">SB<sup class="sb2-sup" aria-hidden="true">2<\\/sup>-${n}<\\/span>`));
     }
 
-    // Venus uses existing character likeness; SB²-2..SB²-7 use temporary distinguishable SVG placeholders
+    // Venus uses existing character likeness; SB²-2..SB²-7 use temporary distinguishable SVG placeholders; all 7 reuse the leopard-print profile frame
     assert.match(html, /src="\/idiab\.png"/);
     assert.equal([...html.matchAll(/class="sb2-portrait-placeholder"/g)].length, 6);
+    assert.equal([...html.matchAll(/href="\/venus\/frame\.webp"/g)].length, 7, 'all seven portraits must reuse /venus/frame.webp');
+    assert.equal([...html.matchAll(/class="sb2-portrait-opening"/g)].length, 7, 'all seven portraits must render inside the framed oval opening');
 
     // Strict Shot 8 exclusions: no dollar target, no unit cost, no progress bar, no checkboxes, no confirmation buttons
     const formattedTarget = funding.dollars.format(mission.fundingTargetUSD);
@@ -194,6 +196,8 @@ test('CSS defines two-row 4+3 centered portrait grid, single-line desktop headli
   assert.match(css, /\.sb2-portrait-slot:nth-child\(6\)\s*\{[^}]*grid-column:\s*4\s*\/\s*span 2;/s);
   assert.match(css, /\.sb2-portrait-slot:nth-child\(7\)\s*\{[^}]*grid-column:\s*6\s*\/\s*span 2;/s);
   assert.match(css, /\.sb2-portrait-oval\s*\{[^}]*aspect-ratio:\s*3\s*\/\s*4;[^}]*border-radius:\s*50%/s);
+  assert.match(css, /\.sb2-portrait-oval--framed\s*\{[^}]*aspect-ratio:\s*328\s*\/\s*408;[^}]*border:\s*0;/s);
+  assert.match(css, /\.sb2-portrait-opening\s*\{[^}]*inset:\s*calc\(45 \/ 408 \* 100%\) calc\(41 \/ 328 \* 100%\);[^}]*border-radius:\s*50%;/s);
   assert.match(css, /\.sb2-portrait\[data-illuminated="true"\] \.sb2-portrait-oval\s*\{[^}]*border-color:\s*#E9B5CB/s);
   assert.match(css, /\.fund-shot8-count\s*\{[^}]*color:\s*#E9B5CB/s);
   assert.match(css, /\.mission--cinematic \.mission-amount\s*\{[^}]*color:\s*#fed959/s);

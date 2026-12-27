@@ -1,6 +1,6 @@
-// Procedural architectural commercial double-door assembly for the BBL Clinic entrance.
+// Procedural architectural bi-parting reflective glass sliding door assembly for the BBL Clinic entrance.
 
-function createWoodDoorTexture(THREE) {
+function createReflectiveSlidingGlassTexture(THREE, { includeWordmark = true } = {}) {
   if (typeof document === 'undefined') return null;
   const canvas = document.createElement('canvas');
   canvas.width = 512;
@@ -8,117 +8,76 @@ function createWoodDoorTexture(THREE) {
   const ctx = canvas.getContext('2d');
   if (!ctx) return null;
 
-  // Deep satin rosewood / warm mahogany-plum timber base harmonizing with the clinic façade.
-  const baseGrad = ctx.createLinearGradient(0, 0, canvas.width, 0);
-  baseGrad.addColorStop(0, '#3C222A');
-  baseGrad.addColorStop(0.25, '#4E2E38');
-  baseGrad.addColorStop(0.55, '#462932');
-  baseGrad.addColorStop(0.85, '#52323D');
-  baseGrad.addColorStop(1, '#3A2028');
+  // Architectural mirror-tinted glass base reflecting sky zenith, sunlit horizon, and street depth.
+  const baseGrad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+  baseGrad.addColorStop(0, '#D2DEE9');
+  baseGrad.addColorStop(0.24, '#E8EEF3');
+  baseGrad.addColorStop(0.42, '#C7D3DF');
+  baseGrad.addColorStop(0.56, '#7C8B9B');
+  baseGrad.addColorStop(0.76, '#505B67');
+  baseGrad.addColorStop(1, '#363E47');
   ctx.fillStyle = baseGrad;
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-  // Fine vertical timber grain fibers with deterministic variation.
-  let seed = 0x51a7c3;
-  const rand = () => {
-    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-    return seed / 4294967296;
-  };
-  for (let i = 0; i < 420; i++) {
-    const x = rand() * canvas.width;
-    const w = 0.8 + rand() * 3.4;
-    const dark = rand() > 0.42;
-    ctx.fillStyle = dark
-      ? `rgba(24, 11, 15, ${(0.06 + rand() * 0.14).toFixed(3)})`
-      : `rgba(122, 80, 92, ${(0.04 + rand() * 0.09).toFixed(3)})`;
-    ctx.fillRect(x, 0, w, canvas.height);
-  }
+  // Subtle warm street-horizon reflection glow band across upper-mid glass.
+  const horizonGrad = ctx.createLinearGradient(0, canvas.height * 0.28, 0, canvas.height * 0.56);
+  horizonGrad.addColorStop(0, 'rgba(255, 248, 236, 0)');
+  horizonGrad.addColorStop(0.45, 'rgba(255, 245, 228, 0.34)');
+  horizonGrad.addColorStop(1, 'rgba(255, 248, 236, 0)');
+  ctx.fillStyle = horizonGrad;
+  ctx.fillRect(0, canvas.height * 0.28, canvas.width, canvas.height * 0.28);
 
-  // Subtle horizontal pore micro-texture & vertical satin sheen variation.
-  for (let y = 0; y < canvas.height; y += 6) {
-    const alpha = (0.015 + rand() * 0.025).toFixed(3);
-    ctx.fillStyle = rand() > 0.5 ? `rgba(18, 8, 12, ${alpha})` : `rgba(155, 110, 120, ${alpha})`;
-    ctx.fillRect(0, y, canvas.width, 2);
+  // Crisp angled specular mirror reflection bands catching sunlit Igùn Street facades.
+  ctx.save();
+  const streaks = [
+    { x0: -90, w: 120, alpha: 0.28 },
+    { x0: 95, w: 46, alpha: 0.42 },
+    { x0: 210, w: 150, alpha: 0.22 },
+    { x0: 410, w: 64, alpha: 0.34 },
+  ];
+  for (const streak of streaks) {
+    const sheen = ctx.createLinearGradient(streak.x0, 0, streak.x0 + streak.w, 0);
+    sheen.addColorStop(0, 'rgba(255, 255, 255, 0)');
+    sheen.addColorStop(0.5, `rgba(255, 252, 246, ${streak.alpha})`);
+    sheen.addColorStop(1, 'rgba(255, 255, 255, 0)');
+    ctx.fillStyle = sheen;
+    ctx.beginPath();
+    ctx.moveTo(streak.x0 + 180, 0);
+    ctx.lineTo(streak.x0 + streak.w + 180, 0);
+    ctx.lineTo(streak.x0 + streak.w - 180, canvas.height);
+    ctx.lineTo(streak.x0 - 180, canvas.height);
+    ctx.closePath();
+    ctx.fill();
   }
+  ctx.restore();
 
-  // Soft edge ambient occlusion along stiles & rails.
+  // Subtle vertical edge reflection vignette along the aluminum stiles.
   const edgeGrad = ctx.createLinearGradient(0, 0, canvas.width, 0);
-  edgeGrad.addColorStop(0, 'rgba(12, 6, 9, 0.34)');
-  edgeGrad.addColorStop(0.08, 'rgba(12, 6, 9, 0)');
-  edgeGrad.addColorStop(0.92, 'rgba(12, 6, 9, 0)');
-  edgeGrad.addColorStop(1, 'rgba(12, 6, 9, 0.34)');
+  edgeGrad.addColorStop(0, 'rgba(20, 26, 34, 0.30)');
+  edgeGrad.addColorStop(0.06, 'rgba(255, 255, 255, 0.16)');
+  edgeGrad.addColorStop(0.12, 'rgba(255, 255, 255, 0)');
+  edgeGrad.addColorStop(0.88, 'rgba(255, 255, 255, 0)');
+  edgeGrad.addColorStop(0.94, 'rgba(255, 255, 255, 0.16)');
+  edgeGrad.addColorStop(1, 'rgba(20, 26, 34, 0.30)');
   ctx.fillStyle = edgeGrad;
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  texture.wrapS = THREE.RepeatWrapping;
-  texture.wrapT = THREE.RepeatWrapping;
-  texture.needsUpdate = true;
-  return texture;
-}
-
-function createFrostedClinicGlassTexture(THREE, { includeWordmark = true } = {}) {
-  if (typeof document === 'undefined') return null;
-  const canvas = document.createElement('canvas');
-  canvas.width = 512;
-  canvas.height = 512;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return null;
-
-  // Soft sandblasted champagne-blush frosted privacy glass gradient.
-  const grad = ctx.createLinearGradient(0, 0, 0, canvas.height);
-  grad.addColorStop(0, '#E8DCE0');
-  grad.addColorStop(0.45, '#DFCFD5');
-  grad.addColorStop(1, '#CCB9C2');
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-  // Subtle sandblasted frost micro-speckle.
-  let seed = 0x2b7e15;
-  const rand = () => {
-    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-    return seed / 4294967296;
-  };
-  for (let i = 0; i < 2400; i++) {
-    const x = rand() * canvas.width;
-    const y = rand() * canvas.height;
-    const s = 1 + rand() * 2.5;
-    ctx.fillStyle = rand() > 0.5
-      ? 'rgba(255, 250, 252, 0.14)'
-      : 'rgba(115, 90, 102, 0.08)';
-    ctx.fillRect(x, y, s, s);
-  }
-
-  // Architectural horizontal frosted privacy bands (classic commercial clinic glazing).
-  ctx.fillStyle = 'rgba(255, 245, 248, 0.30)';
-  ctx.fillRect(0, 210, canvas.width, 96);
-  ctx.fillStyle = 'rgba(255, 248, 250, 0.52)';
-  ctx.fillRect(28, 204, canvas.width - 56, 3);
-  ctx.fillRect(28, 310, canvas.width - 56, 3);
-
-  // Delicate etched perimeter framing line.
-  ctx.strokeStyle = 'rgba(255, 250, 252, 0.45)';
-  ctx.lineWidth = 4;
-  ctx.strokeRect(22, 22, canvas.width - 44, canvas.height - 44);
-
-  // Diagonal soft specular glass sheen streak.
-  const sheen = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
-  sheen.addColorStop(0.18, 'rgba(255, 255, 255, 0)');
-  sheen.addColorStop(0.32, 'rgba(255, 255, 255, 0.16)');
-  sheen.addColorStop(0.42, 'rgba(255, 255, 255, 0)');
-  ctx.fillStyle = sheen;
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  // Subtle horizontal etched commercial glass safety/manifestation stripes.
+  ctx.fillStyle = 'rgba(255, 252, 248, 0.16)';
+  ctx.fillRect(0, 466, canvas.width, 92);
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.42)';
+  ctx.fillRect(18, 462, canvas.width - 36, 3);
+  ctx.fillRect(18, 560, canvas.width - 36, 3);
 
   if (includeWordmark) {
     ctx.save();
-    ctx.fillStyle = 'rgba(84, 52, 66, 0.44)';
+    ctx.fillStyle = 'rgba(255, 252, 246, 0.62)';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.font = '600 44px "Cinzel", Georgia, serif';
-    ctx.fillText('BBL', canvas.width / 2, 245);
+    ctx.fillText('BBL', canvas.width / 2, 498);
     ctx.font = '600 22px "Cinzel", Georgia, serif';
-    ctx.fillText('CLINIC', canvas.width / 2, 282);
+    ctx.fillText('CLINIC', canvas.width / 2, 534);
     ctx.restore();
   }
 
@@ -148,92 +107,94 @@ export function createClinicDoor({ THREE, clinic, envMap = null } = {}) {
   const trackGeo = geo => { geometries.push(geo); return geo; };
   const trackMat = mat => { materials.push(mat); return mat; };
 
-  const woodMap = createWoodDoorTexture(THREE);
-  const doorGlassMap = createFrostedClinicGlassTexture(THREE, { includeWordmark: true });
-  const transomGlassMap = createFrostedClinicGlassTexture(THREE, { includeWordmark: false });
-  if (woodMap) textures.push(woodMap);
+  const doorGlassMap = createReflectiveSlidingGlassTexture(THREE, { includeWordmark: true });
+  const transomGlassMap = createReflectiveSlidingGlassTexture(THREE, { includeWordmark: false });
   if (doorGlassMap) textures.push(doorGlassMap);
   if (transomGlassMap) textures.push(transomGlassMap);
 
+  const GlassMaterialCtor = THREE.MeshPhysicalMaterial || THREE.MeshStandardMaterial;
+  const physicalExtras = THREE.MeshPhysicalMaterial
+    ? { clearcoat: 1.0, clearcoatRoughness: 0.02, reflectivity: 1.0 }
+    : {};
+
+  // Anodized dark architectural aluminum storefront framing.
   const frameMat = trackMat(new THREE.MeshStandardMaterial({
-    color: 0x2a2025,
-    roughness: 0.36,
-    metalness: 0.56,
+    color: 0x26292e,
+    roughness: 0.26,
+    metalness: 0.74,
     envMap,
-    envMapIntensity: 0.9,
+    envMapIntensity: 1.2,
   }));
 
-  const woodMat = trackMat(new THREE.MeshStandardMaterial({
-    color: woodMap ? 0xffffff : 0x4b2c35,
-    map: woodMap ?? null,
-    roughness: 0.5,
-    metalness: 0.08,
+  // Brushed chrome / stainless steel sliding track, roller carriages, pulls, and threshold.
+  const chromeMat = trackMat(new THREE.MeshStandardMaterial({
+    color: 0xdce2e8,
+    roughness: 0.14,
+    metalness: 0.94,
     envMap,
-    envMapIntensity: 0.45,
+    envMapIntensity: 1.6,
   }));
 
-  const woodPanelMat = trackMat(new THREE.MeshStandardMaterial({
-    color: 0x3b2129,
-    map: woodMap ?? null,
-    roughness: 0.58,
-    metalness: 0.06,
-    envMap,
-    envMapIntensity: 0.35,
-  }));
-
-  const brassMat = trackMat(new THREE.MeshStandardMaterial({
-    color: 0xcab07e,
+  // Brushed aluminum threshold sill plate.
+  const sillMat = trackMat(new THREE.MeshStandardMaterial({
+    color: 0xc2c7cc,
     roughness: 0.24,
-    metalness: 0.86,
+    metalness: 0.84,
     envMap,
     envMapIntensity: 1.25,
   }));
 
-  const sillMat = trackMat(new THREE.MeshStandardMaterial({
-    color: 0xb7b1a6,
-    roughness: 0.3,
-    metalness: 0.78,
-    envMap,
-    envMapIntensity: 1.0,
-  }));
-
+  // Dark matte rubber weatherseals, track brush, and motion sensor housing.
   const rubberMat = trackMat(new THREE.MeshStandardMaterial({
-    color: 0x1b1719,
-    roughness: 0.92,
-    metalness: 0.04,
+    color: 0x16181c,
+    roughness: 0.86,
+    metalness: 0.1,
   }));
 
-  const glassMat = trackMat(new THREE.MeshStandardMaterial({
-    color: 0xf4e4ea,
+  // Highly reflective tinted architectural sliding glass leaves.
+  const reflectiveGlassMat = trackMat(new GlassMaterialCtor({
+    color: 0xeaf1f7,
     map: doorGlassMap ?? null,
-    emissive: 0xffd7c2,
-    emissiveIntensity: 0.22,
-    roughness: 0.16,
-    metalness: 0.08,
+    emissive: 0xffe4d2,
+    emissiveIntensity: 0.14,
+    roughness: 0.04,
+    metalness: 0.84,
     transparent: true,
-    opacity: 0.74,
+    opacity: 0.88,
     envMap,
-    envMapIntensity: 1.15,
+    envMapIntensity: 2.35,
+    ...physicalExtras,
   }));
 
-  const transomGlassMat = trackMat(new THREE.MeshStandardMaterial({
-    color: 0xf6e6ec,
+  // Matching reflective architectural transom glass above the sliding track operator.
+  const transomGlassMat = trackMat(new GlassMaterialCtor({
+    color: 0xe6eef6,
     map: transomGlassMap ?? null,
-    emissive: 0xffd9c4,
-    emissiveIntensity: 0.28,
-    roughness: 0.18,
-    metalness: 0.06,
+    emissive: 0xffe4d2,
+    emissiveIntensity: 0.18,
+    roughness: 0.05,
+    metalness: 0.8,
     transparent: true,
-    opacity: 0.78,
+    opacity: 0.86,
     envMap,
-    envMapIntensity: 1.05,
+    envMapIntensity: 2.1,
+    ...physicalExtras,
   }));
 
+  // Warm linear overhead entrance light strip & automatic motion sensor indicator LED.
   const sconceGlowMat = trackMat(new THREE.MeshStandardMaterial({
     color: 0xfff5e8,
     emissive: 0xffd8aa,
     emissiveIntensity: 1.35,
-    roughness: 0.22,
+    roughness: 0.2,
+    metalness: 0.05,
+  }));
+
+  const sensorLedMat = trackMat(new THREE.MeshStandardMaterial({
+    color: 0xa8ffd4,
+    emissive: 0x4ef5a6,
+    emissiveIntensity: 1.4,
+    roughness: 0.25,
     metalness: 0.05,
   }));
 
@@ -256,219 +217,207 @@ export function createClinicDoor({ THREE, clinic, envMap = null } = {}) {
     return mesh;
   };
 
-  // Architectural storefront proportions scaled directly to the clinic opening.
-  const frameDepth = Math.max(0.55, totalW * 0.072);
-  const jambThick = Math.max(0.24, totalW * 0.044);
+  // Commercial automatic bi-parting sliding storefront proportions scaled to the clinic opening.
+  const frameDepth = Math.max(0.58, totalW * 0.075);
+  const jambThick = Math.max(0.24, totalW * 0.042);
   const headThick = Math.max(0.26, totalH * 0.032);
   const sillHeight = Math.max(0.14, totalH * 0.012);
-  const transomBarH = Math.max(0.26, totalH * 0.032);
-  const transomH = totalH * 0.175;
-  const doorClearH = totalH - headThick - transomH - transomBarH - sillHeight;
+  const operatorBarH = Math.max(0.36, totalH * 0.055);
+  const transomH = totalH * 0.145;
+  const doorClearH = totalH - headThick - transomH - operatorBarH - sillHeight;
   const innerW = totalW - jambThick * 2;
-  const leafGap = Math.max(0.05, totalW * 0.0045);
+  const leafGap = Math.max(0.04, totalW * 0.004);
   const leafW = (innerW - leafGap * 2) * 0.5;
-  const leafThick = Math.max(0.28, totalW * 0.036);
-  const leafBottomClear = Math.max(0.06, totalH * 0.005);
-  const leafH = doorClearH - leafBottomClear * 1.5;
+  const leafThick = Math.max(0.24, totalW * 0.03);
+  const leafBottomClear = Math.max(0.06, totalH * 0.0045);
+  const leafH = doorClearH - leafBottomClear * 1.4;
+  // Slightly recessed behind the exterior masonry plane so sliding leaves glide cleanly into side wall pockets.
+  const trackPlaneX = inDir * (leafThick * 0.14);
 
-  // --- 1. Static Outer Storefront Frame & Threshold ---
+  // --- 1. Static Outer Storefront Frame, Operator Header, Motion Sensor & Floor Guide Track ---
   const frameGroup = new THREE.Group();
   frameGroup.name = 'clinic-door-frame';
   root.add(frameGroup);
 
-  // Left and right commercial bronze perimeter jambs.
-  addBox(frameGroup, frameDepth, totalH, jambThick, frameMat, 0, totalH / 2, -totalW / 2 + jambThick / 2);
-  addBox(frameGroup, frameDepth, totalH, jambThick, frameMat, 0, totalH / 2, totalW / 2 - jambThick / 2);
+  // Left and right anodized perimeter jambs (positioned slightly proud on exterior to frame the sliding pocket).
+  addBox(frameGroup, frameDepth * 0.56, totalH, jambThick, frameMat, outDir * (frameDepth * 0.22), totalH / 2, -totalW / 2 + jambThick / 2);
+  addBox(frameGroup, frameDepth * 0.56, totalH, jambThick, frameMat, outDir * (frameDepth * 0.22), totalH / 2, totalW / 2 - jambThick / 2);
+  // Interior pocket trim jambs behind the sliding track plane.
+  addBox(frameGroup, frameDepth * 0.34, totalH, jambThick * 0.72, frameMat, inDir * (frameDepth * 0.42), totalH / 2, -totalW / 2 + jambThick / 2);
+  addBox(frameGroup, frameDepth * 0.34, totalH, jambThick * 0.72, frameMat, inDir * (frameDepth * 0.42), totalH / 2, totalW / 2 - jambThick / 2);
+
   // Top perimeter header.
   addBox(frameGroup, frameDepth, headThick, totalW, frameMat, 0, totalH - headThick / 2, 0);
-  // Exterior molded architrave casing trim facing the veranda.
-  const trimW = jambThick * 0.65;
-  const trimD = frameDepth * 0.28;
+
+  // Exterior sleek architectural casing trim facing the veranda.
+  const trimW = jambThick * 0.62;
+  const trimD = frameDepth * 0.26;
   const extFaceX = outDir * (frameDepth / 2 + trimD / 2 - 0.02);
-  addBox(frameGroup, trimD, totalH + trimW * 0.4, trimW, frameMat, extFaceX, totalH / 2, -totalW / 2 - trimW * 0.25);
-  addBox(frameGroup, trimD, totalH + trimW * 0.4, trimW, frameMat, extFaceX, totalH / 2, totalW / 2 + trimW * 0.25);
-  addBox(frameGroup, trimD, trimW * 1.15, totalW + trimW * 1.6, frameMat, extFaceX, totalH + trimW * 0.2, 0);
+  addBox(frameGroup, trimD, totalH + trimW * 0.35, trimW, frameMat, extFaceX, totalH / 2, -totalW / 2 - trimW * 0.22);
+  addBox(frameGroup, trimD, totalH + trimW * 0.35, trimW, frameMat, extFaceX, totalH / 2, totalW / 2 + trimW * 0.22);
+  addBox(frameGroup, trimD, trimW * 1.1, totalW + trimW * 1.5, frameMat, extFaceX, totalH + trimW * 0.18, 0);
 
-  // Inner doorstop rabbet strips (sit just outside the closed leaf face so the leaves seal cleanly).
-  const stopDepth = frameDepth * 0.22;
-  const stopX = outDir * (leafThick / 2 + stopDepth / 2 + 0.01);
-  addBox(frameGroup, stopDepth, doorClearH, jambThick * 0.32, frameMat, stopX, sillHeight + doorClearH / 2, -innerW / 2 + jambThick * 0.14);
-  addBox(frameGroup, stopDepth, doorClearH, jambThick * 0.32, frameMat, stopX, sillHeight + doorClearH / 2, innerW / 2 - jambThick * 0.14);
+  // Overhead automatic sliding-door operator housing & brushed-chrome sliding track rail.
+  const operatorBarY = sillHeight + doorClearH + operatorBarH / 2;
+  addBox(frameGroup, frameDepth * 1.06, operatorBarH, totalW, frameMat, 0, operatorBarY, 0);
+  // Polished stainless faceplate strip along the exterior operator fascia.
+  addBox(frameGroup, trimD * 0.35, operatorBarH * 0.24, innerW, chromeMat, outDir * (frameDepth * 0.54), operatorBarY - operatorBarH * 0.28, 0);
+  // Concealed/visible machined overhead sliding track rail running across the full header span.
+  const trackRailY = sillHeight + doorClearH + operatorBarH * 0.08;
+  addBox(frameGroup, leafThick * 0.85, operatorBarH * 0.22, innerW, chromeMat, trackPlaneX, trackRailY, 0);
+  addBox(frameGroup, leafThick * 0.42, operatorBarH * 0.12, innerW, rubberMat, trackPlaneX, trackRailY - operatorBarH * 0.12, 0);
 
-  // Horizontal transom divider beam above the double doors.
-  const transomBarY = sillHeight + doorClearH + transomBarH / 2;
-  addBox(frameGroup, frameDepth, transomBarH, innerW, frameMat, 0, transomBarY, 0);
+  // Centered exterior infrared motion sensor bar + subtle status LED on the automatic operator header.
+  const sensorX = outDir * (frameDepth * 0.55 + totalW * 0.018);
+  const sensorW = totalW * 0.19;
+  const sensorH = operatorBarH * 0.36;
+  const sensorD = totalW * 0.036;
+  addBox(frameGroup, sensorD, sensorH, sensorW, rubberMat, sensorX, operatorBarY + operatorBarH * 0.06, 0);
+  addBox(frameGroup, sensorD * 0.3, sensorH * 0.36, sensorW * 0.78, frameMat, sensorX + outDir * (sensorD * 0.45), operatorBarY + operatorBarH * 0.04, 0);
+  addBox(frameGroup, sensorD * 0.35, sensorH * 0.22, sensorW * 0.08, sensorLedMat, sensorX + outDir * (sensorD * 0.48), operatorBarY + operatorBarH * 0.04, sensorW * 0.3, { cast: false, receive: false });
 
-  // Upper glazed frosted transom window + center vertical mullion.
-  const transomCenterY = transomBarY + transomBarH / 2 + transomH / 2;
-  addBox(frameGroup, leafThick * 0.28, transomH - 0.06, innerW - 0.08, transomGlassMat, 0, transomCenterY, 0, { cast: false, receive: false });
-  addBox(frameGroup, frameDepth * 0.72, transomH, jambThick * 0.5, frameMat, 0, transomCenterY, 0);
-  // Subtle perimeter glazing beads on the transom.
-  addBox(frameGroup, frameDepth * 0.56, transomBarH * 0.32, innerW, frameMat, 0, transomBarY + transomBarH / 2 + transomBarH * 0.16, 0);
-  addBox(frameGroup, frameDepth * 0.56, transomBarH * 0.32, innerW, frameMat, 0, totalH - headThick - transomBarH * 0.16, 0);
+  // Slim architectural overhead entrance light bar integrated above the operator housing.
+  const sconceX = outDir * (frameDepth * 0.54 + totalW * 0.016);
+  const sconceY = operatorBarY + operatorBarH * 0.5 + headThick * 0.18;
+  addBox(frameGroup, totalW * 0.03, headThick * 0.32, totalW * 0.42, chromeMat, sconceX, sconceY + headThick * 0.12, 0);
+  addBox(frameGroup, totalW * 0.026, headThick * 0.24, totalW * 0.38, sconceGlowMat, sconceX, sconceY - headThick * 0.06, 0, { cast: false, receive: false });
 
-  // Brushed-aluminum threshold sill plate flush on the porch floor.
-  addBox(frameGroup, frameDepth * 1.32, sillHeight, totalW + trimW * 0.5, sillMat, outDir * frameDepth * 0.06, sillHeight / 2, 0, { cast: false, receive: true });
-  // Dark non-slip threshold grip channel strip.
-  addBox(frameGroup, frameDepth * 0.36, sillHeight * 0.32, innerW, rubberMat, outDir * frameDepth * 0.22, sillHeight + sillHeight * 0.08, 0, { cast: false, receive: true });
+  // Upper reflective architectural glass transom + slim metallic center mullion & glazing beads.
+  const transomCenterY = operatorBarY + operatorBarH / 2 + transomH / 2;
+  addBox(frameGroup, leafThick * 0.26, transomH - 0.05, innerW - 0.06, transomGlassMat, 0, transomCenterY, 0, { cast: false, receive: false });
+  addBox(frameGroup, frameDepth * 0.56, transomH, jambThick * 0.38, frameMat, 0, transomCenterY, 0);
+  addBox(frameGroup, frameDepth * 0.48, headThick * 0.28, innerW, frameMat, 0, operatorBarY + operatorBarH / 2 + headThick * 0.14, 0);
+  addBox(frameGroup, frameDepth * 0.48, headThick * 0.28, innerW, frameMat, 0, totalH - headThick - headThick * 0.14, 0);
 
-  // Exterior overhead brushed-brass clinic entrance sconce centered on the transom beam.
-  const sconceX = outDir * (frameDepth / 2 + totalW * 0.045);
-  const sconceY = transomBarY + transomBarH * 0.05;
-  addBox(frameGroup, totalW * 0.032, transomBarH * 0.85, totalW * 0.18, brassMat, outDir * (frameDepth / 2 + totalW * 0.015), sconceY, 0);
-  addBox(frameGroup, totalW * 0.055, transomBarH * 0.36, totalW * 0.22, brassMat, sconceX, sconceY + transomBarH * 0.26, 0);
-  addBox(frameGroup, totalW * 0.044, transomBarH * 0.34, totalW * 0.19, sconceGlowMat, sconceX, sconceY - transomBarH * 0.06, 0, { cast: false, receive: false });
+  // Brushed-aluminum threshold sill plate + recessed dual floor sliding guide tracks.
+  addBox(frameGroup, frameDepth * 1.36, sillHeight, totalW + trimW * 0.5, sillMat, outDir * frameDepth * 0.04, sillHeight / 2, 0, { cast: false, receive: true });
+  // Machined sliding door floor guide rails aligned directly under trackPlaneX.
+  addBox(frameGroup, leafThick * 0.95, sillHeight * 0.34, innerW, chromeMat, trackPlaneX, sillHeight + sillHeight * 0.08, 0, { cast: false, receive: true });
+  addBox(frameGroup, leafThick * 0.36, sillHeight * 0.4, innerW, rubberMat, trackPlaneX, sillHeight + sillHeight * 0.12, 0, { cast: false, receive: false });
+  // Exterior non-slip threshold grip strip.
+  addBox(frameGroup, frameDepth * 0.28, sillHeight * 0.28, innerW, rubberMat, outDir * frameDepth * 0.34, sillHeight + sillHeight * 0.06, 0, { cast: false, receive: true });
 
-  // Six heavy-duty brass butt hinges (3 per jamb) aligned along the exact hinge axes.
-  const hingeHeights = [0.14, 0.5, 0.86].map(f => sillHeight + leafBottomClear + leafH * f);
-  const hingeRadius = Math.max(0.08, leafThick * 0.26);
-  const hingeHeight = Math.max(0.45, leafH * 0.042);
-  for (const hSign of [-1, 1]) {
-    const hz = hSign * (innerW / 2);
-    for (const hy of hingeHeights) {
-      addCyl(frameGroup, hingeRadius, hingeRadius, hingeHeight, 12, brassMat, inDir * (leafThick * 0.35), hy, hz);
-      // Top & bottom brass hinge finials.
-      addCyl(frameGroup, hingeRadius * 0.72, hingeRadius * 0.72, hingeHeight * 0.22, 10, brassMat, inDir * (leafThick * 0.35), hy + hingeHeight * 0.56, hz);
-      addCyl(frameGroup, hingeRadius * 0.72, hingeRadius * 0.72, hingeHeight * 0.22, 10, brassMat, inDir * (leafThick * 0.35), hy - hingeHeight * 0.56, hz);
-    }
-  }
-
-  // --- 2. Composite Hinged Double-Door Leaves ---
-  function buildLeaf(dirZ, includeAstragal) {
-    // dirZ = +1 for left leaf (extends from 0 to +leafW), -1 for right leaf (extends from 0 to -leafW).
-    const pivot = new THREE.Group();
-    pivot.position.set(0, sillHeight + leafBottomClear, -dirZ * (innerW / 2));
+  // --- 2. Bi-Parting Reflective Glass Sliding Door Leaves ---
+  function buildSlidingLeaf(dirZ, includeAstragal) {
+    // dirZ = +1 for left leaf (extends locally 0 -> +leafW), -1 for right leaf (0 -> -leafW).
+    const leaf = new THREE.Group();
+    leaf.name = dirZ > 0 ? 'clinic-sliding-leaf-left' : 'clinic-sliding-leaf-right';
+    const closedZ = -dirZ * (innerW / 2);
+    leaf.position.set(trackPlaneX, sillHeight + leafBottomClear, closedZ);
 
     const midZ = dirZ * (leafW / 2);
-    const stileW = leafW * 0.165;
-    const topRailH = leafH * 0.10;
-    const midRailH = leafH * 0.11;
-    const bottomRailH = leafH * 0.135;
-    const lowerPanelH = leafH * 0.265;
-    const upperGlassH = leafH - topRailH - midRailH - lowerPanelH - bottomRailH;
-
-    const hingeStileZ = dirZ * (stileW / 2);
-    const meetStileZ = dirZ * (leafW - stileW / 2);
+    // Slim modern commercial aluminum perimeter stiles & rails maximizing reflective glass area.
+    const stileW = leafW * 0.082;
+    const topRailH = leafH * 0.068;
+    const bottomRailH = leafH * 0.095;
+    const glassH = leafH - topRailH - bottomRailH;
     const innerSpanW = leafW - stileW * 2;
 
-    // Solid outer hinge stile & inner meeting stile.
-    addBox(pivot, leafThick, leafH, stileW, woodMat, 0, leafH / 2, hingeStileZ);
-    addBox(pivot, leafThick, leafH, stileW, woodMat, 0, leafH / 2, meetStileZ);
+    const outerStileZ = dirZ * (stileW / 2);
+    const meetStileZ = dirZ * (leafW - stileW / 2);
 
-    // Bottom rail, mid lock rail, and top rail.
-    addBox(pivot, leafThick, bottomRailH, innerSpanW, woodMat, 0, bottomRailH / 2, midZ);
-    const midRailY = bottomRailH + lowerPanelH + midRailH / 2;
-    addBox(pivot, leafThick, midRailH, innerSpanW, woodMat, 0, midRailY, midZ);
-    const topRailY = leafH - topRailH / 2;
-    addBox(pivot, leafThick, topRailH, innerSpanW, woodMat, 0, topRailY, midZ);
+    // Slim anodized vertical stiles & horizontal top/bottom rails.
+    addBox(leaf, leafThick, leafH, stileW, frameMat, 0, leafH / 2, outerStileZ);
+    addBox(leaf, leafThick, leafH, stileW, frameMat, 0, leafH / 2, meetStileZ);
+    addBox(leaf, leafThick, bottomRailH, innerSpanW, frameMat, 0, bottomRailH / 2, midZ);
+    addBox(leaf, leafThick, topRailH, innerSpanW, frameMat, 0, leafH - topRailH / 2, midZ);
 
-    // Lower recessed architectural raised wood panel + beveled molding trim on both faces.
-    const lowerCenterY = bottomRailH + lowerPanelH / 2;
-    addBox(pivot, leafThick * 0.56, lowerPanelH, innerSpanW, woodPanelMat, 0, lowerCenterY, midZ);
-    // Raised center bevel boss on both exterior & interior sides.
-    addBox(pivot, leafThick * 0.86, lowerPanelH * 0.74, innerSpanW * 0.74, woodMat, 0, lowerCenterY, midZ);
-    const beadT = leafThick * 0.16;
-    const beadW = Math.max(0.12, stileW * 0.24);
+    // Full-height highly reflective mirror-tinted glass pane spanning between the slim stiles.
+    const glassCenterY = bottomRailH + glassH / 2;
+    addBox(leaf, leafThick * 0.32, glassH, innerSpanW, reflectiveGlassMat, 0, glassCenterY, midZ, { cast: false, receive: false });
+
+    // Delicate brushed-chrome glazing beads framing the reflective glass on both faces.
+    const beadT = leafThick * 0.14;
+    const beadW = Math.max(0.08, stileW * 0.24);
     for (const faceSign of [-1, 1]) {
-      const bx = faceSign * (leafThick * 0.42);
-      addBox(pivot, beadT, beadW, innerSpanW, woodPanelMat, bx, bottomRailH + beadW / 2, midZ);
-      addBox(pivot, beadT, beadW, innerSpanW, woodPanelMat, bx, bottomRailH + lowerPanelH - beadW / 2, midZ);
-      addBox(pivot, beadT, lowerPanelH, beadW, woodPanelMat, bx, lowerCenterY, dirZ * (stileW + beadW / 2));
-      addBox(pivot, beadT, lowerPanelH, beadW, woodPanelMat, bx, lowerCenterY, dirZ * (leafW - stileW - beadW / 2));
+      const bx = faceSign * (leafThick * 0.36);
+      addBox(leaf, beadT, beadW, innerSpanW, chromeMat, bx, bottomRailH + beadW * 0.5, midZ);
+      addBox(leaf, beadT, beadW, innerSpanW, chromeMat, bx, leafH - topRailH - beadW * 0.5, midZ);
+      addBox(leaf, beadT, glassH, beadW, chromeMat, bx, glassCenterY, dirZ * (stileW + beadW * 0.5));
+      addBox(leaf, beadT, glassH, beadW, chromeMat, bx, glassCenterY, dirZ * (leafW - stileW - beadW * 0.5));
     }
 
-    // Upper frosted clinic privacy glass vision lite + glazing beads on both faces.
-    const glassCenterY = bottomRailH + lowerPanelH + midRailH + upperGlassH / 2;
-    addBox(pivot, leafThick * 0.24, upperGlassH, innerSpanW, glassMat, 0, glassCenterY, midZ, { cast: false, receive: false });
-    // Horizontal decorative mid-transom glazing bar dividing the tall glass pane cleanly.
-    const muntinY = bottomRailH + lowerPanelH + midRailH + upperGlassH * 0.68;
-    addBox(pivot, leafThick * 0.52, Math.max(0.14, leafH * 0.012), innerSpanW, frameMat, 0, muntinY, midZ);
+    // Subtle horizontal brushed-chrome mid-height architectural rail accent strip on the glass.
+    const accentY = bottomRailH + glassH * 0.48;
+    addBox(leaf, leafThick * 0.44, Math.max(0.09, leafH * 0.008), innerSpanW, chromeMat, 0, accentY, midZ);
+
+    // Low-profile brushed-steel kickplate along both faces of the bottom rail.
+    const kickH = bottomRailH * 0.68;
+    const kickThick = Math.max(0.03, leafThick * 0.08);
     for (const faceSign of [-1, 1]) {
-      const bx = faceSign * (leafThick * 0.34);
-      addBox(pivot, beadT, beadW * 0.9, innerSpanW, frameMat, bx, bottomRailH + lowerPanelH + midRailH + beadW * 0.45, midZ);
-      addBox(pivot, beadT, beadW * 0.9, innerSpanW, frameMat, bx, leafH - topRailH - beadW * 0.45, midZ);
-      addBox(pivot, beadT, upperGlassH, beadW * 0.9, frameMat, bx, glassCenterY, dirZ * (stileW + beadW * 0.45));
-      addBox(pivot, beadT, upperGlassH, beadW * 0.9, frameMat, bx, glassCenterY, dirZ * (leafW - stileW - beadW * 0.45));
+      addBox(leaf, kickThick, kickH, leafW * 0.94, chromeMat, faceSign * (leafThick / 2 + kickThick / 2), kickH / 2 + leafH * 0.008, midZ, { cast: false, receive: true });
     }
 
-    // Brushed champagne-brass kickplates on both exterior & interior bottom rails.
-    const kickH = bottomRailH * 0.78;
-    const kickThick = Math.max(0.04, leafThick * 0.08);
-    for (const faceSign of [-1, 1]) {
-      addBox(pivot, kickThick, kickH, leafW * 0.92, brassMat, faceSign * (leafThick / 2 + kickThick / 2), kickH / 2 + leafH * 0.01, midZ, { cast: false, receive: true });
+    // Dual overhead roller carriage hanger brackets connecting the sliding leaf top rail into the overhead track.
+    const hangerH = leafBottomClear * 1.8 + topRailH * 0.35;
+    const hangerW = leafW * 0.14;
+    for (const frac of [0.22, 0.78]) {
+      const hz = dirZ * (leafW * frac);
+      addBox(leaf, leafThick * 0.68, hangerH, hangerW, chromeMat, 0, leafH + hangerH * 0.25, hz);
+      addCyl(leaf, hangerH * 0.28, hangerH * 0.28, leafThick * 0.85, 10, rubberMat, 0, leafH + hangerH * 0.48, hz, 0, Math.PI / 2);
     }
 
-    // Matte dark rubber weatherstrip sweep along the bottom of the leaf.
-    addBox(pivot, leafThick * 0.48, leafBottomClear * 1.15, leafW * 0.98, rubberMat, 0, -leafBottomClear * 0.35, midZ, { cast: false, receive: false });
+    // Bottom floor-guide shoe & brush weatherseal sweep riding inside the floor track groove.
+    addBox(leaf, leafThick * 0.44, leafBottomClear * 1.15, leafW * 0.98, rubberMat, 0, -leafBottomClear * 0.35, midZ, { cast: false, receive: false });
+    addBox(leaf, leafThick * 0.34, leafBottomClear * 1.35, leafW * 0.16, chromeMat, 0, -leafBottomClear * 0.45, dirZ * (leafW * 0.18));
 
-    // Commercial vertical tubular brushed-brass pull handles + backplate escutcheons + cylinder lock on both faces.
-    const handleZ = dirZ * (leafW - stileW * 0.56);
-    const handleCenterY = leafH * 0.47;
-    const handleLen = leafH * 0.23;
-    const handleRad = Math.max(0.1, leafThick * 0.2);
-    const standoffLen = Math.max(0.32, leafThick * 0.82);
+    // Sleek full-length brushed-chrome vertical tubular sliding-door pull bars on exterior & interior faces.
+    const handleZ = dirZ * (leafW - stileW * 0.62);
+    const handleCenterY = leafH * 0.48;
+    const handleLen = leafH * 0.34;
+    const handleRad = Math.max(0.085, leafThick * 0.18);
+    const standoffLen = Math.max(0.28, leafThick * 0.78);
     for (const faceSign of [-1, 1]) {
       const faceX = faceSign * (leafThick / 2);
       const barX = faceX + faceSign * standoffLen;
-      // Escutcheon backplate.
-      addBox(pivot, kickThick * 1.2, handleLen * 1.28, stileW * 0.54, brassMat, faceX + faceSign * (kickThick * 0.6), handleCenterY, handleZ);
-      // Vertical cylindrical pull bar.
-      addCyl(pivot, handleRad, handleRad, handleLen, 14, brassMat, barX, handleCenterY, handleZ);
-      // Top & bottom bar end caps.
-      addCyl(pivot, handleRad * 1.05, handleRad * 1.05, handleRad * 0.6, 12, brassMat, barX, handleCenterY + handleLen / 2, handleZ);
-      addCyl(pivot, handleRad * 1.05, handleRad * 1.05, handleRad * 0.6, 12, brassMat, barX, handleCenterY - handleLen / 2, handleZ);
-      // Upper & lower horizontal cylindrical standoffs connecting bar to stile.
-      for (const offset of [-handleLen * 0.36, handleLen * 0.36]) {
-        addCyl(pivot, handleRad * 0.72, handleRad * 0.72, standoffLen, 10, brassMat, faceX + faceSign * (standoffLen / 2), handleCenterY + offset, handleZ, 0, Math.PI / 2);
-        // Rosette collar plate.
-        addCyl(pivot, handleRad * 1.55, handleRad * 1.55, kickThick * 1.6, 12, brassMat, faceX + faceSign * (kickThick * 0.9), handleCenterY + offset, handleZ, 0, Math.PI / 2);
+      // Vertical brushed-chrome tubular pull handle.
+      addCyl(leaf, handleRad, handleRad, handleLen, 14, chromeMat, barX, handleCenterY, handleZ);
+      // Top & bottom machined handle end caps.
+      addCyl(leaf, handleRad * 1.04, handleRad * 1.04, handleRad * 0.55, 12, chromeMat, barX, handleCenterY + handleLen / 2, handleZ);
+      addCyl(leaf, handleRad * 1.04, handleRad * 1.04, handleRad * 0.55, 12, chromeMat, barX, handleCenterY - handleLen / 2, handleZ);
+      // Upper & lower cylindrical standoffs + flush circular rosette collars.
+      for (const offset of [-handleLen * 0.38, handleLen * 0.38]) {
+        addCyl(leaf, handleRad * 0.68, handleRad * 0.68, standoffLen, 10, chromeMat, faceX + faceSign * (standoffLen / 2), handleCenterY + offset, handleZ, 0, Math.PI / 2);
+        addCyl(leaf, handleRad * 1.48, handleRad * 1.48, kickThick * 1.6, 12, chromeMat, faceX + faceSign * (kickThick * 0.9), handleCenterY + offset, handleZ, 0, Math.PI / 2);
       }
-      // Deadbolt cylinder lock housing below pull handle.
-      addCyl(pivot, handleRad * 1.25, handleRad * 1.25, kickThick * 2.4, 12, frameMat, faceX + faceSign * (kickThick * 1.2), handleCenterY - handleLen * 0.74, handleZ, 0, Math.PI / 2);
-      addCyl(pivot, handleRad * 0.78, handleRad * 0.78, kickThick * 2.8, 10, brassMat, faceX + faceSign * (kickThick * 1.4), handleCenterY - handleLen * 0.74, handleZ, 0, Math.PI / 2);
     }
 
-    // Overhead hydraulic door closer box & articulating arm on the interior top rail.
-    const closerBodyW = leafW * 0.32;
-    const closerBodyH = topRailH * 0.42;
-    const closerBodyD = leafThick * 0.55;
-    const closerX = inDir * (leafThick / 2 + closerBodyD / 2);
-    const closerY = leafH - topRailH * 0.48;
-    const closerZ = dirZ * (stileW * 0.95 + closerBodyW / 2);
-    addBox(pivot, closerBodyD, closerBodyH, closerBodyW, frameMat, closerX, closerY, closerZ);
-    // Closer arm extending toward the hinge-side header.
-    const arm = addBox(pivot, closerBodyD * 0.25, closerBodyH * 0.28, closerBodyW * 0.95, brassMat, closerX + inDir * closerBodyD * 0.28, closerY + closerBodyH * 0.62, closerZ - dirZ * closerBodyW * 0.12);
-    arm.rotation.y = dirZ * inDir * 0.22;
-
-    // Brushed-brass meeting edge astragal strip on one leaf to seal the center seam cleanly.
+    // Vertical rubber-and-chrome meeting-edge interlock astragal sealing the center seam when closed.
     if (includeAstragal) {
-      addBox(pivot, leafThick * 1.12, leafH * 0.995, leafGap * 1.9, brassMat, outDir * (leafThick * 0.04), leafH / 2, dirZ * (leafW + leafGap * 0.2));
+      addBox(leaf, leafThick * 1.08, leafH * 0.995, leafGap * 1.8, chromeMat, outDir * (leafThick * 0.03), leafH / 2, dirZ * (leafW + leafGap * 0.2));
+      addBox(leaf, leafThick * 0.48, leafH * 0.995, leafGap * 1.4, rubberMat, 0, leafH / 2, dirZ * (leafW + leafGap * 0.35));
     }
 
-    root.add(pivot);
-    return pivot;
+    root.add(leaf);
+    return { leaf, closedZ };
   }
 
-  const leftPivot = buildLeaf(1, false);
-  const rightPivot = buildLeaf(-1, true);
+  const left = buildSlidingLeaf(1, false);
+  const right = buildSlidingLeaf(-1, true);
+  const leftPivot = left.leaf;
+  const rightPivot = right.leaf;
 
-  const MAX_SWING_RAD = Math.PI * 0.54;
+  const MAX_SLIDE_DISTANCE = leafW * 0.9;
   let currentOpen = 0;
 
   function setOpen(open, { rattle = 0 } = {}) {
     const clamped = Math.max(0, Math.min(1, Number(open) || 0));
     currentOpen = clamped;
-    const angle = Math.max(0, clamped * MAX_SWING_RAD + (Number(rattle) || 0));
-    // Both leaves swing cleanly inward (+side) into the clinic vestibule so they never clip veranda posts.
-    leftPivot.rotation.y = side * angle;
-    rightPivot.rotation.y = -side * angle;
+    const rattleShift = Math.abs(Number(rattle) || 0) * leafW * 0.35;
+    const slideOffset = Math.min(MAX_SLIDE_DISTANCE, clamped * MAX_SLIDE_DISTANCE + rattleShift);
+    // Both reflective glass leaves slide symmetrically outward along Z into the side wall pockets.
+    leftPivot.position.z = left.closedZ - slideOffset;
+    rightPivot.position.z = right.closedZ + slideOffset;
+    leftPivot.rotation.y = 0;
+    rightPivot.rotation.y = 0;
   }
 
   function setPower(lit = true) {
     const active = Boolean(lit);
-    glassMat.emissiveIntensity = active ? 0.22 : 0.02;
-    transomGlassMat.emissiveIntensity = active ? 0.28 : 0.02;
-    sconceGlowMat.emissiveIntensity = active ? 1.35 : 0.05;
+    reflectiveGlassMat.emissiveIntensity = active ? 0.14 : 0.01;
+    transomGlassMat.emissiveIntensity = active ? 0.18 : 0.01;
+    sconceGlowMat.emissiveIntensity = active ? 1.35 : 0.04;
+    sensorLedMat.emissiveIntensity = active ? 1.4 : 0.02;
   }
 
   function dispose() {
@@ -485,6 +434,9 @@ export function createClinicDoor({ THREE, clinic, envMap = null } = {}) {
     group: root,
     leftPivot,
     rightPivot,
+    leftLeaf: leftPivot,
+    rightLeaf: rightPivot,
+    sliding: true,
     setOpen,
     setPower,
     dispose,

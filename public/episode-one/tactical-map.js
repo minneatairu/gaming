@@ -5,7 +5,7 @@
 import {
   DEFAULT_MAP_BOUNDS,
   createMinimapCartographyCache,
-} from './minimap-cartography.js?v=restitution-fm-v2';
+} from './minimap-cartography.js?v=terracotta-gate-v1';
 import {
   STAR_COLORS,
   starIconSvg,
@@ -24,7 +24,7 @@ export const TACTICAL_MAP_COLORS = Object.freeze({
   venus: '#409cff',
   clinic: '#D58EAC',
   radio: '#92C5EB',
-  arch: '#E5D9CA',
+  arch: '#D97B59',
   stall: '#D8C3A5',
   vehicle: '#ffdf00',
   collector: '#ef4444',
@@ -320,7 +320,7 @@ function iconSvg(kind) {
     case 'radio':
       return `<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="2" width="12" height="12" rx="2" fill="${TACTICAL_MAP_COLORS.radio}"/><circle cx="8" cy="6.8" r="1.2" fill="#ffffff"/><path d="M8 8.1v4M5.4 4.8a3.6 3.6 0 0 0 0 4M10.6 4.8a3.6 3.6 0 0 1 0 4" fill="none" stroke="#ffffff" stroke-width="1.4" stroke-linecap="round"/></svg>`;
     case 'arch':
-      return `<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2.2" y="6.5" width="2.5" height="7" fill="#C1B8A8"/><rect x="11.3" y="6.5" width="2.5" height="7" fill="#C1B8A8"/><path d="M2.2 6.8Q8 1.5 13.8 6.8" fill="none" stroke="${TACTICAL_MAP_COLORS.arch}" stroke-width="2" stroke-linecap="round"/></svg>`;
+      return `<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2.2" y="6.5" width="2.5" height="7" fill="#C46243"/><rect x="11.3" y="6.5" width="2.5" height="7" fill="#C46243"/><path d="M2.2 6.8Q8 1.5 13.8 6.8" fill="none" stroke="${TACTICAL_MAP_COLORS.arch}" stroke-width="2" stroke-linecap="round"/></svg>`;
     case 'stall':
       return `<svg viewBox="0 0 16 16" aria-hidden="true"><polygon points="8,2.2 13.8,8 8,13.8 2.2,8" fill="#30251E" stroke="${TACTICAL_MAP_COLORS.stall}" stroke-width="1.6"/><circle cx="8" cy="8" r="1.8" fill="${TACTICAL_MAP_COLORS.stall}"/></svg>`;
     case 'vehicle':
@@ -1084,7 +1084,7 @@ export function createTacticalMap({
         ctx.beginPath();
         ctx.arc(0, 0, 9, 0, Math.PI * 2);
         ctx.fill();
-        ctx.fillStyle = '#C1B8A8';
+        ctx.fillStyle = '#C46243';
         ctx.fillRect(-5.4, -0.5, 2.2, 5.6);
         ctx.fillRect(3.2, -0.5, 2.2, 5.6);
         ctx.strokeStyle = TACTICAL_MAP_COLORS.arch;
@@ -1310,7 +1310,9 @@ export function createTacticalMap({
           ? '#F1B7CE'
           : item.kind === 'radio'
             ? '#B8DCFA'
-            : '#E5D9CA';
+            : item.kind === 'arch'
+              ? '#E08A68'
+              : '#E5D9CA';
         ctx.fillText(text, labelX, sy);
         ctx.restore();
       }
