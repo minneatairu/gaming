@@ -660,6 +660,6 @@ test('Shot 8 MissionBriefing renders cached 3D SB² portrait images in permanent
   const runtime = fs.readFileSync('public/episode-one.js', 'utf8');
   assert.match(runtime, /createSb2PortraitCache/);
   assert.match(runtime, /sisterhoodEnsemble:\s*sb2Ensemble/);
-  assert.doesNotMatch(runtime, /createSb2Ensemble\(\{[^}]*onHeelStrike/s);
+  assert.match(runtime, /createSb2Ensemble\(\{[^}]*onHeelStrike/s);
   assert.match(runtime, /export async function ensureSisterhoodPortraits/);
 });

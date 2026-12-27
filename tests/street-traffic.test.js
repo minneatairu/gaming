@@ -65,7 +65,7 @@ test('street startup chooses separate ball and franc carriers with the correspon
     const newCashPassenger = collectionBusPassengerPose();
     return { vehicles: [...fleet, ...extras], poweredFleet, outageFleet, collectors: fleet.filter(vehicle => vehicle.collector), roof: collectionVehicleRoof(), cashRoof: collectionVehicleRoof(cashVehicle), passenger, goldPassenger, newCashPassenger };
   `);
-  for (const [roll, type, length, height] of [[0.49, 'bus', 4.15, 2.2], [0.5, 'keke', 2.45, 1.98]]) {
+  for (const [roll, type, length, height] of [[0.49, 'bus', 4.90, 2.2], [0.5, 'keke', 2.89, 1.98]]) {
     const { vehicles, poweredFleet, outageFleet, collectors, roof, cashRoof, passenger, goldPassenger, newCashPassenger } = start(roll);
     assert.equal(poweredFleet.length, 12);
     assert.equal(outageFleet.length, 9);

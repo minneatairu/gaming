@@ -2424,6 +2424,12 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
             assetStore: sharedCharacterAssets,
             silverEnvMap,
             colorRegistry: sb2ColorPresets,
+            onHeelStrike: () => {
+                if (globalVolume > 0 && !document.hidden) {
+                    const gain = introCinematic?.active ? introCinematic.heelEmphasis : 1;
+                    playHeel(audioCtx, masterGainNode, trackSceneAudioNode, gain * 0.28);
+                }
+            },
             groundAt: ({ x, z }) => {
                 sb2GroundProbe.set(x, GROUND_LEVEL, z);
                 return GROUND_LEVEL + street.elevation(sb2GroundProbe);

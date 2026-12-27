@@ -21,6 +21,7 @@ export function createIgunStreet(renderer, groundLevel, scale = 16.0, { transpar
   }
   renderer.resetState();
   gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+  const VEHICLE_SCALE = 1.18;
   const PI = Math.PI,
     C = (v, a, b) => Math.max(a, Math.min(b, v)),
     rand = (a, b) => a + Math.random() * (b - a),
@@ -5889,8 +5890,8 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       nextPark: rand(0, 12),
       lightsOff: false,
       brake: false,
-      length: type === 'bus' ? 4.15 : 2.45,
-      width: type === 'bus' ? 1.86 : 1.38,
+      length: type === 'bus' ? 4.90 : 2.89,
+      width: type === 'bus' ? 2.19 : 1.63,
       extra,
       retire: false,
       remove: false,
@@ -6034,7 +6035,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     let a = v.a,
       c = Math.cos(a),
       s = Math.sin(a);
-    return [v.x + p[0] * c + p[2] * s, p[1] + humpVehicleHeight(v), v.z - p[0] * s + p[2] * c];
+    return [v.x + (p[0] * c + p[2] * s) * VEHICLE_SCALE, p[1] * VEHICLE_SCALE + humpVehicleHeight(v), v.z + (-p[0] * s + p[2] * c) * VEHICLE_SCALE];
   }
   const model = (v) => {
     const lightVariant = v.lightsOff ? 1 : 0;
@@ -6947,7 +6948,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     gl.depthMask(false);
     for (const v of visible) {
-      pose(v.x, v.z, v.a);
+      pose(v.x, v.z, v.a, 0, [0, 0, 0], 0, VEHICLE_SCALE);
       draw(v.type === 'bus' ? busShadow : kekeShadow, 5);
     }
     gl.disable(gl.BLEND);
@@ -6993,7 +6994,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     draw(awning, 3, fabricTex);
     for (const v of visible) {
       let m = model(v);
-      pose(v.x, v.z, v.a, 0, [0, 0, 0], v.brake ? 1 : 0, 1, humpVehicleHeight(v));
+      pose(v.x, v.z, v.a, 0, [0, 0, 0], v.brake ? 1 : 0, VEHICLE_SCALE, humpVehicleHeight(v));
       draw(m.m);
       if (v.type === 'keke') drawCurtains(v, curtainDelta);
       let load = cargoIndex(v);
@@ -7002,9 +7003,9 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
         drawCargoCloth(load);
       }
       for (const w of m.wheels) {
-        let x = v.x + w.p[0] * Math.cos(v.a) + w.p[2] * Math.sin(v.a),
-          z = v.z - w.p[0] * Math.sin(v.a) + w.p[2] * Math.cos(v.a);
-        pose(v.x, v.z, v.a, -v.travel / w.r, w.p, 0, 1, humpHeight(x, z));
+        let x = v.x + (w.p[0] * Math.cos(v.a) + w.p[2] * Math.sin(v.a)) * VEHICLE_SCALE,
+          z = v.z + (-w.p[0] * Math.sin(v.a) + w.p[2] * Math.cos(v.a)) * VEHICLE_SCALE;
+        pose(v.x, v.z, v.a, -v.travel / (w.r * VEHICLE_SCALE), w.p, 0, VEHICLE_SCALE, humpHeight(x, z));
         draw(w.m);
       }
     }
@@ -7015,7 +7016,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     for (const v of visible) {
       let p = local([0, 1.5, v.type === 'bus' ? 1.92 : 1.023], v);
       if ((cam.x - p[0]) * Math.sin(v.a) + (cam.z - p[2]) * Math.cos(v.a) <= 0) continue;
-      pose(v.x, v.z, v.a, 0, [0, 0, 0], 0, 1, humpVehicleHeight(v));
+      pose(v.x, v.z, v.a, 0, [0, 0, 0], 0, VEHICLE_SCALE, humpVehicleHeight(v));
       const graphics = v.type === 'bus' ? decals : kdecals;
       draw(v.type === 'bus' ? bd : kd, 11, graphics[v.index % graphics.length]?.texture);
       draw(rearPlateMeshes[v.type], 11, plateTextures.get(v.plateNumber));
