@@ -147,40 +147,52 @@ function loadTs(file, imports = {}) {
   return mod.exports;
 }
 
-test('Shots 4 & 5 stage all 7 SB² members in a staggered formation with Venus centered, offset idle phases, distinct camera compositions, and deactivate the 6 NPCs immediately after Shot 5', async () => {
+test('Shots 4 & 5 stage a continuous clockwise ceremonial procession around Venus with ground-level Shot 4 leg framing, elevated oblique wide Shot 5 reveal, and immediate deactivation after Shot 5', async () => {
   const {
     createIntroCinematic,
     SISTERHOOD_FORMATION_SLOTS,
+    SISTERHOOD_PROCESSION_CONFIG,
     DEFAULT_SISTERHOOD_CINEMATIC_CONFIG,
     resolveSisterhoodStage,
+    computeProcessionSlotTransform,
   } = await import('../public/episode-one/intro-cinematic.js');
 
-  // Verify formation geometry: Venus centered, 3 on each side, staggered Z, distinct offset idle phases.
+  // Verify circular formation geometry: Venus centered, 6 Sisterhood members evenly spaced at 60° intervals, staggered walk phases.
   assert.equal(SISTERHOOD_FORMATION_SLOTS.length, 7);
   assert.equal(SISTERHOOD_FORMATION_SLOTS[0].memberId, 'sb2-venus');
+  assert.equal(SISTERHOOD_FORMATION_SLOTS[0].isCenter, true);
   assert.equal(SISTERHOOD_FORMATION_SLOTS[0].offsetX, 0);
-  const leftMembers = SISTERHOOD_FORMATION_SLOTS.filter(s => s.offsetX < 0);
-  const rightMembers = SISTERHOOD_FORMATION_SLOTS.filter(s => s.offsetX > 0);
-  assert.equal(leftMembers.length, 3, 'three SB² members must stand on Venus’s left');
-  assert.equal(rightMembers.length, 3, 'three SB² members must stand on Venus’s right');
-  const frontRow = SISTERHOOD_FORMATION_SLOTS.filter(slot => slot.offsetZ === 2);
-  const backRow = SISTERHOOD_FORMATION_SLOTS.filter(slot => slot.offsetZ === -7);
-  assert.equal(frontRow.length, 3);
-  assert.equal(backRow.length, 4);
-  for (const row of [frontRow, backRow]) {
-    const ordered = [...row].sort((a, b) => a.offsetX - b.offsetX);
-    for (let i = 1; i < ordered.length; i++) {
-      assert.ok(ordered[i].offsetX - ordered[i - 1].offsetX >= 8);
-    }
+  assert.equal(SISTERHOOD_FORMATION_SLOTS[0].offsetZ, 0);
+
+  const walkers = SISTERHOOD_FORMATION_SLOTS.slice(1);
+  assert.equal(walkers.length, 6, 'six Sisterhood members must orbit Venus');
+  const expectedRadius = SISTERHOOD_PROCESSION_CONFIG.radius;
+  const expectedStep = (Math.PI * 2) / 6;
+  for (let i = 0; i < walkers.length; i++) {
+    const slot = walkers[i];
+    assert.equal(slot.animation, 'walk');
+    const r = Math.hypot(slot.offsetX, slot.offsetZ);
+    assert.ok(Math.abs(r - expectedRadius) < 0.01, `${slot.memberId} must lie on radius ${expectedRadius}, got ${r}`);
+    const next = walkers[(i + 1) % walkers.length];
+    const diff = ((next.baseAngle - slot.baseAngle) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
+    assert.ok(Math.abs(diff - expectedStep) < 1e-4, 'adjacent Sisterhood members must be spaced evenly at 60°');
   }
-  for (const front of frontRow) {
-    for (const back of backRow) {
-      assert.ok(Math.abs(front.offsetX - back.offsetX) >= 4, 'back row stands between front-row columns');
-      assert.ok(front.offsetZ - back.offsetZ >= 9, 'rows leave walking room');
-    }
-  }
-  const uniquePhases = new Set(SISTERHOOD_FORMATION_SLOTS.map(s => s.phaseOffset));
-  assert.equal(uniquePhases.size, 7, 'every SB² member must have a distinct idle phase offset');
+  const uniqueWalkPhases = new Set(walkers.map(s => s.phaseOffset));
+  assert.equal(uniqueWalkPhases.size, 6, 'all 6 walking members must have distinct staggered walk phase offsets');
+
+  // Verify clockwise motion (viewed from +Y) and tangential orientation along the circular path.
+  const testStage = { anchor: { x: 0, y: -6, z: -44 }, facingYaw: 0 };
+  const t0 = computeProcessionSlotTransform({ stage: testStage, slot: walkers[0], processionTime: 0, ground: -6 });
+  const t1 = computeProcessionSlotTransform({ stage: testStage, slot: walkers[0], processionTime: 0.25, ground: -6 });
+  const rx = t0.wx - testStage.anchor.x;
+  const rz = t0.wz - testStage.anchor.z;
+  const vx = (t1.wx - t0.wx) / 0.25;
+  const vz = (t1.wz - t0.wz) / 0.25;
+  const crossY = rz * vx - rx * vz;
+  assert.ok(crossY < 0, `procession must move clockwise when viewed from above (+Y), got crossY=${crossY}`);
+  const speed = Math.hypot(vx, vz);
+  const faceDot = (Math.sin(t0.yaw) * vx + Math.cos(t0.yaw) * vz) / speed;
+  assert.ok(faceDot > 0.99, `walking character must face tangentially along direction of travel (dot=${faceDot})`);
 
   // Verify stage & camera coordinates are configurable for future Unconditional Cathedral relocation.
   const customStage = resolveSisterhoodStage({
@@ -209,10 +221,12 @@ test('Shots 4 & 5 stage all 7 SB² members in a staggered formation with Venus c
       animation: null,
       phaseOffset: null,
       timeScale: null,
+      setAnimationCalls: 0,
       setPosition(x, y, z) { this.position.set(x, y, z); },
       setRotationY(yaw) { this.yaw = yaw; },
       setActive(v) { this.active = Boolean(v); },
       setAnimation(mode, opts = {}) {
+        this.setAnimationCalls += 1;
         this.animation = mode;
         this.phaseOffset = opts.phaseOffset;
         this.timeScale = opts.timeScale;
@@ -266,6 +280,27 @@ test('Shots 4 & 5 stage all 7 SB² members in a staggered formation with Venus c
     spawn: () => ({ x: 0, z: -11 }),
   };
 
+  function projectToCamera(worldPoint, aspect = 16 / 9) {
+    const cam = camera.position;
+    const target = controls.target;
+    const dx = target.x - cam.x;
+    const dy = target.y - cam.y;
+    const dz = target.z - cam.z;
+    const horizontal = Math.hypot(dx, dz);
+    const length = Math.hypot(horizontal, dy);
+    const forward = { x: dx / length, y: dy / length, z: dz / length };
+    const right = { x: -dz / horizontal, y: 0, z: dx / horizontal };
+    const up = { x: -dx * dy / (horizontal * length), y: horizontal / length, z: -dz * dy / (horizontal * length) };
+    const tanHalfFov = Math.tan(camera.fov * Math.PI / 360);
+    const x = worldPoint.x - cam.x;
+    const y = worldPoint.y - cam.y;
+    const z = worldPoint.z - cam.z;
+    const depth = x * forward.x + y * forward.y + z * forward.z;
+    const ndcX = (x * right.x + y * right.y + z * right.z) / (depth * tanHalfFov * aspect);
+    const ndcY = (x * up.x + y * up.y + z * up.z) / (depth * tanHalfFov);
+    return { depth, ndcX, ndcY };
+  }
+
   let stagedCallbackCount = 0;
   const cinema = createIntroCinematic({
     THREE,
@@ -287,73 +322,108 @@ test('Shots 4 & 5 stage all 7 SB² members in a staggered formation with Venus c
   assert.equal(cinema.shot, 3);
   assert.equal(sisterhoodEnsemble.getActiveCount(), 0, 'Shots 1–3 must keep all 6 NPCs inactive');
 
-  // Shot 4: all 6 NPCs activate synchronously in staggered formation around Venus with offset idle phases.
-  for (let i = 0; i < 10; i++) cinema.update(0.1); // t = 19.0 (Shot 4)
+  // Shot 4: all 6 NPCs activate synchronously in clockwise circular walk around stationary Venus;
+  // camera sits close to street level framing walking legs/feet while concealing upper bodies & Venus.
+  for (let i = 0; i < 6; i++) cinema.update(0.1); // t = 18.6 (early Shot 4)
   assert.equal(cinema.shot, 4);
   assert.equal(sisterhoodEnsemble.getActiveCount(), 6, 'all 6 additional SB² members must be active in Shot 4');
   assert.equal(stagedCallbackCount, 1, 'onSisterhoodStaged should trigger portrait caching once');
-  assert.equal(lastVenusPose.pos.x, 0, 'Venus must be positioned centrally in Shot 4');
+  assert.equal(lastVenusPose.pos.x, 0, 'Venus must remain stationary at the center in Shot 4');
+  assert.equal(lastVenusPose.walking, false, 'Venus must remain stationary with idle animation at center');
 
-  const shot4Positions = new Map();
+  const shot4VenusPos = lastVenusPose.pos.clone();
+  const shot4EarlyPositions = new Map();
   const shot4Phases = new Set();
   for (const id of npcIds) {
     const m = members.get(id);
-    assert.equal(m.animation, 'idle', `${id} should play subtle idle animation`);
+    assert.equal(m.animation, 'walk', `${id} must play walking animation around Venus`);
+    assert.ok(m.timeScale > 0.35 && m.timeScale < 0.8, `${id} should walk at a slow, deliberate pace`);
     shot4Phases.add(m.phaseOffset);
-    shot4Positions.set(id, m.position.clone());
+    shot4EarlyPositions.set(id, m.position.clone());
+    const distFromVenus = Math.hypot(m.position.x - shot4VenusPos.x, m.position.z - shot4VenusPos.z);
+    assert.ok(Math.abs(distFromVenus - expectedRadius) < 0.05, `${id} must maintain consistent radius from Venus`);
   }
-  assert.equal(shot4Phases.size, 6, 'all 6 NPC members must have distinct idle phase offsets');
+  assert.equal(shot4Phases.size, 6, 'all 6 NPC members must have distinct walking phase offsets');
+
   const shot4CamPos = camera.position.clone();
   const shot4Fov = camera.fov;
-  assert.ok(shot4CamPos.x <= -14, 'Shot 4 must frame the sisterhood from a distinct left side angle rather than head-on');
+  assert.ok(shot4CamPos.y < shot4VenusPos.y + player.height * 0.22, 'Shot 4 camera must be close to street level');
+  assert.ok(shot4Fov <= 30, 'Shot 4 should use tight ground-level framing to conceal upper bodies and formation');
 
-  // Reproduce the street collision clamp that previously cropped the group.
+  // Verify Shot 4 conceals Venus & upper bodies while showing foreground walking feet/legs.
+  const venusProjShot4 = projectToCamera(new Vec3(shot4VenusPos.x, shot4VenusPos.y + player.height * 0.5, shot4VenusPos.z));
+  assert.ok(Math.abs(venusProjShot4.ndcX) > 1.0, `Shot 4 must conceal Venus outside the frame (ndcX=${venusProjShot4.ndcX.toFixed(2)})`);
+  let foregroundFeetVisible = 0;
+  for (const m of members.values()) {
+    const feetProj = projectToCamera(new Vec3(m.position.x, m.position.y + 0.3, m.position.z));
+    const headProj = projectToCamera(new Vec3(m.position.x, m.position.y + player.height * 0.85, m.position.z));
+    if (feetProj.depth > 5 && feetProj.depth < 24 && Math.abs(feetProj.ndcX) < 0.95 && Math.abs(feetProj.ndcY) < 0.82) {
+      foregroundFeetVisible += 1;
+      assert.ok(headProj.ndcY > 0.82, `Shot 4 must conceal upper bodies of foreground walkers (head ndcY=${headProj.ndcY.toFixed(2)})`);
+    }
+  }
+  assert.ok(foregroundFeetVisible >= 1, 'Shot 4 must visibly frame foreground Sisterhood legs and feet');
+
+  // Advance to the end of Shot 4 (t = 24.3, one frame before Shot 5 hard cut) and confirm continuous clockwise progress.
+  for (let i = 0; i < 57; i++) cinema.update(0.1); // t = 24.3 (last step of Shot 4)
+  assert.equal(cinema.shot, 4);
+  const preCutPositions = new Map();
+  for (const id of npcIds) {
+    const m = members.get(id);
+    preCutPositions.set(id, m.position.clone());
+    assert.ok(m.position.distanceTo(shot4EarlyPositions.get(id)) > 5.0, `${id} must walk continuously throughout Shot 4`);
+  }
+
+  // Reproduce a street collision clamp in Shot 5 to ensure wide-angle framing still shows all 7 characters.
   street.cinematicCamera = () => 0.42;
 
-  // Shot 5: exact same formation & continuity, distinct wider lower-angle opposite side-rake sweep.
-  for (let i = 0; i < 60; i++) cinema.update(0.1); // t = 25.0 (Shot 5 start)
+  // Hard cut into Shot 5 (t = 24.4 -> 24.5): continuous positions & animations (zero reset), elevated oblique wide reveal.
+  cinema.update(0.1); // t = 24.4 (Shot 5 entry frame)
   assert.equal(cinema.shot, 5);
   assert.equal(sisterhoodEnsemble.getActiveCount(), 6, 'all 6 additional SB² members must remain active in Shot 5');
-  assert.equal(stagedCallbackCount, 1, 'Shot 4 -> Shot 5 must not re-stage or reset member animations');
+  assert.equal(stagedCallbackCount, 1, 'Shot 4 -> Shot 5 must not re-stage the Sisterhood');
+  assert.ok(lastVenusPose.pos.distanceTo(shot4VenusPos) < 1e-4, 'Venus must remain stationary at the center across Shot 4 -> Shot 5');
+  assert.equal(lastVenusPose.walking, false);
+
+  const expectedStepArc = expectedRadius * SISTERHOOD_PROCESSION_CONFIG.angularSpeed * 0.1;
   for (const id of npcIds) {
-    assert.ok(members.get(id).position.distanceTo(shot4Positions.get(id)) < 0.001, `${id} must hold exact formation continuity from Shot 4 to Shot 5`);
+    const m = members.get(id);
+    assert.equal(m.setAnimationCalls, 1, `${id} walking animation must NOT reset between Shot 4 and Shot 5`);
+    const cutDelta = m.position.distanceTo(preCutPositions.get(id));
+    assert.ok(
+      Math.abs(cutDelta - expectedStepArc) < 0.08,
+      `${id} position must continue smoothly across the Shot 4 -> Shot 5 cut (delta=${cutDelta.toFixed(3)}, expected=${expectedStepArc.toFixed(3)})`,
+    );
   }
+
   const shot5StartCam = camera.position.clone();
-  assert.ok(shot5StartCam.x > 0, 'Shot 5 must cut to an opposing right side angle rather than head-on');
-  assert.ok(camera.fov > shot4Fov, 'Shot 5 must widen the framing to reveal the lower bodies');
-  assert.ok(controls.target.y >= lastVenusPose.pos.y + player.height * 0.4, 'Shot 5 must aim near the hips rather than at the lower legs');
-  // Project each member's waist and feet into the actual moving camera frame.
-  // Keep a 10% vertical margin so the lower bodies do not get cropped during the sweep.
-  function assertLowerBodiesVisible() {
-    const cam = camera.position;
-    const target = controls.target;
-    const dx = target.x - cam.x;
-    const dy = target.y - cam.y;
-    const dz = target.z - cam.z;
-    const horizontal = Math.hypot(dx, dz);
-    const length = Math.hypot(horizontal, dy);
-    const forward = { x: dx / length, y: dy / length, z: dz / length };
-    const up = { x: -dx * dy / (horizontal * length), y: horizontal / length, z: -dz * dy / (horizontal * length) };
-    const tanHalfFov = Math.tan(camera.fov * Math.PI / 360);
+  assert.ok(shot5StartCam.y > shot4VenusPos.y + player.height * 1.15, 'Shot 5 must hard-cut to an elevated camera');
+  assert.ok(Math.abs(shot5StartCam.x) > 4.0, 'Shot 5 must frame the formation from an oblique angle');
+  assert.ok(camera.fov > shot4Fov + 20, 'Shot 5 must widen dramatically compared to Shot 4 ground-level view');
+
+  // Verify ALL SEVEN characters (feet to heads) stay visible inside the frame throughout Shot 5.
+  function assertAllSevenVisible() {
     for (const pos of [lastVenusPose.pos, ...[...members.values()].map(m => m.position)]) {
-      for (const height of [0, player.height * 0.6]) {
-        const x = pos.x - cam.x;
-        const y = pos.y + height - cam.y;
-        const z = pos.z - cam.z;
-        const depth = x * forward.x + y * forward.y + z * forward.z;
-        const vertical = (x * up.x + y * up.y + z * up.z) / (depth * tanHalfFov);
-        assert.ok(depth > 0 && Math.abs(vertical) < 0.9, 'every waist and foot must stay inside the frame');
+      for (const height of [0, player.height]) {
+        const proj = projectToCamera(new Vec3(pos.x, pos.y + height, pos.z));
+        assert.ok(proj.depth > 0 && Math.abs(proj.ndcY) < 0.9 && Math.abs(proj.ndcX) < 0.95,
+          `all 7 characters (feet & heads) must stay inside Shot 5 frame (depth=${proj.depth.toFixed(1)}, x=${proj.ndcX.toFixed(2)}, y=${proj.ndcY.toFixed(2)})`);
       }
     }
   }
-  assertLowerBodiesVisible();
-  for (let i = 0; i < 38; i++) {
+  assertAllSevenVisible();
+  for (let i = 0; i < 44; i++) {
     cinema.update(0.1); // t = 28.8 (late Shot 5)
-    assertLowerBodiesVisible();
+    assertAllSevenVisible();
   }
   assert.equal(cinema.shot, 5);
-  assert.ok(Math.abs(camera.position.x - shot5StartCam.x) > 1.5, 'Shot 5 should execute a lateral tracking sweep across the group');
-  assert.ok(updateCalls > 30, 'ensemble idle animations must update during Shots 4 and 5');
+  for (const id of npcIds) {
+    const m = members.get(id);
+    const distFromVenus = Math.hypot(m.position.x - lastVenusPose.pos.x, m.position.z - lastVenusPose.pos.z);
+    assert.ok(Math.abs(distFromVenus - expectedRadius) < 0.05, `${id} must stay at consistent circle radius through Shot 5`);
+    assert.ok(m.position.distanceTo(preCutPositions.get(id)) > 5.0, `${id} must keep walking clockwise throughout Shot 5`);
+  }
+  assert.ok(updateCalls > 80, 'ensemble walk animations must update continuously during Shots 4 and 5');
 
   // Shot 6: all 6 additional SB² members are immediately deactivated.
   for (let i = 0; i < 20; i++) cinema.update(0.1); // t = 30.8 (Shot 6)

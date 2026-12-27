@@ -483,12 +483,46 @@ export function createStreetPlayer({
       distance: d * cameraBoom,
     };
   }
+  function setActorHeight(actorHeight) {
+    if (Number.isFinite(actorHeight) && actorHeight > 0) {
+      height = actorHeight;
+    }
+  }
+  function cameraPose(castBoxes = [], actorHeight = height) {
+    const { distance, elevation } = presets[perspective];
+    const p = player,
+      h = Number.isFinite(actorHeight) && actorHeight > 0 ? actorHeight : height,
+      d = distance;
+    const zoomFocus = perspective === 'third' ? 0.59 + 0.22 * C((thirdBaseDistance - d) / (5.0 * cameraScale), 0, 1) : 0.76;
+    const focus = [p.x, p.y + humpHeight(p.x, p.z) + h * zoomFocus, p.z];
+    const side = perspective === 'shoulder' ? 0.92 * cameraScale : 0;
+    const yaw = perspective === 'third' ? orbitYaw : p.a;
+    const e = C(elevation, -0.28, 1.34);
+    const back = Math.cos(e) * d;
+    const end = [
+      focus[0] - Math.sin(yaw) * back + Math.cos(yaw) * side,
+      focus[1] + Math.sin(e) * d,
+      focus[2] - Math.cos(yaw) * back - Math.sin(yaw) * side,
+    ];
+    const clearance = Math.min(cameraCast(focus, end), cameraCast(focus, end, castBoxes));
+    const pos = focus.map((v, i) => v + (end[i] - v) * clearance);
+    return {
+      x: pos[0],
+      y: Math.max(cameraRadius, pos[1]),
+      z: pos[2],
+      yaw,
+      pitch: -e,
+      distance: d * clearance,
+    };
+  }
   return {
     player,
     reset,
+    setActorHeight,
     clearMomentum() { glideX = glideZ = 0; },
     step,
     camera,
+    cameraPose,
     drag,
     zoom,
     recenter,

@@ -113,8 +113,8 @@ test('7-shot SB² opening cinematic spans 30-40s, transitions 2097 into Igùn St
     visibleModel: { position: new Vec3(0, -6, 0), rotation: { y: Math.PI } },
     clearInput() {},
     relocate() { relocated++; },
-    poseForCinematic(pos, yaw, dt, visible, walking) {
-      poses.push({ pos: pos.clone(), yaw, dt, visible, walking });
+    poseForCinematic(pos, yaw, dt, visible, walking, options) {
+      poses.push({ pos: pos.clone(), yaw, dt, visible, walking, options });
     },
     facePosition(out = new Vec3()) {
       const last = poses.at(-1)?.pos ?? new Vec3(0, -6, -40);
@@ -134,12 +134,14 @@ test('7-shot SB² opening cinematic spans 30-40s, transitions 2097 into Igùn St
     ]),
   );
 
+  const sightlines = [];
   const street = {
     entranceZ: -11,
     pickupPositions: [[16, -124]],
     elevation: () => 0,
     cinematicCamera: () => 1,
     cinematicAvoidVehicle: pos => pos,
+    setCinematicSightline(from, to) { sightlines.push(from && to ? { from: from.clone(), to: to.clone() } : null); },
     spawn: () => ({ x: 0, z: -11 }),
   };
 
@@ -178,40 +180,61 @@ test('7-shot SB² opening cinematic spans 30-40s, transitions 2097 into Igùn St
   assert.equal(cinema.phase, 'repatriation');
   assert.ok(camera.position.z < repStartZ - 10, 'Shot 2 should glide cinematically down Igùn Street');
 
-  // Shot 3 — Introduce Venus (low-angle tracking shots, 12.0s -> 18.2s)
-  for (let i = 0; i < 14; i++) cinema.update(0.1); // t = 12.4 (heels)
+  // Shot 3 — Introduce Venus (slightly low-angle 3/4 bubblegum close-up with slow push-in, 12.0s -> 18.2s)
+  for (let i = 0; i < 13; i++) cinema.update(0.1); // t = 12.1 (entry frame of Shot 3)
   assert.equal(cinema.shot, 3);
   assert.equal(cinema.phase, 'venus');
-  assert.equal(cinema.subshot, 'heels');
-  const heelsCamY = camera.position.y;
-  const heelsTargetY = controls.target.y;
-  assert.ok(cinema.heelEmphasis > 1.5, 'heel clicks should be emphasized during low heels tracking shot');
-  assert.equal(poses.at(-1).walking, true);
+  assert.equal(cinema.subshot, 'portrait');
+  const shot3EntryPose = poses.at(-1);
+  assert.equal(shot3EntryPose.visible, true);
+  assert.equal(shot3EntryPose.walking, false, 'Shot 3 should play Venus idle bubblegum animation rather than walking');
+  assert.equal(shot3EntryPose.options?.resetIdle, true, 'Shot 3 should start idle bubblegum animation cleanly on entry');
+  assert.equal(shot3EntryPose.options?.gumAudio, true, 'Shot 3 should enable existing bubblegum pop audio');
+  const startCamPos = camera.position.clone();
+  const startTargetPos = controls.target.clone();
+  const startDist = startCamPos.distanceTo(startTargetPos);
+  const startFov = camera.fov;
+  const startYawAngle = Math.atan2(startCamPos.x - shot3EntryPose.pos.x, startCamPos.z - shot3EntryPose.pos.z);
+  assert.ok(startCamPos.y < startTargetPos.y, 'Shot 3 should frame Venus from a slightly low angle');
+  assert.ok(Math.abs(startYawAngle) > 0.3 && Math.abs(startYawAngle) < 0.75,
+    `Shot 3 should be a three-quarter close-up rather than straight-on (yaw=${startYawAngle.toFixed(2)} rad)`);
+  assert.ok(sightlines.at(-1) !== null, 'Shot 3 should guard foreground traffic sightline');
 
-  for (let i = 0; i < 48; i++) cinema.update(0.1); // t = 17.2 (portrait)
+  for (let i = 0; i < 49; i++) cinema.update(0.1); // t = 17.0 (late push-in)
   assert.equal(cinema.phase, 'venus');
   assert.equal(cinema.subshot, 'portrait');
-  assert.ok(camera.position.y > heelsCamY + 4, 'camera should rise from heels close-up to portrait reveal');
-  assert.ok(controls.target.y > heelsTargetY + 4, 'focus target should rise across Venus');
+  assert.equal(poses.at(-1).walking, false);
+  const endCamPos = camera.position.clone();
+  const endTargetPos = controls.target.clone();
+  const endDist = endCamPos.distanceTo(endTargetPos);
+  assert.ok(endDist < startDist - 1.0, `Shot 3 should slowly push in toward Venus (${startDist.toFixed(2)} -> ${endDist.toFixed(2)})`);
+  assert.ok(endCamPos.y < endTargetPos.y, 'Shot 3 should maintain slightly low angle through the push-in');
+  assert.ok(camera.fov <= startFov, 'Shot 3 FOV should tighten subtly or hold steady during push-in');
+  const endVisibleHeight = 2 * endDist * Math.tan((camera.fov * Math.PI) / 360) * 0.82;
+  assert.ok(endVisibleHeight >= player.height * 0.5,
+    `Shot 3 must keep full face, crown, and upper shoulders visible inside letterbox bars (visible=${endVisibleHeight.toFixed(2)})`);
 
-  // Shot 4 — Introduce the Sisterhood (18.2s -> 24.4s)
+  // Shot 4 — Introduce the Sisterhood (ground-level leg/foot view of clockwise procession, 18.2s -> 24.4s)
   for (let i = 0; i < 20; i++) cinema.update(0.1); // t = 19.2
   assert.equal(cinema.shot, 4);
   assert.equal(cinema.phase, 'sisterhood');
   assert.equal(cinema.subshot, 'formation');
-  assert.equal(poses.at(-1).walking, false);
+  assert.ok(sightlines.at(-1) !== null, 'Shot 4 should maintain its formation sightline guard');
+  assert.equal(poses.at(-1).walking, false, 'Venus should remain stationary in idle at the center');
   assert.equal(poses.at(-1).yaw, 0);
   for (const id of ['sb2-2', 'sb2-3', 'sb2-4', 'sb2-5', 'sb2-6', 'sb2-7']) {
     assert.equal(memberPoses.get(id)?.visible, true, `${id} should be positioned visibly in Shot 4 when supplied`);
   }
   const shot4Fov = camera.fov;
+  const shot4CamY = camera.position.y;
 
-  // Shot 5 — Collective Ambition (wider lower-body 3/4 continuation, 24.4s -> 29.8s)
+  // Shot 5 — Collective Ambition (hard cut to elevated, oblique wide-angle formation reveal, 24.4s -> 29.8s)
   for (let i = 0; i < 62; i++) cinema.update(0.1); // t = 25.4
   assert.equal(cinema.shot, 5);
   assert.equal(cinema.phase, 'ambition');
   assert.equal(cinema.subshot, 'closeup');
-  assert.ok(camera.fov > shot4Fov, 'Shot 5 should widen the framing to show waists, legs and feet');
+  assert.ok(camera.fov > shot4Fov + 20, 'Shot 5 should widen to reveal the full 7-character circular formation');
+  assert.ok(camera.position.y > shot4CamY + player.height * 1.5, 'Shot 5 should cut to an elevated vantage above the procession');
 
   // Shot 6 — Unconditional Repatriation (golden Bronze orbital close-up, 29.8s -> 35.6s)
   for (let i = 0; i < 55; i++) cinema.update(0.1); // t = 30.9
@@ -348,7 +371,13 @@ test('IntroCinematicOverlay renders exact 7-shot SB² narrative copy, superscrip
   assert.match(repatriationHtml, /All looted Benin Bronzes have been repatriated from Western museums to Igùn Street, Benin City\./);
   assert.match(repatriationHtml, /class="intro-skip-control"/);
 
-  // Shot 3 — Introduce Venus (without revealing BBL ambitions yet)
+  // Shot 3 — Introduce Venus (title waits briefly for bubblegum idle to open, then reveals during animation)
+  const venusEarlyHtml = renderToStaticMarkup(React.createElement(Overlay, {
+    ...baseProps,
+    state: { ...introMod.computeIntroSnapshot(12.4), active: true, replay: false },
+  }));
+  assert.match(venusEarlyHtml, /intro-kinetic-word[^>]*data-visible="false"[^>]*>VENUS<\/h1>/);
+
   const venusHtml = renderToStaticMarkup(React.createElement(Overlay, {
     ...baseProps,
     state: { ...introMod.computeIntroSnapshot(14.5), active: true, replay: false },
@@ -534,17 +563,31 @@ test('mission briefing frames a wider unobstructed shot of Venus, guards foregro
   assert.equal(posed.at(-1).walking, false);
   assert.equal(posed.at(-1).yaw, Math.PI, 'Venus should face down Igùn Street during briefing');
 
-  // Step through the 360° briefing orbit and verify it orbits around to the opposite side without pulling out first,
-  // then settles directly into the third-person gameplay pose.
+  // Step through the 360° briefing orbit and verify it orbits smoothly around Venus with monotonic pitch
+  // and gradual viewOffset settling—no downward dip followed by an upward jerk after the orbit finishes.
   let minZOffset = Infinity;
   let maxXOffset = -Infinity;
   let minXOffset = Infinity;
+  let prevPitch = null;
+  let prevOffsetY = 0;
+  let maxOffsetStep = 0;
   for (let i = 0; i < 55; i++) {
     cinematic.update(0.1);
     minZOffset = Math.min(minZOffset, camera.position.z - venusZ);
     maxXOffset = Math.max(maxXOffset, camera.position.x - venusX);
     minXOffset = Math.min(minXOffset, camera.position.x - venusX);
+    const horiz = Math.hypot(camera.position.x - controls.target.x, camera.position.z - controls.target.z);
+    const pitch = Math.atan2(controls.target.y - camera.position.y, horiz);
+    if (prevPitch !== null) {
+      assert.ok(pitch <= prevPitch + 1e-4, `briefing orbit pitch should not jerk upward (${prevPitch} -> ${pitch})`);
+    }
+    prevPitch = pitch;
+    const currentOffsetY = viewOffsets.at(-1)?.y ?? 0;
+    assert.ok(currentOffsetY <= prevOffsetY + 1e-4, 'viewOffset.y should progress monotonically');
+    maxOffsetStep = Math.max(maxOffsetStep, Math.abs(currentOffsetY - prevOffsetY));
+    prevOffsetY = currentOffsetY;
   }
+  assert.ok(maxOffsetStep < 3.5, `viewOffset should glide smoothly across the orbit instead of jerking at the end (max step ${maxOffsetStep})`);
   assert.ok(minZOffset < -20, 'briefing 360 orbit must sweep around to the front of Venus');
   assert.ok(maxXOffset > 20 && minXOffset < -20, 'briefing 360 orbit must sweep both sides of Venus');
   assert.ok(camera.position.distanceTo(gameplayTargetPose.position) < 0.05, 'briefing 360 orbit must settle directly into gameplay pose');

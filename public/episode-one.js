@@ -2,7 +2,7 @@ import { createGumAudio } from '/episode-one/gum-audio.js?v=realistic-pop-only';
 import { createBblCinematic } from '/episode-one/bbl-cinematic.js?v=realistic-door-v1';
 import { createClinicDoor } from '/episode-one/clinic-door.js?v=realistic-door-v1';
 import { playClinicDoorSound } from '/episode-one/clinic-door-audio.js?v=realistic-door-v1';
-import { createIntroCinematic } from '/episode-one/intro-cinematic.js?v=sb2-cinematic-v4';
+import { createIntroCinematic } from '/episode-one/intro-cinematic.js?v=sb2-cinematic-v10';
 import { createAuctionChances } from '/episode-one/auction-chances.js?v=sb2-phase4a-v1';
 import { createNotifications } from '/episode-one/notifications.js?v=starred-bronzes-v1';
 import { createBehaviorCoach } from '/episode-one/behavior-coach.js?v=sb2-phase4a-v1';
@@ -13,7 +13,7 @@ import { createCupidEncirclementAudio } from '/episode-one/cupid-encirclement-au
 import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js?v=45-105';
 import { createStreetAudio } from '/episode-one/street-audio.js';
 import { publishRestitutionPaPose } from '/episode-one/restitution-pa-audio.js?v=restitution-pa-v1';
-import { createIgunStreet } from '/episode-one/igun-street.js?v=restitution-pa-v3';
+import { createIgunStreet } from '/episode-one/igun-street.js?v=restitution-pa-v4';
 import { attachMinimapCartography, computeWaypointEdgeIndicator } from '/episode-one/minimap-cartography.js?v=restitution-fm-v2';
 import { createTacticalMap } from '/episode-one/tactical-map.js?v=starred-bronzes-v1';
 import { createHeelClick } from '/episode-one/heel-click.js?v=intro-emphasis-v1';
@@ -30,7 +30,7 @@ import { createCupidFinishes, finishCupidMesh, chooseCupidColor, chooseOrangeCup
 import { createStylePreview } from '/episode-one/style-preview.js?v=medals';
 import { createVenusStyle } from '/episode-one/venus-style.js?v=sb2-cinematic-v1';
 import { createPlayerMenu } from '/episode-one/player-menu.js?v=hud-refinement-v1';
-import { createIdiaPlayer, MODEL_URL, Q_MODEL_URL } from '/episode-one/idia-player.js?v=sb2-characters-v1';
+import { createIdiaPlayer, MODEL_URL, Q_MODEL_URL } from '/episode-one/idia-player.js?v=sb2-characters-v6';
 import { createInteractionPromptController } from '/episode-one/interaction-prompts.js?v=starred-bronzes-v1';
 import { createStarredBronzesStore, starIconSvg, resolveBronzeThumbnail } from '/episode-one/starred-bronzes.js?v=starred-bronzes-v1';
 import { sb2ColorPresets } from '/episode-one/sb2-presets.js?v=sb2-characters-v1';
@@ -2375,12 +2375,29 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
             SkeletonUtils,
             modelUrls: { B: MODEL_URL, Q: Q_MODEL_URL },
         });
+        const venusThreatContext = { guards, encircled: false, harassing: false, enabled: false };
         idiaPlayer = createIdiaPlayer({
             contacts,
             style: venusStyle,
             street, roofCargoHeight,
             jumpBoost: () => (encirclement.shouldBoostJump(idiaPlayer?.visibleModel?.position) ? 8.8 : 0),
             isEncircled: () => encirclement.isTrapped(),
+            getThreatContext: () => {
+                venusThreatContext.guards = guards;
+                venusThreatContext.encircled = encirclement.isTrapped();
+                venusThreatContext.harassing = encirclement.isHarassing();
+                venusThreatContext.enabled = Boolean(
+                    !exploring &&
+                    cupidEntranceComplete &&
+                    !introCinematic?.active &&
+                    !bblCinematic?.active &&
+                    !sb2DevPreview?.active &&
+                    !cameraFocusTransition &&
+                    fundDialog.dataset.phase !== 'decision' &&
+                    fundDialog.dataset.phase !== 'complete',
+                );
+                return venusThreatContext;
+            },
             onRelocate: () => {
                 cupidRingAudio.stop();
                 encirclement.reset(guards);
@@ -4056,7 +4073,8 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
                 const delta = Math.min(clock.getDelta(), 0.1);
                 if (document.hidden) return;
                 introCinematic.update(delta);
-                street.advanceTraffic(delta, idiaPlayer.visibleModel?.position, [], false, settings.reduced, true);
+                const trafficScale = introCinematic.phase === 'venus' ? 0.25 : 1;
+                street.advanceTraffic(delta * trafficScale, idiaPlayer.visibleModel?.position, [], false, settings.reduced, true);
                 renderEpisodeFrame();
                 return;
             }
@@ -4278,8 +4296,15 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
         function resizeSceneRenderer() {
             const width = container.clientWidth || window.innerWidth;
             const height = container.clientHeight || window.innerHeight;
-            if (introCinematic?.active) camera.clearViewOffset();
-            else frameGameplayCamera(width, height);
+            if (introCinematic?.active) {
+                if (introCinematic.phase === 'briefing' || introCinematic.phase === 'handoff') {
+                    introCinematic.update(0);
+                } else {
+                    camera.clearViewOffset();
+                }
+            } else {
+                frameGameplayCamera(width, height);
+            }
             renderer.setSize(width, height, false);
         }
 

@@ -406,3 +406,33 @@ test('spring arm recovery is consistent across frame rates', () => {
   }
   close(recover(30), recover(144));
 });
+
+test('cameraPose reads resting gameplay pose without mutating cameraBoom on passing vehicles', () => {
+  const traffic = [{ type: 'bus', width: 2.0, length: 4.5, x: 0, z: -3.5, a: 0 }];
+  const m = fixture(traffic);
+  const poseDuringTraffic = m.cameraPose();
+  close(poseDuringTraffic.distance, 7.8);
+  traffic.length = 0;
+  // Because cameraPose did not latch cameraBoom downward, gameplay camera starts at full boom immediately.
+  close(m.camera(0).distance, 7.8);
+});
+
+test('setActorHeight keeps pre-step 360 camera pose identical to first gameplay frame at worldScale 16', () => {
+  const worldScale = 16.0;
+  const actorHeight = 11 / worldScale;
+  const m = fixture([], { worldScale });
+  m.setActorHeight(actorHeight);
+  m.reset(3.7, -4.7, 0);
+
+  const briefingEndPose = m.cameraPose([], actorHeight);
+  const handoffPose = m.camera(0, []);
+  m.step(1 / 60, new Set(), false, actorHeight);
+  const firstGameplayPose = m.camera(1 / 60, []);
+
+  close(briefingEndPose.y, handoffPose.y, 1e-6);
+  close(handoffPose.y, firstGameplayPose.y, 1e-6);
+  close(briefingEndPose.distance, firstGameplayPose.distance, 1e-6);
+  close(briefingEndPose.pitch, firstGameplayPose.pitch, 1e-6);
+});
+
+

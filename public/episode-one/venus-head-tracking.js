@@ -1,0 +1,588 @@
+// Context-aware procedural head and neck tracking for Venus.
+// Operates additively on top of Venus's existing skeletal animations (idle/walk/hop)
+// using her existing neck.x -> head.x (or neck -> head) rig bones, without affecting
+// player movement, camera orientation, or scripted cinematics.
+
+export const HEAD_TRACKING_CONFIG = Object.freeze({
+  awarenessRange: 42,
+  closeThreatRange: 24,
+  immediateRange: 16,
+  sideMinYaw: 0.42, // ~24 deg
+  behindMinYaw: 2.12, // ~121 deg
+  maxSideYaw: 1.02, // ~58 deg combined neck + head
+  maxOverShoulderYaw: 1.26, // ~72 deg combined neck + head
+  maxSingleBoneYaw: 0.78, // ~45 deg fallback when no neck bone exists
+  maxPitchUp: -0.24, // ~-14 deg
+  maxPitchDown: 0.34, // ~+19.5 deg
+  maxRoll: 0.075, // ~4.3 deg subtle posture tilt
+  neckYawShare: 0.38,
+  neckPitchShare: 0.35,
+  turnLambda: 5.4,
+  returnLambda: 3.7,
+  maxYawSpeed: 2.55, // rad/s cap prevents rapid snaps
+  maxPitchSpeed: 1.55, // rad/s cap
+  maxRollSpeed: 0.9,
+});
+
+function clamp(value, lo, hi) {
+  return Math.max(lo, Math.min(hi, value));
+}
+
+function cleanBoneName(name) {
+  return String(name || '').replace(/[^a-z0-9]/gi, '').toLowerCase();
+}
+
+function moveToward(current, target, maxDelta) {
+  const diff = target - current;
+  if (Math.abs(diff) <= maxDelta) return target;
+  return current + Math.sign(diff) * maxDelta;
+}
+
+/**
+ * Audits a character rig to locate Venus's head and neck bones.
+ * Prefers the exact parent neck bone of the resolved head bone so multi-armature
+ * assets (e.g., Quadruped Q) always bind a matching neck -> head chain.
+ */
+export function resolveHeadNeckBones(model, preferredHeadBone = null) {
+  let headBone = preferredHeadBone || null;
+  let fallbackNeck = null;
+
+  if (model && typeof model.traverse === 'function') {
+    model.traverse(node => {
+      if (!node?.isBone) return;
+      const clean = cleanBoneName(node.name);
+      if (!headBone) {
+        if (/^(?:mixamorig\d*|def|bip01)?headx$/.test(clean)) headBone = node;
+        else if (/^(?:mixamorig\d*|def|bip01)?head$/.test(clean)) headBone = node;
+      } else if (
+        !preferredHeadBone &&
+        !/headx$/.test(cleanBoneName(headBone.name)) &&
+        /^(?:mixamorig\d*|def|bip01)?headx$/.test(clean)
+      ) {
+        headBone = node;
+      }
+      if (!fallbackNeck) {
+        if (/^(?:mixamorig\d*|def|bip01)?neckx$/.test(clean)) fallbackNeck = node;
+        else if (/^(?:mixamorig\d*|def|bip01)?neck(?:0?1)?$/.test(clean)) fallbackNeck = node;
+      } else if (
+        !/neckx$/.test(cleanBoneName(fallbackNeck.name)) &&
+        /^(?:mixamorig\d*|def|bip01)?neckx$/.test(clean)
+      ) {
+        fallbackNeck = node;
+      }
+    });
+  }
+
+  let neckBone = null;
+  if (headBone?.parent?.isBone && /neck/i.test(headBone.parent.name || '')) {
+    neckBone = headBone.parent;
+  } else if (fallbackNeck && fallbackNeck !== headBone) {
+    neckBone = fallbackNeck;
+  }
+
+  return { headBone, neckBone };
+}
+
+/**
+ * Checks whether an AnimationClip keyframes rotation on a specific bone.
+ */
+export function clipTargetsBoneRotation(clip, boneName) {
+  if (!clip || !Array.isArray(clip.tracks) || !boneName) return false;
+  const exact = `${boneName}.quaternion`;
+  const dotSuffix = `.${exact}`;
+  for (const track of clip.tracks) {
+    const name = track?.name;
+    if (!name) continue;
+    if (name === exact || name.endsWith(dotSuffix)) return true;
+  }
+  return false;
+}
+
+/**
+ * Creates a procedural context-aware head/neck look-at controller for Venus.
+ * Reuses live CUPID guard arrays and encirclement state without per-frame allocations.
+ */
+export function createVenusHeadTracker({ THREE, random = Math.random, config = {} } = {}) {
+  const cfg = { ...HEAD_TRACKING_CONFIG, ...config };
+
+  // Pre-allocated math scratch objects (zero GC in render loop).
+  const rootWorldQuat = new THREE.Quaternion();
+  const rootWorldQuatInv = new THREE.Quaternion();
+  const parentWorldQuat = new THREE.Quaternion();
+  const parentWorldQuatInv = new THREE.Quaternion();
+  const worldDeltaQuat = new THREE.Quaternion();
+  const localDeltaQuat = new THREE.Quaternion();
+  const additiveEuler = new THREE.Euler(0, 0, 0, 'YXZ');
+  const headWorldPos = new THREE.Vector3();
+
+  // Reusable candidate pool (typical CUPID count is 4-10).
+  const candidatePool = [];
+  let candidateCount = 0;
+
+  let mode = 'idle'; // 'idle' | 'glancing' | 'returning'
+  let activeGuardId = null;
+  let lastGuardId = null;
+  let activeContext = 'none'; // 'none' | 'side' | 'behind' | 'surrounded' | 'front'
+  let holdTimer = 0;
+  let pauseTimer = 0.45;
+  let cooldownSinceGlance = 0;
+  let shoulderBias = 1;
+
+  // Current smoothed combined angles (radians) in Venus character space.
+  let currentYaw = 0;
+  let currentPitch = 0;
+  let currentRoll = 0;
+  let targetYaw = 0;
+  let targetPitch = 0;
+  let targetRoll = 0;
+
+  // Track last applied bone deltas so rigs without keyframed head/neck tracks never drift.
+  let appliedToHead = null;
+  let appliedToNeck = null;
+  const lastHeadDelta = new THREE.Quaternion();
+  const lastNeckDelta = new THREE.Quaternion();
+  const undoQuat = new THREE.Quaternion();
+
+  function randRange(min, max) {
+    const raw = random();
+    const r = Number.isFinite(raw) ? clamp(raw, 0, 1) : 0.5;
+    return min + (max - min) * r;
+  }
+
+  function reset({ immediate = true } = {}) {
+    mode = 'idle';
+    activeGuardId = null;
+    lastGuardId = null;
+    activeContext = 'none';
+    holdTimer = 0;
+    pauseTimer = 0.45;
+    cooldownSinceGlance = 0;
+    targetYaw = 0;
+    targetPitch = 0;
+    targetRoll = 0;
+    if (immediate) {
+      currentYaw = 0;
+      currentPitch = 0;
+      currentRoll = 0;
+      appliedToHead = null;
+      appliedToNeck = null;
+      lastHeadDelta.identity();
+      lastNeckDelta.identity();
+    }
+  }
+
+  function nextCandidateSlot() {
+    if (candidateCount >= candidatePool.length) {
+      candidatePool.push({
+        id: null,
+        dist: 0,
+        relYaw: 0,
+        relPitch: 0,
+        sector: 'front',
+        approaching: false,
+        encircling: false,
+        score: 0,
+      });
+    }
+    return candidatePool[candidateCount++];
+  }
+
+  function evaluateCandidates({
+    guards,
+    venusPos,
+    venusYaw,
+    venusEyeY,
+    encircled = false,
+  }) {
+    candidateCount = 0;
+    if (!Array.isArray(guards) || !guards.length || !venusPos) {
+      return { closeCount: 0, urgentCandidate: null, closest: null };
+    }
+
+    const fwdX = Math.sin(venusYaw);
+    const fwdZ = Math.cos(venusYaw);
+    // Right-handed Y-up: up(0,1,0) x fwd(sin,0,cos) = (cos, 0, -sin) = Venus's left.
+    const leftX = Math.cos(venusYaw);
+    const leftZ = -Math.sin(venusYaw);
+
+    let closeCount = 0;
+    let urgentCandidate = null;
+    let closest = null;
+
+    for (let i = 0; i < guards.length; i++) {
+      const g = guards[i];
+      if (!g || !g.model || !g.model.visible) continue;
+      if (g.state === 'hidden' || g.state === 'waiting') continue;
+      const gp = g.model.position;
+      if (!gp) continue;
+
+      const dx = gp.x - venusPos.x;
+      const dz = gp.z - venusPos.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist > cfg.awarenessRange || dist < 0.05) continue;
+
+      const fwdDot = dx * fwdX + dz * fwdZ;
+      const leftDot = dx * leftX + dz * leftZ;
+      const relYaw = Math.atan2(leftDot, fwdDot);
+      const absYaw = Math.abs(relYaw);
+
+      let sector = 'front';
+      if (absYaw > cfg.behindMinYaw) sector = 'behind';
+      else if (absYaw > cfg.sideMinYaw) sector = 'side';
+
+      let approaching = false;
+      if (g.previousPosition) {
+        const prevDist = Math.hypot(g.previousPosition.x - venusPos.x, g.previousPosition.z - venusPos.z);
+        approaching = prevDist - dist > 0.015;
+      }
+
+      const guardEyeY = gp.y + (Number.isFinite(g.bodyHeight) && g.bodyHeight > 0 ? g.bodyHeight * 0.82 : 6.0);
+      // Positive X rotation tilts head downward in +Z-forward Y-up space.
+      const relPitch = Math.atan2(venusEyeY - guardEyeY, Math.max(dist, 3.0));
+
+      const proximity = clamp(1 - dist / cfg.awarenessRange, 0, 1);
+      let score = proximity * proximity * 1.4;
+      const isEncircling = Boolean(g.encircling || g.encirclementManaged);
+      if (isEncircling) score += 0.42;
+      if (approaching) score += 0.34;
+      if (sector === 'side') score += 0.22;
+      else if (sector === 'front' && dist <= cfg.closeThreatRange) score += 0.28;
+      else if (sector === 'behind' && (approaching || isEncircling || dist <= cfg.closeThreatRange)) score += 0.14;
+
+      const slot = nextCandidateSlot();
+      slot.id = g.id ?? i;
+      slot.dist = dist;
+      slot.relYaw = relYaw;
+      slot.relPitch = relPitch;
+      slot.sector = sector;
+      slot.approaching = approaching;
+      slot.encircling = isEncircling;
+      slot.score = score;
+
+      if (dist <= cfg.closeThreatRange) {
+        closeCount++;
+        if (sector !== 'behind' && (dist <= cfg.immediateRange || approaching)) {
+          if (!urgentCandidate || dist < urgentCandidate.dist) {
+            urgentCandidate = slot;
+          }
+        }
+      }
+
+      if (!closest || dist < closest.dist) {
+        closest = slot;
+      }
+    }
+
+    if (encircled && candidateCount > 0) {
+      closeCount = Math.max(closeCount, candidateCount);
+    }
+
+    return { closeCount, urgentCandidate, closest };
+  }
+
+  function findCandidateById(id) {
+    if (id === null || id === undefined) return null;
+    for (let i = 0; i < candidateCount; i++) {
+      if (candidatePool[i].id === id) return candidatePool[i];
+    }
+    return null;
+  }
+
+  function pickNextTarget({ surrounded, avoidId = null }) {
+    let best = null;
+    let bestScore = -Infinity;
+    let fallback = null;
+    let fallbackScore = -Infinity;
+
+    for (let i = 0; i < candidateCount; i++) {
+      const c = candidatePool[i];
+      // Ignore passive distant CUPIDs far behind Venus when she is not being pursued or surrounded.
+      if (!surrounded && c.sector === 'behind' && !c.approaching && !c.encircling && c.dist > cfg.closeThreatRange) {
+        continue;
+      }
+      // Slight preference against glancing at the exact same CUPID twice when surrounded.
+      if (c.score > fallbackScore) {
+        fallback = c;
+        fallbackScore = c.score;
+      }
+      if (avoidId !== null && c.id === avoidId) continue;
+      if (c.score > bestScore) {
+        best = c;
+        bestScore = c.score;
+      }
+    }
+
+    return best || fallback;
+  }
+
+  function computeAnglesForCandidate(candidate, context, hasNeck) {
+    if (!candidate) return { yaw: 0, pitch: 0, roll: 0 };
+
+    const yawLimit = hasNeck
+      ? (context === 'behind' ? cfg.maxOverShoulderYaw : cfg.maxSideYaw)
+      : cfg.maxSingleBoneYaw;
+
+    let desiredYaw;
+    if (context === 'behind') {
+      // Over-the-shoulder glance: turn toward the side the pursuing CUPID leans toward.
+      const sign = Math.abs(Math.sin(candidate.relYaw)) > 0.16
+        ? Math.sign(candidate.relYaw)
+        : shoulderBias;
+      desiredYaw = sign * yawLimit;
+    } else {
+      desiredYaw = clamp(candidate.relYaw, -yawLimit, yawLimit);
+    }
+
+    const desiredPitch = clamp(candidate.relPitch * 0.65, cfg.maxPitchUp, cfg.maxPitchDown);
+    // Subtle natural counter-tilt during stronger side / over-the-shoulder glances.
+    const yawRatio = clamp(desiredYaw / Math.max(0.01, yawLimit), -1, 1);
+    const desiredRoll = -yawRatio * cfg.maxRoll * (context === 'behind' ? 1.0 : 0.6);
+
+    return { yaw: desiredYaw, pitch: desiredPitch, roll: desiredRoll };
+  }
+
+  function applyBoneRotation(bone, yaw, pitch, roll, isAnimated, lastDeltaRef, prevBoneRef) {
+    if (!bone || !bone.parent) return null;
+
+    // If the active clip does NOT keyframe this bone's rotation, undo our prior frame's delta first.
+    if (!isAnimated && prevBoneRef === bone) {
+      undoQuat.copy(lastDeltaRef).invert();
+      bone.quaternion.premultiply(undoQuat);
+      bone.updateMatrixWorld(false);
+    }
+
+    if (Math.abs(yaw) < 1e-4 && Math.abs(pitch) < 1e-4 && Math.abs(roll) < 1e-4) {
+      lastDeltaRef.identity();
+      return bone;
+    }
+
+    additiveEuler.set(pitch, yaw, roll, 'YXZ');
+    // Character-root space additive rotation transformed cleanly into world space.
+    worldDeltaQuat.setFromEuler(additiveEuler);
+    worldDeltaQuat.premultiply(rootWorldQuat).multiply(rootWorldQuatInv);
+
+    // Transform world-space delta into bone.parent's local space so premultiply works on any rig orientation.
+    bone.parent.getWorldQuaternion(parentWorldQuat);
+    parentWorldQuatInv.copy(parentWorldQuat).invert();
+    localDeltaQuat.copy(parentWorldQuatInv).multiply(worldDeltaQuat).multiply(parentWorldQuat);
+
+    bone.quaternion.premultiply(localDeltaQuat);
+    bone.updateMatrixWorld(false);
+
+    lastDeltaRef.copy(localDeltaQuat);
+    return bone;
+  }
+
+  function update({
+    delta = 0,
+    enabled = true,
+    reducedMotion = false,
+    root,
+    headBone,
+    neckBone = null,
+    headAnimated = true,
+    neckAnimated = true,
+    venusPos,
+    venusYaw = 0,
+    venusHeight = 11,
+    guards = [],
+    encircled = false,
+    harassing = false,
+  }) {
+    if (!root || !headBone) {
+      return { mode: 'idle', context: 'none', targetId: null, yaw: 0, pitch: 0, roll: 0 };
+    }
+
+    const dt = Math.max(0, Math.min(Number.isFinite(delta) ? delta : 0, 0.1));
+    const hasNeck = Boolean(neckBone && neckBone !== headBone);
+
+    // Update world matrices once so bone parent transforms & eye height reflect the current animation frame.
+    root.updateMatrixWorld(true);
+    root.getWorldQuaternion(rootWorldQuat);
+    rootWorldQuatInv.copy(rootWorldQuat).invert();
+    headBone.getWorldPosition(headWorldPos);
+    const venusEyeY = Number.isFinite(headWorldPos.y)
+      ? headWorldPos.y + venusHeight * 0.04
+      : (venusPos?.y ?? 0) + venusHeight * 0.86;
+
+    if (!enabled) {
+      mode = 'returning';
+      activeGuardId = null;
+      activeContext = 'none';
+      targetYaw = 0;
+      targetPitch = 0;
+      targetRoll = 0;
+    } else {
+      const { closeCount, urgentCandidate } = evaluateCandidates({
+        guards,
+        venusPos,
+        venusYaw,
+        venusEyeY,
+        encircled,
+      });
+
+      const surrounded = Boolean(encircled || closeCount >= 2);
+      cooldownSinceGlance += dt;
+
+      if (candidateCount === 0) {
+        if (mode === 'glancing') {
+          mode = 'returning';
+          activeGuardId = null;
+          activeContext = 'none';
+        }
+        targetYaw = 0;
+        targetPitch = 0;
+        targetRoll = 0;
+      } else if (mode === 'glancing') {
+        const current = findCandidateById(activeGuardId);
+        holdTimer -= dt;
+        if (!current || holdTimer <= 0) {
+          lastGuardId = activeGuardId;
+          activeGuardId = null;
+          cooldownSinceGlance = 0;
+
+          if (surrounded && candidateCount >= 2) {
+            // Brief natural beat before shifting gaze to another surrounding CUPID.
+            mode = 'idle';
+            activeContext = 'surrounded';
+            pauseTimer = randRange(0.28, 0.65);
+            targetYaw = currentYaw * 0.35;
+            targetPitch = 0;
+            targetRoll = 0;
+          } else {
+            mode = 'returning';
+            const wasBehind = activeContext === 'behind';
+            activeContext = 'none';
+            pauseTimer = wasBehind
+              ? randRange(1.75, 3.25)
+              : (harassing ? randRange(0.75, 1.45) : randRange(1.05, 2.2));
+            targetYaw = 0;
+            targetPitch = 0;
+            targetRoll = 0;
+          }
+        } else {
+          // Gently track the chosen CUPID while holding the glance (respecting anatomical limits).
+          const desired = computeAnglesForCandidate(current, activeContext, hasNeck);
+          const motionScale = reducedMotion ? 0.55 : 1;
+          targetYaw = desired.yaw * motionScale;
+          targetPitch = desired.pitch * motionScale;
+          targetRoll = desired.roll * motionScale;
+        }
+      } else {
+        if (mode === 'returning' && Math.abs(currentYaw) < 0.025 && Math.abs(currentPitch) < 0.025) {
+          mode = 'idle';
+        }
+
+        if (mode === 'idle') {
+          pauseTimer -= dt;
+          // Only allow an urgent side/front interrupt for a *different* newly approaching CUPID
+          // so Venus always takes a natural forward pause before glancing at the same CUPID again.
+          const allowUrgentInterrupt = Boolean(
+            urgentCandidate &&
+            urgentCandidate.id !== lastGuardId &&
+            cooldownSinceGlance >= 0.55
+          );
+          if (pauseTimer <= 0 || allowUrgentInterrupt) {
+            const avoidId = surrounded && candidateCount >= 2 ? lastGuardId : null;
+            const picked = pickNextTarget({ surrounded, avoidId });
+            if (picked) {
+              activeGuardId = picked.id;
+              if (surrounded) {
+                activeContext = picked.sector === 'behind' ? 'behind' : 'surrounded';
+              } else if (picked.sector === 'behind') {
+                activeContext = 'behind';
+                shoulderBias = -shoulderBias;
+              } else if (picked.sector === 'side') {
+                activeContext = 'side';
+              } else {
+                activeContext = 'front';
+              }
+
+              mode = 'glancing';
+              holdTimer = activeContext === 'behind'
+                ? randRange(0.68, 1.12)
+                : activeContext === 'surrounded'
+                  ? randRange(0.65, 1.2)
+                  : randRange(0.68, 1.18);
+
+              const desired = computeAnglesForCandidate(picked, activeContext, hasNeck);
+              const motionScale = reducedMotion ? 0.55 : 1;
+              targetYaw = desired.yaw * motionScale;
+              targetPitch = desired.pitch * motionScale;
+              targetRoll = desired.roll * motionScale;
+            } else {
+              pauseTimer = randRange(0.6, 1.2);
+              targetYaw = 0;
+              targetPitch = 0;
+              targetRoll = 0;
+            }
+          } else {
+            targetYaw = 0;
+            targetPitch = 0;
+            targetRoll = 0;
+          }
+        } else {
+          // Returning smoothly to forward-facing pose.
+          targetYaw = 0;
+          targetPitch = 0;
+          targetRoll = 0;
+        }
+      }
+    }
+
+    // Frame-rate independent exponential damping + angular velocity cap for organic human movement.
+    const lambda = mode === 'glancing' ? cfg.turnLambda : cfg.returnLambda;
+    const blend = 1 - Math.exp(-lambda * dt);
+    const speedScale = reducedMotion ? 0.65 : 1;
+    const desiredNextYaw = currentYaw + (targetYaw - currentYaw) * blend;
+    const desiredNextPitch = currentPitch + (targetPitch - currentPitch) * blend;
+    const desiredNextRoll = currentRoll + (targetRoll - currentRoll) * blend;
+
+    currentYaw = moveToward(currentYaw, desiredNextYaw, cfg.maxYawSpeed * speedScale * dt);
+    currentPitch = moveToward(currentPitch, desiredNextPitch, cfg.maxPitchSpeed * speedScale * dt);
+    currentRoll = moveToward(currentRoll, desiredNextRoll, cfg.maxRollSpeed * speedScale * dt);
+
+    // Snap tiny residuals to exact 0 when returning to neutral.
+    if (mode !== 'glancing' && Math.abs(targetYaw) < 1e-4 && Math.abs(currentYaw) < 0.0015) currentYaw = 0;
+    if (mode !== 'glancing' && Math.abs(targetPitch) < 1e-4 && Math.abs(currentPitch) < 0.0015) currentPitch = 0;
+    if (mode !== 'glancing' && Math.abs(targetRoll) < 1e-4 && Math.abs(currentRoll) < 0.0015) currentRoll = 0;
+
+    // Distribute combined gaze angles anatomically between neck and head bones.
+    if (hasNeck) {
+      const neckYaw = currentYaw * cfg.neckYawShare;
+      const neckPitch = currentPitch * cfg.neckPitchShare;
+      const headYaw = currentYaw - neckYaw;
+      const headPitch = currentPitch - neckPitch;
+
+      appliedToNeck = applyBoneRotation(neckBone, neckYaw, neckPitch, 0, neckAnimated, lastNeckDelta, appliedToNeck);
+      appliedToHead = applyBoneRotation(headBone, headYaw, headPitch, currentRoll, headAnimated, lastHeadDelta, appliedToHead);
+    } else {
+      const clampedYaw = clamp(currentYaw, -cfg.maxSingleBoneYaw, cfg.maxSingleBoneYaw);
+      appliedToHead = applyBoneRotation(headBone, clampedYaw, currentPitch, currentRoll, headAnimated, lastHeadDelta, appliedToHead);
+    }
+
+    return {
+      mode,
+      context: activeContext,
+      targetId: activeGuardId,
+      yaw: currentYaw,
+      pitch: currentPitch,
+      roll: currentRoll,
+    };
+  }
+
+  return {
+    update,
+    reset,
+    get state() {
+      return {
+        mode,
+        context: activeContext,
+        targetId: activeGuardId,
+        yaw: currentYaw,
+        pitch: currentPitch,
+        roll: currentRoll,
+      };
+    },
+  };
+}

@@ -494,11 +494,11 @@ export default function IntroCinematicOverlay({
   const venusLocal = Math.max(0, state.time - INTRO_TIMING.venusStart);
   const showMeet =
     state.phase === 'venus' &&
-    venusLocal >= 0.6 &&
+    venusLocal >= 0.95 &&
     venusLocal <= INTRO_TIMING.venusDuration - 0.45;
   const showVenusName =
     state.phase === 'venus' &&
-    venusLocal >= 1.25 &&
+    venusLocal >= 1.6 &&
     venusLocal <= INTRO_TIMING.venusDuration - 0.4;
 
   const sisterhoodLocal = Math.max(0, state.time - INTRO_TIMING.sisterhoodStart);

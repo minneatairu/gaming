@@ -80,31 +80,102 @@ test('establishes seven permanent immutable SB² members with unique IDs, displa
   assert.equal(ids.size, 7);
 });
 
-test('randomization selects 1 to 7 unique SB² members, includes and excludes Venus across trials, and keeps Venus playable', () => {
-  // Deterministic LCG for reproducible coverage across 500 trials
+test('randomization uses the balanced 25/25/20/15/15 distribution across 1 to 5 BBLs, selects unique SB² members, and keeps Venus playable', () => {
+  assert.deepEqual(sisterhood.BENEFICIARY_COUNT_WEIGHTS, [
+    { count: 1, weight: 25 },
+    { count: 2, weight: 25 },
+    { count: 3, weight: 20 },
+    { count: 4, weight: 15 },
+    { count: 5, weight: 15 },
+  ]);
+
+  // Exact cumulative threshold checks (no floating-point boundary drift)
+  const boundaryCases = [
+    [0, 1],
+    [0.249999, 1],
+    [0.25, 2],
+    [0.499999, 2],
+    [0.5, 3],
+    [0.699999, 3],
+    [0.7, 4],
+    [0.849999, 4],
+    [0.85, 5],
+    [0.999999, 5],
+    [1, 5],
+    [-0.1, 1],
+    [Number.NaN, 1],
+  ];
+  for (const [input, expected] of boundaryCases) {
+    assert.equal(
+      sisterhood.selectRandomBeneficiaryCount(() => input),
+      expected,
+      `roll ${input} should map to ${expected} BBL(s)`,
+    );
+  }
+
+  // Deterministic LCG for reproducible distribution verification across 10,000 trials
   let seed = 42;
   const nextRand = () => {
     seed = (seed * 1664525 + 1013904223) >>> 0;
     return seed / 0x100000000;
   };
 
-  const countsSeen = new Set();
+  const trials = 10000;
+  const countTallies = new Map([
+    [1, 0],
+    [2, 0],
+    [3, 0],
+    [4, 0],
+    [5, 0],
+  ]);
+  const memberSelections = new Map(sisterhood.SISTERHOOD_MEMBERS.map(member => [member.id, 0]));
   let venusIncluded = 0;
   let venusExcluded = 0;
 
-  for (let i = 0; i < 500; i++) {
+  for (let i = 0; i < trials; i++) {
     const mission = sisterhood.createSisterhoodMission({ random: nextRand });
-    assert.ok(mission.beneficiaryCount >= 1 && mission.beneficiaryCount <= 7);
+    assert.ok(
+      mission.beneficiaryCount >= 1 && mission.beneficiaryCount <= 5,
+      `expected 1..5 beneficiaries, got ${mission.beneficiaryCount}`,
+    );
     assert.equal(mission.beneficiaries.length, mission.beneficiaryCount);
     assert.equal(mission.beneficiaryIds.length, mission.beneficiaryCount);
     assert.equal(new Set(mission.beneficiaryIds).size, mission.beneficiaryCount, 'no duplicate beneficiaries allowed');
     assert.equal(mission.playableLeaderId, 'sb2-venus');
-    countsSeen.add(mission.beneficiaryCount);
+
+    countTallies.set(mission.beneficiaryCount, (countTallies.get(mission.beneficiaryCount) ?? 0) + 1);
+    for (const id of mission.beneficiaryIds) {
+      memberSelections.set(id, (memberSelections.get(id) ?? 0) + 1);
+    }
     if (mission.beneficiaryIds.includes('sb2-venus')) venusIncluded += 1;
     else venusExcluded += 1;
   }
 
-  assert.deepEqual([...countsSeen].sort((a, b) => a - b), [1, 2, 3, 4, 5, 6, 7]);
+  const expectedShares = [
+    [1, 0.25],
+    [2, 0.25],
+    [3, 0.20],
+    [4, 0.15],
+    [5, 0.15],
+  ];
+  for (const [count, expectedShare] of expectedShares) {
+    const observedShare = (countTallies.get(count) ?? 0) / trials;
+    assert.ok(
+      Math.abs(observedShare - expectedShare) < 0.015,
+      `count ${count} share ${observedShare.toFixed(4)} drifted from expected ${expectedShare}`,
+    );
+  }
+
+  const oneOrTwoShare = ((countTallies.get(1) ?? 0) + (countTallies.get(2) ?? 0)) / trials;
+  assert.ok(
+    Math.abs(oneOrTwoShare - 0.5) < 0.02,
+    `1 or 2 BBLs combined share ${oneOrTwoShare.toFixed(4)} should be ~0.50`,
+  );
+
+  // Every permanent SB² member should be selected across trials with similar frequency
+  for (const member of sisterhood.SISTERHOOD_MEMBERS) {
+    assert.ok((memberSelections.get(member.id) ?? 0) > 0, `${member.id} should be selectable`);
+  }
   assert.ok(venusIncluded > 0, 'Venus should be selected in some playthroughs');
   assert.ok(venusExcluded > 0, 'Venus should be excluded in some playthroughs');
 });

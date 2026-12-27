@@ -154,6 +154,24 @@ export function getPossibleFundingTargets(unitCostUSD: number = DEFAULT_BBL_COST
   });
 }
 
+export type BeneficiaryCountWeight = Readonly<{
+  count: number;
+  weight: number;
+}>;
+
+export const BENEFICIARY_COUNT_WEIGHTS: readonly BeneficiaryCountWeight[] = Object.freeze([
+  Object.freeze({ count: 1, weight: 25 }),
+  Object.freeze({ count: 2, weight: 25 }),
+  Object.freeze({ count: 3, weight: 20 }),
+  Object.freeze({ count: 4, weight: 15 }),
+  Object.freeze({ count: 5, weight: 15 }),
+]);
+
+const TOTAL_BENEFICIARY_COUNT_WEIGHT = BENEFICIARY_COUNT_WEIGHTS.reduce(
+  (sum, entry) => sum + entry.weight,
+  0,
+);
+
 function normalizedRandom(random: () => number): number {
   const value = random();
   if (!Number.isFinite(value) || value < 0) return 0;
@@ -161,8 +179,18 @@ function normalizedRandom(random: () => number): number {
   return value;
 }
 
+export function selectRandomBeneficiaryCount(random: () => number = Math.random): number {
+  const roll = normalizedRandom(random) * TOTAL_BENEFICIARY_COUNT_WEIGHT;
+  let cumulative = 0;
+  for (const entry of BENEFICIARY_COUNT_WEIGHTS) {
+    cumulative += entry.weight;
+    if (roll < cumulative) return entry.count;
+  }
+  return BENEFICIARY_COUNT_WEIGHTS[BENEFICIARY_COUNT_WEIGHTS.length - 1].count;
+}
+
 export function selectRandomBeneficiaries(random: () => number = Math.random): SisterhoodMember[] {
-  const count = MIN_BENEFICIARIES + Math.floor(normalizedRandom(random) * MAX_BENEFICIARIES);
+  const count = selectRandomBeneficiaryCount(random);
   const pool = [...SISTERHOOD_MEMBERS];
   for (let i = pool.length - 1; i > 0; i--) {
     const swapIndex = Math.floor(normalizedRandom(random) * (i + 1));

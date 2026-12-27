@@ -1,4 +1,5 @@
 import { playerFootprint } from './character-contacts.js';
+import { createVenusHeadTracker, resolveHeadNeckBones, clipTargetsBoneRotation } from './venus-head-tracking.js?v=venus-head-track-v1';
 import { createIdiaMetalGlints, jewelryMeshes, shoeMeshes, legFootFocusFactor } from '/episode-one/idia-metal-glints.js?v=shoe-flares-v1';
 import { finishUnlockedPlayer } from '/episode-one/cast.js?v=chameleon-cupid-color-v1';
 import { applyIdiaSilver, applyIdiaFit } from '/episode-one/idia-fits.js?v=q-materials';
@@ -10,8 +11,6 @@ export const MODEL_URL = 'https://pub-36e8ee32ae6c4abcbbbdc04c56be492c.r2.dev/bi
 export const PLAYER_HEIGHT = 11;
 const MIN_CAMERA_DISTANCE = 32;
 const ENTRANCE_ENTRY_SECONDS = 0.75;
-const ENTRANCE_ORBIT_SECONDS = 4;
-const ENTRANCE_PULLBACK_START = 2.8;
 const ENTRANCE_TOTAL_SECONDS = 5.2;
 
 const WALK_SPEED = 2.2; // metres per second
@@ -31,10 +30,11 @@ const movementKeys = new Map([
   ['KeyD', 'right'], ['ArrowRight', 'right'],
 ]);
 
-export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world, camera, controls, groundLevel, silverEnvMap, createMetalEnvMap, applyRimGlow, applyCastFill, cupidColor, reducedMotion = () => false, allowed, canMove, ownsCamera = () => true, street, roofCargoHeight, jumpBoost, isEncircled = () => false, contacts, onRelocate, status, onTravel, onHeelStrike, onGumSound, style, visuals = () => true }) {
+export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world, camera, controls, groundLevel, silverEnvMap, createMetalEnvMap, applyRimGlow, applyCastFill, cupidColor, reducedMotion = () => false, allowed, canMove, ownsCamera = () => true, street, roofCargoHeight, jumpBoost, isEncircled = () => false, getThreatContext = null, contacts, onRelocate, status, onTravel, onHeelStrike, onGumSound, style, visuals = () => true }) {
   const root = new THREE.Group();
   root.visible = false;
   world.add(root);
+  const headTracker = createVenusHeadTracker({ THREE });
 
 
   const keys = new Set();
@@ -68,12 +68,14 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
     character?.motionVisual.rotation.set(0, 0, 0);
   }
 
-  function clearInput() {
+  function clearInput(preserveGumAudio = false) {
     motion.clearMomentum();
-    onGumSound?.(null);
-    gumPopped = false;
-    bubblePeak = 0;
-    gumClipTime = 0;
+    if (!preserveGumAudio) {
+      onGumSound?.(null);
+      gumPopped = false;
+      bubblePeak = 0;
+      gumClipTime = 0;
+    }
     gumIdleTime = 0;
     keys.clear();
     jumpRequested = false;
@@ -144,6 +146,12 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
   let requested = false;
   let requestId = 0;
   let character;
+  function syncMotionHeight() {
+    const scaledHeight = (character?.height ?? PLAYER_HEIGHT) / street.scale;
+    motion.setActorHeight?.(scaledHeight);
+    return scaledHeight;
+  }
+  syncMotionHeight();
   let savedCamera;
   let entranceCamera = null;
   let hasWalked = false;
@@ -218,6 +226,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
     clearInput();
     resetGumZoom();
     resetLevitation();
+    headTracker.reset({ immediate: true });
     requestId++;
     requested = false;
     selectPlacement(null);
@@ -273,10 +282,12 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
     clearInput();
     resetGumZoom();
     resetLevitation();
+    headTracker.reset({ immediate: true });
     character.mixer.stopAllAction();
     clearGlints();
     root.remove(character.motionVisual);
     character = next;
+    syncMotionHeight();
     character.visual.visible = true;
     root.add(character.motionVisual);
     style?.equip(character);
@@ -308,6 +319,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
         throw error;
       });
       character = await loadPromise;
+      syncMotionHeight();
       style?.equip(character);
       if (id !== requestId) return;
       if (!allowed()) {
@@ -407,32 +419,36 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
     }
 
     shot.elapsed += reducedMotion() ? ENTRANCE_TOTAL_SECONDS : delta;
-    const orbit = THREE.MathUtils.smoothstep(shot.elapsed, 0, ENTRANCE_ORBIT_SECONDS);
-    const pullback = THREE.MathUtils.smoothstep(shot.elapsed, ENTRANCE_PULLBACK_START, ENTRANCE_TOTAL_SECONDS);
-    const settle = THREE.MathUtils.smoothstep(pullback, 0.35, 1);
-    const angle = shot.angle + Math.PI * 2 * orbit;
+    const progress = THREE.MathUtils.smoothstep(shot.elapsed, 0, ENTRANCE_TOTAL_SECONDS);
+    const angle = shot.angle + Math.PI * 2 * progress;
 
-    const targetY = THREE.MathUtils.lerp(character.height * 0.35, endTargetOffsetY, orbit);
-    const camY = targetY + THREE.MathUtils.lerp(character.height * 0.22, endCamOffsetY - endTargetOffsetY, orbit);
-    const orbitRadius = THREE.MathUtils.lerp(MIN_CAMERA_DISTANCE - 4, endHorizontalRadius, pullback);
+    const closeRadius = Math.min(MIN_CAMERA_DISTANCE - 4, endHorizontalRadius);
+    const orbitRadius = THREE.MathUtils.lerp(closeRadius, endHorizontalRadius, progress);
+    const targetY = THREE.MathUtils.lerp(character.height * 0.35, endTargetOffsetY, progress);
+    const startElevation = Math.atan2(character.height * 0.22, Math.max(1, closeRadius));
+    const endElevation = Math.atan2(endCamOffsetY - endTargetOffsetY, Math.max(1, endHorizontalRadius));
+    const elevation = THREE.MathUtils.lerp(startElevation, endElevation, progress);
+    const camY = targetY + Math.tan(elevation) * orbitRadius;
 
-    entranceOrbitTarget.set(entranceRootPos.x, entranceRootPos.y + targetY, entranceRootPos.z);
+    entranceOrbitTarget.set(
+      THREE.MathUtils.lerp(entranceRootPos.x, endPose.target.x, progress),
+      entranceRootPos.y + targetY,
+      THREE.MathUtils.lerp(entranceRootPos.z, endPose.target.z, progress),
+    );
     entranceOrbitPos.set(
       entranceRootPos.x + Math.sin(angle) * orbitRadius,
       entranceRootPos.y + camY,
       entranceRootPos.z + Math.cos(angle) * orbitRadius,
     );
 
-    if (pullback < 1) {
+    if (progress < 1) {
       const clearance = street.cinematicCamera?.(entranceOrbitTarget, entranceOrbitPos);
       if (typeof clearance === 'number' && clearance < 0.99) {
-        const pull = THREE.MathUtils.lerp(Math.max(0.35, clearance), 1, settle);
+        const release = THREE.MathUtils.smoothstep(progress, 0.75, 1);
+        const pull = THREE.MathUtils.lerp(Math.max(0.35, clearance), 1, release);
         entranceOrbitPos.lerpVectors(entranceOrbitTarget, entranceOrbitPos, pull);
       }
     }
-
-    entranceOrbitPos.lerp(endPose.position, settle);
-    entranceOrbitTarget.lerp(endPose.target, settle);
 
     const entry = shot.startPos
       ? THREE.MathUtils.smoothstep(shot.elapsed, 0, ENTRANCE_ENTRY_SECONDS)
@@ -453,7 +469,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
     camera.lookAt(controls.target);
     camera.updateMatrixWorld();
 
-    if (pullback === 1) {
+    if (progress === 1) {
       camera.position.copy(endPose.position);
       controls.target.copy(endPose.target);
       if (camera.fov !== endPose.fov) {
@@ -661,6 +677,40 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
         character.motionVisual.rotation.z += Math.cos(levitationTime * 1.05) * 0.056 * levitationBlend;
       }
     }
+    if (character.headBone) {
+      const threat = typeof getThreatContext === 'function' ? getThreatContext() : null;
+      const headTrackingEnabled = Boolean(
+        threat?.enabled &&
+        !entranceCamera &&
+        gumZoomBlend < 0.01 &&
+        levitationBlend < 0.25 &&
+        character.variant !== 'walker' &&
+        character.variant !== 'mother',
+      );
+      const activeClipMode = (character.variant === 'Q' && motion.airborne && character.hop?.isRunning())
+        ? 'hop'
+        : (distance > 0 && character.walk?.isRunning())
+          ? 'walk'
+          : (character.idle?.isRunning() ? 'idle' : 'none');
+      const headAnimated = activeClipMode !== 'none' && Boolean(character.headTrackFlags?.[activeClipMode]);
+      const neckAnimated = activeClipMode !== 'none' && Boolean(character.neckTrackFlags?.[activeClipMode]);
+      headTracker.update({
+        delta: step,
+        enabled: headTrackingEnabled,
+        reducedMotion: reducedMotion(),
+        root,
+        headBone: character.headBone,
+        neckBone: character.neckBone,
+        headAnimated,
+        neckAnimated,
+        venusPos: root.position,
+        venusYaw: root.rotation.y,
+        venusHeight: character.height,
+        guards: threat?.guards ?? [],
+        encircled: Boolean(threat?.encircled),
+        harassing: Boolean(threat?.harassing),
+      });
+    }
     updateGlints(step);
 
     if (ownsCamera()) followCamera(step);
@@ -698,6 +748,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
   }
 
   function followCamera(step) {
+    syncMotionHeight();
     const view = motion.camera(step, contacts.cameraBoxes());
     const fov = THREE.MathUtils.radToDeg(2 * Math.atan(284 / (motion.perspective === 'third' ? 570 : 650)));
     if (camera.fov !== fov) {
@@ -749,7 +800,10 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
   }
 
   function getGameplayCameraPose() {
-    const view = motion.camera(0, contacts.cameraBoxes());
+    const scaledHeight = syncMotionHeight();
+    const view = typeof motion.cameraPose === 'function'
+      ? motion.cameraPose(contacts.cameraBoxes(), scaledHeight)
+      : motion.camera(0, contacts.cameraBoxes());
     const fov = THREE.MathUtils.radToDeg(2 * Math.atan(284 / (motion.perspective === 'third' ? 570 : 650)));
     const position = new THREE.Vector3(
       view.x * street.scale,
@@ -769,7 +823,9 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
     clearInput();
     resetGumZoom();
     resetLevitation();
+    headTracker.reset({ immediate: true });
     character?.motionVisual.scale.setScalar(1);
+    syncMotionHeight();
     motion.reset(x, z, heading);
     root.position.set(x * street.scale, groundLevel, (street.entranceZ - z) * street.scale);
     root.position.y += street.elevation(root.position);
@@ -778,10 +834,12 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
     onRelocate?.();
   }
 
-  function poseForCinematic(position, yaw, delta, visible = true, walking = false) {
-    clearInput();
+  function poseForCinematic(position, yaw, delta, visible = true, walking = false, options = {}) {
+    const { resetIdle = false, gumAudio = false } = options || {};
+    clearInput(Boolean(gumAudio && !resetIdle));
     resetGumZoom();
     resetLevitation();
+    headTracker.reset({ immediate: true });
     character.hop?.stop();
     const distance = Math.hypot(position.x - root.position.x, position.z - root.position.z);
     if (visible && walking && delta > 0 && distance > 0) {
@@ -799,12 +857,29 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
       character.walk.setEffectiveTimeScale(1).play();
     } else {
       character.walk?.stop();
-      character.idle?.play();
+      if (resetIdle && character.idle) {
+        character.idle.reset().play();
+      } else {
+        character.idle?.play();
+      }
     }
     character.mixer.update(delta);
     if (visible) {
       alignShoesToGround();
       updateGlints(delta);
+      const gumTarget = character.gumBone ?? character.gumMesh;
+      if (gumAudio && !walking && character.variant === 'B' && gumTarget && character.idle?.isRunning()) {
+        if (character.idle.time < gumClipTime) { gumPopped = false; bubblePeak = 0; }
+        gumClipTime = character.idle.time;
+        const size = measureGumBubble(gumTarget);
+        if (!gumPopped && bubblePeak >= GUM_POP_PEAK && size < bubblePeak * 0.55) {
+          onGumSound?.('pop');
+          gumPopped = true;
+          bubblePeak = size;
+        } else {
+          bubblePeak = Math.max(bubblePeak, size);
+        }
+      }
     } else {
       glints?.update(delta, 0);
       shoeGlints?.update(delta, 0);
@@ -977,6 +1052,17 @@ export function createPlayerPreparer({ THREE, silverEnvMap, createMetalEnvMap, a
     const bubbleIdleClip = variant === 'B' ? animations.find(clip =>
       /\bidle\s*bubble\b/i.test(clip.name.replace(/[._-]/g, ' '))) : null;
     const idleClip = bubbleIdleClip ?? animations.find(clip => /idle|stand|rest/i.test(clip.name));
+    const { headBone: resolvedHeadBone, neckBone: resolvedNeckBone } = resolveHeadNeckBones(model, faceBone);
+    const headTrackFlags = {
+      idle: clipTargetsBoneRotation(idleClip, resolvedHeadBone?.name),
+      walk: clipTargetsBoneRotation(walkClip, resolvedHeadBone?.name),
+      hop: clipTargetsBoneRotation(hoppingClip, resolvedHeadBone?.name),
+    };
+    const neckTrackFlags = {
+      idle: clipTargetsBoneRotation(idleClip, resolvedNeckBone?.name),
+      walk: clipTargetsBoneRotation(walkClip, resolvedNeckBone?.name),
+      hop: clipTargetsBoneRotation(hoppingClip, resolvedNeckBone?.name),
+    };
     return {
       variant,
       height: playerHeight,
@@ -986,6 +1072,10 @@ export function createPlayerPreparer({ THREE, silverEnvMap, createMetalEnvMap, a
       motionVisual, squash: new THREE.Vector3(1, 1, 1), unitScale: new THREE.Vector3(1, 1, 1), spin: 0, spinning: false,
       visual,
       shoes, prints, metals, jewelry, gumMesh, gumBone, faceBone,
+      headBone: resolvedHeadBone,
+      neckBone: resolvedNeckBone,
+      headTrackFlags,
+      neckTrackFlags,
       baseVisualY: visual.position.y,
       hop: hoppingClip ? mixer.clipAction(hoppingClip.clone()) : null,
       walk: walkClip ? mixer.clipAction(walkClip) : null,
