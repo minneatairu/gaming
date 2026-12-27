@@ -31,7 +31,7 @@ const movementKeys = new Map([
   ['KeyD', 'right'], ['ArrowRight', 'right'],
 ]);
 
-export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world, camera, controls, groundLevel, silverEnvMap, createMetalEnvMap, applyRimGlow, applyCastFill, cupidColor, reducedMotion = () => false, allowed, canMove, street, roofCargoHeight, jumpBoost, isEncircled = () => false, contacts, onRelocate, status, onTravel, onHeelStrike, onGumSound, style, visuals = () => true }) {
+export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world, camera, controls, groundLevel, silverEnvMap, createMetalEnvMap, applyRimGlow, applyCastFill, cupidColor, reducedMotion = () => false, allowed, canMove, ownsCamera = () => true, street, roofCargoHeight, jumpBoost, isEncircled = () => false, contacts, onRelocate, status, onTravel, onHeelStrike, onGumSound, style, visuals = () => true }) {
   const root = new THREE.Group();
   root.visible = false;
   world.add(root);
@@ -663,7 +663,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
     }
     updateGlints(step);
 
-    followCamera(step);
+    if (ownsCamera()) followCamera(step);
   }
 
   function alignShoesToGround() {

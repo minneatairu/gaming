@@ -466,30 +466,12 @@ export function createStreetPlayer({
         length: Math.hypot(...end.map((v, i) => v - focus[i])),
       };
     };
-    let normal = option(0),
-      chosen = normal,
-      minDistance = Math.min(d * 0.75, 2.0 * cameraScale);
-    // If backing straight into a wall leaves too little room to see the player, try a raised
-    // or slightly side-on angle. Do not rotate the character or change input controls.
-    if (normal.f * normal.length < minDistance * (cameraOrbit || cameraLift ? 1.25 : 1)) {
-      let opts = [normal, option(cameraOrbit, cameraLift)];
-      for (let lift of [0.4, 0.75]) opts.push(option(0, lift));
-      for (let off of [0.45, -0.45, 0.85, -0.85, 1.3, -1.3, 1.75, -1.75, 2.4, -2.4, PI])
-        for (let lift of [0, 0.4]) opts.push(option(off, lift));
-      const score = (o) =>
-        Math.min(o.f * o.length, minDistance * 1.65) -
-        Math.abs(o.offset) * 0.34 -
-        o.lift * 0.24 +
-        (o.offset === cameraOrbit && o.lift === cameraLift ? 0.12 : 0);
-      chosen = opts.reduce((best, o) => (score(o) > score(best) ? o : best), normal);
-    }
-    const shifted = chosen.offset !== cameraOrbit || chosen.lift !== cameraLift;
-    cameraOrbit = chosen.offset;
-    cameraLift = chosen.lift;
-    // Retract immediately before a collision; ease outward once the path is clear.
-    if (shifted) cameraBoom = chosen.f;
-    else if (chosen.f < cameraBoom) cameraBoom = chosen.f;
-    else cameraBoom += (chosen.f - cameraBoom) * (1 - Math.exp(-5.0 * dt));
+    const chosen = option(0);
+    // Obstacles shorten the boom without rotating the player's view or steering.
+    cameraOrbit = 0;
+    cameraLift = 0;
+    if (chosen.f < cameraBoom) cameraBoom = chosen.f;
+    else cameraBoom += (chosen.f - cameraBoom) * (1 - Math.exp(-5.0 * Math.max(0, dt)));
     let pos = focus.map((v, i) => v + (chosen.end[i] - v) * cameraBoom);
 
     return {

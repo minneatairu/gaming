@@ -384,3 +384,25 @@ test('biped has a higher street jump and still lands without a mid-air repeat', 
   for (let i = 0; i < 80; i++) m.step(0.025, new Set(), false, 1.7);
   close(m.footHeight(), 0);
 });
+
+
+test('tight obstructions retract without reversing camera yaw or player steering', () => {
+  const m = fixture([], { cameraObstacles: [[-20, 0, -1, 20, 20, -0.5]] });
+  close(m.camera(1 / 60).yaw, 0);
+  advance(m, 1, ['forward']);
+  assert.ok(m.player.z > 0);
+  close(m.player.x, 0);
+});
+
+test('spring arm recovery is consistent across frame rates', () => {
+  function recover(fps) {
+    const boxes = [[-20, 0, -5, 20, 20, -4]];
+    const m = fixture([], { cameraObstacles: boxes });
+    m.camera(0);
+    boxes.length = 0;
+    let view;
+    for (let i = 0; i < fps; i++) view = m.camera(1 / fps);
+    return view.distance;
+  }
+  close(recover(30), recover(144));
+});
