@@ -155,7 +155,7 @@ test('Shot 9 displays exact dynamic financial target, collective support copy, a
 
     const formatted = funding.dollars.format(fundingTargetUSD);
     assert.match(html, /data-fund-shot="9"/);
-    assert.match(html, /Hi, Unconditional_Guava!/);
+    assert.doesNotMatch(html, /Unconditional_Guava/);
     const names = sisterhood.SISTERHOOD_MEMBERS.slice(0, beneficiaryCount).map(member => member.displayName);
     const naturalNames = names.length < 3 ? names.join(' and ') : `${names.slice(0, -1).join(', ')}, and ${names.at(-1)}`;
     assert.ok(html.includes(`To fund ${naturalNames}’s ${beneficiaryCount === 1 ? 'BBL' : 'BBLs'},`));
@@ -217,7 +217,7 @@ test('CSS defines single-row five portrait grid, single-line desktop headline, p
   assert.match(css, /\.mission--cinematic \.mission-amount\s*\{[^}]*color:\s*#fed959/s);
 });
 
-test('Skipping the funding reveal keeps the mission and proceeds to alias creation', async () => {
+test('Skipping the funding reveal keeps the mission and proceeds directly to the mission briefing', async () => {
   const decisions = [];
   const gamePlays = [];
   let beginEpisodeCalls = 0;
@@ -330,7 +330,7 @@ test('Skipping the funding reveal keeps the mission and proceeds to alias creati
   function render() {
     cursor = 0;
     effects.length = 0;
-    return Entry({ children: React.createElement('main') }).props.children.props.children;
+    return Entry({ children: React.createElement('main') }).props.children;
   }
   function textOf(node) {
     if (typeof node === 'string' || typeof node === 'number') return String(node);
@@ -368,14 +368,14 @@ test('Skipping the funding reveal keeps the mission and proceeds to alias creati
   findButton('Play', render()[1])();
   findButton('Skip', render()[1])();
   await findButton('FUND', render()[1])();
-  assert.equal(assignedUsername, null, 'FUND must wait for player username confirmation');
+  assert.equal(assignedUsername, null, 'FUND does not create a player name');
   assert.equal(assignedUsername, null);
 
   const [shot8Scene, shot8Section] = render();
   const initialBeneficiaries = shot8Scene.props['data-mission-beneficiaries'];
   const initialTarget = shot8Scene.props['data-funding-target'];
   assert.ok(initialBeneficiaries, 'FUND must assign beneficiaries');
-  assert.equal(shot8Section.props['data-briefing-shot'], '8', 'FUND must start Shot 8 before alias creation');
+  assert.equal(shot8Section.props['data-briefing-shot'], '8', 'FUND must start Shot 8 before the mission briefing');
   assert.equal(startMissionBriefingCalls, 0, 'Shot 8 dark backdrop must not prematurely start Shot 9 3D orbit');
   assert.equal(decisions.length, 1, 'FUND must submit exactly one decision');
 
@@ -401,8 +401,9 @@ test('Skipping the funding reveal keeps the mission and proceeds to alias creati
   const [afterSkipScene, afterSkipSection] = render();
   assert.equal(afterSkipScene.props['data-mission-beneficiaries'], initialBeneficiaries, 'Skip must never rerandomize beneficiaries');
   assert.equal(afterSkipScene.props['data-funding-target'], initialTarget, 'Skip must never alter funding target');
-  assert.equal(assignedUsername, null, 'Shot 8 skip must still require alias creation');
-  assert.equal(afterSkipSection.props['data-bbl-cinematic'], 'film', 'Alias creation retains the cinematic frame');
+  assert.equal(assignedUsername, null, 'Shot 8 skip must not create a player name');
+  assert.equal(afterSkipSection.props['data-briefing-shot'], '9');
+  assert.equal(afterSkipSection.props['data-bbl-cinematic'], 'film', 'Mission briefing retains the cinematic frame');
   assert.equal(decisions.length, 1, 'Skip must never register an additional FUND decision');
   assert.equal(beginEpisodeCalls, 0);
   void scenePromise;

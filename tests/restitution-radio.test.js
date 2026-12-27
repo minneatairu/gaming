@@ -1,3 +1,8 @@
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import ts from 'typescript';
+import vm from 'node:vm';
+import { createRequire } from 'node:module';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
@@ -100,32 +105,37 @@ describe('Restitution FM — Web Audio AnalyserNode and NEPA sync wiring', () =>
     assert.match(notificationsScript, /#restitution-radio-hud/);
   });
 
-  it('implements all three broadcast states and suspends animation when idle, paused, or off-air', () => {
-    assert.match(radioHudSource, /RESTITUTION FM/);
-    assert.match(radioHudSource, /offAir \? 'OFF AIR' : 'ON AIR'/);
+  it('uses a station transmission signal independent of speech intensity, with no audio visualizer or status text', () => {
+    assert.match(radioHudSource, /const transmitting = !offAir && !paused/);
+    assert.match(radioHudSource, /data-transmitting=\{transmitting\}/);
     assert.match(radioHudSource, /data-broadcast=\{broadcastState\}/);
-    assert.match(radioHudSource, /if \(offAir \|\| paused\)/);
-    assert.match(radioHudSource, /if \(!canSample && !hasResidualMotion\)/);
-    assert.match(radioHudSource, /document\.addEventListener\('visibilitychange', handleVisibility\)/);
+    assert.equal((radioHudSource.match(/className="radio-signal-wave radio-signal-wave--/g) || []).length, 3);
+    assert.match(radioHudSource, /<circle cx="14" cy="12"/);
+    assert.doesNotMatch(radioHudSource, /radio-waveform|radio-wave-bar|radio-status-dot|radio-status-label|ON AIR|OFF AIR|getByteFrequencyData|requestAnimationFrame/);
   });
 });
 
 describe('Restitution FM — borderless HUD styling and visibility rules', () => {
-  it('places the borderless radio HUD bottom-right directly above #controls-container with green waveform bars', () => {
+  it('places the borderless radio HUD above the minimap with left alignment and a fixed eight-pixel gap with a compact single-line signal', () => {
     const hudBlock = css.match(/#restitution-radio-hud\s*\{[^}]*\}/);
     assert.ok(hudBlock, 'expected #restitution-radio-hud CSS block');
-    assert.match(hudBlock[0], /position:\s*fixed/);
-    assert.match(hudBlock[0], /right:\s*calc\(12px \+ env\(safe-area-inset-right, 0px\)\)/);
-    assert.match(hudBlock[0], /bottom:\s*calc\(64px \+ env\(safe-area-inset-bottom, 0px\)\)/);
+    assert.match(hudBlock[0], /position:\s*absolute/);
+    assert.match(hudBlock[0], /left:\s*0/);
+    assert.match(hudBlock[0], /bottom:\s*calc\(100% \+ 8px\)/);
+    assert.match(hudBlock[0], /width:\s*100%/);
+    assert.match(hudBlock[0], /align-items:\s*center/);
+    assert.match(auctionItemSource, /setRadioHost\(document\.getElementById\('episode-stats'\)\)/);
+    assert.match(auctionItemSource, /createPortal\(<RestitutionRadioHud/);
     assert.match(hudBlock[0], /background:\s*transparent/);
     assert.match(hudBlock[0], /border:\s*0/);
     assert.match(hudBlock[0], /border-radius:\s*0/);
     assert.match(hudBlock[0], /box-shadow:\s*none/);
 
-    const barBlock = css.match(/\.radio-wave-bar\s*\{[^}]*\}/);
-    assert.ok(barBlock, 'expected .radio-wave-bar CSS block');
-    assert.match(barBlock[0], /#10b981/);
-    assert.match(barBlock[0], /transform:\s*scaleY\(0\.08\)/);
+    assert.match(hudBlock[0], /flex-direction:\s*row/);
+    assert.match(css, /animation: radio-transmit 1\.8s ease-in-out infinite/);
+    assert.match(css, /radio-signal-wave--middle[^}]*animation-delay: \.22s/);
+    assert.match(css, /radio-signal-wave--outer[^}]*animation-delay: \.44s/);
+    assert.match(css, /prefers-reduced-motion: reduce/);
   });
 
   it('hides the radio HUD outside active gameplay (cinematics, decision, completion, GAME OVER)', () => {
@@ -136,8 +146,28 @@ describe('Restitution FM — borderless HUD styling and visibility rules', () =>
     assert.match(css, /\.episode-one:has\(#fund-decision\[open\], #auction-game-over\[open\]\) #restitution-radio-hud/);
   });
 
-  it('dims the station identity and freezes the waveform during NEPA OFF AIR state', () => {
+  it('dims the entire identity and stops the signal during NEPA outages', () => {
     assert.match(css, /#restitution-radio-hud\[data-broadcast="off-air"\]\s*\{[^}]*opacity:/);
-    assert.match(css, /#restitution-radio-hud\[data-broadcast="off-air"\] \.radio-wave-bar\s*\{[^}]*transform:\s*scaleY\(0\.08\)/);
+    assert.match(css, /#restitution-radio-hud\[data-transmitting="false"\] \.radio-signal-wave\s*\{[^}]*animation:\s*none/);
   });
+});
+
+it('renders one centered signal dot and three symmetric arc pairs, including during speech pauses', () => {
+  const mod = { exports: {} };
+  const code = ts.transpileModule(radioHudSource, { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } }).outputText;
+  vm.runInNewContext(code, { module: mod, exports: mod.exports, require: createRequire(import.meta.url) });
+  const render = props => renderToStaticMarkup(React.createElement(mod.exports.default, props));
+  const analyser = { getByteFrequencyData() { throw Error('signal must not sample speech'); } };
+  for (const speaking of [true, false]) {
+    const html = render({ speaking, offAir: false, analyser });
+    assert.match(html, /data-transmitting="true"/);
+    assert.equal((html.match(/<circle /g) || []).length, 1);
+    const paths = [...html.matchAll(/<path d="([^"]+)"/g)].map(match => match[1]);
+    assert.equal(paths.length, 3);
+    assert.ok(paths.every(path => (path.match(/M/g) || []).length === 2 && (path.match(/a/g) || []).length === 2));
+    assert.doesNotMatch(html, /radio-waveform|radio-wave-bar|ON AIR|OFF AIR/);
+  }
+  assert.match(render({ speaking: true, offAir: true }), /data-transmitting="false"/);
+  assert.match(render({ speaking: true, offAir: true }), /data-broadcast="off-air"/);
+  assert.match(render({ speaking: true, offAir: false, paused: true }), /data-transmitting="false"/);
 });

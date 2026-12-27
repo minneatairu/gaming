@@ -1793,8 +1793,8 @@ button.episode-map-dot:focus-visible {
     animation-play-state: paused;
 }
 
-#episode-stats[hidden] ~ :is(.venus-fund, #game-population, .auction-item, #episode-timecode, #powerups-hud, #mission-guidance, #restitution-radio-hud),
-:is(.venus-fund, #game-population, .auction-item, #episode-timecode, #powerups-hud, #mission-guidance, #restitution-radio-hud)[hidden] { display: none; }
+#episode-stats[hidden] ~ :is(.venus-fund, .auction-item, #episode-timecode, #powerups-hud, #mission-guidance, #restitution-radio-hud),
+:is(.venus-fund, .auction-item, #episode-timecode, #powerups-hud, #mission-guidance, #restitution-radio-hud)[hidden] { display: none; }
 
 #powerups-hud {
     position: fixed;
@@ -5917,124 +5917,63 @@ body[data-pause-menu="open"] :is(
 }
 
 /* ============================================================================
-   RESTITUTION FM — BORDERLESS RADIO BROADCAST HUD (BOTTOM-RIGHT ABOVE CONTROLS)
+   RESTITUTION FM — SINGLE-LINE BROADCAST SIGNAL ABOVE THE MINIMAP
    ============================================================================ */
 #restitution-radio-hud {
-    position: fixed;
-    right: calc(12px + env(safe-area-inset-right, 0px));
-    bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+    position: absolute;
+    left: 0;
+    right: auto;
+    bottom: calc(100% + 8px);
     z-index: 410;
     display: flex;
-    flex-direction: column;
-    align-items: flex-end;
+    flex-direction: row;
+    align-items: center;
     gap: 4px;
-    width: max-content;
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
     padding: 0;
     margin: 0;
     border: 0;
     border-radius: 0;
     background: transparent;
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
     box-shadow: none;
     pointer-events: none;
     user-select: none;
     font-family: var(--app-font);
-    text-align: right;
-    transition: opacity 260ms ease, filter 260ms ease;
+    text-align: left;
+    white-space: nowrap;
+    transition: opacity 260ms ease;
 }
-
-.radio-status-row {
-    display: inline-flex;
-    align-items: center;
-    justify-content: flex-end;
-    gap: 6px;
-    line-height: 1;
+.radio-signal {
+    display: block;
+    width: 18px;
+    height: 16px;
+    flex: 0 0 18px;
+    color: #10b981;
+    filter: drop-shadow(0 1px 2px rgb(0 0 0 / 95%));
 }
-
-.radio-status-dot {
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-    background: #ef4444;
-    box-shadow: 0 0 8px rgb(239 68 68 / 85%), 0 1px 3px rgb(0 0 0 / 90%);
-    transition: background-color 240ms ease, box-shadow 240ms ease, opacity 240ms ease;
+.radio-signal-wave { opacity: .32; }
+#restitution-radio-hud[data-transmitting="true"] .radio-signal-wave {
+    animation: radio-transmit 1.8s ease-in-out infinite;
 }
-
-.radio-status-label {
-    color: #ef4444;
-    font-size: 0.64rem;
-    font-weight: 800;
-    letter-spacing: 0.16em;
-    text-transform: uppercase;
-    text-shadow: 0 1px 4px rgb(0 0 0 / 95%), 0 0 2px rgb(0 0 0 / 95%);
-    transition: color 240ms ease, opacity 240ms ease;
+.radio-signal-wave--middle { animation-delay: .22s !important; }
+.radio-signal-wave--outer { animation-delay: .44s !important; }
+@keyframes radio-transmit {
+    0%, 65%, 100% { opacity: .32; }
+    25%, 38% { opacity: 1; }
 }
-
 .radio-wordmark {
     color: #f4e6d0;
-    font-size: 0.86rem;
+    font-size: clamp(.6rem, 1vw, .78rem);
     font-weight: 800;
     line-height: 1.05;
-    letter-spacing: 0.11em;
+    letter-spacing: 0.04em;
     text-transform: uppercase;
     text-shadow: 0 2px 6px rgb(0 0 0 / 92%), 0 0 2px rgb(0 0 0 / 95%);
-    transition: opacity 240ms ease, color 240ms ease;
 }
-
-.radio-waveform {
-    display: flex;
-    align-items: flex-end;
-    justify-content: flex-end;
-    gap: 3px;
-    height: 18px;
-    padding-top: 2px;
-}
-
-.radio-wave-bar {
-    display: block;
-    width: 2.5px;
-    height: 100%;
-    border-radius: 1px;
-    background: var(--prologue-accent, #10b981);
-    transform: scaleY(0.08);
-    transform-origin: center bottom;
-    will-change: transform;
-    filter: drop-shadow(0 1px 3px rgb(0 0 0 / 88%));
-    transition: background-color 240ms ease, opacity 240ms ease;
-}
-
-#restitution-radio-hud[data-broadcast="speaking"] .radio-wave-bar {
-    box-shadow: 0 0 6px rgb(16 185 129 / 45%);
-}
-
-#restitution-radio-hud[data-broadcast="silent"] .radio-wave-bar {
-    opacity: 0.82;
-}
-
-/* OFF AIR — NEPA Outage state */
-#restitution-radio-hud[data-broadcast="off-air"] {
-    opacity: 0.48;
-}
-
-#restitution-radio-hud[data-broadcast="off-air"] .radio-status-dot {
-    background: #8a8279;
-    box-shadow: 0 1px 2px rgb(0 0 0 / 80%);
-}
-
-#restitution-radio-hud[data-broadcast="off-air"] .radio-status-label {
-    color: rgb(244 230 208 / 68%);
-}
-
-#restitution-radio-hud[data-broadcast="off-air"] .radio-wordmark {
-    color: rgb(244 230 208 / 65%);
-}
-
-#restitution-radio-hud[data-broadcast="off-air"] .radio-wave-bar {
-    background: rgb(16 185 129 / 45%);
-    box-shadow: none;
-    transform: scaleY(0.08) !important;
-}
+#restitution-radio-hud[data-broadcast="off-air"] { opacity: .48; }
+#restitution-radio-hud[data-transmitting="false"] .radio-signal-wave { animation: none; }
 
 /* Display during active gameplay ONLY: hide during cinematics, decision, completion & GAME OVER */
 .episode-entry-scene[aria-hidden="true"] #restitution-radio-hud,
@@ -6046,32 +5985,15 @@ body[data-episode-screenshot="true"] #restitution-radio-hud {
 }
 
 @media (max-width: 760px) {
-    #restitution-radio-hud {
-        right: calc(4px + env(safe-area-inset-right, 0px));
-        bottom: calc(60px + env(safe-area-inset-bottom, 0px));
-        gap: 3px;
-    }
-    .radio-wordmark {
-        font-size: 0.78rem;
-    }
-    .radio-waveform {
-        height: 16px;
-        gap: 2.5px;
-    }
-    .radio-wave-bar {
-        width: 2px;
-    }
+    #restitution-radio-hud { gap: 3px; }
+    .radio-signal { width: 14px; height: 13px; flex-basis: 14px; }
+    .radio-wordmark { font-size: .5625rem; letter-spacing: 0; }
 }
-
 @media (prefers-reduced-motion: reduce) {
-    #restitution-radio-hud,
-    .radio-status-dot,
-    .radio-status-label,
-    .radio-wordmark,
-    .radio-wave-bar {
-        transition: none;
-    }
+    #restitution-radio-hud { transition: none; }
+    #restitution-radio-hud .radio-signal-wave { animation: none !important; opacity: .75; }
 }
+[data-reduced-motion] #restitution-radio-hud .radio-signal-wave { animation: none !important; opacity: .75; }
 
 /* ============================================================================
    Phase 3 — Compact Minimap Waypoint & Full-Screen Interactive Tactical Map
@@ -7479,3 +7401,31 @@ dialog#tactical-map-dialog:not([open]) {
 }
 
 #mission-start[data-phase="go"] { pointer-events: none; }
+
+/* Certificate names are requested only at issuance, outside the onboarding flow. */
+#fund-decision > [data-screen="certificate-name"] {
+    width: min(100%, 1100px); padding: clamp(24px, 5vw, 72px);
+    box-sizing: border-box; text-align: left; background: rgb(8 7 7 / 94%);
+}
+.certificate-name-stage { width: 100%; }
+.certificate-name-stage .mission--username { width: 100%; max-width: none; }
+.certificate-name-stage .username-creation-stage { width: min(100%, 760px); margin-inline: auto; }
+.certificate-name-stage .username-creation-heading { font-size: clamp(1.8rem, 4vw, 3.6rem); }
+
+/* Live population belongs to the expanded map; gameplay keeps the commentary visible. */
+#tactical-map-dialog #game-population {
+    margin: 0; flex-direction: row; align-items: center; justify-content: flex-start;
+    gap: 12px; max-width: 100%; text-align: left;
+}
+.game-disclaimer {
+    margin: -2px 0 0 auto; padding: 0; width: max-content; max-width: 100%;
+    color: #d4cec5; font-family: var(--app-font); font-size: .75rem;
+    font-weight: 400; line-height: 1.45; letter-spacing: 0; text-align: right;
+    background: none; border: 0; box-shadow: none; animation: none; transition: none;
+    pointer-events: none;
+}
+.game-disclaimer span { display: block; white-space: nowrap; }
+
+#tactical-map-dialog .tactical-map-heading { flex-wrap: wrap; }
+#tactical-map-dialog .tactical-map-heading #game-population { flex-basis: 100%; }
+.certificate-name-stage .username-creation-input { min-width: 0; width: 0; }

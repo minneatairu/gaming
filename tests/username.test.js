@@ -84,7 +84,7 @@ test('UsernameCreation renders heading, fixed prompt, non-editable prefix, real-
     useEffect() {},
     useState(initial) {
       const idx = cursor++;
-      if (!(idx in state)) state[idx] = initial;
+      if (!(idx in state)) state[idx] = typeof initial === 'function' ? initial() : initial;
       return [state[idx], value => { state[idx] = typeof value === 'function' ? value(state[idx]) : value; }];
     },
   };
@@ -186,20 +186,31 @@ test('EpisodePlayerUsername and PlayerProfileUsernameRow render the confirmed us
   assert.match(populatedProfileRow, /<dt>Player<\/dt><dd id="venus-player-username"[^>]*>Unconditional_Guava<\/dd>/);
 });
 
-test('EpisodeExperience, EpisodeHud profile card, and VenusFund certificate integrate the confirmed username while retaining Venus as character name', () => {
-  const experience = fs.readFileSync('app/one/EpisodeExperience.tsx', 'utf8');
-  const statsIndex = experience.indexOf('id="episode-stats"');
-  const usernameIndex = experience.indexOf('<EpisodePlayerUsername />');
-  const mapIndex = experience.indexOf('id="episode-scene-map"');
-  assert.ok(statsIndex > 0 && usernameIndex > statsIndex && mapIndex > usernameIndex,
-    'EpisodePlayerUsername must be rendered inside #episode-stats above #episode-scene-map');
+test('gameplay, profile, map and onboarding omit player aliases; certificates own naming', () => {
+  for (const file of ['EpisodeExperience', 'EpisodeHud', 'EpisodeEntry', 'MissionBriefing']) {
+    const source = fs.readFileSync(`app/one/${file}.tsx`, 'utf8');
+    assert.doesNotMatch(source, /EpisodePlayerUsername|PlayerProfileUsernameRow|usePlayerUsername|readStoredUsername|<UsernameCreation/);
+  }
+  const source = fs.readFileSync('app/one/VenusFund.tsx', 'utf8');
+  assert.match(source, /<UsernameCreation/);
+  assert.match(source, /onViewCertificate=\{requestCertificateName\}/);
+  assert.match(source, /<span className="cert-sig-mark">\{username \?\? "The player"\}<\/span>/);
+  assert.match(source, /<span className="cert-sig-mark cert-sig-venus">Venus<\/span>/);
+});
 
-  const episodeHud = fs.readFileSync('app/one/EpisodeHud.tsx', 'utf8');
-  assert.match(episodeHud, /<div id="idia-id-stats" hidden>[\s\S]*<PlayerProfileUsernameRow \/>/);
-  assert.match(episodeHud, /<dd>Venus<\/dd>/, 'Venus must remain the character name in HUD references');
-
-  const venusFund = fs.readFileSync('app/one/VenusFund.tsx', 'utf8');
-  assert.match(venusFund, /\{username \?\? "The player"\} hereby acknowledges the unconditional return of the Benin Bronzes/);
-  assert.match(venusFund, /<span className="cert-sig-mark">\{username \?\? "The player"\}<\/span>/);
-  assert.match(venusFund, /<span className="cert-sig-mark cert-sig-venus">Venus<\/span>/);
+test('certificate name form reuses generation and requires confirmation even for a saved name', () => {
+  const username = load('app/one/username.ts');
+  const Creation = load('app/one/UsernameCreation.tsx', { './username': username }).default;
+  const html = renderToStaticMarkup(React.createElement(Creation, {
+    certificate: true,
+    prompt: username.USERNAME_PROMPTS[0],
+    initialUsername: 'Unconditional_Mango',
+    onConfirm() { throw Error('rendering must never confirm or issue'); },
+    onCancel() {},
+  }));
+  assert.match(html, /Name your BBL certificate\./);
+  assert.match(html, /value="Mango"/);
+  assert.match(html, /VIEW BBL CERTIFICATE/);
+  assert.match(html, /BACK TO RESULTS/);
+  assert.doesNotMatch(html, /Every Babe needs an alias|>CONTINUE</);
 });

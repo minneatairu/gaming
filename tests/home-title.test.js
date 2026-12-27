@@ -203,7 +203,7 @@ test('Play launches the in-engine cinematic, Skip lands on freestanding FUND/HOL
   function render() {
     cursor = 0;
     effects.length = 0;
-    return Entry({ children: game }).props.children.props.children;
+    return Entry({ children: game }).props.children;
   }
   function textOf(node) {
     if (typeof node === 'string' || typeof node === 'number') return String(node);
@@ -284,7 +284,7 @@ test('Play launches the in-engine cinematic, Skip lands on freestanding FUND/HOL
   assert.equal(reconsideredSection.props['data-bbl-cinematic'], 'film', 'Reconsider must maintain letterboxing on return to FUND/HOLD');
   await findButton('FUND')();
   assert.deepEqual(submissions, [{ visitor, choice: 'HOLD' }, { visitor, choice: 'FUND' }]);
-  // FUND starts with the five-member funding reveal before alias creation.
+  // FUND starts with the five-member funding reveal before the mission briefing.
   assert.equal(assignedUsername, null);
   const [missionScene, missionSection] = render();
   const assignedBeneficiaries = missionScene.props['data-mission-beneficiaries'];

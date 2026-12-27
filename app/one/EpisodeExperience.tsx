@@ -4,7 +4,6 @@ import Starfield from '@/components/Starfield';
 // import SceneCrescentMoon from '@/components/venus-scene/SceneCrescentMoon';
 import SceneCanvas from "@/components/venus-scene/SceneCanvas";
 import EpisodeHud from "./EpisodeHud";
-import { EpisodePlayerUsername } from "./PlayerUsername";
 import VenusFund from "./VenusFund";
 import AuctionItem from "./AuctionItem";
 import PowerupsHud from "./PowerupsHud";
@@ -70,7 +69,6 @@ export default function EpisodeExperience() {
       <p id="cupid-performance-notice" role="status" hidden />
       <div id="episode-hud">
         <aside id="episode-stats" aria-label="Episode stats" hidden>
-          <EpisodePlayerUsername />
           <div role="group" id="episode-scene-map" data-tutorial-hud="minimap" title="Open tactical map (M)" aria-label="Top-down map of Igùn Street showing roads, sidewalks, buildings, stalls, entrance arch, Restitution FM, and BBL Clinic">
             <canvas id="episode-map-canvas" className="episode-map-canvas" aria-hidden="true" />
             <button type="button" id="episode-map-clinic" aria-label="Go to BBL Clinic" title="Go to BBL Clinic" hidden>
@@ -115,13 +113,10 @@ export default function EpisodeExperience() {
         <PowerupsHud />
         <MissionGuidance />
         <VenusFund />
-        <div id="game-population" className="episode-population-meta" aria-label="Live status" data-connected="false">
-          <span className="episode-population-cupids" data-npcs="">—</span>
-          <span className="episode-population-online">
-            <span className="episode-online-dot" aria-hidden="true" />
-            <span data-online="">—</span>
-          </span>
-        </div>
+        <p className="game-disclaimer">
+          <span>Unconditionally Yours is a commentary</span>{' '}
+          <span>on anti-repatriation discourse.</span>
+        </p>
         <AuctionItem />
         <aside id="auction-targets" data-tutorial-hud="auction" aria-labelledby="auction-targets-title" hidden>
           <h2 id="auction-targets-title">Valid auction items</h2>
@@ -162,6 +157,13 @@ export default function EpisodeExperience() {
             <div className="tactical-map-heading">
               <h1 id="tactical-map-title">IGÙN STREET, 2097</h1>
               <span id="tactical-map-zoom-readout" className="tactical-map-zoom" aria-label="Zoom level">1.0×</span>
+              <div id="game-population" className="episode-population-meta" aria-label="Live status" data-connected="false">
+                <span className="episode-population-cupids" data-npcs="">—</span>
+                <span className="episode-population-online">
+                  <span className="episode-online-dot" aria-hidden="true" />
+                  <span data-online="">—</span>
+                </span>
+              </div>
             </div>
             <div id="tactical-map-selection" className="tactical-map-selection" role="status" aria-live="polite" hidden />
             <div className="tactical-map-header-actions">

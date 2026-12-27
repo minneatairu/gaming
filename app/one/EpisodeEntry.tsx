@@ -15,7 +15,6 @@ import CinematicLetterbox from './CinematicLetterbox';
 import Runway from './Runway';
 import { readPreferences } from '../../public/episode-one/preferences';
 import { AuctionContext } from './AuctionItem';
-import { PlayerUsernameContext } from './PlayerUsername';
 import { SisterhoodMissionContext } from './SisterhoodMissionContext';
 import {
   clearMissionFromStorage,
@@ -29,24 +28,20 @@ import {
   serializeBeneficiaryIdsParam,
   type SisterhoodMission,
 } from '@/lib/sisterhood';
-import { pickUsernamePrompt, readStoredUsername, saveUsername, type UsernamePrompt } from './username';
-import UsernameCreation from './UsernameCreation';
 import { generateAuctionList } from '../auctioneer/generateAuctionList';
 import items from '../auctioneer/items.json';
 import { hasPrice } from '../auctioneer/proceeds';
 
 const briefingFadeOutMs = 600;
-const usernameExitTransitionMs = 420;
 // Shared by the gameplay HUD and the intro, which are sibling elements.
 const labelStyle = { '--venus-shadow': characterShadow(Math.PI / 4) } as CSSProperties;
 
-type Screen = 'title' | 'cinematic' | 'username' | 'mission' | 'hold' | 'retry';
+type Screen = 'title' | 'cinematic' | 'mission' | 'hold' | 'retry';
 type BriefingPhase = 'idle' | 'showing' | 'fading' | 'handoff';
 
 type EpisodeSceneApi = {
   beginEpisode: () => void;
   startIntroCinematic?: (options?: { replay?: boolean }) => unknown;
-  startUsernameCreation?: () => unknown;
   startMissionBriefing?: () => unknown;
   beginGameplayHandoff?: () => Promise<void>;
   skipIntroCinematic?: () => unknown;
@@ -92,7 +87,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
   }, [nextScreen, reduced, setScreen]);
 
   useEffect(() => {
-    if (screen === 'cinematic' || screen === 'username') return;
+    if (screen === 'cinematic') return;
     page.current?.focus({ preventScroll: true });
     page.current?.parentElement?.scrollTo(0, 0);
   }, [screen]);
@@ -142,7 +137,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!preparing || preparedScene.current) return;
-    const baseUrl = '/episode-one.js?v=mission-launch-v1';
+    const baseUrl = '/episode-one.js?v=certificate-name-v1';
     const baseBackoffMs = [1200, 2600, 5000, 9000, 14000];
     const rateLimitBackoffMs = [3000, 6000, 10000, 15000, 20000];
 
@@ -205,7 +200,6 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
       const api: EpisodeSceneApi = {
         beginEpisode: module.beginEpisode,
         startIntroCinematic: module.startIntroCinematic,
-        startUsernameCreation: module.startUsernameCreation,
         startMissionBriefing: module.startMissionBriefing,
         beginGameplayHandoff: module.beginGameplayHandoff,
         skipIntroCinematic: module.skipIntroCinematic,
@@ -288,41 +282,6 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
   }, [replaying, screen, started]);
 
   const playSession = useRef<string | null>(null);
-  const usernameCameraStartedRef = useRef(false);
-  const usernameExitTimerRef = useRef<number | null>(null);
-
-  // Switch the live 3D camera to Venus's three-quarter chewing-gum portrait during username creation
-  // and pre-warm SB² portraits so Shot 8 enters smoothly on confirmation.
-  useEffect(() => {
-    const activeUsernameScreen = screen === 'username' && !started;
-    if (!activeUsernameScreen) {
-      usernameCameraStartedRef.current = false;
-      return;
-    }
-    let cancelled = false;
-    const activatePortrait = (api: EpisodeSceneApi) => {
-      if (cancelled) return;
-      if (!usernameCameraStartedRef.current) {
-        usernameCameraStartedRef.current = true;
-        api.startUsernameCreation?.();
-      }
-      void api.ensureSisterhoodPortraits?.();
-    };
-    if (sceneApiRef.current) {
-      activatePortrait(sceneApiRef.current);
-    } else if (introScenePromise.current) {
-      void introScenePromise.current.then(activatePortrait).catch(() => {});
-    }
-    return () => { cancelled = true; };
-  }, [screen, started]);
-
-  useEffect(() => () => {
-    if (usernameExitTimerRef.current !== null && typeof window !== 'undefined') {
-      window.clearTimeout(usernameExitTimerRef.current);
-      usernameExitTimerRef.current = null;
-    }
-  }, []);
-
   // Ensure cached 3D SB² character portraits are available for Shot 8 (even if the player skipped Shots 4–5).
   useEffect(() => {
     if (!(entering && !started && briefingShot === 8 && !briefingSkipped)) return;
@@ -431,9 +390,6 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
   }, [entering, countComplete, briefingSkipped, retrying, reduced]);
 
   const [auction, setAuction] = useState<typeof items>([]);
-  const [username, setUsername] = useState<string | null>(null);
-  const [usernamePrompt, setUsernamePrompt] = useState<UsernamePrompt | null>(null);
-  const [usernameExiting, setUsernameExiting] = useState(false);
   const [mission, setMission] = useState<SisterhoodMission | null>(null);
   const soldLotIdsRef = useRef<Set<string>>(new Set());
   const cupidCollectedLotIdsRef = useRef<Set<string>>(new Set());
@@ -552,7 +508,6 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
     }
     soldLotIdsRef.current.clear();
     cupidCollectedLotIdsRef.current.clear();
-    setUsername(readStoredUsername());
     setAuction(retryItems);
     setPreparing(true);
     setInitialScreen('retry');
@@ -646,12 +601,6 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
         setMission(nextMission);
         setSupporters(Number.isSafeInteger(data.fund) && data.fund >= 0 ? data.fund : null);
         setAuction(generateAuctionList(items.filter(hasPrice)));
-        setUsernamePrompt(pickUsernamePrompt());
-        if (usernameExitTimerRef.current !== null && typeof window !== 'undefined') {
-          window.clearTimeout(usernameExitTimerRef.current);
-          usernameExitTimerRef.current = null;
-        }
-        setUsernameExiting(false);
         briefingStartedRef.current = false;
         playPostedRef.current = false;
         setCountComplete(false);
@@ -670,47 +619,14 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
   }
 
   const handleFundingRevealComplete = useCallback(() => {
-    setBriefingPhase('idle');
-    setScreen('username');
+    briefingStartedRef.current = false;
+    playPostedRef.current = false;
+    setCountComplete(false);
+    setBriefingSkipped(false);
+    setBriefingShot(9);
+    setBriefingPhase('showing');
+    setScreen('mission');
   }, [setScreen]);
-
-  const handleConfirmUsername = useCallback((confirmedUsername: string) => {
-    if (usernameExiting) return;
-    const saved = saveUsername(confirmedUsername);
-    if (!saved) return;
-    setUsername(saved);
-
-    const enterShot9 = () => {
-      briefingStartedRef.current = false;
-      playPostedRef.current = false;
-      setCountComplete(false);
-      setBriefingSkipped(false);
-      setBriefingShot(9);
-      setBriefingPhase('showing');
-      setUsernameExiting(false);
-      setScreen('mission');
-    };
-
-    const immediate =
-      !page.current ||
-      reduced ||
-      typeof window === 'undefined' ||
-      Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches);
-
-    if (immediate) {
-      enterShot9();
-      return;
-    }
-
-    setUsernameExiting(true);
-    if (usernameExitTimerRef.current !== null) {
-      window.clearTimeout(usernameExitTimerRef.current);
-    }
-    usernameExitTimerRef.current = window.setTimeout(() => {
-      usernameExitTimerRef.current = null;
-      enterShot9();
-    }, usernameExitTransitionMs);
-  }, [reduced, setScreen, usernameExiting]);
 
   const handlePlay = useCallback(() => {
     skipRequestedRef.current = false;
@@ -827,17 +743,14 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
   const titleShadow = createTitleTextShadow(colors.shadow, 40);
   const titleColor = colors.primary;
   const showingCinematic = screen === 'cinematic' && (!started || replaying);
-  const inUsername = screen === 'username' && !started;
   const inBriefing = screen === 'mission' && !started;
   const briefingFadingOut = briefingPhase === 'fading' || briefingPhase === 'handoff';
-  const showingLetterbox = showingCinematic || screen === 'hold' || inUsername || (inBriefing && briefingPhase !== 'handoff');
+  const showingLetterbox = showingCinematic || screen === 'hold' || (inBriefing && briefingPhase !== 'handoff');
 
   const intro = (!started || replaying) && (
     <section
       data-leaving={nextScreen || undefined}
       style={{ ...labelStyle, '--digits': otherHolds === null ? undefined : otherHolds.length + 5 } as CSSProperties}
-      data-username={inUsername || undefined}
-      data-username-exiting={inUsername && usernameExiting ? 'true' : undefined}
       data-mission={screen === 'mission' || undefined}
       data-briefing-phase={inBriefing ? briefingPhase : undefined}
       data-briefing-shot={inBriefing ? String(briefingShot) : undefined}
@@ -895,13 +808,6 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
           {screen === 'retry' && (sceneError
             ? <p role="alert">{sceneError}</p>
             : <p role="status">Loading Igùn Street…</p>)}
-          {screen === 'username' && usernamePrompt && (
-            <UsernameCreation
-              prompt={usernamePrompt}
-              onConfirm={handleConfirmUsername}
-              exiting={usernameExiting}
-            />
-          )}
           {screen === 'mission' && (sceneError
             ? <p role="alert">{sceneError}</p>
             : (
@@ -916,7 +822,6 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
                 onSkip={handleSkipBriefing}
                 playerCount={supporters}
                 reduced={reduced}
-                username={username}
                 targetAmount={mission?.fundingTargetUSD}
                 mission={mission}
               />
@@ -956,7 +861,6 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
 
   return (
     <SisterhoodMissionContext.Provider value={mission}>
-    <PlayerUsernameContext.Provider value={username}>
       <div
         className="episode-entry-scene"
         style={{
@@ -972,7 +876,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
         data-idia={preparing ? 'B' : undefined}
         data-retry={retrying || undefined}
         data-briefing={entering && !started || undefined}
-        data-intro-cinematic={(showingCinematic || inUsername || inBriefing) && !fading ? 'true' : undefined}
+        data-intro-cinematic={(showingCinematic || inBriefing) && !fading ? 'true' : undefined}
         data-preloading={preparing && !entering && !started || undefined}
         data-revealing={fading && !started || undefined}
         data-mission-beneficiaries={mission ? serializeBeneficiaryIdsParam(mission.beneficiaryIds) : undefined}
@@ -998,7 +902,6 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
         <p>Through satire and gameplay, BBL interrogates the politics of ownership and self-determination following repatriation, asking whether the return of looted cultural property also entails the return of the right to decide its fate.</p>
         {started && <GameButton type="button" id="replay-intro" onClick={beginReplay}>Replay Intro</GameButton>}
       </SceneInfoModal>
-    </PlayerUsernameContext.Provider>
     </SisterhoodMissionContext.Provider>
   );
 }

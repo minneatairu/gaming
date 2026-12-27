@@ -1,6 +1,7 @@
 'use client';
 
 import GameButton from '@/components/GameButton';
+import { createPortal } from 'react-dom';
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { useAuctioneer } from '../auctioneer/useAuctioneer';
 import s from '../auctioneer/catalogue.module.css';
@@ -12,6 +13,11 @@ import RestitutionRadioHud from './RestitutionRadioHud';
 export const AuctionContext = createContext<typeof catalogue>([]);
 
 export default function AuctionItem() {
+  // Share the existing minimap anchor without adding a wrapper or changing its layout.
+  const [radioHost, setRadioHost] = useState<HTMLElement | null>(null);
+  useEffect(() => {
+    setRadioHost(document.getElementById('episode-stats'));
+  }, []);
   const [index, setIndex] = useState(0);
   const [powerReaction, setPowerReaction] = useState<{ playing: boolean; analyser: AnalyserNode | null }>({ playing: false, analyser: null });
   const [nepaOutage, setNepaOutage] = useState(false);
@@ -237,12 +243,12 @@ export default function AuctionItem() {
         </div>
         {error && <p role="alert">{error}</p>}
       </aside>
-      <RestitutionRadioHud
+      {radioHost && createPortal(<RestitutionRadioHud
         analyser={powerReaction.analyser ?? analyser ?? null}
         speaking={Boolean(((playing && !muted) || powerReaction.playing) && !nepaOutage && !paused && !gameOver)}
         offAir={nepaOutage}
         paused={paused || gameOver}
-      />
+      />, radioHost)}
     </>
   );
 }

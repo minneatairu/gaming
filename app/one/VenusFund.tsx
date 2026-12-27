@@ -14,7 +14,8 @@ import {
   parseElapsedTimecode,
   UUID_V4_PATTERN,
 } from "@/lib/certificates";
-import { usePlayerUsername } from "./PlayerUsername";
+import UsernameCreation from "./UsernameCreation";
+import { pickUsernamePrompt, readStoredUsername, saveUsername, type UsernamePrompt } from "./username";
 import { useFundingTarget, useSisterhoodMission } from "./SisterhoodMissionContext";
 import { clearMissionFromStorage, SISTERHOOD_MEMBERS } from "@/lib/sisterhood";
 import { playMoneyCounterTick } from "./counterAudio";
@@ -92,7 +93,6 @@ function Receipt({ milestone, ownerName, rows, paid, back }: {
 }
 
 export default function VenusFund() {
-  const username = usePlayerUsername();
   const mission = useSisterhoodMission();
   const [practiceSale, setPracticeSale] = useState<BronzeSale | null>(null);
   useEffect(() => {
@@ -121,7 +121,7 @@ export default function VenusFund() {
   const [selectedBeneficiaryIdx, setSelectedBeneficiaryIdx] = useState<number | null>(null);
   const [selectedMilestoneIdx, setSelectedMilestoneIdx] = useState<number | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
-  const [ending, setEnding] = useState<"results" | "question" | "certificate" | null>(null);
+  const [ending, setEnding] = useState<"results" | "question" | "name" | "certificate" | null>(null);
   const [chapterStats, setChapterStats] = useState({ elapsedSeconds: 0, incorrectSelections: 0 });
   const completionStarted = useRef(false);
   const reported = useRef({ lots: 0, proceeds: 0 });
@@ -246,8 +246,33 @@ export default function VenusFund() {
     return () => modal.removeEventListener("bbl-completion-ready", showResults);
   }, []);
 
-  const certificateVisible = ending === "certificate" || phase === "complete";
   const certificateChapter = phase === "complete" && fund.decision === "INVEST" ? 2 : 1;
+  const [certificateNames, setCertificateNames] = useState<Record<number, string>>({});
+  const username = certificateNames[certificateChapter] ?? null;
+  const [namePrompt, setNamePrompt] = useState<UsernamePrompt | null>(null);
+  const [previousCertificateName, setPreviousCertificateName] = useState<string | null>(null);
+  const namingCertificate = ending === "name" || (phase === "complete" && !username);
+  const certificateVisible = !namingCertificate && Boolean(username) && (ending === "certificate" || phase === "complete");
+
+  useEffect(() => {
+    if (!namingCertificate || namePrompt) return;
+    setNamePrompt(pickUsernamePrompt());
+    setPreviousCertificateName(readStoredUsername());
+  }, [namingCertificate, namePrompt]);
+
+  function requestCertificateName() {
+    setNamePrompt(pickUsernamePrompt());
+    setPreviousCertificateName(username ?? readStoredUsername());
+    setEnding("name");
+  }
+
+  function confirmCertificateName(name: string) {
+    const saved = saveUsername(name);
+    if (!saved) return;
+    setCertificateNames(previous => ({ ...previous, [certificateChapter]: saved }));
+    setEnding(phase === "complete" ? null : "certificate");
+  }
+
   const [certificateNumbers, setCertificateNumbers] = useState<Record<number, string>>({});
   const [certificateIssuedDates, setCertificateIssuedDates] = useState<Record<number, string>>({});
   const [certificateElapsedByChapter, setCertificateElapsedByChapter] = useState<Record<number, number>>({});
@@ -589,7 +614,7 @@ export default function VenusFund() {
       id="fund-decision"
       data-phase={phase}
       data-cinematic-overlay={phase === "decision" && (ending === "results" || ending === "question") ? ending : undefined}
-      data-cinematic-certificate={ending === "certificate" ? "" : undefined}
+      data-cinematic-certificate={certificateVisible ? "" : undefined}
       aria-labelledby="fund-question"
       onCancel={event => event.preventDefault()}
       onKeyDown={event => event.stopPropagation()}
@@ -601,7 +626,7 @@ export default function VenusFund() {
             ? "results"
             : phase === "decision" && ending === "question"
               ? "chapter-question"
-              : "certificate"
+              : namingCertificate ? "certificate-name" : "certificate"
         }
       >
         {phase === "decision" && ending === "results" ? (
@@ -613,7 +638,7 @@ export default function VenusFund() {
               incorrectSelections: chapterStats.incorrectSelections,
             }}
             onContinueChapterTwo={continueToChapterTwo}
-            onViewCertificate={() => setEnding("certificate")}
+            onViewCertificate={requestCertificateName}
           />
         ) : phase === "decision" && ending === "question" ? (
           <section className="chapter-question" aria-labelledby="fund-question">
@@ -634,7 +659,18 @@ export default function VenusFund() {
               ]}
             />
           </section>
-        ) : (ending === "certificate" || phase === "complete") && <>
+        ) : namingCertificate ? (
+          <div className="certificate-name-stage">
+            {namePrompt && <UsernameCreation
+              key={certificateChapter}
+              certificate
+              prompt={namePrompt}
+              initialUsername={previousCertificateName}
+              onConfirm={confirmCertificateName}
+              onCancel={phase === "decision" ? () => setEnding("results") : undefined}
+            />}
+          </div>
+        ) : certificateVisible && <>
           <article className="fund-certificate" aria-labelledby="fund-question">
             <span className="cert-corner cert-corner-tl" aria-hidden="true">
               <svg viewBox="0 0 48 48" fill="none"><path d="M2 46V7a5 5 0 0 1 5-5h39M7 46V12a5 5 0 0 1 5-5h34M13 46V16a3 3 0 0 1 3-3h30" stroke="currentColor" strokeWidth="1.1" /><path d="M13 13l5 5M7 22h6M22 7v6" stroke="currentColor" strokeWidth="1" /><circle cx="13" cy="13" r="2.2" fill="currentColor" /></svg>

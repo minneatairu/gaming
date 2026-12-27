@@ -371,7 +371,7 @@ test('Chapter I completion displays results screen with live stats and opt-in ce
   assert.match(venusFund, /data-cinematic-overlay=/);
   assert.doesNotMatch(venusFund, /setEnding\("summary"\)/);
   assert.match(venusFund, /onContinueChapterTwo=\{continueToChapterTwo\}/);
-  assert.match(venusFund, /onViewCertificate=\{\(\) => setEnding\("certificate"\)\}/);
+  assert.match(venusFund, /onViewCertificate=\{requestCertificateName\}/);
   assert.match(venusFund, /choice: "INVEST"/);
 
   // Verify episode-one.js tracks Chapter I incorrect selections and elapsed time and passes them on completion.
@@ -775,19 +775,26 @@ test('minimap scrolls smoothly around Venus along both axes, clamps at bounds, c
   assert.match(css, /#episode-scene-map\[data-scrolling\]\s*:is\([^)]*\.episode-map-dot[^)]*\.episode-map-vehicle[^)]*#episode-map-clinic\)\s*\{\s*transition:\s*none;\s*\}/s);
 });
 
-test('gameplay HUD keeps only pseudonym above minimap and places CUPID and online counters beneath BBL fund', () => {
+test('gameplay HUD omits player aliases above minimap and places the disclaimer beneath BBL fund with live counts in the expanded map', () => {
   const markup = fs.readFileSync('app/one/EpisodeExperience.tsx', 'utf8');
   const statsBlock = markup.slice(markup.indexOf('<aside id="episode-stats"'), markup.indexOf('</aside>') + 8);
-  assert.match(statsBlock, /<EpisodePlayerUsername \/>\s*<div role="group" id="episode-scene-map"/);
+  assert.doesNotMatch(statsBlock, /EpisodePlayerUsername|episode-player-username/);
+  assert.match(statsBlock, /<div role="group" id="episode-scene-map"/);
   assert.match(statsBlock, /id="auction-chances"/);
   assert.doesNotMatch(statsBlock, /id="game-population"|data-online|data-npcs|traffic-count|Players|CUPIDs|Vehicles/);
 
   const hudBlock = markup.slice(markup.indexOf('<div id="episode-hud">'), markup.indexOf('<div id="bbl-cinematic"'));
-  assert.match(hudBlock, /<VenusFund \/>\s*<div id="game-population"[^>]*className="episode-population-meta"[^>]*>[\s\S]*?data-npcs=""[\s\S]*?className="episode-online-dot"[\s\S]*?data-online=""[\s\S]*?<\/div>\s*<AuctionItem \/>/);
+  assert.doesNotMatch(hudBlock, /id="game-population"|data-online|data-npcs/);
+  assert.match(hudBlock, /<VenusFund \/>\s*<p className="game-disclaimer">/);
+  assert.match(hudBlock, /Unconditionally Yours is a commentary/);
+  assert.match(hudBlock, /on anti-repatriation discourse\./);
+  const mapBlock = markup.slice(markup.indexOf('<dialog id="tactical-map-dialog"'));
+  assert.match(mapBlock, /id="game-population"[\s\S]*data-npcs=""[\s\S]*data-online=""/);
+  assert.equal((markup.match(/id="game-population"/g) || []).length, 1, 'one unchanged population panel owns the live tracking');
 
   const css = fs.readFileSync('app/one/episode-one.css', 'utf8');
-  assert.match(css, /#episode-stats\[hidden\]\s*~\s*:is\([^)]*\.venus-fund[^)]*#game-population[^)]*\)/);
-  assert.match(css, /#game-population\s*\{[^}]*align-items:\s*flex-end;[^}]*text-align:\s*right;/s);
+  assert.match(css, /\.game-disclaimer\s*\{[^}]*color:\s*#d4cec5;[^}]*text-align:\s*right;[^}]*background:\s*none;[^}]*animation:\s*none;/s);
+  assert.match(css, /\.game-disclaimer span\s*\{[^}]*display:\s*block;[^}]*white-space:\s*nowrap;/s);
   assert.match(css, /\.episode-online-dot\s*\{[^}]*border-radius:\s*50%;[^}]*background:\s*#16b783;/s);
   assert.match(css, /#episode-scene-map\s*\{[^}]*margin:\s*0;/s);
   assert.doesNotMatch(css, /#traffic-count/);
