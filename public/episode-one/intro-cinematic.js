@@ -450,7 +450,7 @@ export function createIntroCinematic({
     }
   }
 
-  function applyCamera(camPos, targetPos, delta, hardCut = false) {
+  function applyCamera(camPos, targetPos, delta, hardCut = false, preserveFov = null) {
     safeCamScratch.copy(camPos);
     // Clamp camera height cleanly above street pavement.
     const floorClearance = ground + 1.15;
@@ -464,6 +464,10 @@ export function createIntroCinematic({
         ? safeCamScratch.lerpVectors(targetPos, safeCamScratch, clamped)
         : safeCamScratch.copy(targetPos).lerp(safeCamScratch, clamped);
       if (safeCamScratch.y < floorClearance) safeCamScratch.y = floorClearance;
+      if (preserveFov !== null) {
+        // Keep the intended vertical coverage when obstacles shorten the camera boom.
+        setCameraFov(2 * Math.atan(Math.tan(preserveFov * Math.PI / 360) / clamped) * 180 / Math.PI);
+      }
     }
 
     if (hardCut || !cameraSeeded || reduced() || delta <= 0) {
@@ -730,19 +734,19 @@ export function createIntroCinematic({
     const openSide = venusPos.x >= 0 ? -1 : 1;
 
     if (snapshot.subshot === 'heels') {
-      // Subshot 3A (0.0s–2.1s): Low-angle fashion tracking close-up of heels & stride.
+      // Subshot 3A (0.0s–2.1s): Track the shoes and legs together so the first frame reads as a stride.
       const st = clamp01(local / 2.1);
       desiredCam.set(
-        venusPos.x + openSide * lerp(4.2, 5.0, st),
-        venusPos.y + lerp(1.65, 2.25, st),
-        venusPos.z + lerp(-5.2, -2.8, st),
+        venusPos.x + openSide * lerp(5.8, 6.6, st),
+        venusPos.y + lerp(h * 0.22, h * 0.25, st),
+        venusPos.z + lerp(-6.8, -5.6, st),
       );
       desiredTarget.set(
         venusPos.x,
-        venusPos.y + lerp(1.35, 2.25, st),
+        venusPos.y + lerp(h * 0.24, h * 0.29, st),
         venusPos.z - 0.5,
       );
-      setCameraFov(39);
+      setCameraFov(44);
       applyCamera(desiredCam, desiredTarget, delta, cut);
       return;
     }
@@ -850,7 +854,7 @@ export function createIntroCinematic({
 
     street?.setCinematicSightline?.(desiredCam, desiredTarget);
     setCameraFov(cfg.fov);
-    applyCamera(desiredCam, desiredTarget, delta, cut);
+    applyCamera(desiredCam, desiredTarget, delta, cut, cfg.fov);
   }
 
   // Shot 6 — Unconditional Repatriation: Golden Benin Bronze close-up & controlled orbital movement
