@@ -4,11 +4,19 @@ import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from
 import { readPreferences, volume } from '../../public/episode-one/preferences';
 import { INTRO_TIMING } from '../../public/episode-one/intro-cinematic';
 
-export type IntroCinematicPhase = 'opening' | 'venus' | 'bronze' | 'decision';
+export type IntroCinematicPhase =
+  | 'opening'
+  | 'repatriation'
+  | 'venus'
+  | 'sisterhood'
+  | 'ambition'
+  | 'bronze'
+  | 'decision';
 
 export type IntroCinematicState = {
   active: boolean;
   replay: boolean;
+  shot: number;
   phase: IntroCinematicPhase;
   subshot: string;
   time: number;
@@ -25,15 +33,16 @@ export type IntroCinematicState = {
 export const INITIAL_INTRO_STATE: IntroCinematicState = {
   active: true,
   replay: false,
+  shot: 1,
   phase: 'opening',
   subshot: 'year',
   time: 0,
   actProgress: 0,
   zoomProgress: 0,
-  statementOpacity: 1,
+  statementOpacity: 0,
   decisionReady: false,
   replayComplete: false,
-  ambience: 0.06,
+  ambience: 0.08,
   heelEmphasis: 1,
   settled: false,
 };
@@ -125,14 +134,13 @@ const DECISION_OPTIONS = [
 
 type ZeroPortalProps = {
   zoomProgress: number;
-  statementOpacity: number;
   reduced: boolean;
 };
 
 const LEOPARD_TEXTURE_URL =
   'https://www.dropbox.com/scl/fi/1v2xe2wfj87kc6srmoud9/background2.jpeg?rlkey=7m8wdsq7d9psoh9n0mtlzgrl5&raw=1';
 
-function ZeroPortal({ zoomProgress, statementOpacity, reduced }: ZeroPortalProps) {
+function ZeroPortal({ zoomProgress, reduced }: ZeroPortalProps) {
   const baseId = useId().replace(/:/g, '');
   const maskId = `${baseId}-mask`;
   const vignetteId = `${baseId}-vignette`;
@@ -227,7 +235,6 @@ function ZeroPortal({ zoomProgress, statementOpacity, reduced }: ZeroPortalProps
   // Leopard texture is fully visible when 200 YEARS LATER / 2097 appear, then dissolves as the camera travels through the zero.
   const leopardOpacity = reduced ? (z > 0.4 ? 0 : 1) : 1 - smoothstep(0.0, 0.62, z);
   const kickerOpacity = 1 - smoothstep(0.0, 0.24, z);
-  const statementAlpha = clamp01(statementOpacity) * (1 - smoothstep(0.0, 0.14, z));
 
   return (
     <div className="intro-year-stage" data-zooming={z > 0.005 ? 'true' : undefined}>
@@ -309,18 +316,6 @@ function ZeroPortal({ zoomProgress, statementOpacity, reduced }: ZeroPortalProps
       </p>
 
       <h1 className="sr-only">2097</h1>
-
-      <div
-        className="prologue-copy intro-year-statement"
-        style={{
-          opacity: statementAlpha,
-          top: `${Math.min(82, ((textCenterY + fontSize * 0.44) / viewport.h) * 100)}%`,
-        }}
-      >
-        <p>All looted Benin Bronzes have been</p>
-        <p>repatriated from Western Museums to</p>
-        <p>Igùn Street, Benin City.</p>
-      </div>
     </div>
   );
 }
@@ -481,73 +476,189 @@ export default function IntroCinematicOverlay({
     };
   }, [confirmOption, decisionInteractive, selectOption]);
 
-  // Kinetic typography visibility windows synced cleanly to each act's camera choreography.
+  // Kinetic typography visibility windows synced cleanly to each shot's camera choreography.
+  const repatriationLocal = Math.max(0, state.time - INTRO_TIMING.repatriationStart);
+  const showRepatriation =
+    state.phase === 'repatriation' &&
+    repatriationLocal >= 0.25 &&
+    repatriationLocal <= INTRO_TIMING.repatriationDuration - 0.35;
+
   const venusLocal = Math.max(0, state.time - INTRO_TIMING.venusStart);
-  const showBut = state.phase === 'venus' && venusLocal >= 1.5 && venusLocal <= 9.8;
-  const showButTail = showBut;
-  const showVenusStatement = state.phase === 'venus' && venusLocal >= 4.2 && venusLocal <= 10.1;
+  const showMeet =
+    state.phase === 'venus' &&
+    venusLocal >= 0.6 &&
+    venusLocal <= INTRO_TIMING.venusDuration - 0.45;
+  const showVenusName =
+    state.phase === 'venus' &&
+    venusLocal >= 1.25 &&
+    venusLocal <= INTRO_TIMING.venusDuration - 0.4;
+
+  const sisterhoodLocal = Math.max(0, state.time - INTRO_TIMING.sisterhoodStart);
+  const showLeaderOf =
+    state.phase === 'sisterhood' &&
+    sisterhoodLocal >= 0.4 &&
+    sisterhoodLocal <= INTRO_TIMING.sisterhoodDuration - 0.45;
+  const showSisterhoodName =
+    state.phase === 'sisterhood' &&
+    sisterhoodLocal >= 1.0 &&
+    sisterhoodLocal <= INTRO_TIMING.sisterhoodDuration - 0.4;
+  const showSb2Mark =
+    state.phase === 'sisterhood' &&
+    sisterhoodLocal >= 1.75 &&
+    sisterhoodLocal <= INTRO_TIMING.sisterhoodDuration - 0.35;
+
+  const ambitionLocal = Math.max(0, state.time - INTRO_TIMING.ambitionStart);
+  const showAmbitionLead =
+    state.phase === 'ambition' &&
+    ambitionLocal >= 0.4 &&
+    ambitionLocal <= INTRO_TIMING.ambitionDuration - 0.45;
+  const showAmbitionBbls =
+    state.phase === 'ambition' &&
+    ambitionLocal >= 1.25 &&
+    ambitionLocal <= INTRO_TIMING.ambitionDuration - 0.35;
 
   const bronzeLocal = Math.max(0, state.time - INTRO_TIMING.bronzeStart);
-  const showAfterAll = state.phase === 'bronze' && bronzeLocal >= 0.55 && bronzeLocal <= 7.05;
-  const showUnconditional = state.phase === 'bronze' && bronzeLocal >= 1.85 && bronzeLocal <= 7.05;
+  const showAfterAll =
+    state.phase === 'bronze' &&
+    bronzeLocal >= 0.4 &&
+    bronzeLocal <= INTRO_TIMING.bronzeDuration - 0.45;
+  const showRepatriationIs =
+    state.phase === 'bronze' &&
+    bronzeLocal >= 1.2 &&
+    bronzeLocal <= INTRO_TIMING.bronzeDuration - 0.4;
+  const showUnconditional =
+    state.phase === 'bronze' &&
+    bronzeLocal >= 1.9 &&
+    bronzeLocal <= INTRO_TIMING.bronzeDuration - 0.35;
 
   return (
     <div
       className="intro-cinematic-overlay"
+      data-shot={state.shot}
       data-phase={state.phase}
       data-subshot={state.subshot}
       data-reduced={reduced || undefined}
     >
+      {/* Shot 1 — 2097 */}
       {state.phase === 'opening' && (
         <ZeroPortal
           zoomProgress={state.zoomProgress}
-          statementOpacity={state.statementOpacity}
           reduced={reduced}
         />
       )}
 
-      {state.phase === 'venus' && (
-        <div className="intro-shot-copy intro-shot-copy--venus">
-          <h1
-            className="prologue-type intro-kinetic-word"
-            data-visible={showBut ? 'true' : 'false'}
-          >
-            But<span className="intro-but-wink" data-visible={showButTail ? 'true' : 'false'} aria-hidden="true">t</span>
-          </h1>
+      {/* Shot 2 — Repatriation */}
+      {state.phase === 'repatriation' && (
+        <div className="intro-shot-copy intro-shot-copy--repatriation">
           <p
-            className="prologue-copy intro-kinetic-line"
-            data-visible={showVenusStatement ? 'true' : 'false'}
+            className="prologue-copy intro-kinetic-line intro-kinetic-line--repatriation"
+            data-visible={showRepatriation ? 'true' : 'false'}
           >
-            Venus wants to resell them for a BBL.
+            All looted Benin Bronzes have been repatriated from Western museums to Igùn Street, Benin City.
           </p>
         </div>
       )}
 
+      {/* Shot 3 — Introduce Venus */}
+      {state.phase === 'venus' && (
+        <div className="intro-shot-copy intro-shot-copy--venus">
+          <p
+            className="prologue-copy intro-kinetic-lead"
+            data-visible={showMeet ? 'true' : 'false'}
+          >
+            Meet
+          </p>
+          <h1
+            className="prologue-type intro-kinetic-word intro-kinetic-word--venus"
+            data-visible={showVenusName ? 'true' : 'false'}
+          >
+            VENUS
+          </h1>
+        </div>
+      )}
+
+      {/* Shot 4 — Introduce the Sisterhood */}
+      {state.phase === 'sisterhood' && (
+        <div className="intro-shot-copy intro-shot-copy--sisterhood">
+          <p
+            className="prologue-copy intro-kinetic-lead"
+            data-visible={showLeaderOf ? 'true' : 'false'}
+          >
+            Leader of the
+          </p>
+          <h1
+            className="prologue-copy intro-kinetic-title"
+            data-visible={showSisterhoodName ? 'true' : 'false'}
+          >
+            SISTERHOOD OF BENIN BABES
+          </h1>
+          <p
+            className="prologue-type intro-kinetic-word intro-kinetic-acronym"
+            data-visible={showSb2Mark ? 'true' : 'false'}
+            aria-label="SB²"
+          >
+            SB<sup className="sb2-sup" aria-hidden="true">2</sup>
+          </p>
+        </div>
+      )}
+
+      {/* Shot 5 — Collective Ambition */}
+      {state.phase === 'ambition' && (
+        <div className="intro-shot-copy intro-shot-copy--ambition">
+          <p
+            className="prologue-copy intro-kinetic-line intro-kinetic-line--ambition"
+            data-visible={showAmbitionLead ? 'true' : 'false'}
+          >
+            They want to resell the Benin Bronzes
+            <br />
+            to fund their
+          </p>
+          <h1
+            className="prologue-type intro-kinetic-word intro-kinetic-word--bbls"
+            data-visible={showAmbitionBbls ? 'true' : 'false'}
+          >
+            BBLs.
+          </h1>
+        </div>
+      )}
+
+      {/* Shot 6 — Unconditional Repatriation */}
       {state.phase === 'bronze' && (
         <div className="intro-shot-copy intro-shot-copy--bronze">
-          <h1
-            className="prologue-type intro-kinetic-word intro-kinetic-word--bronze"
+          <p
+            className="prologue-copy intro-kinetic-lead intro-kinetic-lead--bronze"
             data-visible={showAfterAll ? 'true' : 'false'}
           >
             After all,
-          </h1>
+          </p>
           <p
             className="prologue-copy intro-kinetic-line intro-kinetic-line--bronze"
+            data-visible={showRepatriationIs ? 'true' : 'false'}
+          >
+            Repatriation is
+          </p>
+          <h1
+            className="prologue-type intro-kinetic-word intro-kinetic-word--bronze"
             data-visible={showUnconditional ? 'true' : 'false'}
           >
-            Repatriation is unconditional.
-          </p>
+            unconditional.
+          </h1>
         </div>
       )}
 
+      {/* Shot 7 — FUND / HOLD Decision */}
       {isDecision && (
         <div className="intro-decision-stage" data-screen="question">
           <h1 className="prologue-copy intro-decision-question" data-selected={pending || undefined}>
-            Will U fund her <strong>BBL</strong> or hold the Benin Bronzes in the <strong>West</strong>?
+            Will U fund their <strong>BBLs</strong>
+            <br />
+            or hold the Benin Bronzes
+            <br />
+            in the <strong>West?</strong>
           </h1>
           <nav
             className="intro-decision-options"
-            aria-label="Choose whether to fund Venus’s BBL or hold the Benin Bronzes"
+            aria-label="Choose whether to fund the Sisterhood of Benin Babes’ BBLs or hold the Benin Bronzes"
             aria-busy={pending}
           >
             {DECISION_OPTIONS.map((option, index) => {

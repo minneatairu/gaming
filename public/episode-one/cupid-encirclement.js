@@ -26,6 +26,7 @@ const CONVERGE_TIMEOUT = 14;
 const ITEM_CONVERGE_TIMEOUT = 16;
 const MAX_ENCIRCLE_DURATION = 22;
 const MAX_ITEM_GUARD_DURATION = 20;
+const DEFAULT_CUPID_COLLECT_DURATION = 2.0; // consecutive seconds of completed Venus encirclement before CUPIDs collect the targeted Bronze
 const SCATTER_DURATION = 1.35;
 const ORBIT_ANGULAR_SPEED = 1.22; // rad/s (~5.15s per joyful revolution)
 const RING_WALL_HEIGHT = 7.4; // world units: blocks walking, cleanly cleared by jumping
@@ -918,7 +919,15 @@ export function createCupidEncirclement({
   random = Math.random,
   onLock,
   onEscape,
+  onCupidCollect,
+  collectDuration = DEFAULT_CUPID_COLLECT_DURATION,
 } = {}) {
+  const configuredCollectDuration =
+    typeof collectDuration === 'number' && Number.isFinite(collectDuration) && collectDuration > 0
+      ? collectDuration
+      : collectDuration === Infinity
+        ? Infinity
+        : DEFAULT_CUPID_COLLECT_DURATION;
   const visuals = createRingVisuals(THREE, world, color);
   const worldRangeScale = (Number.isFinite(street?.scale) && street.scale > 0 ? street.scale : 6.5) / 6.5;
   const interceptAnnouncedRange = INTERCEPT_ANNOUNCED_RANGE * worldRangeScale;
@@ -945,6 +954,7 @@ export function createCupidEncirclement({
   let escapeCooldown = 0;
   let convergeElapsed = 0;
   let ringTime = 0;
+  let collectHoldTime = 0;
   let scatterTime = 0;
   let orbitPhase = 0;
   let orbitDir = 1;
@@ -1016,6 +1026,7 @@ export function createCupidEncirclement({
     escapeCooldown = 0;
     convergeElapsed = 0;
     ringTime = 0;
+    collectHoldTime = 0;
     scatterTime = 0;
     targetBallId = null;
     defendedBallId = null;
@@ -1716,6 +1727,7 @@ export function createCupidEncirclement({
     phase = 'scattering';
     harassing = false;
     observingCount = 0;
+    collectHoldTime = 0;
     scatterTime = 0;
     const escapeWait = ESCAPE_COOLDOWN_MIN + random() * (ESCAPE_COOLDOWN_MAX - ESCAPE_COOLDOWN_MIN);
     cooldown = escapeWait;
@@ -1786,6 +1798,7 @@ export function createCupidEncirclement({
         triggerScatter(guards, disguised ? 'chameleon' : 'giant');
       } else if (phase !== 'patrol') {
         clearGuardFlags(guards);
+        collectHoldTime = 0;
         phase = 'patrol';
       } else {
         for (const g of guards) {
@@ -1822,6 +1835,7 @@ export function createCupidEncirclement({
       clearGuardFlags(guards);
       harassing = false;
       observingCount = 0;
+      collectHoldTime = 0;
       cooldown = Math.max(0, cooldown - dt);
       proactiveCooldown = Math.max(0, proactiveCooldown - dt);
       escapeCooldown = Math.max(0, escapeCooldown - dt);
@@ -2304,6 +2318,7 @@ export function createCupidEncirclement({
             }
             phase = 'encircling';
             ringTime = 0;
+            collectHoldTime = 0;
             orbitDir = -orbitDir;
             ringCenter = lockCenter;
             ringGroundY = groundLevel + (street?.elevation?.(ringCenter) ?? 0);
@@ -2444,7 +2459,8 @@ export function createCupidEncirclement({
         const footAboveGround = venusFootHeight - ringGroundY;
         const clearedWallHeight = footAboveGround >= RING_WALL_HEIGHT * 0.65;
 
-        // Check escape conditions!
+        // Check escape conditions before advancing CUPID collection hold time so
+        // Venus always has the full configurable window to escape (jump, ride, power-up).
         if (venusRiding) {
           triggerScatter(guards, 'ride');
         } else if (
@@ -2452,9 +2468,36 @@ export function createCupidEncirclement({
           venusDist >= ringRadius + 1.2
         ) {
           triggerScatter(guards, 'jump');
-        } else if (ringTime >= MAX_ENCIRCLE_DURATION) {
-          triggerScatter(guards, 'timeout');
         } else {
+          // Track consecutive sustained encirclement while a valid eligible Bronze is targeted.
+          if (targetBall && targetBall.valid !== false && typeof onCupidCollect === 'function' && Number.isFinite(configuredCollectDuration)) {
+            collectHoldTime += dt;
+          } else {
+            collectHoldTime = 0;
+          }
+          if (
+            targetBall &&
+            targetBall.valid !== false &&
+            typeof onCupidCollect === 'function' &&
+            Number.isFinite(configuredCollectDuration) &&
+            collectHoldTime >= configuredCollectDuration
+          ) {
+            const collectedBallId = targetBall.id;
+            const collectedCenter = { ...ringCenter };
+            collectHoldTime = 0;
+            const transferred = onCupidCollect({
+              ballId: collectedBallId,
+              ball: targetBall,
+              center: collectedCenter,
+              count: ringGuards.length,
+              duration: configuredCollectDuration,
+            });
+            if (transferred !== false) {
+              triggerScatter(guards, 'cupid-collected');
+            }
+          } else if (ringTime >= MAX_ENCIRCLE_DURATION) {
+            triggerScatter(guards, 'timeout');
+          } else {
           // Playful Ring Around the Rosie!
           // In wide-open space, orbit smoothly 360°; near stalls/walls, dance playfully
           // within each Cupid's verified stall-clear sway window so they never glitch into posts.
@@ -2527,6 +2570,7 @@ export function createCupidEncirclement({
               ? 0
               : Math.abs(Math.sin(ringTime * 5.2 + i * 0.55)) * 1.15;
             if (g.walkAction) g.walkAction.timeScale = 1.55 * (g.gaitCadence || 1);
+          }
           }
         }
       }
@@ -2689,5 +2733,7 @@ export function createCupidEncirclement({
     get outerRadius() { return ringOuterRadius; },
     get count() { return ringGuards.length; },
     get escapeCooldown() { return escapeCooldown; },
+    get collectDuration() { return configuredCollectDuration; },
+    get collectHoldTime() { return collectHoldTime; },
   };
 }

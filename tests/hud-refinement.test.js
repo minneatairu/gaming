@@ -86,8 +86,28 @@ test('resolveMissionObjective synchronizes cleanly with active gameplay states a
 
   const continuing = resolveMissionObjective({ active: true, announcing: false, collectedCount: 1, fundPercent: 35 });
   assert.equal(continuing.id, 'continue-funding');
-  assert.equal(formatObjectiveText(continuing), 'Continue funding Venus’s BBL.');
-  assert.ok(continuing.segments.some(s => s.highlight && s.text === 'Venus’s BBL'));
+  assert.equal(formatObjectiveText(continuing), 'Continue funding SB²’s BBLs.');
+  assert.ok(continuing.segments.some(s => s.highlight && s.text === 'SB²’s BBLs'));
+
+  const continuingSingleVenus = resolveMissionObjective({
+    active: true,
+    announcing: false,
+    collectedCount: 1,
+    fundPercent: 35,
+    beneficiaryCount: 1,
+    soleBeneficiaryName: 'VENUS',
+  });
+  assert.equal(formatObjectiveText(continuingSingleVenus), 'Continue funding Venus’s BBL.');
+
+  const continuingSingleMember = resolveMissionObjective({
+    active: true,
+    announcing: false,
+    collectedCount: 1,
+    fundPercent: 35,
+    beneficiaryCount: 1,
+    soleBeneficiaryName: 'SB²-4',
+  });
+  assert.equal(formatObjectiveText(continuingSingleMember), 'Continue funding SB²-4’s BBL.');
 
   const blackout = resolveMissionObjective({ active: true, announcing: false, blackout: true, collectedCount: 0, fundPercent: 0 });
   assert.equal(blackout.id, 'listen');

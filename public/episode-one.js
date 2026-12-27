@@ -2,26 +2,26 @@ import { createGumAudio } from '/episode-one/gum-audio.js?v=realistic-pop-only';
 import { createBblCinematic } from '/episode-one/bbl-cinematic.js?v=realistic-door-v1';
 import { createClinicDoor } from '/episode-one/clinic-door.js?v=realistic-door-v1';
 import { playClinicDoorSound } from '/episode-one/clinic-door-audio.js?v=realistic-door-v1';
-import { createIntroCinematic } from '/episode-one/intro-cinematic.js?v=immediate-360-v1';
-import { createAuctionChances } from '/episode-one/auction-chances.js?v=cupid-valid-items';
-import { createNotifications } from '/episode-one/notifications.js?v=hud-hierarchy-v1';
-import { createBehaviorCoach } from '/episode-one/behavior-coach.js?v=hud-refinement-v1';
-import { createMissionGuidance } from '/episode-one/mission-guidance.js?v=cert-hud-polish-v1';
+import { createIntroCinematic } from '/episode-one/intro-cinematic.js?v=sb2-phase2-v1';
+import { createAuctionChances } from '/episode-one/auction-chances.js?v=sb2-phase4a-v1';
+import { createNotifications } from '/episode-one/notifications.js?v=starred-bronzes-v1';
+import { createBehaviorCoach } from '/episode-one/behavior-coach.js?v=sb2-phase4a-v1';
+import { createMissionGuidance } from '/episode-one/mission-guidance.js?v=sb2-phase4a-v1';
 import { createCharacterContacts } from '/episode-one/character-contacts.js?v=seated-blockade-v1';
-import { createCupidEncirclement } from '/episode-one/cupid-encirclement.js?v=world-scale-v1';
+import { createCupidEncirclement } from '/episode-one/cupid-encirclement.js?v=cupid-collect-v1';
 import { createCupidEncirclementAudio } from '/episode-one/cupid-encirclement-audio.js?v=restitution-fm-v4';
 import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js?v=45-105';
 import { createStreetAudio } from '/episode-one/street-audio.js';
 import { createIgunStreet } from '/episode-one/igun-street.js?v=realistic-door-v1';
 import { attachMinimapCartography, computeWaypointEdgeIndicator } from '/episode-one/minimap-cartography.js?v=restitution-fm-v2';
-import { createTacticalMap } from '/episode-one/tactical-map.js?v=restitution-fm-v2';
+import { createTacticalMap } from '/episode-one/tactical-map.js?v=starred-bronzes-v1';
 import { createHeelClick } from '/episode-one/heel-click.js?v=intro-emphasis-v1';
 import { createCastLighting } from '/episode-one/cast-lighting.js';
 import { createPopulation } from '/episode-one/population.js?v=hud-hierarchy-v1';
 import { readPreferences, volume } from '/episode-one/preferences.js?v=nepa';
 import { setupSettings } from '/episode-one/settings.js?v=shared-menu-v1';
 import { separateCupids } from '/episode-one/cupid-collisions.js?v=street';
-import { createFundPickups } from '/episode-one/fund-pickups.js?v=world-scale-v1';
+import { createFundPickups } from '/episode-one/fund-pickups.js?v=starred-bronzes-v1';
 import { characterShadow } from '/episode-one/character-shadow.js';
 import { createMetalEnvironment, addCupidLighting, applySceneToneMapping, DESKTOP_GROUND_LEVEL } from '/episode-one/scene-look.js?v=nepa-fill';
 import { createIdiaShadowFollow } from '/episode-one/idia-shadow-follow.js?v=20261018';
@@ -30,7 +30,8 @@ import { createStylePreview } from '/episode-one/style-preview.js?v=medals';
 import { createVenusStyle } from '/episode-one/venus-style.js?v=jewelry';
 import { createPlayerMenu } from '/episode-one/player-menu.js?v=hud-refinement-v1';
 import { createIdiaPlayer } from '/episode-one/idia-player.js?v=shoe-flares-v1';
-import { createInteractionPromptController } from '/episode-one/interaction-prompts.js?v=inscription-focus-v1';
+import { createInteractionPromptController } from '/episode-one/interaction-prompts.js?v=starred-bronzes-v1';
+import { createStarredBronzesStore, starIconSvg, resolveBronzeThumbnail } from '/episode-one/starred-bronzes.js?v=starred-bronzes-v1';
 
         import * as THREE from 'three';
         import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -315,9 +316,14 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
             return count;
         }
 
+        const CUPID_ENCIRCLEMENT_COLLECT_SECONDS = 2.0;
+        let roundAdvancePending = false;
+
         function showAuctionTargets() {
             auctionChances = createAuctionChances(auctionLots);
             const list = targetPanel.querySelector('ol');
+            list.replaceChildren();
+            targetRows.clear();
             for (const lot of auctionChances.valid) {
                 const item = document.createElement('li');
                 item.textContent = lot.name;
@@ -327,19 +333,194 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
             targetPanel.hidden = false;
         }
 
+        function maybeAdvanceAuctionRound() {
+            if (
+                roundAdvancePending ||
+                exploring ||
+                gameOver ||
+                !auctionChances ||
+                auctionChances.remainingCount() > 0 ||
+                fundDialog.dataset.phase === 'decision' ||
+                fundDialog.dataset.phase === 'complete'
+            ) {
+                return;
+            }
+            roundAdvancePending = true;
+            window.dispatchEvent(new Event('venus-advance-auction-round'));
+        }
+
+        const starredBronzes = createStarredBronzesStore();
+        let starredLayerVisible = true;
+        let gameplayInputMode = 'keyboard';
+        let prevMarkPadPressed = false;
+
+        function clearWaypointForBronze(bronzeId, fallbackLocalPos = null) {
+            if (!activeCustomWaypoint || typeof tacticalMap?.clearWaypoint !== 'function') return;
+            if (bronzeId && activeCustomWaypoint.bronzeId === bronzeId) {
+                tacticalMap.clearWaypoint();
+                return;
+            }
+            if (fallbackLocalPos && Number.isFinite(fallbackLocalPos.x) && Number.isFinite(fallbackLocalPos.z)) {
+                const dist = Math.hypot(
+                    activeCustomWaypoint.x - fallbackLocalPos.x,
+                    activeCustomWaypoint.z - fallbackLocalPos.z,
+                );
+                if (dist <= 6.5) {
+                    tacticalMap.clearWaypoint();
+                }
+            }
+        }
+
+        function removeStarredBronzeById(bronzeId, fallbackWorldPos = null) {
+            const existing = starredBronzes.get(bronzeId);
+            const fallbackLocal = existing
+                ? { x: existing.x, z: existing.z }
+                : (fallbackWorldPos ? street.local(fallbackWorldPos) : null);
+            if (existing) {
+                starredBronzes.unmark(bronzeId);
+                updateStarredMapMarkers();
+                tacticalMap?.refreshSnapshot?.();
+            }
+            clearWaypointForBronze(bronzeId, fallbackLocal);
+            return existing;
+        }
+
+        function toggleStarredBronze(candidateItem) {
+            if (!candidateItem?.id || !candidateItem?.lot) return false;
+            const worldPos = {
+                x: Number.isFinite(candidateItem.worldX) ? candidateItem.worldX : candidateItem.x,
+                y: Number.isFinite(candidateItem.worldY) ? candidateItem.worldY : candidateItem.y,
+                z: Number.isFinite(candidateItem.worldZ) ? candidateItem.worldZ : candidateItem.z,
+            };
+            const localPos = street.local(worldPos);
+            const result = starredBronzes.toggle({
+                id: candidateItem.id,
+                name: candidateItem.lot.name,
+                x: localPos.x,
+                z: localPos.z,
+                worldX: worldPos.x,
+                worldY: worldPos.y,
+                worldZ: worldPos.z,
+                thumbnail: resolveBronzeThumbnail(candidateItem.lot),
+            });
+            if (!result.changed || !result.entry) return false;
+
+            if (result.action === 'marked') {
+                updateFundPickups?.sparkleById?.(result.entry.id, { reduced: settings.reduced });
+                interactionPrompts.flashSecondarySparkle?.();
+                playStarMarkChime(true);
+                notify('bronzeStarMarked', result.entry.name);
+            } else {
+                playStarMarkChime(false);
+                clearWaypointForBronze(result.entry.id, { x: result.entry.x, z: result.entry.z });
+                notify('bronzeStarUnmarked', result.entry.name);
+            }
+
+            updateStarredMapMarkers();
+            tacticalMap?.refreshSnapshot?.();
+            updateInteractionPrompts();
+            return true;
+        }
+
+        function clearWaypointNearWorldPoint(worldPos) {
+            if (!worldPos || !activeCustomWaypoint || typeof tacticalMap?.clearWaypoint !== 'function') return;
+            const localPos = street.local(worldPos);
+            const dist = Math.hypot(activeCustomWaypoint.x - localPos.x, activeCustomWaypoint.z - localPos.z);
+            if (dist <= 6.5) {
+                tacticalMap.clearWaypoint();
+            }
+        }
+
+        function handleCupidCollectBronze({ ballId } = {}) {
+            if (
+                !ballId ||
+                !auctionChances ||
+                exploring ||
+                gameOver ||
+                bblCinematic?.active ||
+                fundDialog.dataset.phase === 'decision' ||
+                fundDialog.dataset.phase === 'complete'
+            ) {
+                return false;
+            }
+            const claim = auctionChances.collectByCupid(ballId);
+            if (claim.kind !== 'cupid-collected') return false;
+
+            const removed = updateFundPickups?.removeByCupid?.(ballId, { reduced: settings.reduced });
+            const lot = removed?.lot || auctionLots?.find(item => item.id === ballId);
+            removeStarredBronzeById(ballId, removed?.position ?? null);
+            if (removed?.position) {
+                clearWaypointNearWorldPoint(removed.position);
+            }
+
+            const row = targetRows.get(ballId);
+            if (row && lot) {
+                row.dataset.cupidCollected = '';
+                row.setAttribute('aria-label', `${lot.name}, in CUPID possession`);
+                if (!row.querySelector('.auction-target-status')) {
+                    const status = document.createElement('span');
+                    status.className = 'auction-target-status';
+                    status.textContent = '— In CUPID possession';
+                    row.append(status);
+                }
+            }
+
+            cupidRingAudio.stop();
+            devBalanceStats.objectsCollectedByCupids += 1;
+            logDevBalanceTelemetry('cupid-collected');
+            notify('cupidCollected', { id: ballId, name: lot?.name || 'Bronze' });
+            window.dispatchEvent(new CustomEvent('venus-cupid-bronze-collected', {
+                detail: { id: ballId, name: lot?.name || 'Bronze' },
+            }));
+            maybeAdvanceAuctionRound();
+            return true;
+        }
+
+        window.addEventListener('venus-auction-round-advanced', () => {
+            roundAdvancePending = false;
+            if (!auctionPanel || exploring || gameOver ||
+                fundDialog.dataset.phase === 'decision' || fundDialog.dataset.phase === 'complete') {
+                return;
+            }
+            window.requestAnimationFrame(() => {
+                if (!auctionPanel || exploring || gameOver ||
+                    fundDialog.dataset.phase === 'decision' || fundDialog.dataset.phase === 'complete') {
+                    return;
+                }
+                const nextRaw = auctionPanel.dataset.pickups;
+                if (!nextRaw) return;
+                try {
+                    const nextLots = JSON.parse(nextRaw);
+                    if (!Array.isArray(nextLots) || !nextLots.length) return;
+                    const previousChances = auctionChances?.getChances?.();
+                    auctionLots = nextLots;
+                    updateFundPickups?.clear?.();
+                    updateFundPickups = null;
+                    showAuctionTargets();
+                    if (typeof previousChances === 'number' && auctionChances?.setChances) {
+                        renderChances(auctionChances.setChances(previousChances));
+                    }
+                } catch {
+                    // Keep existing auction state if dataset could not be parsed.
+                }
+            });
+        });
+
         function attemptAuctionPickup(lot) {
             if (bblCinematic?.active || fundDialog.dataset.phase === 'decision') return false;
             const result = auctionChances.select(lot.id);
             if (result.kind === 'ignored') return false;
             if (result.kind === 'collected') {
                 encirclement?.onItemCollected(guards, lot.id);
+                removeStarredBronzeById(lot.id);
                 const item = targetRows.get(lot.id);
                 item.dataset.collected = '';
                 item.setAttribute('aria-label', lot.name + ', collected');
                 window.dispatchEvent(new CustomEvent('bbl-fund-pickup', { detail: {
-                    id: lot.id, name: lot.name, image: /leopard/i.test(lot.name) ? '/leopard.png' : '/bronze.png',
+                    id: lot.id, name: lot.name, image: resolveBronzeThumbnail(lot),
                     amount: lot.amount,
                 } }));
+                maybeAdvanceAuctionRound();
                 return true;
             }
 
@@ -376,9 +557,15 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
 
         gameOverDialog.addEventListener('cancel', event => event.preventDefault());
         gameOverDialog.addEventListener('keydown', event => event.stopPropagation());
+        const buildChapterRetryHash = () => {
+            const params = new URLSearchParams({ retry: auctionLots.map(lot => lot.id).join(',') });
+            const beneficiaries = sceneRoot.closest('.episode-entry-scene')?.dataset?.missionBeneficiaries;
+            if (beneficiaries) params.set('beneficiaries', beneficiaries);
+            return params.toString();
+        };
         document.getElementById('auction-try-again').addEventListener('click', () => {
             const url = new URL(window.location.href);
-            url.hash = new URLSearchParams({ retry: auctionLots.map(lot => lot.id).join(',') }).toString();
+            url.hash = buildChapterRetryHash();
             window.history.replaceState(window.history.state, '', url);
             window.location.reload();
         });
@@ -414,6 +601,56 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
             }
             if (btn.dataset.playerAction === 'view') behaviorCoach.record('switchCamera');
         });
+        const ALLOCATED_MISSION_SECONDS = 600;
+        const devBalanceStats = {
+            objectsLiquidated: 0,
+            objectsCollectedByCupids: 0,
+            totalProceedsUSD: 0,
+            beneficiaryProgress: [],
+            completedAtSeconds: null,
+            completedWithinAllocatedTime: null,
+        };
+        function readMissionBeneficiaryMeta() {
+            const rawIds = sceneEntry?.dataset?.missionBeneficiaries || '';
+            const ids = rawIds.split(',').map(part => part.trim()).filter(Boolean);
+            const beneficiaryCount = ids.length || Number(venusFundPanel?.dataset.beneficiaryCount) || 1;
+            const soleId = beneficiaryCount === 1 ? (ids[0] || 'sb2-venus') : '';
+            const soleBeneficiaryName = soleId === 'sb2-venus'
+                ? 'VENUS'
+                : soleId.startsWith('sb2-')
+                    ? `SB²-${soleId.slice(4)}`
+                    : '';
+            const fundingTargetUSD = Number(sceneEntry?.dataset?.fundingTarget) || 17145;
+            return { ids, beneficiaryCount, soleBeneficiaryName, fundingTargetUSD };
+        }
+        function getDevBalanceSnapshot() {
+            const meta = readMissionBeneficiaryMeta();
+            const elapsedSeconds = episodeStartedAt === null
+                ? 0
+                : Math.max(0, Math.floor(sceneTime - episodeStartedAt));
+            return {
+                beneficiaryCount: meta.beneficiaryCount,
+                beneficiaryIds: meta.ids,
+                fundingTargetUSD: meta.fundingTargetUSD,
+                objectsLiquidated: devBalanceStats.objectsLiquidated,
+                objectsCollectedByCupids: devBalanceStats.objectsCollectedByCupids,
+                totalProceedsUSD: devBalanceStats.totalProceedsUSD,
+                beneficiaryProgress: devBalanceStats.beneficiaryProgress,
+                elapsedSeconds,
+                timeToTargetSeconds: devBalanceStats.completedAtSeconds,
+                allocatedTimeSeconds: ALLOCATED_MISSION_SECONDS,
+                completedWithinAllocatedTime: devBalanceStats.completedWithinAllocatedTime,
+            };
+        }
+        function logDevBalanceTelemetry(eventName) {
+            if (typeof window === 'undefined') return;
+            const snapshot = getDevBalanceSnapshot();
+            window.__sb2BalanceTelemetry = snapshot;
+            const isLocal = ['localhost', '127.0.0.1'].includes(window.location?.hostname || '');
+            if (isLocal || window.__sb2Dev) {
+                console.info(`[SB² Balance Telemetry] (${eventName})`, snapshot);
+            }
+        }
         fundDialog.addEventListener('bronze-sold', ({ detail }) => {
             addBallToCollectionVehicle();
             addFrancBundles(detail.amountUSD);
@@ -425,13 +662,41 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
                 pickupAmount.removeAttribute('data-funding-outcome');
             }, 1800);
             playPickupChime();
+            devBalanceStats.objectsLiquidated += 1;
+            if (typeof detail.totalProceedsUSD === 'number') {
+                devBalanceStats.totalProceedsUSD = detail.totalProceedsUSD;
+            }
+            if (Array.isArray(detail.beneficiaryProgress)) {
+                devBalanceStats.beneficiaryProgress = detail.beneficiaryProgress;
+            }
+            logDevBalanceTelemetry('bronze-liquidated');
             if (fundDialog.dataset.phase === 'decision') return;
             notify('sale', detail.progressMessage);
             if (fundDialog.dataset.phase === 'complete') return;
-            if (detail.milestones.length) notify('milestone', detail.milestones.join(' · '));
+            if (Array.isArray(detail.fundedBeneficiaries) && detail.fundedBeneficiaries.length) {
+                let queuedIndex = 0;
+                notices.enqueue('beneficiaryFunded', detail.fundedBeneficiaries, {
+                    delayMs: 1850,
+                    onShow: () => {
+                        if (queuedIndex > 0) playPickupChime();
+                        queuedIndex += 1;
+                    },
+                });
+            } else if (detail.milestones?.length) {
+                notify('milestone', detail.milestones.join(' · '));
+            }
             const percent = Number(venusFundPanel?.dataset.percent) || 0;
-            const nextTier = venusFundPanel?.querySelector('[aria-current="step"] [data-stage-name]')?.textContent?.trim() || '';
-            behaviorCoach.onBronzeCollected({ percent, nextTier });
+            const nextTier = detail.nextTier
+                || venusFundPanel?.dataset.activeMilestone
+                || venusFundPanel?.querySelector('[aria-current="step"] [data-stage-name]')?.textContent?.trim()
+                || '';
+            const meta = readMissionBeneficiaryMeta();
+            behaviorCoach.onBronzeCollected({
+                percent,
+                nextTier,
+                beneficiaryCount: meta.beneficiaryCount,
+                soleBeneficiaryName: meta.soleBeneficiaryName,
+            });
             syncMissionGuidance();
         });
         fundDialog.addEventListener('fund-visibility', () => {
@@ -718,6 +983,7 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
                 fundDialog?.open ||
                 gameOverDialog?.open
             );
+            const meta = readMissionBeneficiaryMeta();
             missionGuidance.update({
                 active: activeGameplay || clinicReady,
                 hidden,
@@ -727,6 +993,8 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
                 blackout: sceneRoot.getAttribute('data-nepa-outage') === 'true',
                 collectedCount: Number(venusFundPanel?.dataset.lots) || 0,
                 fundPercent: Number(venusFundPanel?.dataset.percent) || 0,
+                beneficiaryCount: meta.beneficiaryCount,
+                soleBeneficiaryName: meta.soleBeneficiaryName,
             });
         }
         function showGoal() {
@@ -1084,6 +1352,37 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
                 envelope.gain.setValueAtTime(0.001, start);
                 envelope.gain.exponentialRampToValueAtTime(peak, start + 0.02);
                 envelope.gain.exponentialRampToValueAtTime(0.001, end);
+                tone.connect(envelope).connect(masterGainNode);
+                tone.start(start);
+                tone.stop(end);
+            }
+        }
+
+        function playStarMarkChime(marked = true) {
+            if (audioCtx?.state !== 'running' || !masterGainNode || !globalVolume) return;
+            const now = audioCtx.currentTime;
+            const notes = marked
+                ? [
+                    // Subtle Y2K crystalline sparkle chime (B5 -> E6 with airy harmonic shimmer).
+                    { frequency: 987.77, delay: 0.0, duration: 0.16, peak: 0.065, type: 'sine' },
+                    { frequency: 1318.51, delay: 0.065, duration: 0.24, peak: 0.075, type: 'triangle' },
+                    { frequency: 1975.53, delay: 0.11, duration: 0.22, peak: 0.032, type: 'sine' },
+                ]
+                : [
+                    // Soft descending bell cue when unmarking a location.
+                    { frequency: 880.0, delay: 0.0, duration: 0.12, peak: 0.045, type: 'sine' },
+                    { frequency: 659.25, delay: 0.055, duration: 0.16, peak: 0.04, type: 'sine' },
+                ];
+            for (const { frequency, delay, duration, peak, type } of notes) {
+                const start = now + delay;
+                const end = start + duration;
+                const tone = trackSceneAudioNode(audioCtx.createOscillator());
+                const envelope = audioCtx.createGain();
+                tone.type = type;
+                tone.frequency.value = frequency;
+                envelope.gain.setValueAtTime(0.0008, start);
+                envelope.gain.exponentialRampToValueAtTime(peak, start + 0.015);
+                envelope.gain.exponentialRampToValueAtTime(0.0008, end);
                 tone.connect(envelope).connect(masterGainNode);
                 tone.start(start);
                 tone.stop(end);
@@ -1879,7 +2178,12 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
         });
 
         function updateEpisodeTimecode() {
-            if (exploring || !episodeTimecode || sceneEntry?.getAttribute('aria-hidden') === 'true') return;
+            const isCompleted =
+                (typeof gameOver !== 'undefined' && gameOver) ||
+                (typeof bblCinematic !== 'undefined' && Boolean(bblCinematic?.active)) ||
+                (typeof fundDialog !== 'undefined' &&
+                    (fundDialog?.dataset?.phase === 'decision' || fundDialog?.dataset?.phase === 'complete'));
+            if (exploring || !episodeTimecode || sceneEntry?.getAttribute('aria-hidden') === 'true' || isCompleted) return;
             if (episodeStartedAt === null) {
                 episodeStartedAt = sceneTime;
                 void refreshCupidStepCounts();
@@ -1981,6 +2285,8 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
             groundLevel: GROUND_LEVEL,
             color: cupidColor,
             street,
+            collectDuration: CUPID_ENCIRCLEMENT_COLLECT_SECONDS,
+            onCupidCollect: handleCupidCollectBronze,
             onLock: ({ mode } = {}) => {
                 const variant = idiaPlayer?.variant || selectedIdia;
                 if (mode === 'item') {
@@ -2112,10 +2418,12 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
                 });
             }
 
-            // 2. Benin Bronzes within liquidation reach.
+            // 2. Benin Bronzes within liquidation / discovery marking reach.
             if (!exploring && updateFundPickups && fundDialog.dataset.phase !== 'decision' && fundDialog.dataset.phase !== 'complete') {
                 const nearbyBronzes = updateFundPickups.getNearbyCandidates?.(actorPos, auctionPanel.dataset.announcing, 11.5) ?? [];
+                const secondaryKey = gameplayInputMode === 'gamepad' ? 'X' : 'F';
                 for (const item of nearbyBronzes) {
+                    const isStarred = starredBronzes.isMarked(item.id);
                     candidates.push({
                         id: `bronze-${item.id}`,
                         kind: 'bronze',
@@ -2126,6 +2434,13 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
                         range: 11.5,
                         priority: item.announced ? 0.58 : 0.34,
                         onTrigger: () => updateFundPickups.collectById(item.id),
+                        secondary: {
+                            key: secondaryKey,
+                            label: isStarred ? 'Unmark Location' : 'Mark Location',
+                            iconHtml: starIconSvg({ filled: isStarred, size: 15 }),
+                            marked: isStarred,
+                            onTrigger: () => toggleStarredBronze(item),
+                        },
                     });
                 }
             }
@@ -2240,9 +2555,17 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
             if (event.repeat || event.defaultPrevented ||
                 event.altKey || event.ctrlKey || event.metaKey ||
                 event.target?.closest?.('input, textarea, select, [contenteditable]')) return;
+            gameplayInputMode = 'keyboard';
             if (event.code === 'KeyE') {
                 const activePrompt = interactionPrompts.getActive();
                 if (activePrompt?.key === 'E' && interactionPrompts.triggerActive()) {
+                    event.preventDefault();
+                }
+                return;
+            }
+            if (event.code === 'KeyF') {
+                const activePrompt = interactionPrompts.getActive();
+                if (activePrompt?.secondary && interactionPrompts.triggerSecondary()) {
                     event.preventDefault();
                 }
                 return;
@@ -2506,6 +2829,8 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
         }
         const vehicleMapTracker = document.getElementById('map-vehicle-tracker');
         const vehicleMarkers = new Map();
+        const starredMapTracker = document.getElementById('map-starred-tracker');
+        const starredMapMarkers = new Map();
         const cupidMapTracker = document.getElementById('map-cupid-tracker');
         const idiaPlayerMapMarker = document.getElementById('map-idia-player-marker');
         const waypointMapMarker = document.getElementById('map-waypoint-marker');
@@ -2557,7 +2882,7 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
                 heading: vehicle.a - Math.PI,
                 collector: Boolean(vehicle.collector),
             }));
-            return { venus, cupids, vehicles };
+            return { venus, cupids, vehicles, starredBronzes: starredBronzes.list() };
         }
 
         const tacticalMap = createTacticalMap({
@@ -2572,6 +2897,20 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
             onWaypointChange: nextWaypoint => {
                 activeCustomWaypoint = nextWaypoint;
                 updateCustomWaypointMarker();
+            },
+            onUnmarkBronze: bronzeId => {
+                const removed = starredBronzes.unmark(bronzeId);
+                if (removed.changed && removed.entry) {
+                    clearWaypointForBronze(bronzeId, { x: removed.entry.x, z: removed.entry.z });
+                    updateStarredMapMarkers();
+                    updateInteractionPrompts();
+                }
+            },
+            onLayerVisibilityChange: nextVisibility => {
+                if (typeof nextVisibility?.starred === 'boolean') {
+                    starredLayerVisible = nextVisibility.starred;
+                    updateStarredMapMarkers();
+                }
             },
             onRestoreFocus: restoreGameFocus,
         });
@@ -2627,21 +2966,37 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
             if (typeof navigator === 'undefined' || typeof navigator.getGamepads !== 'function') return;
             let mapPressed = false;
             let pausePressed = false;
+            let markPressed = false;
+            let anyPadActivity = false;
             for (const pad of navigator.getGamepads()) {
                 if (!pad?.connected) continue;
+                if (pad.buttons?.some(b => b?.pressed) || pad.axes?.some(a => Math.abs(a) > 0.25)) {
+                    anyPadActivity = true;
+                }
+                if (pad.buttons?.[2]?.pressed) markPressed = true;
                 if (pad.buttons?.[8]?.pressed) mapPressed = true;
                 if (pad.buttons?.[9]?.pressed) pausePressed = true;
             }
+            if (anyPadActivity) gameplayInputMode = 'gamepad';
             const mapJustPressed = mapPressed && !prevTacticalMapPadPressed;
             prevTacticalMapPadPressed = mapPressed;
             const pauseJustPressed = pausePressed && !prevPausePadPressed;
             prevPausePadPressed = pausePressed;
+            const markJustPressed = markPressed && !prevMarkPadPressed;
+            prevMarkPadPressed = markPressed;
             if (pauseJustPressed && canOpenPauseMenu() && performance.now() - lastPauseClosedAt > 320) {
                 settingsController.openPause();
                 return;
             }
             if (mapJustPressed && !tacticalMap.isOpen && canOpenTacticalMap()) {
                 tacticalMap.open({ source: 'gamepad' });
+                return;
+            }
+            if (markJustPressed && !tacticalMap.isOpen && readingActor()) {
+                const activePrompt = interactionPrompts.getActive();
+                if (activePrompt?.secondary) {
+                    interactionPrompts.triggerSecondary();
+                }
             }
         }
 
@@ -2728,6 +3083,37 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
             }
         }
 
+        function updateStarredMapMarkers() {
+            if (!starredMapTracker) return;
+            const entries = starredBronzes.list();
+            const activeIds = new Set(entries.map(entry => entry.id));
+            for (const [id, marker] of starredMapMarkers) {
+                if (activeIds.has(id)) continue;
+                marker.remove();
+                starredMapMarkers.delete(id);
+            }
+            if (!starredLayerVisible) {
+                for (const marker of starredMapMarkers.values()) marker.hidden = true;
+                return;
+            }
+            for (const entry of entries) {
+                let marker = starredMapMarkers.get(entry.id);
+                if (!marker) {
+                    marker = document.createElement('span');
+                    marker.className = 'episode-map-starred-bronze';
+                    marker.dataset.starredId = entry.id;
+                    marker.innerHTML = starIconSvg({ filled: true, size: 11 });
+                    starredMapTracker.append(marker);
+                    starredMapMarkers.set(entry.id, marker);
+                }
+                const { left, top, visible } = minimapCartography.project(entry.x, entry.z, 8);
+                marker.hidden = !visible;
+                if (!visible) continue;
+                marker.style.left = left.toFixed(2) + '%';
+                marker.style.top = top.toFixed(2) + '%';
+            }
+        }
+
         function updateSceneMapPositions(delta = 0, options = {}) {
             const playerModel = idiaPlayer.visibleModel;
             if (playerModel) {
@@ -2740,6 +3126,7 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
             updateClinicMarker();
             updateRadioMarker();
             updateVehicleMarkers();
+            updateStarredMapMarkers();
             guards.forEach(guard => {
                 const marker = cupidMapMarkers.get(guard.id);
                 placeSceneMapMarker(marker, guard.model, 8);
@@ -3279,15 +3666,26 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
             });
         }
 
-        function startBblCinematic() {
+        function startBblCinematic(event) {
             if (bblCinematic?.active) return;
             chapterOneElapsedSeconds = episodeStartedAt === null
                 ? 0
                 : Math.max(0, Math.floor(sceneTime - episodeStartedAt));
+            devBalanceStats.completedAtSeconds = chapterOneElapsedSeconds;
+            devBalanceStats.completedWithinAllocatedTime = chapterOneElapsedSeconds <= ALLOCATED_MISSION_SECONDS;
+            const completionDetail = event?.detail;
+            if (typeof completionDetail?.totalProceedsUSD === 'number') {
+                devBalanceStats.totalProceedsUSD = completionDetail.totalProceedsUSD;
+            }
+            if (Array.isArray(completionDetail?.fundedBeneficiaries)) {
+                devBalanceStats.beneficiaryProgress = completionDetail.fundedBeneficiaries;
+            }
+            logDevBalanceTelemetry('chapter-one-complete');
             const dispatchCompletionReady = () => fundDialog.dispatchEvent(new CustomEvent('bbl-completion-ready', {
                 detail: {
                     elapsedSeconds: chapterOneElapsedSeconds,
                     incorrectSelections: chapterOneIncorrectSelections,
+                    fundedBeneficiaries: completionDetail?.fundedBeneficiaries ?? [],
                 },
             }));
             encirclement?.reset(guards);
@@ -3699,7 +4097,7 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
                     null,
                     auctionChances.valid.map(lot => lot.id));
                 if (fundDialog.dataset.phase !== 'decision' && fundDialog.dataset.phase !== 'complete') {
-                    updateFundPickups(idiaPlayer.visibleModel.position, idiaPlayer.footHeight, auctionPanel.dataset.announcing, settings.reduced, pickupPointer);
+                    updateFundPickups(idiaPlayer.visibleModel.position, idiaPlayer.footHeight, auctionPanel.dataset.announcing, settings.reduced, pickupPointer, Math.min(delta, 0.1));
                     if (gameOver) return;
                 }
             }
@@ -4031,7 +4429,7 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
             onRestartChapter: () => {
                 const url = new URL(window.location.href);
                 if (auctionLots.length) {
-                    url.hash = new URLSearchParams({ retry: auctionLots.map(lot => lot.id).join(',') }).toString();
+                    url.hash = buildChapterRetryHash();
                 }
                 window.history.replaceState(window.history.state, '', url);
                 window.location.reload();
@@ -4040,6 +4438,9 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
                 openGameplayModal(infoModal);
             },
             onReturnToTitle: () => {
+                try {
+                    window.sessionStorage.removeItem('sb2-active-mission-v1');
+                } catch {}
                 const url = new URL(window.location.href);
                 url.hash = '';
                 window.history.replaceState(window.history.state, '', url);
@@ -4204,6 +4605,8 @@ import { createInteractionPromptController } from '/episode-one/interaction-prom
             }
             auctionPanel = sceneRoot.querySelector('.auction-item');
             if (!auctionPanel) throw new Error('Auction panel unavailable');
+            starredBronzes.clear();
+            updateStarredMapMarkers();
             auctionLots = JSON.parse(auctionPanel.dataset.pickups);
             showAuctionTargets();
             syncMissionGuidance();

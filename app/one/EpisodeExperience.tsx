@@ -66,6 +66,7 @@ export default function EpisodeExperience() {
               <span className="episode-map-radio-label">Restitution FM</span>
             </button>
             <div id="map-vehicle-tracker" className="episode-map-tracker episode-map-tracker--vehicles" aria-hidden="true" />
+            <div id="map-starred-tracker" className="episode-map-tracker episode-map-tracker--starred" aria-hidden="true" />
             <div id="map-walking-tracker" className="episode-map-tracker episode-map-tracker--walking">
               <span id="map-idia-player-marker" className="episode-map-dot idia-player" aria-hidden="true" hidden>
                 <span className="idia-map-heading-trail">
@@ -156,6 +157,7 @@ export default function EpisodeExperience() {
                 <h2 className="tactical-sidebar-title">Directory</h2>
               </div>
               <ul id="tactical-map-directory" className="tactical-dir-list" />
+              <div id="tactical-starred-detail" className="tactical-starred-detail" hidden />
             </aside>
           </div>
           <footer className="tactical-map-footer">

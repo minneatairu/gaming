@@ -29,7 +29,7 @@ export const MISSION_OBJECTIVES = {
     id: 'continue-funding',
     segments: [
       { text: 'Continue funding ' },
-      { text: "Venus\u2019s BBL", highlight: true },
+      { text: 'SB²\u2019s BBLs', highlight: true },
       { text: '.' },
     ],
   },
@@ -43,13 +43,29 @@ export const MISSION_OBJECTIVES = {
   },
 };
 
+export function resolveContinueFundingObjective(beneficiaryCount, soleBeneficiaryName = '') {
+  if (beneficiaryCount === 1) {
+    const trimmed = String(soleBeneficiaryName || '').trim();
+    const label = !trimmed || trimmed.toUpperCase() === 'VENUS' ? 'Venus' : trimmed;
+    return {
+      id: 'continue-funding',
+      segments: [
+        { text: 'Continue funding ' },
+        { text: `${label}\u2019s BBL`, highlight: true },
+        { text: '.' },
+      ],
+    };
+  }
+  return MISSION_OBJECTIVES.continueFunding;
+}
+
 export function resolveMissionObjective(state = {}) {
   if (!state || !state.active || state.hidden) return null;
   if (state.clinicReady) return MISSION_OBJECTIVES.clinic;
   if (state.encircled) return MISSION_OBJECTIVES.evade;
   if (state.announcing) return MISSION_OBJECTIVES.locate;
   if ((Number(state.collectedCount) || 0) > 0 && (Number(state.fundPercent) || 0) < 100) {
-    return MISSION_OBJECTIVES.continueFunding;
+    return resolveContinueFundingObjective(state.beneficiaryCount, state.soleBeneficiaryName);
   }
   return MISSION_OBJECTIVES.listen;
 }

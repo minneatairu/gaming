@@ -6,6 +6,11 @@ import {
   DEFAULT_MAP_BOUNDS,
   createMinimapCartographyCache,
 } from './minimap-cartography.js?v=restitution-fm-v2';
+import {
+  STAR_COLORS,
+  starIconSvg,
+  drawStarCanvas,
+} from './starred-bronzes.js?v=starred-bronzes-v1';
 
 export const TACTICAL_MAP_ZOOM = Object.freeze({
   min: 1,
@@ -26,6 +31,8 @@ export const TACTICAL_MAP_COLORS = Object.freeze({
   cupid: '#ff8a26',
   waypoint: '#e056fd',
   selection: '#f4e6d0',
+  starredGold: STAR_COLORS.gold,
+  starredPink: STAR_COLORS.pinkOutline,
 });
 
 export const CONTROL_HINTS = Object.freeze({
@@ -263,11 +270,27 @@ export function buildTacticalDirectory(geometry, snapshot = {}, waypoint = null)
         }))
     : [];
 
+  const starredBronzes = Array.isArray(snapshot?.starredBronzes)
+    ? snapshot.starredBronzes
+        .filter(b => b && typeof b.id === 'string' && Number.isFinite(b.x) && Number.isFinite(b.z))
+        .map(b => ({
+          id: `starred-${b.id}`,
+          bronzeId: b.id,
+          kind: 'starred',
+          name: b.name || 'Benin Bronze',
+          x: b.x,
+          z: b.z,
+          thumbnail: b.thumbnail || null,
+          distance: computeDistanceMeters(venus, b),
+        }))
+    : [];
+
   const waypointItem = waypoint && Number.isFinite(waypoint.x) && Number.isFinite(waypoint.z)
     ? {
         id: 'waypoint',
         kind: 'waypoint',
-        name: 'My Waypoint',
+        name: waypoint.label ? `Waypoint · ${waypoint.label}` : 'My Waypoint',
+        bronzeId: waypoint.bronzeId || null,
         x: waypoint.x,
         z: waypoint.z,
         distance: computeDistanceMeters(venus, waypoint),
@@ -282,6 +305,7 @@ export function buildTacticalDirectory(geometry, snapshot = {}, waypoint = null)
     marketStalls,
     vehicles,
     cupids,
+    starredBronzes,
     waypoint: waypointItem,
   };
 }
@@ -307,6 +331,8 @@ function iconSvg(kind) {
       return `<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="4.6" fill="${TACTICAL_MAP_COLORS.cupid}" stroke="#191410" stroke-width="1.4"/></svg>`;
     case 'waypoint':
       return `<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.4" fill="none" stroke="${TACTICAL_MAP_COLORS.waypoint}" stroke-width="1.6"/><circle cx="8" cy="8" r="2.2" fill="${TACTICAL_MAP_COLORS.waypoint}"/></svg>`;
+    case 'starred':
+      return starIconSvg({ filled: true, size: 16 });
     default:
       return '';
   }
@@ -326,6 +352,8 @@ export function createTacticalMap({
   isAccessible,
   onOpenChange,
   onWaypointChange,
+  onUnmarkBronze,
+  onLayerVisibilityChange,
   onRestoreFocus,
   isReducedMotion = () => false,
 } = {}) {
@@ -337,6 +365,7 @@ export function createTacticalMap({
   const canvas = dialog?.querySelector('#tactical-map-canvas') || null;
   const stage = dialog?.querySelector('#tactical-map-stage') || null;
   const sidebarList = dialog?.querySelector('#tactical-map-directory') || null;
+  const starredDetail = dialog?.querySelector('#tactical-starred-detail') || null;
   const selectionBanner = dialog?.querySelector('#tactical-map-selection') || null;
   const statusHint = dialog?.querySelector('#tactical-map-status') || null;
   const controlsStrip = dialog?.querySelector('#tactical-map-controls') || null;
@@ -351,11 +380,13 @@ export function createTacticalMap({
     stalls: true,
     vehicles: true,
     cupids: true,
+    starred: true,
   };
   const expandedGroups = {
     stalls: false,
     vehicles: false,
     cupids: false,
+    starred: false,
   };
 
   let open = false;
@@ -423,7 +454,12 @@ export function createTacticalMap({
 
   function setWaypoint(nextWaypoint) {
     waypoint = nextWaypoint && Number.isFinite(nextWaypoint.x) && Number.isFinite(nextWaypoint.z)
-      ? { x: nextWaypoint.x, z: nextWaypoint.z }
+      ? {
+          x: nextWaypoint.x,
+          z: nextWaypoint.z,
+          ...(nextWaypoint.bronzeId ? { bronzeId: nextWaypoint.bronzeId } : {}),
+          ...(nextWaypoint.label ? { label: nextWaypoint.label } : {}),
+        }
       : null;
     rebuildDirectory();
     renderDirectory();
@@ -470,6 +506,7 @@ export function createTacticalMap({
     if (directory.clinic) items.push(directory.clinic);
     if (directory.radio) items.push(directory.radio);
     if (directory.arch) items.push(directory.arch);
+    if (visibility.starred) items.push(...directory.starredBronzes);
     if (visibility.stalls) items.push(...directory.marketStalls);
     if (visibility.vehicles) items.push(...directory.vehicles);
     if (visibility.cupids) items.push(...directory.cupids);
@@ -485,6 +522,7 @@ export function createTacticalMap({
     if (directory.arch?.id === id) return directory.arch;
     if (directory.waypoint?.id === id) return directory.waypoint;
     return (
+      directory.starredBronzes.find(i => i.id === id) ||
       directory.marketStalls.find(i => i.id === id) ||
       directory.vehicles.find(i => i.id === id) ||
       directory.cupids.find(i => i.id === id) ||
@@ -563,9 +601,12 @@ export function createTacticalMap({
     }
     selectedId = item.id;
     // Automatically reveal hidden layer when user picks an entity from the directory.
-    if (item.kind === 'stall' && !visibility.stalls) visibility.stalls = true;
-    if ((item.kind === 'vehicle' || item.kind === 'collector') && !visibility.vehicles) visibility.vehicles = true;
-    if (item.kind === 'cupid' && !visibility.cupids) visibility.cupids = true;
+    let visibilityChanged = false;
+    if (item.kind === 'starred' && !visibility.starred) { visibility.starred = true; visibilityChanged = true; }
+    if (item.kind === 'stall' && !visibility.stalls) { visibility.stalls = true; visibilityChanged = true; }
+    if ((item.kind === 'vehicle' || item.kind === 'collector') && !visibility.vehicles) { visibility.vehicles = true; visibilityChanged = true; }
+    if (item.kind === 'cupid' && !visibility.cupids) { visibility.cupids = true; visibilityChanged = true; }
+    if (visibilityChanged) onLayerVisibilityChange?.({ ...visibility });
 
     if (center) {
       centerOnWorld(item.x, item.z, Math.max(targetCamera.zoom, TACTICAL_MAP_ZOOM.focusZoom));
@@ -611,12 +652,113 @@ export function createTacticalMap({
     }
   }
 
+  function renderStarredDetail(item) {
+    if (!starredDetail) return;
+    if (!item || item.kind !== 'starred') {
+      starredDetail.innerHTML = '';
+      starredDetail.hidden = true;
+      return;
+    }
+
+    const dist = computeDistanceMeters(directory.venus, item);
+    const hasWaypointHere = Boolean(
+      waypoint &&
+      (waypoint.bronzeId === item.bronzeId || Math.hypot(waypoint.x - item.x, waypoint.z - item.z) <= 1.2),
+    );
+
+    const head = document.createElement('div');
+    head.className = 'tactical-starred-detail-head';
+
+    if (item.thumbnail) {
+      const thumb = document.createElement('img');
+      thumb.className = 'tactical-starred-thumb';
+      thumb.src = item.thumbnail;
+      thumb.alt = item.name;
+      thumb.width = 48;
+      thumb.height = 48;
+      head.append(thumb);
+    }
+
+    const copy = document.createElement('div');
+    copy.className = 'tactical-starred-copy';
+
+    const titleRow = document.createElement('div');
+    titleRow.className = 'tactical-starred-title-row';
+    const iconSpan = document.createElement('span');
+    iconSpan.className = 'tactical-starred-title-icon';
+    iconSpan.innerHTML = starIconSvg({ filled: true, size: 14 });
+    const nameEl = document.createElement('strong');
+    nameEl.className = 'tactical-starred-name';
+    nameEl.textContent = item.name;
+    titleRow.append(iconSpan, nameEl);
+
+    const distEl = document.createElement('span');
+    distEl.className = 'tactical-starred-distance';
+    distEl.textContent = dist !== null ? `${formatDistanceMeters(dist)} from Venus` : 'Recorded location';
+
+    copy.append(titleRow, distEl);
+    head.append(copy);
+
+    const actions = document.createElement('div');
+    actions.className = 'tactical-starred-actions';
+
+    const wpBtn = document.createElement('button');
+    wpBtn.type = 'button';
+    wpBtn.className = 'tactical-map-action-btn tactical-starred-btn';
+    wpBtn.dataset.starredAction = 'waypoint';
+    wpBtn.textContent = hasWaypointHere ? 'Waypoint Active' : 'Set Waypoint';
+    wpBtn.addEventListener('click', () => {
+      setInputMode('keyboard');
+      setWaypoint({ x: item.x, z: item.z, bronzeId: item.bronzeId, label: item.name });
+      const distNow = computeDistanceMeters(directory.venus, item);
+      showStatus(
+        distNow !== null
+          ? `Waypoint set to ${item.name} · ${formatDistanceMeters(distNow)}`
+          : `Waypoint set to ${item.name}.`,
+      );
+    });
+
+    const unmarkBtn = document.createElement('button');
+    unmarkBtn.type = 'button';
+    unmarkBtn.className = 'tactical-map-action-btn tactical-starred-btn tactical-starred-btn--unmark';
+    unmarkBtn.dataset.starredAction = 'unmark';
+    unmarkBtn.textContent = 'Unmark Location';
+    unmarkBtn.addEventListener('click', () => {
+      setInputMode('keyboard');
+      const bronzeId = item.bronzeId;
+      const bronzeName = item.name;
+      const shouldClearWaypoint = Boolean(
+        waypoint &&
+        (waypoint.bronzeId === bronzeId || Math.hypot(waypoint.x - item.x, waypoint.z - item.z) <= 2.5),
+      );
+      selectedId = null;
+      onUnmarkBronze?.(bronzeId);
+      if (shouldClearWaypoint) {
+        setWaypoint(null);
+      } else {
+        snapshot = typeof getSnapshot === 'function' ? getSnapshot() : snapshot;
+        rebuildDirectory();
+        renderDirectory();
+        updateSelectionBanner();
+        updateActionButtons();
+      }
+      showStatus(`Location unmarked — ${bronzeName}.`);
+    });
+
+    actions.append(wpBtn, unmarkBtn);
+    starredDetail.replaceChildren(head, actions);
+    starredDetail.hidden = false;
+  }
+
   function updateSelectionBanner() {
     if (!selectionBanner) return;
     const item = findItemById(selectedId);
+    renderStarredDetail(item);
     if (!item) {
       if (directory.waypoint && Number.isFinite(directory.waypoint.distance)) {
-        selectionBanner.innerHTML = `<span class="tactical-selection-label">My Waypoint</span><span class="tactical-selection-meta">${formatDistanceMeters(directory.waypoint.distance)} from Venus</span>`;
+        selectionBanner.innerHTML = `<span class="tactical-selection-label"></span><span class="tactical-selection-meta">${formatDistanceMeters(directory.waypoint.distance)} from Venus</span>`;
+        const wpLabel = selectionBanner.querySelector('.tactical-selection-label');
+        if (wpLabel) wpLabel.textContent = directory.waypoint.name;
         selectionBanner.hidden = false;
       } else {
         selectionBanner.innerHTML = '';
@@ -681,7 +823,7 @@ export function createTacticalMap({
     return li;
   }
 
-  function createGroupSection({ key, label, iconKind, items }) {
+  function createGroupSection({ key, label, iconKind, items, formatCount = n => String(n), emptyLabel = 'None active' }) {
     const li = document.createElement('li');
     li.className = 'tactical-dir-group';
     const isExpanded = Boolean(expandedGroups[key]);
@@ -699,7 +841,7 @@ export function createTacticalMap({
     expandBtn.innerHTML = `
       <span class="tactical-dir-icon">${iconSvg(iconKind)}</span>
       <span class="tactical-dir-name"></span>
-      <span class="tactical-dir-count">${items.length}</span>
+      <span class="tactical-dir-count">${formatCount(items.length)}</span>
       <span class="tactical-dir-chevron" aria-hidden="true">${isExpanded ? '▾' : '▸'}</span>
     `;
     expandBtn.querySelector('.tactical-dir-name').textContent = label;
@@ -723,6 +865,7 @@ export function createTacticalMap({
       if (!visibility[key]) {
         const selected = findItemById(selectedId);
         if (selected && (
+          (key === 'starred' && selected.kind === 'starred') ||
           (key === 'stalls' && selected.kind === 'stall') ||
           (key === 'vehicles' && (selected.kind === 'vehicle' || selected.kind === 'collector')) ||
           (key === 'cupids' && selected.kind === 'cupid')
@@ -730,6 +873,7 @@ export function createTacticalMap({
           selectedId = null;
         }
       }
+      onLayerVisibilityChange?.({ ...visibility });
       renderDirectory();
       updateSelectionBanner();
     });
@@ -743,7 +887,7 @@ export function createTacticalMap({
       if (items.length === 0) {
         const empty = document.createElement('li');
         empty.className = 'tactical-dir-empty';
-        empty.textContent = 'None active';
+        empty.textContent = emptyLabel;
         subList.append(empty);
       } else {
         for (const item of items) {
@@ -777,6 +921,15 @@ export function createTacticalMap({
       const dist = computeDistanceMeters(directory.venus, directory.arch);
       nodes.push(createSingleRow(directory.arch, { secondaryText: dist !== null ? formatDistanceMeters(dist) : '' }));
     }
+
+    nodes.push(createGroupSection({
+      key: 'starred',
+      label: 'Starred Bronzes',
+      iconKind: 'starred',
+      items: directory.starredBronzes,
+      formatCount: n => `(${n})`,
+      emptyLabel: 'None marked yet',
+    }));
 
     nodes.push(createGroupSection({
       key: 'stalls',
@@ -1003,6 +1156,16 @@ export function createTacticalMap({
         ctx.fill();
         break;
       }
+      case 'starred': {
+        drawStarCanvas(ctx, 0, 0, isSelected ? 8.8 : 7.4, isSelected ? 3.85 : 3.25, {
+          filled: true,
+          fillColor: TACTICAL_MAP_COLORS.starredGold,
+          strokeColor: TACTICAL_MAP_COLORS.starredPink,
+          lineWidth: isSelected ? 1.9 : 1.6,
+          highlight: isSelected,
+        });
+        break;
+      }
       default:
         break;
     }
@@ -1101,7 +1264,7 @@ export function createTacticalMap({
       ctx.restore();
     }
 
-    // 3. Collect layered markers above cartography (Venus always visible on top).
+    // 3. Collect layered markers above cartography (CUPIDs and Venus prioritized on top).
     const layered = [];
     if (visibility.stalls) {
       for (const stall of directory.marketStalls) layered.push(stall);
@@ -1111,6 +1274,9 @@ export function createTacticalMap({
     if (directory.radio) layered.push(directory.radio);
     if (visibility.vehicles) {
       for (const vehicle of directory.vehicles) layered.push(vehicle);
+    }
+    if (visibility.starred) {
+      for (const starred of directory.starredBronzes) layered.push(starred);
     }
     if (visibility.cupids) {
       for (const cupid of directory.cupids) layered.push(cupid);
@@ -1625,11 +1791,26 @@ export function createTacticalMap({
     get isOpen() { return open; },
     get waypoint() { return waypoint ? { ...waypoint } : null; },
     get visibility() { return { ...visibility }; },
+    refreshSnapshot() {
+      snapshot = typeof getSnapshot === 'function' ? getSnapshot() : snapshot;
+      rebuildDirectory();
+      if (selectedId && !findItemById(selectedId)) {
+        selectedId = null;
+      }
+      if (open) {
+        renderDirectory();
+        updateSelectionBanner();
+        updateActionButtons();
+        renderFrame();
+      }
+    },
     setLayerVisibility(key, value) {
       if (!(key in visibility)) return;
       visibility[key] = Boolean(value);
+      onLayerVisibilityChange?.({ ...visibility });
       if (open) {
         renderDirectory();
+        updateSelectionBanner();
         renderFrame();
       }
     },

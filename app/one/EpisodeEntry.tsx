@@ -16,13 +16,25 @@ import Runway from './Runway';
 import { readPreferences } from '../../public/episode-one/preferences';
 import { AuctionContext } from './AuctionItem';
 import { PlayerUsernameContext } from './PlayerUsername';
+import { SisterhoodMissionContext } from './SisterhoodMissionContext';
+import {
+  clearMissionFromStorage,
+  createSisterhoodMission,
+  evaluatePlaythroughAchievability,
+  isDevelopmentTestingEnabled,
+  logSisterhoodMission,
+  resolveDevMissionOverride,
+  restoreMissionForRetry,
+  saveMissionToStorage,
+  serializeBeneficiaryIdsParam,
+  type SisterhoodMission,
+} from '@/lib/sisterhood';
 import { ensureUsername } from './username';
 import { generateAuctionList } from '../auctioneer/generateAuctionList';
 import items from '../auctioneer/items.json';
 import { hasPrice } from '../auctioneer/proceeds';
 
-const fundingReadTimeMs = 3600;
-const briefingFadeOutMs = 640;
+const briefingFadeOutMs = 600;
 // Shared by the gameplay HUD and the intro, which are sibling elements.
 const labelStyle = { '--venus-shadow': characterShadow(Math.PI / 4) } as CSSProperties;
 
@@ -81,7 +93,10 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
   const retrying = initialScreen === 'retry';
   const [fading, setFading] = useState(false);
   const [briefingPhase, setBriefingPhase] = useState<BriefingPhase>('idle');
+  const [briefingShot, setBriefingShot] = useState<8 | 9>(8);
+  const [briefingSkipped, setBriefingSkipped] = useState(false);
   const briefingStartedRef = useRef(false);
+  const playPostedRef = useRef(false);
   const [countComplete, setCountComplete] = useState(false);
   const [sceneError, setSceneError] = useState<string | null>(null);
   const [loadAttempt, setLoadAttempt] = useState(0);
@@ -95,7 +110,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!preparing || preparedScene.current) return;
-    const baseUrl = '/episode-one.js?v=shoe-flares-v1';
+    const baseUrl = '/episode-one.js?v=starred-bronzes-v1';
     const retryDelaysMs = [450, 900, 1500, 2400, 3500];
     const importWithRetry = async (): Promise<EpisodeSceneApi & { ready: Promise<void> }> => {
       let lastError: unknown;
@@ -197,10 +212,10 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
 
   const playSession = useRef<string | null>(null);
 
-  // Ensure the wide mission briefing camera activates even if the scene finishes loading after FUND.
+  // Activate the live 3D Igùn Street orbit camera when Shot 9 begins (Shot 8 uses a dark minimal backdrop).
   useEffect(() => {
-    if (!(entering && !started)) {
-      briefingStartedRef.current = false;
+    if (!(entering && !started && briefingShot === 9 && !briefingSkipped)) {
+      if (!entering || started) briefingStartedRef.current = false;
       return;
     }
     let cancelled = false;
@@ -215,14 +230,26 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
       void introScenePromise.current.then(startBriefing).catch(() => {});
     }
     return () => { cancelled = true; };
-  }, [entering, started]);
+  }, [briefingShot, briefingSkipped, entering, started]);
 
   useEffect(() => {
-    if (!(retrying || (entering && countComplete)) || !preparedScene.current) return;
+    if (!(retrying || (entering && (countComplete || briefingSkipped))) || !preparedScene.current) return;
     let disposed = false;
-    let readTimer: number | undefined;
     let fadeTimer: number | undefined;
     const isReduced = reduced || (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches);
+
+    const recordGamePlay = () => {
+      if (playPostedRef.current) return;
+      playPostedRef.current = true;
+      playSession.current ??= globalThis.crypto?.randomUUID?.() ?? null;
+      if (!playSession.current) return;
+      void fetch('/api/game-plays', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sessionId: playSession.current }),
+        keepalive: true,
+      }).catch(() => {});
+    };
 
     const run = async () => {
       try {
@@ -231,14 +258,18 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
           if (disposed) return;
           api.beginEpisode();
           setStarted(true);
+        } else if (briefingSkipped) {
+          // Skip from Shot 8 or Shot 9 transitions directly into gameplay with the assigned mission intact.
+          setBriefingPhase('handoff');
+          const api = await preparedScene.current!;
+          if (disposed) return;
+          api.beginEpisode();
+          setFading(true);
         } else {
-          const waitForRead = new Promise<void>(resolve => {
-            readTimer = window.setTimeout(resolve, fundingReadTimeMs);
-          });
-          const [, api] = await Promise.all([waitForRead, preparedScene.current!]);
+          const api = await preparedScene.current!;
           if (disposed) return;
 
-          // Fade out the briefing typography and atmospheric darkening before moving the camera.
+          // Fade out Shot 9 typography and atmospheric scrim before moving the camera.
           setBriefingPhase('fading');
           if (!isReduced) {
             await new Promise<void>(resolve => {
@@ -258,14 +289,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
           setFading(true);
         }
 
-        playSession.current ??= globalThis.crypto?.randomUUID?.() ?? null;
-        if (!playSession.current) return;
-        void fetch('/api/game-plays', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ sessionId: playSession.current }),
-          keepalive: true,
-        }).catch(() => {});
+        recordGamePlay();
       } catch (error) {
         if (disposed) return;
         console.error('Could not enter the scene', error);
@@ -275,28 +299,118 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
     void run();
     return () => {
       disposed = true;
-      window.clearTimeout(readTimer);
       window.clearTimeout(fadeTimer);
     };
-  }, [entering, countComplete, retrying, reduced]);
+  }, [entering, countComplete, briefingSkipped, retrying, reduced]);
 
   const [auction, setAuction] = useState<typeof items>([]);
   const [username, setUsername] = useState<string | null>(null);
+  const [mission, setMission] = useState<SisterhoodMission | null>(null);
+  const soldLotIdsRef = useRef<Set<string>>(new Set());
+  const cupidCollectedLotIdsRef = useRef<Set<string>>(new Set());
+
+  useEffect(() => {
+    const onPickup = (event: Event) => {
+      const id = (event as CustomEvent<{ id?: unknown }>).detail?.id;
+      if (typeof id === 'string' && id) soldLotIdsRef.current.add(id);
+    };
+    const onCupidCollect = (event: Event) => {
+      const id = (event as CustomEvent<{ id?: unknown }>).detail?.id;
+      if (typeof id === 'string' && id) cupidCollectedLotIdsRef.current.add(id);
+    };
+    window.addEventListener('bbl-fund-pickup', onPickup);
+    window.addEventListener('venus-cupid-bronze-collected', onCupidCollect);
+    return () => {
+      window.removeEventListener('bbl-fund-pickup', onPickup);
+      window.removeEventListener('venus-cupid-bronze-collected', onCupidCollect);
+    };
+  }, []);
+
+  // Temporary development-only balance/testing hooks (never alters production randomization).
+  useEffect(() => {
+    if (!isDevelopmentTestingEnabled() || typeof window === 'undefined') return;
+    const win = window as Window & {
+      __sb2Dev?: {
+        getMission: () => SisterhoodMission | null;
+        getSoldLotIds: () => string[];
+        getCupidCollectedLotIds: () => string[];
+        getAchievability: (remainingTargetUSD?: number) => ReturnType<typeof evaluatePlaythroughAchievability>;
+        testWithCount: (count: number, options?: { includeVenus?: boolean }) => void;
+      };
+    };
+    win.__sb2Dev = {
+      getMission: () => mission,
+      getSoldLotIds: () => [...soldLotIdsRef.current],
+      getCupidCollectedLotIds: () => [...cupidCollectedLotIdsRef.current],
+      getAchievability: (remainingTargetUSD?: number) => evaluatePlaythroughAchievability({
+        catalogue: items,
+        soldIds: soldLotIdsRef.current,
+        cupidCollectedIds: cupidCollectedLotIdsRef.current,
+        currentRoundValidIds: auction.map(item => item.price_id),
+        remainingTargetUSD: remainingTargetUSD ?? mission?.fundingTargetUSD ?? 0,
+      }),
+      testWithCount: (count: number, options?: { includeVenus?: boolean }) => {
+        const clamped = Math.max(1, Math.min(7, Math.trunc(count)));
+        const url = new URL(window.location.href);
+        url.searchParams.delete('sb2Beneficiaries');
+        url.searchParams.set('sb2Count', String(clamped));
+        if (options?.includeVenus === false) {
+          url.searchParams.set('sb2IncludeVenus', 'false');
+        } else {
+          url.searchParams.delete('sb2IncludeVenus');
+        }
+        window.location.assign(url.toString());
+      },
+    };
+    return () => {
+      delete win.__sb2Dev;
+    };
+  }, [auction, mission]);
+
   useEffect(() => {
     const retryPrefix = '#retry=';
     if (!window.location?.hash.startsWith(retryPrefix)) return;
     const url = new URL(window.location.href);
-    const ids = new URLSearchParams(url.hash.slice(1)).get('retry')?.split(',') ?? [];
+    const hashParams = new URLSearchParams(url.hash.slice(1));
+    const ids = hashParams.get('retry')?.split(',') ?? [];
+    const beneficiariesParam = hashParams.get('beneficiaries');
     url.hash = '';
     window.history.replaceState(window.history.state, '', url);
     if (ids.length !== 15 || new Set(ids).size !== 15) return;
     const catalogue = new Map(items.filter(hasPrice).map(item => [item.price_id, item]));
     const retryItems = ids.map(id => catalogue.get(id));
     if (!retryItems.every(item => item !== undefined)) return;
+    const restoredMission = restoreMissionForRetry(beneficiariesParam);
+    if (restoredMission) {
+      saveMissionToStorage(restoredMission);
+      logSisterhoodMission(restoredMission, 'chapter-restart');
+      setMission(restoredMission);
+    }
+    soldLotIdsRef.current.clear();
+    cupidCollectedLotIdsRef.current.clear();
     setUsername(ensureUsername());
     setAuction(retryItems);
     setPreparing(true);
     setInitialScreen('retry');
+  }, []);
+
+  useEffect(() => {
+    const handleAdvanceRound = () => {
+      const priced = items.filter(hasPrice);
+      // Never reintroduce a Bronze that Venus already liquidated during this playthrough.
+      const unsold = priced.filter(item => !soldLotIdsRef.current.has(item.price_id));
+      // Prefer fresh Bronzes not yet taken by CUPIDs; only draw back CUPID-held Bronzes if fresh inventory runs low.
+      const freshUnsold = unsold.filter(item => !cupidCollectedLotIdsRef.current.has(item.price_id));
+      const pool = freshUnsold.length >= 15 ? freshUnsold : unsold;
+      if (pool.length === 0) return;
+      const nextRound = generateAuctionList(pool);
+      setAuction(nextRound);
+      window.dispatchEvent(new CustomEvent('venus-auction-round-advanced', {
+        detail: { lots: nextRound },
+      }));
+    };
+    window.addEventListener('venus-advance-auction-round', handleAdvanceRound);
+    return () => window.removeEventListener('venus-advance-auction-round', handleAdvanceRound);
   }, []);
 
   const [supporters, setSupporters] = useState<number | null>(null);
@@ -351,18 +465,29 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
       const data = await response.json();
       if (!Number.isSafeInteger(data.hold)) throw new Error('Invalid count');
       if (choice === 'HOLD') {
+        clearMissionFromStorage();
+        setMission(null);
         setHold(data.hold);
         setScreen('hold');
       } else {
+        const devOverride = typeof window !== 'undefined'
+          ? resolveDevMissionOverride(window.location?.search)
+          : null;
+        const nextMission = devOverride ?? createSisterhoodMission();
+        saveMissionToStorage(nextMission);
+        logSisterhoodMission(nextMission, devOverride ? 'dev-override' : 'new-playthrough');
+        soldLotIdsRef.current.clear();
+        cupidCollectedLotIdsRef.current.clear();
+        setMission(nextMission);
         setUsername(ensureUsername());
         setSupporters(Number.isSafeInteger(data.fund) && data.fund >= 0 ? data.fund : null);
         setAuction(generateAuctionList(items.filter(hasPrice)));
+        briefingStartedRef.current = false;
+        playPostedRef.current = false;
         setCountComplete(false);
+        setBriefingSkipped(false);
+        setBriefingShot(8);
         setBriefingPhase('showing');
-        if (sceneApiRef.current?.startMissionBriefing) {
-          briefingStartedRef.current = true;
-          sceneApiRef.current.startMissionBriefing();
-        }
         setScreen('mission');
       }
     } catch {
@@ -395,6 +520,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
     setCinematicState({
       active: true,
       replay: false,
+      shot: 7,
       phase: 'decision',
       subshot: 'hold',
       time: INTRO_TIMING.decisionSettledAt,
@@ -417,6 +543,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
     setCinematicState({
       active: true,
       replay: false,
+      shot: 7,
       phase: 'decision',
       subshot: 'hold',
       time: INTRO_TIMING.decisionSettledAt,
@@ -432,6 +559,12 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
     setScreen('cinematic');
     sceneApiRef.current?.skipIntroCinematic?.();
   }, [setScreen]);
+
+  const handleSkipBriefing = useCallback(() => {
+    if (briefingSkipped || started || !entering || briefingPhase === 'fading' || briefingPhase === 'handoff') return;
+    setBriefingSkipped(true);
+    setBriefingPhase('handoff');
+  }, [briefingPhase, briefingSkipped, entering, started]);
 
   const sceneRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -489,6 +622,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
       style={{ ...labelStyle, '--digits': otherHolds === null ? undefined : otherHolds.length + 5 } as CSSProperties}
       data-mission={screen === 'mission' || undefined}
       data-briefing-phase={inBriefing ? briefingPhase : undefined}
+      data-briefing-shot={inBriefing ? String(briefingShot) : undefined}
       data-cinematic={showingCinematic ? 'true' : undefined}
       data-bbl-cinematic={showingLetterbox ? 'film' : undefined}
       className={fading && !started ? 'episode-entry episode-entry-exiting' : 'episode-entry'}
@@ -550,9 +684,13 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
                 cinematic
                 fadingOut={briefingFadingOut}
                 onComplete={setCountComplete}
+                onShotChange={setBriefingShot}
+                onSkip={handleSkipBriefing}
                 playerCount={supporters}
                 reduced={reduced}
                 username={username}
+                targetAmount={mission?.fundingTargetUSD}
+                mission={mission}
               />
             ))}
           {screen === 'hold' && otherHolds !== null && <>
@@ -568,6 +706,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
   );
 
   return (
+    <SisterhoodMissionContext.Provider value={mission}>
     <PlayerUsernameContext.Provider value={username}>
       <div
         className="episode-entry-scene"
@@ -587,6 +726,8 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
         data-intro-cinematic={(showingCinematic || inBriefing) && !fading ? 'true' : undefined}
         data-preloading={preparing && !entering && !started || undefined}
         data-revealing={fading && !started || undefined}
+        data-mission-beneficiaries={mission ? serializeBeneficiaryIdsParam(mission.beneficiaryIds) : undefined}
+        data-funding-target={mission ? String(mission.fundingTargetUSD) : undefined}
         aria-hidden={started ? undefined : true}
       >
         <AuctionContext.Provider value={auction}>{preparing && children}</AuctionContext.Provider>
@@ -609,5 +750,6 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
         {started && <GameButton type="button" id="replay-intro" onClick={beginReplay}>Replay Intro</GameButton>}
       </SceneInfoModal>
     </PlayerUsernameContext.Provider>
+    </SisterhoodMissionContext.Provider>
   );
 }

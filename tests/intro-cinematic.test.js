@@ -67,11 +67,27 @@ function makeThreeStub() {
   };
 }
 
-test('in-engine opening cinematic spans 25-35s, ramps ambience across 2097 zoom, reveals Venus from heels up, orbits a golden Bronze, and holds stationary on decision', async () => {
-  const { createIntroCinematic, INTRO_TIMING, computeIntroSnapshot } = await import('../public/episode-one/intro-cinematic.js');
+test('7-shot SB² opening cinematic spans 30-40s, transitions 2097 into Igùn Street, reveals Venus, frames SB² formation, orbits a golden Bronze, and holds on Shot 7 decision', async () => {
+  const {
+    createIntroCinematic,
+    INTRO_TIMING,
+    INTRO_SHOTS,
+    SISTERHOOD_FORMATION_SLOTS,
+    computeIntroSnapshot,
+  } = await import('../public/episode-one/intro-cinematic.js');
 
-  assert.ok(INTRO_TIMING.decisionSettledAt >= 25 && INTRO_TIMING.decisionSettledAt <= 35,
-    `expected 25-35s cinematic before decision settle, got ${INTRO_TIMING.decisionSettledAt}s`);
+  assert.equal(INTRO_SHOTS.length, 7);
+  assert.deepEqual(
+    INTRO_SHOTS.map(entry => entry.phase),
+    ['opening', 'repatriation', 'venus', 'sisterhood', 'ambition', 'bronze', 'decision'],
+  );
+  assert.equal(SISTERHOOD_FORMATION_SLOTS.length, 7);
+  assert.equal(SISTERHOOD_FORMATION_SLOTS[0].memberId, 'sb2-venus');
+  assert.equal(SISTERHOOD_FORMATION_SLOTS[0].offsetX, 0);
+  assert.ok(INTRO_TIMING.decisionStart >= 30 && INTRO_TIMING.decisionStart <= 40,
+    `expected 30-40s opening before Shot 7 decision, got ${INTRO_TIMING.decisionStart}s`);
+  assert.ok(INTRO_TIMING.decisionSettledAt >= 30 && INTRO_TIMING.decisionSettledAt <= 40,
+    `expected 30-40s cinematic settle, got ${INTRO_TIMING.decisionSettledAt}s`);
 
   const worldObjects = new Set();
   const world = {
@@ -88,6 +104,7 @@ test('in-engine opening cinematic spans 25-35s, ramps ambience across 2097 zoom,
   };
   const controls = { target: new Vec3(), enabled: true };
   const poses = [];
+  const memberPoses = new Map();
   let relocated = 0;
 
   const player = {
@@ -104,6 +121,18 @@ test('in-engine opening cinematic spans 25-35s, ramps ambience across 2097 zoom,
       return out.set(last.x, last.y + 9.2, last.z);
     },
   };
+
+  // Modular future SB² actors hook verifies 6 flanking slots populate automatically when provided.
+  const sisterhoodActors = new Map(
+    ['sb2-2', 'sb2-3', 'sb2-4', 'sb2-5', 'sb2-6', 'sb2-7'].map(id => [
+      id,
+      {
+        poseForCinematic(pos, yaw, dt, visible) {
+          memberPoses.set(id, { pos: pos.clone(), yaw, visible });
+        },
+      },
+    ]),
+  );
 
   const street = {
     entranceZ: -11,
@@ -122,31 +151,36 @@ test('in-engine opening cinematic spans 25-35s, ramps ambience across 2097 zoom,
     controls,
     street,
     player,
+    sisterhoodActors,
     ground: -6,
     onState: s => emitted.push(s),
   });
 
+  // Shot 1 — 2097
   cinema.start();
   assert.equal(cinema.active, true);
   assert.equal(controls.enabled, false);
+  assert.equal(cinema.shot, 1);
   assert.equal(cinema.phase, 'opening');
-  const startAmbience = cinema.ambience;
-  assert.ok(startAmbience < 0.2, 'street ambience should start low behind 2097');
+  assert.ok(cinema.ambience < 0.2, 'street ambience should start low behind 2097');
 
-  // Step through Act 1 (0 -> 10s) and verify statement fades before zoom completes & ambience rises.
-  let preZoomStatement = 0;
-  let postFadeStatement = 1;
-  for (let i = 0; i < 100; i++) {
-    cinema.update(0.1);
-    if (Math.abs(cinema.time - 2.0) < 0.06) preZoomStatement = cinema.snapshot.statementOpacity;
-    if (Math.abs(cinema.time - 5.6) < 0.06) postFadeStatement = cinema.snapshot.statementOpacity;
-  }
-  assert.ok(preZoomStatement > 0.9, '2097 statement should be clearly visible for reading');
-  assert.ok(postFadeStatement < 0.05, '2097 statement should fade out before the zoom finishes');
-  assert.ok(computeIntroSnapshot(9.9).ambience > 0.9, 'street ambience should rise across the zero zoom');
+  // Step through Shot 1 (0 -> 6.2s) and verify ambience rises across zero-portal zoom.
+  for (let i = 0; i < 62; i++) cinema.update(0.1);
+  assert.ok(computeIntroSnapshot(6.1).ambience > 0.9, 'street ambience should rise across the zero zoom');
 
-  // Act 2: Venus walking from low heels close-up upward with emphasized heel clicks.
-  cinema.update(0.2); // t = 10.2 (heels shot)
+  // Shot 2 — Repatriation (Igùn Street establishing shot, 6.2s -> 12.0s)
+  cinema.update(0.3); // t = 6.5
+  assert.equal(cinema.shot, 2);
+  assert.equal(cinema.phase, 'repatriation');
+  assert.equal(cinema.subshot, 'establishing');
+  const repStartZ = camera.position.z;
+  for (let i = 0; i < 45; i++) cinema.update(0.1); // t = 11.0
+  assert.equal(cinema.phase, 'repatriation');
+  assert.ok(camera.position.z < repStartZ - 10, 'Shot 2 should glide cinematically down Igùn Street');
+
+  // Shot 3 — Introduce Venus (low-angle tracking shots, 12.0s -> 18.2s)
+  for (let i = 0; i < 14; i++) cinema.update(0.1); // t = 12.4 (heels)
+  assert.equal(cinema.shot, 3);
   assert.equal(cinema.phase, 'venus');
   assert.equal(cinema.subshot, 'heels');
   const heelsCamY = camera.position.y;
@@ -154,24 +188,44 @@ test('in-engine opening cinematic spans 25-35s, ramps ambience across 2097 zoom,
   assert.ok(cinema.heelEmphasis > 1.5, 'heel clicks should be emphasized during low heels tracking shot');
   assert.equal(poses.at(-1).walking, true);
 
-  // Advance to stride -> editorial -> face shots and confirm progressive upward reveal.
-  for (let i = 0; i < 95; i++) cinema.update(0.1); // t = 19.7 (face reveal)
+  for (let i = 0; i < 48; i++) cinema.update(0.1); // t = 17.2 (portrait)
   assert.equal(cinema.phase, 'venus');
-  assert.equal(cinema.subshot, 'face');
-  assert.ok(camera.position.y > heelsCamY + 4, 'camera should rise from heels close-up to face reveal');
-  assert.ok(controls.target.y > heelsTargetY + 4, 'focus target should rise across Venus body');
+  assert.equal(cinema.subshot, 'portrait');
+  assert.ok(camera.position.y > heelsCamY + 4, 'camera should rise from heels close-up to portrait reveal');
+  assert.ok(controls.target.y > heelsTargetY + 4, 'focus target should rise across Venus');
 
-  // Act 3: Golden Benin Bronze close-up with controlled orbital movement.
-  for (let i = 0; i < 20; i++) cinema.update(0.1); // t = 21.7
+  // Shot 4 — Introduce the Sisterhood (18.2s -> 24.4s)
+  for (let i = 0; i < 20; i++) cinema.update(0.1); // t = 19.2
+  assert.equal(cinema.shot, 4);
+  assert.equal(cinema.phase, 'sisterhood');
+  assert.equal(cinema.subshot, 'formation');
+  assert.equal(poses.at(-1).walking, false);
+  assert.equal(poses.at(-1).yaw, 0);
+  for (const id of ['sb2-2', 'sb2-3', 'sb2-4', 'sb2-5', 'sb2-6', 'sb2-7']) {
+    assert.equal(memberPoses.get(id)?.visible, true, `${id} should be positioned visibly in Shot 4 when supplied`);
+  }
+  const shot4Fov = camera.fov;
+
+  // Shot 5 — Collective Ambition (closer 3/4 continuation, 24.4s -> 29.8s)
+  for (let i = 0; i < 62; i++) cinema.update(0.1); // t = 25.4
+  assert.equal(cinema.shot, 5);
+  assert.equal(cinema.phase, 'ambition');
+  assert.equal(cinema.subshot, 'closeup');
+  assert.ok(camera.fov < shot4Fov, 'Shot 5 should compose a closer framing than Shot 4');
+
+  // Shot 6 — Unconditional Repatriation (golden Bronze orbital close-up, 29.8s -> 35.6s)
+  for (let i = 0; i < 55; i++) cinema.update(0.1); // t = 30.9
+  assert.equal(cinema.shot, 6);
   assert.equal(cinema.phase, 'bronze');
-  assert.equal(worldObjects.size, 1, 'showcase golden Bronze should be present in the scene');
+  assert.equal(worldObjects.size, 1, 'showcase golden Bronze should be present in Shot 6');
   const bronzeOrbStart = camera.position.clone();
-  for (let i = 0; i < 40; i++) cinema.update(0.1); // t = 25.7
+  for (let i = 0; i < 35; i++) cinema.update(0.1); // t = 34.4
   assert.equal(cinema.phase, 'bronze');
   assert.ok(camera.position.distanceTo(bronzeOrbStart) > 0.8, 'camera should slowly orbit the golden Bronze');
 
-  // Act 4: Return to wider shot of Venus facing camera, then settle stationary indefinitely.
-  for (let i = 0; i < 55; i++) cinema.update(0.1); // t = 31.2 (settled)
+  // Shot 7 — FUND/HOLD Decision (35.6s+, settled at 37.4s)
+  for (let i = 0; i < 36; i++) cinema.update(0.1); // t = 38.0 (settled)
+  assert.equal(cinema.shot, 7);
   assert.equal(cinema.phase, 'decision');
   assert.equal(cinema.subshot, 'hold');
   assert.equal(poses.at(-1).walking, false, 'Venus should stand facing the camera on decision screen');
@@ -190,7 +244,7 @@ test('in-engine opening cinematic spans 25-35s, ramps ambience across 2097 zoom,
   assert.equal(relocated, 1);
 });
 
-test('skipToDecision jumps directly to stationary Venus facing camera without exiting cinematic or starting gameplay', async () => {
+test('skipToDecision jumps directly to Shot 7 stationary hero frame without exiting cinematic or selecting FUND/HOLD', async () => {
   const { createIntroCinematic } = await import('../public/episode-one/intro-cinematic.js');
   const camera = { position: new Vec3(), fov: 50, lookAt() {}, updateProjectionMatrix() {}, updateMatrixWorld() {}, clearViewOffset() {} };
   const controls = { target: new Vec3(), enabled: true };
@@ -216,6 +270,7 @@ test('skipToDecision jumps directly to stationary Venus facing camera without ex
   assert.equal(cinema.phase, 'opening');
   const skipped = cinema.skipToDecision();
   assert.equal(cinema.active, true, 'skipping must remain inside the pre-gameplay cinematic decision state');
+  assert.equal(skipped.shot, 7);
   assert.equal(skipped.phase, 'decision');
   assert.equal(skipped.decisionReady, true);
   assert.equal(lastPose.visible, true);
@@ -223,7 +278,7 @@ test('skipToDecision jumps directly to stationary Venus facing camera without ex
   assert.equal(lastPose.yaw, 0);
 });
 
-test('IntroCinematicOverlay preserves exact narrative wording, masks the 2097 zero, and renders freestanding FUND/HOLD without pre-selecting either option', () => {
+test('IntroCinematicOverlay renders exact 7-shot SB² narrative copy, superscript SB², zero portal, and freestanding FUND/HOLD without pre-selection', () => {
   function loadTs(file, imports = {}) {
     const mod = { exports: {} };
     const code = ts.transpileModule(fs.readFileSync(file, 'utf8'), {
@@ -251,12 +306,13 @@ test('IntroCinematicOverlay preserves exact narrative wording, masks the 2097 ze
     onExitReplay() {},
   };
 
-  // Act 1: 2097 zero-portal opening (starts directly with live scene, no black veil over the 0)
+  // Shot 1 — 2097 zero-portal opening (only 200 YEARS LATER and 2097; repatriation text moved to Shot 2)
   const openingHtml = renderToStaticMarkup(React.createElement(Overlay, {
     ...baseProps,
     sceneReady: false,
-    state: { ...introMod.computeIntroSnapshot(1.5), active: true, replay: false },
+    state: { ...introMod.computeIntroSnapshot(1.2), active: true, replay: false },
   }));
+  assert.match(openingHtml, /data-shot="1"/);
   assert.match(openingHtml, /200 YEARS LATER/);
   assert.match(openingHtml, /<mask id="[^"]+">/);
   assert.match(openingHtml, /<ellipse[^>]*fill="#000000"/);
@@ -264,13 +320,13 @@ test('IntroCinematicOverlay preserves exact narrative wording, masks the 2097 ze
   assert.match(openingHtml, /class="intro-year-leopard" style="opacity:1"/);
   assert.match(openingHtml, /class="intro-year-leopard-image"[^>]*background2\.jpeg/);
   assert.match(openingHtml, /2097/);
-  assert.match(openingHtml, /All looted Benin Bronzes have been[\s\S]*repatriated from Western Museums to[\s\S]*Igùn Street, Benin City\./);
+  assert.doesNotMatch(openingHtml, /All looted Benin Bronzes/, 'Repatriation statement belongs in Shot 2, not Shot 1');
   assert.match(openingHtml, /class="intro-skip-control"/);
 
   // Mid-zoom and late-zoom: leopard background dissolves smoothly as camera travels through the zero
   const midZoomHtml = renderToStaticMarkup(React.createElement(Overlay, {
     ...baseProps,
-    state: { ...introMod.computeIntroSnapshot(7.2), active: true, replay: false },
+    state: { ...introMod.computeIntroSnapshot(3.9), active: true, replay: false },
   }));
   const midOpacityMatch = midZoomHtml.match(/class="intro-year-leopard" style="opacity:([^"]+)"/);
   assert.ok(midOpacityMatch, 'leopard background group should render during mid-zoom');
@@ -279,34 +335,69 @@ test('IntroCinematicOverlay preserves exact narrative wording, masks the 2097 ze
 
   const lateZoomHtml = renderToStaticMarkup(React.createElement(Overlay, {
     ...baseProps,
-    state: { ...introMod.computeIntroSnapshot(8.5), active: true, replay: false },
+    state: { ...introMod.computeIntroSnapshot(5.4), active: true, replay: false },
   }));
   assert.match(lateZoomHtml, /class="intro-year-leopard" style="opacity:0"/);
 
-  // Act 2: Venus "But" + "Venus wants to resell them for a BBL."
+  // Shot 2 — Repatriation
+  const repatriationHtml = renderToStaticMarkup(React.createElement(Overlay, {
+    ...baseProps,
+    state: { ...introMod.computeIntroSnapshot(8.0), active: true, replay: false },
+  }));
+  assert.match(repatriationHtml, /data-shot="2"/);
+  assert.match(repatriationHtml, /All looted Benin Bronzes have been repatriated from Western museums to Igùn Street, Benin City\./);
+  assert.match(repatriationHtml, /class="intro-skip-control"/);
+
+  // Shot 3 — Introduce Venus (without revealing BBL ambitions yet)
   const venusHtml = renderToStaticMarkup(React.createElement(Overlay, {
     ...baseProps,
-    state: { ...introMod.computeIntroSnapshot(15.5), active: true, replay: false },
+    state: { ...introMod.computeIntroSnapshot(14.5), active: true, replay: false },
   }));
-  assert.match(venusHtml, /But<span[^>]*>t<\/span>/);
-  assert.match(venusHtml, /Venus wants to resell them for a BBL\./);
+  assert.match(venusHtml, /data-shot="3"/);
+  assert.match(venusHtml, /Meet/);
+  assert.match(venusHtml, /intro-kinetic-word[^>]*data-visible="true"[^>]*>VENUS<\/h1>/);
+  assert.doesNotMatch(venusHtml, /BBL|resell/i, 'Shot 3 should establish Venus without yet revealing ambitions');
   assert.match(venusHtml, /class="intro-skip-control"/);
 
-  // Act 3: Bronze "After all," + "Repatriation is unconditional."
+  // Shot 4 — Introduce the Sisterhood (with superscript 2 on SB²)
+  const sisterhoodHtml = renderToStaticMarkup(React.createElement(Overlay, {
+    ...baseProps,
+    state: { ...introMod.computeIntroSnapshot(21.2), active: true, replay: false },
+  }));
+  assert.match(sisterhoodHtml, /data-shot="4"/);
+  assert.match(sisterhoodHtml, /Leader of the/);
+  assert.match(sisterhoodHtml, /SISTERHOOD OF BENIN BABES/);
+  assert.match(sisterhoodHtml, /aria-label="SB²"[^>]*>SB<sup class="sb2-sup"[^>]*>2<\/sup>/);
+  assert.match(sisterhoodHtml, /class="intro-skip-control"/);
+
+  // Shot 5 — Collective Ambition
+  const ambitionHtml = renderToStaticMarkup(React.createElement(Overlay, {
+    ...baseProps,
+    state: { ...introMod.computeIntroSnapshot(27.0), active: true, replay: false },
+  }));
+  assert.match(ambitionHtml, /data-shot="5"/);
+  assert.match(ambitionHtml, /They want to resell the Benin Bronzes[\s\S]*to fund their/);
+  assert.match(ambitionHtml, /intro-kinetic-word--bbls[^>]*data-visible="true"[^>]*>BBLs\.<\/h1>/);
+  assert.match(ambitionHtml, /class="intro-skip-control"/);
+
+  // Shot 6 — Unconditional Repatriation
   const bronzeHtml = renderToStaticMarkup(React.createElement(Overlay, {
     ...baseProps,
-    state: { ...introMod.computeIntroSnapshot(23.5), active: true, replay: false },
+    state: { ...introMod.computeIntroSnapshot(32.5), active: true, replay: false },
   }));
+  assert.match(bronzeHtml, /data-shot="6"/);
   assert.match(bronzeHtml, /After all,/);
-  assert.match(bronzeHtml, /Repatriation is unconditional\./);
+  assert.match(bronzeHtml, /Repatriation is/);
+  assert.match(bronzeHtml, /intro-kinetic-word--bronze[^>]*data-visible="true"[^>]*>unconditional\.<\/h1>/);
   assert.match(bronzeHtml, /class="intro-skip-control"/);
 
-  // Act 4: Decision screen with freestanding FUND & HOLD, neither pre-selected
+  // Shot 7 — Decision screen with collective SB² wording and freestanding FUND & HOLD, neither pre-selected
   const decisionHtml = renderToStaticMarkup(React.createElement(Overlay, {
     ...baseProps,
-    state: { ...introMod.computeIntroSnapshot(31.0), active: true, replay: false },
+    state: { ...introMod.computeIntroSnapshot(38.0), active: true, replay: false },
   }));
-  assert.match(decisionHtml, /Will U fund her <strong>BBL<\/strong> or hold the Benin Bronzes in the <strong>West<\/strong>\?/);
+  assert.match(decisionHtml, /data-shot="7"/);
+  assert.match(decisionHtml, /Will U fund their <strong>BBLs<\/strong>[\s\S]*or hold the Benin Bronzes[\s\S]*in the <strong>West\?<\/strong>/);
   assert.match(decisionHtml, /id="intro-option-fund"[^>]*data-selected="false"[\s\S]*FUND/);
   assert.match(decisionHtml, /id="intro-option-hold"[^>]*data-selected="false"[\s\S]*HOLD/);
   assert.doesNotMatch(decisionHtml, /data-selected="true"/);
@@ -314,8 +405,7 @@ test('IntroCinematicOverlay preserves exact narrative wording, masks the 2097 ze
 
   const css = fs.readFileSync('app/one/episode-one.css', 'utf8');
   assert.match(css, /\.episode-entry\[data-cinematic="true"\]::before\s*\{\s*display:\s*none;/);
-  assert.match(css, /\.intro-but-wink\[data-visible="true"\]\s*\{[^}]*animation:\s*intro-but-blink/s);
-  assert.match(css, /@keyframes intro-but-blink\s*\{/);
+  assert.match(css, /\.sb2-sup\s*\{[^}]*vertical-align:\s*super;/s);
   assert.match(css, /\[data-screen=question\] \.prologue-copy strong\s*\{[^}]*font-size:\s*inherit;/s);
   assert.match(css, /\.intro-cinematic-overlay\s*\{[^}]*--prologue-accent:\s*#B5D8F0;/s);
   assert.match(css, /\.intro-year-svg-text\s*\{[^}]*fill:\s*var\(--prologue-accent,\s*#B5D8F0\);/s);

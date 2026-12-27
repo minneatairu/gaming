@@ -1637,6 +1637,237 @@ test('CUPIDs observe an 8 to 12 second cooldown after Venus escapes before haras
   }
 });
 
+test('CUPIDs collect the targeted eligible Bronze after configurable sustained encirclement (~2s default) and disperse cleanly', () => {
+  const street = { scale, entranceZ, canWalk: () => true, elevation: () => 0 };
+  const guards = Array.from({ length: 4 }, (_, i) => {
+    const a = (i / 4) * Math.PI * 2;
+    return makeGuard(i + 1, Math.cos(a) * 16, Math.sin(a) * 16);
+  });
+  const collectedEvents = [];
+  const escapeEvents = [];
+  let balls = [
+    { x: 0, z: -20, id: 'lot-target', announced: true, valid: true },
+    { x: 60, z: -20, id: 'lot-other', announced: false, valid: true },
+  ];
+
+  const encirclement = createCupidEncirclement({
+    groundLevel: 0,
+    street,
+    random: () => 0.1,
+    onCupidCollect: info => {
+      collectedEvents.push(info);
+      balls = balls.filter(b => b.id !== info.ballId);
+      return true;
+    },
+    onEscape: info => escapeEvents.push(info),
+  });
+  assert.equal(encirclement.collectDuration, 2.0, 'default sustained encirclement collection duration should be 2.0 seconds');
+
+  const venusPos = { x: 0, y: 0, z: 0 };
+  // Converge until encirclement locks; partial approach/converging must NOT trigger CUPID collection.
+  for (let i = 0; i < 400 && encirclement.phase !== 'encircling'; i++) {
+    encirclement.update({
+      delta: 0.025,
+      active: true,
+      guards,
+      venusPos,
+      venusFootHeight: 0,
+      venusVariant: 'B',
+      venusRiding: false,
+      venusHasWalked: true,
+      viewerIdle: false,
+      balls,
+      reducedMotion: false,
+    });
+    assert.equal(collectedEvents.length, 0, 'converging / partial encirclement must never collect a Bronze');
+  }
+  assert.equal(encirclement.phase, 'encircling');
+  assert.equal(encirclement.mode, 'venus');
+  assert.equal(encirclement.targetBallId, 'lot-target');
+
+  // Hold encirclement for 1.85s (< 2.0s) — must NOT trigger transfer yet.
+  for (let i = 0; i < 74; i++) {
+    encirclement.update({
+      delta: 0.025,
+      active: true,
+      guards,
+      venusPos,
+      venusFootHeight: 0,
+      venusVariant: 'B',
+      venusRiding: false,
+      venusHasWalked: true,
+      viewerIdle: false,
+      balls,
+      reducedMotion: false,
+    });
+  }
+  assert.equal(collectedEvents.length, 0, 'Bronze must not transfer before the full 2.0s consecutive encirclement');
+  assert.equal(encirclement.phase, 'encircling');
+
+  // Advance across the 2.0s threshold -> CUPIDs collect the Bronze and immediately disperse.
+  for (let i = 0; i < 10 && collectedEvents.length === 0; i++) {
+    encirclement.update({
+      delta: 0.025,
+      active: true,
+      guards,
+      venusPos,
+      venusFootHeight: 0,
+      venusVariant: 'B',
+      venusRiding: false,
+      venusHasWalked: true,
+      viewerIdle: false,
+      balls,
+      reducedMotion: false,
+    });
+  }
+  assert.equal(collectedEvents.length, 1, 'sustained 2s encirclement should transfer targeted Bronze to CUPID possession');
+  assert.equal(collectedEvents[0].ballId, 'lot-target');
+  assert.equal(encirclement.phase, 'scattering', 'CUPIDs must disperse immediately after collecting the Bronze');
+  assert.equal(encirclement.isTrapped(), false, 'Venus should be freed immediately once CUPIDs collect the Bronze');
+  assert.equal(escapeEvents.at(-1)?.method, 'cupid-collected');
+
+  // Dispersal finishes and Cupids return to patrol while remaining Bronzes stay available.
+  for (let i = 0; i < 80; i++) {
+    encirclement.update({
+      delta: 0.025,
+      active: true,
+      guards,
+      venusPos,
+      venusFootHeight: 0,
+      venusVariant: 'B',
+      venusRiding: false,
+      venusHasWalked: true,
+      viewerIdle: false,
+      balls,
+      reducedMotion: false,
+    });
+  }
+  assert.equal(encirclement.phase, 'patrol');
+  assert.equal(balls.length, 1);
+  assert.equal(balls[0].id, 'lot-other');
+});
+
+test('Venus can escape before the configurable CUPID collection duration (jump, Giant, Chameleon) and keep the Bronze available', () => {
+  for (const method of ['jump', 'giant', 'chameleon']) {
+    const street = { scale, entranceZ, canWalk: () => true, elevation: () => 0 };
+    const guards = Array.from({ length: 4 }, (_, i) => {
+      const a = (i / 4) * Math.PI * 2;
+      return makeGuard(i + 1, Math.cos(a) * 15, Math.sin(a) * 15);
+    });
+    const collected = [];
+    const balls = [{ x: 0, z: -18, id: 'lot-escape-' + method, announced: true, valid: true }];
+    const encirclement = createCupidEncirclement({
+      groundLevel: 0,
+      street,
+      random: () => 0.1,
+      collectDuration: 1.5,
+      onCupidCollect: info => { collected.push(info); return true; },
+    });
+    assert.equal(encirclement.collectDuration, 1.5, 'collectDuration should be configurable');
+
+    const venusPos = { x: 0, y: 0, z: 0 };
+    for (let i = 0; i < 400 && encirclement.phase !== 'encircling'; i++) {
+      encirclement.update({
+        delta: 0.025,
+        active: true,
+        guards,
+        venusPos,
+        venusFootHeight: 0,
+        venusVariant: 'B',
+        venusRiding: false,
+        venusHasWalked: true,
+        viewerIdle: false,
+        balls,
+        reducedMotion: false,
+      });
+    }
+    assert.equal(encirclement.phase, 'encircling');
+
+    // Hold for 1.2s (< 1.5s) then escape using jump / Giant / Chameleon
+    for (let i = 0; i < 48; i++) {
+      encirclement.update({
+        delta: 0.025,
+        active: true,
+        guards,
+        venusPos,
+        venusFootHeight: 0,
+        venusVariant: 'B',
+        venusRiding: false,
+        venusHasWalked: true,
+        viewerIdle: false,
+        balls,
+        reducedMotion: false,
+      });
+    }
+    assert.equal(collected.length, 0);
+
+    encirclement.update({
+      delta: 0.025,
+      active: true,
+      guards,
+      venusPos,
+      venusFootHeight: method === 'jump' ? 7.5 : 0,
+      venusVariant: method === 'giant' ? 'walker' : method === 'chameleon' ? 'mother' : 'B',
+      venusRiding: false,
+      venusHasWalked: true,
+      viewerIdle: false,
+      balls,
+      reducedMotion: false,
+    });
+
+    assert.equal(encirclement.phase, 'scattering', `${method} should break encirclement before collection completes`);
+    assert.equal(encirclement.collectHoldTime, 0, `${method} escape should reset consecutive hold timer`);
+    assert.equal(collected.length, 0, `escaping via ${method} before transfer must leave the Bronze available`);
+  }
+});
+
+test('item-guarding mode and partial/single Cupid contact never trigger CUPID Bronze collection', () => {
+  const street = { scale, entranceZ, canWalk: () => true, elevation: () => 0 };
+  const guards = [
+    makeGuard(1, -5.4, -61),
+    makeGuard(2, 5.4, -56),
+    makeGuard(3, 0, -52),
+  ];
+  const collected = [];
+  const encirclement = createCupidEncirclement({
+    groundLevel: 0,
+    street,
+    random: () => 0.9,
+    collectDuration: 1.0,
+    onCupidCollect: info => { collected.push(info); return true; },
+  });
+  const venusPos = { x: 0, y: 0, z: -20 };
+  const balls = [{ x: 0, z: -70, id: 'lot-guarded', announced: true, valid: true }];
+
+  for (let i = 0; i < 240; i++) {
+    encirclement.update({
+      delta: 0.05,
+      active: true,
+      guards,
+      venusPos,
+      venusFootHeight: 0,
+      venusVariant: 'B',
+      venusRiding: false,
+      venusHasWalked: true,
+      viewerIdle: false,
+      balls,
+      reducedMotion: false,
+    });
+  }
+  assert.equal(encirclement.mode, 'item');
+  assert.equal(collected.length, 0, 'item-guarding blockade without encircling Venus must not collect the Bronze');
+
+  // Verify episode-one.js wires CUPID collection without celebratory sound or moralizing copy.
+  const episodeSrc = fs.readFileSync('public/episode-one.js', 'utf8');
+  assert.match(episodeSrc, /collectDuration:\s*CUPID_ENCIRCLEMENT_COLLECT_SECONDS/);
+  assert.match(episodeSrc, /onCupidCollect:\s*handleCupidCollectBronze/);
+  assert.match(episodeSrc, /notify\('cupidCollected'/);
+  const handlerStart = episodeSrc.indexOf('function handleCupidCollectBronze');
+  const handlerSnippet = episodeSrc.slice(handlerStart, handlerStart + 1800);
+  assert.match(handlerSnippet, /in CUPID possession/i);
+  assert.doesNotMatch(handlerSnippet, /rescued|protected|saved|secured/i);
+});
+
 
 
 

@@ -31,6 +31,10 @@ export function createInteractionPromptController({
 }) {
   const keyEl = element?.querySelector?.('[data-prompt-key]') ?? null;
   const labelEl = element?.querySelector?.('[data-prompt-label]') ?? null;
+  const secondaryEl = element?.querySelector?.('[data-prompt-secondary]') ?? null;
+  const secondaryKeyEl = element?.querySelector?.('[data-prompt-secondary-key]') ?? null;
+  const secondaryIconEl = element?.querySelector?.('[data-prompt-secondary-icon]') ?? null;
+  const secondaryLabelEl = element?.querySelector?.('[data-prompt-secondary-label]') ?? null;
 
   // Pre-allocated math helpers (zero per-frame allocations).
   const proj = new THREE.Vector3();
@@ -45,6 +49,8 @@ export function createInteractionPromptController({
   let hasScreenPos = false;
   let focusedId = null;
   let focusStartedAt = 0;
+  let lastSecondaryIcon = null;
+  let sparkleTimer = null;
 
   function clearDisplay() {
     activeCandidate = null;
@@ -54,6 +60,8 @@ export function createInteractionPromptController({
     if (!element.hidden) element.hidden = true;
     element.removeAttribute?.('data-visible');
     element.removeAttribute?.('data-kind');
+    element.removeAttribute?.('data-has-secondary');
+    if (secondaryEl && !secondaryEl.hidden) secondaryEl.hidden = true;
   }
 
   function resetFocus() {
@@ -112,6 +120,32 @@ export function createInteractionPromptController({
 
     if (keyEl && keyEl.textContent !== best.key) keyEl.textContent = best.key;
     if (labelEl && labelEl.textContent !== best.label) labelEl.textContent = best.label;
+
+    const secondary = best.secondary && typeof best.secondary === 'object' ? best.secondary : null;
+    if (secondaryEl) {
+      if (secondary) {
+        const secKey = secondary.key ?? 'F';
+        const secLabel = secondary.label ?? '';
+        if (secondaryKeyEl && secondaryKeyEl.textContent !== secKey) secondaryKeyEl.textContent = secKey;
+        if (secondaryLabelEl && secondaryLabelEl.textContent !== secLabel) secondaryLabelEl.textContent = secLabel;
+        if (secondaryIconEl) {
+          const nextIcon = secondary.iconHtml ?? '';
+          if (nextIcon !== lastSecondaryIcon) {
+            secondaryIconEl.innerHTML = nextIcon;
+            lastSecondaryIcon = nextIcon;
+          }
+          secondaryIconEl.hidden = !nextIcon;
+        }
+        secondaryEl.setAttribute?.('data-marked', secondary.marked ? 'true' : 'false');
+        secondaryEl.setAttribute?.('aria-label', `${secLabel} (${secKey})`);
+        if (secondaryEl.hidden) secondaryEl.hidden = false;
+        element.setAttribute?.('data-has-secondary', 'true');
+      } else {
+        if (!secondaryEl.hidden) secondaryEl.hidden = true;
+        element.removeAttribute?.('data-has-secondary');
+      }
+    }
+
     element.setAttribute?.('data-kind', best.kind || 'object');
     element.setAttribute?.('aria-label', `${best.label} (${best.key})`);
     element.setAttribute?.('data-visible', 'true');
@@ -229,8 +263,31 @@ export function createInteractionPromptController({
     return activeCandidate.onTrigger(activeCandidate) !== false;
   }
 
+  function triggerSecondary() {
+    const secondary = activeCandidate?.secondary;
+    if (!secondary || typeof secondary.onTrigger !== 'function') return false;
+    return secondary.onTrigger(activeCandidate) !== false;
+  }
+
+  function flashSecondarySparkle() {
+    if (!secondaryEl || typeof setTimeout !== 'function') return;
+    clearTimeout(sparkleTimer);
+    secondaryEl.removeAttribute?.('data-sparkle');
+    void secondaryEl.offsetWidth;
+    secondaryEl.setAttribute?.('data-sparkle', 'true');
+    sparkleTimer = setTimeout(() => {
+      secondaryEl.removeAttribute?.('data-sparkle');
+    }, 520);
+  }
+
   element?.addEventListener?.('click', event => {
     event?.stopPropagation?.();
+    if (event?.target?.closest?.('[data-prompt-secondary]')) {
+      if (triggerSecondary()) {
+        event.target.closest('[data-prompt-secondary]')?.blur?.();
+      }
+      return;
+    }
     if (triggerActive()) {
       element.blur?.();
     }
@@ -240,6 +297,8 @@ export function createInteractionPromptController({
     update,
     hide,
     triggerActive,
+    triggerSecondary,
+    flashSecondarySparkle,
     getActive: () => activeCandidate,
   };
 }

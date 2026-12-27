@@ -16,8 +16,14 @@ export default function AuctionItem() {
   const [nepaOutage, setNepaOutage] = useState(false);
   const [paused, setPaused] = useState(false);
   const [gameOver, setGameOver] = useState(false);
+  const [cupidOwnedIds, setCupidOwnedIds] = useState<string[]>([]);
   const items = useContext(AuctionContext);
   const { player, setPlaying, playing, active, captions, loading, error, read, stop, analyser, muted } = useAuctioneer();
+
+  useEffect(() => {
+    setIndex(0);
+    setCupidOwnedIds([]);
+  }, [items]);
 
   useEffect(() => {
     const sceneRoot = document.querySelector('.episode-one');
@@ -50,6 +56,28 @@ export default function AuctionItem() {
       setNepaOutage(blackout);
       if (blackout) stop?.();
     };
+    const handleCupidCollected = (event: Event) => {
+      const detail = (event as CustomEvent<{ id?: string }>).detail;
+      const collectedId = detail?.id;
+      if (!collectedId) return;
+      setCupidOwnedIds(prev => (prev.includes(collectedId) ? prev : [...prev, collectedId]));
+      if (active === collectedId) {
+        stop?.();
+      }
+      setIndex(current => {
+        if (!items.length || items[current]?.price_id !== collectedId) return current;
+        for (let step = 1; step < items.length; step++) {
+          const nextIdx = (current + step) % items.length;
+          if (items[nextIdx]?.price_id !== collectedId) return nextIdx;
+        }
+        return current;
+      });
+    };
+    const handleRoundAdvanced = () => {
+      stop?.();
+      setCupidOwnedIds([]);
+      setIndex(0);
+    };
 
     window.addEventListener('venus-pause', handlePause);
     window.addEventListener('venus-resume', handleResume);
@@ -57,6 +85,8 @@ export default function AuctionItem() {
     window.addEventListener('venus-info-modal-open', handleModalOpen);
     window.addEventListener('venus-info-modal-close', handleModalClose);
     window.addEventListener('venus-power-change', handlePowerChange);
+    window.addEventListener('venus-cupid-bronze-collected', handleCupidCollected);
+    window.addEventListener('venus-auction-round-advanced', handleRoundAdvanced);
     return () => {
       window.removeEventListener('venus-pause', handlePause);
       window.removeEventListener('venus-resume', handleResume);
@@ -64,17 +94,22 @@ export default function AuctionItem() {
       window.removeEventListener('venus-info-modal-open', handleModalOpen);
       window.removeEventListener('venus-info-modal-close', handleModalClose);
       window.removeEventListener('venus-power-change', handlePowerChange);
+      window.removeEventListener('venus-cupid-bronze-collected', handleCupidCollected);
+      window.removeEventListener('venus-auction-round-advanced', handleRoundAdvanced);
     };
-  }, [stop]);
+  }, [active, items, stop]);
 
   if (!items.length) return null;
-  const item = items[index];
+  const safeIndex = index < items.length ? index : 0;
+  const item = items[safeIndex];
+  const inCupidPossession = cupidOwnedIds.includes(item.price_id);
+
   function move(step: number) {
     stop?.();
     setIndex(i => (i + step + items.length) % items.length);
   }
   function listen() {
-    if (nepaOutage) return;
+    if (nepaOutage || inCupidPossession) return;
     read?.(item.price_id);
   }
 
@@ -86,24 +121,28 @@ export default function AuctionItem() {
         <p data-auction-caption="" className={s.subtitle} aria-live="polite">{item.object_name}.</p>
       )}
       <aside className="auction-item"
-        data-announcing={playing && !nepaOutage ? active : ''}
+        data-announcing={playing && !nepaOutage && !inCupidPossession ? active : ''}
         data-pickups={JSON.stringify(items.map(pickup))}
         aria-label="Auctioneer’s item">
         <div className="auction-nav">
           <span>Auctioneer’s item</span>
-          <GameButton size="icon" type="button" aria-label={active ? 'Stop auctioneer' : 'Listen to this item'}
-            title={nepaOutage ? 'Off air (NEPA outage)' : active ? 'Stop' : 'Listen'} onClick={listen}>
+          <GameButton size="icon" type="button" disabled={inCupidPossession}
+            aria-label={inCupidPossession ? 'In CUPID possession' : active ? 'Stop auctioneer' : 'Listen to this item'}
+            title={inCupidPossession ? 'In CUPID possession' : nepaOutage ? 'Off air (NEPA outage)' : active ? 'Stop' : 'Listen'} onClick={listen}>
             {loading ? '…' : <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
               <path d={active ? 'M2 2H14V14H2Z' : 'M3 1L15 8L3 15Z'} />
             </svg>}
           </GameButton>
           <GameButton size="icon" type="button" aria-label="Previous item" onClick={() => move(-1)}>‹</GameButton>
-          <span>{index + 1} / {items.length}</span>
+          <span>{safeIndex + 1} / {items.length}</span>
           <GameButton size="icon" type="button" aria-label="Next item" onClick={() => move(1)}>›</GameButton>
         </div>
         <div aria-live="polite" aria-atomic="true">
           <strong>{item.object_name}</strong>
-          <div className="auction-price"><span>{item.year}</span><span>{auctionPrice(item)}</span></div>
+          <div className="auction-price">
+            <span>{inCupidPossession ? 'In CUPID possession' : item.year}</span>
+            <span>{auctionPrice(item)}</span>
+          </div>
         </div>
         {error && <p role="alert">{error}</p>}
       </aside>

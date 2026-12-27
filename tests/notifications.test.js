@@ -210,3 +210,21 @@ test('behavior coach adapts tips to player habits and suppresses mastered skills
   assert.match(texts().at(-1), /The Giant unlocked/);
 });
 
+test('CUPID Bronze collection displays neutral structured top-left notification and auto-clears', () => {
+  const { feed, notify, tones, advance } = fixture();
+  notify('cupidCollected', { id: 'lot-1', name: 'Queen Mother Head' });
+
+  assert.equal(feed.hidden, false);
+  assert.equal(feed.children.length, 1);
+  assert.deepEqual(tones(), ['warning']);
+  const row = feed.children[0];
+  assert.equal(row.dataset.structured, 'true');
+  assert.equal(row.children.length, 2);
+  assert.equal(row.children[0].textContent, 'COLLECTED BY CUPIDS');
+  assert.equal(row.children[1].textContent, 'Queen Mother Head is now in CUPID possession.');
+  assert.doesNotMatch(row.text, /rescued|saved|secured|protected/i);
+
+  advance(5000);
+  assert.equal(feed.hidden, true);
+});
+

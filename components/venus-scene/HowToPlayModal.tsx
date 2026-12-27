@@ -19,6 +19,7 @@ const controls = [
   ['Orbit or steer', 'Drag', 'Q / E'],
   ['Zoom', 'Scroll'],
   ['Object interaction', 'Click character'],
+  ['Mark / Unmark Bronze', 'F', 'X (Controller)'],
   ['Pause', 'Pause button'],
 ];
 
@@ -41,7 +42,7 @@ const steps = [
   },
   {
     title: 'Liquidate',
-    text: 'Each Bronze sells automatically on pickup. Open the BBL Fund to see which costs the sale covered.',
+    text: 'Each Bronze sells automatically on pickup to fund the selected SB² beneficiaries in sequence. Open the BBL Fund to inspect each beneficiary’s funding milestones.',
   },
 ];
 

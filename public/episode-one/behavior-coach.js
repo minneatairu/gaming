@@ -109,7 +109,7 @@ export function createBehaviorCoach({ notify, hintsEnabled = () => true, now = (
     }
   }
 
-  function onBronzeCollected({ percent = 0, nextTier = '' } = {}) {
+  function onBronzeCollected({ percent = 0, nextTier = '', beneficiaryCount = 0, soleBeneficiaryName = '' } = {}) {
     record('collectBronze');
     collectedCount += 1;
     searchTime = 0;
@@ -118,7 +118,7 @@ export function createBehaviorCoach({ notify, hintsEnabled = () => true, now = (
       pendingFollowUp = {
         at,
         key: 'fund-drawer',
-        text: 'Open BBL Fund to see which surgery tier your Bronze sale just covered.',
+        text: 'Open BBL Fund to inspect each selected SB² beneficiary’s funding progress.',
       };
     } else if (collectedCount === 2 && !skills.has('visitCollection')) {
       pendingFollowUp = {
@@ -128,12 +128,15 @@ export function createBehaviorCoach({ notify, hintsEnabled = () => true, now = (
       };
     } else if (percent >= 75 && percent < 100) {
       const remaining = Math.max(1, 100 - Math.round(percent));
+      const trimmedSole = String(soleBeneficiaryName || '').trim();
+      const soleLabel = !trimmedSole || trimmedSole.toUpperCase() === 'VENUS' ? 'Venus' : trimmedSole;
+      const targetPhrase = beneficiaryCount === 1 ? `${soleLabel}’s BBL` : 'SB²’s BBLs';
       pendingFollowUp = {
         at,
         key: 'almost-funded',
         text: nextTier
-          ? `${remaining}% left to fund the BBL — next milestone: ${nextTier}.`
-          : `${remaining}% left to fund the BBL.`,
+          ? `${remaining}% left to fund ${targetPhrase} — next milestone: ${nextTier}.`
+          : `${remaining}% left to fund ${targetPhrase}.`,
       };
     }
   }

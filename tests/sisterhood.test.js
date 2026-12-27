@@ -1,0 +1,265 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const ts = require('typescript');
+
+function loadTs(file, imports = {}) {
+  const mod = { exports: {} };
+  const code = ts.transpileModule(fs.readFileSync(file, 'utf8'), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, jsx: ts.JsxEmit.ReactJSX },
+  }).outputText;
+  new Function('module', 'exports', 'require', code)(
+    mod,
+    mod.exports,
+    name => imports[name] ?? require(name),
+  );
+  return mod.exports;
+}
+
+const sisterhood = loadTs('lib/sisterhood.ts');
+const funding = loadTs('app/one/funding.ts');
+const proceeds = loadTs('app/auctioneer/proceeds.ts');
+const catalogue = require('../app/auctioneer/items.json');
+const sisterhoodPortrait = loadTs('app/one/SisterhoodPortrait.tsx', {
+  '@/lib/sisterhood': sisterhood,
+});
+const missionBriefing = loadTs('app/one/MissionBriefing.tsx', {
+  '@/components/GameButton': { default: () => null },
+  '@/lib/sisterhood': sisterhood,
+  './counterAudio': { playMoneyCounterTick() {}, playMoneyCounterComplete() {} },
+  './funding': funding,
+  './SisterhoodMissionContext': { useFundingTarget: () => funding.goal, useSisterhoodMission: () => null },
+  './SisterhoodPortrait': sisterhoodPortrait,
+  './missionHints': loadTs('app/one/missionHints.ts'),
+});
+
+const sale = (id, amount) => ({ id, name: `Bronze ${id}`, image: '/bronze.png', amount });
+
+function createMemoryStorage() {
+  const store = new Map();
+  return {
+    getItem(key) {
+      return store.has(key) ? store.get(key) : null;
+    },
+    setItem(key, value) {
+      store.set(key, String(value));
+    },
+    removeItem(key) {
+      store.delete(key);
+    },
+  };
+}
+
+test('establishes seven permanent immutable SB² members with unique IDs, display names, roles, and portrait fields', () => {
+  const members = sisterhood.SISTERHOOD_MEMBERS;
+  assert.equal(members.length, 7);
+  assert.ok(Object.isFrozen(members));
+
+  const expected = [
+    { id: 'sb2-venus', displayName: 'VENUS', role: 'Leader', isPlayableLeader: true },
+    { id: 'sb2-2', displayName: 'SB²-2', role: 'Member', isPlayableLeader: false },
+    { id: 'sb2-3', displayName: 'SB²-3', role: 'Member', isPlayableLeader: false },
+    { id: 'sb2-4', displayName: 'SB²-4', role: 'Member', isPlayableLeader: false },
+    { id: 'sb2-5', displayName: 'SB²-5', role: 'Member', isPlayableLeader: false },
+    { id: 'sb2-6', displayName: 'SB²-6', role: 'Member', isPlayableLeader: false },
+    { id: 'sb2-7', displayName: 'SB²-7', role: 'Member', isPlayableLeader: false },
+  ];
+
+  const ids = new Set();
+  for (let i = 0; i < expected.length; i++) {
+    const member = members[i];
+    assert.ok(Object.isFrozen(member));
+    assert.equal(member.id, expected[i].id);
+    assert.equal(member.displayName, expected[i].displayName);
+    assert.equal(member.role, expected[i].role);
+    assert.equal(member.isPlayableLeader, expected[i].isPlayableLeader);
+    assert.ok('portrait' in member);
+    assert.equal(member.portrait, null);
+    ids.add(member.id);
+  }
+  assert.equal(ids.size, 7);
+});
+
+test('randomization selects 1 to 7 unique SB² members, includes and excludes Venus across trials, and keeps Venus playable', () => {
+  // Deterministic LCG for reproducible coverage across 500 trials
+  let seed = 42;
+  const nextRand = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 0x100000000;
+  };
+
+  const countsSeen = new Set();
+  let venusIncluded = 0;
+  let venusExcluded = 0;
+
+  for (let i = 0; i < 500; i++) {
+    const mission = sisterhood.createSisterhoodMission({ random: nextRand });
+    assert.ok(mission.beneficiaryCount >= 1 && mission.beneficiaryCount <= 7);
+    assert.equal(mission.beneficiaries.length, mission.beneficiaryCount);
+    assert.equal(mission.beneficiaryIds.length, mission.beneficiaryCount);
+    assert.equal(new Set(mission.beneficiaryIds).size, mission.beneficiaryCount, 'no duplicate beneficiaries allowed');
+    assert.equal(mission.playableLeaderId, 'sb2-venus');
+    countsSeen.add(mission.beneficiaryCount);
+    if (mission.beneficiaryIds.includes('sb2-venus')) venusIncluded += 1;
+    else venusExcluded += 1;
+  }
+
+  assert.deepEqual([...countsSeen].sort((a, b) => a - b), [1, 2, 3, 4, 5, 6, 7]);
+  assert.ok(venusIncluded > 0, 'Venus should be selected in some playthroughs');
+  assert.ok(venusExcluded > 0, 'Venus should be excluded in some playthroughs');
+});
+
+test('calculates all seven dynamic funding targets and supports configurable individual BBL cost', () => {
+  const expectedTargets = [
+    { beneficiaryCount: 1, fundingTargetUSD: 17145 },
+    { beneficiaryCount: 2, fundingTargetUSD: 34290 },
+    { beneficiaryCount: 3, fundingTargetUSD: 51435 },
+    { beneficiaryCount: 4, fundingTargetUSD: 68580 },
+    { beneficiaryCount: 5, fundingTargetUSD: 85725 },
+    { beneficiaryCount: 6, fundingTargetUSD: 102870 },
+    { beneficiaryCount: 7, fundingTargetUSD: 120015 },
+  ];
+
+  assert.equal(sisterhood.DEFAULT_BBL_COST_USD, 17145);
+  assert.deepEqual(sisterhood.getPossibleFundingTargets(), expectedTargets);
+
+  for (const { beneficiaryCount, fundingTargetUSD } of expectedTargets) {
+    assert.equal(sisterhood.calculateFundingTarget(beneficiaryCount), fundingTargetUSD);
+  }
+
+  // Configurable individual cost
+  assert.equal(sisterhood.calculateFundingTarget(4, 20000), 80000);
+  const customMission = sisterhood.createSisterhoodMission({
+    beneficiaryIds: ['sb2-2', 'sb2-5', 'sb2-7'],
+    unitCostUSD: 18500,
+  });
+  assert.equal(customMission.fundingTargetUSD, 55500);
+  assert.equal(customMission.unitCostUSD, 18500);
+  assert.equal(customMission.playableLeaderId, 'sb2-venus');
+
+  assert.throws(() => sisterhood.calculateFundingTarget(0), RangeError);
+  assert.throws(() => sisterhood.calculateFundingTarget(8), RangeError);
+  assert.throws(() => sisterhood.calculateFundingTarget(2, 0), RangeError);
+});
+
+test('funding ledger, scaled tiers, receipts, completion, and briefing counter work across all 7 funding targets', () => {
+  for (const { beneficiaryCount, fundingTargetUSD } of sisterhood.getPossibleFundingTargets()) {
+    const scaledTiers = funding.tiersForTarget(fundingTargetUSD);
+    assert.equal(scaledTiers.length, 4);
+    assert.equal(
+      scaledTiers.reduce((sum, tier) => sum + tier.cost, 0),
+      fundingTargetUSD,
+      `tier sum must equal ${fundingTargetUSD} for ${beneficiaryCount} BBL(s)`,
+    );
+    assert.equal(scaledTiers[scaledTiers.length - 1].target, fundingTargetUSD);
+
+    // Incremental payment through each scaled tier reaches decision at exact target
+    let fund = funding.createEmptyFund(fundingTargetUSD);
+    for (const tier of scaledTiers) {
+      fund = funding.creditFund(fund, sale(`${beneficiaryCount}-${tier.name}`, tier.cost));
+      assert.equal(funding.finances(fund).saved, tier.target);
+    }
+    const done = funding.finances(fund);
+    assert.equal(done.phase, 'decision');
+    assert.equal(done.personal, fundingTargetUSD);
+    assert.equal(done.personalGoal, fundingTargetUSD);
+    assert.equal(done.balance, 0);
+    assert.equal(fund.receipts.flat().reduce((sum, row) => sum + row.amount, 0), fundingTargetUSD);
+
+    // Single sale with surplus carries exact surplus into Chapter II factory target
+    const surplus = 5000.5;
+    const overfunded = funding.creditFund(
+      funding.createEmptyFund(fundingTargetUSD),
+      sale(`bulk-${beneficiaryCount}`, fundingTargetUSD + surplus),
+    );
+    const overfin = funding.finances(overfunded);
+    assert.equal(overfin.phase, 'decision');
+    assert.equal(overfin.personal, fundingTargetUSD);
+    assert.equal(overfin.balance, surplus);
+    const investing = funding.creditFund(overfunded, 'INVEST');
+    assert.equal(funding.finances(investing).phase, 'factory');
+    assert.equal(funding.finances(investing).target, funding.factoryGoal);
+    assert.equal(funding.finances(investing).progress, surplus);
+
+    // SET_TARGET synchronizes target without mutating when identical
+    const synced = funding.creditFund(funding.emptyFund, { type: 'SET_TARGET', target: fundingTargetUSD });
+    assert.equal(funding.finances(synced).target, fundingTargetUSD);
+    assert.equal(funding.creditFund(synced, { type: 'SET_TARGET', target: fundingTargetUSD }), synced);
+
+    // MissionBriefing counter smoothly reaches every target within <= 25 ticks
+    let displayAmount = 0;
+    let ticks = 0;
+    while (displayAmount < fundingTargetUSD && ticks < 50) {
+      displayAmount = missionBriefing.nextAmount(displayAmount, fundingTargetUSD);
+      ticks += 1;
+    }
+    assert.equal(displayAmount, fundingTargetUSD);
+    assert.ok(ticks <= 25, `counter for ${fundingTargetUSD} took too many ticks (${ticks})`);
+  }
+});
+
+test('playthrough state persists across chapter restarts, resets on clear, and structures async multiplayer metadata', () => {
+  const storage = createMemoryStorage();
+  const mission = sisterhood.createSisterhoodMission({
+    beneficiaryIds: ['sb2-3', 'sb2-venus', 'sb2-6'],
+    missionId: 'mission-fixed-001',
+    createdAt: '2026-12-26T00:00:00.000Z',
+  });
+
+  // Async multiplayer structure fields are ready for future phases
+  assert.equal(mission.mode, 'single-player');
+  assert.deepEqual(mission.contributions, []);
+  assert.equal(mission.allocations.length, 3);
+  assert.deepEqual(
+    mission.allocations.map(slot => ({ id: slot.memberId, target: slot.targetUSD, funded: slot.funded })),
+    [
+      { id: 'sb2-3', target: 17145, funded: false },
+      { id: 'sb2-venus', target: 17145, funded: false },
+      { id: 'sb2-6', target: 17145, funded: false },
+    ],
+  );
+
+  // Allocation helper distributes cumulative proceeds across beneficiaries in order
+  const partialAlloc = sisterhood.allocateFundingToBeneficiaries(mission.beneficiaries, 25000, mission.unitCostUSD);
+  assert.equal(partialAlloc[0].funded, true);
+  assert.equal(partialAlloc[0].allocatedUSD, 17145);
+  assert.equal(partialAlloc[1].funded, false);
+  assert.equal(partialAlloc[1].allocatedUSD, 7855);
+  assert.equal(partialAlloc[2].allocatedUSD, 0);
+
+  // Save + restore via retry (both storage + hash param) preserves exact missionId & beneficiaries
+  sisterhood.saveMissionToStorage(mission, storage);
+  const hashParam = sisterhood.serializeBeneficiaryIdsParam(mission.beneficiaryIds);
+  assert.equal(hashParam, 'sb2-3,sb2-venus,sb2-6');
+
+  const restored = sisterhood.restoreMissionForRetry(hashParam, storage);
+  assert.ok(restored);
+  assert.equal(restored.missionId, 'mission-fixed-001');
+  assert.deepEqual(restored.beneficiaryIds, ['sb2-3', 'sb2-venus', 'sb2-6']);
+  assert.equal(restored.fundingTargetUSD, 51435);
+
+  // Fallback restoration from hash param alone when storage is cleared
+  sisterhood.clearMissionFromStorage(storage);
+  assert.equal(sisterhood.restoreMissionFromStorage(storage), null);
+  const restoredFromHash = sisterhood.restoreMissionForRetry(hashParam, storage);
+  assert.ok(restoredFromHash);
+  assert.deepEqual(restoredFromHash.beneficiaryIds, ['sb2-3', 'sb2-venus', 'sb2-6']);
+  assert.equal(restoredFromHash.fundingTargetUSD, 51435);
+
+  // Duplicate or unknown IDs are rejected safely
+  assert.equal(sisterhood.parseBeneficiaryIdsParam('sb2-venus,sb2-venus'), null);
+  assert.equal(sisterhood.parseBeneficiaryIdsParam('sb2-unknown'), null);
+});
+
+test('all seven funding targets are mathematically achievable using documented historical Bronze prices', () => {
+  const priced = catalogue.filter(proceeds.hasPrice);
+  assert.equal(priced.length, 68, 'historical priced catalogue count must remain untouched');
+
+  for (const { beneficiaryCount, fundingTargetUSD } of sisterhood.getPossibleFundingTargets()) {
+    const report = sisterhood.verifyMissionAchievability(fundingTargetUSD, priced);
+    assert.equal(report.achievable, true, `${beneficiaryCount} BBL target ($${fundingTargetUSD}) must be achievable`);
+    assert.ok(report.totalCatalogueUSD > fundingTargetUSD);
+    assert.ok(report.minimumLotsRequired >= 1);
+    assert.ok(report.maximumLotsRequired <= priced.length);
+  }
+});

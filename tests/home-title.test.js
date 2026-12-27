@@ -37,17 +37,31 @@ const gameMenu = load('components/GameMenu.tsx', {
   '../public/episode-one/preferences': preferencesModule,
   '../public/episode-one/menu-navigation': menuNavigationModule,
 });
+const sisterhoodModule = load('lib/sisterhood.ts', {});
+const sisterhoodContextModule = load('app/one/SisterhoodMissionContext.tsx', {
+  '@/lib/sisterhood': sisterhoodModule,
+});
 const auctionImports = {
   '@/components/GameButton': gameButton,
   '@/components/GameMenu': gameMenu,
   '@/components/venus-scene/HowToPlayModal': howToPlayModal,
   '@/components/venus-scene/SceneInfoModal': sceneInfoModal,
+  '@/lib/sisterhood': sisterhoodModule,
   '../auctioneer/proceeds': load('app/auctioneer/proceeds.ts', {}),
   './Runway': { default: () => null },
   './IntroCinematicOverlay': introCinematicOverlay,
   './CinematicLetterbox': load('app/one/CinematicLetterbox.tsx', {}),
   '../../public/episode-one/intro-cinematic': introCinematicModule,
-  './MissionBriefing': load('app/one/MissionBriefing.tsx', { '@/components/GameButton': gameButton, './counterAudio': { playMoneyCounterTick() {}, playMoneyCounterComplete() {} }, './funding': load('app/one/funding.ts', {}), './missionHints': load('app/one/missionHints.ts', {}) }),
+  './SisterhoodMissionContext': sisterhoodContextModule,
+  './MissionBriefing': load('app/one/MissionBriefing.tsx', {
+    '@/components/GameButton': gameButton,
+    '@/lib/sisterhood': sisterhoodModule,
+    './counterAudio': { playMoneyCounterTick() {}, playMoneyCounterComplete() {} },
+    './funding': load('app/one/funding.ts', {}),
+    './SisterhoodMissionContext': sisterhoodContextModule,
+    './SisterhoodPortrait': load('app/one/SisterhoodPortrait.tsx', { '@/lib/sisterhood': sisterhoodModule }),
+    './missionHints': load('app/one/missionHints.ts', {}),
+  }),
   "../../public/episode-one/preferences": preferencesModule,
   './AuctionItem': load('app/one/AuctionItem.tsx', { '@/components/GameButton': gameButton,
     '../auctioneer/items.json': { default: require('../app/auctioneer/items.json') },
@@ -178,7 +192,7 @@ test('Play launches the in-engine cinematic, Skip lands on freestanding FUND/HOL
   function render() {
     cursor = 0;
     effects.length = 0;
-    return Entry({ children: game }).props.children;
+    return Entry({ children: game }).props.children.props.children;
   }
   function textOf(node) {
     if (typeof node === 'string' || typeof node === 'number') return String(node);
@@ -220,22 +234,22 @@ test('Play launches the in-engine cinematic, Skip lands on freestanding FUND/HOL
   const openingHtml = renderToStaticMarkup(cinematicSection);
   assert.match(openingHtml, /200 YEARS LATER/);
   assert.match(openingHtml, /2097/);
-  assert.match(openingHtml, /All looted Benin Bronzes have been/);
+  assert.doesNotMatch(openingHtml, /All looted Benin Bronzes/);
   assert.match(openingHtml, /class="intro-year-portal"/);
   assert.match(openingHtml, /class="intro-skip-control"/);
   assert.doesNotMatch(openingHtml, /role="progressbar"|Previous slide|Continue/);
 
-  // Clicking Skip takes the player directly to the FUND / HOLD decision (not gameplay!) with letterboxing retained.
+  // Clicking Skip takes the player directly to Shot 7 (FUND / HOLD decision, not gameplay!) with letterboxing retained.
   findButton('Skip')();
   const [decisionScene, decisionSection] = render();
   assert.equal(decisionScene.props['aria-hidden'], true);
   assert.equal(decisionScene.props.children.props.value.length, 0);
   assert.equal(decisionSection.props['data-bbl-cinematic'], 'film', 'FUND/HOLD decision shot must retain letterboxing');
   const decisionHtml = renderToStaticMarkup(decisionSection);
-  assert.match(decisionHtml, /Will U fund her <strong>BBL<\/strong> or hold the Benin Bronzes in the <strong>West<\/strong>\?/);
+  assert.match(decisionHtml, /Will U fund their <strong>BBLs<\/strong>[\s\S]*or hold the Benin Bronzes[\s\S]*in the <strong>West\?<\/strong>/);
   assert.match(decisionHtml, /intro-decision-option[^>]*data-selected="false"[\s\S]*FUND/);
   assert.match(decisionHtml, /intro-decision-option[^>]*data-selected="false"[\s\S]*HOLD/);
-  assert.doesNotMatch(decisionHtml, /intro-decision-option[^>]*data-selected="true"/, 'neither FUND nor HOLD may be selected before interaction');
+  assert.doesNotMatch(decisionHtml, /data-selected="true"/, 'neither FUND nor HOLD may be selected before interaction');
   assert.doesNotMatch(decisionHtml, /intro-skip-control/);
 
   // Choosing HOLD hides the scene without creating an auction and retains letterbox bars throughout HOLD.
@@ -247,6 +261,8 @@ test('Play launches the in-engine cinematic, Skip lands on freestanding FUND/HOL
   assert.equal(inactive.props['data-intro-cinematic'], undefined);
   assert.equal(inactive.props['aria-hidden'], true);
   assert.equal(inactive.props.children.props.value.length, 0);
+  assert.equal(inactive.props['data-mission-beneficiaries'], undefined, 'HOLD must not initiate a funding mission');
+  assert.equal(inactive.props['data-funding-target'], undefined, 'HOLD must not calculate a funding target');
   assert.equal(outcome.props['data-bbl-cinematic'], 'film', 'HOLD outcome sequence must retain letterboxing');
   assert.match(renderToStaticMarkup(outcome), /class="mission-amount venus-label".*aria-label="You \+ 11" aria-live="polite".*Visitors have chosen to HOLD/);
   assert.equal(assignedUsername, null);
@@ -258,15 +274,28 @@ test('Play launches the in-engine cinematic, Skip lands on freestanding FUND/HOL
   await findButton('FUND')();
   assert.deepEqual(submissions, [{ visitor, choice: 'HOLD' }, { visitor, choice: 'FUND' }]);
   assert.match(assignedUsername, /^unconditional_[a-z]+$/i);
-  const missionSection = render()[1];
-  assert.equal(missionSection.props['data-bbl-cinematic'], 'film', 'selecting FUND must retain letterbox bars throughout the cinematic mission briefing');
+  const [missionScene, missionSection] = render();
+  const assignedBeneficiaries = missionScene.props['data-mission-beneficiaries'];
+  const assignedTarget = Number(missionScene.props['data-funding-target']);
+  const validTargets = sisterhoodModule.getPossibleFundingTargets().map(entry => entry.fundingTargetUSD);
+  assert.ok(assignedBeneficiaries, 'FUND must assign SB² beneficiaries');
+  assert.ok(validTargets.includes(assignedTarget), `FUND target ${assignedTarget} must be one of the 7 SB² targets`);
+  const formattedAssignedTarget = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(assignedTarget);
+  const assignedBeneficiaryList = assignedBeneficiaries.split(',');
+  const expectedCountLabel = assignedBeneficiaryList.length === 1 ? '1 BBL' : `${assignedBeneficiaryList.length} BBLs`;
+  assert.equal(missionSection.props['data-bbl-cinematic'], 'film', 'selecting FUND must retain letterbox bars throughout the two-shot FUND cinematic');
   assert.equal(missionSection.props['data-briefing-phase'], 'showing');
+  assert.equal(missionSection.props['data-briefing-shot'], '8', 'FUND must open on Shot 8 (Beneficiary Reveal)');
   const missionHtml = renderToStaticMarkup(missionSection);
-  assert.match(missionHtml, /bbl-letterbox bbl-letterbox-top/, 'letterbox bars must remain mounted during the mission briefing');
-  assert.ok(missionHtml.includes(assignedUsername), 'Fund mission page should display the generated username');
-  assert.match(missionHtml, /YOUR MISSION[\s\S]*Liquidate[\s\S]*\$17,145[\s\S]*worth of Benin Bronzes\./);
-  assert.match(missionHtml, /<strong>1<\/strong>\s*player supports the BBL\./);
-  assert.doesNotMatch(missionHtml, /<button|games started/);
+  assert.match(missionHtml, /bbl-letterbox bbl-letterbox-top/, 'letterbox bars must remain mounted during the FUND cinematic');
+  assert.match(missionHtml, /Today, you are funding/);
+  assert.match(missionHtml, new RegExp(`<strong class="fund-shot8-count">${expectedCountLabel}<\\/strong>`));
+  assert.match(missionHtml, /SB<sup class="sb2-sup" aria-hidden="true">2<\/sup>/);
+  assert.match(missionHtml, /sb2-portrait-row/);
+  assert.doesNotMatch(missionHtml, /YOUR MISSION/, 'Phase 3 removes YOUR MISSION heading from cinematic FUND sequence');
+  assert.ok(!missionHtml.includes(formattedAssignedTarget), 'Shot 8 must not display the financial target');
+  assert.match(missionHtml, /class="intro-skip-control fund-skip-control"[^>]*>Skip<\/button>/, 'Skip control must be available during Shot 8');
+  assert.doesNotMatch(missionHtml, /games started/);
 
   const [scene, exiting] = render();
   assert.equal(scene.props.children.props.children, game);
@@ -306,7 +335,10 @@ test('Play launches the in-engine cinematic, Skip lands on freestanding FUND/HOL
   assert.ok(exitReplayBtn);
   exitReplayBtn();
   assert.equal(replay.ref.current.open, false);
-  assert.equal(render()[0].props.children.props.value, auction);
+  const afterReplayScene = render()[0];
+  assert.equal(afterReplayScene.props.children.props.value, auction);
+  assert.equal(afterReplayScene.props['data-mission-beneficiaries'], assignedBeneficiaries, 'Replay Intro must not rerandomize SB² beneficiaries');
+  assert.equal(Number(afterReplayScene.props['data-funding-target']), assignedTarget, 'Replay Intro must not alter funding target');
   assert.equal(submissions.length, 2);
 });
 

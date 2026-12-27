@@ -3,7 +3,7 @@
 import GameButton from '@/components/GameButton';
 import GameMenu from '@/components/GameMenu';
 import Image from "next/image";
-import { useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
 import VenusMenu from "./VenusMenu";
 import ChapterResults from "./ChapterResults";
 import {
@@ -15,9 +15,32 @@ import {
   UUID_V4_PATTERN,
 } from "@/lib/certificates";
 import { usePlayerUsername } from "./PlayerUsername";
+import { useFundingTarget, useSisterhoodMission } from "./SisterhoodMissionContext";
+import { clearMissionFromStorage, SISTERHOOD_MEMBERS } from "@/lib/sisterhood";
 import { playMoneyCounterTick } from "./counterAudio";
-import { creditFund, dollars, emptyFund, finances, tiers, usd, type BronzeSale } from "./funding";
+import {
+  bblUnitCost,
+  computeBeneficiaryProgress,
+  createEmptyFund,
+  creditFund,
+  dollars,
+  finances,
+  formatBeneficiaryPossessive,
+  getNewlyClearedBeneficiaryMilestones,
+  getNewlyFundedBeneficiaries,
+  usd,
+  type BeneficiaryFundingStatus,
+  type BeneficiaryMilestoneProgress,
+  type BronzeSale,
+} from "./funding";
+import { SisterhoodMemberLabel, SisterhoodPortraitOval } from "./SisterhoodPortrait";
 import { readPreferences } from "../../public/episode-one/preferences";
+
+function formatStatusLabel(status: BeneficiaryFundingStatus): string {
+  if (status === "fully-funded") return "Fully funded";
+  if (status === "partially-funded") return "Partially funded";
+  return "Pending";
+}
 
 function ensureCertificateVisitor(): string | null {
   if (typeof window === "undefined") return null;
@@ -34,24 +57,26 @@ function ensureCertificateVisitor(): string | null {
   }
 }
 
-function Receipt({ index, rows, paid, back }: {
-  index: number;
+function Receipt({ milestone, ownerName, rows, paid, back }: {
+  milestone: BeneficiaryMilestoneProgress;
+  ownerName: string;
   rows: BronzeSale[];
   paid: boolean;
   back: () => void;
 }) {
-  const tier = tiers[index];
-  return <section className="fund-receipt" aria-label={tier.name}>
+  return <section className="fund-receipt" aria-label={`${ownerName} ${milestone.name}`}>
     <header>
-      <GameButton size="icon" type="button" autoFocus onClick={back} aria-label="Back to BBL Fund">
+      <GameButton size="icon" type="button" autoFocus onClick={back} aria-label={`Back to ${ownerName} milestones`}>
         <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden="true">
           <path d="M11 4l-8 8 8 8M3 12h18" />
         </svg>
       </GameButton>
-      <h3>{tier.name}</h3>
-      <span className="fund-receipt-cost">{dollars.format(tier.cost)}</span>
+      <h3>{milestone.name}</h3>
+      <span className="fund-receipt-cost">{dollars.format(milestone.cost)}</span>
     </header>
-    <p className="fund-receipt-meta">Clears at {dollars.format(tier.target)} total loot.</p>
+    <p className="fund-receipt-meta">
+      <SisterhoodMemberLabel displayName={ownerName} /> · Clears at {dollars.format(milestone.cumulativeTarget)} total proceeds.
+    </p>
     {rows.length === 0 ? <p className="fund-receipt-empty">No Bronzes claimed for this stage yet.</p> : <>
       <p className="fund-receipt-sub">Claimed Bronzes {paid ? "that cleared" : "powering"} this stage:</p>
       <div className="fund-objects" tabIndex={0}>
@@ -68,44 +93,117 @@ function Receipt({ index, rows, paid, back }: {
 
 export default function VenusFund() {
   const username = usePlayerUsername();
-  const [fund, credit] = useReducer(creditFund, emptyFund);
-  const { receipts } = fund;
-  const { saved, lots, percent, phase, target, progress, balance, personal, factory, proceeds } = finances(fund);
+  const mission = useSisterhoodMission();
+  const missionTarget = useFundingTarget();
+  const [fund, credit] = useReducer(creditFund, missionTarget, createEmptyFund);
+  useEffect(() => {
+    credit({ type: "SET_TARGET", target: missionTarget });
+  }, [missionTarget]);
+
+  const selectedBeneficiaries = useMemo(
+    () => (mission && mission.beneficiaries.length > 0 ? mission.beneficiaries : [SISTERHOOD_MEMBERS[0]]),
+    [mission],
+  );
+  const unitCostUSD = mission?.unitCostUSD ?? bblUnitCost;
+  const breakdown = useMemo(
+    () => computeBeneficiaryProgress(selectedBeneficiaries, fund.sales, unitCostUSD),
+    [selectedBeneficiaries, fund.sales, unitCostUSD],
+  );
+
+  const { saved, lots, percent, phase, target, progress, balance, personal, proceeds } = finances(fund);
   const label = phase === "factory" ? "Factory Fund" : "BBL Fund";
-  const [selected, select] = useState<number | null>(null);
+  const [selectedBeneficiaryIdx, setSelectedBeneficiaryIdx] = useState<number | null>(null);
+  const [selectedMilestoneIdx, setSelectedMilestoneIdx] = useState<number | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const [ending, setEnding] = useState<"results" | "question" | "certificate" | null>(null);
   const [chapterStats, setChapterStats] = useState({ elapsedSeconds: 0, incorrectSelections: 0 });
   const completionStarted = useRef(false);
-  const reported = useRef({ lots: 0, saved: 0 });
+  const reported = useRef({ lots: 0, proceeds: 0 });
+
+  useEffect(() => {
+    if (selectedBeneficiaryIdx !== null && selectedBeneficiaryIdx >= breakdown.beneficiaries.length) {
+      setSelectedBeneficiaryIdx(null);
+      setSelectedMilestoneIdx(null);
+    }
+  }, [breakdown.beneficiaries.length, selectedBeneficiaryIdx]);
+
   useLayoutEffect(() => {
     const modal = dialog.current!;
     const previous = reported.current;
-    reported.current = { lots, saved };
+    reported.current = { lots, proceeds };
     const outcome = phase === "complete" || (phase === "decision" && ending !== null);
     const showOutcome = outcome && lots > previous.lots;
-    const milestones = tiers.filter(t => previous.saved < t.target && t.target <= saved);
+
+    const newlyFunded = getNewlyFundedBeneficiaries(selectedBeneficiaries, previous.proceeds, proceeds, unitCostUSD);
+    const newlyClearedMilestones = getNewlyClearedBeneficiaryMilestones(
+      selectedBeneficiaries,
+      previous.proceeds,
+      proceeds,
+      unitCostUSD,
+    );
+    const beneficiaryCount = breakdown.totalCount;
+    const progressMessage = fund.decision === "INVEST"
+      ? `You've reached ${percent}% of your goal.`
+      : beneficiaryCount === 1
+        ? `You've funded ${percent}% of ${formatBeneficiaryPossessive(selectedBeneficiaries[0].displayName)} BBL!`
+        : `You've funded ${percent}% of SB²'s BBLs!`;
+
     for (const sale of fund.sales.slice(previous.lots)) {
       const finalSale = sale === fund.sales[lots - 1];
       modal.dispatchEvent(new CustomEvent("bronze-sold", {
-        detail: { amount: usd(sale.amount), amountUSD: sale.amount, outcome: showOutcome && finalSale,
-          progressMessage: fund.decision === "INVEST"
-            ? `You've reached ${percent}% of your goal.`
-            : `You've funded ${percent}% of the BBL!`,
-          milestones: finalSale ? milestones.map(t => t.name) : [] },
+        detail: {
+          amount: usd(sale.amount),
+          amountUSD: sale.amount,
+          outcome: showOutcome && finalSale,
+          progressMessage,
+          milestones: finalSale && newlyFunded.length === 0
+            ? newlyClearedMilestones.map(item => item.milestoneName)
+            : [],
+          fundedBeneficiaries: finalSale
+            ? newlyFunded.map(member => ({ id: member.id, displayName: member.displayName }))
+            : [],
+          fundedCount: breakdown.fundedCount,
+          beneficiaryCount,
+          nextTier: breakdown.activeMilestone?.name ?? "",
+          totalProceedsUSD: proceeds,
+          fundingTargetUSD: target,
+          beneficiaryProgress: breakdown.beneficiaries.map(entry => ({
+            id: entry.memberId,
+            displayName: entry.displayName,
+            status: entry.status,
+            allocatedUSD: entry.allocatedUSD,
+            unitCostUSD: entry.unitCostUSD,
+            percent: entry.percent,
+          })),
+        },
       }));
     }
-    if (phase === "decision" && !completionStarted.current) {
+
+    if (phase === "decision" && breakdown.allFunded && !completionStarted.current) {
       completionStarted.current = true;
-      modal.dispatchEvent(new Event("bbl-completion-start"));
+      modal.dispatchEvent(new CustomEvent("bbl-completion-start", {
+        detail: {
+          totalProceedsUSD: proceeds,
+          fundingTargetUSD: target,
+          lots,
+          fundedBeneficiaries: breakdown.beneficiaries.map(entry => ({
+            id: entry.memberId,
+            displayName: entry.displayName,
+            status: entry.status,
+            allocatedUSD: entry.allocatedUSD,
+          })),
+        },
+      }));
     }
+
     function updateDialog() {
       if (outcome) {
         if (!modal.open) modal.showModal();
         modal.querySelector("h1")?.focus();
       } else if (!outcome && modal.open) {
         modal.close();
-        select(null);
+        setSelectedBeneficiaryIdx(null);
+        setSelectedMilestoneIdx(null);
       }
       modal.dispatchEvent(new Event("fund-visibility"));
     }
@@ -114,7 +212,20 @@ export default function VenusFund() {
       return () => window.clearTimeout(timer);
     }
     updateDialog();
-  }, [fund.sales, fund.decision, lots, saved, phase, percent, ending]);
+  }, [
+    fund.sales,
+    fund.decision,
+    lots,
+    saved,
+    proceeds,
+    phase,
+    percent,
+    ending,
+    target,
+    unitCostUSD,
+    selectedBeneficiaries,
+    breakdown,
+  ]);
   useEffect(() => {
     const modal = dialog.current!;
     const showResults = (event: Event) => {
@@ -220,13 +331,18 @@ export default function VenusFund() {
     return () => window.removeEventListener("bbl-fund-pickup", collect);
   }, []);
   useEffect(() => {
-    if (selected === null && returning.current !== null) {
+    if (selectedMilestoneIdx === null && returning.current !== null) {
       panel.current?.querySelectorAll<HTMLButtonElement>(".fund-stage-btn")[returning.current]?.focus();
       returning.current = null;
     }
-  }, [selected]);
+  }, [selectedMilestoneIdx, selectedBeneficiaryIdx]);
 
-  const next = tiers.find(tier => saved < tier.target);
+  const activeBeneficiaryEntry =
+    selectedBeneficiaryIdx !== null ? breakdown.beneficiaries[selectedBeneficiaryIdx] ?? null : null;
+  const activeMilestoneEntry =
+    activeBeneficiaryEntry && selectedMilestoneIdx !== null
+      ? activeBeneficiaryEntry.milestones[selectedMilestoneIdx] ?? null
+      : null;
   const [displayedBalance, setDisplayedBalance] = useState(progress);
   const [counting, setCounting] = useState(false);
   const displayedRef = useRef(progress);
@@ -280,6 +396,8 @@ export default function VenusFund() {
     };
   }, [progress, target]);
 
+  const beneficiarySummaryLabel = `${breakdown.fundedCount} OF ${breakdown.totalCount} ${breakdown.totalCount === 1 ? "BBL" : "BBLs"} FUNDED`;
+
   return <>
     <details
       ref={panel}
@@ -287,52 +405,170 @@ export default function VenusFund() {
       data-label={label}
       data-percent={percent}
       data-lots={lots}
+      data-funded-count={breakdown.fundedCount}
+      data-beneficiary-count={breakdown.totalCount}
+      data-active-milestone={breakdown.activeMilestone?.name ?? ""}
       data-counting={counting ? "true" : undefined}
       data-complete={percent >= 100 ? "" : undefined}
     >
-      <summary hidden={selected !== null} aria-label={`${label}, ${usd(progress)} of ${usd(target)}`}>
+      <summary
+        hidden={selectedMilestoneIdx !== null}
+        aria-label={
+          phase === "factory"
+            ? `${label}, ${usd(progress)} of ${usd(target)}`
+            : `${label}, ${usd(progress)} of ${usd(target)}, ${beneficiarySummaryLabel}`
+        }
+      >
         <span className="fund-currency-readout" aria-live="polite">
           <strong className="fund-balance">{usd(displayedBalance)}</strong>
           <span className="fund-target">OF {usd(target)}</span>
+          {phase !== "factory" && (
+            <span
+              className="fund-beneficiary-counter"
+              data-funded={breakdown.fundedCount}
+              data-total={breakdown.totalCount}
+            >
+              {beneficiarySummaryLabel}
+            </span>
+          )}
         </span>
         <span className="fund-chevron" aria-hidden="true" />
       </summary>
-      {selected !== null ? <Receipt index={selected} rows={receipts[selected]}
-        paid={saved >= tiers[selected].target} back={() => {
-          returning.current = selected;
-          select(null);
-        }} /> :
-        <ol className="fund-stages" aria-label="BBL funding stages">
-          {tiers.map((tier, index) => {
-            const prevTarget = index === 0 ? 0 : tiers[index - 1].target;
-            const tierFill = Math.max(0, Math.min(100, ((saved - prevTarget) / tier.cost) * 100));
-            const reached = saved >= tier.target;
-            const isCurrent = next === tier;
-            return (
-              <li key={tier.name} className="fund-stage" data-reached={reached} aria-current={isCurrent ? "step" : undefined}>
-                <button type="button" className="fund-stage-btn" onClick={() => select(index)}>
+      {activeBeneficiaryEntry && activeMilestoneEntry ? (
+        <Receipt
+          milestone={activeMilestoneEntry}
+          ownerName={activeBeneficiaryEntry.displayName}
+          rows={activeMilestoneEntry.receipts}
+          paid={activeMilestoneEntry.cleared}
+          back={() => {
+            returning.current = selectedMilestoneIdx;
+            setSelectedMilestoneIdx(null);
+          }}
+        />
+      ) : activeBeneficiaryEntry ? (
+        <section className="fund-beneficiary-detail" aria-label={`${activeBeneficiaryEntry.displayName} funding milestones`}>
+          <header className="fund-beneficiary-detail-head">
+            <GameButton
+              size="icon"
+              type="button"
+              autoFocus
+              onClick={() => {
+                returning.current = selectedBeneficiaryIdx;
+                setSelectedBeneficiaryIdx(null);
+              }}
+              aria-label="Back to selected beneficiaries"
+            >
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden="true">
+                <path d="M11 4l-8 8 8 8M3 12h18" />
+              </svg>
+            </GameButton>
+            <SisterhoodPortraitOval
+              member={{
+                id: activeBeneficiaryEntry.memberId,
+                displayName: activeBeneficiaryEntry.displayName,
+                portrait: activeBeneficiaryEntry.portrait,
+              }}
+              className="fund-beneficiary-oval"
+            />
+            <div className="fund-beneficiary-detail-title">
+              <h3><SisterhoodMemberLabel displayName={activeBeneficiaryEntry.displayName} /></h3>
+              <span className="fund-beneficiary-detail-meta" data-status={activeBeneficiaryEntry.status}>
+                {formatStatusLabel(activeBeneficiaryEntry.status)} · {usd(activeBeneficiaryEntry.allocatedUSD)} / {dollars.format(activeBeneficiaryEntry.unitCostUSD)}
+              </span>
+            </div>
+          </header>
+          <ol className="fund-stages" aria-label={`${activeBeneficiaryEntry.displayName} BBL funding stages`}>
+            {activeBeneficiaryEntry.milestones.map((milestone, mIndex) => (
+              <li
+                key={milestone.name}
+                className="fund-stage"
+                data-reached={milestone.cleared}
+                aria-current={milestone.active ? "step" : undefined}
+              >
+                <button
+                  type="button"
+                  className="fund-stage-btn"
+                  onClick={() => setSelectedMilestoneIdx(mIndex)}
+                >
                   <span className="fund-stage-badge" aria-hidden="true">
-                    {reached ? "✓" : `0${index + 1}`}
+                    {milestone.cleared ? "✓" : `0${mIndex + 1}`}
                   </span>
                   <span className="fund-stage-body">
                     <span className="fund-stage-top">
-                      <span className="fund-stage-name" data-stage-name="">{tier.name}</span>
-                      <span className="fund-stage-cost">{dollars.format(tier.cost)}</span>
+                      <span className="fund-stage-name" data-stage-name="">{milestone.name}</span>
+                      <span className="fund-stage-cost">{dollars.format(milestone.cost)}</span>
                     </span>
                     <span className="fund-stage-bar-row">
                       <span className="fund-stage-bar" aria-hidden="true">
-                        <span style={{ width: `${tierFill}%` }} />
+                        <span style={{ width: `${milestone.percent}%` }} />
                       </span>
                       <span className="fund-stage-state">
-                        {reached ? "Cleared" : isCurrent ? "Active" : "Locked"}
+                        {milestone.cleared ? "Cleared" : milestone.active ? "Active" : "Locked"}
                       </span>
                     </span>
                   </span>
                 </button>
               </li>
+            ))}
+          </ol>
+        </section>
+      ) : (
+        <ol className="fund-stages fund-beneficiaries" aria-label="Selected SB² beneficiaries">
+          {breakdown.beneficiaries.map((entry, index) => {
+            const reached = entry.status === "fully-funded";
+            const isCurrent = breakdown.activeBeneficiaryIndex === index;
+            const currentStage = entry.milestones.find(m => m.active);
+            return (
+              <li
+                key={entry.memberId}
+                className="fund-stage fund-beneficiary-row"
+                data-member-id={entry.memberId}
+                data-status={entry.status}
+                data-reached={reached}
+                aria-current={isCurrent ? "step" : undefined}
+              >
+                <button
+                  type="button"
+                  className="fund-stage-btn fund-beneficiary-btn"
+                  onClick={() => setSelectedBeneficiaryIdx(index)}
+                >
+                  <SisterhoodPortraitOval
+                    member={{
+                      id: entry.memberId,
+                      displayName: entry.displayName,
+                      portrait: entry.portrait,
+                    }}
+                    className="fund-beneficiary-oval"
+                  />
+                  <span className="fund-stage-body">
+                    <span className="fund-stage-top">
+                      <span className="fund-stage-name">
+                        <SisterhoodMemberLabel displayName={entry.displayName} />
+                      </span>
+                      <span className="fund-stage-cost">
+                        {usd(entry.allocatedUSD)} / {dollars.format(entry.unitCostUSD)}
+                      </span>
+                    </span>
+                    <span className="fund-stage-bar-row">
+                      <span className="fund-stage-bar" aria-hidden="true">
+                        <span style={{ width: `${entry.percent}%` }} />
+                      </span>
+                      <span className="fund-stage-state">
+                        {formatStatusLabel(entry.status)}
+                      </span>
+                    </span>
+                    {currentStage && (
+                      <span className="fund-beneficiary-next" data-stage-name="">
+                        {currentStage.name}
+                      </span>
+                    )}
+                  </span>
+                </button>
+              </li>
             );
           })}
-        </ol>}
+        </ol>
+      )}
     </details>
     <dialog
       ref={dialog}
@@ -495,7 +731,14 @@ export default function VenusFund() {
               autoFocusSelected
               items={[
                 { id: "certificate-continue-chapter-two", label: "Continue to Chapter II", onSelect: () => continueToChapterTwo() },
-                { id: "certificate-return-to-title", label: "Return to Title", onSelect: () => window.location.reload() },
+                {
+                  id: "certificate-return-to-title",
+                  label: "Return to Title",
+                  onSelect: () => {
+                    clearMissionFromStorage();
+                    window.location.reload();
+                  },
+                },
               ]}
             />
           ) : (

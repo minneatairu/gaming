@@ -114,3 +114,112 @@ test('a session draws eight unique valid lots and closes on the third distinct w
   assert.notDeepEqual(retry.valid, session.valid);
   assert.deepEqual(retry.select(lots[8].id), { kind: 'wrong', chances: 2 });
 });
+
+test('CUPID collection atomically claims a valid Bronze without deducting chances and prevents duplicate ownership', () => {
+  const source = fs.readFileSync('public/episode-one/auction-chances.js', 'utf8');
+  const create = new Function(source.replace('export function', 'return function'))();
+  const lots = Array.from({ length: 15 }, (_, i) => ({ id: 'lot-' + i }));
+  const session = create(lots, () => 0);
+
+  // Valid Bronze collected by CUPIDs leaves player's 3 chances untouched and blocks subsequent Venus collection.
+  assert.equal(session.getChances(), 3);
+  assert.deepEqual(session.collectByCupid(lots[0].id), { kind: 'cupid-collected', remaining: 7 });
+  assert.equal(session.getChances(), 3, 'CUPID collection must not deduct player chances');
+  assert.equal(session.isValid(lots[0].id), false);
+  assert.equal(session.isCupidCollected(lots[0].id), true);
+  assert.deepEqual(session.select(lots[0].id), { kind: 'ignored' }, 'Venus cannot collect a Bronze already in CUPID possession');
+  assert.deepEqual(session.collectByCupid(lots[0].id), { kind: 'ignored' }, 'CUPIDs cannot collect the same Bronze twice');
+
+  // If Venus collects first, simultaneous/subsequent CUPID claim is rejected.
+  assert.deepEqual(session.select(lots[1].id), { kind: 'collected' });
+  assert.deepEqual(session.collectByCupid(lots[1].id), { kind: 'ignored' }, 'CUPIDs cannot claim a Bronze already collected by Venus');
+
+  // Non-eligible decoy items cannot be collected by CUPIDs.
+  assert.deepEqual(session.collectByCupid(lots[10].id), { kind: 'ignored' });
+
+  // Collecting all remaining eligible Bronzes brings remainingCount to 0.
+  for (let i = 2; i < 8; i++) {
+    const res = session.collectByCupid(lots[i].id);
+    assert.equal(res.kind, 'cupid-collected');
+  }
+  assert.equal(session.remainingCount(), 0);
+  assert.equal(session.getChances(), 3);
+});
+
+test('removeByCupid immediately disables player interaction, runs a brief neutral removal animation, and removes the sphere', () => {
+  const labels = [];
+  const added = [];
+  const removed = [];
+  const collected = [];
+  const document = { createElement() {
+    const classes = new Set();
+    return {
+      style: {},
+      remove() { this.removed = true; },
+      classList: {
+        contains: key => classes.has(key),
+        toggle: (key, active) => active ? classes.add(key) : classes.delete(key),
+      },
+    };
+  }};
+  const source = fs.readFileSync('public/episode-one/fund-pickups.js', 'utf8');
+  const create = vm.runInNewContext(source.replace('export ', '') + '\ncreateFundPickups', { document });
+  class MockMaterial {
+    constructor(opts = {}) { Object.assign(this, opts); this.opacity = 1; }
+    clone() { return new MockMaterial({ ...this }); }
+    dispose() { this.disposed = true; }
+  }
+  const THREE = {
+    Raycaster: class { setFromCamera() {} intersectObjects() { return []; } },
+    SphereGeometry: class { dispose() {} },
+    MeshStandardMaterial: MockMaterial,
+    Vector3: class { project() { this.x = this.y = this.z = 0; } },
+    Mesh: class {
+      constructor(g, m) {
+        this.geometry = g;
+        this.material = m;
+        this.position = { x: 0, y: 0, z: 0, set(x, y, z) { Object.assign(this, { x, y, z }); } };
+        this.scale = { value: 1, setScalar(v) { this.value = v; } };
+      }
+      getWorldPosition(target) { Object.assign(target, this.position); }
+    },
+  };
+  const lots = [
+    { id: 'lot-0', name: 'Bronze Head', amount: 5000 },
+    { id: 'lot-1', name: 'Bronze Plaque', amount: 8000 },
+  ];
+  const update = create(
+    THREE,
+    { add: m => added.push(m), remove: m => removed.push(m) },
+    0,
+    { append: el => labels.push(el) },
+    {},
+    lots,
+    [[0, 0], [25, 0]],
+    lot => { collected.push(lot); return true; },
+    null,
+    null,
+    ['lot-0', 'lot-1']
+  );
+
+  const info = update.removeByCupid('lot-0', { reduced: false });
+  assert.equal(info?.lot.id, 'lot-0');
+  assert.equal(labels[0].removed, true, 'label should be removed immediately');
+  assert.equal(update.hasLot('lot-0'), false, 'Bronze should no longer be available for pickup');
+  assert.equal(update.collectById('lot-0'), false, 'direct interaction with CUPID-collected Bronze must be disabled');
+  assert.deepEqual(Array.from(update.getNearbyCandidates({ x: 0, z: 0 }).map(c => c.id)), [], 'CUPID-collected Bronze must not appear in nearby interaction candidates');
+  assert.deepEqual(Array.from(update.getTargets().map(t => t.id)), ['lot-1'], 'CUPID-collected Bronze must be excluded from active targets');
+  assert.equal(update.getRemovingCount(), 1, 'removal animation should be active');
+
+  // Walking directly over the removed spot must not trigger player collection.
+  update({ x: 0, z: 0 }, 0, '', false, null, 0.2);
+  assert.deepEqual(collected, []);
+  assert.ok(added[0].scale.value < 1 && added[0].material.opacity < 1, 'brief removal animation should shrink and fade the Bronze');
+
+  // Finish the animation (0.55s total; dt clamped to 0.1s per tick) -> sphere removed and cloned material disposed.
+  for (let i = 0; i < 5; i++) update({ x: 0, z: 0 }, 0, '', false, null, 0.1);
+  assert.equal(update.getRemovingCount(), 0);
+  assert.ok(removed.includes(added[0]), 'sphere must be removed from the 3D world after animation completes');
+  assert.equal(added[0].material.disposed, true);
+});
+
