@@ -115,16 +115,17 @@ export const DEFAULT_SISTERHOOD_CINEMATIC_CONFIG = Object.freeze({
     targetHeightFactorEnd: 0.69,
   }),
   shot5: Object.freeze({
-    fov: 56,
+    fov: 42,
+    fovEnd: 38,
     orbitAngleStart: -0.62,
-    orbitAngleEnd: 0.68,
-    orbitRadiusStart: 49.0,
-    orbitRadiusEnd: 53.0,
-    camHeightFactorStart: 2.55,
-    camHeightFactorEnd: 2.78,
-    targetForwardLead: 2.2,
-    targetHeightFactorStart: 0.34,
-    targetHeightFactorEnd: 0.34,
+    orbitAngleEnd: 0.24,
+    orbitRadiusStart: 37.0,
+    orbitRadiusEnd: 23.0,
+    camHeightFactorStart: 0.47,
+    camHeightFactorEnd: 0.43,
+    targetForwardLead: 0,
+    targetHeightFactorStart: 0.67,
+    targetHeightFactorEnd: 0.76,
   }),
 });
 
@@ -1060,8 +1061,9 @@ export function createIntroCinematic({
     );
 
     street?.setCinematicSightline?.(desiredCam, desiredTarget);
-    setCameraFov(cfg.fov);
-    applyCamera(desiredCam, desiredTarget, delta, cut, cfg.fov);
+    const revealFov = lerp(cfg.fov, cfg.fovEnd ?? cfg.fov, st);
+    setCameraFov(revealFov);
+    applyCamera(desiredCam, desiredTarget, delta, cut, revealFov);
   }
 
   // Shot 6 — Unconditional Repatriation: Golden Benin Bronze close-up & controlled orbital movement

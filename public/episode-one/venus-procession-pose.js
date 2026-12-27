@@ -17,20 +17,23 @@ export function createVenusProcessionPose(THREE, root, character) {
   const chin = character.neckBone || character.headBone;
   const arms = ['left', 'right'].map((side, i) => {
     const suffix = side[0];
-    const part = (...names) => find(...names.flatMap(n => [n + suffix, side + n]));
+    const part = (...names) => find(...names.flatMap(n => [n + suffix, side + n, suffix + n, n + side]));
     const fingers = [...bones].filter(([name]) =>
       (name.endsWith(suffix) || name.startsWith(side)) && /thumb|index|middle|ring|pinky|little/.test(name));
     return {
       sign: i ? -1 : 1,
-      upper: part('armstretch', 'upperarm', 'arm'),
-      lower: part('forearmstretch', 'forearm', 'lowerarm'),
+      upper: part('armstretch', 'upperarm', 'arm', 'upperarmx', 'shoulderarm'),
+      lower: part('forearmstretch', 'forearm', 'lowerarm', 'elbow'),
       hand: part('hand', 'wrist'),
       fingers: fingers.map(([, bone]) => bone),
       index: fingers.find(([name]) => /index0?1/.test(name))?.[1],
       pinky: fingers.find(([name]) => /(?:pinky|little)0?1/.test(name))?.[1],
     };
   });
-  if (arms.some(a => !a.upper || !a.lower || !a.hand)) return { apply() {}, restore() {} };
+  if (arms.some(a => !a.upper || !a.lower || !a.hand)) {
+    console.warn('Venus procession pose could not resolve both arm chains', [...bones.keys()]);
+    return { apply() {}, restore() {} };
+  }
 
   // Restore the unmodified sample before the next mixer tick, including
   // bones with constant tracks that Three may skip on subsequent frames.

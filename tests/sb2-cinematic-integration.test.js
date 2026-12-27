@@ -398,39 +398,34 @@ test('Shots 4 & 5 stage a continuous clockwise ceremonial procession around Venu
 
   const shot5StartCam = camera.position.clone();
   const shot5StartAngle = Math.atan2(shot5StartCam.x - lastVenusPose.pos.x, shot5StartCam.z - lastVenusPose.pos.z);
-  assert.ok(shot5StartCam.y > shot4VenusPos.y + player.height * 1.15, 'Shot 5 must hard-cut to an elevated camera');
-  assert.ok(Math.abs(shot5StartCam.x) > 4.0, 'Shot 5 must frame the formation from an oblique angle');
-  assert.ok(camera.fov > shot4Fov + 20, 'Shot 5 must widen dramatically compared to Shot 4 ground-level view');
+  assert.ok(shot5StartCam.y > shot4VenusPos.y, 'Shot 5 must rise above the lower-body view');
+  assert.ok(Math.abs(shot5StartCam.x) > 4.0, 'Shot 5 retains an oblique angle');
+  assert.ok(camera.fov > shot4Fov, 'Shot 5 frames Venus with room for both arms');
 
-  // Verify ALL SEVEN characters (feet to heads) stay visible inside the frame while the camera gradually orbits counter-clockwise.
-  function assertAllSevenVisible() {
-    for (const pos of [lastVenusPose.pos, ...[...members.values()].map(m => m.position)]) {
-      for (const height of [0, player.height]) {
-        const proj = projectToCamera(new Vec3(pos.x, pos.y + height, pos.z));
-        assert.ok(proj.depth > 0 && Math.abs(proj.ndcY) < 0.9 && Math.abs(proj.ndcX) < 0.95,
-          `all 7 characters (feet & heads) must stay inside Shot 5 frame (depth=${proj.depth.toFixed(1)}, x=${proj.ndcX.toFixed(2)}, y=${proj.ndcY.toFixed(2)})`);
-      }
+  function assertVenusUpperBodyVisible() {
+    const center = lastVenusPose.pos;
+    for (const height of [player.height * 0.55, player.height * 0.8, player.height]) {
+      const proj = projectToCamera(new Vec3(center.x, center.y + height, center.z));
+      assert.ok(proj.depth > 0 && Math.abs(proj.ndcY) < 0.82 && Math.abs(proj.ndcX) < 0.85,
+        'Venus torso and face must remain within the letterbox frame');
     }
   }
-  assertAllSevenVisible();
+  assertVenusUpperBodyVisible();
   let prevOrbitAngle = shot5StartAngle;
   for (let i = 0; i < 44; i++) {
     cinema.update(0.1); // t = 28.8 (late Shot 5)
-    assertAllSevenVisible();
+    assertVenusUpperBodyVisible();
     const curAngle = Math.atan2(camera.position.x - lastVenusPose.pos.x, camera.position.z - lastVenusPose.pos.z);
     assert.ok(curAngle >= prevOrbitAngle - 1e-4, `Shot 5 camera must orbit smoothly counter-clockwise without reversing (prev=${prevOrbitAngle.toFixed(3)}, cur=${curAngle.toFixed(3)})`);
     prevOrbitAngle = curAngle;
   }
   const shot5EndAngle = Math.atan2(camera.position.x - lastVenusPose.pos.x, camera.position.z - lastVenusPose.pos.z);
   const totalOrbitSweep = shot5EndAngle - shot5StartAngle;
-  assert.ok(totalOrbitSweep > 0.85, `Shot 5 camera must gradually orbit counter-clockwise opposite the group's clockwise walk (sweep=${totalOrbitSweep.toFixed(2)} rad)`);
-  // Verify look-at target subtly leads in the forward clockwise tangent direction rather than staying rigidly frozen at center.
-  const endTangentX = -Math.cos(shot5EndAngle);
-  const endTangentZ = Math.sin(shot5EndAngle);
-  const targetLeadDot =
-    (controls.target.x - lastVenusPose.pos.x) * endTangentX +
-    (controls.target.z - lastVenusPose.pos.z) * endTangentZ;
-  assert.ok(targetLeadDot > 1.0, `Shot 5 look-at target should subtly lead the group's forward movement (leadDot=${targetLeadDot.toFixed(2)})`);
+  assert.ok(totalOrbitSweep > 0.65, `Shot 5 camera must gradually orbit counter-clockwise opposite the group's clockwise walk (sweep=${totalOrbitSweep.toFixed(2)} rad)`);
+  assert.ok(camera.position.y < lastVenusPose.pos.y + player.height,
+    'Shot 5 must finish from a slightly low angle');
+  assert.ok(Math.hypot(camera.position.x - lastVenusPose.pos.x, camera.position.z - lastVenusPose.pos.z) < 30,
+    'Shot 5 must close in on Venus');
   assert.equal(cinema.shot, 5);
   for (const id of npcIds) {
     const m = members.get(id);

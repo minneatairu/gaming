@@ -276,8 +276,8 @@ test('7-shot SB² opening cinematic spans 30-40s, transitions 2097 into Igùn St
   assert.ok(poses.at(-1).options.processionTime > 6.2);
   assert.equal(cinema.phase, 'ambition');
   assert.equal(cinema.subshot, 'closeup');
-  assert.ok(camera.fov > shot4Fov + 20, 'Shot 5 should widen to reveal the full 7-character circular formation');
-  assert.ok(camera.position.y > shot4CamY + player.height * 1.5, 'Shot 5 should cut to an elevated vantage above the procession');
+  assert.ok(camera.fov > shot4Fov, 'Shot 5 should show Venus and the surrounding procession');
+  assert.ok(camera.position.y > shot4CamY, 'Shot 5 should lift above the leg framing');
 
   // Shot 6 — Unconditional Repatriation (golden Bronze orbital close-up, 29.8s -> 35.6s)
   for (let i = 0; i < 55; i++) cinema.update(0.1); // t = 30.9
