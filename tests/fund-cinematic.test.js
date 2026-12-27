@@ -97,10 +97,13 @@ test('Shot 8 renders all 5 beneficiary counts accurately, uses singular/plural B
     assert.equal(unselectedMatches.length, 5 - count, `expected ${5 - count} unselected portraits`);
     assert.equal(illuminatedMatches.length, count, `expected ${count} illuminated portraits in completed state`);
 
-    // Stylized labels beneath portraits on Shot 8 funding reveal
+    // Accessible captions and visible names on the profile-style oval rim.
     const expectedLabels = ['VENU$', '$PENDA', 'CA$H', 'XCE$$IVE', 'ENV££'];
     const renderedLabels = [...html.matchAll(/<figcaption class="sb2-portrait-label">([^<]+)<\/figcaption>/g)].map(m => m[1]);
     assert.deepEqual(renderedLabels, expectedLabels);
+    const frameLabels = [...html.matchAll(/<textPath href="#sb2-frame-[^"]+-top" startOffset="50%" text-anchor="middle">([^<]+)<\/textPath>/g)].map(m => m[1]);
+    assert.deepEqual(frameLabels, expectedLabels, 'names must follow the top of each oval frame');
+    assert.equal((html.match(/class="profile-frame-title"/g) || []).length, 5, 'all names share the user profile frame typography');
 
     // Venus uses existing character likeness; SB²-2..SB²-7 use temporary distinguishable SVG placeholders; all 5 reuse the leopard-print profile frame
     assert.match(html, /src="\/idiab\.png"/);

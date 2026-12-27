@@ -1700,8 +1700,17 @@ button.episode-map-dot:focus-visible {
     z-index: 2;
 }
 .cupid-roster-portrait .cupid-id-stats dt { white-space: normal; }
+.profile-frame-title {
+  font-family: var(--app-font);
+  font-size: 30px;
+  fill: var(--cupid-id-text-color, #10b981);
+  stroke: #000;
+  stroke-width: min(1.2px, .055em);
+}
+
 #players-dialog,
 #players-dialog [data-frame-title],
+.sb2-portrait-frame [data-frame-title],
 #cupid-id-card :is(#cupid-id-name, .cupid-id-stats dt, .cupid-id-stats dd) {
     font-style: normal;
     font-weight: 700;
@@ -5238,20 +5247,16 @@ body[data-pause-menu="open"] :is(
 }
 
 .sb2-portrait-label {
-    margin: 0;
-    text-align: center;
-    font-size: clamp(0.58rem, min(0.96vw, 1.38dvh), 0.86rem);
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    line-height: 1.2;
+    /* Keep an accessible figure caption; the visible name follows the frame. */
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
     white-space: nowrap;
-    color: rgb(250 244 232 / 78%);
-    -webkit-text-stroke: 0;
-    text-shadow: 0 1px 10px rgb(0 0 0 / 75%);
-    transition: color 420ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-.sb2-portrait[data-illuminated="true"] .sb2-portrait-label {
-    color: #faf4e8;
+    border: 0;
 }
 
 /* Shot 9 — Financial Objective over live 3D Igùn Street */

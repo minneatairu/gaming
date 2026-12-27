@@ -21,7 +21,7 @@ function Medallion({ id, title, image, hidden }: { id: string; title: string; im
         clipPath={'url(#' + prefix + '-outer)'} />
       <ellipse cx="180" cy="220" rx="164" ry="204" fill={'url(#' + prefix + '-shade)'} />
       {['top', 'bottom'].map(side => (
-        <text key={side} data-frame-title="" transform={side === 'top' ? 'translate(0 10)' : undefined}>
+        <text key={side} className="profile-frame-title" data-frame-title="" transform={side === 'top' ? 'translate(0 10)' : undefined}>
           <textPath href={'#' + prefix + '-' + side} startOffset="50%" textAnchor="middle">
             {side === 'top' ? 'Venus' : title}
           </textPath>

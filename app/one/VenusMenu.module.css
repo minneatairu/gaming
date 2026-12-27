@@ -108,13 +108,7 @@
   border-radius: 50%;
 }
 .medal svg { display: block; width: 100%; height: auto; }
-.medal text {
-  font-family: var(--app-font);
-  font-size: 30px;
-  fill: var(--cupid-id-text-color, #10b981);
-  stroke: #000;
-  stroke-width: min(1.2px, .055em);
-}
+
 .medal[aria-pressed=true] .ring {
   stroke: #008de8;
   stroke-width: 2px;
