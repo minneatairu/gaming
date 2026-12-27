@@ -32,17 +32,18 @@ export const INTRO_SHOTS = Object.freeze([
  * Modular 7-member staggered formation layout for Shots 4 and 5.
  * Venus stands centrally at offsetX = 0 while three members flank each side
  * (viewer left: SB²-2, SB²-3, SB²-4; viewer right: SB²-5, SB²-6, SB²-7)
- * in a slightly staggered fashion-editorial chevron with offset idle phases.
+ * in two ranks: three in front and four behind, offset by half a column.
+ * Columns are 8 units apart and ranks 9 units apart, leaving room for idle motion.
  * Offsets are in local stage units (+X right, +Z forward toward camera).
  */
 export const SISTERHOOD_FORMATION_SLOTS = Object.freeze([
-  Object.freeze({ memberId: 'sb2-venus', role: 'Leader', offsetX: 0.0, offsetZ: 0.45, yawOffset: 0.0, phaseOffset: 0.0, timeScale: 1.0 }),
-  Object.freeze({ memberId: 'sb2-4', role: 'Member', offsetX: -6.5, offsetZ: -0.6, yawOffset: 0.08, phaseOffset: 0.71, timeScale: 0.94 }),
-  Object.freeze({ memberId: 'sb2-5', role: 'Member', offsetX: 6.5, offsetZ: -0.8, yawOffset: -0.07, phaseOffset: 1.49, timeScale: 1.05 }),
-  Object.freeze({ memberId: 'sb2-3', role: 'Member', offsetX: -13.0, offsetZ: -1.2, yawOffset: 0.13, phaseOffset: 2.27, timeScale: 0.92 }),
-  Object.freeze({ memberId: 'sb2-6', role: 'Member', offsetX: 13.0, offsetZ: -1.4, yawOffset: -0.12, phaseOffset: 3.09, timeScale: 1.04 }),
-  Object.freeze({ memberId: 'sb2-2', role: 'Member', offsetX: -19.5, offsetZ: -1.8, yawOffset: 0.18, phaseOffset: 3.83, timeScale: 0.96 }),
-  Object.freeze({ memberId: 'sb2-7', role: 'Member', offsetX: 19.5, offsetZ: -2.0, yawOffset: -0.17, phaseOffset: 4.61, timeScale: 1.06 }),
+  Object.freeze({ memberId: 'sb2-venus', role: 'Leader', offsetX: 0.0, offsetZ: 2.0, yawOffset: 0.0, phaseOffset: 0.0, timeScale: 1.0 }),
+  Object.freeze({ memberId: 'sb2-4', role: 'Member', offsetX: -8.0, offsetZ: 2.0, yawOffset: 0.08, phaseOffset: 0.71, timeScale: 0.94 }),
+  Object.freeze({ memberId: 'sb2-5', role: 'Member', offsetX: 8.0, offsetZ: 2.0, yawOffset: -0.07, phaseOffset: 1.49, timeScale: 1.05 }),
+  Object.freeze({ memberId: 'sb2-3', role: 'Member', offsetX: -4.0, offsetZ: -7.0, yawOffset: 0.13, phaseOffset: 2.27, timeScale: 0.92 }),
+  Object.freeze({ memberId: 'sb2-6', role: 'Member', offsetX: 4.0, offsetZ: -7.0, yawOffset: -0.12, phaseOffset: 3.09, timeScale: 1.04 }),
+  Object.freeze({ memberId: 'sb2-2', role: 'Member', offsetX: -12.0, offsetZ: -7.0, yawOffset: 0.18, phaseOffset: 3.83, timeScale: 0.96 }),
+  Object.freeze({ memberId: 'sb2-7', role: 'Member', offsetX: 12.0, offsetZ: -7.0, yawOffset: -0.17, phaseOffset: 4.61, timeScale: 1.06 }),
 ]);
 
 /**
@@ -74,11 +75,11 @@ export const DEFAULT_SISTERHOOD_CINEMATIC_CONFIG = Object.freeze({
     targetHeightFactorEnd: 0.43,
   }),
   shot5: Object.freeze({
-    fov: 50,
-    camForwardStart: 38.0,
-    camForwardEnd: 42.0,
-    camRightStart: 26.0,
-    camRightEnd: 18.0,
+    fov: 56,
+    camForwardStart: 33.0,
+    camForwardEnd: 36.0,
+    camRightStart: 29.0,
+    camRightEnd: 23.0,
     camHeightFactorStart: 0.80,
     camHeightFactorEnd: 0.80,
     targetRightStart: 0.8,
