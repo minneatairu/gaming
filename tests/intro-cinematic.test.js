@@ -471,16 +471,27 @@ test('IntroCinematicOverlay renders exact 7-shot SB² narrative copy, superscrip
   const introCss = fs.readFileSync('app/one/episode-one.css', 'utf8');
   assert.match(introCss, /\.intro-kinetic-lead--venus\s*\{[^}]*text-transform:\s*none;/s);
 
-  // Shot 4 — Introduce the Sisterhood (with superscript 2 on SB²)
+  // Shot 4 — Introduce the Society of Benin Babes (Leader of the -> SB² -> SOCIETY OF BENIN BABES -> EST. 2097)
   const sisterhoodHtml = renderToStaticMarkup(React.createElement(Overlay, {
     ...baseProps,
     state: { ...introMod.computeIntroSnapshot(21.2), active: true, replay: false },
   }));
   assert.match(sisterhoodHtml, /data-shot="4"/);
-  assert.match(sisterhoodHtml, /Leader of the/);
-  assert.match(sisterhoodHtml, /Sisterhood of Benin Babes/);
-  assert.match(sisterhoodHtml, /aria-label="SB²"[^>]*>SB<sup class="sb2-sup"[^>]*>2<\/sup>/);
+  assert.match(sisterhoodHtml, /intro-kinetic-lead--sisterhood[^>]*data-visible="true"[^>]*>Leader of the<\/p>/);
+  assert.match(sisterhoodHtml, /<h1[^>]*intro-kinetic-acronym[^>]*data-visible="true"[^>]*aria-label="SB²"[^>]*>SB<sup class="sb2-sup"[^>]*>2<\/sup><\/h1>/);
+  assert.match(sisterhoodHtml, /intro-kinetic-society[^>]*data-visible="true"[^>]*>Society of Benin Babes<\/p>/);
+  assert.match(sisterhoodHtml, /intro-kinetic-est[^>]*data-visible="true"[^>]*>EST\. 2097<\/p>/);
+  assert.doesNotMatch(sisterhoodHtml, /Sisterhood of Benin Babes/);
+  const leadIdx = sisterhoodHtml.indexOf('Leader of the');
+  const sb2Idx = sisterhoodHtml.indexOf('aria-label="SB²"');
+  const societyIdx = sisterhoodHtml.indexOf('Society of Benin Babes');
+  const estIdx = sisterhoodHtml.indexOf('EST. 2097');
+  assert.ok(leadIdx > -1 && leadIdx < sb2Idx && sb2Idx < societyIdx && societyIdx < estIdx, 'Shot 4 should stack Leader of the -> SB² -> Society of Benin Babes -> EST. 2097');
   assert.match(sisterhoodHtml, /class="intro-skip-control"/);
+  assert.match(introCss, /\.intro-shot-copy--sisterhood\s*\{[^}]*justify-content:\s*flex-end;[^}]*align-items:\s*center;[^}]*text-align:\s*center;/s);
+  assert.match(introCss, /\.intro-kinetic-acronym\s*\{[^}]*color:\s*#E9B5CB;/s);
+  assert.match(introCss, /\.intro-kinetic-society\s*\{[^}]*letter-spacing:\s*0\.28em;[^}]*text-transform:\s*uppercase;/s);
+  assert.match(introCss, /\.intro-kinetic-est\s*\{[^}]*font-size:\s*clamp\(0\.65rem,[^}]*text-transform:\s*uppercase;/s);
 
   // Shot 5 — Collective Ambition
   const ambitionHtml = renderToStaticMarkup(React.createElement(Overlay, {
@@ -557,7 +568,7 @@ test('opening cinematic and HOLD reuse the Chapter I outro bbl-letterbox system 
   assert.match(experience, /import CinematicLetterbox from "\.\/CinematicLetterbox";/);
   assert.match(experience, /<div id="bbl-cinematic" hidden>\s*<CinematicLetterbox \/>/);
   assert.match(entry, /import CinematicLetterbox from '\.\/CinematicLetterbox';/);
-  assert.match(entry, /const showingLetterbox = showingCinematic \|\| screen === 'hold' \|\| \(inBriefing && briefingPhase !== 'handoff'\);/);
+  assert.match(entry, /const showingLetterbox = showingCinematic \|\| screen === 'hold' \|\| inUsername \|\| \(inBriefing && briefingPhase !== 'handoff'\);/);
   assert.match(entry, /data-bbl-cinematic=\{showingLetterbox \? 'film' : undefined\}/);
   assert.match(entry, /<div className="bbl-letterbox-frame" aria-hidden="true">\s*<CinematicLetterbox \/>\s*<\/div>/);
 
@@ -846,6 +857,173 @@ test('Shot 3 ("Meet VENUS") measures live skinned Venus height (~40.3 units) and
     }
   }
 });
+
+test('Phase 2 username creation frames Venus in a right-positioned 3/4 medium close-up with subtle slow camera drift and continuous chewing-gum idle', async () => {
+  const { createIntroCinematic } = await import('../public/episode-one/intro-cinematic.js');
+
+  function projectPoint(cam, target, fov, point, aspect = 16 / 9) {
+    const dx = target.x - cam.x;
+    const dy = target.y - cam.y;
+    const dz = target.z - cam.z;
+    const horiz = Math.hypot(dx, dz);
+    const len = Math.hypot(horiz, dy);
+    const fwd = { x: dx / len, y: dy / len, z: dz / len };
+    const right = { x: -dz / horiz, y: 0, z: dx / horiz };
+    const up = { x: (-dx * dy) / (horiz * len), y: horiz / len, z: (-dz * dy) / (horiz * len) };
+    const rx = point.x - cam.x;
+    const ry = point.y - cam.y;
+    const rz = point.z - cam.z;
+    const depth = rx * fwd.x + ry * fwd.y + rz * fwd.z;
+    const tanHalf = Math.tan((fov * Math.PI) / 360);
+    return {
+      depth,
+      x: (rx * right.x + ry * right.y + rz * right.z) / (depth * tanHalf * aspect),
+      y: (rx * up.x + ry * up.y + rz * up.z) / (depth * tanHalf),
+    };
+  }
+
+  const actualHeight = 40.29;
+  const ground = -6;
+  const stubTHREE = makeThreeStub();
+  stubTHREE.Box3 = class {
+    constructor() {
+      this.min = new Vec3(Infinity, Infinity, Infinity);
+      this.max = new Vec3(-Infinity, -Infinity, -Infinity);
+    }
+    makeEmpty() {
+      this.min.set(Infinity, Infinity, Infinity);
+      this.max.set(-Infinity, -Infinity, -Infinity);
+      return this;
+    }
+    isEmpty() { return this.max.y < this.min.y; }
+    expandByObject(node) {
+      if (node.isSkinnedMesh) {
+        this.min.set(-4, ground + 0.01, -4);
+        this.max.set(4, ground + actualHeight, 4);
+      }
+      return this;
+    }
+  };
+
+  const camera = {
+    position: new Vec3(),
+    fov: 50,
+    lookAt() {},
+    updateProjectionMatrix() {},
+    updateMatrixWorld() {},
+    clearViewOffset() {},
+  };
+  const controls = { target: new Vec3(), enabled: true };
+  let lastPos = new Vec3(0, ground, -108.3);
+  const poses = [];
+  const skinnedBody = { isSkinnedMesh: true, visible: true };
+  const visibleModel = {
+    position: lastPos,
+    rotation: { y: 0 },
+    updateMatrixWorld() {},
+    traverse(fn) {
+      fn(this);
+      fn(skinnedBody);
+    },
+  };
+  const player = {
+    height: 11,
+    walkSpeed: 8.6,
+    visibleModel,
+    clearInput() {},
+    relocate() {},
+    poseForCinematic(pos, yaw, dt, visible, walking, options) {
+      lastPos = pos.clone();
+      poses.push({ pos: pos.clone(), yaw, dt, visible, walking, options });
+    },
+    facePosition(out = new Vec3()) {
+      return out.set(lastPos.x, lastPos.y + 30.73, lastPos.z);
+    },
+  };
+  const sightlines = [];
+  const street = {
+    scale: 16.0,
+    entranceZ: -11,
+    pickupPositions: [[16, -124]],
+    elevation: () => 0,
+    cinematicCamera: () => 1,
+    cinematicAvoidVehicle: p => p,
+    setCinematicSightline(from, to) { sightlines.push(from && to ? { from: from.clone(), to: to.clone() } : null); },
+    spawn: () => ({ x: 0, z: -11 }),
+  };
+
+  let reducedMotion = false;
+  const cinema = createIntroCinematic({
+    THREE: stubTHREE,
+    world: { add() {}, remove() {} },
+    camera,
+    controls,
+    street,
+    player,
+    ground,
+    reduced: () => reducedMotion,
+    viewport: () => ({ width: 1280, height: 720 }),
+  });
+
+  cinema.start();
+  cinema.skipToDecision();
+  poses.length = 0;
+
+  const snap = cinema.beginUsername();
+  assert.equal(cinema.active, true);
+  assert.equal(controls.enabled, false);
+  assert.equal(snap.phase, 'username');
+  assert.equal(snap.subshot, 'portrait');
+  assert.equal(poses.at(-1).visible, true);
+  assert.equal(poses.at(-1).walking, false, 'Venus must play chewing-gum idle animation during username creation');
+  assert.equal(poses.at(-1).options?.resetIdle, true);
+  assert.equal(poses.at(-1).options?.gumAudio, true);
+  assert.ok(sightlines.at(-1) !== null, 'username portrait must guard foreground traffic sightline');
+
+  const startCam = camera.position.clone();
+  const yawAngle = Math.atan2(startCam.x - lastPos.x, startCam.z - lastPos.z);
+  assert.ok(yawAngle > 0.25 && yawAngle < 0.72, `username portrait should use a three-quarter angle (yaw=${yawAngle.toFixed(2)} rad)`);
+
+  // Verify Venus's face, earrings, mouth/bubblegum, eyes, and forehead sit cleanly on the right side inside letterbox bars.
+  const landmarks = [
+    ['chin', ground + 30.12],
+    ['earrings', ground + 31.16],
+    ['mouth', ground + 31.70],
+    ['eyes', ground + 33.22],
+    ['forehead', ground + 35.20],
+  ];
+  for (const [label, y] of landmarks) {
+    const p = projectPoint(camera.position, controls.target, camera.fov, new Vec3(lastPos.x, y, lastPos.z));
+    assert.ok(Math.abs(p.y) < 0.80, `Venus ${label} must stay framed inside letterbox bars (ndcY=${p.y.toFixed(2)})`);
+    assert.ok(p.x >= 0.18 && p.x <= 0.58, `Venus ${label} must sit toward the right side of the frame (ndcX=${p.x.toFixed(2)})`);
+  }
+
+  // Advance for 24 seconds (long player typing time): idle keeps advancing every frame & camera exhibits subtle bounded drift.
+  let maxDrift = 0;
+  for (let i = 0; i < 240; i++) {
+    cinema.update(0.1);
+    assert.equal(cinema.phase, 'username');
+    maxDrift = Math.max(maxDrift, camera.position.distanceTo(startCam));
+  }
+  assert.ok(poses.length >= 241, 'Venus idle animation must keep updating indefinitely while awaiting username input');
+  assert.equal(poses.at(-1).walking, false);
+  assert.equal(poses.at(-1).options?.resetIdle, false, 'subsequent frames must advance idle continuously without resetting');
+  assert.ok(maxDrift > 0.35 && maxDrift < 3.5, `camera drift should be subtle and bounded (maxDrift=${maxDrift.toFixed(2)})`);
+
+  // Verify reduced-motion keeps camera steady while preserving right-side framing.
+  reducedMotion = true;
+  cinema.beginUsername();
+  const reducedStart = camera.position.clone();
+  for (let i = 0; i < 30; i++) cinema.update(0.1);
+  assert.ok(camera.position.distanceTo(reducedStart) < 1e-3, 'reduced motion should hold username portrait camera steady');
+
+  // Verify runtime and entry wiring.
+  const runtimeSrc = fs.readFileSync('public/episode-one.js', 'utf8');
+  assert.match(runtimeSrc, /export function startUsernameCreation\(\)/);
+  const entrySrc = fs.readFileSync('app/one/EpisodeEntry.tsx', 'utf8');
+  assert.match(entrySrc, /api\.startUsernameCreation\?\.\(\)/);
+});
+
 
 
 

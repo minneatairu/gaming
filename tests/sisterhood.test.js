@@ -23,12 +23,15 @@ const catalogue = require('../app/auctioneer/items.json');
 const sisterhoodPortrait = loadTs('app/one/SisterhoodPortrait.tsx', {
   '@/lib/sisterhood': sisterhood,
 });
+const usernameMod = loadTs('app/one/username.ts');
 const missionBriefing = loadTs('app/one/MissionBriefing.tsx', {
   '@/components/GameButton': { default: () => null },
   '@/lib/sisterhood': sisterhood,
   './counterAudio': { playMoneyCounterTick() {}, playMoneyCounterComplete() {} },
   './funding': funding,
   './SisterhoodMissionContext': { useFundingTarget: () => funding.goal, useSisterhoodMission: () => null },
+  './PlayerUsername': { usePlayerUsername: () => null },
+  './username': usernameMod,
   './SisterhoodPortrait': sisterhoodPortrait,
   './missionHints': loadTs('app/one/missionHints.ts'),
 });

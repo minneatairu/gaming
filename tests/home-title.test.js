@@ -41,6 +41,8 @@ const sisterhoodModule = load('lib/sisterhood.ts', {});
 const sisterhoodContextModule = load('app/one/SisterhoodMissionContext.tsx', {
   '@/lib/sisterhood': sisterhoodModule,
 });
+const usernameModule = load('app/one/username.ts', {});
+const playerUsernameModule = load('app/one/PlayerUsername.tsx', { './username': usernameModule });
 const auctionImports = {
   '@/components/GameButton': gameButton,
   '@/components/GameMenu': gameMenu,
@@ -59,6 +61,8 @@ const auctionImports = {
     './counterAudio': { playMoneyCounterTick() {}, playMoneyCounterComplete() {} },
     './funding': load('app/one/funding.ts', {}),
     './SisterhoodMissionContext': sisterhoodContextModule,
+    './PlayerUsername': playerUsernameModule,
+    './username': usernameModule,
     './SisterhoodPortrait': load('app/one/SisterhoodPortrait.tsx', { '@/lib/sisterhood': sisterhoodModule }),
     './missionHints': load('app/one/missionHints.ts', {}),
   }),
@@ -69,8 +73,9 @@ const auctionImports = {
     '../auctioneer/useAuctioneer': {}, '../auctioneer/catalogue.module.css': {},
     './RestitutionRadioHud': load('app/one/RestitutionRadioHud.tsx', { './radioWaveform': load('app/one/radioWaveform.ts', {}) }),
   }),
-  './PlayerUsername': load('app/one/PlayerUsername.tsx', {}),
-  './username': load('app/one/username.ts', {}),
+  './PlayerUsername': playerUsernameModule,
+  './username': usernameModule,
+  './UsernameCreation': load('app/one/UsernameCreation.tsx', { './username': usernameModule }),
   '../auctioneer/generateAuctionList': load('app/auctioneer/generateAuctionList.ts', {}),
   '../auctioneer/items.json': { default: require('../app/auctioneer/items.json') },
 };
@@ -154,20 +159,26 @@ test('Play launches the in-engine cinematic, Skip lands on freestanding FUND/HOL
   });
   let assignedUsername = null;
   const info = { open: true, close() { this.open = false; } };
+  const usernameStoreModule = load('app/one/username.ts', {}, {
+    localStorage: {
+      getItem: key => key === 'unconditional-username' ? assignedUsername : null,
+      setItem: (key, value) => {
+        if (key === 'unconditional-username') assignedUsername = value;
+        else assert.fail('unexpected username cache write');
+      },
+    },
+  });
+  const usernameCreationWithHooks = load('app/one/UsernameCreation.tsx', {
+    react: overlayHooks,
+    './username': usernameStoreModule,
+  });
   const Entry = load('app/one/EpisodeEntry.tsx', {
     ...auctionImports,
     '@/components/GameMenu': gameMenuWithHooks,
     react: hooks,
     './IntroCinematicOverlay': overlayWithHooks,
-    './username': load('app/one/username.ts', {}, {
-      localStorage: {
-        getItem: key => key === 'unconditional-username' ? assignedUsername : null,
-        setItem: (key, value) => {
-          if (key === 'unconditional-username') assignedUsername = value;
-          else assert.fail('unexpected username cache write');
-        },
-      },
-    }),
+    './username': usernameStoreModule,
+    './UsernameCreation': usernameCreationWithHooks,
     '@/lib/title-theme': load('lib/title-theme.ts', {}),
     '../../public/episode-one/character-shadow': load('public/episode-one/character-shadow.js', {}),
   }, {
@@ -273,7 +284,34 @@ test('Play launches the in-engine cinematic, Skip lands on freestanding FUND/HOL
   assert.equal(reconsideredSection.props['data-bbl-cinematic'], 'film', 'Reconsider must maintain letterboxing on return to FUND/HOLD');
   await findButton('FUND')();
   assert.deepEqual(submissions, [{ visitor, choice: 'HOLD' }, { visitor, choice: 'FUND' }]);
-  assert.match(assignedUsername, /^unconditional_[a-z]+$/i);
+  // FUND enters prompt-based username creation first — no username is auto-generated before confirmation.
+  assert.equal(assignedUsername, null, 'FUND must not auto-generate a username before player confirmation');
+  const [usernameScene, usernameSection] = render();
+  assert.equal(usernameSection.props['data-username'], true, 'FUND must open username creation before Shot 8');
+  assert.equal(usernameSection.props['data-mission'], undefined, 'Shot 8 must wait for username confirmation');
+  assert.equal(usernameSection.props['data-bbl-cinematic'], 'film', 'username creation must retain letterbox bars');
+  const usernameHtml = renderToStaticMarkup(usernameSection);
+  assert.match(usernameHtml, /Every baddie needs a name\./);
+  assert.match(usernameHtml, /What&#x27;s the last thing you (ate|bought)\?/);
+  assert.match(usernameHtml, /Unconditional_/);
+  assert.match(usernameHtml, /CONTINUE/);
+  assert.doesNotMatch(usernameHtml, /Today, you are funding/);
+
+  // Confirming a player-entered username saves it and advances into Shot 8 (Sisterhood funding reveal).
+  function findUsernameConfirm(element) {
+    if (!React.isValidElement(element)) return null;
+    if (element.type === usernameCreationWithHooks.default) return element.props.onConfirm;
+    for (const child of React.Children.toArray(element.props.children)) {
+      const found = findUsernameConfirm(child);
+      if (found) return found;
+    }
+    return null;
+  }
+  const confirmUsername = findUsernameConfirm(usernameSection);
+  assert.ok(confirmUsername, 'UsernameCreation must receive onConfirm callback');
+  confirmUsername('Unconditional_Guava');
+  assert.equal(assignedUsername, 'Unconditional_Guava', 'confirmed username must be persisted to storage');
+
   const [missionScene, missionSection] = render();
   const assignedBeneficiaries = missionScene.props['data-mission-beneficiaries'];
   const assignedTarget = Number(missionScene.props['data-funding-target']);
@@ -285,10 +323,10 @@ test('Play launches the in-engine cinematic, Skip lands on freestanding FUND/HOL
   const expectedCountLabel = assignedBeneficiaryList.length === 1 ? '1 BBL' : `${assignedBeneficiaryList.length} BBLs`;
   assert.equal(missionSection.props['data-bbl-cinematic'], 'film', 'selecting FUND must retain letterbox bars throughout the two-shot FUND cinematic');
   assert.equal(missionSection.props['data-briefing-phase'], 'showing');
-  assert.equal(missionSection.props['data-briefing-shot'], '8', 'FUND must open on Shot 8 (Beneficiary Reveal)');
+  assert.equal(missionSection.props['data-briefing-shot'], '8', 'confirming username must enter Shot 8 (Beneficiary Reveal)');
   const missionHtml = renderToStaticMarkup(missionSection);
   assert.match(missionHtml, /bbl-letterbox bbl-letterbox-top/, 'letterbox bars must remain mounted during the FUND cinematic');
-  assert.match(missionHtml, /Today, you are funding/);
+  assert.match(missionHtml, /<p class="fund-shot8-username"[^>]*>Unconditional_Guava,<\/p>[\s\S]*Today, you are funding/);
   assert.match(missionHtml, new RegExp(`<strong class="fund-shot8-count">${expectedCountLabel}<\\/strong>`));
   assert.match(missionHtml, /SB<sup class="sb2-sup" aria-hidden="true">2<\/sup>/);
   assert.match(missionHtml, /sb2-portrait-row/);

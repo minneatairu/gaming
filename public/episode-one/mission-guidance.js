@@ -3,7 +3,7 @@ export const SUBTITLE_SELECTOR = '[data-auction-caption], [data-radio-caption], 
 export const SUBTITLE_GAP_PX = 14;
 export const SUBTITLE_RETURN_DELAY_MS = 320;
 const SUBTITLE_JITTER_TOLERANCE_PX = 2;
-const DEFAULT_RESTING_BOTTOM_PX = 28;
+const DEFAULT_RESTING_BOTTOM_PX = 18;
 
 export const MISSION_OBJECTIVES = {
   listen: {
@@ -243,9 +243,16 @@ export function createMissionGuidance(
         ? activeSubtitle.getBoundingClientRect()
         : null;
       if (subRect && Number.isFinite(subRect.top) && subRect.height > 0) {
-        const guidanceRect = typeof container.getBoundingClientRect === 'function'
+        const textNode = getTextNode();
+        const textRect = textNode && typeof textNode.getBoundingClientRect === 'function'
+          ? textNode.getBoundingClientRect()
+          : null;
+        const containerRect = typeof container.getBoundingClientRect === 'function'
           ? container.getBoundingClientRect()
           : null;
+        const guidanceRect = (textRect && textRect.height > 0 && textRect.bottom > 0)
+          ? textRect
+          : containerRect;
         const hasGuidanceBox = Boolean(guidanceRect && guidanceRect.height > 0 && guidanceRect.bottom > 0);
         const guidanceBottom = hasGuidanceBox
           ? guidanceRect.bottom

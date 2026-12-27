@@ -615,12 +615,16 @@ test('Shot 8 MissionBriefing renders cached 3D SB² portrait images in permanent
   const sisterhoodContext = loadTs('app/one/SisterhoodMissionContext.tsx', { '@/lib/sisterhood': sisterhood });
   const sisterhoodPortrait = loadTs('app/one/SisterhoodPortrait.tsx', { '@/lib/sisterhood': sisterhood });
   const gameButton = loadTs('components/GameButton.tsx', {});
+  const usernameMod = loadTs('app/one/username.ts');
+  const playerUsernameMod = loadTs('app/one/PlayerUsername.tsx', { './username': usernameMod });
   const MissionBriefing = loadTs('app/one/MissionBriefing.tsx', {
     '@/components/GameButton': gameButton,
     '@/lib/sisterhood': sisterhood,
     './counterAudio': { playMoneyCounterTick() {}, playMoneyCounterComplete() {} },
     './funding': funding,
     './SisterhoodMissionContext': sisterhoodContext,
+    './PlayerUsername': playerUsernameMod,
+    './username': usernameMod,
     './SisterhoodPortrait': sisterhoodPortrait,
     './missionHints': loadTs('app/one/missionHints.ts'),
   }).default;

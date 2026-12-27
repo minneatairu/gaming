@@ -2,11 +2,11 @@ import { createGumAudio } from '/episode-one/gum-audio.js?v=realistic-pop-only';
 import { createBblCinematic } from '/episode-one/bbl-cinematic.js?v=realistic-door-v1';
 import { createClinicDoor } from '/episode-one/clinic-door.js?v=reflective-sliding-door-v1';
 import { playClinicDoorSound } from '/episode-one/clinic-door-audio.js?v=realistic-door-v1';
-import { createIntroCinematic } from '/episode-one/intro-cinematic.js?v=meet-venus-closeup-v1';
+import { createIntroCinematic } from '/episode-one/intro-cinematic.js?v=username-cinematic-v1';
 import { createAuctionChances } from '/episode-one/auction-chances.js?v=sb2-phase4a-v1';
 import { createNotifications } from '/episode-one/notifications.js?v=starred-bronzes-v1';
 import { createBehaviorCoach } from '/episode-one/behavior-coach.js?v=sb2-phase4a-v1';
-import { createMissionGuidance } from '/episode-one/mission-guidance.js?v=subtitle-position-v1';
+import { createMissionGuidance } from '/episode-one/mission-guidance.js?v=subtitle-position-v2';
 import { createCharacterContacts } from '/episode-one/character-contacts.js?v=seated-blockade-v1';
 import { createCupidEncirclement } from '/episode-one/cupid-encirclement.js?v=cupid-collect-v1';
 import { createCupidEncirclementAudio } from '/episode-one/cupid-encirclement-audio.js?v=restitution-fm-v4';
@@ -3422,17 +3422,17 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
                 return fit({ floorOffsets, outermostContact, left, right, back, front, width, height, depth });
             }
 
-            const busLayout = measureLayout(0.55, ({ floorOffsets, outermostContact, left, right, front, width, height }) => {
-                // Leave clearance at the jambs and header for the whole seated idle.
-                const passengerScale = Math.min(0.9, 1.06 * street.scale / width, 1.43 * street.scale / height);
+            const busLayout = measureLayout(0, ({ floorOffsets, outermostContact, left, right, front }) => {
+                // Keep the seated bus passenger upright and at the same scale as other CUPIDs.
+                const passengerScale = 1;
                 seatPose.scale.setScalar(passengerScale);
                 mixer?.setTime(clip.duration * 0.25);
                 seatPose.updateMatrixWorld(true);
                 const head = headBone?.getWorldPosition(new THREE.Vector3());
-                // Keep the seated contact inside the main floor edge as the head leans out.
+                // Keep the seated contact inside the main floor edge while clearing the doorway plane.
                 const outward = 0.28 * street.scale - (head?.z ?? front * passengerScale);
                 return {
-                    rotationX: 0.55,
+                    rotationX: 0,
                     scale: passengerScale,
                     floorOffsets,
                     x: -(left + right) * passengerScale / 2,
@@ -4074,7 +4074,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
                 const delta = Math.min(clock.getDelta(), 0.1);
                 if (document.hidden) return;
                 introCinematic.update(delta);
-                const trafficScale = introCinematic.phase === 'venus' ? 0.25 : 1;
+                const trafficScale = (introCinematic.phase === 'venus' || introCinematic.phase === 'username') ? 0.25 : 1;
                 street.advanceTraffic(delta * trafficScale, idiaPlayer.visibleModel?.position, [], false, settings.reduced, true);
                 renderEpisodeFrame();
                 return;
@@ -4298,7 +4298,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
             const width = container.clientWidth || window.innerWidth;
             const height = container.clientHeight || window.innerHeight;
             if (introCinematic?.active) {
-                if (introCinematic.phase === 'briefing' || introCinematic.phase === 'handoff') {
+                if (introCinematic.phase === 'username' || introCinematic.phase === 'briefing' || introCinematic.phase === 'handoff') {
                     introCinematic.update(0);
                 } else {
                     camera.clearViewOffset();
@@ -4717,6 +4717,14 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
             renderEpisodeFrame();
             ensureAnimateLoop();
             return cinema.snapshot;
+        }
+
+        export function startUsernameCreation() {
+            const cinema = ensureIntroCinematic();
+            const snap = cinema.beginUsername();
+            renderEpisodeFrame();
+            ensureAnimateLoop();
+            return snap;
         }
 
         export function startMissionBriefing() {

@@ -506,14 +506,18 @@ export default function IntroCinematicOverlay({
     state.phase === 'sisterhood' &&
     sisterhoodLocal >= 0.4 &&
     sisterhoodLocal <= INTRO_TIMING.sisterhoodDuration - 0.45;
-  const showSisterhoodName =
-    state.phase === 'sisterhood' &&
-    sisterhoodLocal >= 1.0 &&
-    sisterhoodLocal <= INTRO_TIMING.sisterhoodDuration - 0.4;
   const showSb2Mark =
     state.phase === 'sisterhood' &&
-    sisterhoodLocal >= 1.75 &&
+    sisterhoodLocal >= 0.95 &&
     sisterhoodLocal <= INTRO_TIMING.sisterhoodDuration - 0.35;
+  const showSocietyName =
+    state.phase === 'sisterhood' &&
+    sisterhoodLocal >= 1.45 &&
+    sisterhoodLocal <= INTRO_TIMING.sisterhoodDuration - 0.4;
+  const showEstYear =
+    state.phase === 'sisterhood' &&
+    sisterhoodLocal >= 1.85 &&
+    sisterhoodLocal <= INTRO_TIMING.sisterhoodDuration - 0.4;
 
   const ambitionLocal = Math.max(0, state.time - INTRO_TIMING.ambitionStart);
   const showAmbitionLead =
@@ -585,27 +589,33 @@ export default function IntroCinematicOverlay({
         </div>
       )}
 
-      {/* Shot 4 — Introduce the Sisterhood */}
+      {/* Shot 4 — Introduce the Society of Benin Babes */}
       {state.phase === 'sisterhood' && (
         <div className="intro-shot-copy intro-shot-copy--sisterhood">
           <p
-            className="prologue-copy intro-kinetic-lead"
+            className="prologue-copy intro-kinetic-lead intro-kinetic-lead--sisterhood"
             data-visible={showLeaderOf ? 'true' : 'false'}
           >
             Leader of the
           </p>
           <h1
-            className="prologue-copy intro-kinetic-title"
-            data-visible={showSisterhoodName ? 'true' : 'false'}
-          >
-            Sisterhood of Benin Babes
-          </h1>
-          <p
             className="prologue-type intro-kinetic-word intro-kinetic-acronym"
             data-visible={showSb2Mark ? 'true' : 'false'}
             aria-label="SB²"
           >
             SB<sup className="sb2-sup" aria-hidden="true">2</sup>
+          </h1>
+          <p
+            className="prologue-copy intro-kinetic-society"
+            data-visible={showSocietyName ? 'true' : 'false'}
+          >
+            Society of Benin Babes
+          </p>
+          <p
+            className="prologue-copy intro-kinetic-est"
+            data-visible={showEstYear ? 'true' : 'false'}
+          >
+            EST. 2097
           </p>
         </div>
       )}

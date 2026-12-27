@@ -6,14 +6,17 @@ import { SISTERHOOD_MEMBERS, type SisterhoodMemberId, type SisterhoodMission } f
 import { playMoneyCounterComplete, playMoneyCounterTick } from './counterAudio';
 import { dollars, goal } from './funding';
 import { useFundingTarget, useSisterhoodMission } from './SisterhoodMissionContext';
+import { usePlayerUsername } from './PlayerUsername';
+import { formatUsername, readStoredUsername } from './username';
 import SisterhoodPortrait, { SisterhoodMark } from './SisterhoodPortrait';
 import { hints } from './missionHints';
 
 export const FUND_CINEMATIC_TIMING = Object.freeze({
-  // Shot 8 — Beneficiary Reveal (~5.1s–6.3s total across 1–7 beneficiaries)
-  shot8IntroRevealMs: 260,
-  shot8PortraitsRevealMs: 940,
-  shot8IlluminationStartMs: 1720,
+  // Shot 8 — Beneficiary Reveal (~5.1s–6.4s total across 1–7 beneficiaries)
+  shot8UsernameRevealMs: 180,
+  shot8IntroRevealMs: 620,
+  shot8PortraitsRevealMs: 1220,
+  shot8IlluminationStartMs: 1920,
   shot8CountRevealDelayAfterLastMs: 440,
   shot8HoldShortMs: 2350,
   shot8HoldStandardMs: 1900,
@@ -214,6 +217,10 @@ export default function MissionBriefing({
     [cachedPortraits, portraitsProp],
   );
 
+  const contextUsername = usePlayerUsername();
+  const rawUsername = username ?? contextUsername ?? readStoredUsername();
+  const resolvedUsername = rawUsername ? (formatUsername(rawUsername) || rawUsername) : null;
+
   const contextMission = useSisterhoodMission();
   const contextTarget = useFundingTarget();
   const activeMission = missionProp ?? contextMission;
@@ -236,6 +243,7 @@ export default function MissionBriefing({
   const beneficiaryCount = orderedSelectedIds.length;
 
   const [shot, setShot] = useState<8 | 9>(initialShot);
+  const [shot8UsernameVisible, setShot8UsernameVisible] = useState(reduced);
   const [shot8IntroVisible, setShot8IntroVisible] = useState(reduced);
   const [shot8PortraitsVisible, setShot8PortraitsVisible] = useState(reduced);
   const [illuminatedCount, setIlluminatedCount] = useState(reduced ? beneficiaryCount : 0);
@@ -260,6 +268,7 @@ export default function MissionBriefing({
     };
 
     if (isReducedMotion()) {
+      setShot8UsernameVisible(true);
       setShot8IntroVisible(true);
       setShot8PortraitsVisible(true);
       setIlluminatedCount(beneficiaryCount);
@@ -272,12 +281,14 @@ export default function MissionBriefing({
       return () => timers.forEach(id => window.clearTimeout(id));
     }
 
+    setShot8UsernameVisible(false);
     setShot8IntroVisible(false);
     setShot8PortraitsVisible(false);
     setIlluminatedCount(0);
     setShot8CountVisible(false);
     setShot8Exiting(false);
 
+    schedule(() => setShot8UsernameVisible(true), FUND_CINEMATIC_TIMING.shot8UsernameRevealMs);
     schedule(() => setShot8IntroVisible(true), FUND_CINEMATIC_TIMING.shot8IntroRevealMs);
     schedule(() => setShot8PortraitsVisible(true), FUND_CINEMATIC_TIMING.shot8PortraitsRevealMs);
 
@@ -383,22 +394,32 @@ export default function MissionBriefing({
       >
         {shot === 8 ? (
           <div className="fund-shot8-stage" data-exiting={shot8Exiting ? 'true' : undefined}>
-            <div className="fund-shot8-copy">
-              <p
-                className="fund-shot8-intro"
-                data-visible={shot8IntroVisible ? 'true' : 'false'}
-              >
-                Today, you are funding
-              </p>
-              <h1
-                className="fund-shot8-headline"
-                data-visible={shot8CountVisible ? 'true' : 'false'}
-              >
-                <strong className="fund-shot8-count">{countLabel}</strong>{' '}
-                <span className="fund-shot8-for">
-                  for <SisterhoodMark />
-                </span>
-              </h1>
+            <div className="fund-shot8-header">
+              {resolvedUsername && (
+                <p
+                  className="fund-shot8-username"
+                  data-visible={shot8UsernameVisible ? 'true' : 'false'}
+                >
+                  {resolvedUsername},
+                </p>
+              )}
+              <div className="fund-shot8-copy">
+                <p
+                  className="fund-shot8-intro"
+                  data-visible={shot8IntroVisible ? 'true' : 'false'}
+                >
+                  Today, you are funding
+                </p>
+                <h1
+                  className="fund-shot8-headline"
+                  data-visible={shot8CountVisible ? 'true' : 'false'}
+                >
+                  <strong className="fund-shot8-count">{countLabel}</strong>{' '}
+                  <span className="fund-shot8-for">
+                    for <SisterhoodMark />
+                  </span>
+                </h1>
+              </div>
             </div>
 
             <ol
@@ -499,9 +520,9 @@ export default function MissionBriefing({
       data-fading={fadingOut ? 'true' : undefined}
     >
       <div className="mission-header">
-        {!replay && username && (
-          <p className="mission-username" aria-label={`Player username ${username}`}>
-            {username}
+        {!replay && resolvedUsername && (
+          <p className="mission-username" aria-label={`Player username ${resolvedUsername}`}>
+            {resolvedUsername}
           </p>
         )}
         <p className="mission-heading">YOUR MISSION</p>

@@ -243,7 +243,7 @@ test('createMissionGuidance shifts smoothly above active subtitles with a 14px g
   }
 });
 
-test('HUD CSS anchors mission guidance 24-32px above bottom by default with smooth transform transition and independent subtitles, and stacks power-ups on center-right', () => {
+test('HUD CSS aligns mission guidance with bottom-right toolbar icons by default with smooth transform transition and independent subtitles, and stacks power-ups on center-right', () => {
   const css = fs.readFileSync('app/one/episode-one.css', 'utf8');
   const subCss = fs.readFileSync('app/auctioneer/catalogue.module.css', 'utf8');
 
@@ -252,8 +252,8 @@ test('HUD CSS anchors mission guidance 24-32px above bottom by default with smoo
   assert.match(css, /\.powerup-input-hint\s*\{/);
   assert.match(css, /\.powerup-tooltip\s*\{[^}]*right:\s*calc\(100%\s*\+\s*12px\);/s);
 
-  // Mission guidance anchored 28px above viewport bottom by default, smooth 250ms transform lift, no box/panel
-  assert.match(css, /#mission-guidance\s*\{[^}]*--mission-guidance-lift:\s*0px;[^}]*position:\s*fixed;[^}]*left:\s*50%;[^}]*bottom:\s*calc\(28px[^;]+;[^}]*transform:\s*translate3d\(-50%,\s*calc\(var\(--mission-guidance-lift,\s*0px\)\s*\*\s*-1\),\s*0\);[^}]*border:\s*0;[^}]*background:\s*transparent;[^}]*box-shadow:\s*none;[^}]*transition:[^;]*transform\s+250ms/s);
+  // Mission guidance aligned with bottom-right #controls-container icons (bottom: 12px, min-height: 36px), smooth 250ms transform lift, no box/panel
+  assert.match(css, /#mission-guidance\s*\{[^}]*--mission-guidance-lift:\s*0px;[^}]*position:\s*fixed;[^}]*left:\s*50%;[^}]*bottom:\s*calc\(12px[^;]+;[^}]*min-height:\s*36px;[^}]*display:\s*flex;[^}]*align-items:\s*center;[^}]*transform:\s*translate3d\(-50%,\s*calc\(var\(--mission-guidance-lift,\s*0px\)\s*\*\s*-1\),\s*0\);[^}]*border:\s*0;[^}]*background:\s*transparent;[^}]*box-shadow:\s*none;[^}]*transition:[^;]*transform\s+250ms/s);
   assert.match(css, /\.mission-guidance-text\s*\{[^}]*color:\s*#f4e6d0;[^}]*text-shadow:/s);
   assert.match(css, /\.mission-guidance-key\s*\{[^}]*color:\s*#fed959;/s);
   assert.match(css, /\.episode-entry-scene\[data-intro-cinematic\] #mission-guidance/);

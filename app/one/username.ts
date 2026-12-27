@@ -1,145 +1,63 @@
 export const USERNAME_PREFIX = 'Unconditional_';
 export const USERNAME_STORAGE_KEY = 'unconditional-username';
+export const USERNAME_SUFFIX_MAX_LENGTH = 24;
 
-export const FRUITS = [
-  'mango',
-  'guava',
-  'pawpaw',
-  'pineapple',
-  'coconut',
-  'cashew',
-  'soursop',
-  'plantain',
-  'tamarind',
-  'starfruit',
-  'passionfruit',
-  'watermelon',
-  'tangerine',
-  'papaya',
-  'banana',
-  'orange',
-  'lime',
-  'lemon',
-  'pomegranate',
-  'lychee',
-  'fig',
-  'peach',
-  'plum',
-  'apricot',
-  'cherry',
-  'pear',
-  'apple',
-  'grape',
-  'kiwi',
-  'melon',
-  'cantaloupe',
-  'honeydew',
-  'grapefruit',
-  'clementine',
-  'nectarine',
-  'persimmon',
-  'dragonfruit',
-  'jackfruit',
-  'blackberry',
-  'blueberry',
-  'raspberry',
-  'strawberry',
-  'mulberry',
-  'cranberry',
-  'breadfruit',
-  'avocado',
-  'date',
-  'rambutan',
+export const USERNAME_PROMPTS = [
+  "What's the last thing you ate?",
+  "What's the last thing you bought?",
 ] as const;
 
-export const VEGETABLES = [
-  'okra',
-  'yam',
-  'cassava',
-  'cocoyam',
-  'spinach',
-  'kale',
-  'cabbage',
-  'carrot',
-  'broccoli',
-  'cauliflower',
-  'eggplant',
-  'pepper',
-  'tomato',
-  'onion',
-  'garlic',
-  'ginger',
-  'pumpkin',
-  'squash',
-  'zucchini',
-  'cucumber',
-  'celery',
-  'radish',
-  'turnip',
-  'beetroot',
-  'parsnip',
-  'leek',
-  'shallot',
-  'asparagus',
-  'artichoke',
-  'lettuce',
-  'arugula',
-  'fennel',
-  'scallion',
-  'waterleaf',
-  'bitterleaf',
-  'potato',
-] as const;
+export type UsernamePrompt = (typeof USERNAME_PROMPTS)[number];
 
-export const GRAINS = [
-  'rice',
-  'millet',
-  'sorghum',
-  'fonio',
-  'maize',
-  'corn',
-  'wheat',
-  'barley',
-  'oats',
-  'rye',
-  'quinoa',
-  'spelt',
-  'teff',
-  'amaranth',
-  'buckwheat',
-  'bulgur',
-  'farro',
-  'kamut',
-  'couscous',
-  'semolina',
-] as const;
+const VALID_USERNAME_PATTERN = new RegExp(`^Unconditional_[A-Za-z0-9]{1,${USERNAME_SUFFIX_MAX_LENGTH}}$`);
+const STORED_USERNAME_PATTERN = new RegExp(`^unconditional_[a-z0-9]{1,${USERNAME_SUFFIX_MAX_LENGTH}}$`, 'i');
 
-export const USERNAME_WORDS = [...FRUITS, ...VEGETABLES, ...GRAINS] as const;
+export function pickUsernamePrompt(random: () => number = Math.random): UsernamePrompt {
+  const raw = random();
+  const sample = Number.isFinite(raw) ? Math.max(0, Math.min(0.999999999, raw)) : 0;
+  return USERNAME_PROMPTS[Math.floor(sample * USERNAME_PROMPTS.length)];
+}
 
-function toTitleCaseWord(word: string): string {
-  return word ? word[0].toUpperCase() + word.slice(1).toLowerCase() : word;
+/**
+ * Strip spaces and unsupported characters from the user-entered suffix,
+ * allowing only ASCII letters and digits up to USERNAME_SUFFIX_MAX_LENGTH.
+ */
+export function sanitizeUsernameSuffix(raw: string): string {
+  if (typeof raw !== 'string') return '';
+  return raw.replace(/[^a-zA-Z0-9]/g, '').slice(0, USERNAME_SUFFIX_MAX_LENGTH);
+}
+
+/**
+ * Normalize the first character of the sanitized suffix to uppercase while
+ * preserving any intentional casing or digits the player typed (e.g. Guava, PS5, IcedCoffee).
+ */
+export function formatUsernameSuffix(raw: string): string {
+  const clean = sanitizeUsernameSuffix(raw);
+  if (!clean) return '';
+  return clean[0].toUpperCase() + clean.slice(1);
+}
+
+/**
+ * Build the complete username (`Unconditional_<Suffix>`) from a raw suffix.
+ * Returns an empty string if the sanitized suffix is empty.
+ */
+export function buildUsername(rawSuffix: string): string {
+  const suffix = formatUsernameSuffix(rawSuffix);
+  return suffix ? `${USERNAME_PREFIX}${suffix}` : '';
 }
 
 export function formatUsername(value: string): string {
-  return value
-    .split('_')
-    .map(toTitleCaseWord)
-    .join('_');
+  if (typeof value !== 'string') return '';
+  const trimmed = value.trim();
+  if (!trimmed) return '';
+  const rawSuffix = /^unconditional_/i.test(trimmed)
+    ? trimmed.slice(USERNAME_PREFIX.length)
+    : trimmed;
+  return buildUsername(rawSuffix);
 }
 
 export function isValidUsername(value: unknown): value is string {
-  return typeof value === 'string' && /^Unconditional_[A-Z][a-z]+$/.test(value);
-}
-
-function isLegacyOrValidUsername(value: unknown): value is string {
-  return typeof value === 'string' && /^unconditional_[a-z]+$/i.test(value);
-}
-
-export function generateUsername(random: () => number = Math.random): string {
-  const raw = random();
-  const sample = Number.isFinite(raw) ? Math.max(0, Math.min(0.999999999, raw)) : 0;
-  const word = USERNAME_WORDS[Math.floor(sample * USERNAME_WORDS.length)];
-  return `${USERNAME_PREFIX}${toTitleCaseWord(word)}`;
+  return typeof value === 'string' && VALID_USERNAME_PATTERN.test(value);
 }
 
 function defaultStorage(): Storage | null {
@@ -154,32 +72,24 @@ export function readStoredUsername(storage: Pick<Storage, 'getItem'> | null = de
   if (!storage) return null;
   try {
     const value = storage.getItem(USERNAME_STORAGE_KEY);
-    return isLegacyOrValidUsername(value) ? formatUsername(value) : null;
+    if (typeof value !== 'string' || !STORED_USERNAME_PATTERN.test(value)) return null;
+    const formatted = formatUsername(value);
+    return isValidUsername(formatted) ? formatted : null;
   } catch {
     return null;
   }
 }
 
-export function ensureUsername(
-  storage: Pick<Storage, 'getItem' | 'setItem'> | null = defaultStorage(),
-  random: () => number = Math.random,
-): string {
-  const existing = readStoredUsername(storage);
-  if (existing) {
-    try {
-      if (storage?.getItem(USERNAME_STORAGE_KEY) !== existing) {
-        storage?.setItem(USERNAME_STORAGE_KEY, existing);
-      }
-    } catch {
-      // Keep the formatted username in memory when storage is unavailable.
-    }
-    return existing;
-  }
-  const created = generateUsername(random);
+export function saveUsername(
+  usernameOrSuffix: string,
+  storage: Pick<Storage, 'setItem'> | null = defaultStorage(),
+): string | null {
+  const formatted = formatUsername(usernameOrSuffix);
+  if (!isValidUsername(formatted)) return null;
   try {
-    storage?.setItem(USERNAME_STORAGE_KEY, created);
+    storage?.setItem(USERNAME_STORAGE_KEY, formatted);
   } catch {
-    // Keep the generated username in memory when storage is unavailable.
+    // Keep the confirmed username in memory when storage is unavailable.
   }
-  return created;
+  return formatted;
 }

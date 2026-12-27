@@ -2,6 +2,7 @@ import GuardRoster from '@/components/venus-scene/GuardRoster';
 import SceneControls from '@/components/venus-scene/SceneControls';
 import { sceneContent } from '@/components/venus-scene/sceneContent';
 import SceneLoading from '@/components/venus-scene/SceneLoading';
+import { PlayerProfileUsernameRow } from './PlayerUsername';
 
 export default function EpisodeHud() {
   return (
@@ -40,6 +41,7 @@ export default function EpisodeHud() {
           </div>
           <div id="idia-id-stats" hidden>
             <dl className="cupid-id-stats">
+              <PlayerProfileUsernameRow />
               <div><dt>Role</dt><dd>Leader of SB² (Playable)</dd></div>
               <div><dt>Mission</dt><dd>Fund SB²’s BBLs</dd></div>
               <div><dt>Obstruction</dt><dd>CUPIDs</dd></div>

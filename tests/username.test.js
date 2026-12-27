@@ -15,49 +15,155 @@ function load(file, imports = {}, globals = {}) {
   return module.exports;
 }
 
-test('generateUsername always prefixes Unconditional_ with a title-cased deduplicated fruit, vegetable, or grain', () => {
-  const { FRUITS, VEGETABLES, GRAINS, USERNAME_WORDS, USERNAME_PREFIX, formatUsername, generateUsername, isValidUsername } = load('app/one/username.ts');
-  assert.ok(FRUITS.length >= 20);
-  assert.ok(VEGETABLES.length >= 20);
-  assert.ok(GRAINS.length >= 10);
-  assert.equal(USERNAME_WORDS.length, FRUITS.length + VEGETABLES.length + GRAINS.length);
-  assert.equal(new Set(USERNAME_WORDS).size, USERNAME_WORDS.length, 'username word list should not contain duplicates');
-  for (let i = 0; i < USERNAME_WORDS.length; i++) {
-    const name = generateUsername(() => (i + 0.5) / USERNAME_WORDS.length);
-    assert.equal(name, formatUsername(`${USERNAME_PREFIX}${USERNAME_WORDS[i]}`));
-    assert.equal(isValidUsername(name), true);
-  }
-  assert.equal(generateUsername(() => 1), formatUsername(`${USERNAME_PREFIX}${USERNAME_WORDS[USERNAME_WORDS.length - 1]}`));
-  assert.equal(generateUsername(() => -1), formatUsername(`${USERNAME_PREFIX}${USERNAME_WORDS[0]}`));
-});
+test('prompt-based username utilities pick between the two prompts, strip spaces/unsupported characters, format live usernames, and persist confirmed values', () => {
+  const {
+    USERNAME_PREFIX,
+    USERNAME_STORAGE_KEY,
+    USERNAME_PROMPTS,
+    pickUsernamePrompt,
+    sanitizeUsernameSuffix,
+    buildUsername,
+    formatUsername,
+    isValidUsername,
+    readStoredUsername,
+    saveUsername,
+  } = load('app/one/username.ts');
 
-test('ensureUsername generates once, persists in storage, upgrades legacy lowercase names, and reuses valid stored names', () => {
-  const { ensureUsername, USERNAME_STORAGE_KEY } = load('app/one/username.ts');
+  assert.equal(USERNAME_PREFIX, 'Unconditional_');
+  assert.deepEqual(Array.from(USERNAME_PROMPTS), [
+    "What's the last thing you ate?",
+    "What's the last thing you bought?",
+  ]);
+  assert.equal(pickUsernamePrompt(() => 0), "What's the last thing you ate?");
+  assert.equal(pickUsernamePrompt(() => 0.49), "What's the last thing you ate?");
+  assert.equal(pickUsernamePrompt(() => 0.5), "What's the last thing you bought?");
+  assert.equal(pickUsernamePrompt(() => 0.99), "What's the last thing you bought?");
+
+  // Sanitization removes spaces and unsupported characters.
+  assert.equal(sanitizeUsernameSuffix('  guava  '), 'guava');
+  assert.equal(sanitizeUsernameSuffix('Iced Coffee! @#$'), 'IcedCoffee');
+  assert.equal(sanitizeUsernameSuffix('   !!!   '), '');
+  assert.equal(buildUsername('guava'), 'Unconditional_Guava');
+  assert.equal(buildUsername('Iced Coffee!'), 'Unconditional_IcedCoffee');
+  assert.equal(buildUsername('PS5'), 'Unconditional_PS5');
+  assert.equal(buildUsername('   !!!   '), '');
+  assert.equal(formatUsername('unconditional_guava'), 'Unconditional_Guava');
+  assert.equal(isValidUsername('Unconditional_Guava'), true);
+  assert.equal(isValidUsername('Unconditional_'), false);
+  assert.equal(isValidUsername('Unconditional_Bad Name'), false);
+
+  // Persistence saves valid confirmed usernames and ignores invalid or empty values.
   const store = new Map();
   const storage = {
     getItem: key => store.get(key) ?? null,
     setItem: (key, value) => store.set(key, value),
   };
-  const first = ensureUsername(storage, () => 0);
-  assert.equal(first, 'Unconditional_Mango');
-  assert.equal(store.get(USERNAME_STORAGE_KEY), 'Unconditional_Mango');
-  // Subsequent calls reuse the stored username instead of overwriting it.
-  const second = ensureUsername(storage, () => 0.5);
-  assert.equal(second, 'Unconditional_Mango');
-  // Legacy lowercase stored usernames are upgraded to Title Case in place.
-  store.set(USERNAME_STORAGE_KEY, 'unconditional_guava');
-  const upgraded = ensureUsername(storage, () => 0.5);
-  assert.equal(upgraded, 'Unconditional_Guava');
+  assert.equal(readStoredUsername(storage), null);
+  assert.equal(saveUsername('   ', storage), null);
+  assert.equal(store.has(USERNAME_STORAGE_KEY), false);
+
+  assert.equal(saveUsername('Unconditional_Guava', storage), 'Unconditional_Guava');
   assert.equal(store.get(USERNAME_STORAGE_KEY), 'Unconditional_Guava');
-  // Corrupted stored values are replaced with a fresh valid username.
+  assert.equal(readStoredUsername(storage), 'Unconditional_Guava');
+
+  // Legacy lowercase stored usernames upgrade cleanly on read.
+  store.set(USERNAME_STORAGE_KEY, 'unconditional_mango');
+  assert.equal(readStoredUsername(storage), 'Unconditional_Mango');
+
+  // Corrupted stored values return null instead of auto-generating a name.
   store.set(USERNAME_STORAGE_KEY, 'not-valid!');
-  const repaired = ensureUsername(storage, () => 0.5);
-  assert.match(repaired, /^Unconditional_[A-Z][a-z]+$/);
-  assert.equal(store.get(USERNAME_STORAGE_KEY), repaired);
+  assert.equal(readStoredUsername(storage), null);
 });
 
-test('EpisodePlayerUsername renders the provided username in title case above the map', () => {
-  const { PlayerUsernameContext, EpisodePlayerUsername } = load('app/one/PlayerUsername.tsx');
+test('UsernameCreation renders heading, fixed prompt, non-editable prefix, real-time sanitized preview, and requires non-empty suffix before CONTINUE', () => {
+  const state = [];
+  let cursor = 0;
+  const hooks = {
+    useId: () => ':u:',
+    useRef: initial => state[cursor++] ??= { current: initial ?? null },
+    useEffect() {},
+    useState(initial) {
+      const idx = cursor++;
+      if (!(idx in state)) state[idx] = initial;
+      return [state[idx], value => { state[idx] = typeof value === 'function' ? value(state[idx]) : value; }];
+    },
+  };
+  const usernameModule = load('app/one/username.ts');
+  const UsernameCreation = load('app/one/UsernameCreation.tsx', {
+    react: hooks,
+    './username': usernameModule,
+  }).default;
+
+  const confirmed = [];
+  const prompt = "What's the last thing you ate?";
+  function render() {
+    cursor = 0;
+    return UsernameCreation({ prompt, onConfirm: value => confirmed.push(value) });
+  }
+  function findByType(el, type) {
+    if (!React.isValidElement(el)) return null;
+    if (el.type === type) return el;
+    for (const child of React.Children.toArray(el.props.children)) {
+      const found = findByType(child, type);
+      if (found) return found;
+    }
+    return null;
+  }
+
+  // Initial empty state: CONTINUE disabled, submitting does nothing, preview shows prefix only.
+  const initialTree = render();
+  const initialHtml = renderToStaticMarkup(initialTree);
+  assert.match(initialHtml, /Every baddie needs a name\./);
+  assert.match(initialHtml, /What&#x27;s the last thing you ate\?/);
+  assert.match(initialHtml, /class="username-creation-prefix"[^>]*>Unconditional_<\/span>/);
+  assert.match(initialHtml, /class="intro-decision-option username-creation-continue"[^>]*disabled=""/);
+  assert.match(initialHtml, /CONTINUE/);
+
+  const form = findByType(initialTree, 'form');
+  form.props.onSubmit({ preventDefault() {} });
+  assert.deepEqual(confirmed, [], 'empty suffix must block confirmation');
+
+  // Typing spaces & unsupported characters strips them and displays the complete username in real time.
+  const input = findByType(initialTree, 'input');
+  input.props.onChange({ target: { value: ' guava! 2 ' } });
+
+  const updatedTree = render();
+  const updatedHtml = renderToStaticMarkup(updatedTree);
+  assert.match(updatedHtml, /What&#x27;s the last thing you ate\?/, 'prompt must stay unchanged throughout interaction');
+  assert.match(updatedHtml, /value="Guava2"/, 'input strips spaces/unsupported characters and formats live suffix beside Unconditional_');
+  assert.match(updatedHtml, /data-username-live="Unconditional_Guava2"[^>]*>Unconditional_Guava2<\/span>/, 'real-time readout displays complete username');
+  assert.doesNotMatch(updatedHtml, /username-creation-continue"[^>]*disabled=""/, 'CONTINUE enables once suffix is non-empty');
+
+  findByType(updatedTree, 'form').props.onSubmit({ preventDefault() {} });
+  assert.deepEqual(confirmed, ['Unconditional_Guava2']);
+
+  // Exiting state locks the form while transitioning smoothly into Shot 8.
+  cursor = 0;
+  const exitingHtml = renderToStaticMarkup(
+    UsernameCreation({ prompt, onConfirm: () => confirmed.push('should-not-fire'), exiting: true }),
+  );
+  assert.match(exitingHtml, /data-exiting="true"/);
+  assert.match(exitingHtml, /username-creation-continue"[^>]*disabled=""/);
+});
+
+test('Phase 2 username creation CSS uses left-aligned cinematic layout over live 3D Venus portrait with pink prefix, cream text, minimalist underline, and smooth transition', () => {
+  const css = fs.readFileSync('app/one/episode-one.css', 'utf8');
+  assert.match(css, /\.episode-entry\[data-username\]::before,\s*\.episode-entry:has\(\[data-screen="username"\]\)::before\s*\{\s*display:\s*none;/);
+  assert.match(css, /\.episode-entry\[data-username\] \.prologue-page\[data-screen="username"\]\s*\{[^}]*align-items:\s*flex-start;[^}]*text-align:\s*left;/s);
+  assert.match(css, /\.episode-entry\[data-username\] \.prologue-page\[data-screen="username"\]::before\s*\{[^}]*linear-gradient\(\s*90deg,/s);
+  assert.match(css, /\.episode-entry\[data-username\]\[data-username-exiting="true"\] \.prologue-page\[data-screen="username"\]::after\s*\{\s*opacity:\s*1;/);
+  assert.match(css, /\.username-creation-stage\s*\{[^}]*align-items:\s*flex-start;[^}]*text-align:\s*left;/s);
+  assert.match(css, /\.username-creation-prefix\s*\{[^}]*color:\s*#E9B5CB;/s);
+  assert.match(css, /\.username-creation-field\s*\{[^}]*border:\s*0;[^}]*border-bottom:\s*1\.5px solid[^}]*background:\s*transparent;/s);
+  assert.match(css, /\.username-creation-input\s*\{[^}]*border:\s*0;[^}]*background:\s*transparent;[^}]*color:\s*#faf4e8;[^}]*caret-color:\s*#faf4e8;/s);
+  assert.match(css, /\.username-creation-continue\s*\{[^}]*border:\s*0;[^}]*background:\s*transparent;[^}]*box-shadow:\s*none;/s);
+});
+
+test('EpisodePlayerUsername and PlayerProfileUsernameRow render the confirmed username cleanly', () => {
+  const usernameModule = load('app/one/username.ts');
+  const { PlayerUsernameContext, EpisodePlayerUsername, PlayerProfileUsernameRow } = load('app/one/PlayerUsername.tsx', {
+    './username': usernameModule,
+  });
   const emptyHtml = renderToStaticMarkup(
     React.createElement(PlayerUsernameContext.Provider, { value: null }, React.createElement(EpisodePlayerUsername)),
   );
@@ -67,9 +173,18 @@ test('EpisodePlayerUsername renders the provided username in title case above th
   );
   assert.match(populatedHtml, /id="episode-player-username"/);
   assert.ok(populatedHtml.includes('Unconditional_Guava'));
+
+  const emptyProfileRow = renderToStaticMarkup(
+    React.createElement(PlayerUsernameContext.Provider, { value: null }, React.createElement(PlayerProfileUsernameRow)),
+  );
+  assert.equal(emptyProfileRow, '');
+  const populatedProfileRow = renderToStaticMarkup(
+    React.createElement(PlayerUsernameContext.Provider, { value: 'unconditional_guava' }, React.createElement(PlayerProfileUsernameRow)),
+  );
+  assert.match(populatedProfileRow, /<dt>Player<\/dt><dd id="venus-player-username"[^>]*>Unconditional_Guava<\/dd>/);
 });
 
-test('EpisodeExperience places EpisodePlayerUsername inside #episode-stats above #episode-scene-map and VenusFund uses it in the certificate', () => {
+test('EpisodeExperience, EpisodeHud profile card, and VenusFund certificate integrate the confirmed username while retaining Venus as character name', () => {
   const experience = fs.readFileSync('app/one/EpisodeExperience.tsx', 'utf8');
   const statsIndex = experience.indexOf('id="episode-stats"');
   const usernameIndex = experience.indexOf('<EpisodePlayerUsername />');
@@ -77,6 +192,12 @@ test('EpisodeExperience places EpisodePlayerUsername inside #episode-stats above
   assert.ok(statsIndex > 0 && usernameIndex > statsIndex && mapIndex > usernameIndex,
     'EpisodePlayerUsername must be rendered inside #episode-stats above #episode-scene-map');
 
+  const episodeHud = fs.readFileSync('app/one/EpisodeHud.tsx', 'utf8');
+  assert.match(episodeHud, /<div id="idia-id-stats" hidden>[\s\S]*<PlayerProfileUsernameRow \/>/);
+  assert.match(episodeHud, /<dd>Venus<\/dd>/, 'Venus must remain the character name in HUD references');
+
   const venusFund = fs.readFileSync('app/one/VenusFund.tsx', 'utf8');
   assert.match(venusFund, /\{username \?\? "The player"\} hereby acknowledges the unconditional return of the Benin Bronzes/);
+  assert.match(venusFund, /<span className="cert-sig-mark">\{username \?\? "The player"\}<\/span>/);
+  assert.match(venusFund, /<span className="cert-sig-mark cert-sig-venus">Venus<\/span>/);
 });

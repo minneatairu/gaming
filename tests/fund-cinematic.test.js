@@ -29,6 +29,10 @@ const sisterhoodContext = loadTs('app/one/SisterhoodMissionContext.tsx', {
 const sisterhoodPortrait = loadTs('app/one/SisterhoodPortrait.tsx', {
   '@/lib/sisterhood': sisterhood,
 });
+const usernameMod = loadTs('app/one/username.ts');
+const playerUsernameMod = loadTs('app/one/PlayerUsername.tsx', {
+  './username': usernameMod,
+});
 const gameButton = loadTs('components/GameButton.tsx', {});
 const missionBriefingMod = loadTs('app/one/MissionBriefing.tsx', {
   '@/components/GameButton': gameButton,
@@ -36,6 +40,8 @@ const missionBriefingMod = loadTs('app/one/MissionBriefing.tsx', {
   './counterAudio': { playMoneyCounterTick() {}, playMoneyCounterComplete() {} },
   './funding': funding,
   './SisterhoodMissionContext': sisterhoodContext,
+  './PlayerUsername': playerUsernameMod,
+  './username': usernameMod,
   './SisterhoodPortrait': sisterhoodPortrait,
   './missionHints': loadTs('app/one/missionHints.ts'),
 });
@@ -67,8 +73,9 @@ test('Shot 8 renders all 7 beneficiary counts accurately, uses singular/plural B
     const mission = sisterhood.createSisterhoodMission({ beneficiaryIds });
     assert.equal(mission.playableLeaderId, 'sb2-venus', 'Venus remains playable even when excluded from beneficiaries');
 
-    const html = renderShot(mission, { initialShot: 8 });
+    const html = renderShot(mission, { initialShot: 8, username: 'Unconditional_Guava' });
     assert.match(html, /data-fund-shot="8"/);
+    assert.match(html, /<div class="fund-shot8-header"><p class="fund-shot8-username" data-visible="true">Unconditional_Guava,<\/p><div class="fund-shot8-copy">/);
     assert.match(html, /Today, you are funding/);
 
     const expectedCountLabel = count === 1 ? '1 BBL' : `${count} BBLs`;
@@ -173,6 +180,10 @@ test('Shot 9 displays exact dynamic financial target, collective support copy, a
 
 test('Shot 8 and Shot 9 pacing durations sit cleanly within the ~5 to 7 second target window for all counts', () => {
   const t = missionBriefingMod.FUND_CINEMATIC_TIMING;
+  assert.ok(
+    t.shot8UsernameRevealMs < t.shot8IntroRevealMs && t.shot8IntroRevealMs < t.shot8PortraitsRevealMs,
+    'Shot 8 must fade in the player username first, followed by the funding statement and portrait reveal',
+  );
   for (let count = 1; count <= 7; count++) {
     const stepMs = missionBriefingMod.getShot8IlluminationStepMs(count);
     const lastIllumination = t.shot8IlluminationStartMs + (count - 1) * stepMs;
@@ -187,8 +198,9 @@ test('Shot 8 and Shot 9 pacing durations sit cleanly within the ~5 to 7 second t
   assert.ok(approxShot9Ms >= 5000 && approxShot9Ms <= 7000, `Shot 9 duration (${approxShot9Ms}ms) should be ~5–7s`);
 });
 
-test('CSS defines two-row 4+3 centered portrait grid, single-line desktop headline, dusty-pink #E9B5CB selected oval borders, dimmed unselected states, dark Shot 8 backdrop, and gold #fed959 Shot 9 target', () => {
+test('CSS defines two-row 4+3 centered portrait grid, single-line desktop headline, pink Shot 8 username with overflow safety, dusty-pink #E9B5CB selected oval borders, dimmed unselected states, dark Shot 8 backdrop, and gold #fed959 Shot 9 target', () => {
   assert.match(css, /\.episode-entry\[data-mission\]\[data-briefing-shot="8"\] \.prologue-page\[data-screen="mission"\]::before/);
+  assert.match(css, /\.fund-shot8-username\s*\{[^}]*color:\s*#E9B5CB;[^}]*overflow-wrap:\s*anywhere;/s);
   assert.match(css, /\.fund-shot8-copy\s*\{[^}]*flex-direction:\s*row;[^}]*flex-wrap:\s*nowrap;/s);
   assert.match(css, /\.sb2-portrait-row\s*\{[^}]*grid-template-columns:\s*repeat\(8,\s*minmax\(0,\s*1fr\)\)/s);
   assert.match(css, /\.sb2-portrait-slot\s*\{[^}]*grid-column:\s*span 2;/s);
@@ -274,12 +286,22 @@ test('Skipping during Shot 8 or Shot 9 transitions directly to gameplay without 
         useSisterhoodMission: () => null,
         useFundingTarget: () => funding.goal,
       },
+      './PlayerUsername': {
+        PlayerUsernameContext: React.createContext(null),
+        usePlayerUsername: () => assignedUsername,
+      },
+      './username': usernameMod,
       './SisterhoodPortrait': sisterhoodPortrait,
       './missionHints': loadTs('app/one/missionHints.ts'),
     }),
     './AuctionItem': { AuctionContext: React.createContext([]) },
     './PlayerUsername': { PlayerUsernameContext: React.createContext(null) },
-    './username': { ensureUsername: () => (assignedUsername ??= 'unconditional_test') },
+    './username': {
+      pickUsernamePrompt: () => "What's the last thing you ate?",
+      readStoredUsername: () => assignedUsername,
+      saveUsername: value => (assignedUsername = value),
+    },
+    './UsernameCreation': { default: ({ onConfirm }) => React.createElement('button', { type: 'button', onClick: () => onConfirm('Unconditional_Guava') }, 'CONTINUE') },
     '../auctioneer/generateAuctionList': loadTs('app/auctioneer/generateAuctionList.ts', {}),
     '../auctioneer/items.json': { default: require('../app/auctioneer/items.json') },
     '../auctioneer/proceeds': loadTs('app/auctioneer/proceeds.ts', {}),
@@ -340,16 +362,19 @@ test('Skipping during Shot 8 or Shot 9 transitions directly to gameplay without 
     }
   }
 
-  // Play -> Skip intro -> FUND
+  // Play -> Skip intro -> FUND -> Username Creation -> Shot 8
   findButton('Play', render()[1])();
   findButton('Skip', render()[1])();
   await findButton('FUND', render()[1])();
+  assert.equal(assignedUsername, null, 'FUND must wait for player username confirmation');
+  findButton('CONTINUE', render()[1])();
+  assert.equal(assignedUsername, 'Unconditional_Guava');
 
   const [shot8Scene, shot8Section] = render();
   const initialBeneficiaries = shot8Scene.props['data-mission-beneficiaries'];
   const initialTarget = shot8Scene.props['data-funding-target'];
   assert.ok(initialBeneficiaries, 'FUND must assign beneficiaries');
-  assert.equal(shot8Section.props['data-briefing-shot'], '8', 'FUND must start on Shot 8');
+  assert.equal(shot8Section.props['data-briefing-shot'], '8', 'confirming username must start Shot 8');
   assert.equal(startMissionBriefingCalls, 0, 'Shot 8 dark backdrop must not prematurely start Shot 9 3D orbit');
   assert.equal(decisions.length, 1, 'FUND must submit exactly one decision');
 

@@ -1,20 +1,20 @@
 'use client';
 
 import { createContext, useContext } from 'react';
+import { formatUsername, readStoredUsername } from './username';
 
 export const PlayerUsernameContext = createContext<string | null>(null);
 
 export function usePlayerUsername(): string | null {
-  return useContext(PlayerUsernameContext);
+  const contextUsername = useContext(PlayerUsernameContext);
+  const raw = contextUsername ?? readStoredUsername();
+  if (!raw) return null;
+  return formatUsername(raw) || raw;
 }
 
 export function EpisodePlayerUsername() {
-  const username = usePlayerUsername();
-  if (!username) return null;
-  const displayName = username
-    .split('_')
-    .map(part => (part ? part[0].toUpperCase() + part.slice(1).toLowerCase() : part))
-    .join('_');
+  const displayName = usePlayerUsername();
+  if (!displayName) return null;
   return (
     <p
       id="episode-player-username"
@@ -24,5 +24,18 @@ export function EpisodePlayerUsername() {
     >
       {displayName}
     </p>
+  );
+}
+
+export function PlayerProfileUsernameRow() {
+  const displayName = usePlayerUsername();
+  if (!displayName) return null;
+  return (
+    <div>
+      <dt>Player</dt>
+      <dd id="venus-player-username" title={displayName}>
+        {displayName}
+      </dd>
+    </div>
   );
 }
