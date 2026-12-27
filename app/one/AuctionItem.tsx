@@ -13,13 +13,20 @@ export const AuctionContext = createContext<typeof catalogue>([]);
 
 export default function AuctionItem() {
   const [index, setIndex] = useState(0);
+  const [powerReaction, setPowerReaction] = useState<{ playing: boolean; analyser: AnalyserNode | null }>({ playing: false, analyser: null });
   const [nepaOutage, setNepaOutage] = useState(false);
   const [paused, setPaused] = useState(false);
   const [gameOver, setGameOver] = useState(false);
   const [cupidOwnedIds, setCupidOwnedIds] = useState<string[]>([]);
   const items = useContext(AuctionContext);
+  const tutorialAnnouncement = useRef<{ id: string; token: number } | null>(null);
+  const announcementEnded = () => {
+    const request = tutorialAnnouncement.current;
+    tutorialAnnouncement.current = null;
+    if (request) window.dispatchEvent(new CustomEvent('venus-tutorial-announcement-ended', { detail: request }));
+  };
   const { player, setPlaying, playing, active, captions, loading, error, read, stop, analyser, muted } =
-    useAuctioneer(undefined, { enableOutdoorPa: true });
+    useAuctioneer(announcementEnded, { enableOutdoorPa: true });
   const nepaResumeIdRef = useRef<string | null>(null);
   const activeRef = useRef(active);
   const pausedRef = useRef(paused);
@@ -32,6 +39,50 @@ export default function AuctionItem() {
   gameOverRef.current = gameOver;
   cupidOwnedRef.current = cupidOwnedIds;
   readRef.current = read;
+
+  useEffect(() => {
+    const announce = (event: Event) => {
+      const detail = (event as CustomEvent<{ id: string; token: number }>).detail;
+      if (!detail?.id || !items.some(item => item.price_id === detail.id)) return;
+      tutorialAnnouncement.current = detail;
+      nepaResumeIdRef.current = null;
+      void readRef.current?.(detail.id, { tutorial: true });
+    };
+    const clear = () => { tutorialAnnouncement.current = null; };
+    const visibility = () => {
+      if (!tutorialAnnouncement.current || !player.current?.src) return;
+      if (document.hidden) player.current.pause();
+      else if (!pausedRef.current) void player.current.play().catch(() => {});
+    };
+    document.addEventListener('visibilitychange', visibility);
+    window.addEventListener('venus-tutorial-announcement', announce);
+    window.addEventListener('venus-tutorial-announcement-stop', clear);
+    return () => { document.removeEventListener('visibilitychange', visibility); window.removeEventListener('venus-tutorial-announcement', announce); window.removeEventListener('venus-tutorial-announcement-stop', clear); };
+  }, [items]);
+  useEffect(() => {
+    if (error && tutorialAnnouncement.current) window.dispatchEvent(new CustomEvent('venus-tutorial-announcement-error', {
+      detail: { ...tutorialAnnouncement.current, message: error },
+    }));
+  }, [error]);
+
+  useEffect(() => {
+    const reaction = (event: Event) => {
+      const detail = (event as CustomEvent<{ state?: string; playing: boolean; analyser?: AnalyserNode }>).detail;
+      setPowerReaction({ playing: detail?.state === 'on' && detail.playing, analyser: detail?.analyser ?? null });
+    };
+    window.addEventListener('venus-radio-power-reaction', reaction);
+    return () => window.removeEventListener('venus-radio-power-reaction', reaction);
+  }, []);
+  useEffect(() => {
+    const beginAuction = (event: Event) => {
+      const detail = (event as CustomEvent<{ replaying: boolean }>).detail;
+      if (detail?.replaying || pausedRef.current || gameOverRef.current) return;
+      const item = items[index < items.length ? index : 0];
+      if (item) void readRef.current?.(item.price_id);
+    };
+    window.addEventListener('venus-tutorial-finished', beginAuction);
+    return () => window.removeEventListener('venus-tutorial-finished', beginAuction);
+  }, [items, index]);
 
   useEffect(() => {
     setIndex(0);
@@ -48,20 +99,22 @@ export default function AuctionItem() {
     const handlePause = () => {
       setPaused(true);
       nepaResumeIdRef.current = null;
-      stop?.();
+      if (tutorialAnnouncement.current) player.current?.pause(); else stop?.();
     };
     const handleResume = () => {
       if (!document.body.classList.contains('episode-info-modal-open')) {
         setPaused(false);
+        if (tutorialAnnouncement.current && player.current?.src) void player.current.play().catch(() => {});
       }
     };
     const handleModalOpen = () => {
       setPaused(true);
       nepaResumeIdRef.current = null;
-      stop?.();
+      if (tutorialAnnouncement.current) player.current?.pause(); else stop?.();
     };
     const handleModalClose = () => {
       setPaused(false);
+      if (tutorialAnnouncement.current && player.current?.src) void player.current.play().catch(() => {});
     };
     const handleGameOver = () => {
       setGameOver(true);
@@ -185,8 +238,8 @@ export default function AuctionItem() {
         {error && <p role="alert">{error}</p>}
       </aside>
       <RestitutionRadioHud
-        analyser={analyser ?? null}
-        speaking={Boolean(playing && !nepaOutage && !paused && !gameOver && !muted)}
+        analyser={powerReaction.analyser ?? analyser ?? null}
+        speaking={Boolean(((playing && !muted) || powerReaction.playing) && !nepaOutage && !paused && !gameOver)}
         offAir={nepaOutage}
         paused={paused || gameOver}
       />

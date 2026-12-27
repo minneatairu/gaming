@@ -23,10 +23,14 @@ export default function EpisodeExperience() {
         <span className="gameplay-tutorial-label" role="status">TUTORIAL · 1/5</span>
         <div id="gameplay-tutorial-prompt" role="status" aria-live="polite" aria-atomic="true" data-visible="false" aria-hidden="true">
           <p id="gameplay-tutorial-instruction" />
+          <p id="gameplay-tutorial-explanation" />
           <div id="gameplay-tutorial-keycaps" />
+          <p id="gameplay-tutorial-audio-status" />
+          <button id="gameplay-tutorial-audio-retry" type="button" hidden>Play announcement</button>
         </div>
         <button id="skip-gameplay-tutorial" type="button">SKIP TUTORIAL <kbd id="gameplay-tutorial-skip-hint" hidden>View</kbd></button>
       </div>
+      <div id="tutorial-gameplay-announcement" role="status" aria-live="polite" hidden>LET THE AUCTION BEGIN.</div>
       <div id="idia-directions" aria-label="Move Venus" role="group" hidden>
         {['Up', 'Left', 'Down', 'Right'].map((direction, i) => (
           <GameButton size="icon" type="button" key={direction} data-move={`Arrow${direction}`} aria-label={direction}>{'↑←↓→'[i]}</GameButton>

@@ -99,6 +99,10 @@ export function useAuctioneer(onEnd?: () => void, options?: UseAuctioneerOptions
   const enableOutdoorPa = Boolean(options?.enableOutdoorPa);
   const player = useRef<HTMLAudioElement>(null);
   const current = useRef<AbortController | null>(null);
+  const tutorialLocked = useRef(false);
+  const activeId = useRef('');
+  const replayAudio = useRef<{ id: string; time: number } | null>(null);
+  const replayWasActive = useRef(false);
   const [active, setActive] = useState('');
   const [captions, setCaptions] = useState(true);
   const [playing, setPlaying] = useState(false);
@@ -129,39 +133,65 @@ export function useAuctioneer(onEnd?: () => void, options?: UseAuctioneerOptions
     };
   }, []);
 
-  const stop = useCallback(() => {
+  const stop = useCallback((force = false) => {
+    if (tutorialLocked.current && !force) return;
+    tutorialLocked.current = false;
     current.current?.abort();
     current.current = null;
     setLoading(false);
     setPlaying(false);
     setActive('');
+    activeId.current = '';
     setError(undefined);
   }, []);
 
   useEffect(() => {
     if (!enableOutdoorPa) return;
     const handleTutorialChange = (event: Event) => {
-      if ((event as CustomEvent<{ active: boolean }>).detail?.active) stop();
+      const detail = (event as CustomEvent<{ active: boolean; stage: number; replaying: boolean }>).detail;
+      if (detail?.active && detail.replaying && !replayWasActive.current) {
+        const audio = player.current;
+        replayAudio.current = activeId.current && audio && !audio.paused
+          ? { id: activeId.current, time: audio.currentTime || 0 } : null;
+        replayWasActive.current = true;
+      }
+      // Inactive handoff/refresh notifications must not stop an ordinary auction.
+      if (detail?.active || tutorialLocked.current) {
+        if (!detail?.active || detail.stage !== 2 || !tutorialLocked.current) stop(true);
+      }
+      if (!detail?.active && replayWasActive.current) {
+        replayWasActive.current = false;
+        const saved = replayAudio.current; replayAudio.current = null;
+        if (saved) void read(saved.id, { resumeAt: saved.time });
+      }
     };
+    const stopTutorial = () => stop(true);
     window.addEventListener('venus-tutorial-change', handleTutorialChange);
-    return () => window.removeEventListener('venus-tutorial-change', handleTutorialChange);
+    window.addEventListener('venus-tutorial-announcement-stop', stopTutorial);
+    return () => { window.removeEventListener('venus-tutorial-change', handleTutorialChange); window.removeEventListener('venus-tutorial-announcement-stop', stopTutorial); };
   }, [enableOutdoorPa, stop]);
 
-  async function read(id: string) {
-    stop();
-    if (enableOutdoorPa && document.querySelector('.episode-one')?.getAttribute('data-tutorial-active') === 'true') return;
+  async function read(id: string, request: { tutorial?: boolean; resumeAt?: number } = {}) {
+    const root = document.querySelector('.episode-one');
+    const inTutorial = enableOutdoorPa && root?.getAttribute('data-tutorial-active') === 'true';
+    if (tutorialLocked.current && !request.tutorial) return;
+    if (request.tutorial && (!inTutorial || root?.getAttribute('data-tutorial-stage') !== '2' || root?.getAttribute('data-tutorial-bronze') !== id)) return;
+    if (inTutorial && !request.tutorial) return;
+    stop(true);
+    tutorialLocked.current = Boolean(request.tutorial);
     const audio = player.current;
-    if (!audio || id === active) return;
+    if (!audio || (id === active && !request.tutorial && request.resumeAt === undefined)) { tutorialLocked.current = false; return; }
     // Unlock Web Audio synchronously while still inside the click gesture.
     const ctx = primeAudioContext(audio);
     const controller = new AbortController();
     current.current = controller;
     const { signal } = controller;
     setActive(id);
+    activeId.current = id;
     setLoading(true);
     function fail(message: string) {
       if (signal.aborted) return;
-      stop();
+      stop(true);
       setError(message);
     }
     try {
@@ -183,7 +213,8 @@ export function useAuctioneer(onEnd?: () => void, options?: UseAuctioneerOptions
         URL.revokeObjectURL(url);
       }, { once: true });
       audio.addEventListener('ended', () => {
-        stop();
+        if (signal.aborted) return;
+        stop(true);
         onEnd?.();
       }, { signal });
       audio.addEventListener('error', () => fail('Unable to play this recording.'), { signal });
@@ -201,6 +232,9 @@ export function useAuctioneer(onEnd?: () => void, options?: UseAuctioneerOptions
       if (graph) {
         setAnalyser(graph.analyser);
       }
+      if (request.resumeAt !== undefined) audio.addEventListener('loadedmetadata', () => {
+        audio.currentTime = Math.min(request.resumeAt || 0, Number.isFinite(audio.duration) ? audio.duration : Infinity);
+      }, { once: true, signal });
       audio.src = url;
       await audio.play();
       if (!signal.aborted) setLoading(false);

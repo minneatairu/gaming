@@ -1,4 +1,5 @@
-import { createGameplayTutorial, renderTutorialState } from '/episode-one/gameplay-tutorial.js?v=phase2';
+import { createTutorialScenario } from '/episode-one/tutorial-scenario.js?v=phase4';
+import { createGameplayTutorial, renderTutorialState } from '/episode-one/gameplay-tutorial.js?v=phase4';
 import { createGumAudio } from '/episode-one/gum-audio.js?v=realistic-pop-only';
 import { createBblCinematic } from '/episode-one/bbl-cinematic.js?v=realistic-door-v1';
 import { createClinicDoor } from '/episode-one/clinic-door.js?v=reflective-sliding-door-v1';
@@ -11,7 +12,7 @@ import { createMissionGuidance } from '/episode-one/mission-guidance.js?v=subtit
 import { createCharacterContacts } from '/episode-one/character-contacts.js?v=seated-blockade-v1';
 import { createCupidEncirclement } from '/episode-one/cupid-encirclement.js?v=cupid-collect-v1';
 import { createCupidEncirclementAudio } from '/episode-one/cupid-encirclement-audio.js?v=restitution-fm-v4';
-import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js?v=45-105';
+import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js?v=tutorial-controlled-v1';
 import { createStreetAudio } from '/episode-one/street-audio.js';
 import { publishRestitutionPaPose } from '/episode-one/restitution-pa-audio.js?v=restitution-pa-v1';
 import { createIgunStreet } from '/episode-one/igun-street.js?v=checkerboard-sign-v1';
@@ -23,7 +24,7 @@ import { createPopulation } from '/episode-one/population.js?v=hud-hierarchy-v1'
 import { readPreferences, volume } from '/episode-one/preferences.js?v=nepa';
 import { setupSettings } from '/episode-one/settings.js?v=shared-menu-v1';
 import { separateCupids } from '/episode-one/cupid-collisions.js?v=street';
-import { createFundPickups } from '/episode-one/fund-pickups.js?v=starred-bronzes-v1';
+import { createFundPickups } from '/episode-one/fund-pickups.js?v=tutorial-replay-v1';
 import { characterShadow } from '/episode-one/character-shadow.js';
 import { createMetalEnvironment, addCupidLighting, applySceneToneMapping, DESKTOP_GROUND_LEVEL } from '/episode-one/scene-look.js?v=nepa-fill';
 import { createIdiaShadowFollow } from '/episode-one/idia-shadow-follow.js?v=20261018';
@@ -217,11 +218,27 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
         // 2. Scene Setup
         const container = document.getElementById('canvas-container');
         const sceneRoot = container.closest('.episode-one');
+        let tutorialScenario = null;
+        let tutorialMapMarker = null, tutorialBronze = null, tutorialGuard = null, savedTutorialGuard = null;
+        let tutorialPowerState = null, replayPickups = null;
+        let powerReactionDuration = 0;
+        let wasTutorialActive = false;
+        let practiceChimeNodes = [];
         const tutorial = createGameplayTutorial({
             getStorage: () => window.localStorage,
             onChange: snapshot => {
                 renderTutorialState(sceneRoot, snapshot);
+                tutorialScenario?.sync(snapshot);
+                if (!snapshot.active && replayPickups) {
+                    updateFundPickups = replayPickups; replayPickups = null;
+                    updateFundPickups.setVisible(true);
+                }
                 window.dispatchEvent(new CustomEvent('venus-tutorial-change', { detail: snapshot }));
+                if (wasTutorialActive && !snapshot.active) {
+                    window.dispatchEvent(new CustomEvent('venus-tutorial-finished', { detail: snapshot }));
+                    clock.getDelta();
+                }
+                wasTutorialActive = snapshot.active;
             },
         });
         sceneRoot.querySelector('#skip-gameplay-tutorial')?.addEventListener('click', () => {
@@ -230,6 +247,16 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
                 syncMissionGuidance();
             }
         });
+        sceneRoot.querySelector('#gameplay-tutorial-audio-retry')?.addEventListener('click', () => tutorialScenario?.retry());
+        window.addEventListener('venus-tutorial-announcement-ended', event => {
+            tutorialScenario?.announcementEnded(event.detail?.id, event.detail?.token);
+        });
+        window.addEventListener('venus-tutorial-announcement-error', event => {
+            tutorialScenario?.announcementFailed(event.detail?.id, event.detail?.token, event.detail?.message);
+        });
+        window.addEventListener('pagehide', () => { if (tutorial.active && tutorial.snapshot.replaying) tutorial.dismiss(); else tutorialScenario?.dispose(); });
+        window.addEventListener('venus-replay-tutorial', () => requestAnimationFrame(() => replayGameplayTutorial()));
+        document.addEventListener('visibilitychange', () => { if (tutorial.active) clock.getDelta(); });
         window.addEventListener('keydown', () => tutorial.setInputMode('keyboard'), { capture: true });
         container.addEventListener('pointerdown', () => tutorial.setInputMode('keyboard'), { passive: true });
         container.addEventListener('pointermove', event => {
@@ -537,7 +564,13 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
         });
 
         function attemptAuctionPickup(lot) {
-            if (tutorial.active || bblCinematic?.active || fundDialog.dataset.phase === 'decision') return false;
+            if (tutorial.active) {
+                if (tutorial.snapshot.stage !== 3) return false;
+                const actor = idiaPlayer.visibleModel?.position;
+                const nearby = actor && updateFundPickups?.getNearbyCandidates(actor, tutorialBronze?.id, 11.5).some(item => item.id === lot.id);
+                return tutorialScenario?.collect(lot, Boolean(nearby)) ?? false;
+            }
+            if (bblCinematic?.active || fundDialog.dataset.phase === 'decision') return false;
             const result = auctionChances.select(lot.id);
             if (result.kind === 'ignored') return false;
             if (result.kind === 'collected') {
@@ -682,8 +715,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
             }
         }
         fundDialog.addEventListener('bronze-sold', ({ detail }) => {
-            addBallToCollectionVehicle();
-            addFrancBundles(detail.amountUSD);
+            if (!detail.practice) { addBallToCollectionVehicle(); addFrancBundles(detail.amountUSD); }
             pickupAmount.textContent = detail.amount;
             pickupAmount.toggleAttribute('data-funding-outcome', Boolean(detail.outcome) && !settings.reduced);
             clearTimeout(pickupAmountTimer);
@@ -691,7 +723,8 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
                 pickupAmount.textContent = '';
                 pickupAmount.removeAttribute('data-funding-outcome');
             }, 1800);
-            playPickupChime();
+            const chime = playPickupChime();
+            if (detail.practice) { practiceChimeNodes = chime || []; return; }
             devBalanceStats.objectsLiquidated += 1;
             if (typeof detail.totalProceedsUSD === 'number') {
                 devBalanceStats.totalProceedsUSD = detail.totalProceedsUSD;
@@ -1226,8 +1259,10 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
             window.dispatchEvent(new CustomEvent('venus-power-change', { detail: { blackout } }));
         }
         const advancePower = createPowerCycle(applyStreetPower, state => {
-            notify(state);
-            if (state === 'off') behaviorCoach.onPowerOutage();
+            if (!tutorial.active) {
+                notify(state);
+                if (state === 'off') behaviorCoach.onPowerOutage();
+            }
             playPowerAudio?.(state, settings.streetSound && globalVolume ? masterGainNode : null);
         });
         // Apply the initial power state before the first rendered frame so dark starts never flicker from lit to dark.
@@ -1239,7 +1274,10 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
                 if (AudioCtxClass) {
                     try {
                         audioCtx = new AudioCtxClass();
-                        playPowerAudio = createPowerAudio(audioCtx, trackSceneAudioNode);
+                        playPowerAudio = createPowerAudio(audioCtx, trackSceneAudioNode, detail => {
+                            if (detail.state === 'on' && detail.playing) powerReactionDuration = detail.duration || 0;
+                            window.dispatchEvent(new CustomEvent('venus-radio-power-reaction', { detail }));
+                        });
                         masterGainNode = audioCtx.createGain();
                         masterGainNode.connect(audioCtx.destination);
                         masterGainNode.gain.value = performanceNoticeTimeout === null ? globalVolume : 0;
@@ -1418,6 +1456,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
 
         function playPickupChime() {
             if (audioCtx?.state !== 'running' || !masterGainNode || !globalVolume) return;
+            const created = [];
             const now = audioCtx.currentTime;
             const notes = [
                 // A low accent, then a rising arpeggio that resolves into a chord.
@@ -1434,6 +1473,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
                 const end = start + duration;
                 const tone = trackSceneAudioNode(audioCtx.createOscillator());
                 const envelope = audioCtx.createGain();
+                created.push(tone);
                 tone.type = type;
                 tone.frequency.value = frequency;
                 envelope.gain.setValueAtTime(0.001, start);
@@ -1443,6 +1483,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
                 tone.start(start);
                 tone.stop(end);
             }
+            return created;
         }
 
         function playStarMarkChime(marked = true) {
@@ -2548,6 +2589,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
 
         function updateReadableSign() {
             const actor = readingActor();
+            if (tutorial.active && tutorial.snapshot.stage !== 3) { interactionPrompts.hide(); return; }
             if (!actor) {
                 visibleSign = null;
                 visibleSignCandidates = [];
@@ -2562,6 +2604,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
 
         function updateInteractionPrompts() {
             const actor = readingActor();
+            if (tutorial.active && tutorial.snapshot.stage !== 3) { interactionPrompts.hide(); return; }
             if (!actor) {
                 interactionPrompts.hide();
                 return;
@@ -2611,21 +2654,21 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
 
             // 2. Benin Bronzes within liquidation / discovery marking reach.
             if (!exploring && updateFundPickups && fundDialog.dataset.phase !== 'decision' && fundDialog.dataset.phase !== 'complete') {
-                const nearbyBronzes = updateFundPickups.getNearbyCandidates?.(actorPos, auctionPanel.dataset.announcing, 11.5) ?? [];
+                const nearbyBronzes = updateFundPickups.getNearbyCandidates?.(actorPos, tutorial.active ? tutorialBronze?.id : auctionPanel.dataset.announcing, 11.5) ?? [];
                 const secondaryKey = gameplayInputMode === 'gamepad' ? 'X' : 'F';
                 for (const item of nearbyBronzes) {
                     const isStarred = starredBronzes.isMarked(item.id);
                     candidates.push({
                         id: `bronze-${item.id}`,
                         kind: 'bronze',
-                        key: 'E',
+                        key: tutorial.active && gameplayInputMode === 'gamepad' ? 'X' : 'E',
                         label: 'Liquidate',
                         position: { x: item.x, y: item.y, z: item.z },
                         distance: item.distance,
                         range: 11.5,
                         priority: item.announced ? 0.58 : 0.34,
                         onTrigger: () => updateFundPickups.collectById(item.id),
-                        secondary: {
+                        secondary: tutorial.active ? null : {
                             key: secondaryKey,
                             label: isStarred ? 'Unmark Location' : 'Mark Location',
                             iconHtml: starIconSvg({ filled: isStarred, size: 15 }),
@@ -2701,7 +2744,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
                 active: true,
                 actorPos,
                 actorYaw: actor.rotation?.y,
-                candidates,
+                candidates: tutorial.active ? candidates.filter(candidate => candidate.kind === 'bronze') : candidates,
             });
         }
 
@@ -2749,7 +2792,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
             gameplayInputMode = 'keyboard';
             if (event.code === 'KeyE') {
                 const activePrompt = interactionPrompts.getActive();
-                if (activePrompt?.key === 'E' && interactionPrompts.triggerActive()) {
+                if ((activePrompt?.key === 'E' || (tutorial.active && activePrompt?.kind === 'bronze')) && interactionPrompts.triggerActive()) {
                     event.preventDefault();
                 }
                 return;
@@ -3181,10 +3224,13 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
                 settingsController.openPause();
                 return;
             }
+            if (mapJustPressed && tutorial.active) { sceneRoot.querySelector('#skip-gameplay-tutorial')?.click(); return; }
             if (mapJustPressed && !tacticalMap.isOpen && canOpenTacticalMap()) {
                 tacticalMap.open({ source: 'gamepad' });
                 return;
             }
+            if (markJustPressed && tutorial.active && tutorial.snapshot.stage === 2 && tutorial.snapshot.announcementError) { tutorialScenario?.retry(); return; }
+            if (markJustPressed && tutorial.active && tutorial.snapshot.stage === 3) { interactionPrompts.triggerActive(); return; }
             if (markJustPressed && !tacticalMap.isOpen && readingActor()) {
                 const activePrompt = interactionPrompts.getActive();
                 if (activePrompt?.secondary) {
@@ -4069,6 +4115,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
                 return;
             }
             if (typeof sceneEntry !== 'undefined' && !sceneEntry.isConnected) {
+                tutorialScenario?.dispose();
                 if (streetAudio) stopStreetAudio();
                 return;
             }
@@ -4160,7 +4207,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
             pollTacticalMapGamepadTrigger();
 
             const delta = clock.getDelta();
-            tutorial.update(Math.min(delta, 0.1));
+            tutorial.update(delta);
             if (!settings.reduced) {
                 for (const passenger of collectionPassengers) {
                     if (passenger.model.visible) passenger.advance?.(Math.min(delta, 0.1));
@@ -4227,7 +4274,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
                 const x = guard.encirclementManaged && guard.previousPosition ? guard.previousPosition.x : position?.x;
                 const z = guard.encirclementManaged && guard.previousPosition ? guard.previousPosition.z : position?.z;
                 const phase = guard.walkAction?.time;
-                guard.update(Math.min(delta, 0.1), guards, cupidsResting);
+                guard.update(Math.min(delta, 0.1), guards, cupidsResting && !guard.tutorialHostile);
                 if (guard.model?.visible && guard.walkAction && !guard.handoffMotion &&
                     (guard.state === 'walking' || guard.state === 'entering') &&
                     Math.hypot(position.x - x, position.z - z) > delta * 0.1) {
@@ -4293,6 +4340,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
                 finishCupidEntrance();
             }
 
+            if (tutorial.active) updateTutorialWorld(delta);
             const focusFinished = updateCameraFocus(delta);
             idiaPlayer.update(delta);
             contacts.recover(idiaPlayer);
@@ -4772,6 +4820,153 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
             return snap;
         }
 
+        function clearTutorialMarker() {
+            tutorialMapMarker?.remove(); tutorialMapMarker = null;
+            sceneRoot.removeAttribute('data-tutorial-bronze');
+        }
+        function endTutorialThreat() {
+            if (!tutorialGuard || !savedTutorialGuard) return;
+            const guard = tutorialGuard, saved = savedTutorialGuard;
+            if (!saved.navAgent && guard.navAgent) { navigationCrowd?.removeAgent(guard.navAgent); guard.navAgent = null; }
+            guard.model.position.copy(saved.position); guard.model.rotation.y = saved.yaw;
+            guard.targetPosition.copy(saved.target);
+            for (const key of ['state', 'hasLanded', 'entryDelay', 'groupPatternTarget', 'guardResting', 'observingVenus', 'passiveYieldTarget', 'walkSpeed']) guard[key] = saved[key];
+            guard.model.visible = saved.visible; guard.tutorialHostile = false;
+            guard.navAgent?.teleport(saved.position); guard.navRequestedTarget = null;
+            if (guard.state === 'walking') { guard.sitIdleAction?.stop(); guard.walkAction?.play(); }
+            else if (guard.state === 'resting') { guard.walkAction?.stop(); guard.sitIdleAction?.play(); }
+            requestGuardNavigationTarget(guard, saved.target);
+            tutorialGuard = savedTutorialGuard = null;
+        }
+        function beginTutorialThreat() {
+            if (tutorialGuard) return;
+            const player = idiaPlayer.visibleModel?.position;
+            const guard = guards.find(g => g.model && !g.performanceRetired);
+            if (!player || !guard) return;
+            let spawn = null;
+            for (let i = 0; i < 48; i++) {
+                const radius = 20 + Math.floor(i / 16) * 20;
+                const point = new THREE.Vector3(player.x + Math.sin(i * Math.PI / 8) * radius, guard.groundY, player.z + Math.cos(i * Math.PI / 8) * radius);
+                if (street.canWalk(point, point)) { spawn = point; break; }
+            }
+            if (!spawn) return;
+            savedTutorialGuard = { position: guard.model.position.clone(), yaw: guard.model.rotation.y, target: guard.targetPosition.clone(), visible: guard.model.visible, navAgent: guard.navAgent };
+            for (const key of ['state', 'hasLanded', 'entryDelay', 'groupPatternTarget', 'guardResting', 'observingVenus', 'passiveYieldTarget', 'walkSpeed']) savedTutorialGuard[key] = guard[key];
+            tutorialGuard = guard;
+            guard.model.position.copy(spawn); guard.model.visible = true;
+            guard.state = 'walking'; guard.hasLanded = true; guard.tutorialHostile = true;
+            guard.groupPatternTarget = true; guard.guardResting = false; guard.observingVenus = false; guard.passiveYieldTarget = null;
+            guard.walkSpeed = Math.min(guard.walkSpeed, idiaPlayer.walkSpeed * .65);
+            guard.sitIdleAction?.stop(); guard.walkAction?.play();
+            registerGuardWithNavigation(guard); guard.navAgent?.teleport(spawn); guard.navRequestedTarget = null;
+            tutorial.startThreat(Math.hypot(spawn.x - player.x, spawn.z - player.z));
+        }
+        function ensureTutorialScenario() {
+            if (tutorialScenario) return;
+            tutorialScenario = createTutorialScenario({
+                tutorial,
+                ensurePickups: () => {
+                    updateFundPickups ??= createFundPickups(THREE, rotatingWorld, GROUND_LEVEL, sceneRoot, camera, auctionLots, street.pickupPositions,
+                        attemptAuctionPickup, undefined, null, auctionChances.valid.map(lot => lot.id), { automaticCollection: false });
+                },
+                chooseTarget: () => {
+                    const player = idiaPlayer.visibleModel.position;
+                    const targets = updateFundPickups.getTargets().sort((a, b) => Math.hypot(a.x - player.x, a.z - player.z) - Math.hypot(b.x - player.x, b.z - player.z));
+                    const position = targets[0];
+                    tutorialBronze = position ? { ...auctionLots.find(lot => lot.id === position.id), ...position } : null;
+                    return tutorialBronze;
+                },
+                announce: (id, token) => {
+                    sceneRoot.dataset.tutorialBronze = id;
+                    window.dispatchEvent(new CustomEvent('venus-tutorial-announcement', { detail: { id, token } }));
+                },
+                stopAnnouncement: () => window.dispatchEvent(new Event('venus-tutorial-announcement-stop')),
+                showMarker: () => {
+                    sceneRoot.dataset.tutorialBronze = tutorialBronze.id;
+                    tutorialMapMarker = document.createElement('span');
+                    tutorialMapMarker.className = 'episode-map-starred-bronze tutorial-bronze-marker';
+                    tutorialMapMarker.textContent = '◇'; tutorialMapMarker.setAttribute('aria-label', 'Tutorial Bronze');
+                    document.getElementById('map-starred-tracker')?.append(tutorialMapMarker);
+                },
+                clearMarker: clearTutorialMarker,
+                showPractice: lot => {
+                    updateFundPickups.sparkleById(lot.id, { reduced: settings.reduced });
+                    window.dispatchEvent(new CustomEvent('venus-tutorial-practice', { detail: lot }));
+                    fundDialog.dispatchEvent(new CustomEvent('bronze-sold', { detail: { practice: true, amount: lot.price, amountUSD: lot.amount } }));
+                },
+                clearPractice: () => {
+                    window.dispatchEvent(new CustomEvent('venus-tutorial-practice', { detail: null }));
+                    clearTimeout(pickupAmountTimer); pickupAmount.textContent = '';
+                    for (const tone of practiceChimeNodes) { try { tone.stop(); tone.disconnect(); } catch {} }
+                    practiceChimeNodes = [];
+                },
+                clearPickups: () => { updateFundPickups?.clear(); updateFundPickups = null; interactionPrompts.hide(); },
+                beginThreat: beginTutorialThreat,
+                tickThreat: delta => {
+                    beginTutorialThreat();
+                    const player = idiaPlayer.visibleModel?.position;
+                    if (!tutorialGuard || !player) return;
+                    tutorialGuard.targetPosition.copy(player); tutorialGuard.targetPosition.y = tutorialGuard.groundY;
+                    requestGuardNavigationTarget(tutorialGuard, tutorialGuard.targetPosition);
+                    const p = tutorialGuard.model.position;
+                    tutorial.observeThreat(Math.hypot(p.x - player.x, p.z - player.z), delta);
+                },
+                endThreat: endTutorialThreat,
+                powerOn: () => { tutorialPowerState = advancePower.capture(); applyStreetPower(false); },
+                startOutage: () => {
+                    powerReactionDuration = 0;
+                    advancePower.controlledOutage(5, () => tutorial.powerRestored(powerReactionDuration));
+                },
+                tickPower: delta => advancePower(delta),
+                restorePower: () => {
+                    playPowerAudio?.stop?.();
+                    if (tutorial.snapshot.stage === 5) advancePower.cancelControlledOutage();
+                    else if (tutorialPowerState !== null) advancePower.restore(tutorialPowerState);
+                    tutorialPowerState = null;
+                },
+            });
+        }
+        function updateTutorialWorld(delta) {
+            const stage = tutorial.snapshot.stage;
+            if ((stage === 2 || stage === 3) && updateFundPickups && idiaPlayer.visibleModel) {
+                const player = idiaPlayer.visibleModel.position;
+                const target = tutorialBronze;
+                updateFundPickups(player, idiaPlayer.footHeight, stage === 3 ? target?.id : '', settings.reduced, pickupPointer, Math.min(delta, .1));
+                if (stage === 3 && target) {
+                    tutorial.nearBronze(Math.hypot(player.x - target.x, player.z - target.z) <= 11.5);
+                    if (tutorialMapMarker) {
+                        const local = street.local(target), projection = minimapCartography.project(local.x, local.z, 8);
+                        tutorialMapMarker.style.left = projection.left + '%'; tutorialMapMarker.style.top = projection.top + '%';
+                        tutorialMapMarker.hidden = !projection.visible;
+                    }
+                }
+            }
+            tutorialScenario?.update(delta);
+        }
+
+        export function replayGameplayTutorial() {
+            if (tutorial.active || !auctionPanel || episodeStartedAt === null || gameOver || exploring ||
+                roundAdvancePending || auctionChances?.remainingCount() === 0 ||
+                introCinematic?.active || bblCinematic?.active || activeCupidCardGuardId !== null || idiaIdCamera ||
+                sceneEntry.getAttribute('aria-hidden') === 'true' || fundDialog?.open ||
+                fundDialog?.dataset?.phase === 'decision' || fundDialog?.dataset?.phase === 'complete') return false;
+            // Retain the live pickup instance, including removed lots and local animations.
+            replayPickups = updateFundPickups;
+            replayPickups?.setVisible(false);
+            updateFundPickups = null;
+            tutorialScenario = null;
+            ensureTutorialScenario();
+            document.getElementById('how-to-play-modal')?.close();
+            settingsController?.resume({ sound: false, immediate: true });
+            manuallyPaused = false;
+            syncScenePause();
+            idiaPlayer.clearInput();
+            interactionPrompts.hide();
+            tutorial.replay();
+            clock.getDelta();
+            return true;
+        }
+
         export function getGameplayTutorial() { return tutorial; }
 
         export function beginGameplayHandoff() {
@@ -4882,13 +5077,16 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
             if (!auctionPanel) throw new Error('Auction panel unavailable');
             starredBronzes.clear();
             updateStarredMapMarkers();
+            auctionLots = JSON.parse(auctionPanel.dataset.pickups);
+            showAuctionTargets();
+            ensureTutorialScenario();
+            sceneRoot.dataset.gameplayReady = 'true';
+            window.dispatchEvent(new Event('venus-gameplay-ready'));
             tutorial.enter({
                 funded: Boolean(sceneEntry.dataset.missionBeneficiaries),
                 retry: sceneEntry.hasAttribute('data-retry'),
                 exploring,
             });
-            auctionLots = JSON.parse(auctionPanel.dataset.pickups);
-            showAuctionTargets();
             syncMissionGuidance();
             updateSceneMapPositions(0, { snap: true });
             ensureAnimateLoop();

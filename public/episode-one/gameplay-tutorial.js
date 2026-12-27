@@ -1,7 +1,7 @@
 export const TUTORIAL_STORAGE_KEY = 'igun-street-tutorial-v1';
 export const TUTORIAL_HUD = Object.freeze([
   'mission-clock', 'nepa', 'funding', 'penalties', 'radio', 'minimap',
-  'powerups', 'auction', 'objectives',
+  'powerups', 'auction', 'objectives', 'interaction',
 ]);
 
 // The tutorial is a gameplay state, not a paused scene. Future stages can reveal
@@ -12,6 +12,8 @@ export function createGameplayTutorial({ getStorage = () => globalThis.localStor
   let stage = 1, exerciseIndex = 0, inputMode = 'keyboard';
   let transition = null, remaining = 0;
   let distance = 0, rotation = 0, sprintDistance = 0, sprintSeconds = 0;
+  let targetId = null, announcementError = '', nearBronze = false, feedbackTime = 0, evadeTravel = 0, evadeTime = 0, threatInitialDistance = null, threatTime = 0;
+  let lesson = 'listen', replaying = false, handoffTime = 0;
   const exercises = ['move', 'look', 'sprint', 'jump', 'stage-complete', 'stage2'];
   function resetProgress() { distance = rotation = sprintDistance = sprintSeconds = 0; }
   function advance() {
@@ -19,8 +21,17 @@ export function createGameplayTutorial({ getStorage = () => globalThis.localStor
     remaining = 0.18;
     publish();
   }
+  function goStage(next) {
+    stage = next;
+    transition = null;
+    if (stage === 2) { lesson = 'listen'; revealed.add('radio'); }
+    if (stage === 3) { lesson = 'locate'; revealed.add('minimap'); revealed.add('interaction'); }
+    if (stage === 4) { lesson = 'watch-cupid'; revealed.delete('funding'); revealed.delete('interaction'); }
+    if (stage === 5) { lesson = 'nepa-outage'; revealed.add('nepa'); }
+    publish();
+  }
   function snapshot() {
-    return { status, active: status === 'active', revealedHud: [...revealed], stage, exercise: exercises[exerciseIndex], inputMode, promptVisible: status === 'active' && transition !== 'out' && stage === 1 };
+    return { status, active: status === 'active', revealedHud: [...revealed], stage, exercise: stage === 1 ? exercises[exerciseIndex] : lesson, inputMode, targetId, announcementError, replaying, handoff: handoffTime > 0, promptVisible: status === 'active' && transition !== 'out' && stage <= 5 };
   }
   function publish() { onChange(snapshot()); }
   function storedOutcome() {
@@ -30,19 +41,59 @@ export function createGameplayTutorial({ getStorage = () => globalThis.localStor
     if (status !== 'active') return false;
     status = outcome;
     revealed.clear();
-    try { getStorage()?.setItem(TUTORIAL_STORAGE_KEY, outcome); } catch { /* Session still resumes if storage is unavailable. */ }
+    if (outcome === 'completed') handoffTime = 2.4;
+    try { if (!replaying || !['completed', 'dismissed'].includes(storedOutcome())) getStorage()?.setItem(TUTORIAL_STORAGE_KEY, outcome); } catch { /* Session still resumes if storage is unavailable. */ }
     publish();
     return true;
   }
   return {
     get active() { return status === 'active'; },
     get snapshot() { return snapshot(); },
+    replay() {
+      if (status === 'active') return false;
+      status = 'active'; replaying = true; stage = 1; exerciseIndex = 0; lesson = 'listen';
+      transition = null; remaining = feedbackTime = handoffTime = 0;
+      targetId = null; announcementError = ''; nearBronze = false;
+      evadeTravel = evadeTime = threatTime = 0; threatInitialDistance = null;
+      revealed.clear(); resetProgress(); publish(); return true;
+    },
+    powerRestored(reactionSeconds = 0) {
+      if (status !== 'active' || stage !== 5 || lesson !== 'nepa-outage') return false;
+      lesson = 'nepa-restored'; feedbackTime = Math.max(1.8, reactionSeconds || 0); publish(); return true;
+    },
+    designateBronze(id) { if (status === 'active' && stage === 2 && !targetId) { targetId = id; publish(); } },
+    announcementStarted() { if (status === 'active' && stage === 2 && announcementError) { announcementError = ''; publish(); } },
+    announcementFailed(message) { if (status === 'active' && stage === 2) { announcementError = message; publish(); } },
+    announcementFinished(id) {
+      if (status !== 'active' || stage !== 2 || !targetId || id !== targetId) return false;
+      announcementError = ''; goStage(3); return true;
+    },
+    nearBronze(near) {
+      if (status !== 'active' || stage !== 3 || lesson === 'practice' || lesson === 'correct-bronze') return;
+      if (nearBronze === near) return;
+      nearBronze = near; lesson = near ? 'liquidate' : 'locate'; publish();
+    },
+    practicePickup(id) {
+      if (status !== 'active' || stage !== 3 || lesson === 'practice') return false;
+      if (id !== targetId) { lesson = 'correct-bronze'; feedbackTime = 2; publish(); return false; }
+      lesson = 'practice'; feedbackTime = 2.8; revealed.add('funding'); publish(); return true;
+    },
+    startThreat(distance) { if (stage === 4 && threatInitialDistance === null) threatInitialDistance = distance; },
+    observeThreat(distance, delta) {
+      if (status !== 'active' || stage !== 4 || threatInitialDistance === null || !(delta > 0)) return;
+      threatTime += Math.min(delta, .1);
+      if (lesson === 'watch-cupid' && threatTime >= 1.4) { lesson = 'evade'; publish(); }
+      if (lesson !== 'evade') return;
+      evadeTime = distance >= Math.max(32, threatInitialDistance + 14) && evadeTravel >= 8 ? evadeTime + Math.min(delta, .1) : 0;
+      if (evadeTime >= .5) goStage(5);
+    },
     setInputMode(mode) {
       if (status !== 'active' || !['keyboard', 'gamepad'].includes(mode) || inputMode === mode) return;
       inputMode = mode;
       publish();
     },
     observe({ distance: moved = 0, cameraRadians = 0, running = false, jumped = false, riding = false, delta = 0 } = {}) {
+      if (status === 'active' && stage === 4 && !riding && moved > 0 && delta > 0) evadeTravel += moved;
       if (status !== 'active' || stage !== 1 || transition || exerciseIndex >= 4 || !(delta > 0)) return;
       const travel = !riding && Number.isFinite(moved) ? Math.max(0, moved) : 0;
       if (exerciseIndex === 0) {
@@ -57,18 +108,33 @@ export function createGameplayTutorial({ getStorage = () => globalThis.localStor
       } else if (jumped) advance();
     },
     update(delta) {
+      if (handoffTime > 0 && delta > 0) {
+        handoffTime = Math.max(0, handoffTime - delta);
+        if (!handoffTime) publish();
+      }
       if (status !== 'active' || !(delta > 0)) return;
+      if (stage === 5 && lesson === 'nepa-restored') {
+        feedbackTime -= delta;
+        if (feedbackTime <= 1e-8) { finish('completed'); return; }
+      }
+      if (stage === 3 && feedbackTime > 0) {
+        feedbackTime -= delta;
+        if (feedbackTime <= 1e-8) {
+          if (lesson === 'practice') goStage(4);
+          else { lesson = nearBronze ? 'liquidate' : 'locate'; publish(); }
+        }
+      }
       if (transition === 'out') {
-        remaining -= Math.min(delta, 0.1);
+        remaining -= delta;
         if (remaining > 1e-8) return;
         exerciseIndex++;
         resetProgress();
         transition = null;
         if (exerciseIndex === 4) { transition = 'completion'; remaining = 1.4; }
-        if (exerciseIndex === 5) stage = 2;
-        publish();
+        if (exerciseIndex === 5) goStage(2);
+        else publish();
       } else if (transition === 'completion') {
-        remaining -= Math.min(delta, 0.1);
+        remaining -= delta;
         if (remaining <= 1e-8) advance();
       }
     },
@@ -101,23 +167,37 @@ export function renderTutorialState(root, snapshot) {
   root.dataset.gameplayState = snapshot.active ? 'tutorial' : 'playing';
   root.dataset.tutorialActive = String(snapshot.active);
   root.dataset.tutorialStage = String(snapshot.stage);
+  root.dataset.tutorialHandoff = String(snapshot.handoff);
+  const handoff = root.querySelector('#tutorial-gameplay-announcement');
+  if (handoff) handoff.hidden = !snapshot.handoff;
   const label = root.querySelector('.gameplay-tutorial-label');
   if (label) label.textContent = `TUTORIAL · ${snapshot.stage}/5`;
   const overlay = root.querySelector('#gameplay-tutorial');
   if (overlay) overlay.hidden = !snapshot.active;
   const skipHint = root.querySelector('#gameplay-tutorial-skip-hint');
   if (skipHint) skipHint.hidden = snapshot.inputMode !== 'gamepad';
+  const retry = root.querySelector('#gameplay-tutorial-audio-retry');
+  if (retry) retry.hidden = !(snapshot.active && snapshot.stage === 2 && snapshot.announcementError);
+  const audioStatus = root.querySelector('#gameplay-tutorial-audio-status');
+  if (audioStatus) audioStatus.textContent = snapshot.announcementError || '';
   const prompt = root.querySelector('#gameplay-tutorial-prompt');
   if (prompt) {
     prompt.dataset.visible = String(snapshot.active && snapshot.promptVisible);
     prompt.setAttribute('aria-hidden', String(!snapshot.active || !snapshot.promptVisible));
+    if (snapshot.promptVisible && prompt.dataset.exercise !== snapshot.exercise) {
+      const reduced = root.ownerDocument?.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      if (!reduced) prompt.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration: 180, easing: 'ease-out' });
+    }
+    prompt.dataset.exercise = snapshot.exercise;
     const instruction = root.querySelector('#gameplay-tutorial-instruction');
+    const explanation = root.querySelector('#gameplay-tutorial-explanation');
+    if (explanation) explanation.textContent = snapshot.exercise === 'nepa-outage' ? 'Power outages temporarily interrupt lighting and radio broadcasts.' : '';
     const keycaps = root.querySelector('#gameplay-tutorial-keycaps');
     const hint = TUTORIAL_MOVEMENT_HINTS[snapshot.exercise];
     if (instruction) instruction.textContent = hint?.text || '';
     if (keycaps) {
       const doc = root.ownerDocument;
-      const keys = hint?.[snapshot.inputMode] || [];
+      const keys = snapshot.stage === 2 && snapshot.announcementError && snapshot.inputMode === 'gamepad' ? [['X', 'X / Square: retry announcement']] : hint?.[snapshot.inputMode] || [];
       keycaps.replaceChildren(...keys.map(([text, label]) => {
         const key = doc.createElement('kbd');
         key.className = 'gameplay-tutorial-keycap';
@@ -138,5 +218,14 @@ export const TUTORIAL_MOVEMENT_HINTS = Object.freeze({
   look: { text: 'Look around.', keyboard: [['Drag', 'Drag the mouse to look around'], ['Q'], ['E']], gamepad: [['RS', 'Right stick: look around']] },
   sprint: { text: 'Move faster.', keyboard: [['Shift', 'Hold Shift while moving'], ['W'], ['A'], ['S'], ['D']], gamepad: [['L3', 'Hold left stick click to sprint'], ['LS', 'Left stick: move Venus']] },
   jump: { text: 'Jump.', keyboard: [['Space', 'Space: jump']], gamepad: [['A', 'A / Cross: jump']] },
+  'nepa-outage': { text: 'NEPA don take light!', keyboard: [], gamepad: [] },
+  'nepa-restored': { text: 'Up NEPA!', keyboard: [], gamepad: [] },
+  listen: { text: 'Listen to the auctioneer.', keyboard: [], gamepad: [] },
+  locate: { text: 'Locate the announced Bronze.', keyboard: [], gamepad: [] },
+  liquidate: { text: 'Liquidate the announced Bronze.', keyboard: [['E']], gamepad: [['X', 'X / Square: liquidate']] },
+  'correct-bronze': { text: 'Find the highlighted Bronze announced by the auctioneer.', keyboard: [], gamepad: [] },
+  practice: { text: '✓ Practice liquidation — proceeds fund the Sisterhood’s BBLs.', keyboard: [], gamepad: [] },
+  'watch-cupid': { text: 'Watch out for the CUPIDs. They will try to block your path.', keyboard: [], gamepad: [] },
+  evade: { text: 'Evade the CUPID. Move away and sprint.', keyboard: [['Shift'], ['W'], ['A'], ['S'], ['D']], gamepad: [['L3'], ['LS']] },
   'stage-complete': { text: '✓ Movement complete', keyboard: [], gamepad: [] },
 });

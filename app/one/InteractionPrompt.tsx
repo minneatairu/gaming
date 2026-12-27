@@ -1,7 +1,7 @@
 export default function InteractionPrompt() {
   return (
     <div
-      id="world-interaction-prompt" data-tutorial-hud="objectives"
+      id="world-interaction-prompt" data-tutorial-hud="interaction"
       className="world-prompt"
       hidden
       aria-live="polite"

@@ -7384,3 +7384,46 @@ dialog#tactical-map-dialog:not([open]) {
 .episode-entry-scene[aria-hidden="true"] #gameplay-tutorial {
     visibility: hidden;
 }
+/* Reveals reuse each component's existing HUD location and layout. */
+.episode-one[data-tutorial-active="true"] [data-tutorial-revealed] {
+    animation: tutorial-hud-reveal 320ms ease-out both;
+}
+@keyframes tutorial-hud-reveal { from { opacity: 0; } to { opacity: 1; } }
+.tutorial-bronze-marker {
+    color: #E9B5CB;
+    filter: drop-shadow(0 0 5px #fed959);
+    font-size: 18px;
+    pointer-events: none;
+}
+.episode-one[data-tutorial-active="true"][data-tutorial-stage="3"] .bronze-price.announced {
+    outline: 1px solid rgb(233 181 203 / 65%);
+    outline-offset: 5px;
+    border-radius: 4px;
+}
+.fund-practice-note { display: block; color: #E9B5CB; font-size: 0.8em; }
+#gameplay-tutorial-audio-status { max-width: 34em; margin: 8px 0 0; font-size: .8em; }
+#gameplay-tutorial-audio-status:empty { display: none; }
+#gameplay-tutorial-audio-retry { pointer-events: auto; margin-top: 8px; padding: 8px 12px; font: inherit; color: inherit; background: rgb(9 9 9 / 60%); border: 1px solid currentColor; border-radius: 4px; }
+#gameplay-tutorial-audio-retry[hidden] { display: none; }
+@media (prefers-reduced-motion: reduce) {
+    .episode-one[data-tutorial-active="true"] [data-tutorial-revealed] { animation: none; }
+}
+#gameplay-tutorial-explanation { margin: 8px 0 0; font-size: 0.8em; font-weight: 400; line-height: 1.45; }
+#gameplay-tutorial-explanation:empty { display: none; }
+.nepa-lightbulb { width: 18px; height: 18px; flex: none; transition: color 300ms ease, filter 300ms ease; }
+.nepa-lightbulb[data-powered="true"] { color: #fed959; filter: drop-shadow(0 0 4px rgb(254 217 89 / 50%)); }
+.nepa-lightbulb[data-powered="false"] { color: #888; filter: none; }
+#tutorial-gameplay-announcement[hidden] { display: none; }
+#tutorial-gameplay-announcement {
+    position: absolute; z-index: 120; top: calc(env(safe-area-inset-top, 0px) + 78px); left: 50%;
+    transform: translateX(-50%); max-width: calc(100% - 32px); box-sizing: border-box;
+    padding: 14px 20px; background: rgb(9 9 9 / 64%); border-radius: 6px;
+    color: #f6efe4; font-family: var(--app-font); font-weight: 700; font-size: 1.0752rem;
+    text-align: center; pointer-events: none; animation: tutorial-hud-reveal 360ms ease both;
+}
+.episode-one[data-tutorial-handoff="true"] [data-tutorial-hud] { animation: tutorial-hud-reveal 500ms ease-out both; }
+@media (prefers-reduced-motion: reduce) {
+    .episode-one[data-tutorial-handoff="true"] [data-tutorial-hud], #tutorial-gameplay-announcement { animation: none; }
+}
+.episode-entry[data-cinematic="true"] #tutorial-gameplay-announcement,
+.episode-entry-scene[aria-hidden="true"] #tutorial-gameplay-announcement { visibility: hidden; }

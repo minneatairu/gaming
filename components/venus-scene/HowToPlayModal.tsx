@@ -2,7 +2,7 @@
 
 import GameButton from '@/components/GameButton';
 import { POWERUPS } from '@/app/one/PowerupsHud';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import s from './SceneInfoModal.module.css';
 
 const tabs = ['Tips', 'Controls'];
@@ -74,6 +74,17 @@ function GameplayGuide() {
 
 export default function HowToPlayModal() {
   const [active, setActive] = useState(0);
+  const [canReplay, setCanReplay] = useState(false);
+  useEffect(() => {
+    const sync = () => {
+      const root = document.querySelector('.episode-one');
+      setCanReplay(root?.getAttribute('data-gameplay-ready') === 'true' && root?.getAttribute('data-tutorial-active') !== 'true');
+    };
+    sync();
+    window.addEventListener('venus-gameplay-ready', sync);
+    window.addEventListener('venus-tutorial-change', sync);
+    return () => { window.removeEventListener('venus-gameplay-ready', sync); window.removeEventListener('venus-tutorial-change', sync); };
+  }, []);
   return (
     <dialog
       id="how-to-play-modal"
@@ -129,6 +140,12 @@ export default function HowToPlayModal() {
           ))}
         </div>
       </header>
+      <div className={s.guide}>
+        <GameButton type="button" id="replay-gameplay-tutorial" disabled={!canReplay}
+          onClick={() => window.dispatchEvent(new Event('venus-replay-tutorial'))}>
+          REPLAY TUTORIAL
+        </GameButton>
+      </div>
       {tabs.map((tab, index) => (
         <section
           key={tab}

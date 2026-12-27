@@ -103,7 +103,7 @@ test('BBL Fund HUD renders as an in-game currency counter without banknote image
   assert.doesNotMatch(component, /francs-hud\.webp|fund-currency-art|fund-currency-note/);
 
   // Large bold balance and dynamic OF target underneath; no progress bar or percentage in summary.
-  assert.match(component, /className="fund-balance"[^>]*>\{usd\(displayedBalance\)\}/);
+  assert.match(component, /className="fund-balance"[^>]*>\{usd\(practiceSale \? Math\.min\(practiceSale\.amount, target\) : displayedBalance\)\}/);
   assert.match(component, /className="fund-target"[^>]*>OF \{usd\(target\)\}/);
   assert.doesNotMatch(component, /fund-meter|fund-pct|<progress/);
 
