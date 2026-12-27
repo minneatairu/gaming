@@ -187,6 +187,12 @@ export default function GameMenu({
       }
       const action = getMenuKeyAction(event, { horizontal });
       if (!action || action === 'cancel') return;
+      // Let focused controls outside this menu handle their native activation.
+      if (action === 'confirm' && target?.closest('button, a[href], summary, [role="button"]') &&
+          !buttonRefs.current.some(button => button === target || button?.contains(target))) {
+        return;
+      }
+
 
       event.preventDefault();
       event.stopPropagation();
@@ -238,7 +244,7 @@ export default function GameMenu({
           onPointerEnter={event => {
             if (!activeRef.current || checkBlocked()) return;
             if (event.pointerType === 'touch') return;
-            selectIndex(index, { sound: true, focus: true });
+            selectIndex(index, { sound: true, focus: false });
           }}
           onFocus={() => {
             if (!activeRef.current || checkBlocked()) return;
