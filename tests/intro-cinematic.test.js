@@ -206,12 +206,12 @@ test('7-shot SB² opening cinematic spans 30-40s, transitions 2097 into Igùn St
   }
   const shot4Fov = camera.fov;
 
-  // Shot 5 — Collective Ambition (closer 3/4 continuation, 24.4s -> 29.8s)
+  // Shot 5 — Collective Ambition (wider lower-body 3/4 continuation, 24.4s -> 29.8s)
   for (let i = 0; i < 62; i++) cinema.update(0.1); // t = 25.4
   assert.equal(cinema.shot, 5);
   assert.equal(cinema.phase, 'ambition');
   assert.equal(cinema.subshot, 'closeup');
-  assert.ok(camera.fov < shot4Fov, 'Shot 5 should compose a closer framing than Shot 4');
+  assert.ok(camera.fov > shot4Fov, 'Shot 5 should widen the framing to show waists, legs and feet');
 
   // Shot 6 — Unconditional Repatriation (golden Bronze orbital close-up, 29.8s -> 35.6s)
   for (let i = 0; i < 55; i++) cinema.update(0.1); // t = 30.9

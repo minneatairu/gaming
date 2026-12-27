@@ -52,7 +52,7 @@ export const SISTERHOOD_FORMATION_SLOTS = Object.freeze([
  *
  * Shot 4 frames the collective from an oblique left side-angle (~45°) sweeping
  * diagonally across all seven staggered members; Shot 5 cuts to an opposing,
- * closer low-angle right side-rake (~52°) tracking along the group.
+ * wider low-angle right side-rake tracking the group from waist to feet.
  */
 export const DEFAULT_SISTERHOOD_CINEMATIC_CONFIG = Object.freeze({
   fallbackStage: Object.freeze({
@@ -74,18 +74,18 @@ export const DEFAULT_SISTERHOOD_CINEMATIC_CONFIG = Object.freeze({
     targetHeightFactorEnd: 0.43,
   }),
   shot5: Object.freeze({
-    fov: 38,
-    camForwardStart: 14.8,
-    camForwardEnd: 18.4,
-    camRightStart: 23.0,
-    camRightEnd: 15.6,
-    camHeightFactorStart: 0.31,
-    camHeightFactorEnd: 0.37,
+    fov: 50,
+    camForwardStart: 24.0,
+    camForwardEnd: 28.0,
+    camRightStart: 26.0,
+    camRightEnd: 18.0,
+    camHeightFactorStart: 0.28,
+    camHeightFactorEnd: 0.32,
     targetRightStart: 0.8,
     targetRightEnd: -0.6,
     targetForward: -1.6,
-    targetHeightFactorStart: 0.45,
-    targetHeightFactorEnd: 0.49,
+    targetHeightFactorStart: 0.28,
+    targetHeightFactorEnd: 0.30,
   }),
 });
 
@@ -831,7 +831,7 @@ export function createIntroCinematic({
     const sinY = Math.sin(stage.facingYaw);
     const cfg = mergedSisterhoodConfig.shot5;
 
-    // Closer slightly low-angle fashion-editorial lateral glide across all 7 members, balanced clear of bottom-left copy.
+    // Pull back and aim below the waist so hips, legs and feet stay visible throughout the lateral glide.
     const camForward = lerp(cfg.camForwardStart, cfg.camForwardEnd, st);
     const camRight = lerp(cfg.camRightStart, cfg.camRightEnd, st);
     const camHeight = lerp(h * cfg.camHeightFactorStart, h * cfg.camHeightFactorEnd, st);
