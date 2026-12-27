@@ -7413,17 +7413,69 @@ dialog#tactical-map-dialog:not([open]) {
 .nepa-lightbulb { width: 18px; height: 18px; flex: none; transition: color 300ms ease, filter 300ms ease; }
 .nepa-lightbulb[data-powered="true"] { color: #fed959; filter: drop-shadow(0 0 4px rgb(254 217 89 / 50%)); }
 .nepa-lightbulb[data-powered="false"] { color: #888; filter: none; }
-#tutorial-gameplay-announcement[hidden] { display: none; }
-#tutorial-gameplay-announcement {
-    position: absolute; z-index: 120; top: calc(env(safe-area-inset-top, 0px) + 78px); left: 50%;
-    transform: translateX(-50%); max-width: calc(100% - 32px); box-sizing: border-box;
-    padding: 14px 20px; background: rgb(9 9 9 / 64%); border-radius: 6px;
-    color: #f6efe4; font-family: var(--app-font); font-weight: 700; font-size: 1.0752rem;
-    text-align: center; pointer-events: none; animation: tutorial-hud-reveal 360ms ease both;
+/* Mission launch is a full-scene title treatment, separate from tutorial prompts. */
+.episode-one[data-mission-start="complete"] #episode-hud,
+.episode-one[data-mission-start="complete"] [data-tutorial-hud] { visibility: hidden; }
+#tutorial-completion {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100dvh;
+    max-width: none;
+    max-height: none;
+    box-sizing: border-box;
+    margin: 0;
+    padding: max(24px, env(safe-area-inset-top, 0px)) max(24px, env(safe-area-inset-right, 0px)) max(24px, env(safe-area-inset-bottom, 0px)) max(24px, env(safe-area-inset-left, 0px));
+    border: 0;
+    background: rgb(5 5 5 / 68%);
+    color: #faf4e8;
+    font-family: var(--app-font);
+    text-shadow: 0 4px 28px rgb(0 0 0 / 85%);
+    -webkit-text-stroke: 0;
 }
-.episode-one[data-tutorial-handoff="true"] [data-tutorial-hud] { animation: tutorial-hud-reveal 500ms ease-out both; }
+#tutorial-completion:not([open]) { display: none; }
+#tutorial-completion[open] { display: grid; place-items: center; }
+#tutorial-completion::backdrop { background: rgb(0 0 0 / 25%); backdrop-filter: blur(2px); }
+.mission-start-card { width: min(100%, 960px); margin-inline: auto; text-align: center; }
+.mission-start-eyebrow { margin: 0 0 22px; color: #E9B5CB; font-size: .85rem; font-weight: 700; letter-spacing: .28em; }
+#tutorial-completion-title {
+    margin: 0; font-size: clamp(2.2rem, 7vw, 6.8rem); font-weight: 700;
+    line-height: 1.04; letter-spacing: .04em; text-wrap: balance;
+}
+#tutorial-completion-message { margin: 24px auto 32px; max-width: 32em; font-size: clamp(1rem, 2.2vw, 1.6rem); line-height: 1.45; }
+#begin-auction {
+    min-height: 54px; padding: 15px 34px; border: 1px solid #E9B5CB; border-radius: 3px;
+    background: #E9B5CB; color: #151014; font-family: var(--app-font); font-size: clamp(1rem, 2vw, 1.35rem);
+    font-weight: 700; letter-spacing: .12em; cursor: pointer; text-shadow: none;
+    transition: background 160ms ease, transform 160ms ease;
+}
+#begin-auction:hover { background: #faf4e8; transform: translateY(-2px); }
+#begin-auction:focus-visible { outline: 3px solid #faf4e8; outline-offset: 6px; }
+#begin-auction-gamepad-hint { margin-left: 8px; padding: 2px 5px; border: 1px solid currentColor; border-radius: 3px; font: inherit; font-size: .75em; }
+#mission-start[hidden] { display: none; }
+#mission-start {
+    position: absolute; inset: 0; z-index: 430; display: grid; place-items: center;
+    padding: max(24px, env(safe-area-inset-top, 0px)) 24px; box-sizing: border-box;
+    background: rgb(5 5 5 / 48%); color: #faf4e8; font-family: var(--app-font);
+    text-shadow: 0 4px 30px rgb(0 0 0 / 90%); -webkit-text-stroke: 0;
+    transition: background 300ms ease;
+}
+#mission-start h1 { margin: 0; font-size: clamp(1.5rem, 4.2vw, 3.8rem); font-weight: 700; line-height: 1.14; letter-spacing: .07em; text-wrap: balance; }
+#mission-start h1::before { content: ''; display: block; width: clamp(64px, 14vw, 180px); height: 1px; margin: 0 auto 26px; background: #E9B5CB; }
+#mission-start-number { display: block; margin-top: 24px; font-size: clamp(7.5rem, 22vw, 18rem); font-weight: 700; line-height: 1; color: #fed959; }
+#mission-start[data-phase="go"] { background: rgb(5 5 5 / 20%); }
+#mission-start[data-phase="go"] #mission-start-number { color: #E9B5CB; }
+.episode-one[data-mission-start="countdown"] [data-tutorial-hud] { animation: tutorial-hud-reveal 500ms ease-out both; }
+@media (max-height: 500px) {
+    #mission-start h1 { font-size: clamp(1.2rem, 3vw, 2.4rem); }
+    #mission-start h1::before { margin-bottom: 14px; }
+    #mission-start-number { margin-top: 12px; font-size: clamp(5rem, 26dvh, 10rem); }
+    #tutorial-completion-message { margin-block: 16px 22px; }
+    .mission-start-eyebrow { margin-bottom: 14px; }
+}
 @media (prefers-reduced-motion: reduce) {
-    .episode-one[data-tutorial-handoff="true"] [data-tutorial-hud], #tutorial-gameplay-announcement { animation: none; }
+    #begin-auction, #mission-start { transition: none; }
+    .episode-one[data-mission-start="countdown"] [data-tutorial-hud] { animation: none; }
 }
-.episode-entry[data-cinematic="true"] #tutorial-gameplay-announcement,
-.episode-entry-scene[aria-hidden="true"] #tutorial-gameplay-announcement { visibility: hidden; }
+
+#mission-start[data-phase="go"] { pointer-events: none; }

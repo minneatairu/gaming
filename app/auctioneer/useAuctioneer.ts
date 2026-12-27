@@ -148,7 +148,7 @@ export function useAuctioneer(onEnd?: () => void, options?: UseAuctioneerOptions
   useEffect(() => {
     if (!enableOutdoorPa) return;
     const handleTutorialChange = (event: Event) => {
-      const detail = (event as CustomEvent<{ active: boolean; stage: number; replaying: boolean }>).detail;
+      const detail = (event as CustomEvent<{ active: boolean; stage: number; replaying: boolean; suspended?: boolean; missionReady?: boolean }>).detail;
       if (detail?.active && detail.replaying && !replayWasActive.current) {
         const audio = player.current;
         replayAudio.current = activeId.current && audio && !audio.paused
@@ -156,10 +156,10 @@ export function useAuctioneer(onEnd?: () => void, options?: UseAuctioneerOptions
         replayWasActive.current = true;
       }
       // Inactive handoff/refresh notifications must not stop an ordinary auction.
-      if (detail?.active || tutorialLocked.current) {
+      if (detail?.active || detail?.suspended || tutorialLocked.current) {
         if (!detail?.active || detail.stage !== 2 || !tutorialLocked.current) stop(true);
       }
-      if (!detail?.active && replayWasActive.current) {
+      if (!detail?.active && !detail?.suspended && replayWasActive.current) {
         replayWasActive.current = false;
         const saved = replayAudio.current; replayAudio.current = null;
         if (saved) void read(saved.id, { resumeAt: saved.time });
@@ -173,9 +173,9 @@ export function useAuctioneer(onEnd?: () => void, options?: UseAuctioneerOptions
 
   async function read(id: string, request: { tutorial?: boolean; resumeAt?: number } = {}) {
     const root = document.querySelector('.episode-one');
-    const inTutorial = enableOutdoorPa && root?.getAttribute('data-tutorial-active') === 'true';
+    const inTutorial = enableOutdoorPa && (root?.getAttribute('data-tutorial-active') === 'true' || root?.getAttribute('data-mission-suspended') === 'true');
     if (tutorialLocked.current && !request.tutorial) return;
-    if (request.tutorial && (!inTutorial || root?.getAttribute('data-tutorial-stage') !== '2' || root?.getAttribute('data-tutorial-bronze') !== id)) return;
+    if (request.tutorial && (root?.getAttribute('data-tutorial-active') !== 'true' || root?.getAttribute('data-tutorial-stage') !== '2' || root?.getAttribute('data-tutorial-bronze') !== id)) return;
     if (inTutorial && !request.tutorial) return;
     stop(true);
     tutorialLocked.current = Boolean(request.tutorial);

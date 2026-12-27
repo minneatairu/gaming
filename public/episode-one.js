@@ -1,5 +1,5 @@
 import { createTutorialScenario } from '/episode-one/tutorial-scenario.js?v=phase4';
-import { createGameplayTutorial, renderTutorialState } from '/episode-one/gameplay-tutorial.js?v=phase4';
+import { createGameplayTutorial, renderTutorialState } from '/episode-one/gameplay-tutorial.js?v=mission-launch-v1';
 import { createGumAudio } from '/episode-one/gum-audio.js?v=realistic-pop-only';
 import { createBblCinematic } from '/episode-one/bbl-cinematic.js?v=realistic-door-v1';
 import { createClinicDoor } from '/episode-one/clinic-door.js?v=reflective-sliding-door-v1';
@@ -222,7 +222,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
         let tutorialMapMarker = null, tutorialBronze = null, tutorialGuard = null, savedTutorialGuard = null;
         let tutorialPowerState = null, replayPickups = null;
         let powerReactionDuration = 0;
-        let wasTutorialActive = false;
+        let wasMissionReady = false, lastStartNumber = null;
         let practiceChimeNodes = [];
         const tutorial = createGameplayTutorial({
             getStorage: () => window.localStorage,
@@ -234,13 +234,19 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
                     updateFundPickups.setVisible(true);
                 }
                 window.dispatchEvent(new CustomEvent('venus-tutorial-change', { detail: snapshot }));
-                if (wasTutorialActive && !snapshot.active) {
-                    window.dispatchEvent(new CustomEvent('venus-tutorial-finished', { detail: snapshot }));
+                if (snapshot.startPhase === 'countdown' && snapshot.startNumber !== lastStartNumber) {
+                    lastStartNumber = snapshot.startNumber;
+                    playMissionCountdownCue(snapshot.startNumber);
+                }
+                if (snapshot.missionReady && !wasMissionReady) {
+                    window.dispatchEvent(new CustomEvent('venus-mission-start', { detail: snapshot }));
                     clock.getDelta();
                 }
-                wasTutorialActive = snapshot.active;
+                wasMissionReady = snapshot.missionReady;
             },
         });
+        sceneRoot.querySelector('#begin-auction')?.addEventListener('click', () => { resumeAudioContext(); tutorial.beginAuction(); });
+        sceneRoot.querySelector('#tutorial-completion')?.addEventListener('cancel', event => event.preventDefault());
         sceneRoot.querySelector('#skip-gameplay-tutorial')?.addEventListener('click', () => {
             if (tutorial.dismiss()) {
                 clock.getDelta(); // Do not charge a stale frame to the mission on resume.
@@ -254,9 +260,9 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
         window.addEventListener('venus-tutorial-announcement-error', event => {
             tutorialScenario?.announcementFailed(event.detail?.id, event.detail?.token, event.detail?.message);
         });
-        window.addEventListener('pagehide', () => { if (tutorial.active && tutorial.snapshot.replaying) tutorial.dismiss(); else tutorialScenario?.dispose(); });
+        window.addEventListener('pagehide', () => { if (tutorial.suspended && tutorial.snapshot.replaying) tutorial.dismiss(); else tutorialScenario?.dispose(); });
         window.addEventListener('venus-replay-tutorial', () => requestAnimationFrame(() => replayGameplayTutorial()));
-        document.addEventListener('visibilitychange', () => { if (tutorial.active) clock.getDelta(); });
+        document.addEventListener('visibilitychange', () => { if (tutorial.suspended) clock.getDelta(); });
         window.addEventListener('keydown', () => tutorial.setInputMode('keyboard'), { capture: true });
         container.addEventListener('pointerdown', () => tutorial.setInputMode('keyboard'), { passive: true });
         container.addEventListener('pointermove', event => {
@@ -390,7 +396,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
 
         function maybeAdvanceAuctionRound() {
             if (
-                tutorial.active ||
+                tutorial.suspended ||
                 roundAdvancePending ||
                 exploring ||
                 gameOver ||
@@ -489,7 +495,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
 
         function handleCupidCollectBronze({ ballId } = {}) {
             if (
-                tutorial.active ||
+                tutorial.suspended ||
                 !ballId ||
                 !auctionChances ||
                 exploring ||
@@ -535,12 +541,12 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
 
         window.addEventListener('venus-auction-round-advanced', () => {
             roundAdvancePending = false;
-            if (tutorial.active || !auctionPanel || exploring || gameOver ||
+            if (tutorial.suspended || !auctionPanel || exploring || gameOver ||
                 fundDialog.dataset.phase === 'decision' || fundDialog.dataset.phase === 'complete') {
                 return;
             }
             window.requestAnimationFrame(() => {
-                if (tutorial.active || !auctionPanel || exploring || gameOver ||
+                if (tutorial.suspended || !auctionPanel || exploring || gameOver ||
                     fundDialog.dataset.phase === 'decision' || fundDialog.dataset.phase === 'complete') {
                     return;
                 }
@@ -564,7 +570,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
         });
 
         function attemptAuctionPickup(lot) {
-            if (tutorial.active) {
+            if (tutorial.suspended) {
                 if (tutorial.snapshot.stage !== 3) return false;
                 const actor = idiaPlayer.visibleModel?.position;
                 const nearby = actor && updateFundPickups?.getNearbyCandidates(actor, tutorialBronze?.id, 11.5).some(item => item.id === lot.id);
@@ -1027,7 +1033,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
         function syncMissionGuidance() {
             const clinicReady = Boolean(typeof bblCinematic !== 'undefined' && bblCinematic?.awaitingEntrance);
             const activeGameplay = Boolean(
-                !tutorial.active &&
+                !tutorial.suspended &&
                 !exploring &&
                 episodeStartedAt !== null &&
                 !gameOver &&
@@ -1062,7 +1068,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
             });
         }
         function showGoal() {
-            if (tutorial.active || exploring) return;
+            if (tutorial.suspended || exploring) return;
             goalActive = true;
             window.clearTimeout(goalTimer);
             goalTimer = window.setTimeout(() => { goalActive = false; }, 3500);
@@ -1259,7 +1265,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
             window.dispatchEvent(new CustomEvent('venus-power-change', { detail: { blackout } }));
         }
         const advancePower = createPowerCycle(applyStreetPower, state => {
-            if (!tutorial.active) {
+            if (!tutorial.suspended) {
                 notify(state);
                 if (state === 'off') behaviorCoach.onPowerOutage();
             }
@@ -2451,7 +2457,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
                 venusThreatContext.encircled = encirclement.isTrapped();
                 venusThreatContext.harassing = encirclement.isHarassing();
                 venusThreatContext.enabled = Boolean(
-                    !tutorial.active &&
+                    !tutorial.suspended &&
                     !exploring &&
                     cupidEntranceComplete &&
                     !introCinematic?.active &&
@@ -2479,8 +2485,8 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
             onGameplayAction: action => tutorial.observe(action),
             onTutorialSkip: () => sceneRoot.querySelector('#skip-gameplay-tutorial')?.click(),
             onInputDevice: mode => { gameplayInputMode = mode; tutorial.setInputMode(mode); },
-            onTravel: distance => { if (!tutorial.active && !exploring) recordTravel(distance); },
-            canMove: () => !introCinematic?.active && !sb2DevPreview?.active && !bblCinematic?.active && !gameOver && episodeStartedAt !== null && !document.getElementById('players-dialog')?.open && !isPaused && !document.hidden && !isInfoModalOpen(),
+            onTravel: distance => { if (!tutorial.suspended && !exploring) recordTravel(distance); },
+            canMove: () => !introCinematic?.active && !tutorial.launching && !sb2DevPreview?.active && !bblCinematic?.active && !gameOver && episodeStartedAt !== null && !document.getElementById('players-dialog')?.open && !isPaused && !document.hidden && !isInfoModalOpen(),
             status: document.getElementById('idia-player-status'),
         });
 
@@ -2574,7 +2580,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
         let resumeReadingAudio = false;
 
         function readingActor() {
-            return !introCinematic?.active && !bblCinematic?.active && !gameOver && !idiaPlayer.presenting && episodeStartedAt !== null && !isPaused && !document.hidden &&
+            return !tutorial.launching && !introCinematic?.active && !bblCinematic?.active && !gameOver && !idiaPlayer.presenting && episodeStartedAt !== null && !isPaused && !document.hidden &&
                 !isInfoModalOpen() && !document.getElementById('players-dialog')?.open &&
                 !fundDialog?.open && !document.getElementById('auction-game-over')?.open &&
                 sceneEntry.getAttribute('aria-hidden') !== 'true' ? idiaPlayer.visibleModel : null;
@@ -2589,7 +2595,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
 
         function updateReadableSign() {
             const actor = readingActor();
-            if (tutorial.active && tutorial.snapshot.stage !== 3) { interactionPrompts.hide(); return; }
+            if (tutorial.suspended && tutorial.snapshot.stage !== 3) { interactionPrompts.hide(); return; }
             if (!actor) {
                 visibleSign = null;
                 visibleSignCandidates = [];
@@ -2604,7 +2610,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
 
         function updateInteractionPrompts() {
             const actor = readingActor();
-            if (tutorial.active && tutorial.snapshot.stage !== 3) { interactionPrompts.hide(); return; }
+            if (tutorial.suspended && tutorial.snapshot.stage !== 3) { interactionPrompts.hide(); return; }
             if (!actor) {
                 interactionPrompts.hide();
                 return;
@@ -2654,21 +2660,21 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
 
             // 2. Benin Bronzes within liquidation / discovery marking reach.
             if (!exploring && updateFundPickups && fundDialog.dataset.phase !== 'decision' && fundDialog.dataset.phase !== 'complete') {
-                const nearbyBronzes = updateFundPickups.getNearbyCandidates?.(actorPos, tutorial.active ? tutorialBronze?.id : auctionPanel.dataset.announcing, 11.5) ?? [];
+                const nearbyBronzes = updateFundPickups.getNearbyCandidates?.(actorPos, tutorial.suspended ? tutorialBronze?.id : auctionPanel.dataset.announcing, 11.5) ?? [];
                 const secondaryKey = gameplayInputMode === 'gamepad' ? 'X' : 'F';
                 for (const item of nearbyBronzes) {
                     const isStarred = starredBronzes.isMarked(item.id);
                     candidates.push({
                         id: `bronze-${item.id}`,
                         kind: 'bronze',
-                        key: tutorial.active && gameplayInputMode === 'gamepad' ? 'X' : 'E',
+                        key: tutorial.suspended && gameplayInputMode === 'gamepad' ? 'X' : 'E',
                         label: 'Liquidate',
                         position: { x: item.x, y: item.y, z: item.z },
                         distance: item.distance,
                         range: 11.5,
                         priority: item.announced ? 0.58 : 0.34,
                         onTrigger: () => updateFundPickups.collectById(item.id),
-                        secondary: tutorial.active ? null : {
+                        secondary: tutorial.suspended ? null : {
                             key: secondaryKey,
                             label: isStarred ? 'Unmark Location' : 'Mark Location',
                             iconHtml: starIconSvg({ filled: isStarred, size: 15 }),
@@ -2744,7 +2750,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
                 active: true,
                 actorPos,
                 actorYaw: actor.rotation?.y,
-                candidates: tutorial.active ? candidates.filter(candidate => candidate.kind === 'bronze') : candidates,
+                candidates: tutorial.suspended ? candidates.filter(candidate => candidate.kind === 'bronze') : candidates,
             });
         }
 
@@ -2792,7 +2798,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
             gameplayInputMode = 'keyboard';
             if (event.code === 'KeyE') {
                 const activePrompt = interactionPrompts.getActive();
-                if ((activePrompt?.key === 'E' || (tutorial.active && activePrompt?.kind === 'bronze')) && interactionPrompts.triggerActive()) {
+                if ((activePrompt?.key === 'E' || (tutorial.suspended && activePrompt?.kind === 'bronze')) && interactionPrompts.triggerActive()) {
                     event.preventDefault();
                 }
                 return;
@@ -2873,7 +2879,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
             onReplenished: name => notify('replenished', name),
             canActivate: () => (
                 !introCinematic?.active &&
-                !tutorial.active &&
+                !tutorial.suspended &&
                 !bblCinematic?.active &&
                 !gameOver &&
                 episodeStartedAt !== null &&
@@ -3076,7 +3082,8 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
         function canOpenTacticalMap({ allowTutorial = false } = {}) {
             return Boolean(
                 tacticalMapDialog &&
-                (allowTutorial || !tutorial.active || tutorial.snapshot.revealedHud.includes('minimap')) &&
+                !tutorial.launching &&
+                (allowTutorial || !tutorial.suspended || tutorial.snapshot.revealedHud.includes('minimap')) &&
                 !introCinematic?.active &&
                 !bblCinematic?.active &&
                 !gameOver &&
@@ -3173,6 +3180,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
             }
         });
 
+        let previousMissionConfirm = null;
         let prevTacticalMapPadPressed = false;
         let prevPausePadPressed = false;
         let lastPauseClosedAt = 0;
@@ -3200,6 +3208,17 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
 
         function pollTacticalMapGamepadTrigger() {
             if (typeof navigator === 'undefined' || typeof navigator.getGamepads !== 'function') return;
+            if (tutorial.launching) {
+                const pads = Array.from(navigator.getGamepads() || []);
+                if (pads.some(pad => pad?.connected && (pad.buttons?.some(button => button?.pressed) || pad.axes?.some(axis => Math.abs(axis) > .25)))) tutorial.setInputMode('gamepad');
+                const confirm = pads.some(pad => pad?.connected && pad.buttons?.[0]?.pressed);
+                if (previousMissionConfirm !== null && confirm && !previousMissionConfirm && tutorial.snapshot.startPhase === 'complete') {
+                    resumeAudioContext(); tutorial.beginAuction();
+                }
+                previousMissionConfirm = confirm;
+                return;
+            }
+            previousMissionConfirm = null;
             let mapPressed = false;
             let pausePressed = false;
             let markPressed = false;
@@ -3224,13 +3243,13 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
                 settingsController.openPause();
                 return;
             }
-            if (mapJustPressed && tutorial.active) { sceneRoot.querySelector('#skip-gameplay-tutorial')?.click(); return; }
+            if (mapJustPressed && tutorial.suspended) { sceneRoot.querySelector('#skip-gameplay-tutorial')?.click(); return; }
             if (mapJustPressed && !tacticalMap.isOpen && canOpenTacticalMap()) {
                 tacticalMap.open({ source: 'gamepad' });
                 return;
             }
-            if (markJustPressed && tutorial.active && tutorial.snapshot.stage === 2 && tutorial.snapshot.announcementError) { tutorialScenario?.retry(); return; }
-            if (markJustPressed && tutorial.active && tutorial.snapshot.stage === 3) { interactionPrompts.triggerActive(); return; }
+            if (markJustPressed && tutorial.suspended && tutorial.snapshot.stage === 2 && tutorial.snapshot.announcementError) { tutorialScenario?.retry(); return; }
+            if (markJustPressed && tutorial.suspended && tutorial.snapshot.stage === 3) { interactionPrompts.triggerActive(); return; }
             if (markJustPressed && !tacticalMap.isOpen && readingActor()) {
                 const activePrompt = interactionPrompts.getActive();
                 if (activePrompt?.secondary) {
@@ -3851,6 +3870,17 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
             setIdiaLabel(sceneStatusNotice, message);
         }
 
+        function playMissionCountdownCue(number) {
+            const ctx = getAudioContext();
+            const play = () => {
+                if (tutorial.snapshot.startPhase === 'countdown' && tutorial.snapshot.startNumber === number && !document.hidden && !isPaused) {
+                    playCinematicCue('tick', { countdownNumber: number });
+                }
+            };
+            if (ctx?.state === 'suspended') void ctx.resume().then(play).catch(() => {});
+            else play();
+        }
+
         function playCinematicCue(cue, detail) {
             if (cue === 'cupid-sad') {
                 cupidRingAudio.playSadHop(detail);
@@ -3883,13 +3913,13 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
                 noise.stop(start + duration);
                 return;
             }
-            const notes = cue === 'tick' ? [2300] : cue === 'reveal'
+            const notes = cue === 'tick' ? [detail?.countdownNumber ? 700 + (4 - detail.countdownNumber) * 220 : 2300] : cue === 'reveal'
                 ? [196, 261.63, 329.63, 392, 523.25] : [392, 493.88, 587.33, 783.99];
             const start = ctx.currentTime;
             notes.forEach((pitch, index) => {
                 const tick = cue === 'tick';
                 const attack = start + index * (cue === 'reveal' ? 0.15 : 0.11);
-                const length = tick ? 0.035 : 0.42;
+                const length = tick ? (detail?.countdownNumber ? .12 : .035) : .42;
                 const tone = trackSceneAudioNode(ctx.createOscillator());
                 const gain = ctx.createGain();
                 tone.type = tick ? 'triangle' : cue === 'reveal' ? 'sawtooth' : 'triangle';
@@ -4213,32 +4243,32 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
                     if (passenger.model.visible) passenger.advance?.(Math.min(delta, 0.1));
                 }
             }
-            if (!tutorial.active) advancePower(delta);
+            if (!tutorial.suspended) advancePower(delta);
             sceneTime += tutorial.missionDelta(delta);
             updateEpisodeTimecode();
-            if (!tutorial.active) {
+            if (!tutorial.suspended) {
                 const dueTimers = sceneTimers.filter(timer => timer.at <= sceneTime);
                 sceneTimers = sceneTimers.filter(timer => timer.at > sceneTime);
                 dueTimers.forEach(timer => timer.callback());
             }
 
-            controls.enableRotate = !idiaPlayer.entranceCameraActive;
-            controls.enableZoom = true;
+            controls.enableRotate = !tutorial.launching && !idiaPlayer.entranceCameraActive;
+            controls.enableZoom = !tutorial.launching;
 
-            const allowJams = cupidEntranceComplete && idiaPlayer.hasWalked && !tutorial.active;
+            const allowJams = cupidEntranceComplete && idiaPlayer.hasWalked && !tutorial.suspended;
             street.advanceTraffic(Math.min(delta, 0.1), idiaPlayer.visibleModel?.position, guards, allowJams, settings.reduced);
             // Include performance departures in the movement checked below.
             for (const guard of guards) {
                 const p = guard.model?.position;
                 if (p) guard.previousPosition = { x: p.x, z: p.z };
             }
-            if (!tutorial.active) updateHQPerformance(delta);
-            if (!tutorial.active) recordTravel.tick?.(Math.min(delta, 0.1));
+            if (!tutorial.suspended) updateHQPerformance(delta);
+            if (!tutorial.suspended) recordTravel.tick?.(Math.min(delta, 0.1));
             const viewerIdle = episodeStartedAt !== null &&
                 sceneTime - Math.max(episodeStartedAt, lastViewerInputAt) >= 60;
             encirclement.update({
                 delta: Math.min(delta, 0.1),
-                active: !tutorial.active && !exploring && cupidEntranceComplete && Boolean(idiaPlayer.visibleModel) && !idiaPlayer.presenting &&
+                active: !tutorial.suspended && !exploring && cupidEntranceComplete && Boolean(idiaPlayer.visibleModel) && !idiaPlayer.presenting &&
                     fundDialog.dataset.phase !== 'decision' && fundDialog.dataset.phase !== 'complete',
                 guards,
                 venusPos: idiaPlayer.visibleModel?.position ?? null,
@@ -4257,18 +4287,18 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
                 showVisuals: settings.visuals,
             });
             cupidRingAudio.update({
-                active: !tutorial.active && encirclement.isTrapped() && !exploring && !isPaused && !isInfoModalOpen() &&
+                active: !tutorial.suspended && encirclement.isTrapped() && !exploring && !isPaused && !isInfoModalOpen() &&
                     fundDialog.dataset.phase !== 'decision' && fundDialog.dataset.phase !== 'complete',
                 dt: Math.min(delta, 0.1),
                 guardCount: encirclement.count,
                 reducedMotion: settings.reduced,
             });
-            if (!tutorial.active && !encirclement.isActive() && !encirclement.isHarassing()) updateOrangeGroupFormation(delta);
+            if (!tutorial.suspended && !encirclement.isActive() && !encirclement.isHarassing()) updateOrangeGroupFormation(delta);
             if (navigationCrowd) navigationCrowd.update(Math.min(delta, 0.1));
             if (sb2Ensemble.hasActiveMembers) sb2Ensemble.update(Math.min(delta, 0.1));
             syncRestitutionPaAudio();
 
-            const cupidsResting = tutorial.active || viewerIdle || exploring || fundDialog.dataset.phase === 'complete';
+            const cupidsResting = tutorial.suspended || viewerIdle || exploring || fundDialog.dataset.phase === 'complete';
             for (const guard of guards) {
                 const position = guard.model?.position;
                 const x = guard.encirclementManaged && guard.previousPosition ? guard.previousPosition.x : position?.x;
@@ -4340,11 +4370,11 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
                 finishCupidEntrance();
             }
 
-            if (tutorial.active) updateTutorialWorld(delta);
+            if (tutorial.suspended) updateTutorialWorld(delta);
             const focusFinished = updateCameraFocus(delta);
             idiaPlayer.update(delta);
             contacts.recover(idiaPlayer);
-            if (!tutorial.active && !exploring && (cupidEntranceSettling || cupidEntranceComplete) && idiaPlayer.visibleModel && !idiaPlayer.presenting) {
+            if (!tutorial.suspended && !exploring && (cupidEntranceSettling || cupidEntranceComplete) && idiaPlayer.visibleModel && !idiaPlayer.presenting) {
                 updateNotices(idiaPlayer.visibleModel.position, Math.min(delta, 0.1));
                 updateFundPickups ??= createFundPickups(THREE, rotatingWorld, GROUND_LEVEL, sceneRoot,
                     camera, auctionLots, street.pickupPositions, attemptAuctionPickup, undefined,
@@ -4356,7 +4386,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
                 }
             }
             beginCupidEntrance();
-            if (!tutorial.active && !identifiedHintShown && !goalActive && idiaPlayer.active && !idiaPlayer.presenting) {
+            if (!tutorial.suspended && !identifiedHintShown && !goalActive && idiaPlayer.active && !idiaPlayer.presenting) {
                 identifiedHintShown = true;
                 showGoal('identify');
             }
@@ -4945,7 +4975,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
         }
 
         export function replayGameplayTutorial() {
-            if (tutorial.active || !auctionPanel || episodeStartedAt === null || gameOver || exploring ||
+            if (tutorial.suspended || !auctionPanel || episodeStartedAt === null || gameOver || exploring ||
                 roundAdvancePending || auctionChances?.remainingCount() === 0 ||
                 introCinematic?.active || bblCinematic?.active || activeCupidCardGuardId !== null || idiaIdCamera ||
                 sceneEntry.getAttribute('aria-hidden') === 'true' || fundDialog?.open ||
