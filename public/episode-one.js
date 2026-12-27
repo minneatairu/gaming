@@ -2391,6 +2391,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
             reducedMotion: () => settings.reduced,
             visuals: () => settings.visuals,
             allowed: () => sceneEntry.isConnected,
+            ownsCamera: () => !cameraFocusTransition && !introCinematic?.active && !bblCinematic?.active && !sb2DevPreview?.active,
             onHeelStrike: playHeelClick,
             onGumSound: playGum,
             onTravel: distance => { if (!exploring) recordTravel(distance); },
@@ -4256,7 +4257,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
                 showGoal('identify');
             }
             updateIdiaProgress();
-            if (controls.enabled) controls.update();
+            if (controls.enabled && !idiaPlayer.active && !cameraFocusTransition) controls.update();
             if (focusFinished) {
                 cameraFocusTransition = null;
             }
