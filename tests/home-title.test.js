@@ -264,7 +264,7 @@ test('Play launches the in-engine cinematic, Skip lands on freestanding FUND/HOL
   assert.equal(inactive.props['data-mission-beneficiaries'], undefined, 'HOLD must not initiate a funding mission');
   assert.equal(inactive.props['data-funding-target'], undefined, 'HOLD must not calculate a funding target');
   assert.equal(outcome.props['data-bbl-cinematic'], 'film', 'HOLD outcome sequence must retain letterboxing');
-  assert.match(renderToStaticMarkup(outcome), /class="mission-amount venus-label".*aria-label="You \+ 11" aria-live="polite".*Visitors have chosen to HOLD/);
+  assert.match(renderToStaticMarkup(outcome), /class="mission-amount mission-amount--cinematic".*aria-label="You \+ 11" aria-live="polite".*Visitors have chosen to HOLD/);
   assert.equal(assignedUsername, null);
 
   // Reconsider returns directly to the FUND / HOLD decision shot while maintaining letterboxing.

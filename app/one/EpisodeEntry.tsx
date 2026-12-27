@@ -821,12 +821,18 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
                 mission={mission}
               />
             ))}
-          {screen === 'hold' && otherHolds !== null && <>
-            <h1>You have decided that Western museums will retain the Benin Bronzes based on the proposed plans for their use after repatriation.</h1>
-            <IntroNumber prefix="You + " label={otherHolds} live />
-            <p>Visitors have chosen to HOLD.</p>
-            <GameButton size="large" onClick={handleReconsider}>Reconsider</GameButton>
-          </>}
+          {screen === 'hold' && otherHolds !== null && (
+            <section className="mission mission--cinematic mission--hold" aria-label="HOLD decision outcome">
+              <div className="hold-stage">
+                <h1 className="mission-statement hold-statement">
+                  <span className="mission-lead">You have decided that Western museums will retain the Benin Bronzes based on the proposed plans for their use after repatriation.</span>
+                </h1>
+                <IntroNumber prefix="You + " label={otherHolds} live cinematic />
+                <p className="mission-support">Visitors have chosen to HOLD.</p>
+                <GameButton size="large" className="hold-reconsider" onClick={handleReconsider}>Reconsider</GameButton>
+              </div>
+            </section>
+          )}
         </div>
       )}
       {replaying && <GameButton size="small" className="exit-replay" type="button" onClick={exitReplay}>Exit Replay</GameButton>}

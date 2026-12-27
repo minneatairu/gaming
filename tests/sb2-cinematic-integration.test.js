@@ -304,7 +304,7 @@ test('Shots 4 & 5 stage all 7 SB² members in a staggered formation with Venus c
   const shot5StartCam = camera.position.clone();
   assert.ok(shot5StartCam.x >= 14, 'Shot 5 must cut to an opposing right side angle rather than head-on');
   assert.ok(camera.fov > shot4Fov, 'Shot 5 must widen the framing to reveal the lower bodies');
-  assert.ok(shot5StartCam.y < shot4CamPos.y, 'Shot 5 must compose a lower fashion-editorial perspective than Shot 4');
+  assert.ok(controls.target.y >= lastVenusPose.pos.y + player.height * 0.4, 'Shot 5 must aim near the hips rather than at the lower legs');
   // Project each member's waist and feet into the actual moving camera frame.
   // Keep a 10% vertical margin so the lower bodies do not get cropped during the sweep.
   function assertLowerBodiesVisible() {
@@ -319,7 +319,7 @@ test('Shots 4 & 5 stage all 7 SB² members in a staggered formation with Venus c
     const up = { x: -dx * dy / (horizontal * length), y: horizontal / length, z: -dz * dy / (horizontal * length) };
     const tanHalfFov = Math.tan(camera.fov * Math.PI / 360);
     for (const pos of [lastVenusPose.pos, ...[...members.values()].map(m => m.position)]) {
-      for (const height of [0, player.height * 0.5]) {
+      for (const height of [0, player.height * 0.6]) {
         const x = pos.x - cam.x;
         const y = pos.y + height - cam.y;
         const z = pos.z - cam.z;

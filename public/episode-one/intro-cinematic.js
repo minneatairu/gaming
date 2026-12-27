@@ -79,13 +79,13 @@ export const DEFAULT_SISTERHOOD_CINEMATIC_CONFIG = Object.freeze({
     camForwardEnd: 28.0,
     camRightStart: 26.0,
     camRightEnd: 18.0,
-    camHeightFactorStart: 0.28,
-    camHeightFactorEnd: 0.32,
+    camHeightFactorStart: 0.44,
+    camHeightFactorEnd: 0.44,
     targetRightStart: 0.8,
     targetRightEnd: -0.6,
     targetForward: -1.6,
-    targetHeightFactorStart: 0.28,
-    targetHeightFactorEnd: 0.30,
+    targetHeightFactorStart: 0.42,
+    targetHeightFactorEnd: 0.42,
   }),
 });
 
@@ -831,7 +831,7 @@ export function createIntroCinematic({
     const sinY = Math.sin(stage.facingYaw);
     const cfg = mergedSisterhoodConfig.shot5;
 
-    // Pull back and aim below the waist so hips, legs and feet stay visible throughout the lateral glide.
+    // Aim near the hips, not the shins, while retaining the wide waist-to-feet view.
     const camForward = lerp(cfg.camForwardStart, cfg.camForwardEnd, st);
     const camRight = lerp(cfg.camRightStart, cfg.camRightEnd, st);
     const camHeight = lerp(h * cfg.camHeightFactorStart, h * cfg.camHeightFactorEnd, st);
