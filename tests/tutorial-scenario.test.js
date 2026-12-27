@@ -97,7 +97,7 @@ test('evasion requires actual movement and sustained separation before the contr
   assert.equal(f.tutorial.missionDelta(10), 0);
   assert.ok(f.calls.some(c => c[0] === 'clear-threat'));
   f.tick(100); assert.equal(f.tutorial.snapshot.status, 'completed');
-  assert.equal(f.tutorial.missionDelta(1), 1);
+  assert.equal(f.tutorial.missionDelta(1), 0);
 });
 
 test('skip at every new stage clears all temporary resources before normal gameplay and invalidates late audio', () => {
@@ -110,7 +110,7 @@ test('skip at every new stage clears all temporary resources before normal gamep
     f.tutorial.dismiss();
     for (const name of ['stop', 'clear-marker', 'clear-practice', 'clear-threat', 'clear-pickups', 'restore-power']) assert.ok(f.calls.some(c => c[0] === name), `${name} missing at ${stage}`);
     assert.equal(f.tutorial.active, false);
-    assert.equal(f.tutorial.missionDelta(1), 1);
+    assert.equal(f.tutorial.missionDelta(1), 0);
     assert.equal(f.scenario.announcementEnded(lot.id, f.requests[0].token), false);
     const before = f.calls.length; f.scenario.dispose(); assert.equal(f.calls.length, before, 'cleanup is idempotent');
   }
@@ -215,8 +215,8 @@ test('the controller skip button takes priority over opening the newly revealed 
   let skipped = 0;
   const pad = { connected: true, buttons: Array.from({length:16}, (_, i) => ({pressed:i===8})), axes: [] };
   const context = vm.createContext({ navigator: { getGamepads: () => [pad] },
-    tutorial: { active: true, setInputMode() {} }, gameplayInputMode: 'keyboard',
-    prevTacticalMapPadPressed: false, prevPausePadPressed: false, prevMarkPadPressed: false,
+    tutorial: { active: true, suspended: true, setInputMode() {} }, gameplayInputMode: 'keyboard',
+    prevTacticalMapPadPressed: false, prevPausePadPressed: false, prevMarkPadPressed: false, previousMissionConfirm: null,
     sceneRoot: { querySelector: () => ({ click() { skipped++; } }) },
   });
   vm.runInContext(runtimeFunction('pollTacticalMapGamepadTrigger'), context);
@@ -247,9 +247,10 @@ test('the complete Stage 1–5 sequence runs a five-second outage, shows restora
   assert.deepEqual(f.powerEvents.slice(-2), [false, 'on']);
   f.tick(19);
   assert.equal(f.tutorial.snapshot.status, 'completed');
-  assert.equal(f.tutorial.snapshot.handoff, true);
-  assert.equal(f.tutorial.missionDelta(1), 1);
-  f.tick(25);
+  assert.equal(f.tutorial.snapshot.startPhase, 'complete');
+  assert.equal(f.tutorial.beginAuction(), true);
+  assert.equal(f.tutorial.missionDelta(1), 0);
+  f.tick(40);
   assert.equal(f.tutorial.snapshot.handoff, false);
 });
 
@@ -272,6 +273,7 @@ test('completion survives refresh and replay never overwrites the saved outcome'
   const before = Array.from(local.entries());
   const returning = createGameplayTutorial({ getStorage: () => storage });
   assert.equal(returning.enter({ funded: true }), false);
+  returning.update(1); returning.update(1); returning.update(1); returning.update(1);
   assert.equal(returning.replay(), true);
   assert.equal(returning.snapshot.replaying, true);
   assert.equal(returning.snapshot.stage, 1);
@@ -317,7 +319,14 @@ test('a normal announcement resumes at its saved time after replay and is not st
   f.rootValues['data-tutorial-active'] = 'true';
   f.listeners.get('venus-tutorial-change')({detail:{active:true,stage:1,replaying:true}});
   f.rootValues['data-tutorial-active'] = 'false';
-  f.listeners.get('venus-tutorial-change')({detail:{active:false,stage:5,replaying:true}});
+  f.rootValues['data-mission-suspended'] = 'true';
+  for (const startPhase of ['complete', 'countdown']) {
+    f.listeners.get('venus-tutorial-change')({detail:{active:false,suspended:true,startPhase,stage:5,replaying:true}});
+    await new Promise(resolve=>setImmediate(resolve));
+    assert.equal(f.audio.paused,true, 'saved audio stays suspended through confirmation and countdown');
+  }
+  f.rootValues['data-mission-suspended'] = 'false';
+  f.listeners.get('venus-tutorial-change')({detail:{active:false,suspended:false,stage:5,replaying:true}});
   await new Promise(resolve=>setImmediate(resolve));
   f.audioListeners.get('loadedmetadata')();
   assert.equal(f.audio.currentTime,7.25);

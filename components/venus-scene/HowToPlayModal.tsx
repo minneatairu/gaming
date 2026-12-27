@@ -78,7 +78,7 @@ export default function HowToPlayModal() {
   useEffect(() => {
     const sync = () => {
       const root = document.querySelector('.episode-one');
-      setCanReplay(root?.getAttribute('data-gameplay-ready') === 'true' && root?.getAttribute('data-tutorial-active') !== 'true');
+      setCanReplay(root?.getAttribute('data-gameplay-ready') === 'true' && root?.getAttribute('data-mission-suspended') !== 'true');
     };
     sync();
     window.addEventListener('venus-gameplay-ready', sync);

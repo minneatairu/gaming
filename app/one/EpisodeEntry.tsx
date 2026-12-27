@@ -142,7 +142,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!preparing || preparedScene.current) return;
-    const baseUrl = '/episode-one.js?v=interactive-tutorial-v4';
+    const baseUrl = '/episode-one.js?v=mission-launch-v1';
     const baseBackoffMs = [1200, 2600, 5000, 9000, 14000];
     const rateLimitBackoffMs = [3000, 6000, 10000, 15000, 20000];
 
@@ -560,7 +560,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const handleAdvanceRound = () => {
-      if (document.querySelector('.episode-one')?.getAttribute('data-tutorial-active') === 'true') return;
+      if (document.querySelector('.episode-one')?.getAttribute('data-mission-suspended') === 'true') return;
       const priced = items.filter(hasPrice);
       // Never reintroduce a Bronze that Venus already liquidated during this playthrough.
       const unsold = priced.filter(item => !soldLotIdsRef.current.has(item.price_id));

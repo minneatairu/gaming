@@ -331,7 +331,7 @@ export default function VenusFund() {
   const panel = useRef<HTMLDetailsElement>(null);
   useEffect(() => {
     function collect(event: Event) {
-      if (document.querySelector('.episode-one')?.getAttribute('data-tutorial-active') === 'true') return;
+      if (document.querySelector('.episode-one')?.getAttribute('data-mission-suspended') === 'true') return;
       credit((event as CustomEvent<BronzeSale>).detail);
     }
     window.addEventListener("bbl-fund-pickup", collect);

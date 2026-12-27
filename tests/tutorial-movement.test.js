@@ -77,7 +77,9 @@ test('skip cancels progression during fades, completion and the Stage 2 holding 
     tutorial.dismiss();
     const before = tutorial.snapshot;
     for (let i = 0; i < 50; i++) tutorial.update(0.1);
-    assert.deepEqual(tutorial.snapshot, before);
+    assert.equal(tutorial.snapshot.exercise, before.exercise);
+    assert.equal(tutorial.snapshot.stage, before.stage);
+    assert.equal(tutorial.snapshot.startPhase, 'playing');
     assert.equal(tutorial.missionDelta(1), 1);
   }
 });

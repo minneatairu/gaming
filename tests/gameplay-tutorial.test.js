@@ -51,14 +51,14 @@ test('skip and completion restore HUD and persist across scene instances', () =>
     assert.equal(local.getItem(TUTORIAL_STORAGE_KEY), outcome);
     assert.equal(root.dataset.tutorialActive, 'false');
     assert.equal(root.overlay.hidden, true);
-    assert.equal(root.dataset.gameplayState, 'playing');
+    assert.equal(root.dataset.gameplayState, 'mission-start');
     const returning = createGameplayTutorial({ getStorage: () => local });
     assert.equal(returning.enter({ funded: true }), false);
     assert.equal(returning.snapshot.status, outcome);
   }
 });
 
-test('mission and scheduled auction time stay frozen while world time advances; skip resumes immediately', () => {
+test('mission and scheduled auction time stay frozen while world time advances; skip waits for the mission countdown', () => {
   const tutorial = createGameplayTutorial({ getStorage: storage });
   tutorial.enter({ funded: true });
   let mission = 0, world = 0, announcements = 0;
@@ -71,6 +71,8 @@ test('mission and scheduled auction time stay frozen while world time advances; 
   assert.equal(mission, 0);
   assert.equal(announcements, 0);
   tutorial.dismiss();
+  assert.equal(tutorial.missionDelta(0.25), 0);
+  tutorial.update(1); tutorial.update(1); tutorial.update(1); tutorial.update(.01);
   mission += tutorial.missionDelta(0.25);
   assert.equal(mission, 0.25);
 });
@@ -81,6 +83,8 @@ test('blocked or corrupt local storage cannot trap a player in the tutorial', ()
     assert.equal(tutorial.enter({ funded: true }), true);
     assert.equal(tutorial.dismiss(), true);
     assert.equal(tutorial.active, false);
+    assert.equal(tutorial.missionDelta(1), 0);
+    tutorial.update(1); tutorial.update(1); tutorial.update(1); tutorial.update(.01);
     assert.equal(tutorial.missionDelta(1), 1);
     assert.equal(tutorial.dismiss(), false);
   }
@@ -168,6 +172,7 @@ test('the actual scene loop keeps traffic and ambient animation running while tu
   assert.ok(observed.aggression.every(active => !active));
   assert.ok(observed.resting.every(Boolean));
   tutorial.dismiss();
+  tutorial.update(1); tutorial.update(1); tutorial.update(1);
   context.animate(); context.animate();
   assert.equal(context.sceneTime, 0.2);
   assert.equal(observed.power, 2);

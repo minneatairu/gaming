@@ -80,8 +80,8 @@ export default function AuctionItem() {
       const item = items[index < items.length ? index : 0];
       if (item) void readRef.current?.(item.price_id);
     };
-    window.addEventListener('venus-tutorial-finished', beginAuction);
-    return () => window.removeEventListener('venus-tutorial-finished', beginAuction);
+    window.addEventListener('venus-mission-start', beginAuction);
+    return () => window.removeEventListener('venus-mission-start', beginAuction);
   }, [items, index]);
 
   useEffect(() => {
