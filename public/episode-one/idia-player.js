@@ -1,3 +1,4 @@
+import { createPlayerGamepadInput } from './player-gamepad.js';
 import { createWalkFootsteps } from './walk-footsteps.js';
 import { createVenusProcessionPose } from './venus-procession-pose.js';
 import { playerFootprint } from './character-contacts.js';
@@ -32,7 +33,7 @@ const movementKeys = new Map([
   ['KeyD', 'right'], ['ArrowRight', 'right'],
 ]);
 
-export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world, camera, controls, groundLevel, silverEnvMap, createMetalEnvMap, applyRimGlow, applyCastFill, cupidColor, reducedMotion = () => false, allowed, canMove, ownsCamera = () => true, street, roofCargoHeight, jumpBoost, isEncircled = () => false, getThreatContext = null, contacts, onRelocate, status, onTravel, onHeelStrike, onGumSound, style, visuals = () => true }) {
+export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world, camera, controls, groundLevel, silverEnvMap, createMetalEnvMap, applyRimGlow, applyCastFill, cupidColor, reducedMotion = () => false, allowed, canMove, ownsCamera = () => true, street, roofCargoHeight, jumpBoost, isEncircled = () => false, getThreatContext = null, contacts, onRelocate, status, onTravel, onHeelStrike, onGumSound, onGameplayAction, onInputDevice, onTutorialSkip, style, visuals = () => true }) {
   const root = new THREE.Group();
   root.visible = false;
   world.add(root);
@@ -41,6 +42,14 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
 
   const keys = new Set();
   const motion = street.createPlayer(roofCargoHeight, jumpBoost);
+  const pollGamepad = createPlayerGamepadInput();
+  let cameraTravel = 0;
+  const lookDistance = (a, b) => Math.hypot(Math.atan2(Math.sin(b.yaw - a.yaw), Math.cos(b.yaw - a.yaw)), b.pitch - a.pitch);
+  function dragCamera(dx, dy) {
+    const before = motion.lookAngles;
+    motion.drag(dx, dy);
+    cameraTravel += lookDistance(before, motion.lookAngles);
+  }
   const canvas = controls.domElement;
   const directions = document.getElementById('idia-directions');
   const initialFov = camera.fov;
@@ -72,6 +81,8 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
 
   function clearInput(preserveGumAudio = false) {
     motion.clearMomentum();
+    cameraTravel = 0;
+    pollGamepad(false);
     if (!preserveGumAudio) {
       onGumSound?.(null);
       gumPopped = false;
@@ -131,7 +142,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
     const dx = event.clientX - drag.x;
     const dy = event.clientY - drag.y;
     if (Math.hypot(dx, dy) > 2) gumIdleTime = 0;
-    motion.drag(dx * controls.rotateSpeed, dy * controls.rotateSpeed);
+    dragCamera(dx * controls.rotateSpeed, dy * controls.rotateSpeed);
     drag.x = event.clientX;
     drag.y = event.clientY;
   });
@@ -546,6 +557,12 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
     const held = new Set();
     for (const key of keys) held.add(movementKeys.get(key) ?? key);
     const step = Math.min(delta, 0.1);
+    const pad = pollGamepad(true);
+    for (const action of pad.held) held.add(action);
+    if (pad.active) { onInputDevice?.('gamepad'); gumIdleTime = 0; }
+    if (pad.skipTutorial) onTutorialSkip?.();
+    if (pad.jumped) jumpRequested = true;
+    if (pad.lookX || pad.lookY) dragCamera(pad.lookX * 275 * step, pad.lookY * 180 * step);
     if (placement) {
       const spawn = street.spawn(placement);
       motion.reset(spawn.x, spawn.z);
@@ -560,7 +577,9 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
     let distance = 0, landed = false, hopped = false, doubleHopped = false;
     const count = Math.ceil(step / 0.025);
     for (let i = 0; i < count; i++) {
+      const previousLook = motion.lookAngles;
       const result = motion.step(step / count, held, jumpRequested, character.height / street.scale, constrainStep, character.variant === 'Q');
+      cameraTravel += lookDistance(previousLook, motion.lookAngles);
       jumpRequested = false;
       distance += result.distance;
       landed ||= result.landed;
@@ -713,7 +732,13 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
     }
     updateGlints(step);
 
-    if (ownsCamera()) followCamera(step);
+    const cameraOwned = ownsCamera();
+    if (cameraOwned) followCamera(step);
+    onGameplayAction?.({
+      delta: step, distance: distance * street.scale, running: player.running,
+      cameraRadians: cameraOwned ? cameraTravel : 0, jumped: hopped, riding: Boolean(player.ride),
+    });
+    cameraTravel = 0;
   }
 
   function alignShoesToGround() {

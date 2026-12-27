@@ -158,7 +158,7 @@ export default function AuctionItem() {
       {captions && playing && !nepaOutage && active === item.price_id && (
         <p data-auction-caption="" className={s.subtitle} aria-live="polite">{item.object_name}.</p>
       )}
-      <aside className="auction-item"
+      <aside className="auction-item" data-tutorial-hud="auction"
         data-announcing={playing && !nepaOutage && !inCupidPossession ? active : ''}
         data-pickups={JSON.stringify(items.map(pickup))}
         aria-label="Auctioneer’s item">

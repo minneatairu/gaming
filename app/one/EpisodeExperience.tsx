@@ -19,6 +19,14 @@ export default function EpisodeExperience() {
       {/* <SceneCrescentMoon /> */}
       <SceneCanvas />
       <EpisodeHud />
+      <div id="gameplay-tutorial" role="region" aria-label="Gameplay tutorial" hidden>
+        <span className="gameplay-tutorial-label" role="status">TUTORIAL · 1/5</span>
+        <div id="gameplay-tutorial-prompt" role="status" aria-live="polite" aria-atomic="true" data-visible="false" aria-hidden="true">
+          <p id="gameplay-tutorial-instruction" />
+          <div id="gameplay-tutorial-keycaps" />
+        </div>
+        <button id="skip-gameplay-tutorial" type="button">SKIP TUTORIAL <kbd id="gameplay-tutorial-skip-hint" hidden>View</kbd></button>
+      </div>
       <div id="idia-directions" aria-label="Move Venus" role="group" hidden>
         {['Up', 'Left', 'Down', 'Right'].map((direction, i) => (
           <GameButton size="icon" type="button" key={direction} data-move={`Arrow${direction}`} aria-label={direction}>{'↑←↓→'[i]}</GameButton>
@@ -37,16 +45,16 @@ export default function EpisodeExperience() {
         <p id="street-reading-transcript" />
       </dialog>
       <dialog id="scene-inspection" aria-label="Scene close-up" aria-keyshortcuts="Escape" />
-      <div id="venus-goals" hidden aria-live="polite">
+      <div id="venus-goals" data-tutorial-hud="objectives" hidden aria-live="polite">
         <p data-listen={hints.listen} data-identify={hints.identify} />
       </div>
       <p id="idia-player-status" role="status" />
-      <p id="bronze-pickup-amount" role="status" aria-atomic="true" />
+      <p id="bronze-pickup-amount" data-tutorial-hud="funding" role="status" aria-atomic="true" />
       <p id="cupid-performance-notice" role="status" hidden />
       <div id="episode-hud">
         <aside id="episode-stats" aria-label="Episode stats" hidden>
           <EpisodePlayerUsername />
-          <div role="group" id="episode-scene-map" title="Open tactical map (M)" aria-label="Top-down map of Igùn Street showing roads, sidewalks, buildings, stalls, entrance arch, Restitution FM, and BBL Clinic">
+          <div role="group" id="episode-scene-map" data-tutorial-hud="minimap" title="Open tactical map (M)" aria-label="Top-down map of Igùn Street showing roads, sidewalks, buildings, stalls, entrance arch, Restitution FM, and BBL Clinic">
             <canvas id="episode-map-canvas" className="episode-map-canvas" aria-hidden="true" />
             <button type="button" id="episode-map-clinic" aria-label="Go to BBL Clinic" title="Go to BBL Clinic" hidden>
               <span className="episode-map-clinic-icon" aria-hidden="true">
@@ -80,13 +88,13 @@ export default function EpisodeExperience() {
             <span id="map-waypoint-marker" className="episode-map-waypoint" aria-hidden="true" hidden />
             <span id="map-waypoint-edge" className="episode-map-waypoint-edge" aria-hidden="true" hidden />
           </div>
-          <div id="auction-chances" role="status" aria-label="3 chances left">
+          <div id="auction-chances" data-tutorial-hud="penalties" role="status" aria-label="3 chances left">
             {Array.from({ length: 3 }, (_, index) => (
               <span key={index} className="chance-segment" aria-hidden="true" />
             ))}
           </div>
         </aside>
-        <div id="episode-timecode" role="timer" aria-label="Elapsed time">00:00</div>
+        <div id="episode-timecode" data-tutorial-hud="mission-clock" role="timer" aria-label="Elapsed time">00:00</div>
         <PowerupsHud />
         <MissionGuidance />
         <VenusFund />
@@ -98,7 +106,7 @@ export default function EpisodeExperience() {
           </span>
         </div>
         <AuctionItem />
-        <aside id="auction-targets" aria-labelledby="auction-targets-title" hidden>
+        <aside id="auction-targets" data-tutorial-hud="auction" aria-labelledby="auction-targets-title" hidden>
           <h2 id="auction-targets-title">Valid auction items</h2>
           <ol />
         </aside>
@@ -121,7 +129,7 @@ export default function EpisodeExperience() {
         <p id="bbl-cinematic-status" role="status" hidden />
         <button type="button" id="bbl-skip">Skip Epilogue</button>
       </div>
-      <div id="auction-selection-warning" role="alert" hidden>
+      <div id="auction-selection-warning" data-tutorial-hud="penalties" role="alert" hidden>
         <span className="wrong-item-title">Wrong Item</span>
         <span className="wrong-item-chances" />
       </div>

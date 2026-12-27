@@ -156,17 +156,17 @@ export default function RestitutionRadioHud({
 
   return (
     <aside
-      id="restitution-radio-hud"
+      id="restitution-radio-hud" data-tutorial-hud="radio nepa"
       className="restitution-radio-hud"
       data-broadcast={broadcastState}
       aria-label={`Restitution FM, ${offAir ? 'off air due to power outage' : broadcastState === 'speaking' ? 'on air, presenter speaking' : 'on air'}`}
     >
-      <div className="radio-status-row">
+      <div className="radio-status-row" data-tutorial-hud="nepa">
         <span className="radio-status-dot" aria-hidden="true" />
         <span className="radio-status-label">{statusText}</span>
       </div>
-      <div className="radio-wordmark">RESTITUTION FM</div>
-      <div className="radio-waveform" aria-hidden="true">
+      <div className="radio-wordmark" data-tutorial-hud="radio">RESTITUTION FM</div>
+      <div className="radio-waveform" data-tutorial-hud="radio" aria-hidden="true">
         {Array.from({ length: RADIO_BAR_COUNT }, (_, index) => (
           <span
             key={index}

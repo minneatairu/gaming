@@ -560,6 +560,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const handleAdvanceRound = () => {
+      if (document.querySelector('.episode-one')?.getAttribute('data-tutorial-active') === 'true') return;
       const priced = items.filter(hasPrice);
       // Never reintroduce a Bronze that Venus already liquidated during this playthrough.
       const unsold = priced.filter(item => !soldLotIdsRef.current.has(item.price_id));

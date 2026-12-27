@@ -138,8 +138,18 @@ export function useAuctioneer(onEnd?: () => void, options?: UseAuctioneerOptions
     setError(undefined);
   }, []);
 
+  useEffect(() => {
+    if (!enableOutdoorPa) return;
+    const handleTutorialChange = (event: Event) => {
+      if ((event as CustomEvent<{ active: boolean }>).detail?.active) stop();
+    };
+    window.addEventListener('venus-tutorial-change', handleTutorialChange);
+    return () => window.removeEventListener('venus-tutorial-change', handleTutorialChange);
+  }, [enableOutdoorPa, stop]);
+
   async function read(id: string) {
     stop();
+    if (enableOutdoorPa && document.querySelector('.episode-one')?.getAttribute('data-tutorial-active') === 'true') return;
     const audio = player.current;
     if (!audio || id === active) return;
     // Unlock Web Audio synchronously while still inside the click gesture.
