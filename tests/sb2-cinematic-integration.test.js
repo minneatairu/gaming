@@ -314,7 +314,7 @@ test('Shots 4 & 5 stage a continuous clockwise ceremonial procession around Venu
     ground: -6,
   });
 
-  // Shots 1–3: ensemble prewarms clones offscreen but ZERO NPCs are active.
+  // Shots 1–3: ensemble prewarms clones offscreen and ZERO NPCs are active.
   cinema.start();
   assert.equal(ensureCalls, 1, 'ensemble should prewarm once on cinematic start');
   assert.equal(sisterhoodEnsemble.getActiveCount(), 0, 'Shot 1 must have 0 active NPCs');
@@ -397,11 +397,12 @@ test('Shots 4 & 5 stage a continuous clockwise ceremonial procession around Venu
   }
 
   const shot5StartCam = camera.position.clone();
+  const shot5StartAngle = Math.atan2(shot5StartCam.x - lastVenusPose.pos.x, shot5StartCam.z - lastVenusPose.pos.z);
   assert.ok(shot5StartCam.y > shot4VenusPos.y + player.height * 1.15, 'Shot 5 must hard-cut to an elevated camera');
   assert.ok(Math.abs(shot5StartCam.x) > 4.0, 'Shot 5 must frame the formation from an oblique angle');
   assert.ok(camera.fov > shot4Fov + 20, 'Shot 5 must widen dramatically compared to Shot 4 ground-level view');
 
-  // Verify ALL SEVEN characters (feet to heads) stay visible inside the frame throughout Shot 5.
+  // Verify ALL SEVEN characters (feet to heads) stay visible inside the frame while the camera gradually orbits counter-clockwise.
   function assertAllSevenVisible() {
     for (const pos of [lastVenusPose.pos, ...[...members.values()].map(m => m.position)]) {
       for (const height of [0, player.height]) {
@@ -412,10 +413,24 @@ test('Shots 4 & 5 stage a continuous clockwise ceremonial procession around Venu
     }
   }
   assertAllSevenVisible();
+  let prevOrbitAngle = shot5StartAngle;
   for (let i = 0; i < 44; i++) {
     cinema.update(0.1); // t = 28.8 (late Shot 5)
     assertAllSevenVisible();
+    const curAngle = Math.atan2(camera.position.x - lastVenusPose.pos.x, camera.position.z - lastVenusPose.pos.z);
+    assert.ok(curAngle >= prevOrbitAngle - 1e-4, `Shot 5 camera must orbit smoothly counter-clockwise without reversing (prev=${prevOrbitAngle.toFixed(3)}, cur=${curAngle.toFixed(3)})`);
+    prevOrbitAngle = curAngle;
   }
+  const shot5EndAngle = Math.atan2(camera.position.x - lastVenusPose.pos.x, camera.position.z - lastVenusPose.pos.z);
+  const totalOrbitSweep = shot5EndAngle - shot5StartAngle;
+  assert.ok(totalOrbitSweep > 0.85, `Shot 5 camera must gradually orbit counter-clockwise opposite the group's clockwise walk (sweep=${totalOrbitSweep.toFixed(2)} rad)`);
+  // Verify look-at target subtly leads in the forward clockwise tangent direction rather than staying rigidly frozen at center.
+  const endTangentX = -Math.cos(shot5EndAngle);
+  const endTangentZ = Math.sin(shot5EndAngle);
+  const targetLeadDot =
+    (controls.target.x - lastVenusPose.pos.x) * endTangentX +
+    (controls.target.z - lastVenusPose.pos.z) * endTangentZ;
+  assert.ok(targetLeadDot > 1.0, `Shot 5 look-at target should subtly lead the group's forward movement (leadDot=${targetLeadDot.toFixed(2)})`);
   assert.equal(cinema.shot, 5);
   for (const id of npcIds) {
     const m = members.get(id);
@@ -642,9 +657,10 @@ test('Shot 8 MissionBriefing renders cached 3D SB² portrait images in permanent
   assert.equal((html.match(/data-illuminated="true"/g) || []).length, 3);
   assert.match(html, /<strong class="fund-shot8-count">3 BBLs<\/strong>/);
 
-  // Verify episode-one.js wires sb2Ensemble & sb2PortraitCache into the opening cinematic without extra GLB loaders.
+  // Verify episode-one.js wires Venus's exact playHeelClick directly into createSb2Ensemble as well as idiaPlayer.
   const runtime = fs.readFileSync('public/episode-one.js', 'utf8');
   assert.match(runtime, /createSb2PortraitCache/);
   assert.match(runtime, /sisterhoodEnsemble:\s*sb2Ensemble/);
+  assert.match(runtime, /createSb2Ensemble\(\{[\s\S]*?onHeelStrike:\s*playHeelClick/);
   assert.match(runtime, /export async function ensureSisterhoodPortraits/);
 });

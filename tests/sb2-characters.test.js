@@ -21,6 +21,7 @@ import {
 import {
   createSharedCharacterAssetStore,
   createSb2Ensemble,
+  smoothLoopingWalkClip,
 } from '../public/episode-one/sb2-characters.js';
 import {
   summarizeBenchmarkSamples,
@@ -239,6 +240,17 @@ function createMockTHREE() {
     update(dt) {
       this.updates += 1;
       this.elapsed += dt;
+      if (dt > 0) {
+        for (const a of this.actions) {
+          if (!a.playing) continue;
+          const dur = a._clip?.duration || 0;
+          if (dur > 0) {
+            a.time = (((a.time + dt * a.timeScale) % dur) + dur) % dur;
+          } else {
+            a.time += dt * a.timeScale;
+          }
+        }
+      }
     }
   }
 
@@ -679,3 +691,229 @@ test('Phase 4B.1 §6–8: Benchmark report builder and episode-one / EpisodeEntr
   assert.ok(Object.keys(SB2_ACCESSORY_SLOTS).includes('handbag'));
   assert.ok(Object.keys(SB2_ACCESSORY_SLOTS).includes('shoes'));
 });
+
+test('Sisterhood walk smoothing eliminates single-frame knee IK snaps, closes loop seams, and keeps vertical grounding rock-steady during walking', async () => {
+  // Build a synthetic 30-frame walk clip reproducing a 45° 1-frame knee snap, sign flip, and loop seam jump.
+  const count = 30;
+  const times = new Float32Array(count);
+  const kneeValues = new Float32Array(count * 4);
+  const rootPosValues = new Float32Array(count * 3);
+  for (let i = 0; i < count; i++) {
+    times[i] = (i / (count - 1)) * 1.2;
+    let deg = i < 15 ? 2 : (i === 15 ? 47 : 55 - (i - 16) * 3.5);
+    if (i === count - 1) deg = 12; // deliberate 10° loop seam mismatch with frame 0 (2°)
+    const rad = (deg * Math.PI) / 180;
+    const sign = (i >= 12 && i <= 18) ? -1 : 1; // antipodal quaternion hemisphere flip
+    kneeValues[i * 4] = Math.sin(rad * 0.5) * sign;
+    kneeValues[i * 4 + 1] = 0;
+    kneeValues[i * 4 + 2] = 0;
+    kneeValues[i * 4 + 3] = Math.cos(rad * 0.5) * sign;
+
+    rootPosValues[i * 3] = 0;
+    rootPosValues[i * 3 + 1] = 1.15 + Math.sin((i / (count - 1)) * Math.PI * 2) * 0.04 + (i === count - 1 ? 0.08 : 0);
+    rootPosValues[i * 3 + 2] = 0;
+  }
+
+  const makeMockClip = (name, tracks) => ({
+    name,
+    duration: 1.2,
+    tracks,
+    clone() {
+      return makeMockClip(
+        this.name,
+        this.tracks.map(t => ({
+          name: t.name,
+          times: new Float32Array(t.times),
+          values: new Float32Array(t.values),
+        })),
+      );
+    },
+  });
+
+  const rawClip = makeMockClip('walk', [
+    { name: 'leg_stretch.l.quaternion', times, values: kneeValues },
+    { name: 'root.x.position', times, values: rootPosValues },
+  ]);
+
+  const quatAngleDeg = (vals, a, b) => {
+    const oa = a * 4;
+    const ob = b * 4;
+    const dot = Math.abs(
+      vals[oa] * vals[ob] +
+      vals[oa + 1] * vals[ob + 1] +
+      vals[oa + 2] * vals[ob + 2] +
+      vals[oa + 3] * vals[ob + 3],
+    );
+    return (2 * Math.acos(Math.min(1, dot)) * 180) / Math.PI;
+  };
+
+  let rawMaxStep = 0;
+  for (let i = 1; i < count; i++) {
+    rawMaxStep = Math.max(rawMaxStep, quatAngleDeg(rawClip.tracks[0].values, i - 1, i));
+  }
+  assert.ok(rawMaxStep > 40, `expected raw synthetic clip to have >40° snap, got ${rawMaxStep}`);
+
+  const smoothed = smoothLoopingWalkClip(rawClip);
+  assert.notEqual(smoothed, rawClip, 'smoothLoopingWalkClip must return a cloned clip without mutating input');
+
+  let smoothMaxStep = 0;
+  for (let i = 1; i < count; i++) {
+    smoothMaxStep = Math.max(smoothMaxStep, quatAngleDeg(smoothed.tracks[0].values, i - 1, i));
+  }
+  const seamAngle = quatAngleDeg(smoothed.tracks[0].values, 0, count - 1);
+  const rootSeamDelta = Math.abs(smoothed.tracks[1].values[(count - 1) * 3 + 1] - smoothed.tracks[1].values[1]);
+
+  assert.ok(smoothMaxStep < 22, `expected knee snap to smooth below 22°, got ${smoothMaxStep.toFixed(2)}°`);
+  assert.ok(seamAngle < 0.05, `expected walk loop seam quaternion gap <0.05°, got ${seamAngle.toFixed(4)}°`);
+  for (let c = 0; c < 4; c++) {
+    const a = Math.abs(smoothed.tracks[0].values[c]);
+    const b = Math.abs(smoothed.tracks[0].values[(count - 1) * 4 + c]);
+    assert.ok(Math.abs(a - b) < 1e-6, `expected exact loop seam quaternion closure on component ${c}`);
+  }
+  assert.ok(rootSeamDelta < 1e-5, `expected root position loop seam gap <1e-5, got ${rootSeamDelta}`);
+
+  // Verify shared master smoothing & zero vertical hopping when shoe bounds oscillate mid-stride.
+  const { THREE, SkeletonUtils, makeMockRig } = createMockTHREE();
+  let simulatedShoeMinY = 0.02;
+  const origExpand = THREE.Box3.prototype.expandByObject;
+  THREE.Box3.prototype.expandByObject = function expandDynamic() {
+    this.min.set(-0.4, simulatedShoeMinY, -0.4);
+    this.max.set(0.4, simulatedShoeMinY + 0.28, 0.4);
+    return this;
+  };
+
+  try {
+    const masterB = makeMockRig('B');
+    masterB.animations = [rawClip, { name: 'IDLE BUBBLE GUM', duration: 3.2 }];
+    const loader = { async loadAsync() { return masterB; } };
+    const assetStore = createSharedCharacterAssetStore({
+      loader,
+      SkeletonUtils,
+      modelUrls: { B: 'https://example.test/biped-optimized.glb' },
+    });
+
+    const world = new THREE.Group();
+    const ensemble = createSb2Ensemble({
+      THREE,
+      world,
+      assetStore,
+      silverEnvMap: { isEnvMap: true },
+      groundAt: () => 0,
+    });
+
+    await ensemble.ensureMembers(['sb2-2', 'sb2-3'], 'B');
+    const m2 = ensemble.getMember('sb2-2');
+    const m3 = ensemble.getMember('sb2-3');
+
+    // Both clones share the exact same single smoothed walk clip instance.
+    assert.equal(
+      m2._getFormsMap().get('B').walk.getClip(),
+      m3._getFormsMap().get('B').walk.getClip(),
+      'all Sisterhood clones must share the single smoothed walk AnimationClip',
+    );
+    assert.notEqual(
+      m2._getFormsMap().get('B').walk.getClip(),
+      rawClip,
+      'shared Biped master should replace raw walk clip with the smoothed clip',
+    );
+
+    // Activate SB²-2 in walk and simulate mid-stride shoe lift oscillation + circular path movement.
+    m2.setPosition(16.5, -6, -44);
+    m2.setActive(true);
+    m2.setAnimation('walk', { timeScale: 0.66, phaseOffset: 0.1 });
+    const visual = m2._getFormsMap().get('B').visual;
+    const lockedVisualY = visual.position.y;
+
+    for (let step = 0; step < 20; step++) {
+      simulatedShoeMinY = 0.02 + Math.sin(step * 0.7) * 0.22;
+      m2.setPosition(16.5 * Math.cos(step * 0.1), -6, -44 + 16.5 * Math.sin(step * 0.1));
+      m2.update(0.05);
+      assert.equal(
+        visual.position.y,
+        lockedVisualY,
+        `walk visual.position.y must stay rock-steady without hopping (step=${step})`,
+      );
+    }
+
+    ensemble.dispose();
+  } finally {
+    THREE.Box3.prototype.expandByObject = origExpand;
+  }
+});
+
+test('SB² duplicates trigger Venus heel-click sound in exact sync with their walk animation footsteps and stay silent when idle or deactivated', async () => {
+  const { THREE, SkeletonUtils, makeMockRig } = createMockTHREE();
+  const masterRig = makeMockRig('B');
+  // Set a known 1.0s walk clip duration (footfalls at t = 0.0s and t = 0.5s).
+  masterRig.animations[0].duration = 1.0;
+
+  const assetStore = createSharedCharacterAssetStore({
+    loader: { async loadAsync() { return masterRig; } },
+    SkeletonUtils,
+    modelUrls: { B: 'https://example.test/biped-optimized.glb' },
+  });
+
+  const strikeTimes = [];
+  let simTime = 0;
+  const ensemble = createSb2Ensemble({
+    THREE,
+    world: new THREE.Group(),
+    assetStore,
+    silverEnvMap: { isEnvMap: true },
+    groundAt: () => 0,
+    onHeelStrike: () => { strikeTimes.push(Number(simTime.toFixed(3))); },
+  });
+
+  await ensemble.ensureMembers(['sb2-2', 'sb2-3'], 'B');
+  const m2 = ensemble.getMember('sb2-2');
+  const m3 = ensemble.getMember('sb2-3');
+
+  // Inactive members never fire heel clicks.
+  for (let i = 0; i < 10; i++) {
+    simTime += 0.1;
+    ensemble.update(0.1);
+  }
+  assert.equal(strikeTimes.length, 0, 'inactive duplicates must not fire heel clicks');
+
+  // Idle members never fire heel clicks.
+  m2.setActive(true);
+  m2.setAnimation('idle');
+  for (let i = 0; i < 10; i++) {
+    simTime += 0.1;
+    ensemble.update(0.1);
+  }
+  assert.equal(strikeTimes.length, 0, 'idle duplicates must not fire heel clicks');
+
+  // Walking member fires on exact half-cycle footfalls (0.5s, 1.0s, 1.5s, 2.0s at timeScale=1, phaseOffset=0.1 -> crosses 0.5 at +0.4s, 1.0 at +0.9s, 1.5 at +1.4s, 2.0 at +1.9s).
+  simTime = 0;
+  m2.setAnimation('walk', { timeScale: 1.0, phaseOffset: 0.1 });
+  for (let i = 0; i < 20; i++) {
+    simTime += 0.1;
+    ensemble.update(0.1);
+  }
+  assert.equal(strikeTimes.length, 4, `2.0s of 1.0s walk cycle should fire exactly 4 footstep strikes (got ${strikeTimes.length})`);
+  assert.ok(Math.abs(strikeTimes[0] - 0.4) < 0.06, `first heel strike should align with walk.time crossing 0.5 (at t=${strikeTimes[0]})`);
+  assert.ok(Math.abs(strikeTimes[1] - 0.9) < 0.06, `second heel strike should align with walk.time wrapping to 0.0 (at t=${strikeTimes[1]})`);
+
+  // Second staggered walker adds its own synced footfalls.
+  const countBeforeSecond = strikeTimes.length;
+  m3.setActive(true);
+  m3.setAnimation('walk', { timeScale: 0.5, phaseOffset: 0.35 });
+  for (let i = 0; i < 10; i++) {
+    simTime += 0.1;
+    ensemble.update(0.1);
+  }
+  assert.ok(strikeTimes.length >= countBeforeSecond + 3, 'both staggered walking duplicates must fire their own synced footstep strikes');
+
+  // Deactivating stops heel clicks immediately.
+  const countAtDeactivate = strikeTimes.length;
+  ensemble.deactivateAll();
+  for (let i = 0; i < 10; i++) {
+    simTime += 0.1;
+    ensemble.update(0.1);
+  }
+  assert.equal(strikeTimes.length, countAtDeactivate, 'deactivated duplicates must stop firing heel clicks immediately');
+
+  ensemble.dispose();
+});
+

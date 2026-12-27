@@ -571,7 +571,7 @@ export default function IntroCinematicOverlay({
       {state.phase === 'venus' && (
         <div className="intro-shot-copy intro-shot-copy--venus">
           <p
-            className="prologue-copy intro-kinetic-lead"
+            className="prologue-copy intro-kinetic-lead intro-kinetic-lead--venus"
             data-visible={showMeet ? 'true' : 'false'}
           >
             Meet
@@ -580,7 +580,7 @@ export default function IntroCinematicOverlay({
             className="prologue-type intro-kinetic-word intro-kinetic-word--venus"
             data-visible={showVenusName ? 'true' : 'false'}
           >
-            VENUS
+            Venus
           </h1>
         </div>
       )}

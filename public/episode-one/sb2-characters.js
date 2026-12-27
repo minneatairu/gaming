@@ -34,6 +34,140 @@ function normalizeNodeName(name) {
   return String(name || '').replace(/[\s_.-]/g, '').toLowerCase();
 }
 
+const WALK_LEG_OR_ROOT_TRACK_PATTERN = /(?:^|\.)(?:root\.x|thigh_stretch\.[lr]|leg_stretch\.[lr]|foot\.[lr]|toes_01\.[lr])\.(?:quaternion|position)$/i;
+
+/**
+ * Removes single-frame IK knee-snap spikes, quaternion hemisphere sign flips,
+ * and loop-seam discontinuities from a looping Biped walk AnimationClip in place
+ * on a single cloned clip shared across all character instances.
+ */
+export function smoothLoopingWalkClip(clip) {
+  if (!clip || !Array.isArray(clip.tracks) || typeof clip.clone !== 'function') {
+    return clip;
+  }
+
+  const smoothed = clip.clone();
+  for (const track of smoothed.tracks) {
+    if (!track || !track.times || !track.values) continue;
+    const count = track.times.length;
+    if (count < 8) continue;
+
+    const stride = Math.round(track.values.length / count);
+    if ((stride !== 3 && stride !== 4) || stride * count !== track.values.length) continue;
+
+    const trackName = String(track.name || '');
+    if (stride === 3 && /\.scale$/i.test(trackName)) continue;
+
+    const passes = WALK_LEG_OR_ROOT_TRACK_PATTERN.test(trackName) ? 4 : 1;
+    const cycleLen = count - 1;
+    const vals = track.values;
+
+    if (stride === 4) {
+      // Enforce continuous quaternion hemisphere across all samples first.
+      for (let i = 1; i < count; i++) {
+        const o0 = (i - 1) * 4;
+        const o1 = i * 4;
+        const dot =
+          vals[o0] * vals[o1] +
+          vals[o0 + 1] * vals[o1 + 1] +
+          vals[o0 + 2] * vals[o1 + 2] +
+          vals[o0 + 3] * vals[o1 + 3];
+        if (dot < 0) {
+          vals[o1] = -vals[o1];
+          vals[o1 + 1] = -vals[o1 + 1];
+          vals[o1 + 2] = -vals[o1 + 2];
+          vals[o1 + 3] = -vals[o1 + 3];
+        }
+      }
+
+      const next = new Float32Array(cycleLen * 4);
+      for (let p = 0; p < passes; p++) {
+        for (let i = 0; i < cycleLen; i++) {
+          const ip = (i - 1 + cycleLen) % cycleLen;
+          const inx = (i + 1) % cycleLen;
+          const o = i * 4;
+          const op = ip * 4;
+          const on = inx * 4;
+
+          const cx = vals[o], cy = vals[o + 1], cz = vals[o + 2], cw = vals[o + 3];
+          let px = vals[op], py = vals[op + 1], pz = vals[op + 2], pw = vals[op + 3];
+          let nx = vals[on], ny = vals[on + 1], nz = vals[on + 2], nw = vals[on + 3];
+
+          if (cx * px + cy * py + cz * pz + cw * pw < 0) {
+            px = -px; py = -py; pz = -pz; pw = -pw;
+          }
+          if (cx * nx + cy * ny + cz * nz + cw * nw < 0) {
+            nx = -nx; ny = -ny; nz = -nz; nw = -nw;
+          }
+
+          const x = 0.25 * px + 0.5 * cx + 0.25 * nx;
+          const y = 0.25 * py + 0.5 * cy + 0.25 * ny;
+          const z = 0.25 * pz + 0.5 * cz + 0.25 * nz;
+          const w = 0.25 * pw + 0.5 * cw + 0.25 * nw;
+          const len = Math.hypot(x, y, z, w) || 1;
+          next[o] = x / len;
+          next[o + 1] = y / len;
+          next[o + 2] = z / len;
+          next[o + 3] = w / len;
+        }
+
+        for (let k = 0; k < next.length; k++) vals[k] = next[k];
+        for (let i = 1; i < cycleLen; i++) {
+          const o0 = (i - 1) * 4;
+          const o1 = i * 4;
+          const dot =
+            vals[o0] * vals[o1] +
+            vals[o0 + 1] * vals[o1 + 1] +
+            vals[o0 + 2] * vals[o1 + 2] +
+            vals[o0 + 3] * vals[o1 + 3];
+          if (dot < 0) {
+            vals[o1] = -vals[o1];
+            vals[o1 + 1] = -vals[o1 + 1];
+            vals[o1 + 2] = -vals[o1 + 2];
+            vals[o1 + 3] = -vals[o1 + 3];
+          }
+        }
+      }
+
+      // Close loop seam seamlessly: end frame matches start frame in nearest hemisphere.
+      const lastPrev = (cycleLen - 1) * 4;
+      const last = cycleLen * 4;
+      const seamSign =
+        (vals[lastPrev] * vals[0] +
+          vals[lastPrev + 1] * vals[1] +
+          vals[lastPrev + 2] * vals[2] +
+          vals[lastPrev + 3] * vals[3]) < 0
+          ? -1
+          : 1;
+      vals[last] = vals[0] * seamSign;
+      vals[last + 1] = vals[1] * seamSign;
+      vals[last + 2] = vals[2] * seamSign;
+      vals[last + 3] = vals[3] * seamSign;
+    } else {
+      const next = new Float32Array(cycleLen * 3);
+      for (let p = 0; p < passes; p++) {
+        for (let i = 0; i < cycleLen; i++) {
+          const ip = (i - 1 + cycleLen) % cycleLen;
+          const inx = (i + 1) % cycleLen;
+          const o = i * 3;
+          const op = ip * 3;
+          const on = inx * 3;
+          next[o] = 0.25 * vals[op] + 0.5 * vals[o] + 0.25 * vals[on];
+          next[o + 1] = 0.25 * vals[op + 1] + 0.5 * vals[o + 1] + 0.25 * vals[on + 1];
+          next[o + 2] = 0.25 * vals[op + 2] + 0.5 * vals[o + 2] + 0.25 * vals[on + 2];
+        }
+        for (let k = 0; k < next.length; k++) vals[k] = next[k];
+      }
+      const last = cycleLen * 3;
+      vals[last] = vals[0];
+      vals[last + 1] = vals[1];
+      vals[last + 2] = vals[2];
+    }
+  }
+
+  return smoothed;
+}
+
 /**
  * Loads each shared character GLB once (Biped 'B', Quadruped 'Q') and produces
  * skeleton-aware clones sharing all underlying BufferGeometries and AnimationClips.
@@ -56,11 +190,21 @@ export function createSharedCharacterAssetStore({
         return Promise.reject(new Error(`Missing shared model URL for form "${key}"`));
       }
       const promise = loader.loadAsync(url, onProgress).then(gltf => {
+        const rawAnimations = Array.isArray(gltf.animations) ? gltf.animations : [];
+        const animations = key === 'B'
+          ? rawAnimations.map(clip => {
+            const clipName = String(clip?.name || '');
+            const tail = clipName.split('|').pop().trim();
+            return (/^walk$/i.test(tail) || /walk/i.test(clipName))
+              ? smoothLoopingWalkClip(clip)
+              : clip;
+          })
+          : rawAnimations;
         const record = {
           form: key,
           url,
           scene: gltf.scene,
-          animations: Array.isArray(gltf.animations) ? gltf.animations : [],
+          animations,
         };
         masters.set(key, record);
         return record;
@@ -326,6 +470,8 @@ function prepareMemberForm({
     visual,
     model,
     baseVisualY: visual.position.y,
+    walkGroundLift: null,
+    idleGroundLift: null,
     mixer,
     walk: walkClip ? mixer.clipAction(walkClip) : null,
     idle: idleClip ? mixer.clipAction(idleClip) : null,
@@ -351,6 +497,7 @@ export function createSb2Ensemble({
   colorRegistry = sb2ColorPresets,
   venusAdapter = null,
   groundAt = () => 0,
+  onHeelStrike = null,
 }) {
   const group = new THREE.Group();
   group.name = 'sb2-ensemble-root';
@@ -398,6 +545,14 @@ export function createSb2Ensemble({
     let currentAnim = 'idle';
     let animTimeScale = 1;
     let needsGroundAlign = true;
+    let walkFootHalf = null;
+
+    function walkHalfForAction(walkAction) {
+      const duration = walkAction?.getClip?.()?.duration || 0;
+      if (!(duration > 0)) return null;
+      const wrapped = ((walkAction.time % duration) + duration) % duration;
+      return wrapped < duration * 0.5;
+    }
 
     function getCurrentColors() {
       return colorRegistry.get(memberId) || { baseColor: '#F65AB0', spotColor: '#3154A5' };
@@ -447,10 +602,12 @@ export function createSb2Ensemble({
           }
         }
       }
+      walkFootHalf = currentAnim === 'walk' && chosen === prepared.walk
+        ? walkHalfForAction(prepared.walk)
+        : null;
     }
 
-    function alignFormToGround(prepared) {
-      if (!prepared || !root.visible) return;
+    function measureCurrentSoleLift(prepared) {
       const { visual, accessoryRig, baseVisualY } = prepared;
       const shoes = accessoryRig.shoes;
       let lift = SHOE_CLEARANCE;
@@ -466,6 +623,59 @@ export function createSb2Ensemble({
           const soleAtBaseHeight = _box.min.y - (visual.position.y - baseVisualY);
           lift = floorY + SHOE_CLEARANCE - soleAtBaseHeight;
         }
+      }
+      return lift;
+    }
+
+    // Calibrate a single constant ground offset across the entire walk cycle so the
+    // lowest planted stance pins cleanly to the pavement while mid-stride heel/toe roll
+    // never yanks the whole character body vertically up and down.
+    function calibrateWalkGroundLift(prepared) {
+      const walkAction = prepared.walk;
+      const duration = walkAction?.getClip?.()?.duration || 0;
+      if (!walkAction || !(duration > 0)) {
+        return measureCurrentSoleLift(prepared);
+      }
+      const prevTime = walkAction.time;
+      const hadPaused = 'paused' in walkAction;
+      const hadEnabled = 'enabled' in walkAction;
+      const prevPaused = walkAction.paused;
+      const prevEnabled = walkAction.enabled;
+      const samples = 12;
+      let maxLift = -Infinity;
+      if (hadEnabled) walkAction.enabled = true;
+      if (hadPaused) walkAction.paused = false;
+      for (let i = 0; i < samples; i++) {
+        walkAction.time = (duration * i) / samples;
+        prepared.mixer.update(0);
+        const lift = measureCurrentSoleLift(prepared);
+        if (Number.isFinite(lift) && lift > maxLift) {
+          maxLift = lift;
+        }
+      }
+      walkAction.time = prevTime;
+      if (hadPaused) walkAction.paused = prevPaused;
+      if (hadEnabled) walkAction.enabled = prevEnabled;
+      prepared.mixer.update(0);
+      return Number.isFinite(maxLift) ? maxLift : SHOE_CLEARANCE;
+    }
+
+    function alignFormToGround(prepared) {
+      if (!prepared || !root.visible) return;
+      const { visual, baseVisualY } = prepared;
+      let lift;
+      if (currentAnim === 'walk' && prepared.form !== 'Q') {
+        if (prepared.walkGroundLift === null) {
+          prepared.walkGroundLift = calibrateWalkGroundLift(prepared);
+        }
+        lift = prepared.walkGroundLift;
+      } else if (currentAnim === 'idle' && prepared.form !== 'Q') {
+        if (prepared.idleGroundLift === null) {
+          prepared.idleGroundLift = measureCurrentSoleLift(prepared);
+        }
+        lift = prepared.idleGroundLift;
+      } else {
+        lift = measureCurrentSoleLift(prepared);
       }
       visual.position.y = baseVisualY + lift;
       needsGroundAlign = false;
@@ -521,6 +731,7 @@ export function createSb2Ensemble({
           alignFormToGround(prepared);
         }
       } else {
+        walkFootHalf = null;
         for (const prepared of forms.values()) {
           prepared.mixer.stopAllAction();
         }
@@ -559,7 +770,18 @@ export function createSb2Ensemble({
 
     function setPosition(x, y, z) {
       root.position.set(x, y, z);
-      needsGroundAlign = true;
+      const prepared = getActiveForm();
+      const hasCachedLift = Boolean(
+        prepared &&
+        prepared.form !== 'Q' &&
+        (
+          (currentAnim === 'walk' && prepared.walkGroundLift !== null) ||
+          (currentAnim === 'idle' && prepared.idleGroundLift !== null)
+        ),
+      );
+      if (!hasCachedLift) {
+        needsGroundAlign = true;
+      }
     }
 
     function setRotationY(yaw) {
@@ -667,9 +889,23 @@ export function createSb2Ensemble({
       if (!active || !root.visible) return;
       const prepared = getActiveForm();
       if (!prepared) return;
+      const dynamicGroundAlign = currentAnim === 'hop' || prepared.form === 'Q';
       if (dt > 0) {
+        const trackHeel = currentAnim === 'walk' && prepared.walk && (prepared.form === 'B' || prepared.form === 'Q');
+        const prevHalf = trackHeel
+          ? (walkFootHalf !== null ? walkFootHalf : walkHalfForAction(prepared.walk))
+          : null;
         prepared.mixer.update(dt);
-        if (currentAnim === 'walk' || currentAnim === 'hop' || needsGroundAlign) {
+        if (trackHeel && prevHalf !== null) {
+          const nextHalf = walkHalfForAction(prepared.walk);
+          if (nextHalf !== null && nextHalf !== prevHalf) {
+            onHeelStrike?.();
+          }
+          walkFootHalf = nextHalf;
+        } else {
+          walkFootHalf = null;
+        }
+        if (dynamicGroundAlign || needsGroundAlign) {
           alignFormToGround(prepared);
         }
       } else if (needsGroundAlign) {

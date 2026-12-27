@@ -185,9 +185,14 @@ test('Shot 8 and Shot 9 pacing durations sit cleanly within the ~5 to 7 second t
   assert.ok(approxShot9Ms >= 5000 && approxShot9Ms <= 7000, `Shot 9 duration (${approxShot9Ms}ms) should be ~5–7s`);
 });
 
-test('CSS defines dusty-pink #E9B5CB selected oval borders, dimmed unselected states, dark Shot 8 backdrop, and gold #fed959 Shot 9 target', () => {
+test('CSS defines two-row 4+3 centered portrait grid, single-line desktop headline, dusty-pink #E9B5CB selected oval borders, dimmed unselected states, dark Shot 8 backdrop, and gold #fed959 Shot 9 target', () => {
   assert.match(css, /\.episode-entry\[data-mission\]\[data-briefing-shot="8"\] \.prologue-page\[data-screen="mission"\]::before/);
-  assert.match(css, /\.sb2-portrait-row\s*\{[^}]*grid-template-columns:\s*repeat\(7,\s*minmax\(0,\s*1fr\)\)/s);
+  assert.match(css, /\.fund-shot8-copy\s*\{[^}]*flex-direction:\s*row;[^}]*flex-wrap:\s*nowrap;/s);
+  assert.match(css, /\.sb2-portrait-row\s*\{[^}]*grid-template-columns:\s*repeat\(8,\s*minmax\(0,\s*1fr\)\)/s);
+  assert.match(css, /\.sb2-portrait-slot\s*\{[^}]*grid-column:\s*span 2;/s);
+  assert.match(css, /\.sb2-portrait-slot:nth-child\(5\)\s*\{[^}]*grid-column:\s*2\s*\/\s*span 2;/s);
+  assert.match(css, /\.sb2-portrait-slot:nth-child\(6\)\s*\{[^}]*grid-column:\s*4\s*\/\s*span 2;/s);
+  assert.match(css, /\.sb2-portrait-slot:nth-child\(7\)\s*\{[^}]*grid-column:\s*6\s*\/\s*span 2;/s);
   assert.match(css, /\.sb2-portrait-oval\s*\{[^}]*aspect-ratio:\s*3\s*\/\s*4;[^}]*border-radius:\s*50%/s);
   assert.match(css, /\.sb2-portrait\[data-illuminated="true"\] \.sb2-portrait-oval\s*\{[^}]*border-color:\s*#E9B5CB/s);
   assert.match(css, /\.fund-shot8-count\s*\{[^}]*color:\s*#E9B5CB/s);

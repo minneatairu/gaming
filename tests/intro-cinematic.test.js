@@ -211,8 +211,51 @@ test('7-shot SB² opening cinematic spans 30-40s, transitions 2097 into Igùn St
   assert.ok(endCamPos.y < endTargetPos.y, 'Shot 3 should maintain slightly low angle through the push-in');
   assert.ok(camera.fov <= startFov, 'Shot 3 FOV should tighten subtly or hold steady during push-in');
   const endVisibleHeight = 2 * endDist * Math.tan((camera.fov * Math.PI) / 360) * 0.82;
-  assert.ok(endVisibleHeight >= player.height * 0.5,
-    `Shot 3 must keep full face, crown, and upper shoulders visible inside letterbox bars (visible=${endVisibleHeight.toFixed(2)})`);
+  assert.ok(endVisibleHeight >= player.height * 0.25 && endVisibleHeight <= player.height * 0.42,
+    `Shot 3 must frame a true close-up of face and upper shoulders inside letterbox bars (visible=${endVisibleHeight.toFixed(2)})`);
+
+  // Project Venus's real anatomical landmarks (crown, forehead, eyes, mouth, upper shoulders) into the Shot 3 camera
+  // and verify her full face and upper shoulders stay framed inside the 9% top/bottom letterbox bars (|ndcY| <= 0.82).
+  function projectY(cam, target, fov, point) {
+    const dx = target.x - cam.x;
+    const dy = target.y - cam.y;
+    const dz = target.z - cam.z;
+    const horiz = Math.hypot(dx, dz);
+    const len = Math.hypot(horiz, dy);
+    const fwd = { x: dx / len, y: dy / len, z: dz / len };
+    const up = { x: (-dx * dy) / (horiz * len), y: horiz / len, z: (-dz * dy) / (horiz * len) };
+    const rx = point.x - cam.x;
+    const ry = point.y - cam.y;
+    const rz = point.z - cam.z;
+    const depth = rx * fwd.x + ry * fwd.y + rz * fwd.z;
+    return (rx * up.x + ry * up.y + rz * up.z) / (depth * Math.tan((fov * Math.PI) / 360));
+  }
+  const venusBase = shot3EntryPose.pos;
+  const h = player.height;
+  const startLandmarks = [
+    ['shoulders', venusBase.y + h * 0.68],
+    ['mouth', venusBase.y + h * 0.78],
+    ['eyes', venusBase.y + h * 0.82],
+    ['forehead', venusBase.y + h * 0.87],
+    ['crown', venusBase.y + h * 1.0],
+  ];
+  const endLandmarks = startLandmarks.filter(([label]) => label !== 'crown');
+  for (const [label, y] of startLandmarks) {
+    const startNdcY = projectY(startCamPos, startTargetPos, startFov, new Vec3(venusBase.x, y, venusBase.z));
+    assert.ok(Math.abs(startNdcY) < 0.80, `Shot 3 start must keep Venus ${label} inside letterbox bars (ndcY=${startNdcY.toFixed(2)})`);
+  }
+  for (const [label, y] of endLandmarks) {
+    const endNdcY = projectY(endCamPos, endTargetPos, camera.fov, new Vec3(venusBase.x, y, venusBase.z));
+    assert.ok(Math.abs(endNdcY) < 0.82, `Shot 3 end must keep Venus ${label} inside letterbox bars (ndcY=${endNdcY.toFixed(2)})`);
+  }
+  // Verify passing street obstacles cannot crop her upper face thanks to preserveFov compensation.
+  street.cinematicCamera = () => 0.45;
+  cinema.update(0.1); // t = 17.1
+  for (const [label, y] of endLandmarks) {
+    const obsNdcY = projectY(camera.position, controls.target, camera.fov, new Vec3(venusBase.x, y, venusBase.z));
+    assert.ok(Math.abs(obsNdcY) < 0.82, `Shot 3 must preserve Venus ${label} even when street obstacles shorten boom (ndcY=${obsNdcY.toFixed(2)})`);
+  }
+  street.cinematicCamera = () => 1;
 
   // Shot 4 — Introduce the Sisterhood (ground-level leg/foot view of clockwise procession, 18.2s -> 24.4s)
   for (let i = 0; i < 20; i++) cinema.update(0.1); // t = 19.2
@@ -371,22 +414,24 @@ test('IntroCinematicOverlay renders exact 7-shot SB² narrative copy, superscrip
   assert.match(repatriationHtml, /All looted Benin Bronzes have been repatriated from Western museums to Igùn Street, Benin City\./);
   assert.match(repatriationHtml, /class="intro-skip-control"/);
 
-  // Shot 3 — Introduce Venus (title waits briefly for bubblegum idle to open, then reveals during animation)
+  // Shot 3 — Introduce Venus (title waits briefly for bubblegum idle to open, then reveals in Title Case during animation)
   const venusEarlyHtml = renderToStaticMarkup(React.createElement(Overlay, {
     ...baseProps,
     state: { ...introMod.computeIntroSnapshot(12.4), active: true, replay: false },
   }));
-  assert.match(venusEarlyHtml, /intro-kinetic-word[^>]*data-visible="false"[^>]*>VENUS<\/h1>/);
+  assert.match(venusEarlyHtml, /intro-kinetic-word[^>]*data-visible="false"[^>]*>Venus<\/h1>/);
 
   const venusHtml = renderToStaticMarkup(React.createElement(Overlay, {
     ...baseProps,
     state: { ...introMod.computeIntroSnapshot(14.5), active: true, replay: false },
   }));
   assert.match(venusHtml, /data-shot="3"/);
-  assert.match(venusHtml, /Meet/);
-  assert.match(venusHtml, /intro-kinetic-word[^>]*data-visible="true"[^>]*>VENUS<\/h1>/);
+  assert.match(venusHtml, /intro-kinetic-lead--venus[^>]*>Meet<\/p>/);
+  assert.match(venusHtml, /intro-kinetic-word[^>]*data-visible="true"[^>]*>Venus<\/h1>/);
   assert.doesNotMatch(venusHtml, /BBL|resell/i, 'Shot 3 should establish Venus without yet revealing ambitions');
   assert.match(venusHtml, /class="intro-skip-control"/);
+  const introCss = fs.readFileSync('app/one/episode-one.css', 'utf8');
+  assert.match(introCss, /\.intro-kinetic-lead--venus\s*\{[^}]*text-transform:\s*none;/s);
 
   // Shot 4 — Introduce the Sisterhood (with superscript 2 on SB²)
   const sisterhoodHtml = renderToStaticMarkup(React.createElement(Overlay, {
@@ -436,11 +481,15 @@ test('IntroCinematicOverlay renders exact 7-shot SB² narrative copy, superscrip
   assert.match(css, /\.episode-entry\[data-cinematic="true"\]::before\s*\{\s*display:\s*none;/);
   assert.match(css, /\.sb2-sup\s*\{[^}]*vertical-align:\s*super;/s);
   assert.match(css, /\[data-screen=question\] \.prologue-copy strong\s*\{[^}]*font-size:\s*inherit;/s);
-  assert.match(css, /\.intro-cinematic-overlay\s*\{[^}]*--prologue-accent:\s*#B5D8F0;/s);
-  assert.match(css, /\.intro-year-svg-text\s*\{[^}]*fill:\s*var\(--prologue-accent,\s*#B5D8F0\);/s);
-  assert.match(css, /\.intro-kinetic-word\s*\{[^}]*color:\s*var\(--prologue-accent,\s*#B5D8F0\);/s);
-  assert.match(css, /\.intro-decision-question strong\s*\{[^}]*color:\s*var\(--prologue-accent,\s*#B5D8F0\);[^}]*font-size:\s*inherit;/s);
+  assert.match(css, /\.intro-cinematic-overlay\s*\{[^}]*--prologue-accent:\s*#faf4e8;/s);
+  assert.match(css, /\.intro-year-svg-text\s*\{[^}]*fill:\s*var\(--prologue-accent,\s*#faf4e8\);/s);
+  assert.match(css, /\.intro-kinetic-lead\s*\{[^}]*text-transform:\s*none;/s);
+  assert.match(css, /\.intro-kinetic-word\s*\{[^}]*color:\s*var\(--prologue-accent,\s*#faf4e8\);/s);
+  assert.match(css, /\.intro-decision-question strong\s*\{[^}]*color:\s*var\(--prologue-accent,\s*#faf4e8\);[^}]*font-size:\s*inherit;/s);
   assert.match(css, /\.intro-decision-option\s*\{[^}]*border:\s*0;[^}]*border-radius:\s*0;[^}]*background:\s*transparent;[^}]*box-shadow:\s*none;/s);
+  assert.match(css, /\.title-menu \.game-menu-option\s*\{[^}]*font-size:\s*clamp\(1\.3rem,\s*min\(2\.8vw,\s*3\.6dvh\),\s*2\.2rem\);/s);
+  assert.match(css, /\.fund-shot8-copy\s*\{[^}]*font-size:\s*clamp\(1\.3rem,\s*min\(3vw,\s*4\.4dvh\),\s*3rem\);/s);
+  assert.match(css, /\.mission--hold \.mission-lead\s*\{[^}]*font-size:\s*clamp\(1\.3rem,\s*min\(3vw,\s*4\.4dvh\),\s*3rem\);/s);
   assert.match(css, /\.episode-entry-scene\[data-intro-cinematic\]\s*:is\([\s\S]*#episode-hud[\s\S]*#world-interaction-prompt[\s\S]*visibility:\s*hidden !important;/);
 });
 
@@ -624,5 +673,144 @@ test('mission briefing frames a wider unobstructed shot of Venus, guards foregro
   const playerSrc = fs.readFileSync('public/episode-one/idia-player.js', 'utf8');
   assert.match(playerSrc, /function completeEntranceCamera\(\)/);
 });
+
+test('Shot 3 ("Meet VENUS") measures live skinned Venus height (~40.3 units) and frames her full face, eyes, crown, bubblegum, and upper shoulders without dropping to her legs', async () => {
+  const { createIntroCinematic } = await import('../public/episode-one/intro-cinematic.js');
+
+  function projectY(cam, target, fov, point) {
+    const dx = target.x - cam.x;
+    const dy = target.y - cam.y;
+    const dz = target.z - cam.z;
+    const horiz = Math.hypot(dx, dz);
+    const len = Math.hypot(horiz, dy);
+    const fwd = { x: dx / len, y: dy / len, z: dz / len };
+    const up = { x: (-dx * dy) / (horiz * len), y: horiz / len, z: (-dz * dy) / (horiz * len) };
+    const rx = point.x - cam.x;
+    const ry = point.y - cam.y;
+    const rz = point.z - cam.z;
+    const depth = rx * fwd.x + ry * fwd.y + rz * fwd.z;
+    return (rx * up.x + ry * up.y + rz * up.z) / (depth * Math.tan((fov * Math.PI) / 360));
+  }
+
+  for (const useBox3 of [true, false]) {
+    const actualHeight = 40.29;
+    const ground = -6;
+    const stubTHREE = makeThreeStub();
+    if (useBox3) {
+      stubTHREE.Box3 = class {
+        constructor() {
+          this.min = new Vec3(Infinity, Infinity, Infinity);
+          this.max = new Vec3(-Infinity, -Infinity, -Infinity);
+        }
+        makeEmpty() {
+          this.min.set(Infinity, Infinity, Infinity);
+          this.max.set(-Infinity, -Infinity, -Infinity);
+          return this;
+        }
+        isEmpty() { return this.max.y < this.min.y; }
+        expandByObject(node) {
+          if (node.isSkinnedMesh) {
+            this.min.set(-4, ground + 0.01, -4);
+            this.max.set(4, ground + actualHeight, 4);
+          }
+          return this;
+        }
+      };
+    }
+
+    const camera = {
+      position: new Vec3(),
+      fov: 50,
+      lookAt() {},
+      updateProjectionMatrix() {},
+      updateMatrixWorld() {},
+      clearViewOffset() {},
+    };
+    const controls = { target: new Vec3(), enabled: true };
+    let lastPos = new Vec3(0, ground, -108.3);
+    const skinnedBody = { isSkinnedMesh: true, visible: true };
+    const glintSprite = { isSprite: true, isMesh: true, visible: true };
+    const visibleModel = {
+      position: lastPos,
+      rotation: { y: 0 },
+      updateMatrixWorld() {},
+      traverse(fn) {
+        fn(this);
+        fn(skinnedBody);
+        fn(glintSprite);
+      },
+    };
+    const player = {
+      height: 11, // nominal PLAYER_HEIGHT while actual rendered skinned height is 40.29
+      walkSpeed: 8.6,
+      visibleModel,
+      clearInput() {},
+      relocate() {},
+      poseForCinematic(pos) { lastPos = pos.clone(); },
+      facePosition(out = new Vec3()) {
+        return out.set(lastPos.x, lastPos.y + 30.73, lastPos.z);
+      },
+    };
+    const street = {
+      scale: 16.0,
+      entranceZ: -11,
+      pickupPositions: [[16, -124]],
+      elevation: () => 0,
+      cinematicCamera: () => 1,
+      cinematicAvoidVehicle: p => p,
+      setCinematicSightline() {},
+      spawn: () => ({ x: 0, z: -11 }),
+    };
+
+    const cinema = createIntroCinematic({
+      THREE: stubTHREE,
+      world: { add() {}, remove() {} },
+      camera,
+      controls,
+      street,
+      player,
+      ground,
+    });
+
+    cinema.start();
+    for (let i = 0; i < 121; i++) cinema.update(0.1); // Shot 3 entry (t = 12.1)
+    assert.equal(cinema.shot, 3);
+    const startDist = Math.hypot(camera.position.x - lastPos.x, camera.position.z - lastPos.z);
+    assert.ok(startDist < actualHeight * 0.70, `Shot 3 start must be a true close-up (dist=${startDist.toFixed(1)}, height=${actualHeight})`);
+    const startLandmarks = [
+      ['shoulders', ground + 27.80],
+      ['chin', ground + 30.12],
+      ['earrings', ground + 31.16],
+      ['mouth', ground + 31.70],
+      ['eyes', ground + 33.22],
+      ['forehead', ground + 35.20],
+      ['crown', ground + 40.29],
+    ];
+    for (const [label, y] of startLandmarks) {
+      const ndcY = projectY(camera.position, controls.target, camera.fov, new Vec3(lastPos.x, y, lastPos.z));
+      assert.ok(Math.abs(ndcY) < 0.80, `Shot 3 start (box3=${useBox3}) must frame Venus ${label} inside letterbox bars (ndcY=${ndcY.toFixed(2)})`);
+    }
+    const eyesStartY = projectY(camera.position, controls.target, camera.fov, new Vec3(lastPos.x, ground + 33.22, lastPos.z));
+    assert.ok(Math.abs(eyesStartY) < 0.2, `Shot 3 start (box3=${useBox3}) should center near Venus eyes, not legs (eyes ndcY=${eyesStartY.toFixed(2)})`);
+
+    for (let i = 0; i < 55; i++) cinema.update(0.1); // Shot 3 late push-in (t = 17.6)
+    assert.equal(cinema.shot, 3);
+    const endDist = Math.hypot(camera.position.x - lastPos.x, camera.position.z - lastPos.z);
+    assert.ok(endDist < startDist - 3.0 && endDist < actualHeight * 0.56, `Shot 3 push-in must tighten into an intimate close-up (start=${startDist.toFixed(1)}, end=${endDist.toFixed(1)})`);
+    const endFaceLandmarks = [
+      ['shoulders', ground + 27.80],
+      ['chin', ground + 30.12],
+      ['earrings', ground + 31.16],
+      ['mouth', ground + 31.70],
+      ['eyes', ground + 33.22],
+      ['forehead', ground + 35.20],
+    ];
+    for (const [label, y] of endFaceLandmarks) {
+      const ndcY = projectY(camera.position, controls.target, camera.fov, new Vec3(lastPos.x, y, lastPos.z));
+      assert.ok(Math.abs(ndcY) < 0.82, `Shot 3 end (box3=${useBox3}) must frame Venus ${label} inside letterbox bars (ndcY=${ndcY.toFixed(2)})`);
+    }
+  }
+});
+
 
 

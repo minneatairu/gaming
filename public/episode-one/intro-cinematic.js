@@ -37,7 +37,7 @@ export const SISTERHOOD_PROCESSION_CONFIG = Object.freeze({
   radius: 16.5,
   angularSpeed: 0.32, // rad/s clockwise (~18.3 deg/s, ~5.28 u/s ceremonial pace)
   direction: -1, // decreasing polar angle = clockwise when viewed from above (+Y)
-  walkTimeScale: 0.56, // slow, deliberate stride matched to circular path speed
+  walkTimeScale: 0.66, // slow, deliberate stride matched to circular path speed (~4.8 u/step)
   startAngleOffset: 0.24, // places one member immediately striding through Shot 4's foreground
 });
 
@@ -100,30 +100,28 @@ export const DEFAULT_SISTERHOOD_CINEMATIC_CONFIG = Object.freeze({
   }),
   procession: SISTERHOOD_PROCESSION_CONFIG,
   shot4: Object.freeze({
-    fov: 24,
-    camForwardStart: 25.5,
-    camForwardEnd: 26.2,
-    camRightStart: 12.2,
-    camRightEnd: 10.6,
-    camHeightFactorStart: 0.16,
-    camHeightFactorEnd: 0.165,
-    targetRightStart: -3.2,
-    targetRightEnd: -3.8,
-    targetForward: 15.2,
-    targetHeightFactorStart: 0.145,
-    targetHeightFactorEnd: 0.145,
+    fov: 30,
+    camForwardStart: 33.8,
+    camForwardEnd: 34.8,
+    camRightStart: 16.2,
+    camRightEnd: 14.4,
+    camHeightFactorStart: 0.185,
+    camHeightFactorEnd: 0.195,
+    targetRightStart: -6.2,
+    targetRightEnd: -7.2,
+    targetForward: 17.8,
+    targetHeightFactorStart: 0.28,
+    targetHeightFactorEnd: 0.28,
   }),
   shot5: Object.freeze({
     fov: 56,
-    camForwardStart: 42.0,
-    camForwardEnd: 46.0,
-    camRightStart: -22.0,
-    camRightEnd: -16.0,
+    orbitAngleStart: -0.62,
+    orbitAngleEnd: 0.68,
+    orbitRadiusStart: 49.0,
+    orbitRadiusEnd: 53.0,
     camHeightFactorStart: 2.55,
-    camHeightFactorEnd: 2.75,
-    targetRightStart: 0.0,
-    targetRightEnd: 0.0,
-    targetForward: 0.0,
+    camHeightFactorEnd: 2.78,
+    targetForwardLead: 2.2,
     targetHeightFactorStart: 0.34,
     targetHeightFactorEnd: 0.34,
   }),
@@ -463,7 +461,10 @@ export function createIntroCinematic({
   let handoffStartBriefingTime = 0;
   const facePos = vec();
   const venusPortraitAnchor = vec();
+  const portraitBounds = typeof THREE?.Box3 === 'function' ? new THREE.Box3() : null;
   let venusPortraitAnchorValid = false;
+  let venusPortraitHeight = 11;
+  let venusPortraitTopY = ground + 11;
   let cameraSeeded = false;
 
   // Temporary showcase Benin Bronze golden ball matching fund-pickups.js appearance.
@@ -813,6 +814,7 @@ export function createIntroCinematic({
   function evaluateVenus(snapshot, delta, cut) {
     if (bronzeMesh) bronzeMesh.visible = false;
     hideAdditionalSisterhoodActors();
+    camera?.clearViewOffset?.();
 
     const stage = currentStage();
     venusPos.set(stage.anchor.x, stage.anchor.y, stage.anchor.z);
@@ -835,24 +837,57 @@ export function createIntroCinematic({
         venusPortraitAnchor.set(venusPos.x, venusPos.y + h * 0.84, venusPos.z);
         venusPortraitAnchorValid = Boolean(player?.visibleModel);
       }
+
+      // Measure Venus's actual rendered world-space bounds (feet to crown) so framing stays
+      // locked onto her full face even when the live skinned GLB scale exceeds nominal player.height.
+      let measuredHeight = null;
+      let measuredTopY = null;
+      if (player?.visibleModel && portraitBounds && typeof player.visibleModel.traverse === 'function') {
+        player.visibleModel.updateMatrixWorld?.(true);
+        portraitBounds.makeEmpty?.();
+        player.visibleModel.traverse(node => {
+          if (!node || !node.visible) return;
+          if (node.isSkinnedMesh || (node.isMesh && !node.isSprite)) {
+            portraitBounds.expandByObject?.(node, true);
+          }
+        });
+        if (!portraitBounds.isEmpty?.()) {
+          const boxHeight = portraitBounds.max.y - portraitBounds.min.y;
+          if (Number.isFinite(boxHeight) && boxHeight > 1) {
+            measuredHeight = boxHeight;
+            measuredTopY = portraitBounds.max.y;
+          }
+        }
+      }
+      if (!Number.isFinite(measuredHeight) || !Number.isFinite(measuredTopY)) {
+        const anchorLift = venusPortraitAnchor.y - venusPos.y;
+        // On biped-optimized.glb, head.x sits at ~0.74 of rendered height (+ h*0.055 in facePosition).
+        measuredHeight = anchorLift > h * 0.95
+          ? Math.max(h, (anchorLift - h * 0.055) / 0.74)
+          : h;
+        measuredTopY = venusPos.y + measuredHeight;
+      }
+      venusPortraitHeight = measuredHeight;
+      venusPortraitTopY = measuredTopY;
     }
 
+    const portraitH = venusPortraitHeight;
     // Gentle continuous dolly push-in (mostly linear with soft ends so movement starts immediately and feels theatrical).
     const st = lerp(snapshot.actProgress, easeInOutCubic(snapshot.actProgress), 0.35);
-    // Front three-quarter angle aligned with Venus's head turn in IDLE BUBBLE GUM so full face, earrings, and bubble stay clear.
-    const portraitYaw = stage.facingYaw + lerp(0.44, 0.36, st);
-    // Account for the 9% top/bottom letterbox bars so her entire head, full face, earrings, bubblegum, and upper shoulders stay framed.
-    const distance = lerp(h * 1.18, h * 0.98, st);
+    // Front three-quarter close-up angle aligned with Venus's head turn in IDLE BUBBLE GUM so full face, earrings, and bubble stay clear.
+    const portraitYaw = stage.facingYaw + lerp(0.42, 0.34, st);
+    // True cinematic close-up filling the letterboxed aperture with Venus's face, earrings, bubblegum, crown, and upper shoulders.
+    const distance = lerp(portraitH * 0.64, portraitH * 0.52, st);
 
-    // Aim slightly below mid-face so her hair/crown have clean headroom below the top letterbox bar while upper shoulders stay in frame.
-    const targetY = venusPortraitAnchor.y - lerp(h * 0.075, h * 0.05, st);
-    // Slightly low camera angle (~4.5° upward) for a relaxed, confident, unbothered presence without crowding the top edge.
-    const camY = targetY - lerp(h * 0.095, h * 0.075, st);
+    // Center vertically between Venus's eyes and bubblegum so her full face, forehead, earrings, bubblegum, and upper shoulders fill the close-up cleanly.
+    const targetY = venusPortraitTopY - lerp(portraitH * 0.172, portraitH * 0.184, st);
+    // Gentle slightly-low camera angle (~2.5°) for a relaxed, confident, unbothered presence without clipping her upper face.
+    const camY = targetY - lerp(portraitH * 0.032, portraitH * 0.022, st);
 
-    // Shift look-at gently screen-left so Venus sits cleanly right-of-center away from the bottom-left "Meet VENUS" title.
+    // Shift look-at gently screen-left so Venus sits cleanly right-of-center away from the bottom-left "Meet Venus" title.
     const rightX = Math.cos(portraitYaw);
     const rightZ = -Math.sin(portraitYaw);
-    const leftShift = lerp(h * 0.11, h * 0.085, st);
+    const leftShift = lerp(portraitH * 0.062, portraitH * 0.048, st);
 
     desiredTarget.set(
       venusPortraitAnchor.x - rightX * leftShift,
@@ -868,8 +903,10 @@ export function createIntroCinematic({
     // Keep foreground traffic out of the portrait sightline while retaining Igùn Street behind Venus.
     street?.setCinematicSightline?.(desiredCam, venusPos, 2.2);
 
-    setCameraFov(lerp(40, 38, st));
-    applyCamera(desiredCam, desiredTarget, delta, cut);
+    const fov = lerp(38, 36, st);
+    setCameraFov(fov);
+    // Preserve intended vertical framing even if passing street obstacles momentarily shorten the camera boom.
+    applyCamera(desiredCam, desiredTarget, delta, cut, fov);
   }
 
   // Shot 4 — Introduce the Sisterhood: Ground-level view of deliberate walking legs and feet
@@ -910,7 +947,7 @@ export function createIntroCinematic({
   }
 
   // Shot 5 — Collective Ambition: Hard cut to elevated, oblique wide-angle formation reveal
-  // Reveals all seven characters and the six Sisterhood members walking clockwise around Venus.
+  // Gradually orbits counter-clockwise around the group, opposing the six Sisterhood members' clockwise walk for dynamic parallax.
   function evaluateAmbition(snapshot, delta, cut) {
     if (bronzeMesh) bronzeMesh.visible = false;
     const stage = currentStage();
@@ -918,25 +955,31 @@ export function createIntroCinematic({
     poseSisterhoodFormation(stage, processionTime, delta, true);
 
     const h = Number.isFinite(player?.height) && player.height > 0 ? player.height : 11;
-    const st = easeInOutCubic(snapshot.actProgress);
-    const cosY = Math.cos(stage.facingYaw);
-    const sinY = Math.sin(stage.facingYaw);
+    // Blend linear + cubic ease so the orbital sweep glides immediately on cut and softens cleanly at exit.
+    const st = lerp(snapshot.actProgress, easeInOutCubic(snapshot.actProgress), 0.35);
     const cfg = mergedSisterhoodConfig.shot5;
+    const processionDirection = mergedSisterhoodConfig.procession?.direction === 1 ? 1 : -1;
+    const orbitDirection = -processionDirection; // counter-clockwise when procession walks clockwise
 
-    const camForward = lerp(cfg.camForwardStart, cfg.camForwardEnd, st);
-    const camRight = lerp(cfg.camRightStart, cfg.camRightEnd, st);
+    const orbitSweep = lerp(cfg.orbitAngleStart, cfg.orbitAngleEnd, st);
+    const orbitAngle = stage.facingYaw + (orbitDirection === 1 ? orbitSweep : -orbitSweep);
+    const orbitRadius = lerp(cfg.orbitRadiusStart, cfg.orbitRadiusEnd, st);
     const camHeight = lerp(h * cfg.camHeightFactorStart, h * cfg.camHeightFactorEnd, st);
-    const targetRight = lerp(cfg.targetRightStart, cfg.targetRightEnd, st);
+
+    // Lead the look-at gently along the foreground walkers' tangential forward motion while keeping all seven framed.
+    const forwardTangentX = processionDirection * Math.cos(orbitAngle);
+    const forwardTangentZ = -processionDirection * Math.sin(orbitAngle);
+    const targetLead = Number.isFinite(cfg.targetForwardLead) ? cfg.targetForwardLead : 0;
 
     desiredCam.set(
-      stage.anchor.x + camRight * cosY + camForward * sinY,
+      stage.anchor.x + Math.sin(orbitAngle) * orbitRadius,
       stage.anchor.y + camHeight,
-      stage.anchor.z - camRight * sinY + camForward * cosY,
+      stage.anchor.z + Math.cos(orbitAngle) * orbitRadius,
     );
     desiredTarget.set(
-      stage.anchor.x + targetRight * cosY + cfg.targetForward * sinY,
+      stage.anchor.x + forwardTangentX * targetLead,
       stage.anchor.y + lerp(h * cfg.targetHeightFactorStart, h * cfg.targetHeightFactorEnd, st),
-      stage.anchor.z - targetRight * sinY + cfg.targetForward * cosY,
+      stage.anchor.z + forwardTangentZ * targetLead,
     );
 
     street?.setCinematicSightline?.(desiredCam, desiredTarget);

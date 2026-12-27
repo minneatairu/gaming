@@ -2,7 +2,7 @@ import { createGumAudio } from '/episode-one/gum-audio.js?v=realistic-pop-only';
 import { createBblCinematic } from '/episode-one/bbl-cinematic.js?v=realistic-door-v1';
 import { createClinicDoor } from '/episode-one/clinic-door.js?v=realistic-door-v1';
 import { playClinicDoorSound } from '/episode-one/clinic-door-audio.js?v=realistic-door-v1';
-import { createIntroCinematic } from '/episode-one/intro-cinematic.js?v=sb2-cinematic-v10';
+import { createIntroCinematic } from '/episode-one/intro-cinematic.js?v=sb2-cinematic-v17';
 import { createAuctionChances } from '/episode-one/auction-chances.js?v=sb2-phase4a-v1';
 import { createNotifications } from '/episode-one/notifications.js?v=starred-bronzes-v1';
 import { createBehaviorCoach } from '/episode-one/behavior-coach.js?v=sb2-phase4a-v1';
@@ -34,7 +34,7 @@ import { createIdiaPlayer, MODEL_URL, Q_MODEL_URL } from '/episode-one/idia-play
 import { createInteractionPromptController } from '/episode-one/interaction-prompts.js?v=starred-bronzes-v1';
 import { createStarredBronzesStore, starIconSvg, resolveBronzeThumbnail } from '/episode-one/starred-bronzes.js?v=starred-bronzes-v1';
 import { sb2ColorPresets } from '/episode-one/sb2-presets.js?v=sb2-characters-v1';
-import { createSharedCharacterAssetStore, createSb2Ensemble } from '/episode-one/sb2-characters.js?v=sb2-characters-v1';
+import { createSharedCharacterAssetStore, createSb2Ensemble } from '/episode-one/sb2-characters.js?v=sb2-characters-v3';
 import { createSb2PortraitCache } from '/episode-one/sb2-portraits.js?v=sb2-cinematic-v1';
 import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-characters-v1';
 
@@ -1288,8 +1288,9 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
             enabled: globalVolume > 0 && !document.hidden && !isPaused && !isInfoModalOpen() && performanceNoticeTimeout === null,
         }));
         function playHeelClick() {
-            if (globalVolume > 0) {
-                playHeel(audioCtx, masterGainNode, trackSceneAudioNode, introCinematic?.active ? introCinematic.heelEmphasis : 1);
+            if (globalVolume > 0 && !document.hidden) {
+                const gain = introCinematic?.active ? introCinematic.heelEmphasis : 1;
+                playHeel(audioCtx, masterGainNode, trackSceneAudioNode, gain);
             }
         }
 
@@ -2423,6 +2424,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
             assetStore: sharedCharacterAssets,
             silverEnvMap,
             colorRegistry: sb2ColorPresets,
+            onHeelStrike: playHeelClick,
             groundAt: ({ x, z }) => {
                 sb2GroundProbe.set(x, GROUND_LEVEL, z);
                 return GROUND_LEVEL + street.elevation(sb2GroundProbe);
