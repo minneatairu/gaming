@@ -18,7 +18,7 @@ import { createCupidEncirclementAudio } from '/episode-one/cupid-encirclement-au
 import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js?v=powered-intro-v1';
 import { createStreetAudio } from '/episode-one/street-audio.js';
 import { publishRestitutionPaPose } from '/episode-one/restitution-pa-audio.js?v=restitution-pa-v1';
-import { createIgunStreet } from '/episode-one/igun-street.js?v=architecture-collision-v1';
+import { createIgunStreet } from '/episode-one/igun-street.js?v=roof-knock-v1';
 import { attachMinimapCartography, computeWaypointEdgeIndicator } from '/episode-one/minimap-cartography.js?v=font-restored-v1';
 import { createTacticalMap } from '/episode-one/tactical-map.js?v=font-restored-v1';
 import { createHeelClick } from '/episode-one/heel-click.js?v=foot-contacts-v2';
@@ -35,7 +35,7 @@ import { createCupidFinishes, finishCupidMesh, chooseCupidColor, chooseOrangeCup
 import { createStylePreview } from '/episode-one/style-preview.js?v=orbit-hint-v1';
 import { createVenusStyle } from '/episode-one/venus-style.js?v=compact-panel-v2';
 import { createPlayerMenu } from '/episode-one/player-menu.js?v=focus-guard-v1';
-import { createIdiaPlayer, MODEL_URL, Q_MODEL_URL } from '/episode-one/idia-player.js?v=keke-roof-stance-v1';
+import { createIdiaPlayer, MODEL_URL, Q_MODEL_URL } from '/episode-one/idia-player.js?v=roof-knock-v1';
 import { createInteractionPromptController } from '/episode-one/interaction-prompts.js?v=readable-prompt-stack-v1';
 import { createStarredBronzesStore, starIconSvg, resolveBronzeThumbnail } from '/episode-one/starred-bronzes.js?v=starred-bronzes-v1';
 import { sb2ColorPresets } from '/episode-one/sb2-presets.js?v=sb2-characters-v1';
@@ -1401,6 +1401,35 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
             output: masterGainNode,
             enabled: globalVolume > 0 && !document.hidden && !isPaused && !isInfoModalOpen() && performanceNoticeTimeout === null,
         }));
+        function playRoofKnock(point, strike) {
+            if (audioCtx?.state !== 'running' || !masterGainNode || !globalVolume) return;
+            const ctx = audioCtx;
+            const now = ctx.currentTime;
+            const local = camera.worldToLocal(point.clone());
+            const distance = local.length();
+            const pan = ctx.createStereoPanner();
+            pan.pan.value = THREE.MathUtils.clamp(local.x / Math.max(6, distance), -.9, .9);
+            const output = ctx.createGain();
+            output.gain.value = .32 / (1 + distance / 45);
+            output.connect(pan).connect(masterGainNode);
+            const length = Math.floor(ctx.sampleRate * .15);
+            const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
+            const samples = buffer.getChannelData(0);
+            const pitch = strike ? 1.08 : 1;
+            for (let i = 0; i < length; i++) {
+                const t = i / ctx.sampleRate;
+                const slap = (Math.random() * 2 - 1) * Math.exp(-t * 135);
+                const shell = Math.sin(2 * Math.PI * 185 * pitch * t) * Math.exp(-t * 43) +
+                    .32 * Math.sin(2 * Math.PI * 426 * pitch * t) * Math.exp(-t * 51);
+                samples[i] = .46 * slap + .34 * shell;
+            }
+            const source = trackSceneAudioNode(ctx.createBufferSource());
+            source.buffer = buffer;
+            source.connect(output);
+            source.addEventListener('ended', () => { source.disconnect(); output.disconnect(); pan.disconnect(); }, { once: true });
+            source.start(now);
+        }
+
         function playHeelClick() {
             if (globalVolume > 0 && !document.hidden && !isPaused && !isInfoModalOpen()) {
                 const gain = introCinematic?.active ? introCinematic.heelEmphasis : 1;
@@ -2591,6 +2620,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
             allowed: () => sceneEntry.isConnected,
             ownsCamera: () => !cameraFocusTransition && !introCinematic?.active && !bblCinematic?.active && !sb2DevPreview?.active,
             onHeelStrike: playHeelClick,
+            onRoofKnock: playRoofKnock,
             onGumSound: playGum,
             onGameplayAction: action => tutorial.observe(action),
             onTutorialSkip: () => sceneRoot.querySelector('#skip-gameplay-tutorial')?.click(),

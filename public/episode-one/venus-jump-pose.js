@@ -1,3 +1,4 @@
+import { roofKnockLift } from './roof-knock.js';
 import { createRoofBalance } from './venus-roof-balance.js';
 // Visual pose only: the street player retains ownership of trajectory and contacts.
 export function createVenusJumpPose(THREE, root, visual) {
@@ -120,7 +121,7 @@ export function createVenusJumpPose(THREE, root, visual) {
     get seatSelected() { return seatSelected; },
     get seated() { return seatBlend > .01; },
     get recovering() { return recovery > 0; },
-    apply({ delta, groundIdle = false, flipProgress = 0, previousFootHeight = 0, departedRoof = false, toggleSeat = false, vault = null, seat = null, climb = null, airborne, jumped, landed = false, impactVelocity = 0, surfaceRelativeSpeed = 0, height = 0, riding = false, vehicle = null, vy, speed, reverse }) {
+    apply({ delta, knock = null, onKnock, groundIdle = false, flipProgress = 0, previousFootHeight = 0, departedRoof = false, toggleSeat = false, vault = null, seat = null, climb = null, airborne, jumped, landed = false, impactVelocity = 0, surfaceRelativeSpeed = 0, height = 0, riding = false, vehicle = null, vy, speed, reverse }) {
       const eligible = Boolean(seat && riding && !airborne && !climb && speed < .1 && hips && chains.every(c => c.thigh && c.shin && c.foot));
       if (!eligible) seatSelected = false;
       else if (toggleSeat) seatSelected = !seatSelected;
@@ -303,6 +304,30 @@ export function createVenusJumpPose(THREE, root, visual) {
         wrist.y = Math.max(roofY, hip.y, knee.y) + thighLength * .38;
         reachPoint(chain.arm, chain.forearm, chain.hand, wrist, side.add(v().set(0, .2, 0)), seatBlend);
       });
+      if (knock && seatedOutward) {
+        const side = v().set(seatedOutward.z, 0, -seatedOutward.x);
+        const local = bone => root.worldToLocal(bone.getWorldPosition(v()));
+        const arms = chains.filter(c => c.arm && c.forearm && c.hand && c.thigh && c.shin);
+        const arm = arms.find(c => c !== foldedLeg?.chain) ?? arms[0];
+        if (arm) {
+          const thigh = local(arm.thigh).distanceTo(local(arm.shin));
+          const contactPoint = root.worldToLocal(seat.target.clone()).addScaledVector(seatedOutward, -thigh * .30);
+          if (side.dot(local(arm.arm).sub(contactPoint)) < 0) side.negate();
+          contactPoint.addScaledVector(side, thigh * .48);
+          const endBlend = Math.min(1, knock.time / .12, (.64 - knock.time) / .15);
+          if (chest) {
+            const leanAxis = v().set(-seatedOutward.z, 0, seatedOutward.x)
+              .applyQuaternion(root.getWorldQuaternion(q()))
+              .applyQuaternion(chest.parent.getWorldQuaternion(q()).invert());
+            chest.quaternion.premultiply(q().setFromAxisAngle(leanAxis, .17 * endBlend));
+          }
+          const wrist = contactPoint.clone();
+          wrist.y += thigh * (.12 + roofKnockLift(knock.time));
+          reachPoint(arm.arm, arm.forearm, arm.hand, wrist, side.clone().add(v().set(0, .3, 0)), endBlend);
+          arm.hand.quaternion.multiply(q().setFromAxisAngle(v().set(1, 0, 0), -.27 * endBlend));
+          if (knock.strike !== null) onKnock?.(contactPoint, knock.strike);
+        }
+      }
       if (contact && planted && seatBlend < .01) chains.forEach((c, i) => {
         const anchor = planted[i];
         if (!anchor || !c.thigh || !c.shin || !c.foot) return;
