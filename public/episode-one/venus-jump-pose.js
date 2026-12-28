@@ -57,11 +57,11 @@ export function createVenusJumpPose(THREE, root, visual) {
     get seatSelected() { return seatSelected; },
     get seated() { return seatBlend > .01; },
     get recovering() { return recovery > 0; },
-    apply({ delta, previousFootHeight = 0, departedRoof = false, toggleSeat = false, vault = null, seat = null, climb = null, airborne, jumped, landed = false, impactVelocity = 0, surfaceRelativeSpeed = 0, height = 0, riding = false, vehicle = null, vy, speed, reverse }) {
+    apply({ delta, flipProgress = 0, previousFootHeight = 0, departedRoof = false, toggleSeat = false, vault = null, seat = null, climb = null, airborne, jumped, landed = false, impactVelocity = 0, surfaceRelativeSpeed = 0, height = 0, riding = false, vehicle = null, vy, speed, reverse }) {
       const eligible = Boolean(seat && riding && !airborne && !climb && speed < .1 && hips && chains.every(c => c.thigh && c.shin && c.foot));
       if (!eligible) seatSelected = false;
       else if (toggleSeat) seatSelected = !seatSelected;
-      if (eligible && seatHold <= 0) { seatChoice = (seat.spacious ? [0, 1, 3] : [0, 1])[Math.floor(Math.random() * (seat.spacious ? 3 : 2))]; seatHold = 7 + Math.random() * 8; }
+      if (eligible && seatHold <= 0) { seatChoice = (seat.foldedSupport ? [0, 1, 3] : [0, 1])[Math.floor(Math.random() * (seat.foldedSupport ? 3 : 2))]; seatHold = 7 + Math.random() * 8; }
       seatHold -= delta;
       const targetSeat = eligible && seatSelected ? 1 : 0;
       seatBlend += (targetSeat - seatBlend) * (1 - Math.exp(-(eligible ? 2 : 14) * delta));
@@ -130,11 +130,6 @@ export function createVenusJumpPose(THREE, root, visual) {
           chest.quaternion.multiply(q().setFromAxisAngle(v().set(0, 0, 1), -roof.lateral - roof.weight));
         }
         if (head) head.quaternion.multiply(q().setFromAxisAngle(v().set(0, 1, 0), roof.gaze * roof.blend));
-        chains.forEach((c, i) => {
-          const resting = roof.posture === 0 || (roof.posture === 1 && i === 0);
-          aim(c.arm, c.forearm, v().set((i ? -.18 : .18) * (1 + roof.alert * 3), -1, resting ? .35 : .08), roof.blend);
-          aim(c.forearm, c.hand, v().set(0, resting ? -.25 : -.85, resting ? .8 : .2), roof.blend * (1 - roof.alert * .5));
-        });
       }
       if (vault && !climb) {
         const support = Math.max(0, 1 - Math.abs(vault.progress - .4) / .22);
@@ -175,6 +170,7 @@ export function createVenusJumpPose(THREE, root, visual) {
           aim(c.shin, c.foot, v().set(0, -1, i ? -.2 : -.8), reach);
         });
       }
+      let foldedLeg = null;
       if (seat && seatBlend > .01 && hips) {
         root.updateMatrixWorld(true);
         const hipTarget = seat.target.clone();
@@ -184,9 +180,22 @@ export function createVenusJumpPose(THREE, root, visual) {
         const relativeYaw = seat.yaw - root.rotation.y;
         const outward = v().set(Math.sin(relativeYaw), 0, Math.cos(relativeYaw));
         chains.forEach((c, i) => {
-          const folded = seat.spacious && seatChoice === 3 && i === 1;
-          aim(c.thigh, c.shin, outward.clone().multiplyScalar(folded ? .5 : 1).add(v().set(0, -.04, 0)), seatBlend);
-          aim(c.shin, c.foot, folded ? outward.clone().multiplyScalar(-.7).add(v().set(0, -.4, 0)) : v().set(0, -1, 0), seatBlend);
+          const folded = seat.foldedSupport && seatChoice === 3 && i === 1;
+          if (folded) {
+            const footTarget = root.worldToLocal(seat.foldedSupport.clone());
+            const ankle = root.worldToLocal(c.foot.getWorldPosition(v()));
+            const knee = root.worldToLocal(c.shin.getWorldPosition(v()));
+            const thigh = root.worldToLocal(c.thigh.getWorldPosition(v()));
+            const shinLength = ankle.distanceTo(knee);
+            footTarget.y += shinLength * .40; // Raised ankle clears the high heel.
+            if (thigh.distanceTo(footTarget) < thigh.distanceTo(knee) + shinLength - .001) {
+              foldedLeg = { chain: c, footTarget, outward, rotation: c.foot.getWorldQuaternion(q()) };
+            }
+          }
+          if (foldedLeg?.chain !== c) {
+            aim(c.thigh, c.shin, outward.clone().add(v().set(0, -.04, 0)), seatBlend);
+            aim(c.shin, c.foot, v().set(0, -1, 0), seatBlend);
+          }
           aim(c.arm, c.forearm, v().set(i ? -.2 : .2, -1, seatChoice === 0 ? -.15 : .25), seatBlend);
           aim(c.forearm, c.hand, v().set(0, -1, seatChoice === 0 ? -.2 : .4), seatBlend);
         });
@@ -199,6 +208,25 @@ export function createVenusJumpPose(THREE, root, visual) {
         if (previous) bone.quaternion.copy(previous.clone().slerp(bone.quaternion, 1 - Math.exp(-24 * delta)));
         previousPose.set(bone, bone.quaternion.clone());
       });
+      if (foldedLeg) {
+        const { chain, footTarget, outward, rotation } = foldedLeg;
+        reachPoint(chain.thigh, chain.shin, chain.foot, footTarget, outward.clone().multiplyScalar(.35).add(v().set(0, 1, 0)), seatBlend);
+        chain.foot.quaternion.slerp(chain.foot.parent.getWorldQuaternion(q()).invert().multiply(rotation), seatBlend);
+        // Place the wrist over the thigh after solving the folded leg.
+        // The earlier seated arm pose can otherwise put the cuff inside it.
+        if (chain.arm && chain.forearm && chain.hand) {
+          const hip = root.worldToLocal(chain.thigh.getWorldPosition(v()));
+          const knee = root.worldToLocal(chain.shin.getWorldPosition(v()));
+          const thighLength = hip.distanceTo(knee);
+          const side = v().set(outward.z, 0, -outward.x);
+          const shoulder = root.worldToLocal(chain.arm.getWorldPosition(v()));
+          if (side.dot(shoulder.clone().sub(knee)) < 0) side.negate();
+          const wrist = hip.clone().lerp(knee, .65)
+            .addScaledVector(side, thighLength * .18)
+            .add(v().set(0, thighLength * .34, 0));
+          reachPoint(chain.arm, chain.forearm, chain.hand, wrist, side.add(v().set(0, .2, 0)), seatBlend);
+        }
+      }
       if (contact && planted && seatBlend < .01) chains.forEach((c, i) => {
         const anchor = planted[i];
         if (!anchor || !c.thigh || !c.shin || !c.foot) return;
@@ -272,6 +300,16 @@ export function createVenusJumpPose(THREE, root, visual) {
           }
         });
       }
+      if (flipProgress > 0 && flipProgress < 1) {
+        const fold = Math.sin(Math.PI * flipProgress);
+        if (chest) chest.quaternion.multiply(q().setFromAxisAngle(v().set(1, 0, 0), .38 * fold));
+        chains.forEach((c, i) => {
+          aim(c.thigh, c.shin, v().set(i ? -.14 : .14, -.12, 1), fold);
+          aim(c.shin, c.foot, v().set(0, -.35, -1), fold);
+          aim(c.arm, c.forearm, v().set(i ? -.28 : .28, -.45, .85), fold);
+          aim(c.forearm, c.hand, v().set(0, -.7, .6), fold);
+        });
+      }
       if (roof && seatBlend < .01) chains.forEach((chain, index) => {
         const { arm, forearm, hand, thigh, shin } = chain;
         if (!arm || !forearm || !hand || !thigh || !shin) return;
@@ -279,25 +317,17 @@ export function createVenusJumpPose(THREE, root, visual) {
         const local = bone => root.worldToLocal(bone.getWorldPosition(v()));
         const hip = local(thigh);
         const knee = local(shin);
-        const elbow = local(forearm);
-        const wrist = local(hand);
-        const upperLength = hip.distanceTo(knee);
-        if (upperLength < 1e-6) return;
+        const thighLength = hip.distanceTo(knee);
+        if (thighLength < 1e-6) return;
 
-        // Use the final knee position after foot IK. Leave room outside the
-        // thigh for the whole forearm, including the bulky wrist jewelry.
-        const outside = Math.max(side * hip.x, side * knee.x) + upperLength * .43;
-        if (side * elbow.x >= outside && side * wrist.x >= outside) return;
-        const elbowTarget = elbow.clone();
-        elbowTarget.x = side * Math.max(outside, side * elbow.x);
-        elbowTarget.y = Math.max(elbow.y, knee.y + upperLength * .18);
-        aim(arm, forearm, elbowTarget.sub(local(arm)), 1);
-
-        const nextElbow = local(forearm);
-        const wristTarget = wrist.clone();
-        wristTarget.x = side * Math.max(outside + upperLength * .12, side * wrist.x);
-        wristTarget.y = Math.max(wrist.y, knee.y + upperLength * .25);
-        aim(forearm, hand, wristTarget.sub(nextElbow), 1);
+        // Solve after foot IK so each hand follows its own knee as Venus
+        // balances. The wrist sits above the kneecap with room for the cuff.
+        const wristTarget = knee.clone().add(v().set(
+          side * thighLength * .12,
+          thighLength * .28,
+          -thighLength * .10,
+        ));
+        reachPoint(arm, forearm, hand, wristTarget, v().set(side, .25, -.25), roof.blend);
       });
     },
   };

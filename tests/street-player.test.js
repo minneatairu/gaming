@@ -621,3 +621,47 @@ test('roof approach walks from the center of a full-width bus to a usable edge',
   assert.ok(m.sittingEdge);
   close(m.findSittingEdge().distance, 0);
 });
+
+test('Space jumps immediately at 45% height and upgrades once during the double-tap window', () => {
+  const simulate = (upgradeAt) => {
+    const m = fixture();
+    let apex = 0, sawFlip = false;
+    const press = tap => m.step(.025, new Set(), tap, 1.7, undefined, false, tap);
+    assert.equal(press(true).jumped, true);
+    assert.ok(m.footHeight() > 0);
+    for (let i = 1; i < 80; i++) {
+      press(i === upgradeAt);
+      if (i === upgradeAt) {
+        const velocity = m.player.vy;
+        press(true);
+        assert.ok(m.player.vy < velocity);
+      }
+      apex = Math.max(apex, m.footHeight());
+      sawFlip ||= m.flipProgress > 0 && m.flipProgress < 1;
+    }
+    return { apex, sawFlip };
+  };
+  const low = simulate(-1);
+  const high = simulate(8);
+  assert.ok(low.apex / high.apex > .43 && low.apex / high.apex < .47);
+  assert.equal(low.sawFlip, false);
+  assert.equal(high.sawFlip, true);
+  close(simulate(14).apex, low.apex);
+});
+
+test('a roof dismount can upgrade without flipping when the available clearance is blocked', () => {
+  const bus = { type: 'bus', x: 0, z: 0, a: 0, width: 2.19, length: 4, roofHeight: 2.2 };
+  const m = fixture([bus], { roofBoxes: [[-2, 2.8, -2, 2, 6, 2]] });
+  m.player.ride = bus;
+  m.player.rideX = m.player.rideZ = m.player.rideYaw = 0;
+  const step = tap => m.step(.025, new Set(), tap, 1.7, undefined, false, tap);
+  assert.equal(step(true).jumped, true);
+  for (let i = 0; i < 4; i++) step(false);
+  const velocity = m.player.vy;
+  step(true);
+  assert.ok(m.player.vy > velocity);
+  for (let i = 0; i < 70; i++) {
+    step(false);
+    assert.equal(m.flipProgress, 0);
+  }
+});
