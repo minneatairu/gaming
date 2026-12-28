@@ -168,6 +168,15 @@ export function createVenusHeadTracker({ THREE, random = Math.random, config = {
     return min + (max - min) * r;
   }
 
+  // Clear procedural rotations before another animation layer samples the rig.
+  function restorePose() {
+    for (const [bone, delta] of [[appliedToHead, lastHeadDelta], [appliedToNeck, lastNeckDelta], [appliedToChest, lastChestDelta]]) {
+      if (bone) bone.quaternion.premultiply(undoQuat.copy(delta).invert());
+      delta.identity();
+    }
+    appliedToHead = appliedToNeck = appliedToChest = null;
+  }
+
   function reset({ immediate = true } = {}) {
     mode = 'idle';
     activeGuardId = null;
@@ -715,6 +724,7 @@ export function createVenusHeadTracker({ THREE, random = Math.random, config = {
   return {
     update,
     applyPose,
+    restorePose,
     reset,
     get state() {
       return {

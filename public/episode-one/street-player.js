@@ -613,23 +613,61 @@ export function createStreetPlayer({
     vehicleTop,
     cameraCast,
     vehicleCameraCast,
-    get sittingEdge() {
+    findSittingEdge() {
       const vehicle = player.ride;
       if (!vehicle || vehicle.remove || !['bus', 'keke'].includes(vehicle.type)) return null;
       const [u, w] = roofLocal(vehicle, player.x, player.z);
-      const half = (vehicle.type === 'bus' ? .76 : .45) * vehicleVisualScale;
-      const side = u < 0 ? -1 : 1;
-      if (half - Math.abs(u) > height * .25 || roofCargoHeight(vehicle, u, w) > .02) return null;
-      const margin = height * .18;
-      const rear = (vehicle.type === 'bus' ? -1.25 : -.45) * vehicleVisualScale;
-      const front = (vehicle.type === 'bus' ? 1.72 : .85) * vehicleVisualScale;
-      if (w < rear + margin || w > front - margin) return null;
-      const edge = climbPoint(vehicle, side * half, w);
-      const legs = climbPoint(vehicle, side * (half + height * .38), w);
-      if (half + height * .28 < vehicle.width / 2 ||
-          !clear(legs.x, legs.z, vehicleTop(vehicle) - height * .5) ||
-          traffic.some(other => other !== vehicle && !other.remove && pedClearance(other, other.x, other.z, other.a, legs.x, legs.z) < 0)) return null;
-      return { vehicle, x: edge.x, y: vehicleTop(vehicle), z: edge.z, yaw: vehicle.a + side * Math.PI / 2, spacious: vehicle.type === 'bus' };
+      const bus = vehicle.type === 'bus';
+      const half = (bus ? .76 : .45) * vehicleVisualScale;
+      const rear = (bus ? -1.25 : -.45) * vehicleVisualScale;
+      const front = (bus ? 1.72 : .85) * vehicleVisualScale;
+      const margin = Math.min(height * .18, (front - rear) * .2);
+      const candidates = [];
+      for (const side of [-1, 1]) {
+        for (const along of new Set([C(w, rear + margin, front - margin), (rear + front) / 2])) {
+          const targetU = side * (half - Math.min(.06, half * .15));
+          const legs = climbPoint(vehicle, side * Math.max(half + height * .48, vehicle.width / 2 + .08), along);
+          const roofY = vehicleTop(vehicle);
+          if (!clear(legs.x, legs.z, roofY - height * .5) ||
+              traffic.some(other => other !== vehicle && !other.remove &&
+                pedClearance(other, other.x, other.z, other.a, legs.x, legs.z) < 0)) continue;
+          const distance = Math.hypot(targetU - u, along - w);
+          const samples = Math.max(1, Math.ceil(distance / .08));
+          let blockedPath = false;
+          for (let i = 1; i <= samples; i++) {
+            const x = u + (targetU - u) * i / samples;
+            const z = w + (along - w) * i / samples;
+            const point = climbPoint(vehicle, x, z);
+            if (roofCargoHeight(vehicle, x, z) > .02 || !clear(point.x, point.z, roofY)) {
+              blockedPath = true;
+              break;
+            }
+          }
+          if (!blockedPath) candidates.push({
+            vehicle, ...climbPoint(vehicle, side * half, along), y: roofY,
+            yaw: vehicle.a + side * Math.PI / 2, spacious: bus, targetU, along, distance,
+          });
+        }
+      }
+      return candidates.sort((a, b) => a.distance - b.distance)[0] ?? null;
+    },
+    walkToSittingEdge(seat, dt) {
+      if (!seat || player.ride !== seat.vehicle || seat.vehicle.remove) return 0;
+      const vehicle = seat.vehicle;
+      const [u, w] = roofLocal(vehicle, player.x, player.z);
+      const distance = Math.hypot(seat.targetU - u, seat.along - w);
+      const travel = Math.min(distance, dt * 1.1);
+      if (travel <= 0) return 0;
+      const point = climbPoint(vehicle, u + (seat.targetU - u) * travel / distance, w + (seat.along - w) * travel / distance);
+      player.a = Math.atan2(point.x - player.x, point.z - player.z);
+      player.x = point.x;
+      player.z = point.z;
+      boardVehicle(vehicle);
+      return travel;
+    },
+    get sittingEdge() {
+      const seat = this.findSittingEdge();
+      return seat && seat.distance <= .12 ? seat : null;
     },
     get vaulting() { return vault; },
     get climbing() { return climb; },
