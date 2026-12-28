@@ -22,7 +22,7 @@ describe('Restitution FM — placement & exterior landmark structure', () => {
     assert.match(igunStreetSource, /const MUTED_GREEN_GLASS = '#76998D'/);
     assert.match(igunStreetSource, /box\(wingCenterX, 0, wingCenterZ, wingW, wingH, wingD, PISTACHIO_WALL, 9\)/);
     assert.match(igunStreetSource, /box\(connX, 0, connZ, rearX - 9\.75, 6\.79, 1\.45, PISTACHIO_SHADOW, 9\)/);
-    assert.match(igunStreetSource, /box\(8\.85, 0, cz \+ dir \* 2\.95, 1\.18, 0\.72, 0\.72, PISTACHIO_WALL, 9\)/);
+    assert.match(igunStreetSource, /box\(8\.34, 0, cz \+ dir \* 3\.42, 1\.18, 0\.72, 0\.72, PISTACHIO_WALL, 9\)/);
     assert.doesNotMatch(igunStreetSource, /CHOC_PLINTH|JADE_GREEN|#463026|#2A7A60|#7A6C5C|#8E3728|#E9B5CB/);
     assert.doesNotMatch(igunStreetSource, /box\(wingCenterX, 1\.22, wingCenterZ/);
     assert.match(igunStreetSource, /for \(const ang of \[-1\.02, -0\.51, 0, 0\.51, 1\.02\]\)/);

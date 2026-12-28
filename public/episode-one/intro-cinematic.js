@@ -1137,7 +1137,7 @@ export function createIntroCinematic({
     // Slightly below eye level, looking gently upward by approximately five degrees.
     const camY = targetY - portraitH * 0.05;
 
-    const fov = 34;
+    const fov = 30;
     const vp = typeof viewport === 'function' ? viewport() : null;
     const aspect = vp && vp.width > 0 && vp.height > 0
       ? Math.max(0.75, Math.min(2.2, vp.width / vp.height))

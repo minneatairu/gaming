@@ -1,6 +1,6 @@
 'use client';
 
-import GameButton from '@/components/GameButton';
+import ReadingMenu, { ReadingMenuChevron } from './ReadingMenu';
 import { POWERUPS } from '@/app/one/PowerupsHud';
 import { useEffect, useState } from 'react';
 import s from './SceneInfoModal.module.css';
@@ -88,72 +88,36 @@ export default function HowToPlayModal() {
     return () => { window.removeEventListener('venus-gameplay-ready', sync); window.removeEventListener('venus-tutorial-change', sync); };
   }, []);
   return (
-    <dialog
-      id="how-to-play-modal"
-      data-panel-surface="glass"
-      className={s.dialog}
-      aria-labelledby="how-to-play-modal-title"
-      onClose={() => setActive(0)}
-      onClick={event => {
-        const dialog = event.currentTarget;
-        if (event.target !== dialog) return;
-        const box = dialog.getBoundingClientRect();
-        if (event.clientX < box.left || event.clientX > box.right ||
-            event.clientY < box.top || event.clientY > box.bottom) dialog.close();
-      }}
-    >
-      <header>
-        <div className={s.titleRow}>
-          <h2 id="how-to-play-modal-title" className={s.title}>How to Play</h2>
-          <form method="dialog">
-            <GameButton size="icon" id="how-to-play-modal-close" aria-label="Close How to Play">×</GameButton>
-          </form>
-        </div>
-        <div role="tablist" aria-label="How to Play sections">
-          {tabs.map((tab, index) => (
-            <GameButton
-              size="small"
-              key={tab}
-              type="button"
-              role="tab"
-              id={'how-to-play-tab-' + index}
-              aria-controls={'how-to-play-section-' + index}
-              aria-selected={index === active}
-              tabIndex={index === active ? 0 : -1}
-              onFocus={() => {
-                if (index === 0) document.getElementById('how-to-play-section-0')?.scrollTo(0, 0);
-              }}
-              onClick={() => setActive(index)}
-              onKeyDown={event => {
-                const next = new Map([
-                  ['Home', 0],
-                  ['End', tabs.length - 1],
-                  ['ArrowLeft', (index + tabs.length - 1) % tabs.length],
-                  ['ArrowRight', (index + 1) % tabs.length],
-                ]).get(event.key);
-                if (next === undefined) return;
-                event.preventDefault();
-                setActive(next);
-                document.getElementById('how-to-play-tab-' + next)?.focus();
-              }}
-            >
-              {tab}
-            </GameButton>
-          ))}
-        </div>
-      </header>
-      <div className={s.guide}>
-        <GameButton type="button" id="replay-gameplay-tutorial" disabled={!canReplay}
-          onClick={() => window.dispatchEvent(new Event('venus-replay-tutorial'))}>
-          REPLAY TUTORIAL
-        </GameButton>
-      </div>
+    <ReadingMenu id="how-to-play-modal" title="How to Play" onClose={() => setActive(0)}>
+      <nav className={s.tabs} role="tablist" aria-label="How to Play sections">
+        {tabs.map((tab, index) => (
+          <button key={tab} type="button" className={s.menuAction} data-selected={index === active}
+            role="tab" id={'how-to-play-tab-' + index}
+            aria-controls={'how-to-play-section-' + index}
+            aria-selected={index === active} tabIndex={index === active ? 0 : -1}
+            onClick={() => setActive(index)}
+            onKeyDown={event => {
+              const next = new Map([
+                ['Home', 0], ['End', tabs.length - 1],
+                ['ArrowLeft', (index + tabs.length - 1) % tabs.length],
+                ['ArrowRight', (index + 1) % tabs.length],
+              ]).get(event.key);
+              if (next === undefined) return;
+              event.preventDefault(); setActive(next);
+              document.getElementById('how-to-play-tab-' + next)?.focus();
+            }}><ReadingMenuChevron /><span>{tab}</span></button>
+        ))}
+      </nav>
+      {canReplay && <button type="button" id="replay-gameplay-tutorial" className={s.menuAction}
+        onClick={() => window.dispatchEvent(new Event('venus-replay-tutorial'))}>
+        <ReadingMenuChevron /><span>REPLAY TUTORIAL</span>
+      </button>}
       {tabs.map((tab, index) => (
         <section
           key={tab}
           role="tabpanel"
           id={'how-to-play-section-' + index}
-          className={s.flushSection}
+          className={s.tabPanel}
           aria-labelledby={'how-to-play-tab-' + index}
           hidden={active !== index}
           tabIndex={0}
@@ -171,6 +135,6 @@ export default function HowToPlayModal() {
           )}
         </section>
       ))}
-    </dialog>
+    </ReadingMenu>
   );
 }
