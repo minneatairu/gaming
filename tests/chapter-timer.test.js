@@ -99,7 +99,7 @@ test('time expiration reuses real Game Over cleanup without consuming selection 
     assert.equal(ctx.endGameplay(reason), false);
     assert.equal(ctx.gameOver, true); assert.equal(ctx.controls.enabled, false);
     assert.equal(ctx.sceneTimers.length, 0); assert.equal(chances.getChances(), 3);
-    assert.equal(label.textContent, reason === 'time' ? "TIME'S UP" : '');
+    assert.equal(label.textContent, reason === 'time' ? "TIME'S UP" : 'LIQUIDATION DENIED');
     assert.ok(['venus-game-over','audio','cue','cupids','input','interactions','dialog'].every(name => stopped.includes(name)));
     assert.equal(stopped.filter(name => name === 'venus-game-over').length, 1);
   }

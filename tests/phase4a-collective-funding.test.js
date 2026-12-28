@@ -270,12 +270,11 @@ test('Phase 4A §1, §3, §6–7: HUD, dropdown, completion gating, and gameplay
   assert.doesNotMatch(venusFund, /<progress|fund-progress-bar/);
   assert.match(css, /\.fund-beneficiary-counter\s*\{[^}]*color:\s*#E9B5CB/s);
 
-  // Dropdown lists selected beneficiaries with oval portraits & permanent identifiers, drills into milestones
-  assert.match(venusFund, /SisterhoodPortraitOval/);
+  // Dropdown lists selected beneficiaries as compact financial rows and still drills into milestones.
   assert.match(venusFund, /SisterhoodMemberLabel/);
-  assert.match(venusFund, /Fully funded/);
-  assert.match(venusFund, /Partially funded/);
-  assert.match(venusFund, /Pending/);
+  assert.match(venusFund, /fund-beneficiary-btn/);
+  assert.match(venusFund, /usd\(entry\.allocatedUSD\).*dollars\.format\(entry\.unitCostUSD\)/s);
+  assert.doesNotMatch(venusFund.slice(venusFund.indexOf('className="fund-stage-btn fund-beneficiary-btn"')), /SisterhoodPortraitOval|fund-stage-bar-row|fund-beneficiary-next/);
   assert.match(venusFund, /fund-beneficiary-detail/);
 
   // Completion only triggers when ALL selected beneficiaries are funded (total proceeds >= dynamic target)
