@@ -186,16 +186,13 @@ test('EpisodePlayerUsername and PlayerProfileUsernameRow render the confirmed us
   assert.match(populatedProfileRow, /<dt>Player<\/dt><dd id="venus-player-username"[^>]*>Unconditional_Guava<\/dd>/);
 });
 
-test('gameplay, profile, map and onboarding omit player aliases; certificates own naming', () => {
+test('gameplay, profile, map, onboarding and completion do not require player aliases', () => {
   for (const file of ['EpisodeExperience', 'EpisodeHud', 'EpisodeEntry', 'MissionBriefing']) {
     const source = fs.readFileSync(`app/one/${file}.tsx`, 'utf8');
     assert.doesNotMatch(source, /EpisodePlayerUsername|PlayerProfileUsernameRow|usePlayerUsername|readStoredUsername|<UsernameCreation/);
   }
   const source = fs.readFileSync('app/one/VenusFund.tsx', 'utf8');
-  assert.match(source, /<UsernameCreation/);
-  assert.match(source, /onViewCertificate=\{requestCertificateName\}/);
-  assert.match(source, /<span className="cert-sig-mark">\{username \?\? "The player"\}<\/span>/);
-  assert.match(source, /<span className="cert-sig-mark cert-sig-venus">Venus<\/span>/);
+  assert.doesNotMatch(source, /UsernameCreation|onViewCertificate|cert-sig-mark|saveUsername/);
 });
 
 test('certificate name form reuses generation and requires confirmation even for a saved name', () => {

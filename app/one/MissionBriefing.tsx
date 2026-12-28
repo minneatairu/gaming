@@ -307,14 +307,14 @@ export default function MissionBriefing({
         <div className="fund-mission-stage">
           <h1 className="mission-statement fund-mission-statement">
             <span className="mission-lead fund-mission-line" data-visible={revealStage >= 1 ? 'true' : 'false'}>
-              Your mission is to liquidate
+              Liquidate
             </span>
             <span className="fund-mission-amount" data-visible={revealStage >= 2 ? 'true' : 'false'}>
               <FundingCounter targetAmount={resolvedTarget} onComplete={handleCounterComplete}
                 reduced={reduced} active={revealStage >= 2} cinematic />
             </span>
             <span className="mission-tail fund-mission-line" data-visible={revealStage >= 3 ? 'true' : 'false'}>
-              worth of Benin Bronzes to fund <strong className="fund-shot8-count">{countLabel}</strong> for <SisterhoodMark />.
+              in Benin Bronzes to fund <strong className="fund-shot8-count">{countLabel}</strong> for <SisterhoodMark />.
             </span>
           </h1>
           <ol className="sb2-portrait-row" data-visible={revealStage >= 4 ? 'true' : 'false'}
@@ -326,13 +326,13 @@ export default function MissionBriefing({
               </li>
             ))}
           </ol>
-          {playerCount !== null && (
-            <p className="mission-support fund-mission-support" data-visible={revealStage >= 5 ? 'true' : 'false'}>
-              <strong>{playerCount.toLocaleString('en-US')}</strong>{' '}
-              {playerCount === 1 ? <>player supports <SisterhoodMark />’s BBLs.</> : <>players support <SisterhoodMark />’s BBLs.</>}
-            </p>
-          )}
         </div>
+        {playerCount !== null && (
+          <p className="mission-support fund-mission-support" data-visible={revealStage >= 5 ? 'true' : 'false'}>
+            <strong>{playerCount.toLocaleString('en-US')}</strong>{' '}
+            {playerCount === 1 ? <>player supports <SisterhoodMark />’s BBLs.</> : <>players support <SisterhoodMark />’s BBLs.</>}
+          </p>
+        )}
         {onSkip && !fadingOut && (
           <button type="button" className="intro-skip-control fund-skip-control" data-custom-sound="true" onClick={onSkip}>
             Skip
@@ -381,7 +381,7 @@ export default function MissionBriefing({
         <>
           {playerCount !== null && (
             <p className="mission-support">
-              <strong>{playerCount.toLocaleString('en-US')}</strong>{' '}
+            <strong>{playerCount.toLocaleString('en-US')}</strong>{' '}
               {playerCount === 1 ? 'player supports the BBL.' : 'players support the BBL.'}
             </p>
           )}

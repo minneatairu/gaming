@@ -8,4 +8,4 @@ Only active gameplay delta advances the clock. Existing pause paths for the expa
 
 At expiration, the shared Game Over cleanup stops gameplay, interaction, auctioneer and CUPID pursuit. A distinct `time` reason shows TIME'S UP; it never spends or resets the three selection chances. Wrong selections still use the `chances` outcome.
 
-Summary time is recorded from the timer's elapsed gameplay seconds. The HUD exposes elapsed seconds separately from its countdown text so certificates cannot mistake remaining time for elapsed time.
+Actual elapsed gameplay seconds remain available internally, separately from the countdown text. Funding completion freezes Chapter I time before the clinic sequence, which then hands off directly to Chapter II.
