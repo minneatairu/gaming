@@ -493,7 +493,7 @@ test('IntroCinematicOverlay renders exact 7-shot SB² narrative copy, superscrip
   assert.match(sisterhoodHtml, /class="intro-skip-control"/);
   assert.match(introCss, /\.intro-shot-copy--sisterhood\s*\{[^}]*justify-content:\s*flex-end;[^}]*align-items:\s*flex-start;[^}]*text-align:\s*left;/s);
   assert.doesNotMatch(introCss, /\.intro-shot-copy--sisterhood::before\s*\{/);
-  assert.match(introCss, /\.intro-kinetic-acronym\s*\{[^}]*color:\s*#E9B5CB;/s);
+  assert.match(introCss, /\.intro-kinetic-acronym\s*\{[^}]*color:\s*#faf4e8;/s);
   assert.match(introCss, /\.intro-kinetic-acronym \.sb2-sup\s*\{[^}]*margin-left:\s*-0\.01em;/s);
   assert.match(introCss, /\.intro-kinetic-society\s*\{[^}]*text-transform:\s*none;/s);
 

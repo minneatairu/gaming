@@ -19,7 +19,7 @@ export default function EpisodeExperience() {
       <SceneCanvas />
       <EpisodeHud />
       <div id="gameplay-tutorial" role="region" aria-label="Gameplay tutorial" hidden>
-        <span className="gameplay-tutorial-label" role="status">TUTORIAL · 1/4</span>
+        <span className="gameplay-tutorial-label" role="status">TUTORIAL 1/4</span>
         <div id="gameplay-tutorial-prompt" role="status" aria-live="polite" aria-atomic="true" data-visible="false" aria-hidden="true">
           <p id="gameplay-tutorial-instruction" />
           <div id="gameplay-tutorial-keycaps" />
@@ -148,10 +148,9 @@ export default function EpisodeExperience() {
         <div className="tactical-map-shell">
           <header className="tactical-map-header">
             <div className="tactical-map-heading">
-              <h1 id="tactical-map-title">IGÙN STREET, 2097</h1>
+              <h1 id="tactical-map-title">IGÙN STREET, BENIN CITY</h1>
               <span id="tactical-map-zoom-readout" className="tactical-map-zoom" aria-label="Zoom level">1.0×</span>
               <div id="game-population" className="episode-population-meta" aria-label="Live status" data-connected="false">
-                <span className="episode-population-cupids" data-npcs="">—</span>
                 <span className="episode-population-online">
                   <span className="episode-online-dot" aria-hidden="true" />
                   <span data-online="">—</span>

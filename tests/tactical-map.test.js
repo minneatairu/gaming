@@ -30,7 +30,7 @@ test('Phase 3 tactical map markup, title, pause hooks, and opening triggers are 
   const css = fs.readFileSync(path.join(ROOT, 'app/one/episode-one.css'), 'utf8');
 
   assert.match(experience, /id="tactical-map-dialog"/);
-  assert.match(experience, /IGÙN STREET, 2097/);
+  assert.match(experience, /IGÙN STREET, BENIN CITY/);
   assert.doesNotMatch(experience, /IGÙN STREET — 2666/);
   assert.match(experience, /id="tactical-map-directory"/);
   assert.match(experience, /id="tactical-map-controls"/);

@@ -4,17 +4,19 @@ The existing `beginEpisode()` handoff enters the tutorial for a funded mission w
 
 `public/episode-one/gameplay-tutorial.js` owns the state. `getGameplayTutorial()` exposes the controller for future stages. Completion and dismissal use the local `igun-street-tutorial-v1` key; partial movement progress is session-only. Storage errors never prevent skipping.
 
-While active, mission time, scheduled mission callbacks, auction playback/rounds, funding credits, penalties, aggressive CUPID behavior, random NEPA changes and power-up unlock progress are suspended. Traffic, character movement and ambient animations continue. Normal pause and menu controls still work.
+While active, mission time, scheduled mission callbacks, auction playback/rounds, funding credits, penalties, aggressive CUPID behavior, random NEPA changes and power-up unlock progress are suspended. Traffic, character movement and ambient animations continue. Normal pause and menu controls still work. The persistent game disclaimer is hidden during the tutorial and returns for regular gameplay.
 
 HUD elements opt into `data-tutorial-hud` groups. `revealHud(group)` reveals a group without enabling the associated mission mechanics. Space-separated groups allow a shared container to appear when any child group is revealed. Native hidden states are preserved. Tutorial prompts do not use these HUD tags.
 
 ## Movement stage
 
+Instructions sit directly beneath the upper-left tutorial label, using freestanding cream text and a dark text shadow. Keyboard hints show only WASD, a mouse-drag icon, Shift, and Space for their respective exercises. Q/E do not rotate or steer Venus; E remains available to object interactions. Camera progress measures accepted drag/right-stick rotation rather than automatic movement-driven camera changes.
+
 The player reports accepted movement distance, running state, actual manual camera rotation and physics-accepted jumps after updating locomotion. Inputs alone never complete an exercise. Vehicle-carried distance is excluded.
 
 Exercises progress automatically: move 8 world units; rotate the camera by a cumulative 60 degrees; sprint at least 6 world units over 0.6 seconds; successfully jump. Each exercise resets its own progress and fades out before the next instruction appears. No action is credited during a transition or pause.
 
-After jumping, a brief completion message precedes `TUTORIAL · 2/4`.
+After jumping, a brief completion message precedes `TUTORIAL 2/4`.
 
 ## Listening, practice liquidation and evasion
 
@@ -24,7 +26,7 @@ Stage 3 reveals the minimap and a temporary marker, using the existing pickup an
 
 Stage 4 relocates one existing CUPID to a clear nearby walkway and uses its normal navigation, walking animation and physical contact to approach Venus. Other CUPIDs remain passive and encirclement is disabled. Evasion requires accepted, non-riding movement and sustained separation. The selected CUPID's original position and behavior are restored after success or skip.
 
-Successful evasion completes `TUTORIAL · 4/4`. Cleanup removes temporary markers, practice transactions and CUPID behavior, restores the full HUD and immediately starts regular gameplay while freestanding CHAPTER I / THE LIQUIDATION typography briefly fades in and out. Completion, skipping and returning-player entry share this title. The mission timer, auction playback, penalties, CUPID behavior and randomized NEPA schedule activate as the title appears. The scene, player position and camera remain intact.
+Successful evasion completes `TUTORIAL 4/4`. Cleanup removes temporary markers, practice transactions and CUPID behavior, restores the full HUD and immediately starts regular gameplay while freestanding CHAPTER I / THE LIQUIDATION typography briefly fades in and out. Completion, skipping and returning-player entry share this title. The mission timer, auction playback, penalties, CUPID behavior and randomized NEPA schedule activate as the title appears. The scene, player position and camera remain intact.
 
 There is no NEPA exercise or scripted outage in the tutorial. Normal gameplay retains the existing power system, outage effects, radio reactions and night vision. Replay restores the saved power state and remaining NEPA interval when it ends.
 
@@ -34,7 +36,7 @@ The runtime `replayGameplayTutorial()` entry point owns replay setup and cleanup
 
 `createTutorialScenario` coordinates these existing services and owns cleanup. Skipping aborts pending narration, invalidates stale completion callbacks, removes markers and practice pickups, resets the preview and temporary audio, restores lighting and CUPID state, and allows regular pickups to be recreated from the unchanged auction list.
 
-Keyboard/mouse hints use existing WASD/arrows, mouse drag/Q/E, Shift and Space controls. Standard gamepads feed the same locomotion methods: left stick/D-pad to move, right stick to look, L3 while moving to sprint, A/Cross to jump, X/Square to liquidate or retry a failed announcement, and View/Select to skip (even while the minimap is revealed). Device changes update hints without resetting exercise progress. Deadzones, button edges and pause seeding prevent drift or repeated jumps/skips.
+Keyboard/mouse hints use existing WASD, mouse click-and-drag, Shift and Space (arrow movement remains available; E is reserved for object interaction) controls. Standard gamepads feed the same locomotion methods: left stick/D-pad to move, right stick to look, L3 while moving to sprint, A/Cross to jump, X/Square to liquidate or retry a failed announcement, and View/Select to skip (even while the minimap is revealed). Device changes update hints without resetting exercise progress. Deadzones, button edges and pause seeding prevent drift or repeated jumps/skips.
 
 ## Validation
 

@@ -235,8 +235,6 @@ export function createStreetPlayer({
       running = !!keys.shift,
       reverse = false;
     if (perspective === 'third') {
-      let orbitInput = (keys.e ? 1 : 0) - (keys.q ? 1 : 0);
-      orbitYaw = angle(orbitYaw + orbitInput * 1.65 * dt);
       // Use the visible camera direction, including any temporary collision-avoidance angle.
       let heading = angle(orbitYaw + cameraOrbit);
       dx = x * Math.cos(heading) + z * Math.sin(heading);
@@ -247,7 +245,7 @@ export function createStreetPlayer({
         p.a = angle(p.a + (quadruped ? delta * (1 - Math.exp(-13 * dt)) : C(delta, -12 * dt, 12 * dt)));
       }
     } else {
-      let steer = (keys.right || keys.e ? 1 : 0) - (keys.left || keys.q ? 1 : 0),
+      let steer = (keys.right ? 1 : 0) - (keys.left ? 1 : 0),
         throttle = (keys.forward ? 1 : 0) - (keys.backward ? 1 : 0);
       p.a = angle(p.a + steer * 2.15 * dt);
       dx = Math.sin(p.a) * throttle;

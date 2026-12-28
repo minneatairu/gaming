@@ -145,14 +145,15 @@ test('gamepad deadzones, held jump, pause, disconnect and skip edges are safe', 
 
 test('prompt rendering swaps device keycaps and keeps exactly one current instruction', () => {
   const nodes = new Map();
-  const node = () => ({ dataset: {}, setAttribute() {}, hidden: true, textContent: '', replaceChildren(...children) { this.children = children; } });
+  const node = () => ({ dataset: {}, setAttribute() {}, hidden: true, children: [], get textContent() { return this.children.length ? this.children.map(n => n.textContent).join('') : this.text || ''; }, set textContent(value) { this.text = value; this.children = []; }, replaceChildren(...children) { this.text = ''; this.children = children; } });
   for (const selector of ['#gameplay-tutorial', '.gameplay-tutorial-label', '#gameplay-tutorial-prompt', '#gameplay-tutorial-instruction', '#gameplay-tutorial-keycaps', '#gameplay-tutorial-skip-hint']) nodes.set(selector, node());
   const root = { dataset: {}, querySelector: selector => nodes.get(selector), querySelectorAll: () => [], ownerDocument: { createElement: node } };
   const tutorial = createGameplayTutorial({ getStorage: () => null, onChange: state => renderTutorialState(root, state) });
   tutorial.enter({ funded: true });
-  assert.equal(nodes.get('.gameplay-tutorial-label').textContent, 'TUTORIAL · 1/4');
-  assert.equal(nodes.get('#gameplay-tutorial-instruction').textContent, 'Move Venus.');
-  assert.equal(nodes.get('#gameplay-tutorial-keycaps').children.length, 8);
+  assert.equal(nodes.get('.gameplay-tutorial-label').textContent, 'TUTORIAL 1/4');
+  assert.equal(nodes.get('#gameplay-tutorial-instruction').textContent, 'Use WASD to move Venus.');
+  assert.deepEqual(nodes.get('#gameplay-tutorial-instruction').children.slice(1, 5).map(n => n.textContent), ['W','A','S','D']);
+  assert.equal(nodes.get('#gameplay-tutorial-keycaps').children.length, 0);
   tutorial.setInputMode('gamepad');
   assert.deepEqual(nodes.get('#gameplay-tutorial-keycaps').children.map(n => n.textContent), ['LS']);
   assert.equal(nodes.get('#gameplay-tutorial-skip-hint').hidden, false);
@@ -160,6 +161,8 @@ test('prompt rendering swaps device keycaps and keeps exactly one current instru
   assert.equal(nodes.get('#gameplay-tutorial-instruction').textContent, 'Look around.');
   assert.deepEqual(nodes.get('#gameplay-tutorial-keycaps').children.map(n => n.textContent), ['RS']);
   tutorial.setInputMode('keyboard');
-  assert.equal(nodes.get('#gameplay-tutorial-keycaps').children.length, 3);
+  assert.equal(nodes.get('#gameplay-tutorial-keycaps').children.length, 0);
+  assert.equal(nodes.get('#gameplay-tutorial-instruction').textContent, 'Click and drag to look around.');
+  assert.equal(nodes.get('#gameplay-tutorial-instruction').children[0].className, 'gameplay-tutorial-mouse');
   assert.ok(Object.values(TUTORIAL_MOVEMENT_HINTS).every(hint => hint.text));
 });

@@ -48,7 +48,7 @@ test('diagonals are normalized, sprint increases speed, walls allow sliding', ()
 
 test('orbit is independent, shoulder steering turns the actor and backing up is slower', () => {
   const m = fixture();
-  advance(m, 40, ['e']);
+  m.drag(-275, 0);
   close(m.camera(0.025).yaw, 1.65);
   close(m.player.a, 0);
   m.recenter();
@@ -451,4 +451,41 @@ test('scaled bus and keke roofs support Venus at their rendered height', () => {
     assert.equal(motion.player.ride, vehicle, `Venus should land on the ${type}`);
     close(motion.footHeight(), roof * 1.18);
   }
+});
+
+test('Q and E neither orbit the camera nor steer Venus, while mouse drag still rotates', () => {
+  for (const mode of ['third', 'shoulder']) {
+    const motion = fixture();
+    motion.setPerspective(mode);
+    const before = { ...motion.lookAngles };
+    const heading = motion.player.a;
+    advance(motion, 60, ['q']);
+    advance(motion, 60, ['e']);
+    assert.deepEqual(motion.lookAngles, before);
+    assert.equal(motion.player.a, heading);
+    motion.drag(100, 0);
+    assert.notDeepEqual(motion.lookAngles, before);
+  }
+});
+
+test('the player key handler leaves E available to Bronze interaction and preserves arrow movement', () => {
+  const playerSource = require('node:fs').readFileSync('public/episode-one/idia-player.js', 'utf8');
+  const mapping = playerSource.slice(playerSource.indexOf('const movementKeys ='), playerSource.indexOf('export function createIdiaPlayer'));
+  const handler = playerSource.slice(playerSource.indexOf("  window.addEventListener('keydown', event =>"), playerSource.indexOf("  window.addEventListener('keyup'"));
+  let keydown;
+  const keys = new Set();
+  new Function('window', 'keys', `${mapping}
+    const requested = true, root = { visible: true }, entranceCamera = null;
+    const canMove = () => true;
+    let gumIdleTime = 0;
+    ${handler}`)({ addEventListener(type, callback) { keydown = callback; } }, keys);
+  let collections = 0;
+  for (const code of ['KeyE', 'KeyQ', 'KeyW', 'ArrowUp']) {
+    const event = { code, key: code, preventDefault() { this.defaultPrevented = true; } };
+    keydown(event);
+    if (code === 'KeyE' && !event.defaultPrevented) collections++;
+    assert.equal(Boolean(event.defaultPrevented), code === 'KeyW' || code === 'ArrowUp');
+  }
+  assert.equal(collections, 1);
+  assert.deepEqual([...keys], ['KeyW', 'ArrowUp']);
 });

@@ -97,13 +97,19 @@ test('createClinicDoor builds reflective bi-parting sliding glass door assembly 
     assert.ok(door, 'door controller should be created');
     assert.equal(door.sliding, true, 'clinic door should be configured as a sliding door');
     assert.equal(door.group.children.length, 3, 'root should contain static frame plus left and right sliding leaves');
-    assert.ok(door.group.children[0].children.length >= 20, 'outer storefront frame should include jambs, operator header, track, motion sensor, transom, and floor rail');
+    assert.ok(door.group.children[0].children.length >= 20, 'outer storefront frame should include jambs, operator header, track, motion sensor and floor rail');
     assert.ok(door.leftPivot.children.length >= 20, 'left sliding leaf should include slim stiles, reflective glass, hangers, and pulls');
     assert.ok(door.rightPivot.children.length >= 20, 'right sliding leaf should include slim stiles, reflective glass, hangers, pulls, and astragal');
 
     const glassMesh = door.leftPivot.children.find(child => child.material?.transparent && child.material?.roughness <= 0.08);
     assert.ok(glassMesh, 'sliding leaf should include highly reflective mirror-glass material');
     assert.ok(glassMesh.material.metalness >= 0.75, 'sliding glass should have strong specular reflectivity');
+
+    assert.equal(door.group.children[0].children.some(child => child.material?.transparent), false, 'no fixed transom glass remains above the doors');
+    for (const leaf of [door.leftPivot, door.rightPivot]) {
+      const top = Math.max(...leaf.children.map(child => child.position.y + child.geometry.h / 2)) + leaf.position.y;
+      assert.ok(top > 42 * .88 && top <= 42, 'both leaves fill the entrance up to the overhead operator');
+    }
 
     const leftClosedZ = door.leftPivot.position.z;
     const rightClosedZ = door.rightPivot.position.z;

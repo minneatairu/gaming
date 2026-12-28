@@ -16,9 +16,9 @@ const controls = [
   ['Switch camera', 'V'],
   ['Recenter camera', 'R'],
   ['Go to the golden-ball vehicle', 'B'],
-  ['Orbit or steer', 'Drag', 'Q / E'],
+  ['Look around', 'Click and drag', 'Right stick'],
   ['Zoom', 'Scroll'],
-  ['Object interaction', 'Click character'],
+  ['Object interaction / collect Bronze', 'E', 'X / Square (Controller)'],
   ['Mark / Unmark Bronze', 'F', 'X (Controller)'],
   ['Pause', 'Pause button'],
 ];

@@ -730,8 +730,9 @@ test('gameplay HUD omits player aliases above minimap and places the disclaimer 
   assert.match(hudBlock, /Unconditionally Yours is a commentary/);
   assert.match(hudBlock, /on anti-repatriation discourse\./);
   const mapBlock = markup.slice(markup.indexOf('<dialog id="tactical-map-dialog"'));
-  assert.match(mapBlock, /id="game-population"[\s\S]*data-npcs=""[\s\S]*data-online=""/);
-  assert.equal((markup.match(/id="game-population"/g) || []).length, 1, 'one unchanged population panel owns the live tracking');
+  assert.match(mapBlock, /id="game-population"[\s\S]*data-online=""/);
+  assert.doesNotMatch(mapBlock, /data-npcs/);
+  assert.equal((markup.match(/id="game-population"/g) || []).length, 1, 'one population panel owns live online tracking');
 
   const css = fs.readFileSync('app/one/episode-one.css', 'utf8');
   assert.match(css, /\.game-disclaimer\s*\{[^}]*color:\s*#d4cec5;[^}]*text-align:\s*right;[^}]*background:\s*none;[^}]*animation:\s*none;/s);

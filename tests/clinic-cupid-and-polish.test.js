@@ -41,10 +41,9 @@ const episodeScript = readFileSync(new URL('../public/episode-one.js', import.me
 const cupidAudioScript = readFileSync(new URL('../public/episode-one/cupid-encirclement-audio.js', import.meta.url), 'utf8');
 
 describe('Title rename, Explore removal, pink clinic timer, power-up sizing, counter audio, and oval dash animation', () => {
-  it('replaces all instances of Unconditionally Yours with Yours Unconditionally', () => {
-    assert.doesNotMatch(episodeEntry, /Unconditionally Yours/i);
+  it('uses Unconditionally Yours on the title page and retains the existing About title', () => {
+    assert.match(episodeEntry, /<h1 className="intro-title" aria-label="Unconditionally Yours"><span>Unconditionally Yours<\/span>/);
     assert.doesNotMatch(sceneInfoModal, /Unconditionally Yours/i);
-    assert.match(episodeEntry, /Yours Unconditionally/);
     assert.match(sceneInfoModal, /About Yours Unconditionally/);
   });
 

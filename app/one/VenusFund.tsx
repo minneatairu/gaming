@@ -299,28 +299,24 @@ export default function VenusFund() {
     >
       <summary
         hidden={selectedMilestoneIdx !== null}
-        aria-label={
-          phase === "factory"
-            ? `${label}, ${usd(progress)} of ${usd(target)}`
-            : `${label}, ${usd(progress)} of ${usd(target)}, ${beneficiarySummaryLabel}`
-        }
+        aria-label={`${label}, ${usd(progress)} of ${usd(target)}`}
       >
         <span className="fund-currency-readout" aria-live="polite">
           <strong className="fund-balance">{usd(practiceSale ? Math.min(practiceSale.amount, target) : displayedBalance)}</strong>
           <span className="fund-target">OF {usd(target)}</span>
-          {phase !== "factory" && (
-            <span
-              className="fund-beneficiary-counter"
-              data-funded={previewBreakdown.fundedCount}
-              data-total={breakdown.totalCount}
-            >
-              {displayedBeneficiarySummaryLabel}
-            </span>
-          )}
         </span>
         {practiceSale && <span className="fund-practice-note">Practice · {Math.min(100, Math.round(practiceSale.amount / target * 100))}% toward SB²’s BBL fund · not saved</span>}
         <span className="fund-chevron" aria-hidden="true" />
       </summary>
+      {phase !== "factory" && (
+        <span
+          className="fund-beneficiary-counter"
+          data-funded={previewBreakdown.fundedCount}
+          data-total={breakdown.totalCount}
+        >
+          {displayedBeneficiarySummaryLabel}
+        </span>
+      )}
       {activeBeneficiaryEntry && activeMilestoneEntry ? (
         <Receipt
           milestone={activeMilestoneEntry}

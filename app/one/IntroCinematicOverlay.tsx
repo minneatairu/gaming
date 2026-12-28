@@ -702,7 +702,7 @@ export default function IntroCinematicOverlay({
                   id={option.id}
                   type="button"
                   disabled={pending}
-                  className="intro-decision-option"
+                  className="game-menu-option intro-decision-option"
                   data-selected={isSelected ? 'true' : 'false'}
                   aria-current={isSelected ? 'true' : undefined}
                   onMouseEnter={() => {
@@ -713,16 +713,12 @@ export default function IntroCinematicOverlay({
                   }}
                   onClick={() => confirmOption(index)}
                 >
-                  <svg
-                    className="intro-decision-chevron"
-                    aria-hidden="true"
-                    viewBox="0 0 10 12"
-                    width="11"
-                    height="13"
-                  >
-                    <path d="M2 1.5L8.5 6L2 10.5V1.5Z" fill="currentColor" />
-                  </svg>
-                  <span className="intro-decision-option-label">{option.label}</span>
+                  <span className="game-menu-chevron" aria-hidden="true">
+                    <svg viewBox="0 0 10 14" fill="none">
+                      <path d="M2.25 2.25L7.75 7L2.25 11.75" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" />
+                    </svg>
+                  </span>
+                  <span className="game-menu-label intro-decision-option-label">{option.label}</span>
                 </button>
               );
             })}
