@@ -194,7 +194,7 @@ test('loading screen displays only a smooth blinking LOADING... label centered i
   assert.match(css, /animation:\s*loading-fade-in 300ms ease-out both/);
   assert.doesNotMatch(css, /\.episode-entry\[data-loading="true"\]::before/);
   assert.match(css, /\.loading-bar-slot\s*\{[^}]*inset:\s*auto 0 0 0;[^}]*height:\s*var\(--bbl-letterbox-height,\s*9%\);[^}]*display:\s*flex;[^}]*align-items:\s*center;[^}]*justify-content:\s*center;/s);
-  assert.match(css, /\.loading-label\s*\{[^}]*color:\s*#faf4e8;[^}]*font-size:\s*clamp\(0\.85rem,\s*min\(1\.45vw,\s*2\.2dvh\),\s*1\.15rem\);[^}]*font-weight:\s*700;[^}]*letter-spacing:\s*0\.26em;[^}]*text-transform:\s*uppercase;/s);
+  assert.match(css, /\.loading-label\s*\{[^}]*color:\s*#faf4e8;[^}]*font-size:\s*clamp\(0\.85rem,\s*min\(1\.45vw,\s*2\.2dvh\),\s*1\.15rem\);[^}]*font-weight:\s*900;[^}]*letter-spacing:\s*0\.26em;[^}]*text-transform:\s*uppercase;/s);
   assert.match(css, /@keyframes loading-text-blink\s*\{\s*0%,\s*100%\s*\{\s*opacity:\s*0\.96;\s*\}\s*50%\s*\{\s*opacity:\s*0\.24;\s*\}\s*\}/);
   assert.match(css, /\.loading-screen:not\(\[data-reduced\]\) \.loading-label\s*\{\s*animation:\s*loading-text-blink 2\.6s ease-in-out infinite;\s*\}/);
 });

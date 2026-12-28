@@ -3086,7 +3086,7 @@ body[data-pause-menu="open"] :is(
 }
 .episode-entry, #intro-replay { --ink: #ddd9e0; }
 .episode-entry .prologue-page { -webkit-text-stroke: 3px #000; paint-order: stroke fill; }
-.episode-entry :is(.intro-title, button) { -webkit-text-stroke: 0; }
+.episode-entry :is(.intro-title, .intro-title-subtitle, button) { -webkit-text-stroke: 0; }
 .episode-entry {
     z-index: 1500;
     isolation: isolate;
@@ -3302,9 +3302,9 @@ body[data-pause-menu="open"] :is(
     background: transparent;
     box-shadow: none;
     color: #faf4e8;
-    font-family: var(--app-font);
+    font-family: "strenuous", sans-serif;
     font-size: clamp(0.85rem, min(1.45vw, 2.2dvh), 1.15rem);
-    font-weight: 700;
+    font-weight: 900;
     line-height: 1.25;
     letter-spacing: 0.26em;
     padding-left: 0.26em;
@@ -3492,9 +3492,9 @@ body[data-pause-menu="open"] :is(
 }
 .loading-label {
     color: #faf4e8;
-    font-family: var(--app-font);
+    font-family: "strenuous", sans-serif;
     font-size: clamp(0.85rem, min(1.45vw, 2.2dvh), 1.15rem);
-    font-weight: 700;
+    font-weight: 900;
     line-height: 1.25;
     letter-spacing: 0.26em;
     padding-left: 0.26em;
