@@ -47,7 +47,7 @@ export default function SceneInfoModal({ onReplay }: { onReplay?: () => void }) 
             <h2>{heading}</h2>
             {id === 'overview' ? <>
               <p><em>The Home Leopards</em> is set in Benin City, Nigeria, in 2097, two hundred years after the British invasion of the Benin Kingdom. The looted Benin Bronzes have been repatriated and are now housed on Igùn Street. Venus, founder of the Institute of Quadrupedalism (IQ), and her fellow members intend to resell the Bronzes to fund the bodily transformations that will grant them superhuman abilities.</p>
-              <p>As a player, you must first decide whether to support their plans or keep the Benin Bronzes in Western museums. If you choose to support them, you will navigate Igùn Street as Venus, identify valuable Bronzes, evade CUPIDs and liquidate the objects to fund the Institute's BBLs.</p>
+              <p>As a player, you must first decide whether to support their plans or keep the Benin Bronzes in Western museums. If you choose to support them, you will navigate Igùn Street as Venus, identify valuable Bronzes, evade CUPIDs and liquidate the objects to fund the Institute&apos;s BBLs.</p>
               <p><em>The Home Leopards</em> asks: Is repatriation truly unconditional if we disagree with what happens to the objects after their return?</p>
             </> : id === 'location' ? <>
               <p>Igùn Street, located in Benin City, Nigeria, is home to the hereditary guild of Benin bronze casters, whose practice spans centuries. Generations of casters have produced works for the royal court, including many of the objects looted during the British invasion of 1897.</p>
