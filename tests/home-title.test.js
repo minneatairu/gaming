@@ -15,6 +15,9 @@ function load(file, imports, globals = {}) {
   return module.exports;
 }
 
+const episodeMainUrl = fs.readFileSync('app/one/EpisodeEntry.tsx', 'utf8')
+  .match(/const baseUrl = '([^']+)'/)[1];
+
 const gameButton = load('components/GameButton.tsx', {});
 const readingMenu = load('components/venus-scene/ReadingMenu.tsx', {
   '../../public/episode-one/menu-navigation': {},
@@ -101,13 +104,13 @@ test('home renders Episode One with its stylesheet, title, pulsing start prompt,
   const episode = load('app/one/page.tsx', { './EpisodeEntry': entry, './EpisodeExperience': { default: () => null } });
   const home = load('app/page.tsx', { './one/page': episode, './one/episode-one.css': {} });
   assert.equal(home.metadata.title, undefined);
-  assert.equal(load('app/layout.tsx', { './globals.css': {}, './game-button.css': {}, '@/components/ButtonSounds': {} }).metadata.title, 'Unconditionally');
+  assert.equal(load('app/layout.tsx', { './globals.css': {}, './game-button.css': {}, '@/components/ButtonSounds': {} }).metadata.title, 'The Home Leopards');
   assert.equal(home.default, episode.default);
   const html = renderToStaticMarkup(React.createElement(home.default));
   assert.match(html, /episode-entry-scene/);
   assert.match(
     html,
-    /<h1 class="intro-title" aria-label="Unconditionally Yours"><span class="intro-title-line intro-title-line--top">Unconditionally<\/span><span class="intro-title-line intro-title-line--bottom">Yours<\/span><\/h1>/,
+    /<h1 class="intro-title" aria-label="The Home Leopards" aria-describedby="intro-title-subtitle"><span class="intro-title-line intro-title-line--top">The Home<\/span><span class="intro-title-line intro-title-line--bottom">Leopards<\/span><\/h1>/,
   );
   assert.match(html, /<button[^>]*id="title-play"[^>]*class="title-start-prompt"[^>]*data-revealed="false"[^>]*>PRESS ANY KEY TO START<\/button>/);
   assert.match(html, /<nav class="title-footer-links" aria-label="Game information"[^>]*>[\s\S]*id="title-how-to-play"[^>]*class="title-footer-link"[^>]*>How to Play<\/button>[\s\S]*id="title-about"[^>]*class="title-footer-link"[^>]*>About<\/button>[\s\S]*<\/nav>/);
@@ -117,6 +120,11 @@ test('home renders Episode One with its stylesheet, title, pulsing start prompt,
   assert.match(html, /v0\.5\.0 · ALPHA/);
   assert.match(html, /id="how-to-play-modal"/);
   assert.match(html, /id="info-modal"/);
+  assert.match(html, /id="about-tab-overview"[^>]*aria-selected="true"/);
+  for (const section of ['institute', 'location', 'history']) {
+    assert.match(html, new RegExp('id="about-tab-' + section + '"[^>]*aria-selected="false"'));
+  }
+  assert.match(html, /BENIN CITY, 2097/);
   assert.doesNotMatch(html, /id="replay-intro"/);
   assert.doesNotMatch(html, /Opponents of repatriation/);
   assert.doesNotMatch(html, /episode-entry-portrait/);
@@ -239,7 +247,7 @@ test('slower devices stay on the loading screen past 2.5s and proceed immediatel
       '../../public/episode-one/preferences': preferencesModule,
       '../../public/episode-one/intro-cinematic': introCinematicModule,
     }),
-    '/episode-one.js?v=sb2-street-reveal-v1': fakeSceneModule,
+    [episodeMainUrl]: fakeSceneModule,
     '@/lib/title-theme': load('lib/title-theme.ts', {}),
     '../../public/episode-one/character-shadow': load('public/episode-one/character-shadow.js', {}),
   }, {
@@ -398,7 +406,7 @@ test('Play launches the in-engine cinematic, Skip lands on freestanding FUND/HOL
     './IntroCinematicOverlay': overlayWithHooks,
     './username': usernameStoreModule,
     './UsernameCreation': usernameCreationWithHooks,
-    '/episode-one.js?v=sb2-street-reveal-v1': fakeSceneModule,
+    [episodeMainUrl]: fakeSceneModule,
     '@/lib/title-theme': load('lib/title-theme.ts', {}),
     '../../public/episode-one/character-shadow': load('public/episode-one/character-shadow.js', {}),
   }, {
@@ -598,9 +606,9 @@ test('Play launches the in-engine cinematic, Skip lands on freestanding FUND/HOL
   activeScene.ref.current = { focus() {} };
   replay.ref.current = { showModal() { this.open = true; }, close() { this.open = false; } };
   effects.forEach(effect => effect());
-  const begin = findButton('Replay Intro', React.createElement(React.Fragment, null, renderedAfterStart[4].props.children));
-  assert.ok(begin, 'Replay Intro button should appear inside About modal during gameplay');
-  begin();
+  const about = renderedAfterStart[4];
+  assert.match(renderToStaticMarkup(about), /id="replay-intro"[^>]*>Replay Intro/);
+  about.props.onReplay();
   assert.equal(info.open, false);
   const replayDialog = render()[2];
   assert.equal(replayDialog.props['data-cinematic'], 'true');

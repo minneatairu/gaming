@@ -768,8 +768,8 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
     return () => window.clearTimeout(timer);
   }, [reduced, replaying, screen, started]);
 
-  // Resize the second title line ("Yours") purely via font-size so its rendered
-  // horizontal width matches "Unconditionally" without horizontal stretching or tracking.
+  // Resize the second title line ("Leopards") purely via font-size so its rendered
+  // horizontal width matches "The Home" without horizontal stretching or tracking.
   useEffect(() => {
     if (screen !== 'title' || started || replaying || typeof window === 'undefined') return;
     const titleEl = titleRef.current;
@@ -1022,7 +1022,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
       data-bbl-cinematic={showingLetterbox ? 'film' : undefined}
       className={fading && !started ? 'episode-entry episode-entry-exiting' : 'episode-entry'}
       data-reduced={reduced || undefined}
-      aria-label="Unconditionally Yours"
+      aria-label="The Home Leopards"
       onAnimationEnd={event => {
         if (
           event.target === page.current &&
@@ -1062,23 +1062,26 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
         <div key={screen} className="prologue-page" data-screen={screen} ref={page} tabIndex={-1}>
           {screen === 'title' && <>
             <div className="title-screen-stack">
-              <h1 className="intro-title" aria-label="Unconditionally Yours" ref={titleRef}>
-                <span
-                  className="intro-title-line intro-title-line--top"
-                  ref={titleTopRef}
-                  onAnimationEnd={event => {
-                    if (event.animationName === 'prologue-fade') setTitlePromptReady(true);
-                  }}
-                >
-                  Unconditionally
-                </span>
-                <span
-                  className="intro-title-line intro-title-line--bottom"
-                  ref={titleBottomRef}
-                >
-                  Yours
-                </span>
-              </h1>
+              <div className="intro-title-lockup">
+                <h1 className="intro-title" aria-label="The Home Leopards" aria-describedby="intro-title-subtitle" ref={titleRef}>
+                  <span
+                    className="intro-title-line intro-title-line--top"
+                    ref={titleTopRef}
+                    onAnimationEnd={event => {
+                      if (event.animationName === 'prologue-fade') setTitlePromptReady(true);
+                    }}
+                  >
+                    The Home
+                  </span>
+                  <span
+                    className="intro-title-line intro-title-line--bottom"
+                    ref={titleBottomRef}
+                  >
+                    Leopards
+                  </span>
+                </h1>
+                <p className="intro-title-subtitle" id="intro-title-subtitle">(Ekpen N'Owa)</p>
+              </div>
               <button
                 type="button"
                 id="title-play"
@@ -1213,13 +1216,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
         {replaying && intro}
       </dialog>
       <HowToPlayModal />
-      <SceneInfoModal>
-        <p><strong>Unconditionally Yours</strong> is a browser-based game that takes up a recurring argument against the repatriation of looted West African art: that its rightful owners might resell it.</p>
-        <p>Set in a fictional post-repatriation world, the game follows Venus, who intends to finance her Brazilian butt lift (BBL) by selling Benin Bronzes. Guided by an AI-voiced auctioneer, players navigate a 3D environment, identify announced lots, and accumulate funds toward Venus’s surgery and recovery. The lots are priced using documented historical transactions involving Benin objects, spanning early colonial sales to contemporary auctions.</p>
-        <p>Obstructing Venus are her CUPIDs, manifestations of her inner voices. Players must dodge, outrun, and outmaneuver them without destroying them.</p>
-        <p>Through satire and gameplay, Unconditionally Yours interrogates the politics of ownership and self-determination following repatriation, asking whether the return of looted cultural property also entails the return of the right to decide its fate.</p>
-        {started && <button type="button" id="replay-intro" onClick={beginReplay}>Replay Intro</button>}
-      </SceneInfoModal>
+      <SceneInfoModal onReplay={started ? beginReplay : undefined} />
     </SisterhoodMissionContext.Provider>
   );
 }

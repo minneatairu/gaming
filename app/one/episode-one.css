@@ -3162,7 +3162,7 @@ body[data-pause-menu="open"] :is(
 }
 @keyframes prologue-fade { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: no-preference) {
-    .episode-entry:not([data-reduced]) .intro-title span {
+    .episode-entry:not([data-reduced]) :is(.intro-title span, .intro-title-subtitle) {
         animation: prologue-fade 1.6s ease-in-out backwards;
     }
 }
@@ -3194,8 +3194,8 @@ body[data-pause-menu="open"] :is(
 .prologue-kicker { padding-left: .23em; }
 .prologue-page[data-screen=title] { gap: 0; overflow-x: clip; }
 .intro-title {
-    --intro-title-top-size: min(7.6vw, 13.5dvh);
-    --intro-title-bottom-scale: 2.75;
+    --intro-title-top-size: min(13vw, 15dvh);
+    --intro-title-bottom-scale: 1;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -3205,6 +3205,13 @@ body[data-pause-menu="open"] :is(
     font-style: normal;
     font-weight: 900;
     text-transform: none;
+}
+.intro-title-lockup { display: grid; justify-items: center; gap: clamp(.65rem, 2dvh, 1.25rem); }
+.intro-title-subtitle {
+    margin: 0;
+    color: #faf4e8;
+    font: 900 clamp(.95rem, min(3vw, 4dvh), 2rem)/1.15 "strenuous", sans-serif;
+    text-align: center;
 }
 .intro-title-line {
     display: block;

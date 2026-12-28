@@ -107,7 +107,7 @@ export default function EpisodeExperience() {
         <MissionGuidance />
         <VenusFund />
         <p className="game-disclaimer">
-          <span>Unconditionally Yours is a commentary</span>{' '}
+          <span>The Home Leopards is a commentary</span>{' '}
           <span>on anti-repatriation discourse.</span>
         </p>
         <AuctionItem />

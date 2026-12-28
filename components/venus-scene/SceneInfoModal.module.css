@@ -71,3 +71,66 @@
   .bindings > div { grid-template-columns: 1fr; gap: .15em; }
   .bindings dd { justify-content: flex-start; text-align: left; }
 }
+
+/* About uses the shared dialog shell with a fixed editorial navigation column. */
+.editorial::backdrop { background: rgb(5 5 6 / 94%); }
+.editorial .header, .editorial .scroll, .editorial .footer { width: min(100%, 74rem); }
+.editorial .title {
+  font: 700 .8rem/1.2 var(--app-font), sans-serif;
+  text-transform: uppercase;
+  letter-spacing: .18em;
+}
+.editorial .scroll { overflow: hidden; }
+.editorialLayout {
+  display: grid;
+  grid-template-columns: minmax(8rem, 15rem) minmax(0, 1fr);
+  height: 100%;
+  gap: clamp(.85rem, 4vw, 4rem);
+  border-block: 1px solid #f4e6d02b;
+}
+.editorialTabs {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: .3rem;
+  padding-block: clamp(.65rem, 4dvh, 2.25rem);
+}
+.editorialTabs .menuAction { border-bottom: 1px solid #f4e6d026; }
+.editorialPanel {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-color: #f4e6d055 transparent;
+  padding: clamp(.85rem, 4dvh, 2.25rem) .4rem 2rem .2rem;
+}
+.editorialPanel[hidden] { display: none; }
+.editorialArticle { max-width: 52rem; animation: about-enter 180ms ease-out; }
+.editorialArticle h2 {
+  margin: .5rem 0 1.1rem;
+  font: 900 clamp(1.6rem, 5.6vw, 5.25rem)/1.01 "strenuous", var(--app-font), sans-serif;
+  letter-spacing: -.025em;
+  overflow-wrap: anywhere;
+}
+.editorialArticle > p { max-width: 55ch; }
+.editorialArticle > p + p { margin-top: 1em; }
+.editorialEyebrow {
+  color: #63dbac;
+  font: 700 clamp(.66rem, 1.1vw, .85rem)/1.3 var(--app-font), sans-serif;
+  letter-spacing: .11em;
+}
+.streetSection { margin-top: 1.75rem; }
+.streetSection h3 { margin: 0 0 .45rem; }
+.mapViews { display: flex; flex-wrap: wrap; gap: .5rem; margin-block: .65rem; }
+.mapViews button {
+  background: transparent; color: inherit; border: 1px solid #f4e6d055;
+  padding: .4rem .65rem; font: inherit; cursor: pointer;
+}
+.mapViews button[aria-pressed="true"] { border-color: #63dbac; color: #63dbac; }
+.streetMap { display: block; width: 100%; height: clamp(12rem, 38dvh, 25rem); border: 0; }
+@keyframes about-enter { from { opacity: .5; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .editorialArticle { animation: none; } }
+@media (max-width: 520px) {
+  .editorialLayout { grid-template-columns: minmax(5.4rem, 28%) minmax(0, 1fr); gap: .65rem; }
+  .editorialTabs .menuAction { font-size: .78rem; gap: .15rem; padding-right: .1rem; }
+  .editorialTabs .chevron { width: .65rem; flex-shrink: 0; }
+}

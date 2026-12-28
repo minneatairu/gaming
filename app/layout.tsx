@@ -4,7 +4,7 @@ import "./globals.css";
 import "./game-button.css";
 import ButtonSounds from "@/components/ButtonSounds";
 
-export const metadata = { title: 'Unconditionally' };
+export const metadata = { title: 'The Home Leopards' };
 
 export default function RootLayout({
   children,
