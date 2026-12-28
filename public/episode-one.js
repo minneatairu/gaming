@@ -2,7 +2,7 @@ import { createChapterTimer, renderChapterTimer, CHAPTER_ONE_TIME_LIMIT_SECONDS 
 import { createPowerSupplyHistory } from '/episode-one/power-supply-history.js';
 import { createTutorialScenario } from '/episode-one/tutorial-scenario.js?v=four-stage-v1';
 import { createGameplayTutorial, renderTutorialState } from '/episode-one/gameplay-tutorial.js?v=contextual-controls-v1';
-import { createCinematicTextAudio } from '/episode-one/cinematic-text-audio.js?v=reveal-v1';
+import { createCinematicTextAudio } from '/episode-one/cinematic-text-audio.js?v=epic-v2';
 import { createGumAudio } from '/episode-one/gum-audio.js?v=realistic-pop-only';
 import { createBblCinematic } from '/episode-one/bbl-cinematic.js?v=realistic-door-v1';
 import { createClinicDoor } from '/episode-one/clinic-door.js?v=full-height-doors-v1';
@@ -35,7 +35,7 @@ import { createCupidFinishes, finishCupidMesh, chooseCupidColor, chooseOrangeCup
 import { createStylePreview } from '/episode-one/style-preview.js?v=orbit-hint-v1';
 import { createVenusStyle } from '/episode-one/venus-style.js?v=compact-panel-v2';
 import { createPlayerMenu } from '/episode-one/player-menu.js?v=focus-guard-v1';
-import { createIdiaPlayer, MODEL_URL, Q_MODEL_URL } from '/episode-one/idia-player.js?v=focus-guard-v1';
+import { createIdiaPlayer, MODEL_URL, Q_MODEL_URL } from '/episode-one/idia-player.js?v=roof-squat-v1';
 import { createInteractionPromptController } from '/episode-one/interaction-prompts.js?v=readable-prompt-stack-v1';
 import { createStarredBronzesStore, starIconSvg, resolveBronzeThumbnail } from '/episode-one/starred-bronzes.js?v=starred-bronzes-v1';
 import { sb2ColorPresets } from '/episode-one/sb2-presets.js?v=sb2-characters-v1';

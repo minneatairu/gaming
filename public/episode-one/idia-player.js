@@ -1,6 +1,7 @@
 import { createPlayerGamepadInput } from './player-gamepad.js';
 import { createWalkFootsteps } from './walk-footsteps.js';
 import { createVenusProcessionPose } from './venus-procession-pose.js';
+import { createVenusSquatPose } from './venus-squat-pose.js';
 import { playerFootprint } from './character-contacts.js';
 import { createVenusHeadTracker, resolveHeadNeckBones, clipTargetsBoneRotation } from './venus-head-tracking.js?v=venus-head-track-v2';
 import { createIdiaMetalGlints, jewelryMeshes, shoeMeshes, legFootFocusFactor } from '/episode-one/idia-metal-glints.js?v=shoe-flares-v1';
@@ -171,6 +172,20 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
   let hasWalked = false;
 
 
+  const squatPoses = new WeakMap();
+  function getSquatPose(target = character) {
+    if (!target || target.variant === 'walker' || target.variant === 'mother') return null;
+    let pose = squatPoses.get(target);
+    if (!pose) {
+      pose = createVenusSquatPose(THREE, root, target);
+      squatPoses.set(target, pose);
+    }
+    return pose;
+  }
+  function resetSquatPose(target = character) {
+    squatPoses.get(target)?.reset();
+  }
+
   const footsteps = new WeakMap();
   function emitWalkFootsteps(previousTime, delta, enabled) {
     let emit = footsteps.get(character);
@@ -241,6 +256,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
     clearInput();
     resetGumZoom();
     resetLevitation();
+    resetSquatPose();
     headTracker.reset({ immediate: true });
     requestId++;
     requested = false;
@@ -296,6 +312,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
     clearInput();
     resetGumZoom();
     resetLevitation();
+    resetSquatPose();
     headTracker.reset({ immediate: true });
     character.mixer.stopAllAction();
     clearGlints();
@@ -643,6 +660,9 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
       character.walk?.stop();
       character.idle?.play();
     }
+    // Restore any previous frame's procedural squat bone overrides before advancing the mixer.
+    const squatPose = getSquatPose();
+    squatPose?.restore();
     // Slow animation cadence subtly while suspended in the supernatural encirclement trance.
     const tranceScale = levitationBlend > 0
       ? (distance > 0.001 ? 1 - 0.16 * levitationBlend : 1 - 0.42 * levitationBlend)
@@ -676,6 +696,14 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
     if (character.variant === 'Q') {
       character.motionVisual.scale.setScalar(1);
     }
+    // Layer procedural roof-squat posture onto the skeleton whenever Venus rides a vehicle roof,
+    // then run alignShoesToGround() so her heels stay planted flush on the roof while hips drop.
+    squatPose?.update({
+      delta: step,
+      squatting: Boolean(player.ride) && !motion.airborne && levitationBlend < 0.2,
+      moving: distance > 0.001,
+      reducedMotion: reducedMotion(),
+    });
     alignShoesToGround();
     if (character.variant === 'Q') {
       if (hopped) character.squash.set(0.8, 1.28, 0.8);
@@ -854,6 +882,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
     clearInput();
     resetGumZoom();
     resetLevitation();
+    resetSquatPose();
     headTracker.reset({ immediate: true });
     character?.motionVisual.scale.setScalar(1);
     syncMotionHeight();
@@ -886,6 +915,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
     clearInput(Boolean(gumAudio && !resetIdle));
     resetGumZoom();
     resetLevitation();
+    resetSquatPose();
     if (!headLook && character.headBone) {
       headTracker.applyPose?.({
         root,

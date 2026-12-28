@@ -76,7 +76,7 @@ test('single funding mission shows the exact objective and only the selected ben
     const html = renderShot(mission, { initialShot: 8, username: 'Unconditional_Guava' });
     const expectedSubtitle = missionBriefingMod.formatFundMissionSubtitle(mission.fundingTargetUSD, count);
     const expectedCountLabel = count === 1 ? '1 BBL' : `${count} BBLs`;
-    assert.equal(expectedSubtitle, `Liquidate ${funding.dollars.format(mission.fundingTargetUSD)} in Benin Bronzes to fund ${expectedCountLabel} for SB².`);
+    assert.equal(expectedSubtitle, `Liquidate ${funding.dollars.format(mission.fundingTargetUSD)} in Benin Bronzes to fund ${expectedCountLabel}.`);
     assert.match(html, /data-fund-shot="8"/);
     assert.doesNotMatch(html, /Unconditional_Guava/);
     assert.ok(html.includes(`class="intro-subtitle fund-mission-subtitle" data-visible="true">${expectedSubtitle}</h1>`));
@@ -150,10 +150,11 @@ test('single-shot timing reveals the mission, characters and support count befor
   assert.doesNotMatch(briefing, /setShot\(|fund-shot9-stage|onRevealComplete/);
 });
 
-test('the unified mission uses bottom-centered subtitle styling without left gradient or colored treatments', () => {
+test('the unified mission uses bottom-centered subtitle styling and pins supporter count to the top right', () => {
   assert.doesNotMatch(css, /\.episode-entry\[data-mission\] \.prologue-page\[data-screen="mission"\]::before/);
   assert.match(css, /\.mission--fund\s*\{[^}]*align-items:\s*center;[^}]*justify-content:\s*flex-end;/s);
-  assert.match(css, /\.fund-mission-stage\s*\{[^}]*align-items:\s*center;[^}]*justify-content:\s*flex-end;[^}]*text-align:\s*center;/s);
+  assert.match(css, /\.fund-mission-stage\s*\{[^}]*position:\s*fixed;[^}]*inset:\s*var\(--bbl-letterbox-height,\s*9%\)\s*0;[^}]*align-items:\s*center;[^}]*justify-content:\s*flex-end;[^}]*text-align:\s*center;/s);
+  assert.match(css, /\.fund-mission-support\s*\{[^}]*position:\s*fixed;[^}]*top:\s*calc\(var\(--bbl-letterbox-height,\s*9%\) \+[^}]*right:\s*max\([^}]*text-align:\s*right;/s);
   assert.match(css, /\.fund-mission-names\s*\{[^}]*position:\s*fixed;/s);
   assert.match(css, /\.fund-mission-name\s*\{[^}]*color:\s*#faf4e8;/s);
   assert.doesNotMatch(css, /\.fund-shot8-count/);

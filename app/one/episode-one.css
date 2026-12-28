@@ -5314,12 +5314,14 @@ body[data-pause-menu="open"] :is(
     opacity: 0;
 }
 .fund-mission-stage {
+    position: fixed;
+    inset: var(--bbl-letterbox-height, 9%) 0;
+    z-index: 4;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: flex-end;
-    width: 100%;
-    gap: clamp(8px, 1.4dvh, 14px);
+    padding: clamp(16px, 3dvh, 40px) clamp(20px, 6vw, 88px) clamp(24px, 4.5dvh, 48px);
     text-align: center;
     pointer-events: none;
 }
@@ -5327,15 +5329,19 @@ body[data-pause-menu="open"] :is(
     max-width: min(84vw, 54ch);
 }
 .fund-mission-support {
+    position: fixed;
+    top: calc(var(--bbl-letterbox-height, 9%) + max(14px, env(safe-area-inset-top)));
+    right: max(22px, env(safe-area-inset-right));
+    z-index: 6;
     margin: 0;
-    max-width: min(84vw, 54ch);
-    color: rgb(250 244 232 / 84%);
+    max-width: min(46vw, 32ch);
+    color: rgb(250 244 232 / 86%);
     font-family: var(--app-font);
     font-size: clamp(0.84rem, min(1.35vw, 2.05dvh), 1.08rem);
     font-weight: 500;
     line-height: 1.35;
     letter-spacing: 0.015em;
-    text-align: center;
+    text-align: right;
     text-wrap: balance;
     font-variant-numeric: tabular-nums;
     -webkit-text-stroke: 0;
@@ -5343,6 +5349,7 @@ body[data-pause-menu="open"] :is(
         0 2px 10px rgb(0 0 0 / 95%),
         0 1px 3px rgb(0 0 0 / 98%),
         0 0 18px rgb(0 0 0 / 72%);
+    pointer-events: none;
     opacity: 0;
     transition: opacity 220ms ease;
 }
@@ -5515,8 +5522,8 @@ body[data-pause-menu="open"] :is(
 }
 
 @media (max-width: 720px) {
-    .episode-entry[data-mission] .prologue-page[data-screen="mission"] {
-        padding-bottom: calc(var(--bbl-letterbox-height, 9%) + clamp(46px, 7.5dvh, 66px));
+    .fund-mission-stage {
+        padding-bottom: clamp(46px, 7.5dvh, 66px);
     }
     .sb2-portrait-row {
         --sb2-portrait-w: clamp(54px, min(23vw, 24dvh), 140px);
@@ -5531,14 +5538,17 @@ body[data-pause-menu="open"] :is(
         line-height: 1.32;
     }
     .fund-mission-support {
-        max-width: 90vw;
+        max-width: min(64vw, 24ch);
         font-size: clamp(0.76rem, 3.1vw, 0.92rem);
     }
 }
 @media (max-height: 530px) and (orientation: landscape) {
-    .fund-mission-stage { gap: clamp(4px, 1.2dvh, 8px); }
+    .fund-mission-stage { padding-bottom: max(10px, env(safe-area-inset-bottom)); }
     .fund-mission-subtitle { font-size: clamp(0.86rem, 3.2dvh, 1.15rem); }
-    .fund-mission-support { font-size: clamp(0.74rem, 2.6dvh, 0.92rem); }
+    .fund-mission-support {
+        top: calc(var(--bbl-letterbox-height, 9%) + max(8px, env(safe-area-inset-top)));
+        font-size: clamp(0.74rem, 2.6dvh, 0.92rem);
+    }
     .sb2-portrait-row {
         --sb2-portrait-w: clamp(48px, min(16vw, 22dvh), 118px);
         --sb2-col-gap: clamp(6px, min(1.6vw, 2.4dvh), 18px);
@@ -6125,7 +6135,7 @@ body[data-pause-menu="open"] :is(
     width: 18px;
     height: 16px;
     flex: 0 0 18px;
-    color: #10b981;
+    color: #f4e6d0;
     filter: drop-shadow(0 1px 2px rgb(0 0 0 / 95%));
 }
 .radio-signal-wave { opacity: .32; }
@@ -6193,12 +6203,29 @@ body[data-pause-menu="open"] :is(
 .nepa-history-chart { display: block; width: 100%; height: auto; overflow: visible; }
 .nepa-history-chart text { fill: #c9beb1; font: 10px var(--app-font); }
 .nepa-history-grid { fill: none; stroke: rgb(244 230 208 / 17%); stroke-width: 1; }
-.nepa-power-icon { width: 13px; height: 13px; flex: 0 0 13px; }
+@keyframes nepa-bolt-blink {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.28; }
+}
+.nepa-power-icon {
+    width: 13px;
+    height: 13px;
+    flex: 0 0 13px;
+    color: #f4e6d0;
+    filter: drop-shadow(0 1px 2px rgb(0 0 0 / 95%));
+}
 .nepa-power-label { white-space: pre; }
 .nepa-power-state { color: #f4e6d0; }
-.nepa-power-status[data-powered="true"] .nepa-power-icon { color: #88b89b; }
+.nepa-power-status[data-powered="true"] .nepa-power-icon {
+    color: #f4e6d0;
+    animation: nepa-bolt-blink 1.4s ease-in-out infinite;
+}
 .nepa-power-status[data-powered="false"] { opacity: .48; }
-.nepa-power-status[data-powered="false"] .nepa-power-icon { color: #c88380; }
+.nepa-power-status[data-powered="false"] .nepa-power-icon {
+    color: #f4e6d0;
+    animation: none;
+}
+#restitution-radio-hud[data-transmitting="false"] .nepa-power-icon { animation: none; }
 
 /* Display during active gameplay ONLY: hide during cinematics, decision, completion & GAME OVER */
 .episode-entry-scene[aria-hidden="true"] #restitution-radio-hud,
@@ -6219,8 +6246,10 @@ body[data-episode-screenshot="true"] #restitution-radio-hud {
 @media (prefers-reduced-motion: reduce) {
     #restitution-radio-hud { transition: none; }
     #restitution-radio-hud .radio-signal-wave { animation: none !important; opacity: .75; }
+    #restitution-radio-hud .nepa-power-icon { animation: none !important; opacity: 1; }
 }
 [data-reduced-motion] #restitution-radio-hud .radio-signal-wave { animation: none !important; opacity: .75; }
+[data-reduced-motion] #restitution-radio-hud .nepa-power-icon { animation: none !important; opacity: 1; }
 
 /* ============================================================================
    Phase 3 — Compact Minimap Waypoint & Full-Screen Interactive Tactical Map
@@ -7142,35 +7171,23 @@ dialog#tactical-map-dialog:not([open]) {
     box-shadow: none;
 }
 .hold-stage {
+    position: fixed;
+    inset: var(--bbl-letterbox-height, 9%) 0;
+    z-index: 4;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: flex-end;
-    width: 100%;
-    gap: clamp(8px, 1.4dvh, 14px);
+    gap: clamp(10px, 1.8dvh, 18px);
+    padding: clamp(16px, 3dvh, 40px) clamp(20px, 6vw, 88px) clamp(14px, 2.4dvh, 28px);
+    text-align: center;
+    pointer-events: none;
 }
 .mission--hold .hold-statement {
-    max-width: min(86vw, 60ch);
-}
-.mission--hold .hold-visitor-count {
-    margin: 0;
     max-width: min(84vw, 54ch);
-    color: rgb(250 244 232 / 84%);
-    font-family: var(--app-font);
-    font-size: clamp(0.84rem, min(1.35vw, 2.05dvh), 1.08rem);
-    font-weight: 500;
-    line-height: 1.35;
-    letter-spacing: 0.015em;
-    text-align: center;
-    text-wrap: balance;
-    font-variant-numeric: tabular-nums;
-    -webkit-text-stroke: 0;
-    text-shadow:
-        0 2px 10px rgb(0 0 0 / 95%),
-        0 1px 3px rgb(0 0 0 / 98%),
-        0 0 18px rgb(0 0 0 / 72%);
 }
 .mission--hold .hold-reconsider {
+    pointer-events: auto;
     justify-content: flex-start;
     gap: 0.5rem;
     min-height: 36px;
@@ -7217,18 +7234,16 @@ dialog#tactical-map-dialog:not([open]) {
         font-size: clamp(0.86rem, 3.6vw, 1.05rem);
         line-height: 1.32;
     }
-    .mission--hold .hold-visitor-count {
-        max-width: 90vw;
-        font-size: clamp(0.76rem, 3.1vw, 0.92rem);
-    }
     .mission--hold .hold-reconsider {
         font-size: clamp(0.84rem, 3.3vw, 1rem);
     }
 }
 @media (max-height: 530px) and (orientation: landscape) {
-    .hold-stage { gap: clamp(4px, 1.2dvh, 8px); }
+    .hold-stage {
+        gap: clamp(6px, 1.4dvh, 12px);
+        padding-bottom: max(10px, env(safe-area-inset-bottom));
+    }
     .mission--hold .hold-statement { font-size: clamp(0.86rem, 3.2dvh, 1.15rem); }
-    .mission--hold .hold-visitor-count { font-size: clamp(0.74rem, 2.6dvh, 0.92rem); }
     .mission--hold .hold-reconsider { font-size: clamp(0.82rem, 2.8dvh, 1rem); min-height: 30px; }
 }
 

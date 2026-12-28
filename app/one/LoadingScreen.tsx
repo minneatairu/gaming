@@ -30,7 +30,7 @@ export default function LoadingScreen({
             )}
           </div>
         ) : (
-          <span className="loading-label">LOADING...</span>
+          <span className="loading-label">LOADING</span>
         )}
       </div>
     </div>

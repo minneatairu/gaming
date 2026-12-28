@@ -31,7 +31,7 @@ export function formatFundMissionSubtitle(targetAmount: number, beneficiaryCount
   const resolvedTarget = Number.isFinite(targetAmount) && targetAmount > 0 ? targetAmount : goal;
   const formattedTarget = dollars.format(resolvedTarget);
   const countLabel = formatBeneficiaryCountLabel(beneficiaryCount);
-  return `Liquidate ${formattedTarget} in Benin Bronzes to fund ${countLabel} for SB².`;
+  return `Liquidate ${formattedTarget} in Benin Bronzes to fund ${countLabel}.`;
 }
 
 export function nextAmount(amount: number, targetAmount: number = goal) {
@@ -279,13 +279,13 @@ export default function MissionBriefing({
           >
             {missionSubtitle}
           </h1>
-          {playerCount !== null && (
-            <p className="fund-mission-support" data-visible={revealStage >= 5 ? 'true' : 'false'}>
-              <strong>{playerCount.toLocaleString('en-US')}</strong>{' '}
-              {playerCount === 1 ? 'player supports SB²’s BBLs.' : 'players support SB²’s BBLs.'}
-            </p>
-          )}
         </div>
+        {playerCount !== null && (
+          <p className="fund-mission-support" data-visible={revealStage >= 5 ? 'true' : 'false'}>
+            <strong>{playerCount.toLocaleString('en-US')}</strong>{' '}
+            {playerCount === 1 ? 'player supports SB²’s BBLs.' : 'players support SB²’s BBLs.'}
+          </p>
+        )}
         {onSkip && !fadingOut && (
           <button type="button" className="intro-skip-control fund-skip-control" data-custom-sound="true" onClick={onSkip}>
             Skip

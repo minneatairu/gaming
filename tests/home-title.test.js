@@ -176,8 +176,8 @@ test('loading screen displays only a smooth blinking LOADING... label centered i
 
   const html = renderToStaticMarkup(React.createElement(LoadingScreen));
   assert.match(html, /class="loading-screen"/);
-  assert.match(html, /class="loading-bar-slot"[^>]*><span class="loading-label">LOADING\.\.\.<\/span><\/div>/);
-  assert.doesNotMatch(html, /loading-slides|loading-slide|loading-scrim|loading-tip|loading-spinner|loading-brand-logo|<img|<svg|role="progressbar"/);
+  assert.match(html, /class="loading-bar-slot"[^>]*><span class="loading-label">LOADING<\/span><\/div>/);
+  assert.doesNotMatch(html, /LOADING\.\.\.|loading-slides|loading-slide|loading-scrim|loading-tip|loading-spinner|loading-brand-logo|<img|<svg|role="progressbar"/);
 
   // Title-to-loading keeps Runway and leopard-print background running uninterrupted, while fading both out into the cinematic.
   assert.match(entry, /\{\(screen === 'title' \|\| screen === 'loading'\) && <Runway visible \/>\}/);
@@ -491,8 +491,8 @@ test('Play launches the in-engine cinematic, Skip lands on freestanding FUND/HOL
   );
   const loadingHtml = renderToStaticMarkup(loadingSection);
   assert.match(loadingHtml, /class="loading-screen"/);
-  assert.match(loadingHtml, /class="loading-bar-slot"[^>]*><span class="loading-label">LOADING\.\.\.<\/span><\/div>/);
-  assert.doesNotMatch(loadingHtml, /loading-brand-logo|loading-slides|loading-tip|loading-spinner|Bookmark Benin Bronzes|role="progressbar"/);
+  assert.match(loadingHtml, /class="loading-bar-slot"[^>]*><span class="loading-label">LOADING<\/span><\/div>/);
+  assert.doesNotMatch(loadingHtml, /LOADING\.\.\.|loading-brand-logo|loading-slides|loading-tip|loading-spinner|Bookmark Benin Bronzes|role="progressbar"/);
 
   // Even when assets finish early (fast device), the loading screen remains visible until the 2.5s minimum elapses.
   resolveSceneReady();
@@ -571,7 +571,7 @@ test('Play launches the in-engine cinematic, Skip lands on freestanding FUND/HOL
   assert.ok(assignedBeneficiaries?.split(',').includes('sb2-venus'));
   assert.ok(sisterhoodModule.getPossibleFundingTargets().some(entry => entry.fundingTargetUSD === assignedTarget));
   const missionHtml = renderToStaticMarkup(missionSection);
-  assert.match(missionHtml, /class="intro-subtitle fund-mission-subtitle"[^>]*>Liquidate \$[0-9,]+ in Benin Bronzes to fund \d+ BBLs? for SB²\.<\/h1>/);
+  assert.match(missionHtml, /class="intro-subtitle fund-mission-subtitle"[^>]*>Liquidate \$[0-9,]+ in Benin Bronzes to fund \d+ BBLs?\.<\/h1>/);
   assert.doesNotMatch(missionHtml, /mission-amount|fund-shot8-count|Unconditional_Guava/);
   assert.match(missionHtml, /fund-mission-names/);
 

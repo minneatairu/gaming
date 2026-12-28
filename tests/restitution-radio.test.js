@@ -147,14 +147,15 @@ describe('Restitution FM — borderless HUD styling and visibility rules', () =>
     assert.match(css, /\.episode-one:has\(#fund-decision\[open\], #auction-game-over\[open\]\) #restitution-radio-hud/);
   });
 
-  it('dims both radio and NEPA during power outages while matching Restitution FM font size, right alignment, and ivory text', () => {
+  it('dims both radio and NEPA during power outages while matching Restitution FM font size, right alignment, ivory icons, and blinking NEPA bolt when powered on', () => {
+    assert.match(css, /\.radio-signal\s*\{[^}]*color:\s*#f4e6d0;/);
     assert.match(css, /#restitution-radio-hud\[data-broadcast="off-air"\] :is\(\.radio-toggle, \.radio-expanded\)\s*\{[^}]*opacity:\s*\.48/);
     assert.match(css, /#restitution-radio-hud\[data-transmitting="false"\] \.radio-signal-wave\s*\{[^}]*animation:\s*none/);
     assert.match(css, /\.nepa-power-status\s*\{[^}]*justify-content:\s*space-between;[^}]*color:\s*#f4e6d0;[^}]*font-size:\s*clamp\(\.6rem,\s*1vw,\s*\.78rem\);[^}]*text-align:\s*right;/s);
     assert.match(css, /\.nepa-power-state\s*\{[^}]*color:\s*#f4e6d0;/);
     assert.match(css, /\.nepa-power-status\[data-powered="false"\]\s*\{[^}]*opacity:\s*\.48;/);
-    assert.match(css, /\.nepa-power-status\[data-powered="true"\] \.nepa-power-icon\s*\{[^}]*#88b89b/);
-    assert.match(css, /\.nepa-power-status\[data-powered="false"\] \.nepa-power-icon\s*\{[^}]*#c88380/);
+    assert.match(css, /\.nepa-power-status\[data-powered="true"\] \.nepa-power-icon\s*\{[^}]*color:\s*#f4e6d0;[^}]*animation:\s*nepa-bolt-blink/s);
+    assert.match(css, /\.nepa-power-status\[data-powered="false"\] \.nepa-power-icon\s*\{[^}]*color:\s*#f4e6d0;[^}]*animation:\s*none;/s);
   });
 });
 
