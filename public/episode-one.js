@@ -1,4 +1,5 @@
 import { createChapterTimer, renderChapterTimer, CHAPTER_ONE_TIME_LIMIT_SECONDS } from '/episode-one/chapter-timer.js?v=chapter-one-limit-v1';
+import { createPowerSupplyHistory } from '/episode-one/power-supply-history.js';
 import { createTutorialScenario } from '/episode-one/tutorial-scenario.js?v=four-stage-v1';
 import { createGameplayTutorial, renderTutorialState } from '/episode-one/gameplay-tutorial.js?v=contextual-controls-v1';
 import { createCinematicTextAudio } from '/episode-one/cinematic-text-audio.js?v=reveal-v1';
@@ -225,6 +226,9 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
         let tutorialPowerState = null, replayPickups = null;
         let wasMissionReady = false;
         let practiceChimeNodes = [];
+        const powerHistory = createPowerSupplyHistory();
+        window.__nepaPowerHistory = powerHistory;
+        window.dispatchEvent(new Event('venus-power-history-ready'));
         const tutorial = createGameplayTutorial({
             getStorage: () => window.localStorage,
             onChange: snapshot => {
@@ -236,6 +240,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
                 }
                 window.dispatchEvent(new CustomEvent('venus-tutorial-change', { detail: snapshot }));
                 if (snapshot.missionReady && !wasMissionReady) {
+                    powerHistory.start(!streetBlackout);
                     if (!exploring) chapterTimer.start();
                     window.dispatchEvent(new CustomEvent('venus-mission-start', { detail: snapshot }));
                     clock.getDelta();
@@ -1271,6 +1276,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
         }
         function applyStreetPower(blackout) {
             streetBlackout = blackout;
+            powerHistory.setPowered(!blackout);
             street.setBlackout(blackout);
             permanentClinicDoor?.setPower?.(!blackout);
             keyLight.visible = !blackout;
@@ -4279,6 +4285,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
             if (!tutorial.suspended) advancePower(delta);
             const missionDelta = tutorial.missionDelta(delta);
             sceneTime += missionDelta;
+            powerHistory.advance(missionDelta);
             const timeExpired = chapterTimer.advance(missionDelta);
             updateEpisodeTimecode();
             if (timeExpired) {
@@ -5130,6 +5137,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
         export function beginEpisode() {
             if (auctionPanel) return;
             chapterTimer.reset();
+            powerHistory.reset();
             delete sceneRoot.dataset.gameOver;
             const preservePose = Boolean(introCinematic?.active && (introCinematic.phase === 'handoff' || introCinematic.phase === 'briefing'));
             introCinematic?.stop({ restoreGameplay: false, preservePose });

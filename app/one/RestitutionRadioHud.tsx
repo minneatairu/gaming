@@ -4,6 +4,34 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState, type CSSPrope
 import { readPreferences, savePreferences } from '../../public/episode-one/preferences';
 import { broadcastSentences, type RadioAnnouncement, type RadioSentence } from './radioHistory';
 const EMPTY_HISTORY: readonly RadioAnnouncement[] = [];
+type PowerHistory = { started: boolean; elapsed: number; powered: boolean; outages: number; downtime: number; availability: number; transitions: { time: number; powered: boolean }[] };
+const EMPTY_POWER_HISTORY: PowerHistory = { started: false, elapsed: 0, powered: true, outages: 0, downtime: 0, availability: 100, transitions: [] };
+type PowerHistoryBridge = { getSnapshot: () => PowerHistory; subscribe: (listener: (history: PowerHistory) => void) => () => void };
+const formatPowerTime = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
+
+function PowerChart({ history }: { history: PowerHistory }) {
+  const left = 31, right = 276, onY = 18, offY = 68;
+  const span = Math.max(history.elapsed, 1);
+  const x = (time: number) => left + Math.min(time / span, 1) * (right - left);
+  const segments = history.transitions.map((entry, index) => {
+    const next = history.transitions[index + 1];
+    const end = next?.time ?? history.elapsed;
+    const y = entry.powered ? onY : offY;
+    return <g key={`${index}-${entry.time}`}>
+      <path d={`M${x(entry.time)} ${y}H${Math.max(x(end), x(entry.time) + (history.elapsed ? 0 : 2))}`}
+        stroke={entry.powered ? '#f4e6d0' : '#c88fa6'} strokeWidth="2.5" fill="none" />
+      {next && <path d={`M${x(end)} ${y}V${next.powered ? onY : offY}`}
+        stroke={next.powered ? '#f4e6d0' : '#c88fa6'} strokeWidth="1.5" fill="none" />}
+    </g>;
+  });
+  return <svg className="nepa-history-chart" viewBox="0 0 288 101" role="img"
+    aria-label={`Power history over ${formatPowerTime(history.elapsed)}. ${history.outages} outages, ${formatPowerTime(history.downtime)} downtime.`}>
+    <text x="1" y="21">ON</text><text x="1" y="71">OFF</text>
+    <path d={`M${left} ${onY}H${right}M${left} ${offY}H${right}`} className="nepa-history-grid" />
+    {segments}
+    <text x={left} y="95">0:00</text><text x={right} y="95" textAnchor="end">{formatPowerTime(history.elapsed)}</text>
+  </svg>;
+}
 
 export type RadioBroadcastState = 'speaking' | 'silent' | 'off-air';
 
@@ -25,8 +53,22 @@ export default function RestitutionRadioHud({
   // Transmission represents the powered station, including pauses between spoken lines.
   const transmitting = !offAir && !paused;
   const panelId = useId();
+  const powerPanelId = useId();
   const toggle = useRef<HTMLButtonElement>(null);
   const [expanded, setExpanded] = useState(false);
+  const [powerExpanded, setPowerExpanded] = useState(false);
+  const [powerHistory, setPowerHistory] = useState<PowerHistory>(EMPTY_POWER_HISTORY);
+  useEffect(() => {
+    let unsubscribe: (() => void) | undefined;
+    const connect = () => {
+      unsubscribe?.();
+      const bridge = (window as Window & { __nepaPowerHistory?: PowerHistoryBridge }).__nepaPowerHistory;
+      if (bridge) unsubscribe = bridge.subscribe(setPowerHistory);
+    };
+    connect();
+    window.addEventListener('venus-power-history-ready', connect);
+    return () => { unsubscribe?.(); window.removeEventListener('venus-power-history-ready', connect); };
+  }, []);
   const [level, setLevel] = useState(100);
   const lastAudibleLevel = useRef(100);
   const entries = useMemo(() => broadcastSentences(announcements), [announcements]);
@@ -86,20 +128,29 @@ export default function RestitutionRadioHud({
       onClick={event => event.stopPropagation()}
       onKeyDown={event => {
         event.stopPropagation();
-        if (event.key === 'Escape') { setExpanded(false); toggle.current?.focus(); }
+        if (event.key === 'Escape') { setExpanded(false); setPowerExpanded(false); toggle.current?.focus(); }
       }}
       aria-label={`Restitution FM, ${offAir ? 'off air due to power outage' : paused ? 'broadcast paused' : 'broadcasting'}`}
     >
-      <div className="nepa-power-status" data-powered={!offAir} data-tutorial-hud="nepa"
-        role="status" aria-live="polite" aria-atomic="true">
+      <button type="button" className="nepa-power-status" data-powered={!offAir} data-tutorial-hud="nepa"
+        aria-expanded={powerExpanded} aria-controls={powerPanelId} onClick={() => setPowerExpanded(value => !value)}>
         <svg className="nepa-power-icon" viewBox="0 0 20 20" aria-hidden="true">
           <path d="M11.7 1.5 4.8 10h4.1l-.7 8.5 7-9h-4.1z" fill="currentColor" />
           {offAir && <path d="M2.5 17.5 17.5 2.5" fill="none" stroke="currentColor" strokeWidth="2.1"
             strokeLinecap="round" />}
         </svg>
-        <span className="nepa-power-label">NEPA · </span>
-        <span className="nepa-power-state">{offAir ? 'Power outage' : 'Power on'}</span>
-      </div>
+        <span role="status" aria-live="polite" aria-atomic="true"><span className="nepa-power-label">NEPA · </span>
+        <span className="nepa-power-state">{offAir ? 'Power outage' : 'Power on'}</span></span>
+      </button>
+      {powerExpanded && <section id={powerPanelId} className="nepa-history-panel" data-tutorial-hud="nepa" aria-label="Power Supply History">
+        <h3>Power Supply History</h3>
+        <dl className="nepa-history-stats">
+          <div><dt>Availability</dt><dd>{Math.round(powerHistory.availability)}%</dd></div>
+          <div><dt>Outages</dt><dd>{powerHistory.outages}</dd></div>
+          <div><dt>Downtime</dt><dd>{formatPowerTime(powerHistory.downtime)}</dd></div>
+        </dl>
+        <PowerChart history={powerHistory} />
+      </section>}
       <button ref={toggle} type="button" className="radio-toggle" aria-expanded={expanded}
         aria-controls={panelId} onClick={() => setExpanded(value => !value)}>
         <svg className="radio-signal" data-tutorial-hud="radio nepa" viewBox="0 0 28 24" fill="none"
