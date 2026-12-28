@@ -5325,6 +5325,12 @@ body[data-pause-menu="open"] :is(
     filter: drop-shadow(0 3px 16px rgb(0 0 0 / 55%));
     user-select: none;
 }
+.intro-year-mask-text {
+    font-family: "strenuous", sans-serif;
+    font-weight: 900;
+    letter-spacing: -0.045em;
+}
+.intro-year-svg-text .intro-year-transparent-zero { fill: transparent; }
 .intro-year-kicker {
     position: absolute;
     left: 50%;
