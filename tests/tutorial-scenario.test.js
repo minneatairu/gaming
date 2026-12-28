@@ -97,7 +97,7 @@ test('evasion requires actual movement and sustained separation before the contr
   assert.equal(f.tutorial.missionDelta(10), 0);
   assert.ok(f.calls.some(c => c[0] === 'clear-threat'));
   f.tick(100); assert.equal(f.tutorial.snapshot.status, 'completed');
-  assert.equal(f.tutorial.missionDelta(1), 0);
+  assert.equal(f.tutorial.missionDelta(1), 1);
 });
 
 test('skip at every new stage clears all temporary resources before normal gameplay and invalidates late audio', () => {
@@ -124,6 +124,7 @@ function hookFixture() {
   const doc = { querySelector: () => root };
   const audioListeners = new Map();
   let plays = 0, fetches = 0, finished = 0;
+  const broadcasts = [];
   const audio = { src: '', paused: true, currentTime: 0, duration: 60, pause() { this.paused = true; }, load() { this.currentTime = 0; }, removeAttribute() {}, addEventListener(name, fn, options) {
     audioListeners.set(name, () => { if (!options.signal.aborted) fn(); });
   }, async play() { plays++; this.paused = false; } };
@@ -135,20 +136,22 @@ function hookFixture() {
     fetch: async () => { fetches++; return { ok: true, status: 200, blob: async () => ({}) }; },
     require: name => name === 'react' ? react : name.includes('preferences') ? { readPreferences: () => ({ captions: true }), volume: () => 1 } : { createRestitutionPaGraph() {} },
   });
-  const hook = mod.exports.useAuctioneer(() => finished++, { enableOutdoorPa: true });
+  const hook = mod.exports.useAuctioneer(() => finished++, { enableOutdoorPa: true, onBroadcast: id => broadcasts.push(id) });
   hook.player.current = audio; effects.forEach(fn => fn());
-  return { hook, audio, rootValues, audioListeners, listeners, state, get plays() { return plays; }, get fetches() { return fetches; }, get finished() { return finished; } };
+  return { hook, audio, broadcasts, rootValues, audioListeners, listeners, state, get plays() { return plays; }, get fetches() { return fetches; }, get finished() { return finished; } };
 }
 
 test('the existing auctioneer hook locks one full recording against normal reads/stops and reports completion only on ended', async () => {
   const f = hookFixture();
   await f.hook.read(lot.id, { tutorial: true });
   assert.equal(f.plays, 1); assert.equal(f.fetches, 1); assert.equal(f.finished, 0);
+  assert.deepEqual(f.broadcasts, [], 'starting playback must not publish unspoken content');
   f.hook.stop(); await f.hook.read('other');
   assert.equal(f.plays, 1); assert.equal(f.fetches, 1);
   f.listeners.get('venus-tutorial-change')({ detail: { active: true, stage: 2 } });
   f.audioListeners.get('ended')();
   assert.equal(f.finished, 1, 'locked audio survived unrelated tutorial updates and normal stop calls');
+  assert.deepEqual(f.broadcasts, [lot.id], 'only the completed recording enters history');
 });
 
 test('skip aborts the existing auctioneer request and a late ended event cannot advance', async () => {
@@ -157,6 +160,7 @@ test('skip aborts the existing auctioneer request and a late ended event cannot 
   f.listeners.get('venus-tutorial-announcement-stop')();
   f.audioListeners.get('ended')();
   assert.equal(f.finished, 0);
+  assert.deepEqual(f.broadcasts, [], 'interrupted recordings never enter history');
 });
 
 function runtimeFunction(name) {
@@ -247,9 +251,10 @@ test('the complete Stage 1–5 sequence runs a five-second outage, shows restora
   assert.deepEqual(f.powerEvents.slice(-2), [false, 'on']);
   f.tick(19);
   assert.equal(f.tutorial.snapshot.status, 'completed');
-  assert.equal(f.tutorial.snapshot.startPhase, 'complete');
-  assert.equal(f.tutorial.beginAuction(), true);
-  assert.equal(f.tutorial.missionDelta(1), 0);
+  assert.equal(f.tutorial.snapshot.startPhase, 'title');
+  assert.equal(f.tutorial.snapshot.missionReady, true);
+  assert.equal(f.tutorial.suspended, false);
+  assert.equal(f.tutorial.missionDelta(1), 1);
   f.tick(40);
   assert.equal(f.tutorial.snapshot.handoff, false);
 });
@@ -313,18 +318,12 @@ test('replay pauses and restores the real pickup instance without changing inven
   assert.deepEqual(player.position, {x:4,y:2,z:7}); assert.deepEqual(camera.position, {x:2,y:9,z:12});
 });
 
-test('a normal announcement resumes at its saved time after replay and is not stopped by the handoff fade', async () => {
+test('a normal announcement immediately resumes at its saved time after replay and is not stopped by the chapter title', async () => {
   const f = hookFixture(); f.rootValues['data-tutorial-active'] = 'false';
   await f.hook.read(lot.id); f.audio.currentTime = 7.25;
   f.rootValues['data-tutorial-active'] = 'true';
   f.listeners.get('venus-tutorial-change')({detail:{active:true,stage:1,replaying:true}});
   f.rootValues['data-tutorial-active'] = 'false';
-  f.rootValues['data-mission-suspended'] = 'true';
-  for (const startPhase of ['complete', 'countdown']) {
-    f.listeners.get('venus-tutorial-change')({detail:{active:false,suspended:true,startPhase,stage:5,replaying:true}});
-    await new Promise(resolve=>setImmediate(resolve));
-    assert.equal(f.audio.paused,true, 'saved audio stays suspended through confirmation and countdown');
-  }
   f.rootValues['data-mission-suspended'] = 'false';
   f.listeners.get('venus-tutorial-change')({detail:{active:false,suspended:false,stage:5,replaying:true}});
   await new Promise(resolve=>setImmediate(resolve));

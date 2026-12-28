@@ -1325,7 +1325,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
 
     const PISTACHIO_WALL = '#B9C6A1';
     const PISTACHIO_SHADOW = '#A3B28C';
-    const FOREST_GREEN = '#365D49';
+    const TERRACOTTA = '#B76747';
     const WARM_CREAM = '#DAD4B8';
     const MUTED_GREEN_GLASS = '#76998D';
     const TIMBER = '#3C231A';
@@ -1451,11 +1451,11 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
 
     // 2. Central Cylindrical Forest Green Rotunda (ground recessed portico + 5 warm cream columns + upper open-brickwork drum)
     // Recessed ground-floor curved portico wall (shaded interior radius 1.98)
-    cylBand(cx, cz, 1.98, 1.98, 0.62, 2.90, 14, 1.48, -1.48, shade(FOREST_GREEN, 0.90), 9);
+    cylBand(cx, cz, 1.98, 1.98, 0.62, 2.90, 14, 1.48, -1.48, shade(TERRACOTTA, 0.90), 9);
     // Solid structural rear drum & core connecting to wings
-    box((cx + rearX) * 0.5, 0, cz, rearX - cx, rotundaH, 5.2, PISTACHIO_SHADOW, 9);
+    box((cx + rearX) * 0.5, 0, cz, rearX - cx, rotundaH, 5.2, shade(TERRACOTTA, 0.82), 9);
     // Portico soffit ceiling underneath the overhanging fascia
-    cylRing(cx, cz, 1.96, 2.86, 2.87, 16, 1.44, -1.44, '#2A4738', 9, false);
+    cylRing(cx, cz, 1.96, 2.86, 2.87, 16, 1.44, -1.44, '#713D2D', 9, false);
 
     // 5 slender cylindrical warm cream supporting columns
     for (const ang of [-1.02, -0.51, 0, 0.51, 1.02]) {
@@ -1482,9 +1482,9 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     // Small portico waiting bench left of doors
     box(doorX - 0.26, 0.62, cz + 1.18, 0.34, 0.42, 0.92, TIMBER, 12);
 
-    // Overhanging curved fascia structural shell & top lip matching the forest green central façade
-    cylBand(cx, cz, 2.84, 2.84, 2.87, 3.89, 16, 1.44, -1.44, FOREST_GREEN, 9);
-    cylRing(cx, cz, 2.70, 2.86, 3.89, 16, 1.44, -1.44, shade(FOREST_GREEN, 0.92), 9, true);
+    // Overhanging curved fascia structural shell & top lip matching the terra-cotta central façade
+    cylBand(cx, cz, 2.84, 2.84, 2.87, 3.89, 16, 1.44, -1.44, TERRACOTTA, 9);
+    cylRing(cx, cz, 2.70, 2.86, 3.89, 16, 1.44, -1.44, shade(TERRACOTTA, 0.92), 9, true);
 
     // Curved front signage mesh ("89.7 / RESTITUTION FM / THE VOICE OF UNCONDITIONAL RESTITUTION")
     const fasciaVerts = [];
@@ -1515,9 +1515,9 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     // Dark recessed interior studio drum behind the perforated blocks creates crisp architectural shadow depth.
     cylBand(cx, cz, rotundaR - 0.28, rotundaR - 0.28, 3.89, rotundaH, 18, 1.54, -1.54, '#1B2B23', 9, true);
     // Crisp forest green lower sill band & upper roof coping ring framing the continuous curved open brickwork.
-    cylBand(cx, cz, rotundaR + 0.01, rotundaR + 0.01, 3.89, 3.98, 18, 1.54, -1.54, shade(FOREST_GREEN, 0.94), 9, true);
-    cylBand(cx, cz, rotundaR + 0.01, rotundaR + 0.01, rotundaH - 0.11, rotundaH, 18, 1.54, -1.54, shade(FOREST_GREEN, 1.02), 9, true, true);
-    curvedBreezeBlockBand(cx, cz, rotundaR, 0.16, 3.98, rotundaH - 0.11, 1.54, -1.54, 22, 7, 'diamond', FOREST_GREEN);
+    cylBand(cx, cz, rotundaR + 0.01, rotundaR + 0.01, 3.89, 3.98, 18, 1.54, -1.54, shade(TERRACOTTA, 0.94), 9, true);
+    cylBand(cx, cz, rotundaR + 0.01, rotundaR + 0.01, rotundaH - 0.11, rotundaH, 18, 1.54, -1.54, shade(TERRACOTTA, 1.02), 9, true, true);
+    curvedBreezeBlockBand(cx, cz, rotundaR, 0.16, 3.98, rotundaH - 0.11, 1.54, -1.54, 22, 7, 'diamond', TERRACOTTA);
     // Subtle weathered masonry roof terrace deck inside the rotunda rim
     cylRing(cx, cz, 0.2, rotundaR - 0.08, rotundaH + 0.02, 16, 1.54, -1.54, '#6B7369', 9, true);
 
@@ -1525,7 +1525,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     const railR = rotundaR - 0.11;
     for (const pierAng of [-1.22, -0.42, 0.42, 1.22]) {
       const [px, , pz] = arcPt(cx, cz, railR, rotundaH, pierAng);
-      box(px, rotundaH, pz, 0.24, 0.66, 0.24, FOREST_GREEN, 9);
+      box(px, rotundaH, pz, 0.24, 0.66, 0.24, TERRACOTTA, 9);
     }
     const railSegs = 14;
     for (let i = 0; i < railSegs; i++) {
@@ -2847,7 +2847,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   }
   for (let i = 0; i < entranceUmbrellaSpecs.length; i++)
     umbrella(entranceUmbrellaSpecs[i], i);
-  const chairScale = 0.56;
+  const chairScale = 0.62;
   function moldedPlasticChair(x, z, yaw, color, lift, condition) {
     const cos = Math.cos(yaw), sin = Math.sin(yaw);
     const firstVertex = data.length;
@@ -3759,10 +3759,10 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     if (restitutionFm) {
       // Paint Restitution FM's pistachio wings, forest green open-brickwork rotunda, warm ivory & cobalt fascia, and warm cream portico into the street reflection map.
       rect(1, restitutionFm.z, 0, restitutionFm.d, restitutionFm.h, '#B9C6A1');
-      rect(1, restitutionFm.z, 3.85, 5.4, 3.0, '#365D49');
+      rect(1, restitutionFm.z, 3.85, 5.4, 3.0, '#B76747');
       for (let row = 0; row < 7; row++)
         for (let k = 0; k < 14; k++)
-          rect(1, restitutionFm.z - 2.45 + (k + 0.5) * 0.35, 3.98 + (row + 0.3) * 0.39, 0.16, 0.17, '#1B2B23');
+          rect(1, restitutionFm.z - 2.45 + (k + 0.5) * 0.35, 3.98 + (row + 0.3) * 0.39, 0.16, 0.17, '#593326');
       rect(1, restitutionFm.z, 3.12, 5.6, 0.72, '#E9E2CF');
       rect(1, restitutionFm.z, 2.88, 5.6, 0.24, '#294D91');
       rect(1, restitutionFm.z, 0.62, 5.2, 2.25, '#DAD4B8');

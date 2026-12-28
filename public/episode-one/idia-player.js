@@ -871,6 +871,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
     const {
       resetIdle = false,
       gumAudio = false,
+      gumPopLead = false,
       casualChew = false,
       headLook = null,
     } = options || {};
@@ -913,6 +914,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
       character.walk?.stop();
       if (resetIdle && character.idle) {
         character.idle.reset().play();
+        if (gumPopLead) character.idle.time = character.gumPopStartTime ?? 0;
       } else {
         character.idle?.play();
       }
@@ -1168,8 +1170,29 @@ export function createPlayerPreparer({ THREE, silverEnvMap, createMetalEnvMap, a
       walk: walkClip ? mixer.clipAction(walkClip) : null,
       idle: idleClip && idleClip !== walkClip ? mixer.clipAction(idleClip) : null,
       casualChew,
+      gumPopStartTime: findGumPopStartTime(bubbleIdleClip, gumBone?.name ?? gumMesh?.name ?? null),
     };
   };
+}
+
+/** Seek just before the first real inflated-bubble collapse, using the model's own scale track. */
+export function findGumPopStartTime(clip, targetName = null, leadSeconds = .18) {
+  const track = clip?.tracks?.find(track => {
+    const name = String(track?.name ?? '');
+    return name.endsWith('.scale') && (targetName
+      ? name === `${targetName}.scale` || name.endsWith(`.${targetName}.scale`)
+      : /circle\.scale$/i.test(name));
+  });
+  if (!track?.times?.length || track.values?.length < track.times.length * 3) return 0;
+  let peak = 0;
+  for (let i = 0; i < track.times.length; i++) {
+    const size = Math.min(...Array.from(track.values.slice(i * 3, i * 3 + 3), Math.abs));
+    if (peak >= GUM_POP_PEAK && size < peak * .55) {
+      return Math.max(0, track.times[i] - Math.max(.12, Math.min(.3, leadSeconds)));
+    }
+    peak = Math.max(peak, size);
+  }
+  return 0;
 }
 
 /**

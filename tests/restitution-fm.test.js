@@ -15,9 +15,9 @@ describe('Restitution FM — placement & exterior landmark structure', () => {
     assert.match(igunStreetSource, /!house\.isRestitutionFmSlot && \(house\.c === PINK \|\| house\.c === '#A97772'\)/);
   });
 
-  it('applies the pistachio and forest green architectural palette with warm cream columns/frames/steps, muted green glazing, continuous walls to y = 0, and warm ivory & cobalt blue signage', () => {
+  it('applies the pistachio and terra-cotta architectural palette with warm cream columns/frames/steps, muted green glazing, continuous walls to y = 0, and warm ivory & cobalt blue signage', () => {
     assert.match(igunStreetSource, /const PISTACHIO_WALL = '#B9C6A1'/);
-    assert.match(igunStreetSource, /const FOREST_GREEN = '#365D49'/);
+    assert.match(igunStreetSource, /const TERRACOTTA = '#B76747'/);
     assert.match(igunStreetSource, /const WARM_CREAM = '#DAD4B8'/);
     assert.match(igunStreetSource, /const MUTED_GREEN_GLASS = '#76998D'/);
     assert.match(igunStreetSource, /box\(wingCenterX, 0, wingCenterZ, wingW, wingH, wingD, PISTACHIO_WALL, 9\)/);
@@ -154,18 +154,18 @@ describe('Restitution FM — continuous curved open brickwork and Stick No Bills
   const episodeCss = readFileSync(new URL('../app/one/episode-one.css', import.meta.url), 'utf8');
   const episodeMarkup = readFileSync(new URL('../app/one/EpisodeExperience.tsx', import.meta.url), 'utf8');
 
-  it('renders continuous curved forest green open brickwork reusing Igùn Street patterns', () => {
+  it('renders continuous curved terra-cotta open brickwork reusing Igùn Street patterns', () => {
     assert.match(igunStreetSource, /function breezeBlockProfile\(pattern\)/);
     assert.match(igunStreetSource, /function curvedBreezeBlockBand\(cx, cz, outerR, depth, yBottom, yTop, aStart, aEnd, cols, rows, pattern, col\)/);
     assert.match(igunStreetSource, /const \{ pts, outer \} = breezeBlockProfile\(pattern\);/);
     assert.match(
       igunStreetSource,
-      /curvedBreezeBlockBand\(cx, cz, rotundaR, 0\.16, 3\.98, rotundaH - 0\.11, 1\.54, -1\.54, 22, 7, 'diamond', FOREST_GREEN\)/,
-      'upper rotunda façade should wrap continuous curved forest green diamond open brickwork around the entire 1.54..-1.54 arc',
+      /curvedBreezeBlockBand\(cx, cz, rotundaR, 0\.16, 3\.98, rotundaH - 0\.11, 1\.54, -1\.54, 22, 7, 'diamond', TERRACOTTA\)/,
+      'upper rotunda façade should wrap continuous curved terra-cotta diamond open brickwork around the entire 1.54..-1.54 arc',
     );
     assert.doesNotMatch(
       igunStreetSource,
-      /cylBand\(cx, cz, rotundaR, rotundaR, 3\.89, rotundaH, 16, 1\.54, -1\.54, FOREST_GREEN/,
+      /cylBand\(cx, cz, rotundaR, rotundaR, 3\.89, rotundaH, 16, 1\.54, -1\.54, TERRACOTTA/,
       'solid upper cylinder wall should be replaced by curved open brickwork',
     );
   });

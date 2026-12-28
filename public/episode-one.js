@@ -1,10 +1,10 @@
 import { createTutorialScenario } from '/episode-one/tutorial-scenario.js?v=phase4';
-import { createGameplayTutorial, renderTutorialState } from '/episode-one/gameplay-tutorial.js?v=mission-launch-v1';
+import { createGameplayTutorial, renderTutorialState } from '/episode-one/gameplay-tutorial.js?v=minimal-chapter-title-v1';
 import { createGumAudio } from '/episode-one/gum-audio.js?v=realistic-pop-only';
 import { createBblCinematic } from '/episode-one/bbl-cinematic.js?v=realistic-door-v1';
 import { createClinicDoor } from '/episode-one/clinic-door.js?v=reflective-sliding-door-v1';
 import { playClinicDoorSound } from '/episode-one/clinic-door-audio.js?v=realistic-door-v1';
-import { createIntroCinematic } from '/episode-one/intro-cinematic.js?v=meet-venus-portrait-v1';
+import { createIntroCinematic } from '/episode-one/intro-cinematic.js?v=meet-venus-pop-v1';
 import { createAuctionChances } from '/episode-one/auction-chances.js?v=sb2-phase4a-v1';
 import { createNotifications } from '/episode-one/notifications.js?v=starred-bronzes-v1';
 import { createBehaviorCoach } from '/episode-one/behavior-coach.js?v=sb2-phase4a-v1';
@@ -15,14 +15,14 @@ import { createCupidEncirclementAudio } from '/episode-one/cupid-encirclement-au
 import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js?v=tutorial-controlled-v1';
 import { createStreetAudio } from '/episode-one/street-audio.js';
 import { publishRestitutionPaPose } from '/episode-one/restitution-pa-audio.js?v=restitution-pa-v1';
-import { createIgunStreet } from '/episode-one/igun-street.js?v=checkerboard-sign-v1';
+import { createIgunStreet } from '/episode-one/igun-street.js?v=terracotta-chairs-v2';
 import { attachMinimapCartography, computeWaypointEdgeIndicator } from '/episode-one/minimap-cartography.js?v=terracotta-gate-v1';
 import { createTacticalMap } from '/episode-one/tactical-map.js?v=terracotta-gate-v1';
 import { createHeelClick } from '/episode-one/heel-click.js?v=foot-contacts-v2';
 import { createCastLighting } from '/episode-one/cast-lighting.js';
 import { createPopulation } from '/episode-one/population.js?v=hud-hierarchy-v1';
 import { readPreferences, volume } from '/episode-one/preferences.js?v=nepa';
-import { setupSettings } from '/episode-one/settings.js?v=shared-menu-v1';
+import { setupSettings } from '/episode-one/settings.js?v=radio-volume-v2';
 import { separateCupids } from '/episode-one/cupid-collisions.js?v=street';
 import { createFundPickups } from '/episode-one/fund-pickups.js?v=tutorial-replay-v1';
 import { characterShadow } from '/episode-one/character-shadow.js';
@@ -32,7 +32,7 @@ import { createCupidFinishes, finishCupidMesh, chooseCupidColor, chooseOrangeCup
 import { createStylePreview } from '/episode-one/style-preview.js?v=medals';
 import { createVenusStyle } from '/episode-one/venus-style.js?v=sb2-cinematic-v1';
 import { createPlayerMenu } from '/episode-one/player-menu.js?v=hud-refinement-v1';
-import { createIdiaPlayer, MODEL_URL, Q_MODEL_URL } from '/episode-one/idia-player.js?v=tutorial-actions-v3';
+import { createIdiaPlayer, MODEL_URL, Q_MODEL_URL } from '/episode-one/idia-player.js?v=cinematic-gum-pop-v1';
 import { createInteractionPromptController } from '/episode-one/interaction-prompts.js?v=starred-bronzes-v1';
 import { createStarredBronzesStore, starIconSvg, resolveBronzeThumbnail } from '/episode-one/starred-bronzes.js?v=starred-bronzes-v1';
 import { sb2ColorPresets } from '/episode-one/sb2-presets.js?v=sb2-characters-v1';
@@ -222,7 +222,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
         let tutorialMapMarker = null, tutorialBronze = null, tutorialGuard = null, savedTutorialGuard = null;
         let tutorialPowerState = null, replayPickups = null;
         let powerReactionDuration = 0;
-        let wasMissionReady = false, lastStartNumber = null;
+        let wasMissionReady = false;
         let practiceChimeNodes = [];
         const tutorial = createGameplayTutorial({
             getStorage: () => window.localStorage,
@@ -234,10 +234,6 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
                     updateFundPickups.setVisible(true);
                 }
                 window.dispatchEvent(new CustomEvent('venus-tutorial-change', { detail: snapshot }));
-                if (snapshot.startPhase === 'countdown' && snapshot.startNumber !== lastStartNumber) {
-                    lastStartNumber = snapshot.startNumber;
-                    playMissionCountdownCue(snapshot.startNumber);
-                }
                 if (snapshot.missionReady && !wasMissionReady) {
                     window.dispatchEvent(new CustomEvent('venus-mission-start', { detail: snapshot }));
                     clock.getDelta();
@@ -245,8 +241,6 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
                 wasMissionReady = snapshot.missionReady;
             },
         });
-        sceneRoot.querySelector('#begin-auction')?.addEventListener('click', () => { resumeAudioContext(); tutorial.beginAuction(); });
-        sceneRoot.querySelector('#tutorial-completion')?.addEventListener('cancel', event => event.preventDefault());
         sceneRoot.querySelector('#skip-gameplay-tutorial')?.addEventListener('click', () => {
             if (tutorial.dismiss()) {
                 clock.getDelta(); // Do not charge a stale frame to the mission on resume.
@@ -2486,7 +2480,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
             onTutorialSkip: () => sceneRoot.querySelector('#skip-gameplay-tutorial')?.click(),
             onInputDevice: mode => { gameplayInputMode = mode; tutorial.setInputMode(mode); },
             onTravel: distance => { if (!tutorial.suspended && !exploring) recordTravel(distance); },
-            canMove: () => !introCinematic?.active && !tutorial.launching && !sb2DevPreview?.active && !bblCinematic?.active && !gameOver && episodeStartedAt !== null && !document.getElementById('players-dialog')?.open && !isPaused && !document.hidden && !isInfoModalOpen(),
+            canMove: () => !introCinematic?.active && !sb2DevPreview?.active && !bblCinematic?.active && !gameOver && episodeStartedAt !== null && !document.getElementById('players-dialog')?.open && !isPaused && !document.hidden && !isInfoModalOpen(),
             status: document.getElementById('idia-player-status'),
         });
 
@@ -2580,7 +2574,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
         let resumeReadingAudio = false;
 
         function readingActor() {
-            return !tutorial.launching && !introCinematic?.active && !bblCinematic?.active && !gameOver && !idiaPlayer.presenting && episodeStartedAt !== null && !isPaused && !document.hidden &&
+            return !introCinematic?.active && !bblCinematic?.active && !gameOver && !idiaPlayer.presenting && episodeStartedAt !== null && !isPaused && !document.hidden &&
                 !isInfoModalOpen() && !document.getElementById('players-dialog')?.open &&
                 !fundDialog?.open && !document.getElementById('auction-game-over')?.open &&
                 sceneEntry.getAttribute('aria-hidden') !== 'true' ? idiaPlayer.visibleModel : null;
@@ -3082,7 +3076,6 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
         function canOpenTacticalMap({ allowTutorial = false } = {}) {
             return Boolean(
                 tacticalMapDialog &&
-                !tutorial.launching &&
                 (allowTutorial || !tutorial.suspended || tutorial.snapshot.revealedHud.includes('minimap')) &&
                 !introCinematic?.active &&
                 !bblCinematic?.active &&
@@ -3180,7 +3173,6 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
             }
         });
 
-        let previousMissionConfirm = null;
         let prevTacticalMapPadPressed = false;
         let prevPausePadPressed = false;
         let lastPauseClosedAt = 0;
@@ -3208,17 +3200,6 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
 
         function pollTacticalMapGamepadTrigger() {
             if (typeof navigator === 'undefined' || typeof navigator.getGamepads !== 'function') return;
-            if (tutorial.launching) {
-                const pads = Array.from(navigator.getGamepads() || []);
-                if (pads.some(pad => pad?.connected && (pad.buttons?.some(button => button?.pressed) || pad.axes?.some(axis => Math.abs(axis) > .25)))) tutorial.setInputMode('gamepad');
-                const confirm = pads.some(pad => pad?.connected && pad.buttons?.[0]?.pressed);
-                if (previousMissionConfirm !== null && confirm && !previousMissionConfirm && tutorial.snapshot.startPhase === 'complete') {
-                    resumeAudioContext(); tutorial.beginAuction();
-                }
-                previousMissionConfirm = confirm;
-                return;
-            }
-            previousMissionConfirm = null;
             let mapPressed = false;
             let pausePressed = false;
             let markPressed = false;
@@ -3870,17 +3851,6 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
             setIdiaLabel(sceneStatusNotice, message);
         }
 
-        function playMissionCountdownCue(number) {
-            const ctx = getAudioContext();
-            const play = () => {
-                if (tutorial.snapshot.startPhase === 'countdown' && tutorial.snapshot.startNumber === number && !document.hidden && !isPaused) {
-                    playCinematicCue('tick', { countdownNumber: number });
-                }
-            };
-            if (ctx?.state === 'suspended') void ctx.resume().then(play).catch(() => {});
-            else play();
-        }
-
         function playCinematicCue(cue, detail) {
             if (cue === 'cupid-sad') {
                 cupidRingAudio.playSadHop(detail);
@@ -3913,13 +3883,13 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
                 noise.stop(start + duration);
                 return;
             }
-            const notes = cue === 'tick' ? [detail?.countdownNumber ? 700 + (4 - detail.countdownNumber) * 220 : 2300] : cue === 'reveal'
+            const notes = cue === 'tick' ? [2300] : cue === 'reveal'
                 ? [196, 261.63, 329.63, 392, 523.25] : [392, 493.88, 587.33, 783.99];
             const start = ctx.currentTime;
             notes.forEach((pitch, index) => {
                 const tick = cue === 'tick';
                 const attack = start + index * (cue === 'reveal' ? 0.15 : 0.11);
-                const length = tick ? (detail?.countdownNumber ? .12 : .035) : .42;
+                const length = tick ? .035 : .42;
                 const tone = trackSceneAudioNode(ctx.createOscillator());
                 const gain = ctx.createGain();
                 tone.type = tick ? 'triangle' : cue === 'reveal' ? 'sawtooth' : 'triangle';
@@ -4252,8 +4222,8 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
                 dueTimers.forEach(timer => timer.callback());
             }
 
-            controls.enableRotate = !tutorial.launching && !idiaPlayer.entranceCameraActive;
-            controls.enableZoom = !tutorial.launching;
+            controls.enableRotate = !idiaPlayer.entranceCameraActive;
+            controls.enableZoom = true;
 
             const allowJams = cupidEntranceComplete && idiaPlayer.hasWalked && !tutorial.suspended;
             street.advanceTraffic(Math.min(delta, 0.1), idiaPlayer.visibleModel?.position, guards, allowJams, settings.reduced);

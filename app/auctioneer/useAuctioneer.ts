@@ -13,6 +13,7 @@ interface AudioAnalyserGraph {
 
 export interface UseAuctioneerOptions {
   enableOutdoorPa?: boolean;
+  onBroadcast?: (id: string) => void;
 }
 
 // Each HTMLAudioElement can only be bound to one MediaElementAudioSourceNode in its lifetime.
@@ -214,6 +215,7 @@ export function useAuctioneer(onEnd?: () => void, options?: UseAuctioneerOptions
       }, { once: true });
       audio.addEventListener('ended', () => {
         if (signal.aborted) return;
+        options?.onBroadcast?.(id);
         stop(true);
         onEnd?.();
       }, { signal });

@@ -29,20 +29,10 @@ export default function EpisodeExperience() {
         </div>
         <button id="skip-gameplay-tutorial" type="button">SKIP TUTORIAL <kbd id="gameplay-tutorial-skip-hint" hidden>View</kbd></button>
       </div>
-      <dialog id="tutorial-completion" aria-labelledby="tutorial-completion-title" aria-describedby="tutorial-completion-message">
-        <div className="mission-start-card">
-          <p className="mission-start-eyebrow">IGÙN STREET</p>
-          <h1 id="tutorial-completion-title">TUTORIAL COMPLETE</h1>
-          <p id="tutorial-completion-message">You&apos;re ready to fund the Sisterhood&apos;s BBLs.</p>
-          <button id="begin-auction" type="button" autoFocus>BEGIN AUCTION <kbd id="begin-auction-gamepad-hint" hidden>A</kbd></button>
-        </div>
-      </dialog>
-      <section id="mission-start" role="status" aria-live="assertive" aria-atomic="true" hidden>
-        <div className="mission-start-card">
-          <h1>CHAPTER I <span aria-hidden="true">—</span> LET THE AUCTION BEGIN</h1>
-          <span id="mission-start-number" />
-        </div>
-      </section>
+      <h1 id="mission-start" role="status" aria-live="polite" aria-atomic="true" hidden>
+        <span className="mission-chapter-number">CHAPTER I</span>
+        <span className="mission-chapter-name">THE LIQUIDATION</span>
+      </h1>
       <div id="idia-directions" aria-label="Move Venus" role="group" hidden>
         {['Up', 'Left', 'Down', 'Right'].map((direction, i) => (
           <GameButton size="icon" type="button" key={direction} data-move={`Arrow${direction}`} aria-label={direction}>{'↑←↓→'[i]}</GameButton>

@@ -253,7 +253,7 @@ describe('Restitution FM — positional PA horn audio DSP, distance falloff, and
   it('wires existing auctioneer audio, clip reuse cache, NEPA auto-resume, and episode-one pose publishing', () => {
     assert.match(useAuctioneerSource, /createRestitutionPaGraph\(ctx, source, analyser\)/);
     assert.match(useAuctioneerSource, /clipBlobCache/);
-    assert.match(auctionItemSource, /useAuctioneer\(announcementEnded, \{ enableOutdoorPa: true \}\)/);
+    assert.match(auctionItemSource, /useAuctioneer\(announcementEnded, \{ enableOutdoorPa: true,/);
     assert.match(auctionItemSource, /nepaResumeIdRef/);
     assert.match(episodeOneSource, /publishRestitutionPaPose\(/);
     assert.match(episodeOneSource, /street\.mapGeometry\?\.restitutionFm\?\.speakers/);

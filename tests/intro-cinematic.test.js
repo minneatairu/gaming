@@ -189,7 +189,7 @@ test('7-shot SB² opening cinematic spans 30-40s, transitions 2097 into Igùn St
   assert.equal(shot3EntryPose.visible, true);
   assert.equal(shot3EntryPose.walking, false, 'Shot 3 should play Venus idle bubblegum animation rather than walking');
   assert.equal(shot3EntryPose.options?.resetIdle, true, 'Shot 3 should start idle bubblegum animation cleanly on entry');
-  assert.equal(shot3EntryPose.options?.gumAudio, false, 'Meet Venus uses the existing quiet casual-chew portrait');
+  assert.equal(shot3EntryPose.options?.gumAudio, true, 'Meet Venus enables the real bubble pop');
   const startCamPos = camera.position.clone();
   const startTargetPos = controls.target.clone();
   const startDist = startCamPos.distanceTo(startTargetPos);
@@ -490,11 +490,10 @@ test('IntroCinematicOverlay renders exact 7-shot SB² narrative copy, superscrip
   const societyIdx = sisterhoodHtml.indexOf('$ociety of Benin Babes');
   const estIdx = sisterhoodHtml.indexOf('EST. 2097');
   assert.ok(leadIdx > -1 && leadIdx < sb2Idx && sb2Idx < societyIdx && societyIdx < estIdx, 'Shot 4 should stack Leader of the -> SB² -> $ociety of Benin Babes -> EST. 2097');
-  assert.match(sisterhoodHtml, /intro-shot-copy--sisterhood[^>]*data-scrim="true"/);
+  assert.doesNotMatch(sisterhoodHtml, /data-scrim/);
   assert.match(sisterhoodHtml, /class="intro-skip-control"/);
   assert.match(introCss, /\.intro-shot-copy--sisterhood\s*\{[^}]*justify-content:\s*center;[^}]*align-items:\s*center;[^}]*text-align:\s*center;/s);
-  assert.match(introCss, /\.intro-shot-copy--sisterhood::before\s*\{[^}]*radial-gradient\(/s);
-  assert.match(introCss, /\.intro-shot-copy--sisterhood\[data-scrim="true"\]::before\s*\{\s*opacity:\s*1;\s*\}/s);
+  assert.doesNotMatch(introCss, /\.intro-shot-copy--sisterhood::before\s*\{/);
   assert.match(introCss, /\.intro-kinetic-acronym\s*\{[^}]*color:\s*#E9B5CB;[^}]*44dvh/s);
   assert.match(introCss, /\.intro-kinetic-acronym \.sb2-sup\s*\{[^}]*margin-left:\s*-0\.01em;/s);
   assert.match(introCss, /\.intro-kinetic-society\s*\{[^}]*letter-spacing:\s*0\.28em;[^}]*text-transform:\s*uppercase;/s);
@@ -865,7 +864,7 @@ test('Shot 3 ("Meet VENUS") measures live skinned Venus height (~40.3 units) and
   }
 });
 
-test('Meet Venus reuses the alias portrait and frames Venus on the right in a stationary side-profile medium close-up with casual gum-chewing and occasional subtle glances toward the viewer', async () => {
+test('Meet Venus reuses the alias portrait and frames Venus on the right in a stationary side-profile medium close-up with an opening bubble pop and occasional subtle glances toward the viewer', async () => {
   const { createIntroCinematic, computeAliasGlance } = await import('../public/episode-one/intro-cinematic.js');
 
   function projectPoint(cam, target, fov, point, aspect = 16 / 9) {
@@ -987,10 +986,11 @@ test('Meet Venus reuses the alias portrait and frames Venus on the right in a st
   assert.equal(snap.phase, 'venus');
   assert.equal(snap.subshot, 'portrait');
   assert.equal(poses.at(-1).visible, true);
-  assert.equal(poses.at(-1).walking, false, 'Venus must play casual chewing-gum animation during Meet Venus');
+  assert.equal(poses.at(-1).walking, false, 'Venus stays in place during Meet Venus');
   assert.equal(poses.at(-1).options?.resetIdle, true);
-  assert.equal(poses.at(-1).options?.casualChew, true, 'alias creation must use casual chewing without exaggerated bubble-blowing');
-  assert.equal(poses.at(-1).options?.gumAudio, false, 'alias creation must suppress exaggerated bubble-pop audio');
+  assert.equal(poses.at(-1).options?.casualChew, false, 'Meet Venus uses the full bubble animation so the opening pop is visible');
+  assert.equal(poses.at(-1).options?.gumAudio, true, 'Meet Venus must play its synced pop');
+  assert.equal(poses.at(-1).options?.gumPopLead, true);
   assert.equal(poses.at(-1).options?.headLook?.yaw, 0, 'Venus must initially be viewed from the side looking away');
   assert.ok(sightlines.at(-1) !== null, 'alias portrait must guard foreground traffic sightline');
 
@@ -1013,7 +1013,7 @@ test('Meet Venus reuses the alias portrait and frames Venus on the right in a st
     assert.ok(p.x >= 0.18 && p.x <= 0.58, `Venus ${label} must sit toward the right side of the frame (ndcX=${p.x.toFixed(2)})`);
   }
 
-  // Advance for 24 seconds (long player typing time): camera stays stationary while Venus casually chews and occasionally glances toward the viewer.
+  // Advance through Meet Venus: camera stays stationary while the bubble animation and glances continue.
   let maxCamDrift = 0;
   let maxTargetDrift = 0;
   let maxGlanceYaw = 0;
@@ -1034,8 +1034,8 @@ test('Meet Venus reuses the alias portrait and frames Venus on the right in a st
   }
   assert.ok(poses.length >= 60, 'Venus background animation must keep updating indefinitely throughout Meet Venus');
   assert.equal(poses.at(-1).walking, false);
-  assert.equal(poses.at(-1).options?.resetIdle, false, 'subsequent frames must advance casual chewing continuously without resetting');
-  assert.equal(poses.at(-1).options?.casualChew, true);
+  assert.equal(poses.at(-1).options?.resetIdle, false, 'subsequent frames must advance the animation continuously without resetting');
+  assert.equal(poses.at(-1).options?.casualChew, false);
   assert.ok(maxCamDrift < 1e-4 && maxTargetDrift < 1e-4, `camera must remain stationary during Meet Venus (camDrift=${maxCamDrift.toFixed(5)}, targetDrift=${maxTargetDrift.toFixed(5)})`);
   assert.ok(maxGlanceYaw > 0.45 && maxGlanceYaw < 0.72, `head turn toward viewer should be subtle and never frontal (maxGlanceYaw=${maxGlanceYaw.toFixed(2)} rad)`);
   assert.ok(glanceTransitionsToEyeContact >= 1 && glanceTransitionsAway >= 1, `Venus should occasionally establish brief eye contact then look away across 24s (in=${glanceTransitionsToEyeContact}, out=${glanceTransitionsAway})`);

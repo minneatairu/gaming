@@ -100,6 +100,8 @@ test('the HUD caption omits the price while the HUD panel, catalogue and pickup 
       './catalogue.module.css': () => css,
       './generateAuctionList': () => ({}),
       './useAuctioneer': () => ({ useAuctioneer: () => ({ playing: true, captions: true, active }) }),
+      './radioHistory': () => renderModule('app/one/radioHistory.ts'),
+      '../../public/episode-one/preferences': () => renderModule('public/episode-one/preferences.js'),
       './radioWaveform': () => renderModule('app/one/radioWaveform.ts'),
       './RestitutionRadioHud': () => renderModule('app/one/RestitutionRadioHud.tsx'),
     };
