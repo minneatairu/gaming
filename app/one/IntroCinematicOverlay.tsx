@@ -508,11 +508,11 @@ export default function IntroCinematicOverlay({
     sisterhoodLocal <= INTRO_TIMING.sisterhoodDuration - 0.45;
   const showSb2Mark =
     state.phase === 'sisterhood' &&
-    sisterhoodLocal >= 0.95 &&
+    sisterhoodLocal >= 1.45 &&
     sisterhoodLocal <= INTRO_TIMING.sisterhoodDuration - 0.35;
   const showSocietyName =
     state.phase === 'sisterhood' &&
-    sisterhoodLocal >= 1.45 &&
+    sisterhoodLocal >= 0.95 &&
     sisterhoodLocal <= INTRO_TIMING.sisterhoodDuration - 0.4;
   const ambitionLocal = Math.max(0, state.time - INTRO_TIMING.ambitionStart);
   const showAmbitionLead =
@@ -613,10 +613,16 @@ export default function IntroCinematicOverlay({
           className="intro-shot-copy intro-shot-copy--sisterhood"
         >
           <p
-            className="prologue-copy intro-kinetic-lead intro-kinetic-lead--sisterhood"
+            className="prologue-copy intro-kinetic-line intro-kinetic-lead--sisterhood"
             data-visible={showLeaderOf ? 'true' : 'false'}
           >
             Leader of the
+          </p>
+          <p
+            className="prologue-copy intro-kinetic-line intro-kinetic-society"
+            data-visible={showSocietyName ? 'true' : 'false'}
+          >
+            Society of Benin Babes
           </p>
           <h1
             className="prologue-type intro-kinetic-word intro-kinetic-acronym"
@@ -625,12 +631,6 @@ export default function IntroCinematicOverlay({
           >
             SB<sup className="sb2-sup" aria-hidden="true">2</sup>
           </h1>
-          <p
-            className="prologue-copy intro-kinetic-society"
-            data-visible={showSocietyName ? 'true' : 'false'}
-          >
-            Society of Benin Babes
-          </p>
         </div>
       )}
 
@@ -702,7 +702,7 @@ export default function IntroCinematicOverlay({
                   id={option.id}
                   type="button"
                   disabled={pending}
-                  className="intro-decision-option"
+                  className="game-menu-option intro-decision-option"
                   data-selected={isSelected ? 'true' : 'false'}
                   aria-current={isSelected ? 'true' : undefined}
                   onMouseEnter={() => {
@@ -713,16 +713,12 @@ export default function IntroCinematicOverlay({
                   }}
                   onClick={() => confirmOption(index)}
                 >
-                  <svg
-                    className="intro-decision-chevron"
-                    aria-hidden="true"
-                    viewBox="0 0 10 12"
-                    width="11"
-                    height="13"
-                  >
-                    <path d="M2 1.5L8.5 6L2 10.5V1.5Z" fill="currentColor" />
-                  </svg>
-                  <span className="intro-decision-option-label">{option.label}</span>
+                  <span className="game-menu-chevron" aria-hidden="true">
+                    <svg viewBox="0 0 10 14" fill="none">
+                      <path d="M2.25 2.25L7.75 7L2.25 11.75" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" />
+                    </svg>
+                  </span>
+                  <span className="game-menu-label intro-decision-option-label">{option.label}</span>
                 </button>
               );
             })}

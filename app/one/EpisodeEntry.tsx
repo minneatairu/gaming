@@ -745,7 +745,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
       data-bbl-cinematic={showingLetterbox ? 'film' : undefined}
       className={fading && !started ? 'episode-entry episode-entry-exiting' : 'episode-entry'}
       data-reduced={reduced || undefined}
-      aria-label="Yours Unconditionally"
+      aria-label="Unconditionally Yours"
       onAnimationEnd={event => {
         if (event.target === page.current && event.animationName === 'prologue-out' && nextScreen) {
           setScreen(nextScreen);
@@ -774,7 +774,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
         <div key={screen} className="prologue-page" data-screen={screen} ref={page} tabIndex={-1}>
           {screen === 'title' && <>
             <div className="title-screen-stack">
-              <h1 className="intro-title" aria-label="Yours Unconditionally"><span>Yours Unconditionally</span></h1>
+              <h1 className="intro-title" aria-label="Unconditionally Yours"><span>Unconditionally Yours</span></h1>
               <GameMenu
                 className="title-menu"
                 ariaLabel="Main menu"

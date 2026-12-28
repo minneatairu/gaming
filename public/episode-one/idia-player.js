@@ -26,7 +26,7 @@ const LEVITATION_BOB_SECONDARY = 0.14;
 const LEVITATION_SPIN_SPEED = 0.85;
 
 const movementKeys = new Map([
-  ['KeyQ', 'q'], ['KeyE', 'e'], ['ShiftLeft', 'shift'], ['ShiftRight', 'shift'],
+  ['ShiftLeft', 'shift'], ['ShiftRight', 'shift'],
   ['KeyW', 'forward'], ['ArrowUp', 'forward'],
   ['KeyS', 'backward'], ['ArrowDown', 'backward'],
   ['KeyA', 'left'], ['ArrowLeft', 'left'],
@@ -577,9 +577,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
     let distance = 0, landed = false, hopped = false, doubleHopped = false;
     const count = Math.ceil(step / 0.025);
     for (let i = 0; i < count; i++) {
-      const previousLook = motion.lookAngles;
       const result = motion.step(step / count, held, jumpRequested, character.height / street.scale, constrainStep, character.variant === 'Q');
-      cameraTravel += lookDistance(previousLook, motion.lookAngles);
       jumpRequested = false;
       distance += result.distance;
       landed ||= result.landed;

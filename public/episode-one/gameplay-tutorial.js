@@ -173,7 +173,7 @@ export function renderTutorialState(root, snapshot) {
   const title = root.querySelector('#mission-start');
   if (title) title.hidden = !snapshot.handoff;
   const label = root.querySelector('.gameplay-tutorial-label');
-  if (label) label.textContent = `TUTORIAL · ${snapshot.stage}/4`;
+  if (label) label.textContent = `TUTORIAL ${snapshot.stage}/4`;
   const overlay = root.querySelector('#gameplay-tutorial');
   if (overlay) overlay.hidden = !snapshot.active;
   const skipHint = root.querySelector('#gameplay-tutorial-skip-hint');
@@ -194,17 +194,33 @@ export function renderTutorialState(root, snapshot) {
     const instruction = root.querySelector('#gameplay-tutorial-instruction');
     const keycaps = root.querySelector('#gameplay-tutorial-keycaps');
     const hint = TUTORIAL_MOVEMENT_HINTS[snapshot.exercise];
-    if (instruction) instruction.textContent = hint?.text || '';
+    const doc = root.ownerDocument;
+    const makeKey = ([text, label]) => {
+      const key = doc.createElement('kbd');
+      key.className = 'gameplay-tutorial-keycap';
+      key.textContent = text;
+      key.setAttribute('aria-label', label || text);
+      return key;
+    };
+    const inline = snapshot.inputMode === 'keyboard' && hint?.keyboardText;
+    if (instruction) {
+      if (inline) {
+        const [before, after] = hint.keyboardText.split('{keys}');
+        const text = value => { const span = doc.createElement('span'); span.textContent = value; return span; };
+        const parts = [text(before)];
+        if (after !== undefined) parts.push(...hint.keyboard.map(makeKey), text(after));
+        if (hint.mouse) {
+          const mouse = doc.createElement('span');
+          mouse.className = 'gameplay-tutorial-mouse';
+          mouse.setAttribute('role', 'img'); mouse.setAttribute('aria-label', 'Mouse');
+          parts.unshift(mouse);
+        }
+        instruction.replaceChildren(...parts);
+      } else instruction.textContent = hint?.text || '';
+    }
     if (keycaps) {
-      const doc = root.ownerDocument;
-      const keys = snapshot.stage === 2 && snapshot.announcementError && snapshot.inputMode === 'gamepad' ? [['X', 'X / Square: retry announcement']] : hint?.[snapshot.inputMode] || [];
-      keycaps.replaceChildren(...keys.map(([text, label]) => {
-        const key = doc.createElement('kbd');
-        key.className = 'gameplay-tutorial-keycap';
-        key.textContent = text;
-        key.setAttribute('aria-label', label || text);
-        return key;
-      }));
+      const keys = snapshot.stage === 2 && snapshot.announcementError && snapshot.inputMode === 'gamepad' ? [['X', 'X / Square: retry announcement']] : inline ? [] : hint?.[snapshot.inputMode] || [];
+      keycaps.replaceChildren(...keys.map(makeKey));
     }
   }
   for (const element of root.querySelectorAll('[data-tutorial-hud]')) {
@@ -214,10 +230,10 @@ export function renderTutorialState(root, snapshot) {
 
 
 export const TUTORIAL_MOVEMENT_HINTS = Object.freeze({
-  move: { text: 'Move Venus.', keyboard: [['W'], ['A'], ['S'], ['D'], ['↑'], ['←'], ['↓'], ['→']], gamepad: [['LS', 'Left stick: move Venus']] },
-  look: { text: 'Look around.', keyboard: [['Drag', 'Drag the mouse to look around'], ['Q'], ['E']], gamepad: [['RS', 'Right stick: look around']] },
-  sprint: { text: 'Move faster.', keyboard: [['Shift', 'Hold Shift while moving'], ['W'], ['A'], ['S'], ['D']], gamepad: [['L3', 'Hold left stick click to sprint'], ['LS', 'Left stick: move Venus']] },
-  jump: { text: 'Jump.', keyboard: [['Space', 'Space: jump']], gamepad: [['A', 'A / Cross: jump']] },
+  move: { text: 'Move Venus.', keyboardText: 'Use {keys} to move Venus.', keyboard: [['W'], ['A'], ['S'], ['D']], gamepad: [['LS', 'Left stick: move Venus']] },
+  look: { text: 'Look around.', keyboardText: 'Click and drag to look around.', mouse: true, keyboard: [], gamepad: [['RS', 'Right stick: look around']] },
+  sprint: { text: 'Move faster.', keyboardText: 'Hold {keys} while moving to run.', keyboard: [['Shift', 'Shift']], gamepad: [['L3', 'Hold left stick click to sprint'], ['LS', 'Left stick: move Venus']] },
+  jump: { text: 'Jump.', keyboardText: 'Press {keys} to jump.', keyboard: [['Space', 'Space']], gamepad: [['A', 'A / Cross: jump']] },
   listen: { text: 'Listen to the auctioneer.', keyboard: [], gamepad: [] },
   locate: { text: 'Locate the announced Bronze.', keyboard: [], gamepad: [] },
   liquidate: { text: 'Liquidate the announced Bronze.', keyboard: [['E']], gamepad: [['X', 'X / Square: liquidate']] },

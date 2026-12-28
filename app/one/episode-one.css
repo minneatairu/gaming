@@ -2376,6 +2376,8 @@ body[data-episode-screenshot="true"] #mission-guidance {
     white-space: nowrap;
 }
 .fund-beneficiary-counter {
+    display: block;
+    margin: 10px 0 6px;
     color: #E9B5CB;
     font-size: 0.68rem;
     font-weight: 700;
@@ -3147,7 +3149,8 @@ body[data-pause-menu="open"] :is(
     margin: 0;
     color: #5c6972;
     mix-blend-mode: difference;
-        font: 700 min(18vw, 39dvh, calc((100dvh - 132px) / 1.85)) / 1.08 var(--app-font);
+    font: normal 900 min(18vw, 39dvh, calc((100dvh - 132px) / 1.85)) / 1.08 "strenuous", sans-serif;
+    text-transform: none;
 }
 .intro-title span:first-child { font-size: min(8vw, 20dvh); line-height: 1; }
 @media (min-aspect-ratio: 6/5) {
@@ -5348,11 +5351,11 @@ body[data-pause-menu="open"] :is(
     padding-bottom: clamp(24px, 4.5dvh, 52px);
 }
 .intro-shot-copy--sisterhood {
-    justify-content: center;
-    align-items: center;
-    text-align: center;
-    gap: clamp(6px, 1.3dvh, 16px);
-    padding-block: clamp(12px, 2.4dvh, 28px);
+    justify-content: flex-end;
+    align-items: flex-start;
+    text-align: left;
+    gap: clamp(8px, 1.6dvh, 18px);
+    padding-bottom: clamp(24px, 4.5dvh, 52px);
     isolation: isolate;
 }
 .intro-shot-copy--ambition {
@@ -5389,12 +5392,7 @@ body[data-pause-menu="open"] :is(
     text-transform: none;
     letter-spacing: 0.01em;
 }
-.intro-kinetic-lead--sisterhood {
-    font-size: clamp(1.05rem, min(2.2vw, 3.1dvh), 2.15rem);
-    letter-spacing: 0.06em;
-    line-height: 1.15;
-    text-transform: none;
-}
+
 .intro-kinetic-lead--bronze {
     text-transform: none;
     letter-spacing: -0.01em;
@@ -5448,14 +5446,9 @@ body[data-pause-menu="open"] :is(
 .intro-kinetic-acronym {
     display: inline-flex;
     align-items: flex-start;
-    justify-content: center;
-    padding-right: 0;
-    color: #E9B5CB;
-    font-size: clamp(5.5rem, min(32vw, 44dvh), 36rem);
+    justify-content: flex-start;
+    color: #faf4e8;
     letter-spacing: -0.055em;
-    line-height: 0.82;
-    -webkit-text-stroke: 1.5px rgb(0 0 0 / 85%);
-    text-shadow: 0 8px 42px rgb(0 0 0 / 68%), 0 2px 18px rgb(0 0 0 / 58%);
 }
 .intro-kinetic-acronym .sb2-sup {
     font-size: 0.48em;
@@ -5466,29 +5459,8 @@ body[data-pause-menu="open"] :is(
     margin-left: -0.01em;
     letter-spacing: 0;
 }
-.intro-kinetic-society {
-    margin: clamp(4px, 0.9dvh, 12px) 0 0;
-    max-width: min(94vw, 68rem);
-    color: #faf4e8;
-    font-family: var(--app-font);
-    font-size: clamp(1.15rem, min(3.1vw, 4.4dvh), 3.1rem);
-    font-weight: 700;
-    line-height: 1.18;
-    letter-spacing: 0.28em;
-    padding-left: 0.28em;
-    text-transform: none;
-    text-wrap: balance;
-    -webkit-text-stroke: 0.7px rgb(0 0 0 / 74%);
-    paint-order: stroke fill;
-    text-shadow: 0 3px 20px rgb(0 0 0 / 88%), 0 0 30px rgb(0 0 0 / 56%);
-    opacity: 0;
-    transform: translateY(12px);
-    transition: opacity 520ms cubic-bezier(0.22, 1, 0.36, 1), transform 600ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-.intro-kinetic-society[data-visible="true"] {
-    opacity: 1;
-    transform: translateY(0);
-}
+.intro-kinetic-society { text-transform: none; }
+.intro-kinetic-acronym,
 .intro-kinetic-word--bbls {
     font-size: clamp(3.8rem, min(14vw, 22dvh), 12.5rem);
 }
@@ -5519,7 +5491,9 @@ body[data-pause-menu="open"] :is(
     max-width: min(88vw, 46rem);
     font-size: clamp(1.3rem, min(3vw, 4.4dvh), 3rem);
 }
-.intro-kinetic-line--ambition {
+.intro-kinetic-line--ambition,
+.intro-kinetic-lead--sisterhood,
+.intro-kinetic-society {
     max-width: min(84vw, 38rem);
 }
 .intro-kinetic-line[data-visible="true"] {
@@ -5534,7 +5508,8 @@ body[data-pause-menu="open"] :is(
     display: flex;
     flex-direction: column;
     align-items: center;
-    justify-content: space-between;
+    justify-content: center;
+    gap: clamp(20px, 4dvh, 40px);
     padding: clamp(18px, 3.5dvh, 44px) clamp(20px, 5vw, 80px) clamp(22px, 4.5dvh, 52px);
     text-align: center;
     pointer-events: auto;
@@ -5553,6 +5528,12 @@ body[data-pause-menu="open"] :is(
     paint-order: stroke fill;
     text-shadow: 0 3px 22px rgb(0 0 0 / 78%);
 }
+.intro-kinetic-lead--sisterhood,
+.intro-decision-stage .intro-decision-question,
+.mission--fund .mission-lead,
+.mission--fund .mission-tail {
+    font-size: clamp(1.35rem, min(3.2vw, 4.6dvh), 3.1rem);
+}
 .intro-decision-question strong {
     color: var(--prologue-accent, #faf4e8);
     font-size: inherit;
@@ -5562,12 +5543,30 @@ body[data-pause-menu="open"] :is(
 }
 .intro-decision-options {
     display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: clamp(36px, 9vw, 112px);
-    margin-top: auto;
-    padding-top: clamp(16px, 3dvh, 36px);
+    flex-direction: column;
+    align-items: stretch;
+    width: max-content;
+    max-width: 100%;
+    gap: clamp(.65rem, 1.55dvh, 1rem);
+    margin: 0;
+    padding: 0;
 }
+.intro-decision-options .intro-decision-option {
+    justify-content: flex-start;
+    gap: .6rem;
+    min-height: 40px;
+    padding: 4px 8px 4px 0;
+    color: #f5eddf;
+    letter-spacing: .025em;
+    line-height: 1.25;
+    text-align: left;
+}
+.intro-decision-options .intro-decision-option[data-selected="true"] {
+    color: #10b981;
+    transform: none;
+}
+.intro-decision-options .intro-decision-option:focus-visible { outline: none; }
+.intro-decision-options .game-menu-chevron { width: .95rem; height: .95rem; color: #10b981; }
 .intro-decision-option {
     position: relative;
     display: inline-flex;
@@ -5676,21 +5675,15 @@ body[data-pause-menu="open"] :is(
 @media (max-width: 720px) {
     .intro-shot-copy--repatriation,
     .intro-shot-copy--venus,
+    .intro-shot-copy--sisterhood,
     .intro-shot-copy--ambition {
         padding-bottom: clamp(44px, 7.5dvh, 64px);
     }
-    .intro-kinetic-society {
-        font-size: clamp(0.95rem, 3.6vw, 1.45rem);
-        letter-spacing: 0.18em;
-        padding-left: 0.18em;
-    }
+
     .intro-shot-copy--bronze {
         max-width: 88vw;
         justify-content: flex-end;
         padding-bottom: clamp(44px, 7.5dvh, 64px);
-    }
-    .intro-decision-options {
-        gap: clamp(28px, 10vw, 64px);
     }
 }
 
@@ -7016,7 +7009,7 @@ dialog#tactical-map-dialog:not([open]) {
 #skip-gameplay-tutorial {
     right: calc(env(safe-area-inset-right, 0px) + 16px);
     min-height: 44px;
-    border: 1px solid rgb(250 244 232 / 35%);
+    border: 0;
     color: inherit;
     font: inherit;
     letter-spacing: inherit;
@@ -7024,42 +7017,46 @@ dialog#tactical-map-dialog:not([open]) {
     cursor: pointer;
 }
 #skip-gameplay-tutorial:hover { background: rgb(9 9 9 / 90%); }
-#skip-gameplay-tutorial:focus-visible { outline: 2px solid #E9B5CB; outline-offset: 3px; }
+#skip-gameplay-tutorial:focus-visible { outline: none; text-decoration: underline; text-underline-offset: 4px; }
 
 #gameplay-tutorial-prompt {
     position: absolute;
-    top: calc(env(safe-area-inset-top, 0px) + 78px);
-    left: 50%;
+    top: calc(env(safe-area-inset-top, 0px) + 72px);
+    left: calc(env(safe-area-inset-left, 0px) + 30px);
     width: max-content;
-    max-width: min(620px, calc(100% - 32px));
+    max-width: min(540px, calc(100% - 60px));
     box-sizing: border-box;
-    padding: 14px 20px;
-    border: 1px solid rgb(250 244 232 / 12%);
-    border-radius: 6px;
-    background: rgb(9 9 9 / 64%);
-    color: #f6efe4;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    color: #faf4e8;
     font-family: var(--app-font);
-    /* Contextual gameplay prompts are .84rem: this is 28% larger. */
     font-size: 1.0752rem;
     font-weight: 700;
-    line-height: 1.35;
-    letter-spacing: 0.02em;
-    text-align: center;
-    transform: translateX(-50%) translateY(-4px);
+    line-height: 1.65;
+    letter-spacing: .02em;
+    text-align: left;
+    text-shadow: 0 1px 4px #000, 0 2px 8px rgb(0 0 0 / 75%);
+    transform: translateY(-4px);
     opacity: 0;
     transition: opacity 180ms ease, transform 180ms ease;
 }
-#gameplay-tutorial-prompt[data-visible="true"] {
-    opacity: 1;
-    transform: translateX(-50%) translateY(0);
-}
+#gameplay-tutorial-prompt[data-visible="true"] { opacity: 1; transform: translateY(0); }
 #gameplay-tutorial-instruction { margin: 0; }
+#gameplay-tutorial-instruction .gameplay-tutorial-keycap { margin-inline: 2px; vertical-align: middle; }
+.gameplay-tutorial-mouse {
+    position: relative; display: inline-block; width: 15px; height: 21px;
+    border: 1.5px solid currentColor; border-radius: 7px; margin-right: 8px; vertical-align: middle;
+    filter: drop-shadow(0 1px 2px #000);
+}
+.gameplay-tutorial-mouse::after { content: ''; position: absolute; width: 2px; height: 5px; top: 3px; left: 5px; background: currentColor; border-radius: 1px; }
 #gameplay-tutorial-keycaps {
     display: flex;
     flex-wrap: wrap;
-    justify-content: center;
+    justify-content: flex-start;
     gap: 7px;
-    margin-top: 10px;
+    margin-top: 6px;
 }
 #gameplay-tutorial-keycaps:empty { display: none; }
 .gameplay-tutorial-keycap {
@@ -7097,6 +7094,7 @@ dialog#tactical-map-dialog:not([open]) {
         letter-spacing: 0.05em;
     }
     .gameplay-tutorial-label { left: calc(env(safe-area-inset-left, 0px) + 12px); }
+    #gameplay-tutorial-prompt { left: calc(env(safe-area-inset-left, 0px) + 26px); max-width: calc(100% - 52px); }
     #skip-gameplay-tutorial { right: calc(env(safe-area-inset-right, 0px) + 12px); }
 }
 .episode-entry[data-cinematic="true"] #gameplay-tutorial,
@@ -7182,7 +7180,7 @@ dialog#tactical-map-dialog:not([open]) {
 
 #restitution-radio-hud { flex-direction: column; align-items: flex-start; pointer-events: auto; }
 .radio-toggle {
-    display: flex; align-items: center; gap: 4px; max-width: 100%; padding: 0;
+    display: flex; align-items: center; justify-content: space-between; gap: 4px; width: 100%; max-width: 100%; padding: 0;
     border: 0; background: none; color: inherit; font: inherit; cursor: pointer;
 }
 .radio-expanded { display: flex; flex-direction: column; gap: 4px; width: 100%; }
@@ -7246,3 +7244,5 @@ dialog#tactical-map-dialog:not([open]) {
 .world-prompt-label { min-width: 0; overflow-wrap: anywhere; }
 .world-prompt-name { color: var(--auction-subtitle-yellow, #e0bf2a); font-size: clamp(1.4375rem, 2.65vw, 2.375rem); line-height: 1.2; overflow-wrap: anywhere; margin-bottom: 4px; pointer-events: none; }
 .world-prompt-name[hidden], .bronze-price[data-interaction-active] { display: none; }
+
+.episode-one[data-tutorial-active="true"] .game-disclaimer { display: none; }

@@ -108,9 +108,7 @@ export function createClinicDoor({ THREE, clinic, envMap = null } = {}) {
   const trackMat = mat => { materials.push(mat); return mat; };
 
   const doorGlassMap = createReflectiveSlidingGlassTexture(THREE, { includeWordmark: true });
-  const transomGlassMap = createReflectiveSlidingGlassTexture(THREE, { includeWordmark: false });
   if (doorGlassMap) textures.push(doorGlassMap);
-  if (transomGlassMap) textures.push(transomGlassMap);
 
   const GlassMaterialCtor = THREE.MeshPhysicalMaterial || THREE.MeshStandardMaterial;
   const physicalExtras = THREE.MeshPhysicalMaterial
@@ -166,21 +164,6 @@ export function createClinicDoor({ THREE, clinic, envMap = null } = {}) {
     ...physicalExtras,
   }));
 
-  // Matching reflective architectural transom glass above the sliding track operator.
-  const transomGlassMat = trackMat(new GlassMaterialCtor({
-    color: 0xe6eef6,
-    map: transomGlassMap ?? null,
-    emissive: 0xffe4d2,
-    emissiveIntensity: 0.18,
-    roughness: 0.05,
-    metalness: 0.8,
-    transparent: true,
-    opacity: 0.86,
-    envMap,
-    envMapIntensity: 2.1,
-    ...physicalExtras,
-  }));
-
   // Warm linear overhead entrance light strip & automatic motion sensor indicator LED.
   const sconceGlowMat = trackMat(new THREE.MeshStandardMaterial({
     color: 0xfff5e8,
@@ -223,8 +206,7 @@ export function createClinicDoor({ THREE, clinic, envMap = null } = {}) {
   const headThick = Math.max(0.26, totalH * 0.032);
   const sillHeight = Math.max(0.14, totalH * 0.012);
   const operatorBarH = Math.max(0.36, totalH * 0.055);
-  const transomH = totalH * 0.145;
-  const doorClearH = totalH - headThick - transomH - operatorBarH - sillHeight;
+  const doorClearH = totalH - headThick - operatorBarH - sillHeight;
   const innerW = totalW - jambThick * 2;
   const leafGap = Math.max(0.04, totalW * 0.004);
   const leafW = (innerW - leafGap * 2) * 0.5;
@@ -281,13 +263,6 @@ export function createClinicDoor({ THREE, clinic, envMap = null } = {}) {
   const sconceY = operatorBarY + operatorBarH * 0.5 + headThick * 0.18;
   addBox(frameGroup, totalW * 0.03, headThick * 0.32, totalW * 0.42, chromeMat, sconceX, sconceY + headThick * 0.12, 0);
   addBox(frameGroup, totalW * 0.026, headThick * 0.24, totalW * 0.38, sconceGlowMat, sconceX, sconceY - headThick * 0.06, 0, { cast: false, receive: false });
-
-  // Upper reflective architectural glass transom + slim metallic center mullion & glazing beads.
-  const transomCenterY = operatorBarY + operatorBarH / 2 + transomH / 2;
-  addBox(frameGroup, leafThick * 0.26, transomH - 0.05, innerW - 0.06, transomGlassMat, 0, transomCenterY, 0, { cast: false, receive: false });
-  addBox(frameGroup, frameDepth * 0.56, transomH, jambThick * 0.38, frameMat, 0, transomCenterY, 0);
-  addBox(frameGroup, frameDepth * 0.48, headThick * 0.28, innerW, frameMat, 0, operatorBarY + operatorBarH / 2 + headThick * 0.14, 0);
-  addBox(frameGroup, frameDepth * 0.48, headThick * 0.28, innerW, frameMat, 0, totalH - headThick - headThick * 0.14, 0);
 
   // Brushed-aluminum threshold sill plate + recessed dual floor sliding guide tracks.
   addBox(frameGroup, frameDepth * 1.36, sillHeight, totalW + trimW * 0.5, sillMat, outDir * frameDepth * 0.04, sillHeight / 2, 0, { cast: false, receive: true });
@@ -415,7 +390,6 @@ export function createClinicDoor({ THREE, clinic, envMap = null } = {}) {
   function setPower(lit = true) {
     const active = Boolean(lit);
     reflectiveGlassMat.emissiveIntensity = active ? 0.14 : 0.01;
-    transomGlassMat.emissiveIntensity = active ? 0.18 : 0.01;
     sconceGlowMat.emissiveIntensity = active ? 1.35 : 0.04;
     sensorLedMat.emissiveIntensity = active ? 1.4 : 0.02;
   }

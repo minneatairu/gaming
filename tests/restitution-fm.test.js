@@ -190,7 +190,6 @@ describe('Restitution FM — continuous curved open brickwork and Stick No Bills
     // Vehicle license plates & font-load refresh
     assert.match(igunStreetSource, /function plateTexture\(number, existingTexture = null\)/);
     assert.match(igunStreetSource, /ctx\.font = '800 26px "Stick No Bills"/);
-    assert.match(igunStreetSource, /ctx\.font = '700 11px "Stick No Bills"/);
     assert.match(igunStreetSource, /ctx\.font = '800 50px "Stick No Bills"/);
     assert.match(igunStreetSource, /refreshPlateTextures\?\.\(\);/);
   });

@@ -94,7 +94,7 @@ test('home renders Episode One with its stylesheet, title and Play button', () =
   assert.equal(home.default, episode.default);
   const html = renderToStaticMarkup(React.createElement(home.default));
   assert.match(html, /episode-entry-scene/);
-  assert.match(html, /<h1 class="intro-title" aria-label="Yours Unconditionally"><span>Yours Unconditionally<\/span><\/h1>.*<nav class="title-menu" aria-label="Main menu">.*Play.*How to Play.*About.*<\/nav>/);
+  assert.match(html, /<h1 class="intro-title" aria-label="Unconditionally Yours"><span>Unconditionally Yours<\/span><\/h1>.*<nav class="title-menu" aria-label="Main menu">.*Play.*How to Play.*About.*<\/nav>/);
   assert.match(html, /<button[^>]*class="game-menu-option"[^>]*data-custom-sound="true"[^>]*data-selected="true"[^>]*aria-current="true"[^>]*id="title-play"[^>]*>.*Play<\/span><\/button>/);
   assert.match(html, /<button[^>]*class="game-menu-option"[^>]*data-custom-sound="true"[^>]*id="title-how-to-play"/);
   assert.doesNotMatch(html, /data-selected="true"[^>]*id="title-how-to-play"/);
