@@ -19,6 +19,10 @@ export function createVenusJumpPose(THREE, root, visual) {
   let planted = null;
   let seatSelected = false, seatBlend = 0, seatChoice = 0, seatHold = 0;
   let age = 0, launch = 6.8, peak = 0, recovery = 0, intensity = 0;
+  let flightStart = null;
+  let threePoint = 0;
+  let lead = 0;
+  const clamp01 = n => Math.min(1, Math.max(0, n));
   const v = () => new THREE.Vector3();
   const q = () => new THREE.Quaternion();
   function aim(bone, child, direction, blend) {
@@ -31,12 +35,28 @@ export function createVenusJumpPose(THREE, root, visual) {
     const desired = parent.clone().invert().multiply(rotation).multiply(parent).multiply(bone.quaternion);
     bone.quaternion.slerp(desired, blend);
   }
+  function reachPoint(upper, lower, end, target, pole, weight) {
+    const start = root.worldToLocal(upper.getWorldPosition(v()));
+    const joint = root.worldToLocal(lower.getWorldPosition(v()));
+    const tip = root.worldToLocal(end.getWorldPosition(v()));
+    const a = start.distanceTo(joint), b = joint.distanceTo(tip);
+    if (Math.min(a, b) < .0001) return;
+    const axis = target.clone().sub(start);
+    const distance = Math.min(a + b - .0001, Math.max(Math.abs(a - b) + .0001, axis.length()));
+    axis.normalize();
+    pole.addScaledVector(axis, -pole.dot(axis)).normalize();
+    const along = (a * a - b * b + distance * distance) / (2 * distance);
+    const bend = Math.sqrt(Math.max(0, a * a - along * along));
+    aim(upper, lower, axis.clone().multiplyScalar(along).addScaledVector(pole, bend), weight);
+    const nextJoint = root.worldToLocal(lower.getWorldPosition(v()));
+    aim(lower, end, start.addScaledVector(axis, distance).sub(nextJoint), weight);
+  }
   return {
     restore() { if (savedHips && hips) { hips.position.copy(savedHips); savedHips = null; } saved.forEach((rotation, bone) => bone.quaternion.copy(rotation)); saved.clear(); },
     get seatSelected() { return seatSelected; },
     get seated() { return seatBlend > .01; },
     get recovering() { return recovery > 0; },
-    apply({ delta, toggleSeat = false, vault = null, seat = null, climb = null, airborne, jumped, landed = false, impactVelocity = 0, surfaceRelativeSpeed = 0, height = 0, riding = false, vehicle = null, vy, speed, reverse }) {
+    apply({ delta, previousFootHeight = 0, toggleSeat = false, vault = null, seat = null, climb = null, airborne, jumped, landed = false, impactVelocity = 0, surfaceRelativeSpeed = 0, height = 0, riding = false, vehicle = null, vy, speed, reverse }) {
       const eligible = Boolean(seat && riding && !airborne && !climb && speed < .1 && hips && chains.every(c => c.thigh && c.shin && c.foot));
       if (!eligible) seatSelected = false;
       else if (toggleSeat) seatSelected = !seatSelected;
@@ -46,9 +66,19 @@ export function createVenusJumpPose(THREE, root, visual) {
       seatBlend += (targetSeat - seatBlend) * (1 - Math.exp(-(eligible ? 2 : 14) * delta));
       if (jumped || airborne || !riding) seatBlend = 0;
       const roof = roofBalance.update(delta, vehicle, riding && !airborne && !climb && speed < .1);
+      if (climb || vault) flightStart = null;
+      else if (jumped || (airborne && flightStart === null)) {
+        flightStart = previousFootHeight;
+        threePoint = 0;
+      }
       if (jumped) { recovery = 0; peak = height; planted = null; }
       if (airborne) peak = Math.max(peak, height);
       if (landed) {
+        const drop = flightStart === null ? 0 : flightStart - height;
+        threePoint = !riding && drop > .45 && impactVelocity > 4.5
+          ? clamp01(.45 + drop * .19 + (impactVelocity - 4.5) * .035) : 0;
+        if (threePoint) lead = 1 - lead;
+        flightStart = null;
         intensity = Math.min(1, .15 + impactVelocity / 20 + Math.max(0, peak - height) / 16 + Math.min(.15, surfaceRelativeSpeed / 30));
         recovery = .28 + intensity * .4;
       }
@@ -56,7 +86,7 @@ export function createVenusJumpPose(THREE, root, visual) {
       const phase = recovery > 0 ? 1 - recovery / duration : 1;
       const absorption = recovery > 0 ? Math.sin(Math.PI * Math.min(1, phase / .28) / 2) * (1 - Math.max(0, (phase - .28) / .72)) : 0;
       const contact = !airborne && (recovery > 0 || Boolean(roof));
-      if (!airborne && !contact && !climb) { age = 0; peak = height; planted = null; previousPose.clear(); return; }
+      if (!airborne && !contact && !climb) { age = 0; peak = height; flightStart = null; planted = null; previousPose.clear(); return; }
       recovery = Math.max(0, recovery - delta * (speed > .1 ? 1.7 : 1));
       if (jumped) { age = 0; launch = Math.max(6.8, vy); }
       age += delta;
@@ -192,6 +222,42 @@ export function createVenusJumpPose(THREE, root, visual) {
         root.updateMatrixWorld(true);
         c.foot.quaternion.copy(c.foot.parent.getWorldQuaternion(q()).invert().multiply(root.getWorldQuaternion(q())).multiply(anchor.rotation));
       });
+      // Use the foot joints as sole-height references. The hand target stays
+      // above the ground plane to allow for fingers and wrist jewelry.
+      const preparation = airborne && !climb && !vault && flightStart !== null
+        ? clamp01((flightStart - height + .2) * 1.5) * clamp01((-vy - 2) / 5) * .55 : 0;
+      const brace = clamp01(phase / .22) * (1 - clamp01((phase - .34) / .66));
+      const impact = contact && !roof ? threePoint * brace : 0;
+      const lunge = Math.max(preparation, impact);
+      if (lunge > .001 && hips && chains.every(c => c.thigh && c.shin && c.foot && c.arm && c.forearm && c.hand)) {
+        const local = bone => root.worldToLocal(bone.getWorldPosition(v()));
+        const leg = local(chains[lead].thigh).distanceTo(local(chains[lead].shin));
+        const direction = reverse ? -1 : 1;
+        const pelvis = local(hips);
+        pelvis.y -= leg * .55 * lunge;
+        pelvis.z += leg * .2 * direction * lunge;
+        hips.position.copy(hips.parent.worldToLocal(root.localToWorld(pelvis)));
+        if (chest) {
+          chest.quaternion.multiply(q().setFromAxisAngle(v().set(1, 0, 0), .48 * direction * lunge));
+          chest.quaternion.multiply(q().setFromAxisAngle(v().set(0, 1, 0), (lead ? -1 : 1) * .22 * lunge));
+        }
+        if (head) head.quaternion.multiply(q().setFromAxisAngle(v().set(1, 0, 0), .23 * direction * lunge));
+        chains.forEach((c, index) => {
+          const front = index === lead;
+          const side = index === 0 ? 1 : -1;
+          const foot = planted?.[index]?.point.clone() ?? local(c.foot);
+          foot.x += side * leg * (front ? .12 : .35) * lunge;
+          foot.z += direction * leg * (front ? .6 : -.85) * lunge;
+          reachPoint(c.thigh, c.shin, c.foot, foot, v().set(side * .35, .3, direction), lunge);
+          if (!front) {
+            const wrist = v().set(side * leg * .8, impact ? leg * .27 : leg * .6, direction * leg * 1.05);
+            reachPoint(c.arm, c.forearm, c.hand, wrist, v().set(side, .25, 0), impact ? Math.min(1, brace * 1.15) : lunge);
+          } else {
+            aim(c.arm, c.forearm, v().set(side * .55, .22, -direction), lunge);
+            aim(c.forearm, c.hand, v().set(side * .3, .15, -direction), lunge);
+          }
+        });
+      }
       if (roof && seatBlend < .01) chains.forEach((chain, index) => {
         const { arm, forearm, hand, thigh, shin } = chain;
         if (!arm || !forearm || !hand || !thigh || !shin) return;

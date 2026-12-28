@@ -608,6 +608,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
     character.jumpPose?.restore();
     const { player } = motion;
     const wasRiding = !!player.ride;
+    const previousFootHeight = motion.footHeight();
     let distance = 0, landed = false, hopped = false, doubleHopped = false, impactVelocity = 0, surfaceRelativeSpeed = 0;
     const count = Math.ceil(step / 0.025);
     for (let i = 0; i < count; i++) {
@@ -723,7 +724,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
     }
     const toggleSeat = seatRequested;
     seatRequested = false;
-    character.jumpPose?.apply({ toggleSeat, vault: motion.vaulting ? { ...motion.vaulting, target: new THREE.Vector3(motion.vaulting.handTarget.x * street.scale, groundLevel + motion.vaulting.handTarget.y * street.scale, (street.entranceZ - motion.vaulting.handTarget.z) * street.scale) } : null, seat: sittingEdge ? { ...sittingEdge, target: new THREE.Vector3(sittingEdge.x * street.scale, groundLevel + sittingEdge.y * street.scale, (street.entranceZ - sittingEdge.z) * street.scale), yaw: Math.PI - sittingEdge.yaw } : null, delta: step, climb: motion.climbing ? { progress: motion.climbing.progress, target: new THREE.Vector3(motion.climbing.handTarget.x * street.scale, groundLevel + motion.climbing.handTarget.y * street.scale, (street.entranceZ - motion.climbing.handTarget.z) * street.scale) } : null, airborne: motion.airborne, jumped: hopped, landed, impactVelocity, surfaceRelativeSpeed, height: motion.footHeight(), riding: Boolean(player.ride), vehicle: player.ride, vy: player.vy, speed: distance / Math.max(step, .001), reverse: player.reverse });
+    character.jumpPose?.apply({ previousFootHeight, toggleSeat, vault: motion.vaulting ? { ...motion.vaulting, target: new THREE.Vector3(motion.vaulting.handTarget.x * street.scale, groundLevel + motion.vaulting.handTarget.y * street.scale, (street.entranceZ - motion.vaulting.handTarget.z) * street.scale) } : null, seat: sittingEdge ? { ...sittingEdge, target: new THREE.Vector3(sittingEdge.x * street.scale, groundLevel + sittingEdge.y * street.scale, (street.entranceZ - sittingEdge.z) * street.scale), yaw: Math.PI - sittingEdge.yaw } : null, delta: step, climb: motion.climbing ? { progress: motion.climbing.progress, target: new THREE.Vector3(motion.climbing.handTarget.x * street.scale, groundLevel + motion.climbing.handTarget.y * street.scale, (street.entranceZ - motion.climbing.handTarget.z) * street.scale) } : null, airborne: motion.airborne, jumped: hopped, landed, impactVelocity, surfaceRelativeSpeed, height: motion.footHeight(), riding: Boolean(player.ride), vehicle: player.ride, vy: player.vy, speed: distance / Math.max(step, .001), reverse: player.reverse });
     if (!motion.airborne && !character.jumpPose?.seated && (character.jumpPose?.recovering || player.ride)) alignShoesToGround();
     if (character.variant === 'Q') {
       if (hopped) character.squash.set(0.8, 1.28, 0.8);
