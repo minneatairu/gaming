@@ -8,11 +8,14 @@ import { createTitleTextShadow, TITLE_TEXT_COLORS } from '@/lib/title-theme';
 
 import { characterShadow } from '../../public/episode-one/character-shadow';
 import { INTRO_TIMING } from '../../public/episode-one/intro-cinematic';
-import MissionBriefing, { IntroNumber } from './MissionBriefing';
+import MissionBriefing from './MissionBriefing';
 import IntroCinematicOverlay, { INITIAL_INTRO_STATE, type IntroCinematicState } from './IntroCinematicOverlay';
 import CinematicLetterbox from './CinematicLetterbox';
+import LoadingScreen from './LoadingScreen';
+import { LOADING_FADE_OUT_MS, LOADING_MIN_DISPLAY_MS } from './loadingScreenAssets';
 import Runway from './Runway';
 import {
+  computeMatchedLineFontSize,
   detectControllerKind,
   getTitleStartPrompt,
   isTitleStartKey,
@@ -42,7 +45,7 @@ const briefingFadeOutMs = 600;
 // Shared by the gameplay HUD and the intro, which are sibling elements.
 const labelStyle = { '--venus-shadow': characterShadow(Math.PI / 4) } as CSSProperties;
 
-type Screen = 'title' | 'cinematic' | 'mission' | 'hold' | 'retry';
+type Screen = 'title' | 'loading' | 'cinematic' | 'mission' | 'hold' | 'retry';
 type BriefingPhase = 'idle' | 'showing' | 'fading' | 'handoff';
 
 type EpisodeSceneApi = {
@@ -80,11 +83,19 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
 
   const [cinematicState, setCinematicState] = useState<IntroCinematicState>(INITIAL_INTRO_STATE);
   const [sceneReady, setSceneReady] = useState(false);
+  const [sceneAssetsReady, setSceneAssetsReady] = useState(false);
+  const sceneAssetsReadyRef = useRef(false);
+  const [loadingMinElapsed, setLoadingMinElapsed] = useState(false);
+  const [cinematicPrepared, setCinematicPrepared] = useState(false);
   const [titlePromptReady, setTitlePromptReady] = useState(false);
   const [controllerKind, setControllerKind] = useState<ControllerKind>('none');
   const skipRequestedRef = useRef(false);
   const cinematicStartedRef = useRef(false);
   const titleTransitionTimerRef = useRef<number | null>(null);
+  const loadingMinTimerRef = useRef<number | null>(null);
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const titleTopRef = useRef<HTMLSpanElement>(null);
+  const titleBottomRef = useRef<HTMLSpanElement>(null);
 
   const page = useRef<HTMLDivElement>(null);
   const advance = useCallback((next: Screen) => {
@@ -210,6 +221,8 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
     introScenePromise.current = introReady;
     const scene = loaded.then(async ({ api, ready }) => {
       await ready;
+      sceneAssetsReadyRef.current = true;
+      setSceneAssetsReady(true);
       return api;
     });
     preparedScene.current = scene;
@@ -217,6 +230,8 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
     scene.catch(error => {
       preparedScene.current = null;
       introScenePromise.current = null;
+      sceneAssetsReadyRef.current = false;
+      setSceneAssetsReady(false);
       console.error('Scene initialization failed', error);
       const reason = error instanceof Error ? error.message : '';
       setSceneError(
@@ -230,9 +245,11 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
     });
   }, [preparing, loadAttempt]);
 
-  // Connect the live in-engine cinematic controller whenever the cinematic screen is active.
+  // Connect the live in-engine cinematic controller whenever the cinematic screen is active
+  // or being prepared directly underneath the loading screen right before its 500ms fade-out.
   useEffect(() => {
-    const activeCinematicScreen = screen === 'cinematic' && (!started || replaying);
+    const activeCinematicScreen =
+      (screen === 'cinematic' || (screen === 'loading' && cinematicPrepared)) && (!started || replaying);
     if (!activeCinematicScreen) {
       cinematicStartedRef.current = false;
       return;
@@ -266,7 +283,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
       cancelled = true;
       unsubscribe?.();
     };
-  }, [replaying, screen, started]);
+  }, [cinematicPrepared, replaying, screen, started]);
 
   const playSession = useRef<string | null>(null);
   // Keep the existing live Igùn Street cinematic and prepare its gameplay handoff.
@@ -594,18 +611,26 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
     }
   }
 
+  const handleRetryLoad = useCallback(() => {
+    setSceneError(null);
+    sceneAssetsReadyRef.current = false;
+    setSceneAssetsReady(false);
+    setPreparing(true);
+    setLoadAttempt(attempt => attempt + 1);
+  }, []);
+
   const handlePlay = useCallback(() => {
-    if (nextScreen === 'cinematic') return;
+    if (nextScreen === 'loading' || nextScreen === 'cinematic') return;
     skipRequestedRef.current = false;
     cinematicStartedRef.current = false;
     setFailed(false);
     setSceneError(null);
     setCinematicState(INITIAL_INTRO_STATE);
+    setLoadingMinElapsed(false);
+    setCinematicPrepared(false);
+    // Begin asset preloading immediately without waiting for any fade-in animation.
     setPreparing(true);
-    if (sceneApiRef.current) {
-      cinematicStartedRef.current = true;
-      sceneApiRef.current.startIntroCinematic?.({ replay: false });
-    } else if (!preparedScene.current) {
+    if (!preparedScene.current && !sceneApiRef.current) {
       setLoadAttempt(attempt => attempt + 1);
     }
     const prefersReduced =
@@ -613,6 +638,76 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
       typeof window === 'undefined' ||
       Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches);
     if (screen === 'title' && page.current && !prefersReduced) {
+      setNextScreen('loading');
+      if (titleTransitionTimerRef.current !== null) {
+        window.clearTimeout(titleTransitionTimerRef.current);
+      }
+      titleTransitionTimerRef.current = window.setTimeout(() => {
+        titleTransitionTimerRef.current = null;
+        setScreen('loading');
+        setNextScreen(null);
+      }, 620);
+    } else {
+      setScreen('loading');
+    }
+  }, [nextScreen, reduced, screen, setScreen]);
+
+  // Measure the 2.5-second minimum display duration from the moment the loading screen becomes visible.
+  // On slower devices where assets finish later, this flag is already true so no extra delay is added.
+  useEffect(() => {
+    if (screen !== 'loading' || started || replaying) {
+      if (loadingMinTimerRef.current !== null && typeof window !== 'undefined') {
+        window.clearTimeout(loadingMinTimerRef.current);
+        loadingMinTimerRef.current = null;
+      }
+      setLoadingMinElapsed(false);
+      setCinematicPrepared(false);
+      return;
+    }
+    if (loadingMinElapsed || loadingMinTimerRef.current !== null || typeof window === 'undefined') {
+      return;
+    }
+    loadingMinTimerRef.current = window.setTimeout(() => {
+      loadingMinTimerRef.current = null;
+      setLoadingMinElapsed(true);
+    }, LOADING_MIN_DISPLAY_MS);
+  }, [loadingMinElapsed, replaying, screen, started]);
+
+  // Once both required assets are ready and the 2.5s minimum display duration has elapsed,
+  // mount and prime the opening cinematic underneath the opaque loading screen first.
+  useEffect(() => {
+    if (
+      screen !== 'loading' ||
+      started ||
+      replaying ||
+      !sceneAssetsReady ||
+      !sceneReady ||
+      !loadingMinElapsed ||
+      sceneError ||
+      cinematicPrepared
+    ) {
+      return;
+    }
+    setCinematicPrepared(true);
+  }, [cinematicPrepared, loadingMinElapsed, replaying, sceneAssetsReady, sceneError, sceneReady, screen, started]);
+
+  // After the opening cinematic is mounted and painted underneath (preventing any blank frame),
+  // smoothly fade the loading screen out over 500ms directly into the live opening cinematic.
+  useEffect(() => {
+    if (screen !== 'loading' || started || replaying || !cinematicPrepared || sceneError || nextScreen === 'cinematic') {
+      return;
+    }
+    const prefersReduced =
+      reduced ||
+      typeof window === 'undefined' ||
+      Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches);
+    if (!page.current || prefersReduced) {
+      setScreen('cinematic');
+      return;
+    }
+    let rafA = 0;
+    let rafB = 0;
+    const startFadeOut = () => {
       setNextScreen('cinematic');
       if (titleTransitionTimerRef.current !== null) {
         window.clearTimeout(titleTransitionTimerRef.current);
@@ -621,16 +716,29 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
         titleTransitionTimerRef.current = null;
         setScreen('cinematic');
         setNextScreen(null);
-      }, 680);
+      }, LOADING_FADE_OUT_MS + 40);
+    };
+    if (typeof window.requestAnimationFrame === 'function') {
+      rafA = window.requestAnimationFrame(() => {
+        rafB = window.requestAnimationFrame(startFadeOut);
+      });
     } else {
-      setScreen('cinematic');
+      startFadeOut();
     }
-  }, [nextScreen, reduced, screen, setScreen]);
+    return () => {
+      if (rafA) window.cancelAnimationFrame(rafA);
+      if (rafB) window.cancelAnimationFrame(rafB);
+    };
+  }, [cinematicPrepared, nextScreen, reduced, replaying, sceneError, screen, setScreen, started]);
 
   useEffect(() => () => {
     if (titleTransitionTimerRef.current !== null && typeof window !== 'undefined') {
       window.clearTimeout(titleTransitionTimerRef.current);
       titleTransitionTimerRef.current = null;
+    }
+    if (loadingMinTimerRef.current !== null && typeof window !== 'undefined') {
+      window.clearTimeout(loadingMinTimerRef.current);
+      loadingMinTimerRef.current = null;
     }
   }, []);
 
@@ -652,6 +760,67 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
     }, 1650);
     return () => window.clearTimeout(timer);
   }, [reduced, replaying, screen, started]);
+
+  // Resize the second title line ("Yours") purely via font-size so its rendered
+  // horizontal width matches "Unconditionally" without horizontal stretching or tracking.
+  useEffect(() => {
+    if (screen !== 'title' || started || replaying || typeof window === 'undefined') return;
+    const titleEl = titleRef.current;
+    const topEl = titleTopRef.current;
+    const bottomEl = titleBottomRef.current;
+    if (!titleEl || !topEl || !bottomEl) return;
+
+    let rafId = 0;
+    const syncBottomFontSize = () => {
+      const topWidth = topEl.getBoundingClientRect().width;
+      const bottomWidth = bottomEl.getBoundingClientRect().width;
+      const currentFontSize = Number.parseFloat(window.getComputedStyle(bottomEl).fontSize);
+      const nextFontSize = computeMatchedLineFontSize(topWidth, bottomWidth, currentFontSize);
+      if (nextFontSize === null) return;
+      titleEl.style.setProperty('--intro-title-bottom-size', `${nextFontSize}px`);
+
+      const refinedBottomWidth = bottomEl.getBoundingClientRect().width;
+      if (Math.abs(refinedBottomWidth - topWidth) > 0.5) {
+        const refinedFontSize = computeMatchedLineFontSize(topWidth, refinedBottomWidth, nextFontSize);
+        if (refinedFontSize !== null) {
+          titleEl.style.setProperty('--intro-title-bottom-size', `${refinedFontSize}px`);
+        }
+      }
+    };
+
+    const scheduleSync = () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+      rafId = window.requestAnimationFrame(() => {
+        rafId = 0;
+        syncBottomFontSize();
+      });
+    };
+
+    syncBottomFontSize();
+
+    const observer = typeof ResizeObserver !== 'undefined'
+      ? new ResizeObserver(scheduleSync)
+      : null;
+    observer?.observe(topEl);
+    window.addEventListener('resize', scheduleSync);
+
+    const fonts = document.fonts;
+    let cancelled = false;
+    if (fonts?.ready) {
+      void fonts.ready.then(() => {
+        if (!cancelled) syncBottomFontSize();
+      });
+    }
+    fonts?.addEventListener?.('loadingdone', scheduleSync);
+
+    return () => {
+      cancelled = true;
+      if (rafId) window.cancelAnimationFrame(rafId);
+      observer?.disconnect();
+      window.removeEventListener('resize', scheduleSync);
+      fonts?.removeEventListener?.('loadingdone', scheduleSync);
+    };
+  }, [replaying, screen, started]);
 
   // Dynamically detect connected gamepads so the prompt displays PRESS A / ✕ TO START.
   useEffect(() => {
@@ -817,10 +986,13 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
   const colors = TITLE_TEXT_COLORS;
   const titleShadow = createTitleTextShadow(colors.shadow, 40);
   const titleColor = colors.primary;
+  const showingLoading = screen === 'loading' && !started && !replaying;
   const showingCinematic = screen === 'cinematic' && (!started || replaying);
+  const renderingCinematic = showingCinematic || (showingLoading && cinematicPrepared);
   const inBriefing = screen === 'mission' && !started;
   const briefingFadingOut = briefingPhase === 'fading' || briefingPhase === 'handoff';
-  const startingCinematic = screen === 'title' && nextScreen === 'cinematic';
+  const startingFromTitle = screen === 'title' && (nextScreen === 'loading' || nextScreen === 'cinematic');
+  const startingCinematic = (screen === 'title' || screen === 'loading') && nextScreen === 'cinematic';
   const showingLetterbox = showingCinematic || startingCinematic || screen === 'hold' || (inBriefing && briefingPhase !== 'handoff');
   const startPromptLabel = getTitleStartPrompt(controllerKind);
 
@@ -828,6 +1000,8 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
     <section
       data-leaving={nextScreen || undefined}
       style={{ ...labelStyle, '--digits': otherHolds === null ? undefined : otherHolds.length + 5 } as CSSProperties}
+      data-loading={showingLoading ? 'true' : undefined}
+      data-cinematic-ready={showingLoading && cinematicPrepared ? 'true' : undefined}
       data-mission={screen === 'mission' || undefined}
       data-briefing-phase={inBriefing ? briefingPhase : undefined}
       data-briefing-shot={inBriefing ? "8" : undefined}
@@ -839,7 +1013,9 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
       onAnimationEnd={event => {
         if (
           event.target === page.current &&
-          (event.animationName === 'prologue-out' || event.animationName === 'title-cinematic-out') &&
+          (event.animationName === 'prologue-out' ||
+            event.animationName === 'title-cinematic-out' ||
+            event.animationName === 'loading-fade-out') &&
           nextScreen
         ) {
           if (titleTransitionTimerRef.current !== null && typeof window !== 'undefined') {
@@ -856,7 +1032,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
         <CinematicLetterbox />
       </div>
       {screen === 'title' && <Runway visible />}
-      {showingCinematic ? (
+      {renderingCinematic && (
         <IntroCinematicOverlay
           state={cinematicState}
           sceneReady={sceneReady}
@@ -868,17 +1044,26 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
           onDecide={decide}
           onExitReplay={exitReplay}
         />
-      ) : (
+      )}
+      {!showingCinematic && (
         <div key={screen} className="prologue-page" data-screen={screen} ref={page} tabIndex={-1}>
           {screen === 'title' && <>
             <div className="title-screen-stack">
-              <h1 className="intro-title" aria-label="Unconditionally Yours">
+              <h1 className="intro-title" aria-label="Unconditionally Yours" ref={titleRef}>
                 <span
+                  className="intro-title-line intro-title-line--top"
+                  ref={titleTopRef}
                   onAnimationEnd={event => {
                     if (event.animationName === 'prologue-fade') setTitlePromptReady(true);
                   }}
                 >
-                  Unconditionally Yours
+                  Unconditionally
+                </span>
+                <span
+                  className="intro-title-line intro-title-line--bottom"
+                  ref={titleBottomRef}
+                >
+                  Yours
                 </span>
               </h1>
               <button
@@ -886,7 +1071,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
                 id="title-play"
                 className="title-start-prompt"
                 data-revealed={titlePromptReady ? 'true' : 'false'}
-                data-starting={startingCinematic ? 'true' : undefined}
+                data-starting={startingFromTitle ? 'true' : undefined}
                 tabIndex={titlePromptReady ? 0 : -1}
                 onClick={() => handlePlay()}
               >
@@ -927,6 +1112,13 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
               <span className="title-screen-version">v0.5.0 · ALPHA</span>
             </div>
           </>}
+          {screen === 'loading' && (
+            <LoadingScreen
+              reduced={reduced}
+              error={sceneError}
+              onRetry={handleRetryLoad}
+            />
+          )}
           {screen === 'retry' && (sceneError
             ? <p role="alert">{sceneError}</p>
             : <p role="status">Loading Igùn Street…</p>)}
@@ -946,28 +1138,25 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
               />
             ))}
           {screen === 'hold' && otherHolds !== null && (
-            <section className="mission mission--cinematic mission--hold" aria-label="HOLD decision outcome">
+            <section className="mission mission--hold" aria-label="HOLD decision outcome">
               <div className="hold-stage">
-                <h1 className="mission-statement hold-statement">
-                  <span className="mission-lead">You have chosen to keep the Benin Bronzes in the West rather than let the rightful owners determine their fate.</span>
+                <h1 className="intro-subtitle hold-statement" data-visible="true">
+                  You have chosen to keep the Benin Bronzes in the West rather than let the rightful owners determine their fate.
                 </h1>
-                <IntroNumber prefix="You + " label={otherHolds} live cinematic />
-                <p className="mission-support">Visitors have chosen to HOLD.</p>
+                <p className="hold-visitor-count" aria-live="polite">
+                  You and {otherHolds} other visitors have chosen to HOLD.
+                </p>
                 <button
                   type="button"
-                  className="intro-decision-option hold-reconsider"
+                  className="game-menu-option intro-decision-option hold-reconsider"
                   onClick={handleReconsider}
                 >
-                  <svg
-                    className="intro-decision-chevron"
-                    aria-hidden="true"
-                    viewBox="0 0 10 12"
-                    width="11"
-                    height="13"
-                  >
-                    <path d="M2 1.5L8.5 6L2 10.5V1.5Z" fill="currentColor" />
-                  </svg>
-                  <span className="intro-decision-option-label">Reconsider</span>
+                  <span className="game-menu-chevron" aria-hidden="true">
+                    <svg viewBox="0 0 10 12">
+                      <path d="M2 1.5L8.5 6L2 10.5V1.5Z" fill="currentColor" />
+                    </svg>
+                  </span>
+                  <span className="game-menu-label intro-decision-option-label">Reconsider</span>
                 </button>
               </div>
             </section>
@@ -995,7 +1184,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
         data-idia={preparing ? 'B' : undefined}
         data-retry={retrying || undefined}
         data-briefing={entering && !started || undefined}
-        data-intro-cinematic={(showingCinematic || inBriefing) && !fading ? 'true' : undefined}
+        data-intro-cinematic={(renderingCinematic || inBriefing) && !fading ? 'true' : undefined}
         data-preloading={preparing && !entering && !started || undefined}
         data-revealing={fading && !started || undefined}
         data-mission-beneficiaries={mission ? serializeBeneficiaryIdsParam(mission.beneficiaryIds) : undefined}

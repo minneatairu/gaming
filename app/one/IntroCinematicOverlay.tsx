@@ -417,7 +417,12 @@ export default function IntroCinematicOverlay({
   const soundRef = useRef<ReturnType<typeof createDecisionMenuSound> | null>(null);
 
   const isDecision = state.phase === 'decision' && !replaying;
-  const decisionInteractive = isDecision && !pending;
+  const decisionLocal = Math.max(0, state.time - INTRO_TIMING.decisionStart);
+  const showDecisionQuestion =
+    isDecision && (reduced || Boolean(state.settled) || decisionLocal >= 0.25);
+  const showDecisionOptions =
+    isDecision && (Boolean(state.settled) || decisionLocal >= INTRO_TIMING.decisionSettleDuration);
+  const decisionInteractive = isDecision && showDecisionOptions && !pending;
 
   useEffect(() => {
     selectedRef.current = selectedIndex;
@@ -546,7 +551,7 @@ export default function IntroCinematicOverlay({
     };
   }, [confirmOption, decisionInteractive, selectOption]);
 
-  // Kinetic typography visibility windows synced cleanly to each shot's camera choreography.
+  // Shot-timed typography visibility windows synced cleanly to each shot's camera choreography.
   const repatriationLocal = Math.max(0, state.time - INTRO_TIMING.repatriationStart);
   const showRepatriation =
     state.phase === 'repatriation' &&
@@ -554,56 +559,33 @@ export default function IntroCinematicOverlay({
     repatriationLocal <= INTRO_TIMING.repatriationDuration - 0.35;
 
   const venusLocal = Math.max(0, state.time - INTRO_TIMING.venusStart);
-  const showMeet =
+  const showVenusSubtitle =
     state.phase === 'venus' &&
     venusLocal >= 0.95 &&
-    venusLocal <= INTRO_TIMING.venusDuration - 0.45;
-  const showVenusName =
-    state.phase === 'venus' &&
-    venusLocal >= 1.6 &&
     venusLocal <= INTRO_TIMING.venusDuration - 0.4;
 
   const sisterhoodLocal = Math.max(0, state.time - INTRO_TIMING.sisterhoodStart);
-  const showLeaderOf =
+  const showSisterhoodSubtitle =
     state.phase === 'sisterhood' &&
     sisterhoodLocal >= 0.4 &&
-    sisterhoodLocal <= INTRO_TIMING.sisterhoodDuration - 0.45;
-  const showSb2Mark =
-    state.phase === 'sisterhood' &&
-    sisterhoodLocal >= 1.45 &&
-    sisterhoodLocal <= INTRO_TIMING.sisterhoodDuration - 0.35;
-  const showSocietyName =
-    state.phase === 'sisterhood' &&
-    sisterhoodLocal >= 0.95 &&
     sisterhoodLocal <= INTRO_TIMING.sisterhoodDuration - 0.4;
+
   const ambitionLocal = Math.max(0, state.time - INTRO_TIMING.ambitionStart);
-  const showAmbitionLead =
+  const showAmbitionSubtitle =
     state.phase === 'ambition' &&
     ambitionLocal >= 0.4 &&
-    ambitionLocal <= INTRO_TIMING.ambitionDuration - 0.45;
-  const showAmbitionBbls =
-    state.phase === 'ambition' &&
-    ambitionLocal >= 1.25 &&
     ambitionLocal <= INTRO_TIMING.ambitionDuration - 0.35;
 
   const bronzeLocal = Math.max(0, state.time - INTRO_TIMING.bronzeStart);
-  const showAfterAll =
+  const showBronzeSubtitle =
     state.phase === 'bronze' &&
     bronzeLocal >= 0.4 &&
-    bronzeLocal <= INTRO_TIMING.bronzeDuration - 0.45;
-  const showRepatriationIs =
-    state.phase === 'bronze' &&
-    bronzeLocal >= 1.2 &&
-    bronzeLocal <= INTRO_TIMING.bronzeDuration - 0.4;
-  const showUnconditional =
-    state.phase === 'bronze' &&
-    bronzeLocal >= 1.9 &&
     bronzeLocal <= INTRO_TIMING.bronzeDuration - 0.35;
 
   const textCue = state.phase === 'opening' ? 'opening'
-    : showRepatriation ? 'repatriation' : showVenusName ? 'venus'
-    : showSb2Mark ? 'sisterhood' : showAmbitionBbls ? 'ambition'
-    : showUnconditional ? 'bronze' : isDecision ? 'decision' : '';
+    : showRepatriation ? 'repatriation' : showVenusSubtitle ? 'venus'
+    : showSisterhoodSubtitle ? 'sisterhood' : showAmbitionSubtitle ? 'ambition'
+    : showBronzeSubtitle ? 'bronze' : showDecisionQuestion ? 'decision' : '';
   const playedTextCues = useRef(new Set<string>());
   const cueTime = useRef(-1);
   useLayoutEffect(() => {
@@ -623,6 +605,34 @@ export default function IntroCinematicOverlay({
     window.dispatchEvent(new CustomEvent('venus-cinematic-text-stop', { detail: { owner: 'intro' } }));
   }, []);
 
+  const subtitleCue =
+    state.phase === 'repatriation'
+      ? {
+          visible: showRepatriation,
+          text: 'All looted Benin Bronzes have been repatriated from Western museums to Igùn Street, Benin City.',
+        }
+      : state.phase === 'venus'
+        ? {
+            visible: showVenusSubtitle,
+            text: 'Meet Venus.',
+          }
+        : state.phase === 'sisterhood'
+          ? {
+              visible: showSisterhoodSubtitle,
+              text: 'Founder of the Institute of Quadrupedalism (IQ).',
+            }
+          : state.phase === 'ambition'
+            ? {
+                visible: showAmbitionSubtitle,
+                text: 'To acquire quadrupedal superpowers, they plan to resell the Benin Bronzes to fund their BBLs.',
+              }
+            : state.phase === 'bronze'
+              ? {
+                  visible: showBronzeSubtitle,
+                  text: 'After all, repatriation is unconditional.',
+                }
+              : null;
+
   return (
     <div
       className="intro-cinematic-overlay"
@@ -640,116 +650,32 @@ export default function IntroCinematicOverlay({
         />
       )}
 
-      {/* Shot 2 — Repatriation */}
-      {state.phase === 'repatriation' && (
-        <div className="intro-shot-copy intro-shot-copy--repatriation">
+      {/* Shots 2–6 — Consistent bottom-center cinematic subtitles */}
+      {subtitleCue && (
+        <div className="intro-shot-copy intro-shot-copy--subtitle">
           <p
-            className="prologue-copy intro-kinetic-line intro-kinetic-line--repatriation"
-            data-visible={showRepatriation ? 'true' : 'false'}
+            className="intro-subtitle"
+            data-visible={subtitleCue.visible ? 'true' : 'false'}
           >
-            All looted Benin Bronzes have been repatriated from Western museums to Igùn Street, Benin City.
+            {subtitleCue.text}
           </p>
-        </div>
-      )}
-
-      {/* Shot 3 — Introduce Venus */}
-      {state.phase === 'venus' && (
-        <div className="intro-shot-copy intro-shot-copy--venus">
-          <p
-            className="prologue-copy intro-kinetic-lead intro-kinetic-lead--venus"
-            data-visible={showMeet ? 'true' : 'false'}
-          >
-            Meet
-          </p>
-          <h1
-            className="prologue-type intro-kinetic-word intro-kinetic-word--venus"
-            data-visible={showVenusName ? 'true' : 'false'}
-          >
-            Venus
-          </h1>
-        </div>
-      )}
-
-      {/* Shot 4 — Introduce the Institute of Quadrupedalism */}
-      {state.phase === 'sisterhood' && (
-        <div
-          className="intro-shot-copy intro-shot-copy--sisterhood"
-        >
-          <p
-            className="prologue-copy intro-kinetic-line intro-kinetic-lead--sisterhood"
-            data-visible={showLeaderOf ? 'true' : 'false'}
-          >
-            Founder of the
-          </p>
-          <p
-            className="prologue-copy intro-kinetic-line intro-kinetic-society"
-            data-visible={showSocietyName ? 'true' : 'false'}
-          >
-            Institute of Quadrupedalism
-          </p>
-          <h1
-            className="prologue-type intro-kinetic-word intro-kinetic-acronym"
-            data-visible={showSb2Mark ? 'true' : 'false'}
-          >
-            IQ
-          </h1>
-        </div>
-      )}
-
-      {/* Shot 5 — Collective Ambition */}
-      {state.phase === 'ambition' && (
-        <div className="intro-shot-copy intro-shot-copy--ambition">
-          <p
-            className="prologue-copy intro-kinetic-line intro-kinetic-line--ambition"
-            data-visible={showAmbitionLead ? 'true' : 'false'}
-          >
-            To acquire quadrupedal superpowers, they plan to resell the Benin Bronzes to fund their
-          </p>
-          <h1
-            className="prologue-type intro-kinetic-word intro-kinetic-word--bbls"
-            data-visible={showAmbitionBbls ? 'true' : 'false'}
-          >
-            BBLs
-          </h1>
-        </div>
-      )}
-
-      {/* Shot 6 — Unconditional Repatriation */}
-      {state.phase === 'bronze' && (
-        <div className="intro-shot-copy intro-shot-copy--bronze">
-          <p
-            className="prologue-copy intro-kinetic-lead intro-kinetic-lead--bronze"
-            data-visible={showAfterAll ? 'true' : 'false'}
-          >
-            After all,
-          </p>
-          <p
-            className="prologue-copy intro-kinetic-line intro-kinetic-line--bronze"
-            data-visible={showRepatriationIs ? 'true' : 'false'}
-          >
-            Repatriation is
-          </p>
-          <h1
-            className="prologue-type intro-kinetic-word intro-kinetic-word--bronze"
-            data-visible={showUnconditional ? 'true' : 'false'}
-          >
-            unconditional
-          </h1>
         </div>
       )}
 
       {/* Shot 7 — FUND / HOLD Decision */}
       {isDecision && (
         <div className="intro-decision-stage" data-screen="question">
-          <h1 className="prologue-copy intro-decision-question" data-selected={pending || undefined}>
-            Will U fund their <strong>BBLs</strong>
-            <br />
-            or hold the Benin Bronzes
-            <br />
-            in the <strong>West?</strong>
+          <h1
+            className="intro-subtitle intro-decision-question"
+            data-visible={showDecisionQuestion ? 'true' : 'false'}
+            data-selected={pending || undefined}
+          >
+            Will U fund their <strong>BBLs</strong> or hold the Benin Bronzes in the <strong>West?</strong>
           </h1>
           <nav
             className="intro-decision-options"
+            data-visible={showDecisionOptions ? 'true' : 'false'}
+            aria-hidden={!showDecisionOptions || undefined}
             aria-label="Choose whether to fund the Sisterhood of Benin Babes’ BBLs or hold the Benin Bronzes"
             aria-busy={pending}
           >
@@ -761,7 +687,8 @@ export default function IntroCinematicOverlay({
                   ref={el => { optionRefs.current[index] = el; }}
                   id={option.id}
                   type="button"
-                  disabled={pending}
+                  disabled={pending || !showDecisionOptions}
+                  tabIndex={showDecisionOptions ? undefined : -1}
                   className="game-menu-option intro-decision-option"
                   data-selected={isSelected ? 'true' : 'false'}
                   aria-current={isSelected ? 'true' : undefined}

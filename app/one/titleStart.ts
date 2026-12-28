@@ -79,3 +79,26 @@ export function shouldIgnoreTitleStartTarget(
 ): boolean {
   return isProtectedElement(target) || isProtectedElement(activeElement);
 }
+
+/**
+ * Computes the exact font-size for a stacked title line so its rendered
+ * horizontal width matches a reference line purely through font-size scaling.
+ */
+export function computeMatchedLineFontSize(
+  targetWidth: number,
+  currentWidth: number,
+  currentFontSize: number,
+): number | null {
+  if (
+    !Number.isFinite(targetWidth) ||
+    !Number.isFinite(currentWidth) ||
+    !Number.isFinite(currentFontSize) ||
+    targetWidth <= 0 ||
+    currentWidth <= 0 ||
+    currentFontSize <= 0
+  ) {
+    return null;
+  }
+  return currentFontSize * (targetWidth / currentWidth);
+}
+

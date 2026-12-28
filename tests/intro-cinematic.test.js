@@ -457,88 +457,107 @@ test('IntroCinematicOverlay renders exact 7-shot SB² narrative copy, superscrip
   }));
   assert.match(lateZoomHtml, /class="intro-year-leopard" style="opacity:0"/);
 
-  // Shot 2 — Repatriation
+  // Shot 2 — Repatriation (bottom-center cinematic subtitle)
   const repatriationHtml = renderToStaticMarkup(React.createElement(Overlay, {
     ...baseProps,
     state: { ...introMod.computeIntroSnapshot(8.0), active: true, replay: false },
   }));
   assert.match(repatriationHtml, /data-shot="2"/);
-  assert.match(repatriationHtml, /All looted Benin Bronzes have been repatriated from Western museums to Igùn Street, Benin City\./);
+  assert.match(repatriationHtml, /class="intro-shot-copy intro-shot-copy--subtitle"[\s\S]*class="intro-subtitle" data-visible="true">All looted Benin Bronzes have been repatriated from Western museums to Igùn Street, Benin City\.<\/p>/);
+  assert.doesNotMatch(repatriationHtml, /intro-kinetic-line|intro-shot-copy--repatriation|<h1/);
   assert.match(repatriationHtml, /class="intro-skip-control"/);
 
-  // Shot 3 — Introduce Venus (title waits briefly for bubblegum idle to open, then reveals in Title Case during animation)
+  // Shot 3 — Introduce Venus (bottom-center cinematic subtitle)
   const venusEarlyHtml = renderToStaticMarkup(React.createElement(Overlay, {
     ...baseProps,
     state: { ...introMod.computeIntroSnapshot(12.4), active: true, replay: false },
   }));
-  assert.match(venusEarlyHtml, /intro-kinetic-word[^>]*data-visible="false"[^>]*>Venus<\/h1>/);
+  assert.match(venusEarlyHtml, /class="intro-shot-copy intro-shot-copy--subtitle"[\s\S]*class="intro-subtitle" data-visible="false">Meet Venus\.<\/p>/);
 
   const venusHtml = renderToStaticMarkup(React.createElement(Overlay, {
     ...baseProps,
     state: { ...introMod.computeIntroSnapshot(14.5), active: true, replay: false },
   }));
   assert.match(venusHtml, /data-shot="3"/);
-  assert.match(venusHtml, /intro-kinetic-lead--venus[^>]*>Meet<\/p>/);
-  assert.match(venusHtml, /intro-kinetic-word[^>]*data-visible="true"[^>]*>Venus<\/h1>/);
+  assert.match(venusHtml, /class="intro-shot-copy intro-shot-copy--subtitle"[\s\S]*class="intro-subtitle" data-visible="true">Meet Venus\.<\/p>/);
+  assert.doesNotMatch(venusHtml, /intro-kinetic-word|intro-kinetic-lead|<h1/);
   assert.doesNotMatch(venusHtml, /BBL|resell/i, 'Shot 3 should establish Venus without yet revealing ambitions');
   assert.match(venusHtml, /class="intro-skip-control"/);
-  const introCss = fs.readFileSync('app/one/episode-one.css', 'utf8');
-  assert.match(introCss, /\.intro-kinetic-lead--venus\s*\{[^}]*text-transform:\s*none;/s);
 
-  // Shot 4 — Founder of the -> Institute of Quadrupedalism -> IQ.
+  // Shot 4 — Founder of the Institute of Quadrupedalism (IQ) (bottom-center cinematic subtitle)
   const sisterhoodHtml = renderToStaticMarkup(React.createElement(Overlay, {
     ...baseProps,
     state: { ...introMod.computeIntroSnapshot(21.2), active: true, replay: false },
   }));
   assert.match(sisterhoodHtml, /data-shot="4"/);
-  assert.match(sisterhoodHtml, /intro-kinetic-lead--sisterhood[^>]*data-visible="true"[^>]*>Founder of the<\/p>/);
-  assert.match(sisterhoodHtml, /<h1[^>]*intro-kinetic-acronym[^>]*data-visible="true"[^>]*>IQ<\/h1>/);
-  assert.match(sisterhoodHtml, /intro-kinetic-society[^>]*data-visible="true"[^>]*>Institute of Quadrupedalism<\/p>/);
-  assert.doesNotMatch(sisterhoodHtml, /intro-kinetic-est|EST\. 2097/);
+  assert.match(sisterhoodHtml, /class="intro-shot-copy intro-shot-copy--subtitle"[\s\S]*class="intro-subtitle" data-visible="true">Founder of the Institute of Quadrupedalism \(IQ\)\.<\/p>/);
+  assert.doesNotMatch(sisterhoodHtml, /intro-kinetic-word|intro-kinetic-acronym|intro-kinetic-est|EST\. 2097|<h1/);
   assert.doesNotMatch(sisterhoodHtml, /Leader of the|Society of Benin Babes|Sisterhood of Benin Babes|SB<sup/);
-  const leadIdx = sisterhoodHtml.indexOf('Founder of the');
-  const iqIdx = sisterhoodHtml.indexOf('>IQ</h1>');
-  const societyIdx = sisterhoodHtml.indexOf('Institute of Quadrupedalism');
-  assert.ok(leadIdx > -1 && leadIdx < societyIdx && societyIdx < iqIdx, 'Shot 4 should stack Founder of the -> Institute of Quadrupedalism -> IQ');
   assert.doesNotMatch(sisterhoodHtml, /data-scrim/);
   assert.match(sisterhoodHtml, /class="intro-skip-control"/);
-  assert.match(introCss, /\.intro-shot-copy--sisterhood\s*\{[^}]*justify-content:\s*flex-end;[^}]*align-items:\s*flex-start;[^}]*text-align:\s*left;/s);
-  assert.doesNotMatch(introCss, /\.intro-shot-copy--sisterhood::before\s*\{/);
-  assert.match(introCss, /\.intro-kinetic-acronym\s*\{[^}]*color:\s*#faf4e8;/s);
-  assert.match(introCss, /\.intro-kinetic-society\s*\{[^}]*text-transform:\s*none;/s);
 
-  // Shot 5 — Collective Ambition
+  // Shot 5 — Collective Ambition (bottom-center cinematic subtitle)
   const ambitionHtml = renderToStaticMarkup(React.createElement(Overlay, {
     ...baseProps,
     state: { ...introMod.computeIntroSnapshot(27.0), active: true, replay: false },
   }));
   assert.match(ambitionHtml, /data-shot="5"/);
-  assert.match(ambitionHtml, /To acquire quadrupedal superpowers, they plan to resell the Benin Bronzes to fund their/);
-  assert.match(ambitionHtml, /intro-kinetic-word--bbls[^>]*data-visible="true"[^>]*>BBLs<\/h1>/);
+  assert.match(ambitionHtml, /class="intro-shot-copy intro-shot-copy--subtitle"[\s\S]*class="intro-subtitle" data-visible="true">To acquire quadrupedal superpowers, they plan to resell the Benin Bronzes to fund their BBLs\.<\/p>/);
+  assert.doesNotMatch(ambitionHtml, /intro-kinetic-word|intro-kinetic-word--bbls|<h1/);
   assert.match(ambitionHtml, /class="intro-skip-control"/);
 
-  // Shot 6 — Unconditional Repatriation
+  // Shot 6 — Unconditional Repatriation (bottom-center cinematic subtitle)
   const bronzeHtml = renderToStaticMarkup(React.createElement(Overlay, {
     ...baseProps,
     state: { ...introMod.computeIntroSnapshot(32.5), active: true, replay: false },
   }));
   assert.match(bronzeHtml, /data-shot="6"/);
-  assert.match(bronzeHtml, /After all,/);
-  assert.match(bronzeHtml, /Repatriation is/);
-  assert.match(bronzeHtml, /intro-kinetic-word--bronze[^>]*data-visible="true"[^>]*>unconditional<\/h1>/);
+  assert.match(bronzeHtml, /class="intro-shot-copy intro-shot-copy--subtitle"[\s\S]*class="intro-subtitle" data-visible="true">After all, repatriation is unconditional\.<\/p>/);
+  assert.doesNotMatch(bronzeHtml, /intro-kinetic-word|intro-kinetic-lead|<h1/);
   assert.match(bronzeHtml, /class="intro-skip-control"/);
 
-  // Shot 7 — Decision screen with collective SB² wording and freestanding FUND & HOLD, neither pre-selected
+  const introCss = fs.readFileSync('app/one/episode-one.css', 'utf8');
+  assert.match(introCss, /\.intro-shot-copy--subtitle\s*\{[^}]*justify-content:\s*flex-end;[^}]*align-items:\s*center;[^}]*text-align:\s*center;/s);
+  assert.match(introCss, /\.intro-subtitle\s*\{[^}]*max-width:\s*min\(84vw,\s*54ch\);[^}]*text-align:\s*center;/s);
+  assert.doesNotMatch(introCss, /\.intro-subtitle\s*\{[^}]*transform:/s);
+
+  // Shot 7 — Bottom-center subtitle question that stays visible while FUND & HOLD reveal horizontally beneath it
+  const decisionPresentingHtml = renderToStaticMarkup(React.createElement(Overlay, {
+    ...baseProps,
+    state: { ...introMod.computeIntroSnapshot(36.2), active: true, replay: false },
+  }));
+  assert.match(decisionPresentingHtml, /data-shot="7"/);
+  assert.match(decisionPresentingHtml, /class="intro-subtitle intro-decision-question" data-visible="true"/);
+  assert.match(decisionPresentingHtml, /class="intro-decision-options" data-visible="false" aria-hidden="true"/);
+  assert.match(decisionPresentingHtml, /id="intro-option-fund"[^>]*disabled=""/);
+  assert.match(decisionPresentingHtml, /id="intro-option-hold"[^>]*disabled=""/);
+
   const decisionHtml = renderToStaticMarkup(React.createElement(Overlay, {
     ...baseProps,
     state: { ...introMod.computeIntroSnapshot(38.0), active: true, replay: false },
   }));
   assert.match(decisionHtml, /data-shot="7"/);
-  assert.match(decisionHtml, /Will U fund their <strong>BBLs<\/strong>[\s\S]*or hold the Benin Bronzes[\s\S]*in the <strong>West\?<\/strong>/);
+  assert.match(decisionHtml, /class="intro-subtitle intro-decision-question" data-visible="true"[^>]*>Will U fund their <strong>BBLs<\/strong> or hold the Benin Bronzes in the <strong>West\?<\/strong><\/h1>/);
+  assert.match(decisionHtml, /class="intro-decision-options" data-visible="true"/);
   assert.match(decisionHtml, /id="intro-option-fund"[^>]*data-selected="false"[\s\S]*FUND/);
   assert.match(decisionHtml, /id="intro-option-hold"[^>]*data-selected="false"[\s\S]*HOLD/);
   assert.doesNotMatch(decisionHtml, /data-selected="true"/);
-  assert.doesNotMatch(decisionHtml, /game-button|intro-skip-control/);
+  assert.doesNotMatch(decisionHtml, /game-button|intro-skip-control|<br\s*\/?>/);
+
+  // Unlike preceding subtitles, the decision question stays visible indefinitely until the player decides
+  const decisionHeldHtml = renderToStaticMarkup(React.createElement(Overlay, {
+    ...baseProps,
+    state: { ...introMod.computeIntroSnapshot(120.0), active: true, replay: false },
+  }));
+  assert.match(decisionHeldHtml, /class="intro-subtitle intro-decision-question" data-visible="true"/);
+  assert.match(decisionHeldHtml, /class="intro-decision-options" data-visible="true"/);
+
+  assert.match(introCss, /\.intro-decision-stage\s*\{[^}]*justify-content:\s*flex-end;[^}]*text-align:\s*center;/s);
+  assert.match(introCss, /\.intro-decision-question\s*\{[^}]*max-width:\s*min\(84vw,\s*54ch\);[^}]*font-size:\s*clamp\(1rem,\s*min\(1\.85vw,\s*2\.8dvh\),\s*1\.55rem\);/s);
+  assert.match(introCss, /\.intro-decision-options\s*\{[^}]*flex-direction:\s*row;[^}]*justify-content:\s*center;/s);
+  assert.match(introCss, /@keyframes intro-decision-blink\s*\{\s*0%,\s*100%\s*\{\s*opacity:\s*1;\s*\}\s*50%\s*\{\s*opacity:\s*0\.28;\s*\}\s*\}/s);
+  assert.match(introCss, /\.intro-decision-options\[data-visible="true"\] \.intro-decision-option:not\(:disabled\)[^{]*\{[^}]*animation:\s*intro-decision-blink/s);
+  assert.match(introCss, /\.intro-decision-options\[data-visible="true"\] \.intro-decision-option:nth-child\(2\)[^{]*\{[^}]*animation-delay:\s*960ms;/s);
 
   const css = fs.readFileSync('app/one/episode-one.css', 'utf8');
   assert.match(css, /\.episode-entry\[data-cinematic="true"\]::before\s*\{\s*display:\s*none;/);
@@ -551,7 +570,9 @@ test('IntroCinematicOverlay renders exact 7-shot SB² narrative copy, superscrip
   assert.match(css, /\.intro-decision-question strong\s*\{[^}]*color:\s*var\(--prologue-accent,\s*#faf4e8\);[^}]*font-size:\s*inherit;/s);
   assert.match(css, /\.intro-decision-option\s*\{[^}]*border:\s*0;[^}]*border-radius:\s*0;[^}]*background:\s*transparent;[^}]*box-shadow:\s*none;/s);
   assert.match(css, /\.title-start-prompt\s*\{[^}]*border:\s*0;[^}]*border-radius:\s*0;[^}]*background:\s*transparent;[^}]*box-shadow:\s*none;/s);
-  assert.match(css, /\.mission--hold \.mission-lead\s*\{[^}]*font-size:\s*clamp\(1\.3rem,\s*min\(3vw,\s*4\.4dvh\),\s*3rem\);/s);
+  assert.match(css, /\.episode-entry\[data-bbl-cinematic="film"\] \.prologue-page\[data-screen="hold"\]\s*\{[^}]*justify-content:\s*flex-end;[^}]*text-align:\s*center;/s);
+  assert.doesNotMatch(css, /\.prologue-page\[data-screen="hold"\]::before/);
+  assert.match(css, /\.mission--hold \.hold-reconsider\s*\{[^}]*border:\s*0;[^}]*border-radius:\s*0;[^}]*background:\s*transparent;[^}]*box-shadow:\s*none;/s);
   assert.match(css, /\.episode-entry-scene\[data-intro-cinematic\]\s*:is\([\s\S]*#episode-hud[\s\S]*#world-interaction-prompt[\s\S]*visibility:\s*hidden !important;/);
 });
 
