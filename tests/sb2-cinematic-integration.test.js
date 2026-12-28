@@ -652,7 +652,8 @@ test('Shot 8 keeps selected 3D member name anchors in permanent order without re
   const memberIdsInOrder = [...html.matchAll(/data-member-id="([^"]+)"/g)].map(m => m[1]);
   assert.deepEqual(memberIdsInOrder, ['sb2-venus', 'sb2-3', 'sb2-7']);
   assert.equal((html.match(/class="fund-mission-name"/g) || []).length, 3);
-  assert.match(html, /<strong class="fund-shot8-count">3 BBLs<\/strong>/);
+  assert.ok(html.includes(`class="intro-subtitle fund-mission-subtitle" data-visible="true">Liquidate ${funding.dollars.format(mission.fundingTargetUSD)} in Benin Bronzes to fund 3 BBLs.</h1>`));
+  assert.doesNotMatch(html, /fund-shot8-count|mission-amount/);
 
   // Verify episode-one.js keeps the Sisterhood ensemble walk silent (no heel-click audio on duplicates).
   const runtime = fs.readFileSync('public/episode-one.js', 'utf8');

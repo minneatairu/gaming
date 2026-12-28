@@ -40,9 +40,12 @@ test('skip, returning players and retries share the immediate title transition',
 
 test('chapter presentation has no confirmation, countdown, sound cue or input lock', () => {
   const markup = fs.readFileSync('app/one/EpisodeExperience.tsx', 'utf8');
+  const css = fs.readFileSync('app/one/episode-one.css', 'utf8');
   const runtime = fs.readFileSync('public/episode-one.js', 'utf8');
-  assert.match(markup, /CHAPTER I/);
-  assert.match(markup, /THE LIQUIDATION/);
+  assert.match(markup, /id="mission-start"[^>]*>[\s\S]*?<span className="mission-chapter-number">CHAPTER I<\/span>[\s\S]*?<span className="mission-chapter-name">THE LIQUIDATION<\/span>/);
+  assert.match(markup, /id="chapter-two-title"[^>]*>[\s\S]*?<span className="mission-chapter-number">CHAPTER II<\/span>[\s\S]*?<span className="mission-chapter-name">THE INDUSTRIALIZATION<\/span>/);
+  assert.match(css, /\.mission-chapter-number\s*\{[^}]*font-weight:\s*800;/);
+  assert.match(css, /\.mission-chapter-name\s*\{[^}]*font-weight:\s*800;/);
   assert.doesNotMatch(markup, /tutorial-completion|begin-auction|mission-start-number|TUTORIAL COMPLETE|GO!/);
   assert.doesNotMatch(runtime, /playMissionCountdownCue|countdownNumber|tutorial\.launching|previousMissionConfirm/);
 });

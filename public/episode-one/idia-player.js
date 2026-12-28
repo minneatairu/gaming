@@ -2,6 +2,7 @@ import { createVenusJumpPose } from './venus-jump-pose.js';
 import { createPlayerGamepadInput } from './player-gamepad.js';
 import { createWalkFootsteps } from './walk-footsteps.js';
 import { createVenusProcessionPose } from './venus-procession-pose.js';
+import { createVenusSquatPose } from './venus-squat-pose.js';
 import { playerFootprint } from './character-contacts.js';
 import { createVenusHeadTracker, resolveHeadNeckBones, clipTargetsBoneRotation } from './venus-head-tracking.js?v=venus-head-track-v2';
 import { createIdiaMetalGlints, jewelryMeshes, shoeMeshes, legFootFocusFactor } from '/episode-one/idia-metal-glints.js?v=shoe-flares-v1';
@@ -13,6 +14,7 @@ export const Q_MODEL_URL = 'https://pub-36e8ee32ae6c4abcbbbdc04c56be492c.r2.dev/
 export const MODEL_URL = 'https://pub-36e8ee32ae6c4abcbbbdc04c56be492c.r2.dev/biped-optimized.glb';
 
 export const PLAYER_HEIGHT = 11;
+export const QUADRUPED_HEIGHT_SCALE = 1.85;
 const MIN_CAMERA_DISTANCE = 32;
 const ENTRANCE_ENTRY_SECONDS = 0.75;
 const ENTRANCE_TOTAL_SECONDS = 5.2;
@@ -171,6 +173,20 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
   let hasWalked = false;
 
 
+  const squatPoses = new WeakMap();
+  function getSquatPose(target = character) {
+    if (!target || target.variant === 'walker' || target.variant === 'mother') return null;
+    let pose = squatPoses.get(target);
+    if (!pose) {
+      pose = createVenusSquatPose(THREE, root, target);
+      squatPoses.set(target, pose);
+    }
+    return pose;
+  }
+  function resetSquatPose(target = character) {
+    squatPoses.get(target)?.reset();
+  }
+
   const footsteps = new WeakMap();
   function emitWalkFootsteps(previousTime, delta, enabled) {
     let emit = footsteps.get(character);
@@ -241,6 +257,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
     clearInput();
     resetGumZoom();
     resetLevitation();
+    resetSquatPose();
     headTracker.reset({ immediate: true });
     requestId++;
     requested = false;
@@ -296,6 +313,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
     clearInput();
     resetGumZoom();
     resetLevitation();
+    resetSquatPose();
     headTracker.reset({ immediate: true });
     character.mixer.stopAllAction();
     clearGlints();
@@ -522,13 +540,20 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
       }
       return;
     }
+    const focusedHud = event.target?.closest?.('button, summary, a[href], [role="button"]');
+    const strayHudButton = Boolean(
+      focusedHud && !focusedHud.closest?.('dialog, #world-interaction-prompt, #street-read-prompt, #idia-directions'),
+    );
     if (event.code === 'Space') {
-      if (event.defaultPrevented || event.target?.closest?.('button, summary, a[href], [role="button"]')) return;
+      if (event.defaultPrevented) return;
+      if (focusedHud && !strayHudButton) return;
+      if (strayHudButton) focusedHud.blur?.();
       event.preventDefault();
       if (!event.repeat) jumpRequested = true;
       return;
     }
     if (event.defaultPrevented || !movementKeys.has(event.code)) return;
+    if (strayHudButton) focusedHud.blur?.();
     event.preventDefault();
     keys.add(event.code);
   });
@@ -638,6 +663,9 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
       character.walk?.stop();
       character.idle?.play();
     }
+    // Restore any previous frame's procedural squat bone overrides before advancing the mixer.
+    const squatPose = getSquatPose();
+    squatPose?.restore();
     // Slow animation cadence subtly while suspended in the supernatural encirclement trance.
     const tranceScale = levitationBlend > 0
       ? (distance > 0.001 ? 1 - 0.16 * levitationBlend : 1 - 0.42 * levitationBlend)
@@ -671,6 +699,14 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
     if (character.variant === 'Q') {
       character.motionVisual.scale.setScalar(1);
     }
+    // Layer procedural roof-squat posture onto the skeleton whenever Venus rides a vehicle roof,
+    // then run alignShoesToGround() so her heels stay planted flush on the roof while hips drop.
+    squatPose?.update({
+      delta: step,
+      squatting: Boolean(player.ride) && !motion.airborne && levitationBlend < 0.2,
+      moving: distance > 0.001,
+      reducedMotion: reducedMotion(),
+    });
     alignShoesToGround();
     const sittingEdge = motion.sittingEdge;
     character.jumpPose?.apply({ vault: motion.vaulting ? { ...motion.vaulting, target: new THREE.Vector3(motion.vaulting.handTarget.x * street.scale, groundLevel + motion.vaulting.handTarget.y * street.scale, (street.entranceZ - motion.vaulting.handTarget.z) * street.scale) } : null, seat: sittingEdge ? { ...sittingEdge, target: new THREE.Vector3(sittingEdge.x * street.scale, groundLevel + sittingEdge.y * street.scale, (street.entranceZ - sittingEdge.z) * street.scale), yaw: Math.PI - sittingEdge.yaw } : null, delta: step, climb: motion.climbing ? { progress: motion.climbing.progress, target: new THREE.Vector3(motion.climbing.handTarget.x * street.scale, groundLevel + motion.climbing.handTarget.y * street.scale, (street.entranceZ - motion.climbing.handTarget.z) * street.scale) } : null, airborne: motion.airborne, jumped: hopped, landed, impactVelocity, surfaceRelativeSpeed, height: motion.footHeight(), riding: Boolean(player.ride), vehicle: player.ride, vy: player.vy, speed: distance / Math.max(step, .001), reverse: player.reverse });
@@ -779,7 +815,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
 
   function followCamera(step) {
     syncMotionHeight();
-    const view = motion.camera(step, contacts.cameraBoxes());
+    const view = motion.camera(step);
     const fov = THREE.MathUtils.radToDeg(2 * Math.atan(284 / (motion.perspective === 'third' ? 570 : 650)));
     if (camera.fov !== fov) {
       camera.fov = fov;
@@ -832,8 +868,8 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
   function getGameplayCameraPose() {
     const scaledHeight = syncMotionHeight();
     const view = typeof motion.cameraPose === 'function'
-      ? motion.cameraPose(contacts.cameraBoxes(), scaledHeight)
-      : motion.camera(0, contacts.cameraBoxes());
+      ? motion.cameraPose([], scaledHeight)
+      : motion.camera(0);
     const fov = THREE.MathUtils.radToDeg(2 * Math.atan(284 / (motion.perspective === 'third' ? 570 : 650)));
     const position = new THREE.Vector3(
       view.x * street.scale,
@@ -853,6 +889,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
     clearInput();
     resetGumZoom();
     resetLevitation();
+    resetSquatPose();
     headTracker.reset({ immediate: true });
     character?.motionVisual.scale.setScalar(1);
     syncMotionHeight();
@@ -886,16 +923,22 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
     clearInput(Boolean(gumAudio && !resetIdle));
     resetGumZoom();
     resetLevitation();
+    resetSquatPose();
     if (!headLook && character.headBone) {
       headTracker.applyPose?.({
         root,
         headBone: character.headBone,
         neckBone: character.neckBone,
+        chestBone: character.chestBone,
         headAnimated: Boolean(character.headTrackFlags?.idle),
         neckAnimated: Boolean(character.neckTrackFlags?.idle),
+        chestAnimated: Boolean(character.chestTrackFlags?.idle),
         yaw: 0,
         pitch: 0,
         roll: 0,
+        chestYaw: 0,
+        chestPitch: 0,
+        chestRoll: 0,
       });
     }
     if (!headLook) headTracker.reset({ immediate: true });
@@ -962,11 +1005,22 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
           root,
           headBone: character.headBone,
           neckBone: character.neckBone,
+          chestBone: character.chestBone,
           headAnimated: Boolean(character.headTrackFlags?.idle),
           neckAnimated: Boolean(character.neckTrackFlags?.idle),
+          chestAnimated: Boolean(character.chestTrackFlags?.idle),
           yaw: headLook.yaw ?? 0,
           pitch: headLook.pitch ?? 0,
           roll: headLook.roll ?? 0,
+          headYaw: headLook.headYaw,
+          headPitch: headLook.headPitch,
+          headRoll: headLook.headRoll,
+          neckYaw: headLook.neckYaw,
+          neckPitch: headLook.neckPitch,
+          neckRoll: headLook.neckRoll,
+          chestYaw: headLook.chestYaw ?? 0,
+          chestPitch: headLook.chestPitch ?? 0,
+          chestRoll: headLook.chestRoll ?? 0,
         });
       }
       updateGlints(delta);
@@ -1028,7 +1082,7 @@ export function createPlayerPreparer({ THREE, silverEnvMap, createMetalEnvMap, a
     const visual = new THREE.Group();
     visual.add(model);
     const center = bounds.getCenter(new THREE.Vector3());
-    const playerHeight = variant === 'Q' ? PLAYER_HEIGHT * 1.25 : PLAYER_HEIGHT;
+    const playerHeight = variant === 'Q' ? PLAYER_HEIGHT * QUADRUPED_HEIGHT_SCALE : PLAYER_HEIGHT;
     visual.scale.setScalar(playerHeight / height);
     visual.position.set(-center.x, -bounds.min.y, -center.z).multiplyScalar(visual.scale.x);
     const shoes = [];
@@ -1155,7 +1209,11 @@ export function createPlayerPreparer({ THREE, silverEnvMap, createMetalEnvMap, a
     const bubbleIdleClip = variant === 'B' ? animations.find(clip =>
       /\bidle\s*bubble\b/i.test(clip.name.replace(/[._-]/g, ' '))) : null;
     const idleClip = bubbleIdleClip ?? animations.find(clip => /idle|stand|rest/i.test(clip.name));
-    const { headBone: resolvedHeadBone, neckBone: resolvedNeckBone } = resolveHeadNeckBones(model, faceBone);
+    const {
+      headBone: resolvedHeadBone,
+      neckBone: resolvedNeckBone,
+      chestBone: resolvedChestBone,
+    } = resolveHeadNeckBones(model, faceBone);
     const headTrackFlags = {
       idle: clipTargetsBoneRotation(idleClip, resolvedHeadBone?.name),
       walk: clipTargetsBoneRotation(walkClip, resolvedHeadBone?.name),
@@ -1165,6 +1223,11 @@ export function createPlayerPreparer({ THREE, silverEnvMap, createMetalEnvMap, a
       idle: clipTargetsBoneRotation(idleClip, resolvedNeckBone?.name),
       walk: clipTargetsBoneRotation(walkClip, resolvedNeckBone?.name),
       hop: clipTargetsBoneRotation(hoppingClip, resolvedNeckBone?.name),
+    };
+    const chestTrackFlags = {
+      idle: clipTargetsBoneRotation(idleClip, resolvedChestBone?.name),
+      walk: clipTargetsBoneRotation(walkClip, resolvedChestBone?.name),
+      hop: clipTargetsBoneRotation(hoppingClip, resolvedChestBone?.name),
     };
     const casualChewClip = variant === 'B' && bubbleIdleClip
       ? createCasualChewClip(THREE, bubbleIdleClip, gumBone?.name ?? gumMesh?.name ?? null)
@@ -1186,8 +1249,10 @@ export function createPlayerPreparer({ THREE, silverEnvMap, createMetalEnvMap, a
       shoes, prints, metals, jewelry, gumMesh, gumBone, faceBone,
       headBone: resolvedHeadBone,
       neckBone: resolvedNeckBone,
+      chestBone: resolvedChestBone,
       headTrackFlags,
       neckTrackFlags,
+      chestTrackFlags,
       baseVisualY: visual.position.y,
       hop: hoppingClip ? mixer.clipAction(hoppingClip.clone()) : null,
       walk: walkClip ? mixer.clipAction(walkClip) : null,

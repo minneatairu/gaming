@@ -306,7 +306,11 @@ export default function VenusFund() {
           <span className="fund-target">OF {usd(target)}</span>
         </span>
         {practiceSale && <span className="fund-practice-note">Practice · {Math.min(100, Math.round(practiceSale.amount / target * 100))}% toward SB²’s BBL fund · not saved</span>}
-        <span className="fund-chevron" aria-hidden="true" />
+        <span className="fund-chevron" aria-hidden="true">
+          <svg viewBox="0 0 10 12">
+            <path d="M2 1.5L8.5 6L2 10.5V1.5Z" fill="currentColor" />
+          </svg>
+        </span>
       </summary>
       {phase !== "factory" && (
         <span

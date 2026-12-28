@@ -6,7 +6,6 @@ import { SISTERHOOD_MEMBERS, type SisterhoodMemberId, type SisterhoodMission } f
 import { playMoneyCounterComplete, playMoneyCounterTick } from './counterAudio';
 import { dollars, goal } from './funding';
 import { useFundingTarget, useSisterhoodMission } from './SisterhoodMissionContext';
-import { SisterhoodMark } from './SisterhoodPortrait';
 import { hints } from './missionHints';
 
 export const FUND_CINEMATIC_TIMING = Object.freeze({
@@ -26,6 +25,13 @@ export function getShot8IlluminationStepMs(beneficiaryCount: number): number {
 
 export function formatBeneficiaryCountLabel(beneficiaryCount: number): string {
   return beneficiaryCount === 1 ? '1 BBL' : `${beneficiaryCount} BBLs`;
+}
+
+export function formatFundMissionSubtitle(targetAmount: number, beneficiaryCount: number): string {
+  const resolvedTarget = Number.isFinite(targetAmount) && targetAmount > 0 ? targetAmount : goal;
+  const formattedTarget = dollars.format(resolvedTarget);
+  const countLabel = formatBeneficiaryCountLabel(beneficiaryCount);
+  return `Liquidate ${formattedTarget} in Benin Bronzes to fund ${countLabel}.`;
 }
 
 export function nextAmount(amount: number, targetAmount: number = goal) {
@@ -179,7 +185,7 @@ export default function MissionBriefing({
     [selectedBeneficiarySet],
   );
   const beneficiaryCount = orderedSelectedIds.length;
-  // One continuous shot: lead -> amount -> objective -> 3D entrances -> support count.
+  // One continuous shot: subtitle -> 3D entrances & character labels -> support count.
   const [revealStage, setRevealStage] = useState(reduced ? 5 : 0);
   const [illuminatedCount, setIlluminatedCount] = useState(reduced ? beneficiaryCount : 0);
   const completeNotifiedRef = useRef(false);
@@ -198,20 +204,16 @@ export default function MissionBriefing({
     }
     setRevealStage(0);
     setIlluminatedCount(0);
-    const lead = window.setTimeout(() => setRevealStage(1), FUND_CINEMATIC_TIMING.leadRevealMs);
-    const amount = window.setTimeout(() => setRevealStage(2), FUND_CINEMATIC_TIMING.counterStartMs);
-    return () => { window.clearTimeout(lead); window.clearTimeout(amount); };
+    const subtitleTimer = window.setTimeout(() => setRevealStage(1), FUND_CINEMATIC_TIMING.leadRevealMs);
+    const membersTimer = window.setTimeout(
+      () => setRevealStage(4),
+      FUND_CINEMATIC_TIMING.counterStartMs + FUND_CINEMATIC_TIMING.portraitsDelayMs,
+    );
+    return () => {
+      window.clearTimeout(subtitleTimer);
+      window.clearTimeout(membersTimer);
+    };
   }, [beneficiaryCount, cinematic, isReducedMotion]);
-
-  const handleCounterComplete = useCallback((done: boolean) => {
-    if (done && cinematic && !isReducedMotion()) setRevealStage(stage => Math.max(stage, 3));
-  }, [cinematic, isReducedMotion]);
-
-  useEffect(() => {
-    if (!cinematic || revealStage !== 3) return;
-    const timer = window.setTimeout(() => setRevealStage(4), FUND_CINEMATIC_TIMING.portraitsDelayMs);
-    return () => window.clearTimeout(timer);
-  }, [cinematic, revealStage]);
 
   useEffect(() => {
     if (!cinematic || revealStage !== 4) return;
@@ -238,8 +240,8 @@ export default function MissionBriefing({
     return () => window.clearTimeout(timer);
   }, [cinematic, isReducedMotion, onComplete, revealStage]);
 
-  const fundingCue = revealStage === 1 ? 'mission' : revealStage === 2 ? 'funding'
-    : isReducedMotion() && revealStage === 5 ? 'funding' : '';
+  const fundingCue = revealStage === 1 ? 'mission'
+    : isReducedMotion() && revealStage === 5 ? 'mission' : '';
   const playedFundingCues = useRef(new Set<string>());
   useLayoutEffect(() => {
     if (!cinematic || !fundingCue || playedFundingCues.current.has(fundingCue)) return;
@@ -254,40 +256,34 @@ export default function MissionBriefing({
   }, [cinematic]);
 
   if (cinematic) {
-    const countLabel = formatBeneficiaryCountLabel(beneficiaryCount);
+    const missionSubtitle = formatFundMissionSubtitle(resolvedTarget, beneficiaryCount);
     return (
       <section
-        className={['mission', 'mission--cinematic', 'mission--fund', fadingOut ? 'mission--fading' : ''].filter(Boolean).join(' ')}
+        className={['mission', 'mission--fund', fadingOut ? 'mission--fading' : ''].filter(Boolean).join(' ')}
         data-cinematic="true"
         data-fund-shot="8"
         data-fading={fadingOut ? 'true' : undefined}
         aria-label="Sisterhood funding mission"
       >
+        <ol className="fund-mission-names" aria-label="Selected Sisterhood beneficiaries">
+          {SISTERHOOD_MEMBERS.filter(member => selectedBeneficiarySet.has(member.id)).map(member => (
+            <li key={member.id} className="fund-mission-name" data-member-id={member.id}>
+              {member.displayName}
+            </li>
+          ))}
+        </ol>
         <div className="fund-mission-stage">
-          <h1 className="mission-statement fund-mission-statement">
-            <span className="mission-lead fund-mission-line" data-visible={revealStage >= 1 ? 'true' : 'false'}>
-              Liquidate
-            </span>
-            <span className="fund-mission-amount" data-visible={revealStage >= 2 ? 'true' : 'false'}>
-              <FundingCounter targetAmount={resolvedTarget} onComplete={handleCounterComplete}
-                reduced={reduced} active={revealStage >= 2} cinematic />
-            </span>
-            <span className="mission-tail fund-mission-line" data-visible={revealStage >= 3 ? 'true' : 'false'}>
-              in Benin Bronzes to fund <strong className="fund-shot8-count">{countLabel}</strong> for <SisterhoodMark />.
-            </span>
+          <h1
+            className="intro-subtitle fund-mission-subtitle"
+            data-visible={revealStage >= 1 ? 'true' : 'false'}
+          >
+            {missionSubtitle}
           </h1>
-          <ol className="fund-mission-names" aria-label="Selected Sisterhood beneficiaries">
-            {SISTERHOOD_MEMBERS.filter(member => selectedBeneficiarySet.has(member.id)).map(member => (
-              <li key={member.id} className="fund-mission-name" data-member-id={member.id}>
-                {member.displayName}
-              </li>
-            ))}
-          </ol>
         </div>
         {playerCount !== null && (
-          <p className="mission-support fund-mission-support" data-visible={revealStage >= 5 ? 'true' : 'false'}>
+          <p className="fund-mission-support" data-visible={revealStage >= 5 ? 'true' : 'false'}>
             <strong>{playerCount.toLocaleString('en-US')}</strong>{' '}
-            {playerCount === 1 ? <>player supports <SisterhoodMark />’s BBLs.</> : <>players support <SisterhoodMark />’s BBLs.</>}
+            {playerCount === 1 ? 'player supports SB²’s BBLs.' : 'players support SB²’s BBLs.'}
           </p>
         )}
         {onSkip && !fadingOut && (

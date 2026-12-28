@@ -244,25 +244,52 @@ test('a vehicle blocks a street sign until it moves, while a high sign stays vis
   assert.equal(canRead([9, 1.35, 0], poster), false);
 });
 
-test('the gameplay camera keeps clear of a turning bus and a CUPID, then restores zoom', () => {
+test('passing vehicles do not auto-zoom the gameplay camera, while solid walls clamp above a safe minimum boom', () => {
   const bus = { type: 'bus', x: 0, z: -4, a: Math.PI / 4, width: 1.86, length: 4.15 };
   const traffic = [];
   const motion = fixture(traffic);
   const framing = motion.camera(0.025);
   const focus = [0, 1.8 * 0.59, 0];
   traffic.push(bus);
-  let view = motion.camera(0.025);
-  assert.equal(motion.vehicleCameraCast(focus, [view.x, view.y, view.z], bus), 1);
-  assert.ok(view.distance < framing.distance);
+  const duringTraffic = motion.camera(0.025);
+  // Passing traffic must keep the gameplay camera steady instead of zooming in and out.
+  close(duringTraffic.distance, framing.distance);
+  assert.equal(duringTraffic.yaw, framing.yaw);
+  // vehicleCameraCast still detects occlusion for sign-reading line-of-sight checks.
+  assert.ok(motion.vehicleCameraCast(focus, [duringTraffic.x, duringTraffic.y, duringTraffic.z], bus) < 1);
 
-  traffic.pop();
-  assert.ok(motion.camera(0.025).distance > view.distance);
-  const cupid = [-0.65, 0, -3, 0.65, 2.6, -2];
-  view = motion.camera(0.025, [cupid]);
-  assert.equal(motion.cameraCast(focus, [view.x, view.y, view.z], [cupid]), 1);
+  // Explicit solid obstacle boxes still keep the camera clear and recover smoothly.
+  const wall = [-20, 0, -5, 20, 20, -4];
+  const wallView = motion.camera(0.025, [wall]);
+  assert.ok(wallView.z > -4 && wallView.distance < framing.distance);
   const restored = motion.camera(0.025);
-  assert.ok(restored.distance >= view.distance);
+  assert.ok(restored.distance > wallView.distance && restored.distance < framing.distance);
   assert.equal(restored.yaw, framing.yaw);
+
+  // Even flush against a solid wall, the boom enforces a minimum floor so the camera never clips inside Venus.
+  const tightWall = [-20, 0, -0.5, 20, 20, -0.1];
+  const tightView = motion.camera(0.025, [tightWall]);
+  assert.ok(tightView.distance >= 1.39, `minimum boom floor should keep camera out of Venus (got ${tightView.distance})`);
+});
+
+test('walking parallel right outside a solid wall keeps full camera distance without collapsing', () => {
+  const houseWall = [8.1, 0, -20, 13.0, 5.0, 20];
+  const motion = fixture([], { cameraObstacles: [houseWall], worldScale: 16.0 });
+  // Stand 0.08 su outside the facade (inside cameraRadius padding) and look north parallel to the wall.
+  motion.reset(8.02, 0, 0, 0);
+  const view = motion.camera(0.025);
+  const open = fixture([], { cameraObstacles: [], worldScale: 16.0 });
+  open.reset(8.02, 0, 0, 0);
+  close(view.distance, open.camera(0.025).distance);
+});
+
+test('igun-street and idia-player exclude thin street clutter, canopies, and patrolling CUPIDs from gameplay camera boom', () => {
+  const streetSource = require('node:fs').readFileSync('public/episode-one/igun-street.js', 'utf8');
+  const playerSource = require('node:fs').readFileSync('public/episode-one/idia-player.js', 'utf8');
+  assert.match(streetSource, /const gameplayCameraObstacles = buildCameraObstacles\(false, false\);/);
+  assert.match(streetSource, /cameraObstacles:\s*gameplayCameraObstacles/);
+  assert.doesNotMatch(playerSource, /motion\.camera\([^)]*cameraBoxes/);
+  assert.doesNotMatch(playerSource, /motion\.cameraPose\([^)]*cameraBoxes/);
 });
 
 test('reading a bus or keke selects its own artwork when the rear window is in view', () => {

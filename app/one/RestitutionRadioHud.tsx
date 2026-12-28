@@ -127,20 +127,35 @@ export default function RestitutionRadioHud({
       onPointerDown={event => event.stopPropagation()}
       onClick={event => event.stopPropagation()}
       onKeyDown={event => {
-        event.stopPropagation();
-        if (event.key === 'Escape') { setExpanded(false); setPowerExpanded(false); toggle.current?.focus(); }
+        if (event.key === 'Escape' && (expanded || powerExpanded)) {
+          event.preventDefault();
+          event.stopPropagation();
+          setExpanded(false);
+          setPowerExpanded(false);
+          (document.activeElement as HTMLElement | null)?.blur?.();
+          return;
+        }
+        if ((event.target as HTMLElement | null)?.matches?.('input[type="range"]') &&
+            ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) {
+          event.stopPropagation();
+        }
       }}
       aria-label={`Restitution FM, ${offAir ? 'off air due to power outage' : paused ? 'broadcast paused' : 'broadcasting'}`}
     >
       <button type="button" className="nepa-power-status" data-powered={!offAir} data-tutorial-hud="nepa"
-        aria-expanded={powerExpanded} aria-controls={powerPanelId} onClick={() => setPowerExpanded(value => !value)}>
+        aria-expanded={powerExpanded} aria-controls={powerPanelId}
+        onClick={event => {
+          setPowerExpanded(value => !value);
+          if (event.detail > 0) event.currentTarget.blur();
+        }}>
         <svg className="nepa-power-icon" viewBox="0 0 20 20" aria-hidden="true">
           <path d="M11.7 1.5 4.8 10h4.1l-.7 8.5 7-9h-4.1z" fill="currentColor" />
           {offAir && <path d="M2.5 17.5 17.5 2.5" fill="none" stroke="currentColor" strokeWidth="2.1"
             strokeLinecap="round" />}
         </svg>
-        <span role="status" aria-live="polite" aria-atomic="true"><span className="nepa-power-label">NEPA · </span>
-        <span className="nepa-power-state">{offAir ? 'Power outage' : 'Power on'}</span></span>
+        <span role="status" aria-live="polite" aria-atomic="true" className="nepa-power-state">
+          {offAir ? 'Power off' : 'Power on'}
+        </span>
       </button>
       {powerExpanded && <section id={powerPanelId} className="nepa-history-panel" data-tutorial-hud="nepa" aria-label="Power Supply History">
         <h3>Power Supply History</h3>
@@ -152,7 +167,10 @@ export default function RestitutionRadioHud({
         <PowerChart history={powerHistory} />
       </section>}
       <button ref={toggle} type="button" className="radio-toggle" aria-expanded={expanded}
-        aria-controls={panelId} onClick={() => setExpanded(value => !value)}>
+        aria-controls={panelId} onClick={event => {
+          setExpanded(value => !value);
+          if (event.detail > 0) event.currentTarget.blur();
+        }}>
         <svg className="radio-signal" data-tutorial-hud="radio nepa" viewBox="0 0 28 24" fill="none"
           stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true">
           <circle cx="14" cy="12" r="1.5" fill="currentColor" stroke="none" />
@@ -170,14 +188,20 @@ export default function RestitutionRadioHud({
       </button>
       {expanded && <div id={panelId} className="radio-expanded" data-tutorial-hud="radio">
         {selected && <button type="button" className="radio-ticker" aria-label={`Next broadcast announcement. ${selected.text}`}
-          onClick={() => advance()}>
+          onClick={event => {
+            advance();
+            if (event.detail > 0) event.currentTarget.blur();
+          }}>
           {view.previous && <span key={`out-${view.revision}`} className="radio-ticker-outgoing" aria-hidden="true"
             data-latest={view.previous.broadcastId === latestId}>{view.previous.text}</span>}
           <span key={`in-${view.revision}`} className="radio-ticker-incoming" data-latest={selected.broadcastId === latestId}>{selected.text}</span>
         </button>}
         <div className="radio-volume-row">
           <button type="button" className="radio-mute" aria-label={level === 0 ? 'Unmute radio' : 'Mute radio'}
-            aria-pressed={level === 0} onClick={() => changeVolume(level === 0 ? lastAudibleLevel.current : 0)}>
+            aria-pressed={level === 0} onClick={event => {
+              changeVolume(level === 0 ? lastAudibleLevel.current : 0);
+              if (event.detail > 0) event.currentTarget.blur();
+            }}>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"
               strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M3 9h4l5-4v14l-5-4H3Z" />

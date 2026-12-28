@@ -1,0 +1,255 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { createVenusSquatPose } from '../public/episode-one/venus-squat-pose.js';
+
+// Minimal Three.js Vector3 / Quaternion / Object3D math stub for deterministic skeleton unit tests.
+class Vector3 {
+  constructor(x = 0, y = 0, z = 0) { this.x = x; this.y = y; this.z = z; }
+  set(x, y, z) { this.x = x; this.y = y; this.z = z; return this; }
+  copy(v) { this.x = v.x; this.y = v.y; this.z = v.z; return this; }
+  clone() { return new Vector3(this.x, this.y, this.z); }
+  add(v) { this.x += v.x; this.y += v.y; this.z += v.z; return this; }
+  sub(v) { this.x -= v.x; this.y -= v.y; this.z -= v.z; return this; }
+  lengthSq() { return this.x * this.x + this.y * this.y + this.z * this.z; }
+  length() { return Math.sqrt(this.lengthSq()); }
+  normalize() { const l = this.length() || 1; this.x /= l; this.y /= l; this.z /= l; return this; }
+  dot(v) { return this.x * v.x + this.y * v.y + this.z * v.z; }
+  applyQuaternion(q) {
+    const { x, y, z } = this;
+    const { x: qx, y: qy, z: qz, w: qw } = q;
+    const ix = qw * x + qy * z - qz * y;
+    const iy = qw * y + qz * x - qx * z;
+    const iz = qw * z + qx * y - qy * x;
+    const iw = -qx * x - qy * y - qz * z;
+    this.x = ix * qw + iw * -qx + iy * -qz - iz * -qy;
+    this.y = iy * qw + iw * -qy + iz * -qx - ix * -qz;
+    this.z = iz * qw + iw * -qz + ix * -qy - iy * -qx;
+    return this;
+  }
+}
+
+class Quaternion {
+  constructor(x = 0, y = 0, z = 0, w = 1) { this.x = x; this.y = y; this.z = z; this.w = w; }
+  copy(q) { this.x = q.x; this.y = q.y; this.z = q.z; this.w = q.w; return this; }
+  clone() { return new Quaternion(this.x, this.y, this.z, this.w); }
+  invert() { this.x = -this.x; this.y = -this.y; this.z = -this.z; return this; }
+  normalize() {
+    const l = Math.hypot(this.x, this.y, this.z, this.w) || 1;
+    this.x /= l; this.y /= l; this.z /= l; this.w /= l;
+    return this;
+  }
+  multiply(q) { return this.multiplyQuaternions(this, q); }
+  premultiply(q) { return this.multiplyQuaternions(q, this); }
+  multiplyQuaternions(a, b) {
+    const { x: ax, y: ay, z: az, w: aw } = a;
+    const { x: bx, y: by, z: bz, w: bw } = b;
+    this.x = aw * bx + ax * bw + ay * bz - az * by;
+    this.y = aw * by - ax * bz + ay * bw + az * bx;
+    this.z = aw * bz + ax * by - ay * bx + az * bw;
+    this.w = aw * bw - ax * bx - ay * by - az * bz;
+    return this;
+  }
+  setFromAxisAngle(axis, angle) {
+    const half = angle * 0.5;
+    const s = Math.sin(half);
+    this.x = axis.x * s;
+    this.y = axis.y * s;
+    this.z = axis.z * s;
+    this.w = Math.cos(half);
+    return this;
+  }
+  setFromUnitVectors(from, to) {
+    let r = from.dot(to) + 1;
+    if (r < 1e-6) {
+      r = 0;
+      if (Math.abs(from.x) > Math.abs(from.z)) {
+        this.x = -from.y; this.y = from.x; this.z = 0; this.w = r;
+      } else {
+        this.x = 0; this.y = -from.z; this.z = from.y; this.w = r;
+      }
+    } else {
+      this.x = from.y * to.z - from.z * to.y;
+      this.y = from.z * to.x - from.x * to.z;
+      this.z = from.x * to.y - from.y * to.x;
+      this.w = r;
+    }
+    return this.normalize();
+  }
+  slerp(qb, t) {
+    if (t <= 0) return this;
+    if (t >= 1) return this.copy(qb);
+    let { x, y, z, w } = this;
+    let { x: bx, y: by, z: bz, w: bw } = qb;
+    let cosHalf = x * bx + y * by + z * bz + w * bw;
+    if (cosHalf < 0) {
+      bx = -bx; by = -by; bz = -bz; bw = -bw;
+      cosHalf = -cosHalf;
+    }
+    if (cosHalf >= 0.9999) {
+      this.x = x + (bx - x) * t;
+      this.y = y + (by - y) * t;
+      this.z = z + (bz - z) * t;
+      this.w = w + (bw - w) * t;
+      return this.normalize();
+    }
+    const halfTheta = Math.acos(cosHalf);
+    const sinHalf = Math.sqrt(1 - cosHalf * cosHalf);
+    const rA = Math.sin((1 - t) * halfTheta) / sinHalf;
+    const rB = Math.sin(t * halfTheta) / sinHalf;
+    this.x = x * rA + bx * rB;
+    this.y = y * rA + by * rB;
+    this.z = z * rA + bz * rB;
+    this.w = w * rA + bw * rB;
+    return this;
+  }
+}
+
+class Node {
+  constructor(name, isBone = false, pos = [0, 0, 0], quat = [0, 0, 0, 1]) {
+    this.name = name;
+    this.isBone = isBone;
+    this.position = new Vector3(...pos);
+    this.quaternion = new Quaternion(...quat);
+    this.children = [];
+    this.parent = null;
+    this._worldPos = new Vector3();
+    this._worldQuat = new Quaternion();
+  }
+  add(...children) {
+    for (const c of children) {
+      c.parent = this;
+      this.children.push(c);
+    }
+    return this;
+  }
+  traverse(fn) {
+    fn(this);
+    for (const c of this.children) c.traverse(fn);
+  }
+  updateMatrixWorld() {
+    if (this.parent) {
+      this._worldPos.copy(this.position).applyQuaternion(this.parent._worldQuat).add(this.parent._worldPos);
+      this._worldQuat.multiplyQuaternions(this.parent._worldQuat, this.quaternion);
+    } else {
+      this._worldPos.copy(this.position);
+      this._worldQuat.copy(this.quaternion);
+    }
+    for (const c of this.children) c.updateMatrixWorld();
+  }
+  getWorldPosition(out) { return out.copy(this._worldPos); }
+  getWorldQuaternion(out) { return out.copy(this._worldQuat); }
+}
+
+const THREE_STUB = { Vector3, Quaternion };
+
+function buildVenusBipedRig() {
+  // Exact bone names and rest transforms from biped-optimized.glb.
+  const root = new Node('playerRoot', false);
+  const visual = new Node('visual', false);
+  root.add(visual);
+
+  const hips = new Node('root.x', true, [0.028, 1.154, 0.018], [0, 0, 0, 1]);
+  const s1 = new Node('spine_01.x', true, [0, 0.143, 0], [0, 0, 0, 1]);
+  const s2 = new Node('spine_02.x', true, [0, 0.092, 0], [-0.004, 0, 0, 1]);
+  const s3 = new Node('spine_03.x', true, [0, 0.11, 0], [-0.036, 0, 0.01, 0.999]);
+  const neck = new Node('neck.x', true, [0, 0.233, 0], [0.039, 0, -0.01, 0.999]);
+  const head = new Node('head.x', true, [0, 0.043, 0], [0.001, 0, 0, 1]);
+  hips.add(s1); s1.add(s2); s2.add(s3); s3.add(neck); neck.add(head);
+
+  const thighL = new Node('thigh_stretch.l', true, [0.119, 0.077, 0], [0.71, 0.06, 0.702, 0.02]);
+  const shinL = new Node('leg_stretch.l', true, [0, 0.433, 0], [0, 0, 0.214, 0.977]);
+  const footL = new Node('foot.l', true, [0, 0.569, 0], [0.221, 0.669, -0.26, 0.66]);
+  const toesL = new Node('toes_01.l', true, [0, 0.209, 0], [0, -0.88, -0.475, 0]);
+  hips.add(thighL); thighL.add(shinL); shinL.add(footL); footL.add(toesL);
+
+  const thighR = new Node('thigh_stretch.r', true, [-0.134, 0.074, 0], [0.692, -0.044, -0.72, 0.036]);
+  const shinR = new Node('leg_stretch.r', true, [0, 0.432, 0], [0, 0, -0.208, 0.978]);
+  const footR = new Node('foot.r', true, [0, 0.549, 0], [0.195, -0.665, 0.25, 0.676]);
+  const toesR = new Node('toes_01.r', true, [0, 0.213, 0], [0.031, 0.88, 0.474, 0.018]);
+  hips.add(thighR); thighR.add(shinR); shinR.add(footR); footR.add(toesR);
+
+  const shL = new Node('shoulder.l', true, [0.032, 0.145, -0.044], [-0.489, -0.471, -0.519, 0.52]);
+  const uArmL = new Node('arm_stretch.l', true, [0, 0.135, 0], [-0.588, -0.01, 0.009, 0.809]);
+  const fArmL = new Node('forearm_stretch.l', true, [0, 0.255, 0], [0, 0, -0.155, 0.988]);
+  const handL = new Node('hand.l', true, [0, 0.268, 0], [-0.046, 0.023, 0.079, 0.996]);
+  s3.add(shL); shL.add(uArmL); uArmL.add(fArmL); fArmL.add(handL);
+
+  const shR = new Node('shoulder.r', true, [-0.041, 0.148, -0.06], [-0.469, 0.491, 0.52, 0.519]);
+  const uArmR = new Node('arm_stretch.r', true, [0, 0.135, 0], [-0.587, 0.019, 0.001, 0.809]);
+  const fArmR = new Node('forearm_stretch.r', true, [0, 0.255, 0], [0, 0, 0.177, 0.984]);
+  const handR = new Node('hand.r', true, [0, 0.282, 0], [-0.098, 0.003, -0.127, 0.987]);
+  s3.add(shR); shR.add(uArmR); uArmR.add(fArmR); fArmR.add(handR);
+
+  visual.add(hips);
+  root.updateMatrixWorld();
+
+  return {
+    root,
+    character: { variant: 'B', visual, motionVisual: visual, neckBone: neck, headBone: head },
+    bones: { hips, s1, s2, s3, neck, head, thighL, shinL, footL, toesL, thighR, shinR, footR, toesR, uArmL, fArmL, handL, uArmR, fArmR, handR },
+  };
+}
+
+test('createVenusSquatPose folds Venus biped knees deep, lowers hips relative to feet, keeps feet planted, and restores cleanly', () => {
+  const { root, character, bones } = buildVenusBipedRig();
+  const squat = createVenusSquatPose(THREE_STUB, root, character);
+  assert.equal(squat.supported, true);
+
+  const standHipY = bones.hips.getWorldPosition(new Vector3()).y;
+  const standFootLY = bones.footL.getWorldPosition(new Vector3()).y;
+  const standHeightAboveAnkle = standHipY - standFootLY;
+  const standThighLQuat = bones.thighL.quaternion.clone();
+
+  // Blend into full squat (reducedMotion snaps immediately for exact pose inspection).
+  const weight = squat.update({ delta: 0.016, squatting: true, moving: false, reducedMotion: true });
+  assert.equal(weight, 1);
+  root.updateMatrixWorld();
+
+  const squatHipPos = bones.hips.getWorldPosition(new Vector3());
+  const squatKneeL = bones.shinL.getWorldPosition(new Vector3());
+  const squatKneeR = bones.shinR.getWorldPosition(new Vector3());
+  const squatFootL = bones.footL.getWorldPosition(new Vector3());
+  const squatFootR = bones.footR.getWorldPosition(new Vector3());
+  const squatToesL = bones.toesL.getWorldPosition(new Vector3());
+
+  // Hips drop substantially closer to ankles (deep athletic squat, ~0.5–0.65m drop on 1.8m rig).
+  const squatHeightAboveAnkle = squatHipPos.y - squatFootL.y;
+  assert.ok(
+    standHeightAboveAnkle - squatHeightAboveAnkle > 0.45,
+    `expected deep hip drop (>0.45), got ${(standHeightAboveAnkle - squatHeightAboveAnkle).toFixed(3)}`,
+  );
+
+  // Knees project forward (+Z) ahead of hips and spread slightly outward (+/-X).
+  assert.ok(squatKneeL.z > squatHipPos.z + 0.3, 'left knee should project forward in squat');
+  assert.ok(squatKneeR.z > squatHipPos.z + 0.3, 'right knee should project forward in squat');
+  assert.ok(squatKneeL.x > squatKneeR.x + 0.4, 'knees should splay naturally outward');
+
+  // Ankles tuck back behind knees under the center of mass, and toes stay flat below ankles.
+  assert.ok(squatFootL.z < squatKneeL.z - 0.25, 'left ankle should fold back behind knee');
+  assert.ok(squatFootR.z < squatKneeR.z - 0.25, 'right ankle should fold back behind knee');
+  assert.ok(squatToesL.y < squatFootL.y - 0.12, 'foot should remain planted flat, not dangling');
+
+  // Restoring before the next mixer update returns bones to exact original quaternions.
+  squat.restore();
+  assert.ok(Math.abs(bones.thighL.quaternion.x - standThighLQuat.x) < 1e-6);
+  assert.ok(Math.abs(bones.thighL.quaternion.w - standThighLQuat.w) < 1e-6);
+
+  // Smoothly blends back to standing when leaving a vehicle roof.
+  squat.update({ delta: 0.016, squatting: true, reducedMotion: true });
+  squat.restore();
+  const midWeight = squat.update({ delta: 0.05, squatting: false, reducedMotion: false });
+  assert.ok(midWeight > 0 && midWeight < 1, 'should smoothly ease out of squat when jumping off vehicle');
+});
+
+test('idia-player wires vehicle-roof squat pose cleanly before alignShoesToGround and restores before mixer.update', () => {
+  const source = readFileSync('public/episode-one/idia-player.js', 'utf8');
+  assert.match(source, /import \{ createVenusSquatPose \} from '\.\/venus-squat-pose\.js';/);
+  const restoreIdx = source.indexOf('squatPose?.restore();');
+  const mixerIdx = source.indexOf('character.mixer.update(step * tranceScale);');
+  const updateIdx = source.indexOf('squatPose?.update({');
+  const alignIdx = source.indexOf('alignShoesToGround();', updateIdx);
+  assert.ok(restoreIdx > 0 && restoreIdx < mixerIdx, 'squatPose.restore() must run before mixer.update()');
+  assert.ok(updateIdx > mixerIdx && updateIdx < alignIdx, 'squatPose.update() must run after mixer.update() and before alignShoesToGround()');
+  assert.match(source, /squatting:\s*Boolean\(player\.ride\)/);
+});

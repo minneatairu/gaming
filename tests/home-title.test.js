@@ -57,6 +57,11 @@ const auctionImports = {
   '@/lib/sisterhood': sisterhoodModule,
   '../auctioneer/proceeds': load('app/auctioneer/proceeds.ts', {}),
   './Runway': { default: () => null },
+  './titleStart': load('app/one/titleStart.ts', {}),
+  './loadingScreenAssets': load('app/one/loadingScreenAssets.ts', {}),
+  './LoadingScreen': load('app/one/LoadingScreen.tsx', {
+    './loadingScreenAssets': load('app/one/loadingScreenAssets.ts', {}),
+  }),
   './IntroCinematicOverlay': introCinematicOverlay,
   './CinematicLetterbox': load('app/one/CinematicLetterbox.tsx', {}),
   '../../public/episode-one/intro-cinematic': introCinematicModule,
@@ -87,7 +92,7 @@ const auctionImports = {
   '../auctioneer/items.json': { default: require('../app/auctioneer/items.json') },
 };
 
-test('home renders Episode One with its stylesheet, title and Play button', () => {
+test('home renders Episode One with its stylesheet, title, pulsing start prompt, and bottom links', () => {
   const entry = load('app/one/EpisodeEntry.tsx', {
     ...auctionImports,
     '@/lib/title-theme': load('lib/title-theme.ts', {}),
@@ -100,11 +105,13 @@ test('home renders Episode One with its stylesheet, title and Play button', () =
   assert.equal(home.default, episode.default);
   const html = renderToStaticMarkup(React.createElement(home.default));
   assert.match(html, /episode-entry-scene/);
-  assert.match(html, /<h1 class="intro-title" aria-label="Unconditionally Yours"><span>Unconditionally Yours<\/span><\/h1>.*<nav class="title-menu" aria-label="Main menu">.*Play.*How to Play.*About.*<\/nav>/);
-  assert.match(html, /<button[^>]*class="game-menu-option"[^>]*data-custom-sound="true"[^>]*data-selected="true"[^>]*aria-current="true"[^>]*id="title-play"[^>]*>.*Play<\/span><\/button>/);
-  assert.match(html, /<button[^>]*class="game-menu-option"[^>]*data-custom-sound="true"[^>]*id="title-how-to-play"/);
-  assert.doesNotMatch(html, /data-selected="true"[^>]*id="title-how-to-play"/);
-  assert.doesNotMatch(html, /data-selected="true"[^>]*id="title-about"/);
+  assert.match(
+    html,
+    /<h1 class="intro-title" aria-label="Unconditionally Yours"><span class="intro-title-line intro-title-line--top">Unconditionally<\/span><span class="intro-title-line intro-title-line--bottom">Yours<\/span><\/h1>/,
+  );
+  assert.match(html, /<button[^>]*id="title-play"[^>]*class="title-start-prompt"[^>]*data-revealed="false"[^>]*>PRESS ANY KEY TO START<\/button>/);
+  assert.match(html, /<nav class="title-footer-links" aria-label="Game information"[^>]*>[\s\S]*id="title-how-to-play"[^>]*class="title-footer-link"[^>]*>How to Play<\/button>[\s\S]*id="title-about"[^>]*class="title-footer-link"[^>]*>About<\/button>[\s\S]*<\/nav>/);
+  assert.doesNotMatch(html, /class="title-menu"/);
   assert.doesNotMatch(html, /title-menu-primary|title-menu-secondary/);
   assert.match(html, /© 2027 Minne Atairu/);
   assert.match(html, /v0\.5\.0 · ALPHA/);
@@ -114,6 +121,192 @@ test('home renders Episode One with its stylesheet, title and Play button', () =
   assert.doesNotMatch(html, /Opponents of repatriation/);
   assert.doesNotMatch(html, /episode-entry-portrait/);
   assert.doesNotMatch(html, /optimized/i);
+});
+
+test('title start helpers detect controllers and protect About and How to Play navigation', () => {
+  const { detectControllerKind, getTitleStartPrompt, isTitleStartKey, shouldIgnoreTitleStartTarget } = auctionImports['./titleStart'];
+  assert.equal(getTitleStartPrompt(detectControllerKind([])), 'PRESS ANY KEY TO START');
+  assert.equal(getTitleStartPrompt(detectControllerKind([{ connected: true, id: 'Xbox Wireless Controller (STANDARD GAMEPAD)' }])), 'PRESS A TO START');
+  assert.equal(getTitleStartPrompt(detectControllerKind([{ connected: true, id: 'DualSense Wireless Controller (054c-0ce6)' }])), 'PRESS ✕ TO START');
+  assert.equal(getTitleStartPrompt(detectControllerKind([{ connected: true, id: 'Nintendo Switch Pro Controller' }])), 'PRESS A TO START');
+  assert.equal(getTitleStartPrompt(detectControllerKind([{ connected: false, id: 'Xbox Wireless Controller' }])), 'PRESS ANY KEY TO START');
+
+  // Regular keys start the game; navigation/modifier/system keys do not.
+  assert.equal(isTitleStartKey({ key: ' ', code: 'Space', ctrlKey: false, metaKey: false, altKey: false, repeat: false, defaultPrevented: false }), true);
+  assert.equal(isTitleStartKey({ key: 'Enter', code: 'Enter', ctrlKey: false, metaKey: false, altKey: false, repeat: false, defaultPrevented: false }), true);
+  assert.equal(isTitleStartKey({ key: 'a', code: 'KeyA', ctrlKey: false, metaKey: false, altKey: false, repeat: false, defaultPrevented: false }), true);
+  assert.equal(isTitleStartKey({ key: 'Tab', code: 'Tab', ctrlKey: false, metaKey: false, altKey: false, repeat: false, defaultPrevented: false }), false);
+  assert.equal(isTitleStartKey({ key: 'Escape', code: 'Escape', ctrlKey: false, metaKey: false, altKey: false, repeat: false, defaultPrevented: false }), false);
+  assert.equal(isTitleStartKey({ key: 'Shift', code: 'ShiftLeft', ctrlKey: false, metaKey: false, altKey: false, repeat: false, defaultPrevented: false }), false);
+  assert.equal(isTitleStartKey({ key: 'r', code: 'KeyR', ctrlKey: false, metaKey: true, altKey: false, repeat: false, defaultPrevented: false }), false);
+
+  // Focusing or interacting with footer links or dialogs never starts gameplay.
+  const footerLink = { closest: selector => (selector.includes('.title-footer-links') ? {} : null) };
+  const startPrompt = { closest: () => null };
+  assert.equal(shouldIgnoreTitleStartTarget(footerLink, null), true);
+  assert.equal(shouldIgnoreTitleStartTarget(null, footerLink), true);
+  assert.equal(shouldIgnoreTitleStartTarget(startPrompt, startPrompt), false);
+
+  const { computeMatchedLineFontSize } = auctionImports['./titleStart'];
+  assert.equal(computeMatchedLineFontSize(900, 300, 100), 300);
+  assert.equal(Math.round(computeMatchedLineFontSize(825, 300, 100)), 275);
+  assert.equal(computeMatchedLineFontSize(0, 300, 100), null);
+  assert.equal(computeMatchedLineFontSize(900, 0, 100), null);
+
+  const css = fs.readFileSync('app/one/episode-one.css', 'utf8');
+  const bottomRule = css.match(/\.intro-title-line--bottom\s*\{[^}]*\}/);
+  assert.ok(bottomRule, 'bottom title line CSS rule must exist');
+  assert.match(bottomRule[0], /font-size:\s*var\(--intro-title-bottom-size/);
+  assert.doesNotMatch(bottomRule[0], /scaleX|letter-spacing/);
+});
+
+test('loading screen displays only a smooth blinking LOADING... label centered in the bottom letterbox bar over the uninterrupted walking-leg scene', () => {
+  const {
+    LOADING_MIN_DISPLAY_MS,
+    LOADING_FADE_IN_MS,
+    LOADING_FADE_OUT_MS,
+  } = auctionImports['./loadingScreenAssets'];
+  const LoadingScreen = auctionImports['./LoadingScreen'].default;
+  const css = fs.readFileSync('app/one/episode-one.css', 'utf8');
+  const entry = fs.readFileSync('app/one/EpisodeEntry.tsx', 'utf8');
+
+  assert.equal(LOADING_MIN_DISPLAY_MS, 2500);
+  assert.equal(LOADING_FADE_IN_MS, 300);
+  assert.equal(LOADING_FADE_OUT_MS, 500);
+
+  const html = renderToStaticMarkup(React.createElement(LoadingScreen));
+  assert.match(html, /class="loading-screen"/);
+  assert.match(html, /class="loading-bar-slot"[^>]*><span class="loading-label">LOADING<\/span><\/div>/);
+  assert.doesNotMatch(html, /LOADING\.\.\.|loading-slides|loading-slide|loading-scrim|loading-tip|loading-spinner|loading-brand-logo|<img|<svg|role="progressbar"/);
+
+  // Title-to-loading keeps Runway and leopard-print background running uninterrupted, while fading both out into the cinematic.
+  assert.match(entry, /\{\(screen === 'title' \|\| screen === 'loading'\) && <Runway visible \/>\}/);
+  assert.match(css, /\.episode-entry\[data-leaving\]:not\(\[data-leaving="loading"\]\) > \.runway\s*\{/);
+  assert.match(css, /\.episode-entry\[data-leaving="cinematic"\] > \.runway,\s*\.episode-entry\[data-leaving="cinematic"\] > \.prologue-page\[data-screen="loading"\]\s*\{\s*animation:\s*loading-fade-out 500ms ease-in-out forwards;\s*\}/);
+  assert.match(css, /animation:\s*loading-fade-in 300ms ease-out both/);
+  assert.doesNotMatch(css, /\.episode-entry\[data-loading="true"\]::before/);
+  assert.match(css, /\.loading-bar-slot\s*\{[^}]*inset:\s*auto 0 0 0;[^}]*height:\s*var\(--bbl-letterbox-height,\s*9%\);[^}]*display:\s*flex;[^}]*align-items:\s*center;[^}]*justify-content:\s*center;/s);
+  assert.match(css, /\.loading-label\s*\{[^}]*color:\s*#faf4e8;[^}]*font-size:\s*clamp\(0\.85rem,\s*min\(1\.45vw,\s*2\.2dvh\),\s*1\.15rem\);[^}]*font-weight:\s*700;[^}]*letter-spacing:\s*0\.26em;[^}]*text-transform:\s*uppercase;/s);
+  assert.match(css, /@keyframes loading-text-blink\s*\{\s*0%,\s*100%\s*\{\s*opacity:\s*0\.96;\s*\}\s*50%\s*\{\s*opacity:\s*0\.24;\s*\}\s*\}/);
+  assert.match(css, /\.loading-screen:not\(\[data-reduced\]\) \.loading-label\s*\{\s*animation:\s*loading-text-blink 2\.6s ease-in-out infinite;\s*\}/);
+});
+
+test('slower devices stay on the loading screen past 2.5s and proceed immediately when assets finish with no second 2.5s delay', async () => {
+  const state = [];
+  let cursor;
+  const effects = [];
+  const hooks = {
+    useCallback: callback => callback,
+    useId: () => ':slow:',
+    useLayoutEffect(effect) { effects.push(effect); },
+    useRef: initial => state[cursor++] ??= { current: initial ?? null },
+    useEffect(effect) { effects.push(effect); },
+    useState(initial) {
+      const index = cursor++;
+      if (!(index in state)) state[index] = initial;
+      return [state[index], value => { state[index] = typeof value === 'function' ? value(state[index]) : value; }];
+    },
+  };
+  const overlayHooks = {
+    useCallback: callback => callback,
+    useId: () => ':slow:',
+    useLayoutEffect() {},
+    useRef: initial => ({ current: initial ?? null }),
+    useEffect() {},
+    useState: initial => [initial, () => {}],
+  };
+  let resolveReady;
+  const slowReady = new Promise(resolve => { resolveReady = resolve; });
+  const fakeSceneModule = {
+    ready: slowReady,
+    beginEpisode() {},
+    startIntroCinematic() {},
+    skipIntroCinematic() {},
+    stopIntroCinematic() {},
+    subscribeIntroCinematic() { return () => {}; },
+  };
+  const timeouts = [];
+  let timerId = 1;
+  const Entry = load('app/one/EpisodeEntry.tsx', {
+    ...auctionImports,
+    react: hooks,
+    './LoadingScreen': load('app/one/LoadingScreen.tsx', {
+      react: overlayHooks,
+      './loadingScreenAssets': auctionImports['./loadingScreenAssets'],
+    }),
+    './IntroCinematicOverlay': load('app/one/IntroCinematicOverlay.tsx', {
+      react: overlayHooks,
+      '../../public/episode-one/preferences': preferencesModule,
+      '../../public/episode-one/intro-cinematic': introCinematicModule,
+    }),
+    '/episode-one.js?v=sb2-street-reveal-v1': fakeSceneModule,
+    '@/lib/title-theme': load('lib/title-theme.ts', {}),
+    '../../public/episode-one/character-shadow': load('public/episode-one/character-shadow.js', {}),
+  }, {
+    window: {
+      location: { search: '', hash: '', hostname: 'localhost', pathname: '/', href: 'http://localhost:3000/' },
+      setTimeout: (fn, delay) => {
+        const id = timerId++;
+        timeouts.push({ id, fn, delay, cleared: false });
+        return id;
+      },
+      clearTimeout: id => {
+        const t = timeouts.find(item => item.id === id);
+        if (t) t.cleared = true;
+      },
+      setInterval: () => 0,
+      clearInterval() {},
+      addEventListener() {},
+      removeEventListener() {},
+    },
+    document: { getElementById: () => null },
+    AbortController, AbortSignal, URLSearchParams, crypto: require('node:crypto'),
+    localStorage: { getItem: () => null, setItem() {} },
+    fetch: async () => ({ ok: true, json: async () => ({ plays: 1 }) }),
+  }).default;
+
+  function render() {
+    cursor = 0;
+    effects.length = 0;
+    return Entry({ children: React.createElement('main') }).props.children;
+  }
+  function findPlay(element = render()[1]) {
+    if (!React.isValidElement(element)) return;
+    if (element.type === 'button' && element.props.id === 'title-play') return element.props.onClick;
+    for (const child of React.Children.toArray(element.props.children)) {
+      const found = findPlay(child);
+      if (found) return found;
+    }
+  }
+
+  render();
+  effects.forEach(effect => effect());
+  findPlay()();
+  render();
+  effects.forEach(effect => effect());
+
+  const minTimers = timeouts.filter(t => t.delay === 2500);
+  assert.equal(minTimers.length, 1);
+
+  // 2.5s elapses BEFORE assets finish: loading screen must stay active.
+  minTimers[0].fn();
+  render();
+  effects.forEach(effect => effect());
+  const [, stillLoading] = render();
+  assert.equal(stillLoading.props['data-loading'], 'true');
+  assert.equal(stillLoading.props['data-cinematic-ready'], undefined);
+
+  // Assets finally finish at t > 2.5s: transitions immediately without scheduling another 2.5s timer.
+  resolveReady();
+  await new Promise(resolve => setImmediate(resolve));
+  render();
+  effects.forEach(effect => effect());
+  const [, prepared] = render();
+  assert.equal(prepared.props['data-cinematic-ready'], 'true');
+  effects.forEach(effect => effect());
+  const [, cinematic] = render();
+  assert.equal(cinematic.props['data-cinematic'], 'true');
+  assert.equal(timeouts.filter(t => t.delay === 2500).length, 1, 'must never add a second 2.5s delay after slow loading finishes');
 });
 
 test('only the two NEPA transition clips are shipped as audio assets', () => {
@@ -179,19 +372,54 @@ test('Play launches the in-engine cinematic, Skip lands on freestanding FUND/HOL
     react: overlayHooks,
     './username': usernameStoreModule,
   });
+  const loadingScreenWithHooks = load('app/one/LoadingScreen.tsx', {
+    react: overlayHooks,
+    './loadingScreenAssets': auctionImports['./loadingScreenAssets'],
+  });
+  let resolveSceneReady;
+  const fakeSceneReady = new Promise(resolve => { resolveSceneReady = resolve; });
+  let beginEpisodeCalls = 0;
+  let introCinematicStarts = 0;
+  const fakeSceneModule = {
+    ready: fakeSceneReady,
+    beginEpisode() { beginEpisodeCalls += 1; },
+    startIntroCinematic() { introCinematicStarts += 1; },
+    skipIntroCinematic() {},
+    stopIntroCinematic() {},
+    subscribeIntroCinematic() { return () => {}; },
+  };
+  const scheduledTimeouts = [];
+  let nextTimerId = 1;
   const Entry = load('app/one/EpisodeEntry.tsx', {
     ...auctionImports,
     '@/components/GameMenu': gameMenuWithHooks,
     react: hooks,
+    './LoadingScreen': loadingScreenWithHooks,
     './IntroCinematicOverlay': overlayWithHooks,
     './username': usernameStoreModule,
     './UsernameCreation': usernameCreationWithHooks,
+    '/episode-one.js?v=sb2-street-reveal-v1': fakeSceneModule,
     '@/lib/title-theme': load('lib/title-theme.ts', {}),
     '../../public/episode-one/character-shadow': load('public/episode-one/character-shadow.js', {}),
   }, {
-    window: { setTimeout: () => 0, clearTimeout() {}, addEventListener() {}, removeEventListener() {} },
+    window: {
+      location: { search: '', hash: '', hostname: 'localhost', pathname: '/', href: 'http://localhost:3000/' },
+      setTimeout: (fn, delay) => {
+        const id = nextTimerId++;
+        scheduledTimeouts.push({ id, fn, delay, cleared: false });
+        return id;
+      },
+      clearTimeout: id => {
+        const entry = scheduledTimeouts.find(t => t.id === id);
+        if (entry) entry.cleared = true;
+      },
+      setInterval: () => 0,
+      clearInterval() {},
+      addEventListener() {},
+      removeEventListener() {},
+    },
     document: { getElementById: id => (id === 'info-modal' ? info : null) },
-    AbortController, AbortSignal, crypto: require('node:crypto'),
+    AbortController, AbortSignal, URLSearchParams, crypto: require('node:crypto'),
     localStorage: {
       getItem: key => key === 'bbl-intro-visitor' ? visitor : key === 'unconditional-username' ? assignedUsername : rememberedChoice,
       setItem: (key, value) => {
@@ -242,13 +470,53 @@ test('Play launches the in-engine cinematic, Skip lands on freestanding FUND/HOL
   assert.match(titleHtml, /bbl-letterbox bbl-letterbox-top/);
   assert.match(titleHtml, /bbl-letterbox bbl-letterbox-bottom/);
 
-  // Clicking Play starts the in-engine opening cinematic (Act 1: 2097 zero-portal) with letterbox bars active.
-  findButton('Play')();
+  // Clicking the start prompt enters the seamless loading screen with letterbox bars active and Runway uninterrupted.
+  findButton('PRESS ANY KEY TO START')();
+  const [loadingScene, loadingSection] = render();
+  effects.forEach(effect => effect());
+  assert.equal(loadingSection.props['data-loading'], 'true');
+  assert.equal(loadingSection.props['data-bbl-cinematic'], 'film', 'loading screen must animate and hold the shared letterbox bars');
+  assert.equal(loadingScene.props['data-preloading'], true);
+  assert.equal(loadingScene.props['data-intro-cinematic'], undefined);
+  assert.equal(loadingScene.props['aria-hidden'], true);
+  assert.equal(loadingScene.props.children.props.value.length, 0, 'auctioneer must not activate during loading');
+  assert.equal(beginEpisodeCalls, 0, 'gameplay must not start during loading');
+  assert.equal(introCinematicStarts, 0, 'opening cinematic must wait until assets finish loading');
+  const minDisplayTimer = scheduledTimeouts.find(t => !t.cleared && t.delay === 2500);
+  assert.ok(minDisplayTimer, 'loading screen must schedule the 2.5s minimum display duration timer once visible');
+  const loadingChildren = React.Children.toArray(loadingSection.props.children);
+  assert.ok(
+    loadingChildren.some(child => React.isValidElement(child) && child.type === auctionImports['./Runway'].default && child.props.visible === true),
+    'Runway walking-leg animation must stay mounted and visible across title and loading',
+  );
+  const loadingHtml = renderToStaticMarkup(loadingSection);
+  assert.match(loadingHtml, /class="loading-screen"/);
+  assert.match(loadingHtml, /class="loading-bar-slot"[^>]*><span class="loading-label">LOADING<\/span><\/div>/);
+  assert.doesNotMatch(loadingHtml, /LOADING\.\.\.|loading-brand-logo|loading-slides|loading-tip|loading-spinner|Bookmark Benin Bronzes|role="progressbar"/);
+
+  // Even when assets finish early (fast device), the loading screen remains visible until the 2.5s minimum elapses.
+  resolveSceneReady();
+  await new Promise(resolve => setImmediate(resolve));
+  render();
+  effects.forEach(effect => effect());
+  const [, stillLoadingSection] = render();
+  assert.equal(stillLoadingSection.props['data-loading'], 'true', 'fast asset load must wait for the 2.5s minimum display duration');
+  assert.equal(stillLoadingSection.props['data-cinematic-ready'], undefined);
+
+  // Once the 2.5s minimum display duration elapses, the opening cinematic is prepared underneath before transitioning.
+  minDisplayTimer.fn();
+  render();
+  effects.forEach(effect => effect());
+  const [preparedScene, preparedSection] = render();
+  assert.equal(preparedSection.props['data-cinematic-ready'], 'true', 'opening cinematic must be prepared before loading fade-out starts');
+  assert.equal(preparedScene.props['data-intro-cinematic'], 'true');
+  effects.forEach(effect => effect());
   const [cinematicScene, cinematicSection] = render();
   assert.equal(cinematicScene.props['data-intro-cinematic'], 'true');
   assert.equal(cinematicScene.props['aria-hidden'], true);
   assert.equal(cinematicSection.props['data-cinematic'], 'true');
   assert.equal(cinematicSection.props['data-bbl-cinematic'], 'film', 'opening cinematic must activate shared bbl-letterbox bars');
+  assert.equal(introCinematicStarts, 1, 'opening cinematic starts once and continues seamlessly across the handoff');
   const openingHtml = renderToStaticMarkup(cinematicSection);
   assert.match(openingHtml, /200 YEARS LATER/);
   assert.match(openingHtml, /2097/);
@@ -282,7 +550,10 @@ test('Play launches the in-engine cinematic, Skip lands on freestanding FUND/HOL
   assert.equal(inactive.props['data-mission-beneficiaries'], undefined, 'HOLD must not initiate a funding mission');
   assert.equal(inactive.props['data-funding-target'], undefined, 'HOLD must not calculate a funding target');
   assert.equal(outcome.props['data-bbl-cinematic'], 'film', 'HOLD outcome sequence must retain letterboxing');
-  assert.match(renderToStaticMarkup(outcome), /class="mission-amount mission-amount--cinematic".*aria-label="You \+ 11" aria-live="polite".*Visitors have chosen to HOLD/);
+  const holdHtml = renderToStaticMarkup(outcome);
+  assert.match(holdHtml, /class="intro-subtitle hold-statement" data-visible="true" aria-live="polite">You &amp; 11 have chosen to keep the Benin Bronzes in the West rather than let the rightful owners determine their fate\.<\/h1>/);
+  assert.match(holdHtml, /class="game-menu-option intro-decision-option hold-reconsider"[\s\S]*Reconsider/);
+  assert.doesNotMatch(holdHtml, /mission-amount|You \+|hold-visitor-count|other visitors have chosen to HOLD/);
   assert.equal(assignedUsername, null);
 
   // Reconsider returns directly to the FUND / HOLD decision shot while maintaining letterboxing.
@@ -300,8 +571,8 @@ test('Play launches the in-engine cinematic, Skip lands on freestanding FUND/HOL
   assert.ok(assignedBeneficiaries?.split(',').includes('sb2-venus'));
   assert.ok(sisterhoodModule.getPossibleFundingTargets().some(entry => entry.fundingTargetUSD === assignedTarget));
   const missionHtml = renderToStaticMarkup(missionSection);
-  assert.match(missionHtml, />Liquidate<\/span>/);
-  assert.doesNotMatch(missionHtml, /Unconditional_Guava/);
+  assert.match(missionHtml, /class="intro-subtitle fund-mission-subtitle"[^>]*>Liquidate \$[0-9,]+ in Benin Bronzes to fund \d+ BBLs?\.<\/h1>/);
+  assert.doesNotMatch(missionHtml, /mission-amount|fund-shot8-count|Unconditional_Guava/);
   assert.match(missionHtml, /fund-mission-names/);
 
   const [scene, exiting] = render();

@@ -46,6 +46,7 @@ function moveToward(current, target, maxDelta) {
 export function resolveHeadNeckBones(model, preferredHeadBone = null) {
   let headBone = preferredHeadBone || null;
   let fallbackNeck = null;
+  let fallbackChest = null;
 
   if (model && typeof model.traverse === 'function') {
     model.traverse(node => {
@@ -70,6 +71,15 @@ export function resolveHeadNeckBones(model, preferredHeadBone = null) {
       ) {
         fallbackNeck = node;
       }
+      if (!fallbackChest) {
+        if (/^(?:mixamorig\d*|def|bip01)?(?:spine0?3x|upperchest|chest)$/.test(clean)) fallbackChest = node;
+        else if (/^(?:mixamorig\d*|def|bip01)?spine0?2x?$/.test(clean)) fallbackChest = node;
+      } else if (
+        !/spine0?3x$/.test(cleanBoneName(fallbackChest.name)) &&
+        /^(?:mixamorig\d*|def|bip01)?spine0?3x$/.test(clean)
+      ) {
+        fallbackChest = node;
+      }
     });
   }
 
@@ -80,7 +90,14 @@ export function resolveHeadNeckBones(model, preferredHeadBone = null) {
     neckBone = fallbackNeck;
   }
 
-  return { headBone, neckBone };
+  let chestBone = null;
+  if (neckBone?.parent?.isBone && /spine|chest/i.test(neckBone.parent.name || '')) {
+    chestBone = neckBone.parent;
+  } else if (fallbackChest && fallbackChest !== headBone && fallbackChest !== neckBone) {
+    chestBone = fallbackChest;
+  }
+
+  return { headBone, neckBone, chestBone };
 }
 
 /**
@@ -136,11 +153,13 @@ export function createVenusHeadTracker({ THREE, random = Math.random, config = {
   let targetPitch = 0;
   let targetRoll = 0;
 
-  // Track last applied bone deltas so rigs without keyframed head/neck tracks never drift.
+  // Track last applied bone deltas so rigs without keyframed head/neck/chest tracks never drift.
   let appliedToHead = null;
   let appliedToNeck = null;
+  let appliedToChest = null;
   const lastHeadDelta = new THREE.Quaternion();
   const lastNeckDelta = new THREE.Quaternion();
+  const lastChestDelta = new THREE.Quaternion();
   const undoQuat = new THREE.Quaternion();
 
   function randRange(min, max) {
@@ -166,8 +185,10 @@ export function createVenusHeadTracker({ THREE, random = Math.random, config = {
       currentRoll = 0;
       appliedToHead = null;
       appliedToNeck = null;
+      appliedToChest = null;
       lastHeadDelta.identity();
       lastNeckDelta.identity();
+      lastChestDelta.identity();
     }
   }
 
@@ -575,16 +596,28 @@ export function createVenusHeadTracker({ THREE, random = Math.random, config = {
     root,
     headBone,
     neckBone = null,
+    chestBone = null,
     headAnimated = true,
     neckAnimated = true,
+    chestAnimated = true,
     yaw = 0,
     pitch = 0,
     roll = 0,
+    headYaw = null,
+    headPitch = null,
+    headRoll = null,
+    neckYaw = null,
+    neckPitch = null,
+    neckRoll = null,
+    chestYaw = 0,
+    chestPitch = 0,
+    chestRoll = 0,
   }) {
     if (!root || !headBone) {
       return { yaw: 0, pitch: 0, roll: 0 };
     }
     const hasNeck = Boolean(neckBone && neckBone !== headBone);
+    const hasChest = Boolean(chestBone && chestBone !== headBone && chestBone !== neckBone);
     const yawLimit = hasNeck ? cfg.maxSideYaw : cfg.maxSingleBoneYaw;
     const clampedYaw = clamp(Number.isFinite(yaw) ? yaw : 0, -yawLimit, yawLimit);
     const clampedPitch = clamp(Number.isFinite(pitch) ? pitch : 0, cfg.maxPitchUp, cfg.maxPitchDown);
@@ -598,13 +631,80 @@ export function createVenusHeadTracker({ THREE, random = Math.random, config = {
     currentPitch = clampedPitch;
     currentRoll = clampedRoll;
 
+    let appliedChestYaw = 0;
+    let appliedChestPitch = 0;
+    let appliedChestRoll = 0;
+    if (hasChest) {
+      appliedChestYaw = clamp(Number.isFinite(chestYaw) ? chestYaw : 0, -0.14, 0.14);
+      appliedChestPitch = clamp(Number.isFinite(chestPitch) ? chestPitch : 0, -0.08, 0.08);
+      appliedChestRoll = clamp(Number.isFinite(chestRoll) ? chestRoll : 0, -0.06, 0.06);
+      appliedToChest = applyBoneRotation(
+        chestBone,
+        appliedChestYaw,
+        appliedChestPitch,
+        appliedChestRoll,
+        chestAnimated,
+        lastChestDelta,
+        appliedToChest,
+      );
+      chestBone.updateMatrixWorld(true);
+    }
+
+    const useSegmentAngles = Number.isFinite(headYaw) || Number.isFinite(neckYaw);
     if (hasNeck) {
-      const neckYaw = clampedYaw * cfg.neckYawShare;
-      const neckPitch = clampedPitch * cfg.neckPitchShare;
-      const headYaw = clampedYaw - neckYaw;
-      const headPitch = clampedPitch - neckPitch;
-      appliedToNeck = applyBoneRotation(neckBone, neckYaw, neckPitch, 0, neckAnimated, lastNeckDelta, appliedToNeck);
-      appliedToHead = applyBoneRotation(headBone, headYaw, headPitch, clampedRoll, headAnimated, lastHeadDelta, appliedToHead);
+      let nextNeckYaw;
+      let nextNeckPitch;
+      let nextNeckRoll;
+      let nextHeadYaw;
+      let nextHeadPitch;
+      let nextHeadRoll;
+
+      if (useSegmentAngles) {
+        const remYaw = clampedYaw - appliedChestYaw;
+        const remPitch = clampedPitch - appliedChestPitch;
+        const remRoll = clampedRoll - appliedChestRoll;
+        nextNeckYaw = clamp(
+          Number.isFinite(neckYaw) ? neckYaw : remYaw * cfg.neckYawShare,
+          -yawLimit * 0.55,
+          yawLimit * 0.55,
+        );
+        nextNeckPitch = clamp(
+          Number.isFinite(neckPitch) ? neckPitch : remPitch * cfg.neckPitchShare,
+          cfg.maxPitchUp * 0.55,
+          cfg.maxPitchDown * 0.55,
+        );
+        nextNeckRoll = clamp(Number.isFinite(neckRoll) ? neckRoll : 0, -cfg.maxRoll * 0.45, cfg.maxRoll * 0.45);
+        // When chestBone is absent, fold any unapplied chest yaw smoothly into head/neck so total gaze still matches.
+        const missingChestYaw = hasChest ? 0 : (Number.isFinite(chestYaw) ? chestYaw : 0);
+        const missingChestPitch = hasChest ? 0 : (Number.isFinite(chestPitch) ? chestPitch : 0);
+        nextHeadYaw = clamp(
+          (Number.isFinite(headYaw) ? headYaw : remYaw - nextNeckYaw) + missingChestYaw * 0.65,
+          -cfg.maxSingleBoneYaw,
+          cfg.maxSingleBoneYaw,
+        );
+        nextNeckYaw = clamp(nextNeckYaw + missingChestYaw * 0.35, -yawLimit * 0.55, yawLimit * 0.55);
+        nextHeadPitch = clamp(
+          (Number.isFinite(headPitch) ? headPitch : remPitch - nextNeckPitch) + missingChestPitch,
+          cfg.maxPitchUp,
+          cfg.maxPitchDown,
+        );
+        nextHeadRoll = clamp(
+          Number.isFinite(headRoll) ? headRoll : remRoll - nextNeckRoll,
+          -cfg.maxRoll,
+          cfg.maxRoll,
+        );
+      } else {
+        nextNeckYaw = clampedYaw * cfg.neckYawShare;
+        nextNeckPitch = clampedPitch * cfg.neckPitchShare;
+        nextNeckRoll = 0;
+        nextHeadYaw = clampedYaw - nextNeckYaw;
+        nextHeadPitch = clampedPitch - nextNeckPitch;
+        nextHeadRoll = clampedRoll;
+      }
+
+      appliedToNeck = applyBoneRotation(neckBone, nextNeckYaw, nextNeckPitch, nextNeckRoll, neckAnimated, lastNeckDelta, appliedToNeck);
+      neckBone.updateMatrixWorld(true);
+      appliedToHead = applyBoneRotation(headBone, nextHeadYaw, nextHeadPitch, nextHeadRoll, headAnimated, lastHeadDelta, appliedToHead);
     } else {
       appliedToHead = applyBoneRotation(headBone, clampedYaw, clampedPitch, clampedRoll, headAnimated, lastHeadDelta, appliedToHead);
     }

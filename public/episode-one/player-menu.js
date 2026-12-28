@@ -353,12 +353,12 @@ export function createPlayerMenu(player, onChange, syncPause, style, onUnlock, o
       const { state } = computeSlotState(key);
       if (state === 'available') {
         await switchTo(key, { source: 'hud' });
-        // Return focus to the game canvas after pointer activation so movement stays seamless.
-        if (event.detail > 0) slot.blur?.();
       } else {
         // Allow touch / click inspection of locked, active, or exhausted slots without pausing.
         previewSlotTooltip(slot);
       }
+      // Return focus to the game after any pointer click so arrows and Space never stick on HUD buttons.
+      if (event.detail > 0) slot.blur?.();
     });
 
     hud.addEventListener('keydown', event => {

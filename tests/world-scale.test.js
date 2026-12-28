@@ -33,14 +33,18 @@ test('Igùn Street uses full-scale 16.0 world scale with towering buildings, ful
   );
 
   const venusB = 11.0;
-  const venusQ = 13.75;
+  const quadScaleMatch = idiaSource.match(/export const QUADRUPED_HEIGHT_SCALE = ([0-9.]+);/);
+  assert.ok(quadScaleMatch && Number(quadScaleMatch[1]) >= 1.8, 'Quadruped scale multiplier must be enlarged (>= 1.8)');
+  const venusQ = venusB * Number(quadScaleMatch[1]);
+  const sb2Source = fs.readFileSync('public/episode-one/sb2-characters.js', 'utf8');
+  assert.match(sb2Source, new RegExp(`const QUADRUPED_HEIGHT_SCALE = ${quadScaleMatch[1].replace('.', '\\.')};`), 'SB² Quadruped scale must match Venus Quadruped');
   const levBaseMatch = idiaSource.match(/const LEVITATION_BASE_HEIGHT = ([0-9.]+);/);
   const levBobMatch = idiaSource.match(/const LEVITATION_BOB_AMP = ([0-9.]+);/);
   const levSecMatch = idiaSource.match(/const LEVITATION_BOB_SECONDARY = ([0-9.]+);/);
   assert.ok(levBaseMatch && levBobMatch && levSecMatch, 'levitation constants must be defined');
   const maxLevitationLift = Number(levBaseMatch[1]) + Number(levBobMatch[1]) + Number(levSecMatch[1]);
   const venusBLevitatingTop = venusB + maxLevitationLift; // ~14.27 wu
-  const venusQLevitatingTop = venusQ + maxLevitationLift; // ~17.02 wu
+  const venusQLevitatingTop = venusQ + maxLevitationLift; // ~23.62 wu
 
   // 1. Checkerboard tiles are bold and well-proportioned across the 16.0-scale street.
   const tileMatch = streetSource.match(/tile:\s*([0-9.]+),/);
@@ -71,10 +75,10 @@ test('Igùn Street uses full-scale 16.0 world scale with towering buildings, ful
   const busLengthWorld = 4.15 * scale;
   const kekeHeightWorld = 1.98 * scale;
   assert.ok(busHeightWorld >= venusB * 3.0, `bus height (${busHeightWorld.toFixed(2)} wu) must be >= 3.0x Venus(B)`);
-  assert.ok(busHeightWorld >= venusQ * 2.5, `bus height (${busHeightWorld.toFixed(2)} wu) must be >= 2.5x Venus(Q)`);
+  assert.ok(busHeightWorld >= venusQ * 1.65, `bus height (${busHeightWorld.toFixed(2)} wu) must be >= 1.65x Venus(Q)`);
   assert.ok(busLengthWorld >= venusB * 5.8, `bus length (${busLengthWorld.toFixed(2)} wu) must be >= 5.8x Venus(B)`);
   assert.ok(kekeHeightWorld >= venusB * 2.8, `keke height (${kekeHeightWorld.toFixed(2)} wu) must be >= 2.8x Venus(B)`);
-  assert.ok(kekeHeightWorld >= venusQ * 2.25, `keke height (${kekeHeightWorld.toFixed(2)} wu) must be >= 2.25x Venus(Q)`);
+  assert.ok(kekeHeightWorld >= venusQ * 1.5, `keke height (${kekeHeightWorld.toFixed(2)} wu) must be >= 1.5x Venus(Q)`);
 
   // 4. Market stalls allow Venus to enter comfortably AND have abundant headroom when CUPIDs lift her up.
   const stallMatch = streetSource.match(/s\.front = range\(([0-9.]+),\s*([0-9.]+)\);/);
@@ -93,11 +97,11 @@ test('Igùn Street uses full-scale 16.0 world scale with towering buildings, ful
     `even sagging stall ceiling (${minSaggingCanopyWorld.toFixed(2)} wu) must clear levitating Venus(B) (${venusBLevitatingTop.toFixed(2)} wu) by >= 2.5x`,
   );
   assert.ok(
-    minSaggingCanopyWorld >= venusQLevitatingTop * 2.2,
-    `even sagging stall ceiling (${minSaggingCanopyWorld.toFixed(2)} wu) must clear levitating Venus(Q) (${venusQLevitatingTop.toFixed(2)} wu) by >= 2.2x`,
+    minSaggingCanopyWorld >= venusQLevitatingTop * 1.7,
+    `even sagging stall ceiling (${minSaggingCanopyWorld.toFixed(2)} wu) must clear levitating Venus(Q) (${venusQLevitatingTop.toFixed(2)} wu) by >= 1.7x`,
   );
   assert.ok(
-    worstFrontHemWorld >= venusQLevitatingTop * 2.2,
+    worstFrontHemWorld >= venusQLevitatingTop * 1.7,
     `even front hanging hem (${worstFrontHemWorld.toFixed(2)} wu) must sit well above levitating Venus`,
   );
 
@@ -113,7 +117,7 @@ test('Igùn Street uses full-scale 16.0 world scale with towering buildings, ful
   const doorMatch = streetSource.match(/door \? ([0-9.]+) : ([0-9.]+)\),\s*\n\s*wy =/);
   assert.ok(doorMatch, 'house door height must be defined');
   const doorHeightWorld = Number(doorMatch[1]) * scale;
-  assert.ok(doorHeightWorld >= venusQ * 2.2, `house doors (${doorHeightWorld.toFixed(2)} wu) must comfortably clear Venus(Q)`);
+  assert.ok(doorHeightWorld >= venusQ * 1.5, `house doors (${doorHeightWorld.toFixed(2)} wu) must comfortably clear Venus(Q)`);
 
   // 6. Streetlights & utility poles rise above taller 2-story roofs with connected wires.
   const poleRiseMatch = streetSource.match(/const POLE_RISE = ([0-9.]+);/);
@@ -151,7 +155,7 @@ test('Venus can walk freely inside a market stall without roof collision even at
 
   // Start outside stall at x=6.0, walk into stall interior toward +x (x > 6.5) while tall (levitating height)
   motion.reset(6.0, 12.0, 0);
-  const levitatingHeightLocal = (13.75 + 3.27) / scale; // Venus(Q) + full levitation lift
+  const levitatingHeightLocal = (20.35 + 3.27) / scale; // Enlarged Venus(Q) + full levitation lift
   for (let i = 0; i < 40; i++) {
     motion.step(0.025, new Set(['right']), false, levitatingHeightLocal);
   }
