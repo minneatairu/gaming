@@ -271,6 +271,7 @@ export function createFundPickups(THREE, world, groundLevel, sceneRoot, camera, 
       results.push({
         id: lot.id,
         lot,
+        nameLabel: pickup.label,
         x: sphere.position.x,
         y: sphere.position.y + radius + 0.55,
         z: sphere.position.z,

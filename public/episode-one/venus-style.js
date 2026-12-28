@@ -69,7 +69,7 @@ export function createVenusStyle(THREE, loader, preview, cupidGold) {
   const panel = document.getElementById('venus-style');
   const buttons = [...panel.querySelectorAll('[data-style]')];
   const jewelryButtons = [...panel.querySelectorAll('[data-jewelry]')];
-  const note = panel.querySelector('[data-style-note]');
+  const note = document.getElementById('players-dialog')?.querySelector('[data-style-note]') ?? panel.querySelector('[data-style-note]');
   const tint = { value: new THREE.Vector3() };
   const cache = new WeakMap();
   const maps = new WeakMap();

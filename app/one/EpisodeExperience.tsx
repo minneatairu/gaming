@@ -99,7 +99,7 @@ export default function EpisodeExperience() {
             ))}
           </div>
         </aside>
-        <div id="episode-timecode" data-tutorial-hud="mission-clock" role="timer" aria-label="Elapsed time">00:00</div>
+        <div id="episode-timecode" data-tutorial-hud="mission-clock" role="timer" aria-label="Chapter I time remaining">10:00</div>
         <PowerupsHud />
         <MissionGuidance />
         <VenusFund />
@@ -137,6 +137,7 @@ export default function EpisodeExperience() {
       </div>
       <dialog id="auction-game-over" aria-labelledby="auction-game-over-title">
         <h1 id="auction-game-over-title" className="venus-label">GAME OVER.</h1>
+        <p id="auction-game-over-reason" role="status" hidden />
         <div className="auction-game-over-actions">
           <GameButton type="button" id="auction-try-again" autoFocus>Try Again</GameButton>
         </div>

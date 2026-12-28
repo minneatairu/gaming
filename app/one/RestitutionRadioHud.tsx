@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { readPreferences, savePreferences } from '../../public/episode-one/preferences';
 import { broadcastSentences, type RadioAnnouncement, type RadioSentence } from './radioHistory';
 const EMPTY_HISTORY: readonly RadioAnnouncement[] = [];
@@ -103,6 +103,7 @@ export default function RestitutionRadioHud({
           <span key={`in-${view.revision}`} className="radio-ticker-incoming" data-latest={selected.broadcastId === latestId}>{selected.text}</span>
         </button>}
         <input type="range" className="radio-volume" min="0" max="100" step="1" value={level}
+          style={{ '--radio-level': `${level}%` } as CSSProperties}
           aria-label="Radio volume" aria-valuetext={`${level}%`} onChange={event => {
             const auctioneer = Number(event.target.value);
             setLevel(auctioneer);

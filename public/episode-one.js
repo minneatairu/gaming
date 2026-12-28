@@ -1,3 +1,4 @@
+import { createChapterTimer, renderChapterTimer, CHAPTER_ONE_TIME_LIMIT_SECONDS } from '/episode-one/chapter-timer.js?v=chapter-one-limit-v1';
 import { createTutorialScenario } from '/episode-one/tutorial-scenario.js?v=phase4';
 import { createGameplayTutorial, renderTutorialState } from '/episode-one/gameplay-tutorial.js?v=minimal-chapter-title-v1';
 import { createGumAudio } from '/episode-one/gum-audio.js?v=realistic-pop-only';
@@ -15,7 +16,7 @@ import { createCupidEncirclementAudio } from '/episode-one/cupid-encirclement-au
 import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js?v=tutorial-controlled-v1';
 import { createStreetAudio } from '/episode-one/street-audio.js';
 import { publishRestitutionPaPose } from '/episode-one/restitution-pa-audio.js?v=restitution-pa-v1';
-import { createIgunStreet } from '/episode-one/igun-street.js?v=terracotta-chairs-v2';
+import { createIgunStreet } from '/episode-one/igun-street.js?v=clinic-board-removed-v1';
 import { attachMinimapCartography, computeWaypointEdgeIndicator } from '/episode-one/minimap-cartography.js?v=terracotta-gate-v1';
 import { createTacticalMap } from '/episode-one/tactical-map.js?v=terracotta-gate-v1';
 import { createHeelClick } from '/episode-one/heel-click.js?v=foot-contacts-v2';
@@ -24,16 +25,16 @@ import { createPopulation } from '/episode-one/population.js?v=hud-hierarchy-v1'
 import { readPreferences, volume } from '/episode-one/preferences.js?v=nepa';
 import { setupSettings } from '/episode-one/settings.js?v=radio-volume-v2';
 import { separateCupids } from '/episode-one/cupid-collisions.js?v=street';
-import { createFundPickups } from '/episode-one/fund-pickups.js?v=tutorial-replay-v1';
+import { createFundPickups } from '/episode-one/fund-pickups.js?v=readable-prompt-stack-v1';
 import { characterShadow } from '/episode-one/character-shadow.js';
 import { createMetalEnvironment, addCupidLighting, applySceneToneMapping, DESKTOP_GROUND_LEVEL } from '/episode-one/scene-look.js?v=nepa-fill';
 import { createIdiaShadowFollow } from '/episode-one/idia-shadow-follow.js?v=20261018';
 import { createCupidFinishes, finishCupidMesh, chooseCupidColor, chooseOrangeCupidCount } from '/episode-one/cast.js?v=chameleon-cupid-color-v1';
-import { createStylePreview } from '/episode-one/style-preview.js?v=medals';
-import { createVenusStyle } from '/episode-one/venus-style.js?v=sb2-cinematic-v1';
+import { createStylePreview } from '/episode-one/style-preview.js?v=larger-full-body-v2';
+import { createVenusStyle } from '/episode-one/venus-style.js?v=compact-panel-v2';
 import { createPlayerMenu } from '/episode-one/player-menu.js?v=hud-refinement-v1';
 import { createIdiaPlayer, MODEL_URL, Q_MODEL_URL } from '/episode-one/idia-player.js?v=cinematic-gum-pop-v1';
-import { createInteractionPromptController } from '/episode-one/interaction-prompts.js?v=starred-bronzes-v1';
+import { createInteractionPromptController } from '/episode-one/interaction-prompts.js?v=readable-prompt-stack-v1';
 import { createStarredBronzesStore, starIconSvg, resolveBronzeThumbnail } from '/episode-one/starred-bronzes.js?v=starred-bronzes-v1';
 import { sb2ColorPresets } from '/episode-one/sb2-presets.js?v=sb2-characters-v1';
 import { createSharedCharacterAssetStore, createSb2Ensemble } from '/episode-one/sb2-characters.js?v=foot-contacts-v4';
@@ -235,6 +236,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
                 }
                 window.dispatchEvent(new CustomEvent('venus-tutorial-change', { detail: snapshot }));
                 if (snapshot.missionReady && !wasMissionReady) {
+                    if (!exploring) chapterTimer.start();
                     window.dispatchEvent(new CustomEvent('venus-mission-start', { detail: snapshot }));
                     clock.getDelta();
                 }
@@ -274,8 +276,9 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
         const episodeStats = document.getElementById('episode-stats');
         const updatePopulation = createPopulation(document.getElementById('game-population'));
         const episodeTimecode = document.getElementById('episode-timecode');
+        const chapterTimer = createChapterTimer();
         let episodeStartedAt = null;
-        let displayedEpisodeSeconds = 0;
+        let displayedEpisodeSeconds = -1;
         let chapterOneIncorrectSelections = 0;
         let chapterOneElapsedSeconds = 0;
         
@@ -564,6 +567,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
         });
 
         function attemptAuctionPickup(lot) {
+            if (gameOver) return false;
             if (tutorial.suspended) {
                 if (tutorial.snapshot.stage !== 3) return false;
                 const actor = idiaPlayer.visibleModel?.position;
@@ -603,6 +607,12 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
                 return false;
             }
 
+            endGameplay('chances');
+            return false;
+        }
+
+        function endGameplay(reason) {
+            if (gameOver) return false;
             gameOver = true;
             selectionWarning.hidden = true;
             sceneTimers.length = 0;
@@ -614,8 +624,17 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
             behaviorCoach.clear();
             missionGuidance?.hide();
             encirclement?.reset(guards);
+            chapterTimer.stop();
+            sceneRoot.dataset.gameOver = 'true';
+            const reasonLabel = gameOverDialog.querySelector('#auction-game-over-reason');
+            reasonLabel.textContent = reason === 'time' ? "TIME'S UP" : '';
+            reasonLabel.hidden = reason !== 'time';
+            gameOverDialog.dataset.reason = reason;
+            idiaPlayer?.clearInput?.();
+            interactionPrompts?.hide();
+            if (episodeTimecode) episodeTimecode.dataset.running = 'false';
             gameOverDialog.showModal();
-            return false;
+            return true;
         }
 
         gameOverDialog.addEventListener('cancel', event => event.preventDefault());
@@ -664,7 +683,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
             }
             if (btn.dataset.playerAction === 'view') behaviorCoach.record('switchCamera');
         });
-        const ALLOCATED_MISSION_SECONDS = 600;
+        const ALLOCATED_MISSION_SECONDS = CHAPTER_ONE_TIME_LIMIT_SECONDS;
         const devBalanceStats = {
             objectsLiquidated: 0,
             objectsCollectedByCupids: 0,
@@ -2305,12 +2324,9 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
         });
 
         function updateEpisodeTimecode() {
-            const isCompleted =
-                (typeof gameOver !== 'undefined' && gameOver) ||
-                (typeof bblCinematic !== 'undefined' && Boolean(bblCinematic?.active)) ||
-                (typeof fundDialog !== 'undefined' &&
-                    (fundDialog?.dataset?.phase === 'decision' || fundDialog?.dataset?.phase === 'complete'));
-            if (exploring || !episodeTimecode || sceneEntry?.getAttribute('aria-hidden') === 'true' || isCompleted) return;
+            const isCompleted = gameOver || Boolean(bblCinematic?.active) ||
+                fundDialog?.dataset?.phase === 'decision' || fundDialog?.dataset?.phase === 'complete';
+            if (exploring || !episodeTimecode || sceneEntry?.getAttribute('aria-hidden') === 'true') return;
             if (episodeStartedAt === null) {
                 episodeStartedAt = sceneTime;
                 void refreshCupidStepCounts();
@@ -2319,8 +2335,18 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
                 document.getElementById('controls-container')?.classList.add('visible');
                 showGoal('listen');
             }
-
-            const elapsedSeconds = Math.max(0, Math.floor(sceneTime - episodeStartedAt));
+            const elapsedSeconds = (fundDialog?.dataset?.phase === 'factory' || fundDialog?.dataset?.chapter === '2')
+                ? Math.max(0, Math.floor(sceneTime - episodeStartedAt)) : Math.floor(chapterTimer.elapsed);
+            episodeTimecode.dataset.elapsedSeconds = String(elapsedSeconds);
+            if (isCompleted) return;
+            if (fundDialog?.dataset?.phase !== 'factory') {
+                renderChapterTimer(episodeTimecode, chapterTimer);
+                return;
+            }
+            // Chapter II retains the existing elapsed clock, without a time limit.
+            episodeTimecode.dataset.urgency = 'normal';
+            episodeTimecode.dataset.running = 'false';
+            episodeTimecode.setAttribute('aria-label', 'Elapsed time');
             if (elapsedSeconds === displayedEpisodeSeconds) return;
             displayedEpisodeSeconds = elapsedSeconds;
             const minutes = Math.floor(elapsedSeconds / 60);
@@ -2663,6 +2689,8 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
                         kind: 'bronze',
                         key: tutorial.suspended && gameplayInputMode === 'gamepad' ? 'X' : 'E',
                         label: 'Liquidate',
+                        name: item.lot.name,
+                        nameLabel: item.nameLabel,
                         position: { x: item.x, y: item.y, z: item.z },
                         distance: item.distance,
                         range: 11.5,
@@ -3906,10 +3934,12 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
         }
 
         function startBblCinematic(event) {
+            if (gameOver) return;
+            chapterTimer.complete();
+            if (episodeTimecode) episodeTimecode.dataset.running = 'false';
             if (bblCinematic?.active) return;
-            chapterOneElapsedSeconds = episodeStartedAt === null
-                ? 0
-                : Math.max(0, Math.floor(sceneTime - episodeStartedAt));
+            chapterOneElapsedSeconds = Math.floor(chapterTimer.elapsed);
+            if (episodeTimecode) episodeTimecode.dataset.elapsedSeconds = String(chapterOneElapsedSeconds);
             devBalanceStats.completedAtSeconds = chapterOneElapsedSeconds;
             devBalanceStats.completedWithinAllocatedTime = chapterOneElapsedSeconds <= ALLOCATED_MISSION_SECONDS;
             const completionDetail = event?.detail;
@@ -4214,8 +4244,15 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
                 }
             }
             if (!tutorial.suspended) advancePower(delta);
-            sceneTime += tutorial.missionDelta(delta);
+            const missionDelta = tutorial.missionDelta(delta);
+            sceneTime += missionDelta;
+            const timeExpired = chapterTimer.advance(missionDelta);
             updateEpisodeTimecode();
+            if (timeExpired) {
+                renderChapterTimer(episodeTimecode, chapterTimer);
+                endGameplay('time');
+                return;
+            }
             if (!tutorial.suspended) {
                 const dueTimers = sceneTimers.filter(timer => timer.at <= sceneTime);
                 sceneTimers = sceneTimers.filter(timer => timer.at > sceneTime);
@@ -5059,6 +5096,8 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
         // The funding decision or an explicit retry supplies the auction and starts the simulation loop.
         export function beginEpisode() {
             if (auctionPanel) return;
+            chapterTimer.reset();
+            delete sceneRoot.dataset.gameOver;
             const preservePose = Boolean(introCinematic?.active && (introCinematic.phase === 'handoff' || introCinematic.phase === 'briefing'));
             introCinematic?.stop({ restoreGameplay: false, preservePose });
             if (preservePose) {

@@ -21,7 +21,7 @@ test('Profile modal retains the leopard frame for Venus embodiments and simplifi
   assert.doesNotMatch(menu, /<header>|players-dialog-title|<h2/);
   assert.match(menu, /<form method="dialog" className=\{s\.closeForm\}>/);
   assert.match(menuCss, /\.closeForm\s*\{[^}]*position:\s*fixed;[^}]*top:[^;]+;[^}]*right:[^;]+;[^}]*border:\s*0;[^}]*background:\s*none;/s);
-  assert.match(menuCss, /\.pair\s*>\s*\.medal\s*\{[^}]*width:\s*min\(100%,\s*calc\(\(100%\s*-\s*var\(--gap\)\)\s*\*\s*0\.64\)\);/s);
+  assert.match(menuCss, /\.pair\s*>\s*\.medal\s*\{[^}]*width:\s*min\(100%,\s*calc\(\(100%\s*-\s*var\(--gap\)\)\s*\*\s*0\.70\)\);/s);
   assert.match(menuCss, /\.character:not\(\[hidden\]\)\s*\{[^}]*justify-content:\s*safe center;/s);
   assert.match(menuCss, /\.menu \[role=status\]:empty\s*\{\s*display:\s*none;\s*\}/);
   assert.ok(fs.statSync('public/venus/frame.webp').size > 0);
@@ -107,12 +107,15 @@ test('desktop and mobile checkerboards alternate cream and black without a palet
   }
 });
 
-test('elapsed-time counter is standalone at top-center in MM:SS using overtime-lcd-pro', () => {
+test('Chapter I countdown is standalone at top-center in MM:SS using overtime-lcd-pro', async () => {
+  const { createChapterTimer, renderChapterTimer } = await import('../public/episode-one/chapter-timer.js');
+  const chapterTimer = createChapterTimer();
+  chapterTimer.start();
   const markup = fs.readFileSync('app/one/EpisodeExperience.tsx', 'utf8');
   const statsBlock = markup.slice(markup.indexOf('<aside id="episode-stats"'), markup.indexOf('</aside>') + 8);
   assert.doesNotMatch(statsBlock, /id="episode-timecode"|<dt>Runtime<\/dt>/,
     'elapsed-time counter must be removed from the mini map panel');
-  assert.match(markup, /<div id="episode-timecode"[^>]*>00:00<\/div>/);
+  assert.match(markup, /<div id="episode-timecode"[^>]*>10:00<\/div>/);
 
   const css = fs.readFileSync('app/one/episode-one.css', 'utf8');
   assert.match(css, /#episode-timecode\s*\{[^}]*left:\s*50%[^}]*transform:\s*translateX\(-50%\)[^}]*font-family:\s*"overtime-lcd-pro",\s*sans-serif/s);
@@ -120,9 +123,9 @@ test('elapsed-time counter is standalone at top-center in MM:SS using overtime-l
   const vm = require('node:vm');
   const start = scene.indexOf('function updateEpisodeTimecode() {');
   const fnSource = scene.slice(start, scene.indexOf('\n        }', start) + 10);
-  const el = { textContent: '00:00' };
+  const el = { textContent: '10:00', dataset: {}, setAttribute() {} };
   const ctx = {
-    exploring: false,
+    exploring: false, chapterTimer, renderChapterTimer, gameOver: false, bblCinematic: null, fundDialog: { dataset: { phase: 'personal' } },
     episodeTimecode: el,
     sceneEntry: { getAttribute: () => 'false' },
     episodeStartedAt: 10,
@@ -136,10 +139,13 @@ test('elapsed-time counter is standalone at top-center in MM:SS using overtime-l
   };
   vm.runInNewContext(fnSource, ctx);
   ctx.updateEpisodeTimecode();
-  assert.equal(el.textContent, '00:00');
+  assert.equal(el.textContent, '10:00');
   ctx.sceneTime = 75;
+  chapterTimer.advance(65);
   ctx.updateEpisodeTimecode();
-  assert.equal(el.textContent, '01:05');
+  assert.equal(el.textContent, '08:55');
+  assert.equal(el.dataset.elapsedSeconds, '65');
+  ctx.fundDialog.dataset.phase = 'factory';
   ctx.sceneTime = 3919;
   ctx.updateEpisodeTimecode();
   assert.equal(el.textContent, '65:09');
@@ -376,7 +382,7 @@ test('Chapter I completion displays results screen with live stats and opt-in ce
 
   // Verify episode-one.js tracks Chapter I incorrect selections and elapsed time and passes them on completion.
   assert.match(scene, /chapterOneIncorrectSelections \+= 1;/);
-  assert.match(scene, /chapterOneElapsedSeconds = episodeStartedAt === null/);
+  assert.match(scene, /chapterOneElapsedSeconds = Math\.floor\(chapterTimer\.elapsed\)/);
   assert.match(scene, /new CustomEvent\('bbl-completion-ready'/);
   assert.match(scene, /selectedIdia = 'Q';/);
 });

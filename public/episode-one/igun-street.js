@@ -2712,72 +2712,6 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       palette: ['#B62E29', '#E1812F'] },
   ];
   const streetPropBoxes = [], entranceRoofBoxes = [];
-  const clinicProjectBoard = (() => {
-    if (!clinic) return null;
-    const { side, z } = clinic;
-    const x = side * 5.7, width = 2.7, height = 1.94, bottom = .69;
-    const top = bottom + height, halfWidth = width / 2;
-    const frame = '#384039';
-    box(x, bottom, z, .10, height, width, frame, 13);
-    for (const edge of [-1, 1]) {
-      const postZ = z + edge * (halfWidth + .045);
-      box(x, 0, postZ, .11, top + .055, .09, frame, 13);
-      box(x, 0, postZ, .25, .10, .25, '#898477', 9);
-    }
-    streetPropBoxes.push([x - .13, 0, z - halfWidth - .18, x + .13, top + .06, z + halfWidth + .18]);
-
-    const front = x - side * .054, vertices = [];
-    face([
-      [front, top - .045, z + side * (halfWidth - .04)],
-      [front, top - .045, z - side * (halfWidth - .04)],
-      [front, bottom + .045, z - side * (halfWidth - .04)],
-      [front, bottom + .045, z + side * (halfWidth - .04)],
-    ], '#ffffff', 0, UV, vertices);
-
-    const artwork = canvas(768, 540);
-    const g = artwork.getContext('2d');
-    let tex = null;
-    function renderLettering() {
-      const enamel = g.createLinearGradient(0, 0, 170, artwork.height);
-      enamel.addColorStop(0, '#C5C1A7');
-      enamel.addColorStop(.57, '#B9B6A1');
-      enamel.addColorStop(1, '#95937E');
-      g.fillStyle = enamel;
-      g.fillRect(0, 0, artwork.width, artwork.height);
-
-      const type = size => `800 ${size}px "Stick No Bills", "Arial Narrow", sans-serif`;
-      g.fillStyle = '#253B30';
-      g.font = type(83);
-      g.fillText('FEDERAL GOVERNMENT OF NIGERIA', 23, 101, 722);
-      g.fillStyle = '#222B23';
-      const entries = [
-        ['PROJECT:', 152, ['CONSTRUCTION OF SOLAR', 'STREET LIGHT AT CRAFT VILLAGE', 'IGUN, BENIN CITY']],
-        ['CLIENT:', 309, ['NATIONAL GALLERY OF ART']],
-        ['CONTRACTOR:', 369, ['RAYTAN LIMITED']],
-        ['FACILITATOR:', 430, ['SENATOR MATTHEW', 'ASAGBONRIODION URHOGHIDE', '(EDO SOUTH)']],
-      ];
-      for (const [label, y, lines] of entries) {
-        g.fillStyle = '#59614E';
-        g.font = type(36);
-        g.fillText(label, 23, y, 163);
-        g.fillStyle = '#222B23';
-        g.font = type(48);
-        lines.forEach((line, i) => g.fillText(line, 196, y + i * 42, 548));
-      }
-
-      // Flaking enamel across the lettering and rust concentrated near the frame.
-      for (let i = 0; i < 390; i++) {
-        const sx = (i * 113 + 29) % artwork.width;
-        const sy = (i * 173 + 37) % artwork.height;
-        const edge = sy > 505 || sx < 24 || sx > 744;
-        g.fillStyle = edge ? 'rgba(113, 61, 26, .32)' : 'rgba(192, 181, 152, .19)';
-        g.fillRect(sx, sy, 1 + i % 12, 1 + i % 5);
-      }
-      tex = texture(artwork, tex);
-    }
-    renderLettering();
-    return { mesh: mesh(vertices), get texture() { return tex; }, renderLettering };
-  })();
   function umbrella(spec, index) {
     const { x, z, r, h, angle, tilt, palette, damaged } = spec;
     const ribs = 8, strips = 12, rings = 6;
@@ -5812,7 +5746,6 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     if (!loaded || disposed) return;
     prepareTexture();
     renderVehicleLettering();
-    clinicProjectBoard?.renderLettering();
     restitutionFm?.renderLettering();
     refreshPlateTextures?.();
     renderer.resetState();
@@ -6957,7 +6890,6 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     draw(neighborhood);
     draw(world);
     draw(rearParkingLines);
-    if (clinicProjectBoard) draw(clinicProjectBoard.mesh, 11, clinicProjectBoard.texture);
     if (restitutionFm) {
       const stationPowered = !nepa;
       const signIlluminated = stationPowered && settings.street > 0.05;
