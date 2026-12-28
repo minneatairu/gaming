@@ -20,6 +20,7 @@ export function createVenusJumpPose(THREE, root, visual) {
   let seatSelected = false, seatBlend = 0, seatChoice = 0, seatHold = 0;
   let age = 0, launch = 6.8, peak = 0, recovery = 0, intensity = 0;
   let flightStart = null;
+  let roofDeparture = false;
   let threePoint = 0;
   let lead = 0;
   const clamp01 = n => Math.min(1, Math.max(0, n));
@@ -56,7 +57,7 @@ export function createVenusJumpPose(THREE, root, visual) {
     get seatSelected() { return seatSelected; },
     get seated() { return seatBlend > .01; },
     get recovering() { return recovery > 0; },
-    apply({ delta, previousFootHeight = 0, toggleSeat = false, vault = null, seat = null, climb = null, airborne, jumped, landed = false, impactVelocity = 0, surfaceRelativeSpeed = 0, height = 0, riding = false, vehicle = null, vy, speed, reverse }) {
+    apply({ delta, previousFootHeight = 0, departedRoof = false, toggleSeat = false, vault = null, seat = null, climb = null, airborne, jumped, landed = false, impactVelocity = 0, surfaceRelativeSpeed = 0, height = 0, riding = false, vehicle = null, vy, speed, reverse }) {
       const eligible = Boolean(seat && riding && !airborne && !climb && speed < .1 && hips && chains.every(c => c.thigh && c.shin && c.foot));
       if (!eligible) seatSelected = false;
       else if (toggleSeat) seatSelected = !seatSelected;
@@ -69,25 +70,26 @@ export function createVenusJumpPose(THREE, root, visual) {
       if (climb || vault) flightStart = null;
       else if (jumped || (airborne && flightStart === null)) {
         flightStart = previousFootHeight;
+        roofDeparture = departedRoof;
         threePoint = 0;
       }
       if (jumped) { recovery = 0; peak = height; planted = null; }
       if (airborne) peak = Math.max(peak, height);
       if (landed) {
         const drop = flightStart === null ? 0 : flightStart - height;
-        threePoint = !riding && drop > .45 && impactVelocity > 4.5
-          ? clamp01(.45 + drop * .19 + (impactVelocity - 4.5) * .035) : 0;
+        threePoint = !riding && (drop > .45 || (roofDeparture && drop > .2)) && impactVelocity > (roofDeparture ? 2.5 : 4.5)
+          ? clamp01(.78 + drop * .13 + impactVelocity * .018) : 0;
         if (threePoint) lead = 1 - lead;
         flightStart = null;
         intensity = Math.min(1, .15 + impactVelocity / 20 + Math.max(0, peak - height) / 16 + Math.min(.15, surfaceRelativeSpeed / 30));
-        recovery = .28 + intensity * .4;
+        recovery = threePoint ? .85 + .15 * threePoint : .28 + intensity * .4;
       }
-      const duration = .28 + intensity * .4;
+      const duration = threePoint ? .85 + .15 * threePoint : .28 + intensity * .4;
       const phase = recovery > 0 ? 1 - recovery / duration : 1;
       const absorption = recovery > 0 ? Math.sin(Math.PI * Math.min(1, phase / .28) / 2) * (1 - Math.max(0, (phase - .28) / .72)) : 0;
       const contact = !airborne && (recovery > 0 || Boolean(roof));
       if (!airborne && !contact && !climb) { age = 0; peak = height; flightStart = null; planted = null; previousPose.clear(); return; }
-      recovery = Math.max(0, recovery - delta * (speed > .1 ? 1.7 : 1));
+      recovery = Math.max(0, recovery - delta * (speed > .1 ? (threePoint ? 1.35 : 1.7) : 1));
       if (jumped) { age = 0; launch = Math.max(6.8, vy); }
       age += delta;
       root.updateMatrixWorld(true);
@@ -226,7 +228,7 @@ export function createVenusJumpPose(THREE, root, visual) {
       // above the ground plane to allow for fingers and wrist jewelry.
       const preparation = airborne && !climb && !vault && flightStart !== null
         ? clamp01((flightStart - height + .2) * 1.5) * clamp01((-vy - 2) / 5) * .55 : 0;
-      const brace = clamp01(phase / .22) * (1 - clamp01((phase - .34) / .66));
+      const brace = clamp01(phase / .14) * (1 - clamp01((phase - .48) / .52));
       const impact = contact && !roof ? threePoint * brace : 0;
       const lunge = Math.max(preparation, impact);
       if (lunge > .001 && hips && chains.every(c => c.thigh && c.shin && c.foot && c.arm && c.forearm && c.hand)) {
@@ -234,26 +236,38 @@ export function createVenusJumpPose(THREE, root, visual) {
         const leg = local(chains[lead].thigh).distanceTo(local(chains[lead].shin));
         const direction = reverse ? -1 : 1;
         const pelvis = local(hips);
-        pelvis.y -= leg * .55 * lunge;
-        pelvis.z += leg * .2 * direction * lunge;
+        const supportSide = lead === 0 ? -1 : 1;
+        const ankleHeight = planted?.[lead]?.point.y ?? local(chains[lead].foot).y;
+        // Put the pelvis near the front knee's height at impact. A
+        // small offset from the standing pose reads as a standing dip.
+        const lowHipHeight = ankleHeight + leg * .48;
+        pelvis.y += (Math.min(pelvis.y, lowHipHeight) - pelvis.y) * lunge;
+        pelvis.x += supportSide * leg * .49 * lunge;
+        pelvis.z += leg * .46 * direction * lunge;
         hips.position.copy(hips.parent.worldToLocal(root.localToWorld(pelvis)));
         if (chest) {
-          chest.quaternion.multiply(q().setFromAxisAngle(v().set(1, 0, 0), .48 * direction * lunge));
-          chest.quaternion.multiply(q().setFromAxisAngle(v().set(0, 1, 0), (lead ? -1 : 1) * .22 * lunge));
+          const frame = chest.parent.getWorldQuaternion(q()).invert().multiply(root.getWorldQuaternion(q()));
+          const forwardTilt = v().set(1, 0, 0).applyQuaternion(frame);
+          const twist = v().set(0, 1, 0).applyQuaternion(frame);
+          chest.quaternion.premultiply(q().setFromAxisAngle(forwardTilt, 1.02 * direction * lunge));
+          chest.quaternion.premultiply(q().setFromAxisAngle(twist, supportSide * .32 * lunge));
         }
         if (head) head.quaternion.multiply(q().setFromAxisAngle(v().set(1, 0, 0), .23 * direction * lunge));
         chains.forEach((c, index) => {
           const front = index === lead;
           const side = index === 0 ? 1 : -1;
           const foot = planted?.[index]?.point.clone() ?? local(c.foot);
-          foot.x += side * leg * (front ? .12 : .35) * lunge;
-          foot.z += direction * leg * (front ? .6 : -.85) * lunge;
-          reachPoint(c.thigh, c.shin, c.foot, foot, v().set(side * .35, .3, direction), lunge);
+          foot.x += side * leg * (front ? .62 : .47) * lunge;
+          foot.z += direction * leg * (front ? 1.12 : -1.08) * lunge;
+          const kneePole = front
+            ? v().set(side * .52, .95, direction)
+            : v().set(side * .42, -1, direction * .12);
+          reachPoint(c.thigh, c.shin, c.foot, foot, kneePole, impact ? clamp01(brace * 1.45) : lunge);
           if (!front) {
-            const wrist = v().set(side * leg * .8, impact ? leg * .27 : leg * .6, direction * leg * 1.05);
-            reachPoint(c.arm, c.forearm, c.hand, wrist, v().set(side, .25, 0), impact ? Math.min(1, brace * 1.15) : lunge);
+            const wrist = v().set(side * leg * .48, impact ? leg * .16 : leg * .6, direction * leg * .88);
+            reachPoint(c.arm, c.forearm, c.hand, wrist, v().set(side, .25, 0), impact ? Math.min(1, brace * 1.8) : lunge);
           } else {
-            aim(c.arm, c.forearm, v().set(side * .55, .22, -direction), lunge);
+            aim(c.arm, c.forearm, v().set(side * .65, .48, -direction), lunge);
             aim(c.forearm, c.hand, v().set(side * .3, .15, -direction), lunge);
           }
         });

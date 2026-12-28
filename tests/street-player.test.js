@@ -604,3 +604,20 @@ test('vault keeps the jump physics active and safely releases a removed target',
   assert.equal(m.vaulting, null);
   assert.ok(m.player.vy > 0);
 });
+
+test('roof approach walks from the center of a full-width bus to a usable edge', () => {
+  const bus = { type: 'bus', x: 0, z: 0, a: Math.PI / 2, width: 2.19, length: 4, roofHeight: 2.2 };
+  const m = fixture([bus]);
+  m.setActorHeight(.69);
+  m.player.ride = bus;
+  const seat = m.findSittingEdge();
+  assert.ok(seat);
+  assert.equal(m.sittingEdge, null);
+  const traveled = m.walkToSittingEdge(seat, .1);
+  close(traveled, .11);
+  assert.equal(m.player.ride, bus);
+  close(m.footHeight(), 2.2);
+  for (let i = 0; i < 10; i++) m.walkToSittingEdge(seat, .1);
+  assert.ok(m.sittingEdge);
+  close(m.findSittingEdge().distance, 0);
+});

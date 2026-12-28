@@ -1,10 +1,10 @@
-import { createVenusJumpPose } from './venus-jump-pose.js';
+import { createVenusJumpPose } from './venus-jump-pose.js?v=three-point-v4';
 import { createPlayerGamepadInput } from './player-gamepad.js';
 import { createWalkFootsteps } from './walk-footsteps.js';
 import { createVenusProcessionPose } from './venus-procession-pose.js';
 import { createVenusSquatPose } from './venus-squat-pose.js';
 import { playerFootprint } from './character-contacts.js';
-import { createVenusHeadTracker, resolveHeadNeckBones, clipTargetsBoneRotation } from './venus-head-tracking.js?v=venus-head-track-v2';
+import { createVenusHeadTracker, resolveHeadNeckBones, clipTargetsBoneRotation } from './venus-head-tracking.js?v=venus-head-track-v3';
 import { createIdiaMetalGlints, jewelryMeshes, shoeMeshes, legFootFocusFactor } from '/episode-one/idia-metal-glints.js?v=shoe-flares-v1';
 import { finishUnlockedPlayer } from '/episode-one/cast.js?v=chameleon-cupid-color-v1';
 import { applyIdiaSilver, applyIdiaFit } from '/episode-one/idia-fits.js?v=q-materials';
@@ -58,6 +58,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
   const initialFov = camera.fov;
   let jumpRequested = false;
   let seatRequested = false;
+  let approachingSeat = false;
   let bubblePeak = 0, gumClipTime = 0, gumPopped = false;
   let gumIdleTime = 0, gumZoomBlend = 0;
   let levitationBlend = 0, levitationTime = 0, levitationOffset = 0, levitationSpin = 0;
@@ -97,6 +98,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
     keys.clear();
     jumpRequested = false;
     seatRequested = false;
+    approachingSeat = false;
     drag = null;
   }
   function playing() {
@@ -605,6 +607,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
       clearInput();
       held.clear();
     }
+    headTracker.restorePose();
     character.jumpPose?.restore();
     const { player } = motion;
     const wasRiding = !!player.ride;
@@ -619,6 +622,22 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
       landed ||= result.landed;
       hopped ||= result.jumped;
       doubleHopped ||= result.doubleHop;
+    }
+    let toggleSeat = false;
+    if (seatRequested && character.jumpPose && player.ride) {
+      if (character.jumpPose.seatSelected) toggleSeat = true;
+      else approachingSeat = !approachingSeat;
+    }
+    seatRequested = false;
+    const steering = ['forward', 'backward', 'left', 'right'].some(key => held.has(key));
+    if (!player.ride || steering || hopped) approachingSeat = false;
+    const availableSeat = character.jumpPose && player.ride ? motion.findSittingEdge() : null;
+    if (approachingSeat && !availableSeat) approachingSeat = false;
+    if (approachingSeat && availableSeat.distance > .04) {
+      distance += motion.walkToSittingEdge(availableSeat, step);
+    } else if (approachingSeat) {
+      toggleSeat = true;
+      approachingSeat = false;
     }
     root.position.set(player.x * street.scale, groundLevel + motion.footHeight() * street.scale,
       (street.entranceZ - player.z) * street.scale);
@@ -716,15 +735,14 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
       reducedMotion: reducedMotion(),
     });
     alignShoesToGround();
-    const sittingEdge = character.jumpPose && player.ride ? motion.sittingEdge : null;
+    const sittingEdge = availableSeat && (availableSeat.distance <= .12 || character.jumpPose.seatSelected)
+      ? availableSeat : null;
     if (player.ride && character.jumpPose) {
-      status.textContent = sittingEdge
-        ? character.jumpPose.seatSelected ? 'X · Return to squat' : 'X · Sit on roof edge'
-        : 'Move to a clear side edge to sit';
+      status.textContent = approachingSeat ? 'X · Cancel walk to edge'
+        : character.jumpPose.seatSelected ? 'X · Return to squat'
+        : availableSeat ? 'X · Walk to edge and sit' : 'No clear roof edge to sit on';
     }
-    const toggleSeat = seatRequested;
-    seatRequested = false;
-    character.jumpPose?.apply({ previousFootHeight, toggleSeat, vault: motion.vaulting ? { ...motion.vaulting, target: new THREE.Vector3(motion.vaulting.handTarget.x * street.scale, groundLevel + motion.vaulting.handTarget.y * street.scale, (street.entranceZ - motion.vaulting.handTarget.z) * street.scale) } : null, seat: sittingEdge ? { ...sittingEdge, target: new THREE.Vector3(sittingEdge.x * street.scale, groundLevel + sittingEdge.y * street.scale, (street.entranceZ - sittingEdge.z) * street.scale), yaw: Math.PI - sittingEdge.yaw } : null, delta: step, climb: motion.climbing ? { progress: motion.climbing.progress, target: new THREE.Vector3(motion.climbing.handTarget.x * street.scale, groundLevel + motion.climbing.handTarget.y * street.scale, (street.entranceZ - motion.climbing.handTarget.z) * street.scale) } : null, airborne: motion.airborne, jumped: hopped, landed, impactVelocity, surfaceRelativeSpeed, height: motion.footHeight(), riding: Boolean(player.ride), vehicle: player.ride, vy: player.vy, speed: distance / Math.max(step, .001), reverse: player.reverse });
+    character.jumpPose?.apply({ previousFootHeight, departedRoof: wasRiding && !player.ride, toggleSeat, vault: motion.vaulting ? { ...motion.vaulting, target: new THREE.Vector3(motion.vaulting.handTarget.x * street.scale, groundLevel + motion.vaulting.handTarget.y * street.scale, (street.entranceZ - motion.vaulting.handTarget.z) * street.scale) } : null, seat: sittingEdge ? { ...sittingEdge, target: new THREE.Vector3(sittingEdge.x * street.scale, groundLevel + sittingEdge.y * street.scale, (street.entranceZ - sittingEdge.z) * street.scale), yaw: Math.PI - sittingEdge.yaw } : null, delta: step, climb: motion.climbing ? { progress: motion.climbing.progress, target: new THREE.Vector3(motion.climbing.handTarget.x * street.scale, groundLevel + motion.climbing.handTarget.y * street.scale, (street.entranceZ - motion.climbing.handTarget.z) * street.scale) } : null, airborne: motion.airborne, jumped: hopped, landed, impactVelocity, surfaceRelativeSpeed, height: motion.footHeight(), riding: Boolean(player.ride), vehicle: player.ride, vy: player.vy, speed: distance / Math.max(step, .001), reverse: player.reverse });
     if (!motion.airborne && !character.jumpPose?.seated && (character.jumpPose?.recovering || player.ride)) alignShoesToGround();
     if (character.variant === 'Q') {
       if (hopped) character.squash.set(0.8, 1.28, 0.8);
@@ -751,7 +769,9 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
         character.motionVisual.rotation.z += Math.cos(levitationTime * 1.05) * 0.056 * levitationBlend;
       }
     }
-    if (character.headBone) {
+    const traversalOwnsHead = motion.airborne || motion.climbing || player.ride || landed || character.jumpPose?.recovering;
+    if (traversalOwnsHead) headTracker.reset({ immediate: true });
+    else if (character.headBone) {
       const threat = typeof getThreatContext === 'function' ? getThreatContext() : null;
       const headTrackingEnabled = Boolean(
         threat?.enabled &&
