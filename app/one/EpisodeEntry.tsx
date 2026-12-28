@@ -813,7 +813,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
             <section className="mission mission--cinematic mission--hold" aria-label="HOLD decision outcome">
               <div className="hold-stage">
                 <h1 className="mission-statement hold-statement">
-                  <span className="mission-lead">You have decided that Western museums will retain the Benin Bronzes based on the proposed plans for their use after repatriation.</span>
+                  <span className="mission-lead">You have chosen to keep the Benin Bronzes in the West rather than let the rightful owners determine their fate.</span>
                 </h1>
                 <IntroNumber prefix="You + " label={otherHolds} live cinematic />
                 <p className="mission-support">Visitors have chosen to HOLD.</p>
