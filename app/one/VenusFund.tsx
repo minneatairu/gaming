@@ -400,7 +400,6 @@ export default function VenusFund() {
           {breakdown.beneficiaries.map((entry, index) => {
             const reached = entry.status === "fully-funded";
             const isCurrent = breakdown.activeBeneficiaryIndex === index;
-            const currentStage = entry.milestones.find(m => m.active);
             return (
               <li
                 key={entry.memberId}
@@ -415,36 +414,11 @@ export default function VenusFund() {
                   className="fund-stage-btn fund-beneficiary-btn"
                   onClick={() => setSelectedBeneficiaryIdx(index)}
                 >
-                  <SisterhoodPortraitOval
-                    member={{
-                      id: entry.memberId,
-                      displayName: entry.displayName,
-                      portrait: entry.portrait,
-                    }}
-                    className="fund-beneficiary-oval"
-                  />
-                  <span className="fund-stage-body">
-                    <span className="fund-stage-top">
-                      <span className="fund-stage-name">
-                        <SisterhoodMemberLabel displayName={entry.displayName} />
-                      </span>
-                      <span className="fund-stage-cost">
-                        {usd(entry.allocatedUSD)} / {dollars.format(entry.unitCostUSD)}
-                      </span>
-                    </span>
-                    <span className="fund-stage-bar-row">
-                      <span className="fund-stage-bar" aria-hidden="true">
-                        <span style={{ width: `${entry.percent}%` }} />
-                      </span>
-                      <span className="fund-stage-state">
-                        {formatStatusLabel(entry.status)}
-                      </span>
-                    </span>
-                    {currentStage && (
-                      <span className="fund-beneficiary-next" data-stage-name="">
-                        {currentStage.name}
-                      </span>
-                    )}
+                  <span className="fund-stage-name">
+                    <SisterhoodMemberLabel displayName={entry.displayName} />
+                  </span>
+                  <span className="fund-stage-cost">
+                    {usd(entry.allocatedUSD)} / {dollars.format(entry.unitCostUSD)}
                   </span>
                 </button>
               </li>

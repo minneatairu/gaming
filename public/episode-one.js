@@ -6,7 +6,7 @@ import { createGumAudio } from '/episode-one/gum-audio.js?v=realistic-pop-only';
 import { createBblCinematic } from '/episode-one/bbl-cinematic.js?v=realistic-door-v1';
 import { createClinicDoor } from '/episode-one/clinic-door.js?v=full-height-doors-v1';
 import { playClinicDoorSound } from '/episode-one/clinic-door-audio.js?v=realistic-door-v1';
-import { createIntroCinematic } from '/episode-one/intro-cinematic.js?v=meet-venus-three-quarter-v1';
+import { createIntroCinematic } from '/episode-one/intro-cinematic.js?v=meet-venus-face-close-v1';
 import { createAuctionChances } from '/episode-one/auction-chances.js?v=sb2-phase4a-v1';
 import { createNotifications } from '/episode-one/notifications.js?v=starred-bronzes-v1';
 import { createBehaviorCoach } from '/episode-one/behavior-coach.js?v=sb2-phase4a-v1';
@@ -626,9 +626,8 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
             encirclement?.reset(guards);
             chapterTimer.stop();
             sceneRoot.dataset.gameOver = 'true';
-            const reasonLabel = gameOverDialog.querySelector('#auction-game-over-reason');
-            reasonLabel.textContent = reason === 'time' ? "TIME'S UP" : '';
-            reasonLabel.hidden = reason !== 'time';
+            gameOverDialog.querySelector('#auction-game-over-title').textContent =
+                reason === 'time' ? "TIME'S UP" : 'LIQUIDATION DENIED';
             gameOverDialog.dataset.reason = reason;
             idiaPlayer?.clearInput?.();
             interactionPrompts?.hide();

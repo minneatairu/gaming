@@ -138,10 +138,14 @@ export default function EpisodeExperience() {
         <span className="wrong-item-chances" />
       </div>
       <dialog id="auction-game-over" aria-labelledby="auction-game-over-title">
-        <h1 id="auction-game-over-title" className="venus-label">GAME OVER.</h1>
-        <p id="auction-game-over-reason" role="status" hidden />
+        <h1 id="auction-game-over-title">LIQUIDATION DENIED</h1>
         <div className="auction-game-over-actions">
-          <GameButton type="button" id="auction-try-again" autoFocus>Try Again</GameButton>
+          <button type="button" id="auction-try-again" className="game-menu-option" data-selected="true" autoFocus>
+            <span className="game-menu-chevron" aria-hidden="true">
+              <svg viewBox="0 0 10 14" fill="none"><path d="M7.75 2.25L2.25 7L7.75 11.75" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" /></svg>
+            </span>
+            <span className="game-menu-label">TRY AGAIN</span>
+          </button>
         </div>
       </dialog>
       <dialog id="tactical-map-dialog" className="tactical-map-dialog" aria-labelledby="tactical-map-title" aria-keyshortcuts="Escape M">
