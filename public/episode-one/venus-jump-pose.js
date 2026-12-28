@@ -17,7 +17,7 @@ export function createVenusJumpPose(THREE, root, visual) {
   const head = find('headx', 'head');
   const previousPose = new Map();
   let planted = null;
-  let seatTime = 0, seatBlend = 0, seatChoice = 0, seatHold = 0;
+  let seatSelected = false, seatBlend = 0, seatChoice = 0, seatHold = 0;
   let age = 0, launch = 6.8, peak = 0, recovery = 0, intensity = 0;
   const v = () => new THREE.Vector3();
   const q = () => new THREE.Quaternion();
@@ -33,14 +33,16 @@ export function createVenusJumpPose(THREE, root, visual) {
   }
   return {
     restore() { if (savedHips && hips) { hips.position.copy(savedHips); savedHips = null; } saved.forEach((rotation, bone) => bone.quaternion.copy(rotation)); saved.clear(); },
+    get seatSelected() { return seatSelected; },
     get seated() { return seatBlend > .01; },
     get recovering() { return recovery > 0; },
-    apply({ delta, vault = null, seat = null, climb = null, airborne, jumped, landed = false, impactVelocity = 0, surfaceRelativeSpeed = 0, height = 0, riding = false, vehicle = null, vy, speed, reverse }) {
+    apply({ delta, toggleSeat = false, vault = null, seat = null, climb = null, airborne, jumped, landed = false, impactVelocity = 0, surfaceRelativeSpeed = 0, height = 0, riding = false, vehicle = null, vy, speed, reverse }) {
       const eligible = Boolean(seat && riding && !airborne && !climb && speed < .1 && hips && chains.every(c => c.thigh && c.shin && c.foot));
-      seatTime = eligible ? seatTime + delta : 0;
-      if (eligible && seatHold <= 0) { seatChoice = Math.floor(Math.random() * (seat.spacious ? 4 : 3)); seatHold = 7 + Math.random() * 8; }
+      if (!eligible) seatSelected = false;
+      else if (toggleSeat) seatSelected = !seatSelected;
+      if (eligible && seatHold <= 0) { seatChoice = (seat.spacious ? [0, 1, 3] : [0, 1])[Math.floor(Math.random() * (seat.spacious ? 3 : 2))]; seatHold = 7 + Math.random() * 8; }
       seatHold -= delta;
-      const targetSeat = eligible && seatTime > 5 && seatChoice !== 2 ? 1 : 0;
+      const targetSeat = eligible && seatSelected ? 1 : 0;
       seatBlend += (targetSeat - seatBlend) * (1 - Math.exp(-(eligible ? 2 : 14) * delta));
       if (jumped || airborne || !riding) seatBlend = 0;
       const roof = roofBalance.update(delta, vehicle, riding && !airborne && !climb && speed < .1);
@@ -189,6 +191,33 @@ export function createVenusJumpPose(THREE, root, visual) {
         aim(c.shin, c.foot, localDirection(target.sub(c.shin.getWorldPosition(v()))), 1);
         root.updateMatrixWorld(true);
         c.foot.quaternion.copy(c.foot.parent.getWorldQuaternion(q()).invert().multiply(root.getWorldQuaternion(q())).multiply(anchor.rotation));
+      });
+      if (roof && seatBlend < .01) chains.forEach((chain, index) => {
+        const { arm, forearm, hand, thigh, shin } = chain;
+        if (!arm || !forearm || !hand || !thigh || !shin) return;
+        const side = index === 0 ? 1 : -1;
+        const local = bone => root.worldToLocal(bone.getWorldPosition(v()));
+        const hip = local(thigh);
+        const knee = local(shin);
+        const elbow = local(forearm);
+        const wrist = local(hand);
+        const upperLength = hip.distanceTo(knee);
+        if (upperLength < 1e-6) return;
+
+        // Use the final knee position after foot IK. Leave room outside the
+        // thigh for the whole forearm, including the bulky wrist jewelry.
+        const outside = Math.max(side * hip.x, side * knee.x) + upperLength * .43;
+        if (side * elbow.x >= outside && side * wrist.x >= outside) return;
+        const elbowTarget = elbow.clone();
+        elbowTarget.x = side * Math.max(outside, side * elbow.x);
+        elbowTarget.y = Math.max(elbow.y, knee.y + upperLength * .18);
+        aim(arm, forearm, elbowTarget.sub(local(arm)), 1);
+
+        const nextElbow = local(forearm);
+        const wristTarget = wrist.clone();
+        wristTarget.x = side * Math.max(outside + upperLength * .12, side * wrist.x);
+        wristTarget.y = Math.max(wrist.y, knee.y + upperLength * .25);
+        aim(forearm, hand, wristTarget.sub(nextElbow), 1);
       });
     },
   };

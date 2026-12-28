@@ -626,7 +626,7 @@ export function createStreetPlayer({
       if (w < rear + margin || w > front - margin) return null;
       const edge = climbPoint(vehicle, side * half, w);
       const legs = climbPoint(vehicle, side * (half + height * .38), w);
-      if (pedClearance(vehicle, vehicle.x, vehicle.z, vehicle.a, legs.x, legs.z) < 0 ||
+      if (half + height * .28 < vehicle.width / 2 ||
           !clear(legs.x, legs.z, vehicleTop(vehicle) - height * .5) ||
           traffic.some(other => other !== vehicle && !other.remove && pedClearance(other, other.x, other.z, other.a, legs.x, legs.z) < 0)) return null;
       return { vehicle, x: edge.x, y: vehicleTop(vehicle), z: edge.z, yaw: vehicle.a + side * Math.PI / 2, spacious: vehicle.type === 'bus' };

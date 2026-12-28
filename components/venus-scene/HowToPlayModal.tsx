@@ -11,6 +11,7 @@ const controls = [
   ['Movement', 'WASD', '↑ ↓ ← →'],
   ['Run', 'Hold Shift'],
   ['Jump or board a vehicle', 'Space'],
+  ['Sit at a clear bus or keke roof edge / return to squat', 'X'],
   ['Quadruped hop / mid-air flip', 'Space', 'Space again in the air'],
   ['Activate power-ups', '1 / 2 / 3', 'Click or tap HUD', 'LB / RB / Y'],
   ['Switch camera', 'V'],
