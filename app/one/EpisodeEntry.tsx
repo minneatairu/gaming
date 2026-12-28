@@ -22,7 +22,7 @@ import {
   shouldIgnoreTitleStartTarget,
   type ControllerKind,
 } from './titleStart';
-import { readPreferences } from '../../public/episode-one/preferences';
+import { readPreferences, volume } from '../../public/episode-one/preferences';
 import { AuctionContext } from './AuctionItem';
 import { SisterhoodMissionContext } from './SisterhoodMissionContext';
 import {
@@ -626,8 +626,29 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
     setLoadAttempt(attempt => attempt + 1);
   }, []);
 
+  const titleStartAudio = useRef<HTMLAudioElement | null>(null);
+  const titleStartSoundPlayed = useRef(false);
+  useEffect(() => {
+    if (screen !== 'title') return;
+    titleStartSoundPlayed.current = false;
+    if (typeof Audio !== 'undefined' && !titleStartAudio.current) {
+      titleStartAudio.current = new Audio('/episode-one/leopard.mp3');
+      titleStartAudio.current.preload = 'auto';
+    }
+  }, [screen]);
+
   const handlePlay = useCallback(() => {
     if (nextScreen === 'loading' || nextScreen === 'cinematic') return;
+    if (screen === 'title' && !titleStartSoundPlayed.current && typeof Audio !== 'undefined') {
+      titleStartSoundPlayed.current = true;
+      const level = volume(readPreferences(), 'effects');
+      if (level > 0) {
+        const sound = titleStartAudio.current ??= new Audio('/episode-one/leopard.mp3');
+        sound.volume = level;
+        sound.currentTime = 0;
+        void sound.play().catch(() => {});
+      }
+    }
     skipRequestedRef.current = false;
     cinematicStartedRef.current = false;
     setFailed(false);

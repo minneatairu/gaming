@@ -317,10 +317,10 @@ test('slower devices stay on the loading screen past 2.5s and proceed immediatel
   assert.equal(timeouts.filter(t => t.delay === 2500).length, 1, 'must never add a second 2.5s delay after slow loading finishes');
 });
 
-test('only the two NEPA transition clips are shipped as audio assets', () => {
+test('only the title-start cue and two NEPA clips are shipped as audio assets', () => {
   const clips = /\.(mp3|wav|m4a|flac|ogg|aac|opus)\b/i;
   assert.deepEqual(fs.readdirSync('public', { recursive: true }).filter(file => clips.test(file)).sort(), [
-    'episode-one/nepa-off.mp3', 'episode-one/nepa-on.mp3',
+    'episode-one/leopard.mp3', 'episode-one/nepa-off.mp3', 'episode-one/nepa-on.mp3',
   ]);
   for (const path of ['public/episode-one.js', 'app/one/EpisodeExperience.tsx']) {
     assert.doesNotMatch(fs.readFileSync(path, 'utf8'), clips);
