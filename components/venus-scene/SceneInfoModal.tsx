@@ -8,7 +8,7 @@ import s from './SceneInfoModal.module.css';
 const sections = [
   { id: 'overview', tab: 'The Game', heading: 'The Home Leopards',
     text: null },
-  { id: 'society', tab: 'The Society', eyebrow: 'THE COLLECTIVE', heading: 'Society of the Home Leopard',
+  { id: 'society', tab: 'The Society', heading: 'Society of the Home Leopard',
     text: 'Founded by Venus, the Society of the Home Leopard is a collective of five non-royal Benin women seeking to acquire powers traditionally associated with royalty. Through a specialized BBL procedure at the Quadrupedal Clinic, members seek to activate their quadrupedal superpowers by incorporating genetic material derived from the Oba’s second form, a leopard, and the warrior Queen Idia.' },
   { id: 'location', tab: 'The Location', heading: 'Igùn Street',
     text: null },
@@ -39,11 +39,10 @@ export default function SceneInfoModal({ onReplay }: { onReplay?: () => void }) 
           </button>
         ))}
       </nav>
-      {sections.map(({ id, eyebrow, heading, text }, index) => (
+      {sections.map(({ id, heading, text }, index) => (
         <section key={id} id={`about-panel-${id}`} role="tabpanel" aria-labelledby={`about-tab-${id}`}
           className={s.editorialPanel} hidden={index !== active} tabIndex={0}>
           {index === active && <article className={s.editorialArticle}>
-            {eyebrow && <p className={s.editorialEyebrow}>{eyebrow}</p>}
             <h2>{heading}</h2>
             {id === 'overview' ? <>
               <p>Set in Benin City in 2097, <em>The Home Leopards</em> imagines a future in which the Benin Bronzes have been unconditionally repatriated. The Society of the Home Leopard sees the returned objects as a financial resource through which its members can fund their quadrupedal transformation.</p>
