@@ -842,7 +842,7 @@ export function createTacticalMap({
       <span class="tactical-dir-icon">${iconSvg(iconKind)}</span>
       <span class="tactical-dir-name"></span>
       <span class="tactical-dir-count">${formatCount(items.length)}</span>
-      <span class="tactical-dir-chevron" aria-hidden="true">${isExpanded ? '▾' : '▸'}</span>
+      <span class="tactical-dir-chevron" aria-hidden="true"><svg viewBox="0 0 10 12" width="8" height="10"><path d="M2 1.5L8.5 6L2 10.5V1.5Z" fill="currentColor" /></svg></span>
     `;
     expandBtn.querySelector('.tactical-dir-name').textContent = label;
     expandBtn.addEventListener('click', () => {

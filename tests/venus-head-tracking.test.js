@@ -674,3 +674,64 @@ test('applyPose turns Venus head subtly toward a left-side camera without drift 
   assert.ok(rig.neck.quaternion.angleTo(new THREE.Quaternion()) < 1e-4);
 });
 
+test('applyPose supports anatomical chest -> neck -> head follow-through without drift and returns cleanly to neutral', () => {
+  const rig = createBipedRig({ venusYaw: 0 });
+  const resolved = resolveHeadNeckBones(rig.root);
+  assert.equal(resolved.headBone, rig.head);
+  assert.equal(resolved.neckBone, rig.neck);
+  assert.equal(resolved.chestBone, rig.spine);
+
+  const tracker = createVenusHeadTracker({ THREE, random: () => 0.5 });
+  for (let i = 0; i < 8; i++) {
+    tracker.applyPose({
+      root: rig.root,
+      headBone: rig.head,
+      neckBone: rig.neck,
+      chestBone: rig.spine,
+      headAnimated: false,
+      neckAnimated: false,
+      chestAnimated: false,
+      yaw: 0.58,
+      pitch: 0.04,
+      roll: -0.05,
+      headYaw: 0.32,
+      headPitch: 0.025,
+      headRoll: -0.042,
+      neckYaw: 0.19,
+      neckPitch: 0.011,
+      neckRoll: -0.008,
+      chestYaw: 0.07,
+      chestPitch: 0.004,
+      chestRoll: 0,
+    });
+  }
+  assert.ok(rig.spine.quaternion.angleTo(new THREE.Quaternion()) > 0.05, 'chest should subtly follow the turn');
+  assert.ok(rig.neck.quaternion.angleTo(new THREE.Quaternion()) > 0.15, 'neck should share the turn');
+  assert.ok(rig.head.quaternion.angleTo(new THREE.Quaternion()) > 0.25, 'head should carry the lead share');
+
+  tracker.applyPose({
+    root: rig.root,
+    headBone: rig.head,
+    neckBone: rig.neck,
+    chestBone: rig.spine,
+    headAnimated: false,
+    neckAnimated: false,
+    chestAnimated: false,
+    yaw: 0,
+    pitch: 0,
+    roll: 0,
+    headYaw: 0,
+    headPitch: 0,
+    headRoll: 0,
+    neckYaw: 0,
+    neckPitch: 0,
+    neckRoll: 0,
+    chestYaw: 0,
+    chestPitch: 0,
+    chestRoll: 0,
+  });
+  assert.ok(rig.spine.quaternion.angleTo(new THREE.Quaternion()) < 1e-4);
+  assert.ok(rig.neck.quaternion.angleTo(new THREE.Quaternion()) < 1e-4);
+  assert.ok(rig.head.quaternion.angleTo(new THREE.Quaternion()) < 1e-4);
+});
+

@@ -12,7 +12,7 @@ type Props = {
 };
 
 export function ReadingMenuChevron() {
-  return <span className={s.chevron} aria-hidden="true"><svg viewBox="0 0 10 14" fill="none"><path d="M2.25 2.25L7.75 7L2.25 11.75" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" /></svg></span>;
+  return <span className={s.chevron} aria-hidden="true"><svg viewBox="0 0 10 12"><path d="M2 1.5L8.5 6L2 10.5V1.5Z" fill="currentColor" /></svg></span>;
 }
 
 export default function ReadingMenu({ id, title, children, onClose }: Props) {

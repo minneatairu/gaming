@@ -7070,14 +7070,16 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   }
   const rearParkingLines = mesh(parkingPaint);
 
-  function buildCameraObstacles(includeThin = true) {
+  function buildCameraObstacles(includeThin = true, includeCanopies = true) {
     let boxes = neighborhoodBoxes.concat(
       includeThin ? entrancePoles.map((p) => [p.x - 0.25, 0, p.z - 0.25, p.x + 0.25, p.h, p.z + 0.25]) : [],
       includeThin ? [salonSign.bounds, salonWideSign.bounds, ...neonSigns.flatMap(sign => sign.collisionBoxes)] : [],
       includeThin ? streetPropBoxes : [],
-      entranceRoofBoxes,
-      rearParking.map(({ bounds: [left, start, right, end], height }) =>
-        [left, 0, start, right, height, end]),
+      includeCanopies ? entranceRoofBoxes : [],
+      includeCanopies
+        ? rearParking.map(({ bounds: [left, start, right, end], height }) =>
+            [left, 0, start, right, height, end])
+        : [],
     );
     const add = (x0, y0, z0, x1, y1, z1) =>
       boxes.push([
@@ -7146,13 +7148,14 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
           }
         }
       }
-      boxes.push(...s.roofBoxes);
+      if (includeCanopies) boxes.push(...s.roofBoxes);
     }
     return boxes;
   }
 
   const cameraObstacles = buildCameraObstacles(true);
   const cinematicCameraObstacles = buildCameraObstacles(false);
+  const gameplayCameraObstacles = buildCameraObstacles(false, false);
   const readableSigns = [
     ...[[salonSign, salonImage], [salonWideSign, salonWideImage]].map(([sign, image]) => ({
       title: 'Super Weaving Salon',
@@ -7366,7 +7369,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
         ...houses.filter(h => !h.isRestitutionFmSlot).map(h => ({ x: h.x, z: h.z, w: h.w, d: h.d, h: h.h })),
         ...(restitutionFm ? [{ x: restitutionFm.x, z: restitutionFm.z, w: restitutionFm.w, d: restitutionFm.d, h: restitutionFm.h }] : []),
       ],
-      cameraObstacles,
+      cameraObstacles: gameplayCameraObstacles,
       jumpBoost,
       worldScale: scale,
     });

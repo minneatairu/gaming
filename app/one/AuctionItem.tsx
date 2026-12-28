@@ -235,9 +235,13 @@ export default function AuctionItem() {
               <path d={active ? 'M2 2H14V14H2Z' : 'M3 1L15 8L3 15Z'} />
             </svg>}
           </GameButton>
-          <GameButton size="icon" type="button" aria-label="Previous item" onClick={() => move(-1)}>‹</GameButton>
+          <GameButton size="icon" type="button" aria-label="Previous item" onClick={() => move(-1)}>
+            <svg width="9" height="11" viewBox="0 0 10 12" aria-hidden="true"><path d="M8 1.5L1.5 6L8 10.5V1.5Z" fill="currentColor" /></svg>
+          </GameButton>
           <span>{safeIndex + 1} / {items.length}</span>
-          <GameButton size="icon" type="button" aria-label="Next item" onClick={() => move(1)}>›</GameButton>
+          <GameButton size="icon" type="button" aria-label="Next item" onClick={() => move(1)}>
+            <svg width="9" height="11" viewBox="0 0 10 12" aria-hidden="true"><path d="M2 1.5L8.5 6L2 10.5V1.5Z" fill="currentColor" /></svg>
+          </GameButton>
         </div>
         <div aria-live="polite" aria-atomic="true">
           <strong>{item.object_name}</strong>

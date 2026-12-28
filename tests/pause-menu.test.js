@@ -364,21 +364,20 @@ test('pause menu supports controller D-pad/stick navigation, A confirmation, and
   assert.equal(h.pauseLog.at(-1), false);
 });
 
-test('title screen menu reuses shared native GameMenu component, styling, and audio/input helpers', () => {
+test('pause menu reuses shared GameMenu styling while the title screen uses the minimal pulsing start prompt', () => {
   const entrySource = fs.readFileSync('app/one/EpisodeEntry.tsx', 'utf8');
   const settingsMarkup = fs.readFileSync('components/venus-scene/GameSettings.tsx', 'utf8');
   const css = fs.readFileSync('app/one/episode-one.css', 'utf8');
 
-  assert.match(entrySource, /import GameMenu from '@\/components\/GameMenu';/);
   assert.match(settingsMarkup, /import \{ GameMenuOption \} from '@\/components\/GameMenu';/);
-  assert.match(entrySource, /<GameMenu[\s\S]*className="title-menu"[\s\S]*defaultSelectedIndex=\{0\}/);
+  assert.match(entrySource, /className="title-start-prompt"/);
+  assert.match(entrySource, /className="title-footer-links"/);
   assert.doesNotMatch(entrySource, /title-menu-primary|title-menu-secondary/);
 
-  // Shared CSS rules unify .game-menu-option / .title-menu with pause menu styles
-  assert.match(css, /\.game-menu-list,\s*\.title-menu,\s*#scene-settings\[data-mode="pause"\] #pause-actions:not\(\[hidden\]\)/);
+  // Shared CSS rules unify .game-menu-option with pause menu styles
   assert.match(css, /\.game-menu-option,\s*#scene-settings\[data-mode="pause"\] \.pause-menu-option\s*\{/);
   assert.match(css, /\.game-menu-option\[data-selected="true"\],\s*#scene-settings\[data-mode="pause"\] \.pause-menu-option\[data-selected="true"\]\s*\{/);
   assert.match(css, /\.game-menu-chevron,\s*#scene-settings\[data-mode="pause"\] \.pause-option-chevron\s*\{/);
-  assert.match(css, /\.title-menu\s*\{[^}]*--game-menu-text-shadow:/s);
+  assert.match(css, /\.title-start-prompt\s*\{[^}]*border:\s*0;[^}]*background:\s*transparent;/s);
 });
 

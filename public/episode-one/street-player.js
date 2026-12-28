@@ -391,8 +391,8 @@ export function createStreetPlayer({
           o = start[i],
           d = delta[i];
         if (o < lo || o > hi) inside = false;
-        // If the focus lies in the padding, allow a ray moving away from that face.
-        if ((o <= b[i] && d < 0) || (o >= b[i + 3] && d > 0)) escape = true;
+        // If the focus lies in the padding outside a solid face, allow a ray moving away or parallel to that face.
+        if ((o <= b[i] && d <= 0) || (o >= b[i + 3] && d >= 0)) escape = true;
         if (Math.abs(d) < 1e-9) {
           if (o < lo || o > hi) {
             enter = 2;
@@ -409,8 +409,12 @@ export function createStreetPlayer({
       }
       if (enter > exit || exit < 0 || enter > limit) continue;
       if (inside && escape) {
-        // Only allow this when the endpoint has actually escaped the padded box.
-        if (exit < limit - 1e-6) continue;
+        // Allow rays that escape the padded box or stay strictly outside a real solid face.
+        const clearsRealBox =
+          (start[0] <= b[0] && end[0] <= b[0]) || (start[0] >= b[3] && end[0] >= b[3]) ||
+          (start[1] <= b[1] && end[1] <= b[1]) || (start[1] >= b[4] && end[1] >= b[4]) ||
+          (start[2] <= b[2] && end[2] <= b[2]) || (start[2] >= b[5] && end[2] >= b[5]);
+        if (exit < limit - 1e-6 || clearsRealBox) continue;
       }
       if (inside) {
         limit = 0;
@@ -438,47 +442,33 @@ export function createStreetPlayer({
       h = height,
       d = distance;
     const zoomFocus = perspective === 'third' ? 0.59 + 0.22 * C((thirdBaseDistance - d) / (5.0 * cameraScale), 0, 1) : 0.76;
-    let focus = [p.x, p.y + humpHeight(p.x, p.z) + h * zoomFocus, p.z],
+    const focus = [p.x, p.y + humpHeight(p.x, p.z) + h * zoomFocus, p.z],
       side = perspective === 'shoulder' ? 0.92 * cameraScale : 0;
-    const nearbyVehicles = vehicles().filter(vehicle => !vehicle.remove &&
-      Math.hypot(vehicle.x - p.x, vehicle.z - p.z) <= d + 3);
-    const option = (offset, lift = 0) => {
-      let yaw = (perspective === 'third' ? orbitYaw : p.a) + offset,
-        e = C(elevation + lift, -0.28, 1.34),
-        back = Math.cos(e) * d;
-      let end = [
-        focus[0] - Math.sin(yaw) * back + Math.cos(yaw) * side,
-        focus[1] + Math.sin(e) * d,
-        focus[2] - Math.cos(yaw) * back - Math.sin(yaw) * side,
-      ];
-      let clearance = Math.min(cameraCast(focus, end), cameraCast(focus, end, castBoxes));
-      for (const vehicle of nearbyVehicles) {
-        clearance = Math.min(clearance, vehicleCameraCast(focus, end, vehicle));
-      }
-      return {
-        offset,
-        lift,
-        yaw,
-        e,
-        end,
-        f: clearance,
-        length: Math.hypot(...end.map((v, i) => v - focus[i])),
-      };
-    };
-    const chosen = option(0);
-    // Obstacles shorten the boom without rotating the player's view or steering.
+    const yaw = perspective === 'third' ? orbitYaw : p.a;
+    const e = C(elevation, -0.28, 1.34);
+    const back = Math.cos(e) * d;
+    const end = [
+      focus[0] - Math.sin(yaw) * back + Math.cos(yaw) * side,
+      focus[1] + Math.sin(e) * d,
+      focus[2] - Math.cos(yaw) * back - Math.sin(yaw) * side,
+    ];
+    // Only solid architecture (and explicit caller boxes) shorten the boom;
+    // passing traffic never yanks the gameplay camera in and out.
+    const rawClearance = Math.min(cameraCast(focus, end), cameraCast(focus, end, castBoxes));
+    const minBoom = Math.min(1, (1.4 * cameraScale) / Math.max(1e-6, d));
+    const targetBoom = Math.max(minBoom, rawClearance);
     cameraOrbit = 0;
     cameraLift = 0;
-    if (chosen.f < cameraBoom) cameraBoom = chosen.f;
-    else cameraBoom += (chosen.f - cameraBoom) * (1 - Math.exp(-5.0 * Math.max(0, dt)));
-    let pos = focus.map((v, i) => v + (chosen.end[i] - v) * cameraBoom);
+    if (targetBoom < cameraBoom) cameraBoom = targetBoom;
+    else cameraBoom += (targetBoom - cameraBoom) * (1 - Math.exp(-2.0 * Math.max(0, dt)));
+    const pos = focus.map((v, i) => v + (end[i] - v) * cameraBoom);
 
     return {
       x: pos[0],
       y: Math.max(cameraRadius, pos[1]),
       z: pos[2],
-      yaw: chosen.yaw,
-      pitch: -chosen.e,
+      yaw,
+      pitch: -e,
       distance: d * cameraBoom,
     };
   }
@@ -503,7 +493,8 @@ export function createStreetPlayer({
       focus[1] + Math.sin(e) * d,
       focus[2] - Math.cos(yaw) * back - Math.sin(yaw) * side,
     ];
-    const clearance = Math.min(cameraCast(focus, end), cameraCast(focus, end, castBoxes));
+    const minBoom = Math.min(1, (1.4 * cameraScale) / Math.max(1e-6, d));
+    const clearance = Math.max(minBoom, Math.min(cameraCast(focus, end), cameraCast(focus, end, castBoxes)));
     const pos = focus.map((v, i) => v + (end[i] - v) * clearance);
     return {
       x: pos[0],

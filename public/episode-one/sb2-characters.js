@@ -25,6 +25,7 @@ import {
 } from './sb2-leopard-material.js?v=sb2-characters-v1';
 
 const PLAYER_HEIGHT = 11;
+const QUADRUPED_HEIGHT_SCALE = 1.85;
 const SHOE_CLEARANCE = 0.015;
 const HEAD_BONE_PATTERN = /^(?:mixamorig\d*|def|bip01)?headx?$/;
 const SILVER_ACCESSORY_PATTERN = /^(?:shoes?(?:one|two|three|four|left|right|l|r)?|glass(?:es)?|ears?(?:rings?|left|right|l|r)?|neck(?:lace)?|bangles?)(?:\d+)?$/i;
@@ -358,7 +359,7 @@ function prepareMemberForm({
   const visual = new THREE.Group();
   visual.add(model);
   const center = bounds.getCenter(new THREE.Vector3());
-  const targetHeight = form === 'Q' ? PLAYER_HEIGHT * 1.25 : PLAYER_HEIGHT;
+  const targetHeight = form === 'Q' ? PLAYER_HEIGHT * QUADRUPED_HEIGHT_SCALE : PLAYER_HEIGHT;
   visual.scale.setScalar(targetHeight / rawHeight);
   visual.position.set(-center.x, -bounds.min.y, -center.z).multiplyScalar(visual.scale.x);
 

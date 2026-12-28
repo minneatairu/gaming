@@ -979,13 +979,13 @@ export function createCupidEncirclement({
 
   function radiusForVariant(variant, count) {
     // Keep adjacent Cupids >= 10.6 units apart so they never fight separateCupids (9.8 min).
-    const base = variant === 'Q' ? 15.0 : 10.6;
+    const base = variant === 'Q' ? 18.0 : 10.6;
     const minForCount = count > 2 ? MIN_CUPID_SPACING / (2 * Math.sin(Math.PI / count)) : base;
     return Math.max(base, minForCount);
   }
 
   function innerRadiusForVariant(variant, radius) {
-    return variant === 'Q' ? Math.max(9.8, radius - 3.2) : Math.max(6.8, radius - 2.65);
+    return variant === 'Q' ? Math.max(12.0, radius - 3.2) : Math.max(6.8, radius - 2.65);
   }
 
   function outerRadiusForRing(radius) {
@@ -1388,8 +1388,8 @@ export function createCupidEncirclement({
   // comfortably fit without squeezing into each other or into walls/stalls.
   function probeRingSpace(cx, cz, variant, maxCount, preferredAngle = 0) {
     const limit = Math.min(maxCount, MAX_RING_GUARDS);
-    const baseR = variant === 'Q' ? 15.0 : 10.6;
-    const minVenusR = variant === 'Q' ? 12.2 : 9.2;
+    const baseR = variant === 'Q' ? 18.0 : 10.6;
+    const minVenusR = variant === 'Q' ? 14.6 : 9.2;
     const probes = [];
     for (let j = 0; j < SPACE_PROBE_COUNT; j++) {
       const ang = preferredAngle + (j * Math.PI * 2) / SPACE_PROBE_COUNT;

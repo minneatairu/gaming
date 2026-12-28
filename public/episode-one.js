@@ -13,7 +13,7 @@ import { createNotifications } from '/episode-one/notifications.js?v=starred-bro
 import { createBehaviorCoach } from '/episode-one/behavior-coach.js?v=sb2-phase4a-v1';
 import { createMissionGuidance } from '/episode-one/mission-guidance.js?v=subtitle-position-v2';
 import { createCharacterContacts } from '/episode-one/character-contacts.js?v=seated-blockade-v1';
-import { createCupidEncirclement } from '/episode-one/cupid-encirclement.js?v=cupid-collect-v1';
+import { createCupidEncirclement } from '/episode-one/cupid-encirclement.js?v=quad-scale-v1';
 import { createCupidEncirclementAudio } from '/episode-one/cupid-encirclement-audio.js?v=restitution-fm-v4';
 import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js?v=powered-intro-v1';
 import { createStreetAudio } from '/episode-one/street-audio.js';
@@ -34,12 +34,12 @@ import { createIdiaShadowFollow } from '/episode-one/idia-shadow-follow.js?v=202
 import { createCupidFinishes, finishCupidMesh, chooseCupidColor, chooseOrangeCupidCount } from '/episode-one/cast.js?v=chameleon-cupid-color-v1';
 import { createStylePreview } from '/episode-one/style-preview.js?v=orbit-hint-v1';
 import { createVenusStyle } from '/episode-one/venus-style.js?v=compact-panel-v2';
-import { createPlayerMenu } from '/episode-one/player-menu.js?v=hud-refinement-v1';
-import { createIdiaPlayer, MODEL_URL, Q_MODEL_URL } from '/episode-one/idia-player.js?v=sb2-street-reveal-v1';
+import { createPlayerMenu } from '/episode-one/player-menu.js?v=focus-guard-v1';
+import { createIdiaPlayer, MODEL_URL, Q_MODEL_URL } from '/episode-one/idia-player.js?v=focus-guard-v1';
 import { createInteractionPromptController } from '/episode-one/interaction-prompts.js?v=readable-prompt-stack-v1';
 import { createStarredBronzesStore, starIconSvg, resolveBronzeThumbnail } from '/episode-one/starred-bronzes.js?v=starred-bronzes-v1';
 import { sb2ColorPresets } from '/episode-one/sb2-presets.js?v=sb2-characters-v1';
-import { createSharedCharacterAssetStore, createSb2Ensemble } from '/episode-one/sb2-characters.js?v=sb2-street-reveal-v1';
+import { createSharedCharacterAssetStore, createSb2Ensemble } from '/episode-one/sb2-characters.js?v=quad-scale-v1';
 import { createSb2PortraitCache } from '/episode-one/sb2-portraits.js?v=sb2-cinematic-v1';
 import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-characters-v1';
 
@@ -248,11 +248,12 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
                 wasMissionReady = snapshot.missionReady;
             },
         });
-        sceneRoot.querySelector('#skip-gameplay-tutorial')?.addEventListener('click', () => {
+        sceneRoot.querySelector('#skip-gameplay-tutorial')?.addEventListener('click', event => {
             if (tutorial.dismiss()) {
                 clock.getDelta(); // Do not charge a stale frame to the mission on resume.
                 syncMissionGuidance();
             }
+            if (event.detail > 0) event.currentTarget?.blur?.();
         });
         sceneRoot.querySelector('#gameplay-tutorial-audio-retry')?.addEventListener('click', () => tutorialScenario?.retry());
         window.addEventListener('venus-tutorial-announcement-ended', event => {
@@ -2892,7 +2893,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
             if (resumeReadingAudio) resumeAudioContext();
             resumeReadingAudio = false;
             updateReadableSign();
-            if (!readPrompt.hidden) readPrompt.focus({ preventScroll: true });
+            restoreGameFocus();
         });
 
         // Profile modal records customization visits; HUD power-ups activate immediately without pausing.
@@ -4090,7 +4091,27 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
             event.preventDefault();
         }, { capture: true });
         sceneCanvas.addEventListener('pointerdown', event => {
-            if (bblCinematic?.active || introCinematic?.active) event.stopImmediatePropagation();
+            if (bblCinematic?.active || introCinematic?.active) {
+                event.stopImmediatePropagation();
+                return;
+            }
+            if (!document.querySelector('dialog[open]') && document.activeElement &&
+                document.activeElement !== sceneCanvas &&
+                !document.activeElement.closest?.('input, textarea, select, [contenteditable]')) {
+                restoreGameFocus();
+            }
+        }, { capture: true });
+
+        // Keep accidental Tab presses during active 3D gameplay from jumping focus onto HUD buttons
+        // (while preserving full Tab navigation inside open dialogs, menus, title screen, and text inputs).
+        window.addEventListener('keydown', event => {
+            if (event.key !== 'Tab' || event.altKey || event.ctrlKey || event.metaKey) return;
+            if (!readingActor() || isPaused || isInfoModalOpen() ||
+                introCinematic?.active || bblCinematic?.active ||
+                document.querySelector('dialog[open]') ||
+                event.target?.closest?.('dialog, input, textarea, select, [contenteditable]')) return;
+            event.preventDefault();
+            restoreGameFocus();
         }, { capture: true });
 
         let announcing, boarded;
@@ -4683,6 +4704,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
             rosterToggleButton.setAttribute('aria-expanded', String(isExpanded));
             rosterToggleButton.setAttribute('aria-label', isExpanded ? 'Hide CUPID roster' : 'Show CUPID roster');
             rosterList.setAttribute('aria-hidden', String(!isExpanded));
+            if (event.detail > 0) rosterToggleButton.blur?.();
         });
 
         document.addEventListener('pointerdown', (event) => {
@@ -4750,7 +4772,9 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
                 window.dispatchEvent(new Event('venus-info-modal-close'));
             }
             syncScenePause();
-            if (returnFocusEl && !isPaused && !isInfoModalOpen()) {
+            if (!isPaused && !isInfoModalOpen()) {
+                restoreGameFocus();
+            } else if (returnFocusEl) {
                 returnFocusEl.focus({ preventScroll: true });
             }
         };

@@ -57,6 +57,7 @@ const auctionImports = {
   '@/lib/sisterhood': sisterhoodModule,
   '../auctioneer/proceeds': load('app/auctioneer/proceeds.ts', {}),
   './Runway': { default: () => null },
+  './titleStart': load('app/one/titleStart.ts', {}),
   './IntroCinematicOverlay': introCinematicOverlay,
   './CinematicLetterbox': load('app/one/CinematicLetterbox.tsx', {}),
   '../../public/episode-one/intro-cinematic': introCinematicModule,
@@ -87,7 +88,7 @@ const auctionImports = {
   '../auctioneer/items.json': { default: require('../app/auctioneer/items.json') },
 };
 
-test('home renders Episode One with its stylesheet, title and Play button', () => {
+test('home renders Episode One with its stylesheet, title, pulsing start prompt, and bottom links', () => {
   const entry = load('app/one/EpisodeEntry.tsx', {
     ...auctionImports,
     '@/lib/title-theme': load('lib/title-theme.ts', {}),
@@ -100,11 +101,10 @@ test('home renders Episode One with its stylesheet, title and Play button', () =
   assert.equal(home.default, episode.default);
   const html = renderToStaticMarkup(React.createElement(home.default));
   assert.match(html, /episode-entry-scene/);
-  assert.match(html, /<h1 class="intro-title" aria-label="Unconditionally Yours"><span>Unconditionally Yours<\/span><\/h1>.*<nav class="title-menu" aria-label="Main menu">.*Play.*How to Play.*About.*<\/nav>/);
-  assert.match(html, /<button[^>]*class="game-menu-option"[^>]*data-custom-sound="true"[^>]*data-selected="true"[^>]*aria-current="true"[^>]*id="title-play"[^>]*>.*Play<\/span><\/button>/);
-  assert.match(html, /<button[^>]*class="game-menu-option"[^>]*data-custom-sound="true"[^>]*id="title-how-to-play"/);
-  assert.doesNotMatch(html, /data-selected="true"[^>]*id="title-how-to-play"/);
-  assert.doesNotMatch(html, /data-selected="true"[^>]*id="title-about"/);
+  assert.match(html, /<h1 class="intro-title" aria-label="Unconditionally Yours"><span>Unconditionally Yours<\/span><\/h1>/);
+  assert.match(html, /<button[^>]*id="title-play"[^>]*class="title-start-prompt"[^>]*data-revealed="false"[^>]*>PRESS ANY KEY TO START<\/button>/);
+  assert.match(html, /<nav class="title-footer-links" aria-label="Game information"[^>]*>[\s\S]*id="title-how-to-play"[^>]*class="title-footer-link"[^>]*>How to Play<\/button>[\s\S]*id="title-about"[^>]*class="title-footer-link"[^>]*>About<\/button>[\s\S]*<\/nav>/);
+  assert.doesNotMatch(html, /class="title-menu"/);
   assert.doesNotMatch(html, /title-menu-primary|title-menu-secondary/);
   assert.match(html, /© 2027 Minne Atairu/);
   assert.match(html, /v0\.5\.0 · ALPHA/);
@@ -114,6 +114,31 @@ test('home renders Episode One with its stylesheet, title and Play button', () =
   assert.doesNotMatch(html, /Opponents of repatriation/);
   assert.doesNotMatch(html, /episode-entry-portrait/);
   assert.doesNotMatch(html, /optimized/i);
+});
+
+test('title start helpers detect controllers and protect About and How to Play navigation', () => {
+  const { detectControllerKind, getTitleStartPrompt, isTitleStartKey, shouldIgnoreTitleStartTarget } = auctionImports['./titleStart'];
+  assert.equal(getTitleStartPrompt(detectControllerKind([])), 'PRESS ANY KEY TO START');
+  assert.equal(getTitleStartPrompt(detectControllerKind([{ connected: true, id: 'Xbox Wireless Controller (STANDARD GAMEPAD)' }])), 'PRESS A TO START');
+  assert.equal(getTitleStartPrompt(detectControllerKind([{ connected: true, id: 'DualSense Wireless Controller (054c-0ce6)' }])), 'PRESS ✕ TO START');
+  assert.equal(getTitleStartPrompt(detectControllerKind([{ connected: true, id: 'Nintendo Switch Pro Controller' }])), 'PRESS A TO START');
+  assert.equal(getTitleStartPrompt(detectControllerKind([{ connected: false, id: 'Xbox Wireless Controller' }])), 'PRESS ANY KEY TO START');
+
+  // Regular keys start the game; navigation/modifier/system keys do not.
+  assert.equal(isTitleStartKey({ key: ' ', code: 'Space', ctrlKey: false, metaKey: false, altKey: false, repeat: false, defaultPrevented: false }), true);
+  assert.equal(isTitleStartKey({ key: 'Enter', code: 'Enter', ctrlKey: false, metaKey: false, altKey: false, repeat: false, defaultPrevented: false }), true);
+  assert.equal(isTitleStartKey({ key: 'a', code: 'KeyA', ctrlKey: false, metaKey: false, altKey: false, repeat: false, defaultPrevented: false }), true);
+  assert.equal(isTitleStartKey({ key: 'Tab', code: 'Tab', ctrlKey: false, metaKey: false, altKey: false, repeat: false, defaultPrevented: false }), false);
+  assert.equal(isTitleStartKey({ key: 'Escape', code: 'Escape', ctrlKey: false, metaKey: false, altKey: false, repeat: false, defaultPrevented: false }), false);
+  assert.equal(isTitleStartKey({ key: 'Shift', code: 'ShiftLeft', ctrlKey: false, metaKey: false, altKey: false, repeat: false, defaultPrevented: false }), false);
+  assert.equal(isTitleStartKey({ key: 'r', code: 'KeyR', ctrlKey: false, metaKey: true, altKey: false, repeat: false, defaultPrevented: false }), false);
+
+  // Focusing or interacting with footer links or dialogs never starts gameplay.
+  const footerLink = { closest: selector => (selector.includes('.title-footer-links') ? {} : null) };
+  const startPrompt = { closest: () => null };
+  assert.equal(shouldIgnoreTitleStartTarget(footerLink, null), true);
+  assert.equal(shouldIgnoreTitleStartTarget(null, footerLink), true);
+  assert.equal(shouldIgnoreTitleStartTarget(startPrompt, startPrompt), false);
 });
 
 test('only the two NEPA transition clips are shipped as audio assets', () => {
@@ -242,8 +267,8 @@ test('Play launches the in-engine cinematic, Skip lands on freestanding FUND/HOL
   assert.match(titleHtml, /bbl-letterbox bbl-letterbox-top/);
   assert.match(titleHtml, /bbl-letterbox bbl-letterbox-bottom/);
 
-  // Clicking Play starts the in-engine opening cinematic (Act 1: 2097 zero-portal) with letterbox bars active.
-  findButton('Play')();
+  // Clicking the start prompt launches the in-engine opening cinematic (Act 1: 2097 zero-portal) with letterbox bars active.
+  findButton('PRESS ANY KEY TO START')();
   const [cinematicScene, cinematicSection] = render();
   assert.equal(cinematicScene.props['data-intro-cinematic'], 'true');
   assert.equal(cinematicScene.props['aria-hidden'], true);

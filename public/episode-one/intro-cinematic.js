@@ -384,12 +384,12 @@ export function computeProcessionSlotTransform({
 }
 
 const ALIAS_GLANCE_CYCLES = Object.freeze([
-  // Beat 1: side profile for 2.6s -> subtle turn toward viewer (0.75s) -> brief eye contact (1.35s) -> look away (0.85s) -> rest (1.65s)
-  Object.freeze({ lead: 2.6, turnIn: 0.75, hold: 1.35, turnOut: 0.85, tail: 1.65, yaw: 0.62, pitch: -0.025, roll: -0.035 }),
-  // Beat 2: relaxed pause (3.4s) -> slightly softer briefer glance (1.15s) -> look away
-  Object.freeze({ lead: 3.4, turnIn: 0.78, hold: 1.15, turnOut: 0.88, tail: 1.39, yaw: 0.56, pitch: -0.018, roll: -0.028 }),
-  // Beat 3: relaxed pause (3.0s) -> slightly warmer glance (1.55s) -> look away
-  Object.freeze({ lead: 3.0, turnIn: 0.8, hold: 1.55, turnOut: 0.9, tail: 1.55, yaw: 0.64, pitch: -0.028, roll: -0.038 }),
+  // Beat 1 (Shot 3 hero glance): calm beat after gum pop (1.85s) -> fluid asymmetric turn-in (1.15s) -> alive eye contact (1.60s) -> relaxed look-away (1.15s) -> settle (0.45s)
+  Object.freeze({ lead: 1.85, turnIn: 1.15, hold: 1.60, turnOut: 1.15, tail: 0.45, yaw: 0.58, pitch: 0.038, roll: -0.048 }),
+  // Beat 2: relaxed pause -> softer briefer glance -> look away
+  Object.freeze({ lead: 3.1, turnIn: 1.12, hold: 1.35, turnOut: 1.18, tail: 1.25, yaw: 0.54, pitch: 0.032, roll: -0.040 }),
+  // Beat 3: relaxed pause -> slightly warmer glance -> look away
+  Object.freeze({ lead: 2.8, turnIn: 1.18, hold: 1.65, turnOut: 1.20, tail: 1.37, yaw: 0.60, pitch: 0.040, roll: -0.052 }),
 ]);
 
 const ALIAS_GLANCE_TOTAL_SECONDS = ALIAS_GLANCE_CYCLES.reduce(
@@ -402,13 +402,81 @@ function smootherstep01(t) {
   return x * x * x * (x * (x * 6 - 15) + 10);
 }
 
+// Asymmetric organic turn-in: zero-velocity start, early natural pickup, long cushioned settle into eye contact.
+function easeNaturalTurnIn(u) {
+  const c = clamp01(u);
+  return smootherstep01(1 - Math.pow(1 - c, 1.45));
+}
+
+// Relaxed organic look-away: slightly softer release so returning never looks like reversing the turn-in.
+function easeNaturalTurnOut(u) {
+  const c = clamp01(u);
+  return 1 - smootherstep01(1 - Math.pow(1 - c, 1.25));
+}
+
+function sampleGlanceEnvelope(local, start, turnIn, hold, turnOut) {
+  const inEnd = start + turnIn;
+  const holdEnd = inEnd + hold;
+  const outEnd = holdEnd + turnOut;
+  if (local <= start || local >= outEnd) {
+    return { weight: 0, inProgress: 0, holdProgress: 0, outProgress: 0, inArc: 0, outArc: 0 };
+  }
+  if (local < inEnd) {
+    const u = clamp01((local - start) / Math.max(0.01, turnIn));
+    return {
+      weight: easeNaturalTurnIn(u),
+      inProgress: u,
+      holdProgress: 0,
+      outProgress: 0,
+      inArc: Math.pow(Math.sin(u * Math.PI), 1.2),
+      outArc: 0,
+    };
+  }
+  if (local < holdEnd) {
+    return {
+      weight: 1,
+      inProgress: 1,
+      holdProgress: clamp01((local - inEnd) / Math.max(0.01, hold)),
+      outProgress: 0,
+      inArc: 0,
+      outArc: 0,
+    };
+  }
+  const u = clamp01((local - holdEnd) / Math.max(0.01, turnOut));
+  return {
+    weight: easeNaturalTurnOut(u),
+    inProgress: 1,
+    holdProgress: 1,
+    outProgress: u,
+    inArc: 0,
+    outArc: Math.pow(Math.sin(u * Math.PI), 1.2),
+  };
+}
+
 /**
- * Computes Venus's subtle, occasional head-turn toward the viewer in the Meet Venus portrait.
- * Starts at 0 (calm side profile looking away), occasionally turns gently toward the viewer
- * for brief eye contact without turning frontal, then smoothly looks away again.
+ * Computes Venus's natural, anatomical head -> neck -> upper-chest turn toward the viewer
+ * in the Meet Venus portrait:
+ * - Head leads smoothly, neck follows ~80ms behind, upper chest gently yields ~160ms behind.
+ * - Asymmetric ease-out deceleration with a subtle dipping arc instead of a flat robotic swivel.
+ * - Slight downward eye-line pitch toward the slightly low-angle lens and a delayed warm head tilt.
+ * - Subtle living breathing/settle micro-motion while holding eye contact.
  */
 export function computeAliasGlance(timeSeconds, { reducedMotion = false, out = null } = {}) {
-  const target = out ?? { yaw: 0, pitch: 0, roll: 0, weight: 0 };
+  const target = out ?? {
+    yaw: 0,
+    pitch: 0,
+    roll: 0,
+    weight: 0,
+    headYaw: 0,
+    headPitch: 0,
+    headRoll: 0,
+    neckYaw: 0,
+    neckPitch: 0,
+    neckRoll: 0,
+    chestYaw: 0,
+    chestPitch: 0,
+    chestRoll: 0,
+  };
   const t = Number.isFinite(timeSeconds) && timeSeconds > 0
     ? timeSeconds % ALIAS_GLANCE_TOTAL_SECONDS
     : 0;
@@ -427,29 +495,72 @@ export function computeAliasGlance(timeSeconds, { reducedMotion = false, out = n
     cursor += dur;
   }
 
-  const turnInEnd = cycle.lead + cycle.turnIn;
-  const holdEnd = turnInEnd + cycle.hold;
-  const turnOutEnd = holdEnd + cycle.turnOut;
-
-  let weight = 0;
-  let microSettle = 0;
-  if (local >= cycle.lead && local < turnInEnd) {
-    weight = smootherstep01((local - cycle.lead) / cycle.turnIn);
-  } else if (local >= turnInEnd && local < holdEnd) {
-    weight = 1;
-    if (!reducedMotion) {
-      const holdP = (local - turnInEnd) / cycle.hold;
-      microSettle = Math.sin(holdP * Math.PI) * 0.014;
-    }
-  } else if (local >= holdEnd && local < turnOutEnd) {
-    weight = 1 - smootherstep01((local - holdEnd) / cycle.turnOut);
-  }
+  // Staggered anatomical chain: head leads, neck follows, upper chest subtly yields.
+  const headEnv = sampleGlanceEnvelope(local, cycle.lead, cycle.turnIn, cycle.hold, cycle.turnOut);
+  const neckEnv = sampleGlanceEnvelope(
+    local,
+    cycle.lead + 0.08,
+    cycle.turnIn + 0.06,
+    Math.max(0.2, cycle.hold - 0.08),
+    cycle.turnOut + 0.06,
+  );
+  const chestEnv = sampleGlanceEnvelope(
+    local,
+    cycle.lead + 0.16,
+    cycle.turnIn + 0.12,
+    Math.max(0.15, cycle.hold - 0.16),
+    cycle.turnOut + 0.10,
+  );
+  // Subtle confident head tilt (roll) blooms gently right as eye contact settles.
+  const rollEnv = sampleGlanceEnvelope(
+    local,
+    cycle.lead + 0.22,
+    cycle.turnIn + 0.10,
+    Math.max(0.15, cycle.hold - 0.18),
+    Math.max(0.4, cycle.turnOut - 0.06),
+  );
 
   const scale = reducedMotion ? 0.58 : 1;
-  target.weight = weight;
-  target.yaw = (cycle.yaw * scale + microSettle) * weight;
-  target.pitch = cycle.pitch * scale * weight;
-  target.roll = cycle.roll * scale * weight;
+  const microScale = reducedMotion ? 0 : 1;
+
+  // Alive eye-contact micro-settle & gentle breath sway during the hold so she never looks frozen.
+  const holdActive = headEnv.weight >= 0.999 && headEnv.holdProgress > 0 && headEnv.holdProgress < 1;
+  const hp = headEnv.holdProgress;
+  const holdBlend = holdActive ? Math.sin(hp * Math.PI) : 0;
+  const microYaw = microScale * holdBlend * (0.015 - 0.006 * Math.sin(hp * Math.PI * 2));
+  const microPitch = microScale * holdBlend * (0.009 * Math.sin(hp * Math.PI * 1.5));
+  const microRoll = microScale * holdBlend * (-0.011);
+
+  // Subtle downward U-arc during horizontal sweeps so the head moves organically instead of on a flat rail.
+  const turnArc = scale * (headEnv.inArc * 0.032 + headEnv.outArc * 0.020);
+
+  const headYaw = cycle.yaw * 0.56 * scale * headEnv.weight + microYaw * 0.72;
+  const neckYaw = cycle.yaw * 0.33 * scale * neckEnv.weight + microYaw * 0.28;
+  const chestYaw = cycle.yaw * 0.11 * scale * chestEnv.weight;
+
+  const headPitch = cycle.pitch * 0.62 * scale * headEnv.weight + turnArc * 0.70 + microPitch * 0.75;
+  const neckPitch = cycle.pitch * 0.28 * scale * neckEnv.weight + turnArc * 0.30 + microPitch * 0.25;
+  const chestPitch = cycle.pitch * 0.10 * scale * chestEnv.weight;
+
+  const totalRoll = cycle.roll * scale * rollEnv.weight + microRoll;
+  const headRoll = totalRoll * 0.84;
+  const neckRoll = totalRoll * 0.16;
+  const chestRoll = 0;
+
+  target.weight = headEnv.weight;
+  target.headYaw = headYaw;
+  target.headPitch = headPitch;
+  target.headRoll = headRoll;
+  target.neckYaw = neckYaw;
+  target.neckPitch = neckPitch;
+  target.neckRoll = neckRoll;
+  target.chestYaw = chestYaw;
+  target.chestPitch = chestPitch;
+  target.chestRoll = chestRoll;
+
+  target.yaw = headYaw + neckYaw + chestYaw;
+  target.pitch = headPitch + neckPitch + chestPitch;
+  target.roll = headRoll + neckRoll + chestRoll;
   return target;
 }
 
@@ -545,7 +656,21 @@ export function createIntroCinematic({
   let venusPortraitAnchorValid = false;
   let venusPortraitHeight = 11;
   let venusPortraitTopY = ground + 11;
-  const aliasHeadLook = { yaw: 0, pitch: 0, roll: 0, weight: 0 };
+  const aliasHeadLook = {
+    yaw: 0,
+    pitch: 0,
+    roll: 0,
+    weight: 0,
+    headYaw: 0,
+    headPitch: 0,
+    headRoll: 0,
+    neckYaw: 0,
+    neckPitch: 0,
+    neckRoll: 0,
+    chestYaw: 0,
+    chestPitch: 0,
+    chestRoll: 0,
+  };
   let cameraSeeded = false;
 
   // Temporary showcase Benin Bronze golden ball matching fund-pickups.js appearance.
@@ -1136,16 +1261,16 @@ export function createIntroCinematic({
 
     const portraitH = measureVenusPortraitBounds(cut);
 
-    // Stationary three-quarter view, 40° from her frontal axis on her left side.
-    // Retain the right-side composition and clean negative space for the title.
+    // Stationary intimate three-quarter close-up, 40° from her frontal axis on her left side.
+    // Zoomed closer onto Venus's face while preserving right-side composition and clean left space for the title.
     const portraitYaw = stage.facingYaw + (40 * Math.PI / 180);
-    // Keep the face, earrings, bubble animation, and upper shoulders inside the letterbox bars.
-    const distance = portraitH * 0.47;
-    const targetY = venusPortraitTopY - portraitH * 0.205;
+    // Tight facial portrait framing: keeps chin, earrings, mouth/bubble, eyes, and forehead cleanly inside letterbox bars.
+    const distance = portraitH * 0.38;
+    const targetY = venusPortraitTopY - portraitH * 0.191;
     // Slightly below eye level, looking gently upward by approximately five degrees.
-    const camY = targetY - portraitH * 0.05;
+    const camY = targetY - portraitH * 0.034;
 
-    const fov = 30;
+    const fov = 26;
     const vp = typeof viewport === 'function' ? viewport() : null;
     const aspect = vp && vp.width > 0 && vp.height > 0
       ? Math.max(0.75, Math.min(2.2, vp.width / vp.height))
@@ -1153,8 +1278,8 @@ export function createIntroCinematic({
     const halfW = distance * Math.tan((fov * Math.PI) / 360) * aspect;
     // Shift look-at screen-left so Venus sits comfortably toward the right side of the frame,
     // opening clean negative space on the left for the Meet Venus title.
-    const rightFraction = aspect >= 1.15 ? 0.36 : 0.16;
-    const leftShift = Math.min(portraitH * 0.125, halfW * rightFraction);
+    const rightFraction = aspect >= 1.15 ? 0.34 : 0.16;
+    const leftShift = Math.min(portraitH * 0.10, halfW * rightFraction);
 
     const rightX = Math.cos(portraitYaw);
     const rightZ = -Math.sin(portraitYaw);

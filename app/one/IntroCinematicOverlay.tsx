@@ -134,10 +134,12 @@ const DECISION_OPTIONS = [
 
 type ZeroPortalProps = {
   zoomProgress: number;
+  sceneReady: boolean;
   reduced: boolean;
 };
 
 const LEOPARD_TEXTURE_URL = '/leopard-fur-title.webp';
+const ZERO_SCENE_FADE_MS = 900;
 
 function computeYearLayout(w: number, h: number) {
   const fontSize = Math.min(w * 0.34, h * 0.50, 440);
@@ -149,12 +151,13 @@ function computeYearLayout(w: number, h: number) {
   return { fontSize, textCenterY, baselineY, kickerTopPx };
 }
 
-function ZeroPortal({ zoomProgress, reduced }: ZeroPortalProps) {
+function ZeroPortal({ zoomProgress, sceneReady, reduced }: ZeroPortalProps) {
   const baseId = useId().replace(/:/g, '');
   const maskId = `${baseId}-mask`;
   const vignetteId = `${baseId}-vignette`;
   const textRef = useRef<SVGTextElement>(null);
   const [viewport, setViewport] = useState({ w: 1280, h: 720 });
+  const [sceneReveal, setSceneReveal] = useState(0);
   const initialLayout = computeYearLayout(1280, 720);
   const [zeroBox, setZeroBox] = useState({
     cx: 640 - initialLayout.fontSize * 0.21,
@@ -234,7 +237,40 @@ function ZeroPortal({ zoomProgress, reduced }: ZeroPortalProps) {
     };
   }, [measureZero]);
 
+  useEffect(() => {
+    if (!sceneReady) {
+      setSceneReveal(0);
+      return;
+    }
+    if (reduced || typeof window === 'undefined') {
+      setSceneReveal(1);
+      return;
+    }
+    let rafId = 0;
+    let startTime: number | null = null;
+    const step = (now: number) => {
+      if (startTime === null) startTime = now;
+      const t = clamp01((now - startTime) / ZERO_SCENE_FADE_MS);
+      setSceneReveal(smoothstep(0, 1, t));
+      if (t < 1) {
+        rafId = window.requestAnimationFrame(step);
+      }
+    };
+    rafId = window.requestAnimationFrame(step);
+    return () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+    };
+  }, [sceneReady, reduced]);
+
   const z = clamp01(zoomProgress);
+  // Start with the 0 rendered as a regular solid character; once the 3D scene is ready,
+  // smoothly dissolve the solid 0 and open the portal mask so Igùn Street fades in inside it.
+  const effectiveReveal = !sceneReady
+    ? 0
+    : reduced
+      ? 1
+      : Math.max(sceneReveal, smoothstep(0.0, 0.12, z));
+  const solidZeroOpacity = 1 - effectiveReveal;
   // Exponential zoom carries the whole zero silhouette into the live street.
   const zoomScale = reduced ? (z > 0.5 ? 40 : 1) : Math.pow(38, z);
   const portalTransform = `translate(${zeroBox.cx} ${zeroBox.cy}) scale(${zoomScale}) translate(${-zeroBox.cx} ${-zeroBox.cy})`;
@@ -244,7 +280,11 @@ function ZeroPortal({ zoomProgress, reduced }: ZeroPortalProps) {
   const kickerOpacity = 1 - smoothstep(0.0, 0.24, z);
 
   return (
-    <div className="intro-year-stage" data-zooming={z > 0.005 ? 'true' : undefined}>
+    <div
+      className="intro-year-stage"
+      data-zooming={z > 0.005 ? 'true' : undefined}
+      data-scene-ready={sceneReady ? 'true' : 'false'}
+    >
       <svg
         className="intro-year-portal"
         viewBox={`0 0 ${viewport.w} ${viewport.h}`}
@@ -255,7 +295,7 @@ function ZeroPortal({ zoomProgress, reduced }: ZeroPortalProps) {
         <defs>
           <mask id={maskId}>
             <rect width={viewport.w} height={viewport.h} fill="#ffffff" />
-            <g transform={portalTransform}>
+            <g transform={portalTransform} className="intro-year-portal-cutout" style={{ opacity: effectiveReveal }}>
               {/* Match the displayed font and letter spacing exactly. The black 0
                   opens its glyph body; the ellipse joins its enclosed counter. */}
               <text
@@ -308,7 +348,8 @@ function ZeroPortal({ zoomProgress, reduced }: ZeroPortalProps) {
           </g>
         </g>
 
-        {/* The 0 is unpainted so its whole silhouette remains a live scene window. */}
+        {/* The 0 is unpainted in the base lockup so its silhouette becomes a live scene window;
+            the matching solid 0 glyph covers it until the 3D street scene is ready and fades in. */}
         <g transform={portalTransform}>
           <text
             ref={textRef}
@@ -319,6 +360,16 @@ function ZeroPortal({ zoomProgress, reduced }: ZeroPortalProps) {
             fontSize={fontSize}
           >
             2<tspan className="intro-year-transparent-zero">0</tspan>97
+          </text>
+          <text
+            className="intro-year-svg-text intro-year-solid-zero"
+            x={viewport.w * 0.5}
+            y={baselineY}
+            textAnchor="middle"
+            fontSize={fontSize}
+            style={{ opacity: solidZeroOpacity }}
+          >
+            <tspan className="intro-year-transparent-zero">2</tspan>0<tspan className="intro-year-transparent-zero">97</tspan>
           </text>
         </g>
       </svg>
@@ -340,6 +391,7 @@ function ZeroPortal({ zoomProgress, reduced }: ZeroPortalProps) {
 
 export default function IntroCinematicOverlay({
   state,
+  sceneReady = true,
   reduced,
   pending,
   failed,
@@ -583,6 +635,7 @@ export default function IntroCinematicOverlay({
       {state.phase === 'opening' && (
         <ZeroPortal
           zoomProgress={state.zoomProgress}
+          sceneReady={sceneReady}
           reduced={reduced}
         />
       )}
@@ -617,7 +670,7 @@ export default function IntroCinematicOverlay({
         </div>
       )}
 
-      {/* Shot 4 — Introduce the Society of Benin Babes */}
+      {/* Shot 4 — Introduce the Institute of Quadrupedalism */}
       {state.phase === 'sisterhood' && (
         <div
           className="intro-shot-copy intro-shot-copy--sisterhood"
@@ -626,20 +679,19 @@ export default function IntroCinematicOverlay({
             className="prologue-copy intro-kinetic-line intro-kinetic-lead--sisterhood"
             data-visible={showLeaderOf ? 'true' : 'false'}
           >
-            Leader of the
+            Founder of the
           </p>
           <p
             className="prologue-copy intro-kinetic-line intro-kinetic-society"
             data-visible={showSocietyName ? 'true' : 'false'}
           >
-            Society of Benin Babes
+            Institute of Quadrupedalism
           </p>
           <h1
             className="prologue-type intro-kinetic-word intro-kinetic-acronym"
             data-visible={showSb2Mark ? 'true' : 'false'}
-            aria-label="SB²"
           >
-            SB<sup className="sb2-sup" aria-hidden="true">2</sup>
+            IQ
           </h1>
         </div>
       )}
@@ -651,9 +703,7 @@ export default function IntroCinematicOverlay({
             className="prologue-copy intro-kinetic-line intro-kinetic-line--ambition"
             data-visible={showAmbitionLead ? 'true' : 'false'}
           >
-            They plan to resell the Benin Bronzes
-            <br />
-            to fund their
+            To acquire quadrupedal superpowers, they plan to resell the Benin Bronzes to fund their
           </p>
           <h1
             className="prologue-type intro-kinetic-word intro-kinetic-word--bbls"
@@ -724,8 +774,8 @@ export default function IntroCinematicOverlay({
                   onClick={() => confirmOption(index)}
                 >
                   <span className="game-menu-chevron" aria-hidden="true">
-                    <svg viewBox="0 0 10 14" fill="none">
-                      <path d="M2.25 2.25L7.75 7L2.25 11.75" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" />
+                    <svg viewBox="0 0 10 12">
+                      <path d="M2 1.5L8.5 6L2 10.5V1.5Z" fill="currentColor" />
                     </svg>
                   </span>
                   <span className="game-menu-label intro-decision-option-label">{option.label}</span>

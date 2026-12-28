@@ -32,8 +32,9 @@ export default function EpisodeExperience() {
         <span className="mission-chapter-number">CHAPTER I</span>
         <span className="mission-chapter-name">THE LIQUIDATION</span>
       </h1>
-      <h1 id="chapter-two-title" role="status" aria-live="polite" hidden>
-        <span className="mission-chapter-name">CHAPTER II</span>
+      <h1 id="chapter-two-title" role="status" aria-live="polite" aria-atomic="true" hidden>
+        <span className="mission-chapter-number">CHAPTER II</span>
+        <span className="mission-chapter-name">THE INDUSTRIALIZATION</span>
       </h1>
       <div id="idia-directions" aria-label="Move Venus" role="group" hidden>
         {['Up', 'Left', 'Down', 'Right'].map((direction, i) => (
@@ -85,9 +86,9 @@ export default function EpisodeExperience() {
             <div id="map-walking-tracker" className="episode-map-tracker episode-map-tracker--walking">
               <span id="map-idia-player-marker" className="episode-map-dot idia-player" aria-hidden="true" hidden>
                 <span className="idia-map-heading-trail">
-                  <span />
-                  <span />
-                  <span />
+                  <span><svg viewBox="0 0 12 10"><path d="M1.5 8L6 1.5L10.5 8H1.5Z" fill="currentColor" /></svg></span>
+                  <span><svg viewBox="0 0 12 10"><path d="M1.5 8L6 1.5L10.5 8H1.5Z" fill="currentColor" /></svg></span>
+                  <span><svg viewBox="0 0 12 10"><path d="M1.5 8L6 1.5L10.5 8H1.5Z" fill="currentColor" /></svg></span>
                 </span>
               </span>
             </div>
@@ -142,7 +143,7 @@ export default function EpisodeExperience() {
         <div className="auction-game-over-actions">
           <button type="button" id="auction-try-again" className="game-menu-option" data-selected="true" autoFocus>
             <span className="game-menu-chevron" aria-hidden="true">
-              <svg viewBox="0 0 10 14" fill="none"><path d="M7.75 2.25L2.25 7L7.75 11.75" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" /></svg>
+              <svg viewBox="0 0 10 12"><path d="M8 1.5L1.5 6L8 10.5V1.5Z" fill="currentColor" /></svg>
             </span>
             <span className="game-menu-label">TRY AGAIN</span>
           </button>

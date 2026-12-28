@@ -1,7 +1,6 @@
 'use client';
 
 import GameButton from '@/components/GameButton';
-import GameMenu from '@/components/GameMenu';
 import HowToPlayModal from '@/components/venus-scene/HowToPlayModal';
 import SceneInfoModal from '@/components/venus-scene/SceneInfoModal';
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
@@ -13,6 +12,13 @@ import MissionBriefing, { IntroNumber } from './MissionBriefing';
 import IntroCinematicOverlay, { INITIAL_INTRO_STATE, type IntroCinematicState } from './IntroCinematicOverlay';
 import CinematicLetterbox from './CinematicLetterbox';
 import Runway from './Runway';
+import {
+  detectControllerKind,
+  getTitleStartPrompt,
+  isTitleStartKey,
+  shouldIgnoreTitleStartTarget,
+  type ControllerKind,
+} from './titleStart';
 import { readPreferences } from '../../public/episode-one/preferences';
 import { AuctionContext } from './AuctionItem';
 import { SisterhoodMissionContext } from './SisterhoodMissionContext';
@@ -74,8 +80,11 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
 
   const [cinematicState, setCinematicState] = useState<IntroCinematicState>(INITIAL_INTRO_STATE);
   const [sceneReady, setSceneReady] = useState(false);
+  const [titlePromptReady, setTitlePromptReady] = useState(false);
+  const [controllerKind, setControllerKind] = useState<ControllerKind>('none');
   const skipRequestedRef = useRef(false);
   const cinematicStartedRef = useRef(false);
+  const titleTransitionTimerRef = useRef<number | null>(null);
 
   const page = useRef<HTMLDivElement>(null);
   const advance = useCallback((next: Screen) => {
@@ -586,6 +595,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
   }
 
   const handlePlay = useCallback(() => {
+    if (nextScreen === 'cinematic') return;
     skipRequestedRef.current = false;
     cinematicStartedRef.current = false;
     setFailed(false);
@@ -598,8 +608,117 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
     } else if (!preparedScene.current) {
       setLoadAttempt(attempt => attempt + 1);
     }
-    setScreen('cinematic');
-  }, [setScreen]);
+    const prefersReduced =
+      reduced ||
+      typeof window === 'undefined' ||
+      Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches);
+    if (screen === 'title' && page.current && !prefersReduced) {
+      setNextScreen('cinematic');
+      if (titleTransitionTimerRef.current !== null) {
+        window.clearTimeout(titleTransitionTimerRef.current);
+      }
+      titleTransitionTimerRef.current = window.setTimeout(() => {
+        titleTransitionTimerRef.current = null;
+        setScreen('cinematic');
+        setNextScreen(null);
+      }, 680);
+    } else {
+      setScreen('cinematic');
+    }
+  }, [nextScreen, reduced, screen, setScreen]);
+
+  useEffect(() => () => {
+    if (titleTransitionTimerRef.current !== null && typeof window !== 'undefined') {
+      window.clearTimeout(titleTransitionTimerRef.current);
+      titleTransitionTimerRef.current = null;
+    }
+  }, []);
+
+  const titleActive = screen === 'title' && !started && !replaying && !nextScreen;
+
+  // Reveal the start prompt only after the existing 1.6s title animation completes.
+  useEffect(() => {
+    if (screen !== 'title' || started || replaying) return;
+    const prefersReduced =
+      reduced ||
+      typeof window === 'undefined' ||
+      Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches);
+    if (prefersReduced) {
+      setTitlePromptReady(true);
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      setTitlePromptReady(true);
+    }, 1650);
+    return () => window.clearTimeout(timer);
+  }, [reduced, replaying, screen, started]);
+
+  // Dynamically detect connected gamepads so the prompt displays PRESS A / ✕ TO START.
+  useEffect(() => {
+    if (screen !== 'title' || started || replaying || typeof window === 'undefined') return;
+    const syncController = () => {
+      try {
+        setControllerKind(detectControllerKind(navigator.getGamepads?.()));
+      } catch {
+        setControllerKind('none');
+      }
+    };
+    syncController();
+    window.addEventListener('gamepadconnected', syncController);
+    window.addEventListener('gamepaddisconnected', syncController);
+    return () => {
+      window.removeEventListener('gamepadconnected', syncController);
+      window.removeEventListener('gamepaddisconnected', syncController);
+    };
+  }, [replaying, screen, started]);
+
+  // Allow any non-navigation key to initiate gameplay directly once the prompt is revealed,
+  // while keeping About / How to Play keyboard navigation and open modals completely safe.
+  useEffect(() => {
+    if (!titleActive || !titlePromptReady || typeof window === 'undefined') return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (document.querySelector?.('dialog[open]')) return;
+      if (!isTitleStartKey(event)) return;
+      if (shouldIgnoreTitleStartTarget(event.target, document.activeElement)) return;
+      event.preventDefault();
+      handlePlay();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [handlePlay, titleActive, titlePromptReady]);
+
+  // Poll a connected controller for A / Cross (button 0) or Start (button 9) to begin.
+  useEffect(() => {
+    if (!titleActive || !titlePromptReady || controllerKind === 'none' || typeof window === 'undefined') return;
+    let rafId = 0;
+    let previousPressed = true;
+    const poll = () => {
+      let pressed = false;
+      try {
+        const pads = navigator.getGamepads?.() || [];
+        for (let i = 0; i < pads.length; i++) {
+          const pad = pads[i];
+          if (!pad?.connected) continue;
+          if (pad.buttons?.[0]?.pressed || pad.buttons?.[9]?.pressed) {
+            pressed = true;
+            break;
+          }
+        }
+      } catch {
+        pressed = false;
+      }
+      if (pressed && !previousPressed && !document.querySelector?.('dialog[open]')) {
+        handlePlay();
+        return;
+      }
+      previousPressed = pressed;
+      rafId = window.requestAnimationFrame(poll);
+    };
+    rafId = window.requestAnimationFrame(poll);
+    return () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+    };
+  }, [controllerKind, handlePlay, titleActive, titlePromptReady]);
 
   const handleSkipCinematic = useCallback(() => {
     skipRequestedRef.current = true;
@@ -701,7 +820,9 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
   const showingCinematic = screen === 'cinematic' && (!started || replaying);
   const inBriefing = screen === 'mission' && !started;
   const briefingFadingOut = briefingPhase === 'fading' || briefingPhase === 'handoff';
-  const showingLetterbox = showingCinematic || screen === 'hold' || (inBriefing && briefingPhase !== 'handoff');
+  const startingCinematic = screen === 'title' && nextScreen === 'cinematic';
+  const showingLetterbox = showingCinematic || startingCinematic || screen === 'hold' || (inBriefing && briefingPhase !== 'handoff');
+  const startPromptLabel = getTitleStartPrompt(controllerKind);
 
   const intro = (!started || replaying) && (
     <section
@@ -716,7 +837,15 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
       data-reduced={reduced || undefined}
       aria-label="Unconditionally Yours"
       onAnimationEnd={event => {
-        if (event.target === page.current && event.animationName === 'prologue-out' && nextScreen) {
+        if (
+          event.target === page.current &&
+          (event.animationName === 'prologue-out' || event.animationName === 'title-cinematic-out') &&
+          nextScreen
+        ) {
+          if (titleTransitionTimerRef.current !== null && typeof window !== 'undefined') {
+            window.clearTimeout(titleTransitionTimerRef.current);
+            titleTransitionTimerRef.current = null;
+          }
           setScreen(nextScreen);
           setNextScreen(null);
         }
@@ -743,21 +872,58 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
         <div key={screen} className="prologue-page" data-screen={screen} ref={page} tabIndex={-1}>
           {screen === 'title' && <>
             <div className="title-screen-stack">
-              <h1 className="intro-title" aria-label="Unconditionally Yours"><span>Unconditionally Yours</span></h1>
-              <GameMenu
-                className="title-menu"
-                ariaLabel="Main menu"
-                active={screen === 'title' && !started && !replaying && !nextScreen}
-                defaultSelectedIndex={0}
-                items={[
-                  { id: 'title-play', label: 'Play', onSelect: () => handlePlay() },
-                  { id: 'title-how-to-play', label: 'How to Play', onSelect: button => openTitleModal('how-to-play-modal', button) },
-                  { id: 'title-about', label: 'About', onSelect: button => openTitleModal('info-modal', button) },
-                ]}
-              />
+              <h1 className="intro-title" aria-label="Unconditionally Yours">
+                <span
+                  onAnimationEnd={event => {
+                    if (event.animationName === 'prologue-fade') setTitlePromptReady(true);
+                  }}
+                >
+                  Unconditionally Yours
+                </span>
+              </h1>
+              <button
+                type="button"
+                id="title-play"
+                className="title-start-prompt"
+                data-revealed={titlePromptReady ? 'true' : 'false'}
+                data-starting={startingCinematic ? 'true' : undefined}
+                tabIndex={titlePromptReady ? 0 : -1}
+                onClick={() => handlePlay()}
+              >
+                {startPromptLabel}
+              </button>
             </div>
             <div className="title-screen-meta">
               <span className="title-screen-copyright">© 2027 Minne Atairu</span>
+              <nav
+                className="title-footer-links"
+                aria-label="Game information"
+                data-revealed={titlePromptReady ? 'true' : 'false'}
+              >
+                <button
+                  type="button"
+                  id="title-how-to-play"
+                  className="title-footer-link"
+                  onClick={event => {
+                    event.stopPropagation();
+                    openTitleModal('how-to-play-modal', event.currentTarget);
+                  }}
+                >
+                  How to Play
+                </button>
+                <span className="title-footer-separator" aria-hidden="true">·</span>
+                <button
+                  type="button"
+                  id="title-about"
+                  className="title-footer-link"
+                  onClick={event => {
+                    event.stopPropagation();
+                    openTitleModal('info-modal', event.currentTarget);
+                  }}
+                >
+                  About
+                </button>
+              </nav>
               <span className="title-screen-version">v0.5.0 · ALPHA</span>
             </div>
           </>}
