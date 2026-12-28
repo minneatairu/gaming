@@ -17,7 +17,7 @@ export default function LoadingScreen({
       data-reduced={reduced || undefined}
       role={error ? 'alert' : 'status'}
       aria-live={error ? 'assertive' : 'polite'}
-      aria-label="Loading Unconditionally Yours"
+      aria-label="Loading The Home Leopards"
     >
       <div className="loading-bar-slot">
         {error ? (

@@ -61,16 +61,12 @@ test('Power-ups HUD sits vertically at center-right with input hints, clearance,
   assert.match(howToPlay, /Activate power-ups/);
 });
 
-test('About modal contains only the four statement paragraphs and no gameplay tips or controls', () => {
-  const entry = fs.readFileSync('app/one/EpisodeEntry.tsx', 'utf8');
-  const body = entry.split('<SceneInfoModal>')[1].split('</SceneInfoModal>')[0];
-  assert.equal(body.match(/<p>/g).length, 4);
-  assert.match(body, /<strong>Unconditionally Yours<\/strong>/);
-  assert.match(body, /the right to decide its fate\.<\/p>/);
-  assert.doesNotMatch(body, /<img|<h2|<table/);
-
+test('About shows the current game title and keeps gameplay controls in How to Play', () => {
   const aboutModal = fs.readFileSync('components/venus-scene/SceneInfoModal.tsx', 'utf8');
-  assert.doesNotMatch(aboutModal, /Igùn Str\.|IgunStreetIRL|'Tips'|'Controls'|Chapter 2 — Quadruped Venus|role="tablist"/);
+  assert.match(aboutModal, /<em>The Home Leopards<\/em> is set in Benin City/);
+  assert.match(aboutModal, /role="tablist"/);
+  assert.match(aboutModal, /id === 'location'[\s\S]*?<IgunStreetIRL/);
+  assert.doesNotMatch(aboutModal, /'Tips'|'Controls'|Chapter 2 — Quadruped Venus/);
 
   const howToPlay = fs.readFileSync('components/venus-scene/HowToPlayModal.tsx', 'utf8');
   assert.match(howToPlay, /id="how-to-play-modal"/);
@@ -727,7 +723,7 @@ test('gameplay HUD omits player aliases above minimap and places the disclaimer 
   const hudBlock = markup.slice(markup.indexOf('<div id="episode-hud">'), markup.indexOf('<div id="bbl-cinematic"'));
   assert.doesNotMatch(hudBlock, /id="game-population"|data-online|data-npcs/);
   assert.match(hudBlock, /<VenusFund \/>\s*<p className="game-disclaimer">/);
-  assert.match(hudBlock, /Unconditionally Yours is a commentary/);
+  assert.match(hudBlock, /The Home Leopards is a commentary/);
   assert.match(hudBlock, /on anti-repatriation discourse\./);
   const mapBlock = markup.slice(markup.indexOf('<dialog id="tactical-map-dialog"'));
   assert.match(mapBlock, /id="game-population"[\s\S]*data-online=""/);

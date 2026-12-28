@@ -15,17 +15,12 @@ export default function IgunStreetIRL() {
   });
 
   return <article className={s.streetIRL}>
-    <h2>Before 2097.</h2>
-    <p>Igùn Street is a historic street in Benin City, Edo State, Nigeria, and home to the hereditary guild of Benin bronze casters, known as the Igun Eronmwon.</p>
-    <p>For centuries, members of the guild produced intricate works in brass and bronze for the royal court of Benin, employing the lost-wax casting technique. These works documented royal histories, commemorated significant figures, and served ceremonial and spiritual functions.</p>
-    <p>During the British invasion of Benin in 1897, thousands of cultural objects were looted from the royal palace and subsequently dispersed through museums, private collections and art markets across the world. Despite this displacement, bronze casting remains a living artistic tradition on Igùn Street, where generations of artists continue to practice and transmit their knowledge.</p>
-
     <div className={s.streetSection}>
       <h3>Locate Igùn Street</h3>
       <p><b>Benin City, Edo State, Nigeria</b><br />6.3366° N, 5.6293° E</p>
       <div className={s.mapViews} role="group" aria-label="Google Maps view">
-        <button type="button" aria-pressed={view === 'm'} onClick={() => setView('m')}>Map</button>
-        <button type="button" aria-pressed={view === 'k'} onClick={() => setView('k')}>Satellite</button>
+        <button type="button" data-reading-action aria-pressed={view === 'm'} onClick={() => setView('m')}>Map</button>
+        <button type="button" data-reading-action aria-pressed={view === 'k'} onClick={() => setView('k')}>Satellite</button>
       </div>
       <iframe className={s.streetMap} title={street} loading="lazy"
         src={'https://maps.google.com/maps?' + mapQuery.toString()} />
