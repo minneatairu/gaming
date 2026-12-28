@@ -63,7 +63,7 @@ test('Power-ups HUD sits vertically at center-right with input hints, clearance,
 
 test('About shows the current game title and keeps gameplay controls in How to Play', () => {
   const aboutModal = fs.readFileSync('components/venus-scene/SceneInfoModal.tsx', 'utf8');
-  assert.match(aboutModal, /<em>The Home Leopards<\/em> is set in Benin City/);
+  assert.match(aboutModal, /<em>The Home Leopards<\/em> imagines a future/);
   assert.match(aboutModal, /role="tablist"/);
   assert.match(aboutModal, /id === 'location'[\s\S]*?<IgunStreetIRL/);
   assert.doesNotMatch(aboutModal, /'Tips'|'Controls'|Chapter 2 — Quadruped Venus/);

@@ -6,13 +6,13 @@ import IgunStreetIRL from './IgunStreetIRL';
 import s from './SceneInfoModal.module.css';
 
 const sections = [
-  { id: 'overview', tab: 'Overview', eyebrow: 'BENIN CITY, 2097', heading: 'The Home Leopards',
+  { id: 'overview', tab: 'The Game', heading: 'The Home Leopards',
     text: null },
-  { id: 'institute', tab: 'The Institute', eyebrow: 'IQ', heading: 'Institute of Quadrupedalism',
-    text: 'Founded by Venus, the Institute is a collective of five women pursuing superhuman quadrupedal abilities.' },
-  { id: 'location', tab: 'The Location', eyebrow: 'BENIN CITY, NIGERIA', heading: 'Igùn Street',
+  { id: 'society', tab: 'The Society', eyebrow: 'THE COLLECTIVE', heading: 'Society of the Home Leopard',
+    text: 'Founded by Venus, the Society of the Home Leopard is a collective of five non-royal Benin women seeking to acquire powers traditionally associated with royalty. Through a specialized BBL procedure at the Quadrupedal Clinic, members seek to activate their quadrupedal superpowers by incorporating genetic material derived from the Oba’s second form, a leopard, and the warrior Queen Idia.' },
+  { id: 'location', tab: 'The Location', heading: 'Igùn Street',
     text: null },
-  { id: 'history', tab: 'The History', eyebrow: '1897–2097', heading: 'Repatriation',
+  { id: 'history', tab: 'The History', heading: 'Repatriation',
     text: 'The return of the Benin Bronzes raises questions about ownership, custodianship and their future.' },
 ];
 
@@ -43,12 +43,11 @@ export default function SceneInfoModal({ onReplay }: { onReplay?: () => void }) 
         <section key={id} id={`about-panel-${id}`} role="tabpanel" aria-labelledby={`about-tab-${id}`}
           className={s.editorialPanel} hidden={index !== active} tabIndex={0}>
           {index === active && <article className={s.editorialArticle}>
-            <p className={s.editorialEyebrow}>{eyebrow}</p>
+            {eyebrow && <p className={s.editorialEyebrow}>{eyebrow}</p>}
             <h2>{heading}</h2>
             {id === 'overview' ? <>
-              <p><em>The Home Leopards</em> is set in Benin City, Nigeria, in 2097, two hundred years after the British invasion of the Benin Kingdom. The looted Benin Bronzes have been repatriated and are now housed on Igùn Street. Venus, founder of the Institute of Quadrupedalism (IQ), and her fellow members intend to resell the Bronzes to fund the bodily transformations that will grant them superhuman abilities.</p>
-              <p>As a player, you must first decide whether to support their plans or keep the Benin Bronzes in Western museums. If you choose to support them, you will navigate Igùn Street as Venus, identify valuable Bronzes, evade CUPIDs and liquidate the objects to fund the Institute&apos;s BBLs.</p>
-              <p><em>The Home Leopards</em> asks: Is repatriation truly unconditional if we disagree with what happens to the objects after their return?</p>
+              <p>Set in Benin City in 2097, <em>The Home Leopards</em> imagines a future in which the Benin Bronzes have been unconditionally repatriated. The Society of the Home Leopard sees the returned objects as a financial resource through which its members can fund their quadrupedal transformation.</p>
+              <p>Playing as Venus, you must acquire and liquidate the repatriated Benin Bronzes while evading the CUPIDs.</p>
             </> : id === 'location' ? <>
               <p>Igùn Street, located in Benin City, Nigeria, is home to the hereditary guild of Benin bronze casters, whose practice spans centuries. Generations of casters have produced works for the royal court, including many of the objects looted during the British invasion of 1897.</p>
               <p>In <em>The Home Leopards</em>, the repatriated Benin Bronzes are housed on Igùn Street, reimagined as a bustling commercial district in 2097.</p>
