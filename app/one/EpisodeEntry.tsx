@@ -297,7 +297,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
     return () => { cancelled = true; };
   }, [briefingSkipped, entering, started]);
 
-  // Prepare the existing gameplay handoff behind the single black mission screen.
+  // Keep the existing live Igùn Street cinematic and prepare its gameplay handoff.
   useEffect(() => {
     if (!(entering && !started && !briefingSkipped)) {
       if (!entering || started) briefingStartedRef.current = false;

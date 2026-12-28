@@ -307,87 +307,22 @@ test('all gameplay modals (How to Play, About, Profile, Settings) pause gameplay
   assert.match(scene, /document\.getElementById\('info-modal'\)\?\.open/);
 });
 
-test('Chapter I completion displays results screen with live stats and opt-in certificate before Chapter II', () => {
-  const ts = require('typescript');
-  const vm = require('node:vm');
-  const React = require('react');
-  const { renderToStaticMarkup } = require('react-dom/server');
-
-  function loadTs(file, imports = {}) {
-    const mod = { exports: {} };
-    const code = ts.transpileModule(fs.readFileSync(file, 'utf8'), {
-      compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX },
-    }).outputText;
-    vm.runInNewContext(code, { module: mod, exports: mod.exports, require: name => imports[name] ?? require(name) });
-    return mod.exports;
-  }
-
-  const gameButton = loadTs('components/GameButton.tsx');
-  const funding = loadTs('app/one/funding.ts');
-  const prefs = loadTs('public/episode-one/preferences.js');
-  const resultsMod = loadTs('app/one/ChapterResults.tsx', {
-    '@/components/GameButton': gameButton,
-    '../../public/episode-one/preferences': prefs,
-    './funding': funding,
-  });
-
-  assert.equal(resultsMod.formatChapterElapsed(0), '00:00');
-  assert.equal(resultsMod.formatChapterElapsed(125), '02:05');
-
-  const html = renderToStaticMarkup(React.createElement(resultsMod.default, {
-    stats: {
-      bronzesLiquidated: 4,
-      totalProceedsUSD: 42500,
-      elapsedSeconds: 125,
-      incorrectSelections: 2,
-    },
-    onContinueChapterTwo() {},
-    onViewCertificate() {},
-  }));
-  assert.match(html, /CHAPTER I/);
-  assert.match(html, /LIQUIDATION COMPLETE/);
-  assert.match(html, /Bronzes liquidated.*4/);
-  assert.match(html, /<dt>Total proceeds<\/dt>/);
-  assert.doesNotMatch(html, /Total proceeds \(USD\)/);
-  assert.match(html, /Time elapsed.*02:05/);
-  assert.match(html, /Failed attempts.*2/);
-  assert.doesNotMatch(html, /Incorrect selections/);
-  assert.match(html, /CONTINUE TO CHAPTER II.*END &amp; VIEW BBL CERTIFICATE/);
-  assert.match(html, /class="chapter-results-option"[^>]*data-selected="true"/);
-  assert.match(html, /class="chapter-results-option"[^>]*data-selected="false"/);
-  assert.match(html, /class="chapter-results-chevron"/);
-  assert.doesNotMatch(html, /chapter-results-rule|data-panel-surface="glass"|game-button/);
-
-  const resultsSource = fs.readFileSync('app/one/ChapterResults.tsx', 'utf8');
-  assert.doesNotMatch(resultsSource, /GameButton/);
-  assert.match(resultsSource, /navigator\.getGamepads/);
-  assert.match(resultsSource, /playSelect\(\)/);
-  assert.match(resultsSource, /playConfirm\(\)/);
-
-  const introOverlayMarkup = fs.readFileSync('app/one/IntroCinematicOverlay.tsx', 'utf8');
-  assert.match(introOverlayMarkup, /prologue-kicker intro-year-kicker[\s\S]*200 YEARS LATER/);
-  assert.doesNotMatch(introOverlayMarkup, /THE YEAR IS/i);
-
-  // Verify VenusFund shows results when cinematic finishes, transitions to the centered Chapter II question
-  // when clicking Continue to Chapter II, and launches Chapter II (INVEST) from that screen.
+test('Chapter I completion automatically advances the existing fund to Chapter II without a completion menu', () => {
   const venusFund = fs.readFileSync('app/one/VenusFund.tsx', 'utf8');
-  assert.match(venusFund, /setEnding\("results"\)/);
-  assert.match(venusFund, /setEnding\("question"\)/);
-  assert.match(venusFund, /Why stop at one BBL when you can build a BBL factory\?/);
-  assert.match(venusFund, /data-cinematic-overlay=/);
-  assert.doesNotMatch(venusFund, /setEnding\("summary"\)/);
-  assert.match(venusFund, /onContinueChapterTwo=\{continueToChapterTwo\}/);
-  assert.match(venusFund, /onViewCertificate=\{requestCertificateName\}/);
+  const experience = fs.readFileSync('app/one/EpisodeExperience.tsx', 'utf8');
+  assert.match(venusFund, /modal\.addEventListener\("bbl-completion-ready", advanceChapter\)/);
+  assert.match(venusFund, /credit\("INVEST"\)/);
   assert.match(venusFund, /choice: "INVEST"/);
-
-  // Verify episode-one.js tracks Chapter I incorrect selections and elapsed time and passes them on completion.
+  assert.doesNotMatch(venusFund, /ChapterResults|UsernameCreation|certificate|showModal|setEnding|Continue to Chapter|END &/i);
+  assert.match(experience, /id="chapter-two-title"[\s\S]*CHAPTER II/);
   assert.match(scene, /chapterOneIncorrectSelections \+= 1;/);
   assert.match(scene, /chapterOneElapsedSeconds = Math\.floor\(chapterTimer\.elapsed\)/);
   assert.match(scene, /new CustomEvent\('bbl-completion-ready'/);
   assert.match(scene, /selectedIdia = 'Q';/);
+  assert.match(scene, /if \(!bblCinematic\.active\) resumeChapterTwoGameplay\(\)/);
 });
 
-test('Epilogue text-only skip, Bureau certificate fit & numbering, centered Game Over button, and CUPID seated rest mode on BBL funding', () => {
+test('Epilogue text-only skip, certificate-free completion, centered Game Over and CUPID seated rest on BBL funding', () => {
   const experience = fs.readFileSync('app/one/EpisodeExperience.tsx', 'utf8');
   const venusFund = fs.readFileSync('app/one/VenusFund.tsx', 'utf8');
   const layout = fs.readFileSync('app/layout.tsx', 'utf8');
@@ -399,7 +334,7 @@ test('Epilogue text-only skip, Bureau certificate fit & numbering, centered Game
   assert.match(css, /#bbl-skip\s*\{[^}]*background:\s*transparent;[^}]*box-shadow:\s*none;[^}]*text-shadow:\s*none;/s);
 
   // 2. Bureau of Unconditional Repatriation & Download Certificate removed
-  assert.match(venusFund, /Bureau of Unconditional Repatriation/);
+  assert.doesNotMatch(venusFund, /Bureau of Unconditional Repatriation/);
   assert.doesNotMatch(venusFund, /Ministry of Unconditional Repatriation/);
   assert.doesNotMatch(venusFund, /id="download-bbl-certificate"/);
   assert.doesNotMatch(venusFund, /Download Certificate/);
@@ -407,8 +342,8 @@ test('Epilogue text-only skip, Bureau certificate fit & numbering, centered Game
   // 3. Certificate sized to fit viewport without scrolling & displays top-right Special Elite certificate number
   assert.match(css, /#fund-decision > \[data-screen="certificate"\]\s*\{[^}]*height:\s*100dvh;[^}]*overflow:\s*hidden;/s);
   assert.match(layout, /fonts\.googleapis\.com\/css2\?family=Special\+Elite&display=swap/);
-  assert.match(venusFund, /className="cert-number"/);
-  assert.match(venusFund, /fetch\("\/api\/certificates"/);
+  assert.doesNotMatch(venusFund, /className="cert-number"/);
+  assert.doesNotMatch(venusFund, /fetch\("\/api\/certificates"/);
   assert.match(css, /\.fund-certificate \.cert-number\s*\{[^}]*position:\s*absolute;[^}]*font-family:\s*"Special Elite"/s);
 
   // 4. Game Over "Try Again" button is centered on screen

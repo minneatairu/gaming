@@ -294,7 +294,7 @@ test('Play launches the in-engine cinematic, Skip lands on freestanding FUND/HOL
   assert.ok(assignedBeneficiaries?.split(',').includes('sb2-venus'));
   assert.ok(sisterhoodModule.getPossibleFundingTargets().some(entry => entry.fundingTargetUSD === assignedTarget));
   const missionHtml = renderToStaticMarkup(missionSection);
-  assert.match(missionHtml, /Your mission is to liquidate/);
+  assert.match(missionHtml, />Liquidate<\/span>/);
   assert.doesNotMatch(missionHtml, /Unconditional_Guava/);
   assert.match(missionHtml, /sb2-portrait-row/);
 

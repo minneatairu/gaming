@@ -4996,9 +4996,14 @@ body[data-pause-menu="open"] :is(
     }
 }
 
-/* One progressive FUND mission screen over the existing cinematic letterbox. */
+/* The existing live street stays visible under a restrained central vignette. */
 .episode-entry[data-mission] .prologue-page[data-screen="mission"]::before {
-    background: #000;
+    background: radial-gradient(
+        ellipse 78% 68% at 50% 45%,
+        rgb(6 6 7 / 26%) 0%,
+        rgb(6 6 7 / 12%) 56%,
+        rgb(6 6 7 / 2%) 100%
+    );
     opacity: 1;
     transition: opacity 520ms ease-out;
 }
@@ -5040,7 +5045,16 @@ body[data-pause-menu="open"] :is(
 .fund-mission-amount { display: inline-flex; justify-content: center; align-items: center; }
 .mission--fund .sb2-portrait-row { width: 86%; }
 .mission--fund .sb2-portrait-slot { max-width: calc(var(--sb2-portrait-w) * .86); }
-.mission--cinematic .fund-mission-support { margin: 0; }
+.mission--cinematic .fund-mission-support {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: calc(var(--bbl-letterbox-height, 9dvh) + max(14px, env(safe-area-inset-bottom)));
+    width: min(64rem, calc(100vw - 176px));
+    margin: 0 auto;
+    text-align: center;
+    pointer-events: none;
+}
 
 /* Selected beneficiaries stay centered without growing to fill empty slots. */
 .sb2-portrait-row {
@@ -7117,8 +7131,8 @@ dialog#tactical-map-dialog:not([open]) {
 .nepa-lightbulb[data-powered="true"] { color: #fed959; filter: drop-shadow(0 0 4px rgb(254 217 89 / 50%)); }
 .nepa-lightbulb[data-powered="false"] { color: #888; filter: none; }
 /* Freestanding chapter typography: presentation never pauses or blocks gameplay. */
-#mission-start[hidden] { display: none; }
-#mission-start {
+#mission-start[hidden], #chapter-two-title[hidden], #fund-decision[hidden] { display: none; }
+#mission-start, #chapter-two-title {
     position: absolute; inset: 0; z-index: 430; margin: 0;
     display: flex; flex-direction: column; align-items: center; justify-content: center;
     gap: 8px; padding: 24px; box-sizing: border-box; pointer-events: none;
@@ -7134,9 +7148,9 @@ dialog#tactical-map-dialog:not([open]) {
     15%, 75% { opacity: 1; }
 }
 @media (prefers-reduced-motion: reduce) {
-    #mission-start { animation: none; }
+    #mission-start, #chapter-two-title { animation: none; }
 }
-[data-reduced-motion] #mission-start { animation: none; }
+[data-reduced-motion] :is(#mission-start, #chapter-two-title) { animation: none; }
 
 /* Certificate names are requested only at issuance, outside the onboarding flow. */
 #fund-decision > [data-screen="certificate-name"] {

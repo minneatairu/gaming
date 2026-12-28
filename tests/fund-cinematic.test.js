@@ -76,8 +76,8 @@ test('single funding mission shows the exact objective and only the selected ben
     const html = renderShot(mission, { initialShot: 8, username: 'Unconditional_Guava' });
     assert.match(html, /data-fund-shot="8"/);
     assert.doesNotMatch(html, /Unconditional_Guava/);
-    assert.match(html, /Your mission is to liquidate/);
-    assert.match(html, /worth of Benin Bronzes to fund/);
+    assert.match(html, />Liquidate<\/span>/);
+    assert.match(html, /in Benin Bronzes to fund/);
     assert.ok(html.includes(`aria-label="${funding.dollars.format(mission.fundingTargetUSD)}"`));
 
     const expectedCountLabel = count === 1 ? '1 BBL' : `${count} BBLs`;
@@ -173,8 +173,9 @@ test('single-shot timing reveals the mission, portraits and support count before
   assert.doesNotMatch(briefing, /setShot\(|fund-shot9-stage|onRevealComplete/);
 });
 
-test('the unified mission retains black letterboxing, existing yellow and pink, bounded selected portraits and oval artwork', () => {
-  assert.match(css, /\.episode-entry\[data-mission\] \.prologue-page\[data-screen="mission"\]::before\s*\{[^}]*background: #000;/s);
+test('the unified mission preserves the live street, letterboxing, yellow and pink, selected portraits and viewport footer', () => {
+  assert.match(css, /\.episode-entry\[data-mission\] \.prologue-page\[data-screen="mission"\]::before\s*\{[^}]*background: radial-gradient\([\s\S]*rgb\(6 6 7 \/ 26%\)/);
+  assert.match(css, /\.mission--cinematic \.fund-mission-support\s*\{[^}]*position: fixed;[^}]*bottom: calc\(var\(--bbl-letterbox-height/s);
   assert.match(css, /\.sb2-portrait-row\s*\{[^}]*display:\s*flex;[^}]*justify-content:\s*center;/s);
   assert.match(css, /\.mission--fund \.sb2-portrait-row\s*\{ width: 86%; \}/);
   assert.match(css, /\.sb2-portrait-oval--framed\s*\{[^}]*aspect-ratio:\s*328\s*\/\s*408;[^}]*border:\s*0;/s);

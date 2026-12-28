@@ -32,6 +32,9 @@ export default function EpisodeExperience() {
         <span className="mission-chapter-number">CHAPTER I</span>
         <span className="mission-chapter-name">THE LIQUIDATION</span>
       </h1>
+      <h1 id="chapter-two-title" role="status" aria-live="polite" hidden>
+        <span className="mission-chapter-name">CHAPTER II</span>
+      </h1>
       <div id="idia-directions" aria-label="Move Venus" role="group" hidden>
         {['Up', 'Left', 'Down', 'Right'].map((direction, i) => (
           <GameButton size="icon" type="button" key={direction} data-move={`Arrow${direction}`} aria-label={direction}>{'↑←↓→'[i]}</GameButton>

@@ -652,6 +652,10 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
             window.location.reload();
         });
         const fundDialog = sceneRoot.querySelector('#fund-decision');
+        const chapterTwoTitle = sceneRoot.querySelector('#chapter-two-title');
+        let chapterTwoPending = false, chapterTwoStarted = false;
+        window.addEventListener('venus-pause', () => { if (chapterTwoTitle) chapterTwoTitle.style.animationPlayState = 'paused'; });
+        window.addEventListener('venus-resume', () => { if (chapterTwoTitle) chapterTwoTitle.style.animationPlayState = 'running'; });
         const pickupAmount = document.getElementById('bronze-pickup-amount');
         let pickupAmountTimer;
         const notices = createNotifications(sceneRoot, () => settings.reduced);
@@ -1364,7 +1368,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
             track: trackSceneAudioNode,
             enabled: globalVolume > 0 && !document.hidden && sceneEntry.isConnected &&
                 (!isPaused || introReplay?.open) && (!isInfoModalOpen() || introReplay?.open) &&
-                Boolean(introCinematic?.active || briefingAudio()),
+                Boolean(introCinematic?.active || briefingAudio() || (chapterTwoTitle && !chapterTwoTitle.hidden)),
         }));
         window.addEventListener('venus-cinematic-text-cue', event => {
             cinematicTextAudio.play(event.detail?.cue, event.detail?.owner);
@@ -3948,6 +3952,23 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
             });
         }
 
+        function resumeChapterTwoGameplay() {
+            if (!chapterTwoPending || chapterTwoStarted || gameOver) return false;
+            chapterTwoPending = false;
+            chapterTwoStarted = true;
+            if (chapterTwoTitle) {
+                chapterTwoTitle.hidden = false;
+                chapterTwoTitle.style.animationPlayState = isPaused ? 'paused' : 'running';
+                cinematicTextAudio.play('mission', 'chapter-two');
+                sceneTimeout(() => { chapterTwoTitle.hidden = true; }, 3200);
+            }
+            if (!isPaused && !isInfoModalOpen()) {
+                resumeAudioContext();
+                window.dispatchEvent(new Event('venus-resume'));
+            }
+            return true;
+        }
+
         function startBblCinematic(event) {
             if (gameOver) return;
             chapterTimer.complete();
@@ -4033,23 +4054,20 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
                 },
             });
             bblCinematic.start();
-            // The clinic is present in the street. Fall back to the results screen if the scene was torn down.
+            // If the clinic is unavailable, use the same automatic chapter handoff.
             if (!bblCinematic.active) dispatchCompletionReady();
         }
         fundDialog.addEventListener('bbl-completion-start', startBblCinematic);
         fundDialog.addEventListener('bbl-completion-exit', ({ detail }) => {
-            if (detail.choice === 'INVEST' && auctionChances) {
+            if (detail.choice !== 'INVEST' || chapterTwoPending || chapterTwoStarted) return;
+            chapterTwoPending = true;
+            if (auctionChances) {
                 renderChances(auctionChances.resetChances());
                 window.clearTimeout(wrongItemTimer);
                 selectionWarning.hidden = true;
             }
-            if (detail.choice === 'KEEP') {
-                exploring = true;
-                updateFundPickups?.clear();
-                targetPanel.hidden = true;
-                auctionPanel.hidden = true;
-            }
             bblCinematic?.exit();
+            if (!bblCinematic?.active) resumeChapterTwoGameplay();
         });
         window.addEventListener('keydown', event => {
             if (!bblCinematic?.active || fundDialog.open || event.key === 'Tab') return;
@@ -4182,6 +4200,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
                 if (document.hidden) return;
                 if (bblCinematic.restoring) {
                     bblCinematic.restore(delta);
+                    if (!bblCinematic.active) resumeChapterTwoGameplay();
                 } else if (!fundDialog.open) {
                     bblCinematic.update(delta);
                     street.advanceTraffic(delta * bblCinematic.speed, idiaPlayer.visibleModel?.position,
