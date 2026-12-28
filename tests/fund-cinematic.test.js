@@ -64,7 +64,7 @@ function renderShot(mission, props = {}) {
   );
 }
 
-test('Shot 8 renders all 5 beneficiary counts accurately, uses singular/plural BBL copy, and preserves permanent portrait order', () => {
+test('single funding mission shows the exact objective and only the selected beneficiaries for all five counts', () => {
   const allIds = sisterhood.SISTERHOOD_MEMBERS.map(m => m.id);
 
   for (let count = 1; count <= 5; count++) {
@@ -76,14 +76,16 @@ test('Shot 8 renders all 5 beneficiary counts accurately, uses singular/plural B
     const html = renderShot(mission, { initialShot: 8, username: 'Unconditional_Guava' });
     assert.match(html, /data-fund-shot="8"/);
     assert.doesNotMatch(html, /Unconditional_Guava/);
-    assert.match(html, /Today, you are funding/);
+    assert.match(html, /Your mission is to liquidate/);
+    assert.match(html, /worth of Benin Bronzes to fund/);
+    assert.ok(html.includes(`aria-label="${funding.dollars.format(mission.fundingTargetUSD)}"`));
 
     const expectedCountLabel = count === 1 ? '1 BBL' : `${count} BBLs`;
     assert.match(html, new RegExp(`<strong class="fund-shot8-count">${expectedCountLabel}<\\/strong>`));
     if (count === 1) {
       assert.doesNotMatch(html, /1 BBLs/, 'singular 1 BBL must never read 1 BBLs');
     }
-    assert.match(html, /for <span class="sb2-mark" aria-label="SB²">SB<sup class="sb2-sup" aria-hidden="true">2<\/sup><\/span>/);
+    assert.match(html, /for <span class="sb2-mark" aria-label="SB²">SB<sup class="sb2-sup" aria-hidden="true">2<\/sup><\/span>\./);
 
     // Selected portraits retain their existing permanent order
     const memberIdsInOrder = [...html.matchAll(/data-member-id="([^"]+)"/g)].map(m => m[1]);
@@ -113,9 +115,8 @@ test('Shot 8 renders all 5 beneficiary counts accurately, uses singular/plural B
 
     // Strict Shot 8 exclusions: no dollar target, no unit cost, no progress bar, no checkboxes, no confirmation buttons
     const formattedTarget = funding.dollars.format(mission.fundingTargetUSD);
-    assert.ok(!html.includes(formattedTarget), 'Shot 8 must not display the financial target');
-    assert.ok(!html.includes('$17,145'), 'Shot 8 must not display individual BBL costs');
-    assert.doesNotMatch(html, /role="progressbar"|type="checkbox"|YOUR MISSION|Confirm|Continue/i);
+    assert.ok(html.includes(formattedTarget), 'the exact funding objective belongs in the unified mission');
+    assert.doesNotMatch(html, /role="progressbar"|type="checkbox"|Confirm|Continue/i);
 
     // Portraits are non-interactive (no buttons inside the portrait row); only the freestanding Skip button is interactive
     const rowHtml = html.slice(html.indexOf('<ol class="sb2-portrait-row"'), html.indexOf('</ol>'));
@@ -145,79 +146,43 @@ test('Shot 8 temporary placeholders for SB²-2..SB²-7 are individually distingu
   assert.equal(customSrc, '/assets/sb2-4-final.webp');
 });
 
-test('Shot 9 displays exact dynamic financial target, collective support copy, and omits YOUR MISSION and portraits', () => {
-  const targets = sisterhood.getPossibleFundingTargets();
-
-  for (const { beneficiaryCount, fundingTargetUSD } of targets) {
-    const beneficiaryIds = sisterhood.SISTERHOOD_MEMBERS.slice(0, beneficiaryCount).map(m => m.id);
-    const mission = sisterhood.createSisterhoodMission({ beneficiaryIds });
-    const html = renderShot(mission, { initialShot: 9, playerCount: beneficiaryCount === 1 ? 1 : 42, username: 'Unconditional_Guava' });
-
-    const formatted = funding.dollars.format(fundingTargetUSD);
-    assert.match(html, /data-fund-shot="9"/);
-    assert.doesNotMatch(html, /Unconditional_Guava/);
-    const names = sisterhood.SISTERHOOD_MEMBERS.slice(0, beneficiaryCount).map(member => member.displayName);
-    const naturalNames = names.length < 3 ? names.join(' and ') : `${names.slice(0, -1).join(', ')}, and ${names.at(-1)}`;
-    assert.ok(html.includes(`To fund ${naturalNames}’s ${beneficiaryCount === 1 ? 'BBL' : 'BBLs'},`));
-    assert.match(html, /you’ll need to liquidate/);
-    assert.match(html, new RegExp(`aria-label="\\${formatted}"`));
-    assert.match(html, /worth of Benin Bronzes\./);
-
-    if (beneficiaryCount === 1) {
-      assert.match(html, /<strong>1<\/strong>\s*player supports <span class="sb2-mark" aria-label="SB²">SB<sup class="sb2-sup" aria-hidden="true">2<\/sup><\/span>’s BBLs\./);
-    } else {
-      assert.match(html, /<strong>42<\/strong>\s*players support <span class="sb2-mark" aria-label="SB²">SB<sup class="sb2-sup" aria-hidden="true">2<\/sup><\/span>’s BBLs\./);
-    }
-
-    // Strict Shot 9 exclusions
-    assert.doesNotMatch(html, /YOUR MISSION/, 'Shot 9 must omit YOUR MISSION heading');
-    assert.doesNotMatch(html, /sb2-portrait-row|Today, you are funding/, 'Shot 9 must not repeat portraits or beneficiary count');
-    assert.match(html, /class="intro-skip-control fund-skip-control"[^>]*>Skip<\/button>/, 'Skip control must be available during Shot 9');
+test('support count follows the portraits and retains singular, plural, unavailable and fading states', () => {
+  const mission = sisterhood.createSisterhoodMission({ beneficiaryIds: ['sb2-venus', 'sb2-3'] });
+  for (const count of [0, 1, 42, 12456]) {
+    const html = renderShot(mission, { playerCount: count });
+    assert.ok(html.indexOf('fund-mission-support') > html.indexOf('</ol>'));
+    assert.ok(html.includes(`<strong>${count.toLocaleString('en-US')}</strong>`));
+    assert.ok(html.includes(count === 1 ? 'player supports' : 'players support'));
+    assert.doesNotMatch(html, /fund-shot9|Today, you are funding|To fund .*’s BBL/);
   }
-
-  // Skip button hides while fading out into gameplay
-  const fadingHtml = renderShot(sisterhood.createSisterhoodMission({ beneficiaryIds: ['sb2-venus'] }), {
-    initialShot: 9,
-    fadingOut: true,
-  });
-  assert.doesNotMatch(fadingHtml, /fund-skip-control/);
+  assert.doesNotMatch(renderShot(mission, { playerCount: null }), /fund-mission-support/);
+  assert.doesNotMatch(renderShot(mission, { fadingOut: true }), /fund-skip-control/);
 });
 
-test('Shot 8 and Shot 9 pacing durations sit cleanly within the ~5 to 7 second target window for all counts', () => {
+test('single-shot timing reveals the mission, portraits and support count before one completion', () => {
   const t = missionBriefingMod.FUND_CINEMATIC_TIMING;
-  assert.ok(
-    t.shot8UsernameRevealMs < t.shot8IntroRevealMs && t.shot8IntroRevealMs < t.shot8PortraitsRevealMs,
-    'Shot 8 must fade in the player username first, followed by the funding statement and portrait reveal',
-  );
+  assert.ok(t.leadRevealMs < t.counterStartMs);
   for (let count = 1; count <= 5; count++) {
-    const stepMs = missionBriefingMod.getShot8IlluminationStepMs(count);
-    const lastIllumination = t.shot8IlluminationStartMs + (count - 1) * stepMs;
-    const countReveal = lastIllumination + t.shot8CountRevealDelayAfterLastMs;
-    const holdMs = count <= 2 ? t.shot8HoldShortMs : t.shot8HoldStandardMs;
-    const totalShot8Ms = countReveal + holdMs + t.shot8TransitionOutMs;
-    assert.ok(totalShot8Ms >= 6200 && totalShot8Ms <= 8000, `Shot 8 duration for ${count} beneficiaries (${totalShot8Ms}ms) should be ~6.2–8s`);
+    const total = t.counterStartMs + 1056 + t.portraitsDelayMs + t.illuminationDelayMs
+      + (count - 1) * missionBriefingMod.getShot8IlluminationStepMs(count) + t.supportDelayMs + t.holdAfterSupportMs;
+    assert.ok(total >= 5000 && total < 8000);
   }
-
-  // Shot 9 counter takes ~18 ticks * 52ms + 120ms ≈ 1056ms
-  const approxShot9Ms = t.shot9CounterStartMs + 1056 + t.shot9SupportDelayMs + t.shot9HoldAfterSupportMs;
-  assert.ok(approxShot9Ms >= 5000 && approxShot9Ms <= 7000, `Shot 9 duration (${approxShot9Ms}ms) should be ~5–7s`);
+  const entry = fs.readFileSync('app/one/EpisodeEntry.tsx', 'utf8');
+  assert.doesNotMatch(entry, /setBriefingShot|onRevealComplete|onShotChange/);
+  const briefing = fs.readFileSync('app/one/MissionBriefing.tsx', 'utf8');
+  assert.doesNotMatch(briefing, /setShot\(|fund-shot9-stage|onRevealComplete/);
 });
 
-test('CSS defines a centered bounded selected portrait row, single-line desktop headline, pink Shot 8 username with overflow safety, dusty-pink #E9B5CB selected oval borders, dimmed unselected states, dark Shot 8 backdrop, and gold #fed959 Shot 9 target', () => {
-  assert.match(css, /\.episode-entry\[data-mission\]\[data-briefing-shot="8"\] \.prologue-page\[data-screen="mission"\]::before/);
-  assert.match(css, /\.fund-shot8-username\s*\{[^}]*color:\s*#E9B5CB;[^}]*overflow-wrap:\s*anywhere;/s);
-  assert.match(css, /\.fund-shot8-copy\s*\{[^}]*flex-direction:\s*row;[^}]*flex-wrap:\s*nowrap;/s);
+test('the unified mission retains black letterboxing, existing yellow and pink, bounded selected portraits and oval artwork', () => {
+  assert.match(css, /\.episode-entry\[data-mission\] \.prologue-page\[data-screen="mission"\]::before\s*\{[^}]*background: #000;/s);
   assert.match(css, /\.sb2-portrait-row\s*\{[^}]*display:\s*flex;[^}]*justify-content:\s*center;/s);
-  assert.match(css, /\.sb2-portrait-slot\s*\{[^}]*flex:\s*0 1 calc\(\(100% - 4 \* var\(--sb2-col-gap\)\) \/ 5\);/s);
-  assert.match(css, /\.sb2-portrait-oval\s*\{[^}]*aspect-ratio:\s*3\s*\/\s*4;[^}]*border-radius:\s*50%/s);
+  assert.match(css, /\.mission--fund \.sb2-portrait-row\s*\{ width: 86%; \}/);
   assert.match(css, /\.sb2-portrait-oval--framed\s*\{[^}]*aspect-ratio:\s*328\s*\/\s*408;[^}]*border:\s*0;/s);
-  assert.match(css, /\.sb2-portrait-opening\s*\{[^}]*inset:\s*calc\(64 \/ 408 \* 100%\) calc\(56 \/ 328 \* 100%\);[^}]*border-radius:\s*50%;/s);
-  assert.match(css, /\.sb2-portrait\[data-illuminated="true"\] \.sb2-portrait-oval\s*\{[^}]*border-color:\s*#E9B5CB/s);
   assert.match(css, /\.fund-shot8-count\s*\{[^}]*color:\s*#E9B5CB/s);
   assert.match(css, /\.mission--cinematic \.mission-amount\s*\{[^}]*color:\s*#fed959/s);
 });
 
-test('Skipping the funding reveal keeps the mission and proceeds directly to the mission briefing', async () => {
+test('Skipping the unified mission preserves beneficiaries and target and proceeds to the gameplay handoff', async () => {
   const decisions = [];
   const gamePlays = [];
   let beginEpisodeCalls = 0;
@@ -402,8 +367,9 @@ test('Skipping the funding reveal keeps the mission and proceeds directly to the
   assert.equal(afterSkipScene.props['data-mission-beneficiaries'], initialBeneficiaries, 'Skip must never rerandomize beneficiaries');
   assert.equal(afterSkipScene.props['data-funding-target'], initialTarget, 'Skip must never alter funding target');
   assert.equal(assignedUsername, null, 'Shot 8 skip must not create a player name');
-  assert.equal(afterSkipSection.props['data-briefing-shot'], '9');
-  assert.equal(afterSkipSection.props['data-bbl-cinematic'], 'film', 'Mission briefing retains the cinematic frame');
+  assert.equal(afterSkipSection.props['data-briefing-shot'], '8', 'no redundant second mission screen');
+  assert.equal(afterSkipSection.props['data-briefing-phase'], 'handoff');
+  assert.equal(afterSkipSection.props['data-bbl-cinematic'], undefined, 'letterboxing retracts for the gameplay handoff');
   assert.equal(decisions.length, 1, 'Skip must never register an additional FUND decision');
   assert.equal(beginEpisodeCalls, 0);
   void scenePromise;

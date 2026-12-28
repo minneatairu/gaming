@@ -21,7 +21,6 @@ function fixture(options = {}) {
     showPractice: port('practice'), clearPractice: port('clear-practice'), clearPickups: port('clear-pickups'),
     beginThreat: () => { calls.push(['threat']); tutorial.startThreat(20); },
     tickThreat: port('tick-threat'), endThreat: port('clear-threat'), powerOn: port('power'), restorePower: () => { calls.push(['restore-power']); power.cancelControlledOutage(); },
-    startOutage: () => power.controlledOutage(5, () => tutorial.powerRestored()), tickPower: power,
   });
   tutorial.enter({ funded: true });
   const tick = count => { for (let i = 0; i < count; i++) { tutorial.update(.1); scenario.update(.1); } };
@@ -82,7 +81,7 @@ test('practice uses proximity and the designated Bronze, issues no penalty, and 
   assert.ok(!f.tutorial.snapshot.revealedHud.includes('funding'));
 });
 
-test('evasion requires actual movement and sustained separation before the controlled NEPA lesson', () => {
+test('evasion requires actual movement and sustained separation before completing the four-stage tutorial', () => {
   const f = fixture(); f.scenario.announcementEnded(lot.id, f.requests[0].token);
   f.scenario.collect(lot, true); f.tick(29);
   for (let i = 0; i < 30; i++) f.tutorial.observeThreat(100, .1);
@@ -92,8 +91,8 @@ test('evasion requires actual movement and sustained separation before the contr
   assert.equal(f.tutorial.snapshot.stage, 4, 'vehicle-carried distance does not pass evasion');
   f.tutorial.observe({ distance: 9, running: true, delta: .1 });
   for (let i = 0; i < 6; i++) f.tutorial.observeThreat(40, .1);
-  assert.equal(f.tutorial.snapshot.stage, 5);
-  assert.equal(f.tutorial.active, true);
+  assert.equal(f.tutorial.snapshot.stage, 4);
+  assert.equal(f.tutorial.active, false);
   assert.equal(f.tutorial.missionDelta(10), 0);
   assert.ok(f.calls.some(c => c[0] === 'clear-threat'));
   f.tick(100); assert.equal(f.tutorial.snapshot.status, 'completed');
@@ -101,12 +100,11 @@ test('evasion requires actual movement and sustained separation before the contr
 });
 
 test('skip at every new stage clears all temporary resources before normal gameplay and invalidates late audio', () => {
-  for (const stage of [2, 3, 'practice', 4, 5]) {
+  for (const stage of [2, 3, 'practice', 4]) {
     const f = fixture();
     if (stage !== 2) f.scenario.announcementEnded(lot.id, f.requests[0].token);
-    if (stage === 'practice' || stage === 4 || stage === 5) f.scenario.collect(lot, true);
-    if (stage === 4 || stage === 5) f.tick(29);
-    if (stage === 5) { f.tutorial.observe({ distance: 9, delta: .1 }); for (let i = 0; i < 20; i++) f.tutorial.observeThreat(40, .1); }
+    if (stage === 'practice' || stage === 4) f.scenario.collect(lot, true);
+    if (stage === 4) f.tick(29);
     f.tutorial.dismiss();
     for (const name of ['stop', 'clear-marker', 'clear-practice', 'clear-threat', 'clear-pickups', 'restore-power']) assert.ok(f.calls.some(c => c[0] === name), `${name} missing at ${stage}`);
     assert.equal(f.tutorial.active, false);
@@ -230,44 +228,32 @@ test('the controller skip button takes priority over opening the newly revealed 
   assert.equal(skipped, 1, 'a held button cannot repeatedly skip');
 });
 
-function reachNepa(f) {
+function completeEvasion(f) {
   f.scenario.announcementEnded(lot.id, f.requests[0].token);
   f.scenario.collect(lot, true); f.tick(29);
   f.tutorial.observe({ distance: 9, running: true, delta: .1 });
   for (let i = 0; i < 20; i++) f.tutorial.observeThreat(40, .1);
-  assert.equal(f.tutorial.snapshot.stage, 5);
 }
 
-test('the complete Stage 1–5 sequence runs a five-second outage, shows restoration, and enables normal gameplay', () => {
-  const f = fixture(); reachNepa(f);
-  assert.equal(f.tutorial.snapshot.exercise, 'nepa-outage');
-  assert.ok(f.tutorial.snapshot.revealedHud.includes('nepa'));
-  assert.ok(!f.tutorial.snapshot.revealedHud.includes('mission-clock'));
-  f.tick(49);
-  assert.equal(f.tutorial.snapshot.exercise, 'nepa-outage');
-  assert.equal(f.tutorial.missionDelta(1), 0);
-  f.tick(1);
-  assert.equal(f.tutorial.snapshot.exercise, 'nepa-restored');
-  assert.deepEqual(f.powerEvents.slice(-2), [false, 'on']);
-  f.tick(19);
+test('the full four-stage tutorial completes after CUPID evasion without a scripted outage', () => {
+  const f = fixture(); completeEvasion(f);
+  assert.equal(f.tutorial.snapshot.stage, 4);
   assert.equal(f.tutorial.snapshot.status, 'completed');
   assert.equal(f.tutorial.snapshot.startPhase, 'title');
   assert.equal(f.tutorial.snapshot.missionReady, true);
   assert.equal(f.tutorial.suspended, false);
+  assert.ok(!f.powerEvents.includes(true), 'tutorial must never cut power');
+  assert.ok(!f.powerEvents.includes('off'));
+  for (const name of ['stop', 'clear-marker', 'clear-practice', 'clear-threat', 'clear-pickups', 'restore-power']) {
+    assert.equal(f.calls.filter(call => call[0] === name).length >= 1, true, `${name} missing after completion`);
+  }
+  f.tick(1);
   assert.equal(f.tutorial.missionDelta(1), 1);
   f.tick(40);
   assert.equal(f.tutorial.snapshot.handoff, false);
-});
-
-test('skip during every second of the outage restores power and prevents a late restoration or completion', () => {
-  for (const count of [0, 10, 25, 49, 51, 60]) {
-    const f = fixture(); reachNepa(f); f.tick(count);
-    f.tutorial.dismiss(); f.power(5); f.tick(100);
-    assert.equal(f.powerEvents.at(-1), false);
-    assert.equal(f.tutorial.snapshot.status, 'dismissed');
-    assert.equal(f.tutorial.snapshot.handoff, false);
-    assert.equal(f.tutorial.active, false);
-  }
+  const calls = f.calls.length;
+  f.scenario.dispose();
+  assert.equal(f.calls.length, calls, 'completion cleanup is idempotent');
 });
 
 test('completion survives refresh and replay never overwrites the saved outcome', () => {
@@ -325,24 +311,23 @@ test('a normal announcement immediately resumes at its saved time after replay a
   f.listeners.get('venus-tutorial-change')({detail:{active:true,stage:1,replaying:true}});
   f.rootValues['data-tutorial-active'] = 'false';
   f.rootValues['data-mission-suspended'] = 'false';
-  f.listeners.get('venus-tutorial-change')({detail:{active:false,suspended:false,stage:5,replaying:true}});
+  f.listeners.get('venus-tutorial-change')({detail:{active:false,suspended:false,stage:4,replaying:true}});
   await new Promise(resolve=>setImmediate(resolve));
   f.audioListeners.get('loadedmetadata')();
   assert.equal(f.audio.currentTime,7.25);
   assert.equal(f.audio.paused,false);
   const plays=f.plays;
-  f.listeners.get('venus-tutorial-change')({detail:{active:false,stage:5,replaying:true}});
+  f.listeners.get('venus-tutorial-change')({detail:{active:false,stage:4,replaying:true}});
   assert.equal(f.plays,plays);assert.equal(f.audio.paused,false);
 });
 
-test('dismissal at each Stage 1–5 survives a browser refresh', () => {
-  for (const stage of [1,2,3,4,5]) {
+test('dismissal at each Stage 1–4 survives a browser refresh', () => {
+  for (const stage of [1,2,3,4]) {
     const values=new Map();
     const storage={getItem:k=>values.get(k)??null,setItem:(k,v)=>values.set(k,v)};
     const f=fixture({storage,movementOnly:stage===1});
     if(stage>=3)f.scenario.announcementEnded(lot.id,f.requests[0].token);
     if(stage>=4){f.scenario.collect(lot,true);f.tick(29);}
-    if(stage===5){f.tutorial.observe({distance:9,delta:.1});for(let i=0;i<20;i++)f.tutorial.observeThreat(40,.1);}
     assert.equal(f.tutorial.snapshot.stage,stage);
     f.tutorial.dismiss(); f.tick(100);
     const refreshed=createGameplayTutorial({getStorage:()=>storage});

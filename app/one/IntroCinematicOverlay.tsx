@@ -514,12 +514,6 @@ export default function IntroCinematicOverlay({
     state.phase === 'sisterhood' &&
     sisterhoodLocal >= 1.45 &&
     sisterhoodLocal <= INTRO_TIMING.sisterhoodDuration - 0.4;
-  const showEstYear =
-    state.phase === 'sisterhood' &&
-    sisterhoodLocal >= 1.85 &&
-    sisterhoodLocal <= INTRO_TIMING.sisterhoodDuration - 0.4;
-
-
   const ambitionLocal = Math.max(0, state.time - INTRO_TIMING.ambitionStart);
   const showAmbitionLead =
     state.phase === 'ambition' &&
@@ -543,6 +537,29 @@ export default function IntroCinematicOverlay({
     state.phase === 'bronze' &&
     bronzeLocal >= 1.9 &&
     bronzeLocal <= INTRO_TIMING.bronzeDuration - 0.35;
+
+  const textCue = state.phase === 'opening' ? 'opening'
+    : showRepatriation ? 'repatriation' : showVenusName ? 'venus'
+    : showSb2Mark ? 'sisterhood' : showAmbitionBbls ? 'ambition'
+    : showUnconditional ? 'bronze' : isDecision ? 'decision' : '';
+  const playedTextCues = useRef(new Set<string>());
+  const cueTime = useRef(-1);
+  useLayoutEffect(() => {
+    if (state.time < cueTime.current) playedTextCues.current.clear();
+    cueTime.current = state.time;
+  }, [state.time]);
+  useLayoutEffect(() => {
+    if (!state.active || !textCue || playedTextCues.current.has(textCue)) return;
+    // The next paint reveals the text; request audio on that same animation frame.
+    const frame = window.requestAnimationFrame(() => {
+      playedTextCues.current.add(textCue);
+      window.dispatchEvent(new CustomEvent('venus-cinematic-text-cue', { detail: { cue: textCue, owner: 'intro' } }));
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [state.active, textCue]);
+  useLayoutEffect(() => () => {
+    window.dispatchEvent(new CustomEvent('venus-cinematic-text-stop', { detail: { owner: 'intro' } }));
+  }, []);
 
   return (
     <div
@@ -612,13 +629,7 @@ export default function IntroCinematicOverlay({
             className="prologue-copy intro-kinetic-society"
             data-visible={showSocietyName ? 'true' : 'false'}
           >
-            $ociety of Benin Babes
-          </p>
-          <p
-            className="prologue-copy intro-kinetic-est"
-            data-visible={showEstYear ? 'true' : 'false'}
-          >
-            EST. 2097
+            Society of Benin Babes
           </p>
         </div>
       )}
@@ -638,7 +649,7 @@ export default function IntroCinematicOverlay({
             className="prologue-type intro-kinetic-word intro-kinetic-word--bbls"
             data-visible={showAmbitionBbls ? 'true' : 'false'}
           >
-            BBLs.
+            BBLs
           </h1>
         </div>
       )}
@@ -662,7 +673,7 @@ export default function IntroCinematicOverlay({
             className="prologue-type intro-kinetic-word intro-kinetic-word--bronze"
             data-visible={showUnconditional ? 'true' : 'false'}
           >
-            unconditional.
+            unconditional
           </h1>
         </div>
       )}

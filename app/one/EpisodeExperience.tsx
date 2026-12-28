@@ -19,10 +19,9 @@ export default function EpisodeExperience() {
       <SceneCanvas />
       <EpisodeHud />
       <div id="gameplay-tutorial" role="region" aria-label="Gameplay tutorial" hidden>
-        <span className="gameplay-tutorial-label" role="status">TUTORIAL · 1/5</span>
+        <span className="gameplay-tutorial-label" role="status">TUTORIAL · 1/4</span>
         <div id="gameplay-tutorial-prompt" role="status" aria-live="polite" aria-atomic="true" data-visible="false" aria-hidden="true">
           <p id="gameplay-tutorial-instruction" />
-          <p id="gameplay-tutorial-explanation" />
           <div id="gameplay-tutorial-keycaps" />
           <p id="gameplay-tutorial-audio-status" />
           <button id="gameplay-tutorial-audio-retry" type="button" hidden>Play announcement</button>

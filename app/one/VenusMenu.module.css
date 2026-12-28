@@ -133,7 +133,26 @@
 }
 .opening canvas { touch-action: none; cursor: grab; opacity: 0; }
 .opening canvas[data-preview] { opacity: 1; background: #090909; }
-.opening canvas:active { cursor: grabbing; }
+.opening canvas:active, .opening canvas[data-dragging] { cursor: grabbing; }
+.opening [data-orbit-hint] {
+  position: absolute;
+  left: 11%;
+  bottom: 23%;
+  width: 78%;
+  height: auto;
+  color: #f4e6d0;
+  filter: drop-shadow(0 1px 3px #000);
+  pointer-events: none;
+  opacity: 0;
+}
+.opening [data-orbit-hint][data-active] { animation: orbitHintFade 3s ease both; }
+@keyframes orbitHintFade {
+  0%, 100% { opacity: 0; }
+  12%, 78% { opacity: .7; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .opening [data-orbit-hint][data-active] { animation: none; opacity: .7; }
+}
 .dock {
   position: relative;
   grid-column: 1 / -1;

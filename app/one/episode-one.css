@@ -4996,146 +4996,51 @@ body[data-pause-menu="open"] :is(
     }
 }
 
-/* ============================================================================
-   Phase 3: Two-Shot FUND Cinematic (Shot 8 Beneficiary Reveal & Shot 9 Objective)
-   ============================================================================ */
-
-/* Shot 8 uses a dark, minimal studio backdrop so the five oval portraits are the focal point. */
-.episode-entry[data-mission][data-briefing-shot="8"] .prologue-page[data-screen="mission"]::before {
-    background: radial-gradient(
-        ellipse 86% 78% at 50% 48%,
-        #130f12 0%,
-        #070607 68%,
-        #040304 100%
-    );
+/* One progressive FUND mission screen over the existing cinematic letterbox. */
+.episode-entry[data-mission] .prologue-page[data-screen="mission"]::before {
+    background: #000;
     opacity: 1;
     transition: opacity 520ms ease-out;
 }
-.episode-entry[data-mission][data-briefing-shot="9"] .prologue-page[data-screen="mission"]::before {
-    transition: opacity 600ms ease-out;
-}
-
-.mission--fund-shot8 {
+.mission--fund {
     max-width: min(96vw, 95rem);
     justify-content: center;
     padding-block: 0;
     gap: 0;
 }
-
-.fund-shot8-stage {
+.fund-mission-stage {
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
     width: 100%;
-    max-height: 100%;
-    gap: clamp(12px, 2.4dvh, 30px);
-    opacity: 1;
-    transition: opacity 420ms ease-out, transform 420ms ease-out;
+    gap: clamp(12px, 2.4dvh, 26px);
 }
-.fund-shot8-stage[data-exiting="true"] {
-    opacity: 0;
-    transform: translateY(-6px);
+.mission--cinematic .fund-mission-statement {
+    gap: clamp(4px, 1dvh, 10px);
+    animation: none;
 }
-
-.fund-shot8-header {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    width: 100%;
-    max-width: 100%;
-    gap: clamp(2px, 0.6dvh, 8px);
-    text-align: center;
+.episode-entry .mission--cinematic.mission--fund :is(.fund-mission-statement, .fund-mission-support) { animation: none; }
+.fund-shot8-count { color: #E9B5CB; white-space: nowrap; font-weight: 700; }
+.mission--cinematic .fund-mission-line {
+    max-width: min(92vw, 62rem);
+    white-space: normal;
+    text-wrap: balance;
 }
-
-.fund-shot8-username {
-    margin: 0;
-    max-width: min(92vw, 100%);
-    color: #E9B5CB;
-    font-family: var(--app-font);
-    font-size: clamp(1.1rem, min(2.5vw, 3.6dvh), 2.45rem);
-    font-weight: 700;
-    line-height: 1.18;
-    letter-spacing: 0.012em;
-    text-align: center;
-    overflow-wrap: anywhere;
-    -webkit-text-stroke: 0;
-    text-shadow: 0 3px 20px rgb(0 0 0 / 76%);
-    opacity: 0;
-    transform: translateY(6px);
-    transition: opacity 540ms cubic-bezier(0.22, 1, 0.36, 1), transform 540ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-.fund-shot8-username[data-visible="true"] {
-    opacity: 1;
-    transform: translateY(0);
-}
-
-.fund-shot8-copy {
-    display: flex;
-    flex-direction: row;
-    flex-wrap: nowrap;
-    align-items: baseline;
-    justify-content: center;
-    text-align: center;
-    text-wrap: initial;
-    column-gap: 0.34em;
-    row-gap: clamp(4px, 0.8dvh, 8px);
-    max-width: 100%;
-    font-size: clamp(1.3rem, min(3vw, 4.4dvh), 3rem);
-    line-height: 1.18;
-}
-
-.fund-shot8-intro {
-    margin: 0;
-    color: rgb(250 244 232 / 86%);
-    font-size: 1em;
-    font-weight: 500;
-    letter-spacing: 0.015em;
-    line-height: inherit;
-    white-space: nowrap;
-    text-wrap: nowrap;
-    -webkit-text-stroke: 0;
-    text-shadow: 0 2px 16px rgb(0 0 0 / 70%);
-    opacity: 0;
-    transform: translateY(8px);
-    transition: opacity 560ms cubic-bezier(0.22, 1, 0.36, 1), transform 560ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-.fund-shot8-intro[data-visible="true"] {
-    opacity: 1;
-    transform: translateY(0);
-}
-
-.fund-shot8-headline {
-    margin: 0;
-    font-size: 1em;
-    font-weight: 600;
-    line-height: inherit;
-    letter-spacing: 0.01em;
-    white-space: nowrap;
-    text-wrap: nowrap;
-    color: #faf4e8;
-    -webkit-text-stroke: 0;
-    text-shadow: 0 3px 22px rgb(0 0 0 / 76%);
+.mission--cinematic :is(.fund-mission-line, .fund-mission-amount, .fund-mission-support) {
     opacity: 0;
     transform: translateY(10px);
-    transition: opacity 620ms cubic-bezier(0.22, 1, 0.36, 1), transform 620ms cubic-bezier(0.22, 1, 0.36, 1);
+    transition: opacity 560ms cubic-bezier(.22, 1, .36, 1), transform 560ms cubic-bezier(.22, 1, .36, 1);
+    animation: none;
 }
-.fund-shot8-headline[data-visible="true"] {
+.mission--cinematic :is(.fund-mission-line, .fund-mission-amount, .fund-mission-support)[data-visible="true"] {
     opacity: 1;
     transform: translateY(0);
 }
-
-.fund-shot8-count {
-    color: #E9B5CB;
-    font-weight: 700;
-    letter-spacing: -0.01em;
-}
-
-.fund-shot8-for {
-    color: #faf4e8;
-    font-weight: 500;
-}
+.fund-mission-amount { display: inline-flex; justify-content: center; align-items: center; }
+.mission--fund .sb2-portrait-row { width: 86%; }
+.mission--fund .sb2-portrait-slot { max-width: calc(var(--sb2-portrait-w) * .86); }
+.mission--cinematic .fund-mission-support { margin: 0; }
 
 /* Selected beneficiaries stay centered without growing to fill empty slots. */
 .sb2-portrait-row {
@@ -5263,54 +5168,6 @@ body[data-pause-menu="open"] :is(
     border: 0;
 }
 
-/* Shot 9 — Financial Objective over live 3D Igùn Street */
-.mission--fund-shot9 {
-    justify-content: center;
-    gap: 0;
-}
-.fund-shot9-stage {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    width: 100%;
-    gap: clamp(18px, 3.8dvh, 38px);
-}
-.mission--cinematic .fund-shot9-statement {
-    gap: clamp(4px, 1.1dvh, 14px);
-    animation: none;
-}
-/* Keep the five-name sentence legible inside the cinematic letterbox. */
-.mission--cinematic .fund-shot9-line:first-child {
-    max-width: min(92vw, 880px);
-    white-space: normal;
-    text-wrap: balance;
-    overflow-wrap: anywhere;
-}
-.mission--cinematic .fund-shot9-line,
-.mission--cinematic .fund-shot9-amount-wrap,
-.mission--cinematic .fund-shot9-support {
-    opacity: 0;
-    transform: translateY(10px);
-    transition: opacity 560ms cubic-bezier(0.22, 1, 0.36, 1), transform 560ms cubic-bezier(0.22, 1, 0.36, 1);
-    animation: none;
-}
-.mission--cinematic .fund-shot9-line[data-visible="true"],
-.mission--cinematic .fund-shot9-amount-wrap[data-visible="true"],
-.mission--cinematic .fund-shot9-support[data-visible="true"] {
-    opacity: 1;
-    transform: translateY(0);
-}
-.mission--cinematic .fund-shot9-amount-wrap {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    margin-block: clamp(4px, 1dvh, 12px);
-}
-.mission--cinematic .fund-shot9-support {
-    margin: 0;
-}
-
 /* Viewport-pinned freestanding Skip control matching Shots 1–6 */
 .intro-skip-control.fund-skip-control {
     position: fixed;
@@ -5318,81 +5175,44 @@ body[data-pause-menu="open"] :is(
 }
 
 @media (max-width: 720px) {
-    .fund-shot8-username {
-        font-size: clamp(0.95rem, 4vw, 1.38rem);
-    }
-    .fund-shot8-copy {
-        flex-wrap: wrap;
-        font-size: clamp(1.1rem, 4.4vw, 1.55rem);
-    }
     .sb2-portrait-row {
         --sb2-portrait-w: clamp(54px, min(23vw, 24dvh), 140px);
         --sb2-col-gap: clamp(4px, 1.3vw, 12px);
         --sb2-row-gap: clamp(8px, 1.8dvh, 16px);
     }
-    .sb2-portrait-label {
-        font-size: clamp(0.48rem, 1.9vw, 0.68rem);
-        letter-spacing: 0.04em;
-    }
 }
-
 @media (max-height: 530px) and (orientation: landscape) {
-    .fund-shot8-stage {
-        gap: clamp(6px, 1.8dvh, 14px);
-    }
-    .fund-shot8-header {
-        gap: 2px;
-    }
-    .fund-shot8-username {
-        font-size: clamp(0.86rem, min(2.1vw, 3.6dvh), 1.3rem);
-    }
-    .fund-shot8-copy {
-        flex-wrap: nowrap;
-        font-size: clamp(0.95rem, min(2.4vw, 4.2dvh), 1.55rem);
-    }
+    .fund-mission-stage { gap: clamp(6px, 1.8dvh, 12px); }
     .sb2-portrait-row {
         --sb2-portrait-w: clamp(48px, min(16vw, 22dvh), 118px);
         --sb2-col-gap: clamp(6px, min(1.6vw, 2.4dvh), 18px);
-        --sb2-row-gap: clamp(5px, 1.5dvh, 10px);
-    }
-    .sb2-portrait {
-        gap: 4px;
-    }
-    .sb2-portrait-label {
-        font-size: clamp(0.48rem, 1.85dvh, 0.66rem);
-        letter-spacing: 0.05em;
+        --sb2-row-gap: 5px;
     }
 }
 
 .episode-entry[data-reduced] :is(
-    .fund-shot8-stage,
-    .fund-shot8-username,
-    .fund-shot8-intro,
-    .fund-shot8-headline,
+    .fund-mission-stage,
+    .fund-mission-line,
     .sb2-portrait-row,
     .sb2-portrait,
     .sb2-portrait-oval,
     .sb2-portrait-label,
-    .fund-shot9-line,
-    .fund-shot9-amount-wrap,
-    .fund-shot9-support
+    .fund-mission-amount,
+    .fund-mission-support
 ) {
     animation: none;
     transition-duration: 1ms;
 }
 @media (prefers-reduced-motion: reduce) {
     :is(
-        .fund-shot8-stage,
-        .fund-shot8-username,
-        .fund-shot8-intro,
-        .fund-shot8-headline,
+        .fund-mission-stage,
+        .fund-mission-line,
         .sb2-portrait-row,
         .sb2-portrait,
         .sb2-portrait-oval,
         .sb2-portrait-label,
-        .fund-shot9-line,
-        .fund-shot9-amount-wrap,
-        .fund-shot9-support
+        .fund-mission-amount,
+        .fund-mission-support
     ) {
         animation: none;
         transition-duration: 1ms;
@@ -5618,7 +5438,7 @@ body[data-pause-menu="open"] :is(
     padding-right: 0;
     color: #E9B5CB;
     font-size: clamp(5.5rem, min(32vw, 44dvh), 36rem);
-    letter-spacing: -0.02em;
+    letter-spacing: -0.055em;
     line-height: 0.82;
     -webkit-text-stroke: 1.5px rgb(0 0 0 / 85%);
     text-shadow: 0 8px 42px rgb(0 0 0 / 68%), 0 2px 18px rgb(0 0 0 / 58%);
@@ -5642,7 +5462,7 @@ body[data-pause-menu="open"] :is(
     line-height: 1.18;
     letter-spacing: 0.28em;
     padding-left: 0.28em;
-    text-transform: uppercase;
+    text-transform: none;
     text-wrap: balance;
     -webkit-text-stroke: 0.7px rgb(0 0 0 / 74%);
     paint-order: stroke fill;
@@ -5652,26 +5472,6 @@ body[data-pause-menu="open"] :is(
     transition: opacity 520ms cubic-bezier(0.22, 1, 0.36, 1), transform 600ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 .intro-kinetic-society[data-visible="true"] {
-    opacity: 1;
-    transform: translateY(0);
-}
-.intro-kinetic-est {
-    margin: clamp(2px, 0.55dvh, 8px) 0 0;
-    color: rgb(250 244 232 / 86%);
-    font-family: var(--app-font);
-    font-size: clamp(0.72rem, min(1.25vw, 1.8dvh), 1.15rem);
-    font-weight: 600;
-    line-height: 1.2;
-    letter-spacing: 0.34em;
-    padding-left: 0.34em;
-    text-transform: uppercase;
-    -webkit-text-stroke: 0;
-    text-shadow: 0 2px 14px rgb(0 0 0 / 90%), 0 0 22px rgb(0 0 0 / 62%);
-    opacity: 0;
-    transform: translateY(10px);
-    transition: opacity 520ms cubic-bezier(0.22, 1, 0.36, 1), transform 580ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-.intro-kinetic-est[data-visible="true"] {
     opacity: 1;
     transform: translateY(0);
 }
@@ -5880,7 +5680,7 @@ body[data-pause-menu="open"] :is(
     }
 }
 
-.intro-cinematic-overlay[data-reduced="true"] :is(.intro-kinetic-lead, .intro-kinetic-title, .intro-kinetic-word, .intro-kinetic-society, .intro-kinetic-est, .intro-kinetic-line, .intro-decision-stage) {
+.intro-cinematic-overlay[data-reduced="true"] :is(.intro-kinetic-lead, .intro-kinetic-title, .intro-kinetic-word, .intro-kinetic-society, .intro-kinetic-line, .intro-decision-stage) {
     transition-duration: 1ms;
     animation: none;
     transform: none;
@@ -5891,7 +5691,6 @@ body[data-pause-menu="open"] :is(
     .intro-kinetic-title,
     .intro-kinetic-word,
     .intro-kinetic-society,
-    .intro-kinetic-est,
     .intro-kinetic-line,
     .intro-decision-stage {
         transition-duration: 1ms;
@@ -7314,8 +7113,6 @@ dialog#tactical-map-dialog:not([open]) {
 @media (prefers-reduced-motion: reduce) {
     .episode-one[data-tutorial-active="true"] [data-tutorial-revealed] { animation: none; }
 }
-#gameplay-tutorial-explanation { margin: 8px 0 0; font-size: 0.8em; font-weight: 400; line-height: 1.45; }
-#gameplay-tutorial-explanation:empty { display: none; }
 .nepa-lightbulb { width: 18px; height: 18px; flex: none; transition: color 300ms ease, filter 300ms ease; }
 .nepa-lightbulb[data-powered="true"] { color: #fed959; filter: drop-shadow(0 0 4px rgb(254 217 89 / 50%)); }
 .nepa-lightbulb[data-powered="false"] { color: #888; filter: none; }
@@ -7377,7 +7174,7 @@ dialog#tactical-map-dialog:not([open]) {
 .radio-expanded { display: flex; flex-direction: column; gap: 4px; width: 100%; }
 .radio-ticker {
     display: grid; width: 100%; padding: 0; margin: 0; overflow: hidden;
-    border: 0; background: none; box-shadow: none; font: 300 .6875rem/1.45 "bc-alphapipe", sans-serif; font-style: normal;
+    border: 0; background: none; box-shadow: none; font: 500 .6875rem/1.45 var(--app-font);
     letter-spacing: 0; text-align: left; white-space: normal; overflow-wrap: anywhere;
     text-shadow: 0 1px 4px #000, 0 0 2px #000; cursor: pointer;
 }
@@ -7387,6 +7184,14 @@ dialog#tactical-map-dialog:not([open]) {
 .radio-ticker-outgoing { animation: radio-sentence-out 360ms cubic-bezier(.22,1,.36,1) both; }
 @keyframes radio-sentence-in { from { transform: translateY(110%); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
 @keyframes radio-sentence-out { from { transform: translateY(0); opacity: 1; } to { transform: translateY(-110%); opacity: 0; } }
+.radio-volume-row { display: flex; align-items: center; gap: 5px; min-width: 0; }
+.radio-mute {
+    display: inline-flex; align-items: center; justify-content: center; flex: 0 0 24px;
+    width: 24px; height: 24px; margin: -5px 0; padding: 4px;
+    appearance: none; border: 0; background: transparent; box-shadow: none;
+    color: #f4e6d0; cursor: pointer;
+}
+.radio-mute svg { display: block; width: 16px; height: 16px; }
 .radio-volume {
     appearance: none; -webkit-appearance: none; display: block; width: 100%; min-width: 0;
     height: 24px; margin: -5px 0; padding: 0; background: transparent;
@@ -7403,7 +7208,7 @@ dialog#tactical-map-dialog:not([open]) {
 .radio-volume::-moz-range-track { height: 2px; border: 0; border-radius: 0; background: #393735; box-shadow: none; }
 .radio-volume::-moz-range-progress { height: 2px; border: 0; border-radius: 0; background: #f4e6d0; box-shadow: none; }
 .radio-volume::-moz-range-thumb { width: 8px; height: 8px; border: 0; border-radius: 50%; background: #f4e6d0; box-shadow: none; }
-.radio-toggle:focus-visible, .radio-ticker:focus-visible, .radio-volume:focus-visible { outline: 1px solid #f4e6d0; outline-offset: 3px; }
+.radio-toggle:focus-visible, .radio-ticker:focus-visible, .radio-mute:focus-visible, .radio-volume:focus-visible { outline: 1px solid #f4e6d0; outline-offset: 3px; }
 @media (max-width: 760px) { .radio-toggle { gap: 3px; } }
 @media (prefers-reduced-motion: reduce) {
     .radio-ticker-incoming { animation: none; }

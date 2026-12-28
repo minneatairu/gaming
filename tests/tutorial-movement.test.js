@@ -150,7 +150,7 @@ test('prompt rendering swaps device keycaps and keeps exactly one current instru
   const root = { dataset: {}, querySelector: selector => nodes.get(selector), querySelectorAll: () => [], ownerDocument: { createElement: node } };
   const tutorial = createGameplayTutorial({ getStorage: () => null, onChange: state => renderTutorialState(root, state) });
   tutorial.enter({ funded: true });
-  assert.equal(nodes.get('.gameplay-tutorial-label').textContent, 'TUTORIAL · 1/5');
+  assert.equal(nodes.get('.gameplay-tutorial-label').textContent, 'TUTORIAL · 1/4');
   assert.equal(nodes.get('#gameplay-tutorial-instruction').textContent, 'Move Venus.');
   assert.equal(nodes.get('#gameplay-tutorial-keycaps').children.length, 8);
   tutorial.setInputMode('gamepad');

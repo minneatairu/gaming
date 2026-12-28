@@ -14,7 +14,7 @@ The player reports accepted movement distance, running state, actual manual came
 
 Exercises progress automatically: move 8 world units; rotate the camera by a cumulative 60 degrees; sprint at least 6 world units over 0.6 seconds; successfully jump. Each exercise resets its own progress and fades out before the next instruction appears. No action is credited during a transition or pause.
 
-After jumping, a brief completion message precedes `TUTORIAL · 2/5`.
+After jumping, a brief completion message precedes `TUTORIAL · 2/4`.
 
 ## Listening, practice liquidation and evasion
 
@@ -24,9 +24,9 @@ Stage 3 reveals the minimap and a temporary marker, using the existing pickup an
 
 Stage 4 relocates one existing CUPID to a clear nearby walkway and uses its normal navigation, walking animation and physical contact to approach Venus. Other CUPIDs remain passive and encirclement is disabled. Evasion requires accepted, non-riding movement and sustained separation. The selected CUPID's original position and behavior are restored after success or skip.
 
-Successful evasion enters `TUTORIAL · 5/5`. The existing `createPowerCycle` owns one controlled five-second outage; its usual lighting, environmental, power-change events and existing off/on recordings are reused. The radio signal dims and its transmission animation stops, and Venus can keep moving. On restoration, “Up NEPA!” remains visible while the existing restoration reaction finishes. The tutorial then cleans up, restores the full HUD and immediately starts regular gameplay while freestanding CHAPTER I / THE LIQUIDATION typography briefly fades in and out. Completion, skipping and returning-player entry share this title. The mission timer, auction playback, penalties and CUPID behavior activate as the title appears. There is no confirmation, countdown, start sound or gameplay input lock; the current scene, player position and camera remain intact.
+Successful evasion completes `TUTORIAL · 4/4`. Cleanup removes temporary markers, practice transactions and CUPID behavior, restores the full HUD and immediately starts regular gameplay while freestanding CHAPTER I / THE LIQUIDATION typography briefly fades in and out. Completion, skipping and returning-player entry share this title. The mission timer, auction playback, penalties, CUPID behavior and randomized NEPA schedule activate as the title appears. The scene, player position and camera remain intact.
 
-The controlled outage has explicit cancellation and cannot run alongside another controlled outage. Skipping cancels its callback, stops temporary power audio and restores powered conditions. Pause/tab-hidden states do not advance its active-play clock. Night vision and other existing blackout presentation remain in the normal NEPA path.
+There is no NEPA exercise or scripted outage in the tutorial. Normal gameplay retains the existing power system, outage effects, radio reactions and night vision. Replay restores the saved power state and remaining NEPA interval when it ends.
 
 ## Replay
 
@@ -38,7 +38,7 @@ Keyboard/mouse hints use existing WASD/arrows, mouse drag/Q/E, Shift and Space c
 
 ## Validation
 
-Run `node --test tests/gameplay-tutorial.test.js tests/tutorial-movement.test.js tests/street-player.test.js tests/tutorial-scenario.test.js tests/fund-pickups.test.js` and `npm run build`. The tutorial tests cover persistence, blocked actions, independent HUD reveals, the actual scene loop's suspended mission/active environment behavior, controller locomotion, automatic transitions and the complete Stage 5 outage/restoration, completion persistence, replay preservation and cleanup at each stage.
+Run `node --test tests/gameplay-tutorial.test.js tests/tutorial-movement.test.js tests/street-player.test.js tests/tutorial-scenario.test.js tests/fund-pickups.test.js` and `npm run build`. The tutorial tests cover persistence, blocked actions, independent HUD reveals, the actual scene loop's suspended mission/active environment behavior, controller locomotion, automatic transitions and completion after Stage 4 CUPID evasion without a scripted outage, completion persistence, replay preservation and cleanup at each stage.
 
 
 ## Radio broadcast history

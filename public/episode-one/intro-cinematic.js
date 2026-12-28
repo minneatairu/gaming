@@ -1103,7 +1103,7 @@ export function createIntroCinematic({
     applyCamera(desiredCam, desiredTarget, delta, cut, decisionFov);
   }
 
-  // Meet Venus: the former alias-screen side-profile portrait, framed on the right
+  // Meet Venus: a confident three-quarter portrait, framed on the right
   // with an opening bubble pop and occasional subtle glances toward the viewer.
   function evaluateVenusPortrait(delta, cut, portraitTime = 0) {
     if (bronzeMesh) bronzeMesh.visible = false;
@@ -1128,13 +1128,14 @@ export function createIntroCinematic({
 
     const portraitH = measureVenusPortraitBounds(cut);
 
-    // Stationary side-profile view (~72° off Venus's torso forward on her left side):
-    // Venus faces screen-left across the frame from the right side, leaving clean negative space on the left.
-    const portraitYaw = stage.facingYaw + 1.26;
-    // Medium close-up capturing Venus's profile, earrings, casual chewing, and upper shoulders inside letterbox bars.
+    // Stationary three-quarter view, 40° from her frontal axis on her left side.
+    // Retain the right-side composition and clean negative space for the title.
+    const portraitYaw = stage.facingYaw + (40 * Math.PI / 180);
+    // Keep the face, earrings, bubble animation, and upper shoulders inside the letterbox bars.
     const distance = portraitH * 0.56;
     const targetY = venusPortraitTopY - portraitH * 0.205;
-    const camY = targetY - portraitH * 0.012;
+    // Slightly below eye level, looking gently upward by approximately five degrees.
+    const camY = targetY - portraitH * 0.05;
 
     const fov = 34;
     const vp = typeof viewport === 'function' ? viewport() : null;

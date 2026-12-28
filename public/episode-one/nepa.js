@@ -22,7 +22,8 @@ export function createPowerCycle(setBlackout, playCue, random = Math.random) {
       remaining -= delta;
       if (remaining > 0) return;
     }
-    blackout = initial ? random() < 0.5 : !blackout;
+    // The opening and funded handoff always have power; outages begin during active play.
+    blackout = initial ? false : !blackout;
     const brief = !initial && !blackout && random() < 0.15;
     remaining = blackout ? 15 + random() * 30 : brief ? 2 + random() * 3 : 45 + random() * 60;
     setBlackout(blackout);

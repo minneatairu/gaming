@@ -196,7 +196,7 @@ test('7-shot SB² opening cinematic spans 30-40s, transitions 2097 into Igùn St
   const startFov = camera.fov;
   const startYawAngle = Math.atan2(startCamPos.x - shot3EntryPose.pos.x, startCamPos.z - shot3EntryPose.pos.z);
   assert.ok(startCamPos.y < startTargetPos.y, 'Shot 3 should frame Venus from a slightly low angle');
-  assert.ok(Math.abs(startYawAngle) > 1.05 && Math.abs(startYawAngle) < 1.5,
+  assert.ok(Math.abs(startYawAngle) >= Math.PI / 6 && Math.abs(startYawAngle) <= Math.PI / 4,
     `Shot 3 should be a three-quarter close-up rather than straight-on (yaw=${startYawAngle.toFixed(2)} rad)`);
   assert.ok(sightlines.at(-1) !== null, 'Shot 3 should guard foreground traffic sightline');
 
@@ -474,7 +474,7 @@ test('IntroCinematicOverlay renders exact 7-shot SB² narrative copy, superscrip
   const introCss = fs.readFileSync('app/one/episode-one.css', 'utf8');
   assert.match(introCss, /\.intro-kinetic-lead--venus\s*\{[^}]*text-transform:\s*none;/s);
 
-  // Shot 4 — Introduce the $ociety of Benin Babes (Leader of the -> SB² -> $OCIETY OF BENIN BABES -> EST. 2097)
+  // Shot 4 — Leader of the -> SB² -> Society of Benin Babes.
   const sisterhoodHtml = renderToStaticMarkup(React.createElement(Overlay, {
     ...baseProps,
     state: { ...introMod.computeIntroSnapshot(21.2), active: true, replay: false },
@@ -482,22 +482,20 @@ test('IntroCinematicOverlay renders exact 7-shot SB² narrative copy, superscrip
   assert.match(sisterhoodHtml, /data-shot="4"/);
   assert.match(sisterhoodHtml, /intro-kinetic-lead--sisterhood[^>]*data-visible="true"[^>]*>Leader of the<\/p>/);
   assert.match(sisterhoodHtml, /<h1[^>]*intro-kinetic-acronym[^>]*data-visible="true"[^>]*aria-label="SB²"[^>]*>SB<sup class="sb2-sup"[^>]*>2<\/sup><\/h1>/);
-  assert.match(sisterhoodHtml, /intro-kinetic-society[^>]*data-visible="true"[^>]*>\$ociety of Benin Babes<\/p>/);
-  assert.match(sisterhoodHtml, /intro-kinetic-est[^>]*data-visible="true"[^>]*>EST\. 2097<\/p>/);
+  assert.match(sisterhoodHtml, /intro-kinetic-society[^>]*data-visible="true"[^>]*>Society of Benin Babes<\/p>/);
+  assert.doesNotMatch(sisterhoodHtml, /intro-kinetic-est|EST\. 2097/);
   assert.doesNotMatch(sisterhoodHtml, /Sisterhood of Benin Babes/);
   const leadIdx = sisterhoodHtml.indexOf('Leader of the');
   const sb2Idx = sisterhoodHtml.indexOf('aria-label="SB²"');
-  const societyIdx = sisterhoodHtml.indexOf('$ociety of Benin Babes');
-  const estIdx = sisterhoodHtml.indexOf('EST. 2097');
-  assert.ok(leadIdx > -1 && leadIdx < sb2Idx && sb2Idx < societyIdx && societyIdx < estIdx, 'Shot 4 should stack Leader of the -> SB² -> $ociety of Benin Babes -> EST. 2097');
+  const societyIdx = sisterhoodHtml.indexOf('Society of Benin Babes');
+  assert.ok(leadIdx > -1 && leadIdx < sb2Idx && sb2Idx < societyIdx, 'Shot 4 should stack Leader of the -> SB² -> Society of Benin Babes');
   assert.doesNotMatch(sisterhoodHtml, /data-scrim/);
   assert.match(sisterhoodHtml, /class="intro-skip-control"/);
   assert.match(introCss, /\.intro-shot-copy--sisterhood\s*\{[^}]*justify-content:\s*center;[^}]*align-items:\s*center;[^}]*text-align:\s*center;/s);
   assert.doesNotMatch(introCss, /\.intro-shot-copy--sisterhood::before\s*\{/);
   assert.match(introCss, /\.intro-kinetic-acronym\s*\{[^}]*color:\s*#E9B5CB;[^}]*44dvh/s);
   assert.match(introCss, /\.intro-kinetic-acronym \.sb2-sup\s*\{[^}]*margin-left:\s*-0\.01em;/s);
-  assert.match(introCss, /\.intro-kinetic-society\s*\{[^}]*letter-spacing:\s*0\.28em;[^}]*text-transform:\s*uppercase;/s);
-  assert.match(introCss, /\.intro-kinetic-est\s*\{[^}]*font-size:\s*clamp\(0\.72rem,[^}]*text-transform:\s*uppercase;/s);
+  assert.match(introCss, /\.intro-kinetic-society\s*\{[^}]*letter-spacing:\s*0\.28em;[^}]*text-transform:\s*none;/s);
 
   // Shot 5 — Collective Ambition
   const ambitionHtml = renderToStaticMarkup(React.createElement(Overlay, {
@@ -506,7 +504,7 @@ test('IntroCinematicOverlay renders exact 7-shot SB² narrative copy, superscrip
   }));
   assert.match(ambitionHtml, /data-shot="5"/);
   assert.match(ambitionHtml, /They plan to resell the Benin Bronzes[\s\S]*to fund their/);
-  assert.match(ambitionHtml, /intro-kinetic-word--bbls[^>]*data-visible="true"[^>]*>BBLs\.<\/h1>/);
+  assert.match(ambitionHtml, /intro-kinetic-word--bbls[^>]*data-visible="true"[^>]*>BBLs<\/h1>/);
   assert.match(ambitionHtml, /class="intro-skip-control"/);
 
   // Shot 6 — Unconditional Repatriation
@@ -517,7 +515,7 @@ test('IntroCinematicOverlay renders exact 7-shot SB² narrative copy, superscrip
   assert.match(bronzeHtml, /data-shot="6"/);
   assert.match(bronzeHtml, /After all,/);
   assert.match(bronzeHtml, /Repatriation is/);
-  assert.match(bronzeHtml, /intro-kinetic-word--bronze[^>]*data-visible="true"[^>]*>unconditional\.<\/h1>/);
+  assert.match(bronzeHtml, /intro-kinetic-word--bronze[^>]*data-visible="true"[^>]*>unconditional<\/h1>/);
   assert.match(bronzeHtml, /class="intro-skip-control"/);
 
   // Shot 7 — Decision screen with collective SB² wording and freestanding FUND & HOLD, neither pre-selected
@@ -543,7 +541,6 @@ test('IntroCinematicOverlay renders exact 7-shot SB² narrative copy, superscrip
   assert.match(css, /\.intro-decision-question strong\s*\{[^}]*color:\s*var\(--prologue-accent,\s*#faf4e8\);[^}]*font-size:\s*inherit;/s);
   assert.match(css, /\.intro-decision-option\s*\{[^}]*border:\s*0;[^}]*border-radius:\s*0;[^}]*background:\s*transparent;[^}]*box-shadow:\s*none;/s);
   assert.match(css, /\.title-menu \.game-menu-option\s*\{[^}]*font-size:\s*clamp\(1\.3rem,\s*min\(2\.8vw,\s*3\.6dvh\),\s*2\.2rem\);/s);
-  assert.match(css, /\.fund-shot8-copy\s*\{[^}]*font-size:\s*clamp\(1\.3rem,\s*min\(3vw,\s*4\.4dvh\),\s*3rem\);/s);
   assert.match(css, /\.mission--hold \.mission-lead\s*\{[^}]*font-size:\s*clamp\(1\.3rem,\s*min\(3vw,\s*4\.4dvh\),\s*3rem\);/s);
   assert.match(css, /\.episode-entry-scene\[data-intro-cinematic\]\s*:is\([\s\S]*#episode-hud[\s\S]*#world-interaction-prompt[\s\S]*visibility:\s*hidden !important;/);
 });
@@ -864,7 +861,7 @@ test('Shot 3 ("Meet VENUS") measures live skinned Venus height (~40.3 units) and
   }
 });
 
-test('Meet Venus reuses the alias portrait and frames Venus on the right in a stationary side-profile medium close-up with an opening bubble pop and occasional subtle glances toward the viewer', async () => {
+test('Meet Venus reuses the alias portrait and frames Venus on the right in a stationary three-quarter medium close-up with an opening bubble pop and occasional subtle glances toward the viewer', async () => {
   const { createIntroCinematic, computeAliasGlance } = await import('../public/episode-one/intro-cinematic.js');
 
   function projectPoint(cam, target, fov, point, aspect = 16 / 9) {
@@ -991,15 +988,18 @@ test('Meet Venus reuses the alias portrait and frames Venus on the right in a st
   assert.equal(poses.at(-1).options?.casualChew, false, 'Meet Venus uses the full bubble animation so the opening pop is visible');
   assert.equal(poses.at(-1).options?.gumAudio, true, 'Meet Venus must play its synced pop');
   assert.equal(poses.at(-1).options?.gumPopLead, true);
-  assert.equal(poses.at(-1).options?.headLook?.yaw, 0, 'Venus must initially be viewed from the side looking away');
+  assert.equal(poses.at(-1).options?.headLook?.yaw, 0, 'Venus begins in her unchanged forward-facing pose');
   assert.ok(sightlines.at(-1) !== null, 'alias portrait must guard foreground traffic sightline');
 
   const startCam = camera.position.clone();
   const startTarget = controls.target.clone();
   const yawAngle = Math.atan2(startCam.x - lastPos.x, startCam.z - lastPos.z);
-  assert.ok(yawAngle > 1.05 && yawAngle < 1.50, `alias portrait should be viewed from the side (yaw=${yawAngle.toFixed(2)} rad)`);
+  assert.ok(yawAngle >= Math.PI / 6 && yawAngle <= Math.PI / 4, `portrait must be 30–45 degrees from the frontal axis (yaw=${yawAngle.toFixed(2)} rad)`);
+  assert.ok(startCam.y < ground + 33.22, 'camera must sit below Venus’s eye level');
+  const upwardPitch = Math.atan2(startTarget.y - startCam.y, Math.hypot(startTarget.x - startCam.x, startTarget.z - startCam.z));
+  assert.ok(upwardPitch > 3 * Math.PI / 180 && upwardPitch < 7 * Math.PI / 180, 'portrait must look gently upward');
 
-  // Verify Venus's profile, earrings, mouth, eyes, and forehead sit cleanly on the right side inside letterbox bars.
+  // Verify Venus's face, earrings, mouth, eyes, and forehead sit cleanly on the right side inside letterbox bars.
   const landmarks = [
     ['chin', ground + 30.12],
     ['earrings', ground + 31.16],
