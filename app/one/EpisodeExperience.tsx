@@ -1,6 +1,6 @@
 import GameButton from '@/components/GameButton';
 import { hints } from './missionHints';
-import Starfield from '@/components/Starfield';
+// import Starfield from '@/components/Starfield';
 // import SceneCrescentMoon from '@/components/venus-scene/SceneCrescentMoon';
 import SceneCanvas from "@/components/venus-scene/SceneCanvas";
 import EpisodeHud from "./EpisodeHud";
@@ -14,7 +14,7 @@ import CinematicLetterbox from "./CinematicLetterbox";
 export default function EpisodeExperience() {
   return (
     <main className="episode-one venus-scene">
-      <Starfield />
+      {/* <Starfield /> */}
       {/* <SceneCrescentMoon /> */}
       <SceneCanvas />
       <EpisodeHud />

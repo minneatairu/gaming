@@ -5,7 +5,41 @@ import { createStreetNavigation } from './street-navigation.js?v=world-scale-v3'
 
 // Environment pass adapted from Igun Street Two Salon Posters.
 // The street faces +Z. Three's default camera faces -Z, so reflect Z on entry.
-export function createIgunStreet(renderer, groundLevel, scale = 16.0, { transparentSky = false } = {}) {
+export function createIgunStreet(renderer, groundLevel, scale = 16.0, options = {}) {
+  const { transparentSky = false, async: runAsync = false, sliceBudgetMs = 8 } = options ?? {};
+  if (runAsync) {
+    return (async () => {
+      const slice = { start: typeof performance !== 'undefined' ? performance.now() : 0 };
+      const gen = buildIgunStreet(renderer, groundLevel, scale, { transparentSky, sliceBudgetMs, yieldEnabled: true, slice });
+      let step = gen.next();
+      while (!step.done) {
+        await new Promise((resolve) => {
+          if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => resolve());
+          else setTimeout(resolve, 0);
+        });
+        slice.start = typeof performance !== 'undefined' ? performance.now() : 0;
+        step = gen.next();
+      }
+      return step.value;
+    })();
+  }
+  const gen = buildIgunStreet(renderer, groundLevel, scale, { transparentSky, sliceBudgetMs: Infinity, yieldEnabled: false });
+  let step = gen.next();
+  while (!step.done) step = gen.next();
+  return step.value;
+}
+
+function* buildIgunStreet(renderer, groundLevel, scale = 16.0, { transparentSky = false, sliceBudgetMs = 8, yieldEnabled = false, slice = null } = {}) {
+  const timer = slice ?? { start: typeof performance !== 'undefined' ? performance.now() : 0 };
+  function shouldYield() {
+    if (!yieldEnabled) return false;
+    const now = performance.now();
+    if (now - timer.start >= sliceBudgetMs) {
+      timer.start = now;
+      return true;
+    }
+    return false;
+  }
   const gl = renderer.getContext();
   const buffers = [],
     textures = [];
@@ -313,30 +347,20 @@ if(mode==6 && floorFinish<.5){
  colr=base*(vec3(.18,.20,.28)+vec3(.58,.58,.64)*amb);
 }
 gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
-  function shader(t, s) {
+  function compileShaderAsync(t, s) {
     let a = gl.createShader(t);
     gl.shaderSource(a, s);
     gl.compileShader(a);
-    if (!gl.getShaderParameter(a, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(a));
     return a;
   }
   const program = gl.createProgram();
-  for (const [type, source] of [
-    [gl.VERTEX_SHADER, vs],
-    [gl.FRAGMENT_SHADER, fs],
-  ]) {
-    const compiled = shader(type, source);
-    gl.attachShader(program, compiled);
-    gl.deleteShader(compiled);
-  }
+  const vsShader = compileShaderAsync(gl.VERTEX_SHADER, vs);
+  const fsShader = compileShaderAsync(gl.FRAGMENT_SHADER, fs);
+  gl.attachShader(program, vsShader);
+  gl.attachShader(program, fsShader);
+  // Kick off GPU shader compilation and linking in parallel without blocking the main thread.
   gl.linkProgram(program);
-  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program));
-  gl.useProgram(program);
-  gl.enable(gl.DEPTH_TEST);
-  gl.depthFunc(gl.LEQUAL);
-  gl.clearColor(0, 0, 0, transparentSky ? 0 : 1);
-  const U = {};
-  for (const k of [
+  const UNIFORM_NAMES = [
     'shift',
     'clipDepth',
     'eye',
@@ -375,13 +399,35 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     'environment',
     'weatherMap',
     'plaidMap',
-  ])
-    U[k] = gl.getUniformLocation(program, k);
-  const A = ['pos', 'col', 'tex', 'norm'].map((k) => gl.getAttribLocation(program, k));
-  gl.uniform1i(U.image, 0);
-  gl.uniform1i(U.environment, 1);
-  gl.uniform1i(U.weatherMap, 2);
-  gl.uniform1i(U.plaidMap, 3);
+  ];
+  const U = {};
+  let A = [];
+  let programReady = false;
+  let shadersDeleted = false;
+  function ensureProgramReady() {
+    if (programReady) return;
+    programReady = true;
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+      const vsLog = gl.getShaderParameter(vsShader, gl.COMPILE_STATUS) ? '' : gl.getShaderInfoLog(vsShader);
+      const fsLog = gl.getShaderParameter(fsShader, gl.COMPILE_STATUS) ? '' : gl.getShaderInfoLog(fsShader);
+      throw Error(vsLog || fsLog || gl.getProgramInfoLog(program));
+    }
+    if (!shadersDeleted) {
+      shadersDeleted = true;
+      gl.deleteShader(vsShader);
+      gl.deleteShader(fsShader);
+    }
+    gl.useProgram(program);
+    gl.enable(gl.DEPTH_TEST);
+    gl.depthFunc(gl.LEQUAL);
+    gl.clearColor(0, 0, 0, transparentSky ? 0 : 1);
+    for (const k of UNIFORM_NAMES) U[k] = gl.getUniformLocation(program, k);
+    A = ['pos', 'col', 'tex', 'norm'].map((k) => gl.getAttribLocation(program, k));
+    gl.uniform1i(U.image, 0);
+    gl.uniform1i(U.environment, 1);
+    gl.uniform1i(U.weatherMap, 2);
+    gl.uniform1i(U.plaidMap, 3);
+  }
   let data = [];
   const rgb = (c) =>
       Array.isArray(c)
@@ -402,18 +448,37 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       [0, 1],
     ];
   function face(p, c, m = 0, uv = null, out = data) {
-    let k = rgb(c);
-    for (let i = 1; i < p.length - 1; i++) {
-      let a = p[0],
-        b = p[i],
-        d = p[i + 1],
-        u = b.map((x, j) => x - a[j]),
-        v = d.map((x, j) => x - a[j]),
-        n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]],
-        l = Math.hypot(...n);
+    const k = rgb(c);
+    const kr = k[0], kg = k[1], kb = k[2];
+    const a = p[0];
+    const ax = a[0], ay = a[1], az = a[2];
+    const u0 = uv ? uv[0][0] : 0;
+    const v0 = uv ? uv[0][1] : 0;
+    for (let i = 1, last = p.length - 1; i < last; i++) {
+      const b = p[i];
+      const d = p[i + 1];
+      const bx = b[0], by = b[1], bz = b[2];
+      const dx = d[0], dy = d[1], dz = d[2];
+      const ux = bx - ax, uy = by - ay, uz = bz - az;
+      const vx = dx - ax, vy = dy - ay, vz = dz - az;
+      let nx = uy * vz - uz * vy;
+      let ny = uz * vx - ux * vz;
+      let nz = ux * vy - uy * vx;
+      const l = Math.hypot(nx, ny, nz);
       if (l < 1e-8) continue;
-      n = n.map((x) => x / l);
-      for (const j of [0, i, i + 1]) out.push(...p[j], ...k, m, ...(uv ? uv[j] : [0, 0]), ...n);
+      const inv = 1 / l;
+      nx *= inv;
+      ny *= inv;
+      nz *= inv;
+      const ui = uv ? uv[i][0] : 0;
+      const vi = uv ? uv[i][1] : 0;
+      const uj = uv ? uv[i + 1][0] : 0;
+      const vj = uv ? uv[i + 1][1] : 0;
+      out.push(
+        ax, ay, az, kr, kg, kb, m, u0, v0, nx, ny, nz,
+        bx, by, bz, kr, kg, kb, m, ui, vi, nx, ny, nz,
+        dx, dy, dz, kr, kg, kb, m, uj, vj, nx, ny, nz,
+      );
     }
   }
   function mesh(d = []) {
@@ -425,6 +490,23 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     gl.bindBuffer(gl.ARRAY_BUFFER, m.b);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(d), gl.STATIC_DRAW);
     m.n = d.length / 12;
+  }
+  function* uploadAsync(m, d) {
+    const len = d.length;
+    const f32 = new Float32Array(len);
+    for (let i = 0; i < len; ) {
+      const end = Math.min(len, i + 131072);
+      for (; i < end; i++) f32[i] = d[i];
+      if (i < len && shouldYield()) yield;
+    }
+    gl.bindBuffer(gl.ARRAY_BUFFER, m.b);
+    gl.bufferData(gl.ARRAY_BUFFER, f32, gl.STATIC_DRAW);
+    m.n = len / 12;
+  }
+  function* meshAsync(d = []) {
+    let m = { b: buffer(), n: 0 };
+    yield* uploadAsync(m, d);
+    return m;
   }
   function draw(m, mode = 0, tex = null) {
     if (!m || !m.n) return;
@@ -639,6 +721,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     gl.activeTexture(gl.TEXTURE0);
     return t;
   })();
+  if (shouldYield()) yield;
   // Integrated raised threshold inside the arch, joining the masonry jambs.
   // The two abutments begin at x=+/-5.25 and extend to z=+/-0.68 at ground level.
   const humpZ = 0,
@@ -900,13 +983,14 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   }
 
   // Continuous curved open brickwork adapting the street's cast breeze-block profiles around a cylinder.
-  function curvedBreezeBlockBand(cx, cz, outerR, depth, yBottom, yTop, aStart, aEnd, cols, rows, pattern, col) {
+  function* curvedBreezeBlockBand(cx, cz, outerR, depth, yBottom, yTop, aStart, aEnd, cols, rows, pattern, col) {
     const { pts, outer } = breezeBlockProfile(pattern);
     const innerR = outerR - depth;
     const cellH = (yTop - yBottom) / rows;
     const dAng = Math.abs(aStart - aEnd) / cols;
     const aMin = Math.min(aStart, aEnd);
     for (let row = 0; row < rows; row++) {
+      if (shouldYield()) yield;
       const y0 = yBottom + row * cellH;
       for (let colIdx = 0; colIdx < cols; colIdx++) {
         const aCenter = aMin + (colIdx + 0.5) * dAng;
@@ -1245,6 +1329,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   let rightSideHouseCount = 0;
   for (const side of [-1, 1])
     for (let z = 6; z < 119;) {
+      if (shouldYield()) yield;
       let d = 5 + random() * 5,
         w = 4.6 + random() * 2.1,
         h = 3.85 + random() * 3.25,
@@ -1298,17 +1383,19 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     }
   const clinic = houses.filter(house => !house.isRestitutionFmSlot && (house.c === PINK || house.c === '#A97772'))
     .reduce((last, house) => !last || house.z > last.z ? house : last, null);
-  houses.forEach((house, index) => {
+  for (let index = 0; index < houses.length; index++) {
+    if (shouldYield()) yield;
+    const house = houses[index];
     if (house.isRestitutionFmSlot) {
       house.veranda = { front: house.x - house.w / 2, windows: [], doors: [], screens: [] };
-      return;
+      continue;
     }
     detailedHouse(house, index);
-  });
+  }
 
   // Exterior architectural landmark: Restitution FM broadcast station on the right side of Igùn Street,
   // positioned ~2 houses past the entrance gate. Reuses the street's procedural material & NEPA systems.
-  function buildRestitutionFm(slots) {
+  function* buildRestitutionFm(slots) {
     if (!slots.length) return null;
     const zMin = Math.min(...slots.map(s => s.z - s.d / 2));
     const zMax = Math.max(...slots.map(s => s.z + s.d / 2));
@@ -1520,7 +1607,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     // Crisp forest green lower sill band & upper roof coping ring framing the continuous curved open brickwork.
     cylBand(cx, cz, rotundaR + 0.01, rotundaR + 0.01, 3.89, 3.98, 18, 1.54, -1.54, shade(TERRACOTTA, 0.94), 9, true);
     cylBand(cx, cz, rotundaR + 0.01, rotundaR + 0.01, rotundaH - 0.11, rotundaH, 18, 1.54, -1.54, shade(TERRACOTTA, 1.02), 9, true, true);
-    curvedBreezeBlockBand(cx, cz, rotundaR, 0.16, 3.98, rotundaH - 0.11, 1.54, -1.54, 22, 7, 'diamond', TERRACOTTA);
+    yield* curvedBreezeBlockBand(cx, cz, rotundaR, 0.16, 3.98, rotundaH - 0.11, 1.54, -1.54, 22, 7, 'diamond', TERRACOTTA);
     // Subtle weathered masonry roof terrace deck inside the rotunda rim
     cylRing(cx, cz, 0.2, rotundaR - 0.08, rotundaH + 0.02, 16, 1.54, -1.54, '#6B7369', 9, true);
 
@@ -1541,8 +1628,10 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       metalRod(arcPt(cx, cz, railR, rotundaH + 0.02, midA), arcPt(cx, cz, railR, rotundaH + 0.64, midA), 0.013, IRON, 4);
     }
 
+    if (shouldYield()) yield;
     // 3. Two Symmetrical Flanking 3-Story Pistachio Green Painted Masonry Wings
     for (const dir of [-1, 1]) {
+      if (shouldYield()) yield;
       // Inner recessed connector linking rotunda to outer wing block (continuous painted masonry to y = 0)
       const connZ = cz + dir * 2.95;
       const connX = 11.7;
@@ -1662,6 +1751,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       fasciaLampBeacons.push({ p: [lx1, 3.90, lz1], r: 0.32, c: [1.0, 0.86, 0.62], min: 0.35, max: 0.35, blink: false, nightOnly: true });
     }
 
+    if (shouldYield()) yield;
     // 4b. Two Outdoor Flared Public-Address Horn Loudspeakers at either end of the curved façade
     // Mounted slightly above the main Restitution FM signage on short metal brackets, angled slightly
     // downward and outward in opposite directions along Igùn Street without obstructing signage,
@@ -1899,6 +1989,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     }
     metalRod(dishPt(0, 0, 0.82), dishPt(0, 0, 1.04), 0.068, '#464C4A', 6);
 
+    if (shouldYield()) yield;
     // 5b. Tall Red-and-White Metal Lattice Transmission Tower (6 alternating tapered tiers + FM antennas)
     const tx = cx + 1.55, tz = cz - 0.55;
     const towerBaseY = rotundaH + 0.02;
@@ -1907,6 +1998,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     const towerTopY = towerBaseY + tiers * tierH;
     const cornerSigns = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
     for (let t = 0; t < tiers; t++) {
+      if (shouldYield()) yield;
       const y0 = towerBaseY + t * tierH;
       const y1 = y0 + tierH;
       const hw0 = 0.96 - (t / tiers) * 0.68;
@@ -2104,7 +2196,8 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       collisionBoxes,
     };
   }
-  const restitutionFm = buildRestitutionFm(houses.filter(house => house.isRestitutionFmSlot));
+  const restitutionFm = yield* buildRestitutionFm(houses.filter(house => house.isRestitutionFmSlot));
+  if (shouldYield()) yield;
   // Cast concrete utility poles, galvanized crossarms and ribbed porcelain insulators.
   // Pole and hardware geometry is static; only the suspended wire spans flex in the wind.
   function poleProfile(x, z, profile, color, mat = 9, sides = 12) {
@@ -2288,8 +2381,14 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     ];
   }
   for (const side of [-1, 1]) {
-    for (const z of poleStations) lamp(side * 7, z, -side * 2.2, true);
-    for (let z = 8; z < 122; z += 24) lamp(side * 24, z, -side * 3);
+    for (const z of poleStations) {
+      if (shouldYield()) yield;
+      lamp(side * 7, z, -side * 2.2, true);
+    }
+    for (let z = 8; z < 122; z += 24) {
+      if (shouldYield()) yield;
+      lamp(side * 24, z, -side * 3);
+    }
   }
   const entrancePoles = [
     { x: -7.85, z: 1.55, h: 9.55 + POLE_RISE },
@@ -2580,10 +2679,12 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     return { tex, period, atlasWidth };
   }
   function tickerOffset(sign, seconds) { return (Math.floor(seconds * sign.spec.speed) + sign.spec.phase) % sign.period; }
-  const neonSigns = (() => {
+  const neonSigns = yield* (function* () {
     const used = new Set([salonSign.stall, salonWideSign.stall]);
     // Use varied positions, healthy frames, and distinct stalls, so none is mirrored.
-    return neonSpecs.map(spec => {
+    const built = [];
+    for (const spec of neonSpecs) {
+      if (shouldYield()) yield;
       let eligible = stalls.filter(q => !used.has(q) && q.side === spec.side && q.kind === 'intact' && q.w >= 2.9);
       if (!eligible.length)
         eligible = stalls.filter(q => !used.has(q) && q.side === spec.side && q.kind !== 'collapsed' && q.w >= 2.5);
@@ -2591,7 +2692,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
         eligible = stalls.filter(q => !used.has(q) && q.side === spec.side && q.kind !== 'collapsed');
       const s = eligible.sort((a, b) => Math.abs(a.z - spec.target) - Math.abs(b.z - spec.target))[0];
       if (!s)
-        return null;
+        continue;
       used.add(s);
       const posts = s.posts.slice(0, 2).sort((a, b) => a[0][2] - b[0][2]);
       const a = posts[0][1], b = posts[1][1], side = s.side;
@@ -2655,8 +2756,9 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
             rod(p, [p[0], p[1] - .09, edge - outer * (depth + .02)], .024, '#4A5249', data, 8);
         }
       const image = makeNeonFace(spec);
-      return { stall: s, spec, side, front, z, bottom, top, mesh: mesh(vertices), texture: image.tex, cols, period: image.period, atlasWidth: image.atlasWidth, collisionBoxes, faces, points };
-    }).filter(Boolean);
+      built.push({ stall: s, spec, side, front, z, bottom, top, mesh: mesh(vertices), texture: image.tex, cols, period: image.period, atlasWidth: image.atlasWidth, collisionBoxes, faces, points });
+    }
+    return built;
   })();
   let clinicSignPoint;
   if (clinic) {
@@ -2782,8 +2884,10 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     entranceRoofBoxes.push([pole[0] - r, low - .11, pole[2] - r,
       pole[0] + r, Math.max(high, h + .08), pole[2] + r]);
   }
-  for (let i = 0; i < entranceUmbrellaSpecs.length; i++)
+  for (let i = 0; i < entranceUmbrellaSpecs.length; i++) {
+    if (shouldYield()) yield;
     umbrella(entranceUmbrellaSpecs[i], i);
+  }
   const chairScale = 0.62;
   function moldedPlasticChair(x, z, yaw, color, lift, condition) {
     const cos = Math.cos(yaw), sin = Math.sin(yaw);
@@ -2922,6 +3026,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     const lane = stalls.filter(stall => stall.side === side && stall.kind !== 'collapsed' && stall.w >= 2.7)
       .sort((a, b) => a.z - b.z);
     for (let start = 0; start < lane.length; start += 3) {
+      if (shouldYield()) yield;
       const group = lane.slice(start, start + 3);
       const section = start / 3;
       const seed = (Math.imul(section + 1, 2654435761) ^ (side < 0 ? 0x69b9 : 0x9451)) >>> 0;
@@ -2936,14 +3041,16 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       placePlasticChairs(side * setback, stall.z + offset, yaw, count, (seed >>> 16) % 3, condition);
     }
   }
-  const world = mesh(data);
+  if (shouldYield()) yield;
+  const world = yield* meshAsync(data);
   data = [];
+  if (shouldYield()) yield;
   // Residential backdrop: separate static meshes and a separate random stream.
   // The traffic circuit remains within |x| < 25 and the original end junctions.
   const neighborhoodBoxes = [],
     neighborhoodTrees = [],
     neighborhoodStats = { near: 0, middle: 0, far: 0, walls: 0, gates: 0, trees: 0 };
-  const neighborhood = (() => {
+  const neighborhood = yield* (function* () {
     let seed = 762901;
     const rng = () => {
         seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
@@ -3073,6 +3180,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
           z = -54 + range(0, 7),
           end = 180;
         while (z < end) {
+          if (shouldYield()) yield;
           let d = range(6.6, 12.5) * (level === 3 ? 1.18 : 1),
             w = range(6, 10.5),
             x = side * (base + range(-1.6, 1.9)),
@@ -3087,6 +3195,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
         let z = (end < 0 ? -30 : 151) + end * [0, 9, 25, 48][level],
           x = -23 + range(0, 3);
         while (x < 24) {
+          if (shouldYield()) yield;
           let w = range(6, 10),
             d = range(6, 11),
             h = range(3.45, 7.1);
@@ -3118,11 +3227,15 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       neighborhoodStats.trees++;
     }
     for (let side of [-1, 1])
-      for (let z = -20; z < 148; z += range(14, 26)) tree(side * range(27.5, 28.6), z, range(3.7, 5.8));
-    let m = mesh(data);
+      for (let z = -20; z < 148; z += range(14, 26)) {
+        if (shouldYield()) yield;
+        tree(side * range(27.5, 28.6), z, range(3.7, 5.8));
+      }
+    let m = yield* meshAsync(data);
     data = [];
     return m;
   })();
+  if (shouldYield()) yield;
 
   const occupiedWindows = [];
 
@@ -3527,6 +3640,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   ];
 
   for (const [i, j, base, tones, phase, period, duty, backup, tv] of windowSpecs) {
+    if (shouldYield()) yield;
     const h = houses[i],
       w = h?.veranda?.windows?.[j];
     if (!w) continue;
@@ -3568,9 +3682,10 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     return (((i * 137 + 59) % 997) + 0.5) / 997;
   }
   let windTime = 0;
-  function makeWires() {
+  function* makeWires() {
     let out = [];
     for (let i = 0; i < cables.length; i++) {
+      if (shouldYield()) yield;
       const [a, b, k, radius = 0.011, color = '#55554f'] = cables[i],
         start = out.length,
         id = windSeed(i + 71),
@@ -3584,9 +3699,10 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
         out[j + 8] = id;
       }
     }
-    upload(wire, out);
+    yield* uploadAsync(wire, out);
   }
-  makeWires();
+  yield* makeWires();
+  if (shouldYield()) yield;
   const fc = canvas(1024, 512),
     fg = fc.getContext('2d');
   let fabricTex, envTex;
@@ -3718,6 +3834,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     gl.activeTexture(gl.TEXTURE0);
   }
   fabric();
+  if (shouldYield()) yield;
   let aw = [];
   // Per-vertex stiffness and loose-edge weights. A tear is a physical opening in the mesh,
   // not an opaque dark patch; continuous flutter is limited to the unsupported cloth.
@@ -3739,6 +3856,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     }
   }
   for (const s of stalls) {
+    if (shouldYield()) yield;
     let id = s.windId,
       N = 8,
       M = 32;
@@ -3795,36 +3913,50 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
         s.roofBoxes.push(canopyBounds(pts, s.tear ? 0.16 : 0.09));
       }
   }
-  upload(awning, aw);
+  yield* uploadAsync(awning, aw);
+  if (shouldYield()) yield;
   // Rounded surface mesh tools: geometry, not painted silhouettes.
-  function smoothVehicle(d, smoothGlass = false) {
-    let groups = new Map();
-    for (let i = 0; i < d.length; i += 12) {
-      let m = d[i + 6];
+  function* smoothVehicle(d, smoothGlass = false) {
+    const groups = new Map();
+    const len = d.length;
+    for (let i = 0; i < len; i += 12) {
+      if ((i & 49151) === 0 && shouldYield()) yield;
+      const m = d[i + 6];
       if (m !== 4 && m !== 6 && m !== 7 && m !== 8 && m !== 15 && m !== 18 && m !== 21 && !(smoothGlass && m === 5)) continue;
-      let key =
-        d
-          .slice(i, i + 3)
-          .map((v) => Math.round(v * 100000))
-          .join(',') +
-        ':' +
-        m;
-      let a = groups.get(key) || [];
-      a.push(i);
-      groups.set(key, a);
-    }
-    let old = d.slice();
-    for (const a of groups.values())
-      for (const i of a) {
-        let n = old.slice(i + 9, i + 12),
-          sum = [0, 0, 0];
-        for (const j of a) {
-          let q = old.slice(j + 9, j + 12);
-          if (n[0] * q[0] + n[1] * q[1] + n[2] * q[2] > 0.65) for (let k = 0; k < 3; k++) sum[k] += q[k];
-        }
-        let l = Math.hypot(...sum) || 1;
-        for (let k = 0; k < 3; k++) d[i + 9 + k] = sum[k] / l;
+      const key = `${Math.round(d[i] * 100000)},${Math.round(d[i + 1] * 100000)},${Math.round(d[i + 2] * 100000)}:${m}`;
+      let a = groups.get(key);
+      if (!a) {
+        a = [];
+        groups.set(key, a);
       }
+      a.push(i);
+    }
+    if (shouldYield()) yield;
+    const old = new Float64Array(len);
+    for (let i = 0; i < len; i++) old[i] = d[i];
+    let processed = 0;
+    for (const a of groups.values()) {
+      if ((++processed & 511) === 0 && shouldYield()) yield;
+      const count = a.length;
+      for (let ai = 0; ai < count; ai++) {
+        const i = a[ai];
+        const nx = old[i + 9], ny = old[i + 10], nz = old[i + 11];
+        let sx = 0, sy = 0, sz = 0;
+        for (let aj = 0; aj < count; aj++) {
+          const j = a[aj];
+          const qx = old[j + 9], qy = old[j + 10], qz = old[j + 11];
+          if (nx * qx + ny * qy + nz * qz > 0.65) {
+            sx += qx;
+            sy += qy;
+            sz += qz;
+          }
+        }
+        const l = Math.hypot(sx, sy, sz) || 1;
+        d[i + 9] = sx / l;
+        d[i + 10] = sy / l;
+        d[i + 11] = sz / l;
+      }
+    }
     return d;
   }
   function roundedBox(x, y, z, w, h, d, r, c, m = 0) {
@@ -3941,7 +4073,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       );
     }
   }
-  function wheel(x, y, z, r) {
+  function* wheel(x, y, z, r) {
     let save = data;
     data = [];
     const width = r * 0.63,
@@ -3999,13 +4131,18 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
         rod(a, b, 0.006, '#111313', data, 4);
       }
     }
-    let m = mesh(smoothVehicle(data));
+    let m = mesh(yield* smoothVehicle(data));
     data = save;
+    if (shouldYield()) yield;
     return { m, p: [x, y, z], r };
   }
   const bw = [],
-    kw = [wheel(0, 0.31, -0.84, 0.3), wheel(-0.61, 0.32, 0.55, 0.31), wheel(0.61, 0.32, 0.55, 0.31)];
-  for (const s of [-1, 1]) for (const z of [-1.22, 1.23]) bw.push(wheel(s * 0.8, 0.39, z, 0.38));
+    kw = [
+      yield* wheel(0, 0.31, -0.84, 0.3),
+      yield* wheel(-0.61, 0.32, 0.55, 0.31),
+      yield* wheel(0.61, 0.32, 0.55, 0.31),
+    ];
+  for (const s of [-1, 1]) for (const z of [-1.22, 1.23]) bw.push(yield* wheel(s * 0.8, 0.39, z, 0.38));
   // Subdivide curved body panels and gently round vehicle ends. All attached trim follows the same deformation.
   function vehicleWarp([x, y, z], type) {
     if (type === 'bus') {
@@ -4033,29 +4170,89 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       z + 0.1 * end * edge * edge + 0.006 * Math.sin(x * 5.5 + y * 2.4) * (1 - end) * (0.4 + 0.6 * edge),
     ];
   }
-  function curvedBody(d, type) {
-    let out = [],
-      warp = (p) => vehicleWarp(p, type);
-    for (let i = 0; i < d.length; i += 36) {
-      let a = d.slice(i, i + 12),
-        b = d.slice(i + 12, i + 24),
-        c = d.slice(i + 24, i + 36),
-        m = a[6],
-        n = m === 4 || m === 5 || m === 20 || (m === 19 && type === 'keke') ? 4 : 1;
-      const P = (u, v) => warp(a.slice(0, 3).map((x, k) => x + ((b[k] - x) * u) / n + ((c[k] - x) * v) / n));
-      const T = (u, v) => [
-        a[7] + ((b[7] - a[7]) * u + (c[7] - a[7]) * v) / n,
-        a[8] + ((b[8] - a[8]) * u + (c[8] - a[8]) * v) / n,
-      ];
-      for (let u = 0; u < n; u++)
+  function* curvedBody(d, type) {
+    const out = [];
+    const isBus = type === 'bus';
+    const isKeke = type === 'keke';
+    const triPts = [
+      [0, 0, 0],
+      [0, 0, 0],
+      [0, 0, 0],
+    ];
+    const triUvs = [
+      [0, 0],
+      [0, 0],
+      [0, 0],
+    ];
+    const col = [0, 0, 0];
+    const writeWarped = (target, x, y, z) => {
+      if (isBus) {
+        const end = C((Math.abs(z) - 1.32) / 0.7, 0, 1);
+        const edge = C((Math.abs(x) - 0.73) / 0.23, 0, 1);
+        const mid = C((y - 0.42) / 1.45, 0, 1);
+        const skin = 0.01 * Math.sin(z * 3.9 + y * 5.1) * (1 - 0.45 * edge) * mid * (1 - 0.32 * end);
+        const shoulder = 0.006 * Math.sin((z + 1.4) * 7.2) * C((y - 1.05) / 0.8, 0, 1) * (1 - end);
+        target[0] =
+          x * (1 - 0.055 * end * end - 0.065 * C((y - 1.3) / 0.88, 0, 1) ** 1.6) +
+          Math.sign(x) * (0.025 * Math.sin(C((y - 0.4) / 1.7, 0, 1) * PI) * (1 - end) + skin + shoulder);
+        target[1] = y + 0.004 * Math.sin(x * 4.6 + z * 3.2) * edge * mid * (1 - end);
+        target[2] =
+          z -
+          Math.sign(z) * 0.095 * end * edge * edge +
+          0.007 * Math.sin(x * 6.1 + y * 2.7) * (1 - end) * (0.35 + 0.65 * edge);
+      } else {
+        const end = C((-z - 0.42) / 0.76, 0, 1);
+        const edge = C(Math.abs(x) / 0.64, 0, 1);
+        const mid = C((y - 0.36) / 1.35, 0, 1);
+        const skin = 0.008 * Math.sin(z * 6.3 + y * 4.8) * (1 - 0.35 * edge) * mid;
+        target[0] = x * (1 - 0.04 * end) + Math.sign(x) * skin;
+        target[1] = y + 0.004 * Math.sin(x * 5.4 + z * 2.9) * mid * (1 - end);
+        target[2] =
+          z + 0.1 * end * edge * edge + 0.006 * Math.sin(x * 5.5 + y * 2.4) * (1 - end) * (0.4 + 0.6 * edge);
+      }
+    };
+    const pushSubTri = (ax, ay, az, au, av, bx, by, bz, bu, bv, cx, cy, cz, cu, cv, m) => {
+      writeWarped(triPts[0], ax, ay, az);
+      writeWarped(triPts[1], bx, by, bz);
+      writeWarped(triPts[2], cx, cy, cz);
+      triUvs[0][0] = au; triUvs[0][1] = av;
+      triUvs[1][0] = bu; triUvs[1][1] = bv;
+      triUvs[2][0] = cu; triUvs[2][1] = cv;
+      face(triPts, col, m, triUvs, out);
+    };
+    for (let i = 0, len = d.length; i < len; i += 36) {
+      if ((i % 576) === 0 && shouldYield()) yield;
+      const m = d[i + 6];
+      const n = m === 4 || m === 5 || m === 20 || (m === 19 && isKeke) ? 4 : 1;
+      const invN = 1 / n;
+      const ax = d[i], ay = d[i + 1], az = d[i + 2];
+      const bax = (d[i + 12] - ax) * invN, bay = (d[i + 13] - ay) * invN, baz = (d[i + 14] - az) * invN;
+      const cax = (d[i + 24] - ax) * invN, cay = (d[i + 25] - ay) * invN, caz = (d[i + 26] - az) * invN;
+      const au = d[i + 7], av = d[i + 8];
+      const bau = (d[i + 19] - au) * invN, bav = (d[i + 20] - av) * invN;
+      const cau = (d[i + 31] - au) * invN, cav = (d[i + 32] - av) * invN;
+      col[0] = d[i + 3];
+      col[1] = d[i + 4];
+      col[2] = d[i + 5];
+      for (let u = 0; u < n; u++) {
         for (let v = 0; v < n - u; v++) {
-          face([P(u, v), P(u + 1, v), P(u, v + 1)], a.slice(3, 6), m, [T(u, v), T(u + 1, v), T(u, v + 1)], out);
-          if (u + v < n - 1)
-            face([P(u + 1, v), P(u + 1, v + 1), P(u, v + 1)], a.slice(3, 6), m, [T(u + 1, v), T(u + 1, v + 1), T(u, v + 1)], out);
+          const p0x = ax + bax * u + cax * v, p0y = ay + bay * u + cay * v, p0z = az + baz * u + caz * v;
+          const t0u = au + bau * u + cau * v, t0v = av + bav * u + cav * v;
+          const p1x = p0x + bax, p1y = p0y + bay, p1z = p0z + baz;
+          const t1u = t0u + bau, t1v = t0v + bav;
+          const p2x = p0x + cax, p2y = p0y + cay, p2z = p0z + caz;
+          const t2u = t0u + cau, t2v = t0v + cav;
+          pushSubTri(p0x, p0y, p0z, t0u, t0v, p1x, p1y, p1z, t1u, t1v, p2x, p2y, p2z, t2u, t2v, m);
+          if (u + v < n - 1) {
+            const p3x = p1x + cax, p3y = p1y + cay, p3z = p1z + caz;
+            const t3u = t1u + cau, t3v = t1v + cav;
+            pushSubTri(p1x, p1y, p1z, t1u, t1v, p3x, p3y, p3z, t3u, t3v, p2x, p2y, p2z, t2u, t2v, m);
+          }
         }
+      }
     }
-    for (let i = 6; i < out.length; i += 12) if (out[i] === 20) out[i] = 7;
-    return smoothVehicle(out, type === 'bus');
+    for (let i = 6, len = out.length; i < len; i += 12) if (out[i] === 20) out[i] = 7;
+    return yield* smoothVehicle(out, isBus);
   }
   // UV-mapped acrylic lens block so the rear lens face gets optical Fresnel ribs & filament falloff.
   function rearLensBox(x, y, z, w, h, d, c, m = 2) {
@@ -4162,7 +4359,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   }
   const BUS_ROOF_HEIGHT = 2.2;
   const BUS_FLOOR_HEIGHT = 0.465;
-  function bus(c, lit, doorsClosed = false) {
+  function* bus(c, lit, doorsClosed = false) {
     data = [];
     let lights = [],
       half = 0.93,
@@ -4499,15 +4696,19 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     }
     roundedBox(0, 1.17, rear + 0.018, 0.25, 0.07, 0.045, 0.014, '#333936', 7);
     roundedBox(0, 0.83, rear + 0.018, 0.2, 0.055, 0.022, 0.01, '#696b61', 6);
-    let curved = curvedBody(data, 'bus');
+    let curved = yield* curvedBody(data, 'bus');
     for (let i = 6; i < curved.length; i += 12) if (curved[i] === 5) curved[i] = 19;
-    let m = mesh(curved);
+    let m = yield* meshAsync(curved);
     data = [];
+    if (shouldYield()) yield;
     return { m, wheels: bw, lights };
   }
-  const buses = ['#B88E1F', '#C69A26', '#AA8118'].map((c, index) => [
-    bus(c, true, index === 1), bus(c, false, index === 1),
-  ]);
+  const busColors = ['#B88E1F', '#C69A26', '#AA8118'];
+  const buses = [];
+  for (let index = 0; index < busColors.length; index++) {
+    const c = busColors[index];
+    buses.push([yield* bus(c, true, index === 1), yield* bus(c, false, index === 1)]);
+  }
   // Roof cargo: two fixed, independently designed loads, attached to real roof racks.
   // Repeatable woven polypropylene tartan, filtered with mipmaps at distant views.
   const ghanaPlaidTex = (() => {
@@ -4559,7 +4760,8 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     gl.activeTexture(gl.TEXTURE0);
     return t;
   })();
-  const cargoMeshes = (() => {
+  if (shouldYield()) yield;
+  const cargoMeshes = yield* (function* () {
     const save = data;
     const rope = (pts, r = 0.013, c = '#968363') => {
       for (let i = 1; i < pts.length; i++) rod(pts[i - 1], pts[i], r, c, data, 6);
@@ -4689,7 +4891,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       0.012,
       '#86734F',
     );
-    let a = mesh(smoothVehicle(data));
+    let a = mesh(yield* smoothVehicle(data));
     data = [];
     rack();
     // A lower, larger tarp-wrapped load plus a separate strapped travelling bag.
@@ -4712,8 +4914,9 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       0.013,
       '#AA966F',
     );
-    let b = mesh(smoothVehicle(data));
+    let b = mesh(yield* smoothVehicle(data));
     data = save;
+    if (shouldYield()) yield;
     return [a, b];
   })();
   function cargoIndex(v) {
@@ -4862,7 +5065,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
 
   const KEKE_FLOOR_HEIGHT = 0.57;
   const KEKE_SEAT_HEIGHT = 0.98;
-  function keke(lit) {
+  function* keke(lit) {
     data = [];
     let c = '#B58A1D',
       cloth = '#2E4036',
@@ -5114,11 +5317,12 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     }
     rod([-0.02, 1.05, -1.045], [0.29, 1.53, -0.805], 0.013, '#202623');
     roundedBox(0, 0.97, -1.04, 0.24, 0.055, 0.06, 0.015, '#353e36', 7);
-    let m = mesh(curvedBody(data, 'keke'));
+    let m = yield* meshAsync(yield* curvedBody(data, 'keke'));
     data = [];
+    if (shouldYield()) yield;
     return { m, wheels: kw, lights };
   }
-  const kekes = [keke(true), keke(false)];
+  const kekes = [yield* keke(true), yield* keke(false)];
   function curtainMesh(style) {
     const vertices = [];
     const folded = style === 'tied';
@@ -5551,7 +5755,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     decals = sayings.map((lines, i) => busSticker(lines, i, decals[i]?.texture));
     kdecals = shortSayings.map((lines, i) => kekeSticker(lines, i, kdecals[i]?.texture));
   }
-  function typography() {
+  function* typography() {
     // Marching triangles preserve the counters in A, O, R, etc. and interpolate smooth outlines.
     let out = [],
       res = 48,
@@ -5635,7 +5839,10 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
         }
       return { w, front, edge, xmin, xmax, ymin, ymax };
     }
-    for (const ch of new Set(lines.map((l) => l[0]).join(''))) glyphs.set(ch, makeGlyph(ch));
+    for (const ch of new Set(lines.map((l) => l[0]).join(''))) {
+      if (shouldYield()) yield;
+      glyphs.set(ch, makeGlyph(ch));
+    }
     const slips = [
       { line: 0, index: 2, angle: -9, drop: 0.025, yaw: 7 },
       { line: 0, index: 8, angle: 7, drop: 0.035, yaw: -10 },
@@ -5667,6 +5874,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       track *= sc;
       let cursor = (total - width * sc) / 2;
       for (let j = 0; j < chars.length; j++) {
+        if (shouldYield()) yield;
         let ch = chars[j],
           m = glyphs.get(ch),
           a = advances[j] * sc,
@@ -5732,8 +5940,10 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     }
     upload(titleMesh, out);
   }
-  typography();
+  yield* typography();
+  if (shouldYield()) yield;
   renderVehicleLettering();
+  if (shouldYield()) yield;
   let disposed = false;
   let refreshPlateTextures = null;
   const letteringSample = [
@@ -7052,6 +7262,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     plateNumber: `U-${String(100 + index).padStart(5, '0')}`,
   }));
   for (const vehicle of rearParking) {
+    if (shouldYield()) yield;
     obstacles.push(vehicle.bounds);
     plateTextures.set(vehicle.plateNumber, plateTexture(vehicle.plateNumber));
   }
@@ -7387,8 +7598,11 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     }
     return gap;
   }
+  if (shouldYield()) yield;
   const navigation = createStreetNavigation(scale, entranceZ, obstacles, vehicleGap);
+  if (shouldYield()) yield;
   const playerNavigation = createStreetNavigation(scale, entranceZ, staticObstacles, vehicleGap);
+  if (shouldYield()) yield;
   const cupidTraffic = createCupidTraffic(navigation, scale, sample, parkPath, baseYaw, pedClearance);
   function cupidSpawns(count) {
     const chosen = [];
@@ -7827,6 +8041,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     const autoClear = renderer.autoClear;
     renderer.resetState();
     try {
+      ensureProgramReady();
       gl.useProgram(program);
       gl.enable(gl.DEPTH_TEST);
       gl.depthFunc(gl.LEQUAL);
@@ -8069,6 +8284,11 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     salonImage.onload = salonWideImage.onload = null;
     for (const b of buffers) gl.deleteBuffer(b);
     for (const t of textures) gl.deleteTexture(t);
+    if (!shadersDeleted) {
+      shadersDeleted = true;
+      gl.deleteShader(vsShader);
+      gl.deleteShader(fsShader);
+    }
     gl.deleteProgram(program);
   }
   const mapGeometry = {

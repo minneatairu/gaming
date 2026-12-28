@@ -160,61 +160,35 @@ test('title start helpers detect controllers and protect About and How to Play n
   assert.doesNotMatch(bottomRule[0], /scaleX|letter-spacing/);
 });
 
-test('loading screen ships replaceable artwork slides, exact gameplay tips, bottom-left logo, and bottom-right LOADING indicator', () => {
+test('loading screen displays only a smooth blinking LOADING... label centered in the bottom letterbox bar over the uninterrupted walking-leg scene', () => {
   const {
     LOADING_MIN_DISPLAY_MS,
     LOADING_FADE_IN_MS,
     LOADING_FADE_OUT_MS,
-    LOADING_SLIDES,
-    LOADING_TIPS,
-    LOADING_SLIDE_INTERVAL_MS,
-    getNextLoadingIndex,
   } = auctionImports['./loadingScreenAssets'];
   const LoadingScreen = auctionImports['./LoadingScreen'].default;
   const css = fs.readFileSync('app/one/episode-one.css', 'utf8');
+  const entry = fs.readFileSync('app/one/EpisodeEntry.tsx', 'utf8');
 
   assert.equal(LOADING_MIN_DISPLAY_MS, 2500);
   assert.equal(LOADING_FADE_IN_MS, 300);
   assert.equal(LOADING_FADE_OUT_MS, 500);
-  assert.equal(LOADING_SLIDE_INTERVAL_MS, 5000);
-  assert.ok(LOADING_SLIDES.length >= 4, 'loading screen should cycle across multiple game images');
-  assert.ok(LOADING_SLIDES.some(slide => slide.category === 'character'));
-  assert.ok(LOADING_SLIDES.some(slide => slide.category === 'bronze'));
-  assert.ok(LOADING_SLIDES.some(slide => slide.category === 'environment'));
-  for (const slide of LOADING_SLIDES) {
-    assert.ok(
-      fs.existsSync(`public${slide.src}`),
-      `loading slide image must exist in public/: ${slide.src}`,
-    );
-  }
-
-  assert.deepEqual([...LOADING_TIPS], [
-    'Bookmark Benin Bronzes to locate them more easily on your map.',
-    "Listen carefully to the auctioneer's announcements.",
-    'During a NEPA outage, streetlights and market stall lights go out.',
-    'CUPIDs may obstruct access to Benin Bronzes.',
-  ]);
-  assert.equal(getNextLoadingIndex(0, 4), 1);
-  assert.equal(getNextLoadingIndex(3, 4), 0);
 
   const html = renderToStaticMarkup(React.createElement(LoadingScreen));
   assert.match(html, /class="loading-screen"/);
-  assert.match(html, /class="loading-slides"/);
-  assert.match(html, /class="loading-scrim"/);
-  assert.match(html, /class="loading-slide loading-slide--active"/);
-  assert.doesNotMatch(html, /loading-slide--entering/, 'initial artwork stays stable without redundant crossfade before 5 seconds');
-  assert.doesNotMatch(html, /loading-tip--entering/, 'initial tip stays stable without redundant crossfade before 5 seconds');
-  assert.match(html, /class="loading-bottom-left"[\s\S]*class="loading-tip"[^>]*>Bookmark Benin Bronzes to locate them more easily on your map\.<\/p>[\s\S]*class="loading-brand-logo"[^>]*>Unconditionally Yours<\/div>/);
-  assert.match(html, /class="loading-bottom-right"[\s\S]*class="loading-spinner"[\s\S]*class="loading-label">LOADING…<\/span>/);
-  assert.doesNotMatch(html, /role="progressbar"/);
+  assert.match(html, /class="loading-bar-slot"[^>]*><span class="loading-label">LOADING\.\.\.<\/span><\/div>/);
+  assert.doesNotMatch(html, /loading-slides|loading-slide|loading-scrim|loading-tip|loading-spinner|loading-brand-logo|<img|<svg|role="progressbar"/);
 
-  // Smooth fade-in (300ms), fade-out (500ms), crossfade & Ken Burns motion CSS rules exist.
+  // Title-to-loading keeps Runway and leopard-print background running uninterrupted, while fading both out into the cinematic.
+  assert.match(entry, /\{\(screen === 'title' \|\| screen === 'loading'\) && <Runway visible \/>\}/);
+  assert.match(css, /\.episode-entry\[data-leaving\]:not\(\[data-leaving="loading"\]\) > \.runway\s*\{/);
+  assert.match(css, /\.episode-entry\[data-leaving="cinematic"\] > \.runway,\s*\.episode-entry\[data-leaving="cinematic"\] > \.prologue-page\[data-screen="loading"\]\s*\{\s*animation:\s*loading-fade-out 500ms ease-in-out forwards;\s*\}/);
   assert.match(css, /animation:\s*loading-fade-in 300ms ease-out both/);
-  assert.match(css, /animation:\s*loading-fade-out 500ms ease-in-out forwards/);
-  assert.match(css, /@keyframes loading-ken-zoom-in/);
-  assert.match(css, /@keyframes loading-ken-pan-left/);
-  assert.match(css, /@keyframes loading-slide-in/);
-  assert.match(css, /@keyframes loading-spinner-rotate/);
+  assert.doesNotMatch(css, /\.episode-entry\[data-loading="true"\]::before/);
+  assert.match(css, /\.loading-bar-slot\s*\{[^}]*inset:\s*auto 0 0 0;[^}]*height:\s*var\(--bbl-letterbox-height,\s*9%\);[^}]*display:\s*flex;[^}]*align-items:\s*center;[^}]*justify-content:\s*center;/s);
+  assert.match(css, /\.loading-label\s*\{[^}]*color:\s*#faf4e8;[^}]*font-size:\s*clamp\(0\.85rem,\s*min\(1\.45vw,\s*2\.2dvh\),\s*1\.15rem\);[^}]*font-weight:\s*700;[^}]*letter-spacing:\s*0\.26em;[^}]*text-transform:\s*uppercase;/s);
+  assert.match(css, /@keyframes loading-text-blink\s*\{\s*0%,\s*100%\s*\{\s*opacity:\s*0\.96;\s*\}\s*50%\s*\{\s*opacity:\s*0\.24;\s*\}\s*\}/);
+  assert.match(css, /\.loading-screen:not\(\[data-reduced\]\) \.loading-label\s*\{\s*animation:\s*loading-text-blink 2\.6s ease-in-out infinite;\s*\}/);
 });
 
 test('slower devices stay on the loading screen past 2.5s and proceed immediately when assets finish with no second 2.5s delay', async () => {
@@ -496,12 +470,12 @@ test('Play launches the in-engine cinematic, Skip lands on freestanding FUND/HOL
   assert.match(titleHtml, /bbl-letterbox bbl-letterbox-top/);
   assert.match(titleHtml, /bbl-letterbox bbl-letterbox-bottom/);
 
-  // Clicking the start prompt enters the dedicated GTA-inspired loading screen and starts preloading immediately.
+  // Clicking the start prompt enters the seamless loading screen with letterbox bars active and Runway uninterrupted.
   findButton('PRESS ANY KEY TO START')();
   const [loadingScene, loadingSection] = render();
   effects.forEach(effect => effect());
   assert.equal(loadingSection.props['data-loading'], 'true');
-  assert.equal(loadingSection.props['data-bbl-cinematic'], undefined, 'loading screen must remain full-bleed without letterbox bars');
+  assert.equal(loadingSection.props['data-bbl-cinematic'], 'film', 'loading screen must animate and hold the shared letterbox bars');
   assert.equal(loadingScene.props['data-preloading'], true);
   assert.equal(loadingScene.props['data-intro-cinematic'], undefined);
   assert.equal(loadingScene.props['aria-hidden'], true);
@@ -510,12 +484,15 @@ test('Play launches the in-engine cinematic, Skip lands on freestanding FUND/HOL
   assert.equal(introCinematicStarts, 0, 'opening cinematic must wait until assets finish loading');
   const minDisplayTimer = scheduledTimeouts.find(t => !t.cleared && t.delay === 2500);
   assert.ok(minDisplayTimer, 'loading screen must schedule the 2.5s minimum display duration timer once visible');
+  const loadingChildren = React.Children.toArray(loadingSection.props.children);
+  assert.ok(
+    loadingChildren.some(child => React.isValidElement(child) && child.type === auctionImports['./Runway'].default && child.props.visible === true),
+    'Runway walking-leg animation must stay mounted and visible across title and loading',
+  );
   const loadingHtml = renderToStaticMarkup(loadingSection);
   assert.match(loadingHtml, /class="loading-screen"/);
-  assert.match(loadingHtml, /Unconditionally Yours/);
-  assert.match(loadingHtml, /LOADING…/);
-  assert.match(loadingHtml, /Bookmark Benin Bronzes to locate them more easily on your map\./);
-  assert.doesNotMatch(loadingHtml, /role="progressbar"/);
+  assert.match(loadingHtml, /class="loading-bar-slot"[^>]*><span class="loading-label">LOADING\.\.\.<\/span><\/div>/);
+  assert.doesNotMatch(loadingHtml, /loading-brand-logo|loading-slides|loading-tip|loading-spinner|Bookmark Benin Bronzes|role="progressbar"/);
 
   // Even when assets finish early (fast device), the loading screen remains visible until the 2.5s minimum elapses.
   resolveSceneReady();
@@ -574,10 +551,9 @@ test('Play launches the in-engine cinematic, Skip lands on freestanding FUND/HOL
   assert.equal(inactive.props['data-funding-target'], undefined, 'HOLD must not calculate a funding target');
   assert.equal(outcome.props['data-bbl-cinematic'], 'film', 'HOLD outcome sequence must retain letterboxing');
   const holdHtml = renderToStaticMarkup(outcome);
-  assert.match(holdHtml, /class="intro-subtitle hold-statement" data-visible="true">You have chosen to keep the Benin Bronzes in the West rather than let the rightful owners determine their fate\.<\/h1>/);
-  assert.match(holdHtml, /class="hold-visitor-count" aria-live="polite">You and 11 other visitors have chosen to HOLD\.<\/p>/);
+  assert.match(holdHtml, /class="intro-subtitle hold-statement" data-visible="true" aria-live="polite">You &amp; 11 have chosen to keep the Benin Bronzes in the West rather than let the rightful owners determine their fate\.<\/h1>/);
   assert.match(holdHtml, /class="game-menu-option intro-decision-option hold-reconsider"[\s\S]*Reconsider/);
-  assert.doesNotMatch(holdHtml, /mission-amount|You \+/);
+  assert.doesNotMatch(holdHtml, /mission-amount|You \+|hold-visitor-count|other visitors have chosen to HOLD/);
   assert.equal(assignedUsername, null);
 
   // Reconsider returns directly to the FUND / HOLD decision shot while maintaining letterboxing.
@@ -595,8 +571,8 @@ test('Play launches the in-engine cinematic, Skip lands on freestanding FUND/HOL
   assert.ok(assignedBeneficiaries?.split(',').includes('sb2-venus'));
   assert.ok(sisterhoodModule.getPossibleFundingTargets().some(entry => entry.fundingTargetUSD === assignedTarget));
   const missionHtml = renderToStaticMarkup(missionSection);
-  assert.match(missionHtml, />Liquidate<\/span>/);
-  assert.doesNotMatch(missionHtml, /Unconditional_Guava/);
+  assert.match(missionHtml, /class="intro-subtitle fund-mission-subtitle"[^>]*>Liquidate \$[0-9,]+ in Benin Bronzes to fund \d+ BBLs? for SB²\.<\/h1>/);
+  assert.doesNotMatch(missionHtml, /mission-amount|fund-shot8-count|Unconditional_Guava/);
   assert.match(missionHtml, /fund-mission-names/);
 
   const [scene, exiting] = render();

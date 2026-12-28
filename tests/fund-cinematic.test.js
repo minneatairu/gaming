@@ -74,18 +74,16 @@ test('single funding mission shows the exact objective and only the selected ben
     assert.equal(mission.playableLeaderId, 'sb2-venus', 'Venus remains playable even when excluded from beneficiaries');
 
     const html = renderShot(mission, { initialShot: 8, username: 'Unconditional_Guava' });
+    const expectedSubtitle = missionBriefingMod.formatFundMissionSubtitle(mission.fundingTargetUSD, count);
+    const expectedCountLabel = count === 1 ? '1 BBL' : `${count} BBLs`;
+    assert.equal(expectedSubtitle, `Liquidate ${funding.dollars.format(mission.fundingTargetUSD)} in Benin Bronzes to fund ${expectedCountLabel} for SB².`);
     assert.match(html, /data-fund-shot="8"/);
     assert.doesNotMatch(html, /Unconditional_Guava/);
-    assert.match(html, />Liquidate<\/span>/);
-    assert.match(html, /in Benin Bronzes to fund/);
-    assert.ok(html.includes(`aria-label="${funding.dollars.format(mission.fundingTargetUSD)}"`));
-
-    const expectedCountLabel = count === 1 ? '1 BBL' : `${count} BBLs`;
-    assert.match(html, new RegExp(`<strong class="fund-shot8-count">${expectedCountLabel}<\\/strong>`));
+    assert.ok(html.includes(`class="intro-subtitle fund-mission-subtitle" data-visible="true">${expectedSubtitle}</h1>`));
+    assert.doesNotMatch(html, /mission-amount|fund-shot8-count|sb2-mark|sb2-sup/);
     if (count === 1) {
       assert.doesNotMatch(html, /1 BBLs/, 'singular 1 BBL must never read 1 BBLs');
     }
-    assert.match(html, /for <span class="sb2-mark" aria-label="SB²">SB<sup class="sb2-sup" aria-hidden="true">2<\/sup><\/span>\./);
 
     // Selected 3D name anchors retain their permanent order.
     const memberIdsInOrder = [...html.matchAll(/data-member-id="([^"]+)"/g)].map(m => m[1]);
@@ -95,9 +93,7 @@ test('single funding mission shows the exact objective and only the selected ben
     assert.deepEqual(renderedLabels, expectedLabels);
     assert.doesNotMatch(html, /sb2-portrait|profile-frame|<img/);
 
-    // Strict Shot 8 exclusions: no dollar target, no unit cost, no progress bar, no checkboxes, no confirmation buttons
-    const formattedTarget = funding.dollars.format(mission.fundingTargetUSD);
-    assert.ok(html.includes(formattedTarget), 'the exact funding objective belongs in the unified mission');
+    // Strict Shot 8 exclusions: no unit cost, no progress bar, no checkboxes, no confirmation buttons
     assert.doesNotMatch(html, /role="progressbar"|type="checkbox"|Confirm|Continue/i);
 
     const rowHtml = html.slice(html.indexOf('<ol class="fund-mission-names"'), html.indexOf('</ol>'));
@@ -154,13 +150,13 @@ test('single-shot timing reveals the mission, characters and support count befor
   assert.doesNotMatch(briefing, /setShot\(|fund-shot9-stage|onRevealComplete/);
 });
 
-test('the unified mission preserves the live street, left text gradient and viewport footer', () => {
-  assert.match(css, /\.episode-entry\[data-mission\] \.prologue-page\[data-screen="mission"\]::before\s*\{[^}]*background: linear-gradient\(90deg/);
-  assert.match(css, /\.mission--cinematic \.fund-mission-support\s*\{[^}]*position: fixed;[^}]*bottom: calc\(var\(--bbl-letterbox-height/s);
-  assert.match(css, /\.fund-mission-names\s*\{[^}]*position: fixed;/s);
-  assert.match(css, /\.fund-mission-name\s*\{[^}]*color: #faf4e8;/s);
-  assert.match(css, /\.fund-shot8-count\s*\{[^}]*color:\s*#E9B5CB/s);
-  assert.match(css, /\.mission--cinematic \.mission-amount\s*\{[^}]*color:\s*#fed959/s);
+test('the unified mission uses bottom-centered subtitle styling without left gradient or colored treatments', () => {
+  assert.doesNotMatch(css, /\.episode-entry\[data-mission\] \.prologue-page\[data-screen="mission"\]::before/);
+  assert.match(css, /\.mission--fund\s*\{[^}]*align-items:\s*center;[^}]*justify-content:\s*flex-end;/s);
+  assert.match(css, /\.fund-mission-stage\s*\{[^}]*align-items:\s*center;[^}]*justify-content:\s*flex-end;[^}]*text-align:\s*center;/s);
+  assert.match(css, /\.fund-mission-names\s*\{[^}]*position:\s*fixed;/s);
+  assert.match(css, /\.fund-mission-name\s*\{[^}]*color:\s*#faf4e8;/s);
+  assert.doesNotMatch(css, /\.fund-shot8-count/);
 });
 
 test('Skipping the unified mission preserves beneficiaries and target and proceeds to the gameplay handoff', async () => {
@@ -200,6 +196,9 @@ test('Skipping the unified mission preserves beneficiaries and target and procee
   const preferencesModule = loadTs('public/episode-one/preferences.js', {});
   const menuNavigationModule = loadTs('public/episode-one/menu-navigation.js', {});
   const introCinematicModule = loadTs('public/episode-one/intro-cinematic.js', {});
+  const loadingScreenAssetsModule = loadTs('app/one/loadingScreenAssets.ts', {});
+  const titleStartModule = loadTs('app/one/titleStart.ts', {});
+  const scheduledTimeouts = [];
   const Entry = loadTs('app/one/EpisodeEntry.tsx', {
     react: hooks,
     '@/components/GameButton': gameButton,
@@ -215,6 +214,12 @@ test('Skipping the unified mission preserves beneficiaries and target and procee
     '../../public/episode-one/character-shadow': loadTs('public/episode-one/character-shadow.js', {}),
     '../../public/episode-one/intro-cinematic': introCinematicModule,
     '../../public/episode-one/preferences': preferencesModule,
+    './titleStart': titleStartModule,
+    './loadingScreenAssets': loadingScreenAssetsModule,
+    './LoadingScreen': loadTs('app/one/LoadingScreen.tsx', {
+      react: inertHooks,
+      './loadingScreenAssets': loadingScreenAssetsModule,
+    }),
     './IntroCinematicOverlay': loadTs('app/one/IntroCinematicOverlay.tsx', {
       react: inertHooks,
       '../../public/episode-one/preferences': preferencesModule,
@@ -254,7 +259,21 @@ test('Skipping the unified mission preserves beneficiaries and target and procee
     '../auctioneer/items.json': { default: require('../app/auctioneer/items.json') },
     '../auctioneer/proceeds': loadTs('app/auctioneer/proceeds.ts', {}),
   }, {
-    window: { setTimeout: () => 0, clearTimeout() {}, addEventListener() {}, removeEventListener() {} },
+    window: {
+      location: { hash: '' },
+      setTimeout: (fn, delay) => {
+        const entry = { fn, delay, cleared: false };
+        scheduledTimeouts.push(entry);
+        return scheduledTimeouts.length;
+      },
+      clearTimeout(id) {
+        if (scheduledTimeouts[id - 1]) scheduledTimeouts[id - 1].cleared = true;
+      },
+      requestAnimationFrame: fn => { fn(0); return 1; },
+      cancelAnimationFrame() {},
+      addEventListener() {},
+      removeEventListener() {},
+    },
     document: { getElementById: () => null, fullscreenEnabled: false },
     AbortController,
     AbortSignal,
@@ -310,9 +329,16 @@ test('Skipping the unified mission preserves beneficiaries and target and procee
     }
   }
 
-  // Play -> Skip intro -> FUND -> Username Creation -> Shot 8
-  findButton('Play', render()[1])();
-  findButton('Skip', render()[1])();
+  // Start prompt -> loading screen -> cinematic -> Skip intro -> FUND -> Shot 8
+  const [, initialSection] = render();
+  findButton('PRESS ANY KEY TO START', initialSection)();
+  const [, loadingSection] = render();
+  assert.equal(loadingSection.props['data-loading'], 'true');
+  const screenIdx = state.indexOf('loading');
+  assert.notEqual(screenIdx, -1, 'loading state must be active after start prompt');
+  state[screenIdx] = 'cinematic';
+  const [, cinematicSection] = render();
+  findButton('Skip', cinematicSection)();
   await findButton('FUND', render()[1])();
   assert.equal(assignedUsername, null, 'FUND does not create a player name');
   assert.equal(assignedUsername, null);

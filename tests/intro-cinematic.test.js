@@ -602,7 +602,7 @@ test('opening cinematic and HOLD reuse the Chapter I outro bbl-letterbox system 
   assert.match(experience, /import CinematicLetterbox from "\.\/CinematicLetterbox";/);
   assert.match(experience, /<div id="bbl-cinematic" hidden>\s*<CinematicLetterbox \/>/);
   assert.match(entry, /import CinematicLetterbox from '\.\/CinematicLetterbox';/);
-  assert.match(entry, /const showingLetterbox = showingCinematic \|\| startingCinematic \|\| screen === 'hold' \|\| \(inBriefing && briefingPhase !== 'handoff'\);/);
+  assert.match(entry, /const showingLetterbox =\s*showingLoading \|\|\s*startingFromTitle \|\|\s*showingCinematic \|\|\s*startingCinematic \|\|\s*screen === 'hold' \|\|\s*\(inBriefing && briefingPhase !== 'handoff'\);/);
   assert.match(entry, /data-bbl-cinematic=\{showingLetterbox \? 'film' : undefined\}/);
   assert.match(entry, /<div className="bbl-letterbox-frame" aria-hidden="true">\s*<CinematicLetterbox \/>\s*<\/div>/);
 

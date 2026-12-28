@@ -312,8 +312,17 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
         applySceneToneMapping(THREE, renderer);
         renderer.shadowMap.enabled = true;
         renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        const yieldToFrame = () => new Promise(resolve => {
+            if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
+                window.requestAnimationFrame(() => resolve());
+            } else {
+                setTimeout(resolve, 0);
+            }
+        });
+
         const sceneCanvas = renderer.domElement;
         container.appendChild(sceneCanvas);
+        await yieldToFrame();
 
         const { ambientLight, hemiLight, keyLight } = addCupidLighting(THREE, scene);
         keyLight.castShadow = true;
@@ -807,7 +816,8 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
         let auctionPanel;
         const groundSize = 240;
         const planeGeometry = new THREE.PlaneGeometry(groundSize, groundSize);
-        const street = createIgunStreet(renderer, GROUND_LEVEL, 16.0, { transparentSky: true });
+        const street = await createIgunStreet(renderer, GROUND_LEVEL, 16.0, { transparentSky: true, async: true, sliceBudgetMs: 6 });
+        await yieldToFrame();
         const collectionCargo = new THREE.Group();
         const cargoBallRadius = street.scale * 0.23;
         const cargoBallGeometry = new THREE.SphereGeometry(cargoBallRadius, 16, 12);
@@ -1725,8 +1735,11 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
             import('@recast-navigation/core'),
             import('@recast-navigation/generators'),
         ]).then(async ([recastCore, recastGenerators]) => {
+            await yieldToFrame();
             await recastCore.init();
+            await yieldToFrame();
             const { positions: floorPositions, indices: floorIndices } = street.floor(GROUND_LEVEL);
+            await yieldToFrame();
             const { success, navMesh } = recastGenerators.generateSoloNavMesh(floorPositions, floorIndices, {
                 borderSize: 0,
                 cs: 2.0,
@@ -5128,16 +5141,16 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
             }
         });
 
-        // Paint the opening Igùn Street vista immediately so the 2097 zero portal
-        // starts directly with the live street instead of an empty black frame.
+        // Position the opening camera without forcing a heavy synchronous shader compile
+        // while the title-screen walking-leg animation is still running during loading.
         frameOpeningVista();
-        renderEpisodeFrame();
 
         let cupidAsset;
         export const ready = Promise.all([loadCupidModels(), startSelectedIdia(), navigationReady])
-            .then(([asset]) => {
+            .then(async ([asset]) => {
                 cupidAsset = asset;
                 applyRimGlow(cupidFinishes.body, cupidColor);
+                await yieldToFrame();
                 try {
                     addCollectionPassenger(asset);
                     if (street.collectionVehicleType === 'bus') addCollectionPassenger(asset, true);
@@ -5149,13 +5162,16 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
                 } else if (sceneEntry.getAttribute('aria-hidden') === 'true' && !sceneEntry.dataset.retry && !sceneEntry.hasAttribute('data-briefing')) {
                     frameOpeningVista();
                 }
+                await yieldToFrame();
                 renderEpisodeFrame();
                 episodeStats.hidden = false;
                 minimapCartography.redraw();
                 updateSceneMapPositions(0, { snap: true });
-                for (const key of ['B', 'Q']) {
-                    if (key !== idiaPlayer.variant) void idiaPlayer.preparePlayer(key).catch(() => {});
-                }
+                window.setTimeout(() => {
+                    for (const key of ['B', 'Q']) {
+                        if (key !== idiaPlayer.variant) void idiaPlayer.preparePlayer(key).catch(() => {});
+                    }
+                }, 1500);
             });
         // The funding decision or an explicit retry supplies the auction and starts the simulation loop.
         export function beginEpisode() {

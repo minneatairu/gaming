@@ -157,6 +157,13 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
     });
 
     const importWithRetry = async (): Promise<EpisodeSceneApi & { ready: Promise<void> }> => {
+      // Let the title fade-out, letterbox slide-in, and walking-leg canvas paint cleanly
+      // before kicking off heavy 3D module evaluation and WebGL context creation.
+      if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
+        await new Promise<void>(resolve => {
+          window.requestAnimationFrame(() => window.requestAnimationFrame(() => resolve()));
+        });
+      }
       let lastError: unknown;
       const totalAttempts = baseBackoffMs.length + 1;
       for (let attempt = 0; attempt < totalAttempts; attempt++) {
@@ -993,7 +1000,13 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
   const briefingFadingOut = briefingPhase === 'fading' || briefingPhase === 'handoff';
   const startingFromTitle = screen === 'title' && (nextScreen === 'loading' || nextScreen === 'cinematic');
   const startingCinematic = (screen === 'title' || screen === 'loading') && nextScreen === 'cinematic';
-  const showingLetterbox = showingCinematic || startingCinematic || screen === 'hold' || (inBriefing && briefingPhase !== 'handoff');
+  const showingLetterbox =
+    showingLoading ||
+    startingFromTitle ||
+    showingCinematic ||
+    startingCinematic ||
+    screen === 'hold' ||
+    (inBriefing && briefingPhase !== 'handoff');
   const startPromptLabel = getTitleStartPrompt(controllerKind);
 
   const intro = (!started || replaying) && (
@@ -1031,7 +1044,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
       <div className="bbl-letterbox-frame" aria-hidden="true">
         <CinematicLetterbox />
       </div>
-      {screen === 'title' && <Runway visible />}
+      {(screen === 'title' || screen === 'loading') && <Runway visible />}
       {renderingCinematic && (
         <IntroCinematicOverlay
           state={cinematicState}
@@ -1140,12 +1153,9 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
           {screen === 'hold' && otherHolds !== null && (
             <section className="mission mission--hold" aria-label="HOLD decision outcome">
               <div className="hold-stage">
-                <h1 className="intro-subtitle hold-statement" data-visible="true">
-                  You have chosen to keep the Benin Bronzes in the West rather than let the rightful owners determine their fate.
+                <h1 className="intro-subtitle hold-statement" data-visible="true" aria-live="polite">
+                  You &amp; {otherHolds} have chosen to keep the Benin Bronzes in the West rather than let the rightful owners determine their fate.
                 </h1>
-                <p className="hold-visitor-count" aria-live="polite">
-                  You and {otherHolds} other visitors have chosen to HOLD.
-                </p>
                 <button
                   type="button"
                   className="game-menu-option intro-decision-option hold-reconsider"
