@@ -426,7 +426,7 @@ test('IntroCinematicOverlay renders exact 7-shot SB² narrative copy, superscrip
   assert.match(openingHtml, /<ellipse[^>]*fill="#000000"/);
   assert.equal((openingHtml.match(/<ellipse\b/g) || []).length, 1, 'only the mask cutout ellipse should exist; no black veil may cover the 0');
   assert.match(openingHtml, /class="intro-year-leopard" style="opacity:1"/);
-  assert.match(openingHtml, /class="intro-year-leopard-image"[^>]*background2\.jpeg/);
+  assert.match(openingHtml, /class="intro-year-leopard-image"[^>]*leopard-fur-title\.webp/);
   assert.match(openingHtml, /2097/);
   assert.doesNotMatch(openingHtml, /All looted Benin Bronzes/, 'Repatriation statement belongs in Shot 2, not Shot 1');
   assert.match(openingHtml, /class="intro-skip-control"/);
@@ -593,7 +593,7 @@ test('opening cinematic and HOLD reuse the Chapter I outro bbl-letterbox system 
   assert.match(css, /\.mission--cinematic \.mission-support strong::before\s*\{\s*display:\s*none;\s*content:\s*none;\s*\}/);
 });
 
-test('mission briefing frames a wider unobstructed shot of Venus, guards foreground traffic sightline, and glides smoothly into gameplay camera', async () => {
+test('mission briefing stages selected 3D members, keeps traffic active, and glides into the gameplay camera', async () => {
   const introMod = await import('../public/episode-one/intro-cinematic.js');
   const THREE = makeThreeStub();
   const viewOffsets = [];
@@ -625,6 +625,21 @@ test('mission briefing frames a wider unobstructed shot of Venus, guards foregro
     fov: 52.97,
   };
   const posed = [];
+  const activatedMembers = [];
+  const memberAnimations = [];
+  let deactivated = 0;
+  const ensembleMembers = new Map(['sb2-2', 'sb2-3', 'sb2-4', 'sb2-7'].map(id => [id, {
+    setPosition() {},
+    setAnimation(mode) { memberAnimations.push([id, mode]); },
+  }]));
+  const ensemble = {
+    ensureMembers: async ids => ids,
+    activateMember: async (id, options) => { activatedMembers.push([id, options]); return ensembleMembers.get(id); },
+    getMember: id => ensembleMembers.get(id),
+    deactivateMember() {},
+    deactivateAll() { deactivated++; },
+    update() {},
+  };
   const player = {
     height: 11,
     visibleModel: { position: new THREE.Vector3(), rotation: { y: Math.PI } },
@@ -643,73 +658,49 @@ test('mission briefing frames a wider unobstructed shot of Venus, guards foregro
     controls,
     street,
     player,
+    sisterhoodEnsemble: ensemble,
     ground: -6,
     viewport: () => ({ width: 1280, height: 720 }),
   });
 
   cinematic.start({ replay: false });
   cinematic.skipToDecision();
-  const briefSnap = cinematic.beginBriefing();
+  const briefSnap = cinematic.beginBriefing({ beneficiaryIds: ['sb2-venus', 'sb2-2', 'sb2-4'] });
+  await Promise.resolve();
   assert.equal(briefSnap.phase, 'briefing');
-  assert.equal(briefSnap.subshot, 'orbit');
+  assert.equal(briefSnap.subshot, 'reveal');
   assert.equal(cinematic.active, true);
   assert.equal(relocatedCount, 1);
-  assert.ok(Math.abs(camera.fov - gameplayTargetPose.fov) < 0.05);
-  const venusX = 5.1 * 6.5;
-  const venusZ = (-11 - -4.7) * 6.5;
-  const startRadius = Math.hypot(camera.position.x - venusX, camera.position.z - venusZ);
-  const endRadius = Math.hypot(gameplayTargetPose.position.x - venusX, gameplayTargetPose.position.z - venusZ);
-  assert.ok(startRadius <= 28.5 && startRadius < endRadius, 'briefing must start immediately at close 360 orbit radius instead of pulling out');
+  assert.ok(camera.position.z > (-11 - -4.7) * 6.5, 'mission shot frames the street group from in front');
   const activeSightline = sightlineCalls.at(-1);
-  assert.ok(activeSightline && activeSightline.from && activeSightline.to, 'briefing must activate foreground vehicle sightline guard');
-  assert.equal(posed.at(-1).walking, false);
-  assert.equal(posed.at(-1).yaw, Math.PI, 'Venus should face down Igùn Street during briefing');
+  assert.ok(activeSightline && activeSightline.from && activeSightline.to);
 
-  // Step through the 360° briefing orbit and verify it orbits smoothly around Venus with monotonic pitch
-  // and gradual viewOffset settling—no downward dip followed by an upward jerk after the orbit finishes.
-  let minZOffset = Infinity;
-  let maxXOffset = -Infinity;
-  let minXOffset = Infinity;
-  let prevPitch = null;
-  let prevOffsetY = 0;
-  let maxOffsetStep = 0;
-  for (let i = 0; i < 55; i++) {
-    cinematic.update(0.1);
-    minZOffset = Math.min(minZOffset, camera.position.z - venusZ);
-    maxXOffset = Math.max(maxXOffset, camera.position.x - venusX);
-    minXOffset = Math.min(minXOffset, camera.position.x - venusX);
-    const horiz = Math.hypot(camera.position.x - controls.target.x, camera.position.z - controls.target.z);
-    const pitch = Math.atan2(controls.target.y - camera.position.y, horiz);
-    if (prevPitch !== null) {
-      assert.ok(pitch <= prevPitch + 1e-4, `briefing orbit pitch should not jerk upward (${prevPitch} -> ${pitch})`);
-    }
-    prevPitch = pitch;
-    const currentOffsetY = viewOffsets.at(-1)?.y ?? 0;
-    assert.ok(currentOffsetY <= prevOffsetY + 1e-4, 'viewOffset.y should progress monotonically');
-    maxOffsetStep = Math.max(maxOffsetStep, Math.abs(currentOffsetY - prevOffsetY));
-    prevOffsetY = currentOffsetY;
-  }
-  assert.ok(maxOffsetStep < 3.5, `viewOffset should glide smoothly across the orbit instead of jerking at the end (max step ${maxOffsetStep})`);
-  assert.ok(minZOffset < -20, 'briefing 360 orbit must sweep around to the front of Venus');
-  assert.ok(maxXOffset > 20 && minXOffset < -20, 'briefing 360 orbit must sweep both sides of Venus');
-  assert.ok(camera.position.distanceTo(gameplayTargetPose.position) < 0.05, 'briefing 360 orbit must settle directly into gameplay pose');
-  assert.ok(controls.target.distanceTo(gameplayTargetPose.target) < 0.05);
+  cinematic.setBriefingReveal(1);
+  cinematic.update(0.1);
+  assert.equal(posed.at(-1).walking, true, 'Venus takes a short entrance step');
+  for (let i = 0; i < 7; i++) cinematic.update(0.1);
+  assert.equal(posed.at(-1).walking, false, 'Venus settles into idle');
+  assert.equal(posed.at(-1).yaw, Math.PI);
+  cinematic.setBriefingReveal(3);
+  for (let i = 0; i < 8; i++) cinematic.update(0.1);
+  await Promise.resolve();
+  cinematic.update(0.1);
+  assert.deepEqual(activatedMembers.map(([id]) => id), ['sb2-2', 'sb2-4']);
+  for (let i = 0; i < 7; i++) cinematic.update(0.1);
+  assert.ok(memberAnimations.some(([id, mode]) => id === 'sb2-2' && mode === 'idle'));
+  assert.equal(cinematic.snapshot.subshot, 'settled');
 
-  // Begin handoff: sightline guard clears and camera holds steady at the settled gameplay pose & viewOffset.
   let handoffResolved = false;
   cinematic.beginHandoff(() => { handoffResolved = true; });
-  assert.equal(sightlineCalls.at(-1), null, 'handoff must release the foreground traffic sightline guard');
+  assert.equal(sightlineCalls.at(-1), null, 'handoff releases the foreground traffic sightline guard');
   assert.equal(handoffResolved, false);
-
-  for (let i = 0; i < 4; i++) {
-    cinematic.update(0.1);
-  }
-  assert.equal(handoffResolved, true, 'handoff callback must resolve cleanly once letterbox settle completes');
+  for (let i = 0; i < 15; i++) cinematic.update(0.1);
+  assert.equal(handoffResolved, true);
+  assert.ok(deactivated > 0, 'temporary 3D characters are cleared at handoff');
   assert.ok(camera.position.distanceTo(gameplayTargetPose.position) < 0.05);
   assert.ok(controls.target.distanceTo(gameplayTargetPose.target) < 0.05);
   assert.ok(Math.abs(camera.fov - gameplayTargetPose.fov) < 0.05);
-  const finalOffset = viewOffsets.at(-1);
-  assert.ok(finalOffset && Math.abs(finalOffset.y - (-72)) < 0.5, 'handoff must preserve viewOffset matching frameGameplayCamera');
+  assert.equal(viewOffsets.at(-1), null, 'the mission shot clears the old orbit view offset');
 
   // Stopping with preservePose keeps Venus in place without snapping.
   cinematic.stop({ restoreGameplay: false, preservePose: true });
@@ -720,7 +711,7 @@ test('mission briefing frames a wider unobstructed shot of Venus, guards foregro
   assert.match(streetSrc, /function setCinematicSightline\(fromWorld, toWorld/);
   assert.match(streetSrc, /vehicleInCinematicCorridor\(/);
   const runtimeSrc = fs.readFileSync('public/episode-one.js', 'utf8');
-  assert.match(runtimeSrc, /export function startMissionBriefing\(\)/);
+  assert.match(runtimeSrc, /export function startMissionBriefing\(options = \{\}\)/);
   assert.match(runtimeSrc, /export function beginGameplayHandoff\(\)/);
   assert.match(runtimeSrc, /idiaPlayer\.completeEntranceCamera\?\.\(\)/);
   const playerSrc = fs.readFileSync('public/episode-one/idia-player.js', 'utf8');

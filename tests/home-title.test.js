@@ -302,7 +302,7 @@ test('Play launches the in-engine cinematic, Skip lands on freestanding FUND/HOL
   const missionHtml = renderToStaticMarkup(missionSection);
   assert.match(missionHtml, />Liquidate<\/span>/);
   assert.doesNotMatch(missionHtml, /Unconditional_Guava/);
-  assert.match(missionHtml, /sb2-portrait-row/);
+  assert.match(missionHtml, /fund-mission-names/);
 
   const [scene, exiting] = render();
   assert.equal(scene.props.children.props.children, game);

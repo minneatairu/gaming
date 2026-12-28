@@ -2321,7 +2321,7 @@ body[data-episode-screenshot="true"] #mission-guidance {
 .venus-fund,
 .venus-fund[open],
 .venus-fund:has(.fund-receipt) {
-    width: min(16rem, 100%);
+    width: min(14.5rem, 100%);
     min-width: 0;
     max-width: 100%;
     overflow-x: hidden;
@@ -5006,17 +5006,13 @@ body[data-pause-menu="open"] :is(
 
 /* The existing live street stays visible under a restrained central vignette. */
 .episode-entry[data-mission] .prologue-page[data-screen="mission"]::before {
-    background: radial-gradient(
-        ellipse 78% 68% at 50% 45%,
-        rgb(6 6 7 / 26%) 0%,
-        rgb(6 6 7 / 12%) 56%,
-        rgb(6 6 7 / 2%) 100%
-    );
+    background: linear-gradient(90deg, rgb(6 6 7 / 65%) 0%, rgb(6 6 7 / 38%) 34%, transparent 64%);
     opacity: 1;
     transition: opacity 520ms ease-out;
 }
 .mission--fund {
-    max-width: min(96vw, 95rem);
+    max-width: none;
+    align-items: flex-start;
     justify-content: center;
     padding-block: 0;
     gap: 0;
@@ -5024,22 +5020,27 @@ body[data-pause-menu="open"] :is(
 .fund-mission-stage {
     display: flex;
     flex-direction: column;
-    align-items: center;
+    align-items: flex-start;
     justify-content: center;
-    width: 100%;
-    gap: clamp(12px, 2.4dvh, 26px);
+    width: min(44vw, 42rem);
+    margin-left: clamp(12px, 3vw, 50px);
+    text-align: left;
 }
 .mission--cinematic .fund-mission-statement {
-    gap: clamp(4px, 1dvh, 10px);
+    align-items: flex-start;
+    gap: clamp(3px, 0.7dvh, 8px);
     animation: none;
 }
 .episode-entry .mission--cinematic.mission--fund :is(.fund-mission-statement, .fund-mission-support) { animation: none; }
 .fund-shot8-count { color: #E9B5CB; white-space: nowrap; font-weight: 700; }
 .mission--cinematic .fund-mission-line {
-    max-width: min(92vw, 62rem);
+    max-width: 100%;
     white-space: normal;
-    text-wrap: balance;
+    text-wrap: pretty;
+    text-align: left;
+    font-size: clamp(1.15rem, min(2.1vw, 3.4dvh), 2rem);
 }
+.mission--fund .mission-amount { font-size: clamp(2.7rem, min(5.5vw, 9dvh), 5.5rem); }
 .mission--cinematic :is(.fund-mission-line, .fund-mission-amount, .fund-mission-support) {
     opacity: 0;
     transform: translateY(10px);
@@ -5050,9 +5051,33 @@ body[data-pause-menu="open"] :is(
     opacity: 1;
     transform: translateY(0);
 }
-.fund-mission-amount { display: inline-flex; justify-content: center; align-items: center; }
-.mission--fund .sb2-portrait-row { width: 86%; }
-.mission--fund .sb2-portrait-slot { max-width: calc(var(--sb2-portrait-w) * .86); }
+.fund-mission-amount { display: inline-flex; justify-content: flex-start; align-items: center; }
+.fund-mission-names {
+    position: fixed;
+    inset: 0;
+    z-index: 3;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    pointer-events: none;
+}
+.fund-mission-name {
+    position: absolute;
+    color: #faf4e8;
+    font-family: var(--app-font);
+    font-size: clamp(.72rem, 1.15vw, 1rem);
+    font-weight: 700;
+    letter-spacing: .09em;
+    white-space: nowrap;
+    text-shadow: 0 2px 12px #000, 0 1px 4px #000;
+    opacity: 0;
+    transform: translate(-50%, 9px);
+    transition: opacity 360ms ease-out, transform 360ms ease-out;
+}
+.fund-mission-name[data-visible="true"] {
+    opacity: 1;
+    transform: translate(-50%, 0);
+}
 .mission--cinematic .fund-mission-support {
     position: fixed;
     left: 0;
@@ -5197,6 +5222,18 @@ body[data-pause-menu="open"] :is(
 }
 
 @media (max-width: 720px) {
+    .fund-mission-stage {
+        width: min(90vw, 34rem);
+        margin-left: 0;
+        align-self: flex-start;
+        justify-content: flex-start;
+    }
+    .mission--fund { justify-content: flex-start; padding-top: clamp(12px, 3dvh, 32px); }
+    .mission--fund .mission-amount { font-size: clamp(2.2rem, 9vw, 4.2rem); }
+    .mission--cinematic .fund-mission-line { font-size: clamp(1.05rem, 4vw, 1.5rem); }
+    .episode-entry[data-mission] .prologue-page[data-screen="mission"]::before {
+        background: linear-gradient(180deg, rgb(6 6 7 / 65%) 0%, rgb(6 6 7 / 22%) 48%, transparent 76%);
+    }
     .sb2-portrait-row {
         --sb2-portrait-w: clamp(54px, min(23vw, 24dvh), 140px);
         --sb2-col-gap: clamp(4px, 1.3vw, 12px);
@@ -5770,8 +5807,26 @@ body[data-pause-menu="open"] :is(
     text-transform: none;
     text-shadow: 0 2px 6px rgb(0 0 0 / 92%), 0 0 2px rgb(0 0 0 / 95%);
 }
-#restitution-radio-hud[data-broadcast="off-air"] { opacity: .48; }
+#restitution-radio-hud[data-broadcast="off-air"] :is(.radio-toggle, .radio-expanded) { opacity: .48; }
 #restitution-radio-hud[data-transmitting="false"] .radio-signal-wave { animation: none; }
+.nepa-power-status {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    min-height: 14px;
+    color: #f4e6d0;
+    font-size: clamp(.55rem, .82vw, .67rem);
+    font-weight: 600;
+    line-height: 1.1;
+    letter-spacing: .02em;
+    text-shadow: 0 1px 4px #000, 0 0 2px #000;
+    white-space: nowrap;
+}
+.nepa-power-icon { width: 13px; height: 13px; flex: 0 0 13px; margin-right: 5px; }
+.nepa-power-label { white-space: pre; }
+.nepa-power-state { margin-left: 2px; }
+.nepa-power-status[data-powered="true"] :is(.nepa-power-icon, .nepa-power-state) { color: #88b89b; }
+.nepa-power-status[data-powered="false"] :is(.nepa-power-icon, .nepa-power-state) { color: #c88380; }
 
 /* Display during active gameplay ONLY: hide during cinematics, decision, completion & GAME OVER */
 .episode-entry-scene[aria-hidden="true"] #restitution-radio-hud,
@@ -5784,6 +5839,8 @@ body[data-episode-screenshot="true"] #restitution-radio-hud {
 
 @media (max-width: 760px) {
     #restitution-radio-hud { gap: 3px; }
+    .nepa-power-status { font-size: .5rem; }
+    .nepa-power-icon { width: 11px; height: 11px; flex-basis: 11px; margin-right: 4px; }
     .radio-signal { width: 14px; height: 13px; flex-basis: 14px; }
     .radio-wordmark { font-size: .5625rem; letter-spacing: 0; }
 }

@@ -90,6 +90,16 @@ export default function RestitutionRadioHud({
       }}
       aria-label={`Restitution FM, ${offAir ? 'off air due to power outage' : paused ? 'broadcast paused' : 'broadcasting'}`}
     >
+      <div className="nepa-power-status" data-powered={!offAir} data-tutorial-hud="nepa"
+        role="status" aria-live="polite" aria-atomic="true">
+        <svg className="nepa-power-icon" viewBox="0 0 20 20" aria-hidden="true">
+          <path d="M11.7 1.5 4.8 10h4.1l-.7 8.5 7-9h-4.1z" fill="currentColor" />
+          {offAir && <path d="M2.5 17.5 17.5 2.5" fill="none" stroke="currentColor" strokeWidth="2.1"
+            strokeLinecap="round" />}
+        </svg>
+        <span className="nepa-power-label">NEPA · </span>
+        <span className="nepa-power-state">{offAir ? 'Power outage' : 'Power on'}</span>
+      </div>
       <button ref={toggle} type="button" className="radio-toggle" aria-expanded={expanded}
         aria-controls={panelId} onClick={() => setExpanded(value => !value)}>
         <svg className="radio-signal" data-tutorial-hud="radio nepa" viewBox="0 0 28 24" fill="none"
