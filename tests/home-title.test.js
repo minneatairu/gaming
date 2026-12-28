@@ -121,10 +121,10 @@ test('home renders Episode One with its stylesheet, title, pulsing start prompt,
   assert.match(html, /id="how-to-play-modal"/);
   assert.match(html, /id="info-modal"/);
   assert.match(html, /id="about-tab-overview"[^>]*aria-selected="true"/);
-  for (const section of ['institute', 'location', 'history']) {
+  for (const section of ['society', 'location', 'history']) {
     assert.match(html, new RegExp('id="about-tab-' + section + '"[^>]*aria-selected="false"'));
   }
-  assert.match(html, /BENIN CITY, 2097/);
+  assert.doesNotMatch(html, /BENIN CITY, 2097/);
   assert.doesNotMatch(html, /id="replay-intro"/);
   assert.doesNotMatch(html, /Opponents of repatriation/);
   assert.doesNotMatch(html, /episode-entry-portrait/);

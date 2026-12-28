@@ -8069,9 +8069,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
         vehicle.planDelay = 0;
       }
       if (vehicle === blocker && ['blocked', 'approach'].includes(vehicle.state)) {
-        vehicle.state = 'cruise';
-        blocker = null;
-        nextJam = clock + firstJamDelay;
+        clearJam();
       }
       // The traffic loop retains control of acceleration and gap checks.
       if (vehicle.v >= .12) departureSignals.delete(vehicle);
@@ -8102,7 +8100,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     }
     const steps = Math.max(1, Math.ceil(dt / 0.025));
     for (let i = 0; i < steps; i++) {
-      if (!reduced || nepa || traffic.some(vehicle => vehicle.retire)) update(dt / steps);
+      if (!reduced || nepa || departureSignals.size || traffic.some(vehicle => vehicle.retire)) update(dt / steps);
       if (actor && dt > 0 && !cinematic) {
         followWithCollectionVehicle(dt / steps);
         if (activeCashVehicle) followWithCollectionVehicle(dt / steps, activeCashVehicle);
