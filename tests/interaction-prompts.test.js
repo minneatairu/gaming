@@ -28,13 +28,14 @@ function makeTHREE() {
 
 function makeFixture({ isViewClear = null, now = () => 0 } = {}) {
   const THREE = makeTHREE();
+  const nameEl = { textContent: '', hidden: true };
   const keyEl = { textContent: '' };
   const labelEl = { textContent: '' };
   const attrs = new Map();
   const element = {
     hidden: true,
     style: { transform: '' },
-    querySelector: sel => sel === '[data-prompt-key]' ? keyEl : sel === '[data-prompt-label]' ? labelEl : null,
+    querySelector: sel => sel === '[data-prompt-name]' ? nameEl : sel === '[data-prompt-key]' ? keyEl : sel === '[data-prompt-label]' ? labelEl : null,
     setAttribute(k, v) { attrs.set(k, v); },
     getAttribute(k) { return attrs.get(k) ?? null; },
     removeAttribute(k) { attrs.delete(k); },
@@ -52,7 +53,7 @@ function makeFixture({ isViewClear = null, now = () => 0 } = {}) {
     now,
     viewport: () => ({ width: 1000, height: 800 }),
   });
-  return { controller, element, keyEl, labelEl, attrs, camera };
+  return { controller, element, nameEl, keyEl, labelEl, attrs, camera };
 }
 
 test('anchors prompt to 3D object, tracks moving vehicles, and hides when out of range or obstructed', () => {
@@ -279,4 +280,25 @@ test('episode-one wires contextual 3D prompts and removes duplicate interaction 
   assert.match(css, /\.world-prompt\s*\{[^}]*gap:\s*8px;[^}]*padding:\s*0;[^}]*border:\s*0;[^}]*border-radius:\s*0;[^}]*background:\s*transparent;[^}]*box-shadow:\s*none;/s);
   assert.match(css, /\.world-prompt-key\s*\{[^}]*border:\s*1\.25px solid rgb\(246 239 228 \/ 88%\);[^}]*border-radius:\s*4px;[^}]*background:\s*transparent;/s);
   assert.match(css, /\.world-prompt-label\s*\{[^}]*text-shadow:\s*0 1px 3px rgb\(0 0 0 \/ 90%\)/s);
+});
+
+
+test('active Bronze name shares the prompt stack and standalone labels return on switch and dismissal', () => {
+  const { controller, element, nameEl } = makeFixture();
+  element.getBoundingClientRect = () => ({ width: 360, height: 210 });
+  const attrs = new Map();
+  const nameLabel = { setAttribute: (k, v) => attrs.set(k, v), removeAttribute: k => attrs.delete(k) };
+  const candidate = { id: 'bronze', kind: 'bronze', name: 'A long wrapped Bronze object name', nameLabel,
+    label: 'Liquidate', key: 'E', position: { x: 0, y: 5, z: 0 }, distance: 1, range: 12 };
+  controller.update({ active: true, candidates: [candidate] });
+  assert.equal(nameEl.textContent, candidate.name);
+  assert.equal(nameEl.hidden, false);
+  assert.equal(attrs.get('data-interaction-active'), 'true');
+  controller.update({ active: true, candidates: [{ ...candidate, id: 'poster', name: undefined, nameLabel: undefined, label: 'Read' }] });
+  assert.equal(attrs.has('data-interaction-active'), false);
+  assert.equal(nameEl.hidden, true);
+  controller.update({ active: true, candidates: [candidate] });
+  controller.hide();
+  assert.equal(attrs.has('data-interaction-active'), false);
+  assert.equal(element.hidden, true);
 });

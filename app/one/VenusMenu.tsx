@@ -49,16 +49,6 @@ export default function VenusMenu() {
             <path d="M1 0 V60" fill="none" vectorEffect="non-scaling-stroke" />
           </svg>
           <section id="venus-style" aria-label="Player Customizer" className={s.styling}>
-            <div className={s.head}>
-              <span className={s.led} aria-hidden="true" />
-              <p data-style-note="" aria-live="polite" />
-              <button type="button" data-reset-style="" title="Reset appearance" aria-label="Reset appearance">
-                <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none"
-                  stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" pointerEvents="none">
-                  <path d="M3 4v6h6M3 10a9 9 0 1 1 2 8" />
-                </svg>
-              </button>
-            </div>
             <div className={s.controls}>
               {Object.entries(options).map(([key, choices]) => (
                 <div key={key} className={s.group} role="group" aria-labelledby={'venus-' + key}>
@@ -74,11 +64,17 @@ export default function VenusMenu() {
                   </div>
                 </div>
               ))}
+              <button type="button" className={s.reset} data-reset-style="" title="Reset appearance" aria-label="Reset appearance">
+                <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none"
+                  stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" pointerEvents="none">
+                  <path d="M3 4v6h6M3 10a9 9 0 1 1 2 8" />
+                </svg>
+              </button>
             </div>
           </section>
         </div>
       </div>
     </section>
-    <p role="status" />
+    <p role="status" data-style-note="" aria-live="polite" />
   </dialog>;
 }

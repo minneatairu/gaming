@@ -29,6 +29,7 @@ export function createInteractionPromptController({
     height: typeof window !== 'undefined' ? window.innerHeight : 720,
   }),
 }) {
+  const nameEl = element?.querySelector?.('[data-prompt-name]') ?? null;
   const keyEl = element?.querySelector?.('[data-prompt-key]') ?? null;
   const labelEl = element?.querySelector?.('[data-prompt-label]') ?? null;
   const secondaryEl = element?.querySelector?.('[data-prompt-secondary]') ?? null;
@@ -53,6 +54,7 @@ export function createInteractionPromptController({
   let sparkleTimer = null;
 
   function clearDisplay() {
+    activeCandidate?.nameLabel?.removeAttribute?.('data-interaction-active');
     activeCandidate = null;
     activeId = null;
     hasScreenPos = false;
@@ -115,6 +117,14 @@ export function createInteractionPromptController({
       displayedY += (clampedY - displayedY) * 0.45;
     }
 
+    if (activeCandidate?.nameLabel !== best.nameLabel) {
+      activeCandidate?.nameLabel?.removeAttribute?.('data-interaction-active');
+    }
+    best.nameLabel?.setAttribute?.('data-interaction-active', 'true');
+    if (nameEl) {
+      nameEl.textContent = best.name ?? '';
+      nameEl.hidden = !best.name;
+    }
     activeCandidate = best;
     activeId = best.id;
 
@@ -153,6 +163,13 @@ export function createInteractionPromptController({
       element.style.transform = `translate3d(${displayedX.toFixed(1)}px, ${displayedY.toFixed(1)}px, 0) translate(-50%, -100%)`;
     }
     if (element.hidden) element.hidden = false;
+    // Wrapped names and actions share a single measured stack, kept inside the viewport.
+    const bounds = element.getBoundingClientRect?.();
+    if (bounds?.width && bounds?.height && element.style) {
+      displayedX = Math.max(bounds.width / 2 + 12, Math.min(width - bounds.width / 2 - 12, displayedX));
+      displayedY = Math.max(bounds.height + 12, Math.min(height - 12, displayedY));
+      element.style.transform = `translate3d(${displayedX.toFixed(1)}px, ${displayedY.toFixed(1)}px, 0) translate(-50%, -100%)`;
+    }
     return best;
   }
 

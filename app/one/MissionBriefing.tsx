@@ -259,7 +259,7 @@ export default function MissionBriefing({
     return reduced || (typeof window !== 'undefined' && Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches));
   }, [reduced]);
 
-  // Shot 8 timeline: introductory text -> 5 portraits -> sequential beneficiary illumination -> count emphasis -> transition to Shot 9
+  // Shot 8 timeline: introductory text -> selected portraits -> sequential beneficiary illumination -> count emphasis -> transition to Shot 9
   useEffect(() => {
     if (!cinematic || shot !== 8) return;
     const timers: number[] = [];
@@ -414,16 +414,15 @@ export default function MissionBriefing({
             <ol
               className="sb2-portrait-row"
               data-visible={shot8PortraitsVisible ? 'true' : 'false'}
-              aria-label="Sisterhood of Benin Babes members"
+              aria-label="Selected Sisterhood beneficiaries"
             >
-              {SISTERHOOD_MEMBERS.map(member => {
-                const selected = selectedBeneficiarySet.has(member.id);
-                const illuminated = selected && illuminatedSet.has(member.id);
+              {SISTERHOOD_MEMBERS.filter(member => selectedBeneficiarySet.has(member.id)).map(member => {
+                const illuminated = illuminatedSet.has(member.id);
                 return (
                   <li key={member.id} className="sb2-portrait-slot">
                     <SisterhoodPortrait
                       member={member}
-                      selected={selected}
+                      selected
                       illuminated={illuminated}
                       portraitOverride={resolvedPortraits[member.id] ?? null}
                     />

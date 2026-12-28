@@ -292,7 +292,12 @@ export default function VenusFund() {
       if (typeof prev[certificateChapter] === "number" && prev[certificateChapter] > 0) return prev;
       const domElapsed =
         typeof document !== "undefined"
-          ? parseElapsedTimecode(document.getElementById("episode-timecode")?.textContent)
+          ? (() => {
+              const clock = document.getElementById("episode-timecode");
+              const elapsed = clock?.dataset.elapsedSeconds;
+              return elapsed !== undefined && Number.isFinite(Number(elapsed))
+                ? Number(elapsed) : parseElapsedTimecode(clock?.textContent);
+            })()
           : null;
       const resolved =
         certificateChapter === 2
@@ -356,7 +361,8 @@ export default function VenusFund() {
   const panel = useRef<HTMLDetailsElement>(null);
   useEffect(() => {
     function collect(event: Event) {
-      if (document.querySelector('.episode-one')?.getAttribute('data-mission-suspended') === 'true') return;
+      const root = document.querySelector('.episode-one');
+      if (root?.getAttribute('data-mission-suspended') === 'true' || root?.getAttribute('data-game-over') === 'true') return;
       credit((event as CustomEvent<BronzeSale>).detail);
     }
     window.addEventListener("bbl-fund-pickup", collect);
@@ -613,6 +619,7 @@ export default function VenusFund() {
       ref={dialog}
       id="fund-decision"
       data-phase={phase}
+      data-chapter={fund.decision === "INVEST" ? "2" : "1"}
       data-cinematic-overlay={phase === "decision" && (ending === "results" || ending === "question") ? ending : undefined}
       data-cinematic-certificate={certificateVisible ? "" : undefined}
       aria-labelledby="fund-question"

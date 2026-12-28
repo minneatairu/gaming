@@ -6,6 +6,7 @@ export default function InteractionPrompt() {
       hidden
       aria-live="polite"
     >
+      <span className="world-prompt-name" data-prompt-name="" hidden />
       <button type="button" className="world-prompt-action" data-prompt-primary="">
         <kbd className="world-prompt-key" data-prompt-key="" />
         <span className="world-prompt-label" data-prompt-label="" />

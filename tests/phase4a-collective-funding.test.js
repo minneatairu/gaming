@@ -1,3 +1,4 @@
+import { createChapterTimer, renderChapterTimer } from '../public/episode-one/chapter-timer.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -323,9 +324,10 @@ test('Phase 4A §1, §3, §6–7: HUD, dropdown, completion gating, and gameplay
   // Timer stops when Chapter I completes (bblCinematic active or fundDialog phase === 'decision'/'complete')
   const start = episodeOne.indexOf('function updateEpisodeTimecode() {');
   const fnSource = episodeOne.slice(start, episodeOne.indexOf('\n        }', start) + 10);
-  const el = { textContent: '00:00' };
+  const el = { textContent: '10:00', dataset: {}, setAttribute() {} };
+  const chapterTimer = createChapterTimer(); chapterTimer.start(); chapterTimer.advance(65);
   const ctx = {
-    exploring: false,
+    exploring: false, chapterTimer, renderChapterTimer,
     episodeTimecode: el,
     sceneEntry: { getAttribute: () => 'false' },
     episodeStartedAt: 0,
@@ -342,13 +344,13 @@ test('Phase 4A §1, §3, §6–7: HUD, dropdown, completion gating, and gameplay
   };
   vm.runInNewContext(fnSource, ctx);
   ctx.updateEpisodeTimecode();
-  assert.equal(el.textContent, '01:05');
+  assert.equal(el.textContent, '08:55');
 
   // Completing the mission freezes the displayed timer even as sceneTime advances
   ctx.fundDialog.dataset.phase = 'decision';
   ctx.sceneTime = 180;
   ctx.updateEpisodeTimecode();
-  assert.equal(el.textContent, '01:05', 'timer must stop once Chapter I mission completes');
+  assert.equal(el.textContent, '08:55', 'timer must stop once Chapter I mission completes');
 });
 
 test('Phase 4A §5 & §8: Bronze achievability evaluation across all 1–5 beneficiary counts and dev-only testing controls', () => {

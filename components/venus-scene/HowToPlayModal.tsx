@@ -56,6 +56,8 @@ function GameplayGuide() {
           </li>
         ))}
       </ol>
+      <h2>Chapter I — Time limit</h2>
+      <p>You have 10 minutes of active gameplay to fund the selected BBLs. The countdown starts after the opening and tutorial, pauses in menus and the expanded map, and stops as soon as the funding target is reached. CUPIDs, outages and power-ups do not stop it. Reaching 00:00 ends the game with TIME&apos;S UP, independently of your remaining chances.</p>
       <h2>Power-ups</h2>
       <p>Hover or focus any slot in the bottom power-ups HUD to check its ability and unlock progress. Available slots light up in green and can be activated immediately during play. Each power-up lasts 15 seconds and can only be used once.</p>
       <ul>

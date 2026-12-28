@@ -43,7 +43,7 @@ export function createStylePreview(THREE, scene, renderer) {
     if (!height) return;
     canvas.width = Math.round(height * aspect);
     canvas.height = height;
-    const radius = Math.max(size.y * .64, Math.hypot(size.x, size.z) * .63 / aspect);
+    const radius = Math.max(size.y * .56, Math.hypot(size.x, size.z) * .58 / aspect);
     camera.top = radius;
     camera.bottom = -radius;
     camera.right = radius * aspect;
@@ -82,7 +82,7 @@ export function createStylePreview(THREE, scene, renderer) {
   return {
     frame, invalidate,
     showLook(customized) {
-      canvas.toggleAttribute('data-preview', customized);
+      canvas.toggleAttribute('data-preview', Boolean(model));
       if (!customized) angle = 0;
     },
     setModel(next, variant) {
@@ -91,6 +91,7 @@ export function createStylePreview(THREE, scene, renderer) {
       canvas.remove();
       const portrait = document.querySelector('#venus-character [data-portrait="' + variant + '"]');
       model = portrait ? next : null;
+      canvas.toggleAttribute('data-preview', Boolean(model));
       if (!portrait) return;
       portrait.append(canvas);
       portraitButton = portrait.closest('button');

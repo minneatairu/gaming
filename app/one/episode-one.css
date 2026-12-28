@@ -1164,7 +1164,7 @@ body[data-episode-screenshot="true"] :is(
     box-shadow: none;
     color: #f6efe4;
     font-family: var(--app-font);
-    font-size: 0.84rem;
+    font-size: clamp(1rem, 1.25vw, 1.125rem);
     font-weight: 700;
     line-height: 1;
     letter-spacing: 0.02em;
@@ -1219,15 +1219,15 @@ body[data-episode-screenshot="true"] :is(
     align-items: center;
     justify-content: center;
     flex: 0 0 auto;
-    min-width: 22px;
-    height: 22px;
+    min-width: 26px;
+    height: 26px;
     padding: 0 6px;
     border: 1.25px solid rgb(246 239 228 / 88%);
     border-radius: 4px;
     background: transparent;
     color: #f6efe4;
     font-family: var(--app-font);
-    font-size: 0.74rem;
+    font-size: .875rem;
     font-weight: 700;
     line-height: 1;
     letter-spacing: 0.04em;
@@ -1237,7 +1237,7 @@ body[data-episode-screenshot="true"] :is(
 }
 .world-prompt-secondary {
     gap: 7px;
-    font-size: 0.78rem;
+    font-size: clamp(.9375rem, 1.15vw, 1.0625rem);
     color: #fce7f3;
 }
 .world-prompt-secondary .world-prompt-key {
@@ -1359,7 +1359,7 @@ body[data-episode-screenshot="true"] :is(
     padding: 0;
     width: min(23rem, calc(100vw - 24px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)));
     color: #fed959;
-    font: 700 clamp(.78rem, 1vw, .95rem)/1.35 var(--app-font);
+    font: 700 clamp(.875rem, 1.1vw, 1.05rem)/1.45 var(--app-font);
     text-align: left;
     white-space: normal;
     text-shadow: none;
@@ -2270,7 +2270,9 @@ body[data-episode-screenshot="true"] #mission-guidance {
 }
 .auction-item {
     flex: none;
-    line-height: 1.5;
+    font-size: clamp(.875rem, 1.1vw, 1rem);
+    line-height: 1.6;
+    overflow-wrap: anywhere;
     max-height: max(4rem, calc(100dvh - 18rem));
     text-shadow: 0 1px 4px rgb(0 0 0 / 88%), 0 0 2px rgb(0 0 0 / 95%);
 }
@@ -4419,7 +4421,7 @@ body[data-pause-menu="open"] :is(
     line-height: 1.2;
 }
 .game-notices .game-notice-body {
-    margin-top: .14em;
+    margin-top: .25em;
     font-weight: 600;
     color: #f4e6d0;
 }
@@ -4452,9 +4454,10 @@ body[data-pause-menu="open"] :is(
     white-space: normal;
     pointer-events: auto;
 }
+#auction-targets { font-size: clamp(.875rem, 1.1vw, 1rem); line-height: 1.6; overflow-wrap: anywhere; }
 #auction-targets h2 { display: inline; margin: 0; font-size: 1.12em; }
 #auction-targets ol { margin: .4rem 0 0; padding-inline-start: 1rem; }
-#auction-targets li + li { margin-top: .2rem; }
+#auction-targets li + li { margin-top: .5rem; }
 #auction-targets li[data-collected],
 #auction-targets li[data-cupid-collected] { text-decoration: line-through; opacity: .65; }
 #auction-targets .auction-target-status {
@@ -5134,7 +5137,7 @@ body[data-pause-menu="open"] :is(
     font-weight: 500;
 }
 
-/* Five centered leopard-framed portraits in one row */
+/* Selected beneficiaries stay centered without growing to fill empty slots. */
 .sb2-portrait-row {
     --sb2-portrait-w: clamp(80px, min(19vw, 31dvh), 310px);
     --sb2-col-gap: clamp(8px, min(1.7vw, 3dvh), 32px);
@@ -5142,10 +5145,10 @@ body[data-pause-menu="open"] :is(
     list-style: none;
     margin: 0;
     padding: 0;
-    width: min(100%, calc(5 * var(--sb2-portrait-w) + 4 * var(--sb2-col-gap)));
-    display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-    align-items: start;
+    width: 100%;
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
     column-gap: var(--sb2-col-gap);
     row-gap: var(--sb2-row-gap);
     pointer-events: none;
@@ -5161,7 +5164,8 @@ body[data-pause-menu="open"] :is(
 
 .sb2-portrait-slot {
     min-width: 0;
-    grid-column: auto;
+    flex: 0 1 calc((100% - 4 * var(--sb2-col-gap)) / 5);
+    max-width: var(--sb2-portrait-w);
     display: flex;
     justify-content: center;
 }
@@ -7370,10 +7374,10 @@ dialog#tactical-map-dialog:not([open]) {
     display: flex; align-items: center; gap: 4px; max-width: 100%; padding: 0;
     border: 0; background: none; color: inherit; font: inherit; cursor: pointer;
 }
-.radio-expanded { display: flex; flex-direction: column; gap: 8px; width: 100%; }
+.radio-expanded { display: flex; flex-direction: column; gap: 4px; width: 100%; }
 .radio-ticker {
     display: grid; width: 100%; padding: 0; margin: 0; overflow: hidden;
-    border: 0; background: none; box-shadow: none; font: 500 .6875rem/1.45 var(--app-font);
+    border: 0; background: none; box-shadow: none; font: 300 .6875rem/1.45 "bc-alphapipe", sans-serif; font-style: normal;
     letter-spacing: 0; text-align: left; white-space: normal; overflow-wrap: anywhere;
     text-shadow: 0 1px 4px #000, 0 0 2px #000; cursor: pointer;
 }
@@ -7383,7 +7387,22 @@ dialog#tactical-map-dialog:not([open]) {
 .radio-ticker-outgoing { animation: radio-sentence-out 360ms cubic-bezier(.22,1,.36,1) both; }
 @keyframes radio-sentence-in { from { transform: translateY(110%); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
 @keyframes radio-sentence-out { from { transform: translateY(0); opacity: 1; } to { transform: translateY(-110%); opacity: 0; } }
-.radio-volume { display: block; width: 100%; min-width: 0; margin: 0; height: 16px; accent-color: #f4e6d0; cursor: pointer; }
+.radio-volume {
+    appearance: none; -webkit-appearance: none; display: block; width: 100%; min-width: 0;
+    height: 24px; margin: -5px 0; padding: 0; background: transparent;
+    border: 0; box-shadow: none; cursor: pointer;
+}
+.radio-volume::-webkit-slider-runnable-track {
+    height: 2px; border: 0; border-radius: 0; box-shadow: none;
+    background: linear-gradient(to right, #f4e6d0 0 var(--radio-level, 100%), #393735 var(--radio-level, 100%) 100%);
+}
+.radio-volume::-webkit-slider-thumb {
+    appearance: none; -webkit-appearance: none; width: 8px; height: 8px;
+    margin-top: -3px; border: 0; border-radius: 50%; background: #f4e6d0; box-shadow: none;
+}
+.radio-volume::-moz-range-track { height: 2px; border: 0; border-radius: 0; background: #393735; box-shadow: none; }
+.radio-volume::-moz-range-progress { height: 2px; border: 0; border-radius: 0; background: #f4e6d0; box-shadow: none; }
+.radio-volume::-moz-range-thumb { width: 8px; height: 8px; border: 0; border-radius: 50%; background: #f4e6d0; box-shadow: none; }
 .radio-toggle:focus-visible, .radio-ticker:focus-visible, .radio-volume:focus-visible { outline: 1px solid #f4e6d0; outline-offset: 3px; }
 @media (max-width: 760px) { .radio-toggle { gap: 3px; } }
 @media (prefers-reduced-motion: reduce) {
@@ -7392,3 +7411,19 @@ dialog#tactical-map-dialog:not([open]) {
 }
 [data-reduced-motion] .radio-ticker-incoming { animation: none; }
 [data-reduced-motion] .radio-ticker-outgoing { display: none; }
+
+#episode-timecode[data-urgency="warning"] { color: #fed959; }
+#episode-timecode[data-urgency="critical"] { color: #ef4444; }
+#episode-timecode[data-urgency="critical"][data-running="true"] { animation: chapter-timer-pulse 1.6s ease-in-out infinite; }
+@keyframes chapter-timer-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .72; } }
+#auction-game-over-reason { margin: 8px 0 20px; color: #ef4444; font: 700 clamp(1rem, 2vw, 1.5rem) var(--app-font); letter-spacing: .12em; text-align: center; }
+#auction-game-over-reason[hidden] { display: none; }
+@media (prefers-reduced-motion: reduce) { #episode-timecode[data-urgency="critical"][data-running="true"] { animation: none; } }
+[data-reduced-motion] #episode-timecode[data-urgency="critical"][data-running="true"] { animation: none; }
+
+/* Keep contextual names and actions in one readable, wrapping stack. */
+.world-prompt { max-width: min(26rem, calc(100vw - 24px)); white-space: normal; line-height: 1.35; text-shadow: 0 1px 4px #000, 0 0 7px rgb(0 0 0 / 85%); }
+.world-prompt-action { max-width: 100%; white-space: normal; line-height: 1.35; text-align: left; }
+.world-prompt-label { min-width: 0; overflow-wrap: anywhere; }
+.world-prompt-name { color: var(--auction-subtitle-yellow, #e0bf2a); font-size: clamp(1.4375rem, 2.65vw, 2.375rem); line-height: 1.2; overflow-wrap: anywhere; margin-bottom: 4px; pointer-events: none; }
+.world-prompt-name[hidden], .bronze-price[data-interaction-active] { display: none; }

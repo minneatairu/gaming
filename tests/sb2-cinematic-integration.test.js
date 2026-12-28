@@ -644,15 +644,15 @@ test('Shot 8 MissionBriefing renders cached 3D SB² portrait images in permanent
     ),
   );
 
-  // All 5 cached 3D portrait images appear in permanent order with zero SVG placeholders left.
+  // Only selected cached portraits appear, in their permanent order.
   assert.equal((html.match(/sb2-portrait-placeholder/g) || []).length, 0, 'cached 3D portraits must replace temporary SVG placeholders');
   for (let i = 1; i <= 5; i++) {
-    assert.ok(html.includes(`data:image/webp;base64,SB2_RENDER_${i}`), `expected cached 3D portrait #${i} in Shot 8`);
+    assert.equal(html.includes(`data:image/webp;base64,SB2_RENDER_${i}`), [1, 3, 5].includes(i), `cached portrait #${i} must appear only when selected`);
   }
   const memberIdsInOrder = [...html.matchAll(/data-member-id="([^"]+)"/g)].map(m => m[1]);
-  assert.deepEqual(memberIdsInOrder, ['sb2-venus', 'sb2-2', 'sb2-3', 'sb2-4', 'sb2-7']);
+  assert.deepEqual(memberIdsInOrder, ['sb2-venus', 'sb2-3', 'sb2-7']);
   assert.equal((html.match(/data-selected="true"/g) || []).length, 3);
-  assert.equal((html.match(/data-selected="false"/g) || []).length, 2);
+  assert.equal((html.match(/data-selected="false"/g) || []).length, 0);
   assert.equal((html.match(/data-illuminated="true"/g) || []).length, 3);
   assert.match(html, /<strong class="fund-shot8-count">3 BBLs<\/strong>/);
 

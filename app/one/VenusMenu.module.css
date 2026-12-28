@@ -89,7 +89,7 @@
 .pair > .medal {
   grid-column: 1 / -1;
   justify-self: center;
-  width: min(100%, calc((100% - var(--gap)) * 0.64));
+  width: min(100%, calc((100% - var(--gap)) * 0.70));
 }
 .pair {
   --link-gap: clamp(22px, 3.6dvh, 42px);
@@ -139,7 +139,7 @@
   grid-column: 1 / -1;
   container-type: inline-size;
   /* Match the enlarged portrait width so the animated link meets the oval rim cleanly. */
-  --portrait-width: min(100cqw, calc((100cqw - var(--gap)) * 0.64));
+  --portrait-width: min(100cqw, calc((100cqw - var(--gap)) * 0.70));
 }
 .link {
   position: absolute;
@@ -168,35 +168,14 @@
   font: 700 11px/1.2 var(--app-font);
   container-type: inline-size;
 }
-.head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 12px 17px 10px;
-  border-bottom: 1px solid;
-}
-.head p { margin: 0 8px; text-align: center; }
-.led {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #16b783;
-  box-shadow: 0 0 5px #16b783;
-  animation: pulse 2.4s ease-in-out infinite;
-}
-@keyframes pulse { 50% { opacity: .25; } }
-.menu .head button {
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  padding: 0;
-  border: 0;
-  background: none;
+.menu .reset {
+  display: grid; place-items: center; align-self: end;
+  width: 32px; height: 32px; margin-bottom: 5px; padding: 0;
+  border: 0; background: none;
 }
 .controls {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr)) 32px;
   gap: 10px;
   padding: 14px 16px 18px;
 }
@@ -241,14 +220,43 @@
 .menu .character button:focus-visible { outline: 2px solid #f4e6d0; outline-offset: 3px; }
 @container (max-width: 640px) {
   .controls {
-    grid-template-columns: 2fr 1fr 1fr;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) 28px;
     gap: 8px;
     padding-inline: 8px;
   }
-  .samples { gap: 4px; }
-  .samples button { width: min(43px, 12.5cqw - 8px); }
-  .head { padding-inline: 10px; }
+  .samples { gap: 3px; }
+  .samples button { width: min(43px, max(16px, 11cqw - 8px)); }
+  .menu .reset { width: 28px; height: 28px; margin-bottom: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .led, .link path, .medal[aria-pressed=true] .ring { animation: none; }
+  .link path, .medal[aria-pressed=true] .ring { animation: none; }
+}
+
+@media (max-height: 500px) {
+  .pair {
+    --link-gap: 16px;
+    width: min(var(--grid-width), calc((100dvh - 140px) * 360 / 440 / .70 + var(--gap)));
+  }
+  .character:not([hidden]) { padding-block: 4px; }
+  .controls { padding-block: 10px 12px; }
+}
+
+@media (min-height: 501px) and (max-height: 850px) {
+  .menu { padding-block: 8px; }
+  .character:not([hidden]) { padding-block: 4px; }
+  .pair {
+    --link-gap: 20px;
+    width: min(var(--grid-width), calc((100dvh - 132px) * 360 / 440 / .70 + var(--gap)));
+  }
+  .controls { padding-block: 8px 10px; }
+}
+
+@media (min-height: 501px) and (max-height: 790px) {
+  .menu { padding-block: 4px; }
+  .character:not([hidden]) { padding-block: 0; }
+  .pair {
+    --link-gap: 8px;
+    width: min(var(--grid-width), calc((100dvh - 90px) * 360 / 440 / .70 + var(--gap)));
+  }
+  .controls { padding-block: 2px 4px; }
 }

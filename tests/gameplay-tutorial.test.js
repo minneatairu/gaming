@@ -101,7 +101,7 @@ function runtimeFunction(name) {
 test('tutorial blocks both player and CUPID collection before penalties or funding can mutate', () => {
   const tutorial = createGameplayTutorial({ getStorage: storage });
   tutorial.enter({ funded: true });
-  const context = vm.createContext({ tutorial });
+  const context = vm.createContext({ tutorial, gameOver: false });
   vm.runInContext(runtimeFunction('attemptAuctionPickup') + '\n' + runtimeFunction('handleCupidCollectBronze'), context);
   // No auction, fund or penalty objects are supplied: touching one would fail.
   assert.equal(context.attemptAuctionPickup({ id: 'bronze' }), false);
@@ -134,7 +134,7 @@ test('the actual scene loop keeps traffic and ambient animation running while tu
   const guard = { model: { visible: true, position: { x: 0, z: 0 } }, state: 'resting', hasLanded: false,
     update(dt, guards, resting) { observed.resting.push(resting); } };
   const context = vm.createContext({
-    tutorial, gameOver: false, requestAnimationFrame: noop, streetAudio: null,
+    tutorial, chapterTimer: { advance: () => false }, gameOver: false, requestAnimationFrame: noop, streetAudio: null,
     sceneEntry: { isConnected: true, getAttribute: () => 'false' },
     sb2DevPreview: null, bblCinematic: null, introCinematic: null, introReplay: { open: false },
     fundDialog: { dataset: { phase: 'bbl' }, open: false },
