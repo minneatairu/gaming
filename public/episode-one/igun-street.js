@@ -5736,7 +5736,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   const letteringSample = [
     ...sayings,
     ...shortSayings,
-    'IGÙN STREET, 89.7 RESTITUTION FM THE VOICE OF UNCONDITIONAL RESTITUTION ON AIR HEART BEAT OF THE NATION U-0123456789',
+    'IGÙN STREET, 89.7 RESTITUTION FM THE VOICE OF UNCONDITIONAL RESTITUTION ON AIR U-0123456789',
   ].flat().join(' ');
   Promise.all([
     document.fonts?.load('700 48px "Stick No Bills"', letteringSample),
@@ -5919,15 +5919,10 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     ctx.lineWidth = 3;
     ctx.stroke();
 
-    ctx.fillStyle = '#147151';
-    ctx.fillRect(13, 18, 8, 22);
-    ctx.fillRect(29, 18, 8, 22);
     ctx.fillStyle = '#232827';
     ctx.textAlign = 'center';
     ctx.font = '800 26px "Stick No Bills", "Arial Narrow", sans-serif';
     ctx.fillText('IGÙN STREET', 128, 30);
-    ctx.font = '700 11px "Stick No Bills", "Arial Narrow", sans-serif';
-    ctx.fillText('HEART BEAT OF THE NATION', 128, 41);
 
     ctx.font = '800 50px "Stick No Bills", "Arial Narrow", sans-serif';
     ctx.textAlign = 'left';

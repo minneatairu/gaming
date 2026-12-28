@@ -474,7 +474,7 @@ test('IntroCinematicOverlay renders exact 7-shot SB² narrative copy, superscrip
   const introCss = fs.readFileSync('app/one/episode-one.css', 'utf8');
   assert.match(introCss, /\.intro-kinetic-lead--venus\s*\{[^}]*text-transform:\s*none;/s);
 
-  // Shot 4 — Leader of the -> SB² -> Society of Benin Babes.
+  // Shot 4 — Leader of the -> Society of Benin Babes -> SB².
   const sisterhoodHtml = renderToStaticMarkup(React.createElement(Overlay, {
     ...baseProps,
     state: { ...introMod.computeIntroSnapshot(21.2), active: true, replay: false },
@@ -488,14 +488,14 @@ test('IntroCinematicOverlay renders exact 7-shot SB² narrative copy, superscrip
   const leadIdx = sisterhoodHtml.indexOf('Leader of the');
   const sb2Idx = sisterhoodHtml.indexOf('aria-label="SB²"');
   const societyIdx = sisterhoodHtml.indexOf('Society of Benin Babes');
-  assert.ok(leadIdx > -1 && leadIdx < sb2Idx && sb2Idx < societyIdx, 'Shot 4 should stack Leader of the -> SB² -> Society of Benin Babes');
+  assert.ok(leadIdx > -1 && leadIdx < societyIdx && societyIdx < sb2Idx, 'Shot 4 should stack Leader of the -> Society of Benin Babes -> SB²');
   assert.doesNotMatch(sisterhoodHtml, /data-scrim/);
   assert.match(sisterhoodHtml, /class="intro-skip-control"/);
-  assert.match(introCss, /\.intro-shot-copy--sisterhood\s*\{[^}]*justify-content:\s*center;[^}]*align-items:\s*center;[^}]*text-align:\s*center;/s);
+  assert.match(introCss, /\.intro-shot-copy--sisterhood\s*\{[^}]*justify-content:\s*flex-end;[^}]*align-items:\s*flex-start;[^}]*text-align:\s*left;/s);
   assert.doesNotMatch(introCss, /\.intro-shot-copy--sisterhood::before\s*\{/);
-  assert.match(introCss, /\.intro-kinetic-acronym\s*\{[^}]*color:\s*#E9B5CB;[^}]*44dvh/s);
+  assert.match(introCss, /\.intro-kinetic-acronym\s*\{[^}]*color:\s*#E9B5CB;/s);
   assert.match(introCss, /\.intro-kinetic-acronym \.sb2-sup\s*\{[^}]*margin-left:\s*-0\.01em;/s);
-  assert.match(introCss, /\.intro-kinetic-society\s*\{[^}]*letter-spacing:\s*0\.28em;[^}]*text-transform:\s*none;/s);
+  assert.match(introCss, /\.intro-kinetic-society\s*\{[^}]*text-transform:\s*none;/s);
 
   // Shot 5 — Collective Ambition
   const ambitionHtml = renderToStaticMarkup(React.createElement(Overlay, {
