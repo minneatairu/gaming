@@ -3087,7 +3087,7 @@ body[data-pause-menu="open"] :is(
     filter: grayscale(100%);
     background:
         radial-gradient(ellipse at center, transparent 30%, rgb(0 0 0 / 62%) 70%, rgb(0 0 0 / 98%) 100%),
-        #080707 url("https://www.dropbox.com/scl/fi/1v2xe2wfj87kc6srmoud9/background2.jpeg?rlkey=7m8wdsq7d9psoh9n0mtlzgrl5&raw=1") center / cover;
+        #080707 url("/leopard-fur-title.webp") center / cover;
 }
 .prologue-page {
     position: relative;
@@ -5452,6 +5452,7 @@ body[data-pause-menu="open"] :is(
     display: inline-flex;
     align-items: flex-start;
     justify-content: flex-start;
+    margin-top: clamp(-14px, -1.3dvh, -7px);
     color: #faf4e8;
     letter-spacing: -0.055em;
 }
@@ -5471,6 +5472,8 @@ body[data-pause-menu="open"] :is(
 }
 .intro-kinetic-word--bronze {
     font-size: clamp(2.9rem, min(9.8vw, 17dvh), 9.4rem);
+    /* The display font leaves more empty space above its glyphs than the smaller lines. */
+    margin-top: clamp(-24px, -2dvh, -12px);
 }
 .intro-kinetic-word[data-visible="true"] {
     opacity: 1;
@@ -6703,6 +6706,7 @@ dialog#tactical-map-dialog:not([open]) {
 .mission--hold .mission-support {
     margin: 0;
     font-size: clamp(1.3rem, min(3vw, 4.4dvh), 3rem);
+    font-weight: 800;
     line-height: 1.18;
 }
 .mission--hold .mission-amount {
