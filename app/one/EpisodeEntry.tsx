@@ -93,7 +93,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
   }, [screen]);
 
   const [started, setStarted] = useState(false);
-  // Keep the same inert scene mounted across title preload, cinematic, HOLD, reconsideration, and gameplay.
+  // Keep the same scene mounted across the cinematic, HOLD, reconsideration, and gameplay.
   const [preparing, setPreparing] = useState(false);
   const preparedScene = useRef<Promise<EpisodeSceneApi> | null>(null);
   const introScenePromise = useRef<Promise<EpisodeSceneApi> | null>(null);
@@ -108,31 +108,6 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
   const [countComplete, setCountComplete] = useState(false);
   const [sceneError, setSceneError] = useState<string | null>(null);
   const [loadAttempt, setLoadAttempt] = useState(0);
-
-  // Preload Igùn Street in the background once the initial title-screen assets settle
-  // so we don't collide with Next.js chunk downloads and trip proxy burst rate limits (429).
-  useEffect(() => {
-    if (preparing) return;
-    let settleTimer: number | undefined;
-    const schedulePreload = (delayMs: number) => {
-      window.clearTimeout(settleTimer);
-      settleTimer = window.setTimeout(() => setPreparing(true), delayMs);
-    };
-    const readyState = typeof document !== 'undefined' ? document.readyState : 'complete';
-    if (readyState === 'complete') {
-      schedulePreload(750);
-    } else {
-      const onLoad = () => schedulePreload(750);
-      window.addEventListener('load', onLoad, { once: true });
-      // Fallback in case load event already fired or is delayed by external media.
-      schedulePreload(2200);
-      return () => {
-        window.removeEventListener('load', onLoad);
-        window.clearTimeout(settleTimer);
-      };
-    }
-    return () => window.clearTimeout(settleTimer);
-  }, [preparing]);
 
   useEffect(() => {
     if (!preparing || preparedScene.current) return;

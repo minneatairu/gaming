@@ -137,8 +137,7 @@ type ZeroPortalProps = {
   reduced: boolean;
 };
 
-const LEOPARD_TEXTURE_URL =
-  'https://www.dropbox.com/scl/fi/1v2xe2wfj87kc6srmoud9/background2.jpeg?rlkey=7m8wdsq7d9psoh9n0mtlzgrl5&raw=1';
+const LEOPARD_TEXTURE_URL = '/leopard-fur-title.webp';
 
 function computeYearLayout(w: number, h: number) {
   const fontSize = Math.min(w * 0.34, h * 0.50, 440);
