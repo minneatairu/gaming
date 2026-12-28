@@ -4285,6 +4285,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
             if (!tutorial.suspended) advancePower(delta);
             const missionDelta = tutorial.missionDelta(delta);
             sceneTime += missionDelta;
+            if (missionDelta > 0 && sceneRoot.dataset.gameplayReady === 'true') powerHistory.start(!streetBlackout);
             powerHistory.advance(missionDelta);
             const timeExpired = chapterTimer.advance(missionDelta);
             updateEpisodeTimecode();
