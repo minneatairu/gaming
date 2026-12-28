@@ -1,0 +1,195 @@
+import { createRoofBalance } from './venus-roof-balance.js';
+// Visual pose only: the street player retains ownership of trajectory and contacts.
+export function createVenusJumpPose(THREE, root, visual) {
+  const bones = new Map();
+  visual.traverse(node => { if (node.isBone) bones.set(node.name.toLowerCase().replace(/[^a-z0-9]/g, '').replace(/^(mixamorig\d*|def|bip01)/, ''), node); });
+  const find = (...names) => names.map(n => bones.get(n)).find(Boolean);
+  const chains = ['left', 'right'].map(side => {
+    const suffix = side[0];
+    const part = (...names) => find(...names.flatMap(n => [n + suffix, side + n, suffix + n, n + side]));
+    return { thigh: part('thigh', 'thighstretch', 'upleg'), shin: part('legstretch', 'shin', 'shinstretch', 'leg', 'calf'), foot: part('foot'), arm: part('armstretch', 'upperarm', 'arm'), forearm: part('forearmstretch', 'forearm', 'lowerarm'), hand: part('hand') };
+  });
+  const chest = find('spine03x', 'spine02x', 'chest', 'spine2');
+  const hips = find('rootx', 'hips', 'pelvis');
+  let savedHips = null;
+  const saved = new Map();
+  const roofBalance = createRoofBalance();
+  const head = find('headx', 'head');
+  const previousPose = new Map();
+  let planted = null;
+  let seatTime = 0, seatBlend = 0, seatChoice = 0, seatHold = 0;
+  let age = 0, launch = 6.8, peak = 0, recovery = 0, intensity = 0;
+  const v = () => new THREE.Vector3();
+  const q = () => new THREE.Quaternion();
+  function aim(bone, child, direction, blend) {
+    if (!bone || !child) return;
+    root.updateMatrixWorld(true);
+    const current = child.getWorldPosition(v()).sub(bone.getWorldPosition(v())).normalize();
+    const target = direction.normalize().applyQuaternion(root.getWorldQuaternion(q()));
+    const rotation = q().setFromUnitVectors(current, target);
+    const parent = bone.parent.getWorldQuaternion(q());
+    const desired = parent.clone().invert().multiply(rotation).multiply(parent).multiply(bone.quaternion);
+    bone.quaternion.slerp(desired, blend);
+  }
+  return {
+    restore() { if (savedHips && hips) { hips.position.copy(savedHips); savedHips = null; } saved.forEach((rotation, bone) => bone.quaternion.copy(rotation)); saved.clear(); },
+    get seated() { return seatBlend > .01; },
+    get recovering() { return recovery > 0; },
+    apply({ delta, vault = null, seat = null, climb = null, airborne, jumped, landed = false, impactVelocity = 0, surfaceRelativeSpeed = 0, height = 0, riding = false, vehicle = null, vy, speed, reverse }) {
+      const eligible = Boolean(seat && riding && !airborne && !climb && speed < .1 && hips && chains.every(c => c.thigh && c.shin && c.foot));
+      seatTime = eligible ? seatTime + delta : 0;
+      if (eligible && seatHold <= 0) { seatChoice = Math.floor(Math.random() * (seat.spacious ? 4 : 3)); seatHold = 7 + Math.random() * 8; }
+      seatHold -= delta;
+      const targetSeat = eligible && seatTime > 5 && seatChoice !== 2 ? 1 : 0;
+      seatBlend += (targetSeat - seatBlend) * (1 - Math.exp(-(eligible ? 2 : 14) * delta));
+      if (jumped || airborne || !riding) seatBlend = 0;
+      const roof = roofBalance.update(delta, vehicle, riding && !airborne && !climb && speed < .1);
+      if (jumped) { recovery = 0; peak = height; planted = null; }
+      if (airborne) peak = Math.max(peak, height);
+      if (landed) {
+        intensity = Math.min(1, .15 + impactVelocity / 20 + Math.max(0, peak - height) / 16 + Math.min(.15, surfaceRelativeSpeed / 30));
+        recovery = .28 + intensity * .4;
+      }
+      const duration = .28 + intensity * .4;
+      const phase = recovery > 0 ? 1 - recovery / duration : 1;
+      const absorption = recovery > 0 ? Math.sin(Math.PI * Math.min(1, phase / .28) / 2) * (1 - Math.max(0, (phase - .28) / .72)) : 0;
+      const contact = !airborne && (recovery > 0 || Boolean(roof));
+      if (!airborne && !contact && !climb) { age = 0; peak = height; planted = null; previousPose.clear(); return; }
+      recovery = Math.max(0, recovery - delta * (speed > .1 ? 1.7 : 1));
+      if (jumped) { age = 0; launch = Math.max(6.8, vy); }
+      age += delta;
+      root.updateMatrixWorld(true);
+      // Anchors are relative to the player frame, which already follows the
+      // attached vehicle. Walking uses the current gait's foot placement.
+      if (contact && (!planted || speed > .1)) {
+        planted = chains.map(c => c.foot ? {
+          point: root.worldToLocal(c.foot.getWorldPosition(v())),
+          rotation: root.getWorldQuaternion(q()).invert().multiply(c.foot.getWorldQuaternion(q())),
+        } : null);
+      }
+      if (hips && chains[0].shin) {
+        savedHips = hips.position.clone();
+        const crouch = roof ? 0 : contact ? absorption * intensity * 3 : Math.max(0, 1 - age / .12);
+        if (roof) hips.position.x += chains[0].shin.position.length() * (roof.weight - roof.lateral * .15) * roof.blend;
+        hips.position.y -= chains[0].shin.position.length() * .08 * crouch;
+      }
+      for (const bone of [chest, head, ...chains.flatMap(c => [c.thigh, c.shin, c.foot, c.arm, c.forearm])]) if (bone) saved.set(bone, bone.quaternion.clone());
+      const blend = roof ? roof.blend : contact ? Math.min(1, recovery / .12) : Math.min(1, age / .075);
+      const ascent = contact ? absorption * intensity * .3 : Math.max(0, Math.min(1, vy / launch));
+      const tuck = roof ? .7 : contact ? absorption * (.2 + intensity * .65) : Math.max(.12, .45 * Math.max(0, 1 - age / .12), 1 - Math.abs(vy) / launch) * (launch > 8 ? 1 : .72);
+      const drive = Math.min(1, speed / 4.8) * (reverse ? -1 : 1);
+      if (chest) {
+        const parent = chest.parent.getWorldQuaternion(q());
+        const axis = v().set(1, 0, 0).applyQuaternion(root.getWorldQuaternion(q())).applyQuaternion(parent.invert());
+        chest.quaternion.premultiply(q().setFromAxisAngle(axis, -(.18 * drive + (contact ? absorption * intensity * .3 : 0)) * blend));
+      }
+      chains.forEach((c, i) => {
+        const asym = i ? .9 : 1.1;
+        if (!roof) aim(c.thigh, c.shin, v().set(0, -1 + tuck * .65, tuck * asym + drive * .12), blend);
+        if (!roof) aim(c.shin, c.foot, v().set(0, -1, -tuck * 1.5 * asym), blend);
+        aim(c.arm, c.forearm, v().set((i ? -.22 : .22) * (contact ? 1 + intensity + (riding ? .3 : 0) : 1), -.65, .3 + ascent * .55 + drive * .15), blend);
+        aim(c.forearm, c.hand, v().set(0, -.2 + ascent * .65, .8), blend);
+      });
+      if (roof) {
+        if (chest) {
+          chest.quaternion.multiply(q().setFromAxisAngle(v().set(1, 0, 0), roof.forward + roof.breath - (roof.posture === 2 ? .12 : .04)));
+          chest.quaternion.multiply(q().setFromAxisAngle(v().set(0, 0, 1), -roof.lateral - roof.weight));
+        }
+        if (head) head.quaternion.multiply(q().setFromAxisAngle(v().set(0, 1, 0), roof.gaze * roof.blend));
+        chains.forEach((c, i) => {
+          const resting = roof.posture === 0 || (roof.posture === 1 && i === 0);
+          aim(c.arm, c.forearm, v().set((i ? -.18 : .18) * (1 + roof.alert * 3), -1, resting ? .35 : .08), roof.blend);
+          aim(c.forearm, c.hand, v().set(0, resting ? -.25 : -.85, resting ? .8 : .2), roof.blend * (1 - roof.alert * .5));
+        });
+      }
+      if (vault && !climb) {
+        const support = Math.max(0, 1 - Math.abs(vault.progress - .4) / .22);
+        chains.forEach((c, i) => {
+          if (vault.kind === 'one-hand' && i === 1) return;
+          if (!c.arm || !c.forearm || !c.hand) return;
+          root.updateMatrixWorld(true);
+          const target = vault.target.clone().sub(c.arm.getWorldPosition(v())).applyQuaternion(root.getWorldQuaternion(q()).invert());
+          aim(c.arm, c.forearm, target, support);
+          root.updateMatrixWorld(true);
+          aim(c.forearm, c.hand, vault.target.clone().sub(c.forearm.getWorldPosition(v())).applyQuaternion(root.getWorldQuaternion(q()).invert()), support);
+          aim(c.thigh, c.shin, v().set(vault.kind === 'side' ? .45 : 0, -.2, vault.kind === 'step' && i ? .3 : 1), support);
+          aim(c.shin, c.foot, v().set(0, -.5, -.9), support);
+        });
+      }
+      if (climb) {
+        const reach = Math.min(1, climb.progress / .18);
+        chains.forEach((c, i) => {
+          if (!c.arm || !c.forearm || !c.hand) return;
+          root.updateMatrixWorld(true);
+          const grip = climb.target.clone().add(v().set(i ? -.18 : .18, 0, 0).applyQuaternion(root.getWorldQuaternion(q())));
+          const local = direction => direction.applyQuaternion(root.getWorldQuaternion(q()).invert());
+          const shoulder = c.arm.getWorldPosition(v());
+          const elbow = c.forearm.getWorldPosition(v());
+          const hand = c.hand.getWorldPosition(v());
+          const upper = shoulder.distanceTo(elbow), lower = elbow.distanceTo(hand);
+          const line = grip.clone().sub(shoulder);
+          const length = Math.max(Math.abs(upper - lower) + 1e-5, Math.min(upper + lower - 1e-5, line.length()));
+          line.normalize();
+          const outward = v().set(i ? -1 : 1, -.3, 0).applyQuaternion(root.getWorldQuaternion(q()));
+          outward.addScaledVector(line, -outward.dot(line)).normalize();
+          const along = (upper * upper - lower * lower + length * length) / (2 * length);
+          const elbowTarget = shoulder.clone().addScaledVector(line, along).addScaledVector(outward, Math.sqrt(Math.max(0, upper * upper - along * along)));
+          aim(c.arm, c.forearm, local(elbowTarget.sub(shoulder)), reach);
+          root.updateMatrixWorld(true);
+          aim(c.forearm, c.hand, local(grip.sub(c.forearm.getWorldPosition(v()))), reach);
+          aim(c.thigh, c.shin, v().set(0, -.3, i ? .35 : .95), reach);
+          aim(c.shin, c.foot, v().set(0, -1, i ? -.2 : -.8), reach);
+        });
+      }
+      if (seat && seatBlend > .01 && hips) {
+        root.updateMatrixWorld(true);
+        const hipTarget = seat.target.clone();
+        // The pelvis remains on the moving roof edge; bone lengths are unchanged.
+        hipTarget.y += chains[0].shin.position.length() * .025;
+        hips.position.lerp(hips.parent.worldToLocal(hipTarget), seatBlend);
+        const relativeYaw = seat.yaw - root.rotation.y;
+        const outward = v().set(Math.sin(relativeYaw), 0, Math.cos(relativeYaw));
+        chains.forEach((c, i) => {
+          const folded = seat.spacious && seatChoice === 3 && i === 1;
+          aim(c.thigh, c.shin, outward.clone().multiplyScalar(folded ? .5 : 1).add(v().set(0, -.04, 0)), seatBlend);
+          aim(c.shin, c.foot, folded ? outward.clone().multiplyScalar(-.7).add(v().set(0, -.4, 0)) : v().set(0, -1, 0), seatBlend);
+          aim(c.arm, c.forearm, v().set(i ? -.2 : .2, -1, seatChoice === 0 ? -.15 : .25), seatBlend);
+          aim(c.forearm, c.hand, v().set(0, -1, seatChoice === 0 ? -.2 : .4), seatBlend);
+        });
+        if (chest) chest.quaternion.multiply(q().setFromAxisAngle(v().set(0, 1, 0), Math.atan2(Math.sin(relativeYaw), Math.cos(relativeYaw)) * seatBlend * .6));
+      }
+      // Carry the last airborne sample into impact instead of snapping back to
+      // the underlying idle clip at contact.
+      saved.forEach((_, bone) => {
+        const previous = previousPose.get(bone);
+        if (previous) bone.quaternion.copy(previous.clone().slerp(bone.quaternion, 1 - Math.exp(-24 * delta)));
+        previousPose.set(bone, bone.quaternion.clone());
+      });
+      if (contact && planted && seatBlend < .01) chains.forEach((c, i) => {
+        const anchor = planted[i];
+        if (!anchor || !c.thigh || !c.shin || !c.foot) return;
+        root.updateMatrixWorld(true);
+        const hip = c.thigh.getWorldPosition(v());
+        const knee = c.shin.getWorldPosition(v());
+        const foot = c.foot.getWorldPosition(v());
+        const a = hip.distanceTo(knee), b = knee.distanceTo(foot);
+        if (a < 1e-6 || b < 1e-6) return;
+        const target = root.localToWorld(anchor.point.clone());
+        const line = target.clone().sub(hip);
+        const length = Math.min(a + b - 1e-6, Math.max(Math.abs(a - b) + 1e-6, line.length()));
+        line.normalize();
+        const forward = v().set(0, 0, 1).applyQuaternion(root.getWorldQuaternion(q()));
+        forward.addScaledVector(line, -forward.dot(line)).normalize();
+        const along = (a * a - b * b + length * length) / (2 * length);
+        const bend = Math.sqrt(Math.max(0, a * a - along * along));
+        const kneeTarget = hip.clone().addScaledVector(line, along).addScaledVector(forward, bend);
+        const localDirection = direction => direction.applyQuaternion(root.getWorldQuaternion(q()).invert());
+        aim(c.thigh, c.shin, localDirection(kneeTarget.sub(hip)), 1);
+        root.updateMatrixWorld(true);
+        aim(c.shin, c.foot, localDirection(target.sub(c.shin.getWorldPosition(v()))), 1);
+        root.updateMatrixWorld(true);
+        c.foot.quaternion.copy(c.foot.parent.getWorldQuaternion(q()).invert().multiply(root.getWorldQuaternion(q())).multiply(anchor.rotation));
+      });
+    },
+  };
+}

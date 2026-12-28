@@ -1,3 +1,4 @@
+import { createVenusJumpPose } from './venus-jump-pose.js';
 import { createPlayerGamepadInput } from './player-gamepad.js';
 import { createWalkFootsteps } from './walk-footsteps.js';
 import { createVenusProcessionPose } from './venus-procession-pose.js';
@@ -282,7 +283,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
   }
 
   const players = new Map();
-  const prepare = createPlayerPreparer({ THREE, silverEnvMap, createMetalEnvMap, applyRimGlow, applyCastFill, cupidColor });
+  const prepare = createPlayerPreparer({ THREE, silverEnvMap, createMetalEnvMap, applyRimGlow, applyCastFill, cupidColor, playerRoot: root });
 
   function loadFormAsset(key, onProgress) {
     if (loadSharedAsset && (key === 'B' || key === 'Q')) {
@@ -597,14 +598,16 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
       clearInput();
       held.clear();
     }
+    character.jumpPose?.restore();
     const { player } = motion;
     const wasRiding = !!player.ride;
-    let distance = 0, landed = false, hopped = false, doubleHopped = false;
+    let distance = 0, landed = false, hopped = false, doubleHopped = false, impactVelocity = 0, surfaceRelativeSpeed = 0;
     const count = Math.ceil(step / 0.025);
     for (let i = 0; i < count; i++) {
       const result = motion.step(step / count, held, jumpRequested, character.height / street.scale, constrainStep, character.variant === 'Q');
       jumpRequested = false;
       distance += result.distance;
+      if (result.landed) { impactVelocity = Math.max(impactVelocity, result.impactVelocity || 0); surfaceRelativeSpeed = result.surfaceRelativeSpeed || 0; }
       landed ||= result.landed;
       hopped ||= result.jumped;
       doubleHopped ||= result.doubleHop;
@@ -668,7 +671,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
       ? (distance > 0.001 ? 1 - 0.16 * levitationBlend : 1 - 0.42 * levitationBlend)
       : 1;
     const previousWalkTime = character.walk?.time;
-    character.mixer.update(step * tranceScale);
+    character.mixer.update(character.variant === 'B' && (motion.airborne || motion.climbing || (character.jumpPose?.recovering && distance < .001)) ? 0 : step * tranceScale);
     if (landed && ['B', 'Q'].includes(character.variant) && levitationBlend <= 0.2) onHeelStrike?.();
     else emitWalkFootsteps(previousWalkTime, step * tranceScale,
       ['B', 'Q'].includes(character.variant) && distance > 0 && !motion.airborne && levitationBlend <= 0.2);
@@ -705,6 +708,9 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
       reducedMotion: reducedMotion(),
     });
     alignShoesToGround();
+    const sittingEdge = motion.sittingEdge;
+    character.jumpPose?.apply({ vault: motion.vaulting ? { ...motion.vaulting, target: new THREE.Vector3(motion.vaulting.handTarget.x * street.scale, groundLevel + motion.vaulting.handTarget.y * street.scale, (street.entranceZ - motion.vaulting.handTarget.z) * street.scale) } : null, seat: sittingEdge ? { ...sittingEdge, target: new THREE.Vector3(sittingEdge.x * street.scale, groundLevel + sittingEdge.y * street.scale, (street.entranceZ - sittingEdge.z) * street.scale), yaw: Math.PI - sittingEdge.yaw } : null, delta: step, climb: motion.climbing ? { progress: motion.climbing.progress, target: new THREE.Vector3(motion.climbing.handTarget.x * street.scale, groundLevel + motion.climbing.handTarget.y * street.scale, (street.entranceZ - motion.climbing.handTarget.z) * street.scale) } : null, airborne: motion.airborne, jumped: hopped, landed, impactVelocity, surfaceRelativeSpeed, height: motion.footHeight(), riding: Boolean(player.ride), vehicle: player.ride, vy: player.vy, speed: distance / Math.max(step, .001), reverse: player.reverse });
+    if (!motion.airborne && !character.jumpPose?.seated && (character.jumpPose?.recovering || player.ride)) alignShoesToGround();
     if (character.variant === 'Q') {
       if (hopped) character.squash.set(0.8, 1.28, 0.8);
       if (doubleHopped) { character.spin = 0; character.spinning = true; }
@@ -734,6 +740,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
       const threat = typeof getThreatContext === 'function' ? getThreatContext() : null;
       const headTrackingEnabled = Boolean(
         threat?.enabled &&
+        !player.ride &&
         !entranceCamera &&
         gumZoomBlend < 0.01 &&
         levitationBlend < 0.25 &&
@@ -903,6 +910,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
   }
 
   function poseForCinematic(position, yaw, delta, visible = true, walking = false, options = {}) {
+    character?.jumpPose?.restore();
     if (options?.processionTime == null) clearProcessionPose();
     else processionPose?.restore();
     const {
@@ -1064,7 +1072,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
 
 
 // The prologue uses the same visual and animation setup without installing gameplay controls.
-export function createPlayerPreparer({ THREE, silverEnvMap, createMetalEnvMap, applyRimGlow, applyCastFill, walkerMaterial, cupidColor }) {
+export function createPlayerPreparer({ THREE, silverEnvMap, createMetalEnvMap, applyRimGlow, applyCastFill, walkerMaterial, cupidColor, playerRoot = null }) {
   let gold;
 
   return function prepare(model, animations, variant) {
@@ -1231,6 +1239,7 @@ export function createPlayerPreparer({ THREE, silverEnvMap, createMetalEnvMap, a
     }
     return {
       variant,
+      jumpPose: variant === 'B' && playerRoot ? createVenusJumpPose(THREE, playerRoot, motionVisual) : null,
       height: playerHeight,
       footprint: playerFootprint(variant, (bounds.max.x - bounds.min.x) * visual.scale.x,
         (bounds.max.z - bounds.min.z) * visual.scale.z, playerHeight),

@@ -29,6 +29,8 @@ export function createStreetPlayer({
     third: { elevation: worldScale >= 14 ? 0.17 : worldScale >= 10 ? 0.2 : worldScale > 7 ? 0.24 : 0.28, distance: thirdBaseDistance },
     shoulder: { elevation: 0.1, distance: 3.8 * cameraScale },
   };
+  const vehicleMotion = new WeakMap();
+  let climb = null, vault = null;
   let jumpsLeft = 2, glideX = 0, glideZ = 0;
   let perspective = 'third',
     orbitYaw = 0,
@@ -85,6 +87,7 @@ export function createStreetPlayer({
       running: false,
       reverse: false,
     });
+    climb = null; vault = null;
     orbitYaw = yaw;
     resetCameraBoom();
   }
@@ -218,9 +221,66 @@ export function createStreetPlayer({
     const depth = roofOverlap(x, z, foot);
     return depth > 0 && depth >= roofOverlap(player.x, player.z, foot);
   }
+  function climbPoint(v, u, w) {
+    return { x: v.x + u * Math.cos(v.a) + w * Math.sin(v.a), z: v.z - u * Math.sin(v.a) + w * Math.cos(v.a) };
+  }
+  function beginClimb(actorHeight) {
+    if (player.ride) return;
+    for (const vehicle of traffic) {
+      if (vehicle.remove || !['bus', 'keke'].includes(vehicle.type)) continue;
+      const rise = vehicleTop(vehicle) - footHeight();
+      if (rise < actorHeight * .65 || rise > actorHeight * 1.6) continue;
+      const [u, w] = roofLocal(vehicle, player.x, player.z);
+      const half = (vehicle.type === 'bus' ? .76 : .45) * vehicleVisualScale;
+      const rear = (vehicle.type === 'bus' ? -1.25 : -.45) * vehicleVisualScale;
+      const front = (vehicle.type === 'bus' ? 1.72 : .85) * vehicleVisualScale;
+      const edgeU = C(u, -half, half), edgeW = C(w, rear, front);
+      const edge = climbPoint(vehicle, edgeU, edgeW);
+      const distance = Math.hypot(edge.x - player.x, edge.z - player.z);
+      if (distance < .05 || distance > .8 || ((edge.x - player.x) * Math.sin(player.a) + (edge.z - player.z) * Math.cos(player.a)) / distance < .35) continue;
+      const targetU = C(edgeU, -half * .55, half * .55), targetW = C(edgeW, rear * .65, front * .65);
+      const target = climbPoint(vehicle, targetU, targetW);
+      if (roofCargoHeight(vehicle, targetU, targetW) > .05 || !clear(target.x, target.z, vehicleTop(vehicle)) || traffic.some(other => other !== vehicle && !other.remove && vehicleTop(other) > vehicleTop(vehicle) - .1 && pedClearance(other, other.x, other.z, other.a, target.x, target.z) < 0)) continue;
+      climb = { vehicle, u, w, targetU, targetW, edgeU, edgeW, startHeight: footHeight() - vehicleTop(vehicle), elapsed: 0, duration: .55 + rise * .13, progress: 0 };
+      player.vy = 0;
+      return;
+    }
+  }
+  function advanceClimb(dt, held) {
+    const c = climb, v = c.vehicle;
+    const target = climbPoint(v, c.targetU, c.targetW);
+    if (v.remove || !traffic.includes(v) || held.has('backward') || !clear(target.x, target.z, vehicleTop(v)) || roofCargoHeight(v, c.targetU, c.targetW) > .05) {
+      climb = null; player.vy = -1; return null;
+    }
+    c.elapsed += dt; c.progress = C(c.elapsed / c.duration, 0, 1);
+    const t = c.progress;
+    const pull = C((t - .15) / .7, 0, 1); const lift = pull * pull * (3 - 2 * pull);
+    const mount = C((t - .5) / .5, 0, 1); const shift = mount * mount * (3 - 2 * mount);
+    const point = climbPoint(v, c.u + (c.targetU - c.u) * shift, c.w + (c.targetW - c.w) * shift);
+    if (!clear(point.x, point.z, vehicleTop(v) + c.startHeight * (1 - lift))) {
+      climb = null; player.vy = -1; return null;
+    }
+    player.x = point.x; player.z = point.z;
+    setFootHeight(vehicleTop(v) + c.startHeight * (1 - lift));
+    const edge = climbPoint(v, c.edgeU, c.edgeW);
+    const facing = Math.atan2(target.x - point.x, target.z - point.z);
+    player.a = angle(player.a + angle(facing - player.a) * (1 - Math.exp(-12 * dt)));
+    c.handTarget = { x: edge.x, y: vehicleTop(v), z: edge.z };
+    player.vy = 0; player.walking = player.running = false;
+    if (t >= 1) { boardVehicle(v); climb = null; }
+    return { distance: 0, jumped: false, doubleHop: false, landed: t >= 1, impactVelocity: 1, surfaceRelativeSpeed: 0 };
+  }
   function step(dt, held, jumpRequested, actorHeight, constrainStep, quadruped = false) {
     traffic = vehicles();
+    for (const vehicle of traffic) {
+      const previous = vehicleMotion.get(vehicle);
+      vehicleMotion.set(vehicle, { x: vehicle.x, z: vehicle.z,
+        vx: previous && dt > 0 ? (vehicle.x - previous.x) / dt : 0,
+        vz: previous && dt > 0 ? (vehicle.z - previous.z) / dt : 0 });
+    }
     height = actorHeight;
+    if (!climb && !vault && jumpRequested && !quadruped && Math.hypot(player.vx || 0, player.vz || 0) < 3) beginClimb(actorHeight);
+    if (climb) { const result = advanceClimb(dt, held); if (result) return result; }
     carryRider();
     const oldAngle = player.a;
     const keys = Object.fromEntries([...held].map((k) => [k, true]));
@@ -278,6 +338,24 @@ export function createStreetPlayer({
       jumpsLeft = doubleHop ? 0 : 1;
       p.ride = null;
       jumped = true;
+      if (!quadruped && (dx || dz) && v >= 3) {
+        const flight = 2 * p.vy / gravity, range = v * flight;
+        for (const vehicle of traffic) {
+          if (vehicle.remove || vehicle === p.ride) continue;
+          const top = vehicleTop(vehicle), rise = top - prevFoot;
+          if (rise <= .2 || rise > actorHeight * .8) continue;
+          const along = (vehicle.x - p.x) * dx + (vehicle.z - p.z) * dz;
+          const across = Math.abs((vehicle.x - p.x) * dz - (vehicle.z - p.z) * dx);
+          const width = Math.abs(Math.cos(vehicle.a) * dx - Math.sin(vehicle.a) * dz) * vehicle.width + Math.abs(Math.sin(vehicle.a) * dx + Math.cos(vehicle.a) * dz) * vehicle.length;
+          if (!(width > 0) || along <= 0 || along > 2 || across > .6 || along + width > range * .8) continue;
+          const landingX = p.x + dx * (along + width + .7), landingZ = p.z + dz * (along + width + .7);
+          if (!clear(landingX, landingZ, prevFoot) || traffic.some(other => !other.remove && pedClearance(other, other.x, other.z, other.a, landingX, landingZ) < 0)) continue;
+          const crossing = along / v;
+          if (prevFoot + p.vy * crossing - .5 * gravity * crossing * crossing < top + .1) continue;
+          vault = { vehicle, elapsed: 0, duration: flight, kind: width < actorHeight * .5 ? 'one-hand' : Math.abs(Math.sin(p.a - vehicle.a)) > .7 ? 'side' : rise < actorHeight * .35 ? 'step' : 'two-hand' };
+          break;
+        }
+      }
       grounded = false;
     }
     let nextFoot = prevFoot;
@@ -285,6 +363,7 @@ export function createStreetPlayer({
       nextFoot = prevFoot + p.vy * dt - 0.5 * gravity * dt * dt;
       p.vy -= gravity * dt;
     }
+    const impactVelocity = Math.max(0, -p.vy);
     let ox = p.x,
       oz = p.z;
     if (quadruped) {
@@ -369,7 +448,19 @@ export function createStreetPlayer({
     p.running = running && p.walking;
     p.reverse = reverse;
     if (p.ride || p.y === 0 || (quadruped && p.vy === 0 && houseRoof(p.x, p.z) !== null)) jumpsLeft = 2;
-    return { distance, jumped, doubleHop, landed: !grounded && (!!p.ride || p.y === 0) };
+    if (vault) {
+      vault.elapsed += dt;
+      if (vault.vehicle.remove || !traffic.includes(vault.vehicle) || p.ride || p.y === 0 || vault.elapsed > vault.duration) vault = null;
+      else {
+        const [u, w] = roofLocal(vault.vehicle, p.x, p.z);
+        const point = climbPoint(vault.vehicle, C(u, -vault.vehicle.width * .4, vault.vehicle.width * .4), C(w, -vault.vehicle.length * .4, vault.vehicle.length * .4));
+        vault.handTarget = { ...point, y: vehicleTop(vault.vehicle) };
+        vault.progress = vault.elapsed / vault.duration;
+      }
+    }
+    const surface = p.ride ? vehicleMotion.get(p.ride) : null;
+    const surfaceRelativeSpeed = surface ? Math.hypot(p.vx - surface.vx, p.vz - surface.vz) : 0;
+    return { distance, jumped, doubleHop, impactVelocity, surfaceRelativeSpeed, landed: !grounded && (!!p.ride || p.y === 0) };
   }
   function cameraCast(start, end, boxes = cameraObstacles, radius = cameraRadius) {
     let delta = end.map((v, i) => v - start[i]),
@@ -522,6 +613,26 @@ export function createStreetPlayer({
     vehicleTop,
     cameraCast,
     vehicleCameraCast,
+    get sittingEdge() {
+      const vehicle = player.ride;
+      if (!vehicle || vehicle.remove || !['bus', 'keke'].includes(vehicle.type)) return null;
+      const [u, w] = roofLocal(vehicle, player.x, player.z);
+      const half = (vehicle.type === 'bus' ? .76 : .45) * vehicleVisualScale;
+      const side = u < 0 ? -1 : 1;
+      if (half - Math.abs(u) > height * .25 || roofCargoHeight(vehicle, u, w) > .02) return null;
+      const margin = height * .18;
+      const rear = (vehicle.type === 'bus' ? -1.25 : -.45) * vehicleVisualScale;
+      const front = (vehicle.type === 'bus' ? 1.72 : .85) * vehicleVisualScale;
+      if (w < rear + margin || w > front - margin) return null;
+      const edge = climbPoint(vehicle, side * half, w);
+      const legs = climbPoint(vehicle, side * (half + height * .38), w);
+      if (pedClearance(vehicle, vehicle.x, vehicle.z, vehicle.a, legs.x, legs.z) < 0 ||
+          !clear(legs.x, legs.z, vehicleTop(vehicle) - height * .5) ||
+          traffic.some(other => other !== vehicle && !other.remove && pedClearance(other, other.x, other.z, other.a, legs.x, legs.z) < 0)) return null;
+      return { vehicle, x: edge.x, y: vehicleTop(vehicle), z: edge.z, yaw: vehicle.a + side * Math.PI / 2, spacious: vehicle.type === 'bus' };
+    },
+    get vaulting() { return vault; },
+    get climbing() { return climb; },
     get lookAngles() { return { yaw: perspective === 'third' ? orbitYaw : player.a, pitch: presets[perspective].elevation }; },
     get perspective() {
       return perspective;

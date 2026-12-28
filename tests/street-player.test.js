@@ -516,3 +516,91 @@ test('the player key handler leaves E available to Bronze interaction and preser
   assert.equal(collections, 1);
   assert.deepEqual([...keys], ['KeyW', 'ArrowUp']);
 });
+
+test('landing telemetry retains descent speed after contact resets velocity', () => {
+  function drop(height) {
+    const m = fixture();
+    m.player.y = height;
+    m.player.vy = 0;
+    for (let i = 0; i < 300; i++) {
+      const result = m.step(.025, new Set(), false, 1.7);
+      if (result.landed) {
+        assert.equal(m.player.vy, 0);
+        assert.equal(m.player.y, 0);
+        return result.impactVelocity;
+      }
+    }
+    assert.fail('expected ground contact');
+  }
+  const light = drop(.5), medium = drop(2), heavy = drop(4);
+  assert.ok(light > 0 && medium > light && heavy > medium);
+});
+
+test('contextual climb follows a moving bus and repeated jump presses do not restart it', () => {
+  const bus = { type: 'bus', x: 0, z: 0, a: 0, width: 2, length: 4, roofHeight: 2.2 };
+  const m = fixture([bus]);
+  m.player.x = 1.25; m.player.a = -Math.PI / 2;
+  m.step(.025, new Set(), true, 1.7);
+  assert.ok(m.climbing);
+  const first = m.climbing.elapsed;
+  bus.z += .04;
+  m.step(.025, new Set(), true, 1.7);
+  assert.ok(m.climbing.elapsed > first);
+  assert.ok(m.player.z > 0);
+  for (let i = 0; i < 60 && m.climbing; i++) {
+    bus.z += .01;
+    m.step(.025, new Set(), true, 1.7);
+  }
+  assert.equal(m.climbing, null);
+  assert.equal(m.player.ride, bus);
+  close(m.footHeight(), 2.2);
+});
+
+test('backward input safely releases a climb and removed roofs cannot retain Venus', () => {
+  for (const removed of [false, true]) {
+    const bus = { type: 'bus', x: 0, z: 0, a: 0, width: 2, length: 4, roofHeight: 2.2 };
+    const m = fixture([bus]);
+    m.player.x = 1.25; m.player.a = -Math.PI / 2;
+    m.step(.025, new Set(), true, 1.7);
+    assert.ok(m.climbing);
+    bus.remove = removed;
+    m.step(.025, new Set(removed ? [] : ['backward']), false, 1.7);
+    assert.equal(m.climbing, null);
+    assert.equal(m.player.ride, null);
+    assert.ok(Number.isFinite(m.player.y));
+  }
+});
+
+test('edge sitting rejects roof centers, cargo and obstructed leg clearance', () => {
+  const bus = { type: 'bus', x: 0, z: 0, a: 0, width: 1.5, length: 4, roofHeight: 2.2 };
+  const m = fixture([bus], { pedClearance: (_v, _x, _z, _a, px) => Math.abs(px) - .75 });
+  m.setActorHeight(1.7);
+  m.player.ride = bus;
+  m.player.x = 0;
+  assert.equal(m.sittingEdge, null);
+  m.player.x = .7;
+  const seat = m.sittingEdge;
+  assert.ok(seat && seat.spacious);
+  close(seat.x, .76);
+  bus.x += 2; m.player.x += 2;
+  close(m.sittingEdge.x, 2.76);
+  bus.remove = true;
+  assert.equal(m.sittingEdge, null);
+});
+
+test('vault keeps the jump physics active and safely releases a removed target', () => {
+  const obstacle = { type: 'keke', x: 0, z: 1, a: 0, width: .8, length: .5, roofHeight: .6 };
+  const m = fixture([obstacle]);
+  m.player.vz = 4.8;
+  const result = m.step(.025, new Set(['forward', 'shift']), true, 1.7);
+  assert.equal(result.jumped, true);
+  assert.ok(m.vaulting);
+  assert.ok(m.player.vy > 0);
+  const elapsed = m.vaulting.elapsed;
+  m.step(.025, new Set(['forward', 'shift']), true, 1.7);
+  assert.ok(m.vaulting.elapsed > elapsed);
+  obstacle.remove = true;
+  m.step(.025, new Set(['forward', 'shift']), false, 1.7);
+  assert.equal(m.vaulting, null);
+  assert.ok(m.player.vy > 0);
+});
