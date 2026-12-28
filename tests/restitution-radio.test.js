@@ -164,7 +164,7 @@ it('renders one centered signal dot and three symmetric arc pairs, including dur
   for (const speaking of [true, false]) {
     const html = render({ speaking, offAir: false, analyser });
     assert.match(html, /data-transmitting="true"/);
-    assert.match(html, /data-powered="true"[^>]*role="status"[^>]*>.*NEPA · .*Power on/s);
+    assert.match(html, /data-powered="true"[^>]*aria-expanded="false"[^>]*>.*role="status".*NEPA · .*Power on/s);
     assert.equal((html.match(/<circle /g) || []).length, 1);
     const radioSvg = html.match(/<svg class="radio-signal"[^>]*>([\s\S]*?)<\/svg>/)?.[1] ?? '';
     const paths = [...radioSvg.matchAll(/<path d="([^"]+)"/g)].map(match => match[1]);
@@ -175,7 +175,7 @@ it('renders one centered signal dot and three symmetric arc pairs, including dur
   const outage = render({ speaking: true, offAir: true });
   assert.match(outage, /data-transmitting="false"/);
   assert.match(outage, /data-broadcast="off-air"/);
-  assert.match(outage, /data-powered="false"[^>]*role="status"[^>]*>.*NEPA · .*Power outage/s);
+  assert.match(outage, /data-powered="false"[^>]*aria-expanded="false"[^>]*>.*role="status".*NEPA · .*Power outage/s);
   assert.match(outage, /class="nepa-power-icon"[^>]*>[\s\S]*?stroke-width="2.1"/);
   assert.match(render({ speaking: true, offAir: false, paused: true }), /data-transmitting="false"/);
 });

@@ -5821,7 +5821,35 @@ body[data-pause-menu="open"] :is(
     letter-spacing: .02em;
     text-shadow: 0 1px 4px #000, 0 0 2px #000;
     white-space: nowrap;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    text-align: left;
+    font-family: inherit;
+    cursor: pointer;
 }
+.nepa-power-status:focus-visible { outline: 1px solid #f4e6d0; outline-offset: 3px; }
+.nepa-history-panel {
+    position: absolute;
+    bottom: calc(100% + 8px);
+    left: 0;
+    width: min(18rem, calc(100vw - 24px));
+    box-sizing: border-box;
+    padding: 12px 13px 9px;
+    color: #f4e6d0;
+    background: rgb(18 17 17 / 85%);
+    box-shadow: 0 4px 18px rgb(0 0 0 / 25%);
+    white-space: normal;
+    pointer-events: auto;
+}
+.nepa-history-panel h3 { margin: 0 0 10px; font-size: .72rem; font-weight: 800; letter-spacing: .04em; }
+.nepa-history-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0 0 7px; }
+.nepa-history-stats div { min-width: 0; }
+.nepa-history-stats dt { margin: 0 0 3px; color: #c9beb1; font-size: .58rem; line-height: 1.2; }
+.nepa-history-stats dd { margin: 0; font-size: .78rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.nepa-history-chart { display: block; width: 100%; height: auto; overflow: visible; }
+.nepa-history-chart text { fill: #c9beb1; font: 10px var(--app-font); }
+.nepa-history-grid { fill: none; stroke: rgb(244 230 208 / 17%); stroke-width: 1; }
 .nepa-power-icon { width: 13px; height: 13px; flex: 0 0 13px; margin-right: 5px; }
 .nepa-power-label { white-space: pre; }
 .nepa-power-state { margin-left: 2px; }
