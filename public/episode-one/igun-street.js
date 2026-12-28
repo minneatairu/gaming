@@ -1,7 +1,7 @@
 import { placeRearParking } from './rear-parking.js';
 import { createCupidTraffic } from './cupid-traffic.js';
 import { createStreetPlayer } from './street-player.js?v=seat-foot-support-v1';
-import { createStreetNavigation } from './street-navigation.js?v=world-scale-v3';
+import { createStreetNavigation } from './street-navigation.js?v=architecture-collision-v1';
 
 // Environment pass adapted from Igun Street Two Salon Posters.
 // The street faces +Z. Three's default camera faces -Z, so reflect Z on entry.
@@ -2160,12 +2160,22 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     }
     renderLettering();
 
-    // Solid exterior-only collision boxes (no accessible interior)
+    // Solid cores and portico supports leave the public deck open.
     const collisionBoxes = [
       // Main wings + rear station block
       [wingFrontX - 0.08, 0, cz - halfD - 0.08, rearX + 0.08, wingH + 0.35, cz + halfD + 0.08],
-      // Projecting central cylindrical rotunda & curved portico steps
-      [cx - rotundaR - 0.42, 0, cz - 2.65, wingFrontX + 0.2, rotundaH + 0.72, cz + 2.65],
+      [cx - .08, 0, cz - 2.6, rearX, rotundaH, cz + 2.6],
+      ...[-1, 1].map(dir => [7.75, 0, cz + dir * 3.42 - .36, 8.93, .72, cz + dir * 3.42 + .36]),
+      ...[-1.02, -.51, 0, .51, 1.02].map(ang => {
+        const [x, , z] = arcPt(cx, cz, 3.19, 0, ang);
+        return [x - .145, .62, z - .145, x + .145, 2.88, z + .145];
+      }),
+      ...Array.from({ length: 14 }, (_, i) => {
+        const [x, , z] = arcPt(cx, cz, 1.98, 0, 1.48 - i * 2.96 / 14);
+        const [X, , Z] = arcPt(cx, cz, 1.98, 0, 1.48 - (i + 1) * 2.96 / 14);
+        return [Math.min(x, X) - .08, .62, Math.min(z, Z) - .08, Math.max(x, X) + .08, 2.9, Math.max(z, Z) + .08];
+      }),
+      [doorX - .43, .62, cz + .72, doorX - .09, 1.04, cz + 1.64],
     ];
 
     return {
@@ -2179,6 +2189,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       rotundaX: cx,
       rotundaZ: cz,
       rotundaR,
+      porticoStepOuterR,
       frontX: cx - rotundaR,
       towerX: tx,
       towerZ: tz,
@@ -7221,12 +7232,57 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   function block(x, z, w, d) {
     obstacles.push([x - w / 2, z - d / 2, x + w / 2, z + d / 2]);
   }
+  const buildingColliders = [];
+  const verandaCeilings = [];
+  const solid = (x0, y0, z0, x1, y1, z1) => buildingColliders.push([
+    Math.min(x0, x1), y0, z0, Math.max(x0, x1), y1, z1,
+  ]);
   for (const h of houses) {
     if (h.isRestitutionFmSlot) continue;
-    block(h.x, h.z, h.w, h.d);
+    const { front, recess, screens, base, split } = h.veranda;
+    const back = h.x + h.side * h.w / 2;
+    const left = h.z - h.d / 2, right = h.z + h.d / 2;
+    const ceiling = h.veranda.two ? split - .10 : h.h - .15;
+    verandaCeilings.push([Math.min(front, recess), ceiling, left, Math.max(front, recess), ceiling + .22, right]);
+    const entry = h.cinematicEntrance;
+    if (entry) {
+      const doorLeft = entry.z - entry.width / 2, doorRight = entry.z + entry.width / 2;
+      solid(recess, 0, left, back, h.h, doorLeft);
+      solid(recess, 0, doorRight, back, h.h, right);
+      solid(entry.inside, 0, doorLeft, back, h.h, doorRight);
+      // The cinematic controls the glazed door. Keep its closed plane solid in gameplay.
+      solid(recess - .08, 0, doorLeft, recess + .08, entry.height, doorRight);
+    } else solid(recess, 0, left, back, h.h, right);
+    solid(front, .265, left, recess, h.h, left + .19);
+    solid(front, .265, right - .19, recess, h.h, right);
+    const bays = Math.max(2, Math.round((h.d - .4) / 2.35));
+    const columnX = front + h.side * .2;
+    for (let j = 0; j <= bays; j++) {
+      const z = left + .18 + j * (h.d - .36) / bays;
+      solid(columnX - .175, .265, z - .175, columnX + .175, split, z + .175);
+    }
+    for (const panel of screens[0]?.panels ?? []) {
+      const screen = screens[0];
+      solid(columnX - .12, base, panel.left, columnX + .12, screen.y0 + screen.rows * screen.ch + .085, panel.right);
+    }
   }
-  if (restitutionFm) {
-    for (const [x0, , z0, x1, , z1] of restitutionFm.collisionBoxes) obstacles.push([x0, z0, x1, z1]);
+  if (restitutionFm) buildingColliders.push(...restitutionFm.collisionBoxes);
+  for (const [x, , z, right, , end] of buildingColliders) obstacles.push([x, z, right, end]);
+
+  function pedestrianElevation(x, z) {
+    for (const h of houses) {
+      if (h.isRestitutionFmSlot || Math.abs(z - h.z) > h.d / 2) continue;
+      const inset = (x - h.veranda.front) * h.side;
+      if (inset >= -.18 && inset <= h.w) return .265 * Math.min(1, (inset + .18) / .18);
+    }
+    if (restitutionFm) {
+      const dx = restitutionFm.rotundaX - x, dz = z - restitutionFm.rotundaZ;
+      const radius = Math.hypot(dx, dz);
+      if (Math.abs(Math.atan2(dz, dx)) <= 1.38 && radius <= restitutionFm.porticoStepOuterR) {
+        return .155 * Math.min(4, 1 + Math.floor((restitutionFm.porticoStepOuterR - radius) / .18));
+      }
+    }
+    return humpHeight(x, z);
   }
   for (const side of [-1, 1]) {
     block((side * (archInner + archOuter)) / 2, 0, archOuter - archInner, 2 * archDepth);
@@ -7569,13 +7625,13 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       cargoIndex,
       roofCargoHeight,
       vehicleVisualScale: VEHICLE_SCALE,
-      humpHeight,
+      humpHeight: pedestrianElevation,
       humpVehicleHeight,
       pedClearance,
       pedRadius,
       clear: playerNavigation.clear,
       overlapDepth: playerNavigation.overlapDepth,
-      roofBoxes: [...stalls.flatMap((s) => s.roofBoxes), ...entranceRoofBoxes],
+      roofBoxes: [...stalls.flatMap((s) => s.roofBoxes), ...entranceRoofBoxes, ...verandaCeilings],
       houseRoofs: [
         ...houses.filter(h => !h.isRestitutionFmSlot).map(h => ({ x: h.x, z: h.z, w: h.w, d: h.d, h: h.h })),
         ...(restitutionFm ? [{ x: restitutionFm.x, z: restitutionFm.z, w: restitutionFm.w, d: restitutionFm.d, h: restitutionFm.h }] : []),
@@ -7738,7 +7794,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   }
   function elevation(position) {
     const { x, z } = navigation.local(position);
-    return scale * humpHeight(x, z);
+    return scale * pedestrianElevation(x, z);
   }
   function nearSalonPoster(position, distance) {
     const { x, z } = navigation.local(position);
@@ -8433,6 +8489,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     inspectionViewClear,
     cinematicClinic, cinematicCamera, cinematicTrafficHeight, cinematicAvoidVehicle, setCinematicSightline,
     ...navigation,
+    collisionDebugGeometry: { buildingColliders, obstacles, entranceZ, playerRadius: playerNavigation.defaultRadius },
     mapGeometry,
     clinicMapPosition: clinic ? navigation.mapPosition({
       x: clinic.x * scale,

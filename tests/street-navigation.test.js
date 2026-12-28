@@ -105,3 +105,24 @@ test('vehicle pointers align with the cast and face the direction of travel', ()
     assert.ok(Math.cos(heading - direction) > 0.9999);
   }
 });
+
+test('a recessed veranda stays connected through its opening while its wall and posts remain solid', () => {
+  const navigation = createStreetNavigation(16, -11, [
+    [3.5, -.5, 5, 3.5], // recessed wall
+    [2, -.5, 3.5, -.3], [2, 3.3, 3.5, 3.5], // returns
+    [1.9, -.3, 2.2, .75], [1.9, 1.75, 2.2, 3.3], // screens
+  ], () => Infinity);
+  const toWorld = (x, z) => ({ x: x * 16, z: (-11 - z) * 16 });
+  for (const z of [1.13, 1.37]) {
+    const outside = toWorld(1.5, z), inside = toWorld(2.8, z);
+    assert.deepEqual(navigation.waypoint(outside, inside), inside);
+    assert.deepEqual(navigation.waypoint(inside, outside), outside);
+  }
+  assert.equal(navigation.clear(2.05, .5), false);
+  assert.equal(navigation.clear(3.55, 1.25), false);
+  const { positions } = navigation.floor(0);
+  const inside = toWorld(2.8, 1.25);
+  assert.ok(positions.some((x, i) => i % 12 === 0 &&
+    x <= inside.x && positions[i + 6] >= inside.x &&
+    positions[i + 2] <= inside.z && positions[i + 8] >= inside.z));
+});

@@ -53,22 +53,23 @@ export function createStreetNavigation(scale, entranceZ, obstacles, vehicleGap) 
     return { ...streetMapPosition(vehicle), heading: vehicle.a - Math.PI };
   }
 
-  // One-metre cell centres. Only keep cells reachable from the entrance.
-  const stride = east - west + 1;
-  const index = (x, z) => (z - south) * stride + x - west;
-  const xAt = (i) => (i % stride) + west;
-  const zAt = (i) => Math.floor(i / stride) + south;
+  // Half-metre fallback routes keep narrow openings reachable.
+  const gridStep = .5;
+  const stride = (east - west) / gridStep + 1;
+  const index = (x, z) => Math.round((z - south) / gridStep) * stride + Math.round((x - west) / gridStep);
+  const xAt = (i) => (i % stride) * gridStep + west;
+  const zAt = (i) => Math.floor(i / stride) * gridStep + south;
   const directions = [stride, -stride, 1, -1];
   let cells, reachable;
   function buildGrid() {
     if (cells) return;
-    reachable = new Uint8Array(stride * (north - south + 1));
+    reachable = new Uint8Array(stride * ((north - south) / gridStep + 1));
     cells = [index(0, entranceZ)];
     reachable[cells[0]] = 1;
     for (const i of cells) {
       for (const d of directions) {
         const n = i + d;
-        if (!reachable[n] && clear(xAt(n), zAt(n), 0.7)) {
+        if (!reachable[n] && clear(xAt(n), zAt(n))) {
           reachable[n] = 1;
           cells.push(n);
         }
@@ -78,7 +79,7 @@ export function createStreetNavigation(scale, entranceZ, obstacles, vehicleGap) 
   function nearest(position) {
     buildGrid();
     const { x, z } = local(position);
-    const i = index(Math.round(x), Math.round(z));
+    const i = index(x, z);
     if (x >= west && x <= east && reachable[i]) return i;
     let best = cells[0],
       distance = Infinity;
@@ -109,19 +110,19 @@ export function createStreetNavigation(scale, entranceZ, obstacles, vehicleGap) 
   }
   // Join adjacent cells into strips to keep Recast's input small.
   function floor(y) {
-    buildGrid();
-    const positions = [],
-      indices = [];
-    for (let z = south + 1; z < north; z++) {
-      for (let x = west + 1; x < east;) {
-        if (!reachable[index(x, z)]) {
-          x++;
-          continue;
-        }
-        const start = x;
-        while (reachable[index(x, z)]) x++;
-        const a = world(start - 0.5, z + 0.5),
-          b = world(x - 0.5, z - 0.5);
+    const positions = [], indices = [];
+    // Quarter-metre cells preserve veranda passages the patrol grid skips.
+    const cell = .25;
+    const columns = Math.floor((east - west) / cell);
+    for (let z = south + cell / 2; z < north; z += cell) {
+      for (let column = 0; column < columns;) {
+        const xAtColumn = i => west + (i + .5) * cell;
+        const open = i => clear(xAtColumn(i), z, defaultRadius);
+        if (!open(column)) { column++; continue; }
+        const start = column;
+        while (column < columns && open(column)) column++;
+        const a = world(west + start * cell, z + cell / 2);
+        const b = world(west + column * cell, z - cell / 2);
         const k = positions.length / 3;
         positions.push(a.x, y, a.z, a.x, y, b.z, b.x, y, b.z, b.x, y, a.z);
         indices.push(k, k + 1, k + 2, k, k + 2, k + 3);
@@ -219,5 +220,5 @@ export function createStreetNavigation(scale, entranceZ, obstacles, vehicleGap) 
     }
     return smooth;
   }
-  return { clear, overlapDepth, canWalk, floor, patrol, waypoint, cinematicRoute, mapPosition, vehicleMarker, local };
+  return { defaultRadius, clear, overlapDepth, canWalk, floor, patrol, waypoint, cinematicRoute, mapPosition, vehicleMarker, local };
 }
