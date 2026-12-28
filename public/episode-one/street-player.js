@@ -21,7 +21,10 @@ export function createStreetPlayer({
   cameraObstacles,
   jumpBoost = () => 0,
   worldScale = 6.5,
+  jumpTuning = {},
 }) {
+  const { lowHeightRatio = .45, highHeightScale = 1, doubleTapSeconds = .3, flipSeconds = .48 } = jumpTuning;
+  let upgrade = null, flip = null;
   const cameraScale = 6.5 / (Number.isFinite(worldScale) && worldScale > 0 ? worldScale : 6.5);
   const speedScale = worldScale > 6.5 ? Math.pow(6.5 / worldScale, 0.35) : 1;
   const thirdBaseDistance = 7.8 * cameraScale;
@@ -87,7 +90,7 @@ export function createStreetPlayer({
       running: false,
       reverse: false,
     });
-    climb = null; vault = null;
+    climb = null; vault = null; upgrade = null; flip = null;
     orbitYaw = yaw;
     resetCameraBoom();
   }
@@ -270,7 +273,7 @@ export function createStreetPlayer({
     if (t >= 1) { boardVehicle(v); climb = null; }
     return { distance: 0, jumped: false, doubleHop: false, landed: t >= 1, impactVelocity: 1, surfaceRelativeSpeed: 0 };
   }
-  function step(dt, held, jumpRequested, actorHeight, constrainStep, quadruped = false) {
+  function step(dt, held, jumpRequested, actorHeight, constrainStep, quadruped = false, keyboardTap = false) {
     traffic = vehicles();
     for (const vehicle of traffic) {
       const previous = vehicleMotion.get(vehicle);
@@ -317,7 +320,31 @@ export function createStreetPlayer({
     let prevFoot = footHeight(),
       grounded = !!p.ride || (p.vy <= 0 && (p.y <= 0.001 || (quadruped && houseRoof(p.x, p.z) !== null && footHeight() <= houseRoof(p.x, p.z) + 0.04))),
       jumped = false;
-    if (grounded) jumpsLeft = 2;
+    if (grounded) { jumpsLeft = 2; upgrade = null; flip = null; }
+    if (upgrade) upgrade.remaining -= dt;
+    if (!grounded && keyboardTap && jumpRequested && upgrade?.remaining >= 0) {
+      const rise = Math.max(0, prevFoot - upgrade.origin);
+      p.vy = Math.sqrt(Math.max(p.vy * p.vy, upgrade.highSpeed ** 2 - 2 * 11.5 * rise));
+      const apexTime = p.vy / 11.5;
+      const duration = Math.min(flipSeconds, apexTime * 1.35);
+      const start = Math.max(0, apexTime - duration * .5);
+      const end = start + duration + .1;
+      let safe = duration >= .25;
+      for (let t = start; safe && t <= end + .04; t += .04) {
+        const x = p.x + dx * v * t, z = p.z + dz * v * t;
+        const foot = prevFoot + p.vy * t - 5.75 * t * t;
+        const bottom = foot - actorHeight * .28;
+        safe = bottom > (houseRoof(x, z) ?? humpHeight(x, z)) &&
+          clear(x, z, bottom) && clear(x, z, foot + actorHeight * .35) &&
+          roofOverlap(x, z, bottom) === 0 &&
+          traffic.every(o => o.remove || bottom > vehicleTop(o) ||
+            pedClearance(o, o.x, o.z, o.a, x, z) > t * 6 + actorHeight * .3);
+      }
+      if (safe) flip = { elapsed: 0, start, duration };
+      upgrade = null;
+      vault = null;
+    }
+    if (flip) flip.elapsed += dt;
     const unit = 1;
     const gravity = quadruped ? 34 * unit : 11.5;
     if (quadruped) v = 5.5 * unit * speedScale * (running ? 1.8 : 1);
@@ -332,9 +359,11 @@ export function createStreetPlayer({
       const nearVehicle = nearTop > 0;
       const minVy = nearTop > 2.4 && !p.ride ? Math.sqrt(2 * gravity * (nearTop + 1.15)) : 0;
       const boostVy = !p.ride ? (jumpBoost?.() || 0) : 0;
+      const highSpeed = Math.max(minVy, (p.ride ? 5.6 : nearVehicle ? 9.2 : 6.8) * Math.sqrt(highHeightScale));
+      if (!quadruped && keyboardTap) upgrade = { remaining: doubleTapSeconds, origin: prevFoot, highSpeed };
       p.vy = quadruped
         ? Math.max(minVy, boostVy, (doubleHop ? 13 : nearVehicle && !p.ride ? 15.6 : 14.5) * unit)
-        : Math.max(minVy, boostVy, p.ride ? 5.6 : nearVehicle ? 9.2 : 6.8);
+        : Math.max(boostVy, keyboardTap ? (p.ride ? 5.6 : 6.8) * Math.sqrt(lowHeightRatio) : highSpeed);
       jumpsLeft = doubleHop ? 0 : 1;
       p.ride = null;
       jumped = true;
@@ -643,9 +672,14 @@ export function createStreetPlayer({
               break;
             }
           }
+          // Give the bent leg room to extend across the roof from the hip.
+          const supportU = side * (half - Math.min(height * .9, half * 1.3));
+          const support = climbPoint(vehicle, supportU, along);
+          const foldedSupport = bus && roofCargoHeight(vehicle, supportU, along) <= .02 &&
+            clear(support.x, support.z, roofY) ? { ...support, y: roofHeight(vehicle, supportU, along) } : null;
           if (!blockedPath) candidates.push({
             vehicle, ...climbPoint(vehicle, side * half, along), y: roofY,
-            yaw: vehicle.a + side * Math.PI / 2, spacious: bus, targetU, along, distance,
+            yaw: vehicle.a + side * Math.PI / 2, spacious: bus, foldedSupport, targetU, along, distance,
           });
         }
       }
@@ -668,6 +702,9 @@ export function createStreetPlayer({
     get sittingEdge() {
       const seat = this.findSittingEdge();
       return seat && seat.distance <= .12 ? seat : null;
+    },
+    get flipProgress() {
+      return flip && !player.ride && player.y > 0 ? C((flip.elapsed - flip.start) / flip.duration, 0, 1) : 0;
     },
     get vaulting() { return vault; },
     get climbing() { return climb; },
