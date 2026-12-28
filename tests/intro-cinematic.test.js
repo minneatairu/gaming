@@ -196,7 +196,7 @@ test('7-shot SB² opening cinematic spans 30-40s, transitions 2097 into Igùn St
   const startFov = camera.fov;
   const startYawAngle = Math.atan2(startCamPos.x - shot3EntryPose.pos.x, startCamPos.z - shot3EntryPose.pos.z);
   assert.ok(startCamPos.y < startTargetPos.y, 'Shot 3 should frame Venus from a slightly low angle');
-  assert.ok(Math.abs(startYawAngle) > 1.05 && Math.abs(startYawAngle) < 1.5,
+  assert.ok(Math.abs(startYawAngle) >= Math.PI / 6 && Math.abs(startYawAngle) <= Math.PI / 4,
     `Shot 3 should be a three-quarter close-up rather than straight-on (yaw=${startYawAngle.toFixed(2)} rad)`);
   assert.ok(sightlines.at(-1) !== null, 'Shot 3 should guard foreground traffic sightline');
 
@@ -543,7 +543,6 @@ test('IntroCinematicOverlay renders exact 7-shot SB² narrative copy, superscrip
   assert.match(css, /\.intro-decision-question strong\s*\{[^}]*color:\s*var\(--prologue-accent,\s*#faf4e8\);[^}]*font-size:\s*inherit;/s);
   assert.match(css, /\.intro-decision-option\s*\{[^}]*border:\s*0;[^}]*border-radius:\s*0;[^}]*background:\s*transparent;[^}]*box-shadow:\s*none;/s);
   assert.match(css, /\.title-menu \.game-menu-option\s*\{[^}]*font-size:\s*clamp\(1\.3rem,\s*min\(2\.8vw,\s*3\.6dvh\),\s*2\.2rem\);/s);
-  assert.match(css, /\.fund-shot8-copy\s*\{[^}]*font-size:\s*clamp\(1\.3rem,\s*min\(3vw,\s*4\.4dvh\),\s*3rem\);/s);
   assert.match(css, /\.mission--hold \.mission-lead\s*\{[^}]*font-size:\s*clamp\(1\.3rem,\s*min\(3vw,\s*4\.4dvh\),\s*3rem\);/s);
   assert.match(css, /\.episode-entry-scene\[data-intro-cinematic\]\s*:is\([\s\S]*#episode-hud[\s\S]*#world-interaction-prompt[\s\S]*visibility:\s*hidden !important;/);
 });
@@ -864,7 +863,7 @@ test('Shot 3 ("Meet VENUS") measures live skinned Venus height (~40.3 units) and
   }
 });
 
-test('Meet Venus reuses the alias portrait and frames Venus on the right in a stationary side-profile medium close-up with an opening bubble pop and occasional subtle glances toward the viewer', async () => {
+test('Meet Venus reuses the alias portrait and frames Venus on the right in a stationary three-quarter medium close-up with an opening bubble pop and occasional subtle glances toward the viewer', async () => {
   const { createIntroCinematic, computeAliasGlance } = await import('../public/episode-one/intro-cinematic.js');
 
   function projectPoint(cam, target, fov, point, aspect = 16 / 9) {
@@ -991,15 +990,18 @@ test('Meet Venus reuses the alias portrait and frames Venus on the right in a st
   assert.equal(poses.at(-1).options?.casualChew, false, 'Meet Venus uses the full bubble animation so the opening pop is visible');
   assert.equal(poses.at(-1).options?.gumAudio, true, 'Meet Venus must play its synced pop');
   assert.equal(poses.at(-1).options?.gumPopLead, true);
-  assert.equal(poses.at(-1).options?.headLook?.yaw, 0, 'Venus must initially be viewed from the side looking away');
+  assert.equal(poses.at(-1).options?.headLook?.yaw, 0, 'Venus begins in her unchanged forward-facing pose');
   assert.ok(sightlines.at(-1) !== null, 'alias portrait must guard foreground traffic sightline');
 
   const startCam = camera.position.clone();
   const startTarget = controls.target.clone();
   const yawAngle = Math.atan2(startCam.x - lastPos.x, startCam.z - lastPos.z);
-  assert.ok(yawAngle > 1.05 && yawAngle < 1.50, `alias portrait should be viewed from the side (yaw=${yawAngle.toFixed(2)} rad)`);
+  assert.ok(yawAngle >= Math.PI / 6 && yawAngle <= Math.PI / 4, `portrait must be 30–45 degrees from the frontal axis (yaw=${yawAngle.toFixed(2)} rad)`);
+  assert.ok(startCam.y < ground + 33.22, 'camera must sit below Venus’s eye level');
+  const upwardPitch = Math.atan2(startTarget.y - startCam.y, Math.hypot(startTarget.x - startCam.x, startTarget.z - startCam.z));
+  assert.ok(upwardPitch > 3 * Math.PI / 180 && upwardPitch < 7 * Math.PI / 180, 'portrait must look gently upward');
 
-  // Verify Venus's profile, earrings, mouth, eyes, and forehead sit cleanly on the right side inside letterbox bars.
+  // Verify Venus's face, earrings, mouth, eyes, and forehead sit cleanly on the right side inside letterbox bars.
   const landmarks = [
     ['chin', ground + 30.12],
     ['earrings', ground + 31.16],

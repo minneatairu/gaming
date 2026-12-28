@@ -19,20 +19,19 @@ test('starts powered silently, then alternates normal outages and restorations',
   assert.deepEqual(events.slice(-2), [true, 'off']);
 });
 
-test('starts dark silently, briefly restores power and schedules another outage interval', () => {
+test('even the lowest random roll starts powered and waits for active play before the first outage', () => {
   const events = [];
   const advance = createPowerCycle(v => events.push(v), cue => events.push(cue), () => 0);
   advance(0);
-  advance(14);
-  assert.deepEqual(events, [true]);
+  assert.deepEqual(events, [false]);
+  advance(44);
+  assert.deepEqual(events, [false]);
   advance(1);
-  advance(1);
-  assert.deepEqual(events, [true, false, 'on']);
-  advance(1);
-  advance(14);
-  assert.deepEqual(events, [true, false, 'on', true, 'off']);
-  advance(1);
-  assert.deepEqual(events.slice(-2), [false, 'on']);
+  assert.deepEqual(events, [false, true, 'off']);
+  advance(15);
+  assert.deepEqual(events, [false, true, 'off', false, 'on']);
+  advance(2);
+  assert.deepEqual(events.slice(-2), [true, 'off'], 'brief restoration behavior is preserved');
 });
 
 test('episode-one initializes power state before rendering the first frame', () => {
@@ -73,5 +72,30 @@ test('skip cancels every controlled outage callback and restores one normal rand
     advance(70);
     assert.deepEqual(events.slice(-2), [true, 'off'], 'normal NEPA scheduling resumes after cancellation');
     assert.equal(restored, 0);
+  }
+});
+
+test('replaying the intro temporarily lights the street and restores the gameplay power state on exit', () => {
+  const episode = require('node:fs').readFileSync('public/episode-one.js', 'utf8');
+  const intro = episode.indexOf('function ensureIntroCinematic()');
+  const start = episode.indexOf('onEnter: () => {', intro);
+  const end = episode.indexOf('onState: state => {', start);
+  const createHooks = new Function('ctx', `with (ctx) { return ({ ${episode.slice(start, end)} }); }`);
+  for (const blackout of [false, true]) {
+    const ctx = {
+      streetBlackout: blackout, introPowerState: null, controls: { enabled: true },
+      hiddenReplayGuards: [], guards: [], readPrompt: null,
+      interactionPrompts: { hide() {} }, notices: { clear() {} },
+      applyStreetPower(value) { ctx.streetBlackout = value; },
+      resumeAudioContext() {}, frameGameplayCamera() {},
+    };
+    const hooks = createHooks(ctx);
+    hooks.onEnter();
+    assert.equal(ctx.streetBlackout, false, 'intro replay always has lighting');
+    assert.equal(ctx.introPowerState, blackout);
+    hooks.onExit({ restoreGameplay: true });
+    assert.equal(ctx.streetBlackout, blackout, 'resume the original gameplay power state');
+    assert.equal(ctx.introPowerState, null);
+    assert.equal(ctx.controls.enabled, true);
   }
 });

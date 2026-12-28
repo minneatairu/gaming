@@ -1,11 +1,11 @@
 import { createChapterTimer, renderChapterTimer, CHAPTER_ONE_TIME_LIMIT_SECONDS } from '/episode-one/chapter-timer.js?v=chapter-one-limit-v1';
-import { createTutorialScenario } from '/episode-one/tutorial-scenario.js?v=phase4';
-import { createGameplayTutorial, renderTutorialState } from '/episode-one/gameplay-tutorial.js?v=minimal-chapter-title-v1';
+import { createTutorialScenario } from '/episode-one/tutorial-scenario.js?v=four-stage-v1';
+import { createGameplayTutorial, renderTutorialState } from '/episode-one/gameplay-tutorial.js?v=four-stage-v1';
 import { createGumAudio } from '/episode-one/gum-audio.js?v=realistic-pop-only';
 import { createBblCinematic } from '/episode-one/bbl-cinematic.js?v=realistic-door-v1';
 import { createClinicDoor } from '/episode-one/clinic-door.js?v=reflective-sliding-door-v1';
 import { playClinicDoorSound } from '/episode-one/clinic-door-audio.js?v=realistic-door-v1';
-import { createIntroCinematic } from '/episode-one/intro-cinematic.js?v=meet-venus-pop-v1';
+import { createIntroCinematic } from '/episode-one/intro-cinematic.js?v=meet-venus-three-quarter-v1';
 import { createAuctionChances } from '/episode-one/auction-chances.js?v=sb2-phase4a-v1';
 import { createNotifications } from '/episode-one/notifications.js?v=starred-bronzes-v1';
 import { createBehaviorCoach } from '/episode-one/behavior-coach.js?v=sb2-phase4a-v1';
@@ -13,12 +13,12 @@ import { createMissionGuidance } from '/episode-one/mission-guidance.js?v=subtit
 import { createCharacterContacts } from '/episode-one/character-contacts.js?v=seated-blockade-v1';
 import { createCupidEncirclement } from '/episode-one/cupid-encirclement.js?v=cupid-collect-v1';
 import { createCupidEncirclementAudio } from '/episode-one/cupid-encirclement-audio.js?v=restitution-fm-v4';
-import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js?v=tutorial-controlled-v1';
+import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js?v=powered-intro-v1';
 import { createStreetAudio } from '/episode-one/street-audio.js';
 import { publishRestitutionPaPose } from '/episode-one/restitution-pa-audio.js?v=restitution-pa-v1';
 import { createIgunStreet } from '/episode-one/igun-street.js?v=clinic-board-removed-v1';
-import { attachMinimapCartography, computeWaypointEdgeIndicator } from '/episode-one/minimap-cartography.js?v=terracotta-gate-v1';
-import { createTacticalMap } from '/episode-one/tactical-map.js?v=terracotta-gate-v1';
+import { attachMinimapCartography, computeWaypointEdgeIndicator } from '/episode-one/minimap-cartography.js?v=font-fallback-v1';
+import { createTacticalMap } from '/episode-one/tactical-map.js?v=font-fallback-v1';
 import { createHeelClick } from '/episode-one/heel-click.js?v=foot-contacts-v2';
 import { createCastLighting } from '/episode-one/cast-lighting.js';
 import { createPopulation } from '/episode-one/population.js?v=hud-hierarchy-v1';
@@ -30,7 +30,7 @@ import { characterShadow } from '/episode-one/character-shadow.js';
 import { createMetalEnvironment, addCupidLighting, applySceneToneMapping, DESKTOP_GROUND_LEVEL } from '/episode-one/scene-look.js?v=nepa-fill';
 import { createIdiaShadowFollow } from '/episode-one/idia-shadow-follow.js?v=20261018';
 import { createCupidFinishes, finishCupidMesh, chooseCupidColor, chooseOrangeCupidCount } from '/episode-one/cast.js?v=chameleon-cupid-color-v1';
-import { createStylePreview } from '/episode-one/style-preview.js?v=larger-full-body-v2';
+import { createStylePreview } from '/episode-one/style-preview.js?v=orbit-hint-v1';
 import { createVenusStyle } from '/episode-one/venus-style.js?v=compact-panel-v2';
 import { createPlayerMenu } from '/episode-one/player-menu.js?v=hud-refinement-v1';
 import { createIdiaPlayer, MODEL_URL, Q_MODEL_URL } from '/episode-one/idia-player.js?v=cinematic-gum-pop-v1';
@@ -222,7 +222,6 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
         let tutorialScenario = null;
         let tutorialMapMarker = null, tutorialBronze = null, tutorialGuard = null, savedTutorialGuard = null;
         let tutorialPowerState = null, replayPickups = null;
-        let powerReactionDuration = 0;
         let wasMissionReady = false;
         let practiceChimeNodes = [];
         const tutorial = createGameplayTutorial({
@@ -1284,7 +1283,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
             }
             playPowerAudio?.(state, settings.streetSound && globalVolume ? masterGainNode : null);
         });
-        // Apply the initial power state before the first rendered frame so dark starts never flicker from lit to dark.
+        // Initialize with power on before the intro; only active gameplay advances the outage schedule.
         advancePower(0);
 
         function getAudioContext() {
@@ -1294,7 +1293,6 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
                     try {
                         audioCtx = new AudioCtxClass();
                         playPowerAudio = createPowerAudio(audioCtx, trackSceneAudioNode, detail => {
-                            if (detail.state === 'on' && detail.playing) powerReactionDuration = detail.duration || 0;
                             window.dispatchEvent(new CustomEvent('venus-radio-power-reaction', { detail }));
                         });
                         masterGainNode = audioCtx.createGain();
@@ -4758,6 +4756,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
 
         const introStateListeners = new Set();
         let hiddenReplayGuards = [];
+        let introPowerState = null;
         let animateLoopStarted = false;
 
         function ensureAnimateLoop() {
@@ -4787,6 +4786,8 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
                     height: container.clientHeight || window.innerHeight,
                 }),
                 onEnter: () => {
+                    introPowerState = streetBlackout;
+                    applyStreetPower(false);
                     controls.enabled = false;
                     interactionPrompts.hide();
                     notices.clear();
@@ -4801,6 +4802,8 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
                     resumeAudioContext();
                 },
                 onExit: ({ restoreGameplay } = {}) => {
+                    if (introPowerState !== null) applyStreetPower(introPowerState);
+                    introPowerState = null;
                     for (const guard of hiddenReplayGuards) {
                         if (guard.model) guard.model.visible = true;
                     }
@@ -4942,15 +4945,9 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
                 },
                 endThreat: endTutorialThreat,
                 powerOn: () => { tutorialPowerState = advancePower.capture(); applyStreetPower(false); },
-                startOutage: () => {
-                    powerReactionDuration = 0;
-                    advancePower.controlledOutage(5, () => tutorial.powerRestored(powerReactionDuration));
-                },
-                tickPower: delta => advancePower(delta),
                 restorePower: () => {
                     playPowerAudio?.stop?.();
-                    if (tutorial.snapshot.stage === 5) advancePower.cancelControlledOutage();
-                    else if (tutorialPowerState !== null) advancePower.restore(tutorialPowerState);
+                    if (tutorialPowerState !== null) advancePower.restore(tutorialPowerState);
                     tutorialPowerState = null;
                 },
             });

@@ -102,7 +102,6 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
   const retrying = initialScreen === 'retry';
   const [fading, setFading] = useState(false);
   const [briefingPhase, setBriefingPhase] = useState<BriefingPhase>('idle');
-  const [briefingShot, setBriefingShot] = useState<8 | 9>(8);
   const [briefingSkipped, setBriefingSkipped] = useState(false);
   const briefingStartedRef = useRef(false);
   const playPostedRef = useRef(false);
@@ -284,7 +283,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
   const playSession = useRef<string | null>(null);
   // Ensure cached 3D SB² character portraits are available for Shot 8 (even if the player skipped Shots 4–5).
   useEffect(() => {
-    if (!(entering && !started && briefingShot === 8 && !briefingSkipped)) return;
+    if (!(entering && !started && !briefingSkipped)) return;
     let cancelled = false;
     const ensure = (api: EpisodeSceneApi) => {
       if (cancelled) return;
@@ -296,11 +295,11 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
       void introScenePromise.current.then(ensure).catch(() => {});
     }
     return () => { cancelled = true; };
-  }, [briefingShot, briefingSkipped, entering, started]);
+  }, [briefingSkipped, entering, started]);
 
-  // Activate the live 3D Igùn Street orbit camera when Shot 9 begins (Shot 8 uses a dark minimal backdrop).
+  // Prepare the existing gameplay handoff behind the single black mission screen.
   useEffect(() => {
-    if (!(entering && !started && briefingShot === 9 && !briefingSkipped)) {
+    if (!(entering && !started && !briefingSkipped)) {
       if (!entering || started) briefingStartedRef.current = false;
       return;
     }
@@ -316,7 +315,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
       void introScenePromise.current.then(startBriefing).catch(() => {});
     }
     return () => { cancelled = true; };
-  }, [briefingShot, briefingSkipped, entering, started]);
+  }, [briefingSkipped, entering, started]);
 
   useEffect(() => {
     if (!(retrying || (entering && (countComplete || briefingSkipped))) || !preparedScene.current) return;
@@ -345,7 +344,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
           api.beginEpisode();
           setStarted(true);
         } else if (briefingSkipped) {
-          // Skip from Shot 8 or Shot 9 transitions directly into gameplay with the assigned mission intact.
+          // Skip proceeds directly into gameplay with the assigned mission intact.
           setBriefingPhase('handoff');
           const api = await preparedScene.current!;
           if (disposed) return;
@@ -355,7 +354,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
           const api = await preparedScene.current!;
           if (disposed) return;
 
-          // Fade out Shot 9 typography and atmospheric scrim before moving the camera.
+          // Fade the unified mission screen before the existing gameplay handoff.
           setBriefingPhase('fading');
           if (!isReduced) {
             await new Promise<void>(resolve => {
@@ -605,7 +604,6 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
         playPostedRef.current = false;
         setCountComplete(false);
         setBriefingSkipped(false);
-        setBriefingShot(8);
         setBriefingPhase('idle');
         setScreen('mission');
         setBriefingPhase('showing');
@@ -617,16 +615,6 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
       setPending(false);
     }
   }
-
-  const handleFundingRevealComplete = useCallback(() => {
-    briefingStartedRef.current = false;
-    playPostedRef.current = false;
-    setCountComplete(false);
-    setBriefingSkipped(false);
-    setBriefingShot(9);
-    setBriefingPhase('showing');
-    setScreen('mission');
-  }, [setScreen]);
 
   const handlePlay = useCallback(() => {
     skipRequestedRef.current = false;
@@ -692,10 +680,9 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
 
   const handleSkipBriefing = useCallback(() => {
     if (briefingSkipped || started || !entering || briefingPhase === 'fading' || briefingPhase === 'handoff') return;
-    if (briefingShot === 8) { handleFundingRevealComplete(); return; }
     setBriefingSkipped(true);
     setBriefingPhase('handoff');
-  }, [briefingPhase, briefingShot, briefingSkipped, entering, handleFundingRevealComplete, started]);
+  }, [briefingPhase, briefingSkipped, entering, started]);
 
   const sceneRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -753,7 +740,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
       style={{ ...labelStyle, '--digits': otherHolds === null ? undefined : otherHolds.length + 5 } as CSSProperties}
       data-mission={screen === 'mission' || undefined}
       data-briefing-phase={inBriefing ? briefingPhase : undefined}
-      data-briefing-shot={inBriefing ? String(briefingShot) : undefined}
+      data-briefing-shot={inBriefing ? "8" : undefined}
       data-cinematic={showingCinematic ? 'true' : undefined}
       data-bbl-cinematic={showingLetterbox ? 'film' : undefined}
       className={fading && !started ? 'episode-entry episode-entry-exiting' : 'episode-entry'}
@@ -815,10 +802,6 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
                 cinematic
                 fadingOut={briefingFadingOut}
                 onComplete={setCountComplete}
-                onShotChange={setBriefingShot}
-                onRevealComplete={briefingShot === 8 ? handleFundingRevealComplete : undefined}
-                key={briefingShot}
-                initialShot={briefingShot}
                 onSkip={handleSkipBriefing}
                 playerCount={supporters}
                 reduced={reduced}

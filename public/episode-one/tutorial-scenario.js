@@ -2,7 +2,7 @@
 // auction lot, or writes an inventory record. Every temporary resource has cleanup.
 export function createTutorialScenario({ tutorial, chooseTarget, announce, stopAnnouncement,
   ensurePickups, showMarker, clearMarker, showPractice, clearPractice, clearPickups,
-  beginThreat, tickThreat, endThreat, powerOn, restorePower, startOutage = () => {}, tickPower = () => {} }) {
+  beginThreat, tickThreat, endThreat, powerOn, restorePower }) {
   let previousStage = 0, target = null, token = 0, cleaned = false;
   let practiceShown = false;
   const cleanup = () => {
@@ -27,7 +27,6 @@ export function createTutorialScenario({ tutorial, chooseTarget, announce, stopA
         tutorial.designateBronze(target.id); play();
       } else if (snapshot.stage === 3) { stopAnnouncement(); showMarker(target); }
       else if (snapshot.stage === 4) { clearMarker(); clearPractice(); clearPickups(); beginThreat(); }
-      else if (snapshot.stage === 5) { endThreat(); startOutage(); }
     },
     announcementEnded(id, request) {
       if (request !== token || !tutorial.active) return false;
@@ -46,7 +45,6 @@ export function createTutorialScenario({ tutorial, chooseTarget, announce, stopA
     update(delta) {
       if (!tutorial.active) return;
       if (tutorial.snapshot.stage === 4) tickThreat(delta);
-      if (tutorial.snapshot.stage === 5 && tutorial.snapshot.exercise === 'nepa-outage') tickPower(delta);
     },
     dispose: cleanup,
   };

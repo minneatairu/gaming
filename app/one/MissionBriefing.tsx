@@ -10,23 +10,13 @@ import SisterhoodPortrait, { SisterhoodMark } from './SisterhoodPortrait';
 import { hints } from './missionHints';
 
 export const FUND_CINEMATIC_TIMING = Object.freeze({
-  // Shot 8 — Beneficiary Reveal (~6.4s–7.7s total across 1–5 beneficiaries)
-  shot8UsernameRevealMs: 180,
-  shot8IntroRevealMs: 620,
-  shot8PortraitsRevealMs: 1220,
-  shot8IlluminationStartMs: 1920,
-  shot8CountRevealDelayAfterLastMs: 440,
-  shot8HoldShortMs: 3600,
-  shot8HoldStandardMs: 3150,
-  shot8ReducedHoldMs: 3450,
-  shot8TransitionOutMs: 460,
-  // Shot 9 — Financial Objective (~5.6s–6.2s total)
-  shot9Line1Ms: 240,
-  shot9Line2Ms: 920,
-  shot9CounterStartMs: 1520,
-  shot9SupportDelayMs: 420,
-  shot9HoldAfterSupportMs: 2150,
-  shot9ReducedHoldMs: 2200,
+  leadRevealMs: 240,
+  counterStartMs: 750,
+  portraitsDelayMs: 450,
+  illuminationDelayMs: 250,
+  supportDelayMs: 420,
+  holdAfterSupportMs: 2500,
+  reducedHoldMs: 4500,
 });
 
 export function getShot8IlluminationStepMs(beneficiaryCount: number): number {
@@ -145,10 +135,7 @@ export function IntroNumber({
 
 type Props = {
   onComplete?: (done: boolean) => void;
-  onShotChange?: (shot: 8 | 9) => void;
-  onRevealComplete?: () => void;
   onSkip?: () => void;
-  initialShot?: 8 | 9;
   replay?: boolean;
   playerCount?: number | null;
   playCount?: number | 'loading' | 'unavailable';
@@ -168,10 +155,7 @@ type Sb2PortraitsBridge = {
 
 export default function MissionBriefing({
   onComplete,
-  onShotChange,
-  onRevealComplete,
   onSkip,
-  initialShot = 8,
   replay = false,
   playerCount = null,
   playCount,
@@ -235,260 +219,107 @@ export default function MissionBriefing({
     [selectedBeneficiarySet],
   );
   const beneficiaryCount = orderedSelectedIds.length;
-  const fundedCharacterNames = SISTERHOOD_MEMBERS
-    .filter(member => selectedBeneficiarySet.has(member.id))
-    .map(member => member.displayName);
-  const fundedCharacterList = fundedCharacterNames.length < 3
-    ? fundedCharacterNames.join(' and ')
-    : `${fundedCharacterNames.slice(0, -1).join(', ')}, and ${fundedCharacterNames.at(-1)}`;
-
-
-  const [shot, setShot] = useState<8 | 9>(initialShot);
-  const [shot8IntroVisible, setShot8IntroVisible] = useState(reduced);
-  const [shot8PortraitsVisible, setShot8PortraitsVisible] = useState(reduced);
+  // One continuous shot: lead -> amount -> objective -> portraits -> support count.
+  const [revealStage, setRevealStage] = useState(reduced ? 5 : 0);
   const [illuminatedCount, setIlluminatedCount] = useState(reduced ? beneficiaryCount : 0);
-  const [shot8CountVisible, setShot8CountVisible] = useState(reduced);
-  const [shot8Exiting, setShot8Exiting] = useState(false);
-
-  // Shot 9 reveal stages: 0 = blank, 1 = beneficiary sentence, 2 = liquidation instruction,
-  // 3 = amount counting up, 4 = "worth of Benin Bronzes.", 5 = player support stat
-  const [shot9Stage, setShot9Stage] = useState(reduced ? 5 : 0);
-  const shot9CompleteNotifiedRef = useRef(false);
+  const completeNotifiedRef = useRef(false);
 
   const isReducedMotion = useCallback(() => {
     return reduced || (typeof window !== 'undefined' && Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches));
   }, [reduced]);
 
-  // Shot 8 timeline: introductory text -> selected portraits -> sequential beneficiary illumination -> count emphasis -> transition to Shot 9
   useEffect(() => {
-    if (!cinematic || shot !== 8) return;
-    const timers: number[] = [];
-    const schedule = (fn: () => void, ms: number) => {
-      timers.push(window.setTimeout(fn, ms));
-    };
-
+    if (!cinematic) return;
+    completeNotifiedRef.current = false;
     if (isReducedMotion()) {
-      setShot8IntroVisible(true);
-      setShot8PortraitsVisible(true);
+      setRevealStage(5);
       setIlluminatedCount(beneficiaryCount);
-      setShot8CountVisible(true);
-      setShot8Exiting(false);
-      schedule(() => {
-        if (onRevealComplete) onRevealComplete();
-        else { setShot(9); onShotChange?.(9); }
-      }, FUND_CINEMATIC_TIMING.shot8ReducedHoldMs);
-      return () => timers.forEach(id => window.clearTimeout(id));
+      return;
     }
-
-    setShot8IntroVisible(false);
-    setShot8PortraitsVisible(false);
+    setRevealStage(0);
     setIlluminatedCount(0);
-    setShot8CountVisible(false);
-    setShot8Exiting(false);
+    const lead = window.setTimeout(() => setRevealStage(1), FUND_CINEMATIC_TIMING.leadRevealMs);
+    const amount = window.setTimeout(() => setRevealStage(2), FUND_CINEMATIC_TIMING.counterStartMs);
+    return () => { window.clearTimeout(lead); window.clearTimeout(amount); };
+  }, [beneficiaryCount, cinematic, isReducedMotion]);
 
-    schedule(() => setShot8IntroVisible(true), FUND_CINEMATIC_TIMING.shot8IntroRevealMs);
-    schedule(() => setShot8PortraitsVisible(true), FUND_CINEMATIC_TIMING.shot8PortraitsRevealMs);
-
-    const stepMs = getShot8IlluminationStepMs(beneficiaryCount);
-    for (let i = 0; i < beneficiaryCount; i++) {
-      schedule(() => setIlluminatedCount(i + 1), FUND_CINEMATIC_TIMING.shot8IlluminationStartMs + i * stepMs);
-    }
-
-    const lastIlluminationAt = FUND_CINEMATIC_TIMING.shot8IlluminationStartMs + Math.max(0, beneficiaryCount - 1) * stepMs;
-    const countRevealAt = lastIlluminationAt + FUND_CINEMATIC_TIMING.shot8CountRevealDelayAfterLastMs;
-    schedule(() => setShot8CountVisible(true), countRevealAt);
-
-    const holdMs = beneficiaryCount <= 2
-      ? FUND_CINEMATIC_TIMING.shot8HoldShortMs
-      : FUND_CINEMATIC_TIMING.shot8HoldStandardMs;
-    const exitAt = countRevealAt + holdMs;
-    schedule(() => setShot8Exiting(true), exitAt);
-    schedule(() => {
-      if (onRevealComplete) onRevealComplete();
-      else { setShot(9); onShotChange?.(9); }
-    }, exitAt + FUND_CINEMATIC_TIMING.shot8TransitionOutMs);
-
-    return () => timers.forEach(id => window.clearTimeout(id));
-  }, [beneficiaryCount, cinematic, isReducedMotion, onShotChange, onRevealComplete, shot]);
-
-  // Shot 9 timeline: "To do so," -> "you'll need to liquidate" -> counter -> "worth of Benin Bronzes." -> support stat -> hold -> complete
-  useEffect(() => {
-    if (!cinematic || shot !== 9) return;
-    shot9CompleteNotifiedRef.current = false;
-    const timers: number[] = [];
-    const schedule = (fn: () => void, ms: number) => {
-      timers.push(window.setTimeout(fn, ms));
-    };
-
-    if (isReducedMotion()) {
-      setShot9Stage(5);
-      schedule(() => {
-        if (!shot9CompleteNotifiedRef.current) {
-          shot9CompleteNotifiedRef.current = true;
-          onComplete?.(true);
-        }
-      }, FUND_CINEMATIC_TIMING.shot9ReducedHoldMs);
-      return () => timers.forEach(id => window.clearTimeout(id));
-    }
-
-    setShot9Stage(0);
-    schedule(() => setShot9Stage(1), FUND_CINEMATIC_TIMING.shot9Line1Ms);
-    schedule(() => setShot9Stage(2), FUND_CINEMATIC_TIMING.shot9Line2Ms);
-    schedule(() => setShot9Stage(3), FUND_CINEMATIC_TIMING.shot9CounterStartMs);
-
-    return () => timers.forEach(id => window.clearTimeout(id));
-  }, [cinematic, isReducedMotion, onComplete, shot]);
-
-  const handleShot9CounterComplete = useCallback((done: boolean) => {
-    if (!done || !cinematic || shot !== 9) return;
-    if (isReducedMotion()) return;
-    setShot9Stage(prev => (prev < 4 ? 4 : prev));
-  }, [cinematic, isReducedMotion, shot]);
+  const handleCounterComplete = useCallback((done: boolean) => {
+    if (done && cinematic && !isReducedMotion()) setRevealStage(stage => Math.max(stage, 3));
+  }, [cinematic, isReducedMotion]);
 
   useEffect(() => {
-    if (!cinematic || shot !== 9 || isReducedMotion() || shot9Stage !== 4) return;
-    const supportTimer = window.setTimeout(() => {
-      setShot9Stage(5);
-    }, FUND_CINEMATIC_TIMING.shot9SupportDelayMs);
-    return () => window.clearTimeout(supportTimer);
-  }, [cinematic, isReducedMotion, shot, shot9Stage]);
+    if (!cinematic || revealStage !== 3) return;
+    const timer = window.setTimeout(() => setRevealStage(4), FUND_CINEMATIC_TIMING.portraitsDelayMs);
+    return () => window.clearTimeout(timer);
+  }, [cinematic, revealStage]);
 
   useEffect(() => {
-    if (!cinematic || shot !== 9 || isReducedMotion() || shot9Stage !== 5) return;
-    const holdTimer = window.setTimeout(() => {
-      if (!shot9CompleteNotifiedRef.current) {
-        shot9CompleteNotifiedRef.current = true;
-        onComplete?.(true);
-      }
-    }, FUND_CINEMATIC_TIMING.shot9HoldAfterSupportMs);
-    return () => window.clearTimeout(holdTimer);
-  }, [cinematic, isReducedMotion, onComplete, shot, shot9Stage]);
+    if (!cinematic || revealStage !== 4) return;
+    const step = getShot8IlluminationStepMs(beneficiaryCount);
+    const timers = orderedSelectedIds.map((_, index) => window.setTimeout(
+      () => setIlluminatedCount(index + 1), FUND_CINEMATIC_TIMING.illuminationDelayMs + index * step,
+    ));
+    timers.push(window.setTimeout(() => setRevealStage(5), FUND_CINEMATIC_TIMING.illuminationDelayMs
+      + Math.max(0, beneficiaryCount - 1) * step + FUND_CINEMATIC_TIMING.supportDelayMs));
+    return () => timers.forEach(timer => window.clearTimeout(timer));
+  }, [beneficiaryCount, cinematic, orderedSelectedIds, revealStage]);
+
+  useEffect(() => {
+    if (!cinematic || revealStage !== 5) return;
+    const timer = window.setTimeout(() => {
+      if (completeNotifiedRef.current) return;
+      completeNotifiedRef.current = true;
+      onComplete?.(true);
+    }, isReducedMotion() ? FUND_CINEMATIC_TIMING.reducedHoldMs : FUND_CINEMATIC_TIMING.holdAfterSupportMs);
+    return () => window.clearTimeout(timer);
+  }, [cinematic, isReducedMotion, onComplete, revealStage]);
 
   const illuminatedSet = useMemo<ReadonlySet<SisterhoodMemberId>>(
     () => new Set(orderedSelectedIds.slice(0, illuminatedCount)),
     [illuminatedCount, orderedSelectedIds],
   );
 
-  // Two-shot FUND cinematic sequence (Shot 8 -> Shot 9)
   if (cinematic) {
-    const className = [
-      'mission',
-      'mission--cinematic',
-      shot === 8 ? 'mission--fund-shot8' : 'mission--fund-shot9',
-      shot === 8 && shot8Exiting ? 'mission--shot8-exiting' : '',
-      fadingOut ? 'mission--fading' : '',
-    ].filter(Boolean).join(' ');
-
     const countLabel = formatBeneficiaryCountLabel(beneficiaryCount);
-
     return (
       <section
-        className={className}
+        className={['mission', 'mission--cinematic', 'mission--fund', fadingOut ? 'mission--fading' : ''].filter(Boolean).join(' ')}
         data-cinematic="true"
-        data-fund-shot={String(shot)}
+        data-fund-shot="8"
         data-fading={fadingOut ? 'true' : undefined}
-        aria-label={shot === 8 ? 'Sisterhood of Benin Babes beneficiary reveal' : 'Financial liquidation objective'}
+        aria-label="Sisterhood funding mission"
       >
-        {shot === 8 ? (
-          <div className="fund-shot8-stage" data-exiting={shot8Exiting ? 'true' : undefined}>
-            <div className="fund-shot8-header">
-              <div className="fund-shot8-copy">
-                <p
-                  className="fund-shot8-intro"
-                  data-visible={shot8IntroVisible ? 'true' : 'false'}
-                >
-                  Today, you are funding
-                </p>
-                <h1
-                  className="fund-shot8-headline"
-                  data-visible={shot8CountVisible ? 'true' : 'false'}
-                >
-                  <strong className="fund-shot8-count">{countLabel}</strong>{' '}
-                  <span className="fund-shot8-for">
-                    for <SisterhoodMark />
-                  </span>
-                </h1>
-              </div>
-            </div>
-
-            <ol
-              className="sb2-portrait-row"
-              data-visible={shot8PortraitsVisible ? 'true' : 'false'}
-              aria-label="Selected Sisterhood beneficiaries"
-            >
-              {SISTERHOOD_MEMBERS.filter(member => selectedBeneficiarySet.has(member.id)).map(member => {
-                const illuminated = illuminatedSet.has(member.id);
-                return (
-                  <li key={member.id} className="sb2-portrait-slot">
-                    <SisterhoodPortrait
-                      member={member}
-                      selected
-                      illuminated={illuminated}
-                      portraitOverride={resolvedPortraits[member.id] ?? null}
-                    />
-                  </li>
-                );
-              })}
-            </ol>
-          </div>
-        ) : (
-          <div className="fund-shot9-stage">
-            <h1 className="mission-statement fund-shot9-statement">
-              <span
-                className="mission-lead fund-shot9-line"
-                data-visible={shot9Stage >= 1 ? 'true' : 'false'}
-              >
-                To fund {fundedCharacterList}’s {beneficiaryCount === 1 ? 'BBL' : 'BBLs'},
-              </span>
-              <span
-                className="mission-lead fund-shot9-line fund-shot9-line--sub"
-                data-visible={shot9Stage >= 2 ? 'true' : 'false'}
-              >
-                you’ll need to liquidate
-              </span>
-              <span
-                className="fund-shot9-amount-wrap"
-                data-visible={shot9Stage >= 3 ? 'true' : 'false'}
-              >
-                <FundingCounter
-                  targetAmount={resolvedTarget}
-                  onComplete={handleShot9CounterComplete}
-                  reduced={reduced}
-                  active={shot9Stage >= 3}
-                  cinematic
-                />
-              </span>
-              <span
-                className="mission-tail fund-shot9-line"
-                data-visible={shot9Stage >= 4 ? 'true' : 'false'}
-              >
-                worth of Benin Bronzes.
-              </span>
-            </h1>
-
-            {playerCount !== null && (
-              <p
-                className="mission-support fund-shot9-support"
-                data-visible={shot9Stage >= 5 ? 'true' : 'false'}
-              >
-                <strong>{playerCount.toLocaleString('en-US')}</strong>{' '}
-                {playerCount === 1 ? (
-                  <>player supports <SisterhoodMark />’s BBLs.</>
-                ) : (
-                  <>players support <SisterhoodMark />’s BBLs.</>
-                )}
-              </p>
-            )}
-          </div>
-        )}
-
+        <div className="fund-mission-stage">
+          <h1 className="mission-statement fund-mission-statement">
+            <span className="mission-lead fund-mission-line" data-visible={revealStage >= 1 ? 'true' : 'false'}>
+              Your mission is to liquidate
+            </span>
+            <span className="fund-mission-amount" data-visible={revealStage >= 2 ? 'true' : 'false'}>
+              <FundingCounter targetAmount={resolvedTarget} onComplete={handleCounterComplete}
+                reduced={reduced} active={revealStage >= 2} cinematic />
+            </span>
+            <span className="mission-tail fund-mission-line" data-visible={revealStage >= 3 ? 'true' : 'false'}>
+              worth of Benin Bronzes to fund <strong className="fund-shot8-count">{countLabel}</strong> for <SisterhoodMark />.
+            </span>
+          </h1>
+          <ol className="sb2-portrait-row" data-visible={revealStage >= 4 ? 'true' : 'false'}
+            aria-label="Selected Sisterhood beneficiaries">
+            {SISTERHOOD_MEMBERS.filter(member => selectedBeneficiarySet.has(member.id)).map(member => (
+              <li key={member.id} className="sb2-portrait-slot">
+                <SisterhoodPortrait member={member} selected illuminated={illuminatedSet.has(member.id)}
+                  portraitOverride={resolvedPortraits[member.id] ?? null} />
+              </li>
+            ))}
+          </ol>
+          {playerCount !== null && (
+            <p className="mission-support fund-mission-support" data-visible={revealStage >= 5 ? 'true' : 'false'}>
+              <strong>{playerCount.toLocaleString('en-US')}</strong>{' '}
+              {playerCount === 1 ? <>player supports <SisterhoodMark />’s BBLs.</> : <>players support <SisterhoodMark />’s BBLs.</>}
+            </p>
+          )}
+        </div>
         {onSkip && !fadingOut && (
-          <button
-            type="button"
-            className="intro-skip-control fund-skip-control"
-            data-custom-sound="true"
-            onClick={onSkip}
-          >
+          <button type="button" className="intro-skip-control fund-skip-control" data-custom-sound="true" onClick={onSkip}>
             Skip
           </button>
         )}

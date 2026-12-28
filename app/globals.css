@@ -4,7 +4,7 @@
 
 @layer base {
   :root {
-    --app-font: "bc-alphapipe", sans-serif;
+    --app-font: sans-serif;
     --auction-subtitle-yellow: #e0bf2a;
     --panel-surface-bg: rgb(10 9 12 / 14%);
     --panel-surface-backdrop: blur(8px);

@@ -28,6 +28,7 @@ export default function RestitutionRadioHud({
   const toggle = useRef<HTMLButtonElement>(null);
   const [expanded, setExpanded] = useState(false);
   const [level, setLevel] = useState(100);
+  const lastAudibleLevel = useRef(100);
   const entries = useMemo(() => broadcastSentences(announcements), [announcements]);
   const [view, setView] = useState<{ history: readonly RadioAnnouncement[]; index: number; previous: RadioSentence | null; revision: number }>(
     { history: announcements, index: 0, previous: null, revision: 0 });
@@ -54,12 +55,23 @@ export default function RestitutionRadioHud({
     return () => window.clearTimeout(timer);
   }, [view.revision, view.previous]);
   useEffect(() => {
-    const sync = () => setLevel(readPreferences().auctioneer);
+    const sync = () => {
+      const volume = readPreferences().auctioneer;
+      if (volume > 0) lastAudibleLevel.current = volume;
+      setLevel(volume);
+    };
     sync();
     window.addEventListener('venus-audio-settings', sync);
     window.addEventListener('storage', sync);
     return () => { window.removeEventListener('venus-audio-settings', sync); window.removeEventListener('storage', sync); };
   }, []);
+  const changeVolume = (auctioneer: number) => {
+    if (auctioneer > 0) lastAudibleLevel.current = auctioneer;
+    setLevel(auctioneer);
+    savePreferences({ ...readPreferences(), auctioneer });
+    window.dispatchEvent(new Event('venus-radio-volume-change'));
+    window.dispatchEvent(new Event('venus-audio-settings'));
+  };
   const selected = entries[view.index] ?? entries[0];
   const latestId = announcements[0]?.id;
 
@@ -102,15 +114,24 @@ export default function RestitutionRadioHud({
             data-latest={view.previous.broadcastId === latestId}>{view.previous.text}</span>}
           <span key={`in-${view.revision}`} className="radio-ticker-incoming" data-latest={selected.broadcastId === latestId}>{selected.text}</span>
         </button>}
-        <input type="range" className="radio-volume" min="0" max="100" step="1" value={level}
-          style={{ '--radio-level': `${level}%` } as CSSProperties}
-          aria-label="Radio volume" aria-valuetext={`${level}%`} onChange={event => {
-            const auctioneer = Number(event.target.value);
-            setLevel(auctioneer);
-            savePreferences({ ...readPreferences(), auctioneer });
-            window.dispatchEvent(new Event('venus-radio-volume-change'));
-            window.dispatchEvent(new Event('venus-audio-settings'));
-          }} />
+        <div className="radio-volume-row">
+          <button type="button" className="radio-mute" aria-label={level === 0 ? 'Unmute radio' : 'Mute radio'}
+            aria-pressed={level === 0} onClick={() => changeVolume(level === 0 ? lastAudibleLevel.current : 0)}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"
+              strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M3 9h4l5-4v14l-5-4H3Z" />
+              {level === 0 ? <path d="m16 9 6 6m0-6-6 6" /> : <>
+                <path d="M15 10a3 3 0 0 1 0 4" />
+                {level > 33 && <path d="M17.5 7.5a6.5 6.5 0 0 1 0 9" />}
+                {level > 66 && <path d="M20 5a10 10 0 0 1 0 14" />}
+              </>}
+            </svg>
+          </button>
+          <input type="range" className="radio-volume" min="0" max="100" step="1" value={level}
+            style={{ '--radio-level': `${level}%` } as CSSProperties}
+            aria-label="Radio volume" aria-valuetext={`${level}%`}
+            onChange={event => changeVolume(Number(event.target.value))} />
+        </div>
       </div>}
     </aside>
   );
