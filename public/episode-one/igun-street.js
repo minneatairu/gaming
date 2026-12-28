@@ -8050,7 +8050,35 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     };
   }
 
+  const departureSignals = new Map();
+  function canSignalBus(vehicle) {
+    return vehicle?.type === 'bus' && !vehicle.remove && !vehicle.cinematicCash &&
+      vehicle.state !== 'clinic-parked' && traffic.includes(vehicle);
+  }
+  function signalBusDeparture(vehicle) {
+    if (canSignalBus(vehicle) && vehicle.v < .12) departureSignals.set(vehicle, .18);
+  }
+  function updateDepartureSignals(dt) {
+    for (const [vehicle, delay] of departureSignals) {
+      if (!canSignalBus(vehicle)) { departureSignals.delete(vehicle); continue; }
+      if (delay > 0) { departureSignals.set(vehicle, delay - dt); continue; }
+      if (vehicle.state === 'parked') vehicle.dwell = 0;
+      if (vehicle.heldForPickup) {
+        vehicle.heldForPickup = false;
+        vehicle.lastPlayerZ = null;
+        vehicle.planDelay = 0;
+      }
+      if (vehicle === blocker && ['blocked', 'approach'].includes(vehicle.state)) {
+        vehicle.state = 'cruise';
+        blocker = null;
+        nextJam = clock + firstJamDelay;
+      }
+      // The traffic loop retains control of acceleration and gap checks.
+      if (vehicle.v >= .12) departureSignals.delete(vehicle);
+    }
+  }
   function advanceTraffic(dt, actor, guards = [], allowJams = false, reduced = false, cinematic = false) {
+    updateDepartureSignals(dt);
     // Let normal traffic move during the entrance without consuming the initial grace period.
     if (!allowJams || reduced) nextJam = clock + dt + firstJamDelay;
     pedestrians.length = 0;
@@ -8505,6 +8533,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     handOffCashVehicle,
     sendCashVehicleToClinic,
     toggleCashVehicleStop,
+    canSignalBus, signalBusDeparture,
     goldenBallVehicleApproach: () => spotInFrontOfVehicle(collectionVehicle),
     collectionVehicleType,
     carriesGoldenBalls: vehicle => vehicle === collectionVehicle,
