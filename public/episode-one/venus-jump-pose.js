@@ -1,5 +1,5 @@
 import { roofKnockLift } from './roof-knock.js';
-import { createRoofBalance } from './venus-roof-balance.js';
+import { createRoofBalance } from './venus-roof-balance.js?v=roof-idle-v1';
 // Visual pose only: the street player retains ownership of trajectory and contacts.
 export function createVenusJumpPose(THREE, root, visual) {
   const bones = new Map();
@@ -121,7 +121,7 @@ export function createVenusJumpPose(THREE, root, visual) {
     get seatSelected() { return seatSelected; },
     get seated() { return seatBlend > .01; },
     get recovering() { return recovery > 0; },
-    apply({ delta, standFromSeat = false, knock = null, onKnock, groundIdle = false, flipProgress = 0, previousFootHeight = 0, departedRoof = false, toggleSeat = false, vault = null, seat = null, climb = null, airborne, jumped, landed = false, impactVelocity = 0, surfaceRelativeSpeed = 0, height = 0, riding = false, vehicle = null, vy, speed, reverse }) {
+    apply({ delta, roofSquat = false, standFromSeat = false, knock = null, onKnock, groundIdle = false, flipProgress = 0, previousFootHeight = 0, departedRoof = false, toggleSeat = false, vault = null, seat = null, climb = null, airborne, jumped, landed = false, impactVelocity = 0, surfaceRelativeSpeed = 0, height = 0, riding = false, vehicle = null, vy, speed, reverse }) {
       const eligible = Boolean(seat && riding && !airborne && !climb && speed < .1 && hips && chains.every(c => c.thigh && c.shin && c.foot));
       if (!eligible || standFromSeat) seatSelected = false;
       else if (toggleSeat) seatSelected = !seatSelected;
@@ -130,7 +130,8 @@ export function createVenusJumpPose(THREE, root, visual) {
       const targetSeat = eligible && seatSelected ? 1 : 0;
       seatBlend += (targetSeat - seatBlend) * (1 - Math.exp(-(eligible ? 2 : 14) * delta));
       if (jumped || airborne || !riding) seatBlend = 0;
-      const roof = roofBalance.update(delta, vehicle, riding && !airborne && !climb && speed < .1);
+      const balance = roofBalance.update(delta, vehicle, riding && !airborne && !climb);
+      const roof = roofSquat || seatSelected || seatBlend > .01 ? balance : null;
       if (climb || vault) flightStart = null;
       else if (jumped || (airborne && flightStart === null)) {
         flightStart = previousFootHeight;
@@ -154,7 +155,21 @@ export function createVenusJumpPose(THREE, root, visual) {
       const contact = !airborne && (recovery > 0 || Boolean(roof));
       if (!airborne && !contact && !climb) {
         age = 0; peak = height; flightStart = null; planted = null; previousPose.clear();
-        if (riding) idleWeight = 0;
+        if (riding) {
+          idleWeight = 0;
+          if (chest && balance) {
+            saved.set(chest, chest.quaternion.clone());
+            const vehicleYaw = Math.PI - vehicle.a;
+            const localFrame = chest.parent.getWorldQuaternion(q()).invert()
+              .multiply(q().setFromAxisAngle(v().set(0, 1, 0), vehicleYaw));
+            chest.quaternion.premultiply(q().setFromAxisAngle(
+              v().set(1, 0, 0).applyQuaternion(localFrame), balance.forward * .55,
+            ));
+            chest.quaternion.premultiply(q().setFromAxisAngle(
+              v().set(0, 0, 1).applyQuaternion(localFrame), -balance.lateral * .55,
+            ));
+          }
+        }
         else applyStandingIdle(delta, groundIdle && speed < .08);
         return;
       }
@@ -392,25 +407,7 @@ export function createVenusJumpPose(THREE, root, visual) {
           aim(c.forearm, c.hand, v().set(0, -.7, .6), fold);
         });
       }
-      if (roof && seatBlend < .01) chains.forEach((chain, index) => {
-        const { arm, forearm, hand, thigh, shin } = chain;
-        if (!arm || !forearm || !hand || !thigh || !shin) return;
-        const side = index === 0 ? 1 : -1;
-        const local = bone => root.worldToLocal(bone.getWorldPosition(v()));
-        const hip = local(thigh);
-        const knee = local(shin);
-        const thighLength = hip.distanceTo(knee);
-        if (thighLength < 1e-6) return;
 
-        // Solve after foot IK so each hand follows its own knee as Venus
-        // balances. The wrist sits above the kneecap with room for the cuff.
-        const wristTarget = knee.clone().add(v().set(
-          side * thighLength * .12,
-          thighLength * .28,
-          -thighLength * .10,
-        ));
-        reachPoint(arm, forearm, hand, wristTarget, v().set(side, .25, -.25), roof.blend);
-      });
     },
   };
 }

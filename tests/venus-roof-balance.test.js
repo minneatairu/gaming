@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createRoofBalance } from '../public/episode-one/venus-roof-balance.js';
+import { createRoofBalance, createRoofIdleDelay } from '../public/episode-one/venus-roof-balance.js';
 
 test('stationary roofs have no fabricated acceleration and hold their posture', () => {
   const balance = createRoofBalance(() => .5), vehicle = { x: 0, z: 0, a: 0 };
@@ -23,4 +23,16 @@ test('acceleration and braking counterbalance in opposite directions and release
   const braking = balance.update(.025, vehicle, true);
   assert.ok(braking.forward < 0);
   assert.equal(balance.update(.025, vehicle, false), null);
+});
+
+test('roof squat waits for uninterrupted idle and releases on input or reboarding', () => {
+  const idle = createRoofIdleDelay();
+  const bus = {};
+  assert.equal(idle.update(.025, bus, true), false);
+  for (let i = 0; i < 39; i++) assert.equal(idle.update(.1, bus, true), false);
+  assert.equal(idle.update(.11, bus, true), true);
+  assert.equal(idle.update(.025, bus, false), false);
+  assert.equal(idle.update(.025, bus, true), false);
+  assert.equal(idle.update(0, null, false), false);
+  assert.equal(idle.update(.025, bus, true), false);
 });

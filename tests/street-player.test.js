@@ -665,3 +665,21 @@ test('a roof dismount can upgrade without flipping when the available clearance 
     assert.equal(m.flipProgress, 0);
   }
 });
+
+test('rooftop walking and running add relative movement while the bus carries Venus', () => {
+  for (const busSpeed of [0, 3]) {
+    const bus = { type: 'bus', x: 0, z: 0, a: 0, width: 2.19, length: 4, roofHeight: 2.2 };
+    const m = fixture([bus]);
+    m.player.ride = bus;
+    m.player.rideX = m.player.rideZ = m.player.rideYaw = 0;
+    for (const [keys, speed] of [[[], 0], [['forward'], 2.2], [['forward', 'shift'], 4.8]]) {
+      const previous = m.player.z;
+      bus.z += busSpeed * .025;
+      const result = m.step(.025, new Set(keys), false, 1.7);
+      close(result.distance, speed * .025);
+      close(m.player.z - previous, (busSpeed + speed) * .025);
+      close(m.footHeight(), 2.2);
+      assert.equal(m.player.ride, bus);
+    }
+  }
+});
