@@ -283,7 +283,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
   }
 
   const players = new Map();
-  const prepare = createPlayerPreparer({ THREE, silverEnvMap, createMetalEnvMap, applyRimGlow, applyCastFill, cupidColor });
+  const prepare = createPlayerPreparer({ THREE, silverEnvMap, createMetalEnvMap, applyRimGlow, applyCastFill, cupidColor, playerRoot: root });
 
   function loadFormAsset(key, onProgress) {
     if (loadSharedAsset && (key === 'B' || key === 'Q')) {
@@ -1072,7 +1072,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
 
 
 // The prologue uses the same visual and animation setup without installing gameplay controls.
-export function createPlayerPreparer({ THREE, silverEnvMap, createMetalEnvMap, applyRimGlow, applyCastFill, walkerMaterial, cupidColor }) {
+export function createPlayerPreparer({ THREE, silverEnvMap, createMetalEnvMap, applyRimGlow, applyCastFill, walkerMaterial, cupidColor, playerRoot = null }) {
   let gold;
 
   return function prepare(model, animations, variant) {
@@ -1239,7 +1239,7 @@ export function createPlayerPreparer({ THREE, silverEnvMap, createMetalEnvMap, a
     }
     return {
       variant,
-      jumpPose: variant === 'B' ? createVenusJumpPose(THREE, root, motionVisual) : null,
+      jumpPose: variant === 'B' && playerRoot ? createVenusJumpPose(THREE, playerRoot, motionVisual) : null,
       height: playerHeight,
       footprint: playerFootprint(variant, (bounds.max.x - bounds.min.x) * visual.scale.x,
         (bounds.max.z - bounds.min.z) * visual.scale.z, playerHeight),
