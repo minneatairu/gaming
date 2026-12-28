@@ -226,10 +226,11 @@ export function createVenusSquatPose(THREE, root, character) {
     delta = 0,
     squatting = false,
     moving = false,
+    depth = 1,
     reducedMotion = false,
   } = {}) {
     const dt = Math.max(0, Math.min(delta, 0.1));
-    const target = squatting ? 1 : 0;
+    const target = squatting ? Math.max(0, Math.min(1, depth)) : 0;
 
     if (reducedMotion) {
       blend = target;

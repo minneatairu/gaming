@@ -1,4 +1,4 @@
-import { createVenusJumpPose } from './venus-jump-pose.js?v=seat-foot-support-v1';
+import { createVenusJumpPose } from './venus-jump-pose.js?v=seated-clearance-v1';
 import { createPlayerGamepadInput } from './player-gamepad.js';
 import { createWalkFootsteps } from './walk-footsteps.js';
 import { createVenusProcessionPose } from './venus-procession-pose.js';
@@ -646,7 +646,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
       (street.entranceZ - player.z) * street.scale);
     root.rotation.y = Math.PI - player.a;
     if (wasRiding !== !!player.ride) status.textContent = player.ride ? `Riding ${player.ride.type || 'vehicle'} roof` : '';
-    const levitating = isEncircled() && !motion.airborne && character.variant !== 'walker' && character.variant !== 'mother';
+    const levitating = isEncircled() && !player.ride && !motion.airborne && character.variant !== 'walker' && character.variant !== 'mother';
     const levitationRate = levitating ? 3.2 : (motion.airborne ? 5.5 : 7.5);
     levitationBlend += ((levitating ? 1 : 0) - levitationBlend) * (1 - Math.exp(-levitationRate * step));
     if (levitationBlend < 0.001 && !levitating) {
@@ -735,6 +735,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
       delta: step,
       squatting: Boolean(player.ride) && !motion.airborne && levitationBlend < 0.2,
       moving: distance > 0.001,
+      depth: player.ride?.type === 'keke' ? .48 : 1,
       reducedMotion: reducedMotion(),
     });
     alignShoesToGround();
@@ -750,7 +751,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
       point.x * street.scale, groundLevel + point.y * street.scale,
       (street.entranceZ - point.z) * street.scale,
     );
-    character.jumpPose?.apply({ flipProgress, previousFootHeight, departedRoof: wasRiding && !player.ride, toggleSeat, vault: motion.vaulting ? { ...motion.vaulting, target: new THREE.Vector3(motion.vaulting.handTarget.x * street.scale, groundLevel + motion.vaulting.handTarget.y * street.scale, (street.entranceZ - motion.vaulting.handTarget.z) * street.scale) } : null, seat: sittingEdge ? { ...sittingEdge, target: roofPointToWorld(sittingEdge), foldedSupport: sittingEdge.foldedSupport ? roofPointToWorld(sittingEdge.foldedSupport) : null, yaw: Math.PI - sittingEdge.yaw } : null, delta: step, climb: motion.climbing ? { progress: motion.climbing.progress, target: new THREE.Vector3(motion.climbing.handTarget.x * street.scale, groundLevel + motion.climbing.handTarget.y * street.scale, (street.entranceZ - motion.climbing.handTarget.z) * street.scale) } : null, airborne: motion.airborne, jumped: hopped, landed, impactVelocity, surfaceRelativeSpeed, height: motion.footHeight(), riding: Boolean(player.ride), vehicle: player.ride, vy: player.vy, speed: distance / Math.max(step, .001), reverse: player.reverse });
+    character.jumpPose?.apply({ groundIdle: !entranceCamera && !reducedMotion() && levitationBlend < .01, flipProgress, previousFootHeight, departedRoof: wasRiding && !player.ride, toggleSeat, vault: motion.vaulting ? { ...motion.vaulting, target: new THREE.Vector3(motion.vaulting.handTarget.x * street.scale, groundLevel + motion.vaulting.handTarget.y * street.scale, (street.entranceZ - motion.vaulting.handTarget.z) * street.scale) } : null, seat: sittingEdge ? { ...sittingEdge, target: roofPointToWorld(sittingEdge), foldedSupport: sittingEdge.foldedSupport ? roofPointToWorld(sittingEdge.foldedSupport) : null, yaw: Math.PI - sittingEdge.yaw } : null, delta: step, climb: motion.climbing ? { progress: motion.climbing.progress, target: new THREE.Vector3(motion.climbing.handTarget.x * street.scale, groundLevel + motion.climbing.handTarget.y * street.scale, (street.entranceZ - motion.climbing.handTarget.z) * street.scale) } : null, airborne: motion.airborne, jumped: hopped, landed, impactVelocity, surfaceRelativeSpeed, height: motion.footHeight(), riding: Boolean(player.ride), vehicle: player.ride, vy: player.vy, speed: distance / Math.max(step, .001), reverse: player.reverse });
     if (character.jumpPose && flipProgress > 0 && flipProgress < 1) {
       const turn = flipProgress * Math.PI * 2;
       const pivot = character.height * .46;
@@ -776,7 +777,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
       }
       if (!reducedMotion()) character.motionVisual.scale.copy(character.squash);
     }
-    if (levitationOffset > 0) {
+    if (levitationOffset > 0 && !player.ride) {
       character.motionVisual.position.y = levitationOffset;
       if (!reducedMotion()) {
         character.motionVisual.rotation.y += levitationSpin;

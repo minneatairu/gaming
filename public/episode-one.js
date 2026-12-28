@@ -18,7 +18,7 @@ import { createCupidEncirclementAudio } from '/episode-one/cupid-encirclement-au
 import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js?v=powered-intro-v1';
 import { createStreetAudio } from '/episode-one/street-audio.js';
 import { publishRestitutionPaPose } from '/episode-one/restitution-pa-audio.js?v=restitution-pa-v1';
-import { createIgunStreet } from '/episode-one/igun-street.js?v=seat-foot-support-v1';
+import { createIgunStreet } from '/episode-one/igun-street.js?v=architecture-collision-v1';
 import { attachMinimapCartography, computeWaypointEdgeIndicator } from '/episode-one/minimap-cartography.js?v=font-restored-v1';
 import { createTacticalMap } from '/episode-one/tactical-map.js?v=font-restored-v1';
 import { createHeelClick } from '/episode-one/heel-click.js?v=foot-contacts-v2';
@@ -35,7 +35,7 @@ import { createCupidFinishes, finishCupidMesh, chooseCupidColor, chooseOrangeCup
 import { createStylePreview } from '/episode-one/style-preview.js?v=orbit-hint-v1';
 import { createVenusStyle } from '/episode-one/venus-style.js?v=compact-panel-v2';
 import { createPlayerMenu } from '/episode-one/player-menu.js?v=focus-guard-v1';
-import { createIdiaPlayer, MODEL_URL, Q_MODEL_URL } from '/episode-one/idia-player.js?v=seat-foot-support-v1';
+import { createIdiaPlayer, MODEL_URL, Q_MODEL_URL } from '/episode-one/idia-player.js?v=keke-roof-stance-v1';
 import { createInteractionPromptController } from '/episode-one/interaction-prompts.js?v=readable-prompt-stack-v1';
 import { createStarredBronzesStore, starIconSvg, resolveBronzeThumbnail } from '/episode-one/starred-bronzes.js?v=starred-bronzes-v1';
 import { sb2ColorPresets } from '/episode-one/sb2-presets.js?v=sb2-characters-v1';
@@ -1742,7 +1742,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
             await yieldToFrame();
             const { success, navMesh } = recastGenerators.generateSoloNavMesh(floorPositions, floorIndices, {
                 borderSize: 0,
-                cs: 2.0,
+                cs: 1.0,
                 ch: 0.2,
                 walkableSlopeAngle: 45,
                 walkableHeight: 1,
@@ -2432,7 +2432,59 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
             }
         }
 
+        // Opt in with ?debugCollision=1. No debug meshes are allocated otherwise.
+        let collisionOverlay;
+        function updateCollisionOverlay() {
+            if (!collisionOverlay) {
+                const { buildingColliders, obstacles, entranceZ, playerRadius } = street.collisionDebugGeometry;
+                const group = new THREE.Group();
+                const wire = (boxes, color) => {
+                    const vertices = [];
+                    for (const [left, bottom, near, right, top, far] of boxes) {
+                        const corners = [];
+                        for (const y of [bottom, top]) for (const z of [near, far])
+                            for (const x of [left, right])
+                                corners.push([x * street.scale, GROUND_LEVEL + y * street.scale, (entranceZ - z) * street.scale]);
+                        for (const index of [0, 1, 2, 3, 4, 5, 6, 7])
+                            for (const bit of [1, 2, 4])
+                                if (!(index & bit)) vertices.push(...corners[index], ...corners[index | bit]);
+                    }
+                    const geometry = new THREE.BufferGeometry();
+                    geometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+                    group.add(new THREE.LineSegments(geometry, new THREE.LineBasicMaterial({ color })));
+                };
+                wire(buildingColliders, 0xffad48);
+                wire(obstacles.map(([x, z, X, Z]) => [x, .03, z, X, .03, Z]), 0x53d9ff);
+                const characterBounds = new THREE.Group();
+                group.add(characterBounds);
+                rotatingWorld.add(group);
+                const ring = new THREE.EdgesGeometry(new THREE.CylinderGeometry(1, 1, 1, 20, 1, true));
+                const material = new THREE.LineBasicMaterial({ color: 0x9cff89 });
+                collisionOverlay = { characterBounds, ring, material, playerRadius };
+            }
+            const { characterBounds, ring, material, playerRadius } = collisionOverlay;
+            const actors = [
+                { model: idiaPlayer.visibleModel, radius: playerRadius * street.scale, height: idiaPlayer.height || 11 },
+                ...guards.map(g => ({ model: g.model, radius: g.bodyRadius ?? g.radius, height: 12 })),
+            ];
+            actors.forEach(({ model, radius, height }, index) => {
+                let boundary = characterBounds.children[index];
+                if (!boundary) {
+                    boundary = new THREE.LineSegments(ring, material);
+                    characterBounds.add(boundary);
+                }
+                boundary.visible = Boolean(model?.visible && radius > 0);
+                if (!boundary.visible) return;
+                boundary.position.copy(model.position);
+                boundary.position.y += height / 2;
+                boundary.scale.set(radius, height, radius);
+            });
+            for (let i = actors.length; i < characterBounds.children.length; i++) characterBounds.children[i].visible = false;
+        }
+        const showCollisionOverlay = new URLSearchParams(window.location.search).get('debugCollision') === '1';
+
         function renderEpisodeFrame() {
+            if (showCollisionOverlay) updateCollisionOverlay();
             const roof = street.collectionVehicleRoof();
             collectionCargo.position.set(roof.x, roof.y, roof.z);
             collectionCargo.rotation.y = roof.yaw;
