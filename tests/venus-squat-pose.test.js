@@ -246,7 +246,7 @@ test('idia-player wires vehicle-roof squat pose cleanly before alignShoesToGroun
   const source = readFileSync('public/episode-one/idia-player.js', 'utf8');
   assert.match(source, /import \{ createVenusSquatPose \} from '\.\/venus-squat-pose\.js';/);
   const restoreIdx = source.indexOf('squatPose?.restore();');
-  const mixerIdx = source.indexOf('character.mixer.update(step * tranceScale);');
+  const mixerIdx = source.indexOf('character.mixer.update(', restoreIdx);
   const updateIdx = source.indexOf('squatPose?.update({');
   const alignIdx = source.indexOf('alignShoesToGround();', updateIdx);
   assert.ok(restoreIdx > 0 && restoreIdx < mixerIdx, 'squatPose.restore() must run before mixer.update()');

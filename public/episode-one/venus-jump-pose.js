@@ -7,7 +7,7 @@ export function createVenusJumpPose(THREE, root, visual) {
   const chains = ['left', 'right'].map(side => {
     const suffix = side[0];
     const part = (...names) => find(...names.flatMap(n => [n + suffix, side + n, suffix + n, n + side]));
-    return { thigh: part('thigh', 'thighstretch', 'upleg'), shin: part('shin', 'shinstretch', 'leg', 'calf'), foot: part('foot'), arm: part('armstretch', 'upperarm', 'arm'), forearm: part('forearmstretch', 'forearm', 'lowerarm'), hand: part('hand') };
+    return { thigh: part('thigh', 'thighstretch', 'upleg'), shin: part('legstretch', 'shin', 'shinstretch', 'leg', 'calf'), foot: part('foot'), arm: part('armstretch', 'upperarm', 'arm'), forearm: part('forearmstretch', 'forearm', 'lowerarm'), hand: part('hand') };
   });
   const chest = find('spine03x', 'spine02x', 'chest', 'spine2');
   const hips = find('rootx', 'hips', 'pelvis');
@@ -69,7 +69,7 @@ export function createVenusJumpPose(THREE, root, visual) {
       }
       if (hips && chains[0].shin) {
         savedHips = hips.position.clone();
-        const crouch = roof ? (3.8 + roof.breath) * roof.blend : contact ? absorption * intensity * 3 : Math.max(0, 1 - age / .12);
+        const crouch = roof ? 0 : contact ? absorption * intensity * 3 : Math.max(0, 1 - age / .12);
         if (roof) hips.position.x += chains[0].shin.position.length() * (roof.weight - roof.lateral * .15) * roof.blend;
         hips.position.y -= chains[0].shin.position.length() * .08 * crouch;
       }
@@ -85,8 +85,8 @@ export function createVenusJumpPose(THREE, root, visual) {
       }
       chains.forEach((c, i) => {
         const asym = i ? .9 : 1.1;
-        aim(c.thigh, c.shin, v().set(0, -1 + tuck * .65, tuck * asym + drive * .12), blend);
-        aim(c.shin, c.foot, v().set(0, -1, -tuck * 1.5 * asym), blend);
+        if (!roof) aim(c.thigh, c.shin, v().set(0, -1 + tuck * .65, tuck * asym + drive * .12), blend);
+        if (!roof) aim(c.shin, c.foot, v().set(0, -1, -tuck * 1.5 * asym), blend);
         aim(c.arm, c.forearm, v().set((i ? -.22 : .22) * (contact ? 1 + intensity + (riding ? .3 : 0) : 1), -.65, .3 + ascent * .55 + drive * .15), blend);
         aim(c.forearm, c.hand, v().set(0, -.2 + ascent * .65, .8), blend);
       });
