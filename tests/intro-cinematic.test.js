@@ -474,7 +474,7 @@ test('IntroCinematicOverlay renders exact 7-shot SB² narrative copy, superscrip
   const introCss = fs.readFileSync('app/one/episode-one.css', 'utf8');
   assert.match(introCss, /\.intro-kinetic-lead--venus\s*\{[^}]*text-transform:\s*none;/s);
 
-  // Shot 4 — Introduce the $ociety of Benin Babes (Leader of the -> SB² -> $OCIETY OF BENIN BABES -> EST. 2097)
+  // Shot 4 — Leader of the -> SB² -> Society of Benin Babes.
   const sisterhoodHtml = renderToStaticMarkup(React.createElement(Overlay, {
     ...baseProps,
     state: { ...introMod.computeIntroSnapshot(21.2), active: true, replay: false },
@@ -482,22 +482,20 @@ test('IntroCinematicOverlay renders exact 7-shot SB² narrative copy, superscrip
   assert.match(sisterhoodHtml, /data-shot="4"/);
   assert.match(sisterhoodHtml, /intro-kinetic-lead--sisterhood[^>]*data-visible="true"[^>]*>Leader of the<\/p>/);
   assert.match(sisterhoodHtml, /<h1[^>]*intro-kinetic-acronym[^>]*data-visible="true"[^>]*aria-label="SB²"[^>]*>SB<sup class="sb2-sup"[^>]*>2<\/sup><\/h1>/);
-  assert.match(sisterhoodHtml, /intro-kinetic-society[^>]*data-visible="true"[^>]*>\$ociety of Benin Babes<\/p>/);
-  assert.match(sisterhoodHtml, /intro-kinetic-est[^>]*data-visible="true"[^>]*>EST\. 2097<\/p>/);
+  assert.match(sisterhoodHtml, /intro-kinetic-society[^>]*data-visible="true"[^>]*>Society of Benin Babes<\/p>/);
+  assert.doesNotMatch(sisterhoodHtml, /intro-kinetic-est|EST\. 2097/);
   assert.doesNotMatch(sisterhoodHtml, /Sisterhood of Benin Babes/);
   const leadIdx = sisterhoodHtml.indexOf('Leader of the');
   const sb2Idx = sisterhoodHtml.indexOf('aria-label="SB²"');
-  const societyIdx = sisterhoodHtml.indexOf('$ociety of Benin Babes');
-  const estIdx = sisterhoodHtml.indexOf('EST. 2097');
-  assert.ok(leadIdx > -1 && leadIdx < sb2Idx && sb2Idx < societyIdx && societyIdx < estIdx, 'Shot 4 should stack Leader of the -> SB² -> $ociety of Benin Babes -> EST. 2097');
+  const societyIdx = sisterhoodHtml.indexOf('Society of Benin Babes');
+  assert.ok(leadIdx > -1 && leadIdx < sb2Idx && sb2Idx < societyIdx, 'Shot 4 should stack Leader of the -> SB² -> Society of Benin Babes');
   assert.doesNotMatch(sisterhoodHtml, /data-scrim/);
   assert.match(sisterhoodHtml, /class="intro-skip-control"/);
   assert.match(introCss, /\.intro-shot-copy--sisterhood\s*\{[^}]*justify-content:\s*center;[^}]*align-items:\s*center;[^}]*text-align:\s*center;/s);
   assert.doesNotMatch(introCss, /\.intro-shot-copy--sisterhood::before\s*\{/);
   assert.match(introCss, /\.intro-kinetic-acronym\s*\{[^}]*color:\s*#E9B5CB;[^}]*44dvh/s);
   assert.match(introCss, /\.intro-kinetic-acronym \.sb2-sup\s*\{[^}]*margin-left:\s*-0\.01em;/s);
-  assert.match(introCss, /\.intro-kinetic-society\s*\{[^}]*letter-spacing:\s*0\.28em;[^}]*text-transform:\s*uppercase;/s);
-  assert.match(introCss, /\.intro-kinetic-est\s*\{[^}]*font-size:\s*clamp\(0\.72rem,[^}]*text-transform:\s*uppercase;/s);
+  assert.match(introCss, /\.intro-kinetic-society\s*\{[^}]*letter-spacing:\s*0\.28em;[^}]*text-transform:\s*none;/s);
 
   // Shot 5 — Collective Ambition
   const ambitionHtml = renderToStaticMarkup(React.createElement(Overlay, {
@@ -506,7 +504,7 @@ test('IntroCinematicOverlay renders exact 7-shot SB² narrative copy, superscrip
   }));
   assert.match(ambitionHtml, /data-shot="5"/);
   assert.match(ambitionHtml, /They plan to resell the Benin Bronzes[\s\S]*to fund their/);
-  assert.match(ambitionHtml, /intro-kinetic-word--bbls[^>]*data-visible="true"[^>]*>BBLs\.<\/h1>/);
+  assert.match(ambitionHtml, /intro-kinetic-word--bbls[^>]*data-visible="true"[^>]*>BBLs<\/h1>/);
   assert.match(ambitionHtml, /class="intro-skip-control"/);
 
   // Shot 6 — Unconditional Repatriation
@@ -517,7 +515,7 @@ test('IntroCinematicOverlay renders exact 7-shot SB² narrative copy, superscrip
   assert.match(bronzeHtml, /data-shot="6"/);
   assert.match(bronzeHtml, /After all,/);
   assert.match(bronzeHtml, /Repatriation is/);
-  assert.match(bronzeHtml, /intro-kinetic-word--bronze[^>]*data-visible="true"[^>]*>unconditional\.<\/h1>/);
+  assert.match(bronzeHtml, /intro-kinetic-word--bronze[^>]*data-visible="true"[^>]*>unconditional<\/h1>/);
   assert.match(bronzeHtml, /class="intro-skip-control"/);
 
   // Shot 7 — Decision screen with collective SB² wording and freestanding FUND & HOLD, neither pre-selected

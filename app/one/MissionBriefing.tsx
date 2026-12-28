@@ -1,7 +1,7 @@
 "use client";
 
 import GameButton from '@/components/GameButton';
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { SISTERHOOD_MEMBERS, type SisterhoodMemberId, type SisterhoodMission } from '@/lib/sisterhood';
 import { playMoneyCounterComplete, playMoneyCounterTick } from './counterAudio';
 import { dollars, goal } from './funding';
@@ -63,7 +63,7 @@ function FundingCounter({
         setAmount(targetAmount);
         return;
       }
-      if (!reduced && !completedAudioRef.current) {
+      if (!cinematic && !reduced && !completedAudioRef.current) {
         completedAudioRef.current = true;
         playMoneyCounterComplete();
       }
@@ -81,7 +81,7 @@ function FundingCounter({
     const timer = window.setTimeout(() => {
       setAmount(prev => {
         const next = nextAmount(prev, targetAmount);
-        if (next < targetAmount) playMoneyCounterTick(next / targetAmount);
+        if (!cinematic && next < targetAmount) playMoneyCounterTick(next / targetAmount);
         return next;
       });
     }, delay);
@@ -273,6 +273,21 @@ export default function MissionBriefing({
     }, isReducedMotion() ? FUND_CINEMATIC_TIMING.reducedHoldMs : FUND_CINEMATIC_TIMING.holdAfterSupportMs);
     return () => window.clearTimeout(timer);
   }, [cinematic, isReducedMotion, onComplete, revealStage]);
+
+  const fundingCue = revealStage === 1 ? 'mission' : revealStage === 2 ? 'funding'
+    : revealStage === 4 ? 'beneficiaries' : isReducedMotion() && revealStage === 5 ? 'funding' : '';
+  const playedFundingCues = useRef(new Set<string>());
+  useLayoutEffect(() => {
+    if (!cinematic || !fundingCue || playedFundingCues.current.has(fundingCue)) return;
+    const frame = window.requestAnimationFrame(() => {
+      playedFundingCues.current.add(fundingCue);
+      window.dispatchEvent(new CustomEvent('venus-cinematic-text-cue', { detail: { cue: fundingCue, owner: 'funding' } }));
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [cinematic, fundingCue]);
+  useLayoutEffect(() => () => {
+    if (cinematic) window.dispatchEvent(new CustomEvent('venus-cinematic-text-stop', { detail: { owner: 'funding' } }));
+  }, [cinematic]);
 
   const illuminatedSet = useMemo<ReadonlySet<SisterhoodMemberId>>(
     () => new Set(orderedSelectedIds.slice(0, illuminatedCount)),

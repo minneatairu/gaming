@@ -87,7 +87,7 @@ test('replaying the intro temporarily lights the street and restores the gamepla
       hiddenReplayGuards: [], guards: [], readPrompt: null,
       interactionPrompts: { hide() {} }, notices: { clear() {} },
       applyStreetPower(value) { ctx.streetBlackout = value; },
-      resumeAudioContext() {}, frameGameplayCamera() {},
+      resumeAudioContext() {}, frameGameplayCamera() {}, cinematicTextAudio: { stop() {} },
     };
     const hooks = createHooks(ctx);
     hooks.onEnter();

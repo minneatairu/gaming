@@ -1180,7 +1180,7 @@ export function createTacticalMap({
     const fullText = sub ? `${label}  ·  ${sub}` : label;
 
     ctx.save();
-    ctx.font = '700 11.5px system-ui, sans-serif';
+    ctx.font = '700 11.5px "bc-alphapipe", system-ui, sans-serif';
     const textW = ctx.measureText(fullText).width;
     const padX = 9;
     const boxW = textW + padX * 2;
@@ -1297,7 +1297,7 @@ export function createTacticalMap({
       // Crisp inline micro-labels for permanent landmarks & zoomed-in named stalls.
       if (!isSelected && (item.kind === 'clinic' || item.kind === 'radio' || item.kind === 'arch' || (item.kind === 'stall' && camera.zoom >= 1.9))) {
         ctx.save();
-        ctx.font = '700 10px system-ui, sans-serif';
+        ctx.font = '700 10px "bc-alphapipe", system-ui, sans-serif';
         ctx.textAlign = item.side < 0 ? 'right' : 'left';
         ctx.textBaseline = 'middle';
         const labelX = item.side < 0 ? sx - 11 : sx + 11;
@@ -1350,7 +1350,7 @@ export function createTacticalMap({
     ctx.lineTo(-4.5, 4);
     ctx.closePath();
     ctx.fill();
-    ctx.font = '700 9.5px system-ui, sans-serif';
+    ctx.font = '700 9.5px "bc-alphapipe", system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'top';
     ctx.fillText('N', 0, 7);
@@ -1379,7 +1379,7 @@ export function createTacticalMap({
     ctx.lineTo(x0 + barPx, y0);
     ctx.lineTo(x0 + barPx, y0 - 4);
     ctx.stroke();
-    ctx.font = '700 9.5px system-ui, sans-serif';
+    ctx.font = '700 9.5px "bc-alphapipe", system-ui, sans-serif';
     ctx.fillStyle = 'rgba(229, 217, 202, 0.8)';
     ctx.textAlign = 'left';
     ctx.textBaseline = 'bottom';

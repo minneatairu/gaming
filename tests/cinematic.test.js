@@ -885,7 +885,7 @@ test('Chapter I cinematic pauses at clinic entrance with [E] Enter Clinic prompt
 
 test('Chapter I digital clock and completion results display cinematically over the scene without card borders or stat dividers', () => {
   const layout = readFileSync('app/layout.tsx', 'utf8');
-  assert.doesNotMatch(layout, /use\.typekit\.net|lfo3wly/);
+  assert.match(layout, /https:\/\/use\.typekit\.net\/lfo3wly\.css/);
 
   const markup = readFileSync('app/one/EpisodeExperience.tsx', 'utf8');
   assert.match(markup, /id="bbl-clock"/);

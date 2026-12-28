@@ -5438,7 +5438,7 @@ body[data-pause-menu="open"] :is(
     padding-right: 0;
     color: #E9B5CB;
     font-size: clamp(5.5rem, min(32vw, 44dvh), 36rem);
-    letter-spacing: -0.02em;
+    letter-spacing: -0.055em;
     line-height: 0.82;
     -webkit-text-stroke: 1.5px rgb(0 0 0 / 85%);
     text-shadow: 0 8px 42px rgb(0 0 0 / 68%), 0 2px 18px rgb(0 0 0 / 58%);
@@ -5462,7 +5462,7 @@ body[data-pause-menu="open"] :is(
     line-height: 1.18;
     letter-spacing: 0.28em;
     padding-left: 0.28em;
-    text-transform: uppercase;
+    text-transform: none;
     text-wrap: balance;
     -webkit-text-stroke: 0.7px rgb(0 0 0 / 74%);
     paint-order: stroke fill;
@@ -5472,26 +5472,6 @@ body[data-pause-menu="open"] :is(
     transition: opacity 520ms cubic-bezier(0.22, 1, 0.36, 1), transform 600ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 .intro-kinetic-society[data-visible="true"] {
-    opacity: 1;
-    transform: translateY(0);
-}
-.intro-kinetic-est {
-    margin: clamp(2px, 0.55dvh, 8px) 0 0;
-    color: rgb(250 244 232 / 86%);
-    font-family: var(--app-font);
-    font-size: clamp(0.72rem, min(1.25vw, 1.8dvh), 1.15rem);
-    font-weight: 600;
-    line-height: 1.2;
-    letter-spacing: 0.34em;
-    padding-left: 0.34em;
-    text-transform: uppercase;
-    -webkit-text-stroke: 0;
-    text-shadow: 0 2px 14px rgb(0 0 0 / 90%), 0 0 22px rgb(0 0 0 / 62%);
-    opacity: 0;
-    transform: translateY(10px);
-    transition: opacity 520ms cubic-bezier(0.22, 1, 0.36, 1), transform 580ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-.intro-kinetic-est[data-visible="true"] {
     opacity: 1;
     transform: translateY(0);
 }
@@ -5700,7 +5680,7 @@ body[data-pause-menu="open"] :is(
     }
 }
 
-.intro-cinematic-overlay[data-reduced="true"] :is(.intro-kinetic-lead, .intro-kinetic-title, .intro-kinetic-word, .intro-kinetic-society, .intro-kinetic-est, .intro-kinetic-line, .intro-decision-stage) {
+.intro-cinematic-overlay[data-reduced="true"] :is(.intro-kinetic-lead, .intro-kinetic-title, .intro-kinetic-word, .intro-kinetic-society, .intro-kinetic-line, .intro-decision-stage) {
     transition-duration: 1ms;
     animation: none;
     transform: none;
@@ -5711,7 +5691,6 @@ body[data-pause-menu="open"] :is(
     .intro-kinetic-title,
     .intro-kinetic-word,
     .intro-kinetic-society,
-    .intro-kinetic-est,
     .intro-kinetic-line,
     .intro-decision-stage {
         transition-duration: 1ms;

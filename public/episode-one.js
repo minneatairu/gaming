@@ -1,6 +1,7 @@
 import { createChapterTimer, renderChapterTimer, CHAPTER_ONE_TIME_LIMIT_SECONDS } from '/episode-one/chapter-timer.js?v=chapter-one-limit-v1';
 import { createTutorialScenario } from '/episode-one/tutorial-scenario.js?v=four-stage-v1';
 import { createGameplayTutorial, renderTutorialState } from '/episode-one/gameplay-tutorial.js?v=four-stage-v1';
+import { createCinematicTextAudio } from '/episode-one/cinematic-text-audio.js?v=reveal-v1';
 import { createGumAudio } from '/episode-one/gum-audio.js?v=realistic-pop-only';
 import { createBblCinematic } from '/episode-one/bbl-cinematic.js?v=realistic-door-v1';
 import { createClinicDoor } from '/episode-one/clinic-door.js?v=reflective-sliding-door-v1';
@@ -17,8 +18,8 @@ import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js?v=power
 import { createStreetAudio } from '/episode-one/street-audio.js';
 import { publishRestitutionPaPose } from '/episode-one/restitution-pa-audio.js?v=restitution-pa-v1';
 import { createIgunStreet } from '/episode-one/igun-street.js?v=clinic-board-removed-v1';
-import { attachMinimapCartography, computeWaypointEdgeIndicator } from '/episode-one/minimap-cartography.js?v=font-fallback-v1';
-import { createTacticalMap } from '/episode-one/tactical-map.js?v=font-fallback-v1';
+import { attachMinimapCartography, computeWaypointEdgeIndicator } from '/episode-one/minimap-cartography.js?v=font-restored-v1';
+import { createTacticalMap } from '/episode-one/tactical-map.js?v=font-restored-v1';
 import { createHeelClick } from '/episode-one/heel-click.js?v=foot-contacts-v2';
 import { createCastLighting } from '/episode-one/cast-lighting.js';
 import { createPopulation } from '/episode-one/population.js?v=hud-hierarchy-v1';
@@ -1307,7 +1308,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
         }
         
         function resumeAudioContext() {
-            if (gameOver || isInfoModalOpen()) return;
+            if (gameOver || (isInfoModalOpen() && !introCinematic?.active)) return;
             const ctx = getAudioContext();
             if (ctx && ctx.state === 'suspended' && !isPaused) {
                 ctx.resume().catch(e => console.warn("Audio resume blocked", e));
@@ -1356,6 +1357,22 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
                 syncRestitutionPaAudio(true);
             }
         });
+
+        const cinematicTextAudio = createCinematicTextAudio(() => ({
+            context: audioCtx,
+            output: masterGainNode,
+            track: trackSceneAudioNode,
+            enabled: globalVolume > 0 && !document.hidden && sceneEntry.isConnected &&
+                (!isPaused || introReplay?.open) && (!isInfoModalOpen() || introReplay?.open) &&
+                Boolean(introCinematic?.active || briefingAudio()),
+        }));
+        window.addEventListener('venus-cinematic-text-cue', event => {
+            cinematicTextAudio.play(event.detail?.cue, event.detail?.owner);
+        });
+        window.addEventListener('venus-cinematic-text-stop', event => cinematicTextAudio.stop(event.detail?.owner));
+        window.addEventListener('venus-pause', () => cinematicTextAudio.stop());
+        window.addEventListener('pagehide', () => cinematicTextAudio.stop());
+        document.addEventListener('visibilitychange', () => { if (document.hidden) cinematicTextAudio.stop(); });
 
         const playHeel = createHeelClick();
         const playGum = createGumAudio(() => ({ context: audioCtx, output: masterGainNode, enabled: globalVolume > 0 && !document.hidden }));
@@ -4802,6 +4819,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
                     resumeAudioContext();
                 },
                 onExit: ({ restoreGameplay } = {}) => {
+                    cinematicTextAudio.stop();
                     if (introPowerState !== null) applyStreetPower(introPowerState);
                     introPowerState = null;
                     for (const guard of hiddenReplayGuards) {

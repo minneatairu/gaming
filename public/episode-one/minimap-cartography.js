@@ -483,7 +483,7 @@ export function drawMinimapCartography(ctx, geometry, width, height, options = {
     if (!hideArchLabel && width >= 105) {
       const eastPierRight = pt(outer + 1.1, 0).x;
       ctx.save();
-      ctx.font = `700 ${width < 150 ? 7 : 8}px sans-serif`;
+      ctx.font = `700 ${width < 150 ? 7 : 8}px "bc-alphapipe", sans-serif`;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
       ctx.fillStyle = PALETTE.archLabel;
