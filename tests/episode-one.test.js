@@ -65,7 +65,7 @@ test('About modal contains only the four statement paragraphs and no gameplay ti
   const entry = fs.readFileSync('app/one/EpisodeEntry.tsx', 'utf8');
   const body = entry.split('<SceneInfoModal>')[1].split('</SceneInfoModal>')[0];
   assert.equal(body.match(/<p>/g).length, 4);
-  assert.match(body, /<strong>BBL: Igún Street<\/strong>/);
+  assert.match(body, /<strong>Unconditionally Yours<\/strong>/);
   assert.match(body, /the right to decide its fate\.<\/p>/);
   assert.doesNotMatch(body, /<img|<h2|<table/);
 

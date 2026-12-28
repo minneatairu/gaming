@@ -194,6 +194,7 @@ test('7-shot SB² opening cinematic spans 30-40s, transitions 2097 into Igùn St
   const startTargetPos = controls.target.clone();
   const startDist = startCamPos.distanceTo(startTargetPos);
   const startFov = camera.fov;
+  assert.ok(startFov <= 30.1, `Meet Venus must use a visibly tighter lens (fov=${startFov})`);
   const startYawAngle = Math.atan2(startCamPos.x - shot3EntryPose.pos.x, startCamPos.z - shot3EntryPose.pos.z);
   assert.ok(startCamPos.y < startTargetPos.y, 'Shot 3 should frame Venus from a slightly low angle');
   assert.ok(Math.abs(startYawAngle) >= Math.PI / 6 && Math.abs(startYawAngle) <= Math.PI / 4,

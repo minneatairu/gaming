@@ -2321,7 +2321,7 @@ body[data-episode-screenshot="true"] #mission-guidance {
 .venus-fund,
 .venus-fund[open],
 .venus-fund:has(.fund-receipt) {
-    width: min(18rem, 100%);
+    width: min(16rem, 100%);
     min-width: 0;
     max-width: 100%;
     overflow-x: hidden;
@@ -7257,3 +7257,12 @@ dialog#tactical-map-dialog:not([open]) {
 #auction-game-over .game-menu-option { font-size: clamp(1.15rem, 2vw, 1.5rem); }
 #auction-game-over .game-menu-option[data-selected="true"] { color: #f4e6d0; }
 #auction-game-over .game-menu-chevron { color: #bb7378; }
+
+/* Shared full-screen reading menus conceal the title UI and gameplay HUD. */
+body:has(#info-modal[open], #how-to-play-modal[open]) :is(
+  .title-screen-stack, .title-screen-meta, #episode-hud, #episode-stats,
+  #episode-timecode, #powerups-hud, #mission-guidance, #controls-container,
+  #gameplay-tutorial, .game-disclaimer, #world-interaction-prompt,
+  #street-read-prompt, #scene-status-notice, #idia-player-status,
+  .game-notices, #auction-selection-warning
+) { visibility: hidden !important; }

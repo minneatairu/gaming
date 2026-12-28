@@ -16,14 +16,20 @@ function load(file, imports, globals = {}) {
 }
 
 const gameButton = load('components/GameButton.tsx', {});
+const readingMenu = load('components/venus-scene/ReadingMenu.tsx', {
+  '../../public/episode-one/menu-navigation': {},
+  './SceneInfoModal.module.css': { default: {} },
+});
 const howToPlayModal = load('components/venus-scene/HowToPlayModal.tsx', {
   '@/components/GameButton': gameButton,
   '@/app/one/PowerupsHud': { POWERUPS: [] },
+  './ReadingMenu': readingMenu,
   './SceneInfoModal.module.css': { default: {} },
 });
 const sceneInfoModal = load('components/venus-scene/SceneInfoModal.tsx', {
   '@/components/GameButton': gameButton,
   './IgunStreetIRL': { default: () => null },
+  './ReadingMenu': readingMenu,
   './SceneInfoModal.module.css': { default: {} },
 });
 const introCinematicModule = load('public/episode-one/intro-cinematic.js', {});

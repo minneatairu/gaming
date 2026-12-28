@@ -1434,19 +1434,22 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       }
     }
 
-    // 1. 4 sweeping curved warm-cream entrance steps & portico deck meeting the street cleanly at y = 0
+    // 1. Deep semicircular landing with four curved steps meeting the street at y = 0.
+    const porticoStepOuterR = 3.84;
+    const porticoDeckOuterR = porticoStepOuterR - 3 * 0.18;
+    const porticoCanopyR = 3.54;
     for (let s = 0; s < 4; s++) {
-      const rStep = 3.22 - s * 0.18;
+      const rStep = porticoStepOuterR - s * 0.18;
       const y0 = s * 0.155;
       const y1 = (s + 1) * 0.155;
       cylBand(cx, cz, rStep, rStep, y0, y1, 16, 1.24, -1.24, WARM_CREAM, 9);
       cylRing(cx, cz, Math.max(1.92, rStep - 0.22), rStep, y1, 16, 1.24, -1.24, shade(WARM_CREAM, 1.05), 9, true);
     }
     // Portico deck inside the top step
-    cylRing(cx, cz, 1.88, 2.68, 0.62, 16, 1.38, -1.38, shade(WARM_CREAM, 0.94), 9, true);
+    cylRing(cx, cz, 1.88, porticoDeckOuterR, 0.62, 16, 1.38, -1.38, shade(WARM_CREAM, 0.94), 9, true);
     // Flanking pistachio stucco cheek walls beside the steps, extending continuously to the ground (y = 0)
     for (const dir of [-1, 1]) {
-      box(8.85, 0, cz + dir * 2.95, 1.18, 0.72, 0.72, PISTACHIO_WALL, 9);
+      box(8.34, 0, cz + dir * 3.42, 1.18, 0.72, 0.72, PISTACHIO_WALL, 9);
     }
 
     // 2. Central Cylindrical Forest Green Rotunda (ground recessed portico + 5 warm cream columns + upper open-brickwork drum)
@@ -1455,11 +1458,11 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     // Solid structural rear drum & core connecting to wings
     box((cx + rearX) * 0.5, 0, cz, rearX - cx, rotundaH, 5.2, shade(TERRACOTTA, 0.82), 9);
     // Portico soffit ceiling underneath the overhanging fascia
-    cylRing(cx, cz, 1.96, 2.86, 2.87, 16, 1.44, -1.44, '#713D2D', 9, false);
+    cylRing(cx, cz, 1.96, porticoCanopyR, 2.87, 16, 1.44, -1.44, '#713D2D', 9, false);
 
     // 5 slender cylindrical warm cream supporting columns
     for (const ang of [-1.02, -0.51, 0, 0.51, 1.02]) {
-      const [colX, , colZ] = arcPt(cx, cz, 2.54, 0, ang);
+      const [colX, , colZ] = arcPt(cx, cz, 3.19, 0, ang);
       cylBand(colX, colZ, 0.142, 0.142, 0.62, 1.66, 8, Math.PI, -Math.PI, shade(WARM_CREAM, 0.95), 9);
       cylBand(colX, colZ, 0.145, 0.145, 1.66, 1.78, 8, Math.PI, -Math.PI, shade(WARM_CREAM, 1.03), 9);
       cylBand(colX, colZ, 0.140, 0.136, 1.78, 2.88, 8, Math.PI, -Math.PI, WARM_CREAM, 9);
@@ -1483,14 +1486,14 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     box(doorX - 0.26, 0.62, cz + 1.18, 0.34, 0.42, 0.92, TIMBER, 12);
 
     // Overhanging curved fascia structural shell & top lip matching the terra-cotta central façade
-    cylBand(cx, cz, 2.84, 2.84, 2.87, 3.89, 16, 1.44, -1.44, TERRACOTTA, 9);
-    cylRing(cx, cz, 2.70, 2.86, 3.89, 16, 1.44, -1.44, shade(TERRACOTTA, 0.92), 9, true);
+    cylBand(cx, cz, porticoCanopyR - 0.02, porticoCanopyR - 0.02, 2.87, 3.89, 16, 1.44, -1.44, TERRACOTTA, 9);
+    cylRing(cx, cz, porticoCanopyR - 0.16, porticoCanopyR, 3.89, 16, 1.44, -1.44, shade(TERRACOTTA, 0.92), 9, true);
 
     // Curved front signage mesh ("89.7 / RESTITUTION FM / THE VOICE OF UNCONDITIONAL RESTITUTION")
     const fasciaVerts = [];
     const fasciaSegs = 16;
     const fasciaArc = 1.34;
-    const fasciaR = 2.868;
+    const fasciaR = porticoCanopyR + 0.008;
     for (let i = 0; i < fasciaSegs; i++) {
       const u0 = i / fasciaSegs;
       const u1 = (i + 1) / fasciaSegs;
