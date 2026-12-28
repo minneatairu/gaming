@@ -1080,7 +1080,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
                     Leopards
                   </span>
                 </h1>
-                <p className="intro-title-subtitle" id="intro-title-subtitle">(Ekpen N'Owa)</p>
+                <p className="intro-title-subtitle" id="intro-title-subtitle">(Ekpen N&apos;Owa)</p>
               </div>
               <button
                 type="button"
