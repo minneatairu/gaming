@@ -1132,7 +1132,7 @@ export function createIntroCinematic({
     // Retain the right-side composition and clean negative space for the title.
     const portraitYaw = stage.facingYaw + (40 * Math.PI / 180);
     // Keep the face, earrings, bubble animation, and upper shoulders inside the letterbox bars.
-    const distance = portraitH * 0.51;
+    const distance = portraitH * 0.47;
     const targetY = venusPortraitTopY - portraitH * 0.205;
     // Slightly below eye level, looking gently upward by approximately five degrees.
     const camY = targetY - portraitH * 0.05;
