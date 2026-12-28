@@ -235,7 +235,7 @@ function ZeroPortal({ zoomProgress, reduced }: ZeroPortalProps) {
   }, [measureZero]);
 
   const z = clamp01(zoomProgress);
-  // Exponential zoom produces a smooth, optically constant rush through the zero counter.
+  // Exponential zoom carries the whole zero silhouette into the live street.
   const zoomScale = reduced ? (z > 0.5 ? 40 : 1) : Math.pow(38, z);
   const portalTransform = `translate(${zeroBox.cx} ${zeroBox.cy}) scale(${zoomScale}) translate(${-zeroBox.cx} ${-zeroBox.cy})`;
   const svgOpacity = z > 0.92 ? clamp01((1 - z) / 0.08) : 1;
@@ -256,6 +256,17 @@ function ZeroPortal({ zoomProgress, reduced }: ZeroPortalProps) {
           <mask id={maskId}>
             <rect width={viewport.w} height={viewport.h} fill="#ffffff" />
             <g transform={portalTransform}>
+              {/* Match the displayed font and letter spacing exactly. The black 0
+                  opens its glyph body; the ellipse joins its enclosed counter. */}
+              <text
+                className="intro-year-mask-text"
+                x={viewport.w * 0.5}
+                y={baselineY}
+                textAnchor="middle"
+                fontSize={fontSize}
+              >
+                <tspan fill="#ffffff">2</tspan><tspan fill="#000000">0</tspan><tspan fill="#ffffff">97</tspan>
+              </text>
               <ellipse
                 cx={zeroBox.cx}
                 cy={zeroBox.cy}
@@ -272,7 +283,7 @@ function ZeroPortal({ zoomProgress, reduced }: ZeroPortalProps) {
           </radialGradient>
         </defs>
 
-        {/* Matte with the interior opening of the zero punched cleanly open to the live scene; monochrome leopard dissolves during zoom. */}
+        {/* Matte cut to the zero's full silhouette; monochrome leopard dissolves during zoom. */}
         <g mask={`url(#${maskId})`}>
           <rect
             width={viewport.w}
@@ -297,7 +308,7 @@ function ZeroPortal({ zoomProgress, reduced }: ZeroPortalProps) {
           </g>
         </g>
 
-        {/* Oversized 2097 aligned mathematically with the masked zero portal. */}
+        {/* The 0 is unpainted so its whole silhouette remains a live scene window. */}
         <g transform={portalTransform}>
           <text
             ref={textRef}
@@ -307,7 +318,7 @@ function ZeroPortal({ zoomProgress, reduced }: ZeroPortalProps) {
             textAnchor="middle"
             fontSize={fontSize}
           >
-            2097
+            2<tspan className="intro-year-transparent-zero">0</tspan>97
           </text>
         </g>
       </svg>

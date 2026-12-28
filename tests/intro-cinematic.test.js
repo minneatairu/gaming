@@ -423,8 +423,12 @@ test('IntroCinematicOverlay renders exact 7-shot SB² narrative copy, superscrip
   assert.match(openingHtml, /data-shot="1"/);
   assert.match(openingHtml, /200 YEARS LATER/);
   assert.match(openingHtml, /<mask id="[^"]+">/);
+  assert.match(openingHtml, /class="intro-year-mask-text"[\s\S]*?<tspan fill="#000000">0<\/tspan>/,
+    'the mask must open the zero glyph body as well as its counter');
   assert.match(openingHtml, /<ellipse[^>]*fill="#000000"/);
-  assert.equal((openingHtml.match(/<ellipse\b/g) || []).length, 1, 'only the mask cutout ellipse should exist; no black veil may cover the 0');
+  assert.equal((openingHtml.match(/<ellipse\b/g) || []).length, 1, 'the counter joins the zero glyph in one portal');
+  assert.match(openingHtml, /2<tspan class="intro-year-transparent-zero">0<\/tspan>97/,
+    'only the zero is transparent while the other digits remain solid');
   assert.match(openingHtml, /class="intro-year-leopard" style="opacity:1"/);
   assert.match(openingHtml, /class="intro-year-leopard-image"[^>]*leopard-fur-title\.webp/);
   assert.match(openingHtml, /2097/);
