@@ -518,7 +518,7 @@ export default function IntroCinematicOverlay({
     state.phase === 'sisterhood' &&
     sisterhoodLocal >= 1.85 &&
     sisterhoodLocal <= INTRO_TIMING.sisterhoodDuration - 0.4;
-  const showSisterhoodScrim = showLeaderOf || showSb2Mark || showSocietyName || showEstYear;
+
 
   const ambitionLocal = Math.max(0, state.time - INTRO_TIMING.ambitionStart);
   const showAmbitionLead =
@@ -594,7 +594,6 @@ export default function IntroCinematicOverlay({
       {state.phase === 'sisterhood' && (
         <div
           className="intro-shot-copy intro-shot-copy--sisterhood"
-          data-scrim={showSisterhoodScrim ? 'true' : 'false'}
         >
           <p
             className="prologue-copy intro-kinetic-lead intro-kinetic-lead--sisterhood"

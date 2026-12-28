@@ -1,3 +1,4 @@
+import * as radioHistory from '../app/one/radioHistory.ts';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import ts from 'typescript';
@@ -155,7 +156,7 @@ describe('Restitution FM — borderless HUD styling and visibility rules', () =>
 it('renders one centered signal dot and three symmetric arc pairs, including during speech pauses', () => {
   const mod = { exports: {} };
   const code = ts.transpileModule(radioHudSource, { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } }).outputText;
-  vm.runInNewContext(code, { module: mod, exports: mod.exports, require: createRequire(import.meta.url) });
+  vm.runInNewContext(code, { module: mod, exports: mod.exports, require: name => name === './radioHistory' ? radioHistory : name.includes('preferences') ? { readPreferences: () => ({ auctioneer: 100 }), savePreferences() {} } : createRequire(import.meta.url)(name) });
   const render = props => renderToStaticMarkup(React.createElement(mod.exports.default, props));
   const analyser = { getByteFrequencyData() { throw Error('signal must not sample speech'); } };
   for (const speaking of [true, false]) {

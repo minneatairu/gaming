@@ -14,11 +14,11 @@ export function createGameplayTutorial({ getStorage = () => globalThis.localStor
   let distance = 0, rotation = 0, sprintDistance = 0, sprintSeconds = 0;
   let targetId = null, announcementError = '', nearBronze = false, feedbackTime = 0, evadeTravel = 0, evadeTime = 0, threatInitialDistance = null, threatTime = 0;
   let lesson = 'listen', replaying = false;
-  let startPhase = 'idle', startNumber = null, startRemaining = 0, releasedThisTick = false;
-  function suspended() { return status === 'active' || startPhase === 'complete' || startPhase === 'countdown'; }
-  function startCountdown() {
-    if (startPhase === 'countdown' || startPhase === 'go' || startPhase === 'playing') return false;
-    startPhase = 'countdown'; startNumber = 3; startRemaining = 1; publish(); return true;
+  let startPhase = 'idle', startRemaining = 0, releasedThisTick = false;
+  function suspended() { return status === 'active'; }
+  function startMission() {
+    if (startPhase === 'title' || startPhase === 'playing') return false;
+    startPhase = 'title'; startRemaining = 3.2; releasedThisTick = true; publish(); return true;
   }
   const exercises = ['move', 'look', 'sprint', 'jump', 'stage-complete', 'stage2'];
   function resetProgress() { distance = rotation = sprintDistance = sprintSeconds = 0; }
@@ -37,7 +37,7 @@ export function createGameplayTutorial({ getStorage = () => globalThis.localStor
     publish();
   }
   function snapshot() {
-    return { status, active: status === 'active', revealedHud: [...revealed], stage, exercise: stage === 1 ? exercises[exerciseIndex] : lesson, inputMode, targetId, announcementError, replaying, startPhase, startNumber, suspended: suspended(), missionReady: startPhase === 'go' || startPhase === 'playing', handoff: startPhase === 'countdown' || startPhase === 'go', promptVisible: status === 'active' && transition !== 'out' && stage <= 5 };
+    return { status, active: status === 'active', revealedHud: [...revealed], stage, exercise: stage === 1 ? exercises[exerciseIndex] : lesson, inputMode, targetId, announcementError, replaying, startPhase, suspended: suspended(), missionReady: startPhase === 'title' || startPhase === 'playing', handoff: startPhase === 'title', promptVisible: status === 'active' && transition !== 'out' && stage <= 5 };
   }
   function publish() { onChange(snapshot()); }
   function storedOutcome() {
@@ -47,22 +47,19 @@ export function createGameplayTutorial({ getStorage = () => globalThis.localStor
     if (status !== 'active') return false;
     status = outcome;
     revealed.clear();
-    startPhase = outcome === 'completed' ? 'complete' : 'idle';
     try { if (!replaying || !['completed', 'dismissed'].includes(storedOutcome())) getStorage()?.setItem(TUTORIAL_STORAGE_KEY, outcome); } catch { /* Session still resumes if storage is unavailable. */ }
-    if (outcome === 'dismissed') startCountdown(); else publish();
+    startMission();
     return true;
   }
   return {
     get active() { return status === 'active'; },
     get suspended() { return suspended(); },
-    get launching() { return startPhase === 'complete' || startPhase === 'countdown'; },
-    beginAuction() { return startPhase === 'complete' ? startCountdown() : false; },
     get snapshot() { return snapshot(); },
     replay() {
       if (suspended()) return false;
       status = 'active'; replaying = true; stage = 1; exerciseIndex = 0; lesson = 'listen';
       transition = null; remaining = feedbackTime = 0;
-      startPhase = 'idle'; startNumber = null; startRemaining = 0; releasedThisTick = false;
+      startPhase = 'idle'; startRemaining = 0; releasedThisTick = false;
       targetId = null; announcementError = ''; nearBronze = false;
       evadeTravel = evadeTime = threatTime = 0; threatInitialDistance = null;
       revealed.clear(); resetProgress(); publish(); return true;
@@ -119,14 +116,9 @@ export function createGameplayTutorial({ getStorage = () => globalThis.localStor
     },
     update(delta) {
       releasedThisTick = false;
-      if ((startPhase === 'countdown' || startPhase === 'go') && delta > 0) {
+      if (startPhase === 'title' && delta > 0) {
         startRemaining -= delta;
-        if (startRemaining <= 1e-8) {
-          if (startPhase === 'go') { startPhase = 'playing'; startNumber = null; }
-          else if (startNumber > 1) { startNumber--; startRemaining = 1; }
-          else { startPhase = 'go'; startNumber = 'GO!'; startRemaining = .8; releasedThisTick = true; }
-          publish();
-        }
+        if (startRemaining <= 1e-8) { startPhase = 'playing'; publish(); }
       }
       if (status !== 'active' || !(delta > 0)) return;
       if (stage === 5 && lesson === 'nepa-restored') {
@@ -156,11 +148,11 @@ export function createGameplayTutorial({ getStorage = () => globalThis.localStor
     },
     enter({ funded = false, retry = false, exploring = false } = {}) {
       if (status !== 'idle' || suspended() || exploring || (!funded && !retry)) return false;
-      if (retry) { startCountdown(); return false; }
+      if (retry) { startMission(); return false; }
       const stored = storedOutcome();
       if (stored === 'completed' || stored === 'dismissed') {
         status = stored;
-        startCountdown();
+        startMission();
         return false;
       }
       status = 'active';
@@ -187,27 +179,8 @@ export function renderTutorialState(root, snapshot) {
   root.dataset.tutorialActive = String(snapshot.active);
   root.dataset.tutorialStage = String(snapshot.stage);
   root.dataset.tutorialHandoff = String(snapshot.handoff);
-  const completion = root.querySelector('#tutorial-completion');
-  const waiting = snapshot.startPhase === 'complete';
-  const confirmHint = root.querySelector('#begin-auction-gamepad-hint');
-  if (confirmHint) confirmHint.hidden = snapshot.inputMode !== 'gamepad';
-  if (completion) {
-    if (waiting && !completion.open) {
-      completion.showModal();
-      root.querySelector('#begin-auction')?.focus({ preventScroll: true });
-    } else if (!waiting && completion.open) completion.close();
-  }
-  const startOverlay = root.querySelector('#mission-start');
-  if (startOverlay) {
-    startOverlay.hidden = !snapshot.handoff;
-    startOverlay.dataset.phase = snapshot.startPhase;
-  }
-  const number = root.querySelector('#mission-start-number');
-  if (number && number.textContent !== String(snapshot.startNumber ?? '')) {
-    number.textContent = snapshot.startNumber ?? '';
-    const reduced = root.ownerDocument?.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    if (!reduced) number.animate?.([{ opacity: 0, transform: 'scale(1.3)' }, { opacity: 1, transform: 'scale(1)' }], { duration: 400, easing: 'cubic-bezier(.2,.8,.2,1)' });
-  }
+  const title = root.querySelector('#mission-start');
+  if (title) title.hidden = !snapshot.handoff;
   const label = root.querySelector('.gameplay-tutorial-label');
   if (label) label.textContent = `TUTORIAL · ${snapshot.stage}/5`;
   const overlay = root.querySelector('#gameplay-tutorial');

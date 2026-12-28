@@ -1104,7 +1104,7 @@ export function createIntroCinematic({
   }
 
   // Meet Venus: the former alias-screen side-profile portrait, framed on the right
-  // while casually chewing her gum and occasionally turning her head subtly toward the viewer for brief eye contact.
+  // with an opening bubble pop and occasional subtle glances toward the viewer.
   function evaluateVenusPortrait(delta, cut, portraitTime = 0) {
     if (bronzeMesh) bronzeMesh.visible = false;
     hideAdditionalSisterhoodActors();
@@ -1119,8 +1119,9 @@ export function createIntroCinematic({
     if (player?.visibleModel) {
       player.poseForCinematic(venusPos, stage.facingYaw, delta, true, false, {
         resetIdle: Boolean(cut),
-        gumAudio: false,
-        casualChew: true,
+        gumAudio: true,
+        gumPopLead: true,
+        casualChew: false,
         headLook: aliasHeadLook,
       });
     }

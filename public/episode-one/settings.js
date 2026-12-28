@@ -1,4 +1,4 @@
-import { defaults, savePreferences, volume } from './preferences.js?v=nepa';
+import { defaults, readPreferences, savePreferences, volume } from './preferences.js?v=nepa';
 import {
   createGamepadMenuPoller,
   createMenuAudio,
@@ -153,6 +153,11 @@ export function setupSettings(settings, apply, pause, callbacks = {}) {
     savePreferences(settings);
   }
   document.addEventListener('fullscreenchange', syncFullscreen);
+
+  globalThis.window?.addEventListener?.('venus-radio-volume-change', () => {
+    settings.auctioneer = readPreferences().auctioneer;
+    refresh();
+  });
 
   dialog.oninput = ({ target }) => {
     if (target === fullscreen) return;
