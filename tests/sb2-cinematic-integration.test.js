@@ -604,7 +604,7 @@ test('SB² portrait cache renders 3D instances once, reuses cached data URLs wit
   portraitCache.dispose();
 });
 
-test('Shot 8 MissionBriefing renders cached 3D SB² portrait images in permanent order while preserving #E9B5CB illumination, dimming, and labels', () => {
+test('Shot 8 keeps selected 3D member name anchors in permanent order without rendering portrait cards', () => {
   const sisterhood = loadTs('lib/sisterhood.ts');
   const funding = loadTs('app/one/funding.ts');
   const sisterhoodContext = loadTs('app/one/SisterhoodMissionContext.tsx', { '@/lib/sisterhood': sisterhood });
@@ -644,16 +644,14 @@ test('Shot 8 MissionBriefing renders cached 3D SB² portrait images in permanent
     ),
   );
 
-  // Only selected cached portraits appear, in their permanent order.
-  assert.equal((html.match(/sb2-portrait-placeholder/g) || []).length, 0, 'cached 3D portraits must replace temporary SVG placeholders');
+  // The selected models live in the scene; React supplies only their screen-space name anchors.
+  assert.doesNotMatch(html, /sb2-portrait|profile-frame|data:image\/webp/);
   for (let i = 1; i <= 5; i++) {
-    assert.equal(html.includes(`data:image/webp;base64,SB2_RENDER_${i}`), [1, 3, 5].includes(i), `cached portrait #${i} must appear only when selected`);
+    assert.equal(html.includes(`data:image/webp;base64,SB2_RENDER_${i}`), false);
   }
   const memberIdsInOrder = [...html.matchAll(/data-member-id="([^"]+)"/g)].map(m => m[1]);
   assert.deepEqual(memberIdsInOrder, ['sb2-venus', 'sb2-3', 'sb2-7']);
-  assert.equal((html.match(/data-selected="true"/g) || []).length, 3);
-  assert.equal((html.match(/data-selected="false"/g) || []).length, 0);
-  assert.equal((html.match(/data-illuminated="true"/g) || []).length, 3);
+  assert.equal((html.match(/class="fund-mission-name"/g) || []).length, 3);
   assert.match(html, /<strong class="fund-shot8-count">3 BBLs<\/strong>/);
 
   // Verify episode-one.js keeps the Sisterhood ensemble walk silent (no heel-click audio on duplicates).

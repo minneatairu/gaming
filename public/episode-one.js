@@ -6,7 +6,7 @@ import { createGumAudio } from '/episode-one/gum-audio.js?v=realistic-pop-only';
 import { createBblCinematic } from '/episode-one/bbl-cinematic.js?v=realistic-door-v1';
 import { createClinicDoor } from '/episode-one/clinic-door.js?v=full-height-doors-v1';
 import { playClinicDoorSound } from '/episode-one/clinic-door-audio.js?v=realistic-door-v1';
-import { createIntroCinematic } from '/episode-one/intro-cinematic.js?v=meet-venus-face-close-v3';
+import { createIntroCinematic } from '/episode-one/intro-cinematic.js?v=sb2-street-reveal-v1';
 import { createAuctionChances } from '/episode-one/auction-chances.js?v=sb2-phase4a-v1';
 import { createNotifications } from '/episode-one/notifications.js?v=starred-bronzes-v1';
 import { createBehaviorCoach } from '/episode-one/behavior-coach.js?v=sb2-phase4a-v1';
@@ -34,11 +34,11 @@ import { createCupidFinishes, finishCupidMesh, chooseCupidColor, chooseOrangeCup
 import { createStylePreview } from '/episode-one/style-preview.js?v=orbit-hint-v1';
 import { createVenusStyle } from '/episode-one/venus-style.js?v=compact-panel-v2';
 import { createPlayerMenu } from '/episode-one/player-menu.js?v=hud-refinement-v1';
-import { createIdiaPlayer, MODEL_URL, Q_MODEL_URL } from '/episode-one/idia-player.js?v=interaction-key-v1';
+import { createIdiaPlayer, MODEL_URL, Q_MODEL_URL } from '/episode-one/idia-player.js?v=sb2-street-reveal-v1';
 import { createInteractionPromptController } from '/episode-one/interaction-prompts.js?v=readable-prompt-stack-v1';
 import { createStarredBronzesStore, starIconSvg, resolveBronzeThumbnail } from '/episode-one/starred-bronzes.js?v=starred-bronzes-v1';
 import { sb2ColorPresets } from '/episode-one/sb2-presets.js?v=sb2-characters-v1';
-import { createSharedCharacterAssetStore, createSb2Ensemble } from '/episode-one/sb2-characters.js?v=foot-contacts-v4';
+import { createSharedCharacterAssetStore, createSb2Ensemble } from '/episode-one/sb2-characters.js?v=sb2-street-reveal-v1';
 import { createSb2PortraitCache } from '/episode-one/sb2-portraits.js?v=sb2-cinematic-v1';
 import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-characters-v1';
 
@@ -4810,10 +4810,6 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
                 street,
                 player: idiaPlayer,
                 sisterhoodEnsemble: sb2Ensemble,
-                onSisterhoodStaged: () => {
-                    // Capture & cache all five 3D bust portraits while the ensemble is already staged in Shots 4–5.
-                    void sb2PortraitCache.ensureAll();
-                },
                 ground: GROUND_LEVEL,
                 reduced: () => settings.reduced,
                 viewport: () => ({
@@ -4880,12 +4876,16 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
             return cinema.snapshot;
         }
 
-        export function startMissionBriefing() {
+        export function startMissionBriefing(options = {}) {
             const cinema = ensureIntroCinematic();
-            const snap = cinema.beginBriefing();
+            const snap = cinema.beginBriefing(options);
             renderEpisodeFrame();
             ensureAnimateLoop();
             return snap;
+        }
+
+        export function setMissionBriefingReveal(count) {
+            introCinematic?.setBriefingReveal(count);
         }
 
         function clearTutorialMarker() {

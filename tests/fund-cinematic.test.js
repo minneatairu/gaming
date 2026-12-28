@@ -87,40 +87,21 @@ test('single funding mission shows the exact objective and only the selected ben
     }
     assert.match(html, /for <span class="sb2-mark" aria-label="SB²">SB<sup class="sb2-sup" aria-hidden="true">2<\/sup><\/span>\./);
 
-    // Selected portraits retain their existing permanent order
+    // Selected 3D name anchors retain their permanent order.
     const memberIdsInOrder = [...html.matchAll(/data-member-id="([^"]+)"/g)].map(m => m[1]);
-    assert.deepEqual(memberIdsInOrder, Array.from(beneficiaryIds), 'only selected portraits appear in permanent order');
-
-    // Exact selected & illuminated counts
-    const selectedMatches = [...html.matchAll(/data-selected="true"/g)];
-    const unselectedMatches = [...html.matchAll(/data-selected="false"/g)];
-    const illuminatedMatches = [...html.matchAll(/data-illuminated="true"/g)];
-    assert.equal(selectedMatches.length, count, `expected ${count} selected portraits`);
-    assert.equal(unselectedMatches.length, 0, 'unselected members must not occupy the composition');
-    assert.equal(illuminatedMatches.length, count, `expected ${count} illuminated portraits in completed state`);
-
-    // Accessible captions and visible names on the profile-style oval rim.
+    assert.deepEqual(memberIdsInOrder, Array.from(beneficiaryIds), 'only selected names appear in permanent order');
     const expectedLabels = ['VENU$', '$PENDA', 'CA$H', 'XCE$$IVE', 'ENV££'].slice(0, count);
-    const renderedLabels = [...html.matchAll(/<figcaption class="sb2-portrait-label">([^<]+)<\/figcaption>/g)].map(m => m[1]);
+    const renderedLabels = [...html.matchAll(/<li class="fund-mission-name" data-member-id="[^"]+">([^<]+)<\/li>/g)].map(m => m[1]);
     assert.deepEqual(renderedLabels, expectedLabels);
-    const frameLabels = [...html.matchAll(/<textPath href="#sb2-frame-[^"]+-top" startOffset="50%" text-anchor="middle">([^<]+)<\/textPath>/g)].map(m => m[1]);
-    assert.deepEqual(frameLabels, expectedLabels, 'names must follow the top of each oval frame');
-    assert.equal((html.match(/class="profile-frame-title"/g) || []).length, count, 'all names share the user profile frame typography');
-
-    // Venus uses existing character likeness; SB²-2..SB²-7 use temporary distinguishable SVG placeholders; all 5 reuse the leopard-print profile frame
-    assert.match(html, /src="\/idiab\.png"/);
-    assert.equal([...html.matchAll(/class="sb2-portrait-placeholder"/g)].length, count - 1);
-    assert.equal([...html.matchAll(/href="\/venus\/frame\.webp"/g)].length, count, 'selected portraits must reuse /venus/frame.webp');
-    assert.equal([...html.matchAll(/class="sb2-portrait-opening"/g)].length, count, 'selected portraits must render inside the framed oval opening');
+    assert.doesNotMatch(html, /sb2-portrait|profile-frame|<img/);
 
     // Strict Shot 8 exclusions: no dollar target, no unit cost, no progress bar, no checkboxes, no confirmation buttons
     const formattedTarget = funding.dollars.format(mission.fundingTargetUSD);
     assert.ok(html.includes(formattedTarget), 'the exact funding objective belongs in the unified mission');
     assert.doesNotMatch(html, /role="progressbar"|type="checkbox"|Confirm|Continue/i);
 
-    // Portraits are non-interactive (no buttons inside the portrait row); only the freestanding Skip button is interactive
-    const rowHtml = html.slice(html.indexOf('<ol class="sb2-portrait-row"'), html.indexOf('</ol>'));
-    assert.doesNotMatch(rowHtml, /<button|<input|tabindex/i, 'portraits must be non-interactive');
+    const rowHtml = html.slice(html.indexOf('<ol class="fund-mission-names"'), html.indexOf('</ol>'));
+    assert.doesNotMatch(rowHtml, /<button|<input|tabindex/i, 'names must be non-interactive');
     assert.match(html, /class="intro-skip-control fund-skip-control"[^>]*>Skip<\/button>/);
   }
 });
@@ -159,13 +140,13 @@ test('support count follows the portraits and retains singular, plural, unavaila
   assert.doesNotMatch(renderShot(mission, { fadingOut: true }), /fund-skip-control/);
 });
 
-test('single-shot timing reveals the mission, portraits and support count before one completion', () => {
+test('single-shot timing reveals the mission, characters and support count before one completion', () => {
   const t = missionBriefingMod.FUND_CINEMATIC_TIMING;
   assert.ok(t.leadRevealMs < t.counterStartMs);
   for (let count = 1; count <= 5; count++) {
     const total = t.counterStartMs + 1056 + t.portraitsDelayMs + t.illuminationDelayMs
       + (count - 1) * missionBriefingMod.getShot8IlluminationStepMs(count) + t.supportDelayMs + t.holdAfterSupportMs;
-    assert.ok(total >= 5000 && total < 8000);
+    assert.ok(total >= 5000 && total < 9000);
   }
   const entry = fs.readFileSync('app/one/EpisodeEntry.tsx', 'utf8');
   assert.doesNotMatch(entry, /setBriefingShot|onRevealComplete|onShotChange/);
@@ -173,12 +154,11 @@ test('single-shot timing reveals the mission, portraits and support count before
   assert.doesNotMatch(briefing, /setShot\(|fund-shot9-stage|onRevealComplete/);
 });
 
-test('the unified mission preserves the live street, letterboxing, yellow and pink, selected portraits and viewport footer', () => {
-  assert.match(css, /\.episode-entry\[data-mission\] \.prologue-page\[data-screen="mission"\]::before\s*\{[^}]*background: radial-gradient\([\s\S]*rgb\(6 6 7 \/ 26%\)/);
+test('the unified mission preserves the live street, left text gradient and viewport footer', () => {
+  assert.match(css, /\.episode-entry\[data-mission\] \.prologue-page\[data-screen="mission"\]::before\s*\{[^}]*background: linear-gradient\(90deg/);
   assert.match(css, /\.mission--cinematic \.fund-mission-support\s*\{[^}]*position: fixed;[^}]*bottom: calc\(var\(--bbl-letterbox-height/s);
-  assert.match(css, /\.sb2-portrait-row\s*\{[^}]*display:\s*flex;[^}]*justify-content:\s*center;/s);
-  assert.match(css, /\.mission--fund \.sb2-portrait-row\s*\{ width: 86%; \}/);
-  assert.match(css, /\.sb2-portrait-oval--framed\s*\{[^}]*aspect-ratio:\s*328\s*\/\s*408;[^}]*border:\s*0;/s);
+  assert.match(css, /\.fund-mission-names\s*\{[^}]*position: fixed;/s);
+  assert.match(css, /\.fund-mission-name\s*\{[^}]*color: #faf4e8;/s);
   assert.match(css, /\.fund-shot8-count\s*\{[^}]*color:\s*#E9B5CB/s);
   assert.match(css, /\.mission--cinematic \.mission-amount\s*\{[^}]*color:\s*#fed959/s);
 });

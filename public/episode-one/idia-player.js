@@ -858,6 +858,8 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
   }
 
   let processionPose;
+  let cinematicWasWalking = false;
+  let cinematicWalkFadeRemaining = 0;
   function clearProcessionPose() {
     processionPose?.restore();
     processionPose = null;
@@ -896,6 +898,8 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
     root.rotation.y = yaw;
     character.visual.visible = visible;
     if (walking && character.walk) {
+      cinematicWasWalking = true;
+      cinematicWalkFadeRemaining = 0;
       character.casualChew?.stop();
       character.idle?.stop();
       character.walk.setEffectiveTimeScale(1).play();
@@ -909,7 +913,15 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
       }
     } else {
       character.casualChew?.stop();
-      character.walk?.stop();
+      const fadeToIdle = options?.walkIdleFade && cinematicWasWalking && character.walk && character.idle
+        && typeof character.idle.crossFadeFrom === 'function';
+      if (fadeToIdle) {
+        character.idle.reset().play().crossFadeFrom(character.walk, 0.22, false);
+        cinematicWalkFadeRemaining = 0.22;
+      } else if (!options?.walkIdleFade || cinematicWalkFadeRemaining <= 0) {
+        character.walk?.stop();
+      }
+      cinematicWasWalking = false;
       if (resetIdle && character.idle) {
         character.idle.reset().play();
         if (gumPopLead) character.idle.time = character.gumPopStartTime ?? 0;
@@ -919,6 +931,10 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
     }
     const previousWalkTime = character.walk?.time;
     character.mixer.update(delta);
+    if (!walking && cinematicWalkFadeRemaining > 0) {
+      cinematicWalkFadeRemaining = Math.max(0, cinematicWalkFadeRemaining - delta);
+      if (cinematicWalkFadeRemaining === 0) character.walk?.stop();
+    }
     emitWalkFootsteps(previousWalkTime, delta, visible && walking && distance > 0 && ['B', 'Q'].includes(character.variant));
     if (options?.processionTime != null) {
       processionPose ??= createVenusProcessionPose(THREE, root, character);

@@ -147,9 +147,11 @@ describe('Restitution FM — borderless HUD styling and visibility rules', () =>
     assert.match(css, /\.episode-one:has\(#fund-decision\[open\], #auction-game-over\[open\]\) #restitution-radio-hud/);
   });
 
-  it('dims the entire identity and stops the signal during NEPA outages', () => {
-    assert.match(css, /#restitution-radio-hud\[data-broadcast="off-air"\]\s*\{[^}]*opacity:/);
+  it('dims the radio while keeping NEPA outage status readable', () => {
+    assert.match(css, /#restitution-radio-hud\[data-broadcast="off-air"\] :is\(\.radio-toggle, \.radio-expanded\)\s*\{[^}]*opacity:/);
     assert.match(css, /#restitution-radio-hud\[data-transmitting="false"\] \.radio-signal-wave\s*\{[^}]*animation:\s*none/);
+    assert.match(css, /\.nepa-power-status\[data-powered="true"\][^}]*#88b89b/);
+    assert.match(css, /\.nepa-power-status\[data-powered="false"\][^}]*#c88380/);
   });
 });
 
@@ -162,13 +164,18 @@ it('renders one centered signal dot and three symmetric arc pairs, including dur
   for (const speaking of [true, false]) {
     const html = render({ speaking, offAir: false, analyser });
     assert.match(html, /data-transmitting="true"/);
+    assert.match(html, /data-powered="true"[^>]*role="status"[^>]*>.*NEPA · .*Power on/s);
     assert.equal((html.match(/<circle /g) || []).length, 1);
-    const paths = [...html.matchAll(/<path d="([^"]+)"/g)].map(match => match[1]);
+    const radioSvg = html.match(/<svg class="radio-signal"[^>]*>([\s\S]*?)<\/svg>/)?.[1] ?? '';
+    const paths = [...radioSvg.matchAll(/<path d="([^"]+)"/g)].map(match => match[1]);
     assert.equal(paths.length, 3);
     assert.ok(paths.every(path => (path.match(/M/g) || []).length === 2 && (path.match(/a/g) || []).length === 2));
     assert.doesNotMatch(html, /radio-waveform|radio-wave-bar|ON AIR|OFF AIR/);
   }
-  assert.match(render({ speaking: true, offAir: true }), /data-transmitting="false"/);
-  assert.match(render({ speaking: true, offAir: true }), /data-broadcast="off-air"/);
+  const outage = render({ speaking: true, offAir: true });
+  assert.match(outage, /data-transmitting="false"/);
+  assert.match(outage, /data-broadcast="off-air"/);
+  assert.match(outage, /data-powered="false"[^>]*role="status"[^>]*>.*NEPA · .*Power outage/s);
+  assert.match(outage, /class="nepa-power-icon"[^>]*>[\s\S]*?stroke-width="2.1"/);
   assert.match(render({ speaking: true, offAir: false, paused: true }), /data-transmitting="false"/);
 });

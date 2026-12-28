@@ -130,8 +130,8 @@ export const DEFAULT_SISTERHOOD_CINEMATIC_CONFIG = Object.freeze({
 });
 
 const BRIEFING_TOTAL_SECONDS = 5.2;
-const BRIEFING_ORBIT_CLOSE_RADIUS = 28;
-const BRIEFING_SETTLE_HANDOFF_SECONDS = 0.25;
+const BRIEFING_MEMBER_IDS = ['sb2-venus', 'sb2-2', 'sb2-3', 'sb2-4', 'sb2-7'];
+const BRIEFING_STEP_SECONDS = 0.58;
 
 function clamp01(value) {
   return Math.max(0, Math.min(1, value));
@@ -510,6 +510,15 @@ export function createIntroCinematic({
   let ensembleStagingToken = 0;
   let sisterhoodStagedNotified = false;
   let latestProcessionTime = 0;
+  let briefingSlots = [];
+  let briefingRevealCount = 0;
+  let briefingMembersReady = false;
+  let briefingNameCuePlayed = false;
+  let briefingToken = 0;
+  let briefingFov = 42;
+  const briefingCamera = vec();
+  const briefingTarget = vec();
+  const briefingLabelPosition = vec();
 
   const venusPos = vec();
   const prevVenusPos = vec();
@@ -530,7 +539,6 @@ export function createIntroCinematic({
   const handoffStartCam = vec();
   const handoffStartTarget = vec();
   let handoffStartFov = 50;
-  let handoffStartBriefingTime = 0;
   const facePos = vec();
   const venusPortraitAnchor = vec();
   const portraitBounds = typeof THREE?.Box3 === 'function' ? new THREE.Box3() : null;
@@ -1167,107 +1175,119 @@ export function createIntroCinematic({
     applyCamera(desiredCam, desiredTarget, delta, cut, fov);
   }
 
-  function applyBriefingOrbitAt(orbitTime) {
-    const targetPose = resolveGameplayPose();
-    const targetFov = targetPose.fov ?? 52.97;
-    const clampedTime = reduced() ? BRIEFING_TOTAL_SECONDS : Math.max(0, orbitTime);
-
-    let progress = 1;
-
-    if (clampedTime >= BRIEFING_TOTAL_SECONDS) {
-      smoothCam.copy(targetPose.position);
-      smoothTarget.copy(targetPose.target);
-    } else {
-      const endAngle = Math.atan2(
-        targetPose.position.x - briefingVenusPos.x,
-        targetPose.position.z - briefingVenusPos.z,
-      );
-      const endHorizontalRadius = Math.hypot(
-        targetPose.position.x - briefingVenusPos.x,
-        targetPose.position.z - briefingVenusPos.z,
-      );
-      const endTargetOffsetY = targetPose.target.y - briefingVenusPos.y;
-      const endCamOffsetY = targetPose.position.y - briefingVenusPos.y;
-      const h = Number.isFinite(player?.height) && player.height > 0 ? player.height : 11;
-
-      // Keep rotation, pullback, vertical pitch, and viewOffset on one unified curve so
-      // the 360° orbit decelerates smoothly into the gameplay pose with no secondary upward jerk.
-      progress = smoothstep(0, BRIEFING_TOTAL_SECONDS, clampedTime);
-
-      const angle = endAngle + Math.PI * 2 * progress;
-      const closeRadius = Math.min(BRIEFING_ORBIT_CLOSE_RADIUS, endHorizontalRadius);
-      const orbitRadius = lerp(closeRadius, endHorizontalRadius, progress);
-      const targetY = lerp(h * 0.35, endTargetOffsetY, progress);
-      const startElevation = Math.atan2(h * 0.22, Math.max(1, closeRadius));
-      const endElevation = Math.atan2(endCamOffsetY - endTargetOffsetY, Math.max(1, endHorizontalRadius));
-      const elevation = lerp(startElevation, endElevation, progress);
-      const camY = targetY + Math.tan(elevation) * orbitRadius;
-
-      desiredTarget.set(
-        lerp(briefingVenusPos.x, targetPose.target.x, progress),
-        briefingVenusPos.y + targetY,
-        lerp(briefingVenusPos.z, targetPose.target.z, progress),
-      );
-      desiredCam.set(
-        briefingVenusPos.x + Math.sin(angle) * orbitRadius,
-        briefingVenusPos.y + camY,
-        briefingVenusPos.z + Math.cos(angle) * orbitRadius,
-      );
-
-      if (progress < 1 && typeof street?.cinematicCamera === 'function') {
-        const clearance = street.cinematicCamera(desiredTarget, desiredCam);
-        if (typeof clearance === 'number' && clearance < 0.99) {
-          const release = smoothstep(0.75, 1, progress);
-          const pull = lerp(Math.max(0.35, clearance), 1, release);
-          desiredCam.lerpVectors(desiredTarget, desiredCam, pull);
-        }
-      }
-
-      smoothCam.copy(desiredCam);
-      smoothTarget.copy(desiredTarget);
+  function setBriefingReveal(count) {
+    if (!active || mode !== 'briefing') return;
+    const next = Math.min(briefingSlots.length, Math.max(0, Math.floor(Number(count) || 0)));
+    const firstNew = briefingRevealCount;
+    for (let i = briefingRevealCount; i < next; i++) {
+      briefingSlots[i].enteredAt = briefingTime + (i - firstNew) * 0.62;
     }
+    briefingRevealCount = next;
+  }
 
-    setCameraFov(targetFov);
-
+  function frameBriefingCamera() {
     const vp = typeof viewport === 'function' ? viewport() : null;
-    if (progress > 1e-4 && vp && vp.width > 0 && vp.height > 0 && typeof camera?.setViewOffset === 'function') {
-      camera.setViewOffset(vp.width, vp.height, 0, -vp.height * 0.1 * progress, vp.width, vp.height);
-    } else {
-      camera?.clearViewOffset?.();
-    }
-
-    camera.position.copy(smoothCam);
-    controls?.target?.copy(smoothTarget);
-    camera.lookAt(smoothTarget);
+    const aspect = Math.max(0.5, Math.min(2.4, (vp?.width || 1280) / (vp?.height || 720)));
+    const narrow = aspect < 1;
+    const spacing = narrow ? 3.3 : 5.1;
+    const span = Math.max(0, briefingSlots.length - 1) * spacing;
+    const centerX = (briefingSlots[0]?.x ?? briefingVenusPos.x) + span * 0.5;
+    const lateralShift = narrow ? 0 : 11.5;
+    const halfWidthNeeded = narrow ? span * 0.72 + 3 : lateralShift + span * 0.55 + 3;
+    const distance = Math.max(narrow ? 39 : 42, halfWidthNeeded / (Math.tan(briefingFov * Math.PI / 360) * aspect * 0.77));
+    const h = Number.isFinite(player?.height) && player.height > 0 ? player.height : 11;
+    briefingTarget.set(centerX - lateralShift, briefingVenusPos.y + h * (narrow ? 0.88 : 0.56), briefingVenusPos.z);
+    briefingCamera.set(briefingTarget.x, briefingVenusPos.y + h * 0.82, briefingVenusPos.z + distance);
+    camera?.clearViewOffset?.();
+    setCameraFov(briefingFov);
+    camera.position.copy(briefingCamera);
+    controls?.target?.copy(briefingTarget);
+    camera.lookAt(briefingTarget);
     camera.updateMatrixWorld?.();
     cameraSeeded = true;
+  }
 
-    return { orbit: progress, pullback: progress, settle: progress };
+  function updateBriefingMembers(delta) {
+    const ensemble = resolveEnsemble();
+    const h = Number.isFinite(player?.height) && player.height > 0 ? player.height : 11;
+    const vp = typeof viewport === 'function' ? viewport() : null;
+    const width = vp?.width || 1280;
+    const height = vp?.height || 720;
+    let venusVisible = false;
+    for (const slot of briefingSlots) {
+      if (!Number.isFinite(slot.enteredAt) || briefingTime < slot.enteredAt) continue;
+      const progress = reduced() ? 1 : smoothstep(0, BRIEFING_STEP_SECONDS, briefingTime - slot.enteredAt);
+      const x = slot.x - (1 - progress) * 1.0;
+      const z = slot.z + (1 - progress) * 2.2;
+      const y = ground + (street?.elevation?.(slotPosScratch.set(x, ground, z)) ?? 0);
+      slotPosScratch.set(x, y, z);
+      if (slot.id === 'sb2-venus') {
+        venusVisible = true;
+        player?.poseForCinematic?.(slotPosScratch, Math.PI, delta, true, progress < 1, { walkIdleFade: true });
+      } else if (briefingMembersReady && ensemble) {
+        const member = ensemble.getMember?.(slot.id);
+        if (!slot.activated && !slot.activating) {
+          slot.activating = true;
+          const token = briefingToken;
+          Promise.resolve(ensemble.activateMember(slot.id, {
+            position: { x, y, z }, yaw: Math.PI, animation: 'walk', timeScale: 0.68,
+          })).then(() => {
+            if (token !== briefingToken || mode !== 'briefing') {
+              ensemble.deactivateMember?.(slot.id);
+              return;
+            }
+            slot.activated = true;
+          }).catch(() => {}).finally(() => { slot.activating = false; });
+        }
+        if (slot.activated && member) {
+          member.setPosition(x, y, z);
+          if (progress >= 1 && !slot.settled) {
+            member.setAnimation('idle', { phaseOffset: briefingSlots.indexOf(slot) * 0.19, fadeDuration: 0.22 });
+            slot.settled = true;
+          }
+        }
+      }
+      if (progress >= 1 && (slot.id === 'sb2-venus' || slot.activated)) {
+        if (!briefingNameCuePlayed && typeof window !== 'undefined' && !reduced()) {
+          briefingNameCuePlayed = true;
+          window.dispatchEvent(new CustomEvent('venus-cinematic-text-cue', {
+            detail: { cue: 'beneficiaries', owner: 'funding' },
+          }));
+        }
+        slot.label ??= typeof document !== 'undefined'
+          ? document.querySelector(`.fund-mission-name[data-member-id="${slot.id}"]`)
+          : null;
+        if (slot.label) {
+          briefingLabelPosition.set(slot.x, slot.y + h * 0.08, slot.z).project(camera);
+          slot.label.style.left = `${(briefingLabelPosition.x + 1) * width * 0.5}px`;
+          slot.label.style.top = `${(1 - briefingLabelPosition.y) * height * 0.5}px`;
+          slot.label.dataset.visible = 'true';
+        }
+      }
+    }
+    if (!venusVisible) player?.poseForCinematic?.(briefingVenusPos, Math.PI, delta, false, false);
+    if (briefingMembersReady) ensemble?.update?.(delta);
   }
 
   function evaluateBriefing(delta) {
     if (bronzeMesh) bronzeMesh.visible = false;
-    hideAdditionalSisterhoodActors();
-    if (player?.visibleModel) {
-      player.poseForCinematic(briefingVenusPos, Math.PI, delta, true, false);
-    }
-
-    const { pullback } = applyBriefingOrbitAt(briefingTime);
-    street?.setCinematicSightline?.(smoothCam, briefingVenusPos, 1.25);
+    frameBriefingCamera();
+    updateBriefingMembers(delta);
+    street?.setCinematicSightline?.(briefingCamera, briefingTarget, 1.25);
 
     return {
       shot: 7,
       phase: 'briefing',
-      subshot: pullback >= 1 ? 'settled' : 'orbit',
+      subshot: briefingRevealCount >= briefingSlots.length ? 'settled' : 'reveal',
       time: briefingTime,
       actProgress: clamp01(briefingTime / BRIEFING_TOTAL_SECONDS),
       zoomProgress: 1,
       statementOpacity: 0,
       decisionReady: false,
       replayComplete: false,
-      ambience: lerp(0.68, 1.0, pullback),
+      ambience: 0.82,
       heelEmphasis: 1,
-      settled: pullback >= 1,
+      settled: briefingRevealCount >= briefingSlots.length,
     };
   }
 
@@ -1294,16 +1314,24 @@ export function createIntroCinematic({
 
   function evaluateHandoff(delta) {
     if (bronzeMesh) bronzeMesh.visible = false;
-    hideAdditionalSisterhoodActors();
-    if (player?.visibleModel) {
-      player.poseForCinematic(briefingVenusPos, Math.PI, delta, true, false);
-    }
-
     const rawT = handoffDuration > 0 ? clamp01(handoffTime / handoffDuration) : 1;
-    const orbitTime = reduced()
-      ? BRIEFING_TOTAL_SECONDS
-      : lerp(handoffStartBriefingTime, BRIEFING_TOTAL_SECONDS, rawT);
-    const { settle } = applyBriefingOrbitAt(orbitTime);
+    const settle = smoothstep(0, 1, rawT);
+    const targetPose = resolveGameplayPose();
+    smoothCam.copy(handoffStartCam).lerp(targetPose.position, settle);
+    smoothTarget.copy(handoffStartTarget).lerp(targetPose.target, settle);
+    setCameraFov(lerp(handoffStartFov, targetPose.fov ?? 52.97, settle));
+    camera.position.copy(smoothCam);
+    controls?.target?.copy(smoothTarget);
+    camera.lookAt(smoothTarget);
+    camera.updateMatrixWorld?.();
+    const venusSlot = briefingSlots.find(slot => slot.id === 'sb2-venus' && Number.isFinite(slot.enteredAt));
+    if (venusSlot) {
+      slotPosScratch.set(venusSlot.x, venusSlot.y, venusSlot.z).lerp(briefingVenusPos, settle);
+      player?.poseForCinematic?.(slotPosScratch, Math.PI, delta, true, settle < 1);
+    } else {
+      player?.poseForCinematic?.(briefingVenusPos, Math.PI, delta, settle > 0.35, false);
+    }
+    resolveEnsemble()?.update?.(delta);
 
     const complete = rawT >= 1;
     const snap = {
@@ -1324,6 +1352,10 @@ export function createIntroCinematic({
 
     if (complete && !handoffDone) {
       handoffDone = true;
+      ++briefingToken;
+      resolveEnsemble()?.deactivateAll?.();
+      briefingSlots = [];
+      player?.poseForCinematic?.(briefingVenusPos, Math.PI, 0, true, false);
       const done = handoffCallback;
       handoffCallback = null;
       done?.();
@@ -1381,7 +1413,7 @@ export function createIntroCinematic({
     emit(snap);
   }
 
-  function beginBriefing() {
+  function beginBriefing({ beneficiaryIds = [] } = {}) {
     const wasActive = active;
     active = true;
     replayMode = false;
@@ -1393,6 +1425,10 @@ export function createIntroCinematic({
     cameraSeeded = false;
     disposeBronzeProp();
     hideAdditionalSisterhoodActors();
+    ++briefingToken;
+    briefingRevealCount = 0;
+    briefingMembersReady = false;
+    briefingNameCuePlayed = false;
     player?.clearInput?.();
     if (controls) controls.enabled = false;
     camera?.clearViewOffset?.();
@@ -1411,6 +1447,24 @@ export function createIntroCinematic({
     venusPos.copy(briefingVenusPos);
     prevVenusPos.copy(briefingVenusPos);
 
+    const selected = new Set(beneficiaryIds);
+    const ids = BRIEFING_MEMBER_IDS.filter(id => selected.has(id));
+    if (!ids.length) ids.push('sb2-venus');
+    const vp = typeof viewport === 'function' ? viewport() : null;
+    const aspect = (vp?.width || 1280) / (vp?.height || 720);
+    const spacing = aspect < 1 ? 3.3 : 5.1;
+    const span = (ids.length - 1) * spacing;
+    briefingSlots = ids.map((id, index) => {
+      const x = wx - span * 0.65 + index * spacing;
+      const z = wz - (index % 2) * 0.35;
+      return { id, x, y: ground + (street?.elevation?.(slotPosScratch.set(x, ground, z)) ?? 0), z,
+        enteredAt: NaN, activated: false, activating: false, settled: false, label: null };
+    });
+    const token = briefingToken;
+    Promise.resolve(resolveEnsemble()?.ensureMembers?.(ids.filter(id => id !== 'sb2-venus'), 'B'))
+      .then(() => { if (token === briefingToken && mode === 'briefing') briefingMembersReady = true; })
+      .catch(() => {});
+
     const snap = evaluateBriefing(0);
     lastPhase = snap.phase;
     lastSubshot = snap.subshot;
@@ -1425,19 +1479,12 @@ export function createIntroCinematic({
     mode = 'handoff';
     handoffTime = 0;
     handoffDone = false;
-    handoffStartBriefingTime = Math.min(BRIEFING_TOTAL_SECONDS, Math.max(0, briefingTime));
-    const remaining = Math.max(0, BRIEFING_TOTAL_SECONDS - handoffStartBriefingTime);
-    if (reduced()) {
-      handoffDuration = 0;
-    } else if (remaining <= 0.05) {
-      handoffDuration = BRIEFING_SETTLE_HANDOFF_SECONDS;
-    } else {
-      handoffDuration = Math.min(1.25, Math.max(0.45, remaining));
-    }
+    handoffDuration = reduced() ? 0 : 1.15;
     handoffCallback = typeof onComplete === 'function' ? onComplete : null;
     handoffStartCam.copy(camera?.position ?? smoothCam);
     handoffStartTarget.copy(controls?.target ?? smoothTarget);
     handoffStartFov = Number.isFinite(camera?.fov) ? camera.fov : 52.97;
+    camera?.clearViewOffset?.();
     street?.setCinematicSightline?.(null);
 
     const snap = evaluateHandoff(0);
@@ -1521,6 +1568,8 @@ export function createIntroCinematic({
       return;
     }
     active = false;
+    ++briefingToken;
+    briefingSlots = [];
     mode = 'intro';
     cameraSeeded = false;
     disposeBronzeProp();
@@ -1553,6 +1602,7 @@ export function createIntroCinematic({
   return {
     start,
     beginBriefing,
+    setBriefingReveal,
     beginHandoff,
     update,
     skipToDecision,

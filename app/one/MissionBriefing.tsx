@@ -6,24 +6,22 @@ import { SISTERHOOD_MEMBERS, type SisterhoodMemberId, type SisterhoodMission } f
 import { playMoneyCounterComplete, playMoneyCounterTick } from './counterAudio';
 import { dollars, goal } from './funding';
 import { useFundingTarget, useSisterhoodMission } from './SisterhoodMissionContext';
-import SisterhoodPortrait, { SisterhoodMark } from './SisterhoodPortrait';
+import { SisterhoodMark } from './SisterhoodPortrait';
 import { hints } from './missionHints';
 
 export const FUND_CINEMATIC_TIMING = Object.freeze({
   leadRevealMs: 240,
   counterStartMs: 750,
   portraitsDelayMs: 450,
-  illuminationDelayMs: 250,
-  supportDelayMs: 420,
+  illuminationDelayMs: 150,
+  supportDelayMs: 850,
   holdAfterSupportMs: 2500,
   reducedHoldMs: 4500,
 });
 
 export function getShot8IlluminationStepMs(beneficiaryCount: number): number {
   if (beneficiaryCount <= 1) return 0;
-  if (beneficiaryCount <= 3) return 420;
-  if (beneficiaryCount <= 5) return 340;
-  return 280;
+  return 620;
 }
 
 export function formatBeneficiaryCountLabel(beneficiaryCount: number): string {
@@ -144,13 +142,7 @@ type Props = {
   fadingOut?: boolean;
   targetAmount?: number;
   mission?: SisterhoodMission | null;
-  portraits?: Partial<Record<SisterhoodMemberId, string>>;
-};
-
-type Sb2PortraitsBridge = {
-  getSnapshot?: () => Partial<Record<SisterhoodMemberId, string>>;
-  subscribe?: (listener: (snapshot: Partial<Record<SisterhoodMemberId, string>>) => void) => () => void;
-  ensureAll?: () => Promise<Partial<Record<SisterhoodMemberId, string>>>;
+  onMemberReveal?: (count: number) => void;
 };
 
 export default function MissionBriefing({
@@ -164,40 +156,8 @@ export default function MissionBriefing({
   fadingOut = false,
   targetAmount,
   mission: missionProp,
-  portraits: portraitsProp,
+  onMemberReveal,
 }: Props) {
-  const [cachedPortraits, setCachedPortraits] = useState<Partial<Record<SisterhoodMemberId, string>>>(() => {
-    if (typeof window === 'undefined') return {};
-    const bridge = (window as Window & { __sb2PortraitsBridge?: Sb2PortraitsBridge }).__sb2PortraitsBridge;
-    return bridge?.getSnapshot?.() ?? {};
-  });
-
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    const win = window as Window & { __sb2PortraitsBridge?: Sb2PortraitsBridge };
-    const syncFromBridge = () => {
-      const snap = win.__sb2PortraitsBridge?.getSnapshot?.();
-      if (snap) setCachedPortraits(snap);
-    };
-    syncFromBridge();
-    const unsub = win.__sb2PortraitsBridge?.subscribe?.(snapshot => {
-      setCachedPortraits(snapshot);
-    });
-    const onPortraitsUpdated = (event: Event) => {
-      const detail = (event as CustomEvent<Partial<Record<SisterhoodMemberId, string>>>).detail;
-      if (detail && typeof detail === 'object') setCachedPortraits(detail);
-    };
-    window.addEventListener('sb2-portraits-updated', onPortraitsUpdated);
-    return () => {
-      unsub?.();
-      window.removeEventListener('sb2-portraits-updated', onPortraitsUpdated);
-    };
-  }, []);
-
-  const resolvedPortraits = useMemo<Partial<Record<SisterhoodMemberId, string>>>(
-    () => (portraitsProp ? { ...cachedPortraits, ...portraitsProp } : cachedPortraits),
-    [cachedPortraits, portraitsProp],
-  );
 
   const contextMission = useSisterhoodMission();
   const contextTarget = useFundingTarget();
@@ -219,7 +179,7 @@ export default function MissionBriefing({
     [selectedBeneficiarySet],
   );
   const beneficiaryCount = orderedSelectedIds.length;
-  // One continuous shot: lead -> amount -> objective -> portraits -> support count.
+  // One continuous shot: lead -> amount -> objective -> 3D entrances -> support count.
   const [revealStage, setRevealStage] = useState(reduced ? 5 : 0);
   const [illuminatedCount, setIlluminatedCount] = useState(reduced ? beneficiaryCount : 0);
   const completeNotifiedRef = useRef(false);
@@ -265,6 +225,10 @@ export default function MissionBriefing({
   }, [beneficiaryCount, cinematic, orderedSelectedIds, revealStage]);
 
   useEffect(() => {
+    if (cinematic) onMemberReveal?.(illuminatedCount);
+  }, [cinematic, illuminatedCount, onMemberReveal]);
+
+  useEffect(() => {
     if (!cinematic || revealStage !== 5) return;
     const timer = window.setTimeout(() => {
       if (completeNotifiedRef.current) return;
@@ -275,7 +239,7 @@ export default function MissionBriefing({
   }, [cinematic, isReducedMotion, onComplete, revealStage]);
 
   const fundingCue = revealStage === 1 ? 'mission' : revealStage === 2 ? 'funding'
-    : revealStage === 4 ? 'beneficiaries' : isReducedMotion() && revealStage === 5 ? 'funding' : '';
+    : isReducedMotion() && revealStage === 5 ? 'funding' : '';
   const playedFundingCues = useRef(new Set<string>());
   useLayoutEffect(() => {
     if (!cinematic || !fundingCue || playedFundingCues.current.has(fundingCue)) return;
@@ -288,11 +252,6 @@ export default function MissionBriefing({
   useLayoutEffect(() => () => {
     if (cinematic) window.dispatchEvent(new CustomEvent('venus-cinematic-text-stop', { detail: { owner: 'funding' } }));
   }, [cinematic]);
-
-  const illuminatedSet = useMemo<ReadonlySet<SisterhoodMemberId>>(
-    () => new Set(orderedSelectedIds.slice(0, illuminatedCount)),
-    [illuminatedCount, orderedSelectedIds],
-  );
 
   if (cinematic) {
     const countLabel = formatBeneficiaryCountLabel(beneficiaryCount);
@@ -317,12 +276,10 @@ export default function MissionBriefing({
               in Benin Bronzes to fund <strong className="fund-shot8-count">{countLabel}</strong> for <SisterhoodMark />.
             </span>
           </h1>
-          <ol className="sb2-portrait-row" data-visible={revealStage >= 4 ? 'true' : 'false'}
-            aria-label="Selected Sisterhood beneficiaries">
+          <ol className="fund-mission-names" aria-label="Selected Sisterhood beneficiaries">
             {SISTERHOOD_MEMBERS.filter(member => selectedBeneficiarySet.has(member.id)).map(member => (
-              <li key={member.id} className="sb2-portrait-slot">
-                <SisterhoodPortrait member={member} selected illuminated={illuminatedSet.has(member.id)}
-                  portraitOverride={resolvedPortraits[member.id] ?? null} />
+              <li key={member.id} className="fund-mission-name" data-member-id={member.id}>
+                {member.displayName}
               </li>
             ))}
           </ol>

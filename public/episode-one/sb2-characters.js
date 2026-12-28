@@ -747,12 +747,20 @@ export function createSb2Ensemble({
       return key;
     }
 
-    function setAnimation(mode = 'idle', { timeScale = 1, phaseOffset = null } = {}) {
+    function setAnimation(mode = 'idle', { timeScale = 1, phaseOffset = null, fadeDuration = 0 } = {}) {
+      const previousMode = currentAnim;
       currentAnim = mode;
       animTimeScale = Number.isFinite(timeScale) ? timeScale : 1;
       const prepared = getActiveForm();
       if (prepared && active) {
-        syncAnimationOnForm(prepared, { phaseOffset });
+        const previous = previousMode === 'walk' ? prepared.walk : prepared.idle;
+        const next = mode === 'walk' ? prepared.walk : prepared.idle;
+        if (fadeDuration > 0 && previous && next && previous !== next && typeof next.crossFadeFrom === 'function') {
+          next.reset().setEffectiveTimeScale(animTimeScale).play();
+          next.crossFadeFrom(previous, fadeDuration, false);
+        } else {
+          syncAnimationOnForm(prepared, { phaseOffset });
+        }
         prepared.mixer.update(0);
         alignFormToGround(prepared);
       }

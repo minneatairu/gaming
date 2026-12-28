@@ -42,7 +42,8 @@ type BriefingPhase = 'idle' | 'showing' | 'fading' | 'handoff';
 type EpisodeSceneApi = {
   beginEpisode: () => void;
   startIntroCinematic?: (options?: { replay?: boolean }) => unknown;
-  startMissionBriefing?: () => unknown;
+  startMissionBriefing?: (options?: { beneficiaryIds?: string[] }) => unknown;
+  setMissionBriefingReveal?: (count: number) => void;
   beginGameplayHandoff?: () => Promise<void>;
   skipIntroCinematic?: () => unknown;
   stopIntroCinematic?: (options?: { restoreGameplay?: boolean; preservePose?: boolean }) => void;
@@ -104,14 +105,16 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
   const [briefingPhase, setBriefingPhase] = useState<BriefingPhase>('idle');
   const [briefingSkipped, setBriefingSkipped] = useState(false);
   const briefingStartedRef = useRef(false);
+  const missionRevealRef = useRef(0);
   const playPostedRef = useRef(false);
   const [countComplete, setCountComplete] = useState(false);
   const [sceneError, setSceneError] = useState<string | null>(null);
   const [loadAttempt, setLoadAttempt] = useState(0);
+  const [mission, setMission] = useState<SisterhoodMission | null>(null);
 
   useEffect(() => {
     if (!preparing || preparedScene.current) return;
-    const baseUrl = '/episode-one.js?v=chapter-one-countdown-v1';
+    const baseUrl = '/episode-one.js?v=sb2-street-reveal-v1';
     const baseBackoffMs = [1200, 2600, 5000, 9000, 14000];
     const rateLimitBackoffMs = [3000, 6000, 10000, 15000, 20000];
 
@@ -175,6 +178,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
         beginEpisode: module.beginEpisode,
         startIntroCinematic: module.startIntroCinematic,
         startMissionBriefing: module.startMissionBriefing,
+        setMissionBriefingReveal: module.setMissionBriefingReveal,
         beginGameplayHandoff: module.beginGameplayHandoff,
         skipIntroCinematic: module.skipIntroCinematic,
         stopIntroCinematic: module.stopIntroCinematic,
@@ -256,22 +260,6 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
   }, [replaying, screen, started]);
 
   const playSession = useRef<string | null>(null);
-  // Ensure cached 3D SB² character portraits are available for Shot 8 (even if the player skipped Shots 4–5).
-  useEffect(() => {
-    if (!(entering && !started && !briefingSkipped)) return;
-    let cancelled = false;
-    const ensure = (api: EpisodeSceneApi) => {
-      if (cancelled) return;
-      void api.ensureSisterhoodPortraits?.();
-    };
-    if (sceneApiRef.current) {
-      ensure(sceneApiRef.current);
-    } else if (introScenePromise.current) {
-      void introScenePromise.current.then(ensure).catch(() => {});
-    }
-    return () => { cancelled = true; };
-  }, [briefingSkipped, entering, started]);
-
   // Keep the existing live Igùn Street cinematic and prepare its gameplay handoff.
   useEffect(() => {
     if (!(entering && !started && !briefingSkipped)) {
@@ -282,7 +270,8 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
     const startBriefing = (api: EpisodeSceneApi) => {
       if (cancelled || briefingStartedRef.current) return;
       briefingStartedRef.current = true;
-      api.startMissionBriefing?.();
+      api.startMissionBriefing?.({ beneficiaryIds: mission?.beneficiaryIds });
+      api.setMissionBriefingReveal?.(missionRevealRef.current);
     };
     if (sceneApiRef.current) {
       startBriefing(sceneApiRef.current);
@@ -290,7 +279,12 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
       void introScenePromise.current.then(startBriefing).catch(() => {});
     }
     return () => { cancelled = true; };
-  }, [briefingSkipped, entering, started]);
+  }, [briefingSkipped, entering, mission, started]);
+
+  const revealMissionMembers = useCallback((count: number) => {
+    missionRevealRef.current = count;
+    sceneApiRef.current?.setMissionBriefingReveal?.(count);
+  }, []);
 
   useEffect(() => {
     if (!(retrying || (entering && (countComplete || briefingSkipped))) || !preparedScene.current) return;
@@ -364,7 +358,6 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
   }, [entering, countComplete, briefingSkipped, retrying, reduced]);
 
   const [auction, setAuction] = useState<typeof items>([]);
-  const [mission, setMission] = useState<SisterhoodMission | null>(null);
   const soldLotIdsRef = useRef<Set<string>>(new Set());
   const cupidCollectedLotIdsRef = useRef<Set<string>>(new Set());
 
@@ -576,6 +569,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
         setSupporters(Number.isSafeInteger(data.fund) && data.fund >= 0 ? data.fund : null);
         setAuction(generateAuctionList(items.filter(hasPrice)));
         briefingStartedRef.current = false;
+        missionRevealRef.current = 0;
         playPostedRef.current = false;
         setCountComplete(false);
         setBriefingSkipped(false);
@@ -782,6 +776,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
                 reduced={reduced}
                 targetAmount={mission?.fundingTargetUSD}
                 mission={mission}
+                onMemberReveal={revealMissionMembers}
               />
             ))}
           {screen === 'hold' && otherHolds !== null && (
