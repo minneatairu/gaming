@@ -714,6 +714,7 @@ export function createSb2Ensemble({
     function clearRidePose() {
       restoreRidePose?.();
       restoreRidePose = null;
+      root.rotation.z = 0;
     }
 
     function getMotorcycleLegLength() {
@@ -821,8 +822,10 @@ export function createSb2Ensemble({
       }
     }
 
-    function setRotationY(yaw) {
+    function setRotationY(yaw, bank = 0) {
+      if (root.rotation.order !== 'YXZ') root.rotation.order = 'YXZ';
       root.rotation.y = yaw;
+      root.rotation.z = bank;
     }
 
     function setBuiltInAccessoryVisible(slot, visible) {

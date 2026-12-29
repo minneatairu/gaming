@@ -32,9 +32,11 @@ export function createBriefingMotorcycle(THREE, count, unit, lane = 0) {
 
   return {
     root, seats, unit, extent: unit * Math.max(-extent.min.z, extent.max.z),
-    move(x, y, z, yaw, travel) {
+    move(x, y, z, yaw, travel, bank = 0) {
       root.position.set(x, y, z);
+      if (root.rotation.order !== 'YXZ') root.rotation.order = 'YXZ';
       root.rotation.y = yaw;
+      root.rotation.z = bank;
       for (const wheel of wheels) wheel.rotation.x = travel / (WHEEL_RADIUS * unit);
     },
     dispose() {

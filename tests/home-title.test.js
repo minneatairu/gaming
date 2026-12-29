@@ -114,6 +114,7 @@ test('home renders Episode One with its stylesheet, title, pulsing start prompt,
   );
   assert.doesNotMatch(html, /intro-title-subtitle|Ekpen/);
   assert.match(html, /<button[^>]*id="title-play"[^>]*class="title-start-prompt"[^>]*data-revealed="false"[^>]*>PRESS ANY KEY TO START<\/button>/);
+  assert.match(html, /<p class="title-byline"[^>]*>by Minne Atairu<\/p>/);
   assert.match(html, /<nav class="title-footer-links" aria-label="Game information"[^>]*>[\s\S]*id="title-how-to-play"[^>]*class="title-footer-link"[^>]*>How to Play<\/button>[\s\S]*id="title-about"[^>]*class="title-footer-link"[^>]*>About<\/button>[\s\S]*<\/nav>/);
   assert.doesNotMatch(html, /class="title-menu"/);
   assert.doesNotMatch(html, /title-menu-primary|title-menu-secondary/);
@@ -658,3 +659,31 @@ test('mission amount advances in thousands and stops at the configured goal', ()
   assert.doesNotMatch(html, /mission-flare|<button/);
   assert.doesNotMatch(renderToStaticMarkup(React.createElement(Mission)), /players support/);
 });
+
+test('walking-leg loading screen avoids main-thread, WebGL, and resize glitches before the 3D scene enters', () => {
+  const runwaySrc = fs.readFileSync('public/episode-one/runway.js', 'utf8');
+  const episodeSrc = fs.readFileSync('public/episode-one.js', 'utf8');
+  const streetSrc = fs.readFileSync('public/episode-one/igun-street.js', 'utf8');
+  const entrySrc = fs.readFileSync('app/one/EpisodeEntry.tsx', 'utf8');
+
+  // Runway guards against no-op ResizeObserver clears, clamps delta spikes, and clears the viewport generously.
+  assert.match(runwaySrc, /if \(w === lastWidth && h === lastHeight && pixelRatio === lastPixelRatio\) return;/);
+  assert.match(runwaySrc, /Math\.min\(clock\.getDelta\(\),\s*1 \/ 30\)/);
+  assert.match(runwaySrc, /camera\.right \+ player\.height \* \.65/);
+
+  // Main scene defers heavy first-frame render, Recast navmesh build, and collection passenger skinning while loading covers the screen.
+  assert.match(episodeSrc, /function isLoadingScreenCovering\(\)/);
+  assert.match(episodeSrc, /if \(isLoadingScreenCovering\(\)\) \{\s*frameOpeningVista\(\);\s*return;\s*\}/);
+  assert.match(episodeSrc, /function ensureNavigationReady\(\)/);
+  assert.match(episodeSrc, /function ensureCollectionPassengers\(\)/);
+  assert.match(episodeSrc, /sliceBudgetMs:\s*4/);
+
+  // Igùn Street slices both initial and font-loaded vehicle lettering across animation frames.
+  assert.match(streetSrc, /function\* renderVehicleLetteringAsync\(\)/);
+  assert.match(streetSrc, /yield\* renderVehicleLetteringAsync\(\);/);
+  assert.match(streetSrc, /for \(const runTask of tasks\) \{\s*await waitNextFrame\(\);/);
+
+  // Opening zero-portal holds its solid 0 until the loading backdrop clears into the live cinematic.
+  assert.match(entrySrc, /sceneReady=\{sceneReady && showingCinematic\}/);
+});
+

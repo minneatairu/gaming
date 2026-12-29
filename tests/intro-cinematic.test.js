@@ -187,8 +187,9 @@ test('7-shot SB² opening cinematic spans 30-40s, transitions 2097 into Igùn St
   assert.equal(cinema.subshot, 'portrait');
   const shot3EntryPose = poses.at(-1);
   assert.equal(shot3EntryPose.visible, true);
-  assert.equal(shot3EntryPose.walking, false, 'Shot 3 should play Venus idle bubblegum animation rather than walking');
-  assert.equal(shot3EntryPose.options?.resetIdle, true, 'Shot 3 should start idle bubblegum animation cleanly on entry');
+  assert.equal(shot3EntryPose.walking, true, 'Shot 3 should have Venus walking while blowing bubblegum');
+  assert.equal(shot3EntryPose.options?.walkBubble, true, 'Shot 3 should layer bubblegum animation over Venus walking');
+  assert.equal(shot3EntryPose.options?.resetIdle, true, 'Shot 3 should start bubblegum animation cleanly on entry');
   assert.equal(shot3EntryPose.options?.gumAudio, true, 'Meet Venus enables the real bubble pop');
   const startCamPos = camera.position.clone();
   const startTargetPos = controls.target.clone();
@@ -201,14 +202,15 @@ test('7-shot SB² opening cinematic spans 30-40s, transitions 2097 into Igùn St
     `Shot 3 should be a three-quarter close-up rather than straight-on (yaw=${startYawAngle.toFixed(2)} rad)`);
   assert.ok(sightlines.at(-1) !== null, 'Shot 3 should guard foreground traffic sightline');
 
-  for (let i = 0; i < 49; i++) cinema.update(0.1); // t = 17.0 (late push-in)
+  for (let i = 0; i < 49; i++) cinema.update(0.1); // t = 17.0 (tracking stride)
   assert.equal(cinema.phase, 'venus');
   assert.equal(cinema.subshot, 'portrait');
-  assert.equal(poses.at(-1).walking, false);
+  assert.equal(poses.at(-1).walking, true);
+  assert.equal(poses.at(-1).options?.walkBubble, true);
   const endCamPos = camera.position.clone();
   const endTargetPos = controls.target.clone();
   const endDist = endCamPos.distanceTo(endTargetPos);
-  assert.ok(Math.abs(endDist - startDist) < 1e-4, `Shot 3 should slowly push in toward Venus (${startDist.toFixed(2)} -> ${endDist.toFixed(2)})`);
+  assert.ok(Math.abs(endDist - startDist) < 1e-4, `Shot 3 should maintain close-up face tracking distance (${startDist.toFixed(2)} -> ${endDist.toFixed(2)})`);
   assert.ok(endCamPos.y < endTargetPos.y, 'Shot 3 should maintain slightly low angle through the push-in');
   assert.ok(camera.fov <= startFov, 'Shot 3 FOV should tighten subtly or hold steady during push-in');
   const endVisibleHeight = 2 * endDist * Math.tan((camera.fov * Math.PI) / 360) * 0.82;
@@ -439,11 +441,20 @@ test('IntroCinematicOverlay renders exact 7-shot SB² narrative copy, superscrip
   assert.doesNotMatch(openingHtml, /All looted Benin Bronzes/, 'Repatriation statement belongs in Shot 2, not Shot 1');
   assert.match(openingHtml, /class="intro-skip-control"/);
 
+  // Right as the zero portal begins zooming, "200 YEARS LATER" is already completely faded out so it never overlaps the live scene inside the 0
+  const zoomStartHtml = renderToStaticMarkup(React.createElement(Overlay, {
+    ...baseProps,
+    state: { ...introMod.computeIntroSnapshot(introMod.INTRO_TIMING.zoomStart), active: true, replay: false },
+  }));
+  assert.match(zoomStartHtml, /class="prologue-kicker intro-year-kicker" style="opacity:0;/,
+    '200 YEARS LATER must disappear before the zero portal expands into the video');
+
   // Mid-zoom and late-zoom: solid 0 has faded away so the live street shines through, and leopard background dissolves smoothly
   const midZoomHtml = renderToStaticMarkup(React.createElement(Overlay, {
     ...baseProps,
     state: { ...introMod.computeIntroSnapshot(3.9), active: true, replay: false },
   }));
+  assert.match(midZoomHtml, /class="prologue-kicker intro-year-kicker" style="opacity:0;/);
   assert.match(midZoomHtml, /class="intro-year-portal-cutout" style="opacity:1"/);
   assert.match(midZoomHtml, /class="intro-year-svg-text intro-year-solid-zero"[^>]*style="opacity:0"/);
   const midOpacityMatch = midZoomHtml.match(/class="intro-year-leopard" style="opacity:([^"]+)"/);
@@ -968,7 +979,7 @@ test('Shot 3 ("Meet VENUS") measures live skinned Venus height (~40.3 units) and
   }
 });
 
-test('Meet Venus reuses the alias portrait and frames Venus on the right in a stationary three-quarter medium close-up with an opening bubble pop and occasional subtle glances toward the viewer', async () => {
+test('Meet Venus walks continuously while blowing bubblegum as the three-quarter close-up camera tracks her face on the right with subtle viewer glances', async () => {
   const { createIntroCinematic, computeAliasGlance } = await import('../public/episode-one/intro-cinematic.js');
 
   function projectPoint(cam, target, fov, point, aspect = 16 / 9) {
@@ -1090,7 +1101,8 @@ test('Meet Venus reuses the alias portrait and frames Venus on the right in a st
   assert.equal(snap.phase, 'venus');
   assert.equal(snap.subshot, 'portrait');
   assert.equal(poses.at(-1).visible, true);
-  assert.equal(poses.at(-1).walking, false, 'Venus stays in place during Meet Venus');
+  assert.equal(poses.at(-1).walking, true, 'Venus walks during Meet Venus');
+  assert.equal(poses.at(-1).options?.walkBubble, true, 'Meet Venus layers the bubblegum animation over her walk cycle');
   assert.equal(poses.at(-1).options?.resetIdle, true);
   assert.equal(poses.at(-1).options?.casualChew, false, 'Meet Venus uses the full bubble animation so the opening pop is visible');
   assert.equal(poses.at(-1).options?.gumAudio, true, 'Meet Venus must play its synced pop');
@@ -1098,8 +1110,11 @@ test('Meet Venus reuses the alias portrait and frames Venus on the right in a st
   assert.equal(poses.at(-1).options?.headLook?.yaw, 0, 'Venus begins in her unchanged forward-facing pose');
   assert.ok(sightlines.at(-1) !== null, 'alias portrait must guard foreground traffic sightline');
 
+  const startPos = lastPos.clone();
   const startCam = camera.position.clone();
   const startTarget = controls.target.clone();
+  const startRelCam = new Vec3(startCam.x - startPos.x, startCam.y - startPos.y, startCam.z - startPos.z);
+  const startRelTarget = new Vec3(startTarget.x - startPos.x, startTarget.y - startPos.y, startTarget.z - startPos.z);
   const yawAngle = Math.atan2(startCam.x - lastPos.x, startCam.z - lastPos.z);
   assert.ok(yawAngle >= Math.PI / 6 && yawAngle <= Math.PI / 4, `portrait must be 30–45 degrees from the frontal axis (yaw=${yawAngle.toFixed(2)} rad)`);
   assert.ok(startCam.y < ground + 33.22, 'camera must sit below Venus’s eye level');
@@ -1120,9 +1135,9 @@ test('Meet Venus reuses the alias portrait and frames Venus on the right in a st
     assert.ok(p.x >= 0.18 && p.x <= 0.58, `Venus ${label} must sit toward the right side of the frame (ndcX=${p.x.toFixed(2)})`);
   }
 
-  // Advance through Meet Venus: camera stays stationary while the bubble animation and glances continue.
-  let maxCamDrift = 0;
-  let maxTargetDrift = 0;
+  // Advance through Meet Venus: Venus walks steadily down Igùn Street while the camera tracks her face in lockstep.
+  let maxRelCamDrift = 0;
+  let maxRelTargetDrift = 0;
   let maxGlanceYaw = 0;
   let glanceTransitionsToEyeContact = 0;
   let glanceTransitionsAway = 0;
@@ -1130,8 +1145,10 @@ test('Meet Venus reuses the alias portrait and frames Venus on the right in a st
   for (let i = 0; i < 60; i++) {
     cinema.update(0.1);
     assert.equal(cinema.phase, 'venus');
-    maxCamDrift = Math.max(maxCamDrift, camera.position.distanceTo(startCam));
-    maxTargetDrift = Math.max(maxTargetDrift, controls.target.distanceTo(startTarget));
+    const relCam = new Vec3(camera.position.x - lastPos.x, camera.position.y - lastPos.y, camera.position.z - lastPos.z);
+    const relTarget = new Vec3(controls.target.x - lastPos.x, controls.target.y - lastPos.y, controls.target.z - lastPos.z);
+    maxRelCamDrift = Math.max(maxRelCamDrift, relCam.distanceTo(startRelCam));
+    maxRelTargetDrift = Math.max(maxRelTargetDrift, relTarget.distanceTo(startRelTarget));
     const headYaw = poses.at(-1).options?.headLook?.yaw ?? 0;
     maxGlanceYaw = Math.max(maxGlanceYaw, headYaw);
     const isGlancing = headYaw > 0.35;
@@ -1139,11 +1156,21 @@ test('Meet Venus reuses the alias portrait and frames Venus on the right in a st
     if (!isGlancing && wasGlancing) glanceTransitionsAway += 1;
     wasGlancing = isGlancing;
   }
+  const venusTravel = lastPos.distanceTo(startPos);
+  const camTravel = camera.position.distanceTo(startCam);
   assert.ok(poses.length >= 60, 'Venus background animation must keep updating indefinitely throughout Meet Venus');
-  assert.equal(poses.at(-1).walking, false);
+  assert.equal(poses.at(-1).walking, true);
+  assert.equal(poses.at(-1).options?.walkBubble, true);
   assert.equal(poses.at(-1).options?.resetIdle, false, 'subsequent frames must advance the animation continuously without resetting');
   assert.equal(poses.at(-1).options?.casualChew, false);
-  assert.ok(maxCamDrift < 1e-4 && maxTargetDrift < 1e-4, `camera must remain stationary during Meet Venus (camDrift=${maxCamDrift.toFixed(5)}, targetDrift=${maxTargetDrift.toFixed(5)})`);
+  assert.ok(venusTravel > 15, `Venus must walk forward across Meet Venus (travel=${venusTravel.toFixed(2)})`);
+  assert.ok(Math.abs(camTravel - venusTravel) < 1e-4, `camera must track Venus's stride in lockstep (venusTravel=${venusTravel.toFixed(2)}, camTravel=${camTravel.toFixed(2)})`);
+  assert.ok(maxRelCamDrift < 1e-4 && maxRelTargetDrift < 1e-4, `face framing relative to walking Venus must stay locked (relCamDrift=${maxRelCamDrift.toFixed(5)}, relTargetDrift=${maxRelTargetDrift.toFixed(5)})`);
+  for (const [label, y] of landmarks) {
+    const p = projectPoint(camera.position, controls.target, camera.fov, new Vec3(lastPos.x, y, lastPos.z));
+    assert.ok(Math.abs(p.y) < 0.80, `Venus ${label} must remain framed inside letterbox bars while walking (ndcY=${p.y.toFixed(2)})`);
+    assert.ok(p.x >= 0.18 && p.x <= 0.58, `Venus ${label} must remain on the right side of the frame while walking (ndcX=${p.x.toFixed(2)})`);
+  }
   assert.ok(maxGlanceYaw > 0.45 && maxGlanceYaw < 0.72, `head turn toward viewer should be subtle and never frontal (maxGlanceYaw=${maxGlanceYaw.toFixed(2)} rad)`);
   assert.ok(glanceTransitionsToEyeContact >= 1 && glanceTransitionsAway >= 1, `Venus should occasionally establish brief eye contact then look away across 24s (in=${glanceTransitionsToEyeContact}, out=${glanceTransitionsAway})`);
 
@@ -1165,12 +1192,17 @@ test('Meet Venus reuses the alias portrait and frames Venus on the right in a st
   cinema.start();
   do { cinema.update(.1); } while (cinema.phase !== 'venus');
   const reducedStart = camera.position.clone();
+  const reducedStartPos = lastPos.clone();
+  assert.equal(poses.at(-1).walking, false, 'reduced motion should keep Venus stationary during Meet Venus');
   for (let i = 0; i < 30; i++) cinema.update(0.1);
   assert.ok(camera.position.distanceTo(reducedStart) < 1e-4, 'reduced motion should keep alias camera stationary');
+  assert.ok(lastPos.distanceTo(reducedStartPos) < 1e-4, 'reduced motion should keep Venus position stationary');
 
-  // Verify casual chewing subclip truncates cleanly before bubble-blowing inflation.
+  // Verify casual chewing subclip and walking bubblegum overlay helpers exist and separate tracks cleanly.
   const playerSrc = fs.readFileSync('public/episode-one/idia-player.js', 'utf8');
   assert.match(playerSrc, /export function createCasualChewClip\(/);
+  assert.match(playerSrc, /export function createBubbleOverlayClip\(/);
+  assert.match(playerSrc, /export function createWalkWithoutGumClip\(/);
   assert.match(playerSrc, /THREE\.LoopPingPong/);
 
   // Verify runtime and entry wiring.
@@ -1179,6 +1211,196 @@ test('Meet Venus reuses the alias portrait and frames Venus on the right in a st
   const entrySrc = fs.readFileSync('app/one/EpisodeEntry.tsx', 'utf8');
   assert.doesNotMatch(entrySrc, /startUsernameCreation|setScreen\('username'\)/);
 });
+
+test('bubble overlay and walk-without-gum clip helpers isolate bubblegum tracks without disturbing walk bones', () => {
+  const playerSrc = fs.readFileSync('public/episode-one/idia-player.js', 'utf8');
+  const start = playerSrc.indexOf('function isGumTrack(');
+  const end = playerSrc.indexOf('export function loadPlayerAsset(');
+  assert.ok(start > 0 && end > start, 'bubble overlay helpers must reside cleanly before loadPlayerAsset');
+  const snippet = playerSrc.slice(start, end).replace(/export function /g, 'function ');
+  const factory = new Function(`${snippet}\nreturn { createBubbleOverlayClip, createWalkWithoutGumClip };`);
+  const { createBubbleOverlayClip, createWalkWithoutGumClip } = factory();
+
+  class FakeClip {
+    constructor(name, duration, tracks) {
+      this.name = name;
+      this.duration = duration;
+      this.tracks = tracks;
+    }
+  }
+  const fakeTHREE = { AnimationClip: FakeClip };
+  const makeTrack = name => ({ name, clone() { return { name }; } });
+  const idleClip = new FakeClip('IDLE BUBBLE GUM', 5.0, [
+    makeTrack('head.x.quaternion'),
+    makeTrack('hips.position'),
+    makeTrack('Bone.013.position'),
+    makeTrack('Bone.013.quaternion'),
+    makeTrack('Bone.013.scale'),
+  ]);
+  const walkClip = new FakeClip('WALK', 1.2, [
+    makeTrack('hips.position'),
+    makeTrack('thigh.l.quaternion'),
+    makeTrack('Bone.013.position'),
+    makeTrack('Bone.013.scale'),
+  ]);
+
+  const overlay = createBubbleOverlayClip(fakeTHREE, idleClip, 'Bone.013', 'Circle');
+  assert.deepEqual(overlay.tracks.map(t => t.name), ['Bone.013.position', 'Bone.013.quaternion', 'Bone.013.scale']);
+  assert.equal(overlay.duration, 5.0);
+
+  const walkNoGum = createWalkWithoutGumClip(fakeTHREE, walkClip, 'Bone.013', 'Circle');
+  assert.deepEqual(walkNoGum.tracks.map(t => t.name), ['hips.position', 'thigh.l.quaternion']);
+
+  // scaleOnly mode preserves walkClip's gum position/quaternion while layering bubble scale cleanly.
+  const scaleOverlay = createBubbleOverlayClip(fakeTHREE, idleClip, 'Bone.013', 'Circle', { scaleOnly: true });
+  assert.deepEqual(scaleOverlay.tracks.map(t => t.name), ['Bone.013.scale']);
+  const walkScaleNoGum = createWalkWithoutGumClip(fakeTHREE, walkClip, 'Bone.013', 'Circle', { scaleOnly: true });
+  assert.deepEqual(walkScaleNoGum.tracks.map(t => t.name), ['hips.position', 'thigh.l.quaternion', 'Bone.013.position']);
+});
+
+test('briefing motorcycles perform a dramatic steep U-turn on entry and route one bike through the Igùn Street arch on exit', async () => {
+  const introMod = await import('../public/episode-one/intro-cinematic.js');
+  const THREE = makeThreeStub();
+
+  async function runScenario(beneficiaryIds, withVenusRider = false) {
+    const scale = 16;
+    const entranceZ = -11;
+    const archZ = entranceZ * scale; // -176
+    const camera = {
+      fov: 50,
+      position: new THREE.Vector3(),
+      lookAt() {},
+      updateProjectionMatrix() {},
+      updateMatrixWorld() {},
+      clearViewOffset() {},
+      setViewOffset() {},
+    };
+    const controls = { enabled: true, target: new THREE.Vector3() };
+    const street = {
+      scale,
+      entranceZ,
+      spawn: () => ({ x: 3.7, z: -4.7 }),
+      elevation: () => 0,
+      cinematicCamera: () => 1,
+      setCinematicSightline() {},
+    };
+    const bikes = [];
+    const riderRotations = new Map();
+    const briefingMotorcycle = {
+      capacity: 3,
+      create(_THREE, count, unit, lane) {
+        const bike = {
+          root: {},
+          unit,
+          lane,
+          extent: unit * 1.5,
+          seats: Array.from({ length: count }, (_, index) => ({ seat: [0, .8, -.24 - .4 * index] })),
+          history: [],
+          move(x, y, z, yaw, travel, bank = 0) {
+            this.position = { x, y, z, yaw, travel, bank };
+            this.history.push({ x, y, z, yaw, travel, bank });
+          },
+          dispose() { this.disposed = true; },
+        };
+        bikes.push(bike);
+        return bike;
+      },
+      pose() {},
+    };
+    const members = new Map(['sb2-2', 'sb2-3', 'sb2-4', 'sb2-7'].map(id => [id, {
+      setPosition() {},
+      setRotationY(yaw, bank = 0) {
+        if (!riderRotations.has(id)) riderRotations.set(id, []);
+        riderRotations.get(id).push({ yaw, bank });
+      },
+      lookFromMotorcycle() {},
+      setMotorcyclePose() { return true; },
+    }]));
+    const ensemble = {
+      ensureMembers: async ids => ids.map(() => ({ getMotorcycleLegLength: () => 12.3 })),
+      activateMember: async id => members.get(id),
+      getMember: id => members.get(id),
+      deactivateMember() {},
+      deactivateAll() {},
+      update() {},
+    };
+    const player = {
+      height: 11,
+      visibleModel: { position: new THREE.Vector3(), rotation: { y: Math.PI } },
+      clearInput() {},
+      relocate() {},
+      poseForCinematic() {},
+      getGameplayCameraPose: () => ({
+        position: new THREE.Vector3(3.7 * scale, 30, -10),
+        target: new THREE.Vector3(3.7 * scale, 10, (-11 - -4.7) * scale),
+        fov: 52.97,
+      }),
+    };
+    if (withVenusRider) {
+      player.poseForBriefingMotorcycle = () => true;
+    }
+
+    const cinematic = introMod.createIntroCinematic({
+      THREE,
+      world: { add() {}, remove() {} },
+      camera,
+      controls,
+      street,
+      player,
+      sisterhoodEnsemble: ensemble,
+      briefingMotorcycle,
+      ground: -6,
+      viewport: () => ({ width: 1280, height: 720 }),
+    });
+    cinematic.start({ replay: false });
+    cinematic.skipToDecision();
+    cinematic.beginBriefing({ beneficiaryIds });
+    await Promise.resolve();
+    cinematic.setBriefingReveal(beneficiaryIds.length);
+    for (let i = 0; i < 65; i++) {
+      cinematic.update(0.1);
+      await Promise.resolve();
+    }
+    cinematic.beginHandoff();
+    for (let i = 0; i < 160; i++) {
+      cinematic.update(0.1);
+      cinematic.advanceBriefingDepartures(0.1);
+    }
+    return { bikes, riderRotations, archZ, scale };
+  }
+
+  // 2-bike scenario: both do a dramatic steep U-turn on entry; exactly 1 exits through the Igùn Street arch.
+  const twoBikes = await runScenario(['sb2-venus', 'sb2-2', 'sb2-3', 'sb2-4', 'sb2-7'], false);
+  assert.equal(twoBikes.bikes.length, 2);
+  for (const bike of twoBikes.bikes) {
+    const startYaw = bike.history[0].yaw;
+    const maxBank = Math.max(...bike.history.map(h => Math.abs(h.bank)));
+    const reversedHeading = bike.history.some(h => Math.cos(h.yaw - startYaw) < -0.95);
+    assert.ok(reversedHeading, `lane ${bike.lane} bike should execute a full 180-degree U-turn on entry`);
+    assert.ok(maxBank > 0.35, `lane ${bike.lane} bike should bank steeply during U-turn (maxBank=${maxBank.toFixed(3)})`);
+    assert.equal(bike.disposed, true, `lane ${bike.lane} bike should dispose cleanly after exit`);
+  }
+  const archExitingTwo = twoBikes.bikes.filter(bike =>
+    bike.history.some(h => h.z < twoBikes.archZ - 20 && Math.abs(h.x) < 1.5 * twoBikes.scale && Math.cos(h.yaw - Math.PI) > 0.98)
+  );
+  assert.equal(archExitingTwo.length, 1, 'exactly one of the two motorcycles should exit through the Igùn Street arch into Igùn Street');
+  const sideExitingTwo = twoBikes.bikes.filter(bike => !archExitingTwo.includes(bike));
+  assert.ok(sideExitingTwo[0].history.every(h => h.z > twoBikes.archZ), 'the other motorcycle exits sideways instead of entering the arch');
+  assert.ok(twoBikes.riderRotations.get('sb2-7').some(r => Math.abs(r.bank) > 0.3), 'riders lean with the motorcycle during the steep U-turn');
+
+  // 1-bike scenario (Venus + 2 members): steep U-turn entry, then exits through the Igùn Street arch into Igùn Street.
+  const oneBike = await runScenario(['sb2-venus', 'sb2-2', 'sb2-3'], true);
+  assert.equal(oneBike.bikes.length, 1);
+  const solo = oneBike.bikes[0];
+  assert.ok(solo.history.some(h => Math.cos(h.yaw - solo.history[0].yaw) < -0.95), 'solo bike performs a steep 180-degree U-turn on entry');
+  assert.ok(Math.max(...solo.history.map(h => Math.abs(h.bank))) > 0.35, 'solo bike banks steeply during U-turn');
+  assert.ok(
+    solo.history.some(h => h.z < oneBike.archZ - 20 && Math.abs(h.x) < 1.5 * oneBike.scale && Math.cos(h.yaw - Math.PI) > 0.98),
+    'solo motorcycle exits straight through the Igùn Street arch into Igùn Street',
+  );
+  assert.equal(solo.disposed, true);
+});
+
 
 
 

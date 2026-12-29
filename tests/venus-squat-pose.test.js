@@ -346,12 +346,12 @@ test('Venus running alternates foot contacts and restores the authored pose', ()
 
 test('the raised leg passes beyond the supporting knee and shoe at a roof edge', () => {
   const { root, character, bones } = buildVenusBipedRig();
-  const pose = createVenusJumpPose(THREE_STUB, root, character.motionVisual);
+  const pose = createVenusJumpPose(THREE_STUB, root, character.motionVisual, { random: () => .9 });
   const vehicle = { x: 0, z: 0, a: 0 };
   const seat = { yaw: 0, target: new Vector3(), handSupports: [
     new Vector3(-.4, 0, -.3), new Vector3(.4, 0, -.3),
   ] };
-  // The longest wait is seven seconds, plus time to settle and cross.
+  // Wait + settle + cross.
   for (let frame = 0; frame < 280; frame++) {
     pose.restore();
     pose.apply({ delta: .04, speed: 0, riding: true, vehicle, seat, toggleSeat: frame === 0 });
@@ -364,6 +364,135 @@ test('the raised leg passes beyond the supporting knee and shoe at a roof edge',
   assert.ok(Math.abs(kneeL.y - kneeR.y) > .1, 'one knee is raised');
   assert.ok(kneeR.x - kneeL.x > .025, 'knees swap sides past each other');
   assert.ok(footR.x - footL.x > .14, 'shoes have a distinct sideways separation');
+});
+
+test('Venus sometimes gently swings her legs with joy for at least 12 seconds in the default roof-edge seated pose', () => {
+  const { root, character, bones } = buildVenusBipedRig();
+  const pose = createVenusJumpPose(THREE_STUB, root, character.motionVisual, { random: () => .1 });
+  const vehicle = { x: 0, z: 0, a: 0 };
+  const seat = { yaw: 0, target: new Vector3(), handSupports: [
+    new Vector3(-.4, 0, -.3), new Vector3(.4, 0, -.3),
+  ] };
+  const dt = .05;
+  let swingStart = null;
+  let swingEnd = null;
+  let maxFootLZ = -Infinity, minFootLZ = Infinity;
+  let maxFootRZ = -Infinity, minFootRZ = Infinity;
+  let maxOppDiff = 0;
+  let maxKneeHeightDiff = 0;
+  const restFootL = bones.footL.quaternion.clone();
+  const restFootR = bones.footR.quaternion.clone();
+  let maxAnkleBend = 0;
+  for (let frame = 0; frame < 520; frame++) { // 26s total
+    const t = frame * dt;
+    pose.restore();
+    pose.apply({ delta: dt, speed: 0, riding: true, vehicle, seat, toggleSeat: frame === 0 });
+    root.updateMatrixWorld();
+    if (pose.swingingLegs) {
+      if (swingStart === null) swingStart = t;
+      swingEnd = t;
+      const footL = bones.footL.getWorldPosition(new Vector3());
+      const footR = bones.footR.getWorldPosition(new Vector3());
+      const kneeL = bones.shinL.getWorldPosition(new Vector3());
+      const kneeR = bones.shinR.getWorldPosition(new Vector3());
+      maxFootLZ = Math.max(maxFootLZ, footL.z);
+      minFootLZ = Math.min(minFootLZ, footL.z);
+      maxFootRZ = Math.max(maxFootRZ, footR.z);
+      minFootRZ = Math.min(minFootRZ, footR.z);
+      maxOppDiff = Math.max(maxOppDiff, Math.abs(footL.z - footR.z));
+      maxKneeHeightDiff = Math.max(maxKneeHeightDiff, Math.abs(kneeL.y - kneeR.y));
+      const qDot = (a, b) => Math.min(1, Math.abs(a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w));
+      maxAnkleBend = Math.max(maxAnkleBend, 2 * Math.acos(qDot(bones.footL.quaternion, restFootL)), 2 * Math.acos(qDot(bones.footR.quaternion, restFootR)));
+    } else if (swingStart !== null && swingEnd !== null) {
+      break;
+    }
+  }
+  assert.ok(swingStart !== null && swingEnd !== null, 'Venus should enter joyful roof-edge leg swinging');
+  const duration = swingEnd - swingStart;
+  assert.ok(duration >= 12, `roof-edge leg swing must last at least 12 seconds (got ${duration.toFixed(2)}s)`);
+  assert.ok(maxFootLZ - minFootLZ > .30, `left foot should swing well forward and back (range=${(maxFootLZ - minFootLZ).toFixed(3)})`);
+  assert.ok(maxFootRZ - minFootRZ > .30, `right foot should swing well forward and back (range=${(maxFootRZ - minFootRZ).toFixed(3)})`);
+  assert.ok(maxOppDiff > .25, `legs should swing in smooth alternating opposition (maxDiff=${maxOppDiff.toFixed(3)})`);
+  assert.ok(maxKneeHeightDiff < .08, `legs stay in the default uncrossed roof-edge pose while swinging (kneeDiff=${maxKneeHeightDiff.toFixed(3)})`);
+  assert.ok(maxAnkleBend < .26, `swinging ankles should follow the shin naturally without bending backward (maxAnkleBend=${maxAnkleBend.toFixed(3)} rad)`);
+
+  // Reduced motion and grounded chairs must not trigger roof-edge leg swinging.
+  const reducedRig = buildVenusBipedRig();
+  const reducedPose = createVenusJumpPose(THREE_STUB, reducedRig.root, reducedRig.character.motionVisual, { random: () => .1 });
+  for (let frame = 0; frame < 300; frame++) {
+    reducedPose.restore();
+    reducedPose.apply({ delta: dt, speed: 0, riding: true, reducedMotion: true, vehicle, seat, toggleSeat: frame === 0 });
+    assert.equal(reducedPose.swingingLegs, false, 'reduced motion should skip leg swinging');
+  }
+});
+
+test('roof-edge cross-leg sometimes keeps hands on the roof and leg swinging varies smoothly up to full reach', () => {
+  const vehicle = { x: 0, z: 0, a: 0 };
+  const seat = { yaw: 0, target: new Vector3(), handSupports: [
+    new Vector3(-.4, 0, -.3), new Vector3(.4, 0, -.3),
+  ] };
+  const runCross = seq => {
+    let idx = 0;
+    const { root, character, bones } = buildVenusBipedRig();
+    const pose = createVenusJumpPose(THREE_STUB, root, character.motionVisual, {
+      random: () => seq[Math.min(idx++, seq.length - 1)],
+    });
+    for (let frame = 0; frame < 190; frame++) {
+      pose.restore();
+      pose.apply({ delta: .05, speed: 0, riding: true, vehicle, seat, toggleSeat: frame === 0 });
+    }
+    root.updateMatrixWorld();
+    return {
+      handLZ: bones.handL.getWorldPosition(new Vector3()).z,
+      handRZ: bones.handR.getWorldPosition(new Vector3()).z,
+      kneeDiff: Math.abs(bones.shinL.getWorldPosition(new Vector3()).y - bones.shinR.getWorldPosition(new Vector3()).y),
+    };
+  };
+  // random sequence: holdTime(.5), seatedLegWait(.1), swingChance-roll(.9 -> cross), crossedLeg(.1), keepHands(.1 -> true)
+  const handsOnRoof = runCross([.5, .1, .9, .1, .1]);
+  assert.ok(handsOnRoof.kneeDiff > .08, 'legs are crossed');
+  assert.ok(handsOnRoof.handLZ < -.1 && handsOnRoof.handRZ < -.1, 'hands stay back on the roof when keepHands is chosen');
+
+  // Same cross-leg trigger with keepHands roll .9 -> moves hands forward onto lap/knee
+  const handsOnLap = runCross([.5, .1, .9, .1, .9]);
+  assert.ok(handsOnLap.kneeDiff > .08, 'legs are crossed');
+  assert.ok(handsOnLap.handLZ > handsOnRoof.handLZ + .15 || handsOnLap.handRZ > handsOnRoof.handRZ + .15,
+    'hands still move forward onto the lap on other crosses');
+
+  // Compare a gentler swing bout vs a fuller swing bout to confirm varying degrees with full swing as the ceiling.
+  const measureSwingPeaks = seq => {
+    let idx = 0;
+    const { root, character, bones } = buildVenusBipedRig();
+    const pose = createVenusJumpPose(THREE_STUB, root, character.motionVisual, {
+      random: () => seq[Math.min(idx++, seq.length - 1)],
+    });
+    const peaks = [];
+    let prevZ = null, prevRising = false;
+    let maxZ = -Infinity;
+    for (let frame = 0; frame < 520; frame++) {
+      pose.restore();
+      pose.apply({ delta: .05, speed: 0, riding: true, vehicle, seat, toggleSeat: frame === 0 });
+      root.updateMatrixWorld();
+      if (pose.swingingLegs) {
+        const z = bones.footL.getWorldPosition(new Vector3()).z;
+        maxZ = Math.max(maxZ, z);
+        if (prevZ !== null) {
+          const rising = z > prevZ;
+          if (prevRising && !rising && frame > 140) peaks.push(prevZ);
+          prevRising = rising;
+        }
+        prevZ = z;
+      } else if (peaks.length) break;
+    }
+    return { peaks, maxZ };
+  };
+  // seq: holdTime, seatedLegWait, swingRoll(.1->swing), duration, swingLead, swingPeak, swingModPhase
+  const gentle = measureSwingPeaks([.5, .05, .1, .2, .1, .05, .0]);
+  const full = measureSwingPeaks([.5, .05, .1, .2, .1, .99, .25]);
+  assert.ok(full.maxZ > gentle.maxZ + .04, `full swing reaches further than gentle swing (full=${full.maxZ.toFixed(3)}, gentle=${gentle.maxZ.toFixed(3)})`);
+  assert.ok(full.peaks.length >= 4, 'multiple swing peaks sampled during bout');
+  const peakSpread = Math.max(...full.peaks) - Math.min(...full.peaks);
+  assert.ok(peakSpread > .06, `swing peaks should vary smoothly within a bout (spread=${peakSpread.toFixed(3)})`);
 });
 
 test('each squat wrist settles just above and behind its own knee', () => {
@@ -415,3 +544,102 @@ test('the motorcycle seat solver accepts the sanitized names from GLTFLoader', (
   restore();
   assert.deepEqual(bones.hips.position, base);
 });
+
+test('running leap extends leading leg forward, trails push-off leg behind, leans torso forward, swings arms asymmetrically, and gathers trailing leg before landing', () => {
+  const { root, character, bones } = buildVenusBipedRig();
+  const pose = createVenusJumpPose(THREE_STUB, root, character.motionVisual);
+  root.updateMatrixWorld();
+  const restHeadZ = bones.head.getWorldPosition(new Vector3()).z;
+
+  const sample = (progress, jumped = false) => {
+    pose.restore();
+    pose.apply({
+      delta: .05,
+      airborne: true,
+      jumped,
+      vy: 3.2 * (1 - progress * 2),
+      speed: 4.5,
+      height: 2.6 + Math.sin(progress * Math.PI) * 0.5,
+      previousFootHeight: 2.6,
+      departedRoof: true,
+      gapLeap: { style: 'running', landingMode: 'one-foot', progress, leadFoot: 0, distance: 3.4, deltaY: -0.26 },
+    });
+    root.updateMatrixWorld();
+    return {
+      footLZ: bones.footL.getWorldPosition(new Vector3()).z,
+      footRZ: bones.footR.getWorldPosition(new Vector3()).z,
+      kneeLZ: bones.shinL.getWorldPosition(new Vector3()).z,
+      kneeRZ: bones.shinR.getWorldPosition(new Vector3()).z,
+      handLZ: bones.handL.getWorldPosition(new Vector3()).z,
+      handRZ: bones.handR.getWorldPosition(new Vector3()).z,
+      headZ: bones.head.getWorldPosition(new Vector3()).z,
+      hipsY: bones.hips.getWorldPosition(new Vector3()).y,
+    };
+  };
+
+  // Warm up entry blend across takeoff and inspect mid-flight and approach gather.
+  sample(0.02, true);
+  const takeoff = sample(0.08);
+  const mid = sample(0.42);
+  const midSteady = sample(0.46);
+  const approach = sample(0.92);
+
+  // Single-leg push-off & split stride: leading (left) leg forward, trailing (right) leg extended behind.
+  assert.ok(takeoff.kneeLZ > takeoff.kneeRZ + 0.15, 'leading knee drives ahead of push-off leg at takeoff');
+  assert.ok(midSteady.footLZ > 0.25, `leading foot extends toward destination (got ${midSteady.footLZ.toFixed(3)})`);
+  assert.ok(midSteady.footRZ < -0.25, `trailing foot extends behind Venus (got ${midSteady.footRZ.toFixed(3)})`);
+
+  // Forward torso inclination tilts head/upper torso forward (+Z).
+  assert.ok(midSteady.headZ > restHeadZ + 0.08, `torso inclines forward during running leap (headZ=${midSteady.headZ.toFixed(3)}, rest=${restHeadZ.toFixed(3)})`);
+
+  // Asymmetric contralateral arms: right arm (opposite leading left leg) forward, left arm swept back.
+  assert.ok(midSteady.handRZ > midSteady.handLZ + 0.25, `arms move asymmetrically for balance (handRZ=${midSteady.handRZ.toFixed(3)}, handLZ=${midSteady.handLZ.toFixed(3)})`);
+
+  // Trailing leg gradually comes forward as Venus approaches the destination.
+  assert.ok(approach.footRZ > midSteady.footRZ + 0.20, `trailing leg gathers forward on approach (mid=${midSteady.footRZ.toFixed(3)}, approach=${approach.footRZ.toFixed(3)})`);
+
+  // Suppress three-point crouch prep during bus-to-keke descent (hips stay upright, not dropped low).
+  assert.ok(mid.hipsY > 1.0 && approach.hipsY > 1.0, 'gap leap does not crouch into three-point preparation');
+});
+
+test('running leap lands one-foot-first while precision jump uses coordinated two-foot landing, and idia-player does not force squat on landing', () => {
+  const sampleLanding = (landingStyle, landingMode) => {
+    const { root, character, bones } = buildVenusBipedRig();
+    const pose = createVenusJumpPose(THREE_STUB, root, character.motionVisual);
+    const vehicle = { x: 0, z: 0, a: 0 };
+    // Prime airborne leap state then touch down.
+    for (const p of [0.1, 0.5, 0.9]) {
+      pose.restore();
+      pose.apply({
+        delta: .04, airborne: true, jumped: p === 0.1, vy: -2.2, speed: 3.5, height: 2.5,
+        gapLeap: { style: landingStyle, landingMode, progress: p, leadFoot: 0, distance: 3, deltaY: 0 },
+      });
+    }
+    pose.restore();
+    pose.apply({
+      delta: .03, airborne: false, landed: true, riding: true, vehicle,
+      impactVelocity: 3.8, surfaceRelativeSpeed: 2.5, height: 2.2, vy: 0, speed: 2.5,
+      landingStyle, landingMode, landingLead: 0,
+    });
+    root.updateMatrixWorld();
+    const touchL = bones.footL.getWorldPosition(new Vector3());
+    const touchR = bones.footR.getWorldPosition(new Vector3());
+    return { touchL, touchR, recovering: pose.recovering };
+  };
+
+  const oneFoot = sampleLanding('running', 'one-foot');
+  assert.equal(oneFoot.recovering, true);
+  assert.ok(oneFoot.touchL.z > oneFoot.touchR.z + 0.12,
+    `running leap lands lead foot ahead of trailing foot (leadZ=${oneFoot.touchL.z.toFixed(3)}, trailZ=${oneFoot.touchR.z.toFixed(3)})`);
+
+  const twoFoot = sampleLanding('precision', 'two-foot');
+  assert.equal(twoFoot.recovering, true);
+  assert.ok(Math.abs(twoFoot.touchL.z - twoFoot.touchR.z) < 0.08,
+    `precision jump lands symmetrically on both feet (diff=${Math.abs(twoFoot.touchL.z - twoFoot.touchR.z).toFixed(3)})`);
+
+  // Verify idia-player delays roofIdle on landing so Venus is never forced into an automatic squat.
+  const idiaSource = readFileSync('public/episode-one/idia-player.js', 'utf8');
+  assert.match(idiaSource, /roofIdle\.update\(step,\s*player\.ride,\s*roofIsIdle,\s*steering\s*\|\|\s*distance\s*>=\s*\.001\s*\|\|\s*landed/);
+  assert.match(idiaSource, /gapLeap:\s*motion\.gapLeap,\s*landingStyle,\s*landingMode,\s*landingLead/);
+});
+

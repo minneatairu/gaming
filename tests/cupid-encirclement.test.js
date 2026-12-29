@@ -1868,6 +1868,86 @@ test('item-guarding mode and partial/single Cupid contact never trigger CUPID Br
   assert.doesNotMatch(handlerSnippet, /rescued|protected|saved|secured/i);
 });
 
+test('Patrolling CUPIDs stay upright instead of resting on sight, and seated item-guarders spring up to encircle Venus when she flanks or presses in', () => {
+  const episodeSrc = fs.readFileSync('public/episode-one.js', 'utf8');
+  assert.match(
+    episodeSrc,
+    /const shouldRest = viewerIdle \|\| Boolean\(this\.guardResting\);/,
+    'observingVenus must not force patrolling CUPIDs into rest mode'
+  );
+
+  // 1. Seated item-guarders immediately stand up and switch into active Venus encirclement when Venus flanks around them.
+  const street = { scale: 16.0, entranceZ, canWalk: () => true, elevation: () => 0 };
+  const guards = [
+    makeGuard(1, -5.4, -141),
+    makeGuard(2, 5.4, -141),
+    makeGuard(3, 0, -135),
+    makeGuard(4, 18, -148),
+  ];
+  const encirclement = createCupidEncirclement({ groundLevel: 0, street, random: () => 0.1 });
+  const balls = [{ x: 0, z: -150, id: 'lot-flank', announced: true, valid: true }];
+  const venusPos = { x: 0, y: 0, z: -20 }; // dist = 130 (inside proactive range at scale 16)
+
+  for (let i = 0; i < 200 && encirclement.phase !== 'encircling'; i++) {
+    encirclement.update({
+      delta: 0.05,
+      active: true,
+      guards,
+      venusPos,
+      venusFootHeight: 0,
+      venusVariant: 'B',
+      venusRiding: false,
+      venusHasWalked: true,
+      viewerIdle: false,
+      balls,
+      reducedMotion: false,
+    });
+  }
+  assert.equal(encirclement.phase, 'encircling');
+  assert.equal(encirclement.mode, 'item');
+  assert.ok(guards.some(g => g.guardResting), 'guards settle into seated blockade ahead of Venus');
+
+  // Now Venus flanks around to the side of the golden ball within 20 units -> seated guards spring up and switch to encircling Venus!
+  venusPos.x = 18;
+  venusPos.z = -152;
+  encirclement.update({
+    delta: 0.05,
+    active: true,
+    guards,
+    venusPos,
+    venusFootHeight: 0,
+    venusVariant: 'B',
+    venusRiding: false,
+    venusHasWalked: true,
+    viewerIdle: false,
+    balls,
+    reducedMotion: false,
+  });
+  assert.equal(encirclement.mode, 'venus', 'seated item-guarders should switch to encircling Venus when she flanks the ball');
+  assert.equal(encirclement.phase, 'converging', 'escalated guards should immediately converge around Venus');
+  assert.equal(guards.some(g => g.guardResting), false, 'all guards must stand up out of rest mode when escalating to Venus');
+
+  // Continue ticking and verify they lock into active Ring Around the Rosie around Venus.
+  for (let i = 0; i < 200 && encirclement.phase !== 'encircling'; i++) {
+    encirclement.update({
+      delta: 0.05,
+      active: true,
+      guards,
+      venusPos,
+      venusFootHeight: 0,
+      venusVariant: 'B',
+      venusRiding: false,
+      venusHasWalked: true,
+      viewerIdle: false,
+      balls,
+      reducedMotion: false,
+    });
+  }
+  assert.equal(encirclement.phase, 'encircling');
+  assert.equal(encirclement.mode, 'venus');
+  assert.equal(encirclement.isTrapped(), true, 'escalated CUPIDs should actively trap Venus in Ring Around the Rosie');
+});
+
 
 
 

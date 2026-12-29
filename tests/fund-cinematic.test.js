@@ -129,8 +129,8 @@ test('support count follows the portraits and retains singular, plural, unavaila
     const html = renderShot(mission, { playerCount: count });
     assert.ok(html.indexOf('fund-mission-support') > html.indexOf('</ol>'));
     assert.ok(html.includes(`<strong>${count.toLocaleString('en-US')}</strong>`));
-    assert.ok(html.includes(count === 1 ? 'player supports' : 'players support'));
-    assert.doesNotMatch(html, /fund-shot9|Today, you are funding|To fund .*’s BBL/);
+    assert.ok(html.includes(count === 1 ? 'player supports the BBL fund.' : 'players support the BBL fund.'));
+    assert.doesNotMatch(html, /fund-shot9|Today, you are funding|To fund .*’s BBL|supports? SB²’s BBLs/);
   }
   assert.doesNotMatch(renderShot(mission, { playerCount: null }), /fund-mission-support/);
   assert.doesNotMatch(renderShot(mission, { fadingOut: true }), /fund-skip-control/);

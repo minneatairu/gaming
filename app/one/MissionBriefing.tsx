@@ -283,7 +283,7 @@ export default function MissionBriefing({
         {playerCount !== null && (
           <p className="fund-mission-support" data-visible={revealStage >= 5 ? 'true' : 'false'}>
             <strong>{playerCount.toLocaleString('en-US')}</strong>{' '}
-            {playerCount === 1 ? 'player supports SB²’s BBLs.' : 'players support SB²’s BBLs.'}
+            {playerCount === 1 ? 'player supports the BBL fund.' : 'players support the BBL fund.'}
           </p>
         )}
         {onSkip && !fadingOut && (

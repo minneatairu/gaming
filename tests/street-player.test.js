@@ -823,3 +823,188 @@ test('G uses intermediate vehicle contacts to climb beyond arm reach and descend
   assert.ok(touchedStepOnDescent);
   close(motion.footHeight(), 0);
 });
+
+test('persistent blocking vehicle gently lifts camera over roofline or pulls in, then restores cleanly', () => {
+  const bus = { type: 'bus', x: 0, z: -4, a: Math.PI / 4, width: 1.86, length: 4.15 };
+  const traffic = [];
+  const motion = fixture(traffic);
+  const open = motion.camera(0.025);
+
+  // Brief pass (< 0.45s) keeps camera steady with zero jolt.
+  traffic.push(bus);
+  let brief = open;
+  for (let i = 0; i < 12; i++) brief = motion.camera(0.025);
+  close(brief.distance, open.distance);
+  close(brief.pitch, open.pitch);
+
+  // Sustained blockage (> 0.45s) smoothly lifts above the roofline to restore sightline.
+  let lifted = brief;
+  for (let i = 0; i < 60; i++) lifted = motion.camera(0.025);
+  assert.ok(lifted.y > open.y + 0.5, 'camera should gently lift over a persistent blocking vehicle');
+  assert.ok(lifted.pitch < open.pitch - 0.08, 'camera pitch should tilt down from the lifted vantage');
+
+  // If an overhead ceiling prevents lifting clear, camera smoothly pulls in front of a tall blocker.
+  const lowCeiling = [-20, 2.8, -10, 20, 4.0, 2];
+  const tallBus = { type: 'bus', x: 0, z: -3.2, a: 0, width: 1.86, length: 4.15, roofHeight: 3.1 };
+  const tightTraffic = [tallBus];
+  const tightMotion = fixture(tightTraffic, { cameraObstacles: [lowCeiling] });
+  const initialTight = tightMotion.camera(0.025);
+  let pulled = initialTight;
+  for (let i = 0; i < 70; i++) pulled = tightMotion.camera(0.025);
+  assert.ok(pulled.distance < initialTight.distance * 0.85, 'camera should pull forward when lift cannot clear a persistent blocker');
+
+  // Once the vehicle leaves, camera smoothly glides back to its normal framing.
+  traffic.length = 0;
+  let recovered = lifted;
+  for (let i = 0; i < 120; i++) recovered = motion.camera(0.025);
+  close(recovered.y, open.y, 0.05);
+  close(recovered.distance, open.distance, 0.05);
+});
+
+test('igun-street and episode-one wire screen-space see-through cutaway around Venus during gameplay only', () => {
+  const streetSource = require('node:fs').readFileSync('public/episode-one/igun-street.js', 'utf8');
+  const episodeSource = require('node:fs').readFileSync('public/episode-one.js', 'utf8');
+  assert.match(streetSource, /uniform vec4 tickerInfo,occludeFocus,occludeBounds;/);
+  assert.match(streetSource, /float bayer4\(vec2 q\)/);
+  assert.match(streetSource, /1\.-smoothstep\(focusDist-farCut,focusDist-nearCut,surfDist\)/);
+  assert.match(streetSource, /gl\.uniform4f\(U\.occludeFocus,/);
+  assert.match(streetSource, /gl\.uniform4f\(U\.occludeBounds,/);
+  assert.match(episodeSource, /const gameplayOcclusion = \{/);
+  assert.match(episodeSource, /!introCinematic\?\.active/);
+  assert.match(episodeSource, /!bblCinematic\?\.active/);
+  assert.match(episodeSource, /!rosterPortrait/);
+  assert.match(episodeSource, /!inspectionDialog\.open/);
+  assert.match(episodeSource, /street\.frame\([^\n]*gameplayOcclusion\)/);
+});
+
+test('contextual roof gap jump leaps horizontally between buses and kekes with a low arc and preserves ordinary jumps when no target matches', () => {
+  const busA = { type: 'bus', width: 2.19, length: 4.90, x: -1.38, z: 0, a: 0 };
+  const kekeB = { type: 'keke', width: 1.63, length: 2.89, x: 1.38, z: 0.4, a: 0 };
+  const motion = fixture([busA, kekeB], { vehicleVisualScale: 1.18, worldScale: 16 });
+  motion.reset(-0.85, 0);
+  motion.player.ride = busA;
+  motion.player.rideX = 0.53;
+  motion.player.rideZ = 0;
+  motion.player.rideYaw = 0;
+
+  // Jumping with no directional input preserves an ordinary vertical jump (no gap leap).
+  const neutralJump = motion.step(0.025, new Set(), true, 1.7, undefined, false, true);
+  assert.equal(neutralJump.jumped, true);
+  assert.equal(motion.gapLeap, null);
+
+  // Reset onto busA and jump LEFT into open street (away from kekeB): ordinary jump preserved.
+  motion.reset(-0.85, 0);
+  motion.player.ride = busA;
+  motion.player.rideX = 0.53;
+  motion.player.rideZ = 0;
+  motion.player.rideYaw = 0;
+  const wrongDir = motion.step(0.025, new Set(['left']), true, 1.7, undefined, false, true);
+  assert.equal(wrongDir.jumped, true);
+  assert.equal(motion.gapLeap, null);
+
+  // Reset onto busA, run RIGHT toward kekeB, and press Space: selects a low horizontal running leap.
+  motion.reset(-1.1, 0);
+  motion.player.ride = busA;
+  motion.player.rideX = 0.28;
+  motion.player.rideZ = 0;
+  motion.player.rideYaw = 0;
+  for (let i = 0; i < 6; i++) motion.step(0.025, new Set(['right', 'shift']), false, 1.7);
+  const startTop = motion.footHeight();
+  const leapStart = motion.step(0.025, new Set(['right', 'shift']), true, 1.7, undefined, false, true);
+  assert.equal(leapStart.jumped, true);
+  assert.ok(motion.gapLeap, 'should engage contextual gap leap toward kekeB');
+  assert.equal(motion.gapLeap.style, 'running');
+  assert.equal(motion.gapLeap.landingMode, 'one-foot');
+  assert.equal(motion.gapLeap.target, kekeB);
+
+  let apex = startTop;
+  let landedResult = null;
+  for (let i = 0; i < 60; i++) {
+    const res = motion.step(0.025, new Set(['right', 'shift']), false, 1.7);
+    apex = Math.max(apex, motion.footHeight());
+    if (res.landed) { landedResult = res; break; }
+  }
+  assert.ok(landedResult, 'Venus should land cleanly on kekeB');
+  assert.equal(motion.player.ride, kekeB);
+  assert.equal(landedResult.landingStyle, 'running');
+  assert.equal(landedResult.landingMode, 'one-foot');
+  // Low athletic horizontal arc instead of an excessively high vertical jump.
+  assert.ok(apex - startTop < 0.85, `expected low horizontal apex (<0.85m above roof), got ${(apex - startTop).toFixed(3)}m`);
+  close(motion.footHeight(), 1.98 * 1.18);
+
+  // Standing still on busA and pressing Space + Right selects a coordinated precision two-foot gap jump.
+  motion.reset(-0.85, 0);
+  motion.player.ride = busA;
+  motion.player.rideX = 0.53;
+  motion.player.rideZ = 0;
+  motion.player.rideYaw = 0;
+  motion.step(0.025, new Set(), false, 1.7);
+  const precisionStart = motion.step(0.025, new Set(['right']), true, 1.7, undefined, false, true);
+  assert.equal(precisionStart.jumped, true);
+  assert.equal(motion.gapLeap?.style, 'precision');
+  assert.equal(motion.gapLeap?.landingMode, 'two-foot');
+  let precisionLand = null;
+  for (let i = 0; i < 60; i++) {
+    const res = motion.step(0.025, new Set(['right']), false, 1.7);
+    if (res.landed) { precisionLand = res; break; }
+  }
+  assert.equal(motion.player.ride, kekeB);
+  assert.equal(precisionLand?.landingMode, 'two-foot');
+});
+
+test('Venus tracks a moving destination vehicle, maintains forward momentum on landing, and chains immediate consecutive roof leaps', () => {
+  const dt = 0.025;
+  const bus1 = { type: 'bus', width: 2.19, length: 4.90, x: -1.38, z: 0, a: Math.PI, v: 2.0 };
+  const keke2 = { type: 'keke', width: 1.63, length: 2.89, x: 1.38, z: 0.2, a: Math.PI, v: 3.2 };
+  const bus3 = { type: 'bus', width: 2.19, length: 4.90, x: 4.15, z: 1.6, a: Math.PI, v: 2.4 };
+  const traffic = [bus1, keke2, bus3];
+  const motion = fixture(traffic, { vehicleVisualScale: 1.18, worldScale: 16 });
+  const advanceTraffic = () => {
+    for (const v of traffic) v.z += v.v * dt;
+  };
+
+  motion.reset(-1.0, 0);
+  motion.player.ride = bus1;
+  motion.player.rideX = -0.38;
+  motion.player.rideZ = 0;
+  motion.player.rideYaw = bus1.a;
+  // Build forward-right running momentum across bus1 toward moving keke2.
+  for (let i = 0; i < 6; i++) {
+    advanceTraffic();
+    motion.step(dt, new Set(['right', 'shift']), false, 1.7);
+  }
+  advanceTraffic();
+  const leap1 = motion.step(dt, new Set(['right', 'shift']), true, 1.7, undefined, false, true);
+  assert.equal(leap1.jumped, true);
+  assert.equal(motion.gapLeap?.target, keke2);
+
+  let landedKeke = false;
+  for (let i = 0; i < 60; i++) {
+    advanceTraffic();
+    const res = motion.step(dt, new Set(['right', 'shift']), false, 1.7);
+    if (res.landed && motion.player.ride === keke2) { landedKeke = true; break; }
+  }
+  assert.ok(landedKeke, 'Venus lands on moving keke2');
+
+  // Continuing to move maintains forward momentum on the roof after landing.
+  advanceTraffic();
+  const carryStep = motion.step(dt, new Set(['right', 'shift']), false, 1.7);
+  const baseRunStep = 4.5 * Math.pow(6.5 / 16, 0.35) * dt;
+  assert.ok(carryStep.distance >= baseRunStep - 1e-4, 'forward momentum is maintained when continuing to move');
+
+  // Immediate consecutive jump from keke2 onto moving bus3 with zero cooldown.
+  advanceTraffic();
+  const leap2 = motion.step(dt, new Set(['right', 'shift']), true, 1.7, undefined, false, true);
+  assert.equal(leap2.jumped, true, 'immediate consecutive jump should fire with no cooldown');
+  assert.equal(motion.gapLeap?.target, bus3, 'second leap should target bus3');
+
+  let landedBus3 = false;
+  for (let i = 0; i < 65; i++) {
+    advanceTraffic();
+    const res = motion.step(dt, new Set(['right', 'shift']), false, 1.7);
+    if (res.landed && motion.player.ride === bus3) { landedBus3 = true; break; }
+  }
+  assert.ok(landedBus3, 'Venus lands cleanly on bus3 on the consecutive leap');
+});
+
+

@@ -134,6 +134,7 @@ const DECISION_OPTIONS = [
 
 type ZeroPortalProps = {
   zoomProgress: number;
+  openingTime: number;
   sceneReady: boolean;
   reduced: boolean;
 };
@@ -151,7 +152,7 @@ function computeYearLayout(w: number, h: number) {
   return { fontSize, textCenterY, baselineY, kickerTopPx };
 }
 
-function ZeroPortal({ zoomProgress, sceneReady, reduced }: ZeroPortalProps) {
+function ZeroPortal({ zoomProgress, openingTime, sceneReady, reduced }: ZeroPortalProps) {
   const baseId = useId().replace(/:/g, '');
   const maskId = `${baseId}-mask`;
   const vignetteId = `${baseId}-vignette`;
@@ -277,7 +278,11 @@ function ZeroPortal({ zoomProgress, sceneReady, reduced }: ZeroPortalProps) {
   const svgOpacity = z > 0.92 ? clamp01((1 - z) / 0.08) : 1;
   // Leopard texture is fully visible when 200 YEARS LATER / 2097 appear, then dissolves as the camera travels through the zero.
   const leopardOpacity = reduced ? (z > 0.4 ? 0 : 1) : 1 - smoothstep(0.0, 0.62, z);
-  const kickerOpacity = 1 - smoothstep(0.0, 0.24, z);
+  // Fade "200 YEARS LATER" out completely before the 0 portal begins zooming open so it never overlaps the video inside the 0.
+  const kickerTimeFade = reduced
+    ? (openingTime >= INTRO_TIMING.zoomStart - 0.1 ? 0 : 1)
+    : 1 - smoothstep(INTRO_TIMING.zoomStart - 0.75, INTRO_TIMING.zoomStart - 0.1, openingTime);
+  const kickerOpacity = kickerTimeFade * (1 - smoothstep(0.0, 0.025, z));
 
   return (
     <div
@@ -645,6 +650,7 @@ export default function IntroCinematicOverlay({
       {state.phase === 'opening' && (
         <ZeroPortal
           zoomProgress={state.zoomProgress}
+          openingTime={state.time}
           sceneReady={sceneReady}
           reduced={reduced}
         />

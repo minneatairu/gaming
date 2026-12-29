@@ -1,6 +1,6 @@
 import { createRoofIdleDelay } from './venus-roof-balance.js?v=roof-recline-v1';
 import { createRoofKnock, ROOF_DEPARTURE_DELAY } from './roof-knock.js?v=boarding-response-v1';
-import { createVenusJumpPose } from './venus-jump-pose.js?v=balanced-running-v1';
+import { createVenusJumpPose } from './venus-jump-pose.js?v=roof-gap-leap-v1';
 import { createPlayerGamepadInput } from './player-gamepad.js';
 import { createWalkFootsteps } from './walk-footsteps.js';
 import { createVenusProcessionPose } from './venus-procession-pose.js';
@@ -211,13 +211,13 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
   }
 
   const footsteps = new WeakMap();
-  function emitWalkFootsteps(previousTime, delta, enabled) {
+  function emitWalkFootsteps(previousTime, delta, enabled, walkAction = character.walk) {
     let emit = footsteps.get(character);
     if (!emit) {
       emit = createWalkFootsteps(THREE, character.motionVisual, character.mixer, onHeelStrike);
       footsteps.set(character, emit);
     }
-    emit(character.walk, previousTime, delta, enabled);
+    emit(walkAction, previousTime, delta, enabled);
   }
 
   let glints;
@@ -654,6 +654,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
     if (leavingChair || player.ride || motion.airborne || motion.climbing) chairSeat = null;
     const previousFootHeight = motion.footHeight();
     let distance = 0, landed = false, hopped = false, doubleHopped = false, impactVelocity = 0, surfaceRelativeSpeed = 0;
+    let landingStyle = null, landingMode = null, landingLead = 0;
     const count = Math.ceil(step / 0.025);
     for (let i = 0; i < count; i++) {
       const result = motion.step(step / count, held, jumpRequested, character.height / street.scale, constrainStep, character.variant === 'Q', keyboardJump, mantleRequested);
@@ -661,7 +662,13 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
       keyboardJump = false;
       mantleRequested = false;
       distance += result.distance;
-      if (result.landed) { impactVelocity = Math.max(impactVelocity, result.impactVelocity || 0); surfaceRelativeSpeed = result.surfaceRelativeSpeed || 0; }
+      if (result.landed) {
+        impactVelocity = Math.max(impactVelocity, result.impactVelocity || 0);
+        surfaceRelativeSpeed = result.surfaceRelativeSpeed || 0;
+        landingStyle = result.landingStyle || landingStyle;
+        landingMode = result.landingMode || landingMode;
+        landingLead = result.landingLead ?? landingLead;
+      }
       landed ||= result.landed;
       hopped ||= result.jumped;
       doubleHopped ||= result.doubleHop;
@@ -731,11 +738,15 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
 
     if (character.variant === 'Q' && motion.airborne) {
       character.casualChew?.stop();
+      character.bubbleOverlay?.stop();
+      character.walkBubble?.stop();
       character.walk?.stop();
       character.idle?.stop();
       if (hopped) character.hop?.reset().setLoop(THREE.LoopOnce, 1).play();
     } else if (distance > 0) {
       character.casualChew?.stop();
+      character.bubbleOverlay?.stop();
+      character.walkBubble?.stop();
       character.hop?.stop();
       // Bus travel never counts toward walking unlocks.
       if (!motion.airborne) onTravel?.(distance * street.scale);
@@ -746,6 +757,8 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
         : (player.running && !bipedRun ? 1.8 : 1) * (player.reverse ? -1 : 1)).play();
     } else {
       character.casualChew?.stop();
+      character.bubbleOverlay?.stop();
+      character.walkBubble?.stop();
       character.hop?.stop();
       character.walk?.stop();
       character.idle?.play();
@@ -792,7 +805,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
       !character.jumpPose?.recovering && !character.jumpPose?.seated &&
       !character.jumpPose?.seatSelected && !toggleSeat && !approachingSeat &&
       !steering && distance < .001 && levitationBlend < .2;
-    const idleSquat = roofIdle.update(step, player.ride, roofIsIdle, steering || distance >= .001,
+    const idleSquat = roofIdle.update(step, player.ride, roofIsIdle, steering || distance >= .001 || landed,
       () => character.variant === 'B' && motion.canReclineOnRoof());
     squatPose?.update({
       delta: step,
@@ -837,7 +850,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
         playedKnock = true;
         onRoofKnock?.(root.localToWorld(point), strike);
       },
-      groundIdle: !entranceCamera && !reducedMotion() && levitationBlend < .01, flipProgress, flipDirection, previousFootHeight, departedRoof: wasRiding && !player.ride, toggleSeat, vault: motion.vaulting ? { ...motion.vaulting, target: new THREE.Vector3(motion.vaulting.handTarget.x * street.scale, groundLevel + motion.vaulting.handTarget.y * street.scale, (street.entranceZ - motion.vaulting.handTarget.z) * street.scale) } : null, seat: sittingEdge ? { ...sittingEdge, target: roofPointToWorld(sittingEdge), handSupports: sittingEdge.handSupports.map(roofPointToWorld), feet: sittingEdge.feet?.map(roofPointToWorld), foldedSupport: sittingEdge.foldedSupport ? roofPointToWorld(sittingEdge.foldedSupport) : null, yaw: Math.PI - sittingEdge.yaw } : null, delta: step, climb: motion.climbing ? {
+      groundIdle: !entranceCamera && !reducedMotion() && levitationBlend < .01, reducedMotion: reducedMotion(), flipProgress, flipDirection, gapLeap: motion.gapLeap, landingStyle, landingMode, landingLead, previousFootHeight, departedRoof: wasRiding && !player.ride, toggleSeat, vault: motion.vaulting ? { ...motion.vaulting, target: new THREE.Vector3(motion.vaulting.handTarget.x * street.scale, groundLevel + motion.vaulting.handTarget.y * street.scale, (street.entranceZ - motion.vaulting.handTarget.z) * street.scale) } : null, seat: sittingEdge ? { ...sittingEdge, target: roofPointToWorld(sittingEdge), handSupports: sittingEdge.handSupports.map(roofPointToWorld), feet: sittingEdge.feet?.map(roofPointToWorld), foldedSupport: sittingEdge.foldedSupport ? roofPointToWorld(sittingEdge.foldedSupport) : null, yaw: Math.PI - sittingEdge.yaw } : null, delta: step, climb: motion.climbing ? {
         progress: motion.climbing.progress,
         target: roofPointToWorld(motion.climbing.handTarget),
         foot: motion.climbing.footTarget ? roofPointToWorld(motion.climbing.footTarget) : null,
@@ -1058,9 +1071,10 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
   function clearBriefingRidePose() {
     briefingRidePose?.();
     briefingRidePose = null;
+    if (root?.rotation) root.rotation.z = 0;
   }
 
-  function poseForBriefingMotorcycle(position, yaw, pose, fit, unit, dismount = 0) {
+  function poseForBriefingMotorcycle(position, yaw, pose, fit, unit, dismount = 0, bank = 0) {
     if (!character || character.variant !== 'B') return false;
     if (!briefingRidePose) {
       poseForCinematic(position, yaw, 0);
@@ -1069,7 +1083,9 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
       if (!briefingRidePose) return false;
     }
     root.position.copy(position);
+    if (root.rotation.order !== 'YXZ') root.rotation.order = 'YXZ';
     root.rotation.y = yaw;
+    root.rotation.z = bank * (1 - dismount);
     if (dismount > 0) briefingRidePose.blendOut?.(dismount);
     return true;
   }
@@ -1085,6 +1101,8 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
       gumAudio = false,
       gumPopLead = false,
       casualChew = false,
+      walkBubble = false,
+      walkTimeScale = 1,
       headLook = null,
     } = options || {};
     clearInput(Boolean(gumAudio && !resetIdle));
@@ -1115,14 +1133,32 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
     root.position.copy(position);
     root.rotation.y = yaw;
     character.visual.visible = visible;
-    if (walking && character.walk) {
+    const activeWalkAction = (walking && walkBubble && character.walkBubble)
+      ? character.walkBubble
+      : character.walk;
+    if (walking && activeWalkAction) {
       cinematicWasWalking = true;
       cinematicWalkFadeRemaining = 0;
       character.casualChew?.stop();
       character.idle?.stop();
-      character.walk.setEffectiveTimeScale(1).play();
+      if (activeWalkAction !== character.walk) character.walk?.stop();
+      if (activeWalkAction !== character.walkBubble) character.walkBubble?.stop();
+      const effectiveScale = Number.isFinite(walkTimeScale) && walkTimeScale > 0 ? walkTimeScale : 1;
+      activeWalkAction.setEffectiveTimeScale(effectiveScale).play();
+      if (walkBubble && character.bubbleOverlay) {
+        if (resetIdle) {
+          character.bubbleOverlay.reset().play();
+          if (gumPopLead) character.bubbleOverlay.time = character.gumPopStartTime ?? 0;
+        } else {
+          character.bubbleOverlay.play();
+        }
+      } else {
+        character.bubbleOverlay?.stop();
+      }
     } else if (casualChew && character.casualChew) {
       character.walk?.stop();
+      character.walkBubble?.stop();
+      character.bubbleOverlay?.stop();
       character.idle?.stop();
       if (resetIdle) {
         character.casualChew.reset().play();
@@ -1131,6 +1167,8 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
       }
     } else {
       character.casualChew?.stop();
+      character.walkBubble?.stop();
+      character.bubbleOverlay?.stop();
       const fadeToIdle = options?.walkIdleFade && cinematicWasWalking && character.walk && character.idle
         && typeof character.idle.crossFadeFrom === 'function';
       if (fadeToIdle) {
@@ -1147,13 +1185,18 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
         character.idle?.play();
       }
     }
-    const previousWalkTime = character.walk?.time;
+    const previousWalkTime = activeWalkAction?.time;
     character.mixer.update(delta);
     if (!walking && cinematicWalkFadeRemaining > 0) {
       cinematicWalkFadeRemaining = Math.max(0, cinematicWalkFadeRemaining - delta);
       if (cinematicWalkFadeRemaining === 0) character.walk?.stop();
     }
-    emitWalkFootsteps(previousWalkTime, delta, visible && walking && distance > 0 && ['B', 'Q'].includes(character.variant));
+    emitWalkFootsteps(
+      previousWalkTime,
+      delta,
+      visible && walking && distance > 0 && ['B', 'Q'].includes(character.variant),
+      activeWalkAction,
+    );
     if (options?.processionTime != null) {
       processionPose ??= createVenusProcessionPose(THREE, root, character);
       processionPose.apply(options.processionTime);
@@ -1168,14 +1211,15 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
     if (visible) {
       alignShoesToGround();
       if (headLook && character.headBone) {
+        const headClipMode = walking ? 'walk' : 'idle';
         headTracker.applyPose?.({
           root,
           headBone: character.headBone,
           neckBone: character.neckBone,
           chestBone: character.chestBone,
-          headAnimated: Boolean(character.headTrackFlags?.idle),
-          neckAnimated: Boolean(character.neckTrackFlags?.idle),
-          chestAnimated: Boolean(character.chestTrackFlags?.idle),
+          headAnimated: Boolean(character.headTrackFlags?.[headClipMode]),
+          neckAnimated: Boolean(character.neckTrackFlags?.[headClipMode]),
+          chestAnimated: Boolean(character.chestTrackFlags?.[headClipMode]),
           yaw: headLook.yaw ?? 0,
           pitch: headLook.pitch ?? 0,
           roll: headLook.roll ?? 0,
@@ -1191,9 +1235,12 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
         });
       }
       updateGlints(delta);
-      if (gumAudio && !casualChew && !walking && character.variant === 'B' && cinematicGumTarget && character.idle?.isRunning()) {
-        if (character.idle.time < gumClipTime) { gumPopped = false; bubblePeak = 0; }
-        gumClipTime = character.idle.time;
+      const gumAction = walking
+        ? (walkBubble ? character.bubbleOverlay : null)
+        : character.idle;
+      if (gumAudio && !casualChew && character.variant === 'B' && cinematicGumTarget && gumAction?.isRunning()) {
+        if (gumAction.time < gumClipTime) { gumPopped = false; bubblePeak = 0; }
+        gumClipTime = gumAction.time;
         const size = measureGumBubble(cinematicGumTarget);
         if (!gumPopped && bubblePeak >= GUM_POP_PEAK && size < bubblePeak * 0.55) {
           onGumSound?.('pop');
@@ -1408,6 +1455,30 @@ export function createPlayerPreparer({ THREE, silverEnvMap, createMetalEnvMap, a
       if (THREE.LoopPingPong !== undefined) casualChew.setLoop(THREE.LoopPingPong, Infinity);
       casualChew.setEffectiveTimeScale?.(0.92);
     }
+    const isDescendantOf = (node, ancestor) => {
+      if (!node || !ancestor) return false;
+      for (let cursor = node.parent; cursor; cursor = cursor.parent) {
+        if (cursor === ancestor) return true;
+      }
+      return false;
+    };
+    const gumUnderHead = isDescendantOf(gumBone, faceBone) || isDescendantOf(gumBone, resolvedHeadBone);
+    const walkDrivesGumTransform = Boolean(
+      walkClip?.tracks?.some(track =>
+        isGumTrack(track, gumBone?.name ?? null, gumMesh?.name ?? null)
+        && /\.(position|quaternion)$/.test(String(track?.name || '')),
+      ),
+    );
+    const bubbleOverlayOptions = { scaleOnly: !gumUnderHead && walkDrivesGumTransform };
+    const bubbleOverlayClip = variant === 'B' && bubbleIdleClip
+      ? createBubbleOverlayClip(THREE, bubbleIdleClip, gumBone?.name ?? null, gumMesh?.name ?? null, bubbleOverlayOptions)
+      : null;
+    const walkWithoutGumClip = variant === 'B' && walkClip && bubbleOverlayClip
+      ? createWalkWithoutGumClip(THREE, walkClip, gumBone?.name ?? null, gumMesh?.name ?? null, bubbleOverlayOptions)
+      : null;
+    const walkAction = walkClip ? mixer.clipAction(walkClip) : null;
+    const walkBubble = walkWithoutGumClip ? mixer.clipAction(walkWithoutGumClip) : walkAction;
+    const bubbleOverlay = bubbleOverlayClip ? mixer.clipAction(bubbleOverlayClip) : null;
     return {
       variant,
       jumpPose: variant === 'B' && playerRoot ? createVenusJumpPose(THREE, playerRoot, motionVisual) : null,
@@ -1426,7 +1497,9 @@ export function createPlayerPreparer({ THREE, silverEnvMap, createMetalEnvMap, a
       chestTrackFlags,
       baseVisualY: visual.position.y,
       hop: hoppingClip ? mixer.clipAction(hoppingClip.clone()) : null,
-      walk: walkClip ? mixer.clipAction(walkClip) : null,
+      walk: walkAction,
+      walkBubble,
+      bubbleOverlay,
       idle: idleClip && idleClip !== walkClip ? mixer.clipAction(idleClip) : null,
       casualChew,
       gumPopStartTime: findGumPopStartTime(bubbleIdleClip, gumBone?.name ?? gumMesh?.name ?? null),
@@ -1515,6 +1588,58 @@ export function createCasualChewClip(THREE, idleClip, gumTargetName = null) {
   } catch {
     return null;
   }
+}
+
+function isGumTrack(track, gumBoneName = null, gumMeshName = null, { scaleOnly = false } = {}) {
+  const raw = String(track?.name || '');
+  const propSplit = raw.lastIndexOf('.');
+  if (propSplit <= 0) return false;
+  const prop = raw.slice(propSplit + 1);
+  if (scaleOnly && prop !== 'scale' && prop !== 'morphTargetInfluences') return false;
+  const nodePath = raw.slice(0, propSplit);
+  const nodeLeaf = nodePath.split('.').pop() || '';
+  const normPath = nodePath.replace(/[^a-z0-9]/gi, '').toLowerCase();
+  const normLeaf = nodeLeaf.replace(/[^a-z0-9]/gi, '').toLowerCase();
+  const candidates = [gumBoneName, gumMeshName].filter(Boolean);
+  for (const candidate of candidates) {
+    const text = String(candidate);
+    if (nodePath === text || nodePath.endsWith(`.${text}`)) return true;
+    const normCandidate = text.replace(/[^a-z0-9]/gi, '').toLowerCase();
+    if (normCandidate && (normPath === normCandidate || normLeaf === normCandidate)) return true;
+  }
+  return /^circle$/i.test(nodeLeaf);
+}
+
+/**
+ * Extracts only the bubblegum bone/mesh tracks from Venus's IDLE BUBBLE GUM clip
+ * so she can inflate and pop bubbles while her full-body walk clip drives her stride.
+ */
+export function createBubbleOverlayClip(THREE, idleClip, gumBoneName = null, gumMeshName = null, options = {}) {
+  if (!idleClip || !Array.isArray(idleClip.tracks) || typeof THREE?.AnimationClip !== 'function') return null;
+  const tracks = idleClip.tracks
+    .filter(track => isGumTrack(track, gumBoneName, gumMeshName, options))
+    .map(track => (typeof track?.clone === 'function' ? track.clone() : track));
+  if (!tracks.length) return null;
+  return new THREE.AnimationClip(
+    `${idleClip.name || 'idle'}_bubble_overlay`,
+    idleClip.duration,
+    tracks,
+  );
+}
+
+/**
+ * Removes bubblegum tracks from Venus's walk clip so the walk cycle never fights
+ * the layered bubblegum overlay action over the gum bone's transform/scale.
+ */
+export function createWalkWithoutGumClip(THREE, walkClip, gumBoneName = null, gumMeshName = null, options = {}) {
+  if (!walkClip || !Array.isArray(walkClip.tracks) || typeof THREE?.AnimationClip !== 'function') return null;
+  const filtered = walkClip.tracks.filter(track => !isGumTrack(track, gumBoneName, gumMeshName, options));
+  if (filtered.length === walkClip.tracks.length) return null;
+  return new THREE.AnimationClip(
+    `${walkClip.name || 'walk'}_without_gum`,
+    walkClip.duration,
+    filtered.map(track => (typeof track?.clone === 'function' ? track.clone() : track)),
+  );
 }
 
 export function loadPlayerAsset(loader, key) {

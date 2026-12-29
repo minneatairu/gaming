@@ -53,9 +53,18 @@ export async function loadRunway() {
             root.rotation.y = direction * (Math.PI / 2 - angle);
         }
         const draw = () => renderer.render(scene, camera);
+        let lastWidth = 0;
+        let lastHeight = 0;
+        let lastPixelRatio = 0;
         function resize() {
             const { clientWidth: w, clientHeight: h } = canvas;
             if (!w || !h) return;
+            const pixelRatio = Math.min(devicePixelRatio, 2);
+            if (w === lastWidth && h === lastHeight && pixelRatio === lastPixelRatio) return;
+            lastWidth = w;
+            lastHeight = h;
+            lastPixelRatio = pixelRatio;
+            renderer.setPixelRatio(pixelRatio);
             renderer.setSize(w, h, false);
             const halfHeight = player.height * Math.max(0.7125, 0.35 * h / w);
             const halfWidth = halfHeight * w / h;
@@ -82,7 +91,7 @@ export async function loadRunway() {
         const duration = player.walk?.getClip().duration;
         const foot = () => player.walk.time < duration / 2;
         renderer.setAnimationLoop(() => {
-            const dt = Math.min(clock.getDelta(), 0.08);
+            const dt = Math.min(clock.getDelta(), 1 / 30);
             const previousFoot = duration && foot();
             player.mixer.update(dt);
             if (duration) {
@@ -94,8 +103,8 @@ export async function loadRunway() {
                 const turn = yaw - root.rotation.y;
                 root.rotation.y += Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-10 * dt));
                 root.position.x += exit.direction * dt * 6.5;
-                // Give the trailing shoe and leg room to clear the camera.
-                if (exit.direction * root.position.x > camera.right + player.height * .45) {
+                // Give the trailing shoe and leg generous room to clear the camera before hiding.
+                if (exit.direction * root.position.x > camera.right + player.height * .65) {
                     draw();
                     hide();
                     exit.done();

@@ -7,19 +7,19 @@ import { createGumAudio } from '/episode-one/gum-audio.js?v=realistic-pop-only';
 import { createBblCinematic } from '/episode-one/bbl-cinematic.js?v=realistic-door-v1';
 import { createClinicDoor } from '/episode-one/clinic-door.js?v=quadrupedal-clinic-v1';
 import { playClinicDoorSound } from '/episode-one/clinic-door-audio.js?v=realistic-door-v1';
-import { createIntroCinematic } from '/episode-one/intro-cinematic.js?v=venus-briefing-dismount-v1';
-import { createBriefingMotorcycle, poseMotorcycleRider, MOTORCYCLE_CAPACITY } from '/episode-one/briefing-motorcycle.js?v=venus-briefing-dismount-v1';
+import { createIntroCinematic } from '/episode-one/intro-cinematic.js?v=bike-uturn-arch-v1';
+import { createBriefingMotorcycle, poseMotorcycleRider, MOTORCYCLE_CAPACITY } from '/episode-one/briefing-motorcycle.js?v=bike-uturn-arch-v1';
 import { createAuctionChances } from '/episode-one/auction-chances.js?v=sb2-phase4a-v1';
 import { createNotifications } from '/episode-one/notifications.js?v=separate-mantle-key-v1';
 import { createBehaviorCoach } from '/episode-one/behavior-coach.js?v=radio-copy-v1';
 import { createMissionGuidance } from '/episode-one/mission-guidance.js?v=quadrupedal-clinic-v1';
 import { createCharacterContacts } from '/episode-one/character-contacts.js?v=seated-blockade-v1';
-import { createCupidEncirclement } from '/episode-one/cupid-encirclement.js?v=veranda-routing-v1';
+import { createCupidEncirclement } from '/episode-one/cupid-encirclement.js?v=active-cupids-v1';
 import { createCupidEncirclementAudio } from '/episode-one/cupid-encirclement-audio.js?v=restitution-fm-v4';
 import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js?v=powered-intro-v1';
 import { createStreetAudio } from '/episode-one/street-audio.js';
 import { publishRestitutionPaPose } from '/episode-one/restitution-pa-audio.js?v=restitution-pa-v1';
-import { createIgunStreet } from '/episode-one/igun-street.js?v=ticker-counter-scroll-v1';
+import { createIgunStreet } from '/episode-one/igun-street.js?v=roof-gap-leap-v1';
 import { attachMinimapCartography, computeWaypointEdgeIndicator } from '/episode-one/minimap-cartography.js?v=font-restored-v1';
 import { createTacticalMap } from '/episode-one/tactical-map.js?v=quadrupedal-clinic-v1';
 import { createHeelClick } from '/episode-one/heel-click.js?v=foot-contacts-v2';
@@ -36,11 +36,11 @@ import { createCupidFinishes, finishCupidMesh, chooseCupidColor, chooseOrangeCup
 import { createStylePreview } from '/episode-one/style-preview.js?v=orbit-hint-v1';
 import { createVenusStyle } from '/episode-one/venus-style.js?v=compact-panel-v2';
 import { createPlayerMenu } from '/episode-one/player-menu.js?v=focus-guard-v1';
-import { createIdiaPlayer, MODEL_URL, Q_MODEL_URL } from '/episode-one/idia-player.js?v=venus-briefing-dismount-v1';
+import { createIdiaPlayer, MODEL_URL, Q_MODEL_URL } from '/episode-one/idia-player.js?v=roof-gap-leap-v1';
 import { createInteractionPromptController } from '/episode-one/interaction-prompts.js?v=readable-prompt-stack-v1';
 import { createStarredBronzesStore, starIconSvg, resolveBronzeThumbnail } from '/episode-one/starred-bronzes.js?v=starred-bronzes-v1';
 import { sb2ColorPresets } from '/episode-one/sb2-presets.js?v=sb2-characters-v1';
-import { createSharedCharacterAssetStore, createSb2Ensemble } from '/episode-one/sb2-characters.js?v=igun-motorcycle-plate-v1';
+import { createSharedCharacterAssetStore, createSb2Ensemble } from '/episode-one/sb2-characters.js?v=bike-uturn-arch-v1';
 import { createSb2PortraitCache } from '/episode-one/sb2-portraits.js?v=sb2-cinematic-v1';
 import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-characters-v1';
 
@@ -817,7 +817,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
         let auctionPanel;
         const groundSize = 240;
         const planeGeometry = new THREE.PlaneGeometry(groundSize, groundSize);
-        const street = await createIgunStreet(renderer, GROUND_LEVEL, 16.0, { transparentSky: true, async: true, sliceBudgetMs: 6 });
+        const street = await createIgunStreet(renderer, GROUND_LEVEL, 16.0, { transparentSky: true, async: true, sliceBudgetMs: 4 });
         await yieldToFrame();
         const collectionCargo = new THREE.Group();
         const cargoBallRadius = street.scale * 0.23;
@@ -1782,46 +1782,50 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
         let navigationCrowd = null;
         let navigationQuery = null;
         const NAV_CROWD_MAX_RADIUS = 8;
-        const navigationReady = Promise.all([
-            import('@recast-navigation/core'),
-            import('@recast-navigation/generators'),
-        ]).then(async ([recastCore, recastGenerators]) => {
-            await yieldToFrame();
-            await recastCore.init();
-            await yieldToFrame();
-            const { positions: floorPositions, indices: floorIndices } = street.floor(GROUND_LEVEL);
-            await yieldToFrame();
-            const { success, navMesh } = recastGenerators.generateSoloNavMesh(floorPositions, floorIndices, {
-                borderSize: 0,
-                cs: 1.0,
-                ch: 0.2,
-                walkableSlopeAngle: 45,
-                walkableHeight: 1,
-                walkableClimb: 1,
-                walkableRadius: 1,
-                maxEdgeLen: 80,
-                maxSimplificationError: 1.3,
-                minRegionArea: 0,
-                mergeRegionArea: 0,
-                maxVertsPerPoly: 6,
-                detailSampleDist: 6,
-                detailSampleMaxError: 1,
+        let navigationPromise = null;
+        function ensureNavigationReady() {
+            navigationPromise ??= Promise.all([
+                import('@recast-navigation/core'),
+                import('@recast-navigation/generators'),
+            ]).then(async ([recastCore, recastGenerators]) => {
+                await yieldToFrame();
+                await recastCore.init();
+                await yieldToFrame();
+                const { positions: floorPositions, indices: floorIndices } = street.floor(GROUND_LEVEL);
+                await yieldToFrame();
+                const { success, navMesh } = recastGenerators.generateSoloNavMesh(floorPositions, floorIndices, {
+                    borderSize: 0,
+                    cs: 1.0,
+                    ch: 0.2,
+                    walkableSlopeAngle: 45,
+                    walkableHeight: 1,
+                    walkableClimb: 1,
+                    walkableRadius: 1,
+                    maxEdgeLen: 80,
+                    maxSimplificationError: 1.3,
+                    minRegionArea: 0,
+                    mergeRegionArea: 0,
+                    maxVertsPerPoly: 6,
+                    detailSampleDist: 6,
+                    detailSampleMaxError: 1,
+                });
+                if (!success || !navMesh) throw new Error('Recast could not build the episode floor navmesh.');
+                navigationQuery = new recastCore.NavMeshQuery(navMesh);
+                navigationCrowd = new recastCore.Crowd(navMesh, {
+                    maxAgents: fullOrangeCupidCount,
+                    maxAgentRadius: NAV_CROWD_MAX_RADIUS,
+                });
+                window.__VENUS_RECAST_NAV_READY__ = true;
+                console.info('Recast crowd navigation is active for the Cupids.');
+                guards.forEach(registerGuardWithNavigation);
+                return true;
+            }).catch((error) => {
+                window.__VENUS_RECAST_NAV_READY__ = false;
+                console.warn('Recast navigation could not initialize; using the scene movement fallback.', error);
+                return false;
             });
-            if (!success || !navMesh) throw new Error('Recast could not build the episode floor navmesh.');
-            navigationQuery = new recastCore.NavMeshQuery(navMesh);
-            navigationCrowd = new recastCore.Crowd(navMesh, {
-                maxAgents: fullOrangeCupidCount,
-                maxAgentRadius: NAV_CROWD_MAX_RADIUS,
-            });
-            window.__VENUS_RECAST_NAV_READY__ = true;
-            console.info('Recast crowd navigation is active for the Cupids.');
-            guards.forEach(registerGuardWithNavigation);
-            return true;
-        }).catch((error) => {
-            window.__VENUS_RECAST_NAV_READY__ = false;
-            console.warn('Recast navigation could not initialize; using the scene movement fallback.', error);
-            return false;
-        });
+            return navigationPromise;
+        }
 
         function closestNavigationPoint(position) {
             if (!navigationQuery) return null;
@@ -2080,7 +2084,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
                 }
 
                 if (this.sitIdleAction) {
-                    const shouldRest = viewerIdle || Boolean(this.guardResting) || Boolean(this.observingVenus);
+                    const shouldRest = viewerIdle || Boolean(this.guardResting);
                     if (shouldRest && this.state === 'walking') {
                         this.state = 'resting';
                         this.lastStepPhase = null;
@@ -2565,7 +2569,18 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
                         camera.setViewOffset(width, height, width / 2 - cupidIdPortrait.offsetLeft, 0, width, height);
                     }
                 }
-                street.frame(scene, camera, idiaPlayer.visibleModel?.position, settings.reduced || (!introCinematic?.active && (isPaused || isInfoModalOpen())), guards, inspectionDialog.open && !settings.reduced, bblCinematic?.speed ?? 1);
+                const gameplayOcclusion = {
+                    active: Boolean(
+                        idiaPlayer.active &&
+                        idiaPlayer.visibleModel &&
+                        !introCinematic?.active &&
+                        !bblCinematic?.active &&
+                        !rosterPortrait &&
+                        !inspectionDialog.open
+                    ),
+                    height: idiaPlayer.height,
+                };
+                street.frame(scene, camera, idiaPlayer.visibleModel?.position, settings.reduced || (!introCinematic?.active && (isPaused || isInfoModalOpen())), guards, inspectionDialog.open && !settings.reduced, bblCinematic?.speed ?? 1, gameplayOcclusion);
                 syncStreetAudio();
             } finally {
                 if (rosterPortrait && !introCinematic?.active) frameGameplayCamera();
@@ -3681,7 +3696,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
             const sampleCount = mixer ? 16 : 1;
             const headBone = bones.find(bone => /(?:^|[:_. -]|mixamorig)head$/i.test(bone.name));
 
-            function measureLayout(rotationX, fit) {
+            function measureMetrics(rotationX) {
                 seatPose.scale.setScalar(1);
                 seatPose.position.set(0, 0, 0);
                 seatPose.rotation.x = rotationX;
@@ -3703,10 +3718,13 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
                 const width = right - left;
                 const depth = front - back;
                 if (width <= 0 || height <= 0 || depth <= 0 || !Number.isFinite(width + height + depth)) return null;
-                return fit({ floorOffsets, outermostContact, left, right, back, front, width, height, depth });
+                return { floorOffsets, outermostContact, left, right, back, front, width, height, depth };
             }
 
-            const busLayout = measureLayout(0, ({ floorOffsets, outermostContact, left, right, front }) => {
+            const uprightMetrics = measureMetrics(0);
+            if (!uprightMetrics) return;
+
+            const busLayout = (({ floorOffsets, outermostContact, left, right, front }) => {
                 // Keep the seated bus passenger upright and at the same scale as other CUPIDs.
                 const passengerScale = 1;
                 seatPose.scale.setScalar(passengerScale);
@@ -3722,10 +3740,9 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
                     x: -(left + right) * passengerScale / 2,
                     z: Math.min(outward, 0.03 * street.scale - outermostContact * passengerScale),
                 };
-            });
-            if (!busLayout) return;
+            })(uprightMetrics);
 
-            const kekeLayout = forGoldBalls ? null : measureLayout(0, ({ floorOffsets, left, right, back, front, width, height, depth }) => {
+            const kekeLayout = forGoldBalls ? null : (({ floorOffsets, left, right, back, front, width, height, depth }) => {
                 // Seat above the keke deck (y=0.98) with head clear of the canopy ceiling (y=1.79).
                 const passengerScale = Math.min(
                     0.9,
@@ -3743,7 +3760,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
                     x: -(left + right) * passengerScale / 2,
                     z: Math.max(backLimit - back * passengerScale, Math.min(centeredZ, frontLimit - front * passengerScale)),
                 };
-            });
+            })(uprightMetrics);
 
             let activeLayout = null;
             function applyLayout(layout) {
@@ -3902,7 +3919,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
             previousVenusFormationPosition = venusPosition?.clone() ?? null;
             const orangeGuards = guards
                 .filter((guard) => guard.id > 0 && guard.model && guard.state === 'walking' &&
-                    !guard.observingVenus && !guard.passiveYieldTarget)
+                    !guard.passiveYieldTarget)
                 .sort((a, b) => a.id - b.id);
 
             for (const guard of guards) {
@@ -5118,6 +5135,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
         }
 
         export function startIntroCinematic(options = {}) {
+            ensureCollectionPassengers();
             const cinema = ensureIntroCinematic();
             cinema.start(options);
             renderEpisodeFrame();
@@ -5126,6 +5144,8 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
         }
 
         export function startMissionBriefing(options = {}) {
+            ensureCollectionPassengers();
+            void ensureNavigationReady();
             const cinema = ensureIntroCinematic();
             const snap = cinema.beginBriefing(options);
             renderEpisodeFrame();
@@ -5351,17 +5371,54 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
         frameOpeningVista();
 
         let cupidAsset;
-        export const ready = Promise.all([loadCupidModels(), startSelectedIdia(), navigationReady])
+        let collectionPassengersPrepared = false;
+        let secondaryVariantPreloadScheduled = false;
+
+        function isLoadingScreenCovering() {
+            return (
+                sceneEntry.hasAttribute('data-preloading') &&
+                !sceneEntry.hasAttribute('data-intro-cinematic') &&
+                !sceneEntry.dataset.retry &&
+                !sceneEntry.hasAttribute('data-briefing') &&
+                !introCinematic?.active
+            );
+        }
+
+        function ensureCollectionPassengers() {
+            if (collectionPassengersPrepared || !cupidAsset) return;
+            collectionPassengersPrepared = true;
+            try {
+                addCollectionPassenger(cupidAsset);
+                if (street.collectionVehicleType === 'bus') addCollectionPassenger(cupidAsset, true);
+            } catch (error) {
+                console.warn('Could not prepare the collection bus passenger:', error);
+            }
+        }
+
+        function scheduleSecondaryVariantPreload() {
+            if (secondaryVariantPreloadScheduled) return;
+            secondaryVariantPreloadScheduled = true;
+            window.setTimeout(() => {
+                for (const key of ['B', 'Q']) {
+                    if (key !== idiaPlayer.variant) void idiaPlayer.preparePlayer(key).catch(() => {});
+                }
+            }, 1500);
+        }
+
+        const initialStartupTasks = isLoadingScreenCovering()
+            ? [loadCupidModels(), startSelectedIdia()]
+            : [loadCupidModels(), startSelectedIdia(), ensureNavigationReady()];
+
+        export const ready = Promise.all(initialStartupTasks)
             .then(async ([asset]) => {
                 cupidAsset = asset;
                 applyRimGlow(cupidFinishes.body, cupidColor);
                 await yieldToFrame();
-                try {
-                    addCollectionPassenger(asset);
-                    if (street.collectionVehicleType === 'bus') addCollectionPassenger(asset, true);
-                } catch (error) {
-                    console.warn('Could not prepare the collection bus passenger:', error);
+                if (isLoadingScreenCovering()) {
+                    frameOpeningVista();
+                    return;
                 }
+                ensureCollectionPassengers();
                 if (introCinematic?.active) {
                     introCinematic.update(0);
                 } else if (sceneEntry.getAttribute('aria-hidden') === 'true' && !sceneEntry.dataset.retry && !sceneEntry.hasAttribute('data-briefing')) {
@@ -5372,15 +5429,13 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
                 episodeStats.hidden = false;
                 minimapCartography.redraw();
                 updateSceneMapPositions(0, { snap: true });
-                window.setTimeout(() => {
-                    for (const key of ['B', 'Q']) {
-                        if (key !== idiaPlayer.variant) void idiaPlayer.preparePlayer(key).catch(() => {});
-                    }
-                }, 1500);
+                scheduleSecondaryVariantPreload();
             });
         // The funding decision or an explicit retry supplies the auction and starts the simulation loop.
         export function beginEpisode() {
             if (auctionPanel) return;
+            ensureCollectionPassengers();
+            void ensureNavigationReady();
             chapterTimer.reset();
             powerHistory.reset();
             delete sceneRoot.dataset.gameOver;
@@ -5405,8 +5460,11 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
                 exploring,
             });
             syncMissionGuidance();
+            episodeStats.hidden = false;
+            minimapCartography.redraw();
             updateSceneMapPositions(0, { snap: true });
             ensureAnimateLoop();
+            scheduleSecondaryVariantPreload();
         }
 
     
