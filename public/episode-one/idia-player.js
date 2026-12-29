@@ -5,6 +5,7 @@ import { createPlayerGamepadInput } from './player-gamepad.js';
 import { createWalkFootsteps } from './walk-footsteps.js';
 import { createVenusProcessionPose } from './venus-procession-pose.js';
 import { createVenusSquatPose } from './venus-squat-pose.js?v=random-squat-head-scan-v1';
+import { createVenusPickupCelebration } from './venus-pickup-celebration.js';
 import { playerFootprint } from './character-contacts.js';
 import { createVenusHeadTracker, resolveHeadNeckBones, clipTargetsBoneRotation } from './venus-head-tracking.js?v=street-awareness-v1';
 import { createIdiaMetalGlints, jewelryMeshes, shoeMeshes, legFootFocusFactor } from '/episode-one/idia-metal-glints.js?v=shoe-flares-v1';
@@ -185,6 +186,14 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
   let requested = false;
   let requestId = 0;
   let character;
+  let pickupCelebration = null;
+  let pickupCelebrationTime = 0;
+  let pickupCameraBlend = 0;
+  const pickupCameraPos = new THREE.Vector3();
+  const pickupFocus = new THREE.Vector3();
+  window.addEventListener('bbl-fund-pickup', () => {
+    if (root.visible && character?.variant === 'B') pickupCelebrationTime = 5;
+  });
   let cameraOcclusionFallback = false;
   function syncMotionHeight() {
     const scaledHeight = (character?.height ?? PLAYER_HEIGHT) / street.scale;
@@ -277,6 +286,9 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
   }
 
   function stop() {
+    pickupCelebration?.dispose();
+    pickupCelebration = null;
+    pickupCelebrationTime = pickupCameraBlend = 0;
     chairSeat = standingFromChair = null;
     clearGlints();
     clearInput();
@@ -336,6 +348,9 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
     if (character.variant === key) return;
     const next = await preparePlayer(key);
     if (signal?.aborted) return;
+    pickupCelebration?.dispose();
+    pickupCelebration = null;
+    pickupCelebrationTime = pickupCameraBlend = 0;
     clearInput();
     resetGumZoom();
     resetLevitation();
@@ -612,6 +627,11 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
     if (!available && (requested || status.textContent)) stop();
     if (!canMove()) clearInput();
     if (!root.visible || !canMove() || delta <= 0) return;
+    if (pickupCelebrationTime > 0 && character.variant === 'B') {
+      pickupCelebrationTime = Math.max(0, pickupCelebrationTime - Math.min(delta, .1));
+      motion.clearMomentum();
+      jumpRequested = keyboardJump = mantleRequested = seatRequested = false;
+    }
     if (entranceCamera) {
       const step = Math.min(delta, 0.05);
       if (character.variant !== 'Q') {
@@ -624,13 +644,13 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
     }
 
     const held = new Set();
-    for (const key of keys) held.add(movementKeys.get(key) ?? key);
+    if (!pickupCelebrationTime) for (const key of keys) held.add(movementKeys.get(key) ?? key);
     const step = Math.min(delta, 0.1);
     const pad = pollGamepad(true);
-    for (const action of pad.held) held.add(action);
+    if (!pickupCelebrationTime) for (const action of pad.held) held.add(action);
     if (pad.active) { onInputDevice?.('gamepad'); gumIdleTime = 0; }
     if (pad.skipTutorial) onTutorialSkip?.();
-    if (pad.jumped) jumpRequested = true;
+    if (pad.jumped && !pickupCelebrationTime) jumpRequested = true;
     if (pad.lookX || pad.lookY) dragCamera(pad.lookX * 275 * step, pad.lookY * 180 * step);
     if (placement) {
       const spawn = street.spawn(placement);
@@ -643,6 +663,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
     }
     headTracker.restorePose();
     character.jumpPose?.restore();
+    pickupCelebration?.restore();
     const { player } = motion;
     const wasRiding = !!player.ride;
     const roofBeforeStep = player.ride;
@@ -863,6 +884,11 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
       onRoofKnock?.(root.position, knock.strike);
     }
     if (!motion.airborne && !character.jumpPose?.seated && (runningPose || character.jumpPose?.recovering || player.ride)) alignShoesToGround();
+    if (pickupCelebrationTime > 0 && character.variant === 'B') {
+      pickupCelebration ??= createVenusPickupCelebration(THREE, root, character.motionVisual);
+      pickupCelebration?.apply(5 - pickupCelebrationTime,
+        Math.min(1, (5 - pickupCelebrationTime) * 4, pickupCelebrationTime * 4));
+    }
     if (character.variant === 'Q') {
       if (hopped) character.squash.set(0.8, 1.28, 0.8);
       if (doubleHopped) { character.spin = 0; character.spinning = true; }
@@ -1002,7 +1028,23 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
     gumZoomBlend += (targetBlend - gumZoomBlend) * (1 - Math.exp(-blendRate * step));
     if (gumZoomBlend < 0.001 && !chewing) gumZoomBlend = 0;
 
-    if (gumZoomBlend > 0) {
+    pickupCameraBlend += ((pickupCelebrationTime > 0 ? 1 : 0) - pickupCameraBlend) *
+      (1 - Math.exp(-(pickupCelebrationTime > 0 ? 5 : 3) * step));
+    if (pickupCameraBlend > .001 && character?.variant === 'B') {
+      facePosition(pickupFocus);
+      const frameYaw = root.rotation.y + .22;
+      const portraitDistance = character.height * 1.05;
+      pickupCameraPos.set(
+        pickupFocus.x + Math.sin(frameYaw) * portraitDistance,
+        pickupFocus.y + character.height * .08,
+        pickupFocus.z + Math.cos(frameYaw) * portraitDistance,
+      );
+      const clearance = street.cinematicCamera?.(pickupFocus, pickupCameraPos);
+      if (typeof clearance === 'number' && clearance < 1)
+        pickupCameraPos.lerpVectors(pickupFocus, pickupCameraPos, Math.max(.45, clearance));
+      camera.position.lerpVectors(followPos, pickupCameraPos, pickupCameraBlend);
+      controls.target.lerpVectors(followTarget, pickupFocus, pickupCameraBlend);
+    } else if (gumZoomBlend > 0) {
       facePosition(gumFocus);
       // Frame a front 3/4 portrait aligned with her head turn in IDLE BUBBLE GUM.
       const portraitYaw = root.rotation.y + 0.35;

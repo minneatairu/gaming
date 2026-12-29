@@ -1401,10 +1401,10 @@ export function createIntroCinematic({
 
     const portraitH = measureVenusPortraitBounds(cut);
 
-    // Backed-off three-quarter portrait tracking her stride in the center of the frame.
+    // Three-quarter portrait tracking her stride in the center of the frame.
     const portraitYaw = stage.facingYaw + (40 * Math.PI / 180);
-    const distance = portraitH * 0.72;
-    const targetY = venusPortraitTopY - portraitH * 0.27;
+    const distance = portraitH * 0.64;
+    const targetY = venusPortraitTopY - portraitH * 0.25;
     const camY = targetY - portraitH * 0.066;
 
     const fov = 30;
