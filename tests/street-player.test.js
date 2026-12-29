@@ -662,6 +662,10 @@ test('the second Space press selects and holds the flip direction until landing'
     assert.ok(m.flipProgress > 0);
     step(held.length ? [] : ['backward'], true);
     assert.equal(m.flipDirection, expected);
+    for (let i = 0; i < 22; i++) step([]);
+    assert.ok(m.flipProgress < .8, 'the tuck lasts beyond the old rotation duration');
+    for (let i = 0; i < 10; i++) step([]);
+    assert.equal(m.flipProgress, 1, 'rotation completes before ground contact');
     for (let i = 0; i < 100; i++) step([]);
     assert.equal(m.flipDirection, undefined);
     assert.equal(m.flipProgress, 0);

@@ -2327,7 +2327,7 @@ body[data-episode-screenshot="true"] #mission-guidance {
 .venus-fund,
 .venus-fund[open],
 .venus-fund:has(.fund-receipt) {
-    width: min(14.5rem, 100%);
+    width: min(11.75rem, 100%);
     min-width: 0;
     max-width: 100%;
     overflow-x: hidden;

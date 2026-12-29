@@ -1,6 +1,6 @@
 import { placeRearParking } from './rear-parking.js';
 import { createCupidTraffic } from './cupid-traffic.js';
-import { createStreetPlayer } from './street-player.js?v=directional-flips-v1';
+import { createStreetPlayer } from './street-player.js?v=flip-tuck-v2';
 import { createStreetNavigation } from './street-navigation.js?v=architecture-collision-v1';
 
 // Environment pass adapted from Igun Street Two Salon Posters.
@@ -614,7 +614,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       reflection: 0.56,
       fog: 1,
       speed: 1,
-      frequency: 0.10,
+      frequency: 0,
       tile: 1.22,
       sag: 1.7,
     },
@@ -6763,7 +6763,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       jamTime -= dt;
       if (jamTime <= 0) clearJam();
     } else if (blocker && clock > blocker.jamDeadline) clearJam();
-    if (!blocker && clock >= nextJam) {
+    if (settings.frequency > 0 && !blocker && clock >= nextJam) {
       if (Math.random() < settings.frequency) jam();
       nextJam = clock + rand(18, 30) / (nepa ? 1.6 : 1);
     }
@@ -7819,19 +7819,18 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       return start.map((v, k) => u ** 3 * v + 3 * u ** 2 * t * out[k] + 3 * u * t ** 2 * into[k] + t ** 3 * end[k]);
     }));
   }
-  function collectionDeparturePath(vehicle, direction) {
+  function departureAroundBlockage(vehicle, direction, curb, streetEdge) {
     const heading = direction > 0 ? PI : 0;
-    const curb = Math.sign(vehicle.x || vehicle.lane || direction) * collectionCurbOffset;
     // Leave the curb for the through lane, then pull over before stopping.
     for (const distance of [12, 16]) {
       const endZ = vehicle.z + direction * distance;
-      if (endZ < 6 || endZ > 147) continue;
-      const merge = direction * laneOffset;
+      if (endZ < (vehicle.scenery ? 2 : 6) || endZ > (vehicle.scenery ? 123 : 147)) continue;
+      const merge = vehicle.scenery ? vehicle.serviceLane : direction * laneOffset;
       const midZ = vehicle.z + direction * 5;
       const outbound = collectionVehiclePath(vehicle, merge, midZ, heading);
       const inbound = collectionVehiclePath({ x: merge, z: midZ, a: heading }, curb, endZ, heading);
       const route = makePath(outbound.p.concat(inbound.p.slice(1)));
-      if (freePath(vehicle, route)) return route;
+      if (freePath(vehicle, route, streetEdge)) return route;
     }
     return null;
   }
@@ -8088,16 +8087,19 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       if (vehicle.scenery || vehicle.collector || vehicle === umbrellaKeke) {
         if (!signal.path) {
           const direction = Math.cos(vehicle.a) > 0 ? -1 : 1;
-          const x = vehicle.scenery ? vehicle.serviceLane
-            : vehicle.collector ? Math.sign(vehicle.x || vehicle.lane || direction) * collectionCurbOffset : vehicle.x;
+          const x = vehicle.collector ? Math.sign(vehicle.x || vehicle.lane || direction) * collectionCurbOffset
+            : vehicle.x;
           const streetEdge = vehicle.scenery || vehicle === umbrellaKeke ? 25 : 6.35;
           for (const distance of [9, 6, 12, 3]) {
             const z = vehicle.z + direction * distance;
-            if (z < (vehicle.collector ? 6 : -26) || z > 147) continue;
+            const minZ = vehicle.scenery ? 2 : vehicle.collector ? 6 : -26;
+            if (z < minZ || z > (vehicle.scenery ? 123 : 147)) continue;
             const path = collectionVehiclePath(vehicle, x, z, vehicle.a);
             if (freePath(vehicle, path, streetEdge)) { signal.path = path; break; }
           }
-          if (!signal.path && vehicle.collector) signal.path = collectionDeparturePath(vehicle, direction);
+          if (!signal.path && (vehicle.collector || vehicle.scenery)) {
+            signal.path = departureAroundBlockage(vehicle, direction, x, streetEdge);
+          }
           if (!signal.path) { signal.delay = .25; continue; }
           vehicle.heldForPickup = false;
           vehicle.path = null;
