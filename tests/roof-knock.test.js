@@ -35,7 +35,7 @@ test('a second roof knock queues departures for parked buses and kekes', async (
   const source = readFileSync(new URL('../public/episode-one/igun-street.js', import.meta.url), 'utf8');
   const start = source.indexOf('  const departureSignals =');
   const end = source.indexOf('  function advanceTraffic', start);
-  const createSignals = new Function('traffic', 'rearParking', 'umbrellaKeke', 'collectionVehiclePath', 'freePath', 'stepPath', 'collectionCurbOffset', 'departureAroundBlockage',
+  const createSignals = new Function('traffic', 'rearParking', 'umbrellaKeke', 'collectionVehiclePath', 'freePath', 'stepPath', 'collectionCurbOffset', 'departureAroundBlockage', 'reverseDeparture',
     source.slice(start, end) + '\nreturn { signalVehicleDeparture, updateDepartureSignals };');
 
   for (const { type, scenery, collector } of [
@@ -53,7 +53,7 @@ test('a second roof knock queues departures for parked buses and kekes', async (
       !scenery && !collector ? vehicle : null,
       (_vehicle, x, z) => { plannedX = x; return { z, total: 2, s: 0 }; },
       () => !blocked,
-      (vehicle, route) => { vehicle.z = route.z; vehicle.v = 1; return true; }, 4.35, () => null);
+      (vehicle, route) => { vehicle.z = route.z; vehicle.v = 1; return true; }, 4.35, () => null, () => null);
     const knock = createRoofKnock();
     knock.press(vehicle, 0);
     knock.press(vehicle, 100);

@@ -134,7 +134,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!preparing || preparedScene.current) return;
-    const baseUrl = '/episode-one.js?v=traffic-flow-v1';
+    const baseUrl = '/episode-one.js?v=driver-maneuver-v1';
     const baseBackoffMs = [1200, 2600, 5000, 9000, 14000];
     const rateLimitBackoffMs = [3000, 6000, 10000, 15000, 20000];
 
@@ -968,6 +968,30 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
     setBriefingSkipped(true);
     setBriefingPhase('handoff');
   }, [briefingPhase, briefingSkipped, entering, started]);
+
+  useEffect(() => {
+    const page = document.documentElement;
+    const clearKeyboardNavigation = () => { delete page.dataset.gameKeyboardNavigation; };
+    const trackKeyboardNavigation = (event: KeyboardEvent) => {
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      const target = event.target;
+      const menuControl = target instanceof Element &&
+        target.closest('dialog, [role="tablist"], .game-menu-option, .intro-decision-options');
+      if (event.key === 'Tab' || (menuControl && event.key.startsWith('Arrow'))) {
+        page.dataset.gameKeyboardNavigation = 'true';
+      } else if (!menuControl && /^(Arrow(?:Up|Down|Left|Right)|[wasd])$/i.test(event.key)) {
+        clearKeyboardNavigation();
+      }
+    };
+    // Capture real navigation before a dialog or menu moves focus internally.
+    window.addEventListener('keydown', trackKeyboardNavigation, true);
+    window.addEventListener('pointerdown', clearKeyboardNavigation, true);
+    return () => {
+      window.removeEventListener('keydown', trackKeyboardNavigation, true);
+      window.removeEventListener('pointerdown', clearKeyboardNavigation, true);
+      clearKeyboardNavigation();
+    };
+  }, []);
 
   const sceneRef = useRef<HTMLDivElement>(null);
   useEffect(() => {

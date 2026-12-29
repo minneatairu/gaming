@@ -3780,6 +3780,18 @@ body[data-pause-menu="open"] :is(
 :is(.episode-entry-scene, .episode-entry, #intro-replay) :focus:not(:focus-visible) {
     outline: none;
 }
+/* Dialogs and scripted focus restoration can match :focus-visible on their
+   own. Require actual keyboard navigation for rings on game controls. */
+@layer game-button {
+    html:not([data-game-keyboard-navigation]) :is(
+        .episode-entry-scene, .episode-entry, #intro-replay, #info-modal, #how-to-play-modal, .screenshot-restore
+    ):focus,
+    html:not([data-game-keyboard-navigation]) :is(
+        .episode-entry-scene, .episode-entry, #intro-replay, #info-modal, #how-to-play-modal
+    ) :is(button, a[href], summary, [role="button"], [role="tab"], [tabindex]):focus:not(input, textarea, select, [contenteditable]) {
+        outline: none !important;
+    }
+}
 .episode-one button:focus-visible {
     outline: 2px solid #f4e6d0;
     outline-offset: 2px;

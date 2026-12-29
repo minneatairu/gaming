@@ -6527,7 +6527,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     let a = r.p[i - 1],
       b = r.p[i],
       t = (s - r.lengths[i - 1]) / Math.max(0.00001, r.lengths[i] - r.lengths[i - 1]);
-    return { x: a[0] + (b[0] - a[0]) * t, z: a[1] + (b[1] - a[1]) * t, a: Math.atan2(a[0] - b[0], a[1] - b[1]) };
+    return { x: a[0] + (b[0] - a[0]) * t, z: a[1] + (b[1] - a[1]) * t, a: Math.atan2(a[0] - b[0], a[1] - b[1]) + (r.reverseGear ? PI : 0) };
   }
   function startRoute(v) {
     let side = v.dir,
@@ -6791,7 +6791,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       }
     }
     for (const v of traffic) {
-      if (v.collector || v.cinematicCash || v === umbrellaKeke) continue;
+      if (v.collector || v.cinematicCash || v === umbrellaKeke || departureSignals.get(v)?.path) continue;
       v.cooldown = Math.max(0, v.cooldown - dt);
       if (v.state === 'clinic-parked') continue;
       if (v.state === 'parked') {
@@ -7819,18 +7819,35 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       return start.map((v, k) => u ** 3 * v + 3 * u ** 2 * t * out[k] + 3 * u * t ** 2 * into[k] + t ** 3 * end[k]);
     }));
   }
-  function departureAroundBlockage(vehicle, direction, curb, streetEdge) {
+  function departureAroundBlockage(vehicle, direction, curb, streetEdge, start = vehicle) {
     const heading = direction > 0 ? PI : 0;
-    // Leave the curb for the through lane, then pull over before stopping.
-    for (const distance of [12, 16]) {
-      const endZ = vehicle.z + direction * distance;
-      if (endZ < (vehicle.scenery ? 2 : 6) || endZ > (vehicle.scenery ? 123 : 147)) continue;
-      const merge = vehicle.scenery ? vehicle.serviceLane : direction * laneOffset;
-      const midZ = vehicle.z + direction * 5;
-      const outbound = collectionVehiclePath(vehicle, merge, midZ, heading);
-      const inbound = collectionVehiclePath({ x: merge, z: midZ, a: heading }, curb, endZ, heading);
-      const route = makePath(outbound.p.concat(inbound.p.slice(1)));
-      if (freePath(vehicle, route, streetEdge)) return route;
+    const lanes = vehicle.scenery ? [vehicle.serviceLane]
+      : [direction * laneOffset, direction * collectionCurbOffset, -direction * laneOffset];
+    for (const merge of lanes) {
+      if (Math.abs(merge - curb) < vehicle.width) continue;
+      for (const distance of [12, 16]) {
+        const endZ = start.z + direction * distance;
+        if (endZ < (vehicle.scenery ? 2 : 6) || endZ > (vehicle.scenery ? 123 : 147)) continue;
+        const midZ = start.z + direction * 5;
+        const outbound = collectionVehiclePath(start, merge, midZ, heading);
+        const inbound = collectionVehiclePath({ x: merge, z: midZ, a: heading }, curb, endZ, heading);
+        const route = makePath(outbound.p.concat(inbound.p.slice(1)));
+        if (freePath(vehicle, route, streetEdge)) return route;
+      }
+    }
+    return null;
+  }
+  function reverseDeparture(vehicle, direction, curb, streetEdge) {
+    // Validate the backing space and the exit together before leaving the bay.
+    for (const distance of [2, 3.5, 5]) {
+      const x = vehicle.x + Math.sin(vehicle.a) * distance;
+      const z = vehicle.z + Math.cos(vehicle.a) * distance;
+      if (z < -26 || z > 147) continue;
+      const reverse = makePath([[vehicle.x, vehicle.z], [x, z]]);
+      reverse.reverseGear = true;
+      if (!freePath(vehicle, reverse, streetEdge)) continue;
+      const exit = departureAroundBlockage(vehicle, direction, curb, streetEdge, { x, z, a: vehicle.a });
+      if (exit) return { reverse, exit };
     }
     return null;
   }
@@ -8084,40 +8101,67 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     for (const [vehicle, signal] of departureSignals) {
       if (!canSignalDriver(vehicle)) { departureSignals.delete(vehicle); continue; }
       if (signal.delay > 0) { signal.delay -= dt; continue; }
-      if (vehicle.scenery || vehicle.collector || vehicle === umbrellaKeke) {
+      const separateDriver = vehicle.scenery || vehicle.collector || vehicle === umbrellaKeke;
+      const stoppedInTraffic = vehicle.v < .12 && !vehicle.path && !vehicle.route &&
+        ['cruise', 'parked'].includes(vehicle.state);
+      if (separateDriver || stoppedInTraffic || signal.path) {
         if (!signal.path) {
           const direction = Math.cos(vehicle.a) > 0 ? -1 : 1;
-          const x = vehicle.collector ? Math.sign(vehicle.x || vehicle.lane || direction) * collectionCurbOffset
-            : vehicle.x;
+          const curb = vehicle.collector ? Math.sign(vehicle.x || vehicle.lane || direction) * collectionCurbOffset
+            : separateDriver ? vehicle.x : vehicle.lane;
           const streetEdge = vehicle.scenery || vehicle === umbrellaKeke ? 25 : 6.35;
-          for (const distance of [9, 6, 12, 3]) {
-            const z = vehicle.z + direction * distance;
-            const minZ = vehicle.scenery ? 2 : vehicle.collector ? 6 : -26;
-            if (z < minZ || z > (vehicle.scenery ? 123 : 147)) continue;
-            const path = collectionVehiclePath(vehicle, x, z, vehicle.a);
-            if (freePath(vehicle, path, streetEdge)) { signal.path = path; break; }
+          if (separateDriver) {
+            for (const distance of [9, 6, 12, 3]) {
+              const z = vehicle.z + direction * distance;
+              const minZ = vehicle.scenery ? 2 : vehicle.collector ? 6 : -26;
+              if (z < minZ || z > (vehicle.scenery ? 123 : 147)) continue;
+              const path = collectionVehiclePath(vehicle, curb, z, vehicle.a);
+              if (freePath(vehicle, path, streetEdge)) { signal.path = path; break; }
+            }
           }
-          if (!signal.path && (vehicle.collector || vehicle.scenery)) {
-            signal.path = departureAroundBlockage(vehicle, direction, x, streetEdge);
+          signal.path ??= departureAroundBlockage(vehicle, direction, curb, streetEdge);
+          if (!signal.path) {
+            const maneuver = reverseDeparture(vehicle, direction, curb, streetEdge);
+            if (maneuver) {
+              signal.path = maneuver.reverse;
+              signal.exit = maneuver.exit;
+            }
           }
-          if (!signal.path) { signal.delay = .25; continue; }
-          vehicle.heldForPickup = false;
-          vehicle.path = null;
-          vehicle.lightsOff = false;
+          if (signal.path) {
+            vehicle.heldForPickup = false;
+            vehicle.path = null;
+            vehicle.lightsOff = false;
+            if (!separateDriver) {
+              if (vehicle.bay) vehicle.bay.owner = null;
+              vehicle.bay = null;
+              vehicle.state = 'cruise';
+              vehicle.nextPark = clock + 15;
+            }
+          } else if (separateDriver) {
+            signal.delay = .25;
+            continue;
+          }
         }
-        const remaining = signal.path.total - signal.path.s;
-        if (stepPath(vehicle, signal.path, dt, Math.min(2.2, Math.sqrt(4 * remaining)))) {
-          vehicle.v = 0;
-          vehicle.brake = true;
-          departureSignals.delete(vehicle);
+        if (signal.path) {
+          const remaining = signal.path.total - signal.path.s;
+          const speed = Math.min(signal.path.reverseGear ? 1.2 : 2.2, Math.sqrt(4 * remaining));
+          if (stepPath(vehicle, signal.path, dt, speed)) {
+            vehicle.v = 0;
+            vehicle.brake = true;
+            if (signal.exit) {
+              signal.path = signal.exit;
+              signal.exit = null;
+            } else departureSignals.delete(vehicle);
+          }
+          continue;
         }
-        continue;
       }
       if (vehicle.state === 'clinic-parked') {
         vehicle.clinicBay = null;
         vehicle.state = 'parked';
       }
       if (vehicle.state === 'parked') vehicle.dwell = 0;
+      if (stoppedInTraffic) signal.delay = .25;
       if (vehicle.heldForPickup) {
         vehicle.heldForPickup = false;
         vehicle.lastPlayerZ = null;
