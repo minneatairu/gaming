@@ -227,8 +227,8 @@ export function createStreetPlayer({
   function climbPoint(v, u, w) {
     return { x: v.x + u * Math.cos(v.a) + w * Math.sin(v.a), z: v.z - u * Math.sin(v.a) + w * Math.cos(v.a) };
   }
-  function beginClimb(actorHeight) {
-    if (player.ride) return;
+  function findClimb(actorHeight) {
+    if (player.ride || climb || vault || upgrade || flip || Math.hypot(player.vx || 0, player.vz || 0) >= 3) return null;
     for (const vehicle of traffic) {
       if (vehicle.remove || !['bus', 'keke'].includes(vehicle.type)) continue;
       const rise = vehicleTop(vehicle) - footHeight();
@@ -244,10 +244,9 @@ export function createStreetPlayer({
       const targetU = C(edgeU, -half * .55, half * .55), targetW = C(edgeW, rear * .65, front * .65);
       const target = climbPoint(vehicle, targetU, targetW);
       if (roofCargoHeight(vehicle, targetU, targetW) > .05 || !clear(target.x, target.z, vehicleTop(vehicle)) || traffic.some(other => other !== vehicle && !other.remove && vehicleTop(other) > vehicleTop(vehicle) - .1 && pedClearance(other, other.x, other.z, other.a, target.x, target.z) < 0)) continue;
-      climb = { vehicle, u, w, targetU, targetW, edgeU, edgeW, startHeight: footHeight() - vehicleTop(vehicle), elapsed: 0, duration: .55 + rise * .13, progress: 0 };
-      player.vy = 0;
-      return;
+      return { vehicle, u, w, targetU, targetW, edgeU, edgeW, startHeight: -rise, elapsed: 0, duration: .55 + rise * .13, progress: 0 };
     }
+    return null;
   }
   function advanceClimb(dt, held) {
     const c = climb, v = c.vehicle;
@@ -296,7 +295,7 @@ export function createStreetPlayer({
     }
     return target;
   }
-  function step(dt, held, jumpRequested, actorHeight, constrainStep, quadruped = false, keyboardTap = false) {
+  function step(dt, held, jumpRequested, actorHeight, constrainStep, quadruped = false, keyboardTap = false, mantleRequested = false) {
     traffic = vehicles();
     for (const vehicle of traffic) {
       const previous = vehicleMotion.get(vehicle);
@@ -305,7 +304,13 @@ export function createStreetPlayer({
         vz: previous && dt > 0 ? (vehicle.z - previous.z) / dt : 0 });
     }
     height = actorHeight;
-    if (!climb && !vault && !upgrade && !flip && jumpRequested && !quadruped && Math.hypot(player.vx || 0, player.vz || 0) < 3) beginClimb(actorHeight);
+    if (mantleRequested && !quadruped) {
+      const candidate = findClimb(actorHeight);
+      if (candidate) {
+        climb = candidate;
+        player.vy = 0;
+      }
+    }
     if (climb) { const result = advanceClimb(dt, held); if (result) return result; }
     carryRider();
     const oldAngle = player.a;
@@ -758,6 +763,7 @@ export function createStreetPlayer({
       return flip && !player.ride && player.y > 0 ? C(flip.elapsed / flip.duration, 0, 1) : 0;
     },
     get vaulting() { return vault; },
+    get canMantle() { return Boolean(findClimb(height)); },
     get climbing() { return climb; },
     get lookAngles() { return { yaw: perspective === 'third' ? orbitYaw : player.a, pitch: presets[perspective].elevation }; },
     get perspective() {

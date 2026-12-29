@@ -1,6 +1,6 @@
 import { createRoofIdleDelay } from './venus-roof-balance.js?v=roof-recline-v1';
 import { createRoofKnock, ROOF_DEPARTURE_DELAY } from './roof-knock.js?v=boarding-response-v1';
-import { createVenusJumpPose } from './venus-jump-pose.js?v=venus-run-v1';
+import { createVenusJumpPose } from './venus-jump-pose.js?v=crossed-leg-seat-v1';
 import { createPlayerGamepadInput } from './player-gamepad.js';
 import { createWalkFootsteps } from './walk-footsteps.js';
 import { createVenusProcessionPose } from './venus-procession-pose.js';
@@ -60,6 +60,8 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
   const initialFov = camera.fov;
   let jumpRequested = false;
   let keyboardJump = false;
+  let mantleRequested = false;
+  const mantlePrompt = 'G · Climb onto roof';
   const roofKnock = createRoofKnock();
   const roofIdle = createRoofIdleDelay();
   let seatRequested = false;
@@ -104,6 +106,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
     keys.clear();
     jumpRequested = false;
     keyboardJump = false;
+    mantleRequested = false;
     seatRequested = false;
     roofKnock.cancel();
     roofIdle.update(0, null, false);
@@ -558,6 +561,11 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
     const strayHudButton = Boolean(
       focusedHud && !focusedHud.closest?.('dialog, #world-interaction-prompt, #street-read-prompt, #idia-directions'),
     );
+    if (event.code === 'KeyG' && character?.variant === 'B' && !event.defaultPrevented) {
+      event.preventDefault();
+      if (!event.repeat) mantleRequested = true;
+      return;
+    }
     if (event.code === 'KeyX' && character?.jumpPose && motion.player.ride && !event.defaultPrevented) {
       event.preventDefault();
       if (!event.repeat) {
@@ -633,9 +641,10 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
     let distance = 0, landed = false, hopped = false, doubleHopped = false, impactVelocity = 0, surfaceRelativeSpeed = 0;
     const count = Math.ceil(step / 0.025);
     for (let i = 0; i < count; i++) {
-      const result = motion.step(step / count, held, jumpRequested, character.height / street.scale, constrainStep, character.variant === 'Q', keyboardJump);
+      const result = motion.step(step / count, held, jumpRequested, character.height / street.scale, constrainStep, character.variant === 'Q', keyboardJump, mantleRequested);
       jumpRequested = false;
       keyboardJump = false;
+      mantleRequested = false;
       distance += result.distance;
       if (result.landed) { impactVelocity = Math.max(impactVelocity, result.impactVelocity || 0); surfaceRelativeSpeed = result.surfaceRelativeSpeed || 0; }
       landed ||= result.landed;
@@ -775,6 +784,10 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
       status.textContent = approachingSeat ? (availableSeat ? 'X · Cancel walk to edge' : 'Finding a clear seat · X to cancel')
         : character.jumpPose.seatSelected ? 'X · Stand up'
         : 'X · Find a seat';
+    } else if (character.variant === 'B' && motion.canMantle) {
+      status.textContent = mantlePrompt;
+    } else if (status.textContent === mantlePrompt) {
+      status.textContent = '';
     }
     if (roofKnock.active) {
       status.textContent = 'Signaling driver';

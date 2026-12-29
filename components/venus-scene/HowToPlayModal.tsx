@@ -10,7 +10,8 @@ const tabs = ['Tips', 'Controls'];
 const controls = [
   ['Movement', 'WASD', '↑ ↓ ← →'],
   ['Run', 'Hold Shift'],
-  ['Low jump or climb a vehicle', 'Space'],
+  ['Low jump', 'Space'],
+  ['Climb onto a bus or keke roof', 'G'],
   ['Front flip', 'Press Space again in the air'],
   ['Backflip', 'Hold S or ↓ and press Space again in the air'],
   ['Walk to a clear bus or keke roof edge and sit / return to squat', 'X'],
