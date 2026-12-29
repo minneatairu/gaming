@@ -347,6 +347,9 @@ function eyeSvg(visible) {
 
 export function createTacticalMap({
   dialog,
+  embedded = false,
+  onRequestOpen,
+  onRequestClose,
   geometry,
   getSnapshot,
   isAccessible,
@@ -365,6 +368,8 @@ export function createTacticalMap({
   const canvas = dialog?.querySelector('#tactical-map-canvas') || null;
   const stage = dialog?.querySelector('#tactical-map-stage') || null;
   const sidebarList = dialog?.querySelector('#tactical-map-directory') || null;
+  const sidebar = dialog?.querySelector('#tactical-map-sidebar') || null;
+  const directoryToggle = dialog?.querySelector('#tactical-map-directory-toggle') || null;
   const starredDetail = dialog?.querySelector('#tactical-starred-detail') || null;
   const selectionBanner = dialog?.querySelector('#tactical-map-selection') || null;
   const statusHint = dialog?.querySelector('#tactical-map-status') || null;
@@ -1684,6 +1689,12 @@ export function createTacticalMap({
     });
 
     backButton?.addEventListener('click', () => close());
+    directoryToggle?.addEventListener('click', () => {
+      sidebar.hidden = !sidebar.hidden;
+      directoryToggle.setAttribute('aria-expanded', String(!sidebar.hidden));
+      measureStage();
+      renderFrame();
+    });
     recenterButton?.addEventListener('click', () => {
       setInputMode('keyboard');
       recenterOnVenus();
@@ -1713,6 +1724,7 @@ export function createTacticalMap({
     snapshot = typeof getSnapshot === 'function' ? getSnapshot() : {};
     rebuildDirectory();
     open = true;
+    if (embedded) onRequestOpen?.();
     openedAt = typeof performance !== 'undefined' ? performance.now() : Date.now();
     selectedId = null;
     heldKeys.clear();
@@ -1720,7 +1732,9 @@ export function createTacticalMap({
     inputMode = source === 'gamepad' ? 'gamepad' : 'keyboard';
     if (crosshairEl) crosshairEl.hidden = inputMode !== 'gamepad';
 
-    if (typeof dialog.showModal === 'function' && !dialog.open) {
+    if (embedded) {
+      // The shared pause dialog owns focus and the modal backdrop.
+    } else if (typeof dialog.showModal === 'function' && !dialog.open) {
       dialog.showModal();
     } else {
       dialog.setAttribute('open', '');
@@ -1755,7 +1769,7 @@ export function createTacticalMap({
     return true;
   }
 
-  function close() {
+  function close({ switching = false } = {}) {
     if (!open || !dialog) return false;
     open = false;
     heldKeys.clear();
@@ -1767,13 +1781,18 @@ export function createTacticalMap({
       rafId = null;
     }
     window.clearTimeout(statusTimeout);
-    if (dialog.open && typeof dialog.close === 'function') {
+    if (embedded) {
+      // Keep the shared menu mounted while moving to another tab.
+    } else if (dialog.open && typeof dialog.close === 'function') {
       dialog.close();
     } else {
       dialog.removeAttribute('open');
     }
     onOpenChange?.(false);
-    onRestoreFocus?.();
+    if (!switching) {
+      if (embedded) onRequestClose?.();
+      else onRestoreFocus?.();
+    }
     return true;
   }
 

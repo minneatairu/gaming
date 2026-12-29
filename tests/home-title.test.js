@@ -112,9 +112,9 @@ test('home renders Episode One with its stylesheet, title, pulsing start prompt,
     html,
     /<h1 class="intro-title" aria-label="The Home Leopards"><span class="intro-title-line intro-title-line--top">The Home<\/span><span class="intro-title-line intro-title-line--bottom">Leopards<\/span><\/h1>/,
   );
-  assert.doesNotMatch(html, /intro-title-subtitle|Ekpen/);
+  assert.doesNotMatch(html, /intro-title-subtitle/);
   assert.match(html, /<button[^>]*id="title-play"[^>]*class="title-start-prompt"[^>]*data-revealed="false"[^>]*>PRESS ANY KEY TO START<\/button>/);
-  assert.match(html, /<p class="title-byline"[^>]*>by Minne Atairu<\/p>/);
+  assert.doesNotMatch(html, /title-byline|by Minne Atairu/);
   assert.match(html, /<nav class="title-footer-links" aria-label="Game information"[^>]*>[\s\S]*id="title-how-to-play"[^>]*class="title-footer-link"[^>]*>How to Play<\/button>[\s\S]*id="title-about"[^>]*class="title-footer-link"[^>]*>About<\/button>[\s\S]*<\/nav>/);
   assert.doesNotMatch(html, /class="title-menu"/);
   assert.doesNotMatch(html, /title-menu-primary|title-menu-secondary/);

@@ -22,12 +22,12 @@ import { createStreetAudio } from '/episode-one/street-audio.js';
 import { publishRestitutionPaPose } from '/episode-one/restitution-pa-audio.js?v=restitution-pa-v1';
 import { createIgunStreet } from '/episode-one/igun-street.js?v=aged-radio-sign-v1';
 import { attachMinimapCartography, computeWaypointEdgeIndicator } from '/episode-one/minimap-cartography.js?v=font-restored-v1';
-import { createTacticalMap } from '/episode-one/tactical-map.js?v=quadrupedal-clinic-v1';
+import { createTacticalMap } from '/episode-one/tactical-map.js?v=unified-menu-v1';
 import { createHeelClick } from '/episode-one/heel-click.js?v=foot-contacts-v2';
 import { createCastLighting } from '/episode-one/cast-lighting.js';
 import { createPopulation } from '/episode-one/population.js?v=hud-hierarchy-v1';
 import { readPreferences, volume } from '/episode-one/preferences.js?v=nepa';
-import { setupSettings } from '/episode-one/settings.js?v=radio-volume-v2';
+import { setupSettings } from '/episode-one/settings.js?v=unified-menu-v1';
 import { separateCupids } from '/episode-one/cupid-collisions.js?v=street';
 import { createFundPickups } from '/episode-one/fund-pickups.js?v=proximity-label-v1';
 import { characterShadow } from '/episode-one/character-shadow.js';
@@ -36,7 +36,7 @@ import { createIdiaShadowFollow } from '/episode-one/idia-shadow-follow.js?v=202
 import { createCupidFinishes, finishCupidMesh, chooseCupidColor, chooseOrangeCupidCount } from '/episode-one/cast.js?v=chameleon-cupid-color-v1';
 import { createStylePreview } from '/episode-one/style-preview.js?v=orbit-hint-v1';
 import { createVenusStyle } from '/episode-one/venus-style.js?v=compact-panel-v2';
-import { createPlayerMenu } from '/episode-one/player-menu.js?v=focus-guard-v1';
+import { createPlayerMenu } from '/episode-one/player-menu.js?v=unified-menu-v1';
 import { createIdiaPlayer, MODEL_URL, Q_MODEL_URL } from '/episode-one/idia-player.js?v=golden-ball-celebration-v1';
 import { createInteractionPromptController } from '/episode-one/interaction-prompts.js?v=readable-prompt-stack-v1';
 import { createStarredBronzesStore, starIconSvg, resolveBronzeThumbnail } from '/episode-one/starred-bronzes.js?v=starred-bronzes-v1';
@@ -3357,6 +3357,9 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
 
         const tacticalMap = createTacticalMap({
             dialog: tacticalMapDialog,
+            embedded: true,
+            onRequestOpen: () => settingsController?.openSection('MAP', { focus: false }),
+            onRequestClose: () => settingsController?.resume(),
             geometry: street.mapGeometry,
             getSnapshot: captureTacticalSnapshot,
             isAccessible: (x, z, r) => street.clear(x, z, r),
@@ -3383,6 +3386,14 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
                 }
             },
             onRestoreFocus: restoreGameFocus,
+        });
+        window.addEventListener('venus-unified-section', event => {
+            if (event.detail?.section === 'MAP') {
+                if (!tacticalMap.isOpen && idiaPlayer.visibleModel) tacticalMap.open({ source: 'keyboard' });
+            } else if (tacticalMap.isOpen) tacticalMap.close({ switching: true });
+        });
+        window.addEventListener('venus-unified-close', () => {
+            if (tacticalMap.isOpen) tacticalMap.close({ switching: true });
         });
 
         // Open expanded tactical map by clicking the compact minimap (excluding its interactive buttons).
@@ -4994,9 +5005,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
                 window.history.replaceState(window.history.state, '', url);
                 window.location.reload();
             },
-            onOpenAbout: () => {
-                openGameplayModal(infoModal);
-            },
+            onOpenAbout: () => settingsController?.openSection('ABOUT'),
             onReturnToTitle: () => {
                 try {
                     window.sessionStorage.removeItem('sb2-active-mission-v1');
@@ -5008,12 +5017,11 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
             },
         });
 
-        if (infoBtn && howToPlayModal) {
+        if (infoBtn) {
             infoBtn.addEventListener('click', event => {
                 event.stopPropagation();
-                openGameplayModal(howToPlayModal);
+                settingsController?.openSection('GUIDE');
             });
-            howToPlayModal.addEventListener('close', () => handleGameplayModalClose(infoBtn));
         }
         infoModal?.addEventListener('close', () => handleGameplayModalClose(null));
         introReplay?.addEventListener('close', () => handleGameplayModalClose(null));

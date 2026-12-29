@@ -3,7 +3,6 @@
 import GameButton from '@/components/GameButton';
 import Image from "next/image";
 import { useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
-import VenusMenu from "./VenusMenu";
 import { useFundingTarget, useSisterhoodMission } from "./SisterhoodMissionContext";
 import { SISTERHOOD_MEMBERS } from "@/lib/sisterhood";
 import { playMoneyCounterTick } from "./counterAudio";
@@ -433,6 +432,5 @@ export default function VenusFund() {
     </details>
     <div ref={dialog} id="fund-decision" data-phase={phase}
       data-chapter={fund.decision === "INVEST" ? "2" : "1"} hidden />
-    <VenusMenu />
   </>;
 }
