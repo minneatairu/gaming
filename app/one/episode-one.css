@@ -2858,6 +2858,10 @@ body[data-episode-screenshot="true"] #mission-guidance {
 #scene-settings [role=tablist] {
     gap: clamp(4px, 1.5vw, 12px);
 }
+@media (max-width: 520px) {
+    #scene-settings [role=tablist] { flex-wrap: wrap; }
+    #scene-settings [role=tab] { flex: 1 1 calc(50% - 8px); }
+}
 #scene-settings [role=tab] {
     flex: 1;
     padding: 10px 0;

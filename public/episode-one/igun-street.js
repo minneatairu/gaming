@@ -1,7 +1,7 @@
 import { drawIgunPlate, IGUN_BUS_RED, IGUN_PLATE_ASPECT } from './igun-vehicle-style.js';
 import { placeRearParking } from './rear-parking.js';
 import { createCupidTraffic } from './cupid-traffic.js?v=horn-yield-v1';
-import { createStreetPlayer } from './street-player.js?v=roof-gap-leap-v1';
+import { createStreetPlayer } from './street-player.js?v=camera-occlusion-modes-v1';
 import { createStreetNavigation } from './street-navigation.js?v=veranda-routing-v1';
 
 const TICKER_GRID_ROWS = 13;
@@ -1092,7 +1092,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     const clinicDoor = H === clinic ? {
       z: start + (index % bays + 0.5) * spacing,
       width: Math.min(2.45, spacing - 0.36),
-      height: Math.min(2.9, (two ? split : top) - 0.28),
+      height: Math.min(3.3, (two ? split : top) - 0.12),
       depth: Math.min(2.55, w - depth - 0.12),
     } : null;
 
@@ -1412,6 +1412,8 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     }
   const clinic = houses.filter(house => !house.isRestitutionFmSlot && (house.c === PINK || house.c === '#A97772'))
     .reduce((last, house) => !last || house.z > last.z ? house : last, null);
+  // Keep the clinic's ground floor high enough for a full-height entrance beneath its veranda beam.
+  if (clinic) clinic.h = Math.max(clinic.h, 6.9);
   for (let index = 0; index < houses.length; index++) {
     if (shouldYield()) yield;
     const house = houses[index];

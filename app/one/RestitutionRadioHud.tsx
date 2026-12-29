@@ -55,9 +55,21 @@ export default function RestitutionRadioHud({
   const panelId = useId();
   const powerPanelId = useId();
   const toggle = useRef<HTMLButtonElement>(null);
+  const powerToggle = useRef<HTMLButtonElement>(null);
+  const powerPanel = useRef<HTMLElement>(null);
   const [expanded, setExpanded] = useState(false);
   const [powerExpanded, setPowerExpanded] = useState(false);
   const [powerHistory, setPowerHistory] = useState<PowerHistory>(EMPTY_POWER_HISTORY);
+  useEffect(() => {
+    if (!powerExpanded) return;
+    const closeOnOutsideClick = (event: MouseEvent) => {
+      if (!(event.target instanceof Node)) return;
+      if (powerToggle.current?.contains(event.target) || powerPanel.current?.contains(event.target)) return;
+      setPowerExpanded(false);
+    };
+    document.addEventListener('click', closeOnOutsideClick, true);
+    return () => document.removeEventListener('click', closeOnOutsideClick, true);
+  }, [powerExpanded]);
   useEffect(() => {
     let unsubscribe: (() => void) | undefined;
     const connect = () => {
@@ -142,7 +154,7 @@ export default function RestitutionRadioHud({
       }}
       aria-label={`Restitution FM, ${offAir ? 'off air due to power outage' : paused ? 'broadcast paused' : 'broadcasting'}`}
     >
-      <button type="button" className="nepa-power-status" data-powered={!offAir} data-tutorial-hud="nepa"
+      <button ref={powerToggle} type="button" className="nepa-power-status" data-powered={!offAir} data-tutorial-hud="nepa"
         aria-expanded={powerExpanded} aria-controls={powerPanelId}
         onClick={event => {
           setPowerExpanded(value => !value);
@@ -157,7 +169,7 @@ export default function RestitutionRadioHud({
           {offAir ? 'Power off' : 'Power on'}
         </span>
       </button>
-      {powerExpanded && <section id={powerPanelId} className="nepa-history-panel" data-tutorial-hud="nepa" aria-label="Power Supply History">
+      {powerExpanded && <section ref={powerPanel} id={powerPanelId} className="nepa-history-panel" data-tutorial-hud="nepa" aria-label="Power Supply History">
         <h3>Power Supply History</h3>
         <dl className="nepa-history-stats">
           <div><dt>Availability</dt><dd>{Math.round(powerHistory.availability)}%</dd></div>

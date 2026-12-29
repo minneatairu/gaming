@@ -49,6 +49,8 @@ export function createStreetPlayer({
     vehicleBlockTime = 0,
     vehicleLift = 0,
     vehicleBoomCap = 1;
+  let dynamicOffset = null, dynamicYaw = 0, dynamicPitch = 0;
+  let obstructionTime = 0, activeOcclusionMode = 'Transparency';
   function resetCameraBoom() {
     cameraBoom = 1;
     cameraOrbit = 0;
@@ -56,6 +58,8 @@ export function createStreetPlayer({
     vehicleBlockTime = 0;
     vehicleLift = 0;
     vehicleBoomCap = 1;
+    dynamicOffset = null;
+    obstructionTime = 0;
   }
   function recenter() {
     orbitYaw = player.a;
@@ -1086,7 +1090,71 @@ export function createStreetPlayer({
       tight: C(1 - distance / Math.max(.001, view.minimum), 0, 1),
     };
   }
-  function camera(dt, castBoxes = []) {
+  function camera(dt, castBoxes = [], occlusion = {}) {
+    const mode = ['Transparency', 'Dynamic Camera', 'Hybrid'].includes(occlusion.mode)
+      ? occlusion.mode : 'Transparency';
+    if (mode !== activeOcclusionMode) {
+      activeOcclusionMode = mode;
+      obstructionTime = 0;
+      dynamicOffset = null;
+    }
+    if (mode !== 'Transparency' && perspective === 'third') {
+      const { distance, elevation } = presets[perspective];
+      const zoomFocus = 0.59 + 0.22 * C((thirdBaseDistance - distance) / (5 * cameraScale), 0, 1);
+      const focus = [player.x, player.y + humpHeight(player.x, player.z) + height * zoomFocus, player.z];
+      const minimum = Math.min(distance, Math.max(height * 1.55, 1.45 * cameraScale,
+        distance * C((occlusion.minimumDistance ?? 72) / 100, .45, .95)));
+      const candidate = (yawOffset, elevationOffset, shoulder = 0) => {
+        const view = buildCameraView(focus, orbitYaw + yawOffset,
+          C(elevation + elevationOffset, -.2, .75), distance, shoulder, castBoxes, minimum);
+        const vehicle = vehicleCameraObstruction(focus, view.end);
+        view.boom = Math.min(view.boom, vehicle.boom);
+        return view;
+      };
+      const preferred = candidate(0, 0);
+      const blocked = preferred.boom < 1 - C((occlusion.obstructionTolerance ?? 8) / 100, .02, .3);
+      obstructionTime = blocked ? obstructionTime + Math.max(0, dt) : Math.max(0, obstructionTime - Math.max(0, dt) * 2);
+      const react = obstructionTime >= C((occlusion.obstructionTolerance ?? 8) / 100, .02, .3);
+      let best = preferred, bestScore = -Infinity;
+      for (const [yaw, pitch, shoulder] of [
+        [0, 0, 0], [0, .12, 0], [0, -.08, 0],
+        [.18, .07, 0], [-.18, .07, 0],
+        [.34, .12, 0], [-.34, .12, 0],
+        [0, .18, .22 * cameraScale], [0, .18, -.22 * cameraScale],
+      ]) {
+        const view = candidate(yaw, pitch, shoulder);
+        const clearDistance = view.boom * distance;
+        const score = (clearDistance >= minimum ? 10 : 0) +
+          Math.min(clearDistance, distance) / distance * 3 -
+          Math.abs(yaw) * 1.8 - Math.abs(pitch) * 1.2 - Math.abs(shoulder) * .8;
+        if (score > bestScore) { best = view; bestScore = score; }
+      }
+      const canFrame = best.boom * distance >= minimum;
+      const selected = react && (mode === 'Dynamic Camera' || canFrame) ? best : preferred;
+      const boom = Math.max(selected.boom, minimum / distance);
+      const desired = selected.end.map((value, index) => (value - focus[index]) * boom);
+      if (!dynamicOffset) {
+        const prior = resolveCamera(castBoxes, height);
+        dynamicOffset = prior.end.map((value, index) => (value - prior.focus[index]) * cameraBoom);
+        dynamicYaw = prior.yaw;
+        dynamicPitch = prior.pitch;
+      }
+      const speed = selected === preferred
+        ? C((occlusion.recoverySpeed ?? 55) / 10, 1, 12)
+        : C((occlusion.responsiveness ?? 55) / 10, 1, 12);
+      const smooth = C((occlusion.smoothing ?? 60) / 100, 0, .9);
+      const alpha = 1 - Math.exp(-speed * (1 - smooth * .65) * Math.max(0, dt));
+      for (let i = 0; i < 3; i++) dynamicOffset[i] += (desired[i] - dynamicOffset[i]) * alpha;
+      dynamicYaw = angle(dynamicYaw + angle(selected.yaw - dynamicYaw) * alpha);
+      dynamicPitch += (selected.pitch - dynamicPitch) * alpha;
+      cameraOrbit = 0; // Keep movement aligned with the manually chosen heading.
+      const position = dynamicOffset.map((value, index) => focus[index] + value);
+      return { x: position[0], y: Math.max(cameraRadius, position[1]), z: position[2],
+        yaw: dynamicYaw, pitch: dynamicPitch,
+        distance: Math.max(minimum, Math.hypot(...dynamicOffset)), tight: 0,
+        occlusionFallback: mode === 'Hybrid' && react && !canFrame };
+    }
+    dynamicOffset = null;
     const stepDt = Math.max(0, dt);
     const baseView = resolveCamera(castBoxes, height);
     cameraOrbit = 0;
@@ -1218,13 +1286,18 @@ export function createStreetPlayer({
       for (let i = 0; i <= steps; i++) locations.add(minAlong + (maxAlong - minAlong) * i / steps);
       const roofY = vehicleTop(vehicle);
       const footClearance = [[0, 0], [-.045, 0], [.045, 0], [0, -.045], [0, .045]];
+      // Navigation.clear's third argument is a horizontal radius, not height.
+      // Use a narrow roof contact check; the ground-sized radius can rule out
+      // every seat beside a building or another parked vehicle.
+      const roofClear = (point) => clear(point.x, point.z, .04);
+      const cargoAllowance = Math.max(.02, footHeight() - roofY + .02);
       const clearSegment = (fromU, fromW, toU, toW) => {
         const count = Math.max(1, Math.ceil(Math.hypot(toU - fromU, toW - fromW) / .06));
         for (let i = 1; i <= count; i++) {
           const x = fromU + (toU - fromU) * i / count;
           const z = fromW + (toW - fromW) * i / count;
           const point = climbPoint(vehicle, x, z);
-          if (!clear(point.x, point.z, roofY) || footClearance.some(([du, dw]) => roofCargoHeight(vehicle, x + du, z + dw) > .02)) return false;
+          if (!roofClear(point) || footClearance.some(([du, dw]) => roofCargoHeight(vehicle, x + du, z + dw) > cargoAllowance)) return false;
         }
         return true;
       };
@@ -1235,7 +1308,7 @@ export function createStreetPlayer({
           let distance = Math.hypot(targetU - u, along - w);
           if (distance > maxDistance || (best && distance >= best.distance)) continue;
           const legs = climbPoint(vehicle, side * Math.max(half + height * .48, vehicle.width / 2 + .08), along);
-          if (!clear(legs.x, legs.z, roofY - height * .5) ||
+          if (!roofClear(legs) || roofCargoHeight(vehicle, targetU, along) > .02 ||
               traffic.some(other => other !== vehicle && !other.remove &&
                 pedClearance(other, other.x, other.z, other.a, legs.x, legs.z) < 0)) continue;
           let nextU = targetU, nextW = along;
@@ -1253,7 +1326,7 @@ export function createStreetPlayer({
           const supportU = side * (half - Math.min(height * .9, half * 1.3));
           const support = climbPoint(vehicle, supportU, along);
           const foldedSupport = bus && roofCargoHeight(vehicle, supportU, along) <= .02 &&
-            clear(support.x, support.z, roofY) ? { ...support, y: roofHeight(vehicle, supportU, along) } : null;
+            roofClear(support) ? { ...support, y: roofHeight(vehicle, supportU, along) } : null;
           const handSupports = [-1, 1].map(handSide => {
             const handAlong = C(along + handSide * side * height * .42, rear + .10, front - .10);
             // Near a roof corner, trade room beside the hip for room behind it.

@@ -4,7 +4,7 @@ import { createVenusJumpPose } from './venus-jump-pose.js?v=roof-gap-leap-v1';
 import { createPlayerGamepadInput } from './player-gamepad.js';
 import { createWalkFootsteps } from './walk-footsteps.js';
 import { createVenusProcessionPose } from './venus-procession-pose.js';
-import { createVenusSquatPose } from './venus-squat-pose.js?v=squat-knee-contact-v1';
+import { createVenusSquatPose } from './venus-squat-pose.js?v=random-squat-head-scan-v1';
 import { playerFootprint } from './character-contacts.js';
 import { createVenusHeadTracker, resolveHeadNeckBones, clipTargetsBoneRotation } from './venus-head-tracking.js?v=street-awareness-v1';
 import { createIdiaMetalGlints, jewelryMeshes, shoeMeshes, legFootFocusFactor } from '/episode-one/idia-metal-glints.js?v=shoe-flares-v1';
@@ -38,7 +38,7 @@ const movementKeys = new Map([
   ['KeyD', 'right'], ['ArrowRight', 'right'],
 ]);
 
-export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world, camera, controls, groundLevel, silverEnvMap, createMetalEnvMap, applyRimGlow, applyCastFill, cupidColor, reducedMotion = () => false, allowed, canMove, ownsCamera = () => true, street, roofCargoHeight, jumpBoost, isEncircled = () => false, getThreatContext = null, getAmbientTargets, contacts, onRelocate, status, onTravel, onHeelStrike, onRoofKnock, onGumSound, onGameplayAction, onInputDevice, onTutorialSkip, style, visuals = () => true }) {
+export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world, camera, controls, groundLevel, silverEnvMap, createMetalEnvMap, applyRimGlow, applyCastFill, cupidColor, reducedMotion = () => false, allowed, canMove, ownsCamera = () => true, cameraOcclusion = () => null, street, roofCargoHeight, jumpBoost, isEncircled = () => false, getThreatContext = null, getAmbientTargets, contacts, onRelocate, status, onTravel, onHeelStrike, onRoofKnock, onGumSound, onGameplayAction, onInputDevice, onTutorialSkip, style, visuals = () => true }) {
   const root = new THREE.Group();
   root.visible = false;
   world.add(root);
@@ -185,6 +185,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
   let requested = false;
   let requestId = 0;
   let character;
+  let cameraOcclusionFallback = false;
   function syncMotionHeight() {
     const scaledHeight = (character?.height ?? PLAYER_HEIGHT) / street.scale;
     motion.setActorHeight?.(scaledHeight);
@@ -972,7 +973,16 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
 
   function followCamera(step) {
     syncMotionHeight();
-    const view = motion.camera(step);
+    const occlusion = cameraOcclusion() || {};
+    const view = motion.camera(step, [], {
+      mode: occlusion.occlusionMode,
+      responsiveness: occlusion.cameraResponsiveness,
+      minimumDistance: occlusion.cameraMinimumDistance,
+      smoothing: occlusion.cameraSmoothing,
+      obstructionTolerance: occlusion.cameraObstructionTolerance,
+      recoverySpeed: occlusion.cameraRecoverySpeed,
+    });
+    cameraOcclusionFallback = Boolean(view.occlusionFallback);
     const fov = THREE.MathUtils.radToDeg(2 * Math.atan(284 / (motion.perspective === 'third' ? 570 : 650))) + 35 * (view.tight ?? 0);
     if (camera.fov !== fov) {
       camera.fov = fov;
@@ -1267,6 +1277,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
     clearProcessionPose,
     start, stop, update, switchPlayer, preparePlayer, relocate, poseForCinematic, poseForBriefingMotorcycle, clearBriefingRidePose, clearInput, followCamera, getGameplayCameraPose, facePosition, triggerJump, completeEntranceCamera,
     get footprint() { return character?.footprint; },
+    get cameraOcclusionFallback() { return cameraOcclusionFallback; },
     get variant() { return character?.variant; },
     get height() { return character?.height ?? PLAYER_HEIGHT; },
     get loadPercent() { return loadPercent; },

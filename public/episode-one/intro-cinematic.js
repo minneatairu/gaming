@@ -1401,38 +1401,23 @@ export function createIntroCinematic({
 
     const portraitH = measureVenusPortraitBounds(cut);
 
-    // Intimate three-quarter facial tracking close-up, 40° from her frontal axis on her left side.
-    // Glides smoothly with her stride while keeping her face framed on the right and clean space on the left for the title.
+    // Backed-off three-quarter portrait tracking her stride in the center of the frame.
     const portraitYaw = stage.facingYaw + (40 * Math.PI / 180);
-    // Slightly backed-off facial portrait framing: gives comfortable breathing room around chin, earrings, mouth/bubble, eyes, crown, and upper shoulders inside letterbox bars.
-    const distance = portraitH * 0.46;
-    const targetY = venusPortraitTopY - portraitH * 0.195;
-    // Slightly below eye level, looking gently upward by approximately five degrees.
-    const camY = targetY - portraitH * 0.041;
+    const distance = portraitH * 0.72;
+    const targetY = venusPortraitTopY - portraitH * 0.27;
+    const camY = targetY - portraitH * 0.066;
 
-    const fov = 26;
-    const vp = typeof viewport === 'function' ? viewport() : null;
-    const aspect = vp && vp.width > 0 && vp.height > 0
-      ? Math.max(0.75, Math.min(2.2, vp.width / vp.height))
-      : 16 / 9;
-    const halfW = distance * Math.tan((fov * Math.PI) / 360) * aspect;
-    // Shift look-at screen-left so Venus sits comfortably toward the right side of the frame,
-    // opening clean negative space on the left for the Meet Venus title.
-    const rightFraction = aspect >= 1.15 ? 0.34 : 0.16;
-    const leftShift = Math.min(portraitH * 0.115, halfW * rightFraction);
-
-    const rightX = Math.cos(portraitYaw);
-    const rightZ = -Math.sin(portraitYaw);
+    const fov = 30;
 
     desiredTarget.set(
-      venusPortraitAnchor.x - rightX * leftShift,
+      venusPortraitAnchor.x,
       targetY,
-      venusPortraitAnchor.z - rightZ * leftShift,
+      venusPortraitAnchor.z,
     );
     desiredCam.set(
-      venusPortraitAnchor.x + Math.sin(portraitYaw) * distance - rightX * (leftShift * 0.28),
+      venusPortraitAnchor.x + Math.sin(portraitYaw) * distance,
       camY,
-      venusPortraitAnchor.z + Math.cos(portraitYaw) * distance - rightZ * (leftShift * 0.28),
+      venusPortraitAnchor.z + Math.cos(portraitYaw) * distance,
     );
 
     street?.setCinematicSightline?.(desiredCam, venusPos, 2.2);
