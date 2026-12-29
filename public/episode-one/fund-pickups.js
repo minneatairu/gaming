@@ -1,7 +1,7 @@
 const radius = 1.5;
 const CUPID_REMOVE_DURATION = 0.55;
 
-export function createFundPickups(THREE, world, groundLevel, sceneRoot, camera, lots, positions, onCollect, onBatch, onNearby, validIds = null, { automaticCollection = true } = {}) {
+export function createFundPickups(THREE, world, groundLevel, sceneRoot, camera, lots, positions, onCollect, onBatch, onNearby, validIds = null, { automaticCollection = true, highlightTutorialTarget = false } = {}) {
   const geometry = new THREE.SphereGeometry(radius, 24, 16);
   const material = new THREE.MeshStandardMaterial({
     color: 0xffd352, emissive: 0xff9500, emissiveIntensity: 0.6, roughness: 0.25,
@@ -187,7 +187,7 @@ export function createFundPickups(THREE, world, groundLevel, sceneRoot, camera, 
             onNearby?.(lot);
           } else if (distance > 13.5) nearby = false;
         }
-        const announced = announcing === lot.id;
+        const announced = highlightTutorialTarget && announcing === lot.id;
         const near = distance <= 11.5 || announced || sphere === hoveredSphere;
         if (!near && !label.classList.contains('near')) continue;
         if (near) {

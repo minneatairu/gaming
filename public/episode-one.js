@@ -1,7 +1,7 @@
 import { createChapterTimer, renderChapterTimer, CHAPTER_ONE_TIME_LIMIT_SECONDS } from '/episode-one/chapter-timer.js?v=chapter-one-limit-v1';
 import { createPowerSupplyHistory } from '/episode-one/power-supply-history.js';
 import { createTutorialScenario } from '/episode-one/tutorial-scenario.js?v=four-stage-v1';
-import { createGameplayTutorial, renderTutorialState } from '/episode-one/gameplay-tutorial.js?v=radio-copy-v1';
+import { createGameplayTutorial, renderTutorialState } from '/episode-one/gameplay-tutorial.js?v=chapter-hud-v1';
 import { createCinematicTextAudio } from '/episode-one/cinematic-text-audio.js?v=epic-v2';
 import { createGumAudio } from '/episode-one/gum-audio.js?v=realistic-pop-only';
 import { createBblCinematic } from '/episode-one/bbl-cinematic.js?v=realistic-door-v1';
@@ -18,7 +18,7 @@ import { createCupidEncirclementAudio } from '/episode-one/cupid-encirclement-au
 import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js?v=powered-intro-v1';
 import { createStreetAudio } from '/episode-one/street-audio.js';
 import { publishRestitutionPaPose } from '/episode-one/restitution-pa-audio.js?v=restitution-pa-v1';
-import { createIgunStreet } from '/episode-one/igun-street.js?v=roof-seat-search-v1';
+import { createIgunStreet } from '/episode-one/igun-street.js?v=horn-yield-v1';
 import { attachMinimapCartography, computeWaypointEdgeIndicator } from '/episode-one/minimap-cartography.js?v=font-restored-v1';
 import { createTacticalMap } from '/episode-one/tactical-map.js?v=font-restored-v1';
 import { createHeelClick } from '/episode-one/heel-click.js?v=foot-contacts-v2';
@@ -27,7 +27,7 @@ import { createPopulation } from '/episode-one/population.js?v=hud-hierarchy-v1'
 import { readPreferences, volume } from '/episode-one/preferences.js?v=nepa';
 import { setupSettings } from '/episode-one/settings.js?v=radio-volume-v2';
 import { separateCupids } from '/episode-one/cupid-collisions.js?v=street';
-import { createFundPickups } from '/episode-one/fund-pickups.js?v=readable-prompt-stack-v1';
+import { createFundPickups } from '/episode-one/fund-pickups.js?v=proximity-label-v1';
 import { characterShadow } from '/episode-one/character-shadow.js';
 import { createMetalEnvironment, addCupidLighting, applySceneToneMapping, DESKTOP_GROUND_LEVEL } from '/episode-one/scene-look.js?v=nepa-fill';
 import { createIdiaShadowFollow } from '/episode-one/idia-shadow-follow.js?v=20261018';
@@ -35,7 +35,7 @@ import { createCupidFinishes, finishCupidMesh, chooseCupidColor, chooseOrangeCup
 import { createStylePreview } from '/episode-one/style-preview.js?v=orbit-hint-v1';
 import { createVenusStyle } from '/episode-one/venus-style.js?v=compact-panel-v2';
 import { createPlayerMenu } from '/episode-one/player-menu.js?v=focus-guard-v1';
-import { createIdiaPlayer, MODEL_URL, Q_MODEL_URL } from '/episode-one/idia-player.js?v=roof-seat-search-v1';
+import { createIdiaPlayer, MODEL_URL, Q_MODEL_URL } from '/episode-one/idia-player.js?v=articulated-flip-v1';
 import { createInteractionPromptController } from '/episode-one/interaction-prompts.js?v=readable-prompt-stack-v1';
 import { createStarredBronzesStore, starIconSvg, resolveBronzeThumbnail } from '/episode-one/starred-bronzes.js?v=starred-bronzes-v1';
 import { sb2ColorPresets } from '/episode-one/sb2-presets.js?v=sb2-characters-v1';
@@ -4058,10 +4058,16 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
             chapterTwoPending = false;
             chapterTwoStarted = true;
             if (chapterTwoTitle) {
+                sceneRoot.dataset.chapterTwoIntro = 'true';
+                window.dispatchEvent(new Event('venus-chapter-intro'));
                 chapterTwoTitle.hidden = false;
                 chapterTwoTitle.style.animationPlayState = isPaused ? 'paused' : 'running';
                 cinematicTextAudio.play('mission', 'chapter-two');
-                sceneTimeout(() => { chapterTwoTitle.hidden = true; }, 3200);
+                sceneTimeout(() => {
+                    chapterTwoTitle.hidden = true;
+                    delete sceneRoot.dataset.chapterTwoIntro;
+                    if (!gameOver) window.dispatchEvent(new Event('venus-mission-start'));
+                }, 3200);
             }
             if (!isPaused && !isInfoModalOpen()) {
                 resumeAudioContext();
@@ -5061,7 +5067,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
                 tutorial,
                 ensurePickups: () => {
                     updateFundPickups ??= createFundPickups(THREE, rotatingWorld, GROUND_LEVEL, sceneRoot, camera, auctionLots, street.pickupPositions,
-                        attemptAuctionPickup, undefined, null, auctionChances.valid.map(lot => lot.id), { automaticCollection: false });
+                        attemptAuctionPickup, undefined, null, auctionChances.valid.map(lot => lot.id), { automaticCollection: false, highlightTutorialTarget: true });
                 },
                 chooseTarget: () => {
                     const player = idiaPlayer.visibleModel.position;

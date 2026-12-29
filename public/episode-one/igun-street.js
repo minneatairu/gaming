@@ -1,6 +1,6 @@
 import { placeRearParking } from './rear-parking.js';
-import { createCupidTraffic } from './cupid-traffic.js';
-import { createStreetPlayer } from './street-player.js?v=roof-seat-search-v1';
+import { createCupidTraffic } from './cupid-traffic.js?v=horn-yield-v1';
+import { createStreetPlayer } from './street-player.js?v=seat-hand-clearance-v1';
 import { createStreetNavigation } from './street-navigation.js?v=architecture-collision-v1';
 
 // Environment pass adapted from Igun Street Two Salon Posters.
@@ -6222,6 +6222,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
         route: null,
         wait: 0,
         cooldown: 0,
+        hornUntil: 0,
         nextPark: rand(10, 28),
         lightsOff: false,
         remove: false,
@@ -6650,6 +6651,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     v.wait = 0;
     v.cooldown = rand(3.2, 7.8);
     horns++;
+    v.hornUntil = clock + 3;
     audio?.horn(v);
   }
   function stepPath(v, r, dt, target, acceleration = 2.2) {
@@ -6902,6 +6904,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
           Math.sqrt(5 * Math.max(0, gap - 1)),
           Math.max(0, (lead.dir === v.dir && !lead.route ? lead.v : 0) + (gap - 1.2) * 0.9),
         );
+      const leadGap = gap;
       let pg = pedAhead(v),
         actual = pedAhead(v, false);
       if (Number.isFinite(pg)) {
@@ -6920,35 +6923,31 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
         target = Math.min(target, Math.sqrt(4 * d));
         gap = Math.min(gap, d + 0.8);
       }
-      if (
-        v.state === 'cruise' &&
-        !Number.isFinite(pg) &&
-        lead &&
-        lead.v < 0.7 &&
-        gap < 8 &&
-        !v.retire &&
-        clock >= (v.nextPass ?? 0) &&
-        v.z > near + 12 &&
-        v.z < far - 16
-      ) {
-        for (const x of [v.dir * 3.65, v.dir * 4.5, -v.lane, -v.dir * 3.4]) {
-          const end = v.z + v.dir * Math.max(5, gap + lead.length + v.length + 4);
-          const approach = Math.min(5, Math.max(2, gap - 0.25));
-          const overtake = path([
-            [v.x, v.z],
-            [x, v.z + v.dir * approach],
-            [x, end],
-            [v.lane, end + v.dir * 5],
-          ], 2);
-          if (!freePath(v, overtake)) continue;
-          v.path = overtake;
-          v.state = 'pass';
-          break;
-        }
-        if (!v.path) v.nextPass = clock + 0.5;
-        if (v.path) continue;
-      }
       const gate = v.dir === 1 ? far : near;
+      if (v.state === 'cruise' && lead && lead.v < .7 && leadGap < 8 && !v.retire &&
+          clock >= (v.nextPass ?? 0)) {
+        const end = v.z + v.dir * Math.max(5, leadGap + lead.length + v.length + 2);
+        const rejoin = end + v.dir * 4.5;
+        // A pass is allowed near the entrance if it finishes before the
+        // turnaround. Only pedestrians on the proposed route can veto it.
+        if ((gate - rejoin) * v.dir > 1.5) {
+          const approach = Math.min(5, Math.max(1.4, leadGap - .2));
+          for (const x of [v.dir * 3.65, v.dir * 4.5, -v.lane, -v.dir * 3.4]) {
+            const overtake = path([
+              [v.x, v.z],
+              [x, v.z + v.dir * approach],
+              [x, end],
+              [v.lane, rejoin],
+            ], 2);
+            if (!safePedPath(v, overtake)) continue;
+            v.path = overtake;
+            v.state = 'pass';
+            break;
+          }
+        }
+        if (v.path) continue;
+        v.nextPass = clock + .5;
+      }
       const distanceToGate = (gate - v.z) * v.dir;
       const turnaroundBusy = distanceToGate < 16 &&
         traffic.some(other => other !== v && !other.remove && other.route?.turnaroundGate === gate);
@@ -8212,7 +8211,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
         if (activeCashVehicle) followWithCollectionVehicle(dt / steps, activeCashVehicle);
       }
     }
-    if (guards.length) cupidTraffic.predict(traffic);
+    if (guards.length) cupidTraffic.predict(traffic, clock, v => departureSignals.get(v)?.path);
   }
   function frame(scene, camera, actor, reduced = false, guards = [], animateTicker = false, environmentalSpeed = 1) {
     const now = performance.now();

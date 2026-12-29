@@ -7633,7 +7633,13 @@ dialog#tactical-map-dialog:not([open]) {
 .nepa-lightbulb { width: 18px; height: 18px; flex: none; transition: color 300ms ease, filter 300ms ease; }
 .nepa-lightbulb[data-powered="true"] { color: #fed959; filter: drop-shadow(0 0 4px rgb(254 217 89 / 50%)); }
 .nepa-lightbulb[data-powered="false"] { color: #888; filter: none; }
-/* Freestanding chapter typography: presentation never pauses or blocks gameplay. */
+/* Give the chapter typography its own beat before revealing the gameplay HUD. */
+.episode-one:is([data-mission-start="title"], [data-chapter-two-intro="true"]) :is(
+    #episode-hud, [data-tutorial-hud], #controls-container, #street-read-prompt,
+    #scene-status-notice, #idia-player-status, #cupid-performance-notice,
+    .game-disclaimer, .game-notices, .bronze-price
+) { display: none !important; }
+
 #mission-start[hidden], #chapter-two-title[hidden], #fund-decision[hidden] { display: none; }
 #mission-start, #chapter-two-title {
     position: absolute; inset: 0; z-index: 430; margin: 0;

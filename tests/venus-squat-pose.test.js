@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { createVenusJumpPose } from '../public/episode-one/venus-jump-pose.js';
 import { createVenusSquatPose } from '../public/episode-one/venus-squat-pose.js';
 
 // Minimal Three.js Vector3 / Quaternion / Object3D math stub for deterministic skeleton unit tests.
@@ -13,6 +14,7 @@ class Vector3 {
   sub(v) { this.x -= v.x; this.y -= v.y; this.z -= v.z; return this; }
   addScaledVector(v, s) { this.x += v.x * s; this.y += v.y * s; this.z += v.z * s; return this; }
   multiplyScalar(s) { this.x *= s; this.y *= s; this.z *= s; return this; }
+  lerp(v, t) { return this.addScaledVector(v.clone().sub(this), t); }
   distanceTo(v) { return this.clone().sub(v).length(); }
   lengthSq() { return this.x * this.x + this.y * this.y + this.z * this.z; }
   length() { return Math.sqrt(this.lengthSq()); }
@@ -142,6 +144,7 @@ class Node {
   }
   getWorldPosition(out) { return out.copy(this._worldPos); }
   getWorldQuaternion(out) { return out.copy(this._worldQuat); }
+  worldToLocal(point) { return point.sub(this._worldPos).applyQuaternion(this._worldQuat.clone().invert()); }
 }
 
 const THREE_STUB = { Vector3, Quaternion };
@@ -277,5 +280,37 @@ test('reclining raises one knee and braces both hands behind Venus', () => {
   for (const hand of [bones.handL, bones.handR]) {
     assert.ok(position(hand).z < position(bones.hips).z);
     assert.ok(position(hand).y < .18, JSON.stringify(position(hand)));
+  }
+});
+
+test('front and back flips draw the heels close to the hips before opening for contact', () => {
+  const THREE = { ...THREE_STUB, MathUtils: {
+    smoothstep(value, min, max) {
+      const t = Math.max(0, Math.min(1, (value - min) / (max - min)));
+      return t * t * (3 - 2 * t);
+    },
+  } };
+  for (const flipDirection of ['front', 'back']) {
+    const { root, character, bones } = buildVenusBipedRig();
+    const visual = character.motionVisual;
+    const pose = createVenusJumpPose(THREE, root, visual);
+    const measure = flipProgress => {
+      pose.restore();
+      visual.quaternion.setFromAxisAngle(new Vector3(1, 0, 0), 0);
+      visual.position.set(0, 0, 0);
+      pose.apply({ delta: .025, airborne: true, vy: 0, speed: 0, flipDirection, flipProgress });
+      root.updateMatrixWorld();
+      const hip = bones.hips.getWorldPosition(new Vector3());
+      const heels = [bones.footL, bones.footR].map(foot => hip.distanceTo(foot.getWorldPosition(new Vector3())));
+      return { reach: (heels[0] + heels[1]) / 2, axis: visual.quaternion.x };
+    };
+    const takeoff = measure(.1);
+    const tucked = measure(.51);
+    const opening = measure(.91);
+    assert.ok(tucked.reach < takeoff.reach * .65);
+    assert.ok(opening.reach > tucked.reach * 1.6);
+    assert.ok(tucked.axis * (flipDirection === 'front' ? 1 : -1) > .9);
+    assert.deepEqual(root.position, new Vector3());
+    assert.equal(root.quaternion.x, 0);
   }
 });

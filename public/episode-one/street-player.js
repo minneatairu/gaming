@@ -733,9 +733,11 @@ export function createStreetPlayer({
           const support = climbPoint(vehicle, supportU, along);
           const foldedSupport = bus && roofCargoHeight(vehicle, supportU, along) <= .02 &&
             clear(support.x, support.z, roofY) ? { ...support, y: roofHeight(vehicle, supportU, along) } : null;
-          const handInset = Math.min(height * .18, half * .55);
           const handSupports = [-1, 1].map(handSide => {
-            const handAlong = C(along + handSide * side * height * .28, rear + .10, front - .10);
+            const handAlong = C(along + handSide * side * height * .42, rear + .10, front - .10);
+            // Near a roof corner, trade room beside the hip for room behind it.
+            const sideRoom = Math.abs(handAlong - along);
+            const handInset = Math.min(half * 1.45, height * .28 + Math.max(0, height * .36 - sideRoom));
             const handU = side * (half - handInset);
             return { ...climbPoint(vehicle, handU, handAlong), y: roofHeight(vehicle, handU, handAlong) };
           });

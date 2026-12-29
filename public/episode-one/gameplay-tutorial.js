@@ -15,7 +15,7 @@ export function createGameplayTutorial({ getStorage = () => globalThis.localStor
   let targetId = null, announcementError = '', nearBronze = false, feedbackTime = 0, evadeTravel = 0, evadeTime = 0, threatInitialDistance = null, threatTime = 0;
   let lesson = 'listen', replaying = false;
   let startPhase = 'idle', startRemaining = 0, releasedThisTick = false;
-  function suspended() { return status === 'active'; }
+  function suspended() { return status === 'active' || startPhase === 'title'; }
   function startMission() {
     if (startPhase === 'title' || startPhase === 'playing') return false;
     startPhase = 'title'; startRemaining = 3.2; releasedThisTick = true; publish(); return true;
@@ -36,7 +36,7 @@ export function createGameplayTutorial({ getStorage = () => globalThis.localStor
     publish();
   }
   function snapshot() {
-    return { status, active: status === 'active', revealedHud: [...revealed], stage, exercise: stage === 1 ? exercises[exerciseIndex] : lesson, inputMode, targetId, announcementError, replaying, startPhase, suspended: suspended(), missionReady: startPhase === 'title' || startPhase === 'playing', handoff: startPhase === 'title', promptVisible: status === 'active' && transition !== 'out' && stage <= 4 };
+    return { status, active: status === 'active', revealedHud: [...revealed], stage, exercise: stage === 1 ? exercises[exerciseIndex] : lesson, inputMode, targetId, announcementError, replaying, startPhase, suspended: suspended(), missionReady: startPhase === 'playing', handoff: startPhase === 'title', promptVisible: status === 'active' && transition !== 'out' && stage <= 4 };
   }
   function publish() { onChange(snapshot()); }
   function storedOutcome() {
@@ -113,7 +113,11 @@ export function createGameplayTutorial({ getStorage = () => globalThis.localStor
       releasedThisTick = false;
       if (startPhase === 'title' && delta > 0) {
         startRemaining -= delta;
-        if (startRemaining <= 1e-8) { startPhase = 'playing'; publish(); }
+        if (startRemaining <= 1e-8) {
+          startPhase = 'playing';
+          releasedThisTick = true;
+          publish();
+        }
       }
       if (status !== 'active' || !(delta > 0)) return;
       if (stage === 3 && feedbackTime > 0) {

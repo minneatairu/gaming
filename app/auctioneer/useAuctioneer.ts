@@ -175,6 +175,7 @@ export function useAuctioneer(onEnd?: () => void, options?: UseAuctioneerOptions
   async function read(id: string, request: { tutorial?: boolean; resumeAt?: number } = {}) {
     const root = document.querySelector('.episode-one');
     const inTutorial = enableOutdoorPa && (root?.getAttribute('data-tutorial-active') === 'true' || root?.getAttribute('data-mission-suspended') === 'true');
+    if (enableOutdoorPa && root?.getAttribute('data-chapter-two-intro') === 'true') return;
     if (tutorialLocked.current && !request.tutorial) return;
     if (request.tutorial && (root?.getAttribute('data-tutorial-active') !== 'true' || root?.getAttribute('data-tutorial-stage') !== '2' || root?.getAttribute('data-tutorial-bronze') !== id)) return;
     if (inTutorial && !request.tutorial) return;

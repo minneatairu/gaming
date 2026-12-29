@@ -276,6 +276,14 @@ export function createVenusJumpPose(THREE, root, visual) {
         hipTarget.y += thighLength * .36;
         hipTarget.addScaledVector(outward.clone().applyQuaternion(root.getWorldQuaternion(q())), -thighLength * .08);
         hips.position.lerp(hips.parent.worldToLocal(hipTarget), seatBlend);
+        // Bring the shoulders above the rear supports before solving the arms.
+        const pitchAxis = lateral.clone().applyQuaternion(root.getWorldQuaternion(q()));
+        for (const [bone, pitch] of [[lowerSpine, -.18], [chest, -.14]]) {
+          if (!bone) continue;
+          if (!saved.has(bone)) saved.set(bone, bone.quaternion.clone());
+          const parentAxis = pitchAxis.clone().applyQuaternion(bone.parent.getWorldQuaternion(q()).invert());
+          bone.quaternion.premultiply(q().setFromAxisAngle(parentAxis, pitch * seatBlend));
+        }
         chains.forEach((c, i) => {
           const hip = root.worldToLocal(c.thigh.getWorldPosition(v()));
           const center = root.worldToLocal(hips.getWorldPosition(v()));
@@ -314,11 +322,11 @@ export function createVenusJumpPose(THREE, root, visual) {
           const striking = chain === knockingArm;
           const wrist = palm.clone();
           // The contact point is on the roof; the wrist and cuff sit above it.
-          wrist.y += thighLength * (.12 + (striking ? roofKnockLift(knock.time) : 0));
-          const elbowPole = side.clone().addScaledVector(seatedForward, -.38);
+          wrist.y += thighLength * (.17 + (striking ? roofKnockLift(knock.time) : 0));
+          const elbowPole = side.clone().addScaledVector(seatedForward, -.58);
           reachPoint(chain.arm, chain.forearm, chain.hand, wrist, elbowPole, seatBlend);
           saved.set(chain.hand, chain.hand.quaternion.clone());
-          const fingers = seatedForward.clone().addScaledVector(side, .18);
+          const fingers = seatedForward.clone().multiplyScalar(.35).addScaledVector(side, .8);
           fingers.y = -.18;
           aim(chain.hand, chain.finger, fingers, seatBlend * .85);
           if (striking && knock.strike !== null) onKnock?.(palm, knock.strike);
@@ -400,10 +408,10 @@ export function createVenusJumpPose(THREE, root, visual) {
       if (flipProgress > 0 && flipProgress < 1) {
         const back = flipDirection === 'back';
         const smooth = THREE.MathUtils.smoothstep;
-        const windup = smooth(flipProgress, 0, .10) * (1 - smooth(flipProgress, .16, .32));
-        const tuck = smooth(flipProgress, back ? .16 : .08, back ? .38 : .29)
-          * (1 - smooth(flipProgress, .68, .91));
-        const open = smooth(flipProgress, .70, .91) * (1 - smooth(flipProgress, .94, 1));
+        const windup = smooth(flipProgress, 0, .12) * (1 - smooth(flipProgress, .17, .34));
+        const tuck = smooth(flipProgress, back ? .15 : .09, back ? .36 : .29)
+          * (1 - smooth(flipProgress, .69, .93));
+        const open = smooth(flipProgress, .72, .91) * (1 - smooth(flipProgress, .95, 1));
         const frame = root.getWorldQuaternion(q());
         const bend = (bone, amount) => {
           if (!bone) return;
@@ -412,9 +420,10 @@ export function createVenusJumpPose(THREE, root, visual) {
             .applyQuaternion(bone.parent.getWorldQuaternion(q()).invert());
           bone.quaternion.premultiply(q().setFromAxisAngle(axis, amount));
         };
-        bend(lowerSpine, (back ? -.18 : .24) * windup + .32 * tuck);
-        bend(chest, (back ? -.24 : .28) * windup + .36 * tuck);
-        bend(head, -.14 * tuck);
+        bend(hips, (back ? -.12 : .14) * windup + .16 * tuck);
+        bend(lowerSpine, (back ? -.22 : .28) * windup + .30 * tuck);
+        bend(chest, (back ? -.28 : .25) * windup + .34 * tuck);
+        bend(head, (back ? -.10 : .12) * windup + .19 * tuck);
 
         chains.forEach((c, i) => {
           const side = i ? -1 : 1;
@@ -422,14 +431,14 @@ export function createVenusJumpPose(THREE, root, visual) {
           aim(c.arm, c.forearm, v().set(side * .18, back ? 1 : .16, back ? .18 : 1), windup);
           aim(c.forearm, c.hand, v().set(side * .12, back ? .88 : -.28, .64), windup);
           // Bring the knees toward the chest and fold the heels beneath the pelvis.
-          aim(c.thigh, c.shin, v().set(side * .16, .84, .61), tuck);
-          aim(c.shin, c.foot, v().set(side * .04, -.61, -.79), tuck);
+          aim(c.thigh, c.shin, v().set(side * .17, i ? .74 : .83, i ? .67 : .56), tuck);
+          aim(c.shin, c.foot, v().set(side * .06, i ? -.58 : -.66, i ? -.81 : -.74), tuck);
           if (tuck > .01 && c.thigh && c.shin && c.arm && c.forearm && c.hand) {
             root.updateMatrixWorld(true);
             const hip = root.worldToLocal(c.thigh.getWorldPosition(v()));
             const knee = root.worldToLocal(c.shin.getWorldPosition(v()));
             const thighLength = hip.distanceTo(knee);
-            const wrist = knee.add(v().set(side * .16, -.17, .12).multiplyScalar(thighLength));
+            const wrist = knee.add(v().set(side * .19, i ? -.26 : -.18, .15).multiplyScalar(thighLength));
             reachPoint(c.arm, c.forearm, c.hand, wrist, v().set(side, -.4, -.15), tuck * .9);
           }
           // Keep a soft bend as the feet return beneath the body.
@@ -437,6 +446,24 @@ export function createVenusJumpPose(THREE, root, visual) {
           aim(c.shin, c.foot, v().set(0, -1, -.28), open * .9);
           aim(c.arm, c.forearm, v().set(side * .72, -.58, .48), open * .72);
         });
+
+        // Speed up as the limbs pull in and slow as they open. Rotate the
+        // visual rig about the posed body, excluding the hair and shoes.
+        const phase = flipProgress + (back ? -.13 : .13) * flipProgress * (1 - flipProgress);
+        const fullTurn = Math.PI * 2;
+        const turn = fullTurn * phase - .82 * Math.sin(fullTurn * phase);
+        const centerBone = hips || chains[0].thigh || chest;
+        if (centerBone) {
+          root.updateMatrixWorld(true);
+          const center = centerBone.getWorldPosition(v());
+          if (chest && chest !== centerBone) center.lerp(chest.getWorldPosition(v()), .32);
+          for (const chain of chains) {
+            if (chain.shin) center.lerp(chain.shin.getWorldPosition(v()), tuck * .11);
+          }
+          visual.worldToLocal(center);
+          visual.quaternion.setFromAxisAngle(v().set(1, 0, 0), back ? -turn : turn);
+          visual.position.add(center.clone().sub(center.applyQuaternion(visual.quaternion)));
+        }
       }
 
     },

@@ -37,3 +37,18 @@ test('CUPID makes room before a parked vehicle pulls out', () => {
   }
   assert.ok(p.x > 3);
 });
+
+test('a CUPID steps aside for a horn even when another stopped car projects into the escape lane', () => {
+  const traffic = fixture(point => point.x >= car.x);
+  const stopped = { ...car, v: 0 };
+  const adjacent = { ...stopped, x: 3.35 };
+  function sidestep(time) {
+    traffic.predict([{ ...stopped, hornUntil: 13 }, adjacent], time);
+    const position = { x: car.x, z: 5 };
+    for (let i = 0; i < 5; i++) traffic.steer({ ...position }, position, .1);
+    return position;
+  }
+  const expired = sidestep(14);
+  const responding = sidestep(10);
+  assert.ok(responding.x > expired.x + .4, "the horn clears the lane sooner despite the adjacent queue");
+});
