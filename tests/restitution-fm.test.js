@@ -170,7 +170,7 @@ describe('Restitution FM — continuous curved open brickwork and Stick No Bills
     );
   });
 
-  it('uses Stick No Bills and the matte painted warm-ivory / cobalt-blue / warm-ivory palette for Restitution FM signage', () => {
+  it('uses Stick No Bills and weathered warm-ivory / cobalt-blue paint for Restitution FM signage', () => {
     // 3D Restitution FM curved matte painted fascia
     assert.match(igunStreetSource, /fgCtx\.fillStyle = '#E9E2CF';/);
     assert.match(igunStreetSource, /fgCtx\.fillStyle = '#294D91';/);
@@ -179,7 +179,9 @@ describe('Restitution FM — continuous curved open brickwork and Stick No Bills
     assert.match(igunStreetSource, /fgCtx\.font = '700 44px "Stick No Bills"/);
     assert.match(igunStreetSource, /fgCtx\.font = '800 108px "Stick No Bills"/);
     assert.match(igunStreetSource, /fgCtx\.font = '700 30px "Stick No Bills"/);
-    assert.doesNotMatch(igunStreetSource, /fgCtx\.createLinearGradient/);
+    assert.match(igunStreetSource, /fgCtx\.createLinearGradient/);
+    assert.match(igunStreetSource, /let wearSeed = 897;/);
+    assert.doesNotMatch(igunStreetSource, /title: 'Restitution FM',\s*transcript:/);
 
     // On-screen radio HUD uses the app's default font family
     const radioHudRule = episodeCss.match(/#restitution-radio-hud\s*\{[^}]*\}/);

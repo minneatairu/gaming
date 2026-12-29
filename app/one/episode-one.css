@@ -7770,13 +7770,13 @@ dialog#tactical-map-dialog:not([open]) {
     gap: 12px; max-width: 100%; text-align: left;
 }
 .game-disclaimer {
-    margin: -2px 0 0 auto; padding: 0; width: max-content; max-width: 100%;
+    margin: -2px 0 0 auto; padding: 0; width: min(11.75rem, 100%);
     color: #d4cec5; font-family: var(--app-font); font-size: .75rem;
     font-weight: 400; line-height: 1.45; letter-spacing: 0; text-align: right;
     background: none; border: 0; box-shadow: none; animation: none; transition: none;
     pointer-events: none;
 }
-.game-disclaimer span { display: block; white-space: nowrap; }
+.game-disclaimer span { display: contents; }
 
 #tactical-map-dialog .tactical-map-heading { flex-wrap: wrap; }
 #tactical-map-dialog .tactical-map-heading #game-population { flex-basis: 100%; }
