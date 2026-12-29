@@ -1588,8 +1588,10 @@ export function createCupidEncirclement({
 
   function moveGuardToward(guard, target, maxSpeed, dt, faceAngle = null, { allowWaypoint = true } = {}) {
     const p = guard.model.position;
-    const dx = target.x - p.x;
-    const dz = target.z - p.z;
+    const wallInWay = street?.lineClear && !street.lineClear(p, target);
+    const destination = wallInWay ? (allowWaypoint ? street.waypoint(p, target) : p) : target;
+    const dx = destination.x - p.x;
+    const dz = destination.z - p.z;
     const dist = Math.hypot(dx, dz);
     let moved = 0;
     if (dist > 0.02) {
@@ -1617,7 +1619,7 @@ export function createCupidEncirclement({
             break;
           }
         }
-        if (moved === 0 && allowWaypoint && dist > 3.5 && street?.waypoint) {
+        if (moved === 0 && !wallInWay && allowWaypoint && dist > 3.5 && street?.waypoint) {
           const wp = street.waypoint(p, target);
           const wdx = wp.x - p.x;
           const wdz = wp.z - p.z;
@@ -1635,7 +1637,7 @@ export function createCupidEncirclement({
       }
     }
 
-    const desiredYaw = faceAngle !== null
+    const desiredYaw = faceAngle !== null && !wallInWay
       ? faceAngle
       : dist > 0.15
         ? Math.atan2(dx, dz)

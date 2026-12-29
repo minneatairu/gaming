@@ -64,7 +64,7 @@ test('actual tutorial handoff starts countdown after lessons or skip and replay 
   const chapterTimer = createChapterTimer();
   const root = { dataset: {}, querySelector: () => null, querySelectorAll: () => [] };
   const ctx = vm.createContext({ chapterTimer, sceneRoot: root, renderTutorialState, tutorialScenario: null,
-    replayPickups: null, wasMissionReady: false, exploring: false, clock: { getDelta() {} },
+    powerHistory: { start() {} }, streetBlackout: false, revealChapterHud() {}, replayPickups: null, wasMissionReady: false, exploring: false, clock: { getDelta() {} },
     window: { dispatchEvent() {} }, CustomEvent: class { constructor(type, options) { Object.assign(this, { type, ...options }); } } });
   const start = source.indexOf('            onChange: snapshot => {');
   const body = source.slice(start + '            onChange: snapshot => {'.length, source.indexOf('\n            },', start));
@@ -73,7 +73,8 @@ test('actual tutorial handoff starts countdown after lessons or skip and replay 
   tutorial.enter({ funded: false }); assert.equal(chapterTimer.state, 'idle');
   tutorial.enter({ funded: true });
   chapterTimer.advance(tutorial.missionDelta(100)); assert.equal(chapterTimer.remaining, 600);
-  tutorial.dismiss(); assert.equal(chapterTimer.state, 'running');
+  tutorial.dismiss(); assert.equal(chapterTimer.state, 'idle');
+  tutorial.update(3.2); assert.equal(chapterTimer.state, 'running');
   tutorial.update(.01); chapterTimer.advance(50); assert.equal(chapterTimer.remaining, 550);
   tutorial.replay(); chapterTimer.advance(tutorial.missionDelta(100));
   tutorial.dismiss(); assert.equal(chapterTimer.remaining, 550);
@@ -103,4 +104,17 @@ test('time expiration reuses real Game Over cleanup without consuming selection 
     assert.ok(['venus-game-over','audio','cue','cupids','input','interactions','dialog'].every(name => stopped.includes(name)));
     assert.equal(stopped.filter(name => name === 'venus-game-over').length, 1);
   }
+});
+
+test('countdown ticks once for each displayed second from ten through one', () => {
+  const timer = createChapterTimer({ durationSeconds: 12 });
+  const ticks = [];
+  const onTick = second => ticks.push(second);
+  timer.start();
+  for (let i = 0; i < 48; i++) {
+    timer.advance(.25, onTick);
+    timer.advance(0, onTick);
+  }
+  assert.deepEqual(ticks, [10, 9, 8, 7, 6, 5, 4, 3, 2, 1]);
+  assert.equal(timer.state, 'expired');
 });

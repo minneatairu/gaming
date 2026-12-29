@@ -1,4 +1,4 @@
-import { createChapterTimer, renderChapterTimer, CHAPTER_ONE_TIME_LIMIT_SECONDS } from '/episode-one/chapter-timer.js?v=chapter-one-limit-v1';
+import { createChapterTimer, renderChapterTimer, CHAPTER_ONE_TIME_LIMIT_SECONDS } from '/episode-one/chapter-timer.js?v=final-ten-ticks-v1';
 import { createPowerSupplyHistory } from '/episode-one/power-supply-history.js';
 import { createTutorialScenario } from '/episode-one/tutorial-scenario.js?v=four-stage-v1';
 import { createGameplayTutorial, renderTutorialState } from '/episode-one/gameplay-tutorial.js?v=chapter-hud-v1';
@@ -13,12 +13,12 @@ import { createNotifications } from '/episode-one/notifications.js?v=radio-copy-
 import { createBehaviorCoach } from '/episode-one/behavior-coach.js?v=radio-copy-v1';
 import { createMissionGuidance } from '/episode-one/mission-guidance.js?v=radio-copy-v1';
 import { createCharacterContacts } from '/episode-one/character-contacts.js?v=seated-blockade-v1';
-import { createCupidEncirclement } from '/episode-one/cupid-encirclement.js?v=quad-scale-v1';
+import { createCupidEncirclement } from '/episode-one/cupid-encirclement.js?v=veranda-routing-v1';
 import { createCupidEncirclementAudio } from '/episode-one/cupid-encirclement-audio.js?v=restitution-fm-v4';
 import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js?v=powered-intro-v1';
 import { createStreetAudio } from '/episode-one/street-audio.js';
 import { publishRestitutionPaPose } from '/episode-one/restitution-pa-audio.js?v=restitution-pa-v1';
-import { createIgunStreet } from '/episode-one/igun-street.js?v=horn-yield-v1';
+import { createIgunStreet } from '/episode-one/igun-street.js?v=veranda-routing-v1';
 import { attachMinimapCartography, computeWaypointEdgeIndicator } from '/episode-one/minimap-cartography.js?v=font-restored-v1';
 import { createTacticalMap } from '/episode-one/tactical-map.js?v=font-restored-v1';
 import { createHeelClick } from '/episode-one/heel-click.js?v=foot-contacts-v2';
@@ -35,7 +35,7 @@ import { createCupidFinishes, finishCupidMesh, chooseCupidColor, chooseOrangeCup
 import { createStylePreview } from '/episode-one/style-preview.js?v=orbit-hint-v1';
 import { createVenusStyle } from '/episode-one/venus-style.js?v=compact-panel-v2';
 import { createPlayerMenu } from '/episode-one/player-menu.js?v=focus-guard-v1';
-import { createIdiaPlayer, MODEL_URL, Q_MODEL_URL } from '/episode-one/idia-player.js?v=articulated-flip-v1';
+import { createIdiaPlayer, MODEL_URL, Q_MODEL_URL } from '/episode-one/idia-player.js?v=veranda-routing-v1';
 import { createInteractionPromptController } from '/episode-one/interaction-prompts.js?v=readable-prompt-stack-v1';
 import { createStarredBronzesStore, starIconSvg, resolveBronzeThumbnail } from '/episode-one/starred-bronzes.js?v=starred-bronzes-v1';
 import { sb2ColorPresets } from '/episode-one/sb2-presets.js?v=sb2-characters-v1';
@@ -242,7 +242,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
                 if (snapshot.missionReady && !wasMissionReady) {
                     powerHistory.start(!streetBlackout);
                     if (!exploring) chapterTimer.start();
-                    window.dispatchEvent(new CustomEvent('venus-mission-start', { detail: snapshot }));
+                    if (!snapshot.replaying) revealChapterHud();
                     clock.getDelta();
                 }
                 wasMissionReady = snapshot.missionReady;
@@ -1468,6 +1468,27 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
             source.playbackRate.value = 0.88 + Math.random() * 0.24;
             source.connect(gain).connect(masterGainNode);
             source.start();
+        }
+
+        let clockTickBuffer;
+        function playClockTick() {
+            if (audioCtx?.state !== 'running' || !masterGainNode || !globalVolume) return;
+            if (!clockTickBuffer) {
+                const rate = audioCtx.sampleRate;
+                clockTickBuffer = audioCtx.createBuffer(1, Math.ceil(rate * .075), rate);
+                const samples = clockTickBuffer.getChannelData(0);
+                for (let i = 0; i < samples.length; i++) {
+                    const t = i / rate;
+                    const snap = (Math.random() * 2 - 1) * Math.exp(-t * 420);
+                    const body = Math.sin(2 * Math.PI * 870 * t) * Math.exp(-t * 106);
+                    samples[i] = (.22 * snap + .25 * body) * Math.min(1, t * 1100);
+                }
+            }
+            const tick = trackSceneAudioNode(audioCtx.createBufferSource());
+            tick.buffer = clockTickBuffer;
+            tick.connect(masterGainNode);
+            tick.onended = () => tick.disconnect();
+            tick.start();
         }
 
         function playWrongItemCue() {
@@ -4053,6 +4074,14 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
             });
         }
 
+        function revealChapterHud() {
+            sceneRoot.dataset.chapterHudReveal = 'true';
+            sceneTimeout(() => {
+                delete sceneRoot.dataset.chapterHudReveal;
+                if (!gameOver) window.dispatchEvent(new Event('venus-mission-start'));
+            }, 2000);
+        }
+
         function resumeChapterTwoGameplay() {
             if (!chapterTwoPending || chapterTwoStarted || gameOver) return false;
             chapterTwoPending = false;
@@ -4066,9 +4095,9 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
                 sceneTimeout(() => {
                     chapterTwoTitle.hidden = true;
                     delete sceneRoot.dataset.chapterTwoIntro;
-                    if (!gameOver) window.dispatchEvent(new Event('venus-mission-start'));
+                    revealChapterHud();
                 }, 3200);
-            }
+            } else revealChapterHud();
             if (!isPaused && !isInfoModalOpen()) {
                 resumeAudioContext();
                 window.dispatchEvent(new Event('venus-resume'));
@@ -4408,7 +4437,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
             sceneTime += missionDelta;
             if (missionDelta > 0 && sceneRoot.dataset.gameplayReady === 'true') powerHistory.start(!streetBlackout);
             powerHistory.advance(missionDelta);
-            const timeExpired = chapterTimer.advance(missionDelta);
+            const timeExpired = chapterTimer.advance(missionDelta, () => playClockTick());
             updateEpisodeTimecode();
             if (timeExpired) {
                 renderChapterTimer(episodeTimecode, chapterTimer);

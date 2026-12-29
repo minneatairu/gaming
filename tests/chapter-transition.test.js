@@ -23,7 +23,7 @@ function fixture(paused = false) {
     auctionChances: { resetChances: () => 3 }, renderChances: count => calls.push(['chances', count]),
     wrongItemTimer: 42, selectionWarning: { hidden: false },
   };
-  const start = runtime.indexOf('function resumeChapterTwoGameplay()');
+  const start = runtime.indexOf('function revealChapterHud()');
   const end = runtime.indexOf('function startBblCinematic(event)', start);
   const context = vm.createContext(ctx);
   vm.runInContext(runtime.slice(start, end), context);
@@ -81,6 +81,11 @@ test('the actual cinematic exit waits for camera restoration, then presents one 
   assert.equal(f.timers.length, 1); assert.equal(f.timers[0].ms, 3200);
   f.timers[0].fn(); assert.equal(f.ctx.chapterTwoTitle.hidden, true);
   assert.equal(f.ctx.sceneRoot.dataset.chapterTwoIntro, undefined);
+  assert.equal(f.ctx.sceneRoot.dataset.chapterHudReveal, 'true');
+  assert.equal(f.calls.at(-1)[1], 'venus-resume');
+  assert.equal(f.timers[1].ms, 2000);
+  f.timers[1].fn();
+  assert.equal(f.ctx.sceneRoot.dataset.chapterHudReveal, undefined);
   assert.equal(f.calls.at(-1)[1], 'venus-mission-start');
   assert.equal(f.ctx.resumeChapterTwoGameplay(), false);
 });

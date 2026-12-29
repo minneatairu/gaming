@@ -1037,7 +1037,7 @@ test('idia-player lifts motionVisual cleanly after shoe grounding while preservi
 
   assert.match(playerSrc, /const LEVITATION_BASE_HEIGHT = 2\.75;/);
   assert.match(playerSrc, /const LEVITATION_SPIN_SPEED = 0\.85;/);
-  assert.match(playerSrc, /const levitating = isEncircled\(\) && !motion\.airborne && character\.variant !== 'walker' && character\.variant !== 'mother';/);
+  assert.match(playerSrc, /const levitating = isEncircled\(\) && !player\.ride && !motion\.airborne && character\.variant !== 'walker' && character\.variant !== 'mother';/);
   assert.match(playerSrc, /character\.motionVisual\.rotation\.y \+= levitationSpin;/);
   assert.match(playerSrc, /get footHeight\(\) \{ return root\.position\.y; \}/);
   assert.match(playerSrc, /get levitationHeight\(\) \{ return levitationOffset; \}/);

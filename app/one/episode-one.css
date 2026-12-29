@@ -3192,6 +3192,11 @@ body[data-pause-menu="open"] :is(
 }
 .prologue-kicker { padding-left: .23em; }
 .prologue-page[data-screen=title] { gap: 0; overflow-x: clip; }
+.intro-title, .mission-chapter-name {
+    font-family: "strenuous", sans-serif;
+    font-style: normal;
+    font-weight: 900;
+}
 .intro-title {
     --intro-title-top-size: min(13vw, 15dvh);
     --intro-title-bottom-scale: 1;
@@ -3200,9 +3205,6 @@ body[data-pause-menu="open"] :is(
     align-items: center;
     margin: 0;
     color: #faf4e8;
-    font-family: "strenuous", sans-serif;
-    font-style: normal;
-    font-weight: 900;
     text-transform: none;
 }
 .intro-title-lockup { display: grid; justify-items: center; }
@@ -7640,6 +7642,24 @@ dialog#tactical-map-dialog:not([open]) {
     .game-disclaimer, .game-notices, .bronze-price
 ) { display: none !important; }
 
+.episode-one[data-chapter-hud-reveal="true"] :is(
+    #episode-hud, [data-tutorial-hud], #controls-container, #street-read-prompt,
+    #scene-status-notice, #idia-player-status, #cupid-performance-notice,
+    .game-disclaimer, .game-notices
+):not(:is(#episode-hud, [data-tutorial-hud], #controls-container) *) {
+    animation: chapter-hud-reveal var(--chapter-hud-fade-duration, 650ms) ease-out backwards;
+}
+@keyframes chapter-hud-reveal {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .episode-one { --chapter-hud-fade-duration: 0s; }
+}
+[data-reduced-motion] .episode-one, .episode-one[data-reduced-motion] {
+    --chapter-hud-fade-duration: 0s;
+}
+
 #mission-start[hidden], #chapter-two-title[hidden], #fund-decision[hidden] { display: none; }
 #mission-start, #chapter-two-title {
     position: absolute; inset: 0; z-index: 430; margin: 0;
@@ -7651,7 +7671,7 @@ dialog#tactical-map-dialog:not([open]) {
     animation: mission-chapter-title 3.2s ease-in-out both;
 }
 .mission-chapter-number { font-size: clamp(.85rem, 1.6vw, 1.2rem); font-weight: 800; letter-spacing: .24em; }
-.mission-chapter-name { font-size: clamp(1.6rem, 5vw, 4.4rem); font-weight: 800; line-height: 1.1; letter-spacing: .06em; }
+.mission-chapter-name { font-size: clamp(1.6rem, 5vw, 4.4rem); line-height: 1.1; letter-spacing: .06em; }
 @keyframes mission-chapter-title {
     0%, 100% { opacity: 0; }
     15%, 75% { opacity: 1; }
