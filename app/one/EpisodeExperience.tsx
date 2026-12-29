@@ -63,9 +63,9 @@ export default function EpisodeExperience() {
       <div id="cupid-denial-layer" aria-live="polite" />
       <div id="episode-hud">
         <aside id="episode-stats" aria-label="Episode stats" hidden>
-          <div id="rb2-proximity" aria-label="RB² PROXIMITY" data-level="0">
+          <div id="rb2-proximity" aria-label="RB² Proximity" data-level="0">
             <span className="rb2-bars" aria-hidden="true">{Array.from({ length: 12 }, (_, index) => <i key={index} />)}</span>
-            <span>RB² PROXIMITY</span>
+            <span>RB² Proximity</span>
           </div>
           <div role="group" id="episode-scene-map" data-tutorial-hud="minimap" title="Open tactical map (M)" aria-label="Top-down map of Igùn Street showing roads, sidewalks, buildings, stalls, entrance arch, Restitution FM, and Quadrupedal Clinic">
             <canvas id="episode-map-canvas" className="episode-map-canvas" aria-hidden="true" />

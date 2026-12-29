@@ -49,8 +49,6 @@ export function createStreetPlayer({
     vehicleBlockTime = 0,
     vehicleLift = 0,
     vehicleBoomCap = 1;
-  let dynamicOffset = null, dynamicYaw = 0, dynamicPitch = 0;
-  let obstructionTime = 0, activeOcclusionMode = 'Transparency';
   function resetCameraBoom() {
     cameraBoom = 1;
     cameraOrbit = 0;
@@ -58,11 +56,13 @@ export function createStreetPlayer({
     vehicleBlockTime = 0;
     vehicleLift = 0;
     vehicleBoomCap = 1;
-    dynamicOffset = null;
-    obstructionTime = 0;
   }
   function recenter() {
     orbitYaw = player.a;
+    resetCameraBoom();
+  }
+  function setOrbitYaw(yaw) {
+    orbitYaw = angle(yaw);
     resetCameraBoom();
   }
   function setPerspective(mode) {
@@ -1090,71 +1090,7 @@ export function createStreetPlayer({
       tight: C(1 - distance / Math.max(.001, view.minimum), 0, 1),
     };
   }
-  function camera(dt, castBoxes = [], occlusion = {}) {
-    const mode = ['Transparency', 'Dynamic Camera', 'Hybrid'].includes(occlusion.mode)
-      ? occlusion.mode : 'Transparency';
-    if (mode !== activeOcclusionMode) {
-      activeOcclusionMode = mode;
-      obstructionTime = 0;
-      dynamicOffset = null;
-    }
-    if (mode !== 'Transparency' && perspective === 'third') {
-      const { distance, elevation } = presets[perspective];
-      const zoomFocus = 0.59 + 0.22 * C((thirdBaseDistance - distance) / (5 * cameraScale), 0, 1);
-      const focus = [player.x, player.y + humpHeight(player.x, player.z) + height * zoomFocus, player.z];
-      const minimum = Math.min(distance, Math.max(height * 1.55, 1.45 * cameraScale,
-        distance * C((occlusion.minimumDistance ?? 72) / 100, .45, .95)));
-      const candidate = (yawOffset, elevationOffset, shoulder = 0) => {
-        const view = buildCameraView(focus, orbitYaw + yawOffset,
-          C(elevation + elevationOffset, -.2, .75), distance, shoulder, castBoxes, minimum);
-        const vehicle = vehicleCameraObstruction(focus, view.end);
-        view.boom = Math.min(view.boom, vehicle.boom);
-        return view;
-      };
-      const preferred = candidate(0, 0);
-      const blocked = preferred.boom < 1 - C((occlusion.obstructionTolerance ?? 8) / 100, .02, .3);
-      obstructionTime = blocked ? obstructionTime + Math.max(0, dt) : Math.max(0, obstructionTime - Math.max(0, dt) * 2);
-      const react = obstructionTime >= C((occlusion.obstructionTolerance ?? 8) / 100, .02, .3);
-      let best = preferred, bestScore = -Infinity;
-      for (const [yaw, pitch, shoulder] of [
-        [0, 0, 0], [0, .12, 0], [0, -.08, 0],
-        [.18, .07, 0], [-.18, .07, 0],
-        [.34, .12, 0], [-.34, .12, 0],
-        [0, .18, .22 * cameraScale], [0, .18, -.22 * cameraScale],
-      ]) {
-        const view = candidate(yaw, pitch, shoulder);
-        const clearDistance = view.boom * distance;
-        const score = (clearDistance >= minimum ? 10 : 0) +
-          Math.min(clearDistance, distance) / distance * 3 -
-          Math.abs(yaw) * 1.8 - Math.abs(pitch) * 1.2 - Math.abs(shoulder) * .8;
-        if (score > bestScore) { best = view; bestScore = score; }
-      }
-      const canFrame = best.boom * distance >= minimum;
-      const selected = react && (mode === 'Dynamic Camera' || canFrame) ? best : preferred;
-      const boom = Math.max(selected.boom, minimum / distance);
-      const desired = selected.end.map((value, index) => (value - focus[index]) * boom);
-      if (!dynamicOffset) {
-        const prior = resolveCamera(castBoxes, height);
-        dynamicOffset = prior.end.map((value, index) => (value - prior.focus[index]) * cameraBoom);
-        dynamicYaw = prior.yaw;
-        dynamicPitch = prior.pitch;
-      }
-      const speed = selected === preferred
-        ? C((occlusion.recoverySpeed ?? 55) / 10, 1, 12)
-        : C((occlusion.responsiveness ?? 55) / 10, 1, 12);
-      const smooth = C((occlusion.smoothing ?? 60) / 100, 0, .9);
-      const alpha = 1 - Math.exp(-speed * (1 - smooth * .65) * Math.max(0, dt));
-      for (let i = 0; i < 3; i++) dynamicOffset[i] += (desired[i] - dynamicOffset[i]) * alpha;
-      dynamicYaw = angle(dynamicYaw + angle(selected.yaw - dynamicYaw) * alpha);
-      dynamicPitch += (selected.pitch - dynamicPitch) * alpha;
-      cameraOrbit = 0; // Keep movement aligned with the manually chosen heading.
-      const position = dynamicOffset.map((value, index) => focus[index] + value);
-      return { x: position[0], y: Math.max(cameraRadius, position[1]), z: position[2],
-        yaw: dynamicYaw, pitch: dynamicPitch,
-        distance: Math.max(minimum, Math.hypot(...dynamicOffset)), tight: 0,
-        occlusionFallback: mode === 'Hybrid' && react && !canFrame };
-    }
-    dynamicOffset = null;
+  function camera(dt, castBoxes = []) {
     const stepDt = Math.max(0, dt);
     const baseView = resolveCamera(castBoxes, height);
     cameraOrbit = 0;
@@ -1251,6 +1187,7 @@ export function createStreetPlayer({
     drag,
     zoom,
     recenter,
+    setOrbitYaw,
     setPerspective,
     footHeight,
     elevatedAbove,

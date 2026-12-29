@@ -812,7 +812,7 @@ export function createIntroCinematic({
     const bx = chosen[0];
     const bz = chosen[1];
     const lift = street?.elevation?.({ x: bx, z: bz }) ?? 0;
-    bronzeAnchor.set(bx, ground + 2.05 + lift, bz);
+    bronzeAnchor.set(bx, ground + (bronzeHead ? bronzeHead.height / 2 + 0.25 : 2.05) + lift, bz);
     bronzeStreetSide = bx >= 0 ? 1 : -1;
   }
 
@@ -1303,7 +1303,7 @@ export function createIntroCinematic({
     // Orbit slowly on the open-road side of the roadside stall so nothing obscures the Bronze.
     const baseAngle = bronzeStreetSide > 0 ? -Math.PI * 0.5 : Math.PI * 0.5;
     const orbitAngle = baseAngle + lerp(-0.32, 0.34, easeInOutCubic(st));
-    const radius = lerp(6.8, 5.7, smoothstep(0, 1, st));
+    const radius = lerp(bronzeHead ? 9.5 : 6.8, bronzeHead ? 8.2 : 5.7, smoothstep(0, 1, st));
 
     desiredCam.set(
       bronzeAnchor.x + Math.sin(orbitAngle) * radius,
@@ -2011,6 +2011,7 @@ export function createIntroCinematic({
     handoffStartCam.copy(camera?.position ?? smoothCam);
     handoffStartTarget.copy(controls?.target ?? smoothTarget);
     handoffStartFov = Number.isFinite(camera?.fov) ? camera.fov : 52.97;
+    player?.prepareBriefingHandoffCamera?.();
     camera?.clearViewOffset?.();
     street?.setCinematicSightline?.(null);
 

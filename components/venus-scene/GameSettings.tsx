@@ -8,7 +8,7 @@ import TacticalMapPanel from '@/app/one/TacticalMapPanel';
 import VenusMenu from '@/app/one/VenusMenu';
 
 const sections = ['MAP', 'PROFILE', 'GUIDE', 'ABOUT', 'SETTINGS'];
-const settingCategories = ['Audio', 'Graphics', 'Accessibility', 'Developer'];
+const settingCategories = ['Audio', 'Graphics', 'Accessibility'];
 
 function slider(name: string, label: string, min = 0, max = 100) {
   return <label className="setting-row" key={name}>
@@ -94,17 +94,6 @@ export default function GameSettings({ titleOnly = false }: { titleOnly?: boolea
                 {toggle('hints', 'Contextual hints')}
                 {toggle('reduced', 'Reduced motion')}
                 {toggle('minimap', 'Show minimap')}
-              </section>
-              <section role="tabpanel" id="panel-Developer" aria-labelledby="tab-Developer" hidden>
-                <p>Gameplay camera occlusion</p>
-                <label className="setting-row">Camera mode
-                  <select name="occlusionMode"><option>Transparency</option><option>Dynamic Camera</option><option>Hybrid</option></select>
-                </label>
-                {slider('cameraResponsiveness', 'Response speed', 10, 100)}
-                {slider('cameraMinimumDistance', 'Minimum distance', 45, 95)}
-                {slider('cameraSmoothing', 'Camera smoothing', 0, 90)}
-                {slider('cameraObstructionTolerance', 'Obstruction tolerance', 2, 30)}
-                {slider('cameraRecoverySpeed', 'Recovery speed', 10, 100)}
               </section>
               <GameButton type="button" id="settings-reset">Restore Defaults</GameButton>
             </div>

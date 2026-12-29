@@ -11,17 +11,10 @@ export function createVenusPickupCelebration(THREE, root, visual) {
   const head = find('headx', 'head');
   if (!upper || !lower || !hand || !head) return null;
 
-  const canvas = document.createElement('canvas');
-  canvas.width = 384;
-  canvas.height = 192;
-  const ctx = canvas.getContext('2d');
-  ctx.fillStyle = '#dfd4ae'; ctx.fillRect(0, 0, 384, 192);
-  ctx.strokeStyle = '#856c58'; ctx.lineWidth = 8; ctx.strokeRect(9, 9, 366, 174);
-  ctx.strokeStyle = '#ac9776'; ctx.lineWidth = 2; ctx.strokeRect(21, 21, 342, 150);
-  ctx.fillStyle = '#776347'; ctx.font = 'bold 80px serif'; ctx.fillText('₦500', 82, 122);
-  ctx.font = '22px serif'; ctx.fillText('VENUS', 27, 52);
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
+  // Match the artwork used on the bundles carried by the collection vehicles.
+  const texture = new THREE.TextureLoader().load('https://pub-6ac46bb2758e4dd9acb46b3adf799d66.r2.dev/francs-front.png', image => {
+    image.colorSpace = THREE.SRGBColorSpace;
+  });
   const geometry = new THREE.PlaneGeometry(1, .5);
   const material = new THREE.MeshStandardMaterial({ map: texture, side: THREE.DoubleSide, roughness: .85, metalness: .04 });
   const note = new THREE.Mesh(geometry, material);

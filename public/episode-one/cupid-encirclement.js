@@ -1,5 +1,5 @@
 // Playful "Ring Around the Rosie" Cupid encirclement controller.
-// Cupids converge around Venus (especially as she nears a golden ball),
+// Cupids converge around Venus (especially as she nears a Bronze),
 // lock into a rotating linked ring wall that blocks walking escape,
 // and scatter playfully when Venus jumps out over the circle.
 
@@ -897,7 +897,7 @@ export function createCupidEncirclement({
   function eligibleGuards(guards) {
     return guards.filter(
       g => g && g.model?.visible && g.hasLanded !== false &&
-        (g.state === 'walking' || (g.state === 'resting' && (g.guardResting || g.observingVenus || g.encirclementManaged))) &&
+        g.state === 'walking' &&
         !g.handoffMotion && !g.performanceRetired
     );
   }
@@ -906,7 +906,7 @@ export function createCupidEncirclement({
     for (const g of guards) {
       g.encirclementManaged = false;
       g.encircling = false;
-      g.guardResting = false;
+      g.holdingPosition = false;
       g.observingVenus = false;
       g.passiveYieldTarget = null;
       g.encircleHop = 0;
@@ -954,7 +954,7 @@ export function createCupidEncirclement({
     return (venusVel.x * dx + venusVel.z * dz) / dist;
   }
 
-  // Find the most relevant active valid golden ball Venus is trying to reach.
+  // Find the most relevant active valid Bronze Venus is trying to reach.
   // Cupids recognize wrong/decoy items (valid === false) and ignore them.
   function findPriorityBall(venusPos, balls) {
     if (!balls?.length) return null;
@@ -1491,6 +1491,7 @@ export function createCupidEncirclement({
   }
 
   function moveGuardToward(guard, target, maxSpeed, dt, faceAngle = null, { allowWaypoint = true } = {}) {
+    if (guard.trafficYieldSeconds > 0) return 0;
     const p = guard.model.position;
     const wallInWay = street?.lineClear && !street.lineClear(p, target);
     const destination = wallInWay ? (allowWaypoint ? street.waypoint(p, target) : p) : target;
@@ -1583,7 +1584,7 @@ export function createCupidEncirclement({
       }
 
       // Search walkable spots across the front arc while preserving >= MIN_CUPID_SPACING
-      // so separateCupids never shoves seated blockers out of rest mode.
+      // so separateCupids does not shove blockers out of position.
       let picked = null;
       const baseOffset = offsetIdx * 0.55;
       const angleOffsets = [
@@ -1650,7 +1651,7 @@ export function createCupidEncirclement({
     for (let i = 0; i < ringGuards.length; i++) {
       const g = ringGuards[i];
       g.encircling = false;
-      g.guardResting = false;
+      g.holdingPosition = false;
       g.encirclementManaged = true;
       const p = g.model.position;
       const awayAngle = Math.atan2(p.z - ringCenter.z, p.x - ringCenter.x) + (random() - 0.5) * 0.45;
@@ -1667,7 +1668,7 @@ export function createCupidEncirclement({
       if (!scatterTargets.has(g)) {
         g.encirclementManaged = false;
         g.encircling = false;
-        g.guardResting = false;
+        g.holdingPosition = false;
         g.encircleHop = 0;
       }
     }
@@ -1790,7 +1791,7 @@ export function createCupidEncirclement({
               const alreadyAtSlot = Boolean(slot && Math.hypot(slot.x - g.model.position.x, slot.z - g.model.position.z) <= 2.4);
               g.encirclementManaged = inRing;
               g.encircling = false;
-              g.guardResting = alreadyAtSlot;
+              g.holdingPosition = alreadyAtSlot;
               g.encircleHop = 0;
             }
             started = true;
@@ -1820,7 +1821,7 @@ export function createCupidEncirclement({
               const inRing = ringGuards.includes(g);
               g.encirclementManaged = inRing;
               g.encircling = false;
-              g.guardResting = false;
+              g.holdingPosition = false;
               g.encircleHop = 0;
             }
             started = true;
@@ -1829,7 +1830,7 @@ export function createCupidEncirclement({
       }
 
       // 2. Proactive item-blocking: even before Venus gets close to an auction item,
-      // Cupids sometimes run ahead and sit in rest mode in front of a valid Bronze to deter her.
+      // Cupids sometimes run ahead and guard a valid Bronze to deter her.
       if (!started && cooldown <= 0 && proactiveCooldown <= 0) {
         const proactiveBall = findProactiveBall(venusPos, balls, available);
         if (proactiveBall) {
@@ -1860,7 +1861,7 @@ export function createCupidEncirclement({
               const alreadyAtSlot = Boolean(slot && Math.hypot(slot.x - g.model.position.x, slot.z - g.model.position.z) <= 2.4);
               g.encirclementManaged = inRing;
               g.encircling = false;
-              g.guardResting = alreadyAtSlot;
+              g.holdingPosition = alreadyAtSlot;
               g.encircleHop = 0;
             }
             started = true;
@@ -1910,7 +1911,7 @@ export function createCupidEncirclement({
                   tz = venusPos.z + dirZ * leadDist + perpZ * lateral;
                 } else {
                   // Goal-line defenders: hustle directly in front of the Bronze facing Venus
-                  // and sit down in rest mode once in position to deter her.
+                  // and hold position once in place to deter her.
                   const lateral = count === 1 ? 0 : (idx === 0 ? -5.6 : 5.6);
                   tx = harassBall.x - dirX * frontDist + perpX * lateral;
                   tz = harassBall.z - dirZ * frontDist + perpZ * lateral;
@@ -1923,8 +1924,8 @@ export function createCupidEncirclement({
                 const isGoalLineDefender = role === 'goal';
                 const dToBall = Math.hypot(harassBall.x - g.model.position.x, harassBall.z - g.model.position.z);
                 if (isGoalLineDefender && (dToTarget <= 2.6 || (dToBall <= ITEM_GUARD_FRONT_DIST + 5.5 && dToTarget <= 4.8))) {
-                  // Goal-line defenders sit in rest mode directly in front of the Bronze during cooldown.
-                  g.guardResting = true;
+                  // Goal-line defenders hold position directly in front of the Bronze during cooldown.
+                  g.holdingPosition = true;
                   g.currentWalkSpeed = 0;
                   g.model.position.y = (g.groundY ?? groundLevel) + (street?.elevation?.(g.model.position) ?? 0);
                   const turn = normalizeAngle(faceVenusYaw - g.model.rotation.y);
@@ -1935,7 +1936,7 @@ export function createCupidEncirclement({
                   }
                 } else if (!isGoalLineDefender && dToTarget <= 1.8) {
                   // Front-line interceptors stay upright and alert facing Venus instead of sitting down.
-                  g.guardResting = false;
+                  g.holdingPosition = false;
                   g.currentWalkSpeed = 0;
                   g.model.position.y = (g.groundY ?? groundLevel) + (street?.elevation?.(g.model.position) ?? 0);
                   const turn = normalizeAngle(faceVenusYaw - g.model.rotation.y);
@@ -1945,7 +1946,7 @@ export function createCupidEncirclement({
                     g.navRequestedTarget = null;
                   }
                 } else {
-                  g.guardResting = false;
+                  g.holdingPosition = false;
                   const speed = clamp(dToTarget * 2.4, 19.0, 33.0);
                   g.currentWalkSpeed = speed;
                   moveGuardToward(g, target, speed, dt, dToTarget < 3.5 ? faceVenusYaw : null);
@@ -1993,7 +1994,7 @@ export function createCupidEncirclement({
                 if (!kept.includes(g)) {
                   g.encirclementManaged = false;
                   g.encircling = false;
-                  g.guardResting = false;
+                  g.holdingPosition = false;
                   g.encircleHop = 0;
                   g.pickNewTarget?.();
                 }
@@ -2026,8 +2027,8 @@ export function createCupidEncirclement({
           const d = Math.hypot(b.x - venusPos.x, b.z - venusPos.z);
           return d <= interceptAnyBallRange || (b.announced && d <= interceptAnnouncedRange);
         });
-        const anyAlreadyResting = ringGuards.some(g => g.guardResting);
-        if (!anyAlreadyResting) {
+        const anyAlreadyHolding = ringGuards.some(g => g.holdingPosition);
+        if (!anyAlreadyHolding) {
           const towardVenus = Math.atan2(venusPos.z - ringCenter.z, venusPos.x - ringCenter.x);
           itemFrontAngle += normalizeAngle(towardVenus - itemFrontAngle) * (1 - Math.exp(-3.5 * dt));
         }
@@ -2054,7 +2055,7 @@ export function createCupidEncirclement({
         ringRadius = ITEM_GUARD_FRONT_DIST;
         ringInnerRadius = 5.5;
         ringOuterRadius = ITEM_GUARD_FRONT_DIST + 2.6;
-        if (!anyAlreadyResting || itemBlockSlots.length === 0) {
+        if (!anyAlreadyHolding || itemBlockSlots.length === 0) {
           ringGuards = orderGuardsAcrossFront(ringGuards, ringCenter.x, ringCenter.z, itemFrontAngle);
           itemBlockSlots = computeItemFrontSlots(ringCenter.x, ringCenter.z, itemFrontAngle, ringGuards.length, ringGuards[0]?.model.position);
           if (itemBlockSlots.length < ringGuards.length && itemBlockSlots.length >= MIN_RING_GUARDS) {
@@ -2063,7 +2064,7 @@ export function createCupidEncirclement({
               if (!kept.includes(g)) {
                 g.encirclementManaged = false;
                 g.encircling = false;
-                g.guardResting = false;
+                g.holdingPosition = false;
                 g.encircleHop = 0;
                 g.pickNewTarget?.();
               }
@@ -2074,7 +2075,7 @@ export function createCupidEncirclement({
         keepBystandersClear(guards, ringCenter.x, ringCenter.z, ringRadius + 13);
 
         let closeEnough = 0;
-        let restingCount = 0;
+        let holdingCount = 0;
         const n = ringGuards.length;
         for (let i = 0; i < n; i++) {
           const g = ringGuards[i];
@@ -2084,10 +2085,10 @@ export function createCupidEncirclement({
           const slot = itemBlockSlots[i] ?? { x: ringCenter.x + Math.cos(itemFrontAngle) * ITEM_GUARD_FRONT_DIST, z: ringCenter.z + Math.sin(itemFrontAngle) * ITEM_GUARD_FRONT_DIST };
           const distToSlot = Math.hypot(slot.x - g.model.position.x, slot.z - g.model.position.z);
           const faceVenusYaw = Math.atan2(venusPos.x - g.model.position.x, venusPos.z - g.model.position.z);
-          // Default to seated rest mode the moment each guard arrives on its front-of-item slot,
+          // Hold each guard on its front-of-item slot once it arrives,
           // tightly enough that outer blockers do not leave a walkable gap beside the center guard.
-          if (g.guardResting || distToSlot <= 0.95) {
-            g.guardResting = true;
+          if (g.holdingPosition || distToSlot <= 0.95) {
+            g.holdingPosition = true;
             g.currentWalkSpeed = 0;
             g.model.position.y = (g.groundY ?? groundLevel) + (street?.elevation?.(g.model.position) ?? 0);
             const turn = normalizeAngle(faceVenusYaw - g.model.rotation.y);
@@ -2097,9 +2098,9 @@ export function createCupidEncirclement({
               g.navRequestedTarget = null;
             }
             closeEnough++;
-            restingCount++;
+            holdingCount++;
           } else {
-            g.guardResting = false;
+            g.holdingPosition = false;
             const speed = clamp(distToSlot * 2.8, 22.0, 38.0);
             g.currentWalkSpeed = speed;
             moveGuardToward(g, slot, speed, dt, distToSlot < 3.6 ? faceVenusYaw : null);
@@ -2109,7 +2110,7 @@ export function createCupidEncirclement({
         }
 
         const needed = Math.min(n, MIN_RING_GUARDS);
-        if (closeEnough >= needed || (restingCount >= 1 && convergeElapsed >= 2.5)) {
+        if (closeEnough >= needed || (holdingCount >= 1 && convergeElapsed >= 2.5)) {
           phase = 'encircling';
           ringTime = 0;
           itemConfrontTime = 0;
@@ -2122,9 +2123,9 @@ export function createCupidEncirclement({
             const distToSlot = slot ? Math.hypot(slot.x - g.model.position.x, slot.z - g.model.position.z) : 0;
             g.encirclementManaged = true;
             g.encircling = false;
-            g.guardResting = Boolean(g.guardResting) || distToSlot <= 1.2;
+            g.holdingPosition = Boolean(g.holdingPosition) || distToSlot <= 1.2;
             g.encircleHop = 0;
-            if (g.guardResting) g.currentWalkSpeed = 0;
+            if (g.holdingPosition) g.currentWalkSpeed = 0;
           }
           onLock?.({ mode: 'item', center: { ...ringCenter }, radius: ringRadius, count: ringGuards.length, ballId: targetBallId });
         }
@@ -2157,7 +2158,7 @@ export function createCupidEncirclement({
             if (!kept.includes(g)) {
               g.encirclementManaged = false;
               g.encircling = false;
-              g.guardResting = false;
+              g.holdingPosition = false;
               g.encircleHop = 0;
               g.pickNewTarget?.();
             }
@@ -2189,7 +2190,7 @@ export function createCupidEncirclement({
           const g = ringGuards[i];
           g.encirclementManaged = true;
           g.encircling = false;
-          g.guardResting = false;
+          g.holdingPosition = false;
           g.encircleHop = 0;
           const anchor = !ringFullCircle ? ringAnchorSlots[i] : null;
           const slotAngle = ringFullCircle
@@ -2228,7 +2229,7 @@ export function createCupidEncirclement({
                 if (!kept.includes(g)) {
                   g.encirclementManaged = false;
                   g.encircling = false;
-                  g.guardResting = false;
+                  g.holdingPosition = false;
                   g.encircleHop = 0;
                   g.pickNewTarget?.();
                 }
@@ -2254,7 +2255,7 @@ export function createCupidEncirclement({
             for (const g of ringGuards) {
               g.encirclementManaged = true;
               g.encircling = true;
-              g.guardResting = false;
+              g.holdingPosition = false;
               g.encircleHop = 0;
             }
             onLock?.({ mode: 'venus', center: { ...ringCenter }, radius: ringRadius, count: ringGuards.length, ballId: targetBallId });
@@ -2301,7 +2302,7 @@ export function createCupidEncirclement({
         const vaultRadius = ITEM_GUARD_FRONT_DIST + (venusVariant === 'Q' ? 5.2 : 4.2);
         const venusWanderedAway = ringTime >= 2.0 && venusDist > proactiveVenusAbortRange;
         // If Venus flanks around seated blockers, pushes past their line without jumping,
-        // or lingers confronting them for >4.2s, spring up out of rest mode and encircle Venus!
+        // or lingers confronting them for >4.2s, leave their positions and encircle Venus.
         const venusFlankingBlockers = !venusRiding && !clearedSeatedHeight && flankOffset > 0.72 && venusDist <= 28.0;
         const venusBreachedLine = !venusRiding && !clearedSeatedHeight && venusDist <= ITEM_GUARD_FRONT_DIST + 1.5;
         const venusLingeringAtBlockers = !venusRiding && !clearedSeatedHeight && itemConfrontTime >= 4.2 && venusDist <= 26.0;
@@ -2331,7 +2332,7 @@ export function createCupidEncirclement({
               const inRing = ringGuards.includes(g);
               g.encirclementManaged = inRing;
               g.encircling = false;
-              g.guardResting = false;
+              g.holdingPosition = false;
               g.observingVenus = false;
               g.encircleHop = 0;
               if (!inRing) g.pickNewTarget?.();
@@ -2355,7 +2356,7 @@ export function createCupidEncirclement({
         } else if (ringTime >= MAX_ITEM_GUARD_DURATION) {
           triggerScatter(guards, 'timeout');
         } else {
-          // Cupids lounge in rest mode right in front of the golden ball to deter Venus.
+          // Cupids guard the Bronze while remaining upright and yielding to traffic.
           if (itemBlockSlots.length !== ringGuards.length) {
             itemBlockSlots = computeItemFrontSlots(ringCenter.x, ringCenter.z, itemFrontAngle, ringGuards.length, ringGuards[0]?.model.position);
           }
@@ -2370,13 +2371,13 @@ export function createCupidEncirclement({
             const distToSlot = slot ? Math.hypot(slot.x - g.model.position.x, slot.z - g.model.position.z) : 0;
             const distToBall = Math.hypot(ringCenter.x - g.model.position.x, ringCenter.z - g.model.position.z);
             const settledByTime = ringTime >= 2.0 && distToBall <= ITEM_GUARD_FRONT_DIST + 8.5;
-            if (slot && distToSlot > 0.95 && !g.guardResting && !settledByTime) {
+            if (slot && distToSlot > 0.95 && !g.holdingPosition && !settledByTime) {
               const settleSpeed = clamp(distToSlot * 3.4, 12.0, 24.0);
               g.currentWalkSpeed = settleSpeed;
               moveGuardToward(g, slot, settleSpeed, dt, faceVenusYaw);
               if (g.walkAction) g.walkAction.timeScale = clamp((settleSpeed / 10) * (g.gaitCadence || 1), 1.1, 2.0);
             } else {
-              g.guardResting = true;
+              g.holdingPosition = true;
               g.currentWalkSpeed = 0;
               g.model.position.y = (g.groundY ?? groundLevel) + (street?.elevation?.(g.model.position) ?? 0);
               const turn = normalizeAngle(faceVenusYaw - g.model.rotation.y);
@@ -2400,7 +2401,7 @@ export function createCupidEncirclement({
                 if (!kept.includes(g)) {
                   g.encirclementManaged = false;
                   g.encircling = false;
-                  g.guardResting = false;
+                  g.holdingPosition = false;
                   g.encircleHop = 0;
                   g.pickNewTarget?.();
                 }
@@ -2479,7 +2480,7 @@ export function createCupidEncirclement({
             const g = ringGuards[i];
             g.encirclementManaged = true;
             g.encircling = true;
-            g.guardResting = false;
+            g.holdingPosition = false;
             let slotAngle;
             let slot;
             if (ringFullCircle) {

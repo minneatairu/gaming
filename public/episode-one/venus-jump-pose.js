@@ -703,7 +703,7 @@ export function createVenusJumpPose(THREE, root, visual, { random = Math.random 
         const pitch = Math.atan2(up.dot(seatedForward), up.y);
         const axis = v().set(seatedForward.z, 0, -seatedForward.x).applyQuaternion(frame)
           .applyQuaternion(head.parent.getWorldQuaternion(q()).invert());
-        head.quaternion.premultiply(q().setFromAxisAngle(axis, (-pitch - .17 * stretch) * seatBlend));
+        head.quaternion.premultiply(q().setFromAxisAngle(axis, (-pitch - .31 * stretch) * seatBlend));
       }
       if (seatedForward && seat.handSupports) {
         const center = root.worldToLocal(hips.getWorldPosition(v()));

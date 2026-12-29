@@ -41,7 +41,7 @@ export function createFundPickups(THREE, world, groundLevel, sceneRoot, camera, 
 
   const batch = (position, footHeight) => positions.slice(0, lots.length - offset).map(([x, z], index) => {
     const sphere = bronzeHead ? bronzeHead.clone() : new THREE.Mesh(geometry, material);
-    sphere.position.set(x, groundLevel + 2, z);
+    sphere.position.set(x, groundLevel + (bronzeHead ? bronzeHead.height / 2 + 0.25 : 2), z);
     world.add(sphere);
     const label = document.createElement('span');
     label.className = 'bronze-price';
@@ -196,7 +196,7 @@ export function createFundPickups(THREE, world, groundLevel, sceneRoot, camera, 
         if (!near && !label.classList.contains('near')) continue;
         if (near) {
           sphere.getWorldPosition(anchor);
-          anchor.y += radius + 0.75;
+          anchor.y += (bronzeHead ? bronzeHead.height / 2 : radius) + 0.75;
           anchor.project(camera);
           label.hidden = Math.abs(anchor.z) >= 1 || Math.abs(anchor.x) > 1 || Math.abs(anchor.y) > 1;
           label.style.left = (anchor.x + 1) * 50 + '%';

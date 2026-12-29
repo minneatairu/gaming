@@ -39,7 +39,7 @@ const movementKeys = new Map([
   ['KeyD', 'right'], ['ArrowRight', 'right'],
 ]);
 
-export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world, camera, controls, groundLevel, silverEnvMap, createMetalEnvMap, applyRimGlow, applyCastFill, cupidColor, reducedMotion = () => false, allowed, canMove, ownsCamera = () => true, cameraOcclusion = () => null, street, roofCargoHeight, jumpBoost, isEncircled = () => false, getThreatContext = null, getAmbientTargets, contacts, onRelocate, status, onTravel, onHeelStrike, onRoofKnock, onGumSound, onGameplayAction, onInputDevice, onTutorialSkip, style, visuals = () => true }) {
+export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world, camera, controls, groundLevel, silverEnvMap, createMetalEnvMap, applyRimGlow, applyCastFill, cupidColor, reducedMotion = () => false, allowed, canMove, ownsCamera = () => true, street, roofCargoHeight, jumpBoost, isEncircled = () => false, getThreatContext = null, getAmbientTargets, contacts, onRelocate, status, onTravel, onHeelStrike, onRoofKnock, onLegSwing, onGumSound, onGameplayAction, onInputDevice, onTutorialSkip, style, visuals = () => true }) {
   const root = new THREE.Group();
   root.visible = false;
   world.add(root);
@@ -65,6 +65,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
   const mantlePrompt = 'G · Climb onto roof';
   const descentPrompt = 'G · Climb down';
   const roofKnock = createRoofKnock();
+  let legSwingClock = 0;
   const roofIdle = createRoofIdleDelay();
   let seatRequested = false;
   let chairSeat = null, standingFromChair = null;
@@ -194,7 +195,6 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
   window.addEventListener('bbl-fund-pickup', () => {
     if (root.visible && character?.variant === 'B') pickupCelebrationTime = 5;
   });
-  let cameraOcclusionFallback = false;
   function syncMotionHeight() {
     const scaledHeight = (character?.height ?? PLAYER_HEIGHT) / street.scale;
     motion.setActorHeight?.(scaledHeight);
@@ -595,9 +595,10 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
       event.preventDefault();
       if (!event.repeat) {
         const vehicle = motion.player.ride;
-        if (vehicle && street.canSignalDriver(vehicle)) {
+        if (vehicle && street.canSignalDriver(vehicle) && character.jumpPose.seated &&
+            motion.sittingEdge?.handSupports && !motion.sittingEdge?.feet) {
           if (roofKnock.press(vehicle, performance.now())) street.signalVehicleDeparture(vehicle, ROOF_DEPARTURE_DELAY);
-        } else seatRequested = true;
+        } else { roofKnock.cancel(); seatRequested = true; }
       }
       return;
     }
@@ -695,7 +696,8 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
       hopped ||= result.jumped;
       doubleHopped ||= result.doubleHop;
     }
-    const signalVehicle = !hopped && street.canSignalDriver(player.ride) ? player.ride : null;
+    const signalVehicle = !hopped && character.jumpPose?.seated && motion.sittingEdge?.handSupports &&
+      !motion.sittingEdge?.feet && street.canSignalDriver(player.ride) ? player.ride : null;
     // Count taps against the roof attachment. Seat geometry is checked
     // separately and can disappear when traffic passes alongside.
     const knock = roofKnock.update(signalVehicle, performance.now(), step);
@@ -879,6 +881,13 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
         support: motion.climbing.support, lead: motion.climbing.lead,
         descending: motion.climbing.descending,
       } : null, airborne: motion.airborne, jumped: hopped, landed, impactVelocity, surfaceRelativeSpeed, height: motion.footHeight(), riding: Boolean(player.ride), vehicle: player.ride, vy: player.vy, speed: distance / Math.max(step, .001), reverse: player.reverse });
+    if (character.jumpPose?.swingingLegs && !reducedMotion()) {
+      legSwingClock += step;
+      if (legSwingClock >= .72) {
+        legSwingClock %= .72;
+        onLegSwing?.(root.position);
+      }
+    } else legSwingClock = .72;
     if (standingFromChair && !character.jumpPose?.seated) standingFromChair = null;
     if (!playedKnock && knock?.strike != null) {
       onRoofKnock?.(root.position, knock.strike);
@@ -999,16 +1008,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
 
   function followCamera(step) {
     syncMotionHeight();
-    const occlusion = cameraOcclusion() || {};
-    const view = motion.camera(step, [], {
-      mode: occlusion.occlusionMode,
-      responsiveness: occlusion.cameraResponsiveness,
-      minimumDistance: occlusion.cameraMinimumDistance,
-      smoothing: occlusion.cameraSmoothing,
-      obstructionTolerance: occlusion.cameraObstructionTolerance,
-      recoverySpeed: occlusion.cameraRecoverySpeed,
-    });
-    cameraOcclusionFallback = Boolean(view.occlusionFallback);
+    const view = motion.camera(step, []);
     const fov = THREE.MathUtils.radToDeg(2 * Math.atan(284 / (motion.perspective === 'third' ? 570 : 650))) + 35 * (view.tight ?? 0);
     if (camera.fov !== fov) {
       camera.fov = fov;
@@ -1092,6 +1092,11 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
       -Math.cos(view.yaw) * Math.cos(view.pitch),
     ).multiplyScalar(reach).add(position);
     return { position, target, fov };
+  }
+
+  function prepareBriefingHandoffCamera() {
+    // Start play from a three-quarter view of Venus instead of straight behind her.
+    motion.setOrbitYaw?.(motion.player.a + 0.85);
   }
 
   function relocate({ x, z, heading }) {
@@ -1317,9 +1322,8 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
 
   return {
     clearProcessionPose,
-    start, stop, update, switchPlayer, preparePlayer, relocate, poseForCinematic, poseForBriefingMotorcycle, clearBriefingRidePose, clearInput, followCamera, getGameplayCameraPose, facePosition, triggerJump, completeEntranceCamera,
+    start, stop, update, switchPlayer, preparePlayer, relocate, poseForCinematic, poseForBriefingMotorcycle, clearBriefingRidePose, clearInput, followCamera, getGameplayCameraPose, prepareBriefingHandoffCamera, facePosition, triggerJump, completeEntranceCamera,
     get footprint() { return character?.footprint; },
-    get cameraOcclusionFallback() { return cameraOcclusionFallback; },
     get variant() { return character?.variant; },
     get height() { return character?.height ?? PLAYER_HEIGHT; },
     get loadPercent() { return loadPercent; },

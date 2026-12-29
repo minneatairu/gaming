@@ -79,7 +79,7 @@ export function createCupidTraffic(navigation, scale, sample, parkPath, baseYaw,
     if (!choice) return false;
     next.x = choice.x;
     next.z = choice.z;
-    return true;
+    return respondingToHorn ? 'horn' : 'traffic';
   }
   return { predict, steer };
 }
