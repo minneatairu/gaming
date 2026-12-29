@@ -5,7 +5,6 @@ const street = 'Igùn Street, Benin City, Nigeria';
 
 export default function IgunStreetIRL() {
   const mapQuery = new URLSearchParams({
-    q: street,
     ll: coordinates,
     z: '17',
     t: 'k',

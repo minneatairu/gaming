@@ -787,7 +787,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
       } else {
         bubblePeak = Math.max(bubblePeak, size);
       }
-      if (!gumPopped) idleBubble.apply(gumTarget, size, startsBubble);
+      if (!gumPopped) idleBubble.apply(gumTarget, size, startsBubble, player.ride?.type === 'bus' ? 1.12 : 1);
       gumIdleTime += step;
     } else {
       gumPopped = false;
@@ -1714,13 +1714,14 @@ export function measureGumBubble(target) {
 export function createIdleBubbleVariation(random = Math.random) {
   let factor = 1, adjustedScale = null;
   return {
-    apply(target, authoredSize, startsBubble) {
+    apply(target, authoredSize, startsBubble, rideMultiplier = 1) {
       if (authoredSize < .2) return;
       if (startsBubble) factor = random() < .35 ? 1.5 + random() * .3 : 1;
-      if (factor === 1) return;
       // Ease into the extra volume as the authored bubble inflates.
       const growth = Math.min(1, (authoredSize - .2) / .55);
-      const multiplier = 1 + (factor - 1) * growth * growth * (3 - 2 * growth);
+      const multiplier = (1 + (factor - 1) * growth * growth * (3 - 2 * growth)) *
+        (1 + (rideMultiplier - 1) * growth * growth * (3 - 2 * growth));
+      if (multiplier === 1) return;
       target.scale.multiplyScalar(multiplier);
       adjustedScale = { scale: target.scale, multiplier };
     },

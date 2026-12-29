@@ -24,7 +24,7 @@ const controls = [
   ['Look around', 'Click and drag', 'Right stick'],
   ['Zoom', 'Scroll'],
   ['Object interaction / collect Bronze', 'E', 'X / Square (Controller)'],
-  ['Mark / Unmark Bronze', 'F', 'X (Controller)'],
+  // ['Mark / Unmark Bronze', 'F', 'X (Controller)'],
   ['Pause', 'Pause button'],
 ];
 

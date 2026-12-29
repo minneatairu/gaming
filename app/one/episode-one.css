@@ -784,6 +784,32 @@ body:has(.episode-one) {
     text-shadow: none;
     pointer-events: auto;
 }
+#rb2-proximity {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    height: 22px;
+    margin: 0 0 6px;
+    color: var(--episode-ui-color);
+    font: inherit;
+    letter-spacing: inherit;
+    white-space: nowrap;
+    pointer-events: none;
+}
+.rb2-bars { display: flex; align-items: end; gap: 2px; height: 18px; }
+.rb2-bars i {
+    display: block;
+    width: 3px;
+    height: var(--bar-height, 3px);
+    background: #fed959;
+    opacity: .25;
+    box-shadow: 0 0 0 transparent;
+    transition: height 180ms ease, opacity 180ms ease, box-shadow 180ms ease;
+}
+#rb2-proximity[data-detected="true"] .rb2-bars i { height: calc(3px + var(--bar-index) * 1.25px); }
+#rb2-proximity .rb2-bars i[data-lit="true"] { opacity: 1; box-shadow: 0 0 5px rgb(254 217 89 / 65%); }
+@media (prefers-reduced-motion: reduce) { .rb2-bars i { transition: none; } }
 #roster-list {
     padding: 0;
     border: 1px solid rgb(244 230 208 / 35%);
@@ -3208,7 +3234,12 @@ body[data-pause-menu="open"] :is(
     flex-direction: column;
     align-items: center;
     margin: 0;
-    color: #faf4e8;
+    color: #fffaf0;
+    text-shadow:
+        0 0 1px rgb(255 255 255 / 95%),
+        0 0 0.035em rgb(255 255 249 / 72%),
+        0 0 0.11em rgb(255 244 218 / 48%),
+        0 0 0.25em rgb(255 234 196 / 19%);
     text-transform: none;
 }
 .intro-title-lockup { display: grid; justify-items: center; }
@@ -5649,11 +5680,16 @@ body[data-pause-menu="open"] :is(
     filter: none;
 }
 .intro-year-svg-text {
-    fill: var(--prologue-accent, #faf4e8);
+    fill: #fffaf0;
     font-family: "strenuous", sans-serif;
     font-weight: 900;
     letter-spacing: -0.045em;
-    filter: drop-shadow(0 3px 16px rgb(0 0 0 / 55%));
+    filter:
+        drop-shadow(0 0 1px rgb(255 255 255 / 95%))
+        drop-shadow(0 0 0.028em rgb(255 255 249 / 75%))
+        drop-shadow(0 0 0.075em rgb(255 244 218 / 48%))
+        drop-shadow(0 0 0.17em rgb(255 231 190 / 22%))
+        drop-shadow(0 3px 16px rgb(0 0 0 / 55%));
     user-select: none;
 }
 .intro-year-mask-text {

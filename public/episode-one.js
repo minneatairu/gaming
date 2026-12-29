@@ -30,6 +30,7 @@ import { readPreferences, volume } from '/episode-one/preferences.js?v=nepa';
 import { setupSettings } from '/episode-one/settings.js?v=radio-volume-v2';
 import { separateCupids } from '/episode-one/cupid-collisions.js?v=street';
 import { createFundPickups } from '/episode-one/fund-pickups.js?v=proximity-label-v1';
+import { createRB2Proximity } from '/episode-one/rb2-proximity.js?v=1';
 import { characterShadow } from '/episode-one/character-shadow.js';
 import { createMetalEnvironment, addCupidLighting, applySceneToneMapping, DESKTOP_GROUND_LEVEL } from '/episode-one/scene-look.js?v=nepa-fill';
 import { createIdiaShadowFollow } from '/episode-one/idia-shadow-follow.js?v=20261018';
@@ -824,6 +825,8 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
         const groundSize = 240;
         const planeGeometry = new THREE.PlaneGeometry(groundSize, groundSize);
         const street = await createIgunStreet(renderer, GROUND_LEVEL, 16.0, { transparentSky: true, async: true, sliceBudgetMs: 4 });
+        const rb2Proximity = createRB2Proximity(document.getElementById('rb2-proximity'), street);
+        window.addEventListener('pagehide', () => rb2Proximity.dispose(), { once: true });
         await yieldToFrame();
         const collectionCargo = new THREE.Group();
         const cargoBallRadius = street.scale * 0.23;
@@ -2887,9 +2890,9 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
             // 2. Benin Bronzes within liquidation / discovery marking reach.
             if (!exploring && updateFundPickups && fundDialog.dataset.phase !== 'decision' && fundDialog.dataset.phase !== 'complete') {
                 const nearbyBronzes = updateFundPickups.getNearbyCandidates?.(actorPos, tutorial.suspended ? tutorialBronze?.id : auctionPanel.dataset.announcing, 11.5) ?? [];
-                const secondaryKey = gameplayInputMode === 'gamepad' ? 'X' : 'F';
+                // const secondaryKey = gameplayInputMode === 'gamepad' ? 'X' : 'F';
                 for (const item of nearbyBronzes) {
-                    const isStarred = starredBronzes.isMarked(item.id);
+                    // const isStarred = starredBronzes.isMarked(item.id);
                     candidates.push({
                         id: `bronze-${item.id}`,
                         kind: 'bronze',
@@ -2902,13 +2905,14 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
                         range: 11.5,
                         priority: item.announced ? 0.58 : 0.34,
                         onTrigger: () => updateFundPickups.collectById(item.id),
-                        secondary: tutorial.suspended ? null : {
-                            key: secondaryKey,
-                            label: isStarred ? 'Unmark Location' : 'Mark Location',
-                            iconHtml: starIconSvg({ filled: isStarred, size: 15 }),
-                            marked: isStarred,
-                            onTrigger: () => toggleStarredBronze(item),
-                        },
+                        // Contextual F / controller mark-location trigger is paused.
+                        // secondary: tutorial.suspended ? null : {
+                        //     key: secondaryKey,
+                        //     label: isStarred ? 'Unmark Location' : 'Mark Location',
+                        //     iconHtml: starIconSvg({ filled: isStarred, size: 15 }),
+                        //     marked: isStarred,
+                        //     onTrigger: () => toggleStarredBronze(item),
+                        // },
                     });
                 }
             }
@@ -3031,13 +3035,14 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
                 }
                 return;
             }
-            if (event.code === 'KeyF') {
-                const activePrompt = interactionPrompts.getActive();
-                if (activePrompt?.secondary && interactionPrompts.triggerSecondary()) {
-                    event.preventDefault();
-                }
-                return;
-            }
+            // Contextual F mark-location trigger is paused.
+            // if (event.code === 'KeyF') {
+            //     const activePrompt = interactionPrompts.getActive();
+            //     if (activePrompt?.secondary && interactionPrompts.triggerSecondary()) {
+            //         event.preventDefault();
+            //     }
+            //     return;
+            // }
             if (event.code !== 'KeyR') return;
             if (readingDialog.open) {
                 event.preventDefault();
@@ -4639,6 +4644,10 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
             if (tutorial.suspended) updateTutorialWorld(delta);
             const focusFinished = updateCameraFocus(delta);
             idiaPlayer.update(delta);
+            if (idiaPlayer.visibleModel && !idiaPlayer.presenting) {
+                rb2Proximity.update(idiaPlayer.visibleModel.position, idiaPlayer.footHeight,
+                    updateFundPickups?.getProximityTargets?.() ?? []);
+            }
             contacts.recover(idiaPlayer);
             if (!tutorial.suspended && !exploring && (cupidEntranceSettling || cupidEntranceComplete) && idiaPlayer.visibleModel && !idiaPlayer.presenting) {
                 updateNotices(idiaPlayer.visibleModel.position, Math.min(delta, 0.1));

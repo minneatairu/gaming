@@ -31,8 +31,6 @@ const SCATTER_DURATION = 1.35;
 const ORBIT_ANGULAR_SPEED = 1.22; // rad/s (~5.15s per joyful revolution)
 const RING_WALL_HEIGHT = 7.4; // world units: blocks walking, cleanly cleared by jumping
 const RING_RIBBON_HEIGHT = 4.35;
-const SPARKLE_COUNT = 44;
-const HEART_SKY_HEIGHT = 76;
 const LEVITATION_MOTE_COUNT = 26;
 const RIBBON_SEGMENTS_PER_ARC = 24;
 const HALO_TUBE_RATIO = 0.016;
@@ -91,51 +89,6 @@ function deriveCupidPalette(colorHex = 0xff7700) {
     paleRgb: toRgb(pale),
     highlightRgb: toRgb(highlight),
   };
-}
-
-function createCupidHeartTexture(THREE) {
-  if (typeof document === 'undefined') return null;
-  const size = 128;
-  const canvas = document.createElement('canvas');
-  canvas.width = size;
-  canvas.height = size;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return null;
-
-  ctx.clearRect(0, 0, size, size);
-  ctx.save();
-
-  // Draw a plump, symmetrical pink Cupid heart regardless of the active Cupid color.
-  const cx = size * 0.5;
-  ctx.beginPath();
-  ctx.moveTo(cx, size * 0.84);
-  ctx.bezierCurveTo(size * 0.14, size * 0.58, size * 0.10, size * 0.24, size * 0.32, size * 0.19);
-  ctx.bezierCurveTo(size * 0.43, size * 0.16, cx, size * 0.25, cx, size * 0.35);
-  ctx.bezierCurveTo(cx, size * 0.25, size * 0.57, size * 0.16, size * 0.68, size * 0.19);
-  ctx.bezierCurveTo(size * 0.90, size * 0.24, size * 0.86, size * 0.58, cx, size * 0.84);
-  ctx.closePath();
-
-  const fill = ctx.createRadialGradient(size * 0.38, size * 0.32, size * 0.04, cx, size * 0.48, size * 0.42);
-  fill.addColorStop(0, 'rgb(255, 214, 236)');
-  fill.addColorStop(0.38, 'rgb(255, 88, 174)');
-  fill.addColorStop(1, 'rgb(212, 34, 122)');
-
-  ctx.shadowColor = 'rgba(255, 88, 174, 0.72)';
-  ctx.shadowBlur = 12;
-  ctx.fillStyle = fill;
-  ctx.fill();
-
-  // Soft glossy highlight on the upper-left lobe for clear readability against the sky.
-  ctx.shadowBlur = 0;
-  ctx.fillStyle = 'rgba(255, 240, 248, 0.68)';
-  ctx.beginPath();
-  ctx.ellipse(size * 0.35, size * 0.33, size * 0.08, size * 0.045, -0.55, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
-
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  return texture;
 }
 
 function createLevitationShadowTexture(THREE, palette) {
@@ -476,36 +429,6 @@ function createRingVisuals(THREE, world, colorHex) {
   accentLine.frustumCulled = false;
   accentLine.renderOrder = 3;
   group.add(accentLine);
-
-  // 2. Pink hearts drifting high up into the sky from the encircling ring
-  const heartTex = createCupidHeartTexture(THREE);
-  const sparklePositions = new Float32Array(SPARKLE_COUNT * 3);
-  const sparkleSeeds = Array.from({ length: SPARKLE_COUNT }, (_, i) => ({
-    angle: (i / SPARKLE_COUNT) * Math.PI * 2,
-    phase: (i * 0.37) % 1,
-    speed: 0.11 + (i % 5) * 0.026,
-    radialJitter: ((i % 7) - 3) * 0.45,
-    maxHeight: HEART_SKY_HEIGHT + (i % 4) * 8,
-    skyOutward: 2.2 + (i % 6) * 1.15,
-    driftSpin: (i % 2 === 0 ? 1 : -1) * (0.45 + (i % 4) * 0.18),
-  }));
-  const sparkleGeo = new THREE.BufferGeometry();
-  sparkleGeo.setAttribute('position', new THREE.BufferAttribute(sparklePositions, 3));
-  const sparkleMat = new THREE.PointsMaterial({
-    map: heartTex,
-    color: 0xffffff,
-    size: 2.65,
-    sizeAttenuation: true,
-    transparent: true,
-    alphaTest: 0.04,
-    opacity: 0,
-    blending: THREE.NormalBlending,
-    depthWrite: false,
-    toneMapped: false,
-  });
-  const sparkles = new THREE.Points(sparkleGeo, sparkleMat);
-  sparkles.frustumCulled = false;
-  group.add(sparkles);
 
   // 4. Mysterious supernatural levitation aura anchored beneath/around Venus when she is encircled
   const levitationGroup = new THREE.Group();
@@ -856,26 +779,6 @@ function createRingVisuals(THREE, world, colorHex) {
       accentGeo.setDrawRange(0, 0);
     }
 
-    // Rising Cupid-colored hearts drifting high up into the sky from the ring perimeter
-    if (!reducedMotion) {
-      sparkles.visible = true;
-      for (let i = 0; i < SPARKLE_COUNT; i++) {
-        const seed = sparkleSeeds[i];
-        const cycle = (seed.phase + ringTime * seed.speed) % 1;
-        const ascent = Math.pow(cycle, 1.08);
-        const theta = seed.angle + orbitPhase * 0.45 + cycle * seed.driftSpin;
-        const skySpread = cycle * cycle * seed.skyOutward;
-        const sway = Math.sin(ringTime * 1.45 + seed.phase * Math.PI * 2) * (0.45 + cycle * 2.4);
-        const r = radius + seed.radialJitter + skySpread + sway;
-        sparklePositions[i * 3] = cx + Math.cos(theta) * r;
-        sparklePositions[i * 3 + 1] = groundY + 1.2 + ascent * seed.maxHeight;
-        sparklePositions[i * 3 + 2] = cz + Math.sin(theta) * r;
-      }
-      sparkleGeo.attributes.position.needsUpdate = true;
-      sparkleMat.opacity = visualAlpha * 0.84;
-    } else {
-      sparkles.visible = false;
-    }
   }
 
   function dispose() {
@@ -887,9 +790,6 @@ function createRingVisuals(THREE, world, colorHex) {
     accentGeo.dispose();
     accentMat.dispose();
     accentTex?.dispose();
-    sparkleGeo.dispose();
-    sparkleMat.dispose();
-    heartTex?.dispose();
     shadowGeo.dispose();
     shadowMat.dispose();
     shadowTex?.dispose();
