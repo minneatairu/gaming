@@ -132,8 +132,7 @@ export const DEFAULT_SISTERHOOD_CINEMATIC_CONFIG = Object.freeze({
 const BRIEFING_TOTAL_SECONDS = 5.2;
 const BRIEFING_MEMBER_IDS = ['sb2-venus', 'sb2-2', 'sb2-3', 'sb2-4', 'sb2-7'];
 const BRIEFING_NAME_DELAY = 0.58;
-const BRIEFING_WALK_SPEED = 11;
-const BRIEFING_LANE_SPACING = 5.2;
+const BRIEFING_BIKE_SPEED = 17;
 
 function clamp01(value) {
   return Math.max(0, Math.min(1, value));
@@ -580,6 +579,7 @@ export function createIntroCinematic({
   sisterhoodConfig = null,
   sisterhoodActors = null,
   sisterhoodEnsemble = null,
+  briefingMotorcycle = null,
   onSisterhoodStaged = null,
   onState = () => {},
   onEnter = () => {},
@@ -624,6 +624,7 @@ export function createIntroCinematic({
   let sisterhoodStagedNotified = false;
   let latestProcessionTime = 0;
   let briefingSlots = [];
+  let briefingBikes = [];
   let briefingRevealCount = 0;
   let briefingMembersReady = false;
   let briefingNameCuePlayed = false;
@@ -1334,104 +1335,120 @@ export function createIntroCinematic({
     cameraSeeded = true;
   }
 
+  function clearBriefingBikes() {
+    for (const group of briefingBikes) {
+      if (!group.exited) group.bike?.dispose();
+      group.exited = true;
+    }
+    briefingBikes = [];
+  }
+
+  function revealBriefingName(slot, position, width, height) {
+    if (!briefingNameCuePlayed && typeof window !== 'undefined' && !reduced()) {
+      briefingNameCuePlayed = true;
+      window.dispatchEvent(new CustomEvent('venus-cinematic-text-cue', {
+        detail: { cue: 'beneficiaries', owner: 'funding' },
+      }));
+    }
+    slot.label ??= typeof document !== 'undefined'
+      ? document.querySelector(`.fund-mission-name[data-member-id="${slot.id}"]`)
+      : null;
+    if (!slot.label) return;
+    briefingLabelPosition.copy(position).project(camera);
+    const onscreen = Math.abs(briefingLabelPosition.x) < 1 && Math.abs(briefingLabelPosition.y) < 1;
+    if (!onscreen) {
+      delete slot.label.dataset.visible;
+      return;
+    }
+    slot.label.style.left = `${(briefingLabelPosition.x + 1) * width * .5}px`;
+    slot.label.style.top = `${(1 - briefingLabelPosition.y) * height * .5}px`;
+    slot.label.dataset.visible = 'true';
+  }
+
   function updateBriefingMembers(delta, departuresOnly = false) {
     const ensemble = resolveEnsemble();
     const h = Number.isFinite(player?.height) && player.height > 0 ? player.height : 11;
     const vp = typeof viewport === 'function' ? viewport() : null;
-    const width = vp?.width || 1280;
-    const height = vp?.height || 720;
-    let venusVisible = false;
-    for (const slot of briefingSlots) {
-      if (!Number.isFinite(slot.enteredAt) || briefingTime < slot.enteredAt) continue;
-      const elapsed = briefingTime - slot.enteredAt;
-      const venus = slot.id === 'sb2-venus';
-      const motionEnabled = !reduced();
-      const crossing = !venus && motionEnabled;
-      if (slot.exited || (departuresOnly && (!crossing || !slot.activated))) continue;
-      const z = crossing ? briefingVenusPos.z - slot.lane * BRIEFING_LANE_SPACING : slot.z;
-      if (crossing && !slot.route && briefingMembersReady) {
-        // Lay out the whole route before activation so a loaded model always
-        // starts outside the shot and never appears halfway down the lane.
-        const halfWidth = Math.abs(briefingCamera.z - z) * Math.tan(briefingFov * Math.PI / 360) * width / height;
-        const extent = halfWidth + h * .58;
-        slot.route = {
-          start: briefingCamera.x - slot.direction * extent,
-          duration: extent * 2 / BRIEFING_WALK_SPEED,
-        };
+    const width = vp?.width || 1280, height = vp?.height || 720;
+    const leader = briefingSlots.find(slot => slot.id === 'sb2-venus');
+    if (!departuresOnly) {
+      if (leader && briefingTime >= leader.enteredAt) {
+        const elapsed = briefingTime - leader.enteredAt, walking = !reduced() && elapsed < .85;
+        const x = leader.x - (reduced() ? 0 : 5 * (1 - clamp01(elapsed / .85)));
+        const y = ground + (street?.elevation?.(slotPosScratch.set(x, ground, leader.z)) ?? 0);
+        leader.position ??= vec();
+        leader.position.set(x, y, leader.z);
+        leader.yaw = reduced() ? Math.PI : lerp(Math.PI / 2, Math.PI, smoothstep(.65, 1.15, elapsed));
+        player?.poseForCinematic?.(leader.position, leader.yaw, delta, true, walking, { walkIdleFade: true });
+        if (!walking || elapsed >= BRIEFING_NAME_DELAY) {
+          revealBriefingName(leader, slotPosScratch.set(x, y + h * .08, leader.z), width, height);
+        }
+      } else player?.poseForCinematic?.(briefingVenusPos, Math.PI, delta, false, false);
+    }
+
+    for (const group of briefingBikes) {
+      const { slots, direction, lane } = group;
+      if (group.exited || (departuresOnly && !group.active)) continue;
+      if (!group.bike && !departuresOnly && briefingMembersReady &&
+          slots.some(slot => briefingTime >= slot.enteredAt)) {
+        const bike = briefingMotorcycle.create(THREE, slots.length, h * .51);
+        group.bike = bike;
+        group.z = briefingVenusPos.z - h * (.67 + lane * .60);
+        const halfWidth = Math.abs(briefingCamera.z - group.z) * Math.tan(briefingFov * Math.PI / 360) * width / height;
+        const extent = halfWidth + bike.extent + h * .3;
+        group.start = reduced() ? briefingCamera.x + h * (.45 + lane * 1.35) : briefingCamera.x - direction * extent;
+        group.end = briefingCamera.x + direction * extent;
+        const x = group.start, z = group.z, yaw = direction * Math.PI / 2;
+        const position = { x, y: ground + (street?.elevation?.({ x, z }) ?? 0), z };
+        bike.move(position.x, position.y, position.z, yaw, 0);
+        world?.add?.(bike.root);
+        const token = briefingToken;
+        Promise.allSettled(slots.map(slot => ensemble.activateMember(slot.id, { position, yaw, animation: 'idle' }))).then(results => {
+          if (token !== briefingToken || mode !== 'briefing' || results.some(result => result.status === 'rejected' || !result.value)) {
+            slots.forEach(slot => ensemble.deactivateMember?.(slot.id));
+            if (!group.exited) bike.dispose();
+            group.exited = true;
+            return;
+          }
+          slots.forEach((slot, index) => {
+            const member = results[index].value;
+            member.setMotorcyclePose?.(briefingMotorcycle.pose, bike.seats[index], bike.unit);
+            slot.member = member;
+          });
+          group.active = true;
+          bike.root.visible = true;
+        });
       }
-      if (crossing && !slot.route) continue;
-      if (crossing && slot.activated) slot.walkElapsed += delta;
-      const walkTime = slot.walkElapsed;
-      const x = crossing ? slot.route.start + slot.direction * walkTime * BRIEFING_WALK_SPEED
-        : venus && motionEnabled ? slot.x - 5 * (1 - clamp01(elapsed / .85)) : slot.x;
-      if (crossing && walkTime >= slot.route.duration) {
-        const projected = briefingLabelPosition.set(x, ground + h * .5, z);
+      if (!group.active) continue;
+      if (!reduced() || departuresOnly) group.travel += delta * BRIEFING_BIKE_SPEED;
+      const x = group.start + direction * group.travel, z = group.z;
+      const y = ground + (street?.elevation?.({ x, z }) ?? 0);
+      const yaw = direction * Math.PI / 2;
+      const bike = group.bike;
+      if ((x - group.end) * direction >= 0) {
+        const projected = briefingLabelPosition.set(x, y + h * .45, z);
         if (departuresOnly) projected.project?.(camera);
-        const remainsInView = departuresOnly && Math.abs(projected.x) < 1.35 &&
+        const remainsInView = departuresOnly && Math.abs(projected.x) < 1.4 &&
           Math.abs(projected.y) < 1.45 && projected.z > -1 && projected.z < 1;
         if (!remainsInView) {
-          slot.exited = true;
-          if (slot.label) delete slot.label.dataset.visible;
-          ensemble?.deactivateMember?.(slot.id);
+          group.exited = true;
+          bike.dispose();
+          for (const slot of slots) {
+            if (slot.label) delete slot.label.dataset.visible;
+            ensemble?.deactivateMember?.(slot.id);
+          }
           continue;
         }
       }
-      const walking = crossing || (venus && motionEnabled && elapsed < .85);
-      const yaw = crossing ? slot.direction * Math.PI / 2
-        : venus && motionEnabled ? lerp(Math.PI / 2, Math.PI, smoothstep(.65, 1.15, elapsed)) : Math.PI;
-      const walkRate = 1;
-      slot.yaw = yaw;
-      const y = ground + (street?.elevation?.(slotPosScratch.set(x, ground, z)) ?? 0);
-      slotPosScratch.set(x, y, z);
-      slot.position ??= vec();
-      slot.position.copy(slotPosScratch);
-      if (slot.id === 'sb2-venus') {
-        venusVisible = true;
-        player?.poseForCinematic?.(slotPosScratch, yaw, delta, true, walking, { walkIdleFade: true });
-      } else if (briefingMembersReady && ensemble) {
-        const member = ensemble.getMember?.(slot.id);
-        if (!slot.activated && !slot.activating) {
-          slot.activating = true;
-          slot.walking = walking;
-          const token = briefingToken;
-          Promise.resolve(ensemble.activateMember(slot.id, {
-            position: { x, y, z }, yaw, animation: walking ? 'walk' : 'idle', timeScale: walkRate,
-          })).then(() => {
-            if (token !== briefingToken || mode !== 'briefing' || slot.exited) {
-              ensemble.deactivateMember?.(slot.id);
-              return;
-            }
-            slot.activated = true;
-          }).catch(() => {}).finally(() => { slot.activating = false; });
+      bike.move(x, y, z, yaw, group.travel);
+      slots.forEach((slot, index) => {
+        slot.member.setPosition(x, y, z);
+        if (!departuresOnly && briefingTime >= slot.enteredAt) {
+          const [,, seatZ] = bike.seats[index].seat;
+          revealBriefingName(slot, slotPosScratch.set(x + direction * seatZ * bike.unit, y + h * .15, z), width, height);
         }
-        if (slot.activated && member) {
-          member.setPosition(x, y, z);
-          if (slot.walking !== walking) {
-            member.setRotationY?.(yaw);
-            member.setAnimation(walking ? 'walk' : 'idle', { fadeDuration: 0.22, timeScale: walkRate });
-            slot.walking = walking;
-          }
-        }
-      }
-      if (!departuresOnly && (!walking || (crossing ? walkTime : elapsed) >= BRIEFING_NAME_DELAY) && (venus || slot.activated)) {
-        if (!briefingNameCuePlayed && typeof window !== 'undefined' && !reduced()) {
-          briefingNameCuePlayed = true;
-          window.dispatchEvent(new CustomEvent('venus-cinematic-text-cue', {
-            detail: { cue: 'beneficiaries', owner: 'funding' },
-          }));
-        }
-        slot.label ??= typeof document !== 'undefined'
-          ? document.querySelector(`.fund-mission-name[data-member-id="${slot.id}"]`)
-          : null;
-        if (slot.label) {
-          briefingLabelPosition.set(x, y + h * 0.08, z).project(camera);
-          slot.label.style.left = `${(briefingLabelPosition.x + 1) * width * 0.5}px`;
-          slot.label.style.top = `${(1 - briefingLabelPosition.y) * height * 0.5}px`;
-          slot.label.dataset.visible = 'true';
-        }
-      }
+      });
     }
-    if (!departuresOnly && !venusVisible) player?.poseForCinematic?.(briefingVenusPos, Math.PI, delta, false, false);
     if (!departuresOnly && briefingMembersReady) ensemble?.update?.(delta);
   }
 
@@ -1521,7 +1538,7 @@ export function createIntroCinematic({
     if (complete && !handoffDone) {
       handoffDone = true;
       ++briefingToken;
-      keepWalkingMembers();
+      keepRidingMembers();
       player?.poseForCinematic?.(briefingVenusPos, Math.PI, 0, true, false);
       const done = handoffCallback;
       handoffCallback = null;
@@ -1530,20 +1547,26 @@ export function createIntroCinematic({
     return snap;
   }
 
-  function keepWalkingMembers() {
+  function keepRidingMembers() {
     const ensemble = resolveEnsemble();
-    briefingSlots = briefingSlots.filter(slot => {
-      if (slot.label) delete slot.label.dataset.visible;
-      const walkingOut = slot.route && slot.activated && !slot.exited;
-      if (!walkingOut && slot.activated && !slot.exited) ensemble?.deactivateMember?.(slot.id);
-      return walkingOut;
+    for (const slot of briefingSlots) if (slot.label) delete slot.label.dataset.visible;
+    briefingBikes = briefingBikes.filter(group => {
+      if (group.active && !group.exited && !reduced()) return true;
+      if (group.active && !group.exited) {
+        for (const slot of group.slots) ensemble?.deactivateMember?.(slot.id);
+      }
+      if (!group.exited) group.bike?.dispose();
+      group.exited = true;
+      return false;
     });
-    if (!briefingSlots.length) ensemble?.deactivateAll?.();
+    briefingSlots = [];
+    if (!briefingBikes.length) ensemble?.deactivateAll?.();
   }
 
   function advanceBriefingDepartures(delta) {
-    if (!briefingSlots.some(slot => slot.route && slot.activated && !slot.exited)) return;
+    if (!briefingBikes.some(group => group.active && !group.exited)) return;
     updateBriefingMembers(Math.min(delta, .1), true);
+    briefingBikes = briefingBikes.filter(group => !group.exited);
   }
 
   function emit(snapshot) {
@@ -1557,7 +1580,9 @@ export function createIntroCinematic({
 
   function start({ replay = false } = {}) {
     if (active && mode === 'intro' && replayMode === replay) return;
-    if (!active && briefingSlots.length) {
+    if (briefingSlots.length || briefingBikes.length) {
+      ++briefingToken;
+      clearBriefingBikes();
       resolveEnsemble()?.deactivateAll?.();
       briefingSlots = [];
     }
@@ -1612,6 +1637,7 @@ export function createIntroCinematic({
     cameraSeeded = false;
     disposeBronzeProp();
     hideAdditionalSisterhoodActors();
+    clearBriefingBikes();
     ++briefingToken;
     briefingRevealCount = 0;
     briefingMembersReady = false;
@@ -1643,12 +1669,17 @@ export function createIntroCinematic({
     const span = (ids.length - 1) * spacing;
     briefingSlots = ids.map((id, index) => {
       const x = wx - span * 0.65 + index * spacing;
-      const direction = index % 2 === 0 ? 1 : -1;
-      const z = wz - (index % 2) * 3.2;
-      return { id, x, z, direction, lane: index,
-        enteredAt: NaN, route: null, walkElapsed: 0, exited: false, activated: false, activating: false,
-        walking: null, position: null, label: null };
+      return { id, x, z: wz - (index % 2) * 3.2,
+        enteredAt: NaN, position: null, label: null };
     });
+    const riders = briefingSlots.filter(slot => slot.id !== 'sb2-venus');
+    if (briefingMotorcycle) {
+      for (let i = 0; i < riders.length; i += briefingMotorcycle.capacity) {
+        const lane = briefingBikes.length;
+        briefingBikes.push({ slots: riders.slice(i, i + briefingMotorcycle.capacity),
+          lane, direction: lane % 2 ? -1 : 1, travel: 0 });
+      }
+    }
     const token = briefingToken;
     Promise.resolve(resolveEnsemble()?.ensureMembers?.(ids.filter(id => id !== 'sb2-venus'), 'B'))
       .then(() => { if (token === briefingToken && mode === 'briefing') briefingMembersReady = true; })
@@ -1753,16 +1784,17 @@ export function createIntroCinematic({
     street?.setCinematicSightline?.(null);
     const pendingHandoff = handoffCallback;
     handoffCallback = null;
-    if (!active && !bronzeMesh && !briefingSlots.length) {
+    if (!active && !bronzeMesh && !briefingSlots.length && !briefingBikes.length) {
       pendingHandoff?.();
       return;
     }
     active = false;
     ++briefingToken;
     if (preservePose && !restoreGameplay && (mode === 'briefing' || mode === 'handoff')) {
-      keepWalkingMembers();
+      keepRidingMembers();
     } else {
       briefingSlots = [];
+      clearBriefingBikes();
       hideAdditionalSisterhoodActors();
     }
     mode = 'intro';
