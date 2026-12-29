@@ -10,7 +10,7 @@ export default function MissionGuidance() {
       hidden
     >
       <p className="mission-guidance-text">
-        Listen to the <strong className="mission-guidance-key">auctioneer</strong>.
+        Listen to <strong className="mission-guidance-key">Restitution FM</strong>.
       </p>
     </div>
   );

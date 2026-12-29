@@ -215,21 +215,23 @@ export default function AuctionItem() {
     read?.(item.price_id);
   }
 
+  const showCaption = captions && playing && !nepaOutage && active === item.price_id;
+
   return (
     <>
       <audio ref={player} onPlaying={() => setPlaying?.(true)}
         onWaiting={() => setPlaying?.(false)} onPause={() => setPlaying?.(false)} />
-      {captions && playing && !nepaOutage && active === item.price_id && (
+      {showCaption && (
         <p data-auction-caption="" className={s.subtitle} aria-live="polite">{item.object_name}.</p>
       )}
       <aside className="auction-item" data-tutorial-hud="auction"
         data-announcing={playing && !nepaOutage && !inCupidPossession ? active : ''}
         data-pickups={JSON.stringify(items.map(pickup))}
-        aria-label="Auctioneer’s item">
+        aria-label="Restitution FM item">
         <div className="auction-nav">
-          <span>Auctioneer’s item</span>
+          <span>Restitution FM item</span>
           <GameButton size="icon" type="button" disabled={inCupidPossession}
-            aria-label={inCupidPossession ? 'In CUPID possession' : active ? 'Stop auctioneer' : 'Listen to this item'}
+            aria-label={inCupidPossession ? 'In CUPID possession' : active ? 'Stop Restitution FM' : 'Listen to this item'}
             title={inCupidPossession ? 'In CUPID possession' : nepaOutage ? 'Off air (NEPA outage)' : active ? 'Stop' : 'Listen'} onClick={listen}>
             {loading ? '…' : <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
               <path d={active ? 'M2 2H14V14H2Z' : 'M3 1L15 8L3 15Z'} />
@@ -244,7 +246,7 @@ export default function AuctionItem() {
           </GameButton>
         </div>
         <div aria-live="polite" aria-atomic="true">
-          <strong>{item.object_name}</strong>
+          <strong style={showCaption ? { visibility: 'hidden' } : undefined}>{item.object_name}</strong>
           <div className="auction-price">
             <span>{inCupidPossession ? 'In CUPID possession' : item.year}</span>
             <span>{auctionPrice(item)}</span>

@@ -199,7 +199,7 @@ export function useAuctioneer(onEnd?: () => void, options?: UseAuctioneerOptions
       let clip = clipBlobCache.get(id);
       if (!clip) {
         const response = await fetch('/api/auctioneer?id=' + encodeURIComponent(id), { method: 'POST', signal });
-        if (response.status === 503) return fail('The auctioneer voice has not been configured yet.');
+        if (response.status === 503) return fail('The Restitution FM voice has not been configured yet.');
         if (!response.ok) throw new Error();
         clip = await response.blob();
         if (signal.aborted) return;

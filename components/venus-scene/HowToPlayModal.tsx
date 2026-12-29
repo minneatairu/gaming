@@ -32,7 +32,7 @@ const steps = [
   },
   {
     title: 'Locate',
-    text: 'Look for a gold sphere. Its price turns yellow while the auctioneer announces it.',
+    text: 'Look for a gold sphere. Its price turns yellow while Restitution FM announces it.',
   },
   {
     title: 'Collect',

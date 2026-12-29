@@ -39,7 +39,7 @@ export default function Catalogue() {
   const playable = results.filter(hasPrice);
   const target = playable[position];
   return <main className={s.page}>
-    <h1>Auctioneer</h1>
+    <h1>Restitution FM</h1>
     <audio ref={player} onPlaying={() => setPlaying(true)}
       onWaiting={() => setPlaying(false)} onPause={() => setPlaying(false)} />
     {captions && playing && active === target?.price_id && (

@@ -656,11 +656,10 @@ test('mission briefing stages selected 3D members, keeps traffic active, and gli
   };
   const posed = [];
   const activatedMembers = [];
-  const memberAnimations = [];
+  const memberPositions = new Map();
   let deactivated = 0;
   const ensembleMembers = new Map(['sb2-2', 'sb2-3', 'sb2-4', 'sb2-7'].map(id => [id, {
-    setPosition() {},
-    setAnimation(mode) { memberAnimations.push([id, mode]); },
+    setPosition(x, y, z) { memberPositions.set(id, { x, y, z }); },
   }]));
   const ensemble = {
     ensureMembers: async ids => ids,
@@ -707,17 +706,22 @@ test('mission briefing stages selected 3D members, keeps traffic active, and gli
 
   cinematic.setBriefingReveal(1);
   cinematic.update(0.1);
-  assert.equal(posed.at(-1).walking, true, 'Venus takes a short entrance step');
+  assert.equal(posed.at(-1).walking, true);
+  const venusStart = posed.at(-1).pos.x;
   for (let i = 0; i < 7; i++) cinematic.update(0.1);
-  assert.equal(posed.at(-1).walking, false, 'Venus settles into idle');
-  assert.equal(posed.at(-1).yaw, Math.PI);
+  assert.equal(posed.at(-1).walking, true, 'Venus continues walking after her reveal');
+  assert.ok(posed.at(-1).pos.x > venusStart);
   cinematic.setBriefingReveal(3);
   for (let i = 0; i < 8; i++) cinematic.update(0.1);
   await Promise.resolve();
   cinematic.update(0.1);
   assert.deepEqual(activatedMembers.map(([id]) => id), ['sb2-2', 'sb2-4']);
-  for (let i = 0; i < 7; i++) cinematic.update(0.1);
-  assert.ok(memberAnimations.some(([id, mode]) => id === 'sb2-2' && mode === 'idle'));
+  assert.deepEqual(activatedMembers.map(([, { yaw, animation }]) => [yaw, animation]),
+    [[-Math.PI / 2, 'walk'], [Math.PI / 2, 'walk']]);
+  for (const [id, { position, yaw }] of activatedMembers) {
+    assert.ok((memberPositions.get(id).x - position.x) * Math.sign(yaw) > 0,
+      `${id} advances in the direction she faces`);
+  }
   assert.equal(cinematic.snapshot.subshot, 'settled');
 
   let handoffResolved = false;

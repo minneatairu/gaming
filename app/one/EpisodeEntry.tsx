@@ -134,7 +134,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!preparing || preparedScene.current) return;
-    const baseUrl = '/episode-one.js?v=roof-idle-v1';
+    const baseUrl = '/episode-one.js?v=funding-walk-v1';
     const baseBackoffMs = [1200, 2600, 5000, 9000, 14000];
     const rateLimitBackoffMs = [3000, 6000, 10000, 15000, 20000];
 
@@ -1084,7 +1084,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
           {screen === 'title' && <>
             <div className="title-screen-stack">
               <div className="intro-title-lockup">
-                <h1 className="intro-title" aria-label="The Home Leopards" aria-describedby="intro-title-subtitle" ref={titleRef}>
+                <h1 className="intro-title" aria-label="The Home Leopards" ref={titleRef}>
                   <span
                     className="intro-title-line intro-title-line--top"
                     ref={titleTopRef}
@@ -1101,7 +1101,6 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
                     Leopards
                   </span>
                 </h1>
-                <p className="intro-title-subtitle" id="intro-title-subtitle">(Ekpen N&apos;Owa)</p>
               </div>
               <button
                 type="button"

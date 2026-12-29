@@ -315,7 +315,7 @@ export function createStreetPlayer({
       dz = Math.cos(p.a) * throttle;
       reverse = throttle < 0;
     }
-    let v = (running ? 4.8 : 2.2) * speedScale * (reverse ? 0.65 : 1);
+    let v = (running ? 4.5 : 2.4) * speedScale * (reverse ? 0.65 : 1);
     // Integrate vertical motion independently of the speed hump; land only while descending.
     let prevFoot = footHeight(),
       grounded = !!p.ride || (p.vy <= 0 && (p.y <= 0.001 || (quadruped && houseRoof(p.x, p.z) !== null && footHeight() <= houseRoof(p.x, p.z) + 0.04))),

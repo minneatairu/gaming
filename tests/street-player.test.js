@@ -39,11 +39,11 @@ function close(x, expected) {
 test('diagonals are normalized, sprint increases speed, walls allow sliding', () => {
   const m = fixture();
   advance(m, 40, ['forward', 'right']);
-  close(Math.hypot(m.player.x, m.player.z), 2.2);
+  close(Math.hypot(m.player.x, m.player.z), 2.4);
   const wall = fixture([], { clear: (x) => x <= 0 });
   advance(wall, 40, ['forward', 'shift', 'right']);
   close(wall.player.x, 0);
-  close(wall.player.z, 4.8 / Math.sqrt(2));
+  close(wall.player.z, 4.5 / Math.sqrt(2));
 });
 
 test('orbit is independent, shoulder steering turns the actor and backing up is slower', () => {
@@ -58,7 +58,7 @@ test('orbit is independent, shoulder steering turns the actor and backing up is 
   m.setPerspective('shoulder');
   close(m.camera(0.025).distance, 3.8);
   advance(m, 40, ['backward']);
-  close(m.player.z, -2.2 * 0.65);
+  close(m.player.z, -2.4 * 0.65);
   assert.ok(m.player.reverse);
   advance(m, 40, ['right']);
   close(m.player.a, 2.15);
@@ -174,7 +174,7 @@ test('collection buses and kekes can be boarded beside cargo and carry the rider
       roofCargoHeight: (_vehicle, x, z) => Math.abs(x) < 0.3 && Math.abs(z) < 0.7 ? 3 : 0,
     });
     m.reset(.39, vehicle.type === 'bus' ? -3.4 : -2.6);
-    advance(m, 56, ['forward'], true);
+    advance(m, 54, ['forward'], true);
     assert.equal(m.player.ride, vehicle);
     close(m.footHeight(), vehicle.type === 'bus' ? 2.2 : 1.98);
     const x = m.player.x;
@@ -672,7 +672,7 @@ test('rooftop walking and running add relative movement while the bus carries Ve
     const m = fixture([bus]);
     m.player.ride = bus;
     m.player.rideX = m.player.rideZ = m.player.rideYaw = 0;
-    for (const [keys, speed] of [[[], 0], [['forward'], 2.2], [['forward', 'shift'], 4.8]]) {
+    for (const [keys, speed] of [[[], 0], [['forward'], 2.4], [['forward', 'shift'], 4.5]]) {
       const previous = m.player.z;
       bus.z += busSpeed * .025;
       const result = m.step(.025, new Set(keys), false, 1.7);
