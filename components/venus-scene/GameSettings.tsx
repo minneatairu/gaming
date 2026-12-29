@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import GameButton from '@/components/GameButton';
 import { GuideContent } from './HowToPlayModal';
 import { AboutContent } from './SceneInfoModal';
@@ -23,31 +24,43 @@ function toggle(name: string, label: string) {
   </label>;
 }
 
-export default function GameSettings() {
-  return <dialog id="scene-settings" className="unified-menu" aria-label="Game menu">
+export default function GameSettings({ titleOnly = false }: { titleOnly?: boolean }) {
+  const [titleSection, setTitleSection] = useState<'GUIDE' | 'ABOUT'>('GUIDE');
+  const initialSection = titleOnly ? titleSection : 'MAP';
+  return <dialog id="scene-settings" className="unified-menu" aria-label="Game menu"
+    onCancel={titleOnly ? event => { event.preventDefault(); event.currentTarget.close(); } : undefined}>
     <div className="unified-menu-page">
       <header className="unified-menu-header">
         <span className="unified-menu-heading">THE HOME LEOPARDS</span>
         <nav className="unified-primary" role="tablist" aria-label="Game menu sections">
-          {sections.map((section, index) => <button type="button" key={section} role="tab"
+          {sections.filter(section => !titleOnly || section === 'GUIDE' || section === 'ABOUT').map(section => <button type="button" key={section} role="tab"
             id={`unified-tab-${section}`} data-unified-tab={section}
-            aria-controls={`unified-panel-${section}`} aria-selected={index === 0}
-            tabIndex={index === 0 ? 0 : -1}>{section}</button>)}
+            aria-controls={`unified-panel-${section}`} aria-selected={section === initialSection}
+            tabIndex={section === initialSection ? 0 : -1}
+            onClick={titleOnly ? () => setTitleSection(section as 'GUIDE' | 'ABOUT') : undefined}
+            onKeyDown={titleOnly ? event => {
+              if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+              event.preventDefault();
+              const next = event.key === 'ArrowLeft' || event.key === 'Home' ? 'GUIDE' : 'ABOUT';
+              setTitleSection(next);
+              document.getElementById(`unified-tab-${next}`)?.focus();
+            } : undefined}>{section}</button>)}
         </nav>
-        <GameButton size="icon" type="button" id="settings-back" aria-label="Resume game">×</GameButton>
+        <GameButton size="icon" type="button" id="settings-back" aria-label={titleOnly ? 'Close menu' : 'Resume game'}
+          onClick={titleOnly ? () => (document.getElementById('scene-settings') as HTMLDialogElement)?.close() : undefined}>×</GameButton>
       </header>
       <div className="unified-menu-content">
-        <section id="unified-panel-MAP" role="tabpanel" aria-labelledby="unified-tab-MAP" className="unified-section unified-map-section">
+        <section id="unified-panel-MAP" role="tabpanel" aria-labelledby="unified-tab-MAP" className="unified-section unified-map-section" hidden={titleOnly}>
           <TacticalMapPanel />
         </section>
         <section id="unified-panel-PROFILE" role="tabpanel" aria-labelledby="unified-tab-PROFILE" className="unified-section" hidden>
           <VenusMenu />
         </section>
-        <section id="unified-panel-GUIDE" role="tabpanel" aria-labelledby="unified-tab-GUIDE" className="unified-section" hidden>
+        <section id="unified-panel-GUIDE" role="tabpanel" aria-labelledby="unified-tab-GUIDE" className="unified-section" hidden={!titleOnly || titleSection !== 'GUIDE'}>
           <GuideContent embedded />
         </section>
-        <section id="unified-panel-ABOUT" role="tabpanel" aria-labelledby="unified-tab-ABOUT" className="unified-section" hidden>
-          <AboutContent embedded onReplay={() => window.dispatchEvent(new Event('venus-replay-intro-request'))} />
+        <section id="unified-panel-ABOUT" role="tabpanel" aria-labelledby="unified-tab-ABOUT" className="unified-section" hidden={!titleOnly || titleSection !== 'ABOUT'}>
+          <AboutContent embedded onReplay={titleOnly ? undefined : () => window.dispatchEvent(new Event('venus-replay-intro-request'))} />
         </section>
         <section id="unified-panel-SETTINGS" role="tabpanel" aria-labelledby="unified-tab-SETTINGS" className="unified-section" hidden>
           <div className="unified-settings-layout">
@@ -98,11 +111,11 @@ export default function GameSettings() {
           </div>
         </section>
       </div>
-      <footer className="unified-menu-footer" id="pause-actions">
+      {!titleOnly && <footer className="unified-menu-footer" id="pause-actions">
         <button type="button" id="resume-game">RESUME</button>
         <button type="button" id="restart-chapter">RESTART CHAPTER</button>
         <button type="button" id="return-to-title">RETURN TO TITLE</button>
-      </footer>
+      </footer>}
     </div>
   </dialog>;
 }
