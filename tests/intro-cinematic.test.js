@@ -660,7 +660,7 @@ test('mission briefing groups riders on motorcycles and lets them exit through t
   const exitedMembers = [];
   const motorcycles = [];
   const poses = new Map();
-  const briefingMotorcycle = { capacity: 3,
+  const briefingMotorcycle = { capacity: 2,
     create(_THREE, count, unit) {
       const bike = { root: {}, unit, extent: unit * 1.5,
         seats: Array.from({ length: count }, (_, index) => ({ seat: [0, .8, -.24 - .4 * index] })),
@@ -677,7 +677,7 @@ test('mission briefing groups riders on motorcycles and lets them exit through t
     setMotorcyclePose(_pose, fit) { poses.set(id, fit); return true; },
   }]));
   const ensemble = {
-    ensureMembers: async ids => ids,
+    ensureMembers: async ids => ids.map(() => ({ getMotorcycleLegLength: () => 12.3 })),
     activateMember: async (id, options) => { activatedMembers.push([id, options]); return ensembleMembers.get(id); },
     getMember: id => ensembleMembers.get(id),
     deactivateMember(id) { exitedMembers.push(id); },
@@ -732,13 +732,15 @@ test('mission briefing groups riders on motorcycles and lets them exit through t
     cinematic.update(.1);
     await Promise.resolve();
   }
-  assert.deepEqual(motorcycles.map(bike => bike.seats.length), [3, 1]);
+  assert.deepEqual(motorcycles.map(bike => bike.seats.length), [2, 2]);
+  assert.ok(motorcycles.every(bike => Math.abs(bike.unit - 15) < 1e-9),
+    "the inspector ratio sizes the chassis from the loaded rider rig");
   assert.ok(motorcycles.every(bike => bike.position.z > posed.at(-1).pos.z),
     "motorcycles pass in front of the standing player");
   assert.deepEqual(activatedMembers.map(([id]) => id), ['sb2-2', 'sb2-3', 'sb2-4', 'sb2-7']);
   assert.equal(poses.size, 4, 'every selected guest is fitted to a saddle anchor');
-  assert.deepEqual(memberPositions.get('sb2-2'), memberPositions.get('sb2-4'), 'riders follow the same chassis');
-  assert.notEqual(poses.get('sb2-2').seat[2], poses.get('sb2-4').seat[2], 'shared riders have separate saddles');
+  assert.deepEqual(memberPositions.get('sb2-2'), memberPositions.get('sb2-3'), 'riders follow the same chassis');
+  assert.notEqual(poses.get('sb2-2').seat[2], poses.get('sb2-3').seat[2], 'shared riders have separate saddles');
   for (const [id, { position, yaw, animation }] of activatedMembers) {
     const halfWidth = (camera.position.z - position.z) * Math.tan(camera.fov * Math.PI / 360) * 1280 / 720;
     assert.ok((position.x - camera.position.x) * Math.sign(yaw) < -halfWidth, `${id} boards offscreen`);
@@ -755,17 +757,17 @@ test('mission briefing groups riders on motorcycles and lets them exit through t
   assert.equal(handoffResolved, false);
   for (let i = 0; i < 15; i++) cinematic.update(0.1);
   assert.equal(handoffResolved, true);
-  assert.deepEqual(exitedMembers, [], 'the camera handoff keeps walkers active');
+  assert.deepEqual(exitedMembers, [], 'the camera handoff keeps riders active');
   assert.ok(camera.position.distanceTo(gameplayTargetPose.position) < 0.05);
   assert.ok(controls.target.distanceTo(gameplayTargetPose.target) < 0.05);
   assert.ok(Math.abs(camera.fov - gameplayTargetPose.fov) < 0.05);
   assert.equal(viewOffsets.at(-1), null, 'the mission shot clears the old orbit view offset');
 
-  // Stopping with preservePose keeps Venus in place and the walkers moving.
+  // Stopping with preservePose keeps Venus in place and the riders moving.
   const beforeExit = memberPositions.get('sb2-4').x;
   cinematic.stop({ restoreGameplay: false, preservePose: true });
   cinematic.advanceBriefingDepartures(.1);
-  assert.ok(memberPositions.get('sb2-4').x > beforeExit, 'gameplay continues the same ride');
+  assert.ok(memberPositions.get('sb2-4').x < beforeExit, 'gameplay continues the same ride');
   for (let i = 0; i < 100; i++) cinematic.advanceBriefingDepartures(.1);
   assert.deepEqual(exitedMembers.sort(), ['sb2-2', 'sb2-3', 'sb2-4', 'sb2-7']);
   assert.ok(motorcycles.every(bike => bike.disposed), 'bikes clean up after their exits');
