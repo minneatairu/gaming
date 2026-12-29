@@ -1,9 +1,9 @@
 const radius = 1.5;
 const CUPID_REMOVE_DURATION = 0.55;
 
-export function createFundPickups(THREE, world, groundLevel, sceneRoot, camera, lots, positions, onCollect, onBatch, onNearby, validIds = null, { automaticCollection = true, highlightTutorialTarget = false } = {}) {
-  const geometry = new THREE.SphereGeometry(radius, 24, 16);
-  const material = new THREE.MeshStandardMaterial({
+export function createFundPickups(THREE, world, groundLevel, sceneRoot, camera, lots, positions, onCollect, onBatch, onNearby, validIds = null, { automaticCollection = true, highlightTutorialTarget = false, bronzeHead = null } = {}) {
+  const geometry = bronzeHead ? null : new THREE.SphereGeometry(radius, 24, 16);
+  const material = bronzeHead ? null : new THREE.MeshStandardMaterial({
     color: 0xffd352, emissive: 0xff9500, emissiveIntensity: 0.6, roughness: 0.25,
   });
   const anchor = new THREE.Vector3();
@@ -28,8 +28,8 @@ export function createFundPickups(THREE, world, groundLevel, sceneRoot, camera, 
     if (disposed) return;
     if (offset >= lots.length && !spheres.length && !removing.length && !sparkles.length && !heldForCinematic.size) {
       disposed = true;
-      geometry.dispose();
-      material.dispose();
+      geometry?.dispose();
+      material?.dispose();
       sparkleGeo?.dispose?.();
       sparkleGoldMat?.dispose?.();
       sparklePinkMat?.dispose?.();
@@ -40,7 +40,7 @@ export function createFundPickups(THREE, world, groundLevel, sceneRoot, camera, 
   }
 
   const batch = (position, footHeight) => positions.slice(0, lots.length - offset).map(([x, z], index) => {
-    const sphere = new THREE.Mesh(geometry, material);
+    const sphere = bronzeHead ? bronzeHead.clone() : new THREE.Mesh(geometry, material);
     sphere.position.set(x, groundLevel + 2, z);
     world.add(sphere);
     const label = document.createElement('span');
@@ -158,7 +158,7 @@ export function createFundPickups(THREE, world, groundLevel, sceneRoot, camera, 
     advanceRemovals(dt);
     advanceSparkles(dt);
     if (!spheres.length && offset < lots.length) {
-      // Show the entire new batch immediately. A ball that spawns within reach
+      // Show the entire new batch immediately. A head that spawns within reach
       // becomes collectable after Venus steps away and approaches it again.
       spheres = batch(position, footHeight);
       onBatch?.(offset, spheres.length);
@@ -171,7 +171,10 @@ export function createFundPickups(THREE, world, groundLevel, sceneRoot, camera, 
     if (pointer && spheres.length) {
       hoverRay ??= new THREE.Raycaster();
       hoverRay.setFromCamera(pointer, camera);
-      hoveredSphere = hoverRay.intersectObjects(spheres.map(({ sphere }) => sphere), false)[0]?.object;
+      const hit = hoverRay.intersectObjects(spheres.map(({ sphere }) => sphere), true)[0]?.object;
+      for (let node = hit; node && !hoveredSphere; node = node.parent) {
+        if (spheres.some(({ sphere }) => sphere === node)) hoveredSphere = node;
+      }
     }
     for (const pickup of spheres) {
       const { sphere, label, lot } = pickup;
@@ -248,9 +251,11 @@ export function createFundPickups(THREE, world, groundLevel, sceneRoot, camera, 
         disposeSharedIfDone();
       } };
     }
-    if (reduced || typeof material.clone !== 'function') {
+    if (reduced || (!bronzeHead && typeof material?.clone !== 'function')) {
       world.remove(sphere);
       disposeSharedIfDone();
+    } else if (bronzeHead) {
+      removing.push({ id, sphere, startY: sphere.position.y, elapsed: 0, duration: CUPID_REMOVE_DURATION });
     } else {
       const fadeMaterial = material.clone();
       fadeMaterial.transparent = true;

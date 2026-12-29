@@ -2,14 +2,14 @@ function formatNearby(value) {
   if (!value || typeof value !== 'object') return 'Target Bronze nearby.';
   const name = value.name || 'Target Bronze';
   if (value.riding) return `${name} is below — press Space to hop off and collect it.`;
-  return `${name} is nearby — walk into the gold sphere to collect it.`;
+  return `${name} is nearby — walk up to the Bronze head to collect it.`;
 }
 
 function formatVehicle(value) {
   if (!value || typeof value !== 'object') return "You've boarded a moving bus.";
   const label = value.type === 'keke' ? 'keke' : value.type === 'bus' ? 'bus' : 'vehicle';
   if (value.firstRide && value.moving) return `Riding a moving ${label} — stay above CUPIDs, press Space to hop off.`;
-  if (value.moving) return `Boarded a moving ${label} — jump off near a gold sphere with Space.`;
+  if (value.moving) return `Boarded a moving ${label} — jump off near a Bronze head with Space.`;
   return `On a parked ${label} roof — press Space to drop down or hop onto traffic.`;
 }
 

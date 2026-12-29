@@ -23,7 +23,7 @@ const controls = [
   ['Activate power-ups', '1 / 2 / 3', 'Click or tap HUD', 'LB / RB / Y'],
   ['Switch camera', 'V'],
   ['Recenter camera', 'R'],
-  ['Go to the golden-ball vehicle', 'B'],
+  ['Go to the Bronze collection vehicle', 'B'],
   ['Look around', 'Click and drag', 'Right stick'],
   ['Zoom', 'Scroll'],
   ['Object interaction / collect Bronze', 'E', 'X / Square (Controller)'],
@@ -38,11 +38,11 @@ const steps = [
   },
   {
     title: 'Locate',
-    text: 'Look for a gold sphere. Its price turns yellow while Restitution FM announces it.',
+    text: 'Look for a Bronze head. Its name appears when you get close.',
   },
   {
     title: 'Collect',
-    text: 'Walk Venus into a sphere to collect the Bronze. You can pick up any available lot.',
+    text: 'Walk Venus up to a Bronze head to collect it. You can pick up any available lot.',
   },
   {
     title: 'Evade',

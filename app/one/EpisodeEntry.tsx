@@ -1,8 +1,7 @@
 'use client';
 
 import GameButton from '@/components/GameButton';
-import HowToPlayModal from '@/components/venus-scene/HowToPlayModal';
-import SceneInfoModal from '@/components/venus-scene/SceneInfoModal';
+import GameSettings from '@/components/venus-scene/GameSettings';
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { createTitleTextShadow, TITLE_TEXT_COLORS } from '@/lib/title-theme';
 
@@ -988,12 +987,10 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
   }, [started]);
 
   const beginReplay = useCallback(() => {
-    const info = document.getElementById('info-modal') as HTMLDialogElement | null;
     const unified = document.getElementById('scene-settings') as HTMLDialogElement | null;
-    if ((!info?.open && !unified?.open) || !replay.current || replay.current.open) return;
+    if (!unified?.open || !replay.current || replay.current.open) return;
     if (unified?.open) window.dispatchEvent(new Event('venus-unified-resume'));
     replay.current.showModal();
-    if (info?.open) info.close();
     skipRequestedRef.current = false;
     cinematicStartedRef.current = false;
     setReduced(readPreferences().reduced);
@@ -1009,14 +1006,15 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
     return () => window.removeEventListener('venus-replay-intro-request', beginReplay);
   }, [beginReplay]);
 
-  const openTitleModal = useCallback((id: 'how-to-play-modal' | 'info-modal', trigger: HTMLButtonElement | null) => {
-    const dialog = document.getElementById(id) as HTMLDialogElement | null;
+  const openTitleModal = useCallback((section: 'GUIDE' | 'ABOUT', trigger: HTMLButtonElement | null) => {
+    const dialog = document.getElementById('scene-settings') as HTMLDialogElement | null;
     if (!dialog || dialog.open) return;
     dialog.addEventListener('close', () => {
       trigger?.focus({ preventScroll: true });
     }, { once: true });
     dialog.showModal();
-    dialog.querySelector<HTMLElement>('[aria-selected="true"], section, button')?.focus({ preventScroll: true });
+    dialog.querySelector<HTMLButtonElement>(`#unified-tab-${section}`)?.click();
+    dialog.querySelector<HTMLButtonElement>(`#unified-tab-${section}`)?.focus({ preventScroll: true });
   }, []);
 
   const exitReplay = useCallback(() => {
@@ -1144,7 +1142,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
                   className="title-footer-link"
                   onClick={event => {
                     event.stopPropagation();
-                    openTitleModal('how-to-play-modal', event.currentTarget);
+                    openTitleModal('GUIDE', event.currentTarget);
                   }}
                 >
                   How to Play
@@ -1155,7 +1153,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
                   className="title-footer-link"
                   onClick={event => {
                     event.stopPropagation();
-                    openTitleModal('info-modal', event.currentTarget);
+                    openTitleModal('ABOUT', event.currentTarget);
                   }}
                 >
                   About
@@ -1250,8 +1248,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
         }}>
         {replaying && intro}
       </dialog>
-      <HowToPlayModal />
-      <SceneInfoModal onReplay={started ? beginReplay : undefined} />
+      {screen === 'title' && !started && <GameSettings titleOnly />}
     </SisterhoodMissionContext.Provider>
   );
 }
