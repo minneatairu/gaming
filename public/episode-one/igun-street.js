@@ -2157,11 +2157,18 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     }
 
     function renderLettering() {
-      // Matte painted warm ivory main signage background (no gradients, metallic effects, or heavy outlines)
+      // Sun-faded enamel with dirt gathered at the fascia edges.
       fgCtx.fillStyle = '#E9E2CF';
       fgCtx.fillRect(0, 0, 2048, 192);
+      const grime = fgCtx.createLinearGradient(0, 0, 0, 192);
+      grime.addColorStop(0, 'rgba(91, 71, 52, .23)');
+      grime.addColorStop(.22, 'rgba(91, 71, 52, .035)');
+      grime.addColorStop(.78, 'rgba(91, 71, 52, .025)');
+      grime.addColorStop(1, 'rgba(91, 71, 52, .18)');
+      fgCtx.fillStyle = grime;
+      fgCtx.fillRect(0, 0, 2048, 192);
 
-      // Lower horizontal cobalt blue slogan band
+      // Faded cobalt slogan band, still legible from the street.
       fgCtx.fillStyle = '#294D91';
       fgCtx.fillRect(0, 192, 2048, 64);
 
@@ -2186,6 +2193,27 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       fgCtx.font = '700 30px "Stick No Bills", "Arial Narrow", sans-serif';
       drawSpacedLine(fgCtx, 'THE VOICE OF UNCONDITIONAL RESTITUTION', 0, 224, 2.6, 1780);
       fgCtx.restore();
+
+      // Stable paint wear on the existing canvas texture; no extra geometry or random street-seed use.
+      let wearSeed = 897;
+      const wearRandom = () => ((wearSeed = (wearSeed * 1664525 + 1013904223) >>> 0) / 4294967296);
+      for (let i = 0; i < 600; i++) {
+        const x = wearRandom() * 2048;
+        const y = wearRandom() * 256;
+        const edge = Math.min(y, 256 - y) / 128;
+        fgCtx.fillStyle = wearRandom() < .65
+          ? `rgba(73, 58, 43, ${(.025 + (1 - edge) * .085).toFixed(3)})`
+          : `rgba(250, 244, 222, ${(.035 + (1 - edge) * .07).toFixed(3)})`;
+        fgCtx.fillRect(x, y, 1.5 + wearRandom() * 8, .6 + wearRandom() * 2.4);
+      }
+      fgCtx.strokeStyle = 'rgba(86, 68, 51, .16)';
+      fgCtx.lineWidth = 2;
+      for (const x of [44, 413, 1217, 1882, 2010]) {
+        fgCtx.beginPath();
+        fgCtx.moveTo(x, 2);
+        fgCtx.lineTo(x + 10, 26);
+        fgCtx.stroke();
+      }
 
       fasciaTexture = texture(fasciaCanvas, fasciaTexture);
     }
@@ -7521,14 +7549,6 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       side: -1,
       range: 22,
     },
-    ...(restitutionFm ? [{
-      title: 'Restitution FM',
-      transcript: '89.7\nRESTITUTION FM\nTHE VOICE OF UNCONDITIONAL RESTITUTION',
-      point: [restitutionFm.frontX - 0.12, 3.4, restitutionFm.z],
-      axis: 0,
-      side: -1,
-      range: 20,
-    }] : []),
   ];
 
   function inspectionViewClear(from, point, subject) {

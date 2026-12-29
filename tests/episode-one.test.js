@@ -732,7 +732,8 @@ test('gameplay HUD omits player aliases above minimap and places the disclaimer 
 
   const css = fs.readFileSync('app/one/episode-one.css', 'utf8');
   assert.match(css, /\.game-disclaimer\s*\{[^}]*color:\s*#d4cec5;[^}]*text-align:\s*right;[^}]*background:\s*none;[^}]*animation:\s*none;/s);
-  assert.match(css, /\.game-disclaimer span\s*\{[^}]*display:\s*block;[^}]*white-space:\s*nowrap;/s);
+  assert.match(css, /\.game-disclaimer\s*\{[^}]*width:\s*min\(11\.75rem,\s*100%\);/s);
+  assert.match(css, /\.game-disclaimer span\s*\{[^}]*display:\s*contents;/s);
   assert.match(css, /\.episode-online-dot\s*\{[^}]*border-radius:\s*50%;[^}]*background:\s*#16b783;/s);
   assert.match(css, /#episode-scene-map\s*\{[^}]*margin:\s*0;/s);
   assert.doesNotMatch(css, /#traffic-count/);

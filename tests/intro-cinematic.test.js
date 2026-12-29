@@ -946,7 +946,7 @@ test('Shot 3 ("Meet VENUS") measures live skinned Venus height (~40.3 units) and
     for (let i = 0; i < 121; i++) cinema.update(0.1); // Shot 3 entry (t = 12.1)
     assert.equal(cinema.shot, 3);
     const startDist = Math.hypot(camera.position.x - lastPos.x, camera.position.z - lastPos.z);
-    assert.ok(startDist > actualHeight * 0.65 && startDist < actualHeight * 0.8, `Shot 3 start must be a backed-off portrait (dist=${startDist.toFixed(1)}, height=${actualHeight})`);
+    assert.ok(startDist > actualHeight * 0.60 && startDist < actualHeight * 0.68, `Shot 3 start must be a close portrait (dist=${startDist.toFixed(1)}, height=${actualHeight})`);
     const startLandmarks = [
       ['chin', ground + 30.12],
       ['earrings', ground + 31.16],
@@ -964,7 +964,7 @@ test('Shot 3 ("Meet VENUS") measures live skinned Venus height (~40.3 units) and
     for (let i = 0; i < 55; i++) cinema.update(0.1); // Shot 3 late push-in (t = 17.6)
     assert.equal(cinema.shot, 3);
     const endDist = Math.hypot(camera.position.x - lastPos.x, camera.position.z - lastPos.z);
-    assert.ok(Math.abs(endDist - startDist) < 1e-4 && endDist > actualHeight * 0.65, `Shot 3 must hold the backed-off portrait (start=${startDist.toFixed(1)}, end=${endDist.toFixed(1)})`);
+    assert.ok(Math.abs(endDist - startDist) < 1e-4 && endDist > actualHeight * 0.60, `Shot 3 must hold the close portrait (start=${startDist.toFixed(1)}, end=${endDist.toFixed(1)})`);
     const endFaceLandmarks = [
       ['chin', ground + 30.12],
       ['earrings', ground + 31.16],
