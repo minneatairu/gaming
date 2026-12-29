@@ -1,3 +1,5 @@
+import { drawIgunPlate, IGUN_BUS_RED, IGUN_PLATE_ASPECT } from './igun-vehicle-style.js';
+
 // Procedural motorcycle authored in 3d_motorcycle_rider_bone_seat_inspector.html.
 export const WHEEL_RADIUS = 0.315;
 const FRONT_AXLE_Z = 0.72;
@@ -8,8 +10,12 @@ export const DRIVER_PEG = [0.24, 0.39, -0.25];
 export const PILLION_SEAT = [0, 0.905, -0.57];
 export const PILLION_PEG = [0.28, 0.50, -0.52];
 export const PILLION_GRIP = [0.165, 0.89, -0.59];
+const REAR_SEAT_EXTENSION = .37;
+export const THIRD_SEAT = [0, .93, PILLION_SEAT[2] - REAR_SEAT_EXTENSION];
+export const THIRD_PEG = [.31, .52, PILLION_PEG[2] - REAR_SEAT_EXTENSION];
 
-export function buildInspectorMotorcycle(THREE) {
+export function buildInspectorMotorcycle(THREE, plateNumber, hasThirdSeat) {
+    const tailExtension = hasThirdSeat ? REAR_SEAT_EXTENSION : 0;
     const worldUp = new THREE.Vector3(0, 1, 0);
     const BIKE_ANCHORS = {
         leftFootpeg: new THREE.Vector3(...DRIVER_PEG),
@@ -436,18 +442,18 @@ const bikeRoot = new THREE.Group();
 
     // Shared PBR Materials
     const paintRed = new THREE.MeshPhysicalMaterial({
-        color: 0xb91c1c,
-        roughness: 0.16,
-        metalness: 0.55,
-        clearcoat: 1.0,
-        clearcoatRoughness: 0.06
+        color: IGUN_BUS_RED,
+        roughness: 0.48,
+        metalness: 0.20,
+        clearcoat: 0.40,
+        clearcoatRoughness: 0.35
     });
     const trellisRed = new THREE.MeshStandardMaterial({
-        color: 0xdc2626,
+        color: IGUN_BUS_RED,
         roughness: 0.28,
         metalness: 0.62
     });
-    const rimRed = new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.25, metalness: 0.5 });
+    const rimRed = new THREE.MeshStandardMaterial({ color: IGUN_BUS_RED, roughness: 0.25, metalness: 0.5 });
     const caliperRed = new THREE.MeshStandardMaterial({ color: 0xe11d48, roughness: 0.26, metalness: 0.62 });
     const carbonMat = new THREE.MeshStandardMaterial({
         map: carbonTex.map,
@@ -707,11 +713,11 @@ const bikeRoot = new THREE.Group();
 
     // Swept tail cowl supporting elevated pillion pad
     const tailShape = new THREE.Shape();
-    tailShape.moveTo(-0.92, 0.90);
+    tailShape.moveTo(-0.92 - tailExtension, 0.90 + tailExtension * .07);
     tailShape.lineTo(-0.44, 0.84);
     tailShape.lineTo(-0.36, 0.73);
     tailShape.lineTo(-0.62, 0.76);
-    tailShape.lineTo(-0.90, 0.85);
+    tailShape.lineTo(-0.90 - tailExtension, 0.85 + tailExtension * .07);
     tailShape.closePath();
     const tailGeo = centerExtrudeZ(new THREE.ExtrudeGeometry(tailShape, {
         depth: 0.19,
@@ -732,6 +738,24 @@ const bikeRoot = new THREE.Group();
     pillionPad.receiveShadow = true;
     pillionPad.castShadow = true;
     bikeLeanGroup.add(pillionPad);
+    if (hasThirdSeat) {
+        const rearPad = pillionPad.clone();
+        rearPad.position.set(THIRD_SEAT[0], THIRD_SEAT[1] - .015, THIRD_SEAT[2]);
+        bikeLeanGroup.add(rearPad);
+        for (const side of [-1, 1]) {
+            const [x, y, z] = THIRD_PEG;
+            const mount = new THREE.Vector3(side * .14, .82, THIRD_SEAT[2]);
+            const footrest = new THREE.Vector3(side * x, y, z);
+            bikeLeanGroup.add(makeTubeBetween(
+                new THREE.Vector3(side * .16, .58, -.20), mount, .018, alloyDark
+            ));
+            bikeLeanGroup.add(makeTubeBetween(mount, footrest, .012, alloySilver));
+            bikeLeanGroup.add(makeTubeBetween(
+                new THREE.Vector3(side * (x - .05), y, z),
+                new THREE.Vector3(side * (x + .04), y, z), .013, alloySilver
+            ));
+        }
+    }
 
     // Billet rear passenger grab rails flanking pillion pad
     for (const s of [-1, 1]) {
@@ -749,24 +773,36 @@ const bikeRoot = new THREE.Group();
     // Twin boomerang LED tail / brake lights
     for (const s of [-1, 1]) {
         const led = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.022, 0.018), brakeLightMat);
-        led.position.set(s * 0.058, 0.885, -0.925);
+        led.position.set(s * 0.058, 0.885 + tailExtension * .07, -0.925 - tailExtension);
         led.rotation.z = s * 0.28;
         bikeLeanGroup.add(led);
     }
 
     // Tail tidy license plate hanger + plate
     const hanger = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.18, 0.016), alloyDark);
-    hanger.position.set(0, 0.77, -0.92);
+    hanger.position.set(0, 0.77 + tailExtension * .07, -0.92 - tailExtension);
     hanger.rotation.x = 0.56;
     bikeLeanGroup.add(hanger);
 
+    const plateWidth = .22;
+    const plateHeight = plateWidth / IGUN_PLATE_ASPECT;
     const plateMesh = new THREE.Mesh(
-        new THREE.BoxGeometry(0.15, 0.10, 0.01),
+        new THREE.BoxGeometry(plateWidth, plateHeight, 0.01),
         new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.4 })
     );
-    plateMesh.position.set(0, 0.69, -0.985);
+    plateMesh.position.set(0, 0.69 + tailExtension * .07, -0.985 - tailExtension);
     plateMesh.rotation.x = 0.56;
     bikeLeanGroup.add(plateMesh);
+
+    const plateArt = new THREE.CanvasTexture(drawIgunPlate(plateNumber));
+    plateArt.colorSpace = THREE.SRGBColorSpace;
+    const plateFace = new THREE.Mesh(
+        new THREE.PlaneGeometry(plateWidth, plateHeight),
+        new THREE.MeshStandardMaterial({ map: plateArt, alphaTest: .5, roughness: .65 })
+    );
+    plateFace.rotation.y = Math.PI;
+    plateFace.position.z = -.006;
+    plateMesh.add(plateFace);
 
     // -----------------------------------------------------------------
     // HEAT-BLUED TITANIUM EXHAUST HEADERS & HEXAGONAL CARBON MUFFLER

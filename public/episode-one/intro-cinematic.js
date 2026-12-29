@@ -1330,8 +1330,14 @@ export function createIntroCinematic({
     const h = Number.isFinite(player?.height) && player.height > 0 ? player.height : 11;
     const extraBikeSize = Math.max(0, (briefingBikeUnit ?? h) - h);
     briefingTarget.set(centerX - lateralShift, briefingVenusPos.y + h * (narrow ? 0.88 : 0.56) + extraBikeSize * .85, briefingVenusPos.z);
-    briefingCamera.set(briefingTarget.x, briefingVenusPos.y + h * .82 + extraBikeSize * .85,
-      briefingVenusPos.z + baseDistance + extraBikeSize * 2.5);
+    const distance = baseDistance + extraBikeSize * 2.5;
+    // From ahead of the first bike, the approach shows its front and flank together.
+    // Ease toward a more open view of both riders as they reach Venus.
+    const passAngle = briefingBikes.length
+      ? lerp(.49, .35, reduced() ? 1 : smoothstep(2, 6, briefingTime))
+      : 0;
+    briefingCamera.set(briefingTarget.x + Math.tan(passAngle) * distance,
+      briefingVenusPos.y + h * .82 + extraBikeSize * .85, briefingVenusPos.z + distance);
     camera?.clearViewOffset?.();
     setCameraFov(briefingFov);
     camera.position.copy(briefingCamera);
@@ -1400,15 +1406,19 @@ export function createIntroCinematic({
       if (group.exited || (departuresOnly && !group.active)) continue;
       if (!group.bike && !departuresOnly && briefingMembersReady &&
           slots.some(slot => briefingTime >= slot.enteredAt)) {
-        const bike = briefingMotorcycle.create(THREE, slots.length, briefingBikeUnit ?? h);
+        const bike = briefingMotorcycle.create(THREE, slots.length, briefingBikeUnit ?? h, lane);
         group.bike = bike;
         // Keep the bikes on the camera side of standing Venus during the crossing.
         group.z = briefingVenusPos.z + h * (.52 + lane * .48);
-        const halfWidth = Math.abs(briefingCamera.z - group.z) * Math.tan(briefingFov * Math.PI / 360) * width / height;
-        const extent = halfWidth + bike.extent + h * .3;
+        const horizontalHalfFov = Math.atan(Math.tan(briefingFov * Math.PI / 360) *
+          Math.max(.5, Math.min(2.4, width / height)));
+        const cameraAngle = Math.atan2(briefingTarget.x - briefingCamera.x, briefingCamera.z - briefingTarget.z);
+        const edgeX = side => briefingCamera.x + (briefingCamera.z - group.z) *
+          Math.tan(cameraAngle + side * horizontalHalfFov);
+        const padding = bike.extent + h * .3;
         group.stopX = (leader?.x ?? briefingVenusPos.x) + direction * bike.unit * (.90 + lane * .15);
-        group.start = reduced() ? group.stopX : briefingCamera.x - direction * extent;
-        group.end = briefingCamera.x + direction * extent;
+        group.start = reduced() ? group.stopX : edgeX(-direction) - direction * padding;
+        group.end = edgeX(direction) + direction * padding;
         const x = group.start, z = group.z, yaw = direction * Math.PI / 2;
         const position = { x, y: ground + (street?.elevation?.({ x, z }) ?? 0), z };
         bike.move(position.x, position.y, position.z, yaw, 0);
@@ -1456,8 +1466,8 @@ export function createIntroCinematic({
       const bike = group.bike;
       if ((x - group.end) * direction >= 0) {
         const projected = briefingLabelPosition.set(x, y + h * .45, z);
-        if (departuresOnly) projected.project?.(camera);
-        const remainsInView = departuresOnly && Math.abs(projected.x) < 1.4 &&
+        projected.project?.(camera);
+        const remainsInView = Math.abs(projected.x) < 1.4 &&
           Math.abs(projected.y) < 1.45 && projected.z > -1 && projected.z < 1;
         if (!remainsInView) {
           group.exited = true;

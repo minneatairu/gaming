@@ -1,16 +1,18 @@
 import {
   buildInspectorMotorcycle, DRIVER_SEAT, DRIVER_PEG, PILLION_SEAT,
-  PILLION_PEG, WHEEL_RADIUS,
-} from './inspector-motorcycle.js?v=original-briefing-motorcycle-v1';
+  PILLION_PEG, THIRD_SEAT, THIRD_PEG, WHEEL_RADIUS,
+} from './inspector-motorcycle.js?v=three-rider-briefing-v1';
 
-export const MOTORCYCLE_CAPACITY = 2;
+export const MOTORCYCLE_CAPACITY = 3;
 
-export function createBriefingMotorcycle(THREE, count, unit) {
-  const { root, wheels, grip } = buildInspectorMotorcycle(THREE);
+export function createBriefingMotorcycle(THREE, count, unit, lane = 0) {
+  const plateNumber = `U-${String(22 + lane).padStart(5, '0')}`;
+  const { root, wheels, grip } = buildInspectorMotorcycle(THREE, plateNumber, count === MOTORCYCLE_CAPACITY);
   const extent = new THREE.Box3().setFromObject(root);
   const seats = [
     { seat: DRIVER_SEAT, peg: DRIVER_PEG, grip, lean: THREE.MathUtils.degToRad(26) },
     { seat: PILLION_SEAT, peg: PILLION_PEG, grip: [.165, DRIVER_SEAT[1] + .095 + .14, DRIVER_SEAT[2] + .04], lean: THREE.MathUtils.degToRad(26) },
+    { seat: THIRD_SEAT, peg: THIRD_PEG, grip: [.165, PILLION_SEAT[1] + .095 + .14, PILLION_SEAT[2] + .04], lean: THREE.MathUtils.degToRad(26) },
   ].slice(0, count);
   const geometries = new Set();
   const materials = new Set();
