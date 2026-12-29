@@ -1,4 +1,5 @@
 export const BRONZE_HEAD_URL = 'https://pub-36e8ee32ae6c4abcbbbdc04c56be492c.r2.dev/bronzehead_game.glb';
+export const BRONZE_HEAD_HEIGHT = 4.8;
 
 // The source is one untextured mesh. Share its geometry and bronze finish among
 // the street instances and the opening cinematic instead of loading it per lot.
@@ -22,13 +23,14 @@ export async function loadBronzeHead(THREE, loader) {
   });
 
   const center = bounds.getCenter(new THREE.Vector3());
-  const scale = 3 / size.y;
+  const scale = BRONZE_HEAD_HEIGHT / size.y;
   const template = new THREE.Group();
   source.scale.setScalar(scale);
   source.position.set(-center.x * scale, -center.y * scale, -center.z * scale);
   template.add(source);
 
   return {
+    height: BRONZE_HEAD_HEIGHT,
     clone() { return template.clone(true); },
     dispose() {
       const geometries = new Set();

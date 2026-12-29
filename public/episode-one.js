@@ -991,7 +991,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
         function addBallToCollectionVehicle() {
             const index = collectionCargo.children.length;
             const head = bronzeHead.clone();
-            head.scale.setScalar(2 * cargoBallRadius / 3);
+            head.scale.setScalar(2 * cargoBallRadius / bronzeHead.height);
             head.position.set(0, cargoBallRadius * (2 * index + 1), 0);
             collectionCargo.add(head);
         }
@@ -1147,12 +1147,12 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
             rosterItems.forEach((item, index) => {
                 const guard = guardsById[index];
                 const visible = Boolean(guard?.model?.visible);
-                const status = guard?.performanceRetired ? 'resting' : visible ? 'visible' : guard ? 'offscreen' : 'absent';
+                const status = guard?.performanceRetired ? 'retired' : visible ? 'visible' : guard ? 'offscreen' : 'absent';
                 if (item.dataset.presence === status) return;
                 item.dataset.presence = status;
                 item.dataset.visible = String(visible);
                 item.disabled = !guard || guard.performanceRetired === true;
-                item.setAttribute('aria-label', `CUPID-${ROMAN_NUMERALS[index]}: ${status === 'resting' ? 'resting offscreen' : visible ? 'visible in this scene' : guard ? 'not visible in this scene' : 'not in the current cast'}`);
+                item.setAttribute('aria-label', `CUPID-${ROMAN_NUMERALS[index]}: ${status === 'retired' ? 'left the scene' : visible ? 'visible in this scene' : guard ? 'not visible in this scene' : 'not in the current cast'}`);
             });
         }
         const WALK_SPEED = 10.2;
@@ -1449,6 +1449,32 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
             source.connect(output);
             source.addEventListener('ended', () => { source.disconnect(); output.disconnect(); pan.disconnect(); }, { once: true });
             source.start(now);
+        }
+
+        function playLegSwing(point) {
+            if (audioCtx?.state !== 'running' || !masterGainNode || !globalVolume || document.hidden || isPaused) return;
+            const ctx = audioCtx;
+            const duration = .18;
+            const buffer = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * duration), ctx.sampleRate);
+            const samples = buffer.getChannelData(0);
+            for (let i = 0; i < samples.length; i++) {
+                const t = i / ctx.sampleRate;
+                samples[i] = (Math.random() * 2 - 1) * Math.sin(Math.PI * t / duration) ** 2;
+            }
+            const source = trackSceneAudioNode(ctx.createBufferSource());
+            const filter = ctx.createBiquadFilter();
+            filter.type = 'bandpass';
+            filter.Q.value = .75;
+            filter.frequency.setValueAtTime(900, ctx.currentTime);
+            filter.frequency.exponentialRampToValueAtTime(260, ctx.currentTime + duration);
+            const gain = ctx.createGain();
+            gain.gain.value = .08;
+            const pan = ctx.createStereoPanner();
+            pan.pan.value = THREE.MathUtils.clamp(camera.worldToLocal(point.clone()).x / 12, -.7, .7);
+            source.buffer = buffer;
+            source.connect(filter).connect(gain).connect(pan).connect(masterGainNode);
+            source.addEventListener('ended', () => { source.disconnect(); filter.disconnect(); gain.disconnect(); pan.disconnect(); }, { once: true });
+            source.start();
         }
 
         function playHeelClick() {
@@ -1954,11 +1980,10 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
         }
 
         class AutonomousGuard {
-            constructor(model, mixer, walkAction, sitIdleAction, startPosition, walkSpeed = WALK_SPEED, id = 0, entryStart = null, initialYaw = null) {
+            constructor(model, mixer, walkAction, startPosition, walkSpeed = WALK_SPEED, id = 0, entryStart = null, initialYaw = null) {
                 this.model = model;
                 this.mixer = mixer;
                 this.walkAction = walkAction;
-                this.sitIdleAction = sitIdleAction;
                 
                 this.id = id;
                 this.groupPatternTarget = false;
@@ -2050,26 +2075,6 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
                 this.targetProgressDistance = Infinity;
             }
 
-            enterRestMode(instant = false) {
-                if (!this.model || this.state === 'hidden' || this.performanceRetired) return;
-                this.state = 'resting';
-                this.lastStepPhase = null;
-                if (this.navAgent) {
-                    this.navAgent.requestMoveVelocity({ x: 0, y: 0, z: 0 });
-                    this.navRequestedTarget = null;
-                }
-                if (!this.sitIdleAction) return;
-                this.sitIdleAction.setLoop(THREE.LoopRepeat, Infinity);
-                if (instant) {
-                    this.walkAction?.stop();
-                    this.sitIdleAction.reset().setEffectiveWeight(1).play();
-                    this.mixer?.update(0.25);
-                } else {
-                    this.walkAction?.fadeOut(0.45);
-                    this.sitIdleAction.reset().fadeIn(0.45).play();
-                }
-            }
-
             update(delta, allGuards = [], viewerIdle = false) {
                 if (!this.model) return;
                 
@@ -2109,20 +2114,12 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
                     this.mixer.update(delta);
                 }
 
-                if (this.sitIdleAction) {
-                    const shouldRest = viewerIdle || Boolean(this.guardResting);
-                    if (shouldRest && this.state === 'walking') {
-                        this.state = 'resting';
-                        this.lastStepPhase = null;
-                        this.sitIdleAction.setLoop(THREE.LoopRepeat, Infinity);
-                        this.walkAction?.fadeOut(0.35);
-                        this.sitIdleAction.reset().setEffectiveTimeScale(1).setEffectiveWeight(1).fadeIn(0.35).play();
-                    } else if (!shouldRest && this.state === 'resting') {
-                        this.state = 'walking';
-                        this.sitIdleAction.fadeOut(0.3);
-                        this.walkAction?.reset().setEffectiveTimeScale(this.gaitCadence).setEffectiveWeight(1).fadeIn(0.3).play();
-                        if (!this.encirclementManaged && !this.passiveYieldTarget) this.pickNewTarget();
-                    }
+                this.trafficYieldSeconds = Math.max(0, (this.trafficYieldSeconds ?? 0) - delta);
+                if (this.walkAction) this.walkAction.paused = Boolean(this.holdingPosition || viewerIdle || this.trafficYieldSeconds > 0);
+                if (viewerIdle || this.trafficYieldSeconds > 0) {
+                    this.navAgent?.requestMoveVelocity({ x: 0, y: 0, z: 0 });
+                    this.navRequestedTarget = null;
+                    return;
                 }
 
                 if (this.state === 'walking' && this.walkAction) {
@@ -2603,8 +2600,6 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
                     active: Boolean(
                         idiaPlayer.active &&
                         idiaPlayer.visibleModel &&
-                        (settings.occlusionMode === 'Transparency' ||
-                            (settings.occlusionMode === 'Hybrid' && idiaPlayer.cameraOcclusionFallback)) &&
                         !introCinematic?.active &&
                         !bblCinematic?.active &&
                         !denialCinematic?.active &&
@@ -2695,7 +2690,6 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
         idiaPlayer = createIdiaPlayer({
             contacts,
             style: venusStyle,
-            cameraOcclusion: () => settings,
             street, roofCargoHeight,
             jumpBoost: () => (encirclement.shouldBoostJump(idiaPlayer?.visibleModel?.position) ? 8.8 : 0),
             isEncircled: () => encirclement.isTrapped(),
@@ -2730,6 +2724,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
             ownsCamera: () => !cameraFocusTransition && !denialCinematic?.active && !introCinematic?.active && !bblCinematic?.active && !sb2DevPreview?.active,
             onHeelStrike: playHeelClick,
             onRoofKnock: playRoofKnock,
+            onLegSwing: playLegSwing,
             onGumSound: playGum,
             onGameplayAction: action => tutorial.observe(action),
             onTutorialSkip: () => sceneRoot.querySelector('#skip-gameplay-tutorial')?.click(),
@@ -3256,16 +3251,16 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
                 navigationCrowd.removeAgent(guard.navAgent);
                 guard.navAgent = null;
             }
-            guard.state = 'leaving-for-rest';
+            guard.state = 'leaving-scene';
             guard.handoffMotion = true;
+            if (guard.walkAction) guard.walkAction.paused = false;
             guard.model.position.y = guard.groundY;
             guard.model.rotation.y = Math.atan2(direction.x, direction.z);
-            guard.sitIdleAction?.fadeOut(0.3);
             guard.walkAction?.reset().setEffectiveTimeScale(2).fadeIn(0.3).play();
             if (guard.haloGroup) guard.haloGroup.visible = false;
             performanceDeparture = { guard, direction, startedAt: sceneTime };
             hqFrameTime = hqFrameCount = slowHQSamples = 0;
-            cupidPerformanceNotice.textContent = `To improve performance, ${guard.guardName} is going to rest.`;
+            cupidPerformanceNotice.textContent = `To improve performance, ${guard.guardName} is leaving the scene.`;
             cupidPerformanceNotice.hidden = false;
             performanceNoticeTimeout = window.setTimeout(() => {
                 hidePerformanceNotice();
@@ -3888,16 +3883,12 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
 
                 let mixer = null;
                 let action = null;
-                let sitIdleAction = null;
 
                 const clips = sourceGltf.animations || [];
                 const walkClip = clips.find((clip) => /walk/i.test(clip.name)) || clips[0] || null;
-                const sitIdleClip = seatedCupidClip(sourceGltf);
-
-                if (walkClip || sitIdleClip) {
+                if (walkClip) {
                     mixer = new THREE.AnimationMixer(clone);
-                    if (walkClip) action = mixer.clipAction(walkClip);
-                    if (sitIdleClip) sitIdleAction = mixer.clipAction(sitIdleClip);
+                    action = mixer.clipAction(walkClip);
                 }
 
                 const insideSpawn = insideSpawns?.[i] ?? null;
@@ -3922,7 +3913,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
                 const speedVariation = 0.9 + Math.random() * 0.2;
                 const speed = WALK_SPEED * 0.9 * speedVariation;
 
-                const guard = new AutonomousGuard(clone, mixer, action, sitIdleAction, startPos, speed, i + 1, entryStart, initialYaw);
+                const guard = new AutonomousGuard(clone, mixer, action, startPos, speed, i + 1, entryStart, initialYaw);
                 const modelHeight = box.max.y - box.min.y;
                 guard.bodyHeight = modelHeight;
                 guard.bodyTopOffset = box.max.y;
@@ -4237,7 +4228,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
             for (const guard of guards) {
                 if (guard.model?.visible) {
                     visibleCupids++;
-                    guard.enterRestMode(settings.reduced);
+                    guard.holdingPosition = true;
                 }
             }
             if (pickupAmountTimer) clearTimeout(pickupAmountTimer);
@@ -4267,11 +4258,9 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
                 rotatingWorld.add(clone);
                 const clips = cupidAsset.animations || [];
                 const walkClip = clips.find(clip => /walk/i.test(clip.name)) || clips[0] || null;
-                const restClip = seatedCupidClip(cupidAsset);
-                const mixer = (walkClip || restClip) ? new THREE.AnimationMixer(clone) : null;
+                const mixer = walkClip ? new THREE.AnimationMixer(clone) : null;
                 const walk = mixer && walkClip ? mixer.clipAction(walkClip) : null;
-                const rest = mixer && restClip ? mixer.clipAction(restClip) : null;
-                return { model: clone, mixer, walk, rest, soleOffset: -box.min.y };
+                return { model: clone, mixer, walk, soleOffset: -box.min.y };
             }
             bblCinematic = createBblCinematic({
                 THREE, root: sceneRoot, world: rotatingWorld, camera, controls, street, player: idiaPlayer, ground: GROUND_LEVEL,
@@ -4474,7 +4463,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
                         [], false, settings.reduced, true);
                     if (typeof guards !== 'undefined') {
                         for (const guard of guards) {
-                            if (guard.model?.visible && guard.state === 'resting') guard.mixer?.update(delta);
+                            if (guard.model?.visible && guard.holdingPosition) guard.mixer?.update(delta);
                         }
                     }
                 }
@@ -4613,13 +4602,13 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
             if (sb2Ensemble.hasActiveMembers) sb2Ensemble.update(Math.min(delta, 0.1));
             syncRestitutionPaAudio();
 
-            const cupidsResting = tutorial.suspended || viewerIdle || exploring || fundDialog.dataset.phase === 'complete';
+            const cupidsPaused = tutorial.suspended || viewerIdle || exploring || fundDialog.dataset.phase === 'complete';
             for (const guard of guards) {
                 const position = guard.model?.position;
                 const x = guard.encirclementManaged && guard.previousPosition ? guard.previousPosition.x : position?.x;
                 const z = guard.encirclementManaged && guard.previousPosition ? guard.previousPosition.z : position?.z;
                 const phase = guard.walkAction?.time;
-                guard.update(Math.min(delta, 0.1), guards, cupidsResting && !guard.tutorialHostile);
+                guard.update(Math.min(delta, 0.1), guards, cupidsPaused && !guard.tutorialHostile);
                 if (guard.model?.visible && guard.walkAction && !guard.handoffMotion &&
                     (guard.state === 'walking' || guard.state === 'entering') &&
                     Math.hypot(position.x - x, position.z - z) > delta * 0.1) {
@@ -4633,7 +4622,10 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
                 if (!guard.model?.visible || !guard.hasLanded || guard.handoffMotion) continue;
                 const p = guard.model.position, old = guard.previousPosition;
                 const stepDelta = Math.min(delta, 0.1);
-                if (street.steerCupid(old, p, stepDelta)) {
+                const trafficResponse = street.steerCupid(old, p, stepDelta);
+                if (trafficResponse) {
+                    if (trafficResponse === 'horn') guard.trafficYieldSeconds = 3.5;
+                    else if (trafficResponse === 'traffic') guard.trafficYieldSeconds = 1.1;
                     guard.detour = null;
                     if (guard.navAgent) {
                         guard.navAgent.teleport(p);
@@ -5233,11 +5225,10 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
             if (!saved.navAgent && guard.navAgent) { navigationCrowd?.removeAgent(guard.navAgent); guard.navAgent = null; }
             guard.model.position.copy(saved.position); guard.model.rotation.y = saved.yaw;
             guard.targetPosition.copy(saved.target);
-            for (const key of ['state', 'hasLanded', 'entryDelay', 'groupPatternTarget', 'guardResting', 'observingVenus', 'passiveYieldTarget', 'walkSpeed']) guard[key] = saved[key];
+            for (const key of ['state', 'hasLanded', 'entryDelay', 'groupPatternTarget', 'holdingPosition', 'observingVenus', 'passiveYieldTarget', 'walkSpeed']) guard[key] = saved[key];
             guard.model.visible = saved.visible; guard.tutorialHostile = false;
             guard.navAgent?.teleport(saved.position); guard.navRequestedTarget = null;
-            if (guard.state === 'walking') { guard.sitIdleAction?.stop(); guard.walkAction?.play(); }
-            else if (guard.state === 'resting') { guard.walkAction?.stop(); guard.sitIdleAction?.play(); }
+            if (guard.state === 'walking') { if (guard.walkAction) guard.walkAction.paused = false; guard.walkAction?.play(); }
             requestGuardNavigationTarget(guard, saved.target);
             tutorialGuard = savedTutorialGuard = null;
         }
@@ -5254,13 +5245,14 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
             }
             if (!spawn) return;
             savedTutorialGuard = { position: guard.model.position.clone(), yaw: guard.model.rotation.y, target: guard.targetPosition.clone(), visible: guard.model.visible, navAgent: guard.navAgent };
-            for (const key of ['state', 'hasLanded', 'entryDelay', 'groupPatternTarget', 'guardResting', 'observingVenus', 'passiveYieldTarget', 'walkSpeed']) savedTutorialGuard[key] = guard[key];
+            for (const key of ['state', 'hasLanded', 'entryDelay', 'groupPatternTarget', 'holdingPosition', 'observingVenus', 'passiveYieldTarget', 'walkSpeed']) savedTutorialGuard[key] = guard[key];
             tutorialGuard = guard;
             guard.model.position.copy(spawn); guard.model.visible = true;
             guard.state = 'walking'; guard.hasLanded = true; guard.tutorialHostile = true;
-            guard.groupPatternTarget = true; guard.guardResting = false; guard.observingVenus = false; guard.passiveYieldTarget = null;
+            guard.groupPatternTarget = true; guard.holdingPosition = false; guard.observingVenus = false; guard.passiveYieldTarget = null;
             guard.walkSpeed = Math.min(guard.walkSpeed, idiaPlayer.walkSpeed * .65);
-            guard.sitIdleAction?.stop(); guard.walkAction?.play();
+            if (guard.walkAction) guard.walkAction.paused = false;
+            guard.walkAction?.play();
             registerGuardWithNavigation(guard); guard.navAgent?.teleport(spawn); guard.navRequestedTarget = null;
             tutorial.startThreat(Math.hypot(spawn.x - player.x, spawn.z - player.z));
         }

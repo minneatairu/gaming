@@ -3,8 +3,6 @@ export const defaults = {
   streetSound: true, ambience: 65, horns: 65, streetActivity: true,
   quality: 'High', fullscreen: false, shadows: true, visuals: true,
   captions: true, hints: true, reduced: false, minimap: true,
-  occlusionMode: 'Transparency', cameraResponsiveness: 55, cameraMinimumDistance: 72,
-  cameraSmoothing: 60, cameraObstructionTolerance: 8, cameraRecoverySpeed: 55,
 };
 
 const key = 'bbl-preferences-v1';
@@ -17,7 +15,6 @@ export function readPreferences() {
       const value = saved?.[name];
       if (typeof value !== typeof initial) continue;
       if (name === 'quality' && !['Low', 'Medium', 'High'].includes(value)) continue;
-      if (name === 'occlusionMode' && !['Transparency', 'Dynamic Camera', 'Hybrid'].includes(value)) continue;
       if (typeof value === 'number' && (!Number.isInteger(value) ||
           (name === 'sensitivity' ? value < 10 || value > 200 : value < 0 || value > 100))) continue;
       settings[name] = value;

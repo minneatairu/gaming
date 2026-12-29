@@ -41,11 +41,7 @@ export function mountMobileCupid(canvas, onReady, onError) {
         .setWorkerLimit(1);
     const loader = new GLTFLoader().setDRACOLoader(draco);
     const finishes = createCupidFinishes(THREE, chooseCupidColor());
-    let model, mixer, frame, walkAction, sitIdleAction;
-    let inactivity = 0;
-    let resting = false;
-    const inputEvents = ['pointerdown', 'pointermove', 'wheel', 'keydown'];
-    const recordInput = () => { inactivity = 0; };
+    let model, mixer, frame;
     let stopped = false;
     let rendered = false;
     let elapsed = 0;
@@ -74,16 +70,7 @@ export function mountMobileCupid(canvas, onReady, onError) {
         const delta = lastFrameAt === null ? 0 : Math.min((now - lastFrameAt) / 1000, 0.08);
         lastFrameAt = now;
         const walkDelta = delta * WALK_SPEED_SCALE;
-        inactivity += delta;
-        const shouldRest = Boolean(sitIdleAction && inactivity >= 30);
-        if (shouldRest !== resting) {
-            resting = shouldRest;
-            const previous = resting ? walkAction : sitIdleAction;
-            const next = resting ? sitIdleAction : walkAction;
-            previous.fadeOut(0.5);
-            next.reset().fadeIn(0.5).play();
-        }
-        if (!resting) elapsed += walkDelta;
+        elapsed += walkDelta;
         mixer?.update(walkDelta);
         const angle = elapsed * 0.52;
         model.position.x = 2.3 * Math.sin(angle);
@@ -114,7 +101,6 @@ export function mountMobileCupid(canvas, onReady, onError) {
         nextFrameAt = lastFrameAt = null;
     }
 
-    inputEvents.forEach(event => window.addEventListener(event, recordInput, { passive: true, capture: true }));
     window.addEventListener('resize', resize);
     document.addEventListener('visibilitychange', resetFrameClock);
     resize();
@@ -142,9 +128,7 @@ export function mountMobileCupid(canvas, onReady, onError) {
         const walk = gltf.animations.find(clip => /walk/i.test(clip.name)) ?? gltf.animations[0];
         if (walk) {
             mixer = new THREE.AnimationMixer(visual);
-            walkAction = mixer.clipAction(walk).play();
-            const sit = gltf.animations.find(clip => clip !== walk && /sit[\s_-]*idle|idle[\s_-]*sit/i.test(clip.name));
-            if (sit) sitIdleAction = mixer.clipAction(sit);
+            mixer.clipAction(walk).play();
         }
         frame = requestAnimationFrame(animate);
     }
@@ -156,7 +140,6 @@ export function mountMobileCupid(canvas, onReady, onError) {
     return () => {
         stopped = true;
         cancelAnimationFrame(frame);
-        inputEvents.forEach(event => window.removeEventListener(event, recordInput, true));
         window.removeEventListener('resize', resize);
         document.removeEventListener('visibilitychange', resetFrameClock);
         mixer?.stopAllAction();

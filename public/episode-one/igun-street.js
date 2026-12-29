@@ -2964,7 +2964,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     if (shouldYield()) yield;
     umbrella(entranceUmbrellaSpecs[i], i);
   }
-  const chairScale = .84, chairHeightScale = .66;
+  const chairScale = 1.08, chairHeightScale = .83;
   const chairSeats = [];
   function moldedPlasticChair(x, z, yaw, color, lift, condition) {
     const cos = Math.cos(yaw), sin = Math.sin(yaw);
@@ -3078,7 +3078,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     return {
       bounds: [[min[0] + dx, lift, min[2] + dz], [max[0] + dx, max[1] + dy, max[2] + dz]],
       seat: { ...point(0, .46, -.055), yaw, chair: true,
-        approach: point(0, 0, .72),
+        approach: point(0, 0, .85),
         feet: [point(-.14, 0, .47), point(.14, 0, .47)],
         handSupports: [point(-.279, .665, .081), point(.279, .665, .081)],
       },
@@ -3101,7 +3101,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
         yaw + crooked * 2.4, color, floor + i * .132 * stackRatio, condition,
       );
       corners.push(...chair.bounds);
-      if (count === 1 && (condition === 'upright' || condition === 'dirty')) chairSeats.push(chair.seat);
+      if (i === count - 1 && (condition === 'upright' || condition === 'dirty')) chairSeats.push(chair.seat);
     }
     streetPropBoxes.push(canopyBounds(corners, .015));
   }
@@ -7760,7 +7760,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   const playerNavigation = createStreetNavigation(scale, entranceZ, staticObstacles, vehicleGap);
   if (shouldYield()) yield;
   function nearbyChair(x, z) {
-    let best = null, distance = .75;
+    let best = null, distance = 1.1;
     for (const seat of chairSeats) {
       const approach = seat.approach;
       const gap = Math.hypot(x - approach.x, z - approach.z);

@@ -789,7 +789,7 @@ body:has(.episode-one) {
     align-items: center;
     justify-content: space-between;
     width: 100%;
-    height: 22px;
+    height: 18px;
     margin: 0 0 6px;
     color: var(--episode-ui-color);
     font: inherit;
@@ -797,18 +797,18 @@ body:has(.episode-one) {
     white-space: nowrap;
     pointer-events: none;
 }
-.rb2-bars { display: flex; align-items: end; gap: 2px; height: 18px; }
+.rb2-bars { display: flex; align-items: end; gap: 2px; height: 14px; }
 .rb2-bars i {
     display: block;
-    width: 3px;
-    height: var(--bar-height, 3px);
-    background: #fed959;
+    width: 2px;
+    height: var(--bar-height, 2px);
+    background: #71d69a;
     opacity: .25;
     box-shadow: 0 0 0 transparent;
     transition: height 180ms ease, opacity 180ms ease, box-shadow 180ms ease;
 }
-#rb2-proximity[data-detected="true"] .rb2-bars i { height: calc(3px + var(--bar-index) * 1.25px); }
-#rb2-proximity .rb2-bars i[data-lit="true"] { opacity: 1; box-shadow: 0 0 5px rgb(254 217 89 / 65%); }
+#rb2-proximity[data-detected="true"] .rb2-bars i { height: calc(2px + var(--bar-index) * .8px); }
+#rb2-proximity .rb2-bars i[data-lit="true"] { opacity: 1; box-shadow: 0 0 5px rgb(113 214 154 / 65%); }
 @media (prefers-reduced-motion: reduce) { .rb2-bars i { transition: none; } }
 #roster-list {
     padding: 0;
@@ -6130,7 +6130,7 @@ body[data-pause-menu="open"] :is(
     position: absolute;
     left: 0;
     right: auto;
-    bottom: calc(100% + 8px);
+    bottom: calc(100% + 2px);
     z-index: 410;
     display: flex;
     flex-direction: row;

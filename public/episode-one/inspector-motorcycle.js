@@ -1,4 +1,4 @@
-import { drawIgunPlate, IGUN_BUS_RED, IGUN_PLATE_ASPECT } from './igun-vehicle-style.js';
+import { drawIgunPlate, IGUN_PLATE_ASPECT } from './igun-vehicle-style.js';
 
 // Procedural motorcycle authored in 3d_motorcycle_rider_bone_seat_inspector.html.
 export const WHEEL_RADIUS = 0.315;
@@ -440,21 +440,41 @@ const bikeRoot = new THREE.Group();
     const radTex = createRadiatorTexture();
     const tftTex = createTFTDashTexture();
 
+    // Sun-faded paint, road dust and shallow scratches make each working okada feel used.
+    const wearCanvas = document.createElement('canvas');
+    wearCanvas.width = wearCanvas.height = 256;
+    const wear = wearCanvas.getContext('2d');
+    wear.fillStyle = '#9f3331';
+    wear.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 950; i++) {
+        const x = (i * 73 + i * i * 17) % 256;
+        const y = (i * 137 + i * i * 11) % 256;
+        wear.fillStyle = i % 5 ? 'rgba(62,43,32,.10)' : 'rgba(202,174,135,.20)';
+        wear.fillRect(x, y, 1 + i % 9, 1 + i % 3);
+    }
+    for (let i = 0; i < 30; i++) {
+        const x = (i * 83) % 256, y = (i * 41) % 256;
+        wear.strokeStyle = 'rgba(216,199,164,.36)';
+        wear.lineWidth = .8;
+        wear.beginPath(); wear.moveTo(x, y); wear.lineTo(x + 9 + i % 19, y - 1 - i % 4); wear.stroke();
+    }
+    const wornPaint = new THREE.CanvasTexture(wearCanvas);
+    wornPaint.colorSpace = THREE.SRGBColorSpace;
     // Shared PBR Materials
     const paintRed = new THREE.MeshPhysicalMaterial({
-        color: IGUN_BUS_RED,
-        roughness: 0.48,
-        metalness: 0.20,
-        clearcoat: 0.40,
-        clearcoatRoughness: 0.35
+        color: 0xffffff, map: wornPaint,
+        roughness: 0.78,
+        metalness: 0.12,
+        clearcoat: 0.08,
+        clearcoatRoughness: 0.75
     });
     const trellisRed = new THREE.MeshStandardMaterial({
-        color: IGUN_BUS_RED,
-        roughness: 0.28,
-        metalness: 0.62
+        color: 0x8c3934,
+        roughness: 0.68,
+        metalness: 0.42
     });
-    const rimRed = new THREE.MeshStandardMaterial({ color: IGUN_BUS_RED, roughness: 0.25, metalness: 0.5 });
-    const caliperRed = new THREE.MeshStandardMaterial({ color: 0xe11d48, roughness: 0.26, metalness: 0.62 });
+    const rimRed = new THREE.MeshStandardMaterial({ color: 0x923f38, roughness: 0.7, metalness: 0.35 });
+    const caliperRed = new THREE.MeshStandardMaterial({ color: 0x9c3848, roughness: 0.66, metalness: 0.45 });
     const carbonMat = new THREE.MeshStandardMaterial({
         map: carbonTex.map,
         bumpMap: carbonTex.bumpMap,
@@ -469,9 +489,9 @@ const bikeRoot = new THREE.Group();
         roughness: 0.78,
         metalness: 0.08
     });
-    const alloyDark = new THREE.MeshStandardMaterial({ color: 0x1e2430, roughness: 0.38, metalness: 0.72 });
-    const alloySilver = new THREE.MeshStandardMaterial({ color: 0x9aa6b5, roughness: 0.28, metalness: 0.85 });
-    const chromeMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.10, metalness: 0.98 });
+    const alloyDark = new THREE.MeshStandardMaterial({ color: 0x30302e, roughness: 0.7, metalness: 0.54 });
+    const alloySilver = new THREE.MeshStandardMaterial({ color: 0x8d8980, roughness: 0.62, metalness: 0.65 });
+    const chromeMat = new THREE.MeshStandardMaterial({ color: 0xb1aaa0, roughness: 0.56, metalness: 0.75 });
     const titaniumMat = new THREE.MeshStandardMaterial({ color: 0xc2b29a, roughness: 0.26, metalness: 0.90 });
     const heatBlueMat = new THREE.MeshStandardMaterial({ color: 0x6b7aa8, roughness: 0.22, metalness: 0.92 });
     const goldMat = new THREE.MeshStandardMaterial({

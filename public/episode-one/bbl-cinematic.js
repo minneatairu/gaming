@@ -167,11 +167,9 @@ export function createBblCinematic({ THREE, root, world, camera, controls, stree
       cast.model.rotation.y = yaw;
     }
     if (walk) {
-      cast.rest?.stop();
       cast.walk?.play();
     } else {
       cast.walk?.stop();
-      cast.rest?.play();
     }
     cast.mixer?.update(0);
   }
@@ -264,7 +262,6 @@ export function createBblCinematic({ THREE, root, world, camera, controls, stree
       clinicCupidLeaving = false;
       clinicCupidGone = true;
       cast.walk?.stop();
-      cast.rest?.play();
       cast.model.visible = false;
       return;
     }
