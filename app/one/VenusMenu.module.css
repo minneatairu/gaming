@@ -1,16 +1,11 @@
 .menu {
   --gap: clamp(16px, 5vw, 68px);
   --grid-width: min(100%, 780px + var(--gap));
-  position: fixed;
-  inset: 0;
-  margin: auto;
   box-sizing: border-box;
-  width: 100vw;
+  width: 100%;
   container-type: inline-size;
-  max-width: none;
-  height: 100dvh;
-  max-height: none;
-  padding: clamp(16px, 3dvh, 28px) clamp(16px, 5vw, 55px);
+  min-height: 100%;
+  padding: clamp(8px, 2dvh, 20px);
   border: 0;
   background: transparent;
   color: var(--cupid-id-text-color, #10b981);
@@ -20,13 +15,8 @@
   text-align: left;
   pointer-events: auto;
   overscroll-behavior: contain;
-  overflow: auto;
-}
-.menu[open] { display: flex; flex-direction: column; }
-.menu::backdrop {
-  background: var(--panel-surface-bg);
-  -webkit-backdrop-filter: var(--panel-surface-backdrop);
-  backdrop-filter: var(--panel-surface-backdrop);
+  display: flex;
+  flex-direction: column;
 }
 .closeForm {
   position: fixed;
@@ -81,8 +71,7 @@
 .menu button { text-shadow: inherit; }
 
 .menu:has(.character:not([hidden])) {
-  width: 100vw;
-  padding-inline: clamp(8px, 3vw, 36px);
+  width: 100%;
 }
 .pair { row-gap: var(--link-gap); }
 .pair > .medal[hidden] { display: none; }

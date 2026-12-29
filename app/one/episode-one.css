@@ -3381,29 +3381,6 @@ body[data-pause-menu="open"] :is(
     pointer-events: none;
     user-select: none;
 }
-.title-byline {
-    position: absolute;
-    left: 0;
-    bottom: 0;
-    display: inline-flex;
-    align-items: center;
-    min-height: 44px;
-    margin: 0;
-    color: rgb(250 244 232 / 72%);
-    font-family: var(--app-font);
-    font-size: clamp(0.74rem, 1.05vw, 0.88rem);
-    font-weight: 600;
-    line-height: 1.2;
-    letter-spacing: 0.08em;
-    text-shadow: 0 1px 6px rgb(0 0 0 / 82%);
-    white-space: nowrap;
-    opacity: 0;
-    transition: opacity 500ms ease-out;
-}
-.title-byline[data-revealed="true"],
-.episode-entry[data-reduced] .title-byline {
-    opacity: 1;
-}
 .title-footer-links {
     display: flex;
     align-items: center;
@@ -3459,17 +3436,12 @@ body[data-pause-menu="open"] :is(
         align-items: flex-start;
         gap: 2px;
     }
-    .title-byline {
-        position: static;
-        min-height: 0;
-    }
     .title-footer-links {
         align-self: center;
     }
 }
 @media (prefers-reduced-motion: reduce) {
     .title-start-prompt[data-revealed="true"],
-    .title-byline,
     .title-footer-links {
         animation: none;
         opacity: 1;
@@ -7863,3 +7835,85 @@ body:has(#info-modal[open], #how-to-play-modal[open]) :is(
   #street-read-prompt, #scene-status-notice, #idia-player-status,
   .game-notices, #auction-selection-warning
 ) { visibility: hidden !important; }
+
+/* One persistent pause surface; the About reading layout supplies its visual language. */
+#scene-settings.unified-menu {
+    position: fixed; inset: 0; margin: 0; width: 100vw; height: 100dvh;
+    max-width: none; max-height: none; padding: 0; overflow: hidden;
+    border: 0; border-radius: 0; box-shadow: none; background: #09090bf2;
+    color: #f4e6d0; font: 400 clamp(1rem, 1.25vw, 1.125rem)/1.6 Arial, Helvetica, sans-serif;
+}
+#scene-settings.unified-menu::backdrop { background: rgb(5 5 6 / 94%); }
+#scene-settings .unified-menu-page {
+    box-sizing: border-box; height: 100%; display: grid;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    width: min(100%, 1480px); margin-inline: auto;
+    padding: clamp(16px, 3dvh, 36px) clamp(18px, 5vw, 80px) max(16px, env(safe-area-inset-bottom));
+}
+#scene-settings .unified-menu-header {
+    display: flex; align-items: center; gap: clamp(14px, 3vw, 42px);
+    border-bottom: 1px solid #f4e6d02b; padding-bottom: 12px;
+}
+#scene-settings .unified-menu-heading {
+    flex: 0 0 auto; color: #b8afa2; font: 700 .72rem/1.2 var(--app-font);
+    letter-spacing: .16em;
+}
+#scene-settings .unified-primary { display: flex; flex: 1; flex-wrap: nowrap; overflow-x: auto; gap: clamp(6px, 1.5vw, 22px); padding: 0; }
+#scene-settings .unified-section nav[role="tablist"]:not(.unified-primary) {
+    display: flex; flex-direction: column; justify-content: flex-start; align-items: stretch;
+    gap: 4px; padding: clamp(10px, 3dvh, 24px) 0;
+}
+#scene-settings .unified-section nav[role="tablist"]:not(.unified-primary) button[role="tab"] {
+    flex: none; text-align: left; min-height: 42px; border-bottom: 1px solid #f4e6d026;
+}
+#scene-settings :is(.unified-primary, .unified-secondary) button,
+#scene-settings .unified-menu-footer button {
+    flex: none; min-height: 44px; padding: 5px 2px; background: none;
+    border: 0; border-radius: 0; box-shadow: none; color: #b8afa2;
+    font: 700 clamp(.8rem, 1.4vw, 1rem)/1.2 var(--app-font);
+    letter-spacing: .06em;
+}
+#scene-settings :is(.unified-primary, .unified-secondary) button[aria-selected="true"],
+#scene-settings :is(.unified-primary, .unified-secondary) button:hover,
+#scene-settings .unified-menu-footer button:hover { color: #63dbac; }
+#scene-settings :is(.unified-primary, .unified-secondary) button[aria-selected="true"] { border-bottom: 2px solid #63dbac; }
+#scene-settings #settings-back {
+    position: static; flex: 0 0 44px; width: 44px; height: 44px;
+    border: 0; border-radius: 0; background: none; color: #f4e6d0;
+}
+#scene-settings .unified-menu-content { min-height: 0; overflow: hidden; }
+#scene-settings .unified-section { height: 100%; min-height: 0; overflow-y: auto; }
+#scene-settings .unified-section[hidden], #scene-settings .tactical-map-sidebar[hidden] { display: none; }
+#scene-settings .unified-section > [class*="editorialLayout"] { min-height: 100%; }
+#scene-settings .unified-section [class*="editorialPanel"] { min-height: 0; }
+#scene-settings .unified-section [class*="editorialPanel"][hidden] { display: none; }
+#scene-settings .unified-section [class*="editorialArticle"] p { margin: 0 0 1em; }
+#scene-settings .unified-settings-layout {
+    display: grid; grid-template-columns: minmax(9rem, 15rem) minmax(0, 1fr);
+    gap: clamp(14px, 4vw, 64px); height: 100%; border-block: 1px solid #f4e6d02b;
+}
+#scene-settings .unified-secondary { display: flex; flex-direction: column; align-items: stretch; justify-content: start; gap: 4px; padding: 20px 0; }
+#scene-settings .unified-secondary button { text-align: left; border-bottom: 1px solid #f4e6d026; }
+#scene-settings .unified-settings-content { min-height: 0; overflow-y: auto; padding: 20px 0 32px; }
+#scene-settings .unified-settings-content [role="tabpanel"][hidden] { display: none; }
+#scene-settings .unified-settings-content .setting-row { border-bottom: 1px solid #f4e6d026; border-radius: 0; }
+#scene-settings .unified-menu-footer {
+    display: flex; justify-content: flex-start; align-items: center; gap: clamp(12px, 3vw, 32px);
+    margin: 0; padding: 12px 0 0; border-top: 1px solid #f4e6d02b;
+}
+#scene-settings .unified-map-section { overflow: hidden; }
+#scene-settings #tactical-map-dialog, #scene-settings .tactical-map-shell { height: 100%; min-height: 0; }
+#scene-settings .tactical-map-shell, #scene-settings .tactical-map-header, #scene-settings .tactical-map-sidebar { background: transparent; }
+#scene-settings .tactical-map-body { grid-template-columns: minmax(0, 1fr); }
+#scene-settings .tactical-map-body:has(.tactical-map-sidebar:not([hidden])) { grid-template-columns: minmax(0, 1fr) minmax(210px, 288px); }
+#scene-settings .tactical-map-header { padding: 12px 0; }
+#scene-settings .tactical-map-footer { margin: 0; padding: 8px 0; }
+#scene-settings .tactical-map-stage { background: #191410; }
+#scene-settings .unified-section #players-dialog { margin-inline: auto; }
+@media (max-width: 800px) {
+    #scene-settings .unified-menu-page { padding-inline: 14px; }
+    #scene-settings .unified-menu-heading { display: none; }
+    #scene-settings .unified-primary { gap: 6px 12px; }
+    #scene-settings .unified-settings-layout { grid-template-columns: minmax(7rem, 9rem) minmax(0, 1fr); }
+    #scene-settings .tactical-map-body:has(.tactical-map-sidebar:not([hidden])) { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(120px, 28dvh); }
+}

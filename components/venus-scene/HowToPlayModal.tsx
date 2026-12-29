@@ -5,7 +5,10 @@ import { POWERUPS } from '@/app/one/PowerupsHud';
 import { useEffect, useState } from 'react';
 import s from './SceneInfoModal.module.css';
 
-const tabs = ['Tips', 'Controls'];
+const tabs = ['How to Play', 'Controls', 'Power-ups', 'Glossary'];
+const glossary = [
+  'CUPID', 'Danfo', 'Ekpen N’Owa', 'Keke', 'NEPA', 'Odeshi', 'Okada', 'RB²',
+].sort((a, b) => a.localeCompare(b));
 
 const controls = [
   ['Movement', 'WASD', '↑ ↓ ← →'],
@@ -63,15 +66,6 @@ function GameplayGuide() {
       </ol>
       <h2>Chapter I — Time limit</h2>
       <p>You have 10 minutes of active gameplay to fund the selected BBLs. The countdown starts after the opening and tutorial, pauses in menus and the expanded map, and stops as soon as the funding target is reached. CUPIDs, outages and power-ups do not stop it. Reaching 00:00 ends the game with TIME&apos;S UP, independently of your remaining chances.</p>
-      <h2>Power-ups</h2>
-      <p>Hover or focus any slot in the bottom power-ups HUD to check its ability and unlock progress. Available slots light up in green and can be activated immediately during play. Each power-up lasts 15 seconds and can only be used once.</p>
-      <ul>
-        {POWERUPS.map(powerup => (
-          <li key={powerup.key}>
-            <strong>{powerup.title}</strong> ({`Key ${powerup.hotkey}`}) — {powerup.description} <span>({powerup.unlockRequirement}.)</span>
-          </li>
-        ))}
-      </ul>
       <h2>Chapter 2 — Quadruped Venus</h2>
       <p>Move relative to the camera, sprint, and hop onto vehicles. Hop again in mid-air to perform a double-hop flip. Movement eases into a run and slows smoothly when released.</p>
       <p>For key bindings, see <strong>Controls</strong>.</p>
@@ -79,7 +73,7 @@ function GameplayGuide() {
   );
 }
 
-export default function HowToPlayModal() {
+export function GuideContent({ embedded = false }: { embedded?: boolean }) {
   const [active, setActive] = useState(0);
   const [canReplay, setCanReplay] = useState(false);
   useEffect(() => {
@@ -92,42 +86,42 @@ export default function HowToPlayModal() {
     window.addEventListener('venus-tutorial-change', sync);
     return () => { window.removeEventListener('venus-gameplay-ready', sync); window.removeEventListener('venus-tutorial-change', sync); };
   }, []);
+  const prefix = embedded ? 'unified-guide' : 'how-to-play';
   return (
-    <ReadingMenu id="how-to-play-modal" title="How to Play" onClose={() => setActive(0)}>
-      <nav className={s.tabs} role="tablist" aria-label="How to Play sections">
+    <div className={embedded ? s.editorialLayout : undefined}>
+      <nav className={embedded ? s.editorialTabs : s.tabs} role="tablist" aria-label="Guide sections" aria-orientation={embedded ? 'vertical' : undefined}>
         {tabs.map((tab, index) => (
           <button key={tab} type="button" className={s.menuAction} data-selected={index === active}
-            role="tab" id={'how-to-play-tab-' + index}
-            aria-controls={'how-to-play-section-' + index}
+            role="tab" id={prefix + '-tab-' + index}
+            aria-controls={prefix + '-section-' + index}
             aria-selected={index === active} tabIndex={index === active ? 0 : -1}
             onClick={() => setActive(index)}
             onKeyDown={event => {
               const next = new Map([
                 ['Home', 0], ['End', tabs.length - 1],
-                ['ArrowLeft', (index + tabs.length - 1) % tabs.length],
-                ['ArrowRight', (index + 1) % tabs.length],
+                [embedded ? 'ArrowUp' : 'ArrowLeft', (index + tabs.length - 1) % tabs.length],
+                [embedded ? 'ArrowDown' : 'ArrowRight', (index + 1) % tabs.length],
               ]).get(event.key);
               if (next === undefined) return;
               event.preventDefault(); setActive(next);
-              document.getElementById('how-to-play-tab-' + next)?.focus();
+              document.getElementById(prefix + '-tab-' + next)?.focus();
             }}><ReadingMenuChevron /><span>{tab}</span></button>
         ))}
       </nav>
-      {canReplay && <button type="button" id="replay-gameplay-tutorial" className={s.menuAction}
-        onClick={() => window.dispatchEvent(new Event('venus-replay-tutorial'))}>
-        <ReadingMenuChevron /><span>REPLAY TUTORIAL</span>
-      </button>}
       {tabs.map((tab, index) => (
         <section
           key={tab}
           role="tabpanel"
-          id={'how-to-play-section-' + index}
-          className={s.tabPanel}
-          aria-labelledby={'how-to-play-tab-' + index}
+          id={prefix + '-section-' + index}
+          className={embedded ? s.editorialPanel : s.tabPanel}
+          aria-labelledby={prefix + '-tab-' + index}
           hidden={active !== index}
           tabIndex={0}
         >
-          {tab === 'Tips' && <GameplayGuide />}
+          {tab === 'How to Play' && <><GameplayGuide />{canReplay && <button type="button" id={embedded ? 'unified-replay-gameplay-tutorial' : 'replay-gameplay-tutorial'} className={s.menuAction}
+            onClick={() => window.dispatchEvent(new Event('venus-replay-tutorial'))}>
+            <ReadingMenuChevron /><span>REPLAY TUTORIAL</span>
+          </button>}</>}
           {tab === 'Controls' && (
             <dl className={s.bindings}>
               {controls.map(([action, ...keys]) => (
@@ -138,8 +132,17 @@ export default function HowToPlayModal() {
               ))}
             </dl>
           )}
+          {tab === 'Power-ups' && <div className={s.guide}>
+            <p>Hover or focus a slot in the bottom HUD to check its ability and unlock progress. Available slots light up in green and can be activated during play. Each power-up lasts 15 seconds and can only be used once.</p>
+            <ul>{POWERUPS.map(powerup => <li key={powerup.key}><strong>{powerup.title}</strong> (Key {powerup.hotkey}) — {powerup.description} <span>({powerup.unlockRequirement}.)</span></li>)}</ul>
+          </div>}
+          {tab === 'Glossary' && <dl className={s.bindings}>{glossary.map(term => <div key={term}><dt>{term}</dt><dd>Definition forthcoming.</dd></div>)}</dl>}
         </section>
       ))}
-    </ReadingMenu>
+    </div>
   );
+}
+
+export default function HowToPlayModal() {
+  return <ReadingMenu id="how-to-play-modal" title="How to Play"><GuideContent /></ReadingMenu>;
 }
