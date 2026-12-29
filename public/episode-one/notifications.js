@@ -18,7 +18,7 @@ function formatApproaching(value) {
   if (value.riding) return 'CUPID below — stay on the roof until they pass.';
   if (value.hasUnlock && !value.upgradeActive) return 'CUPID closing in — activate your unlocked power-up on the right (1–3).';
   if (value.idle) return 'CUPID approaching — move with WASD/arrows or hold Shift to sprint.';
-  if (value.nearVehicle) return 'CUPID nearby — press Space to jump onto a vehicle roof.';
+  if (value.nearVehicle) return 'CUPID nearby — press G near a reachable roof edge to climb.';
   if (value.variant === 'Q' && value.canDoubleHop) return 'CUPID ahead — double-tap Space mid-air to flip right over them.';
   if (value.canSprint) return 'CUPIDs approaching — hold Shift to sprint away.';
   return 'CUPIDs closing in — weave wide or jump onto a passing vehicle.';

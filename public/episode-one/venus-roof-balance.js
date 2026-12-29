@@ -9,11 +9,12 @@ export function createRoofBalance(random = Math.random) {
       time += dt; hold -= dt;
       if (hold <= 0) { posture = (posture + 1 + Math.floor(random() * 3)) % 4; hold = 4 + random() * 6; }
       const smooth = 1 - Math.exp(-4 * dt);
-      let acceleration = 0, turn = 0;
+      let acceleration = 0, turn = 0, speed = 0;
       if (last && last.vehicle === vehicle && dt > 0) {
         const next = { x: (vehicle.x - last.x) / dt, z: (vehicle.z - last.z) / dt };
         if (velocity) acceleration = ((next.x - velocity.x) * Math.sin(vehicle.a) + (next.z - velocity.z) * Math.cos(vehicle.a)) / dt;
-        turn = Math.atan2(Math.sin(vehicle.a - last.a), Math.cos(vehicle.a - last.a)) / dt * Math.hypot(next.x, next.z);
+        speed = Math.hypot(next.x, next.z);
+        turn = Math.atan2(Math.sin(vehicle.a - last.a), Math.cos(vehicle.a - last.a)) / dt * speed;
         velocity = next;
       }
       last = { vehicle, x: vehicle.x, z: vehicle.z, a: vehicle.a };
@@ -23,7 +24,7 @@ export function createRoofBalance(random = Math.random) {
       weight += ((posture === 1 ? .035 : posture === 3 ? -.025 : 0) - weight) * (1 - Math.exp(-1.4 * dt));
       gaze += ((posture === 1 ? .22 : posture === 3 ? -.28 : 0) - gaze) * (1 - Math.exp(-1.2 * dt));
       blend += (1 - blend) * (1 - Math.exp(-6 * dt));
-      return { posture, forward, lateral, weight, gaze, blend, breath: Math.sin(time * 1.5) * .008, alert: Math.min(1, (Math.abs(forward) + Math.abs(lateral)) * 4) };
+      return { posture, forward, lateral, weight, gaze, blend, speed, breath: Math.sin(time * 1.5) * .008, alert: Math.min(1, (Math.abs(forward) + Math.abs(lateral)) * 4) };
     },
   };
 }

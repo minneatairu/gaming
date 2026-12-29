@@ -540,7 +540,12 @@ test('contextual climb follows a moving bus and repeated jump presses do not res
   const bus = { type: 'bus', x: 0, z: 0, a: 0, width: 2, length: 4, roofHeight: 2.2 };
   const m = fixture([bus]);
   m.player.x = 1.25; m.player.a = -Math.PI / 2;
-  m.step(.025, new Set(), true, 1.7);
+  const jump = m.step(.025, new Set(), true, 1.7);
+  assert.equal(jump.jumped, true);
+  assert.equal(m.climbing, null);
+  m.reset(1.25, 0);
+  m.player.a = -Math.PI / 2;
+  m.step(.025, new Set(), false, 1.7, undefined, false, false, true);
   assert.ok(m.climbing);
   const first = m.climbing.elapsed;
   bus.z += .04;
@@ -561,7 +566,7 @@ test('backward input safely releases a climb and removed roofs cannot retain Ven
     const bus = { type: 'bus', x: 0, z: 0, a: 0, width: 2, length: 4, roofHeight: 2.2 };
     const m = fixture([bus]);
     m.player.x = 1.25; m.player.a = -Math.PI / 2;
-    m.step(.025, new Set(), true, 1.7);
+    m.step(.025, new Set(), false, 1.7, undefined, false, false, true);
     assert.ok(m.climbing);
     bus.remove = removed;
     m.step(.025, new Set(removed ? [] : ['backward']), false, 1.7);

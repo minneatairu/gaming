@@ -1,5 +1,5 @@
 import { roofKnockLift } from './roof-knock.js';
-import { createRoofBalance } from './venus-roof-balance.js?v=roof-squat-return-v1';
+import { createRoofBalance } from './venus-roof-balance.js?v=moving-roof-stretch-v1';
 // Visual pose only: the street player retains ownership of trajectory and contacts.
 export function createVenusJumpPose(THREE, root, visual) {
   const bones = new Map();
@@ -8,7 +8,7 @@ export function createVenusJumpPose(THREE, root, visual) {
   const chains = ['left', 'right'].map(side => {
     const suffix = side[0];
     const part = (...names) => find(...names.flatMap(n => [n + suffix, side + n, suffix + n, n + side]));
-    return { shoulder: part('shoulder', 'clavicle'), thigh: part('thigh', 'thighstretch', 'upleg'), shin: part('legstretch', 'shin', 'shinstretch', 'leg', 'calf'), foot: part('foot'), arm: part('armstretch', 'upperarm', 'arm'), forearm: part('forearmstretch', 'forearm', 'lowerarm'), hand: part('hand'), finger: part('fmiddle01', 'middle01', 'handmiddle1', 'findex01', 'handindex1') };
+    return { shoulder: part('shoulder', 'clavicle'), thigh: part('thigh', 'thighstretch', 'upleg'), shin: part('legstretch', 'shin', 'shinstretch', 'leg', 'calf'), foot: part('foot'), arm: part('armstretch', 'upperarm', 'arm'), forearm: part('forearmstretch', 'forearm', 'lowerarm'), hand: part('hand'), finger: part('cmiddle1', 'fmiddle01', 'middle01', 'handmiddle1'), index: part('cindex1', 'findex01'), pinky: part('cpinky1', 'fpinky01'), thumb: part('cthumb1', 'fthumb01') };
   });
   const chest = find('spine03x', 'spine02x', 'chest', 'spine2');
   const hips = find('rootx', 'hips', 'pelvis');
@@ -23,9 +23,10 @@ export function createVenusJumpPose(THREE, root, visual) {
   let planted = null;
   let seatSelected = false, seatBlend = 0;
   const roofStretchInterval = () => 6 + Math.random() * 5;
-  let stretchWait = null;
+  let crossClock = 0, crossWait = 0, crossedLeg = 0;
+  let stretchWait = null, stretchHold = 0, stretch = 0, stretchSideways = false;
+  const stretchRise = .85, stretchRelease = 1;
   let runBlend = 0, runPhase = 0;
-  const stretchDuration = 2.8;
   let age = 0, launch = 6.8, peak = 0, recovery = 0, intensity = 0;
   let flightStart = null;
   let roofDeparture = false;
@@ -43,6 +44,29 @@ export function createVenusJumpPose(THREE, root, visual) {
     const parent = bone.parent.getWorldQuaternion(q());
     const desired = parent.clone().invert().multiply(rotation).multiply(parent).multiply(bone.quaternion);
     bone.quaternion.slerp(desired, blend);
+  }
+  function flattenPalm(chain, direction, weight) {
+    const { hand, finger, index, pinky, thumb } = chain;
+    if (![finger, index, pinky, thumb].every(joint => joint?.parent === hand)) {
+      aim(hand, finger, direction, weight);
+      return;
+    }
+
+    // The knuckles define the palm plane. The thumb identifies its underside
+    // on both mirrored hands, so the wrist bends without rolling palm-up.
+    const along = index.position.clone().add(pinky.position).multiplyScalar(.5).normalize();
+    const across = index.position.clone().sub(pinky.position);
+    const palmNormal = across.cross(along).normalize();
+    if (palmNormal.dot(thumb.position) < 0) palmNormal.negate();
+
+    const parentInverse = hand.parent.getWorldQuaternion(q()).invert();
+    const frame = root.getWorldQuaternion(q());
+    const forward = direction.clone().normalize().applyQuaternion(frame).applyQuaternion(parentInverse);
+    const down = v().set(0, -1, 0).applyQuaternion(parentInverse);
+    const rotation = q().setFromUnitVectors(along, forward);
+    const normal = palmNormal.applyQuaternion(rotation);
+    const roll = Math.atan2(forward.dot(normal.clone().cross(down)), normal.dot(down));
+    hand.quaternion.slerp(q().setFromAxisAngle(forward, roll).multiply(rotation), weight);
   }
   function reachPoint(upper, lower, end, target, pole, weight) {
     const start = root.worldToLocal(upper.getWorldPosition(v()));
@@ -182,18 +206,41 @@ export function createVenusJumpPose(THREE, root, visual) {
       const targetSeat = eligible && seatSelected ? 1 : 0;
       seatBlend += (targetSeat - seatBlend) * (1 - Math.exp(-(eligible ? 2 : 14) * delta));
       if (jumped || airborne || !riding) seatBlend = 0;
-      let stretch = 0;
-      if (!targetSeat || knock) stretchWait = null;
-      else if (seatBlend > .96 && seat.handSupports) {
-        stretchWait ??= roofStretchInterval();
-        stretchWait -= delta;
-        if (stretchWait <= -stretchDuration) stretchWait = roofStretchInterval();
-        const progress = clamp01(-stretchWait / stretchDuration);
-        // Ease out of the roof brace, linger overhead, then lower both arms.
-        const lift = clamp01(Math.min(progress / .34, (1 - progress) / .38));
-        stretch = lift * lift * (3 - 2 * lift);
-      }
       const balance = roofBalance.update(delta, vehicle, riding && !airborne && !climb);
+      if (!targetSeat || knock || jumped || !seat?.handSupports) {
+        stretchWait = null;
+        stretch = 0;
+      } else if (seatBlend > .96 && balance?.speed > .12) {
+        stretchWait ??= roofStretchInterval();
+        if (stretchWait > 0 && stretchWait <= delta) {
+          stretchHold = 5 + Math.random() * 3;
+          stretchSideways = Math.random() < .5;
+        }
+        stretchWait -= delta;
+        const elapsed = -stretchWait;
+        const duration = stretchRise + stretchHold + stretchRelease;
+        const lift = clamp01(Math.min(elapsed / stretchRise, (duration - elapsed) / stretchRelease));
+        stretch = elapsed >= 0 ? lift * lift * (3 - 2 * lift) : Math.max(0, stretch - delta / stretchRelease);
+        if (elapsed >= duration) stretchWait = roofStretchInterval();
+      } else {
+        // Braking to a stop releases the pose, with a fresh wait once moving again.
+        stretchWait = null;
+        stretch = Math.max(0, stretch - delta / stretchRelease);
+      }
+      if (!targetSeat || knock || jumped || !seat?.handSupports) {
+        crossClock = crossWait = 0;
+      } else if (seatBlend > .96) {
+        if (!crossWait) {
+          crossWait = 4 + Math.random() * 3;
+          crossedLeg = Math.random() < .5 ? 0 : 1;
+        }
+        crossClock += delta;
+        if (crossClock >= crossWait + 8) crossClock = crossWait = 0;
+      }
+      const crossTime = crossClock - crossWait;
+      const crossPhase = crossWait && crossTime > 0
+        ? clamp01(Math.min(crossTime / 1.25, (8 - crossTime) / 1.25)) : 0;
+      const crossWeight = crossPhase * crossPhase * (3 - 2 * crossPhase);
       const roof = seatSelected || seatBlend > .01 ? balance : null;
       if (climb || vault) flightStart = null;
       else if (jumped || (airborne && flightStart === null)) {
@@ -348,7 +395,7 @@ export function createVenusJumpPose(THREE, root, visual) {
         hips.position.lerp(hips.parent.worldToLocal(hipTarget), seatBlend);
         // Bring the shoulders above the rear supports before solving the arms.
         const pitchAxis = lateral.clone().applyQuaternion(root.getWorldQuaternion(q()));
-        for (const [bone, pitch] of [[lowerSpine, -.18], [chest, -.14 - .08 * stretch], [head, -.15 * stretch]]) {
+        for (const [bone, pitch] of [[lowerSpine, -.18], [chest, -.14 - .08 * stretch]]) {
           if (!bone) continue;
           if (!saved.has(bone)) saved.set(bone, bone.quaternion.clone());
           const parentAxis = pitchAxis.clone().applyQuaternion(bone.parent.getWorldQuaternion(q()).invert());
@@ -362,6 +409,16 @@ export function createVenusJumpPose(THREE, root, visual) {
           thighDirection.y = -.08;
           const shinDirection = forward.clone().multiplyScalar(i ? .12 : .24);
           shinDirection.y = -1;
+          if (i === crossedLeg && crossWeight > 0) {
+            // Raise the knee before bringing it across the other leg.
+            const raise = clamp01(crossWeight * 1.8);
+            const across = clamp01((crossWeight - .3) / .7);
+            thighDirection.y += .64 * raise;
+            thighDirection.addScaledVector(lateral, -side * .7 * across);
+            shinDirection.addScaledVector(forward, .47 * raise).addScaledVector(lateral, -side * .29 * across);
+          } else {
+            thighDirection.addScaledVector(lateral, side * .065 * crossWeight);
+          }
           aim(c.thigh, c.shin, thighDirection, seatBlend);
           aim(c.shin, c.foot, shinDirection, seatBlend);
           // Keep the heel's authored pitch as the shin swings under the knee.
@@ -377,6 +434,17 @@ export function createVenusJumpPose(THREE, root, visual) {
         if (previous) bone.quaternion.copy(previous.clone().slerp(bone.quaternion, 1 - Math.exp(-24 * delta)));
         previousPose.set(bone, bone.quaternion.clone());
       });
+      if (seatedForward && head) {
+        // Counter the lean inherited from the torso and neck while keeping
+        // her sideways gaze. Only the arm stretch adds a backward tilt.
+        root.updateMatrixWorld(true);
+        const frame = root.getWorldQuaternion(q());
+        const up = v().set(0, 1, 0).applyQuaternion(head.getWorldQuaternion(q())).applyQuaternion(frame.clone().invert());
+        const pitch = Math.atan2(up.dot(seatedForward), up.y);
+        const axis = v().set(seatedForward.z, 0, -seatedForward.x).applyQuaternion(frame)
+          .applyQuaternion(head.parent.getWorldQuaternion(q()).invert());
+        head.quaternion.premultiply(q().setFromAxisAngle(axis, (-pitch - .17 * stretch) * seatBlend));
+      }
       if (seatedForward && seat.handSupports) {
         const center = root.worldToLocal(hips.getWorldPosition(v()));
         const lateral = v().set(seatedForward.z, 0, -seatedForward.x);
@@ -390,24 +458,35 @@ export function createVenusJumpPose(THREE, root, visual) {
           const side = lateral.clone().multiplyScalar(sideIndex === 0 ? -1 : 1);
           const palm = root.worldToLocal(seat.handSupports[sideIndex].clone());
           const striking = chain === knockingArm;
-          const wrist = palm.clone();
-          // The contact point is on the roof; the wrist and cuff sit above it.
-          wrist.y += thighLength * (.17 + (striking ? roofKnockLift(knock.time) : 0));
-          const elbowPole = side.clone().addScaledVector(seatedForward, -.58);
+          const fingers = seatedForward.clone().multiplyScalar(.35).addScaledVector(side, .8).normalize();
+          const wrist = palm.clone().addScaledVector(fingers, -thighLength * .09);
+          // Put the palm over its contact marker with enough height for its thickness.
+          wrist.y += thighLength * (.09 + (striking ? roofKnockLift(knock.time) : 0));
+          const lapWeight = clamp01((crossWeight - .45) / .55) * (1 - stretch);
+          if (lapWeight > 0) {
+            const raised = chains[crossedLeg];
+            const thigh = root.worldToLocal(raised.thigh.getWorldPosition(v()));
+            const knee = root.worldToLocal(raised.shin.getWorldPosition(v()));
+            const nearKnee = chain === raised;
+            const lap = thigh.lerp(knee, nearKnee ? .87 : .52);
+            lap.y += thighLength * .29;
+            lap.addScaledVector(side, thighLength * .11);
+            wrist.lerp(lap, lapWeight);
+            fingers.lerp(seatedForward, lapWeight).normalize();
+          }
+          const elbowPole = side.clone().addScaledVector(seatedForward, -.58 + .38 * lapWeight);
           reachPoint(chain.arm, chain.forearm, chain.hand, wrist, elbowPole, seatBlend);
           saved.set(chain.hand, chain.hand.quaternion.clone());
-          const fingers = seatedForward.clone().multiplyScalar(.35).addScaledVector(side, .8);
-          fingers.y = -.18;
+          flattenPalm(chain, fingers, seatBlend);
           if (stretch > 0) {
             // Sweep out to the sides on the way up to clear the torso and cuffs.
-            const reach = side.clone().multiplyScalar(.35 + .9 * (1 - stretch))
+            const reach = side.clone().multiplyScalar(stretchSideways ? 1 : .35 + .9 * (1 - stretch))
               .addScaledVector(seatedForward, sideIndex === 0 ? .24 : .12);
-            reach.y = stretch;
+            reach.y = stretchSideways ? .08 * stretch : stretch;
             aim(chain.arm, chain.forearm, reach.clone(), stretch);
             aim(chain.forearm, chain.hand, reach.clone().addScaledVector(seatedForward, .12), stretch);
-            fingers.lerp(reach.normalize(), stretch);
+            aim(chain.hand, chain.finger, reach, seatBlend * stretch);
           }
-          aim(chain.hand, chain.finger, fingers, seatBlend * .85);
           if (striking && knock.strike !== null) onKnock?.(palm, knock.strike);
         }
       }
