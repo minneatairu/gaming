@@ -292,8 +292,12 @@ export function createFundPickups(THREE, world, groundLevel, sceneRoot, camera, 
   updatePickups.removeByCupid = removeByCupid;
   updatePickups.hasLot = id => spheres.some(item => item.lot.id === id);
   updatePickups.getRemovingCount = () => removing.length;
+  updatePickups.getProximityTargets = () => spheres.map(({ sphere, lot }) => ({
+    id: lot.id, x: sphere.position.x, y: sphere.position.y - 2, z: sphere.position.z,
+  }));
   updatePickups.getTargets = (announcing = '') => spheres.filter(({ lot }) => !validIds || valid.has(lot.id)).map(({ sphere, lot }) => ({
     x: sphere.position.x,
+    y: sphere.position.y - 2,
     z: sphere.position.z,
     id: lot.id,
     announced: Boolean(announcing) && lot.id === announcing,

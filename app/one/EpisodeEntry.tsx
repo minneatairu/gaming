@@ -1172,7 +1172,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
           )}
           {screen === 'retry' && (sceneError
             ? <p role="alert">{sceneError}</p>
-            : <p role="status">Loading Igùn Street…</p>)}
+            : <p role="status">Starting The Home Leopards.</p>)}
           {screen === 'mission' && (sceneError
             ? <p role="alert">{sceneError}</p>
             : (

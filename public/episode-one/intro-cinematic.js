@@ -1969,10 +1969,6 @@ export function createIntroCinematic({
         if (carriesVenus) briefingVenusBike = group;
         i += count;
       }
-      // Route one motorcycle out through the Igùn Street arch into Igùn Street.
-      if (briefingBikes.length) {
-        briefingBikes[briefingBikes.length - 1].exitThroughArch = true;
-      }
     }
     const token = briefingToken;
     Promise.resolve(resolveEnsemble()?.ensureMembers?.(ids.filter(id => id !== 'sb2-venus'), 'B'))
