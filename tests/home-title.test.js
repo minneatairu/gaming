@@ -117,8 +117,8 @@ test('home renders Episode One with its stylesheet, title, pulsing start prompt,
   assert.match(html, /<nav class="title-footer-links" aria-label="Game information"[^>]*>[\s\S]*id="title-how-to-play"[^>]*class="title-footer-link"[^>]*>How to Play<\/button>[\s\S]*id="title-about"[^>]*class="title-footer-link"[^>]*>About<\/button>[\s\S]*<\/nav>/);
   assert.doesNotMatch(html, /class="title-menu"/);
   assert.doesNotMatch(html, /title-menu-primary|title-menu-secondary/);
-  assert.match(html, /© 2027 Minne Atairu/);
-  assert.match(html, /v0\.5\.0 · ALPHA/);
+  assert.doesNotMatch(html, /© 2027 Minne Atairu/);
+  assert.doesNotMatch(html, /v0\.5\.0 · ALPHA/);
   assert.match(html, /id="how-to-play-modal"/);
   assert.match(html, /id="info-modal"/);
   assert.match(html, /id="about-tab-overview"[^>]*aria-selected="true"/);

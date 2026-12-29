@@ -121,7 +121,7 @@ export function createVenusJumpPose(THREE, root, visual) {
     get seatSelected() { return seatSelected; },
     get seated() { return seatBlend > .01; },
     get recovering() { return recovery > 0; },
-    apply({ delta, standFromSeat = false, knock = null, onKnock, groundIdle = false, flipProgress = 0, previousFootHeight = 0, departedRoof = false, toggleSeat = false, vault = null, seat = null, climb = null, airborne, jumped, landed = false, impactVelocity = 0, surfaceRelativeSpeed = 0, height = 0, riding = false, vehicle = null, vy, speed, reverse }) {
+    apply({ delta, standFromSeat = false, knock = null, onKnock, groundIdle = false, flipProgress = 0, flipDirection, previousFootHeight = 0, departedRoof = false, toggleSeat = false, vault = null, seat = null, climb = null, airborne, jumped, landed = false, impactVelocity = 0, surfaceRelativeSpeed = 0, height = 0, riding = false, vehicle = null, vy, speed, reverse }) {
       const eligible = Boolean(seat && riding && !airborne && !climb && speed < .1 && hips && chains.every(c => c.thigh && c.shin && c.foot));
       if (!eligible || standFromSeat) seatSelected = false;
       else if (toggleSeat) seatSelected = !seatSelected;
@@ -398,13 +398,29 @@ export function createVenusJumpPose(THREE, root, visual) {
         });
       }
       if (flipProgress > 0 && flipProgress < 1) {
-        const fold = Math.sin(Math.PI * flipProgress);
-        if (chest) chest.quaternion.multiply(q().setFromAxisAngle(v().set(1, 0, 0), .38 * fold));
+        const back = flipDirection === 'back';
+        const smooth = THREE.MathUtils.smoothstep;
+        const release = 1 - smooth(flipProgress, .67, .96);
+        const windup = smooth(flipProgress, 0, .09) * (1 - smooth(flipProgress, .14, .3));
+        const tuck = smooth(flipProgress, back ? .15 : .06, back ? .34 : .27) * release;
+        const open = smooth(flipProgress, .67, .85) * (1 - smooth(flipProgress, .87, 1));
+        if (chest) {
+          const pitch = (back ? -.32 : .38) * windup + .6 * tuck;
+          chest.quaternion.multiply(q().setFromAxisAngle(v().set(1, 0, 0), pitch));
+        }
         chains.forEach((c, i) => {
-          aim(c.thigh, c.shin, v().set(i ? -.14 : .14, -.12, 1), fold);
-          aim(c.shin, c.foot, v().set(0, -.35, -1), fold);
-          aim(c.arm, c.forearm, v().set(i ? -.28 : .28, -.45, .85), fold);
-          aim(c.forearm, c.hand, v().set(0, -.7, .6), fold);
+          const side = i ? -1 : 1;
+          // Drive the rotation with the arms, then bring the hands toward the shins.
+          aim(c.arm, c.forearm, v().set(side * .16, back ? .94 : .2, back ? .22 : .96), windup);
+          aim(c.forearm, c.hand, v().set(side * .10, back ? .85 : -.25, .65), windup);
+          aim(c.thigh, c.shin, v().set(side * .13, .64, .76), tuck);
+          aim(c.shin, c.foot, v().set(side * .06, -.88, -.47), tuck);
+          aim(c.arm, c.forearm, v().set(side * .35, -.36, .84), tuck);
+          aim(c.forearm, c.hand, v().set(-side * .25, -.68, .68), tuck);
+          // Unfold early enough to bring the feet underneath the hips.
+          aim(c.thigh, c.shin, v().set(side * .10, -1, .26), open * .8);
+          aim(c.shin, c.foot, v().set(0, -1, -.18), open * .8);
+          aim(c.arm, c.forearm, v().set(side * .68, -.6, .44), open * .65);
         });
       }
 
