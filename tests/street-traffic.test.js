@@ -145,6 +145,7 @@ test('the full-width clinic ticker works in the first street lighting pass', () 
   const clinicStart = source.indexOf('  if (clinic) {');
   const simulate = new Function('nepa', `
     const clinic = { side: -1, z: 110, d: 7.5, h: 4, veranda: { front: -8.1 } };
+    const restitutionFm = null;
     const neonSigns = [], occupiedWindows = [], lamps = [], stallLights = [], traffic = [];
     const settings = { street: 1 };
     const box = () => {}, face = () => {}, mesh = () => {}, canopyBounds = () => {};
@@ -464,40 +465,52 @@ test('a roof knock moves a boxed-in collector using the real route and collision
 
 test('a far-end queue turns one vehicle at a time and feeds vehicles back into the street', () => {
   const source = fs.readFileSync('public/episode-one/igun-street.js', 'utf8');
-  const simulate = new Function(`
+  const simulate = new Function('nearEntrance', `
     const PI = Math.PI, laneOffset = 1.38, near = -.9, far = 128;
     let clock = 0, turns = 0;
     const C = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
     const angle = value => Math.atan2(Math.sin(value), Math.cos(value));
     const baseYaw = v => v.dir > 0 ? PI : 0;
-    const settings = { frequency: 0, speed: 1 };
+    const settings = { frequency: 0, speed: 1 }, rand = (a, b) => (a + b) / 2;
     const blocker = null, nepa = false, cinematicCorridor = null, umbrellaKeke = null;
     const houses = [], entrancePoles = [], restitutionFm = null, rearParking = [];
     const departureSignals = new Map(), player = {};
     const archBaseOverlap = (x, z, w, l) => Math.abs(z) < .68 + l && Math.abs(x) + w > 5.25;
     const humpSpeed = (_, speed) => speed;
-    const pedOverlap = () => false, pedAhead = () => Infinity;
+    const pedestrian = { x: 1.38, z: 18.5 };
+    const pedOverlap = (vehicle, x, z, a, margin = .13) => {
+      if (!nearEntrance) return false;
+      const { w, l } = ext(vehicle, a);
+      return Math.abs(x - pedestrian.x) < w + .6 + margin && Math.abs(z - pedestrian.z) < l + .6 + margin;
+    };
+    const pedAhead = () => nearEntrance ? 6 : Infinity;
+    const pedStop = () => 0, yieldToPed = () => {}, dodgePed = () => false;
     const clearPed = () => {}, honk = () => {}, tryPark = () => false;
     ${source.slice(source.indexOf('  function ext('), source.indexOf('  const pedestrians'))}
+    ${source.slice(source.indexOf('  function safePedPath('), source.indexOf('  function dodgePed('))}
     ${source.slice(source.indexOf('  function occupied('), source.indexOf('  function parkPath('))}
     ${source.slice(source.indexOf('  function freePath('), source.indexOf('  function tryPark('))}
     ${source.slice(source.indexOf('  function stepPath('), source.indexOf('  function clearJam('))}
     ${source.slice(source.indexOf('  function stepOvertake('), source.indexOf('  function jam('))}
     ${source.slice(source.indexOf('  function update(dt) {', source.indexOf('  function jam()')),
       source.indexOf('  function lights()'))}
-    const fleet = [127, 120, 113].map((z, index) => ({
+    const fleet = (nearEntrance ? [8, 16.4] : [127, 120, 113]).map((z, index) => ({
       type: 'bus', width: 2.19, length: 4.9, x: laneOffset, lane: laneOffset,
       dir: 1, a: PI, z, v: 2.2, rate: 3.5, index, travel: 0, nextPark: 100, state: 'cruise',
     }));
+    if (nearEntrance) Object.assign(fleet[1], { v: 0, collector: true });
     let traffic = fleet.slice(), simultaneousTurns = 0;
-    for (let i = 0; i < 1800; i++) {
+    let passedOnSide = false;
+    for (let i = 0; i < (nearEntrance ? 500 : 1800); i++) {
       update(.025);
+      passedOnSide ||= fleet[0].state === 'pass' && fleet[0].z > fleet[1].z;
       simultaneousTurns = Math.max(simultaneousTurns, traffic.filter(v => v.route?.turnaroundGate === far).length);
     }
-    return { simultaneousTurns, fleet, active: traffic.length };
+    return { simultaneousTurns, fleet, active: traffic.length, passedOnSide };
   `);
   const result = simulate();
   assert.equal(result.simultaneousTurns, 1);
   assert.equal(result.active, 3);
   assert.ok(result.fleet.every(vehicle => vehicle.dir === -1 && vehicle.z < 115));
+  assert.ok(simulate(true).passedOnSide, 'a pedestrian forecast does not block a safe pass near the entrance');
 });

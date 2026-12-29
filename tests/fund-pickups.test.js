@@ -53,11 +53,12 @@ test('object names appear nearby, fade on departure and clear when collected', (
   assert.deepEqual(collected, [lots[0]]);
   // Removing the first sphere must not shift the remaining auction assignments.
   update({ x: 0, z: 0 }, 0, 'lot-2', false);
-  assert.equal(labels[2].textContent, 'Bronze 2');
-  assert.ok(labels[2].classList.contains('announced'));
-  assert.equal(labels.filter(label => label.classList.contains('near')).length, 1);
+  assert.ok(!labels[2].classList.contains('announced'));
+  assert.equal(labels.filter(label => label.classList.contains('near')).length, 0);
   assert.equal(nearby, 0, 'a distant announcement is not proximity');
   update({ x: 0, z: -7 }, 0, '', false);
+  assert.equal(labels[2].textContent, 'Bronze 2');
+  assert.ok(labels[2].classList.contains('near'));
   update({ x: 0, z: -8 }, 0, '', false);
   assert.equal(nearby, 1, 'the target persists after speech and fires once on approach');
   update({ x: 0, z: 0 }, 0, 'lot-7', false);

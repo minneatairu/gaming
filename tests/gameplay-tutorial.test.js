@@ -51,6 +51,8 @@ test('skip and completion restore HUD and persist across scene instances', () =>
     assert.equal(local.getItem(TUTORIAL_STORAGE_KEY), outcome);
     assert.equal(root.dataset.tutorialActive, 'false');
     assert.equal(root.overlay.hidden, true);
+    assert.equal(root.dataset.gameplayState, 'mission-start');
+    tutorial.update(3.2);
     assert.equal(root.dataset.gameplayState, 'playing');
     const returning = createGameplayTutorial({ getStorage: () => local });
     assert.equal(returning.enter({ funded: true }), false);
@@ -58,7 +60,7 @@ test('skip and completion restore HUD and persist across scene instances', () =>
   }
 });
 
-test('mission and scheduled auction time stay frozen while world time advances; skip starts the mission with its chapter title', () => {
+test('mission and scheduled auction time stay frozen while world time advances; skip presents the chapter title before starting the mission', () => {
   const tutorial = createGameplayTutorial({ getStorage: storage });
   tutorial.enter({ funded: true });
   let mission = 0, world = 0, announcements = 0;
@@ -72,7 +74,8 @@ test('mission and scheduled auction time stay frozen while world time advances; 
   assert.equal(announcements, 0);
   tutorial.dismiss();
   assert.equal(tutorial.missionDelta(0.25), 0);
-  tutorial.update(.01);
+  tutorial.update(3.2);
+  tutorial.update(.25);
   mission += tutorial.missionDelta(0.25);
   assert.equal(mission, 0.25);
 });
@@ -84,6 +87,7 @@ test('blocked or corrupt local storage cannot trap a player in the tutorial', ()
     assert.equal(tutorial.dismiss(), true);
     assert.equal(tutorial.active, false);
     assert.equal(tutorial.missionDelta(1), 0);
+    tutorial.update(3.2);
     tutorial.update(.01);
     assert.equal(tutorial.missionDelta(1), 1);
     assert.equal(tutorial.dismiss(), false);
@@ -119,7 +123,7 @@ test('actual skip control restores regular play in place without navigation', ()
   const start = runtime.indexOf("        sceneRoot.querySelector('#skip-gameplay-tutorial')");
   vm.runInContext(runtime.slice(start, runtime.indexOf('\n        });', start) + '\n        });'.length), context);
   tutorial.enter({ funded: true });
-  click();
+  click({ detail: 0 });
   assert.equal(tutorial.active, false);
   assert.equal(root.overlay.hidden, true);
   assert.equal(clockResets, 1);
@@ -142,6 +146,7 @@ test('the actual scene loop keeps traffic and ambient animation running while tu
     isPaused: false, isInfoModalOpen: () => false, settings: { reduced: false, visuals: true },
     collectionPassengers: [{ model: { visible: true }, advance: dt => observed.ambient += dt }],
     advancePower: () => observed.power++, sceneTime: 0,
+    powerHistory: { advance: noop }, sceneRoot: { dataset: {} },
     sceneTimers: [{ at: 0.2, callback: () => observed.timer++ }],
     updateTutorialWorld: noop, updateSceneStatusNotice: noop, updateEpisodeTimecode: noop, controls: { enabled: true, update: noop },
     cupidEntranceComplete: true, cupidEntranceSettling: false,
@@ -172,7 +177,7 @@ test('the actual scene loop keeps traffic and ambient animation running while tu
   assert.ok(observed.aggression.every(active => !active));
   assert.ok(observed.resting.every(Boolean));
   tutorial.dismiss();
-  tutorial.update(1); tutorial.update(1); tutorial.update(1);
+  tutorial.update(3.2);
   context.animate(); context.animate();
   assert.equal(context.sceneTime, 0.2);
   assert.equal(observed.power, 2);

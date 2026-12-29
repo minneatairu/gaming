@@ -15,7 +15,7 @@ function fixture(paused = false) {
   const calls = [], timers = [];
   const ctx = {
     chapterTwoPending: true, chapterTwoStarted: false, gameOver: false,
-    chapterTwoTitle: { hidden: true, style: {} }, isPaused: paused, isInfoModalOpen: () => false,
+    sceneRoot: { dataset: {} }, chapterTwoTitle: { hidden: true, style: {} }, isPaused: paused, isInfoModalOpen: () => false,
     cinematicTextAudio: { play: (...args) => calls.push(['sound', ...args]) },
     sceneTimeout: (fn, ms) => timers.push({ fn, ms }),
     resumeAudioContext: () => calls.push(['audio-resume']),
@@ -76,9 +76,12 @@ test('the actual cinematic exit waits for camera restoration, then presents one 
   assert.equal(f.ctx.chapterTwoTitle.hidden, false);
   assert.equal(f.ctx.chapterTwoStarted, true);
   assert.deepEqual(f.calls.filter(c => c[0] === 'sound'), [['sound', 'mission', 'chapter-two']]);
-  assert.deepEqual(f.calls.filter(c => c[0] === 'event'), [['event', 'venus-resume']]);
+  assert.equal(f.ctx.sceneRoot.dataset.chapterTwoIntro, 'true');
+  assert.deepEqual(f.calls.filter(c => c[0] === 'event'), [['event', 'venus-chapter-intro'], ['event', 'venus-resume']]);
   assert.equal(f.timers.length, 1); assert.equal(f.timers[0].ms, 3200);
   f.timers[0].fn(); assert.equal(f.ctx.chapterTwoTitle.hidden, true);
+  assert.equal(f.ctx.sceneRoot.dataset.chapterTwoIntro, undefined);
+  assert.equal(f.calls.at(-1)[1], 'venus-mission-start');
   assert.equal(f.ctx.resumeChapterTwoGameplay(), false);
 });
 
@@ -89,6 +92,6 @@ test('automatic chapter entry preserves a user pause and leaves actor and custom
   assert.equal(f.ctx.resumeChapterTwoGameplay(), true);
   assert.equal(f.ctx.chapterTwoTitle.style.animationPlayState, 'paused');
   assert.equal(f.ctx.isPaused, true);
-  assert.equal(f.calls.filter(c => c[0] === 'event' || c[0] === 'audio-resume').length, 0);
+  assert.equal(f.calls.filter(c => c[1] === 'venus-resume' || c[0] === 'audio-resume').length, 0);
   assert.equal(JSON.stringify(actor), before);
 });

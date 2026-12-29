@@ -624,9 +624,9 @@ test('roof approach walks from the center of a full-width bus to a usable edge',
   assert.equal(handSupports.length, 2);
   for (const hand of handSupports) {
     close(hand.y, 2.2);
-    assert.ok(Math.abs(hand.z) < Math.abs(m.sittingEdge.z), 'the palm sits inside the roof edge');
+    assert.ok(Math.abs(m.sittingEdge.z) - Math.abs(hand.z) > .18, 'the palm sits behind her hips on the roof');
   }
-  assert.ok(Math.abs(handSupports[0].x - handSupports[1].x) > .3, 'the palms stay on opposite sides of her hips');
+  assert.ok(Math.abs(handSupports[0].x - handSupports[1].x) > .5, 'the palms stay on opposite sides of her hips');
 });
 
 test('Space jumps immediately at 45% height and upgrades once at any point before landing', () => {

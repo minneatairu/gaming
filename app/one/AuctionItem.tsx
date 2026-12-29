@@ -186,6 +186,11 @@ export default function AuctionItem() {
     window.addEventListener('venus-info-modal-close', handleModalClose);
     window.addEventListener('venus-power-change', handlePowerChange);
     window.addEventListener('venus-cupid-bronze-collected', handleCupidCollected);
+    const handleChapterIntro = () => {
+      nepaResumeIdRef.current = null;
+      stop?.();
+    };
+    window.addEventListener('venus-chapter-intro', handleChapterIntro);
     window.addEventListener('venus-auction-round-advanced', handleRoundAdvanced);
     return () => {
       window.removeEventListener('venus-pause', handlePause);
@@ -195,6 +200,7 @@ export default function AuctionItem() {
       window.removeEventListener('venus-info-modal-close', handleModalClose);
       window.removeEventListener('venus-power-change', handlePowerChange);
       window.removeEventListener('venus-cupid-bronze-collected', handleCupidCollected);
+      window.removeEventListener('venus-chapter-intro', handleChapterIntro);
       window.removeEventListener('venus-auction-round-advanced', handleRoundAdvanced);
     };
   }, [active, items, stop]);
