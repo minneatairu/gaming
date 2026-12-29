@@ -348,11 +348,11 @@ test('rear parking fits both vehicle types on each side without blocking the tra
   }
 });
 
-test('gate turnaround routes separate opposing tracks and clear parked gate vehicles', () => {
+test('gate turnarounds take the return lane locally and clear entrance obstacles', () => {
   const source = fs.readFileSync('public/episode-one/igun-street.js', 'utf8');
   const laneOffset = Number(source.match(/const laneOffset = ([\d.]+);/)[1]);
   const simulate = new Function(`
-    const near = -0.9, far = 128;
+    const near = -0.9, far = 128, laneOffset = ${laneOffset};
     const C = (n, min, max) => Math.max(min, Math.min(max, n));
     ${source.slice(source.indexOf('  function makePath('), source.indexOf('  function parkPath('))}
     function satOverlap(v, x, z, a, o, margin = 0.16) {
@@ -368,30 +368,35 @@ test('gate turnaround routes separate opposing tracks and clear parked gate vehi
     }
     const obstacles = [
       { name: 'umbrellaKeke', x: -9.10, z: -2.45, a: 0.15, width: 1.38, length: 2.45 },
-      { name: 'collectionBus', x: 3.45, z: -5, a: Math.PI, width: 1.86, length: 4.15 },
-      { name: 'cashBus', x: -3.45, z: -10, a: Math.PI, width: 1.86, length: 4.15 },
+      { name: 'collectionBus', x: 4.35, z: 9.5, a: Math.PI, width: 1.86, length: 4.15 },
+      { name: 'cashBus', x: -4.35, z: 14.5, a: Math.PI, width: 1.86, length: 4.15 },
       { name: 'venus', x: 0, z: -11, a: 0, width: 0.9, length: 0.9 },
     ];
     const results = {};
     for (const dir of [-1, 1]) {
       const lane = dir * ${laneOffset};
-      const bus = { dir, lane, x: lane, z: dir < 0 ? near : far, width: 1.86, length: 4.15 };
+      const bus = { dir, lane, x: lane, z: dir < 0 ? near : far, width: 2.19, length: 4.90 };
       startRoute(bus);
       const hits = new Set();
-      let minZ = Infinity;
+      let longestDeparture = 0;
       for (let s = 0; s <= bus.route.total; s += 0.2) {
         const q = sample(bus.route, s);
-        minZ = Math.min(minZ, q.z);
+        longestDeparture = Math.max(longestDeparture, Math.abs(q.z - bus.z));
+        if (Math.abs(q.z) < .68 + 2.6 && Math.abs(q.x) + 2.6 > 5.25) hits.add('arch');
         for (const o of obstacles) if (satOverlap(bus, q.x, q.z, q.a, o, 0.16)) hits.add(o.name);
       }
-      results[dir] = { hits: [...hits], minZ };
+      results[dir] = { hits: [...hits], longestDeparture, exit: sample(bus.route, bus.route.total) };
     }
     return results;
   `);
   const results = simulate();
   assert.deepEqual(results[-1].hits, []);
   assert.deepEqual(results[1].hits, []);
-  assert.ok(Math.abs(results[-1].minZ - results[1].minZ) >= 3.5, 'exiting and returning gate tracks stay separated');
+  assert.ok(results[-1].longestDeparture <= 8 && results[1].longestDeparture <= 10.01);
+  assert.ok(Math.abs(results[-1].exit.z + .9) < 1e-9);
+  assert.equal(results[1].exit.z, 128);
+  assert.equal(results[-1].exit.x, laneOffset);
+  assert.equal(results[1].exit.x, -laneOffset);
 });
 
 
@@ -455,4 +460,44 @@ test('a roof knock moves a boxed-in collector using the real route and collision
   for (let frame = 0; frame < 140; frame++) updateDepartureSignals(.025, false);
   assert.ok(bus.z > 21 && bus.z < 22, 'the real traffic integrator moves forward into the free space');
   assert.equal(bus.heldForPickup, false);
+});
+
+test('a far-end queue turns one vehicle at a time and feeds vehicles back into the street', () => {
+  const source = fs.readFileSync('public/episode-one/igun-street.js', 'utf8');
+  const simulate = new Function(`
+    const PI = Math.PI, laneOffset = 1.38, near = -.9, far = 128;
+    let clock = 0, turns = 0;
+    const C = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
+    const angle = value => Math.atan2(Math.sin(value), Math.cos(value));
+    const baseYaw = v => v.dir > 0 ? PI : 0;
+    const settings = { frequency: 0, speed: 1 };
+    const blocker = null, nepa = false, cinematicCorridor = null, umbrellaKeke = null;
+    const houses = [], entrancePoles = [], restitutionFm = null, rearParking = [];
+    const departureSignals = new Map(), player = {};
+    const archBaseOverlap = (x, z, w, l) => Math.abs(z) < .68 + l && Math.abs(x) + w > 5.25;
+    const humpSpeed = (_, speed) => speed;
+    const pedOverlap = () => false, pedAhead = () => Infinity;
+    const clearPed = () => {}, honk = () => {}, tryPark = () => false;
+    ${source.slice(source.indexOf('  function ext('), source.indexOf('  const pedestrians'))}
+    ${source.slice(source.indexOf('  function occupied('), source.indexOf('  function parkPath('))}
+    ${source.slice(source.indexOf('  function freePath('), source.indexOf('  function tryPark('))}
+    ${source.slice(source.indexOf('  function stepPath('), source.indexOf('  function clearJam('))}
+    ${source.slice(source.indexOf('  function stepOvertake('), source.indexOf('  function jam('))}
+    ${source.slice(source.indexOf('  function update(dt) {', source.indexOf('  function jam()')),
+      source.indexOf('  function lights()'))}
+    const fleet = [127, 120, 113].map((z, index) => ({
+      type: 'bus', width: 2.19, length: 4.9, x: laneOffset, lane: laneOffset,
+      dir: 1, a: PI, z, v: 2.2, rate: 3.5, index, travel: 0, nextPark: 100, state: 'cruise',
+    }));
+    let traffic = fleet.slice(), simultaneousTurns = 0;
+    for (let i = 0; i < 1800; i++) {
+      update(.025);
+      simultaneousTurns = Math.max(simultaneousTurns, traffic.filter(v => v.route?.turnaroundGate === far).length);
+    }
+    return { simultaneousTurns, fleet, active: traffic.length };
+  `);
+  const result = simulate();
+  assert.equal(result.simultaneousTurns, 1);
+  assert.equal(result.active, 3);
+  assert.ok(result.fleet.every(vehicle => vehicle.dir === -1 && vehicle.z < 115));
 });

@@ -620,6 +620,13 @@ test('roof approach walks from the center of a full-width bus to a usable edge',
   for (let i = 0; i < 10; i++) m.walkToSittingEdge(seat, .1);
   assert.ok(m.sittingEdge);
   close(m.findSittingEdge().distance, 0);
+  const { handSupports } = m.sittingEdge;
+  assert.equal(handSupports.length, 2);
+  for (const hand of handSupports) {
+    close(hand.y, 2.2);
+    assert.ok(Math.abs(hand.z) < Math.abs(m.sittingEdge.z), 'the palm sits inside the roof edge');
+  }
+  assert.ok(Math.abs(handSupports[0].x - handSupports[1].x) > .3, 'the palms stay on opposite sides of her hips');
 });
 
 test('Space jumps immediately at 45% height and upgrades once at any point before landing', () => {
@@ -727,4 +734,47 @@ test('the first Space press can board a moving bus or keke from the side', () =>
     motion.step(dt, new Set(), false, 1.7);
     close(motion.player.z - lastZ, vehicle.v * dt);
   }
+});
+
+test('reclining requires a clear footprint on the bus roof', () => {
+  const vehicle = { ...bus, x: 0, z: 0, a: 0 };
+  const m = fixture([vehicle], {
+    roofCargoHeight: (_vehicle, u, w) => covered && u > .3 && w > .5 ? .4 : 0,
+  });
+  let covered = false;
+  m.setActorHeight(1.7);
+  m.player.ride = vehicle;
+  assert.equal(m.canReclineOnRoof(), true);
+  covered = true;
+  assert.equal(m.canReclineOnRoof(), false);
+  covered = false;
+  m.player.x = .58;
+  assert.equal(m.canReclineOnRoof(), false);
+  m.player.x = 0;
+  vehicle.type = 'keke';
+  assert.equal(m.canReclineOnRoof(), false);
+});
+
+test('roof seat search finds an off-center opening and walks around cargo automatically', () => {
+  const vehicle = { ...bus, x: 0, z: 0, a: 0 };
+  let opening = false;
+  const cargo = (u, w) => u > .12 && u < .58 && w > .14 && w < .72;
+  const motion = fixture([vehicle], {
+    roofCargoHeight: (_vehicle, u, w) => cargo(u, w) ? .4 : 0,
+    clear: (x, z, foot) => foot >= 2.2 || (opening && x > 0 && z > .88 && z < 1.13),
+  });
+  motion.setActorHeight(1.7);
+  motion.player.ride = vehicle;
+  assert.equal(motion.findSittingEdge(), null);
+  opening = true;
+  const seat = motion.findSittingEdge();
+  assert.ok(seat && seat.along > .88 && seat.along < 1.13);
+  assert.ok(seat.nextU !== seat.targetU || seat.nextW !== seat.along, 'the route bends around the cargo');
+  for (let frame = 0; frame < 100 && !motion.sittingEdge; frame++) {
+    const next = motion.findSittingEdge();
+    assert.ok(next);
+    motion.walkToSittingEdge(next, .025);
+    assert.equal(cargo(motion.player.x, motion.player.z), false);
+  }
+  assert.ok(motion.sittingEdge);
 });

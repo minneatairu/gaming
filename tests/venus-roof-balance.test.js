@@ -39,3 +39,20 @@ test('roof squat is the default and returns three seconds after movement', () =>
   assert.equal(idle.update(0, null, false), false);
   assert.equal(idle.update(.025, bus, true), true);
 });
+
+test('the alternate roof idle is chosen once after standing and only on a clear roof', () => {
+  let rolls = 0;
+  const idle = createRoofIdleDelay(3, () => { rolls++; return .2; });
+  const roof = {};
+  idle.update(.025, roof, true);
+  assert.equal(idle.reclining, false);
+  idle.update(.025, roof, false, true);
+  idle.update(3, roof, true, false, () => true);
+  assert.equal(idle.reclining, true);
+  idle.update(1, roof, true);
+  assert.equal(rolls, 1);
+  idle.update(.025, roof, false, true);
+  assert.equal(idle.reclining, false);
+  idle.update(3, roof, true, false, () => false);
+  assert.equal(idle.reclining, false);
+});

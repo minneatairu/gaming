@@ -1,6 +1,6 @@
 import { placeRearParking } from './rear-parking.js';
 import { createCupidTraffic } from './cupid-traffic.js';
-import { createStreetPlayer } from './street-player.js?v=boarding-response-v1';
+import { createStreetPlayer } from './street-player.js?v=roof-seat-search-v1';
 import { createStreetNavigation } from './street-navigation.js?v=architecture-collision-v1';
 
 // Environment pass adapted from Igun Street Two Salon Posters.
@@ -6222,7 +6222,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
         route: null,
         wait: 0,
         cooldown: 0,
-        nextPark: rand(0, 12),
+        nextPark: rand(10, 28),
         lightsOff: false,
         remove: false,
         retire: false,
@@ -6530,30 +6530,38 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     return { x: a[0] + (b[0] - a[0]) * t, z: a[1] + (b[1] - a[1]) * t, a: Math.atan2(a[0] - b[0], a[1] - b[1]) + (r.reverseGear ? PI : 0) };
   }
   function startRoute(v) {
-    let side = v.dir,
-      back = side * (18.7 + v.dir * 1.3),
-      n = v.dir < 0 ? -5.4 : -9.8,
-      f = v.dir > 0 ? 134 : 139.2;
-    v.route = path(
-      v.dir < 0
-        ? [
-            [v.x, v.z],
-            [v.lane, n],
-            [back, n],
-            [back, f],
-            [v.lane, f],
-            [v.lane, far],
-          ]
-        : [
-            [v.x, v.z],
-            [v.lane, f],
-            [back, f],
-            [back, n],
-            [v.lane, n],
-            [v.lane, near],
-          ],
-    );
+    const direction = v.dir;
+    const gate = direction > 0 ? far : near;
+    const nextDirection = -direction;
+    const nextLane = nextDirection * laneOffset;
+    // Turn beyond the through lanes and come back at the same end. Sending
+    // every vehicle down the rear service lanes made the fleet leave in waves.
+    const turnWidth = 3.5;
+    const turnDepth = direction > 0 ? 10 : 7.6;
+    v.route = path([
+      [v.x, v.z],
+      [v.x, gate + direction * 3],
+      [direction * turnWidth, gate + direction * 6],
+      [direction * turnWidth, gate + direction * turnDepth],
+      [-direction * turnWidth, gate + direction * turnDepth],
+      [-direction * turnWidth, gate + direction * 6],
+      [nextLane, gate + direction * 3],
+      [nextLane, gate],
+    ], 2.6);
+    v.route.turnaroundGate = gate;
+    v.route.nextDirection = nextDirection;
     v.state = 'route';
+  }
+
+  function finishTurnaround(v) {
+    v.dir = v.route.nextDirection;
+    v.lane = v.dir * laneOffset;
+    v.route = null;
+    v.state = 'cruise';
+    v.a = baseYaw(v);
+    v.cornering = false;
+    v.nextPark = Math.max(v.nextPark, clock + 10);
+    if (v.retire && player.ride !== v) v.remove = true;
   }
   function parkPath(v, x, z, a) {
     let p = [],
@@ -6579,6 +6587,10 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   }
   function tryPark(v) {
     if (v.retire || clock < v.nextPark) return false;
+    const cruising = traffic.filter(other => other.state === 'cruise' && !other.remove &&
+      !other.collector && !other.cashDelivery && !other.cinematicCash &&
+      other !== umbrellaKeke && !departureSignals.get(other)?.path).length;
+    if (cruising <= 2) return false;
     for (const b of bays) {
       let d = (b.z - v.z) * v.dir;
       if (b.owner || b.type !== v.type || b.dir !== v.dir || d < 8 || d > 10) continue;
@@ -6770,11 +6782,13 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     if (nepa) {
       spawnTimer -= dt;
       if (spawnTimer <= 0) {
-        let v = outageFleet.find((v) => !traffic.includes(v) && !occupied(v, v.lane, v.start, baseYaw(v)));
+        const entryZ = vehicle => vehicle.dir > 0 ? near + 9 : far - 5;
+        let v = outageFleet.find(vehicle => !traffic.includes(vehicle) &&
+          !occupied(vehicle, vehicle.lane, entryZ(vehicle), baseYaw(vehicle), 1));
         if (v) {
           Object.assign(v, {
             x: v.lane,
-            z: v.start,
+            z: entryZ(v),
             a: baseYaw(v),
             state: 'cruise',
             v: v.rate,
@@ -6851,18 +6865,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
         continue;
       }
       if (v.route) {
-        if (v.retire && player.ride !== v && Math.abs(v.x) > 17 && v.z > 40 && v.z < 100) {
-          v.remove = true;
-          continue;
-        }
-        let target = Math.abs(v.x) > 16 && v.z > 0 && v.z < 124 ? v.rate * 1.3 : 3.6;
-        if (stepPath(v, v.route, dt, target)) {
-          v.route = null;
-          v.state = 'cruise';
-          v.a = baseYaw(v);
-          v.x = v.lane;
-          v.cornering = false;
-        }
+        if (stepPath(v, v.route, dt, 3.6)) finishTurnaround(v);
         continue;
       }
       if (v.state === 'blocked') {
@@ -6925,8 +6928,8 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
         gap < 8 &&
         !v.retire &&
         clock >= (v.nextPass ?? 0) &&
-        v.z > 0.5 &&
-        v.z < 120
+        v.z > near + 12 &&
+        v.z < far - 16
       ) {
         for (const x of [v.dir * 3.65, v.dir * 4.5, -v.lane, -v.dir * 3.4]) {
           const end = v.z + v.dir * Math.max(5, gap + lead.length + v.length + 4);
@@ -6945,13 +6948,13 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
         if (!v.path) v.nextPass = clock + 0.5;
         if (v.path) continue;
       }
-      let gate = v.dir === 1 ? far : near,
-        remaining = (gate - v.z) * v.dir;
-      if (v.cashDelivery && remaining < 0) {
-        startRoute(v);
-        continue;
-      }
-      if (remaining >= 0 && remaining < 10) target = Math.min(target, 2.6 + remaining * 0.12);
+      const gate = v.dir === 1 ? far : near;
+      const distanceToGate = (gate - v.z) * v.dir;
+      const turnaroundBusy = distanceToGate < 16 &&
+        traffic.some(other => other !== v && !other.remove && other.route?.turnaroundGate === gate);
+      const remaining = turnaroundBusy ? Math.max(0, distanceToGate - 5) : Math.max(0, distanceToGate);
+      if (distanceToGate < 10) target = Math.min(target, 2.6 + remaining * .12);
+      if (turnaroundBusy) target = Math.min(target, Math.sqrt(3 * remaining));
       let corridorHold = false;
       if (cinematicCorridor) {
         const corridorLook = Math.max(8, v.v * 1.4 + 3.5);
@@ -6969,7 +6972,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       let old = v.v;
       v.v += C(target - v.v, -(Number.isFinite(pg) ? 9 : 5.7) * dt, (v.type === 'bus' ? 1.5 : 3.2) * dt);
       let d = Math.min(Math.max(0, v.v) * dt, Math.max(0, gap - 0.8));
-      if (remaining >= 0) d = Math.min(d, remaining);
+      d = Math.min(d, remaining);
       let z = v.z + v.dir * d;
       if (occupied(v, v.x, z, v.a, 0.1) || (cinematicCorridor && vehicleInCinematicCorridor(v, v.x, z, v.a, 0.35))) {
         d = 0;
@@ -6980,8 +6983,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
         v.travel += d;
       }
       v.brake = corridorHold || v.v < 0.65 || target < old - 0.18 || (Number.isFinite(pg) && target < v.rate - 0.3);
-      if (remaining >= 0 && remaining - d < 0.001) {
-        v.z = gate;
+      if (!turnaroundBusy && remaining - d < 0.001) {
         startRoute(v);
         continue;
       }

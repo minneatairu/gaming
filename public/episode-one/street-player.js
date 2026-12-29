@@ -668,7 +668,21 @@ export function createStreetPlayer({
     vehicleTop,
     cameraCast,
     vehicleCameraCast,
-    findSittingEdge() {
+    canReclineOnRoof() {
+      const vehicle = player.ride;
+      if (!vehicle || vehicle.type !== 'bus' || vehicle.remove) return false;
+      const forwardX = Math.sin(player.a), forwardZ = Math.cos(player.a);
+      const sideX = forwardZ, sideZ = -forwardX;
+      for (const depth of [-.42, 0, .58]) {
+        for (const side of [-.34, 0, .34]) {
+          const x = player.x + height * (forwardX * depth + sideX * side);
+          const z = player.z + height * (forwardZ * depth + sideZ * side);
+          if (!onVehicleRoof(vehicle, x, z) || surfaceHeight(vehicle, x, z) > vehicleTop(vehicle) + .04) return false;
+        }
+      }
+      return true;
+    },
+    findSittingEdge(maxDistance = Infinity) {
       const vehicle = player.ride;
       if (!vehicle || vehicle.remove || !['bus', 'keke'].includes(vehicle.type)) return null;
       const [u, w] = roofLocal(vehicle, player.x, player.z);
@@ -677,48 +691,71 @@ export function createStreetPlayer({
       const rear = (bus ? -1.25 : -.45) * vehicleVisualScale;
       const front = (bus ? 1.72 : .85) * vehicleVisualScale;
       const margin = Math.min(height * .18, (front - rear) * .2);
-      const candidates = [];
+      const minAlong = rear + margin, maxAlong = front - margin;
+      const steps = Math.ceil((maxAlong - minAlong) / .16);
+      const locations = new Set([C(w, minAlong, maxAlong), (rear + front) / 2]);
+      for (let i = 0; i <= steps; i++) locations.add(minAlong + (maxAlong - minAlong) * i / steps);
+      const roofY = vehicleTop(vehicle);
+      const footClearance = [[0, 0], [-.045, 0], [.045, 0], [0, -.045], [0, .045]];
+      const clearSegment = (fromU, fromW, toU, toW) => {
+        const count = Math.max(1, Math.ceil(Math.hypot(toU - fromU, toW - fromW) / .06));
+        for (let i = 1; i <= count; i++) {
+          const x = fromU + (toU - fromU) * i / count;
+          const z = fromW + (toW - fromW) * i / count;
+          const point = climbPoint(vehicle, x, z);
+          if (!clear(point.x, point.z, roofY) || footClearance.some(([du, dw]) => roofCargoHeight(vehicle, x + du, z + dw) > .02)) return false;
+        }
+        return true;
+      };
+      let best = null;
       for (const side of [-1, 1]) {
-        for (const along of new Set([C(w, rear + margin, front - margin), (rear + front) / 2])) {
-          const targetU = side * (half - Math.min(.06, half * .15));
+        const targetU = side * (half - Math.min(.06, half * .15));
+        for (const along of locations) {
+          let distance = Math.hypot(targetU - u, along - w);
+          if (distance > maxDistance || (best && distance >= best.distance)) continue;
           const legs = climbPoint(vehicle, side * Math.max(half + height * .48, vehicle.width / 2 + .08), along);
-          const roofY = vehicleTop(vehicle);
           if (!clear(legs.x, legs.z, roofY - height * .5) ||
               traffic.some(other => other !== vehicle && !other.remove &&
                 pedClearance(other, other.x, other.z, other.a, legs.x, legs.z) < 0)) continue;
-          const distance = Math.hypot(targetU - u, along - w);
-          const samples = Math.max(1, Math.ceil(distance / .08));
-          let blockedPath = false;
-          for (let i = 1; i <= samples; i++) {
-            const x = u + (targetU - u) * i / samples;
-            const z = w + (along - w) * i / samples;
-            const point = climbPoint(vehicle, x, z);
-            if (roofCargoHeight(vehicle, x, z) > .02 || !clear(point.x, point.z, roofY)) {
-              blockedPath = true;
-              break;
-            }
+          let nextU = targetU, nextW = along;
+          if (!clearSegment(u, w, targetU, along)) {
+            // Check both ways around cargo: along the roof first, or across first.
+            distance = Math.abs(targetU - u) + Math.abs(along - w);
+            if (distance > maxDistance || (best && distance >= best.distance)) continue;
+            if (clearSegment(u, w, u, along) && clearSegment(u, along, targetU, along)) {
+              nextU = u;
+            } else if (clearSegment(u, w, targetU, w) && clearSegment(targetU, w, targetU, along)) {
+              nextW = w;
+            } else continue;
           }
           // Give the bent leg room to extend across the roof from the hip.
           const supportU = side * (half - Math.min(height * .9, half * 1.3));
           const support = climbPoint(vehicle, supportU, along);
           const foldedSupport = bus && roofCargoHeight(vehicle, supportU, along) <= .02 &&
             clear(support.x, support.z, roofY) ? { ...support, y: roofHeight(vehicle, supportU, along) } : null;
-          if (!blockedPath) candidates.push({
-            vehicle, ...climbPoint(vehicle, side * half, along), y: roofY,
-            yaw: vehicle.a + side * Math.PI / 2, spacious: bus, foldedSupport, targetU, along, distance,
+          const handInset = Math.min(height * .18, half * .55);
+          const handSupports = [-1, 1].map(handSide => {
+            const handAlong = C(along + handSide * side * height * .28, rear + .10, front - .10);
+            const handU = side * (half - handInset);
+            return { ...climbPoint(vehicle, handU, handAlong), y: roofHeight(vehicle, handU, handAlong) };
           });
+          best = {
+            vehicle, ...climbPoint(vehicle, side * half, along), y: roofY,
+            yaw: vehicle.a + side * Math.PI / 2, spacious: bus, foldedSupport, handSupports,
+            targetU, along, nextU, nextW, distance,
+          };
         }
       }
-      return candidates.sort((a, b) => a.distance - b.distance)[0] ?? null;
+      return best;
     },
     walkToSittingEdge(seat, dt) {
       if (!seat || player.ride !== seat.vehicle || seat.vehicle.remove) return 0;
       const vehicle = seat.vehicle;
       const [u, w] = roofLocal(vehicle, player.x, player.z);
-      const distance = Math.hypot(seat.targetU - u, seat.along - w);
+      const distance = Math.hypot(seat.nextU - u, seat.nextW - w);
       const travel = Math.min(distance, dt * 1.1);
       if (travel <= 0) return 0;
-      const point = climbPoint(vehicle, u + (seat.targetU - u) * travel / distance, w + (seat.along - w) * travel / distance);
+      const point = climbPoint(vehicle, u + (seat.nextU - u) * travel / distance, w + (seat.nextW - w) * travel / distance);
       player.a = Math.atan2(point.x - player.x, point.z - player.z);
       player.x = point.x;
       player.z = point.z;
@@ -726,8 +763,7 @@ export function createStreetPlayer({
       return travel;
     },
     get sittingEdge() {
-      const seat = this.findSittingEdge();
-      return seat && seat.distance <= .12 ? seat : null;
+      return this.findSittingEdge(.12);
     },
     get flipDirection() { return flip?.direction; },
     get flipProgress() {

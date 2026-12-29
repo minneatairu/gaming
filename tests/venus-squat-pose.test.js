@@ -11,6 +11,9 @@ class Vector3 {
   clone() { return new Vector3(this.x, this.y, this.z); }
   add(v) { this.x += v.x; this.y += v.y; this.z += v.z; return this; }
   sub(v) { this.x -= v.x; this.y -= v.y; this.z -= v.z; return this; }
+  addScaledVector(v, s) { this.x += v.x * s; this.y += v.y * s; this.z += v.z * s; return this; }
+  multiplyScalar(s) { this.x *= s; this.y *= s; this.z *= s; return this; }
+  distanceTo(v) { return this.clone().sub(v).length(); }
   lengthSq() { return this.x * this.x + this.y * this.y + this.z * this.z; }
   length() { return Math.sqrt(this.lengthSq()); }
   normalize() { const l = this.length() || 1; this.x /= l; this.y /= l; this.z /= l; return this; }
@@ -235,6 +238,15 @@ test('createVenusSquatPose folds Venus biped knees deep, lowers hips relative to
   assert.ok(Math.abs(bones.thighL.quaternion.x - standThighLQuat.x) < 1e-6);
   assert.ok(Math.abs(bones.thighL.quaternion.w - standThighLQuat.w) < 1e-6);
 
+  squat.reset();
+  let enteringWeight = 0;
+  for (let frame = 0; frame < 48; frame++) {
+    squat.restore();
+    enteringWeight = squat.update({ delta: 1 / 60, squatting: true });
+    if (frame === 11) assert.ok(enteringWeight < .6, 'Venus is still lowering after 200 ms');
+  }
+  assert.ok(enteringWeight > .98, 'the squat settles after about 800 ms');
+
   // Smoothly blends back to standing when leaving a vehicle roof.
   squat.update({ delta: 0.016, squatting: true, reducedMotion: true });
   squat.restore();
@@ -244,7 +256,7 @@ test('createVenusSquatPose folds Venus biped knees deep, lowers hips relative to
 
 test('idia-player wires vehicle-roof squat pose cleanly before alignShoesToGround and restores before mixer.update', () => {
   const source = readFileSync('public/episode-one/idia-player.js', 'utf8');
-  assert.match(source, /import \{ createVenusSquatPose \} from '\.\/venus-squat-pose\.js';/);
+  assert.match(source, /import \{ createVenusSquatPose \} from '\.\/venus-squat-pose\.js(?:\?[^']+)?';/);
   const restoreIdx = source.indexOf('squatPose?.restore();');
   const mixerIdx = source.indexOf('character.mixer.update(', restoreIdx);
   const updateIdx = source.indexOf('squatPose?.update({');
@@ -252,4 +264,18 @@ test('idia-player wires vehicle-roof squat pose cleanly before alignShoesToGroun
   assert.ok(restoreIdx > 0 && restoreIdx < mixerIdx, 'squatPose.restore() must run before mixer.update()');
   assert.ok(updateIdx > mixerIdx && updateIdx < alignIdx, 'squatPose.update() must run after mixer.update() and before alignShoesToGround()');
   assert.match(source, /squatting:\s*Boolean\(player\.ride\)/);
+});
+
+test('reclining raises one knee and braces both hands behind Venus', () => {
+  const { root, character, bones } = buildVenusBipedRig();
+  const pose = createVenusSquatPose(THREE_STUB, root, character);
+  const position = bone => bone.getWorldPosition(new Vector3());
+  pose.update({ delta: .016, squatting: true, reclined: true, reducedMotion: true });
+  assert.ok(position(bones.shinL).y > position(bones.shinR).y + .2);
+  character.visual.position.y -= Math.min(position(bones.toesL).y, position(bones.toesR).y);
+  pose.braceOnRoof();
+  for (const hand of [bones.handL, bones.handR]) {
+    assert.ok(position(hand).z < position(bones.hips).z);
+    assert.ok(position(hand).y < .18, JSON.stringify(position(hand)));
+  }
 });
