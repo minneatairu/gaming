@@ -1,6 +1,7 @@
 const DOUBLE_TAP_MS = 450;
 const CONTACTS = [.20, .39];
 const END = .64;
+export const ROOF_DEPARTURE_DELAY = CONTACTS[1] + .18;
 
 export function createRoofKnock() {
   let pending = null;
@@ -14,6 +15,7 @@ export function createRoofKnock() {
       if (pending?.bus === bus && now - pending.time <= DOUBLE_TAP_MS) {
         gesture = { bus, time: 0, strike: 0 };
         pending = null;
+        return true;
       } else pending = { bus, time: now };
     },
     update(bus, now, dt) {

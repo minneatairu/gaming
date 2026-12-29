@@ -30,6 +30,7 @@ export async function loadRunway() {
     camera.position.z = 32;
     let renderer;
     let observer;
+    let walkOff;
 
     function show(canvas, reduced, step) {
         renderer ??= new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
@@ -37,6 +38,7 @@ export async function loadRunway() {
         renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
         let phase = 0;
         let passLength = 1;
+        let exit = null;
         // Each pass has a straight walk followed by a semicircular turn.
         function positionWalker(halfWidth) {
             const radius = Math.min(player.height * 0.12, halfWidth * 0.24);
@@ -61,7 +63,7 @@ export async function loadRunway() {
             Object.assign(camera, { left: -halfWidth, right: halfWidth, top: halfHeight, bottom: -halfHeight });
             camera.updateProjectionMatrix();
             if (reduced) root.position.set(-halfWidth * 0.42, 0, 0);
-            else positionWalker(halfWidth);
+            else if (!exit) positionWalker(halfWidth);
             draw();
         }
         root.rotation.y = reduced ? 0.45 : Math.PI / 2;
@@ -70,6 +72,11 @@ export async function loadRunway() {
         resize();
         observer = new ResizeObserver(resize);
         observer.observe(canvas);
+        walkOff = done => {
+            if (reduced) { done(); return; }
+            const direction = Math.sin(root.rotation.y) < 0 ? -1 : 1;
+            exit = { direction, done };
+        };
         if (reduced) return;
         const clock = new THREE.Clock();
         const duration = player.walk?.getClip().duration;
@@ -82,8 +89,22 @@ export async function loadRunway() {
                 const strike = foot() !== previousFoot;
                 if (strike && Math.abs(root.position.x) <= camera.right) step();
             }
-            phase = (phase + dt * 6.5 / passLength) % 2;
-            positionWalker(camera.right);
+            if (exit) {
+                const yaw = exit.direction * Math.PI / 2;
+                const turn = yaw - root.rotation.y;
+                root.rotation.y += Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-10 * dt));
+                root.position.x += exit.direction * dt * 6.5;
+                // Give the trailing shoe and leg room to clear the camera.
+                if (exit.direction * root.position.x > camera.right + player.height * .45) {
+                    draw();
+                    hide();
+                    exit.done();
+                    return;
+                }
+            } else {
+                phase = (phase + dt * 6.5 / passLength) % 2;
+                positionWalker(camera.right);
+            }
             draw();
         });
     }
@@ -92,6 +113,7 @@ export async function loadRunway() {
         observer?.disconnect();
         renderer?.setAnimationLoop(null);
         player.walk?.stop();
+        walkOff = null;
     }
 
     function dispose() {
@@ -110,5 +132,5 @@ export async function loadRunway() {
         resources.forEach(resource => resource.dispose());
         renderer?.dispose();
     }
-    return { show, hide, dispose };
+    return { show, hide, dispose, exit(done) { if (walkOff) walkOff(done); else done(); } };
 }

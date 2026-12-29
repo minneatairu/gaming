@@ -705,3 +705,26 @@ test('rooftop walking and running add relative movement while the bus carries Ve
     }
   }
 });
+
+test('the first Space press can board a moving bus or keke from the side', () => {
+  for (const vehicle of [
+    { ...bus, x: 0, z: 0, a: Math.PI, v: 3.8 },
+    { type: 'keke', width: 1.63, length: 2.89, x: 0, z: 0, a: Math.PI, v: 5.5 },
+  ]) {
+    const motion = fixture([vehicle]);
+    motion.reset(-2.6, 0);
+    const dt = .025;
+    let landed = false;
+    for (let frame = 0; frame < 80 && !landed; frame++) {
+      vehicle.z += vehicle.v * dt;
+      const input = new Set(motion.player.x < -.1 ? ['right'] : []);
+      const result = motion.step(dt, input, frame === 0, 1.7, undefined, false, frame === 0);
+      landed = result.landed && motion.player.ride === vehicle;
+    }
+    assert.ok(landed, `Venus lands on the moving ${vehicle.type}`);
+    const lastZ = motion.player.z;
+    vehicle.z += vehicle.v * dt;
+    motion.step(dt, new Set(), false, 1.7);
+    close(motion.player.z - lastZ, vehicle.v * dt);
+  }
+});

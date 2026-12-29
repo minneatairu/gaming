@@ -134,7 +134,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!preparing || preparedScene.current) return;
-    const baseUrl = '/episode-one.js?v=roof-input-v1';
+    const baseUrl = '/episode-one.js?v=boarding-response-v1';
     const baseBackoffMs = [1200, 2600, 5000, 9000, 14000];
     const rateLimitBackoffMs = [3000, 6000, 10000, 15000, 20000];
 
@@ -701,23 +701,9 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
     }, LOADING_MIN_DISPLAY_MS);
   }, [loadingMinElapsed, replaying, screen, started]);
 
-  // Once both required assets are ready and the 2.5s minimum display duration has elapsed,
-  // mount and prime the opening cinematic underneath the opaque loading screen first.
-  useEffect(() => {
-    if (
-      screen !== 'loading' ||
-      started ||
-      replaying ||
-      !sceneAssetsReady ||
-      !sceneReady ||
-      !loadingMinElapsed ||
-      sceneError ||
-      cinematicPrepared
-    ) {
-      return;
-    }
-    setCinematicPrepared(true);
-  }, [cinematicPrepared, loadingMinElapsed, replaying, sceneAssetsReady, sceneError, sceneReady, screen, started]);
+  const runwayExiting = screen === 'loading' && !started && !replaying &&
+    sceneAssetsReady && sceneReady && loadingMinElapsed && !sceneError && !cinematicPrepared;
+  const handleRunwayExit = useCallback(() => setCinematicPrepared(true), []);
 
   // After the opening cinematic is mounted and painted underneath (preventing any blank frame),
   // smoothly fade the loading screen out over 500ms directly into the live opening cinematic.
@@ -1089,7 +1075,9 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
       <div className="bbl-letterbox-frame" aria-hidden="true">
         <CinematicLetterbox />
       </div>
-      {(screen === 'title' || screen === 'loading') && <Runway visible />}
+      {(screen === 'title' || screen === 'loading') && (
+        <Runway visible={!cinematicPrepared} exiting={runwayExiting} onExit={handleRunwayExit} />
+      )}
       {renderingCinematic && (
         <IntroCinematicOverlay
           state={cinematicState}

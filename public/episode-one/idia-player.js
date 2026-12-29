@@ -1,5 +1,5 @@
 import { createRoofIdleDelay } from './venus-roof-balance.js?v=roof-squat-return-v1';
-import { createRoofKnock } from './roof-knock.js?v=roof-input-v1';
+import { createRoofKnock, ROOF_DEPARTURE_DELAY } from './roof-knock.js?v=boarding-response-v1';
 import { createVenusJumpPose } from './venus-jump-pose.js?v=seated-wrist-v1';
 import { createPlayerGamepadInput } from './player-gamepad.js';
 import { createWalkFootsteps } from './walk-footsteps.js';
@@ -560,8 +560,9 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
       event.preventDefault();
       if (!event.repeat) {
         const vehicle = motion.player.ride;
-        if (street.canSignalDriver(vehicle)) roofKnock.press(vehicle, performance.now());
-        else seatRequested = true;
+        if (street.canSignalDriver(vehicle)) {
+          if (roofKnock.press(vehicle, performance.now())) street.signalVehicleDeparture(vehicle, ROOF_DEPARTURE_DELAY);
+        } else seatRequested = true;
       }
       return;
     }
@@ -643,7 +644,6 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
     // Count taps against the roof attachment. Seat geometry is checked
     // separately and can disappear when traffic passes alongside.
     const knock = roofKnock.update(signalVehicle, performance.now(), step);
-    if (knock?.strike === 1) street.signalVehicleDeparture(signalVehicle);
     let toggleSeat = false;
     if ((seatRequested || knock?.singleTap) && character.jumpPose && player.ride) {
       if (character.jumpPose.seatSelected) toggleSeat = true;
@@ -765,10 +765,10 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
         : character.jumpPose.seatSelected ? 'X · Stand up'
         : availableSeat ? 'X · Walk to edge and sit' : 'No clear roof edge to sit on';
     }
-    if (signalVehicle && street.hasPendingDeparture(signalVehicle) && signalVehicle.v < .12) {
-      status.textContent = 'Driver signaled · Waiting for a gap';
-    } else if (roofKnock.active) {
+    if (roofKnock.active) {
       status.textContent = 'Signaling driver';
+    } else if (signalVehicle && street.hasPendingDeparture(signalVehicle) && signalVehicle.v < .12) {
+      status.textContent = 'Driver signaled · Waiting for a gap';
     } else if (signalVehicle && signalVehicle.v < .12 && !toggleSeat) {
       status.textContent += ' · X × 2 Signal driver';
     }
