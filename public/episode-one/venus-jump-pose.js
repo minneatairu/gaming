@@ -253,7 +253,6 @@ export function createVenusJumpPose(THREE, root, visual) {
           aim(c.shin, c.foot, v().set(0, -1, i ? -.2 : -.8), reach);
         });
       }
-      let seatedOutward = null;
       let seatedForward = null;
       if (seat && seatBlend > .01 && hips) {
         root.updateMatrixWorld(true);
@@ -261,7 +260,6 @@ export function createVenusJumpPose(THREE, root, visual) {
         const turn = seat.yaw - root.rotation.y;
         const relativeYaw = Math.atan2(Math.sin(turn), Math.cos(turn));
         const outward = v().set(Math.sin(relativeYaw), 0, Math.cos(relativeYaw));
-        seatedOutward = outward;
         // Turn the pelvis and both hip sockets with the visual rig. Aiming
         // sideways from unturned hips sends the far thigh through the near leg.
         const seatedYaw = relativeYaw * seatBlend;
@@ -301,50 +299,29 @@ export function createVenusJumpPose(THREE, root, visual) {
         if (previous) bone.quaternion.copy(previous.clone().slerp(bone.quaternion, 1 - Math.exp(-24 * delta)));
         previousPose.set(bone, bone.quaternion.clone());
       });
-      if (seatedForward) {
+      if (seatedForward && seat.handSupports) {
         const center = root.worldToLocal(hips.getWorldPosition(v()));
         const lateral = v().set(seatedForward.z, 0, -seatedForward.x);
-        const roofY = root.worldToLocal(seat.target.clone()).y;
-        chains.forEach(chain => {
-          if (!chain.arm || !chain.forearm || !chain.hand) return;
+        const knockingArm = knock && chains.find(chain => chain.arm && chain.forearm && chain.hand);
+        for (const chain of chains) {
+          if (!chain.arm || !chain.forearm || !chain.hand) continue;
           const hip = root.worldToLocal(chain.thigh.getWorldPosition(v()));
           const knee = root.worldToLocal(chain.shin.getWorldPosition(v()));
           const thighLength = hip.distanceTo(knee);
-          // Determine the outside from the hip socket, even if the knee sits
-          // farther out than the shoulder.
-          const side = lateral.clone().multiplyScalar(lateral.dot(hip.clone().sub(center)) < 0 ? -1 : 1);
-          const wrist = hip.clone().lerp(knee, .64).addScaledVector(side, thighLength * .21);
-          wrist.y = Math.max(roofY, hip.y, knee.y) + thighLength * .42;
-          const elbowPole = side.clone().addScaledVector(seatedForward, -.3);
+          const sideIndex = lateral.dot(hip.sub(center)) < 0 ? 0 : 1;
+          const side = lateral.clone().multiplyScalar(sideIndex === 0 ? -1 : 1);
+          const palm = root.worldToLocal(seat.handSupports[sideIndex].clone());
+          const striking = chain === knockingArm;
+          const wrist = palm.clone();
+          // The contact point is on the roof; the wrist and cuff sit above it.
+          wrist.y += thighLength * (.12 + (striking ? roofKnockLift(knock.time) : 0));
+          const elbowPole = side.clone().addScaledVector(seatedForward, -.38);
           reachPoint(chain.arm, chain.forearm, chain.hand, wrist, elbowPole, seatBlend);
           saved.set(chain.hand, chain.hand.quaternion.clone());
-          const fingers = seatedForward.clone().addScaledVector(side, .08);
-          fingers.y = -.22;
-          aim(chain.hand, chain.finger, fingers, seatBlend * .7);
-        });
-      }
-      if (knock && seatedOutward) {
-        const side = v().set(seatedOutward.z, 0, -seatedOutward.x);
-        const local = bone => root.worldToLocal(bone.getWorldPosition(v()));
-        const arms = chains.filter(c => c.arm && c.forearm && c.hand && c.thigh && c.shin);
-        const arm = arms[0];
-        if (arm) {
-          const thigh = local(arm.thigh).distanceTo(local(arm.shin));
-          const contactPoint = root.worldToLocal(seat.target.clone()).addScaledVector(seatedOutward, -thigh * .30);
-          if (side.dot(local(arm.thigh).sub(local(hips))) < 0) side.negate();
-          contactPoint.addScaledVector(side, thigh * .48);
-          const endBlend = Math.min(1, knock.time / .12, (.64 - knock.time) / .15);
-          if (chest) {
-            const leanAxis = v().set(-seatedOutward.z, 0, seatedOutward.x)
-              .applyQuaternion(root.getWorldQuaternion(q()))
-              .applyQuaternion(chest.parent.getWorldQuaternion(q()).invert());
-            chest.quaternion.premultiply(q().setFromAxisAngle(leanAxis, .17 * endBlend));
-          }
-          const wrist = contactPoint.clone();
-          wrist.y += thigh * (.12 + roofKnockLift(knock.time));
-          reachPoint(arm.arm, arm.forearm, arm.hand, wrist, side.clone().add(v().set(0, .3, 0)), endBlend);
-          arm.hand.quaternion.multiply(q().setFromAxisAngle(v().set(1, 0, 0), -.27 * endBlend));
-          if (knock.strike !== null) onKnock?.(contactPoint, knock.strike);
+          const fingers = seatedForward.clone().addScaledVector(side, .18);
+          fingers.y = -.18;
+          aim(chain.hand, chain.finger, fingers, seatBlend * .85);
+          if (striking && knock.strike !== null) onKnock?.(palm, knock.strike);
         }
       }
       if (contact && planted && seatBlend < .01) chains.forEach((c, i) => {

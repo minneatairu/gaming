@@ -94,7 +94,7 @@ test('the gameplay X handler signals a bus or keke even without an available sea
     }
     function update(step) {
       const hopped = false, steering = false;
-      ${source.slice(updateStart, source.indexOf('    const availableSeat =', updateStart))}
+      ${source.slice(updateStart, source.indexOf('    seatSearchDelay = approachingSeat', updateStart))}
     }
     press();
     time = 250;
