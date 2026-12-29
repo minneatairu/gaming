@@ -1,4 +1,4 @@
-// Procedural architectural bi-parting reflective glass sliding door assembly for the BBL Clinic entrance.
+// Procedural architectural bi-parting reflective glass sliding door assembly for the Quadrupedal Clinic entrance.
 
 function createReflectiveSlidingGlassTexture(THREE, { includeWordmark = true } = {}) {
   if (typeof document === 'undefined') return null;
@@ -97,7 +97,7 @@ export function createClinicDoor({ THREE, clinic, envMap = null } = {}) {
   const totalH = Math.max(4, Number(clinic.doorOpeningHeight ?? clinic.doorHeight) || 40);
 
   const root = new THREE.Group();
-  root.name = 'bbl-clinic-entrance';
+  root.name = 'quadrupedal-clinic-entrance';
   root.position.set(clinic.door.x, clinic.door.y, clinic.door.z);
 
   const geometries = [];

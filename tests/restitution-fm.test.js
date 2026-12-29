@@ -194,7 +194,7 @@ describe('Restitution FM — continuous curved open brickwork and Stick No Bills
     assert.match(igunStreetSource, /refreshPlateTextures\?\.\(\);/);
   });
 
-  it('exposes Restitution FM as a pastel-blue landmark on the compact minimap alongside BBL Clinic', () => {
+  it('exposes Restitution FM as a pastel-blue landmark on the compact minimap alongside Quadrupedal Clinic', () => {
     assert.match(episodeMarkup, /id="episode-map-radio"/);
     assert.match(episodeMarkup, />Restitution FM<\/span>/);
     assert.match(episodeCss, /\.episode-map-radio-label\s*\{[^}]*color:\s*#92C5EB;/s);

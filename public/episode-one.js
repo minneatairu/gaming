@@ -5,22 +5,22 @@ import { createGameplayTutorial, renderTutorialState } from '/episode-one/gamepl
 import { createCinematicTextAudio } from '/episode-one/cinematic-text-audio.js?v=epic-v2';
 import { createGumAudio } from '/episode-one/gum-audio.js?v=realistic-pop-only';
 import { createBblCinematic } from '/episode-one/bbl-cinematic.js?v=realistic-door-v1';
-import { createClinicDoor } from '/episode-one/clinic-door.js?v=full-height-doors-v1';
+import { createClinicDoor } from '/episode-one/clinic-door.js?v=quadrupedal-clinic-v1';
 import { playClinicDoorSound } from '/episode-one/clinic-door-audio.js?v=realistic-door-v1';
-import { createIntroCinematic } from '/episode-one/intro-cinematic.js?v=funding-exit-v1';
+import { createIntroCinematic } from '/episode-one/intro-cinematic.js?v=funding-walk-through-v1';
 import { createAuctionChances } from '/episode-one/auction-chances.js?v=sb2-phase4a-v1';
 import { createNotifications } from '/episode-one/notifications.js?v=separate-mantle-key-v1';
 import { createBehaviorCoach } from '/episode-one/behavior-coach.js?v=radio-copy-v1';
-import { createMissionGuidance } from '/episode-one/mission-guidance.js?v=radio-copy-v1';
+import { createMissionGuidance } from '/episode-one/mission-guidance.js?v=quadrupedal-clinic-v1';
 import { createCharacterContacts } from '/episode-one/character-contacts.js?v=seated-blockade-v1';
 import { createCupidEncirclement } from '/episode-one/cupid-encirclement.js?v=veranda-routing-v1';
 import { createCupidEncirclementAudio } from '/episode-one/cupid-encirclement-audio.js?v=restitution-fm-v4';
 import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js?v=powered-intro-v1';
 import { createStreetAudio } from '/episode-one/street-audio.js';
 import { publishRestitutionPaPose } from '/episode-one/restitution-pa-audio.js?v=restitution-pa-v1';
-import { createIgunStreet } from '/episode-one/igun-street.js?v=staged-vehicle-climb-v1';
+import { createIgunStreet } from '/episode-one/igun-street.js?v=quadrupedal-clinic-v1';
 import { attachMinimapCartography, computeWaypointEdgeIndicator } from '/episode-one/minimap-cartography.js?v=font-restored-v1';
-import { createTacticalMap } from '/episode-one/tactical-map.js?v=font-restored-v1';
+import { createTacticalMap } from '/episode-one/tactical-map.js?v=quadrupedal-clinic-v1';
 import { createHeelClick } from '/episode-one/heel-click.js?v=foot-contacts-v2';
 import { createCastLighting } from '/episode-one/cast-lighting.js';
 import { createPopulation } from '/episode-one/population.js?v=hud-hierarchy-v1';
@@ -35,7 +35,7 @@ import { createCupidFinishes, finishCupidMesh, chooseCupidColor, chooseOrangeCup
 import { createStylePreview } from '/episode-one/style-preview.js?v=orbit-hint-v1';
 import { createVenusStyle } from '/episode-one/venus-style.js?v=compact-panel-v2';
 import { createPlayerMenu } from '/episode-one/player-menu.js?v=focus-guard-v1';
-import { createIdiaPlayer, MODEL_URL, Q_MODEL_URL } from '/episode-one/idia-player.js?v=staged-vehicle-climb-v1';
+import { createIdiaPlayer, MODEL_URL, Q_MODEL_URL } from '/episode-one/idia-player.js?v=street-chair-seating-v1';
 import { createInteractionPromptController } from '/episode-one/interaction-prompts.js?v=readable-prompt-stack-v1';
 import { createStarredBronzesStore, starIconSvg, resolveBronzeThumbnail } from '/episode-one/starred-bronzes.js?v=starred-bronzes-v1';
 import { sb2ColorPresets } from '/episode-one/sb2-presets.js?v=sb2-characters-v1';
@@ -3481,7 +3481,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
 
         function updateClinicMarker() {
             if (!clinicMarker || !clinicLocal) return;
-            // Generous margin lets the BBL Clinic text label glide cleanly across the clipped edge.
+            // Generous margin lets the Quadrupedal Clinic text label glide cleanly across the clipped edge.
             const { left, top, visible } = minimapCartography.project(clinicLocal.x, clinicLocal.z, 32);
             clinicMarker.hidden = !visible;
             if (!visible) return;
@@ -4527,6 +4527,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
             });
             if (!tutorial.suspended && !encirclement.isActive() && !encirclement.isHarassing()) updateOrangeGroupFormation(delta);
             if (navigationCrowd) navigationCrowd.update(Math.min(delta, 0.1));
+            if (typeof introCinematic !== 'undefined') introCinematic?.advanceBriefingDepartures?.(delta);
             if (sb2Ensemble.hasActiveMembers) sb2Ensemble.update(Math.min(delta, 0.1));
             syncRestitutionPaAudio();
 

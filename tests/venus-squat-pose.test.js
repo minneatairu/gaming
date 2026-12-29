@@ -373,3 +373,25 @@ test('each squat wrist settles just above and behind its own knee', () => {
     assert.ok(wrist.z < knee.z && wrist.z > knee.z - .09, 'palm can reach across the knee');
   }
 });
+
+test('Venus can sit on a stationary chair and blend back out without a vehicle', () => {
+  const { root, character, bones } = buildVenusBipedRig();
+  const pose = createVenusJumpPose(THREE_STUB, root, character.motionVisual);
+  const seat = {
+    chair: true, yaw: 0, target: new Vector3(0, .57, -.15),
+    feet: [new Vector3(-.14, 0, .25), new Vector3(.14, 0, .25)],
+    handSupports: [new Vector3(-.38, .87, .02), new Vector3(.38, .87, .02)],
+  };
+  const standingHeight = bones.hips.getWorldPosition(new Vector3()).y;
+  for (let frame = 0; frame < 85; frame++) {
+    pose.restore();
+    pose.apply({ delta: .04, speed: 0, seat, toggleSeat: frame === 0 });
+  }
+  assert.equal(pose.seatSelected, true);
+  assert.ok(bones.hips.getWorldPosition(new Vector3()).y < standingHeight - .25);
+  for (let frame = 0; frame < 85; frame++) {
+    pose.restore();
+    pose.apply({ delta: .04, speed: 0, seat, standFromSeat: true });
+  }
+  assert.equal(pose.seated, false);
+});

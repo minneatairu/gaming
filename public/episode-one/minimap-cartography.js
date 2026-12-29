@@ -345,7 +345,7 @@ export function drawMinimapCartography(ctx, geometry, width, height, options = {
   ctx.stroke();
   ctx.restore();
 
-  // 4. Building footprints (dark espresso brown, with BBL Clinic in dusty pink and Restitution FM in pastel blue).
+  // 4. Building footprints (dark espresso brown, with Quadrupedal Clinic in dusty pink and Restitution FM in pastel blue).
   if (Array.isArray(geometry.houses)) {
     for (const house of geometry.houses) {
       const box = rect(

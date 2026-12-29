@@ -9,7 +9,7 @@ function loadGumHelpers() {
   const start = playerSource.indexOf('export function findGumBone');
   const end = playerSource.indexOf('// Chromium and Firefox');
   const snippet = playerSource.slice(start, end).replace(/export\s+function/g, 'function');
-  return new Function(`${snippet}; return { findGumBone, measureGumBubble };`)();
+  return new Function(`${snippet}; return { findGumBone, measureGumBubble, createIdleBubbleVariation };`)();
 }
 
 test('findGumBone locates the primary bone driving a skinned bubblegum mesh', () => {
@@ -55,7 +55,7 @@ test('idle gum pop triggers once per blown bubble and ignores flat chewing pulse
   ];
 
   const gumBlockStart = playerSource.indexOf('    const gumTarget = character.gumBone ?? character.gumMesh;');
-  const gumBlockEnd = playerSource.indexOf('    if (character.variant === \'Q\') {', gumBlockStart);
+  const gumBlockEnd = playerSource.indexOf('    // Reset visual-only offsets', gumBlockStart);
   const gumBlock = playerSource.slice(gumBlockStart, gumBlockEnd);
 
   const pops = [];
@@ -70,6 +70,7 @@ test('idle gum pop triggers once per blown bubble and ignores flat chewing pulse
     bubblePeak: 0,
     gumClipTime: 0,
     gumIdleTime: 0,
+    idleBubble: { apply() {} },
     GUM_POP_PEAK,
     measureGumBubble,
     isEncircled: () => false,
@@ -88,4 +89,20 @@ test('idle gum pop triggers once per blown bubble and ignores flat chewing pulse
   }
 
   assert.deepEqual(pops, [3.042, 3.042]);
+});
+
+test('larger idle bubbles vary at inflation and restore the authored scale before the next frame', () => {
+  const { createIdleBubbleVariation } = loadGumHelpers();
+  const draws = [.2, .5, .9];
+  const bubble = createIdleBubbleVariation(() => draws.shift());
+  const scale = { x: .8, multiplyScalar(n) { this.x *= n; } };
+  const target = { scale };
+  bubble.apply(target, .1, true);
+  assert.equal(scale.x, .8);
+  bubble.apply(target, .8, true);
+  assert.ok(Math.abs(scale.x - .8 * 1.65) < 1e-8);
+  bubble.restore();
+  assert.ok(Math.abs(scale.x - .8) < 1e-8);
+  bubble.apply(target, .8, true);
+  assert.ok(Math.abs(scale.x - .8) < 1e-8);
 });
