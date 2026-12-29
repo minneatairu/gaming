@@ -1,4 +1,4 @@
-const DOUBLE_TAP_MS = 350;
+const DOUBLE_TAP_MS = 450;
 const CONTACTS = [.20, .39];
 const END = .64;
 
@@ -9,7 +9,8 @@ export function createRoofKnock() {
     get active() { return Boolean(gesture); },
     cancel() { pending = gesture = null; },
     press(bus, now) {
-      if (gesture) return;
+      if (gesture?.bus === bus) return;
+      if (gesture) this.cancel();
       if (pending?.bus === bus && now - pending.time <= DOUBLE_TAP_MS) {
         gesture = { bus, time: 0, strike: 0 };
         pending = null;
@@ -19,7 +20,7 @@ export function createRoofKnock() {
       if ((pending && pending.bus !== bus) || (gesture && gesture.bus !== bus)) this.cancel();
       if (pending && now - pending.time > DOUBLE_TAP_MS) {
         pending = null;
-        return { stand: true };
+        return { singleTap: true };
       }
       if (!gesture) return null;
       gesture.time += dt;

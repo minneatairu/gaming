@@ -1,5 +1,5 @@
 import { createRoofIdleDelay } from './venus-roof-balance.js?v=roof-squat-return-v1';
-import { createRoofKnock } from './roof-knock.js';
+import { createRoofKnock } from './roof-knock.js?v=roof-input-v1';
 import { createVenusJumpPose } from './venus-jump-pose.js?v=seated-wrist-v1';
 import { createPlayerGamepadInput } from './player-gamepad.js';
 import { createWalkFootsteps } from './walk-footsteps.js';
@@ -560,7 +560,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
       event.preventDefault();
       if (!event.repeat) {
         const vehicle = motion.player.ride;
-        if (character.jumpPose.seatSelected && street.canSignalDriver(vehicle)) roofKnock.press(vehicle, performance.now());
+        if (street.canSignalDriver(vehicle)) roofKnock.press(vehicle, performance.now());
         else seatRequested = true;
       }
       return;
@@ -639,13 +639,18 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
       hopped ||= result.jumped;
       doubleHopped ||= result.doubleHop;
     }
+    const signalVehicle = !hopped && street.canSignalDriver(player.ride) ? player.ride : null;
+    // Count taps against the roof attachment. Seat geometry is checked
+    // separately and can disappear when traffic passes alongside.
+    const knock = roofKnock.update(signalVehicle, performance.now(), step);
+    if (knock?.strike === 1) street.signalVehicleDeparture(signalVehicle);
     let toggleSeat = false;
-    if (seatRequested && character.jumpPose && player.ride) {
+    if ((seatRequested || knock?.singleTap) && character.jumpPose && player.ride) {
       if (character.jumpPose.seatSelected) toggleSeat = true;
       else approachingSeat = !approachingSeat;
     }
     seatRequested = false;
-    if (!player.ride || steering || hopped) approachingSeat = false;
+    if (!player.ride || steering || hopped || roofKnock.active) approachingSeat = false;
     const availableSeat = character.jumpPose && player.ride ? motion.findSittingEdge() : null;
     if (approachingSeat && !availableSeat) approachingSeat = false;
     if (approachingSeat && availableSeat.distance > .04) {
@@ -760,13 +765,12 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
         : character.jumpPose.seatSelected ? 'X · Stand up'
         : availableSeat ? 'X · Walk to edge and sit' : 'No clear roof edge to sit on';
     }
-    const signalVehicle = !steering && !hopped && sittingEdge && character.jumpPose?.seatSelected &&
-      street.canSignalDriver(player.ride) ? player.ride : null;
-    const knock = roofKnock.update(signalVehicle, performance.now(), step);
-    if (knock?.stand) toggleSeat = true;
-    if (knock?.strike === 1) street.signalVehicleDeparture(signalVehicle);
-    if (signalVehicle && signalVehicle.v < .12 && !roofKnock.active && !toggleSeat) {
-      status.textContent = '[X × 2] Signal driver';
+    if (signalVehicle && street.hasPendingDeparture(signalVehicle) && signalVehicle.v < .12) {
+      status.textContent = 'Driver signaled · Waiting for a gap';
+    } else if (roofKnock.active) {
+      status.textContent = 'Signaling driver';
+    } else if (signalVehicle && signalVehicle.v < .12 && !toggleSeat) {
+      status.textContent += ' · X × 2 Signal driver';
     }
     const flipProgress = motion.flipProgress;
     const flipDirection = motion.flipDirection;
@@ -774,11 +778,16 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
       point.x * street.scale, groundLevel + point.y * street.scale,
       (street.entranceZ - point.z) * street.scale,
     );
+    let playedKnock = false;
     character.jumpPose?.apply({ standFromSeat: risingToWalk, knock: knock?.time !== undefined ? knock : null,
       onKnock: (point, strike) => {
+        playedKnock = true;
         onRoofKnock?.(root.localToWorld(point), strike);
       },
       groundIdle: !entranceCamera && !reducedMotion() && levitationBlend < .01, flipProgress, flipDirection, previousFootHeight, departedRoof: wasRiding && !player.ride, toggleSeat, vault: motion.vaulting ? { ...motion.vaulting, target: new THREE.Vector3(motion.vaulting.handTarget.x * street.scale, groundLevel + motion.vaulting.handTarget.y * street.scale, (street.entranceZ - motion.vaulting.handTarget.z) * street.scale) } : null, seat: sittingEdge ? { ...sittingEdge, target: roofPointToWorld(sittingEdge), foldedSupport: sittingEdge.foldedSupport ? roofPointToWorld(sittingEdge.foldedSupport) : null, yaw: Math.PI - sittingEdge.yaw } : null, delta: step, climb: motion.climbing ? { progress: motion.climbing.progress, target: new THREE.Vector3(motion.climbing.handTarget.x * street.scale, groundLevel + motion.climbing.handTarget.y * street.scale, (street.entranceZ - motion.climbing.handTarget.z) * street.scale) } : null, airborne: motion.airborne, jumped: hopped, landed, impactVelocity, surfaceRelativeSpeed, height: motion.footHeight(), riding: Boolean(player.ride), vehicle: player.ride, vy: player.vy, speed: distance / Math.max(step, .001), reverse: player.reverse });
+    if (!playedKnock && knock?.strike != null) {
+      onRoofKnock?.(root.position, knock.strike);
+    }
     if (character.jumpPose && flipProgress > 0 && flipProgress < 1) {
       const turnPhase = THREE.MathUtils.smoothstep(flipProgress, .08, .96);
       const turn = turnPhase * Math.PI * (flipDirection === 'back' ? -2 : 2);
