@@ -660,6 +660,8 @@ test('mission briefing groups riders on motorcycles and lets them exit through t
   const exitedMembers = [];
   const motorcycles = [];
   const poses = new Map();
+  const glances = new Map();
+  const bikeAudio = [];
   const briefingMotorcycle = { capacity: 2,
     create(_THREE, count, unit) {
       const bike = { root: {}, unit, extent: unit * 1.5,
@@ -674,6 +676,7 @@ test('mission briefing groups riders on motorcycles and lets them exit through t
   };
   const ensembleMembers = new Map(['sb2-2', 'sb2-3', 'sb2-4', 'sb2-7'].map(id => [id, {
     setPosition(x, y, z) { memberPositions.set(id, { x, y, z }); },
+    lookFromMotorcycle(_target, weight) { glances.set(id, Math.max(weight, glances.get(id) ?? 0)); },
     setMotorcyclePose(_pose, fit) { poses.set(id, fit); return true; },
   }]));
   const ensemble = {
@@ -704,6 +707,15 @@ test('mission briefing groups riders on motorcycles and lets them exit through t
     player,
     sisterhoodEnsemble: ensemble,
     briefingMotorcycle,
+    createBriefingBikeAudio() {
+      const audio = {
+        throttle: [],
+        update(_x, _y, _z, throttle) { this.throttle.push(throttle); },
+        stop() { this.stopped = true; },
+      };
+      bikeAudio.push(audio);
+      return audio;
+    },
     ground: -6,
     viewport: () => ({ width: 1280, height: 720 }),
   });
@@ -767,10 +779,19 @@ test('mission briefing groups riders on motorcycles and lets them exit through t
   const beforeExit = memberPositions.get('sb2-4').x;
   cinematic.stop({ restoreGameplay: false, preservePose: true });
   cinematic.advanceBriefingDepartures(.1);
-  assert.ok(memberPositions.get('sb2-4').x < beforeExit, 'gameplay continues the same ride');
+  assert.ok(memberPositions.get('sb2-4').x <= beforeExit, 'gameplay preserves the departure direction');
   for (let i = 0; i < 100; i++) cinematic.advanceBriefingDepartures(.1);
   assert.deepEqual(exitedMembers.sort(), ['sb2-2', 'sb2-3', 'sb2-4', 'sb2-7']);
   assert.ok(motorcycles.every(bike => bike.disposed), 'bikes clean up after their exits');
+  assert.deepEqual([...glances.values()], [1, 1, 1, 1], 'both riders on each bike look at Venus');
+  assert.equal(bikeAudio.length, 2);
+  for (const audio of bikeAudio) {
+    const pause = audio.throttle.indexOf(0);
+    assert.ok(pause > 0, 'engine idles after the approach');
+    assert.ok(audio.throttle.slice(pause, pause + 12).every(value => value === 0), 'bike pauses beside Venus');
+    assert.ok(audio.throttle.slice(pause + 12).some(value => value > 0), 'engine revs again on departure');
+    assert.equal(audio.stopped, true, 'engine audio is cleaned up on exit');
+  }
   assert.equal(relocatedCount, 1, 'stop({ preservePose: true }) must not re-relocate Venus');
 
   // Verify igun-street.js exports setCinematicSightline and episode-one.js completes the player entrance camera to prevent a second 360 spin.

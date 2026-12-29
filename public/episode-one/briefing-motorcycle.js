@@ -118,7 +118,12 @@ export function poseMotorcycleRider(THREE, root, model, fit, unit) {
       vec(side, -.35, -.4).applyQuaternion(frame));
     if (hand && middle) aim(hand, middle, vec(0, -.45, 1).applyQuaternion(frame));
   }
-  return () => {
+  const head = bones.get('headx');
+  const headRest = head?.quaternion.clone();
+  const neckRest = neck?.quaternion.clone();
+  const localTarget = vec();
+  const up = vec(0, 1);
+  const restore = () => {
     for (const [mesh, cull] of skinned) mesh.frustumCulled = cull;
     for (const [mesh, visible] of bubbles) mesh.visible = visible;
     for (const [bone, position, rotation] of saved) {
@@ -126,4 +131,17 @@ export function poseMotorcycleRider(THREE, root, model, fit, unit) {
       bone.quaternion.copy(rotation);
     }
   };
+  restore.lookAt = (target, weight) => {
+    if (!head || !neck) return;
+    head.quaternion.copy(headRest);
+    neck.quaternion.copy(neckRest);
+    root.worldToLocal(localTarget.copy(target));
+    const localHead = root.worldToLocal(world(head));
+    localTarget.sub(localHead);
+    const yaw = THREE.MathUtils.clamp(Math.atan2(localTarget.x, localTarget.z), -1.1, 1.1) * weight;
+    const worldUp = up.clone().applyQuaternion(root.getWorldQuaternion(quat()));
+    rotate(neck, quat().setFromAxisAngle(worldUp, yaw * .40));
+    rotate(head, quat().setFromAxisAngle(worldUp, yaw * .60));
+  };
+  return restore;
 }
