@@ -662,7 +662,7 @@ test('mission briefing groups riders on motorcycles and lets them exit through t
   const poses = new Map();
   const glances = new Map();
   const bikeAudio = [];
-  const briefingMotorcycle = { capacity: 2,
+  const briefingMotorcycle = { capacity: 3,
     create(_THREE, count, unit) {
       const bike = { root: {}, unit, extent: unit * 1.5,
         seats: Array.from({ length: count }, (_, index) => ({ seat: [0, .8, -.24 - .4 * index] })),
@@ -739,12 +739,16 @@ test('mission briefing groups riders on motorcycles and lets them exit through t
   for (let i = 0; i < 7; i++) cinematic.update(0.1);
   assert.equal(posed.at(-1).walking, true, 'Venus continues walking after her reveal');
   assert.ok(posed.at(-1).pos.x > venusStart);
+  const approachAngle = Math.atan2(camera.position.x - controls.target.x, camera.position.z - controls.target.z);
+  assert.ok(approachAngle > .4, 'the briefing camera shows the approach from ahead and to one side');
   cinematic.setBriefingReveal(5);
   for (let i = 0; i < 26; i++) {
     cinematic.update(.1);
     await Promise.resolve();
   }
-  assert.deepEqual(motorcycles.map(bike => bike.seats.length), [2, 2]);
+  const greetingAngle = Math.atan2(camera.position.x - controls.target.x, camera.position.z - controls.target.z);
+  assert.ok(greetingAngle > .3 && greetingAngle < approachAngle, 'the camera opens toward the greeting');
+  assert.deepEqual(motorcycles.map(bike => bike.seats.length), [3, 1]);
   assert.ok(motorcycles.every(bike => Math.abs(bike.unit - 15) < 1e-9),
     "the inspector ratio sizes the chassis from the loaded rider rig");
   assert.ok(motorcycles.every(bike => bike.position.z > posed.at(-1).pos.z),
@@ -779,7 +783,7 @@ test('mission briefing groups riders on motorcycles and lets them exit through t
   const beforeExit = memberPositions.get('sb2-4').x;
   cinematic.stop({ restoreGameplay: false, preservePose: true });
   cinematic.advanceBriefingDepartures(.1);
-  assert.ok(memberPositions.get('sb2-4').x <= beforeExit, 'gameplay preserves the departure direction');
+  assert.ok(memberPositions.get('sb2-4').x >= beforeExit, 'gameplay preserves the departure direction');
   for (let i = 0; i < 100; i++) cinematic.advanceBriefingDepartures(.1);
   assert.deepEqual(exitedMembers.sort(), ['sb2-2', 'sb2-3', 'sb2-4', 'sb2-7']);
   assert.ok(motorcycles.every(bike => bike.disposed), 'bikes clean up after their exits');
