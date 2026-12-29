@@ -133,6 +133,7 @@ const BRIEFING_TOTAL_SECONDS = 5.2;
 const BRIEFING_MEMBER_IDS = ['sb2-venus', 'sb2-2', 'sb2-3', 'sb2-4', 'sb2-7'];
 const BRIEFING_NAME_DELAY = 0.58;
 const BRIEFING_BIKE_SPEED = 17;
+const BRIEFING_BIKE_GREETING_SECONDS = 1.35;
 
 function clamp01(value) {
   return Math.max(0, Math.min(1, value));
@@ -580,6 +581,7 @@ export function createIntroCinematic({
   sisterhoodActors = null,
   sisterhoodEnsemble = null,
   briefingMotorcycle = null,
+  createBriefingBikeAudio = null,
   onSisterhoodStaged = null,
   onState = () => {},
   onEnter = () => {},
@@ -638,6 +640,7 @@ export function createIntroCinematic({
   const venusPos = vec();
   const prevVenusPos = vec();
   const briefingVenusPos = vec();
+  const briefingGazeTarget = vec();
   let briefingGate = { x: 0, z: -11 };
   const desiredCam = vec();
   const desiredTarget = vec();
@@ -1340,7 +1343,10 @@ export function createIntroCinematic({
 
   function clearBriefingBikes() {
     for (const group of briefingBikes) {
-      if (!group.exited) group.bike?.dispose();
+      if (!group.exited) {
+        group.audio?.stop();
+        group.bike?.dispose();
+      }
       group.exited = true;
     }
     briefingBikes = [];
@@ -1400,7 +1406,8 @@ export function createIntroCinematic({
         group.z = briefingVenusPos.z + h * (.52 + lane * .48);
         const halfWidth = Math.abs(briefingCamera.z - group.z) * Math.tan(briefingFov * Math.PI / 360) * width / height;
         const extent = halfWidth + bike.extent + h * .3;
-        group.start = reduced() ? briefingCamera.x + h * (.45 + lane * 1.35) : briefingCamera.x - direction * extent;
+        group.stopX = (leader?.x ?? briefingVenusPos.x) + direction * bike.unit * (.90 + lane * .15);
+        group.start = reduced() ? group.stopX : briefingCamera.x - direction * extent;
         group.end = briefingCamera.x + direction * extent;
         const x = group.start, z = group.z, yaw = direction * Math.PI / 2;
         const position = { x, y: ground + (street?.elevation?.({ x, z }) ?? 0), z };
@@ -1424,7 +1431,25 @@ export function createIntroCinematic({
         });
       }
       if (!group.active) continue;
-      if (!reduced() || departuresOnly) group.travel += delta * BRIEFING_BIKE_SPEED * Math.max(1, group.bike.unit / h);
+      const topSpeed = BRIEFING_BIKE_SPEED * Math.max(1, group.bike.unit / h);
+      const brakeDistance = topSpeed * .8;
+      const remaining = Math.max(0, direction * (group.stopX - group.start) - group.travel);
+      let speed = 0;
+      let glance = 0;
+      if (reduced()) {
+        glance = 1;
+      } else if (remaining > .001) {
+        speed = topSpeed * Math.sqrt(Math.min(1, remaining / brakeDistance));
+        group.travel += Math.min(remaining, delta * speed);
+        glance = .65 * (1 - smoothstep(0, brakeDistance, remaining));
+      } else {
+        group.greetingTime = (group.greetingTime ?? 0) + delta;
+        const departureTime = Math.max(0, group.greetingTime - BRIEFING_BIKE_GREETING_SECONDS);
+        speed = topSpeed * smoothstep(0, .85, departureTime);
+        group.travel += delta * speed;
+        glance = lerp(.65, 1, smoothstep(0, .28, group.greetingTime)) *
+          (1 - smoothstep(0, .55, departureTime));
+      }
       const x = group.start + direction * group.travel, z = group.z;
       const y = ground + (street?.elevation?.({ x, z }) ?? 0);
       const yaw = direction * Math.PI / 2;
@@ -1436,6 +1461,7 @@ export function createIntroCinematic({
           Math.abs(projected.y) < 1.45 && projected.z > -1 && projected.z < 1;
         if (!remainsInView) {
           group.exited = true;
+          group.audio?.stop();
           bike.dispose();
           for (const slot of slots) {
             if (slot.label) delete slot.label.dataset.visible;
@@ -1445,8 +1471,15 @@ export function createIntroCinematic({
         }
       }
       bike.move(x, y, z, yaw, group.travel);
+      if (!reduced()) {
+        group.audio ??= createBriefingBikeAudio?.();
+        group.audio?.update(x, y + bike.unit * .45, z, speed / topSpeed);
+      }
+      const venus = leader?.position ?? briefingVenusPos;
+      briefingGazeTarget.set(venus.x, venus.y + h * 1.7, venus.z);
       slots.forEach((slot, index) => {
         slot.member.setPosition(x, y, z);
+        slot.member.lookFromMotorcycle?.(briefingGazeTarget, glance);
         if (!departuresOnly && briefingTime >= slot.enteredAt) {
           const [,, seatZ] = bike.seats[index].seat;
           revealBriefingName(slot, slotPosScratch.set(x + direction * seatZ * bike.unit, y + h * .15, z), width, height);
@@ -1559,7 +1592,10 @@ export function createIntroCinematic({
       if (group.active && !group.exited) {
         for (const slot of group.slots) ensemble?.deactivateMember?.(slot.id);
       }
-      if (!group.exited) group.bike?.dispose();
+      if (!group.exited) {
+        group.audio?.stop();
+        group.bike?.dispose();
+      }
       group.exited = true;
       return false;
     });

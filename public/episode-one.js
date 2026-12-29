@@ -7,8 +7,8 @@ import { createGumAudio } from '/episode-one/gum-audio.js?v=realistic-pop-only';
 import { createBblCinematic } from '/episode-one/bbl-cinematic.js?v=realistic-door-v1';
 import { createClinicDoor } from '/episode-one/clinic-door.js?v=quadrupedal-clinic-v1';
 import { playClinicDoorSound } from '/episode-one/clinic-door-audio.js?v=realistic-door-v1';
-import { createIntroCinematic } from '/episode-one/intro-cinematic.js?v=original-briefing-motorcycle-fit-v3';
-import { createBriefingMotorcycle, poseMotorcycleRider, MOTORCYCLE_CAPACITY } from '/episode-one/briefing-motorcycle.js?v=original-briefing-motorcycle-fit-v3';
+import { createIntroCinematic } from '/episode-one/intro-cinematic.js?v=briefing-motorcycle-greeting-v1';
+import { createBriefingMotorcycle, poseMotorcycleRider, MOTORCYCLE_CAPACITY } from '/episode-one/briefing-motorcycle.js?v=briefing-motorcycle-greeting-v1';
 import { createAuctionChances } from '/episode-one/auction-chances.js?v=sb2-phase4a-v1';
 import { createNotifications } from '/episode-one/notifications.js?v=separate-mantle-key-v1';
 import { createBehaviorCoach } from '/episode-one/behavior-coach.js?v=radio-copy-v1';
@@ -40,7 +40,7 @@ import { createIdiaPlayer, MODEL_URL, Q_MODEL_URL } from '/episode-one/idia-play
 import { createInteractionPromptController } from '/episode-one/interaction-prompts.js?v=readable-prompt-stack-v1';
 import { createStarredBronzesStore, starIconSvg, resolveBronzeThumbnail } from '/episode-one/starred-bronzes.js?v=starred-bronzes-v1';
 import { sb2ColorPresets } from '/episode-one/sb2-presets.js?v=sb2-characters-v1';
-import { createSharedCharacterAssetStore, createSb2Ensemble } from '/episode-one/sb2-characters.js?v=original-briefing-motorcycle-fit-v3';
+import { createSharedCharacterAssetStore, createSb2Ensemble } from '/episode-one/sb2-characters.js?v=briefing-motorcycle-greeting-v1';
 import { createSb2PortraitCache } from '/episode-one/sb2-portraits.js?v=sb2-cinematic-v1';
 import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-characters-v1';
 
@@ -4998,6 +4998,56 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
             animate();
         }
 
+        function createBriefingBikeAudio() {
+            const ctx = audioCtx;
+            if (ctx?.state !== 'running' || !masterGainNode) return null;
+            const exhaust = trackSceneAudioNode(ctx.createOscillator());
+            const vibration = trackSceneAudioNode(ctx.createOscillator());
+            const filter = ctx.createBiquadFilter();
+            const gain = ctx.createGain();
+            const pan = ctx.createStereoPanner();
+            exhaust.type = 'sawtooth';
+            vibration.type = 'triangle';
+            filter.type = 'lowpass';
+            gain.gain.value = 0;
+            exhaust.connect(filter);
+            vibration.connect(filter);
+            filter.connect(gain).connect(pan).connect(masterGainNode);
+            exhaust.start();
+            vibration.start();
+
+            return {
+                update(x, y, z, throttle) {
+                    const now = ctx.currentTime;
+                    const dx = x - camera.position.x, dy = y - camera.position.y, dz = z - camera.position.z;
+                    const distance = Math.hypot(dx, dy, dz);
+                    const view = camera.matrixWorld.elements;
+                    const side = dx * view[0] + dy * view[1] + dz * view[2];
+                    const frequency = 36 + throttle * 52;
+                    exhaust.frequency.setTargetAtTime(frequency, now, .08);
+                    vibration.frequency.setTargetAtTime(frequency * 2.01, now, .08);
+                    filter.frequency.setTargetAtTime(165 + throttle * 410, now, .09);
+                    pan.pan.setTargetAtTime(Math.max(-1, Math.min(1, side / 57)), now, .10);
+                    const proximity = 1 / (1 + (distance / 48) ** 3);
+                    gain.gain.setTargetAtTime(document.hidden || (isPaused && !introCinematicAudio())
+                        ? 0 : (.16 + throttle * .18) * proximity, now, .11);
+                },
+                stop() {
+                    const now = ctx.currentTime;
+                    gain.gain.setTargetAtTime(0, now, .06);
+                    exhaust.addEventListener('ended', () => {
+                        exhaust.disconnect();
+                        vibration.disconnect();
+                        filter.disconnect();
+                        gain.disconnect();
+                        pan.disconnect();
+                    }, { once: true });
+                    exhaust.stop(now + .25);
+                    vibration.stop(now + .25);
+                },
+            };
+        }
+
         function ensureIntroCinematic() {
             introCinematic ??= createIntroCinematic({
                 THREE,
@@ -5007,6 +5057,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
                 street,
                 player: idiaPlayer,
                 sisterhoodEnsemble: sb2Ensemble,
+                createBriefingBikeAudio,
                 briefingMotorcycle: { create: createBriefingMotorcycle, pose: poseMotorcycleRider, capacity: MOTORCYCLE_CAPACITY },
                 ground: GROUND_LEVEL,
                 reduced: () => settings.reduced,
