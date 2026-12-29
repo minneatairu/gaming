@@ -18,7 +18,7 @@ import { createCupidEncirclementAudio } from '/episode-one/cupid-encirclement-au
 import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js?v=powered-intro-v1';
 import { createStreetAudio } from '/episode-one/street-audio.js';
 import { publishRestitutionPaPose } from '/episode-one/restitution-pa-audio.js?v=restitution-pa-v1';
-import { createIgunStreet } from '/episode-one/igun-street.js?v=separate-mantle-key-v1';
+import { createIgunStreet } from '/episode-one/igun-street.js?v=staged-vehicle-climb-v1';
 import { attachMinimapCartography, computeWaypointEdgeIndicator } from '/episode-one/minimap-cartography.js?v=font-restored-v1';
 import { createTacticalMap } from '/episode-one/tactical-map.js?v=font-restored-v1';
 import { createHeelClick } from '/episode-one/heel-click.js?v=foot-contacts-v2';
@@ -35,7 +35,7 @@ import { createCupidFinishes, finishCupidMesh, chooseCupidColor, chooseOrangeCup
 import { createStylePreview } from '/episode-one/style-preview.js?v=orbit-hint-v1';
 import { createVenusStyle } from '/episode-one/venus-style.js?v=compact-panel-v2';
 import { createPlayerMenu } from '/episode-one/player-menu.js?v=focus-guard-v1';
-import { createIdiaPlayer, MODEL_URL, Q_MODEL_URL } from '/episode-one/idia-player.js?v=crossed-leg-seat-v1';
+import { createIdiaPlayer, MODEL_URL, Q_MODEL_URL } from '/episode-one/idia-player.js?v=staged-vehicle-climb-v1';
 import { createInteractionPromptController } from '/episode-one/interaction-prompts.js?v=readable-prompt-stack-v1';
 import { createStarredBronzesStore, starIconSvg, resolveBronzeThumbnail } from '/episode-one/starred-bronzes.js?v=starred-bronzes-v1';
 import { sb2ColorPresets } from '/episode-one/sb2-presets.js?v=sb2-characters-v1';
@@ -2605,6 +2605,39 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
             SkeletonUtils,
             modelUrls: { B: MODEL_URL, Q: Q_MODEL_URL },
         });
+        function getVenusAmbientTargets(position, riddenVehicle) {
+            const results = [];
+            const announcement = auctionPanel?.dataset.announcing;
+            const nearestVisible = (items, range, pointFor, prefer = () => 0) => {
+                let best = null, score = Infinity;
+                for (const item of items) {
+                    const point = pointFor(item);
+                    if (!point) continue;
+                    const distance = Math.hypot(point.x - position.x, point.z - position.z);
+                    const rank = distance - prefer(item);
+                    if (distance <= range && rank < score && street.lineClear(position, point, .05)) {
+                        best = point;
+                        score = rank;
+                    }
+                }
+                return best;
+            };
+            if (announcement && !streetBlackout) {
+                const speaker = nearestVisible(restitutionPaSpeakers, street.scale * 13, point => point);
+                if (speaker) results.push({ ...speaker, kind: 'radio', id: announcement });
+            }
+            const bronze = nearestVisible(updateFundPickups?.getNearbyCandidates?.(position, announcement) ?? [],
+                11.5, point => point, point => point.announced ? 6 : 0);
+            if (bronze) results.push({ ...bronze, y: bronze.worldY, kind: 'bronze' });
+            const vehicle = nearestVisible(street.vehicles, street.scale * 4.5, car => {
+                if (car === riddenVehicle || car.remove || Math.abs(car.v ?? 0) < .75) return null;
+                return { id: car, x: car.x * street.scale, y: GROUND_LEVEL + 1.25 * street.scale,
+                    z: (street.entranceZ - car.z) * street.scale };
+            });
+            if (vehicle) results.push({ ...vehicle, kind: 'vehicle' });
+            return results;
+        }
+
         const venusThreatContext = { guards, encircled: false, harassing: false, enabled: false };
         idiaPlayer = createIdiaPlayer({
             contacts,
@@ -2612,6 +2645,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
             street, roofCargoHeight,
             jumpBoost: () => (encirclement.shouldBoostJump(idiaPlayer?.visibleModel?.position) ? 8.8 : 0),
             isEncircled: () => encirclement.isTrapped(),
+            getAmbientTargets: getVenusAmbientTargets,
             getThreatContext: () => {
                 venusThreatContext.guards = guards;
                 venusThreatContext.encircled = encirclement.isTrapped();

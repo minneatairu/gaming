@@ -152,6 +152,7 @@ test('the full-width clinic ticker works in the first street lighting pass', () 
     const UV = [];
     const rgb = color => color;
     const makeNeonFace = () => ({});
+    const TICKER_GRID_ROWS = 13;
     ${source.slice(clinicStart, source.indexOf('  // Entrance activity:', clinicStart))}
     ${source.slice(source.indexOf('  function lights()'), source.indexOf('  function render('))}
     return { lights: lights(), width: neonSigns[0].faces[0].width };

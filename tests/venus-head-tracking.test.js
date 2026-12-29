@@ -735,3 +735,26 @@ test('applyPose supports anatomical chest -> neck -> head follow-through without
   assert.ok(rig.head.quaternion.angleTo(new THREE.Quaternion()) < 1e-4);
 });
 
+
+test('environmental glances return to neutral and give way to an approaching CUPID', () => {
+  const rig = createBipedRig();
+  const tracker = createVenusHeadTracker({ THREE, random: () => .4 });
+  const advance = (frames, guards = []) => {
+    let state;
+    for (let i = 0; i < frames; i++) {
+      tracker.restorePose();
+      state = tracker.update({
+        delta: 1 / 60, root: rig.root, headBone: rig.head, neckBone: rig.neck,
+        venusPos: rig.root.position, guards,
+        getAmbientTargets: () => [{ kind: 'bronze', id: 'lot', x: 4, y: 2, z: 7 }],
+      });
+    }
+    return state;
+  };
+  assert.ok(advance(24).yaw > .1);
+  assert.ok(Math.abs(advance(220).yaw) < .02, 'the same Bronze does not keep retriggering');
+  tracker.reset();
+  advance(85);
+  const cupid = makeGuard({ id: 42, x: -9, z: 7, prevX: -10, prevZ: 8 });
+  assert.ok(advance(24, [cupid]).yaw < 0, 'the CUPID takes over the glance');
+});

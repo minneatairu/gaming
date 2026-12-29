@@ -117,6 +117,7 @@ class Node {
     this.position = new Vector3(...pos);
     this.quaternion = new Quaternion(...quat);
     this.children = [];
+    this.rotation = { y: 0 };
     this.parent = null;
     this._worldPos = new Vector3();
     this._worldQuat = new Quaternion();
@@ -334,4 +335,41 @@ test('Venus running alternates foot contacts and restores the authored pose', ()
   assert.ok(strikes >= 4 && strikes <= 6);
   pose.restore();
   assert.deepEqual(bones.shinL.quaternion, originalShin);
+});
+
+test('the raised leg passes beyond the supporting knee and shoe at a roof edge', () => {
+  const { root, character, bones } = buildVenusBipedRig();
+  const pose = createVenusJumpPose(THREE_STUB, root, character.motionVisual);
+  const vehicle = { x: 0, z: 0, a: 0 };
+  const seat = { yaw: 0, target: new Vector3(), handSupports: [
+    new Vector3(-.4, 0, -.3), new Vector3(.4, 0, -.3),
+  ] };
+  // The longest wait is seven seconds, plus time to settle and cross.
+  for (let frame = 0; frame < 280; frame++) {
+    pose.restore();
+    pose.apply({ delta: .04, speed: 0, riding: true, vehicle, seat, toggleSeat: frame === 0 });
+  }
+  root.updateMatrixWorld();
+  const kneeL = bones.shinL.getWorldPosition(new Vector3());
+  const kneeR = bones.shinR.getWorldPosition(new Vector3());
+  const footL = bones.footL.getWorldPosition(new Vector3());
+  const footR = bones.footR.getWorldPosition(new Vector3());
+  assert.ok(Math.abs(kneeL.y - kneeR.y) > .1, 'one knee is raised');
+  assert.ok(kneeR.x - kneeL.x > .025, 'knees swap sides past each other');
+  assert.ok(footR.x - footL.x > .14, 'shoes have a distinct sideways separation');
+});
+
+test('each squat wrist settles just above and behind its own knee', () => {
+  const { root, character, bones } = buildVenusBipedRig();
+  const squat = createVenusSquatPose(THREE_STUB, root, character);
+  squat.update({ delta: .016, squatting: true, reducedMotion: true });
+  squat.braceOnRoof();
+  root.updateMatrixWorld();
+  for (const side of ['L', 'R']) {
+    const wrist = bones['hand' + side].getWorldPosition(new Vector3());
+    const knee = bones['shin' + side].getWorldPosition(new Vector3());
+    assert.ok(Math.abs(wrist.x - knee.x) < .035, 'wrist tracks the knee laterally');
+    assert.ok(wrist.y > knee.y + .07 && wrist.y < knee.y + .14, 'wrist is close above the knee');
+    assert.ok(wrist.z < knee.z && wrist.z > knee.z - .09, 'palm can reach across the knee');
+  }
 });

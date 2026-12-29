@@ -1,7 +1,11 @@
 import { placeRearParking } from './rear-parking.js';
 import { createCupidTraffic } from './cupid-traffic.js?v=horn-yield-v1';
-import { createStreetPlayer } from './street-player.js?v=separate-mantle-key-v1';
+import { createStreetPlayer } from './street-player.js?v=staged-vehicle-climb-v1';
 import { createStreetNavigation } from './street-navigation.js?v=veranda-routing-v1';
+
+const TICKER_GRID_ROWS = 13;
+const TICKER_BORDER_CELLS = 2;
+const TICKER_TEXT_INSET = TICKER_BORDER_CELLS + 1;
 
 // Environment pass adapted from Igun Street Two Salon Posters.
 // The street faces +Z. Three's default camera faces -Z, so reflect Z on entry.
@@ -185,28 +189,29 @@ if(mode==6){
  vis=mix(vis,max(vis,.68*aerialFade),aerialGround);
 }
 if(mode==5){vec2 q=uv*2.-1.;float a=(1.-smoothstep(.35,1.,abs(q.x)))*(1.-smoothstep(.48,1.,abs(q.y)));gl_FragColor=vec4(0.,0.,0.,a*c.a*vis);return;}if(mode==2){gl_FragColor=vec4(c.rgb*vis,texture2D(image,uv).a*c.a*vis);return;}if(mode==13){
- // Dot-matrix RGB LED marquee. One row of chase lights surrounds the text.
- vec2 q=uv*vec2(tickerInfo.x,11.);
+ // Dot-matrix RGB LED marquee, with two rows of chase lights around the text.
+ vec2 q=uv*vec2(tickerInfo.x,${TICKER_GRID_ROWS}.);
  vec2 cell=floor(q),within=fract(q)-.5;
  float dist=length(within);
  float power=(1.-blackout)*clamp(street,0.,1.);
- bool border=cell.x<1.||cell.x>=tickerInfo.x-1.||cell.y<1.||cell.y>=10.;
+ float rim=${TICKER_BORDER_CELLS}.;
+ bool border=cell.x<rim||cell.x>=tickerInfo.x-rim||cell.y<rim||cell.y>=${TICKER_GRID_ROWS}.-rim;
  vec3 led=vec3(0.),ledSoft=vec3(0.);
  if(border){
   float chase=mod(cell.x+cell.y+tickerBorder,12.);
   led=chase<3.?vec3(.21,.72,1.):chase<6.?vec3(.98,.24,.19):chase<9.?vec3(.28,.95,.57):vec3(.98,.78,.32);
-  led*=.57;ledSoft=led;
- }else if(cell.y>=2.&&cell.y<9.){
-  float cx=mod(cell.x-1.+tickerInfo.z,tickerInfo.w);
-  led=texture2D(image,vec2((cx+.5)/tickerInfo.y,(cell.y-2.+.5)/8.)).rgb;
-  float softX=mod(q.x-1.+tickerInfo.z,tickerInfo.w);
-  ledSoft=texture2D(image,vec2(softX/tickerInfo.y,clamp((q.y-2.)/8.,.0625,.8125))).rgb;
+  led*=.73;ledSoft=led;
+ }else if(cell.y>=${TICKER_TEXT_INSET}.&&cell.y<${TICKER_GRID_ROWS - TICKER_TEXT_INSET}.){
+  float cx=mod(cell.x-rim+tickerInfo.z,tickerInfo.w);
+  led=texture2D(image,vec2((cx+.5)/tickerInfo.y,(cell.y-${TICKER_TEXT_INSET}.+.5)/8.)).rgb;
+  float softX=mod(q.x-rim+tickerInfo.z,tickerInfo.w);
+  ledSoft=texture2D(image,vec2(softX/tickerInfo.y,clamp((q.y-${TICKER_TEXT_INSET}.)/8.,.0625,.8125))).rgb;
  }
  // At distance, softly average the LED grid to avoid distracting moire.
  float projected=renderSize.x*focal.x*.5*.041/max(surfaceDepth,.15);
  float facing=abs(dot(normalize(n),normalize(eye-surface)));
  float resolved=smoothstep(2.0,6.0,projected*max(.12,facing));
- float core=1.-smoothstep(.28,.47,dist),glow=exp(-dist*dist*6.);
+ float core=1.-smoothstep(.33,.49,dist),glow=exp(-dist*dist*6.);
  float lens=core*.83+glow*.38;
  vec3 board=mix(vec3(.022,.025,.022),vec3(.045,.052,.044),(1.-smoothstep(.13,.32,dist))*resolved);
  vec3 sign=board+mix(ledSoft*.68,led*lens,resolved)*power;
@@ -1738,7 +1743,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       width: onAirWidth,
       height: onAirHeight,
       z: cz,
-      cols: Math.round((onAirWidth / onAirHeight) * 11),
+      cols: Math.round((onAirWidth / onAirHeight) * TICKER_GRID_ROWS),
     };
 
     // 3 small architectural gooseneck downlights mounted above the curved RESTITUTION FM signage
@@ -2666,7 +2671,8 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     'y': ['00000', '10001', '10001', '10001', '01111', '00001', '01110']
   };
   function makeNeonFace(spec) {
-    const gap = 13, letters = [...spec.message], period = letters.length * 6 + gap;
+    const glyphWidth = 8, advance = glyphWidth + 3;
+    const gap = 16, letters = [...spec.message], period = letters.length * advance + gap;
     // Power-of-two width permits any WebGL implementation to cache the small mask.
     const atlasWidth = 2 ** Math.ceil(Math.log2(period)), c = canvas(atlasWidth, 8), g = c.getContext('2d');
     g.fillStyle = '#000000';
@@ -2679,8 +2685,12 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       g.fillStyle = spec.palette[Math.floor(index / 3) % spec.palette.length];
       for (let row = 0; row < 7; row++)
         for (let col = 0; col < 5; col++)
-          if (glyph[row][col] === '1')
-            g.fillRect(i * 6 + col, row, 1, 1);
+          if (glyph[row][col] === '1') {
+            const left = Math.round(col * glyphWidth / 5);
+            const right = Math.round((col + 1) * glyphWidth / 5);
+            // Widen the stroke by one LED while retaining a gap between letters.
+            g.fillRect(i * advance + left, row, right - left + 1, 1);
+          }
       if (ch !== ' ')
         index++;
     }
@@ -2689,7 +2699,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     return { tex, period, atlasWidth };
   }
-  function tickerOffset(sign, seconds) { return (Math.floor(seconds * sign.spec.speed) + sign.spec.phase) % sign.period; }
+  function tickerOffset(sign, seconds) { return (Math.floor(seconds * sign.spec.speed * TICKER_GRID_ROWS / 11) + sign.spec.phase) % sign.period; }
   const neonSigns = yield* (function* () {
     const used = new Set([salonSign.stall, salonWideSign.stall]);
     // Use varied positions, healthy frames, and distinct stalls, so none is mirrored.
@@ -2730,7 +2740,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
         let l = normals[i - 1] || [0, 0], r = normals[i] || [0, 0];
         return [X - depth * (l[0] + r[0]), Z - depth * (l[1] + r[1])];
       });
-      const segmentCols = lengths.map(len => Math.max(2, Math.round(len / h * 11)));
+      const segmentCols = lengths.map(len => Math.max(2, Math.round(len / h * TICKER_GRID_ROWS)));
       const cols = segmentCols.reduce((a, b) => a + b, 0);
       let cellOffset = 0;
       for (let i = 0; i < lengths.length; i++) {
@@ -2793,7 +2803,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     const image = makeNeonFace(spec);
     neonSigns.push({
       spec, side, front, z, bottom: centerY - height / 2, top: centerY + height / 2,
-      mesh: mesh(vertices), texture: image.tex, cols: Math.round(width / height * 11),
+      mesh: mesh(vertices), texture: image.tex, cols: Math.round(width / height * TICKER_GRID_ROWS),
       period: image.period, atlasWidth: image.atlasWidth,
       faces: [{ point: [front, centerY, z], normal: [-side, 0], width, height, slope: 0 }],
       collisionBoxes: [canopyBounds(edges, .024)],
