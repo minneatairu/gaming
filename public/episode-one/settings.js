@@ -1,136 +1,29 @@
 import { defaults, readPreferences, savePreferences, volume } from './preferences.js?v=nepa';
-import {
-  createGamepadMenuPoller,
-  createMenuAudio,
-  getMenuKeyAction,
-} from './menu-navigation.js?v=shared-menu-v1';
+import { createGamepadMenuPoller, createMenuAudio, readConnectedGamepad } from './menu-navigation.js?v=shared-menu-v1';
 
-const PAUSE_FADE_OUT_MS = 160;
+const SECTIONS = ['MAP', 'PROFILE', 'GUIDE', 'ABOUT', 'SETTINGS'];
 
 export function setupSettings(settings, apply, pause, callbacks = {}) {
   const dialog = document.getElementById('scene-settings');
-  const actions = dialog.querySelector('#pause-actions');
-  const options = dialog.querySelector('#settings-options');
-  const tabs = [...dialog.querySelectorAll('[role=tab]')];
-  const fields = [...dialog.querySelectorAll('input, select')];
-  const status = dialog.querySelector('[role=status]');
-  const fullscreen = dialog.querySelector('[name=fullscreen]');
-  const infoModal = document.getElementById('info-modal');
-  const introReplay = document.getElementById('intro-replay');
-
-  const resumeBtn = dialog.querySelector('#resume-game');
-  const restartBtn = dialog.querySelector('#restart-chapter');
-  const aboutBtn = dialog.querySelector('#pause-about');
-  const titleBtn = dialog.querySelector('#return-to-title');
-  const pauseOptions = [resumeBtn, restartBtn, aboutBtn, titleBtn].filter(Boolean);
-
-  let returnToPause = false;
-  let currentMode = 'pause';
-  let selectedIndex = 0;
-  let closing = false;
-  let closeTimer = null;
-  let openRaf = null;
-
-  const menuAudio = createMenuAudio(() => {
-    try {
-      return typeof volume === 'function' ? volume(settings, 'effects') : 1;
-    } catch {
-      return 1;
-    }
-  });
-
-  function prefersReducedMotion() {
-    if (settings?.reduced) return true;
-    if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
-      return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    }
-    return false;
-  }
-
-  function playNavigateSound() {
-    menuAudio.playNavigate();
-  }
-
-  function playConfirmSound() {
-    menuAudio.playConfirm();
-  }
-
-  function isPauseMode() {
-    return currentMode === 'pause' && !actions.hidden;
-  }
-
-  function setBodyPauseHudHidden(hidden) {
-    if (!document?.body) return;
-    if (hidden) document.body.setAttribute?.('data-pause-menu', 'open');
-    else document.body.removeAttribute?.('data-pause-menu');
-  }
-
-  function clearPendingTimers() {
-    if (closeTimer !== null) {
-      clearTimeout(closeTimer);
-      closeTimer = null;
-    }
-    if (openRaf !== null && typeof cancelAnimationFrame === 'function') {
-      cancelAnimationFrame(openRaf);
-      openRaf = null;
-    }
-    closing = false;
-  }
-
-  function setSelectedIndex(index, { sound = false, focus = true } = {}) {
-    if (!pauseOptions.length) return;
-    const next = ((index % pauseOptions.length) + pauseOptions.length) % pauseOptions.length;
-    const changed = next !== selectedIndex;
-    selectedIndex = next;
-    pauseOptions.forEach((button, i) => {
-      const active = i === selectedIndex;
-      if (active) {
-        button.setAttribute?.('data-selected', 'true');
-        button.setAttribute?.('aria-current', 'true');
-      } else {
-        button.removeAttribute?.('data-selected');
-        button.removeAttribute?.('aria-current');
-      }
-    });
-    if (sound && changed) {
-      playNavigateSound();
-    }
-    if (focus) {
-      pauseOptions[selectedIndex]?.focus?.({ preventScroll: true });
-    }
-  }
-
-  function moveSelection(delta) {
-    if (!pauseOptions.length) return;
-    setSelectedIndex(selectedIndex + delta, { sound: true, focus: true });
-  }
-
-  function selectTab(index) {
-    tabs.forEach((tab, i) => {
-      tab.tabIndex = i === index ? 0 : -1;
-      tab.setAttribute('aria-selected', String(i === index));
-      document.getElementById(tab.getAttribute('aria-controls')).hidden = i !== index;
-    });
-    tabs[index].focus();
-  }
-  tabs.forEach((tab, i) => {
-    tab.onclick = () => selectTab(i);
-    tab.onkeydown = event => {
-      const index = { ArrowLeft: i - 1, ArrowRight: i + 1, Home: 0, End: tabs.length - 1 }[event.key];
-      if (index === undefined) return;
-      event.preventDefault();
-      selectTab((index + tabs.length) % tabs.length);
-    };
-  });
+  const primary = SECTIONS.map(name => dialog.querySelector(`#unified-tab-${name}`));
+  const panels = SECTIONS.map(name => dialog.querySelector(`#unified-panel-${name}`));
+  const settingTabs = [...dialog.querySelectorAll('.unified-secondary [role="tab"]')];
+  const fields = [...dialog.querySelectorAll('#settings-options input, #settings-options select')];
+  const status = dialog.querySelector('#panel-Graphics [role="status"]');
+  const fullscreen = dialog.querySelector('[name="fullscreen"]');
+  const menuAudio = createMenuAudio(() => volume(settings, 'effects'));
+  let activeSection = 'MAP';
+  let shoulderRaf = null;
+  let previousShoulders = [false, false];
 
   function refresh() {
     for (const field of fields) {
       const value = settings[field.name];
-      if (field.type === 'checkbox') field.checked = value;
-      else field.value = value;
+      if (field.type === 'checkbox') field.checked = Boolean(value);
+      else if (value !== undefined) field.value = value;
       if (field.type === 'range') {
-        field.nextElementSibling.value = value + '%';
-        field.setAttribute('aria-valuetext', value + '%');
+        field.nextElementSibling.value = `${field.value}%`;
+        field.setAttribute('aria-valuetext', `${field.value}%`);
       }
     }
     fullscreen.checked = Boolean(document.fullscreenElement);
@@ -138,14 +31,115 @@ export function setupSettings(settings, apply, pause, callbacks = {}) {
     if (fullscreen.disabled) status.textContent = 'Full screen is unavailable in this browser.';
   }
 
+  function selectSettingsCategory(index, focus = true) {
+    const next = (index + settingTabs.length) % settingTabs.length;
+    settingTabs.forEach((tab, i) => {
+      tab.setAttribute('aria-selected', String(i === next));
+      tab.tabIndex = i === next ? 0 : -1;
+      dialog.querySelector(`#${tab.getAttribute('aria-controls')}`).hidden = i !== next;
+    });
+    if (focus) settingTabs[next]?.focus({ preventScroll: true });
+  }
+
+  function selectSection(section, { focus = true } = {}) {
+    const next = SECTIONS.includes(section) ? section : 'MAP';
+    const previous = activeSection;
+    activeSection = next;
+    primary.forEach((tab, index) => {
+      const selected = SECTIONS[index] === next;
+      tab.setAttribute('aria-selected', String(selected));
+      tab.tabIndex = selected ? 0 : -1;
+      panels[index].hidden = !selected;
+    });
+    if (focus) primary[SECTIONS.indexOf(next)]?.focus({ preventScroll: true });
+    window.dispatchEvent(new CustomEvent('venus-unified-section', { detail: { section: next, previous } }));
+  }
+
+  function openSection(section = 'MAP', { focus = true } = {}) {
+    if (!dialog.open) {
+      dialog.showModal();
+      pause(true);
+      document.body.setAttribute('data-pause-menu', 'open');
+      refresh();
+      gamepadPoller.start();
+      pollShoulders();
+    }
+    selectSection(section, { focus });
+  }
+
+  function resume({ sound = false } = {}) {
+    if (!dialog.open) return;
+    if (sound) menuAudio.playConfirm();
+    gamepadPoller.stop();
+    if (shoulderRaf !== null) cancelAnimationFrame(shoulderRaf);
+    shoulderRaf = null;
+    previousShoulders = [false, false];
+    document.body.removeAttribute('data-pause-menu');
+    window.dispatchEvent(new Event('venus-unified-close'));
+    dialog.close();
+    pause(false);
+    callbacks.onPauseClosed?.();
+    document.querySelector('.episode-entry-scene')?.focus({ preventScroll: true });
+  }
+
+  function pollShoulders() {
+    if (!dialog.open || typeof requestAnimationFrame !== 'function') return;
+    const pad = readConnectedGamepad();
+    const buttons = [Boolean(pad?.buttons?.[4]?.pressed), Boolean(pad?.buttons?.[5]?.pressed)];
+    if (buttons[0] && !previousShoulders[0]) selectSection(SECTIONS[(SECTIONS.indexOf(activeSection) + SECTIONS.length - 1) % SECTIONS.length]);
+    if (buttons[1] && !previousShoulders[1]) selectSection(SECTIONS[(SECTIONS.indexOf(activeSection) + 1) % SECTIONS.length]);
+    previousShoulders = buttons;
+    shoulderRaf = requestAnimationFrame(pollShoulders);
+  }
+
+  const gamepadPoller = createGamepadMenuPoller({
+    isActive: () => Boolean(dialog.open),
+    isBlocked: () => activeSection === 'MAP',
+    onNavigate: delta => {
+      const list = activeSection === 'SETTINGS'
+        ? settingTabs
+        : [...panels[SECTIONS.indexOf(activeSection)].querySelectorAll('nav[role="tablist"] [role="tab"]')];
+      if (!list.length) {
+        selectSection(SECTIONS[(SECTIONS.indexOf(activeSection) + delta + SECTIONS.length) % SECTIONS.length]);
+        return;
+      }
+      const selected = list.findIndex(tab => tab.getAttribute('aria-selected') === 'true');
+      const next = list[(selected + delta + list.length) % list.length];
+      next.click();
+      next.focus({ preventScroll: true });
+    },
+    onConfirm: () => (document.activeElement?.matches?.('button') ? document.activeElement.click() : primary[SECTIONS.indexOf(activeSection)]?.focus()),
+    onCancel: () => resume({ sound: true }),
+  });
+
+  primary.forEach((tab, index) => {
+    tab.addEventListener('click', () => { menuAudio.playNavigate(); selectSection(SECTIONS[index]); });
+    tab.addEventListener('keydown', event => {
+      const delta = event.key === 'ArrowLeft' ? -1 : event.key === 'ArrowRight' ? 1 : 0;
+      const next = event.key === 'Home' ? 0 : event.key === 'End' ? SECTIONS.length - 1 : delta ? (index + delta + SECTIONS.length) % SECTIONS.length : null;
+      if (next === null) return;
+      event.preventDefault();
+      menuAudio.playNavigate();
+      selectSection(SECTIONS[next]);
+    });
+  });
+  settingTabs.forEach((tab, index) => {
+    tab.addEventListener('click', () => selectSettingsCategory(index));
+    tab.addEventListener('keydown', event => {
+      const delta = event.key === 'ArrowUp' ? -1 : event.key === 'ArrowDown' ? 1 : 0;
+      const next = event.key === 'Home' ? 0 : event.key === 'End' ? settingTabs.length - 1 : delta ? (index + delta + settingTabs.length) % settingTabs.length : null;
+      if (next === null) return;
+      event.preventDefault();
+      selectSettingsCategory(next);
+    });
+  });
+
   async function setFullscreen(enabled) {
     status.textContent = '';
     try {
       if (enabled) await document.documentElement.requestFullscreen();
       else if (document.fullscreenElement) await document.exitFullscreen();
-    } catch {
-      status.textContent = 'Full screen was blocked by the browser.';
-    }
+    } catch { status.textContent = 'Full screen was blocked by the browser.'; }
     syncFullscreen();
   }
   function syncFullscreen() {
@@ -153,218 +147,45 @@ export function setupSettings(settings, apply, pause, callbacks = {}) {
     savePreferences(settings);
   }
   document.addEventListener('fullscreenchange', syncFullscreen);
-
-  globalThis.window?.addEventListener?.('venus-radio-volume-change', () => {
+  window.addEventListener('venus-radio-volume-change', () => {
     settings.auctioneer = readPreferences().auctioneer;
     refresh();
   });
-
-  dialog.oninput = ({ target }) => {
-    if (target === fullscreen) return;
-    settings[target.name] = target.type === 'checkbox' ? target.checked :
-      target.type === 'range' ? target.valueAsNumber : target.value;
+  dialog.addEventListener('input', ({ target }) => {
+    if (!fields.includes(target) || target === fullscreen) return;
+    settings[target.name] = target.type === 'checkbox' ? target.checked : target.type === 'range' ? target.valueAsNumber : target.value;
     if (target.type === 'range') {
-      target.nextElementSibling.value = target.value + '%';
-      target.setAttribute('aria-valuetext', target.value + '%');
+      target.nextElementSibling.value = `${target.value}%`;
+      target.setAttribute('aria-valuetext', `${target.value}%`);
     }
     savePreferences(settings);
     apply(target.name);
-  };
-  fullscreen.onchange = () => setFullscreen(fullscreen.checked);
-  dialog.querySelector('#settings-reset').onclick = () => {
+  });
+  fullscreen.addEventListener('change', () => setFullscreen(fullscreen.checked));
+  dialog.querySelector('#settings-reset').addEventListener('click', () => {
     Object.assign(settings, defaults);
     savePreferences(settings);
     setFullscreen(false);
     refresh();
     apply('reset');
-  };
-
-  function finishResume() {
-    clearPendingTimers();
-    stopGamepadPoll();
-    returnToPause = false;
-    setBodyPauseHudHidden(false);
-    dialog.removeAttribute?.('data-open-state');
-    if (dialog.open) dialog.close();
-    pause(false);
-    callbacks.onPauseClosed?.();
-    document.querySelector('.episode-entry-scene')?.focus({ preventScroll: true });
-  }
-
-  function resume({ sound = false, immediate = false } = {}) {
-    if (closing) return;
-    if (sound) playConfirmSound();
-    stopGamepadPoll();
-    setBodyPauseHudHidden(false);
-    const shouldAnimate =
-      !immediate &&
-      isPauseMode() &&
-      dialog.open &&
-      !prefersReducedMotion() &&
-      typeof window !== 'undefined' &&
-      typeof window.requestAnimationFrame === 'function' &&
-      typeof setTimeout === 'function';
-
-    if (shouldAnimate) {
-      closing = true;
-      dialog.setAttribute?.('data-open-state', 'closing');
-      closeTimer = setTimeout(() => {
-        closeTimer = null;
-        finishResume();
-      }, PAUSE_FADE_OUT_MS);
-      return;
-    }
-    finishResume();
-  }
-
-  function triggerOption(index, { sound = true } = {}) {
-    const target = pauseOptions[index];
-    if (!target || closing) return;
-    setSelectedIndex(index, { sound: false, focus: false });
-    if (target === resumeBtn) {
-      resume({ sound });
-      return;
-    }
-    if (sound) playConfirmSound();
-    clearPendingTimers();
-    stopGamepadPoll();
-    setBodyPauseHudHidden(false);
-    dialog.removeAttribute?.('data-open-state');
-    if (target === restartBtn) {
-      returnToPause = false;
-      dialog.close();
-      callbacks.onRestartChapter?.();
-    } else if (target === aboutBtn) {
-      returnToPause = true;
-      // Keep gameplay paused while transitioning from Pause Menu to About.
-      dialog.close();
-      callbacks.onOpenAbout?.();
-    } else if (target === titleBtn) {
-      returnToPause = false;
-      dialog.close();
-      callbacks.onReturnToTitle?.();
-    }
-  }
-
-  const gamepadPoller = createGamepadMenuPoller({
-    isActive: () => Boolean(dialog.open && isPauseMode() && !closing),
-    onNavigate: delta => moveSelection(delta),
-    onConfirm: () => triggerOption(selectedIndex, { sound: true }),
-    onCancel: () => resume({ sound: true }),
   });
 
-  function stopGamepadPoll() {
-    gamepadPoller.stop();
-  }
-
-  function startGamepadPoll() {
-    gamepadPoller.start();
-  }
-
-  function show(editing, focusSelector) {
-    clearPendingTimers();
-    currentMode = editing ? 'settings' : 'pause';
-    pause(true);
-    actions.hidden = editing;
-    options.hidden = !editing;
-    dialog.setAttribute?.('data-mode', currentMode);
-    if (editing) {
-      dialog.setAttribute?.('data-panel-surface', 'glass');
-      dialog.removeAttribute?.('data-open-state');
-      setBodyPauseHudHidden(false);
-      stopGamepadPoll();
-    } else {
-      dialog.removeAttribute?.('data-panel-surface');
-      setBodyPauseHudHidden(true);
-    }
-    dialog.querySelector('h2').textContent = editing ? 'Settings' : 'PAUSED';
-    if (!dialog.open) dialog.showModal();
-    refresh();
-
-    if (editing) {
-      if (focusSelector) dialog.querySelector(focusSelector)?.focus({ preventScroll: true });
-      else dialog.querySelector('[aria-selected=true]')?.focus();
-      return;
-    }
-
-    const focusTarget = focusSelector ? dialog.querySelector(focusSelector) : null;
-    const initialIndex = focusTarget ? Math.max(0, pauseOptions.indexOf(focusTarget)) : 0;
-    setSelectedIndex(initialIndex, { sound: false, focus: true });
-
-    if (!prefersReducedMotion() && typeof window !== 'undefined' && typeof requestAnimationFrame === 'function') {
-      dialog.setAttribute?.('data-open-state', 'opening');
-      openRaf = requestAnimationFrame(() => {
-        openRaf = null;
-        if (dialog.open && isPauseMode() && !closing) {
-          dialog.setAttribute?.('data-open-state', 'open');
-        }
-      });
-    } else {
-      dialog.setAttribute?.('data-open-state', 'open');
-    }
-
-    startGamepadPoll();
-  }
-
-  function reopenPauseMenu() {
-    if (!returnToPause) return;
-    if (infoModal?.open || introReplay?.open) return;
-    returnToPause = false;
-    show(false, '#pause-about');
-  }
-  infoModal?.addEventListener('close', reopenPauseMenu);
-  introReplay?.addEventListener('close', reopenPauseMenu);
-
-  dialog.oncancel = event => {
-    event.preventDefault();
-    resume({ sound: isPauseMode() });
-  };
-
-  dialog.addEventListener?.('keydown', event => {
-    if (!dialog.open || !isPauseMode() || closing) return;
-    const action = getMenuKeyAction(event);
-    if (!action) return;
-    event.preventDefault();
-    event.stopPropagation();
-    if (action === 'cancel') {
-      if (!event.repeat) resume({ sound: true });
-    } else if (action === 'prev') {
-      moveSelection(-1);
-    } else if (action === 'next') {
-      moveSelection(1);
-    } else if (action === 'first') {
-      setSelectedIndex(0, { sound: true, focus: true });
-    } else if (action === 'last') {
-      setSelectedIndex(pauseOptions.length - 1, { sound: true, focus: true });
-    } else if (action === 'confirm') {
-      if (!event.repeat) triggerOption(selectedIndex, { sound: true });
-    }
-  });
-
-  pauseOptions.forEach((button, index) => {
-    button.addEventListener?.('pointerenter', event => {
-      if (!dialog.open || !isPauseMode() || closing) return;
-      if (event.pointerType === 'touch') return;
-      setSelectedIndex(index, { sound: true, focus: true });
-    });
-    button.addEventListener?.('focus', () => {
-      if (!dialog.open || !isPauseMode() || closing) return;
-      if (index !== selectedIndex) {
-        setSelectedIndex(index, { sound: false, focus: false });
-      }
-    });
-    button.onclick = () => triggerOption(index, { sound: true });
-  });
-
-  dialog.querySelector('#settings-back').onclick = () => resume({ sound: false, immediate: true });
-  document.getElementById('settings-btn').onclick = () => show(true);
-  document.getElementById('pause-play-btn').onclick = () => show(false);
+  dialog.addEventListener('cancel', event => { event.preventDefault(); resume(); });
+  dialog.querySelector('#settings-back').addEventListener('click', () => resume());
+  dialog.querySelector('#resume-game').addEventListener('click', () => resume({ sound: true }));
+  dialog.querySelector('#restart-chapter').addEventListener('click', () => { resume(); callbacks.onRestartChapter?.(); });
+  dialog.querySelector('#return-to-title').addEventListener('click', () => { resume(); callbacks.onReturnToTitle?.(); });
+  document.getElementById('settings-btn')?.addEventListener('click', () => openSection('SETTINGS'));
+  document.getElementById('pause-play-btn')?.addEventListener('click', () => openSection('MAP'));
+  window.addEventListener('venus-unified-open', event => openSection(event.detail?.section || 'MAP'));
+  window.addEventListener('venus-unified-resume', () => resume());
   apply('init');
 
   return {
-    openPause: focusSelector => show(false, focusSelector),
-    openSettings: () => show(true),
+    openPause: () => openSection('MAP'),
+    openSettings: () => openSection('SETTINGS'),
+    openSection,
     resume,
-    isPauseOpen: () => Boolean(dialog.open && isPauseMode()),
+    isPauseOpen: () => Boolean(dialog.open),
   };
 }

@@ -29,15 +29,16 @@ const glossary = [
   ['Keke', 'Commercial motorized tricycle'],
 ] as const;
 
-export default function SceneInfoModal({ onReplay }: { onReplay?: () => void }) {
+export function AboutContent({ onReplay, embedded = false }: { onReplay?: () => void; embedded?: boolean }) {
   const [active, setActive] = useState(0);
-  return <ReadingMenu id="info-modal" title="About" editorial onClose={() => setActive(0)}>
+  const prefix = embedded ? 'unified-about' : 'about';
+  return <>
     <div className={s.editorialLayout}>
       <nav className={s.editorialTabs} role="tablist" aria-label="About sections" aria-orientation="vertical">
         {sections.map(({ id, tab }, index) => (
-          <button id={`about-tab-${id}`} key={id} type="button" role="tab"
+          <button id={`${prefix}-tab-${id}`} key={id} type="button" role="tab"
             className={s.menuAction} aria-selected={index === active} data-selected={index === active}
-            aria-controls={`about-panel-${id}`} tabIndex={index === active ? 0 : -1}
+            aria-controls={`${prefix}-panel-${id}`} tabIndex={index === active ? 0 : -1}
             onClick={() => setActive(index)}
             onKeyDown={event => {
               const last = sections.length - 1;
@@ -46,14 +47,14 @@ export default function SceneInfoModal({ onReplay }: { onReplay?: () => void }) 
               if (next === undefined) return;
               event.preventDefault();
               setActive(next);
-              document.getElementById(`about-tab-${sections[next].id}`)?.focus();
+              document.getElementById(`${prefix}-tab-${sections[next].id}`)?.focus();
             }}>
             <ReadingMenuChevron /><span>{tab}</span>
           </button>
         ))}
       </nav>
       {sections.map(({ id, heading, text }, index) => (
-        <section key={id} id={`about-panel-${id}`} role="tabpanel" aria-labelledby={`about-tab-${id}`}
+        <section key={id} id={`${prefix}-panel-${id}`} role="tabpanel" aria-labelledby={`${prefix}-tab-${id}`}
           className={s.editorialPanel} hidden={index !== active} tabIndex={0}>
           {index === active && <article className={s.editorialArticle}>
             <h2>{heading}</h2>
@@ -69,10 +70,14 @@ export default function SceneInfoModal({ onReplay }: { onReplay?: () => void }) 
                 <dt>{term}</dt><dd>{meaning}</dd>
               </div>)}
             </dl> : <p>{text}</p>}
-            {id === 'overview' && onReplay && <button type="button" id="replay-intro" onClick={onReplay}>Replay Intro</button>}
+            {id === 'overview' && onReplay && <button type="button" id={embedded ? 'unified-replay-intro' : 'replay-intro'} onClick={onReplay}>Replay Intro</button>}
           </article>}
         </section>
       ))}
     </div>
-  </ReadingMenu>;
+  </>;
+}
+
+export default function SceneInfoModal({ onReplay }: { onReplay?: () => void }) {
+  return <ReadingMenu id="info-modal" title="About" editorial><AboutContent onReplay={onReplay} /></ReadingMenu>;
 }

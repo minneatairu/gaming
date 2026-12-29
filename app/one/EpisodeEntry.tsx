@@ -134,7 +134,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!preparing || preparedScene.current) return;
-    const baseUrl = '/episode-one.js?v=camera-occlusion-modes-v1';
+    const baseUrl = '/episode-one.js?v=unified-menu-v1';
     const baseBackoffMs = [1200, 2600, 5000, 9000, 14000];
     const rateLimitBackoffMs = [3000, 6000, 10000, 15000, 20000];
 
@@ -989,9 +989,11 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
 
   const beginReplay = useCallback(() => {
     const info = document.getElementById('info-modal') as HTMLDialogElement | null;
-    if (!info?.open || !replay.current || replay.current.open) return;
+    const unified = document.getElementById('scene-settings') as HTMLDialogElement | null;
+    if ((!info?.open && !unified?.open) || !replay.current || replay.current.open) return;
+    if (unified?.open) window.dispatchEvent(new Event('venus-unified-resume'));
     replay.current.showModal();
-    info.close();
+    if (info?.open) info.close();
     skipRequestedRef.current = false;
     cinematicStartedRef.current = false;
     setReduced(readPreferences().reduced);
@@ -1002,6 +1004,10 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
     }
     setReplayScreen('cinematic');
   }, []);
+  useEffect(() => {
+    window.addEventListener('venus-replay-intro-request', beginReplay);
+    return () => window.removeEventListener('venus-replay-intro-request', beginReplay);
+  }, [beginReplay]);
 
   const openTitleModal = useCallback((id: 'how-to-play-modal' | 'info-modal', trigger: HTMLButtonElement | null) => {
     const dialog = document.getElementById(id) as HTMLDialogElement | null;
@@ -1127,12 +1133,6 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
               </button>
             </div>
             <div className="title-screen-meta">
-              <p
-                className="title-byline"
-                data-revealed={titlePromptReady ? 'true' : 'false'}
-              >
-                by Minne Atairu
-              </p>
               <nav
                 className="title-footer-links"
                 aria-label="Game information"

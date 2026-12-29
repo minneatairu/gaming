@@ -309,18 +309,7 @@ export function createPlayerMenu(player, onChange, syncPause, style, onUnlock, o
     return true;
   }
 
-  // Profile modal (Character / Customizer only)
-  trigger?.addEventListener('click', () => {
-    if (status) status.textContent = '';
-    render();
-    style?.show(true);
-    dialog.showModal();
-    const closeBtn = dialog.querySelector('form button[type="submit"]');
-    closeBtn?.focus?.();
-    syncPause();
-  });
-
-  dialog?.addEventListener('close', () => {
+  function closeProfile() {
     style?.show(false);
     if (pendingFromDialog) {
       pending?.abort();
@@ -328,9 +317,21 @@ export function createPlayerMenu(player, onChange, syncPause, style, onUnlock, o
       pendingKey = null;
       pendingFromDialog = false;
     }
-    syncPause();
-    document.querySelector('.episode-entry-scene')?.focus({ preventScroll: true });
+  }
+
+  // The profile stays mounted inside the unified menu so customization persists across tabs.
+  trigger?.addEventListener('click', () => {
+    if (status) status.textContent = '';
+    render();
+    window.dispatchEvent(new CustomEvent('venus-unified-open', { detail: { section: 'PROFILE' } }));
   });
+  window.addEventListener('venus-unified-section', event => {
+    if (event.detail?.section === 'PROFILE') {
+      render();
+      style?.show(true);
+    } else if (event.detail?.previous === 'PROFILE') closeProfile();
+  });
+  window.addEventListener('venus-unified-close', closeProfile);
 
   dialog?.addEventListener('click', async event => {
     const button = event.target?.closest?.('[data-player]');

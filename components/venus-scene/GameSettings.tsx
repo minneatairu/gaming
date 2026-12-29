@@ -1,7 +1,13 @@
-import GameButton from '@/components/GameButton';
-import { GameMenuOption } from '@/components/GameMenu';
+'use client';
 
-const tabs = ['Audio', 'Graphics', 'Accessibility', 'Developer'];
+import GameButton from '@/components/GameButton';
+import { GuideContent } from './HowToPlayModal';
+import { AboutContent } from './SceneInfoModal';
+import TacticalMapPanel from '@/app/one/TacticalMapPanel';
+import VenusMenu from '@/app/one/VenusMenu';
+
+const sections = ['MAP', 'PROFILE', 'GUIDE', 'ABOUT', 'SETTINGS'];
+const settingCategories = ['Audio', 'Graphics', 'Accessibility', 'Developer'];
 
 function slider(name: string, label: string, min = 0, max = 100) {
   return <label className="setting-row" key={name}>
@@ -12,74 +18,91 @@ function slider(name: string, label: string, min = 0, max = 100) {
 }
 
 function toggle(name: string, label: string) {
-  return <label className="setting-row">
+  return <label className="setting-row" key={name}>
     {label}<input type="checkbox" role="switch" name={name} />
   </label>;
 }
 
 export default function GameSettings() {
-  return <>
-  <dialog id="scene-settings" data-panel-surface="glass" data-mode="pause" aria-labelledby="settings-title">
-    <div className="pause-menu-shell">
-      <h2 id="settings-title">PAUSED</h2>
-      <div id="pause-actions">
-        <GameMenuOption id="resume-game" className="pause-menu-option" data-custom-sound="true" selected>Resume</GameMenuOption>
-        <GameMenuOption id="restart-chapter" className="pause-menu-option" data-custom-sound="true">Restart Chapter</GameMenuOption>
-        <GameMenuOption id="pause-about" className="pause-menu-option" data-custom-sound="true">About</GameMenuOption>
-        <GameMenuOption id="return-to-title" className="pause-menu-option" data-custom-sound="true">Return to Title</GameMenuOption>
+  return <dialog id="scene-settings" className="unified-menu" aria-label="Game menu">
+    <div className="unified-menu-page">
+      <header className="unified-menu-header">
+        <span className="unified-menu-heading">THE HOME LEOPARDS</span>
+        <nav className="unified-primary" role="tablist" aria-label="Game menu sections">
+          {sections.map((section, index) => <button type="button" key={section} role="tab"
+            id={`unified-tab-${section}`} data-unified-tab={section}
+            aria-controls={`unified-panel-${section}`} aria-selected={index === 0}
+            tabIndex={index === 0 ? 0 : -1}>{section}</button>)}
+        </nav>
+        <GameButton size="icon" type="button" id="settings-back" aria-label="Resume game">×</GameButton>
+      </header>
+      <div className="unified-menu-content">
+        <section id="unified-panel-MAP" role="tabpanel" aria-labelledby="unified-tab-MAP" className="unified-section unified-map-section">
+          <TacticalMapPanel />
+        </section>
+        <section id="unified-panel-PROFILE" role="tabpanel" aria-labelledby="unified-tab-PROFILE" className="unified-section" hidden>
+          <VenusMenu />
+        </section>
+        <section id="unified-panel-GUIDE" role="tabpanel" aria-labelledby="unified-tab-GUIDE" className="unified-section" hidden>
+          <GuideContent embedded />
+        </section>
+        <section id="unified-panel-ABOUT" role="tabpanel" aria-labelledby="unified-tab-ABOUT" className="unified-section" hidden>
+          <AboutContent embedded onReplay={() => window.dispatchEvent(new Event('venus-replay-intro-request'))} />
+        </section>
+        <section id="unified-panel-SETTINGS" role="tabpanel" aria-labelledby="unified-tab-SETTINGS" className="unified-section" hidden>
+          <div className="unified-settings-layout">
+            <nav className="unified-secondary" role="tablist" aria-label="Settings categories" aria-orientation="vertical">
+              {settingCategories.map((tab, i) => <button key={tab} type="button" role="tab" id={'tab-' + tab}
+                aria-selected={i === 0} tabIndex={i ? -1 : 0} aria-controls={'panel-' + tab}>{tab}</button>)}
+            </nav>
+            <div id="settings-options" className="unified-settings-content">
+              <section role="tabpanel" id="panel-Audio" aria-labelledby="tab-Audio">
+                {slider('master', 'Master volume')}
+                {slider('auctioneer', 'Restitution FM')}
+                {slider('music', 'Background music')}
+                {slider('effects', 'Sound effects')}
+                {toggle('streetSound', 'Street sound')}
+                {slider('ambience', 'Street ambience')}
+                {slider('horns', 'Vehicle horns')}
+                {toggle('streetActivity', 'Window lights and workshop sounds')}
+              </section>
+              <section role="tabpanel" id="panel-Graphics" aria-labelledby="tab-Graphics" hidden>
+                <label className="setting-row">Graphics quality
+                  <select name="quality">{['Low','Medium','High'].map(q => <option key={q}>{q}</option>)}</select>
+                </label>
+                {toggle('fullscreen', 'Full screen')}
+                {toggle('shadows', 'Shadows')}
+                {toggle('visuals', 'Visual effects')}
+                <p role="status" />
+              </section>
+              <section role="tabpanel" id="panel-Accessibility" aria-labelledby="tab-Accessibility" hidden>
+                {slider('sensitivity', 'Camera sensitivity', 10, 200)}
+                {toggle('captions', 'Restitution FM captions')}
+                {toggle('hints', 'Contextual hints')}
+                {toggle('reduced', 'Reduced motion')}
+                {toggle('minimap', 'Show minimap')}
+              </section>
+              <section role="tabpanel" id="panel-Developer" aria-labelledby="tab-Developer" hidden>
+                <p>Gameplay camera occlusion</p>
+                <label className="setting-row">Camera mode
+                  <select name="occlusionMode"><option>Transparency</option><option>Dynamic Camera</option><option>Hybrid</option></select>
+                </label>
+                {slider('cameraResponsiveness', 'Response speed', 10, 100)}
+                {slider('cameraMinimumDistance', 'Minimum distance', 45, 95)}
+                {slider('cameraSmoothing', 'Camera smoothing', 0, 90)}
+                {slider('cameraObstructionTolerance', 'Obstruction tolerance', 2, 30)}
+                {slider('cameraRecoverySpeed', 'Recovery speed', 10, 100)}
+              </section>
+              <GameButton type="button" id="settings-reset">Restore Defaults</GameButton>
+            </div>
+          </div>
+        </section>
       </div>
-    </div>
-    <div id="settings-options" hidden>
-      <GameButton size="icon" type="button" id="settings-back" aria-label="Close Settings">×</GameButton>
-      <div role="tablist" aria-label="Settings">
-        {tabs.map((tab, i) => <GameButton size="small" key={tab} type="button" role="tab" id={'tab-' + tab}
-          aria-selected={i === 0} tabIndex={i ? -1 : 0} aria-controls={'panel-' + tab}>
-          {tab}
-        </GameButton>)}
-      </div>
-      <section role="tabpanel" id="panel-Audio" aria-labelledby="tab-Audio">
-        {slider('master', 'Master volume')}
-        {slider('auctioneer', 'Restitution FM')}
-        {slider('music', 'Background music')}
-        {slider('effects', 'Sound effects')}
-        {toggle('streetSound', 'Street sound')}
-        {slider('ambience', 'Street ambience')}
-        {slider('horns', 'Vehicle horns')}
-        {toggle('streetActivity', 'Window lights and workshop sounds')}
-      </section>
-      <section role="tabpanel" id="panel-Graphics" aria-labelledby="tab-Graphics" hidden>
-        <label className="setting-row">Graphics quality
-          <select name="quality">{['Low','Medium','High'].map(q => <option key={q}>{q}</option>)}</select>
-        </label>
-        {toggle('fullscreen', 'Full screen')}
-        {toggle('shadows', 'Shadows')}
-        {toggle('visuals', 'Visual effects')}
-        <p role="status" />
-      </section>
-      <section role="tabpanel" id="panel-Accessibility" aria-labelledby="tab-Accessibility" hidden>
-        {slider('sensitivity', 'Camera sensitivity', 10, 200)}
-        {toggle('captions', 'Restitution FM captions')}
-        {toggle('hints', 'Contextual hints')}
-        {toggle('reduced', 'Reduced motion')}
-        {toggle('minimap', 'Show minimap')}
-      </section>
-      <section role="tabpanel" id="panel-Developer" aria-labelledby="tab-Developer" hidden>
-        <p>Gameplay camera occlusion</p>
-        <label className="setting-row">Camera mode
-          <select name="occlusionMode">
-            <option>Transparency</option><option>Dynamic Camera</option><option>Hybrid</option>
-          </select>
-        </label>
-        {slider('cameraResponsiveness', 'Response speed', 10, 100)}
-        {slider('cameraMinimumDistance', 'Minimum distance', 45, 95)}
-        {slider('cameraSmoothing', 'Camera smoothing', 0, 90)}
-        {slider('cameraObstructionTolerance', 'Obstruction tolerance', 2, 30)}
-        {slider('cameraRecoverySpeed', 'Recovery speed', 10, 100)}
-      </section>
-      <footer>
-        <GameButton fullWidth type="button" id="settings-reset">Restore Defaults</GameButton>
+      <footer className="unified-menu-footer" id="pause-actions">
+        <button type="button" id="resume-game">RESUME</button>
+        <button type="button" id="restart-chapter">RESTART CHAPTER</button>
+        <button type="button" id="return-to-title">RETURN TO TITLE</button>
       </footer>
     </div>
-  </dialog>
-  </>;
+  </dialog>;
 }
