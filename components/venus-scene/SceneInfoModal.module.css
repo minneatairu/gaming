@@ -118,6 +118,10 @@
   font: 700 clamp(.66rem, 1.1vw, .85rem)/1.3 var(--app-font), sans-serif;
   letter-spacing: .11em;
 }
+.glossary { margin: 0; max-width: 55ch; }
+.glossary > div { padding: .85rem 0; border-bottom: 1px solid #f4e6d026; }
+.glossary dt { margin: 0 0 .2rem; color: #63dbac; font-weight: 700; }
+.glossary dd { margin: 0; overflow-wrap: anywhere; }
 .streetMap { display: block; margin-top: 1.75rem; width: 100%; height: clamp(12rem, 38dvh, 25rem); border: 0; }
 @keyframes about-enter { from { opacity: .5; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .editorialArticle { animation: none; } }

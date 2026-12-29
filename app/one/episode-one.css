@@ -7851,6 +7851,36 @@ dialog#tactical-map-dialog:not([open]) {
 .episode-one[data-tutorial-active="true"] .game-disclaimer { display: none; }
 
 .episode-one[data-game-over="true"] :is(#episode-hud, #episode-stats, #episode-timecode, #powerups-hud, #mission-guidance, #controls-container, #gameplay-tutorial, .game-disclaimer, #world-interaction-prompt, #street-read-prompt, #scene-status-notice, #idia-player-status) { visibility: hidden; }
+
+#cupid-denial-layer { position: fixed; inset: 0; z-index: 600; pointer-events: none; overflow: hidden; }
+.cupid-denial-marker {
+    position: absolute;
+    display: grid;
+    gap: 3px;
+    width: max-content;
+    max-width: min(220px, 42vw);
+    transform: translate(20px, -50%);
+    color: #f9eee0;
+    font: 700 0.65rem/1.2 var(--app-font);
+    letter-spacing: .11em;
+    text-shadow: 0 1px 5px #090809;
+}
+.cupid-denial-marker[hidden], .cupid-denial-scan[hidden] { display: none; }
+.cupid-denial-wipe { position: absolute; inset: 0; background: #080707; opacity: 0; }
+.cupid-denial-wipe[hidden] { display: none; }
+.cupid-denial-marker strong { color: #ffad68; font: inherit; white-space: nowrap; }
+.cupid-denial-marker small { font: 500 .56rem/1.2 var(--app-font); letter-spacing: .08em; }
+.cupid-denial-scan {
+    position: absolute;
+    width: min(16vw, 90px);
+    height: 2px;
+    transform: translate(-50%, -50%);
+    background: linear-gradient(90deg, transparent, #ffd7aa, transparent);
+    box-shadow: 0 0 7px #ff9e61;
+    animation: cupid-denial-sweep .46s ease-in-out infinite alternate;
+}
+@keyframes cupid-denial-sweep { from { translate: 0 -24px; } to { translate: 0 24px; } }
+@media (prefers-reduced-motion: reduce) { .cupid-denial-scan { animation: none; } }
 #auction-game-over .game-menu-option { font-size: clamp(1.15rem, 2vw, 1.5rem); }
 #auction-game-over .game-menu-option[data-selected="true"] { color: #f4e6d0; }
 #auction-game-over .game-menu-chevron { color: #bb7378; }

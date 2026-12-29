@@ -31,6 +31,7 @@ import { setupSettings } from '/episode-one/settings.js?v=radio-volume-v2';
 import { separateCupids } from '/episode-one/cupid-collisions.js?v=street';
 import { createFundPickups } from '/episode-one/fund-pickups.js?v=proximity-label-v1';
 import { createRB2Proximity } from '/episode-one/rb2-proximity.js?v=1';
+import { createCupidDenialCinematic } from '/episode-one/cupid-denial-cinematic.js?v=1';
 import { characterShadow } from '/episode-one/character-shadow.js';
 import { createMetalEnvironment, addCupidLighting, applySceneToneMapping, DESKTOP_GROUND_LEVEL } from '/episode-one/scene-look.js?v=nepa-fill';
 import { createIdiaShadowFollow } from '/episode-one/idia-shadow-follow.js?v=20261018';
@@ -350,6 +351,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
         // Environment
         const GROUND_LEVEL = DESKTOP_GROUND_LEVEL;
         let updateFundPickups;
+        let denialCinematic;
         let auctionLots;
         let auctionChances;
         let gameOver = false;
@@ -513,7 +515,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
             }
         }
 
-        function handleCupidCollectBronze({ ballId } = {}) {
+        function handleCupidCollectBronze({ ballId, cupidId } = {}) {
             if (
                 tutorial.suspended ||
                 !ballId ||
@@ -529,8 +531,18 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
             const claim = auctionChances.collectByCupid(ballId);
             if (claim.kind !== 'cupid-collected') return false;
 
-            const removed = updateFundPickups?.removeByCupid?.(ballId, { reduced: settings.reduced });
+            const removed = updateFundPickups?.removeByCupid?.(ballId, {
+                reduced: settings.reduced, holdForCinematic: Boolean(denialCinematic),
+            });
             const lot = removed?.lot || auctionLots?.find(item => item.id === ballId);
+            if (removed?.sphere && denialCinematic) {
+                cameraFocusTransition = null;
+                idiaPlayer.clearInput();
+                if (!denialCinematic.start({
+                    sphere: removed.sphere, release: removed.release, lot,
+                    cupidName: Number.isInteger(cupidId) ? `CUPID ${String(cupidId).padStart(2, '0')}` : 'CUPID',
+                })) removed.release?.();
+            }
             removeStarredBronzeById(ballId, removed?.position ?? null);
             if (removed?.position) {
                 clearWaypointNearWorldPoint(removed.position);
@@ -1785,6 +1797,12 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
         const clock = new THREE.Clock();
         const guards = [];
         const guardsById = [];
+        denialCinematic = createCupidDenialCinematic({
+            THREE, sceneRoot: document.getElementById('cupid-denial-layer'), camera, controls, street, guards,
+            audio: () => ({ context: audioCtx, output: masterGainNode, enabled: globalVolume > 0 && !isPaused && !document.hidden }),
+            onReturn: () => idiaPlayer.clearInput(),
+        });
+        window.addEventListener('pagehide', () => denialCinematic.dispose(), { once: true });
 
         // All characters use one Recast crowd on the scene floor. Character models stay
         // responsible for their own animation; the crowd owns their ground-plane positions.
@@ -2588,6 +2606,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
                             (settings.occlusionMode === 'Hybrid' && idiaPlayer.cameraOcclusionFallback)) &&
                         !introCinematic?.active &&
                         !bblCinematic?.active &&
+                        !denialCinematic?.active &&
                         !rosterPortrait &&
                         !inspectionDialog.open
                     ),
@@ -2707,7 +2726,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
             reducedMotion: () => settings.reduced,
             visuals: () => settings.visuals,
             allowed: () => sceneEntry.isConnected,
-            ownsCamera: () => !cameraFocusTransition && !introCinematic?.active && !bblCinematic?.active && !sb2DevPreview?.active,
+            ownsCamera: () => !cameraFocusTransition && !denialCinematic?.active && !introCinematic?.active && !bblCinematic?.active && !sb2DevPreview?.active,
             onHeelStrike: playHeelClick,
             onRoofKnock: playRoofKnock,
             onGumSound: playGum,
@@ -4401,15 +4420,24 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
         function animate() {
             requestAnimationFrame(animate);
             if (gameOver) {
+                denialCinematic?.finish();
                 clock.getDelta();
                 return;
             }
             if (typeof sceneEntry !== 'undefined' && !sceneEntry.isConnected) {
+                denialCinematic?.dispose();
                 tutorialScenario?.dispose();
                 if (streetAudio) stopStreetAudio();
                 return;
             }
             if (streetAudio && (sceneEntry.getAttribute('aria-hidden') === 'true' && !briefingAudio() && !(typeof introCinematic !== 'undefined' && introCinematic?.active))) stopStreetAudio();
+            if (denialCinematic?.active) {
+                const delta = Math.min(clock.getDelta(), 0.1);
+                if (document.hidden) return;
+                if (!isPaused && !isInfoModalOpen()) denialCinematic.update(delta);
+                renderEpisodeFrame();
+                return;
+            }
             if (typeof sb2DevPreview !== 'undefined' && sb2DevPreview?.active) {
                 const delta = Math.min(clock.getDelta(), 0.1);
                 if (document.hidden) return;
@@ -4556,6 +4584,10 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
                 reducedMotion: settings.reduced,
                 showVisuals: settings.visuals,
             });
+            if (denialCinematic?.active) {
+                renderEpisodeFrame();
+                return;
+            }
             cupidRingAudio.update({
                 active: !tutorial.suspended && encirclement.isTrapped() && !exploring && !isPaused && !isInfoModalOpen() &&
                     fundDialog.dataset.phase !== 'decision' && fundDialog.dataset.phase !== 'complete',

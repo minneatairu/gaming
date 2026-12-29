@@ -60,6 +60,7 @@ export default function EpisodeExperience() {
       <p id="idia-player-status" role="status" />
       <p id="bronze-pickup-amount" data-tutorial-hud="funding" role="status" aria-atomic="true" />
       <p id="cupid-performance-notice" role="status" hidden />
+      <div id="cupid-denial-layer" aria-live="polite" />
       <div id="episode-hud">
         <aside id="episode-stats" aria-label="Episode stats" hidden>
           <div id="rb2-proximity" aria-label="RB² PROXIMITY" data-level="0">
