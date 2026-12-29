@@ -6056,15 +6056,16 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       pitch: type === 'bus' ? rand(225, 280) : rand(390, 490),
     }, "plateNumber", { value: `U-${String(plateId).padStart(5, "0")}`, enumerable: true });
   }
+  const collectionCurbOffset = 4.35;
   const collectionVehicleType = Math.random() < 0.5 ? 'bus' : 'keke';
   const collectionVehicle = makeV(14, collectionVehicleType, 9.5, 1, 2.2, 7);
   collectionVehicle.collector = true;
-  collectionVehicle.lane = 3.45;
+  collectionVehicle.lane = collectionCurbOffset;
   const cashVehicle = makeV(15, collectionVehicleType === 'bus' ? 'keke' : 'bus', 14.5, 1, 2.2, 8);
   cashVehicle.collector = true;
   let activeCashVehicle = cashVehicle;
   let cashFollowDirection;
-  cashVehicle.lane = -3.45;
+  cashVehicle.lane = -collectionCurbOffset;
   const umbrellaKeke = makeV(5, 'keke', -2.45, 1, 6.9, 1);
   const fleet = [
       makeV(1, 'bus', 34, -1, 3.1, 0),
@@ -6460,7 +6461,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     if (entrancePoles.some((p) => Math.abs(x - p.x) < E.w + margin + 0.25 && Math.abs(z - p.z) < E.l + margin + 0.25))
       return true;
     if (Math.abs(x) + E.w > 25) return true;
-    if (v.scenery && staticObstacles.some(([left, near, right, far]) =>
+    if ((v.scenery || v === umbrellaKeke) && staticObstacles.some(([left, near, right, far]) =>
       x + E.w + margin > left && x - E.w - margin < right &&
       z + E.l + margin > near && z - E.l - margin < far)) return true;
     if (
@@ -7322,7 +7323,6 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   }));
   for (const vehicle of rearParking) {
     if (shouldYield()) yield;
-    if (vehicle.type !== 'bus') obstacles.push(vehicle.bounds);
     plateTextures.set(vehicle.plateNumber, plateTexture(vehicle.plateNumber));
   }
 
@@ -7819,11 +7819,29 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       return start.map((v, k) => u ** 3 * v + 3 * u ** 2 * t * out[k] + 3 * u * t ** 2 * into[k] + t ** 3 * end[k]);
     }));
   }
+  function collectionDeparturePath(vehicle, direction) {
+    const heading = direction > 0 ? PI : 0;
+    const curb = Math.sign(vehicle.x || vehicle.lane || direction) * collectionCurbOffset;
+    // Leave the curb for the through lane, then pull over before stopping.
+    for (const distance of [12, 16]) {
+      const endZ = vehicle.z + direction * distance;
+      if (endZ < 6 || endZ > 147) continue;
+      const merge = direction * laneOffset;
+      const midZ = vehicle.z + direction * 5;
+      const outbound = collectionVehiclePath(vehicle, merge, midZ, heading);
+      const inbound = collectionVehiclePath({ x: merge, z: midZ, a: heading }, curb, endZ, heading);
+      const route = makePath(outbound.p.concat(inbound.p.slice(1)));
+      if (freePath(vehicle, route)) return route;
+    }
+    return null;
+  }
   function followWithCollectionVehicle(dt, vehicle = collectionVehicle) {
     if (vehicle.heldForPickup || departureSignals.has(vehicle) || player.ride === vehicle) return;
     const playerStep = player.z - (vehicle.lastPlayerZ ?? player.z);
     vehicle.lastPlayerZ = player.z;
-    const direction = Math.abs(playerStep) > 0.01 ? Math.sign(playerStep) : vehicle.leadDirection ?? 1;
+    const waitingInsideStreet = player.z < 6;
+    const direction = waitingInsideStreet ? 1
+      : Math.abs(playerStep) > 0.01 ? Math.sign(playerStep) : vehicle.leadDirection ?? 1;
     if (vehicle.leadDirection && direction !== vehicle.leadDirection) vehicle.path = null;
     vehicle.leadDirection = direction;
 
@@ -7844,13 +7862,12 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     const turning = Math.abs(angle(heading - vehicle.a)) > PI / 2;
     const side = Math.sign(vehicle.x) || 1;
     const carriesCash = vehicle !== collectionVehicle;
-    const waitingInsideStreet = direction > 0 && player.z < 2.5;
     const preferredSide = !waitingInsideStreet && Math.abs(player.x) > 2
       ? Math.sign(player.x) * (carriesCash ? -1 : 1)
       : Math.sign(vehicle.lane) || side;
     const minInsideStreetZ = carriesCash ? 14.5 : 9.5;
     const rawTargetZ = C(player.z + direction * (carriesCash ? 12 : 7), -26, 147);
-    const targetZ = waitingInsideStreet ? Math.max(rawTargetZ, minInsideStreetZ) : rawTargetZ;
+    const targetZ = waitingInsideStreet ? minInsideStreetZ : Math.max(rawTargetZ, 6);
     if (!turning && Math.abs(targetZ - vehicle.z) < 1.25 && preferredSide === side) return;
     const nextZ = C(targetZ, vehicle.z - 9, vehicle.z + 9);
     const lanes = turning ? [-side, side] : [preferredSide, -preferredSide];
@@ -7860,7 +7877,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     for (const z of candidates) {
       if (z < -26 || z > 147 || (!turning && (z - vehicle.z) * direction < 1)) continue;
       for (const lane of lanes) {
-        const x = lane * 3.45;
+        const x = lane * collectionCurbOffset;
         if (Math.hypot(x - vehicle.x, z - vehicle.z) < 1.25) continue;
         const route = collectionVehiclePath(vehicle, x, z, heading);
         if (!freePath(vehicle, route)) continue;
@@ -8054,30 +8071,33 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   }
 
   const departureSignals = new Map();
-  function canSignalBus(vehicle) {
-    return vehicle?.type === 'bus' && !vehicle.remove && !vehicle.cinematicCash &&
+  function canSignalDriver(vehicle) {
+    return vehicle && (vehicle.type === 'bus' || vehicle.type === 'keke') &&
+      !vehicle.remove && !vehicle.cinematicCash &&
       (traffic.includes(vehicle) || rearParking.includes(vehicle));
   }
-  function signalBusDeparture(vehicle) {
-    if (canSignalBus(vehicle) && vehicle.v < .12 && !departureSignals.has(vehicle)) {
+  function signalVehicleDeparture(vehicle) {
+    if (canSignalDriver(vehicle) && vehicle.v < .12 && !departureSignals.has(vehicle)) {
       departureSignals.set(vehicle, { delay: .18, path: null });
     }
   }
   function updateDepartureSignals(dt, reduced) {
     for (const [vehicle, signal] of departureSignals) {
-      if (!canSignalBus(vehicle)) { departureSignals.delete(vehicle); continue; }
+      if (!canSignalDriver(vehicle)) { departureSignals.delete(vehicle); continue; }
       if (signal.delay > 0) { signal.delay -= dt; continue; }
-      if (vehicle.scenery || vehicle.collector) {
+      if (vehicle.scenery || vehicle.collector || vehicle === umbrellaKeke) {
         if (!signal.path) {
           const direction = Math.cos(vehicle.a) > 0 ? -1 : 1;
-          const x = vehicle.scenery ? vehicle.serviceLane : vehicle.x;
-          const streetEdge = vehicle.scenery ? 25 : 6.35;
-          for (const distance of [9, 6, 12]) {
+          const x = vehicle.scenery ? vehicle.serviceLane
+            : vehicle.collector ? Math.sign(vehicle.x || vehicle.lane || direction) * collectionCurbOffset : vehicle.x;
+          const streetEdge = vehicle.scenery || vehicle === umbrellaKeke ? 25 : 6.35;
+          for (const distance of [9, 6, 12, 3]) {
             const z = vehicle.z + direction * distance;
-            if (z < -26 || z > 147) continue;
+            if (z < (vehicle.collector ? 6 : -26) || z > 147) continue;
             const path = collectionVehiclePath(vehicle, x, z, vehicle.a);
             if (freePath(vehicle, path, streetEdge)) { signal.path = path; break; }
           }
+          if (!signal.path && vehicle.collector) signal.path = collectionDeparturePath(vehicle, direction);
           if (!signal.path) { signal.delay = .25; continue; }
           vehicle.heldForPickup = false;
           vehicle.path = null;
@@ -8564,7 +8584,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     handOffCashVehicle,
     sendCashVehicleToClinic,
     toggleCashVehicleStop,
-    canSignalBus, signalBusDeparture,
+    canSignalDriver, signalVehicleDeparture,
     goldenBallVehicleApproach: () => spotInFrontOfVehicle(collectionVehicle),
     collectionVehicleType,
     carriesGoldenBalls: vehicle => vehicle === collectionVehicle,

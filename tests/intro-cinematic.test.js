@@ -657,6 +657,7 @@ test('mission briefing stages selected 3D members, keeps traffic active, and gli
   const posed = [];
   const activatedMembers = [];
   const memberPositions = new Map();
+  const exitedMembers = [];
   let deactivated = 0;
   const ensembleMembers = new Map(['sb2-2', 'sb2-3', 'sb2-4', 'sb2-7'].map(id => [id, {
     setPosition(x, y, z) { memberPositions.set(id, { x, y, z }); },
@@ -665,7 +666,7 @@ test('mission briefing stages selected 3D members, keeps traffic active, and gli
     ensureMembers: async ids => ids,
     activateMember: async (id, options) => { activatedMembers.push([id, options]); return ensembleMembers.get(id); },
     getMember: id => ensembleMembers.get(id),
-    deactivateMember() {},
+    deactivateMember(id) { exitedMembers.push(id); },
     deactivateAll() { deactivated++; },
     update() {},
   };
@@ -723,6 +724,13 @@ test('mission briefing stages selected 3D members, keeps traffic active, and gli
       `${id} advances in the direction she faces`);
   }
   assert.equal(cinematic.snapshot.subshot, 'settled');
+
+  const firstLane = memberPositions.get('sb2-2').z;
+  const secondLane = memberPositions.get('sb2-4').z;
+  assert.ok(Math.abs(firstLane - secondLane) >= 5, 'opposing walks stay in separate lanes');
+  for (let i = 0; i < 35; i++) cinematic.update(0.1);
+  assert.deepEqual(exitedMembers, ['sb2-2', 'sb2-4'], 'both members clear the frame before handoff');
+  assert.ok(posed.at(-1).visible, 'Venus stays for the gameplay handoff');
 
   let handoffResolved = false;
   cinematic.beginHandoff(() => { handoffResolved = true; });

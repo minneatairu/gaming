@@ -1,6 +1,6 @@
 import { createRoofIdleDelay } from './venus-roof-balance.js?v=roof-squat-return-v1';
 import { createRoofKnock } from './roof-knock.js';
-import { createVenusJumpPose } from './venus-jump-pose.js?v=directional-flips-v1';
+import { createVenusJumpPose } from './venus-jump-pose.js?v=seated-leg-alignment-v1';
 import { createPlayerGamepadInput } from './player-gamepad.js';
 import { createWalkFootsteps } from './walk-footsteps.js';
 import { createVenusProcessionPose } from './venus-procession-pose.js';
@@ -559,8 +559,8 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
     if (event.code === 'KeyX' && character?.jumpPose && motion.player.ride && !event.defaultPrevented) {
       event.preventDefault();
       if (!event.repeat) {
-        const bus = motion.player.ride;
-        if (character.jumpPose.seatSelected && street.canSignalBus(bus)) roofKnock.press(bus, performance.now());
+        const vehicle = motion.player.ride;
+        if (character.jumpPose.seatSelected && street.canSignalDriver(vehicle)) roofKnock.press(vehicle, performance.now());
         else seatRequested = true;
       }
       return;
@@ -760,12 +760,12 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
         : character.jumpPose.seatSelected ? 'X · Stand up'
         : availableSeat ? 'X · Walk to edge and sit' : 'No clear roof edge to sit on';
     }
-    const signalBus = !steering && !hopped && sittingEdge && character.jumpPose?.seatSelected &&
-      street.canSignalBus(player.ride) ? player.ride : null;
-    const knock = roofKnock.update(signalBus, performance.now(), step);
+    const signalVehicle = !steering && !hopped && sittingEdge && character.jumpPose?.seatSelected &&
+      street.canSignalDriver(player.ride) ? player.ride : null;
+    const knock = roofKnock.update(signalVehicle, performance.now(), step);
     if (knock?.stand) toggleSeat = true;
-    if (knock?.strike === 1) street.signalBusDeparture(signalBus);
-    if (signalBus && signalBus.v < .12 && !roofKnock.active && !toggleSeat) {
+    if (knock?.strike === 1) street.signalVehicleDeparture(signalVehicle);
+    if (signalVehicle && signalVehicle.v < .12 && !roofKnock.active && !toggleSeat) {
       status.textContent = '[X × 2] Signal driver';
     }
     const flipProgress = motion.flipProgress;

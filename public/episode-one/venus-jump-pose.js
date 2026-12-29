@@ -259,9 +259,18 @@ export function createVenusJumpPose(THREE, root, visual) {
       if (seat && seatBlend > .01 && hips) {
         root.updateMatrixWorld(true);
         const hipTarget = seat.target.clone();
-        const relativeYaw = seat.yaw - root.rotation.y;
+        const turn = seat.yaw - root.rotation.y;
+        const relativeYaw = Math.atan2(Math.sin(turn), Math.cos(turn));
         const outward = v().set(Math.sin(relativeYaw), 0, Math.cos(relativeYaw));
         seatedOutward = outward;
+        // Turn the pelvis and both hip sockets with the visual rig. Aiming
+        // sideways from unturned hips sends the far thigh through the near leg.
+        const seatedYaw = relativeYaw * seatBlend;
+        visual.rotation.y = seatedYaw;
+        const forward = v().set(Math.sin(seatedYaw), 0, Math.cos(seatedYaw));
+        const lateral = v().set(forward.z, 0, -forward.x);
+        root.updateMatrixWorld(true);
+        const footRotations = chains.map(c => c.foot.getWorldQuaternion(q()));
         // The pelvis joint is above the seat contact surface. Size its offset
         // in world units so it includes the character's rig scale.
         const { thigh, shin } = chains[0];
@@ -270,12 +279,22 @@ export function createVenusJumpPose(THREE, root, visual) {
         hipTarget.addScaledVector(outward.clone().applyQuaternion(root.getWorldQuaternion(q())), -thighLength * .08);
         hips.position.lerp(hips.parent.worldToLocal(hipTarget), seatBlend);
         chains.forEach((c, i) => {
-          aim(c.thigh, c.shin, outward.clone().add(v().set(0, -.04, 0)), seatBlend);
-          aim(c.shin, c.foot, v().set(0, -1, 0), seatBlend);
+          const hip = root.worldToLocal(c.thigh.getWorldPosition(v()));
+          const center = root.worldToLocal(hips.getWorldPosition(v()));
+          const side = lateral.dot(hip.sub(center)) < 0 ? -1 : 1;
+          const thighDirection = forward.clone().addScaledVector(lateral, side * .16);
+          thighDirection.y = -.08;
+          const shinDirection = forward.clone().multiplyScalar(i ? .12 : .24);
+          shinDirection.y = -1;
+          aim(c.thigh, c.shin, thighDirection, seatBlend);
+          aim(c.shin, c.foot, shinDirection, seatBlend);
+          // Keep the heel's authored pitch as the shin swings under the knee.
+          root.updateMatrixWorld(true);
+          const footRotation = c.foot.parent.getWorldQuaternion(q()).invert().multiply(footRotations[i]);
+          c.foot.quaternion.slerp(footRotation, seatBlend);
           aim(c.arm, c.forearm, v().set(i ? -.2 : .2, -1, seatChoice === 0 ? -.15 : .25), seatBlend);
           aim(c.forearm, c.hand, v().set(0, -1, seatChoice === 0 ? -.2 : .4), seatBlend);
         });
-        if (chest) chest.quaternion.multiply(q().setFromAxisAngle(v().set(0, 1, 0), Math.atan2(Math.sin(relativeYaw), Math.cos(relativeYaw)) * seatBlend * .6));
       }
       // Carry the last airborne sample into impact instead of snapping back to
       // the underlying idle clip at contact.
