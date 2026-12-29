@@ -19,7 +19,7 @@ test('vehicle count is removed from the persistent HUD while street.vehicleCount
   assert.equal(vehicleCount(), 2);
 });
 
-test('scripted jams wait for play and use a 10% chance per check', () => {
+test('normal gameplay does not schedule artificial traffic jams', () => {
   const source = fs.readFileSync('public/episode-one/igun-street.js', 'utf8');
   const runtime = fs.readFileSync('public/episode-one.js', 'utf8');
   assert.match(runtime, /const allowJams = cupidEntranceComplete && idiaPlayer\.hasWalked/);
@@ -30,6 +30,7 @@ test('scripted jams wait for play and use a 10% chance per check', () => {
     let jams = 0;
     const jam = () => jams++;
     const rand = () => 12, nepa = false, pedestrians = [];
+    const departureSignals = new Map(), updateDepartureSignals = () => {};
     ${source.slice(source.indexOf('const firstJamDelay'), source.indexOf('    jamTime = 0,'))} jamTime = 0;
     ${source.slice(source.indexOf('function advanceTraffic('), source.indexOf('  function frame(scene,'))}
     ${source.slice(source.indexOf('function update(dt) {', source.indexOf('function jam()')),source.indexOf('    if (nepa) {\n      spawnTimer'))}
@@ -40,7 +41,7 @@ test('scripted jams wait for play and use a 10% chance per check', () => {
     advanceTraffic(.2, null, [], true);
     return [early, jams];
   `);
-  assert.deepEqual(simulate(.0999), [0, 1]);
+  assert.deepEqual(simulate(0), [0, 0]);
   assert.deepEqual(simulate(.10), [0, 0]);
 });
 

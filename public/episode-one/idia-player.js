@@ -1,6 +1,6 @@
 import { createRoofIdleDelay } from './venus-roof-balance.js?v=roof-squat-return-v1';
 import { createRoofKnock } from './roof-knock.js';
-import { createVenusJumpPose } from './venus-jump-pose.js?v=seated-leg-alignment-v1';
+import { createVenusJumpPose } from './venus-jump-pose.js?v=seated-wrist-v1';
 import { createPlayerGamepadInput } from './player-gamepad.js';
 import { createWalkFootsteps } from './walk-footsteps.js';
 import { createVenusProcessionPose } from './venus-procession-pose.js';
@@ -780,9 +780,9 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
       },
       groundIdle: !entranceCamera && !reducedMotion() && levitationBlend < .01, flipProgress, flipDirection, previousFootHeight, departedRoof: wasRiding && !player.ride, toggleSeat, vault: motion.vaulting ? { ...motion.vaulting, target: new THREE.Vector3(motion.vaulting.handTarget.x * street.scale, groundLevel + motion.vaulting.handTarget.y * street.scale, (street.entranceZ - motion.vaulting.handTarget.z) * street.scale) } : null, seat: sittingEdge ? { ...sittingEdge, target: roofPointToWorld(sittingEdge), foldedSupport: sittingEdge.foldedSupport ? roofPointToWorld(sittingEdge.foldedSupport) : null, yaw: Math.PI - sittingEdge.yaw } : null, delta: step, climb: motion.climbing ? { progress: motion.climbing.progress, target: new THREE.Vector3(motion.climbing.handTarget.x * street.scale, groundLevel + motion.climbing.handTarget.y * street.scale, (street.entranceZ - motion.climbing.handTarget.z) * street.scale) } : null, airborne: motion.airborne, jumped: hopped, landed, impactVelocity, surfaceRelativeSpeed, height: motion.footHeight(), riding: Boolean(player.ride), vehicle: player.ride, vy: player.vy, speed: distance / Math.max(step, .001), reverse: player.reverse });
     if (character.jumpPose && flipProgress > 0 && flipProgress < 1) {
-      const turnPhase = THREE.MathUtils.smoothstep(flipProgress, 0, 1);
+      const turnPhase = THREE.MathUtils.smoothstep(flipProgress, .08, .96);
       const turn = turnPhase * Math.PI * (flipDirection === 'back' ? -2 : 2);
-      const pivot = character.height * .46;
+      const pivot = character.height * .42;
       character.motionVisual.rotation.x = turn;
       character.motionVisual.position.y += pivot * (1 - Math.cos(turn));
       character.motionVisual.position.z -= pivot * Math.sin(turn);

@@ -23,7 +23,7 @@ export function createStreetPlayer({
   worldScale = 6.5,
   jumpTuning = {},
 }) {
-  const { lowHeightRatio = .45, highHeightScale = 1, flipSeconds = .48 } = jumpTuning;
+  const { lowHeightRatio = .45, highHeightScale = 1, flipSeconds = .82 } = jumpTuning;
   let upgrade = null, flip = null;
   const cameraScale = 6.5 / (Number.isFinite(worldScale) && worldScale > 0 ? worldScale : 6.5);
   const speedScale = worldScale > 6.5 ? Math.pow(6.5 / worldScale, 0.35) : 1;
