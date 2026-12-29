@@ -1082,7 +1082,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       cut(recess, back, z - d / 2, left, 0, h);
       cut(recess, back, right, z + d / 2, 0, h);
       cut(recess, back, left, right, height, h);
-      // Warm softly lit BBL Clinic reception vestibule (visible through frosted glazing & when doors swing open).
+      // Warm softly lit Quadrupedal Clinic reception vestibule (visible through frosted glazing & when doors swing open).
       cut(inside, back, left, right, 0, height, '#59454E', 9);
       cut(recess, inside, left - 0.05, left + 0.02, 0.27, height, '#4C3A42', 9);
       cut(recess, inside, right - 0.02, right + 0.05, 0.27, height, '#4C3A42', 9);
@@ -2649,6 +2649,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     'L': ['10000', '10000', '10000', '10000', '10000', '10000', '11111'],
     'N': ['10001', '11001', '10101', '10011', '10001', '10001', '10001'],
     'O': ['01110', '10001', '10001', '10001', '10001', '10001', '01110'],
+    'Q': ['01110', '10001', '10001', '10001', '10101', '10010', '01101'],
     'R': ['11110', '10001', '10001', '11110', '10100', '10010', '10001'],
     'S': ['01111', '10000', '10000', '01110', '00001', '00001', '11110'],
     'Y': ['10001', '10001', '01010', '00100', '00100', '00100', '00100'],
@@ -2788,7 +2789,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     const centerY = Math.max(h - .43, 3.18);
     // The street-facing wall runs along the building's Z dimension.
     const width = d, height = .6;
-    const spec = { message: 'BBL Clinic', color: '#FF78BC', palette: ['#FF78BC', '#FFACD6'], speed: 15, phase: 0, light: 5 };
+    const spec = { message: 'Quadrupedal Clinic', color: '#FF78BC', palette: ['#FF78BC', '#FFACD6'], speed: 15, phase: 0, light: 5 };
     box(x + side * .032, centerY - height / 2, z, .065, height, width, '#25252C', 13);
     const front = x - side * .006;
     clinicSignPoint = [front - side * .04, centerY, z];
@@ -2909,7 +2910,8 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     if (shouldYield()) yield;
     umbrella(entranceUmbrellaSpecs[i], i);
   }
-  const chairScale = 0.62;
+  const chairScale = .84, chairHeightScale = .66;
+  const chairSeats = [];
   function moldedPlasticChair(x, z, yaw, color, lift, condition) {
     const cos = Math.cos(yaw), sin = Math.sin(yaw);
     const firstVertex = data.length;
@@ -2922,7 +2924,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
         v -= .65 * back;
         y *= .56;
       }
-      return [chairScale * (u * cos + v * sin), chairScale * y, chairScale * (v * cos - u * sin)];
+      return [chairScale * (u * cos + v * sin), chairHeightScale * y, chairScale * (v * cos - u * sin)];
     }
     const panel = (points, tone = 1) => face(points.map(transform), shade(color, tone));
     function shell(rows) {
@@ -3015,23 +3017,37 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       data[i + 1] += dy;
       data[i + 2] += dz;
     }
-    return [[min[0] + dx, lift, min[2] + dz], [max[0] + dx, max[1] + dy, max[2] + dz]];
+    const point = (u, y, v) => {
+      const [px, py, pz] = transform([u, y, v]);
+      return { x: px + dx, y: py + dy, z: pz + dz };
+    };
+    return {
+      bounds: [[min[0] + dx, lift, min[2] + dz], [max[0] + dx, max[1] + dy, max[2] + dz]],
+      seat: { ...point(0, .46, -.055), yaw, chair: true,
+        approach: point(0, 0, .72),
+        feet: [point(-.14, 0, .47), point(.14, 0, .47)],
+        handSupports: [point(-.279, .665, .081), point(.279, .665, .081)],
+      },
+    };
   }
 
   function placePlasticChairs(x, z, yaw, count = 1, shadeIndex = 0, condition = 'upright') {
     const cream = ['#EADBB9', '#E7D6B2', '#F0E3C6'];
     const corners = [];
+    const floor = pedestrianElevation(x, z);
     for (let i = 0; i < count; i++) {
       // The chairs nest, with the seats a little higher and farther forward at each level.
-      const stackRatio = chairScale / 1.1;
+      const stackRatio = chairHeightScale / 1.1;
       const crooked = i === 0 ? 0 : Math.sin(i * 2.1 + shadeIndex) * .045 * stackRatio;
       const forward = i * .027 * stackRatio;
       const color = condition === 'dirty' || condition === 'buckled' ? '#C8B697' : cream[(shadeIndex + i) % cream.length];
-      corners.push(...moldedPlasticChair(
+      const chair = moldedPlasticChair(
         x + crooked * Math.cos(yaw) + forward * Math.sin(yaw),
         z - crooked * Math.sin(yaw) + forward * Math.cos(yaw),
-        yaw + crooked * 2.4, color, i * .132 * stackRatio, condition,
-      ));
+        yaw + crooked * 2.4, color, floor + i * .132 * stackRatio, condition,
+      );
+      corners.push(...chair.bounds);
+      if (count === 1 && (condition === 'upright' || condition === 'dirty')) chairSeats.push(chair.seat);
     }
     streetPropBoxes.push(canopyBounds(corners, .015));
   }
@@ -7723,6 +7739,21 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   if (shouldYield()) yield;
   const playerNavigation = createStreetNavigation(scale, entranceZ, staticObstacles, vehicleGap);
   if (shouldYield()) yield;
+  function nearbyChair(x, z) {
+    let best = null, distance = .75;
+    for (const seat of chairSeats) {
+      const approach = seat.approach;
+      const gap = Math.hypot(x - approach.x, z - approach.z);
+      if (gap >= distance || !playerNavigation.clear(approach.x, approach.z) ||
+          vehicleGap(approach.x, approach.z) < 0) continue;
+      const from = { x: x * scale, z: (entranceZ - z) * scale };
+      const to = { x: approach.x * scale, z: (entranceZ - approach.z) * scale };
+      if (!playerNavigation.lineClear(from, to, playerNavigation.defaultRadius)) continue;
+      best = { ...seat, feet: seat.feet.map(point => ({ ...point, y: pedestrianElevation(point.x, point.z) })) };
+      distance = gap;
+    }
+    return best;
+  }
   const cupidTraffic = createCupidTraffic(navigation, scale, sample, parkPath, baseYaw, pedClearance);
   function cupidSpawns(count) {
     const chosen = [];
@@ -8706,6 +8737,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     patrolInsideGate,
     vehicleCount,
     pickupPositions,
+    nearbyChair,
     spawn,
     scale,
     entranceZ,

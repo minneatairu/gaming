@@ -86,7 +86,7 @@ test('Authored stall names are preserved from Igùn Street signage without inven
   const dir = buildTacticalDirectory(sampleGeometry, snapshot, { x: 0, z: 60 });
 
   assert.equal(dir.venus.name, 'Venus');
-  assert.equal(dir.clinic.name, 'BBL Clinic');
+  assert.equal(dir.clinic.name, 'Quadrupedal Clinic');
   assert.equal(dir.arch.name, 'Igùn Street Entrance Arch');
   assert.equal(dir.marketStalls.length, 5, 'only signed stalls are listed individually');
   assert.deepEqual(

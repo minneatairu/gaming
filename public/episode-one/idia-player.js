@@ -1,6 +1,6 @@
 import { createRoofIdleDelay } from './venus-roof-balance.js?v=roof-recline-v1';
 import { createRoofKnock, ROOF_DEPARTURE_DELAY } from './roof-knock.js?v=boarding-response-v1';
-import { createVenusJumpPose } from './venus-jump-pose.js?v=staged-vehicle-climb-v1';
+import { createVenusJumpPose } from './venus-jump-pose.js?v=street-chair-seating-v1';
 import { createPlayerGamepadInput } from './player-gamepad.js';
 import { createWalkFootsteps } from './walk-footsteps.js';
 import { createVenusProcessionPose } from './venus-procession-pose.js';
@@ -66,9 +66,13 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
   const roofKnock = createRoofKnock();
   const roofIdle = createRoofIdleDelay();
   let seatRequested = false;
+  let chairSeat = null, standingFromChair = null;
+  const chairPrompt = 'X · Sit in chair';
+  const standPrompt = 'X · Stand up';
   let approachingSeat = false;
   let seatSearchDelay = 0;
   let bubblePeak = 0, gumClipTime = 0, gumPopped = false;
+  const idleBubble = createIdleBubbleVariation();
   let gumIdleTime = 0, gumZoomBlend = 0;
   let levitationBlend = 0, levitationTime = 0, levitationOffset = 0, levitationSpin = 0;
   const gumFocus = new THREE.Vector3();
@@ -94,6 +98,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
   }
 
   function clearInput(preserveGumAudio = false) {
+    idleBubble.restore();
     motion.clearMomentum();
     cameraTravel = 0;
     pollGamepad(false);
@@ -271,6 +276,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
   }
 
   function stop() {
+    chairSeat = standingFromChair = null;
     clearGlints();
     clearInput();
     resetGumZoom();
@@ -324,6 +330,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
   }
 
   async function switchPlayer(key, signal) {
+    chairSeat = standingFromChair = null;
     if (!root.visible || entranceCamera) throw new Error('Player is not ready');
     if (character.variant === key) return;
     const next = await preparePlayer(key);
@@ -567,11 +574,12 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
       if (!event.repeat) mantleRequested = true;
       return;
     }
-    if (event.code === 'KeyX' && character?.jumpPose && motion.player.ride && !event.defaultPrevented) {
+    if (event.code === 'KeyX' && character?.jumpPose && !event.defaultPrevented &&
+        (motion.player.ride || chairSeat || (!motion.airborne && street.nearbyChair?.(motion.player.x, motion.player.z)))) {
       event.preventDefault();
       if (!event.repeat) {
         const vehicle = motion.player.ride;
-        if (street.canSignalDriver(vehicle)) {
+        if (vehicle && street.canSignalDriver(vehicle)) {
           if (roofKnock.press(vehicle, performance.now())) street.signalVehicleDeparture(vehicle, ROOF_DEPARTURE_DELAY);
         } else seatRequested = true;
       }
@@ -598,6 +606,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
   }
 
   function update(delta) {
+    idleBubble.restore();
     const available = allowed();
     if (!available && (requested || status.textContent)) stop();
     if (!canMove()) clearInput();
@@ -638,6 +647,11 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
     const roofBeforeStep = player.ride;
     const steering = ['forward', 'backward', 'left', 'right'].some(key => held.has(key));
     const risingToWalk = Boolean(roofBeforeStep && steering && character.jumpPose?.seated && !jumpRequested);
+    const chairWasOccupied = Boolean(chairSeat);
+    const leavingChair = chairWasOccupied && (steering || jumpRequested || mantleRequested || seatRequested || isEncircled());
+    if (seatRequested && chairWasOccupied && !steering) standingFromChair = chairSeat;
+    if (steering || jumpRequested || mantleRequested || player.ride || motion.airborne || motion.climbing) standingFromChair = null;
+    if (leavingChair || player.ride || motion.airborne || motion.climbing) chairSeat = null;
     const previousFootHeight = motion.footHeight();
     let distance = 0, landed = false, hopped = false, doubleHopped = false, impactVelocity = 0, surfaceRelativeSpeed = 0;
     const count = Math.ceil(step / 0.025);
@@ -660,6 +674,13 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
     if ((seatRequested || knock?.singleTap) && character.jumpPose && player.ride) {
       if (character.jumpPose.seatSelected) toggleSeat = true;
       else approachingSeat = !approachingSeat;
+    }
+    const availableChair = !player.ride && !motion.airborne && !motion.climbing && !isEncircled() &&
+      character.variant === 'B' ? street.nearbyChair?.(player.x, player.z) : null;
+    if (seatRequested && !chairWasOccupied && !steering && !hopped && availableChair) {
+      chairSeat = availableChair;
+      standingFromChair = null;
+      toggleSeat = true;
     }
     seatRequested = false;
     if (!player.ride || steering || hopped || roofKnock.active) approachingSeat = false;
@@ -746,11 +767,13 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
       if (character.idle.time < gumClipTime) { gumPopped = false; bubblePeak = 0; }
       gumClipTime = character.idle.time;
       const size = measureGumBubble(gumTarget);
+      const startsBubble = bubblePeak < GUM_POP_PEAK;
       if (!gumPopped && bubblePeak >= GUM_POP_PEAK && size < bubblePeak * 0.55) {
         onGumSound?.('pop'); gumPopped = true; bubblePeak = size;
       } else {
         bubblePeak = Math.max(bubblePeak, size);
       }
+      if (!gumPopped) idleBubble.apply(gumTarget, size, startsBubble);
       gumIdleTime += step;
     } else {
       gumPopped = false;
@@ -780,14 +803,17 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
     });
     alignShoesToGround();
     if (player.ride && !toggleSeat && !approachingSeat) squatPose?.braceOnRoof?.();
-    const sittingEdge = availableSeat?.distance <= .12 ? availableSeat : null;
+    const sittingEdge = chairSeat ?? standingFromChair ?? (availableSeat?.distance <= .12 ? availableSeat : null);
     if (player.ride && character.jumpPose) {
       status.textContent = approachingSeat ? (availableSeat ? 'X · Cancel walk to edge' : 'Finding a clear seat · X to cancel')
         : character.jumpPose.seatSelected ? 'X · Stand up'
         : motion.canMantle ? 'X · Find a seat · ' + descentPrompt : 'X · Find a seat';
+    } else if (chairSeat || availableChair) {
+      status.textContent = chairSeat ? standPrompt : chairPrompt;
     } else if (character.variant === 'B' && motion.canMantle) {
       status.textContent = mantlePrompt;
-    } else if (status.textContent === mantlePrompt || status.textContent.includes(descentPrompt)) {
+    } else if (status.textContent === mantlePrompt || status.textContent === chairPrompt ||
+        status.textContent === standPrompt || status.textContent.includes(descentPrompt)) {
       status.textContent = '';
     }
     if (roofKnock.active) {
@@ -806,18 +832,19 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
     let playedKnock = false;
     const runningPose = character.jumpPose?.apply({
       running: bipedRun, runDistance: levitationBlend < .01 ? distance * street.scale : 0,
-      onRunStrike: onHeelStrike, standFromSeat: risingToWalk, knock: knock?.time !== undefined ? knock : null,
+      onRunStrike: onHeelStrike, standFromSeat: risingToWalk || Boolean(standingFromChair), knock: knock?.time !== undefined ? knock : null,
       onKnock: (point, strike) => {
         playedKnock = true;
         onRoofKnock?.(root.localToWorld(point), strike);
       },
-      groundIdle: !entranceCamera && !reducedMotion() && levitationBlend < .01, flipProgress, flipDirection, previousFootHeight, departedRoof: wasRiding && !player.ride, toggleSeat, vault: motion.vaulting ? { ...motion.vaulting, target: new THREE.Vector3(motion.vaulting.handTarget.x * street.scale, groundLevel + motion.vaulting.handTarget.y * street.scale, (street.entranceZ - motion.vaulting.handTarget.z) * street.scale) } : null, seat: sittingEdge ? { ...sittingEdge, target: roofPointToWorld(sittingEdge), handSupports: sittingEdge.handSupports.map(roofPointToWorld), foldedSupport: sittingEdge.foldedSupport ? roofPointToWorld(sittingEdge.foldedSupport) : null, yaw: Math.PI - sittingEdge.yaw } : null, delta: step, climb: motion.climbing ? {
+      groundIdle: !entranceCamera && !reducedMotion() && levitationBlend < .01, flipProgress, flipDirection, previousFootHeight, departedRoof: wasRiding && !player.ride, toggleSeat, vault: motion.vaulting ? { ...motion.vaulting, target: new THREE.Vector3(motion.vaulting.handTarget.x * street.scale, groundLevel + motion.vaulting.handTarget.y * street.scale, (street.entranceZ - motion.vaulting.handTarget.z) * street.scale) } : null, seat: sittingEdge ? { ...sittingEdge, target: roofPointToWorld(sittingEdge), handSupports: sittingEdge.handSupports.map(roofPointToWorld), feet: sittingEdge.feet?.map(roofPointToWorld), foldedSupport: sittingEdge.foldedSupport ? roofPointToWorld(sittingEdge.foldedSupport) : null, yaw: Math.PI - sittingEdge.yaw } : null, delta: step, climb: motion.climbing ? {
         progress: motion.climbing.progress,
         target: roofPointToWorld(motion.climbing.handTarget),
         foot: motion.climbing.footTarget ? roofPointToWorld(motion.climbing.footTarget) : null,
         support: motion.climbing.support, lead: motion.climbing.lead,
         descending: motion.climbing.descending,
       } : null, airborne: motion.airborne, jumped: hopped, landed, impactVelocity, surfaceRelativeSpeed, height: motion.footHeight(), riding: Boolean(player.ride), vehicle: player.ride, vy: player.vy, speed: distance / Math.max(step, .001), reverse: player.reverse });
+    if (standingFromChair && !character.jumpPose?.seated) standingFromChair = null;
     if (!playedKnock && knock?.strike != null) {
       onRoofKnock?.(root.position, knock.strike);
     }
@@ -847,7 +874,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
         character.motionVisual.rotation.z += Math.cos(levitationTime * 1.05) * 0.056 * levitationBlend;
       }
     }
-    const seatedGaze = Boolean(player.ride && character.jumpPose?.seatedGazeReady && !roofKnock.active);
+    const seatedGaze = Boolean((player.ride || chairSeat) && character.jumpPose?.seatedGazeReady && !roofKnock.active);
     const traversalOwnsHead = motion.airborne || motion.climbing || (player.ride && !seatedGaze) || landed || character.jumpPose?.recovering;
     if (traversalOwnsHead) headTracker.reset({ immediate: true });
     else if (character.headBone) {
@@ -1003,6 +1030,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
   }
 
   function relocate({ x, z, heading }) {
+    chairSeat = standingFromChair = null;
     clearInput();
     resetGumZoom();
     resetLevitation();
@@ -1027,6 +1055,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
   }
 
   function poseForCinematic(position, yaw, delta, visible = true, walking = false, options = {}) {
+    idleBubble.restore();
     character?.jumpPose?.restore();
     if (options?.processionTime == null) clearProcessionPose();
     else processionPose?.restore();
@@ -1270,6 +1299,7 @@ export function createPlayerPreparer({ THREE, silverEnvMap, createMetalEnvMap, a
           for (let part = node; part && part !== model; part = part.parent) {
             const name = part.name.replace(/[\s_.-]/g, '');
             if (silverAccessory.test(name)) {
+              if (node.isSkinnedMesh) node.frustumCulled = false;
               finish = 'silver';
               if (shoeName.test(name)) shoes.push(node);
               break;
@@ -1290,6 +1320,9 @@ export function createPlayerPreparer({ THREE, silverEnvMap, createMetalEnvMap, a
         for (let part = node; part && part !== model; part = part.parent) {
           const name = part.name.replace(/[\s_.-]/g, '');
           if (silverAccessory.test(name)) {
+            // A cached skinned bounding sphere can lag behind the rooftop pose.
+            // Keep attached accessories subject to normal GPU clipping and depth.
+            if (node.isSkinnedMesh) node.frustumCulled = false;
             if (shoeName.test(name)) shoes.push(node);
             node.material = silver;
             metals.set(node, silver);
@@ -1519,6 +1552,27 @@ export function measureGumBubble(target) {
   if (!target?.scale) return 0;
   const { x, y, z } = target.scale;
   return Math.min(Math.abs(x), Math.abs(y), Math.abs(z));
+}
+
+export function createIdleBubbleVariation(random = Math.random) {
+  let factor = 1, adjustedScale = null;
+  return {
+    apply(target, authoredSize, startsBubble) {
+      if (authoredSize < .2) return;
+      if (startsBubble) factor = random() < .35 ? 1.5 + random() * .3 : 1;
+      if (factor === 1) return;
+      // Ease into the extra volume as the authored bubble inflates.
+      const growth = Math.min(1, (authoredSize - .2) / .55);
+      const multiplier = 1 + (factor - 1) * growth * growth * (3 - 2 * growth);
+      target.scale.multiplyScalar(multiplier);
+      adjustedScale = { scale: target.scale, multiplier };
+    },
+    restore() {
+      if (!adjustedScale) return;
+      adjustedScale.scale.multiplyScalar(1 / adjustedScale.multiplier);
+      adjustedScale = null;
+    },
+  };
 }
 
 // Chromium and Firefox send pinch as small Ctrl-wheel deltas.

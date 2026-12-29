@@ -720,6 +720,9 @@ test('mission briefing stages selected 3D members, keeps traffic active, and gli
   assert.deepEqual(activatedMembers.map(([, { yaw, animation }]) => [yaw, animation]),
     [[-Math.PI / 2, 'walk'], [Math.PI / 2, 'walk']]);
   for (const [id, { position, yaw }] of activatedMembers) {
+    const halfWidth = (camera.position.z - position.z) * Math.tan(camera.fov * Math.PI / 360) * 1280 / 720;
+    assert.ok((position.x - camera.position.x) * Math.sign(yaw) < -halfWidth,
+      `${id} starts completely offscreen on the opposite side from her exit`);
     assert.ok((memberPositions.get(id).x - position.x) * Math.sign(yaw) > 0,
       `${id} advances in the direction she faces`);
   }
@@ -728,8 +731,8 @@ test('mission briefing stages selected 3D members, keeps traffic active, and gli
   const firstLane = memberPositions.get('sb2-2').z;
   const secondLane = memberPositions.get('sb2-4').z;
   assert.ok(Math.abs(firstLane - secondLane) >= 5, 'opposing walks stay in separate lanes');
-  for (let i = 0; i < 35; i++) cinematic.update(0.1);
-  assert.deepEqual(exitedMembers, ['sb2-2', 'sb2-4'], 'both members clear the frame before handoff');
+  for (let i = 0; i < 15; i++) cinematic.update(0.1);
+  assert.deepEqual(exitedMembers, [], 'members are still crossing when the handoff begins');
   assert.ok(posed.at(-1).visible, 'Venus stays for the gameplay handoff');
 
   let handoffResolved = false;
@@ -738,14 +741,19 @@ test('mission briefing stages selected 3D members, keeps traffic active, and gli
   assert.equal(handoffResolved, false);
   for (let i = 0; i < 15; i++) cinematic.update(0.1);
   assert.equal(handoffResolved, true);
-  assert.ok(deactivated > 0, 'temporary 3D characters are cleared at handoff');
+  assert.deepEqual(exitedMembers, [], 'the camera handoff keeps walkers active');
   assert.ok(camera.position.distanceTo(gameplayTargetPose.position) < 0.05);
   assert.ok(controls.target.distanceTo(gameplayTargetPose.target) < 0.05);
   assert.ok(Math.abs(camera.fov - gameplayTargetPose.fov) < 0.05);
   assert.equal(viewOffsets.at(-1), null, 'the mission shot clears the old orbit view offset');
 
-  // Stopping with preservePose keeps Venus in place without snapping.
+  // Stopping with preservePose keeps Venus in place and the walkers moving.
+  const beforeExit = memberPositions.get('sb2-4').x;
   cinematic.stop({ restoreGameplay: false, preservePose: true });
+  cinematic.advanceBriefingDepartures(.1);
+  assert.ok(memberPositions.get('sb2-4').x > beforeExit, 'gameplay continues the same walk');
+  for (let i = 0; i < 100; i++) cinematic.advanceBriefingDepartures(.1);
+  assert.deepEqual(exitedMembers, ['sb2-2', 'sb2-4'], 'walkers are cleared individually after the crossing');
   assert.equal(relocatedCount, 1, 'stop({ preservePose: true }) must not re-relocate Venus');
 
   // Verify igun-street.js exports setCinematicSightline and episode-one.js completes the player entrance camera to prevent a second 360 spin.

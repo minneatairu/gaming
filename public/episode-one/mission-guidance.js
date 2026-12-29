@@ -42,7 +42,7 @@ export const MISSION_OBJECTIVES = {
     id: 'clinic',
     segments: [
       { text: 'Enter the ' },
-      { text: 'BBL Clinic', highlight: true },
+      { text: 'Quadrupedal Clinic', highlight: true },
       { text: '.' },
     ],
   },

@@ -51,7 +51,7 @@ describe('Title rename, Explore removal, pink clinic timer, power-up sizing, cou
     assert.doesNotMatch(episodeScript, /auction-explore/);
   });
 
-  it('colors the BBL clinic timer pink', () => {
+  it('colors the Quadrupedal Clinic timer pink', () => {
     const readout = css.match(/\.bbl-clock-readout\s*\{[^}]*\}/);
     assert.ok(readout);
     assert.match(readout[0], /color:\s*#ff69b4/);

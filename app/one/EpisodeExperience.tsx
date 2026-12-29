@@ -62,15 +62,15 @@ export default function EpisodeExperience() {
       <p id="cupid-performance-notice" role="status" hidden />
       <div id="episode-hud">
         <aside id="episode-stats" aria-label="Episode stats" hidden>
-          <div role="group" id="episode-scene-map" data-tutorial-hud="minimap" title="Open tactical map (M)" aria-label="Top-down map of Igùn Street showing roads, sidewalks, buildings, stalls, entrance arch, Restitution FM, and BBL Clinic">
+          <div role="group" id="episode-scene-map" data-tutorial-hud="minimap" title="Open tactical map (M)" aria-label="Top-down map of Igùn Street showing roads, sidewalks, buildings, stalls, entrance arch, Restitution FM, and Quadrupedal Clinic">
             <canvas id="episode-map-canvas" className="episode-map-canvas" aria-hidden="true" />
-            <button type="button" id="episode-map-clinic" aria-label="Go to BBL Clinic" title="Go to BBL Clinic" hidden>
+            <button type="button" id="episode-map-clinic" aria-label="Go to Quadrupedal Clinic" title="Go to Quadrupedal Clinic" hidden>
               <span className="episode-map-clinic-icon" aria-hidden="true">
                 <svg viewBox="0 0 16 16" fill="none">
                   <path d="M8 3.2v9.6M3.2 8h9.6" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" />
                 </svg>
               </span>
-              <span className="episode-map-clinic-label">BBL Clinic</span>
+              <span className="episode-map-clinic-label">Quadrupedal Clinic</span>
             </button>
             <button type="button" id="episode-map-radio" aria-label="Go to Restitution FM" title="Go to Restitution FM" hidden>
               <span className="episode-map-radio-icon" aria-hidden="true">

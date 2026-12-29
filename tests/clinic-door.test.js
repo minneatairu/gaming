@@ -187,7 +187,7 @@ test('playClinicDoorSound synthesizes distinct Web Audio graphs for door-open, d
   assert.equal(playClinicDoorSound(ctx, {}, 'unknown-cue'), false);
 });
 
-test('BBL clinic cinematic plays door-open, door-bang on first entry, door-open on reveal, and door-close on exit', async () => {
+test('Quadrupedal Clinic cinematic plays door-open, door-bang on first entry, door-open on reveal, and door-close on exit', async () => {
   const THREE = createMockThree();
   const origin = new THREE.Vector3(0, 0, 0);
   const arrival = new THREE.Vector3(10, 0, 0);
@@ -291,7 +291,7 @@ test('BBL clinic cinematic plays door-open, door-bang on first entry, door-open 
 
   // Exiting cinematic keeps the permanent door mounted and closed on the clinic building.
   cinema.exit();
-  assert.equal(permanentDoor.group.parent, world, 'permanent BBL clinic door must remain mounted after cinematic exit');
+  assert.equal(permanentDoor.group.parent, world, 'permanent Quadrupedal Clinic door must remain mounted after cinematic exit');
   assert.equal(permanentDoor.open, 0);
 
   // Verify runtime wiring in episode-one.js.

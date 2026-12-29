@@ -14,6 +14,7 @@ const controls = [
   ['Climb up or down a bus or keke', 'G'],
   ['Front flip', 'Press Space again in the air'],
   ['Backflip', 'Hold S or ↓ and press Space again in the air'],
+  ['Sit in a street chair / stand up', 'X'],
   ['Walk to a clear bus or keke roof edge and sit / return to squat', 'X'],
   ['Quadruped hop / mid-air flip', 'Space', 'Space again in the air'],
   ['Activate power-ups', '1 / 2 / 3', 'Click or tap HUD', 'LB / RB / Y'],

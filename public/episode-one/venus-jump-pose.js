@@ -201,14 +201,14 @@ export function createVenusJumpPose(THREE, root, visual) {
     get seatedGazeReady() { return seatSelected && seatBlend > .96 && stretch < .01; },
     get recovering() { return recovery > 0; },
     apply({ delta, runDistance = 0, running = false, onRunStrike, standFromSeat = false, knock = null, onKnock, groundIdle = false, flipProgress = 0, flipDirection, previousFootHeight = 0, departedRoof = false, toggleSeat = false, vault = null, seat = null, climb = null, airborne, jumped, landed = false, impactVelocity = 0, surfaceRelativeSpeed = 0, height = 0, riding = false, vehicle = null, vy, speed, reverse }) {
-      const eligible = Boolean(seat && riding && !airborne && !climb && speed < .1 && hips && chains.every(c => c.thigh && c.shin && c.foot));
+      const eligible = Boolean(seat && (riding || seat.chair) && !airborne && !climb && speed < .1 && hips && chains.every(c => c.thigh && c.shin && c.foot));
       if (!eligible || standFromSeat) seatSelected = false;
       else if (toggleSeat) seatSelected = !seatSelected;
       const targetSeat = eligible && seatSelected ? 1 : 0;
       seatBlend += (targetSeat - seatBlend) * (1 - Math.exp(-(eligible ? 2 : 14) * delta));
-      if (jumped || airborne || !riding) seatBlend = 0;
+      if (jumped || airborne || (!riding && !seat?.chair)) seatBlend = 0;
       const balance = roofBalance.update(delta, vehicle, riding && !airborne && !climb);
-      if (!targetSeat || knock || jumped || !seat?.handSupports) {
+      if (!targetSeat || knock || jumped || seat?.chair || !seat?.handSupports) {
         stretchWait = null;
         stretch = 0;
       } else if (seatBlend > .96 && balance?.speed > .12) {
@@ -228,7 +228,7 @@ export function createVenusJumpPose(THREE, root, visual) {
         stretchWait = null;
         stretch = Math.max(0, stretch - delta / stretchRelease);
       }
-      if (!targetSeat || knock || jumped || !seat?.handSupports) {
+      if (!targetSeat || knock || jumped || seat?.chair || !seat?.handSupports) {
         crossClock = crossWait = 0;
       } else if (seatBlend > .96) {
         if (!crossWait) {
@@ -263,7 +263,7 @@ export function createVenusJumpPose(THREE, root, visual) {
       const duration = threePoint ? .85 + .15 * threePoint : .28 + intensity * .4;
       const phase = recovery > 0 ? 1 - recovery / duration : 1;
       const absorption = recovery > 0 ? Math.sin(Math.PI * Math.min(1, phase / .28) / 2) * (1 - Math.max(0, (phase - .28) / .72)) : 0;
-      const contact = !airborne && (recovery > 0 || Boolean(roof));
+      const contact = !airborne && (recovery > 0 || Boolean(roof) || (seat?.chair && seatBlend > .01));
       if (!airborne && !contact && !climb) {
         age = 0; peak = height; flightStart = null; planted = null; previousPose.clear();
         if (riding) {
@@ -393,6 +393,7 @@ export function createVenusJumpPose(THREE, root, visual) {
         const lateral = v().set(forward.z, 0, -forward.x);
         root.updateMatrixWorld(true);
         const footRotations = chains.map(c => c.foot.getWorldQuaternion(q()));
+        const ankleHeights = seat.chair ? chains.map(c => Math.max(0, root.worldToLocal(c.foot.getWorldPosition(v())).y)) : null;
         // The pelvis joint is above the seat contact surface. Size its offset
         // in world units so it includes the character's rig scale.
         const { thigh, shin } = chains[0];
@@ -434,8 +435,14 @@ export function createVenusJumpPose(THREE, root, visual) {
             thighDirection.addScaledVector(lateral, -side * .26 * crossWeight);
             shinDirection.addScaledVector(lateral, -side * .18 * crossWeight);
           }
-          aim(c.thigh, c.shin, thighDirection, seatBlend);
-          aim(c.shin, c.foot, shinDirection, seatBlend);
+          if (seat.feet) {
+            const foot = root.worldToLocal(seat.feet[side < 0 ? 0 : 1].clone());
+            foot.y += ankleHeights[i];
+            reachPoint(c.thigh, c.shin, c.foot, foot, forward.clone(), seatBlend);
+          } else {
+            aim(c.thigh, c.shin, thighDirection, seatBlend);
+            aim(c.shin, c.foot, shinDirection, seatBlend);
+          }
           // Keep the heel's authored pitch as the shin swings under the knee.
           root.updateMatrixWorld(true);
           const footRotation = c.foot.parent.getWorldQuaternion(q()).invert().multiply(footRotations[i]);
@@ -473,7 +480,8 @@ export function createVenusJumpPose(THREE, root, visual) {
           const side = lateral.clone().multiplyScalar(sideIndex === 0 ? -1 : 1);
           const palm = root.worldToLocal(seat.handSupports[sideIndex].clone());
           const striking = chain === knockingArm;
-          const fingers = seatedForward.clone().multiplyScalar(.35).addScaledVector(side, .8).normalize();
+          const fingers = seatedForward.clone().multiplyScalar(seat.chair ? 1 : .35)
+            .addScaledVector(side, seat.chair ? .08 : .8).normalize();
           const wrist = palm.clone().addScaledVector(fingers, -thighLength * .09);
           // Put the palm over its contact marker with enough height for its thickness.
           wrist.y += thighLength * (.09 + (striking ? roofKnockLift(knock.time) : 0));
