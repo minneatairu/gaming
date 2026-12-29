@@ -20,10 +20,10 @@ test('two taps produce exactly two contact frames even if pressed again during t
   assert.equal(knock.active, false);
 });
 
-test('a single tap stands up and leaving the vehicle cancels pending strikes', () => {
+test('a single tap is reported to the seat controls and leaving the vehicle cancels pending strikes', () => {
   const bus = {}, knock = createRoofKnock();
   knock.press(bus, 10);
-  assert.deepEqual(knock.update(bus, 361, .01), { stand: true });
+  assert.deepEqual(knock.update(bus, 461, .01), { singleTap: true });
   knock.press(bus, 400);
   knock.press(bus, 500);
   assert.equal(knock.update(null, 600, .5), null);
@@ -69,5 +69,47 @@ test('a second roof knock queues departures for parked buses and kekes', async (
     assert.ok(vehicle.z < 30);
     assert.equal(plannedX, scenery ? 23.1 : collector ? 4.35 : 3.45);
     assert.equal(vehicle.heldForPickup, false);
+  }
+});
+
+test('the gameplay X handler signals a bus or keke even without an available seat', async () => {
+  const { readFileSync } = await import('node:fs');
+  const source = readFileSync(new URL('../public/episode-one/idia-player.js', import.meta.url), 'utf8');
+  const keyStart = source.indexOf("    if (event.code === 'KeyX'");
+  const updateStart = source.indexOf('    const signalVehicle = !hopped');
+  const simulate = new Function('createRoofKnock', 'type', `
+    const player = { ride: { type } };
+    const motion = { player };
+    const character = { jumpPose: { seatSelected: false } };
+    const roofKnock = createRoofKnock();
+    let approachingSeat = false, seatRequested = false, time = 0, departureCount = 0;
+    const performance = { now: () => time };
+    const street = {
+      canSignalDriver: vehicle => vehicle === player.ride,
+      signalVehicleDeparture: vehicle => { if (vehicle === player.ride) departureCount++; },
+    };
+    function press(repeat = false) {
+      const event = { code: 'KeyX', repeat, preventDefault() {} };
+      ${source.slice(keyStart, source.indexOf("    if (event.code === 'Space')", keyStart))}
+    }
+    function update(step) {
+      const hopped = false, steering = false;
+      ${source.slice(updateStart, source.indexOf('    const availableSeat =', updateStart))}
+    }
+    press();
+    time = 250;
+    press(true);
+    update(.025);
+    if (roofKnock.active || approachingSeat) throw new Error('repeat triggered an action');
+    time = 400;
+    press();
+    for (let frame = 0; frame < 24; frame++) {
+      time += 25;
+      update(.025);
+    }
+    return { departureCount, approachingSeat };
+  `);
+  for (const type of ['bus', 'keke']) {
+    assert.deepEqual(simulate(createRoofKnock, type), { departureCount: 1, approachingSeat: false });
   }
 });

@@ -8631,6 +8631,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     sendCashVehicleToClinic,
     toggleCashVehicleStop,
     canSignalDriver, signalVehicleDeparture,
+    hasPendingDeparture: vehicle => departureSignals.has(vehicle),
     goldenBallVehicleApproach: () => spotInFrontOfVehicle(collectionVehicle),
     collectionVehicleType,
     carriesGoldenBalls: vehicle => vehicle === collectionVehicle,
