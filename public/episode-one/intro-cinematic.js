@@ -134,6 +134,8 @@ const BRIEFING_MEMBER_IDS = ['sb2-venus', 'sb2-2', 'sb2-3', 'sb2-4', 'sb2-7'];
 const BRIEFING_NAME_DELAY = 0.58;
 const BRIEFING_BIKE_SPEED = 17;
 const BRIEFING_BIKE_GREETING_SECONDS = 1.35;
+const BRIEFING_DISMOUNT_START = .30;
+const BRIEFING_DISMOUNT_DURATION = .95;
 
 function clamp01(value) {
   return Math.max(0, Math.min(1, value));
@@ -629,6 +631,8 @@ export function createIntroCinematic({
   let briefingBikes = [];
   let briefingRevealCount = 0;
   let briefingMembersReady = false;
+  let briefingVenusBike = null;
+  let pendingBriefingHandoff = null;
   let briefingBikeUnit = null;
   let briefingNameCuePlayed = false;
   let briefingToken = 0;
@@ -641,6 +645,7 @@ export function createIntroCinematic({
   const prevVenusPos = vec();
   const briefingVenusPos = vec();
   const briefingGazeTarget = vec();
+  const briefingRiderPosition = vec();
   let briefingGate = { x: 0, z: -11 };
   const desiredCam = vec();
   const desiredTarget = vec();
@@ -1348,6 +1353,9 @@ export function createIntroCinematic({
   }
 
   function clearBriefingBikes() {
+    player?.clearBriefingRidePose?.();
+    briefingVenusBike = null;
+    pendingBriefingHandoff = null;
     for (const group of briefingBikes) {
       if (!group.exited) {
         group.audio?.stop();
@@ -1386,10 +1394,11 @@ export function createIntroCinematic({
     const vp = typeof viewport === 'function' ? viewport() : null;
     const width = vp?.width || 1280, height = vp?.height || 720;
     const leader = briefingSlots.find(slot => slot.id === 'sb2-venus');
-    if (!departuresOnly) {
+    const venusRiding = briefingVenusBike && !briefingVenusBike.venusDismounted && !briefingVenusBike.exited;
+    if (!departuresOnly && !venusRiding) {
       if (leader && briefingTime >= leader.enteredAt) {
-        const elapsed = briefingTime - leader.enteredAt, walking = !reduced() && elapsed < .85;
-        const x = leader.x - (reduced() ? 0 : 5 * (1 - clamp01(elapsed / .85)));
+        const elapsed = briefingTime - leader.enteredAt, walking = !briefingVenusBike?.venusDismounted && !reduced() && elapsed < .85;
+        const x = leader.x - (walking ? 5 * (1 - clamp01(elapsed / .85)) : 0);
         const y = ground + (street?.elevation?.(slotPosScratch.set(x, ground, leader.z)) ?? 0);
         leader.position ??= vec();
         leader.position.set(x, y, leader.z);
@@ -1398,7 +1407,9 @@ export function createIntroCinematic({
         if (!walking || elapsed >= BRIEFING_NAME_DELAY) {
           revealBriefingName(leader, slotPosScratch.set(x, y + h * .08, leader.z), width, height);
         }
-      } else player?.poseForCinematic?.(briefingVenusPos, Math.PI, delta, false, false);
+      } else player?.poseForCinematic?.(briefingVenusPos, Math.PI, delta, Boolean(briefingVenusBike?.venusDismounted), false);
+    } else if (!departuresOnly && !briefingVenusBike.active) {
+      player?.poseForCinematic?.(briefingVenusPos, Math.PI, delta, false, false);
     }
 
     for (const group of briefingBikes) {
@@ -1406,7 +1417,7 @@ export function createIntroCinematic({
       if (group.exited || (departuresOnly && !group.active)) continue;
       if (!group.bike && !departuresOnly && briefingMembersReady &&
           slots.some(slot => briefingTime >= slot.enteredAt)) {
-        const bike = briefingMotorcycle.create(THREE, slots.length, briefingBikeUnit ?? h, lane);
+        const bike = briefingMotorcycle.create(THREE, slots.length + Number(group === briefingVenusBike), briefingBikeUnit ?? h, lane);
         group.bike = bike;
         // Keep the bikes on the camera side of standing Venus during the crossing.
         group.z = briefingVenusPos.z + h * (.52 + lane * .48);
@@ -1484,6 +1495,29 @@ export function createIntroCinematic({
       if (!reduced()) {
         group.audio ??= createBriefingBikeAudio?.();
         group.audio?.update(x, y + bike.unit * .45, z, speed / topSpeed);
+      }
+      if (group === briefingVenusBike && !group.venusDismounted) {
+        const fit = bike.seats[slots.length];
+        const elapsed = group.greetingTime ?? 0;
+        const dismount = reduced() ? 1 : smoothstep(BRIEFING_DISMOUNT_START,
+          BRIEFING_DISMOUNT_START + BRIEFING_DISMOUNT_DURATION, elapsed);
+        const standX = leader?.x ?? briefingVenusPos.x;
+        const standZ = leader?.z ?? briefingVenusPos.z;
+        const standY = ground + (street?.elevation?.({ x: standX, z: standZ }) ?? 0);
+        const stand = slotPosScratch.set(standX, standY, standZ);
+        const ride = briefingRiderPosition.set(x, y, z).lerp(stand, dismount);
+        const rideYaw = lerp(yaw, Math.PI, dismount);
+        if (dismount >= 1 || !player.poseForBriefingMotorcycle(ride, rideYaw, briefingMotorcycle.pose, fit, bike.unit, dismount)) {
+          group.venusDismounted = true;
+          player.poseForCinematic?.(stand, Math.PI, 0, true, false);
+          if (leader) {
+            leader.position ??= vec();
+            leader.position.copy(stand);
+            leader.yaw = Math.PI;
+          }
+        } else if (!departuresOnly && leader && briefingTime >= leader.enteredAt) {
+          revealBriefingName(leader, briefingGazeTarget.set(x + direction * fit.seat[2] * bike.unit, y + h * .15, z), width, height);
+        }
       }
       const venus = leader?.position ?? briefingVenusPos;
       briefingGazeTarget.set(venus.x, venus.y + h * 1.7, venus.z);
@@ -1725,10 +1759,15 @@ export function createIntroCinematic({
     });
     const riders = briefingSlots.filter(slot => slot.id !== 'sb2-venus');
     if (briefingMotorcycle) {
-      for (let i = 0; i < riders.length; i += briefingMotorcycle.capacity) {
+      const ridesWithVenus = ids.length > 1 && typeof player?.poseForBriefingMotorcycle === 'function';
+      for (let i = 0; i < riders.length;) {
         const lane = briefingBikes.length;
-        briefingBikes.push({ slots: riders.slice(i, i + briefingMotorcycle.capacity),
-          lane, direction: lane % 2 ? -1 : 1, travel: 0 });
+        const carriesVenus = ridesWithVenus && lane === 0;
+        const count = briefingMotorcycle.capacity - Number(carriesVenus);
+        const group = { slots: riders.slice(i, i + count), lane, direction: lane % 2 ? -1 : 1, travel: 0 };
+        briefingBikes.push(group);
+        if (carriesVenus) briefingVenusBike = group;
+        i += count;
       }
     }
     const token = briefingToken;
@@ -1752,6 +1791,10 @@ export function createIntroCinematic({
   function beginHandoff(onComplete) {
     if (!active) {
       beginBriefing();
+    }
+    if (briefingVenusBike && !briefingVenusBike.venusDismounted && !briefingVenusBike.exited && !reduced()) {
+      pendingBriefingHandoff = { onComplete, deadline: briefingTime + 5 };
+      return lastSnapshot;
     }
     mode = 'handoff';
     for (const slot of briefingSlots) if (slot.label) delete slot.label.dataset.visible;
@@ -1779,6 +1822,19 @@ export function createIntroCinematic({
     if (mode === 'briefing') {
       briefingTime += delta;
       const snap = evaluateBriefing(delta);
+      if (pendingBriefingHandoff && (briefingVenusBike.venusDismounted ||
+          briefingVenusBike.exited || briefingTime >= pendingBriefingHandoff.deadline)) {
+        const { onComplete } = pendingBriefingHandoff;
+        pendingBriefingHandoff = null;
+        if (!briefingVenusBike.venusDismounted) {
+          briefingVenusBike.exited = true;
+          briefingVenusBike.audio?.stop();
+          briefingVenusBike.bike?.dispose();
+          for (const slot of briefingVenusBike.slots) resolveEnsemble()?.deactivateMember?.(slot.id);
+          player?.clearBriefingRidePose?.();
+        }
+        return beginHandoff(onComplete);
+      }
       lastPhase = snap.phase;
       lastSubshot = snap.subshot;
       emit(snap);

@@ -1054,7 +1054,28 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
     processionPose = null;
   }
 
+  let briefingRidePose = null;
+  function clearBriefingRidePose() {
+    briefingRidePose?.();
+    briefingRidePose = null;
+  }
+
+  function poseForBriefingMotorcycle(position, yaw, pose, fit, unit, dismount = 0) {
+    if (!character || character.variant !== 'B') return false;
+    if (!briefingRidePose) {
+      poseForCinematic(position, yaw, 0);
+      character.mixer.stopAllAction();
+      briefingRidePose = pose(THREE, root, character.visual, fit, unit);
+      if (!briefingRidePose) return false;
+    }
+    root.position.copy(position);
+    root.rotation.y = yaw;
+    if (dismount > 0) briefingRidePose.blendOut?.(dismount);
+    return true;
+  }
+
   function poseForCinematic(position, yaw, delta, visible = true, walking = false, options = {}) {
+    clearBriefingRidePose();
     idleBubble.restore();
     character?.jumpPose?.restore();
     if (options?.processionTime == null) clearProcessionPose();
@@ -1197,7 +1218,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
 
   return {
     clearProcessionPose,
-    start, stop, update, switchPlayer, preparePlayer, relocate, poseForCinematic, clearInput, followCamera, getGameplayCameraPose, facePosition, triggerJump, completeEntranceCamera,
+    start, stop, update, switchPlayer, preparePlayer, relocate, poseForCinematic, poseForBriefingMotorcycle, clearBriefingRidePose, clearInput, followCamera, getGameplayCameraPose, facePosition, triggerJump, completeEntranceCamera,
     get footprint() { return character?.footprint; },
     get variant() { return character?.variant; },
     get height() { return character?.height ?? PLAYER_HEIGHT; },
