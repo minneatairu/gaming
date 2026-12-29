@@ -9,10 +9,13 @@ export function createChapterTimer({ durationSeconds = CHAPTER_ONE_TIME_LIMIT_SE
     get remaining() { return Math.max(0, duration - elapsed); },
     get elapsed() { return elapsed; },
     start() { if (state !== 'idle') return false; state = 'running'; return true; },
-    advance(delta) {
+    advance(delta, onTick) {
       if (state !== 'running' || !Number.isFinite(delta) || delta <= 0) return false;
+      const previousSecond = Math.ceil(duration - elapsed);
       elapsed = Math.min(duration, elapsed + delta);
       if (duration - elapsed <= 1e-8) { elapsed = duration; state = 'expired'; return true; }
+      const second = Math.ceil(duration - elapsed);
+      if (second <= 10 && second < previousSecond) onTick?.(second);
       return false;
     },
     complete() { if (state === 'expired') return false; state = 'completed'; return true; },

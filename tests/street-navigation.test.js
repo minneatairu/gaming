@@ -118,6 +118,15 @@ test('a recessed veranda stays connected through its opening while its wall and 
     assert.deepEqual(navigation.waypoint(outside, inside), inside);
     assert.deepEqual(navigation.waypoint(inside, outside), outside);
   }
+  const aroundScreen = toWorld(1.65, .5), behindScreen = toWorld(2.55, .5);
+  assert.equal(navigation.canWalk(behindScreen, aroundScreen), false);
+  let position = aroundScreen;
+  for (let i = 0; i < 8 && position !== behindScreen; i++) {
+    const next = navigation.waypoint(position, behindScreen);
+    assert.ok(navigation.canWalk(next, position));
+    position = next;
+  }
+  assert.deepEqual(position, behindScreen);
   assert.equal(navigation.clear(2.05, .5), false);
   assert.equal(navigation.clear(3.55, 1.25), false);
   const { positions } = navigation.floor(0);

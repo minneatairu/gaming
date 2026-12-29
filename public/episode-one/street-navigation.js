@@ -32,7 +32,7 @@ export function createStreetNavigation(scale, entranceZ, obstacles, vehicleGap) 
   }
   function canWalk(next, from) {
     const { x, z } = local(next);
-    if (!clear(x, z)) return false;
+    if (!clear(x, z) || (from && !lineClear(from, next, defaultRadius))) return false;
     const gap = vehicleGap(x, z);
     if (gap >= 0) return true;
     if (!from) return false;
@@ -69,7 +69,8 @@ export function createStreetNavigation(scale, entranceZ, obstacles, vehicleGap) 
     for (const i of cells) {
       for (const d of directions) {
         const n = i + d;
-        if (!reachable[n] && clear(xAt(n), zAt(n))) {
+        if (!reachable[n] && clear(xAt(n), zAt(n)) &&
+            clear((xAt(i) + xAt(n)) / 2, (zAt(i) + zAt(n)) / 2)) {
           reachable[n] = 1;
           cells.push(n);
         }
@@ -138,11 +139,11 @@ export function createStreetNavigation(scale, entranceZ, obstacles, vehicleGap) 
       b = local(target);
     const distance = Math.hypot(b.x - a.x, b.z - a.z);
     const steps = Math.ceil(distance * 4);
-    let blocked = false;
-    for (let i = 1; i <= steps; i++) {
+    let blocked = !lineClear(from, target, defaultRadius);
+    for (let i = 1; !blocked && i <= Math.min(16, steps); i++) {
       const x = a.x + ((b.x - a.x) * i) / steps,
         z = a.z + ((b.z - a.z) * i) / steps;
-      if (!clear(x, z) || (i <= 16 && vehicleGap(x, z) < 0.16)) {
+      if (vehicleGap(x, z) < .16) {
         blocked = true;
         break;
       }
@@ -164,7 +165,8 @@ export function createStreetNavigation(scale, entranceZ, obstacles, vehicleGap) 
       if (i === goal) break;
       for (const d of directions) {
         const n = i + d;
-        if (!reachable[n] || previous[n]) continue;
+        if (!reachable[n] || previous[n] ||
+            !clear((xAt(i) + xAt(n)) / 2, (zAt(i) + zAt(n)) / 2)) continue;
         const x = xAt(n),
           z = zAt(n);
         if (Math.abs(x - a.x) < 10 && Math.abs(z - a.z) < 10 && vehicleGap(x, z) < 0.16) continue;
@@ -172,13 +174,27 @@ export function createStreetNavigation(scale, entranceZ, obstacles, vehicleGap) 
         queue.push(n);
       }
     }
-    while (previous[best] !== start) best = previous[best];
-    return point(best);
+    // Route back to the furthest waypoint reachable from the exact position,
+    // which can be off-grid at a doorway. Never aim across a wall to snap to a cell.
+    for (let cell = best; ; cell = previous[cell]) {
+      const next = point(cell);
+      const dx = xAt(cell) - a.x, dz = zAt(cell) - a.z;
+      const samples = Math.ceil(Math.hypot(dx, dz) * 4);
+      let hasTraffic = false;
+      for (let i = 1; i <= Math.min(samples, 16); i++) {
+        if (vehicleGap(a.x + dx * i / samples, a.z + dz * i / samples) < .16) {
+          hasTraffic = true;
+          break;
+        }
+      }
+      if (!hasTraffic && lineClear(from, next, defaultRadius)) return next;
+      if (cell === start) return from;
+    }
   }
   function lineClear(from, target, radius = 0.7) {
     const a = local(from), b = local(target);
     const distance = Math.hypot(b.x - a.x, b.z - a.z);
-    const steps = Math.max(1, Math.ceil(distance * 4));
+    const steps = Math.max(1, Math.ceil(distance * 12));
     for (let i = 1; i <= steps; i++) {
       const t = i / steps;
       if (!clear(a.x + (b.x - a.x) * t, a.z + (b.z - a.z) * t, radius)) return false;
@@ -220,5 +236,5 @@ export function createStreetNavigation(scale, entranceZ, obstacles, vehicleGap) 
     }
     return smooth;
   }
-  return { defaultRadius, clear, overlapDepth, canWalk, floor, patrol, waypoint, cinematicRoute, mapPosition, vehicleMarker, local };
+  return { defaultRadius, clear, overlapDepth, canWalk, floor, patrol, waypoint, lineClear, cinematicRoute, mapPosition, vehicleMarker, local };
 }

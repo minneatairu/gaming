@@ -1,6 +1,6 @@
 import { createRoofIdleDelay } from './venus-roof-balance.js?v=roof-recline-v1';
 import { createRoofKnock, ROOF_DEPARTURE_DELAY } from './roof-knock.js?v=boarding-response-v1';
-import { createVenusJumpPose } from './venus-jump-pose.js?v=articulated-flip-v1';
+import { createVenusJumpPose } from './venus-jump-pose.js?v=venus-run-v1';
 import { createPlayerGamepadInput } from './player-gamepad.js';
 import { createWalkFootsteps } from './walk-footsteps.js';
 import { createVenusProcessionPose } from './venus-procession-pose.js';
@@ -694,6 +694,10 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
       }
     }
 
+    const bipedRun = character.variant === 'B' && player.running && !player.reverse &&
+      !motion.airborne && !motion.climbing && !player.ride && !landed &&
+      !character.jumpPose?.recovering && levitationBlend < .01 && Boolean(character.jumpPose);
+
     if (character.variant === 'Q' && motion.airborne) {
       character.casualChew?.stop();
       character.walk?.stop();
@@ -708,7 +712,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
       character.idle?.stop();
       character.walk?.setEffectiveTimeScale(character.variant === 'Q'
         ? THREE.MathUtils.clamp(distance / step / (5.5 * character.height / street.scale / 5.4) * 0.75, 0.25, 2.5)
-        : (player.running ? 1.8 : 1) * (player.reverse ? -1 : 1)).play();
+        : (player.running && !bipedRun ? 1.8 : 1) * (player.reverse ? -1 : 1)).play();
     } else {
       character.casualChew?.stop();
       character.hop?.stop();
@@ -726,7 +730,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
     character.mixer.update(character.variant === 'B' && (motion.airborne || motion.climbing || (character.jumpPose?.recovering && distance < .001)) ? 0 : step * tranceScale);
     if (landed && ['B', 'Q'].includes(character.variant) && levitationBlend <= 0.2) onHeelStrike?.();
     else emitWalkFootsteps(previousWalkTime, step * tranceScale,
-      ['B', 'Q'].includes(character.variant) && distance > 0 && !motion.airborne && levitationBlend <= 0.2);
+      ['B', 'Q'].includes(character.variant) && !bipedRun && distance > 0 && !motion.airborne && levitationBlend <= 0.2);
     const gumTarget = character.gumBone ?? character.gumMesh;
     if (character.variant === 'B' && gumTarget && distance < 0.001 && !motion.airborne && !isEncircled() && character.idle?.isRunning()) {
       if (character.idle.time < gumClipTime) { gumPopped = false; bubblePeak = 0; }
@@ -786,7 +790,9 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
       (street.entranceZ - point.z) * street.scale,
     );
     let playedKnock = false;
-    character.jumpPose?.apply({ standFromSeat: risingToWalk, knock: knock?.time !== undefined ? knock : null,
+    const runningPose = character.jumpPose?.apply({
+      running: bipedRun, runDistance: levitationBlend < .01 ? distance * street.scale : 0,
+      onRunStrike: onHeelStrike, standFromSeat: risingToWalk, knock: knock?.time !== undefined ? knock : null,
       onKnock: (point, strike) => {
         playedKnock = true;
         onRoofKnock?.(root.localToWorld(point), strike);
@@ -795,7 +801,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
     if (!playedKnock && knock?.strike != null) {
       onRoofKnock?.(root.position, knock.strike);
     }
-    if (!motion.airborne && !character.jumpPose?.seated && (character.jumpPose?.recovering || player.ride)) alignShoesToGround();
+    if (!motion.airborne && !character.jumpPose?.seated && (runningPose || character.jumpPose?.recovering || player.ride)) alignShoesToGround();
     if (character.variant === 'Q') {
       if (hopped) character.squash.set(0.8, 1.28, 0.8);
       if (doubleHopped) { character.spin = 0; character.spinning = true; }
@@ -903,7 +909,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
   function followCamera(step) {
     syncMotionHeight();
     const view = motion.camera(step);
-    const fov = THREE.MathUtils.radToDeg(2 * Math.atan(284 / (motion.perspective === 'third' ? 570 : 650)));
+    const fov = THREE.MathUtils.radToDeg(2 * Math.atan(284 / (motion.perspective === 'third' ? 570 : 650))) + 35 * (view.tight ?? 0);
     if (camera.fov !== fov) {
       camera.fov = fov;
       camera.updateProjectionMatrix();
@@ -915,7 +921,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
       -Math.cos(view.yaw) * Math.cos(view.pitch)).multiplyScalar(reach).add(followPos);
 
     const chewing = character?.variant === 'B' && character?.gumMesh &&
-      !motion.airborne && !entranceCamera && !isEncircled() && !reducedMotion() &&
+      !view.tight && !motion.airborne && !entranceCamera && !isEncircled() && !reducedMotion() &&
       gumIdleTime >= GUM_ZOOM_DELAY;
     const targetBlend = chewing ? 1 : 0;
     const blendRate = chewing ? 3.2 : 7.5;
@@ -957,7 +963,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
     const view = typeof motion.cameraPose === 'function'
       ? motion.cameraPose([], scaledHeight)
       : motion.camera(0);
-    const fov = THREE.MathUtils.radToDeg(2 * Math.atan(284 / (motion.perspective === 'third' ? 570 : 650)));
+    const fov = THREE.MathUtils.radToDeg(2 * Math.atan(284 / (motion.perspective === 'third' ? 570 : 650))) + 35 * (view.tight ?? 0);
     const position = new THREE.Vector3(
       view.x * street.scale,
       groundLevel + view.y * street.scale,

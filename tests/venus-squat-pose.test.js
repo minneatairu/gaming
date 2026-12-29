@@ -314,3 +314,24 @@ test('front and back flips draw the heels close to the hips before opening for c
     assert.equal(root.quaternion.x, 0);
   }
 });
+
+test('Venus running alternates foot contacts and restores the authored pose', () => {
+  const { root, character, bones } = buildVenusBipedRig();
+  const pose = createVenusJumpPose(THREE_STUB, root, character.motionVisual);
+  const originalShin = bones.shinL.quaternion.clone();
+  let strikes = 0;
+  const footGaps = [];
+  for (let frame = 0; frame < 60; frame++) {
+    pose.restore();
+    assert.equal(pose.apply({
+      delta: 1 / 60, speed: 4.5, running: true, runDistance: 4.5 / 60,
+      onRunStrike: () => strikes++,
+    }), true);
+    root.updateMatrixWorld();
+    footGaps.push(bones.footL.getWorldPosition(new Vector3()).y - bones.footR.getWorldPosition(new Vector3()).y);
+  }
+  assert.ok(Math.max(...footGaps) > .1 && Math.min(...footGaps) < -.1);
+  assert.ok(strikes >= 4 && strikes <= 6);
+  pose.restore();
+  assert.deepEqual(bones.shinL.quaternion, originalShin);
+});

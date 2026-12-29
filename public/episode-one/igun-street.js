@@ -1,7 +1,7 @@
 import { placeRearParking } from './rear-parking.js';
 import { createCupidTraffic } from './cupid-traffic.js?v=horn-yield-v1';
-import { createStreetPlayer } from './street-player.js?v=seat-hand-clearance-v1';
-import { createStreetNavigation } from './street-navigation.js?v=architecture-collision-v1';
+import { createStreetPlayer } from './street-player.js?v=veranda-routing-v1';
+import { createStreetNavigation } from './street-navigation.js?v=veranda-routing-v1';
 
 // Environment pass adapted from Igun Street Two Salon Posters.
 // The street faces +Z. Three's default camera faces -Z, so reflect Z on entry.
@@ -4368,6 +4368,47 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       mid = point(0.5, 0.5, -0.018);
     for (let i = 0; i < inner.length; i++) face([mid, inner[i], inner[(i + 1) % inner.length]], DARK, 5);
   }
+  // Bake exterior fittings into the shared body meshes, including their existing warp.
+  const wornSteel = '#666a60', darkSteel = '#343b37', treadRubber = '#282b28';
+  function hardwarePath(points, radius, color = wornSteel) {
+    for (let i = 1; i < points.length; i++) rod(points[i - 1], points[i], radius, color, data, 6);
+  }
+  function sideGrip(x, y, z, rise, run, offset) {
+    const a = [x, y, z], b = [x, y + rise, z + run];
+    hardwarePath([a, [x + offset, y + rise * .12, z + run * .12],
+      [x + offset, y + rise * .88, z + run * .88], b], .019);
+    for (const [px, py, pz] of [a, b]) box(px, py - .025, pz, .021, .05, .048, darkSteel, 7);
+  }
+  function entryTread(x, y, z, width, length) {
+    box(x, y, z, width, .058, length, darkSteel, 7);
+    box(x, y + .058, z, width * .9, .01, length * .94, treadRubber, 7);
+    for (let row = -1; row <= 1; row++) {
+      box(x, y + .068, z + row * length * .25, width * .84, .009, .017, wornSteel, 6);
+    }
+  }
+  function tailpipe(x, y, z, radius) {
+    const ring = (r, depth, i) => [
+      x + Math.cos(i * PI / 4) * r, y + Math.sin(i * PI / 4) * r, z + depth,
+    ];
+    for (let i = 0; i < 8; i++) {
+      const j = i + 1, outer = radius, inner = radius * .72;
+      face([ring(outer, -.29, i), ring(outer, -.29, j), ring(outer, 0, j), ring(outer, 0, i)], '#47443b', 7);
+      face([ring(outer, 0, i), ring(outer, 0, j), ring(inner, 0, j), ring(inner, 0, i)], '#726b59', 7);
+      face([ring(inner, 0, i), ring(inner, 0, j), ring(inner, -.065, j), ring(inner, -.065, i)], '#292523');
+    }
+    face(Array.from({ length: 8 }, (_, i) => ring(radius * .72, -.065, i)), '#171715');
+  }
+  function wheelLip(side, x, y, z, radius, width, paint) {
+    const point = (i, inset, r) => {
+      const angle = PI * i / 14;
+      return [side * (x - inset), y + r * Math.sin(angle), z + r * Math.cos(angle)];
+    };
+    for (let i = 0; i < 14; i++) {
+      const j = i + 1;
+      face([point(i, 0, radius), point(j, 0, radius), point(j, 0, radius + .034), point(i, 0, radius + .034)], paint, 7);
+      face([point(i, 0, radius), point(i, width, radius), point(j, width, radius), point(j, 0, radius)], treadRubber, 7);
+    }
+  }
   const BUS_ROOF_HEIGHT = 2.2;
   const BUS_FLOOR_HEIGHT = 0.465;
   function* bus(c, lit, doorsClosed = false) {
@@ -4635,8 +4676,14 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
         lights.push({ p: [s * 0.73, 0.757, rear + 0.042], kind: 3 });
       }
     }
-    roundedBox(0, 0.4, -1.985, 1.84, 0.16, 0.14, 0.045, '#343936', 7);
-    roundedBox(0, 0.4, rear + 0.025, 1.84, 0.16, 0.105, 0.035, '#343936', 7);
+    roundedBox(0, 0.36, -1.985, 1.84, 0.20, 0.19, 0.048, darkSteel, 7);
+    roundedBox(0, 0.36, rear + 0.025, 1.84, 0.20, 0.144, 0.043, darkSteel, 7);
+    for (const z of [-2.074, rear + .092]) box(0, .455, z, 1.62, .04, .015, treadRubber, 7);
+    tailpipe(.57, .29, rear + .074, .044);
+    entryTread(-.88, .31, .02, .29, .77);
+    sideGrip(-.932, .98, da - .047, .43, 0, -.059);
+    sideGrip(-.932, 1.22, db + .055, .32, 0, -.054);
+    if (doorsClosed) sideGrip(-.942, 1.105, .075, 0, .19, -.052);
     // Recessed grille, louvers, glass wipers, door seals and rubber side mouldings.
     rect(0, 0.77, 0.71, 0.22, 0.043, '#171c1d');
     for (let i = 0; i < 5; i++) rect(0, 0.69 + i * 0.042, 0.66, 0.012, 0.057, '#656b68', 6);
@@ -4674,15 +4721,10 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
           '#633326',
         );
       }
-      for (const z of [-1.22, 1.23]) {
-        let pts = [];
-        for (let i = 0; i <= 24; i++) {
-          let t = (i * PI) / 24;
-          pts.push([xx, 0.39 + 0.455 * Math.sin(t), z + 0.455 * Math.cos(t)]);
-        }
-        trimPath(pts, 0.019, '#292d29');
-      }
-      roundedBox(sideSign * 0.951, 1.13, -0.77, 0.028, 0.052, 0.17, 0.012, '#252b2a', 7);
+      for (const z of [-1.22, 1.23]) wheelLip(sideSign, .956, .39, z, .456, .085, shade(RED, .72));
+      sideGrip(sideSign * .946, 1.115, -.83, 0, .19, sideSign * .051);
+      hardwarePath(sections.map((z, i) => [sideSign * .885, hs[i] - .046, z]), .022, darkSteel);
+      hardwarePath(sections.map((z, i) => [sideSign * .898, hs[i] - .04, z]), .009, wornSteel);
       trimPath(
         [
           [sideSign * 0.88, 1.47, -1.55],
@@ -4692,10 +4734,11 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
         '#2c3030',
       );
       roundSideMirror(sideSign * 1.07, 1.5, -1.57, 0.135, 0.078, sideSign, '#252a2a');
-      let w0 = [sideSign * 0.15, 1.36, nose(1.36) + 0.004],
-        w1 = [sideSign * 0.63, 1.49, nose(1.49) + 0.004];
-      rod(w0, w1, 0.014, '#171b1b');
-      rod([sideSign * 0.43, 1.46, nose(1.46) + 0.006], [sideSign * 0.72, 1.52, nose(1.52) + 0.006], 0.016, '#141819');
+      const wiper = (x, y, offset) => [sideSign * x, y, nose(y) - offset];
+      const pivot = wiper(.19, 1.35, .026);
+      rod(pivot, wiper(.49, 1.49, .034), .012, darkSteel, data, 6);
+      rod(wiper(.37, 1.45, .029), wiper(.68, 1.55, .029), .016, treadRubber, data, 6);
+      rod(wiper(.37, 1.45, .041), wiper(.68, 1.55, .041), .008, wornSteel, data, 6);
       trimPath(
         [
           [sideSign * 0.79, 0.58, rear + 0.009],
@@ -5280,8 +5323,18 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       );
     }
     roundedBox(0, 0.56, -1.152, 0.55, 0.085, 0.085, 0.027, '#272c2a', 7);
-    roundedBox(0, 0.39, 1.025, 1.12, 0.11, 0.08, 0.03, '#292d29', 7);
+    roundedBox(0, 0.375, 1.035, 1.14, 0.112, 0.10, 0.03, darkSteel, 7);
+    hardwarePath([[-.59, .42, .91], [-.55, .42, 1.087], [.55, .42, 1.087], [.59, .42, .91]], .025);
+    tailpipe(.39, .286, 1.074, .032);
     for (const s of [-1, 1]) {
+      // Open side stays clear between the two load-bearing canopy uprights.
+      hardwarePath([[s * .55, .52, -.31], [s * .59, 1.03, -.30], [s * .61, 1.79, -.25]], .024, darkSteel);
+      hardwarePath([[s * .67, .67, .58], [s * .689, 1.79, .58]], .025, darkSteel);
+      sideGrip(s * .599, 1.10, -.30, .30, .028, s * .054);
+      sideGrip(s * .681, 1.12, .58, .29, 0, s * .042);
+      entryTread(s * .58, .385, -.12, .26, .39);
+      wheelLip(s, .711, .32, .55, .36, .14, shade(c, .74));
+      hardwarePath(roof.map(([z, w, h]) => [s * w * .969, h - .053, z]), .021, darkSteel);
       rod([s * 0.46, 1.46, -0.82], [s * 0.69, 1.55, -0.9], 0.018, '#353a37');
       roundSideMirror(s * 0.72, 1.56, -0.9, 0.105, 0.064, s, '#292e2d');
       trimPath(
@@ -5326,6 +5379,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
         );
       }
     }
+    for (const side of [-1, 1]) wheelLip(side, .16, .31, -.84, .344, .044, shade(c, .8));
     rod([-0.02, 1.05, -1.045], [0.29, 1.53, -0.805], 0.013, '#202623');
     roundedBox(0, 0.97, -1.04, 0.24, 0.055, 0.06, 0.015, '#353e36', 7);
     let m = yield* meshAsync(yield* curvedBody(data, 'keke'));
@@ -7343,6 +7397,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
 
   function buildCameraObstacles(includeThin = true, includeCanopies = true) {
     let boxes = neighborhoodBoxes.concat(
+      buildingColliders, verandaCeilings,
       includeThin ? entrancePoles.map((p) => [p.x - 0.25, 0, p.z - 0.25, p.x + 0.25, p.h, p.z + 0.25]) : [],
       includeThin ? [salonSign.bounds, salonWideSign.bounds, ...neonSigns.flatMap(sign => sign.collisionBoxes)] : [],
       includeThin ? streetPropBoxes : [],
@@ -7363,8 +7418,6 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       ]);
     for (const h of houses) {
       if (h.isRestitutionFmSlot) continue;
-      // Respect the current non-walkable veranda footprint as well as solid walls.
-      add(h.x - h.w / 2, 0, h.z - h.d / 2, h.x + h.w / 2, h.h, h.z + h.d / 2);
       add(
         h.x - h.w / 2 - 0.23,
         h.h - 0.04,
@@ -7373,9 +7426,6 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
         h.h + 0.88,
         h.z + h.d / 2 + 0.23,
       );
-    }
-    if (restitutionFm) {
-      for (const b of restitutionFm.collisionBoxes) boxes.push(b);
     }
     for (const side of [-1, 1]) {
       for (let i = 0; i < archBaseProfile.length - 1; i++) {

@@ -582,74 +582,60 @@ export function createStreetPlayer({
     return cameraCast(relative(start), relative(end), [box], radius);
   }
 
-  function camera(dt, castBoxes = []) {
+  function resolveCamera(castBoxes, h) {
     const { distance, elevation } = presets[perspective];
-    const p = player,
-      h = height,
-      d = distance;
-    const zoomFocus = perspective === 'third' ? 0.59 + 0.22 * C((thirdBaseDistance - d) / (5.0 * cameraScale), 0, 1) : 0.76;
-    const focus = [p.x, p.y + humpHeight(p.x, p.z) + h * zoomFocus, p.z],
-      side = perspective === 'shoulder' ? 0.92 * cameraScale : 0;
+    const p = player;
+    const zoomFocus = perspective === 'third' ? 0.59 + 0.22 * C((thirdBaseDistance - distance) / (5 * cameraScale), 0, 1) : 0.76;
+    const focus = [p.x, p.y + humpHeight(p.x, p.z) + h * zoomFocus, p.z];
+    const side = perspective === 'shoulder' ? .92 * cameraScale : 0;
     const yaw = perspective === 'third' ? orbitYaw : p.a;
-    const e = C(elevation, -0.28, 1.34);
-    const back = Math.cos(e) * d;
-    const end = [
-      focus[0] - Math.sin(yaw) * back + Math.cos(yaw) * side,
-      focus[1] + Math.sin(e) * d,
-      focus[2] - Math.cos(yaw) * back - Math.sin(yaw) * side,
-    ];
-    // Only solid architecture (and explicit caller boxes) shorten the boom;
-    // passing traffic never yanks the gameplay camera in and out.
-    const rawClearance = Math.min(cameraCast(focus, end), cameraCast(focus, end, castBoxes));
-    const minBoom = Math.min(1, (1.4 * cameraScale) / Math.max(1e-6, d));
-    const targetBoom = Math.max(minBoom, rawClearance);
+    const pitch = C(elevation, -.28, 1.34);
+    function candidate(viewYaw, e, shoulder) {
+      const back = Math.cos(e) * distance;
+      const end = [
+        focus[0] - Math.sin(viewYaw) * back + Math.cos(viewYaw) * shoulder,
+        focus[1] + Math.sin(e) * distance,
+        focus[2] - Math.cos(viewYaw) * back - Math.sin(viewYaw) * shoulder,
+      ];
+      return { end, yaw: viewYaw, pitch: -e,
+        boom: Math.min(cameraCast(focus, end), cameraCast(focus, end, castBoxes)) };
+    }
+    let view = candidate(yaw, pitch, side);
+    // Try a shallower or sideways view before shortening the boom into her body.
+    // The fallback changes the rendered angle only; input still uses orbitYaw.
+    const minimum = Math.min(distance, Math.max(h * 1.35, 1.4 * cameraScale));
+    if (view.boom * distance < minimum) {
+      for (const offset of [0, .65, -.65, 1.2, -1.2, Math.PI]) {
+        const alternate = candidate(yaw + offset, .15, 0);
+        if (alternate.boom > view.boom + .04) view = alternate;
+        if (view.boom * distance >= minimum) break;
+      }
+    }
+    return { ...view, focus, distance, minimum };
+  }
+  function cameraFrame(view, boom) {
+    const pos = view.focus.map((value, i) => value + (view.end[i] - value) * boom);
+    const distance = view.distance * boom;
+    return {
+      x: pos[0], y: Math.max(cameraRadius, pos[1]), z: pos[2],
+      yaw: view.yaw, pitch: view.pitch, distance,
+      tight: C(1 - distance / Math.max(.001, view.minimum), 0, 1),
+    };
+  }
+  function camera(dt, castBoxes = []) {
+    const view = resolveCamera(castBoxes, height);
     cameraOrbit = 0;
     cameraLift = 0;
-    if (targetBoom < cameraBoom) cameraBoom = targetBoom;
-    else cameraBoom += (targetBoom - cameraBoom) * (1 - Math.exp(-2.0 * Math.max(0, dt)));
-    const pos = focus.map((v, i) => v + (end[i] - v) * cameraBoom);
-
-    return {
-      x: pos[0],
-      y: Math.max(cameraRadius, pos[1]),
-      z: pos[2],
-      yaw,
-      pitch: -e,
-      distance: d * cameraBoom,
-    };
+    if (view.boom < cameraBoom) cameraBoom = view.boom;
+    else cameraBoom += (view.boom - cameraBoom) * (1 - Math.exp(-2 * Math.max(0, dt)));
+    return cameraFrame(view, cameraBoom);
   }
   function setActorHeight(actorHeight) {
-    if (Number.isFinite(actorHeight) && actorHeight > 0) {
-      height = actorHeight;
-    }
+    if (Number.isFinite(actorHeight) && actorHeight > 0) height = actorHeight;
   }
   function cameraPose(castBoxes = [], actorHeight = height) {
-    const { distance, elevation } = presets[perspective];
-    const p = player,
-      h = Number.isFinite(actorHeight) && actorHeight > 0 ? actorHeight : height,
-      d = distance;
-    const zoomFocus = perspective === 'third' ? 0.59 + 0.22 * C((thirdBaseDistance - d) / (5.0 * cameraScale), 0, 1) : 0.76;
-    const focus = [p.x, p.y + humpHeight(p.x, p.z) + h * zoomFocus, p.z];
-    const side = perspective === 'shoulder' ? 0.92 * cameraScale : 0;
-    const yaw = perspective === 'third' ? orbitYaw : p.a;
-    const e = C(elevation, -0.28, 1.34);
-    const back = Math.cos(e) * d;
-    const end = [
-      focus[0] - Math.sin(yaw) * back + Math.cos(yaw) * side,
-      focus[1] + Math.sin(e) * d,
-      focus[2] - Math.cos(yaw) * back - Math.sin(yaw) * side,
-    ];
-    const minBoom = Math.min(1, (1.4 * cameraScale) / Math.max(1e-6, d));
-    const clearance = Math.max(minBoom, Math.min(cameraCast(focus, end), cameraCast(focus, end, castBoxes)));
-    const pos = focus.map((v, i) => v + (end[i] - v) * clearance);
-    return {
-      x: pos[0],
-      y: Math.max(cameraRadius, pos[1]),
-      z: pos[2],
-      yaw,
-      pitch: -e,
-      distance: d * clearance,
-    };
+    const view = resolveCamera(castBoxes, Number.isFinite(actorHeight) && actorHeight > 0 ? actorHeight : height);
+    return cameraFrame(view, view.boom);
   }
   return {
     player,

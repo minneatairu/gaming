@@ -244,7 +244,7 @@ test('a vehicle blocks a street sign until it moves, while a high sign stays vis
   assert.equal(canRead([9, 1.35, 0], poster), false);
 });
 
-test('passing vehicles do not auto-zoom the gameplay camera, while solid walls clamp above a safe minimum boom', () => {
+test('passing vehicles keep the camera steady while solid walls limit the boom', () => {
   const bus = { type: 'bus', x: 0, z: -4, a: Math.PI / 4, width: 1.86, length: 4.15 };
   const traffic = [];
   const motion = fixture(traffic);
@@ -266,10 +266,10 @@ test('passing vehicles do not auto-zoom the gameplay camera, while solid walls c
   assert.ok(restored.distance > wallView.distance && restored.distance < framing.distance);
   assert.equal(restored.yaw, framing.yaw);
 
-  // Even flush against a solid wall, the boom enforces a minimum floor so the camera never clips inside Venus.
+  // A blocked orbit can borrow a clear angle instead of pushing the camera into the wall.
   const tightWall = [-20, 0, -0.5, 20, 20, -0.1];
   const tightView = motion.camera(0.025, [tightWall]);
-  assert.ok(tightView.distance >= 1.39, `minimum boom floor should keep camera out of Venus (got ${tightView.distance})`);
+  assert.ok(tightView.z > -.1 && tightView.distance >= 1.39);
 });
 
 test('walking parallel right outside a solid wall keeps full camera distance without collapsing', () => {
@@ -413,9 +413,9 @@ test('biped has a higher street jump and still lands without a mid-air repeat', 
 });
 
 
-test('tight obstructions retract without reversing camera yaw or player steering', () => {
+test('tight obstructions can change the rendered angle without changing player steering', () => {
   const m = fixture([], { cameraObstacles: [[-20, 0, -1, 20, 20, -0.5]] });
-  close(m.camera(1 / 60).yaw, 0);
+  assert.ok(m.camera(1 / 60).z > -.5);
   advance(m, 1, ['forward']);
   assert.ok(m.player.z > 0);
   close(m.player.x, 0);
