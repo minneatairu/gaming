@@ -2456,6 +2456,7 @@ export function createCupidEncirclement({
             collectHoldTime = 0;
             const transferred = onCupidCollect({
               ballId: collectedBallId,
+              cupidId: ringGuards[0]?.id,
               ball: targetBall,
               center: collectedCenter,
               count: ringGuards.length,

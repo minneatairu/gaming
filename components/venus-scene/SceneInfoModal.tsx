@@ -14,7 +14,20 @@ const sections = [
     text: null },
   { id: 'history', tab: 'The History', heading: 'Repatriation',
     text: 'The return of the Benin Bronzes raises questions about ownership, custodianship and their future.' },
+  { id: 'glossary', tab: 'Glossary', heading: 'Glossary', text: null },
 ];
+
+const glossary = [
+  ['RB²', 'Repatriated Benin Bronzes'],
+  ['CUPID', 'Cyber Unit for Pinpointing my Items of Desire'],
+  ['NEPA', 'Colloquial Nigerian reference to electricity supply'],
+  ['Odeshi', 'Protective power associated with invulnerability, adapted in the game as invisibility'],
+  ['Ekpen N’Owa', 'Home Leopard'],
+  ['Quadrupedal', 'Moving on four limbs'],
+  ['Okada', 'Motorcycle transport'],
+  ['Danfo', 'Commercial passenger minibus'],
+  ['Keke', 'Commercial motorized tricycle'],
+] as const;
 
 export function AboutContent({ onReplay, embedded = false }: { onReplay?: () => void; embedded?: boolean }) {
   const [active, setActive] = useState(0);
@@ -52,7 +65,11 @@ export function AboutContent({ onReplay, embedded = false }: { onReplay?: () => 
               <p>Igùn Street, located in Benin City, Nigeria, is home to the hereditary guild of Benin bronze casters, whose practice spans centuries. Generations of casters have produced works for the royal court, including many of the objects looted during the British invasion of 1897.</p>
               <p>In <em>The Home Leopards</em>, the repatriated Benin Bronzes are housed on Igùn Street, reimagined as a bustling commercial district in 2097.</p>
               <IgunStreetIRL />
-            </> : <p>{text}</p>}
+            </> : id === 'glossary' ? <dl className={s.glossary}>
+              {glossary.map(([term, meaning]) => <div key={term}>
+                <dt>{term}</dt><dd>{meaning}</dd>
+              </div>)}
+            </dl> : <p>{text}</p>}
             {id === 'overview' && onReplay && <button type="button" id={embedded ? 'unified-replay-intro' : 'replay-intro'} onClick={onReplay}>Replay Intro</button>}
           </article>}
         </section>

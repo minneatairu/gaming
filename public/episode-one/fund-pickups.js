@@ -12,6 +12,7 @@ export function createFundPickups(THREE, world, groundLevel, sceneRoot, camera, 
   let disposed = false, visible = true;
   const savedVisibility = new Map();
   const removing = [];
+  const heldForCinematic = new Set();
   const sparkles = [];
   let sparkleGeo = null;
   let sparkleGoldMat = null;
@@ -25,7 +26,7 @@ export function createFundPickups(THREE, world, groundLevel, sceneRoot, camera, 
 
   function disposeSharedIfDone() {
     if (disposed) return;
-    if (offset >= lots.length && !spheres.length && !removing.length && !sparkles.length) {
+    if (offset >= lots.length && !spheres.length && !removing.length && !sparkles.length && !heldForCinematic.size) {
       disposed = true;
       geometry.dispose();
       material.dispose();
@@ -228,7 +229,7 @@ export function createFundPickups(THREE, world, groundLevel, sceneRoot, camera, 
 
   // Remove a targeted Bronze immediately from player interaction when CUPIDs take possession,
   // playing a brief neutral fade-and-shrink removal animation without respawning it in the round.
-  function removeByCupid(id, { reduced = false } = {}) {
+  function removeByCupid(id, { reduced = false, holdForCinematic = false } = {}) {
     const index = spheres.findIndex(item => item.lot.id === id);
     if (index === -1) return null;
     const pickup = spheres[index];
@@ -239,6 +240,14 @@ export function createFundPickups(THREE, world, groundLevel, sceneRoot, camera, 
     label.remove();
     if (!spheres.length) offset += positions.length;
 
+    if (holdForCinematic) {
+      heldForCinematic.add(sphere);
+      return { lot, position, sphere, release: () => {
+        if (!heldForCinematic.delete(sphere)) return;
+        world.remove(sphere);
+        disposeSharedIfDone();
+      } };
+    }
     if (reduced || typeof material.clone !== 'function') {
       world.remove(sphere);
       disposeSharedIfDone();
@@ -320,6 +329,8 @@ export function createFundPickups(THREE, world, groundLevel, sceneRoot, camera, 
       label.remove();
     }
     spheres = [];
+    for (const sphere of heldForCinematic) world.remove(sphere);
+    heldForCinematic.clear();
     for (const entry of removing) {
       world.remove(entry.sphere);
       entry.material?.dispose?.();
