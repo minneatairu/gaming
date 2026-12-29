@@ -116,12 +116,14 @@ test('collection vehicle plans around traffic and turns without jumping position
       Object.assign(v, sample(route, route.s), { v: speed });
       return route.s >= route.total;
     }
+    const collectionCurbOffset = 4.35;
+    const departureSignals = new Map();
     return followWithCollectionVehicle;
   `);
   const follow = build(bus, player, clamp, Math.PI, angle);
   follow(.025);
   assert.deepEqual([bus.x, bus.z], [3.45, 10]);
-  assert.equal(bus.path.p.at(-1)[0], -3.45);
+  assert.equal(bus.path.p.at(-1)[0], -4.35);
   follow(.025);
   assert.ok(Math.hypot(bus.x - 3.45, bus.z - 10) <= bus.rate * .025 + 1e-6);
   player.z = 39;

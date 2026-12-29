@@ -30,37 +30,44 @@ test('a single tap stands up and leaving the vehicle cancels pending strikes', (
   assert.equal(knock.active, false);
 });
 
-test('a second roof knock queues departures for rear-parked and collection buses', async () => {
+test('a second roof knock queues departures for parked buses and kekes', async () => {
   const { readFileSync } = await import('node:fs');
   const source = readFileSync(new URL('../public/episode-one/igun-street.js', import.meta.url), 'utf8');
   const start = source.indexOf('  const departureSignals =');
   const end = source.indexOf('  function advanceTraffic', start);
-  const createSignals = new Function('traffic', 'rearParking', 'collectionVehiclePath', 'freePath', 'stepPath',
-    source.slice(start, end) + '\nreturn { signalBusDeparture, updateDepartureSignals };');
+  const createSignals = new Function('traffic', 'rearParking', 'umbrellaKeke', 'collectionVehiclePath', 'freePath', 'stepPath', 'collectionCurbOffset', 'collectionDeparturePath',
+    source.slice(start, end) + '\nreturn { signalVehicleDeparture, updateDepartureSignals };');
 
-  for (const scenery of [true, false]) {
-    const bus = { type: 'bus', scenery, collector: !scenery, heldForPickup: !scenery,
+  for (const { type, scenery, collector } of [
+    { type: 'bus', scenery: true },
+    { type: 'bus', collector: true },
+    { type: 'keke', scenery: true },
+    { type: 'keke', collector: true },
+    { type: 'keke' },
+  ]) {
+    const vehicle = { type, scenery, collector, heldForPickup: Boolean(collector),
       x: scenery ? 23.1 : 3.45, serviceLane: 20, z: 30, a: 0, v: 0 };
     let blocked = true;
     let plannedX;
-    const signals = createSignals(scenery ? [] : [bus], scenery ? [bus] : [],
+    const signals = createSignals(scenery ? [] : [vehicle], scenery ? [vehicle] : [],
+      !scenery && !collector ? vehicle : null,
       (_vehicle, x, z) => { plannedX = x; return { z, total: 2, s: 0 }; },
       () => !blocked,
-      (vehicle, route) => { vehicle.z = route.z; vehicle.v = 1; return true; });
+      (vehicle, route) => { vehicle.z = route.z; vehicle.v = 1; return true; }, 4.35, () => null);
     const knock = createRoofKnock();
-    knock.press(bus, 0);
-    knock.press(bus, 100);
-    assert.equal(knock.update(bus, 300, .20).strike, 0);
+    knock.press(vehicle, 0);
+    knock.press(vehicle, 100);
+    assert.equal(knock.update(vehicle, 300, .20).strike, 0);
     signals.updateDepartureSignals(.25, false);
-    assert.equal(bus.z, 30);
-    assert.equal(knock.update(bus, 500, .20).strike, 1);
-    signals.signalBusDeparture(bus);
+    assert.equal(vehicle.z, 30);
+    assert.equal(knock.update(vehicle, 500, .20).strike, 1);
+    signals.signalVehicleDeparture(vehicle);
     for (let i = 0; i < 25; i++) signals.updateDepartureSignals(.025, false);
-    assert.equal(bus.z, 30);
+    assert.equal(vehicle.z, 30);
     blocked = false;
     for (let i = 0; i < 25; i++) signals.updateDepartureSignals(.025, false);
-    assert.ok(bus.z < 30);
-    assert.equal(plannedX, scenery ? 20 : 3.45);
-    assert.equal(bus.heldForPickup, false);
+    assert.ok(vehicle.z < 30);
+    assert.equal(plannedX, scenery ? 20 : collector ? 4.35 : 3.45);
+    assert.equal(vehicle.heldForPickup, false);
   }
 });
