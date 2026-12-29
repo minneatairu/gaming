@@ -373,7 +373,7 @@ export function createTacticalMap({
   const starredDetail = dialog?.querySelector('#tactical-starred-detail') || null;
   const selectionBanner = dialog?.querySelector('#tactical-map-selection') || null;
   const statusHint = dialog?.querySelector('#tactical-map-status') || null;
-  const controlsStrip = dialog?.querySelector('#tactical-map-controls') || null;
+  const controlsStrip = dialog?.closest('#scene-settings')?.querySelector('#tactical-map-controls') || dialog?.querySelector('#tactical-map-controls') || null;
   const backButton = dialog?.querySelector('#tactical-map-back') || null;
   const recenterButton = dialog?.querySelector('#tactical-map-recenter') || null;
   const resetButton = dialog?.querySelector('#tactical-map-reset') || null;
@@ -786,7 +786,9 @@ export function createTacticalMap({
 
   function renderControlStrip() {
     if (!controlsStrip) return;
-    const list = inputMode === 'gamepad' ? CONTROL_HINTS.gamepad : CONTROL_HINTS.keyboard;
+    // Recenter and Overview remain visible controls in the map header.
+    const list = (inputMode === 'gamepad' ? CONTROL_HINTS.gamepad : CONTROL_HINTS.keyboard)
+      .filter(hint => !['recenter', 'reset'].includes(hint.action));
     controlsStrip.replaceChildren(...list.map(hint => {
       const span = document.createElement('span');
       span.className = 'tactical-control-hint';
