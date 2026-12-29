@@ -214,8 +214,8 @@ test('7-shot SB² opening cinematic spans 30-40s, transitions 2097 into Igùn St
   assert.ok(endCamPos.y < endTargetPos.y, 'Shot 3 should maintain slightly low angle through the push-in');
   assert.ok(camera.fov <= startFov, 'Shot 3 FOV should tighten subtly or hold steady during push-in');
   const endVisibleHeight = 2 * endDist * Math.tan((camera.fov * Math.PI) / 360) * 0.82;
-  assert.ok(endVisibleHeight >= player.height * 0.13 && endVisibleHeight <= player.height * 0.20,
-    `Shot 3 must frame a tight face close-up inside letterbox bars (visible=${endVisibleHeight.toFixed(2)})`);
+  assert.ok(endVisibleHeight >= player.height * 0.25 && endVisibleHeight <= player.height * 0.40,
+    `Shot 3 must leave room around Venus inside letterbox bars (visible=${endVisibleHeight.toFixed(2)})`);
 
   // Project Venus's real facial landmarks (forehead, eyes, mouth, chin) into the Shot 3 camera
   // and verify her full face stays framed inside the 9% top/bottom letterbox bars (|ndcY| <= 0.82).
@@ -946,7 +946,7 @@ test('Shot 3 ("Meet VENUS") measures live skinned Venus height (~40.3 units) and
     for (let i = 0; i < 121; i++) cinema.update(0.1); // Shot 3 entry (t = 12.1)
     assert.equal(cinema.shot, 3);
     const startDist = Math.hypot(camera.position.x - lastPos.x, camera.position.z - lastPos.z);
-    assert.ok(startDist < actualHeight * 0.6, `Shot 3 start must be a tight face close-up (dist=${startDist.toFixed(1)}, height=${actualHeight})`);
+    assert.ok(startDist > actualHeight * 0.65 && startDist < actualHeight * 0.8, `Shot 3 start must be a backed-off portrait (dist=${startDist.toFixed(1)}, height=${actualHeight})`);
     const startLandmarks = [
       ['chin', ground + 30.12],
       ['earrings', ground + 31.16],
@@ -959,12 +959,12 @@ test('Shot 3 ("Meet VENUS") measures live skinned Venus height (~40.3 units) and
       assert.ok(Math.abs(ndcY) < 0.80, `Shot 3 start (box3=${useBox3}) must frame Venus ${label} inside letterbox bars (ndcY=${ndcY.toFixed(2)})`);
     }
     const eyesStartY = projectY(camera.position, controls.target, camera.fov, new Vec3(lastPos.x, ground + 33.22, lastPos.z));
-    assert.ok(Math.abs(eyesStartY) < 0.25, `Shot 3 start (box3=${useBox3}) should center near Venus eyes, not legs (eyes ndcY=${eyesStartY.toFixed(2)})`);
+    assert.ok(Math.abs(eyesStartY) < 0.65, `Shot 3 start (box3=${useBox3}) should keep Venus eyes in the upper portrait (eyes ndcY=${eyesStartY.toFixed(2)})`);
 
     for (let i = 0; i < 55; i++) cinema.update(0.1); // Shot 3 late push-in (t = 17.6)
     assert.equal(cinema.shot, 3);
     const endDist = Math.hypot(camera.position.x - lastPos.x, camera.position.z - lastPos.z);
-    assert.ok(Math.abs(endDist - startDist) < 1e-4 && endDist < actualHeight * 0.6, `Shot 3 push-in must tighten into an intimate face close-up (start=${startDist.toFixed(1)}, end=${endDist.toFixed(1)})`);
+    assert.ok(Math.abs(endDist - startDist) < 1e-4 && endDist > actualHeight * 0.65, `Shot 3 must hold the backed-off portrait (start=${startDist.toFixed(1)}, end=${endDist.toFixed(1)})`);
     const endFaceLandmarks = [
       ['chin', ground + 30.12],
       ['earrings', ground + 31.16],
@@ -1121,7 +1121,7 @@ test('Meet Venus walks continuously while blowing bubblegum as the three-quarter
   const upwardPitch = Math.atan2(startTarget.y - startCam.y, Math.hypot(startTarget.x - startCam.x, startTarget.z - startCam.z));
   assert.ok(upwardPitch > 3 * Math.PI / 180 && upwardPitch < 7 * Math.PI / 180, 'portrait must look gently upward');
 
-  // Verify Venus's face, earrings, mouth, eyes, and forehead sit cleanly on the right side inside letterbox bars.
+  // Verify Venus's face, earrings, mouth, eyes, and forehead sit centrally inside letterbox bars.
   const landmarks = [
     ['chin', ground + 30.12],
     ['earrings', ground + 31.16],
@@ -1132,7 +1132,7 @@ test('Meet Venus walks continuously while blowing bubblegum as the three-quarter
   for (const [label, y] of landmarks) {
     const p = projectPoint(camera.position, controls.target, camera.fov, new Vec3(lastPos.x, y, lastPos.z));
     assert.ok(Math.abs(p.y) < 0.80, `Venus ${label} must stay framed inside letterbox bars (ndcY=${p.y.toFixed(2)})`);
-    assert.ok(p.x >= 0.18 && p.x <= 0.58, `Venus ${label} must sit toward the right side of the frame (ndcX=${p.x.toFixed(2)})`);
+    assert.ok(Math.abs(p.x) <= 0.08, `Venus ${label} must sit near the center of the frame (ndcX=${p.x.toFixed(2)})`);
   }
 
   // Advance through Meet Venus: Venus walks steadily down Igùn Street while the camera tracks her face in lockstep.
@@ -1169,7 +1169,7 @@ test('Meet Venus walks continuously while blowing bubblegum as the three-quarter
   for (const [label, y] of landmarks) {
     const p = projectPoint(camera.position, controls.target, camera.fov, new Vec3(lastPos.x, y, lastPos.z));
     assert.ok(Math.abs(p.y) < 0.80, `Venus ${label} must remain framed inside letterbox bars while walking (ndcY=${p.y.toFixed(2)})`);
-    assert.ok(p.x >= 0.18 && p.x <= 0.58, `Venus ${label} must remain on the right side of the frame while walking (ndcX=${p.x.toFixed(2)})`);
+    assert.ok(Math.abs(p.x) <= 0.08, `Venus ${label} must remain centered while walking (ndcX=${p.x.toFixed(2)})`);
   }
   assert.ok(maxGlanceYaw > 0.45 && maxGlanceYaw < 0.72, `head turn toward viewer should be subtle and never frontal (maxGlanceYaw=${maxGlanceYaw.toFixed(2)} rad)`);
   assert.ok(glanceTransitionsToEyeContact >= 1 && glanceTransitionsAway >= 1, `Venus should occasionally establish brief eye contact then look away across 24s (in=${glanceTransitionsToEyeContact}, out=${glanceTransitionsAway})`);

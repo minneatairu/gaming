@@ -272,6 +272,52 @@ test('passing vehicles keep the camera steady while solid walls limit the boom',
   assert.ok(tightView.z > -.1 && tightView.distance >= 1.39);
 });
 
+test('camera occlusion modes switch live, ignore brief traffic, and recover without close-ups', () => {
+  const bus = { type: 'bus', x: 0, z: -4, a: 0, width: 1.86, length: 4.15, roofHeight: 2.2 };
+  const traffic = [];
+  const motion = fixture(traffic);
+  motion.setActorHeight(.69);
+  const baseline = motion.camera(.025);
+  traffic.push(bus);
+  const tuning = { mode: 'Dynamic Camera', minimumDistance: 72, obstructionTolerance: 8,
+    responsiveness: 55, smoothing: 60, recoverySpeed: 55 };
+  const transient = motion.camera(.025, [], tuning);
+  assert.ok(Math.abs(transient.yaw - baseline.yaw) < .2, 'a single obstructed frame should not swing the camera');
+  let adjusted = transient;
+  for (let i = 0; i < 50; i++) adjusted = motion.camera(.025, [], tuning);
+  assert.ok(adjusted.distance >= baseline.distance * .72 - .01, 'dynamic mode keeps near-full-body distance');
+  assert.ok(Math.abs(adjusted.yaw - baseline.yaw) <= .36, 'manual orbit is preserved');
+  traffic.pop();
+  let recovered = adjusted;
+  for (let i = 0; i < 65; i++) recovered = motion.camera(.025, [], tuning);
+  assert.ok(Math.abs(recovered.x - baseline.x) < .15 && Math.abs(recovered.z - baseline.z) < .15,
+    'camera eases back to the manually chosen view');
+  const hybrid = motion.camera(.025, [], { ...tuning, mode: 'Hybrid' });
+  assert.ok(hybrid.distance >= baseline.distance * .72 - .01);
+  const transparency = motion.camera(.025, [], { mode: 'Transparency' });
+  close(transparency.distance, baseline.distance);
+});
+
+test('hybrid keeps rooftop and jump framing when every narrow-space camera path is blocked', () => {
+  const roof = { type: 'keke', x: 0, z: 0, a: 0, width: 1.15, length: 2.2, roofHeight: 1.98 };
+  const motion = fixture([roof], { worldScale: 16 });
+  motion.setActorHeight(.69);
+  motion.player.ride = roof;
+  motion.player.y = 1.98;
+  const wall = [-10, 0, -2, 10, 10, -1];
+  const mode = { mode: 'Hybrid', minimumDistance: 80, obstructionTolerance: 2 };
+  let view;
+  for (let i = 0; i < 35; i++) view = motion.camera(.025, [wall], mode);
+  assert.ok(view.occlusionFallback, 'hybrid should request selective transparency when repositioning cannot frame Venus');
+  assert.ok(view.distance >= 1, 'the camera should not collapse onto the rooftop model');
+  motion.player.ride = null;
+  motion.player.y = 2;
+  motion.player.vy = 2;
+  motion.step(.025, new Set(['forward']), false, .69);
+  view = motion.camera(.025, [wall], mode);
+  assert.ok(view.distance >= 1, 'jumping beside the obstruction should keep a useful camera distance');
+});
+
 test('walking parallel right outside a solid wall keeps full camera distance without collapsing', () => {
   const houseWall = [8.1, 0, -20, 13.0, 5.0, 20];
   const motion = fixture([], { cameraObstacles: [houseWall], worldScale: 16.0 });
@@ -634,6 +680,36 @@ test('roof approach walks from the center of a full-width bus to a usable edge',
   assert.ok(Math.abs(handSupports[0].x - handSupports[1].x) > .5, 'the palms stay on opposite sides of her hips');
 });
 
+test('keke roof edge remains sittable when nearby scenery only permits a narrow horizontal clearance', () => {
+  const keke = { type: 'keke', x: 0, z: 0, a: 0, width: 1.15, length: 2.2, roofHeight: 1.98 };
+  const motion = fixture([keke], {
+    vehicleVisualScale: 1.18,
+    clear: (_x, _z, radius) => radius === undefined || radius <= .25,
+  });
+  motion.setActorHeight(.69);
+  motion.player.ride = keke;
+  motion.player.y = 1.98 * 1.18;
+  const seat = motion.findSittingEdge();
+  assert.ok(seat, 'the roof height must not be used as a clearance radius');
+  for (let frame = 0; frame < 50 && !motion.sittingEdge; frame++) motion.walkToSittingEdge(motion.findSittingEdge(), .025);
+  assert.ok(motion.sittingEdge, 'the player can reach a keke edge seat');
+});
+
+test('collection roof seating allows a route off raised cargo to a clear edge', () => {
+  const collection = { type: 'bus', x: 0, z: 0, a: 0, width: 1.86, length: 4.15, roofHeight: 3.12, cargo: true };
+  const motion = fixture([collection], {
+    vehicleVisualScale: 1.18,
+    roofCargoHeight: (_vehicle, u, w) => Math.hypot(u, w) < .38 ? .4 : 0,
+    clear: (_x, _z, radius) => radius === undefined || radius <= .25,
+  });
+  motion.setActorHeight(.69);
+  motion.player.ride = collection;
+  motion.player.y = 3.12 * 1.18 + .4;
+  const seat = motion.findSittingEdge();
+  assert.ok(seat, 'raised cargo at the starting position should not block every route to an edge');
+  assert.ok(Math.abs(seat.targetU) > .38, 'the seat itself must remain clear of cargo');
+});
+
 test('Space jumps immediately at 45% height and upgrades once at any point before landing', () => {
   const simulate = (upgradeAt) => {
     const m = fixture();
@@ -766,7 +842,7 @@ test('roof seat search finds an off-center opening and walks around cargo automa
   const cargo = (u, w) => u > .12 && u < .58 && w > .14 && w < .72;
   const motion = fixture([vehicle], {
     roofCargoHeight: (_vehicle, u, w) => cargo(u, w) ? .4 : 0,
-    clear: (x, z, foot) => foot >= 2.2 || (opening && x > 0 && z > .88 && z < 1.13),
+    clear: (x, z) => Math.abs(x) <= .8 || (opening && x > 0 && z > .88 && z < 1.13),
   });
   motion.setActorHeight(1.7);
   motion.player.ride = vehicle;

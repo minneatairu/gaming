@@ -172,6 +172,37 @@ export function createVenusSquatPose(THREE, root, character) {
   let swayTime = 0;
   let reclining = false;
   let braceWeight = 0;
+  let scanDelay = null;
+  let scan = null;
+
+  function updateHeadScan(dt, weight) {
+    if (scanDelay === null) scanDelay = 1.6 + Math.random() * 4.4;
+    if (!scan) {
+      scanDelay -= dt;
+      if (scanDelay > 0) return;
+      const side = Math.random() < .5 ? -1 : 1;
+      scan = {
+        elapsed: 0,
+        duration: 2.3 + Math.random() * 2.5,
+        from: side * (.18 + Math.random() * .20),
+        to: (Math.random() < .65 ? -side : side) * (.25 + Math.random() * .34),
+        pitch: (Math.random() - .45) * .22,
+      };
+    }
+    scan.elapsed += dt;
+    const phase = Math.min(1, scan.elapsed / scan.duration);
+    const middle = phase * phase * (3 - 2 * phase);
+    const envelope = Math.sin(Math.PI * phase) ** 2 * weight;
+    const yaw = (scan.from + (scan.to - scan.from) * middle) * envelope;
+    _worldDelta.setFromAxisAngle(localDir(0, 1, 0, _targetDir), yaw);
+    rotateBoneWorld(head, _worldDelta, 1);
+    _worldDelta.setFromAxisAngle(localDir(1, 0, 0, _targetDir), scan.pitch * envelope);
+    rotateBoneWorld(head, _worldDelta, 1);
+    if (phase === 1) {
+      scan = null;
+      scanDelay = 2.5 + Math.random() * 5.5;
+    }
+  }
 
   // Capture each foot's standing local-to-root orientation on first rest frame so soles stay flat on roofs.
   const restFootInRoot = new Map();
@@ -226,6 +257,8 @@ export function createVenusSquatPose(THREE, root, character) {
     swayTime = 0;
     reclining = false;
     braceWeight = 0;
+    scanDelay = null;
+    scan = null;
   }
 
   function update({
@@ -252,6 +285,8 @@ export function createVenusSquatPose(THREE, root, character) {
       blend = 0;
       swayTime = 0;
       reclining = false;
+      scanDelay = null;
+      scan = null;
       return 0;
     }
 
@@ -367,6 +402,13 @@ export function createVenusSquatPose(THREE, root, character) {
     if (head) {
       _worldDelta.setFromAxisAngle(_axis, (reclining ? -.04 - .21 * glance : -0.18 * spinePitchScale) * w);
       rotateBoneWorld(head, _worldDelta, 1);
+    }
+
+    if (head && !isQuad && !reclining && !reducedMotion && ((squatting && !moving) || scan)) {
+      updateHeadScan(squatting && !moving ? dt : 0, w);
+    } else if (reclining || reducedMotion) {
+      scan = null;
+      scanDelay = null;
     }
 
     if (!isQuad) braceWeight = armWeight;
