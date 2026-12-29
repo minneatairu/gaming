@@ -92,7 +92,9 @@ export function createVenusJumpPose(THREE, root, visual) {
     const legLength = c => local(c.thigh).distanceTo(local(c.shin)) + local(c.shin).distanceTo(local(c.foot));
     const stride = (legLength(chains[0]) + legLength(chains[1])) * .75;
     if (stride < .001) return false;
-    const advance = distance / stride;
+    // World travel is scaled to the street and can be several times faster
+    // than the rig can cycle its legs. Keep the upper cadence human.
+    const advance = Math.min(distance / stride, delta * 1.85);
     const nextPhase = runPhase + advance;
     if (running && runBlend > .5 && advance < .5 && Math.floor(nextPhase * 2) !== Math.floor(runPhase * 2)) onStrike?.();
     runPhase = nextPhase % 1;
@@ -105,18 +107,19 @@ export function createVenusJumpPose(THREE, root, visual) {
       bone.quaternion.premultiply(q().setFromAxisAngle(axis, .075 * runBlend));
     }
 
-    // Short support phases and a compact heel recovery give the run its own
-    // rhythm. Keep the ankles under the hip sockets and preserve shoe pitch.
-    const stance = .44;
+    // Let the supporting leg lengthen while the other heel folds back,
+    // then bring the knee through for the next contact.
+    const stance = .46;
     chains.forEach((c, i) => {
       const phase = (runPhase + i * .5) % 1;
       const swing = clamp01((phase - stance) / (1 - stance));
       const flow = swing * swing * (3 - 2 * swing);
       const leg = legLength(c);
-      const travel = (phase < stance ? .5 - phase / stance : flow - .5) * stride * stance;
-      const lift = Math.sin(swing * Math.PI) ** 2 * .24 * leg;
+      const travel = (phase < stance ? .5 - phase / stance : flow - .5) * leg * .72;
+      const recovery = Math.sin(Math.PI * swing ** .78) ** 2;
+      const lift = recovery * .32 * leg;
       const target = local(c.thigh);
-      target.y -= .91 * leg - lift;
+      target.y -= .94 * leg - lift;
       target.z += travel;
       const shoe = c.foot.getWorldQuaternion(q());
       for (const bone of [c.thigh, c.shin, c.foot, c.arm, c.forearm]) {
@@ -128,8 +131,8 @@ export function createVenusJumpPose(THREE, root, visual) {
 
       const armSwing = -Math.cos(phase * Math.PI * 2);
       const side = i ? -1 : 1;
-      aim(c.arm, c.forearm, v().set(side * .20, -1, armSwing * .42), runBlend);
-      aim(c.forearm, c.hand, v().set(side * .07, -.39 + armSwing * .23, 1), runBlend);
+      aim(c.arm, c.forearm, v().set(side * .16, -1, armSwing * .52), runBlend);
+      aim(c.forearm, c.hand, v().set(side * .04, -.73 + armSwing * .26, .58 + armSwing * .25), runBlend);
     });
     return true;
   }

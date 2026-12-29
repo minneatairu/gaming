@@ -12,7 +12,7 @@ export function createBriefingMotorcycle(THREE, count, unit) {
   const seats = saddleZ.slice(0, Math.min(count, MOTORCYCLE_CAPACITY)).map((z, i) => ({
     seat: [0, saddleY[i], z],
     peg: [i ? .28 : .24, i ? .47 : .39, z + (i ? .11 : -.01)],
-    grip: i ? [.19, saddleY[i] + .145, z + .13] : [.34, 1.20, .13],
+    grip: i ? [.19, saddleY[i] + .145, z + .13] : [.31, 1.28, .07],
     lean: i ? .10 : .34,
   }));
   const rearAxle = count > 2 ? -1.16 : count > 1 ? -.92 : -.77;
@@ -133,14 +133,16 @@ export function createBriefingMotorcycle(THREE, count, unit) {
 // chassis-local grip or peg, using the inspector's outward elbow/knee poles.
 export function poseMotorcycleRider(THREE, root, model, fit, unit) {
   const bones = new Map();
+  const boneKey = name => name.toLowerCase().replace(/[^a-z0-9]/g, '');
   const skinned = [], bubbles = [];
   model.traverse(node => {
-    if (node.isBone) bones.set(node.name.toLowerCase(), node);
+    if (node.isBone) bones.set(boneKey(node.name), node);
     if (node.isSkinnedMesh) skinned.push([node, node.frustumCulled]);
     if (node.isMesh && /^circle$/i.test(node.name)) bubbles.push([node, node.visible]);
   });
-  const pelvis = bones.get('root.x');
-  if (!pelvis) return () => {};
+  const pelvis = bones.get('rootx');
+  const requiredLimbs = ['thighstretch', 'legstretch', 'foot', 'armstretch', 'forearmstretch', 'hand'];
+  if (!pelvis || !['l', 'r'].every(side => requiredLimbs.every(name => bones.has(name + side)))) return null;
   for (const [mesh] of skinned) mesh.frustumCulled = false;
   for (const [mesh] of bubbles) mesh.visible = false;
   const saved = [...bones.values()].map(bone => [bone, bone.position.clone(), bone.quaternion.clone()]);
@@ -176,13 +178,13 @@ export function poseMotorcycleRider(THREE, root, model, fit, unit) {
   pelvis.position.copy(pelvis.parent.worldToLocal(targetHip));
   const sideAxis = vec(1, 0, 0).applyQuaternion(frame);
   for (const name of ['spine_01.x', 'spine_02.x', 'spine_03.x']) {
-    const spine = bones.get(name);
+    const spine = bones.get(boneKey(name));
     if (spine) rotate(spine, quat().setFromAxisAngle(sideAxis, fit.lean / 3));
   }
-  const neck = bones.get('neck.x');
+  const neck = bones.get('neckx');
   if (neck) rotate(neck, quat().setFromAxisAngle(sideAxis, -fit.lean * .8));
   for (const [suffix, side] of [['l', 1], ['r', -1]]) {
-    const part = name => bones.get(name + '.' + suffix);
+    const part = name => bones.get(boneKey(name) + suffix);
     const foot = part('foot');
     const footRotation = foot?.getWorldQuaternion(quat());
     reach(part('thigh_stretch'), part('leg_stretch'), foot,

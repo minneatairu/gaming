@@ -718,10 +718,11 @@ export function createSb2Ensemble({
 
     function setMotorcyclePose(pose, fit, unit) {
       const prepared = getActiveForm();
-      if (!prepared || !active) return;
+      if (!prepared || !active) return false;
       clearRidePose();
       prepared.mixer.stopAllAction();
       restoreRidePose = pose(THREE, root, prepared.model, fit, unit);
+      return Boolean(restoreRidePose);
     }
 
     function setActive(nextActive) {

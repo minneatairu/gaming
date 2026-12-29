@@ -1391,7 +1391,7 @@ export function createIntroCinematic({
       if (group.exited || (departuresOnly && !group.active)) continue;
       if (!group.bike && !departuresOnly && briefingMembersReady &&
           slots.some(slot => briefingTime >= slot.enteredAt)) {
-        const bike = briefingMotorcycle.create(THREE, slots.length, h * .51);
+        const bike = briefingMotorcycle.create(THREE, slots.length, h * .63);
         group.bike = bike;
         group.z = briefingVenusPos.z - h * (.67 + lane * .60);
         const halfWidth = Math.abs(briefingCamera.z - group.z) * Math.tan(briefingFov * Math.PI / 360) * width / height;
@@ -1404,7 +1404,8 @@ export function createIntroCinematic({
         world?.add?.(bike.root);
         const token = briefingToken;
         Promise.allSettled(slots.map(slot => ensemble.activateMember(slot.id, { position, yaw, animation: 'idle' }))).then(results => {
-          if (token !== briefingToken || mode !== 'briefing' || results.some(result => result.status === 'rejected' || !result.value)) {
+          if (token !== briefingToken || mode !== 'briefing' || results.some((result, index) =>
+            result.status === 'rejected' || !result.value?.setMotorcyclePose?.(briefingMotorcycle.pose, bike.seats[index], bike.unit))) {
             slots.forEach(slot => ensemble.deactivateMember?.(slot.id));
             if (!group.exited) bike.dispose();
             group.exited = true;
@@ -1412,7 +1413,6 @@ export function createIntroCinematic({
           }
           slots.forEach((slot, index) => {
             const member = results[index].value;
-            member.setMotorcyclePose?.(briefingMotorcycle.pose, bike.seats[index], bike.unit);
             slot.member = member;
           });
           group.active = true;

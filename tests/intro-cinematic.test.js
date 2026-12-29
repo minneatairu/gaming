@@ -674,7 +674,7 @@ test('mission briefing groups riders on motorcycles and lets them exit through t
   };
   const ensembleMembers = new Map(['sb2-2', 'sb2-3', 'sb2-4', 'sb2-7'].map(id => [id, {
     setPosition(x, y, z) { memberPositions.set(id, { x, y, z }); },
-    setMotorcyclePose(_pose, fit) { poses.set(id, fit); },
+    setMotorcyclePose(_pose, fit) { poses.set(id, fit); return true; },
   }]));
   const ensemble = {
     ensureMembers: async ids => ids,
