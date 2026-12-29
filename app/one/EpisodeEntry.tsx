@@ -134,7 +134,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!preparing || preparedScene.current) return;
-    const baseUrl = '/episode-one.js?v=venus-briefing-dismount-v1';
+    const baseUrl = '/episode-one.js?v=ticker-counter-scroll-v1';
     const baseBackoffMs = [1200, 2600, 5000, 9000, 14000];
     const rateLimitBackoffMs = [3000, 6000, 10000, 15000, 20000];
 
@@ -1143,7 +1143,6 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
                 >
                   How to Play
                 </button>
-                <span className="title-footer-separator" aria-hidden="true">·</span>
                 <button
                   type="button"
                   id="title-about"
