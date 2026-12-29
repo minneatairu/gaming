@@ -1,6 +1,6 @@
 import { placeRearParking } from './rear-parking.js';
 import { createCupidTraffic } from './cupid-traffic.js';
-import { createStreetPlayer } from './street-player.js?v=walking-speed-v1';
+import { createStreetPlayer } from './street-player.js?v=airborne-flip-v1';
 import { createStreetNavigation } from './street-navigation.js?v=architecture-collision-v1';
 
 // Environment pass adapted from Igun Street Two Salon Posters.

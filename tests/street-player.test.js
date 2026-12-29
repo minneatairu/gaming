@@ -622,7 +622,7 @@ test('roof approach walks from the center of a full-width bus to a usable edge',
   close(m.findSittingEdge().distance, 0);
 });
 
-test('Space jumps immediately at 45% height and upgrades once during the double-tap window', () => {
+test('Space jumps immediately at 45% height and upgrades once at any point before landing', () => {
   const simulate = (upgradeAt) => {
     const m = fixture();
     let apex = 0, sawFlip = false;
@@ -646,10 +646,12 @@ test('Space jumps immediately at 45% height and upgrades once during the double-
   assert.ok(low.apex / high.apex > .43 && low.apex / high.apex < .47);
   assert.equal(low.sawFlip, false);
   assert.equal(high.sawFlip, true);
-  close(simulate(14).apex, low.apex);
+  const lateHigh = simulate(30);
+  assert.ok(Math.abs(lateHigh.apex - high.apex) < .002);
+  assert.equal(lateHigh.sawFlip, true);
 });
 
-test('a roof dismount can upgrade without flipping when the available clearance is blocked', () => {
+test('a roof dismount flips even when overhead geometry is present', () => {
   const bus = { type: 'bus', x: 0, z: 0, a: 0, width: 2.19, length: 4, roofHeight: 2.2 };
   const m = fixture([bus], { roofBoxes: [[-2, 2.8, -2, 2, 6, 2]] });
   m.player.ride = bus;
@@ -660,10 +662,9 @@ test('a roof dismount can upgrade without flipping when the available clearance 
   const velocity = m.player.vy;
   step(true);
   assert.ok(m.player.vy > velocity);
-  for (let i = 0; i < 70; i++) {
-    step(false);
-    assert.equal(m.flipProgress, 0);
-  }
+  assert.ok(m.flipProgress > 0);
+  for (let i = 0; i < 100; i++) step(false);
+  assert.equal(m.flipProgress, 0);
 });
 
 test('rooftop walking and running add relative movement while the bus carries Venus', () => {

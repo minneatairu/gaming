@@ -768,7 +768,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
     if (signalBus && signalBus.v < .12 && !roofKnock.active && !toggleSeat) {
       status.textContent = '[X × 2] Signal driver';
     }
-    const flipProgress = reducedMotion() ? 0 : motion.flipProgress;
+    const flipProgress = motion.flipProgress;
     const roofPointToWorld = point => new THREE.Vector3(
       point.x * street.scale, groundLevel + point.y * street.scale,
       (street.entranceZ - point.z) * street.scale,
