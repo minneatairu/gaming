@@ -623,7 +623,7 @@ test('opening cinematic and HOLD reuse the Chapter I outro bbl-letterbox system 
   assert.match(css, /\.mission--cinematic \.mission-support strong::before\s*\{\s*display:\s*none;\s*content:\s*none;\s*\}/);
 });
 
-test('mission briefing stages selected 3D members, keeps traffic active, and glides into the gameplay camera', async () => {
+test('mission briefing groups riders on motorcycles and lets them exit through the gameplay handoff', async () => {
   const introMod = await import('../public/episode-one/intro-cinematic.js');
   const THREE = makeThreeStub();
   const viewOffsets = [];
@@ -658,16 +658,30 @@ test('mission briefing stages selected 3D members, keeps traffic active, and gli
   const activatedMembers = [];
   const memberPositions = new Map();
   const exitedMembers = [];
-  let deactivated = 0;
+  const motorcycles = [];
+  const poses = new Map();
+  const briefingMotorcycle = { capacity: 3,
+    create(_THREE, count, unit) {
+      const bike = { root: {}, unit, extent: unit * 1.5,
+        seats: Array.from({ length: count }, (_, index) => ({ seat: [0, .8, -.24 - .4 * index] })),
+        move(x, y, z, yaw) { this.position = { x, y, z, yaw }; },
+        dispose() { this.disposed = true; },
+      };
+      motorcycles.push(bike);
+      return bike;
+    },
+    pose() {},
+  };
   const ensembleMembers = new Map(['sb2-2', 'sb2-3', 'sb2-4', 'sb2-7'].map(id => [id, {
     setPosition(x, y, z) { memberPositions.set(id, { x, y, z }); },
+    setMotorcyclePose(_pose, fit) { poses.set(id, fit); },
   }]));
   const ensemble = {
     ensureMembers: async ids => ids,
     activateMember: async (id, options) => { activatedMembers.push([id, options]); return ensembleMembers.get(id); },
     getMember: id => ensembleMembers.get(id),
     deactivateMember(id) { exitedMembers.push(id); },
-    deactivateAll() { deactivated++; },
+    deactivateAll() {},
     update() {},
   };
   const player = {
@@ -689,13 +703,14 @@ test('mission briefing stages selected 3D members, keeps traffic active, and gli
     street,
     player,
     sisterhoodEnsemble: ensemble,
+    briefingMotorcycle,
     ground: -6,
     viewport: () => ({ width: 1280, height: 720 }),
   });
 
   cinematic.start({ replay: false });
   cinematic.skipToDecision();
-  const briefSnap = cinematic.beginBriefing({ beneficiaryIds: ['sb2-venus', 'sb2-2', 'sb2-4'] });
+  const briefSnap = cinematic.beginBriefing({ beneficiaryIds: ['sb2-venus', 'sb2-2', 'sb2-3', 'sb2-4', 'sb2-7'] });
   await Promise.resolve();
   assert.equal(briefSnap.phase, 'briefing');
   assert.equal(briefSnap.subshot, 'reveal');
@@ -712,27 +727,24 @@ test('mission briefing stages selected 3D members, keeps traffic active, and gli
   for (let i = 0; i < 7; i++) cinematic.update(0.1);
   assert.equal(posed.at(-1).walking, true, 'Venus continues walking after her reveal');
   assert.ok(posed.at(-1).pos.x > venusStart);
-  cinematic.setBriefingReveal(3);
-  for (let i = 0; i < 8; i++) cinematic.update(0.1);
-  await Promise.resolve();
-  cinematic.update(0.1);
-  assert.deepEqual(activatedMembers.map(([id]) => id), ['sb2-2', 'sb2-4']);
-  assert.deepEqual(activatedMembers.map(([, { yaw, animation }]) => [yaw, animation]),
-    [[-Math.PI / 2, 'walk'], [Math.PI / 2, 'walk']]);
-  for (const [id, { position, yaw }] of activatedMembers) {
+  cinematic.setBriefingReveal(5);
+  for (let i = 0; i < 26; i++) {
+    cinematic.update(.1);
+    await Promise.resolve();
+  }
+  assert.deepEqual(motorcycles.map(bike => bike.seats.length), [3, 1]);
+  assert.deepEqual(activatedMembers.map(([id]) => id), ['sb2-2', 'sb2-3', 'sb2-4', 'sb2-7']);
+  assert.equal(poses.size, 4, 'every selected guest is fitted to a saddle anchor');
+  assert.deepEqual(memberPositions.get('sb2-2'), memberPositions.get('sb2-4'), 'riders follow the same chassis');
+  assert.notEqual(poses.get('sb2-2').seat[2], poses.get('sb2-4').seat[2], 'shared riders have separate saddles');
+  for (const [id, { position, yaw, animation }] of activatedMembers) {
     const halfWidth = (camera.position.z - position.z) * Math.tan(camera.fov * Math.PI / 360) * 1280 / 720;
-    assert.ok((position.x - camera.position.x) * Math.sign(yaw) < -halfWidth,
-      `${id} starts completely offscreen on the opposite side from her exit`);
-    assert.ok((memberPositions.get(id).x - position.x) * Math.sign(yaw) > 0,
-      `${id} advances in the direction she faces`);
+    assert.ok((position.x - camera.position.x) * Math.sign(yaw) < -halfWidth, `${id} boards offscreen`);
+    assert.ok((memberPositions.get(id).x - position.x) * Math.sign(yaw) > 0);
+    assert.equal(animation, 'idle', 'no walk action is started for riders');
   }
   assert.equal(cinematic.snapshot.subshot, 'settled');
-
-  const firstLane = memberPositions.get('sb2-2').z;
-  const secondLane = memberPositions.get('sb2-4').z;
-  assert.ok(Math.abs(firstLane - secondLane) >= 5, 'opposing walks stay in separate lanes');
-  for (let i = 0; i < 15; i++) cinematic.update(0.1);
-  assert.deepEqual(exitedMembers, [], 'members are still crossing when the handoff begins');
+  assert.deepEqual(exitedMembers, [], 'bikes are still crossing at handoff');
   assert.ok(posed.at(-1).visible, 'Venus stays for the gameplay handoff');
 
   let handoffResolved = false;
@@ -751,9 +763,10 @@ test('mission briefing stages selected 3D members, keeps traffic active, and gli
   const beforeExit = memberPositions.get('sb2-4').x;
   cinematic.stop({ restoreGameplay: false, preservePose: true });
   cinematic.advanceBriefingDepartures(.1);
-  assert.ok(memberPositions.get('sb2-4').x > beforeExit, 'gameplay continues the same walk');
+  assert.ok(memberPositions.get('sb2-4').x > beforeExit, 'gameplay continues the same ride');
   for (let i = 0; i < 100; i++) cinematic.advanceBriefingDepartures(.1);
-  assert.deepEqual(exitedMembers, ['sb2-2', 'sb2-4'], 'walkers are cleared individually after the crossing');
+  assert.deepEqual(exitedMembers.sort(), ['sb2-2', 'sb2-3', 'sb2-4', 'sb2-7']);
+  assert.ok(motorcycles.every(bike => bike.disposed), 'bikes clean up after their exits');
   assert.equal(relocatedCount, 1, 'stop({ preservePose: true }) must not re-relocate Venus');
 
   // Verify igun-street.js exports setCinematicSightline and episode-one.js completes the player entrance camera to prevent a second 360 spin.

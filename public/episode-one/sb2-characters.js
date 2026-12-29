@@ -710,7 +710,22 @@ export function createSb2Ensemble({
       return forms.get(currentForm) || null;
     }
 
+    let restoreRidePose = null;
+    function clearRidePose() {
+      restoreRidePose?.();
+      restoreRidePose = null;
+    }
+
+    function setMotorcyclePose(pose, fit, unit) {
+      const prepared = getActiveForm();
+      if (!prepared || !active) return;
+      clearRidePose();
+      prepared.mixer.stopAllAction();
+      restoreRidePose = pose(THREE, root, prepared.model, fit, unit);
+    }
+
     function setActive(nextActive) {
+      if (!nextActive) clearRidePose();
       active = Boolean(nextActive);
       root.visible = active;
       if (active) {
@@ -731,6 +746,7 @@ export function createSb2Ensemble({
     }
 
     async function setBblForm(form) {
+      clearRidePose();
       const key = form === 'Q' ? 'Q' : 'B';
       const prepared = await ensureForm(key);
       currentForm = key;
@@ -749,6 +765,7 @@ export function createSb2Ensemble({
     }
 
     function setAnimation(mode = 'idle', { timeScale = 1, phaseOffset = null, fadeDuration = 0 } = {}) {
+      clearRidePose();
       const previousMode = currentAnim;
       currentAnim = mode;
       animTimeScale = Number.isFinite(timeScale) ? timeScale : 1;
@@ -885,7 +902,7 @@ export function createSb2Ensemble({
     }
 
     function update(dt) {
-      if (!active || !root.visible) return;
+      if (!active || !root.visible || restoreRidePose) return;
       const prepared = getActiveForm();
       if (!prepared) return;
       const dynamicGroundAlign = currentAnim === 'hop' || prepared.form === 'Q';
@@ -932,6 +949,7 @@ export function createSb2Ensemble({
       setBblForm,
       setTransformed: transformed => setBblForm(transformed ? 'Q' : 'B'),
       setAnimation,
+      setMotorcyclePose,
       setPosition,
       setRotationY,
       setColors: colors => applyColorsToAllForms(colors),
