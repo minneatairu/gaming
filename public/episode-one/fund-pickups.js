@@ -21,7 +21,8 @@ export function createFundPickups(THREE, world, groundLevel, sceneRoot, camera, 
   function inReach(sphere, position, footHeight) {
     const distance = Math.hypot(sphere.position.x - position.x, sphere.position.z - position.z);
     const height = Math.max(0, footHeight - sphere.position.y);
-    return Math.hypot(Math.max(0, distance - 1.75), height) <= radius;
+    const footprintRadius = bronzeHead ? Math.max(1.75, bronzeHead.width / 2) : 1.75;
+    return Math.hypot(Math.max(0, distance - footprintRadius), height) <= radius;
   }
 
   function disposeSharedIfDone() {

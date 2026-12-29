@@ -8,7 +8,8 @@
     "currency": "EUR",
     "price_display": "€3,500",
     "gameplayPriceUSD": 3761,
-    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1",
+    "eligible_for_gameplay": true
   },
   {
     "price_id": "sot-2002-20",
@@ -19,7 +20,8 @@
     "currency": "EUR",
     "price_display": "€26,900",
     "gameplayPriceUSD": 28903,
-    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1",
+    "eligible_for_gameplay": true
   },
   {
     "price_id": "sot-1989-99a",
@@ -30,7 +32,8 @@
     "currency": "EUR",
     "price_display": "€252,700",
     "gameplayPriceUSD": 271514,
-    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1",
+    "eligible_for_gameplay": true
   },
   {
     "price_id": "sot-2004-112",
@@ -41,7 +44,8 @@
     "currency": "EUR",
     "price_display": "€12,000",
     "gameplayPriceUSD": 12893,
-    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1",
+    "eligible_for_gameplay": true
   },
   {
     "price_id": "lem-2015-21",
@@ -52,7 +56,8 @@
     "currency": "EUR",
     "price_display": "€2,294",
     "gameplayPriceUSD": 2465,
-    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1",
+    "eligible_for_gameplay": true
   },
   {
     "price_id": "sot-1986-76",
@@ -63,7 +68,8 @@
     "currency": "EUR",
     "price_display": "€1,000",
     "gameplayPriceUSD": 1074,
-    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1",
+    "eligible_for_gameplay": true
   },
   {
     "price_id": "chr-1988-83",
@@ -74,7 +80,8 @@
     "currency": "EUR",
     "price_display": "€32,200",
     "gameplayPriceUSD": 34597,
-    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1",
+    "eligible_for_gameplay": true
   },
   {
     "price_id": "sot-1991-126",
@@ -85,7 +92,8 @@
     "currency": "EUR",
     "price_display": "€3,600",
     "gameplayPriceUSD": 3868,
-    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1",
+    "eligible_for_gameplay": true
   },
   {
     "price_id": "sot-1999-190",
@@ -96,7 +104,8 @@
     "currency": "EUR",
     "price_display": "€22,900",
     "gameplayPriceUSD": 24605,
-    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1",
+    "eligible_for_gameplay": true
   },
   {
     "price_id": "sot-1999-88",
@@ -107,7 +116,8 @@
     "currency": "EUR",
     "price_display": "€3,100",
     "gameplayPriceUSD": 3331,
-    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1",
+    "eligible_for_gameplay": true
   },
   {
     "price_id": "sot-2002-51",
@@ -118,7 +128,8 @@
     "currency": "EUR",
     "price_display": "€25,000",
     "gameplayPriceUSD": 26861,
-    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1",
+    "eligible_for_gameplay": true
   },
   {
     "price_id": "sot-1990-90",
@@ -129,7 +140,8 @@
     "currency": "EUR",
     "price_display": "€5,200",
     "gameplayPriceUSD": 5587,
-    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1",
+    "eligible_for_gameplay": true
   },
   {
     "price_id": "sot-1994-92",
@@ -140,7 +152,8 @@
     "currency": "EUR",
     "price_display": "€900",
     "gameplayPriceUSD": 967,
-    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1",
+    "eligible_for_gameplay": true
   },
   {
     "price_id": "sot-1999-91",
@@ -151,7 +164,8 @@
     "currency": "EUR",
     "price_display": "€10,600",
     "gameplayPriceUSD": 11389,
-    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1",
+    "eligible_for_gameplay": true
   },
   {
     "price_id": "aa-2026-12",
@@ -162,7 +176,8 @@
     "currency": "EUR",
     "price_display": "€20,640",
     "gameplayPriceUSD": 22177,
-    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1",
+    "eligible_for_gameplay": true
   },
   {
     "price_id": "zm-2014-266",
@@ -173,7 +188,8 @@
     "currency": "EUR",
     "price_display": "€4,000",
     "gameplayPriceUSD": 4298,
-    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1",
+    "eligible_for_gameplay": true
   },
   {
     "price_id": "sot-1989-104",
@@ -184,7 +200,8 @@
     "currency": "EUR",
     "price_display": "€3,600",
     "gameplayPriceUSD": 3868,
-    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1",
+    "eligible_for_gameplay": true
   },
   {
     "price_id": "sot-1996-123",
@@ -195,7 +212,8 @@
     "currency": "EUR",
     "price_display": "€170,800",
     "gameplayPriceUSD": 183516,
-    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1",
+    "eligible_for_gameplay": true
   },
   {
     "price_id": "brunk-2017-843",
@@ -206,7 +224,8 @@
     "currency": "USD",
     "price_display": "$850",
     "gameplayPriceUSD": 850,
-    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1",
+    "eligible_for_gameplay": true
   },
   {
     "price_id": "chr-1992-60",
@@ -217,7 +236,8 @@
     "currency": "EUR",
     "price_display": "€27,800",
     "gameplayPriceUSD": 29870,
-    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1",
+    "eligible_for_gameplay": true
   },
   {
     "price_id": "sot-1981-131",
@@ -228,7 +248,8 @@
     "currency": "EUR",
     "price_display": "€431,200",
     "gameplayPriceUSD": 463303,
-    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1",
+    "eligible_for_gameplay": true
   },
   {
     "price_id": "sot-1989-95",
@@ -239,7 +260,8 @@
     "currency": "EUR",
     "price_display": "€162,500",
     "gameplayPriceUSD": 174598,
-    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1",
+    "eligible_for_gameplay": true
   },
   {
     "price_id": "chr-2003-62",
@@ -250,7 +272,8 @@
     "currency": "EUR",
     "price_display": "€72,200",
     "gameplayPriceUSD": 77575,
-    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1",
+    "eligible_for_gameplay": true
   },
   {
     "price_id": "sot-2004-109",
@@ -261,7 +284,8 @@
     "currency": "EUR",
     "price_display": "€456,000",
     "gameplayPriceUSD": 489949,
-    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1",
+    "eligible_for_gameplay": true
   },
   {
     "price_id": "sot-1991-114",
@@ -272,7 +296,8 @@
     "currency": "EUR",
     "price_display": "€738,800",
     "gameplayPriceUSD": 793804,
-    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1",
+    "eligible_for_gameplay": true
   },
   {
     "price_id": "chr-1996-101",
@@ -283,7 +308,8 @@
     "currency": "EUR",
     "price_display": "€4,100",
     "gameplayPriceUSD": 4405,
-    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1",
+    "eligible_for_gameplay": true
   },
   {
     "price_id": "sot-1997-58",
@@ -294,7 +320,8 @@
     "currency": "EUR",
     "price_display": "€80,000",
     "gameplayPriceUSD": 85956,
-    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1",
+    "eligible_for_gameplay": true
   },
   {
     "price_id": "sot-1999-188",
@@ -305,7 +332,8 @@
     "currency": "EUR",
     "price_display": "€12,000",
     "gameplayPriceUSD": 12893,
-    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1",
+    "eligible_for_gameplay": true
   },
   {
     "price_id": "chr-2003-63",
@@ -316,7 +344,8 @@
     "currency": "EUR",
     "price_display": "€199,700",
     "gameplayPriceUSD": 214568,
-    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1",
+    "eligible_for_gameplay": true
   },
   {
     "price_id": "zm-2022-48",
@@ -327,7 +356,8 @@
     "currency": "EUR",
     "price_display": "€3,000",
     "gameplayPriceUSD": 3223,
-    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1",
+    "eligible_for_gameplay": true
   },
   {
     "price_id": "sot-1981-136",
@@ -338,7 +368,8 @@
     "currency": "EUR",
     "price_display": "€76,700",
     "gameplayPriceUSD": 82410,
-    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1",
+    "eligible_for_gameplay": true
   },
   {
     "price_id": "sot-1986-50",
@@ -349,7 +380,8 @@
     "currency": "EUR",
     "price_display": "€318,500",
     "gameplayPriceUSD": 342212,
-    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1",
+    "eligible_for_gameplay": true
   },
   {
     "price_id": "sot-1989-99",
@@ -360,7 +392,8 @@
     "currency": "EUR",
     "price_display": "€270,800",
     "gameplayPriceUSD": 290961,
-    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1",
+    "eligible_for_gameplay": true
   },
   {
     "price_id": "chr-1991-185",
@@ -371,7 +404,8 @@
     "currency": "EUR",
     "price_display": "€310,900",
     "gameplayPriceUSD": 334047,
-    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1",
+    "eligible_for_gameplay": true
   },
   {
     "price_id": "chr-1993-73",
@@ -382,7 +416,8 @@
     "currency": "EUR",
     "price_display": "€47,100",
     "gameplayPriceUSD": 50607,
-    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1",
+    "eligible_for_gameplay": true
   },
   {
     "price_id": "chr-1994-168",
@@ -393,7 +428,8 @@
     "currency": "EUR",
     "price_display": "€87,300",
     "gameplayPriceUSD": 93799,
-    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1",
+    "eligible_for_gameplay": true
   },
   {
     "price_id": "chr-1994-169",
@@ -404,7 +440,8 @@
     "currency": "EUR",
     "price_display": "€139,700",
     "gameplayPriceUSD": 150101,
-    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1",
+    "eligible_for_gameplay": true
   },
   {
     "price_id": "chr-1995-78",
@@ -415,7 +452,8 @@
     "currency": "EUR",
     "price_display": "€63,900",
     "gameplayPriceUSD": 68657,
-    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1",
+    "eligible_for_gameplay": true
   },
   {
     "price_id": "sot-1997-66",
@@ -426,7 +464,8 @@
     "currency": "EUR",
     "price_display": "€20,300",
     "gameplayPriceUSD": 21811,
-    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1",
+    "eligible_for_gameplay": true
   },
   {
     "price_id": "sot-2000-78",
@@ -437,7 +476,8 @@
     "currency": "EUR",
     "price_display": "€48,100",
     "gameplayPriceUSD": 51681,
-    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1",
+    "eligible_for_gameplay": true
   },
   {
     "price_id": "chr-2002-159",
@@ -448,7 +488,8 @@
     "currency": "EUR",
     "price_display": "€33,500",
     "gameplayPriceUSD": 35994,
-    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1",
+    "eligible_for_gameplay": true
   },
   {
     "price_id": "sot-2004-46",
@@ -459,7 +500,8 @@
     "currency": "EUR",
     "price_display": "€276,800",
     "gameplayPriceUSD": 297408,
-    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1",
+    "eligible_for_gameplay": true
   },
   {
     "price_id": "sot-2004-65",
@@ -470,7 +512,8 @@
     "currency": "EUR",
     "price_display": "€6,000",
     "gameplayPriceUSD": 6447,
-    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1",
+    "eligible_for_gameplay": true
   },
   {
     "price_id": "sot-2004-66",
@@ -481,7 +524,8 @@
     "currency": "EUR",
     "price_display": "€6,000",
     "gameplayPriceUSD": 6447,
-    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1",
+    "eligible_for_gameplay": true
   },
   {
     "price_id": "chr-1990-263",
@@ -492,7 +536,8 @@
     "currency": "EUR",
     "price_display": "€18,600",
     "gameplayPriceUSD": 19985,
-    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1",
+    "eligible_for_gameplay": true
   },
   {
     "price_id": "sot-2003-26",
@@ -503,7 +548,8 @@
     "currency": "EUR",
     "price_display": "€11,500",
     "gameplayPriceUSD": 12356,
-    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1",
+    "eligible_for_gameplay": true
   },
   {
     "price_id": "ha-2007-48100",
@@ -514,7 +560,8 @@
     "currency": "USD",
     "price_display": "$2,390",
     "gameplayPriceUSD": 2390,
-    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1",
+    "eligible_for_gameplay": true
   },
   {
     "price_id": "sot-1991-117",
@@ -525,7 +572,8 @@
     "currency": "EUR",
     "price_display": "€78,700",
     "gameplayPriceUSD": 84559,
-    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1",
+    "eligible_for_gameplay": true
   },
   {
     "price_id": "chr-1995-80",
@@ -536,7 +584,8 @@
     "currency": "EUR",
     "price_display": "€2,800",
     "gameplayPriceUSD": 3008,
-    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1",
+    "eligible_for_gameplay": true
   },
   {
     "price_id": "chr-1984-89",
@@ -547,7 +596,8 @@
     "currency": "EUR",
     "price_display": "€4,200",
     "gameplayPriceUSD": 4513,
-    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1",
+    "eligible_for_gameplay": true
   },
   {
     "price_id": "chr-1993-80",
@@ -558,7 +608,8 @@
     "currency": "EUR",
     "price_display": "€15,900",
     "gameplayPriceUSD": 17084,
-    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1",
+    "eligible_for_gameplay": true
   },
   {
     "price_id": "ohly-1951-85",
@@ -606,7 +657,8 @@
     "eligible_for_gameplay": true,
     "specific_object_id": "historical:albright-knox-35-18",
     "gameplayPriceUSD": 4744000,
-    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1",
+    "associated_museum": "Albright-Knox Art Gallery"
   },
   {
     "price_id": "sot-2017-67",
@@ -656,10 +708,11 @@
     "currency": "USD",
     "price_display": "Over $1,000,000",
     "price_qualifier": "greater_than",
-    "eligible_for_gameplay": false,
+    "eligible_for_gameplay": true,
     "specific_object_id": "historical:mia-2007-memorial-head",
     "gameplayPriceUSD": 1000000,
-    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1",
+    "associated_museum": "Minneapolis Institute of Art"
   },
   {
     "price_id": "head-1986-720000",
@@ -683,7 +736,7 @@
     "currency": "GBP",
     "price_display": "£320,000",
     "price_qualifier": "exact_reported_amount",
-    "eligible_for_gameplay": false,
+    "eligible_for_gameplay": true,
     "gameplayPriceUSD": 412113,
     "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
   },
@@ -715,7 +768,8 @@
       "meg-hip-1902"
     ],
     "gameplayPriceUSD": 7,
-    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1",
+    "associated_museum": "Musée d’ethnographie de Genève"
   },
   {
     "price_id": "meg-hip-1902",
@@ -732,7 +786,8 @@
       "meg-hip-1899"
     ],
     "gameplayPriceUSD": 10,
-    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1",
+    "associated_museum": "Musée d’ethnographie de Genève"
   },
   {
     "price_id": "fo-1898-plaque-310",
@@ -772,7 +827,8 @@
     "eligible_for_gameplay": true,
     "specific_object_id": "historical:nelson-atkins-58-3",
     "gameplayPriceUSD": 37,
-    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1",
+    "associated_museum": "Nelson-Atkins Museum of Art"
   },
   {
     "price_id": "prm-1907-66-1",
@@ -786,7 +842,8 @@
     "eligible_for_gameplay": true,
     "specific_object_id": "historical:prm-1907.66.1",
     "gameplayPriceUSD": 6,
-    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1",
+    "associated_museum": "Pitt Rivers Museum"
   },
   {
     "price_id": "stevens-1900-met-1974.5",
@@ -800,7 +857,8 @@
     "eligible_for_gameplay": true,
     "specific_object_id": "historical:met-1974.5",
     "gameplayPriceUSD": 50,
-    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
+    "gameplayPriceVersion": "auction-usd-2026-12-14-v1",
+    "associated_museum": "Metropolitan Museum of Art"
   },
   {
     "price_id": "mkg-1897-head-sep",
@@ -812,8 +870,10 @@
     "price_display": "500 marks",
     "price_qualifier": "documented_invoice_price",
     "eligible_for_gameplay": true,
-    "gameplayPriceUSD": null,
-    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
+    "gameplayPriceUSD": 119,
+    "gameplayPriceVersion": "auction-usd-2026-12-29-v2",
+    "purchasing_museum": "Museum für Kunst und Gewerbe Hamburg",
+    "gameplayPriceMethod": "historical_gold_parity_gameplay_proxy"
   },
   {
     "price_id": "mkg-1897-woman",
@@ -825,8 +885,10 @@
     "price_display": "50 marks",
     "price_qualifier": "documented_invoice_price",
     "eligible_for_gameplay": true,
-    "gameplayPriceUSD": null,
-    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
+    "gameplayPriceUSD": 12,
+    "gameplayPriceVersion": "auction-usd-2026-12-29-v2",
+    "purchasing_museum": "Museum für Kunst und Gewerbe Hamburg",
+    "gameplayPriceMethod": "historical_gold_parity_gameplay_proxy"
   },
   {
     "price_id": "mkg-1897-warrior",
@@ -838,8 +900,10 @@
     "price_display": "150 marks",
     "price_qualifier": "documented_invoice_price",
     "eligible_for_gameplay": true,
-    "gameplayPriceUSD": null,
-    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
+    "gameplayPriceUSD": 36,
+    "gameplayPriceVersion": "auction-usd-2026-12-29-v2",
+    "purchasing_museum": "Museum für Kunst und Gewerbe Hamburg",
+    "gameplayPriceMethod": "historical_gold_parity_gameplay_proxy"
   },
   {
     "price_id": "mkg-1897-priest",
@@ -851,8 +915,10 @@
     "price_display": "250 marks",
     "price_qualifier": "documented_invoice_price",
     "eligible_for_gameplay": true,
-    "gameplayPriceUSD": null,
-    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
+    "gameplayPriceUSD": 60,
+    "gameplayPriceVersion": "auction-usd-2026-12-29-v2",
+    "purchasing_museum": "Museum für Kunst und Gewerbe Hamburg",
+    "gameplayPriceMethod": "historical_gold_parity_gameplay_proxy"
   },
   {
     "price_id": "mkg-1897-king",
@@ -864,8 +930,10 @@
     "price_display": "250 marks",
     "price_qualifier": "documented_invoice_price",
     "eligible_for_gameplay": true,
-    "gameplayPriceUSD": null,
-    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
+    "gameplayPriceUSD": 60,
+    "gameplayPriceVersion": "auction-usd-2026-12-29-v2",
+    "purchasing_museum": "Museum für Kunst und Gewerbe Hamburg",
+    "gameplayPriceMethod": "historical_gold_parity_gameplay_proxy"
   },
   {
     "price_id": "mkg-1897-two-warriors",
@@ -878,8 +946,10 @@
     "price_qualifier": "documented_invoice_price",
     "eligible_for_gameplay": true,
     "specific_object_id": "historical:mkg-1899.75",
-    "gameplayPriceUSD": null,
-    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
+    "gameplayPriceUSD": 179,
+    "gameplayPriceVersion": "auction-usd-2026-12-29-v2",
+    "purchasing_museum": "Museum für Kunst und Gewerbe Hamburg",
+    "gameplayPriceMethod": "historical_gold_parity_gameplay_proxy"
   },
   {
     "price_id": "mkg-1897-head-nov",
@@ -891,7 +961,1159 @@
     "price_display": "300 marks",
     "price_qualifier": "documented_invoice_price",
     "eligible_for_gameplay": true,
-    "gameplayPriceUSD": null,
-    "gameplayPriceVersion": "auction-usd-2026-12-14-v1"
+    "gameplayPriceUSD": 71,
+    "gameplayPriceVersion": "auction-usd-2026-12-29-v2",
+    "purchasing_museum": "Museum für Kunst und Gewerbe Hamburg",
+    "gameplayPriceMethod": "historical_gold_parity_gameplay_proxy"
+  },
+  {
+    "price_id": "igun-master-001",
+    "object_name": "Figural staff",
+    "price_category": "staff",
+    "year": "1897",
+    "amount": 1500.0,
+    "currency": "DEM_HISTORICAL_MARK",
+    "price_display": "1500 marks",
+    "gameplayPriceUSD": 357,
+    "gameplayPriceVersion": "auction-usd-2026-12-29-v2",
+    "price_qualifier": "museum_purchase",
+    "eligible_for_gameplay": true,
+    "purchasing_museum": "Museum für Kunst und Gewerbe Hamburg",
+    "gameplayPriceMethod": "historical_gold_parity_gameplay_proxy"
+  },
+  {
+    "price_id": "igun-master-002",
+    "object_name": "Pair of royal brass leopards",
+    "price_category": "leopard",
+    "year": "1897",
+    "amount": 53.0,
+    "currency": "GBP",
+    "price_display": "£53",
+    "gameplayPriceUSD": 68,
+    "gameplayPriceVersion": "auction-usd-2026-12-29-v2",
+    "price_qualifier": "auction_sale",
+    "eligible_for_gameplay": true,
+    "specific_object_id": "historical:royal-brass-leopard-pair",
+    "related_price_ids": [
+      "igun-master-030",
+      "igun-master-032",
+      "igun-master-034"
+    ],
+    "gameplayPriceMethod": "fixed_gameplay_exchange_rate"
+  },
+  {
+    "price_id": "igun-master-003",
+    "object_name": "Fish plaque",
+    "price_category": "plaque",
+    "year": "1898",
+    "amount": 10.0,
+    "currency": "GBP",
+    "price_display": "£10",
+    "gameplayPriceUSD": 13,
+    "gameplayPriceVersion": "auction-usd-2026-12-29-v2",
+    "price_qualifier": "offer",
+    "eligible_for_gameplay": true,
+    "source_url": "https://www.czernin-verlag.com/doi/10.61043/0735-ALL#page=14",
+    "gameplayPriceMethod": "fixed_gameplay_exchange_rate"
+  },
+  {
+    "price_id": "igun-master-004",
+    "object_name": "Fish plaque",
+    "price_category": "plaque",
+    "year": "1898",
+    "amount": 10.0,
+    "currency": "GBP",
+    "price_display": "£10",
+    "gameplayPriceUSD": 13,
+    "gameplayPriceVersion": "auction-usd-2026-12-29-v2",
+    "price_qualifier": "offer",
+    "eligible_for_gameplay": true,
+    "source_url": "https://www.czernin-verlag.com/doi/10.61043/0735-ALL#page=14",
+    "gameplayPriceMethod": "fixed_gameplay_exchange_rate"
+  },
+  {
+    "price_id": "igun-master-005",
+    "object_name": "Fish plaque",
+    "price_category": "plaque",
+    "year": "1898",
+    "amount": 10.0,
+    "currency": "GBP",
+    "price_display": "£10",
+    "gameplayPriceUSD": 13,
+    "gameplayPriceVersion": "auction-usd-2026-12-29-v2",
+    "price_qualifier": "offer",
+    "eligible_for_gameplay": true,
+    "source_url": "https://www.czernin-verlag.com/doi/10.61043/0735-ALL#page=14",
+    "gameplayPriceMethod": "fixed_gameplay_exchange_rate"
+  },
+  {
+    "price_id": "igun-master-006",
+    "object_name": "Bronze tusk stand",
+    "price_category": "tusk_stand",
+    "year": "1899",
+    "amount": 10.0,
+    "currency": "GBP",
+    "price_display": "£10",
+    "gameplayPriceUSD": 13,
+    "gameplayPriceVersion": "auction-usd-2026-12-29-v2",
+    "price_qualifier": "catalogue_price",
+    "eligible_for_gameplay": true,
+    "source_url": "https://raai.library.yale.edu/",
+    "gameplayPriceMethod": "fixed_gameplay_exchange_rate"
+  },
+  {
+    "price_id": "igun-master-007",
+    "object_name": "Plaque with figure holding spoon",
+    "price_category": "plaque",
+    "year": "1899",
+    "amount": 15.75,
+    "currency": "GBP",
+    "price_display": "£15 15s",
+    "gameplayPriceUSD": 20,
+    "gameplayPriceVersion": "auction-usd-2026-12-29-v2",
+    "price_qualifier": "catalogue_price",
+    "eligible_for_gameplay": true,
+    "source_url": "https://raai.library.yale.edu/",
+    "gameplayPriceMethod": "fixed_gameplay_exchange_rate"
+  },
+  {
+    "price_id": "igun-master-008",
+    "object_name": "Warrior plaque",
+    "price_category": "plaque",
+    "year": "1899",
+    "amount": 8.0,
+    "currency": "GBP",
+    "price_display": "£8",
+    "gameplayPriceUSD": 10,
+    "gameplayPriceVersion": "auction-usd-2026-12-29-v2",
+    "price_qualifier": "catalogue_price",
+    "eligible_for_gameplay": true,
+    "source_url": "https://raai.library.yale.edu/",
+    "gameplayPriceMethod": "fixed_gameplay_exchange_rate"
+  },
+  {
+    "price_id": "igun-master-009",
+    "object_name": "Leopard figure",
+    "price_category": "leopard",
+    "year": "1900",
+    "amount": 3.15,
+    "currency": "GBP",
+    "price_display": "£3 3s",
+    "gameplayPriceUSD": 4,
+    "gameplayPriceVersion": "auction-usd-2026-12-29-v2",
+    "price_qualifier": "catalogue_price",
+    "eligible_for_gameplay": true,
+    "source_url": "https://raai.library.yale.edu/",
+    "gameplayPriceMethod": "fixed_gameplay_exchange_rate"
+  },
+  {
+    "price_id": "igun-master-010",
+    "object_name": "Bronze musketeer",
+    "price_category": "metal_figure",
+    "year": "1900",
+    "amount": 50.0,
+    "currency": "GBP",
+    "price_display": "£50",
+    "gameplayPriceUSD": 64,
+    "gameplayPriceVersion": "auction-usd-2026-12-29-v2",
+    "price_qualifier": "dealer_price",
+    "eligible_for_gameplay": true,
+    "source_url": "https://raai.library.yale.edu/",
+    "gameplayPriceMethod": "fixed_gameplay_exchange_rate"
+  },
+  {
+    "price_id": "igun-master-011",
+    "object_name": "Female figure with beaded collar",
+    "price_category": "metal_figure",
+    "year": "1900–1901",
+    "amount": 3.5,
+    "currency": "GBP",
+    "price_display": "£3 10s",
+    "gameplayPriceUSD": 5,
+    "gameplayPriceVersion": "auction-usd-2026-12-29-v2",
+    "price_qualifier": "catalogue_price",
+    "eligible_for_gameplay": true,
+    "source_url": "https://raai.library.yale.edu/",
+    "gameplayPriceMethod": "fixed_gameplay_exchange_rate"
+  },
+  {
+    "price_id": "igun-master-012",
+    "object_name": "Earthenware pot",
+    "price_category": "pottery",
+    "year": "c. 1900",
+    "amount": 1.75,
+    "currency": "GBP",
+    "price_display": "£1 15s",
+    "gameplayPriceUSD": 2,
+    "gameplayPriceVersion": "auction-usd-2026-12-29-v2",
+    "price_qualifier": "dealer_price",
+    "eligible_for_gameplay": true,
+    "specific_object_id": "historical:wereldmuseum-rv-1243-2",
+    "associated_museum": "Wereldmuseum Leiden",
+    "source_url": "https://leiden.wereldmuseum.nl/sites/default/files/2021-03/2021%20NMVW%20Provenance%202%20%28Benin%29%20e-book.pdf#page=43",
+    "gameplayPriceMethod": "fixed_gameplay_exchange_rate"
+  },
+  {
+    "price_id": "igun-master-013",
+    "object_name": "Offering pot",
+    "price_category": "pottery",
+    "year": "c. 1900",
+    "amount": 10.0,
+    "currency": "GBP",
+    "price_display": "£10",
+    "gameplayPriceUSD": 13,
+    "gameplayPriceVersion": "auction-usd-2026-12-29-v2",
+    "price_qualifier": "dealer_price",
+    "eligible_for_gameplay": true,
+    "specific_object_id": "historical:wereldmuseum-rv-1243-3",
+    "associated_museum": "Wereldmuseum Leiden",
+    "source_url": "https://leiden.wereldmuseum.nl/sites/default/files/2021-03/2021%20NMVW%20Provenance%202%20%28Benin%29%20e-book.pdf#page=43",
+    "gameplayPriceMethod": "fixed_gameplay_exchange_rate"
+  },
+  {
+    "price_id": "igun-master-014",
+    "object_name": "Arm cuff",
+    "price_category": "metal_bracelet",
+    "year": "c. 1900",
+    "amount": 3.5,
+    "currency": "GBP",
+    "price_display": "£3 10s",
+    "gameplayPriceUSD": 5,
+    "gameplayPriceVersion": "auction-usd-2026-12-29-v2",
+    "price_qualifier": "dealer_price",
+    "eligible_for_gameplay": true,
+    "specific_object_id": "historical:wereldmuseum-rv-1243-5",
+    "associated_museum": "Wereldmuseum Leiden",
+    "source_url": "https://leiden.wereldmuseum.nl/sites/default/files/2021-03/2021%20NMVW%20Provenance%202%20%28Benin%29%20e-book.pdf#page=43",
+    "gameplayPriceMethod": "fixed_gameplay_exchange_rate"
+  },
+  {
+    "price_id": "igun-master-015",
+    "object_name": "Bird of prophecy",
+    "price_category": "bird",
+    "year": "c. 1900",
+    "amount": 4.5,
+    "currency": "GBP",
+    "price_display": "£4 10s",
+    "gameplayPriceUSD": 6,
+    "gameplayPriceVersion": "auction-usd-2026-12-29-v2",
+    "price_qualifier": "dealer_price",
+    "eligible_for_gameplay": true,
+    "specific_object_id": "historical:wereldmuseum-rv-1243-6",
+    "associated_museum": "Wereldmuseum Leiden",
+    "source_url": "https://leiden.wereldmuseum.nl/sites/default/files/2021-03/2021%20NMVW%20Provenance%202%20%28Benin%29%20e-book.pdf#page=43",
+    "gameplayPriceMethod": "fixed_gameplay_exchange_rate"
+  },
+  {
+    "price_id": "igun-master-016",
+    "object_name": "Staff, percussion instrument",
+    "price_category": "rattle_staff",
+    "year": "c. 1900",
+    "amount": 4.5,
+    "currency": "GBP",
+    "price_display": "£4 10s",
+    "gameplayPriceUSD": 6,
+    "gameplayPriceVersion": "auction-usd-2026-12-29-v2",
+    "price_qualifier": "dealer_price",
+    "eligible_for_gameplay": true,
+    "specific_object_id": "historical:wereldmuseum-rv-1243-9",
+    "associated_museum": "Wereldmuseum Leiden",
+    "source_url": "https://leiden.wereldmuseum.nl/sites/default/files/2021-03/2021%20NMVW%20Provenance%202%20%28Benin%29%20e-book.pdf#page=43",
+    "gameplayPriceMethod": "fixed_gameplay_exchange_rate"
+  },
+  {
+    "price_id": "igun-master-017",
+    "object_name": "Bell",
+    "price_category": "bell",
+    "year": "c. 1900",
+    "amount": 50.0,
+    "currency": "GBP",
+    "price_display": "£50",
+    "gameplayPriceUSD": 64,
+    "gameplayPriceVersion": "auction-usd-2026-12-29-v2",
+    "price_qualifier": "dealer_price",
+    "eligible_for_gameplay": true,
+    "specific_object_id": "historical:wereldmuseum-rv-1243-12",
+    "associated_museum": "Wereldmuseum Leiden",
+    "source_url": "https://leiden.wereldmuseum.nl/sites/default/files/2021-03/2021%20NMVW%20Provenance%202%20%28Benin%29%20e-book.pdf#page=43",
+    "gameplayPriceMethod": "fixed_gameplay_exchange_rate"
+  },
+  {
+    "price_id": "igun-master-018",
+    "object_name": "Figure of a court dignitary",
+    "price_category": "metal_figure",
+    "year": "c. 1900",
+    "amount": 15.75,
+    "currency": "GBP",
+    "price_display": "£15 15s",
+    "gameplayPriceUSD": 20,
+    "gameplayPriceVersion": "auction-usd-2026-12-29-v2",
+    "price_qualifier": "dealer_price",
+    "eligible_for_gameplay": true,
+    "specific_object_id": "historical:wereldmuseum-rv-1243-13",
+    "associated_museum": "Wereldmuseum Leiden",
+    "source_url": "https://leiden.wereldmuseum.nl/sites/default/files/2021-03/2021%20NMVW%20Provenance%202%20%28Benin%29%20e-book.pdf#page=43",
+    "gameplayPriceMethod": "fixed_gameplay_exchange_rate"
+  },
+  {
+    "price_id": "igun-master-019",
+    "object_name": "Relief plaque with court dignitary",
+    "price_category": "plaque",
+    "year": "c. 1900",
+    "amount": 15.75,
+    "currency": "GBP",
+    "price_display": "£15 15s",
+    "gameplayPriceUSD": 20,
+    "gameplayPriceVersion": "auction-usd-2026-12-29-v2",
+    "price_qualifier": "dealer_price",
+    "eligible_for_gameplay": true,
+    "specific_object_id": "historical:wereldmuseum-rv-1243-16",
+    "associated_museum": "Wereldmuseum Leiden",
+    "source_url": "https://leiden.wereldmuseum.nl/sites/default/files/2021-03/2021%20NMVW%20Provenance%202%20%28Benin%29%20e-book.pdf#page=43",
+    "gameplayPriceMethod": "fixed_gameplay_exchange_rate"
+  },
+  {
+    "price_id": "igun-master-020",
+    "object_name": "Relief plaque with court dignitary",
+    "price_category": "plaque",
+    "year": "c. 1900",
+    "amount": 15.75,
+    "currency": "GBP",
+    "price_display": "£15 15s",
+    "gameplayPriceUSD": 20,
+    "gameplayPriceVersion": "auction-usd-2026-12-29-v2",
+    "price_qualifier": "dealer_price",
+    "eligible_for_gameplay": true,
+    "specific_object_id": "historical:wereldmuseum-rv-1243-17",
+    "associated_museum": "Wereldmuseum Leiden",
+    "source_url": "https://leiden.wereldmuseum.nl/sites/default/files/2021-03/2021%20NMVW%20Provenance%202%20%28Benin%29%20e-book.pdf#page=43",
+    "gameplayPriceMethod": "fixed_gameplay_exchange_rate"
+  },
+  {
+    "price_id": "igun-master-021",
+    "object_name": "Relief plaque with court dignitary",
+    "price_category": "plaque",
+    "year": "c. 1900",
+    "amount": 17.85,
+    "currency": "GBP",
+    "price_display": "£17 17s",
+    "gameplayPriceUSD": 23,
+    "gameplayPriceVersion": "auction-usd-2026-12-29-v2",
+    "price_qualifier": "dealer_price",
+    "eligible_for_gameplay": true,
+    "specific_object_id": "historical:wereldmuseum-rv-1243-18",
+    "associated_museum": "Wereldmuseum Leiden",
+    "source_url": "https://leiden.wereldmuseum.nl/sites/default/files/2021-03/2021%20NMVW%20Provenance%202%20%28Benin%29%20e-book.pdf#page=43",
+    "gameplayPriceMethod": "fixed_gameplay_exchange_rate"
+  },
+  {
+    "price_id": "igun-master-022",
+    "object_name": "Gunpowder container",
+    "price_category": "container",
+    "year": "c. 1900",
+    "amount": 4.0,
+    "currency": "GBP",
+    "price_display": "£4",
+    "gameplayPriceUSD": 5,
+    "gameplayPriceVersion": "auction-usd-2026-12-29-v2",
+    "price_qualifier": "dealer_price",
+    "eligible_for_gameplay": true,
+    "specific_object_id": "historical:wereldmuseum-rv-1243-19",
+    "associated_museum": "Wereldmuseum Leiden",
+    "source_url": "https://leiden.wereldmuseum.nl/sites/default/files/2021-03/2021%20NMVW%20Provenance%202%20%28Benin%29%20e-book.pdf#page=43",
+    "gameplayPriceMethod": "fixed_gameplay_exchange_rate"
+  },
+  {
+    "price_id": "igun-master-023",
+    "object_name": "Hip pendant",
+    "price_category": "hip_ornament",
+    "year": "c. 1900",
+    "amount": 7.5,
+    "currency": "GBP",
+    "price_display": "£7 10s",
+    "gameplayPriceUSD": 10,
+    "gameplayPriceVersion": "auction-usd-2026-12-29-v2",
+    "price_qualifier": "dealer_price",
+    "eligible_for_gameplay": true,
+    "specific_object_id": "historical:wereldmuseum-rv-1243-20",
+    "associated_museum": "Wereldmuseum Leiden",
+    "source_url": "https://leiden.wereldmuseum.nl/sites/default/files/2021-03/2021%20NMVW%20Provenance%202%20%28Benin%29%20e-book.pdf#page=43",
+    "gameplayPriceMethod": "fixed_gameplay_exchange_rate"
+  },
+  {
+    "price_id": "igun-master-024",
+    "object_name": "Leopard figure",
+    "price_category": "leopard",
+    "year": "c. 1900",
+    "amount": 5.0,
+    "currency": "GBP",
+    "price_display": "£5",
+    "gameplayPriceUSD": 6,
+    "gameplayPriceVersion": "auction-usd-2026-12-29-v2",
+    "price_qualifier": "dealer_price",
+    "eligible_for_gameplay": true,
+    "specific_object_id": "historical:wereldmuseum-rv-1243-22",
+    "associated_museum": "Wereldmuseum Leiden",
+    "source_url": "https://leiden.wereldmuseum.nl/sites/default/files/2021-03/2021%20NMVW%20Provenance%202%20%28Benin%29%20e-book.pdf#page=43",
+    "gameplayPriceMethod": "fixed_gameplay_exchange_rate"
+  },
+  {
+    "price_id": "igun-master-025",
+    "object_name": "Tobacco pipe bowl",
+    "price_category": "pipe",
+    "year": "c. 1900",
+    "amount": 2.5,
+    "currency": "GBP",
+    "price_display": "£2 10s",
+    "gameplayPriceUSD": 3,
+    "gameplayPriceVersion": "auction-usd-2026-12-29-v2",
+    "price_qualifier": "dealer_price",
+    "eligible_for_gameplay": true,
+    "specific_object_id": "historical:wereldmuseum-rv-1243-25",
+    "associated_museum": "Wereldmuseum Leiden",
+    "source_url": "https://leiden.wereldmuseum.nl/sites/default/files/2021-03/2021%20NMVW%20Provenance%202%20%28Benin%29%20e-book.pdf#page=43",
+    "gameplayPriceMethod": "fixed_gameplay_exchange_rate"
+  },
+  {
+    "price_id": "igun-master-026",
+    "object_name": "Arm ring",
+    "price_category": "metal_bracelet",
+    "year": "c. 1900",
+    "amount": 15.0,
+    "currency": "GBP",
+    "price_display": "£15",
+    "gameplayPriceUSD": 19,
+    "gameplayPriceVersion": "auction-usd-2026-12-29-v2",
+    "price_qualifier": "dealer_price",
+    "eligible_for_gameplay": true,
+    "specific_object_id": "historical:wereldmuseum-rv-1243-26",
+    "associated_museum": "Wereldmuseum Leiden",
+    "source_url": "https://leiden.wereldmuseum.nl/sites/default/files/2021-03/2021%20NMVW%20Provenance%202%20%28Benin%29%20e-book.pdf#page=43",
+    "gameplayPriceMethod": "fixed_gameplay_exchange_rate"
+  },
+  {
+    "price_id": "igun-master-027",
+    "object_name": "Decorated open arm ring",
+    "price_category": "metal_bracelet",
+    "year": "c. 1900",
+    "amount": 1.75,
+    "currency": "GBP",
+    "price_display": "£1 15s",
+    "gameplayPriceUSD": 2,
+    "gameplayPriceVersion": "auction-usd-2026-12-29-v2",
+    "price_qualifier": "dealer_price",
+    "eligible_for_gameplay": true,
+    "specific_object_id": "historical:wereldmuseum-rv-1243-27",
+    "associated_museum": "Wereldmuseum Leiden",
+    "source_url": "https://leiden.wereldmuseum.nl/sites/default/files/2021-03/2021%20NMVW%20Provenance%202%20%28Benin%29%20e-book.pdf#page=43",
+    "gameplayPriceMethod": "fixed_gameplay_exchange_rate"
+  },
+  {
+    "price_id": "igun-master-028",
+    "object_name": "Relief plaque depicting European with musket",
+    "price_category": "plaque",
+    "year": "1900",
+    "amount": null,
+    "currency": "GBP",
+    "price_display": "£3 10s / £7 10s",
+    "gameplayPriceUSD": 7,
+    "gameplayPriceVersion": "auction-usd-2026-12-29-v2",
+    "price_qualifier": "dealer_price",
+    "eligible_for_gameplay": true,
+    "specific_object_id": "historical:wereldmuseum-rv-1243-34",
+    "associated_museum": "Wereldmuseum Leiden",
+    "source_url": "https://leiden.wereldmuseum.nl/sites/default/files/2021-03/2021%20NMVW%20Provenance%202%20%28Benin%29%20e-book.pdf#page=43",
+    "gameplayPriceMethod": "midpoint_of_reported_amounts_gameplay_only"
+  },
+  {
+    "price_id": "igun-master-029",
+    "object_name": "Pin or figure",
+    "price_category": "uncategorized",
+    "year": "1900",
+    "amount": 1.0,
+    "currency": "GBP",
+    "price_display": "£1",
+    "gameplayPriceUSD": 1,
+    "gameplayPriceVersion": "auction-usd-2026-12-29-v2",
+    "price_qualifier": "dealer_price",
+    "eligible_for_gameplay": true,
+    "specific_object_id": "historical:wereldmuseum-rv-1243-40",
+    "associated_museum": "Wereldmuseum Leiden",
+    "source_url": "https://leiden.wereldmuseum.nl/sites/default/files/2021-03/2021%20NMVW%20Provenance%202%20%28Benin%29%20e-book.pdf#page=43",
+    "gameplayPriceMethod": "fixed_gameplay_exchange_rate"
+  },
+  {
+    "price_id": "igun-master-030",
+    "object_name": "Pair of royal brass leopards",
+    "price_category": "leopard",
+    "year": "1930",
+    "amount": 700.0,
+    "currency": "GBP",
+    "price_display": "£700",
+    "gameplayPriceUSD": 901,
+    "gameplayPriceVersion": "auction-usd-2026-12-29-v2",
+    "price_qualifier": "auction_resale",
+    "eligible_for_gameplay": true,
+    "specific_object_id": "historical:royal-brass-leopard-pair",
+    "related_price_ids": [
+      "igun-master-002",
+      "igun-master-032",
+      "igun-master-034"
+    ],
+    "gameplayPriceMethod": "fixed_gameplay_exchange_rate"
+  },
+  {
+    "price_id": "igun-master-031",
+    "object_name": "Commemorative head later owned by Picasso",
+    "price_category": "metal_commemorative_head",
+    "year": "1930",
+    "amount": 173.25,
+    "currency": "GBP",
+    "price_display": "165 guineas",
+    "gameplayPriceUSD": 223,
+    "gameplayPriceVersion": "auction-usd-2026-12-29-v2",
+    "price_qualifier": "auction_sale",
+    "eligible_for_gameplay": true,
+    "specific_object_id": "historical:picasso-commemorative-head",
+    "related_price_ids": [
+      "igun-master-033"
+    ],
+    "gameplayPriceMethod": "fixed_gameplay_exchange_rate"
+  },
+  {
+    "price_id": "igun-master-032",
+    "object_name": "Pair of royal brass leopards",
+    "price_category": "leopard",
+    "year": "1936",
+    "amount": 80000.0,
+    "currency": "FRANC_UNCONFIRMED",
+    "price_display": "80000 francs",
+    "gameplayPriceUSD": 93692,
+    "gameplayPriceVersion": "auction-usd-2026-12-29-v2",
+    "price_qualifier": "private_sale",
+    "eligible_for_gameplay": true,
+    "specific_object_id": "historical:royal-brass-leopard-pair",
+    "related_price_ids": [
+      "igun-master-002",
+      "igun-master-030",
+      "igun-master-034"
+    ],
+    "gameplayPriceMethod": "category_median_proxy_currency_unconfirmed"
+  },
+  {
+    "price_id": "igun-master-033",
+    "object_name": "Picasso commemorative head",
+    "price_category": "metal_commemorative_head",
+    "year": "1944",
+    "amount": 350000.0,
+    "currency": "FRANC_UNCONFIRMED",
+    "price_display": "350000 francs",
+    "gameplayPriceUSD": 604975,
+    "gameplayPriceVersion": "auction-usd-2026-12-29-v2",
+    "price_qualifier": "exchange_valuation",
+    "eligible_for_gameplay": true,
+    "specific_object_id": "historical:picasso-commemorative-head",
+    "related_price_ids": [
+      "igun-master-031"
+    ],
+    "gameplayPriceMethod": "category_median_proxy_currency_unconfirmed"
+  },
+  {
+    "price_id": "igun-master-034",
+    "object_name": "Pair of royal brass leopards",
+    "price_category": "leopard",
+    "year": "1952",
+    "amount": 7133.0,
+    "currency": "GBP",
+    "price_display": "£7133",
+    "gameplayPriceUSD": 9186,
+    "gameplayPriceVersion": "auction-usd-2026-12-29-v2",
+    "price_qualifier": "purchased_back_by_nigeria",
+    "eligible_for_gameplay": true,
+    "specific_object_id": "historical:royal-brass-leopard-pair",
+    "related_price_ids": [
+      "igun-master-002",
+      "igun-master-030",
+      "igun-master-032"
+    ],
+    "gameplayPriceMethod": "fixed_gameplay_exchange_rate"
+  },
+  {
+    "price_id": "igun-master-035",
+    "object_name": "Queen Mother commemorative head",
+    "price_category": "queen_mother_head",
+    "year": "1953",
+    "amount": 5500.0,
+    "currency": "GBP",
+    "price_display": "£5500",
+    "gameplayPriceUSD": 7083,
+    "gameplayPriceVersion": "auction-usd-2026-12-29-v2",
+    "price_qualifier": "purchased_back_by_nigeria",
+    "eligible_for_gameplay": true,
+    "gameplayPriceMethod": "fixed_gameplay_exchange_rate"
+  },
+  {
+    "price_id": "igun-master-036",
+    "object_name": "Plaque depicting an Oba",
+    "price_category": "plaque",
+    "year": "1960",
+    "amount": 900.0,
+    "currency": "GBP",
+    "price_display": "£900",
+    "gameplayPriceUSD": 1159,
+    "gameplayPriceVersion": "auction-usd-2026-12-29-v2",
+    "price_qualifier": "reported_sale",
+    "eligible_for_gameplay": true,
+    "gameplayPriceMethod": "fixed_gameplay_exchange_rate"
+  },
+  {
+    "price_id": "igun-master-037",
+    "object_name": "Mace head with leopard",
+    "price_category": "mace",
+    "year": "1965",
+    "amount": 720.0,
+    "currency": "GBP",
+    "price_display": "£720",
+    "gameplayPriceUSD": 927,
+    "gameplayPriceVersion": "auction-usd-2026-12-29-v2",
+    "price_qualifier": "auction_sale",
+    "eligible_for_gameplay": true,
+    "source_url": "https://web.prm.ox.ac.uk/rpr/index.php/article-index/12-articles/239-sothebys-sale-15-november-1965-2.html",
+    "auction_house": "Sotheby’s",
+    "gameplayPriceMethod": "fixed_gameplay_exchange_rate"
+  },
+  {
+    "price_id": "igun-master-038",
+    "object_name": "Plaque depicting two warriors",
+    "price_category": "plaque",
+    "year": "1965",
+    "amount": 2800.0,
+    "currency": "GBP",
+    "price_display": "£2800",
+    "gameplayPriceUSD": 3606,
+    "gameplayPriceVersion": "auction-usd-2026-12-29-v2",
+    "price_qualifier": "auction_sale",
+    "eligible_for_gameplay": true,
+    "source_url": "https://web.prm.ox.ac.uk/rpr/index.php/article-index/12-articles/239-sothebys-sale-15-november-1965-2.html",
+    "auction_house": "Sotheby’s",
+    "gameplayPriceMethod": "fixed_gameplay_exchange_rate"
+  },
+  {
+    "price_id": "igun-master-039",
+    "object_name": "Female commemorative head attributed to Udo",
+    "price_category": "metal_commemorative_head",
+    "year": "1965",
+    "amount": 2800.0,
+    "currency": "GBP",
+    "price_display": "£2800",
+    "gameplayPriceUSD": 3606,
+    "gameplayPriceVersion": "auction-usd-2026-12-29-v2",
+    "price_qualifier": "auction_sale",
+    "eligible_for_gameplay": true,
+    "source_url": "https://web.prm.ox.ac.uk/rpr/index.php/article-index/12-articles/239-sothebys-sale-15-november-1965-2.html",
+    "auction_house": "Sotheby’s",
+    "gameplayPriceMethod": "fixed_gameplay_exchange_rate"
+  },
+  {
+    "price_id": "igun-master-040",
+    "object_name": "Brass jug with human feet",
+    "price_category": "jug",
+    "year": "1965",
+    "amount": 1100.0,
+    "currency": "GBP",
+    "price_display": "£1100",
+    "gameplayPriceUSD": 1417,
+    "gameplayPriceVersion": "auction-usd-2026-12-29-v2",
+    "price_qualifier": "auction_sale",
+    "eligible_for_gameplay": true,
+    "source_url": "https://web.prm.ox.ac.uk/rpr/index.php/article-index/12-articles/239-sothebys-sale-15-november-1965-2.html",
+    "auction_house": "Sotheby’s",
+    "gameplayPriceMethod": "fixed_gameplay_exchange_rate"
+  },
+  {
+    "price_id": "igun-master-041",
+    "object_name": "Standing female figure with staff",
+    "price_category": "metal_figure",
+    "year": "1965",
+    "amount": 380.0,
+    "currency": "GBP",
+    "price_display": "£380",
+    "gameplayPriceUSD": 489,
+    "gameplayPriceVersion": "auction-usd-2026-12-29-v2",
+    "price_qualifier": "auction_sale",
+    "eligible_for_gameplay": true,
+    "source_url": "https://web.prm.ox.ac.uk/rpr/index.php/article-index/12-articles/239-sothebys-sale-15-november-1965-2.html",
+    "auction_house": "Sotheby’s",
+    "gameplayPriceMethod": "fixed_gameplay_exchange_rate"
+  },
+  {
+    "price_id": "igun-master-042",
+    "object_name": "Female figure holding tablet",
+    "price_category": "metal_figure",
+    "year": "1965",
+    "amount": 680.0,
+    "currency": "GBP",
+    "price_display": "£680",
+    "gameplayPriceUSD": 876,
+    "gameplayPriceVersion": "auction-usd-2026-12-29-v2",
+    "price_qualifier": "auction_sale",
+    "eligible_for_gameplay": true,
+    "source_url": "https://web.prm.ox.ac.uk/rpr/index.php/article-index/12-articles/239-sothebys-sale-15-november-1965-2.html",
+    "auction_house": "Sotheby’s",
+    "gameplayPriceMethod": "fixed_gameplay_exchange_rate"
+  },
+  {
+    "price_id": "igun-master-043",
+    "object_name": "Standing boy with raised hands",
+    "price_category": "metal_figure",
+    "year": "1965",
+    "amount": 2200.0,
+    "currency": "GBP",
+    "price_display": "£2200",
+    "gameplayPriceUSD": 2833,
+    "gameplayPriceVersion": "auction-usd-2026-12-29-v2",
+    "price_qualifier": "auction_sale",
+    "eligible_for_gameplay": true,
+    "source_url": "https://web.prm.ox.ac.uk/rpr/index.php/article-index/12-articles/239-sothebys-sale-15-november-1965-2.html",
+    "auction_house": "Sotheby’s",
+    "gameplayPriceMethod": "fixed_gameplay_exchange_rate"
+  },
+  {
+    "price_id": "igun-master-044",
+    "object_name": "Rifleman figure",
+    "price_category": "metal_figure",
+    "year": "1965",
+    "amount": 4200.0,
+    "currency": "GBP",
+    "price_display": "£4200",
+    "gameplayPriceUSD": 5409,
+    "gameplayPriceVersion": "auction-usd-2026-12-29-v2",
+    "price_qualifier": "auction_sale",
+    "eligible_for_gameplay": true,
+    "source_url": "https://web.prm.ox.ac.uk/rpr/index.php/article-index/12-articles/239-sothebys-sale-15-november-1965-2.html",
+    "auction_house": "Sotheby’s",
+    "gameplayPriceMethod": "fixed_gameplay_exchange_rate"
+  },
+  {
+    "price_id": "igun-master-045",
+    "object_name": "Commemorative head",
+    "price_category": "metal_commemorative_head",
+    "year": "1968",
+    "amount": 13700.0,
+    "currency": "USD",
+    "price_display": "$13700",
+    "gameplayPriceUSD": 13700,
+    "gameplayPriceVersion": "auction-usd-2026-12-29-v2",
+    "price_qualifier": "reported_sale",
+    "eligible_for_gameplay": true,
+    "gameplayPriceMethod": "fixed_gameplay_exchange_rate"
+  },
+  {
+    "price_id": "igun-master-046",
+    "object_name": "Commemorative head",
+    "price_category": "metal_commemorative_head",
+    "year": "1971",
+    "amount": 69600.0,
+    "currency": "USD",
+    "price_display": "$69600",
+    "gameplayPriceUSD": 69600,
+    "gameplayPriceVersion": "auction-usd-2026-12-29-v2",
+    "price_qualifier": "reported_sale",
+    "eligible_for_gameplay": true,
+    "gameplayPriceMethod": "fixed_gameplay_exchange_rate"
+  },
+  {
+    "price_id": "igun-master-047",
+    "object_name": "Warrior plaque with sword",
+    "price_category": "plaque",
+    "year": "1986",
+    "amount": 5300.0,
+    "currency": "EUR",
+    "price_display": "€5300",
+    "gameplayPriceUSD": 5695,
+    "gameplayPriceVersion": "auction-usd-2026-12-29-v2",
+    "price_qualifier": "auction_sale",
+    "eligible_for_gameplay": true,
+    "gameplayPriceMethod": "fixed_gameplay_exchange_rate"
+  },
+  {
+    "price_id": "igun-master-048",
+    "object_name": "Brass key",
+    "price_category": "key",
+    "year": "1989",
+    "amount": 12600.0,
+    "currency": "EUR",
+    "price_display": "€12600",
+    "gameplayPriceUSD": 13538,
+    "gameplayPriceVersion": "auction-usd-2026-12-29-v2",
+    "price_qualifier": "auction_sale",
+    "eligible_for_gameplay": true,
+    "gameplayPriceMethod": "fixed_gameplay_exchange_rate"
+  },
+  {
+    "price_id": "igun-master-049",
+    "object_name": "Hip mask",
+    "price_category": "hip_ornament",
+    "year": "1992",
+    "amount": 8100.0,
+    "currency": "EUR",
+    "price_display": "€8100",
+    "gameplayPriceUSD": 8703,
+    "gameplayPriceVersion": "auction-usd-2026-12-29-v2",
+    "price_qualifier": "auction_sale",
+    "eligible_for_gameplay": true,
+    "gameplayPriceMethod": "fixed_gameplay_exchange_rate"
+  },
+  {
+    "price_id": "igun-master-050",
+    "object_name": "Idiophone",
+    "price_category": "idiophone",
+    "year": "1994",
+    "amount": 5900.0,
+    "currency": "EUR",
+    "price_display": "€5900",
+    "gameplayPriceUSD": 6339,
+    "gameplayPriceVersion": "auction-usd-2026-12-29-v2",
+    "price_qualifier": "auction_sale",
+    "eligible_for_gameplay": true,
+    "gameplayPriceMethod": "fixed_gameplay_exchange_rate"
+  },
+  {
+    "price_id": "igun-master-051",
+    "object_name": "Messenger figure with staff",
+    "price_category": "metal_figure",
+    "year": "1994",
+    "amount": 2600.0,
+    "currency": "EUR",
+    "price_display": "€2600",
+    "gameplayPriceUSD": 2794,
+    "gameplayPriceVersion": "auction-usd-2026-12-29-v2",
+    "price_qualifier": "auction_sale",
+    "eligible_for_gameplay": true,
+    "gameplayPriceMethod": "fixed_gameplay_exchange_rate"
+  },
+  {
+    "price_id": "igun-master-052",
+    "object_name": "Two small leopards",
+    "price_category": "leopard",
+    "year": "1996",
+    "amount": 9700.0,
+    "currency": "EUR",
+    "price_display": "€9700",
+    "gameplayPriceUSD": 10422,
+    "gameplayPriceVersion": "auction-usd-2026-12-29-v2",
+    "price_qualifier": "auction_sale",
+    "eligible_for_gameplay": true,
+    "gameplayPriceMethod": "fixed_gameplay_exchange_rate"
+  },
+  {
+    "price_id": "igun-master-053",
+    "object_name": "Hip mask",
+    "price_category": "hip_ornament",
+    "year": "1998",
+    "amount": 3500.0,
+    "currency": "EUR",
+    "price_display": "€3500",
+    "gameplayPriceUSD": 3761,
+    "gameplayPriceVersion": "auction-usd-2026-12-29-v2",
+    "price_qualifier": "auction_sale",
+    "eligible_for_gameplay": true,
+    "gameplayPriceMethod": "fixed_gameplay_exchange_rate"
+  },
+  {
+    "price_id": "igun-master-054",
+    "object_name": "Hip mask",
+    "price_category": "hip_ornament",
+    "year": "1999",
+    "amount": 6000.0,
+    "currency": "EUR",
+    "price_display": "€6000",
+    "gameplayPriceUSD": 6447,
+    "gameplayPriceVersion": "auction-usd-2026-12-29-v2",
+    "price_qualifier": "auction_sale",
+    "eligible_for_gameplay": true,
+    "gameplayPriceMethod": "fixed_gameplay_exchange_rate"
+  },
+  {
+    "price_id": "igun-master-055",
+    "object_name": "Hip mask",
+    "price_category": "hip_ornament",
+    "year": "2002",
+    "amount": 3600.0,
+    "currency": "EUR",
+    "price_display": "€3600",
+    "gameplayPriceUSD": 3868,
+    "gameplayPriceVersion": "auction-usd-2026-12-29-v2",
+    "price_qualifier": "auction_sale",
+    "eligible_for_gameplay": true,
+    "gameplayPriceMethod": "fixed_gameplay_exchange_rate"
+  },
+  {
+    "price_id": "igun-master-063",
+    "object_name": "Assorted Benin objects",
+    "price_category": "mixed_group",
+    "year": "1897",
+    "amount": 250.0,
+    "currency": "DEM_HISTORICAL_MARK",
+    "price_display": "250 marks",
+    "gameplayPriceUSD": 60,
+    "gameplayPriceVersion": "auction-usd-2026-12-29-v2",
+    "price_qualifier": "group_acquisition",
+    "eligible_for_gameplay": true,
+    "purchasing_museum": "Museum für Kunst und Gewerbe Hamburg",
+    "gameplayPriceMethod": "historical_gold_parity_gameplay_proxy"
+  },
+  {
+    "price_id": "igun-master-066",
+    "object_name": "Commemorative head",
+    "price_category": "metal_commemorative_head",
+    "year": "1947",
+    "amount": 100.0,
+    "currency": "GBP",
+    "price_display": "£100",
+    "gameplayPriceUSD": 129,
+    "gameplayPriceVersion": "auction-usd-2026-12-29-v2",
+    "price_qualifier": "purchased_back_by_nigeria",
+    "eligible_for_gameplay": true,
+    "source_url": "https://cris.brighton.ac.uk/ws/portalfiles/portal/37306413/Grout_Thesis.pdf",
+    "gameplayPriceMethod": "fixed_gameplay_exchange_rate"
+  },
+  {
+    "price_id": "igun-master-067",
+    "object_name": "Group of 10 relief plaques",
+    "price_category": "plaque",
+    "year": "1950",
+    "amount": 1500.0,
+    "currency": "GBP",
+    "price_display": "£1500",
+    "gameplayPriceUSD": 1932,
+    "gameplayPriceVersion": "auction-usd-2026-12-29-v2",
+    "price_qualifier": "purchased_back_by_nigeria",
+    "eligible_for_gameplay": true,
+    "source_url": "https://cris.brighton.ac.uk/ws/portalfiles/portal/37306413/Grout_Thesis.pdf",
+    "gameplayPriceMethod": "fixed_gameplay_exchange_rate"
+  },
+  {
+    "price_id": "igun-master-068",
+    "object_name": "Group of 13 relief plaques",
+    "price_category": "plaque",
+    "year": "1951",
+    "amount": 1050.0,
+    "currency": "GBP",
+    "price_display": "£1050",
+    "gameplayPriceUSD": 1352,
+    "gameplayPriceVersion": "auction-usd-2026-12-29-v2",
+    "price_qualifier": "purchased_back_by_nigeria",
+    "eligible_for_gameplay": true,
+    "gameplayPriceMethod": "fixed_gameplay_exchange_rate"
+  },
+  {
+    "price_id": "igun-master-069",
+    "object_name": "Portuguese soldier, pectoral and two armlets",
+    "price_category": "mixed_group",
+    "year": "1951",
+    "amount": 410.0,
+    "currency": "GBP",
+    "price_display": "£410",
+    "gameplayPriceUSD": 528,
+    "gameplayPriceVersion": "auction-usd-2026-12-29-v2",
+    "price_qualifier": "purchased_back_by_nigeria",
+    "eligible_for_gameplay": true,
+    "gameplayPriceMethod": "fixed_gameplay_exchange_rate"
+  },
+  {
+    "price_id": "igun-master-070",
+    "object_name": "Benin ivory tusk",
+    "price_category": "ivory_tusk",
+    "year": "1954",
+    "amount": 175.0,
+    "currency": "GBP",
+    "price_display": "£175",
+    "gameplayPriceUSD": 225,
+    "gameplayPriceVersion": "auction-usd-2026-12-29-v2",
+    "price_qualifier": "purchase_agreed_by_nigeria",
+    "eligible_for_gameplay": true,
+    "source_url": "https://therai.org.uk/archives-and-manuscripts/manuscript-contents/fagg-manuscripts-2-1953-1960-ms-498/",
+    "gameplayPriceMethod": "fixed_gameplay_exchange_rate"
+  },
+  {
+    "price_id": "igun-master-071",
+    "object_name": "Benin ivory tusk",
+    "price_category": "ivory_tusk",
+    "year": "1954",
+    "amount": 175.0,
+    "currency": "GBP",
+    "price_display": "£175",
+    "gameplayPriceUSD": 225,
+    "gameplayPriceVersion": "auction-usd-2026-12-29-v2",
+    "price_qualifier": "purchase_agreed_by_nigeria",
+    "eligible_for_gameplay": true,
+    "source_url": "https://therai.org.uk/archives-and-manuscripts/manuscript-contents/fagg-manuscripts-2-1953-1960-ms-498/",
+    "gameplayPriceMethod": "fixed_gameplay_exchange_rate"
+  },
+  {
+    "price_id": "igun-master-072",
+    "object_name": "Group of four bronze and brass objects",
+    "price_category": "mixed_group",
+    "year": "1897",
+    "amount": 50.0,
+    "currency": "GBP",
+    "price_display": "£50",
+    "gameplayPriceUSD": 64,
+    "gameplayPriceVersion": "auction-usd-2026-12-29-v2",
+    "price_qualifier": "offer",
+    "eligible_for_gameplay": true,
+    "source_url": "https://www.museums.cam.ac.uk/story/looking-back-to-the-future-tony-phillips/",
+    "gameplayPriceMethod": "fixed_gameplay_exchange_rate"
+  },
+  {
+    "price_id": "igun-master-073",
+    "object_name": "Bronze stool or lamp base in form of mask",
+    "price_category": "uncategorized",
+    "year": "1898",
+    "amount": 25.0,
+    "currency": "GBP",
+    "price_display": "£25",
+    "gameplayPriceUSD": 32,
+    "gameplayPriceVersion": "auction-usd-2026-12-29-v2",
+    "price_qualifier": "offer",
+    "eligible_for_gameplay": true,
+    "source_url": "https://www.czernin-verlag.com/doi/10.61043/0735-ALL#page=14",
+    "gameplayPriceMethod": "fixed_gameplay_exchange_rate"
+  },
+  {
+    "price_id": "igun-master-074",
+    "object_name": "Benin bronze plaque",
+    "price_category": "plaque",
+    "year": "Unconfirmed",
+    "amount": 12.5,
+    "currency": "GBP",
+    "price_display": "£12 10s",
+    "gameplayPriceUSD": 16,
+    "gameplayPriceVersion": "auction-usd-2026-12-29-v2",
+    "price_qualifier": "acquisition_from_cutter",
+    "eligible_for_gameplay": true,
+    "gameplayPriceMethod": "fixed_gameplay_exchange_rate",
+    "associated_museum": "Pitt Rivers Museum"
+  },
+  {
+    "price_id": "igun-master-075",
+    "object_name": "Benin bronze plaque",
+    "price_category": "plaque",
+    "year": "Unconfirmed",
+    "amount": 15.0,
+    "currency": "GBP",
+    "price_display": "£15",
+    "gameplayPriceUSD": 19,
+    "gameplayPriceVersion": "auction-usd-2026-12-29-v2",
+    "price_qualifier": "acquisition_from_cutter",
+    "eligible_for_gameplay": true,
+    "gameplayPriceMethod": "fixed_gameplay_exchange_rate",
+    "associated_museum": "Pitt Rivers Museum"
+  },
+  {
+    "price_id": "igun-master-077",
+    "object_name": "Brass bells (unspecified quantity)",
+    "price_category": "bell",
+    "year": "1898–1901",
+    "amount": null,
+    "currency": "GBP",
+    "price_display": "£4–5",
+    "gameplayPriceUSD": 6,
+    "gameplayPriceVersion": "auction-usd-2026-12-29-v2",
+    "price_qualifier": "dealer_sales_(range)",
+    "eligible_for_gameplay": true,
+    "source_url": "https://www.academia.edu/28886529/Displaying_Loot_The_Benin_objects_and_the_British_Museum",
+    "gameplayPriceMethod": "midpoint_of_reported_amounts_gameplay_only"
+  },
+  {
+    "price_id": "igun-master-078",
+    "object_name": "Bronze rooster",
+    "price_category": "rooster",
+    "year": "1898–1901",
+    "amount": 30.0,
+    "currency": "GBP",
+    "price_display": "£30",
+    "gameplayPriceUSD": 39,
+    "gameplayPriceVersion": "auction-usd-2026-12-29-v2",
+    "price_qualifier": "dealer_sale",
+    "eligible_for_gameplay": true,
+    "source_url": "https://www.academia.edu/28886529/Displaying_Loot_The_Benin_objects_and_the_British_Museum",
+    "gameplayPriceMethod": "fixed_gameplay_exchange_rate"
+  },
+  {
+    "price_id": "igun-master-079",
+    "object_name": "Bronze rooster",
+    "price_category": "rooster",
+    "year": "1898–1901",
+    "amount": 40.0,
+    "currency": "GBP",
+    "price_display": "£40",
+    "gameplayPriceUSD": 52,
+    "gameplayPriceVersion": "auction-usd-2026-12-29-v2",
+    "price_qualifier": "dealer_sale",
+    "eligible_for_gameplay": true,
+    "source_url": "https://www.academia.edu/28886529/Displaying_Loot_The_Benin_objects_and_the_British_Museum",
+    "gameplayPriceMethod": "fixed_gameplay_exchange_rate"
+  },
+  {
+    "price_id": "igun-master-080",
+    "object_name": "Ivory tusk",
+    "price_category": "ivory_tusk",
+    "year": "1900",
+    "amount": 100.0,
+    "currency": "GBP",
+    "price_display": "£100",
+    "gameplayPriceUSD": 129,
+    "gameplayPriceVersion": "auction-usd-2026-12-29-v2",
+    "price_qualifier": "dealer_offer",
+    "eligible_for_gameplay": true,
+    "source_url": "https://www.academia.edu/28886529/Displaying_Loot_The_Benin_objects_and_the_British_Museum",
+    "gameplayPriceMethod": "fixed_gameplay_exchange_rate"
+  },
+  {
+    "price_id": "igun-master-081",
+    "object_name": "Ivory tusk",
+    "price_category": "ivory_tusk",
+    "year": "1900",
+    "amount": 120.0,
+    "currency": "GBP",
+    "price_display": "£120",
+    "gameplayPriceUSD": 155,
+    "gameplayPriceVersion": "auction-usd-2026-12-29-v2",
+    "price_qualifier": "dealer_offer",
+    "eligible_for_gameplay": true,
+    "source_url": "https://www.academia.edu/28886529/Displaying_Loot_The_Benin_objects_and_the_British_Museum",
+    "gameplayPriceMethod": "fixed_gameplay_exchange_rate"
+  },
+  {
+    "price_id": "igun-master-082",
+    "object_name": "Ivory tusk (first of two)",
+    "price_category": "ivory_tusk",
+    "year": "November 1897",
+    "amount": 80.0,
+    "currency": "GBP",
+    "price_display": "£80",
+    "gameplayPriceUSD": 103,
+    "gameplayPriceVersion": "auction-usd-2026-12-29-v2",
+    "price_qualifier": "dealer_offer",
+    "eligible_for_gameplay": true,
+    "source_url": "https://www.academia.edu/28886529/Displaying_Loot_The_Benin_objects_and_the_British_Museum",
+    "gameplayPriceMethod": "fixed_gameplay_exchange_rate"
+  },
+  {
+    "price_id": "igun-master-083",
+    "object_name": "Ivory tusk (second of two)",
+    "price_category": "ivory_tusk",
+    "year": "November 1897",
+    "amount": 80.0,
+    "currency": "GBP",
+    "price_display": "£80",
+    "gameplayPriceUSD": 103,
+    "gameplayPriceVersion": "auction-usd-2026-12-29-v2",
+    "price_qualifier": "dealer_offer",
+    "eligible_for_gameplay": true,
+    "source_url": "https://www.academia.edu/28886529/Displaying_Loot_The_Benin_objects_and_the_British_Museum",
+    "gameplayPriceMethod": "fixed_gameplay_exchange_rate"
   }
 ]

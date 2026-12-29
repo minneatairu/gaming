@@ -1303,7 +1303,8 @@ export function createIntroCinematic({
     // Orbit slowly on the open-road side of the roadside stall so nothing obscures the Bronze.
     const baseAngle = bronzeStreetSide > 0 ? -Math.PI * 0.5 : Math.PI * 0.5;
     const orbitAngle = baseAngle + lerp(-0.32, 0.34, easeInOutCubic(st));
-    const radius = lerp(bronzeHead ? 9.5 : 6.8, bronzeHead ? 8.2 : 5.7, smoothstep(0, 1, st));
+    const bronzeFrameScale = bronzeHead ? bronzeHead.height / 4.8 : 1;
+    const radius = lerp(bronzeHead ? 9.5 * bronzeFrameScale : 6.8, bronzeHead ? 8.2 * bronzeFrameScale : 5.7, smoothstep(0, 1, st));
 
     desiredCam.set(
       bronzeAnchor.x + Math.sin(orbitAngle) * radius,

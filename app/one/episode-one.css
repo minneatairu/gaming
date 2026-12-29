@@ -797,6 +797,7 @@ body:has(.episode-one) {
     white-space: nowrap;
     pointer-events: none;
 }
+#rb2-proximity > span:last-child { font-size: clamp(.6rem, 1vw, .78rem); }
 .rb2-bars { display: flex; align-items: end; gap: 2px; height: 14px; }
 .rb2-bars i {
     display: block;
@@ -6264,6 +6265,7 @@ body[data-episode-screenshot="true"] #restitution-radio-hud {
     .nepa-power-icon { width: 11px; height: 11px; flex-basis: 11px; }
     .radio-signal { width: 14px; height: 13px; flex-basis: 14px; }
     .radio-wordmark { font-size: .5625rem; letter-spacing: 0; }
+    #rb2-proximity > span:last-child { font-size: .5625rem; }
 }
 @media (prefers-reduced-motion: reduce) {
     #restitution-radio-hud { transition: none; }

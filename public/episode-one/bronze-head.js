@@ -3,7 +3,7 @@ export const BRONZE_HEAD_HEIGHT = 4.8;
 
 // The source is one untextured mesh. Share its geometry and bronze finish among
 // the street instances and the opening cinematic instead of loading it per lot.
-export async function loadBronzeHead(THREE, loader) {
+export async function loadBronzeHead(THREE, loader, height = BRONZE_HEAD_HEIGHT) {
   const gltf = await loader.loadAsync(BRONZE_HEAD_URL);
   const source = gltf.scene;
   const bounds = new THREE.Box3().setFromObject(source);
@@ -23,14 +23,15 @@ export async function loadBronzeHead(THREE, loader) {
   });
 
   const center = bounds.getCenter(new THREE.Vector3());
-  const scale = BRONZE_HEAD_HEIGHT / size.y;
+  const scale = height / size.y;
   const template = new THREE.Group();
   source.scale.setScalar(scale);
   source.position.set(-center.x * scale, -center.y * scale, -center.z * scale);
   template.add(source);
 
   return {
-    height: BRONZE_HEAD_HEIGHT,
+    height,
+    width: Math.max(size.x, size.z) * scale,
     clone() { return template.clone(true); },
     dispose() {
       const geometries = new Set();
