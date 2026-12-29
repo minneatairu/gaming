@@ -716,6 +716,26 @@ export function createSb2Ensemble({
       restoreRidePose = null;
     }
 
+    function getMotorcycleLegLength() {
+      const prepared = forms.get('B');
+      if (!prepared) return null;
+      const joints = new Map();
+      prepared.model.traverse(node => {
+        if (node.isBone) joints.set(node.name.toLowerCase().replace(/[^a-z0-9]/g, ''), node);
+      });
+      const lengths = [];
+      for (const side of ['l', 'r']) {
+        const hip = joints.get('thighstretch' + side);
+        const knee = joints.get('legstretch' + side);
+        const ankle = joints.get('foot' + side);
+        if (!hip || !knee || !ankle) continue;
+        const joint = knee.getWorldPosition(new THREE.Vector3());
+        lengths.push(joint.distanceTo(hip.getWorldPosition(new THREE.Vector3())) +
+          joint.distanceTo(ankle.getWorldPosition(new THREE.Vector3())));
+      }
+      return lengths.length ? lengths.reduce((sum, length) => sum + length, 0) / lengths.length : null;
+    }
+
     function setMotorcyclePose(pose, fit, unit) {
       const prepared = getActiveForm();
       if (!prepared || !active) return false;
@@ -951,6 +971,7 @@ export function createSb2Ensemble({
       setTransformed: transformed => setBblForm(transformed ? 'Q' : 'B'),
       setAnimation,
       setMotorcyclePose,
+      getMotorcycleLegLength,
       setPosition,
       setRotationY,
       setColors: colors => applyColorsToAllForms(colors),

@@ -627,6 +627,7 @@ export function createIntroCinematic({
   let briefingBikes = [];
   let briefingRevealCount = 0;
   let briefingMembersReady = false;
+  let briefingBikeUnit = null;
   let briefingNameCuePlayed = false;
   let briefingToken = 0;
   let briefingFov = 42;
@@ -1322,10 +1323,12 @@ export function createIntroCinematic({
     const centerX = (briefingSlots[0]?.x ?? briefingVenusPos.x) + span * 0.5;
     const lateralShift = narrow ? 0 : 11.5;
     const halfWidthNeeded = narrow ? span * 0.72 + 3 : lateralShift + span * 0.55 + 3;
-    const distance = Math.max(narrow ? 39 : 42, halfWidthNeeded / (Math.tan(briefingFov * Math.PI / 360) * aspect * 0.77));
+    const baseDistance = Math.max(narrow ? 39 : 42, halfWidthNeeded / (Math.tan(briefingFov * Math.PI / 360) * aspect * 0.77));
     const h = Number.isFinite(player?.height) && player.height > 0 ? player.height : 11;
-    briefingTarget.set(centerX - lateralShift, briefingVenusPos.y + h * (narrow ? 0.88 : 0.56), briefingVenusPos.z);
-    briefingCamera.set(briefingTarget.x, briefingVenusPos.y + h * 0.82, briefingVenusPos.z + distance);
+    const extraBikeSize = Math.max(0, (briefingBikeUnit ?? h) - h);
+    briefingTarget.set(centerX - lateralShift, briefingVenusPos.y + h * (narrow ? 0.88 : 0.56) + extraBikeSize * .85, briefingVenusPos.z);
+    briefingCamera.set(briefingTarget.x, briefingVenusPos.y + h * .82 + extraBikeSize * .85,
+      briefingVenusPos.z + baseDistance + extraBikeSize * 2.5);
     camera?.clearViewOffset?.();
     setCameraFov(briefingFov);
     camera.position.copy(briefingCamera);
@@ -1391,7 +1394,7 @@ export function createIntroCinematic({
       if (group.exited || (departuresOnly && !group.active)) continue;
       if (!group.bike && !departuresOnly && briefingMembersReady &&
           slots.some(slot => briefingTime >= slot.enteredAt)) {
-        const bike = briefingMotorcycle.create(THREE, slots.length, h);
+        const bike = briefingMotorcycle.create(THREE, slots.length, briefingBikeUnit ?? h);
         group.bike = bike;
         // Keep the bikes on the camera side of standing Venus during the crossing.
         group.z = briefingVenusPos.z + h * (.52 + lane * .48);
@@ -1404,7 +1407,7 @@ export function createIntroCinematic({
         bike.move(position.x, position.y, position.z, yaw, 0);
         world?.add?.(bike.root);
         const token = briefingToken;
-        Promise.allSettled(slots.map(slot => ensemble.activateMember(slot.id, { position, yaw, animation: 'idle' }))).then(results => {
+        Promise.allSettled(slots.map(slot => ensemble.activateMember(slot.id, { position, yaw, animation: 'idle', form: 'B' }))).then(results => {
           if (token !== briefingToken || mode !== 'briefing' || results.some((result, index) =>
             result.status === 'rejected' || !result.value?.setMotorcyclePose?.(briefingMotorcycle.pose, bike.seats[index], bike.unit))) {
             slots.forEach(slot => ensemble.deactivateMember?.(slot.id));
@@ -1421,7 +1424,7 @@ export function createIntroCinematic({
         });
       }
       if (!group.active) continue;
-      if (!reduced() || departuresOnly) group.travel += delta * BRIEFING_BIKE_SPEED;
+      if (!reduced() || departuresOnly) group.travel += delta * BRIEFING_BIKE_SPEED * Math.max(1, group.bike.unit / h);
       const x = group.start + direction * group.travel, z = group.z;
       const y = ground + (street?.elevation?.({ x, z }) ?? 0);
       const yaw = direction * Math.PI / 2;
@@ -1642,6 +1645,7 @@ export function createIntroCinematic({
     ++briefingToken;
     briefingRevealCount = 0;
     briefingMembersReady = false;
+    briefingBikeUnit = null;
     briefingNameCuePlayed = false;
     player?.clearInput?.();
     if (controls) controls.enabled = false;
@@ -1683,7 +1687,13 @@ export function createIntroCinematic({
     }
     const token = briefingToken;
     Promise.resolve(resolveEnsemble()?.ensureMembers?.(ids.filter(id => id !== 'sb2-venus'), 'B'))
-      .then(() => { if (token === briefingToken && mode === 'briefing') briefingMembersReady = true; })
+      .then(members => {
+        if (token !== briefingToken || mode !== 'briefing') return;
+        const length = briefingBikes.length ? members?.[0]?.getMotorcycleLegLength?.() : null;
+        // The inspector fits the chassis to a rider with a .82-unit hip-to-ankle length.
+        if (Number.isFinite(length) && length > 0) briefingBikeUnit = length / .82;
+        briefingMembersReady = true;
+      })
       .catch(() => {});
 
     const snap = evaluateBriefing(0);
