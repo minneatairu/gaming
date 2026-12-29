@@ -23,7 +23,7 @@ export function createStreetPlayer({
   worldScale = 6.5,
   jumpTuning = {},
 }) {
-  const { lowHeightRatio = .45, highHeightScale = 1, doubleTapSeconds = .3, flipSeconds = .48 } = jumpTuning;
+  const { lowHeightRatio = .45, highHeightScale = 1, flipSeconds = .48 } = jumpTuning;
   let upgrade = null, flip = null;
   const cameraScale = 6.5 / (Number.isFinite(worldScale) && worldScale > 0 ? worldScale : 6.5);
   const speedScale = worldScale > 6.5 ? Math.pow(6.5 / worldScale, 0.35) : 1;
@@ -282,7 +282,7 @@ export function createStreetPlayer({
         vz: previous && dt > 0 ? (vehicle.z - previous.z) / dt : 0 });
     }
     height = actorHeight;
-    if (!climb && !vault && jumpRequested && !quadruped && Math.hypot(player.vx || 0, player.vz || 0) < 3) beginClimb(actorHeight);
+    if (!climb && !vault && !upgrade && !flip && jumpRequested && !quadruped && Math.hypot(player.vx || 0, player.vz || 0) < 3) beginClimb(actorHeight);
     if (climb) { const result = advanceClimb(dt, held); if (result) return result; }
     carryRider();
     const oldAngle = player.a;
@@ -321,26 +321,10 @@ export function createStreetPlayer({
       grounded = !!p.ride || (p.vy <= 0 && (p.y <= 0.001 || (quadruped && houseRoof(p.x, p.z) !== null && footHeight() <= houseRoof(p.x, p.z) + 0.04))),
       jumped = false;
     if (grounded) { jumpsLeft = 2; upgrade = null; flip = null; }
-    if (upgrade) upgrade.remaining -= dt;
-    if (!grounded && keyboardTap && jumpRequested && upgrade?.remaining >= 0) {
+    if (!grounded && keyboardTap && jumpRequested && upgrade) {
       const rise = Math.max(0, prevFoot - upgrade.origin);
       p.vy = Math.sqrt(Math.max(p.vy * p.vy, upgrade.highSpeed ** 2 - 2 * 11.5 * rise));
-      const apexTime = p.vy / 11.5;
-      const duration = Math.min(flipSeconds, apexTime * 1.35);
-      const start = Math.max(0, apexTime - duration * .5);
-      const end = start + duration + .1;
-      let safe = duration >= .25;
-      for (let t = start; safe && t <= end + .04; t += .04) {
-        const x = p.x + dx * v * t, z = p.z + dz * v * t;
-        const foot = prevFoot + p.vy * t - 5.75 * t * t;
-        const bottom = foot - actorHeight * .28;
-        safe = bottom > (houseRoof(x, z) ?? humpHeight(x, z)) &&
-          clear(x, z, bottom) && clear(x, z, foot + actorHeight * .35) &&
-          roofOverlap(x, z, bottom) === 0 &&
-          traffic.every(o => o.remove || bottom > vehicleTop(o) ||
-            pedClearance(o, o.x, o.z, o.a, x, z) > t * 6 + actorHeight * .3);
-      }
-      if (safe) flip = { elapsed: 0, start, duration };
+      flip = { elapsed: 0, duration: flipSeconds };
       upgrade = null;
       vault = null;
     }
@@ -360,7 +344,7 @@ export function createStreetPlayer({
       const minVy = nearTop > 2.4 && !p.ride ? Math.sqrt(2 * gravity * (nearTop + 1.15)) : 0;
       const boostVy = !p.ride ? (jumpBoost?.() || 0) : 0;
       const highSpeed = Math.max(minVy, (p.ride ? 5.6 : nearVehicle ? 9.2 : 6.8) * Math.sqrt(highHeightScale));
-      if (!quadruped && keyboardTap) upgrade = { remaining: doubleTapSeconds, origin: prevFoot, highSpeed };
+      if (!quadruped && keyboardTap) upgrade = { origin: prevFoot, highSpeed };
       p.vy = quadruped
         ? Math.max(minVy, boostVy, (doubleHop ? 13 : nearVehicle && !p.ride ? 15.6 : 14.5) * unit)
         : Math.max(boostVy, keyboardTap ? (p.ride ? 5.6 : 6.8) * Math.sqrt(lowHeightRatio) : highSpeed);
@@ -476,7 +460,11 @@ export function createStreetPlayer({
     p.walking = distance > 0.0001;
     p.running = running && p.walking;
     p.reverse = reverse;
-    if (p.ride || p.y === 0 || (quadruped && p.vy === 0 && houseRoof(p.x, p.z) !== null)) jumpsLeft = 2;
+    if (p.ride || p.y === 0 || (quadruped && p.vy === 0 && houseRoof(p.x, p.z) !== null)) {
+      jumpsLeft = 2;
+      upgrade = null;
+      flip = null;
+    }
     if (vault) {
       vault.elapsed += dt;
       if (vault.vehicle.remove || !traffic.includes(vault.vehicle) || p.ride || p.y === 0 || vault.elapsed > vault.duration) vault = null;
@@ -704,7 +692,7 @@ export function createStreetPlayer({
       return seat && seat.distance <= .12 ? seat : null;
     },
     get flipProgress() {
-      return flip && !player.ride && player.y > 0 ? C((flip.elapsed - flip.start) / flip.duration, 0, 1) : 0;
+      return flip && !player.ride && player.y > 0 ? C(flip.elapsed / flip.duration, 0, 1) : 0;
     },
     get vaulting() { return vault; },
     get climbing() { return climb; },
