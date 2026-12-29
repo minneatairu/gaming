@@ -5656,12 +5656,7 @@ body[data-pause-menu="open"] :is(
     font-family: "strenuous", sans-serif;
     font-weight: 900;
     letter-spacing: -0.045em;
-    filter:
-        drop-shadow(0 0 1px rgb(255 255 255 / 95%))
-        drop-shadow(0 0 0.028em rgb(255 255 249 / 75%))
-        drop-shadow(0 0 0.075em rgb(255 244 218 / 48%))
-        drop-shadow(0 0 0.17em rgb(255 231 190 / 22%))
-        drop-shadow(0 3px 16px rgb(0 0 0 / 55%));
+    filter: drop-shadow(0 3px 16px rgb(0 0 0 / 55%));
     user-select: none;
 }
 .intro-year-mask-text {
