@@ -198,6 +198,7 @@ export function createVenusJumpPose(THREE, root, visual) {
     restore() { if (savedHips && hips) { hips.position.copy(savedHips); savedHips = null; } saved.forEach((rotation, bone) => bone.quaternion.copy(rotation)); saved.clear(); },
     get seatSelected() { return seatSelected; },
     get seated() { return seatBlend > .01; },
+    get seatedGazeReady() { return seatSelected && seatBlend > .96 && stretch < .01; },
     get recovering() { return recovery > 0; },
     apply({ delta, runDistance = 0, running = false, onRunStrike, standFromSeat = false, knock = null, onKnock, groundIdle = false, flipProgress = 0, flipDirection, previousFootHeight = 0, departedRoof = false, toggleSeat = false, vault = null, seat = null, climb = null, airborne, jumped, landed = false, impactVelocity = 0, surfaceRelativeSpeed = 0, height = 0, riding = false, vehicle = null, vy, speed, reverse }) {
       const eligible = Boolean(seat && riding && !airborne && !climb && speed < .1 && hips && chains.every(c => c.thigh && c.shin && c.foot));
@@ -346,7 +347,7 @@ export function createVenusJumpPose(THREE, root, visual) {
         });
       }
       if (climb) {
-        const reach = Math.min(1, climb.progress / .18);
+        const reach = clamp01(Math.min(climb.progress / .12, climb.descending ? (1 - climb.progress) / .14 : 1));
         chains.forEach((c, i) => {
           if (!c.arm || !c.forearm || !c.hand) return;
           root.updateMatrixWorld(true);
@@ -368,6 +369,12 @@ export function createVenusJumpPose(THREE, root, visual) {
           aim(c.forearm, c.hand, local(grip.sub(c.forearm.getWorldPosition(v()))), reach);
           aim(c.thigh, c.shin, v().set(0, -.3, i ? .35 : .95), reach);
           aim(c.shin, c.foot, v().set(0, -1, i ? -.2 : -.8), reach);
+          if (climb.foot && climb.lead === i && c.thigh && c.shin && c.foot) {
+            root.updateMatrixWorld(true);
+            const foothold = root.worldToLocal(climb.foot.clone());
+            const kneePole = v().set(i ? -.28 : .28, 0, 1);
+            reachPoint(c.thigh, c.shin, c.foot, foothold, kneePole, reach * climb.support);
+          }
         });
       }
       let seatedForward = null;
@@ -401,23 +408,31 @@ export function createVenusJumpPose(THREE, root, visual) {
           const parentAxis = pitchAxis.clone().applyQuaternion(bone.parent.getWorldQuaternion(q()).invert());
           bone.quaternion.premultiply(q().setFromAxisAngle(parentAxis, pitch * seatBlend));
         }
-        chains.forEach((c, i) => {
+        // Solve the supporting leg first so the raised knee can target the
+        // far side of that knee rather than just turning toward the midline.
+        for (const i of [1 - crossedLeg, crossedLeg]) {
+          const c = chains[i];
           const hip = root.worldToLocal(c.thigh.getWorldPosition(v()));
           const center = root.worldToLocal(hips.getWorldPosition(v()));
-          const side = lateral.dot(hip.sub(center)) < 0 ? -1 : 1;
+          const side = lateral.dot(hip.clone().sub(center)) < 0 ? -1 : 1;
           const thighDirection = forward.clone().addScaledVector(lateral, side * .16);
           thighDirection.y = -.08;
           const shinDirection = forward.clone().multiplyScalar(i ? .12 : .24);
           shinDirection.y = -1;
           if (i === crossedLeg && crossWeight > 0) {
-            // Raise the knee before bringing it across the other leg.
-            const raise = clamp01(crossWeight * 1.8);
-            const across = clamp01((crossWeight - .3) / .7);
-            thighDirection.y += .64 * raise;
-            thighDirection.addScaledVector(lateral, -side * .7 * across);
-            shinDirection.addScaledVector(forward, .47 * raise).addScaledVector(lateral, -side * .29 * across);
+            // Lift first so the upper knee clears the supporting thigh on its way across.
+            const raise = clamp01(crossWeight * 2);
+            const across = clamp01((crossWeight - .35) / .65);
+            const supportingKnee = root.worldToLocal(chains[1 - i].shin.getWorldPosition(v()));
+            const target = supportingKnee.addScaledVector(lateral, -side * thighLength * .30);
+            target.y += thighLength * .42;
+            thighDirection.y += .5 * raise;
+            thighDirection.normalize().lerp(target.sub(hip).normalize(), across);
+            shinDirection.addScaledVector(forward, .54 * raise).addScaledVector(lateral, -side * .48 * across);
           } else {
-            thighDirection.addScaledVector(lateral, side * .065 * crossWeight);
+            // A small inward turn makes room for the upper thigh without stacking the shoes.
+            thighDirection.addScaledVector(lateral, -side * .26 * crossWeight);
+            shinDirection.addScaledVector(lateral, -side * .18 * crossWeight);
           }
           aim(c.thigh, c.shin, thighDirection, seatBlend);
           aim(c.shin, c.foot, shinDirection, seatBlend);
@@ -425,7 +440,7 @@ export function createVenusJumpPose(THREE, root, visual) {
           root.updateMatrixWorld(true);
           const footRotation = c.foot.parent.getWorldQuaternion(q()).invert().multiply(footRotations[i]);
           c.foot.quaternion.slerp(footRotation, seatBlend);
-        });
+        }
       }
       // Carry the last airborne sample into impact instead of snapping back to
       // the underlying idle clip at contact.

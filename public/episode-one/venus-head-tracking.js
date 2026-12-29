@@ -147,6 +147,9 @@ export function createVenusHeadTracker({ THREE, random = Math.random, config = {
 
   // Current smoothed combined angles (radians) in Venus character space.
   let currentYaw = 0;
+  let ambientClock = 0, ambientUntil = 0, nextAmbientCheck = 0;
+  let ambientTarget = null;
+  const recentAmbient = new Map();
   let currentPitch = 0;
   let currentRoll = 0;
   let targetYaw = 0;
@@ -179,6 +182,8 @@ export function createVenusHeadTracker({ THREE, random = Math.random, config = {
 
   function reset({ immediate = true } = {}) {
     mode = 'idle';
+    ambientTarget = null;
+    nextAmbientCheck = ambientClock + .6;
     activeGuardId = null;
     lastGuardId = null;
     activeContext = 'none';
@@ -416,6 +421,9 @@ export function createVenusHeadTracker({ THREE, random = Math.random, config = {
     venusYaw = 0,
     venusHeight = 11,
     guards = [],
+    getAmbientTargets,
+    running = false,
+    seated = false,
     encircled = false,
     harassing = false,
   }) {
@@ -560,8 +568,39 @@ export function createVenusHeadTracker({ THREE, random = Math.random, config = {
       }
     }
 
+    ambientClock += dt;
+    if (!enabled || candidateCount || encircled || harassing || !getAmbientTargets) {
+      ambientTarget = null;
+    } else {
+      if (ambientClock >= ambientUntil) ambientTarget = null;
+      if (!ambientTarget && ambientClock >= nextAmbientCheck) {
+        nextAmbientCheck = ambientClock + .3;
+        for (const candidate of getAmbientTargets()) {
+          const recent = recentAmbient.get(candidate.kind);
+          if (recent?.id === candidate.id && recent.until > ambientClock) continue;
+          const dx = candidate.x - venusPos.x, dz = candidate.z - venusPos.z;
+          const yaw = Math.atan2(dx * Math.cos(venusYaw) - dz * Math.sin(venusYaw), dx * Math.sin(venusYaw) + dz * Math.cos(venusYaw));
+          if (Math.abs(yaw) > 1.45 || Math.hypot(dx, dz) < .1) continue;
+          ambientTarget = candidate;
+          ambientUntil = ambientClock + (running ? .36 : seated ? 1.35 : .85);
+          nextAmbientCheck = ambientUntil + 2.4;
+          recentAmbient.set(candidate.kind, { id: candidate.id, until: ambientClock + 14 });
+          break;
+        }
+      }
+      if (ambientTarget) {
+        const dx = ambientTarget.x - venusPos.x, dz = ambientTarget.z - venusPos.z;
+        const amount = (running ? .45 : .78) * (reducedMotion ? .65 : 1);
+        const yaw = Math.atan2(dx * Math.cos(venusYaw) - dz * Math.sin(venusYaw), dx * Math.sin(venusYaw) + dz * Math.cos(venusYaw));
+        const pitch = Math.atan2(venusEyeY - ambientTarget.y, Math.max(Math.hypot(dx, dz), 3));
+        targetYaw = clamp(yaw, -.84, .84) * amount;
+        targetPitch = clamp(pitch, -.22, .42) * amount;
+        targetRoll = -targetYaw * .06;
+      }
+    }
+
     // Frame-rate independent exponential damping + angular velocity cap for organic human movement.
-    const lambda = mode === 'glancing' ? cfg.turnLambda : cfg.returnLambda;
+    const lambda = mode === 'glancing' || ambientTarget ? cfg.turnLambda : cfg.returnLambda;
     const blend = 1 - Math.exp(-lambda * dt);
     const speedScale = reducedMotion ? 0.65 : 1;
     const desiredNextYaw = currentYaw + (targetYaw - currentYaw) * blend;

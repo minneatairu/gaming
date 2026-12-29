@@ -1,12 +1,12 @@
 import { createRoofIdleDelay } from './venus-roof-balance.js?v=roof-recline-v1';
 import { createRoofKnock, ROOF_DEPARTURE_DELAY } from './roof-knock.js?v=boarding-response-v1';
-import { createVenusJumpPose } from './venus-jump-pose.js?v=crossed-leg-seat-v1';
+import { createVenusJumpPose } from './venus-jump-pose.js?v=staged-vehicle-climb-v1';
 import { createPlayerGamepadInput } from './player-gamepad.js';
 import { createWalkFootsteps } from './walk-footsteps.js';
 import { createVenusProcessionPose } from './venus-procession-pose.js';
-import { createVenusSquatPose } from './venus-squat-pose.js?v=roof-recline-v1';
+import { createVenusSquatPose } from './venus-squat-pose.js?v=squat-knee-contact-v1';
 import { playerFootprint } from './character-contacts.js';
-import { createVenusHeadTracker, resolveHeadNeckBones, clipTargetsBoneRotation } from './venus-head-tracking.js?v=venus-head-track-v3';
+import { createVenusHeadTracker, resolveHeadNeckBones, clipTargetsBoneRotation } from './venus-head-tracking.js?v=street-awareness-v1';
 import { createIdiaMetalGlints, jewelryMeshes, shoeMeshes, legFootFocusFactor } from '/episode-one/idia-metal-glints.js?v=shoe-flares-v1';
 import { finishUnlockedPlayer } from '/episode-one/cast.js?v=chameleon-cupid-color-v1';
 import { applyIdiaSilver, applyIdiaFit } from '/episode-one/idia-fits.js?v=q-materials';
@@ -38,7 +38,7 @@ const movementKeys = new Map([
   ['KeyD', 'right'], ['ArrowRight', 'right'],
 ]);
 
-export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world, camera, controls, groundLevel, silverEnvMap, createMetalEnvMap, applyRimGlow, applyCastFill, cupidColor, reducedMotion = () => false, allowed, canMove, ownsCamera = () => true, street, roofCargoHeight, jumpBoost, isEncircled = () => false, getThreatContext = null, contacts, onRelocate, status, onTravel, onHeelStrike, onRoofKnock, onGumSound, onGameplayAction, onInputDevice, onTutorialSkip, style, visuals = () => true }) {
+export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world, camera, controls, groundLevel, silverEnvMap, createMetalEnvMap, applyRimGlow, applyCastFill, cupidColor, reducedMotion = () => false, allowed, canMove, ownsCamera = () => true, street, roofCargoHeight, jumpBoost, isEncircled = () => false, getThreatContext = null, getAmbientTargets, contacts, onRelocate, status, onTravel, onHeelStrike, onRoofKnock, onGumSound, onGameplayAction, onInputDevice, onTutorialSkip, style, visuals = () => true }) {
   const root = new THREE.Group();
   root.visible = false;
   world.add(root);
@@ -62,6 +62,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
   let keyboardJump = false;
   let mantleRequested = false;
   const mantlePrompt = 'G · Climb onto roof';
+  const descentPrompt = 'G · Climb down';
   const roofKnock = createRoofKnock();
   const roofIdle = createRoofIdleDelay();
   let seatRequested = false;
@@ -783,10 +784,10 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
     if (player.ride && character.jumpPose) {
       status.textContent = approachingSeat ? (availableSeat ? 'X · Cancel walk to edge' : 'Finding a clear seat · X to cancel')
         : character.jumpPose.seatSelected ? 'X · Stand up'
-        : 'X · Find a seat';
+        : motion.canMantle ? 'X · Find a seat · ' + descentPrompt : 'X · Find a seat';
     } else if (character.variant === 'B' && motion.canMantle) {
       status.textContent = mantlePrompt;
-    } else if (status.textContent === mantlePrompt) {
+    } else if (status.textContent === mantlePrompt || status.textContent.includes(descentPrompt)) {
       status.textContent = '';
     }
     if (roofKnock.active) {
@@ -810,7 +811,13 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
         playedKnock = true;
         onRoofKnock?.(root.localToWorld(point), strike);
       },
-      groundIdle: !entranceCamera && !reducedMotion() && levitationBlend < .01, flipProgress, flipDirection, previousFootHeight, departedRoof: wasRiding && !player.ride, toggleSeat, vault: motion.vaulting ? { ...motion.vaulting, target: new THREE.Vector3(motion.vaulting.handTarget.x * street.scale, groundLevel + motion.vaulting.handTarget.y * street.scale, (street.entranceZ - motion.vaulting.handTarget.z) * street.scale) } : null, seat: sittingEdge ? { ...sittingEdge, target: roofPointToWorld(sittingEdge), handSupports: sittingEdge.handSupports.map(roofPointToWorld), foldedSupport: sittingEdge.foldedSupport ? roofPointToWorld(sittingEdge.foldedSupport) : null, yaw: Math.PI - sittingEdge.yaw } : null, delta: step, climb: motion.climbing ? { progress: motion.climbing.progress, target: new THREE.Vector3(motion.climbing.handTarget.x * street.scale, groundLevel + motion.climbing.handTarget.y * street.scale, (street.entranceZ - motion.climbing.handTarget.z) * street.scale) } : null, airborne: motion.airborne, jumped: hopped, landed, impactVelocity, surfaceRelativeSpeed, height: motion.footHeight(), riding: Boolean(player.ride), vehicle: player.ride, vy: player.vy, speed: distance / Math.max(step, .001), reverse: player.reverse });
+      groundIdle: !entranceCamera && !reducedMotion() && levitationBlend < .01, flipProgress, flipDirection, previousFootHeight, departedRoof: wasRiding && !player.ride, toggleSeat, vault: motion.vaulting ? { ...motion.vaulting, target: new THREE.Vector3(motion.vaulting.handTarget.x * street.scale, groundLevel + motion.vaulting.handTarget.y * street.scale, (street.entranceZ - motion.vaulting.handTarget.z) * street.scale) } : null, seat: sittingEdge ? { ...sittingEdge, target: roofPointToWorld(sittingEdge), handSupports: sittingEdge.handSupports.map(roofPointToWorld), foldedSupport: sittingEdge.foldedSupport ? roofPointToWorld(sittingEdge.foldedSupport) : null, yaw: Math.PI - sittingEdge.yaw } : null, delta: step, climb: motion.climbing ? {
+        progress: motion.climbing.progress,
+        target: roofPointToWorld(motion.climbing.handTarget),
+        foot: motion.climbing.footTarget ? roofPointToWorld(motion.climbing.footTarget) : null,
+        support: motion.climbing.support, lead: motion.climbing.lead,
+        descending: motion.climbing.descending,
+      } : null, airborne: motion.airborne, jumped: hopped, landed, impactVelocity, surfaceRelativeSpeed, height: motion.footHeight(), riding: Boolean(player.ride), vehicle: player.ride, vy: player.vy, speed: distance / Math.max(step, .001), reverse: player.reverse });
     if (!playedKnock && knock?.strike != null) {
       onRoofKnock?.(root.position, knock.strike);
     }
@@ -840,13 +847,13 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
         character.motionVisual.rotation.z += Math.cos(levitationTime * 1.05) * 0.056 * levitationBlend;
       }
     }
-    const traversalOwnsHead = motion.airborne || motion.climbing || player.ride || landed || character.jumpPose?.recovering;
+    const seatedGaze = Boolean(player.ride && character.jumpPose?.seatedGazeReady && !roofKnock.active);
+    const traversalOwnsHead = motion.airborne || motion.climbing || (player.ride && !seatedGaze) || landed || character.jumpPose?.recovering;
     if (traversalOwnsHead) headTracker.reset({ immediate: true });
     else if (character.headBone) {
       const threat = typeof getThreatContext === 'function' ? getThreatContext() : null;
       const headTrackingEnabled = Boolean(
         threat?.enabled &&
-        !player.ride &&
         !entranceCamera &&
         gumZoomBlend < 0.01 &&
         levitationBlend < 0.25 &&
@@ -870,9 +877,13 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
         headAnimated,
         neckAnimated,
         venusPos: root.position,
-        venusYaw: root.rotation.y,
+        venusYaw: root.rotation.y + (seatedGaze ? character.motionVisual.rotation.y : 0),
         venusHeight: character.height,
         guards: threat?.guards ?? [],
+        getAmbientTargets: character.variant === 'B' && getAmbientTargets
+          ? () => getAmbientTargets(root.position, player.ride) : undefined,
+        running: player.running,
+        seated: seatedGaze,
         encircled: Boolean(threat?.encircled),
         harassing: Boolean(threat?.harassing),
       });

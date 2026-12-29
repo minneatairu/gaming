@@ -783,3 +783,43 @@ test('roof seat search finds an off-center opening and walks around cargo automa
   }
   assert.ok(motion.sittingEdge);
 });
+
+test('G uses intermediate vehicle contacts to climb beyond arm reach and descend to the street', () => {
+  const bus = { type: 'bus', x: 0, z: 0, a: 0, width: 1.9, length: 4, roofHeight: 3.3 };
+  let blockExit = false;
+  const motion = fixture([bus], { clear: (_x, _z, y) => !blockExit || y > .8 });
+  motion.reset(-1.8, .02);
+  const step = mantle => motion.step(.025, new Set(), false, 1.7, undefined, false, false, mantle);
+  step(false);
+  assert.ok(motion.canMantle);
+  step(true);
+  const grips = new Set();
+  let usedTread = false;
+  for (let frame = 0; frame < 240 && motion.climbing; frame++) {
+    grips.add(motion.climbing.handTarget.y.toFixed(2));
+    usedTread ||= Boolean(motion.climbing.footTarget);
+    bus.z += .006;
+    step(false);
+  }
+  assert.equal(motion.player.ride, bus);
+  assert.ok(usedTread && grips.has('1.45') && grips.has('3.30'));
+  close(motion.footHeight(), 3.3);
+
+  blockExit = true;
+  assert.equal(motion.canMantle, false, 'descent requires a clear street-level exit');
+  blockExit = false;
+
+  step(true);
+  assert.equal(motion.climbing?.descending, true);
+  let touchedStepOnDescent = false, landing;
+  for (let frame = 0; frame < 240 && motion.climbing; frame++) {
+    touchedStepOnDescent ||= Boolean(motion.climbing.footTarget);
+    bus.z += .006;
+    landing = step(false);
+  }
+  assert.equal(motion.climbing, null);
+  assert.equal(motion.player.ride, null);
+  assert.equal(landing?.landed, true);
+  assert.ok(touchedStepOnDescent);
+  close(motion.footHeight(), 0);
+});

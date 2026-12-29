@@ -113,8 +113,9 @@ export function createVenusSquatPose(THREE, root, character) {
     const upper = find(`arm_stretch.${s}`, `upperarm_${s}`, `upperarm${s}`, `${side}arm`, `${side}upperarm`);
     const lower = find(`forearm_stretch.${s}`, `lowerarm_${s}`, `forearm${s}`, `${side}forearm`, `${side}lowerarm`);
     const hand = find(`hand.${s}`, `hand_${s}`, `hand${s}`, `${side}hand`);
-    const finger = find(`f_middle.01.${s}`, `middle01.${s}`, `${side}handmiddle1`);
-    if (upper && lower && hand) arms.push({ side, sign, upper, lower, hand, finger });
+    const finger = find(`c_middle1.${s}`, `f_middle.01.${s}`, `middle01.${s}`, `${side}handmiddle1`);
+    const leg = legs.find(leg => leg.side === side && leg.group === 'biped');
+    if (upper && lower && hand) arms.push({ side, sign, upper, lower, hand, finger, leg });
   }
 
   const supported = legs.length >= 2;
@@ -368,10 +369,8 @@ export function createVenusSquatPose(THREE, root, character) {
       rotateBoneWorld(head, _worldDelta, 1);
     }
 
-    if (reclining) {
-      braceWeight = armWeight;
-      return w;
-    }
+    if (!isQuad) braceWeight = armWeight;
+    if (reclining) return w;
 
     // 4. Athletic balanced arm stance: elbows braced outside the knees, forearms forward.
     for (const arm of arms) {
@@ -386,7 +385,7 @@ export function createVenusSquatPose(THREE, root, character) {
     return w;
   }
 
-  // Solve wrist contact after the shoes have established the roof plane.
+  // Solve wrist contact after the shoes have established the roof plane and knee positions.
   function braceOnRoof() {
     if (braceWeight <= 0) return;
     refreshMatrixWorld();
@@ -399,8 +398,20 @@ export function createVenusSquatPose(THREE, root, character) {
       const upper = shoulder.distanceTo(elbow), lower = elbow.distanceTo(wrist);
       if (Math.min(upper, lower) < .001) continue;
       const span = upper + lower;
-      const target = new THREE.Vector3(arm.sign * span * .78, span * .10, -span * .57)
-        .applyQuaternion(_frame).add(origin);
+      let target;
+      if (reclining) {
+        target = new THREE.Vector3(arm.sign * span * .78, span * .10, -span * .57)
+          .applyQuaternion(_frame).add(origin);
+      } else {
+        if (!arm.leg) continue;
+        const knee = arm.leg.shin.getWorldPosition(new THREE.Vector3());
+        const hip = arm.leg.thigh.getWorldPosition(new THREE.Vector3());
+        const thighLength = hip.distanceTo(knee);
+        // Place the wrist just behind the kneecap, so the palm rests on top
+        // and the fingers drape forward rather than hovering past the knee.
+        target = new THREE.Vector3(0, thighLength * .25, -thighLength * .14)
+          .applyQuaternion(_frame).add(knee);
+      }
       const line = target.clone().sub(shoulder);
       const distance = Math.max(Math.abs(upper - lower) + .001, Math.min(span - .001, line.length()));
       line.normalize();
@@ -409,11 +420,12 @@ export function createVenusSquatPose(THREE, root, character) {
       const along = (upper * upper - lower * lower + distance * distance) / (2 * distance);
       const bend = Math.sqrt(Math.max(0, upper * upper - along * along));
       aimBone(arm.upper, arm.lower, line.clone().multiplyScalar(along).addScaledVector(pole, bend).normalize(), braceWeight);
+      refreshMatrixWorld();
       const elbowNow = arm.lower.getWorldPosition(new THREE.Vector3());
       const wristTarget = shoulder.clone().addScaledVector(line, distance);
       aimBone(arm.lower, arm.hand, wristTarget.sub(elbowNow).normalize(), braceWeight);
       if (arm.finger) {
-        localDir(arm.sign * .45, -.13, .9, _targetDir);
+        localDir(arm.sign * (reclining ? .45 : .08), reclining ? -.13 : -.24, .9, _targetDir);
         aimBone(arm.hand, arm.finger, _targetDir, braceWeight);
       }
     }
