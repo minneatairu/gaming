@@ -30,6 +30,7 @@ import { readPreferences, volume } from '/episode-one/preferences.js?v=nepa';
 import { setupSettings } from '/episode-one/settings.js?v=unified-menu-v1';
 import { separateCupids } from '/episode-one/cupid-collisions.js?v=street';
 import { createFundPickups } from '/episode-one/fund-pickups.js?v=proximity-label-v1';
+import { loadBronzeHead } from '/episode-one/bronze-head.js?v=1';
 import { createRB2Proximity } from '/episode-one/rb2-proximity.js?v=1';
 import { createCupidDenialCinematic } from '/episode-one/cupid-denial-cinematic.js?v=1';
 import { characterShadow } from '/episode-one/character-shadow.js';
@@ -842,10 +843,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
         await yieldToFrame();
         const collectionCargo = new THREE.Group();
         const cargoBallRadius = street.scale * 0.23;
-        const cargoBallGeometry = new THREE.SphereGeometry(cargoBallRadius, 16, 12);
-        const cargoBallMaterial = new THREE.MeshStandardMaterial({
-            color: 0xffd352, emissive: 0xff9500, emissiveIntensity: 0.6, roughness: 0.25,
-        });
+        let bronzeHead;
         const francCargo = new Map();
         scene.add(collectionCargo);
 
@@ -992,9 +990,10 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
 
         function addBallToCollectionVehicle() {
             const index = collectionCargo.children.length;
-            const ball = new THREE.Mesh(cargoBallGeometry, cargoBallMaterial);
-            ball.position.set(0, cargoBallRadius * (2 * index + 1), 0);
-            collectionCargo.add(ball);
+            const head = bronzeHead.clone();
+            head.scale.setScalar(2 * cargoBallRadius / 3);
+            head.position.set(0, cargoBallRadius * (2 * index + 1), 0);
+            collectionCargo.add(head);
         }
 
         // Receive cast shadows on the street's procedural ground.
@@ -2033,7 +2032,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
             }
 
             pickNewTarget() {
-                // Choose a different movement style on each arrival while staying inside the gate with the golden balls.
+                // Choose a different movement style on each arrival while staying inside the gate with the Bronzes.
                 const sampled = Math.random();
                 let mode = sampled < 0.55 ? 'wander' : sampled < 0.8 ? 'crossing' : 'nearby';
                 if (mode === this.lastPatrolMode) {
@@ -2479,6 +2478,8 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
         const dracoLoader = new DRACOLoader();
         dracoLoader.setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.158.0/examples/jsm/libs/draco/');
         loader.setDRACOLoader(dracoLoader);
+        bronzeHead = await loadBronzeHead(THREE, loader);
+        window.addEventListener('pagehide', () => bronzeHead.dispose(), { once: true });
 
         const orangeCupidUrl = 'https://pub-36e8ee32ae6c4abcbbbdc04c56be492c.r2.dev/cupid-igun.glb';
         const wakaUrl = 'https://pub-36e8ee32ae6c4abcbbbdc04c56be492c.r2.dev/waka.glb';
@@ -4697,7 +4698,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
                 updateFundPickups ??= createFundPickups(THREE, rotatingWorld, GROUND_LEVEL, sceneRoot,
                     camera, auctionLots, street.pickupPositions, attemptAuctionPickup, undefined,
                     null,
-                    auctionChances.valid.map(lot => lot.id));
+                    auctionChances.valid.map(lot => lot.id), { bronzeHead });
                 if (fundDialog.dataset.phase !== 'decision' && fundDialog.dataset.phase !== 'complete') {
                     updateFundPickups(idiaPlayer.visibleModel.position, idiaPlayer.footHeight, auctionPanel.dataset.announcing, settings.reduced, pickupPointer, Math.min(delta, 0.1));
                     if (gameOver) return;
@@ -5137,6 +5138,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
                 controls,
                 street,
                 player: idiaPlayer,
+                bronzeHead,
                 sisterhoodEnsemble: sb2Ensemble,
                 createBriefingBikeAudio,
                 briefingMotorcycle: { create: createBriefingMotorcycle, pose: poseMotorcycleRider, capacity: MOTORCYCLE_CAPACITY },
@@ -5268,7 +5270,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
                 tutorial,
                 ensurePickups: () => {
                     updateFundPickups ??= createFundPickups(THREE, rotatingWorld, GROUND_LEVEL, sceneRoot, camera, auctionLots, street.pickupPositions,
-                        attemptAuctionPickup, undefined, null, auctionChances.valid.map(lot => lot.id), { automaticCollection: false, highlightTutorialTarget: true });
+                        attemptAuctionPickup, undefined, null, auctionChances.valid.map(lot => lot.id), { automaticCollection: false, highlightTutorialTarget: true, bronzeHead });
                 },
                 chooseTarget: () => {
                     const player = idiaPlayer.visibleModel.position;

@@ -131,7 +131,7 @@ export function createBehaviorCoach({ notify, hintsEnabled = () => true, now = (
     pendingFollowUp = {
       at: now() + 3400,
       key: 'nepa-glow',
-      text: 'Power outage on Igùn Street — gold Bronze spheres still glow in the dark.',
+      text: 'Power outage on Igùn Street — keep looking for the Bronze heads.',
     };
   }
 

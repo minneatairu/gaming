@@ -676,6 +676,7 @@ export function createIntroCinematic({
   controls,
   street,
   player,
+  bronzeHead = null,
   ground = -6,
   reduced = () => false,
   viewport = null,
@@ -788,7 +789,7 @@ export function createIntroCinematic({
   };
   let cameraSeeded = false;
 
-  // Temporary showcase Benin Bronze golden ball matching fund-pickups.js appearance.
+  // Showcase the same Bronze head used by the street pickups.
   let bronzeMesh = null;
   let bronzeGeometry = null;
   let bronzeMaterial = null;
@@ -816,17 +817,22 @@ export function createIntroCinematic({
   }
 
   function ensureBronzeProp() {
-    if (bronzeMesh || !world || typeof THREE.SphereGeometry !== 'function') return;
+    if (bronzeMesh || !world) return;
     pickBronzeAnchor();
-    bronzeGeometry = new THREE.SphereGeometry(1.5, 32, 24);
-    bronzeMaterial = new THREE.MeshStandardMaterial({
-      color: 0xffd352,
-      emissive: 0xff9500,
-      emissiveIntensity: 0.62,
-      roughness: 0.24,
-      metalness: 0.32,
-    });
-    bronzeMesh = new THREE.Mesh(bronzeGeometry, bronzeMaterial);
+    if (bronzeHead) {
+      bronzeMesh = bronzeHead.clone();
+    } else {
+      if (typeof THREE.SphereGeometry !== 'function') return;
+      bronzeGeometry = new THREE.SphereGeometry(1.5, 32, 24);
+      bronzeMaterial = new THREE.MeshStandardMaterial({
+        color: 0xffd352,
+        emissive: 0xff9500,
+        emissiveIntensity: 0.62,
+        roughness: 0.24,
+        metalness: 0.32,
+      });
+      bronzeMesh = new THREE.Mesh(bronzeGeometry, bronzeMaterial);
+    }
     bronzeMesh.position.copy(bronzeAnchor);
     bronzeMesh.visible = false;
     world.add(bronzeMesh);
@@ -1276,7 +1282,7 @@ export function createIntroCinematic({
     applyCamera(desiredCam, desiredTarget, delta, cut, revealFov);
   }
 
-  // Shot 6 — Unconditional Repatriation: Golden Benin Bronze close-up & controlled orbital movement
+  // Shot 6 — Unconditional Repatriation: Benin Bronze close-up & controlled orbital movement
   function evaluateBronze(snapshot, delta, cut) {
     street?.setCinematicSightline?.(null);
     ensureBronzeProp();
@@ -1304,7 +1310,7 @@ export function createIntroCinematic({
       bronzeAnchor.y + lerp(1.05, 0.65, st),
       bronzeAnchor.z + Math.cos(orbitAngle) * radius,
     );
-    // Offset focus slightly so the golden sphere sits cleanly right-of-center while left copy stays unobstructed.
+    // Offset focus slightly so the Bronze head sits right-of-center while left copy stays unobstructed.
     const tangentX = Math.cos(orbitAngle);
     const tangentZ = -Math.sin(orbitAngle);
     desiredTarget.set(
