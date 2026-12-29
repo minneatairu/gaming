@@ -733,6 +733,8 @@ test('mission briefing groups riders on motorcycles and lets them exit through t
     await Promise.resolve();
   }
   assert.deepEqual(motorcycles.map(bike => bike.seats.length), [3, 1]);
+  assert.ok(motorcycles.every(bike => bike.position.z > posed.at(-1).pos.z),
+    "motorcycles pass in front of the standing player");
   assert.deepEqual(activatedMembers.map(([id]) => id), ['sb2-2', 'sb2-3', 'sb2-4', 'sb2-7']);
   assert.equal(poses.size, 4, 'every selected guest is fitted to a saddle anchor');
   assert.deepEqual(memberPositions.get('sb2-2'), memberPositions.get('sb2-4'), 'riders follow the same chassis');

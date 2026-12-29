@@ -2,7 +2,7 @@
 // +Z points forward, +X is the rider's left, and Y is measured from the road.
 export const MOTORCYCLE_CAPACITY = 3;
 const tireRadius = .315;
-const saddleZ = [-.24, -.65, -1.05];
+const saddleZ = [-.24, -.89, -1.54];
 const saddleY = [.80, .89, .90];
 
 export function createBriefingMotorcycle(THREE, count, unit) {
@@ -11,12 +11,12 @@ export function createBriefingMotorcycle(THREE, count, unit) {
   root.scale.setScalar(unit);
   const seats = saddleZ.slice(0, Math.min(count, MOTORCYCLE_CAPACITY)).map((z, i) => ({
     seat: [0, saddleY[i], z],
-    peg: [i ? .28 : .24, i ? .47 : .39, z + (i ? .11 : -.01)],
+    peg: [i ? .34 : .26, i ? .47 : .39, z + (i ? .11 : -.01)],
     grip: i ? [.19, saddleY[i] + .145, z + .13] : [.31, 1.28, .07],
     lean: i ? .10 : .34,
   }));
-  const rearAxle = count > 2 ? -1.16 : count > 1 ? -.92 : -.77;
-  const frontAxle = .72;
+  const rearAxle = count > 2 ? -1.71 : count > 1 ? -1.07 : -.77;
+  const frontAxle = .79;
   const materials = {
     paint: new THREE.MeshStandardMaterial({ color: 0xb91c1c, metalness: .55, roughness: .25 }),
     black: new THREE.MeshStandardMaterial({ color: 0x211e1f, roughness: .79 }),
@@ -115,7 +115,7 @@ export function createBriefingMotorcycle(THREE, count, unit) {
     }
   }
   return {
-    root, seats, unit, extent: unit * 1.5,
+    root, seats, unit, extent: unit * (Math.max(frontAxle, -rearAxle) + tireRadius),
     move(x, y, z, yaw, travel) {
       root.position.set(x, y, z);
       root.rotation.y = yaw;

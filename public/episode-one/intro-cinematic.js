@@ -1391,9 +1391,10 @@ export function createIntroCinematic({
       if (group.exited || (departuresOnly && !group.active)) continue;
       if (!group.bike && !departuresOnly && briefingMembersReady &&
           slots.some(slot => briefingTime >= slot.enteredAt)) {
-        const bike = briefingMotorcycle.create(THREE, slots.length, h * .63);
+        const bike = briefingMotorcycle.create(THREE, slots.length, h * .82);
         group.bike = bike;
-        group.z = briefingVenusPos.z - h * (.67 + lane * .60);
+        // Keep the bikes on the camera side of standing Venus during the crossing.
+        group.z = briefingVenusPos.z + h * (.52 + lane * .48);
         const halfWidth = Math.abs(briefingCamera.z - group.z) * Math.tan(briefingFov * Math.PI / 360) * width / height;
         const extent = halfWidth + bike.extent + h * .3;
         group.start = reduced() ? briefingCamera.x + h * (.45 + lane * 1.35) : briefingCamera.x - direction * extent;
