@@ -217,6 +217,7 @@ export function createVenusJumpPose(THREE, root, visual, { random = Math.random 
     restore() { if (savedHips && hips) { hips.position.copy(savedHips); savedHips = null; } saved.forEach((rotation, bone) => bone.quaternion.copy(rotation)); saved.clear(); },
     get seatSelected() { return seatSelected; },
     get seated() { return seatBlend > .01; },
+    get seatedBlend() { return seatBlend; },
     get swingingLegs() { return seatedLegMode === 'swing' && swingWeight > .01; },
     get seatedGazeReady() { return seatSelected && seatBlend > .96 && stretch < .01; },
     get recovering() { return recovery > 0; },

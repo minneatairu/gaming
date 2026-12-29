@@ -672,8 +672,8 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
     const risingToWalk = Boolean(roofBeforeStep && steering && character.jumpPose?.seated && !jumpRequested);
     const chairWasOccupied = Boolean(chairSeat);
     const leavingChair = chairWasOccupied && (steering || jumpRequested || mantleRequested || seatRequested || isEncircled());
-    if (seatRequested && chairWasOccupied && !steering) standingFromChair = chairSeat;
-    if (steering || jumpRequested || mantleRequested || player.ride || motion.airborne || motion.climbing) standingFromChair = null;
+    if (leavingChair) standingFromChair = chairSeat;
+    if (jumpRequested || mantleRequested || player.ride || motion.airborne || motion.climbing) standingFromChair = null;
     if (leavingChair || player.ride || motion.airborne || motion.climbing) chairSeat = null;
     const previousFootHeight = motion.footHeight();
     let distance = 0, landed = false, hopped = false, doubleHopped = false, impactVelocity = 0, surfaceRelativeSpeed = 0;
@@ -729,6 +729,14 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
     root.position.set(player.x * street.scale, groundLevel + motion.footHeight() * street.scale,
       (street.entranceZ - player.z) * street.scale);
     root.rotation.y = Math.PI - player.a;
+    const chairTransition = chairSeat ?? standingFromChair;
+    if (chairTransition) {
+      // Move the whole visual rig onto the seat as the pose blends in. Otherwise
+      // the pelvis bone stretches across the standing approach gap and twists the body.
+      const blend = character.jumpPose?.seatedBlend ?? 0;
+      root.position.x += (chairTransition.x * street.scale - root.position.x) * blend;
+      root.position.z += ((street.entranceZ - chairTransition.z) * street.scale - root.position.z) * blend;
+    }
     if (wasRiding !== !!player.ride) status.textContent = player.ride ? `Riding ${player.ride.type || 'vehicle'} roof` : '';
     const levitating = isEncircled() && !player.ride && !motion.airborne && character.variant !== 'walker' && character.variant !== 'mother';
     const levitationRate = levitating ? 3.2 : (motion.airborne ? 5.5 : 7.5);
