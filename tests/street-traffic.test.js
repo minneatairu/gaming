@@ -394,3 +394,29 @@ test('gate turnaround routes separate opposing tracks and clear parked gate vehi
   assert.ok(Math.abs(results[-1].minZ - results[1].minZ) >= 3.5, 'exiting and returning gate tracks stay separated');
 });
 
+
+test('roof knock departure can back out and take a side lane when the nose is boxed in', () => {
+  const source = fs.readFileSync('public/episode-one/igun-street.js', 'utf8');
+  const plan = new Function('rearClear', `
+    const PI = Math.PI, laneOffset = 1.38, collectionCurbOffset = 4.35;
+    const C = (value, min, max) => Math.max(min, Math.min(max, value));
+    ${source.slice(source.indexOf('  function makePath('), source.indexOf('  function startRoute('))}
+    ${source.slice(source.indexOf('  function collectionVehiclePath('), source.indexOf('  function followWithCollectionVehicle('))}
+    const bus = { x: 4.35, z: 22, a: PI, width: 2.19 };
+    function freePath(_, route) {
+      if (route.reverseGear) return rearClear;
+      // The bus needs more room to turn away from the obstacle at its nose.
+      return route.p[0][1] <= 20 && route.p.some(([x]) => x < 2);
+    }
+    const direct = departureAroundBlockage(bus, 1, bus.x, 6.35);
+    const maneuver = reverseDeparture(bus, 1, bus.x, 6.35);
+    return { direct, maneuver, reversePose: maneuver && sample(maneuver.reverse, maneuver.reverse.total) };
+  `);
+  const result = plan(true);
+  assert.equal(result.direct, null);
+  assert.ok(result.reversePose.z < 22);
+  assert.ok(Math.cos(result.reversePose.a) < -.999, 'the bus keeps facing forward while backing up');
+  assert.deepEqual(result.maneuver.exit.p[0], [result.reversePose.x, result.reversePose.z]);
+  assert.equal(result.maneuver.exit.p.at(-1)[0], 4.35, 'the bus returns to the curb');
+  assert.equal(plan(false).maneuver, null);
+});
