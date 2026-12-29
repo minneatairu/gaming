@@ -3,7 +3,7 @@
 export const MOTORCYCLE_CAPACITY = 3;
 const tireRadius = .315;
 const saddleZ = [-.24, -.89, -1.54];
-const saddleY = [.80, .89, .90];
+const saddleY = [.80, .905, .905];
 
 export function createBriefingMotorcycle(THREE, count, unit) {
   const root = new THREE.Group();
@@ -12,11 +12,11 @@ export function createBriefingMotorcycle(THREE, count, unit) {
   const seats = saddleZ.slice(0, Math.min(count, MOTORCYCLE_CAPACITY)).map((z, i) => ({
     seat: [0, saddleY[i], z],
     peg: [i ? .34 : .26, i ? .47 : .39, z + (i ? .11 : -.01)],
-    grip: i ? [.19, saddleY[i] + .145, z + .13] : [.31, 1.28, .07],
-    lean: i ? .10 : .34,
+    grip: i ? [.34, saddleY[i] - .015, z - .02] : [.34, .97, .43],
+    lean: i ? .18 : THREE.MathUtils.degToRad(26),
   }));
-  const rearAxle = count > 2 ? -1.71 : count > 1 ? -1.07 : -.77;
-  const frontAxle = .79;
+  const rearAxle = count > 2 ? -1.71 : count > 1 ? -1.07 : -.72;
+  const frontAxle = .72;
   const materials = {
     paint: new THREE.MeshStandardMaterial({ color: 0xb91c1c, metalness: .55, roughness: .25 }),
     black: new THREE.MeshStandardMaterial({ color: 0x211e1f, roughness: .79 }),
@@ -63,13 +63,13 @@ export function createBriefingMotorcycle(THREE, count, unit) {
     return wheel;
   });
   // Adapt the inspector's sculpted red tank and radiator shroud silhouettes.
-  function bodywork(shape, depth, bevel) {
+  function bodywork(shape, depth, bevel, material = 'paint') {
     const geometry = new THREE.ExtrudeGeometry(shape, {
       depth, bevelEnabled: true, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 2, curveSegments: 8,
     });
     geometry.translate(0, 0, -depth * .5);
     geometry.rotateY(-Math.PI / 2);
-    return mesh(geometry, 'paint');
+    return mesh(geometry, material);
   }
   const tank = new THREE.Shape();
   tank.moveTo(-.18, .74);
@@ -87,7 +87,22 @@ export function createBriefingMotorcycle(THREE, count, unit) {
   shroud.lineTo(.16, .72);
   shroud.closePath();
   for (const side of [-1, 1]) bodywork(shroud, .025, .013).position.x = side * .195;
-  rounded([.17, .16, .23], [0, .49, .03], 'dark');
+  const belly = new THREE.Shape();
+  belly.moveTo(-.18, .22);
+  belly.lineTo(.28, .23);
+  belly.lineTo(.39, .34);
+  belly.lineTo(.25, .32);
+  belly.lineTo(-.14, .31);
+  belly.closePath();
+  bodywork(belly, .24, .012, 'dark');
+  const engine = mesh(new THREE.BoxGeometry(.34, .33, .42), 'dark');
+  engine.position.set(0, .48, .05);
+  const radiator = mesh(new THREE.BoxGeometry(.36, .25, .065), 'black');
+  radiator.position.set(0, .57, .36);
+  radiator.rotation.x = -.18;
+  const fuelCap = mesh(new THREE.CylinderGeometry(.052, .056, .018, 12), 'steel');
+  fuelCap.position.set(0, 1.055, .24);
+  fuelCap.rotation.x = -.14;
   rounded([.115, .055, .25], [0, .61, .73], 'paint');
   rounded([.116, .065, .26], [0, .65, rearAxle], 'paint');
   rounded([.105, .080, .035], [0, .94, .58], 'lamp');
@@ -174,8 +189,10 @@ export function poseMotorcycleRider(THREE, root, model, fit, unit) {
   }
   root.updateWorldMatrix(true, true);
   const frame = root.getWorldQuaternion(quat());
-  const targetHip = anchor([fit.seat[0], fit.seat[1] + .115, fit.seat[2]]);
-  pelvis.position.copy(pelvis.parent.worldToLocal(targetHip));
+  const targetHip = anchor([fit.seat[0], fit.seat[1] + .095, fit.seat[2]]);
+  const hipMid = world(bones.get('thighstretchl')).lerp(world(bones.get('thighstretchr')), .5);
+  const pelvisTarget = world(pelvis).add(targetHip).sub(hipMid);
+  pelvis.position.copy(pelvis.parent.worldToLocal(pelvisTarget));
   const sideAxis = vec(1, 0, 0).applyQuaternion(frame);
   for (const name of ['spine_01.x', 'spine_02.x', 'spine_03.x']) {
     const spine = bones.get(boneKey(name));
@@ -186,11 +203,11 @@ export function poseMotorcycleRider(THREE, root, model, fit, unit) {
   for (const [suffix, side] of [['l', 1], ['r', -1]]) {
     const part = name => bones.get(boneKey(name) + suffix);
     const foot = part('foot');
-    const footRotation = foot?.getWorldQuaternion(quat());
+    const footRotation = foot.getWorldQuaternion(quat());
     reach(part('thigh_stretch'), part('leg_stretch'), foot,
       anchor([side * fit.peg[0], fit.peg[1] + .13, fit.peg[2] - .075]),
       vec(side * .45, 0, 1).applyQuaternion(frame));
-    if (footRotation) foot.quaternion.copy(foot.parent.getWorldQuaternion(quat()).invert().multiply(footRotation));
+    foot.quaternion.copy(foot.parent.getWorldQuaternion(quat()).invert().multiply(footRotation));
     const hand = part('hand'), middle = part('c_middle1');
     reach(part('arm_stretch'), part('forearm_stretch'), hand,
       anchor([side * fit.grip[0], fit.grip[1], fit.grip[2]]),
