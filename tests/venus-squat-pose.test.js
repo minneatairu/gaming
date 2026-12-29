@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { poseMotorcycleRider } from '../public/episode-one/briefing-motorcycle.js';
 import { createVenusJumpPose } from '../public/episode-one/venus-jump-pose.js';
 import { createVenusSquatPose } from '../public/episode-one/venus-squat-pose.js';
 
@@ -143,6 +144,12 @@ class Node {
     }
     for (const c of this.children) c.updateMatrixWorld();
   }
+  updateWorldMatrix() {
+    let root = this;
+    while (root.parent) root = root.parent;
+    root.updateMatrixWorld();
+  }
+  localToWorld(point) { return point.applyQuaternion(this._worldQuat).add(this._worldPos); }
   getWorldPosition(out) { return out.copy(this._worldPos); }
   getWorldQuaternion(out) { return out.copy(this._worldQuat); }
   worldToLocal(point) { return point.sub(this._worldPos).applyQuaternion(this._worldQuat.clone().invert()); }
@@ -325,14 +332,14 @@ test('Venus running alternates foot contacts and restores the authored pose', ()
   for (let frame = 0; frame < 60; frame++) {
     pose.restore();
     assert.equal(pose.apply({
-      delta: 1 / 60, speed: 4.5, running: true, runDistance: 4.5 / 60,
+      delta: 1 / 60, speed: 4.5, running: true, runDistance: 4.5 * 16 / 60,
       onRunStrike: () => strikes++,
     }), true);
     root.updateMatrixWorld();
     footGaps.push(bones.footL.getWorldPosition(new Vector3()).y - bones.footR.getWorldPosition(new Vector3()).y);
   }
   assert.ok(Math.max(...footGaps) > .1 && Math.min(...footGaps) < -.1);
-  assert.ok(strikes >= 4 && strikes <= 6);
+  assert.ok(strikes >= 3 && strikes <= 4);
   pose.restore();
   assert.deepEqual(bones.shinL.quaternion, originalShin);
 });
@@ -394,4 +401,17 @@ test('Venus can sit on a stationary chair and blend back out without a vehicle',
     pose.apply({ delta: .04, speed: 0, seat, standFromSeat: true });
   }
   assert.equal(pose.seated, false);
+});
+
+test('the motorcycle seat solver accepts the sanitized names from GLTFLoader', () => {
+  const { root, character, bones } = buildVenusBipedRig();
+  character.motionVisual.traverse(node => { node.name = node.name.replace(/\./g, ''); });
+  const base = bones.hips.position.clone();
+  const fit = { seat: [0, .80, -.24], peg: [.24, .39, -.25], grip: [.31, 1.28, .07], lean: .34 };
+  const restore = poseMotorcycleRider(THREE_STUB, root, character.motionVisual, fit, 1);
+  assert.equal(typeof restore, 'function');
+  root.updateMatrixWorld();
+  assert.ok(bones.hips.getWorldPosition(new Vector3()).distanceTo(new Vector3(0, .915, -.24)) < .001);
+  restore();
+  assert.deepEqual(bones.hips.position, base);
 });
