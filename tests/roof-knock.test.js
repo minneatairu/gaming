@@ -29,3 +29,38 @@ test('a single tap stands up and leaving the vehicle cancels pending strikes', (
   assert.equal(knock.update(null, 600, .5), null);
   assert.equal(knock.active, false);
 });
+
+test('a second roof knock queues departures for rear-parked and collection buses', async () => {
+  const { readFileSync } = await import('node:fs');
+  const source = readFileSync(new URL('../public/episode-one/igun-street.js', import.meta.url), 'utf8');
+  const start = source.indexOf('  const departureSignals =');
+  const end = source.indexOf('  function advanceTraffic', start);
+  const createSignals = new Function('traffic', 'rearParking', 'collectionVehiclePath', 'freePath', 'stepPath',
+    source.slice(start, end) + '\nreturn { signalBusDeparture, updateDepartureSignals };');
+
+  for (const scenery of [true, false]) {
+    const bus = { type: 'bus', scenery, collector: !scenery, heldForPickup: !scenery,
+      x: scenery ? 23.1 : 3.45, serviceLane: 20, z: 30, a: 0, v: 0 };
+    let blocked = true;
+    let plannedX;
+    const signals = createSignals(scenery ? [] : [bus], scenery ? [bus] : [],
+      (_vehicle, x, z) => { plannedX = x; return { z, total: 2, s: 0 }; },
+      () => !blocked,
+      (vehicle, route) => { vehicle.z = route.z; vehicle.v = 1; return true; });
+    const knock = createRoofKnock();
+    knock.press(bus, 0);
+    knock.press(bus, 100);
+    assert.equal(knock.update(bus, 300, .20).strike, 0);
+    signals.updateDepartureSignals(.25, false);
+    assert.equal(bus.z, 30);
+    assert.equal(knock.update(bus, 500, .20).strike, 1);
+    signals.signalBusDeparture(bus);
+    for (let i = 0; i < 25; i++) signals.updateDepartureSignals(.025, false);
+    assert.equal(bus.z, 30);
+    blocked = false;
+    for (let i = 0; i < 25; i++) signals.updateDepartureSignals(.025, false);
+    assert.ok(bus.z < 30);
+    assert.equal(plannedX, scenery ? 20 : 3.45);
+    assert.equal(bus.heldForPickup, false);
+  }
+});

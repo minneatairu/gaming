@@ -651,6 +651,23 @@ test('Space jumps immediately at 45% height and upgrades once at any point befor
   assert.equal(lateHigh.sawFlip, true);
 });
 
+test('the second Space press selects and holds the flip direction until landing', () => {
+  for (const [held, expected] of [[[], 'front'], [['backward'], 'back']]) {
+    const m = fixture();
+    const step = (keys, tap = false) => m.step(.025, new Set(keys), tap, 1.7, undefined, false, tap);
+    step([], true);
+    for (let i = 0; i < 15; i++) step([]);
+    step(held, true);
+    assert.equal(m.flipDirection, expected);
+    assert.ok(m.flipProgress > 0);
+    step(held.length ? [] : ['backward'], true);
+    assert.equal(m.flipDirection, expected);
+    for (let i = 0; i < 100; i++) step([]);
+    assert.equal(m.flipDirection, undefined);
+    assert.equal(m.flipProgress, 0);
+  }
+});
+
 test('a roof dismount flips even when overhead geometry is present', () => {
   const bus = { type: 'bus', x: 0, z: 0, a: 0, width: 2.19, length: 4, roofHeight: 2.2 };
   const m = fixture([bus], { roofBoxes: [[-2, 2.8, -2, 2, 6, 2]] });

@@ -324,11 +324,19 @@ export function createStreetPlayer({
     if (!grounded && keyboardTap && jumpRequested && upgrade) {
       const rise = Math.max(0, prevFoot - upgrade.origin);
       p.vy = Math.sqrt(Math.max(p.vy * p.vy, upgrade.highSpeed ** 2 - 2 * 11.5 * rise));
-      flip = { elapsed: 0, duration: flipSeconds };
+      flip = {
+        elapsed: 0,
+        duration: flipSeconds,
+        direction: keys.backward ? 'back' : 'front',
+      };
       upgrade = null;
       vault = null;
     }
-    if (flip) flip.elapsed += dt;
+    if (flip) {
+      // Keep the somersault in its launch plane while movement input still controls travel.
+      if (flip.elapsed < flip.duration) p.a = oldAngle;
+      flip.elapsed += dt;
+    }
     const unit = 1;
     const gravity = quadruped ? 34 * unit : 11.5;
     if (quadruped) v = 5.5 * unit * speedScale * (running ? 1.8 : 1);
@@ -691,6 +699,7 @@ export function createStreetPlayer({
       const seat = this.findSittingEdge();
       return seat && seat.distance <= .12 ? seat : null;
     },
+    get flipDirection() { return flip?.direction; },
     get flipProgress() {
       return flip && !player.ride && player.y > 0 ? C(flip.elapsed / flip.duration, 0, 1) : 0;
     },

@@ -1,6 +1,6 @@
 import { placeRearParking } from './rear-parking.js';
 import { createCupidTraffic } from './cupid-traffic.js';
-import { createStreetPlayer } from './street-player.js?v=airborne-flip-v1';
+import { createStreetPlayer } from './street-player.js?v=directional-flips-v1';
 import { createStreetNavigation } from './street-navigation.js?v=architecture-collision-v1';
 
 // Environment pass adapted from Igun Street Two Salon Posters.
@@ -631,7 +631,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   }
   function updateAudio(engine, options, level = 1) {
     audio = engine;
-    audio?.update({traffic, cam, nepa, street: settings.street, lamps, stallLights, clock,
+    audio?.update({traffic: traffic.concat(rearParking.filter(vehicle => vehicle.v > 0)), cam, nepa, street: settings.street, lamps, stallLights, clock,
       volume: level * options.horns / 100, ambience: level * options.ambience / 100, activity});
   }
   const ground = mesh(),
@@ -6460,6 +6460,9 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     if (entrancePoles.some((p) => Math.abs(x - p.x) < E.w + margin + 0.25 && Math.abs(z - p.z) < E.l + margin + 0.25))
       return true;
     if (Math.abs(x) + E.w > 25) return true;
+    if (v.scenery && staticObstacles.some(([left, near, right, far]) =>
+      x + E.w + margin > left && x - E.w - margin < right &&
+      z + E.l + margin > near && z - E.l - margin < far)) return true;
     if (
       Math.abs(x) > 6 &&
       (houses.some((h) => !h.isRestitutionFmSlot && Math.abs(x - h.x) < h.w / 2 + E.w + 0.1 && Math.abs(z - h.z) < h.d / 2 + E.l + 0.1) ||
@@ -6472,7 +6475,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       ],
       A = axes(a),
       dot = (a, b) => a[0] * b[0] + a[1] * b[1];
-    for (const o of traffic) {
+    for (const o of Math.abs(x) > 10 ? traffic.concat(rearParking) : traffic) {
       if (o === v || o.remove) continue;
       let dx = o.x - x,
         dz = o.z - z;
@@ -6565,11 +6568,11 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     }
     return makePath(p);
   }
-  function freePath(v, r) {
+  function freePath(v, r, streetEdge = 6.35) {
     let steps = Math.max(24, Math.ceil(r.total / 0.25));
     for (let i = 1; i <= steps; i++) {
       let q = sample(r, (r.total * i) / steps);
-      if (occupied(v, q.x, q.z, q.a, 0.16) || Math.abs(q.x) + ext(v, q.a).w > 6.35) return false;
+      if (occupied(v, q.x, q.z, q.a, 0.16) || Math.abs(q.x) + ext(v, q.a).w > streetEdge) return false;
     }
     return true;
   }
@@ -7308,18 +7311,18 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     obstacles.push([x, z, right, end]);
 
   const staticObstacles = [...obstacles];
-  // Render-only vehicles share the fleet meshes. They never enter traffic,
-  // its audio/light lists, vehicle counts, or NEPA's preallocated spawn pool.
+  // Rear parking vehicles stay separate from the through-traffic fleet.
   const rearParking = placeRearParking(houses, obstacles).map((spot, index) => ({
     ...spot,
     width: spot.type === 'bus' ? 1.86 : 1.38,
     length: spot.type === 'bus' ? 4.15 : 2.45,
-    scenery: true, lightsOff: true, travel: 0,
+    scenery: true, lightsOff: true, travel: 0, v: 0, wait: 0, cooldown: 0,
+    serviceLane: spot.x < 0 ? -17.4 : 20, pitch: 250,
     plateNumber: `U-${String(100 + index).padStart(5, '0')}`,
   }));
   for (const vehicle of rearParking) {
     if (shouldYield()) yield;
-    obstacles.push(vehicle.bounds);
+    if (vehicle.type !== 'bus') obstacles.push(vehicle.bounds);
     plateTextures.set(vehicle.plateNumber, plateTexture(vehicle.plateNumber));
   }
 
@@ -7648,7 +7651,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   }
   function vehicleGap(x, z) {
     let gap = Infinity;
-    for (const v of traffic) {
+    for (const v of Math.abs(x) > 10 ? traffic.concat(rearParking) : traffic) {
       if (Math.abs(v.z - z) > 4 || Math.abs(v.x - x) > 4) continue;
       gap = Math.min(gap, pedClearance(v, v.x, v.z, v.a, x, z));
     }
@@ -7817,7 +7820,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     }));
   }
   function followWithCollectionVehicle(dt, vehicle = collectionVehicle) {
-    if (vehicle.heldForPickup) return;
+    if (vehicle.heldForPickup || departureSignals.has(vehicle) || player.ride === vehicle) return;
     const playerStep = player.z - (vehicle.lastPlayerZ ?? player.z);
     vehicle.lastPlayerZ = player.z;
     const direction = Math.abs(playerStep) > 0.01 ? Math.sign(playerStep) : vehicle.leadDirection ?? 1;
@@ -8053,15 +8056,45 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   const departureSignals = new Map();
   function canSignalBus(vehicle) {
     return vehicle?.type === 'bus' && !vehicle.remove && !vehicle.cinematicCash &&
-      vehicle.state !== 'clinic-parked' && traffic.includes(vehicle);
+      (traffic.includes(vehicle) || rearParking.includes(vehicle));
   }
   function signalBusDeparture(vehicle) {
-    if (canSignalBus(vehicle) && vehicle.v < .12) departureSignals.set(vehicle, .18);
+    if (canSignalBus(vehicle) && vehicle.v < .12 && !departureSignals.has(vehicle)) {
+      departureSignals.set(vehicle, { delay: .18, path: null });
+    }
   }
-  function updateDepartureSignals(dt) {
-    for (const [vehicle, delay] of departureSignals) {
+  function updateDepartureSignals(dt, reduced) {
+    for (const [vehicle, signal] of departureSignals) {
       if (!canSignalBus(vehicle)) { departureSignals.delete(vehicle); continue; }
-      if (delay > 0) { departureSignals.set(vehicle, delay - dt); continue; }
+      if (signal.delay > 0) { signal.delay -= dt; continue; }
+      if (vehicle.scenery || vehicle.collector) {
+        if (!signal.path) {
+          const direction = Math.cos(vehicle.a) > 0 ? -1 : 1;
+          const x = vehicle.scenery ? vehicle.serviceLane : vehicle.x;
+          const streetEdge = vehicle.scenery ? 25 : 6.35;
+          for (const distance of [9, 6, 12]) {
+            const z = vehicle.z + direction * distance;
+            if (z < -26 || z > 147) continue;
+            const path = collectionVehiclePath(vehicle, x, z, vehicle.a);
+            if (freePath(vehicle, path, streetEdge)) { signal.path = path; break; }
+          }
+          if (!signal.path) { signal.delay = .25; continue; }
+          vehicle.heldForPickup = false;
+          vehicle.path = null;
+          vehicle.lightsOff = false;
+        }
+        const remaining = signal.path.total - signal.path.s;
+        if (stepPath(vehicle, signal.path, dt, Math.min(2.2, Math.sqrt(4 * remaining)))) {
+          vehicle.v = 0;
+          vehicle.brake = true;
+          departureSignals.delete(vehicle);
+        }
+        continue;
+      }
+      if (vehicle.state === 'clinic-parked') {
+        vehicle.clinicBay = null;
+        vehicle.state = 'parked';
+      }
       if (vehicle.state === 'parked') vehicle.dwell = 0;
       if (vehicle.heldForPickup) {
         vehicle.heldForPickup = false;
@@ -8072,11 +8105,10 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
         clearJam();
       }
       // The traffic loop retains control of acceleration and gap checks.
-      if (vehicle.v >= .12) departureSignals.delete(vehicle);
+      if (vehicle.v >= .12 && (!reduced || player.ride !== vehicle)) departureSignals.delete(vehicle);
     }
   }
   function advanceTraffic(dt, actor, guards = [], allowJams = false, reduced = false, cinematic = false) {
-    updateDepartureSignals(dt);
     // Let normal traffic move during the entrance without consuming the initial grace period.
     if (!allowJams || reduced) nextJam = clock + dt + firstJamDelay;
     pedestrians.length = 0;
@@ -8100,6 +8132,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     }
     const steps = Math.max(1, Math.ceil(dt / 0.025));
     for (let i = 0; i < steps; i++) {
+      updateDepartureSignals(dt / steps, reduced);
       if (!reduced || nepa || departureSignals.size || traffic.some(vehicle => vehicle.retire)) update(dt / steps);
       if (actor && dt > 0 && !cinematic) {
         followWithCollectionVehicle(dt / steps);

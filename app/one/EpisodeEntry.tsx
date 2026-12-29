@@ -134,7 +134,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!preparing || preparedScene.current) return;
-    const baseUrl = '/episode-one.js?v=airborne-flip-v1';
+    const baseUrl = '/episode-one.js?v=bus-departure-v1';
     const baseBackoffMs = [1200, 2600, 5000, 9000, 14000];
     const rateLimitBackoffMs = [3000, 6000, 10000, 15000, 20000];
 
@@ -1115,7 +1115,6 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
               </button>
             </div>
             <div className="title-screen-meta">
-              <span className="title-screen-copyright">© 2027 Minne Atairu</span>
               <nav
                 className="title-footer-links"
                 aria-label="Game information"
@@ -1145,7 +1144,6 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
                   About
                 </button>
               </nav>
-              <span className="title-screen-version">v0.5.0 · ALPHA</span>
             </div>
           </>}
           {screen === 'loading' && (
