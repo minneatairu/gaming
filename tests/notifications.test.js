@@ -169,9 +169,10 @@ test('behavior coach adapts tips to player habits and suppresses mastered skills
   coach.update({ dt: 7, active: true, moved: false });
   assert.match(texts().at(-1), /WASD or arrow keys/);
 
-  // 2. Announcement uses real lot name & price; wrong pickup coaches based on chances left.
+  // 2. Announcements leave the item name to captions; wrong pickups still explain the penalty.
   coach.onAnnouncement({ name: 'Plaque of a Chief', amount: 12000 });
-  assert.match(texts().at(-1), /Plaque of a Chief/);
+  assert.match(texts().at(-1), /Restitution FM/);
+  assert.doesNotMatch(texts().at(-1), /Plaque of a Chief/);
   coach.onWrongPickup({ chances: 2, announcedName: 'Plaque of a Chief' });
   assert.match(texts().at(-1), /2 chances left/);
   coach.onWrongPickup({ chances: 1, announcedName: 'Plaque of a Chief' });

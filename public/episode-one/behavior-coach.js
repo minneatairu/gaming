@@ -1,15 +1,6 @@
 const TIP_GAP_MS = 12000;
 const FOLLOW_UP_GAP_MS = 4200;
 
-function formatPrice(lot) {
-  if (!lot) return '';
-  if (typeof lot.price === 'string' && lot.price) return lot.price;
-  if (typeof lot.amount === 'number' && Number.isFinite(lot.amount)) {
-    return '$' + Math.round(lot.amount).toLocaleString('en-US');
-  }
-  return '';
-}
-
 export function createBehaviorCoach({ notify, hintsEnabled = () => true, now = () => performance.now() }) {
   const skills = new Set();
   const shown = new Set();
@@ -20,9 +11,7 @@ export function createBehaviorCoach({ notify, hintsEnabled = () => true, now = (
   let quadTime = 0;
   let lastTipAt = -Infinity;
   let announcedLot = null;
-  let announcedCount = 0;
   let collectedCount = 0;
-  let wrongPicks = 0;
   let pendingFollowUp = null;
 
   function record(skill) {
@@ -46,16 +35,8 @@ export function createBehaviorCoach({ notify, hintsEnabled = () => true, now = (
   function onAnnouncement(lot) {
     record('playAuction');
     announcedLot = lot || null;
-    announcedCount += 1;
     searchTime = 0;
-    const name = lot?.name;
-    const price = formatPrice(lot);
-    notify('announcement', name ? {
-      name,
-      price,
-      first: announcedCount === 1,
-      hadWrongPick: wrongPicks > 0,
-    } : undefined);
+    notify('announcement');
   }
 
   function onNearby(lot, riding = false) {
@@ -98,14 +79,13 @@ export function createBehaviorCoach({ notify, hintsEnabled = () => true, now = (
   }
 
   function onWrongPickup({ chances, announcedName } = {}) {
-    wrongPicks += 1;
     const target = announcedName || announcedLot?.name;
     if (chances === 1) {
-      notify('wrong', 'Final chance — replay the Auctioneer and match the yellow label before picking up.');
+      notify('wrong', 'Final chance — replay the Restitution FM announcement and match the yellow label before picking up.');
     } else if (chances > 1) {
       notify('wrong', target
         ? `Wrong Bronze — look for "${target}" tagged in yellow. ${chances} chances left.`
-        : `Wrong Bronze — match the yellow name announced by the auctioneer. ${chances} chances left.`);
+        : `Wrong Bronze — match the yellow name announced on Restitution FM. ${chances} chances left.`);
     }
   }
 
@@ -163,7 +143,6 @@ export function createBehaviorCoach({ notify, hintsEnabled = () => true, now = (
     nearVehicle = false,
     nearReadableSign = false,
     announcing = false,
-    announcedName = '',
     hasUnlock = false,
     upgradeActive = false,
     variant = 'B',
@@ -219,9 +198,8 @@ export function createBehaviorCoach({ notify, hintsEnabled = () => true, now = (
 
     // 4. Player has been searching for an announced lot for a while — adapt to unmastered tools.
     if (announcing && searchTime >= 22) {
-      const lotLabel = announcedName || announcedLot?.name || 'the announced Bronze';
       if (!skills.has('sprint')) {
-        if (suggest('search-sprint', `Still hunting ${lotLabel}? Hold Shift to sprint down Igùn Street.`)) {
+        if (suggest('search-sprint', 'Still hunting the announced Bronze? Hold Shift to sprint down Igùn Street.')) {
           searchTime = 0;
           return;
         }

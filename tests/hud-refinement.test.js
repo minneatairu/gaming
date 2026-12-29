@@ -72,8 +72,8 @@ test('resolveMissionObjective synchronizes cleanly with active gameplay states a
 
   const initial = resolveMissionObjective({ active: true, announcing: false, collectedCount: 0, fundPercent: 0 });
   assert.equal(initial.id, 'listen');
-  assert.equal(formatObjectiveText(initial), 'Listen to the auctioneer.');
-  assert.ok(initial.segments.some(s => s.highlight && s.text === 'auctioneer'));
+  assert.equal(formatObjectiveText(initial), 'Listen to Restitution FM.');
+  assert.ok(initial.segments.some(s => s.highlight && s.text === 'Restitution FM'));
 
   const announced = resolveMissionObjective({ active: true, announcing: true, collectedCount: 0, fundPercent: 0 });
   assert.equal(announced.id, 'locate');
@@ -127,8 +127,8 @@ test('createMissionGuidance persists until objective changes, cross-fades cleanl
     guidance.update({ active: true, announcing: false, collectedCount: 0, fundPercent: 0 });
     assert.equal(dom.container.hidden, false);
     assert.equal(dom.container.dataset.objective, 'listen');
-    assert.equal(dom.textEl.textContent, 'Listen to the auctioneer.');
-    assert.ok(dom.textEl.children.some(c => c.className === 'mission-guidance-key' && c.textContent === 'auctioneer'));
+    assert.equal(dom.textEl.textContent, 'Listen to Restitution FM.');
+    assert.ok(dom.textEl.children.some(c => c.className === 'mission-guidance-key' && c.textContent === 'Restitution FM'));
 
     // Repeating same state stays steady without triggering transition.
     guidance.update({ active: true, announcing: false, collectedCount: 0, fundPercent: 0 });

@@ -110,8 +110,9 @@ test('home renders Episode One with its stylesheet, title, pulsing start prompt,
   assert.match(html, /episode-entry-scene/);
   assert.match(
     html,
-    /<h1 class="intro-title" aria-label="The Home Leopards" aria-describedby="intro-title-subtitle"><span class="intro-title-line intro-title-line--top">The Home<\/span><span class="intro-title-line intro-title-line--bottom">Leopards<\/span><\/h1>/,
+    /<h1 class="intro-title" aria-label="The Home Leopards"><span class="intro-title-line intro-title-line--top">The Home<\/span><span class="intro-title-line intro-title-line--bottom">Leopards<\/span><\/h1>/,
   );
+  assert.doesNotMatch(html, /intro-title-subtitle|Ekpen/);
   assert.match(html, /<button[^>]*id="title-play"[^>]*class="title-start-prompt"[^>]*data-revealed="false"[^>]*>PRESS ANY KEY TO START<\/button>/);
   assert.match(html, /<nav class="title-footer-links" aria-label="Game information"[^>]*>[\s\S]*id="title-how-to-play"[^>]*class="title-footer-link"[^>]*>How to Play<\/button>[\s\S]*id="title-about"[^>]*class="title-footer-link"[^>]*>About<\/button>[\s\S]*<\/nav>/);
   assert.doesNotMatch(html, /class="title-menu"/);

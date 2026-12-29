@@ -39,7 +39,7 @@ export default function GameSettings() {
       </div>
       <section role="tabpanel" id="panel-Audio" aria-labelledby="tab-Audio">
         {slider('master', 'Master volume')}
-        {slider('auctioneer', 'Auctioneer')}
+        {slider('auctioneer', 'Restitution FM')}
         {slider('music', 'Background music')}
         {slider('effects', 'Sound effects')}
         {toggle('streetSound', 'Street sound')}
@@ -58,7 +58,7 @@ export default function GameSettings() {
       </section>
       <section role="tabpanel" id="panel-Accessibility" aria-labelledby="tab-Accessibility" hidden>
         {slider('sensitivity', 'Camera sensitivity', 10, 200)}
-        {toggle('captions', 'Auctioneer captions')}
+        {toggle('captions', 'Restitution FM captions')}
         {toggle('hints', 'Contextual hints')}
         {toggle('reduced', 'Reduced motion')}
         {toggle('minimap', 'Show minimap')}

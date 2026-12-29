@@ -1,5 +1,5 @@
 import { roofKnockLift } from './roof-knock.js';
-import { createRoofBalance } from './venus-roof-balance.js?v=roof-idle-v1';
+import { createRoofBalance } from './venus-roof-balance.js?v=roof-squat-return-v1';
 // Visual pose only: the street player retains ownership of trajectory and contacts.
 export function createVenusJumpPose(THREE, root, visual) {
   const bones = new Map();
@@ -121,7 +121,7 @@ export function createVenusJumpPose(THREE, root, visual) {
     get seatSelected() { return seatSelected; },
     get seated() { return seatBlend > .01; },
     get recovering() { return recovery > 0; },
-    apply({ delta, roofSquat = false, standFromSeat = false, knock = null, onKnock, groundIdle = false, flipProgress = 0, previousFootHeight = 0, departedRoof = false, toggleSeat = false, vault = null, seat = null, climb = null, airborne, jumped, landed = false, impactVelocity = 0, surfaceRelativeSpeed = 0, height = 0, riding = false, vehicle = null, vy, speed, reverse }) {
+    apply({ delta, standFromSeat = false, knock = null, onKnock, groundIdle = false, flipProgress = 0, previousFootHeight = 0, departedRoof = false, toggleSeat = false, vault = null, seat = null, climb = null, airborne, jumped, landed = false, impactVelocity = 0, surfaceRelativeSpeed = 0, height = 0, riding = false, vehicle = null, vy, speed, reverse }) {
       const eligible = Boolean(seat && riding && !airborne && !climb && speed < .1 && hips && chains.every(c => c.thigh && c.shin && c.foot));
       if (!eligible || standFromSeat) seatSelected = false;
       else if (toggleSeat) seatSelected = !seatSelected;
@@ -131,7 +131,7 @@ export function createVenusJumpPose(THREE, root, visual) {
       seatBlend += (targetSeat - seatBlend) * (1 - Math.exp(-(eligible ? 2 : 14) * delta));
       if (jumped || airborne || !riding) seatBlend = 0;
       const balance = roofBalance.update(delta, vehicle, riding && !airborne && !climb);
-      const roof = roofSquat || seatSelected || seatBlend > .01 ? balance : null;
+      const roof = seatSelected || seatBlend > .01 ? balance : null;
       if (climb || vault) flightStart = null;
       else if (jumped || (airborne && flightStart === null)) {
         flightStart = previousFootHeight;

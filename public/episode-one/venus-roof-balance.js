@@ -29,14 +29,16 @@ export function createRoofBalance(random = Math.random) {
 }
 
 // Rider attachment is owned by physics. This timer only chooses the idle pose.
-export function createRoofIdleDelay(seconds = 4) {
-  let vehicle = null, elapsed = 0;
+export function createRoofIdleDelay(seconds = 3) {
+  let vehicle = null, remaining = 0;
   return {
-    update(delta, roof, idle) {
-      if (vehicle !== roof || !roof || !idle) elapsed = 0;
-      else elapsed += Math.max(0, delta);
+    update(delta, roof, idle, moving = false) {
+      if (vehicle !== roof || !roof) remaining = 0;
       vehicle = roof;
-      return Boolean(roof && idle && elapsed >= seconds);
+      if (!roof) return false;
+      if (moving) remaining = seconds;
+      else if (idle) remaining = Math.max(0, remaining - Math.max(0, delta));
+      return idle && !moving && remaining === 0;
     },
   };
 }

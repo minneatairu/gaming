@@ -1,13 +1,3 @@
-function formatAnnouncement(value) {
-  if (!value || typeof value !== 'object') return 'Auctioneer has announced a new Bronze.';
-  const { name, price, first, hadWrongPick } = value;
-  if (!name) return 'Auctioneer has announced a new Bronze.';
-  if (first) return `Auctioneer called "${name}" — find the gold sphere tagged in yellow.`;
-  const priced = price ? `${name} (${price})` : name;
-  if (hadWrongPick) return `New lot: ${priced}. Check the yellow tag before stepping in.`;
-  return `New lot announced: ${priced}.`;
-}
-
 function formatNearby(value) {
   if (!value || typeof value !== 'object') return 'Target Bronze nearby.';
   const name = value.name || 'Target Bronze';
@@ -35,7 +25,7 @@ function formatApproaching(value) {
 }
 
 const messages = {
-  announcement: ['info', formatAnnouncement, 8000],
+  announcement: ['info', 'Restitution FM has announced a new Bronze. Look for the yellow tag.', 8000],
   marked: ['info', name => name ? `${name} location marked.` : 'Bronze location marked.', 8000],
   bronzeStarMarked: ['success', name => name ? `Location marked — ${name}.` : 'Location marked.', 0],
   bronzeStarUnmarked: ['info', name => name ? `Location unmarked — ${name}.` : 'Location unmarked.', 0],

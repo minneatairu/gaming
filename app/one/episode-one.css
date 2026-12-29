@@ -3086,7 +3086,7 @@ body[data-pause-menu="open"] :is(
 }
 .episode-entry, #intro-replay { --ink: #ddd9e0; }
 .episode-entry .prologue-page { -webkit-text-stroke: 3px #000; paint-order: stroke fill; }
-.episode-entry :is(.intro-title, .intro-title-subtitle, button) { -webkit-text-stroke: 0; }
+.episode-entry :is(.intro-title, button) { -webkit-text-stroke: 0; }
 .episode-entry {
     z-index: 1500;
     isolation: isolate;
@@ -3162,7 +3162,7 @@ body[data-pause-menu="open"] :is(
 }
 @keyframes prologue-fade { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: no-preference) {
-    .episode-entry:not([data-reduced]) :is(.intro-title span, .intro-title-subtitle) {
+    .episode-entry:not([data-reduced]) .intro-title span {
         animation: prologue-fade 1.6s ease-in-out backwards;
     }
 }
@@ -3206,13 +3206,7 @@ body[data-pause-menu="open"] :is(
     font-weight: 900;
     text-transform: none;
 }
-.intro-title-lockup { display: grid; justify-items: center; gap: clamp(.65rem, 2dvh, 1.25rem); }
-.intro-title-subtitle {
-    margin: 0;
-    color: #faf4e8;
-    font: 900 clamp(.95rem, min(3vw, 4dvh), 2rem)/1.15 "strenuous", sans-serif;
-    text-align: center;
-}
+.intro-title-lockup { display: grid; justify-items: center; }
 .intro-title-line {
     display: block;
     width: max-content;

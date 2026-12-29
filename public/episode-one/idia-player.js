@@ -1,6 +1,6 @@
-import { createRoofIdleDelay } from './venus-roof-balance.js?v=roof-idle-v1';
+import { createRoofIdleDelay } from './venus-roof-balance.js?v=roof-squat-return-v1';
 import { createRoofKnock } from './roof-knock.js';
-import { createVenusJumpPose } from './venus-jump-pose.js?v=roof-idle-v1';
+import { createVenusJumpPose } from './venus-jump-pose.js?v=roof-squat-return-v1';
 import { createPlayerGamepadInput } from './player-gamepad.js';
 import { createWalkFootsteps } from './walk-footsteps.js';
 import { createVenusProcessionPose } from './venus-procession-pose.js';
@@ -21,7 +21,7 @@ const MIN_CAMERA_DISTANCE = 32;
 const ENTRANCE_ENTRY_SECONDS = 0.75;
 const ENTRANCE_TOTAL_SECONDS = 5.2;
 
-const WALK_SPEED = 2.2; // metres per second
+const WALK_SPEED = 2.4; // metres per second
 const SHOE_CLEARANCE = 0.015;
 const GUM_ZOOM_DELAY = 120;
 const GUM_POP_PEAK = 0.2;
@@ -745,12 +745,11 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
       !character.jumpPose?.recovering && !character.jumpPose?.seated &&
       !character.jumpPose?.seatSelected && !toggleSeat && !approachingSeat &&
       !steering && distance < .001 && levitationBlend < .2;
-    const idleSquat = roofIdle.update(step, player.ride, roofIsIdle);
+    const idleSquat = roofIdle.update(step, player.ride, roofIsIdle, steering || distance >= .001);
     squatPose?.update({
       delta: step,
       squatting: Boolean(player.ride) && idleSquat,
       moving: steering || distance > .001,
-      depth: player.ride?.type === 'keke' ? .48 : .67,
       reducedMotion: reducedMotion(),
     });
     alignShoesToGround();
@@ -774,7 +773,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
       point.x * street.scale, groundLevel + point.y * street.scale,
       (street.entranceZ - point.z) * street.scale,
     );
-    character.jumpPose?.apply({ roofSquat: idleSquat, standFromSeat: risingToWalk, knock: knock?.time !== undefined ? knock : null,
+    character.jumpPose?.apply({ standFromSeat: risingToWalk, knock: knock?.time !== undefined ? knock : null,
       onKnock: (point, strike) => {
         onRoofKnock?.(root.localToWorld(point), strike);
       },

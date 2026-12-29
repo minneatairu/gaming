@@ -25,14 +25,17 @@ test('acceleration and braking counterbalance in opposite directions and release
   assert.equal(balance.update(.025, vehicle, false), null);
 });
 
-test('roof squat waits for uninterrupted idle and releases on input or reboarding', () => {
+test('roof squat is the default and returns three seconds after movement', () => {
   const idle = createRoofIdleDelay();
   const bus = {};
-  assert.equal(idle.update(.025, bus, true), false);
-  for (let i = 0; i < 39; i++) assert.equal(idle.update(.1, bus, true), false);
-  assert.equal(idle.update(.11, bus, true), true);
-  assert.equal(idle.update(.025, bus, false), false);
-  assert.equal(idle.update(.025, bus, true), false);
+  assert.equal(idle.update(.025, bus, false), false); // Landing recovery.
+  assert.equal(idle.update(.025, bus, true), true);
+  assert.equal(idle.update(.025, bus, false, true), false);
+  assert.equal(idle.update(2.9, bus, true), false);
+  assert.equal(idle.update(.025, bus, false, true), false);
+  assert.equal(idle.update(1, bus, true), false);
+  assert.equal(idle.update(2, bus, true), true);
+  assert.equal(idle.update(.025, bus, false, true), false);
   assert.equal(idle.update(0, null, false), false);
-  assert.equal(idle.update(.025, bus, true), false);
+  assert.equal(idle.update(.025, bus, true), true);
 });

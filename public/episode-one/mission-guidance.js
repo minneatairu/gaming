@@ -9,8 +9,8 @@ export const MISSION_OBJECTIVES = {
   listen: {
     id: 'listen',
     segments: [
-      { text: 'Listen to the ' },
-      { text: 'auctioneer', highlight: true },
+      { text: 'Listen to ' },
+      { text: 'Restitution FM', highlight: true },
       { text: '.' },
     ],
   },
