@@ -1,0 +1,286 @@
+/* Shared pause-menu surface and tokens. All five panels inherit this system. */
+#scene-settings.unified-menu {
+  --menu-font: "Arial Narrow", "Liberation Sans Narrow", Arial, sans-serif;
+  --menu-text: #f2f2f2;
+  --menu-muted: #b8b9ba;
+  --menu-line: rgb(255 255 255 / 13%);
+  --menu-row: rgb(8 10 12 / 46%);
+  --menu-selected: rgb(238 240 242 / 88%);
+  --menu-gap: 18px;
+  --menu-pad: 14px;
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: rgb(5 7 9 / 28%);
+  color: var(--menu-text);
+  font: 400 15px/1.35 var(--menu-font);
+  font-stretch: condensed;
+  color-scheme: dark;
+  -webkit-backdrop-filter: blur(2px);
+  backdrop-filter: blur(2px);
+}
+#scene-settings.unified-menu::backdrop { background: rgb(0 0 0 / 36%); }
+#scene-settings.unified-menu[open] { display: block; opacity: 1; }
+#scene-settings.unified-menu, #scene-settings.unified-menu * {
+  font-family: var(--menu-font) !important;
+  text-shadow: none !important;
+  -webkit-text-stroke: 0 !important;
+}
+#scene-settings.unified-menu :is(h1, h2, h3, p, dl, ol, ul) { margin-top: 0; }
+#scene-settings.unified-menu :is(h1, h2, h3) { font-size: 16px !important; line-height: 1.3; letter-spacing: 0; }
+#scene-settings.unified-menu :is(button, input, select, label, output, kbd, p, li, dt, dd, span) { font-size: 15px !important; }
+#scene-settings.unified-menu button {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  color: inherit;
+  cursor: pointer;
+}
+#scene-settings.unified-menu :focus-visible { outline: 1px solid #fff; outline-offset: -1px; }
+#scene-settings.unified-menu [hidden] { display: none !important; }
+#scene-settings .unified-menu-page {
+  box-sizing: border-box;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 0;
+  width: min(1180px, calc(100vw - 48px));
+  height: min(820px, calc(100dvh - 8dvh));
+  margin: 4dvh auto;
+  padding: 0;
+  background: rgb(12 14 16 / 66%);
+}
+#scene-settings .unified-menu-header {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  min-height: 44px;
+  padding: 0 var(--menu-pad);
+  border-bottom: 1px solid var(--menu-line);
+  background: rgb(8 10 12 / 45%);
+}
+#scene-settings .unified-menu-heading {
+  flex: 0 0 auto;
+  color: var(--menu-text);
+  font-weight: 700;
+  letter-spacing: .04em;
+  white-space: nowrap;
+}
+#scene-settings .unified-primary {
+  display: flex;
+  flex: 0 1 auto;
+  flex-wrap: nowrap;
+  gap: 1px;
+  padding: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+#scene-settings .unified-primary button {
+  flex: 0 0 auto;
+  min-width: 94px;
+  min-height: 36px;
+  padding: 7px 14px;
+  color: var(--menu-muted);
+  font-weight: 500;
+  text-align: center;
+  white-space: nowrap;
+}
+#scene-settings .unified-primary button:hover { background: rgb(255 255 255 / 10%); color: #fff; }
+#scene-settings .unified-primary button[aria-selected="true"] {
+  color: #111315;
+  background: var(--menu-selected);
+  border: 0;
+  font-weight: 700;
+}
+#scene-settings .unified-menu-content { min-height: 0; overflow: hidden; }
+#scene-settings .unified-section {
+  box-sizing: border-box;
+  height: 100%;
+  min-height: 0;
+  padding: var(--menu-pad);
+  overflow-y: auto;
+  scrollbar-color: rgb(255 255 255 / 35%) transparent;
+  overscroll-behavior: contain;
+}
+#scene-settings .unified-map-section { overflow: hidden; }
+#scene-settings .unified-settings-layout,
+#scene-settings .unified-section > [class*="editorialLayout"] {
+  display: grid;
+  grid-template-columns: 212px minmax(0, 1fr);
+  gap: var(--menu-gap);
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  border: 0;
+}
+#scene-settings :is(.unified-secondary, [class*="editorialTabs"]) {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+  padding: 0;
+  min-width: 0;
+  overflow-y: auto;
+}
+#scene-settings :is(.unified-secondary, [class*="editorialTabs"]) button[role="tab"] {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  flex: 0 0 auto;
+  width: 100%;
+  min-height: 32px;
+  padding: 5px 9px;
+  border: 0;
+  border-radius: 0;
+  background: var(--menu-row);
+  color: var(--menu-text);
+  font-weight: 400;
+  text-align: left;
+  letter-spacing: 0;
+}
+#scene-settings :is(.unified-secondary, [class*="editorialTabs"]) button[role="tab"]:hover { background: rgb(255 255 255 / 16%); }
+#scene-settings :is(.unified-secondary, [class*="editorialTabs"]) button[role="tab"][aria-selected="true"] {
+  background: var(--menu-selected);
+  color: #111315;
+  font-weight: 700;
+}
+#scene-settings [class*="chevron"], #scene-settings [class*="Chevron"] { display: none; }
+#scene-settings :is(.unified-settings-content, [class*="editorialPanel"]) {
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 0;
+  padding: 0 6px 6px 0;
+  overflow-y: auto;
+  scrollbar-color: rgb(255 255 255 / 35%) transparent;
+  overscroll-behavior: contain;
+}
+#scene-settings [class*="editorialArticle"] { max-width: 72ch; animation: none; }
+#scene-settings [class*="editorialArticle"] h2 { margin: 0 0 12px; font-weight: 700; }
+#scene-settings [class*="editorialArticle"] p { margin: 0 0 10px; }
+#scene-settings [class*="guide"] li + li,
+#scene-settings [class*="guide"] > h2 { margin-top: 12px; }
+#scene-settings [class*="guide"] h2 { margin-bottom: 4px; }
+#scene-settings [class*="bindings"] > div,
+#scene-settings [class*="glossary"] > div {
+  padding: 7px 8px;
+  border: 0;
+  background: var(--menu-row);
+  margin-bottom: 2px;
+}
+#scene-settings [class*="glossary"] dt { color: var(--menu-text); }
+#scene-settings [class*="editorialEyebrow"] { color: var(--menu-muted); }
+#scene-settings .unified-settings-content [role="tabpanel"][hidden] { display: none; }
+#scene-settings .setting-row,
+#scene-settings :is(#panel-Audio, #panel-Accessibility) label.setting-row {
+  box-sizing: border-box;
+  min-height: 36px;
+  padding: 5px 10px;
+  margin: 0 0 2px;
+  border: 0;
+  border-radius: 0;
+  background: var(--menu-row);
+  gap: 10px;
+}
+#scene-settings :is(#panel-Audio, #panel-Accessibility) label.setting-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+#scene-settings #panel-Audio label.setting-row { padding: 5px 10px; border: 0; }
+#scene-settings .setting-row input[type="range"] { height: 14px; }
+#scene-settings :is(button, select, input[role="switch"]) { border-radius: 0; }
+#scene-settings #settings-reset { width: auto; margin-top: 8px; padding: 6px 10px; background: var(--menu-row); border: 0; }
+#scene-settings .unified-menu-footer {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 44px;
+  margin: 0;
+  padding: 6px var(--menu-pad);
+  border-top: 1px solid var(--menu-line);
+  background: rgb(8 10 12 / 60%);
+}
+#scene-settings .unified-footer-hints,
+#scene-settings .unified-footer-actions,
+#scene-settings .unified-footer-hint { display: flex; align-items: center; gap: 6px; }
+#scene-settings .unified-footer-hints { flex-wrap: wrap; gap: 5px 12px; min-width: 0; }
+#scene-settings .unified-footer-actions { flex: 0 0 auto; gap: 3px; }
+#scene-settings .unified-footer-hint { color: var(--menu-muted); white-space: nowrap; }
+#scene-settings .unified-footer-hint kbd,
+#scene-settings .tactical-control-key {
+  min-width: 20px;
+  padding: 2px 4px;
+  border: 1px solid var(--menu-line);
+  border-radius: 0;
+  background: rgb(255 255 255 / 9%);
+  color: var(--menu-text);
+  text-align: center;
+}
+#scene-settings .unified-footer-actions button { min-height: 30px; padding: 5px 8px; color: var(--menu-text); white-space: nowrap; }
+#scene-settings .unified-footer-actions button:hover { background: var(--menu-selected); color: #111315; }
+#scene-settings #settings-back { position: static; width: auto; height: auto; border-radius: 0; font: inherit; }
+#scene-settings #tactical-map-controls { display: none; }
+#scene-settings[data-section="MAP"] #tactical-map-controls { display: flex; gap: 4px 10px; justify-content: flex-start; }
+#scene-settings[data-section="MAP"] .unified-footer-hint:not(.unified-footer-exit) { display: none; }
+#scene-settings .tactical-control-hint { gap: 4px; color: var(--menu-muted); }
+#scene-settings .tactical-control-label { letter-spacing: 0; text-transform: none; }
+#scene-settings #tactical-map-dialog,
+#scene-settings .tactical-map-shell { width: 100%; height: 100%; min-height: 0; background: transparent; }
+#scene-settings .tactical-map-shell { grid-template-rows: auto minmax(0, 1fr); }
+#scene-settings .tactical-map-header,
+#scene-settings .tactical-map-sidebar { background: transparent; border-color: var(--menu-line); }
+#scene-settings .tactical-map-header { padding: 0 0 9px; gap: 8px; border: 0; }
+#scene-settings #tactical-map-title { color: var(--menu-text); letter-spacing: .03em; }
+#scene-settings .tactical-map-body { grid-template-columns: minmax(0, 1fr); }
+#scene-settings .tactical-map-body:has(.tactical-map-sidebar:not([hidden])) { grid-template-columns: minmax(0, 1fr) 220px; }
+#scene-settings .tactical-map-stage { background: rgb(0 0 0 / 36%); color: #fff; }
+#scene-settings .tactical-map-header-actions { gap: 2px; }
+#scene-settings .tactical-map-action-btn {
+  min-height: 28px;
+  padding: 4px 7px;
+  border: 0;
+  border-radius: 0;
+  background: var(--menu-row);
+  color: var(--menu-text);
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+}
+#scene-settings .tactical-map-action-btn:hover { background: var(--menu-selected); color: #111315; }
+#scene-settings .tactical-map-selection:not([hidden]) { background: var(--menu-row); border: 0; }
+#scene-settings .tactical-dir-row,
+#scene-settings .tactical-dir-vis-btn,
+#scene-settings .tactical-dir-remove-btn { border-radius: 0; }
+#scene-settings .tactical-dir-row[aria-selected="true"] { background: var(--menu-selected); color: #111315; }
+#scene-settings #players-dialog { margin: 0; }
+#scene-settings #players-dialog .medal { background: transparent; }
+#scene-settings #players-dialog .samples button { border: 1px solid var(--menu-line); background-size: cover; }
+#scene-settings #players-dialog .samples button[value="silver"] { background: linear-gradient(140deg,#5b5f67,#d1d5db 24%,#f7f8fb 38%,#8f949b 52%,#d0d5da 67%,#444a54); }
+#scene-settings #players-dialog .samples button[value="gold"] { background: linear-gradient(140deg,#654517,#e0ad42 24%,#fff3af 38%,#a77722 52%,#e9c366 68%,#704a13); }
+#scene-settings #players-dialog [data-reset-style] { background: var(--menu-row); }
+@media (max-width: 900px) {
+  #scene-settings .unified-menu-heading { display: none; }
+  #scene-settings .unified-menu-header { padding-inline: 8px; }
+  #scene-settings .unified-primary button { min-width: 75px; padding-inline: 10px; }
+  #scene-settings .unified-settings-layout,
+  #scene-settings .unified-section > [class*="editorialLayout"] { grid-template-columns: 155px minmax(0, 1fr); gap: 10px; }
+  #scene-settings .unified-controller-hint { display: none; }
+}
+@media (max-width: 650px) {
+  #scene-settings .unified-menu-page { width: 100vw; height: 100dvh; margin: 0; }
+  #scene-settings .unified-section { padding: 8px; }
+  #scene-settings .unified-primary { width: 100%; }
+  #scene-settings .unified-primary button { min-width: 0; padding-inline: 8px; }
+  #scene-settings .unified-settings-layout,
+  #scene-settings .unified-section > [class*="editorialLayout"] { grid-template-columns: minmax(92px, 28%) minmax(0, 1fr); gap: 8px; }
+  #scene-settings .unified-footer-hints { display: none; }
+  #scene-settings .unified-menu-footer { justify-content: flex-end; }
+  #scene-settings .tactical-map-header { flex-wrap: wrap; }
+  #scene-settings .tactical-map-body:has(.tactical-map-sidebar:not([hidden])) { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(90px, 25dvh); }
+}

@@ -1,7 +1,7 @@
 'use client';
 
-import { useState } from 'react';
-import GameButton from '@/components/GameButton';
+import { useState, type ReactNode } from 'react';
+import { GameMenuOption } from '@/components/GameMenu';
 import { GuideContent } from './HowToPlayModal';
 import { AboutContent } from './SceneInfoModal';
 import TacticalMapPanel from '@/app/one/TacticalMapPanel';
@@ -9,6 +9,11 @@ import VenusMenu from '@/app/one/VenusMenu';
 
 const sections = ['MAP', 'PROFILE', 'GUIDE', 'ABOUT', 'SETTINGS'];
 const settingCategories = ['Audio', 'Graphics', 'Accessibility'];
+
+function MenuPanel({ id, children, className = '', hidden = false }: { id: string; children: ReactNode; className?: string; hidden?: boolean }) {
+  return <section id={`unified-panel-${id}`} role="tabpanel" aria-labelledby={`unified-tab-${id}`}
+    className={`unified-section ${className}`} hidden={hidden}>{children}</section>;
+}
 
 function slider(name: string, label: string, min = 0, max = 100) {
   return <label className="setting-row" key={name}>
@@ -27,7 +32,19 @@ function toggle(name: string, label: string) {
 export default function GameSettings({ titleOnly = false }: { titleOnly?: boolean }) {
   const [titleSection, setTitleSection] = useState<'GUIDE' | 'ABOUT'>('GUIDE');
   const initialSection = titleOnly ? titleSection : 'MAP';
-  return <dialog id="scene-settings" className="unified-menu" aria-label="Game menu"
+  return <>
+    {!titleOnly && <dialog id="simple-pause-menu" aria-labelledby="simple-pause-title">
+      <div className="simple-pause-shell">
+        <h2 id="simple-pause-title">PAUSED</h2>
+        <div className="simple-pause-actions">
+          <GameMenuOption id="resume-game" className="pause-menu-option" selected>Resume</GameMenuOption>
+          <GameMenuOption id="restart-chapter" className="pause-menu-option">Restart Chapter</GameMenuOption>
+          <GameMenuOption id="return-to-title" className="pause-menu-option">Back to Title</GameMenuOption>
+          <GameMenuOption id="pause-about" className="pause-menu-option">About</GameMenuOption>
+        </div>
+      </div>
+    </dialog>}
+    <dialog id="scene-settings" className="unified-menu" aria-label="Game menu" data-section={initialSection}
     onCancel={titleOnly ? event => { event.preventDefault(); event.currentTarget.close(); } : undefined}>
     <div className="unified-menu-page">
       <header className="unified-menu-header">
@@ -46,23 +63,21 @@ export default function GameSettings({ titleOnly = false }: { titleOnly?: boolea
               document.getElementById(`unified-tab-${next}`)?.focus();
             } : undefined}>{section}</button>)}
         </nav>
-        <GameButton size="icon" type="button" id="settings-back" aria-label={titleOnly ? 'Close menu' : 'Resume game'}
-          onClick={titleOnly ? () => (document.getElementById('scene-settings') as HTMLDialogElement)?.close() : undefined}>×</GameButton>
       </header>
       <div className="unified-menu-content">
-        <section id="unified-panel-MAP" role="tabpanel" aria-labelledby="unified-tab-MAP" className="unified-section unified-map-section" hidden={titleOnly}>
+        <MenuPanel id="MAP" className="unified-map-section" hidden={titleOnly}>
           <TacticalMapPanel />
-        </section>
-        <section id="unified-panel-PROFILE" role="tabpanel" aria-labelledby="unified-tab-PROFILE" className="unified-section" hidden>
+        </MenuPanel>
+        <MenuPanel id="PROFILE" hidden>
           <VenusMenu />
-        </section>
-        <section id="unified-panel-GUIDE" role="tabpanel" aria-labelledby="unified-tab-GUIDE" className="unified-section" hidden={!titleOnly || titleSection !== 'GUIDE'}>
+        </MenuPanel>
+        <MenuPanel id="GUIDE" hidden={!titleOnly || titleSection !== 'GUIDE'}>
           <GuideContent embedded />
-        </section>
-        <section id="unified-panel-ABOUT" role="tabpanel" aria-labelledby="unified-tab-ABOUT" className="unified-section" hidden={!titleOnly || titleSection !== 'ABOUT'}>
+        </MenuPanel>
+        <MenuPanel id="ABOUT" hidden={!titleOnly || titleSection !== 'ABOUT'}>
           <AboutContent embedded onReplay={titleOnly ? undefined : () => window.dispatchEvent(new Event('venus-replay-intro-request'))} />
-        </section>
-        <section id="unified-panel-SETTINGS" role="tabpanel" aria-labelledby="unified-tab-SETTINGS" className="unified-section" hidden>
+        </MenuPanel>
+        <MenuPanel id="SETTINGS" hidden>
           <div className="unified-settings-layout">
             <nav className="unified-secondary" role="tablist" aria-label="Settings categories" aria-orientation="vertical">
               {settingCategories.map((tab, i) => <button key={tab} type="button" role="tab" id={'tab-' + tab}
@@ -95,16 +110,28 @@ export default function GameSettings({ titleOnly = false }: { titleOnly?: boolea
                 {toggle('reduced', 'Reduced motion')}
                 {toggle('minimap', 'Show minimap')}
               </section>
-              <GameButton type="button" id="settings-reset">Restore Defaults</GameButton>
+              <button type="button" id="settings-reset">Restore Defaults</button>
             </div>
           </div>
-        </section>
+        </MenuPanel>
       </div>
-      {!titleOnly && <footer className="unified-menu-footer" id="pause-actions">
-        <button type="button" id="resume-game">RESUME</button>
-        <button type="button" id="restart-chapter">RESTART CHAPTER</button>
-        <button type="button" id="return-to-title">RETURN TO TITLE</button>
-      </footer>}
+      <footer className="unified-menu-footer" id="pause-actions">
+        <div className="unified-footer-hints">
+          <span className="unified-footer-hint"><kbd>←</kbd><kbd>→</kbd><span>Tabs</span></span>
+          <span className="unified-footer-hint"><kbd>↑</kbd><kbd>↓</kbd><span>Navigate</span></span>
+          <span className="unified-footer-hint"><kbd>Enter</kbd><span>Select</span></span>
+          <span className="unified-footer-hint unified-footer-exit"><kbd>Esc</kbd><span>{titleOnly ? 'Close' : 'Back'}</span></span>
+          <span className="unified-footer-hint unified-controller-hint"><kbd>LB</kbd><kbd>RB</kbd><span>Tabs</span></span>
+          <span className="unified-footer-hint unified-controller-hint"><kbd>A</kbd><span>Select</span></span>
+          {!titleOnly && <div id="tactical-map-controls" className="tactical-map-controls" aria-label="Map controls" />}
+        </div>
+        <div className="unified-footer-actions">
+          <button type="button" id="settings-back" onClick={titleOnly ? () => (document.getElementById('scene-settings') as HTMLDialogElement)?.close() : undefined}>
+            {titleOnly ? 'CLOSE' : 'BACK'}
+          </button>
+        </div>
+      </footer>
     </div>
-  </dialog>;
+  </dialog>
+  </>;
 }

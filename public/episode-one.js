@@ -3379,7 +3379,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
             dialog: tacticalMapDialog,
             embedded: true,
             onRequestOpen: () => settingsController?.openSection('MAP', { focus: false }),
-            onRequestClose: () => settingsController?.resume(),
+            onRequestClose: () => settingsController?.back(),
             geometry: street.mapGeometry,
             getSnapshot: captureTacticalSnapshot,
             isAccessible: (x, z, r) => street.clear(x, z, r),

@@ -19,7 +19,6 @@ export default function TacticalMapPanel() {
               <button type="button" id="tactical-map-reset" className="tactical-map-action-btn" title="Full-street overview (R)">Overview</button>
               <button type="button" id="tactical-map-clear-waypoint" className="tactical-map-action-btn" title="Remove waypoint (Backspace)" hidden>Clear Waypoint</button>
               <button type="button" id="tactical-map-directory-toggle" className="tactical-map-action-btn" aria-controls="tactical-map-sidebar" aria-expanded="false">Directory</button>
-              <button type="button" id="tactical-map-back" className="tactical-map-action-btn tactical-map-back-btn" title="Return to Igùn Street (Esc / M)">Back</button>
             </div>
           </header>
           <div className="tactical-map-body">
@@ -36,9 +35,6 @@ export default function TacticalMapPanel() {
               <div id="tactical-starred-detail" className="tactical-starred-detail" hidden />
             </aside>
           </div>
-          <footer className="tactical-map-footer">
-            <div id="tactical-map-controls" className="tactical-map-controls" aria-label="Map controls" />
-          </footer>
         </div>
       </div>
   );

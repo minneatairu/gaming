@@ -1,0 +1,41 @@
+/* The centered gameplay pause screen sits over the frozen street scene. */
+#simple-pause-menu {
+  position: fixed;
+  inset: 0;
+  box-sizing: border-box;
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 24px;
+  overflow: hidden;
+  border: 0;
+  background: rgb(4 7 9 / 27%);
+  color: #f5eddf;
+  -webkit-backdrop-filter: blur(1px);
+  backdrop-filter: blur(1px);
+}
+#simple-pause-menu::backdrop { background: rgb(0 0 0 / 30%); }
+#simple-pause-menu[open] { display: flex; align-items: center; justify-content: center; }
+#simple-pause-menu .simple-pause-shell { width: min(20rem, 80vw); }
+#simple-pause-menu h2 {
+  margin: 0 0 clamp(1.5rem, 3.6dvh, 2.4rem);
+  padding-left: 1.55rem;
+  color: inherit;
+  font: 700 clamp(1.65rem, 2.7vw, 2.3rem)/1.05 var(--app-font);
+  letter-spacing: .14em;
+}
+#simple-pause-menu .simple-pause-actions { display: flex; flex-direction: column; align-items: flex-start; gap: clamp(.65rem, 1.55dvh, 1rem); }
+#simple-pause-menu .pause-menu-option {
+  min-height: 40px;
+  color: inherit;
+  font: 700 clamp(1.08rem, 1.65vw, 1.35rem)/1.25 var(--app-font);
+  text-align: left;
+}
+#simple-pause-menu .pause-menu-option[data-selected="true"] { color: #10b981; }
+#simple-pause-menu .pause-menu-option:focus-visible { outline: none; }
+#simple-pause-menu .pause-menu-option:focus-visible .pause-option-label { text-decoration: underline; text-underline-offset: 6px; }
+@media (prefers-reduced-motion: reduce) {
+  #simple-pause-menu .pause-menu-option { transition: none; }
+}
