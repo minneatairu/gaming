@@ -125,6 +125,7 @@ export function poseMotorcycleRider(THREE, root, model, fit, unit) {
   const neckRest = neck?.quaternion.clone();
   const localTarget = vec();
   const up = vec(0, 1);
+  let seatedBones;
   const restore = () => {
     for (const [mesh, cull] of skinned) mesh.frustumCulled = cull;
     for (const [mesh, visible] of bubbles) mesh.visible = visible;
@@ -132,6 +133,13 @@ export function poseMotorcycleRider(THREE, root, model, fit, unit) {
       bone.position.copy(position);
       bone.quaternion.copy(rotation);
     }
+  };
+  restore.blendOut = progress => {
+    seatedBones ??= saved.map(([bone]) => [bone.position.clone(), bone.quaternion.clone()]);
+    saved.forEach(([bone, position, rotation], index) => {
+      bone.position.copy(seatedBones[index][0]).lerp(position, progress);
+      bone.quaternion.copy(seatedBones[index][1]).slerp(rotation, progress);
+    });
   };
   restore.lookAt = (target, weight) => {
     if (!head || !neck) return;

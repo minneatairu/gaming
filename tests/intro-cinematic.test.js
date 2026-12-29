@@ -798,6 +798,29 @@ test('mission briefing groups riders on motorcycles and lets them exit through t
   }
   assert.equal(relocatedCount, 1, 'stop({ preservePose: true }) must not re-relocate Venus');
 
+  const venusRide = [];
+  player.poseForBriefingMotorcycle = (position, _yaw, _pose, fit, _unit, dismount) => {
+    venusRide.push({ position: position.clone(), fit, dismount });
+    return true;
+  };
+  cinematic.beginBriefing({ beneficiaryIds: ['sb2-venus', 'sb2-2', 'sb2-3'] });
+  cinematic.setBriefingReveal(3);
+  await Promise.resolve();
+  for (let i = 0; i < 14; i++) {
+    cinematic.update(.1);
+    await Promise.resolve();
+  }
+  assert.equal(motorcycles.at(-1).seats.length, 3, 'Venus shares the first bike with two members');
+  assert.ok(venusRide.some(frame => frame.dismount === 0));
+  assert.ok(venusRide.every(frame => frame.fit === motorcycles.at(-1).seats[2]), 'Venus rides in the rear seat');
+  let dismountHandoffResolved = false;
+  cinematic.beginHandoff(() => { dismountHandoffResolved = true; });
+  assert.equal(cinematic.snapshot.phase, 'briefing', 'the camera waits for Venus to dismount');
+  for (let i = 0; i < 85 && !dismountHandoffResolved; i++) cinematic.update(.1);
+  assert.ok(venusRide.some(frame => frame.dismount > 0 && frame.dismount < 1), 'Venus blends out of the seated pose');
+  assert.equal(dismountHandoffResolved, true);
+  assert.ok(posed.at(-1).visible, 'playable Venus is standing after the handoff');
+
   // Verify igun-street.js exports setCinematicSightline and episode-one.js completes the player entrance camera to prevent a second 360 spin.
   const streetSrc = fs.readFileSync('public/episode-one/igun-street.js', 'utf8');
   assert.match(streetSrc, /function setCinematicSightline\(fromWorld, toWorld/);
