@@ -199,7 +199,7 @@ if(mode==5){vec2 q=uv*2.-1.;float a=(1.-smoothstep(.35,1.,abs(q.x)))*(1.-smooths
  bool border=cell.x<rim||cell.x>=tickerInfo.x-rim||cell.y<rim||cell.y>=${TICKER_GRID_ROWS}.-rim;
  vec3 led=vec3(0.),ledSoft=vec3(0.);
  if(border){
-  float chase=mod(cell.x+cell.y+tickerBorder,12.);
+  float chase=mod(cell.x+cell.y-tickerBorder,12.);
   led=chase<3.?vec3(.21,.72,1.):chase<6.?vec3(.98,.24,.19):chase<9.?vec3(.28,.95,.57):vec3(.98,.78,.32);
   led*=.73;ledSoft=led;
  }else if(cell.y>=${TICKER_TEXT_INSET}.&&cell.y<${TICKER_GRID_ROWS - TICKER_TEXT_INSET}.){

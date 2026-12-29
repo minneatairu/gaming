@@ -3394,12 +3394,6 @@ body[data-pause-menu="open"] :is(
     outline: 2px solid rgb(250 244 232 / 80%);
     outline-offset: 4px;
 }
-.title-footer-separator {
-    color: rgb(244 230 208 / 38%);
-    font-size: 0.8rem;
-    line-height: 1;
-    user-select: none;
-}
 @media (prefers-reduced-motion: reduce) {
     .title-start-prompt[data-revealed="true"],
     .title-footer-links {
