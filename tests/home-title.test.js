@@ -188,10 +188,10 @@ test('loading screen displays only a smooth blinking LOADING... label centered i
   assert.match(html, /class="loading-bar-slot"[^>]*><span class="loading-label">LOADING<\/span><\/div>/);
   assert.doesNotMatch(html, /LOADING\.\.\.|loading-slides|loading-slide|loading-scrim|loading-tip|loading-spinner|loading-brand-logo|<img|<svg|role="progressbar"/);
 
-  // Title-to-loading keeps Runway and leopard-print background running uninterrupted, while fading both out into the cinematic.
-  assert.match(entry, /\{\(screen === 'title' \|\| screen === 'loading'\) && <Runway visible \/>\}/);
+  // The loading label fades only after the continuous runway has exited.
+  assert.match(entry, /<Runway visible=\{!cinematicPrepared\} exiting=\{runwayExiting\} onExit=\{handleRunwayExit\}/);
   assert.match(css, /\.episode-entry\[data-leaving\]:not\(\[data-leaving="loading"\]\) > \.runway\s*\{/);
-  assert.match(css, /\.episode-entry\[data-leaving="cinematic"\] > \.runway,\s*\.episode-entry\[data-leaving="cinematic"\] > \.prologue-page\[data-screen="loading"\]\s*\{\s*animation:\s*loading-fade-out 500ms ease-in-out forwards;\s*\}/);
+  assert.match(css, /\.episode-entry\[data-leaving="cinematic"\] > \.prologue-page\[data-screen="loading"\]\s*\{\s*animation:\s*loading-fade-out 500ms ease-in-out forwards;\s*\}/);
   assert.match(css, /animation:\s*loading-fade-in 300ms ease-out both/);
   assert.doesNotMatch(css, /\.episode-entry\[data-loading="true"\]::before/);
   assert.match(css, /\.loading-bar-slot\s*\{[^}]*inset:\s*auto 0 0 0;[^}]*height:\s*var\(--bbl-letterbox-height,\s*9%\);[^}]*display:\s*flex;[^}]*align-items:\s*center;[^}]*justify-content:\s*center;/s);
@@ -200,7 +200,7 @@ test('loading screen displays only a smooth blinking LOADING... label centered i
   assert.match(css, /\.loading-screen:not\(\[data-reduced\]\) \.loading-label\s*\{\s*animation:\s*loading-text-blink 2\.6s ease-in-out infinite;\s*\}/);
 });
 
-test('slower devices stay on the loading screen past 2.5s and proceed immediately when assets finish with no second 2.5s delay', async () => {
+test('slower devices wait for assets and the runway exit without a second minimum timer', async () => {
   const state = [];
   let cursor;
   const effects = [];
@@ -305,11 +305,16 @@ test('slower devices stay on the loading screen past 2.5s and proceed immediatel
   assert.equal(stillLoading.props['data-loading'], 'true');
   assert.equal(stillLoading.props['data-cinematic-ready'], undefined);
 
-  // Assets finally finish at t > 2.5s: transitions immediately without scheduling another 2.5s timer.
+  // Finishing the asset load cues the walk offscreen.
   resolveReady();
   await new Promise(resolve => setImmediate(resolve));
   render();
   effects.forEach(effect => effect());
+  const [, exiting] = render();
+  assert.equal(exiting.props['data-cinematic-ready'], undefined);
+  const runway = React.Children.toArray(exiting.props.children).find(child => child.props?.exiting);
+  assert.ok(runway, 'asset readiness cues the leg to walk off');
+  runway.props.onExit();
   const [, prepared] = render();
   assert.equal(prepared.props['data-cinematic-ready'], 'true');
   effects.forEach(effect => effect());
@@ -512,10 +517,15 @@ test('Play launches the in-engine cinematic, Skip lands on freestanding FUND/HOL
   assert.equal(stillLoadingSection.props['data-loading'], 'true', 'fast asset load must wait for the 2.5s minimum display duration');
   assert.equal(stillLoadingSection.props['data-cinematic-ready'], undefined);
 
-  // Once the 2.5s minimum display duration elapses, the opening cinematic is prepared underneath before transitioning.
+  // The runway clears the frame before the opening cinematic starts.
   minDisplayTimer.fn();
   render();
   effects.forEach(effect => effect());
+  const [, runwayExitSection] = render();
+  const exitingRunway = React.Children.toArray(runwayExitSection.props.children).find(child => child.props?.exiting);
+  assert.ok(exitingRunway);
+  assert.equal(introCinematicStarts, 0, 'the shot waits for the leg to exit');
+  exitingRunway.props.onExit();
   const [preparedScene, preparedSection] = render();
   assert.equal(preparedSection.props['data-cinematic-ready'], 'true', 'opening cinematic must be prepared before loading fade-out starts');
   assert.equal(preparedScene.props['data-intro-cinematic'], 'true');

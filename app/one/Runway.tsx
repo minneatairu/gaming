@@ -5,10 +5,15 @@ import { readPreferences, volume } from '../../public/episode-one/preferences';
 type RunwayScene = {
   show(canvas: HTMLCanvasElement, reduced: boolean, step: () => void): void;
   hide(): void;
+  exit(done: () => void): void;
   dispose(): void;
 };
 
-export default function Runway({ visible }: { visible: boolean }) {
+export default function Runway({ visible, exiting = false, onExit }: {
+  visible: boolean;
+  exiting?: boolean;
+  onExit?: () => void;
+}) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const step = useRef<() => void>(() => {});
   useEffect(() => {
@@ -44,7 +49,7 @@ export default function Runway({ visible }: { visible: boolean }) {
   }, []);
   const loading = useRef<Promise<RunwayScene | null>>();
   useEffect(() => {
-    const url = '/episode-one/runway.js?v=street-title';
+    const url = '/episode-one/runway.js?v=walk-off-v1';
     let disposed = false;
     loading.current = import(/* webpackIgnore: true */ url)
       .then(module => disposed ? null : module.loadRunway())
@@ -64,5 +69,22 @@ export default function Runway({ visible }: { visible: boolean }) {
     }).catch(error => console.warn('Walker preview unavailable', error));
     return () => { active = false; };
   }, [visible]);
+  useEffect(() => {
+    if (!exiting || !onExit) return;
+    let active = true;
+    const done = () => { if (active) onExit(); };
+    // A missing runway asset must never hold up the opening shot.
+    const assetTimeout = window.setTimeout(done, 1000);
+    void loading.current?.then(scene => {
+      window.clearTimeout(assetTimeout);
+      if (!active) return;
+      if (scene) scene.exit(done);
+      else done();
+    }).catch(done);
+    return () => {
+      active = false;
+      window.clearTimeout(assetTimeout);
+    };
+  }, [exiting, onExit]);
   return <canvas hidden={!visible} ref={canvas} className="runway" aria-hidden="true" />;
 }

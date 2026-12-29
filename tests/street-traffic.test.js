@@ -420,3 +420,39 @@ test('roof knock departure can back out and take a side lane when the nose is bo
   assert.equal(result.maneuver.exit.p.at(-1)[0], 4.35, 'the bus returns to the curb');
   assert.equal(plan(false).maneuver, null);
 });
+
+test('a roof knock moves a boxed-in collector using the real route and collision steps', async () => {
+  const { createRoofKnock, ROOF_DEPARTURE_DELAY } = await import('../public/episode-one/roof-knock.js');
+  const source = fs.readFileSync('public/episode-one/igun-street.js', 'utf8');
+  const fixture = new Function(`
+    const PI = Math.PI, laneOffset = 1.38, collectionCurbOffset = 4.35;
+    const C = (value, min, max) => Math.max(min, Math.min(max, value));
+    const angle = value => Math.atan2(Math.sin(value), Math.cos(value));
+    const umbrellaKeke = null, rearParking = [], cinematicCorridor = null;
+    const settings = { speed: 1 }, houses = [], restitutionFm = null, entrancePoles = [];
+    const humpSpeed = (_, target) => target;
+    const clearPed = () => {}, yieldToPed = () => {}, honk = () => {};
+    const pedOverlap = (_, x) => Math.abs(x - 4.35) > .15;
+    const pedStop = (_, gap) => gap;
+    const archBaseOverlap = () => false;
+    ${source.slice(source.indexOf('  function ext('), source.indexOf('  const pedestrians'))}
+    ${source.slice(source.indexOf('  function occupied('), source.indexOf('  function startRoute('))}
+    ${source.slice(source.indexOf('  function freePath('), source.indexOf('  function tryPark('))}
+    ${source.slice(source.indexOf('  function stepPath('), source.indexOf('  function clearJam('))}
+    ${source.slice(source.indexOf('  function collectionVehiclePath('), source.indexOf('  function followWithCollectionVehicle('))}
+    ${source.slice(source.indexOf('  const departureSignals ='), source.indexOf('  function advanceTraffic('))}
+    const bus = { type: 'bus', collector: true, heldForPickup: true,
+      x: 4.35, z: 20, a: PI, v: 0, width: 2.19, length: 4.9, travel: 0 };
+    const traffic = [bus, { ...bus, z: 27 }, { ...bus, z: 14.5 }];
+    return { bus, signalVehicleDeparture, updateDepartureSignals };
+  `);
+  const { bus, signalVehicleDeparture, updateDepartureSignals } = fixture();
+  const knock = createRoofKnock();
+  knock.press(bus, 0);
+  if (knock.press(bus, 120)) signalVehicleDeparture(bus, ROOF_DEPARTURE_DELAY);
+  for (let frame = 0; frame < 20; frame++) updateDepartureSignals(.025, false);
+  assert.equal(bus.z, 20, 'wait for the animation before driving');
+  for (let frame = 0; frame < 140; frame++) updateDepartureSignals(.025, false);
+  assert.ok(bus.z > 21 && bus.z < 22, 'the real traffic integrator moves forward into the free space');
+  assert.equal(bus.heldForPickup, false);
+});

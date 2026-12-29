@@ -1,6 +1,6 @@
 import { placeRearParking } from './rear-parking.js';
 import { createCupidTraffic } from './cupid-traffic.js';
-import { createStreetPlayer } from './street-player.js?v=flip-tuck-v2';
+import { createStreetPlayer } from './street-player.js?v=boarding-response-v1';
 import { createStreetNavigation } from './street-navigation.js?v=architecture-collision-v1';
 
 // Environment pass adapted from Igun Street Two Salon Posters.
@@ -8092,9 +8092,9 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       !vehicle.remove && !vehicle.cinematicCash &&
       (traffic.includes(vehicle) || rearParking.includes(vehicle));
   }
-  function signalVehicleDeparture(vehicle) {
+  function signalVehicleDeparture(vehicle, delay = .18) {
     if (canSignalDriver(vehicle) && vehicle.v < .12 && !departureSignals.has(vehicle)) {
-      departureSignals.set(vehicle, { delay: .18, path: null });
+      departureSignals.set(vehicle, { delay, path: null });
     }
   }
   function updateDepartureSignals(dt, reduced) {
@@ -8126,6 +8126,11 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
               signal.path = maneuver.reverse;
               signal.exit = maneuver.exit;
             }
+          }
+          if (!signal.path && (separateDriver || vehicle.state === 'cruise')) {
+            const z = vehicle.z + direction * 1.5;
+            const shortPath = collectionVehiclePath(vehicle, vehicle.x, z, vehicle.a);
+            if (freePath(vehicle, shortPath, streetEdge)) signal.path = shortPath;
           }
           if (signal.path) {
             vehicle.heldForPickup = false;

@@ -33,7 +33,7 @@ export function createStreetPlayer({
     shoulder: { elevation: 0.1, distance: 3.8 * cameraScale },
   };
   const vehicleMotion = new WeakMap();
-  let climb = null, vault = null;
+  let climb = null, vault = null, roofJump = null;
   let jumpsLeft = 2, glideX = 0, glideZ = 0;
   let perspective = 'third',
     orbitYaw = 0,
@@ -90,7 +90,7 @@ export function createStreetPlayer({
       running: false,
       reverse: false,
     });
-    climb = null; vault = null; upgrade = null; flip = null;
+    climb = null; vault = null; roofJump = null; upgrade = null; flip = null;
     orbitYaw = yaw;
     resetCameraBoom();
   }
@@ -273,6 +273,29 @@ export function createStreetPlayer({
     if (t >= 1) { boardVehicle(v); climb = null; }
     return { distance: 0, jumped: false, doubleHop: false, landed: t >= 1, impactVelocity: 1, surfaceRelativeSpeed: 0 };
   }
+  function movingRoofInReach(dx, dz, speed, height, launchSpeed, gravity) {
+    if (!dx && !dz) return null;
+    let target = null;
+    let earliest = Infinity;
+    for (const vehicle of traffic) {
+      if (vehicle.remove || vehicle === player.ride || !['bus', 'keke'].includes(vehicle.type) || !(vehicle.v > .35)) continue;
+      const rise = vehicleTop(vehicle) - height;
+      const discriminant = launchSpeed * launchSpeed - 2 * gravity * rise;
+      if (rise < -.2 || discriminant <= 0) continue;
+      const descentTime = (launchSpeed + Math.sqrt(discriminant)) / gravity;
+      // Find the roof in its own moving frame. Directional input still has
+      // to take Venus across the roof; the assist supplies forward carry.
+      for (let t = .2; t <= Math.min(earliest, descentTime); t += .05) {
+        const x = player.x + dx * speed * t;
+        const z = player.z + dz * speed * t;
+        if (!onVehicleRoof(vehicle, x, z) || surfaceHeight(vehicle, x, z) > vehicleTop(vehicle) + .05) continue;
+        target = vehicle;
+        earliest = t;
+        break;
+      }
+    }
+    return target;
+  }
   function step(dt, held, jumpRequested, actorHeight, constrainStep, quadruped = false, keyboardTap = false) {
     traffic = vehicles();
     for (const vehicle of traffic) {
@@ -351,11 +374,13 @@ export function createStreetPlayer({
       const nearVehicle = nearTop > 0;
       const minVy = nearTop > 2.4 && !p.ride ? Math.sqrt(2 * gravity * (nearTop + 1.15)) : 0;
       const boostVy = !p.ride ? (jumpBoost?.() || 0) : 0;
+      const boardingSpeed = 9.2 * Math.sqrt(highHeightScale);
+      roofJump = !quadruped && !p.ride ? movingRoofInReach(dx, dz, v, prevFoot, boardingSpeed, gravity) : null;
       const highSpeed = Math.max(minVy, (p.ride ? 5.6 : nearVehicle ? 9.2 : 6.8) * Math.sqrt(highHeightScale));
       if (!quadruped && keyboardTap) upgrade = { origin: prevFoot, highSpeed };
       p.vy = quadruped
         ? Math.max(minVy, boostVy, (doubleHop ? 13 : nearVehicle && !p.ride ? 15.6 : 14.5) * unit)
-        : Math.max(boostVy, keyboardTap ? (p.ride ? 5.6 : 6.8) * Math.sqrt(lowHeightRatio) : highSpeed);
+        : Math.max(boostVy, roofJump ? boardingSpeed : keyboardTap ? (p.ride ? 5.6 : 6.8) * Math.sqrt(lowHeightRatio) : highSpeed);
       jumpsLeft = doubleHop ? 0 : 1;
       p.ride = null;
       jumped = true;
@@ -395,9 +420,13 @@ export function createStreetPlayer({
       glideZ += (dz * v - glideZ) * blend;
       dx = glideX; dz = glideZ; v = 1;
     }
-    if (dx || dz) {
-      let nx = p.x + dx * v * dt,
-        nz = p.z + dz * v * dt,
+    if (roofJump?.remove || (roofJump && !traffic.includes(roofJump))) roofJump = null;
+    const roofSpeed = roofJump ? roofJump.v : 0;
+    const airX = dx * v - (roofJump ? Math.sin(roofJump.a) * roofSpeed : 0);
+    const airZ = dz * v - (roofJump ? Math.cos(roofJump.a) * roofSpeed : 0);
+    if (airX || airZ) {
+      let nx = p.x + airX * dt,
+        nz = p.z + airZ * dt,
         collisionFoot = Math.max(prevFoot, nextFoot);
       if (!blocked(nx, p.z, collisionFoot, quadruped)) p.x = nx;
       if (!blocked(p.x, nz, collisionFoot, quadruped)) p.z = nz;
@@ -470,6 +499,7 @@ export function createStreetPlayer({
     p.reverse = reverse;
     if (p.ride || p.y === 0 || (quadruped && p.vy === 0 && houseRoof(p.x, p.z) !== null)) {
       jumpsLeft = 2;
+      roofJump = null;
       upgrade = null;
       flip = null;
     }

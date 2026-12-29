@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createRoofKnock, roofKnockLift } from '../public/episode-one/roof-knock.js';
+import { createRoofKnock, ROOF_DEPARTURE_DELAY, roofKnockLift } from '../public/episode-one/roof-knock.js';
 
 test('two taps produce exactly two contact frames even if pressed again during the gesture', () => {
   const bus = {}, knock = createRoofKnock();
@@ -77,7 +77,7 @@ test('the gameplay X handler signals a bus or keke even without an available sea
   const source = readFileSync(new URL('../public/episode-one/idia-player.js', import.meta.url), 'utf8');
   const keyStart = source.indexOf("    if (event.code === 'KeyX'");
   const updateStart = source.indexOf('    const signalVehicle = !hopped');
-  const simulate = new Function('createRoofKnock', 'type', `
+  const simulate = new Function('createRoofKnock', 'ROOF_DEPARTURE_DELAY', 'type', `
     const player = { ride: { type } };
     const motion = { player };
     const character = { jumpPose: { seatSelected: false } };
@@ -103,6 +103,7 @@ test('the gameplay X handler signals a bus or keke even without an available sea
     if (roofKnock.active || approachingSeat) throw new Error('repeat triggered an action');
     time = 400;
     press();
+    if (departureCount !== 1) throw new Error('confirmed taps must queue departure before the animation');
     for (let frame = 0; frame < 24; frame++) {
       time += 25;
       update(.025);
@@ -110,6 +111,6 @@ test('the gameplay X handler signals a bus or keke even without an available sea
     return { departureCount, approachingSeat };
   `);
   for (const type of ['bus', 'keke']) {
-    assert.deepEqual(simulate(createRoofKnock, type), { departureCount: 1, approachingSeat: false });
+    assert.deepEqual(simulate(createRoofKnock, ROOF_DEPARTURE_DELAY, type), { departureCount: 1, approachingSeat: false });
   }
 });
