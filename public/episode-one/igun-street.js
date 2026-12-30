@@ -1,4 +1,5 @@
 import { drawIgunPlate, IGUN_BUS_RED, IGUN_PLATE_ASPECT } from './igun-vehicle-style.js';
+import { architectureScale } from './architecture-scale.js';
 import { placeRearParking } from './rear-parking.js';
 import { createCupidTraffic } from './cupid-traffic.js?v=horn-yield-v1';
 import { createStreetPlayer } from './street-player.js?v=stall-roof-seating-v1';
@@ -36,6 +37,7 @@ export function createIgunStreet(renderer, groundLevel, scale = 16.0, options = 
 }
 
 function* buildIgunStreet(renderer, groundLevel, scale = 16.0, { transparentSky = false, sliceBudgetMs = 8, yieldEnabled = false, slice = null } = {}) {
+  const architecture = architectureScale(scale);
   const timer = slice ?? { start: typeof performance !== 'undefined' ? performance.now() : 0 };
   function shouldYield() {
     if (!yieldEnabled) return false;
@@ -1232,7 +1234,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     let { x, z, w, d, h, c, r, side } = H,
       front = x - (side * w) / 2,
       back = x + (side * w) / 2,
-      depth = Math.min(1.48, w * 0.32),
+      depth = architecture.verandaDepth(w),
       recess = front + side * depth,
       mid = (recess + back) / 2,
       trim = shade(c, 0.82),
@@ -1315,7 +1317,15 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     box(x, 0, z, w, 0.19, d, shade(c, 0.72));
     box(x, 0.19, z, w, 0.075, d, shade(c, 1.08));
     // Side return walls shelter the veranda; open street elevation remains recessed.
-    for (let end of [-1, 1]) box((front + recess) / 2, 0.265, z + end * (d / 2 - 0.095), depth, h - 0.265, 0.19, c);
+    // Ground-level side passages join the veranda to the space between shops.
+    // Keep masonry piers and the original upper return wall above the opening.
+    const passageTop = Math.min(h - .3, Math.max(1.8, architecture.height * 2.4));
+    for (let end of [-1, 1]) {
+      const endZ = z + end * (d / 2 - .095);
+      box(front + side * .15, .265, endZ, .3, passageTop - .265, .19, c);
+      box(recess - side * .15, .265, endZ, .3, passageTop - .265, .19, c);
+      box((front + recess) / 2, passageTop, endZ, depth, h - passageTop, .19, c);
+    }
     let stories = two
       ? [
           [0.265, split - 0.1],
@@ -1344,6 +1354,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       let usable = high - 0.13 - y0 - 0.085,
         rows = style === 'full' ? Math.max(4, Math.round(usable / 0.35)) : style === 'three' ? 3 : 2;
       let ch = style === 'full' ? usable / rows : Math.min(0.35, usable / rows);
+      if (level === 0 && style !== 'full') ch = Math.min(ch, architecture.height * .33);
       let screen = { level, style, rows, ch, y0, low, high, panels: [] };
       H.veranda.screens.push(screen);
       for (let j = 0; j < bays; j++) {
@@ -1737,15 +1748,15 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     }
 
     // 1. Deep semicircular landing with four curved steps meeting the street at y = 0.
-    const porticoStepOuterR = 3.84;
-    const porticoDeckOuterR = porticoStepOuterR - 3 * 0.18;
-    const porticoCanopyR = 3.54;
+    const porticoDeckOuterR = architecture.landingRadius;
+    const porticoStepOuterR = porticoDeckOuterR + 3 * architecture.tread;
+    const porticoCanopyR = architecture.canopyRadius;
     for (let s = 0; s < 4; s++) {
-      const rStep = porticoStepOuterR - s * 0.18;
+      const rStep = porticoStepOuterR - s * architecture.tread;
       const y0 = s * 0.155;
       const y1 = (s + 1) * 0.155;
-      cylBand(cx, cz, rStep, rStep, y0, y1, 16, 1.24, -1.24, WARM_CREAM, 9);
-      cylRing(cx, cz, Math.max(1.92, rStep - 0.22), rStep, y1, 16, 1.24, -1.24, shade(WARM_CREAM, 1.05), 9, true);
+      cylBand(cx, cz, rStep, rStep, y0, y1, 16, architecture.stairAngle, -architecture.stairAngle, WARM_CREAM, 9);
+      cylRing(cx, cz, Math.max(1.92, rStep - architecture.tread - .04), rStep, y1, 16, architecture.stairAngle, -architecture.stairAngle, shade(WARM_CREAM, 1.05), 9, true);
     }
     // Portico deck inside the top step
     cylRing(cx, cz, 1.88, porticoDeckOuterR, 0.62, 16, 1.38, -1.38, shade(WARM_CREAM, 0.94), 9, true);
@@ -1764,7 +1775,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
 
     // 5 slender cylindrical warm cream supporting columns
     for (const ang of [-1.02, -0.51, 0, 0.51, 1.02]) {
-      const [colX, , colZ] = arcPt(cx, cz, 3.19, 0, ang);
+      const [colX, , colZ] = arcPt(cx, cz, architecture.columnRadius, 0, ang);
       cylBand(colX, colZ, 0.142, 0.142, 0.62, 1.66, 8, Math.PI, -Math.PI, shade(WARM_CREAM, 0.95), 9);
       cylBand(colX, colZ, 0.145, 0.145, 1.66, 1.78, 8, Math.PI, -Math.PI, shade(WARM_CREAM, 1.03), 9);
       cylBand(colX, colZ, 0.140, 0.136, 1.78, 2.88, 8, Math.PI, -Math.PI, WARM_CREAM, 9);
@@ -2413,7 +2424,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       [cx - .08, 0, cz - 2.6, rearX, rotundaH, cz + 2.6],
       ...cheekWallBoxes,
       ...[-1.02, -.51, 0, .51, 1.02].map(ang => {
-        const [x, , z] = arcPt(cx, cz, 3.19, 0, ang);
+        const [x, , z] = arcPt(cx, cz, architecture.columnRadius, 0, ang);
         return [x - .145, .62, z - .145, x + .145, 2.88, z + .145];
       }),
       ...Array.from({ length: 14 }, (_, i) => {
@@ -8291,8 +8302,12 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       // The cinematic controls the glazed door. Keep its closed plane solid in gameplay.
       solid(recess - .08, 0, doorLeft, recess + .08, entry.height, doorRight);
     } else solid(recess, 0, left, back, h.h, right);
-    solid(front, .265, left, recess, h.h, left + .19);
-    solid(front, .265, right - .19, recess, h.h, right);
+    const passageTop = Math.min(h.h - .3, Math.max(1.8, architecture.height * 2.4));
+    for (const edgeZ of [left, right - .19]) {
+      solid(front, .265, edgeZ, front + h.side * .3, passageTop, edgeZ + .19);
+      solid(recess - h.side * .3, .265, edgeZ, recess, passageTop, edgeZ + .19);
+      verandaCeilings.push([Math.min(front, recess), passageTop, edgeZ, Math.max(front, recess), h.h, edgeZ + .19]);
+    }
     const bays = Math.max(2, Math.round((h.d - .4) / 2.35));
     const columnX = front + h.side * .2;
     for (let j = 0; j <= bays; j++) {
@@ -8339,12 +8354,12 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     const dx = restitutionFm.rotundaX - x, dz = z - restitutionFm.rotundaZ;
     const radius = Math.hypot(dx, dz);
     const ang = Math.abs(Math.atan2(dz, dx));
-    const deckR = restitutionFm.porticoDeckOuterR ?? (restitutionFm.porticoStepOuterR - 3 * 0.18);
+    const deckR = restitutionFm.porticoDeckOuterR ?? (restitutionFm.porticoStepOuterR - 3 * architecture.tread);
     // Semicircular portico deck (y = 0.62) inside the top step rim
     if (ang <= 1.38 && radius <= deckR && radius >= 1.86) return 0.62;
     // Four curved stair treads descending outward from the portico deck to y = 0
-    if (ang <= 1.24 && radius <= restitutionFm.porticoStepOuterR && radius > deckR) {
-      const stepIdx = Math.min(3, Math.floor((restitutionFm.porticoStepOuterR - radius) / 0.18));
+    if (ang <= architecture.stairAngle && radius <= restitutionFm.porticoStepOuterR && radius > deckR) {
+      const stepIdx = Math.min(3, Math.floor((restitutionFm.porticoStepOuterR - radius) / architecture.tread));
       return 0.155 * (stepIdx + 1);
     }
     return null;
@@ -9137,8 +9152,8 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     //    flanking pistachio cheek-wall pedestals, and portico waiting bench.
     if (restitutionFm) {
       const { rotundaX: cx, rotundaZ: cz, porticoStepOuterR, porticoDeckOuterR, doorX, side } = restitutionFm;
-      const deckR = porticoDeckOuterR ?? (porticoStepOuterR - 3 * 0.18);
-      const stairAngles = [-0.82, -0.26, 0.26, 0.82];
+      const deckR = porticoDeckOuterR ?? (porticoStepOuterR - 3 * architecture.tread);
+      const stairAngles = [-0.65, -0.26, 0.26, 0.65];
       const radioStairSpan = {
         minX: cx - porticoStepOuterR + 0.06,
         maxX: cx - deckR * Math.cos(0.98),
@@ -9153,7 +9168,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
         heightAt: (px, pz) => restitutionStairHeight(px, pz) ?? 0.31,
       };
       for (const s of [0, 1, 2]) {
-        const rMid = porticoStepOuterR - s * 0.18 - 0.08;
+        const rMid = porticoStepOuterR - s * architecture.tread - architecture.tread / 2;
         const stepY = (s + 1) * 0.155;
         for (let aIdx = 0; aIdx < stairAngles.length; aIdx++) {
           const ang = stairAngles[aIdx];
@@ -9176,7 +9191,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
         }
       }
       // Open semicircular portico landing bays between the five warm cream columns.
-      const porticoCols = [-1.02, -0.51, 0, 0.51, 1.02].map(a => [cx - 3.19 * Math.cos(a), cz + 3.19 * Math.sin(a)]);
+      const porticoCols = [-1.02, -0.51, 0, 0.51, 1.02].map(a => [cx - architecture.columnRadius * Math.cos(a), cz + architecture.columnRadius * Math.sin(a)]);
       const [benchMinX, , benchMinZ, benchMaxX, , benchMaxZ] = restitutionFm.porticoBenchBox ?? [99, 0, 99, 99, 0, 99];
       const radioPorticoSpan = {
         minX: cx - 2.98,
@@ -10181,7 +10196,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
         side: house.side,
         color: house.c,
         roof: house.r,
-        verandaDepth: Math.min(1.48, house.w * 0.32),
+        verandaDepth: architecture.verandaDepth(house.w),
         isClinic: house === clinic,
         isHeritageCorner: house.side === 1 && house.z === 6,
       })),
