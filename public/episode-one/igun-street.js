@@ -6306,6 +6306,15 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     extractionBike = null;
     extractionTarget = null;
   }
+  function departExtractionMotorcycle() {
+    const v = extractionBike;
+    if (!v || v.departing) return;
+    v.departing = true;
+    v.exitZ = v.dir > 0 ? 125 : 8;
+    extractionTarget = { x: v.x, z: v.exitZ, onRoof: false };
+    v.path = null;
+    v.planDelay = 0;
+  }
   function dispatchExtractionMotorcycle(actor) {
     if (extractionBike || !actor) return Boolean(extractionBike);
     const venus = { x: actor.x / scale, z: entranceZ - actor.z / scale };
@@ -6339,7 +6348,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     return true;
   }
   function setExtractionMotorcycleTarget(actor, onRoof = false) {
-    if (!extractionBike || !actor) return;
+    if (!extractionBike || extractionBike.departing || !actor) return;
     const point = navigation.local(actor);
     extractionTarget = { x: point.x, z: C(point.z, 14, 118), onRoof };
   }
@@ -6347,7 +6356,8 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     if (!extractionBike) return null;
     const v = extractionBike;
     return { x: v.x * scale, y: groundLevel + elevation({ x: v.x * scale, z: (entranceZ - v.z) * scale }),
-      z: (entranceZ - v.z) * scale, yaw: -v.a, travel: v.travel * scale, bank: v.bank };
+      z: (entranceZ - v.z) * scale, yaw: -v.a, travel: v.travel * scale, bank: v.bank,
+      speed: v.v * scale, vehicle: v, departing: Boolean(v.departing) };
   }
   function extractionRouteClear(route) {
     for (let d = 0; d <= route.total; d += 0.55) {
@@ -6365,14 +6375,14 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     lanes.push(...lanes.splice(0, v.detourIndex % lanes.length));
     const forward = { x: v.x - Math.sin(v.a) * 3.5, z: v.z - Math.cos(v.a) * 3.5 };
     const toward = goal.z - v.z;
-    const headingDir = Math.abs(toward) > 5 ? Math.sign(toward) : v.dir;
+    const headingDir = v.departing ? v.dir : Math.abs(toward) > 5 ? Math.sign(toward) : v.dir;
     const needsTurn = headingDir !== v.dir;
     const turnRoom = v.dir > 0 ? 126 - v.z : v.z - 7;
     const turnDepth = Math.min(10, turnRoom - 0.8);
     if (needsTurn && turnDepth < 3.6) { v.planDelay = 0.35; return; }
     const routeLanes = needsTurn ? lanes.filter(lane => lane * (Math.sign(v.x) || 1) < -1 && Math.abs(lane - v.x) > 3.5) : lanes;
     for (const lane of routeLanes) {
-      const targetZ = C(goal.z + headingDir * 7, 14, 118);
+      const targetZ = v.departing ? v.exitZ : C(goal.z + headingDir * 7, 14, 118);
       const points = needsTurn
         ? [[v.x, v.z], [forward.x, forward.z],
             [v.x - Math.sin(v.a) * turnDepth * 0.7, v.z - Math.cos(v.a) * turnDepth * 0.7],
@@ -6439,6 +6449,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     v.travel += nextS - route.s;
     route.s = nextS;
     v.blockedFor = Math.max(0, v.blockedFor - dt);
+    if (v.departing && Math.abs(v.z - v.exitZ) < 1.2) cancelExtractionMotorcycle();
   }
   function local(p, v) {
     let a = v.a,
@@ -8924,6 +8935,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     dispatchExtractionMotorcycle,
     setExtractionMotorcycleTarget,
     extractionMotorcyclePose,
+    departExtractionMotorcycle,
     cancelExtractionMotorcycle,
     collectionVehicleRoof,
     collectionBusPassengerPose,

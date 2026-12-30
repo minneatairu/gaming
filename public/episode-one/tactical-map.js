@@ -28,6 +28,7 @@ export const TACTICAL_MAP_COLORS = Object.freeze({
   stall: '#D8C3A5',
   vehicle: '#ffdf00',
   collector: '#ef4444',
+  extraction: '#69ebce',
   cupid: '#ff8a26',
   waypoint: '#e056fd',
   selection: '#f4e6d0',
@@ -249,12 +250,13 @@ export function buildTacticalDirectory(geometry, snapshot = {}, waypoint = null)
         .filter(v => Number.isFinite(v?.x) && Number.isFinite(v?.z))
         .map((v, index) => ({
           id: v.id || `vehicle-${index}`,
-          kind: v.collector ? 'collector' : 'vehicle',
-          name: v.collector ? 'Collection Vehicle' : `Vehicle ${index + 1}`,
+          kind: v.extractionBike ? 'extraction' : v.collector ? 'collector' : 'vehicle',
+          name: v.extractionBike ? 'Extraction Motorcycle' : v.collector ? 'Collection Vehicle' : `Vehicle ${index + 1}`,
           x: v.x,
           z: v.z,
           heading: v.heading ?? 0,
           collector: Boolean(v.collector),
+          extractionBike: Boolean(v.extractionBike),
         }))
     : [];
 
@@ -327,6 +329,8 @@ function iconSvg(kind) {
       return `<svg viewBox="0 0 16 16" aria-hidden="true"><polygon points="8,2 13,13.5 8,10.8 3,13.5" fill="${TACTICAL_MAP_COLORS.vehicle}" stroke="#191410" stroke-width="1.1"/></svg>`;
     case 'collector':
       return `<svg viewBox="0 0 16 16" aria-hidden="true"><polygon points="8,2 13,13.5 8,10.8 3,13.5" fill="${TACTICAL_MAP_COLORS.collector}" stroke="#191410" stroke-width="1.1"/></svg>`;
+    case 'extraction':
+      return `<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="3" r="2" fill="${TACTICAL_MAP_COLORS.extraction}"/><circle cx="8" cy="13" r="2" fill="${TACTICAL_MAP_COLORS.extraction}"/><path d="M8 5v6M5 6h6" stroke="#f4ead6" stroke-width="2"/></svg>`;
     case 'cupid':
       return `<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="4.6" fill="${TACTICAL_MAP_COLORS.cupid}" stroke="#191410" stroke-width="1.4"/></svg>`;
     case 'waypoint':
@@ -513,7 +517,7 @@ export function createTacticalMap({
     if (directory.arch) items.push(directory.arch);
     if (visibility.starred) items.push(...directory.starredBronzes);
     if (visibility.stalls) items.push(...directory.marketStalls);
-    if (visibility.vehicles) items.push(...directory.vehicles);
+    items.push(...directory.vehicles.filter(item => visibility.vehicles || item.kind === 'extraction'));
     if (visibility.cupids) items.push(...directory.cupids);
     if (directory.waypoint) items.push(directory.waypoint);
     return items;
@@ -1138,6 +1142,24 @@ export function createTacticalMap({
         ctx.stroke();
         break;
       }
+      case 'extraction': {
+        ctx.rotate(item.heading || 0);
+        ctx.strokeStyle = '#f4ead6';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(0, -5);
+        ctx.lineTo(0, 5);
+        ctx.moveTo(-4, -2);
+        ctx.lineTo(4, -2);
+        ctx.stroke();
+        ctx.fillStyle = TACTICAL_MAP_COLORS.extraction;
+        for (const y of [-6, 6]) {
+          ctx.beginPath();
+          ctx.arc(0, y, 2.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        break;
+      }
       case 'cupid': {
         ctx.beginPath();
         ctx.arc(0, 0, 5.2, 0, Math.PI * 2);
@@ -1280,8 +1302,8 @@ export function createTacticalMap({
     if (directory.arch) layered.push(directory.arch);
     if (directory.clinic) layered.push(directory.clinic);
     if (directory.radio) layered.push(directory.radio);
-    if (visibility.vehicles) {
-      for (const vehicle of directory.vehicles) layered.push(vehicle);
+    for (const vehicle of directory.vehicles) {
+      if (visibility.vehicles || vehicle.kind === 'extraction') layered.push(vehicle);
     }
     if (visibility.starred) {
       for (const starred of directory.starredBronzes) layered.push(starred);
