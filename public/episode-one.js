@@ -20,7 +20,7 @@ import { createCupidEncirclementAudio } from '/episode-one/cupid-encirclement-au
 import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js?v=powered-intro-v1';
 import { createStreetAudio } from '/episode-one/street-audio.js';
 import { publishRestitutionPaPose } from '/episode-one/restitution-pa-audio.js?v=restitution-pa-v1';
-import { createIgunStreet } from '/episode-one/igun-street.js?v=bronze-groups-v1';
+import { createIgunStreet } from '/episode-one/igun-street.js?v=canopy-pressure-v1';
 import { attachMinimapCartography, computeWaypointEdgeIndicator } from '/episode-one/minimap-cartography.js?v=font-restored-v1';
 import { createTacticalMap } from '/episode-one/tactical-map.js?v=phase-2b';
 import { createHeelClick } from '/episode-one/heel-click.js?v=surface-foley-v1';
@@ -29,7 +29,7 @@ import { createPopulation } from '/episode-one/population.js?v=hud-hierarchy-v1'
 import { readPreferences, volume } from '/episode-one/preferences.js?v=nepa';
 import { setupSettings } from '/episode-one/settings.js?v=cupid-intervention-v3';
 import { separateCupids } from '/episode-one/cupid-collisions.js?v=street';
-import { createFundPickups } from '/episode-one/fund-pickups.js?v=bronze-groups-v1';
+import { createFundPickups } from '/episode-one/fund-pickups.js?v=cardinal-bronzes-v1';
 import { createHighValueExtraction, isHighValueRB2 } from '/episode-one/high-value-extraction.js?v=phase-3a';
 import { createExtractionReadiness } from '/episode-one/extraction-readiness.js?v=phase-2b';
 import { createRB2MovingHandover } from '/episode-one/rb2-moving-handover.js?v=carried-rb2-v1';
@@ -43,7 +43,7 @@ import { createCupidFinishes, finishCupidMesh, chooseCupidColor, chooseOrangeCup
 import { createStylePreview } from '/episode-one/style-preview.js?v=orbit-hint-v1';
 import { createVenusStyle } from '/episode-one/venus-style.js?v=compact-panel-v2';
 import { createPlayerMenu } from '/episode-one/player-menu.js?v=unified-menu-v1';
-import { createIdiaPlayer, MODEL_URL, Q_MODEL_URL } from '/episode-one/idia-player.js?v=stairs-bronze-pose-v1';
+import { createIdiaPlayer, MODEL_URL, Q_MODEL_URL } from '/episode-one/idia-player.js?v=roof-squat-landing-v2';
 import {
     createIdiaMetalGlints,
     cupidEarringMeshes,

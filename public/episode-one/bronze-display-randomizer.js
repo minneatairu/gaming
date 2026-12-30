@@ -2,7 +2,7 @@
 // Distributes Bronzes naturally across stoops, veranda ledges, cheek walls, plastic chairs,
 // benches, Restitution FM's curved staircase/portico, and visible front edges of intact stall
 // roofs while occasionally arranging 2–4 Bronzes together (as tight clusters or open spreads)
-// on spacious surfaces with strict non-overlap guarantees and multi-directional upright/side poses.
+// on spacious surfaces with strict non-overlap guarantees and upright quarter-turn facings.
 
 export const DISPLAY_SURFACES = Object.freeze([
   'stoop',
@@ -22,9 +22,7 @@ const SURFACE_WEIGHTS = Object.freeze({
   stall_roof: { minRatio: 0.12, maxRatio: 0.22, minCount: 2, maxAbsolute: 6 },
 });
 
-// Maximum tilt from upright vertical (86°): allows upright, angled, and side/back/profile
-// resting poses in every compass direction while strictly preventing upside-down (top-down) poses.
-export const MAX_BRONZE_TILT = 1.50;
+export const MAX_BRONZE_TILT = 0;
 
 // Maximum Bronzes allowed to share a single spacious display surface (cluster or spread).
 export const MAX_GROUP_SIZE = 4;
@@ -35,33 +33,10 @@ export const MAX_GROUP_SIZE = 4;
 export const MIN_BRONZE_CLEARANCE = 0.68;
 
 /**
- * Generates a randomized 3D Bronze orientation in Euler 'YXZ' order.
- * Supports full 360° compass facing and multi-directional tilting/lying poses (left, right,
- * forward, back, diagonal), while strictly guaranteeing local +Y never points downward
- * (worldUp.y = cos(pitch) * cos(roll) === cos(tilt) > 0 — never top-down).
+ * Keeps each Bronze upright while choosing a cardinal 90-degree facing.
  */
 export function randomizeBronzeOrientation(rng = Math.random) {
-  const yaw = rng() * Math.PI * 2;
-  const rollMode = rng();
-  let tilt;
-  if (rollMode < 0.42) {
-    // Upright with subtle organic lean (0° - 12°)
-    tilt = rng() * 0.21;
-  } else if (rollMode < 0.68) {
-    // Angled / tilted against surface (16° - 50°)
-    tilt = 0.28 + rng() * 0.58;
-  } else {
-    // Flipped onto side, cheek, back, or profile (70° - 86°; never inverted/top-down)
-    tilt = 1.22 + rng() * (MAX_BRONZE_TILT - 1.22);
-  }
-  const spin = rng() * Math.PI * 2;
-  const sinTilt = Math.sin(tilt);
-  const cosTilt = Math.cos(tilt);
-  // Closed-form 'YXZ' Euler decomposition for tilting local +Y toward (sinT*cosS, cosT, sinT*sinS):
-  // cos(roll) * cos(pitch) === cos(tilt) >= cos(MAX_BRONZE_TILT) > 0.
-  const roll = -Math.asin(Math.max(-0.998, Math.min(0.998, sinTilt * Math.cos(spin))));
-  const pitch = Math.atan2(sinTilt * Math.sin(spin), cosTilt);
-  return { yaw, pitch, roll };
+  return { yaw: Math.floor(rng() * 4) * Math.PI / 2, pitch: 0, roll: 0 };
 }
 
 function clamp(v, lo, hi) {
@@ -592,7 +567,7 @@ export function selectRandomizedBronzeDisplays(candidates, count, options = {}) 
   }
 
   // Sort along the street from entrance outward so batches populate progressively down Igùn Street,
-  // while keeping randomized surfaces, elevations, sides, and multi-directional upright/side poses.
+  // while keeping randomized surfaces, elevations, sides, and upright quarter-turn facings.
   selected.sort((a, b) => a.lz - b.lz);
   return selected.map(spot => {
     const orientation = randomizeBronzeOrientation(rng);

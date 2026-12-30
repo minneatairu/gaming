@@ -18,26 +18,6 @@ export function createFundPickups(THREE, world, groundLevel, sceneRoot, camera, 
   let sparkleGoldMat = null;
   let sparklePinkMat = null;
 
-  function sanitizeTilt(pitch, roll) {
-    let p = Number.isFinite(pitch) ? pitch : 0;
-    let r = Number.isFinite(roll) ? roll : 0;
-    // Guarantee local +Y never points downward (never top-down / upside-down).
-    const maxAngle = 1.50;
-    p = Math.max(-maxAngle, Math.min(maxAngle, p));
-    r = Math.max(-maxAngle, Math.min(maxAngle, r));
-    if (Math.cos(p) * Math.cos(r) < 0.05) {
-      const mag = Math.hypot(p, r) || 1;
-      const scale = Math.min(1, maxAngle / mag);
-      p *= scale;
-      r *= scale;
-      while (Math.cos(p) * Math.cos(r) < 0.05) {
-        p *= 0.85;
-        r *= 0.85;
-      }
-    }
-    return { pitch: p, roll: r };
-  }
-
   function computeRotatedBounds(sphere, pitch, roll) {
     if (!bronzeHead) {
       return { halfHeight: radius, horizRadius: radius };
@@ -113,12 +93,12 @@ export function createFundPickups(THREE, world, groundLevel, sceneRoot, camera, 
     if (Array.isArray(entry)) {
       const [x, z, y, yaw, surface, reach, rawPitch, rawRoll] = entry;
       const resolvedSurface = typeof surface === 'string' ? surface : (typeof entry.surface === 'string' ? entry.surface : null);
-      const { pitch, roll } = sanitizeTilt(rawPitch ?? entry.pitch, rawRoll ?? entry.roll);
+      const pitch = 0, roll = 0;
       return {
         x,
         z,
         y: Number.isFinite(y) ? y : 0,
-        yaw: Number.isFinite(yaw) ? yaw : null,
+        yaw: Number.isFinite(yaw) ? Math.round(yaw / (Math.PI / 2)) * (Math.PI / 2) : null,
         pitch,
         roll,
         surface: resolvedSurface,
@@ -127,12 +107,12 @@ export function createFundPickups(THREE, world, groundLevel, sceneRoot, camera, 
       };
     }
     const resolvedSurface = typeof entry?.surface === 'string' ? entry.surface : null;
-    const { pitch, roll } = sanitizeTilt(entry?.pitch, entry?.roll);
+    const pitch = 0, roll = 0;
     return {
       x: entry?.x ?? 0,
       z: entry?.z ?? 0,
       y: Number.isFinite(entry?.y) ? entry.y : 0,
-      yaw: Number.isFinite(entry?.yaw) ? entry.yaw : null,
+      yaw: Number.isFinite(entry?.yaw) ? Math.round(entry.yaw / (Math.PI / 2)) * (Math.PI / 2) : null,
       pitch,
       roll,
       surface: resolvedSurface,
@@ -176,7 +156,7 @@ export function createFundPickups(THREE, world, groundLevel, sceneRoot, camera, 
       const placement = parsePlacement(entry);
       const sphere = bronzeHead ? bronzeHead.clone() : new THREE.Mesh(geometry, material);
       if (sphere.rotation) {
-        const yaw = placement.yaw ?? 0;
+        const yaw = placement.yaw ?? ((offset + index) % 4) * Math.PI / 2;
         if (typeof sphere.rotation.set === 'function') {
           sphere.rotation.set(placement.pitch, yaw, placement.roll, 'YXZ');
         } else {

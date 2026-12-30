@@ -3,7 +3,7 @@ import { placeRearParking } from './rear-parking.js';
 import { createCupidTraffic } from './cupid-traffic.js?v=horn-yield-v1';
 import { createStreetPlayer } from './street-player.js?v=stairs-bronze-pose-v1';
 import { createStreetNavigation } from './street-navigation.js?v=veranda-routing-v1';
-import { selectRandomizedBronzeDisplays, toPickupTuple } from './bronze-display-randomizer.js?v=bronze-groups-v1';
+import { selectRandomizedBronzeDisplays, toPickupTuple } from './bronze-display-randomizer.js?v=cardinal-bronzes-v1';
 
 const TICKER_GRID_ROWS = 13;
 const TICKER_BORDER_CELLS = 2;
@@ -79,7 +79,7 @@ function* buildIgunStreet(renderer, groundLevel, scale = 16.0, { transparentSky 
   const vs =
     header +
     vary +
-    `attribute vec3 pos,norm;attribute vec4 col;attribute vec2 tex;uniform vec3 origin,pivot;uniform vec2 yaw,view,pitch,focal,spin;uniform float scale,windTime,windEnabled;uniform vec3 curtainMotion;uniform int mode;
+    `attribute vec3 pos,norm;attribute vec4 col;attribute vec2 tex;uniform vec3 origin,pivot;uniform vec2 yaw,view,pitch,focal,spin;uniform float scale,windTime,windEnabled;uniform vec3 curtainMotion;uniform vec4 canopyPressure;uniform int mode;
 // Each object has its own gust interval, phase, duration and amplitude.
 vec2 gust(float seed){
  float period=14.+19.*fract(seed*7.31+.17);
@@ -106,6 +106,8 @@ if(mode==3){
   deformed.z+=torn*.35*sin(phase+1.8);
  }else{
   deformed.y+=g.x*flex*(.055+.055*sin(g.y*4.2-u*13.+t*4.+col.r*5.))+torn*.48*sin(phase+.9);
+  float contact=1.-smoothstep(0.,canopyPressure.z,distance(pos.xz,canopyPressure.xy));
+  deformed.y-=canopyPressure.w*contact*clamp(flex*3.5,0.,1.);
   deformed.x-=sign(pos.x)*torn*ripple;
   deformed.z+=torn*.35*sin(phase+1.8);
  }
@@ -573,6 +575,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     'scale',
     'windTime',
     'windEnabled',
+    'canopyPressure',
     'curtainMotion',
     'tint',
     'aerialGround',
@@ -3966,6 +3969,8 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     return (((i * 137 + 59) % 997) + 0.5) / 997;
   }
   let windTime = 0;
+  const canopyPressure = [0, 0, 0.75, 0];
+  let canopyPressureSpeed = 0;
   function* makeWires() {
     let out = [];
     for (let i = 0; i < cables.length; i++) {
@@ -7958,6 +7963,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     gl.uniform2f(U.focal, projection[0], projection[5]);
     gl.uniform4f(U.occludeFocus, occludeFocus[0], occludeFocus[1], occludeFocus[2], occludeFocus[3]);
     gl.uniform4f(U.occludeBounds, occludeBounds[0], occludeBounds[1], occludeBounds[2], occludeBounds[3]);
+    gl.uniform4f(U.canopyPressure, canopyPressure[0], canopyPressure[1], canopyPressure[2], canopyPressure[3]);
     for (const [k, v] of Object.entries({
       amb: nepa ? 0.2 : settings.ambient,
       street: nepa ? 0 : settings.street,
@@ -9697,6 +9703,22 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     const now = performance.now();
     const dt = Math.min(0.1, (now - (lastTime ?? now)) / 1000);
     lastTime = now;
+    let pressureTarget = 0;
+    const contactStall = player.stallRoof?.stall;
+    if (actor && contactStall && !reduced) {
+      const x = actor.x / scale;
+      const z = entranceZ - actor.z / scale;
+      const t = (Math.abs(x) - 6.3) / 1.84;
+      const u = (z - contactStall.z) / (contactStall.w * 1.1) + 0.5;
+      if (t > 0.08 && t < 0.92 && u > 0.08 && u < 0.92) {
+        canopyPressure[0] = x;
+        canopyPressure[1] = z;
+        pressureTarget = 0.14;
+      }
+    }
+    const pressureStep = Math.min(dt, 0.05);
+    canopyPressureSpeed += ((pressureTarget - canopyPressure[3]) * 100 - canopyPressureSpeed * 18) * pressureStep;
+    canopyPressure[3] = Math.max(0, canopyPressure[3] + canopyPressureSpeed * pressureStep);
     camera.updateMatrixWorld();
     const m = camera.matrixWorld.elements;
     projection = camera.projectionMatrix.elements;

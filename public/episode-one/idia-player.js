@@ -194,33 +194,6 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
   const entranceOrbitPos = new THREE.Vector3();
   const entranceOrbitTarget = new THREE.Vector3();
   const shoeBounds = new THREE.Box3();
-  const shoeSoleSamples = new WeakMap();
-  const shoeSolePoint = new THREE.Vector3();
-  function soleSamples(part) {
-    if (shoeSoleSamples.has(part)) return shoeSoleSamples.get(part);
-    const position = part.geometry?.attributes?.position;
-    if (!position?.count || typeof part.getVertexPosition !== 'function') {
-      shoeSoleSamples.set(part, null);
-      return null;
-    }
-    part.geometry.computeBoundingBox();
-    const box = part.geometry.boundingBox;
-    const low = Array(16).fill(null);
-    const high = Array(16).fill(null);
-    const width = Math.max(0.0001, box.max.x - box.min.x);
-    const depth = Math.max(0.0001, box.max.z - box.min.z);
-    for (let i = 0; i < position.count; i++) {
-      const x = position.getX(i), y = position.getY(i), z = position.getZ(i);
-      const column = Math.min(3, Math.floor((x - box.min.x) / width * 4));
-      const row = Math.min(3, Math.floor((z - box.min.z) / depth * 4));
-      const slot = row * 4 + column;
-      if (!low[slot] || y < low[slot].y) low[slot] = { index: i, y };
-      if (!high[slot] || y > high[slot].y) high[slot] = { index: i, y };
-    }
-    const samples = [...new Set([...low, ...high].filter(Boolean).map(item => item.index))];
-    shoeSoleSamples.set(part, samples);
-    return samples;
-  }
   let loadPromise;
   let loadPercent = null;
   let requested = false;
@@ -1010,14 +983,14 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
     const roofIsIdle = !motion.airborne && !motion.climbing && !landed &&
       !character.jumpPose?.recovering && !character.jumpPose?.seated &&
       !character.jumpPose?.seatSelected && !toggleSeat && !approachingSeat &&
-      !steering && distance < .001 && levitationBlend < .2;
-    const idleSquat = roofIdle.update(step, player.ride, roofIsIdle, steering || distance >= .001 || landed,
+      !steering && levitationBlend < .2;
+    const idleSquat = roofIdle.update(step, player.ride, roofIsIdle, !landed && steering,
       () => character.variant === 'B' && motion.canReclineOnRoof());
     squatPose?.update({
       delta: step,
       squatting: Boolean(player.ride) && idleSquat,
       reclined: roofIdle.reclining,
-      moving: steering || distance > .001,
+      moving: steering,
       urgent: motion.airborne || hopped || motion.climbing,
       reducedMotion: reducedMotion(),
     });
@@ -1182,25 +1155,10 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
     if (shoes.length || character.variant === 'Q') {
       const floorY = root.getWorldPosition(followTarget).y;
       root.updateMatrixWorld(true);
-      let soleY = Infinity;
-      if (shoes.length) {
-        for (const part of shoes) {
-          const samples = soleSamples(part);
-          if (!samples) continue;
-          for (const index of samples) {
-            part.getVertexPosition(index, shoeSolePoint);
-            part.localToWorld(shoeSolePoint);
-            soleY = Math.min(soleY, shoeSolePoint.y);
-          }
-        }
-      }
-      if (!Number.isFinite(soleY)) {
-        shoeBounds.makeEmpty();
-        for (const part of shoes.length ? shoes : [visual]) shoeBounds.expandByObject(part, true);
-        soleY = shoeBounds.min.y;
-      }
-      if (Number.isFinite(soleY)) {
-        const soleAtBaseHeight = soleY - (visual.position.y - baseVisualY);
+      shoeBounds.makeEmpty();
+      for (const part of shoes.length ? shoes : [visual]) shoeBounds.expandByObject(part, true);
+      if (!shoeBounds.isEmpty()) {
+        const soleAtBaseHeight = shoeBounds.min.y - (visual.position.y - baseVisualY);
         lift = floorY + SHOE_CLEARANCE - soleAtBaseHeight;
       }
     }
