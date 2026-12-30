@@ -68,6 +68,7 @@ export function createCupidEncirclementAudio(getAudio, { random = Math.random } 
   let cheerCountdown = 0;
   let voiceCursor = 0;
   let loopCount = 0;
+  let soloBarkCountdown = 0;
 
   function getNoiseBuffer(ctx) {
     let buffer = noiseBuffers.get(ctx);
@@ -729,8 +730,50 @@ export function createCupidEncirclementAudio(getAudio, { random = Math.random } 
     }
   }
 
+  // Short, rough formant bursts for a solitary CUPID confronting Venus. They
+  // use the same master output as the ring and never start a looping source.
+  function updateSolo({ active = false, dt = 0 } = {}) {
+    const { context: ctx, output, enabled } = getAudio?.() ?? {};
+    if (!active || !enabled || ctx?.state !== 'running' || !output) {
+      soloBarkCountdown = 0;
+      return;
+    }
+    soloBarkCountdown -= Math.min(Math.max(dt, 0), 0.1);
+    if (soloBarkCountdown > 0) return;
+    const now = ctx.currentTime;
+    const length = 0.19;
+    const growl = ctx.createOscillator();
+    const rasp = ctx.createOscillator();
+    const filter = ctx.createBiquadFilter();
+    const gain = ctx.createGain();
+    growl.type = 'sawtooth';
+    rasp.type = 'triangle';
+    growl.frequency.setValueAtTime(185, now);
+    growl.frequency.exponentialRampToValueAtTime(92, now + length);
+    rasp.frequency.setValueAtTime(310, now);
+    rasp.frequency.exponentialRampToValueAtTime(145, now + length);
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(680, now);
+    filter.frequency.exponentialRampToValueAtTime(360, now + length);
+    filter.Q.value = 1.4;
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(0.075, now + 0.025);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + length);
+    growl.connect(filter);
+    rasp.connect(filter);
+    filter.connect(gain).connect(output);
+    trackNode(growl, () => { try { filter.disconnect(); gain.disconnect(); } catch {} });
+    trackNode(rasp);
+    growl.start(now);
+    rasp.start(now);
+    growl.stop(now + length + 0.01);
+    rasp.stop(now + length + 0.01);
+    soloBarkCountdown = 0.38 + random() * 0.25;
+  }
+
   return {
     update,
+    updateSolo,
     stop,
     playScatter,
     playSad,

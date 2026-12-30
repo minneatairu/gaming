@@ -3396,6 +3396,10 @@ body[data-pause-menu="open"] :is(
     opacity: 1;
     pointer-events: auto;
 }
+body:has(#title-scene-settings[open]) .title-footer-links {
+    opacity: 0;
+    pointer-events: none;
+}
 .title-footer-link {
     display: inline-flex;
     align-items: center;

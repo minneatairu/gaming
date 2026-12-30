@@ -132,7 +132,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!preparing || preparedScene.current) return;
-    const baseUrl = '/episode-one.js?v=cupid-intervention-v3';
+    const baseUrl = '/episode-one.js?v=solo-cupid-blocker-v1';
     const baseBackoffMs = [1200, 2600, 5000, 9000, 14000];
     const rateLimitBackoffMs = [3000, 6000, 10000, 15000, 20000];
 
@@ -995,7 +995,9 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
     const dialog = document.getElementById('title-scene-settings') as HTMLDialogElement | null;
     if (!dialog || dialog.open) return;
     dialog.addEventListener('close', () => {
-      trigger?.focus({ preventScroll: true });
+      // The footer links are excluded from title start keys. Restore focus to
+      // the Start prompt so the next keyboard/controller action works at once.
+      (document.getElementById('title-play') ?? trigger)?.focus({ preventScroll: true });
     }, { once: true });
     dialog.showModal();
     dialog.querySelector<HTMLButtonElement>(`#title-unified-tab-${section}`)?.click();

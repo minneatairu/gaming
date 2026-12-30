@@ -15,8 +15,8 @@ import { createNotifications } from '/episode-one/notifications.js?v=separate-ma
 import { createBehaviorCoach } from '/episode-one/behavior-coach.js?v=radio-copy-v1';
 import { createMissionGuidance } from '/episode-one/mission-guidance.js?v=quadrupedal-clinic-v1';
 import { createCharacterContacts } from '/episode-one/character-contacts.js?v=seated-blockade-v1';
-import { createCupidEncirclement } from '/episode-one/cupid-encirclement.js?v=active-cupids-v1';
-import { createCupidEncirclementAudio } from '/episode-one/cupid-encirclement-audio.js?v=restitution-fm-v4';
+import { createCupidEncirclement } from '/episode-one/cupid-encirclement.js?v=solo-blocker-v1';
+import { createCupidEncirclementAudio } from '/episode-one/cupid-encirclement-audio.js?v=solo-bark-v1';
 import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js?v=powered-intro-v1';
 import { createStreetAudio } from '/episode-one/street-audio.js';
 import { publishRestitutionPaPose } from '/episode-one/restitution-pa-audio.js?v=restitution-pa-v1';
@@ -2026,6 +2026,15 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
                 this.model = model;
                 this.mixer = mixer;
                 this.walkAction = walkAction;
+                this.soloBarking = false;
+                this.soloHeadTime = 0;
+                this.soloHeadBone = null;
+                this.soloHeadBase = null;
+                model.traverse(node => {
+                    if (!this.soloHeadBone && node.isBone && /^(?:mixamorig\d*|def|bip01)?headx?$/i.test(node.name.replace(/[^a-z0-9]/gi, ''))) {
+                        this.soloHeadBone = node;
+                    }
+                });
                 
                 this.id = id;
                 this.groupPatternTarget = false;
@@ -2117,6 +2126,22 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
                 this.targetProgressDistance = Infinity;
             }
 
+            updateSoloHead(delta) {
+                const head = this.soloHeadBone;
+                if (!head) return;
+                if (!this.soloBarking) {
+                    if (this.soloHeadBase) head.rotation.copy(this.soloHeadBase);
+                    this.soloHeadBase = null;
+                    this.soloHeadTime = 0;
+                    return;
+                }
+                if (!this.soloHeadBase) this.soloHeadBase = head.rotation.clone();
+                this.soloHeadTime += delta;
+                const beat = this.soloHeadTime * 18;
+                head.rotation.y = this.soloHeadBase.y + Math.sin(beat) * 0.32;
+                head.rotation.x = this.soloHeadBase.x + Math.sin(beat * 0.55) * 0.11;
+            }
+
             update(delta, allGuards = [], viewerIdle = false) {
                 if (!this.model) return;
                 
@@ -2155,6 +2180,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
                 if (this.mixer) {
                     this.mixer.update(delta);
                 }
+                this.updateSoloHead(delta);
 
                 this.trafficYieldSeconds = Math.max(0, (this.trafficYieldSeconds ?? 0) - delta);
                 if (this.walkAction) this.walkAction.paused = Boolean(this.holdingPosition || viewerIdle || this.trafficYieldSeconds > 0);
@@ -4676,6 +4702,10 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
                 dt: Math.min(delta, 0.1),
                 guardCount: encirclement.count,
                 reducedMotion: settings.reduced,
+            });
+            cupidRingAudio.updateSolo({
+                active: encirclement.isSoloBlocking() && !isPaused && !isInfoModalOpen(),
+                dt: Math.min(delta, 0.1),
             });
             if (!tutorial.suspended && !encirclement.isActive() && !encirclement.isHarassing()) updateOrangeGroupFormation(delta);
             if (navigationCrowd) navigationCrowd.update(Math.min(delta, 0.1));

@@ -849,6 +849,7 @@ export function createCupidEncirclement({
   let phase = 'patrol'; // 'patrol' | 'converging' | 'encircling' | 'scattering'
   let mode = 'venus'; // 'venus' (trap Venus inside) | 'item' (proactively encircle & block a Bronze)
   let harassing = false;
+  let soloBlocking = false;
   let observingCount = 0;
   let cooldown = 1.6;
   let proactiveCooldown = 2.4;
@@ -910,6 +911,7 @@ export function createCupidEncirclement({
       g.observingVenus = false;
       g.passiveYieldTarget = null;
       g.encircleHop = 0;
+      g.soloBarking = false;
     }
     ringGuards = [];
     ringAnchorAngles = [];
@@ -922,6 +924,7 @@ export function createCupidEncirclement({
     phase = 'patrol';
     mode = 'venus';
     harassing = false;
+    soloBlocking = false;
     observingCount = 0;
     cooldown = 2.5;
     proactiveCooldown = 1.6;
@@ -1692,6 +1695,66 @@ export function createCupidEncirclement({
   } = {}) {
     const dt = Math.min(Math.max(delta || 0, 0), 0.1);
     const available = eligibleGuards(guards);
+    soloBlocking = false;
+    for (const g of guards) g.soloBarking = false;
+
+    // A lone CUPID cannot make a ring. Intercept Venus on the approach to a
+    // Bronze instead, and keep retargeting as she changes direction.
+    if (active && !viewerIdle && venusPos && venusHasWalked && !venusRiding &&
+        venusVariant !== 'walker' && venusVariant !== 'mother' && available.length === 1) {
+      if (phase !== 'patrol') {
+        clearGuardFlags(guards);
+        phase = 'patrol';
+      }
+      const g = available[0];
+      const ball = findPriorityBall(venusPos, balls);
+      const guardDistance = Math.hypot(g.model.position.x - venusPos.x, g.model.position.z - venusPos.z);
+      const defendingBall = ball && ball.dist <= harassRange &&
+        !(ball.id === defendedBallId && defendedBallTimer > 0);
+      if (defendingBall || guardDistance < 36 * worldRangeScale) {
+        const vx = prevVenusPos ? venusPos.x - prevVenusPos.x : 0;
+        const vz = prevVenusPos ? venusPos.z - prevVenusPos.z : 0;
+        const moving = Math.hypot(vx, vz) > 0.015;
+        const dx = defendingBall ? ball.x - venusPos.x : moving ? vx : venusPos.x - g.model.position.x;
+        const dz = defendingBall ? ball.z - venusPos.z : moving ? vz : venusPos.z - g.model.position.z;
+        const distance = Math.max(0.001, Math.hypot(dx, dz));
+        const lead = defendingBall ? Math.min(8, Math.max(3.8, distance * 0.36)) : 5.5;
+        const desired = { x: venusPos.x + dx / distance * lead, z: venusPos.z + dz / distance * lead };
+        const target = canWalkStatic(desired, g.model.position)
+          ? desired
+          : walkableSlotPoint(venusPos.x, venusPos.z, Math.atan2(dz, dx),
+              ITEM_GUARD_FRONT_DIST, 8, g.model.position);
+        const gap = Math.hypot(target.x - g.model.position.x, target.z - g.model.position.z);
+        const faceVenus = Math.atan2(venusPos.x - g.model.position.x, venusPos.z - g.model.position.z);
+        g.encirclementManaged = true;
+        g.holdingPosition = gap < 1.6;
+        if (g.holdingPosition) {
+          g.currentWalkSpeed = 0;
+          g.model.rotation.y += normalizeAngle(faceVenus - g.model.rotation.y) * (1 - Math.exp(-7 * dt));
+          g.navAgent?.teleport(g.model.position);
+          g.navRequestedTarget = null;
+        } else {
+          const speed = clamp(gap * 2.5, 18, 32);
+          g.currentWalkSpeed = speed;
+          moveGuardToward(g, target, speed, dt, gap < 5 ? faceVenus : null);
+        }
+        g.soloBarking = guardDistance < 18 * worldRangeScale;
+        harassing = true;
+        soloBlocking = g.soloBarking;
+      } else {
+        g.encirclementManaged = false;
+        g.holdingPosition = false;
+        harassing = false;
+      }
+      observingCount = 0;
+      defendedBallTimer = Math.max(0, defendedBallTimer - dt);
+      if (defendedBallTimer === 0) defendedBallId = null;
+      prevVenusPos = { x: venusPos.x, z: venusPos.z };
+      visuals?.updateVisuals({ active: false, phase, mode, cx: ringCenter.x, cz: ringCenter.z,
+        groundY: ringGroundY, radius: ringRadius, orbitPhase, ringTime, ringGuards,
+        reducedMotion, dt, showVisuals: false, venusPos, venusLevitation });
+      return phase;
+    }
 
     // If gameplay isn't active, Venus is Giant ('walker') or disguised as Chameleon ('mother'),
     // viewer is idle, or fewer than 2 Cupids exist, stand down cleanly.
@@ -1701,6 +1764,7 @@ export function createCupidEncirclement({
 
     if (!canOperate) {
       harassing = false;
+      soloBlocking = false;
       observingCount = 0;
       if (phase === 'encircling' && (venusVariant === 'walker' || disguised)) {
         triggerScatter(guards, disguised ? 'chameleon' : 'giant');
@@ -1762,7 +1826,7 @@ export function createCupidEncirclement({
         const avgGuardToVenus = available.reduce((s, g) => s + Math.hypot(g.model.position.x - venusPos.x, g.model.position.z - venusPos.z), 0) / available.length;
         const cupidsAtBallAhead = priorityBall.dist >= switchBallThreshold && avgGuardToBall < avgGuardToVenus;
         const itemRollThreshold = cupidsAtBallAhead ? 0.72 : (1 - PROACTIVE_INTERCEPT_ITEM_CHANCE);
-        const preferItemBlock = priorityBall.dist >= itemRingClearance && random() >= itemRollThreshold;
+        const preferItemBlock = available.length > 2 && priorityBall.dist >= itemRingClearance && random() >= itemRollThreshold;
         if (preferItemBlock) {
           const preferredAngle = Math.atan2(venusPos.z - priorityBall.z, venusPos.x - priorityBall.x);
           const blockerCount = Math.min(available.length, MAX_ITEM_BLOCKERS);
@@ -1831,7 +1895,7 @@ export function createCupidEncirclement({
 
       // 2. Proactive item-blocking: even before Venus gets close to an auction item,
       // Cupids sometimes run ahead and guard a valid Bronze to deter her.
-      if (!started && cooldown <= 0 && proactiveCooldown <= 0) {
+      if (!started && available.length > 2 && cooldown <= 0 && proactiveCooldown <= 0) {
         const proactiveBall = findProactiveBall(venusPos, balls, available);
         if (proactiveBall) {
           const preferredAngle = Math.atan2(venusPos.z - proactiveBall.z, venusPos.x - proactiveBall.x);
@@ -2643,6 +2707,10 @@ export function createCupidEncirclement({
     return harassing;
   }
 
+  function isSoloBlocking() {
+    return soloBlocking;
+  }
+
   function isAlert() {
     return phase !== 'patrol' || harassing;
   }
@@ -2657,6 +2725,8 @@ export function createCupidEncirclement({
       defendedBallTimer = DEFENDED_BALL_GRACE;
     }
     harassing = false;
+    soloBlocking = false;
+    for (const g of guards) g.soloBarking = false;
     observingCount = 0;
     if (phase === 'encircling') {
       triggerScatter(guards, 'collected');
@@ -2693,6 +2763,7 @@ export function createCupidEncirclement({
     shouldBoostJump,
     isActive,
     isHarassing,
+    isSoloBlocking,
     isAlert,
     isObserving,
     dispose,
