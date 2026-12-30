@@ -6387,6 +6387,13 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     }
     return true;
   }
+  function extractionDepartureClear(v, route) {
+    for (let d = 0.75; d <= Math.min(6, route.total); d += 0.75) {
+      const p = sample(route, d);
+      if (occupied(v, p.x, p.z, p.a, 0.12)) return false;
+    }
+    return true;
+  }
   function planExtractionRoute(v, goal = extractionTarget) {
     if (!goal) return;
     const side = goal.x < 0 ? -1 : 1;
@@ -6403,16 +6410,21 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     const routeLanes = needsTurn ? lanes.filter(lane => lane * (Math.sign(v.x) || 1) < -1 && Math.abs(lane - v.x) > 3.5) : lanes;
     for (const lane of routeLanes) {
       const targetZ = v.departing ? v.exitZ : C(goal.z + headingDir * 7, 14, 118);
+      const departureWeave = v.departing && v.detourIndex > 0 && !needsTurn && Math.abs(lane - v.x) > 0.4;
       const points = needsTurn
         ? [[v.x, v.z], [forward.x, forward.z],
             [v.x - Math.sin(v.a) * turnDepth * 0.7, v.z - Math.cos(v.a) * turnDepth * 0.7],
             [lane, v.z + v.dir * turnDepth], [lane, targetZ]]
+        : departureWeave
+          ? [[v.x, v.z], [v.x + (lane - v.x) * 0.55, v.z + v.dir * 1.5],
+              [lane, v.z + v.dir * 4.5], [lane, targetZ]]
         : [[v.x, v.z], [forward.x, forward.z], [lane, v.z + v.dir * 7], [lane, targetZ]];
       const distinct = points.filter((point, index) => index === 0 ||
         Math.hypot(point[0] - points[index - 1][0], point[1] - points[index - 1][1]) > 0.5);
       if (distinct.length < 2) continue;
       const route = path(distinct, 2.1);
-      if (route.total < 4 || !extractionRouteClear(route)) continue;
+      if (route.total < 4 || !extractionRouteClear(route) ||
+          (v.departing && v.detourIndex > 0 && !extractionDepartureClear(v, route))) continue;
       v.path = route;
       v.routeGoal = { x: goal.x, z: goal.z };
       v.planDelay = 0.65;
@@ -6453,19 +6465,23 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     const bend = Math.abs(angle(look.a - current.a));
     let targetSpeed = C(7.3 - bend * 4.4, 2.2, 7.3);
     targetSpeed = Math.min(targetSpeed, Math.sqrt(Math.max(0, route.total - route.s) * 4) + 1.1);
+    let blockedAhead = false;
     for (let d = 1; d < Math.max(4, v.v * 1.25 + 2); d += 0.75) {
       const ahead = sample(route, Math.min(route.total, route.s + d));
       if (occupied(v, ahead.x, ahead.z, ahead.a, 0.35)) {
+        blockedAhead = true;
         targetSpeed = Math.min(targetSpeed, Math.sqrt(Math.max(0, d - 1.3) * 3.6));
         break;
       }
     }
     v.v += C(targetSpeed - v.v, -5.2 * dt, 2.7 * dt);
+    if (blockedAhead && targetSpeed < 0.75 && v.v < 0.75) v.blockedFor += dt;
+    else v.blockedFor = Math.max(0, v.blockedFor - dt);
     const nextS = Math.min(route.total, route.s + v.v * dt);
     const next = sample(route, nextS);
     if (occupied(v, next.x, next.z, next.a, 0.18)) {
       v.v = Math.max(0, v.v - 6 * dt);
-      v.blockedFor += dt;
+      if (!blockedAhead || targetSpeed >= 0.75) v.blockedFor += dt;
       return;
     }
     const turn = angle(next.a - v.a);
@@ -6474,7 +6490,6 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     v.dir = Math.cos(v.a) < 0 ? 1 : -1;
     v.travel += nextS - route.s;
     route.s = nextS;
-    v.blockedFor = Math.max(0, v.blockedFor - dt);
     if (v.departing && Math.abs(v.z - v.exitZ) < 1.2) v.exitReached = true;
   }
   function local(p, v) {
@@ -8516,11 +8531,9 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     for (let i = 0; i < steps; i++) {
       updateDepartureSignals(dt / steps, reduced);
       if (!reduced || nepa || departureSignals.size || traffic.some(vehicle => vehicle.retire)) update(dt / steps);
-      if (!reduced) {
-        advanceExtractionMotorcycle(dt / steps);
-        for (const bike of departingExtractionBikes) {
-          advanceExtractionMotorcycle(dt / steps, bike, { x: bike.exitX, z: bike.exitZ, onRoof: false });
-        }
+      advanceExtractionMotorcycle(dt / steps);
+      for (const bike of departingExtractionBikes) {
+        advanceExtractionMotorcycle(dt / steps, bike, { x: bike.exitX, z: bike.exitZ, onRoof: false });
       }
       if (actor && dt > 0 && !cinematic) {
         followWithCollectionVehicle(dt / steps);
