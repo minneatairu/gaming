@@ -128,6 +128,8 @@ export function poseMotorcycleRider(THREE, root, model, fit, unit) {
   const neckRest = neck?.quaternion.clone();
   const localTarget = vec();
   const up = vec(0, 1);
+  const ridingBase = saved.map(([bone]) => [bone, bone.position.clone(), bone.quaternion.clone()]);
+  let stuntTime = 0, rise = 0;
   let seatedBones;
   const restore = () => {
     for (const [mesh, cull] of skinned) mesh.frustumCulled = cull;
@@ -155,6 +157,37 @@ export function poseMotorcycleRider(THREE, root, model, fit, unit) {
     const worldUp = up.clone().applyQuaternion(root.getWorldQuaternion(quat()));
     rotate(neck, quat().setFromAxisAngle(worldUp, yaw * .40));
     rotate(head, quat().setFromAxisAngle(worldUp, yaw * .60));
+  };
+  restore.stunt = (dt, target, receiver, intensity, acceleration, caught = false) => {
+    for (const [bone, position, rotation] of ridingBase) {
+      bone.position.copy(position); bone.quaternion.copy(rotation);
+    }
+    stuntTime += Math.min(.05, dt);
+    const pulse = Math.pow(Math.max(0, Math.sin(stuntTime * 4)), 4);
+    const desired = caught ? .04 : intensity * (receiver ? .12 + pulse * .16 : .13);
+    rise += (desired - rise) * (1 - Math.exp(-9 * dt));
+    root.updateWorldMatrix(true, true);
+    const frame = root.getWorldQuaternion(quat());
+    const hip = world(pelvis).add(vec(0, rise * unit, 0).applyQuaternion(frame));
+    pelvis.position.copy(pelvis.parent.worldToLocal(hip));
+    const direction = root.worldToLocal(target.clone());
+    const turn = THREE.MathUtils.clamp(Math.atan2(direction.x, direction.z), -1.35, 1.35) * intensity;
+    for (const name of ['spine01x', 'spine02x', 'spine03x']) {
+      const bone = bones.get(name);
+      if (!bone) continue;
+      rotate(bone, quat().setFromAxisAngle(vec(0, 1, 0).applyQuaternion(frame), turn * (receiver ? .28 : .08)));
+      rotate(bone, quat().setFromAxisAngle(vec(1, 0, 0).applyQuaternion(frame), THREE.MathUtils.clamp(acceleration * .001, -.14, .16) / 3));
+    }
+    for (const [suffix, side] of [['l', 1], ['r', -1]]) {
+      const part = name => bones.get(name + suffix);
+      reach(part('thighstretch'), part('legstretch'), part('foot'),
+        anchor([side * fit.peg[0], fit.peg[1] + .055, fit.peg[2] - .02]), vec(side * .45, 0, 1).applyQuaternion(frame));
+      const grip = receiver && !caught
+        ? [side * (.23 + intensity * .25) + Math.sin(turn) * .22, fit.grip[1] + intensity * (.18 + pulse * .24), fit.grip[2] + Math.cos(turn) * intensity * .25]
+        : [side * fit.grip[0], fit.grip[1], fit.grip[2]];
+      reach(part('armstretch'), part('forearmstretch'), part('hand'), anchor(grip), vec(side, -.25, -.4).applyQuaternion(frame));
+    }
+    restore.lookAt(target, intensity);
   };
   return restore;
 }

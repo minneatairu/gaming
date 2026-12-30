@@ -1722,7 +1722,9 @@ export function createStreetPlayer({
           const distance = Math.hypot(targetX - player.x, along - player.z);
           if (distance > maxDistance) continue;
           const legsX = edgeX - sr.side * legClearDist;
-          if (!clear(legsX, along, .04)) continue;
+          // The legs hang beside an elevated canopy. Ground-level navigation
+          // obstacles (posts, chairs, stalls) do not occupy that leg space.
+          if (roofOverlap(legsX, along, stallRoofHeight(sr, edgeX, along) - .55) > 0) continue;
           const rank = distance - .12; // Slight natural preference for facing out over the street.
           if (rank >= bestRank) continue;
           const edgeY = stallRoofHeight(sr, edgeX, along);
@@ -1766,7 +1768,7 @@ export function createStreetPlayer({
             const distance = Math.hypot(alongX - player.x, targetZ - player.z);
             if (distance > maxDistance || distance >= bestRank) continue;
             const legsZ = edgeZ + zDir * legClearDist;
-            if (!clear(alongX, legsZ, .04)) continue;
+            if (roofOverlap(alongX, legsZ, stallRoofHeight(sr, alongX, edgeZ) - .55) > 0) continue;
             if (stallRoofs.some(other => other !== sr && onStallRoof(other, alongX, legsZ))) continue;
             const edgeY = stallRoofHeight(sr, alongX, edgeZ);
             const supportZ = edgeZ - zDir * Math.min(height * .82, length * .55);

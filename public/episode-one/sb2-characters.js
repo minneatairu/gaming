@@ -1108,6 +1108,7 @@ export function createSb2Ensemble({
       setAnimation,
       setMotorcyclePose,
       lookFromMotorcycle: (target, weight) => restoreRidePose?.lookAt?.(target, weight),
+      stuntOnMotorcycle: (...args) => restoreRidePose?.stunt?.(...args),
       getMotorcycleLegLength,
       setPosition,
       setRotationY,
