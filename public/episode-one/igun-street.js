@@ -2964,7 +2964,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     if (shouldYield()) yield;
     umbrella(entranceUmbrellaSpecs[i], i);
   }
-  const chairScale = 1.16, chairHeightScale = .91;
+  const chairScale = 1.24, chairHeightScale = .91, chairLegLift = .11;
   const chairSeats = [];
   function moldedPlasticChair(x, z, yaw, color, lift, condition) {
     const cos = Math.cos(yaw), sin = Math.sin(yaw);
@@ -2978,7 +2978,8 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
         v -= .65 * back;
         y *= .56;
       }
-      return [chairScale * (u * cos + v * sin), chairHeightScale * y, chairScale * (v * cos - u * sin)];
+      const raisedY = chairHeightScale * y + chairLegLift * Math.min(1, Math.max(0, y / .395));
+      return [chairScale * (u * cos + v * sin), raisedY, chairScale * (v * cos - u * sin)];
     }
     const panel = (points, tone = 1) => face(points.map(transform), shade(color, tone));
     function shell(rows) {
@@ -8777,8 +8778,8 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     nearbyChair,
     spawn,
     scale,
-    // The upright chair's crown is 0.916 street units above its feet.
-    chairHeight: chairHeightScale * 0.916 * scale,
+    // Keep the reported crown height aligned with the longer molded legs.
+    chairHeight: (chairHeightScale * 0.916 + chairLegLift) * scale,
     entranceZ,
     get vehicles() {
       return traffic;

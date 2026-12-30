@@ -29,9 +29,9 @@ const glossary = [
   ['Keke', 'Commercial motorized tricycle'],
 ] as const;
 
-export function AboutContent({ onReplay, embedded = false }: { onReplay?: () => void; embedded?: boolean }) {
+export function AboutContent({ onReplay, embedded = false, idPrefix }: { onReplay?: () => void; embedded?: boolean; idPrefix?: string }) {
   const [active, setActive] = useState(0);
-  const prefix = embedded ? 'unified-about' : 'about';
+  const prefix = idPrefix ?? (embedded ? 'unified-about' : 'about');
   return <>
     <div className={s.editorialLayout}>
       <nav className={s.editorialTabs} role="tablist" aria-label="About sections" aria-orientation="vertical">

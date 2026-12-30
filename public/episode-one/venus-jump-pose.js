@@ -715,7 +715,8 @@ export function createVenusJumpPose(THREE, root, visual, { random = Math.random 
           const hip = root.worldToLocal(chain.thigh.getWorldPosition(v()));
           const knee = root.worldToLocal(chain.shin.getWorldPosition(v()));
           const thighLength = hip.distanceTo(knee);
-          const sideIndex = lateral.dot(hip.sub(center)) < 0 ? 0 : 1;
+          const armRoot = root.worldToLocal(chain.arm.getWorldPosition(v()));
+          const sideIndex = lateral.dot((seat.chair ? armRoot : hip).sub(center)) < 0 ? 0 : 1;
           const side = lateral.clone().multiplyScalar(sideIndex === 0 ? -1 : 1);
           const palm = root.worldToLocal(seat.handSupports[sideIndex].clone());
           const striking = chain === knockingArm;
@@ -724,7 +725,7 @@ export function createVenusJumpPose(THREE, root, visual, { random = Math.random 
           const wrist = palm.clone().addScaledVector(fingers, -thighLength * .09);
           // Put the palm over its contact marker with enough height for its thickness.
           wrist.y += thighLength * (.09 + (striking ? roofKnockLift(knock.time) : 0));
-          const lapWeight = crossKeepHandsOnRoof ? 0 : clamp01((crossWeight - .45) / .55) * (1 - stretch);
+          const lapWeight = seat.chair || crossKeepHandsOnRoof ? 0 : clamp01((crossWeight - .45) / .55) * (1 - stretch);
           if (lapWeight > 0) {
             const raised = chains[crossedLeg];
             const thigh = root.worldToLocal(raised.thigh.getWorldPosition(v()));

@@ -1007,14 +1007,14 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
   }, [beginReplay]);
 
   const openTitleModal = useCallback((section: 'GUIDE' | 'ABOUT', trigger: HTMLButtonElement | null) => {
-    const dialog = document.getElementById('scene-settings') as HTMLDialogElement | null;
+    const dialog = document.getElementById('title-scene-settings') as HTMLDialogElement | null;
     if (!dialog || dialog.open) return;
     dialog.addEventListener('close', () => {
       trigger?.focus({ preventScroll: true });
     }, { once: true });
     dialog.showModal();
-    dialog.querySelector<HTMLButtonElement>(`#unified-tab-${section}`)?.click();
-    dialog.querySelector<HTMLButtonElement>(`#unified-tab-${section}`)?.focus({ preventScroll: true });
+    dialog.querySelector<HTMLButtonElement>(`#title-unified-tab-${section}`)?.click();
+    dialog.querySelector<HTMLButtonElement>(`#title-unified-tab-${section}`)?.focus({ preventScroll: true });
   }, []);
 
   const exitReplay = useCallback(() => {

@@ -786,6 +786,7 @@ export function createTacticalMap({
 
   function renderControlStrip() {
     if (!controlsStrip) return;
+    controlsStrip.dataset.inputMode = inputMode;
     // Recenter and Overview remain visible controls in the map header.
     const list = (inputMode === 'gamepad' ? CONTROL_HINTS.gamepad : CONTROL_HINTS.keyboard)
       .filter(hint => !['recenter', 'reset'].includes(hint.action));
