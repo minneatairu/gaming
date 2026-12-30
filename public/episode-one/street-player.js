@@ -151,6 +151,7 @@ export function createStreetPlayer({
     };
   }
   function onVehicleRoof(v, x, z) {
+    if (v.extractionBike) return false;
     const [u, w] = roofLocal(v, x, z);
     const { minU, maxU, minW, maxW } = roofBounds(v);
     return u >= minU && u <= maxU && w >= minW && w <= maxW;

@@ -20,7 +20,7 @@ import { createCupidEncirclementAudio } from '/episode-one/cupid-encirclement-au
 import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js?v=powered-intro-v1';
 import { createStreetAudio } from '/episode-one/street-audio.js';
 import { publishRestitutionPaPose } from '/episode-one/restitution-pa-audio.js?v=restitution-pa-v1';
-import { createIgunStreet } from '/episode-one/igun-street.js?v=aged-radio-sign-v1';
+import { createIgunStreet } from '/episode-one/igun-street.js?v=extraction-bike-v1';
 import { attachMinimapCartography, computeWaypointEdgeIndicator } from '/episode-one/minimap-cartography.js?v=font-restored-v1';
 import { createTacticalMap } from '/episode-one/tactical-map.js?v=centered-pause-v2';
 import { createHeelClick } from '/episode-one/heel-click.js?v=foot-contacts-v2';
@@ -880,6 +880,39 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
         const groundSize = 240;
         const planeGeometry = new THREE.PlaneGeometry(groundSize, groundSize);
         const street = await createIgunStreet(renderer, GROUND_LEVEL, 16.0, { transparentSky: true, async: true, sliceBudgetMs: 4 });
+        let extractionMotorcycle = null;
+        let extractionMotorcycleLotId = null;
+        function cancelExtractionMotorcycle() {
+            street.cancelExtractionMotorcycle();
+            extractionMotorcycle?.dispose();
+            extractionMotorcycle = null;
+            extractionMotorcycleLotId = null;
+        }
+        window.addEventListener('venus-rb2-extraction-change', event => {
+            if (event.detail?.status !== 'awaiting-special-extraction') cancelExtractionMotorcycle();
+        });
+        window.addEventListener('pagehide', cancelExtractionMotorcycle, { once: true });
+        function updateExtractionMotorcycleTarget() {
+            const carried = highValueExtraction.snapshot();
+            const venus = idiaPlayer?.visibleModel?.position;
+            if (carried.status !== 'awaiting-special-extraction' || !venus || gameOver) return;
+            if (extractionMotorcycleLotId !== carried.id) {
+                cancelExtractionMotorcycle();
+                if (street.dispatchExtractionMotorcycle(venus)) {
+                    extractionMotorcycle = createBriefingMotorcycle(THREE, 1, street.scale);
+                    extractionMotorcycle.root.visible = true;
+                    rotatingWorld.add(extractionMotorcycle.root);
+                    extractionMotorcycleLotId = carried.id;
+                }
+            }
+            if (extractionMotorcycle) street.setExtractionMotorcycleTarget(venus, Boolean(idiaPlayer.ride));
+        }
+        function syncExtractionMotorcyclePose() {
+            const pose = street.extractionMotorcyclePose();
+            if (pose && extractionMotorcycle) extractionMotorcycle.move(
+                pose.x, pose.y, pose.z, pose.yaw, pose.travel, pose.bank,
+            );
+        }
         const rb2Proximity = createRB2Proximity(document.getElementById('rb2-proximity'), street);
         window.addEventListener('pagehide', () => rb2Proximity.dispose(), { once: true });
         await yieldToFrame();
@@ -4662,7 +4695,9 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
             controls.enableZoom = true;
 
             const allowJams = cupidEntranceComplete && idiaPlayer.hasWalked && !tutorial.suspended;
+            updateExtractionMotorcycleTarget();
             street.advanceTraffic(Math.min(delta, 0.1), idiaPlayer.visibleModel?.position, guards, allowJams, settings.reduced);
+            syncExtractionMotorcyclePose();
             // Include performance departures in the movement checked below.
             for (const guard of guards) {
                 const p = guard.model?.position;
