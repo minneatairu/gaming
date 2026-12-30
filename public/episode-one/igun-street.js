@@ -771,6 +771,14 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     return humpRise * (0.5 + 0.5 * Math.cos(PI * d));
   }
   function humpVehicleHeight(v) {
+    // Extraction bikes use the separate Three.js motorcycle, not a bus/keke
+    // street model. Camera collision and traffic height queries still reach here.
+    if (v.extractionBike) {
+      const axle = Math.min(0.72, v.length * 0.35);
+      const dx = Math.sin(v.a) * axle;
+      const dz = Math.cos(v.a) * axle;
+      return (humpHeight(v.x + dx, v.z + dz) + humpHeight(v.x - dx, v.z - dz)) * 0.5;
+    }
     let ws = model(v).wheels;
     return (
       ws.reduce(
