@@ -12,7 +12,7 @@ import { createCinematicLook } from '/episode-one/cinematic-look.js?v=freeze-gua
 import { createSceneLookLab } from '/episode-one/scene-look-lab.js?v=phase-2b';
 import { createBriefingMotorcycle, poseMotorcycleRider, MOTORCYCLE_CAPACITY } from '/episode-one/briefing-motorcycle.js?v=phase-2b';
 import { createAuctionChances } from '/episode-one/auction-chances.js?v=sb2-phase4a-v1';
-import { createNotifications } from '/episode-one/notifications.js?v=proximity-notices-v1';
+import { createNotifications } from '/episode-one/notifications.js?v=carried-rb2-v1';
 import { createBehaviorCoach } from '/episode-one/behavior-coach.js?v=radio-copy-v1';
 import { createMissionGuidance } from '/episode-one/mission-guidance.js?v=quadrupedal-clinic-v1';
 import { createCharacterContacts } from '/episode-one/character-contacts.js?v=seated-blockade-v1';
@@ -33,7 +33,7 @@ import { separateCupids } from '/episode-one/cupid-collisions.js?v=street';
 import { createFundPickups } from '/episode-one/fund-pickups.js?v=proximity-height-v1';
 import { createHighValueExtraction, isHighValueRB2 } from '/episode-one/high-value-extraction.js?v=phase-3a';
 import { createExtractionReadiness } from '/episode-one/extraction-readiness.js?v=phase-2b';
-import { createRB2MovingHandover } from '/episode-one/rb2-moving-handover.js?v=phase-3b';
+import { createRB2MovingHandover } from '/episode-one/rb2-moving-handover.js?v=carried-rb2-v1';
 import { loadBronzeHead } from '/episode-one/bronze-head.js?v=1';
 import { createRB2Proximity } from '/episode-one/rb2-proximity.js?v=bounded-routes-v1';
 import { createCupidDenialCinematic } from '/episode-one/cupid-denial-cinematic.js?v=2';
@@ -44,7 +44,7 @@ import { createCupidFinishes, finishCupidMesh, chooseCupidColor, chooseOrangeCup
 import { createStylePreview } from '/episode-one/style-preview.js?v=orbit-hint-v1';
 import { createVenusStyle } from '/episode-one/venus-style.js?v=compact-panel-v2';
 import { createPlayerMenu } from '/episode-one/player-menu.js?v=unified-menu-v1';
-import { createIdiaPlayer, MODEL_URL, Q_MODEL_URL } from '/episode-one/idia-player.js?v=vehicle-response-v1';
+import { createIdiaPlayer, MODEL_URL, Q_MODEL_URL } from '/episode-one/idia-player.js?v=roof-sole-cache-v1';
 import { createInteractionPromptController } from '/episode-one/interaction-prompts.js?v=phase-2b';
 import { createStarredBronzesStore, starIconSvg, resolveBronzeThumbnail } from '/episode-one/starred-bronzes.js?v=starred-bronzes-v1';
 import { sb2ColorPresets } from '/episode-one/sb2-presets.js?v=sb2-characters-v1';
@@ -656,7 +656,10 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
                 const nearby = actor && updateFundPickups?.getNearbyCandidates(actor, tutorialBronze?.id, 11.5).some(item => item.id === lot.id);
                 return tutorialScenario?.collect(lot, Boolean(nearby)) ?? false;
             }
-            if (highValueExtraction.isCarrying()) return false;
+            if (highValueExtraction.isCarrying()) {
+                notify('extractionPending');
+                return false;
+            }
             if (bblCinematic?.active || fundDialog.dataset.phase === 'decision') return false;
             const result = auctionChances.select(lot.id);
             if (result.kind === 'ignored') return false;
@@ -670,6 +673,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
                     highValueExtraction.collect(lot);
                     ensureMovingHandover().holdBronze(lot.id, bronzeInstance);
                     notify('highValueCollected');
+                    playHighValueAcquiredCue();
                     return true;
                 }
                 notify('validSelection');
@@ -1064,7 +1068,6 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
                         return;
                     }
                     extractionMotorcycleLotId = carried.id;
-                    notify('extractionEnRoute');
                     const bike = extractionMotorcycle;
                     const ensemble = extractionRiderEnsemble;
                     const token = ++extractionRiderToken;
@@ -1814,6 +1817,29 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
             tick.connect(masterGainNode);
             tick.onended = () => tick.disconnect();
             tick.start();
+        }
+
+        function playHighValueAcquiredCue() {
+            resumeAudioContext();
+            const ctx = getAudioContext();
+            if (!ctx || !masterGainNode || !globalVolume) return;
+            const now = ctx.currentTime;
+            for (const [index, pitch] of [440, 660, 990].entries()) {
+                const begin = now + index * .065;
+                const end = begin + .22;
+                const tone = trackSceneAudioNode(ctx.createOscillator());
+                const envelope = ctx.createGain();
+                tone.type = 'triangle';
+                tone.frequency.setValueAtTime(pitch, begin);
+                tone.frequency.exponentialRampToValueAtTime(pitch * 1.17, end);
+                envelope.gain.setValueAtTime(0, begin);
+                envelope.gain.linearRampToValueAtTime(.15, begin + .018);
+                envelope.gain.exponentialRampToValueAtTime(.001, end);
+                tone.connect(envelope).connect(masterGainNode);
+                tone.onended = () => { tone.disconnect(); envelope.disconnect(); };
+                tone.start(begin);
+                tone.stop(end);
+            }
         }
 
         function playWrongItemCue() {
@@ -4507,6 +4533,8 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
             const canResume = manuallyPaused && activeCupidCardGuardId === null && !idiaIdCamera && !isInfoModalOpen();
             if (canResume) {
                 message = 'Episode one paused';
+            } else if (!isPaused && !isInfoModalOpen() && highValueExtraction.canThrow()) {
+                message = extractionReadiness?.snapshot().ready ? '' : 'AWAITING EXTRACTION';
             } else if (activeCupidCardGuardId === null && !idiaIdCamera && !isInfoModalOpen() &&
                 controls.enabled && isPlayableIdiaHeadClipped()) {
                 message = "Want to see Venus's head? Zoom out and pan up.";
