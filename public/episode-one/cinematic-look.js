@@ -74,6 +74,7 @@ export function createCinematicLook(renderer) {
   gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
   const texture = gl.createTexture();
+  const maxTextureSize = gl.getParameter(gl.MAX_TEXTURE_SIZE);
   let width = 0, height = 0, mix = 0, phase = 0;
   const values = { contrast: 0, black: 0, warmth: 0, highlight: 0, grain: 0 };
   const controls = {
@@ -146,7 +147,8 @@ export function createCinematicLook(renderer) {
     phase += Math.max(0, delta) * clamp(controls.grainSpeed, 0, 10) * 19.7;
     if ((mix < 0.002 && !lab) || (!controls.grading && !controls.grain)) return;
     const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight;
-    if (!w || !h) return;
+    // Avoid allocating an unsupported full-screen copy for saved Look Lab grades.
+    if (!w || !h || gl.isContextLost() || w > maxTextureSize || h > maxTextureSize) return;
     renderer.resetState();
     gl.bindTexture(gl.TEXTURE_2D, texture);
     if (w !== width || h !== height) {

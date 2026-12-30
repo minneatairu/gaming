@@ -8,7 +8,7 @@ import { createBblCinematic } from '/episode-one/bbl-cinematic.js?v=realistic-do
 import { createClinicDoor } from '/episode-one/clinic-door.js?v=quadrupedal-clinic-v1';
 import { playClinicDoorSound } from '/episode-one/clinic-door-audio.js?v=realistic-door-v1';
 import { createIntroCinematic } from '/episode-one/intro-cinematic.js?v=vehicle-response-v1';
-import { createCinematicLook } from '/episode-one/cinematic-look.js?v=scene-look-lab-v1';
+import { createCinematicLook } from '/episode-one/cinematic-look.js?v=freeze-guards-v1';
 import { createSceneLookLab } from '/episode-one/scene-look-lab.js?v=phase-2b';
 import { createBriefingMotorcycle, poseMotorcycleRider, MOTORCYCLE_CAPACITY } from '/episode-one/briefing-motorcycle.js?v=phase-2b';
 import { createAuctionChances } from '/episode-one/auction-chances.js?v=sb2-phase4a-v1';
@@ -903,6 +903,9 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
         let extractionRiderToken = 0;
         let extractionRiderEnsemble = null;
         let extractionMountChain = Promise.resolve();
+        let extractionRetryLotId = null;
+        let extractionRetryAt = 0;
+        let extractionRetryCount = 0;
         let extractionBikePitch = 0;
         let extractionBikeSpeed = 0;
         extractionReadiness = createExtractionReadiness(street);
@@ -927,14 +930,23 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
         }
         window.addEventListener('venus-rb2-extraction-change', event => {
             if (event.detail?.status === 'reclaimed' || event.detail?.status === 'transferred') {
+                extractionRetryLotId = null;
+                extractionRetryCount = 0;
                 movingHandover?.reset();
                 departExtractionMotorcycle();
             } else if (event.detail?.status === 'idle') {
+                extractionRetryLotId = null;
+                extractionRetryCount = 0;
                 movingHandover?.reset();
                 cancelExtractionMotorcycle();
             }
         });
         window.addEventListener('pagehide', cancelExtractionMotorcycle, { once: true });
+        function extractionMountFailed() {
+            extractionRetryCount++;
+            extractionRetryAt = performance.now() + Math.min(30000, 5000 * extractionRetryCount);
+            cancelExtractionMotorcycle();
+        }
         async function mountExtractionRiders(bike, token) {
             if (token !== extractionRiderToken || bike !== extractionMotorcycle) return;
             const pose = street.extractionMotorcyclePose();
@@ -948,7 +960,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
                     return member;
                 })));
             } catch {
-                if (token === extractionRiderToken && bike === extractionMotorcycle) cancelExtractionMotorcycle();
+                if (token === extractionRiderToken && bike === extractionMotorcycle) extractionMountFailed();
                 return;
             }
             if (token !== extractionRiderToken || bike !== extractionMotorcycle) {
@@ -956,7 +968,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
                 return;
             }
             const currentPose = street.extractionMotorcyclePose();
-            if (!currentPose) { cancelExtractionMotorcycle(); return; }
+            if (!currentPose) { extractionMountFailed(); return; }
             bike.move(currentPose.x, currentPose.y, currentPose.z, currentPose.yaw, currentPose.travel, currentPose.bank);
             for (const member of members) {
                 member?.setPosition(currentPose.x, currentPose.y, currentPose.z);
@@ -967,7 +979,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
                 grip: [.23, bike.seats[1].seat[1] + .17, bike.seats[1].seat[2] - .08],
             }];
             if (members.some((member, index) => !member?.setMotorcyclePose?.(poseMotorcycleRider, fits[index], bike.unit))) {
-                cancelExtractionMotorcycle();
+                extractionMountFailed();
                 return;
             }
             extractionRiders = members;
@@ -979,16 +991,31 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
             const carried = highValueExtraction.snapshot();
             const venus = idiaPlayer?.visibleModel?.position;
             if (!['awaiting-special-extraction', 'airborne', 'dropped', 'caught-awaiting-transfer'].includes(carried.status) || !venus || gameOver) return;
+            if (extractionRetryLotId !== carried.id) {
+                extractionRetryLotId = carried.id;
+                extractionRetryCount = 0;
+                extractionRetryAt = 0;
+            }
             if (carried.status !== 'caught-awaiting-transfer' && extractionMotorcycleLotId !== carried.id) {
+                if (performance.now() < extractionRetryAt) return;
                 cancelExtractionMotorcycle();
                 if (street.dispatchExtractionMotorcycle(venus)) {
-                    extractionMotorcycle = createBriefingMotorcycle(THREE, 2, street.scale);
-                    rotatingWorld.add(extractionMotorcycle.root);
+                    try {
+                        extractionMotorcycle = createBriefingMotorcycle(THREE, 2, street.scale);
+                        rotatingWorld.add(extractionMotorcycle.root);
+                    } catch (error) {
+                        console.error('Extraction motorcycle setup failed', error);
+                        extractionMountFailed();
+                        return;
+                    }
                     extractionMotorcycleLotId = carried.id;
                     notify('extractionEnRoute');
                     const bike = extractionMotorcycle;
                     const token = ++extractionRiderToken;
-                    extractionMountChain = extractionMountChain.then(() => mountExtractionRiders(bike, token));
+                    extractionMountChain = extractionMountChain.catch(() => {}).then(() => mountExtractionRiders(bike, token)).catch(error => {
+                        console.error('Extraction riders failed to mount', error);
+                        if (token === extractionRiderToken && bike === extractionMotorcycle) extractionMountFailed();
+                    });
                 }
             }
             if (extractionMotorcycle) street.setExtractionMotorcycleTarget(venus, Boolean(idiaPlayer.ride));
@@ -2461,10 +2488,11 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
                         moveDirection.normalize();
 
                         const targetRotation = Math.atan2(moveDirection.x, moveDirection.z);
-                        let rotationDiff = targetRotation - this.model.rotation.y;
-
-                        while (rotationDiff < -Math.PI) rotationDiff += Math.PI * 2;
-                        while (rotationDiff > Math.PI) rotationDiff -= Math.PI * 2;
+                        // A non-finite rotation must never trap the render loop in angle wrapping.
+                        if (!Number.isFinite(this.model.rotation.y)) this.model.rotation.y = targetRotation;
+                        const rotationDiff = Math.atan2(
+                            Math.sin(targetRotation - this.model.rotation.y),
+                            Math.cos(targetRotation - this.model.rotation.y));
 
                         const turnResponse = TURN_SPEED;
                         this.model.rotation.y += rotationDiff * Math.min(1, turnResponse * delta);
@@ -2762,6 +2790,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
             for (let i = actors.length; i < characterBounds.children.length; i++) characterBounds.children[i].visible = false;
         }
         const showCollisionOverlay = new URLSearchParams(window.location.search).get('debugCollision') === '1';
+        let cinematicLookFailed = false;
 
         function renderEpisodeFrame() {
             const renderStartedAt = performance.now();
@@ -2810,7 +2839,15 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
                 };
                 street.frame(scene, camera, idiaPlayer.visibleModel?.position, settings.reduced || (!introCinematic?.active && (isPaused || isInfoModalOpen())), guards, inspectionDialog.open && !settings.reduced, bblCinematic?.speed ?? 1, gameplayOcclusion);
                 const cinematicPreset = introCinematic?.active ? introCinematic.phase : bblCinematic?.active ? 'clinic' : null;
-                cinematicLook.render(Math.min(0.1, (renderStartedAt - (renderEpisodeFrame.lastAt || renderStartedAt)) / 1000), cinematicPreset);
+                if (!cinematicLookFailed) {
+                    try {
+                        cinematicLook.render(Math.min(0.1, (renderStartedAt - (renderEpisodeFrame.lastAt || renderStartedAt)) / 1000), cinematicPreset);
+                    } catch (error) {
+                        cinematicLookFailed = true;
+                        cinematicLook.controls.labGrade = null;
+                        console.error('Scene grading disabled after a rendering error', error);
+                    }
+                }
                 renderEpisodeFrame.lastAt = renderStartedAt;
                 syncStreetAudio();
             } finally {
