@@ -1,7 +1,7 @@
 import { drawIgunPlate, IGUN_BUS_RED, IGUN_PLATE_ASPECT } from './igun-vehicle-style.js';
 import { placeRearParking } from './rear-parking.js';
 import { createCupidTraffic } from './cupid-traffic.js?v=horn-yield-v1';
-import { createStreetPlayer } from './street-player.js?v=camera-occlusion-modes-v1';
+import { createStreetPlayer } from './street-player.js?v=extraction-bike-v1';
 import { createStreetNavigation } from './street-navigation.js?v=veranda-routing-v1';
 
 const TICKER_GRID_ROWS = 13;
@@ -660,7 +660,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   }
   function updateAudio(engine, options, level = 1) {
     audio = engine;
-    audio?.update({traffic: traffic.concat(rearParking.filter(vehicle => vehicle.v > 0)), cam, nepa, street: settings.street, lamps, stallLights, clock,
+    audio?.update({traffic: traffic.filter(vehicle => !vehicle.extractionBike).concat(rearParking.filter(vehicle => vehicle.v > 0)), cam, nepa, street: settings.street, lamps, stallLights, clock,
       volume: level * options.horns / 100, ambience: level * options.ambience / 100, activity});
   }
   const ground = mesh(),
@@ -6290,6 +6290,148 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   };
 
   const baseYaw = (v) => (v.dir === 1 ? PI : 0);
+  let extractionBike = null;
+  let extractionTarget = null;
+  function cancelExtractionMotorcycle() {
+    if (!extractionBike) return;
+    traffic = traffic.filter(v => v !== extractionBike);
+    extractionBike = null;
+    extractionTarget = null;
+  }
+  function dispatchExtractionMotorcycle(actor) {
+    if (extractionBike || !actor) return Boolean(extractionBike);
+    const venus = { x: actor.x / scale, z: entranceZ - actor.z / scale };
+    const candidates = [];
+    for (const distance of [25, 32, 40, 18]) {
+      for (const dir of [-1, 1]) {
+        const z = C(venus.z + dir * distance, 14, 118);
+        for (const x of [-3.8, 3.8, -2.5, 2.5]) {
+          const view = (x - cam.x) * Math.sin(cam.yaw) + (z - cam.z) * Math.cos(cam.yaw);
+          candidates.push({ x, z, dir: -dir, view, distance: Math.hypot(x - venus.x, z - venus.z) });
+        }
+      }
+    }
+    candidates.sort((a, b) => (a.view < -8 ? 0 : 1) - (b.view < -8 ? 0 : 1) ||
+      Math.abs(a.distance - 30) - Math.abs(b.distance - 30));
+    const bike = {
+      type: 'extraction-bike', extractionBike: true, width: 0.82, length: 2.15,
+      x: 0, z: 0, a: 0, dir: 1, v: 0, rate: 7.6, travel: 0,
+      state: 'extraction', path: null, route: null, remove: false,
+      planDelay: 0, blockedFor: 0, bank: 0, detourIndex: 0,
+    };
+    const spawn = candidates.find(point => {
+      bike.x = point.x; bike.z = point.z; bike.dir = point.dir; bike.a = baseYaw(bike);
+      return point.distance >= 16 && !occupied(bike, bike.x, bike.z, bike.a, 0.5);
+    });
+    if (!spawn) return false;
+    bike.x = spawn.x; bike.z = spawn.z; bike.dir = spawn.dir; bike.a = baseYaw(bike);
+    extractionBike = bike;
+    extractionTarget = venus;
+    traffic.push(bike);
+    return true;
+  }
+  function setExtractionMotorcycleTarget(actor, onRoof = false) {
+    if (!extractionBike || !actor) return;
+    const point = navigation.local(actor);
+    extractionTarget = { x: point.x, z: C(point.z, 14, 118), onRoof };
+  }
+  function extractionMotorcyclePose() {
+    if (!extractionBike) return null;
+    const v = extractionBike;
+    return { x: v.x * scale, y: groundLevel + elevation({ x: v.x * scale, z: (entranceZ - v.z) * scale }),
+      z: (entranceZ - v.z) * scale, yaw: -v.a, travel: v.travel * scale, bank: v.bank };
+  }
+  function extractionRouteClear(route) {
+    for (let d = 0; d <= route.total; d += 0.55) {
+      const p = sample(route, d);
+      if (Math.abs(p.x) > 4.6 || p.z < 7 || p.z > 126 || !navigation.clear(p.x, p.z, 0.75)) return false;
+    }
+    return true;
+  }
+  function planExtractionRoute(v) {
+    if (!extractionTarget) return;
+    const goal = extractionTarget;
+    const side = goal.x < 0 ? -1 : 1;
+    const lanes = [side * 3.8, side * 2.6, -side * 3.8, 0];
+    if (goal.onRoof) lanes.sort((a, b) => Math.abs(a - goal.x) - Math.abs(b - goal.x));
+    lanes.push(...lanes.splice(0, v.detourIndex % lanes.length));
+    const forward = { x: v.x - Math.sin(v.a) * 3.5, z: v.z - Math.cos(v.a) * 3.5 };
+    const toward = goal.z - v.z;
+    const headingDir = Math.abs(toward) > 5 ? Math.sign(toward) : v.dir;
+    const needsTurn = headingDir !== v.dir;
+    const turnRoom = v.dir > 0 ? 126 - v.z : v.z - 7;
+    const turnDepth = Math.min(10, turnRoom - 0.8);
+    if (needsTurn && turnDepth < 3.6) { v.planDelay = 0.35; return; }
+    const routeLanes = needsTurn ? lanes.filter(lane => lane * (Math.sign(v.x) || 1) < -1 && Math.abs(lane - v.x) > 3.5) : lanes;
+    for (const lane of routeLanes) {
+      const targetZ = C(goal.z + headingDir * 7, 14, 118);
+      const points = needsTurn
+        ? [[v.x, v.z], [forward.x, forward.z],
+            [v.x - Math.sin(v.a) * turnDepth * 0.7, v.z - Math.cos(v.a) * turnDepth * 0.7],
+            [lane, v.z + v.dir * turnDepth], [lane, targetZ]]
+        : [[v.x, v.z], [forward.x, forward.z], [lane, v.z + v.dir * 7], [lane, targetZ]];
+      const distinct = points.filter((point, index) => index === 0 ||
+        Math.hypot(point[0] - points[index - 1][0], point[1] - points[index - 1][1]) > 0.5);
+      if (distinct.length < 2) continue;
+      const route = path(distinct, 2.1);
+      if (route.total < 4 || !extractionRouteClear(route)) continue;
+      v.path = route;
+      v.routeGoal = { x: goal.x, z: goal.z };
+      v.planDelay = 0.65;
+      return;
+    }
+    if (!needsTurn && Math.abs(forward.z - v.z) > 1 && v.z + v.dir * 7 > 7 && v.z + v.dir * 7 < 126) {
+      const cruise = path([[v.x, v.z], [forward.x, forward.z], [v.x, v.z + v.dir * 7]], 1.5);
+      if (extractionRouteClear(cruise)) {
+        v.path = cruise;
+        v.routeGoal = { x: goal.x, z: goal.z };
+      }
+    }
+    v.planDelay = 0.4;
+  }
+  function advanceExtractionMotorcycle(dt) {
+    const v = extractionBike;
+    if (!v || !extractionTarget) return;
+    v.planDelay -= dt;
+    const movedTarget = v.routeGoal && Math.hypot(
+      extractionTarget.x - v.routeGoal.x, extractionTarget.z - v.routeGoal.z) > 3.5;
+    if (movedTarget && v.planDelay <= 0) v.path = null;
+    if ((!v.path || v.path.s >= v.path.total - 0.1 || v.blockedFor > 1.1) && v.planDelay <= 0) {
+      if (v.blockedFor > 1.1) v.detourIndex++;
+      v.path = null;
+      v.blockedFor = 0;
+      planExtractionRoute(v);
+    }
+    if (!v.path) { v.v = Math.max(0, v.v - 5 * dt); return; }
+    const route = v.path;
+    const look = sample(route, Math.min(route.total, route.s + Math.max(2.5, v.v * 0.55)));
+    const current = sample(route, route.s);
+    const bend = Math.abs(angle(look.a - current.a));
+    let targetSpeed = C(7.3 - bend * 4.4, 2.2, 7.3);
+    targetSpeed = Math.min(targetSpeed, Math.sqrt(Math.max(0, route.total - route.s) * 4) + 1.1);
+    for (let d = 1; d < Math.max(4, v.v * 1.25 + 2); d += 0.75) {
+      const ahead = sample(route, Math.min(route.total, route.s + d));
+      if (occupied(v, ahead.x, ahead.z, ahead.a, 0.35)) {
+        targetSpeed = Math.min(targetSpeed, Math.sqrt(Math.max(0, d - 1.3) * 3.6));
+        break;
+      }
+    }
+    v.v += C(targetSpeed - v.v, -5.2 * dt, 2.7 * dt);
+    const nextS = Math.min(route.total, route.s + v.v * dt);
+    const next = sample(route, nextS);
+    if (occupied(v, next.x, next.z, next.a, 0.18)) {
+      v.v = Math.max(0, v.v - 6 * dt);
+      v.blockedFor += dt;
+      return;
+    }
+    const turn = angle(next.a - v.a);
+    v.bank += (C(-turn / Math.max(dt, 0.01) * 0.065, -0.22, 0.22) - v.bank) * (1 - Math.exp(-5 * dt));
+    v.x = next.x; v.z = next.z; v.a = next.a;
+    v.dir = Math.cos(v.a) < 0 ? 1 : -1;
+    v.travel += nextS - route.s;
+    route.s = nextS;
+    v.blockedFor = Math.max(0, v.blockedFor - dt);
+  }
   function local(p, v) {
     let a = v.a,
       c = Math.cos(a),
@@ -6303,7 +6445,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     return buses[(v.collector || v.cashDelivery || v === cashVehicle) && variant === 1 ? 0 : variant][lightVariant];
   };
   function vehicleCount() {
-    return traffic.length;
+    return traffic.filter(v => !v.extractionBike).length;
   }
   function reset() {
     turns = horns = detours = 0;
@@ -6913,7 +7055,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       }
     }
     for (const v of traffic) {
-      if (v.collector || v.cinematicCash || v === umbrellaKeke || departureSignals.get(v)?.path) continue;
+      if (v.extractionBike || v.collector || v.cinematicCash || v === umbrellaKeke || departureSignals.get(v)?.path) continue;
       v.cooldown = Math.max(0, v.cooldown - dt);
       if (v.state === 'clinic-parked') continue;
       if (v.state === 'parked') {
@@ -7130,7 +7272,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
         }
       }
     }
-    for (const v of traffic)
+    for (const v of traffic.filter(vehicle => !vehicle.extractionBike))
       for (const l of model(v).lights) {
         let s = l.kind === 2 ? -1 : 1;
         let brakeBoost = v.brake ? 1 : 0;
@@ -7208,7 +7350,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     draw(ground, 7);
     gl.colorMask(true, true, true, true);
     const nearby = v => Math.hypot(v.x - cam.x, v.z - cam.z) < 78;
-    const visible = traffic.filter(nearby).concat(rearParking.filter(nearby));
+    const visible = traffic.filter(v => !v.extractionBike && nearby(v)).concat(rearParking.filter(nearby));
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     gl.depthMask(false);
@@ -7662,7 +7804,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     const direction = [ray.direction.x, ray.direction.y, -ray.direction.z];
     let nearest = null, nearestHit = Infinity;
     for (const vehicle of traffic) {
-      if (vehicle.remove ||
+      if (vehicle.remove || vehicle.extractionBike ||
           (!inspect && Math.hypot(vehicle.x - player.x, vehicle.z - player.z) > 12)) continue;
       const sign = vehicleSign(vehicle);
       const [x, , z] = sign.point;
@@ -7691,7 +7833,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     const { x, z } = navigation.local(position);
     const camera = navigation.local(cameraPosition);
     const view = [camera.x, (cameraPosition.y - groundLevel) / scale, camera.z];
-    const vehicleSigns = traffic.filter(vehicle => !vehicle.remove &&
+    const vehicleSigns = traffic.filter(vehicle => !vehicle.extractionBike && !vehicle.remove &&
       Math.hypot(vehicle.x - x, vehicle.z - z) <= 12).map(vehicleSign);
     const visible = [];
     for (const sign of [...readableSigns, ...vehicleSigns]) {
@@ -7710,7 +7852,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     const { x, z } = navigation.local(position);
     const camera = navigation.local(cameraPosition);
     const view = [camera.x, (cameraPosition.y - groundLevel) / scale, camera.z];
-    const vehicleSigns = traffic.filter(vehicle => !vehicle.remove &&
+    const vehicleSigns = traffic.filter(vehicle => !vehicle.extractionBike && !vehicle.remove &&
       Math.hypot(vehicle.x - x, vehicle.z - z) <= 12).map(vehicleSign);
     let nearest = null, bestScore = Infinity;
     for (const sign of [...readableSigns, ...vehicleSigns]) {
@@ -8328,6 +8470,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     for (let i = 0; i < steps; i++) {
       updateDepartureSignals(dt / steps, reduced);
       if (!reduced || nepa || departureSignals.size || traffic.some(vehicle => vehicle.retire)) update(dt / steps);
+      if (!reduced) advanceExtractionMotorcycle(dt / steps);
       if (actor && dt > 0 && !cinematic) {
         followWithCollectionVehicle(dt / steps);
         if (activeCashVehicle) followWithCollectionVehicle(dt / steps, activeCashVehicle);
@@ -8561,7 +8704,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     }
     if (settings.vehicle > 0) {
       for (const v of traffic) {
-        if (v.remove) continue;
+        if (v.remove || v.extractionBike) continue;
         const vdx = px - v.x, vdz = pz - v.z;
         if (vdx * vdx + vdz * vdz > 324) continue;
         const ca = Math.cos(v.a), sa = Math.sin(v.a), humpY = humpVehicleHeight(v);
@@ -8607,6 +8750,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
 
   function dispose() {
     disposed = true;
+    cancelExtractionMotorcycle();
     salonImage.onload = salonWideImage.onload = null;
     for (const b of buffers) gl.deleteBuffer(b);
     for (const t of textures) gl.deleteTexture(t);
@@ -8767,6 +8911,10 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     }) : null,
     createPlayer,
     advanceTraffic,
+    dispatchExtractionMotorcycle,
+    setExtractionMotorcycleTarget,
+    extractionMotorcyclePose,
+    cancelExtractionMotorcycle,
     collectionVehicleRoof,
     collectionBusPassengerPose,
     cashCarrier: () => activeCashVehicle,
