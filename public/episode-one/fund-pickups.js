@@ -42,6 +42,8 @@ export function createFundPickups(THREE, world, groundLevel, sceneRoot, camera, 
 
   const batch = (position, footHeight) => positions.slice(0, lots.length - offset).map(([x, z], index) => {
     const sphere = bronzeHead ? bronzeHead.clone() : new THREE.Mesh(geometry, material);
+    // Keep the sculpture upright; vary only its facing in quarter turns.
+    if (bronzeHead) sphere.rotation.set(0, ((offset + index) % 4) * Math.PI / 2, 0);
     sphere.position.set(x, groundLevel + (bronzeHead ? bronzeHead.height / 2 + 0.25 : 2), z);
     world.add(sphere);
     const label = document.createElement('span');

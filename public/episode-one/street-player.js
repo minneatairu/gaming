@@ -17,6 +17,7 @@ export function createStreetPlayer({
   clear,
   overlapDepth,
   roofBoxes,
+  canopyRoof = () => null,
   houseRoofs = [],
   cameraObstacles,
   jumpBoost = () => 0,
@@ -295,10 +296,16 @@ export function createStreetPlayer({
     }
     return null;
   }
+  function standingRoof(x, z, quadruped) {
+    const canopy = canopyRoof(x, z);
+    const house = quadruped ? houseRoof(x, z) : null;
+    return canopy === null ? house : house === null ? canopy : Math.max(canopy, house);
+  }
   function blocked(x, z, foot, quadruped = false) {
     // A jump, landing or relocation can leave an actor partly inside a collider.
     // Let movement reduce that overlap while keeping entry into solid objects blocked.
-    if (!(quadruped && houseRoof(x, z) !== null && foot >= houseRoof(x, z) - 0.04) && !clear(x, z) &&
+    const supportingRoof = standingRoof(x, z, quadruped);
+    if (!(supportingRoof !== null && foot >= supportingRoof - 0.04) && !clear(x, z) &&
         (!overlapDepth || overlapDepth(x, z) >= overlapDepth(player.x, player.z))) return true;
     for (const v of traffic) {
       if (v.remove) continue;
@@ -315,6 +322,7 @@ export function createStreetPlayer({
       if (gap < 0.08 && gap <= pedClearance(v, v.x, v.z, v.a, player.x, player.z) + 1e-6) return true;
     }
     const depth = roofOverlap(x, z, foot);
+    if (supportingRoof !== null && foot >= supportingRoof - 0.04) return false;
     return depth > 0 && depth >= roofOverlap(player.x, player.z, foot);
   }
   function climbPoint(v, u, w) {
@@ -669,7 +677,7 @@ export function createStreetPlayer({
     let v = (running ? 4.5 : 2.4) * speedScale * (reverse ? 0.65 : 1);
     // Integrate vertical motion independently of the speed hump; land only while descending.
     let prevFoot = footHeight(),
-      grounded = !!p.ride || (p.vy <= 0 && (p.y <= 0.001 || (quadruped && houseRoof(p.x, p.z) !== null && footHeight() <= houseRoof(p.x, p.z) + 0.04))),
+      grounded = !!p.ride || (p.vy <= 0 && (p.y <= 0.001 || (standingRoof(p.x, p.z, quadruped) !== null && footHeight() <= standingRoof(p.x, p.z, quadruped) + 0.04))),
       jumped = false;
     if (grounded) { jumpsLeft = 2; upgrade = null; flip = null; }
     if (!grounded && keyboardTap && jumpRequested && upgrade) {
@@ -849,11 +857,11 @@ export function createStreetPlayer({
     let landingStyle = 'standard', landingMode = 'two-foot', landingLead = 0;
     if (!p.ride) {
       if (grounded && !jumped) {
-        setFootHeight(quadruped ? houseRoof(p.x, p.z) ?? humpHeight(p.x, p.z) : humpHeight(p.x, p.z));
+        setFootHeight(standingRoof(p.x, p.z, quadruped) ?? humpHeight(p.x, p.z));
         p.vy = 0;
       } else {
         let landed = null, landingHeight = -Infinity;
-        const roof = quadruped ? houseRoof(p.x, p.z) : null;
+        const roof = standingRoof(p.x, p.z, quadruped);
         const roofLanding = roof !== null && p.vy <= 0 && prevFoot >= roof - 0.06 && nextFoot <= roof;
         if (p.vy <= 0) {
           for (const o of traffic) {
@@ -917,7 +925,7 @@ export function createStreetPlayer({
     } else if (p.y === 0) {
       recentRoofSpeed = 0;
     }
-    if (p.ride || p.y === 0 || (quadruped && p.vy === 0 && houseRoof(p.x, p.z) !== null)) {
+    if (p.ride || p.y === 0 || (p.vy === 0 && standingRoof(p.x, p.z, quadruped) !== null)) {
       jumpsLeft = 2;
       roofJump = null;
       gapJump = null;

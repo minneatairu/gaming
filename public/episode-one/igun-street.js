@@ -78,7 +78,7 @@ function* buildIgunStreet(renderer, groundLevel, scale = 16.0, { transparentSky 
   const vs =
     header +
     vary +
-    `attribute vec3 pos,norm;attribute vec4 col;attribute vec2 tex;uniform vec3 origin,pivot;uniform vec2 yaw,view,pitch,focal,spin;uniform float scale,windTime,windEnabled;uniform vec3 curtainMotion;uniform int mode;
+    `attribute vec3 pos,norm;attribute vec4 col;attribute vec2 tex;uniform vec3 origin,pivot;uniform vec2 yaw,view,pitch,focal,spin;uniform float scale,windTime,windEnabled;uniform vec3 curtainMotion;uniform vec4 canopyPressure;uniform int mode;
 // Each object has its own gust interval, phase, duration and amplitude.
 vec2 gust(float seed){
  float period=14.+19.*fract(seed*7.31+.17);
@@ -105,6 +105,8 @@ if(mode==3){
   deformed.z+=torn*.35*sin(phase+1.8);
  }else{
   deformed.y+=g.x*flex*(.055+.055*sin(g.y*4.2-u*13.+t*4.+col.r*5.))+torn*.48*sin(phase+.9);
+  float contact=1.-smoothstep(0.,canopyPressure.z,distance(pos.xz,canopyPressure.xy));
+  deformed.y-=canopyPressure.w*contact*clamp(flex*3.5,0.,1.);
   deformed.x-=sign(pos.x)*torn*ripple;
   deformed.z+=torn*.35*sin(phase+1.8);
  }
@@ -401,6 +403,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     'scale',
     'windTime',
     'windEnabled',
+    'canopyPressure',
     'curtainMotion',
     'tint',
     'aerialGround',
@@ -3792,6 +3795,8 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     return (((i * 137 + 59) % 997) + 0.5) / 997;
   }
   let windTime = 0;
+  const canopyPressure = [0, 0, 0.75, 0];
+  let canopyPressureSpeed = 0;
   function* makeWires() {
     let out = [];
     for (let i = 0; i < cables.length; i++) {
@@ -7362,6 +7367,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     gl.uniform2f(U.focal, projection[0], projection[5]);
     gl.uniform4f(U.occludeFocus, occludeFocus[0], occludeFocus[1], occludeFocus[2], occludeFocus[3]);
     gl.uniform4f(U.occludeBounds, occludeBounds[0], occludeBounds[1], occludeBounds[2], occludeBounds[3]);
+    gl.uniform4f(U.canopyPressure, canopyPressure[0], canopyPressure[1], canopyPressure[2], canopyPressure[3]);
     for (const [k, v] of Object.entries({
       amb: lookAmbient(),
       street: lookStreet(),
@@ -7946,6 +7952,15 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       clear: playerNavigation.clear,
       overlapDepth: playerNavigation.overlapDepth,
       roofBoxes: [...stalls.flatMap((s) => s.roofBoxes), ...entranceRoofBoxes, ...verandaCeilings],
+      canopyRoof: (x, z) => {
+        for (const stall of stalls) {
+          const t = (Math.abs(x) - 6.3) / 1.84;
+          const u = (z - stall.z) / (stall.w * 1.1) + 0.5;
+          if (Math.sign(x) !== stall.side || t < 0.08 || t > 0.92 || u < 0.08 || u > 0.92 || t < canopyCut(stall, u)) continue;
+          return canopyPoint(stall, t, u)[1];
+        }
+        return null;
+      },
       houseRoofs: [
         ...houses.filter(h => !h.isRestitutionFmSlot).map(h => ({ x: h.x, z: h.z, w: h.w, d: h.d, h: h.h })),
         ...(restitutionFm ? [{ x: restitutionFm.x, z: restitutionFm.z, w: restitutionFm.w, d: restitutionFm.d, h: restitutionFm.h }] : []),
@@ -8546,6 +8561,27 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     const now = performance.now();
     const dt = Math.min(0.1, (now - (lastTime ?? now)) / 1000);
     lastTime = now;
+    let pressureTarget = 0;
+    if (actor && !reduced) {
+      const x = actor.x / scale;
+      const z = entranceZ - actor.z / scale;
+      const footY = (actor.y - groundLevel) / scale;
+      for (const stall of stalls) {
+        const t = (Math.abs(x) - 6.3) / 1.84;
+        const u = (z - stall.z) / (stall.w * 1.1) + 0.5;
+        if (Math.sign(x) !== stall.side || t < 0.08 || t > 0.92 || u < 0.08 || u > 0.92 || t < canopyCut(stall, u)) continue;
+        const roofY = canopyPoint(stall, t, u)[1];
+        if (Math.abs(footY - roofY) > 0.4) continue;
+        canopyPressure[0] = x;
+        canopyPressure[1] = z;
+        pressureTarget = 0.14;
+        break;
+      }
+    }
+    // Damped contact response lets the canvas settle and recover after takeoff.
+    const pressureStep = Math.min(dt, 0.05);
+    canopyPressureSpeed += ((pressureTarget - canopyPressure[3]) * 100 - canopyPressureSpeed * 18) * pressureStep;
+    canopyPressure[3] = Math.max(0, canopyPressure[3] + canopyPressureSpeed * pressureStep);
     camera.updateMatrixWorld();
     const m = camera.matrixWorld.elements;
     projection = camera.projectionMatrix.elements;
