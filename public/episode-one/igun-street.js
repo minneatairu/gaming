@@ -1,8 +1,9 @@
 import { drawIgunPlate, IGUN_BUS_RED, IGUN_PLATE_ASPECT } from './igun-vehicle-style.js';
 import { placeRearParking } from './rear-parking.js';
 import { createCupidTraffic } from './cupid-traffic.js?v=horn-yield-v1';
-import { createStreetPlayer } from './street-player.js?v=surface-foley-v1';
+import { createStreetPlayer } from './street-player.js?v=stairs-bronze-pose-v1';
 import { createStreetNavigation } from './street-navigation.js?v=veranda-routing-v1';
+import { selectRandomizedBronzeDisplays, toPickupTuple } from './bronze-display-randomizer.js?v=bronze-groups-v1';
 
 const TICKER_GRID_ROWS = 13;
 const TICKER_BORDER_CELLS = 2;
@@ -2398,11 +2399,16 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     renderLettering();
 
     // Solid cores and portico supports leave the public deck open.
+    const cheekWallBoxes = [-1, 1].map(dir => [7.75, 0, cz + dir * 3.42 - .36, 8.93, .72, cz + dir * 3.42 + .36]);
+    const porticoBenchBox = [doorX - .43, .62, cz + .72, doorX - .09, 1.04, cz + 1.64];
+    const heightAwareCollisionBoxes = [...cheekWallBoxes, porticoBenchBox];
     const collisionBoxes = [
-      // Main wings + rear station block
-      [wingFrontX - 0.08, 0, cz - halfD - 0.08, rearX + 0.08, wingH + 0.35, cz + halfD + 0.08],
+      // Flanking pistachio wings & recessed connectors (leave the central semicircular portico deck fully walkable!)
+      [wingFrontX - 0.08, 0, cz - halfD - 0.08, rearX + 0.08, wingH + 0.35, cz - 3.55 + 0.08],
+      [wingFrontX - 0.08, 0, cz + 3.55 - 0.08, rearX + 0.08, wingH + 0.35, cz + halfD + 0.08],
+      ...[-1, 1].map(dir => [9.75 - 0.08, 0, cz + dir * 2.95 - 0.725 - 0.08, rearX + 0.08, 6.79, cz + dir * 2.95 + 0.725 + 0.08]),
       [cx - .08, 0, cz - 2.6, rearX, rotundaH, cz + 2.6],
-      ...[-1, 1].map(dir => [7.75, 0, cz + dir * 3.42 - .36, 8.93, .72, cz + dir * 3.42 + .36]),
+      ...cheekWallBoxes,
       ...[-1.02, -.51, 0, .51, 1.02].map(ang => {
         const [x, , z] = arcPt(cx, cz, 3.19, 0, ang);
         return [x - .145, .62, z - .145, x + .145, 2.88, z + .145];
@@ -2412,7 +2418,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
         const [X, , Z] = arcPt(cx, cz, 1.98, 0, 1.48 - (i + 1) * 2.96 / 14);
         return [Math.min(x, X) - .08, .62, Math.min(z, Z) - .08, Math.max(x, X) + .08, 2.9, Math.max(z, Z) + .08];
       }),
-      [doorX - .43, .62, cz + .72, doorX - .09, 1.04, cz + 1.64],
+      porticoBenchBox,
     ];
 
     return {
@@ -2427,6 +2433,9 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       rotundaZ: cz,
       rotundaR,
       porticoStepOuterR,
+      porticoDeckOuterR,
+      doorX,
+      wingFrontX,
       frontX: cx - rotundaR,
       towerX: tx,
       towerZ: tz,
@@ -2442,6 +2451,9 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       renderLettering,
       beacons,
       collisionBoxes,
+      cheekWallBoxes,
+      porticoBenchBox,
+      heightAwareCollisionBoxes,
     };
   }
   const restitutionFm = yield* buildRestitutionFm(houses.filter(house => house.isRestitutionFmSlot));
@@ -8230,10 +8242,15 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     obstacles.push([x - w / 2, z - d / 2, x + w / 2, z + d / 2]);
   }
   const buildingColliders = [];
+  const heightAwareBuildingBoxes = new Set();
   const verandaCeilings = [];
-  const solid = (x0, y0, z0, x1, y1, z1) => buildingColliders.push([
-    Math.min(x0, x1), y0, z0, Math.max(x0, x1), y1, z1,
-  ]);
+  const solid = (x0, y0, z0, x1, y1, z1, heightAware = false) => {
+    const collider = [Math.min(x0, x1), y0, z0, Math.max(x0, x1), y1, z1];
+    buildingColliders.push(collider);
+    if (heightAware) heightAwareBuildingBoxes.add(collider);
+    return collider;
+  };
+  const lowParapetPlatforms = [];
   for (const h of houses) {
     if (h.isRestitutionFmSlot) continue;
     const { front, recess, screens, base, split } = h.veranda;
@@ -8260,25 +8277,70 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     }
     for (const panel of screens[0]?.panels ?? []) {
       const screen = screens[0];
-      solid(columnX - .12, base, panel.left, columnX + .12, screen.y0 + screen.rows * screen.ch + .085, panel.right);
+      const topY = screen.y0 + screen.rows * screen.ch + .085;
+      const isWalkableLedge = screen.level === 0 && screen.style === 'two';
+      solid(columnX - .12, base, panel.left, columnX + .12, topY, panel.right, isWalkableLedge);
+      if (isWalkableLedge) {
+        lowParapetPlatforms.push({
+          kind: 'ledge',
+          material: 'step',
+          minX: columnX - .14,
+          maxX: columnX + .14,
+          minZ: panel.left,
+          maxZ: panel.right,
+          topY,
+          blockBelow: true,
+        });
+      }
     }
   }
-  if (restitutionFm) buildingColliders.push(...restitutionFm.collisionBoxes);
-  for (const [x, , z, right, , end] of buildingColliders) obstacles.push([x, z, right, end]);
+  if (restitutionFm) {
+    for (const collider of restitutionFm.collisionBoxes) {
+      buildingColliders.push(collider);
+      if (restitutionFm.heightAwareCollisionBoxes?.includes(collider)) {
+        heightAwareBuildingBoxes.add(collider);
+      }
+    }
+  }
+  const heightAwareNavBoxes = new Set();
+  for (const collider of buildingColliders) {
+    const [x, , z, right, , end] = collider;
+    const navBox = [x, z, right, end];
+    obstacles.push(navBox);
+    if (heightAwareBuildingBoxes.has(collider)) heightAwareNavBoxes.add(navBox);
+  }
+
+  function restitutionStairHeight(x, z) {
+    if (!restitutionFm) return null;
+    const dx = restitutionFm.rotundaX - x, dz = z - restitutionFm.rotundaZ;
+    const radius = Math.hypot(dx, dz);
+    const ang = Math.abs(Math.atan2(dz, dx));
+    const deckR = restitutionFm.porticoDeckOuterR ?? (restitutionFm.porticoStepOuterR - 3 * 0.18);
+    // Semicircular portico deck (y = 0.62) inside the top step rim
+    if (ang <= 1.38 && radius <= deckR && radius >= 1.86) return 0.62;
+    // Four curved stair treads descending outward from the portico deck to y = 0
+    if (ang <= 1.24 && radius <= restitutionFm.porticoStepOuterR && radius > deckR) {
+      const stepIdx = Math.min(3, Math.floor((restitutionFm.porticoStepOuterR - radius) / 0.18));
+      return 0.155 * (stepIdx + 1);
+    }
+    return null;
+  }
 
   function pedestrianElevation(x, z) {
     for (const h of houses) {
       if (h.isRestitutionFmSlot || Math.abs(z - h.z) > h.d / 2) continue;
       const inset = (x - h.veranda.front) * h.side;
-      if (inset >= -.18 && inset <= h.w) return .265 * Math.min(1, (inset + .18) / .18);
-    }
-    if (restitutionFm) {
-      const dx = restitutionFm.rotundaX - x, dz = z - restitutionFm.rotundaZ;
-      const radius = Math.hypot(dx, dz);
-      if (Math.abs(Math.atan2(dz, dx)) <= 1.38 && radius <= restitutionFm.porticoStepOuterR) {
-        return .155 * Math.min(4, 1 + Math.floor((restitutionFm.porticoStepOuterR - radius) / .18));
+      if (inset >= -.14 && inset <= h.w) {
+        const baseY = h.cinematicEntrance &&
+          inset >= (h.cinematicEntrance.recess - h.veranda.front) * h.side - 0.19 &&
+          Math.abs(z - h.cinematicEntrance.z) <= h.cinematicEntrance.width / 2 + 0.14
+          ? 0.27
+          : 0.265;
+        return baseY * Math.min(1, (inset + .14) / .14);
       }
     }
+    const stairY = restitutionStairHeight(x, z);
+    if (stairY !== null) return stairY;
     return humpHeight(x, z);
   }
   for (const side of [-1, 1]) {
@@ -8311,8 +8373,11 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     obstacles.push([x, z, right, end]);
 
   // Full chair silhouettes block NPC routes, but trap Venus between seats and
-  // umbrella poles. Let her pass through chair clearance to leave that pocket.
-  const staticObstacles = obstacles.filter(box => !chairNavigationBoxes.has(box));
+  // umbrella poles. Height-aware platforms (cheek walls, benches, low ledges)
+  // are enforced in 3D by street-player.js so Venus can step or jump onto them.
+  const staticObstacles = obstacles.filter(
+    box => !chairNavigationBoxes.has(box) && !heightAwareNavBoxes.has(box),
+  );
   // Rear parking vehicles stay separate from the through-traffic fleet.
   const rearParking = placeRearParking(houses, obstacles).map((spot, index) => ({
     ...spot,
@@ -8522,6 +8587,156 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   }
 
   let motion;
+
+  const stallRoofs = stalls
+    .filter(s => !s.tear && s.kind !== 'collapsed')
+    .map(s => {
+      const minX = s.side > 0 ? 6.32 : -8.06;
+      const maxX = s.side > 0 ? 8.06 : -6.32;
+      const halfZ = s.w * 0.52;
+      return {
+        stall: s,
+        side: s.side,
+        x: s.x,
+        z: s.z,
+        w: s.w,
+        minX,
+        maxX,
+        minZ: s.z - halfZ,
+        maxZ: s.z + halfZ,
+        frontEdgeX: s.side * 6.34,
+        heightAt(x, z) {
+          const t = C((Math.abs(x) - 6.3) / 1.84, 0, 1);
+          const u = C((z - s.z) / (s.w * 1.1) + 0.5, 0, 1);
+          return canopyPoint(s, t, u)[1];
+        },
+        roofBoxes: s.roofBoxes,
+      };
+    });
+
+  const climbablePoles = [
+    ...[-1, 1].flatMap(side =>
+      poleStations
+        .filter(z => z >= -6 && z <= 122)
+        .map(z => ({
+          kind: 'utility',
+          x: side * 7,
+          z,
+          side,
+          radius: 0.145,
+          minY: 0,
+          maxY: 5.35,
+          topY: 6.4 + POLE_RISE,
+        })),
+    ),
+    ...entrancePoles.map(p => ({
+      kind: 'utility',
+      x: p.x,
+      z: p.z,
+      side: Math.sign(p.x) || 1,
+      radius: 0.17,
+      minY: 0,
+      maxY: 5.6,
+      topY: p.h,
+    })),
+    ...stallRoofs.flatMap(sr =>
+      sr.stall.posts.slice(0, 2).map(([foot, top]) => ({
+        kind: 'stall_post',
+        x: foot[0],
+        z: foot[2],
+        side: sr.side,
+        radius: 0.08,
+        minY: 0,
+        maxY: top[1],
+        topY: top[1],
+        stallRoof: sr,
+      })),
+    ),
+  ];
+
+  const walkablePlatforms = [
+    ...(restitutionFm
+      ? [
+          {
+            kind: 'stair',
+            material: 'step',
+            minX: restitutionFm.rotundaX - restitutionFm.porticoStepOuterR - 0.1,
+            maxX: restitutionFm.rotundaX,
+            minZ: restitutionFm.rotundaZ - restitutionFm.porticoStepOuterR - 0.1,
+            maxZ: restitutionFm.rotundaZ + restitutionFm.porticoStepOuterR + 0.1,
+            blockBelow: true,
+            contains(x, z) {
+              return restitutionStairHeight(x, z) !== null;
+            },
+            heightAt(x, z) {
+              return restitutionStairHeight(x, z) ?? 0;
+            },
+          },
+          ...restitutionFm.cheekWallBoxes.map(([minX, , minZ, maxX, topY, maxZ]) => ({
+            kind: 'platform',
+            material: 'step',
+            minX,
+            maxX,
+            minZ,
+            maxZ,
+            topY,
+            blockBelow: true,
+          })),
+          (() => {
+            const [minX, , minZ, maxX, topY, maxZ] = restitutionFm.porticoBenchBox;
+            return {
+              kind: 'bench',
+              material: 'step',
+              minX,
+              maxX,
+              minZ,
+              maxZ,
+              topY,
+              blockBelow: true,
+            };
+          })(),
+        ]
+      : []),
+    ...houses
+      .filter(h => !h.isRestitutionFmSlot && h.veranda)
+      .map(h => {
+        const minX = Math.min(h.veranda.front, h.veranda.recess);
+        const maxX = Math.max(h.veranda.front, h.veranda.recess);
+        return {
+          kind: 'veranda',
+          material: 'step',
+          minX,
+          maxX,
+          minZ: h.z - h.d / 2,
+          maxZ: h.z + h.d / 2,
+          topY: h.cinematicEntrance ? 0.27 : 0.265,
+          blockBelow: true,
+        };
+      }),
+    ...lowParapetPlatforms,
+    ...entranceUmbrellaSpecs.map(u => ({
+      kind: 'plinth',
+      material: 'step',
+      minX: u.x - 0.21,
+      maxX: u.x + 0.21,
+      minZ: u.z - 0.21,
+      maxZ: u.z + 0.21,
+      topY: 0.26,
+      blockBelow: false,
+    })),
+    ...chairSeats.map(seat => ({
+      kind: 'chair',
+      material: 'step',
+      minX: seat.x - 0.34,
+      maxX: seat.x + 0.34,
+      minZ: seat.z - 0.34,
+      maxZ: seat.z + 0.34,
+      topY: seat.y,
+      blockBelow: false,
+      jumpOnly: true,
+    })),
+  ];
+
   function createPlayer(roofCargoHeight, jumpBoost) {
     motion = createStreetPlayer({
       player,
@@ -8536,6 +8751,9 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       clear: playerNavigation.clear,
       overlapDepth: playerNavigation.overlapDepth,
       roofBoxes: [...stalls.flatMap((s) => s.roofBoxes), ...entranceRoofBoxes, ...verandaCeilings],
+      stallRoofs,
+      climbablePoles,
+      platforms: walkablePlatforms,
       houseRoofs: [
         ...houses.filter(h => !h.isRestitutionFmSlot).map(h => ({ x: h.x, z: h.z, w: h.w, d: h.d, h: h.h })),
         ...(restitutionFm ? [{ x: restitutionFm.x, z: restitutionFm.z, w: restitutionFm.w, d: restitutionFm.d, h: restitutionFm.h }] : []),
@@ -8720,10 +8938,353 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     return [salonSign, salonWideSign].some(({ bounds: [left, , start, right, , end] }) =>
       Math.hypot(Math.max(left - x, 0, x - right), Math.max(start - z, 0, z - end)) <= distance);
   }
-  const pickupPositions = [...stalls].sort((a, b) => a.z - b.z).map(stall => [
-    (stall.kind === 'collapsed' ? stall.side * 5.8 : stall.x) * scale,
-    (entranceZ - stall.z) * scale,
-  ]);
+  const bronzeDisplayCandidates = (() => {
+    const spots = [];
+    const occupiedSignStalls = new Set([
+      salonSign?.stall,
+      salonWideSign?.stall,
+      ...neonSigns.map(sign => sign.stall),
+    ].filter(Boolean));
+    const nearCollapsedStall = (side, lz, pad = 0.45) =>
+      stalls.some(s => s.side === side && s.kind === 'collapsed' && Math.abs(s.z - lz) < s.w * 0.55 + pad);
+    const addSpot = ({ id, lx, ly, lz, yaw, surface, side, reach = 0, landmark = null, tutorialSafe = true, span = null }) => {
+      if (!Number.isFinite(lx) || !Number.isFinite(ly) || !Number.isFinite(lz)) return;
+      if (lz < 4 || lz > 118.5) return;
+      spots.push({
+        id,
+        lx,
+        ly,
+        lz,
+        x: lx * scale,
+        y: ly * scale,
+        z: (entranceZ - lz) * scale,
+        yaw,
+        surface,
+        side,
+        reach: reach * scale,
+        landmark,
+        tutorialSafe,
+        ...(span ? { span } : {}),
+      });
+    };
+
+    // 1. House open entrance stoops & Quadrupedal Clinic threshold stoop.
+    for (let i = 0; i < houses.length; i++) {
+      const h = houses[i];
+      if (h.isRestitutionFmSlot || !h.veranda) continue;
+      const baseYaw = h.side > 0 ? -PI / 2 : PI / 2;
+      const verandaXA = h.veranda.front + h.side * 0.38;
+      const verandaXB = h.veranda.recess - h.side * 0.34;
+      const verandaMinX = Math.min(verandaXA, verandaXB);
+      const verandaMaxX = Math.max(verandaXA, verandaXB);
+      const verandaDepthX = verandaMaxX - verandaMinX;
+      if (h.cinematicEntrance) {
+        const lx = h.veranda.front + h.side * 0.42;
+        const lz = h.cinematicEntrance.z;
+        const halfW = Math.max(0.25, (h.cinematicEntrance.width ?? 2.2) * 0.44);
+        const minZ = Math.max(4.4, lz - halfW);
+        const maxZ = Math.min(118, lz + halfW);
+        const spanZ = maxZ - minZ;
+        const clinicMaxGroup = spanZ >= 1.55 && verandaDepthX >= 0.55 ? 4 : spanZ >= 0.85 ? 2 : 1;
+        addSpot({
+          id: `stoop-clinic-${i}`,
+          lx,
+          ly: h.cinematicEntrance.y,
+          lz,
+          yaw: baseYaw,
+          surface: 'stoop',
+          side: h.side,
+          reach: 0.4,
+          landmark: 'clinic',
+          tutorialSafe: true,
+          span: clinicMaxGroup >= 2 ? {
+            minX: verandaMinX,
+            maxX: verandaMaxX,
+            minZ,
+            maxZ,
+            maxGroup: clinicMaxGroup,
+            contains: (px, pz) => !chairSeats.some(seat => Math.hypot(seat.x - px, seat.z - pz) < 0.60),
+          } : null,
+        });
+      } else {
+        const bays = Math.max(2, Math.round((h.d - 0.4) / 2.35));
+        const baySpacing = (h.d - 0.36) / bays;
+        const halfBay = Math.max(0.22, baySpacing * 0.5 - 0.36);
+        for (let dIdx = 0; dIdx < (h.veranda.doors?.length ?? 0); dIdx++) {
+          const door = h.veranda.doors[dIdx];
+          if (nearCollapsedStall(h.side, door.z, 0.5)) continue;
+          const lx = h.veranda.front + h.side * 0.44;
+          if (chairSeats.some(seat => Math.hypot(seat.x - lx, seat.z - door.z) < 0.72)) continue;
+          const minZ = Math.max(4.4, door.z - halfBay);
+          const maxZ = Math.min(118, door.z + halfBay);
+          const usableZ = maxZ - minZ;
+          const stoopMaxGroup = usableZ >= 1.48 && verandaDepthX >= 0.58
+            ? 4
+            : usableZ >= 1.10 && verandaDepthX >= 0.52
+              ? 3
+              : usableZ >= 0.72
+                ? 2
+                : 1;
+          addSpot({
+            id: `stoop-h${i}-d${dIdx}`,
+            lx,
+            ly: 0.265,
+            lz: door.z,
+            yaw: baseYaw + (((i * 37 + dIdx * 13) % 7) - 3) * 0.08,
+            surface: 'stoop',
+            side: h.side,
+            reach: 0.4,
+            tutorialSafe: true,
+            span: stoopMaxGroup >= 2 ? {
+              minX: verandaMinX,
+              maxX: verandaMaxX,
+              minZ,
+              maxZ,
+              maxGroup: stoopMaxGroup,
+              contains: (px, pz) =>
+                !nearCollapsedStall(h.side, pz, 0.45) &&
+                !chairSeats.some(seat => Math.hypot(seat.x - px, seat.z - pz) < 0.60),
+            } : null,
+          });
+        }
+      }
+
+      // 2. Low street-facing ground-floor veranda parapet ledges (style === 'two' only — waist-high & open).
+      const groundScreen = h.veranda.screens?.[0];
+      if (groundScreen && groundScreen.level === 0 && groundScreen.style === 'two') {
+        const capTopY = groundScreen.y0 + groundScreen.rows * groundScreen.ch + 0.085;
+        const colX = h.veranda.front + h.side * 0.2;
+        for (let pIdx = 0; pIdx < groundScreen.panels.length; pIdx++) {
+          const panel = groundScreen.panels[pIdx];
+          if (panel.right - panel.left < 0.85) continue;
+          const lz = (panel.left + panel.right) * 0.5;
+          if (nearCollapsedStall(h.side, lz, 0.4)) continue;
+          if (chairSeats.some(seat => Math.hypot(seat.x - colX, seat.z - lz) < 0.8)) continue;
+          const ledgeMinZ = Math.max(4.4, panel.left + 0.30);
+          const ledgeMaxZ = Math.min(118, panel.right - 0.30);
+          const usableZ = ledgeMaxZ - ledgeMinZ;
+          const ledgeMaxGroup = Math.min(4, Math.max(1, Math.floor(usableZ / 0.68) + 1));
+          addSpot({
+            id: `ledge-h${i}-p${pIdx}`,
+            lx: colX,
+            ly: capTopY,
+            lz,
+            yaw: baseYaw + (((i * 19 + pIdx * 23) % 7) - 3) * 0.07,
+            surface: 'ledge',
+            side: h.side,
+            reach: 0.58,
+            tutorialSafe: true,
+            span: ledgeMaxGroup >= 2 ? {
+              minX: colX - 0.03,
+              maxX: colX + 0.03,
+              minZ: ledgeMinZ,
+              maxZ: ledgeMaxZ,
+              maxGroup: ledgeMaxGroup,
+              contains: (px, pz) =>
+                !nearCollapsedStall(h.side, pz, 0.38) &&
+                !chairSeats.some(seat => Math.hypot(seat.x - px, seat.z - pz) < 0.65),
+            } : null,
+          });
+        }
+      }
+    }
+
+    // 3. Molded plastic chair seats along the street (upright & dirty seats within easy reach; single Bronze only).
+    for (let i = 0; i < chairSeats.length; i++) {
+      const seat = chairSeats[i];
+      if (seat.z < 4 || seat.z > 118 || seat.y > 1.2) continue;
+      const side = seat.x >= 0 ? 1 : -1;
+      if (nearCollapsedStall(side, seat.z, 0.35)) continue;
+      const worldYaw = Math.atan2(Math.sin(seat.yaw), -Math.cos(seat.yaw));
+      addSpot({
+        id: `chair-${i}`,
+        lx: seat.x,
+        ly: seat.y + 0.015,
+        lz: seat.z,
+        yaw: worldYaw,
+        surface: 'chair',
+        side,
+        reach: 0.48,
+        tutorialSafe: true,
+      });
+    }
+
+    // 4. Restitution FM broadcast station: curved staircase treads, portico landing,
+    //    flanking pistachio cheek-wall pedestals, and portico waiting bench.
+    if (restitutionFm) {
+      const { rotundaX: cx, rotundaZ: cz, porticoStepOuterR, porticoDeckOuterR, doorX, side } = restitutionFm;
+      const deckR = porticoDeckOuterR ?? (porticoStepOuterR - 3 * 0.18);
+      const stairAngles = [-0.82, -0.26, 0.26, 0.82];
+      const radioStairSpan = {
+        minX: cx - porticoStepOuterR + 0.06,
+        maxX: cx - deckR * Math.cos(0.98),
+        minZ: cz - 3.35,
+        maxZ: cz + 3.35,
+        maxGroup: 4,
+        contains: (px, pz) => {
+          const r = Math.hypot(cx - px, pz - cz);
+          const a = Math.abs(Math.atan2(pz - cz, cx - px));
+          return a <= 0.96 && r >= deckR + 0.06 && r <= porticoStepOuterR - 0.06;
+        },
+        heightAt: (px, pz) => restitutionStairHeight(px, pz) ?? 0.31,
+      };
+      for (const s of [0, 1, 2]) {
+        const rMid = porticoStepOuterR - s * 0.18 - 0.08;
+        const stepY = (s + 1) * 0.155;
+        for (let aIdx = 0; aIdx < stairAngles.length; aIdx++) {
+          const ang = stairAngles[aIdx];
+          const lx = cx - rMid * Math.cos(ang);
+          const lz = cz + rMid * Math.sin(ang);
+          const yaw = Math.atan2(-Math.cos(ang), -Math.sin(ang));
+          addSpot({
+            id: `radio-stair-s${s}-a${aIdx}`,
+            lx,
+            ly: stepY,
+            lz,
+            yaw,
+            surface: 'radio_stair',
+            side,
+            reach: 0.42,
+            landmark: 'restitution-fm',
+            tutorialSafe: true,
+            span: radioStairSpan,
+          });
+        }
+      }
+      // Open semicircular portico landing bays between the five warm cream columns.
+      const porticoCols = [-1.02, -0.51, 0, 0.51, 1.02].map(a => [cx - 3.19 * Math.cos(a), cz + 3.19 * Math.sin(a)]);
+      const [benchMinX, , benchMinZ, benchMaxX, , benchMaxZ] = restitutionFm.porticoBenchBox ?? [99, 0, 99, 99, 0, 99];
+      const radioPorticoSpan = {
+        minX: cx - 2.98,
+        maxX: cx - 2.22 * Math.cos(0.98),
+        minZ: cz - 2.70,
+        maxZ: cz + 2.70,
+        maxGroup: 4,
+        contains: (px, pz) => {
+          const r = Math.hypot(cx - px, pz - cz);
+          const a = Math.abs(Math.atan2(pz - cz, cx - px));
+          if (a > 0.96 || r < 2.22 || r > 2.96) return false;
+          if (px >= benchMinX - 0.34 && px <= benchMaxX + 0.34 && pz >= benchMinZ - 0.34 && pz <= benchMaxZ + 0.34) return false;
+          return porticoCols.every(([colPx, colPz]) => Math.hypot(px - colPx, pz - colPz) >= 0.48);
+        },
+        heightAt: () => 0.62,
+      };
+      for (const [bIdx, ang] of [-0.76, -0.25, 0.25, 0.76].entries()) {
+        const rDeck = 2.78;
+        const lx = cx - rDeck * Math.cos(ang);
+        const lz = cz + rDeck * Math.sin(ang);
+        const yaw = Math.atan2(-Math.cos(ang), -Math.sin(ang));
+        addSpot({
+          id: `radio-portico-${bIdx}`,
+          lx,
+          ly: 0.62,
+          lz,
+          yaw,
+          surface: 'radio_stair',
+          side,
+          reach: 0.42,
+          landmark: 'restitution-fm',
+          tutorialSafe: true,
+          span: radioPorticoSpan,
+        });
+      }
+      // Flanking pistachio stucco cheek-wall pedestals beside the curved steps.
+      for (const dir of [-1, 1]) {
+        addSpot({
+          id: `ledge-radio-cheek-${dir > 0 ? 'north' : 'south'}`,
+          lx: 8.06,
+          ly: 0.72,
+          lz: cz + dir * 3.30,
+          yaw: -PI / 2 + dir * 0.18,
+          surface: 'ledge',
+          side,
+          reach: 0.65,
+          landmark: 'restitution-fm',
+          tutorialSafe: true,
+          span: {
+            minX: 7.96,
+            maxX: 8.72,
+            minZ: cz + dir * 3.42 - 0.14,
+            maxZ: cz + dir * 3.42 + 0.14,
+            maxGroup: 2,
+          },
+        });
+      }
+      // Portico waiting bench left of the station entrance doors (single Bronze only).
+      if (Number.isFinite(doorX)) {
+        addSpot({
+          id: 'chair-radio-bench',
+          lx: doorX - 0.26,
+          ly: 1.04,
+          lz: cz + 1.18,
+          yaw: -PI / 2,
+          surface: 'chair',
+          side,
+          reach: 0.56,
+          landmark: 'restitution-fm',
+          tutorialSafe: true,
+        });
+      }
+    }
+
+    // 5. Intact, untorn stall roofs (front street-facing edge, clear of neon/salon signage,
+    //    clearly visible from the street and reachable via pole climb or jump).
+    for (let i = 0; i < stalls.length; i++) {
+      const s = stalls[i];
+      if (s.kind !== 'intact' || s.tear || occupiedSignStalls.has(s)) continue;
+      const u = 0.34 + ((i * 29) % 5) * 0.08;
+      const t = 0.13;
+      const [lx, ly, lz] = canopyPoint(s, t, u);
+      const baseYaw = s.side > 0 ? -PI / 2 : PI / 2;
+      const cA = canopyPoint(s, 0.12, 0.14);
+      const cB = canopyPoint(s, 0.54, 0.86);
+      const roofMinX = Math.min(cA[0], cB[0]);
+      const roofMaxX = Math.max(cA[0], cB[0]);
+      const roofMinZ = Math.max(4.4, Math.min(cA[2], cB[2]));
+      const roofMaxZ = Math.min(118, Math.max(cA[2], cB[2]));
+      const usableRoofZ = roofMaxZ - roofMinZ;
+      const roofMaxGroup = Math.min(4, Math.max(1, Math.floor((usableRoofZ + 0.18) / 0.72) + 1));
+      addSpot({
+        id: `stall-roof-${i}`,
+        lx,
+        ly,
+        lz,
+        yaw: baseYaw + (((i * 17) % 7) - 3) * 0.08,
+        surface: 'stall_roof',
+        side: s.side,
+        reach: 0.78,
+        tutorialSafe: false,
+        span: roofMaxGroup >= 2 ? {
+          minX: roofMinX,
+          maxX: roofMaxX,
+          minZ: roofMinZ,
+          maxZ: roofMaxZ,
+          maxGroup: roofMaxGroup,
+          heightAt: (px, pz) => {
+            const tVal = C((Math.abs(px) - 6.3) / 1.84, 0.08, 0.85);
+            const uVal = C((pz - s.z) / (s.w * 1.1) + 0.5, 0.08, 0.92);
+            return canopyPoint(s, tVal, uVal)[1];
+          },
+        } : null,
+      });
+    }
+
+    return spots;
+  })();
+
+  function createPickupPositions(count = Math.max(24, stalls.length), rng = Math.random) {
+    const selected = selectRandomizedBronzeDisplays(bronzeDisplayCandidates, count, { rng, scale, entranceZ });
+    if (selected.length) return selected.map(toPickupTuple);
+    return [...stalls].sort((a, b) => a.z - b.z).map(stall => [
+      (stall.kind === 'collapsed' ? stall.side * 5.8 : stall.x) * scale,
+      (entranceZ - stall.z) * scale,
+      0,
+      stall.side > 0 ? -PI / 2 : PI / 2,
+      'stoop',
+      0,
+    ]);
+  }
+  const pickupPositions = createPickupPositions();
   function collectionVehiclePath(vehicle, x, z, heading) {
     const reach = C(Math.hypot(x - vehicle.x, z - vehicle.z) * 0.45, 1.5, 5);
     const start = [vehicle.x, vehicle.z];
@@ -9721,6 +10282,8 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     patrolInsideGate,
     vehicleCount,
     pickupPositions,
+    createPickupPositions,
+    bronzeDisplayCandidates,
     nearbyChair,
     spawn,
     scale,

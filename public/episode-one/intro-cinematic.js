@@ -843,13 +843,20 @@ export function createIntroCinematic({
   function pickBronzeAnchor() {
     const positions = Array.isArray(street?.pickupPositions) ? street.pickupPositions : [];
     const s = worldScaleRatio();
-    const chosen = positions.find(([x, z]) => Number.isFinite(x) && Number.isFinite(z) && z <= -45 * s && z >= -240 * s)
+    const inIntroRange = entry => {
+      const [x, z] = entry;
+      return Number.isFinite(x) && Number.isFinite(z) && z <= -45 * s && z >= -240 * s;
+    };
+    const chosen = positions.find(entry => inIntroRange(entry) && entry[4] !== 'stall_roof')
+      ?? positions.find(inIntroRange)
+      ?? positions.find(entry => entry[4] !== 'stall_roof')
       ?? positions[0]
       ?? [14 * s, -118 * s];
     const bx = chosen[0];
     const bz = chosen[1];
-    const lift = street?.elevation?.({ x: bx, z: bz }) ?? 0;
-    bronzeAnchor.set(bx, ground + (bronzeHead ? bronzeHead.height / 2 + 0.25 : 2.05) + lift, bz);
+    const surfaceLift = Number.isFinite(chosen[2]) ? chosen[2] : (street?.elevation?.({ x: bx, z: bz }) ?? 0);
+    const baseOffset = bronzeHead ? bronzeHead.height / 2 + (surfaceLift > 0 ? 0.08 : 0.25) : 2.05;
+    bronzeAnchor.set(bx, ground + baseOffset + surfaceLift, bz);
     bronzeStreetSide = bx >= 0 ? 1 : -1;
   }
 

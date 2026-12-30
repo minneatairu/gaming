@@ -7,7 +7,7 @@ import { createGumAudio } from '/episode-one/gum-audio.js?v=realistic-pop-only';
 import { createBblCinematic } from '/episode-one/bbl-cinematic.js?v=realistic-door-v1';
 import { createClinicDoor } from '/episode-one/clinic-door.js?v=quadrupedal-clinic-v1';
 import { playClinicDoorSound } from '/episode-one/clinic-door-audio.js?v=realistic-door-v1';
-import { createIntroCinematic } from '/episode-one/intro-cinematic.js?v=society-jewelry-flares-v1';
+import { createIntroCinematic } from '/episode-one/intro-cinematic.js?v=bronze-surfaces-v1';
 import { createCinematicLook } from '/episode-one/cinematic-look.js?v=no-look-lab-v1';
 import { createBriefingMotorcycle, poseMotorcycleRider, MOTORCYCLE_CAPACITY } from '/episode-one/briefing-motorcycle.js?v=phase-2b';
 import { createAuctionChances } from '/episode-one/auction-chances.js?v=sb2-phase4a-v1';
@@ -20,7 +20,7 @@ import { createCupidEncirclementAudio } from '/episode-one/cupid-encirclement-au
 import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js?v=powered-intro-v1';
 import { createStreetAudio } from '/episode-one/street-audio.js';
 import { publishRestitutionPaPose } from '/episode-one/restitution-pa-audio.js?v=restitution-pa-v1';
-import { createIgunStreet } from '/episode-one/igun-street.js?v=shoe-cupid-flares-v1';
+import { createIgunStreet } from '/episode-one/igun-street.js?v=bronze-groups-v1';
 import { attachMinimapCartography, computeWaypointEdgeIndicator } from '/episode-one/minimap-cartography.js?v=font-restored-v1';
 import { createTacticalMap } from '/episode-one/tactical-map.js?v=phase-2b';
 import { createHeelClick } from '/episode-one/heel-click.js?v=surface-foley-v1';
@@ -29,11 +29,11 @@ import { createPopulation } from '/episode-one/population.js?v=hud-hierarchy-v1'
 import { readPreferences, volume } from '/episode-one/preferences.js?v=nepa';
 import { setupSettings } from '/episode-one/settings.js?v=cupid-intervention-v3';
 import { separateCupids } from '/episode-one/cupid-collisions.js?v=street';
-import { createFundPickups } from '/episode-one/fund-pickups.js?v=proximity-height-v1';
+import { createFundPickups } from '/episode-one/fund-pickups.js?v=bronze-groups-v1';
 import { createHighValueExtraction, isHighValueRB2 } from '/episode-one/high-value-extraction.js?v=phase-3a';
 import { createExtractionReadiness } from '/episode-one/extraction-readiness.js?v=phase-2b';
 import { createRB2MovingHandover } from '/episode-one/rb2-moving-handover.js?v=carried-rb2-v1';
-import { loadBronzeHead } from '/episode-one/bronze-head.js?v=1';
+import { loadBronzeHead } from '/episode-one/bronze-head.js?v=stairs-bronze-pose-v1';
 import { createRB2Proximity } from '/episode-one/rb2-proximity.js?v=bounded-routes-v1';
 import { createCupidDenialCinematic } from '/episode-one/cupid-denial-cinematic.js?v=closeup-rotation-v1';
 import { characterShadow } from '/episode-one/character-shadow.js';
@@ -43,7 +43,7 @@ import { createCupidFinishes, finishCupidMesh, chooseCupidColor, chooseOrangeCup
 import { createStylePreview } from '/episode-one/style-preview.js?v=orbit-hint-v1';
 import { createVenusStyle } from '/episode-one/venus-style.js?v=compact-panel-v2';
 import { createPlayerMenu } from '/episode-one/player-menu.js?v=unified-menu-v1';
-import { createIdiaPlayer, MODEL_URL, Q_MODEL_URL } from '/episode-one/idia-player.js?v=flare-occlusion-v1';
+import { createIdiaPlayer, MODEL_URL, Q_MODEL_URL } from '/episode-one/idia-player.js?v=stairs-bronze-pose-v1';
 import {
     createIdiaMetalGlints,
     cupidEarringMeshes,
@@ -399,6 +399,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
         // Environment
         const GROUND_LEVEL = DESKTOP_GROUND_LEVEL;
         let updateFundPickups;
+        let usedInitialPickupLayout = false;
         let denialCinematic;
         let denialTimeExpired = false;
         let auctionLots;
@@ -2893,7 +2894,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
         const dracoLoader = new DRACOLoader();
         dracoLoader.setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.158.0/examples/jsm/libs/draco/');
         loader.setDRACOLoader(dracoLoader);
-        bronzeHead = await loadBronzeHead(THREE, loader, street.chairHeight * 0.72);
+        bronzeHead = await loadBronzeHead(THREE, loader, street.chairHeight * 0.56);
         window.addEventListener('pagehide', () => bronzeHead.dispose(), { once: true });
 
         const orangeCupidUrl = 'https://pub-36e8ee32ae6c4abcbbbdc04c56be492c.r2.dev/cupid-igun.glb';
@@ -5322,7 +5323,9 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
             if (!tutorial.suspended && !exploring && (cupidEntranceSettling || cupidEntranceComplete) && idiaPlayer.visibleModel && !idiaPlayer.presenting) {
                 updateNotices(idiaPlayer.visibleModel.position, Math.min(delta, 0.1));
                 updateFundPickups ??= createFundPickups(THREE, rotatingWorld, GROUND_LEVEL, sceneRoot,
-                    camera, auctionLots, street.pickupPositions, attemptAuctionPickup, undefined,
+                    camera, auctionLots,
+                    (usedInitialPickupLayout && street.createPickupPositions ? street.createPickupPositions(auctionLots.length) : ((usedInitialPickupLayout = true), street.pickupPositions)),
+                    attemptAuctionPickup, undefined,
                     null,
                     auctionChances.valid.map(lot => lot.id), { bronzeHead });
                 if (fundDialog.dataset.phase !== 'decision' && fundDialog.dataset.phase !== 'complete') {
@@ -5910,7 +5913,10 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
                 },
                 chooseTarget: () => {
                     const player = idiaPlayer.visibleModel.position;
-                    const targets = updateFundPickups.getTargets().sort((a, b) => Math.hypot(a.x - player.x, a.z - player.z) - Math.hypot(b.x - player.x, b.z - player.z));
+                    const allTargets = updateFundPickups.getTargets();
+                    const safeTargets = allTargets.filter(item => item.tutorialSafe !== false);
+                    const targets = (safeTargets.length ? safeTargets : allTargets)
+                        .sort((a, b) => Math.hypot(a.x - player.x, a.z - player.z) - Math.hypot(b.x - player.x, b.z - player.z));
                     const position = targets[0];
                     tutorialBronze = position ? { ...auctionLots.find(lot => lot.id === position.id), ...position } : null;
                     return tutorialBronze;
