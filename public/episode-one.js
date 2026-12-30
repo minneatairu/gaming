@@ -8,7 +8,8 @@ import { createBblCinematic } from '/episode-one/bbl-cinematic.js?v=realistic-do
 import { createClinicDoor } from '/episode-one/clinic-door.js?v=quadrupedal-clinic-v1';
 import { playClinicDoorSound } from '/episode-one/clinic-door-audio.js?v=realistic-door-v1';
 import { createIntroCinematic } from '/episode-one/intro-cinematic.js?v=meet-venus-closer-v1';
-import { createCinematicLook } from '/episode-one/cinematic-look.js?v=cinematic-grade-v1';
+import { createCinematicLook } from '/episode-one/cinematic-look.js?v=scene-look-lab-v1';
+import { createSceneLookLab } from '/episode-one/scene-look-lab.js?v=scene-look-lab-v1';
 import { createBriefingMotorcycle, poseMotorcycleRider, MOTORCYCLE_CAPACITY } from '/episode-one/briefing-motorcycle.js?v=bike-uturn-arch-v1';
 import { createAuctionChances } from '/episode-one/auction-chances.js?v=sb2-phase4a-v1';
 import { createNotifications } from '/episode-one/notifications.js?v=separate-mantle-key-v1';
@@ -20,7 +21,7 @@ import { createCupidEncirclementAudio } from '/episode-one/cupid-encirclement-au
 import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js?v=powered-intro-v1';
 import { createStreetAudio } from '/episode-one/street-audio.js';
 import { publishRestitutionPaPose } from '/episode-one/restitution-pa-audio.js?v=restitution-pa-v1';
-import { createIgunStreet } from '/episode-one/igun-street.js?v=extraction-bike-v1';
+import { createIgunStreet } from '/episode-one/igun-street.js?v=scene-look-lab-v1';
 import { attachMinimapCartography, computeWaypointEdgeIndicator } from '/episode-one/minimap-cartography.js?v=font-restored-v1';
 import { createTacticalMap } from '/episode-one/tactical-map.js?v=centered-pause-v2';
 import { createHeelClick } from '/episode-one/heel-click.js?v=foot-contacts-v2';
@@ -35,7 +36,7 @@ import { loadBronzeHead } from '/episode-one/bronze-head.js?v=1';
 import { createRB2Proximity } from '/episode-one/rb2-proximity.js?v=1';
 import { createCupidDenialCinematic } from '/episode-one/cupid-denial-cinematic.js?v=2';
 import { characterShadow } from '/episode-one/character-shadow.js';
-import { createMetalEnvironment, addCupidLighting, applySceneToneMapping, DESKTOP_GROUND_LEVEL } from '/episode-one/scene-look.js?v=nepa-fill';
+import { createMetalEnvironment, addCupidLighting, applySceneToneMapping, DESKTOP_GROUND_LEVEL } from '/episode-one/scene-look.js?v=scene-look-lab-v1';
 import { createIdiaShadowFollow } from '/episode-one/idia-shadow-follow.js?v=20261018';
 import { createCupidFinishes, finishCupidMesh, chooseCupidColor, chooseOrangeCupidCount } from '/episode-one/cast.js?v=chameleon-cupid-color-v1';
 import { createStylePreview } from '/episode-one/style-preview.js?v=orbit-hint-v1';
@@ -365,7 +366,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
         container.appendChild(sceneCanvas);
         await yieldToFrame();
 
-        const { ambientLight, hemiLight, keyLight } = addCupidLighting(THREE, scene);
+        const { ambientLight, hemiLight, keyLight, kickerLight, accentLight } = addCupidLighting(THREE, scene);
         keyLight.castShadow = true;
         keyLight.shadow.mapSize.width = 2048;
         keyLight.shadow.mapSize.height = 2048;
@@ -880,6 +881,17 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
         const groundSize = 240;
         const planeGeometry = new THREE.PlaneGeometry(groundSize, groundSize);
         const street = await createIgunStreet(renderer, GROUND_LEVEL, 16.0, { transparentSky: true, async: true, sliceBudgetMs: 4 });
+        let streetBlackout = false;
+        const developerLookLabEnabled = (() => {
+            const host = window.location?.hostname || '';
+            return host === 'localhost' || host === '127.0.0.1' || host.includes('ais-dev') || Boolean(window.__sb2Dev);
+        })();
+        const sceneLookLab = developerLookLabEnabled ? createSceneLookLab({
+            THREE, renderer, cinematicLook, street,
+            lights: { ambientLight, hemiLight, keyLight, kickerLight, accentLight },
+            getActualBlackout: () => streetBlackout,
+        }) : null;
+        if (sceneLookLab) window.addEventListener('pagehide', () => sceneLookLab.dispose(), { once: true });
         let extractionMotorcycle = null;
         let extractionMotorcycleLotId = null;
         function cancelExtractionMotorcycle() {
@@ -1327,7 +1339,6 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
         }
 
         let playPowerAudio;
-        let streetBlackout = false;
         let permanentClinicDoor = null;
         const restitutionPaSpeakers = (street.mapGeometry?.restitutionFm?.speakers ?? []).map(sp => ({
             id: sp.id,
@@ -1389,6 +1400,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
             keyLight.visible = !blackout;
             ambientLight.visible = !blackout;
             hemiLight.visible = !blackout;
+            sceneLookLab?.refreshPower();
             sceneRoot.dataset.nepaOutage = blackout ? 'true' : 'false';
             syncRestitutionPaAudio();
             window.dispatchEvent(new CustomEvent('venus-power-change', { detail: { blackout } }));

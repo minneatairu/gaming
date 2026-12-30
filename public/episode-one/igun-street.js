@@ -649,6 +649,14 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     },
     paused = false;
   let nepa = false, activity = true, audio = null;
+  let lookLab = null;
+  const lookBlackout = () => lookLab?.previewPower === 'outage' ? true
+    : lookLab?.previewPower === 'on' ? false : nepa;
+  const lookAmbient = () => lookBlackout() ? (lookLab?.nepaAmbient ?? 0.2) : (lookLab?.ambient ?? settings.ambient);
+  const lookStreet = () => lookBlackout() ? 0 : (lookLab?.street ?? settings.street);
+  const lookVehicle = () => lookLab?.vehicle ?? settings.vehicle;
+  function setLookLabOverrides(value) { lookLab = value; }
+  function getLookLabDefaults() { return { ambient: settings.ambient, street: settings.street, vehicle: settings.vehicle, nepaAmbient: 0.2 }; }
   function configureStreet(options) {
     activity = options.streetActivity;
   }
@@ -7247,23 +7255,24 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   }
   function lights() {
     let a = [];
+    const visualBlackout = lookBlackout(), streetLight = lookStreet(), vehicleLight = lookVehicle();
     for (const w of occupiedWindows)
-      if (windowActive(w, habitationTime, nepa))
+      if (windowActive(w, habitationTime, visualBlackout))
         a.push({
           p: w.p,
           k: 1,
-          w: (nepa ? 0.18 : 0.3) * (w.tv ? 0.75 + 0.15 * Math.sin(habitationTime * 5 + w.phase) : 1),
+          w: (visualBlackout ? 0.18 : 0.3) * (w.tv ? 0.75 + 0.15 * Math.sin(habitationTime * 5 + w.phase) : 1),
           d: [0, 0],
           c: [1, 0.79, 0.51],
           r: 0.1,
         });
-    if (!nepa) {
-      for (const p of lamps) a.push({ p, k: 0, w: settings.street, d: [0, 0], c: [1, 0.73, 0.32], r: 1.55 });
-      for (const p of stallLights) a.push({ p, k: 1, w: settings.street, d: [0, 0], c: [1, 0.83, 0.48], r: 0.5 });
+    if (!visualBlackout) {
+      for (const p of lamps) a.push({ p, k: 0, w: streetLight, d: [0, 0], c: [1, 0.73, 0.32], r: 1.55 });
+      for (const p of stallLights) a.push({ p, k: 1, w: streetLight, d: [0, 0], c: [1, 0.83, 0.48], r: 0.5 });
       for (const sign of neonSigns) {
         const { spec, side, front, z, bottom, top, points } = sign;
         const y = (bottom + top) / 2;
-        const light = { k: spec.light, w: Math.min(settings.street, 1) * 0.42, d: [-side, 0], c: rgb(spec.color), r: 0 };
+        const light = { k: spec.light, w: Math.min(streetLight, 1) * 0.42, d: [-side, 0], c: rgb(spec.color), r: 0 };
         a.push({ ...light, p: [front - side * 0.2, y, z] });
         if (spec.wrap) {
           for (const point of [points[0], points.at(-1)]) {
@@ -7279,7 +7288,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
         a.push({
           p: local(l.p, v),
           k: l.kind,
-          w: settings.vehicle * (l.kind === 2 ? 1 : 0.48 + 0.52 * brakeBoost),
+          w: vehicleLight * (l.kind === 2 ? 1 : 0.48 + 0.52 * brakeBoost),
           d: [Math.sin(v.a) * s, Math.cos(v.a) * s],
           c: l.kind === 2 ? [1, 0.94, 0.74] : brakeBoost ? [1, 0.14, 0.04] : [0.98, 0.06, 0.02],
           r: l.kind === 2 ? 0.44 : v.type === 'bus' ? (brakeBoost ? 0.3 : 0.22) : brakeBoost ? 0.23 : 0.16,
@@ -7302,13 +7311,13 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     gl.uniform4f(U.occludeFocus, occludeFocus[0], occludeFocus[1], occludeFocus[2], occludeFocus[3]);
     gl.uniform4f(U.occludeBounds, occludeBounds[0], occludeBounds[1], occludeBounds[2], occludeBounds[3]);
     for (const [k, v] of Object.entries({
-      amb: nepa ? 0.2 : settings.ambient,
-      street: nepa ? 0 : settings.street,
-      car: settings.vehicle,
+      amb: lookAmbient(),
+      street: lookStreet(),
+      car: lookVehicle(),
       gloss: settings.gloss,
       refl: settings.reflection,
       fog: settings.fog,
-      blackout: nepa ? 1 : 0,
+      blackout: lookBlackout() ? 1 : 0,
       tiles: settings.tile,
       aerialGround: 0,
       floorFinish: 0,
@@ -7365,8 +7374,8 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     draw(world);
     draw(rearParkingLines);
     if (restitutionFm) {
-      const stationPowered = !nepa;
-      const signIlluminated = stationPowered && settings.street > 0.05;
+      const stationPowered = !lookBlackout();
+      const signIlluminated = stationPowered && lookStreet() > 0.05;
       draw(restitutionFm.fasciaMesh, signIlluminated ? 1 : 12, restitutionFm.fasciaTexture);
       if (restitutionFm.onAirTicker) {
         const sign = restitutionFm.onAirTicker;
@@ -7392,7 +7401,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     }
     {
       for (const w of occupiedWindows)
-        if (windowActive(w, habitationTime, nepa) && Math.abs(w.p[2] - cam.z) < 100) draw(w.m, 9);
+        if (windowActive(w, habitationTime, lookBlackout()) && Math.abs(w.p[2] - cam.z) < 100) draw(w.m, 9);
     }
     draw(humpMesh);
     draw(titleMesh);
@@ -7452,9 +7461,9 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       let q = (a, b) => p.map((n, i) => n + a * rx * right[i] + b * ry * up[i]);
       face([q(-1, 1), q(1, 1), q(1, -1), q(-1, -1)], l.c, gain, UV, out);
     }
-    if (restitutionFm && !nepa) {
+    if (restitutionFm && !lookBlackout()) {
       for (const b of restitutionFm.beacons) {
-        if (b.nightOnly && settings.street <= 0.05) continue;
+        if (b.nightOnly && lookStreet() <= 0.05) continue;
         const pulse = b.blink ? Math.pow(0.5 + 0.5 * Math.sin(habitationTime * b.freq + b.phase), 3) : 1;
         const gain = b.min + (b.max - b.min) * pulse;
         if (gain <= 0.01) continue;
@@ -8673,22 +8682,23 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   function lightAt(point) {
     const px = point.x / scale, py = (point.y - groundLevel) / scale, pz = entranceZ - point.z / scale;
     let total = 0, r = 0, g = 0, b = 0;
-    if (!nepa && settings.street > 0) {
+    const streetLight = lookStreet(), vehicleLight = lookVehicle();
+    if (!lookBlackout() && streetLight > 0) {
       for (const p of lamps) {
         const dx = px - p[0], dy = py - p[1], dz = pz - p[2];
         const dd = dx * dx + dy * dy + dz * dz;
         if (dd >= 110) continue;
-        const w = settings.street * 18 / (dd + 4) * (1 - dd / 110);
+        const w = streetLight * 18 / (dd + 4) * (1 - dd / 110);
         total += w; r += w; g += w * 0.73; b += w * 0.32;
       }
       for (const p of stallLights) {
         const dx = px - p[0], dy = py - p[1], dz = pz - p[2];
         const dd = dx * dx + dy * dy + dz * dz;
         if (dd >= 36) continue;
-        const w = settings.street * 6.5 / (dd + 1.5) * (1 - dd / 36);
+        const w = streetLight * 6.5 / (dd + 1.5) * (1 - dd / 36);
         total += w; r += w; g += w * 0.83; b += w * 0.48;
       }
-      const neonPower = Math.min(settings.street, 1);
+      const neonPower = Math.min(streetLight, 1);
       for (let i = 0; i < neonSigns.length; i++) {
         const sign = neonSigns[i];
         const lx = sign.front - sign.side * 0.2;
@@ -8702,7 +8712,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
         total += w; r += w * c[0]; g += w * c[1]; b += w * c[2];
       }
     }
-    if (settings.vehicle > 0) {
+    if (vehicleLight > 0) {
       for (const v of traffic) {
         if (v.remove || v.extractionBike) continue;
         const vdx = px - v.x, vdz = pz - v.z;
@@ -8723,13 +8733,13 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
             if (forward <= 0.2 || forward >= 15 || sideDist >= halfWidth) continue;
             const dd = dx * dx + dy * dy + dz * dz;
             const cone = (1 - sideDist / halfWidth) * (1 - forward / 15);
-            const w = settings.vehicle * 11 / (dd + 2.5) * cone;
+            const w = vehicleLight * 11 / (dd + 2.5) * cone;
             total += w; r += w; g += w * 0.94; b += w * 0.74;
           } else {
             if (forward <= 0.1 || forward >= 5.5 || sideDist >= 1.5) continue;
             const dd = dx * dx + dy * dy + dz * dz;
             const cone = (1 - sideDist / 1.5) * (1 - forward / 5.5);
-            const w = settings.vehicle * (v.brake ? 3.2 : 1.6) / (dd + 1.8) * cone;
+            const w = vehicleLight * (v.brake ? 3.2 : 1.6) / (dd + 1.8) * cone;
             total += w; r += w; g += w * 0.12; b += w * 0.055;
           }
         }
@@ -8894,7 +8904,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
 
   return {
     frame,
-    dispose, configureStreet, setBlackout, updateAudio,
+    dispose, configureStreet, setBlackout, setLookLabOverrides, getLookLabDefaults, updateAudio,
     elevation, lightAt,
     nearSalonPoster,
     readableSign,

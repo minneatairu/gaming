@@ -35,7 +35,7 @@ export function addCupidLighting(THREE, scene, { scale = 1, groundLevel = DESKTO
     accentLight.layers.set(1);
     scene.add(accentLight);
 
-    return { ambientLight, hemiLight, keyLight };
+    return { ambientLight, hemiLight, keyLight, kickerLight, accentLight };
 }
 
 export function createCheckerboardMaterial(THREE, groundSize, scale = 1) {
