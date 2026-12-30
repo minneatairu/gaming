@@ -1,7 +1,7 @@
 import { drawIgunPlate, IGUN_BUS_RED, IGUN_PLATE_ASPECT } from './igun-vehicle-style.js';
 import { placeRearParking } from './rear-parking.js';
 import { createCupidTraffic } from './cupid-traffic.js?v=horn-yield-v1';
-import { createStreetPlayer } from './street-player.js?v=stairs-bronze-pose-v1';
+import { createStreetPlayer } from './street-player.js?v=stall-roof-seating-v1';
 import { createStreetNavigation } from './street-navigation.js?v=veranda-routing-v1';
 import { selectRandomizedBronzeDisplays, toPickupTuple } from './bronze-display-randomizer.js?v=cardinal-bronzes-v1';
 

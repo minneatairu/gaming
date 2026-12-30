@@ -265,5 +265,6 @@ export function createRB2MovingHandover({ THREE, world, bronzeHead, street, grou
     markTransferred() { transferred = true; },
     bindDeparture(passenger, motorcycle) { passengerProvider = passenger; motorcycleProvider = motorcycle; },
     get airborne() { return phase === 'anticipation' || phase === 'flight'; },
+    get trackingTarget() { return phase === 'flight' ? bronze?.position : null; },
     get phase() { return phase; } };
 }

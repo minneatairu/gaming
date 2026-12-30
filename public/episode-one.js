@@ -20,7 +20,7 @@ import { createCupidEncirclementAudio } from '/episode-one/cupid-encirclement-au
 import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js?v=powered-intro-v1';
 import { createStreetAudio } from '/episode-one/street-audio.js';
 import { publishRestitutionPaPose } from '/episode-one/restitution-pa-audio.js?v=restitution-pa-v1';
-import { createIgunStreet } from '/episode-one/igun-street.js?v=canopy-pressure-v1';
+import { createIgunStreet } from '/episode-one/igun-street.js?v=stall-roof-seating-v1';
 import { attachMinimapCartography, computeWaypointEdgeIndicator } from '/episode-one/minimap-cartography.js?v=font-restored-v1';
 import { createTacticalMap } from '/episode-one/tactical-map.js?v=phase-2b';
 import { createHeelClick } from '/episode-one/heel-click.js?v=surface-foley-v1';
@@ -1119,10 +1119,15 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
             dynamics.pitch += (targetPitch - dynamics.pitch) * (1 - Math.exp(-5 * Math.max(0, delta)));
             const bump = Math.sin(pose.travel / (street.scale * .72)) * street.scale * .008 * Math.min(1, pose.speed / (street.scale * 5));
             bike.move(pose.x, pose.y, pose.z, pose.yaw, pose.travel, pose.bank, dynamics.pitch, bump);
-            for (const rider of riders) {
+            const venus = idiaPlayer.visibleModel?.position;
+            const intensity = venus && !pose.departing ? THREE.MathUtils.clamp(1 - Math.hypot(pose.x - venus.x, pose.z - venus.z) / (street.scale * 12), 0, 1) : 0;
+            for (const [index, rider] of riders.entries()) {
                 rider.setPosition(pose.x, pose.y + bump, pose.z);
                 rider.setRotationY(pose.yaw, pose.bank);
                 rider.root.rotation.x = dynamics.pitch;
+                const handover = dynamics.handover ?? movingHandover;
+                const target = index === 1 ? handover?.trackingTarget ?? venus : venus;
+                if (target) rider.stuntOnMotorcycle?.(delta, target, index === 1, intensity, acceleration, pose.departing);
             }
         }
         const rb2Proximity = createRB2Proximity(document.getElementById('rb2-proximity'), street);
@@ -5181,7 +5186,6 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
             const allowJams = cupidEntranceComplete && idiaPlayer.hasWalked && !tutorial.suspended;
             updateExtractionMotorcycleTarget();
             street.advanceTraffic(Math.min(delta, 0.1), idiaPlayer.visibleModel?.position, guards, allowJams, settings.reduced);
-            syncExtractionMotorcyclePose(Math.min(delta, 0.1));
             // Include performance departures in the movement checked below.
             for (const guard of guards) {
                 const p = guard.model?.position;
@@ -5312,6 +5316,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
             const focusFinished = updateCameraFocus(delta);
             movingHandover?.restorePose();
             for (const departure of departingExtractions) departure.handover?.restorePose();
+            syncExtractionMotorcyclePose(Math.min(delta, 0.1));
             idiaPlayer.update(delta);
             movingHandover?.update(delta);
             for (const departure of departingExtractions) departure.handover?.update(delta);
