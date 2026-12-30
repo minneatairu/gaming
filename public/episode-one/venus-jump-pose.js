@@ -707,16 +707,27 @@ export function createVenusJumpPose(THREE, root, visual, { random = Math.random 
         head.quaternion.premultiply(q().setFromAxisAngle(axis, (-pitch - .31 * stretch) * seatBlend));
       }
       if (seatedForward && seat.handSupports) {
+        root.updateMatrixWorld(true);
         const center = root.worldToLocal(hips.getWorldPosition(v()));
         const lateral = v().set(seatedForward.z, 0, -seatedForward.x);
         const knockingArm = knock && chains.find(chain => chain.arm && chain.forearm && chain.hand);
-        for (const chain of chains) {
+        // Match each shoulder to the nearest chair arm so the hands cannot
+        // swap sides when the visual rig turns into the seated pose.
+        const chairSupportOrder = seat.chair && chains.every(chain => chain.arm)
+          ? (() => {
+              const shoulders = chains.map(chain => root.worldToLocal(chain.arm.getWorldPosition(v())));
+              const supports = seat.handSupports.map(point => root.worldToLocal(point.clone()));
+              const direct = shoulders[0].distanceToSquared(supports[0]) + shoulders[1].distanceToSquared(supports[1]);
+              const crossed = shoulders[0].distanceToSquared(supports[1]) + shoulders[1].distanceToSquared(supports[0]);
+              return direct <= crossed ? [0, 1] : [1, 0];
+            })()
+          : null;
+        for (const [chainIndex, chain] of chains.entries()) {
           if (!chain.arm || !chain.forearm || !chain.hand) continue;
           const hip = root.worldToLocal(chain.thigh.getWorldPosition(v()));
           const knee = root.worldToLocal(chain.shin.getWorldPosition(v()));
           const thighLength = hip.distanceTo(knee);
-          const armRoot = root.worldToLocal(chain.arm.getWorldPosition(v()));
-          const sideIndex = lateral.dot((seat.chair ? armRoot : hip).sub(center)) < 0 ? 0 : 1;
+          const sideIndex = chairSupportOrder?.[chainIndex] ?? (lateral.dot(hip.sub(center)) < 0 ? 0 : 1);
           const side = lateral.clone().multiplyScalar(sideIndex === 0 ? -1 : 1);
           const palm = root.worldToLocal(seat.handSupports[sideIndex].clone());
           const striking = chain === knockingArm;
@@ -737,7 +748,9 @@ export function createVenusJumpPose(THREE, root, visual, { random = Math.random 
             wrist.lerp(lap, lapWeight);
             fingers.lerp(seatedForward, lapWeight).normalize();
           }
-          const elbowPole = side.clone().addScaledVector(seatedForward, -.58 + .38 * lapWeight);
+          const elbowPole = seat.chair
+            ? side.clone().addScaledVector(seatedForward, .28).addScaledVector(v().set(0, -1, 0), .3)
+            : side.clone().addScaledVector(seatedForward, -.58 + .38 * lapWeight);
           reachPoint(chain.arm, chain.forearm, chain.hand, wrist, elbowPole, seatBlend);
           saved.set(chain.hand, chain.hand.quaternion.clone());
           flattenPalm(chain, fingers, seatBlend);

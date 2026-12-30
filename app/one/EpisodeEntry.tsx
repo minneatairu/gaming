@@ -122,7 +122,6 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
   const retrying = initialScreen === 'retry';
   const [fading, setFading] = useState(false);
   const [briefingPhase, setBriefingPhase] = useState<BriefingPhase>('idle');
-  const [briefingSkipped, setBriefingSkipped] = useState(false);
   const briefingStartedRef = useRef(false);
   const missionRevealRef = useRef(0);
   const playPostedRef = useRef(false);
@@ -294,7 +293,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
   const playSession = useRef<string | null>(null);
   // Keep the existing live Igùn Street cinematic and prepare its gameplay handoff.
   useEffect(() => {
-    if (!(entering && !started && !briefingSkipped)) {
+    if (!(entering && !started)) {
       if (!entering || started) briefingStartedRef.current = false;
       return;
     }
@@ -311,7 +310,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
       void introScenePromise.current.then(startBriefing).catch(() => {});
     }
     return () => { cancelled = true; };
-  }, [briefingSkipped, entering, mission, started]);
+  }, [entering, mission, started]);
 
   const revealMissionMembers = useCallback((count: number) => {
     missionRevealRef.current = count;
@@ -319,7 +318,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    if (!(retrying || (entering && (countComplete || briefingSkipped))) || !preparedScene.current) return;
+    if (!(retrying || (entering && countComplete)) || !preparedScene.current) return;
     let disposed = false;
     let fadeTimer: number | undefined;
     const isReduced = reduced || (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches);
@@ -344,13 +343,6 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
           if (disposed) return;
           api.beginEpisode();
           setStarted(true);
-        } else if (briefingSkipped) {
-          // Skip proceeds directly into gameplay with the assigned mission intact.
-          setBriefingPhase('handoff');
-          const api = await preparedScene.current!;
-          if (disposed) return;
-          api.beginEpisode();
-          setFading(true);
         } else {
           const api = await preparedScene.current!;
           if (disposed) return;
@@ -387,7 +379,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
       disposed = true;
       window.clearTimeout(fadeTimer);
     };
-  }, [entering, countComplete, briefingSkipped, retrying, reduced]);
+  }, [entering, countComplete, retrying, reduced]);
 
   const [auction, setAuction] = useState<typeof items>([]);
   const soldLotIdsRef = useRef<Set<string>>(new Set());
@@ -604,7 +596,6 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
         missionRevealRef.current = 0;
         playPostedRef.current = false;
         setCountComplete(false);
-        setBriefingSkipped(false);
         setBriefingPhase('idle');
         setScreen('mission');
         setBriefingPhase('showing');
@@ -948,12 +939,6 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
     sceneApiRef.current?.skipIntroCinematic?.();
   }, [setScreen]);
 
-  const handleSkipBriefing = useCallback(() => {
-    if (briefingSkipped || started || !entering || briefingPhase === 'fading' || briefingPhase === 'handoff') return;
-    setBriefingSkipped(true);
-    setBriefingPhase('handoff');
-  }, [briefingPhase, briefingSkipped, entering, started]);
-
   useEffect(() => {
     const page = document.documentElement;
     const clearKeyboardNavigation = () => { delete page.dataset.gameKeyboardNavigation; };
@@ -1178,7 +1163,6 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
                 cinematic
                 fadingOut={briefingFadingOut}
                 onComplete={setCountComplete}
-                onSkip={handleSkipBriefing}
                 playerCount={supporters}
                 reduced={reduced}
                 targetAmount={mission?.fundingTargetUSD}

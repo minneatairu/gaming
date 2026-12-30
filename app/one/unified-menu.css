@@ -234,8 +234,15 @@
 :is(#scene-settings, #title-scene-settings) [class*="editorialArticle"] p { margin: 0 0 12px; }
 :is(#scene-settings, #title-scene-settings) [class*="guide"] li + li,
 :is(#scene-settings, #title-scene-settings) [class*="guide"] > h2 { margin-top: 14px; }
+:is(#scene-settings, #title-scene-settings) [class*="editorialArticle"]:has([class*="glossary"]) { max-width: none; }
+:is(#scene-settings, #title-scene-settings) :is([class*="bindings"], [class*="glossary"]) {
+  box-sizing: border-box;
+  width: calc(100% + var(--menu-content-pad) + var(--menu-content-pad));
+  max-width: none;
+  margin-inline: calc(0px - var(--menu-content-pad));
+}
 :is(#scene-settings, #title-scene-settings) [class*="bindings"] > div,
-:is(#scene-settings, #title-scene-settings) [class*="glossary"] > div { margin: 0; padding: 9px 0; border: 0; border-bottom: 1px solid var(--menu-divider); background: none; }
+:is(#scene-settings, #title-scene-settings) [class*="glossary"] > div { margin: 0; padding: 9px var(--menu-content-pad); border: 0; border-bottom: 1px solid var(--menu-divider); background: none; }
 :is(#scene-settings, #title-scene-settings) [class*="glossary"] dt,
 :is(#scene-settings, #title-scene-settings) [class*="editorialEyebrow"] { color: var(--menu-ink); }
 :is(#scene-settings, #title-scene-settings) #settings-reset { width: auto; margin: 14px 0 0; padding: 7px 10px; border: 1px solid var(--menu-divider); background: transparent; }
