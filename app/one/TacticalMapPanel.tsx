@@ -28,9 +28,6 @@ export default function TacticalMapPanel() {
               <p id="tactical-map-status" className="tactical-map-status" role="status" aria-live="polite" hidden />
             </div>
             <aside id="tactical-map-sidebar" className="tactical-map-sidebar" aria-label="Igùn Street map directory" hidden>
-              <div className="tactical-sidebar-head">
-                <h2 className="tactical-sidebar-title">Directory</h2>
-              </div>
               <ul id="tactical-map-directory" className="tactical-dir-list" />
               <div id="tactical-starred-detail" className="tactical-starred-detail" hidden />
             </aside>

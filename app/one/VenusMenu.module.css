@@ -13,7 +13,7 @@
 .pair {
   display: grid;
   grid-template-columns: minmax(150px, 230px) minmax(0, 1fr);
-  align-items: center;
+  align-items: stretch;
   gap: var(--menu-gap, 20px);
   width: 100%;
   height: 100%;
@@ -22,34 +22,27 @@
 .menu .medal {
   position: relative;
   width: 100%;
-  height: min(48dvh, 370px);
-  min-height: 220px;
+  height: 100%;
+  min-height: 0;
   padding: 0;
   border: 0;
   border-radius: 0;
   background: transparent;
 }
 .opening { position: absolute; inset: 0; overflow: hidden; }
-.opening img, .opening canvas {
+.opening canvas {
   position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
 }
-.opening img { object-position: center top; }
 .opening canvas { touch-action: none; cursor: grab; opacity: 0; }
 .opening canvas[data-preview] { opacity: 1; }
 .opening canvas:active, .opening canvas[data-dragging] { cursor: grabbing; }
-.previewName {
-  position: absolute; left: 0; right: 0; bottom: 0;
-  padding: 6px 8px; background: rgb(0 0 0 / 62%);
-  color: #fff; font-weight: 700; text-align: left;
-  pointer-events: none;
-}
 .opening [data-orbit-hint] {
   position: absolute; left: 15%; bottom: 8%; width: 70%;
   color: #fff; pointer-events: none; opacity: 0;
 }
 .opening [data-orbit-hint][data-active] { animation: orbitHintFade 3s ease both; }
 @keyframes orbitHintFade { 0%, 100% { opacity: 0; } 12%, 78% { opacity: .75; } }
-.dock { min-width: 0; }
+.dock { min-width: 0; align-self: center; }
 .styling { color: inherit; background: transparent; border: 0; font: inherit; }
 .controls { display: grid; gap: 4px; }
 .group {
@@ -72,16 +65,22 @@
 .samples [value=gold] { background: linear-gradient(140deg,#654517,#e0ad42 24%,#fff3af 38%,#a77722 52%,#e9c366 68%,#704a13); }
 .samples button[aria-pressed=true] { outline: 2px solid #fff; outline-offset: -3px; }
 .menu .reset {
-  justify-self: start; display: grid; place-items: center;
-  width: 38px; height: 34px; padding: 0; margin-top: 8px;
-  border: 0; border-radius: 0; background: var(--menu-row, rgb(12 13 15 / 34%));
+  justify-self: start;
+  width: auto;
+  min-height: 34px;
+  margin-top: 14px;
+  padding: 7px 10px;
+  border: 1px solid rgb(255 255 240 / 22%);
+  border-radius: 0;
+  background: transparent;
 }
+.menu .reset:is(:hover, :focus-visible) { background: rgb(255 255 240 / 12%); }
 .menu [role=status] { margin: 4px 0; }
 .menu [role=status]:empty { display: none; }
 .menu :focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 @media (max-width: 650px) {
   .pair { grid-template-columns: minmax(100px, 30%) minmax(0, 1fr); gap: 10px; }
-  .menu .medal { height: min(38dvh, 290px); min-height: 150px; }
+  .menu .medal { height: 100%; min-height: 0; }
   .group { grid-template-columns: 1fr; gap: 3px; }
   .samples button { width: 28px; height: 28px; }
 }

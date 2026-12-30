@@ -132,7 +132,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!preparing || preparedScene.current) return;
-    const baseUrl = '/episode-one.js?v=phase-2b';
+    const baseUrl = '/episode-one.js?v=phase-3a';
     const baseBackoffMs = [1200, 2600, 5000, 9000, 14000];
     const rateLimitBackoffMs = [3000, 6000, 10000, 15000, 20000];
 
@@ -1157,7 +1157,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
           )}
           {screen === 'retry' && (sceneError
             ? <p role="alert">{sceneError}</p>
-            : <p role="status">Starting The Home Leopards.</p>)}
+            : <p role="status" className="loading-label">Starting The Home Leopards.</p>)}
           {screen === 'mission' && (sceneError
             ? <p role="alert">{sceneError}</p>
             : (

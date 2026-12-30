@@ -20,10 +20,41 @@ export function createHighValueExtraction(onChange = () => {}) {
   return {
     snapshot,
     isCarrying: () => carried !== null,
+    canThrow: () => carried !== null && status === 'awaiting-special-extraction',
     collect(lot) {
       if (carried || !isHighValueRB2(lot) || !lot?.id) return false;
       carried = { id: lot.id, name: lot.name, amount: lot.amount };
       status = 'awaiting-special-extraction';
+      publish();
+      return true;
+    },
+    startThrow(id) {
+      if (!carried || carried.id !== id || status !== 'awaiting-special-extraction') return false;
+      status = 'airborne';
+      publish();
+      return true;
+    },
+    abortThrow(id) {
+      if (!carried || carried.id !== id || status !== 'airborne') return false;
+      status = 'awaiting-special-extraction';
+      publish();
+      return true;
+    },
+    drop(id) {
+      if (!carried || carried.id !== id || status !== 'airborne') return false;
+      status = 'dropped';
+      publish();
+      return true;
+    },
+    recollect(id) {
+      if (!carried || carried.id !== id || status !== 'dropped') return false;
+      status = 'awaiting-special-extraction';
+      publish();
+      return true;
+    },
+    catch(id) {
+      if (!carried || carried.id !== id || status !== 'airborne') return false;
+      status = 'caught-awaiting-transfer';
       publish();
       return true;
     },
@@ -32,7 +63,7 @@ export function createHighValueExtraction(onChange = () => {}) {
         : { kind: 'empty' };
     },
     completeSpecialTransfer() {
-      if (!carried) return null;
+      if (!carried || status !== 'caught-awaiting-transfer') return null;
       const lot = carried;
       carried = null;
       status = 'transferred';

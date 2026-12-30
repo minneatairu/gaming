@@ -2713,7 +2713,7 @@ body[data-episode-screenshot="true"] #mission-guidance {
     box-shadow: 0 24px 90px #0005;
     font: 700 var(--settings-text-size)/1.4 var(--app-font);
     color-scheme: dark;
-    accent-color: #10b981;
+    accent-color: #f4e6d0;
 }
 #scene-settings h2 {
     font: 700 24px/1.2 var(--app-font);
@@ -2890,18 +2890,6 @@ body[data-episode-screenshot="true"] #mission-guidance {
     opacity: 1;
     transform: translateX(0);
 }
-#scene-settings #settings-back {
-    position: absolute;
-    top: var(--settings-pad);
-    right: var(--settings-pad);
-    width: 44px;
-    height: 44px;
-    border-radius: 50%;
-    font: 700 28px/1 var(--app-font);
-}
-@media (max-width: 760px) {
-    #scene-settings #settings-back { width: 34px; height: 34px; }
-}
 #scene-settings [role=tablist] {
     gap: clamp(4px, 1.5vw, 12px);
 }
@@ -2924,7 +2912,7 @@ body[data-episode-screenshot="true"] #mission-guidance {
 #scene-settings #settings-reset {
     width: 100%;
     background: transparent;
-    border-radius: 999px;
+    border-radius: 0;
     border-color: #ffffff40;
 }
 #scene-settings #settings-reset:hover { background: #ffffff0d; }
@@ -3006,7 +2994,7 @@ body[data-episode-screenshot="true"] #mission-guidance {
     justify-content: space-between;
     padding: 10px var(--settings-pad);
     min-height: 30px;
-    border-bottom: 1px solid var(--line);
+    border-bottom: 0;
     box-sizing: content-box;
     font-size: var(--settings-text-size);
 }
@@ -3036,8 +3024,8 @@ body[data-episode-screenshot="true"] #mission-guidance {
     width: 16px;
     height: 16px;
 }
-#scene-settings [role=switch]:checked { background: #07865f; }
-#scene-settings [role=switch]:checked::before { transform: translateX(18px); }
+#scene-settings [role=switch]:checked { background: #d2c9bb; }
+#scene-settings [role=switch]:checked::before { background: #2a2520; transform: translateX(18px); }
 #scene-settings [role=switch]:disabled { opacity: .4; cursor: default; }
 #scene-settings footer { margin-top: 20px; }
 #scene-settings[open] ~ #scene-status-notice,
@@ -3357,11 +3345,12 @@ body[data-pause-menu="open"] :is(
     font-size: clamp(0.85rem, min(1.45vw, 2.2dvh), 1.15rem);
     font-weight: 900;
     line-height: 1.25;
-    letter-spacing: 0.26em;
-    padding-left: 0.26em;
+    letter-spacing: 0.12em;
+    padding-left: 0.12em;
     text-transform: uppercase;
     text-align: center;
-    white-space: nowrap;
+    max-width: 100%;
+    white-space: normal;
     text-shadow: 0 2px 14px rgb(0 0 0 / 88%), 0 1px 4px rgb(0 0 0 / 92%);
     cursor: pointer;
     user-select: none;
@@ -3446,9 +3435,7 @@ body:has(#title-scene-settings[open]) .title-footer-links {
 .title-footer-link:hover,
 .title-footer-link:focus-visible {
     color: #faf4e8;
-    text-decoration: underline;
-    text-underline-offset: 0.35em;
-    text-decoration-thickness: 1px;
+    text-decoration: none;
 }
 .title-footer-link:focus-visible {
     outline: 2px solid rgb(250 244 232 / 80%);
@@ -6590,20 +6577,6 @@ dialog#tactical-map-dialog:not([open]) {
     min-height: 0;
     background: #201914;
     border-left: 1px solid rgb(229 217 202 / 16%);
-}
-
-.tactical-sidebar-head {
-    padding: 10px 14px 8px;
-    border-bottom: 1px solid rgb(229 217 202 / 12%);
-}
-
-.tactical-sidebar-title {
-    margin: 0;
-    font-size: 0.72rem;
-    font-weight: 700;
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
-    color: rgb(229 217 202 / 64%);
 }
 
 .tactical-dir-list {

@@ -218,7 +218,7 @@ export function createFundPickups(THREE, world, groundLevel, sceneRoot, camera, 
   function collectPickup(pickup) {
     if (!pickup) return false;
     const { sphere, label, lot } = pickup;
-    if (onCollect(lot) === false) {
+    if (onCollect(lot, sphere) === false) {
       pickup.waitingForExit = true;
       return false;
     }
