@@ -401,11 +401,22 @@ export function createStreetPlayer({
           return Math.max(.08, Math.hypot(to.u - from.u, to.w - from.w, to.y - from.y) *
             (direct ? .32 : .40));
         });
-        best = { vehicle, descending, edge, points, durations, elapsed: 0, progress: 0,
+        best = { vehicle, descending, edge, points, durations, elapsed: 0, progress: 0, lastStage: 0,
           duration: durations.reduce((total, elapsed) => total + elapsed, 0) };
       }
     }
     return best;
+  }
+  function surfaceMaterial(quadruped = false) {
+    if (player.ride) {
+      if (roofCargoHeight(player.ride, player.rideX, player.rideZ) > 0.05) return 'cargo';
+      if (player.ride.type === 'keke') return 'keke';
+      return 'bus';
+    }
+    if (quadruped && houseRoof(player.x, player.z) !== null && footHeight() >= houseRoof(player.x, player.z) - 0.08) {
+      return 'tin_roof';
+    }
+    return 'ground';
   }
   function advanceClimb(dt, held) {
     const c = climb, v = c.vehicle;
@@ -444,13 +455,27 @@ export function createStreetPlayer({
     player.a = angle(player.a + angle(facing - player.a) * (1 - Math.exp(-12 * dt)));
     player.vy = 0; player.walking = player.running = false;
     const landed = c.progress >= 1;
+    let climbStep = null;
+    if (!landed && stage !== c.lastStage) {
+      c.lastStage = stage;
+      const roofSurface = v.type === 'keke' ? 'keke' : 'bus';
+      const isTreadContact = Boolean(to.foot || from.foot);
+      const nearGround = to.y <= 0.12;
+      climbStep = {
+        descending: c.descending,
+        material: isTreadContact ? 'step' : nearGround ? 'ground' : roofSurface,
+        pressure: c.descending ? (isTreadContact ? 0.58 : 0.48) : (isTreadContact ? 0.54 : 0.46),
+      };
+    }
+    const landingSurface = c.descending ? 'ground' : (v.type === 'keke' ? 'keke' : 'bus');
     if (landed) {
       if (c.descending) setFootHeight(humpHeight(point.x, point.z));
       else boardVehicle(v);
       climb = null;
     }
     return { distance: 0, jumped: false, doubleHop: false, landed,
-      impactVelocity: landed ? (c.descending ? 2 : 1) : 0, surfaceRelativeSpeed: 0 };
+      impactVelocity: landed ? (c.descending ? 3.2 : 1.6) : 0, surfaceRelativeSpeed: 0,
+      surface: landingSurface, climbStep, climbLanded: landed, climbDescending: c.descending };
   }
   function findRoofGapJump(rawDx, rawDz, baseSpeed, running, reverse, prevFoot, gravity) {
     const dirLen = Math.hypot(rawDx, rawDz);
@@ -692,7 +717,10 @@ export function createStreetPlayer({
     const gravity = quadruped ? 34 * unit : 11.5;
     if (quadruped) v = 5.5 * unit * speedScale * (running ? 1.8 : 1);
     const doubleHop = quadruped && jumpRequested && !grounded && jumpsLeft === 1;
+    let takeoffSurface = null;
+    let takeoffSpeed = 0;
     if (jumpRequested && (grounded || doubleHop)) {
+      if (grounded && !doubleHop) takeoffSurface = surfaceMaterial(quadruped);
       const contextualGap = !quadruped && p.ride && (dx || dz)
         ? findRoofGapJump(dx, dz, v, running, reverse, prevFoot, gravity)
         : null;
@@ -752,6 +780,7 @@ export function createStreetPlayer({
         }
         grounded = false;
       }
+      if (jumped && !doubleHop) takeoffSpeed = Math.abs(p.vy);
     }
     let nextFoot = prevFoot;
     if (!grounded) {
@@ -943,6 +972,12 @@ export function createStreetPlayer({
       doubleHop,
       impactVelocity,
       surfaceRelativeSpeed,
+      surface: surfaceMaterial(quadruped),
+      takeoffSurface,
+      takeoffSpeed,
+      climbStep: null,
+      climbLanded: false,
+      climbDescending: false,
       landed: didLand,
       landingStyle: didLand ? landingStyle : null,
       landingMode: didLand ? landingMode : null,
@@ -1324,6 +1359,7 @@ export function createStreetPlayer({
     get perspective() {
       return perspective;
     },
+    surfaceMaterial,
     get airborne() {
       return !player.ride && (player.y > 0.001 || player.vy > 0);
     },

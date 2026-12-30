@@ -1,7 +1,7 @@
 import { drawIgunPlate, IGUN_BUS_RED, IGUN_PLATE_ASPECT } from './igun-vehicle-style.js';
 import { placeRearParking } from './rear-parking.js';
 import { createCupidTraffic } from './cupid-traffic.js?v=horn-yield-v1';
-import { createStreetPlayer } from './street-player.js?v=extraction-bike-v1';
+import { createStreetPlayer } from './street-player.js?v=surface-foley-v1';
 import { createStreetNavigation } from './street-navigation.js?v=veranda-routing-v1';
 
 const TICKER_GRID_ROWS = 13;

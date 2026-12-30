@@ -266,11 +266,36 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
     squatPoses.get(target)?.reset();
   }
 
+  function emitFootstepAudio(action = 'walk', overrides = {}) {
+    if (!onHeelStrike) return;
+    const isQuad = character?.variant === 'Q';
+    const material = overrides.material ?? motion.surfaceMaterial?.(isQuad) ?? 'ground';
+    const pressure = overrides.pressure ?? (
+      action === 'run' ? 0.82
+        : action === 'land' ? 0.90
+        : action === 'jump' ? 0.56
+        : action === 'descend' ? 0.60
+        : action === 'ascend' ? 0.52
+        : 0.50
+    );
+    onHeelStrike({
+      material,
+      action,
+      pressure,
+      twoFoot: Boolean(overrides.twoFoot),
+      variant: character?.variant || 'B',
+    });
+  }
+
   const footsteps = new WeakMap();
   function emitWalkFootsteps(previousTime, delta, enabled, walkAction = character.walk) {
     let emit = footsteps.get(character);
     if (!emit) {
-      emit = createWalkFootsteps(THREE, character.motionVisual, character.mixer, onHeelStrike);
+      emit = createWalkFootsteps(THREE, character.motionVisual, character.mixer, () => {
+        const p = motion.player;
+        const walkPressure = p.reverse ? 0.40 : p.running ? 0.72 : 0.48;
+        emitFootstepAudio('walk', { pressure: walkPressure });
+      });
       footsteps.set(character, emit);
     }
     emit(walkAction, previousTime, delta, enabled);
@@ -760,6 +785,8 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
     const previousFootHeight = motion.footHeight();
     let distance = 0, landed = false, hopped = false, doubleHopped = false, impactVelocity = 0, surfaceRelativeSpeed = 0;
     let landingStyle = null, landingMode = null, landingLead = 0;
+    let landedSurface = null, takeoffSurface = null, takeoffSpeed = 0;
+    let climbStep = null, climbLanded = false, climbDescending = false;
     const count = Math.ceil(step / 0.025);
     for (let i = 0; i < count; i++) {
       const result = motion.step(step / count, stepHeld, jumpRequested, character.height / street.scale, constrainStep, character.variant === 'Q', keyboardJump, mantleRequested);
@@ -773,7 +800,15 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
         landingStyle = result.landingStyle || landingStyle;
         landingMode = result.landingMode || landingMode;
         landingLead = result.landingLead ?? landingLead;
+        landedSurface = result.surface || landedSurface;
+        climbLanded ||= Boolean(result.climbLanded);
+        climbDescending ||= Boolean(result.climbDescending);
       }
+      if (result.jumped && !result.doubleHop && result.takeoffSurface) {
+        takeoffSurface = result.takeoffSurface;
+        takeoffSpeed = Math.max(takeoffSpeed, result.takeoffSpeed || 0);
+      }
+      if (result.climbStep) climbStep = result.climbStep;
       landed ||= result.landed;
       hopped ||= result.jumped;
       doubleHopped ||= result.doubleHop;
@@ -887,9 +922,31 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
       : 1;
     const previousWalkTime = character.walk?.time;
     character.mixer.update(character.variant === 'B' && (motion.airborne || motion.climbing || (character.jumpPose?.recovering && distance < .001)) ? 0 : step * tranceScale);
-    if (landed && ['B', 'Q'].includes(character.variant) && levitationBlend <= 0.2) onHeelStrike?.();
-    else emitWalkFootsteps(previousWalkTime, step * tranceScale,
-      ['B', 'Q'].includes(character.variant) && !bipedRun && distance > 0 && !motion.airborne && levitationBlend <= 0.2);
+    const canEmitFootsteps = ['B', 'Q'].includes(character.variant) && levitationBlend <= 0.2;
+    if (canEmitFootsteps && landed) {
+      const landingPressure = THREE.MathUtils.clamp(
+        0.48 + impactVelocity * 0.072 + surfaceRelativeSpeed * 0.024,
+        0.48,
+        1.35,
+      );
+      const twoFoot = landingMode === 'two-foot' && !climbLanded && impactVelocity >= 3.0;
+      emitFootstepAudio(climbLanded ? (climbDescending ? 'descend' : 'ascend') : 'land', {
+        material: landedSurface ?? motion.surfaceMaterial?.(character.variant === 'Q') ?? 'ground',
+        pressure: landingPressure,
+        twoFoot,
+      });
+    } else if (canEmitFootsteps && hopped && !doubleHopped && takeoffSurface) {
+      const takeoffPressure = THREE.MathUtils.clamp(0.42 + takeoffSpeed * 0.032, 0.44, 0.78);
+      emitFootstepAudio('jump', { material: takeoffSurface, pressure: takeoffPressure });
+    } else if (canEmitFootsteps && climbStep) {
+      emitFootstepAudio(climbStep.descending ? 'descend' : 'ascend', {
+        material: climbStep.material,
+        pressure: climbStep.pressure,
+      });
+    } else {
+      emitWalkFootsteps(previousWalkTime, step * tranceScale,
+        canEmitFootsteps && !bipedRun && distance > 0 && !motion.airborne && !motion.climbing);
+    }
     const gumTarget = character.gumBone ?? character.gumMesh;
     if (character.variant === 'B' && gumTarget && distance < 0.001 && !motion.airborne && !isEncircled() && character.idle?.isRunning()) {
       if (character.idle.time < gumClipTime) { gumPopped = false; bubblePeak = 0; }
@@ -961,7 +1018,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
     let playedKnock = false;
     const runningPose = character.jumpPose?.apply({
       running: bipedRun, runDistance: levitationBlend < .01 ? distance * street.scale : 0,
-      onRunStrike: onHeelStrike, standFromSeat: risingToWalk || Boolean(standingFromChair), knock: knock?.time !== undefined ? knock : null,
+      onRunStrike: () => emitFootstepAudio('run', { pressure: 0.82 }), standFromSeat: risingToWalk || Boolean(standingFromChair), knock: knock?.time !== undefined ? knock : null,
       onKnock: (point, strike) => {
         playedKnock = true;
         onRoofKnock?.(root.localToWorld(point), strike);
