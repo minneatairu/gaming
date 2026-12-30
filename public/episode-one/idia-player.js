@@ -5,6 +5,7 @@ import { createPlayerGamepadInput } from './player-gamepad.js';
 import { createWalkFootsteps } from './walk-footsteps.js';
 import { createVenusProcessionPose } from './venus-procession-pose.js';
 import { createVenusSquatPose } from './venus-squat-pose.js?v=random-squat-head-scan-v1';
+import { createVenusVehicleResponse } from './venus-vehicle-response.js';
 import { createVenusPickupCelebration } from './venus-pickup-celebration.js';
 import { playerFootprint } from './character-contacts.js';
 import { createVenusHeadTracker, resolveHeadNeckBones, clipTargetsBoneRotation } from './venus-head-tracking.js?v=street-awareness-v1';
@@ -206,6 +207,16 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
   let hasWalked = false;
 
 
+  const vehicleResponses = new WeakMap();
+  function getVehicleResponse(target = character) {
+    if (!target || target.variant !== 'B') return null;
+    let response = vehicleResponses.get(target);
+    if (!response) {
+      response = createVenusVehicleResponse(THREE, root, target);
+      vehicleResponses.set(target, response);
+    }
+    return response;
+  }
   const squatPoses = new WeakMap();
   function getSquatPose(target = character) {
     if (!target || target.variant === 'walker' || target.variant === 'mother') return null;
@@ -295,6 +306,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
     resetGumZoom();
     resetLevitation();
     resetSquatPose();
+    getVehicleResponse()?.reset();
     headTracker.reset({ immediate: true });
     requestId++;
     requested = false;
@@ -355,6 +367,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
     resetGumZoom();
     resetLevitation();
     resetSquatPose();
+    getVehicleResponse()?.reset();
     headTracker.reset({ immediate: true });
     character.mixer.stopAllAction();
     clearGlints();
@@ -662,6 +675,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
       clearInput();
       held.clear();
     }
+    getVehicleResponse()?.restore();
     headTracker.restorePose();
     character.jumpPose?.restore();
     pickupCelebration?.restore();
@@ -972,6 +986,16 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
         harassing: Boolean(threat?.harassing),
       });
     }
+    const rideResponse = getVehicleResponse();
+    if (player.ride && !motion.airborne && !motion.climbing && !hopped && !landed && !reducedMotion()) {
+      const v = player.ride;
+      const seatBlend = character.jumpPose?.seatedBlend || 0;
+      const mode = seatBlend > 0.55 ? 'seated' : (squatPose?.blend > 0.4 ? 'squatting' : 'standing');
+      rideResponse?.update({ vehicle: v, x: v.x, z: v.z, y: street.humpVehicleHeight(v),
+        yaw: v.a, delta: step, mode, speed: Math.abs(v.v || 0),
+        weight: roofKnock.active || character.jumpPose?.recovering || character.jumpPose?.swingingLegs ||
+          toggleSeat || player.running || pickupCelebrationTime > 0 ? 0 : 1 });
+    } else rideResponse?.reset();
     updateGlints(step);
 
     const cameraOwned = ownsCamera();
@@ -1113,6 +1137,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
     resetGumZoom();
     resetLevitation();
     resetSquatPose();
+    getVehicleResponse()?.reset();
     headTracker.reset({ immediate: true });
     character?.motionVisual.scale.setScalar(1);
     syncMotionHeight();
@@ -1134,12 +1159,13 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
 
   let briefingRidePose = null;
   function clearBriefingRidePose() {
+    getVehicleResponse()?.reset();
     briefingRidePose?.();
     briefingRidePose = null;
     if (root?.rotation) root.rotation.z = 0;
   }
 
-  function poseForBriefingMotorcycle(position, yaw, pose, fit, unit, dismount = 0, bank = 0) {
+  function poseForBriefingMotorcycle(position, yaw, pose, fit, unit, dismount = 0, bank = 0, delta = 0, bike = null) {
     if (!character || character.variant !== 'B') return false;
     if (!briefingRidePose) {
       poseForCinematic(position, yaw, 0);
@@ -1151,6 +1177,12 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
     if (root.rotation.order !== 'YXZ') root.rotation.order = 'YXZ';
     root.rotation.y = yaw;
     root.rotation.z = bank * (1 - dismount);
+    const response = getVehicleResponse();
+    response?.restore();
+    if (bike && delta > 0 && dismount < 0.8 && !reducedMotion()) response?.update({ vehicle: bike,
+      x: bike.position.x / street.scale, y: bike.position.y / street.scale,
+      z: bike.position.z / street.scale, yaw, delta, mode: 'motorcycle',
+      speed: Math.abs(bike.userData?.speed || 1), weight: 1 - dismount });
     if (dismount > 0) briefingRidePose.blendOut?.(dismount);
     return true;
   }
@@ -1158,6 +1190,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
   function poseForCinematic(position, yaw, delta, visible = true, walking = false, options = {}) {
     clearBriefingRidePose();
     idleBubble.restore();
+    getVehicleResponse()?.reset();
     character?.jumpPose?.restore();
     if (options?.processionTime == null) clearProcessionPose();
     else processionPose?.restore();

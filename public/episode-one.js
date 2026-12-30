@@ -7,7 +7,7 @@ import { createGumAudio } from '/episode-one/gum-audio.js?v=realistic-pop-only';
 import { createBblCinematic } from '/episode-one/bbl-cinematic.js?v=realistic-door-v1';
 import { createClinicDoor } from '/episode-one/clinic-door.js?v=quadrupedal-clinic-v1';
 import { playClinicDoorSound } from '/episode-one/clinic-door-audio.js?v=realistic-door-v1';
-import { createIntroCinematic } from '/episode-one/intro-cinematic.js?v=meet-venus-closer-v1';
+import { createIntroCinematic } from '/episode-one/intro-cinematic.js?v=vehicle-response-v1';
 import { createCinematicLook } from '/episode-one/cinematic-look.js?v=scene-look-lab-v1';
 import { createSceneLookLab } from '/episode-one/scene-look-lab.js?v=phase-2b';
 import { createBriefingMotorcycle, poseMotorcycleRider, MOTORCYCLE_CAPACITY } from '/episode-one/briefing-motorcycle.js?v=phase-2b';
@@ -30,9 +30,10 @@ import { createPopulation } from '/episode-one/population.js?v=hud-hierarchy-v1'
 import { readPreferences, volume } from '/episode-one/preferences.js?v=nepa';
 import { setupSettings } from '/episode-one/settings.js?v=cupid-intervention-v3';
 import { separateCupids } from '/episode-one/cupid-collisions.js?v=street';
-import { createFundPickups } from '/episode-one/fund-pickups.js?v=proximity-label-v1';
-import { createHighValueExtraction, isHighValueRB2 } from '/episode-one/high-value-extraction.js?v=1';
+import { createFundPickups } from '/episode-one/fund-pickups.js?v=phase-3a';
+import { createHighValueExtraction, isHighValueRB2 } from '/episode-one/high-value-extraction.js?v=phase-3a';
 import { createExtractionReadiness } from '/episode-one/extraction-readiness.js?v=phase-2b';
+import { createRB2MovingHandover } from '/episode-one/rb2-moving-handover.js?v=phase-3a';
 import { loadBronzeHead } from '/episode-one/bronze-head.js?v=1';
 import { createRB2Proximity } from '/episode-one/rb2-proximity.js?v=1';
 import { createCupidDenialCinematic } from '/episode-one/cupid-denial-cinematic.js?v=2';
@@ -43,7 +44,7 @@ import { createCupidFinishes, finishCupidMesh, chooseCupidColor, chooseOrangeCup
 import { createStylePreview } from '/episode-one/style-preview.js?v=orbit-hint-v1';
 import { createVenusStyle } from '/episode-one/venus-style.js?v=compact-panel-v2';
 import { createPlayerMenu } from '/episode-one/player-menu.js?v=unified-menu-v1';
-import { createIdiaPlayer, MODEL_URL, Q_MODEL_URL } from '/episode-one/idia-player.js?v=golden-ball-celebration-v1';
+import { createIdiaPlayer, MODEL_URL, Q_MODEL_URL } from '/episode-one/idia-player.js?v=vehicle-response-v1';
 import { createInteractionPromptController } from '/episode-one/interaction-prompts.js?v=phase-2b';
 import { createStarredBronzesStore, starIconSvg, resolveBronzeThumbnail } from '/episode-one/starred-bronzes.js?v=starred-bronzes-v1';
 import { sb2ColorPresets } from '/episode-one/sb2-presets.js?v=sb2-characters-v1';
@@ -230,11 +231,13 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
         const container = document.getElementById('canvas-container');
         const sceneRoot = container.closest('.episode-one');
         let extractionReadiness = null;
+        let movingHandover = null;
         const highValueExtraction = createHighValueExtraction(snapshot => {
             window.dispatchEvent(new CustomEvent('venus-rb2-extraction-change', { detail: snapshot }));
         });
         const reclaimHighValueRB2 = id => {
             if (!highValueExtraction.reclaim(id)) return false;
+            movingHandover?.reset();
             maybeAdvanceAuctionRound();
             return true;
         };
@@ -641,7 +644,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
             });
         });
 
-        function attemptAuctionPickup(lot) {
+        function attemptAuctionPickup(lot, bronzeInstance = null) {
             if (gameOver) return false;
             if (tutorial.suspended) {
                 if (tutorial.snapshot.stage !== 3) return false;
@@ -661,6 +664,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
                 item.setAttribute('aria-label', lot.name + ', collected');
                 if (isHighValueRB2(lot)) {
                     highValueExtraction.collect(lot);
+                    movingHandover?.holdBronze(lot.id, bronzeInstance);
                     notify('highValueCollected');
                     return true;
                 }
@@ -922,8 +926,13 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
             street.departExtractionMotorcycle();
         }
         window.addEventListener('venus-rb2-extraction-change', event => {
-            if (event.detail?.status === 'reclaimed' || event.detail?.status === 'transferred') departExtractionMotorcycle();
-            else if (event.detail?.status !== 'awaiting-special-extraction') cancelExtractionMotorcycle();
+            if (event.detail?.status === 'reclaimed' || event.detail?.status === 'transferred') {
+                movingHandover?.reset();
+                departExtractionMotorcycle();
+            } else if (event.detail?.status === 'idle') {
+                movingHandover?.reset();
+                cancelExtractionMotorcycle();
+            }
         });
         window.addEventListener('pagehide', cancelExtractionMotorcycle, { once: true });
         async function mountExtractionRiders(bike, token) {
@@ -969,8 +978,8 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
         function updateExtractionMotorcycleTarget() {
             const carried = highValueExtraction.snapshot();
             const venus = idiaPlayer?.visibleModel?.position;
-            if (carried.status !== 'awaiting-special-extraction' || !venus || gameOver) return;
-            if (extractionMotorcycleLotId !== carried.id) {
+            if (!['awaiting-special-extraction', 'airborne', 'dropped', 'caught-awaiting-transfer'].includes(carried.status) || !venus || gameOver) return;
+            if (carried.status !== 'caught-awaiting-transfer' && extractionMotorcycleLotId !== carried.id) {
                 cancelExtractionMotorcycle();
                 if (street.dispatchExtractionMotorcycle(venus)) {
                     extractionMotorcycle = createBriefingMotorcycle(THREE, 2, street.scale);
@@ -2925,6 +2934,17 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
             status: document.getElementById('idia-player-status'),
         });
 
+        movingHandover = createRB2MovingHandover({
+            THREE, world: rotatingWorld, bronzeHead, street, groundLevel: GROUND_LEVEL, extraction: highValueExtraction,
+            player: idiaPlayer,
+            getPassenger: () => extractionRidersReady && extractionRiders[1] && extractionMotorcycle
+                ? { root: extractionRiders[1].root,
+                    position: extractionMotorcycle.root.localToWorld(new THREE.Vector3(0,
+                        extractionMotorcycle.seats[1].seat[1] + .48,
+                        extractionMotorcycle.seats[1].seat[2])) } : null,
+            getMotorcycle: () => extractionMotorcycle && street.extractionMotorcyclePose()
+                ? { root: extractionMotorcycle.root, vehicle: street.extractionMotorcyclePose().vehicle } : null,
+        });
         const sb2GroundProbe = new THREE.Vector3();
         const sb2Ensemble = createSb2Ensemble({
             THREE,
@@ -3025,7 +3045,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
 
         function updateExtractionReadiness(actor) {
             const pose = street.extractionMotorcyclePose();
-            if (!actor || !highValueExtraction.isCarrying() || !extractionRidersReady || !pose || pose.departing || !extractionMotorcycle) {
+            if (!actor || !highValueExtraction.canThrow() || !extractionRidersReady || !pose || pose.departing || !extractionMotorcycle) {
                 extractionReadiness.clear();
                 return false;
             }
@@ -3075,14 +3095,26 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
             if (extractionReady) {
                 const passenger = extractionReadiness.snapshot().passengerPosition;
                 candidates.push({
-                    id: 'extraction-ready', kind: 'extraction', key: '',
-                    label: 'EXTRACTION IN RANGE', position: passenger,
+                    id: 'extraction-ready', kind: 'extraction', key: gameplayInputMode === 'gamepad' ? 'X' : 'E',
+                    label: 'THROW RB²', position: passenger,
                     distance: Math.hypot(passenger.x - actorPos.x, passenger.z - actorPos.z),
                     range: extractionReadiness.config.horizontal,
                     subject: street.extractionMotorcyclePose()?.vehicle,
                     alreadyCleared: true,
                     allowOffscreen: true,
                     priority: 1.3,
+                    onTrigger: () => Boolean(updateExtractionReadiness(readingActor()) && movingHandover?.startThrow()),
+                });
+            }
+
+            const droppedBronze = movingHandover?.droppedPosition();
+            if (droppedBronze) {
+                candidates.push({
+                    id: 'dropped-high-value-rb2', kind: 'bronze',
+                    key: gameplayInputMode === 'gamepad' ? 'X' : 'E', label: 'Collect RB²',
+                    position: droppedBronze, distance: actorPos.distanceTo(droppedBronze),
+                    range: 11.5, alreadyCleared: false, priority: 1.4,
+                    onTrigger: () => movingHandover.recollect(),
                 });
             }
 
@@ -3159,7 +3191,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
             // 3. Nearby moving or parked buses and kekes that Venus can board.
             // The existing interaction prompt handles a rejected bus handoff without
             // consuming the carried Bronze or changing the fund.
-            if (highValueExtraction.isCarrying()) {
+            if (highValueExtraction.canThrow()) {
                 let nearestBus = null, nearestDistance = Infinity;
                 for (const vehicle of street.vehicles ?? []) {
                     if (vehicle.remove || vehicle.type !== 'bus') continue;
@@ -3296,7 +3328,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
             gameplayInputMode = 'keyboard';
             if (event.code === 'KeyE') {
                 const activePrompt = interactionPrompts.getActive();
-                if ((activePrompt?.key === 'E' || (tutorial.suspended && activePrompt?.kind === 'bronze')) && interactionPrompts.triggerActive()) {
+                if ((activePrompt?.key === 'E' || activePrompt?.kind === 'extraction' || activePrompt?.id === 'dropped-high-value-rb2' || (tutorial.suspended && activePrompt?.kind === 'bronze')) && interactionPrompts.triggerActive()) {
                     event.preventDefault();
                 }
                 return;
@@ -3753,6 +3785,10 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
             if (markJustPressed && tutorial.suspended && tutorial.snapshot.stage === 3) { interactionPrompts.triggerActive(); return; }
             if (markJustPressed && !tacticalMap.isOpen && readingActor()) {
                 const activePrompt = interactionPrompts.getActive();
+                if (activePrompt?.kind === 'extraction' || activePrompt?.id === 'dropped-high-value-rb2') {
+                    interactionPrompts.triggerActive();
+                    return;
+                }
                 if (activePrompt?.secondary) {
                     interactionPrompts.triggerSecondary();
                 }
@@ -4954,7 +4990,9 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
 
             if (tutorial.suspended) updateTutorialWorld(delta);
             const focusFinished = updateCameraFocus(delta);
+            movingHandover?.restorePose();
             idiaPlayer.update(delta);
+            movingHandover?.update(delta);
             if (idiaPlayer.visibleModel && !idiaPlayer.presenting) {
                 rb2Proximity.update(idiaPlayer.visibleModel.position, idiaPlayer.footHeight,
                     (updateFundPickups?.getProximityTargets?.() ?? []).filter(item => item.id !== highValueExtraction.snapshot().id));

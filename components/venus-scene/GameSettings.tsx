@@ -79,11 +79,6 @@ export default function GameSettings({ titleOnly = false }: { titleOnly?: boolea
     <dialog ref={dialogRef} id={titleOnly ? 'title-scene-settings' : 'scene-settings'} className="unified-menu" aria-label="Game menu" data-section={initialSection}
     onCancel={titleOnly ? event => { event.preventDefault(); event.currentTarget.close(); } : undefined}>
     <div className="unified-menu-page">
-      <header className="unified-menu-header">
-        <span className="unified-menu-heading">THE HOME LEOPARDS</span>
-        <button type="button" id={titleOnly ? 'title-settings-back' : 'settings-back'} className="unified-close" aria-label={titleOnly ? 'Close menu' : 'Back'}
-          onClick={titleOnly ? () => dialogRef.current?.close() : undefined}>×</button>
-      </header>
       <nav className="unified-primary" role="tablist" aria-label="Game menu sections">
           {sections.filter(section => !titleOnly || section === 'GUIDE' || section === 'ABOUT').map(section => <button type="button" key={section} role="tab"
             id={`${prefix}unified-tab-${section}`} data-unified-tab={section}

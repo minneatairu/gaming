@@ -1705,7 +1705,7 @@ export function createIntroCinematic({
         const stand = slotPosScratch.set(standX, standY, standZ);
         const ride = briefingRiderPosition.set(x, y, z).lerp(stand, dismount);
         const rideYaw = lerpAngle(yaw, Math.PI, dismount);
-        if (dismount >= 1 || !player.poseForBriefingMotorcycle(ride, rideYaw, briefingMotorcycle.pose, fit, bike.unit, dismount, bank)) {
+        if (dismount >= 1 || !player.poseForBriefingMotorcycle(ride, rideYaw, briefingMotorcycle.pose, fit, bike.unit, dismount, bank, delta, bike.root)) {
           group.venusDismounted = true;
           player.poseForCinematic?.(stand, Math.PI, 0, true, false);
           if (leader) {
