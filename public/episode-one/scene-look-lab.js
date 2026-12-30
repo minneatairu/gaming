@@ -1,4 +1,4 @@
-// Developer-only visual overrides. The scene's original values remain available for A/B.
+// Live visual overrides. The scene's original values remain available for A/B.
 const STORAGE_KEY = 'venus-scene-look-lab-v1';
 const clamp = (n, min, max) => Math.min(max, Math.max(min, n));
 const ranges = {
@@ -108,7 +108,7 @@ export function createSceneLookLab({ THREE, renderer, cinematicLook, street, lig
   const panel = document.createElement('aside');
   panel.id = 'scene-look-lab';
   panel.setAttribute('aria-label', 'Scene Look Lab');
-  panel.hidden = true;
+  panel.hidden = false;
   const header = document.createElement('header');
   header.textContent = 'SCENE LOOK LAB';
   const collapse = document.createElement('button');

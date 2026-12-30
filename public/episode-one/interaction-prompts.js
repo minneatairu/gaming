@@ -128,7 +128,10 @@ export function createInteractionPromptController({
     activeCandidate = best;
     activeId = best.id;
 
-    if (keyEl && keyEl.textContent !== best.key) keyEl.textContent = best.key;
+    if (keyEl) {
+      if (keyEl.textContent !== best.key) keyEl.textContent = best.key;
+      keyEl.hidden = !best.key;
+    }
     if (labelEl && labelEl.textContent !== best.label) labelEl.textContent = best.label;
 
     const secondary = best.secondary && typeof best.secondary === 'object' ? best.secondary : null;
@@ -157,7 +160,7 @@ export function createInteractionPromptController({
     }
 
     element.setAttribute?.('data-kind', best.kind || 'object');
-    element.setAttribute?.('aria-label', `${best.label} (${best.key})`);
+    element.setAttribute?.('aria-label', best.key ? `${best.label} (${best.key})` : best.label);
     element.setAttribute?.('data-visible', 'true');
     if (element.style) {
       element.style.transform = `translate3d(${displayedX.toFixed(1)}px, ${displayedY.toFixed(1)}px, 0) translate(-50%, -100%)`;
@@ -201,7 +204,8 @@ export function createInteractionPromptController({
       proj.copy(anchor).project(camera);
 
       // Behind camera or outside visible viewport frustum.
-      if (proj.z < -1 || proj.z > 1 || Math.abs(proj.x) > 0.96 || Math.abs(proj.y) > 0.94) continue;
+      const inView = proj.z >= -1 && proj.z <= 1 && Math.abs(proj.x) <= 0.96 && Math.abs(proj.y) <= 0.94;
+      if (!inView && !candidate.allowOffscreen) continue;
 
       // Line-of-sight obstruction check (buildings, stalls, other vehicles).
       if (!candidate.alreadyCleared && isViewClear) {
@@ -210,8 +214,8 @@ export function createInteractionPromptController({
         if (!isViewClear(camera.position, focusAnchor, candidate.subject ?? null)) continue;
       }
 
-      const screenX = ((proj.x + 1) * 0.5) * width;
-      const screenY = ((1 - proj.y) * 0.5) * height;
+      const screenX = inView ? ((proj.x + 1) * 0.5) * width : width * 0.5;
+      const screenY = inView ? ((1 - proj.y) * 0.5) * height : height - DEFAULT_SCREEN_MARGIN_BOTTOM;
       const dwellMs = Number(candidate.focusDwellMs) || 0;
 
       if (dwellMs > 0) {
@@ -240,7 +244,7 @@ export function createInteractionPromptController({
         continue;
       }
 
-      const score = scoreCandidate(candidate, proj.x, proj.y, actorPos, actorYaw);
+      const score = scoreCandidate(candidate, inView ? proj.x : 0, inView ? proj.y : 0, actorPos, actorYaw);
       if (score >= bestStandardScore) continue;
 
       bestStandardScore = score;

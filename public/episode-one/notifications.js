@@ -33,6 +33,7 @@ const messages = {
   salon: ['info', 'Just passed by Super weaving hair salon', 5000],
   sale: ['success', text => text],
   highValueCollected: ['warning', 'HIGH-VALUE RB² — SPECIAL EXTRACTION REQUIRED', 0, 3200],
+  extractionEnRoute: ['info', 'EXTRACTION EN ROUTE', 0, 2400],
   highValueBusDenied: ['warning', 'Regular bus transfer denied — special extraction required.', 0, 2700],
   on: ['success', 'Power Back!'],
   off: ['warning', 'Power out!'],

@@ -1598,6 +1598,26 @@ body[data-episode-screenshot="true"] :is(
 }
 .episode-map-vehicle[data-collection-vehicle] { z-index: 1; }
 .episode-map-vehicle[data-collection-vehicle]::after { background: #ef4444; }
+.episode-map-vehicle[data-extraction-bike] { width: 9px; height: 13px; z-index: 3; }
+.episode-map-vehicle[data-extraction-bike]::before {
+    content: '';
+    position: absolute;
+    left: 3.5px;
+    top: 2px;
+    width: 2px;
+    height: 8px;
+    background: #f4ead6;
+}
+.episode-map-vehicle[data-extraction-bike]::after {
+    left: 3px;
+    top: 0;
+    width: 3px;
+    height: 3px;
+    border-radius: 50%;
+    background: #69ebce;
+    box-shadow: 0 10px 0 #69ebce;
+    clip-path: none;
+}
 .episode-map-tracker--starred {
     top: 0;
     height: 100%;
