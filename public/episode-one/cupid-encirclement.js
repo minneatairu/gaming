@@ -911,6 +911,7 @@ export function createCupidEncirclement({
       g.observingVenus = false;
       g.passiveYieldTarget = null;
       g.encircleHop = 0;
+      g.ringDetachTime = 0;
       g.soloBarking = false;
     }
     ringGuards = [];
@@ -918,6 +919,20 @@ export function createCupidEncirclement({
     ringAnchorSlots = [];
     itemBlockSlots = [];
     scatterTargets.clear();
+  }
+
+  function maxAngularGapAround(selectedGuards, cx, cz) {
+    if (selectedGuards.length < 2) return Math.PI * 2;
+    const angles = selectedGuards
+      .map(g => Math.atan2(g.model.position.z - cz, g.model.position.x - cx))
+      .sort((a, b) => a - b);
+    let maxGap = 0;
+    for (let i = 0; i < angles.length; i++) {
+      const next = i + 1 < angles.length ? angles[i + 1] : angles[0] + Math.PI * 2;
+      const gap = next - angles[i];
+      if (gap > maxGap) maxGap = gap;
+    }
+    return maxGap;
   }
 
   function reset(guards = []) {
@@ -1419,7 +1434,9 @@ export function createCupidEncirclement({
   // closest available guards directly to each open slot instead of the slot centroid
   // (which collapses to Venus in corridors) or behind an obstructing wall.
   function selectGuardsForSpace(pool, cx, cz, space) {
-    if (pool.length <= space.count) return [...pool];
+    const walkablePool = pool.filter(g => canWalkStatic(g.model.position));
+    const source = walkablePool.length >= space.count ? walkablePool : pool;
+    if (source.length <= space.count) return [...source];
     if (!space.fullCircle && space.slots?.length >= space.count) {
       const chosen = [];
       const usedGuards = new Set();
@@ -1431,7 +1448,7 @@ export function createCupidEncirclement({
         for (let si = 0; si < space.count; si++) {
           if (usedSlots.has(si)) continue;
           const pt = space.slots[si].point;
-          for (const g of pool) {
+          for (const g of source) {
             if (usedGuards.has(g)) continue;
             const d = Math.hypot(g.model.position.x - pt.x, g.model.position.z - pt.z);
             if (d < bestDist) {
@@ -1448,7 +1465,7 @@ export function createCupidEncirclement({
       }
       if (chosen.length === space.count) return chosen;
     }
-    return selectNearestGuards(pool, cx, cz, space.count);
+    return selectNearestGuards(source, cx, cz, space.count);
   }
 
   // Keep bystander (non-ring) Cupids from wandering into a tight encirclement space.
@@ -2243,12 +2260,15 @@ export function createCupidEncirclement({
         ringOuterRadius = outerRadiusForRing(ringRadius);
         keepBystandersClear(guards, venusPos.x, venusPos.z, ringRadius + 13);
 
-        // In wide-open space, lead slightly ahead of moving Venus; near stalls/walls,
-        // converge directly onto the verified stall-clear anchor slots around Venus.
-        const leadX = ringFullCircle ? venusPos.x + clamp(venusVel.x * 0.32, -8.5, 8.5) : venusPos.x;
-        const leadZ = ringFullCircle ? venusPos.z + clamp(venusVel.z * 0.32, -8.5, 8.5) : venusPos.z;
+        // In wide-open space, gently lead moving Venus from afar and tighten directly onto
+        // her true position as Cupids close in, so they never lock onto a lead point from afar.
+        const avgDistToVenus = ringGuards.reduce((sum, g) => sum + Math.hypot(g.model.position.x - venusPos.x, g.model.position.z - venusPos.z), 0) / Math.max(1, ringGuards.length);
+        const leadScale = clamp((avgDistToVenus - (ringRadius + 5.0)) / 18.0, 0, 1);
+        const leadX = ringFullCircle ? venusPos.x + clamp(venusVel.x * 0.32, -8.5, 8.5) * leadScale : venusPos.x;
+        const leadZ = ringFullCircle ? venusPos.z + clamp(venusVel.z * 0.32, -8.5, 8.5) * leadScale : venusPos.z;
 
-        let closeEnough = 0;
+        const arrivedGuards = [];
+        const unarrivedGuards = [];
         const n = ringGuards.length;
         for (let i = 0; i < n; i++) {
           const g = ringGuards[i];
@@ -2256,50 +2276,80 @@ export function createCupidEncirclement({
           g.encircling = false;
           g.holdingPosition = false;
           g.encircleHop = 0;
+          g.ringDetachTime = 0;
           const anchor = !ringFullCircle ? ringAnchorSlots[i] : null;
           const slotAngle = ringFullCircle
             ? orbitPhase + (i * Math.PI * 2) / n
             : (anchor?.angle ?? (orbitPhase + (i * Math.PI * 2) / n));
+          const targetR = anchor?.r ?? ringRadius;
           const slot = anchor && canWalkStatic(anchor.point, g.model.position)
             ? anchor.point
-            : walkableSlotPoint(leadX, leadZ, slotAngle, anchor?.r ?? ringRadius, ringInnerRadius, g.model.position);
+            : walkableSlotPoint(leadX, leadZ, slotAngle, targetR, ringInnerRadius, g.model.position);
           const distToSlot = Math.hypot(slot.x - g.model.position.x, slot.z - g.model.position.z);
           const speed = clamp(distToSlot * 2.8, 20.0, 36.0);
           g.currentWalkSpeed = speed;
           moveGuardToward(g, slot, speed, dt);
           if (g.walkAction) g.walkAction.timeScale = clamp((speed / 10) * (g.gaitCadence || 1), 1.4, 2.6);
+
+          // Only count a Cupid as ready to lock Ring Around the Rosie when it is physically
+          // at the ring perimeter around Venus's actual position with clear line of sight.
           const radialDist = Math.hypot(g.model.position.x - venusPos.x, g.model.position.z - venusPos.z);
+          const actualSlotX = venusPos.x + Math.cos(slotAngle) * targetR;
+          const actualSlotZ = venusPos.z + Math.sin(slotAngle) * targetR;
+          const distToActualSlot = Math.hypot(actualSlotX - g.model.position.x, actualSlotZ - g.model.position.z);
           const alignedWithSlot = radialDist > 0.5 && (
             ((g.model.position.x - venusPos.x) * Math.cos(slotAngle) +
              (g.model.position.z - venusPos.z) * Math.sin(slotAngle)) / radialDist
-          ) >= 0.35;
-          if (distToSlot <= 5.0 || (radialDist <= ringRadius + 4.2 && (ringFullCircle || alignedWithSlot))) closeEnough++;
+          ) >= 0.45;
+          const hasLineOfSight = !street?.lineClear || street.lineClear(g.model.position, venusPos);
+          const withinRingReach = radialDist >= Math.max(3.5, ringInnerRadius - 2.5) && radialDist <= targetR + 3.5;
+          if (withinRingReach && hasLineOfSight && (distToActualSlot <= 4.2 || alignedWithSlot)) {
+            arrivedGuards.push(g);
+          } else {
+            unarrivedGuards.push({ g, radialDist });
+          }
         }
 
         const venusOnGround = venusFootHeight <= groundLevel + (street?.elevation?.(venusPos) ?? 0) + 3.2;
-        const needed = Math.max(MIN_RING_GUARDS, Math.ceil(n * 0.75));
-        if (venusOnGround && closeEnough >= needed) {
+        const allArrived = arrivedGuards.length === n && n >= MIN_RING_GUARDS;
+        const partialReady =
+          !allArrived &&
+          arrivedGuards.length >= MIN_RING_GUARDS &&
+          (
+            convergeElapsed >= 2.2 ||
+            (arrivedGuards.length >= Math.max(MIN_RING_GUARDS, n - 1) &&
+              unarrivedGuards.every(u => u.radialDist > ringRadius + 14.0))
+          );
+        const surroundOk = !ringFullCircle || (
+          arrivedGuards.length >= MIN_RING_GUARDS &&
+          maxAngularGapAround(arrivedGuards, venusPos.x, venusPos.z) <= (arrivedGuards.length >= 3 ? Math.PI * 1.05 : Math.PI * 1.30)
+        );
+        if (venusOnGround && (allArrived || partialReady) && surroundOk) {
           const lockCenter = { x: venusPos.x, z: venusPos.z };
-          const lockedSpace = probeRingSpace(lockCenter.x, lockCenter.z, venusVariant, ringGuards.length, orbitPhase);
+          // Never pull distant unarrived Cupids into a locked ring — only Cupids physically
+          // surrounding Venus right now may participate in Ring Around the Rosie.
+          const lockCandidates = arrivedGuards;
+          const lockedSpace = probeRingSpace(lockCenter.x, lockCenter.z, venusVariant, lockCandidates.length, orbitPhase);
           if (lockedSpace.count < MIN_RING_GUARDS) {
             clearGuardFlags(guards);
             targetBallId = null;
             phase = 'patrol';
             cooldown = 2.0;
           } else {
-            if (lockedSpace.count < ringGuards.length) {
-              const kept = selectGuardsForSpace(ringGuards, lockCenter.x, lockCenter.z, lockedSpace);
-              for (const g of ringGuards) {
-                if (!kept.includes(g)) {
-                  g.encirclementManaged = false;
-                  g.encircling = false;
-                  g.holdingPosition = false;
-                  g.encircleHop = 0;
-                  g.pickNewTarget?.();
-                }
+            const kept = lockedSpace.count < lockCandidates.length
+              ? selectGuardsForSpace(lockCandidates, lockCenter.x, lockCenter.z, lockedSpace)
+              : lockCandidates;
+            for (const g of ringGuards) {
+              if (!kept.includes(g)) {
+                g.encirclementManaged = false;
+                g.encircling = false;
+                g.holdingPosition = false;
+                g.encircleHop = 0;
+                g.ringDetachTime = 0;
+                g.pickNewTarget?.();
               }
-              ringGuards = kept;
             }
+            ringGuards = kept;
             phase = 'encircling';
             ringTime = 0;
             collectHoldTime = 0;
@@ -2321,6 +2371,7 @@ export function createCupidEncirclement({
               g.encircling = true;
               g.holdingPosition = false;
               g.encircleHop = 0;
+              g.ringDetachTime = 0;
             }
             onLock?.({ mode: 'venus', center: { ...ringCenter }, radius: ringRadius, count: ringGuards.length, ballId: targetBallId });
           }
@@ -2489,13 +2540,39 @@ export function createCupidEncirclement({
         }
         keepBystandersClear(guards, ringCenter.x, ringCenter.z, ringRadius + 13);
 
+        // Drop any Cupid that gets separated far from Venus (e.g. blocked by traffic or obstacles)
+        // so Cupids can never keep Venus trapped in a Ring Around the Rosie from a distance.
+        const stillClose = [];
+        for (const g of ringGuards) {
+          const gDist = Math.hypot(g.model.position.x - ringCenter.x, g.model.position.z - ringCenter.z);
+          const gLos = !street?.lineClear || street.lineClear(g.model.position, ringCenter);
+          if (gDist > ringRadius + 8.5 || !gLos) {
+            g.ringDetachTime = (g.ringDetachTime || 0) + dt;
+          } else {
+            g.ringDetachTime = 0;
+          }
+          if (gDist > ringRadius + 13.0 || g.ringDetachTime >= 0.65) {
+            g.encirclementManaged = false;
+            g.encircling = false;
+            g.holdingPosition = false;
+            g.encircleHop = 0;
+            g.ringDetachTime = 0;
+            g.pickNewTarget?.();
+          } else {
+            stillClose.push(g);
+          }
+        }
+        ringGuards = stillClose;
+
         const venusDist = Math.hypot(venusPos.x - ringCenter.x, venusPos.z - ringCenter.z);
         const footAboveGround = venusFootHeight - ringGroundY;
         const clearedWallHeight = footAboveGround >= RING_WALL_HEIGHT * 0.65;
 
         // Check escape conditions before advancing CUPID collection hold time so
         // Venus always has the full configurable window to escape (jump, ride, power-up).
-        if (venusRiding) {
+        if (ringGuards.length < MIN_RING_GUARDS) {
+          triggerScatter(guards, 'broken');
+        } else if (venusRiding) {
           triggerScatter(guards, 'ride');
         } else if (
           clearedWallHeight ||

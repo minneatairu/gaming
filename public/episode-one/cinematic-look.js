@@ -80,7 +80,6 @@ export function createCinematicLook(renderer) {
   const controls = {
     grading: true,
     grain: true,
-    labGrade: null,
     grainIntensity: 1,
     grainSize: 1.35,
     grainSpeed: 1,
@@ -140,14 +139,13 @@ export function createCinematicLook(renderer) {
   }
   function render(delta, presetName = null) {
     const target = presetName && controls.presets[presetName] ? controls.presets[presetName] : null;
-    const lab = controls.labGrade;
     const blend = 1 - Math.exp(-Math.max(0, delta) / Math.max(0.05, controls.transitionSeconds));
     mix += ((target ? 1 : 0) - mix) * blend;
     for (const key of KEYS) values[key] += ((target?.[key] || 0) - values[key]) * blend;
     phase += Math.max(0, delta) * clamp(controls.grainSpeed, 0, 10) * 19.7;
-    if ((mix < 0.002 && !lab) || (!controls.grading && !controls.grain)) return;
+    if (mix < 0.002 || (!controls.grading && !controls.grain)) return;
     const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight;
-    // Avoid allocating an unsupported full-screen copy for saved Look Lab grades.
+    // Skip post-pass if the drawing buffer is unavailable or exceeds GPU texture limits.
     if (!w || !h || gl.isContextLost() || w > maxTextureSize || h > maxTextureSize) return;
     renderer.resetState();
     gl.bindTexture(gl.TEXTURE_2D, texture);
@@ -173,12 +171,11 @@ export function createCinematicLook(renderer) {
     gl.vertexAttribPointer(attribute, 2, gl.FLOAT, false, 0, 0);
     gl.uniform1i(gl.getUniformLocation(program, 'sceneColor'), 0);
     gl.uniform2f(gl.getUniformLocation(program, 'resolution'), w, h);
-    const cinematicScale = lab ? mix : 1;
-    gl.uniform4f(gl.getUniformLocation(program, 'grade'), values.contrast * cinematicScale + (lab?.contrast || 0), values.black * cinematicScale + (lab?.black || 0),
-      values.warmth * cinematicScale + (lab?.warmth || 0), (values.grain * cinematicScale + (lab?.grain || 0)) * clamp(controls.grainIntensity, 0, 4));
-    gl.uniform1f(gl.getUniformLocation(program, 'highlight'), values.highlight * cinematicScale + (lab?.highlight || 0));
-    gl.uniform1f(gl.getUniformLocation(program, 'gradeMix'), controls.grading ? (lab ? 1 : mix) : 0);
-    gl.uniform1f(gl.getUniformLocation(program, 'grainMix'), controls.grain ? (lab ? 1 : mix) : 0);
+    gl.uniform4f(gl.getUniformLocation(program, 'grade'), values.contrast, values.black,
+      values.warmth, values.grain * clamp(controls.grainIntensity, 0, 4));
+    gl.uniform1f(gl.getUniformLocation(program, 'highlight'), values.highlight);
+    gl.uniform1f(gl.getUniformLocation(program, 'gradeMix'), controls.grading ? mix : 0);
+    gl.uniform1f(gl.getUniformLocation(program, 'grainMix'), controls.grain ? mix : 0);
     gl.uniform1f(gl.getUniformLocation(program, 'grainSize'), clamp(controls.grainSize, 0.75, 4));
     gl.uniform1f(gl.getUniformLocation(program, 'grainPhase'), phase);
     gl.drawArrays(gl.TRIANGLES, 0, 3);

@@ -1948,8 +1948,131 @@ test('Patrolling CUPIDs stay upright instead of resting on sight, and seated ite
   assert.equal(encirclement.isTrapped(), true, 'escalated CUPIDs should actively trap Venus in Ring Around the Rosie');
 });
 
+test('Cupids cannot put Venus in Ring Around the Rosie from a distance, through walls, or from one side without surrounding her', () => {
+  const venusPos = { x: 0, y: 0, z: 0 };
+  const balls = [{ x: 0, z: -18, id: 'lot-close', announced: true, valid: true }];
 
+  // 1. Cupids far away or blocked behind a wall/line-of-sight obstacle cannot lock a ring from a distance.
+  {
+    const street = {
+      scale,
+      entranceZ,
+      canWalk: () => true,
+      lineClear: (a, b) => !(a.x > 14 || b.x > 14),
+      elevation: () => 0,
+    };
+    const guards = [
+      makeGuard(1, 0, -55),
+      makeGuard(2, -55, 0),
+      makeGuard(3, 55, 0),
+      makeGuard(4, 0, 55),
+    ];
+    // Freeze guards in place via trafficYieldSeconds so we test pure distance/LOS lock rejection.
+    for (const g of guards) g.trafficYieldSeconds = 10;
+    const encirclement = createCupidEncirclement({ groundLevel: 0, street, random: () => 0.1 });
+    for (let i = 0; i < 80; i++) {
+      encirclement.update({
+        delta: 0.05,
+        active: true,
+        guards,
+        venusPos,
+        venusFootHeight: 0,
+        venusVariant: 'B',
+        venusRiding: false,
+        venusHasWalked: true,
+        viewerIdle: false,
+        balls,
+        reducedMotion: false,
+      });
+    }
+    assert.notEqual(encirclement.phase, 'encircling', 'distant Cupids must never lock Ring Around the Rosie');
+    assert.equal(encirclement.isTrapped(), false);
+  }
 
+  // 2. Cupids clustered on ONE side of Venus (even within ringRadius + 2) cannot lock Ring Around the Rosie until they surround her.
+  {
+    const street = { scale, entranceZ, canWalk: () => true, elevation: () => 0 };
+    const guards = [
+      makeGuard(1, -3, -11.5),
+      makeGuard(2, 0, -12.0),
+      makeGuard(3, 3, -11.5),
+      makeGuard(4, 1.5, -13.0),
+    ];
+    for (const g of guards) g.trafficYieldSeconds = 10;
+    const encirclement = createCupidEncirclement({ groundLevel: 0, street, random: () => 0.75 });
+    for (let i = 0; i < 80; i++) {
+      encirclement.update({
+        delta: 0.05,
+        active: true,
+        guards,
+        venusPos,
+        venusFootHeight: 0,
+        venusVariant: 'B',
+        venusRiding: false,
+        venusHasWalked: true,
+        viewerIdle: false,
+        balls,
+        reducedMotion: false,
+      });
+    }
+    assert.notEqual(encirclement.phase, 'encircling', 'Cupids bunched on one side of Venus must not lock Ring Around the Rosie');
+    assert.equal(encirclement.isTrapped(), false);
+  }
 
+  // 3. When 3 Cupids physically surround Venus and a 4th Cupid is far away (90 units), the faraway Cupid is NEVER included in the ring.
+  {
+    const street = { scale, entranceZ, canWalk: () => true, elevation: () => 0 };
+    const farGuard = makeGuard(4, 0, 90);
+    farGuard.trafficYieldSeconds = 10;
+    const guards = [
+      makeGuard(1, 0, -11),
+      makeGuard(2, 10, 6),
+      makeGuard(3, -10, 6),
+      farGuard,
+    ];
+    const encirclement = createCupidEncirclement({ groundLevel: 0, street, random: () => 0.75 });
+    for (let i = 0; i < 120 && encirclement.phase !== 'encircling'; i++) {
+      encirclement.update({
+        delta: 0.05,
+        active: true,
+        guards,
+        venusPos,
+        venusFootHeight: 0,
+        venusVariant: 'B',
+        venusRiding: false,
+        venusHasWalked: true,
+        viewerIdle: false,
+        balls,
+        reducedMotion: false,
+      });
+    }
+    assert.equal(encirclement.phase, 'encircling');
+    assert.equal(farGuard.encircling, false, 'faraway 4th Cupid must not be pulled into the locked ring');
+    assert.equal(farGuard.encirclementManaged, false, 'faraway 4th Cupid should be released back to patrol');
+    const activeRing = guards.filter(g => g.encircling);
+    assert.equal(activeRing.length, 3);
+    for (const g of activeRing) {
+      const dist = Math.hypot(g.model.position.x - venusPos.x, g.model.position.z - venusPos.z);
+      assert.ok(dist <= encirclement.radius + 3.5, `every encircling Cupid must be physically close to Venus (got dist=${dist.toFixed(1)})`);
+    }
 
-
+    // 4. If encircling Cupids get separated far from Venus while active, the ring breaks instead of holding her from afar.
+    activeRing[0].model.position.z = 70;
+    activeRing[1].model.position.z = 75;
+    encirclement.update({
+      delta: 0.05,
+      active: true,
+      guards,
+      venusPos,
+      venusFootHeight: 0,
+      venusVariant: 'B',
+      venusRiding: false,
+      venusHasWalked: true,
+      viewerIdle: false,
+      balls,
+      reducedMotion: false,
+    });
+    assert.equal(encirclement.phase, 'scattering', 'ring should break immediately if Cupids separate far from Venus');
+    assert.equal(encirclement.isTrapped(), false);
+  }
+});

@@ -205,6 +205,40 @@ function buildCubicBezierPath(p0, p1, p2, p3, samples = 36) {
   };
 }
 
+function obbsOverlap2D(ax, az, ayaw, aHalfW, aHalfL, bx, bz, byaw, bHalfW, bHalfL, margin = 0) {
+  const dx = bx - ax;
+  const dz = bz - az;
+  const bound = Math.hypot(aHalfW, aHalfL) + Math.hypot(bHalfW, bHalfL) + margin;
+  if (dx * dx + dz * dz >= bound * bound) return false;
+  const sa = Math.sin(ayaw), ca = Math.cos(ayaw);
+  const sb = Math.sin(byaw), cb = Math.cos(byaw);
+  // Forward axes = (sin(yaw), cos(yaw)); right axes = (cos(yaw), -sin(yaw)).
+  const axes = [
+    [ca, -sa],
+    [sa, ca],
+    [cb, -sb],
+    [sb, cb],
+  ];
+  for (let i = 0; i < 4; i++) {
+    const nx = axes[i][0], nz = axes[i][1];
+    const dist = Math.abs(dx * nx + dz * nz);
+    const rA = Math.abs(ca * nx - sa * nz) * aHalfW + Math.abs(sa * nx + ca * nz) * aHalfL;
+    const rB = Math.abs(cb * nx - sb * nz) * bHalfW + Math.abs(sb * nx + cb * nz) * bHalfL;
+    if (dist >= rA + rB + margin) return false;
+  }
+  return true;
+}
+
+export function briefingBikesOverlap(a, b, margin = 0) {
+  const unitA = a.unit || 15;
+  const unitB = b.unit || 15;
+  return obbsOverlap2D(
+    a.x, a.z, a.yaw, unitA * .44, unitA * 1.18,
+    b.x, b.z, b.yaw, unitB * .44, unitB * 1.18,
+    margin,
+  );
+}
+
 function sampleBriefingBikePath(path, travel) {
   const { direction } = path;
   if (travel <= path.approachLength) {
@@ -242,7 +276,7 @@ function sampleBriefingBikePath(path, travel) {
   if (path.exitThroughArch && path.archCurve) {
     if (exitDist <= path.archCurve.length) {
       const sample = path.archCurve.sample(exitDist);
-      return { ...sample, inTurn: false };
+      return { ...sample, inTurn: false, inStreet: false };
     }
     const straight = exitDist - path.archCurve.length;
     return {
@@ -251,6 +285,8 @@ function sampleBriefingBikePath(path, travel) {
       yaw: Math.PI,
       curvature: 0,
       inTurn: false,
+      inStreet: true,
+      streetDist: straight,
     };
   }
   return {
@@ -259,6 +295,7 @@ function sampleBriefingBikePath(path, travel) {
     yaw: direction * Math.PI / 2,
     curvature: 0,
     inTurn: false,
+    inStreet: false,
   };
 }
 
@@ -1532,6 +1569,73 @@ export function createIntroCinematic({
       player?.poseForCinematic?.(briefingVenusPos, Math.PI, delta, false, false);
     }
 
+    const multiBike = briefingBikes.length > 1;
+    const scale = Number.isFinite(street?.scale) && street.scale > 0 ? street.scale : 6.5;
+    const entranceZ = Number.isFinite(street?.entranceZ) ? street.entranceZ : -11;
+    const streetVehicles = Array.isArray(street?.vehicles) ? street.vehicles : [];
+
+    // Sample a briefing bike's live world pose, including any active street traffic lane offset.
+    const evalGroupPose = (grp, travel) => {
+      const s = sampleBriefingBikePath(grp.path, travel);
+      const offsetX = s.inStreet ? (grp.streetOffsetX ?? 0) : 0;
+      return {
+        x: s.x + offsetX,
+        z: s.z,
+        yaw: s.yaw,
+        curvature: s.curvature,
+        inTurn: s.inTurn,
+        inStreet: Boolean(s.inStreet),
+        streetDist: s.streetDist ?? 0,
+        unit: grp.bike?.unit ?? h,
+      };
+    };
+
+    const overlapsStreetTraffic = (bx, bz, byaw, unit, margin = .25 * scale) => {
+      const bHalfW = unit * .44;
+      const bHalfL = unit * 1.18;
+      for (const v of streetVehicles) {
+        if (!v || v.remove || v.extractionBike) continue;
+        const vx = v.x * scale;
+        const vz = (entranceZ - v.z) * scale;
+        const vHalfW = (Number.isFinite(v.width) ? v.width : 1.7) * .5 * scale;
+        const vHalfL = (Number.isFinite(v.length) ? v.length : 4.2) * .5 * scale;
+        if (obbsOverlap2D(bx, bz, byaw, bHalfW, bHalfL, vx, vz, -(v.a || 0), vHalfW, vHalfL, margin)) {
+          return true;
+        }
+      }
+      return false;
+    };
+
+    const isOccludedBehindVehicle = (bx, by, bz, unit) => {
+      if (!camera?.position || !streetVehicles.length) return false;
+      const camX = camera.position.x, camY = camera.position.y, camZ = camera.position.z;
+      const dzTotal = bz - camZ;
+      if (Math.abs(dzTotal) < 1e-3) return false;
+      const bHalfW = unit * .42;
+      const bHalfL = unit * 1.10;
+      const riderTopY = by + unit * 1.15;
+      for (const v of streetVehicles) {
+        if (!v || v.remove || v.extractionBike) continue;
+        const vx = v.x * scale;
+        const vz = (entranceZ - v.z) * scale;
+        const vHalfW = (Number.isFinite(v.width) ? v.width : 1.7) * .5 * scale;
+        const vHalfL = (Number.isFinite(v.length) ? v.length : 4.2) * .5 * scale;
+        // Vehicle must sit strictly between the camera and the motorcycle.
+        const t = (vz - camZ) / dzTotal;
+        if (t <= .06 || t >= .95) continue;
+        if ((camZ - vz) < vHalfL + scale * .3 || (vz - bz) < vHalfL + bHalfL * .35) continue;
+        const vSpanX = Math.abs(Math.cos(v.a || 0)) * vHalfW + Math.abs(Math.sin(v.a || 0)) * vHalfL;
+        const vTopY = ground + ((v.type === 'bus' ? 2.2 : 1.98) * scale);
+        const leftAtV = camX + ((bx - bHalfW) - camX) * t;
+        const rightAtV = camX + ((bx + bHalfW) - camX) * t;
+        const topAtV = camY + (riderTopY - camY) * t;
+        if (leftAtV >= vx - vSpanX && rightAtV <= vx + vSpanX && topAtV <= vTopY) {
+          return true;
+        }
+      }
+      return false;
+    };
+
     for (const group of briefingBikes) {
       const { slots, direction, lane } = group;
       if (group.exited || (departuresOnly && !group.active)) continue;
@@ -1539,7 +1643,7 @@ export function createIntroCinematic({
           slots.some(slot => briefingTime >= slot.enteredAt)) {
         const bike = briefingMotorcycle.create(THREE, slots.length + Number(group === briefingVenusBike), briefingBikeUnit ?? h, lane);
         group.bike = bike;
-        // Keep the bikes on the camera side of standing Venus during the crossing.
+        // Keep the bikes on the camera side of standing Venus with disjoint twin U-turn corridors.
         const stopZ = briefingVenusPos.z + h * (.52 + lane * .48);
         group.z = stopZ;
         const aspect = Math.max(.5, Math.min(2.4, width / height));
@@ -1550,11 +1654,15 @@ export function createIntroCinematic({
         const alignedEdgeX = (side, zAt = stopZ) => briefingCamera.x + side * (briefingCamera.z - zAt) *
           Math.tan(briefingFov * Math.PI / 360) * aspect;
         const padding = bike.extent + h * .3;
-        const stopX = (leader?.x ?? briefingVenusPos.x) + direction * bike.unit * (.90 + lane * .15);
+        const stopX = multiBike
+          ? (leader?.x ?? briefingVenusPos.x) + (direction > 0 ? bike.unit * 1.85 : -bike.unit * 2.45)
+          : (leader?.x ?? briefingVenusPos.x) + direction * bike.unit * (.90 + lane * .15);
         group.stopX = stopX;
         // Dramatic steep 180-degree U-turn entry right in front of the camera before stopping beside Venus.
-        const radius = Math.max(bike.unit * .48, Math.min(bike.unit * .70, (briefingCamera.z - stopZ) * .24));
-        const rollIn = bike.unit * 1.05;
+        const maxRadius = multiBike ? bike.unit * .52 : bike.unit * .70;
+        const minRadius = multiBike ? bike.unit * .46 : bike.unit * .48;
+        const radius = Math.max(minRadius, Math.min(maxRadius, (briefingCamera.z - stopZ) * .24));
+        const rollIn = bike.unit * (multiBike ? .75 : 1.05);
         const turnCenterX = stopX - direction * rollIn;
         const turnCenterZ = stopZ + radius;
         const entryZ = stopZ + radius * 2;
@@ -1568,8 +1676,6 @@ export function createIntroCinematic({
         const turnLen = Math.PI * radius;
         const approachLength = entryLen + turnLen + rollIn;
 
-        const scale = Number.isFinite(street?.scale) && street.scale > 0 ? street.scale : 6.5;
-        const entranceZ = Number.isFinite(street?.entranceZ) ? street.entranceZ : -11;
         const archX = 0;
         const archZ = entranceZ * scale;
         const archDz = Math.max(bike.unit * 1.5, stopZ - archZ);
@@ -1585,6 +1691,7 @@ export function createIntroCinematic({
             { x: archX, z: archZ + archDz * .52 },
             { x: archX, z: archZ },
           );
+          // Minimum depth inside Igùn Street before considering disappearance (far dark/fog check runs past this).
           streetExitZ = archZ - Math.max(75, 11 * scale);
         }
         group.path = {
@@ -1609,7 +1716,11 @@ export function createIntroCinematic({
         group.end = edgeX(direction, stopZ) + direction * padding;
         group.travel = reduced() ? approachLength : 0;
         group.bank = 0;
-        const initialPose = sampleBriefingBikePath(group.path, group.travel);
+        group.speed = 0;
+        group.streetOffsetX = 0;
+        group.streetLatVel = 0;
+        const initialPose = evalGroupPose(group, group.travel);
+        group.pose = initialPose;
         const position = { x: initialPose.x, y: ground + (street?.elevation?.({ x: initialPose.x, z: initialPose.z }) ?? 0), z: initialPose.z };
         bike.move(position.x, position.y, position.z, initialPose.yaw, group.travel, 0);
         world?.add?.(bike.root);
@@ -1632,62 +1743,216 @@ export function createIntroCinematic({
       }
       if (!group.active) continue;
       const bikePath = group.path;
-      const topSpeed = BRIEFING_BIKE_SPEED * Math.max(1, group.bike.unit / h);
+      const bike = group.bike;
+      const topSpeed = BRIEFING_BIKE_SPEED * Math.max(1, bike.unit / h);
       const brakeDistance = topSpeed * .75;
       const remaining = Math.max(0, bikePath.approachLength - group.travel);
-      let speed = 0;
+      const currentPose = evalGroupPose(group, group.travel);
+      let desiredSpeed = 0;
       let glance = 0;
+      let steppingApproach = false;
       if (reduced()) {
         glance = 1;
       } else if (remaining > .001) {
-        const currentPose = sampleBriefingBikePath(bikePath, group.travel);
+        steppingApproach = true;
         const stageSpeed = currentPose.inTurn
           ? topSpeed * 1.05
           : (group.travel < bikePath.entryLen ? topSpeed * 1.48 : topSpeed * 1.05);
-        speed = stageSpeed * Math.sqrt(Math.min(1, remaining / brakeDistance));
-        group.travel += Math.min(remaining, delta * speed);
+        desiredSpeed = stageSpeed * Math.sqrt(Math.min(1, remaining / brakeDistance));
         glance = .65 * (1 - smoothstep(0, brakeDistance, remaining));
       } else {
         group.greetingTime = (group.greetingTime ?? 0) + delta;
         const departureTime = Math.max(0, group.greetingTime - BRIEFING_BIKE_GREETING_SECONDS);
-        const exitSpeed = bikePath.exitThroughArch ? topSpeed * 1.28 : topSpeed;
-        speed = exitSpeed * smoothstep(0, .85, departureTime);
-        group.travel += delta * speed;
+        let exitSpeed = topSpeed;
+        if (bikePath.exitThroughArch) {
+          // Accelerate naturally down Igùn Street once through the arch so the bike rides into the dark.
+          const straightBoost = currentPose.inStreet
+            ? lerp(1.32, 2.35, smoothstep(0, bike.unit * 2.5, currentPose.streetDist))
+            : 1.32;
+          exitSpeed = topSpeed * straightBoost;
+        }
+        desiredSpeed = exitSpeed * smoothstep(0, .85, departureTime);
         glance = lerp(.65, 1, smoothstep(0, .28, group.greetingTime)) *
           (1 - smoothstep(0, .55, departureTime));
       }
-      const poseSample = sampleBriefingBikePath(bikePath, group.travel);
+
+      // Live swept-OBB collision avoidance between briefing motorcycles: prevents bikes from
+      // ever crossing into each other during twin U-turns, stops, or departures.
+      let speed = desiredSpeed;
+      if (!reduced() && speed > 1e-4) {
+        const unit = bike.unit;
+        for (const other of briefingBikes) {
+          if (other === group || !other.active || other.exited || !other.bike || !other.path) continue;
+          const otherPose = other.pose ?? evalGroupPose(other, other.travel);
+          const otherSpeed = other.speed ?? 0;
+          const otherStopped = otherSpeed < .5 && Math.abs(other.path.approachLength - other.travel) <= .05;
+          const iHavePriority = !otherStopped && (
+            (currentPose.inTurn && !otherPose.inTurn) ||
+            (currentPose.inTurn === otherPose.inTurn && group.lane < other.lane)
+          );
+          const lookDistances = iHavePriority
+            ? [.20, .60]
+            : [.20, .60, 1.10, 1.65, 2.30, 3.00];
+          const timeHorizons = iHavePriority ? [0] : [0, .25, .55, .85];
+          const checkMargin = unit * (iHavePriority ? .12 : .22);
+          let conflictDist = Infinity;
+          for (const mult of lookDistances) {
+            const probeDist = mult * unit;
+            const probeTravel = steppingApproach
+              ? Math.min(bikePath.approachLength, group.travel + probeDist)
+              : group.travel + probeDist;
+            const probePose = evalGroupPose(group, probeTravel);
+            let hit = false;
+            for (const horizon of timeHorizons) {
+              const otherPredTravel = other.travel + otherSpeed * horizon;
+              const otherPred = horizon === 0 ? otherPose : evalGroupPose(other, otherPredTravel);
+              if (briefingBikesOverlap(probePose, otherPred, checkMargin)) {
+                hit = true;
+                break;
+              }
+            }
+            if (hit) {
+              conflictDist = probeDist;
+              break;
+            }
+          }
+          if (conflictDist < Infinity) {
+            const safeGap = Math.max(0, conflictDist - unit * .55);
+            const yieldCap = safeGap <= .01 ? 0 : Math.sqrt(safeGap * topSpeed * 1.45);
+            speed = Math.min(speed, yieldCap);
+          }
+        }
+        // Hard OBB contact guard: never step into penetration against any other briefing motorcycle.
+        const stepLen = steppingApproach ? Math.min(remaining, delta * speed) : delta * speed;
+        if (stepLen > 1e-5) {
+          const candPose = evalGroupPose(group, group.travel + stepLen);
+          for (const other of briefingBikes) {
+            if (other === group || !other.active || other.exited || !other.bike || !other.path) continue;
+            const otherPose = other.pose ?? evalGroupPose(other, other.travel);
+            if (briefingBikesOverlap(candPose, otherPose, bike.unit * .12)) {
+              speed = 0;
+              break;
+            }
+          }
+        }
+      }
+
+      // Smoothly weave around street buses/kekes when riding northward inside Igùn Street.
+      let laneYawAdjust = 0;
+      let laneBankAdjust = 0;
+      if (!reduced() && currentPose.inStreet && streetVehicles.length) {
+        const curX = bikePath.archX + (group.streetOffsetX ?? 0);
+        const curZ = currentPose.z;
+        const lookAhead = Math.max(bike.unit * 5.0, speed * 2.2);
+        const corridorBlocked = (targetX, backPad = 0) => {
+          for (let d = -backPad; d <= lookAhead; d += bike.unit * .65) {
+            if (overlapsStreetTraffic(targetX, curZ - d, Math.PI, bike.unit, .28 * scale)) return true;
+          }
+          return false;
+        };
+        let desiredOffset = group.streetOffsetX ?? 0;
+        const aheadBlocked = corridorBlocked(curX, 0);
+        if (aheadBlocked) {
+          const laneCandidates = [0, -2.15 * scale, 2.15 * scale, -3.15 * scale, 3.15 * scale, -3.85 * scale, 3.85 * scale]
+            .sort((a, b) => Math.abs(a - curX) - Math.abs(b - curX));
+          const openLane = laneCandidates.find(lx => !corridorBlocked(lx, bike.unit * .5));
+          if (openLane !== undefined) {
+            desiredOffset = openLane - bikePath.archX;
+          }
+          // Ease forward speed while steering laterally out of an imminent vehicle bumper.
+          if (overlapsStreetTraffic(curX, curZ - Math.max(bike.unit * 1.6, speed * .65), Math.PI, bike.unit, .22 * scale)) {
+            speed = Math.min(speed, topSpeed * .35);
+          }
+        } else {
+          // Gently recenter toward open roadway once fully past the vehicle alongside us.
+          if (!corridorBlocked(bikePath.archX, bike.unit * 1.35)) desiredOffset = 0;
+        }
+        const prevOffset = group.streetOffsetX ?? 0;
+        const diff = desiredOffset - prevOffset;
+        const maxLatSpeed = Math.max(22, speed * .65);
+        const stepLat = Math.max(-maxLatSpeed * delta, Math.min(maxLatSpeed * delta, diff));
+        const nextOffset = prevOffset + stepLat;
+        const candX = bikePath.archX + nextOffset;
+        if (!overlapsStreetTraffic(candX, curZ - delta * speed, Math.PI, bike.unit, .14 * scale)) {
+          group.streetOffsetX = nextOffset;
+        } else if (!overlapsStreetTraffic(candX, curZ, Math.PI, bike.unit, .10 * scale)) {
+          // Brake forward motion while still allowing the lateral weave around a close vehicle.
+          group.streetOffsetX = nextOffset;
+          speed = 0;
+        } else if (overlapsStreetTraffic(curX, curZ - delta * speed, Math.PI, bike.unit, .12 * scale)) {
+          speed = 0;
+        }
+        const appliedLat = (group.streetOffsetX ?? 0) - prevOffset;
+        const latVel = delta > 1e-4 ? appliedLat / delta : 0;
+        group.streetLatVel = lerp(group.streetLatVel ?? 0, latVel, 1 - Math.exp(-8 * delta));
+        if (speed > 1) {
+          laneYawAdjust = Math.atan2(group.streetLatVel, -speed) - Math.PI;
+          laneYawAdjust = Math.atan2(Math.sin(laneYawAdjust), Math.cos(laneYawAdjust));
+          laneBankAdjust = Math.max(-.34, Math.min(.34, -group.streetLatVel / Math.max(12, speed) * .55));
+        }
+      }
+
+      if (!reduced()) {
+        if (steppingApproach) group.travel += Math.min(remaining, delta * speed);
+        else group.travel += delta * speed;
+      }
+      group.speed = speed;
+
+      const poseSample = evalGroupPose(group, group.travel);
       const x = poseSample.x, z = poseSample.z;
       const y = ground + (street?.elevation?.({ x, z }) ?? 0);
-      const yaw = poseSample.yaw;
+      const yaw = poseSample.yaw + laneYawAdjust;
+      group.pose = { x, z, yaw, inTurn: poseSample.inTurn, inStreet: poseSample.inStreet, unit: bike.unit };
       const speedFactor = Math.min(1, speed / Math.max(1, topSpeed * .52));
       const rawBank = poseSample.inTurn
         ? -poseSample.curvature * bikePath.radius * .62 * speedFactor
-        : -poseSample.curvature * bikePath.radius * .55 * speedFactor;
+        : -poseSample.curvature * bikePath.radius * .55 * speedFactor + laneBankAdjust;
       const targetBank = Math.max(-.62, Math.min(.62, rawBank));
       group.bank = reduced() ? 0 : lerp(group.bank ?? 0, targetBank, 1 - Math.exp(-10 * delta));
       const bank = Math.abs(group.bank) < 1e-4 ? 0 : group.bank;
-      const bike = group.bike;
-      const passedArchExit = bikePath.exitThroughArch && group.travel > bikePath.approachLength && z <= bikePath.streetExitZ;
+      const pastArchStraight = bikePath.exitThroughArch && poseSample.inStreet && z < bikePath.archZ - bike.extent * 1.5;
       const passedSideExit = !bikePath.exitThroughArch && group.travel > bikePath.approachLength && (x - group.end) * direction >= 0;
-      if (passedArchExit || passedSideExit) {
-        let remainsInView = false;
-        if (passedSideExit) {
+      let shouldDispose = false;
+      if (pastArchStraight) {
+        // Keep the northward Igùn Street motorcycle visible until it rides deep into the dark fog,
+        // passes fully behind a taller street vehicle, or leaves the viewer's camera perspective.
+        const camX = camera?.position?.x ?? 0;
+        const camY = camera?.position?.y ?? 0;
+        const camZ = camera?.position?.z ?? 0;
+        const distFromCam = Math.hypot(x - camX, y - camY, z - camZ);
+        const rawFogFar = world?.fog?.far ?? world?.parent?.fog?.far;
+        const darkHorizon = Number.isFinite(rawFogFar) && rawFogFar > 0
+          ? rawFogFar + 12
+          : Math.max(240, 31 * scale);
+        const northStreetEnd = bikePath.archZ - Math.max(600, 120 * scale);
+        const vanishedInDark = (z <= bikePath.streetExitZ && distFromCam >= darkHorizon) || z <= northStreetEnd;
+        const hiddenBehindTraffic = isOccludedBehindVehicle(x, y, z, bike.unit);
+        let outOfView = false;
+        if (z <= bikePath.streetExitZ && typeof briefingLabelPosition.project === 'function') {
           const projected = briefingLabelPosition.set(x, y + h * .45, z);
-          projected.project?.(camera);
+          projected.project(camera);
+          outOfView = Math.abs(projected.x) > 1.35 || Math.abs(projected.y) > 1.4 || projected.z < -1 || projected.z > 1;
+        }
+        shouldDispose = vanishedInDark || hiddenBehindTraffic || outOfView;
+      } else if (passedSideExit) {
+        let remainsInView = false;
+        if (typeof briefingLabelPosition.project === 'function') {
+          const projected = briefingLabelPosition.set(x, y + h * .45, z);
+          projected.project(camera);
           remainsInView = Math.abs(projected.x) < 1.4 &&
             Math.abs(projected.y) < 1.45 && projected.z > -1 && projected.z < 1;
         }
-        if (!remainsInView) {
-          group.exited = true;
-          group.audio?.stop();
-          bike.dispose();
-          for (const slot of slots) {
-            if (slot.label) delete slot.label.dataset.visible;
-            ensemble?.deactivateMember?.(slot.id);
-          }
-          continue;
+        shouldDispose = !remainsInView;
+      }
+      if (shouldDispose) {
+        group.exited = true;
+        group.audio?.stop();
+        bike.dispose();
+        for (const slot of slots) {
+          if (slot.label) delete slot.label.dataset.visible;
+          ensemble?.deactivateMember?.(slot.id);
         }
+        continue;
       }
       bike.move(x, y, z, yaw, group.travel, bank);
       if (!reduced()) {
@@ -1975,6 +2240,10 @@ export function createIntroCinematic({
         briefingBikes.push(group);
         if (carriesVenus) briefingVenusBike = group;
         i += count;
+      }
+      if (briefingBikes.length > 0) {
+        // Route the solo bike — or the arch-facing second bike in twin-bike briefings — north through the Igùn Street arch.
+        briefingBikes[briefingBikes.length - 1].exitThroughArch = true;
       }
     }
     const token = briefingToken;

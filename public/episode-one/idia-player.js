@@ -1,10 +1,10 @@
 import { createRoofIdleDelay } from './venus-roof-balance.js?v=roof-recline-v1';
 import { createRoofKnock, ROOF_DEPARTURE_DELAY } from './roof-knock.js?v=boarding-response-v1';
-import { createVenusJumpPose } from './venus-jump-pose.js?v=roof-gap-leap-v1';
+import { createVenusJumpPose } from './venus-jump-pose.js?v=gravity-sit-stand-v1';
 import { createPlayerGamepadInput } from './player-gamepad.js';
 import { createWalkFootsteps } from './walk-footsteps.js';
 import { createVenusProcessionPose } from './venus-procession-pose.js';
-import { createVenusSquatPose } from './venus-squat-pose.js?v=random-squat-head-scan-v1';
+import { createVenusSquatPose } from './venus-squat-pose.js?v=gravity-sit-stand-v1';
 import { createVenusVehicleResponse } from './venus-vehicle-response.js';
 import { createVenusPickupCelebration } from './venus-pickup-celebration.js';
 import { playerFootprint } from './character-contacts.js';
@@ -711,6 +711,15 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
     const roofBeforeStep = player.ride;
     const steering = ['forward', 'backward', 'left', 'right'].some(key => held.has(key));
     const risingToWalk = Boolean(roofBeforeStep && steering && character.jumpPose?.seated && !jumpRequested);
+    const preSquatPose = getSquatPose();
+    // Hold horizontal roof locomotion briefly during the initial push-off from a roof-edge seat
+    // or deep squat/recline so Venus plants her feet and shifts weight before stepping forward.
+    const seatPushHold = Boolean(roofBeforeStep && character.jumpPose?.seated &&
+      (character.jumpPose.seatedBlend ?? 0) > .26 && !jumpRequested && !mantleRequested &&
+      (risingToWalk || !character.jumpPose.seatSelected));
+    const squatPushHold = Boolean(roofBeforeStep && preSquatPose && steering && !jumpRequested && !mantleRequested &&
+      (preSquatPose.reclining ? preSquatPose.blend > .32 : preSquatPose.blend > .55));
+    const stepHeld = seatPushHold || squatPushHold ? new Set() : held;
     const chairWasOccupied = Boolean(chairSeat);
     const leavingChair = chairWasOccupied && (steering || jumpRequested || mantleRequested || seatRequested || isEncircled());
     if (leavingChair) standingFromChair = chairSeat;
@@ -721,7 +730,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
     let landingStyle = null, landingMode = null, landingLead = 0;
     const count = Math.ceil(step / 0.025);
     for (let i = 0; i < count; i++) {
-      const result = motion.step(step / count, held, jumpRequested, character.height / street.scale, constrainStep, character.variant === 'Q', keyboardJump, mantleRequested);
+      const result = motion.step(step / count, stepHeld, jumpRequested, character.height / street.scale, constrainStep, character.variant === 'Q', keyboardJump, mantleRequested);
       jumpRequested = false;
       keyboardJump = false;
       mantleRequested = false;
@@ -761,8 +770,9 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
       ? (seatSearchDelay === 0 ? motion.findSittingEdge() : null)
       : character.jumpPose?.seatSelected || character.jumpPose?.seated ? motion.sittingEdge : null;
     if (approachingSeat && availableSeat) {
-      if (availableSeat.distance > .04) distance += motion.walkToSittingEdge(availableSeat, step);
-      else {
+      if (availableSeat.distance > .04) {
+        if ((preSquatPose?.blend ?? 0) < .35) distance += motion.walkToSittingEdge(availableSeat, step);
+      } else {
         toggleSeat = true;
         approachingSeat = false;
       }
@@ -885,10 +895,11 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
       squatting: Boolean(player.ride) && idleSquat,
       reclined: roofIdle.reclining,
       moving: steering || distance > .001,
+      urgent: motion.airborne || hopped || motion.climbing,
       reducedMotion: reducedMotion(),
     });
     alignShoesToGround();
-    if (player.ride && !toggleSeat && !approachingSeat) squatPose?.braceOnRoof?.();
+    if (player.ride && !toggleSeat && !character.jumpPose?.seated) squatPose?.braceOnRoof?.();
     const sittingEdge = chairSeat ?? standingFromChair ?? (availableSeat?.distance <= .12 ? availableSeat : null);
     if (player.ride && character.jumpPose) {
       status.textContent = approachingSeat ? (availableSeat ? 'X · Cancel walk to edge' : 'Finding a clear seat · X to cancel')
@@ -1018,10 +1029,11 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
       const v = player.ride;
       const seatBlend = character.jumpPose?.seatedBlend || 0;
       const mode = seatBlend > 0.55 ? 'seated' : (squatPose?.blend > 0.4 ? 'squatting' : 'standing');
-      rideResponse?.update({ vehicle: v, x: v.x, z: v.z, y: street.humpVehicleHeight(v),
+      const seatTransitioning = seatBlend > 0.02 && seatBlend < 0.98;
+      rideResponse?.update({ vehicle: v, x: v.x, z: v.z, y: street.humpVehicleHeight?.(v) ?? 0,
         yaw: v.a, delta: step, mode, speed: Math.abs(v.v || 0),
         weight: roofKnock.active || character.jumpPose?.recovering || character.jumpPose?.swingingLegs ||
-          toggleSeat || player.running || pickupCelebrationTime > 0 ? 0 : 1 });
+          toggleSeat || player.running || pickupCelebrationTime > 0 ? 0 : (seatTransitioning ? 0.45 : 1) });
     } else rideResponse?.reset();
     updateGlints(step);
 
