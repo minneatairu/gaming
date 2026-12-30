@@ -1,8 +1,6 @@
 function formatNearby(value) {
-  if (!value || typeof value !== 'object') return 'Target Bronze nearby.';
-  const name = value.name || 'Target Bronze';
-  if (value.riding) return `${name} is below — press Space to hop off and collect it.`;
-  return `${name} is nearby — walk up to the Bronze head to collect it.`;
+  if (value?.riding) return 'A Bronze is below — press Space to hop off and inspect it.';
+  return 'A Bronze is nearby — inspect it and listen to Restitution FM.';
 }
 
 function formatVehicle(value) {
@@ -29,7 +27,8 @@ const messages = {
   marked: ['info', name => name ? `${name} location marked.` : 'Bronze location marked.', 8000],
   bronzeStarMarked: ['success', name => name ? `Location marked — ${name}.` : 'Location marked.', 0],
   bronzeStarUnmarked: ['info', name => name ? `Location unmarked — ${name}.` : 'Location unmarked.', 0],
-  nearby: ['info', formatNearby, 10000],
+  nearby: ['info', formatNearby, 0],
+  validSelection: ['success', 'Valid RB² collected.', 0, 2400],
   salon: ['info', 'Just passed by Super weaving hair salon', 5000],
   sale: ['success', text => text],
   highValueCollected: ['warning', 'HIGH-VALUE RB² — SPECIAL EXTRACTION REQUIRED', 0, 3200],
@@ -88,6 +87,7 @@ const SUPERSEDE_TYPES = new Set([
   'bronzeStarMarked',
   'bronzeStarUnmarked',
   'nearby',
+  'validSelection',
   'activated',
   'expiring',
   'unlock',

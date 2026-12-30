@@ -308,11 +308,14 @@ export function createFundPickups(THREE, world, groundLevel, sceneRoot, camera, 
   updatePickups.hasLot = id => spheres.some(item => item.lot.id === id);
   updatePickups.getRemovingCount = () => removing.length;
   updatePickups.getProximityTargets = () => spheres.map(({ sphere, lot }) => ({
-    id: lot.id, x: sphere.position.x, y: sphere.position.y - 2, z: sphere.position.z,
+    id: lot.id, x: sphere.position.x,
+    y: sphere.position.y - (bronzeHead ? bronzeHead.height / 2 : 2),
+    z: sphere.position.z,
+    reach: (bronzeHead ? Math.max(1.75, bronzeHead.width / 2) : 1.75) + radius,
   }));
   updatePickups.getTargets = (announcing = '') => spheres.filter(({ lot }) => !validIds || valid.has(lot.id)).map(({ sphere, lot }) => ({
     x: sphere.position.x,
-    y: sphere.position.y - 2,
+    y: sphere.position.y - (bronzeHead ? bronzeHead.height / 2 : 2),
     z: sphere.position.z,
     id: lot.id,
     announced: Boolean(announcing) && lot.id === announcing,

@@ -1,8 +1,8 @@
-const RANGE = 65;
 const SWITCH_MARGIN = 1.5;
 const ARRIVAL = 3.25;
 
 export function createRB2Proximity(element, street) {
+  const RANGE = Math.max(65, street.scale * 9);
   const bars = [...(element?.querySelectorAll('.rb2-bars i') ?? [])];
   bars.forEach((bar, index) => bar.style.setProperty('--bar-index', index + 1));
   let selected = null, distance = Infinity, nextScan = 0, lastPulse = 0;
@@ -36,41 +36,45 @@ export function createRB2Proximity(element, street) {
     else { tone(880, .075); tone(1320, .075, .045, .085); tone(1760, .15, .04, .17); }
   }
   function routeDistance(from, target) {
-    // A sphere may sit over a stall. Measure to a reachable collection approach.
+    // Measure to a reachable collection edge. Keep the route search bounded so
+    // jumping onto a vehicle cannot start a full street-wide path search.
+    const reach = Math.max(2.5, target.reach || 2.5);
     const approaches = [target];
     for (let i = 0; i < 4; i++) {
       const angle = i * Math.PI / 2;
-      approaches.push({ x: target.x + Math.cos(angle) * 2.5, z: target.z + Math.sin(angle) * 2.5 });
+      approaches.push({ x: target.x + Math.cos(angle) * reach, z: target.z + Math.sin(angle) * reach });
     }
     let shortest = Infinity;
-    const routed = [];
     for (const approach of approaches) {
       if (!street.canWalk(approach, approach)) continue;
       const direct = Math.hypot(approach.x - from.x, approach.z - from.z);
       if (direct >= shortest) continue;
-      if (street.canWalk(approach, from)) { shortest = direct; continue; }
-      routed.push(approach);
-    }
-    if (shortest < Infinity) return shortest;
-    for (const approach of routed) {
-      const route = street.cinematicRoute(from, approach);
-      if (!route || route.length < 2) continue;
-      let length = 0;
-      for (let i = 1; i < route.length; i++) {
-        if (!street.canWalk(route[i], route[i - 1])) { length = Infinity; break; }
-        length += Math.hypot(route[i].x - route[i - 1].x, route[i].z - route[i - 1].z);
+      if (street.canWalk(approach, from)) {
+        shortest = direct;
+        continue;
       }
-      shortest = Math.min(shortest, length);
+      for (const bend of [{ x: from.x, z: approach.z }, { x: approach.x, z: from.z }]) {
+        if (!street.canWalk(bend, from) || !street.canWalk(approach, bend)) continue;
+        shortest = Math.min(shortest,
+          Math.hypot(bend.x - from.x, bend.z - from.z) +
+          Math.hypot(approach.x - bend.x, approach.z - bend.z));
+      }
     }
     return shortest;
   }
   function scan(position, footHeight, targets) {
     const candidates = [];
-    for (const target of targets) {
-      const direct = Math.hypot(target.x - position.x, target.z - position.z);
-      if (direct > RANGE || Math.abs(footHeight - target.y) > 5) continue;
+    const nearby = targets.map(target => ({
+      target,
+      direct: Math.hypot(target.x - position.x, target.z - position.z),
+    })).filter(({ target, direct }) => Math.hypot(direct, Math.abs(footHeight - target.y) * 2) <= RANGE)
+      .sort((a, b) => a.direct - b.direct);
+    const shortlist = nearby.slice(0, 4);
+    const currentTarget = nearby.find(item => item.target.id === selected);
+    if (currentTarget && !shortlist.includes(currentTarget)) shortlist.push(currentTarget);
+    for (const { target } of shortlist) {
       const path = routeDistance(position, target);
-      const cost = Math.hypot(path, Math.max(0, footHeight - target.y) * 2);
+      const cost = Math.hypot(path, Math.abs(footHeight - target.y) * 2);
       if (cost <= RANGE) candidates.push({ id: target.id, cost });
     }
     candidates.sort((a, b) => a.cost - b.cost);

@@ -12,7 +12,7 @@ import { createCinematicLook } from '/episode-one/cinematic-look.js?v=freeze-gua
 import { createSceneLookLab } from '/episode-one/scene-look-lab.js?v=phase-2b';
 import { createBriefingMotorcycle, poseMotorcycleRider, MOTORCYCLE_CAPACITY } from '/episode-one/briefing-motorcycle.js?v=phase-2b';
 import { createAuctionChances } from '/episode-one/auction-chances.js?v=sb2-phase4a-v1';
-import { createNotifications } from '/episode-one/notifications.js?v=phase-3b';
+import { createNotifications } from '/episode-one/notifications.js?v=proximity-notices-v1';
 import { createBehaviorCoach } from '/episode-one/behavior-coach.js?v=radio-copy-v1';
 import { createMissionGuidance } from '/episode-one/mission-guidance.js?v=quadrupedal-clinic-v1';
 import { createCharacterContacts } from '/episode-one/character-contacts.js?v=seated-blockade-v1';
@@ -30,12 +30,12 @@ import { createPopulation } from '/episode-one/population.js?v=hud-hierarchy-v1'
 import { readPreferences, volume } from '/episode-one/preferences.js?v=nepa';
 import { setupSettings } from '/episode-one/settings.js?v=cupid-intervention-v3';
 import { separateCupids } from '/episode-one/cupid-collisions.js?v=street';
-import { createFundPickups } from '/episode-one/fund-pickups.js?v=phase-3a';
+import { createFundPickups } from '/episode-one/fund-pickups.js?v=proximity-height-v1';
 import { createHighValueExtraction, isHighValueRB2 } from '/episode-one/high-value-extraction.js?v=phase-3a';
 import { createExtractionReadiness } from '/episode-one/extraction-readiness.js?v=phase-2b';
 import { createRB2MovingHandover } from '/episode-one/rb2-moving-handover.js?v=phase-3b';
 import { loadBronzeHead } from '/episode-one/bronze-head.js?v=1';
-import { createRB2Proximity } from '/episode-one/rb2-proximity.js?v=1';
+import { createRB2Proximity } from '/episode-one/rb2-proximity.js?v=bounded-routes-v1';
 import { createCupidDenialCinematic } from '/episode-one/cupid-denial-cinematic.js?v=2';
 import { characterShadow } from '/episode-one/character-shadow.js';
 import { createMetalEnvironment, addCupidLighting, applySceneToneMapping, DESKTOP_GROUND_LEVEL } from '/episode-one/scene-look.js?v=scene-look-lab-v1';
@@ -672,6 +672,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
                     notify('highValueCollected');
                     return true;
                 }
+                notify('validSelection');
                 window.dispatchEvent(new CustomEvent('bbl-fund-pickup', { detail: {
                     id: lot.id, name: lot.name, image: resolveBronzeThumbnail(lot),
                     amount: lot.amount,
@@ -685,6 +686,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
                 chapterOneIncorrectSelections += 1;
             }
             const count = renderChances(chances);
+            notify('wrong', `Incorrect RB² — ${count}.`);
             window.clearTimeout(wrongItemTimer);
             if (chances > 0) {
                 playWrongItemCue();
@@ -4756,6 +4758,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
         }, { capture: true });
 
         let announcing, boarded;
+        let nearbyBronzeId = null;
         let previousNoticePosition;
         const approaching = new WeakSet();
         function updateNotices(position, delta = 0) {
@@ -5133,6 +5136,16 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
                 if (fundDialog.dataset.phase !== 'decision' && fundDialog.dataset.phase !== 'complete') {
                     updateFundPickups(idiaPlayer.visibleModel.position, idiaPlayer.footHeight, auctionPanel.dataset.announcing, settings.reduced, pickupPointer, Math.min(delta, 0.1));
                     if (gameOver) return;
+                    if (!highValueExtraction.isCarrying()) {
+                        const nearby = updateFundPickups.getNearbyCandidates(idiaPlayer.visibleModel.position, '', 11.5)
+                            .reduce((closest, item) => !closest || item.distance < closest.distance ? item : closest, null);
+                        if (!nearby || (nearbyBronzeId && !updateFundPickups.getNearbyCandidates(idiaPlayer.visibleModel.position, '', 13.5)
+                            .some(item => item.id === nearbyBronzeId))) nearbyBronzeId = null;
+                        if (nearby && !nearbyBronzeId) {
+                            nearbyBronzeId = nearby.id;
+                            notify('nearby', { riding: Boolean(idiaPlayer.ride) });
+                        }
+                    } else nearbyBronzeId = null;
                 }
             }
             beginCupidEntrance();
