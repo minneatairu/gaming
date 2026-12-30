@@ -34,6 +34,7 @@ const messages = {
   sale: ['success', text => text],
   highValueCollected: ['warning', 'HIGH-VALUE RB² — SPECIAL EXTRACTION REQUIRED', 0, 3200],
   extractionEnRoute: ['info', 'EXTRACTION EN ROUTE', 0, 2400],
+  extractionSuccessful: ['success', 'EXTRACTION SUCCESSFUL', 0, 2400],
   highValueBusDenied: ['warning', 'Regular bus transfer denied — special extraction required.', 0, 2700],
   on: ['success', 'Power Back!'],
   off: ['warning', 'Power out!'],
@@ -219,6 +220,11 @@ export function createNotifications(root, reduced) {
     } else if (type === 'bronzeStarMarked' || type === 'bronzeStarUnmarked') {
       for (const existing of [...active]) {
         if (existing.type === 'bronzeStarMarked' || existing.type === 'bronzeStarUnmarked') remove(existing);
+      }
+    } else if (type === 'extractionSuccessful') {
+      for (const existing of [...active]) {
+        if (existing.type === 'highValueCollected' || existing.type === 'extractionEnRoute' ||
+            existing.type === 'extractionSuccessful') remove(existing);
       }
     } else if (SUPERSEDE_TYPES.has(type)) {
       for (const existing of [...active]) {

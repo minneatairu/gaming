@@ -12,7 +12,7 @@ import { createCinematicLook } from '/episode-one/cinematic-look.js?v=freeze-gua
 import { createSceneLookLab } from '/episode-one/scene-look-lab.js?v=phase-2b';
 import { createBriefingMotorcycle, poseMotorcycleRider, MOTORCYCLE_CAPACITY } from '/episode-one/briefing-motorcycle.js?v=phase-2b';
 import { createAuctionChances } from '/episode-one/auction-chances.js?v=sb2-phase4a-v1';
-import { createNotifications } from '/episode-one/notifications.js?v=phase-2b';
+import { createNotifications } from '/episode-one/notifications.js?v=phase-3b';
 import { createBehaviorCoach } from '/episode-one/behavior-coach.js?v=radio-copy-v1';
 import { createMissionGuidance } from '/episode-one/mission-guidance.js?v=quadrupedal-clinic-v1';
 import { createCharacterContacts } from '/episode-one/character-contacts.js?v=seated-blockade-v1';
@@ -21,7 +21,7 @@ import { createCupidEncirclementAudio } from '/episode-one/cupid-encirclement-au
 import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js?v=powered-intro-v1';
 import { createStreetAudio } from '/episode-one/street-audio.js';
 import { publishRestitutionPaPose } from '/episode-one/restitution-pa-audio.js?v=restitution-pa-v1';
-import { createIgunStreet } from '/episode-one/igun-street.js?v=extraction-bike-height-v1';
+import { createIgunStreet } from '/episode-one/igun-street.js?v=phase-3b';
 import { attachMinimapCartography, computeWaypointEdgeIndicator } from '/episode-one/minimap-cartography.js?v=font-restored-v1';
 import { createTacticalMap } from '/episode-one/tactical-map.js?v=phase-2b';
 import { createHeelClick } from '/episode-one/heel-click.js?v=foot-contacts-v2';
@@ -33,7 +33,7 @@ import { separateCupids } from '/episode-one/cupid-collisions.js?v=street';
 import { createFundPickups } from '/episode-one/fund-pickups.js?v=phase-3a';
 import { createHighValueExtraction, isHighValueRB2 } from '/episode-one/high-value-extraction.js?v=phase-3a';
 import { createExtractionReadiness } from '/episode-one/extraction-readiness.js?v=phase-2b';
-import { createRB2MovingHandover } from '/episode-one/rb2-moving-handover.js?v=phase-3a';
+import { createRB2MovingHandover } from '/episode-one/rb2-moving-handover.js?v=phase-3b';
 import { loadBronzeHead } from '/episode-one/bronze-head.js?v=1';
 import { createRB2Proximity } from '/episode-one/rb2-proximity.js?v=1';
 import { createCupidDenialCinematic } from '/episode-one/cupid-denial-cinematic.js?v=2';
@@ -232,6 +232,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
         const sceneRoot = container.closest('.episode-one');
         let extractionReadiness = null;
         let movingHandover = null;
+        const creditedExtractionIds = new Set();
         const highValueExtraction = createHighValueExtraction(snapshot => {
             window.dispatchEvent(new CustomEvent('venus-rb2-extraction-change', { detail: snapshot }));
         });
@@ -249,8 +250,11 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
             reclaim: reclaimHighValueRB2,
             reset: highValueExtraction.reset,
             completeSpecialTransfer: () => {
+                const pending = highValueExtraction.snapshot();
+                if (!pending.id || creditedExtractionIds.has(pending.id)) return false;
                 const lot = highValueExtraction.completeSpecialTransfer();
                 if (!lot) return false;
+                creditedExtractionIds.add(lot.id);
                 window.dispatchEvent(new CustomEvent('bbl-fund-pickup', { detail: {
                     id: lot.id, name: lot.name,
                     image: resolveBronzeThumbnail(auctionLots.find(item => item.id === lot.id) ?? lot),
@@ -664,7 +668,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
                 item.setAttribute('aria-label', lot.name + ', collected');
                 if (isHighValueRB2(lot)) {
                     highValueExtraction.collect(lot);
-                    movingHandover?.holdBronze(lot.id, bronzeInstance);
+                    ensureMovingHandover().holdBronze(lot.id, bronzeInstance);
                     notify('highValueCollected');
                     return true;
                 }
@@ -908,6 +912,10 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
         let extractionRetryCount = 0;
         let extractionBikePitch = 0;
         let extractionBikeSpeed = 0;
+        const departingExtractions = [];
+        const extractionFrustum = new THREE.Frustum();
+        const extractionViewMatrix = new THREE.Matrix4();
+        const extractionViewSphere = new THREE.Sphere(new THREE.Vector3(), street.scale * 1.6);
         extractionReadiness = createExtractionReadiness(street);
         function cancelExtractionMotorcycle() {
             extractionRiderToken++;
@@ -919,41 +927,82 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
             extractionRidersReady = false;
             street.cancelExtractionMotorcycle();
             extractionMotorcycle?.dispose();
+            extractionRiderEnsemble?.dispose();
+            extractionRiderEnsemble = null;
             extractionMotorcycle = null;
             extractionMotorcycleLotId = null;
             extractionBikePitch = extractionBikeSpeed = 0;
         }
         function departExtractionMotorcycle() {
             extractionReadiness.clear();
+            const vehicle = street.departExtractionMotorcycle();
+            if (!vehicle || !extractionMotorcycle) return;
+            const departing = {
+                vehicle, bike: extractionMotorcycle, riders: extractionRiders,
+                ensemble: extractionRiderEnsemble, handover: movingHandover,
+                pitch: extractionBikePitch, speed: extractionBikeSpeed,
+            };
+            movingHandover?.bindDeparture(
+                () => departing.riders[1] && {
+                    root: departing.riders[1].root,
+                    position: departing.bike.root.localToWorld(new THREE.Vector3(0,
+                        departing.bike.seats[1].seat[1] + .48, departing.bike.seats[1].seat[2])),
+                },
+                () => ({ root: departing.bike.root, vehicle }),
+            );
+            departingExtractions.push(departing);
+            extractionMotorcycle = null;
+            extractionRiders = [];
+            extractionRidersReady = false;
+            extractionRiderEnsemble = null;
+            movingHandover = null;
             extractionMotorcycleLotId = null;
-            street.departExtractionMotorcycle();
+            extractionBikePitch = extractionBikeSpeed = 0;
         }
         window.addEventListener('venus-rb2-extraction-change', event => {
-            if (event.detail?.status === 'reclaimed' || event.detail?.status === 'transferred') {
+            if (event.detail?.status === 'reclaimed') {
                 extractionRetryLotId = null;
                 extractionRetryCount = 0;
                 movingHandover?.reset();
+                departExtractionMotorcycle();
+            } else if (event.detail?.status === 'transferred') {
+                extractionRetryLotId = null;
+                extractionRetryCount = 0;
                 departExtractionMotorcycle();
             } else if (event.detail?.status === 'idle') {
                 extractionRetryLotId = null;
                 extractionRetryCount = 0;
                 movingHandover?.reset();
                 cancelExtractionMotorcycle();
+                for (const departure of departingExtractions.splice(0)) {
+                    departure.handover?.reset();
+                    street.removeDepartingExtractionMotorcycle(departure.vehicle);
+                    departure.ensemble?.dispose();
+                    departure.bike.dispose();
+                }
             }
         });
-        window.addEventListener('pagehide', cancelExtractionMotorcycle, { once: true });
+        window.addEventListener('pagehide', () => {
+            cancelExtractionMotorcycle();
+            for (const departure of departingExtractions.splice(0)) {
+                departure.handover?.reset();
+                street.removeDepartingExtractionMotorcycle(departure.vehicle);
+                departure.ensemble?.dispose();
+                departure.bike.dispose();
+            }
+        }, { once: true });
         function extractionMountFailed() {
             extractionRetryCount++;
             extractionRetryAt = performance.now() + Math.min(30000, 5000 * extractionRetryCount);
             cancelExtractionMotorcycle();
         }
-        async function mountExtractionRiders(bike, token) {
+        async function mountExtractionRiders(bike, ensemble, token) {
             if (token !== extractionRiderToken || bike !== extractionMotorcycle) return;
             const pose = street.extractionMotorcyclePose();
             if (!pose) return;
             let members;
             try {
-                members = await Promise.all(extractionRiderIds.map(id => extractionRiderEnsemble.activateMember(id, {
+                members = await Promise.all(extractionRiderIds.map(id => ensemble.activateMember(id, {
                     form: 'B', animation: 'idle', position: pose, yaw: pose.yaw,
                 }).then(member => {
                     if (member) member.root.visible = false;
@@ -964,7 +1013,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
                 return;
             }
             if (token !== extractionRiderToken || bike !== extractionMotorcycle) {
-                for (const id of extractionRiderIds) extractionRiderEnsemble.deactivateMember(id);
+                for (const id of extractionRiderIds) ensemble.deactivateMember(id);
                 return;
             }
             const currentPose = street.extractionMotorcyclePose();
@@ -1003,6 +1052,10 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
                     try {
                         extractionMotorcycle = createBriefingMotorcycle(THREE, 2, street.scale);
                         rotatingWorld.add(extractionMotorcycle.root);
+                        extractionRiderEnsemble = createSb2Ensemble({
+                            THREE, world: rotatingWorld, assetStore: sharedCharacterAssets,
+                            silverEnvMap, colorRegistry: sb2ColorPresets,
+                        });
                     } catch (error) {
                         console.error('Extraction motorcycle setup failed', error);
                         extractionMountFailed();
@@ -1011,8 +1064,9 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
                     extractionMotorcycleLotId = carried.id;
                     notify('extractionEnRoute');
                     const bike = extractionMotorcycle;
+                    const ensemble = extractionRiderEnsemble;
                     const token = ++extractionRiderToken;
-                    extractionMountChain = extractionMountChain.catch(() => {}).then(() => mountExtractionRiders(bike, token)).catch(error => {
+                    extractionMountChain = extractionMountChain.catch(() => {}).then(() => mountExtractionRiders(bike, ensemble, token)).catch(error => {
                         console.error('Extraction riders failed to mount', error);
                         if (token === extractionRiderToken && bike === extractionMotorcycle) extractionMountFailed();
                     });
@@ -1024,19 +1078,40 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
             const pose = street.extractionMotorcyclePose();
             if (!pose) {
                 if (extractionMotorcycle) cancelExtractionMotorcycle();
-                return;
+            } else if (extractionMotorcycle) {
+                const dynamics = { pitch: extractionBikePitch, speed: extractionBikeSpeed };
+                moveExtractionRig(extractionMotorcycle, extractionRiders, pose, delta, dynamics);
+                extractionBikePitch = dynamics.pitch;
+                extractionBikeSpeed = dynamics.speed;
             }
-            if (!extractionMotorcycle) return;
-            const acceleration = delta > 0 ? (pose.speed - extractionBikeSpeed) / Math.max(.016, delta) : 0;
-            extractionBikeSpeed = pose.speed;
+            camera.updateMatrixWorld();
+            extractionFrustum.setFromProjectionMatrix(
+                extractionViewMatrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+            for (let i = departingExtractions.length - 1; i >= 0; i--) {
+                const departure = departingExtractions[i];
+                const departurePose = street.extractionMotorcyclePose(departure.vehicle);
+                if (!departurePose) continue;
+                moveExtractionRig(departure.bike, departure.riders, departurePose, delta, departure);
+                extractionViewSphere.center.set(departurePose.x, departurePose.y + street.scale * .75, departurePose.z);
+                if (!departurePose.exitReached || extractionFrustum.intersectsSphere(extractionViewSphere)) continue;
+                departure.handover?.reset();
+                street.removeDepartingExtractionMotorcycle(departure.vehicle);
+                departure.ensemble?.dispose();
+                departure.bike.dispose();
+                departingExtractions.splice(i, 1);
+            }
+        }
+        function moveExtractionRig(bike, riders, pose, delta, dynamics) {
+            const acceleration = delta > 0 ? (pose.speed - dynamics.speed) / Math.max(.016, delta) : 0;
+            dynamics.speed = pose.speed;
             const targetPitch = THREE.MathUtils.clamp(-acceleration * .00035, -.035, .035);
-            extractionBikePitch += (targetPitch - extractionBikePitch) * (1 - Math.exp(-5 * Math.max(0, delta)));
+            dynamics.pitch += (targetPitch - dynamics.pitch) * (1 - Math.exp(-5 * Math.max(0, delta)));
             const bump = Math.sin(pose.travel / (street.scale * .72)) * street.scale * .008 * Math.min(1, pose.speed / (street.scale * 5));
-            extractionMotorcycle.move(pose.x, pose.y, pose.z, pose.yaw, pose.travel, pose.bank, extractionBikePitch, bump);
-            for (const rider of extractionRiders) {
+            bike.move(pose.x, pose.y, pose.z, pose.yaw, pose.travel, pose.bank, dynamics.pitch, bump);
+            for (const rider of riders) {
                 rider.setPosition(pose.x, pose.y + bump, pose.z);
                 rider.setRotationY(pose.yaw, pose.bank);
-                rider.root.rotation.x = extractionBikePitch;
+                rider.root.rotation.x = dynamics.pitch;
             }
         }
         const rb2Proximity = createRB2Proximity(document.getElementById('rb2-proximity'), street);
@@ -2971,17 +3046,30 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
             status: document.getElementById('idia-player-status'),
         });
 
-        movingHandover = createRB2MovingHandover({
-            THREE, world: rotatingWorld, bronzeHead, street, groundLevel: GROUND_LEVEL, extraction: highValueExtraction,
-            player: idiaPlayer,
-            getPassenger: () => extractionRidersReady && extractionRiders[1] && extractionMotorcycle
-                ? { root: extractionRiders[1].root,
-                    position: extractionMotorcycle.root.localToWorld(new THREE.Vector3(0,
-                        extractionMotorcycle.seats[1].seat[1] + .48,
-                        extractionMotorcycle.seats[1].seat[2])) } : null,
-            getMotorcycle: () => extractionMotorcycle && street.extractionMotorcyclePose()
-                ? { root: extractionMotorcycle.root, vehicle: street.extractionMotorcyclePose().vehicle } : null,
-        });
+        function ensureMovingHandover() {
+            movingHandover ??= createRB2MovingHandover({
+                THREE, world: rotatingWorld, bronzeHead, street, groundLevel: GROUND_LEVEL, extraction: highValueExtraction,
+                player: idiaPlayer,
+                getPassenger: () => extractionRidersReady && extractionRiders[1] && extractionMotorcycle
+                    ? { root: extractionRiders[1].root,
+                        position: extractionMotorcycle.root.localToWorld(new THREE.Vector3(0,
+                            extractionMotorcycle.seats[1].seat[1] + .48,
+                            extractionMotorcycle.seats[1].seat[2])) } : null,
+                getMotorcycle: () => extractionMotorcycle && street.extractionMotorcyclePose()
+                    ? { root: extractionMotorcycle.root, vehicle: street.extractionMotorcyclePose().vehicle } : null,
+                onCatch: id => {
+                    if (highValueExtraction.snapshot().id !== id) return;
+                    movingHandover?.markTransferred();
+                    if (sceneRoot.rb2Extraction.completeSpecialTransfer()) {
+                        interactionPrompts.hide();
+                        notify('extractionSuccessful');
+                        tacticalMap?.refreshSnapshot?.();
+                    }
+                },
+            });
+            return movingHandover;
+        }
+        ensureMovingHandover();
         const sb2GroundProbe = new THREE.Vector3();
         const sb2Ensemble = createSb2Ensemble({
             THREE,
@@ -3000,7 +3088,6 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
                 return GROUND_LEVEL + street.elevation(sb2GroundProbe);
             },
         });
-        extractionRiderEnsemble = sb2Ensemble;
         const sb2PortraitCache = createSb2PortraitCache({
             THREE,
             scene,
@@ -3687,7 +3774,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
                     };
                 });
             const vehicles = street.vehicles.filter(vehicle => !vehicle.extractionBike ||
-                (highValueExtraction.isCarrying() && !street.extractionMotorcyclePose()?.departing)).map((vehicle, index) => ({
+                (highValueExtraction.isCarrying() && street.extractionMotorcyclePose()?.vehicle === vehicle)).map((vehicle, index) => ({
                 id: `vehicle-${index}`,
                 x: vehicle.x,
                 z: vehicle.z,
@@ -3891,7 +3978,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
 
         function updateVehicleMarkers() {
             const vehicles = street.vehicles.filter(vehicle => !vehicle.extractionBike ||
-                (highValueExtraction.isCarrying() && !street.extractionMotorcyclePose()?.departing));
+                (highValueExtraction.isCarrying() && street.extractionMotorcyclePose()?.vehicle === vehicle));
             for (const [vehicle, marker] of vehicleMarkers) {
                 if (vehicles.includes(vehicle)) continue;
                 marker.remove();
@@ -5028,8 +5115,10 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
             if (tutorial.suspended) updateTutorialWorld(delta);
             const focusFinished = updateCameraFocus(delta);
             movingHandover?.restorePose();
+            for (const departure of departingExtractions) departure.handover?.restorePose();
             idiaPlayer.update(delta);
             movingHandover?.update(delta);
+            for (const departure of departingExtractions) departure.handover?.update(delta);
             if (idiaPlayer.visibleModel && !idiaPlayer.presenting) {
                 rb2Proximity.update(idiaPlayer.visibleModel.position, idiaPlayer.footHeight,
                     (updateFundPickups?.getProximityTargets?.() ?? []).filter(item => item.id !== highValueExtraction.snapshot().id));
