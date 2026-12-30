@@ -73,7 +73,7 @@ function GameplayGuide() {
   );
 }
 
-export function GuideContent({ embedded = false }: { embedded?: boolean }) {
+export function GuideContent({ embedded = false, idPrefix }: { embedded?: boolean; idPrefix?: string }) {
   const [active, setActive] = useState(0);
   const [canReplay, setCanReplay] = useState(false);
   useEffect(() => {
@@ -86,7 +86,7 @@ export function GuideContent({ embedded = false }: { embedded?: boolean }) {
     window.addEventListener('venus-tutorial-change', sync);
     return () => { window.removeEventListener('venus-gameplay-ready', sync); window.removeEventListener('venus-tutorial-change', sync); };
   }, []);
-  const prefix = embedded ? 'unified-guide' : 'how-to-play';
+  const prefix = idPrefix ?? (embedded ? 'unified-guide' : 'how-to-play');
   return (
     <div className={embedded ? s.editorialLayout : undefined}>
       <nav className={embedded ? s.editorialTabs : s.tabs} role="tablist" aria-label="Guide sections" aria-orientation={embedded ? 'vertical' : undefined}>
