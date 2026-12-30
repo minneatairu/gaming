@@ -29,9 +29,20 @@ export function createBriefingMotorcycle(THREE, count, unit, lane = 0) {
   });
   root.visible = false;
   root.scale.setScalar(unit);
+  let runningLamp = null;
 
   return {
     root, seats, unit, extent: unit * Math.max(-extent.min.z, extent.max.z),
+    setRunning(running) {
+      if (!runningLamp && running) {
+        const geometry = new THREE.BoxGeometry(.19, .035, .035);
+        const material = new THREE.MeshStandardMaterial({ color: 0xfff4d8, emissive: 0xffe6b0, emissiveIntensity: 2, toneMapped: false });
+        runningLamp = new THREE.Mesh(geometry, material);
+        runningLamp.position.set(0, .89, .67);
+        root.add(runningLamp); geometries.add(geometry); materials.add(material);
+      }
+      if (runningLamp) runningLamp.visible = running;
+    },
     move(x, y, z, yaw, travel, bank = 0, pitch = 0, bump = 0) {
       root.position.set(x, y + bump, z);
       if (root.rotation.order !== 'YXZ') root.rotation.order = 'YXZ';

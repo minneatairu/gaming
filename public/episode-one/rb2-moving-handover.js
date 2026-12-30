@@ -1,5 +1,5 @@
 // Phase 3A: one moving Bronze handover at a time. No funds or departure are handled here.
-export function createRB2MovingHandover({ THREE, world, bronzeHead, street, groundLevel, extraction, player, getPassenger, getMotorcycle, onCatch }) {
+export function createRB2MovingHandover({ THREE, world, bronzeHead, street, groundLevel, extraction, player, getPassenger, getMotorcycle, getReceiver, remountReceiver, onCatch }) {
   const saved = new Map();
   const axis = new THREE.Vector3();
   const parentQ = new THREE.Quaternion();
@@ -21,6 +21,91 @@ export function createRB2MovingHandover({ THREE, world, bronzeHead, street, grou
   let phase = 'idle', clock = 0, lotId = null, bronze = null, heldBronze = null, heldId = null;
   let flightDuration = .8, catchClock = 0, fallSpeed = 0;
   let carryWeight = 0, twoHanded = false;
+  let recovery = null, outcome = null, route = [], replan = 0;
+  const previousVelocity = new THREE.Vector3();
+  function beginRecovery(fell) {
+    const receiver = getReceiver?.();
+    if (!receiver) return;
+    receiver.leaveMotorcycle();
+    recovery = { stage: 'fall', time: 0, fell, origin: receiver.root.position.clone() };
+    route = []; replan = 0;
+  }
+  function updateRecovery(dt) {
+    const receiver = getReceiver?.(), bike = motorcycleProvider();
+    if (!receiver || !bike || !bronze) return;
+    const root = receiver.root;
+    const ground = groundLevel + (street.elevation?.(root.position) || 0);
+    recovery.time += dt;
+    if (recovery.stage === 'fall') {
+      const t = smooth(recovery.time / (recovery.fell ? 1.1 : .6));
+      const side = new THREE.Vector3(Math.cos(root.rotation.y), 0, -Math.sin(root.rotation.y));
+      const landing = recovery.origin.clone().addScaledVector(side, street.scale * .65);
+      if (street.canWalk(landing)) {
+        root.position.x = THREE.MathUtils.lerp(recovery.origin.x, landing.x, t);
+        root.position.z = THREE.MathUtils.lerp(recovery.origin.z, landing.z, t);
+      }
+      root.position.y = THREE.MathUtils.lerp(recovery.origin.y, ground, t);
+      root.rotation.z = recovery.fell ? Math.sin(t * Math.PI) * 1.2 : 0;
+      if (t === 1) { recovery.stage = 'retrieve'; recovery.time = 0; }
+      return;
+    }
+    if (recovery.stage === 'pickup') {
+      rotate(passengerBones?.chest, root, 'x', Math.sin(Math.PI * Math.min(1, recovery.time / .8)) * .65);
+      if (recovery.time < .8) return;
+      recovery.stage = 'return'; recovery.time = 0; replan = 0;
+    }
+    const carrying = recovery.stage === 'return' || recovery.stage === 'remount';
+    if (carrying) {
+      root.localToWorld(probe.set(0, player.height * .55, player.height * .2));
+      bronze.position.copy(probe);
+      applyPassengerPose(.6, .8);
+    }
+    const goal = carrying ? bike.root.position : bronze.position;
+    const distance = Math.hypot(goal.x - root.position.x, goal.z - root.position.z);
+    if (recovery.stage === 'remount') {
+      const t = smooth(recovery.time / .65);
+      root.position.copy(recovery.origin).lerp(bike.root.position, t);
+      root.position.y += Math.sin(t * Math.PI) * player.height * .3;
+      if (t === 1) {
+        remountReceiver?.(); recovery = null;
+        if (extraction.catch(lotId)) { phase = 'caught'; catchClock = 0; }
+      }
+      return;
+    }
+    if (distance < (carrying ? street.scale * 1.3 : player.height * .4)) {
+      if (!carrying && phase !== 'dropped') return;
+      recovery.stage = carrying ? 'remount' : 'pickup';
+      recovery.time = 0; recovery.origin = root.position.clone();
+      return;
+    }
+    replan -= dt;
+    if (replan <= 0) {
+      route = street.cinematicRoute(root.position, goal).slice(1);
+      if (!route.length) { const fallback = street.waypoint(root.position, goal); if (fallback) route = [fallback]; }
+      replan = .8;
+    }
+    const next = route[0];
+    if (!next) { replan = 0; return; }
+    const dx = next.x - root.position.x, dz = next.z - root.position.z;
+    const length = Math.hypot(dx, dz);
+    if (length < .6) { route.shift(); return; }
+    const travel = Math.min(length, street.scale * 2.8 * dt);
+    const candidate = root.position.clone();
+    candidate.x += dx / length * travel; candidate.z += dz / length * travel;
+    if (street.canWalk(candidate, root.position)) {
+      root.position.copy(candidate); root.rotation.y = Math.atan2(dx, dz);
+    } else {
+      // Probe short tangential steps while the route planner works around traffic.
+      for (const angle of [.6, -.6, 1.2, -1.2]) {
+        const heading = Math.atan2(dx, dz) + angle;
+        candidate.copy(root.position);
+        candidate.x += Math.sin(heading) * travel; candidate.z += Math.cos(heading) * travel;
+        if (street.canWalk(candidate, root.position)) { root.position.copy(candidate); root.rotation.y = heading; break; }
+      }
+      replan = 0; route = [];
+    }
+    root.position.y = groundLevel + (street.elevation?.(root.position) || 0);
+  }
   const getBones = root => {
     const bones = new Map();
     root?.traverse?.(node => { if (node.isBone) bones.set(node.name.toLowerCase().replace(/[^a-z0-9]/g, ''), node); });
@@ -52,6 +137,7 @@ export function createRB2MovingHandover({ THREE, world, bronzeHead, street, grou
   const smooth = t => { t = THREE.MathUtils.clamp(t, 0, 1); return t * t * (3 - 2 * t); };
   function reset() {
     restorePose();
+    if (recovery) remountReceiver?.();
     bronze?.removeFromParent();
     heldBronze?.removeFromParent();
     bronze = null;
@@ -59,6 +145,7 @@ export function createRB2MovingHandover({ THREE, world, bronzeHead, street, grou
     carryWeight = 0;
     phase = 'idle'; clock = catchClock = 0; lotId = null; fallSpeed = 0;
     transferred = false;
+    recovery = null; route = []; outcome = null;
     venusBones = passengerBones = null;
   }
   function holdBronze(id, instance) {
@@ -92,6 +179,7 @@ export function createRB2MovingHandover({ THREE, world, bronzeHead, street, grou
     extraction.drop(lotId);
   }
   function recollect() {
+    if (recovery) return false;
     if (phase !== 'dropped' || !bronze || !player.visibleModel ||
       player.visibleModel.position.distanceTo(bronze.position) > 11.5 || !extraction.recollect(lotId)) return false;
     bronze.removeFromParent();
@@ -107,6 +195,8 @@ export function createRB2MovingHandover({ THREE, world, bronzeHead, street, grou
   function droppedPosition() { return phase === 'dropped' && bronze ? bronze.position : null; }
   function update(delta) {
     const dt = Math.min(Math.max(delta, 0), .1);
+    if (!transferred && lotId && extraction.snapshot().id !== lotId) { reset(); return; }
+    if (recovery) updateRecovery(dt);
     if (phase === 'idle') {
       updateCarrying(dt);
       return;
@@ -136,6 +226,7 @@ export function createRB2MovingHandover({ THREE, world, bronzeHead, street, grou
       }
       return;
     }
+    previousVelocity.copy(velocity);
     velocity.copy(passenger.position).sub(lastTarget).multiplyScalar(1 / Math.max(dt, .016));
     velocity.clampLength(0, 38);
     lastTarget.copy(passenger.position);
@@ -177,17 +268,23 @@ export function createRB2MovingHandover({ THREE, world, bronzeHead, street, grou
       if (t >= 1) {
         const close = bronze.position.distanceTo(passenger.position) < 5.5;
         const clear = street.inspectionViewClear(start, passenger.position, bike.vehicle ?? null);
-        if (!close || !clear) { drop(); return; }
+        const miss = bronze.position.distanceTo(passenger.position);
+        const movement = velocity.distanceTo(previousVelocity);
+        outcome = !clear || !close ? 'missed' : miss > 3.8 ? 'dropped' : movement > 12 ? 'fall' : movement > 4 || miss > 2 ? 'unstable' : 'clean';
+        if (['missed', 'dropped', 'fall'].includes(outcome)) { drop(); beginRecovery(outcome === 'fall'); return; }
         if (!extraction.catch(lotId)) { drop(); return; }
         phase = 'caught';
         catchClock = 0;
         window.dispatchEvent(new CustomEvent('venus-rb2-extraction-caught', { detail: { ...extraction.snapshot() } }));
-        onCatch?.(lotId);
       }
       return;
     }
     if (phase === 'caught') {
       catchClock += dt;
+      if (outcome === 'unstable') {
+        rotate(passengerBones?.spine, passenger.root, 'z', Math.sin(catchClock * 13) * .25 * Math.exp(-catchClock * 2));
+        rotate(passengerBones?.chest, passenger.root, 'x', -.2 * Math.exp(-catchClock * 3));
+      }
       // Keep the actual Bronze against the passenger's torso while the bike keeps moving.
       const passengerRoot = passenger.root;
       if (passengerBones?.chest) passengerBones.chest.getWorldPosition(probe);
@@ -198,6 +295,7 @@ export function createRB2MovingHandover({ THREE, world, bronzeHead, street, grou
       if (catchClock >= 1.1) {
         (passengerBones?.chest || passengerRoot).attach(bronze);
         phase = 'secured';
+        onCatch?.(lotId);
       }
     }
   }
@@ -266,5 +364,8 @@ export function createRB2MovingHandover({ THREE, world, bronzeHead, street, grou
     bindDeparture(passenger, motorcycle) { passengerProvider = passenger; motorcycleProvider = motorcycle; },
     get airborne() { return phase === 'anticipation' || phase === 'flight'; },
     get trackingTarget() { return phase === 'flight' ? bronze?.position : null; },
+    get recovering() { return Boolean(recovery); },
+    get catchOutcome() { return outcome; },
+    get recoveryTarget() { return recovery ? getReceiver?.()?.root.position : null; },
     get phase() { return phase; } };
 }

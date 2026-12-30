@@ -6941,9 +6941,10 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     traffic.push(bike);
     return true;
   }
-  function setExtractionMotorcycleTarget(actor, onRoof = false) {
+  function setExtractionMotorcycleTarget(actor, onRoof = false, recovering = false) {
     if (!extractionBike || extractionBike.departing || !actor) return;
     const point = navigation.local(actor);
+    extractionBike.recovering = recovering;
     extractionTarget = { x: point.x, z: C(point.z, 14, 118), onRoof };
   }
   function extractionMotorcyclePose(vehicle = extractionBike) {
@@ -6978,12 +6979,13 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     const headingDir = v.departing ? v.dir : Math.abs(toward) > 5 ? Math.sign(toward) : v.dir;
     const needsTurn = headingDir !== v.dir;
     const turnRoom = v.dir > 0 ? 126 - v.z : v.z - 7;
-    const turnDepth = Math.min(10, turnRoom - 0.8);
-    if (needsTurn && turnDepth < 3.6) { v.planDelay = 0.35; return; }
-    const routeLanes = needsTurn ? lanes.filter(lane => lane * (Math.sign(v.x) || 1) < -1 && Math.abs(lane - v.x) > 3.5) : lanes;
+    const turnDepth = Math.max(.9, Math.min(7, turnRoom - 0.8));
+    // Near a street end, use the available turning space instead of retrying
+    // the same impossible wide turn forever.
+    const routeLanes = needsTurn ? lanes.filter(lane => Math.abs(lane - v.x) > 1.8) : lanes;
     for (const lane of routeLanes) {
       const targetZ = v.departing ? v.exitZ : C(goal.z + headingDir * 7, 14, 118);
-      const departureWeave = v.departing && v.detourIndex > 0 && !needsTurn && Math.abs(lane - v.x) > 0.4;
+      const departureWeave = v.detourIndex > 0 && !needsTurn && Math.abs(lane - v.x) > 0.4;
       const points = needsTurn
         ? [[v.x, v.z], [forward.x, forward.z],
             [v.x - Math.sin(v.a) * turnDepth * 0.7, v.z - Math.cos(v.a) * turnDepth * 0.7],
@@ -6997,7 +6999,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       if (distinct.length < 2) continue;
       const route = path(distinct, 2.1);
       if (route.total < 4 || !extractionRouteClear(route) ||
-          (v.departing && v.detourIndex > 0 && !extractionDepartureClear(v, route))) continue;
+          !extractionDepartureClear(v, route)) continue;
       v.path = route;
       v.routeGoal = { x: goal.x, z: goal.z };
       v.planDelay = 0.65;
@@ -7005,12 +7007,27 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     }
     if (!needsTurn && Math.abs(forward.z - v.z) > 1 && v.z + v.dir * 7 > 7 && v.z + v.dir * 7 < 126) {
       const cruise = path([[v.x, v.z], [forward.x, forward.z], [v.x, v.z + v.dir * 7]], 1.5);
-      if (extractionRouteClear(cruise)) {
+      if (extractionRouteClear(cruise) && extractionDepartureClear(v, cruise)) {
         v.path = cruise;
         v.routeGoal = { x: goal.x, z: goal.z };
       }
     }
-    v.planDelay = 0.4;
+    if (!v.path) {
+      // Short forward arcs let the agile bike get unstuck before replanning
+      // the full approach. Every arc retains the normal collision checks.
+      for (const steer of [.45, -.45, .8, -.8, 0]) {
+        const points = [[v.x, v.z]];
+        for (let i = 1; i <= 8; i++) {
+          const a = v.a + steer * i / 8;
+          const previous = points[points.length - 1];
+          points.push([previous[0] - Math.sin(a) * .45, previous[1] - Math.cos(a) * .45]);
+        }
+        const arc = path(points, .35);
+        if (extractionRouteClear(arc) && extractionDepartureClear(v, arc)) { v.path = arc; break; }
+      }
+      v.detourIndex++;
+    }
+    v.planDelay = 0.3;
   }
   function advanceExtractionMotorcycle(dt, v = extractionBike, goal = extractionTarget) {
     if (!v || !goal) return;
@@ -7038,7 +7055,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     }
     v.planDelay -= dt;
     const movedTarget = v.routeGoal && Math.hypot(
-      goal.x - v.routeGoal.x, goal.z - v.routeGoal.z) > 3.5;
+      goal.x - v.routeGoal.x, goal.z - v.routeGoal.z) > 1.4;
     if (movedTarget && v.planDelay <= 0) v.path = null;
     if ((!v.path || v.path.s >= v.path.total - 0.1 || v.blockedFor > 1.1) && v.planDelay <= 0) {
       if (v.blockedFor > 1.1) v.detourIndex++;
@@ -7052,6 +7069,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     const current = sample(route, route.s);
     const bend = Math.abs(angle(look.a - current.a));
     let targetSpeed = C(7.3 - bend * 4.4, 2.2, 7.3);
+    if (v.recovering) targetSpeed = Math.min(targetSpeed, Math.max(0, Math.hypot(v.x - goal.x, v.z - goal.z) - .7) * 1.4);
     targetSpeed = Math.min(targetSpeed, Math.sqrt(Math.max(0, route.total - route.s) * 4) + 1.1);
     let blockedAhead = false;
     for (let d = 1; d < Math.max(4, v.v * 1.25 + 2); d += 0.75) {
