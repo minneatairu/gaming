@@ -12,10 +12,15 @@ export function createRB2MovingHandover({ THREE, world, bronzeHead, street, grou
   const lastTarget = new THREE.Vector3();
   const velocity = new THREE.Vector3();
   const probe = new THREE.Vector3();
+  const carryCenter = new THREE.Vector3();
+  const carryForward = new THREE.Vector3();
+  const carryLeft = new THREE.Vector3();
+  const carryRight = new THREE.Vector3();
   let passengerProvider = getPassenger, motorcycleProvider = getMotorcycle;
   let transferred = false;
   let phase = 'idle', clock = 0, lotId = null, bronze = null, heldBronze = null, heldId = null;
   let flightDuration = .8, catchClock = 0, fallSpeed = 0;
+  let carryWeight = 0, twoHanded = false;
   const getBones = root => {
     const bones = new Map();
     root?.traverse?.(node => { if (node.isBone) bones.set(node.name.toLowerCase().replace(/[^a-z0-9]/g, ''), node); });
@@ -26,7 +31,7 @@ export function createRB2MovingHandover({ THREE, world, bronzeHead, street, grou
       leftShoulder: find('shoulderl'), rightShoulder: find('shoulderr'),
       leftArm: find('armstretchl'), rightArm: find('armstretchr'),
       leftForearm: find('forearmstretchl'), rightForearm: find('forearmstretchr'),
-      rightHand: find('handr'),
+      leftHand: find('handl'), rightHand: find('handr'),
     };
   };
   let venusBones = null, passengerBones = null;
@@ -48,8 +53,10 @@ export function createRB2MovingHandover({ THREE, world, bronzeHead, street, grou
   function reset() {
     restorePose();
     bronze?.removeFromParent();
+    heldBronze?.removeFromParent();
     bronze = null;
     heldBronze = null; heldId = null;
+    carryWeight = 0;
     phase = 'idle'; clock = catchClock = 0; lotId = null; fallSpeed = 0;
     transferred = false;
     venusBones = passengerBones = null;
@@ -57,6 +64,10 @@ export function createRB2MovingHandover({ THREE, world, bronzeHead, street, grou
   function holdBronze(id, instance) {
     if (!id || !instance) return false;
     heldId = id; heldBronze = instance;
+    // Keep the collected instance and its original scale; only the arm support changes.
+    twoHanded = Math.max(bronzeHead.width, bronzeHead.height) > player.height * .31;
+    venusBones = getBones(player.visibleModel);
+    carryWeight = 0;
     return true;
   }
   function startThrow() {
@@ -85,6 +96,8 @@ export function createRB2MovingHandover({ THREE, world, bronzeHead, street, grou
       player.visibleModel.position.distanceTo(bronze.position) > 11.5 || !extraction.recollect(lotId)) return false;
     bronze.removeFromParent();
     heldBronze = bronze; heldId = lotId;
+    venusBones = getBones(player.visibleModel);
+    carryWeight = 0;
     bronze = null;
     phase = 'idle';
     clock = 0;
@@ -93,8 +106,12 @@ export function createRB2MovingHandover({ THREE, world, bronzeHead, street, grou
   }
   function droppedPosition() { return phase === 'dropped' && bronze ? bronze.position : null; }
   function update(delta) {
-    if (phase === 'idle' || phase === 'dropped' || phase === 'secured') return;
     const dt = Math.min(Math.max(delta, 0), .1);
+    if (phase === 'idle') {
+      updateCarrying(dt);
+      return;
+    }
+    if (phase === 'dropped' || phase === 'secured') return;
     if (phase === 'falling') {
       const ground = groundLevel + (street.elevation?.(bronze.position) || 0) + bronzeHead.height * .5;
       fallSpeed += 35 * dt;
@@ -124,12 +141,13 @@ export function createRB2MovingHandover({ THREE, world, bronzeHead, street, grou
     lastTarget.copy(passenger.position);
     if (phase === 'anticipation') {
       const t = smooth(clock / .44);
+      updateCarrying(dt, 1 - t);
       applyVenusPose(t, 0);
       applyPassengerPose(t * .7, 0);
       if (clock >= .44) {
         // Release from the animated hand, using the same GLB model as the street collectible.
-        const handBone = venusBones?.rightHand;
-        if (handBone) handBone.getWorldPosition(start);
+        // Begin at the visible carried object's center, so the release cannot pop.
+        if (heldBronze) start.copy(heldBronze.position);
         else start.copy(player.visibleModel.position).add(new THREE.Vector3(0, player.height * .72, 0));
         const lead = .8;
         target.copy(passenger.position).addScaledVector(velocity, lead);
@@ -137,6 +155,7 @@ export function createRB2MovingHandover({ THREE, world, bronzeHead, street, grou
         if (current) target.sub(current).clampLength(0, 14).add(current);
         bronze = heldBronze;
         heldBronze = null; heldId = null;
+        carryWeight = 0;
         bronze.position.copy(start);
         world.add(bronze);
         flightDuration = THREE.MathUtils.clamp(start.distanceTo(target) / 30, .55, 1.05);
@@ -181,6 +200,37 @@ export function createRB2MovingHandover({ THREE, world, bronzeHead, street, grou
         phase = 'secured';
       }
     }
+  }
+  function updateCarrying(dt, releaseWeight = 1) {
+    if (!heldBronze || !player.visibleModel || player.variant !== 'B') return;
+    const bones = venusBones?.root === player.visibleModel ? venusBones : (venusBones = getBones(player.visibleModel));
+    const goal = releaseWeight;
+    carryWeight += (goal - carryWeight) * (1 - Math.exp(-12 * dt));
+    const support = carryWeight;
+    rotate(bones.chest, bones.root, 'x', -.07 * support);
+    rotate(bones.rightShoulder, bones.root, 'x', -.26 * support);
+    rotate(bones.rightArm, bones.root, 'x', -.62 * support);
+    rotate(bones.rightForearm, bones.root, 'x', -.68 * support);
+    if (twoHanded) {
+      rotate(bones.leftShoulder, bones.root, 'x', -.26 * support);
+      rotate(bones.leftArm, bones.root, 'x', -.62 * support);
+      rotate(bones.leftForearm, bones.root, 'x', -.68 * support);
+    }
+    bones.root.updateMatrixWorld(true);
+    bones.root.getWorldQuaternion(worldQ);
+    carryForward.set(0, 0, 1).applyQuaternion(worldQ);
+    if (bones.rightHand) bones.rightHand.getWorldPosition(carryRight);
+    else carryRight.copy(bones.root.position).add(new THREE.Vector3(1, player.height * .66, 2));
+    if (twoHanded && bones.leftHand) {
+      bones.leftHand.getWorldPosition(carryLeft);
+      carryCenter.copy(carryRight).add(carryLeft).multiplyScalar(.5);
+    } else carryCenter.copy(carryRight);
+    // The hands support the lower sides while the form stays in front of the torso.
+    carryCenter.addScaledVector(carryForward, Math.max(.35, bronzeHead.width * .18));
+    carryCenter.y += bronzeHead.height * .3;
+    if (heldBronze.parent !== world) world.add(heldBronze);
+    heldBronze.position.copy(carryCenter);
+    heldBronze.quaternion.copy(worldQ);
   }
   function applyVenusPose(weight, follow) {
     const bones = venusBones;
