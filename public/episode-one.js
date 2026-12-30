@@ -20,7 +20,7 @@ import { createCupidEncirclementAudio } from '/episode-one/cupid-encirclement-au
 import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js?v=powered-intro-v1';
 import { createStreetAudio } from '/episode-one/street-audio.js';
 import { publishRestitutionPaPose } from '/episode-one/restitution-pa-audio.js?v=restitution-pa-v1';
-import { createIgunStreet } from '/episode-one/igun-street.js?v=active-extraction-v2';
+import { createIgunStreet } from '/episode-one/igun-street.js?v=architecture-clearance-v1';
 import { attachMinimapCartography, computeWaypointEdgeIndicator } from '/episode-one/minimap-cartography.js?v=font-restored-v1';
 import { createTacticalMap } from '/episode-one/tactical-map.js?v=phase-2b';
 import { createHeelClick } from '/episode-one/heel-click.js?v=surface-foley-v1';
@@ -909,6 +909,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
         let extractionMotorcycleLotId = null;
         const extractionRiderIds = ['sb2-2', 'sb2-3'];
         let extractionRiders = [];
+        let extractionRecognition = null;
         let extractionRidersReady = false;
         let extractionRiderToken = 0;
         let extractionRiderEnsemble = null;
@@ -924,6 +925,12 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
         const extractionViewSphere = new THREE.Sphere(new THREE.Vector3(), street.scale * 1.6);
         extractionReadiness = createExtractionReadiness(street);
         function cancelExtractionMotorcycle() {
+            if (extractionRecognition) {
+                camera.position.copy(extractionRecognition.position);
+                camera.quaternion.copy(extractionRecognition.quaternion);
+                controls.target.copy(extractionRecognition.target);
+                extractionRecognition = null;
+            }
             extractionRiderToken++;
             extractionReadiness.clear();
             if (extractionMotorcycle) {
@@ -948,6 +955,12 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
                 ensemble: extractionRiderEnsemble, handover: movingHandover,
                 pitch: extractionBikePitch, speed: extractionBikeSpeed,
             };
+            const pending = highValueExtraction.snapshot();
+            const target = Number(sceneEntry?.dataset?.fundingTarget) || 17145;
+            if (pending.status === 'caught-awaiting-transfer' && devBalanceStats.totalProceedsUSD + pending.amount >= target) {
+                extractionRecognition = { departure: departing, elapsed: 0, stage: 'follow',
+                    position: camera.position.clone(), quaternion: camera.quaternion.clone(), target: controls.target.clone() };
+            }
             movingHandover?.bindDeparture(
                 () => departing.riders[1] && {
                     root: departing.riders[1].root,
@@ -1105,7 +1118,10 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
                 moveExtractionRig(departure.bike, departure.riders, departurePose, delta, departure);
                 departure.ensemble?.update?.(delta);
                 extractionViewSphere.center.set(departurePose.x, departurePose.y + street.scale * .75, departurePose.z);
-                if (!departurePose.exitReached || extractionFrustum.intersectsSphere(extractionViewSphere)) continue;
+                const recognizedDeparture = extractionRecognition?.departure === departure;
+                if (!departurePose.exitReached || (recognizedDeparture && extractionRecognition.stage === 'follow') ||
+                    (!recognizedDeparture && extractionFrustum.intersectsSphere(extractionViewSphere))) continue;
+                if (recognizedDeparture) extractionRecognition.stage = 'confirm';
                 if (departure.handover?.phase === 'secured' && sceneRoot.rb2Extraction.completeSpecialTransfer()) {
                     departure.handover.markTransferred();
                     interactionPrompts.hide(); notify('extractionSuccessful'); tacticalMap?.refreshSnapshot?.();
@@ -3213,7 +3229,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
             onTutorialSkip: () => sceneRoot.querySelector('#skip-gameplay-tutorial')?.click(),
             onInputDevice: mode => { gameplayInputMode = mode; tutorial.setInputMode(mode); },
             onTravel: distance => { if (!tutorial.suspended && !exploring) recordTravel(distance); },
-            canMove: () => !introCinematic?.active && !sb2DevPreview?.active && !bblCinematic?.active && !gameOver && episodeStartedAt !== null && !document.getElementById('players-dialog')?.open && !isPaused && !document.hidden && !isInfoModalOpen(),
+            canMove: () => !extractionRecognition && !introCinematic?.active && !sb2DevPreview?.active && !bblCinematic?.active && !gameOver && episodeStartedAt !== null && !document.getElementById('players-dialog')?.open && !isPaused && !document.hidden && !isInfoModalOpen(),
             status: document.getElementById('idia-player-status'),
         });
 
@@ -4859,8 +4875,39 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
             return true;
         }
 
+        function updateExtractionRecognition(delta) {
+            const beat = extractionRecognition;
+            if (!beat) return;
+            if (gameOver) {
+                camera.position.copy(beat.position); camera.quaternion.copy(beat.quaternion); controls.target.copy(beat.target);
+                extractionRecognition = null; return;
+            }
+            beat.elapsed += Math.min(delta, .1);
+            if (beat.stage === 'follow') {
+                const root = beat.departure.bike.root;
+                const focus = root.position.clone().add(new THREE.Vector3(0, street.scale * .85, 0));
+                const offset = new THREE.Vector3(street.scale * 2.5, street.scale * 1.6, -street.scale * 4).applyQuaternion(root.quaternion);
+                camera.position.lerp(focus.clone().add(offset), 1 - Math.exp(-3 * delta));
+                camera.lookAt(focus); controls.target.copy(focus);
+                if (beat.elapsed >= 5) {
+                    camera.position.copy(beat.position); camera.quaternion.copy(beat.quaternion); controls.target.copy(beat.target);
+                    beat.stage = 'departing';
+                }
+            } else if (beat.stage === 'beat' && beat.elapsed >= 3) {
+                const event = beat.event;
+                extractionRecognition = null;
+                startBblCinematic(event);
+            }
+        }
         function startBblCinematic(event) {
             if (gameOver) return;
+            if (extractionRecognition) {
+                if (extractionRecognition.stage !== 'beat') {
+                    extractionRecognition.stage = 'beat'; extractionRecognition.elapsed = 0; extractionRecognition.event = event;
+                    chapterTimer.complete();
+                }
+                return;
+            }
             chapterTimer.complete();
             if (episodeTimecode) episodeTimecode.dataset.running = 'false';
             if (bblCinematic?.active) return;
@@ -5407,6 +5454,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
             }
 
             updateSceneMapPositions(delta);
+            updateExtractionRecognition(delta);
             renderEpisodeFrame();
             updateReadableSign();
             updateInteractionPrompts();

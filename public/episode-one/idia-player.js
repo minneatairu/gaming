@@ -26,7 +26,8 @@ import { applyBodysuitHead, createHeadMask } from '/episode-one/idia-bodysuit.js
 export const Q_MODEL_URL = 'https://pub-36e8ee32ae6c4abcbbbdc04c56be492c.r2.dev/quaddd.glb';
 export const MODEL_URL = 'https://pub-36e8ee32ae6c4abcbbbdc04c56be492c.r2.dev/biped-optimized.glb';
 
-export const PLAYER_HEIGHT = 11;
+import { PLAYER_HEIGHT } from './architecture-scale.js';
+export { PLAYER_HEIGHT } from './architecture-scale.js';
 export const QUADRUPED_HEIGHT_SCALE = 1.85;
 const MIN_CAMERA_DISTANCE = 32;
 const ENTRANCE_ENTRY_SECONDS = 0.75;
