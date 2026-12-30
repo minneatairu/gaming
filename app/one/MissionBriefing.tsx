@@ -139,7 +139,6 @@ export function IntroNumber({
 
 type Props = {
   onComplete?: (done: boolean) => void;
-  onSkip?: () => void;
   replay?: boolean;
   playerCount?: number | null;
   playCount?: number | 'loading' | 'unavailable';
@@ -153,7 +152,6 @@ type Props = {
 
 export default function MissionBriefing({
   onComplete,
-  onSkip,
   replay = false,
   playerCount = null,
   playCount,
@@ -285,11 +283,6 @@ export default function MissionBriefing({
             <strong>{playerCount.toLocaleString('en-US')}</strong>{' '}
             {playerCount === 1 ? 'player supports the BBL fund.' : 'players support the BBL fund.'}
           </p>
-        )}
-        {onSkip && !fadingOut && (
-          <button type="button" className="intro-skip-control fund-skip-control" data-custom-sound="true" onClick={onSkip}>
-            Skip
-          </button>
         )}
       </section>
     );

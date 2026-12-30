@@ -2964,8 +2964,8 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     if (shouldYield()) yield;
     umbrella(entranceUmbrellaSpecs[i], i);
   }
-  const chairScale = 1.24, chairHeightScale = .91, chairLegLift = .11;
-  const chairSeats = [];
+  const chairScale = 1.29, chairHeightScale = .95, chairLegLift = .14;
+  const chairSeats = [], chairPropBoxes = [];
   function moldedPlasticChair(x, z, yaw, color, lift, condition) {
     const cos = Math.cos(yaw), sin = Math.sin(yaw);
     const firstVertex = data.length;
@@ -3104,7 +3104,9 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       corners.push(...chair.bounds);
       if (i === count - 1 && (condition === 'upright' || condition === 'dirty')) chairSeats.push(chair.seat);
     }
-    streetPropBoxes.push(canopyBounds(corners, .015));
+    const chairBounds = canopyBounds(corners, .015);
+    streetPropBoxes.push(chairBounds);
+    chairPropBoxes.push(chairBounds);
   }
 
   const greenUmbrella = entranceUmbrellaSpecs[0];
@@ -7404,7 +7406,13 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     for (let z = 8; z < 122; z += 24) block(side * 24, z, 0.5, 0.5);
   }
   for (const p of entrancePoles) block(p.x, p.z, 0.5, 0.5);
-  for (const [x, , z, right, , end] of streetPropBoxes) obstacles.push([x, z, right, end]);
+  const chairNavigationBoxes = new Set();
+  for (const propBox of streetPropBoxes) {
+    const [x, , z, right, , end] = propBox;
+    const navigationBox = [x, z, right, end];
+    obstacles.push(navigationBox);
+    if (chairPropBoxes.includes(propBox)) chairNavigationBoxes.add(navigationBox);
+  }
   for (const s of stalls) {
     for (const [foot, top] of s.posts) {
       block(
@@ -7421,7 +7429,9 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   } of [salonSign, salonWideSign])
     obstacles.push([x, z, right, end]);
 
-  const staticObstacles = [...obstacles];
+  // Full chair silhouettes block NPC routes, but trap Venus between seats and
+  // umbrella poles. Let her pass through chair clearance to leave that pocket.
+  const staticObstacles = obstacles.filter(box => !chairNavigationBoxes.has(box));
   // Rear parking vehicles stay separate from the through-traffic fleet.
   const rearParking = placeRearParking(houses, obstacles).map((spot, index) => ({
     ...spot,
