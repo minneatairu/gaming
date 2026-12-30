@@ -1401,6 +1401,158 @@ test('briefing motorcycles perform a dramatic steep U-turn on entry and route on
   assert.equal(solo.disposed, true);
 });
 
+test('twin briefing motorcycles never collide during U-turns and northward arch exit rides into the dark or behind a street vehicle before disappearing', async () => {
+  const introMod = await import('../public/episode-one/intro-cinematic.js');
+  const THREE = makeThreeStub();
+  const scale = 16;
+  const entranceZ = -11;
+  const archZ = entranceZ * scale; // -176
+
+  async function runCollisionScenario({ vehicles = [], fogFar = 480, beneficiaryIds = ['sb2-venus', 'sb2-2', 'sb2-3', 'sb2-4', 'sb2-7'] } = {}) {
+    const camera = {
+      fov: 50,
+      position: new THREE.Vector3(),
+      lookAt() {},
+      updateProjectionMatrix() {},
+      updateMatrixWorld() {},
+      clearViewOffset() {},
+      setViewOffset() {},
+    };
+    const controls = { enabled: true, target: new THREE.Vector3() };
+    const street = {
+      scale,
+      entranceZ,
+      vehicles,
+      spawn: () => ({ x: 3.7, z: -4.7 }),
+      elevation: () => 0,
+      cinematicCamera: () => 1,
+      setCinematicSightline() {},
+    };
+    const bikes = [];
+    const briefingMotorcycle = {
+      capacity: 3,
+      create(_THREE, count, unit, lane) {
+        const bike = {
+          root: {},
+          unit,
+          lane,
+          extent: unit * 1.5,
+          seats: Array.from({ length: count }, (_, index) => ({ seat: [0, .8, -.24 - .4 * index] })),
+          history: [],
+          disposed: false,
+          move(x, y, z, yaw, travel, bank = 0) {
+            this.position = { x, y, z, yaw, travel, bank, unit };
+            this.history.push({ x, y, z, yaw, travel, bank, unit });
+          },
+          dispose() { this.disposed = true; },
+        };
+        bikes.push(bike);
+        return bike;
+      },
+      pose() {},
+    };
+    const members = new Map(['sb2-2', 'sb2-3', 'sb2-4', 'sb2-7'].map(id => [id, {
+      setPosition() {},
+      setRotationY() {},
+      lookFromMotorcycle() {},
+      setMotorcyclePose() { return true; },
+    }]));
+    const ensemble = {
+      ensureMembers: async ids => ids.map(() => ({ getMotorcycleLegLength: () => 12.3 })),
+      activateMember: async id => members.get(id),
+      getMember: id => members.get(id),
+      deactivateMember() {},
+      deactivateAll() {},
+      update() {},
+    };
+    const player = {
+      height: 11,
+      visibleModel: { position: new THREE.Vector3(), rotation: { y: Math.PI } },
+      clearInput() {},
+      relocate() {},
+      poseForCinematic() {},
+      getGameplayCameraPose: () => ({
+        position: new THREE.Vector3(0, 26, -10),
+        target: new THREE.Vector3(0, 10, archZ),
+        fov: 52.97,
+      }),
+    };
+
+    const cinematic = introMod.createIntroCinematic({
+      THREE,
+      world: { add() {}, remove() {}, parent: { fog: { far: fogFar } } },
+      camera,
+      controls,
+      street,
+      player,
+      sisterhoodEnsemble: ensemble,
+      briefingMotorcycle,
+      ground: -6,
+      viewport: () => ({ width: 1280, height: 720 }),
+    });
+    cinematic.start({ replay: false });
+    cinematic.skipToDecision();
+    cinematic.beginBriefing({ beneficiaryIds });
+    await Promise.resolve();
+    cinematic.setBriefingReveal(beneficiaryIds.length);
+
+    let overlapFrames = 0;
+    const checkPairOverlap = () => {
+      const live = bikes.filter(b => b.position && !b.disposed);
+      if (live.length === 2 && introMod.briefingBikesOverlap(live[0].position, live[1].position, 0)) {
+        overlapFrames++;
+      }
+    };
+    for (let i = 0; i < 65; i++) {
+      cinematic.update(0.1);
+      await Promise.resolve();
+      checkPairOverlap();
+    }
+    cinematic.beginHandoff();
+    for (let i = 0; i < 200; i++) {
+      cinematic.update(0.1);
+      cinematic.advanceBriefingDepartures(0.1);
+      checkPairOverlap();
+    }
+    return { bikes, overlapFrames, camera };
+  }
+
+  // 1. Open street with fog: twin motorcycles never collide during U-turns, and the arch bike rides all the way into the dark (> 480 wu from camera).
+  const openRun = await runCollisionScenario({ vehicles: [], fogFar: 480 });
+  assert.equal(openRun.bikes.length, 2);
+  assert.equal(openRun.overlapFrames, 0, 'two briefing motorcycles must never overlap during their U-turns, stops, or exits');
+  const archBike = openRun.bikes.find(b => b.history.some(h => h.z < archZ - 20));
+  assert.ok(archBike && archBike.disposed, 'northward arch bike disposes once deep in the dark');
+  const lastPose = archBike.history.at(-1);
+  const lastCamDist = Math.hypot(
+    lastPose.x - openRun.camera.position.x,
+    lastPose.y - openRun.camera.position.y,
+    lastPose.z - openRun.camera.position.z,
+  );
+  assert.ok(lastCamDist >= 480,
+    `northward motorcycle must ride past fog blackout (480 wu) into the dark before disappearing (got ${lastCamDist.toFixed(1)} wu)`);
+
+  // 2. Street bus parked in line of sight inside Igùn Street: motorcycle can disappear once hidden behind the bus rather than popping in open view.
+  const blockingBus = {
+    type: 'bus',
+    x: 0,
+    z: 6, // world z = (-11 - 6) * 16 = -272 (inside Igùn Street past archZ = -176)
+    a: 0,
+    width: 2.2,
+    length: 5.8,
+    remove: false,
+  };
+  const occludedRun = await runCollisionScenario({
+    vehicles: [blockingBus],
+    fogFar: 480,
+    beneficiaryIds: ['sb2-venus', 'sb2-2', 'sb2-3'],
+  });
+  const busBike = occludedRun.bikes[0];
+  assert.equal(busBike.disposed, true, 'northward motorcycle disposes cleanly once hidden behind a street vehicle or in the dark');
+  const busLastPose = busBike.history.at(-1);
+  assert.ok(busLastPose.z < archZ - 20, 'northward motorcycle enters Igùn Street before disappearing');
+});
+
 
 
 

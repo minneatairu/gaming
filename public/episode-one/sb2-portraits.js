@@ -7,7 +7,7 @@
 import {
   SB2_MEMBER_IDS,
   SB2_NPC_MEMBER_IDS,
-} from './sb2-presets.js?v=sb2-characters-v1';
+} from './sb2-presets.js?v=necklace-model002-v1';
 
 export const SB2_PORTRAIT_WIDTH = 240;
 export const SB2_PORTRAIT_HEIGHT = 320;

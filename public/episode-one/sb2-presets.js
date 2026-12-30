@@ -151,7 +151,7 @@ export const SB2_ACCESSORY_SLOTS = Object.freeze({
   necklace: Object.freeze({
     slot: 'necklace',
     label: 'Necklace',
-    builtInPattern: /^neck(?:laces?)?(?:\d+)?$/i,
+    builtInPattern: /^(?:neck(?:laces?)?|model002)(?:\d+)?$/i,
     boneCandidates: ['neck', 'neckx', 'spine2', 'chest', 'upperchest'],
     socketName: 'sb2-socket-necklace',
   }),

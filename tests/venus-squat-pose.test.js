@@ -643,3 +643,134 @@ test('running leap lands one-foot-first while precision jump uses coordinated tw
   assert.match(idiaSource, /gapLeap:\s*motion\.gapLeap,\s*landingStyle,\s*landingMode,\s*landingLead/);
 });
 
+test('roof-edge sitting and standing obey gravity with forward torso counterbalance, planted roof feet, and hand bracing', () => {
+  const { root, character, bones } = buildVenusBipedRig();
+  const pose = createVenusJumpPose(THREE_STUB, root, character.motionVisual, { random: () => .5 });
+  const vehicle = { x: 0, z: 0, a: 0 };
+  const seat = {
+    yaw: 0,
+    target: new Vector3(0, 0, 0),
+    handSupports: [new Vector3(-.4, 0, -.3), new Vector3(.4, 0, -.3)],
+  };
+  const pos = bone => bone.getWorldPosition(new Vector3());
+  const standHipY = pos(bones.hips).y;
+
+  // Sit down: sample mid-descent (~0.36s, p ≈ 0.37) and settled seated (~1.2s).
+  let midSit = null;
+  for (let frame = 0; frame < 32; frame++) {
+    pose.restore();
+    pose.apply({ delta: .04, speed: 0, riding: true, vehicle, seat, toggleSeat: frame === 0 });
+    root.updateMatrixWorld();
+    if (frame === 8) {
+      midSit = {
+        hips: pos(bones.hips),
+        chest: pos(bones.neck),
+        footL: pos(bones.footL),
+        handL: pos(bones.handL),
+      };
+    }
+  }
+  const seated = {
+    hips: pos(bones.hips),
+    chest: pos(bones.neck),
+    footL: pos(bones.footL),
+  };
+
+  // During descent, upper torso pitches forward ahead of hips (gravity counterbalance) rather than leaning backward in midair.
+  assert.ok(midSit.chest.z > midSit.hips.z + 0.10,
+    `torso should lean forward while lowering into roof seat (chestZ=${midSit.chest.z.toFixed(3)}, hipZ=${midSit.hips.z.toFixed(3)})`);
+  // During descent, feet stay planted on the roof (above y = 0, behind edge) instead of dangling prematurely.
+  assert.ok(midSit.footL.y > 0.12 && midSit.footL.z < 0.05,
+    `feet stay grounded on the roof while lowering (footY=${midSit.footL.y.toFixed(3)}, footZ=${midSit.footL.z.toFixed(3)})`);
+  // Once seated, hips drop low and torso relaxes back behind hips while feet dangle forward/down.
+  assert.ok(seated.hips.y < standHipY - 0.5, 'hips settle low onto roof surface');
+  assert.ok(seated.chest.z < seated.hips.z - 0.08,
+    `torso leans back casually once seated (chestZ=${seated.chest.z.toFixed(3)}, hipZ=${seated.hips.z.toFixed(3)})`);
+  assert.ok(seated.footL.z > midSit.footL.z + 0.2, 'legs swing out over edge after hips land');
+
+  // Stand up: sample early rear-hand push-off (~0.16s), mid-rise drive (~0.32s), and finished standing.
+  let earlyStand = null;
+  let midStand = null;
+  for (let frame = 0; frame < 32; frame++) {
+    pose.restore();
+    pose.apply({ delta: .04, speed: 0, riding: true, vehicle, seat, toggleSeat: frame === 0 });
+    root.updateMatrixWorld();
+    if (frame === 3) {
+      earlyStand = {
+        hips: pos(bones.hips),
+        handL: pos(bones.handL),
+      };
+    }
+    if (frame === 7) {
+      midStand = {
+        hips: pos(bones.hips),
+        chest: pos(bones.neck),
+        footL: pos(bones.footL),
+        handL: pos(bones.handL),
+      };
+    }
+  }
+
+  // While rising against gravity, hands push off the roof behind hips, feet tuck onto roof, and torso leans forward over feet.
+  assert.ok(earlyStand.handL.z < earlyStand.hips.z - 0.10,
+    `hands push off roof behind hips during initial push-off (handZ=${earlyStand.handL.z.toFixed(3)}, hipZ=${earlyStand.hips.z.toFixed(3)})`);
+  assert.ok(midStand.chest.z > midStand.hips.z + 0.12,
+    `torso must lean forward over feet when standing up (chestZ=${midStand.chest.z.toFixed(3)}, hipZ=${midStand.hips.z.toFixed(3)})`);
+  assert.ok(midStand.handL.z < midStand.hips.z,
+    `hands stay behind hips while releasing from the roof (handZ=${midStand.handL.z.toFixed(3)}, hipZ=${midStand.hips.z.toFixed(3)})`);
+  assert.ok(midStand.footL.z < seated.footL.z - 0.20,
+    `dangling feet tuck back onto roof before driving up (standFootZ=${midStand.footL.z.toFixed(3)}, seatedFootZ=${seated.footL.z.toFixed(3)})`);
+  assert.equal(pose.seated, false, 'Venus completes standing transition cleanly');
+});
+
+test('squat and roof recline transitions use forward weight shift, crouch-before-recline, and torso-lag stand-up', () => {
+  // 1. Squat stand-up shifts torso forward over feet while driving upward.
+  const squatRig = buildVenusBipedRig();
+  const squat = createVenusSquatPose(THREE_STUB, squatRig.root, squatRig.character);
+  squat.update({ delta: .016, squatting: true, reducedMotion: true });
+  squatRig.root.updateMatrixWorld();
+  const settledTorsoOffset = squatRig.bones.s3.getWorldPosition(new Vector3()).z - squatRig.bones.hips.getWorldPosition(new Vector3()).z;
+
+  let peakRiseForwardOffset = -Infinity;
+  for (let frame = 0; frame < 45; frame++) {
+    squat.restore();
+    squat.update({ delta: .02, squatting: false, reducedMotion: false });
+    squatRig.root.updateMatrixWorld();
+    const offset = squatRig.bones.s3.getWorldPosition(new Vector3()).z - squatRig.bones.hips.getWorldPosition(new Vector3()).z;
+    peakRiseForwardOffset = Math.max(peakRiseForwardOffset, offset);
+  }
+  assert.ok(peakRiseForwardOffset > settledTorsoOffset + 0.05,
+    `standing up from squat drives torso forward for gravity counterbalance (peak=${peakRiseForwardOffset.toFixed(3)}, settled=${settledTorsoOffset.toFixed(3)})`);
+
+  // 2. Entering roof recline lowers with forward counterbalance before leaning back.
+  const reclineRig = buildVenusBipedRig();
+  const recline = createVenusSquatPose(THREE_STUB, reclineRig.root, reclineRig.character);
+  let earlyReclineTorsoOffset = null;
+  for (let frame = 0; frame < 55; frame++) {
+    recline.restore();
+    recline.update({ delta: .02, squatting: true, reclined: true, reducedMotion: false });
+    reclineRig.root.updateMatrixWorld();
+    if (frame === 12) { // ~0.26s: lowering crouch phase before leaning back
+      earlyReclineTorsoOffset = reclineRig.bones.s3.getWorldPosition(new Vector3()).z - reclineRig.bones.hips.getWorldPosition(new Vector3()).z;
+    }
+  }
+  const finalReclineTorsoOffset = reclineRig.bones.s3.getWorldPosition(new Vector3()).z - reclineRig.bones.hips.getWorldPosition(new Vector3()).z;
+  assert.ok(earlyReclineTorsoOffset > 0.04,
+    `entering recline leans forward while lowering instead of falling straight backward (early=${earlyReclineTorsoOffset.toFixed(3)})`);
+  assert.ok(finalReclineTorsoOffset < -0.10,
+    `settled recline leans back once hips are low (final=${finalReclineTorsoOffset.toFixed(3)})`);
+
+  // 3. Standing up from roof recline pitches torso forward before straightening upright.
+  let maxReclineRiseOffset = -Infinity;
+  for (let frame = 0; frame < 50; frame++) {
+    recline.restore();
+    recline.update({ delta: .02, squatting: false, reducedMotion: false });
+    reclineRig.root.updateMatrixWorld();
+    const offset = reclineRig.bones.s3.getWorldPosition(new Vector3()).z - reclineRig.bones.hips.getWorldPosition(new Vector3()).z;
+    maxReclineRiseOffset = Math.max(maxReclineRiseOffset, offset);
+  }
+  assert.ok(maxReclineRiseOffset > 0.08,
+    `standing up from recline shifts torso forward over feet before rising (peak=${maxReclineRiseOffset.toFixed(3)})`);
+});
+
+

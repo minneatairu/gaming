@@ -9,7 +9,7 @@ import {
   SB2_MEMBER_BY_ID,
   SB2_NPC_MEMBER_IDS,
   SB2_PREVIEW_LINEUP_ORDER,
-} from './sb2-presets.js?v=sb2-characters-v1';
+} from './sb2-presets.js?v=necklace-model002-v1';
 
 /**
  * Computes summary frame metrics from an array of frame duration samples (ms)

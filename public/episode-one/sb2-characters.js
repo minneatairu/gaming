@@ -18,17 +18,24 @@ import {
   SB2_SKELETAL_SOCKET_DEFINITIONS,
   createDefaultAccessoryConfig,
   sb2ColorPresets,
-} from './sb2-presets.js?v=sb2-characters-v1';
+} from './sb2-presets.js?v=necklace-model002-v1';
 import {
   createSb2LeopardMaterial,
   getSharedLeopardTexture,
 } from './sb2-leopard-material.js?v=sb2-characters-v1';
+import {
+  createIdiaMetalGlints,
+  partitionJewelryMeshes,
+  getSb2MemberGlintProfile,
+  buildJewelryGlintSlots,
+  getSharedStarGlintLengthTextures,
+} from './idia-metal-glints.js?v=flare-occlusion-v1';
 
 const PLAYER_HEIGHT = 11;
 const QUADRUPED_HEIGHT_SCALE = 1.85;
 const SHOE_CLEARANCE = 0.015;
 const HEAD_BONE_PATTERN = /^(?:mixamorig\d*|def|bip01)?headx?$/;
-const SILVER_ACCESSORY_PATTERN = /^(?:shoes?(?:one|two|three|four|left|right|l|r)?|glass(?:es)?|ears?(?:rings?|left|right|l|r)?|neck(?:lace)?|bangles?)(?:\d+)?$/i;
+const SILVER_ACCESSORY_PATTERN = /^(?:shoes?(?:one|two|three|four|left|right|l|r)?|glass(?:es)?|ears?(?:rings?|left|right|l|r)?|neck(?:lace)?|model002|bangles?)(?:\d+)?$/i;
 const SHOE_NAME_PATTERN = /^shoes?(?:one|two|three|four|left|right|l|r)?\d*$/i;
 const BODYSUIT_NAME_PATTERN = /^muse(?:one|two|three)?\d*$/i;
 
@@ -500,6 +507,10 @@ export function createSb2Ensemble({
   venusAdapter = null,
   groundAt = () => 0,
   onHeelStrike = null,
+  lightAt = null,
+  camera = null,
+  isPointVisible = null,
+  glintsEnabled = () => true,
 }) {
   const group = new THREE.Group();
   group.name = 'sb2-ensemble-root';
@@ -737,12 +748,124 @@ export function createSb2Ensemble({
       return lengths.length ? lengths.reduce((sum, length) => sum + length, 0) / lengths.length : null;
     }
 
+    const _glintProbe = new THREE.Vector3();
+    const _glintTint = { r: 1, g: 1, b: 1 };
+    const glintProfile = getSb2MemberGlintProfile(memberId);
+    let jewelryGlints = undefined;
+
+    function clearJewelryGlints() {
+      jewelryGlints?.dispose?.();
+      jewelryGlints = undefined;
+    }
+
+    function ensureJewelryGlints(prepared) {
+      if (jewelryGlints !== undefined) return jewelryGlints;
+      if (!prepared || prepared.form !== 'B') {
+        jewelryGlints = null;
+        return null;
+      }
+      const rawJewelry = partitionJewelryMeshes(prepared.accessoryRig);
+      const jewelry = rawJewelry.all.length
+        ? rawJewelry
+        : partitionJewelryMeshes({ variant: 'B', visual: prepared.visual });
+      const visibleEarrings = accessoryConfig.builtInVisibility.earrings !== false ? jewelry.earrings : [];
+      const visibleNecklace = accessoryConfig.builtInVisibility.necklace !== false ? jewelry.necklace : [];
+      const visibleAll = [...visibleEarrings, ...visibleNecklace];
+      if (!visibleAll.length) {
+        jewelryGlints = null;
+        return null;
+      }
+      const activeProfileSlots = glintProfile.slots.filter(slot => (
+        (slot.kind === 'earrings' && visibleEarrings.length) ||
+        (slot.kind === 'necklace' && visibleNecklace.length) ||
+        (slot.kind !== 'earrings' && slot.kind !== 'necklace')
+      ));
+      const slots = buildJewelryGlintSlots(
+        { earrings: visibleEarrings, necklace: visibleNecklace, all: visibleAll },
+        activeProfileSlots.length ? { ...glintProfile, slots: activeProfileSlots } : glintProfile,
+        { includeMultipliers: true },
+      );
+      const h = prepared.height || PLAYER_HEIGHT;
+      const lengthTextures = getSharedStarGlintLengthTextures(THREE);
+      jewelryGlints = createIdiaMetalGlints({
+        THREE,
+        root,
+        meshes: visibleAll,
+        slots,
+        renderOrder: 6,
+        depthTest: true,
+        cameraOffset: 0.34,
+        isPointVisible,
+        selfOcclusion: true,
+        preserveRayWidth: Boolean(lengthTextures),
+        textures: lengthTextures,
+        minSize: h * (glintProfile.minSizeRatio + glintProfile.sizeVariationRatio * 0.45),
+        sizeVariation: h * glintProfile.sizeVariationRatio,
+        burstIntervalMin: glintProfile.burstIntervalMin,
+        burstIntervalMax: glintProfile.burstIntervalMax,
+        burstMin: glintProfile.burstMin,
+        burstMax: glintProfile.burstMax,
+        wakeCount: glintProfile.wakeCount,
+        wakeStagger: glintProfile.wakeStagger,
+        cooldownMin: glintProfile.cooldownMin,
+        cooldownMax: glintProfile.cooldownMax,
+        durationMin: glintProfile.durationMin,
+        durationMax: glintProfile.durationMax,
+        rotationBase: glintProfile.rotationBase,
+        rotationSpread: glintProfile.rotationSpread,
+        spinRate: glintProfile.spinRate,
+        sizePulse: glintProfile.sizePulse,
+      }) || null;
+      return jewelryGlints;
+    }
+
+    function updateJewelryGlints(dt, prepared) {
+      if (!prepared || prepared.form !== 'B' || !glintsEnabled()) {
+        if (jewelryGlints) {
+          jewelryGlints.update(0, 0, null);
+        }
+        return;
+      }
+      const controller = ensureJewelryGlints(prepared);
+      if (!controller) return;
+      const sample = typeof lightAt === 'function' ? lightAt(getHeadWorldPosition(_glintProbe)) : null;
+      let intensity = 0.85;
+      let tint = null;
+      if (restoreRidePose) {
+        // Motorcycle arrivals catch streetlights, neon, and their own chrome/headlight bounce
+        // for dramatic contrast during brief cameos.
+        if (sample && sample.intensity > 0.04) {
+          intensity = Math.min(1.42, 0.46 + sample.intensity * 0.88);
+          _glintTint.r = 0.36 + 0.64 * sample.r;
+          _glintTint.g = 0.36 + 0.64 * sample.g;
+          _glintTint.b = 0.36 + 0.64 * sample.b;
+          tint = _glintTint;
+        } else {
+          intensity = 0.56;
+          _glintTint.r = 0.90;
+          _glintTint.g = 0.95;
+          _glintTint.b = 1;
+          tint = _glintTint;
+        }
+      } else if (sample) {
+        intensity = sample.intensity > 0.02 ? Math.min(1.45, 0.24 + sample.intensity * 0.92) : 0;
+        if (intensity > 0) {
+          _glintTint.r = 0.32 + 0.68 * sample.r;
+          _glintTint.g = 0.32 + 0.68 * sample.g;
+          _glintTint.b = 0.32 + 0.68 * sample.b;
+          tint = _glintTint;
+        }
+      }
+      controller.update(dt, intensity, tint, camera, sample);
+    }
+
     function setMotorcyclePose(pose, fit, unit) {
       const prepared = getActiveForm();
       if (!prepared || !active) return false;
       clearRidePose();
       prepared.mixer.stopAllAction();
       restoreRidePose = pose(THREE, root, prepared.model, fit, unit);
+      if (restoreRidePose) jewelryGlints?.reset?.();
       return Boolean(restoreRidePose);
     }
 
@@ -760,6 +883,8 @@ export function createSb2Ensemble({
           alignFormToGround(prepared);
         }
       } else {
+        jewelryGlints?.update?.(0, 0, null);
+        jewelryGlints?.reset?.();
         for (const prepared of forms.values()) {
           prepared.mixer.stopAllAction();
         }
@@ -770,6 +895,7 @@ export function createSb2Ensemble({
     async function setBblForm(form) {
       clearRidePose();
       const key = form === 'Q' ? 'Q' : 'B';
+      if (key !== 'B') clearJewelryGlints();
       const prepared = await ensureForm(key);
       currentForm = key;
       for (const [fKey, fObj] of forms) {
@@ -833,6 +959,9 @@ export function createSb2Ensemble({
       accessoryConfig.builtInVisibility[slot] = Boolean(visible);
       for (const prepared of forms.values()) {
         applyAccessoryVisibilityToForm(prepared);
+      }
+      if (slot === 'earrings' || slot === 'necklace') {
+        clearJewelryGlints();
       }
       return true;
     }
@@ -926,32 +1055,36 @@ export function createSb2Ensemble({
     }
 
     function update(dt) {
-      if (!active || !root.visible || restoreRidePose) return;
+      if (!active || !root.visible) return;
       const prepared = getActiveForm();
       if (!prepared) return;
-      const dynamicGroundAlign = currentAnim === 'hop' || prepared.form === 'Q';
-      if (dt > 0) {
-        const trackHeel = currentAnim === 'walk' && prepared.walk && (prepared.form === 'B' || prepared.form === 'Q');
-        const previousTime = prepared.walk?.time;
-        prepared.mixer.update(dt);
-        if (trackHeel) {
-          let emitSteps = footsteps.get(prepared);
-          if (!emitSteps) {
-            emitSteps = createWalkFootsteps(THREE, prepared.model, prepared.mixer, onHeelStrike);
-            footsteps.set(prepared, emitSteps);
+      if (!restoreRidePose) {
+        const dynamicGroundAlign = currentAnim === 'hop' || prepared.form === 'Q';
+        if (dt > 0) {
+          const trackHeel = currentAnim === 'walk' && prepared.walk && (prepared.form === 'B' || prepared.form === 'Q');
+          const previousTime = prepared.walk?.time;
+          prepared.mixer.update(dt);
+          if (trackHeel) {
+            let emitSteps = footsteps.get(prepared);
+            if (!emitSteps) {
+              emitSteps = createWalkFootsteps(THREE, prepared.model, prepared.mixer, onHeelStrike);
+              footsteps.set(prepared, emitSteps);
+            }
+            emitSteps(prepared.walk, previousTime, dt);
           }
-          emitSteps(prepared.walk, previousTime, dt);
-        }
-        if (dynamicGroundAlign || needsGroundAlign) {
+          if (dynamicGroundAlign || needsGroundAlign) {
+            alignFormToGround(prepared);
+          }
+        } else if (needsGroundAlign) {
+          prepared.mixer.update(0);
           alignFormToGround(prepared);
         }
-      } else if (needsGroundAlign) {
-        prepared.mixer.update(0);
-        alignFormToGround(prepared);
       }
+      updateJewelryGlints(dt, prepared);
     }
 
     function dispose() {
+      clearJewelryGlints();
       setActive(false);
       for (const prepared of forms.values()) {
         prepared.mixer.stopAllAction();
@@ -998,6 +1131,8 @@ export function createSb2Ensemble({
         for (const prepared of forms.values()) list.push(...prepared.printMaterials);
         return list;
       },
+      get jewelryGlintCount() { return jewelryGlints?.count ?? 0; },
+      get jewelryGlintProfile() { return glintProfile; },
       _getFormsMap: () => forms,
     };
   }

@@ -7,50 +7,55 @@ import { createGumAudio } from '/episode-one/gum-audio.js?v=realistic-pop-only';
 import { createBblCinematic } from '/episode-one/bbl-cinematic.js?v=realistic-door-v1';
 import { createClinicDoor } from '/episode-one/clinic-door.js?v=quadrupedal-clinic-v1';
 import { playClinicDoorSound } from '/episode-one/clinic-door-audio.js?v=realistic-door-v1';
-import { createIntroCinematic } from '/episode-one/intro-cinematic.js?v=vehicle-response-v1';
-import { createCinematicLook } from '/episode-one/cinematic-look.js?v=freeze-guards-v1';
-import { createSceneLookLab } from '/episode-one/scene-look-lab.js?v=phase-2b';
+import { createIntroCinematic } from '/episode-one/intro-cinematic.js?v=bronze-surfaces-v1';
+import { createCinematicLook } from '/episode-one/cinematic-look.js?v=no-look-lab-v1';
 import { createBriefingMotorcycle, poseMotorcycleRider, MOTORCYCLE_CAPACITY } from '/episode-one/briefing-motorcycle.js?v=phase-2b';
 import { createAuctionChances } from '/episode-one/auction-chances.js?v=sb2-phase4a-v1';
 import { createNotifications } from '/episode-one/notifications.js?v=carried-rb2-v1';
 import { createBehaviorCoach } from '/episode-one/behavior-coach.js?v=radio-copy-v1';
 import { createMissionGuidance } from '/episode-one/mission-guidance.js?v=quadrupedal-clinic-v1';
 import { createCharacterContacts } from '/episode-one/character-contacts.js?v=seated-blockade-v1';
-import { createCupidEncirclement } from '/episode-one/cupid-encirclement.js?v=solo-blocker-v1';
+import { createCupidEncirclement } from '/episode-one/cupid-encirclement.js?v=close-ring-v1';
 import { createCupidEncirclementAudio } from '/episode-one/cupid-encirclement-audio.js?v=solo-bark-v1';
 import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js?v=powered-intro-v1';
 import { createStreetAudio } from '/episode-one/street-audio.js';
 import { publishRestitutionPaPose } from '/episode-one/restitution-pa-audio.js?v=restitution-pa-v1';
-import { createIgunStreet } from '/episode-one/igun-street.js?v=extraction-departure-v1';
+import { createIgunStreet } from '/episode-one/igun-street.js?v=canopy-pressure-v1';
 import { attachMinimapCartography, computeWaypointEdgeIndicator } from '/episode-one/minimap-cartography.js?v=font-restored-v1';
 import { createTacticalMap } from '/episode-one/tactical-map.js?v=phase-2b';
-import { createHeelClick } from '/episode-one/heel-click.js?v=foot-contacts-v2';
+import { createHeelClick } from '/episode-one/heel-click.js?v=surface-foley-v1';
 import { createCastLighting } from '/episode-one/cast-lighting.js';
 import { createPopulation } from '/episode-one/population.js?v=hud-hierarchy-v1';
 import { readPreferences, volume } from '/episode-one/preferences.js?v=nepa';
 import { setupSettings } from '/episode-one/settings.js?v=cupid-intervention-v3';
 import { separateCupids } from '/episode-one/cupid-collisions.js?v=street';
-import { createFundPickups } from '/episode-one/fund-pickups.js?v=proximity-height-v1';
+import { createFundPickups } from '/episode-one/fund-pickups.js?v=cardinal-bronzes-v1';
 import { createHighValueExtraction, isHighValueRB2 } from '/episode-one/high-value-extraction.js?v=phase-3a';
 import { createExtractionReadiness } from '/episode-one/extraction-readiness.js?v=phase-2b';
 import { createRB2MovingHandover } from '/episode-one/rb2-moving-handover.js?v=carried-rb2-v1';
-import { loadBronzeHead } from '/episode-one/bronze-head.js?v=1';
+import { loadBronzeHead } from '/episode-one/bronze-head.js?v=stairs-bronze-pose-v1';
 import { createRB2Proximity } from '/episode-one/rb2-proximity.js?v=bounded-routes-v1';
-import { createCupidDenialCinematic } from '/episode-one/cupid-denial-cinematic.js?v=2';
+import { createCupidDenialCinematic } from '/episode-one/cupid-denial-cinematic.js?v=closeup-rotation-v1';
 import { characterShadow } from '/episode-one/character-shadow.js';
-import { createMetalEnvironment, addCupidLighting, applySceneToneMapping, DESKTOP_GROUND_LEVEL } from '/episode-one/scene-look.js?v=scene-look-lab-v1';
-import { createIdiaShadowFollow } from '/episode-one/idia-shadow-follow.js?v=20261018';
+import { createMetalEnvironment, addCupidLighting, applySceneToneMapping, DESKTOP_GROUND_LEVEL } from '/episode-one/scene-look.js?v=revert-char-lighting-v1';
+import { createIdiaShadowFollow } from '/episode-one/idia-shadow-follow.js?v=lightweight-shadows-v1';
 import { createCupidFinishes, finishCupidMesh, chooseCupidColor, chooseOrangeCupidCount } from '/episode-one/cast.js?v=chameleon-cupid-color-v1';
 import { createStylePreview } from '/episode-one/style-preview.js?v=orbit-hint-v1';
 import { createVenusStyle } from '/episode-one/venus-style.js?v=compact-panel-v2';
 import { createPlayerMenu } from '/episode-one/player-menu.js?v=unified-menu-v1';
-import { createIdiaPlayer, MODEL_URL, Q_MODEL_URL } from '/episode-one/idia-player.js?v=roof-squat-landing-v1';
+import { createIdiaPlayer, MODEL_URL, Q_MODEL_URL } from '/episode-one/idia-player.js?v=roof-squat-landing-v2';
+import {
+    createIdiaMetalGlints,
+    cupidEarringMeshes,
+    buildCupidEarringGlintSlots,
+    getSharedPetiteStarGlintTextures,
+} from '/episode-one/idia-metal-glints.js?v=flare-occlusion-v1';
 import { createInteractionPromptController } from '/episode-one/interaction-prompts.js?v=phase-2b';
 import { createStarredBronzesStore, starIconSvg, resolveBronzeThumbnail } from '/episode-one/starred-bronzes.js?v=starred-bronzes-v1';
-import { sb2ColorPresets } from '/episode-one/sb2-presets.js?v=sb2-characters-v1';
-import { createSharedCharacterAssetStore, createSb2Ensemble } from '/episode-one/sb2-characters.js?v=bike-uturn-arch-v1';
-import { createSb2PortraitCache } from '/episode-one/sb2-portraits.js?v=sb2-cinematic-v1';
-import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-characters-v1';
+import { sb2ColorPresets } from '/episode-one/sb2-presets.js?v=necklace-model002-v1';
+import { createSharedCharacterAssetStore, createSb2Ensemble } from '/episode-one/sb2-characters.js?v=flare-occlusion-v1';
+import { createSb2PortraitCache } from '/episode-one/sb2-portraits.js?v=necklace-model002-v1';
+import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-model002-v1';
 
         import * as THREE from 'three';
         import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -376,7 +381,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
         container.appendChild(sceneCanvas);
         await yieldToFrame();
 
-        const { ambientLight, hemiLight, keyLight, kickerLight, accentLight } = addCupidLighting(THREE, scene);
+        const { ambientLight, hemiLight, keyLight } = addCupidLighting(THREE, scene);
         keyLight.castShadow = true;
         keyLight.shadow.mapSize.width = 2048;
         keyLight.shadow.mapSize.height = 2048;
@@ -394,6 +399,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
         // Environment
         const GROUND_LEVEL = DESKTOP_GROUND_LEVEL;
         let updateFundPickups;
+        let usedInitialPickupLayout = false;
         let denialCinematic;
         let denialTimeExpired = false;
         let auctionLots;
@@ -584,7 +590,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
             const lot = removed?.lot || auctionLots?.find(item => item.id === ballId);
             if (removed?.sphere && denialCinematic) {
                 cameraFocusTransition = null;
-                idiaPlayer.clearInput();
+                idiaPlayer?.clearInput?.();
                 if (!denialCinematic.start({
                     sphere: removed.sphere, release: removed.release, lot,
                     cupidName: Number.isInteger(cupidId) ? `CUPID ${String(cupidId).padStart(2, '0')}` : 'CUPID',
@@ -652,7 +658,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
             if (gameOver) return false;
             if (tutorial.suspended) {
                 if (tutorial.snapshot.stage !== 3) return false;
-                const actor = idiaPlayer.visibleModel?.position;
+                const actor = idiaPlayer?.visibleModel?.position;
                 const nearby = actor && updateFundPickups?.getNearbyCandidates(actor, tutorialBronze?.id, 11.5).some(item => item.id === lot.id);
                 return tutorialScenario?.collect(lot, Boolean(nearby)) ?? false;
             }
@@ -768,7 +774,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
             if (event.code === 'ShiftLeft' || event.code === 'ShiftRight') behaviorCoach.record('sprint');
             if (event.code === 'KeyV') behaviorCoach.record('switchCamera');
             if (event.code === 'Space') {
-                if (idiaPlayer.variant === 'Q' && idiaPlayer.jumping && !idiaPlayer.ride) behaviorCoach.record('doubleHop');
+                if (idiaPlayer?.variant === 'Q' && idiaPlayer.jumping && !idiaPlayer.ride) behaviorCoach.record('doubleHop');
                 behaviorCoach.record('jump');
             }
         });
@@ -777,7 +783,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
             if (!btn) return;
             if (btn.dataset.move === 'ShiftLeft') behaviorCoach.record('sprint');
             if (btn.dataset.playerAction === 'jump') {
-                if (idiaPlayer.variant === 'Q' && idiaPlayer.jumping && !idiaPlayer.ride) behaviorCoach.record('doubleHop');
+                if (idiaPlayer?.variant === 'Q' && idiaPlayer.jumping && !idiaPlayer.ride) behaviorCoach.record('doubleHop');
                 behaviorCoach.record('jump');
             }
             if (btn.dataset.playerAction === 'view') behaviorCoach.record('switchCamera');
@@ -899,12 +905,6 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
         const planeGeometry = new THREE.PlaneGeometry(groundSize, groundSize);
         const street = await createIgunStreet(renderer, GROUND_LEVEL, 16.0, { transparentSky: true, async: true, sliceBudgetMs: 4 });
         let streetBlackout = false;
-        const sceneLookLab = createSceneLookLab({
-            THREE, renderer, cinematicLook, street,
-            lights: { ambientLight, hemiLight, keyLight, kickerLight, accentLight },
-            getActualBlackout: () => streetBlackout,
-        });
-        window.addEventListener('pagehide', () => sceneLookLab.dispose(), { once: true });
         let extractionMotorcycle = null;
         let extractionMotorcycleLotId = null;
         const extractionRiderIds = ['sb2-2', 'sb2-3'];
@@ -1061,6 +1061,10 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
                         extractionRiderEnsemble = createSb2Ensemble({
                             THREE, world: rotatingWorld, assetStore: sharedCharacterAssets,
                             silverEnvMap, colorRegistry: sb2ColorPresets,
+                            lightAt: pos => street.lightAt?.(pos) ?? null,
+                            camera,
+                            isPointVisible: (from, point) => street.inspectionViewClear ? street.inspectionViewClear(from, point) : true,
+                            glintsEnabled: () => settings.visuals && !settings.reduced,
                         });
                     } catch (error) {
                         console.error('Extraction motorcycle setup failed', error);
@@ -1088,6 +1092,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
                 moveExtractionRig(extractionMotorcycle, extractionRiders, pose, delta, dynamics);
                 extractionBikePitch = dynamics.pitch;
                 extractionBikeSpeed = dynamics.speed;
+                if (extractionRidersReady) extractionRiderEnsemble?.update?.(delta);
             }
             camera.updateMatrixWorld();
             extractionFrustum.setFromProjectionMatrix(
@@ -1097,6 +1102,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
                 const departurePose = street.extractionMotorcyclePose(departure.vehicle);
                 if (!departurePose) continue;
                 moveExtractionRig(departure.bike, departure.riders, departurePose, delta, departure);
+                departure.ensemble?.update?.(delta);
                 extractionViewSphere.center.set(departurePose.x, departurePose.y + street.scale * .75, departurePose.z);
                 if (!departurePose.exitReached || extractionFrustum.intersectsSphere(extractionViewSphere)) continue;
                 departure.handover?.reset();
@@ -1282,16 +1288,99 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
             planeGeometry,
             new THREE.ShadowMaterial({
                 color: 0x000000,
-                opacity: 0.32,
+                opacity: 0.54,
                 transparent: true,
-                depthWrite: false
+                depthWrite: false,
+                polygonOffset: true,
+                polygonOffsetFactor: -2,
+                polygonOffsetUnits: -2,
             })
         );
         shadowPlane.rotation.x = -Math.PI / 2;
-        shadowPlane.position.y = GROUND_LEVEL + 0.012;
+        shadowPlane.position.y = GROUND_LEVEL + 0.04;
         shadowPlane.receiveShadow = true;
         shadowPlane.renderOrder = 1;
         rotatingWorld.add(shadowPlane);
+
+        // Lightweight grounded foot contact shadows for Venus and visible Cupids
+        // (1 shared 64x64 radial texture + plane geometry, anchors feet on street, verandas, and vehicle roofs).
+        const contactShadowGroup = new THREE.Group();
+        contactShadowGroup.renderOrder = 2;
+        rotatingWorld.add(contactShadowGroup);
+        const contactShadowTexture = (() => {
+            const c = document.createElement('canvas');
+            c.width = c.height = 64;
+            const g = c.getContext('2d');
+            const grad = g.createRadialGradient(32, 32, 2, 32, 32, 30);
+            grad.addColorStop(0, 'rgba(0,0,0,0.72)');
+            grad.addColorStop(0.45, 'rgba(0,0,0,0.36)');
+            grad.addColorStop(0.78, 'rgba(0,0,0,0.10)');
+            grad.addColorStop(1, 'rgba(0,0,0,0)');
+            g.fillStyle = grad;
+            g.fillRect(0, 0, 64, 64);
+            return new THREE.CanvasTexture(c);
+        })();
+        const contactShadowGeo = new THREE.PlaneGeometry(1, 1);
+        contactShadowGeo.rotateX(-Math.PI / 2);
+        const createContactDisc = () => {
+            const mat = new THREE.MeshBasicMaterial({
+                map: contactShadowTexture,
+                transparent: true,
+                opacity: 0.55,
+                depthWrite: false,
+                polygonOffset: true,
+                polygonOffsetFactor: -2,
+                polygonOffsetUnits: -2,
+            });
+            const disc = new THREE.Mesh(contactShadowGeo, mat);
+            disc.visible = false;
+            contactShadowGroup.add(disc);
+            return disc;
+        };
+        const venusContactShadow = createContactDisc();
+        const guardContactShadows = new Map();
+        const updateCharacterContactShadows = (venusPos, lightOpacity) => {
+            const enabled = Boolean(settings.shadows);
+            contactShadowGroup.visible = enabled;
+            if (!enabled) return;
+            const baseStrength = THREE.MathUtils.clamp(0.42 + lightOpacity * 0.55, 0.36, 0.82);
+            if (venusPos && idiaPlayer?.visibleModel?.visible) {
+                const groundY = GROUND_LEVEL + street.elevation(venusPos);
+                const trafficH = venusPos.y > groundY + 6 ? street.cinematicTrafficHeight(venusPos, 0.45) : 0;
+                const roofY = trafficH > 0 ? GROUND_LEVEL + trafficH : groundY;
+                const supportY = roofY <= venusPos.y + 1.5 ? Math.max(groundY, roofY) : groundY;
+                const lift = Math.max(0, venusPos.y - supportY);
+                const footScale = (idiaPlayer.variant === 'Q' ? 8.2 : 6.4) * (1 + Math.min(lift, 16) * 0.035);
+                const fade = Math.exp(-lift * 0.11);
+                venusContactShadow.visible = fade > 0.04;
+                venusContactShadow.position.set(venusPos.x, supportY + 0.08, venusPos.z);
+                venusContactShadow.scale.set(footScale, 1, footScale * (idiaPlayer.variant === 'Q' ? 1.25 : 1));
+                venusContactShadow.material.opacity = baseStrength * fade;
+            } else {
+                venusContactShadow.visible = false;
+            }
+            for (const guard of guards) {
+                let disc = guardContactShadows.get(guard);
+                if (!disc) {
+                    disc = createContactDisc();
+                    guardContactShadows.set(guard, disc);
+                }
+                const model = guard.model;
+                if (!model?.visible || guard.ridingMotorcycle) {
+                    disc.visible = false;
+                    continue;
+                }
+                const pos = model.position;
+                const groundY = GROUND_LEVEL + street.elevation(pos);
+                const lift = Math.max(0, guard.encircleHop || 0);
+                const fade = Math.exp(-lift * 0.15);
+                const size = 5.4 * (1 + lift * 0.04);
+                disc.visible = fade > 0.04;
+                disc.position.set(pos.x, groundY + 0.07, pos.z);
+                disc.scale.set(size, 1, size);
+                disc.material.opacity = baseStrength * 0.85 * fade;
+            }
+        };
 
         // Controls
         const controls = new OrbitControls(camera, renderer.domElement);
@@ -1319,7 +1408,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
 
         function focusOnGuard(guard, rosterPortrait = false) {
             if (!guard?.model?.visible || !guard.focusTarget ||
-                (!rosterPortrait && idiaPlayer.entranceCameraActive)) return;
+                (!rosterPortrait && idiaPlayer?.entranceCameraActive)) return;
 
             controls.autoRotate = false;
             const transition = {
@@ -1421,7 +1510,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
         });
         function updateCupidRoster() {
             if (idiaRosterItem) {
-                const idiaVisible = Boolean(idiaPlayer.visibleModel) && !idiaPlayer.presenting;
+                const idiaVisible = Boolean(idiaPlayer?.visibleModel) && !idiaPlayer?.presenting;
                 idiaRosterItem.disabled = !idiaVisible;
                 idiaRosterItem.dataset.visible = String(idiaVisible);
             }
@@ -1467,7 +1556,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
                 getCupidHeadshot(source).decode().catch(() => {});
             });
             cupidEntranceSettling = true;
-            if (!idiaPlayer.active && !idiaPlayer.loading) transitionCameraToEyeLevel();
+            if (!idiaPlayer?.active && !idiaPlayer?.loading) transitionCameraToEyeLevel();
             sceneTimeout(() => {
                 cupidEntranceComplete = true;
                 cupidEntranceSettling = false;
@@ -1594,7 +1683,6 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
             keyLight.visible = !blackout;
             ambientLight.visible = !blackout;
             hemiLight.visible = !blackout;
-            sceneLookLab?.refreshPower();
             sceneRoot.dataset.nepaOutage = blackout ? 'true' : 'false';
             syncRestitutionPaAudio();
             window.dispatchEvent(new CustomEvent('venus-power-change', { detail: { blackout } }));
@@ -1758,10 +1846,10 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
             source.start();
         }
 
-        function playHeelClick() {
+        function playHeelClick(detail) {
             if (globalVolume > 0 && !document.hidden && !isPaused && !isInfoModalOpen()) {
                 const gain = introCinematic?.active ? introCinematic.heelEmphasis : 1;
-                playHeel(audioCtx, masterGainNode, trackSceneAudioNode, gain);
+                playHeel(audioCtx, masterGainNode, trackSceneAudioNode, gain, detail);
             }
         }
 
@@ -2128,7 +2216,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
         const guardsById = [];
         denialCinematic = createCupidDenialCinematic({
             THREE, scene, sceneRoot: document.getElementById('cupid-denial-layer'), camera, controls,
-            audio: () => ({ context: audioCtx, output: masterGainNode, enabled: globalVolume > 0 && !isPaused && !document.hidden }),
+            cameraClearance: (from, to) => street.cinematicCamera?.(from, to) ?? 1,
             onReturn: () => idiaPlayer.clearInput(),
         });
         window.addEventListener('pagehide', () => denialCinematic.dispose(), { once: true });
@@ -2806,7 +2894,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
         const dracoLoader = new DRACOLoader();
         dracoLoader.setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.158.0/examples/jsm/libs/draco/');
         loader.setDRACOLoader(dracoLoader);
-        bronzeHead = await loadBronzeHead(THREE, loader, street.chairHeight * 0.72);
+        bronzeHead = await loadBronzeHead(THREE, loader, street.chairHeight * 0.56);
         window.addEventListener('pagehide', () => bronzeHead.dispose(), { once: true });
 
         const orangeCupidUrl = 'https://pub-36e8ee32ae6c4abcbbbdc04c56be492c.r2.dev/cupid-igun.glb';
@@ -2910,9 +2998,16 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
             }
             positionCollectionPassengers();
             stylePreview.frame();
+            const shadowFrameDt = Math.min(0.1, Math.max(0.004, (renderStartedAt - (renderEpisodeFrame.lastAt || renderStartedAt)) / 1000));
             const shadowCenter = idiaPlayer.visibleModel?.getWorldPosition(idiaShadowCenter);
-            idiaShadowFollow.update(shadowCenter ?? null);
-            shadowPlane.position.set(shadowCenter?.x ?? 0, GROUND_LEVEL + 0.012, shadowCenter?.z ?? 0);
+            const shadowLight = shadowCenter && street.shadowLightAt ? street.shadowLightAt(shadowCenter) : null;
+            idiaShadowFollow.update(shadowCenter ?? null, shadowLight, shadowFrameDt);
+            if (shadowLight) {
+                const alphaBlend = 1 - Math.exp(-shadowFrameDt * 6);
+                shadowPlane.material.opacity += (shadowLight.opacity - shadowPlane.material.opacity) * alphaBlend;
+            }
+            shadowPlane.position.set(shadowCenter?.x ?? 0, GROUND_LEVEL + 0.04, shadowCenter?.z ?? 0);
+            updateCharacterContactShadows(shadowCenter ?? null, shadowLight?.opacity ?? shadowPlane.material.opacity);
             const rosterPortrait = sceneRoot.classList.contains('cupid-roster-portrait');
             const focused = rosterPortrait;
             const hiddenModels = focused
@@ -2947,7 +3042,6 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
                         cinematicLook.render(Math.min(0.1, (renderStartedAt - (renderEpisodeFrame.lastAt || renderStartedAt)) / 1000), cinematicPreset);
                     } catch (error) {
                         cinematicLookFailed = true;
-                        cinematicLook.controls.labGrade = null;
                         console.error('Scene grading disabled after a rendering error', error);
                     }
                 }
@@ -3115,6 +3209,10 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
                 sb2GroundProbe.set(x, GROUND_LEVEL, z);
                 return GROUND_LEVEL + street.elevation(sb2GroundProbe);
             },
+            lightAt: pos => street.lightAt?.(pos) ?? null,
+            camera,
+            isPointVisible: (from, point) => street.inspectionViewClear ? street.inspectionViewClear(from, point) : true,
+            glintsEnabled: () => settings.visuals && !settings.reduced,
         });
         const sb2PortraitCache = createSb2PortraitCache({
             THREE,
@@ -3270,36 +3368,26 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
                 });
             }
 
-            // 1. Posters, gate inscriptions, and moving vehicle rear-window lettering.
-            // Vehicle inscriptions use intentional focus-based activation (750ms camera dwell,
-            // centered prioritization, and automatic suppression by higher-priority gameplay actions).
+            // 1. Gate inscriptions (posters and vehicle rear decals are not R-readable).
             const signEntries = visibleSignCandidates.length
                 ? visibleSignCandidates
                 : (visibleSign ? [{ sign: visibleSign }] : []);
             for (const { sign } of signEntries) {
-                if (!sign?.point) continue;
+                if (!sign?.point || sign.vehicle || sign.image) continue;
                 const [sx, sy, sz] = sign.point;
                 const wx = sx * street.scale;
-                const focusY = GROUND_LEVEL + sy * street.scale;
-                const wy = GROUND_LEVEL + (sy + (sign.vehicle ? 0.55 : 0.72)) * street.scale;
+                const wy = GROUND_LEVEL + (sy + 0.72) * street.scale;
                 const wz = (street.entranceZ - sz) * street.scale;
-                const isVehicleInscription = Boolean(sign.vehicle);
-                const isPoster = Boolean(sign.image && !isVehicleInscription);
                 candidates.push({
-                    id: isVehicleInscription
-                        ? `sign-vehicle-${sign.vehicle.type}-${sign.vehicle.index}`
-                        : `sign-${sign.title}`,
-                    kind: isPoster ? 'poster' : 'inscription',
+                    id: `sign-${sign.title}`,
+                    kind: 'inscription',
                     key: 'R',
-                    label: isPoster ? 'Read Poster' : 'Read Inscription',
+                    label: 'Read Inscription',
                     position: { x: wx, y: wy, z: wz },
-                    focusPosition: isVehicleInscription ? { x: wx, y: focusY, z: wz } : null,
                     distance: Math.hypot(wx - actorPos.x, wz - actorPos.z),
                     range: (sign.range || 16) * street.scale,
                     alreadyCleared: true,
-                    priority: isVehicleInscription ? 0.05 : 0.45,
-                    focusDwellMs: isVehicleInscription ? 750 : 0,
-                    focusRadius: isVehicleInscription ? 0.36 : 0,
+                    priority: 0.45,
                     onTrigger: () => {
                         if (openReadableSign(sign)) {
                             behaviorCoach.record('readSign');
@@ -3396,33 +3484,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
                 }
             }
 
-            // 4. Hovered CUPID or Venus character stats prompt (when orbit inspection is active).
-            const canReadStats = settings.hints && !isPaused && activeCupidCardGuardId === null &&
-                !idiaIdCamera && !isInfoModalOpen() && controls.enabled;
-            if (canReadStats && hoveredCharacter !== null) {
-                const hoveringVenus = hoveredCharacter === idiaCharacter;
-                const model = hoveringVenus ? idiaPlayer.visibleModel : guardsById[hoveredCharacter]?.model;
-                if (model?.visible) {
-                    const pos = model.position;
-                    candidates.push({
-                        id: hoveringVenus ? 'character-venus' : `character-cupid-${hoveredCharacter}`,
-                        kind: 'character',
-                        key: 'Click',
-                        label: 'Read Stats',
-                        position: {
-                            x: pos.x,
-                            y: pos.y + (hoveringVenus ? idiaPlayer.height + 1.2 : 11.2),
-                            z: pos.z,
-                        },
-                        distance: Math.hypot(pos.x - actorPos.x, pos.z - actorPos.z),
-                        range: 120,
-                        alreadyCleared: true,
-                        priority: 0.68,
-                    });
-                }
-            }
-
-            // 5. Extensible providers for future interactive world objects (e.g., power-up pickups).
+            // 4. Extensible providers for future interactive world objects (e.g., power-up pickups).
             for (const provide of extraInteractionProviders) {
                 const items = provide(actorPos);
                 if (Array.isArray(items)) candidates.push(...items);
@@ -3442,7 +3504,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
                 updateReadableSign();
                 sign = visibleSign;
             }
-            if (!sign) return false;
+            if (!sign || sign.image) return false;
             const { title, transcript, aspectRatio } = sign;
             const image = sign.artworkURL?.() ?? sign.image;
             const artwork = readingDialog.querySelector('img');
@@ -4118,6 +4180,97 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
             return scale;
         }
 
+        const CUPID_EARRING_GLINT_MAX_DIST_SQ = 135 * 135;
+        const cupidGlintProbe = new THREE.Vector3();
+        const cupidGlintTint = { r: 1, g: 0.94, b: 0.78 };
+        let activeClinicCupid = null;
+
+        function attachCupidEarringGlints(root, modelHeight = 7, rootScale = 1, getIgnoredVehicle = null) {
+            const meshes = cupidEarringMeshes(root, cupidFinishes.ear);
+            const slots = buildCupidEarringGlintSlots(meshes);
+            if (!slots.length) return null;
+            const petiteTextures = getSharedPetiteStarGlintTextures(THREE);
+            // Cupids are smaller than Venus, so keep their earring star flares proportionally shorter
+            // while preserving crisp razor-thin ray width across all variants.
+            const worldSize = Math.min(7.2, Math.max(5.4, (modelHeight || 7) * 0.82));
+            const localSize = worldSize / (rootScale > 1e-4 ? rootScale : 1);
+            return createIdiaMetalGlints({
+                THREE,
+                root,
+                meshes,
+                slots,
+                count: slots.length,
+                renderOrder: 6,
+                depthTest: true,
+                cameraOffset: 0.22,
+                isPointVisible: (from, point) => (
+                    street.inspectionViewClear ? street.inspectionViewClear(from, point, getIgnoredVehicle?.()) : true
+                ),
+                selfOcclusion: true,
+                preserveRayWidth: Boolean(petiteTextures),
+                textures: petiteTextures,
+                minSize: localSize,
+                sizeVariation: localSize * 0.2,
+                burstIntervalMin: 2.8,
+                burstIntervalMax: 6.4,
+                burstMin: 1,
+                burstMax: 2,
+                wakeCount: 2,
+                wakeStagger: 0.16,
+                cooldownMin: 1.15,
+                cooldownMax: 3.4,
+                durationMin: 0.62,
+                durationMax: 1.24,
+                spinRate: 0.14,
+            });
+        }
+
+        function updateSingleCupidEarringGlints(glints, model, headOffsetY, step) {
+            if (!glints || !model) return;
+            if (!settings.visuals || settings.reduced || !model.visible) {
+                glints.update(step, 0, null);
+                return;
+            }
+            model.getWorldPosition(cupidGlintProbe);
+            cupidGlintProbe.y += headOffsetY;
+            const dx = cupidGlintProbe.x - camera.position.x;
+            const dy = cupidGlintProbe.y - camera.position.y;
+            const dz = cupidGlintProbe.z - camera.position.z;
+            if (dx * dx + dy * dy + dz * dz > CUPID_EARRING_GLINT_MAX_DIST_SQ) {
+                glints.update(step, 0, null);
+                return;
+            }
+            const light = street.lightAt?.(cupidGlintProbe);
+            const intensity = light ? Math.min(1.4, Math.max(0.24, light.intensity * 0.94)) : 0.85;
+            if (light) {
+                cupidGlintTint.r = light.r * 0.72 + 0.28;
+                cupidGlintTint.g = light.g * 0.72 + 0.258;
+                cupidGlintTint.b = light.b * 0.72 + 0.207;
+            } else {
+                cupidGlintTint.r = 1;
+                cupidGlintTint.g = 0.94;
+                cupidGlintTint.b = 0.78;
+            }
+            glints.update(step, intensity, cupidGlintTint, camera, light);
+        }
+
+        function updateCupidEarringGlints(step) {
+            const clampedStep = Math.min(step, 0.1);
+            for (const guard of guards) {
+                if (guard.earringGlints) {
+                    updateSingleCupidEarringGlints(guard.earringGlints, guard.model, (guard.bodyHeight || 7) * 0.78, clampedStep);
+                }
+            }
+            for (const passenger of collectionPassengers) {
+                if (passenger.earringGlints) {
+                    updateSingleCupidEarringGlints(passenger.earringGlints, passenger.model, passenger.earringOffsetY ?? 4.8, clampedStep);
+                }
+            }
+            if (activeClinicCupid?.earringGlints) {
+                updateSingleCupidEarringGlints(activeClinicCupid.earringGlints, activeClinicCupid.model, activeClinicCupid.earringOffsetY ?? 5.4, clampedStep);
+            }
+        }
+
         function addCollectionPassenger(asset, forGoldBalls = false) {
             if (!sceneEntry.isConnected) return;
 
@@ -4292,12 +4445,17 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
             }
             const model = new THREE.Group();
             model.add(seatPose);
-            collectionPassengers.push({
+            const passengerRecord = {
                 model,
                 forGoldBalls,
                 advance,
+                bus: null,
+                earringGlints: null,
+                earringOffsetY: Math.max(3.5, uprightMetrics.height * 0.72),
                 setVehicleType: type => applyLayout(type === 'keke' && kekeLayout ? kekeLayout : busLayout),
-            });
+            };
+            passengerRecord.earringGlints = attachCupidEarringGlints(model, uprightMetrics.height, 1, () => passengerRecord.bus);
+            collectionPassengers.push(passengerRecord);
             scene.add(model);
             positionCollectionPassengers();
         }
@@ -4377,6 +4535,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
                 guard.portraitTarget.z = THREE.MathUtils.lerp(box.min.z, box.max.z, 0.84) / finalScale;
                 const modelDepth = box.max.z - box.min.z;
                 guard.focusDistance = Math.max(controls.minDistance, modelHeight * 1.85 + modelDepth / 2);
+                guard.earringGlints = attachCupidEarringGlints(clone, modelHeight, finalScale);
 
                 guards.push(guard);
                 guardsById[guard.id] = guard;
@@ -4702,13 +4861,17 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
                 });
                 applyCastFill(clone);
                 const box = new THREE.Box3().setFromObject(clone);
-                scaleCupid(clone, box);
+                const finalScale = scaleCupid(clone, box);
                 box.setFromObject(clone, true);
                 rotatingWorld.add(clone);
                 const clips = cupidAsset.animations || [];
                 const walkClip = clips.find(clip => /walk/i.test(clip.name)) || clips[0] || null;
                 const mixer = walkClip ? new THREE.AnimationMixer(clone) : null;
                 const walk = mixer && walkClip ? mixer.clipAction(walkClip) : null;
+                const modelHeight = box.max.y - box.min.y;
+                activeClinicCupid?.earringGlints?.dispose();
+                const earringGlints = attachCupidEarringGlints(clone, modelHeight, finalScale);
+                activeClinicCupid = { model: clone, earringGlints, earringOffsetY: modelHeight * 0.78 };
                 return { model: clone, mixer, walk, soleOffset: -box.min.y };
             }
             bblCinematic = createBblCinematic({
@@ -4925,6 +5088,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
                         for (const guard of guards) {
                             if (guard.model?.visible && guard.holdingPosition) guard.mixer?.update(delta);
                         }
+                        updateCupidEarringGlints(delta);
                     }
                 }
                 renderEpisodeFrame();
@@ -5125,6 +5289,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
             for (const guard of guards) {
                 contacts.moveCupid(guard, idiaPlayer, Math.min(delta, 0.1));
             }
+            updateCupidEarringGlints(delta);
             updateCupidRoster();
             if (episodeStartedAt !== null) updatePopulation(guards);
 
@@ -5158,7 +5323,9 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
             if (!tutorial.suspended && !exploring && (cupidEntranceSettling || cupidEntranceComplete) && idiaPlayer.visibleModel && !idiaPlayer.presenting) {
                 updateNotices(idiaPlayer.visibleModel.position, Math.min(delta, 0.1));
                 updateFundPickups ??= createFundPickups(THREE, rotatingWorld, GROUND_LEVEL, sceneRoot,
-                    camera, auctionLots, street.pickupPositions, attemptAuctionPickup, undefined,
+                    camera, auctionLots,
+                    (usedInitialPickupLayout && street.createPickupPositions ? street.createPickupPositions(auctionLots.length) : ((usedInitialPickupLayout = true), street.pickupPositions)),
+                    attemptAuctionPickup, undefined,
                     null,
                     auctionChances.valid.map(lot => lot.id), { bronzeHead });
                 if (fundDialog.dataset.phase !== 'decision' && fundDialog.dataset.phase !== 'complete') {
@@ -5230,7 +5397,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
 
         function setHoveredCharacter(character) {
             hoveredCharacter = character;
-            sceneCanvas.style.cursor = typeof character === 'number' || character === idiaCharacter || character?.isGroup ? 'pointer' : '';
+            sceneCanvas.style.cursor = character?.isGroup ? 'pointer' : '';
         }
 
         sceneCanvas.addEventListener('pointerdown', (event) => {
@@ -5300,6 +5467,8 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
             cupidRaycaster.setFromCamera(cupidPointer, camera);
             for (const hit of cupidRaycaster.intersectObjects([...meshOwners.keys()], false)) {
                 const owner = meshOwners.get(hit.object);
+                // Clicking or hovering directly on Venus or a Cupid triggers nothing (and blocks click-through to signs behind them).
+                if (owner === idiaCharacter || typeof owner === 'number') return null;
                 const passenger = collectionPassengers.find(({ model }) => model === owner);
                 if (passenger) {
                     const facing = new THREE.Vector3(0, 0, 1).applyQuaternion(owner.quaternion);
@@ -5399,11 +5568,6 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
                 inspectBusPassenger(passenger);
             } else if (owner?.isGroup) {
                 inspectCashStack(owner);
-            } else if (owner === idiaCharacter) {
-                openIdiaIdCard();
-                playSelectionSound();
-            } else if (typeof owner === 'number') {
-                selectCupidInScene(owner);
             } else if (owner === undefined) {
                 const actor = readingActor();
                 const sign = actor && street.inspectableSignAtRay(actor.position, cupidRaycaster.ray);
@@ -5467,7 +5631,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
             const scale = { Low: 0.6, Medium: 0.8, High: 1 }[settings.quality];
             const ratio = window.devicePixelRatio * scale;
             if (renderer.getPixelRatio() !== ratio) renderer.setPixelRatio(ratio);
-            renderer.shadowMap.enabled = keyLight.castShadow = shadowPlane.visible = settings.shadows;
+            renderer.shadowMap.enabled = keyLight.castShadow = shadowPlane.visible = contactShadowGroup.visible = settings.shadows;
             rimStrength.value = settings.visuals ? 1 : 0;
             const root = document.documentElement;
             root.toggleAttribute('data-no-visuals', !settings.visuals);
@@ -5749,7 +5913,10 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
                 },
                 chooseTarget: () => {
                     const player = idiaPlayer.visibleModel.position;
-                    const targets = updateFundPickups.getTargets().sort((a, b) => Math.hypot(a.x - player.x, a.z - player.z) - Math.hypot(b.x - player.x, b.z - player.z));
+                    const allTargets = updateFundPickups.getTargets();
+                    const safeTargets = allTargets.filter(item => item.tutorialSafe !== false);
+                    const targets = (safeTargets.length ? safeTargets : allTargets)
+                        .sort((a, b) => Math.hypot(a.x - player.x, a.z - player.z) - Math.hypot(b.x - player.x, b.z - player.z));
                     const position = targets[0];
                     tutorialBronze = position ? { ...auctionLots.find(lot => lot.id === position.id), ...position } : null;
                     return tutorialBronze;

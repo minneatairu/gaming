@@ -18,11 +18,122 @@ export function createFundPickups(THREE, world, groundLevel, sceneRoot, camera, 
   let sparkleGoldMat = null;
   let sparklePinkMat = null;
 
-  function inReach(sphere, position, footHeight) {
+  function computeRotatedBounds(sphere, pitch, roll) {
+    if (!bronzeHead) {
+      return { halfHeight: radius, horizRadius: radius };
+    }
+    const hx = (bronzeHead.sizeX ?? bronzeHead.width) / 2;
+    const hy = bronzeHead.height / 2;
+    const hz = (bronzeHead.sizeZ ?? bronzeHead.width) / 2;
+    if (pitch === 0 && roll === 0) {
+      return { halfHeight: hy, horizRadius: Math.max(hx, hz) };
+    }
+    if (typeof THREE?.Box3 === 'function' && typeof sphere?.updateMatrixWorld === 'function') {
+      const prevY = sphere.position?.y ?? 0;
+      if (sphere.position?.set) sphere.position.set(0, 0, 0);
+      sphere.updateMatrixWorld(true);
+      const box = new THREE.Box3().setFromObject(sphere);
+      if (sphere.position) sphere.position.y = prevY;
+      if (Number.isFinite(box.min?.y) && box.min.y < 0) {
+        const halfX = Number.isFinite(box.max?.x) && Number.isFinite(box.min?.x) ? (box.max.x - box.min.x) * 0.5 : Math.max(hx, hy);
+        const halfZ = Number.isFinite(box.max?.z) && Number.isFinite(box.min?.z) ? (box.max.z - box.min.z) * 0.5 : Math.max(hz, hy);
+        return { halfHeight: -box.min.y, horizRadius: Math.max(halfX, halfZ) };
+      }
+    }
+    const cp = Math.cos(pitch), sp = Math.sin(pitch);
+    const cr = Math.cos(roll), sr = Math.sin(roll);
+    const halfHeight = Math.abs(sr * cp) * hx + Math.abs(cr * cp) * hy + Math.abs(sp) * hz;
+    // Conservative horizontal radius covering any yaw with this pitch/roll.
+    const horizRadius = Math.max(
+      Math.abs(cr) * hx + Math.abs(sr) * hy,
+      Math.abs(sr * sp) * hx + Math.abs(cr * sp) * hy + Math.abs(cp) * hz,
+    );
+    return { halfHeight, horizRadius };
+  }
+
+  function resolveBronzeOverlaps(items) {
+    if (items.length < 2) return;
+    const pad = bronzeHead ? Math.max(0.25, bronzeHead.height * 0.04) : 0.25;
+    for (let pass = 0; pass < 6; pass++) {
+      let moved = false;
+      for (let i = 0; i < items.length; i++) {
+        const a = items[i];
+        const pa = a.sphere.position;
+        for (let j = i + 1; j < items.length; j++) {
+          const b = items[j];
+          const pb = b.sphere.position;
+          const dy = Math.abs(pa.y - pb.y);
+          if (dy >= a.halfHeight + b.halfHeight) continue;
+          let dx = pb.x - pa.x;
+          let dz = pb.z - pa.z;
+          let dist = Math.hypot(dx, dz);
+          const minDist = a.horizRadius + b.horizRadius + pad;
+          if (dist >= minDist) continue;
+          if (dist < 1e-4) {
+            const ang = (i * 1.618 + j * 2.399) % (Math.PI * 2);
+            dx = Math.cos(ang);
+            dz = Math.sin(ang);
+            dist = 1;
+          }
+          const push = (minDist - dist) * 0.52;
+          const nx = dx / dist;
+          const nz = dz / dist;
+          pa.x -= nx * push;
+          pa.z -= nz * push;
+          pb.x += nx * push;
+          pb.z += nz * push;
+          moved = true;
+        }
+      }
+      if (!moved) break;
+    }
+  }
+
+  function parsePlacement(entry) {
+    if (Array.isArray(entry)) {
+      const [x, z, y, yaw, surface, reach, rawPitch, rawRoll] = entry;
+      const resolvedSurface = typeof surface === 'string' ? surface : (typeof entry.surface === 'string' ? entry.surface : null);
+      const pitch = 0, roll = 0;
+      return {
+        x,
+        z,
+        y: Number.isFinite(y) ? y : 0,
+        yaw: Number.isFinite(yaw) ? Math.round(yaw / (Math.PI / 2)) * (Math.PI / 2) : null,
+        pitch,
+        roll,
+        surface: resolvedSurface,
+        reach: Number.isFinite(reach) && reach > 0 ? reach : 0,
+        tutorialSafe: entry.tutorialSafe !== undefined ? Boolean(entry.tutorialSafe) : resolvedSurface !== 'stall_roof',
+      };
+    }
+    const resolvedSurface = typeof entry?.surface === 'string' ? entry.surface : null;
+    const pitch = 0, roll = 0;
+    return {
+      x: entry?.x ?? 0,
+      z: entry?.z ?? 0,
+      y: Number.isFinite(entry?.y) ? entry.y : 0,
+      yaw: Number.isFinite(entry?.yaw) ? Math.round(entry.yaw / (Math.PI / 2)) * (Math.PI / 2) : null,
+      pitch,
+      roll,
+      surface: resolvedSurface,
+      reach: Number.isFinite(entry?.reach) && entry.reach > 0 ? entry.reach : 0,
+      tutorialSafe: entry?.tutorialSafe !== undefined ? Boolean(entry.tutorialSafe) : resolvedSurface !== 'stall_roof',
+    };
+  }
+
+  function inReach(sphere, position, footHeight, placement = null, halfHeightOverride = null) {
     const distance = Math.hypot(sphere.position.x - position.x, sphere.position.z - position.z);
-    const height = Math.max(0, footHeight - sphere.position.y);
-    const footprintRadius = bronzeHead ? Math.max(1.75, bronzeHead.width / 2) : 1.75;
-    return Math.hypot(Math.max(0, distance - footprintRadius), height) <= radius;
+    const belowGap = Math.max(0, footHeight - sphere.position.y);
+    const halfHeight = halfHeightOverride ?? (bronzeHead ? bronzeHead.height / 2 : radius);
+    const sphereBaseY = sphere.position.y - halfHeight;
+    const standingReach = bronzeHead ? Math.max(24, bronzeHead.height * 2.55) : 24;
+    const aboveGap = placement?.surface === 'stall_roof'
+      ? Math.max(0, sphereBaseY - (footHeight + standingReach))
+      : 0;
+    const baseFootprint = bronzeHead ? Math.max(1.75, bronzeHead.width / 2) : 1.75;
+    const surfaceFootprint = placement?.reach ? Math.min(placement.reach, 9.5) : 0;
+    const footprintRadius = Math.max(baseFootprint, surfaceFootprint);
+    return Math.hypot(Math.max(0, distance - footprintRadius), Math.max(belowGap, aboveGap)) <= radius;
   }
 
   function disposeSharedIfDone() {
@@ -40,17 +151,44 @@ export function createFundPickups(THREE, world, groundLevel, sceneRoot, camera, 
     }
   }
 
-  const batch = (position, footHeight) => positions.slice(0, lots.length - offset).map(([x, z], index) => {
-    const sphere = bronzeHead ? bronzeHead.clone() : new THREE.Mesh(geometry, material);
-    // Keep the sculpture upright; vary only its facing in quarter turns.
-    if (bronzeHead) sphere.rotation.set(0, ((offset + index) % 4) * Math.PI / 2, 0);
-    sphere.position.set(x, groundLevel + (bronzeHead ? bronzeHead.height / 2 + 0.25 : 2), z);
-    world.add(sphere);
-    const label = document.createElement('span');
-    label.className = 'bronze-price';
-    sceneRoot.append(label);
-    return { sphere, label, lot: lots[offset + index], waitingForExit: Boolean(position && inReach(sphere, position, footHeight)) };
-  });
+  const batch = (position, footHeight) => {
+    const items = positions.slice(0, lots.length - offset).map((entry, index) => {
+      const placement = parsePlacement(entry);
+      const sphere = bronzeHead ? bronzeHead.clone() : new THREE.Mesh(geometry, material);
+      if (sphere.rotation) {
+        const yaw = placement.yaw ?? ((offset + index) % 4) * Math.PI / 2;
+        if (typeof sphere.rotation.set === 'function') {
+          sphere.rotation.set(placement.pitch, yaw, placement.roll, 'YXZ');
+        } else {
+          if ('order' in sphere.rotation) sphere.rotation.order = 'YXZ';
+          sphere.rotation.x = placement.pitch;
+          sphere.rotation.y = yaw;
+          sphere.rotation.z = placement.roll;
+        }
+      }
+      const { halfHeight, horizRadius } = computeRotatedBounds(sphere, placement.pitch, placement.roll);
+      const baseOffset = bronzeHead ? halfHeight + (placement.y > 0 ? 0.08 : 0.25) : 2;
+      sphere.position.set(placement.x, groundLevel + placement.y + baseOffset, placement.z);
+      world.add(sphere);
+      const label = document.createElement('span');
+      label.className = 'bronze-price';
+      sceneRoot.append(label);
+      return {
+        sphere,
+        label,
+        lot: lots[offset + index],
+        placement,
+        halfHeight,
+        horizRadius,
+        waitingForExit: false,
+      };
+    });
+    resolveBronzeOverlaps(items);
+    for (const item of items) {
+      item.waitingForExit = Boolean(position && inReach(item.sphere, position, footHeight, item.placement, item.halfHeight));
+    }
+    return items;
+  };
 
   let target, nearby = false;
   let spheres = batch();
@@ -185,7 +323,7 @@ export function createFundPickups(THREE, world, groundLevel, sceneRoot, camera, 
       const dz = sphere.position.z - position.z;
       const distance = Math.hypot(dx, dz);
       // Use the animated soles when jumping or riding above a pickup.
-      const reachable = inReach(sphere, position, footHeight);
+      const reachable = inReach(sphere, position, footHeight, pickup.placement, pickup.halfHeight);
       if (!reachable) pickup.waitingForExit = false;
       if (!reachable || pickup.waitingForExit || !automaticCollection) {
         if (lot.id === target) {
@@ -199,7 +337,7 @@ export function createFundPickups(THREE, world, groundLevel, sceneRoot, camera, 
         if (!near && !label.classList.contains('near')) continue;
         if (near) {
           sphere.getWorldPosition(anchor);
-          anchor.y += (bronzeHead ? bronzeHead.height / 2 : radius) + 0.75;
+          anchor.y += (pickup.halfHeight ?? (bronzeHead ? bronzeHead.height / 2 : radius)) + 0.75;
           anchor.project(camera);
           label.hidden = Math.abs(anchor.z) >= 1 || Math.abs(anchor.x) > 1 || Math.abs(anchor.y) > 1;
           label.style.left = (anchor.x + 1) * 50 + '%';
@@ -280,11 +418,17 @@ export function createFundPickups(THREE, world, groundLevel, sceneRoot, camera, 
   updatePickups.getNearbyCandidates = (position, announcing = '', maxRange = 11.5) => {
     if (!position || !spheres.length) return [];
     const results = [];
+    const halfHeight = bronzeHead ? bronzeHead.height / 2 : radius;
+    const roofVerticalReach = bronzeHead ? Math.max(32, bronzeHead.height * 3.3) : 32;
     for (const pickup of spheres) {
       if (pickup.waitingForExit) continue;
-      const { sphere, lot } = pickup;
+      const { sphere, lot, placement } = pickup;
       const distance = Math.hypot(sphere.position.x - position.x, sphere.position.z - position.z);
       if (distance > maxRange) continue;
+      if (placement?.surface === 'stall_roof' && Number.isFinite(position.y)) {
+        const sphereBaseY = sphere.position.y - (pickup.halfHeight ?? halfHeight);
+        if (sphereBaseY - position.y > roofVerticalReach) continue;
+      }
       results.push({
         id: lot.id,
         lot,
@@ -295,6 +439,7 @@ export function createFundPickups(THREE, world, groundLevel, sceneRoot, camera, 
         worldX: sphere.position.x,
         worldY: sphere.position.y,
         worldZ: sphere.position.z,
+        surface: placement?.surface ?? null,
         distance,
         announced: Boolean(announcing) && lot.id === announcing,
       });
@@ -309,17 +454,20 @@ export function createFundPickups(THREE, world, groundLevel, sceneRoot, camera, 
   updatePickups.removeByCupid = removeByCupid;
   updatePickups.hasLot = id => spheres.some(item => item.lot.id === id);
   updatePickups.getRemovingCount = () => removing.length;
-  updatePickups.getProximityTargets = () => spheres.map(({ sphere, lot }) => ({
+  updatePickups.getProximityTargets = () => spheres.map(({ sphere, lot, placement, halfHeight }) => ({
     id: lot.id, x: sphere.position.x,
-    y: sphere.position.y - (bronzeHead ? bronzeHead.height / 2 : 2),
+    y: sphere.position.y - (bronzeHead ? (halfHeight ?? bronzeHead.height / 2) : 2),
     z: sphere.position.z,
-    reach: (bronzeHead ? Math.max(1.75, bronzeHead.width / 2) : 1.75) + radius,
+    surface: placement?.surface ?? null,
+    reach: Math.max((bronzeHead ? Math.max(1.75, bronzeHead.width / 2) : 1.75) + radius, placement?.reach || 0),
   }));
-  updatePickups.getTargets = (announcing = '') => spheres.filter(({ lot }) => !validIds || valid.has(lot.id)).map(({ sphere, lot }) => ({
+  updatePickups.getTargets = (announcing = '') => spheres.filter(({ lot }) => !validIds || valid.has(lot.id)).map(({ sphere, lot, placement, halfHeight }) => ({
     x: sphere.position.x,
-    y: sphere.position.y - (bronzeHead ? bronzeHead.height / 2 : 2),
+    y: sphere.position.y - (bronzeHead ? (halfHeight ?? bronzeHead.height / 2) : 2),
     z: sphere.position.z,
     id: lot.id,
+    surface: placement?.surface ?? null,
+    tutorialSafe: placement?.tutorialSafe !== false,
     announced: Boolean(announcing) && lot.id === announcing,
   }));
   updatePickups.setVisible = next => {

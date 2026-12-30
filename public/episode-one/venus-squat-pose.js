@@ -11,8 +11,33 @@
 //   root.x -> thigh_stretch.{l,r} -> leg_stretch.{l,r} -> foot.{l,r}
 //   spine_03.x -> thigh_stretch_dupli_001.{l,r} -> leg_stretch_dupli_001.{l,r} -> foot_dupli_001.{l,r}
 
-const SQUAT_ENTER_RATE = 3.8;
-const SQUAT_EXIT_RATE = 12.0;
+const SQUAT_ENTER_DURATION = 0.76;
+const SQUAT_EXIT_DURATION = 0.62;
+const RECLINE_ENTER_DURATION = 0.92;
+const RECLINE_EXIT_DURATION = 0.78;
+const SQUAT_URGENT_EXIT_DURATION = 0.24;
+const BOTTOM_SETTLE_DURATION = 0.34;
+const TOP_SETTLE_DURATION = 0.28;
+
+function clamp01(value) {
+  return value <= 0 ? 0 : value >= 1 ? 1 : value;
+}
+
+function smooth01(value, min, max) {
+  const t = clamp01((value - min) / Math.max(1e-5, max - min));
+  return t * t * (3 - 2 * t);
+}
+
+function quintic01(t) {
+  const s = clamp01(t);
+  return s * s * s * (10 + s * (-15 + 6 * s));
+}
+
+// Controlled hinge start that accelerates gently with gravity into a weighted arrival.
+function easeGravityDrop(t) {
+  const s = clamp01(t);
+  return 0.5 * (s * s * (2.6 - 1.6 * s)) + 0.5 * quintic01(s);
+}
 
 function normalizeBoneName(name) {
   return String(name || '')
@@ -123,8 +148,11 @@ export function createVenusSquatPose(THREE, root, character) {
     return {
       supported: false,
       get blend() { return 0; },
+      get reclining() { return false; },
+      get exiting() { return false; },
       restore() {},
       update() { return 0; },
+      braceOnRoof() {},
       reset() {},
     };
   }
@@ -169,9 +197,13 @@ export function createVenusSquatPose(THREE, root, character) {
   const savedQuadRootPos = new THREE.Vector3();
   let applied = false;
   let blend = 0;
+  let transitionDir = 0;
+  let bottomSettle = 0;
+  let topSettle = 0;
   let swayTime = 0;
   let reclining = false;
   let braceWeight = 0;
+  let braceReclineMix = 0;
   let scanDelay = null;
   let scan = null;
 
@@ -254,9 +286,13 @@ export function createVenusSquatPose(THREE, root, character) {
   function reset() {
     restore();
     blend = 0;
+    transitionDir = 0;
+    bottomSettle = 0;
+    topSettle = 0;
     swayTime = 0;
     reclining = false;
     braceWeight = 0;
+    braceReclineMix = 0;
     scanDelay = null;
     scan = null;
   }
@@ -266,23 +302,58 @@ export function createVenusSquatPose(THREE, root, character) {
     squatting = false,
     reclined = false,
     moving = false,
+    urgent = false,
     depth = 1,
     reducedMotion = false,
   } = {}) {
     const dt = Math.max(0, Math.min(delta, 0.1));
-    const target = squatting ? Math.max(0, Math.min(1, depth)) : 0;
+    const target = squatting ? clamp01(depth) : 0;
+    if (squatting) reclining = reclined && !isQuad && arms.length === 2;
 
+    const prevBlend = blend;
     if (reducedMotion) {
       blend = target;
+      transitionDir = 0;
+      bottomSettle = 0;
+      topSettle = 0;
     } else if (dt > 0) {
-      const rate = target > blend ? SQUAT_ENTER_RATE : SQUAT_EXIT_RATE;
-      blend += (target - blend) * (1 - Math.exp(-rate * dt));
+      if (target > blend + 1e-4) {
+        const enterDuration = reclining ? RECLINE_ENTER_DURATION : SQUAT_ENTER_DURATION;
+        transitionDir = 1;
+        topSettle = 0;
+        blend = Math.min(target, blend + dt / enterDuration);
+        if (blend >= target - 1e-4 && prevBlend < target - 1e-4 && target > 0.5) {
+          blend = target;
+          transitionDir = 0;
+          bottomSettle = 1;
+        }
+      } else if (target < blend - 1e-4) {
+        const exitDuration = urgent
+          ? SQUAT_URGENT_EXIT_DURATION
+          : (reclining ? RECLINE_EXIT_DURATION : SQUAT_EXIT_DURATION);
+        transitionDir = -1;
+        bottomSettle = 0;
+        blend = Math.max(target, blend - dt / exitDuration);
+        if (blend <= target + 1e-4 && prevBlend > target + 1e-4 && target === 0) {
+          blend = 0;
+          transitionDir = 0;
+          topSettle = urgent ? 0 : 1;
+        }
+      } else {
+        blend = target;
+        transitionDir = 0;
+      }
+      if (bottomSettle > 0) bottomSettle = Math.max(0, bottomSettle - dt / BOTTOM_SETTLE_DURATION);
+      if (topSettle > 0) topSettle = Math.max(0, topSettle - dt / TOP_SETTLE_DURATION);
     }
 
-    if (squatting) reclining = reclined && !isQuad && arms.length === 2;
     braceWeight = 0;
-    if (blend < 0.002 && !squatting) {
+    braceReclineMix = 0;
+    if (blend < 0.002 && !squatting && topSettle <= 0.002) {
       blend = 0;
+      transitionDir = 0;
+      bottomSettle = 0;
+      topSettle = 0;
       swayTime = 0;
       reclining = false;
       scanDelay = null;
@@ -290,8 +361,6 @@ export function createVenusSquatPose(THREE, root, character) {
       return 0;
     }
 
-    // Smoothstep weight so entering and standing up from the squat feels weighted and organic.
-    const w = blend * blend * (3 - 2 * blend);
     swayTime += reducedMotion ? 0 : dt;
     const breath = reducedMotion ? 0 : Math.sin(swayTime * 2.1);
     const roadMicro = reducedMotion ? 0 : Math.sin(swayTime * 5.2 + 0.6) * 0.5;
@@ -315,18 +384,105 @@ export function createVenusSquatPose(THREE, root, character) {
       }
     }
 
-    // Slightly ease the leg fold if Venus is actively shuffling on the roof while squatting.
-    const legWeight = moving ? w * 0.72 : w;
-    const armWeight = moving ? w * 0.68 : w;
-
     // Local X = character left/right pitch axis; local Y = character up axis.
     localDir(1, 0, 0, _axis);
     localDir(0, 1, 0, _upAxis);
 
-    // 1. Pelvis tilts gently forward into the squat for a centered base of support.
+    // Subtle damped standing settle right after pushing upright against gravity.
+    if (blend < 0.002 && topSettle > 0.002) {
+      const topBounce = Math.sin(Math.PI * (1 - topSettle) * 1.25) * topSettle * topSettle;
+      if (spine1) {
+        _worldDelta.setFromAxisAngle(_axis, 0.028 * topBounce);
+        rotateBoneWorld(spine1, _worldDelta, 1);
+      }
+      if (spine2) {
+        _worldDelta.setFromAxisAngle(_axis, 0.022 * topBounce);
+        rotateBoneWorld(spine2, _worldDelta, 1);
+      }
+      if (spine3) {
+        _worldDelta.setFromAxisAngle(_axis, -0.020 * topBounce);
+        rotateBoneWorld(spine3, _worldDelta, 1);
+      }
+      if (neck) {
+        _worldDelta.setFromAxisAngle(_axis, -0.018 * topBounce);
+        rotateBoneWorld(neck, _worldDelta, 1);
+      }
+      return 0;
+    }
+
+    // Compute asymmetric gravity-driven phase weights for lowering vs standing up.
+    const exiting = transitionDir < 0;
+    const u = 1 - blend;
+    const bottomBounce = reducedMotion || bottomSettle <= 0
+      ? 0
+      : Math.sin(Math.PI * (1 - bottomSettle) * 1.35) * bottomSettle * bottomSettle;
+
+    let legW;
+    let torsoW;
+    let reclinePoseW = reclining ? 1 : 0;
+    let forwardDrive = 0; // Extra forward torso counterbalance ("nose over toes") under gravity.
+    let depthImpulse = 0; // Extra hip/knee compression at bottom catch or pre-rise quad load.
+    let handPushWeight = 0;
+
+    if (reducedMotion) {
+      legW = blend;
+      torsoW = blend;
+      reclinePoseW = reclining ? blend : 0;
+      handPushWeight = blend;
+    } else if (!exiting) {
+      // Lowering under gravity: controlled hinge -> gravity-assisted drop -> soft catch cushion.
+      legW = easeGravityDrop(blend);
+      const arrivalCatch = transitionDir > 0
+        ? Math.exp(-Math.pow((blend - 0.90) / 0.13, 2)) * smooth01(blend, 0.40, 0.78)
+        : 0;
+      depthImpulse = 0.075 * arrivalCatch + 0.060 * bottomBounce;
+      if (reclining) {
+        // Lower into a crouch first with forward counterbalance and early rear-hand catch,
+        // then lean back into the reclined roof sit once hips are near the surface.
+        reclinePoseW = smooth01(blend, 0.46, 0.98);
+        torsoW = reclinePoseW;
+        forwardDrive = Math.sin(Math.PI * smooth01(blend, 0.02, 0.56)) * 0.22 + 0.045 * bottomBounce;
+        handPushWeight = smooth01(blend, 0.16, 0.54);
+      } else {
+        torsoW = smooth01(blend, 0.00, 0.88);
+        forwardDrive = Math.sin(Math.PI * smooth01(blend, 0.02, 0.86)) * 0.15 + 0.055 * (arrivalCatch + bottomBounce);
+        handPushWeight = smooth01(blend, 0.42, 0.94);
+      }
+    } else if (reclining) {
+      // Rising from roof recline: push off rear hands, pitch torso forward & tuck legs under hips,
+      // then drive upward through the legs against gravity before uncurling upright.
+      reclinePoseW = 1 - smooth01(u, 0.00, 0.46);
+      const riseT = clamp01((u - 0.30) / 0.66);
+      legW = Math.max(0, 1 - quintic01(riseT));
+      torsoW = reclinePoseW;
+      depthImpulse = Math.sin(Math.PI * smooth01(u, 0.12, 0.46)) * 0.06;
+      forwardDrive = Math.sin(Math.PI * smooth01(u, 0.14, 0.90)) * 0.38;
+      handPushWeight = 1 - smooth01(u, 0.42, 0.72);
+    } else {
+      // Standing up from squat: load quads & lean torso forward over toes, push off knees,
+      // drive legs up on a heavy quintic curve while torso uncurls later.
+      const riseT = clamp01(u / 0.96);
+      legW = Math.max(0, 1 - quintic01(riseT));
+      torsoW = 1 - smooth01(u, 0.34, 0.96);
+      depthImpulse = Math.sin(Math.PI * smooth01(u, 0.00, 0.32)) * 0.065;
+      forwardDrive = Math.sin(Math.PI * smooth01(u, 0.00, 0.88)) * 0.28;
+      handPushWeight = 1 - smooth01(u, 0.28, 0.64);
+    }
+
+    const w = legW;
+    // Slightly ease the leg fold if Venus is actively shuffling on the roof while squatting.
+    const moveScale = moving && !exiting ? 0.72 : 1;
+    const armMoveScale = moving && !exiting ? 0.68 : 1;
+    const legWeight = clamp01(legW * moveScale);
+    const armWeight = clamp01(w * armMoveScale);
+
+    // 1. Pelvis tilts forward for gravity counterbalance, or tilts gently back once settled in recline.
     if (hips) {
-      const pelvisPitch = (reclining ? -.10 : isQuad ? 0.08 : 0.14) + 0.014 * breath;
-      _worldDelta.setFromAxisAngle(_axis, pelvisPitch * w);
+      const basePelvis = reclining
+        ? (0.14 * (1 - reclinePoseW) - 0.10 * reclinePoseW)
+        : (isQuad ? 0.08 : 0.14);
+      const pelvisPitch = (basePelvis + 0.014 * breath) * torsoW + forwardDrive * 0.28 + depthImpulse * 0.42;
+      _worldDelta.setFromAxisAngle(_axis, pelvisPitch);
       rotateBoneWorld(hips, _worldDelta, 1);
     }
 
@@ -336,30 +492,44 @@ export function createVenusSquatPose(THREE, root, character) {
       const s = leg.sign;
       if (reclining) {
         const raised = s > 0;
-        localDir(s * .29, raised ? .66 : -.04, raised ? .77 : .97, _targetDir);
-        aimBone(leg.thigh, leg.shin, _targetDir, legWeight);
-        localDir(s * .10, raised ? -.72 : -.04, raised ? .59 : 1, _targetDir);
-        aimBone(leg.shin, leg.foot, _targetDir, legWeight);
-      } else if (leg.group === 'biped') {
-        const thighY = isQuad ? -0.10 : (0.12 - 0.02 * breath + 0.012 * roadMicro);
-        localDir(s * 0.34, thighY, 0.93, _targetDir);
+        // Blend smoothly between grounded crouch (during descent/rise) and asymmetric roof recline.
+        const crouchThighY = 0.12 + depthImpulse * 1.1;
+        const reclineThighX = s * .29, reclineThighY = raised ? .66 : -.04, reclineThighZ = raised ? .77 : .97;
+        const thighX = s * 0.34 + (reclineThighX - s * 0.34) * reclinePoseW;
+        const thighY = crouchThighY + (reclineThighY - crouchThighY) * reclinePoseW;
+        const thighZ = 0.93 + (reclineThighZ - 0.93) * reclinePoseW;
+        localDir(thighX, thighY, thighZ, _targetDir);
         aimBone(leg.thigh, leg.shin, _targetDir, legWeight);
 
-        localDir(s * -0.05, -0.74, -0.67, _targetDir);
+        const crouchShinZ = -0.67 - depthImpulse * 0.9;
+        const reclineShinX = s * .10, reclineShinY = raised ? -.72 : -.04, reclineShinZ = raised ? .59 : 1;
+        const shinX = s * -0.05 + (reclineShinX - s * -0.05) * reclinePoseW;
+        const shinY = -0.74 + (reclineShinY - -0.74) * reclinePoseW;
+        const shinZ = crouchShinZ + (reclineShinZ - crouchShinZ) * reclinePoseW;
+        localDir(shinX, shinY, shinZ, _targetDir);
+        aimBone(leg.shin, leg.foot, _targetDir, legWeight);
+      } else if (leg.group === 'biped') {
+        const thighY = isQuad
+          ? (-0.10 + depthImpulse * 0.85)
+          : (0.12 + depthImpulse * 1.25 - 0.02 * breath + 0.012 * roadMicro);
+        localDir(s * (0.34 + depthImpulse * 0.25), thighY, 0.93, _targetDir);
+        aimBone(leg.thigh, leg.shin, _targetDir, legWeight);
+
+        localDir(s * -0.05, -0.74 + depthImpulse * 0.25, -0.67 - depthImpulse * 0.95, _targetDir);
         aimBone(leg.shin, leg.foot, _targetDir, legWeight);
       } else if (leg.group === 'quadRear') {
         // Quadruped rear legs crouch deep into a predatory roof perch.
-        localDir(s * 0.22, -0.30, 0.92, _targetDir);
+        localDir(s * 0.22, -0.30 + depthImpulse * 0.9, 0.92, _targetDir);
         aimBone(leg.thigh, leg.shin, _targetDir, legWeight);
 
-        localDir(s * -0.04, -0.68, -0.73, _targetDir);
+        localDir(s * -0.04, -0.68, -0.73 - depthImpulse * 0.7, _targetDir);
         aimBone(leg.shin, leg.foot, _targetDir, legWeight);
       } else {
         // Quadruped front legs brace low and wide on the roof.
-        localDir(s * 0.24, -0.42, -0.87, _targetDir);
+        localDir(s * 0.24, -0.42 + depthImpulse * 0.8, -0.87, _targetDir);
         aimBone(leg.thigh, leg.shin, _targetDir, legWeight);
 
-        localDir(s * 0.08, -0.78, 0.62, _targetDir);
+        localDir(s * 0.08, -0.78, 0.62 + depthImpulse * 0.6, _targetDir);
         aimBone(leg.shin, leg.foot, _targetDir, legWeight);
       }
 
@@ -377,30 +547,35 @@ export function createVenusSquatPose(THREE, root, character) {
       }
     }
 
-    // 3. Lean the torso forward cleanly over the planted feet, then counter-pitch neck & head
-    //    so Venus keeps her chin level and eyes scanning the street ahead.
+    // 3. Lean the torso forward cleanly over the planted feet (with extra forward drive during
+    //    lowering/rising against gravity), then counter-pitch neck & head so eyes stay level.
     const spinePitchScale = isQuad ? 0.6 : reclining ? -2.25 : 1;
     const glancePhase = ((swayTime + 1.5) % 6.5 - 4.6) / 1.65;
-    const glance = reclining && !reducedMotion && glancePhase > 0 && glancePhase < 1
+    const glance = reclining && !reducedMotion && reclinePoseW > 0.85 && glancePhase > 0 && glancePhase < 1
       ? Math.sin(Math.PI * glancePhase) ** 2 : 0;
+    const driveSpine1 = forwardDrive * 0.42 + depthImpulse * 0.30;
+    const driveSpine2 = forwardDrive * 0.34 + depthImpulse * 0.22;
+    const driveSpine3 = forwardDrive * 0.24 + depthImpulse * 0.14;
     if (spine1) {
-      _worldDelta.setFromAxisAngle(_axis, (0.12 + 0.01 * breath) * spinePitchScale * w);
+      _worldDelta.setFromAxisAngle(_axis, (0.12 + 0.01 * breath) * spinePitchScale * torsoW + driveSpine1);
       rotateBoneWorld(spine1, _worldDelta, 1);
     }
     if (spine2) {
-      _worldDelta.setFromAxisAngle(_axis, (0.10 + 0.008 * breath) * spinePitchScale * w);
+      _worldDelta.setFromAxisAngle(_axis, (0.10 + 0.008 * breath) * spinePitchScale * torsoW + driveSpine2);
       rotateBoneWorld(spine2, _worldDelta, 1);
     }
     if (spine3) {
-      _worldDelta.setFromAxisAngle(_axis, (0.08 - 0.008 * breath) * spinePitchScale * w);
+      _worldDelta.setFromAxisAngle(_axis, (0.08 - 0.008 * breath) * spinePitchScale * torsoW + driveSpine3);
       rotateBoneWorld(spine3, _worldDelta, 1);
     }
     if (neck) {
-      _worldDelta.setFromAxisAngle(_axis, (reclining ? -.10 - .18 * glance : -0.22 * spinePitchScale) * w);
+      const baseNeck = reclining ? (-0.10 - 0.18 * glance) * reclinePoseW : -0.22 * spinePitchScale * torsoW;
+      _worldDelta.setFromAxisAngle(_axis, baseNeck - forwardDrive * 0.55 - depthImpulse * 0.28);
       rotateBoneWorld(neck, _worldDelta, 1);
     }
     if (head) {
-      _worldDelta.setFromAxisAngle(_axis, (reclining ? -.04 - .21 * glance : -0.18 * spinePitchScale) * w);
+      const baseHead = reclining ? (-0.04 - 0.21 * glance) * reclinePoseW : -0.18 * spinePitchScale * torsoW;
+      _worldDelta.setFromAxisAngle(_axis, baseHead - forwardDrive * 0.45 - depthImpulse * 0.20);
       rotateBoneWorld(head, _worldDelta, 1);
     }
 
@@ -411,16 +586,35 @@ export function createVenusSquatPose(THREE, root, character) {
       scanDelay = null;
     }
 
-    if (!isQuad) braceWeight = armWeight;
-    if (reclining) return w;
+    if (!isQuad) {
+      braceWeight = clamp01(handPushWeight * armMoveScale);
+      braceReclineMix = reclining ? 1 : 0;
+    }
+    if (reclining) {
+      // During initial stand-up release or early crouch before hands touch the roof,
+      // add light natural arm counterbalance so arms never pop between idle and braced IK.
+      const balanceArm = clamp01((1 - handPushWeight) * Math.sin(Math.PI * blend)) * 0.55;
+      if (balanceArm > 0.01) {
+        for (const arm of arms) {
+          const s = arm.sign;
+          localDir(s * 0.34, -0.78, 0.38, _targetDir);
+          aimBone(arm.upper, arm.lower, _targetDir, balanceArm);
+          localDir(s * 0.08, -0.42, 0.88, _targetDir);
+          aimBone(arm.lower, arm.hand, _targetDir, balanceArm);
+        }
+      }
+      return w;
+    }
 
-    // 4. Athletic balanced arm stance: elbows braced outside the knees, forearms forward.
+    // 4. Athletic balanced arm stance: reach slightly forward/outward during lowering & rising
+    //    to counterbalance center of mass, then settle elbows cleanly outside the knees.
+    const swingOut = Math.sin(Math.PI * blend) * (exiting ? 0.22 : 0.14);
     for (const arm of arms) {
       const s = arm.sign;
-      localDir(s * 0.42, -0.72 + 0.02 * breath, 0.55, _targetDir);
+      localDir(s * (0.42 + swingOut * 0.6), -0.72 + 0.02 * breath + depthImpulse * 0.2, 0.55 + swingOut, _targetDir);
       aimBone(arm.upper, arm.lower, _targetDir, armWeight);
 
-      localDir(s * -0.05, -0.24 + 0.015 * breath, 0.97, _targetDir);
+      localDir(s * -0.05, -0.24 + 0.015 * breath - swingOut * 0.3, 0.97, _targetDir);
       aimBone(arm.lower, arm.hand, _targetDir, armWeight);
     }
 
@@ -441,7 +635,7 @@ export function createVenusSquatPose(THREE, root, character) {
       if (Math.min(upper, lower) < .001) continue;
       const span = upper + lower;
       let target;
-      if (reclining) {
+      if (braceReclineMix > 0.5) {
         target = new THREE.Vector3(arm.sign * span * .78, span * .10, -span * .57)
           .applyQuaternion(_frame).add(origin);
       } else {
@@ -467,7 +661,7 @@ export function createVenusSquatPose(THREE, root, character) {
       const wristTarget = shoulder.clone().addScaledVector(line, distance);
       aimBone(arm.lower, arm.hand, wristTarget.sub(elbowNow).normalize(), braceWeight);
       if (arm.finger) {
-        localDir(arm.sign * (reclining ? .45 : .08), reclining ? -.13 : -.24, .9, _targetDir);
+        localDir(arm.sign * (braceReclineMix > 0.5 ? .45 : .08), braceReclineMix > 0.5 ? -.13 : -.24, .9, _targetDir);
         aimBone(arm.hand, arm.finger, _targetDir, braceWeight);
       }
     }
@@ -476,6 +670,8 @@ export function createVenusSquatPose(THREE, root, character) {
   return {
     supported,
     get blend() { return blend; },
+    get reclining() { return reclining; },
+    get exiting() { return transitionDir < 0; },
     restore,
     update,
     braceOnRoof,
