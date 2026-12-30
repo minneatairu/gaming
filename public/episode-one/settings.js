@@ -38,7 +38,7 @@ export function setupSettings(settings, apply, pause, callbacks = {}) {
   }
 
   function openPause({ selectAbout = false } = {}) {
-    if (!simplePause || dialog.open || simplePause.open) return;
+    if (!simplePause || dialog.open || simplePause.open || callbacks.isInterventionActive?.()) return;
     returnToPause = false;
     simplePause.showModal();
     pause(true);
@@ -88,6 +88,7 @@ export function setupSettings(settings, apply, pause, callbacks = {}) {
   }
 
   function openSection(section = 'MAP', { focus = true, fromPause = false } = {}) {
+    if (callbacks.isInterventionActive?.()) return;
     if (simplePause?.open) {
       pauseGamepadPoller.stop();
       simplePause.close();

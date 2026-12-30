@@ -27,12 +27,12 @@ import { createHeelClick } from '/episode-one/heel-click.js?v=foot-contacts-v2';
 import { createCastLighting } from '/episode-one/cast-lighting.js';
 import { createPopulation } from '/episode-one/population.js?v=hud-hierarchy-v1';
 import { readPreferences, volume } from '/episode-one/preferences.js?v=nepa';
-import { setupSettings } from '/episode-one/settings.js?v=centered-pause-v2';
+import { setupSettings } from '/episode-one/settings.js?v=cupid-intervention-v3';
 import { separateCupids } from '/episode-one/cupid-collisions.js?v=street';
 import { createFundPickups } from '/episode-one/fund-pickups.js?v=proximity-label-v1';
 import { loadBronzeHead } from '/episode-one/bronze-head.js?v=1';
 import { createRB2Proximity } from '/episode-one/rb2-proximity.js?v=1';
-import { createCupidDenialCinematic } from '/episode-one/cupid-denial-cinematic.js?v=1';
+import { createCupidDenialCinematic } from '/episode-one/cupid-denial-cinematic.js?v=2';
 import { characterShadow } from '/episode-one/character-shadow.js';
 import { createMetalEnvironment, addCupidLighting, applySceneToneMapping, DESKTOP_GROUND_LEVEL } from '/episode-one/scene-look.js?v=nepa-fill';
 import { createIdiaShadowFollow } from '/episode-one/idia-shadow-follow.js?v=20261018';
@@ -353,6 +353,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
         const GROUND_LEVEL = DESKTOP_GROUND_LEVEL;
         let updateFundPickups;
         let denialCinematic;
+        let denialTimeExpired = false;
         let auctionLots;
         let auctionChances;
         let gameOver = false;
@@ -420,6 +421,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
         function maybeAdvanceAuctionRound() {
             if (
                 tutorial.suspended ||
+                denialCinematic?.active ||
                 roundAdvancePending ||
                 exploring ||
                 gameOver ||
@@ -519,6 +521,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
         function handleCupidCollectBronze({ ballId, cupidId } = {}) {
             if (
                 tutorial.suspended ||
+                denialCinematic?.active ||
                 !ballId ||
                 !auctionChances ||
                 exploring ||
@@ -1823,7 +1826,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
         const guards = [];
         const guardsById = [];
         denialCinematic = createCupidDenialCinematic({
-            THREE, sceneRoot: document.getElementById('cupid-denial-layer'), camera, controls, street, guards,
+            THREE, scene, sceneRoot: document.getElementById('cupid-denial-layer'), camera, controls,
             audio: () => ({ context: audioCtx, output: masterGainNode, enabled: globalVolume > 0 && !isPaused && !document.hidden }),
             onReturn: () => idiaPlayer.clearInput(),
         });
@@ -3333,6 +3336,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
                 (allowTutorial || !tutorial.suspended || tutorial.snapshot.revealedHud.includes('minimap')) &&
                 !introCinematic?.active &&
                 !bblCinematic?.active &&
+                !denialCinematic?.active &&
                 !gameOver &&
                 episodeStartedAt !== null &&
                 sceneEntry.getAttribute('aria-hidden') !== 'true' &&
@@ -3447,6 +3451,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
             return Boolean(
                 settingsController &&
                 !settingsController.isPauseOpen() &&
+                !denialCinematic?.active &&
                 !isPaused &&
                 !document.body.hasAttribute('data-episode-screenshot') &&
                 canOpenTacticalMap({ allowTutorial: true })
@@ -4433,9 +4438,19 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
             }
             if (streetAudio && (sceneEntry.getAttribute('aria-hidden') === 'true' && !briefingAudio() && !(typeof introCinematic !== 'undefined' && introCinematic?.active))) stopStreetAudio();
             if (denialCinematic?.active) {
-                const delta = Math.min(clock.getDelta(), 0.1);
+                const delta = clock.getDelta();
                 if (document.hidden) return;
-                if (!isPaused && !isInfoModalOpen()) denialCinematic.update(delta);
+                const cinematicTime = denialCinematic.update(delta);
+                const missionDelta = tutorial.missionDelta(cinematicTime);
+                sceneTime += missionDelta;
+                if (chapterTimer.advance(missionDelta, () => playClockTick())) denialTimeExpired = true;
+                updateEpisodeTimecode();
+                if (!denialCinematic.active && denialTimeExpired) {
+                    denialTimeExpired = false;
+                    endGameplay('time');
+                    return;
+                }
+                if (!denialCinematic.active) maybeAdvanceAuctionRound();
                 renderEpisodeFrame();
                 return;
             }
@@ -5031,6 +5046,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
                 // Keep Start button edge state latched until released after resuming.
                 prevPausePadPressed = true;
             },
+            isInterventionActive: () => Boolean(denialCinematic?.active),
             onRestartChapter: () => {
                 const url = new URL(window.location.href);
                 if (auctionLots.length) {
