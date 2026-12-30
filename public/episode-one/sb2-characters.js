@@ -1107,6 +1107,7 @@ export function createSb2Ensemble({
       setTransformed: transformed => setBblForm(transformed ? 'Q' : 'B'),
       setAnimation,
       setMotorcyclePose,
+      leaveMotorcycle() { clearRidePose(); setAnimation('walk', { timeScale: 1.8 }); },
       lookFromMotorcycle: (target, weight) => restoreRidePose?.lookAt?.(target, weight),
       stuntOnMotorcycle: (...args) => restoreRidePose?.stunt?.(...args),
       getMotorcycleLegLength,

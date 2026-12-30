@@ -53,7 +53,7 @@ export function createHighValueExtraction(onChange = () => {}) {
       return true;
     },
     catch(id) {
-      if (!carried || carried.id !== id || status !== 'airborne') return false;
+      if (!carried || carried.id !== id || !['airborne', 'dropped'].includes(status)) return false;
       status = 'caught-awaiting-transfer';
       publish();
       return true;
