@@ -191,13 +191,18 @@ test('streetlight ground pool and downward cone builders produce valid static me
   assert.ok(minY >= 0.10 && minY <= 0.30, `Cone should reach down into the ground pool, got minY=${minY}`);
   assert.match(streetSource, /float horizNdv=/, 'Mode 18 should use horizontal radial normal for upward-angled camera visibility');
 
-  // Verify streetLightPools draws before streetShadows so shadows carve through light pools, and giant 1.55 halo is gone
+  // Verify streetLightPools draws before streetShadows, both draw before depth-only ground (zero Z-fighting), and giant 1.55 halo is gone
   const poolsDrawIdx = streetSource.indexOf('draw(streetLightPools, 17)');
   const shadowsDrawIdx = streetSource.indexOf('draw(streetShadows, 5)');
+  const groundDepthIdx = streetSource.indexOf('draw(ground, 7)');
   assert.ok(poolsDrawIdx > 0 && shadowsDrawIdx > poolsDrawIdx, 'streetLightPools must render before streetShadows');
+  assert.ok(groundDepthIdx > shadowsDrawIdx, 'Flat floor pools and shadows must draw with depth test off before depth-only ground');
+  assert.match(streetSource, /mode!=17&&mode!=18&&mode!=19/, 'Floor light pools, cones, and neon auras must be excluded from camera-occlusion Bayer dither');
   assert.match(streetSource, /draw\(streetLightCones, 18\)/);
   assert.match(streetSource, /draw\(neonSignGlows, 19\)/);
   assert.doesNotMatch(streetSource, /for \(const p of lamps\) a\.push\(\{[^}]*r:\s*1\.55/, 'Giant 1.55m circular streetlight halo must be removed');
+  assert.doesNotMatch(streetSource, /gl\.blendFunc\(gl\.SRC_ALPHA,\s*gl\.ONE\)/, 'Sky-overlapping additive passes must use blendFuncSeparate to keep premultiplied alpha valid');
+  assert.equal((streetSource.match(/gl\.blendFuncSeparate\(gl\.SRC_ALPHA,\s*gl\.ONE,\s*gl\.ONE,\s*gl\.ONE\)/g) || []).length, 3);
 });
 
 test('headlight disks supply radial UVs, halos use elliptical glare, and static street shadows draw in one batch', () => {

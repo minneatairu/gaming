@@ -2002,7 +2002,7 @@ export function createIntroCinematic({
         }
       });
     }
-    if (!departuresOnly && briefingMembersReady) ensemble?.update?.(delta);
+    if (briefingMembersReady && (!departuresOnly || active)) ensemble?.update?.(delta);
   }
 
   function evaluateBriefing(delta) {

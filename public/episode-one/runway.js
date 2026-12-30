@@ -3,10 +3,15 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { loadPlayerAsset, createPlayerPreparer, leopardMaterial } from './idia-player.js?v=walker-leopard';
 import { applyIdiaSilver } from './idia-fits.js?v=q-materials';
-import { createIdiaMetalGlints, shoeMeshes } from './idia-metal-glints.js?v=shoe-flares-v1';
+import { createIdiaMetalGlints, getSb2MemberGlintProfile, getSharedStarGlintLengthTextures, shoeMeshes } from './idia-metal-glints.js?v=runway-shoe-flares-v2';
 import { createCastLighting } from './cast-lighting.js';
 import { readPreferences } from './preferences.js';
-import { addCupidLighting, applySceneToneMapping, createMetalEnvironment } from './scene-look.js?v=runway';
+import { addCupidLighting, applySceneToneMapping, createMetalEnvironment } from './scene-look.js?v=revert-char-lighting-v1';
+
+const WALK_SPEED_SCALE = 1;
+const WALK_TRAVEL_SPEED = 6.5 * WALK_SPEED_SCALE;
+const EXIT_SPEED_SCALE = 1;
+const EXIT_TRAVEL_SPEED = 6.5 * EXIT_SPEED_SCALE;
 
 export async function loadRunway() {
     const decoder = new DRACOLoader();
@@ -27,13 +32,62 @@ export async function loadRunway() {
     const silver = new THREE.MeshStandardMaterial({ fog: false });
     applyIdiaSilver(silver, silverEnvMap);
     const shoes = shoeMeshes(player);
+    if (!shoes.length) {
+        player.visual.traverseVisible(node => {
+            if (!node.isMesh) return;
+            const mats = Array.isArray(node.material) ? node.material : [node.material];
+            if (mats.some(mat => mat?.userData?.isGolden)) shoes.push(node);
+        });
+    }
     for (const shoe of shoes) shoe.material = silver;
     const scene = new THREE.Scene();
     const root = new THREE.Group();
     root.add(player.visual);
+    const venusProfile = getSb2MemberGlintProfile('sb2-venus');
+    const shoeA = shoes.length >= 2 ? shoes.filter((_, i) => i % 2 === 0) : shoes;
+    const shoeB = shoes.length >= 2 ? shoes.filter((_, i) => i % 2 === 1) : shoes;
+    const starLengthTextures = getSharedStarGlintLengthTextures(THREE);
+    const shoeSlots = shoes.length ? [
+        { kind: 'shoes', meshes: shoeA, zone: 'lower', durationScale: 1.15, rotationOffset: -0.14, depthTest: false, burstPriority: true },
+        { kind: 'shoes', meshes: shoeB, zone: 'lower', durationScale: 1.12, rotationOffset: 0.16, depthTest: false, burstPriority: true },
+        { kind: 'shoes', meshes: shoeA, zone: 'upper', durationScale: 1.0, rotationOffset: 0.24, depthTest: false, burstPriority: true },
+        { kind: 'shoes', meshes: shoeB, zone: 'upper', durationScale: 1.04, rotationOffset: -0.22, depthTest: false, burstPriority: true },
+        { kind: 'shoes', meshes: shoeA, zone: 'left', durationScale: 0.94, rotationOffset: 0.08, depthTest: false },
+        { kind: 'shoes', meshes: shoeB, zone: 'right', durationScale: 0.96, rotationOffset: -0.1, depthTest: false },
+        { kind: 'shoes', meshes: shoeA, zone: 'right', durationScale: 0.88, rotationOffset: -0.26, depthTest: false },
+        { kind: 'shoes', meshes: shoeB, zone: 'left', durationScale: 0.9, rotationOffset: 0.28, depthTest: false },
+        { kind: 'shoes', meshes: shoeA, zone: 'any', durationScale: 0.84, rotationOffset: 0.18, depthTest: false },
+        { kind: 'shoes', meshes: shoeB, zone: 'any', durationScale: 0.86, rotationOffset: -0.18, depthTest: false },
+        { kind: 'shoes', meshes: shoeA, zone: 'lower', durationScale: 0.78, rotationOffset: -0.06, depthTest: false },
+        { kind: 'shoes', meshes: shoeB, zone: 'upper', durationScale: 0.8, rotationOffset: 0.12, depthTest: false },
+    ] : null;
     const shoeGlints = shoes.length ? createIdiaMetalGlints({
-        THREE, root, meshes: shoes, count: 4, renderOrder: 6, depthTest: false,
-        minSize: player.height * 0.42, sizeVariation: player.height * 0.2,
+        THREE,
+        root,
+        meshes: shoes,
+        slots: shoeSlots,
+        count: shoeSlots.length,
+        renderOrder: 6,
+        depthTest: false,
+        transparentCanvas: true,
+        preserveRayWidth: true,
+        textures: starLengthTextures,
+        minSize: player.height * venusProfile.minSizeRatio * 0.96,
+        sizeVariation: 0,
+        burstIntervalMin: 0.75,
+        burstIntervalMax: 1.65,
+        burstMin: 4,
+        burstMax: 7,
+        wakeCount: 6,
+        wakeStagger: 0.08,
+        cooldownMin: 0.14,
+        cooldownMax: 0.62,
+        durationMin: 0.72,
+        durationMax: 1.48,
+        rotationBase: venusProfile.rotationBase,
+        rotationSpread: venusProfile.rotationSpread,
+        spinRate: venusProfile.spinRate * 1.25,
+        sizePulse: 0,
     }) : null;
     scene.add(root);
     addCupidLighting(THREE, scene, { groundLevel: 0 });
@@ -90,7 +144,7 @@ export async function loadRunway() {
         player.walk?.play();
         player.mixer.update(0.15);
         resize();
-        if (reduced) shoeGlints?.update(0.3, 0.7);
+        if (reduced) shoeGlints?.update(0.35, 1.0, null, camera);
         observer = new ResizeObserver(resize);
         observer.observe(canvas);
         walkOff = done => {
@@ -105,7 +159,7 @@ export async function loadRunway() {
         renderer.setAnimationLoop(() => {
             const dt = Math.min(clock.getDelta(), 1 / 30);
             const previousFoot = duration && foot();
-            player.mixer.update(dt);
+            player.mixer.update(dt * (exit ? EXIT_SPEED_SCALE : WALK_SPEED_SCALE));
             if (duration) {
                 const strike = foot() !== previousFoot;
                 if (strike && Math.abs(root.position.x) <= camera.right) step();
@@ -114,7 +168,7 @@ export async function loadRunway() {
                 const yaw = exit.direction * Math.PI / 2;
                 const turn = yaw - root.rotation.y;
                 root.rotation.y += Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-10 * dt));
-                root.position.x += exit.direction * dt * 6.5;
+                root.position.x += exit.direction * dt * EXIT_TRAVEL_SPEED;
                 // Give the trailing shoe and leg generous room to clear the camera before hiding.
                 if (exit.direction * root.position.x > camera.right + player.height * .65) {
                     draw();
@@ -123,10 +177,10 @@ export async function loadRunway() {
                     return;
                 }
             } else {
-                phase = (phase + dt * 6.5 / passLength) % 2;
+                phase = (phase + dt * WALK_TRAVEL_SPEED / passLength) % 2;
                 positionWalker(camera.right);
             }
-            shoeGlints?.update(dt, 0.85);
+            shoeGlints?.update(dt, 1.12, null, camera);
             draw();
         });
     }

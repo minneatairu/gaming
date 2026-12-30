@@ -7,7 +7,7 @@ import { createGumAudio } from '/episode-one/gum-audio.js?v=realistic-pop-only';
 import { createBblCinematic } from '/episode-one/bbl-cinematic.js?v=realistic-door-v1';
 import { createClinicDoor } from '/episode-one/clinic-door.js?v=quadrupedal-clinic-v1';
 import { playClinicDoorSound } from '/episode-one/clinic-door-audio.js?v=realistic-door-v1';
-import { createIntroCinematic } from '/episode-one/intro-cinematic.js?v=motorcycle-collision-v2';
+import { createIntroCinematic } from '/episode-one/intro-cinematic.js?v=society-jewelry-flares-v1';
 import { createCinematicLook } from '/episode-one/cinematic-look.js?v=no-look-lab-v1';
 import { createBriefingMotorcycle, poseMotorcycleRider, MOTORCYCLE_CAPACITY } from '/episode-one/briefing-motorcycle.js?v=phase-2b';
 import { createAuctionChances } from '/episode-one/auction-chances.js?v=sb2-phase4a-v1';
@@ -20,7 +20,7 @@ import { createCupidEncirclementAudio } from '/episode-one/cupid-encirclement-au
 import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js?v=powered-intro-v1';
 import { createStreetAudio } from '/episode-one/street-audio.js';
 import { publishRestitutionPaPose } from '/episode-one/restitution-pa-audio.js?v=restitution-pa-v1';
-import { createIgunStreet } from '/episode-one/igun-street.js?v=streetlight-cones-v2';
+import { createIgunStreet } from '/episode-one/igun-street.js?v=balanced-contrast-v1';
 import { attachMinimapCartography, computeWaypointEdgeIndicator } from '/episode-one/minimap-cartography.js?v=font-restored-v1';
 import { createTacticalMap } from '/episode-one/tactical-map.js?v=phase-2b';
 import { createHeelClick } from '/episode-one/heel-click.js?v=foot-contacts-v2';
@@ -37,19 +37,19 @@ import { loadBronzeHead } from '/episode-one/bronze-head.js?v=1';
 import { createRB2Proximity } from '/episode-one/rb2-proximity.js?v=bounded-routes-v1';
 import { createCupidDenialCinematic } from '/episode-one/cupid-denial-cinematic.js?v=2';
 import { characterShadow } from '/episode-one/character-shadow.js';
-import { createMetalEnvironment, addCupidLighting, applySceneToneMapping, DESKTOP_GROUND_LEVEL } from '/episode-one/scene-look.js?v=default-v1';
+import { createMetalEnvironment, addCupidLighting, applySceneToneMapping, DESKTOP_GROUND_LEVEL } from '/episode-one/scene-look.js?v=revert-char-lighting-v1';
 import { createIdiaShadowFollow } from '/episode-one/idia-shadow-follow.js?v=lightweight-shadows-v1';
 import { createCupidFinishes, finishCupidMesh, chooseCupidColor, chooseOrangeCupidCount } from '/episode-one/cast.js?v=chameleon-cupid-color-v1';
 import { createStylePreview } from '/episode-one/style-preview.js?v=orbit-hint-v1';
 import { createVenusStyle } from '/episode-one/venus-style.js?v=compact-panel-v2';
 import { createPlayerMenu } from '/episode-one/player-menu.js?v=unified-menu-v1';
-import { createIdiaPlayer, MODEL_URL, Q_MODEL_URL } from '/episode-one/idia-player.js?v=gravity-sit-stand-v1';
+import { createIdiaPlayer, MODEL_URL, Q_MODEL_URL } from '/episode-one/idia-player.js?v=necklace-model002-v1';
 import { createInteractionPromptController } from '/episode-one/interaction-prompts.js?v=phase-2b';
 import { createStarredBronzesStore, starIconSvg, resolveBronzeThumbnail } from '/episode-one/starred-bronzes.js?v=starred-bronzes-v1';
-import { sb2ColorPresets } from '/episode-one/sb2-presets.js?v=sb2-characters-v1';
-import { createSharedCharacterAssetStore, createSb2Ensemble } from '/episode-one/sb2-characters.js?v=bike-uturn-arch-v1';
-import { createSb2PortraitCache } from '/episode-one/sb2-portraits.js?v=sb2-cinematic-v1';
-import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-characters-v1';
+import { sb2ColorPresets } from '/episode-one/sb2-presets.js?v=necklace-model002-v1';
+import { createSharedCharacterAssetStore, createSb2Ensemble } from '/episode-one/sb2-characters.js?v=necklace-model002-v1';
+import { createSb2PortraitCache } from '/episode-one/sb2-portraits.js?v=necklace-model002-v1';
+import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-model002-v1';
 
         import * as THREE from 'three';
         import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -1054,6 +1054,8 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
                         extractionRiderEnsemble = createSb2Ensemble({
                             THREE, world: rotatingWorld, assetStore: sharedCharacterAssets,
                             silverEnvMap, colorRegistry: sb2ColorPresets,
+                            lightAt: pos => street.lightAt?.(pos) ?? null,
+                            glintsEnabled: () => settings.visuals && !settings.reduced,
                         });
                     } catch (error) {
                         console.error('Extraction motorcycle setup failed', error);
@@ -1081,6 +1083,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
                 moveExtractionRig(extractionMotorcycle, extractionRiders, pose, delta, dynamics);
                 extractionBikePitch = dynamics.pitch;
                 extractionBikeSpeed = dynamics.speed;
+                if (extractionRidersReady) extractionRiderEnsemble?.update?.(delta);
             }
             camera.updateMatrixWorld();
             extractionFrustum.setFromProjectionMatrix(
@@ -1090,6 +1093,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
                 const departurePose = street.extractionMotorcyclePose(departure.vehicle);
                 if (!departurePose) continue;
                 moveExtractionRig(departure.bike, departure.riders, departurePose, delta, departure);
+                departure.ensemble?.update?.(delta);
                 extractionViewSphere.center.set(departurePose.x, departurePose.y + street.scale * .75, departurePose.z);
                 if (!departurePose.exitReached || extractionFrustum.intersectsSphere(extractionViewSphere)) continue;
                 departure.handover?.reset();
@@ -1277,11 +1281,14 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
                 color: 0x000000,
                 opacity: 0.54,
                 transparent: true,
-                depthWrite: false
+                depthWrite: false,
+                polygonOffset: true,
+                polygonOffsetFactor: -2,
+                polygonOffsetUnits: -2,
             })
         );
         shadowPlane.rotation.x = -Math.PI / 2;
-        shadowPlane.position.y = GROUND_LEVEL + 0.015;
+        shadowPlane.position.y = GROUND_LEVEL + 0.04;
         shadowPlane.receiveShadow = true;
         shadowPlane.renderOrder = 1;
         rotatingWorld.add(shadowPlane);
@@ -2990,7 +2997,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
                 const alphaBlend = 1 - Math.exp(-shadowFrameDt * 6);
                 shadowPlane.material.opacity += (shadowLight.opacity - shadowPlane.material.opacity) * alphaBlend;
             }
-            shadowPlane.position.set(shadowCenter?.x ?? 0, GROUND_LEVEL + 0.015, shadowCenter?.z ?? 0);
+            shadowPlane.position.set(shadowCenter?.x ?? 0, GROUND_LEVEL + 0.04, shadowCenter?.z ?? 0);
             updateCharacterContactShadows(shadowCenter ?? null, shadowLight?.opacity ?? shadowPlane.material.opacity);
             const rosterPortrait = sceneRoot.classList.contains('cupid-roster-portrait');
             const focused = rosterPortrait;
@@ -3193,6 +3200,8 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
                 sb2GroundProbe.set(x, GROUND_LEVEL, z);
                 return GROUND_LEVEL + street.elevation(sb2GroundProbe);
             },
+            lightAt: pos => street.lightAt?.(pos) ?? null,
+            glintsEnabled: () => settings.visuals && !settings.reduced,
         });
         const sb2PortraitCache = createSb2PortraitCache({
             THREE,
@@ -3348,36 +3357,27 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
                 });
             }
 
-            // 1. Posters, gate inscriptions, and moving vehicle rear-window lettering.
-            // Vehicle inscriptions use intentional focus-based activation (750ms camera dwell,
-            // centered prioritization, and automatic suppression by higher-priority gameplay actions).
+            // 1. Posters and gate inscriptions (vehicle rear decals are already directly readable).
             const signEntries = visibleSignCandidates.length
                 ? visibleSignCandidates
                 : (visibleSign ? [{ sign: visibleSign }] : []);
             for (const { sign } of signEntries) {
-                if (!sign?.point) continue;
+                if (!sign?.point || sign.vehicle) continue;
                 const [sx, sy, sz] = sign.point;
                 const wx = sx * street.scale;
-                const focusY = GROUND_LEVEL + sy * street.scale;
-                const wy = GROUND_LEVEL + (sy + (sign.vehicle ? 0.55 : 0.72)) * street.scale;
+                const wy = GROUND_LEVEL + (sy + 0.72) * street.scale;
                 const wz = (street.entranceZ - sz) * street.scale;
-                const isVehicleInscription = Boolean(sign.vehicle);
-                const isPoster = Boolean(sign.image && !isVehicleInscription);
+                const isPoster = Boolean(sign.image);
                 candidates.push({
-                    id: isVehicleInscription
-                        ? `sign-vehicle-${sign.vehicle.type}-${sign.vehicle.index}`
-                        : `sign-${sign.title}`,
+                    id: `sign-${sign.title}`,
                     kind: isPoster ? 'poster' : 'inscription',
                     key: 'R',
                     label: isPoster ? 'Read Poster' : 'Read Inscription',
                     position: { x: wx, y: wy, z: wz },
-                    focusPosition: isVehicleInscription ? { x: wx, y: focusY, z: wz } : null,
                     distance: Math.hypot(wx - actorPos.x, wz - actorPos.z),
                     range: (sign.range || 16) * street.scale,
                     alreadyCleared: true,
-                    priority: isVehicleInscription ? 0.05 : 0.45,
-                    focusDwellMs: isVehicleInscription ? 750 : 0,
-                    focusRadius: isVehicleInscription ? 0.36 : 0,
+                    priority: 0.45,
                     onTrigger: () => {
                         if (openReadableSign(sign)) {
                             behaviorCoach.record('readSign');
@@ -3474,33 +3474,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
                 }
             }
 
-            // 4. Hovered CUPID or Venus character stats prompt (when orbit inspection is active).
-            const canReadStats = settings.hints && !isPaused && activeCupidCardGuardId === null &&
-                !idiaIdCamera && !isInfoModalOpen() && controls.enabled;
-            if (canReadStats && hoveredCharacter !== null) {
-                const hoveringVenus = hoveredCharacter === idiaCharacter;
-                const model = hoveringVenus ? idiaPlayer.visibleModel : guardsById[hoveredCharacter]?.model;
-                if (model?.visible) {
-                    const pos = model.position;
-                    candidates.push({
-                        id: hoveringVenus ? 'character-venus' : `character-cupid-${hoveredCharacter}`,
-                        kind: 'character',
-                        key: 'Click',
-                        label: 'Read Stats',
-                        position: {
-                            x: pos.x,
-                            y: pos.y + (hoveringVenus ? idiaPlayer.height + 1.2 : 11.2),
-                            z: pos.z,
-                        },
-                        distance: Math.hypot(pos.x - actorPos.x, pos.z - actorPos.z),
-                        range: 120,
-                        alreadyCleared: true,
-                        priority: 0.68,
-                    });
-                }
-            }
-
-            // 5. Extensible providers for future interactive world objects (e.g., power-up pickups).
+            // 4. Extensible providers for future interactive world objects (e.g., power-up pickups).
             for (const provide of extraInteractionProviders) {
                 const items = provide(actorPos);
                 if (Array.isArray(items)) candidates.push(...items);
@@ -5308,7 +5282,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
 
         function setHoveredCharacter(character) {
             hoveredCharacter = character;
-            sceneCanvas.style.cursor = typeof character === 'number' || character === idiaCharacter || character?.isGroup ? 'pointer' : '';
+            sceneCanvas.style.cursor = character?.isGroup ? 'pointer' : '';
         }
 
         sceneCanvas.addEventListener('pointerdown', (event) => {
@@ -5378,6 +5352,8 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
             cupidRaycaster.setFromCamera(cupidPointer, camera);
             for (const hit of cupidRaycaster.intersectObjects([...meshOwners.keys()], false)) {
                 const owner = meshOwners.get(hit.object);
+                // Clicking or hovering directly on Venus or a Cupid triggers nothing (and blocks click-through to signs behind them).
+                if (owner === idiaCharacter || typeof owner === 'number') return null;
                 const passenger = collectionPassengers.find(({ model }) => model === owner);
                 if (passenger) {
                     const facing = new THREE.Vector3(0, 0, 1).applyQuaternion(owner.quaternion);
@@ -5477,11 +5453,6 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
                 inspectBusPassenger(passenger);
             } else if (owner?.isGroup) {
                 inspectCashStack(owner);
-            } else if (owner === idiaCharacter) {
-                openIdiaIdCard();
-                playSelectionSound();
-            } else if (typeof owner === 'number') {
-                selectCupidInScene(owner);
             } else if (owner === undefined) {
                 const actor = readingActor();
                 const sign = actor && street.inspectableSignAtRay(actor.position, cupidRaycaster.ray);

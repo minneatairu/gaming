@@ -6,7 +6,6 @@ export function applySceneToneMapping(THREE, renderer) {
 }
 
 export function addCupidLighting(THREE, scene, { scale = 1, groundLevel = DESKTOP_GROUND_LEVEL } = {}) {
-    // Neutral fill lights are visible on both scene layers.
     const ambientLight = new THREE.AmbientLight(0x222222, 0.4);
     ambientLight.layers.enable(1);
     scene.add(ambientLight);
@@ -16,7 +15,7 @@ export function addCupidLighting(THREE, scene, { scale = 1, groundLevel = DESKTO
     hemiLight.layers.enable(1);
     scene.add(hemiLight);
 
-    // Fixed neutral key light; the CUPIDs rotate beneath it with the scene.
+    // Fixed key light; cast lighting stays clean with a neutral specular highlight.
     const keyLight = new THREE.DirectionalLight(0xffffff, 2.8);
     keyLight.position.set(24, 38, 20);
     keyLight.layers.enable(1);

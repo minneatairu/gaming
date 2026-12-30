@@ -9,7 +9,15 @@ import { createVenusVehicleResponse } from './venus-vehicle-response.js';
 import { createVenusPickupCelebration } from './venus-pickup-celebration.js';
 import { playerFootprint } from './character-contacts.js';
 import { createVenusHeadTracker, resolveHeadNeckBones, clipTargetsBoneRotation } from './venus-head-tracking.js?v=street-awareness-v1';
-import { createIdiaMetalGlints, jewelryMeshes, shoeMeshes, legFootFocusFactor } from '/episode-one/idia-metal-glints.js?v=shoe-flares-v1';
+import {
+  createIdiaMetalGlints,
+  jewelryMeshes,
+  partitionJewelryMeshes,
+  getSb2MemberGlintProfile,
+  buildJewelryGlintSlots,
+  shoeMeshes,
+  legFootFocusFactor,
+} from '/episode-one/idia-metal-glints.js?v=necklace-model002-v1';
 import { finishUnlockedPlayer } from '/episode-one/cast.js?v=chameleon-cupid-color-v1';
 import { applyIdiaSilver, applyIdiaFit } from '/episode-one/idia-fits.js?v=q-materials';
 import { applyBodysuitHead, createHeadMask } from '/episode-one/idia-bodysuit.js?v=playable-head-finish';
@@ -284,13 +292,37 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
     }
     if (character.variant === 'B') {
       if (glints === undefined) {
-        const meshes = jewelryMeshes(character);
+        const jewelry = partitionJewelryMeshes(character);
+        const meshes = jewelry.all.length ? jewelry.all : jewelryMeshes(character);
+        const profile = getSb2MemberGlintProfile('sb2-venus');
+        const slots = jewelry.all.length ? buildJewelryGlintSlots(jewelry, profile) : null;
         glints = meshes.length ? createIdiaMetalGlints({
-          THREE, root, meshes, count: 4, minSize: PLAYER_HEIGHT * .95, sizeVariation: PLAYER_HEIGHT * .55,
+          THREE,
+          root,
+          meshes,
+          slots,
+          count: slots ? slots.length : 6,
+          renderOrder: 6,
+          minSize: PLAYER_HEIGHT * profile.minSizeRatio,
+          sizeVariation: PLAYER_HEIGHT * profile.sizeVariationRatio,
+          burstIntervalMin: profile.burstIntervalMin,
+          burstIntervalMax: profile.burstIntervalMax,
+          burstMin: profile.burstMin,
+          burstMax: profile.burstMax,
+          wakeCount: profile.wakeCount,
+          wakeStagger: profile.wakeStagger,
+          cooldownMin: profile.cooldownMin,
+          cooldownMax: profile.cooldownMax,
+          durationMin: profile.durationMin,
+          durationMax: profile.durationMax,
+          rotationBase: profile.rotationBase,
+          rotationSpread: profile.rotationSpread,
+          spinRate: profile.spinRate,
+          sizePulse: profile.sizePulse,
         }) : null;
       }
       const light = street.lightAt?.(facePosition(glintProbe));
-      glints?.update(step, light ? light.intensity : 1, light);
+      glints?.update(step, light ? light.intensity : 1, light, camera);
     } else if (glints) {
       glints.dispose();
       glints = undefined;
@@ -1482,9 +1514,9 @@ export function createPlayerPreparer({ THREE, silverEnvMap, createMetalEnvMap, a
       const leopard = leopardMaterial(THREE, leopardMap, variant === 'Q' ? 3 : 1);
       const headBone = /^(?:mixamorig\d*|def|bip01)?headx?$/;
       const shoeName = /^shoes?(?:one|two|three|four|left|right|l|r)?\d*$/i;
-      const silverAccessory = /^(?:shoes?(?:one|two|three|four|left|right|l|r)?|glass(?:es)?|ears?(?:rings?|left|right|l|r)?|neck(?:lace)?|bangles?)(?:\d+)?$/i;
+      const silverAccessory = /^(?:shoes?(?:one|two|three|four|left|right|l|r)?|glass(?:es)?|ears?(?:rings?|left|right|l|r)?|neck(?:lace)?|model002|bangles?)(?:\d+)?$/i;
       const jewelryNames = [
-        ['necklace', /^neck(?:laces?)?(?:\d+)?$/i],
+        ['necklace', /^(?:neck(?:laces?)?|model002)(?:\d+)?$/i],
         ['earrings', /^ears?(?:rings?)?(?:left|right|l|r)?(?:\d+)?$/i],
         ['bracelet', /^(?:bangles?|bracelets?)(?:left|right|l|r)?(?:\d+)?$/i],
       ];

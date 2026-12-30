@@ -145,7 +145,7 @@ float bayer4(vec2 q){vec2 g=floor(mod(q,4.));float x=g.x,y=g.y;float r0=x<.5?0.:
 vec3 reflectWorld(vec3 R){float side=R.x>0.?1.:-1.,t=1000.,g=1000.;if(abs(R.x)>.001)t=(side*7.26-p.x)/R.x;if(R.y<-.001)g=(-.015-p.y)/R.y;if(t<0.)t=1000.;if(g<0.)g=1000.;vec3 e=vec3(.012,.018,.028);if(g<t&&g<100.){vec3 q=p+R*g;e=mix(floorLight*vec3(.51,.4851769912,.4423469388),floorDark*vec3(.8925,.8925,.95625),mod(dot(floor(tileAxes(q.xz)/max(tiles,.001)),vec2(1.)),2.));}else if(t<100.){vec3 q=p+R*t;float b=side>0.?.5:0.;if(q.y>0.&&q.y<8.)e=texture2D(environment,vec2(clamp((q.z+28.)/176.,0.,1.),clamp(b+(1.-q.y/8.)*.5,b+.003,b+.497))).rgb;}return e*(.20+.68*amb+.16*street)*exp(-min(t,g)*.009);}void main(){
 if(mode==7){gl_FragColor=vec4(0.);return;}
 vec3 surface=p;float surfaceDepth=depth;vec3 base=c.rgb;float groundHorizon=1.;
-if(occludeFocus.w>.001&&mode!=6&&mode!=5&&mode!=15&&mode!=16){
+if(occludeFocus.w>.001&&mode!=6&&mode!=5&&mode!=15&&mode!=16&&mode!=17&&mode!=18&&mode!=19){
  vec3 toFocus=occludeFocus.xyz-eye;float focusDist=length(toFocus);
  vec3 toSurf=surface-eye;float surfDist=length(toSurf);
  if(focusDist>.05&&surfDist<focusDist){
@@ -210,7 +210,7 @@ if(mode==6){
  float aerialFade=exp(-max(0.,surfaceDepth-18.)*.012);
  vis=mix(vis,max(vis,.68*aerialFade),aerialGround);
 }
-if(mode==5){vec2 q=uv*2.-1.;float a=c.r>.5?pow(max(0.,1.-dot(q,q)),1.65):(1.-smoothstep(.30,1.,abs(q.x)))*(1.-smoothstep(.40,1.,abs(q.y)));gl_FragColor=vec4(0.,0.,0.,a*c.a*mix(1.,.78,blackout)*vis);return;}if(mode==15){
+if(mode==5){vec2 q=uv*2.-1.;float a=c.r>.5?pow(max(0.,1.-dot(q,q)),1.65):(1.-smoothstep(.30,1.,abs(q.x)))*(1.-smoothstep(.40,1.,abs(q.y)));gl_FragColor=vec4(0.,0.,0.,a*c.a*.62*mix(1.,.78,blackout)*vis);return;}if(mode==15){
  if(car<=.001)discard;
  float occ=smoothstep(beamClip-.65,beamClip+.55,localPos.z);
  if(occ<=.002)discard;
@@ -223,10 +223,10 @@ if(mode==5){vec2 q=uv*2.-1.;float a=c.r>.5?pow(max(0.,1.-dot(q,q)),1.65):(1.-smo
  float along=pow(max(0.,1.-t),mix(2.2,1.9,layer));
  float floorFade=smoothstep(-.01,.16,surface.y);
  float camFade=smoothstep(.45,2.15,surfaceDepth);
- float mist=.86+.14*texture2D(weatherMap,surface.xz*.22+vec2(windTime*.014,surface.y*.35)).g;
+ float mist=.90+.10*texture2D(weatherMap,surface.xz*.22+vec2(windTime*.014,surface.y*.35)).g;
  float a=c.a*car*mix(1.,1.24,blackout)*radial*entry*along*floorFade*camFade*mist*occ*vis;
- if(a<.0015)discard;
- vec3 beamCol=mix(c.rgb,vec3(1.,.86,.56),t*.55);
+ if(a<.0002)discard;
+ vec3 beamCol=min(mix(c.rgb,vec3(1.,.86,.56),t*.55),vec3(1.));
  gl_FragColor=vec4(beamCol,clamp(a,0.,.38));return;
 }if(mode==16){
  if(car<=.001)discard;
@@ -327,16 +327,17 @@ if(mode==5){vec2 q=uv*2.-1.;float a=c.r>.5?pow(max(0.,1.-dot(q,q)),1.65):(1.-smo
  if(horizNdv<=.001)discard;
  float underOverhead=1.-smoothstep(.05,.38,hVLen);
  float ndv=mix(horizNdv,1.,underOverhead*.65);
- float radial=pow(clamp(ndv,0.,1.),mix(1.75,2.45,layer));
- float entry=smoothstep(0.,.045,t);
- float along=pow(max(0.,1.-t),mix(1.38,1.82,layer));
- float floorFade=smoothstep(.04,.65,surface.y);
+ float radial=pow(clamp(ndv,0.,1.),mix(2.15,3.15,layer));
+ float entry=smoothstep(0.,.055,t);
+ float along=pow(max(0.,1.-t),mix(1.65,2.25,layer));
+ float floorFade=smoothstep(.05,.72,surface.y);
  float camFade=smoothstep(.45,1.9,surfaceDepth);
- float mist=.86+.14*texture2D(weatherMap,surface.xz*.20+vec2(windTime*.012,surface.y*.28)).g;
- float a=c.a*street*radial*entry*along*floorFade*camFade*mist*vis;
- if(a<.0015)discard;
- vec3 coneCol=mix(vec3(1.,.95,.78),c.rgb,smoothstep(0.,.55,t));
- gl_FragColor=vec4(coneCol,clamp(a,0.,.34));return;
+ float farSoft=mix(1.,.64,smoothstep(18.,56.,surfaceDepth));
+ float mist=.92+.08*texture2D(weatherMap,surface.xz*.20+vec2(windTime*.012,surface.y*.28)).g;
+ float a=c.a*street*radial*entry*along*floorFade*camFade*farSoft*mist*vis;
+ if(a<.0002)discard;
+ vec3 coneCol=min(mix(vec3(1.,.95,.78),c.rgb,smoothstep(0.,.55,t)),vec3(1.));
+ gl_FragColor=vec4(coneCol,clamp(a,0.,.32));return;
 }if(mode==19){
  // Oriented 9-slice rectangular neon optical bloom aura in humid night air.
  if(street<=.001||blackout>.5)discard;
@@ -348,13 +349,13 @@ if(mode==5){vec2 q=uv*2.-1.;float a=c.r>.5?pow(max(0.,1.-dot(q,q)),1.65):(1.-smo
  float innerVeil=(1.-smoothstep(0.,.14,dist))*.24;
  float bezelHalo=exp(-dist*dist*5.2)*.68+exp(-dist*2.35)*.46;
  float outerCut=smoothstep(1.,.06,dist);
- float mist=.88+.12*texture2D(weatherMap,surface.xz*.26+vec2(windTime*.018,surface.y*.32)).g;
+ float mist=.90+.10*texture2D(weatherMap,surface.xz*.26+vec2(windTime*.018,surface.y*.32)).g;
  float hum=.975+.025*sin(windTime*23.+surface.z*1.7);
  float a=c.a*street*angleFade*(innerVeil+bezelHalo*outerCut)*mist*hum*vis;
- if(a<.0015)discard;
- vec3 auraCol=mix(c.rgb,mix(c.rgb,vec3(1.),.28),exp(-dist*dist*9.));
+ if(a<.0002)discard;
+ vec3 auraCol=min(mix(c.rgb,mix(c.rgb,vec3(1.),.28),exp(-dist*dist*9.)),vec3(1.));
  gl_FragColor=vec4(auraCol,clamp(a,0.,.42));return;
-}if(mode==2){gl_FragColor=vec4(c.rgb*vis,texture2D(image,uv).a*c.a*vis);return;}if(mode==13){
+}if(mode==2){gl_FragColor=vec4(min(c.rgb*vis,vec3(1.)),clamp(texture2D(image,uv).a*c.a*vis,0.,1.));return;}if(mode==13){
  // Emissive dot-matrix LED/neon marquee behind smoked acrylic glass with hot cores and internal scatter.
  vec2 q=uv*vec2(tickerInfo.x,${TICKER_GRID_ROWS}.);
  vec2 cell=floor(q),within=fract(q)-.5;
@@ -408,7 +409,7 @@ if(mode==5){vec2 q=uv*2.-1.;float a=c.r>.5?pow(max(0.,1.-dot(q,q)),1.65):(1.-smo
  vec3 signCol=board+emit/(vec3(1.)+emit*.28);
  gl_FragColor=vec4(min(signCol,vec3(1.))*vis,1.);return;
 }if(mode==12){vec3 normal=normalize(n);vec3 illumination=vec3(.30+.55*amb);for(int i=0;i<${N};i++){vec4 l=lamps[i];if(l.w<=0.||directions[i].z>1.5)continue;vec3 d=l.xyz-surface;float dd=dot(d,d);float facing=max(dot(normal,d)*inversesqrt(max(dd,.001)),0.);illumination+=vec3(1.,.86,.68)*l.w*(.14+.86*facing)*3.2/(dd+3.);}
- vec3 photo=texture2D(image,uv).rgb;gl_FragColor=vec4(photo*min(illumination,vec3(1.0))*vis,1.);return;}if(mode==1||mode==11){vec4 t=texture2D(image,uv);if(t.a<.05)discard;float decalLight=mode==11?mix(.90+.10*amb,.48,blackout):mix(1.,.28,blackout);gl_FragColor=vec4(t.rgb*decalLight*vis,t.a);return;}vec3 V=normalize(eye-surface),nn=normalize(n);if(dot(nn,V)<0.)nn=-nn;vec3 R=reflect(-V,nn),light=vec3(.18,.20,.28)+vec3(.58,.58,.64)*amb,spec=vec3(0.),extra=vec3(0.);bool headLens=c.a>.5&&c.a<1.5;bool tailLens=c.a>=1.5&&c.a<2.5;bool paint=c.a>3.5&&c.a<4.5;bool mirrorGlass=mode==0&&c.a>18.5&&c.a<19.5;bool sideMirror=mode==0&&c.a>20.5&&c.a<21.5;bool glass=(c.a>4.5&&c.a<5.5)||mirrorGlass||sideMirror;bool metal=c.a>5.5&&c.a<6.5;bool rubber=c.a>6.5&&c.a<7.5;bool cloth=c.a>7.5&&c.a<8.5;bool masonry=mode==0&&c.a>8.5&&c.a<9.5;bool agedRoof=mode==0&&c.a>9.5&&c.a<10.5;bool paintedWood=mode==0&&c.a>11.5&&c.a<12.5;bool oldMetal=mode==0&&c.a>12.5&&c.a<13.5;bool raisedLetter=mode==0&&c.a>13.5&&c.a<14.5;bool ghanaBag=mode==0&&c.a>17.5&&c.a<18.5;bool cargo=mode==0&&((c.a>14.5&&c.a<15.5)||ghanaBag);bool architecture=masonry||agedRoof||paintedWood||oldMetal||raisedLetter||mode==3;vec3 archDirect=vec3(0.),archSpec=vec3(0.),paintDirect=vec3(0.),enamelSpec=vec3(0.),carGround=vec3(0.),carRoadSpec=vec3(0.);float ground=1.-smoothstep(.015,.07,surface.y);for(int i=0;i<${N};i++){vec4 l=lamps[i],a=directions[i];if(l.w<=0.)continue;vec3 d=surface-l.xyz;float dd=dot(d,d);bool isHead=a.z>=1.5&&a.z<2.5;if(dd>(isHead?576.:225.))continue;vec3 tc;float k,pool=0.;if(a.z<.5){float downCos=-d.y*inversesqrt(max(dd,.001));float hood=smoothstep(-.04,.34,downCos);tc=vec3(1.,.74,.38);k=l.w*16.5/(dd+4.4)*max(0.,1.-dd/160.)*hood;}else if(a.z<1.5){tc=vec3(1.,.79,.49);k=l.w*7.8/(dd+1.2)*max(0.,1.-dd/32.)*(1.-smoothstep(2.62,3.05,surface.y));}else if(a.z>3.5){float hemi=smoothstep(-.45,.30,dot(d.xz,a.xy)*inversesqrt(max(dot(d.xz,d.xz),.01)));tc=a.z<4.5?vec3(.24,1.,.78):a.z<5.5?vec3(1.,.24,.14):a.z<6.5?vec3(1.,.76,.22):vec3(1.,.32,.74);k=l.w*4.8/(dd+1.4)*max(0.,1.-dd/42.)*(.22+.78*hemi);}
+ vec3 photo=texture2D(image,uv).rgb;gl_FragColor=vec4(photo*min(illumination,vec3(1.0))*vis,1.);return;}if(mode==1||mode==11){vec4 t=texture2D(image,uv);if(t.a<.05)discard;float decalLight=mode==11?mix(.90+.10*amb,.48,blackout):mix(1.,.28,blackout);gl_FragColor=vec4(t.rgb*decalLight*vis,t.a);return;}vec3 V=normalize(eye-surface),nn=normalize(n);if(dot(nn,V)<0.)nn=-nn;vec3 R=reflect(-V,nn),light=vec3(.18,.20,.28)+vec3(.58,.58,.64)*amb,spec=vec3(0.),extra=vec3(0.);bool headLens=c.a>.5&&c.a<1.5;bool tailLens=c.a>=1.5&&c.a<2.5;bool paint=c.a>3.5&&c.a<4.5;bool mirrorGlass=mode==0&&c.a>18.5&&c.a<19.5;bool sideMirror=mode==0&&c.a>20.5&&c.a<21.5;bool glass=(c.a>4.5&&c.a<5.5)||mirrorGlass||sideMirror;bool metal=c.a>5.5&&c.a<6.5;bool rubber=c.a>6.5&&c.a<7.5;bool cloth=c.a>7.5&&c.a<8.5;bool masonry=mode==0&&c.a>8.5&&c.a<9.5;bool agedRoof=mode==0&&c.a>9.5&&c.a<10.5;bool paintedWood=mode==0&&c.a>11.5&&c.a<12.5;bool oldMetal=mode==0&&c.a>12.5&&c.a<13.5;bool raisedLetter=mode==0&&c.a>13.5&&c.a<14.5;bool ghanaBag=mode==0&&c.a>17.5&&c.a<18.5;bool cargo=mode==0&&((c.a>14.5&&c.a<15.5)||ghanaBag);bool architecture=masonry||agedRoof||paintedWood||oldMetal||raisedLetter||mode==3;vec3 archDirect=vec3(0.),archSpec=vec3(0.),paintDirect=vec3(0.),enamelSpec=vec3(0.),carGround=vec3(0.),carRoadSpec=vec3(0.);float ground=1.-smoothstep(.015,.07,surface.y);for(int i=0;i<${N};i++){vec4 l=lamps[i],a=directions[i];if(l.w<=0.)continue;vec3 d=surface-l.xyz;float dd=dot(d,d);bool isHead=a.z>=1.5&&a.z<2.5;if(dd>(isHead?576.:225.))continue;vec3 tc;float k,pool=0.;if(a.z<.5){float downCos=-d.y*inversesqrt(max(dd,.001));float hood=smoothstep(-.04,.34,downCos);tc=vec3(1.,.74,.38);k=l.w*16.5/(dd+4.4)*max(0.,1.-dd/160.)*mix(.24,1.,hood);}else if(a.z<1.5){tc=vec3(1.,.79,.49);k=l.w*7.8/(dd+1.2)*max(0.,1.-dd/32.)*(1.-smoothstep(2.62,3.05,surface.y));}else if(a.z>3.5){float hemi=smoothstep(-.45,.30,dot(d.xz,a.xy)*inversesqrt(max(dot(d.xz,d.xz),.01)));tc=a.z<4.5?vec3(.24,1.,.78):a.z<5.5?vec3(1.,.24,.14):a.z<6.5?vec3(1.,.76,.22):vec3(1.,.32,.74);k=l.w*4.8/(dd+1.4)*max(0.,1.-dd/42.)*(.22+.78*hemi);}
 else{float f=dot(d.xz,a.xy),s=dot(d.xz,vec2(-a.y,a.x)),fwd=smoothstep(-.06,.48,f);bool head=isHead;if(head){float latAng=abs(s)/max(f+.55,.55);float vOff=(d.y+.085*max(f,0.))/max(f+.70,.70);float coreCone=smoothstep(.34,.06,latAng)*smoothstep(.24,.02,abs(vOff))*smoothstep(.17,-.03,vOff);float spillCone=smoothstep(.74,.16,latAng)*smoothstep(.46,.04,abs(vOff))*smoothstep(.30,.02,vOff);float distFade=max(0.,1.-dd/576.);float beam=fwd*distFade*(coreCone*1.20+spillCone*.48);tc=mix(vec3(1.,.86,.58),vec3(1.,.96,.84),clamp(coreCone,0.,1.));k=l.w*16.5/(dd+3.0)*beam;float w=.62+max(f,0.)*.20,q=(f-3.6)/4.2;pool=exp(-s*s/(w*w)-q*q)*fwd*distFade*l.w*ground*.45;}else{float latAng=abs(s)/max(f+.65,.65);float rearCone=fwd*smoothstep(1.15,.22,latAng)*max(0.,1.-dd/64.);tc=vec3(1.,.10,.035);k=l.w*2.6/(dd+1.1)*rearCone;float w=.58+max(f,0.)*.26,q=(f-1.05)/1.55;pool=exp(-s*s/(w*w)-q*q)*rearCone*l.w*ground*.28;}carGround+=tc*(pool+k*ground*.22);}light+=tc*(k+pool);extra+=tc*pool*.1;vec3 L=-d*inversesqrt(max(dd,.001)),B=L+V;B*=inversesqrt(max(dot(B,B),.001));if(a.z>=1.5&&a.z<=3.5&&ground>.01){carRoadSpec+=tc*(pool*.6+k*.18)*pow(max(dot(nn,B),0.),isHead?15.:10.)*ground;}if(architecture||cargo){float nd=max(dot(nn,L),0.);archDirect+=tc*k*(.12+.88*nd);if(agedRoof||oldMetal||raisedLetter)archSpec+=tc*k*pow(max(dot(nn,B),0.),agedRoof?15.:25.)*nd;}if(paint){float nd=max(dot(nn,L),0.);float nh=max(dot(nn,B),0.);paintDirect+=tc*k*(.19+.81*nd);enamelSpec+=tc*k*nd*(.64*pow(nh,mix(9.,32.,gloss))+.36*pow(nh,mix(22.,88.,gloss)));}
 if(glass||metal||tailLens||headLens||mode==4)spec+=tc*k*2.7*pow(max(dot(nn,B),0.),mix(9.,68.,gloss))*max(dot(nn,L),0.);}vec3 colr=base*light+extra;if(architecture){
  // A world-anchored, mipmapped material map supplies plaster pores, patches and streaks.
@@ -536,10 +537,10 @@ if(mirrorGlass||sideMirror){
 }else if(glass){vec3 wear=texture2D(weatherMap,localPos.xz*.28+localPos.yy*.03).rgb;float F=.16+.54*pow(1.-clamp(dot(nn,V),0.,1.),4.);vec3 env=reflectWorld(R);colr=vec3(.016,.021,.025)+refl*(env*vec3(.78,.84,.90)*F*.92+spec/(vec3(1.)+spec)*.34);colr*=.92+.08*wear.b;}
 if(headLens){vec2 lp=uv*2.-1.;float r=length(lp),r2=r*r;float onAxis=clamp(dot(nn,V),0.,1.);float filament=exp(-dot(lp-vec2(0.,.05),lp-vec2(0.,.05))*7.2);float reflector=exp(-r2*1.65)*smoothstep(1.02,.52,r);float flutes=.86+.14*(.58*cos(lp.x*26.)+.42*cos(lp.y*19.));float bezel=smoothstep(.76,.98,r);float lensF=.08+.36*pow(1.-onAxis,3.0);vec3 offGlass=mix(base*(.36+.58*light*.72),vec3(.18,.19,.18),bezel)+reflectWorld(R)*lensF*.55+spec/(vec3(1.)+spec)*.55;vec3 warmDish=mix(vec3(.48,.33,.14),vec3(1.,.86,.56),clamp(reflector*1.18,0.,1.));vec3 coreHot=mix(vec3(1.,.91,.68),vec3(1.,.99,.91),clamp(filament*(.62+.38*onAxis),0.,1.));vec3 litLens=mix(warmDish,coreHot,clamp(filament*1.15+reflector*.38*onAxis,0.,1.))*flutes;litLens=mix(litLens,vec3(.22,.20,.16),bezel*.75)+reflectWorld(R)*lensF*.20+spec/(vec3(1.)+spec)*.35;colr=mix(offGlass,litLens,min(1.,car*.96));}if(tailLens){vec2 lp=uv*2.-1.;float r2=dot(lp*vec2(1.05,1.2),lp*vec2(1.05,1.2));float filament=exp(-r2*3.1);float chamber=exp(-r2*1.15)*smoothstep(1.06,.48,max(abs(lp.x),abs(lp.y)));float ribs=.88+.12*(.65*cos(uv.x*25.1327)+.35*cos(uv.y*18.8495));float power=min(1.,car*(.58+.42*brake));float lensF=.06+.32*pow(1.-clamp(dot(nn,V),0.,1.),3.2);vec3 acrylic=base*(.45+.55*light*.75)+reflectWorld(R)*lensF*.48+spec/(vec3(1.)+spec)*.52;vec3 glow=mix(vec3(.48,.018,.012),vec3(.96,.055,.022),clamp(chamber*1.25,0.,1.));glow=mix(glow,mix(vec3(1.,.34,.11),vec3(1.,.64,.30),brake),filament*(.48+.42*brake))*ribs*(.78+.48*brake);colr=mix(acrylic,glow+reflectWorld(R)*lensF*.22+spec/(vec3(1.)+spec)*.35,power);}if(c.a>=2.5&&c.a<3.5){float under=clamp(-nn.y,0.,1.);float topMask=smoothstep(.25,.75,nn.y);float prism=.94+.06*cos((surface.x+surface.z)*36.);vec3 hotLens=mix(vec3(1.,.88,.54),vec3(1.,.99,.90),clamp(.35+under*.65,0.,1.))*prism;vec3 litDiffuser=mix(hotLens,vec3(.24,.23,.20),topMask);colr=mix(colr,litDiffuser,min(1.,street));}// Ground only: deepen unlit night pavement so golden streetlight pools, neon washes, and vehicle beams read cinematically.
 if(mode==6 && floorFinish<.5){
- vec3 ambientLight=vec3(.13,.15,.22)+vec3(.48,.48,.54)*amb;
+ vec3 ambientLight=vec3(.18,.20,.27)+vec3(.56,.56,.62)*amb;
  vec3 streetDirect=max(light-ambientLight-carGround,vec3(0.));
  vec3 diffuse=ambientLight+.18*streetDirect/(vec3(1.)+streetDirect)+.72*carGround/(vec3(.65)+carGround);
- colr=base*min(diffuse,vec3(1.12))+carRoadSpec/(vec3(1.)+carRoadSpec)*.20;
+ colr=base*min(diffuse,vec3(1.14))+carRoadSpec/(vec3(1.)+carRoadSpec)*.20;
 }else if(mode==6 && floorFinish>1.5){
  colr=base*(vec3(.18,.20,.28)+vec3(.58,.58,.64)*amb);
 }
@@ -6371,7 +6372,8 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     [0.08, 0.64],
     [0.23, 0.33],
     [0.46, 0.12],
-    [0.72, 0.035],
+    [0.70, 0.032],
+    [0.88, 0.007],
     [1, 0],
   ])
     grad.addColorStop(a, `rgba(255,255,255,${b})`);
@@ -6638,8 +6640,8 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   }
   function buildStreetLightCones(lampsList, stallList = []) {
     const out = [];
-    const segs = 16;
-    const rings = [0, 0.22, 0.58, 1];
+    const segs = 20;
+    const rings = [0, 0.16, 0.44, 0.74, 1];
     const pushTri = (a, b, c, col, alpha) => {
       out.push(
         a[0], a[1], a[2], col[0], col[1], col[2], alpha, a[3], a[4], a[5], a[6], a[7],
@@ -6648,13 +6650,13 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       );
     };
     const addCone = (lx, ly, lz, yBottom, r0, r1, zStretch, tiltX, col, alpha, layer) => {
-      const yTop = ly - 0.025;
+      const yTop = ly - 0.035;
       const height = Math.max(0.8, yTop - yBottom);
       const slope = (r1 - r0) / height;
       const ringPts = rings.map(t => {
         const y = yTop - t * height;
         const xc = lx + tiltX * t;
-        const r = r0 + (r1 - r0) * Math.pow(t, 0.85);
+        const r = r0 + (r1 - r0) * t;
         const rx = r, rz = r * zStretch;
         const pts = [];
         for (let i = 0; i <= segs; i++) {
@@ -6675,14 +6677,14 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       }
     };
     for (const [lx, ly, lz] of lampsList) {
-      const tiltX = -Math.sign(lx) * (Math.abs(lx) < 12 ? 0.65 : 0.45);
-      // Inner core light shaft + wider outer humid-air scatter cone visually connect fixture to ground pool.
-      addCone(lx, ly, lz, 0.12, 0.22, 2.55, 1.12, tiltX, [1.0, 0.88, 0.56], 0.24, 0);
-      addCone(lx, ly, lz, 0.18, 0.34, 4.15, 1.16, tiltX * 1.1, [1.0, 0.72, 0.30], 0.12, 1);
+      const tiltX = -Math.sign(lx) * (Math.abs(lx) < 12 ? 0.62 : 0.42);
+      // Straight-sided inner light shaft + soft outer humid-air scatter cone visually connect fixture to ground pool.
+      addCone(lx, ly, lz, 0.14, 0.18, 2.15, 1.10, tiltX, [1.0, 0.88, 0.56], 0.22, 0);
+      addCone(lx, ly, lz, 0.20, 0.28, 3.15, 1.14, tiltX * 1.08, [1.0, 0.74, 0.34], 0.11, 1);
     }
     for (const [sx, sy, sz] of stallList) {
-      addCone(sx, sy, sz, 0.18, 0.14, 1.85, 1.08, -Math.sign(sx) * 0.18, [1.0, 0.84, 0.50], 0.19, 0);
-      addCone(sx, sy, sz, 0.28, 0.22, 2.75, 1.10, -Math.sign(sx) * 0.22, [1.0, 0.72, 0.34], 0.085, 1);
+      addCone(sx, sy, sz, 0.18, 0.14, 1.75, 1.08, -Math.sign(sx) * 0.18, [1.0, 0.84, 0.50], 0.18, 0);
+      addCone(sx, sy, sz, 0.28, 0.20, 2.50, 1.10, -Math.sign(sx) * 0.22, [1.0, 0.72, 0.34], 0.08, 1);
     }
     return mesh(out);
   }
@@ -7972,12 +7974,17 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
         if (l.k === 1 && l.w <= 0.35) return dist * 1.45;
         return dist;
       };
-    all
-      .slice()
-      .sort((a, b) => rank(a) - rank(b))
+    const rankedLights = all
+      .map(l => ({ l, r: rank(l) }))
+      .sort((x, y) => x.r - y.r);
+    const rankCutoff = rankedLights.length > N ? rankedLights[N].r : Infinity;
+    const fadeBand = Number.isFinite(rankCutoff) ? Math.max(2.5, rankCutoff * 0.24) : 1;
+    rankedLights
       .slice(0, N)
-      .forEach((l, i) => {
-        a.set([...l.p, l.w], i * 4);
+      .forEach(({ l, r }, i) => {
+        const edgeWeight = Number.isFinite(rankCutoff) ? C((rankCutoff - r) / fadeBand, 0, 1) : 1;
+        const smoothEdge = edgeWeight * edgeWeight * (3 - 2 * edgeWeight);
+        a.set([l.p[0], l.p[1], l.p[2], l.w * smoothEdge], i * 4);
         b.set([...l.d, l.k, 0], i * 4);
       });
     gl.uniform4fv(U['lamps[0]'], a);
@@ -7995,12 +8002,6 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     gl.disable(gl.DEPTH_TEST);
     gl.depthMask(false);
     draw(infiniteGround, 6);
-    gl.enable(gl.DEPTH_TEST);
-    gl.depthMask(true);
-    // Depth-only plane preserves ground contact and occlusion without a visible rectangular edge.
-    gl.colorMask(false, false, false, false);
-    draw(ground, 7);
-    gl.colorMask(true, true, true, true);
     const nearby = v => Math.hypot(v.x - cam.x, v.z - cam.z) < 78;
     const visible = traffic.filter(v => !v.extractionBike && nearby(v)).concat(rearParking.filter(nearby));
     // Analytical headlight beam occlusion: clip a vehicle's beam when another vehicle blocks its path ahead.
@@ -8025,8 +8026,10 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       }
       v._beamClipZ = -(noseLocal + reachLocal);
     }
+    // Draw all flat floor light pools, static shadows, vehicle shadows, and projected ground beams
+    // with depth testing off before writing the depth-only ground plane so grazing-angle Z-fighting
+    // against the ground plane is mathematically impossible during camera movement.
     gl.enable(gl.BLEND);
-    gl.depthMask(false);
     pose();
     if (!nepa && settings.street > 0.01) {
       gl.blendFunc(gl.ONE, gl.ONE);
@@ -8049,8 +8052,13 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       gl.uniform1f(U.beamClip, -30);
     }
     gl.disable(gl.BLEND);
+    gl.enable(gl.DEPTH_TEST);
     gl.depthMask(true);
     pose();
+    // Depth-only plane supplies ground occlusion for buildings, vehicles, and Three.js characters/shadows.
+    gl.colorMask(false, false, false, false);
+    draw(ground, 7);
+    gl.colorMask(true, true, true, true);
     draw(neighborhood);
     draw(world);
     draw(rearParkingLines);
@@ -8118,13 +8126,14 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       draw(rearPlateMeshes[v.type], 11, plateTextures.get(v.plateNumber));
     }
     if (!nepa && settings.street > 0.01) {
-      gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
+      // Preserve valid premultiplied alpha (outRGB <= outA) over transparentSky so additive cones/auras never band on Display-P3 compositors.
+      gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE, gl.ONE, gl.ONE);
       pose();
       draw(streetLightCones, 18);
       draw(neonSignGlows, 19);
     }
     if (settings.vehicle > 0.01) {
-      gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
+      gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE, gl.ONE, gl.ONE);
       for (const v of visible) {
         if (v.lightsOff) continue;
         gl.uniform1f(U.beamClip, v._beamClipZ ?? -30);
@@ -8167,10 +8176,10 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
         // Shielded cobra-head sodium luminaire: radiant compact bloom hugging the underside of the diffuser.
         let below = (p[1] - cam.y) / d;
         let underFade = C((below + 0.32) / 0.55, 0.45, 1.0);
-        gain *= 0.78 * underFade;
-        rx *= 1.30;
-        ry *= 0.82;
-        p[1] -= 0.09;
+        gain *= 0.72 * underFade;
+        rx *= 1.18;
+        ry *= 0.68;
+        p[1] -= 0.12;
         p = p.map((n, i) => n + (([cam.x, cam.y, cam.z][i] - n) / d) * 0.12);
       } else {
         gain *= l.r > 0.15 ? 0.68 : 0.48;
@@ -8198,7 +8207,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     }
     upload(halos, out);
     pose();
-    gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
+    gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE, gl.ONE, gl.ONE);
     draw(halos, 2, haloTex);
     gl.depthMask(true);
     gl.disable(gl.BLEND);
@@ -8448,27 +8457,12 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     })),
     ...neonSigns.flatMap(sign => sign.faces),
   ];
-  function inspectableSignAtRay(position, ray, windowOnly = false) {
+  function inspectableSignAtRay(position, ray) {
     if (!motion) return null;
     const origin = navigation.local(ray.origin);
     const from = [origin.x, (ray.origin.y - groundLevel) / scale, origin.z];
     const [dx, dy, dz] = [ray.direction.x, ray.direction.y, -ray.direction.z];
-    const vehicleSign = vehicleSignAtRay(position, ray, true, windowOnly);
-    let result = vehicleSign && {
-      id: vehicleSign.vehicle, point: vehicleSign.point, hit: vehicleSign.hit,
-      normal: [Math.sin(vehicleSign.vehicle.a), Math.cos(vehicleSign.vehicle.a)],
-      width: vehicleSign.width, height: vehicleSign.height,
-    };
-    if (vehicleSign?.vehicle.type === 'bus') {
-      const bus = vehicleSign.vehicle;
-      const bottom = 0.30;
-      result = {
-        ...result,
-        point: local([0, (bottom + BUS_ROOF_HEIGHT) / 2, 1.946], bus),
-        width: bus.width,
-        height: BUS_ROOF_HEIGHT - bottom,
-      };
-    }
+    let result = null;
     for (const face of inspectionFaces) {
       const [x, y, z] = face.point;
       const [nx, nz] = face.normal;
@@ -8493,69 +8487,10 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   }
 
   function signViewClear(from, sign) {
-    const { point, axis, side, vehicle } = sign;
-    if (vehicle) {
-      const towardRear = (from[0] - point[0]) * Math.sin(vehicle.a) + (from[2] - point[2]) * Math.cos(vehicle.a);
-      if (towardRear <= 0) return false;
-    } else if ((from[axis] - point[axis]) * side <= 0) return false;
+    const { point, axis, side } = sign;
+    if ((from[axis] - point[axis]) * side <= 0) return false;
     if (motion.cameraCast(from, point, cameraObstacles, 0) < 1) return false;
-    return !traffic.some(other => other !== vehicle && !other.remove && motion.vehicleCameraCast(from, point, other, 0) < 1);
-  }
-
-  const rearArtworkURLs = new WeakMap();
-  function vehicleSign(vehicle) {
-    const bus = vehicle.type === 'bus';
-    const messages = bus ? sayings : shortSayings;
-    const index = vehicle.index % messages.length;
-    const { width, height, y, z } = rearLettering[vehicle.type];
-    const point = [0, y, z];
-    return {
-      title: bus ? 'Bus rear window' : 'Keke rear window',
-      transcript: messages[index].join('\n'),
-      point: local(bus ? vehicleWarp(point, 'bus') : point, vehicle),
-      vehicle,
-      range: 10,
-      width, height,
-      aspectRatio: width / height,
-      artworkURL() {
-        const artwork = (bus ? decals : kdecals)[index]?.artwork;
-        if (!artwork) return null;
-        if (!rearArtworkURLs.has(artwork)) rearArtworkURLs.set(artwork, artwork.toDataURL());
-        return rearArtworkURLs.get(artwork);
-      },
-    };
-  }
-
-  function vehicleSignAtRay(position, ray, inspect = false, windowOnly = false) {
-    if (!motion) return null;
-    const player = navigation.local(position);
-    const origin = navigation.local(ray.origin);
-    const from = [origin.x, (ray.origin.y - groundLevel) / scale, origin.z];
-    const direction = [ray.direction.x, ray.direction.y, -ray.direction.z];
-    let nearest = null, nearestHit = Infinity;
-    for (const vehicle of traffic) {
-      if (vehicle.remove || vehicle.extractionBike ||
-          (!inspect && Math.hypot(vehicle.x - player.x, vehicle.z - player.z) > 12)) continue;
-      const sign = vehicleSign(vehicle);
-      const [x, , z] = sign.point;
-      if (!inspect && Math.hypot(x - player.x, z - player.z) > sign.range) continue;
-      const s = Math.sin(vehicle.a), c = Math.cos(vehicle.a);
-      const approach = direction[0] * s + direction[2] * c;
-      if (approach >= -1e-6) continue;
-      const hit = ((x - from[0]) * s + (z - from[2]) * c) / approach;
-      if (hit <= 0 || hit >= nearestHit) continue;
-      const point = from.map((value, axis) => value + direction[axis] * hit);
-      const across = (point[0] - x) * c - (point[2] - z) * s;
-      const height = point[1] - humpVehicleHeight(vehicle);
-      const fullBusRear = inspect && vehicle.type === 'bus';
-      const { lower, upper } = fullBusRear ? { lower: 0.30, upper: BUS_ROOF_HEIGHT } : rearLettering[vehicle.type];
-      if (windowOnly && !fullBusRear && (Math.abs(across) > sign.width / 2 || Math.abs(point[1] - sign.point[1]) > sign.height / 2)) continue;
-      if (Math.abs(across) > vehicle.width / 2 || height < lower || height > upper ||
-          !signViewClear(from, { ...sign, point })) continue;
-      nearest = inspect ? { ...sign, hit } : sign;
-      nearestHit = hit;
-    }
-    return nearest;
+    return !traffic.some(other => !other.remove && motion.vehicleCameraCast(from, point, other, 0) < 1);
   }
 
   function readableSignCandidates(position, cameraPosition, screenDistance) {
@@ -8563,10 +8498,8 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     const { x, z } = navigation.local(position);
     const camera = navigation.local(cameraPosition);
     const view = [camera.x, (cameraPosition.y - groundLevel) / scale, camera.z];
-    const vehicleSigns = traffic.filter(vehicle => !vehicle.extractionBike && !vehicle.remove &&
-      Math.hypot(vehicle.x - x, vehicle.z - z) <= 12).map(vehicleSign);
     const visible = [];
-    for (const sign of [...readableSigns, ...vehicleSigns]) {
+    for (const sign of readableSigns) {
       const [sx, sy, sz] = sign.point;
       const distance = Math.hypot(sx - x, sz - z);
       if (distance > sign.range) continue;
@@ -8582,17 +8515,14 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     const { x, z } = navigation.local(position);
     const camera = navigation.local(cameraPosition);
     const view = [camera.x, (cameraPosition.y - groundLevel) / scale, camera.z];
-    const vehicleSigns = traffic.filter(vehicle => !vehicle.extractionBike && !vehicle.remove &&
-      Math.hypot(vehicle.x - x, vehicle.z - z) <= 12).map(vehicleSign);
     let nearest = null, bestScore = Infinity;
-    for (const sign of [...readableSigns, ...vehicleSigns]) {
+    for (const sign of readableSigns) {
       const [sx, sy, sz] = sign.point;
       const distance = Math.hypot(sx - x, sz - z);
       if (distance > sign.range) continue;
       const aim = screenDistance(sx * scale, groundLevel + sy * scale, (entranceZ - sz) * scale);
       if (aim === null) continue;
-      // Follow the camera's aim, with a small preference for nearby vehicle lettering.
-      const score = aim + distance * 0.018 - (sign.vehicle ? 0.2 : 0);
+      const score = aim + distance * 0.018;
       if (score >= bestScore || !signViewClear(view, sign)) continue;
       nearest = sign;
       bestScore = score;

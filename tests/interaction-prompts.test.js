@@ -262,11 +262,11 @@ test('episode-one wires contextual 3D prompts and removes duplicate interaction 
   const scene = fs.readFileSync('public/episode-one.js', 'utf8');
   assert.match(scene, /createInteractionPromptController/);
   assert.match(scene, /readableSignCandidates/);
-  assert.match(scene, /focusDwellMs:\s*isVehicleInscription\s*\?\s*750\s*:\s*0/);
+  assert.doesNotMatch(scene, /isVehicleInscription/);
   assert.match(scene, /label: isPoster \? 'Read Poster' : 'Read Inscription'/);
   assert.match(scene, /label: 'Liquidate'/);
   assert.match(scene, /label: isBus \? 'Board Bus' : 'Board Keke'/);
-  assert.match(scene, /label: 'Read Stats'/);
+  assert.doesNotMatch(scene, /label: 'Read Stats'/);
   assert.doesNotMatch(scene, /Press R to read\./);
   assert.doesNotMatch(scene, /Click cupid to read stats/);
 
