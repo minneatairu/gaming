@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { loadPlayerAsset, createPlayerPreparer, leopardMaterial } from './idia-player.js?v=walker-leopard';
+import { applyIdiaSilver } from './idia-fits.js?v=q-materials';
+import { createIdiaMetalGlints, shoeMeshes } from './idia-metal-glints.js?v=shoe-flares-v1';
 import { createCastLighting } from './cast-lighting.js';
 import { readPreferences } from './preferences.js';
 import { addCupidLighting, applySceneToneMapping, createMetalEnvironment } from './scene-look.js?v=runway';
@@ -21,9 +23,18 @@ export async function loadRunway() {
         ...createCastLighting(THREE, { value: readPreferences().visuals ? 1 : 0 }),
     });
     const player = prepare(asset.scene, asset.animations, 'walker');
+    const silverEnvMap = createMetalEnvironment(THREE, ['#020305', '#ffffff', '#11151b', '#eeeeff']);
+    const silver = new THREE.MeshStandardMaterial({ fog: false });
+    applyIdiaSilver(silver, silverEnvMap);
+    const shoes = shoeMeshes(player);
+    for (const shoe of shoes) shoe.material = silver;
     const scene = new THREE.Scene();
     const root = new THREE.Group();
     root.add(player.visual);
+    const shoeGlints = shoes.length ? createIdiaMetalGlints({
+        THREE, root, meshes: shoes, count: 4, renderOrder: 6, depthTest: false,
+        minSize: player.height * 0.42, sizeVariation: player.height * 0.2,
+    }) : null;
     scene.add(root);
     addCupidLighting(THREE, scene, { groundLevel: 0 });
     const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 100);
@@ -79,6 +90,7 @@ export async function loadRunway() {
         player.walk?.play();
         player.mixer.update(0.15);
         resize();
+        if (reduced) shoeGlints?.update(0.3, 0.7);
         observer = new ResizeObserver(resize);
         observer.observe(canvas);
         walkOff = done => {
@@ -86,7 +98,7 @@ export async function loadRunway() {
             const direction = Math.sin(root.rotation.y) < 0 ? -1 : 1;
             exit = { direction, done };
         };
-        if (reduced) return;
+        if (reduced) { draw(); return; }
         const clock = new THREE.Clock();
         const duration = player.walk?.getClip().duration;
         const foot = () => player.walk.time < duration / 2;
@@ -114,6 +126,7 @@ export async function loadRunway() {
                 phase = (phase + dt * 6.5 / passLength) % 2;
                 positionWalker(camera.right);
             }
+            shoeGlints?.update(dt, 0.85);
             draw();
         });
     }
@@ -122,13 +135,17 @@ export async function loadRunway() {
         observer?.disconnect();
         renderer?.setAnimationLoop(null);
         player.walk?.stop();
+        shoeGlints?.update(0, 0);
         walkOff = null;
     }
 
     function dispose() {
         hide();
+        shoeGlints?.dispose();
         player.mixer.stopAllAction();
         const resources = new Set();
+        resources.add(silverEnvMap);
+        resources.add(silver);
         scene.traverse(node => {
             if (!node.isMesh) return;
             resources.add(node.geometry);
