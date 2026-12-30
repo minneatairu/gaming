@@ -12,6 +12,8 @@ export function createRB2MovingHandover({ THREE, world, bronzeHead, street, grou
   const lastTarget = new THREE.Vector3();
   const velocity = new THREE.Vector3();
   const probe = new THREE.Vector3();
+  let passengerProvider = getPassenger, motorcycleProvider = getMotorcycle;
+  let transferred = false;
   let phase = 'idle', clock = 0, lotId = null, bronze = null, heldBronze = null, heldId = null;
   let flightDuration = .8, catchClock = 0, fallSpeed = 0;
   const getBones = root => {
@@ -49,6 +51,7 @@ export function createRB2MovingHandover({ THREE, world, bronzeHead, street, grou
     bronze = null;
     heldBronze = null; heldId = null;
     phase = 'idle'; clock = catchClock = 0; lotId = null; fallSpeed = 0;
+    transferred = false;
     venusBones = passengerBones = null;
   }
   function holdBronze(id, instance) {
@@ -59,15 +62,15 @@ export function createRB2MovingHandover({ THREE, world, bronzeHead, street, grou
   function startThrow() {
     const snap = extraction.snapshot();
     if (phase !== 'idle' || !extraction.canThrow() || heldId !== snap.id || !heldBronze ||
-      !getPassenger()?.position || !getMotorcycle()?.root ||
+      !passengerProvider()?.position || !motorcycleProvider()?.root ||
       !player.visibleModel || player.variant !== 'B') return false;
     if (!extraction.startThrow(snap.id)) return false;
     lotId = snap.id;
     phase = 'anticipation';
     clock = 0;
     venusBones = getBones(player.visibleModel);
-    passengerBones = getBones(getPassenger().root);
-    lastTarget.copy(getPassenger().position);
+    passengerBones = getBones(passengerProvider().root);
+    lastTarget.copy(passengerProvider().position);
     velocity.set(0, 0, 0);
     return true;
   }
@@ -101,9 +104,9 @@ export function createRB2MovingHandover({ THREE, world, bronzeHead, street, grou
       return;
     }
     clock += dt;
-    const passenger = getPassenger();
-    const bike = getMotorcycle();
-    if (extraction.snapshot().id !== lotId) { reset(); return; }
+    const passenger = passengerProvider();
+    const bike = motorcycleProvider();
+    if (!transferred && extraction.snapshot().id !== lotId) { reset(); return; }
     if (!passenger?.position || !bike?.root || !player.visibleModel) {
       if (phase === 'anticipation') {
         extraction.abortThrow(lotId);
@@ -130,7 +133,7 @@ export function createRB2MovingHandover({ THREE, world, bronzeHead, street, grou
         else start.copy(player.visibleModel.position).add(new THREE.Vector3(0, player.height * .72, 0));
         const lead = .8;
         target.copy(passenger.position).addScaledVector(velocity, lead);
-        const current = getPassenger()?.position;
+        const current = passengerProvider()?.position;
         if (current) target.sub(current).clampLength(0, 14).add(current);
         bronze = heldBronze;
         heldBronze = null; heldId = null;
@@ -174,7 +177,7 @@ export function createRB2MovingHandover({ THREE, world, bronzeHead, street, grou
       bronze.rotation.y += dt * 1.2;
       applyPassengerPose(1 - smooth(catchClock / .7) * .65, smooth(catchClock / .7));
       if (catchClock >= 1.1) {
-        passengerRoot.attach(bronze);
+        (passengerBones?.chest || passengerRoot).attach(bronze);
         phase = 'secured';
       }
     }
@@ -182,7 +185,7 @@ export function createRB2MovingHandover({ THREE, world, bronzeHead, street, grou
   function applyVenusPose(weight, follow) {
     const bones = venusBones;
     if (!bones?.root) return;
-    const passenger = getPassenger();
+    const passenger = passengerProvider();
     aim.copy(passenger.position).sub(bones.root.position);
     const local = aim.applyQuaternion(bones.root.getWorldQuaternion(worldQ).invert());
     const yaw = THREE.MathUtils.clamp(Math.atan2(local.x, local.z), -.65, .65);
@@ -209,6 +212,8 @@ export function createRB2MovingHandover({ THREE, world, bronzeHead, street, grou
     rotate(bones.rightForearm, bones.root, 'x', -.55 * reach);
   }
   return { holdBronze, startThrow, restorePose, update, reset, recollect, droppedPosition,
+    markTransferred() { transferred = true; },
+    bindDeparture(passenger, motorcycle) { passengerProvider = passenger; motorcycleProvider = motorcycle; },
     get airborne() { return phase === 'anticipation' || phase === 'flight'; },
     get phase() { return phase; } };
 }
