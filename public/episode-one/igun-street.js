@@ -8424,15 +8424,6 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   const cinematicCameraObstacles = buildCameraObstacles(false);
   const gameplayCameraObstacles = buildCameraObstacles(false, false);
   const readableSigns = [
-    ...[[salonSign, salonImage], [salonWideSign, salonWideImage]].map(([sign, image]) => ({
-      title: 'Super Weaving Salon',
-      transcript: 'Super Weaving Salon',
-      image: image.src,
-      point: [sign.front - sign.stall.side * 0.025, (sign.top + sign.bottom) / 2, sign.z],
-      axis: 0,
-      side: -sign.stall.side,
-      range: 16,
-    })),
     {
       title: 'Igùn Street Gate',
       transcript: gateInscription.join('\n'),
@@ -9331,7 +9322,17 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     return reach;
   }
 
-  const lightSample = { intensity: 0, r: 1, g: 1, b: 1 };
+  const lightSample = {
+    intensity: 0,
+    direct: 0,
+    darkness: 0,
+    contrastBoost: 1,
+    multiply: 1,
+    blackout: false,
+    r: 1,
+    g: 1,
+    b: 1,
+  };
   const neonLightColors = neonSigns.map(sign => rgb(sign.spec.color));
   function lightAt(point) {
     const px = point.x / scale, py = (point.y - groundLevel) / scale, pz = entranceZ - point.z / scale;
@@ -9364,6 +9365,26 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
         const w = neonPower * 4.5 / (dd + 2) * (1 - dd / 55);
         const c = neonLightColors[i];
         total += w; r += w * c[0]; g += w * c[1]; b += w * c[2];
+      }
+    }
+    // Lit building & TV windows remain active during NEPA blackouts and cast real catch-light onto silver jewelry.
+    if (typeof occupiedWindows !== 'undefined' && typeof windowActive === 'function') {
+      const timeNow = typeof habitationTime === 'number' ? habitationTime : 0;
+      for (const win of occupiedWindows) {
+        if (!windowActive(win, timeNow, nepa)) continue;
+        const wp = win.p;
+        const dx = px - wp[0], dy = py - wp[1], dz = pz - wp[2];
+        const dd = dx * dx + dy * dy + dz * dz;
+        if (dd >= 90) continue;
+        const flicker = win.tv ? 0.78 + 0.22 * Math.sin(timeNow * 5 + win.phase) : 1;
+        const power = (nepa ? 4.4 : 2.2) * flicker;
+        const w = power / (dd + 2.4) * (1 - dd / 90);
+        total += w;
+        if (win.tv) {
+          r += w * 0.78; g += w * 0.89; b += w;
+        } else {
+          r += w; g += w * 0.80; b += w * 0.52;
+        }
       }
     }
     if (vehicleLight > 0) {
@@ -9399,15 +9420,37 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
         }
       }
     }
-    const intensity = C((total - 0.18) / 0.55, 0, 1);
+    // Real optics: star flares intensify with contrast against ambient darkness.
+    // During NEPA blackouts or unlit shadow pockets, dark-adaptation amplifies point lights
+    // (headlights, taillights, glowing windows) and cool moonlight catch-lights while multiplying facets.
+    const ambientLevel = nepa ? 0.08 : C(0.32 + 0.58 * streetLight, 0.12, 1);
+    const localDarkness = C((1 - ambientLevel) + (1 - C(total / 0.85, 0, 1)) * (nepa ? 0.12 : 0.38), 0, 1);
+    const contrastBoost = 1 + localDarkness * (nepa ? 0.74 : 0.34);
+    const directFlare = C((total - 0.04) / 0.52, 0, 1.25);
+    const moonCatch = nepa ? 0.66 : (0.18 + 0.26 * localDarkness);
+    const intensity = C(Math.max(moonCatch, directFlare * contrastBoost), 0, 1.55);
+    const multiply = C(
+      1 + localDarkness * (nepa ? 0.98 : 0.42) + (directFlare > 0.12 ? localDarkness * directFlare * 0.68 : 0),
+      1,
+      2.35,
+    );
+
     lightSample.intensity = intensity;
-    if (total > 0.001) {
+    lightSample.direct = directFlare;
+    lightSample.darkness = localDarkness;
+    lightSample.contrastBoost = contrastBoost;
+    lightSample.multiply = multiply;
+    lightSample.blackout = Boolean(nepa);
+    if (total > 0.04) {
       const inv = 1 / total;
       lightSample.r = C(0.55 + 0.45 * r * inv, 0, 1);
       lightSample.g = C(0.55 + 0.45 * g * inv, 0, 1);
       lightSample.b = C(0.55 + 0.45 * b * inv, 0, 1);
     } else {
-      lightSample.r = lightSample.g = lightSample.b = 1;
+      // Cool moonlit silver sheen when no direct lamp or vehicle beam is hitting the jewelry.
+      lightSample.r = 0.86;
+      lightSample.g = 0.93;
+      lightSample.b = 1.0;
     }
     return lightSample;
   }

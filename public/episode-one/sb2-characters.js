@@ -28,7 +28,8 @@ import {
   partitionJewelryMeshes,
   getSb2MemberGlintProfile,
   buildJewelryGlintSlots,
-} from './idia-metal-glints.js?v=necklace-model002-v1';
+  getSharedStarGlintLengthTextures,
+} from './idia-metal-glints.js?v=flare-occlusion-v1';
 
 const PLAYER_HEIGHT = 11;
 const QUADRUPED_HEIGHT_SCALE = 1.85;
@@ -507,6 +508,8 @@ export function createSb2Ensemble({
   groundAt = () => 0,
   onHeelStrike = null,
   lightAt = null,
+  camera = null,
+  isPointVisible = null,
   glintsEnabled = () => true,
 }) {
   const group = new THREE.Group();
@@ -780,15 +783,23 @@ export function createSb2Ensemble({
       const slots = buildJewelryGlintSlots(
         { earrings: visibleEarrings, necklace: visibleNecklace, all: visibleAll },
         activeProfileSlots.length ? { ...glintProfile, slots: activeProfileSlots } : glintProfile,
+        { includeMultipliers: true },
       );
       const h = prepared.height || PLAYER_HEIGHT;
+      const lengthTextures = getSharedStarGlintLengthTextures(THREE);
       jewelryGlints = createIdiaMetalGlints({
         THREE,
         root,
         meshes: visibleAll,
         slots,
         renderOrder: 6,
-        minSize: h * glintProfile.minSizeRatio,
+        depthTest: true,
+        cameraOffset: 0.34,
+        isPointVisible,
+        selfOcclusion: true,
+        preserveRayWidth: Boolean(lengthTextures),
+        textures: lengthTextures,
+        minSize: h * (glintProfile.minSizeRatio + glintProfile.sizeVariationRatio * 0.45),
         sizeVariation: h * glintProfile.sizeVariationRatio,
         burstIntervalMin: glintProfile.burstIntervalMin,
         burstIntervalMax: glintProfile.burstIntervalMax,
@@ -824,20 +835,20 @@ export function createSb2Ensemble({
         // Motorcycle arrivals catch streetlights, neon, and their own chrome/headlight bounce
         // for dramatic contrast during brief cameos.
         if (sample && sample.intensity > 0.04) {
-          intensity = Math.min(1.18, 0.44 + sample.intensity * 0.88);
+          intensity = Math.min(1.42, 0.46 + sample.intensity * 0.88);
           _glintTint.r = 0.36 + 0.64 * sample.r;
           _glintTint.g = 0.36 + 0.64 * sample.g;
           _glintTint.b = 0.36 + 0.64 * sample.b;
           tint = _glintTint;
         } else {
-          intensity = 0.44;
-          _glintTint.r = 0.94;
-          _glintTint.g = 0.97;
+          intensity = 0.56;
+          _glintTint.r = 0.90;
+          _glintTint.g = 0.95;
           _glintTint.b = 1;
           tint = _glintTint;
         }
       } else if (sample) {
-        intensity = sample.intensity > 0.02 ? Math.min(1.12, 0.24 + sample.intensity * 0.92) : 0;
+        intensity = sample.intensity > 0.02 ? Math.min(1.45, 0.24 + sample.intensity * 0.92) : 0;
         if (intensity > 0) {
           _glintTint.r = 0.32 + 0.68 * sample.r;
           _glintTint.g = 0.32 + 0.68 * sample.g;
@@ -845,7 +856,7 @@ export function createSb2Ensemble({
           tint = _glintTint;
         }
       }
-      controller.update(dt, intensity, tint);
+      controller.update(dt, intensity, tint, camera, sample);
     }
 
     function setMotorcyclePose(pose, fit, unit) {

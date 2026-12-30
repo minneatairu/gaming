@@ -7852,49 +7852,8 @@ dialog#tactical-map-dialog:not([open]) {
 .episode-one[data-cupid-denial="true"] #episode-timecode {
     visibility: visible !important;
     z-index: 620;
-    top: calc(9dvh + 12px);
 }
 #cupid-denial-layer { position: fixed; inset: 0; z-index: 600; pointer-events: none; overflow: hidden; }
-.cupid-denial-letterbox {
-    position: absolute; left: 0; right: 0; height: 9dvh;
-    background: #050607; z-index: 2; opacity: 0;
-    transition: opacity .18s ease;
-}
-#cupid-denial-layer[data-active="true"] .cupid-denial-letterbox { opacity: 1; }
-.cupid-denial-letterbox-top { top: 0; }
-.cupid-denial-letterbox-bottom { bottom: 0; }
-.cupid-denial-marker {
-    position: absolute;
-    left: 50%; bottom: calc(9dvh + 24px);
-    z-index: 3;
-    display: grid; justify-items: center; gap: 5px;
-    width: min(90vw, 640px);
-    transform: translateX(-50%);
-    color: #f3f0e9;
-    font: 700 clamp(.8rem, 1.2vw, 1rem)/1.25 var(--app-font);
-    letter-spacing: .1em;
-    text-align: center;
-    text-shadow: 0 2px 10px #000;
-}
-.cupid-denial-marker[hidden], .cupid-denial-scan[hidden], .cupid-denial-wipe[hidden] { display: none; }
-.cupid-denial-marker strong {
-    color: #ffc396;
-    font: 800 clamp(1.3rem, 3vw, 2.2rem)/1.1 var(--app-font);
-    letter-spacing: .055em;
-    white-space: normal;
-}
-.cupid-denial-marker small { font: 500 .7rem/1.25 var(--app-font); letter-spacing: .08em; }
-.cupid-denial-scan {
-    position: absolute; left: 50%; top: 49%; z-index: 2;
-    width: min(45vw, 500px); height: 2px;
-    transform: translate(-50%, -50%);
-    background: linear-gradient(90deg, transparent, #ffdbb3, transparent);
-    box-shadow: 0 0 8px #ffad68;
-    animation: cupid-denial-sweep 1.2s ease-in-out infinite alternate;
-}
-.cupid-denial-wipe { position: absolute; inset: 0; z-index: 1; background: #050607; opacity: 0; }
-@keyframes cupid-denial-sweep { from { translate: 0 -100px; } to { translate: 0 100px; } }
-@media (prefers-reduced-motion: reduce) { .cupid-denial-scan { animation: none; } }
 #auction-game-over .game-menu-option { font-size: clamp(1.15rem, 2vw, 1.5rem); }
 #auction-game-over .game-menu-option[data-selected="true"] { color: #f4e6d0; }
 #auction-game-over .game-menu-chevron { color: #bb7378; }

@@ -15,9 +15,10 @@ import {
   partitionJewelryMeshes,
   getSb2MemberGlintProfile,
   buildJewelryGlintSlots,
+  getSharedStarGlintLengthTextures,
   shoeMeshes,
   legFootFocusFactor,
-} from '/episode-one/idia-metal-glints.js?v=necklace-model002-v1';
+} from '/episode-one/idia-metal-glints.js?v=flare-occlusion-v1';
 import { finishUnlockedPlayer } from '/episode-one/cast.js?v=chameleon-cupid-color-v1';
 import { applyIdiaSilver, applyIdiaFit } from '/episode-one/idia-fits.js?v=q-materials';
 import { applyBodysuitHead, createHeadMask } from '/episode-one/idia-bodysuit.js?v=playable-head-finish';
@@ -315,12 +316,16 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
       clearGlints();
       return;
     }
+    const flareVisible = (from, point) => (
+      street.inspectionViewClear ? street.inspectionViewClear(from, point, motion.player.ride) : true
+    );
     if (character.variant === 'B') {
       if (glints === undefined) {
         const jewelry = partitionJewelryMeshes(character);
         const meshes = jewelry.all.length ? jewelry.all : jewelryMeshes(character);
         const profile = getSb2MemberGlintProfile('sb2-venus');
-        const slots = jewelry.all.length ? buildJewelryGlintSlots(jewelry, profile) : null;
+        const slots = jewelry.all.length ? buildJewelryGlintSlots(jewelry, profile, { includeMultipliers: true }) : null;
+        const lengthTextures = getSharedStarGlintLengthTextures(THREE);
         glints = meshes.length ? createIdiaMetalGlints({
           THREE,
           root,
@@ -328,7 +333,13 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
           slots,
           count: slots ? slots.length : 6,
           renderOrder: 6,
-          minSize: PLAYER_HEIGHT * profile.minSizeRatio,
+          depthTest: true,
+          cameraOffset: 0.34,
+          isPointVisible: flareVisible,
+          selfOcclusion: true,
+          preserveRayWidth: Boolean(lengthTextures),
+          textures: lengthTextures,
+          minSize: PLAYER_HEIGHT * (profile.minSizeRatio + profile.sizeVariationRatio * 0.45),
           sizeVariation: PLAYER_HEIGHT * profile.sizeVariationRatio,
           burstIntervalMin: profile.burstIntervalMin,
           burstIntervalMax: profile.burstIntervalMax,
@@ -347,7 +358,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
         }) : null;
       }
       const light = street.lightAt?.(facePosition(glintProbe));
-      glints?.update(step, light ? light.intensity : 1, light, camera);
+      glints?.update(step, light ? light.intensity : 1, light, camera, light);
     } else if (glints) {
       glints.dispose();
       glints = undefined;
@@ -356,9 +367,30 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
     if (shoeGlints === undefined) {
       const meshes = shoeMeshes(character);
       const h = character.height || PLAYER_HEIGHT;
+      const lengthTextures = getSharedStarGlintLengthTextures(THREE);
+      const leftShoePool = meshes.length >= 2 ? [meshes[0]] : meshes;
+      const rightShoePool = meshes.length >= 2 ? [meshes[1]] : meshes;
+      const shoeSlots = meshes.length ? [
+        { kind: 'shoes', meshes: leftShoePool, zone: meshes.length >= 2 ? 'lower' : 'left-lower', depthTest: true, cameraOffset: 0.26, burstPriority: true, tier: 'hero', activateAt: 0 },
+        { kind: 'shoes', meshes: rightShoePool, zone: meshes.length >= 2 ? 'lower' : 'right-lower', depthTest: true, cameraOffset: 0.26, burstPriority: true, tier: 'hero', activateAt: 0 },
+        { kind: 'shoes', meshes: leftShoePool, zone: meshes.length >= 2 ? 'upper' : 'left-upper', depthTest: true, cameraOffset: 0.26, tier: 'hero', activateAt: 0 },
+        { kind: 'shoes', meshes: rightShoePool, zone: meshes.length >= 2 ? 'upper' : 'right-upper', depthTest: true, cameraOffset: 0.26, tier: 'hero', activateAt: 0 },
+        { kind: 'shoes', meshes, zone: 'any', depthTest: true, cameraOffset: 0.26, tier: 'hero', activateAt: 0 },
+        { kind: 'shoes', meshes: leftShoePool, zone: 'any', depthTest: true, cameraOffset: 0.26, tier: 'multiply', activateAt: 1.22, cooldownScale: 0.84 },
+        { kind: 'shoes', meshes: rightShoePool, zone: 'any', depthTest: true, cameraOffset: 0.26, tier: 'multiply', activateAt: 1.44, cooldownScale: 0.80 },
+        { kind: 'shoes', meshes, zone: 'lower', depthTest: true, cameraOffset: 0.26, tier: 'multiply', activateAt: 1.68, cooldownScale: 0.76 },
+      ] : null;
       shoeGlints = meshes.length ? createIdiaMetalGlints({
-        THREE, root, meshes, count: 5, renderOrder: 6, depthTest: false,
-        minSize: h * 0.62, sizeVariation: h * 0.36,
+        THREE, root, meshes, slots: shoeSlots, count: shoeSlots ? shoeSlots.length : 5, renderOrder: 6,
+        depthTest: true, cameraOffset: 0.26, isPointVisible: flareVisible,
+        preserveRayWidth: Boolean(lengthTextures), textures: lengthTextures,
+        minSize: h * 0.88, sizeVariation: h * 0.36,
+        burstIntervalMin: 2.2, burstIntervalMax: 5.0,
+        burstMin: 2, burstMax: 4,
+        wakeCount: 3, wakeStagger: 0.12,
+        cooldownMin: 0.85, cooldownMax: 2.6,
+        durationMin: 0.68, durationMax: 1.38,
+        spinRate: 0.16,
       }) : null;
     }
     if (shoeGlints) {
@@ -368,15 +400,12 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
         footPosition: root.position,
         characterHeight: character.height || PLAYER_HEIGHT,
       });
-      if (focus > 0.02) {
-        shoeGlintProbe.set(root.position.x, root.position.y + 0.8, root.position.z);
-        const footLight = street.lightAt?.(shoeGlintProbe);
-        const gleam = footLight ? Math.max(0.78, footLight.intensity) : 1;
-        const tint = footLight && footLight.intensity > 0.05 ? footLight : null;
-        shoeGlints.update(step, focus * gleam, tint);
-      } else {
-        shoeGlints.update(step, 0, null);
-      }
+      shoeGlintProbe.set(root.position.x, root.position.y + 0.8, root.position.z);
+      const footLight = street.lightAt?.(shoeGlintProbe);
+      const baseGleam = footLight ? footLight.intensity : 0.92;
+      const gleam = Math.min(1.45, Math.max(0.28, baseGleam * (1 + focus * 0.25)));
+      const tint = footLight && footLight.intensity > 0.05 ? footLight : null;
+      shoeGlints.update(step, gleam, tint, camera, footLight);
     }
   }
 

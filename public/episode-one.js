@@ -20,7 +20,7 @@ import { createCupidEncirclementAudio } from '/episode-one/cupid-encirclement-au
 import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js?v=powered-intro-v1';
 import { createStreetAudio } from '/episode-one/street-audio.js';
 import { publishRestitutionPaPose } from '/episode-one/restitution-pa-audio.js?v=restitution-pa-v1';
-import { createIgunStreet } from '/episode-one/igun-street.js?v=surface-foley-v1';
+import { createIgunStreet } from '/episode-one/igun-street.js?v=shoe-cupid-flares-v1';
 import { attachMinimapCartography, computeWaypointEdgeIndicator } from '/episode-one/minimap-cartography.js?v=font-restored-v1';
 import { createTacticalMap } from '/episode-one/tactical-map.js?v=phase-2b';
 import { createHeelClick } from '/episode-one/heel-click.js?v=surface-foley-v1';
@@ -35,7 +35,7 @@ import { createExtractionReadiness } from '/episode-one/extraction-readiness.js?
 import { createRB2MovingHandover } from '/episode-one/rb2-moving-handover.js?v=carried-rb2-v1';
 import { loadBronzeHead } from '/episode-one/bronze-head.js?v=1';
 import { createRB2Proximity } from '/episode-one/rb2-proximity.js?v=bounded-routes-v1';
-import { createCupidDenialCinematic } from '/episode-one/cupid-denial-cinematic.js?v=2';
+import { createCupidDenialCinematic } from '/episode-one/cupid-denial-cinematic.js?v=closeup-rotation-v1';
 import { characterShadow } from '/episode-one/character-shadow.js';
 import { createMetalEnvironment, addCupidLighting, applySceneToneMapping, DESKTOP_GROUND_LEVEL } from '/episode-one/scene-look.js?v=revert-char-lighting-v1';
 import { createIdiaShadowFollow } from '/episode-one/idia-shadow-follow.js?v=lightweight-shadows-v1';
@@ -43,11 +43,17 @@ import { createCupidFinishes, finishCupidMesh, chooseCupidColor, chooseOrangeCup
 import { createStylePreview } from '/episode-one/style-preview.js?v=orbit-hint-v1';
 import { createVenusStyle } from '/episode-one/venus-style.js?v=compact-panel-v2';
 import { createPlayerMenu } from '/episode-one/player-menu.js?v=unified-menu-v1';
-import { createIdiaPlayer, MODEL_URL, Q_MODEL_URL } from '/episode-one/idia-player.js?v=surface-foley-v1';
+import { createIdiaPlayer, MODEL_URL, Q_MODEL_URL } from '/episode-one/idia-player.js?v=flare-occlusion-v1';
+import {
+    createIdiaMetalGlints,
+    cupidEarringMeshes,
+    buildCupidEarringGlintSlots,
+    getSharedPetiteStarGlintTextures,
+} from '/episode-one/idia-metal-glints.js?v=flare-occlusion-v1';
 import { createInteractionPromptController } from '/episode-one/interaction-prompts.js?v=phase-2b';
 import { createStarredBronzesStore, starIconSvg, resolveBronzeThumbnail } from '/episode-one/starred-bronzes.js?v=starred-bronzes-v1';
 import { sb2ColorPresets } from '/episode-one/sb2-presets.js?v=necklace-model002-v1';
-import { createSharedCharacterAssetStore, createSb2Ensemble } from '/episode-one/sb2-characters.js?v=necklace-model002-v1';
+import { createSharedCharacterAssetStore, createSb2Ensemble } from '/episode-one/sb2-characters.js?v=flare-occlusion-v1';
 import { createSb2PortraitCache } from '/episode-one/sb2-portraits.js?v=necklace-model002-v1';
 import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-model002-v1';
 
@@ -1055,6 +1061,8 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
                             THREE, world: rotatingWorld, assetStore: sharedCharacterAssets,
                             silverEnvMap, colorRegistry: sb2ColorPresets,
                             lightAt: pos => street.lightAt?.(pos) ?? null,
+                            camera,
+                            isPointVisible: (from, point) => street.inspectionViewClear ? street.inspectionViewClear(from, point) : true,
                             glintsEnabled: () => settings.visuals && !settings.reduced,
                         });
                     } catch (error) {
@@ -2207,7 +2215,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
         const guardsById = [];
         denialCinematic = createCupidDenialCinematic({
             THREE, scene, sceneRoot: document.getElementById('cupid-denial-layer'), camera, controls,
-            audio: () => ({ context: audioCtx, output: masterGainNode, enabled: globalVolume > 0 && !isPaused && !document.hidden }),
+            cameraClearance: (from, to) => street.cinematicCamera?.(from, to) ?? 1,
             onReturn: () => idiaPlayer.clearInput(),
         });
         window.addEventListener('pagehide', () => denialCinematic.dispose(), { once: true });
@@ -3201,6 +3209,8 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
                 return GROUND_LEVEL + street.elevation(sb2GroundProbe);
             },
             lightAt: pos => street.lightAt?.(pos) ?? null,
+            camera,
+            isPointVisible: (from, point) => street.inspectionViewClear ? street.inspectionViewClear(from, point) : true,
             glintsEnabled: () => settings.visuals && !settings.reduced,
         });
         const sb2PortraitCache = createSb2PortraitCache({
@@ -3357,22 +3367,21 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
                 });
             }
 
-            // 1. Posters and gate inscriptions (vehicle rear decals are already directly readable).
+            // 1. Gate inscriptions (posters and vehicle rear decals are not R-readable).
             const signEntries = visibleSignCandidates.length
                 ? visibleSignCandidates
                 : (visibleSign ? [{ sign: visibleSign }] : []);
             for (const { sign } of signEntries) {
-                if (!sign?.point || sign.vehicle) continue;
+                if (!sign?.point || sign.vehicle || sign.image) continue;
                 const [sx, sy, sz] = sign.point;
                 const wx = sx * street.scale;
                 const wy = GROUND_LEVEL + (sy + 0.72) * street.scale;
                 const wz = (street.entranceZ - sz) * street.scale;
-                const isPoster = Boolean(sign.image);
                 candidates.push({
                     id: `sign-${sign.title}`,
-                    kind: isPoster ? 'poster' : 'inscription',
+                    kind: 'inscription',
                     key: 'R',
-                    label: isPoster ? 'Read Poster' : 'Read Inscription',
+                    label: 'Read Inscription',
                     position: { x: wx, y: wy, z: wz },
                     distance: Math.hypot(wx - actorPos.x, wz - actorPos.z),
                     range: (sign.range || 16) * street.scale,
@@ -3494,7 +3503,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
                 updateReadableSign();
                 sign = visibleSign;
             }
-            if (!sign) return false;
+            if (!sign || sign.image) return false;
             const { title, transcript, aspectRatio } = sign;
             const image = sign.artworkURL?.() ?? sign.image;
             const artwork = readingDialog.querySelector('img');
@@ -4170,6 +4179,97 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
             return scale;
         }
 
+        const CUPID_EARRING_GLINT_MAX_DIST_SQ = 135 * 135;
+        const cupidGlintProbe = new THREE.Vector3();
+        const cupidGlintTint = { r: 1, g: 0.94, b: 0.78 };
+        let activeClinicCupid = null;
+
+        function attachCupidEarringGlints(root, modelHeight = 7, rootScale = 1, getIgnoredVehicle = null) {
+            const meshes = cupidEarringMeshes(root, cupidFinishes.ear);
+            const slots = buildCupidEarringGlintSlots(meshes);
+            if (!slots.length) return null;
+            const petiteTextures = getSharedPetiteStarGlintTextures(THREE);
+            // Cupids are smaller than Venus, so keep their earring star flares proportionally shorter
+            // while preserving crisp razor-thin ray width across all variants.
+            const worldSize = Math.min(7.2, Math.max(5.4, (modelHeight || 7) * 0.82));
+            const localSize = worldSize / (rootScale > 1e-4 ? rootScale : 1);
+            return createIdiaMetalGlints({
+                THREE,
+                root,
+                meshes,
+                slots,
+                count: slots.length,
+                renderOrder: 6,
+                depthTest: true,
+                cameraOffset: 0.22,
+                isPointVisible: (from, point) => (
+                    street.inspectionViewClear ? street.inspectionViewClear(from, point, getIgnoredVehicle?.()) : true
+                ),
+                selfOcclusion: true,
+                preserveRayWidth: Boolean(petiteTextures),
+                textures: petiteTextures,
+                minSize: localSize,
+                sizeVariation: localSize * 0.2,
+                burstIntervalMin: 2.8,
+                burstIntervalMax: 6.4,
+                burstMin: 1,
+                burstMax: 2,
+                wakeCount: 2,
+                wakeStagger: 0.16,
+                cooldownMin: 1.15,
+                cooldownMax: 3.4,
+                durationMin: 0.62,
+                durationMax: 1.24,
+                spinRate: 0.14,
+            });
+        }
+
+        function updateSingleCupidEarringGlints(glints, model, headOffsetY, step) {
+            if (!glints || !model) return;
+            if (!settings.visuals || settings.reduced || !model.visible) {
+                glints.update(step, 0, null);
+                return;
+            }
+            model.getWorldPosition(cupidGlintProbe);
+            cupidGlintProbe.y += headOffsetY;
+            const dx = cupidGlintProbe.x - camera.position.x;
+            const dy = cupidGlintProbe.y - camera.position.y;
+            const dz = cupidGlintProbe.z - camera.position.z;
+            if (dx * dx + dy * dy + dz * dz > CUPID_EARRING_GLINT_MAX_DIST_SQ) {
+                glints.update(step, 0, null);
+                return;
+            }
+            const light = street.lightAt?.(cupidGlintProbe);
+            const intensity = light ? Math.min(1.4, Math.max(0.24, light.intensity * 0.94)) : 0.85;
+            if (light) {
+                cupidGlintTint.r = light.r * 0.72 + 0.28;
+                cupidGlintTint.g = light.g * 0.72 + 0.258;
+                cupidGlintTint.b = light.b * 0.72 + 0.207;
+            } else {
+                cupidGlintTint.r = 1;
+                cupidGlintTint.g = 0.94;
+                cupidGlintTint.b = 0.78;
+            }
+            glints.update(step, intensity, cupidGlintTint, camera, light);
+        }
+
+        function updateCupidEarringGlints(step) {
+            const clampedStep = Math.min(step, 0.1);
+            for (const guard of guards) {
+                if (guard.earringGlints) {
+                    updateSingleCupidEarringGlints(guard.earringGlints, guard.model, (guard.bodyHeight || 7) * 0.78, clampedStep);
+                }
+            }
+            for (const passenger of collectionPassengers) {
+                if (passenger.earringGlints) {
+                    updateSingleCupidEarringGlints(passenger.earringGlints, passenger.model, passenger.earringOffsetY ?? 4.8, clampedStep);
+                }
+            }
+            if (activeClinicCupid?.earringGlints) {
+                updateSingleCupidEarringGlints(activeClinicCupid.earringGlints, activeClinicCupid.model, activeClinicCupid.earringOffsetY ?? 5.4, clampedStep);
+            }
+        }
+
         function addCollectionPassenger(asset, forGoldBalls = false) {
             if (!sceneEntry.isConnected) return;
 
@@ -4344,12 +4444,17 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
             }
             const model = new THREE.Group();
             model.add(seatPose);
-            collectionPassengers.push({
+            const passengerRecord = {
                 model,
                 forGoldBalls,
                 advance,
+                bus: null,
+                earringGlints: null,
+                earringOffsetY: Math.max(3.5, uprightMetrics.height * 0.72),
                 setVehicleType: type => applyLayout(type === 'keke' && kekeLayout ? kekeLayout : busLayout),
-            });
+            };
+            passengerRecord.earringGlints = attachCupidEarringGlints(model, uprightMetrics.height, 1, () => passengerRecord.bus);
+            collectionPassengers.push(passengerRecord);
             scene.add(model);
             positionCollectionPassengers();
         }
@@ -4429,6 +4534,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
                 guard.portraitTarget.z = THREE.MathUtils.lerp(box.min.z, box.max.z, 0.84) / finalScale;
                 const modelDepth = box.max.z - box.min.z;
                 guard.focusDistance = Math.max(controls.minDistance, modelHeight * 1.85 + modelDepth / 2);
+                guard.earringGlints = attachCupidEarringGlints(clone, modelHeight, finalScale);
 
                 guards.push(guard);
                 guardsById[guard.id] = guard;
@@ -4754,13 +4860,17 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
                 });
                 applyCastFill(clone);
                 const box = new THREE.Box3().setFromObject(clone);
-                scaleCupid(clone, box);
+                const finalScale = scaleCupid(clone, box);
                 box.setFromObject(clone, true);
                 rotatingWorld.add(clone);
                 const clips = cupidAsset.animations || [];
                 const walkClip = clips.find(clip => /walk/i.test(clip.name)) || clips[0] || null;
                 const mixer = walkClip ? new THREE.AnimationMixer(clone) : null;
                 const walk = mixer && walkClip ? mixer.clipAction(walkClip) : null;
+                const modelHeight = box.max.y - box.min.y;
+                activeClinicCupid?.earringGlints?.dispose();
+                const earringGlints = attachCupidEarringGlints(clone, modelHeight, finalScale);
+                activeClinicCupid = { model: clone, earringGlints, earringOffsetY: modelHeight * 0.78 };
                 return { model: clone, mixer, walk, soleOffset: -box.min.y };
             }
             bblCinematic = createBblCinematic({
@@ -4977,6 +5087,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
                         for (const guard of guards) {
                             if (guard.model?.visible && guard.holdingPosition) guard.mixer?.update(delta);
                         }
+                        updateCupidEarringGlints(delta);
                     }
                 }
                 renderEpisodeFrame();
@@ -5177,6 +5288,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
             for (const guard of guards) {
                 contacts.moveCupid(guard, idiaPlayer, Math.min(delta, 0.1));
             }
+            updateCupidEarringGlints(delta);
             updateCupidRoster();
             if (episodeStartedAt !== null) updatePopulation(guards);
 

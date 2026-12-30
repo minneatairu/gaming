@@ -263,7 +263,8 @@ test('episode-one wires contextual 3D prompts and removes duplicate interaction 
   assert.match(scene, /createInteractionPromptController/);
   assert.match(scene, /readableSignCandidates/);
   assert.doesNotMatch(scene, /isVehicleInscription/);
-  assert.match(scene, /label: isPoster \? 'Read Poster' : 'Read Inscription'/);
+  assert.doesNotMatch(scene, /Read Poster/);
+  assert.match(scene, /label: 'Read Inscription'/);
   assert.match(scene, /label: 'Liquidate'/);
   assert.match(scene, /label: isBus \? 'Board Bus' : 'Board Keke'/);
   assert.doesNotMatch(scene, /label: 'Read Stats'/);
