@@ -5,10 +5,7 @@ import { POWERUPS } from '@/app/one/PowerupsHud';
 import { useEffect, useState } from 'react';
 import s from './SceneInfoModal.module.css';
 
-const tabs = ['How to Play', 'Controls', 'Power-ups', 'Glossary'];
-const glossary = [
-  'CUPID', 'Danfo', 'Ekpen N’Owa', 'Keke', 'NEPA', 'Odeshi', 'Okada', 'RB²',
-].sort((a, b) => a.localeCompare(b));
+const tabs = ['How to Play', 'Controls', 'Power-ups'];
 
 const controls = [
   ['Movement', 'WASD', '↑ ↓ ← →'],
@@ -136,7 +133,6 @@ export function GuideContent({ embedded = false, idPrefix }: { embedded?: boolea
             <p>Hover or focus a slot in the bottom HUD to check its ability and unlock progress. Available slots light up in green and can be activated during play. Each power-up lasts 15 seconds and can only be used once.</p>
             <ul>{POWERUPS.map(powerup => <li key={powerup.key}><strong>{powerup.title}</strong> (Key {powerup.hotkey}) — {powerup.description} <span>({powerup.unlockRequirement}.)</span></li>)}</ul>
           </div>}
-          {tab === 'Glossary' && <dl className={s.bindings}>{glossary.map(term => <div key={term}><dt>{term}</dt><dd>Definition forthcoming.</dd></div>)}</dl>}
         </section>
       ))}
     </div>
