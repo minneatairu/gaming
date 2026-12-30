@@ -32,6 +32,8 @@ const messages = {
   nearby: ['info', formatNearby, 10000],
   salon: ['info', 'Just passed by Super weaving hair salon', 5000],
   sale: ['success', text => text],
+  highValueCollected: ['warning', 'HIGH-VALUE RB² — SPECIAL EXTRACTION REQUIRED', 0, 3200],
+  highValueBusDenied: ['warning', 'Regular bus transfer denied — special extraction required.', 0, 2700],
   on: ['success', 'Power Back!'],
   off: ['warning', 'Power out!'],
   milestone: ['success', name => name + ' unlocked.'],
@@ -75,6 +77,8 @@ const messages = {
 
 const SUPERSEDE_TYPES = new Set([
   'sale',
+  'highValueCollected',
+  'highValueBusDenied',
   'milestone',
   'wrong',
   'announcement',
@@ -196,6 +200,7 @@ export function createNotifications(root, reduced) {
       if (!entry) return;
       let message;
       [tone, message, cooldown] = entry;
+      duration = entry[3] ?? duration;
       payload = typeof message === 'function' ? message(value) : message;
       if (payload && typeof payload === 'object') {
         title = typeof payload.title === 'string' ? payload.title : '';

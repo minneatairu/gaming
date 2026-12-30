@@ -151,16 +151,7 @@ export default function GameSettings({ titleOnly = false }: { titleOnly?: boolea
       </div>
       <footer className="unified-menu-footer" id={titleOnly ? 'title-menu-footer' : 'pause-actions'}>
         <div className="unified-footer-hints">
-          <span className="unified-footer-hint" data-hint-device="keyboard"><kbd>←</kbd><kbd>→</kbd><span>Tabs</span></span>
-          <span className="unified-footer-hint" data-hint-device="keyboard"><kbd>↑</kbd><kbd>↓</kbd><span>Navigate</span></span>
-          <span className="unified-footer-hint" data-hint-device="keyboard"><kbd>Enter</kbd><span>Select</span></span>
-          <span className="unified-footer-hint unified-footer-exit" data-hint-device="keyboard"><kbd>Esc</kbd><span>{titleOnly ? 'Close' : 'Back'}</span></span>
-          <span className="unified-footer-hint" data-hint-device="gamepad"><kbd>LB</kbd><kbd>RB</kbd><span>Tabs</span></span>
-          <span className="unified-footer-hint" data-hint-device="gamepad"><kbd>D-pad</kbd><span>Navigate</span></span>
-          <span className="unified-footer-hint" data-hint-device="gamepad"><kbd>A</kbd><span>Select</span></span>
-          <span className="unified-footer-hint" data-hint-device="gamepad"><kbd>B</kbd><span>{titleOnly ? 'Close' : 'Back'}</span></span>
-          <span className="unified-footer-hint" data-hint-device="touch"><span>Tap to select · Swipe to scroll</span></span>
-          {!titleOnly && <div id="tactical-map-controls" className="tactical-map-controls" aria-label="Map controls" />}
+          <span className="unified-footer-hint"><kbd>Esc</kbd><span>to Close</span></span>
         </div>
       </footer>
     </div>

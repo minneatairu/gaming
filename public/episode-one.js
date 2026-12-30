@@ -30,6 +30,7 @@ import { readPreferences, volume } from '/episode-one/preferences.js?v=nepa';
 import { setupSettings } from '/episode-one/settings.js?v=cupid-intervention-v3';
 import { separateCupids } from '/episode-one/cupid-collisions.js?v=street';
 import { createFundPickups } from '/episode-one/fund-pickups.js?v=proximity-label-v1';
+import { createHighValueExtraction, isHighValueRB2 } from '/episode-one/high-value-extraction.js?v=1';
 import { loadBronzeHead } from '/episode-one/bronze-head.js?v=1';
 import { createRB2Proximity } from '/episode-one/rb2-proximity.js?v=1';
 import { createCupidDenialCinematic } from '/episode-one/cupid-denial-cinematic.js?v=2';
@@ -226,6 +227,36 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
         // 2. Scene Setup
         const container = document.getElementById('canvas-container');
         const sceneRoot = container.closest('.episode-one');
+        const highValueExtraction = createHighValueExtraction(snapshot => {
+            window.dispatchEvent(new CustomEvent('venus-rb2-extraction-change', { detail: snapshot }));
+        });
+        const reclaimHighValueRB2 = id => {
+            if (!highValueExtraction.reclaim(id)) return false;
+            maybeAdvanceAuctionRound();
+            return true;
+        };
+        sceneRoot.rb2Extraction = Object.freeze({
+            snapshot: highValueExtraction.snapshot,
+            isCarrying: highValueExtraction.isCarrying,
+            attemptRegularBusTransfer: highValueExtraction.attemptRegularBusTransfer,
+            reclaim: reclaimHighValueRB2,
+            reset: highValueExtraction.reset,
+            completeSpecialTransfer: () => {
+                const lot = highValueExtraction.completeSpecialTransfer();
+                if (!lot) return false;
+                window.dispatchEvent(new CustomEvent('bbl-fund-pickup', { detail: {
+                    id: lot.id, name: lot.name,
+                    image: resolveBronzeThumbnail(auctionLots.find(item => item.id === lot.id) ?? lot),
+                    amount: lot.amount,
+                } }));
+                maybeAdvanceAuctionRound();
+                return true;
+            },
+        });
+        window.addEventListener('venus-cupid-bronze-collected', event => {
+            reclaimHighValueRB2(event.detail?.id);
+        });
+        window.addEventListener('pagehide', () => highValueExtraction.reset(), { once: true });
         let tutorialScenario = null;
         let tutorialMapMarker = null, tutorialBronze = null, tutorialGuard = null, savedTutorialGuard = null;
         let tutorialPowerState = null, replayPickups = null;
@@ -426,6 +457,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
                 exploring ||
                 gameOver ||
                 !auctionChances ||
+                highValueExtraction.isCarrying() ||
                 auctionChances.remainingCount() > 0 ||
                 fundDialog.dataset.phase === 'decision' ||
                 fundDialog.dataset.phase === 'complete'
@@ -613,6 +645,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
                 const nearby = actor && updateFundPickups?.getNearbyCandidates(actor, tutorialBronze?.id, 11.5).some(item => item.id === lot.id);
                 return tutorialScenario?.collect(lot, Boolean(nearby)) ?? false;
             }
+            if (highValueExtraction.isCarrying()) return false;
             if (bblCinematic?.active || fundDialog.dataset.phase === 'decision') return false;
             const result = auctionChances.select(lot.id);
             if (result.kind === 'ignored') return false;
@@ -622,6 +655,11 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
                 const item = targetRows.get(lot.id);
                 item.dataset.collected = '';
                 item.setAttribute('aria-label', lot.name + ', collected');
+                if (isHighValueRB2(lot)) {
+                    highValueExtraction.collect(lot);
+                    notify('highValueCollected');
+                    return true;
+                }
                 window.dispatchEvent(new CustomEvent('bbl-fund-pickup', { detail: {
                     id: lot.id, name: lot.name, image: resolveBronzeThumbnail(lot),
                     amount: lot.amount,
@@ -653,6 +691,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
         function endGameplay(reason) {
             if (gameOver) return false;
             gameOver = true;
+            highValueExtraction.reset();
             selectionWarning.hidden = true;
             sceneTimers.length = 0;
             controls.enabled = false;
@@ -2906,7 +2945,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
             }
 
             // 2. Benin Bronzes within liquidation / discovery marking reach.
-            if (!exploring && updateFundPickups && fundDialog.dataset.phase !== 'decision' && fundDialog.dataset.phase !== 'complete') {
+            if (!exploring && !highValueExtraction.isCarrying() && updateFundPickups && fundDialog.dataset.phase !== 'decision' && fundDialog.dataset.phase !== 'complete') {
                 const nearbyBronzes = updateFundPickups.getNearbyCandidates?.(actorPos, tutorial.suspended ? tutorialBronze?.id : auctionPanel.dataset.announcing, 11.5) ?? [];
                 // const secondaryKey = gameplayInputMode === 'gamepad' ? 'X' : 'F';
                 for (const item of nearbyBronzes) {
@@ -2936,6 +2975,33 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
             }
 
             // 3. Nearby moving or parked buses and kekes that Venus can board.
+            // The existing interaction prompt handles a rejected bus handoff without
+            // consuming the carried Bronze or changing the fund.
+            if (highValueExtraction.isCarrying()) {
+                let nearestBus = null, nearestDistance = Infinity;
+                for (const vehicle of street.vehicles ?? []) {
+                    if (vehicle.remove || vehicle.type !== 'bus') continue;
+                    const distance = Math.hypot(vehicle.x * street.scale - actorPos.x,
+                        (street.entranceZ - vehicle.z) * street.scale - actorPos.z);
+                    if (distance < nearestDistance) { nearestBus = vehicle; nearestDistance = distance; }
+                }
+                if (nearestBus && nearestDistance <= 20) {
+                    candidates.push({
+                        id: 'high-value-bus-transfer', kind: 'vehicle', key: 'E',
+                        label: 'Transfer RB²',
+                        position: { x: nearestBus.x * street.scale,
+                            y: GROUND_LEVEL + 2 * street.scale,
+                            z: (street.entranceZ - nearestBus.z) * street.scale },
+                        distance: nearestDistance, range: 20, priority: .64,
+                        subject: nearestBus,
+                        onTrigger: () => {
+                            if (highValueExtraction.attemptRegularBusTransfer().kind !== 'rejected') return false;
+                            notify('highValueBusDenied');
+                            return true;
+                        },
+                    });
+                }
+            }
             if (!idiaPlayer.ride && street.vehicles) {
                 for (const vehicle of street.vehicles) {
                     if (vehicle.remove) continue;
@@ -4697,7 +4763,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
             idiaPlayer.update(delta);
             if (idiaPlayer.visibleModel && !idiaPlayer.presenting) {
                 rb2Proximity.update(idiaPlayer.visibleModel.position, idiaPlayer.footHeight,
-                    updateFundPickups?.getProximityTargets?.() ?? []);
+                    (updateFundPickups?.getProximityTargets?.() ?? []).filter(item => item.id !== highValueExtraction.snapshot().id));
             }
             contacts.recover(idiaPlayer);
             if (!tutorial.suspended && !exploring && (cupidEntranceSettling || cupidEntranceComplete) && idiaPlayer.visibleModel && !idiaPlayer.presenting) {
@@ -5048,6 +5114,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
             },
             isInterventionActive: () => Boolean(denialCinematic?.active),
             onRestartChapter: () => {
+                highValueExtraction.reset();
                 const url = new URL(window.location.href);
                 if (auctionLots.length) {
                     url.hash = buildChapterRetryHash();
@@ -5057,6 +5124,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
             },
             onOpenAbout: () => settingsController?.openSection('ABOUT'),
             onReturnToTitle: () => {
+                highValueExtraction.reset();
                 try {
                     window.sessionStorage.removeItem('sb2-active-mission-v1');
                 } catch {}
@@ -5508,6 +5576,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=sb2-chara
         // The funding decision or an explicit retry supplies the auction and starts the simulation loop.
         export function beginEpisode() {
             if (auctionPanel) return;
+            highValueExtraction.reset();
             ensureCollectionPassengers();
             void ensureNavigationReady();
             chapterTimer.reset();

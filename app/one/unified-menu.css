@@ -1,9 +1,9 @@
 /* One structural grid for the title and gameplay menus. */
 :is(#scene-settings, #title-scene-settings).unified-menu {
-  --menu-ink: #f4e6d0;
-  --menu-muted: #c7baaa;
-  --menu-divider: rgb(244 230 208 / 22%);
-  --menu-highlight: rgb(244 230 208 / 12%);
+  --menu-ink: #fffff0;
+  --menu-muted: rgb(255 255 240 / 72%);
+  --menu-divider: rgb(255 255 240 / 22%);
+  --menu-highlight: rgb(255 255 240 / 12%);
   --menu-content-pad: clamp(16px, 2vw, 26px);
   --menu-gap: 22px;
   position: fixed;
@@ -50,12 +50,13 @@
   display: grid;
   grid-template-rows: 56px 44px minmax(0, 1fr) 58px;
   box-sizing: border-box;
-  width: 90vw;
+  width: 1280px;
+  max-width: calc(100vw - 32px);
   height: 90dvh;
   margin: 5dvh auto;
   padding: 0;
   overflow: hidden;
-  background: rgb(15 17 19 / 87%);
+  background: rgb(0 0 0 / 82%);
 }
 :is(#scene-settings, #title-scene-settings) .unified-menu-header {
   display: flex;
@@ -219,7 +220,7 @@
   padding: var(--menu-content-pad);
   overflow-y: auto;
   overscroll-behavior: contain;
-  scrollbar-color: rgb(244 230 208 / 38%) transparent;
+  scrollbar-color: rgb(255 255 240 / 38%) transparent;
 }
 :is(#scene-settings, #title-scene-settings) [class*="editorialArticle"] { max-width: 72ch; animation: none; }
 :is(#scene-settings, #title-scene-settings) [class*="editorialArticle"] h2,
@@ -291,22 +292,6 @@
   font: 600 13px/1.2 var(--app-font), sans-serif;
   text-align: center;
 }
-:is(#scene-settings, #title-scene-settings) .unified-footer-hint[data-hint-device] { display: none; }
-:is(#scene-settings, #title-scene-settings)[data-input-mode="keyboard"] [data-hint-device="keyboard"],
-:is(#scene-settings, #title-scene-settings)[data-input-mode="gamepad"] [data-hint-device="gamepad"],
-:is(#scene-settings, #title-scene-settings)[data-input-mode="touch"] [data-hint-device="touch"] { display: flex; }
-:is(#scene-settings, #title-scene-settings) #tactical-map-controls { display: none; }
-#scene-settings[data-section="MAP"] #tactical-map-controls { display: flex; flex: 0 0 auto; flex-wrap: nowrap; justify-content: flex-start; gap: 14px; }
-#scene-settings[data-section="MAP"] .unified-footer-hint { display: none; }
-#scene-settings[data-section="MAP"][data-input-mode="keyboard"] .unified-footer-hint.unified-footer-exit,
-#scene-settings[data-section="MAP"][data-input-mode="touch"] [data-hint-device="touch"] { display: flex; }
-#scene-settings[data-input-mode="touch"] #tactical-map-controls { display: none; }
-#scene-settings #tactical-map-controls[data-input-mode="keyboard"] .tactical-control-hint,
-#scene-settings #tactical-map-controls[data-input-mode="gamepad"] .tactical-control-hint { display: inline-flex; }
-#scene-settings[data-input-mode="keyboard"] #tactical-map-controls[data-input-mode="gamepad"],
-#scene-settings[data-input-mode="gamepad"] #tactical-map-controls[data-input-mode="keyboard"] { display: none; }
-:is(#scene-settings, #title-scene-settings) .tactical-control-hint { flex: 0 0 auto; gap: 5px; color: var(--menu-muted); }
-:is(#scene-settings, #title-scene-settings) .tactical-control-label { letter-spacing: 0; text-transform: none; }
 #scene-settings .unified-map-section { padding: var(--menu-content-pad); }
 #scene-settings #tactical-map-dialog,
 #scene-settings .tactical-map-shell { width: 100%; height: 100%; min-height: 0; background: transparent; }
@@ -329,7 +314,7 @@
 #scene-settings #players-dialog .samples button[value="gold"] { background: linear-gradient(140deg,#654517,#e0ad42 24%,#fff3af 38%,#a77722 52%,#e9c366 68%,#704a13); }
 #scene-settings #players-dialog [data-reset-style] { background: var(--menu-highlight); }
 @media (max-width: 700px) {
-  :is(#scene-settings, #title-scene-settings) .unified-menu-page { width: 100vw; height: 100dvh; margin: 0; grid-template-rows: 50px 42px minmax(0, 1fr) 52px; }
+  :is(#scene-settings, #title-scene-settings) .unified-menu-page { width: 100vw; max-width: none; height: 100dvh; margin: 0; grid-template-rows: 50px 42px minmax(0, 1fr) 52px; }
   :is(#scene-settings, #title-scene-settings) .unified-menu-footer { height: 52px; }
   :is(#scene-settings, #title-scene-settings) .unified-settings-layout,
   :is(#scene-settings, #title-scene-settings) .unified-section > [class*="editorialLayout"] { grid-template-columns: minmax(100px, 28%) minmax(0, 1fr); }
