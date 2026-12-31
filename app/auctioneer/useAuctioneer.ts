@@ -115,6 +115,24 @@ export function useAuctioneer(onEnd?: () => void, options?: UseAuctioneerOptions
   useEffect(() => () => current.current?.abort(), []);
 
   useEffect(() => {
+    if (!enableOutdoorPa) return;
+    // FM announcements start on a timer. Unlock their audio context during a
+    // gameplay gesture, before the asynchronous speech request begins.
+    const unlock = () => {
+      if (!player.current) return;
+      primeAudioContext(player.current);
+      window.removeEventListener('pointerdown', unlock);
+      window.removeEventListener('keydown', unlock);
+    };
+    window.addEventListener('pointerdown', unlock);
+    window.addEventListener('keydown', unlock);
+    return () => {
+      window.removeEventListener('pointerdown', unlock);
+      window.removeEventListener('keydown', unlock);
+    };
+  }, [enableOutdoorPa]);
+
+  useEffect(() => {
     function syncPreferences() {
       const preferences = readPreferences();
       const level = volume(preferences, 'auctioneer');
