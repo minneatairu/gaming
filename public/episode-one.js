@@ -5,7 +5,7 @@ import { createGameplayTutorial, renderTutorialState } from '/episode-one/gamepl
 import { createCinematicTextAudio } from '/episode-one/cinematic-text-audio.js?v=epic-v2';
 import { createGumAudio } from '/episode-one/gum-audio.js?v=realistic-pop-only';
 import { createClockAudio } from '/episode-one/clock-audio.js?v=real-clock-v1';
-import { createBangleAudio } from '/episode-one/bangle-audio.js?v=loose-bangles-v1';
+import { createBangleAudio } from '/episode-one/bangle-audio.js?v=free-bangles-v1';
 import { createBreathAudio } from '/episode-one/breath-audio.js?v=breath-v1';
 import { createBblCinematic } from '/episode-one/bbl-cinematic.js?v=realistic-door-v1';
 import { createClinicDoor } from '/episode-one/clinic-door.js?v=quadrupedal-clinic-v1';
@@ -50,7 +50,7 @@ import { createCupidFinishes, finishCupidMesh, chooseCupidColor, chooseOrangeCup
 import { createStylePreview } from '/episode-one/style-preview.js?v=orbit-hint-v1';
 import { createVenusStyle } from '/episode-one/venus-style.js?v=compact-panel-v2';
 import { createPlayerMenu } from '/episode-one/player-menu.js?v=unified-menu-v1';
-import { createIdiaPlayer, MODEL_URL, Q_MODEL_URL } from '/episode-one/idia-player.js?v=fall-v1';
+import { createIdiaPlayer, MODEL_URL, Q_MODEL_URL } from '/episode-one/idia-player.js?v=free-bangles-v1';
 import {
     createIdiaMetalGlints,
     cupidEarringMeshes,

@@ -1,4 +1,4 @@
-// Five thin bangles on each arm, loose enough to slide. Each ring's centre is a weight that gravity
+// Five thin bangles on each arm, loose enough to slide, tilt and roll, no two alike. Each ring's centre is a weight that gravity
 // and the swing of her arm throw about; the arm inside it only stops it going too far. So the rings
 // drop to her hand when it hangs, run back toward the elbow when it lifts, and knock as they stack.
 //
@@ -9,6 +9,9 @@ const GRAVITY = 13, STEP = 1 / 120, HANDOFF = .97, HIGHEST = .45;
 const THICKNESS = [[.3, .059], [.46, .051], [.62, .0447], [.78, .0418], [.94, .0415], [1.1, .047]];
 const MIDDLE = { l: [.002, .002, 0], r: [-.007, .005, .006] };
 const clamp = (n, a, b) => Math.min(b, Math.max(a, n));
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const unit = v => { const size = Math.hypot(...v) || 1; return v.map(n => n / size); };
 
 export function armThickness(along) {
   let i = 1;
@@ -21,10 +24,15 @@ export function armThickness(along) {
 // feel, gravity and the lurch of her body together. Returns how hard rings met: [[ring, speed], ...].
 export function createRingStack({ count = PER_ARM, random = Math.random } = {}) {
   const rings = Array.from({ length: count }, (_, i) => ({
-    radius: .0565 + (random() - .5) * .0028, at: null, speed: [0, 0, 0], along: 0,
-    lean: [0, 0, 0], own: [random() - .5, random() - .5, random() - .5], spin: random() * Math.PI * 2,
+    // Snug ones and loose ones, mixed along her arm so neighbours never swing alike.
+    radius: .0535 + .0022 * ((i * 2 + 1) % count) + random() * .0012, at: null, speed: [0, 0, 0], along: 0,
+    lean: [0, 0, 0], sway: [0, 0, 0], spin: random() * Math.PI * 2, roll: 0,
+    // Which way each one sags when nothing else decides it, and how far.
+    tip: i * 2.4 + random(), sag: .2 + random() * .3,
+    // How it wobbles, how much air and skin hold it back, and how hard a swing throws it.
+    beat: 13 + random() * 11, calm: .13 + random() * .1, drag: .8 + random() * 1.6, grip: .9 + random() * .07, toss: .08 + random() * .14,
     // No bangle is quite flat, so each holds a different distance from the one above it.
-    gap: WIRE * 2 + .0012 + random() * .0062, touching: true, stacked: true,
+    gap: WIRE * 2 + .001 + random() * .0085, touching: true, stacked: true, crowded: true,
   }));
   // How far each ring must stay from the first and from the last.
   const above = rings.map((_, i) => rings.slice(1, i + 1).reduce((sum, ring) => sum + ring.gap, 0));
@@ -36,20 +44,24 @@ export function createRingStack({ count = PER_ARM, random = Math.random } = {}) 
     ring.at = elbow.map((v, k) => v + axis[k] * ring.along);
     ring.speed = [0, 0, 0];
     ring.lean = [0, 0, 0];
+    ring.sway = [0, 0, 0];
+    ring.roll = 0;
   });
   function step(elbow, axis, length, carried, pull) {
     for (const ring of rings) {
       const before = ring.at;
-      const next = before.map((v, k) => v + (ring.speed[k] = ring.speed[k] * (1 - 1.4 * STEP) + pull[k] * STEP) * STEP);
+      const next = before.map((v, k) => v + (ring.speed[k] = ring.speed[k] * (1 - ring.drag * STEP) + pull[k] * STEP) * STEP);
       const from = next.map((v, k) => v - elbow[k]);
       let along = from[0] * axis[0] + from[1] * axis[1] + from[2] * axis[2];
       const side = from.map((v, k) => v - axis[k] * along), off = Math.hypot(...side);
-      const room = Math.max(.001, ring.radius - WIRE - armThickness(along / length));
+      // Tilted, a ring has less room around her arm.
+      const tilt = ring.lean[0] ** 2 + ring.lean[1] ** 2 + ring.lean[2] ** 2;
+      const room = Math.max(.001, ring.radius * (1 - .3 * tilt) - WIRE - armThickness(along / length));
       const touching = off > room;
       if (touching) {
         for (let k = 0; k < 3; k++) side[k] *= room / off;
         // Skin holds a resting ring a little, so it slides rather than falls.
-        along = ring.along + (along - ring.along) * .94;
+        along = ring.along + (along - ring.along) * ring.grip;
       }
       // Falling onto her arm among the others makes them clink; resting there does not.
       ring.landed = touching && !ring.touching ? (off - ring.off) / STEP : 0;
@@ -71,6 +83,9 @@ export function createRingStack({ count = PER_ARM, random = Math.random } = {}) 
         if (overlap > 0) { previous.next -= overlap / 2; ring.next += overlap / 2; }
       }
     }
+    const heavy = Math.hypot(...pull) || 1, fall = pull.map(v => v / heavy), droop = dot(axis, fall);
+    // Two directions across her arm, to sag along.
+    const across = Math.abs(axis[1]) < .9 ? unit(cross(axis, [0, 1, 0])) : unit(cross(axis, [1, 0, 0])), up = cross(across, axis);
     rings.forEach((ring, i) => {
       const at = ring.side.map((v, k) => v + elbow[k] + axis[k] * ring.next);
       const speed = at.map((v, k) => (v - ring.before[k]) / STEP);
@@ -79,17 +94,49 @@ export function createRingStack({ count = PER_ARM, random = Math.random } = {}) 
       if (stacked && !ring.stacked) hit = Math.max(hit, upper.pace - ring.pace);
       ring.stacked = stacked;
       if (hit > .22) knocks.push([i, hit]);
-      // It leans the way it is thrown, and never so far that it cuts into its neighbour.
-      const space = Math.min(i ? ring.next - rings[i - 1].next : 1, i < count - 1 ? rings[i + 1].next - ring.next : 1);
-      const loose = clamp((space - WIRE * 2) / (2 * ring.radius), .004, .16);
+      // Her arm moving under it rolls it round; off her arm it keeps turning by itself.
+      const reach = Math.hypot(...ring.side);
+      if (ring.touching && reach > 1e-4) {
+        const way = cross(axis, ring.side), slip = way.reduce((sum, v, k) => sum + v / reach * (carried[k] - speed[k]), 0);
+        ring.roll += (clamp(slip / ring.radius * 2.2, -14, 14) - ring.roll) * .05;
+      } else ring.roll *= .997;
+      if (Math.abs(ring.roll) < .03) ring.roll = 0;
+      ring.spin += ring.roll * STEP;
+      ring.tip += ring.roll * STEP * .5;
+      // It hangs from the top of her arm, sags its own way, and is thrown back by a swing. A spring
+      // brings it there, so it overshoots and wobbles before it settles.
+      const most = Math.sqrt(Math.max(.01, (ring.radius / (armThickness(ring.next / length) + WIRE)) ** 2 - 1)) * .8;
+      const ca = Math.cos(ring.tip) * ring.sag, sa = Math.sin(ring.tip) * ring.sag;
       for (let k = 0; k < 3; k++) {
-        const thrown = clamp((speed[k] - carried[k]) * .05, -loose, loose);
-        ring.lean[k] += (ring.own[k] * 2 * loose + thrown - ring.lean[k]) * .09;
+        const hang = -(fall[k] - axis[k] * droop) * droop * .85;
+        const want = hang + across[k] * ca + up[k] * sa + clamp((speed[k] - carried[k]) * ring.toss, -.5, .5);
+        ring.sway[k] += ((want - ring.lean[k]) * ring.beat * ring.beat - 2 * ring.calm * ring.beat * ring.sway[k]) * STEP;
+        ring.lean[k] += ring.sway[k] * STEP;
       }
+      const flat = dot(ring.lean, axis);
+      for (let k = 0; k < 3; k++) ring.lean[k] -= axis[k] * flat;
+      const size = Math.hypot(...ring.lean);
+      if (size > most) for (let k = 0; k < 3; k++) { ring.lean[k] *= most / size; ring.sway[k] *= .6; }
       ring.along = ring.next;
       ring.at = at;
       ring.speed = speed;
     });
+    // Neighbours may cross a little, as rings of different sizes do, but knock before they swap over.
+    for (let i = 1; i < count; i++) {
+      const a = rings[i - 1], b = rings[i], limit = (b.along - a.along) / b.radius + .24;
+      const apart = b.lean.map((v, k) => v - a.lean[k]), size = Math.hypot(...apart), crowded = size > limit;
+      if (crowded) {
+        const closing = apart.reduce((sum, v, k) => sum + v / size * (b.sway[k] - a.sway[k]), 0);
+        for (let k = 0; k < 3; k++) {
+          const push = apart[k] / size;
+          a.lean[k] += push * (size - limit) / 2; b.lean[k] -= push * (size - limit) / 2;
+          if (closing > 0) { a.sway[k] += push * closing * .65; b.sway[k] -= push * closing * .65; }
+        }
+        const hit = closing * b.radius;
+        if (!b.crowded && hit > .22) knocks.push([i, hit]);
+      }
+      b.crowded = crowded;
+    }
   }
   return {
     rings,
