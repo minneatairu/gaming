@@ -3,7 +3,7 @@ import { createRoofIdleDelay } from './venus-roof-balance.js?v=roof-recline-v1';
 import { createRoofKnock, ROOF_DEPARTURE_DELAY } from './roof-knock.js?v=boarding-response-v1';
 import { createVenusJumpPose } from './venus-jump-pose.js?v=hand-room-v1';
 import { getWalkingStyle } from './preferences.js?v=old-radio-v1';
-import { createPlayerGamepadInput } from './player-gamepad.js?v=tutorial-settings-walk-v1';
+import { createPlayerGamepadInput } from './player-gamepad.js?v=climb-on-press-v1';
 import { createWalkFootsteps } from './walk-footsteps.js?v=vehicle-damage-v1';
 import { createVenusProcessionPose } from './venus-procession-pose.js';
 import { createVenusSquatPose } from './venus-squat-pose.js?v=hand-room-v1';
@@ -797,6 +797,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
     if (pad.active) { onInputDevice?.('gamepad'); gumIdleTime = 0; }
     if (pad.skipTutorial) onTutorialSkip?.();
     if (pad.jumped && !pickupCelebrationTime) jumpRequested = true;
+    if (pad.climbed && !pickupCelebrationTime && character.variant === 'B') mantleRequested = true;
     if (pad.lookX || pad.lookY) dragCamera(pad.lookX * 275 * step, pad.lookY * 180 * step);
     if (placement) {
       const spawn = street.spawn(placement);

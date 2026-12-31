@@ -102,6 +102,8 @@ export function createStreetPlayer({
   let jumpsLeft = 2, glideX = 0, glideZ = 0;
   const MAX_STEP_UP = 0.44;
   const AIR_STEP_LIP = 0.18;
+  const CLIMB_PRESS_GRACE = 0.25;
+  let climbPress = 0;
   const PLATFORM_PAD = 0.14;
   const SOLID_TOP_PAD = 0.06;
   let stepSmoothOffset = 0;
@@ -182,6 +184,7 @@ export function createStreetPlayer({
       reverse: false,
     });
     stepSmoothOffset = 0;
+    climbPress = 0;
     climb = null; poleClimb = null; poleJumpCarry = null; vault = null; roofJump = null; gapJump = null; landingCarry = null; recentRoofSpeed = 0; upgrade = null; flip = null;
     orbitYaw = yaw;
     resetCameraBoom();
@@ -1126,23 +1129,20 @@ export function createStreetPlayer({
     if (ceilY < topY + actorHeight) return false;
     return true;
   }
-  function findLedgeMantle(actorHeight, { airborneAuto = false, dirX = null, dirZ = null } = {}) {
+  function findLedgeMantle(actorHeight, { midair = false } = {}) {
     if (climb || poleClimb || vault || player.ride) return null;
-    if (flip && (!airborneAuto || flip.elapsed < 0.12)) return null;
+    if (flip && (!midair || flip.elapsed < 0.12)) return null;
     const foot = footHeight();
-    const baseYaw = dirX !== null && dirZ !== null && Math.hypot(dirX, dirZ) > 0.05
-      ? Math.atan2(dirX, dirZ)
-      : player.a;
-    const minRise = airborneAuto ? 0.14 : 0.42;
-    const maxRise = airborneAuto
+    const minRise = midair ? 0.14 : 0.42;
+    const maxRise = midair
       ? Math.max(1.45, actorHeight * 1.45)
       : Math.max(2.35, actorHeight * 1.65);
-    const angles = airborneAuto ? [0, 0.28, -0.28] : [0, 0.35, -0.35];
-    const dists = airborneAuto ? [0.28, 0.54, 0.82] : [0.34, 0.64, 0.96, 1.28];
+    const angles = midair ? [0, 0.28, -0.28] : [0, 0.35, -0.35];
+    const dists = midair ? [0.28, 0.54, 0.82] : [0.34, 0.64, 0.96, 1.28];
     let best = null;
     let bestScore = Infinity;
     for (const offset of angles) {
-      const yaw = baseYaw + offset;
+      const yaw = player.a + offset;
       const fx = Math.sin(yaw);
       const fz = Math.cos(yaw);
       for (const dist of dists) {
@@ -1176,7 +1176,7 @@ export function createStreetPlayer({
           const topSpot = { x: finalX, y: finalY, z: finalZ, hand: edgePoint };
           const route = [pull, crest, topSpot];
           const points = [start, ...route];
-          const speedFactor = airborneAuto ? 0.24 : 0.30;
+          const speedFactor = midair ? 0.24 : 0.30;
           const durations = route.map((to, i) => {
             const from = points[i];
             return Math.max(0.08, Math.hypot(to.x - from.x, to.z - from.z, to.y - from.y) * speedFactor);
@@ -1200,6 +1200,11 @@ export function createStreetPlayer({
       }
     }
     return best;
+  }
+  const isAirborne = () => !player.ride && !player.stallRoof && !player.platform && !poleClimb && (player.y > 0.001 || player.vy > 0);
+  // In the air she can also catch a lower rim, or one she reaches mid-flip.
+  function reachableLedge(actorHeight) {
+    return findLedgeMantle(actorHeight) ?? (isAirborne() ? findLedgeMantle(actorHeight, { midair: true }) : null);
   }
   function advanceLedgeClimb(dt, held) {
     const c = climb;
@@ -1592,6 +1597,14 @@ export function createStreetPlayer({
       jumpRequested = false;
       mantleRequested = false;
     }
+    // Climbing only ever starts from a press. One made just before a ledge comes
+    // within reach of a jump still counts for a moment.
+    if (climb || !isAirborne()) climbPress = 0;
+    else if (mantleRequested) climbPress = CLIMB_PRESS_GRACE;
+    else if (climbPress > 0) {
+      climbPress = Math.max(0, climbPress - dt);
+      mantleRequested = climbPress > 0;
+    }
     if (mantleRequested && !quadruped) {
       const candidate = findClimb(actorHeight);
       if (candidate) {
@@ -1608,9 +1621,10 @@ export function createStreetPlayer({
           const result = advancePoleClimb(0, held, false, false);
           if (result) return result;
         } else {
-          const ledge = findLedgeMantle(actorHeight);
+          const ledge = reachableLedge(actorHeight);
           if (ledge) {
             climb = ledge;
+            flip = null; gapJump = null; climbPress = 0;
             player.ride = null;
             player.stallRoof = null;
             player.platform = null;
@@ -1858,23 +1872,6 @@ export function createStreetPlayer({
     p.vx = (p.x - ox) / dt;
     p.vz = (p.z - oz) / dt;
     if (quadruped) { glideX = p.vx; glideZ = p.vz; }
-    // Airborne auto-mantle: if Venus reaches a solid ledge rim near the top of a jump while steering into it,
-    // automatically catch the edge and pull up smoothly rather than bonking off.
-    if (!quadruped && !grounded && !climb && !poleClimb && !gapJump && !p.ride &&
-        p.vy <= 3.2 && (dx || dz) && nextFoot > humpHeight(p.x, p.z) + 0.30) {
-      const autoLedge = findLedgeMantle(actorHeight, { airborneAuto: true, dirX: dx, dirZ: dz });
-      if (autoLedge) {
-        climb = autoLedge;
-        flip = null;
-        p.ride = null;
-        p.stallRoof = null;
-        p.platform = null;
-        stepSmoothOffset = 0;
-        p.vy = 0;
-        const result = advanceLedgeClimb(0, held);
-        if (result) return result;
-      }
-    }
     if (p.ride) {
       if (onVehicleRoof(p.ride, p.x, p.z)) {
         boardVehicle(p.ride);
@@ -2618,8 +2615,8 @@ export function createStreetPlayer({
     },
     get vaulting() { return vault; },
     get canClimbPole() { return Boolean(findPole()); },
-    get canClimbLedge() { return Boolean(findLedgeMantle(height)); },
-    get canMantle() { return Boolean(findClimb(height) || findPole() || findLedgeMantle(height)); },
+    get canClimbLedge() { return Boolean(reachableLedge(height)); },
+    get canMantle() { return Boolean(findClimb(height) || findPole() || reachableLedge(height)); },
     get poleClimbing() { return Boolean(poleClimb); },
     get onStallRoof() { return Boolean(player.stallRoof); },
     get onPlatform() { return Boolean(player.platform); },
@@ -2634,7 +2631,7 @@ export function createStreetPlayer({
     },
     surfaceMaterial,
     get airborne() {
-      return !player.ride && !player.stallRoof && !player.platform && !poleClimb && (player.y > 0.001 || player.vy > 0);
+      return isAirborne();
     },
   };
 }

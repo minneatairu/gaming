@@ -188,3 +188,18 @@ test('walking speed returns after Shift and new gait stance tracks travel withou
     assert.equal(next.lift, 0);
   }
 });
+
+test('the gamepad climb button fires once per press and ignores one held through a menu', async () => {
+  const { createPlayerGamepadInput } = await import('../public/episode-one/player-gamepad.js');
+  const buttons = Array.from({ length: 17 }, () => ({ pressed: false }));
+  let time = 0;
+  const poll = createPlayerGamepadInput(() => [{ connected: true, mapping: 'standard', buttons, axes: [0, 0, 0, 0] }], () => time);
+  const climbed = (pressed, gap = 16) => { buttons[1].pressed = pressed; time += gap; return poll(true).climbed; };
+  assert.equal(climbed(false), false);
+  assert.equal(climbed(true), true);
+  assert.equal(climbed(true), false);
+  assert.equal(climbed(false), false);
+  assert.equal(climbed(true, 2000), false, 'B that closed a menu does not climb');
+  assert.equal(climbed(false), false);
+  assert.equal(climbed(true), true);
+});
