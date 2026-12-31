@@ -30,5 +30,11 @@ test('the lettering sits centred on the board, clear of the border', () => {
   const first = LED_ATLAS_TOP + Math.min(...rows), last = LED_ATLAS_TOP + Math.max(...rows);
   assert.equal(last - first + 1, LED_TEXT_ROWS);
   assert.equal(first, LED_ROWS - 1 - last);
-  assert.ok(first > 1 + LED_BORDER && Math.max(...rows) < LED_ATLAS_ROWS);
+  assert.ok(first >= LED_BORDER + 2 && Math.max(...rows) < LED_ATLAS_ROWS);
+});
+
+test('the light border is the front edge of the sign, with no steel over it', () => {
+  const [, margin, lip] = street.match(/margin = ([.\d]+), lip = ([.\d]+);/).map(Number);
+  assert.ok(margin <= .02 && lip <= .005, 'the case is only a thin edge');
+  assert.match(street, /inner = \(k, up\) => at\(k, lip, up, 0\)/);
 });

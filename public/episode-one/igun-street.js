@@ -7,7 +7,7 @@ import { createVehicleMotion } from './vehicle-motion.js?v=vehicle-motion-v1';
 import { createHeightProfile } from './surface-contact.js?v=hand-room-v1';
 import { createStreetNavigation } from './street-navigation.js?v=veranda-routing-v1';
 import { selectRandomizedBronzeDisplays, toPickupTuple } from './bronze-display-randomizer.js?v=cardinal-bronzes-v1';
-import { LED_ATLAS_ROWS, LED_ROWS, layoutLedText, ledPanelShader } from './led-signs.js?v=led-cases-v1';
+import { LED_ATLAS_ROWS, LED_ROWS, layoutLedText, ledPanelShader } from './led-signs.js?v=led-border-v1';
 import { CURTAIN_SPANS, CURTAIN_STYLES, curtainQuads, curtainWear, swingCurtain } from './keke-curtains.js?v=straight-curtains-v1';
 import { ARCH_END, ARCH_START, CANOPY_BACK, CANOPY_FRONT, canopyArc, canopyHem, canopySection, canopySide } from './keke-canopy.js?v=keke-canopy-v1';
 import {
@@ -3187,9 +3187,9 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     return { tex, period, atlasWidth };
   }
   // A stainless case round a run of LED faces. `points` go left to right as you read it, as [x, z];
-  // `tops` are their heights. The panel sits back inside a raised lip.
+  // `tops` are their heights. The steel stays a thin edge behind the lights, never over them.
   function ledCase(points, tops, h, depth, vertices) {
-    const STEEL = '#646c71', margin = .038, lip = .034, hide = .010;
+    const STEEL = '#646c71', margin = .013, lip = .003;
     const lengths = points.slice(1).map((p, i) => Math.hypot(p[0] - points[i][0], p[1] - points[i][1]));
     const normals = lengths.map((len, i) => [(points[i + 1][1] - points[i][1]) / len, -(points[i + 1][0] - points[i][0]) / len]);
     const ends = points.length - 1;
@@ -3204,24 +3204,17 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     let cellOffset = 0;
     for (let i = 0; i < lengths.length; i++) {
       const j = i + 1, plate = (a, b, c, d, color = STEEL, material = 21.25) => face([a, b, c, d], color, material);
-      const outer = (k, up) => at(k, lip, up, margin), inner = (k, up, out = lip) => at(k, out, up, -hide), back = (k, up) => at(k, -depth, up, margin);
+      const outer = (k, up) => at(k, lip, up, margin), inner = (k, up) => at(k, lip, up, 0), back = (k, up) => at(k, -depth, up, margin);
       const top = margin, bottom = -h - margin;
       plate(back(j, top), back(i, top), back(i, bottom), back(j, bottom), '#282F2A', 13);
       plate(outer(i, top), back(i, top), back(j, top), outer(j, top));
       plate(outer(j, bottom), back(j, bottom), back(i, bottom), outer(i, bottom));
-      // The surround, then its reveal running back to the glass.
-      plate(outer(i, top), outer(j, top), outer(j, -hide), outer(i, -hide));
-      plate(outer(i, hide - h), outer(j, hide - h), outer(j, bottom), outer(i, bottom));
-      plate(inner(i, -hide), inner(j, -hide), inner(j, -hide, 0), inner(i, -hide, 0), '#24282a', 13);
-      plate(inner(j, hide - h), inner(i, hide - h), inner(i, hide - h, 0), inner(j, hide - h, 0), '#41474a', 13);
+      // The edge showing round the lights.
+      plate(outer(i, top), outer(j, top), outer(j, 0), outer(i, 0));
+      plate(outer(i, -h), outer(j, -h), outer(j, bottom), outer(i, bottom));
       for (const k of [i, j]) if (k === 0 || k === ends) {
-        plate(outer(k, -hide), inner(k, -hide), inner(k, hide - h), outer(k, hide - h));
-        plate(inner(k, -hide), inner(k, -hide, 0), inner(k, hide - h, 0), inner(k, hide - h), '#33383a', 13);
+        plate(outer(k, 0), inner(k, 0), inner(k, -h), outer(k, -h));
         plate(outer(k, top), back(k, top), back(k, bottom), outer(k, bottom));
-        for (const up of [top * .5, bottom + margin * .5]) {
-          const n = normals[i], p = at(k, lip, up, margin * .5);
-          rod(p, [p[0] + n[0] * .006, p[1], p[2] + n[1] * .006], .009, '#23282a', data, 6);
-        }
       }
       const [X, Z] = points[i], [XX, ZZ] = points[j], Y = tops[i], YY = tops[j];
       faces.push({
@@ -8698,7 +8691,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       if (restitutionFm.onAirTicker) {
         const sign = restitutionFm.onAirTicker;
         gl.uniform4f(U.tickerInfo, sign.cols, sign.atlasWidth, tickerOffset(sign, habitationTime), sign.period);
-        gl.uniform1f(U.tickerBorder, Math.floor(habitationTime * 8.5) + sign.spec.phase);
+        gl.uniform1f(U.tickerBorder, Math.floor(habitationTime * 12) + sign.spec.phase);
         draw(sign.mesh, 13, sign.texture);
       }
       if (stationPowered && activity) draw(restitutionFm.litWindowsMesh, 9);
@@ -8714,7 +8707,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     if (salonWideTexture) draw(salonWideSign.mesh, 12, salonWideTexture);
     for (const sign of neonSigns) {
       gl.uniform4f(U.tickerInfo, sign.cols, sign.atlasWidth, tickerOffset(sign, habitationTime), sign.period);
-      gl.uniform1f(U.tickerBorder, Math.floor(habitationTime * 8.5) + sign.spec.phase);
+      gl.uniform1f(U.tickerBorder, Math.floor(habitationTime * 12) + sign.spec.phase);
       draw(sign.mesh, 13, sign.texture);
     }
     {
