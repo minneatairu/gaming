@@ -6670,15 +6670,13 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     gl.generateMipmap(gl.TEXTURE_2D);
     return { texture: t, artwork: out };
   }
-  // Hand-painted routes, warnings and paper stickers share one atlas, and each vehicle's set is
+  // Hand-painted routes and paper stickers share one atlas, and each vehicle's set is
   // one small mesh shaped to the bodywork, so a set costs a single draw.
   const STICKER_ATLAS = 1024;
   const routeNames = ['RING ROAD', 'NEW BENIN', 'OBA MARKET', 'UGBOWO', 'SAPELE ROAD', 'AIRPORT ROAD', 'IKPOBA HILL', 'EKENWAN', 'UPPER MISSION', 'SILUKO ROAD'];
-  const warnings = ['ENTER WITH YOUR CHANGE', 'NO CREDIT TODAY', 'KEEP DISTANCE', 'MIND YOUR HEAD', 'NO STANDING', 'HORN BEFORE OVERTAKING'];
   const paperStickers = ['star', 'permit', 'eye', 'heart', 'seats', 'sun', 'checked', 'radio'];
   const stickerCell = {
     route: i => [(i % 2) * 512, Math.floor(i / 2) * 84, 512, 84],
-    warning: i => [(i % 2) * 512, 420 + Math.floor(i / 2) * 64, 512, 64],
     paper: i => [i * 128, 612, 128, 128],
   };
   let stickerAtlas = null;
@@ -6701,11 +6699,6 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     routeNames.forEach((name, i) => {
       const [x, y, w, h] = stickerCell.route(i);
       write(name, x + w / 2, y + h / 2 + 3, w - 60, 74, [cream, '#E3B23C'][i % 3 ? 0 : 1], 'rgba(48,20,14,.7)');
-    });
-    warnings.forEach((text, i) => {
-      const [x, y, w, h] = stickerCell.warning(i);
-      if (i % 2) { g.fillStyle = i === 3 ? '#D9B13B' : cream; g.fillRect(x + 12, y + 6, w - 24, h - 12); }
-      write(text, x + w / 2, y + h / 2 + 2, w - 56, 48, i % 2 ? (i === 5 ? '#8E2A22' : ink) : cream);
     });
     const disc = (x, y, r, fill) => { g.fillStyle = fill; g.beginPath(); g.arc(x, y, r, 0, PI * 2); g.fill(); };
     paperStickers.forEach((kind, i) => {
@@ -6775,7 +6768,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     const rear = (cell, x, y, z, w, h, tilt) =>
       applySticker(out, type, cell, (u, v) => [x - (u - 0.5) * w, y + (0.5 - v) * h, z + lift], tilt);
     const route = stickerCell.route(index % 10), other = stickerCell.route((index * 3 + 4) % 10);
-    const warning = stickerCell.warning(index % 6), paper = k => stickerCell.paper((index * 3 + k) % 8);
+    const paper = k => stickerCell.paper((index * 3 + k) % 8);
     if (type === 'bus') {
       side(route, 1, 0.93, 0.98, 0.02, 1.36, 0.223);
       side(route, -1, 0.93, 0.965, 1.24, 0.8, 0.131);
@@ -6796,7 +6789,6 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       const keke = k => stickerCell.paper((index * 3 + k) % 8 === 4 ? 7 : (index * 3 + k) % 8);
       canvasSide(keke(0), 1, 0.25, 1.2, 0.17, 0.17, 0.07);
       canvasSide(keke(3), -1, 0.22, 1.17, 0.16, 0.16, -0.08);
-      rear(warning, 0, 1.03, 1.01, 0.84, 0.105);
       if (index % 2) rear(keke(1), 0.2, 0.795, 1.01, 0.12, 0.12, 0.09);
     }
     return mesh(out);
@@ -7017,7 +7009,6 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     ...sayings,
     ...shortSayings,
     ...routeNames,
-    ...warnings,
     'IGÙN STREET, 89.7 RESTITUTION FM THE VOICE OF UNCONDITIONAL RESTITUTION ON AIR U-0123456789',
   ].flat().join(' ');
   const waitNextFrame = () => new Promise(resolve => {
