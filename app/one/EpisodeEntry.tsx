@@ -22,7 +22,7 @@ import {
   type ControllerKind,
 } from './titleStart';
 import { readPreferences, volume } from '../../public/episode-one/preferences';
-import { AuctionContext } from './AuctionItem';
+import { AuctionContext, AuctionEligibilityContext, RestitutionFmContext } from './AuctionItem';
 import { SisterhoodMissionContext } from './SisterhoodMissionContext';
 import {
   clearMissionFromStorage,
@@ -36,9 +36,11 @@ import {
   serializeBeneficiaryIdsParam,
   type SisterhoodMission,
 } from '@/lib/sisterhood';
+import { createRestitutionFmBronzeSelection, type BronzeSelection } from './restitutionFmBronzeSelection';
+import { RestitutionFmBroadcastDirector, connectBroadcastDirectorToGameplay } from './restitutionFmBroadcastDirector';
 import { generateAuctionList } from '../auctioneer/generateAuctionList';
-import items from '../auctioneer/items.json';
 import { hasPrice } from '../auctioneer/proceeds';
+import items from '../auctioneer/items.json';
 
 const briefingFadeOutMs = 600;
 // Shared by the gameplay HUD and the intro, which are sibling elements.
@@ -382,6 +384,74 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
   }, [entering, countComplete, retrying, reduced]);
 
   const [auction, setAuction] = useState<typeof items>([]);
+  const [eligibleIds, setEligibleIds] = useState<string[]>([]);
+  const [fmSessionEnabled, setFmSessionEnabled] = useState(false);
+  const [fmDirector, setFmDirector] = useState<RestitutionFmBroadcastDirector<(typeof items)[number]> | null>(null);
+  const fmSelectionRef = useRef<BronzeSelection<(typeof items)[number]> | null>(null);
+  const fmRoundRef = useRef(0);
+  const showFmRound = (selection: BronzeSelection<(typeof items)[number]>, round: number) => {
+    const eligible = selection.eligible.slice(round * 16, (round + 1) * 16);
+    const lots = [...eligible, ...selection.ineligible];
+    setEligibleIds(eligible.map(item => item.price_id));
+    setAuction(lots);
+    return lots;
+  };
+  const fmStageSelection = (selection: BronzeSelection<(typeof items)[number]>, round: number): BronzeSelection<(typeof items)[number]> => {
+    const eligible = selection.eligible.slice(round * 16, (round + 1) * 16);
+    return {
+      fundingGoalUSD: selection.fundingGoalUSD, eligible, ineligible: selection.ineligible,
+      announcedIds: new Set(), unannouncedIds: new Set(eligible.map(item => item.price_id)),
+      collectedIds: new Set(), extractingIds: new Set(),
+    };
+  };
+  const createFmSession = (fundingGoalUSD: number) => {
+    const selection = createRestitutionFmBronzeSelection(items, { fundingGoalUSD });
+    fmSelectionRef.current = selection;
+    fmRoundRef.current = 0;
+    const director = new RestitutionFmBroadcastDirector(fmStageSelection(selection, 0), {
+      deferEligibilityUntilPlayback: true,
+      onEvent: event => {
+        if (event.type === 'announcement-request') window.dispatchEvent(new CustomEvent('venus-fm-announcement-request', { detail: { id: event.bronze.price_id } }));
+        if (event.type === 'announcement') window.dispatchEvent(new CustomEvent('venus-fm-announced', { detail: { id: event.bronze.price_id, title: event.bronze.object_name, text: event.announcement.text } }));
+        if (event.type === 'funding-complete') window.dispatchEvent(new Event('venus-fm-complete'));
+      },
+    });
+    setFmDirector(director);
+    return showFmRound(selection, 0);
+  };
+  useEffect(() => {
+    if (!fmDirector || !preparing) return;
+    const fundDialog = document.getElementById('fund-decision');
+    if (!fundDialog) return;
+    const disconnect = connectBroadcastDirectorToGameplay(fmDirector, window, fundDialog);
+    const ready = () => { fmDirector.start(); fmDirector.interrupt('cinematic'); };
+    const tutorial = (event: Event) => {
+      const detail = (event as CustomEvent<{ active?: boolean; suspended?: boolean }>).detail;
+      if (!detail?.active && !detail?.suspended) fmDirector.resume('cinematic');
+    };
+    const fundingProgress = (event: Event) => {
+      const total = (event as CustomEvent<{ totalProceedsUSD?: number }>).detail?.totalProceedsUSD;
+      if (typeof total !== 'number') return;
+      if (fmRoundRef.current + 1 < Math.ceil((fmSelectionRef.current?.eligible.length ?? 0) / 16) &&
+          total >= (fmRoundRef.current + 1) * 17145) {
+        window.dispatchEvent(new Event('venus-advance-auction-round'));
+      }
+    };
+    fundDialog.addEventListener('bronze-sold', fundingProgress);
+    const gameOver = () => fmDirector.stop();
+    window.addEventListener('venus-gameplay-ready', ready);
+    window.addEventListener('venus-tutorial-change', tutorial);
+    window.addEventListener('venus-game-over', gameOver);
+    window.addEventListener('venus-chapter-intro', gameOver);
+    return () => {
+      fundDialog.removeEventListener('bronze-sold', fundingProgress);
+      window.removeEventListener('venus-gameplay-ready', ready);
+      window.removeEventListener('venus-tutorial-change', tutorial);
+      window.removeEventListener('venus-game-over', gameOver);
+      window.removeEventListener('venus-chapter-intro', gameOver);
+      disconnect();
+    };
+  }, [fmDirector, preparing]);
   const soldLotIdsRef = useRef<Set<string>>(new Set());
   const cupidCollectedLotIdsRef = useRef<Set<string>>(new Set());
 
@@ -487,10 +557,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
     const beneficiariesParam = hashParams.get('beneficiaries');
     url.hash = '';
     window.history.replaceState(window.history.state, '', url);
-    if (ids.length !== 15 || new Set(ids).size !== 15) return;
-    const catalogue = new Map(items.filter(hasPrice).map(item => [item.price_id, item]));
-    const retryItems = ids.map(id => catalogue.get(id));
-    if (!retryItems.every(item => item !== undefined)) return;
+    if (!ids.length) return;
     const restoredMission = restoreMissionForRetry(beneficiariesParam);
     if (restoredMission) {
       saveMissionToStorage(restoredMission);
@@ -499,7 +566,18 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
     }
     soldLotIdsRef.current.clear();
     cupidCollectedLotIdsRef.current.clear();
-    setAuction(retryItems);
+    const enabled = readPreferences().restitutionFm;
+    setFmSessionEnabled(enabled);
+    if (enabled) createFmSession(restoredMission?.fundingTargetUSD ?? 17145);
+    else {
+      fmSelectionRef.current = null;
+      setFmDirector(null);
+      setEligibleIds([]);
+      const catalogue = new Map(items.filter(hasPrice).map(item => [item.price_id, item]));
+      const retryItems = ids.map(id => catalogue.get(id));
+      setAuction(retryItems.length === 15 && retryItems.every(item => item !== undefined)
+        ? retryItems as typeof items : generateAuctionList(items.filter(hasPrice)));
+    }
     setPreparing(true);
     setInitialScreen('retry');
   }, []);
@@ -507,22 +585,36 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
   useEffect(() => {
     const handleAdvanceRound = () => {
       if (document.querySelector('.episode-one')?.getAttribute('data-mission-suspended') === 'true') return;
-      const priced = items.filter(hasPrice);
-      // Never reintroduce a Bronze that Venus already liquidated during this playthrough.
-      const unsold = priced.filter(item => !soldLotIdsRef.current.has(item.price_id));
-      // Prefer fresh Bronzes not yet taken by CUPIDs; only draw back CUPID-held Bronzes if fresh inventory runs low.
-      const freshUnsold = unsold.filter(item => !cupidCollectedLotIdsRef.current.has(item.price_id));
-      const pool = freshUnsold.length >= 15 ? freshUnsold : unsold;
-      if (pool.length === 0) return;
-      const nextRound = generateAuctionList(pool);
-      setAuction(nextRound);
+      if (!fmSelectionRef.current) {
+        const priced = items.filter(hasPrice);
+        const unsold = priced.filter(item => !soldLotIdsRef.current.has(item.price_id));
+        const fresh = unsold.filter(item => !cupidCollectedLotIdsRef.current.has(item.price_id));
+        const pool = fresh.length >= 15 ? fresh : unsold;
+        if (!pool.length) return;
+        const nextRound = generateAuctionList(pool);
+        setAuction(nextRound);
+        window.dispatchEvent(new CustomEvent('venus-auction-round-advanced', { detail: { lots: nextRound } }));
+        return;
+      }
+      const selection = fmSelectionRef.current;
+      if (!selection || fmRoundRef.current + 1 >= Math.ceil(selection.eligible.length / 16)) {
+        window.dispatchEvent(new Event('venus-auction-pool-exhausted'));
+        return;
+      }
+      fmRoundRef.current++;
+      const nextRound = showFmRound(selection, fmRoundRef.current);
+      if (fmDirector) {
+        const total = fmDirector.snapshot.accumulatedUSD;
+        fmDirector.beginStage(fmStageSelection(selection, fmRoundRef.current), total);
+        fmDirector.start();
+      }
       window.dispatchEvent(new CustomEvent('venus-auction-round-advanced', {
         detail: { lots: nextRound },
       }));
     };
     window.addEventListener('venus-advance-auction-round', handleAdvanceRound);
     return () => window.removeEventListener('venus-advance-auction-round', handleAdvanceRound);
-  }, []);
+  }, [fmDirector]);
 
   const [supporters, setSupporters] = useState<number | null>(null);
   const [hold, setHold] = useState<number | null>(null);
@@ -591,7 +683,15 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
         cupidCollectedLotIdsRef.current.clear();
         setMission(nextMission);
         setSupporters(Number.isSafeInteger(data.fund) && data.fund >= 0 ? data.fund : null);
-        setAuction(generateAuctionList(items.filter(hasPrice)));
+        const enabled = readPreferences().restitutionFm;
+        setFmSessionEnabled(enabled);
+        if (enabled) createFmSession(nextMission.fundingTargetUSD);
+        else {
+          fmSelectionRef.current = null;
+          setFmDirector(null);
+          setEligibleIds([]);
+          setAuction(generateAuctionList(items.filter(hasPrice)));
+        }
         briefingStartedRef.current = false;
         missionRevealRef.current = 0;
         playPostedRef.current = false;
@@ -1214,6 +1314,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
         ref={sceneRef}
         tabIndex={-1}
         data-idia={preparing ? 'B' : undefined}
+        data-restitution-fm={fmSessionEnabled ? 'on' : 'off'}
         data-retry={retrying || undefined}
         data-briefing={entering && !started || undefined}
         data-intro-cinematic={(renderingCinematic || inBriefing) && !fading ? 'true' : undefined}
@@ -1223,7 +1324,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
         data-funding-target={mission ? String(mission.fundingTargetUSD) : undefined}
         aria-hidden={started ? undefined : true}
       >
-        <AuctionContext.Provider value={auction}>{preparing && children}</AuctionContext.Provider>
+        <AuctionContext.Provider value={auction}><AuctionEligibilityContext.Provider value={eligibleIds}><RestitutionFmContext.Provider value={{ enabled: fmSessionEnabled, director: fmDirector }}>{preparing && children}</RestitutionFmContext.Provider></AuctionEligibilityContext.Provider></AuctionContext.Provider>
       </div>
       {!replaying && intro}
       <dialog id="intro-replay" ref={replay} aria-label="Replay Intro"

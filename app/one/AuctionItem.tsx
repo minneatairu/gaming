@@ -10,8 +10,12 @@ import catalogue from '../auctioneer/items.json';
 import { auctionPrice, pickup } from '../auctioneer/proceeds';
 import RestitutionRadioHud from './RestitutionRadioHud';
 import { rememberBroadcast, type RadioAnnouncement } from './radioHistory';
+import { bronzeAnnouncementScript } from './restitutionFmScript';
+import type { RestitutionFmBroadcastDirector } from './restitutionFmBroadcastDirector';
 
 export const AuctionContext = createContext<typeof catalogue>([]);
+export const AuctionEligibilityContext = createContext<string[]>([]);
+export const RestitutionFmContext = createContext<{ enabled: boolean; director: RestitutionFmBroadcastDirector<(typeof catalogue)[number]> | null }>({ enabled: false, director: null });
 
 export default function AuctionItem() {
   // Share the existing minimap anchor without adding a wrapper or changing its layout.
@@ -27,6 +31,10 @@ export default function AuctionItem() {
   const [gameOver, setGameOver] = useState(false);
   const [cupidOwnedIds, setCupidOwnedIds] = useState<string[]>([]);
   const items = useContext(AuctionContext);
+  const eligibleIds = useContext(AuctionEligibilityContext);
+  const { enabled: fmEnabled, director: fmDirector } = useContext(RestitutionFmContext);
+  const [fmTitle, setFmTitle] = useState<string | null>(null);
+  const [fmFallbackText, setFmFallbackText] = useState<string | null>(null);
   const tutorialAnnouncement = useRef<{ id: string; token: number } | null>(null);
   const announcementEnded = () => {
     const request = tutorialAnnouncement.current;
@@ -41,12 +49,14 @@ export default function AuctionItem() {
   const nepaResumeIdRef = useRef<string | null>(null);
   const activeRef = useRef(active);
   const pausedRef = useRef(paused);
+  const nepaOutageRef = useRef(nepaOutage);
   const gameOverRef = useRef(gameOver);
   const cupidOwnedRef = useRef(cupidOwnedIds);
   const readRef = useRef(read);
 
   activeRef.current = active;
   pausedRef.current = paused;
+  nepaOutageRef.current = nepaOutage;
   gameOverRef.current = gameOver;
   cupidOwnedRef.current = cupidOwnedIds;
   readRef.current = read;
@@ -87,13 +97,13 @@ export default function AuctionItem() {
   useEffect(() => {
     const beginAuction = (event: Event) => {
       const detail = (event as CustomEvent<{ replaying: boolean }>).detail;
-      if (detail?.replaying || pausedRef.current || gameOverRef.current) return;
+      if (fmEnabled || detail?.replaying || pausedRef.current || gameOverRef.current) return;
       const item = items[index < items.length ? index : 0];
       if (item) void readRef.current?.(item.price_id);
     };
     window.addEventListener('venus-mission-start', beginAuction);
     return () => window.removeEventListener('venus-mission-start', beginAuction);
-  }, [items, index]);
+  }, [items, index, fmEnabled]);
 
   useEffect(() => {
     setIndex(0);
@@ -110,22 +120,22 @@ export default function AuctionItem() {
     const handlePause = () => {
       setPaused(true);
       nepaResumeIdRef.current = null;
-      if (tutorialAnnouncement.current) player.current?.pause(); else stop?.();
+      if (tutorialAnnouncement.current || fmEnabled) player.current?.pause(); else stop?.();
     };
     const handleResume = () => {
       if (!document.body.classList.contains('episode-info-modal-open')) {
         setPaused(false);
-        if (tutorialAnnouncement.current && player.current?.src) void player.current.play().catch(() => {});
+        if ((tutorialAnnouncement.current || fmEnabled) && player.current?.src) void player.current.play().catch(() => {});
       }
     };
     const handleModalOpen = () => {
       setPaused(true);
       nepaResumeIdRef.current = null;
-      if (tutorialAnnouncement.current) player.current?.pause(); else stop?.();
+      if (tutorialAnnouncement.current || fmEnabled) player.current?.pause(); else stop?.();
     };
     const handleModalClose = () => {
       setPaused(false);
-      if (tutorialAnnouncement.current && player.current?.src) void player.current.play().catch(() => {});
+      if ((tutorialAnnouncement.current || fmEnabled) && player.current?.src) void player.current.play().catch(() => {});
     };
     const handleGameOver = () => {
       setGameOver(true);
@@ -138,7 +148,8 @@ export default function AuctionItem() {
       if (blackout && activeRef.current && !cupidOwnedRef.current.includes(activeRef.current)) {
         nepaResumeIdRef.current = activeRef.current;
       }
-      if (blackout) stop?.();
+      if (blackout) { if (fmEnabled) player.current?.pause(); else stop?.(); }
+      if (!blackout && fmEnabled && player.current?.src && !pausedRef.current) void player.current.play().catch(() => {});
       if (!blackout && nepaResumeIdRef.current) {
         const resumeId = nepaResumeIdRef.current;
         nepaResumeIdRef.current = null;
@@ -203,7 +214,46 @@ export default function AuctionItem() {
       window.removeEventListener('venus-chapter-intro', handleChapterIntro);
       window.removeEventListener('venus-auction-round-advanced', handleRoundAdvanced);
     };
-  }, [active, items, stop]);
+  }, [active, items, stop, fmEnabled]);
+
+  useEffect(() => {
+    if (!fmEnabled || !fmDirector) return;
+    const requestAnnouncement = (event: Event) => {
+      const id = (event as CustomEvent<{ id?: string }>).detail?.id;
+      const bronze = items.find(item => item.price_id === id);
+      if (!id || !bronze) return;
+      const text = bronzeAnnouncementScript(bronze);
+      setFmFallbackText(null);
+      const fallback = () => {
+        setFmFallbackText(text);
+        if (fmDirector.beginAnnouncement(id, text)) fmDirector.finishAnnouncement();
+      };
+      void readRef.current?.(id, {
+        fm: true,
+        canPlay: () => !pausedRef.current && !nepaOutageRef.current,
+        onStart: () => { fmDirector.beginAnnouncement(id, text); },
+        onEnd: () => fmDirector.finishAnnouncement(),
+        onError: fallback,
+      });
+    };
+    const announced = (event: Event) => {
+      setFmTitle((event as CustomEvent<{ title: string }>).detail?.title ?? null);
+    };
+    const stopFm = () => { stop?.(true); fmDirector.finishAnnouncement(); };
+    window.addEventListener('venus-fm-announcement-request', requestAnnouncement);
+    window.addEventListener('venus-fm-announced', announced);
+    window.addEventListener('venus-fm-complete', stopFm);
+    window.addEventListener('venus-auction-round-advanced', stopFm);
+    window.addEventListener('venus-game-over', stopFm);
+    return () => {
+      window.removeEventListener('venus-fm-announcement-request', requestAnnouncement);
+      window.removeEventListener('venus-fm-announced', announced);
+      window.removeEventListener('venus-fm-complete', stopFm);
+      window.removeEventListener('venus-auction-round-advanced', stopFm);
+      window.removeEventListener('venus-game-over', stopFm);
+      stop?.(true);
+    };
+  }, [fmEnabled, fmDirector, items, stop]);
 
   if (!items.length) return null;
   const safeIndex = index < items.length ? index : 0;
@@ -233,6 +283,7 @@ export default function AuctionItem() {
       <aside className="auction-item" data-tutorial-hud="auction"
         data-announcing={playing && !nepaOutage && !inCupidPossession ? active : ''}
         data-pickups={JSON.stringify(items.map(pickup))}
+        data-eligible-ids={fmEnabled ? JSON.stringify(eligibleIds) : undefined}
         aria-label="Restitution FM item">
         <div className="auction-nav">
           <span>Restitution FM item</span>
@@ -261,7 +312,8 @@ export default function AuctionItem() {
         {error && <p role="alert">{error}</p>}
       </aside>
       {radioHost && createPortal(<RestitutionRadioHud
-        announcements={broadcastHistory}
+        announcements={fmEnabled ? [] : broadcastHistory}
+        simpleTitle={fmEnabled ? (fmFallbackText ?? fmTitle) : undefined}
         analyser={powerReaction.analyser ?? analyser ?? null}
         speaking={Boolean(((playing && !muted) || powerReaction.playing) && !nepaOutage && !paused && !gameOver)}
         offAir={nepaOutage}

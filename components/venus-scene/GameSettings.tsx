@@ -6,6 +6,7 @@ import { GuideContent } from './HowToPlayModal';
 import { AboutContent } from './SceneInfoModal';
 import TacticalMapPanel from '@/app/one/TacticalMapPanel';
 import VenusMenu from '@/app/one/VenusMenu';
+import { readPreferences, savePreferences } from '../../public/episode-one/preferences';
 
 const sections = ['MAP', 'PROFILE', 'GUIDE', 'ABOUT', 'SETTINGS'];
 const settingCategories = ['Audio', 'Graphics', 'Accessibility'];
@@ -30,7 +31,9 @@ function toggle(name: string, label: string) {
 }
 
 export default function GameSettings({ titleOnly = false }: { titleOnly?: boolean }) {
-  const [titleSection, setTitleSection] = useState<'GUIDE' | 'ABOUT'>('GUIDE');
+  const [titleSection, setTitleSection] = useState<'GUIDE' | 'ABOUT' | 'SETTINGS'>('GUIDE');
+  const [fmEnabled, setFmEnabled] = useState(false);
+  useEffect(() => setFmEnabled(readPreferences().restitutionFm), []);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const initialSection = titleOnly ? titleSection : 'MAP';
   const prefix = titleOnly ? 'title-' : '';
@@ -80,15 +83,15 @@ export default function GameSettings({ titleOnly = false }: { titleOnly?: boolea
     onCancel={titleOnly ? event => { event.preventDefault(); event.currentTarget.close(); } : undefined}>
     <div className="unified-menu-page">
       <nav className="unified-primary" role="tablist" aria-label="Game menu sections">
-          {sections.filter(section => !titleOnly || section === 'GUIDE' || section === 'ABOUT').map(section => <button type="button" key={section} role="tab"
+          {sections.filter(section => !titleOnly || section === 'GUIDE' || section === 'ABOUT' || section === 'SETTINGS').map(section => <button type="button" key={section} role="tab"
             id={`${prefix}unified-tab-${section}`} data-unified-tab={section}
             aria-controls={`${prefix}unified-panel-${section}`} aria-selected={section === initialSection}
             tabIndex={section === initialSection ? 0 : -1}
-            onClick={titleOnly ? () => setTitleSection(section as 'GUIDE' | 'ABOUT') : undefined}
+            onClick={titleOnly ? () => setTitleSection(section as 'GUIDE' | 'ABOUT' | 'SETTINGS') : undefined}
             onKeyDown={titleOnly ? event => {
               if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
               event.preventDefault();
-              const next = event.key === 'ArrowLeft' || event.key === 'Home' ? 'GUIDE' : 'ABOUT';
+              const next = event.key === 'Home' ? 'GUIDE' : event.key === 'End' ? 'SETTINGS' : ['GUIDE', 'ABOUT', 'SETTINGS'][( ['GUIDE', 'ABOUT', 'SETTINGS'].indexOf(titleSection) + (event.key === 'ArrowLeft' ? 2 : 1)) % 3] as 'GUIDE' | 'ABOUT' | 'SETTINGS';
               setTitleSection(next);
               dialogRef.current?.querySelector<HTMLButtonElement>(`#${prefix}unified-tab-${next}`)?.focus();
             } : undefined}>{section}</button>)}
@@ -106,6 +109,17 @@ export default function GameSettings({ titleOnly = false }: { titleOnly?: boolea
         <MenuPanel id="ABOUT" prefix={prefix} hidden={!titleOnly || titleSection !== 'ABOUT'}>
           <AboutContent embedded idPrefix={titleOnly ? 'title-about' : undefined} onReplay={titleOnly ? undefined : () => window.dispatchEvent(new Event('venus-replay-intro-request'))} />
         </MenuPanel>
+        {titleOnly && <MenuPanel id="SETTINGS" prefix={prefix} hidden={titleSection !== 'SETTINGS'}>
+          <label className="setting-row">Restitution FM gameplay
+            <input type="checkbox" role="switch" name="restitutionFm" checked={fmEnabled}
+              onChange={event => {
+                const enabled = event.target.checked;
+                setFmEnabled(enabled);
+                savePreferences({ ...readPreferences(), restitutionFm: enabled });
+              }} />
+          </label>
+          <p>Applies when you begin a new gameplay session.</p>
+        </MenuPanel>}
         {!titleOnly && <MenuPanel id="SETTINGS" prefix={prefix} hidden>
           <div className="unified-settings-layout">
             <nav className="unified-secondary" role="tablist" aria-label="Settings categories" aria-orientation="vertical">
@@ -115,7 +129,8 @@ export default function GameSettings({ titleOnly = false }: { titleOnly?: boolea
             <div id="settings-options" className="unified-settings-content">
               <section role="tabpanel" id="panel-Audio" aria-labelledby="tab-Audio">
                 {slider('master', 'Master volume')}
-                {slider('auctioneer', 'Restitution FM')}
+                {slider('auctioneer', 'Restitution FM volume')}
+                {toggle('restitutionFm', 'Restitution FM gameplay (next session)')}
                 {slider('music', 'Background music')}
                 {slider('effects', 'Sound effects')}
                 {toggle('streetSound', 'Street sound')}
