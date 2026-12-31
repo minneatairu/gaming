@@ -127,3 +127,26 @@ export function finishBubbleGum(THREE, mesh, { still = () => false } = {}) {
   };
   return { material, follow(target) { bone = target; } };
 }
+
+// The bone that blows the bubble up.
+export function findGumBone(mesh) {
+  const bones = mesh?.skeleton?.bones;
+  const indices = mesh?.geometry?.attributes?.skinIndex;
+  const weights = mesh?.geometry?.attributes?.skinWeight;
+  if (!bones?.length || !indices || !weights) return null;
+  const totals = new Float32Array(bones.length);
+  const add = (j, w) => {
+    if (w > 0 && j >= 0 && j < totals.length) totals[j] += w;
+  };
+  for (let i = 0; i < indices.count; i++) {
+    add(indices.getX(i), weights.getX(i));
+    add(indices.getY(i), weights.getY(i));
+    add(indices.getZ(i), weights.getZ(i));
+    add(indices.getW(i), weights.getW(i));
+  }
+  let best = -1, bestWeight = 0;
+  for (let j = 0; j < totals.length; j++) {
+    if (totals[j] > bestWeight) { bestWeight = totals[j]; best = j; }
+  }
+  return best >= 0 ? bones[best] : null;
+}

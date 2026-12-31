@@ -1,7 +1,7 @@
 import { createBangles } from './bangles.js?v=blue-signs-v1';
 import { createRoofIdleDelay } from './venus-roof-balance.js?v=no-recline-v1';
 import { createRoofKnock, ROOF_DEPARTURE_DELAY } from './roof-knock.js?v=boarding-response-v1';
-import { finishBubbleGum } from './bubble-gum.js?v=bubble-gum-v1';
+import { finishBubbleGum, findGumBone } from './bubble-gum.js?v=sisters-v1';
 import { createVenusClimb } from './venus-climb.js?v=climb-v1';
 import { createVenusFall } from './venus-fall.js?v=fall-v1';
 import { createVenusJumpPose } from './venus-jump-pose.js?v=new-climb-v1';
@@ -2002,28 +2002,6 @@ export function leopardMaterial(THREE, leopardMap, repeat = 1) {
   });
 }
 
-
-export function findGumBone(mesh) {
-  const bones = mesh?.skeleton?.bones;
-  const indices = mesh?.geometry?.attributes?.skinIndex;
-  const weights = mesh?.geometry?.attributes?.skinWeight;
-  if (!bones?.length || !indices || !weights) return null;
-  const totals = new Float32Array(bones.length);
-  const add = (j, w) => {
-    if (w > 0 && j >= 0 && j < totals.length) totals[j] += w;
-  };
-  for (let i = 0; i < indices.count; i++) {
-    add(indices.getX(i), weights.getX(i));
-    add(indices.getY(i), weights.getY(i));
-    add(indices.getZ(i), weights.getZ(i));
-    add(indices.getW(i), weights.getW(i));
-  }
-  let best = -1, bestWeight = 0;
-  for (let j = 0; j < totals.length; j++) {
-    if (totals[j] > bestWeight) { bestWeight = totals[j]; best = j; }
-  }
-  return best >= 0 ? bones[best] : null;
-}
 
 export function measureGumBubble(target) {
   if (!target?.scale) return 0;
