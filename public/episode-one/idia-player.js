@@ -1,6 +1,7 @@
 import { createBangles } from './bangles.js?v=diamond-bangles-v1';
 import { createRoofIdleDelay } from './venus-roof-balance.js?v=no-recline-v1';
 import { createRoofKnock, ROOF_DEPARTURE_DELAY } from './roof-knock.js?v=boarding-response-v1';
+import { createVenusFall } from './venus-fall.js?v=fall-v1';
 import { createVenusJumpPose } from './venus-jump-pose.js?v=stride-v1';
 import { createPlayerGamepadInput } from './player-gamepad.js?v=climb-on-press-v1';
 import { createWalkFootsteps } from './walk-footsteps.js?v=vehicle-damage-v1';
@@ -50,7 +51,7 @@ const movementKeys = new Map([
   ['KeyD', 'right'], ['ArrowRight', 'right'],
 ]);
 
-export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world, camera, controls, groundLevel, silverEnvMap, createMetalEnvMap, applyRimGlow, applyCastFill, cupidColor, reducedMotion = () => false, allowed, canMove, ownsCamera = () => true, street, roofCargoHeight, jumpBoost, isEncircled = () => false, getThreatContext = null, getAmbientTargets, getMirror, contacts, onRelocate, status, onTravel, onHeelStrike, onRoofKnock, onLegSwing, onGumSound, onExertion, onGameplayAction, onInputDevice, onTutorialSkip, style, visuals = () => true }) {
+export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world, camera, controls, groundLevel, silverEnvMap, createMetalEnvMap, applyRimGlow, applyCastFill, cupidColor, reducedMotion = () => false, allowed, canMove, ownsCamera = () => true, street, roofCargoHeight, jumpBoost, isEncircled = () => false, getThreatContext = null, getAmbientTargets, getMirror, contacts, onRelocate, status, onTravel, onHeelStrike, onRoofKnock, onBodyFall, onLegSwing, onGumSound, onExertion, onGameplayAction, onInputDevice, onTutorialSkip, style, visuals = () => true }) {
   const root = new THREE.Group();
   root.visible = false;
   world.add(root);
@@ -791,7 +792,10 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
     }
     getVehicleResponse()?.restore();
     headTracker.restorePose();
+    character.fall?.restore();
     character.jumpPose?.restore();
+    motion.gentleFalls = reducedMotion() || character.variant !== 'B' || !character.fall;
+    if (motion.fallen) seatRequested = false;
     const { player } = motion;
     const wasRiding = !!player.ride;
     const wasOnStallRoof = !!player.stallRoof;
@@ -816,6 +820,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
     let distance = 0, landed = false, hopped = false, doubleHopped = false, impactVelocity = 0, surfaceRelativeSpeed = 0;
     let landingStyle = null, landingMode = null, landingLead = 0, momentum = null;
     let landedSurface = null, takeoffSurface = null, takeoffSpeed = 0;
+    let fall = null;
     let climbStep = null, climbLanded = false, climbDescending = false;
     const count = Math.ceil(step / 0.025);
     for (let i = 0; i < count; i++) {
@@ -840,6 +845,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
         takeoffSpeed = Math.max(takeoffSpeed, result.takeoffSpeed || 0);
       }
       if (result.climbStep) climbStep = result.climbStep;
+      fall = result.fall ?? fall;
       landed ||= result.landed;
       hopped ||= result.jumped;
       doubleHopped ||= result.doubleHop;
@@ -1114,6 +1120,8 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
       onRoofKnock?.(root.position, knock.strike);
     }
     if (!motion.airborne && !motion.climbing && !character.jumpPose?.seated && (runningPose || character.jumpPose?.recovering || onRoofNow)) alignShoesToGround();
+    character.fall?.update(step, { slip: reducedMotion() ? null : motion.slip, fallen: levitationBlend > .05 ? null : motion.fallen });
+    if (fall?.full) onBodyFall?.(root.position, fall);
     if (character.variant === 'Q') {
       if (hopped) character.squash.set(0.8, 1.28, 0.8);
       if (doubleHopped) { character.spin = 0; character.spinning = true; }
@@ -1140,7 +1148,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
       }
     }
     const seatedGaze = Boolean((onRoofNow || chairSeat || onPlatformNow) && character.jumpPose?.seatedGazeReady && !roofKnock.active);
-    const traversalOwnsHead = motion.airborne || motion.climbing || (onRoofNow && !seatedGaze) || landed || character.jumpPose?.recovering;
+    const traversalOwnsHead = motion.airborne || motion.climbing || (onRoofNow && !seatedGaze) || landed || character.jumpPose?.recovering || character.fall?.active;
     if (traversalOwnsHead) headTracker.reset({ immediate: true });
     else if (character.headBone) {
       const threat = typeof getThreatContext === 'function' ? getThreatContext() : null;
@@ -1374,6 +1382,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
     clearBriefingRidePose();
     idleBubble.restore();
     getVehicleResponse()?.reset();
+    character?.fall?.reset();
     character?.jumpPose?.restore();
     if (options?.processionTime == null) clearProcessionPose();
     else processionPose?.restore();
@@ -1784,6 +1793,7 @@ export function createPlayerPreparer({ THREE, silverEnvMap, createMetalEnvMap, a
     const bubbleOverlay = bubbleOverlayClip ? mixer.clipAction(bubbleOverlayClip) : null;
     return {
       variant,
+      fall: variant === 'B' && playerRoot ? createVenusFall(THREE, playerRoot, motionVisual) : null,
       jumpPose: variant === 'B' && playerRoot ? createVenusJumpPose(THREE, playerRoot, motionVisual) : null,
       height: playerHeight,
       footprint: playerFootprint(variant, (bounds.max.x - bounds.min.x) * visual.scale.x,

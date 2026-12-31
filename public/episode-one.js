@@ -24,7 +24,7 @@ import { createStoryRadio } from '/episode-one/story-radio.js?v=nearer-radio-v1'
 import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js?v=story-radio-v1';
 import { createStreetAudio } from '/episode-one/street-audio.js?v=living-light-v1';
 import { publishRestitutionPaPose } from '/episode-one/restitution-pa-audio.js?v=radio-static-v1';
-import { createIgunStreet } from '/episode-one/igun-street.js?v=real-lamps-v1';
+import { createIgunStreet } from '/episode-one/igun-street.js?v=fall-v1';
 import { attachMinimapCartography, computeWaypointEdgeIndicator } from '/episode-one/minimap-cartography.js?v=expanded-spaces-v1';
 import { createTacticalMap } from '/episode-one/tactical-map.js?v=bronze-circles-v1';
 import { createHeelClick } from '/episode-one/heel-click.js?v=surface-foley-v1';
@@ -50,7 +50,7 @@ import { createCupidFinishes, finishCupidMesh, chooseCupidColor, chooseOrangeCup
 import { createStylePreview } from '/episode-one/style-preview.js?v=orbit-hint-v1';
 import { createVenusStyle } from '/episode-one/venus-style.js?v=compact-panel-v2';
 import { createPlayerMenu } from '/episode-one/player-menu.js?v=unified-menu-v1';
-import { createIdiaPlayer, MODEL_URL, Q_MODEL_URL } from '/episode-one/idia-player.js?v=diamond-bangles-v1';
+import { createIdiaPlayer, MODEL_URL, Q_MODEL_URL } from '/episode-one/idia-player.js?v=fall-v1';
 import {
     createIdiaMetalGlints,
     cupidEarringMeshes,
@@ -1902,6 +1902,31 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
         }), {
             onAir: seconds => seconds ? storyRadio.start('cupids', seconds) : storyRadio.stop('cupids'),
         });
+        // Her body meeting the ground: a low thump, the slap of her palms just before it, and a scuff.
+        function playBodyFall(point, fall) {
+            if (audioCtx?.state !== 'running' || !masterGainNode || !globalVolume) return;
+            const ctx = audioCtx, rate = ctx.sampleRate;
+            const output = ctx.createGain();
+            output.gain.value = Math.min(1, .55 + (fall.drop || 0) * .1) * .5 / (1 + camera.position.distanceTo(point) / 90);
+            output.connect(masterGainNode);
+            const buffer = ctx.createBuffer(1, Math.floor(rate * .6), rate);
+            const samples = buffer.getChannelData(0);
+            let grit = 0;
+            for (let i = 0; i < samples.length; i++) {
+                const t = i / rate, noise = Math.random() * 2 - 1, hit = t - .045, drag = t - .1;
+                grit += (noise - grit) * .22;
+                samples[i] = .3 * noise * Math.exp(-t * 95) * Math.min(1, t * 900)
+                    + (hit > 0 ? (.75 * Math.sin(2 * Math.PI * (62 * hit + 2.2 * (1 - Math.exp(-hit * 26)))) * Math.exp(-hit * 15)
+                        + .7 * grit * Math.exp(-hit * 38)) * Math.min(1, hit * 500) : 0)
+                    + (drag > 0 ? .16 * grit * Math.sin(Math.PI * Math.min(1, drag / .42)) ** 2 : 0);
+            }
+            const source = trackSceneAudioNode(ctx.createBufferSource());
+            source.buffer = buffer;
+            source.connect(output);
+            source.addEventListener('ended', () => { source.disconnect(); output.disconnect(); }, { once: true });
+            // Her knees and hands arrive a moment after her feet do.
+            source.start(ctx.currentTime + .06);
+        }
         function playRoofKnock(point, strike) {
             if (audioCtx?.state !== 'running' || !masterGainNode || !globalVolume) return;
             const ctx = audioCtx;
@@ -3252,6 +3277,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
             ownsCamera: () => !cameraFocusTransition && !denialCinematic?.active && !introCinematic?.active && !bblCinematic?.active && !sb2DevPreview?.active,
             onHeelStrike: playHeelClick,
             onRoofKnock: playRoofKnock,
+            onBodyFall: playBodyFall,
             onLegSwing: playLegSwing,
             onGumSound: playGum,
             onExertion: venusBreath.update,
