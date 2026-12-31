@@ -2,8 +2,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createGameplayTutorial, TUTORIAL_MOVEMENT_HINTS, renderTutorialState } from '../public/episode-one/gameplay-tutorial.js';
 import { createPlayerGamepadInput } from '../public/episode-one/player-gamepad.js';
-import { WALKING_STYLES } from '../public/episode-one/preferences.js';
-import { sampleWalkingFoot, WALKING_GAITS } from '../public/episode-one/walking-styles.js';
 import { createStreetPlayer } from '../public/episode-one/street-player.js';
 
 const fresh = () => {
@@ -169,23 +167,14 @@ test('prompt rendering swaps device keycaps and keeps exactly one current instru
   assert.ok(Object.values(TUTORIAL_MOVEMENT_HINTS).every(hint => hint.text));
 });
 
-test('walking speed returns after Shift and new gait stance tracks travel without a flight phase', () => {
+test('walking speed returns after Shift', () => {
   const motion = createStreetPlayer({ player: {}, vehicles: () => [], cargoIndex: () => -1,
     humpHeight: () => 0, humpVehicleHeight: () => 0, pedRadius: () => 0.6,
     pedClearance: () => Infinity, clear: () => true, roofBoxes: [], cameraObstacles: [] });
-  for (const style of WALKING_STYLES) {
-    motion.reset(0, 0);
-    const step = (...keys) => motion.step(.025, new Set(keys), false, 1.8, null, false, false, false, style.speed).distance;
-    assert.ok(Math.abs(step('forward') - .025 * style.speed) < 1e-8);
-    assert.ok(Math.abs(step('forward', 'shift') - .025 * 5.2) < 1e-8);
-    assert.ok(Math.abs(step('forward') - .025 * style.speed) < 1e-8);
-    const gait = WALKING_GAITS[style.id];
-    if (!gait) continue;
-    assert.ok(gait.stance > .5);
-    const first = sampleWalkingFoot(.1, gait);
-    const next = sampleWalkingFoot(.1 + 1 / gait.stride, gait);
-    assert.ok(Math.abs(next.travel - first.travel + 1) < 1e-8);
-    assert.equal(next.lift, 0);
+  motion.reset(0, 0);
+  const step = (...keys) => motion.step(.025, new Set(keys), false, 1.8).distance;
+  for (const [keys, speed] of [[['forward'], 2.4], [['forward', 'shift'], 5.2], [['forward'], 2.4]]) {
+    assert.ok(Math.abs(step(...keys) - .025 * speed) < 1e-8);
   }
 });
 

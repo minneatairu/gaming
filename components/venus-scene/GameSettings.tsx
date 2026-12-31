@@ -6,16 +6,7 @@ import { GuideContent } from './HowToPlayModal';
 import { AboutContent } from './SceneInfoModal';
 import TacticalMapPanel from '@/app/one/TacticalMapPanel';
 import VenusMenu from '@/app/one/VenusMenu';
-import { DEFAULT_WALKING_STYLE, readPreferences, savePreferences, WALKING_STYLES } from '../../public/episode-one/preferences';
-
-function WalkingStyleSetting({ value, onChange }: { value?: string; onChange?: (value: string) => void }) {
-  return <label className="setting-row">Walking Style
-    <select name="walkingStyle" value={value} defaultValue={value === undefined ? DEFAULT_WALKING_STYLE : undefined}
-      onChange={onChange ? event => onChange(event.currentTarget.value) : undefined}>
-      {WALKING_STYLES.map(style => <option key={style.id} value={style.id}>{style.name}</option>)}
-    </select>
-  </label>;
-}
+import { readPreferences, savePreferences } from '../../public/episode-one/preferences';
 
 const sections = ['MAP', 'PROFILE', 'GUIDE', 'ABOUT', 'SETTINGS'];
 const settingCategories = ['Audio', 'Graphics', 'Accessibility'];
@@ -42,14 +33,6 @@ function toggle(name: string, label: string) {
 export default function GameSettings({ titleOnly = false }: { titleOnly?: boolean }) {
   const [titleSection, setTitleSection] = useState<'GUIDE' | 'ABOUT' | 'SETTINGS'>('GUIDE');
   const [fmEnabled, setFmEnabled] = useState(false);
-  const [walkingStyle, setWalkingStyle] = useState(DEFAULT_WALKING_STYLE);
-  useEffect(() => {
-    if (!titleOnly) return;
-    const sync = () => setWalkingStyle(readPreferences().walkingStyle);
-    sync();
-    window.addEventListener('venus-walking-style-change', sync);
-    return () => window.removeEventListener('venus-walking-style-change', sync);
-  }, [titleOnly]);
   useEffect(() => {
     const sync = () => setFmEnabled(readPreferences().fmGameplay);
     sync();
@@ -142,11 +125,6 @@ export default function GameSettings({ titleOnly = false }: { titleOnly?: boolea
               }} />
           </label>
           <p>Applies when you begin a new gameplay session.</p>
-          <WalkingStyleSetting value={walkingStyle} onChange={value => {
-            setWalkingStyle(value);
-            savePreferences({ ...readPreferences(), walkingStyle: value });
-            window.dispatchEvent(new CustomEvent('venus-title-walking-style-change', { detail: value }));
-          }} />
         </MenuPanel>}
         {!titleOnly && <MenuPanel id="SETTINGS" prefix={prefix} hidden>
           <div className="unified-settings-layout">
@@ -181,7 +159,6 @@ export default function GameSettings({ titleOnly = false }: { titleOnly?: boolea
                   <select name="cameraDistance" defaultValue="Medium">{['Near','Medium','Far'].map(d => <option key={d}>{d}</option>)}</select>
                 </label>
                 {slider('sensitivity', 'Camera sensitivity', 10, 200)}
-                <WalkingStyleSetting />
                 {toggle('captions', 'Restitution FM captions')}
                 {toggle('hints', 'Contextual hints')}
                 {toggle('reduced', 'Reduced motion')}

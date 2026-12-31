@@ -1,8 +1,6 @@
-import { WALKING_GAITS } from './walking-styles.js';
 import { createRoofIdleDelay } from './venus-roof-balance.js?v=roof-recline-v1';
 import { createRoofKnock, ROOF_DEPARTURE_DELAY } from './roof-knock.js?v=boarding-response-v1';
-import { createVenusJumpPose } from './venus-jump-pose.js?v=light-sprint-v1';
-import { getWalkingStyle } from './preferences.js?v=breath-v1';
+import { createVenusJumpPose } from './venus-jump-pose.js?v=one-walk-v1';
 import { createPlayerGamepadInput } from './player-gamepad.js?v=climb-on-press-v1';
 import { createWalkFootsteps } from './walk-footsteps.js?v=vehicle-damage-v1';
 import { createVenusProcessionPose } from './venus-procession-pose.js';
@@ -30,6 +28,7 @@ export const MODEL_URL = 'https://pub-36e8ee32ae6c4abcbbbdc04c56be492c.r2.dev/bi
 
 import { PLAYER_HEIGHT } from './architecture-scale.js';
 export { PLAYER_HEIGHT } from './architecture-scale.js';
+const WALK_SPEED = 2.4; // metres per second
 export const QUADRUPED_HEIGHT_SCALE = 1.85;
 const MIN_CAMERA_DISTANCE = 32;
 const ENTRANCE_ENTRY_SECONDS = 0.75;
@@ -51,7 +50,7 @@ const movementKeys = new Map([
   ['KeyD', 'right'], ['ArrowRight', 'right'],
 ]);
 
-export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world, camera, controls, groundLevel, silverEnvMap, createMetalEnvMap, applyRimGlow, applyCastFill, cupidColor, reducedMotion = () => false, allowed, canMove, ownsCamera = () => true, street, roofCargoHeight, jumpBoost, isEncircled = () => false, getThreatContext = null, getAmbientTargets, contacts, onRelocate, status, onTravel, onHeelStrike, onRoofKnock, onLegSwing, onGumSound, onExertion, onGameplayAction, onInputDevice, onTutorialSkip, getWalkingPreference, style, visuals = () => true }) {
+export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world, camera, controls, groundLevel, silverEnvMap, createMetalEnvMap, applyRimGlow, applyCastFill, cupidColor, reducedMotion = () => false, allowed, canMove, ownsCamera = () => true, street, roofCargoHeight, jumpBoost, isEncircled = () => false, getThreatContext = null, getAmbientTargets, contacts, onRelocate, status, onTravel, onHeelStrike, onRoofKnock, onLegSwing, onGumSound, onExertion, onGameplayAction, onInputDevice, onTutorialSkip, style, visuals = () => true }) {
   const root = new THREE.Group();
   root.visible = false;
   world.add(root);
@@ -204,7 +203,6 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
   let requested = false;
   let requestId = 0;
   let character;
-  const currentWalkingStyle = () => getWalkingStyle(character?.variant === 'B' ? getWalkingPreference?.() : undefined);
   let pickupCelebration = null;
   let pickupCelebrationTime = 0;
   let pickupCameraBlend = 0;
@@ -838,10 +836,9 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
     let landingStyle = null, landingMode = null, landingLead = 0;
     let landedSurface = null, takeoffSurface = null, takeoffSpeed = 0;
     let climbStep = null, climbLanded = false, climbDescending = false;
-    const walkingStyle = currentWalkingStyle();
     const count = Math.ceil(step / 0.025);
     for (let i = 0; i < count; i++) {
-      const result = motion.step(step / count, stepHeld, jumpRequested, character.height / street.scale, constrainStep, character.variant === 'Q', keyboardJump, mantleRequested, walkingStyle.speed);
+      const result = motion.step(step / count, stepHeld, jumpRequested, character.height / street.scale, constrainStep, character.variant === 'Q', keyboardJump, mantleRequested);
       jumpRequested = false;
       keyboardJump = false;
       mantleRequested = false;
@@ -949,9 +946,6 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
       !motion.airborne && !motion.climbing && !landed &&
       !character.jumpPose?.recovering && levitationBlend < .01 && Boolean(character.jumpPose);
 
-    const walkingGait = character.jumpPose && !player.running && !motion.airborne &&
-      !motion.climbing && !landed && !character.jumpPose.recovering && levitationBlend < .01 ? WALKING_GAITS[walkingStyle.id] : null;
-
     if (character.variant === 'Q' && motion.airborne) {
       character.casualChew?.stop();
       character.bubbleOverlay?.stop();
@@ -1012,7 +1006,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
       });
     } else {
       emitWalkFootsteps(previousWalkTime, step * tranceScale,
-        canEmitFootsteps && !bipedRun && !walkingGait && distance > 0 && !motion.airborne && !motion.climbing);
+        canEmitFootsteps && !bipedRun && distance > 0 && !motion.airborne && !motion.climbing);
     }
     if (character.variant === 'B') {
       const sitting = Boolean(character.jumpPose?.seatSelected);
@@ -1105,9 +1099,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
       (street.entranceZ - point.z) * street.scale,
     );
     let playedKnock = false;
-    const locomotionPose = character.jumpPose?.apply({
-      walkingGait, walkDistance: distance * street.scale,
-      onWalkStrike: foot => emitFootstepAudio('walk', { pressure: player.reverse ? .40 : .48, foot }),
+    const runningPose = character.jumpPose?.apply({
       running: bipedRun, runDistance: levitationBlend < .01 ? distance * street.scale : 0,
       onRunStrike: () => emitFootstepAudio('run', { pressure: 0.82 }), standFromSeat: risingToWalk || Boolean(standingFromChair) || Boolean(!onRoofNow && player.platform && isEncircled()), knock: knock?.time !== undefined ? knock : null,
       onKnock: (point, strike) => {
@@ -1134,7 +1126,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
     if (!playedKnock && knock?.strike != null) {
       onRoofKnock?.(root.position, knock.strike);
     }
-    if (!motion.airborne && !motion.climbing && !character.jumpPose?.seated && (locomotionPose || character.jumpPose?.recovering || onRoofNow)) alignShoesToGround();
+    if (!motion.airborne && !motion.climbing && !character.jumpPose?.seated && (runningPose || character.jumpPose?.recovering || onRoofNow)) alignShoesToGround();
     if (pickupCelebrationTime > 0 && character.variant === 'B') {
       pickupCelebration ??= createVenusPickupCelebration(THREE, root, character.motionVisual);
       pickupCelebration?.apply(5 - pickupCelebrationTime,
@@ -1607,7 +1599,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
       return Number.isFinite(support) ? groundLevel + support * street.scale : root.position.y;
     },
     get levitationHeight() { return levitationOffset; },
-    get walkSpeed() { return currentWalkingStyle().speed * street.scale; },
+    get walkSpeed() { return WALK_SPEED * street.scale; },
     get visibleModel() { return root.visible ? root : null; },
   };
 }

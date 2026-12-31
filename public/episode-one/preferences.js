@@ -1,16 +1,4 @@
-export const DEFAULT_WALKING_STYLE = 'hot-girl';
-export const WALKING_STYLES = Object.freeze([
-  { id: DEFAULT_WALKING_STYLE, name: 'Hot Girl Walk', pace: 'Slow', speed: 2.4 },
-  { id: 'city', name: 'City Walk', pace: 'Moderate', speed: 2.65 },
-  { id: 'turbo', name: 'Turbo Walk', pace: 'Fast', speed: 3.1 },
-]);
-
-export function getWalkingStyle(id) {
-  return WALKING_STYLES.find(style => style.id === id) ?? WALKING_STYLES[0];
-}
-
 export const defaults = {
-  walkingStyle: DEFAULT_WALKING_STYLE,
   master: 100, auctioneer: 100, music: 100, effects: 100, breath: 70, sensitivity: 100,
   streetSound: true, ambience: 65, horns: 65, streetActivity: true,
   cameraDistance: 'Medium',
@@ -29,7 +17,6 @@ export function readPreferences() {
     for (const [name, initial] of Object.entries(defaults)) {
       const value = saved?.[name];
       if (typeof value !== typeof initial) continue;
-      if (name === 'walkingStyle' && getWalkingStyle(value).id !== value) continue;
       if (name === 'cameraDistance' && !['Near', 'Medium', 'Far'].includes(value)) continue;
       if (name === 'quality' && !['Low', 'Medium', 'High'].includes(value)) continue;
       if (typeof value === 'number' && (!Number.isInteger(value) ||
