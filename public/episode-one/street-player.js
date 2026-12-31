@@ -2622,6 +2622,46 @@ export function createStreetPlayer({
     get onPlatform() { return Boolean(player.platform); },
     get onRoof() { return Boolean(player.ride || player.stallRoof || (player.platform?.kind === 'roof' || player.platform?.material === 'tin_roof')); },
     get climbing() { return climb || poleClimb; },
+    // The raised surface under or beside her, for her shadow to fall on. Coordinates are in
+    // the surface's own frame, so a moving vehicle carries it. null means open flat ground.
+    get shadowSurface() {
+      const foot = footHeight();
+      const under = player.ride ?? traffic.find(v => !v.remove && onVehicleRoof(v, player.x, player.z) &&
+        surfaceHeight(v, player.x, player.z) <= foot + .12);
+      if (under && !under.extractionBike) {
+        const [u, w] = roofLocal(under, player.x, player.z);
+        const y = humpVehicleHeight(under), exact = drawnHeight(under, 0, 0) !== null;
+        const { minU, maxU, minW, maxW } = roofBounds(under);
+        const read = (pu, pw) => {
+          const top = exact ? drawnHeight(under, pu, pw)
+            : pu >= minU && pu <= maxU && pw >= minW && pw <= maxW ? roofHeight(under, pu, pw) : null;
+          return Number.isFinite(top) ? top - y : null;
+        };
+        return { key: under, x: under.x, y, z: under.z, a: under.a, u, w, limit: 0, near: () => read };
+      }
+      // Low steps ahead count too, so her shadow climbs a kerb before she does.
+      const limit = Math.round((foot + .4) * 10) / 10;
+      return { key: 'street', x: 0, y: 0, z: 0, a: 0, u: player.x, w: player.z, limit, near: (cx, cz, reach) => {
+        const close = o => o.minX === undefined || (o.minX <= cx + reach && o.maxX >= cx - reach && o.minZ <= cz + reach && o.maxZ >= cz - reach);
+        const flat = platforms.filter(close), roofs = stallRoofs.filter(close);
+        return (x, z) => {
+          let best = humpHeight(x, z);
+          for (const pl of flat) {
+            if (!platformContains(pl, x, z, 0)) continue;
+            const y = platformHeight(pl, x, z);
+            if (y <= limit && y > best) best = y;
+          }
+          for (const sr of roofs) {
+            if (!onStallRoof(sr, x, z)) continue;
+            const y = stallRoofHeight(sr, x, z);
+            if (y <= limit && y > best) best = y;
+          }
+          const roof = houseRoof(x, z);
+          if (roof !== null && roof <= limit && roof > best) best = roof;
+          return best > .02 ? best : null;
+        };
+      } };
+    },
     supportHeightBelow(x = player.x, z = player.z, foot = footHeight()) {
       return supportHeightBelow(x, z, foot);
     },
