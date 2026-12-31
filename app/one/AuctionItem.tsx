@@ -3,12 +3,13 @@
 import GameButton from '@/components/GameButton';
 import { createPortal } from 'react-dom';
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
-import { useAuctioneer } from '../auctioneer/useAuctioneer';
+import { cacheFmClip, hasCachedFmClip, useAuctioneer } from '../auctioneer/useAuctioneer';
 import s from '../auctioneer/catalogue.module.css';
 import catalogue from '../auctioneer/items.json';
 
 import { auctionPrice, pickup } from '../auctioneer/proceeds';
 import RestitutionRadioHud from './RestitutionRadioHud';
+import RestitutionFmPlayer, { type FmTrack } from './RestitutionFmPlayer';
 import { rememberBroadcast, type RadioAnnouncement } from './radioHistory';
 import { bronzeAnnouncementScript } from './restitutionFmScript';
 import type { RestitutionFmBroadcastDirector } from './restitutionFmBroadcastDirector';
@@ -33,8 +34,15 @@ export default function AuctionItem() {
   const items = useContext(AuctionContext);
   const eligibleIds = useContext(AuctionEligibilityContext);
   const { enabled: fmEnabled, director: fmDirector } = useContext(RestitutionFmContext);
-  const [fmTitle, setFmTitle] = useState<string | null>(null);
-  const [fmFallbackText, setFmFallbackText] = useState<string | null>(null);
+  const [fmTracks, setFmTracks] = useState<FmTrack[]>([]);
+  const [fmSelectedId, setFmSelectedId] = useState<string | null>(null);
+  const [fmReplaying, setFmReplaying] = useState(false);
+  const [fmNewLive, setFmNewLive] = useState(false);
+  const [fmPosition, setFmPosition] = useState({ currentTime: 0, duration: 0 });
+  const fmReplayingRef = useRef(false);
+  const fmUserPausedRef = useRef(false);
+  const fmSelectedIdRef = useRef<string | null>(null);
+  const fmSessionRef = useRef(0);
   const tutorialAnnouncement = useRef<{ id: string; token: number } | null>(null);
   const announcementEnded = () => {
     const request = tutorialAnnouncement.current;
@@ -54,7 +62,59 @@ export default function AuctionItem() {
   const cupidOwnedRef = useRef(cupidOwnedIds);
   const readRef = useRef(read);
 
+  const resetFmPlayer = () => {
+    fmSessionRef.current++;
+    fmReplayingRef.current = false;
+    fmUserPausedRef.current = false;
+    setFmTracks([]);
+    setFmSelectedId(null);
+    setFmReplaying(false);
+    setFmNewLive(false);
+    setFmPosition({ currentTime: 0, duration: 0 });
+  };
+
+  const replayFm = (id: string) => {
+    if (!fmTracks.some(track => track.id === id)) return;
+    fmReplayingRef.current = true;
+    fmUserPausedRef.current = false;
+    setFmReplaying(true);
+    setFmSelectedId(id);
+    setFmPosition({ currentTime: 0, duration: 0 });
+    stop?.(true);
+    const pendingId = fmDirector?.snapshot.pendingId;
+    if (pendingId) {
+      const pending = items.find(item => item.price_id === pendingId);
+      if (pending) {
+        const text = bronzeAnnouncementScript(pending);
+        if (fmDirector?.beginAnnouncement(pendingId, text)) fmDirector.finishAnnouncement();
+        const session = fmSessionRef.current;
+        void cacheFmClip(pendingId).then(cached => {
+          if (cached && session === fmSessionRef.current)
+            setFmTracks(history => history.map(track => track.id === pendingId ? { ...track, cached: true } : track));
+        });
+      }
+    }
+    fmDirector?.finishAnnouncement();
+    if (!nepaOutageRef.current && !pausedRef.current && hasCachedFmClip(id))
+      void readRef.current?.(id, { fm: true, replay: true });
+  };
+
+  const returnFmLive = () => {
+    if (!fmReplayingRef.current) { setFmNewLive(false); return; }
+    fmReplayingRef.current = false;
+    fmUserPausedRef.current = false;
+    setFmReplaying(false);
+    setFmNewLive(false);
+    const latest = fmTracks[0];
+    setFmSelectedId(latest?.id ?? null);
+    setFmPosition({ currentTime: 0, duration: 0 });
+    stop?.(true);
+    if (latest && !nepaOutageRef.current && !pausedRef.current && hasCachedFmClip(latest.id))
+      void readRef.current?.(latest.id, { fm: true, replay: true });
+  };
+
   activeRef.current = active;
+  fmSelectedIdRef.current = fmSelectedId;
   pausedRef.current = paused;
   nepaOutageRef.current = nepaOutage;
   gameOverRef.current = gameOver;
@@ -109,6 +169,7 @@ export default function AuctionItem() {
     setIndex(0);
     setCupidOwnedIds([]);
     nepaResumeIdRef.current = null;
+    resetFmPlayer();
   }, [items]);
 
   useEffect(() => {
@@ -125,7 +186,7 @@ export default function AuctionItem() {
     const handleResume = () => {
       if (!document.body.classList.contains('episode-info-modal-open')) {
         setPaused(false);
-        if ((tutorialAnnouncement.current || fmEnabled) && player.current?.src) void player.current.play().catch(() => {});
+        if ((tutorialAnnouncement.current || (fmEnabled && !fmUserPausedRef.current && activeRef.current && activeRef.current === fmSelectedIdRef.current)) && player.current?.src) void player.current.play().catch(() => {});
       }
     };
     const handleModalOpen = () => {
@@ -135,7 +196,7 @@ export default function AuctionItem() {
     };
     const handleModalClose = () => {
       setPaused(false);
-      if ((tutorialAnnouncement.current || fmEnabled) && player.current?.src) void player.current.play().catch(() => {});
+      if ((tutorialAnnouncement.current || (fmEnabled && !fmUserPausedRef.current && activeRef.current && activeRef.current === fmSelectedIdRef.current)) && player.current?.src) void player.current.play().catch(() => {});
     };
     const handleGameOver = () => {
       setGameOver(true);
@@ -149,7 +210,8 @@ export default function AuctionItem() {
         nepaResumeIdRef.current = activeRef.current;
       }
       if (blackout) { if (fmEnabled) player.current?.pause(); else stop?.(); }
-      if (!blackout && fmEnabled && player.current?.src && !pausedRef.current) void player.current.play().catch(() => {});
+      if (!blackout && fmEnabled && player.current?.src && !pausedRef.current && !fmUserPausedRef.current &&
+          activeRef.current && activeRef.current === fmSelectedIdRef.current) void player.current.play().catch(() => {});
       if (!blackout && nepaResumeIdRef.current) {
         const resumeId = nepaResumeIdRef.current;
         nepaResumeIdRef.current = null;
@@ -188,6 +250,7 @@ export default function AuctionItem() {
       stop?.();
       setCupidOwnedIds([]);
       setIndex(0);
+      resetFmPlayer();
     };
 
     window.addEventListener('venus-pause', handlePause);
@@ -223,11 +286,23 @@ export default function AuctionItem() {
       const bronze = items.find(item => item.price_id === id);
       if (!id || !bronze) return;
       const text = bronzeAnnouncementScript(bronze);
-      setFmFallbackText(null);
       const fallback = () => {
-        setFmFallbackText(text);
         if (fmDirector.beginAnnouncement(id, text)) fmDirector.finishAnnouncement();
       };
+      if (fmReplayingRef.current || fmUserPausedRef.current) {
+        const session = fmSessionRef.current;
+        void cacheFmClip(id).then(cached => {
+          if (session !== fmSessionRef.current) return;
+          if (!fmReplayingRef.current && !fmUserPausedRef.current && cached) {
+            void readRef.current?.(id, { fm: true, replay: true,
+              onStart: () => { fmDirector.beginAnnouncement(id, text); },
+              onEnd: () => fmDirector.finishAnnouncement(),
+              onError: fallback });
+          } else if (fmDirector.beginAnnouncement(id, text)) fmDirector.finishAnnouncement();
+        });
+        return;
+      }
+      setFmPosition({ currentTime: 0, duration: 0 });
       void readRef.current?.(id, {
         fm: true,
         canPlay: () => !pausedRef.current && !nepaOutageRef.current,
@@ -237,17 +312,34 @@ export default function AuctionItem() {
       });
     };
     const announced = (event: Event) => {
-      setFmTitle((event as CustomEvent<{ title: string }>).detail?.title ?? null);
+      const detail = (event as CustomEvent<{ id: string; title: string }>).detail;
+      if (!detail?.id) return;
+      setFmTracks(history => [{ id: detail.id, title: detail.title, collected: false, cached: hasCachedFmClip(detail.id) },
+        ...history.filter(track => track.id !== detail.id)]);
+      if (fmReplayingRef.current) setFmNewLive(true);
+      else { setFmSelectedId(detail.id); setFmPosition({ currentTime: 0, duration: 0 }); }
+    };
+    const collected = (event: Event) => {
+      const detail = (event as CustomEvent<{ id?: string; transferred?: boolean }>).detail;
+      if (event.type === 'venus-rb2-extraction-departed' && !detail?.transferred) return;
+      const id = detail?.id;
+      if (id) setFmTracks(history => history.map(track => track.id === id ? { ...track, collected: true } : track));
     };
     const stopFm = () => { stop?.(true); fmDirector.finishAnnouncement(); };
     window.addEventListener('venus-fm-announcement-request', requestAnnouncement);
     window.addEventListener('venus-fm-announced', announced);
+    window.addEventListener('bbl-fund-pickup', collected);
+    window.addEventListener('venus-cupid-bronze-collected', collected);
+    window.addEventListener('venus-rb2-extraction-departed', collected);
     window.addEventListener('venus-fm-complete', stopFm);
     window.addEventListener('venus-auction-round-advanced', stopFm);
     window.addEventListener('venus-game-over', stopFm);
     return () => {
       window.removeEventListener('venus-fm-announcement-request', requestAnnouncement);
       window.removeEventListener('venus-fm-announced', announced);
+      window.removeEventListener('bbl-fund-pickup', collected);
+      window.removeEventListener('venus-cupid-bronze-collected', collected);
+      window.removeEventListener('venus-rb2-extraction-departed', collected);
       window.removeEventListener('venus-fm-complete', stopFm);
       window.removeEventListener('venus-auction-round-advanced', stopFm);
       window.removeEventListener('venus-game-over', stopFm);
@@ -276,7 +368,10 @@ export default function AuctionItem() {
   return (
     <>
       <audio ref={player} onPlaying={() => setPlaying?.(true)}
-        onWaiting={() => setPlaying?.(false)} onPause={() => setPlaying?.(false)} />
+        onWaiting={() => setPlaying?.(false)} onPause={() => setPlaying?.(false)}
+        onEnded={() => setPlaying?.(false)}
+        onTimeUpdate={event => { if (fmEnabled && activeRef.current === fmSelectedIdRef.current) setFmPosition({ currentTime: event.currentTarget.currentTime, duration: Number.isFinite(event.currentTarget.duration) ? event.currentTarget.duration : 0 }); }}
+        onDurationChange={event => { if (fmEnabled && activeRef.current === fmSelectedIdRef.current) setFmPosition({ currentTime: event.currentTarget.currentTime, duration: Number.isFinite(event.currentTarget.duration) ? event.currentTarget.duration : 0 }); }} />
       {showCaption && (
         <p data-auction-caption="" className={s.subtitle} aria-live="polite">{item.object_name}.</p>
       )}
@@ -312,13 +407,28 @@ export default function AuctionItem() {
         </div>
         {error && <p role="alert">{error}</p>}
       </aside>
-      {radioHost && createPortal(<RestitutionRadioHud
-        announcements={fmEnabled ? [] : broadcastHistory}
-        simpleTitle={fmEnabled ? (fmFallbackText ?? fmTitle) : undefined}
-        analyser={powerReaction.analyser ?? analyser ?? null}
+      {radioHost && createPortal(fmEnabled ? <RestitutionFmPlayer
+        tracks={fmTracks} selectedId={fmSelectedId} replaying={fmReplaying} newLive={fmNewLive}
+        playing={playing && !paused && !nepaOutage && !gameOver} offAir={nepaOutage}
+        currentTime={fmPosition.currentTime} duration={fmPosition.duration}
+        onSelect={replayFm} onLive={returnFmLive}
+        onTogglePlayback={() => {
+          const audio = player.current;
+          if (!audio || !fmSelectedId) return;
+          if (audio.paused) {
+            fmUserPausedRef.current = false;
+            if (audio.src && active === fmSelectedId) void audio.play().catch(() => {});
+            else if (hasCachedFmClip(fmSelectedId)) void readRef.current?.(fmSelectedId, { fm: true, replay: true });
+          } else { fmUserPausedRef.current = true; audio.pause(); if (!fmReplayingRef.current) fmDirector?.finishAnnouncement(); }
+        }}
+        onSeek={seconds => {
+          const audio = player.current;
+          if (audio && Number.isFinite(audio.duration)) audio.currentTime = Math.max(0, Math.min(seconds, audio.duration));
+        }}
+      /> : <RestitutionRadioHud
+        announcements={broadcastHistory} analyser={powerReaction.analyser ?? analyser ?? null}
         speaking={Boolean(((playing && !muted) || powerReaction.playing) && !nepaOutage && !paused && !gameOver)}
-        offAir={nepaOutage}
-        paused={paused || gameOver}
+        offAir={nepaOutage} paused={paused || gameOver}
       />, radioHost)}
     </>
   );

@@ -21,6 +21,26 @@ const elementContexts = new WeakMap<HTMLAudioElement, AudioContext>();
 const elementGraphs = new WeakMap<HTMLAudioElement, AudioAnalyserGraph>();
 // Reuse already-fetched auctioneer recordings (e.g. when resuming after NEPA power returns).
 const clipBlobCache = new Map<string, Blob>();
+const pendingFmClips = new Map<string, Promise<Blob>>();
+
+export function hasCachedFmClip(id: string): boolean { return clipBlobCache.has(`fm:${id}`); }
+
+export async function cacheFmClip(id: string): Promise<boolean> {
+  const key = `fm:${id}`;
+  if (clipBlobCache.has(key)) return true;
+  let pending = pendingFmClips.get(key);
+  if (!pending) {
+    pending = fetch('/api/restitution-fm-speech', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id }),
+    }).then(response => {
+      if (!response.ok) throw new Error('FM speech unavailable');
+      return response.blob();
+    }).then(blob => { clipBlobCache.set(key, blob); return blob; });
+    pendingFmClips.set(key, pending);
+    void pending.finally(() => pendingFmClips.delete(key)).catch(() => {});
+  }
+  try { await pending; return true; } catch { return false; }
+}
 
 function getAudioContextConstructor(): typeof AudioContext | null {
   if (typeof window === 'undefined') return null;
@@ -190,11 +210,13 @@ export function useAuctioneer(onEnd?: () => void, options?: UseAuctioneerOptions
     return () => { window.removeEventListener('venus-tutorial-change', handleTutorialChange); window.removeEventListener('venus-tutorial-announcement-stop', stopTutorial); };
   }, [enableOutdoorPa, stop]);
 
-  async function read(id: string, request: { tutorial?: boolean; resumeAt?: number; fm?: boolean; onStart?: () => void; onEnd?: () => void; onError?: () => void; canPlay?: () => boolean } = {}) {
+  async function read(id: string, request: { tutorial?: boolean; resumeAt?: number; fm?: boolean; replay?: boolean; onStart?: () => void; onEnd?: () => void; onError?: () => void; canPlay?: () => boolean } = {}) {
     const root = document.querySelector('.episode-one');
     const inTutorial = enableOutdoorPa && (root?.getAttribute('data-tutorial-active') === 'true' || root?.getAttribute('data-mission-suspended') === 'true');
-    if (enableOutdoorPa && root?.matches('[data-chapter-two-intro], [data-chapter-hud-reveal]') && !request.tutorial) return;
-    if (tutorialLocked.current && !request.tutorial) return;
+    if (enableOutdoorPa && root?.matches('[data-chapter-two-intro], [data-chapter-hud-reveal]') && !request.tutorial) {
+      request.onError?.(); return;
+    }
+    if (tutorialLocked.current && !request.tutorial) { request.onError?.(); return; }
     if (request.tutorial && (root?.getAttribute('data-tutorial-active') !== 'true' || root?.getAttribute('data-tutorial-stage') !== '2' || root?.getAttribute('data-tutorial-bronze') !== id)) return;
     // FM's first bronze call follows the briefing, while the gameplay tutorial
     // is still active. Ordinary auction reads remain gated by the tutorial.
@@ -202,7 +224,11 @@ export function useAuctioneer(onEnd?: () => void, options?: UseAuctioneerOptions
     stop(true);
     tutorialLocked.current = Boolean(request.tutorial);
     const audio = player.current;
-    if (!audio || (id === active && !request.tutorial && request.resumeAt === undefined)) { tutorialLocked.current = false; return; }
+    if (!audio || (id === active && !request.tutorial && !request.replay && request.resumeAt === undefined)) {
+      tutorialLocked.current = false;
+      request.onError?.();
+      return;
+    }
     // Unlock Web Audio synchronously while still inside the click gesture.
     const ctx = primeAudioContext(audio);
     const controller = new AbortController();
@@ -220,6 +246,7 @@ export function useAuctioneer(onEnd?: () => void, options?: UseAuctioneerOptions
     try {
       const cacheId = request.fm ? `fm:${id}` : id;
       let clip = clipBlobCache.get(cacheId);
+      if (request.replay && !clip) return fail('This announcement is not cached for replay.');
       if (!clip) {
         const response = request.fm
           ? await fetch('/api/restitution-fm-speech', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id }), signal })
@@ -240,7 +267,7 @@ export function useAuctioneer(onEnd?: () => void, options?: UseAuctioneerOptions
       }, { once: true });
       audio.addEventListener('ended', () => {
         if (signal.aborted) return;
-        options?.onBroadcast?.(id);
+        if (!request.replay) options?.onBroadcast?.(id);
         stop(true);
         request.onEnd?.();
         onEnd?.();
