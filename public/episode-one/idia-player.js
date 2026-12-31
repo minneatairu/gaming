@@ -1,4 +1,4 @@
-import { createBangles } from './bangles.js?v=free-bangles-v1';
+import { createBangles } from './bangles.js?v=sliding-bangles-v1';
 import { createRoofIdleDelay } from './venus-roof-balance.js?v=no-recline-v1';
 import { createRoofKnock, ROOF_DEPARTURE_DELAY } from './roof-knock.js?v=boarding-response-v1';
 import { createVenusFall } from './venus-fall.js?v=fall-v1';

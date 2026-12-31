@@ -4,9 +4,9 @@
 //
 // Lengths are in the model's own units (she stands 2.35 tall), measured from biped-optimized.glb.
 export const PER_ARM = 5, WIRE = .0024;
-const GRAVITY = 13, STEP = 1 / 120, HANDOFF = .97, HIGHEST = .45;
+const GRAVITY = 13, STEP = 1 / 120, HANDOFF = .97, CREASE = .07;
 // How thick her forearm is, elbow (0) to wrist (1), and where its middle lies from the bone.
-const THICKNESS = [[.3, .059], [.46, .051], [.62, .0447], [.78, .0418], [.94, .0415], [1.1, .047]];
+const THICKNESS = [[.05, .0645], [.14, .062], [.3, .059], [.46, .051], [.62, .0447], [.78, .0418], [.94, .0415], [1.1, .047]];
 const MIDDLE = { l: [.002, .002, 0], r: [-.007, .005, .006] };
 const clamp = (n, a, b) => Math.min(b, Math.max(a, n));
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -24,17 +24,21 @@ export function armThickness(along) {
 // feel, gravity and the lurch of her body together. Returns how hard rings met: [[ring, speed], ...].
 export function createRingStack({ count = PER_ARM, random = Math.random } = {}) {
   const rings = Array.from({ length: count }, (_, i) => ({
-    // Snug ones and loose ones, mixed along her arm so neighbours never swing alike.
-    radius: .0535 + .0022 * ((i * 2 + 1) % count) + random() * .0012, at: null, speed: [0, 0, 0], along: 0,
+    // The loosest rides nearest her elbow, so each can slide as far up as her arm lets it.
+    radius: .0575 + .0019 * (count - 1 - i) + random() * .001, at: null, speed: [0, 0, 0], along: 0,
     lean: [0, 0, 0], sway: [0, 0, 0], spin: random() * Math.PI * 2, roll: 0,
     // Which way each one sags when nothing else decides it, and how far.
     tip: i * 2.4 + random(), sag: .2 + random() * .3,
     // How it wobbles, how much air and skin hold it back, and how hard a swing throws it.
-    beat: 13 + random() * 11, calm: .13 + random() * .1, drag: .8 + random() * 1.6, grip: .9 + random() * .07, toss: .08 + random() * .14,
+    beat: 13 + random() * 11, calm: .13 + random() * .1, drag: .8 + random() * 1.6, grip: .13 + random() * .09, toss: .08 + random() * .14,
     // No bangle is quite flat, so each holds a different distance from the one above it.
     gap: WIRE * 2 + .001 + random() * .0085, touching: true, stacked: true, crowded: true,
   }));
-  // How far each ring must stay from the first and from the last.
+  for (const ring of rings) {
+    ring.wedge = CREASE;
+    while (ring.wedge < .7 && armThickness(ring.wedge) > ring.radius - WIRE) ring.wedge += .005;
+  }
+  // How far each ring must stay from the last.
   const above = rings.map((_, i) => rings.slice(1, i + 1).reduce((sum, ring) => sum + ring.gap, 0));
   const below = above.map(sum => above[count - 1] - sum);
   let last = null;
@@ -48,6 +52,7 @@ export function createRingStack({ count = PER_ARM, random = Math.random } = {}) 
     ring.roll = 0;
   });
   function step(elbow, axis, length, carried, pull) {
+    const weight = Math.hypot(...pull);
     for (const ring of rings) {
       const before = ring.at;
       const next = before.map((v, k) => v + (ring.speed[k] = ring.speed[k] * (1 - ring.drag * STEP) + pull[k] * STEP) * STEP);
@@ -60,8 +65,9 @@ export function createRingStack({ count = PER_ARM, random = Math.random } = {}) 
       const touching = off > room;
       if (touching) {
         for (let k = 0; k < 3; k++) side[k] *= room / off;
-        // Skin holds a resting ring a little, so it slides rather than falls.
-        along = ring.along + (along - ring.along) * ring.grip;
+        // Skin holds a ring back a little: it stays on a level arm and runs down a sloping one.
+        const slide = along - ring.along, held = ring.grip * weight * STEP * STEP;
+        along = ring.along + Math.sign(slide) * Math.max(0, Math.abs(slide) - held);
       }
       // Falling onto her arm among the others makes them clink; resting there does not.
       ring.landed = touching && !ring.touching ? (off - ring.off) / STEP : 0;
@@ -72,12 +78,14 @@ export function createRingStack({ count = PER_ARM, random = Math.random } = {}) 
       ring.side = side;
       ring.before = before;
     }
-    // The hand stops the last ring and the swell of the forearm the first; the rest stop each other.
-    const top = length * HANDOFF, foot = length * HIGHEST;
+    // Her hand stops them at one end, and at the other each stops where her arm grows too thick for it.
+    const top = length * HANDOFF;
+    let foot = 0;
+    const stops = rings.map(ring => foot = Math.max(length * ring.wedge, foot + (foot ? ring.gap : 0)));
     for (let pass = 0; pass < 4; pass++) {
       for (let i = 0; i < count; i++) {
         const ring = rings[i];
-        ring.next = clamp(ring.next, foot + above[i], top - below[i]);
+        ring.next = clamp(ring.next, Math.min(stops[i], top - below[i]), top - below[i]);
         if (!i) continue;
         const previous = rings[i - 1], overlap = previous.next + ring.gap - ring.next;
         if (overlap > 0) { previous.next -= overlap / 2; ring.next += overlap / 2; }

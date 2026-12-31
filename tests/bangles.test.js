@@ -29,6 +29,21 @@ test('they run back toward her elbow when she lifts her hand', () => {
   const hanging = stack.rings[0].along;
   run(stack, [[0, 1.4, 0], [.02, 1.67, .02]], 2);
   assert.ok(stack.rings[0].along < hanging - .05);
+  // Each stops only where her arm is too thick for it, so they end up strung out along it.
+  assert.ok(stack.rings[0].along < .27 * .2, 'the loosest reaches her elbow');
+  assert.ok(stack.rings.at(-1).along < .27 * .5 && stack.rings.at(-1).along > .27 * .25);
+  for (const ring of stack.rings) assert.ok(armThickness(ring.along / .2715) <= ring.radius);
+});
+
+test('they stay put on a level arm and slide as soon as it slopes', () => {
+  const reach = angle => [[0, 1.4, 0], [.27 * Math.cos(angle), 1.4 + .27 * Math.sin(angle), 0]];
+  const stack = createRingStack({ random: seeded() });
+  run(stack, reach(0), 1);
+  const level = stack.rings[0].along;
+  run(stack, reach(0), 1);
+  assert.ok(Math.abs(stack.rings[0].along - level) < .002);
+  run(stack, reach(.5), .5);
+  assert.ok(stack.rings[0].along < level - .1, `${level} to ${stack.rings[0].along}`);
 });
 
 test('a swinging arm makes them knock, and a hard swing more than a soft one', () => {
