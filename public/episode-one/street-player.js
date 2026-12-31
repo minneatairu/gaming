@@ -7,6 +7,20 @@ const WALK_SPEED = 2.4;
 const C = (v, low, high) => Math.max(low, Math.min(high, v));
 const angle = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
+// Ground speed with a little inertia. Speeding up is almost immediate, so the keys stay
+// responsive; slowing down takes a step.
+function paceGround(velocity, { x, z, delta, stopTime, topSpeed, firm = false }) {
+  const speed = Math.hypot(velocity.x, velocity.z), input = Boolean(x || z);
+  const reversing = input && speed > topSpeed * .3 &&
+    x * velocity.x + z * velocity.z < -.3 * speed * Math.hypot(x, z);
+  if (!input || reversing) {
+    const slowed = Math.max(0, speed - topSpeed / stopTime * (reversing ? 1.4 : 1) * (firm ? 2 : 1) * delta);
+    const keep = slowed < .05 ? 0 : slowed / speed;
+    return { x: velocity.x * keep, z: velocity.z * keep, braking: keep > 0, reversing };
+  }
+  const blend = 1 - Math.exp(-16 * delta);
+  return { x: velocity.x + (x - velocity.x) * blend, z: velocity.z + (z - velocity.z) * blend, braking: false, reversing: false };
+}
 export function createStreetPlayer({
   player,
   vehicles,
@@ -103,6 +117,8 @@ export function createStreetPlayer({
   let climb = null, poleClimb = null, poleJumpCarry = null, vault = null, roofJump = null;
   let gapJump = null, landingCarry = null, recentRoofSpeed = 0, nextLeapLead = 0;
   let jumpsLeft = 2, glideX = 0, glideZ = 0;
+  let pace = { x: 0, z: 0, braking: false, reversing: false };
+  const rest = () => { pace = { x: 0, z: 0, braking: false, reversing: false }; };
   const MAX_STEP_UP = 0.44;
   const AIR_STEP_LIP = 0.18;
   const CLIMB_PRESS_GRACE = 0.25;
@@ -171,6 +187,7 @@ export function createStreetPlayer({
   function reset(x, z, a = 0, yaw = a) {
     jumpsLeft = 2;
     glideX = glideZ = 0;
+    rest();
     Object.assign(player, {
       x,
       z,
@@ -1637,7 +1654,7 @@ export function createStreetPlayer({
         }
       }
     }
-    if (climb) { const result = advanceClimb(dt, held); if (result) return result; }
+    if (climb) { rest(); const result = advanceClimb(dt, held); if (result) return result; }
     carryRider();
     const oldAngle = player.a;
     const keys = Object.fromEntries([...held].map((k) => [k, true]));
@@ -1659,7 +1676,7 @@ export function createStreetPlayer({
       if (dx || dz) {
         let target = Math.atan2(dx, dz),
           delta = angle(target - p.a);
-        p.a = angle(p.a + (quadruped ? delta * (1 - Math.exp(-13 * dt)) : C(delta, -12 * dt, 12 * dt)));
+        p.a = angle(p.a + (quadruped ? delta * (1 - Math.exp(-13 * dt)) : C(delta, -(pace.reversing ? 5 : 12) * dt, (pace.reversing ? 5 : 12) * dt)));
       }
     } else {
       let steer = (keys.right ? 1 : 0) - (keys.left ? 1 : 0),
@@ -1858,6 +1875,17 @@ export function createStreetPlayer({
       } else if (!p.ride) {
         landingCarry = null;
       }
+      if (!quadruped) {
+        if (grounded && !jumped && !roofJump && !poleJumpCarry && !landingCarry) {
+          const raised = Boolean(p.ride || p.stallRoof || p.platform || prevFoot > .1);
+          pace = paceGround(pace, { x: airX, z: airZ, delta: dt, stopTime: .24, topSpeed: RUN_SPEED * speedScale, firm: raised });
+          // Never let the last of her speed carry her off an edge.
+          if (pace.braking && raised &&
+              supportHeightBelow(p.x + pace.x * .1, p.z + pace.z * .1, prevFoot) < prevFoot - .2) rest();
+          airX = pace.x;
+          airZ = pace.z;
+        } else pace = { x: airX, z: airZ, braking: false, reversing: false };
+      }
     }
     if (airX || airZ) {
       let nx = p.x + airX * dt,
@@ -1875,6 +1903,12 @@ export function createStreetPlayer({
     p.vx = (p.x - ox) / dt;
     p.vz = (p.z - oz) / dt;
     if (quadruped) { glideX = p.vx; glideZ = p.vz; }
+    else {
+      // Whatever stopped her also takes her speed, but being pushed never adds any.
+      const kept = (wanted, moved) => wanted * moved <= 0 ? 0 : Math.sign(wanted) * Math.min(Math.abs(wanted), Math.abs(moved));
+      pace.x = kept(pace.x, p.vx);
+      pace.z = kept(pace.z, p.vz);
+    }
     if (p.ride) {
       if (onVehicleRoof(p.ride, p.x, p.z)) {
         boardVehicle(p.ride);
@@ -2343,7 +2377,9 @@ export function createStreetPlayer({
     player,
     reset,
     setActorHeight,
-    clearMomentum() { glideX = glideZ = 0; },
+    clearMomentum() { glideX = glideZ = 0; rest(); },
+    // How she is carrying her speed on foot.
+    get pace() { return pace; },
     step,
     camera,
     cameraPose,

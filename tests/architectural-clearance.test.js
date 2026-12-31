@@ -121,7 +121,7 @@ test('Venus can enter, stand, walk, run, turn, jump, and exit through the side p
   const spacing = (d - 0.36) / bays;
   const openBayZ = left + 0.18 + spacing * 0.5;
   motion.reset(7.4, openBayZ, Math.PI / 2, Math.PI / 2);
-  for (let i = 0; i < 45; i++) {
+  for (let i = 0; i < 50; i++) {
     motion.step(0.025, new Set(['forward']), false, arch.height, null, false, false, false);
   }
   assert.ok(player.x > front + 1.2, `Venus should walk comfortably deep into the veranda (x=${player.x.toFixed(2)})`);
