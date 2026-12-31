@@ -2,8 +2,8 @@
 
 import GameButton from '@/components/GameButton';
 import { useState } from 'react';
-import { generateAuctionList } from './generateAuctionList';
 import items from './items.json';
+import { createCatalogueRestitutionFmSelection } from '../one/restitutionFmBronzeSelection';
 import { auctionPrice, auctionLine, hasPrice } from './proceeds';
 import { useAuctioneer } from './useAuctioneer';
 import s from './catalogue.module.css';
@@ -59,8 +59,11 @@ export default function Catalogue() {
         </svg>
         {active ? loading ? 'Loading…' : 'Stop' : 'Listen'}
       </GameButton>
-      <GameButton className={s.listen} onClick={() => showList(generateAuctionList(items.filter(hasPrice)))}>
-        Generate Auction List
+      <GameButton className={s.listen} onClick={() => {
+        const selection = createCatalogueRestitutionFmSelection();
+        showList([...selection.eligible, ...selection.ineligible]);
+      }}>
+        Generate Bronze Pool
       </GameButton>
       {auction && <GameButton onClick={() => showList(null)}>Full Catalogue</GameButton>}
       <span role="status">{results.length} of {source.length} {auction ? 'auction items' : 'records'}</span>

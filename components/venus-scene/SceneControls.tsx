@@ -1,11 +1,27 @@
+"use client";
+
 import GameButton from '@/components/GameButton';
 import GameSettings from "./GameSettings";
+import { useEffect, useState } from 'react';
+import { readPreferences, savePreferences } from '../../public/episode-one/preferences';
 // import ScreenshotMode from '@/components/venus-scene/ScreenshotMode';
 
 export default function SceneControls() {
+  const [fmEnabled, setFmEnabled] = useState(false);
+  useEffect(() => setFmEnabled(readPreferences().restitutionFm), []);
+
   return (
     <>
       <div id="controls-container" aria-label="Scene controls">
+      <label className="scene-fm-toggle">
+        <span>Restitution FM <small>Next session: {fmEnabled ? 'ON' : 'OFF'}</small></span>
+        <input type="checkbox" role="switch" aria-label="Restitution FM for next session"
+          checked={fmEnabled} onChange={event => {
+            const enabled = event.target.checked;
+            setFmEnabled(enabled);
+            savePreferences({ ...readPreferences(), restitutionFm: enabled });
+          }} />
+      </label>
       <div className="scene-control-icons">
         <GameButton size="icon" id="players-btn" type="button" aria-label="VENUS" title="VENUS" aria-haspopup="dialog" aria-controls="scene-settings">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" aria-hidden="true">

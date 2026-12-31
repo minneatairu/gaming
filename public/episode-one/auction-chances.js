@@ -1,18 +1,8 @@
-export function createAuctionChances(items, eligibleIds = null, { progressive = false, random = Math.random } = {}) {
+export function createAuctionChances(items, eligibleIds, { progressive = false } = {}) {
   const pool = [...new Map(items.map(item => [item.id, item])).values()];
-  let valid;
-  if (eligibleIds === null) {
-    // Original sidebar mode: eight of the fifteen displayed bronzes are valid.
-    for (let i = 0; i < 8 && i < pool.length; i++) {
-      const j = i + Math.floor(random() * (pool.length - i));
-      [pool[i], pool[j]] = [pool[j], pool[i]];
-    }
-    valid = pool.slice(0, 8);
-  } else {
-    const eligible = new Set(eligibleIds);
-    valid = pool.filter(item => eligible.has(item.id));
-    if (valid.length !== eligible.size) throw new Error('Eligible bronze missing from displayed pool');
-  }
+  const eligible = new Set(eligibleIds);
+  const valid = pool.filter(item => eligible.has(item.id));
+  if (valid.length !== eligible.size) throw new Error('Eligible bronze missing from displayed pool');
   const unlocked = new Set(progressive ? [] : valid.map(item => item.id));
   const remaining = new Set(valid.map(item => item.id));
   const seen = new Set();

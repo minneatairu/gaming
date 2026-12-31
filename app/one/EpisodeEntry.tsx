@@ -38,8 +38,6 @@ import {
 } from '@/lib/sisterhood';
 import { createRestitutionFmBronzeSelection, type BronzeSelection } from './restitutionFmBronzeSelection';
 import { RestitutionFmBroadcastDirector, connectBroadcastDirectorToGameplay } from './restitutionFmBroadcastDirector';
-import { generateAuctionList } from '../auctioneer/generateAuctionList';
-import { hasPrice } from '../auctioneer/proceeds';
 import items from '../auctioneer/items.json';
 
 const briefingFadeOutMs = 600;
@@ -387,9 +385,9 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
   const [eligibleIds, setEligibleIds] = useState<string[]>([]);
   const [fmSessionEnabled, setFmSessionEnabled] = useState(false);
   const [fmDirector, setFmDirector] = useState<RestitutionFmBroadcastDirector<(typeof items)[number]> | null>(null);
-  const fmSelectionRef = useRef<BronzeSelection<(typeof items)[number]> | null>(null);
-  const fmRoundRef = useRef(0);
-  const showFmRound = (selection: BronzeSelection<(typeof items)[number]>, round: number) => {
+  const bronzeSelectionRef = useRef<BronzeSelection<(typeof items)[number]> | null>(null);
+  const bronzeRoundRef = useRef(0);
+  const showBronzeRound = (selection: BronzeSelection<(typeof items)[number]>, round: number) => {
     const eligible = selection.eligible.slice(round * 16, (round + 1) * 16);
     const lots = [...eligible, ...selection.ineligible];
     setEligibleIds(eligible.map(item => item.price_id));
@@ -404,41 +402,45 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
       collectedIds: new Set(), extractingIds: new Set(),
     };
   };
-  const createFmSession = (fundingGoalUSD: number) => {
+  const createBronzeSession = (fundingGoalUSD: number, fmEnabled: boolean) => {
     const selection = createRestitutionFmBronzeSelection(items, { fundingGoalUSD });
-    fmSelectionRef.current = selection;
-    fmRoundRef.current = 0;
-    const director = new RestitutionFmBroadcastDirector(fmStageSelection(selection, 0), {
-      deferEligibilityUntilPlayback: true,
-      onEvent: event => {
-        if (event.type === 'announcement-request') window.dispatchEvent(new CustomEvent('venus-fm-announcement-request', { detail: { id: event.bronze.price_id } }));
-        if (event.type === 'announcement') window.dispatchEvent(new CustomEvent('venus-fm-announced', { detail: { id: event.bronze.price_id, title: event.bronze.object_name, text: event.announcement.text } }));
-        if (event.type === 'funding-complete') window.dispatchEvent(new Event('venus-fm-complete'));
-      },
-    });
-    setFmDirector(director);
-    return showFmRound(selection, 0);
+    bronzeSelectionRef.current = selection;
+    bronzeRoundRef.current = 0;
+    if (fmEnabled) {
+      const director = new RestitutionFmBroadcastDirector(fmStageSelection(selection, 0), {
+        deferEligibilityUntilPlayback: true,
+        onEvent: event => {
+          if (event.type === 'announcement-request') window.dispatchEvent(new CustomEvent('venus-fm-announcement-request', { detail: { id: event.bronze.price_id } }));
+          if (event.type === 'announcement') window.dispatchEvent(new CustomEvent('venus-fm-announced', { detail: { id: event.bronze.price_id, title: event.bronze.object_name, text: event.announcement.text } }));
+          if (event.type === 'funding-complete') window.dispatchEvent(new Event('venus-fm-complete'));
+        },
+      });
+      setFmDirector(director);
+    } else {
+      setFmDirector(null);
+    }
+    return showBronzeRound(selection, 0);
   };
   useEffect(() => {
-    if (!fmDirector || !preparing) return;
+    if (!preparing) return;
     const fundDialog = document.getElementById('fund-decision');
     if (!fundDialog) return;
-    const disconnect = connectBroadcastDirectorToGameplay(fmDirector, window, fundDialog);
-    const ready = () => { fmDirector.start(); fmDirector.interrupt('cinematic'); };
+    const disconnect = fmDirector ? connectBroadcastDirectorToGameplay(fmDirector, window, fundDialog) : null;
+    const ready = () => { fmDirector?.start(); fmDirector?.interrupt('cinematic'); };
     const tutorial = (event: Event) => {
       const detail = (event as CustomEvent<{ active?: boolean; suspended?: boolean }>).detail;
-      if (!detail?.active && !detail?.suspended) fmDirector.resume('cinematic');
+      if (!detail?.active && !detail?.suspended) fmDirector?.resume('cinematic');
     };
     const fundingProgress = (event: Event) => {
       const total = (event as CustomEvent<{ totalProceedsUSD?: number }>).detail?.totalProceedsUSD;
       if (typeof total !== 'number') return;
-      if (fmRoundRef.current + 1 < Math.ceil((fmSelectionRef.current?.eligible.length ?? 0) / 16) &&
-          total >= (fmRoundRef.current + 1) * 17145) {
+      if (bronzeRoundRef.current + 1 < Math.ceil((bronzeSelectionRef.current?.eligible.length ?? 0) / 16) &&
+          total >= (bronzeRoundRef.current + 1) * 17145) {
         window.dispatchEvent(new Event('venus-advance-auction-round'));
       }
     };
     fundDialog.addEventListener('bronze-sold', fundingProgress);
-    const gameOver = () => fmDirector.stop();
+    const gameOver = () => fmDirector?.stop();
     window.addEventListener('venus-gameplay-ready', ready);
     window.addEventListener('venus-tutorial-change', tutorial);
     window.addEventListener('venus-game-over', gameOver);
@@ -449,7 +451,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
       window.removeEventListener('venus-tutorial-change', tutorial);
       window.removeEventListener('venus-game-over', gameOver);
       window.removeEventListener('venus-chapter-intro', gameOver);
-      disconnect();
+      disconnect?.();
     };
   }, [fmDirector, preparing]);
   const soldLotIdsRef = useRef<Set<string>>(new Set());
@@ -568,16 +570,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
     cupidCollectedLotIdsRef.current.clear();
     const enabled = readPreferences().restitutionFm;
     setFmSessionEnabled(enabled);
-    if (enabled) createFmSession(restoredMission?.fundingTargetUSD ?? 17145);
-    else {
-      fmSelectionRef.current = null;
-      setFmDirector(null);
-      setEligibleIds([]);
-      const catalogue = new Map(items.filter(hasPrice).map(item => [item.price_id, item]));
-      const retryItems = ids.map(id => catalogue.get(id));
-      setAuction(retryItems.length === 15 && retryItems.every(item => item !== undefined)
-        ? retryItems as typeof items : generateAuctionList(items.filter(hasPrice)));
-    }
+    createBronzeSession(restoredMission?.fundingTargetUSD ?? 17145, enabled);
     setPreparing(true);
     setInitialScreen('retry');
   }, []);
@@ -585,27 +578,16 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
   useEffect(() => {
     const handleAdvanceRound = () => {
       if (document.querySelector('.episode-one')?.getAttribute('data-mission-suspended') === 'true') return;
-      if (!fmSelectionRef.current) {
-        const priced = items.filter(hasPrice);
-        const unsold = priced.filter(item => !soldLotIdsRef.current.has(item.price_id));
-        const fresh = unsold.filter(item => !cupidCollectedLotIdsRef.current.has(item.price_id));
-        const pool = fresh.length >= 15 ? fresh : unsold;
-        if (!pool.length) return;
-        const nextRound = generateAuctionList(pool);
-        setAuction(nextRound);
-        window.dispatchEvent(new CustomEvent('venus-auction-round-advanced', { detail: { lots: nextRound } }));
-        return;
-      }
-      const selection = fmSelectionRef.current;
-      if (!selection || fmRoundRef.current + 1 >= Math.ceil(selection.eligible.length / 16)) {
+      const selection = bronzeSelectionRef.current;
+      if (!selection || bronzeRoundRef.current + 1 >= Math.ceil(selection.eligible.length / 16)) {
         window.dispatchEvent(new Event('venus-auction-pool-exhausted'));
         return;
       }
-      fmRoundRef.current++;
-      const nextRound = showFmRound(selection, fmRoundRef.current);
+      bronzeRoundRef.current++;
+      const nextRound = showBronzeRound(selection, bronzeRoundRef.current);
       if (fmDirector) {
         const total = fmDirector.snapshot.accumulatedUSD;
-        fmDirector.beginStage(fmStageSelection(selection, fmRoundRef.current), total);
+        fmDirector.beginStage(fmStageSelection(selection, bronzeRoundRef.current), total);
         fmDirector.start();
       }
       window.dispatchEvent(new CustomEvent('venus-auction-round-advanced', {
@@ -685,13 +667,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
         setSupporters(Number.isSafeInteger(data.fund) && data.fund >= 0 ? data.fund : null);
         const enabled = readPreferences().restitutionFm;
         setFmSessionEnabled(enabled);
-        if (enabled) createFmSession(nextMission.fundingTargetUSD);
-        else {
-          fmSelectionRef.current = null;
-          setFmDirector(null);
-          setEligibleIds([]);
-          setAuction(generateAuctionList(items.filter(hasPrice)));
-        }
+        createBronzeSession(nextMission.fundingTargetUSD, enabled);
         briefingStartedRef.current = false;
         missionRevealRef.current = 0;
         playPostedRef.current = false;

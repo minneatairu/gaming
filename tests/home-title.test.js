@@ -91,7 +91,7 @@ const auctionImports = {
   './PlayerUsername': playerUsernameModule,
   './username': usernameModule,
   './UsernameCreation': load('app/one/UsernameCreation.tsx', { './username': usernameModule }),
-  '../auctioneer/generateAuctionList': load('app/auctioneer/generateAuctionList.ts', {}),
+  './restitutionFmBronzeSelection': { createRestitutionFmBronzeSelection: () => ({ eligible: [], ineligible: [] }) },
   '../auctioneer/items.json': { default: require('../app/auctioneer/items.json') },
 };
 

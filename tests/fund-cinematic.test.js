@@ -256,7 +256,7 @@ test('Skipping the unified mission preserves beneficiaries and target and procee
       saveUsername: value => (assignedUsername = value),
     },
     './UsernameCreation': { default: ({ onConfirm }) => React.createElement('button', { type: 'button', onClick: () => onConfirm('Unconditional_Guava') }, 'CONTINUE') },
-    '../auctioneer/generateAuctionList': loadTs('app/auctioneer/generateAuctionList.ts', {}),
+    './restitutionFmBronzeSelection': { createRestitutionFmBronzeSelection: () => ({ eligible: [], ineligible: [] }) },
     '../auctioneer/items.json': { default: require('../app/auctioneer/items.json') },
     '../auctioneer/proceeds': loadTs('app/auctioneer/proceeds.ts', {}),
   }, {
