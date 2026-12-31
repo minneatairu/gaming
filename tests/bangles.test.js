@@ -29,6 +29,21 @@ test('they run back toward her elbow when she lifts her hand', () => {
   const hanging = stack.rings[0].along;
   run(stack, [[0, 1.4, 0], [.02, 1.67, .02]], 2);
   assert.ok(stack.rings[0].along < hanging - .05);
+  // Each stops only where her arm is too thick for it, so they end up strung out along it.
+  assert.ok(stack.rings[0].along < .27 * .2, 'the loosest reaches her elbow');
+  assert.ok(stack.rings.at(-1).along < .27 * .5 && stack.rings.at(-1).along > .27 * .25);
+  for (const ring of stack.rings) assert.ok(armThickness(ring.along / .2715) <= ring.radius);
+});
+
+test('they stay put on a level arm and slide as soon as it slopes', () => {
+  const reach = angle => [[0, 1.4, 0], [.27 * Math.cos(angle), 1.4 + .27 * Math.sin(angle), 0]];
+  const stack = createRingStack({ random: seeded() });
+  run(stack, reach(0), 1);
+  const level = stack.rings[0].along;
+  run(stack, reach(0), 1);
+  assert.ok(Math.abs(stack.rings[0].along - level) < .002);
+  run(stack, reach(.5), .5);
+  assert.ok(stack.rings[0].along < level - .1, `${level} to ${stack.rings[0].along}`);
 });
 
 test('a swinging arm makes them knock, and a hard swing more than a soft one', () => {
@@ -41,7 +56,7 @@ test('a swinging arm makes them knock, and a hard swing more than a soft one', (
   assert.ok(rough > 10 && rough > gentle * 3, `${rough} against ${gentle}`);
 });
 
-test('they stay in order on her arm and never pass through each other or her skin', () => {
+test('they stay in order on her arm and out of her skin', () => {
   const stack = createRingStack({ random: seeded(31) });
   const wild = t => [[Math.sin(t * 11) * .2, 1.4, 0], [Math.sin(t * 11) * .2 + .2 * Math.sin(t * 7), 1.4 - .2 * Math.cos(t * 7), .17]];
   run(stack, wild, 6, [0, -13, 0], (rings, elbow, wrist) => {
@@ -55,6 +70,32 @@ test('they stay in order on her arm and never pass through each other or her ski
   });
 });
 
+test('no two bangles move alike: they tilt, turn and settle each in their own way', () => {
+  const stack = createRingStack({ random: seeded(5) });
+  const walk = t => { const a = Math.sin(t * 6) * .5; return [[0, 1.4, 0], [.08 * Math.sin(t * 6 + 1), 1.4 - .26 * Math.cos(a), .26 * Math.sin(a)]]; };
+  const spun = stack.rings.map(ring => ring.spin);
+  const turned = spun.map(() => 0);
+  let apart = 0, frames = 0;
+  run(stack, walk, 4, undefined, rings => {
+    frames++;
+    for (let i = 1; i < rings.length; i++) apart += Math.hypot(...rings[i].lean.map((v, k) => v - rings[i - 1].lean[k])) / 4;
+    rings.forEach((ring, i) => {
+      assert.ok(Math.hypot(...ring.lean) < 1);
+      turned[i] = Math.max(turned[i], Math.abs(ring.spin - spun[i]));
+    });
+  });
+  assert.ok(apart / frames > .1, `they lean ${apart / frames} apart`);
+  assert.ok(turned.every(turn => turn > .05) && new Set(turned.map(turn => turn.toFixed(2))).size === PER_ARM);
+  const sizes = stack.rings.map(ring => ring.radius);
+  assert.ok(Math.max(...sizes) - Math.min(...sizes) > .006);
+});
+
+test('the rustle dies away at once, where glass would ring on', () => {
+  const samples = bangleRing(48000, 1, seeded());
+  const energy = (from, to) => samples.slice(from * 48, to * 48).reduce((sum, v) => sum + v * v, 0);
+  assert.ok(energy(100, 150) < energy(0, 100) * .01);
+});
+
 test('a pause carries them along without moving or sounding them', () => {
   const stack = createRingStack({ random: seeded() });
   run(stack, DOWN, 1);
@@ -63,8 +104,8 @@ test('a pause carries them along without moving or sounding them', () => {
   assert.deepEqual(stack.rings.map(ring => ring.along), before);
 });
 
-test('each jingle is short, bright and made once, and a shake never piles up', () => {
-  const samples = bangleRing(48000, 3400, seeded());
+test('each rustle is short, dry and made once, and a shake never piles up', () => {
+  const samples = bangleRing(48000, 1, seeded());
   assert.ok(samples.every(v => Math.abs(v) <= 1));
   assert.ok(Math.abs(samples.at(-1)) < .001 && samples.length < 48000 * .3);
   let started = 0, buffers = 0;
@@ -78,15 +119,15 @@ test('each jingle is short, bright and made once, and a shake never piles up', (
   let enabled = true;
   const play = createBangleAudio(() => ({ context, output: {}, enabled }), { random: seeded() });
   const shake = Array.from({ length: 10 }, (_, i) => [i, 1 + i / 10]);
-  assert.equal(play(shake), 3);
+  assert.equal(play(shake), 2);
   assert.equal(play(shake), 0, 'the same instant stays one jingle');
   context.currentTime = 1.5;
-  assert.equal(play(shake), 3);
-  assert.equal(buffers, 3, 'recordings are reused');
+  assert.equal(play(shake), 2);
+  assert.equal(buffers, 2, 'recordings are reused');
   enabled = false;
   context.currentTime = 3;
   assert.equal(play(shake), 0);
-  assert.equal(started, 6);
+  assert.equal(started, 4);
 });
 
 test('the diamond cut has flat faces pointing outward, stays as thin and stays light', () => {

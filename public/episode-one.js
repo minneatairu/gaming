@@ -5,7 +5,7 @@ import { createGameplayTutorial, renderTutorialState } from '/episode-one/gamepl
 import { createCinematicTextAudio } from '/episode-one/cinematic-text-audio.js?v=epic-v2';
 import { createGumAudio } from '/episode-one/gum-audio.js?v=realistic-pop-only';
 import { createClockAudio } from '/episode-one/clock-audio.js?v=real-clock-v1';
-import { createBangleAudio } from '/episode-one/bangle-audio.js?v=loose-bangles-v1';
+import { createBangleAudio } from '/episode-one/bangle-audio.js?v=sliding-bangles-v1';
 import { createBreathAudio } from '/episode-one/breath-audio.js?v=breath-v1';
 import { createBblCinematic } from '/episode-one/bbl-cinematic.js?v=realistic-door-v1';
 import { createClinicDoor } from '/episode-one/clinic-door.js?v=quadrupedal-clinic-v1';
@@ -24,7 +24,7 @@ import { createStoryRadio } from '/episode-one/story-radio.js?v=nearer-radio-v1'
 import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js?v=story-radio-v1';
 import { createStreetAudio } from '/episode-one/street-audio.js?v=living-light-v1';
 import { publishRestitutionPaPose } from '/episode-one/restitution-pa-audio.js?v=radio-static-v1';
-import { createIgunStreet } from '/episode-one/igun-street.js?v=fall-v1';
+import { createIgunStreet } from '/episode-one/igun-street.js?v=open-fronts-v1';
 import { attachMinimapCartography, computeWaypointEdgeIndicator } from '/episode-one/minimap-cartography.js?v=expanded-spaces-v1';
 import { createTacticalMap } from '/episode-one/tactical-map.js?v=bronze-circles-v1';
 import { createHeelClick } from '/episode-one/heel-click.js?v=surface-foley-v1';
@@ -50,7 +50,7 @@ import { createCupidFinishes, finishCupidMesh, chooseCupidColor, chooseOrangeCup
 import { createStylePreview } from '/episode-one/style-preview.js?v=orbit-hint-v1';
 import { createVenusStyle } from '/episode-one/venus-style.js?v=compact-panel-v2';
 import { createPlayerMenu } from '/episode-one/player-menu.js?v=unified-menu-v1';
-import { createIdiaPlayer, MODEL_URL, Q_MODEL_URL } from '/episode-one/idia-player.js?v=fall-v1';
+import { createIdiaPlayer, MODEL_URL, Q_MODEL_URL } from '/episode-one/idia-player.js?v=sliding-bangles-v1';
 import {
     createIdiaMetalGlints,
     cupidEarringMeshes,

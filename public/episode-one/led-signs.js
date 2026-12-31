@@ -1,10 +1,10 @@
 // The street's scrolling LED boards, after the ones on late-night food trucks: a slim stainless
 // case framed by a border of lights that chases round, with bold, plain capitals set back inside.
 
-// Rows of bulbs: two of border right at the edge, two dark, twelve of lettering, and back out again.
-export const LED_ROWS = 20, LED_BORDER = 2, LED_TEXT_ROWS = 12;
+// Rows of bulbs: one of border right at the edge, two dark, twelve of lettering, and back out again.
+export const LED_ROWS = 18, LED_BORDER = 1, LED_TEXT_ROWS = 12;
 // The lettering is stored with blank rows round it, which gives a power-of-two height.
-export const LED_ATLAS_ROWS = 16, LED_ATLAS_TOP = 2;
+export const LED_ATLAS_ROWS = 16, LED_ATLAS_TOP = 1;
 const PAD = 2, SPACING = 2, WORD = 6, GAP = 26;
 
 const GLYPHS = {

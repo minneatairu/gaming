@@ -38,3 +38,12 @@ test('the light border is the front edge of the sign, with no steel over it', ()
   assert.ok(margin <= .02 && lip <= .005, 'the case is only a thin edge');
   assert.match(street, /inner = \(k, up\) => at\(k, lip, up, 0\)/);
 });
+
+test('the clinic and a few other buildings have no canopy, and every sign still has one to hang from', () => {
+  const [, left, right] = street.match(/OPEN_FRONTS = \{ \[-1\]: \[([^\]]*)\], 1: \[([^\]]*)\] \}/).map((v, i) => i && v.split(',').map(Number));
+  assert.equal(left.length + right.length, 5);
+  // The salon posters and LED signs hang on the first, second and sixth on the left and the first two on the right.
+  for (const i of [0, 1, 5]) assert.ok(!left.includes(i));
+  for (const i of [0, 1]) assert.ok(!right.includes(i));
+  assert.match(street, /openFronts = new Set\(clinic && plannedStalls\.filter/);
+});
