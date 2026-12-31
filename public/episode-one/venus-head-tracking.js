@@ -119,6 +119,12 @@ export function clipTargetsBoneRotation(clip, boneName) {
  * Creates a procedural context-aware head/neck look-at controller for Venus.
  * Reuses live CUPID guard arrays and encirclement state without per-frame allocations.
  */
+// How she poses at a mirror: until this second, turned by, tipped by, tilted by.
+const VANITY_POSES = [
+  [1.6, 0, 0, 0], [3.4, 0.3, 0.02, 0.07], [5.2, -0.3, 0.02, -0.07], [6.8, 0.06, -0.1, 0.04],
+  [8.2, 0, 0.12, -0.05], [9.5, 0, 0, 0.03],
+];
+
 export function createVenusHeadTracker({ THREE, random = Math.random, config = {} } = {}) {
   const cfg = { ...HEAD_TRACKING_CONFIG, ...config };
 
@@ -149,6 +155,7 @@ export function createVenusHeadTracker({ THREE, random = Math.random, config = {
   let currentYaw = 0;
   let ambientClock = 0, ambientUntil = 0, nextAmbientCheck = 0;
   let ambientTarget = null;
+  let vanityTime = 0, glancedMirror = null, glanceAgainAt = 0, glanceUntil = 0;
   const recentAmbient = new Map();
   let currentPitch = 0;
   let currentRoll = 0;
@@ -422,6 +429,8 @@ export function createVenusHeadTracker({ THREE, random = Math.random, config = {
     venusHeight = 11,
     guards = [],
     getAmbientTargets,
+    mirror = null,
+    standing = false,
     running = false,
     seated = false,
     encircled = false,
@@ -599,8 +608,37 @@ export function createVenusHeadTracker({ THREE, random = Math.random, config = {
       }
     }
 
+    // Her reflection beats everything but a crowd: a quick glance in passing, and when she
+    // stands at a mirror, both cheeks, a lifted chin, then a rest before the next look.
+    let admiring = false;
+    if (!enabled || encircled || harassing || !mirror) {
+      vanityTime = 0;
+    } else {
+      const dx = mirror.x - venusPos.x, dz = mirror.z - venusPos.z;
+      const yaw = Math.atan2(dx * Math.cos(venusYaw) - dz * Math.sin(venusYaw), dx * Math.sin(venusYaw) + dz * Math.cos(venusYaw));
+      if (standing) vanityTime += dt;
+      else {
+        vanityTime = 0;
+        if (!candidateCount && !running && !(mirror.id === glancedMirror && ambientClock < glanceAgainAt)) {
+          glancedMirror = mirror.id;
+          glanceAgainAt = ambientClock + 14;
+          glanceUntil = ambientClock + 1.1;
+        }
+      }
+      const phase = vanityTime % 13;
+      admiring = Math.abs(yaw) < 1.7 && (standing ? phase < 9.5 : ambientClock < glanceUntil);
+      if (admiring) {
+        ambientTarget = null;
+        const pose = standing && !reducedMotion ? VANITY_POSES.find(([until]) => phase < until) : VANITY_POSES[0];
+        const pitch = Math.atan2(venusEyeY - mirror.y, Math.max(Math.hypot(dx, dz), 3));
+        targetYaw = clamp(clamp(yaw, -1.15, 1.15) + pose[1], -1.26, 1.26);
+        targetPitch = clamp(pitch * 0.6, -0.34, 0.2) + pose[2];
+        targetRoll = pose[3];
+      }
+    }
+
     // Frame-rate independent exponential damping + angular velocity cap for organic human movement.
-    const lambda = mode === 'glancing' || ambientTarget ? cfg.turnLambda : cfg.returnLambda;
+    const lambda = mode === 'glancing' || ambientTarget || admiring ? cfg.turnLambda : cfg.returnLambda;
     const blend = 1 - Math.exp(-lambda * dt);
     const speedScale = reducedMotion ? 0.65 : 1;
     const desiredNextYaw = currentYaw + (targetYaw - currentYaw) * blend;

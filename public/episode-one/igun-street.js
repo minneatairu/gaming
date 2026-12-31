@@ -155,7 +155,7 @@ vec3 v=deformed-pivot,N=norm;v=vec3(v.x,v.y*spin.x-v.z*spin.y,v.y*spin.y+v.z*spi
   const fs =
     header +
     vary +
-    `uniform float amb,street,car,gloss,refl,fog,blackout,brake,tiles,windTime,beamClip;uniform vec3 tint,floorLight,floorDark;uniform vec2 yaw,view,pitch,focal;uniform float aerialGround,floorFinish;uniform vec2 renderSize;uniform vec4 lamps[${N}],directions[${N}];uniform vec4 tickerInfo;uniform float tickerBorder;uniform sampler2D image,environment,weatherMap,plaidMap;uniform int mode;uniform vec4 bodyWear,wheelArches,wounds[5];uniform vec3 paintTint;// Rotate the checker grid 15 degrees relative to the street, including reflected tiles.
+    `uniform float amb,street,car,gloss,refl,fog,blackout,brake,tiles,windTime,beamClip;uniform vec3 tint,floorLight,floorDark;uniform vec2 yaw,view,pitch,focal;uniform float aerialGround,floorFinish;uniform vec2 renderSize;uniform vec4 lamps[${N}],directions[${N}];uniform vec4 tickerInfo;uniform float tickerBorder;uniform sampler2D image,environment,weatherMap,plaidMap;uniform int mode;uniform vec4 bodyWear,wheelArches,wounds[5];uniform vec3 paintTint,vanity;uniform sampler2D vanityMap;// Rotate the checker grid 15 degrees relative to the street, including reflected tiles.
 vec2 tileAxes(vec2 q){return vec2(0.965925826*q.x+0.258819045*q.y,-0.258819045*q.x+0.965925826*q.y);}
 vec3 reflectWorld(vec3 R){float side=R.x>0.?1.:-1.,t=1000.,g=1000.;if(abs(R.x)>.001)t=(side*7.26-p.x)/R.x;if(R.y<-.001)g=(-.015-p.y)/R.y;if(t<0.)t=1000.;if(g<0.)g=1000.;vec3 e=vec3(.012,.018,.028);if(g<t&&g<100.){vec3 q=p+R*g;e=mix(floorLight*vec3(.51,.4851769912,.4423469388),floorDark*vec3(.8925,.8925,.95625),mod(dot(floor(tileAxes(q.xz)/max(tiles,.001)),vec2(1.)),2.));}else if(t<100.){vec3 q=p+R*t;float b=side>0.?.5:0.;if(q.y>0.&&q.y<8.)e=texture2D(environment,vec2(clamp((q.z+28.)/176.,0.,1.),clamp(b+(1.-q.y/8.)*.5,b+.003,b+.497))).rgb;}return e*(.20+.68*amb+.16*street)*exp(-min(t,g)*.009);}void main(){
 if(mode==7){gl_FragColor=vec4(0.);return;}
@@ -632,6 +632,14 @@ if(mode==6 && floorFinish<.5){
 }else if(mode==6 && floorFinish>1.5){
  colr=base*(vec3(.18,.20,.28)+vec3(.58,.58,.64)*amb);
 }
+// Venus in the glass: only the mirror she stands at, whose glass is the only part with uvs above one.
+if(sideMirror&&vanity.y>0.&&uv.x>.9&&localPos.x*vanity.x>0.&&localPos.y>.9){
+ vec2 q=(uv-1.)*2.-1.;
+ q*=.93+.09*dot(q,q);
+ vec4 her=texture2D(vanityMap,vec2(q.x*vanity.z,q.y)*.5+.5);
+ float inside=smoothstep(1.,.93,max(abs(q.x),abs(q.y)));
+ colr=mix(colr,her.rgb/max(her.a,.001)*vec3(1.,1.02,1.05)+.02,clamp(her.a,0.,1.)*vanity.y*inside*.95);
+}
 gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   function compileShaderAsync(t, s) {
     let a = gl.createShader(t);
@@ -685,6 +693,8 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     'wheelArches',
     'wounds[0]',
     'paintTint',
+    'vanity',
+    'vanityMap',
     'lamps[0]',
     'directions[0]',
     'mode',
@@ -720,6 +730,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     gl.uniform1i(U.environment, 1);
     gl.uniform1i(U.weatherMap, 2);
     gl.uniform1i(U.plaidMap, 3);
+    gl.uniform1i(U.vanityMap, 4);
   }
   let data = [];
   const rgb = (c) =>
@@ -4620,71 +4631,61 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   function windowTrim(points, r = 0.016) {
     trimPath([...points, points[0]], r, '#171b1c');
   }
-  // Side mirrors fit for a vanity table: tall ovals in beaded silver, far too big for the vehicle.
-  // They hang low and tip down, since Venus stands well below them. Built apart from the
-  // bodywork so its curves never bend them and its roof outline never includes them.
-  // A bus keeps its grand one on the pavement side: opposite lanes pass too close for two.
-  const KEKE_MIRROR = { x: 0.8, y: 1.36, z: -0.84, halfWidth: 0.195, halfHeight: 0.28, arms: [[0.49, 1.52, -0.79], [0.45, 1.17, -0.95]] };
+  // Side mirrors in the manner of a lorry's: tall 9:16 panes in plain dark housings, big enough
+  // for Venus to see herself in. They hang low and tip down, since she stands well below them.
+  // Built apart from the bodywork so its curves never bend them and its roof outline never
+  // includes them. A bus keeps its larger one on the pavement side: opposite lanes pass too
+  // close for two.
+  const MIRROR_YAW = 0.2;
+  const KEKE_MIRROR = { x: 0.79, y: 1.33, z: -0.84, halfWidth: 0.165, halfHeight: 0.293, arms: [[0.49, 1.52, -0.79], [0.45, 1.17, -0.95]] };
   const SIDE_MIRRORS = {
     bus: {
-      pavement: { x: 1.23, y: 1.4, z: -1.42, halfWidth: 0.24, halfHeight: 0.355, arms: [[0.9, 1.6, -1.36], [0.92, 1.2, -1.36]] },
-      traffic: { x: 1.0, y: 1.42, z: -1.52, halfWidth: 0.14, halfHeight: 0.3, arms: [[0.82, 1.56, -1.4], [0.86, 1.24, -1.5]] },
+      pavement: { x: 1.2, y: 1.37, z: -1.42, halfWidth: 0.21, halfHeight: 0.373, arms: [[0.9, 1.6, -1.36], [0.92, 1.16, -1.36]] },
+      traffic: { x: 1.0, y: 1.4, z: -1.52, halfWidth: 0.152, halfHeight: 0.27, arms: [[0.82, 1.56, -1.4], [0.86, 1.24, -1.5]] },
     },
     keke: { pavement: KEKE_MIRROR, traffic: KEKE_MIRROR },
   };
   function* sideMirrors(type) {
-    const out = [], count = 32, silver = '#dfe5e8', satin = '#b9c2c7';
+    const out = [], housing = '#252a2a', trim = '#343a3b', corner = 6, count = 4 * (corner + 1);
     for (const s of [-1, 1]) {
       const { x, y, z, halfWidth, halfHeight, arms } = SIDE_MIRRORS[type][s < 0 ? 'pavement' : 'traffic'];
-      const yaw = -s * 0.2, pitch = 0.3, depth = halfWidth * 0.42;
+      const yaw = -s * MIRROR_YAW, pitch = 0.3, depth = halfWidth * 0.5, round = halfWidth * 0.3;
       // Local axes: across, up, and out of the glass toward the back of the vehicle.
       const at = (a, b, c) => {
         const u = b * Math.cos(pitch) - c * Math.sin(pitch), w = b * Math.sin(pitch) + c * Math.cos(pitch);
         return [s * x + a * Math.cos(yaw) + w * Math.sin(yaw), y + u, z - a * Math.sin(yaw) + w * Math.cos(yaw)];
       };
-      // `grow` widens the oval evenly, so the frame keeps one thickness all round.
-      const oval = (scale, grow, c) => Array.from({ length: count }, (_, i) => {
-        const t = i * 2 * PI / count;
-        return at((halfWidth * scale + grow) * Math.cos(t), (halfHeight * scale + grow) * Math.sin(t), c);
+      // A rounded rectangle, drawn in from the edge by `inset`.
+      const outline = inset => Array.from({ length: count }, (_, i) => {
+        const quarter = Math.floor(i / (corner + 1)), t = (quarter + (i % (corner + 1)) / corner) * PI / 2;
+        const r = Math.max(round * 0.2, round - inset * 0.6);
+        return [(quarter % 3 ? -1 : 1) * (halfWidth - inset - r) + r * Math.cos(t), (quarter < 2 ? 1 : -1) * (halfHeight - inset - r) + r * Math.sin(t)];
       });
+      const ring = (inset, c) => outline(inset).map(([a, b]) => at(a, b, c));
       const loft = (rings, color, material) => {
-        for (let k = 1; k < rings.length; k++) for (let i = 0; i < rings[k].length; i++) {
-          const j = (i + 1) % rings[k].length;
+        for (let k = 1; k < rings.length; k++) for (let i = 0; i < count; i++) {
+          const j = (i + 1) % count;
           face([rings[k - 1][i], rings[k - 1][j], rings[k][j], rings[k][i]], color, material, null, out);
         }
       };
-      const cap = (ring, middle, color, material) => {
-        for (let i = 0; i < ring.length; i++) face([middle, ring[i], ring[(i + 1) % ring.length]], color, material, null, out);
-      };
-      // The back is a silver shell, its flutes fanning up from the lower edge.
-      const shell = [[0.16, 0.99], [0.42, 0.9], [0.7, 0.7], [0.9, 0.4], [1, 0]].map(([k, c]) =>
-        Array.from({ length: count * 2 }, (_, i) => {
-          const t = i * PI / count, flute = (i % 4 < 2 ? 1 : -1) * 0.09 * k * (c > 0 ? 1 : 0);
-          return at(halfWidth * k * Math.cos(t), halfHeight * (k * Math.sin(t) - 0.45 * (1 - k)), -depth * (c + flute));
-        }));
-      loft(shell, silver, 21);
-      cap(shell[0], at(0, -0.45 * halfHeight, -depth * 1.02), silver, 21);
-      // A fat rolled frame, then the glass bulging gently inside it.
-      const rim = halfWidth * 0.15;
-      loft([[0, 0], [0.012, 0.35], [0.008, 0.75], [-rim * 0.4, 1], [-rim * 0.8, 0.75], [-rim, 0.3]].map(([grow, c]) => oval(1, grow, rim * c)), silver, 21);
-      const glass = [[1, 0.3], [0.72, 0.62], [0.38, 0.8]].map(([k, c]) => oval(k, -rim * k, rim * c));
-      loft(glass, '#e2e8ec', 21);
-      cap(glass.at(-1), at(0, 0, rim * 0.86), '#e2e8ec', 21);
-      // Silver beading around the outside.
-      const beads = 30, size = halfWidth * 0.062;
-      for (let i = 0; i < beads; i++) {
-        const t = i * 2 * PI / beads, a = (halfWidth + size) * Math.cos(t), b = (halfHeight + size) * Math.sin(t);
-        const ring = (r, c) => Array.from({ length: 6 }, (_, k) => at(a + r * Math.cos(k * PI / 3), b + r * Math.sin(k * PI / 3), rim * 0.4 + c));
-        const low = ring(size, 0), high = ring(size * 0.7, size * 0.7), top = at(a, b, rim * 0.4 + size);
-        for (let k = 0; k < 6; k++) {
-          const next = (k + 1) % 6;
-          face([low[k], low[next], high[next], high[k]], silver, 21, null, out);
-          face([top, high[k], high[next]], silver, 21, null, out);
-        }
+      // Moulded housing with a softly rounded back.
+      const back = [[0.5, 1], [0.24, 0.92], [0.07, 0.66], [0, 0.25], [0, 0]].map(([inset, c]) => ring(halfWidth * inset, -depth * c));
+      for (let i = 0; i < count; i++) face([at(0, 0, -depth), back[0][i], back[0][(i + 1) % count]], housing, 7, null, out);
+      loft(back, housing, 7);
+      const rim = halfWidth * 0.09;
+      loft([[0, 0], [0.15, 0.9], [0.7, 1], [1, 0.4]].map(([inset, c]) => ring(rim * inset, rim * c)), trim, 7);
+      // Gently domed glass. Texture coordinates above one mark it as the part that can show Venus.
+      const steps = 5, dome = k => rim * (0.4 + 0.8 * (1 - k * k)), edge = outline(rim);
+      const pane = (i, k) => at(edge[i % count][0] * k, edge[i % count][1] * k, dome(k));
+      const paneUv = (i, k) => [1.5 + edge[i % count][0] * k / halfWidth / 2, 1.5 + edge[i % count][1] * k / halfHeight / 2];
+      for (let i = 0; i < count; i++) for (let n = 0; n < steps; n++) {
+        const a = n / steps, b = (n + 1) / steps;
+        const cells = n ? [[i, a], [i, b], [i + 1, b], [i + 1, a]] : [[i, 0], [i, b], [i + 1, b]];
+        face(cells.map(q => pane(...q)), '#e2e8ec', 21, cells.map(q => paneUv(...q)), out);
       }
-      // Two silver arms, so it looks held on.
+      // A pair of plain steel brackets.
       for (const [k, [ax, ay, az]] of arms.entries())
-        rod([s * ax, ay, az], at(-s * halfWidth * 0.35, (k ? -1 : 1) * halfHeight * 0.35, -depth * 0.8), 0.017, satin, out, 8);
+        rod([s * ax, ay, az], at(-s * halfWidth * 0.4, (k ? -1 : 1) * halfHeight * 0.5, -depth * 0.7), 0.017, darkSteel, out, 8);
     }
     return yield* smoothVehicle(out);
   }
@@ -7549,6 +7550,43 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       s = Math.sin(a);
     return [v.x + (p[0] * c + p[2] * s) * VEHICLE_SCALE, p[1] * VEHICLE_SCALE + humpVehicleHeight(v) + vehicleMotion.lift(v, p[0] * VEHICLE_SCALE, p[2] * VEHICLE_SCALE), v.z + (-p[0] * s + p[2] * c) * VEHICLE_SCALE];
   }
+  // Side mirrors in scene coordinates, for Venus to see herself in.
+  let mirrorImage = null;
+  const MIRROR_RANGE = 2.7;
+  function sideMirrorAt({ vehicle, side }, point = null) {
+    const type = vehicle.type;
+    if (!SIDE_MIRRORS[type]) return null;
+    const mirror = SIDE_MIRRORS[type][side < 0 ? 'pavement' : 'traffic'];
+    const [x, y, z] = local([side * mirror.x, mirror.y, mirror.z], vehicle);
+    const angle = vehicle.a - side * MIRROR_YAW;
+    const nx = Math.sin(angle), nz = Math.cos(angle);
+    const dx = point ? point.x / scale - x : 0, dz = point ? entranceZ - point.z / scale - z : 0;
+    const distance = Math.hypot(dx, dz), front = distance ? (dx * nx + dz * nz) / distance : 1;
+    return {
+      vehicle, side, distance, front, aspect: mirror.halfWidth / mirror.halfHeight,
+      far: C(distance / MIRROR_RANGE, 0, 1),
+      clarity: C((MIRROR_RANGE - distance) / 0.6, 0, 1) * C((front - 0.2) / 0.2, 0, 1),
+      x: x * scale, y: groundLevel + y * scale, z: (entranceZ - z) * scale,
+      // Street depth runs opposite to scene depth.
+      nx, nz: -nz, ax: nz, az: nx,
+    };
+  }
+  function sideMirrorNear(point, viewer, previous = null) {
+    let best = null, score = Infinity;
+    const x = point.x / scale, z = entranceZ - point.z / scale;
+    for (const vehicle of [...traffic, ...rearParking]) {
+      if (vehicle.remove || vehicle.extractionBike || Math.hypot(vehicle.x - x, vehicle.z - z) > MIRROR_RANGE + 2.2) continue;
+      for (const side of [-1, 1]) {
+        const mirror = sideMirrorAt({ vehicle, side }, point);
+        if (!mirror || mirror.clarity <= 0) continue;
+        // No use drawing a mirror whose back is all the player can see.
+        if ((viewer.x - mirror.x) * mirror.nx + (viewer.z - mirror.z) * mirror.nz <= 0) continue;
+        const rank = mirror.distance - (previous?.vehicle === vehicle && previous.side === side ? 0.4 : 0);
+        if (rank < score) { best = mirror; score = rank; }
+      }
+    }
+    return best;
+  }
   // Parked vehicles are empty, and the cash runs seat a CUPID instead.
   // Every vehicle keeps its own history: how rusty it is, how the sun has shifted its paint,
   // where it has been hit, and which labels it carries. The number plate decides, so a vehicle
@@ -8630,6 +8668,9 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     gl.uniform4fv(U['directions[0]'], b);
     gl.activeTexture(gl.TEXTURE3);
     gl.bindTexture(gl.TEXTURE_2D, ghanaPlaidTex);
+    gl.activeTexture(gl.TEXTURE4);
+    gl.bindTexture(gl.TEXTURE_2D, mirrorImage?.texture ?? envTex);
+    gl.uniform3f(U.vanity, 0, 0, 1);
     gl.activeTexture(gl.TEXTURE1);
     gl.bindTexture(gl.TEXTURE_2D, envTex);
     gl.activeTexture(gl.TEXTURE2);
@@ -8739,12 +8780,15 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       let m = model(v);
       poseBody(v, v.brake ? 1 : 0);
       const look = bodyLook(v);
+      const reflected = mirrorImage?.vehicle === v;
+      if (reflected) gl.uniform3f(U.vanity, mirrorImage.side, mirrorImage.strength, mirrorImage.flip);
       gl.uniform4fv(U.bodyWear, look.wear);
       gl.uniform4fv(U.wheelArches, look.arches);
       gl.uniform4fv(U['wounds[0]'], look.wounds);
       gl.uniform3fv(U.paintTint, look.tint);
       draw(m.m);
       gl.uniform4f(U.bodyWear, 0, 0, 0, 0);
+      if (reflected) gl.uniform3f(U.vanity, 0, 0, 1);
       // Furniture only matters up close; distant vehicles skip it.
       if (Math.hypot(v.x - cam.x, v.z - cam.z) < 26) {
         draw(v.type === 'keke' ? kekeCabin : busCabin);
@@ -11071,6 +11115,9 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     departExtractionMotorcycle,
     cancelExtractionMotorcycle,
     removeDepartingExtractionMotorcycle,
+    sideMirrorNear,
+    sideMirrorAt,
+    setMirrorImage: image => { mirrorImage = image; },
     collectionVehicleRoof,
     collectionBusPassengerPose,
     cashCarrier: () => activeCashVehicle,

@@ -758,3 +758,27 @@ test('environmental glances return to neutral and give way to an approaching CUP
   const cupid = makeGuard({ id: 42, x: -9, z: 7, prevX: -10, prevZ: 8 });
   assert.ok(advance(24, [cupid]).yaw < 0, 'the CUPID takes over the glance');
 });
+
+test('Venus glances at a mirror in passing and checks both cheeks when she stops at it', () => {
+  const mirror = { id: 'U-00001:-1', x: 5, y: 15, z: 8 };
+  const run = (frames, extra) => {
+    const rig = createBipedRig();
+    const tracker = createVenusHeadTracker({ THREE, random: () => .4 });
+    const yaws = [];
+    for (let i = 0; i < frames; i++) {
+      tracker.restorePose();
+      yaws.push(tracker.update({
+        delta: 1 / 60, root: rig.root, headBone: rig.head, neckBone: rig.neck,
+        venusPos: rig.root.position, guards: [], mirror, ...extra,
+      }).yaw);
+    }
+    return yaws;
+  };
+  const passing = run(300, { standing: false });
+  assert.ok(passing[50] > .2, 'a glance toward it');
+  assert.ok(Math.abs(passing.at(-1)) < .02, 'only one per mirror');
+  const standing = run(60 * 6, { standing: true });
+  const spread = standing.slice(100);
+  assert.ok(Math.max(...spread) - Math.min(...spread) > .35, 'she turns one cheek, then the other');
+  assert.ok(Math.max(...run(200, { standing: true, encircled: true }).map(Math.abs)) < .02, 'not while surrounded');
+});
