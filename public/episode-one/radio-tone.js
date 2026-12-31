@@ -3,16 +3,20 @@
 //   input -> speaker filters + soft saturation -> drift -> output
 //   looped hiss + crackle -> ducked by the voice -> bed ----> destination
 //                         -> tuning / power-cut bursts ----> destination
+//                                    (both also feed the outdoor horns)
 //
 // The noise is synthesized once into two short loops. Everything after that,
 // including ducking, runs in native nodes, so there is no per-frame work, and the
-// loops stop while the station is silent.
+// loops stop during power cuts, pauses and cutscenes. Between announcements a
+// quieter bed keeps the station present.
 
-export const TUNE_IN_SECONDS = 0.32;
+export const TUNE_IN_SECONDS = 0.9;
 const HISS_SECONDS = 3.7;
 const CRACKLE_SECONDS = 5.3; // Unequal lengths keep the combined pattern from repeating.
 const HISS_LEVEL = 0.05;
 const CRACKLE_LEVEL = 0.3;
+const IDLE_BED = 0.75; // Between announcements, relative to the gaps in speech.
+const HORN_LEVEL = 0.65;
 const DUCK_DEPTH = 0.7;
 const IDLE_STOP_MS = 1500;
 
@@ -88,11 +92,13 @@ export function createRadioTone(ctx, { random = Math.random } = {}) {
   const drift = gain(1);
   chain(speaker, drift, restore, aged, output);
 
-  const presence = gain(1), noiseLevel = gain(1);
+  const presence = gain(1), noiseLevel = gain(1), hornFeed = gain(HORN_LEVEL);
+  noiseLevel.connect(hornFeed);
   chain(noiseLevel, presence, ctx.destination);
   const noise = gain(1), duck = gain(1), bed = gain(0), burst = gain(0);
   chain(noise, duck, bed, noiseLevel);
-  chain(noise, burst, noiseLevel);
+  const sweep = filter('bandpass', 1700, 0.6); // The dial position while tuning.
+  chain(noise, sweep, burst, noiseLevel);
   // Voice envelope -> negative gain offset: static sinks under speech, rises in the gaps.
   chain(speaker, shaper(Math.abs), filter('lowpass', 5),
     shaper(x => -DUCK_DEPTH * Math.min(1, Math.max(0, x) * 10))).connect(duck.gain);
@@ -103,7 +109,7 @@ export function createRadioTone(ctx, { random = Math.random } = {}) {
   chain(crackleTone, crackleGain, noise);
 
   let loops = null, sources = null, idleTimer = 0;
-  let enabled = true, level = 1, onAir = false, offAirAt = -Infinity, dark = false, near = 1;
+  let enabled = true, level = 1, onAir = false, ambient = false, offAirAt = -Infinity, dark = false, near = 1;
 
   function buildLoops() {
     const rate = ctx.sampleRate;
@@ -112,6 +118,11 @@ export function createRadioTone(ctx, { random = Math.random } = {}) {
     const hissEnd = fillHiss(hiss.getChannelData(0), random) / rate;
     fillCrackle(crackle.getChannelData(0), rate, random);
     return { hiss, crackle, hissEnd };
+  }
+  const audible = () => enabled && level > 0 && (onAir || ambient);
+  function settle(seconds = 0.05) {
+    if (audible()) run(); else idle();
+    glide(bed.gain, !enabled ? 0 : onAir ? 1 : ambient ? IDLE_BED : 0, seconds);
   }
   function run() {
     clearTimeout(idleTimer);
@@ -134,7 +145,7 @@ export function createRadioTone(ctx, { random = Math.random } = {}) {
   function idle() {
     clearTimeout(idleTimer);
     idleTimer = setTimeout(() => {
-      if (onAir || !sources) return;
+      if (!sources || audible()) return;
       for (const node of sources) { node.stop(); node.disconnect(); }
       sources = null;
     }, IDLE_STOP_MS);
@@ -143,15 +154,43 @@ export function createRadioTone(ctx, { random = Math.random } = {}) {
     if (!enabled || level <= 0) return;
     run();
     const now = ctx.currentTime, param = burst.gain;
+    glide(sweep.frequency, 1700, 0.005);
     param.cancelScheduledValues(now);
     param.setTargetAtTime(peak, now, attack);
     param.setTargetAtTime(0, now + hold, release);
-    if (!onAir) idle();
+    if (!audible()) idle();
+  }
+  // Someone turning the dial: a switch click, static that cuts in and out as the
+  // filter slides, and a faint whistle that drifts as the signal is found or lost.
+  function tune(seconds, dial, whistle, peak) {
+    if (!enabled || level <= 0) return;
+    run();
+    const now = ctx.currentTime, end = now + seconds, param = burst.gain;
+    param.cancelScheduledValues(now);
+    param.setTargetAtTime(peak * 1.7, now, 0.002);
+    param.setTargetAtTime(peak * 0.15, now + 0.025, 0.008);
+    for (let time = now + 0.07; time < end - 0.1; time += 0.035 + random() * 0.09) {
+      param.setTargetAtTime(peak * (random() < 0.2 ? 0.2 : 0.6 + random() * 0.5), time, 0.012);
+    }
+    param.setTargetAtTime(0, end - 0.08, 0.05);
+    sweep.frequency.cancelScheduledValues(now);
+    dial.forEach((frequency, i) => {
+      sweep.frequency.setTargetAtTime(frequency, now + seconds * i / dial.length, i ? seconds * 0.12 : 0.004);
+    });
+    const tone = ctx.createOscillator(), quiet = gain(0.008);
+    tone.frequency.value = whistle[0];
+    tone.frequency.setTargetAtTime(whistle[1], now + 0.05, seconds * 0.3);
+    chain(tone, quiet).connect(burst);
+    tone.onended = () => { tone.disconnect(); quiet.disconnect(); };
+    tone.start(now);
+    tone.stop(end + 0.3);
+    if (!audible()) idle();
   }
 
   return {
     input,
     output,
+    hornFeed,
     get enabled() { return enabled; },
     get running() { return Boolean(sources); },
     setEnabled(value) {
@@ -159,43 +198,51 @@ export function createRadioTone(ctx, { random = Math.random } = {}) {
       enabled = Boolean(value);
       glide(clean.gain, enabled ? 0 : 1);
       glide(aged.gain, enabled ? 1 : 0);
-      if (enabled && onAir) run();
-      glide(bed.gain, enabled && onAir ? 1 : 0);
+      settle();
       if (!enabled) glide(burst.gain, 0);
     },
     // applied is what the media element really uses; iOS ignores volume and stays at 1.
     setLevel(value, applied = value) {
       level = value;
+      settle();
       glide(noiseLevel.gain, value);
       const safe = Math.max(0.05, applied);
       glide(lift.gain, 1 / safe);
       glide(restore.gain, safe);
     },
-    // Static heard just before the first word. Fades by itself if the voice never starts.
-    tuneIn() { playBurst(3.2, 0.05, TUNE_IN_SECONDS, 0.09); },
+    // Connecting: heard just before the first word. Fades by itself if the voice never starts.
+    tuneIn() { if (!dark) tune(TUNE_IN_SECONDS, [700, 2900, 1100, 1900], [2600, 480], 6); },
     start() {
       if (onAir) return;
       onAir = true;
-      if (!enabled) return;
-      run();
-      glide(bed.gain, 1, 0.08);
+      settle(0.08);
     },
     stop({ signOff = false } = {}) {
       if (!onAir) return;
       onAir = false;
       offAirAt = ctx.currentTime;
-      glide(bed.gain, 0, signOff ? 0.12 : 0.03);
-      if (signOff) playBurst(2.6, 0.03, 0.22, 0.08);
+      settle(signOff || ambient ? 0.12 : 0.03);
+      // Disconnecting: the station drops away. Cut short if the voice was interrupted.
+      if (!dark && (signOff || ambient)) tune(signOff ? 0.7 : 0.4, [2100, 1200, 500], [620, 2300], 5);
       else if (!dark) glide(burst.gain, 0, 0.03); // A power cut keeps its crackle.
-      idle();
     },
     // dryGain falls as the outdoor horns take over, so the static falls with it.
-    follow(dryGain, blackout) {
+    // active is ordinary gameplay with the power on; only then is there a bed between broadcasts.
+    follow(dryGain, blackout, active = false) {
       if (blackout !== dark) {
         dark = blackout;
-        const interrupted = onAir || ctx.currentTime - offAirAt < 0.3;
-        if (blackout && interrupted) playBurst(4, 0.004, 0.09, 0.025);
-        else if (!blackout) playBurst(2.6, 0.15, 0.45, 0.12);
+        const interrupted = onAir || ambient || ctx.currentTime - offAirAt < 0.3;
+        if (blackout && interrupted) {
+          near = 1; // The horns are dead, so the last crackle is heard close up.
+          glide(presence.gain, 1, 0.002);
+          playBurst(4, 0.004, 0.09, 0.025);
+        }
+        else if (!blackout && (active || onAir)) playBurst(2.6, 0.15, 0.45, 0.12);
+      }
+      if (ambient !== (active && !blackout)) {
+        ambient = active && !blackout;
+        settle(ambient ? 0.35 : 0.03);
+        if (!ambient && !dark && !onAir) glide(burst.gain, 0, 0.03);
       }
       if (blackout || Math.abs(dryGain - near) < 0.01) return;
       near = dryGain;

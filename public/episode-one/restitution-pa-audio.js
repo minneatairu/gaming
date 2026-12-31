@@ -233,7 +233,7 @@ function setSpatialCoord(param, fallbackFn, x, y, z, now) {
  *
  * Signal flow:
  *   source -> analyser -> [optional radio tone] -> dryGain -> ctx.destination
- *   source -> highpass(420Hz) -> hornPeak(1850Hz) -> lowpass(4000Hz)
+ *   source + radio static -> highpass(420Hz) -> hornPeak(1850Hz) -> lowpass(4000Hz)
  *          -> waveShaper(horn warmth) -> compressor -> paMasterGain
  *          -> [speaker0Gain -> panner0, speaker1Gain -> panner1] -> ctx.destination
  *
@@ -283,6 +283,8 @@ export function createRestitutionPaGraph(ctx, source, analyser, tone = null) {
   paMasterGain.gain.value = 0;
 
   source.connect(highpass);
+  // The same static comes out of the horns, so it stays on the building as Venus moves.
+  tone?.hornFeed.connect(highpass);
   highpass.connect(hornPeak);
   hornPeak.connect(lowpass);
   lowpass.connect(shaper);
@@ -325,7 +327,7 @@ export function createRestitutionPaGraph(ctx, source, analyser, tone = null) {
     });
     const ramp = state.blackout ? PA_BLACKOUT_RAMP_SECONDS : PA_RAMP_SECONDS;
 
-    tone?.follow(mix.dryGain, state.blackout);
+    tone?.follow(mix.dryGain, state.blackout, state.active);
     setParamSmooth(dryGain.gain, mix.dryGain, now, ramp);
     setParamSmooth(paMasterGain.gain, mix.paGain, now, ramp);
 
