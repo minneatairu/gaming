@@ -1,12 +1,12 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
-import { loadPlayerAsset, createPlayerPreparer, leopardMaterial } from './idia-player.js?v=walker-leopard';
-import { applyIdiaSilver } from './idia-fits.js?v=q-materials';
+import { loadPlayerAsset, createPlayerPreparer, leopardMaterial } from './idia-player.js?v=soft-shadows-v1';
+import { applyIdiaSilver } from './idia-fits.js?v=soft-shadows-v1';
 import { createIdiaMetalGlints, getSb2MemberGlintProfile, getSharedStarGlintLengthTextures, shoeMeshes } from './idia-metal-glints.js?v=runway-shoe-flares-v2';
 import { createCastLighting } from './cast-lighting.js';
 import { readPreferences } from './preferences.js';
-import { addCupidLighting, applySceneToneMapping, createMetalEnvironment } from './scene-look.js?v=revert-char-lighting-v1';
+import { addCupidLighting, applySceneToneMapping, createMetalEnvironment } from './scene-look.js?v=soft-shadows-v1';
 
 const WALK_SPEED_SCALE = 1;
 const WALK_TRAVEL_SPEED = 6.5 * WALK_SPEED_SCALE;

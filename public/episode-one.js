@@ -8,7 +8,7 @@ import { createBblCinematic } from '/episode-one/bbl-cinematic.js?v=realistic-do
 import { createClinicDoor } from '/episode-one/clinic-door.js?v=quadrupedal-clinic-v1';
 import { playClinicDoorSound } from '/episode-one/clinic-door-audio.js?v=realistic-door-v1';
 import { createIntroCinematic } from '/episode-one/intro-cinematic.js?v=bronze-surfaces-v1';
-import { createCinematicLook } from '/episode-one/cinematic-look.js?v=no-look-lab-v1';
+import { createCinematicLook } from '/episode-one/cinematic-look.js?v=soft-shadows-v1';
 import { createBriefingMotorcycle, poseMotorcycleRider, MOTORCYCLE_CAPACITY } from '/episode-one/briefing-motorcycle.js?v=active-extraction-v2';
 import { createAuctionChances } from '/episode-one/auction-chances.js?v=sb2-phase4a-v1';
 import { createNotifications } from '/episode-one/notifications.js?v=notification-feed-v1';
@@ -38,13 +38,13 @@ import { createRB2Proximity } from '/episode-one/rb2-proximity.js?v=bounded-rout
 import { announcedBronzeTarget } from '/episode-one/announced-bronze-target.js?v=announced-only-v1';
 import { createCupidDenialCinematic } from '/episode-one/cupid-denial-cinematic.js?v=closeup-rotation-v1';
 import { characterShadow } from '/episode-one/character-shadow.js';
-import { createMetalEnvironment, addCupidLighting, applySceneToneMapping, DESKTOP_GROUND_LEVEL } from '/episode-one/scene-look.js?v=revert-char-lighting-v1';
+import { createMetalEnvironment, addCupidLighting, applySceneToneMapping, DESKTOP_GROUND_LEVEL } from '/episode-one/scene-look.js?v=soft-shadows-v1';
 import { createIdiaShadowFollow } from '/episode-one/idia-shadow-follow.js?v=lightweight-shadows-v1';
 import { createCupidFinishes, finishCupidMesh, chooseCupidColor, chooseOrangeCupidCount } from '/episode-one/cast.js?v=chameleon-cupid-color-v1';
 import { createStylePreview } from '/episode-one/style-preview.js?v=orbit-hint-v1';
 import { createVenusStyle } from '/episode-one/venus-style.js?v=compact-panel-v2';
 import { createPlayerMenu } from '/episode-one/player-menu.js?v=unified-menu-v1';
-import { createIdiaPlayer, MODEL_URL, Q_MODEL_URL } from '/episode-one/idia-player.js?v=hand-room-v1';
+import { createIdiaPlayer, MODEL_URL, Q_MODEL_URL } from '/episode-one/idia-player.js?v=soft-shadows-v1';
 import {
     createIdiaMetalGlints,
     cupidEarringMeshes,
@@ -54,7 +54,7 @@ import {
 import { createInteractionPromptController } from '/episode-one/interaction-prompts.js?v=phase-2b';
 import { createStarredBronzesStore, starIconSvg, resolveBronzeThumbnail } from '/episode-one/starred-bronzes.js?v=starred-bronzes-v1';
 import { sb2ColorPresets } from '/episode-one/sb2-presets.js?v=necklace-model002-v1';
-import { createSharedCharacterAssetStore, createSb2Ensemble } from '/episode-one/sb2-characters.js?v=extraction-recovery-v1';
+import { createSharedCharacterAssetStore, createSb2Ensemble } from '/episode-one/sb2-characters.js?v=soft-shadows-v1';
 import { createSb2PortraitCache } from '/episode-one/sb2-portraits.js?v=necklace-model002-v1';
 import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-model002-v1';
 
@@ -365,7 +365,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
         applySceneToneMapping(THREE, renderer);
         const cinematicLook = createCinematicLook(renderer);
         // Developer console: venusCinematicLook.controls, .metrics(). Adjust
-        // presets and grain separately without changing the shipped settings.
+        // presets without changing the shipped settings.
         window.venusCinematicLook = cinematicLook;
         window.addEventListener('pagehide', () => cinematicLook.dispose(), { once: true });
         renderer.shadowMap.enabled = true;
