@@ -34,6 +34,8 @@ test('every stretch of wall finds the nearest bulb on its own side', () => {
     return [table[i] + table[i + 1] / 255, table[i + 2] / 50];
   };
   const near = ([z, y], wantZ, wantY) => assert.ok(Math.abs(z - wantZ) < .005 && Math.abs(y - wantY) < .02);
+  assert.ok(table[3] < 128, 'Only a bulb turned low is flagged');
+  assert.ok(bulbTable([Object.assign([7, 3, 5], { seed: .9, dim: .4 })])[BULB_BINS * 4 + 3] >= 128);
   near(at(-1, 9), 8.4, 3.1);
   near(at(-1, 16), 17.75, 2.9);
   near(at(1, 9), 40.5, 3);

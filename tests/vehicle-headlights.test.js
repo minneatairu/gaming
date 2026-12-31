@@ -5,6 +5,7 @@ import vm from 'node:vm';
 import { shadeColor } from '../public/episode-one/living-lamps.js';
 import { ledPanelShader } from '../public/episode-one/led-signs.js';
 import { bulbLight, bulbShader, roomShader } from '../public/episode-one/room-light.js';
+import { signLight, signUniforms } from '../public/episode-one/sign-light.js';
 
 const streetSource = fs.readFileSync('public/episode-one/igun-street.js', 'utf8');
 
@@ -20,7 +21,7 @@ test('vehicle headlight fragment shader compiles cleanly with balanced syntax an
      const vary = 'varying highp vec3 p,n;varying highp vec4 c;varying highp vec2 uv;varying highp float depth;varying highp vec3 localPos;uniform highp vec3 eye;uniform highp vec2 shift,clipDepth;';
      const N = 16;
      ${fsSnippet}
-     fs`, { ledPanelShader, roomShader, bulbShader, bulbLight },
+     fs`, { ledPanelShader, roomShader, bulbShader, bulbLight, signLight, signUniforms },
   );
 
   // Check balanced braces and parentheses
@@ -44,7 +45,7 @@ test('vehicle headlight fragment shader compiles cleanly with balanced syntax an
   assert.match(glsl, /if\(mode==16\)/, 'Fragment shader must implement projected ground beam pass (mode 16)');
   assert.match(glsl, /if\(mode==17\)/, 'Fragment shader must implement universal streetlight ground pools (mode 17)');
   assert.match(glsl, /if\(mode==18\)/, 'Fragment shader must implement downward streetlight mist cones (mode 18)');
-  assert.match(glsl, /if\(mode==19\)/, 'Fragment shader must implement rectangular neon bloom auras (mode 19)');
+  assert.doesNotMatch(glsl, /mode==19/, 'Signs light their surroundings; no halo is drawn round them');
   assert.match(glsl, /bool isNeon=c\.a<\.55/, 'Mode 17 must support saturated colored neon ground pools');
   assert.match(glsl, /hotCore[\s\S]*bleed[\s\S]*glassRefl/, 'Mode 13 neon signs must compute hot diode cores, internal scatter, and smoked acrylic reflections');
   assert.match(glsl, /if\(headLens\)/, 'Fragment shader must implement physical headlight lens optics');
@@ -126,8 +127,8 @@ test('streetlight ground pool and downward cone builders produce valid static me
   assert.ok(start > 0 && end > start, 'Expected streetlight pool & cone builders in igun-street.js');
   const snippet = streetSource.slice(start, end);
 
-  const { buildStreetLightPools, buildStreetLightCones, buildNeonSignGlows } = vm.runInNewContext(
-    `${snippet}\n({ buildStreetLightPools, buildStreetLightCones, buildNeonSignGlows })`,
+  const { buildStreetLightPools, buildStreetLightCones } = vm.runInNewContext(
+    `${snippet}\n({ buildStreetLightPools, buildStreetLightCones })`,
     {
       PI: Math.PI,
       mesh: (arr) => arr,
@@ -163,17 +164,6 @@ test('streetlight ground pool and downward cone builders produce valid static me
   assert.ok(pools[144 + 6] < 0.55);
   assert.ok(pools[216 + 6] < 0.55);
 
-  const glows = buildNeonSignGlows(sampleNeon, sampleRadio);
-  // 2 faces * 9-slice (18 triangles) * 3 vertices * 12 floats = 1296 floats
-  assert.equal(glows.length, 1296);
-  for (let i = 0; i < glows.length; i += 12) {
-    const [x, y, z, , , , alpha, u, v, nx, ny, nz] = glows.slice(i, i + 12);
-    assert.ok(Number.isFinite(x) && Number.isFinite(y) && Number.isFinite(z));
-    assert.ok(alpha > 0 && alpha <= 0.5);
-    assert.ok(Math.abs(u) <= 1 && Math.abs(v) <= 1, `Expected normalized 9-slice bloom UVs in [-1,1], got (${u},${v})`);
-    assert.ok(Math.abs(Math.hypot(nx, ny, nz) - 1) < 1e-4, 'Expected unit face normal on neon aura');
-  }
-
   const cones = buildStreetLightCones([[4.8, 6.37, 9]], [[-7.26, 3.1, 12]]);
   assert.ok(cones.length > 0 && cones.length % 36 === 0, 'Streetlight cones must contain complete triangles');
   let maxY = -Infinity, minY = Infinity, sawLayer0 = false, sawLayer1 = false;
@@ -202,7 +192,7 @@ test('streetlight ground pool and downward cone builders produce valid static me
   assert.ok(poolsDrawIdx > 0 && shadowsDrawIdx > poolsDrawIdx, 'streetLightPools must render before streetShadows');
   assert.ok(groundDepthIdx > shadowsDrawIdx, 'Flat floor pools and shadows must draw with depth test off before depth-only ground');
   assert.match(streetSource, /drawLampLight\(streetLightCones, 18,/);
-  assert.match(streetSource, /draw\(neonSignGlows, 19\)/);
+  assert.doesNotMatch(streetSource, /neonSignGlows/);
   assert.doesNotMatch(streetSource, /for \(const p of lamps\) a\.push\(\{[^}]*r:\s*1\.55/, 'Giant 1.55m circular streetlight halo must be removed');
   assert.doesNotMatch(streetSource, /gl\.blendFunc\(gl\.SRC_ALPHA,\s*gl\.ONE\)/, 'Sky-overlapping additive passes must use blendFuncSeparate to keep premultiplied alpha valid');
   assert.equal((streetSource.match(/gl\.blendFuncSeparate\(gl\.SRC_ALPHA,\s*gl\.ONE,\s*gl\.ONE,\s*gl\.ONE\)/g) || []).length, 3);
