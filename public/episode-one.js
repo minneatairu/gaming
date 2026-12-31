@@ -45,7 +45,7 @@ import { createStylePreview } from '/episode-one/style-preview.js?v=orbit-hint-v
 import { createVenusStyle } from '/episode-one/venus-style.js?v=compact-panel-v2';
 import { createPlayerMenu } from '/episode-one/player-menu.js?v=unified-menu-v1';
 import { createIdiaPlayer, MODEL_URL, Q_MODEL_URL } from '/episode-one/idia-player.js?v=venus-vocals-v1';
-import { createCharacterVocalExertion } from '/episode-one/character-vocal-exertion.js?v=venus-vocals-v1';
+import { createCharacterVocalExertion } from '/episode-one/character-vocal-exertion.js?v=venus-vocals-synth-v1';
 import {
     createIdiaMetalGlints,
     cupidEarringMeshes,
@@ -67,7 +67,9 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
 
         const settings = readPreferences();
         const venusVocal = createCharacterVocalExertion({
-            getVolume: () => volume(settings, 'effects') * 0.7,
+            getContext: () => audioCtx,
+            getOutput: () => masterGainNode,
+            getVolume: () => 0.7,
         });
         window.addEventListener('venus-pause', () => venusVocal.stop());
         window.addEventListener('venus-game-over', () => venusVocal.stop());
