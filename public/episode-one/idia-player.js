@@ -1,4 +1,4 @@
-import { createBangles } from './bangles.js?v=sliding-bangles-v1';
+import { createBangles } from './bangles.js?v=blue-signs-v1';
 import { createRoofIdleDelay } from './venus-roof-balance.js?v=no-recline-v1';
 import { createRoofKnock, ROOF_DEPARTURE_DELAY } from './roof-knock.js?v=boarding-response-v1';
 import { createVenusFall } from './venus-fall.js?v=fall-v1';
@@ -337,6 +337,11 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
         const meshes = jewelry.all.length ? jewelry.all : jewelryMeshes(character);
         const profile = getSb2MemberGlintProfile('sb2-venus');
         const slots = jewelry.all.length ? buildJewelryGlintSlots(jewelry, profile, { includeMultipliers: true }) : null;
+        // Her bangles flare like the rest: one on each arm, and a second when the light is strong.
+        if (slots && character.bangles?.mesh.visible) character.bangles.flares.forEach((arm, i) => {
+          const spot = { kind: 'bangles', zone: 'any', meshes: [arm], depthTest: true, cameraOffset: 0.2 };
+          slots.push({ ...spot, tier: 'hero', activateAt: 0 }, { ...spot, tier: 'multiply', activateAt: 1.3 + i * 0.2, cooldownScale: 0.84 });
+        });
         const lengthTextures = getSharedStarGlintLengthTextures(THREE);
         glints = meshes.length ? createIdiaMetalGlints({
           THREE,
@@ -370,6 +375,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
         }) : null;
       }
       const light = street.lightAt?.(facePosition(glintProbe));
+      character.bangles?.facing(camera.position);
       glints?.update(step, light ? light.intensity : 1, light, camera, light);
     } else if (glints) {
       glints.dispose();

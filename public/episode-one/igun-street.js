@@ -7,8 +7,8 @@ import { createVehicleMotion } from './vehicle-motion.js?v=vehicle-motion-v1';
 import { createHeightProfile } from './surface-contact.js?v=hand-room-v1';
 import { createStreetNavigation } from './street-navigation.js?v=veranda-routing-v1';
 import { selectRandomizedBronzeDisplays, toPickupTuple } from './bronze-display-randomizer.js?v=cardinal-bronzes-v1';
-import { LED_ATLAS_ROWS, LED_ROWS, layoutLedText, ledPanelShader } from './led-signs.js?v=open-fronts-v1';
-import { createSignLight, letterTotals, PATCHES, ROWS as SIGN_ROWS, signLight, signUniforms } from './sign-light.js?v=sign-light-v1';
+import { LED_ATLAS_ROWS, LED_ROWS, layoutLedText, ledPanelShader } from './led-signs.js?v=blue-signs-v1';
+import { createSignLight, letterTotals, PATCHES, ROWS as SIGN_ROWS, signLight, signUniforms } from './sign-light.js?v=blue-signs-v1';
 import { CURTAIN_SPANS, CURTAIN_STYLES, curtainQuads, curtainWear, swingCurtain } from './keke-curtains.js?v=straight-curtains-v1';
 import { createLivingLamps, lampRuns, shadeColor } from './living-lamps.js?v=living-light-v1';
 import { BULB_BINS, bulbLight, bulbShader, bulbSwing, bulbTable, hangBulb, roomShader, swing } from './room-light.js?v=sign-light-v1';
@@ -168,7 +168,7 @@ ${bulbSwing}vec3 v=deformed-pivot,N=norm;v=vec3(v.x,v.y*spin.x-v.z*spin.y,v.y*sp
   const fs =
     header +
     vary +
-    `uniform vec4 curtainWear;uniform float lampMood,amb,street,car,gloss,refl,fog,blackout,brake,tiles,windTime,beamClip;uniform vec3 tint,floorLight,floorDark;uniform vec2 yaw,view,pitch,focal;uniform float aerialGround,floorFinish;uniform vec2 renderSize;uniform vec4 lamps[${N}],directions[${N}];uniform vec4 tickerInfo;uniform float tickerBorder;uniform sampler2D image,environment,weatherMap,plaidMap;uniform int mode;uniform vec4 bodyWear,wheelArches,wounds[5];uniform vec3 paintTint,vanity;uniform sampler2D vanityMap,bulbMap;${signUniforms}// Rotate the checker grid 15 degrees relative to the street, including reflected tiles.
+    `uniform vec4 curtainWear;uniform float lampMood,amb,street,car,gloss,refl,fog,blackout,brake,tiles,windTime,beamClip;uniform vec3 tint,floorLight,floorDark;uniform vec2 yaw,view,pitch,focal;uniform float aerialGround,floorFinish;uniform vec2 renderSize;uniform vec4 lamps[${N}],directions[${N}];uniform vec4 tickerInfo;uniform vec2 tickerBorder;uniform sampler2D image,environment,weatherMap,plaidMap;uniform int mode;uniform vec4 bodyWear,wheelArches,wounds[5];uniform vec3 paintTint,vanity;uniform sampler2D vanityMap,bulbMap;${signUniforms}// Rotate the checker grid 15 degrees relative to the street, including reflected tiles.
 vec2 tileAxes(vec2 q){return vec2(0.965925826*q.x+0.258819045*q.y,-0.258819045*q.x+0.965925826*q.y);}
 // Night away from the lamps: deep blue, a little brighter from above, with moonlight from one
 // side so opposite faces never match. With the power out, eyes adjust and it lifts slightly.
@@ -3224,10 +3224,11 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   };
   salonWideImage.src = '/episode-one/salon-wide.webp';
   // Three individual elevated neon shop signs. Keep bronze display stalls open and salon artwork separate.
+  // Electric blue and green down the street; only the clinic is pink.
   const neonSpecs = [
-    { message: '100% Repatriated. 100% Authentic.', side: -1, target: 11, h: .47, wrap: true, color: '#3CF07E', palette: ['#2BF06A'], speed: 16.2, phase: 0, light: 4 },
-    { message: 'Restitution Sale', side: 1, target: 26, h: .44, color: '#FF673F', palette: ['#FFE07A', '#FFE07A', '#FF3A2C', '#FF3A2C', '#FF5FC4', '#C06BFF', '#4F7BFF'], speed: 13.7, phase: 2, light: 5 },
-    { message: 'Buy Back Your Heritage', side: -1, target: 46, h: .46, color: '#FFCE57', palette: ['#F6F4FF', '#FF6A1F', '#FF6A1F', '#FFD23E', '#F6F4FF', '#25E0B4', '#25E0B4'], speed: 14.8, phase: 4, light: 6 }
+    { message: '100% Repatriated. 100% Authentic.', side: -1, target: 11, h: .47, wrap: true, color: '#2BFF86', palette: ['#14FF6A'], speed: 20.5, phase: 0, light: 4 },
+    { message: 'Restitution Sale', side: 1, target: 26, h: .44, color: '#3A93FF', palette: ['#1F7DFF'], speed: 17.5, phase: 2, light: 5 },
+    { message: 'Buy Back Your Heritage', side: -1, target: 46, h: .46, color: '#2FC8E8', palette: [...Array(11).fill('#1F7DFF'), ...Array(8).fill('#14FF6A')], speed: 18.5, phase: 4, light: 6 }
   ];
   // Store the coloured lettering once; the GPU advances whole columns of bulbs.
   function makeNeonFace(spec) {
@@ -3356,7 +3357,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     const centerY = Math.max(h - .43, 3.18);
     // The street-facing wall runs along the building's Z dimension.
     const width = d, height = .6;
-    const spec = { message: 'Quadrupedal Clinic', color: '#FF78BC', palette: ['#FF4FA6'], speed: 15, phase: 0, light: 7 };
+    const spec = { message: 'Quadrupedal Clinic', color: '#FF78BC', palette: ['#FF4FA6'], pink: true, speed: 19, phase: 0, light: 7 };
     const front = x - side * .006;
     clinicSignPoint = [front - side * .04, centerY, z];
     const vertices = [];
@@ -3372,9 +3373,9 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   if (restitutionFm?.onAirMesh && restitutionFm.onAirSignBounds) {
     const onAirSpec = {
       message: 'ON AIR',
-      color: '#FF3B30',
-      palette: ['#FF2A20'],
-      speed: 13.5,
+      color: '#3A93FF',
+      palette: ['#1F7DFF'],
+      speed: 17,
       phase: 1,
       light: 5,
     };
@@ -8747,7 +8748,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       if (restitutionFm.onAirTicker) {
         const sign = restitutionFm.onAirTicker;
         gl.uniform4f(U.tickerInfo, sign.cols, sign.atlasWidth, tickerOffset(sign, habitationTime), sign.period);
-        gl.uniform1f(U.tickerBorder, Math.floor(habitationTime * 12) + sign.spec.phase);
+        gl.uniform2f(U.tickerBorder, Math.floor(habitationTime * 12) + sign.spec.phase, sign.spec.pink ? 1 : 0);
         draw(sign.mesh, 13, sign.texture);
       }
       if (stationPowered && activity) draw(restitutionFm.litWindowsMesh, 9);
@@ -8763,7 +8764,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     if (salonWideTexture) draw(salonWideSign.mesh, 12, salonWideTexture);
     for (const sign of neonSigns) {
       gl.uniform4f(U.tickerInfo, sign.cols, sign.atlasWidth, tickerOffset(sign, habitationTime), sign.period);
-      gl.uniform1f(U.tickerBorder, Math.floor(habitationTime * 12) + sign.spec.phase);
+      gl.uniform2f(U.tickerBorder, Math.floor(habitationTime * 12) + sign.spec.phase, sign.spec.pink ? 1 : 0);
       draw(sign.mesh, 13, sign.texture);
     }
     {
@@ -11120,7 +11121,6 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     toggleCashVehicleStop,
     canSignalDriver, signalVehicleDeparture,
     hasPendingDeparture: vehicle => departureSignals.has(vehicle),
-    goldenBallVehicleApproach: () => spotInFrontOfVehicle(collectionVehicle),
     collectionVehicleType,
     carriesGoldenBalls: vehicle => vehicle === collectionVehicle,
     steerCupid: cupidTraffic.steer,

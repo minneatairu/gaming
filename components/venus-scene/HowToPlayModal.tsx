@@ -20,7 +20,6 @@ const controls = [
   ['Activate power-ups', '1 / 2 / 3', 'Click or tap HUD', 'LB / RB / Y'],
   ['Switch camera', 'V'],
   ['Recenter camera', 'R'],
-  ['Go to the Bronze collection vehicle', 'B'],
   ['Look around', 'Click and drag', 'Right stick'],
   ['Zoom', 'Scroll'],
   ['Object interaction / collect Bronze', 'E', 'X / Square (Controller)'],

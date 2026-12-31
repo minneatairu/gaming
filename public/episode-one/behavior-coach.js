@@ -100,12 +100,6 @@ export function createBehaviorCoach({ notify, hintsEnabled = () => true, now = (
         key: 'fund-drawer',
         text: 'Open BBL Fund to inspect each selected SB² beneficiary’s funding progress.',
       };
-    } else if (collectedCount === 2 && !skills.has('visitCollection')) {
-      pendingFollowUp = {
-        at,
-        key: 'collection-vehicle',
-        text: 'Press B anytime to check out the golden-ball collection vehicle.',
-      };
     } else if (percent >= 75 && percent < 100) {
       const remaining = Math.max(1, 100 - Math.round(percent));
       const trimmedSole = String(soleBeneficiaryName || '').trim();

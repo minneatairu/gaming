@@ -47,3 +47,14 @@ test('the clinic and a few other buildings have no canopy, and every sign still 
   for (const i of [0, 1]) assert.ok(!right.includes(i));
   assert.match(street, /openFronts = new Set\(clinic && plannedStalls\.filter/);
 });
+
+test('only the clinic sign is pink; the rest are electric blue and green', () => {
+  const specs = street.split(/message: '/).slice(1).map(part => part.slice(0, 330)).filter(part => part.includes('palette:'));
+  assert.equal(specs.length, 5);
+  for (const spec of specs) {
+    const [r, g, b] = [1, 3, 5].map(i => parseInt(spec.match(/color: '(#[0-9A-F]{6})'/i)[1].slice(i, i + 2), 16));
+    const clinic = spec.startsWith('Quadrupedal Clinic');
+    assert.equal(/pink: true/.test(spec.slice(0, 160)), clinic);
+    if (clinic) assert.ok(r > g && r > b); else assert.ok(r < g && r < b);
+  }
+});
