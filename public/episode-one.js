@@ -21,10 +21,11 @@ import { createCharacterContacts } from '/episode-one/character-contacts.js?v=se
 import { createCupidEncirclement } from '/episode-one/cupid-encirclement.js?v=close-ring-v1';
 import { createCupidEncirclementAudio } from '/episode-one/cupid-encirclement-audio.js?v=story-radio-v1';
 import { createStoryRadio } from '/episode-one/story-radio.js?v=nearer-radio-v1';
-import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js?v=story-radio-v1';
+import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js?v=street-power-v1';
+import { createPowerSounds } from '/episode-one/power-audio.js?v=street-power-v1';
 import { createStreetAudio } from '/episode-one/street-audio.js?v=living-light-v1';
 import { publishRestitutionPaPose } from '/episode-one/restitution-pa-audio.js?v=radio-static-v1';
-import { createIgunStreet } from '/episode-one/igun-street.js?v=clinic-lamp-v1';
+import { createIgunStreet } from '/episode-one/igun-street.js?v=street-power-v1';
 import { attachMinimapCartography, computeWaypointEdgeIndicator } from '/episode-one/minimap-cartography.js?v=expanded-spaces-v1';
 import { createTacticalMap } from '/episode-one/tactical-map.js?v=bronze-circles-v1';
 import { createHeelClick } from '/episode-one/heel-click.js?v=surface-foley-v1';
@@ -1772,14 +1773,30 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
                 speakers: restitutionPaSpeakers,
             });
         }
-        function applyStreetPower(blackout) {
+        // The characters' own lights follow whatever supply reaches Venus, and catch the transformer's flash.
+        const poweredLights = [keyLight, ambientLight, hemiLight].map(light => ({ light, full: light.intensity }));
+        const powerSounds = createPowerSounds(node => trackSceneAudioNode(node));
+        const clinicDoorway = street.cinematicClinic?.()?.threshold;
+        let clinicPowered = null;
+        function followStreetPower() {
+            const { level, flash } = street.powerAt(idiaPlayer?.visibleModel?.position ?? camera.position);
+            for (const { light, full } of poweredLights) {
+                const gain = level + (light === hemiLight ? flash * 3 : light === ambientLight ? flash : 0);
+                light.visible = gain > 0.01;
+                light.intensity = full * gain;
+            }
+            if (permanentClinicDoor?.setPower && clinicDoorway) {
+                const powered = street.powerAt(clinicDoorway).level > 0.3;
+                if (powered !== clinicPowered) permanentClinicDoor.setPower(clinicPowered = powered);
+            }
+            const heard = street.takePowerSounds();
+            if (!settings.streetSound || !globalVolume || isPaused || document.hidden || audioCtx?.state !== 'running' || !masterGainNode) return;
+            for (const sound of heard) powerSounds.play(audioCtx, masterGainNode, sound);
+        }
+        function applyStreetPower(blackout, staged = false) {
             streetBlackout = blackout;
             powerHistory.setPowered(!blackout);
-            street.setBlackout(blackout);
-            permanentClinicDoor?.setPower?.(!blackout);
-            keyLight.visible = !blackout;
-            ambientLight.visible = !blackout;
-            hemiLight.visible = !blackout;
+            street.setBlackout(blackout, { staged, calm: settings.reduced });
             sceneRoot.dataset.nepaOutage = blackout ? 'true' : 'false';
             syncRestitutionPaAudio();
             window.dispatchEvent(new CustomEvent('venus-power-change', { detail: { blackout } }));
@@ -1791,7 +1808,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
             }
             // Neighbours down the street, not beside Venus.
             playPowerAudio?.(state, settings.streetSound && globalVolume ? storyRadio.input('nepa') : null, settings.oldRadio ? 0.3 : 0);
-        });
+        }, Math.random, () => street.powerWarning(settings.reduced));
         // Initialize with power on before the intro; only active gameplay advances the outage schedule.
         advancePower(0);
 
@@ -3150,6 +3167,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
                         camera.setViewOffset(width, height, width / 2 - cupidIdPortrait.offsetLeft, 0, width, height);
                     }
                 }
+                followStreetPower();
                 street.frame(scene, camera, idiaPlayer.visibleModel?.position, settings.reduced || (!introCinematic?.active && (isPaused || isInfoModalOpen())), guards, inspectionDialog.open && !settings.reduced, bblCinematic?.speed ?? 1);
                 const cinematicPreset = introCinematic?.active ? introCinematic.phase : bblCinematic?.active ? 'clinic' : null;
                 if (!cinematicLookFailed) {

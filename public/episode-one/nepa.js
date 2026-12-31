@@ -1,5 +1,9 @@
 // One cycle per street visit. Only active play advances the clock.
-export function createPowerCycle(setBlackout, playCue, random = Math.random) {
+// setBlackout's second argument is true when the change happens in play and should be seen to happen.
+// warn comes a little before an outage, while the supply still holds.
+export const WARNING_SECONDS = 2;
+export function createPowerCycle(setBlackout, playCue, random = Math.random, warn = () => {}) {
+  let warned = false;
   let blackout;
   let remaining = 0;
   let controlled = null;
@@ -11,7 +15,7 @@ export function createPowerCycle(setBlackout, playCue, random = Math.random) {
         controlled = null;
         blackout = false;
         remaining = 45 + random() * 60;
-        setBlackout(false);
+        setBlackout(false, true);
         playCue('on');
         restored();
       }
@@ -20,18 +24,20 @@ export function createPowerCycle(setBlackout, playCue, random = Math.random) {
     const initial = blackout === undefined;
     if (!initial) {
       remaining -= delta;
+      if (!blackout && !warned && remaining > 0 && remaining <= WARNING_SECONDS) { warned = true; warn(); }
       if (remaining > 0) return;
     }
     // The opening and funded handoff always have power; outages begin during active play.
     blackout = initial ? false : !blackout;
     const brief = !initial && !blackout && random() < 0.15;
     remaining = blackout ? 15 + random() * 30 : brief ? 2 + random() * 3 : 45 + random() * 60;
-    setBlackout(blackout);
+    warned = false;
+    setBlackout(blackout, !initial);
     if (!initial) playCue(blackout ? 'off' : 'on');
   }
   advancePower.capture = () => ({ blackout, remaining });
   advancePower.restore = state => {
-    controlled = null;
+    controlled = null; warned = false;
     blackout = Boolean(state.blackout); remaining = state.remaining;
     setBlackout(blackout);
   };
@@ -39,7 +45,8 @@ export function createPowerCycle(setBlackout, playCue, random = Math.random) {
     if (controlled) return false;
     controlled = { remaining: Math.max(0, seconds), restored };
     blackout = true;
-    setBlackout(true);
+    warned = false;
+    setBlackout(true, true);
     playCue('off');
     return true;
   };
