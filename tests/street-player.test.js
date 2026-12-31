@@ -531,13 +531,11 @@ test('the player key handler leaves E available to Bronze interaction and preser
   const handler = playerSource.slice(playerSource.indexOf("  window.addEventListener('keydown', event =>"), playerSource.indexOf("  window.addEventListener('keyup'"));
   let keydown;
   const keys = new Set();
-  let choosingStyle = false;
-  const selections = [];
-  new Function('window', 'keys', 'choosingWalkingStyle', 'onWalkingStyleInput', `${mapping}
+  new Function('window', 'keys', `${mapping}
     const requested = true, root = { visible: true }, entranceCamera = null;
     const canMove = () => true;
     let gumIdleTime = 0;
-    ${handler}`)({ addEventListener(type, callback) { keydown = callback; } }, keys, () => choosingStyle, direction => selections.push(direction));
+    ${handler}`)({ addEventListener(type, callback) { keydown = callback; } }, keys);
   let collections = 0;
   for (const code of ['KeyE', 'KeyQ', 'KeyW', 'ArrowUp', 'ArrowLeft']) {
     const event = { code, key: code, preventDefault() { this.defaultPrevented = true; } };
@@ -547,14 +545,6 @@ test('the player key handler leaves E available to Bronze interaction and preser
   }
   assert.equal(collections, 1);
   assert.deepEqual([...keys], ['KeyW', 'ArrowUp', 'ArrowLeft']);
-  choosingStyle = true;
-  for (const code of ['ArrowLeft', 'ArrowRight', 'Enter', 'KeyA', 'KeyD']) {
-    const event = { code, key: code, preventDefault() { this.defaultPrevented = true; } };
-    keydown(event);
-    assert.equal(event.defaultPrevented, true);
-  }
-  assert.deepEqual(selections, [-1, 1, 0]);
-  assert.deepEqual([...keys], ['KeyW', 'ArrowUp', 'KeyA', 'KeyD']);
 });
 
 test('landing telemetry retains descent speed after contact resets velocity', () => {

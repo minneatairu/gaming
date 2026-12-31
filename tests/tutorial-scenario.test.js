@@ -26,7 +26,6 @@ function fixture(options = {}) {
   const tick = count => { for (let i = 0; i < count; i++) { tutorial.update(.1); scenario.update(.1); } };
   if (!options.movementOnly) {
   tutorial.observe({ distance: 8, delta: .1 }); tick(2);
-  tutorial.confirmWalkingStyle();
   tutorial.observe({ cameraRadians: Math.PI / 3, delta: .1 }); tick(2);
   for (let i = 0; i < 7; i++) tutorial.observe({ distance: 1, running: true, delta: .1 }); tick(2);
   tutorial.observe({ jumped: true, delta: .1 }); tick(19);

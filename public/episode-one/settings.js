@@ -1,4 +1,4 @@
-import { defaults, readPreferences, savePreferences, volume } from './preferences.js?v=walking-styles-v1';
+import { defaults, readPreferences, savePreferences, volume } from './preferences.js?v=fm-default-off-v1';
 import { createGamepadMenuPoller, createMenuAudio, getMenuKeyAction, readConnectedGamepad } from './menu-navigation.js?v=shared-menu-v1';
 
 const SECTIONS = ['MAP', 'PROFILE', 'GUIDE', 'ABOUT', 'SETTINGS'];
@@ -214,6 +214,10 @@ export function setupSettings(settings, apply, pause, callbacks = {}) {
     settings.auctioneer = readPreferences().auctioneer;
     refresh();
   });
+  // The toggle saves itself; keep this copy in step so later saves don't revert it.
+  window.addEventListener('venus-fm-toggle', event => {
+    settings.fmGameplay = Boolean(event.detail?.enabled);
+  });
   dialog.addEventListener('input', ({ target }) => {
     if (!fields.includes(target) || target === fullscreen) return;
     settings[target.name] = target.type === 'checkbox' ? target.checked : target.type === 'range' ? target.valueAsNumber : target.value;
@@ -231,6 +235,7 @@ export function setupSettings(settings, apply, pause, callbacks = {}) {
     setFullscreen(false);
     refresh();
     apply('reset');
+    window.dispatchEvent(new CustomEvent('venus-fm-toggle', { detail: { enabled: settings.fmGameplay } }));
   });
 
   dialog.addEventListener('cancel', event => { event.preventDefault(); back(); });

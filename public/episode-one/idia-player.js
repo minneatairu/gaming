@@ -2,8 +2,8 @@ import { WALKING_GAITS } from './walking-styles.js';
 import { createRoofIdleDelay } from './venus-roof-balance.js?v=roof-recline-v1';
 import { createRoofKnock, ROOF_DEPARTURE_DELAY } from './roof-knock.js?v=boarding-response-v1';
 import { createVenusJumpPose } from './venus-jump-pose.js?v=walking-styles-v1';
-import { getWalkingStyle } from './preferences.js?v=walking-styles-v1';
-import { createPlayerGamepadInput } from './player-gamepad.js?v=walking-styles-v1';
+import { getWalkingStyle } from './preferences.js?v=fm-default-off-v1';
+import { createPlayerGamepadInput } from './player-gamepad.js?v=tutorial-settings-walk-v1';
 import { createWalkFootsteps } from './walk-footsteps.js?v=vehicle-damage-v1';
 import { createVenusProcessionPose } from './venus-procession-pose.js';
 import { createVenusSquatPose } from './venus-squat-pose.js?v=gravity-sit-stand-v1';
@@ -51,7 +51,7 @@ const movementKeys = new Map([
   ['KeyD', 'right'], ['ArrowRight', 'right'],
 ]);
 
-export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world, camera, controls, groundLevel, silverEnvMap, createMetalEnvMap, applyRimGlow, applyCastFill, cupidColor, reducedMotion = () => false, allowed, canMove, ownsCamera = () => true, street, roofCargoHeight, jumpBoost, isEncircled = () => false, getThreatContext = null, getAmbientTargets, contacts, onRelocate, status, onTravel, onHeelStrike, onRoofKnock, onLegSwing, onGumSound, onGameplayAction, onInputDevice, onTutorialSkip, onWalkingStyleInput, choosingWalkingStyle = () => false, getWalkingPreference, style, visuals = () => true }) {
+export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world, camera, controls, groundLevel, silverEnvMap, createMetalEnvMap, applyRimGlow, applyCastFill, cupidColor, reducedMotion = () => false, allowed, canMove, ownsCamera = () => true, street, roofCargoHeight, jumpBoost, isEncircled = () => false, getThreatContext = null, getAmbientTargets, contacts, onRelocate, status, onTravel, onHeelStrike, onRoofKnock, onLegSwing, onGumSound, onGameplayAction, onInputDevice, onTutorialSkip, getWalkingPreference, style, visuals = () => true }) {
   const root = new THREE.Group();
   root.visible = false;
   world.add(root);
@@ -715,13 +715,6 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
       if (movementKeys.has(event.code)) event.preventDefault();
       return;
     }
-    if (!event.defaultPrevented && choosingWalkingStyle() &&
-        ['ArrowLeft', 'ArrowRight', 'Enter', 'NumpadEnter'].includes(event.code)) {
-      event.preventDefault();
-      keys.delete(event.code);
-      if (!event.repeat) onWalkingStyleInput?.(event.code === 'ArrowLeft' ? -1 : event.code === 'ArrowRight' ? 1 : 0);
-      return;
-    }
     gumIdleTime = 0;
     if (event.code === 'KeyV' || event.code === 'KeyR') {
       if (event.defaultPrevented) return;
@@ -796,16 +789,12 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
     }
 
     const held = new Set();
-    const choosingStyle = choosingWalkingStyle();
-    if (!pickupCelebrationTime) for (const key of keys) {
-      if (!choosingStyle || (key !== 'ArrowLeft' && key !== 'ArrowRight')) held.add(movementKeys.get(key) ?? key);
-    }
+    if (!pickupCelebrationTime) for (const key of keys) held.add(movementKeys.get(key) ?? key);
     const step = Math.min(delta, 0.1);
-    const pad = pollGamepad(true, choosingStyle);
+    const pad = pollGamepad(true);
     if (!pickupCelebrationTime) for (const action of pad.held) held.add(action);
     if (pad.active) { onInputDevice?.('gamepad'); gumIdleTime = 0; }
     if (pad.skipTutorial) onTutorialSkip?.();
-    if (choosingStyle && pad.walkingStyleInput !== null) onWalkingStyleInput?.(pad.walkingStyleInput);
     if (pad.jumped && !pickupCelebrationTime) jumpRequested = true;
     if (pad.lookX || pad.lookY) dragCamera(pad.lookX * 275 * step, pad.lookY * 180 * step);
     if (placement) {
