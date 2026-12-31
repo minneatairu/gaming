@@ -905,7 +905,7 @@ test('persistent blocking vehicle gently lifts camera over roofline or pulls in,
 
   // If an overhead ceiling prevents lifting clear, camera smoothly pulls in front of a tall blocker.
   const lowCeiling = [-20, 2.8, -10, 20, 4.0, 2];
-  const tallBus = { type: 'bus', x: 0, z: -3.2, a: 0, width: 1.86, length: 4.15, roofHeight: 3.1 };
+  const tallBus = { type: 'bus', x: 0, z: -5.2, a: 0, width: 1.86, length: 4.15, roofHeight: 3.1 };
   const tightTraffic = [tallBus];
   const tightMotion = fixture(tightTraffic, { cameraObstacles: [lowCeiling] });
   const initialTight = tightMotion.camera(0.025);
@@ -921,20 +921,50 @@ test('persistent blocking vehicle gently lifts camera over roofline or pulls in,
   close(recovered.distance, open.distance, 0.05);
 });
 
-test('igun-street and episode-one wire screen-space see-through cutaway around Venus during gameplay only', () => {
+test('the camera reacts to a stopped vehicle sooner than to moving traffic', () => {
+  const pitchAfter = v => {
+    const traffic = [];
+    const motion = fixture(traffic);
+    motion.camera(0.025);
+    traffic.push({ type: 'bus', x: 0, z: -4, a: Math.PI / 4, width: 1.86, length: 4.15, v });
+    let view;
+    for (let i = 0; i < 14; i++) view = motion.camera(0.025);
+    return view.pitch;
+  };
+  assert.ok(pitchAfter(0) < pitchAfter(4) - 0.02, 'a parked bus should already be lifting the camera');
+});
+
+test('standing against a parked vehicle swings the camera to a clear side and back', () => {
+  const traffic = [];
+  const motion = fixture(traffic);
+  const open = motion.camera(0.025);
+  const bus = { type: 'bus', x: 0, z: -2.6, a: 0, width: 1.86, length: 4.15, roofHeight: 9, v: 0 };
+  traffic.push(bus);
+  let view;
+  for (let i = 0; i < 100; i++) view = motion.camera(0.025);
+  assert.equal(motion.vehicleCameraCast([0, 1.8 * 0.59, 0], [view.x, view.y, view.z], bus, 0), 1, 'Venus is in clear view');
+  const settled = view.yaw;
+  for (let i = 0; i < 20; i++) view = motion.camera(0.025);
+  assert.ok(Math.abs(view.yaw - settled) < 0.01, 'the swung view holds steady');
+  traffic.length = 0;
+  for (let i = 0; i < 200; i++) view = motion.camera(0.025);
+  assert.ok(Math.abs(view.yaw - open.yaw) < 0.01, 'the chosen angle returns');
+});
+
+test('camera distance choices frame Venus nearer or farther and unknown values fall back to Medium', () => {
+  const motion = fixture([]);
+  const standard = motion.camera(0).distance;
+  motion.setCameraDistance('Near');
+  assert.ok(motion.camera(0).distance < standard);
+  motion.setCameraDistance('Far');
+  assert.ok(motion.camera(0).distance > standard);
+  motion.setCameraDistance('sideways');
+  close(motion.camera(0).distance, standard);
+});
+
+test('street geometry stays solid in front of Venus', () => {
   const streetSource = require('node:fs').readFileSync('public/episode-one/igun-street.js', 'utf8');
-  const episodeSource = require('node:fs').readFileSync('public/episode-one.js', 'utf8');
-  assert.match(streetSource, /uniform vec4 tickerInfo,occludeFocus,occludeBounds;/);
-  assert.match(streetSource, /float bayer4\(vec2 q\)/);
-  assert.match(streetSource, /1\.-smoothstep\(focusDist-farCut,focusDist-nearCut,surfDist\)/);
-  assert.match(streetSource, /gl\.uniform4f\(U\.occludeFocus,/);
-  assert.match(streetSource, /gl\.uniform4f\(U\.occludeBounds,/);
-  assert.match(episodeSource, /const gameplayOcclusion = \{/);
-  assert.match(episodeSource, /!introCinematic\?\.active/);
-  assert.match(episodeSource, /!bblCinematic\?\.active/);
-  assert.match(episodeSource, /!rosterPortrait/);
-  assert.match(episodeSource, /!inspectionDialog\.open/);
-  assert.match(episodeSource, /street\.frame\([^\n]*gameplayOcclusion\)/);
+  assert.doesNotMatch(streetSource, /occludeFocus|bayer4/);
 });
 
 test('contextual roof gap jump leaps horizontally between buses and kekes with a low arc and preserves ordinary jumps when no target matches', () => {

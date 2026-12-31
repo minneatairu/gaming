@@ -2,7 +2,7 @@ import { drawIgunPlate, IGUN_BUS_RED, IGUN_PLATE_ASPECT } from './igun-vehicle-s
 import { architectureScale } from './architecture-scale.js?v=expanded-spaces-v1';
 import { placeRearParking } from './rear-parking.js';
 import { createCupidTraffic } from './cupid-traffic.js?v=horn-yield-v1';
-import { createStreetPlayer } from './street-player.js?v=walking-styles-v1';
+import { createStreetPlayer } from './street-player.js?v=solid-camera-v1';
 import { createStreetNavigation } from './street-navigation.js?v=veranda-routing-v1';
 import { selectRandomizedBronzeDisplays, toPickupTuple } from './bronze-display-randomizer.js?v=cardinal-bronzes-v1';
 import {
@@ -152,32 +152,11 @@ vec3 v=deformed-pivot,N=norm;v=vec3(v.x,v.y*spin.x-v.z*spin.y,v.y*spin.y+v.z*spi
   const fs =
     header +
     vary +
-    `uniform float amb,street,car,gloss,refl,fog,blackout,brake,tiles,windTime,beamClip;uniform vec3 tint,floorLight,floorDark;uniform vec2 yaw,view,pitch,focal;uniform float aerialGround,floorFinish;uniform vec2 renderSize;uniform vec4 lamps[${N}],directions[${N}];uniform vec4 tickerInfo,occludeFocus,occludeBounds;uniform float tickerBorder;uniform sampler2D image,environment,weatherMap,plaidMap;uniform int mode;// Rotate the checker grid 15 degrees relative to the street, including reflected tiles.
+    `uniform float amb,street,car,gloss,refl,fog,blackout,brake,tiles,windTime,beamClip;uniform vec3 tint,floorLight,floorDark;uniform vec2 yaw,view,pitch,focal;uniform float aerialGround,floorFinish;uniform vec2 renderSize;uniform vec4 lamps[${N}],directions[${N}];uniform vec4 tickerInfo;uniform float tickerBorder;uniform sampler2D image,environment,weatherMap,plaidMap;uniform int mode;// Rotate the checker grid 15 degrees relative to the street, including reflected tiles.
 vec2 tileAxes(vec2 q){return vec2(0.965925826*q.x+0.258819045*q.y,-0.258819045*q.x+0.965925826*q.y);}
-float bayer4(vec2 q){vec2 g=floor(mod(q,4.));float x=g.x,y=g.y;float r0=x<.5?0.:x<1.5?8.:x<2.5?2.:10.;float r1=x<.5?12.:x<1.5?4.:x<2.5?14.:6.;float r2=x<.5?3.:x<1.5?11.:x<2.5?1.:9.;float r3=x<.5?15.:x<1.5?7.:x<2.5?13.:5.;return ((y<.5?r0:y<1.5?r1:y<2.5?r2:r3)+.5)/16.;}
 vec3 reflectWorld(vec3 R){float side=R.x>0.?1.:-1.,t=1000.,g=1000.;if(abs(R.x)>.001)t=(side*7.26-p.x)/R.x;if(R.y<-.001)g=(-.015-p.y)/R.y;if(t<0.)t=1000.;if(g<0.)g=1000.;vec3 e=vec3(.012,.018,.028);if(g<t&&g<100.){vec3 q=p+R*g;e=mix(floorLight*vec3(.51,.4851769912,.4423469388),floorDark*vec3(.8925,.8925,.95625),mod(dot(floor(tileAxes(q.xz)/max(tiles,.001)),vec2(1.)),2.));}else if(t<100.){vec3 q=p+R*t;float b=side>0.?.5:0.;if(q.y>0.&&q.y<8.)e=texture2D(environment,vec2(clamp((q.z+28.)/176.,0.,1.),clamp(b+(1.-q.y/8.)*.5,b+.003,b+.497))).rgb;}return e*(.20+.68*amb+.16*street)*exp(-min(t,g)*.009);}void main(){
 if(mode==7){gl_FragColor=vec4(0.);return;}
 vec3 surface=p;float surfaceDepth=depth;vec3 base=c.rgb;float groundHorizon=1.;
-if(occludeFocus.w>.001&&mode!=6&&mode!=5&&mode!=15&&mode!=16&&mode!=17&&mode!=18&&mode!=19){
- vec3 toFocus=occludeFocus.xyz-eye;float focusDist=length(toFocus);
- vec3 toSurf=surface-eye;float surfDist=length(toSurf);
- if(focusDist>.05&&surfDist<focusDist){
-  float nearCut=min(focusDist*.18,occludeBounds.z*.55);
-  float farCut=max(nearCut+.02,min(focusDist*.45,occludeBounds.w*.55));
-  float frontMask=1.-smoothstep(focusDist-farCut,focusDist-nearCut,surfDist);
-  if(frontMask>.001){
-   vec3 rayDir=toSurf/max(surfDist,.0001);
-   float tAtFocus=clamp(dot(toFocus,rayDir),0.,focusDist);
-   vec3 rayPt=eye+rayDir*tAtFocus;
-   float dy=rayPt.y<occludeBounds.x?(occludeBounds.x-rayPt.y)*2.4:max(0.,rayPt.y-occludeBounds.y);
-   vec2 dxz=rayPt.xz-occludeFocus.xz;
-   float distToBody=length(vec3(dxz.x,dy,dxz.y));
-   float radialMask=1.-smoothstep(occludeBounds.z,occludeBounds.w,distToBody);
-   float cutAlpha=frontMask*radialMask*occludeFocus.w*.90;
-   if(cutAlpha>.001&&cutAlpha>bayer4(gl_FragCoord.xy))discard;
-  }
- }
-}
 if(mode==14)base*=texture2D(image,uv).rgb;
 if(mode==6){
  vec2 rayXY=(uv*2.-1.+shift)/focal;
@@ -594,8 +573,6 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     'floorDark',
     'renderSize',
     'tickerInfo',
-    'occludeFocus',
-    'occludeBounds',
     'tickerBorder',
     'amb',
     'street',
@@ -8287,8 +8264,6 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     gl.uniform2f(U.shift, projection[8], projection[9]);
     gl.uniform2f(U.clipDepth, -projection[10], projection[14] / scale);
     gl.uniform2f(U.focal, projection[0], projection[5]);
-    gl.uniform4f(U.occludeFocus, occludeFocus[0], occludeFocus[1], occludeFocus[2], occludeFocus[3]);
-    gl.uniform4f(U.occludeBounds, occludeBounds[0], occludeBounds[1], occludeBounds[2], occludeBounds[3]);
     gl.uniform4f(U.canopyPressure, canopyPressure[0], canopyPressure[1], canopyPressure[2], canopyPressure[3]);
     for (const [k, v] of Object.entries({
       amb: nepa ? 0.2 : settings.ambient,
@@ -8573,9 +8548,6 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   }
   renderer.resetState();
   let lastTime;
-  const occludeFocus = [0, 0, 0, 0];
-  const occludeBounds = [0, 1, 0.35, 0.9];
-  let occludeStrength = 0;
   const entranceZ = -11;
   const obstacles = neighborhoodBoxes.map(([x, , z, right, , end]) => [x, z, right, end]);
   function block(x, z, w, d) {
@@ -10176,7 +10148,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     }
     if (guards.length) cupidTraffic.predict(traffic, clock, v => departureSignals.get(v)?.path);
   }
-  function frame(scene, camera, actor, reduced = false, guards = [], animateTicker = false, environmentalSpeed = 1, occlusion = null) {
+  function frame(scene, camera, actor, reduced = false, guards = [], animateTicker = false, environmentalSpeed = 1) {
     const now = performance.now();
     const dt = Math.min(0.1, (now - (lastTime ?? now)) / 1000);
     lastTime = now;
@@ -10205,23 +10177,6 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     cam.z = entranceZ - m[14] / scale;
     cam.yaw = Math.atan2(-m[8], m[10]);
     cam.pitch = Math.asin(C(-m[9], -1, 1));
-    const occludeActive = Boolean(occlusion?.active && actor);
-    if (!occludeActive) {
-      occludeStrength = 0;
-    } else {
-      occludeStrength += (1 - occludeStrength) * (1 - Math.exp(-14 * Math.max(0.016, dt)));
-      if (1 - occludeStrength < 0.005) occludeStrength = 1;
-      const localHeight = Math.max(0.35, (occlusion.height ?? 11) / scale);
-      const localFootY = (actor.y - groundLevel) / scale;
-      occludeFocus[0] = actor.x / scale;
-      occludeFocus[1] = localFootY + localHeight * 0.54;
-      occludeFocus[2] = entranceZ - actor.z / scale;
-      occludeBounds[0] = localFootY + localHeight * 0.08;
-      occludeBounds[1] = localFootY + localHeight * 1.06;
-      occludeBounds[2] = localHeight * 0.56;
-      occludeBounds[3] = localHeight * 1.38;
-    }
-    occludeFocus[3] = occludeStrength;
     const autoClear = renderer.autoClear;
     renderer.resetState();
     try {

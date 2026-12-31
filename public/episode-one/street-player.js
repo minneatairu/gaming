@@ -90,6 +90,7 @@ export function createStreetPlayer({
   }
   const use3dSolids = normalizedSolids.length > 0;
   const thirdBaseDistance = 7.8 * cameraScale;
+  const cameraDistances = { Near: 5.2 * cameraScale, Medium: thirdBaseDistance, Far: 10.4 * cameraScale };
   const presets = {
     third: { elevation: worldScale >= 14 ? 0.17 : worldScale >= 10 ? 0.2 : worldScale > 7 ? 0.24 : 0.28, distance: thirdBaseDistance },
     shoulder: { elevation: 0.1, distance: 3.8 * cameraScale },
@@ -109,12 +110,15 @@ export function createStreetPlayer({
     height = 1.8;
   const cameraRadius = 0.3 * cameraScale;
   const VEHICLE_BLOCK_DELAY = 0.45;
+  const STOPPED_VEHICLE_BLOCK_DELAY = 0.15;
   const VEHICLE_MAX_LIFT = 0.42;
   let cameraBoom = 1,
     cameraOrbit = 0,
     cameraLift = 0,
     vehicleBlockTime = 0,
     vehicleLift = 0,
+    vehicleSwing = 0,
+    vehicleSwingTarget = 0,
     vehicleBoomCap = 1;
   function resetCameraBoom() {
     cameraBoom = 1;
@@ -122,6 +126,7 @@ export function createStreetPlayer({
     cameraLift = 0;
     vehicleBlockTime = 0;
     vehicleLift = 0;
+    vehicleSwing = vehicleSwingTarget = 0;
     vehicleBoomCap = 1;
   }
   function recenter() {
@@ -153,6 +158,9 @@ export function createStreetPlayer({
       2.8 * cameraScale,
       (perspective === 'shoulder' ? 6 : 11.5) * cameraScale,
     );
+  }
+  function setCameraDistance(name) {
+    presets.third.distance = cameraDistances[name] ?? thirdBaseDistance;
   }
   function reset(x, z, a = 0, yaw = a) {
     jumpsLeft = 2;
@@ -2062,13 +2070,14 @@ export function createStreetPlayer({
 
   function vehicleCameraObstruction(start, end, radius = cameraRadius) {
     const activeVehicles = typeof vehicles === 'function' ? vehicles() : [];
-    if (!activeVehicles || !activeVehicles.length) return { blocked: false, boom: 1, top: 0 };
+    if (!activeVehicles || !activeVehicles.length) return { blocked: false, stopped: false, boom: 1, top: 0 };
     const pad = 4.5 * Math.max(1, vehicleVisualScale);
     const minX = Math.min(start[0], end[0]) - pad;
     const maxX = Math.max(start[0], end[0]) + pad;
     const minZ = Math.min(start[2], end[2]) - pad;
     const maxZ = Math.max(start[2], end[2]) + pad;
     let blocked = false;
+    let stopped = false;
     let minBoom = 1;
     let maxTop = 0;
     for (const v of activeVehicles) {
@@ -2077,12 +2086,15 @@ export function createStreetPlayer({
       const hit = vehicleCameraCast(start, end, v, radius);
       if (hit < 1) {
         blocked = true;
-        if (hit < minBoom) minBoom = hit;
+        if (hit < minBoom) {
+          minBoom = hit;
+          stopped = Math.abs(v.v) < 0.15;
+        }
         const top = vehicleTop(v);
         if (top > maxTop) maxTop = top;
       }
     }
-    return { blocked, boom: minBoom, top: maxTop };
+    return { blocked, stopped, boom: minBoom, top: maxTop };
   }
 
   function buildCameraView(focus, viewYaw, elevation, distance, shoulder, castBoxes, minimum) {
@@ -2147,13 +2159,18 @@ export function createStreetPlayer({
     if (isBlocked) vehicleBlockTime += stepDt;
     else vehicleBlockTime = 0;
 
-    // Brief passing cars keep the camera steady (see-through fade handles immediate visibility).
-    // Persistent/stopped vehicle blockers gently lift over the roofline or smoothly pull in front.
-    const persistentBlock = isBlocked && vehicleBlockTime > VEHICLE_BLOCK_DELAY;
+    // Brief passing cars keep the camera steady and may hide Venus for a moment.
+    // Persistent blockers, and stopped ones almost at once, lift the camera over the
+    // roofline or smoothly pull it in front.
+    const persistentBlock = isBlocked &&
+      vehicleBlockTime > (baseBlock.stopped ? STOPPED_VEHICLE_BLOCK_DELAY : VEHICLE_BLOCK_DELAY);
     let targetLift = 0;
+    let targetSwing = 0;
+    const minPullBoom = view => Math.min(0.95, Math.max(0.26, (view.minimum * 0.55) / Math.max(0.01, view.distance)));
     if (persistentBlock) {
       const baseElevation = -baseView.pitch;
       let bestLift = 0;
+      let liftClears = false;
       let bestClearance = baseBlock.boom * baseView.boom;
       for (const lift of [0.14, 0.24, 0.34, VEHICLE_MAX_LIFT]) {
         const lifted = buildCameraView(
@@ -2170,6 +2187,7 @@ export function createStreetPlayer({
         const liftedObs = vehicleCameraObstruction(lifted.focus, liftedEnd);
         if (!liftedObs.blocked || liftedObs.boom >= 0.96) {
           bestLift = lift;
+          liftClears = true;
           break;
         }
         const clearance = liftedObs.boom * lifted.boom;
@@ -2179,16 +2197,40 @@ export function createStreetPlayer({
         }
       }
       targetLift = bestLift;
+      // Beside a vehicle there is no room to pull in, so swing the rendered view to the
+      // nearest clear side. Input still follows orbitYaw. Prefer the angle already in use.
+      if (!liftClears && baseBlock.boom * baseView.boom < minPullBoom(baseView)) {
+        const side = vehicleSwingTarget < 0 ? -1 : 1;
+        const offsets = [0.4, 0.8, 1.2, 1.6, 2].flatMap(offset => [offset * side, -offset * side]);
+        if (vehicleSwingTarget) offsets.unshift(vehicleSwingTarget);
+        search: for (const offset of offsets) {
+          for (const lift of [0, 0.24, VEHICLE_MAX_LIFT]) {
+            const swung = buildCameraView(baseView.focus, baseView.yaw + offset, baseElevation + lift,
+              baseView.distance, baseView.side, castBoxes, baseView.minimum);
+            if (swung.boom * swung.distance < swung.minimum) continue;
+            const swungEnd = swung.focus.map((value, i) => value + (swung.end[i] - value) * swung.boom);
+            const swungObs = vehicleCameraObstruction(swung.focus, swungEnd);
+            if (swungObs.blocked && swungObs.boom * swung.boom * swung.distance < swung.minimum) continue;
+            targetSwing = offset;
+            targetLift = lift;
+            break search;
+          }
+        }
+      }
     }
 
     const liftRate = targetLift > vehicleLift ? 3.4 : 2.8;
     vehicleLift += (targetLift - vehicleLift) * (1 - Math.exp(-liftRate * stepDt));
     if (targetLift === 0 && vehicleLift < 1e-4) vehicleLift = 0;
 
-    const activeView = vehicleLift > 1e-4
+    vehicleSwingTarget = targetSwing;
+    vehicleSwing += (targetSwing - vehicleSwing) * (1 - Math.exp(-(targetSwing ? 4.5 : 2.8) * stepDt));
+    if (targetSwing === 0 && Math.abs(vehicleSwing) < 1e-4) vehicleSwing = 0;
+
+    const activeView = vehicleLift > 1e-4 || vehicleSwing
       ? buildCameraView(
           baseView.focus,
-          baseView.yaw,
+          baseView.yaw + vehicleSwing,
           -baseView.pitch + vehicleLift,
           baseView.distance,
           baseView.side,
@@ -2205,8 +2247,7 @@ export function createStreetPlayer({
       const activeEnd = activeView.focus.map((value, i) => value + (activeView.end[i] - value) * cameraBoom);
       const activeObs = vehicleCameraObstruction(activeView.focus, activeEnd);
       if (activeObs.blocked && activeObs.boom < 0.96) {
-        const minPullBoom = Math.min(0.95, Math.max(0.26, (activeView.minimum * 0.55) / Math.max(0.01, activeView.distance)));
-        targetVehicleBoom = C(activeObs.boom * cameraBoom, minPullBoom, 1);
+        targetVehicleBoom = C(activeObs.boom * cameraBoom, minPullBoom(activeView), 1);
       }
     }
     const capRate = targetVehicleBoom < vehicleBoomCap ? 4.8 : 2.4;
@@ -2233,6 +2274,7 @@ export function createStreetPlayer({
     cameraPose,
     drag,
     zoom,
+    setCameraDistance,
     recenter,
     setOrbitYaw,
     setPerspective,

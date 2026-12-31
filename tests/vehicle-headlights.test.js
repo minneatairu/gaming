@@ -197,7 +197,6 @@ test('streetlight ground pool and downward cone builders produce valid static me
   const groundDepthIdx = streetSource.indexOf('draw(ground, 7)');
   assert.ok(poolsDrawIdx > 0 && shadowsDrawIdx > poolsDrawIdx, 'streetLightPools must render before streetShadows');
   assert.ok(groundDepthIdx > shadowsDrawIdx, 'Flat floor pools and shadows must draw with depth test off before depth-only ground');
-  assert.match(streetSource, /mode!=17&&mode!=18&&mode!=19/, 'Floor light pools, cones, and neon auras must be excluded from camera-occlusion Bayer dither');
   assert.match(streetSource, /draw\(streetLightCones, 18\)/);
   assert.match(streetSource, /draw\(neonSignGlows, 19\)/);
   assert.doesNotMatch(streetSource, /for \(const p of lamps\) a\.push\(\{[^}]*r:\s*1\.55/, 'Giant 1.55m circular streetlight halo must be removed');
