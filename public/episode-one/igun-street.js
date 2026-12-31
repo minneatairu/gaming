@@ -4703,7 +4703,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     return { m, p: [x, y, z], r };
   }
   // Baked from the finished models, so seats and contacts follow the bodywork that is drawn.
-  const vehicleProfiles = {}, cargoProfiles = [];
+  const vehicleProfiles = {};
   const bw = [],
     kw = [
       yield* wheel(0, 0.31, -0.84, 0.3),
@@ -5491,8 +5491,6 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       }
       for (const z of [-1.22, 1.23]) wheelLip(sideSign, .956, .39, z, .456, .085, shade(RED, .72));
       sideGrip(sideSign * .946, 1.115, -.83, 0, .19, sideSign * .051);
-      hardwarePath(sections.map((z, i) => [sideSign * .885, hs[i] - .046, z]), .022, darkSteel);
-      hardwarePath(sections.map((z, i) => [sideSign * .898, hs[i] - .04, z]), .009, wornSteel);
       trimPath(
         [
           [sideSign * 0.88, 1.47, -1.55],
@@ -5565,7 +5563,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     const c = busColors[index];
     buses.push([yield* bus(c, true, index === 1), yield* bus(c, false, index === 1)]);
   }
-  // Roof cargo: two fixed, independently designed loads, attached to real roof racks.
+  // Woven check fabric, still sampled by the street shader.
   // Repeatable woven polypropylene tartan, filtered with mipmaps at distant views.
   const ghanaPlaidTex = (() => {
     let c = canvas(256, 256),
@@ -5617,310 +5615,6 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     return t;
   })();
   if (shouldYield()) yield;
-  const cargoMeshes = yield* (function* () {
-    const save = data;
-    const rope = (pts, r = 0.013, c = '#968363') => {
-      for (let i = 1; i < pts.length; i++) rod(pts[i - 1], pts[i], r, c, data, 6);
-    };
-    const rack = () => {
-      const steel = '#484C48';
-      for (const z of [-1.03, -0.33, 0.4, 1.1, 1.52]) {
-        for (const x of [-0.61, 0.61]) {
-          box(x, 2.095, z, 0.1, 0.155, 0.13, steel, 6);
-          box(x, 2.085, z, 0.16, 0.03, 0.19, '#343936', 7);
-        }
-        rod([-0.74, 2.25, z], [0.74, 2.25, z], 0.028, steel, data, 8);
-      }
-      for (const x of [-0.74, 0.74]) {
-        rod([x, 2.25, -1.03], [x, 2.25, 1.52], 0.026, steel, data, 8);
-        rod([x, 2.4, -1.03], [x, 2.4, 1.52], 0.018, steel, data, 8);
-        for (const z of [-1.03, 0.22, 1.52]) rod([x, 2.25, z], [x, 2.4, z], 0.018, steel, data, 6);
-      }
-      for (const z of [-1.03, 1.52]) rod([-0.74, 2.4, z], [0.74, 2.4, z], 0.018, steel, data, 6);
-    };
-    // A softly bulging superellipsoid with asymmetric creases. Rounded rather than box-shaped.
-    function bundle(x, y, z, w, h, d, angle, col, seed, kind = 'sack') {
-      const ca = Math.cos(angle),
-        sa = Math.sin(angle),
-        sp = (v, e) => Math.sign(v) * Math.pow(Math.abs(v), e),
-        n = 28,
-        m = 14;
-      const checked = kind === 'ghana',
-        isBag = kind === 'bag' || checked;
-      const exponent = isBag ? 0.39 : kind === 'cover' ? 0.51 : 0.68;
-      const P = (u, v) => {
-        let lat = -PI / 2 + PI * v,
-          lon = 2 * PI * u,
-          fold =
-            1 +
-            0.043 * Math.sin(5 * lon + seed) * Math.sin(PI * v) +
-            0.026 * Math.sin(9 * lon + 5 * lat + seed) * Math.cos(lat);
-        let a = (w / 2) * sp(Math.cos(lat), exponent) * sp(Math.cos(lon), exponent) * fold,
-          b = (d / 2) * sp(Math.cos(lat), exponent) * sp(Math.sin(lon), exponent) * fold;
-        let yy = (h / 2) * sp(Math.sin(lat), exponent) * (1 + 0.024 * Math.sin(4 * lon + seed) * Math.cos(lat));
-        // compressed base and irregular shoulder, like fabric packed against other luggage
-        yy = Math.max(-h * 0.46, yy);
-        return [x + a * ca + b * sa, y + yy, z - a * sa + b * ca];
-      };
-      for (let i = 0; i < n; i++)
-        for (let j = 0; j < m; j++) {
-          let u = i / n,
-            v = j / m,
-            base = col;
-          if (kind === 'bag') {
-            let colors = ['#C7B18C', '#B54A40', '#D1B25A', '#31507F', '#C7B18C', '#667B4E', '#C7B18C'];
-            base = colors[Math.floor((i + seed) % colors.length)];
-          }
-          let c = shade(
-            base,
-            0.94 + 0.06 * Math.sin(i * 1.71 + j * 0.53 + seed) + 0.035 * Math.cos(j * 2.7 + i * 0.42),
-          );
-          let quad = [P(u, v), P(u, (j + 1) / m), P((i + 1) / n, (j + 1) / m), P((i + 1) / n, v)];
-          face(quad, c, 15);
-        }
-      // Sewn seams and handles on the woven travel bag; gathered end on sacks.
-      if (isBag) {
-        let seam = Array.from({ length: 29 }, (_, i) => P(i / 28, 0.76).map((a, k) => a + (k === 1 ? 0.008 : 0)));
-        rope(seam, 0.009, checked ? '#253B69' : '#554F44');
-        for (const s of [-1, 1]) {
-          let X = x + s * w * 0.2;
-          rope(
-            [
-              [X, y + h * 0.44, z - 0.12],
-              [X, y + h * 0.6, z - 0.07],
-              [X, y + h * 0.6, z + 0.07],
-              [X, y + h * 0.44, z + 0.12],
-            ],
-            0.016,
-            checked ? '#25417C' : '#403B32',
-          );
-        }
-      } else if (kind === 'sack') {
-        let q = [x + Math.sin(seed) * w * 0.16, y + h * 0.46, z + Math.cos(seed) * d * 0.12];
-        roundedBox(q[0], q[1] - 0.02, q[2], 0.14, 0.095, 0.13, 0.04, shade(col, 0.82), 15);
-        rope(
-          [
-            [q[0] - 0.07, q[1] + 0.025, q[2]],
-            [q[0] + 0.07, q[1] + 0.025, q[2]],
-            [q[0] + 0.095, q[1] + 0.075, q[2] + 0.025],
-          ],
-          0.009,
-          '#887459',
-        );
-      }
-    }
-    function lash(z, crest, skew = 0) {
-      rope(
-        [
-          [-0.74, 2.25, z - 0.11],
-          [-0.77, 2.46, z],
-          [-0.52, crest - 0.11, z + 0.06],
-          [0, crest, z + 0.12],
-          [0.5, crest - 0.09, z + 0.12 + skew],
-          [0.75, 2.46, z + 0.19 + skew],
-          [0.74, 2.25, z + 0.22 + skew],
-        ],
-        0.014,
-        '#A28B62',
-      );
-    }
-    data = [];
-    rack();
-    bundle(-0.31, 2.51, -0.47, 0.74, 0.51, 1.15, 0.1, '#BFA16D', 2, 'sack');
-    bundle(0.34, 2.5, -0.45, 0.66, 0.49, 1.02, -0.09, '#BFA16D', 7, 'sack');
-    bundle(-0.27, 2.49, 0.73, 0.77, 0.48, 0.96, -0.13, '#35B5B5', 4, 'ghana');
-    bundle(0.33, 2.48, 0.78, 0.62, 0.44, 0.92, 0.16, '#BFA16D', 11, 'sack');
-    bundle(0.02, 2.81, 0.06, 0.87, 0.4, 0.73, -0.22, '#35B5B5', 9, 'ghana');
-    lash(-0.55, 2.79, -0.08);
-    lash(0.13, 3.04, 0.05);
-    lash(0.86, 2.75, -0.1);
-    // diagonal rope across the top and knots at the rack corners
-    rope(
-      [
-        [-0.74, 2.25, -0.97],
-        [-0.55, 2.7, -0.83],
-        [-0.2, 2.79, -0.4],
-        [0.03, 3.025, 0.06],
-        [0.35, 2.76, 0.7],
-        [0.74, 2.25, 1.38],
-      ],
-      0.012,
-      '#86734F',
-    );
-    cargoProfiles[0] = createHeightProfile([data]);
-    let a = mesh(yield* smoothVehicle(data));
-    data = [];
-    rack();
-    // A lower, larger tarp-wrapped load plus a separate strapped travelling bag.
-    bundle(-0.05, 2.6, 0.07, 1.38, 0.69, 1.92, 0.025, '#5C6E45', 13, 'cover');
-    bundle(0.08, 2.44, 1.26, 1.15, 0.35, 0.47, -0.06, '#A85A45', 2, 'bag');
-    bundle(0.2, 2.84, -0.24, 0.77, 0.3, 0.68, 0.18, '#7F4C3A', 21, 'cover');
-    lash(-0.57, 2.95, 0.05);
-    lash(0.03, 3.02, -0.13);
-    lash(0.77, 2.96, 0.07);
-    lash(1.24, 2.66, -0.05);
-    rope(
-      [
-        [0.74, 2.25, -1.01],
-        [0.6, 2.73, -0.78],
-        [0.12, 3.025, -0.18],
-        [-0.32, 2.94, 0.39],
-        [-0.58, 2.76, 0.85],
-        [-0.74, 2.25, 1.5],
-      ],
-      0.013,
-      '#AA966F',
-    );
-    cargoProfiles[1] = createHeightProfile([data]);
-    let b = mesh(yield* smoothVehicle(data));
-    data = save;
-    if (shouldYield()) yield;
-    return [a, b];
-  })();
-  function cargoIndex(v) {
-    if (v.collector || v.cashDelivery) return -1;
-    return v.type === 'bus' && !v.extra ? (v.index === 0 ? 0 : v.index === 4 ? 1 : -1) : -1;
-  }
-
-  // Cloth tails start beneath the existing lashings and drape over the rack.
-  // Local +Z is the rear of the bus. Airflow lifts the fabric in that direction.
-  const cargoClothSpecs = [
-    // Wide fabric ends hang over the SIDE rails, attached under separate lashings.
-    [
-      {
-        root: [-0.48, 2.77, 0.13],
-        exit: [-0.84, 2.42, 0.19],
-        width: [0, 0, 0.54],
-        len: 1.04,
-        col: '#35B5B5',
-        seed: 2.7,
-        side: -1,
-      },
-      {
-        root: [0.53, 2.67, -0.55],
-        exit: [0.84, 2.43, -0.49],
-        width: [0, 0, 0.38],
-        len: 0.88,
-        col: '#BFA16D',
-        seed: 8.1,
-        side: 1,
-      },
-    ],
-    [
-      {
-        root: [-0.48, 2.76, -0.57],
-        exit: [-0.84, 2.44, -0.52],
-        width: [0, 0, 0.65],
-        len: 1.2,
-        col: '#5C6E45',
-        seed: 5.2,
-        side: -1,
-      },
-      {
-        root: [0.53, 2.75, 0.03],
-        exit: [0.84, 2.44, 0.1],
-        width: [0, 0, 0.44],
-        len: 0.98,
-        col: '#5C6E45',
-        seed: 11.6,
-        side: 1,
-      },
-    ],
-  ];
-  const cargoClothMeshes = [mesh(), mesh()],
-    cargoAir = [0, 0];
-  let cargoFlutterTime = 0;
-  function updateCargoCloth(dt) {
-    cargoFlutterTime += dt;
-    for (let i = 0; i < 2; i++) {
-      const v = traffic.find((v) => cargoIndex(v) === i && !v.remove);
-      const target = v && !paused ? Math.max(0, v.v * settings.speed) : 0;
-      cargoAir[i] += (target - cargoAir[i]) * (1 - Math.exp(-dt * 5.5));
-    }
-  }
-  function cargoClothGeometry(index, speed, time, wind) {
-    const out = [],
-      air = C(speed / 5.5, 0, 1),
-      flow = air / (0.36 + 0.64 * air),
-      theta = 0.08 + 1.04 * flow,
-      trail = Math.sin(theta),
-      drop = Math.cos(theta);
-    for (const spec of cargoClothSpecs[index]) {
-      const { root, exit, width, len, col, seed, side } = spec,
-        N = 14,
-        M = 9;
-      // Uneven torn edge with a split in one of the tails; no detached fabric.
-      const edge = (u) =>
-        0.91 +
-        0.045 * Math.sin(u * 19 + seed) +
-        0.035 * Math.sin(u * 43 - seed) -
-        0.24 * Math.exp(-(((u - 0.64) / 0.095) ** 2));
-      function P(u, t) {
-        const across = u - 0.5,
-          anchor = root.map((x, k) => x + width[k] * across * 0.85),
-          lip = exit.map((x, k) => x + width[k] * across);
-        if (t < 0) {
-          const f = t + 1;
-          return anchor.map(
-            (x, k) => x + (lip[k] - x) * f + (k === 1 ? 0.018 * Math.sin(Math.PI * f) * Math.cos(u * 9 + seed) : 0),
-          );
-        }
-        const q = t * edge(u),
-          l = len * q,
-          breeze = (wind ? 0.018 : 0) + air * 0.16,
-          wave =
-            (Math.sin(time * (4.4 + air * 6.4) - q * 8.6 + u * 5 + seed) +
-              0.3 * Math.sin(time * (8.1 + air * 8.6) - q * 17 + u * 12 - seed)) *
-            breeze *
-            Math.pow(q, 1.35),
-          fold = 0.034 * Math.sin(u * 13 + seed + q * 4) * Math.sin(q * Math.PI) * (0.5 + air * 0.5);
-        // Clear the side of the bus before dropping; at speed, billow out and aft.
-        // The cloth never folds back through the window or the bodywork.
-        const clearance = 0.17 * Math.sin((Math.min(1, q * 2.7) * Math.PI) / 2);
-        const billow = (0.06 + 0.2 * flow) * Math.sin(q * Math.PI * 0.72) + wave * 0.76;
-        return [
-          lip[0] + side * (clearance + Math.max(0, billow)),
-          lip[1] - l * drop + wave * 0.85 + fold,
-          lip[2] + l * trail + 0.025 * q + wave * 0.25 + width[2] * across * (-0.16 * q),
-        ];
-      }
-      // Actual folded mesh; normals are recomputed each frame for moving highlights.
-      const rows = [-1, -0.5, ...Array.from({ length: N + 1 }, (_, j) => j / N)];
-      for (let j = 0; j < rows.length - 1; j++)
-        for (let i = 0; i < M; i++) {
-          const u = i / M,
-            v = (i + 1) / M,
-            a = rows[j],
-            b = rows[j + 1];
-          face([P(u, a), P(v, a), P(v, b), P(u, b)], shade(col, 0.94 + 0.06 * Math.cos(i * 1.6 + seed)), 15, null, out);
-        }
-      // Narrow frayed threads, sharing the same motion and attachment as the torn edge.
-      for (let i = 0; i < 5; i++) {
-        const u = (i + 0.45) / 5,
-          a = P(u, 0.985),
-          b = P(u, 1.045 + 0.035 * Math.sin(i * 2.7 + seed)),
-          dx = side ? 0 : 0.0025,
-          dz = side ? 0.0025 : 0;
-        face(
-          [a, [a[0] + dx, a[1] + 0.002, a[2] + dz], [b[0] + dx * 0.4, b[1] + 0.001, b[2] + dz * 0.4], b],
-          shade(col, 0.86),
-          15,
-          null,
-          out,
-        );
-      }
-    }
-    return out;
-  }
-  function drawCargoCloth(index) {
-    const m = cargoClothMeshes[index],
-      d = cargoClothGeometry(index, cargoAir[index], cargoFlutterTime, true);
-    gl.bindBuffer(gl.ARRAY_BUFFER, m.b);
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(d), gl.DYNAMIC_DRAW);
-    m.n = d.length / 12;
-    draw(m);
-  }
-
   const KEKE_FLOOR_HEIGHT = 0.5;
   const KEKE_SEAT_HEIGHT = 0.98;
   function* keke(lit) {
@@ -6183,7 +5877,6 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       // Curtain rail and its end brackets.
       hardwarePath([[s * .52, 1.79, -.56], [s * .515, 1.735, -.55], [s * .645, 1.735, .57], [s * .65, 1.79, .575]], .009);
       wheelLip(s, .711, .32, .55, .36, .14, shade(c, .74));
-      hardwarePath(roof.map(([z, w, h]) => [s * w * .969, h - .053, z]), .021, darkSteel);
       rod([s * 0.46, 1.46, -0.82], [s * 0.69, 1.55, -0.9], 0.018, '#353a37');
       roundSideMirror(s * 0.72, 1.56, -0.9, 0.105, 0.064, s, '#292e2d');
       trimPath(
@@ -8964,11 +8657,6 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
         if (hasDriver(v)) draw(v.type === 'keke' ? kekeDriver : busDriver);
       }
       if (v.type === 'keke') drawCurtains(v, curtainDelta);
-      let load = cargoIndex(v);
-      if (load >= 0) {
-        draw(cargoMeshes[load]);
-        drawCargoCloth(load);
-      }
       for (const w of m.wheels) {
         let x = v.x + (w.p[0] * Math.cos(v.a) + w.p[2] * Math.sin(v.a)) * VEHICLE_SCALE,
           z = v.z + (-w.p[0] * Math.sin(v.a) + w.p[2] * Math.cos(v.a)) * VEHICLE_SCALE;
@@ -9729,15 +9417,13 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     motion = createStreetPlayer({
       player,
       vehicles: () => [...traffic, ...rearParking],
-      cargoIndex,
+      cargoIndex: () => -1,
       roofCargoHeight,
       vehicleVisualScale: VEHICLE_SCALE,
       vehicleSurface(v, u, w) {
         const profile = v.extractionBike ? null : vehicleProfiles[v.type];
         if (!profile) return null;
-        const x = u / VEHICLE_SCALE, z = w / VEHICLE_SCALE;
-        const load = cargoProfiles[cargoIndex(v)];
-        return Math.max(profile(x, z), load ? load(x, z) : -Infinity) * VEHICLE_SCALE;
+        return profile(u / VEHICLE_SCALE, w / VEHICLE_SCALE) * VEHICLE_SCALE;
       },
       humpHeight: pedestrianElevation,
       humpVehicleHeight,
@@ -10748,7 +10434,6 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       if (!reduced) {
         windTime += dt * environmentalSpeed;
         if (!motion) advanceTraffic(dt, actor, guards);
-        updateCargoCloth(dt);
       }
       render(reduced ? 0 : dt);
     } finally {
@@ -10804,7 +10489,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       if (vehicle.remove || Math.abs(x - vehicle.x) > 4 || Math.abs(z - vehicle.z) > 4 ||
           pedClearance(vehicle, vehicle.x, vehicle.z, vehicle.a, x, z) > clearance) continue;
       const roof = vehicle.type === 'bus' ? BUS_ROOF_HEIGHT : 1.98;
-      height = Math.max(height, (cargoIndex(vehicle) >= 0 ? 3.12 : roof) * VEHICLE_SCALE + humpVehicleHeight(vehicle));
+      height = Math.max(height, roof * VEHICLE_SCALE + humpVehicleHeight(vehicle));
     }
     return height * scale;
   }
