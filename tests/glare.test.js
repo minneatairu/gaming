@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createGlare, glareOf } from '../public/episode-one/glare.js';
+import { createGlare, glareOf, roadStreaks } from '../public/episode-one/glare.js';
 
 const view = { cam: { x: 0, y: 1.5, z: 0, yaw: 0, pitch: 0 }, right: [1, 0, 0], up: [0, 1, 0], delta: 1 / 60, level: 1 };
 const lamp = (id, z, extra = {}) => ({ id, p: [0, 3, z], k: 0, w: 1, d: [0, 0], c: [1, .8, .4], ...extra });
@@ -48,4 +48,28 @@ test('a hidden light fades out, a dead one has no glare, and the setting turns i
   assert.equal(run([lamp('b', 12, { w: 0 }), lamp('c', -12)]).length, 0);
   assert.equal(run([lamp('d', 12)], { level: 0 }).length, 0);
   assert.ok(run(Array.from({ length: 200 }, (_, i) => lamp(`n${i}`, 10 + i * .2))).length <= 44 * 3);
+});
+
+test('road streaks run in line with the eye, short of the light, and only for lights in view', () => {
+  const quads = [], cam = { x: 2, y: 1.7, z: 0 };
+  const run = lit => { quads.length = 0; roadStreaks(lit, { cam, face: (points, color, alpha) => quads.push({ points, alpha }) }); return [...quads]; };
+  const light = lamp('a', 25, { p: [-3, 6, 25] });
+  const points = run([{ light, amount: 1, facing: 1 }]).flatMap(quad => quad.points);
+  assert.ok(points.length);
+  const along = Math.hypot(-5, 25);
+  for (const [x, y, z] of points) {
+    const reach = ((x - cam.x) * -5 + z * 25) / along, aside = ((x - cam.x) * 25 + z * 5) / along;
+    assert.equal(y, 0);
+    assert.ok(reach > 0 && reach < along && Math.abs(aside) < .08 * reach + .05);
+  }
+  assert.equal(run([{ light, amount: 0, facing: 1 }]).length, 0);
+  assert.equal(run([{ light: { ...light, k: 2, d: [0, 1] }, amount: 1, facing: -1 }]).length, 0, 'headlights facing away');
+  const tail = brake => run([{ light: { ...light, k: 3, brake }, amount: 1, facing: 1 }])[0].alpha;
+  assert.ok(tail(1) > tail(0));
+});
+
+test('turning the glare off leaves the road its reflections', () => {
+  const update = createGlare({ face() {}, inView: () => true });
+  assert.equal(update([lamp('a', 12)], { ...view, level: 0 }).length, 0);
+  assert.equal(update.lit.length, 1);
 });
