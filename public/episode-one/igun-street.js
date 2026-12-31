@@ -3493,7 +3493,9 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
         approach: point(0, 0, .85),
         lip: point(0, .46, .26),
         feet: [point(-.14, 0, .47), point(.14, 0, .47)],
-        handSupports: [point(-.279, .665, .081), point(.279, .665, .081)],
+        // Along the top of each armrest, a little outside its middle to clear her thighs.
+        handSupports: [point(-.292, .679, .081), point(.292, .679, .081)],
+        handFronts: [point(-.288, .664, .18), point(.288, .664, .18)],
       },
     };
   }

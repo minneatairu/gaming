@@ -20,6 +20,12 @@ class Vector3 {
   lengthSq() { return this.x * this.x + this.y * this.y + this.z * this.z; }
   length() { return Math.sqrt(this.lengthSq()); }
   normalize() { const l = this.length() || 1; this.x /= l; this.y /= l; this.z /= l; return this; }
+  negate() { this.x = -this.x; this.y = -this.y; this.z = -this.z; return this; }
+  cross(o) {
+    const { x, y, z } = this;
+    this.x = y * o.z - z * o.y; this.y = z * o.x - x * o.z; this.z = x * o.y - y * o.x;
+    return this;
+  }
   dot(v) { return this.x * v.x + this.y * v.y + this.z * v.z; }
   applyQuaternion(q) {
     const { x, y, z } = this;
@@ -555,6 +561,44 @@ test('Venus sits on a chair with her legs uncrossed, whichever way round its foo
       assert.ok(knee.z > hip.z && knee.y > foot.y, 'knees bend over the front');
     }
   }
+});
+
+test('on a chair her hands lie along the armrests with the fingers uncurled', () => {
+  const { root, character, bones } = buildVenusBipedRig();
+  const fingers = [];
+  for (const [hand, k] of [[bones.handL, 'l'], [bones.handR, 'r']]) {
+    for (const [name, offset] of [['index', .03], ['middle', .01], ['ring', -.01], ['pinky', -.03]]) {
+      const curl = [0, 0, k === 'l' ? .35 : -.35, .94];
+      const knuckle = new Node(`c_${name}1.${k}`, true, [0, .09, offset], curl);
+      const middle = new Node(`c_${name}2.${k}`, true, [0, .045, 0], curl);
+      const tip = new Node(`c_${name}3.${k}`, true, [0, .03, 0], curl);
+      hand.add(knuckle); knuckle.add(middle); middle.add(tip);
+      fingers.push([knuckle, middle, tip]);
+    }
+    hand.add(new Node(`c_thumb1.${k}`, true, [k === 'l' ? -.012 : .012, .03, .035], [0, 0, 0, 1]));
+  }
+  const pose = createVenusJumpPose(THREE_STUB, root, character.motionVisual);
+  const seat = {
+    chair: true, yaw: 0, target: new Vector3(0, .57, -.15), lip: new Vector3(0, .57, .12),
+    feet: [new Vector3(-.14, 0, .25), new Vector3(.14, 0, .25)],
+    handSupports: [new Vector3(-.38, .87, .02), new Vector3(.38, .87, .02)],
+    handFronts: [new Vector3(-.38, .85, .3), new Vector3(.38, .85, .3)],
+  };
+  const curled = fingers[0][0].quaternion.clone();
+  for (let frame = 0; frame < 85; frame++) {
+    pose.restore();
+    pose.apply({ delta: .04, speed: 0, seat, toggleSeat: frame === 0 });
+  }
+  root.updateMatrixWorld(true);
+  const at = bone => bone.getWorldPosition(new Vector3());
+  for (const joints of fingers) {
+    const [knuckle, middle, tip] = joints.map(at);
+    assert.ok(tip.clone().sub(knuckle).normalize().z > .95, 'fingers point along the armrest');
+    assert.ok(Math.abs(tip.y - .86) < .05 && Math.abs(knuckle.y - .86) < .06, 'fingers rest on its surface');
+    assert.ok(tip.z < .31 && middle.z > knuckle.z, 'fingertips stay on the armrest');
+  }
+  pose.restore();
+  assert.deepEqual(fingers[0][0].quaternion, curled);
 });
 
 test('the motorcycle seat solver accepts the sanitized names from GLTFLoader', () => {
