@@ -4704,7 +4704,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     const out = [], housing = '#252a2a', trim = '#343a3b', corner = 6, count = 4 * (corner + 1);
     for (const s of [-1, 1]) {
       const { x, y, z, halfWidth, halfHeight, arms } = SIDE_MIRRORS[type][s < 0 ? 'pavement' : 'traffic'];
-      const yaw = -s * MIRROR_YAW, pitch = 0.3, depth = halfWidth * 0.5, round = halfWidth * 0.3;
+      const yaw = -s * MIRROR_YAW, pitch = 0.3, depth = halfWidth * 0.34, round = halfWidth * 0.3;
       // Local axes: across, up, and out of the glass toward the back of the vehicle.
       const at = (a, b, c) => {
         const u = b * Math.cos(pitch) - c * Math.sin(pitch), w = b * Math.sin(pitch) + c * Math.cos(pitch);
@@ -4727,7 +4727,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       const back = [[0.5, 1], [0.24, 0.92], [0.07, 0.66], [0, 0.25], [0, 0]].map(([inset, c]) => ring(halfWidth * inset, -depth * c));
       for (let i = 0; i < count; i++) face([at(0, 0, -depth), back[0][i], back[0][(i + 1) % count]], housing, 7, null, out);
       loft(back, housing, 7);
-      const rim = halfWidth * 0.09;
+      const rim = halfWidth * 0.05;
       loft([[0, 0], [0.15, 0.9], [0.7, 1], [1, 0.4]].map(([inset, c]) => ring(rim * inset, rim * c)), trim, 7);
       // Gently domed glass. Texture coordinates above one mark it as the part that can show Venus.
       const steps = 5, dome = k => rim * (0.4 + 0.8 * (1 - k * k)), edge = outline(rim);
@@ -4740,7 +4740,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       }
       // A pair of plain steel brackets.
       for (const [k, [ax, ay, az]] of arms.entries())
-        rod([s * ax, ay, az], at(-s * halfWidth * 0.4, (k ? -1 : 1) * halfHeight * 0.5, -depth * 0.7), 0.017, darkSteel, out, 8);
+        rod([s * ax, ay, az], at(-s * halfWidth * 0.4, (k ? -1 : 1) * halfHeight * 0.5, -depth * 0.7), 0.012, darkSteel, out, 8);
     }
     return yield* smoothVehicle(out);
   }
@@ -5130,15 +5130,15 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       });
     }
     // Outer lip wraps the painted opening; inside lip tapers down to the recessed pane.
-    const rings = [rim(-0.007, 0, 0.0015), rim(0.007, 0.018, 0.006), rim(0.017, 0.03, 0.001), rim(0.029, 0.04, -0.018)];
-    const colors = ['#303332', '#272b2a', '#171b1b'];
+    const rings = [rim(-0.002, 0, 0.0015), rim(0.002, 0.016, 0.004), rim(0.006, 0.02, 0.001), rim(0.011, 0.024, -0.01)];
+    const colors = ['#2a2e2e', '#212525', '#171b1b'];
     for (let r = 0; r < 3; r++)
       for (let i = 0; i < uv.length; i++) {
         let j = (i + 1) % uv.length;
         face([rings[r][i], rings[r][j], rings[r + 1][j], rings[r + 1][i]], colors[r], 20);
       }
     const inner = rings[3],
-      mid = point(0.5, 0.5, -0.018);
+      mid = point(0.5, 0.5, -0.01);
     for (let i = 0; i < inner.length; i++) face([mid, inner[i], inner[(i + 1) % inner.length]], DARK, 5);
   }
   // Bake exterior fittings into the shared body meshes, including their existing warp.
@@ -5149,11 +5149,11 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   function sideGrip(x, y, z, rise, run, offset) {
     const a = [x, y, z], b = [x, y + rise, z + run];
     hardwarePath([a, [x + offset, y + rise * .12, z + run * .12],
-      [x + offset, y + rise * .88, z + run * .88], b], .019);
-    for (const [px, py, pz] of [a, b]) box(px, py - .025, pz, .021, .05, .048, darkSteel, 7);
+      [x + offset, y + rise * .88, z + run * .88], b], .0125);
+    for (const [px, py, pz] of [a, b]) box(px, py - .014, pz, .018, .028, .028, wornSteel, 7);
   }
   function entryTread(x, y, z, width, length) {
-    box(x, y, z, width, .058, length, darkSteel, 7);
+    box(x, y + .026, z, width, .032, length, darkSteel, 7);
     box(x, y + .058, z, width * .9, .01, length * .94, treadRubber, 7);
     for (let row = -1; row <= 1; row++) {
       box(x, y + .068, z + row * length * .25, width * .84, .009, .017, wornSteel, 6);
@@ -5416,7 +5416,6 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       win([Q(0.1, 0.12), Q(0.9, 0.12), Q(0.9, 0.9), Q(0.1, 0.9)], [s, 0, 0]);
       band(s, db, rear);
       if (s === 1) band(s, da, db);
-      box(s * 0.938, 1.14, -0.77, 0.018, 0.039, 0.14, '#282725');
       // Trim panels line the cabin, so the backs of the painted panels never show.
       const liner = (a, b) => {
         const cuts = [a, b];
@@ -5442,7 +5441,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       const middle = (da + db) / 2;
       band(-1, da, middle);
       band(-1, middle, db);
-      box(-half, base, middle, 0.025, top - base, 0.035, '#282725');
+      box(-half, base, middle, 0.016, top - base, 0.012, '#282725');
     }
     for (const z of [da, db])
       for (const [a, b, k] of [
@@ -5588,9 +5587,9 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
         lights.push({ p: [s * 0.745, 0.82, rear + 0.06], kind: 3 });
       }
     }
-    roundedBox(0, 0.36, -1.985, 1.84, 0.20, 0.19, 0.048, darkSteel, 7);
-    roundedBox(0, 0.36, rear + 0.025, 1.84, 0.20, 0.144, 0.043, darkSteel, 7);
-    for (const z of [-2.074, rear + .092]) box(0, .455, z, 1.62, .04, .015, treadRubber, 7);
+    roundedBox(0, 0.365, -1.975, 1.82, 0.135, 0.16, 0.04, darkSteel, 7);
+    roundedBox(0, 0.365, rear + 0.02, 1.82, 0.135, 0.124, 0.038, darkSteel, 7);
+    for (const z of [-2.054, rear + .081]) box(0, .43, z, 1.6, .009, .006, '#aeb4b4', 6);
     exhaustSystem([[.22, .32, -1.05], [.5, .32, -.86]], { from: [.555, .325, -.7], to: [.555, .325, .5], size: .062 },
       [[.555, .28, .92], [.555, .28, 1.4], [.555, .327, 1.64], [.555, .327, rear + .06]], .031,
       [[.555, .325, -.3, .062, .41], [.555, .327, 1.72, .031, .41]]);
@@ -5598,9 +5597,9 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     sideGrip(-.932, .98, da - .047, .43, 0, -.059);
     sideGrip(-.932, 1.22, db + .055, .32, 0, -.054);
     // Sliding-door track, front-door hinges, tailgate hinges and the filler cap.
-    box(-.942, 1.135, 1.21, .02, .012, 1.16, darkSteel, 7);
+    box(-.942, 1.146, 1.21, .02, .006, 1.16, shade(RED, .45), 7);
     box(-.946, 1.16, 1.21, .026, .01, 1.16, wornSteel, 7);
-    for (const z of [.65, 1.78]) box(-.948, 1.125, z, .024, .055, .03, darkSteel, 7);
+    for (const z of [.65, 1.78]) box(-.948, 1.148, z, .024, .028, .014, wornSteel, 7);
     for (const s of [-1, 1]) {
       for (const y of [.62, 1.04]) roundedBox(s * .94, y, -1.7, .026, .075, .05, .01, shade(RED, .7), 7);
       roundedBox(s * .42, 1.945, rear + .008, .1, .05, .03, .01, shade(c, .72), 7);
@@ -5616,22 +5615,8 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     for (const sideSign of [-1, 1]) {
       let xx = sideSign * 0.936;
       for (const [a, b] of [[-1.77, -0.62], [0.64, 1.85], ...(sideSign === 1 ? [[-0.55, 0.57]] : [])]) {
-        trimPath(
-          [
-            [xx, 1.225, a],
-            [xx, 1.225, b],
-          ],
-          0.018,
-          '#242725',
-        );
-        trimPath(
-          [
-            [xx, 1.27, a],
-            [xx, 1.27, b],
-          ],
-          0.007,
-          '#bda358',
-        );
+        const waist = Array.from({ length: 13 }, (_, i) => [xx + sideSign * .004, 1.235, a + (b - a) * i / 12]);
+        hardwarePath(waist, .0065, '#aeb4b4');
       }
       for (const z of [-1.75, da, db, 1.85]) {
         if (sideSign === -1 && z === db) continue;
@@ -5649,9 +5634,9 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       sideGrip(sideSign * .946, 1.115, -.83, 0, .19, sideSign * .051);
       const wiper = (x, y, offset) => [sideSign * x, y, nose(y) - offset];
       const pivot = wiper(.19, 1.35, .026);
-      rod(pivot, wiper(.49, 1.49, .034), .012, darkSteel, data, 6);
-      rod(wiper(.37, 1.45, .029), wiper(.68, 1.55, .029), .016, treadRubber, data, 6);
-      rod(wiper(.37, 1.45, .041), wiper(.68, 1.55, .041), .008, wornSteel, data, 6);
+      rod(pivot, wiper(.49, 1.49, .034), .008, darkSteel, data, 6);
+      rod(wiper(.37, 1.45, .029), wiper(.68, 1.55, .029), .009, treadRubber, data, 6);
+      rod(wiper(.37, 1.45, .041), wiper(.68, 1.55, .037), .005, wornSteel, data, 6);
       trimPath(
         [
           [sideSign * 0.79, 0.58, rear + 0.009],
@@ -5661,7 +5646,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
         '#65372b',
       );
     }
-    roundedBox(0, 1.17, rear + 0.018, 0.25, 0.07, 0.045, 0.014, '#333936', 7);
+    roundedBox(0, 1.185, rear + 0.014, 0.2, 0.028, 0.03, 0.01, '#aeb4b4', 6);
     roundedBox(0, 0.83, rear + 0.018, 0.2, 0.055, 0.022, 0.01, '#696b61', 6);
     let curved = yield* curvedBody(data, 'bus');
     for (let i = 6; i < curved.length; i += 12) if (curved[i] === 5) curved[i] = 19;
@@ -5788,7 +5773,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       for (const s of [-1, 1]) {
         for (let k = 0; k < rows; k++) tile(side(s, a, k), side(s, b, k), side(s, b, k + 1), side(s, a, k + 1));
         // Bound edge along the valance, down the arch and over the bodywork.
-        rod(side(s, a, 0), side(s, b, 0), 0.011, hem, data, 6);
+        rod(side(s, a, 0), side(s, b, 0), 0.0065, hem, data, 6);
       }
     }
     // Headlining, so the hoops and underside stay out of sight.
@@ -5824,8 +5809,8 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     const corner = (x, y) => [x, y, CANOPY_BACK];
     const pane = [corner(-0.408, glassLow), corner(0.408, glassLow), corner(0.408, glassHigh), corner(-0.408, glassHigh)];
     face(pane, DARK, 19);
-    windowTrim(pane, 0.014);
-    rod(corner(-0.6, 0.862), corner(0.6, 0.862), 0.011, hem, data, 6);
+    windowTrim(pane, 0.007);
+    rod(corner(-0.6, 0.862), corner(0.6, 0.862), 0.0065, hem, data, 6);
     // Clouded plastic side windows, upright rectangles like the rear one.
     for (const s of [-1, 1]) {
       const at = (u, v, lift) => {
@@ -5884,7 +5869,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
           const u = a + (b - a) * k / 8, v = a + (b - a) * (k + 1) / 8;
           face([[s * along(u, 1), along(u, 2), u], [s * along(v, 1), along(v, 2), v],
             [s * along(v, 3), sill(v), v], [s * along(u, 3), sill(u), u]], c, 4);
-          rod([s * along(u, 3), sill(u), u], [s * along(v, 3), sill(v), v], 0.016, cabinBlack, data, 6);
+          rod([s * along(u, 3), sill(u), u], [s * along(v, 3), sill(v), v], 0.008, cabinBlack, data, 6);
           // Bring the floor out to the inside of the panel, which narrows toward the bottom.
           const inside = (z) => along(z, 1) + (along(z, 3) - along(z, 1)) * (KEKE_FLOOR_HEIGHT - along(z, 2)) / (sill(z) - along(z, 2)) - 0.012;
           face([[s * inside(u), KEKE_FLOOR_HEIGHT, u], [s * inside(v), KEKE_FLOOR_HEIGHT, v],
@@ -5983,7 +5968,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     q(0, 0.065, 0.09, 0.94, c);
     q(0.935, 1, 0.09, 0.94, c);
     q(0.065, 0.935, 0.09, 0.94, DARK, 19);
-    windowTrim([Q(0.065, 0.09), Q(0.935, 0.09), Q(0.935, 0.94), Q(0.065, 0.94)], 0.018);
+    windowTrim([Q(0.065, 0.09), Q(0.935, 0.09), Q(0.935, 0.94), Q(0.065, 0.94)], 0.008);
     for (const s of [-1, 1]) rod([s * 0.44, 1, -1.035], [s * 0.53, 1.79, -0.645], 0.045, c);
     kekeHood(c, cloth);
     for (let i = 0; i < 20; i++) {
@@ -6034,36 +6019,24 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       for (const [x, color, material] of [[.335, '#dfe4e6', 6], [.375, '#8c1512', red], [.415, '#8c1512', red], [.455, '#d98a22', 4]])
         rearLensBox(s * x, .675, 1.034, .022, .04, .018, color, material);
       if (lit) lights.push({ p: [s * 0.395, 0.695, 1.07], kind: 3 });
-    } // Front apron grille, bumper, mirrors and canopy stitching.
-    for (let i = 0; i < 4; i++) {
-      let y = 0.63 + i * 0.035;
-      face(
-        [
-          [-0.17, y, -1.173],
-          [0.17, y, -1.173],
-          [0.17, y + 0.009, -1.173],
-          [-0.17, y + 0.009, -1.173],
-        ],
-        '#242b29',
-      );
-    }
-    roundedBox(0, 0.56, -1.152, 0.55, 0.085, 0.085, 0.027, '#272c2a', 7);
-    roundedBox(0, 0.375, 1.035, 1.14, 0.112, 0.10, 0.03, darkSteel, 7);
-    hardwarePath([[-.59, .42, .91], [-.55, .42, 1.087], [.55, .42, 1.087], [.59, .42, .91]], .025);
+    } // Bumpers, mirrors and canopy stitching.
+    roundedBox(0, 0.57, -1.172, 0.5, 0.05, 0.07, 0.02, '#272c2a', 7);
+    roundedBox(0, 0.385, 1.035, 1.12, 0.07, 0.085, 0.025, darkSteel, 7);
+    hardwarePath([[-.59, .42, .91], [-.55, .42, 1.087], [.55, .42, 1.087], [.59, .42, .91]], .012);
     exhaustSystem([[.2, .34, .5]], { from: [.38, .34, .56], to: [.38, .34, .86], size: .046 },
       [[.38, .345, .93], [.38, .345, 1.065]], .025,
       [[.38, .345, .97, .025, .44]]);
     for (const s of [-1, 1]) {
       // Open side stays clear between the two load-bearing canopy uprights.
-      hardwarePath([[s * .6, .5, -.31], [s * .59, 1.03, -.30], [s * .6, 1.79, -.25]], .024, darkSteel);
-      hardwarePath([[s * .655, .84, .58], [s * .655, 1.785, .58]], .025, darkSteel);
+      hardwarePath([[s * .6, .5, -.31], [s * .59, 1.03, -.30], [s * .6, 1.79, -.25]], .016, darkSteel);
+      hardwarePath([[s * .655, .84, .58], [s * .655, 1.785, .58]], .016, darkSteel);
       sideGrip(s * .599, 1.10, -.30, .30, .028, s * .054);
       entryTread(s * .66, .385, -.12, .2, .39);
       for (const z of [-.24, 0]) hardwarePath([[s * .05, .41, z], [s * .6, .4, z]], .014, darkSteel);
       // Curtain rail and its end brackets.
       hardwarePath([[s * .52, 1.79, -.56], [s * .515, 1.735, -.55], [s * .645, 1.735, .57], [s * .65, 1.79, .575]], .009);
       wheelLip(s, .711, .32, .55, .36, .14, shade(c, .74));
-      trimPath([[s * 0.693, 0.85, 0.16], [s * 0.7, 0.845, 0.56]], 0.018, '#252c29');
+      trimPath([[s * 0.693, 0.85, 0.16], [s * 0.7, 0.845, 0.56]], 0.008, cabinBlack);
       for (let i = 0; i < 3; i++) {
         let a = 0.67 + i * 0.038;
         face(
@@ -6078,8 +6051,8 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       }
     }
     for (const side of [-1, 1]) wheelLip(side, .16, .31, -.84, .336, .044, shade(c, .8));
-    rod([-0.02, 1.05, -1.045], [0.29, 1.53, -0.805], 0.013, '#202623');
-    roundedBox(0, 0.97, -1.04, 0.24, 0.055, 0.06, 0.015, '#353e36', 7);
+    rod([-0.02, 1.05, -1.045], [0.29, 1.53, -0.805], 0.008, '#202623');
+    roundedBox(0, 0.975, -1.04, 0.12, 0.03, 0.045, 0.012, '#353e36', 7);
     const curved = yield* curvedBody(data, 'keke');
     vehicleProfiles.keke ??= createHeightProfile([curved]);
     append(curved, yield* sideMirrors('keke'));
