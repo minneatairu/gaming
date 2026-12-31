@@ -1,82 +1,112 @@
-const assetRoot = '/episode-one/venus-exertions/';
+// Short voiced exertions synthesized on demand through the game's audio graph.
+// No recordings are fetched, decoded, or played.
+const VOICES = Object.freeze({
+  jump: { duration: 0.23, pitch: [135, 175, 145], formants: [520, 1050, 2450], breath: 0.12 },
+  landing: { duration: 0.27, pitch: [145, 112, 95], formants: [680, 1180, 2500], breath: 0.22 },
+  sit: { duration: 0.34, pitch: [120, 106, 100], formants: [560, 1120, 2350], breath: 0.28 },
+  stand: { duration: 0.29, pitch: [108, 135, 120], formants: [620, 1200, 2550], breath: 0.18 },
+});
 
-export const VENUS_VOCAL_SAMPLES = Object.freeze(Object.fromEntries(
-  Object.entries({ jump: 7, landing: 8, sit: 5, stand: 4 }).map(([action, count]) => [
-    action,
-    Object.freeze(Array.from({ length: count }, (_, index) =>
-      `${assetRoot}${action}_${String(index + 1).padStart(2, '0')}.mp3`)),
-  ]),
-));
+export const VENUS_VOCAL_ACTIONS = Object.freeze(Object.keys(VOICES));
 
-/** Play only the supplied Venus recordings, keeping pitch unchanged as rate varies. */
+const clamp = (value, minimum, maximum) => Math.min(maximum, Math.max(minimum, value));
+
+/** Generate a low, breathy vowel-like vocalization for one movement. */
+export function synthesizeVocalBuffer(context, action, random = Math.random) {
+  const voice = VOICES[action];
+  if (!voice) return null;
+  const rate = context.sampleRate;
+  const length = Math.ceil(rate * voice.duration);
+  const buffer = context.createBuffer(1, length, rate);
+  const data = buffer.getChannelData(0);
+  const pitchFactor = 0.97 + random() * 0.06;
+  const formantShift = 0.96 + random() * 0.08;
+  const harmonicWeights = Array.from({ length: 27 }, (_, index) => {
+    const harmonic = index + 1;
+    const frequency = harmonic * voice.pitch[1];
+    const resonance = voice.formants.reduce((sum, formant, band) => {
+      const width = [170, 260, 390][band];
+      return sum + [1, 0.72, 0.42][band] * Math.exp(-0.5 * ((frequency - formant * formantShift) / width) ** 2);
+    }, 0);
+    return resonance / Math.sqrt(harmonic);
+  });
+  let phase = 0;
+  let breath = 0;
+  for (let frame = 0; frame < length; frame++) {
+    const progress = frame / length;
+    const contour = progress < 0.5
+      ? voice.pitch[0] + (voice.pitch[1] - voice.pitch[0]) * progress * 2
+      : voice.pitch[1] + (voice.pitch[2] - voice.pitch[1]) * (progress - 0.5) * 2;
+    phase += 2 * Math.PI * contour * pitchFactor / rate;
+    const attack = Math.min(1, progress * voice.duration / 0.025);
+    const release = Math.min(1, (1 - progress) * voice.duration / 0.075);
+    const envelope = attack * release * (0.72 + 0.28 * Math.sin(Math.PI * progress));
+    let voiced = 0;
+    for (let harmonic = 1; harmonic <= harmonicWeights.length; harmonic++) {
+      voiced += Math.sin(phase * harmonic) * harmonicWeights[harmonic - 1];
+    }
+    breath += ((random() * 2 - 1) - breath) * 0.28;
+    data[frame] = clamp(envelope * (voiced * 0.16 + breath * voice.breath), -0.85, 0.85);
+  }
+  return buffer;
+}
+
 export function createCharacterVocalExertion({
-  groups = VENUS_VOCAL_SAMPLES,
-  AudioCtor = globalThis.Audio,
+  getContext = () => null,
+  getOutput = () => null,
   random = Math.random,
   getVolume = () => 1,
   now = () => performance.now(),
 } = {}) {
-  const clips = new Map();
-  const lastSample = new Map();
   const lastPlayedAt = new Map();
   let active = null;
+  let activeGain = null;
   let volumeFactor = 1;
+  let disposed = false;
 
-  function clipFor(source) {
-    let clip = clips.get(source);
-    if (!clip) {
-      clip = new AudioCtor(source);
-      clip.preload = 'auto';
-      if ('preservesPitch' in clip) clip.preservesPitch = true;
-      clips.set(source, clip);
+  function stop() {
+    if (active) {
+      try { active.stop(); } catch {}
+      active.disconnect();
+      active = null;
     }
-    return clip;
+    activeGain?.disconnect();
+    activeGain = null;
   }
 
   function syncVolume() {
-    if (active) active.volume = Math.min(1, Math.max(0, getVolume() * volumeFactor));
+    if (activeGain) activeGain.gain.value = clamp(getVolume() * volumeFactor, 0, 1);
   }
 
   function play(action) {
-    const samples = groups[action];
-    if (!samples?.length || !AudioCtor) return null;
+    if (disposed || !VOICES[action]) return null;
+    const context = getContext();
+    const output = getOutput();
+    if (context?.state !== 'running' || !output) return null;
     const time = now();
     if (time - (lastPlayedAt.get(action) ?? -Infinity) < 180) return null;
     lastPlayedAt.set(action, time);
-    let index = Math.min(samples.length - 1, Math.floor(random() * samples.length));
-    if (samples.length > 1 && index === lastSample.get(action)) {
-      index = (index + 1 + Math.floor(random() * (samples.length - 1))) % samples.length;
-    }
-    lastSample.set(action, index);
-    if (active) {
-      active.pause();
-      active.currentTime = 0;
-    }
-    active = clipFor(samples[index]);
-    active.currentTime = 0;
-    volumeFactor = 0.9 + random() * 0.2;
-    active.volume = Math.min(1, Math.max(0, getVolume() * volumeFactor));
-    active.playbackRate = 0.97 + random() * 0.06;
-    void active.play().catch(() => {});
-    return samples[index];
-  }
-
-  function stop() {
-    if (!active) return;
-    active.pause();
-    active.currentTime = 0;
-    active = null;
-  }
-
-  function dispose() {
     stop();
-    for (const clip of clips.values()) {
-      clip.pause();
-      clip.removeAttribute?.('src');
-      clip.load?.();
-    }
-    clips.clear();
+    const buffer = synthesizeVocalBuffer(context, action, random);
+    const source = context.createBufferSource();
+    const gain = context.createGain();
+    volumeFactor = 0.9 + random() * 0.2;
+    gain.gain.value = clamp(getVolume() * volumeFactor, 0, 1);
+    source.buffer = buffer;
+    source.connect(gain);
+    gain.connect(output);
+    source.onended = () => {
+      source.disconnect();
+      gain.disconnect();
+      if (active === source) { active = null; activeGain = null; }
+    };
+    active = source;
+    activeGain = gain;
+    source.start();
+    return action;
   }
+
+  function dispose() { disposed = true; stop(); }
 
   return { play, stop, syncVolume, dispose };
 }

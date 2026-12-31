@@ -1,51 +1,62 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync } from 'node:fs';
-import { createCharacterVocalExertion, VENUS_VOCAL_SAMPLES } from '../public/episode-one/character-vocal-exertion.js';
+import { createCharacterVocalExertion, synthesizeVocalBuffer, VENUS_VOCAL_ACTIONS } from '../public/episode-one/character-vocal-exertion.js';
 
-test('uploaded vocals stay in their labelled action groups', () => {
-  assert.deepEqual(Object.fromEntries(Object.entries(VENUS_VOCAL_SAMPLES).map(([action, files]) => [action, files.length])), {
-    jump: 7, landing: 8, sit: 5, stand: 4,
+function audioContext() {
+  const sources = [];
+  const gains = [];
+  return {
+    state: 'running', sampleRate: 8000, sources, gains,
+    createBuffer(_channels, length) {
+      const data = new Float32Array(length);
+      return { length, getChannelData: () => data };
+    },
+    createBufferSource() {
+      const source = { connect() {}, disconnect() {}, start() { this.started = true; }, stop() { this.stopped = true; } };
+      sources.push(source);
+      return source;
+    },
+    createGain() {
+      const gain = { gain: { value: 0 }, connect() {}, disconnect() {} };
+      gains.push(gain);
+      return gain;
+    },
+  };
+}
+
+test('synthesizes distinct, bounded exertions for all movement actions', () => {
+  const context = audioContext();
+  assert.deepEqual(VENUS_VOCAL_ACTIONS, ['jump', 'landing', 'sit', 'stand']);
+  const lengths = VENUS_VOCAL_ACTIONS.map(action => {
+    const buffer = synthesizeVocalBuffer(context, action, () => 0.5);
+    const samples = buffer.getChannelData(0);
+    assert.ok(samples.some(value => Math.abs(value) > 0.001));
+    assert.ok(samples.every(value => Number.isFinite(value) && Math.abs(value) <= 0.85));
+    return buffer.length;
   });
-  for (const [action, files] of Object.entries(VENUS_VOCAL_SAMPLES)) {
-    files.forEach((file, index) => {
-      assert.equal(file, `/episode-one/venus-exertions/${action}_${String(index + 1).padStart(2, '0')}.mp3`);
-      assert.ok(existsSync(`public${file}`), `missing sample: ${file}`);
-    });
-  }
+  assert.equal(new Set(lengths).size, 4);
+  assert.equal(synthesizeVocalBuffer(context, 'other'), null);
 });
 
-test('plays matching samples with bounded volume and rate while preserving vocal pitch', () => {
-  const created = [];
-  class FakeAudio {
-    constructor(src) { this.src = src; this.preservesPitch = false; this.paused = true; created.push(this); }
-    play() { this.paused = false; return Promise.resolve(); }
-    pause() { this.paused = true; }
-  }
-  let clock = 0;
-  let level = 0.6;
-  const randomValues = [0, 0, 0, 0, 0.99, 0.99];
+test('plays on the game audio graph, respects volume and cancels prior exertions', () => {
+  const context = audioContext();
+  let time = 0;
+  let volume = 0.6;
   const vocals = createCharacterVocalExertion({
-    AudioCtor: FakeAudio, random: () => randomValues.shift() ?? 0.5,
-    now: () => clock, getVolume: () => level,
+    getContext: () => context, getOutput: () => ({}),
+    getVolume: () => volume, random: () => 0.5, now: () => time,
   });
-  assert.equal(vocals.play('jump'), VENUS_VOCAL_SAMPLES.jump[0]);
-  assert.equal(created[0].volume, 0.54);
-  assert.equal(created[0].playbackRate, 0.97);
-  assert.equal(created[0].preservesPitch, true);
-  assert.equal(vocals.play('jump'), null); // duplicate physics tick
-  clock = 200;
-  assert.equal(vocals.play('landing'), VENUS_VOCAL_SAMPLES.landing[0]);
-  assert.equal(created[0].paused, true);
-  assert.ok(created[1].volume <= level * 1.1 && created[1].volume >= level * 0.9);
-  assert.ok(created[1].playbackRate >= 0.97 && created[1].playbackRate <= 1.03);
-  clock = 400;
-  assert.ok(vocals.play('sit')?.includes('/sit_'));
-  clock = 600;
-  assert.ok(vocals.play('stand')?.includes('/stand_'));
-  level = 0;
+  assert.equal(vocals.play('jump'), 'jump');
+  assert.equal(context.sources[0].started, true);
+  assert.equal(context.gains[0].gain.value, 0.6);
+  assert.equal(vocals.play('jump'), null);
+  time = 200;
+  assert.equal(vocals.play('landing'), 'landing');
+  assert.equal(context.sources[0].stopped, true);
+  volume = 0;
   vocals.syncVolume();
-  assert.equal(created.at(-1).volume, 0);
+  assert.equal(context.gains[1].gain.value, 0);
   vocals.dispose();
-  assert.equal(created.at(-1).paused, true);
+  assert.equal(context.sources[1].stopped, true);
+  assert.equal(vocals.play('sit'), null);
 });
