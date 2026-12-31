@@ -387,6 +387,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
   const [fmDirector, setFmDirector] = useState<RestitutionFmBroadcastDirector<(typeof items)[number]> | null>(null);
   const bronzeSelectionRef = useRef<BronzeSelection<(typeof items)[number]> | null>(null);
   const bronzeRoundRef = useRef(0);
+  const fundingTotalRef = useRef(0);
   const showBronzeRound = (selection: BronzeSelection<(typeof items)[number]>, round: number) => {
     const eligible = selection.eligible.slice(round * 16, (round + 1) * 16);
     const lots = [...eligible, ...selection.ineligible];
@@ -394,29 +395,37 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
     setAuction(lots);
     return lots;
   };
-  const fmStageSelection = (selection: BronzeSelection<(typeof items)[number]>, round: number): BronzeSelection<(typeof items)[number]> => {
-    const eligible = selection.eligible.slice(round * 16, (round + 1) * 16);
+  const fmStageSelection = (selection: BronzeSelection<(typeof items)[number]>, round: number, remainingOnly = false): BronzeSelection<(typeof items)[number]> => {
+    const eligible = selection.eligible.slice(round * 16, (round + 1) * 16)
+      .filter(item => !remainingOnly || (!soldLotIdsRef.current.has(item.price_id) && !cupidCollectedLotIdsRef.current.has(item.price_id)));
     return {
       fundingGoalUSD: selection.fundingGoalUSD, eligible, ineligible: selection.ineligible,
       announcedIds: new Set(), unannouncedIds: new Set(eligible.map(item => item.price_id)),
       collectedIds: new Set(), extractingIds: new Set(),
     };
   };
+  const createFmDirector = (selection: BronzeSelection<(typeof items)[number]>, remainingOnly = false) => {
+    const director = new RestitutionFmBroadcastDirector(fmStageSelection(selection, bronzeRoundRef.current, remainingOnly), {
+      deferEligibilityUntilPlayback: true,
+      initialDelayMs: 1_000,
+      onEvent: event => {
+        if (event.type === 'announcement-request') window.dispatchEvent(new CustomEvent('venus-fm-announcement-request', { detail: { id: event.bronze.price_id } }));
+        if (event.type === 'announcement') window.dispatchEvent(new CustomEvent('venus-fm-announced', { detail: { id: event.bronze.price_id, title: event.bronze.object_name, text: event.announcement.text } }));
+        if (event.type === 'funding-complete') window.dispatchEvent(new Event('venus-fm-complete'));
+      },
+    });
+    if (fundingTotalRef.current > 0) director.updateFunding(fundingTotalRef.current);
+    return director;
+  };
+  const createFmDirectorRef = useRef(createFmDirector);
+  createFmDirectorRef.current = createFmDirector;
   const createBronzeSession = (fundingGoalUSD: number, fmEnabled: boolean) => {
     const selection = createRestitutionFmBronzeSelection(items, { fundingGoalUSD });
     bronzeSelectionRef.current = selection;
     bronzeRoundRef.current = 0;
+    fundingTotalRef.current = 0;
     if (fmEnabled) {
-      const director = new RestitutionFmBroadcastDirector(fmStageSelection(selection, 0), {
-        deferEligibilityUntilPlayback: true,
-        initialDelayMs: 1_000,
-        onEvent: event => {
-          if (event.type === 'announcement-request') window.dispatchEvent(new CustomEvent('venus-fm-announcement-request', { detail: { id: event.bronze.price_id } }));
-          if (event.type === 'announcement') window.dispatchEvent(new CustomEvent('venus-fm-announced', { detail: { id: event.bronze.price_id, title: event.bronze.object_name, text: event.announcement.text } }));
-          if (event.type === 'funding-complete') window.dispatchEvent(new Event('venus-fm-complete'));
-        },
-      });
-      setFmDirector(director);
+      setFmDirector(createFmDirector(selection));
     } else {
       setFmDirector(null);
     }
@@ -440,6 +449,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
     const fundingProgress = (event: Event) => {
       const total = (event as CustomEvent<{ totalProceedsUSD?: number }>).detail?.totalProceedsUSD;
       if (typeof total !== 'number') return;
+      fundingTotalRef.current = total;
       if (bronzeRoundRef.current + 1 < Math.ceil((bronzeSelectionRef.current?.eligible.length ?? 0) / 16) &&
           total >= (bronzeRoundRef.current + 1) * 17145) {
         window.dispatchEvent(new Event('venus-advance-auction-round'));
@@ -463,6 +473,20 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
       disconnect?.();
     };
   }, [fmDirector, preparing]);
+
+  useEffect(() => {
+    const toggle = (event: Event) => {
+      const enabled = Boolean((event as CustomEvent<{ enabled?: boolean }>).detail?.enabled);
+      const selection = bronzeSelectionRef.current;
+      if (!preparing || !selection || enabled === fmSessionEnabled) return;
+      if (enabled) setFmDirector(createFmDirectorRef.current(selection, true));
+      else { fmDirector?.stop(); setFmDirector(null); }
+      setFmSessionEnabled(enabled);
+      window.dispatchEvent(new CustomEvent('venus-fm-mode-changed', { detail: { enabled } }));
+    };
+    window.addEventListener('venus-fm-toggle', toggle);
+    return () => window.removeEventListener('venus-fm-toggle', toggle);
+  }, [preparing, fmSessionEnabled, fmDirector]);
   const soldLotIdsRef = useRef<Set<string>>(new Set());
   const cupidCollectedLotIdsRef = useRef<Set<string>>(new Set());
 

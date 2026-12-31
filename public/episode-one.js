@@ -493,6 +493,15 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
             latestAnnouncedBronzeId = id;
             updateFundPickups?.setValidIds?.(auctionChances.unlockedIds());
         });
+        window.addEventListener('venus-fm-mode-changed', event => {
+            if (!auctionChances) return;
+            const enabled = Boolean(event.detail?.enabled);
+            latestAnnouncedBronzeId = null;
+            if (enabled) auctionChances.lockAll();
+            else auctionChances.unlockAll();
+            targetPanel.hidden = enabled;
+            updateFundPickups?.setValidIds?.(auctionChances.unlockedIds());
+        });
         function maybeAdvanceAuctionRound() {
             if (
                 tutorial.suspended ||
