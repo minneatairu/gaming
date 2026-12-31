@@ -4599,16 +4599,47 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   function windowTrim(points, r = 0.016) {
     trimPath([...points, points[0]], r, '#171b1c');
   }
-  // Small round side mirrors: a domed shell, a chrome bezel and slightly convex glass.
+  // Small round side mirrors: a domed chrome shell and slightly convex glass.
   // Built apart from the bodywork so its curves never bend them and its roof outline never
   // includes them.
   const MIRROR_YAW = 0.16;
   const SIDE_MIRRORS = {
-    bus: { x: 1.03, y: 1.5, z: -1.57, radius: 0.135, depth: 0.078, arm: [[0.86, 1.47, -1.55], [1, 1.5, -1.6]] },
-    keke: { x: 0.72, y: 1.56, z: -0.9, radius: 0.105, depth: 0.064, arm: [[0.46, 1.48, -0.89], [0.68, 1.55, -0.95]] },
+    bus: { x: 1.03, y: 1.5, z: -1.57, radius: 0.135, depth: 0.078, neck: [[0.925, 1.3, -1.54], [0.975, 1.3, -1.56], [1.022, 1.335, -1.625], [1.034, 1.42, -1.672], [1.03, 1.5, -1.662], [1.03, 1.5, -1.62]], foot: 0.04 },
+    keke: { x: 0.72, y: 1.56, z: -0.9, radius: 0.105, depth: 0.064, neck: [[0.485, 1.37, -0.832], [0.55, 1.36, -0.85], [0.66, 1.385, -0.93], [0.715, 1.47, -0.985], [0.72, 1.56, -0.977], [0.72, 1.56, -0.94]], foot: 0.034 },
   };
+  // One polished piece from body to mirror: a flared foot, a slim swan neck, a ball joint.
+  function chromeNeck(points, foot, out) {
+    const spans = points.length - 1, steps = spans * 5, sides = 12, plain = Array(4).fill([0.5, 0.5]);
+    const along = t => {
+      const i = Math.min(spans - 1, Math.floor(t * spans)), f = t * spans - i;
+      const [a, b, c, d] = [-1, 0, 1, 2].map(n => points[C(i + n, 0, spans)]);
+      return b.map((v, n) => v + 0.5 * f * (c[n] - a[n] + f * (2 * a[n] - 5 * v + 4 * c[n] - d[n] + f * (3 * (v - c[n]) + d[n] - a[n]))));
+    };
+    const thickness = t => Math.max(
+      t < 0.1 ? foot : t < 0.14 ? foot * 0.9 : 0,
+      0.0155 - 0.0045 * t + (foot - 0.015) * Math.exp(-Math.max(0, t - 0.14) * 28),
+      0.027 * Math.sqrt(Math.max(0, 1 - ((t - 0.86) / 0.11) ** 2)));
+    const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+    const unit = v => { const l = Math.hypot(...v) || 1; return v.map(n => n / l); };
+    let side = [0, 0, 1], last = null;
+    for (let k = 0; k <= steps; k++) {
+      const t = k / steps, p = along(t), before = along(Math.max(0, t - 0.01)), after = along(Math.min(1, t + 0.01));
+      const way = unit(after.map((v, n) => v - before[n]));
+      const up = unit(cross(way, side));
+      side = unit(cross(up, way));
+      const r = thickness(t), ring = Array.from({ length: sides }, (_, i) => {
+        const a = i * 2 * PI / sides;
+        return p.map((v, n) => v + r * (side[n] * Math.cos(a) + up[n] * Math.sin(a)));
+      });
+      if (last) for (let i = 0; i < sides; i++) {
+        const j = (i + 1) % sides;
+        face([last[i], last[j], ring[j], ring[i]], CHROME, 21, plain, out);
+      }
+      last = ring;
+    }
+  }
   function* sideMirrors(type) {
-    const out = [], count = 24, { x, y, z, radius, depth, arm } = SIDE_MIRRORS[type];
+    const out = [], count = 24, { x, y, z, radius, depth, neck, foot } = SIDE_MIRRORS[type];
     for (const s of [-1, 1]) {
       const yaw = -s * MIRROR_YAW;
       const at = (a, b, c) => [s * x + a * Math.cos(yaw) + c * Math.sin(yaw), y + b, z - a * Math.sin(yaw) + c * Math.cos(yaw)];
@@ -4618,18 +4649,18 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
         for (let k = 1; k < profile.length; k++) for (let i = 0; i < count; i++) {
           const [[r0, c0], [r1, c1]] = [profile[k - 1], profile[k]];
           const cells = r0 ? [[r0, c0, i], [r0, c0, i + 1], [r1, c1, i + 1], [r1, c1, i]] : [[0, c0, 0], [r1, c1, i + 1], [r1, c1, i]];
-          if (uv) cells.reverse();
+          if (r0 < r1 && c1 > 0) cells.reverse();
           face(cells.map(([r, c, n]) => at(...spot(r, n), c * depth)), color, material, uv && cells.map(([r, , n]) => uv(...spot(r, n))), out);
         }
       };
-      turn([[0, -1], [0.42, -0.92], [0.78, -0.66], [0.98, -0.24], [1, 0]], '#252a2a', 7);
-      turn([[1, 0], [0.97, 0.16]], '#c2ccce', 6);
-      turn([[0.97, 0.16], [0.89, 0.16]], '#d6dfe2', 6);
+      const plain = () => [0.5, 0.5];
+      turn([[0, -1], [0.42, -0.92], [0.78, -0.66], [0.98, -0.24], [1, 0]], CHROME, 21, plain);
+      turn([[1, 0], [0.97, 0.16], [0.89, 0.16]], CHROME, 21, plain);
       turn([[0.89, 0.16], [0.89, 0.09]], '#9ea8ab', 6);
       // Texture coordinates above one mark the glass as the part that can show Venus.
       turn([[0, 0.145], [0.46, 0.128], [0.886, 0.09]], '#e2e8ec', 21,
         (a, b) => [1.5 + a / radius / 1.8, 1.5 + b / radius / 1.8]);
-      rod([s * arm[0][0], ...arm[0].slice(1)], [s * arm[1][0], ...arm[1].slice(1)], 0.018, darkSteel, out, 8);
+      chromeNeck(neck.map(([a, b, c]) => [s * a, b, c]), foot, out);
     }
     return yield* smoothVehicle(out);
   }
