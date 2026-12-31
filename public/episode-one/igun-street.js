@@ -12,7 +12,7 @@ import { createSignLight, letterTotals, PATCHES, ROWS as SIGN_ROWS, signLight, s
 import { CURTAIN_SPANS, CURTAIN_STYLES, curtainQuads, curtainWear, swingCurtain } from './keke-curtains.js?v=straight-curtains-v1';
 import { createLivingLamps, lampRuns, shadeColor } from './living-lamps.js?v=living-light-v1';
 import { BULB_BINS, bulbLight, bulbShader, bulbSwing, bulbTable, hangBulb, roomShader, swing } from './room-light.js?v=sign-light-v1';
-import { createGlare, GLARE_SIZE, paintGlare, roadStreaks } from './glare.js?v=damp-road-v1';
+import { createGlare, GLARE_SIZE, paintGlare, roadStreaks } from './glare.js?v=real-lamps-v1';
 import { ARCH_END, ARCH_START, CANOPY_BACK, CANOPY_FRONT, canopyArc, canopyHem, canopySection, canopySide } from './keke-canopy.js?v=keke-canopy-v1';
 import {
   HEEL_IMPRINT_ATLAS_SIZE,
@@ -365,7 +365,7 @@ if(mode==5){vec2 q=uv*2.-1.;float a=c.r>.5?pow(max(0.,1.-dot(q,q)),1.65):(1.-smo
  float core=pow(downCos,isNeon?2.2:isStall?3.4:4.4);
  float spill=pow(downCos,isNeon?1.15:isStall?1.65:2.0);
  float falloff=(isNeon?17.5/(dd+3.0):isStall?11.5/(dd+2.0):48./(dd+5.8))*env;
- float pool=(core*(isNeon?1.75:1.35)+spill*(isNeon?.95:.52))*falloff*c.a*street;
+ float pool=(core*(isNeon?1.75:isStall?1.35:1.75)+spill*(isNeon?.95:isStall?.52:.62))*falloff*c.a*street;
  float edge=max(abs(surface.x)/92.,max((surface.z-151.)/64.,(-30.-surface.z)/64.));
  float perim=1.-smoothstep(.76,1.36,edge);
  vec2 gCell=floor(tileAxes(surface.xz)/max(tiles,.001));
@@ -402,7 +402,8 @@ if(mode==5){vec2 q=uv*2.-1.;float a=c.r>.5?pow(max(0.,1.-dot(q,q)),1.65):(1.-smo
  float camFade=smoothstep(.45,1.9,surfaceDepth);
  float farSoft=mix(1.,.64,smoothstep(18.,56.,surfaceDepth));
  float mist=.92+.08*texture2D(weatherMap,surface.xz*.20+vec2(windTime*.012,surface.y*.28)).g;
- float a=c.a*street*radial*entry*along*floorFade*camFade*farSoft*mist*vis;
+ float a=c.a*street*radial*entry*along*floorFade*camFade*farSoft*mist*vis*.34;
+ // Clean night air barely shows a beam: this is only the dust in it.
  if(a<.0002)discard;
  vec3 coneCol=min(mix(vec3(1.,.95,.78),c.rgb,smoothstep(0.,.55,t)),vec3(1.));
  gl_FragColor=vec4(coneCol,clamp(a,0.,.32));return;

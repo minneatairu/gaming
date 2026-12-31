@@ -14,7 +14,7 @@ test('every light smears at the same tilt', () => {
   const quads = setup()([lamp('a', 10), lamp('b', 30, { k: 2, d: [0, -1] }), lamp('c', 20, { k: 4 })]);
   // Headlamp bursts are square and turned their own way; only the long streaks share the tilt.
   const tilts = quads.filter(({ points: [a, b, c] }) => Math.hypot(b[0] - a[0], b[1] - a[1]) > 2 * Math.hypot(c[0] - b[0], c[1] - b[1])).map(({ points: [a, b] }) => Math.atan2(b[1] - a[1], b[0] - a[0]));
-  assert.equal(tilts.length, 4);
+  assert.equal(tilts.length, 3);
   for (const tilt of tilts) assert.ok(Math.abs(tilt - tilts[0]) < 1e-9);
 });
 
@@ -47,7 +47,7 @@ test('a hidden light fades out, a dead one has no glare, and the setting turns i
   open = true;
   assert.equal(run([lamp('b', 12, { w: 0 }), lamp('c', -12)]).length, 0);
   assert.equal(run([lamp('d', 12)], { level: 0 }).length, 0);
-  assert.ok(run(Array.from({ length: 200 }, (_, i) => lamp(`n${i}`, 10 + i * .2))).length <= 44 * 3);
+  assert.ok(run(Array.from({ length: 200 }, (_, i) => lamp(`n${i}`, 10 + i * .2))).length <= 44 * 4);
 });
 
 test('road streaks run in line with the eye, short of the light, and only for lights in view', () => {
@@ -72,4 +72,13 @@ test('turning the glare off leaves the road its reflections', () => {
   const update = createGlare({ face() {}, inView: () => true });
   assert.equal(update([lamp('a', 12)], { ...view, level: 0 }).length, 0);
   assert.equal(update.lit.length, 1);
+});
+
+test('a flare holds its angle as she walks by, and only reaches or shrinks', () => {
+  const run = setup(), shapes = z => run([lamp('a', 14, { p: [4, 3, 14] })], { cam: { ...view.cam, z } })
+    .map(({ points: [a, b] }) => [Math.atan2(b[1] - a[1], b[0] - a[0]), Math.hypot(b[0] - a[0], b[1] - a[1])]);
+  const from = shapes(0), to = shapes(3), again = shapes(3);
+  assert.ok(from.length === 4 && to.every(([angle], i) => Math.abs(angle - from[i][0]) < 1e-9));
+  assert.ok(to.some(([, size], i) => Math.abs(size - from[i][1]) > .01));
+  assert.deepEqual(again, to, 'standing still, it is still');
 });

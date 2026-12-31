@@ -1,5 +1,7 @@
-// Lights at night as an astigmatic eye sees them: every one smeared into a long thin streak at
-// the same tilt, with a soft halo and a faint double. The glare belongs to the eye rather than
+// Lights at night as the eye really meets them: too bright to look at, so each is a blown-out point
+// in a soft glow, with a few faint, uneven rays that keep the same angle whatever the head does.
+// What changes is how far they reach: they glint as the eye moves and shrink as something crosses
+// the light. The glare belongs to the eye rather than
 // the street, so it lies over whatever is in front of it, but only while the light itself is in
 // view. All of it is one small texture on one mesh, with no screen-wide pass.
 export const GLARE_TILT = 58 * Math.PI / 180;
@@ -8,9 +10,9 @@ const MAX_LIGHTS = 44, REACH = 85;
 const clamp = (n, a = 0, b = 1) => Math.min(b, Math.max(a, n));
 
 // Where each picture sits in the texture, in pixels: x, y, width, height.
-const CELLS = { streak: [0, 0, 512, 128], halo: [0, 128, 128, 128], tail: [128, 128, 128, 128], burst: [[0, 256, 256, 256], [256, 256, 256, 256]] };
+const CELLS = { streak: [0, 0, 512, 128], halo: [0, 128, 128, 128], tail: [128, 128, 128, 128], rays: [[256, 128, 128, 128], [384, 128, 128, 128]], burst: [[0, 256, 256, 256], [256, 256, 256, 256]] };
 const uvOf = ([x, y, w, h]) => [[x, y], [x + w, y], [x + w, y + h], [x, y + h]].map(point => point.map(n => n / GLARE_SIZE));
-const STREAK_UV = uvOf(CELLS.streak), HALO_UV = uvOf(CELLS.halo), TAIL_UV = uvOf(CELLS.tail), BURST_UVS = CELLS.burst.map(uvOf);
+const STREAK_UV = uvOf(CELLS.streak), HALO_UV = uvOf(CELLS.halo), TAIL_UV = uvOf(CELLS.tail), BURST_UVS = CELLS.burst.map(uvOf), RAY_UVS = CELLS.rays.map(uvOf);
 
 function ray(g, angle, reach, width, strength, stops) {
   g.save();
@@ -47,8 +49,8 @@ export function paintGlare(g) {
       for (const half of [0, Math.PI]) ray(g, half + degrees * Math.PI / 180, length, width, strength, [[0, 1], [.24, .34], [.6, .08], [1, 0]]);
     }
   });
-  // The halo: a soft bloom with the faint ring that damp night air and tired eyes add.
-  glow(g, CELLS.halo, [[0, .85], [.06, .52], [.16, .24], [.34, .10], [.52, .055], [.62, .075], [.70, .05], [.86, .012], [1, 0]]);
+  // The glow: white-hot in the middle and gone long before any edge could show.
+  glow(g, CELLS.halo, [[0, 1], [.045, .9], [.09, .46], [.16, .24], [.27, .125], [.42, .058], [.6, .023], [.8, .006], [1, 0]]);
   // A tail lamp only glows: red light behind a dull lens has no point sharp enough for rays.
   glow(g, CELLS.tail, [[0, .8], [.1, .62], [.24, .3], [.44, .11], [.7, .028], [1, 0]]);
   // A headlamp aimed at the eye: a blown-out centre, a wide veil, and a crowd of hair-fine rays
@@ -66,6 +68,15 @@ export function paintGlare(g) {
       }
     });
   });
+  // A street lamp's rays, in two sparse handfuls so that some can glint while others fade.
+  let seed = 11;
+  const random = () => { seed = seed * 16807 % 2147483647; return seed / 2147483647; };
+  CELLS.rays.forEach((cell, n) => inCell(g, cell, () => {
+    for (let i = 0; i < 9; i++) {
+      const angle = (i + n * .5 + (random() - .5) * .8) / 9 * Math.PI * 2;
+      ray(g, angle, 19 + 43 * random() ** 1.6, .6 + random() * .6, .22 + .5 * random(), [[0, .6], [.18, .6], [.5, .2], [1, 0]]);
+    }
+  }));
 }
 
 // How one light smears: half-length of its streak, and how strong, at a distance. Glare is an
@@ -163,7 +174,7 @@ export function createGlare({ face, inView }) {
         face([point(-1, 1), point(1, 1), point(1, -1), point(-1, -1)], color, alpha, uv, out);
       };
       const vehicle = light.k === 2 || light.k === 3;
-      quad(length, length / 4, GLARE_TILT, 0, STREAK_UV, shown * (light.k === 2 ? .42 : vehicle ? .22 : 1));
+      quad(length, length / 4, GLARE_TILT, 0, STREAK_UV, shown * (light.k === 2 ? .42 : vehicle ? .22 : light.k === 0 ? .15 : .5));
       if (light.k === 2) {
         // Each lamp keeps its own pattern of rays.
         let own = 0;
@@ -171,8 +182,11 @@ export function createGlare({ face, inView }) {
         quad(spread, spread, own * .63, 0, BURST_UVS[own % 2], shown);
       } else if (light.k === 3) quad(spread, spread, 0, 0, TAIL_UV, shown);
       else if (light.k === 0) {
-        quad(length * .8, length / 5, GLARE_TILT, length * .075, STREAK_UV, shown * .3);
-        quad(spread, spread, 0, 0, HALO_UV, shown * .55);
+        quad(spread * 1.7, spread * 1.7, 0, 0, HALO_UV, shown * .9);
+        // Moving the head brings different rays up, by where the light stands to it: nothing here runs on a clock.
+        const bearing = Math.atan2(to[0], to[2]) * 26 + distance * 2.3, clear = .45 + .55 * sight.amount;
+        const glint = [.8 + .2 * Math.sin(bearing), .8 + .2 * Math.sin(bearing * 1.37 + 2)];
+        glint.forEach((g, n) => quad(spread * 1.35 * g * clear, spread * 1.35 * g * clear, 0, 0, RAY_UVS[n], shown * .5 * g));
       }
     });
     for (const id of seen.keys()) if (!kept.has(id)) seen.delete(id);
