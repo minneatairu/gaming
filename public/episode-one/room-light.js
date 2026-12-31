@@ -44,7 +44,7 @@ export function bulbTable(bulbs) {
     for (let bin = 0; bin < BULB_BINS; bin++) {
       const z = (bin + .5) / 4;
       const near = side.reduce((best, bulb) => Math.abs(bulb[2] - z) < Math.abs(best[2] - z) ? bulb : best);
-      out.set([Math.floor(near[2]), Math.round(near[2] % 1 * 255), Math.round(near[1] * 50), Math.round(near.seed * 255)], (row * BULB_BINS + bin) * 4);
+      out.set([Math.floor(near[2]), Math.round(near[2] % 1 * 255), Math.round(near[1] * 50), Math.round(near.seed * 127) + (near.dim < 1 ? 128 : 0)], (row * BULB_BINS + bin) * 4);
     }
   }
   return out;
@@ -53,12 +53,12 @@ export function bulbTable(bulbs) {
 export const bulbLight = `if((architecture||plain)&&street>.001&&abs(surface.x)>4.5){
  vec4 row=texture2D(bulbMap,vec2(surface.z/128.,surface.x>0.?.75:.25))*255.;
  if(row.b>1.){
-  float seed=row.a/255.,gust=.5+.5*sin(windTime*.23+seed*5.1);
+  bool low=row.a>127.5;float seed=(row.a-(low?128.:0.))/127.,gust=.5+.5*sin(windTime*.23+seed*5.1);
   vec3 bulb=vec3(sign(surface.x)*BULB_X+(sin(windTime*2.1+seed*9.)*.05+.03)*gust,row.b/50.,row.r+row.g/255.+sin(windTime*1.7+seed*4.)*.035*gust);
   vec3 d=surface-bulb;float dd=dot(d,d);
   if(dd<32.){
    vec3 L=-d*inversesqrt(max(dd,.001));
-   float k=street*10.5/(dd+.55)*(1.-dd/32.)*(mode==3?.46:1.-smoothstep(.45,.85,d.y));
+   float k=street*(low?.4:1.)*10.5/(dd+.55)*(1.-dd/32.)*(mode==3?.46:1.-smoothstep(.45,.85,d.y));
    float nd=max(dot(nn,L),0.);if(mode==3)nd=max(nd,-.42*dot(nn,L));
    archDirect+=vec3(1.,.76,.42)*k*1.45*(.12+.88*nd);
    if(plain)light+=vec3(1.,.76,.42)*k*.42*(.30+.70*nd);

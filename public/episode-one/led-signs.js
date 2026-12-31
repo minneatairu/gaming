@@ -344,9 +344,11 @@ export const ledPanelShader = `
  float resolved=smoothstep(1.8,4.6,projected*max(.2,facing));
  float lit=max(led.r,max(led.g,led.b));
  float core=1.-smoothstep(.26,.45,dist),glow=exp(-dist*dist*5.);
- vec3 hotCore=mix(led,vec3(1.,.98,.95),(1.-smoothstep(.0,.30,dist))*.30*smoothstep(.45,.95,lit));
- vec3 near=(hotCore*core*1.75+led*glow*.75)*health+bleed*.26;
- vec3 far=soft*.92+soft*soft*.35+bleed*.14;
+ // White-hot in the middle, with the colour gathering round the rim of each bulb.
+ vec3 hotCore=mix(led*mix(vec3(1.),led,.35),vec3(1.,.99,.97),(1.-smoothstep(.02,.27,dist))*.74*smoothstep(.45,.95,lit));
+ vec3 near=(hotCore*core*1.75+led*glow*.75)*health+bleed*.42;
+ float strong=smoothstep(.55,1.,max(soft.r,max(soft.g,soft.b)));
+ vec3 far=mix(soft,vec3(1.),strong*.24)*1.05+soft*soft*.35+bleed*.24;
  vec3 emit=mix(far,near,resolved)*power*(.98+.02*sin(windTime*23.+surface.z*1.7));
  // Black panel, unlit bulbs just showing, the border's step down to the lettering, and dust on the glass.
  float shade=border?1.:.25+.75*smoothstep(0.,1.6,inward);
