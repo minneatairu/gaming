@@ -18,7 +18,7 @@ export default function SceneControls() {
         <input type="checkbox" role="switch" aria-label={`Restitution FM ${fmEnabled ? 'on' : 'off'}`}
           checked={fmEnabled} onChange={event => {
             const enabled = event.target.checked;
-            savePreferences({ ...readPreferences(), restitutionFm: enabled });
+            savePreferences({ ...readPreferences(), fmGameplay: enabled });
             window.dispatchEvent(new CustomEvent('venus-fm-toggle', { detail: { enabled } }));
           }} />
       </label>

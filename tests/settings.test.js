@@ -46,3 +46,11 @@ test('master scales each channel independently', () => {
   assert.equal(volume(settings, 'effects'), 0);
   assert.equal(volume(settings, 'music'), 0.5);
 });
+
+test('Restitution FM starts off even when an earlier version saved it on', () => {
+  const { readPreferences } = preferences({
+    getItem: () => JSON.stringify({ restitutionFm: true, music: 40 }),
+  });
+  assert.equal(readPreferences().fmGameplay, false);
+  assert.equal(readPreferences().music, 40);
+});

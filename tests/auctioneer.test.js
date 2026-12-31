@@ -89,7 +89,7 @@ test('migration is stable, derives only from source fields and preserves archive
   assert.throws(() => normalize({ ...items[0], currency: 'XYZ' }), /Unknown currency/);
 });
 
-test('the HUD caption omits the price while the HUD panel, catalogue and pickup payload retain it', () => {
+test('the HUD caption omits the price while the catalogue and pickup payload retain it', () => {
   const React = require('react');
   const { renderToStaticMarkup } = require('react-dom/server');
   const css = { default: { subtitle: 'subtitle' } };
@@ -106,6 +106,7 @@ test('the HUD caption omits the price while the HUD panel, catalogue and pickup 
       './catalogue.module.css': () => css,
       '../one/restitutionFmBronzeSelection': () => ({ createCatalogueRestitutionFmSelection: () => ({ eligible: [], ineligible: [] }) }),
       './useAuctioneer': () => ({ useAuctioneer: () => ({ playing: true, captions: true, active }) }),
+      './RestitutionFmPlayer': () => ({ default: () => null }),
       './radioHistory': () => renderModule('app/one/radioHistory.ts'),
       './restitutionFmScript': () => ({ bronzeAnnouncementScript: () => '' }),
       '../../public/episode-one/preferences': () => renderModule('public/episode-one/preferences.js'),
@@ -128,7 +129,8 @@ test('the HUD caption omits the price while the HUD panel, catalogue and pickup 
     const html = renderToStaticMarkup(React.createElement(hud.AuctionContext.Provider,
       { value: [item] }, React.createElement(hud.default)));
     assert.ok(html.includes('aria-live="polite">' + item.object_name + '.</p>'));
-    assert.ok(html.includes('<span>' + prices.auctionPrice(item) + '</span>'));
+    assert.match(html, /<aside class="auction-item" hidden=""/);
+    assert.doesNotMatch(html, /Restitution FM item|Next item/);
     const payload = html.match(/data-pickups="([^"]+)"/)[1].replaceAll('&quot;', '"').replaceAll('&amp;', '&').replaceAll('&#x27;', "'");
     assert.deepEqual(JSON.parse(payload), [prices.pickup(item)]);
   }

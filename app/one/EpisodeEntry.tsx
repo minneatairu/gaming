@@ -132,7 +132,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!preparing || preparedScene.current) return;
-    const baseUrl = '/episode-one.js?v=tutorial-settings-walk-v1';
+    const baseUrl = '/episode-one.js?v=fm-default-off-v1';
     const baseBackoffMs = [1200, 2600, 5000, 9000, 14000];
     const rateLimitBackoffMs = [3000, 6000, 10000, 15000, 20000];
 
@@ -601,7 +601,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
     }
     soldLotIdsRef.current.clear();
     cupidCollectedLotIdsRef.current.clear();
-    const enabled = readPreferences().restitutionFm;
+    const enabled = readPreferences().fmGameplay;
     setFmSessionEnabled(enabled);
     createBronzeSession(restoredMission?.fundingTargetUSD ?? 17145, enabled);
     setPreparing(true);
@@ -698,7 +698,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
         cupidCollectedLotIdsRef.current.clear();
         setMission(nextMission);
         setSupporters(Number.isSafeInteger(data.fund) && data.fund >= 0 ? data.fund : null);
-        const enabled = readPreferences().restitutionFm;
+        const enabled = readPreferences().fmGameplay;
         setFmSessionEnabled(enabled);
         createBronzeSession(nextMission.fundingTargetUSD, enabled);
         briefingStartedRef.current = false;

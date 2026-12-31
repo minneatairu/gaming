@@ -51,7 +51,7 @@ export default function GameSettings({ titleOnly = false }: { titleOnly?: boolea
     return () => window.removeEventListener('venus-walking-style-change', sync);
   }, [titleOnly]);
   useEffect(() => {
-    const sync = () => setFmEnabled(readPreferences().restitutionFm);
+    const sync = () => setFmEnabled(readPreferences().fmGameplay);
     sync();
     window.addEventListener('venus-fm-toggle', sync);
     return () => window.removeEventListener('venus-fm-toggle', sync);
@@ -133,11 +133,11 @@ export default function GameSettings({ titleOnly = false }: { titleOnly?: boolea
         </MenuPanel>
         {titleOnly && <MenuPanel id="SETTINGS" prefix={prefix} hidden={titleSection !== 'SETTINGS'}>
           <label className="setting-row">Restitution FM gameplay
-            <input type="checkbox" role="switch" name="restitutionFm" checked={fmEnabled}
+            <input type="checkbox" role="switch" name="fmGameplay" checked={fmEnabled}
               onChange={event => {
                 const enabled = event.target.checked;
                 setFmEnabled(enabled);
-                savePreferences({ ...readPreferences(), restitutionFm: enabled });
+                savePreferences({ ...readPreferences(), fmGameplay: enabled });
                 window.dispatchEvent(new CustomEvent('venus-fm-toggle', { detail: { enabled } }));
               }} />
           </label>

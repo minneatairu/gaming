@@ -53,7 +53,7 @@ test('switching FM during a session preserves collected objects and remaining ch
 test('FM is off by default and the new speech endpoint is requested only in FM reads', () => {
   const preferences = fs.readFileSync('public/episode-one/preferences.js', 'utf8');
   const audio = fs.readFileSync('app/auctioneer/useAuctioneer.ts', 'utf8');
-  assert.match(preferences, /restitutionFm:\s*false/);
+  assert.match(preferences, /fmGameplay:\s*false/);
   assert.match(audio, /request\.fm\s*\? await fetch\('\/api\/restitution-fm-speech'/);
   assert.match(audio, /: await fetch\('\/api\/auctioneer\?id='/);
 });

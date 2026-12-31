@@ -1,13 +1,12 @@
 'use client';
 
-import GameButton from '@/components/GameButton';
 import { createPortal } from 'react-dom';
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { cacheFmClip, hasCachedFmClip, useAuctioneer } from '../auctioneer/useAuctioneer';
 import s from '../auctioneer/catalogue.module.css';
 import catalogue from '../auctioneer/items.json';
 
-import { auctionPrice, pickup } from '../auctioneer/proceeds';
+import { pickup } from '../auctioneer/proceeds';
 import RestitutionRadioHud from './RestitutionRadioHud';
 import RestitutionFmPlayer, { type FmTrack } from './RestitutionFmPlayer';
 import { bronzeAnnouncementScript } from './restitutionFmScript';
@@ -47,9 +46,10 @@ export default function AuctionItem() {
     tutorialAnnouncement.current = null;
     if (request) window.dispatchEvent(new CustomEvent('venus-tutorial-announcement-ended', { detail: request }));
   };
-  const { player, setPlaying, playing, active, captions, loading, error, read, stop, analyser, muted } =
+  const { player, setPlaying, playing, active, captions, error, read, stop, analyser, muted } =
     useAuctioneer(announcementEnded, { enableOutdoorPa: true });
   const nepaResumeIdRef = useRef<string | null>(null);
+  const collectedIdsRef = useRef(new Set<string>());
   const activeRef = useRef(active);
   const pausedRef = useRef(paused);
   const nepaOutageRef = useRef(nepaOutage);
@@ -168,6 +168,7 @@ export default function AuctionItem() {
 
   useEffect(() => {
     setIndex(0);
+    collectedIdsRef.current.clear();
     setCupidOwnedIds([]);
     nepaResumeIdRef.current = null;
     resetFmPlayer();
@@ -226,6 +227,21 @@ export default function AuctionItem() {
         }
       }
     };
+    // Keep the current item, which drives the proximity cue, on an uncollected Bronze.
+    const skipCollected = (id: string) => {
+      collectedIdsRef.current.add(id);
+      setIndex(current => {
+        for (let step = 0; step < items.length; step++) {
+          const next = (current + step) % items.length;
+          if (!collectedIdsRef.current.has(items[next].price_id)) return next;
+        }
+        return current;
+      });
+    };
+    const handleVenusCollected = (event: Event) => {
+      const id = (event as CustomEvent<{ id?: string }>).detail?.id;
+      if (id) skipCollected(id);
+    };
     const handleCupidCollected = (event: Event) => {
       const detail = (event as CustomEvent<{ id?: string }>).detail;
       const collectedId = detail?.id;
@@ -237,19 +253,13 @@ export default function AuctionItem() {
       if (active === collectedId) {
         stop?.();
       }
-      setIndex(current => {
-        if (!items.length || items[current]?.price_id !== collectedId) return current;
-        for (let step = 1; step < items.length; step++) {
-          const nextIdx = (current + step) % items.length;
-          if (items[nextIdx]?.price_id !== collectedId) return nextIdx;
-        }
-        return current;
-      });
+      skipCollected(collectedId);
     };
     const handleRoundAdvanced = () => {
       nepaResumeIdRef.current = null;
       stop?.();
       setCupidOwnedIds([]);
+      collectedIdsRef.current.clear();
       setIndex(0);
       resetFmPlayer();
     };
@@ -261,6 +271,8 @@ export default function AuctionItem() {
     window.addEventListener('venus-info-modal-close', handleModalClose);
     window.addEventListener('venus-power-change', handlePowerChange);
     window.addEventListener('venus-cupid-bronze-collected', handleCupidCollected);
+    window.addEventListener('bbl-fund-pickup', handleVenusCollected);
+    window.addEventListener('venus-rb2-extraction-departed', handleVenusCollected);
     const handleChapterIntro = () => {
       nepaResumeIdRef.current = null;
       stop?.();
@@ -275,6 +287,8 @@ export default function AuctionItem() {
       window.removeEventListener('venus-info-modal-close', handleModalClose);
       window.removeEventListener('venus-power-change', handlePowerChange);
       window.removeEventListener('venus-cupid-bronze-collected', handleCupidCollected);
+      window.removeEventListener('bbl-fund-pickup', handleVenusCollected);
+      window.removeEventListener('venus-rb2-extraction-departed', handleVenusCollected);
       window.removeEventListener('venus-chapter-intro', handleChapterIntro);
       window.removeEventListener('venus-auction-round-advanced', handleRoundAdvanced);
     };
@@ -353,17 +367,6 @@ export default function AuctionItem() {
   const item = items[safeIndex];
   const inCupidPossession = cupidOwnedIds.includes(item.price_id);
 
-  function move(step: number) {
-    nepaResumeIdRef.current = null;
-    stop?.();
-    setIndex(i => (i + step + items.length) % items.length);
-  }
-  function listen() {
-    if (nepaOutage || inCupidPossession) return;
-    nepaResumeIdRef.current = null;
-    read?.(item.price_id);
-  }
-
   const showCaption = captions && playing && !nepaOutage && active === item.price_id;
 
   return (
@@ -376,40 +379,15 @@ export default function AuctionItem() {
       {showCaption && (
         <p data-auction-caption="" className={s.subtitle} aria-live="polite">{item.object_name}.</p>
       )}
-      <aside className="auction-item" data-tutorial-hud="auction"
+      {/* Hidden data bridge: the game script reads the current round from here. */}
+      <aside className="auction-item" hidden
         data-radio-playing={playing && !paused && !nepaOutage && !gameOver}
         data-radio-replay={fmEnabled && fmReplaying}
         data-announcing={playing && !nepaOutage && !inCupidPossession ? active : ''}
         data-current-id={fmEnabled ? '' : item?.price_id ?? ''}
         data-pickups={JSON.stringify(items.map(pickup))}
         data-eligible-ids={JSON.stringify(eligibleIds)}
-        aria-label="Restitution FM item">
-        <div className="auction-nav">
-          <span>Restitution FM item</span>
-          <GameButton size="icon" type="button" disabled={inCupidPossession}
-            aria-label={inCupidPossession ? 'In CUPID possession' : active ? 'Stop Restitution FM' : 'Listen to this item'}
-            title={inCupidPossession ? 'In CUPID possession' : nepaOutage ? 'Off air (NEPA outage)' : active ? 'Stop' : 'Listen'} onClick={listen}>
-            {loading ? '…' : <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
-              <path d={active ? 'M2 2H14V14H2Z' : 'M3 1L15 8L3 15Z'} />
-            </svg>}
-          </GameButton>
-          <GameButton size="icon" type="button" aria-label="Previous item" onClick={() => move(-1)}>
-            <svg width="9" height="11" viewBox="0 0 10 12" aria-hidden="true"><path d="M8 1.5L1.5 6L8 10.5V1.5Z" fill="currentColor" /></svg>
-          </GameButton>
-          <span>{safeIndex + 1} / {items.length}</span>
-          <GameButton size="icon" type="button" aria-label="Next item" onClick={() => move(1)}>
-            <svg width="9" height="11" viewBox="0 0 10 12" aria-hidden="true"><path d="M2 1.5L8.5 6L2 10.5V1.5Z" fill="currentColor" /></svg>
-          </GameButton>
-        </div>
-        <div aria-live="polite" aria-atomic="true">
-          <strong style={showCaption ? { visibility: 'hidden' } : undefined}>{item.object_name}</strong>
-          <div className="auction-price">
-            <span>{inCupidPossession ? 'In CUPID possession' : item.year}</span>
-            <span>{auctionPrice(item)}</span>
-          </div>
-        </div>
-        {error && <p role="alert">{error}</p>}
-      </aside>
+      />
       {radioHost && createPortal(<RestitutionRadioHud
         analyser={powerReaction.analyser ?? analyser ?? null}
         speaking={Boolean(((playing && !muted) || powerReaction.playing) && !nepaOutage && !paused && !gameOver)}
