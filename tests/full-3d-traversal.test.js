@@ -195,7 +195,7 @@ test('biped Venus walks on 2nd-floor veranda balconies, bumps ceilings underneat
   assert.ok(motion.footHeight() > eaveFoot + 0.25, 'walking toward gable ridge should follow pitched roof height');
 });
 
-test('universal ledge mantling pulls Venus up onto elevated balconies and rooftops via G or airborne jump', () => {
+test('universal ledge mantling pulls Venus up onto elevated balconies and rooftops only when G is pressed', () => {
   const solidBoxes = [
     // Elevated terrace/balcony block from x=2.0..6.0, z=-2..2, height = 1.65m
     { box: [2.0, 0, -2.0, 6.0, 1.65, 2.0], walkableTop: true, material: 'step' },
@@ -219,27 +219,46 @@ test('universal ledge mantling pulls Venus up onto elevated balconies and roofto
   assert.ok(manual.player.x >= 2.0, `Venus should finish on top of the ledge, got x=${manual.player.x}`);
   assert.ok(Math.abs(manual.motion.footHeight() - 1.65) < 0.05, `Venus should stand at ledge top 1.65m, got ${manual.motion.footHeight()}`);
 
-  // B. Airborne auto-mantle when double-jumping and steering forward into a 3.85m rooftop edge
-  const higherSolids = [
-    { box: [2.0, 0, -2.0, 6.0, 3.85, 2.0], walkableTop: true, material: 'tin_roof' },
-  ];
-  const auto = createPlayerHarness({ solidBoxes: higherSolids });
-  auto.player.x = 1.15;
-  auto.player.z = 0;
-  auto.player.a = Math.PI / 2;
-  auto.motion.setOrbitYaw(Math.PI / 2);
+  // B. Double-jumping and steering into a 3.85m rooftop edge
+  const jumpAtRoof = pressAt => {
+    const { player, motion } = createPlayerHarness({ solidBoxes: [
+      { box: [2.0, 0, -2.0, 6.0, 3.85, 2.0], walkableTop: true, material: 'tin_roof' },
+    ] });
+    player.x = 1.15;
+    player.z = 0;
+    player.a = Math.PI / 2;
+    motion.setOrbitYaw(Math.PI / 2);
+    let climbed = false;
+    stepFrames(motion, 120, 1 / 60, i => {
+      if (motion.climbing) climbed = true;
+      return { held: new Set(['forward']), jump: i === 0 || i === 18, mantle: i === pressAt };
+    });
+    return { climbed, x: player.x, foot: motion.footHeight() };
+  };
+  const untouched = jumpAtRoof(-1);
+  assert.equal(untouched.climbed, false, 'steering into a ledge never climbs by itself');
+  assert.ok(untouched.x < 2 && untouched.foot < .05, 'she drops back to the street');
+  for (const pressAt of [22, 30, 38]) {
+    const pressed = jumpAtRoof(pressAt);
+    assert.ok(pressed.climbed, `G in the air grabs the ledge (frame ${pressAt})`);
+    assert.ok(pressed.x >= 2 && Math.abs(pressed.foot - 3.85) < .05, `and pulls her onto the roof (${pressed.x}, ${pressed.foot})`);
+  }
+});
 
-  let triggeredAutoMantle = false;
-  stepFrames(auto.motion, 120, 1 / 60, (i) => {
-    if (auto.motion.climbing?.kind === 'ledge') triggeredAutoMantle = true;
-    return {
-      held: new Set(['forward']),
-      jump: i === 0 || i === 18,
-    };
+test('a climb press that finds nothing expires instead of grabbing a later ledge', () => {
+  const { player, motion } = createPlayerHarness({ solidBoxes: [
+    { box: [6.0, 0, -2.0, 9.0, 1.2, 2.0], walkableTop: true, material: 'step' },
+  ] });
+  player.x = 0;
+  player.z = 0;
+  player.a = Math.PI / 2;
+  motion.setOrbitYaw(Math.PI / 2);
+  let climbed = false;
+  stepFrames(motion, 240, 1 / 60, i => {
+    if (motion.climbing) climbed = true;
+    return { held: new Set(['forward']), jump: i === 0, mantle: i === 3 };
   });
-  assert.equal(triggeredAutoMantle, true, 'jumping toward a high rooftop ledge should trigger airborne auto-mantle');
-  assert.ok(auto.player.x >= 2.0 && Math.abs(auto.motion.footHeight() - 3.85) < 0.05,
-    `airborne auto-mantle should land Venus on the 3.85m roof, got x=${auto.player.x}, foot=${auto.motion.footHeight()}`);
+  assert.equal(climbed, false);
 });
 
 test('worldBounds keeps Venus inside Igùn Street while allowing elevated traversal', () => {
