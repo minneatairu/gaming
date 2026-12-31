@@ -214,7 +214,7 @@ test('universal ledge mantling pulls Venus up onto elevated balconies and roofto
   stepFrames(manual.motion, 1, 1 / 60, { mantle: true });
   assert.equal(manual.motion.climbing?.kind, 'ledge', 'pressing G near a ledge should start a ledge mantle');
 
-  stepFrames(manual.motion, 45);
+  stepFrames(manual.motion, 90);
   assert.equal(manual.motion.climbing, null, 'ledge mantle should complete cleanly');
   assert.ok(manual.player.x >= 2.0, `Venus should finish on top of the ledge, got x=${manual.player.x}`);
   assert.ok(Math.abs(manual.motion.footHeight() - 1.65) < 0.05, `Venus should stand at ledge top 1.65m, got ${manual.motion.footHeight()}`);
@@ -229,7 +229,7 @@ test('universal ledge mantling pulls Venus up onto elevated balconies and roofto
     player.a = Math.PI / 2;
     motion.setOrbitYaw(Math.PI / 2);
     let climbed = false;
-    stepFrames(motion, 120, 1 / 60, i => {
+    stepFrames(motion, 170, 1 / 60, i => {
       if (motion.climbing) climbed = true;
       return { held: new Set(['forward']), jump: i === 0 || i === 18, mantle: i === pressAt };
     });

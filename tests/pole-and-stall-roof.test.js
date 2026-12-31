@@ -99,21 +99,30 @@ test('Venus can grab a utility pole, climb up, orbit around, and slide back down
   assert.ok(motion.footHeight() <= 0.05);
 });
 
-test('climbing a stall support post crests seamlessly onto the stall roof', () => {
-  const sr = makeRightStall(20, 4.0);
-  const post = { kind: 'stall_post', x: 6.49, z: 18.4, side: 1, radius: 0.08, minY: 0, maxY: 3.12, topY: 3.12, stallRoof: sr };
-  const { player, motion } = makeHarness({ stallRoofs: [sr], climbablePoles: [post], roofBoxes: sr.roofBoxes });
-  motion.reset(6.05, 18.4, Math.PI / 2);
+test('G at a stall catches its canopy, and a post under a higher one leads up to it', () => {
+  const low = makeRightStall(20, 4.0);
+  const { player, motion } = makeHarness({ stallRoofs: [low], roofBoxes: low.roofBoxes });
+  motion.reset(5.6, 18.4, Math.PI / 2);
+  motion.step(0.025, new Set(), false, 0.69, null, false, false, true);
+  assert.equal(motion.climbing?.kind, 'ledge');
+  for (let i = 0; i < 140 && motion.climbing; i++) motion.step(0.025, new Set(), false, 0.69, null, false, false, false);
+  assert.equal(player.stallRoof, low);
 
-  motion.step(0.025, new Set(), false, 1.8, null, false, false, true);
-  assert.equal(motion.poleClimbing, true);
-
-  for (let i = 0; i < 140 && motion.poleClimbing; i++) {
-    motion.step(0.025, new Set(['forward']), false, 1.8, null, false, false, false);
+  // Out of reach from the street: up the post first, then across to the edge.
+  const high = { ...makeRightStall(20, 4.0), heightAt: () => 4.4, roofBoxes: [] };
+  const post = { kind: 'stall_post', x: 6.49, z: 18.4, side: 1, radius: 0.08, minY: 0, maxY: 4.4, topY: 4.4, stallRoof: high };
+  const tall = makeHarness({ stallRoofs: [high], climbablePoles: [post] });
+  tall.motion.reset(6.05, 18.4, Math.PI / 2);
+  tall.motion.step(0.025, new Set(), false, 0.69, null, false, false, true);
+  assert.equal(tall.motion.poleClimbing, true);
+  let caught = false;
+  for (let i = 0; i < 260 && tall.motion.climbing; i++) {
+    tall.motion.step(0.025, new Set(['forward']), false, 0.69, null, false, false, false);
+    caught ||= tall.motion.climbing?.kind === 'ledge';
   }
-  assert.equal(motion.poleClimbing, false);
-  assert.equal(player.stallRoof, sr, 'reaching the top of a stall post should mantle Venus onto the stall roof');
-  assert.ok(motion.footHeight() >= 3.05);
+  assert.ok(caught, 'she pulls up over the edge instead of popping onto it');
+  assert.equal(tall.player.stallRoof, high);
+  assert.ok(tall.motion.footHeight() >= 4.35);
 });
 
 test('Venus can jump directly from the street onto a walkable stall roof and walk across it', () => {
@@ -178,7 +187,7 @@ test('stall roof uses the vehicle edge-sitting logic: findSittingEdge, walkToSit
 
 test('idia-player, venus-jump-pose, and igun-street wire pole climbing, stall roofs, and stall edge-sitting together', () => {
   const idiaSource = fs.readFileSync('public/episode-one/idia-player.js', 'utf8');
-  const poseSource = fs.readFileSync('public/episode-one/venus-jump-pose.js', 'utf8');
+  const poseSource = fs.readFileSync('public/episode-one/venus-climb.js', 'utf8');
   const streetSource = fs.readFileSync('public/episode-one/igun-street.js', 'utf8');
 
   assert.match(idiaSource, /motion\.player\.stallRoof/);

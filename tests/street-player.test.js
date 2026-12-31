@@ -592,7 +592,7 @@ test('contextual climb follows a moving bus and repeated jump presses do not res
   m.step(.025, new Set(), true, 1.7);
   assert.ok(m.climbing.elapsed > first);
   assert.ok(m.player.z > 0);
-  for (let i = 0; i < 60 && m.climbing; i++) {
+  for (let i = 0; i < 120 && m.climbing; i++) {
     bus.z += .01;
     m.step(.025, new Set(), true, 1.7);
   }
@@ -845,43 +845,47 @@ test('roof seat search finds an off-center opening and walks around cargo automa
   assert.ok(motion.sittingEdge);
 });
 
-test('G uses intermediate vehicle contacts to climb beyond arm reach and descend to the street', () => {
+test('G mantles onto the vehicle she faces, hands on its rim, and lowers her to the street again', () => {
   const bus = { type: 'bus', x: 0, z: 0, a: 0, width: 1.9, length: 4, roofHeight: 3.3 };
   let blockExit = false;
-  const motion = fixture([bus], { clear: (_x, _z, y) => !blockExit || y > .8 });
-  motion.reset(-1.8, .02);
-  const step = mantle => motion.step(.025, new Set(), false, 1.7, undefined, false, false, mantle);
+  const motion = fixture([bus], { clear: (_x, _z, y) => !blockExit || y > 1.5 });
+  const step = mantle => motion.step(.025, new Set(), false, .69, undefined, false, false, mantle);
+  motion.reset(-1.8, .02, -Math.PI / 2);
+  step(false);
+  assert.equal(motion.canMantle, false, 'a bus behind her is not a target');
+  motion.reset(-1.8, .02, Math.PI / 2);
   step(false);
   assert.ok(motion.canMantle);
   step(true);
-  const grips = new Set();
-  let usedTread = false;
+  const phases = new Set();
+  let lowest = Infinity;
   for (let frame = 0; frame < 240 && motion.climbing; frame++) {
-    grips.add(motion.climbing.handTarget.y.toFixed(2));
-    usedTread ||= Boolean(motion.climbing.footTarget);
+    phases.add(motion.climbing.phase);
+    close(motion.climbing.handTarget.y, 3.3);
+    if (motion.climbing.phase === 'hang') lowest = Math.min(lowest, motion.footHeight());
     bus.z += .006;
     step(false);
   }
+  assert.deepEqual([...phases], ['reach', 'hang', 'pull']);
+  assert.ok(lowest > .9 && lowest < 1.2, `her feet hang well below the roof (${lowest})`);
   assert.equal(motion.player.ride, bus);
-  assert.ok(usedTread && grips.has('1.45') && grips.has('3.30'));
   close(motion.footHeight(), 3.3);
 
   blockExit = true;
+  motion.player.x += .05; // Moving a little makes her look again.
   assert.equal(motion.canMantle, false, 'descent requires a clear street-level exit');
   blockExit = false;
 
   step(true);
   assert.equal(motion.climbing?.descending, true);
-  let touchedStepOnDescent = false, landing;
-  for (let frame = 0; frame < 240 && motion.climbing; frame++) {
-    touchedStepOnDescent ||= Boolean(motion.climbing.footTarget);
+  let landing;
+  for (let frame = 0; frame < 240 && (motion.climbing || motion.airborne); frame++) {
     bus.z += .006;
     landing = step(false);
   }
   assert.equal(motion.climbing, null);
   assert.equal(motion.player.ride, null);
   assert.equal(landing?.landed, true);
-  assert.ok(touchedStepOnDescent);
   close(motion.footHeight(), 0);
 });
 
