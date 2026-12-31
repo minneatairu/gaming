@@ -64,7 +64,8 @@ export function createPowerAudio(ctx, track, onPlayback = () => {}) {
       .then(buffer => { clips[state] = buffer; })
       .catch(error => console.warn('Could not load NEPA ' + state, error));
   }
-  const play = (state, output) => {
+  // lead leaves room for the radio to tune in before the crowd is heard.
+  const play = (state, output, lead = 0) => {
     play.stop();
     if (!output || !clips[state] || ctx.state !== 'running') return;
     const source = track(ctx.createBufferSource());
@@ -78,8 +79,8 @@ export function createPowerAudio(ctx, track, onPlayback = () => {}) {
       if (active === source) { active = null; onPlayback({ state, playing: false, analyser: null }); }
     };
     active = source;
-    source.start();
-    onPlayback({ state, playing: true, analyser, duration: source.buffer.duration });
+    source.start(lead ? ctx.currentTime + lead : 0);
+    onPlayback({ state, playing: true, analyser, duration: source.buffer.duration + lead });
   };
   play.stop = () => {
     if (!active) return;

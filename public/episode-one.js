@@ -17,8 +17,9 @@ import { createBehaviorCoach } from '/episode-one/behavior-coach.js?v=radio-copy
 import { createMissionGuidance } from '/episode-one/mission-guidance.js?v=notification-feed-v1';
 import { createCharacterContacts } from '/episode-one/character-contacts.js?v=seated-blockade-v1';
 import { createCupidEncirclement } from '/episode-one/cupid-encirclement.js?v=close-ring-v1';
-import { createCupidEncirclementAudio } from '/episode-one/cupid-encirclement-audio.js?v=solo-bark-v1';
-import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js?v=powered-intro-v1';
+import { createCupidEncirclementAudio } from '/episode-one/cupid-encirclement-audio.js?v=story-radio-v1';
+import { createStoryRadio } from '/episode-one/story-radio.js?v=story-radio-v1';
+import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js?v=story-radio-v1';
 import { createStreetAudio } from '/episode-one/street-audio.js';
 import { publishRestitutionPaPose } from '/episode-one/restitution-pa-audio.js?v=radio-static-v1';
 import { createIgunStreet } from '/episode-one/igun-street.js?v=vehicle-shapes-v1';
@@ -1691,6 +1692,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
                 node.disconnect();
             }
             activeSceneAudioNodes.clear();
+            storyRadio?.shutdown();
             // Disconnect delay/reverb tails too; destination effects get a fresh output gain.
             if (masterGainNode && audioCtx) {
                 masterGainNode.disconnect();
@@ -1705,6 +1707,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
         }
 
         let playPowerAudio;
+        const storyRadio = createStoryRadio(() => ({ context: audioCtx, output: masterGainNode, oldRadio: settings.oldRadio }));
         let permanentClinicDoor = null;
         const restitutionPaSpeakers = (street.mapGeometry?.restitutionFm?.speakers ?? []).map(sp => ({
             id: sp.id,
@@ -1780,7 +1783,8 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
                 notify(state);
                 if (state === 'off') behaviorCoach.onPowerOutage();
             }
-            playPowerAudio?.(state, settings.streetSound && globalVolume ? masterGainNode : null);
+            // Neighbours down the street, not beside Venus.
+            playPowerAudio?.(state, settings.streetSound && globalVolume ? storyRadio.input('nepa') : null, settings.oldRadio ? 0.3 : 0);
         });
         // Initialize with power on before the intro; only active gameplay advances the outage schedule.
         advancePower(0);
@@ -1792,6 +1796,8 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
                     try {
                         audioCtx = new AudioCtxClass();
                         playPowerAudio = createPowerAudio(audioCtx, trackSceneAudioNode, detail => {
+                            if (detail.playing) storyRadio.start('nepa', detail.duration, detail.state === 'on' ? 1.4 : 1);
+                            else storyRadio.stop('nepa');
                             window.dispatchEvent(new CustomEvent('venus-radio-power-reaction', { detail }));
                         });
                         masterGainNode = audioCtx.createGain();
@@ -1880,9 +1886,12 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
         }));
         const cupidRingAudio = createCupidEncirclementAudio(() => ({
             context: audioCtx,
-            output: masterGainNode,
+            output: storyRadio.input('cupids'),
+            direct: masterGainNode,
             enabled: globalVolume > 0 && !document.hidden && !isPaused && !isInfoModalOpen() && performanceNoticeTimeout === null,
-        }));
+        }), {
+            onAir: seconds => seconds ? storyRadio.start('cupids', seconds) : storyRadio.stop('cupids'),
+        });
         function playRoofKnock(point, strike) {
             if (audioCtx?.state !== 'running' || !masterGainNode || !globalVolume) return;
             const ctx = audioCtx;
