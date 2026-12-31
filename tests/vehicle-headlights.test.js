@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import { shadeColor } from '../public/episode-one/living-lamps.js';
 import { ledPanelShader } from '../public/episode-one/led-signs.js';
+import { bulbLight, bulbShader, roomShader } from '../public/episode-one/room-light.js';
 
 const streetSource = fs.readFileSync('public/episode-one/igun-street.js', 'utf8');
 
@@ -19,7 +20,7 @@ test('vehicle headlight fragment shader compiles cleanly with balanced syntax an
      const vary = 'varying highp vec3 p,n;varying highp vec4 c;varying highp vec2 uv;varying highp float depth;varying highp vec3 localPos;uniform highp vec3 eye;uniform highp vec2 shift,clipDepth;';
      const N = 16;
      ${fsSnippet}
-     fs`, { ledPanelShader },
+     fs`, { ledPanelShader, roomShader, bulbShader, bulbLight },
   );
 
   // Check balanced braces and parentheses
