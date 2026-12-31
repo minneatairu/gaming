@@ -402,7 +402,7 @@ if(mode==5){vec2 q=uv*2.-1.;float a=c.r>.5?pow(max(0.,1.-dot(q,q)),1.65):(1.-smo
  gl_FragColor=vec4(auraCol,clamp(a,0.,.42));return;
 }if(mode==2){gl_FragColor=vec4(min(c.rgb*vis,vec3(1.)),clamp(texture2D(image,uv).a*c.a*vis,0.,1.));return;}if(mode==13){
 ${ledPanelShader}}if(mode==12){vec3 normal=normalize(n);vec3 illumination=vec3(.30+.55*amb);for(int i=0;i<${N};i++){vec4 l=lamps[i];if(l.w<=0.||directions[i].z>1.5)continue;vec3 d=l.xyz-surface;float dd=dot(d,d);float facing=max(dot(normal,d)*inversesqrt(max(dd,.001)),0.);illumination+=vec3(1.,.86,.68)*l.w*(.14+.86*facing)*3.2/(dd+3.);}
- vec3 photo=texture2D(image,uv).rgb;gl_FragColor=vec4(photo*min(illumination,vec3(1.0))*vis,1.);return;}if(mode==1||mode==11){vec4 t=texture2D(image,uv);if(t.a<.05)discard;float decalLight=mode==11?mix(.90+.10*amb,.48,blackout):mix(1.,.28,blackout);gl_FragColor=vec4(t.rgb*decalLight*vis,t.a);return;}if(mode==20||mode==21){vec4 t=texture2D(image,uv);float a=t.a*c.a*vis;if(a<.004)discard;vec3 Vd=normalize(eye-surface),Nd=normalize(n);if(mode==21&&dot(Nd,Vd)<=0.)discard;if(dot(Nd,Vd)<0.)Nd=-Nd;vec3 illum=vec3(.20,.22,.30)+vec3(.58,.58,.64)*amb;vec3 metalSpec=vec3(0.);for(int i=0;i<${N};i++){vec4 l=lamps[i];if(l.w<=0.||directions[i].z>3.5)continue;vec3 dl=l.xyz-surface;float dd=dot(dl,dl);if(dd>225.)continue;vec3 Ld=dl*inversesqrt(max(dd,.001));float nd=max(dot(Nd,Ld),0.);vec3 tc=directions[i].z<1.5?vec3(1.,.76,.42):vec3(1.,.88,.66);float k=l.w*10.5/(dd+3.6)*max(0.,1.-dd/196.);illum+=tc*k*(.22+.78*nd);vec3 Bd=normalize(Ld+Vd);metalSpec+=tc*k*pow(max(dot(Nd,Bd),0.),26.)*nd;}illum=illum/(vec3(1.)+.20*illum);float luma=dot(t.rgb,vec3(.299,.587,.114));float bareMetal=mode==20?smoothstep(.48,.82,luma):0.;float fresnel=.12+.42*pow(1.-clamp(dot(Nd,Vd),0.,1.),3.);vec3 col=t.rgb*c.rgb*illum+bareMetal*(metalSpec/(vec3(1.)+metalSpec)*.55+vec3(.22,.23,.25)*fresnel*(.45+.55*amb));gl_FragColor=vec4(clamp(col,0.,1.),clamp(a,0.,1.));return;}vec3 V=normalize(eye-surface),nn=normalize(n);if(dot(nn,V)<0.)nn=-nn;
+ vec3 photo=texture2D(image,uv).rgb;gl_FragColor=vec4(photo*min(illumination,vec3(1.0))*vis,1.);return;}if(mode==1||mode==11){vec4 t=texture2D(image,uv);if(t.a<.05)discard;if(mode==11)t.rgb/=t.a;float decalLight=mode==11?mix(.90+.10*amb,.48,blackout):mix(1.,.28,blackout);gl_FragColor=vec4(t.rgb*decalLight*vis,t.a);return;}if(mode==20||mode==21){vec4 t=texture2D(image,uv);float a=t.a*c.a*vis;if(a<.004)discard;vec3 Vd=normalize(eye-surface),Nd=normalize(n);if(mode==21&&dot(Nd,Vd)<=0.)discard;if(dot(Nd,Vd)<0.)Nd=-Nd;vec3 illum=vec3(.20,.22,.30)+vec3(.58,.58,.64)*amb;vec3 metalSpec=vec3(0.);for(int i=0;i<${N};i++){vec4 l=lamps[i];if(l.w<=0.||directions[i].z>3.5)continue;vec3 dl=l.xyz-surface;float dd=dot(dl,dl);if(dd>225.)continue;vec3 Ld=dl*inversesqrt(max(dd,.001));float nd=max(dot(Nd,Ld),0.);vec3 tc=directions[i].z<1.5?vec3(1.,.76,.42):vec3(1.,.88,.66);float k=l.w*10.5/(dd+3.6)*max(0.,1.-dd/196.);illum+=tc*k*(.22+.78*nd);vec3 Bd=normalize(Ld+Vd);metalSpec+=tc*k*pow(max(dot(Nd,Bd),0.),26.)*nd;}illum=illum/(vec3(1.)+.20*illum);float luma=dot(t.rgb,vec3(.299,.587,.114));float bareMetal=mode==20?smoothstep(.48,.82,luma):0.;float fresnel=.12+.42*pow(1.-clamp(dot(Nd,Vd),0.,1.),3.);vec3 col=t.rgb*c.rgb*illum+bareMetal*(metalSpec/(vec3(1.)+metalSpec)*.55+vec3(.22,.23,.25)*fresnel*(.45+.55*amb));gl_FragColor=vec4(clamp(col,0.,1.),clamp(a,0.,1.));return;}vec3 V=normalize(eye-surface),nn=normalize(n);if(dot(nn,V)<0.)nn=-nn;
 // Knocks picked up in traffic. Each wound is a body-local centre and radius: positive radii are
 // dents that tilt the panel, negative ones are patches someone has filled and repainted.
 float scrape=0.,touchUp=0.,dentLight=0.;
@@ -917,6 +917,16 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     for (let n of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, n, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    return t;
+  }
+  // Cut-out lettering keeps its colours when seen small: the ink is stored multiplied by its
+  // cover, so averaging in the empty glass around it never darkens it.
+  function letteringTexture(c, t = null) {
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+    t = texture(c, t);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.generateMipmap(gl.TEXTURE_2D);
     return t;
   }
   const settings = {
@@ -4981,6 +4991,8 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   }
   // Glass sits within a continuous molded rubber gasket, not on top of the paint.
   // A small overlapping flange covers tessellation seams at the original opening.
+  // How far a bus pane sits behind the bodywork. The rear lettering is laid just outside it.
+  const BUS_GLASS_RECESS = 0.01;
   function fittedBusWindow(p, outward) {
     const norm = (v) => {
         let l = Math.hypot(...v) || 1;
@@ -5033,7 +5045,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       });
     }
     // Outer lip wraps the painted opening; inside lip tapers down to the recessed pane.
-    const rings = [rim(-0.002, 0, 0.0015), rim(0.002, 0.016, 0.004), rim(0.006, 0.02, 0.001), rim(0.011, 0.024, -0.01)];
+    const rings = [rim(-0.002, 0, 0.0015), rim(0.002, 0.016, 0.004), rim(0.006, 0.02, 0.001), rim(0.011, 0.024, -BUS_GLASS_RECESS)];
     const colors = ['#2a2e2e', '#212525', '#171b1b'];
     for (let r = 0; r < 3; r++)
       for (let i = 0; i < uv.length; i++) {
@@ -5041,7 +5053,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
         face([rings[r][i], rings[r][j], rings[r + 1][j], rings[r + 1][i]], colors[r], 20);
       }
     const inner = rings[3],
-      mid = point(0.5, 0.5, -0.01);
+      mid = point(0.5, 0.5, -BUS_GLASS_RECESS);
     for (let i = 0; i < inner.length; i++) face([mid, inner[i], inner[(i + 1) % inner.length]], DARK, 5);
   }
   // Bake exterior fittings into the shared body meshes, including their existing warp.
@@ -6070,7 +6082,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     return mesh(out);
   }
   const rearLettering = {
-    bus: { width: 1.4, height: 0.5, y: 1.635, z: 1.8965, lower: 0.4, upper: 2.03 },
+    bus: { width: 1.4, height: 0.5, y: 1.635, z: 1.91 - BUS_GLASS_RECESS + 0.0045, lower: 0.4, upper: 2.03 },
     keke: { width: 0.76, height: 0.38, y: 1.413, z: 1.025, lower: 0.38, upper: 1.98 },
   };
   function fittedBusDecal() {
@@ -6234,9 +6246,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     let texCanvas = canvas(1024, 512),
       tg = texCanvas.getContext('2d');
     tg.drawImage(c, 0, 0, 1024, 512);
-    const t = texture(texCanvas, previousTexture);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-    gl.generateMipmap(gl.TEXTURE_2D);
+    const t = letteringTexture(texCanvas, previousTexture);
     return { texture: t, artwork: texCanvas };
   }
   // Compact cut-vinyl lettering for the smaller keke rear panes.
@@ -6384,9 +6394,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       og.fillRect(rnd() * w, rnd() * h, 1 + rnd() * 2, 1 + rnd() * 1.5);
     }
     og.globalCompositeOperation = 'source-over';
-    const t = texture(out, previousTexture);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-    gl.generateMipmap(gl.TEXTURE_2D);
+    const t = letteringTexture(out, previousTexture);
     return { texture: t, artwork: out };
   }
   // Paper labels share one atlas, and each vehicle's set is
@@ -7226,10 +7234,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
 
   function plateTexture(number, existingTexture = null) {
     const artwork = drawIgunPlate(number);
-    const plate = texture(artwork, existingTexture);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-    gl.generateMipmap(gl.TEXTURE_2D);
-    return plate;
+    return letteringTexture(artwork, existingTexture);
   }
   const plateTextures = new Map([...fleet, ...extras].map(vehicle =>
     [vehicle.plateNumber, plateTexture(vehicle.plateNumber)]));
@@ -8721,6 +8726,9 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     gl.depthMask(false);
     pose();
+    // Far off, depth is too coarse to tell lettering from the glass under it, so lean it forward.
+    gl.enable(gl.POLYGON_OFFSET_FILL);
+    gl.polygonOffset(-2, -8);
     for (const v of visible) {
       let p = local([0, 1.5, v.type === 'bus' ? 1.92 : 1.023], v);
       if ((cam.x - p[0]) * Math.sin(v.a) + (cam.z - p[2]) * Math.cos(v.a) <= 0) continue;
@@ -8729,7 +8737,6 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       draw(v.type === 'bus' ? bd : kd, 11, graphics[v.index % graphics.length]?.texture);
       draw(rearPlateMeshes[v.type], 11, plateTextures.get(v.plateNumber));
     }
-    gl.enable(gl.POLYGON_OFFSET_FILL);
     gl.polygonOffset(-2, -2);
     for (const v of visible) {
       if (Math.hypot(v.x - cam.x, v.z - cam.z) > 45) continue;
