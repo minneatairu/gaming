@@ -5,9 +5,12 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const mix = (a, b, t) => a + (b - a) * t;
 const smooth = t => t * t * (3 - 2 * t);
 
-export const CURTAIN_STYLES = ['drawn', 'partial', 'tied'];
-// For the tears: how loose each style is at its hem, and the texture width it spans.
-export const CURTAIN_HEMS = [{ hem: 1, span: 2.25 }, { hem: 1, span: 1.75 }, { hem: .8, span: 2.25 }];
+// They all hang straight. 'aside' is pushed to the back of the doorway, for when the cargo has to show.
+export const CURTAIN_STYLES = ['drawn', 'partial', 'aside'];
+const SPANS = { drawn: [-.49, .62, .92], partial: [-.04, .62, .84], aside: [.3, .62, .84] };
+const PLEATS = { drawn: 5, partial: 4, aside: 3 };
+// How far each style's stripes repeat across it.
+export const CURTAIN_SPANS = [2.25, 1.75, 1];
 
 // How worn a curtain is, 0 to 1, from an even roll: a few nearly new, the rest worn, many in rags.
 export function curtainWear(roll) {
@@ -15,7 +18,7 @@ export function curtainWear(roll) {
   if (roll < .55) return .35 + (roll - .15) / .4 * .25;
   return .7 + (roll - .55) / .45 * .3;
 }
-const RAIL = 1.728, TIE = .46;
+const RAIL = 1.728;
 const railHalf = z => .495 + .16 * clamp((z + .645) / 1.225, 0, 1);
 
 // Aft of the doorway the cloth tucks in behind the hood.
@@ -23,35 +26,24 @@ const inside = (out, y, z) => z > .1 ? Math.min(out, canopySide(y, z) - .035) : 
 
 // Where the cloth hangs. u runs along the rail, v down the drop.
 function cloth(style, u, v, pleats) {
-  const [front, back, drop] = style === 'partial' ? [-.04, .62, .84] : [-.49, .62, .92];
+  const [front, back, drop] = SPANS[style];
   const angle = u * Math.PI * 2 * pleats, spacing = (back - front) / pleats;
   // Tight gathers at the rail loosen into deep, uneven folds that flare at the hem.
   let depth = mix(.014, .046, smooth(v)) * (1 + .28 * Math.sin(u * 17 + 1.3));
   let z = mix(front, back, u) - Math.sin(angle * 2) * spacing * .13 * (.4 + .6 * v);
-  let hem = 0;
-  if (style === 'tied') {
-    const pull = v < TIE ? smooth(v / TIE) : 1 - .72 * smooth((v - TIE) / (1 - TIE));
-    // The swag bellies toward the front before the tie pulls it back.
-    z = mix(z, .5 + (u - .5) * .15, pull);
-    z -= v < TIE ? .06 * Math.sin(Math.PI * v / TIE) * (1 - u) : 0;
-    depth *= v < TIE ? 1.1 - .5 * pull : mix(.75, 1.5, (v - TIE) / (1 - TIE));
-    hem = v < TIE ? .05 * Math.sin(Math.PI * v / TIE) * (1 - u) : 0;
-  } else {
-    z += (u - .5) * (style === 'partial' ? .2 : .1) * v * v;
-    // The last hand's width kicks out like a skirt.
-    depth *= 1 + .7 * smooth(clamp((v - .76) / .24, 0, 1));
-    hem = -.018 * Math.cos(angle) * smooth(clamp((v - .7) / .3, 0, 1));
-  }
+  z += (u - .5) * (style === 'drawn' ? .1 : .2) * v * v;
+  // The last hand's width kicks out like a skirt.
+  depth *= 1 + .7 * smooth(clamp((v - .76) / .24, 0, 1));
+  const hem = -.018 * Math.cos(angle) * smooth(clamp((v - .7) / .3, 0, 1));
   const y = RAIL - v * drop - hem + .012 * Math.sin(angle * .5 + 1) * v;
-  // How freely the wind moves it: not at all at the rail or the tie.
-  const loose = style !== 'tied' ? v ** 1.25
-    : v < TIE ? .16 * Math.sin(Math.PI * v / TIE) : .8 * ((v - TIE) / (1 - TIE)) ** 1.2;
+  // How freely the wind moves it: not at all at the rail.
+  const loose = v ** 1.25;
   return { out: inside(railHalf(z) + Math.cos(angle) * depth, y, z), y, z, loose, fold: Math.cos(angle) };
 }
 
 // Quads for one side, as points [out, y, z], texture coordinates [stripe, looseness] and a shade.
 export function curtainQuads(style) {
-  const quads = [], pleats = style === 'partial' ? 4 : 5;
+  const quads = [], pleats = PLEATS[style];
   const strip = (at, columns, rows, repeat, tint) => {
     for (let r = 1; r < rows.length; r++) for (let i = 0; i < columns; i++) {
       const cells = [[i, r - 1], [i + 1, r - 1], [i + 1, r], [i, r]].map(([a, b]) => ({ u: a / columns, ...at(a / columns, rows[b]) }));
@@ -63,15 +55,7 @@ export function curtainQuads(style) {
       });
     }
   };
-  const rows = style === 'tied' ? [0, .16, .32, TIE, .6, .8, 1] : [0, .2, .4, .6, .8, 1];
-  strip((u, v) => cloth(style, u, v, pleats), pleats * 5, rows, CURTAIN_HEMS[CURTAIN_STYLES.indexOf(style)].span, 1);
-  if (style === 'tied') {
-    // A sash round the waist of it.
-    strip((u, v) => {
-      const p = cloth(style, u, TIE - .025 + v * .055, pleats);
-      return { ...p, out: p.out + .008, loose: 0 };
-    }, pleats * 5, [0, 1], .24, .8);
-  }
+  strip((u, v) => cloth(style, u, v, pleats), pleats * 5, [0, .2, .4, .6, .8, 1], CURTAIN_SPANS[CURTAIN_STYLES.indexOf(style)], 1);
   // A ruffled frill along the rail.
   const front = -.52, back = .63, ruffles = 8;
   strip((u, v) => {

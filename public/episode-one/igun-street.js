@@ -8,7 +8,7 @@ import { createHeightProfile } from './surface-contact.js?v=hand-room-v1';
 import { createStreetNavigation } from './street-navigation.js?v=veranda-routing-v1';
 import { selectRandomizedBronzeDisplays, toPickupTuple } from './bronze-display-randomizer.js?v=cardinal-bronzes-v1';
 import { LED_ATLAS_ROWS, LED_ROWS, layoutLedText, ledPanelShader } from './led-signs.js?v=led-cases-v1';
-import { CURTAIN_HEMS, CURTAIN_STYLES, curtainQuads, curtainWear, swingCurtain } from './keke-curtains.js?v=curtain-tatters-v1';
+import { CURTAIN_SPANS, CURTAIN_STYLES, curtainQuads, curtainWear, swingCurtain } from './keke-curtains.js?v=straight-curtains-v1';
 import { ARCH_END, ARCH_START, CANOPY_BACK, CANOPY_FRONT, canopyArc, canopyHem, canopySection, canopySide } from './keke-canopy.js?v=keke-canopy-v1';
 import {
   HEEL_IMPRINT_ATLAS_SIZE,
@@ -124,7 +124,7 @@ if(mode==3){
   deformed.z+=torn*.35*sin(phase+1.8);
  }
 }else if(mode==14 && curtainMotion.z>0.){
- // V is how freely the cloth moves: none at the rail or a tie. Local +Z points aft.
+ // V is how freely the cloth moves: none at the rail. Local +Z points aft.
  float loose=tex.y*curtainMotion.z,out1=sign(pos.x);
  float air=curtainMotion.y,gusting=curtainSwing.z,wind=max(air,gusting*.75);
  float beat=windTime*5.4+curtainMotion.x+out1;
@@ -173,7 +173,7 @@ if(mode==14){
  vec3 cloth=texture2D(image,uv).rgb;
  float worn=curtainWear.x,seed=curtainWear.y+(localPos.x>0.?.37:0.),span=curtainWear.w;
  if(worn>0.){
-  // Up from the hem, 0 to 1. The frill, the sash and the gathers above a tie stay whole.
+  // Up from the hem, 0 to 1. The frill and the gathers stay whole.
   float up=1.-uv.y/curtainWear.z,lower=step(.34,uv.y);
   vec2 at=vec2(uv.x*.5,up*.92);
   vec3 coarse=texture2D(weatherMap,vec2(at.x*.9+seed*7.,seed*3.+up*.12)).rgb;
@@ -6027,7 +6027,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     let look = curtainLooks.get(vehicle);
     if (!look) {
       look = {
-        mesh: curtainMeshes[vehicle.scenery ? vehicle.index % curtainMeshes.length : Math.floor(curtainRandom() * curtainMeshes.length)],
+        mesh: curtainMeshes[vehicle.scenery ? vehicle.index % 2 : Math.floor(curtainRandom() * 2)],
         texture: curtainTextures[vehicle.scenery ? vehicle.index % curtainTextures.length : Math.floor(curtainRandom() * curtainTextures.length)],
         phase: curtainRandom() * Math.PI * 2,
         wear: curtainWear(curtainRandom()),
@@ -6041,8 +6041,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     gl.uniform4f(U.curtainSwing, look.lean, look.turn, look.gust, look.wear);
     const mesh = (vehicle === activeCashVehicle || vehicle.cashDelivery || vehicle.cinematicCash)
       ? curtainMeshes[2] : look.mesh;
-    const { hem, span } = CURTAIN_HEMS[curtainMeshes.indexOf(mesh)];
-    gl.uniform4f(U.curtainWear, look.wear, look.seed, hem, span);
+    gl.uniform4f(U.curtainWear, look.wear, look.seed, 1, CURTAIN_SPANS[curtainMeshes.indexOf(mesh)]);
     draw(mesh, 14, look.texture);
   }
   const sayings = [
