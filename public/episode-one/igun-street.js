@@ -9,7 +9,7 @@ import { createStreetNavigation } from './street-navigation.js?v=veranda-routing
 import { selectRandomizedBronzeDisplays, toPickupTuple } from './bronze-display-randomizer.js?v=cardinal-bronzes-v1';
 import { LED_ATLAS_ROWS, LED_ROWS, layoutLedText, ledPanelShader } from './led-signs.js?v=led-border-v1';
 import { CURTAIN_SPANS, CURTAIN_STYLES, curtainQuads, curtainWear, swingCurtain } from './keke-curtains.js?v=straight-curtains-v1';
-import { createGlare, GLARE_SIZE, paintGlare } from './glare.js?v=headlight-glare-v1';
+import { createGlare, GLARE_SIZE, paintGlare, roadStreaks } from './glare.js?v=damp-road-v1';
 import { ARCH_END, ARCH_START, CANOPY_BACK, CANOPY_FRONT, canopyArc, canopyHem, canopySection, canopySide } from './keke-canopy.js?v=keke-canopy-v1';
 import {
   HEEL_IMPRINT_ATLAS_SIZE,
@@ -333,6 +333,18 @@ if(mode==5){vec2 q=uv*2.-1.;float a=c.r>.5?pow(max(0.,1.-dot(q,q)),1.65):(1.-smo
  if(outA<.002)discard;
  vec3 litRoad=tintCol*(roadAlbedo*roadGrain*.62+vec3(.075))*inten+tintCol*glint*.22;
  gl_FragColor=vec4(litRoad*vis*perim,0.);return;
+}if(mode==22){
+ // Damp in drifts: a streak brightens through the wet patches and frays between them.
+ if(uv.y<.03||uv.y>.97||c.a*vis<.02)discard;
+ vec3 drift=texture2D(weatherMap,surface.xz*.085).rgb,fine=texture2D(weatherMap,surface.xz*.95).rgb;
+ float wet=.34+.66*smoothstep(.36,.64,drift.r*.6+drift.b*.4);
+ float across=(uv.x*2.-1.)+(fine.g-.5)*.62+(drift.g-.5)*.35;
+ float core=exp(-across*across*11.),veil=exp(-across*across*3.2)*(1.-smoothstep(.75,1.,abs(uv.x*2.-1.)));
+ // Dimmer underfoot, brightest just this side of where still water would show the lamp.
+ float run=smoothstep(0.,.62,uv.y)*(1.-smoothstep(.74,1.,uv.y));
+ float graze=pow(1.-clamp(eye.y/max(length(surface-eye),.01),0.,1.),1.5);
+ float shine=c.a*(core*.58+veil*.34)*run*wet*(.80+.4*fine.r)*(.25+.75*graze)*vis;
+ gl_FragColor=vec4(min(c.rgb+vec3(.25)*core*c.a,vec3(1.))*shine,0.);return;
 }if(mode==17){
  if(street<=.001)discard;
  vec2 q=uv*2.-1.;
@@ -946,9 +958,10 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       sag: 1.7,
     },
     paused = false;
-  let nepa = false, activity = true, audio = null, glareLevel = 1;
+  let nepa = false, activity = true, audio = null, glareLevel = 1, dampRoad = true;
   function configureStreet(options) {
     activity = options.streetActivity;
+    dampRoad = options.quality !== 'Low';
     glareLevel = (options.glare ?? 70) / 70;
   }
   function setBlackout(value) {
@@ -968,6 +981,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     halos = mesh(),
     exhaust = mesh(),
     glare = mesh(),
+    wetStreaks = mesh(),
     lamps = [],
     stallLights = [],
     houses = [],
@@ -8641,8 +8655,17 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     // Draw all flat floor light pools, static shadows, vehicle shadows, and projected ground beams
     // with depth testing off before writing the depth-only ground plane so grazing-angle Z-fighting
     // against the ground plane is mathematically impossible during camera movement.
+    const right = [Math.cos(cam.yaw), 0, -Math.sin(cam.yaw)],
+      up = [-Math.sin(cam.yaw) * Math.sin(cam.pitch), Math.cos(cam.pitch), -Math.cos(cam.yaw) * Math.sin(cam.pitch)];
+    const glareFaces = updateGlare(all, { cam, right, up, delta: Math.min(curtainDelta, .1), level: glareLevel, dark: nepa ? 1 : 0 });
+    const streakFaces = dampRoad ? roadStreaks(updateGlare.lit, { cam, face }) : [];
     gl.enable(gl.BLEND);
     pose();
+    if (streakFaces.length) {
+      upload(wetStreaks, streakFaces);
+      gl.blendFunc(gl.ONE, gl.ONE);
+      draw(wetStreaks, 22);
+    }
     if (!nepa && settings.street > 0.01) {
       gl.blendFunc(gl.ONE, gl.ONE);
       draw(streetLightPools, 17);
@@ -8780,9 +8803,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       }
       gl.uniform1f(U.beamClip, -30);
     }
-    let out = [],
-      right = [Math.cos(cam.yaw), 0, -Math.sin(cam.yaw)],
-      up = [-Math.sin(cam.yaw) * Math.sin(cam.pitch), Math.cos(cam.pitch), -Math.cos(cam.yaw) * Math.sin(cam.pitch)];
+    let out = [];
     for (const l of all) {
       if (l.r <= 0.001 || l.w <= 0) continue;
       let p = l.p.slice(),
@@ -8847,7 +8868,6 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     pose();
     gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE, gl.ONE, gl.ONE);
     draw(halos, 2, haloTex);
-    const glareFaces = updateGlare(all, { cam, right, up, delta: Math.min(curtainDelta, .1), level: glareLevel, dark: nepa ? 1 : 0 });
     if (glareFaces.length) {
       upload(glare, glareFaces);
       gl.disable(gl.DEPTH_TEST);

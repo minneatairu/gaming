@@ -83,14 +83,50 @@ export function glareOf({ k, w, brake = 0, facing = 1, distance, dark = 0 }) {
   return { strength: Math.min(1, strength), length: near * angle * (.55 + .45 * aim), spread };
 }
 
+// The same lights lying on a damp road. Each is its own mirror image dragged out toward the
+// viewer, so a streak always runs in line with the eye and slides along as you walk. They are
+// flat strips on the ground: across is 0 to 1 in u, and v fades either end.
+const STEPS = 7;
+export function roadStreaks(lit, { cam, face }) {
+  const out = [];
+  if (cam.y < .1) return out;
+  for (const { light, amount, facing } of lit) {
+    const { k, w, p, c } = light, x = p[0] - cam.x, z = p[2] - cam.z, along = Math.hypot(x, z);
+    const [angle, power] = k === 0 ? [.030, .8] : k === 1 ? [.020, .32] : k === 2 ? [.036, .95] : k === 3 ? [.026, light.brake ? .9 : .5] : [.060, .6];
+    const aim = k < 2 ? 1 : clamp((facing - .05) / .6);
+    const strength = Math.min(1, w) * power * aim * amount * clamp((along - 1.5) / 2) * (1 - clamp((along - 45) / 30));
+    if (strength < .06) continue;
+    // Sodium light turns green over the blue night unless it is warmed first.
+    const tint = k < 2 ? [c[0], c[1] * .82, c[2] * .62] : c;
+    // Where still water would show it, and how far rough stone smears that: far more toward the eye.
+    const mirror = along * cam.y / (cam.y + Math.max(.2, p[1]));
+    const near = mirror * .4, far = Math.min(along * .97, mirror * 1.5), dx = x / along, dz = z / along;
+    const at = (t, side) => {
+      const reach = near * (far / near) ** t, half = side * (reach * angle + .035);
+      return [cam.x + dx * reach + dz * half, 0, cam.z + dz * reach - dx * half];
+    };
+    for (let i = 0; i < STEPS; i++) {
+      const a = i / STEPS, b = (i + 1) / STEPS;
+      for (const [s, e] of [[-1, 0], [0, 1]]) {
+        const u = s / 2 + .5, v = e / 2 + .5;
+        face([at(a, s), at(a, e), at(b, e), at(b, s)], tint, strength, [[u, a], [v, a], [v, b], [u, b]], out);
+      }
+    }
+  }
+  return out;
+}
+
 export function createGlare({ face, inView }) {
   const seen = new Map();
   let turn = 0;
   // `lights` need a steady `id`; `cam` is the street's camera and `right`/`up` its screen axes.
-  return function update(lights, { cam, right, up, delta, level, dark = 0 }) {
+  // What could be seen in the last update, for the road to reflect.
+  update.lit = [];
+  return update;
+  function update(lights, { cam, right, up, delta, level, dark = 0 }) {
     const out = [];
     turn++;
-    if (level <= 0) { seen.clear(); return out; }
+    update.lit = [];
     const eye = [cam.x, cam.y, cam.z];
     const ahead = [Math.sin(cam.yaw) * Math.cos(cam.pitch), Math.sin(cam.pitch), Math.cos(cam.yaw) * Math.cos(cam.pitch)];
     const found = [];
@@ -100,12 +136,12 @@ export function createGlare({ face, inView }) {
       if (distance > REACH || distance < 1 || to[0] * ahead[0] + to[1] * ahead[1] + to[2] * ahead[2] < distance * .35) continue;
       const facing = light.d[0] || light.d[1] ? -(to[0] * light.d[0] + to[2] * light.d[1]) / distance : 1;
       const glare = glareOf({ ...light, facing, distance, dark });
-      if (glare.strength > .012) found.push({ light, distance, to, ...glare });
+      if (glare.strength > .012) found.push({ light, distance, to, facing, ...glare });
     }
     found.sort((a, b) => b.strength * b.length / b.distance - a.strength * a.length / a.distance);
     found.length = Math.min(found.length, MAX_LIGHTS);
     const kept = new Set();
-    found.forEach(({ light, distance, to, strength, length, spread }, n) => {
+    found.forEach(({ light, distance, to, facing, strength, length, spread }, n) => {
       const { id, p, c } = light;
       kept.add(id);
       let sight = seen.get(id);
@@ -116,6 +152,7 @@ export function createGlare({ face, inView }) {
       if (fresh && sight.open) sight.amount = 1;
       // No time passes under reduced motion, so there the light simply comes and goes.
       sight.amount += ((sight.open ? 1 : 0) - sight.amount) * (delta > 0 ? 1 - Math.exp(-delta * 14) : 1);
+      if (sight.amount > .01) update.lit.push({ light, facing, amount: sight.amount });
       const shown = strength * sight.amount * level;
       if (shown < .01) return;
       const near = Math.min(.4, distance * .1), at = p.map((v, i) => v - to[i] / distance * near);
