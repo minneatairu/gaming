@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
+import { shadeColor } from '../public/episode-one/living-lamps.js';
 import { ledPanelShader } from '../public/episode-one/led-signs.js';
 
 const streetSource = fs.readFileSync('public/episode-one/igun-street.js', 'utf8');
@@ -130,6 +131,7 @@ test('streetlight ground pool and downward cone builders produce valid static me
       PI: Math.PI,
       mesh: (arr) => arr,
       rgb: (hex) => [1, 0.5, 0.8],
+      shadeColor,
     },
   );
 
@@ -193,12 +195,12 @@ test('streetlight ground pool and downward cone builders produce valid static me
   assert.match(streetSource, /float horizNdv=/, 'Mode 18 should use horizontal radial normal for upward-angled camera visibility');
 
   // Verify streetLightPools draws before streetShadows, both draw before depth-only ground (zero Z-fighting), and giant 1.55 halo is gone
-  const poolsDrawIdx = streetSource.indexOf('draw(streetLightPools, 17)');
+  const poolsDrawIdx = streetSource.indexOf('drawLampLight(streetLightPools, 17,');
   const shadowsDrawIdx = streetSource.indexOf('draw(streetShadows, 5)');
   const groundDepthIdx = streetSource.indexOf('draw(ground, 7)');
   assert.ok(poolsDrawIdx > 0 && shadowsDrawIdx > poolsDrawIdx, 'streetLightPools must render before streetShadows');
   assert.ok(groundDepthIdx > shadowsDrawIdx, 'Flat floor pools and shadows must draw with depth test off before depth-only ground');
-  assert.match(streetSource, /draw\(streetLightCones, 18\)/);
+  assert.match(streetSource, /drawLampLight\(streetLightCones, 18,/);
   assert.match(streetSource, /draw\(neonSignGlows, 19\)/);
   assert.doesNotMatch(streetSource, /for \(const p of lamps\) a\.push\(\{[^}]*r:\s*1\.55/, 'Giant 1.55m circular streetlight halo must be removed');
   assert.doesNotMatch(streetSource, /gl\.blendFunc\(gl\.SRC_ALPHA,\s*gl\.ONE\)/, 'Sky-overlapping additive passes must use blendFuncSeparate to keep premultiplied alpha valid');

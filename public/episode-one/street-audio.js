@@ -353,7 +353,7 @@ export function createStreetAudio(ctx, output) {
       dist = Infinity;
     if (!nepa && street > 0)
       for (const p of [...lamps, ...stallLights]) {
-        let q = { x: p[0], y: p[1], z: p[2] },
+        let q = { x: p[0], y: p[1], z: p[2], strain: 1 - (p.power ?? 1) },
           d = spatial(q, 9).d;
         if (d < dist) {
           dist = d;
@@ -362,7 +362,7 @@ export function createStreetAudio(ctx, output) {
       }
     if (nearest) {
       let s = spatial(nearest, 9);
-      target(humGain.gain, 0.025 * Math.min(1.5, street) * s.gain, 0.1);
+      target(humGain.gain, 0.025 * Math.min(1.5, street) * s.gain * (1 + 2.2 * nearest.strain), nearest.strain ? 0.03 : 0.1);
       if (humPan) target(humPan.pan, s.pan, 0.1);
     } else target(humGain.gain, 0, 0.025);
     for (const s of oneShots) if (s.v && s.level) locate(s.ch, s.v, s.v.remove ? 0 : s.level, s.range);
