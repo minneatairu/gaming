@@ -6,6 +6,15 @@ const mix = (a, b, t) => a + (b - a) * t;
 const smooth = t => t * t * (3 - 2 * t);
 
 export const CURTAIN_STYLES = ['drawn', 'partial', 'tied'];
+// For the tears: how loose each style is at its hem, and the texture width it spans.
+export const CURTAIN_HEMS = [{ hem: 1, span: 2.25 }, { hem: 1, span: 1.75 }, { hem: .8, span: 2.25 }];
+
+// How worn a curtain is, 0 to 1, from an even roll: a few nearly new, the rest worn, many in rags.
+export function curtainWear(roll) {
+  if (roll < .15) return roll * .8;
+  if (roll < .55) return .35 + (roll - .15) / .4 * .25;
+  return .7 + (roll - .55) / .45 * .3;
+}
 const RAIL = 1.728, TIE = .46;
 const railHalf = z => .495 + .16 * clamp((z + .645) / 1.225, 0, 1);
 
@@ -42,7 +51,7 @@ function cloth(style, u, v, pleats) {
 
 // Quads for one side, as points [out, y, z], texture coordinates [stripe, looseness] and a shade.
 export function curtainQuads(style) {
-  const quads = [], pleats = style === 'partial' ? 7 : 9;
+  const quads = [], pleats = style === 'partial' ? 4 : 5;
   const strip = (at, columns, rows, repeat, tint) => {
     for (let r = 1; r < rows.length; r++) for (let i = 0; i < columns; i++) {
       const cells = [[i, r - 1], [i + 1, r - 1], [i + 1, r], [i, r]].map(([a, b]) => ({ u: a / columns, ...at(a / columns, rows[b]) }));
@@ -54,23 +63,23 @@ export function curtainQuads(style) {
       });
     }
   };
-  const rows = style === 'tied' ? [0, .12, .24, .36, TIE, .52, .64, .76, .88, 1] : [0, .14, .28, .42, .56, .7, .82, .92, 1];
-  strip((u, v) => cloth(style, u, v, pleats), pleats * 6, rows, style === 'partial' ? 1.75 : 2.25, 1);
+  const rows = style === 'tied' ? [0, .16, .32, TIE, .6, .8, 1] : [0, .2, .4, .6, .8, 1];
+  strip((u, v) => cloth(style, u, v, pleats), pleats * 5, rows, CURTAIN_HEMS[CURTAIN_STYLES.indexOf(style)].span, 1);
   if (style === 'tied') {
     // A sash round the waist of it.
     strip((u, v) => {
       const p = cloth(style, u, TIE - .025 + v * .055, pleats);
       return { ...p, out: p.out + .008, loose: 0 };
-    }, pleats * 6, [0, 1], .24, .8);
+    }, pleats * 5, [0, 1], .24, .8);
   }
   // A ruffled frill along the rail.
-  const front = -.52, back = .63, ruffles = 15;
+  const front = -.52, back = .63, ruffles = 8;
   strip((u, v) => {
     const angle = u * Math.PI * 2 * ruffles, z = mix(front, back, u), y = RAIL + .012 - v * (.15 + .014 * Math.cos(angle));
     return {
       out: inside(railHalf(z) + .026 + Math.cos(angle) * mix(.008, .024, v), y, z), z: z + Math.sin(angle * 2) * .006 * v, y, loose: .3 * v * v, fold: Math.cos(angle),
     };
-  }, ruffles * 4, [0, .45, 1], 3, 1);
+  }, ruffles * 4, [0, 1], 3, 1);
   return quads;
 }
 

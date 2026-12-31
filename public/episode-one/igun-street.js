@@ -7,7 +7,7 @@ import { createVehicleMotion } from './vehicle-motion.js?v=vehicle-motion-v1';
 import { createHeightProfile } from './surface-contact.js?v=hand-room-v1';
 import { createStreetNavigation } from './street-navigation.js?v=veranda-routing-v1';
 import { selectRandomizedBronzeDisplays, toPickupTuple } from './bronze-display-randomizer.js?v=cardinal-bronzes-v1';
-import { CURTAIN_STYLES, curtainQuads, swingCurtain } from './keke-curtains.js?v=curtain-wind-v1';
+import { CURTAIN_HEMS, CURTAIN_STYLES, curtainQuads, curtainWear, swingCurtain } from './keke-curtains.js?v=curtain-tatters-v1';
 import { ARCH_END, ARCH_START, CANOPY_BACK, CANOPY_FRONT, canopyArc, canopyHem, canopySection, canopySide } from './keke-canopy.js?v=keke-canopy-v1';
 import {
   HEEL_IMPRINT_ATLAS_SIZE,
@@ -132,6 +132,8 @@ if(mode==3){
  float beat=windTime*5.4+curtainMotion.x+out1;
  // Folds chase each other down the cloth, faster and tighter as the wind picks up.
  float ripple=sin(beat-tex.y*5.2+tex.x*4.1)*.62+sin(beat*1.73-tex.y*8.5-tex.x*6.3)*.38;
+ // Ragged cloth has lost its weight at the hem, so it flutters more.
+ ripple*=1.+.6*curtainSwing.w*tex.y;
  float swing=(curtainSwing.x+(.05+.13*wind)*sin(beat*.61-tex.y*2.4+tex.x*2.))*loose;
  deformed.z+=sin(swing)*.86;
  deformed.y+=(1.-cos(swing))*.86+loose*wind*.03*(1.+ripple);
@@ -164,12 +166,54 @@ vec3 v=deformed-pivot,N=norm;v=vec3(v.x,v.y*spin.x-v.z*spin.y,v.y*spin.y+v.z*spi
   const fs =
     header +
     vary +
-    `uniform float amb,street,car,gloss,refl,fog,blackout,brake,tiles,windTime,beamClip;uniform vec3 tint,floorLight,floorDark;uniform vec2 yaw,view,pitch,focal;uniform float aerialGround,floorFinish;uniform vec2 renderSize;uniform vec4 lamps[${N}],directions[${N}];uniform vec4 tickerInfo;uniform float tickerBorder;uniform sampler2D image,environment,weatherMap,plaidMap;uniform int mode;uniform vec4 bodyWear,wheelArches,wounds[5];uniform vec3 paintTint,vanity;uniform sampler2D vanityMap;// Rotate the checker grid 15 degrees relative to the street, including reflected tiles.
+    `uniform vec4 curtainWear;uniform float amb,street,car,gloss,refl,fog,blackout,brake,tiles,windTime,beamClip;uniform vec3 tint,floorLight,floorDark;uniform vec2 yaw,view,pitch,focal;uniform float aerialGround,floorFinish;uniform vec2 renderSize;uniform vec4 lamps[${N}],directions[${N}];uniform vec4 tickerInfo;uniform float tickerBorder;uniform sampler2D image,environment,weatherMap,plaidMap;uniform int mode;uniform vec4 bodyWear,wheelArches,wounds[5];uniform vec3 paintTint,vanity;uniform sampler2D vanityMap;// Rotate the checker grid 15 degrees relative to the street, including reflected tiles.
 vec2 tileAxes(vec2 q){return vec2(0.965925826*q.x+0.258819045*q.y,-0.258819045*q.x+0.965925826*q.y);}
 vec3 reflectWorld(vec3 R){float side=R.x>0.?1.:-1.,t=1000.,g=1000.;if(abs(R.x)>.001)t=(side*7.26-p.x)/R.x;if(R.y<-.001)g=(-.015-p.y)/R.y;if(t<0.)t=1000.;if(g<0.)g=1000.;vec3 e=vec3(.012,.018,.028);if(g<t&&g<100.){vec3 q=p+R*g;e=mix(floorLight*vec3(.51,.4851769912,.4423469388),floorDark*vec3(.8925,.8925,.95625),mod(dot(floor(tileAxes(q.xz)/max(tiles,.001)),vec2(1.)),2.));}else if(t<100.){vec3 q=p+R*t;float b=side>0.?.5:0.;if(q.y>0.&&q.y<8.)e=texture2D(environment,vec2(clamp((q.z+28.)/176.,0.,1.),clamp(b+(1.-q.y/8.)*.5,b+.003,b+.497))).rgb;}return e*(.20+.68*amb+.16*street)*exp(-min(t,g)*.009);}void main(){
 if(mode==7){gl_FragColor=vec4(0.);return;}
 vec3 surface=p;float surfaceDepth=depth;vec3 base=c.rgb;float groundHorizon=1.;
-if(mode==14)base*=texture2D(image,uv).rgb;
+if(mode==14){
+ vec3 cloth=texture2D(image,uv).rgb;
+ float worn=curtainWear.x,seed=curtainWear.y+(localPos.x>0.?.37:0.),span=curtainWear.w;
+ if(worn>0.){
+  // Up from the hem, 0 to 1. The frill, the sash and the gathers above a tie stay whole.
+  float up=1.-uv.y/curtainWear.z,lower=step(.34,uv.y);
+  vec2 at=vec2(uv.x*.5,up*.92);
+  vec3 coarse=texture2D(weatherMap,vec2(at.x*.9+seed*7.,seed*3.+up*.12)).rgb;
+  vec3 thread=texture2D(weatherMap,vec2(at.x*7.+seed*5.,at.y*.9+seed)).rgb;
+  float jag=(thread.g-.5)*.05+(thread.r-.5)*.03;
+  // Distance from the nearest edge, negative where the cloth has gone.
+  float edge=at.y-worn*(.015+.30*smoothstep(.42,.78,coarse.r))-worn*.05*thread.r;
+  for(int i=0;i<3;i++){
+   float k=float(i),a=fract(seed*(5.13+k*3.7)+k*.31),b=fract(seed*(9.71+k*2.3)+k*.57);
+   // Rips run up from the hem and gape at the bottom.
+   if(worn>.22+.2*k){
+    float reach=worn*(.22+.46*b),x=at.x-(a*.84+.08)*span*.5+jag*.6+.02*sin(at.y*17.+k*2.);
+    edge=min(edge,max(abs(x)-.036*worn*(1.-at.y/reach),at.y-reach));
+   }
+   if(worn>.5+.16*k){
+    vec2 h=at-vec2((b*.8+.1)*span*.5,.24+.34*a);
+    edge=min(edge,length(h*vec2(1.,.75+.5*b))-(.018+.034*worn*a)+jag*.7);
+   }
+  }
+  if(edge*lower<0.)discard;
+  // Someone has sewn a patch of other cloth over the worst of it.
+  if(curtainWear.x>.3&&fract(seed*11.3)<.55){
+   vec2 q=abs((at-vec2((fract(seed*17.9)*.6+.2)*span*.5,.36+.16*fract(seed*23.1)))*mat2(.995,.1,-.1,.995))-vec2(.055,.07);
+   float d=max(q.x,q.y);
+   if(d<0.){
+    cloth=mix(vec3(.62,.55,.42),texture2D(image,uv.yx*1.7+.3).gbr*.8,step(.5,fract(seed*31.)));
+    cloth*=.92+.16*thread.b;
+    cloth=mix(cloth,vec3(.86,.82,.70),step(-.013,d)*step(d,-.007)*step(.45,fract((at.x+at.y)*42.)));
+   }
+  }
+  // Sun-bleached, grubby toward the hem, pale threads along every torn edge.
+  float grey=dot(cloth,vec3(.3,.59,.11));
+  cloth=mix(cloth,vec3(grey*.8+.12),worn*(.12+.22*coarse.g));
+  cloth*=1.-worn*(.42*smoothstep(.34,0.,at.y)*(.4+.9*coarse.b)+.18*smoothstep(.55,.8,thread.b));
+  cloth=mix(cloth,cloth*.55+vec3(.30,.27,.21),lower*(1.-smoothstep(.0,.014,edge))*.6);
+ }
+ base*=cloth;
+}
 if(mode==6){
  vec2 rayXY=(uv*2.-1.+shift)/focal;
  float rz=pitch.x-rayXY.y*pitch.y;
@@ -681,6 +725,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     'canopyPressure',
     'curtainMotion',
     'curtainSwing',
+    'curtainWear',
     'tint',
     'aerialGround',
     'floorFinish',
@@ -6109,15 +6154,19 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
         mesh: curtainMeshes[vehicle.scenery ? vehicle.index % curtainMeshes.length : Math.floor(curtainRandom() * curtainMeshes.length)],
         texture: curtainTextures[vehicle.scenery ? vehicle.index % curtainTextures.length : Math.floor(curtainRandom() * curtainTextures.length)],
         phase: curtainRandom() * Math.PI * 2,
+        wear: curtainWear(curtainRandom()),
+        seed: curtainRandom(),
       };
       curtainLooks.set(vehicle, look);
     }
     swingCurtain(look, vehicle, dt, windTime);
     const distance = Math.hypot(vehicle.x - cam.x, vehicle.z - cam.z);
     gl.uniform3f(U.curtainMotion, look.phase, look.air, C((45 - distance) / 14, 0, 1));
-    gl.uniform4f(U.curtainSwing, look.lean, look.turn, look.gust, 0);
+    gl.uniform4f(U.curtainSwing, look.lean, look.turn, look.gust, look.wear);
     const mesh = (vehicle === activeCashVehicle || vehicle.cashDelivery || vehicle.cinematicCash)
       ? curtainMeshes[2] : look.mesh;
+    const { hem, span } = CURTAIN_HEMS[curtainMeshes.indexOf(mesh)];
+    gl.uniform4f(U.curtainWear, look.wear, look.seed, hem, span);
     draw(mesh, 14, look.texture);
   }
   const sayings = [

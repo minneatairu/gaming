@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CURTAIN_STYLES, breeze, curtainQuads, swingCurtain } from '../public/episode-one/keke-curtains.js';
+import { CURTAIN_HEMS, CURTAIN_STYLES, breeze, curtainQuads, curtainWear, swingCurtain } from '../public/episode-one/keke-curtains.js';
 import { canopySide } from '../public/episode-one/keke-canopy.js';
 
 const drive = (state, seconds, speeds, a = () => 0) => {
@@ -11,7 +11,7 @@ const drive = (state, seconds, speeds, a = () => 0) => {
 test('curtains hang still at the rail and stay inside the hood behind the doorway', () => {
   for (const style of CURTAIN_STYLES) {
     const quads = curtainQuads(style);
-    assert.ok(quads.length < 1000, 'light enough for every keke');
+    assert.ok(quads.length < 260, 'light enough for every keke');
     for (const { points, uvs } of quads) points.forEach(([out, y, z], i) => {
       assert.ok([out, y, z, ...uvs[i]].every(Number.isFinite));
       if (y > 1.727) assert.ok(uvs[i][1] < 1e-9, 'pinned to the rail');
@@ -45,4 +45,15 @@ test('the breeze comes and goes, and reaches kekes one after another', () => {
   const at = z => Array.from({ length: 400 }, (_, i) => breeze(i * .1, z));
   assert.ok(Math.max(...at(20)) > .8 && Math.min(...at(20)) === 0);
   assert.notDeepEqual(at(20), at(40));
+});
+
+test('curtains range from nearly new to ragged, and tears line up with each hem', () => {
+  const rolls = Array.from({ length: 1000 }, (_, i) => curtainWear(i / 1000));
+  assert.ok(rolls.every((v, i) => v >= 0 && v <= 1 && (!i || v >= rolls[i - 1])));
+  const share = test => rolls.filter(test).length / 1000;
+  assert.ok(share(v => v < .15) >= .1 && share(v => v >= .7) >= .4);
+  CURTAIN_STYLES.forEach((style, i) => {
+    const uvs = curtainQuads(style).flatMap(q => q.uvs);
+    assert.ok(Math.abs(Math.max(...uvs.map(uv => uv[1])) - CURTAIN_HEMS[i].hem) < 1e-9);
+  });
 });
