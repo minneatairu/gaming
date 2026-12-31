@@ -5442,6 +5442,44 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   }
   const BUS_ROOF_HEIGHT = 2.2;
   const BUS_FLOOR_HEIGHT = 0.465;
+  // The passenger door, slid all the way back: it hangs outside the rear quarter on its track and
+  // half covers the wheel. Kept apart from the bodywork so nobody can stand on its top edge.
+  const SLID_DOOR = { x: -1.004, inner: -.974, front: .6, back: 1.8, low: .425, waist: 1.24, sill: 1.35, head: 1.9, top: 1.985 };
+  // The buses' windows take the clearer of the two glass finishes.
+  function busGlass(body) {
+    for (let i = 6; i < body.length; i += 12) if (body[i] === 5) body[i] = 19;
+    return body;
+  }
+  function* slidDoor(c) {
+    data = [];
+    const { x, inner, front, back, low, waist, sill, head, top } = SLID_DOOR;
+    const panel = (z0, z1, y0, y1, k) => face([[x, y0, z0], [x, y0, z1], [x, y1, z1], [x, y1, z0]], k, 4);
+    // Pressed steel below: a shallow swage line catches the light, as on the bodywork behind.
+    for (const [y0, y1, k] of [[low, .7, shade(RED, .94)], [.7, .73, shade(RED, .7)], [.73, waist, RED]]) panel(front, back, y0, y1, k);
+    const glass = [front + .085, back - .085];
+    panel(front, back, waist, sill, c);
+    panel(front, back, head, top, c);
+    panel(front, glass[0], sill, head, c);
+    panel(glass[1], back, sill, head, c);
+    fittedBusWindow([[x, sill, glass[0]], [x, sill, glass[1]], [x, head, glass[1]], [x, head, glass[0]]], [-1, 0, 0]);
+    // The rear pane slides behind the front one, so a bar divides them.
+    const bar = glass[0] + (glass[1] - glass[0]) * .3;
+    box(x - .002, sill + .012, bar, .014, head - sill - .024, .02, treadRubber, 7);
+    // The door's own thickness, with a rubber seal down the edge that meets the frame.
+    for (const z of [front, back]) for (const [y0, y1, k] of [[low, waist, RED], [waist, top, c]])
+      face([[x, y0, z], [inner, y0, z], [inner, y1, z], [x, y1, z]], shade(k, .72), 4);
+    for (const [y, k] of [[low, RED], [top, c]]) face([[x, y, front], [x, y, back], [inner, y, back], [inner, y, front]], shade(k, .6), 4);
+    trimPath([[inner - .004, low + .02, front - .003], [inner - .004, waist, front - .003], [inner - .004, top - .02, front - .003]], .007, treadRubber);
+    hardwarePath([[x - .004, 1.235, front + .02], [x - .004, 1.235, back - .02]], .0065, '#aeb4b4');
+    // A recessed pull by the leading edge.
+    roundedBox(x, 1.0, front + .105, .012, .19, .085, .006, '#1d1f1f', 7);
+    roundedBox(x - .012, 1.03, front + .105, .02, .13, .026, .009, wornSteel, 7);
+    // Hung from a rail under the gutter and steadied by an arm at the sill.
+    box(-.956, 1.992, .62, .034, .014, 2.42, shade(c, .5), 7);
+    for (const z of [front + .12, back - .12]) box(-.976, 1.955, z, .02, .045, .05, wornSteel, 7);
+    rod([-.9, .425, front - .07], [inner - .006, .45, front + .05], .013, darkSteel, data, 6);
+    return busGlass(yield* curvedBody(data, 'bus'));
+  }
   function* bus(c, lit, doorsClosed = false) {
     data = [];
     let lights = [],
@@ -5745,8 +5783,13 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       [[.555, .28, .92], [.555, .28, 1.4], [.555, .327, 1.64], [.555, .327, rear + .06]], .031,
       [[.555, .325, -.3, .062, .41], [.555, .327, 1.72, .031, .41]]);
     entryTread(-.88, .31, .02, .29, .77);
+    if (!doorsClosed) {
+      // The ribbed sill under the open doorway, worn pale by feet.
+      box(-.916, base + .005, (da + db) / 2, .02, floor - base - .012, db - da - .02, '#a59a80', 7);
+      for (let i = 0; i < 22; i++) box(-.928, base + .02, da + .05 + i * (db - da - .1) / 21, .008, floor - base - .045, .02, i % 5 === 2 ? '#7d7059' : '#c0b598', 7);
+    }
     sideGrip(-.932, .98, da - .047, .43, 0, -.059);
-    sideGrip(-.932, 1.22, db + .055, .32, 0, -.054);
+    if (doorsClosed) sideGrip(-.932, 1.22, db + .055, .32, 0, -.054);
     // Sliding-door track, front-door hinges, tailgate hinges and the filler cap.
     box(-.942, 1.146, 1.21, .02, .006, 1.16, shade(RED, .45), 7);
     box(-.946, 1.16, 1.21, .026, .01, 1.16, wornSteel, 7);
@@ -5800,9 +5843,9 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     roundedBox(0, 1.185, rear + 0.014, 0.2, 0.028, 0.03, 0.01, '#aeb4b4', 6);
     roundedBox(0, 0.83, rear + 0.018, 0.2, 0.055, 0.022, 0.01, '#696b61', 6);
     plateHolder('bus');
-    let curved = yield* curvedBody(data, 'bus');
-    for (let i = 6; i < curved.length; i += 12) if (curved[i] === 5) curved[i] = 19;
+    let curved = busGlass(yield* curvedBody(data, 'bus'));
     vehicleProfiles.bus ??= createHeightProfile([curved]);
+    if (!doorsClosed) append(curved, yield* slidDoor(c));
     append(curved, yield* sideMirrors('bus', c));
     let m = yield* meshAsync(curved);
     data = [];
