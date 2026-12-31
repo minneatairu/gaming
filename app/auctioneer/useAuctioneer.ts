@@ -3,12 +3,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { readPreferences, volume } from '../../public/episode-one/preferences';
 import { createRestitutionPaGraph } from '../../public/episode-one/restitution-pa-audio';
+import { createRadioTone, TUNE_IN_SECONDS } from '../../public/episode-one/radio-tone';
 
 interface AudioAnalyserGraph {
   ctx: AudioContext;
   source: MediaElementAudioSourceNode;
   analyser: AnalyserNode;
   paGraph?: ReturnType<typeof createRestitutionPaGraph> | null;
+  tone?: ReturnType<typeof createRadioTone>;
 }
 
 export interface UseAuctioneerOptions {
@@ -79,6 +81,13 @@ function resumeWithTimeout(ctx: AudioContext, timeoutMs = 150): Promise<void> {
   ]);
 }
 
+function syncRadioTone(tone: NonNullable<ReturnType<typeof createRadioTone>>, audio: HTMLAudioElement) {
+  const preferences = readPreferences();
+  const level = volume(preferences, 'auctioneer');
+  tone.setLevel(level, audio.volume);
+  tone.setEnabled(preferences.oldRadio);
+}
+
 function ensureAudioGraph(
   audio: HTMLAudioElement,
   ctx: AudioContext | null,
@@ -103,12 +112,21 @@ function ensureAudioGraph(
     analyser.maxDecibels = -18;
     source.connect(analyser);
     let paGraph: ReturnType<typeof createRestitutionPaGraph> | null = null;
+    let tone: ReturnType<typeof createRadioTone> = null;
     if (enableOutdoorPa) {
-      paGraph = createRestitutionPaGraph(ctx, source, analyser);
+      tone = createRadioTone(ctx);
+      if (tone) {
+        const radio = tone;
+        audio.addEventListener('playing', () => radio.start());
+        // A finished clip pauses too; only that case gets the sign-off static.
+        audio.addEventListener('pause', () => radio.stop({ signOff: audio.ended }));
+        syncRadioTone(radio, audio);
+      }
+      paGraph = createRestitutionPaGraph(ctx, source, analyser, tone);
     } else {
       analyser.connect(ctx.destination);
     }
-    const graph: AudioAnalyserGraph = { ctx, source, analyser, paGraph };
+    const graph: AudioAnalyserGraph = { ctx, source, analyser, paGraph, tone };
     elementGraphs.set(audio, graph);
     return graph;
   } catch {
@@ -161,6 +179,8 @@ export function useAuctioneer(onEnd?: () => void, options?: UseAuctioneerOptions
       if (player.current) {
         player.current.muted = level <= 0;
         player.current.volume = level;
+        const tone = elementGraphs.get(player.current)?.tone;
+        if (tone) syncRadioTone(tone, player.current);
       }
     }
     syncPreferences();
@@ -291,6 +311,12 @@ export function useAuctioneer(onEnd?: () => void, options?: UseAuctioneerOptions
         audio.currentTime = Math.min(request.resumeAt || 0, Number.isFinite(audio.duration) ? audio.duration : Infinity);
       }, { once: true, signal });
       audio.src = url;
+      if (graph?.tone?.enabled && level > 0) {
+        // Let the static land before the first word instead of over it.
+        graph.tone.tuneIn();
+        await new Promise(resolve => window.setTimeout(resolve, TUNE_IN_SECONDS * 1000));
+        if (signal.aborted) return;
+      }
       if (request.fm && request.canPlay && !request.canPlay()) {
         await new Promise<void>(resolve => {
           const resume = () => window.setTimeout(() => {

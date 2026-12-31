@@ -158,6 +158,7 @@ export default function GameSettings({ titleOnly = false }: { titleOnly?: boolea
               <section role="tabpanel" id="panel-Audio" aria-labelledby="tab-Audio">
                 {slider('master', 'Master volume')}
                 {slider('auctioneer', 'Restitution FM volume')}
+                {toggle('oldRadio', 'Old radio effect')}
                 {slider('music', 'Background music')}
                 {slider('effects', 'Sound effects')}
                 {toggle('streetSound', 'Street sound')}

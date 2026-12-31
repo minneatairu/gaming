@@ -232,15 +232,23 @@ function setSpatialCoord(param, fallbackFn, x, y, z, now) {
  * auctioneer AudioContext + MediaElementAudioSourceNode + AnalyserNode.
  *
  * Signal flow:
- *   source -> analyser -> dryGain -> ctx.destination
+ *   source -> analyser -> [optional radio tone] -> dryGain -> ctx.destination
  *   source -> highpass(420Hz) -> hornPeak(1850Hz) -> lowpass(4000Hz)
  *          -> waveShaper(horn warmth) -> compressor -> paMasterGain
  *          -> [speaker0Gain -> panner0, speaker1Gain -> panner1] -> ctx.destination
+ *
+ * @param {any} ctx
+ * @param {any} source
+ * @param {any} analyser
+ * @param {ReturnType<typeof import('./radio-tone.js').createRadioTone>} [tone]
  */
-export function createRestitutionPaGraph(ctx, source, analyser) {
+export function createRestitutionPaGraph(ctx, source, analyser, tone = null) {
   const dryGain = ctx.createGain();
   dryGain.gain.value = 1;
-  analyser.connect(dryGain);
+  if (tone) {
+    analyser.connect(tone.input);
+    tone.output.connect(dryGain);
+  } else analyser.connect(dryGain);
   dryGain.connect(ctx.destination);
 
   // Subtle PA horn tonal shaping (no delay/reverb to avoid overlapping echoes).
@@ -317,6 +325,7 @@ export function createRestitutionPaGraph(ctx, source, analyser) {
     });
     const ramp = state.blackout ? PA_BLACKOUT_RAMP_SECONDS : PA_RAMP_SECONDS;
 
+    tone?.follow(mix.dryGain, state.blackout);
     setParamSmooth(dryGain.gain, mix.dryGain, now, ramp);
     setParamSmooth(paMasterGain.gain, mix.paGain, now, ramp);
 
