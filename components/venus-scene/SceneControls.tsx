@@ -2,28 +2,22 @@
 
 import GameButton from '@/components/GameButton';
 import GameSettings from "./GameSettings";
-import { useEffect, useState } from 'react';
+import { useContext } from 'react';
+import { RestitutionFmContext } from '../../app/one/AuctionItem';
 import { readPreferences, savePreferences } from '../../public/episode-one/preferences';
 // import ScreenshotMode from '@/components/venus-scene/ScreenshotMode';
 
 export default function SceneControls() {
-  const [fmEnabled, setFmEnabled] = useState(false);
-  useEffect(() => {
-    const sync = () => setFmEnabled(readPreferences().restitutionFm);
-    sync();
-    window.addEventListener('venus-fm-toggle', sync);
-    return () => window.removeEventListener('venus-fm-toggle', sync);
-  }, []);
+  const { enabled: fmEnabled } = useContext(RestitutionFmContext);
 
   return (
     <>
       <div id="controls-container" aria-label="Scene controls">
       <label className="scene-fm-toggle">
         <span>Restitution FM <small>{fmEnabled ? 'ON' : 'OFF'}</small></span>
-        <input type="checkbox" role="switch" aria-label="Restitution FM"
+        <input type="checkbox" role="switch" aria-label={`Restitution FM ${fmEnabled ? 'on' : 'off'}`}
           checked={fmEnabled} onChange={event => {
             const enabled = event.target.checked;
-            setFmEnabled(enabled);
             savePreferences({ ...readPreferences(), restitutionFm: enabled });
             window.dispatchEvent(new CustomEvent('venus-fm-toggle', { detail: { enabled } }));
           }} />
