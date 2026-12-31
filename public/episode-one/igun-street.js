@@ -7,6 +7,7 @@ import { createVehicleMotion } from './vehicle-motion.js?v=vehicle-motion-v1';
 import { createHeightProfile } from './surface-contact.js?v=hand-room-v1';
 import { createStreetNavigation } from './street-navigation.js?v=veranda-routing-v1';
 import { selectRandomizedBronzeDisplays, toPickupTuple } from './bronze-display-randomizer.js?v=cardinal-bronzes-v1';
+import { LED_ATLAS_ROWS, LED_ROWS, layoutLedText, ledPanelShader } from './led-signs.js?v=led-cases-v1';
 import { CURTAIN_HEMS, CURTAIN_STYLES, curtainQuads, curtainWear, swingCurtain } from './keke-curtains.js?v=curtain-tatters-v1';
 import { ARCH_END, ARCH_START, CANOPY_BACK, CANOPY_FRONT, canopyArc, canopyHem, canopySection, canopySide } from './keke-canopy.js?v=keke-canopy-v1';
 import {
@@ -18,9 +19,6 @@ import {
   worldDirectionToVehicleLocal,
 } from './vehicle-heel-imprints.js?v=keke-canopy-v1';
 
-const TICKER_GRID_ROWS = 13;
-const TICKER_BORDER_CELLS = 2;
-const TICKER_TEXT_INSET = TICKER_BORDER_CELLS + 1;
 
 // Environment pass adapted from Igun Street Two Salon Posters.
 // The street faces +Z. Three's default camera faces -Z, so reflect Z on entry.
@@ -394,69 +392,16 @@ if(mode==5){vec2 q=uv*2.-1.;float a=c.r>.5?pow(max(0.,1.-dot(q,q)),1.65):(1.-smo
  vec3 Vn=normalize(eye-surface),Nn=normalize(n);
  float facing=abs(dot(Nn,Vn));
  float angleFade=pow(clamp(facing,0.,1.),.72);
- float innerVeil=(1.-smoothstep(0.,.14,dist))*.24;
  float bezelHalo=exp(-dist*dist*5.2)*.68+exp(-dist*2.35)*.46;
  float outerCut=smoothstep(1.,.06,dist);
  float mist=.90+.10*texture2D(weatherMap,surface.xz*.26+vec2(windTime*.018,surface.y*.32)).g;
  float hum=.975+.025*sin(windTime*23.+surface.z*1.7);
- float a=c.a*street*angleFade*(innerVeil+bezelHalo*outerCut)*mist*hum*vis;
+ float a=c.a*street*angleFade*bezelHalo*outerCut*smoothstep(.07,.17,dist)*mist*hum*vis;
  if(a<.0002)discard;
  vec3 auraCol=min(mix(c.rgb,mix(c.rgb,vec3(1.),.28),exp(-dist*dist*9.)),vec3(1.));
  gl_FragColor=vec4(auraCol,clamp(a,0.,.42));return;
 }if(mode==2){gl_FragColor=vec4(min(c.rgb*vis,vec3(1.)),clamp(texture2D(image,uv).a*c.a*vis,0.,1.));return;}if(mode==13){
- // Emissive dot-matrix LED/neon marquee behind smoked acrylic glass with hot cores and internal scatter.
- vec2 q=uv*vec2(tickerInfo.x,${TICKER_GRID_ROWS}.);
- vec2 cell=floor(q),within=fract(q)-.5;
- float dist=length(within);
- float power=(1.-blackout)*clamp(street,0.,1.);
- float rim=${TICKER_BORDER_CELLS}.;
- bool border=cell.x<rim||cell.x>=tickerInfo.x-rim||cell.y<rim||cell.y>=${TICKER_GRID_ROWS}.-rim;
- vec3 led=vec3(0.),ledSoft=vec3(0.),bleed=vec3(0.);
- if(border){
-  float chase=mod(cell.x+cell.y-tickerBorder,12.);
-  led=chase<3.?vec3(.21,.76,1.):chase<6.?vec3(1.,.24,.18):chase<9.?vec3(.26,.98,.58):vec3(1.,.80,.30);
-  led*=.88;ledSoft=led;bleed=led*.35;
- }else if(cell.y>=${TICKER_TEXT_INSET}.&&cell.y<${TICKER_GRID_ROWS - TICKER_TEXT_INSET}.){
-  float cx=mod(cell.x-rim+tickerInfo.z,tickerInfo.w);
-  float ty=(cell.y-${TICKER_TEXT_INSET}.+.5)/8.;
-  led=texture2D(image,vec2((cx+.5)/tickerInfo.y,ty)).rgb;
-  float softX=mod(q.x-rim+tickerInfo.z,tickerInfo.w);
-  float softY=clamp((q.y-${TICKER_TEXT_INSET}.)/8.,.0625,.8125);
-  ledSoft=texture2D(image,vec2(softX/tickerInfo.y,softY)).rgb;
-  // 4-tap internal acrylic light scatter into adjacent dark cells around lit strokes.
-  float bxL=mod(q.x-1.25-rim+tickerInfo.z,tickerInfo.w)/tickerInfo.y;
-  float bxR=mod(q.x+1.25-rim+tickerInfo.z,tickerInfo.w)/tickerInfo.y;
-  float byU=clamp((q.y-1.05-${TICKER_TEXT_INSET}.)/8.,.02,.92);
-  float byD=clamp((q.y+1.05-${TICKER_TEXT_INSET}.)/8.,.02,.92);
-  bleed=.25*(texture2D(image,vec2(bxL,softY)).rgb+texture2D(image,vec2(bxR,softY)).rgb+texture2D(image,vec2(softX/tickerInfo.y,byU)).rgb+texture2D(image,vec2(softX/tickerInfo.y,byD)).rgb);
- }else{
-  float softX=mod(q.x-rim+tickerInfo.z,tickerInfo.w)/tickerInfo.y;
-  float edgeY=cell.y<${TICKER_TEXT_INSET}.?.0625:.8125;
-  bleed=texture2D(image,vec2(softX,edgeY)).rgb*.32;
- }
- // At distance, blend smoothly into luminous bloom instead of dimming to flat ink.
- vec3 Vm=normalize(eye-surface),Nm=normalize(n);
- if(dot(Nm,Vm)<0.)Nm=-Nm;
- float projected=renderSize.x*focal.x*.5*.041/max(surfaceDepth,.15);
- float facing=clamp(dot(Nm,Vm),0.,1.);
- float resolved=smoothstep(2.0,6.0,projected*max(.12,facing));
- float core=1.-smoothstep(.24,.46,dist),glow=exp(-dist*dist*4.8);
- float hum=.975+.025*sin(windTime*23.+surface.z*1.7);
- float ledLuma=max(led.r,max(led.g,led.b));
- float softLuma=max(ledSoft.r,max(ledSoft.g,ledSoft.b));
- // White-hot diode cores surrounded by deeply saturated acrylic glow.
- vec3 hotCore=mix(led,vec3(1.,.98,.95),core*.62*smoothstep(.15,.85,ledLuma));
- vec3 nearEmit=hotCore*core*1.12+led*glow*.72+bleed*.46;
- vec3 farEmit=mix(ledSoft,vec3(1.,.98,.95),softLuma*.38)*1.18+bleed*.54;
- float bezelFrame=.82+.18*(smoothstep(0.,.025,min(uv.x,1.-uv.x))*smoothstep(0.,.08,min(uv.y,1.-uv.y)));
- float glassF=.04+.26*pow(1.-facing,3.4);
- vec3 glassRefl=reflectWorld(reflect(-Vm,Nm))*glassF*(.65+.35*refl);
- vec3 board=mix(vec3(.018,.021,.020),vec3(.042,.048,.044),(1.-smoothstep(.13,.32,dist))*resolved)*bezelFrame+glassRefl;
- vec3 emit=mix(farEmit,nearEmit,resolved)*power*hum;
- // Soft shoulder preserves vivid color saturation while allowing hot cores to read luminously bright.
- vec3 signCol=board+emit/(vec3(1.)+emit*.28);
- gl_FragColor=vec4(min(signCol,vec3(1.))*vis,1.);return;
-}if(mode==12){vec3 normal=normalize(n);vec3 illumination=vec3(.30+.55*amb);for(int i=0;i<${N};i++){vec4 l=lamps[i];if(l.w<=0.||directions[i].z>1.5)continue;vec3 d=l.xyz-surface;float dd=dot(d,d);float facing=max(dot(normal,d)*inversesqrt(max(dd,.001)),0.);illumination+=vec3(1.,.86,.68)*l.w*(.14+.86*facing)*3.2/(dd+3.);}
+${ledPanelShader}}if(mode==12){vec3 normal=normalize(n);vec3 illumination=vec3(.30+.55*amb);for(int i=0;i<${N};i++){vec4 l=lamps[i];if(l.w<=0.||directions[i].z>1.5)continue;vec3 d=l.xyz-surface;float dd=dot(d,d);float facing=max(dot(normal,d)*inversesqrt(max(dd,.001)),0.);illumination+=vec3(1.,.86,.68)*l.w*(.14+.86*facing)*3.2/(dd+3.);}
  vec3 photo=texture2D(image,uv).rgb;gl_FragColor=vec4(photo*min(illumination,vec3(1.0))*vis,1.);return;}if(mode==1||mode==11){vec4 t=texture2D(image,uv);if(t.a<.05)discard;float decalLight=mode==11?mix(.90+.10*amb,.48,blackout):mix(1.,.28,blackout);gl_FragColor=vec4(t.rgb*decalLight*vis,t.a);return;}if(mode==20||mode==21){vec4 t=texture2D(image,uv);float a=t.a*c.a*vis;if(a<.004)discard;vec3 Vd=normalize(eye-surface),Nd=normalize(n);if(mode==21&&dot(Nd,Vd)<=0.)discard;if(dot(Nd,Vd)<0.)Nd=-Nd;vec3 illum=vec3(.20,.22,.30)+vec3(.58,.58,.64)*amb;vec3 metalSpec=vec3(0.);for(int i=0;i<${N};i++){vec4 l=lamps[i];if(l.w<=0.||directions[i].z>3.5)continue;vec3 dl=l.xyz-surface;float dd=dot(dl,dl);if(dd>225.)continue;vec3 Ld=dl*inversesqrt(max(dd,.001));float nd=max(dot(Nd,Ld),0.);vec3 tc=directions[i].z<1.5?vec3(1.,.76,.42):vec3(1.,.88,.66);float k=l.w*10.5/(dd+3.6)*max(0.,1.-dd/196.);illum+=tc*k*(.22+.78*nd);vec3 Bd=normalize(Ld+Vd);metalSpec+=tc*k*pow(max(dot(Nd,Bd),0.),26.)*nd;}illum=illum/(vec3(1.)+.20*illum);float luma=dot(t.rgb,vec3(.299,.587,.114));float bareMetal=mode==20?smoothstep(.48,.82,luma):0.;float fresnel=.12+.42*pow(1.-clamp(dot(Nd,Vd),0.,1.),3.);vec3 col=t.rgb*c.rgb*illum+bareMetal*(metalSpec/(vec3(1.)+metalSpec)*.55+vec3(.22,.23,.25)*fresnel*(.45+.55*amb));gl_FragColor=vec4(clamp(col,0.,1.),clamp(a,0.,1.));return;}vec3 V=normalize(eye-surface),nn=normalize(n);if(dot(nn,V)<0.)nn=-nn;
 // Knocks picked up in traffic. Each wound is a body-local centre and radius: positive radii are
 // dents that tilt the panel, negative ones are patches someone has filled and repainted.
@@ -675,6 +620,8 @@ if(mirrorGlass||sideMirror){
  finish*=sideMirror?(.92+.18*(1.-facing)):(.86+.14*(1.-facing));
  finish*=sideMirror?(.66+.30*amb+.32*street):(.46+.34*amb+.36*street);
  colr=mix(vec3(.023,.026,.030),finish,reflectance);
+ // The sign cases are brushed steel: the same reflections, taken down by the metal's own tone.
+ if(c.a>21.1)colr*=base*(.90+.20*texture2D(weatherMap,vec2(surface.y*6.,(surface.x+surface.z)*.12)).g);
 }else if(glass){vec3 wear=texture2D(weatherMap,localPos.xz*.28+localPos.yy*.03).rgb;float F=.16+.54*pow(1.-clamp(dot(nn,V),0.,1.),4.);vec3 env=reflectWorld(R);colr=vec3(.016,.021,.025)+refl*(env*vec3(.78,.84,.90)*F*.92+spec/(vec3(1.)+spec)*.34);colr*=.92+.08*wear.b;}
 if(headLens){vec2 lp=uv*2.-1.;float r=length(lp),r2=r*r;float onAxis=clamp(dot(nn,V),0.,1.);float filament=exp(-dot(lp-vec2(0.,.05),lp-vec2(0.,.05))*7.2);float reflector=exp(-r2*1.65)*smoothstep(1.02,.52,r);float flutes=.86+.14*(.58*cos(lp.x*26.)+.42*cos(lp.y*19.));float bezel=smoothstep(.76,.98,r);float lensF=.08+.36*pow(1.-onAxis,3.0);vec3 offGlass=mix(base*(.36+.58*light*.72),vec3(.18,.19,.18),bezel)+reflectWorld(R)*lensF*.55+spec/(vec3(1.)+spec)*.55;vec3 warmDish=mix(vec3(.36,.43,.52),vec3(.80,.90,1.),clamp(reflector*1.18,0.,1.));vec3 coreHot=mix(vec3(.84,.93,1.),vec3(1.),clamp(filament*(.62+.38*onAxis),0.,1.));vec3 litLens=mix(warmDish,coreHot,clamp(filament*1.15+reflector*.38*onAxis,0.,1.))*flutes;litLens=mix(litLens,vec3(.42,.47,.52),bezel*.6)+reflectWorld(R)*lensF*.20+spec/(vec3(1.)+spec)*.35;colr=mix(offGlass,litLens,min(1.,car*.96));}if(tailLens){vec2 lp=uv*2.-1.;float r2=dot(lp*vec2(1.05,1.2),lp*vec2(1.05,1.2));float filament=exp(-r2*3.1);float chamber=exp(-r2*1.15)*smoothstep(1.06,.48,max(abs(lp.x),abs(lp.y)));float ribs=.88+.12*(.65*cos(uv.x*25.1327)+.35*cos(uv.y*18.8495));float power=min(1.,car*(.58+.42*brake));float lensF=.06+.32*pow(1.-clamp(dot(nn,V),0.,1.),3.2);vec3 acrylic=base*(.45+.55*light*.75)+reflectWorld(R)*lensF*.48+spec/(vec3(1.)+spec)*.52;vec3 glow=mix(vec3(.48,.018,.012),vec3(.96,.055,.022),clamp(chamber*1.25,0.,1.));glow=mix(glow,mix(vec3(1.,.20,.09),vec3(1.,.40,.28),brake),filament*(.48+.42*brake))*ribs*(.78+.48*brake);colr=mix(acrylic,glow+reflectWorld(R)*lensF*.22+spec/(vec3(1.)+spec)*.35,power);}if(c.a>=2.5&&c.a<3.5){float under=clamp(-nn.y,0.,1.);float topMask=smoothstep(.25,.75,nn.y);float prism=.94+.06*cos((surface.x+surface.z)*36.);vec3 hotLens=mix(vec3(1.,.88,.54),vec3(1.,.99,.90),clamp(.35+under*.65,0.,1.))*prism;vec3 litDiffuser=mix(hotLens,vec3(.24,.23,.20),topMask);colr=mix(colr,litDiffuser,min(1.,street));}// Ground only: deepen unlit night pavement so golden streetlight pools, neon washes, and vehicle beams read cinematically.
 if(mode==6 && floorFinish<.5){
@@ -2130,20 +2077,8 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     const onAirHeight = onAirFrontY1 - onAirFrontY0;
     const onAirHalfW = 0.82;
     const onAirWidth = onAirHalfW * 2;
-    box(onAirFrontX + 0.09, onAirFrontY0 - 0.025, cz, 0.18, onAirHeight + 0.05, onAirWidth + 0.06, '#232022', 13);
     const onAirVerts = [];
-    face(
-      [
-        [onAirFrontX - 0.008, onAirFrontY1, cz + onAirHalfW],
-        [onAirFrontX - 0.008, onAirFrontY1, cz - onAirHalfW],
-        [onAirFrontX - 0.008, onAirFrontY0, cz - onAirHalfW],
-        [onAirFrontX - 0.008, onAirFrontY0, cz + onAirHalfW],
-      ],
-      '#ffffff',
-      0,
-      UV,
-      onAirVerts,
-    );
+    const onAirCase = ledCase([[onAirFrontX - .008, cz + onAirHalfW], [onAirFrontX - .008, cz - onAirHalfW]], [onAirFrontY1, onAirFrontY1], onAirHeight, .17, onAirVerts);
     const onAirSignBounds = {
       front: onAirFrontX - 0.008,
       bottom: onAirFrontY0,
@@ -2151,7 +2086,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       width: onAirWidth,
       height: onAirHeight,
       z: cz,
-      cols: Math.round((onAirWidth / onAirHeight) * TICKER_GRID_ROWS),
+      cols: onAirCase.cols,
     };
 
     // 3 small architectural gooseneck downlights mounted above the curved RESTITUTION FM signage
@@ -3221,78 +3156,76 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   salonWideImage.src = '/episode-one/salon-wide.webp';
   // Three individual elevated neon shop signs. Keep bronze display stalls open and salon artwork separate.
   const neonSpecs = [
-    { message: '100% Repatriated. 100% Authentic.', side: -1, target: 11, h: .47, wrap: true, color: '#49EBC0', palette: ['#FFDA65', '#F9F1C4', '#54EBC2', '#64BAFF', '#FA765A'], speed: 16.2, phase: 0, light: 4 },
-    { message: 'Restitution Sale', side: 1, target: 26, h: .44, color: '#FF673F', palette: ['#FF6651', '#FFB456', '#FFF0C5', '#53B7FF'], speed: 13.7, phase: 2, light: 5 },
-    { message: 'Buy Back Your Heritage', side: -1, target: 46, h: .46, color: '#FFCE57', palette: ['#FFCF55', '#FFDFA2', '#39E6BD', '#61C5FF', '#F69372'], speed: 14.8, phase: 4, light: 6 }
+    { message: '100% Repatriated. 100% Authentic.', side: -1, target: 11, h: .47, wrap: true, color: '#3CF07E', palette: ['#2BF06A'], speed: 16.2, phase: 0, light: 4 },
+    { message: 'Restitution Sale', side: 1, target: 26, h: .44, color: '#FF673F', palette: ['#FFE07A', '#FFE07A', '#FF3A2C', '#FF3A2C', '#FF5FC4', '#C06BFF', '#4F7BFF'], speed: 13.7, phase: 2, light: 5 },
+    { message: 'Buy Back Your Heritage', side: -1, target: 46, h: .46, color: '#FFCE57', palette: ['#F6F4FF', '#FF6A1F', '#FF6A1F', '#FFD23E', '#F6F4FF', '#25E0B4', '#25E0B4'], speed: 14.8, phase: 4, light: 6 }
   ];
-  // Classic 5-by-7 LED characters, including punctuation and lowercase letters.
-  // Store the colored character mask once; the GPU advances whole LED columns.
-  const ledGlyphs = {
-    ' ': ['00000', '00000', '00000', '00000', '00000', '00000', '00000'],
-    '0': ['01110', '10001', '10011', '10101', '11001', '10001', '01110'],
-    '1': ['00100', '01100', '00100', '00100', '00100', '00100', '01110'],
-    '%': ['11001', '11010', '00010', '00100', '01000', '01011', '10011'],
-    '.': ['00000', '00000', '00000', '00000', '00000', '00110', '00110'],
-    'A': ['01110', '10001', '10001', '11111', '10001', '10001', '10001'],
-    'B': ['11110', '10001', '10001', '11110', '10001', '10001', '11110'],
-    'C': ['01111', '10000', '10000', '10000', '10000', '10000', '01111'],
-    'H': ['10001', '10001', '10001', '11111', '10001', '10001', '10001'],
-    'I': ['01110', '00100', '00100', '00100', '00100', '00100', '01110'],
-    'L': ['10000', '10000', '10000', '10000', '10000', '10000', '11111'],
-    'N': ['10001', '11001', '10101', '10011', '10001', '10001', '10001'],
-    'O': ['01110', '10001', '10001', '10001', '10001', '10001', '01110'],
-    'Q': ['01110', '10001', '10001', '10001', '10101', '10010', '01101'],
-    'R': ['11110', '10001', '10001', '11110', '10100', '10010', '10001'],
-    'S': ['01111', '10000', '10000', '01110', '00001', '00001', '11110'],
-    'Y': ['10001', '10001', '01010', '00100', '00100', '00100', '00100'],
-    'a': ['00000', '00000', '01110', '00001', '01111', '10001', '01111'],
-    'c': ['00000', '00000', '01110', '10001', '10000', '10001', '01110'],
-    'd': ['00001', '00001', '01111', '10001', '10001', '10001', '01111'],
-    'e': ['00000', '00000', '01110', '10001', '11111', '10000', '01110'],
-    'g': ['00000', '01111', '10001', '10001', '01111', '00001', '01110'],
-    'h': ['10000', '10000', '10110', '11001', '10001', '10001', '10001'],
-    'i': ['00100', '00000', '01100', '00100', '00100', '00100', '01110'],
-    'k': ['10000', '10000', '10010', '10100', '11000', '10100', '10010'],
-    'l': ['01100', '00100', '00100', '00100', '00100', '00100', '01110'],
-    'n': ['00000', '00000', '10110', '11001', '10001', '10001', '10001'],
-    'o': ['00000', '00000', '01110', '10001', '10001', '10001', '01110'],
-    'p': ['00000', '11110', '10001', '10001', '11110', '10000', '10000'],
-    'r': ['00000', '00000', '10110', '11001', '10000', '10000', '10000'],
-    's': ['00000', '00000', '01111', '10000', '01110', '00001', '11110'],
-    't': ['00100', '00100', '11111', '00100', '00100', '00101', '00010'],
-    'u': ['00000', '00000', '10001', '10001', '10001', '10011', '01101'],
-    'y': ['00000', '10001', '10001', '10001', '01111', '00001', '01110']
-  };
+  // Store the coloured lettering once; the GPU advances whole columns of bulbs.
   function makeNeonFace(spec) {
-    const glyphWidth = 8, advance = glyphWidth + 3;
-    const gap = 16, letters = [...spec.message], period = letters.length * advance + gap;
+    const { runs, period } = layoutLedText(spec.message);
     // Power-of-two width permits any WebGL implementation to cache the small mask.
-    const atlasWidth = 2 ** Math.ceil(Math.log2(period)), c = canvas(atlasWidth, 8), g = c.getContext('2d');
+    const atlasWidth = 2 ** Math.ceil(Math.log2(period)), c = canvas(atlasWidth, LED_ATLAS_ROWS), g = c.getContext('2d');
     g.fillStyle = '#000000';
     g.fillRect(0, 0, c.width, c.height);
-    let index = 0;
-    for (let i = 0; i < letters.length; i++) {
-      let ch = letters[i], glyph = ledGlyphs[ch];
-      if (!glyph)
-        throw Error('No LED glyph for ' + ch);
-      g.fillStyle = spec.palette[Math.floor(index / 3) % spec.palette.length];
-      for (let row = 0; row < 7; row++)
-        for (let col = 0; col < 5; col++)
-          if (glyph[row][col] === '1') {
-            const left = Math.round(col * glyphWidth / 5);
-            const right = Math.round((col + 1) * glyphWidth / 5);
-            // Widen the stroke by one LED while retaining a gap between letters.
-            g.fillRect(i * advance + left, row, right - left + 1, 1);
-          }
-      if (ch !== ' ')
-        index++;
+    for (const [x, y, length, letter] of runs) {
+      g.fillStyle = spec.palette[letter % spec.palette.length];
+      g.fillRect(x, y, length, 1);
     }
     const tex = texture(c);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     return { tex, period, atlasWidth };
   }
-  function tickerOffset(sign, seconds) { return (Math.floor(seconds * sign.spec.speed * TICKER_GRID_ROWS / 11) + sign.spec.phase) % sign.period; }
+  // A stainless case round a run of LED faces. `points` go left to right as you read it, as [x, z];
+  // `tops` are their heights. The panel sits back inside a raised lip.
+  function ledCase(points, tops, h, depth, vertices) {
+    const STEEL = '#646c71', margin = .038, lip = .034, hide = .010;
+    const lengths = points.slice(1).map((p, i) => Math.hypot(p[0] - points[i][0], p[1] - points[i][1]));
+    const normals = lengths.map((len, i) => [(points[i + 1][1] - points[i][1]) / len, -(points[i + 1][0] - points[i][0]) / len]);
+    const ends = points.length - 1;
+    // Shift a corner out from the panel, and past its ends by the width of the surround.
+    const at = (i, out, up, along) => {
+      const l = normals[i - 1] || [0, 0], n = normals[i] || [0, 0], end = i === 0 ? n : i === ends ? l : null;
+      const way = i === 0 ? -along : along;
+      return [points[i][0] + out * (l[0] + n[0]) - (end ? end[1] * way : 0), tops[i] + up, points[i][1] + out * (l[1] + n[1]) + (end ? end[0] * way : 0)];
+    };
+    const segmentCols = lengths.map(len => Math.max(2, Math.round(len / h * LED_ROWS)));
+    const cols = segmentCols.reduce((a, b) => a + b, 0), faces = [], collisionBoxes = [];
+    let cellOffset = 0;
+    for (let i = 0; i < lengths.length; i++) {
+      const j = i + 1, plate = (a, b, c, d, color = STEEL, material = 21.25) => face([a, b, c, d], color, material);
+      const outer = (k, up) => at(k, lip, up, margin), inner = (k, up, out = lip) => at(k, out, up, -hide), back = (k, up) => at(k, -depth, up, margin);
+      const top = margin, bottom = -h - margin;
+      plate(back(j, top), back(i, top), back(i, bottom), back(j, bottom), '#282F2A', 13);
+      plate(outer(i, top), back(i, top), back(j, top), outer(j, top));
+      plate(outer(j, bottom), back(j, bottom), back(i, bottom), outer(i, bottom));
+      // The surround, then its reveal running back to the glass.
+      plate(outer(i, top), outer(j, top), outer(j, -hide), outer(i, -hide));
+      plate(outer(i, hide - h), outer(j, hide - h), outer(j, bottom), outer(i, bottom));
+      plate(inner(i, -hide), inner(j, -hide), inner(j, -hide, 0), inner(i, -hide, 0), '#24282a', 13);
+      plate(inner(j, hide - h), inner(i, hide - h), inner(i, hide - h, 0), inner(j, hide - h, 0), '#41474a', 13);
+      for (const k of [i, j]) if (k === 0 || k === ends) {
+        plate(outer(k, -hide), inner(k, -hide), inner(k, hide - h), outer(k, hide - h));
+        plate(inner(k, -hide), inner(k, -hide, 0), inner(k, hide - h, 0), inner(k, hide - h), '#33383a', 13);
+        plate(outer(k, top), back(k, top), back(k, bottom), outer(k, bottom));
+        for (const up of [top * .5, bottom + margin * .5]) {
+          const n = normals[i], p = at(k, lip, up, margin * .5);
+          rod(p, [p[0] + n[0] * .006, p[1], p[2] + n[1] * .006], .009, '#23282a', data, 6);
+        }
+      }
+      const [X, Z] = points[i], [XX, ZZ] = points[j], Y = tops[i], YY = tops[j];
+      faces.push({
+        point: [(X + XX) / 2, (Y + YY - h) / 2, (Z + ZZ) / 2],
+        normal: normals[i], width: lengths[i], height: h, slope: (Y - YY) / lengths[i],
+      });
+      const u0 = cellOffset / cols, u1 = (cellOffset + segmentCols[i]) / cols;
+      cellOffset += segmentCols[i];
+      face([[X, Y, Z], [XX, YY, ZZ], [XX, YY - h, ZZ], [X, Y - h, Z]], [1, 1, 1], 0, [[u0, 0], [u1, 0], [u1, 1], [u0, 1]], vertices);
+      collisionBoxes.push(canopyBounds([i, j].flatMap(k => [outer(k, top), outer(k, bottom), back(k, top), back(k, bottom)]), .008));
+    }
+    return { cols, faces, collisionBoxes };
+  }
+  function tickerOffset(sign, seconds) { return (Math.floor(seconds * sign.spec.speed * 1.45) + sign.spec.phase) % sign.period; }
   const neonSigns = yield* (function* () {
     const used = new Set([salonSign.stall, salonWideSign.stall]);
     // Use varied positions, healthy frames, and distinct stalls, so none is mirrored.
@@ -3318,52 +3251,31 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       const right = spec.wrap ? postCenter - side * wrapHalfWidth : rightEdge[2];
       const z = (left + right) / 2;
       // In front of the posts and the canopy hem, even when the wind blows the hem outward.
-      const front = side * (STALL_OUTER_X - .15), depth = 0.082, h = spec.h;
+      const front = side * (STALL_OUTER_X - .19), depth = 0.13, h = spec.h;
       const top = Math.max(leftEdge[1], rightEdge[1]) + 0.065, bottom = top - h;
-      const vertices = [], collisionBoxes = [], faces = [];
-      // Continuous shallow LED housing, just in front of the hem and sloped roof sides.
+      const vertices = [];
+      // One continuous case, just in front of the hem and sloped roof sides.
       let points = [[front, left], [front, right]], pointTops = [top, top];
       if (spec.wrap) {
         const rear = side * 8.055, lu = side < 0 ? 0 : 1, ru = 1 - lu;
         points = [[rear, left], [front, left], [front, right], [rear, right]];
         pointTops = [canopyPoint(s, .955, lu)[1] + .065, top, top, canopyPoint(s, .955, ru)[1] + .065];
       }
-      const lengths = points.slice(1).map((p, i) => Math.hypot(p[0] - points[i][0], p[1] - points[i][1]));
-      const normals = lengths.map((len, i) => [(points[i + 1][1] - points[i][1]) / len, -(points[i + 1][0] - points[i][0]) / len]);
-      const inset = points.map(([X, Z], i) => {
-        let l = normals[i - 1] || [0, 0], r = normals[i] || [0, 0];
-        return [X - depth * (l[0] + r[0]), Z - depth * (l[1] + r[1])];
-      });
-      const segmentCols = lengths.map(len => Math.max(2, Math.round(len / h * TICKER_GRID_ROWS)));
-      const cols = segmentCols.reduce((a, b) => a + b, 0);
-      let cellOffset = 0;
-      for (let i = 0; i < lengths.length; i++) {
-        const [X, Z] = points[i], [XX, ZZ] = points[i + 1], Y = pointTops[i], YY = pointTops[i + 1];
-        const [BX, BZ] = inset[i], [BXX, BZZ] = inset[i + 1];
-        const f0 = [X, Y, Z], f1 = [XX, YY, ZZ], f2 = [XX, YY - h, ZZ], f3 = [X, Y - h, Z];
-        const b0 = [BX, Y, BZ], b1 = [BXX, YY, BZZ], b2 = [BXX, YY - h, BZZ], b3 = [BX, Y - h, BZ];
-        // Mitered corner shell: shared vertices avoid overlapping faces and Z-fighting.
-        face([b1, b0, b3, b2], '#282F2A', 13);
-        face([f0, b0, b1, f1], '#363D36', 13);
-        face([f3, f2, b2, b3], '#252B25', 13);
-        if (i === 0)
-          face([f0, f3, b3, b0], '#363D36', 13);
-        if (i === lengths.length - 1)
-          face([f1, b1, b2, f2], '#363D36', 13);
-        faces.push({
-          point: [(X + XX) / 2, (Y + YY - h) / 2, (Z + ZZ) / 2],
-          normal: normals[i], width: lengths[i], height: h, slope: (Y - YY) / lengths[i],
-        });
-        const u0 = cellOffset / cols, u1 = (cellOffset + segmentCols[i]) / cols;
-        cellOffset += segmentCols[i];
-        face([f0, f1, f2, f3], [1, 1, 1], 0, [[u0, 0], [u1, 0], [u1, 1], [u0, 1]], vertices);
-        collisionBoxes.push(canopyBounds([f0, f1, f2, f3, b0, b1, b2, b3], .008));
-      }
+      const { cols, faces, collisionBoxes } = ledCase(points, pointTops, h, depth, vertices);
       const behind = front + side * (depth + .035);
       // Small brackets attached to the actual canopy posts, above the opening.
       for (const p of [a, b])
         rod(p, [behind, top - .12, p[2]], .026, '#4A5249', data, 8);
       rod([behind, top - .12, a[2]], [behind, top - .12, b[2]], .024, '#4A5249', data, 8);
+      {
+        const p = [behind, bottom + .05, b[2] - Math.sign(b[2] - a[2]) * .22], q = [b[0], bottom - .34, b[2]];
+        let last = p;
+        for (let i = 1; i <= 6; i++) {
+          const t = i / 6, next = p.map((v, k) => v + (q[k] - v) * t - (k === 1 ? .12 * Math.sin(Math.PI * t) : 0));
+          rod(last, next, .008, '#1c1f1e', data, 5);
+          last = next;
+        }
+      }
       if (spec.wrap)
         for (const [edge, outer] of [[left, side], [right, -side]]) {
           const edgePosts = s.posts.map(p => p[1]).sort((p, q) => Math.abs(p[2] - edge) - Math.abs(q[2] - edge)).slice(0, 2);
@@ -3382,32 +3294,23 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     const centerY = Math.max(h - .43, 3.18);
     // The street-facing wall runs along the building's Z dimension.
     const width = d, height = .6;
-    const spec = { message: 'Quadrupedal Clinic', color: '#FF78BC', palette: ['#FF78BC', '#FFACD6'], speed: 15, phase: 0, light: 7 };
-    box(x + side * .032, centerY - height / 2, z, .065, height, width, '#25252C', 13);
+    const spec = { message: 'Quadrupedal Clinic', color: '#FF78BC', palette: ['#FF4FA6'], speed: 15, phase: 0, light: 7 };
     const front = x - side * .006;
     clinicSignPoint = [front - side * .04, centerY, z];
-    const edges = [
-      [front, centerY + height / 2, z + side * width / 2],
-      [front, centerY + height / 2, z - side * width / 2],
-      [front, centerY - height / 2, z - side * width / 2],
-      [front, centerY - height / 2, z + side * width / 2],
-    ];
     const vertices = [];
-    face(edges, '#ffffff', 0, UV, vertices);
+    const { cols, faces, collisionBoxes } = ledCase([[front, z + side * (width / 2 - .05)], [front, z - side * (width / 2 - .05)]], Array(2).fill(centerY + height / 2), height, .06, vertices);
     const image = makeNeonFace(spec);
     neonSigns.push({
       spec, side, front, z, bottom: centerY - height / 2, top: centerY + height / 2,
-      mesh: mesh(vertices), texture: image.tex, cols: Math.round(width / height * TICKER_GRID_ROWS),
-      period: image.period, atlasWidth: image.atlasWidth,
-      faces: [{ point: [front, centerY, z], normal: [-side, 0], width, height, slope: 0 }],
-      collisionBoxes: [canopyBounds(edges, .024)],
+      mesh: mesh(vertices), texture: image.tex, cols,
+      period: image.period, atlasWidth: image.atlasWidth, faces, collisionBoxes,
     });
   }
   if (restitutionFm?.onAirMesh && restitutionFm.onAirSignBounds) {
     const onAirSpec = {
       message: 'ON AIR',
       color: '#FF3B30',
-      palette: ['#FF3329', '#FF6B5A', '#FFD0C4'],
+      palette: ['#FF2A20'],
       speed: 13.5,
       phase: 1,
       light: 5,
@@ -7205,7 +7108,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     };
     for (const sign of neonList) {
       const col = rgb(sign.spec.color);
-      for (const f of sign.faces || []) addFaceAura(f, col, 0.42);
+      for (const f of sign.faces || []) addFaceAura(f, col, 0.34);
     }
     if (radioStation?.onAirTicker && radioStation.onAirSignBounds) {
       const b = radioStation.onAirSignBounds;

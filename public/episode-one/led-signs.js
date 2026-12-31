@@ -1,0 +1,357 @@
+// The street's scrolling LED boards, after the ones on late-night food trucks: a stainless case,
+// a black panel packed with small bulbs, chunky slab capitals and a fine border that chases round.
+
+// Rows of bulbs: a dark margin, two of border, two dark, twelve of lettering, and back out again.
+export const LED_ROWS = 22, LED_BORDER = 2, LED_TEXT_ROWS = 12;
+// The lettering is stored with blank rows round it, which gives a power-of-two height.
+export const LED_ATLAS_ROWS = 16, LED_ATLAS_TOP = 3;
+const PAD = 2, SPACING = 2, WORD = 6, GAP = 26;
+
+const GLYPHS = {
+  A: `....####....
+      ....####....
+      ...######...
+      ...##.###...
+      ...##.###...
+      ..##...###..
+      ..##...###..
+      ..########..
+      .#########..
+      .##.....###.
+      ####...#####
+      ####...#####`,
+  B: `##########.
+      ###########
+      .###...####
+      .###....###
+      .###...####
+      .#########.
+      .#########.
+      .###...####
+      .###....###
+      .###...####
+      ###########
+      ##########.`,
+  C: `...######.#
+      ..#########
+      .####..####
+      ####.....##
+      ###.......#
+      ###........
+      ###........
+      ###.......#
+      ####.....##
+      .####..####
+      ..########.
+      ...######..`,
+  E: `###########
+      ###########
+      .###.....##
+      .###..#...#
+      .###.##....
+      .######....
+      .######....
+      .###.##....
+      .###..#...#
+      .###.....##
+      ###########
+      ###########`,
+  G: `...######.#
+      ..#########
+      .####..####
+      ####.....##
+      ###.......#
+      ###........
+      ###...#####
+      ###...#####
+      ####...###.
+      .####..###.
+      ..########.
+      ...######..`,
+  H: `#####.#####
+      #####.#####
+      .###...###.
+      .###...###.
+      .###...###.
+      .#########.
+      .#########.
+      .###...###.
+      .###...###.
+      .###...###.
+      #####.#####
+      #####.#####`,
+  I: `#######
+      #######
+      ..###..
+      ..###..
+      ..###..
+      ..###..
+      ..###..
+      ..###..
+      ..###..
+      ..###..
+      #######
+      #######`,
+  K: `#####.####.
+      #####.####.
+      .###..###..
+      .###.###...
+      .######....
+      .#####.....
+      .######....
+      .###.###...
+      .###..###..
+      .###...###.
+      #####.#####
+      #####.#####`,
+  L: `######.....
+      ######.....
+      .###.......
+      .###.......
+      .###.......
+      .###.......
+      .###.......
+      .###......#
+      .###.....##
+      .###....###
+      ###########
+      ###########`,
+  N: `#####..####
+      #####..####
+      .#####..##.
+      .#####..##.
+      .######.##.
+      .##.###.##.
+      .##.######.
+      .##..#####.
+      .##...####.
+      .##...####.
+      ####...###.
+      ####....##.`,
+  O: `...######...
+      ..########..
+      .####..####.
+      ####....####
+      ###......###
+      ###......###
+      ###......###
+      ###......###
+      ####....####
+      .####..####.
+      ..########..
+      ...######...`,
+  P: `##########.
+      ###########
+      .###...####
+      .###....###
+      .###....###
+      .###...####
+      .##########
+      .#########.
+      .###.......
+      .###.......
+      ######.....
+      ######.....`,
+  Q: `...######...
+      ..########..
+      .####..####.
+      ####....####
+      ###......###
+      ###......###
+      ###......###
+      ###..##..###
+      ####.######.
+      .####.####..
+      ..##########
+      ...#####.###`,
+  R: `##########..
+      ###########.
+      .###...####.
+      .###....###.
+      .###...####.
+      .#########..
+      .########...
+      .###.###....
+      .###..###...
+      .###...###..
+      ######.#####
+      ######..####`,
+  S: `..######.#
+      .#########
+      ###....###
+      ###.....##
+      #####.....
+      .########.
+      ..########
+      .....#####
+      ##.....###
+      ###....###
+      #########.
+      #.######..`,
+  T: `############
+      ############
+      ##..####..##
+      #...####...#
+      ....####....
+      ....####....
+      ....####....
+      ....####....
+      ....####....
+      ....####....
+      ..########..
+      ..########..`,
+  U: `#####..#####
+      #####..#####
+      .###....###.
+      .###....###.
+      .###....###.
+      .###....###.
+      .###....###.
+      .###....###.
+      .###....###.
+      .####..####.
+      ..########..
+      ...######...`,
+  Y: `#####..#####
+      #####..#####
+      .###....###.
+      ..###..###..
+      ...######...
+      ....####....
+      ....####....
+      ....####....
+      ....####....
+      ....####....
+      ..########..
+      ..########..`,
+  D: `#########..
+      ##########.
+      .###..#####
+      .###...####
+      .###....###
+      .###....###
+      .###....###
+      .###....###
+      .###...####
+      .###..#####
+      ##########.
+      #########..`,
+  0: `..######..
+      .########.
+      ####..####
+      ###....###
+      ###....###
+      ###....###
+      ###....###
+      ###....###
+      ###....###
+      ####..####
+      .########.
+      ..######..`,
+  1: `...####..
+      .######..
+      #######..
+      ...####..
+      ...####..
+      ...####..
+      ...####..
+      ...####..
+      ...####..
+      ...####..
+      #########
+      #########`,
+  '%': `.####....##.
+      ######..###.
+      ##..##.###..
+      ##..##.##...
+      ######.##...
+      .####.##....
+      ....##.####.
+      ...##.######
+      ...##.##..##
+      ..###.##..##
+      .###..######
+      .##....####.`,
+  '.': `...
+      ...
+      ...
+      ...
+      ...
+      ...
+      ...
+      ...
+      ...
+      ###
+      ###
+      ###`,
+};
+const FONT = Object.fromEntries(Object.entries(GLYPHS).map(([ch, art]) => [ch, art.split('\n').map(row => row.trim())]));
+
+// Lays a message out as runs of lit bulbs: [x, row, length, letter number], and the width it repeats at.
+export function layoutLedText(message) {
+  const runs = [];
+  let x = 0, letter = 0;
+  for (const ch of message.toUpperCase()) {
+    if (ch === ' ') { x += WORD; continue; }
+    const glyph = FONT[ch];
+    if (!glyph) throw Error('No LED glyph for ' + ch);
+    glyph.forEach((row, y) => {
+      for (const run of row.matchAll(/#+/g)) runs.push([x + run.index, y + PAD, run[0].length, letter]);
+    });
+    x += glyph[0].length + SPACING;
+    letter++;
+  }
+  return { runs, period: x + GAP };
+}
+
+// The board itself. The bulbs sit a little way behind the glass, so they shift against it.
+export const ledPanelShader = `
+ // Bulbs behind smoked glass, inside the case. Near, each is a hot point; far off they merge.
+ vec3 Vm=normalize(eye-surface),Nm=normalize(n);
+ if(dot(Nm,Vm)<0.)Nm=-Nm;
+ float facing=clamp(dot(Nm,Vm),0.,1.);
+ vec2 behind=vec2(dot(Vm,vec3(Nm.z,0.,-Nm.x)),Vm.y)/max(facing,.3)*1.15;
+ vec2 q=uv*vec2(tickerInfo.x,${LED_ROWS}.)+behind;
+ vec2 cell=floor(q),within=fract(q)-.5;
+ float dist=length(within);
+ float power=(1.-blackout)*clamp(street,0.,1.);
+ vec2 fromEdge=min(cell,vec2(tickerInfo.x-1.,${LED_ROWS - 1}.)-cell);
+ float edge=min(fromEdge.x,fromEdge.y);
+ vec3 led=vec3(0.),soft=vec3(0.),bleed=vec3(0.);
+ if(edge>=1.&&edge<${1 + LED_BORDER}.){
+  // Ones and twos of blue, green, white and pink, chasing each other round.
+  float chase=mod(cell.x+cell.y*3.-tickerBorder,11.);
+  led=chase<4.?vec3(.16,.34,1.):chase<7.?vec3(.12,.95,.46):chase<8.?vec3(.92,.95,1.):vec3(1.,.24,.66);
+  led*=.85;soft=mix(led,vec3(.34,.40,.52),.55);
+ }else if(edge>=${1 + LED_BORDER}.){
+  float along=q.x-${1 + LED_BORDER}.+tickerInfo.z;
+  led=texture2D(image,vec2((floor(mod(along,tickerInfo.w))+.5)/tickerInfo.y,(cell.y-${LED_ATLAS_TOP}.+.5)/${LED_ATLAS_ROWS}.)).rgb;
+  float down=clamp((q.y-${LED_ATLAS_TOP}.)/${LED_ATLAS_ROWS}.,.04,.96);
+  soft=texture2D(image,vec2(mod(along,tickerInfo.w)/tickerInfo.y,down)).rgb;
+  // Light caught in the glass round the lettering.
+  for(int i=0;i<4;i++){
+   vec2 off=i==0?vec2(2.2,.7):i==1?vec2(-2.2,-.7):i==2?vec2(.7,-2.2):vec2(-.7,2.2);
+   bleed+=.25*texture2D(image,vec2(mod(along+off.x,tickerInfo.w)/tickerInfo.y,clamp(down+off.y/${LED_ATLAS_ROWS}.,.03,.97))).rgb;
+  }
+ }
+ // No two bulbs match: some are tired, a few are dead, and each panel of them is a shade its own.
+ float bulb=fract(sin(dot(cell,vec2(12.9898,78.233)))*43758.5453);
+ float health=(.78+.22*bulb)*(.93+.07*sin(floor(cell.x/32.)*2.7+tickerInfo.w))*(bulb>.992?.06:bulb>.98?.45:1.);
+ float projected=renderSize.x*focal.x*.5*.022/max(surfaceDepth,.15);
+ float resolved=smoothstep(1.8,4.6,projected*max(.2,facing));
+ float lit=max(led.r,max(led.g,led.b));
+ float core=1.-smoothstep(.26,.45,dist),glow=exp(-dist*dist*5.);
+ vec3 hotCore=mix(led,vec3(1.,.98,.95),(1.-smoothstep(.0,.30,dist))*.30*smoothstep(.45,.95,lit));
+ vec3 near=(hotCore*core*1.75+led*glow*.75)*health+bleed*.26;
+ vec3 far=soft*.92+soft*soft*.35+bleed*.14;
+ vec3 emit=mix(far,near,resolved)*power*(.98+.02*sin(windTime*23.+surface.z*1.7));
+ // Black panel, unlit bulbs just showing, the case's shadow round the edge, and dust on the glass.
+ vec2 inset=min(uv,1.-uv)*vec2(tickerInfo.x,${LED_ROWS}.);
+ float shade=smoothstep(0.,2.6,min(inset.x,inset.y));
+ float dust=texture2D(weatherMap,surface.zy*.9+surface.xx*.7).g;
+ vec3 board=mix(vec3(.007,.008,.010),vec3(.040,.042,.046),(1.-smoothstep(.22,.36,dist))*resolved)*shade;
+ board+=vec3(.030,.029,.026)*smoothstep(.42,.85,dust)*(.35+.65*amb);
+ vec3 glassRefl=reflectWorld(reflect(-Vm,Nm))*(.025+.30*pow(1.-facing,3.6))*(.65+.35*refl);
+ board+=glassRefl;
+ gl_FragColor=vec4(min(board+emit*(.35+.65*shade)/(vec3(1.)+emit*.18),vec3(1.))*vis,1.);return;
+`;

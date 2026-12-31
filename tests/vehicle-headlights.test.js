@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
+import { ledPanelShader } from '../public/episode-one/led-signs.js';
 
 const streetSource = fs.readFileSync('public/episode-one/igun-street.js', 'utf8');
 
@@ -15,9 +16,9 @@ test('vehicle headlight fragment shader compiles cleanly with balanced syntax an
   const glsl = vm.runInNewContext(
     `const header = 'precision highp float;\\nprecision mediump int;\\n';
      const vary = 'varying highp vec3 p,n;varying highp vec4 c;varying highp vec2 uv;varying highp float depth;varying highp vec3 localPos;uniform highp vec3 eye;uniform highp vec2 shift,clipDepth;';
-     const N = 16, TICKER_GRID_ROWS = 13, TICKER_BORDER_CELLS = 2, TICKER_TEXT_INSET = 3;
+     const N = 16;
      ${fsSnippet}
-     fs`,
+     fs`, { ledPanelShader },
   );
 
   // Check balanced braces and parentheses
