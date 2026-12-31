@@ -1,5 +1,3 @@
-import { getWalkingStyle, WALKING_STYLES } from './preferences.js?v=walking-styles-v1';
-
 export const TUTORIAL_STORAGE_KEY = 'igun-street-tutorial-v1';
 export const TUTORIAL_HUD = Object.freeze([
   'mission-clock', 'nepa', 'funding', 'penalties', 'radio', 'minimap',
@@ -8,7 +6,7 @@ export const TUTORIAL_HUD = Object.freeze([
 
 // The tutorial is a gameplay state, not a paused scene. Future stages can reveal
 // HUD groups independently without enabling mission transactions or threats.
-export function createGameplayTutorial({ getStorage = () => globalThis.localStorage, onChange = () => {}, getWalkingPreference = () => undefined, saveWalkingPreference = () => {} } = {}) {
+export function createGameplayTutorial({ getStorage = () => globalThis.localStorage, onChange = () => {} } = {}) {
   let status = 'idle';
   const revealed = new Set();
   let stage = 1, exerciseIndex = 0, inputMode = 'keyboard';
@@ -22,10 +20,7 @@ export function createGameplayTutorial({ getStorage = () => globalThis.localStor
     if (startPhase === 'title' || startPhase === 'playing') return false;
     startPhase = 'title'; startRemaining = 3.2; releasedThisTick = true; publish(); return true;
   }
-  const exercises = ['move', 'walking-style', 'look', 'sprint', 'jump', 'stage-complete', 'stage2'];
-  let previewStyle = null;
-  const choosingStyle = () => status === 'active' && stage === 1 && exercises[exerciseIndex] === 'walking-style';
-
+  const exercises = ['move', 'look', 'sprint', 'jump', 'stage-complete', 'stage2'];
   function resetProgress() { distance = rotation = sprintDistance = sprintSeconds = 0; }
   function advance() {
     transition = 'out';
@@ -41,7 +36,7 @@ export function createGameplayTutorial({ getStorage = () => globalThis.localStor
     publish();
   }
   function snapshot() {
-    return { status, walkingStyle: choosingStyle() ? previewStyle : null, active: status === 'active', revealedHud: [...revealed], stage, exercise: stage === 1 ? exercises[exerciseIndex] : lesson, inputMode, targetId, announcementError, replaying, startPhase, suspended: suspended(), missionReady: startPhase === 'playing', handoff: startPhase === 'title', promptVisible: status === 'active' && transition !== 'out' && stage <= 4 };
+    return { status, active: status === 'active', revealedHud: [...revealed], stage, exercise: stage === 1 ? exercises[exerciseIndex] : lesson, inputMode, targetId, announcementError, replaying, startPhase, suspended: suspended(), missionReady: startPhase === 'playing', handoff: startPhase === 'title', promptVisible: status === 'active' && transition !== 'out' && stage <= 4 };
   }
   function publish() { onChange(snapshot()); }
   function storedOutcome() {
@@ -50,34 +45,12 @@ export function createGameplayTutorial({ getStorage = () => globalThis.localStor
   function finish(outcome) {
     if (status !== 'active') return false;
     status = outcome;
-    previewStyle = null;
     revealed.clear();
     try { if (!replaying || !['completed', 'dismissed'].includes(storedOutcome())) getStorage()?.setItem(TUTORIAL_STORAGE_KEY, outcome); } catch { /* Session still resumes if storage is unavailable. */ }
     startMission();
     return true;
   }
   return {
-    cycleWalkingStyle(direction) {
-      if (!choosingStyle()) return false;
-      const index = WALKING_STYLES.findIndex(style => style.id === previewStyle);
-      previewStyle = WALKING_STYLES[(index + direction + WALKING_STYLES.length) % WALKING_STYLES.length].id;
-      publish();
-      return true;
-    },
-    confirmWalkingStyle() {
-      if (!choosingStyle()) return false;
-      saveWalkingPreference(previewStyle);
-      previewStyle = null;
-      exerciseIndex++;
-      publish();
-      return true;
-    },
-    syncWalkingPreference() {
-      if (!choosingStyle()) return;
-      previewStyle = getWalkingStyle(getWalkingPreference()).id;
-      publish();
-    },
-    get walkingStylePreview() { return choosingStyle() ? previewStyle : null; },
     get active() { return status === 'active'; },
     get suspended() { return suspended(); },
     get snapshot() { return snapshot(); },
@@ -162,7 +135,6 @@ export function createGameplayTutorial({ getStorage = () => globalThis.localStor
         resetProgress();
         transition = null;
         const exercise = exercises[exerciseIndex];
-        if (exercise === 'walking-style') previewStyle = getWalkingStyle(getWalkingPreference()).id;
         if (exercise === 'stage-complete') { transition = 'completion'; remaining = 1.4; }
         if (exercise === 'stage2') goStage(2);
         else publish();
@@ -216,22 +188,8 @@ export function renderTutorialState(root, snapshot) {
   if (retry) retry.hidden = !(snapshot.active && snapshot.stage === 2 && snapshot.announcementError);
   const audioStatus = root.querySelector('#gameplay-tutorial-audio-status');
   if (audioStatus) audioStatus.textContent = snapshot.announcementError || '';
-  const picker = root.querySelector('#tutorial-walking-style');
-  if (picker) {
-    picker.hidden = !snapshot.walkingStyle;
-    if (!picker.hidden) {
-      const style = getWalkingStyle(snapshot.walkingStyle);
-      picker.querySelector('[data-walking-style-name]').textContent = style.name;
-      picker.querySelector('[data-walking-style-pace]').textContent = style.pace;
-      picker.querySelector('[data-walking-style-move]').textContent = snapshot.inputMode === 'gamepad'
-        ? 'Use the left stick to try your walking style.'
-        : 'Use WASD to try your walking style.';
-      picker.querySelector('kbd').textContent = snapshot.inputMode === 'gamepad' ? 'A' : 'ENTER';
-    }
-  }
   const prompt = root.querySelector('#gameplay-tutorial-prompt');
   if (prompt) {
-    prompt.hidden = Boolean(snapshot.walkingStyle);
     prompt.dataset.visible = String(snapshot.active && snapshot.promptVisible);
     prompt.setAttribute('aria-hidden', String(!snapshot.active || !snapshot.promptVisible));
     if (snapshot.promptVisible && prompt.dataset.exercise !== snapshot.exercise) {
