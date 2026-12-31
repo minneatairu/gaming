@@ -532,6 +532,29 @@ test('Venus can sit on a stationary chair and blend back out without a vehicle',
   assert.equal(pose.seated, false);
 });
 
+test('Venus sits on a chair with her legs uncrossed, whichever way round its foot spots are listed', () => {
+  for (const flip of [1, -1]) {
+    const { root, character, bones } = buildVenusBipedRig();
+    const pose = createVenusJumpPose(THREE_STUB, root, character.motionVisual);
+    const seat = {
+      chair: true, yaw: 0, target: new Vector3(0, .57, -.15), lip: new Vector3(0, .57, .12),
+      feet: [new Vector3(-.14 * flip, 0, .25), new Vector3(.14 * flip, 0, .25)],
+      handSupports: [new Vector3(-.38 * flip, .87, .02), new Vector3(.38 * flip, .87, .02)],
+    };
+    for (let frame = 0; frame < 85; frame++) {
+      pose.restore();
+      pose.apply({ delta: .04, speed: 0, seat, toggleSeat: frame === 0 });
+    }
+    root.updateMatrixWorld(true);
+    const at = bone => bone.getWorldPosition(new Vector3());
+    const legs = ['L', 'R'].map(k => [bones['thigh' + k], bones['shin' + k], bones['foot' + k]].map(at));
+    for (const [hip, knee, foot] of legs) {
+      assert.ok(hip.x * knee.x > 0 && hip.x * foot.x > 0, 'knee and foot stay on their own side');
+      assert.ok(knee.z > hip.z && knee.y > foot.y, 'knees bend over the front');
+    }
+  }
+});
+
 test('the motorcycle seat solver accepts the sanitized names from GLTFLoader', () => {
   const { root, character, bones } = buildVenusBipedRig();
   character.motionVisual.traverse(node => { node.name = node.name.replace(/\./g, ''); });
