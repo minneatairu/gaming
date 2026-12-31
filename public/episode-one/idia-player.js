@@ -1,7 +1,7 @@
 import { WALKING_GAITS } from './walking-styles.js';
 import { createRoofIdleDelay } from './venus-roof-balance.js?v=roof-recline-v1';
 import { createRoofKnock, ROOF_DEPARTURE_DELAY } from './roof-knock.js?v=boarding-response-v1';
-import { createVenusJumpPose } from './venus-jump-pose.js?v=chair-posture-v1';
+import { createVenusJumpPose } from './venus-jump-pose.js?v=light-sprint-v1';
 import { getWalkingStyle } from './preferences.js?v=breath-v1';
 import { createPlayerGamepadInput } from './player-gamepad.js?v=climb-on-press-v1';
 import { createWalkFootsteps } from './walk-footsteps.js?v=vehicle-damage-v1';
@@ -946,7 +946,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
     }
 
     const bipedRun = character.variant === 'B' && player.running && !player.reverse &&
-      !motion.airborne && !motion.climbing && !onRoofNow && !landed &&
+      !motion.airborne && !motion.climbing && !landed &&
       !character.jumpPose?.recovering && levitationBlend < .01 && Boolean(character.jumpPose);
 
     const walkingGait = character.jumpPose && !player.running && !motion.airborne &&
@@ -1244,7 +1244,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
         lift = floorY + SHOE_CLEARANCE - soleAtBaseHeight;
       }
     }
-    visual.position.y = baseVisualY + lift;
+    visual.position.y = baseVisualY + lift + (character.jumpPose?.runHop ?? 0);
   }
 
   function facePosition(target = new THREE.Vector3()) {

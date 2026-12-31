@@ -1,6 +1,8 @@
 // Player simulation in the uploaded street's metre coordinates (+Z north).
 // The game owns the character, animation mixer, inputs and frame loop.
 const PI = Math.PI;
+// Shift: a light sprint, quicker than every walking style.
+const RUN_SPEED = 5.2;
 const C = (v, low, high) => Math.max(low, Math.min(high, v));
 const angle = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
@@ -1666,7 +1668,7 @@ export function createStreetPlayer({
       dz = Math.cos(p.a) * throttle;
       reverse = throttle < 0;
     }
-    let v = (running ? 4.5 : walkingSpeed) * speedScale * (reverse ? 0.65 : 1);
+    let v = (running ? RUN_SPEED : walkingSpeed) * speedScale * (reverse ? 0.65 : 1);
     if (Math.abs(stepSmoothOffset) > 1e-4) stepSmoothOffset *= Math.exp(-22 * dt);
     else stepSmoothOffset = 0;
     // Integrate vertical motion independently of the speed hump; land only while descending.
