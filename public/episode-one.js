@@ -25,7 +25,7 @@ import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js?v=gener
 import { createPowerSounds } from '/episode-one/power-audio.js?v=generators-v1';
 import { createStreetAudio } from '/episode-one/street-audio.js?v=generators-v1';
 import { publishRestitutionPaPose } from '/episode-one/restitution-pa-audio.js?v=generators-v1';
-import { createIgunStreet } from '/episode-one/igun-street.js?v=reactions-v1';
+import { createIgunStreet } from '/episode-one/igun-street.js?v=roof-seat-v1';
 import { createPowerReaction } from '/episode-one/power-reactions.js?v=reactions-v1';
 import { attachMinimapCartography, computeWaypointEdgeIndicator } from '/episode-one/minimap-cartography.js?v=expanded-spaces-v1';
 import { createTacticalMap } from '/episode-one/tactical-map.js?v=bronze-circles-v1';
@@ -52,7 +52,7 @@ import { createCupidFinishes, finishCupidMesh, chooseCupidColor, chooseOrangeCup
 import { createStylePreview } from '/episode-one/style-preview.js?v=orbit-hint-v1';
 import { createVenusStyle } from '/episode-one/venus-style.js?v=compact-panel-v2';
 import { createPlayerMenu } from '/episode-one/player-menu.js?v=unified-menu-v1';
-import { createIdiaPlayer, MODEL_URL, Q_MODEL_URL } from '/episode-one/idia-player.js?v=reactions-v1';
+import { createIdiaPlayer, MODEL_URL, Q_MODEL_URL } from '/episode-one/idia-player.js?v=roof-seat-v1';
 import {
     createIdiaMetalGlints,
     cupidEarringMeshes,

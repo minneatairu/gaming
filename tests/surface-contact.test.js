@@ -72,6 +72,24 @@ test('any walkable platform offers a seat where the ground drops away', () => {
   assert.equal(make({ clear: () => false }).findSittingEdge(1), null, 'blocked legs mean no seat');
 });
 
+test('she can sit on the edge of a sloping house roof, from anywhere on it', () => {
+  const house = { x: 11, z: 0, w: 5.6, d: 7, h: 4.2, eaveX: .2, eaveZ: .2, rise: .85 };
+  // Something on the ground below the eaves must not count as blocking her legs.
+  const motion = street({ houseRoofs: [house], clear: () => false }, 0);
+  const { player } = motion;
+  const roofAt = x => 4.2 + .85 * (1 - Math.abs(x - 11) / 3);
+  for (const [x, z] of [[11, 0], [9, 1], [13.2, -2.5]]) {
+    Object.assign(player, { x, z, y: roofAt(x), platform: { kind: 'houseRoof', material: 'tin_roof' } });
+    const seat = motion.findSittingEdge(6);
+    assert.ok(seat, `a seat from ${x},${z}`);
+    const toEave = 3 - Math.abs(seat.x - 11), toGable = 3.7 - Math.abs(seat.z);
+    assert.ok(Math.min(toEave, toGable) < .04, 'at the real edge, not part way down the slope');
+    assert.ok(Math.abs(seat.y - roofAt(seat.x)) < .02, 'level with the roof there');
+    for (let i = 0; i < 300 && !motion.sittingEdge; i++) motion.walkToSittingEdge(motion.findSittingEdge(6), .025);
+    assert.ok(motion.sittingEdge, 'she walks all the way to it');
+  }
+});
+
 test('palms come down beside the hip, never pulled in through it', () => {
   const reach = { shoulder: { x: .2, y: .5, z: 0 }, palm: { x: .9, y: 0, z: -.2 }, arm: .55, lift: .04,
     floorAt: () => 0, level: 0, tolerance: .1 };
