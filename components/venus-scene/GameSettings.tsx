@@ -33,7 +33,12 @@ function toggle(name: string, label: string) {
 export default function GameSettings({ titleOnly = false }: { titleOnly?: boolean }) {
   const [titleSection, setTitleSection] = useState<'GUIDE' | 'ABOUT' | 'SETTINGS'>('GUIDE');
   const [fmEnabled, setFmEnabled] = useState(false);
-  useEffect(() => setFmEnabled(readPreferences().restitutionFm), []);
+  useEffect(() => {
+    const sync = () => setFmEnabled(readPreferences().restitutionFm);
+    sync();
+    window.addEventListener('venus-fm-toggle', sync);
+    return () => window.removeEventListener('venus-fm-toggle', sync);
+  }, []);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const initialSection = titleOnly ? titleSection : 'MAP';
   const prefix = titleOnly ? 'title-' : '';
@@ -116,6 +121,7 @@ export default function GameSettings({ titleOnly = false }: { titleOnly?: boolea
                 const enabled = event.target.checked;
                 setFmEnabled(enabled);
                 savePreferences({ ...readPreferences(), restitutionFm: enabled });
+                window.dispatchEvent(new CustomEvent('venus-fm-toggle', { detail: { enabled } }));
               }} />
           </label>
           <p>Applies when you begin a new gameplay session.</p>

@@ -15,6 +15,12 @@ export function createAuctionChances(items, eligibleIds, { progressive = false }
       unlocked.add(id);
       return true;
     },
+    unlockAll() {
+      for (const id of remaining) unlocked.add(id);
+    },
+    lockAll() {
+      unlocked.clear();
+    },
     unlockedIds() { return [...unlocked].filter(id => remaining.has(id)); },
     isValid(id) {
       return remaining.has(id) && unlocked.has(id);

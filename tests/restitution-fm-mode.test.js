@@ -33,6 +33,23 @@ test('FM ON mode unlocks only announced bronzes and keeps prior announcements va
   assert.equal(session.collectByCupid(ids[3]).kind, 'ignored');
 });
 
+test('switching FM during a session preserves collected objects and remaining chances', () => {
+  const lots = Array.from({ length: 4 }, (_, index) => ({ id: `bronze-${index}` }));
+  const ids = lots.slice(0, 3).map(item => item.id);
+  const session = tracker()(lots, ids, { progressive: true });
+  session.unlock(ids[0]);
+  assert.equal(session.select(ids[0]).kind, 'collected');
+  assert.equal(session.select(lots[3].id).kind, 'wrong');
+  session.unlockAll();
+  assert.deepEqual(session.unlockedIds(), [ids[1], ids[2]]);
+  assert.equal(session.getChances(), 2);
+  session.lockAll();
+  assert.deepEqual(session.unlockedIds(), []);
+  assert.equal(session.getChances(), 2);
+  assert.equal(session.unlock(ids[1]), true);
+  assert.deepEqual(session.unlockedIds(), [ids[1]]);
+});
+
 test('FM is off by default and the new speech endpoint is requested only in FM reads', () => {
   const preferences = fs.readFileSync('public/episode-one/preferences.js', 'utf8');
   const audio = fs.readFileSync('app/auctioneer/useAuctioneer.ts', 'utf8');

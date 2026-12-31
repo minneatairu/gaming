@@ -8,18 +8,24 @@ import { readPreferences, savePreferences } from '../../public/episode-one/prefe
 
 export default function SceneControls() {
   const [fmEnabled, setFmEnabled] = useState(false);
-  useEffect(() => setFmEnabled(readPreferences().restitutionFm), []);
+  useEffect(() => {
+    const sync = () => setFmEnabled(readPreferences().restitutionFm);
+    sync();
+    window.addEventListener('venus-fm-toggle', sync);
+    return () => window.removeEventListener('venus-fm-toggle', sync);
+  }, []);
 
   return (
     <>
       <div id="controls-container" aria-label="Scene controls">
       <label className="scene-fm-toggle">
-        <span>Restitution FM <small>Next session: {fmEnabled ? 'ON' : 'OFF'}</small></span>
-        <input type="checkbox" role="switch" aria-label="Restitution FM for next session"
+        <span>Restitution FM <small>{fmEnabled ? 'ON' : 'OFF'}</small></span>
+        <input type="checkbox" role="switch" aria-label="Restitution FM"
           checked={fmEnabled} onChange={event => {
             const enabled = event.target.checked;
             setFmEnabled(enabled);
             savePreferences({ ...readPreferences(), restitutionFm: enabled });
+            window.dispatchEvent(new CustomEvent('venus-fm-toggle', { detail: { enabled } }));
           }} />
       </label>
       <div className="scene-control-icons">

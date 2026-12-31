@@ -73,6 +73,12 @@ export default function AuctionItem() {
     setFmPosition({ currentTime: 0, duration: 0 });
   };
 
+  useEffect(() => {
+    const modeChanged = () => resetFmPlayer();
+    window.addEventListener('venus-fm-mode-changed', modeChanged);
+    return () => window.removeEventListener('venus-fm-mode-changed', modeChanged);
+  }, []);
+
   const replayFm = (id: string) => {
     if (!fmTracks.some(track => track.id === id)) return;
     fmReplayingRef.current = true;
