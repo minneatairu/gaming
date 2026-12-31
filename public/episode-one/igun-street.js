@@ -3137,10 +3137,11 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       const left = spec.wrap ? postCenter + side * wrapHalfWidth : leftEdge[2];
       const right = spec.wrap ? postCenter - side * wrapHalfWidth : rightEdge[2];
       const z = (left + right) / 2;
-      const front = side * 6.205, depth = 0.082, h = spec.h;
+      // In front of the posts and the canopy hem, even when the wind blows the hem outward.
+      const front = side * (STALL_OUTER_X - .15), depth = 0.082, h = spec.h;
       const top = Math.max(leftEdge[1], rightEdge[1]) + 0.065, bottom = top - h;
       const vertices = [], collisionBoxes = [], faces = [];
-      // Continuous shallow LED housing, flush against the front hem and sloped roof sides.
+      // Continuous shallow LED housing, just in front of the hem and sloped roof sides.
       let points = [[front, left], [front, right]], pointTops = [top, top];
       if (spec.wrap) {
         const rear = side * 8.055, lu = side < 0 ? 0 : 1, ru = 1 - lu;
