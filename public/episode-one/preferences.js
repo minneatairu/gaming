@@ -17,7 +17,7 @@ export const defaults = {
   quality: 'High', fullscreen: false, shadows: true, visuals: true,
   captions: true, hints: true, reduced: false, minimap: true,
   // Renamed from restitutionFm so that previously saved choices reset to off.
-  fmGameplay: false,
+  fmGameplay: false, oldRadio: true,
 };
 
 const key = 'bbl-preferences-v1';

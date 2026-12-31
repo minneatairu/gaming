@@ -13,7 +13,7 @@ function loadCache(fetch) {
     require: name => {
       if (name === 'react') return {};
       if (name.includes('preferences')) return {};
-      if (name.includes('restitution-pa-audio')) return {};
+      if (name.includes('restitution-pa-audio') || name.includes('radio-tone')) return {};
       throw new Error(name);
     },
   });

@@ -2,7 +2,7 @@ import { WALKING_GAITS } from './walking-styles.js';
 import { createRoofIdleDelay } from './venus-roof-balance.js?v=roof-recline-v1';
 import { createRoofKnock, ROOF_DEPARTURE_DELAY } from './roof-knock.js?v=boarding-response-v1';
 import { createVenusJumpPose } from './venus-jump-pose.js?v=walking-styles-v1';
-import { getWalkingStyle } from './preferences.js?v=solid-camera-v1';
+import { getWalkingStyle } from './preferences.js?v=old-radio-v1';
 import { createPlayerGamepadInput } from './player-gamepad.js?v=tutorial-settings-walk-v1';
 import { createWalkFootsteps } from './walk-footsteps.js?v=vehicle-damage-v1';
 import { createVenusProcessionPose } from './venus-procession-pose.js';
