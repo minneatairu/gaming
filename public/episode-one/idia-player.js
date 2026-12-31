@@ -1601,6 +1601,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
     get onStallRoof() { return Boolean(motion.player.stallRoof); },
     get jumping() { return motion.airborne || !!motion.player.ride || !!motion.player.stallRoof || motion.poleClimbing; },
     get footHeight() { return root.position.y; },
+    get shadowSurface() { return root.visible ? motion.shadowSurface : null; },
     get supportElevation() {
       const support = motion.supportHeightBelow?.();
       return Number.isFinite(support) ? groundLevel + support * street.scale : root.position.y;
@@ -1744,6 +1745,7 @@ export function createPlayerPreparer({ THREE, silverEnvMap, createMetalEnvMap, a
         node.material = Array.isArray(node.material) ? node.material.map(prepare) : prepare(node.material);
       });
     }
+    model.traverse(node => { if (node.isMesh) node.castShadow = true; });
     const motionVisual = new THREE.Group();
     motionVisual.add(visual);
     const mixer = new THREE.AnimationMixer(model);

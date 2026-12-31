@@ -21,7 +21,7 @@ import { createCupidEncirclementAudio } from '/episode-one/cupid-encirclement-au
 import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js?v=powered-intro-v1';
 import { createStreetAudio } from '/episode-one/street-audio.js';
 import { publishRestitutionPaPose } from '/episode-one/restitution-pa-audio.js?v=radio-static-v1';
-import { createIgunStreet } from '/episode-one/igun-street.js?v=climb-on-press-v1';
+import { createIgunStreet } from '/episode-one/igun-street.js?v=venus-shadow-v1';
 import { attachMinimapCartography, computeWaypointEdgeIndicator } from '/episode-one/minimap-cartography.js?v=expanded-spaces-v1';
 import { createTacticalMap } from '/episode-one/tactical-map.js?v=bronze-circles-v1';
 import { createHeelClick } from '/episode-one/heel-click.js?v=surface-foley-v1';
@@ -40,12 +40,13 @@ import { announcedBronzeTarget } from '/episode-one/announced-bronze-target.js?v
 import { createCupidDenialCinematic } from '/episode-one/cupid-denial-cinematic.js?v=closeup-rotation-v1';
 import { characterShadow } from '/episode-one/character-shadow.js';
 import { createMetalEnvironment, addCupidLighting, applySceneToneMapping, DESKTOP_GROUND_LEVEL } from '/episode-one/scene-look.js?v=soft-shadows-v1';
-import { createIdiaShadowFollow } from '/episode-one/idia-shadow-follow.js?v=lightweight-shadows-v1';
+import { createIdiaShadowFollow } from '/episode-one/idia-shadow-follow.js?v=venus-shadow-v1';
+import { createPerchShadow } from '/episode-one/perch-shadow.js?v=venus-shadow-v1';
 import { createCupidFinishes, finishCupidMesh, chooseCupidColor, chooseOrangeCupidCount } from '/episode-one/cast.js?v=chameleon-cupid-color-v1';
 import { createStylePreview } from '/episode-one/style-preview.js?v=orbit-hint-v1';
 import { createVenusStyle } from '/episode-one/venus-style.js?v=compact-panel-v2';
 import { createPlayerMenu } from '/episode-one/player-menu.js?v=unified-menu-v1';
-import { createIdiaPlayer, MODEL_URL, Q_MODEL_URL } from '/episode-one/idia-player.js?v=breath-v1';
+import { createIdiaPlayer, MODEL_URL, Q_MODEL_URL } from '/episode-one/idia-player.js?v=venus-shadow-v1';
 import {
     createIdiaMetalGlints,
     cupidEarringMeshes,
@@ -395,7 +396,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
         keyLight.shadow.camera.bottom = -65;
         keyLight.shadow.bias = -0.0002;
         keyLight.shadow.radius = 2.0;
-        const idiaShadowFollow = createIdiaShadowFollow(keyLight);
+        const idiaShadowFollow = createIdiaShadowFollow(keyLight, { close: 36, lift: 5 });
         const idiaShadowCenter = new THREE.Vector3();
 
         // Environment
@@ -1339,6 +1340,10 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
         shadowPlane.receiveShadow = true;
         shadowPlane.renderOrder = 1;
         rotatingWorld.add(shadowPlane);
+        const perchShadow = createPerchShadow({
+            THREE, world: rotatingWorld, material: shadowPlane.material,
+            scale: street.scale, entranceZ: street.entranceZ, groundLevel: GROUND_LEVEL,
+        });
 
         // Lightweight grounded foot contact shadows for Venus and visible Cupids
         // (1 shared 64x64 radial texture + plane geometry, anchors feet on street, verandas, and vehicle roofs).
@@ -1381,7 +1386,8 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
             const enabled = Boolean(settings.shadows);
             contactShadowGroup.visible = enabled;
             if (!enabled) return;
-            const baseStrength = THREE.MathUtils.clamp(0.42 + lightOpacity * 0.55, 0.36, 0.82);
+            // With a real shadow on screen, the smudge only needs to plant her feet.
+            const baseStrength = (keyLight.castShadow ? 0.6 : 1) * THREE.MathUtils.clamp(0.42 + lightOpacity * 0.55, 0.36, 0.82);
             if (venusPos && idiaPlayer?.visibleModel?.visible) {
                 const groundY = GROUND_LEVEL + street.elevation(venusPos);
                 const trafficH = venusPos.y > groundY + 6 ? street.cinematicTrafficHeight(venusPos, 0.45) : 0;
@@ -3091,9 +3097,11 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
             idiaShadowFollow.update(shadowCenter ?? null, shadowLight, shadowFrameDt);
             if (shadowLight) {
                 const alphaBlend = 1 - Math.exp(-shadowFrameDt * 6);
-                shadowPlane.material.opacity += (shadowLight.opacity - shadowPlane.material.opacity) * alphaBlend;
+                shadowPlane.material.opacity += (shadowLight.opacity * 0.82 - shadowPlane.material.opacity) * alphaBlend;
             }
             shadowPlane.position.set(shadowCenter?.x ?? 0, GROUND_LEVEL + 0.04, shadowCenter?.z ?? 0);
+            perchShadow.update(keyLight.castShadow && shadowCenter ? idiaPlayer.shadowSurface : null,
+                idiaShadowFollow.offset, idiaPlayer.height);
             updateCharacterContactShadows(shadowCenter ?? null, shadowLight?.opacity ?? shadowPlane.material.opacity);
             const rosterPortrait = sceneRoot.classList.contains('cupid-roster-portrait');
             const focused = rosterPortrait;
@@ -5809,7 +5817,15 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
             const scale = { Low: 0.6, Medium: 0.8, High: 1 }[settings.quality];
             const ratio = window.devicePixelRatio * scale;
             if (renderer.getPixelRatio() !== ratio) renderer.setPixelRatio(ratio);
-            renderer.shadowMap.enabled = keyLight.castShadow = shadowPlane.visible = contactShadowGroup.visible = settings.shadows;
+            // Low quality keeps only the smudge under each character.
+            const shadowSize = settings.shadows ? { Low: 0, Medium: 1024, High: 2048 }[settings.quality] : 0;
+            contactShadowGroup.visible = settings.shadows;
+            renderer.shadowMap.enabled = keyLight.castShadow = shadowPlane.visible = shadowSize > 0;
+            if (shadowSize && keyLight.shadow.mapSize.width !== shadowSize) {
+                keyLight.shadow.mapSize.set(shadowSize, shadowSize);
+                keyLight.shadow.map?.dispose();
+                keyLight.shadow.map = null;
+            }
             rimStrength.value = settings.visuals ? 1 : 0;
             const root = document.documentElement;
             root.toggleAttribute('data-no-visuals', !settings.visuals);
