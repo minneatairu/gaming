@@ -346,7 +346,7 @@ function iconSvg(kind) {
     case 'collector':
       return `<svg viewBox="0 0 16 16" aria-hidden="true"><polygon points="8,2 13,13.5 8,10.8 3,13.5" fill="${TACTICAL_MAP_COLORS.collector}" stroke="#191410" stroke-width="1.1"/></svg>`;
     case 'bronze':
-      return `<svg viewBox="0 0 16 16" aria-hidden="true"><polygon points="8,1 14,15 8,11.5 2,15" fill="${TACTICAL_MAP_COLORS.bronze}" stroke="#191410" stroke-width="1.2" stroke-linejoin="round"/></svg>`;
+      return `<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="4.8" fill="${TACTICAL_MAP_COLORS.bronze}" stroke="#191410" stroke-width="1.2"/></svg>`;
     case 'extraction':
       return `<svg viewBox="0 0 16 16" aria-hidden="true"><polygon points="8,1 14,15 8,11.5 2,15" fill="${TACTICAL_MAP_COLORS.extraction}" stroke="#191410" stroke-width="1.2" stroke-linejoin="round"/></svg>`;
     case 'cupid':
@@ -1191,11 +1191,7 @@ export function createTacticalMap({
       }
       case 'bronze': {
         ctx.beginPath();
-        ctx.moveTo(0, -7);
-        ctx.lineTo(6, 6);
-        ctx.lineTo(0, 3);
-        ctx.lineTo(-6, 6);
-        ctx.closePath();
+        ctx.arc(0, 0, 5.2, 0, Math.PI * 2);
         ctx.fillStyle = TACTICAL_MAP_COLORS.bronze;
         ctx.strokeStyle = '#191410';
         ctx.lineWidth = 1.3;

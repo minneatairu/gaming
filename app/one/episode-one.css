@@ -1603,12 +1603,14 @@ body[data-episode-screenshot="true"] :is(
 }
 .episode-map-bronze {
     position: absolute;
-    width: 10px;
-    height: 13px;
+    box-sizing: border-box;
+    width: 9px;
+    height: 9px;
     translate: -50% -50%;
     background: #ef4444;
-    clip-path: polygon(50% 0, 100% 100%, 50% 76%, 0 100%);
-    filter: drop-shadow(0 0 2px #191410);
+    border: 1px solid #191410;
+    border-radius: 50%;
+    box-shadow: 0 0 2px #191410;
 }
 .episode-map-vehicle {
     position: absolute;
