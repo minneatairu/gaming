@@ -11,7 +11,7 @@ function transpile(file) {
   }).outputText;
 }
 
-function loadRoute(files, calls) {
+function loadRoute(files, calls, cacheUnavailable = false) {
   const script = { exports: {} };
   vm.runInNewContext(transpile('app/one/restitutionFmScript.ts'), {
     module: script, exports: script.exports, require: () => ({}), Intl, Math, Number, Error,
@@ -27,10 +27,11 @@ function loadRoute(files, calls) {
   });
   const store = {
     async readFile(name) {
+      if (cacheUnavailable) throw Object.assign(new Error('read only'), { code: 'EROFS' });
       if (!files.has(name)) throw Object.assign(new Error('missing'), { code: 'ENOENT' });
       return files.get(name);
     },
-    async mkdir() {},
+    async mkdir() { if (cacheUnavailable) throw Object.assign(new Error('read only'), { code: 'EROFS' }); },
     async writeFile(name, bytes) { files.set(name, bytes); },
     async rename(from, to) { files.set(to, files.get(from)); files.delete(from); },
   };
@@ -40,6 +41,7 @@ function loadRoute(files, calls) {
     require(id) {
       if (id === 'node:crypto') return require('node:crypto');
       if (id === 'node:fs/promises') return store;
+      if (id === 'node:os') return require('node:os');
       if (id === 'node:path') return require('node:path');
       if (id === '../../auctioneer/items.json') return catalogue;
       if (id === '../../one/restitutionFmScript') return script.exports;
@@ -74,4 +76,18 @@ test('FM speech generates only requested bronze, deduplicates in-flight work and
     method: 'POST', body: JSON.stringify({ id: 'not-a-bronze' }),
   }));
   assert.equal(unknown.status, 404);
+});
+
+test('FM speech remains playable when disk caching is unavailable', async () => {
+  const calls = [];
+  const route = loadRoute(new Map(), calls, true);
+  const id = catalogue.find(item => item.gameplayPriceUSD > 0).price_id;
+  const request = () => new Request('http://localhost/api/restitution-fm-speech', {
+    method: 'POST', body: JSON.stringify({ id }),
+  });
+  const first = await route.POST(request());
+  assert.equal(first.status, 200);
+  assert.equal(await first.text(), 'speech');
+  assert.equal((await route.POST(request())).status, 200);
+  assert.equal(calls.length, 1);
 });
