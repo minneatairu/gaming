@@ -5017,6 +5017,25 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       box(x, y + .068, z + row * length * .25, width * .84, .009, .017, wornSteel, 6);
     }
   }
+  // A whole exhaust: engine pipe, silencer, and a tailpipe strapped up under the body.
+  // The last point is the open end, tucked in under the bumper.
+  function exhaustSystem(front, silencer, tail, radius, straps) {
+    const pipe = '#4b463c', can = '#565044';
+    const { from, to, size } = silencer, along = t => from.map((n, i) => n + (to[i] - n) * t);
+    hardwarePath([...front, from], radius, pipe);
+    rod(along(.06), along(.94), size, can, data, 10);
+    for (const [a, b] of [[.03, .07], [.93, .97]]) rod(along(a), along(b), size * 1.08, shade(can, .72), data, 10);
+    // Stop short of the end, which stays open.
+    const [endX, endY, endZ] = tail.at(-1);
+    hardwarePath([to, ...tail.slice(0, -1), [endX, endY, endZ - .09]], radius * .98, pipe);
+    // Cover the joints so the bends read as one tube.
+    for (const p of tail.slice(0, -1)) rod([p[0], p[1], p[2] - radius * .5], [p[0], p[1], p[2] + radius * .5], radius * 1.06, pipe, data, 8);
+    for (const [x, y, z, r, top] of straps) {
+      rod([x, y, z - .014], [x, y, z + .014], r * 1.2, darkSteel, data, 8);
+      for (const s of [-1, 1]) box(x + s * r * 1.1, y, z, .01, top - y, .028, darkSteel, 7);
+    }
+    tailpipe(...tail.at(-1), radius);
+  }
   function tailpipe(x, y, z, radius) {
     const ring = (r, depth, i) => [
       x + Math.cos(i * PI / 4) * r, y + Math.sin(i * PI / 4) * r, z + depth,
@@ -5437,7 +5456,9 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     roundedBox(0, 0.36, -1.985, 1.84, 0.20, 0.19, 0.048, darkSteel, 7);
     roundedBox(0, 0.36, rear + 0.025, 1.84, 0.20, 0.144, 0.043, darkSteel, 7);
     for (const z of [-2.074, rear + .092]) box(0, .455, z, 1.62, .04, .015, treadRubber, 7);
-    tailpipe(.57, .29, rear + .074, .044);
+    exhaustSystem([[.22, .32, -1.05], [.5, .32, -.86]], { from: [.555, .325, -.7], to: [.555, .325, .5], size: .062 },
+      [[.555, .28, .92], [.555, .28, 1.4], [.555, .327, 1.64], [.555, .327, rear + .06]], .031,
+      [[.555, .325, -.3, .062, .41], [.555, .327, 1.72, .031, .41]]);
     entryTread(-.88, .31, .02, .29, .77);
     sideGrip(-.932, .98, da - .047, .43, 0, -.059);
     sideGrip(-.932, 1.22, db + .055, .32, 0, -.054);
@@ -5865,7 +5886,9 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     roundedBox(0, 0.56, -1.152, 0.55, 0.085, 0.085, 0.027, '#272c2a', 7);
     roundedBox(0, 0.375, 1.035, 1.14, 0.112, 0.10, 0.03, darkSteel, 7);
     hardwarePath([[-.59, .42, .91], [-.55, .42, 1.087], [.55, .42, 1.087], [.59, .42, .91]], .025);
-    tailpipe(.39, .286, 1.074, .032);
+    exhaustSystem([[.2, .34, .5]], { from: [.38, .34, .56], to: [.38, .34, .86], size: .046 },
+      [[.38, .345, .93], [.38, .345, 1.065]], .025,
+      [[.38, .345, .97, .025, .44]]);
     for (const s of [-1, 1]) {
       // Open side stays clear between the two load-bearing canopy uprights.
       hardwarePath([[s * .6, .5, -.31], [s * .59, 1.03, -.30], [s * .61, 1.79, -.25]], .024, darkSteel);
@@ -8454,7 +8477,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       }
     return a;
   }
-  const TAILPIPES = { bus: [.57, .29, 2.02], keke: [.39, .286, 1.1] };
+  const TAILPIPES = { bus: [.555, .327, 1.99], keke: [.38, .345, 1.09] };
   function drawExhaust(visible, dt) {
     const near = visible.filter(v => Math.hypot(v.x - cam.x, v.z - cam.z) < 28);
     const puffs = vehicleMotion.smoke(near, Math.min(dt, .1), v => local(TAILPIPES[v.type], v));

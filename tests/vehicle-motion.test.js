@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { createVehicleMotion } from '../public/episode-one/vehicle-motion.js';
 
 const make = (extra = {}) => ({ type: 'bus', index: 0, x: 0, z: 0, a: Math.PI, lightsOff: false, ...extra });
@@ -82,4 +85,10 @@ test('exhaust puffs leave the pipe of running vehicles only, and never pile up',
   assert.ok(most > 0 && most <= 48);
   for (let i = 0; i < 150; i++) motion.smoke([], 1 / 60, null);
   assert.equal(motion.smoke([], 1 / 60, null).length, 0);
+});
+
+test('the street module that draws the vehicles parses', () => {
+  const file = fileURLToPath(new URL('../public/episode-one/igun-street.js', import.meta.url));
+  const { status, stderr } = spawnSync(process.execPath, ['--check', '--input-type=module'], { input: readFileSync(file) });
+  assert.equal(status, 0, String(stderr));
 });
