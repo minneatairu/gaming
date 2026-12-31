@@ -4,6 +4,7 @@ import { createTutorialScenario } from '/episode-one/tutorial-scenario.js?v=four
 import { createGameplayTutorial, renderTutorialState } from '/episode-one/gameplay-tutorial.js?v=tutorial-settings-walk-v1';
 import { createCinematicTextAudio } from '/episode-one/cinematic-text-audio.js?v=epic-v2';
 import { createGumAudio } from '/episode-one/gum-audio.js?v=realistic-pop-only';
+import { createClockAudio } from '/episode-one/clock-audio.js?v=real-clock-v1';
 import { createBreathAudio } from '/episode-one/breath-audio.js?v=breath-v1';
 import { createBblCinematic } from '/episode-one/bbl-cinematic.js?v=realistic-door-v1';
 import { createClinicDoor } from '/episode-one/clinic-door.js?v=quadrupedal-clinic-v1';
@@ -1991,25 +1992,10 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
             source.start();
         }
 
-        let clockTickBuffer;
-        function playClockTick() {
+        const finalClock = createClockAudio(trackSceneAudioNode);
+        function playClockTick(second) {
             if (audioCtx?.state !== 'running' || !masterGainNode || !globalVolume) return;
-            if (!clockTickBuffer) {
-                const rate = audioCtx.sampleRate;
-                clockTickBuffer = audioCtx.createBuffer(1, Math.ceil(rate * .075), rate);
-                const samples = clockTickBuffer.getChannelData(0);
-                for (let i = 0; i < samples.length; i++) {
-                    const t = i / rate;
-                    const snap = (Math.random() * 2 - 1) * Math.exp(-t * 420);
-                    const body = Math.sin(2 * Math.PI * 870 * t) * Math.exp(-t * 106);
-                    samples[i] = (.22 * snap + .25 * body) * Math.min(1, t * 1100);
-                }
-            }
-            const tick = trackSceneAudioNode(audioCtx.createBufferSource());
-            tick.buffer = clockTickBuffer;
-            tick.connect(masterGainNode);
-            tick.onended = () => tick.disconnect();
-            tick.start();
+            finalClock.play(audioCtx, masterGainNode, second);
         }
 
         function playHighValueAcquiredCue() {
@@ -5242,7 +5228,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
                 const cinematicTime = denialCinematic.update(delta);
                 const missionDelta = tutorial.missionDelta(cinematicTime);
                 sceneTime += missionDelta;
-                if (chapterTimer.advance(missionDelta, () => playClockTick())) denialTimeExpired = true;
+                if (chapterTimer.advance(missionDelta, playClockTick)) denialTimeExpired = true;
                 updateEpisodeTimecode();
                 if (!denialCinematic.active && denialTimeExpired) {
                     denialTimeExpired = false;
@@ -5353,7 +5339,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
             sceneTime += missionDelta;
             if (missionDelta > 0 && sceneRoot.dataset.gameplayReady === 'true') powerHistory.start(!streetBlackout);
             powerHistory.advance(missionDelta);
-            const timeExpired = chapterTimer.advance(missionDelta, () => playClockTick());
+            const timeExpired = chapterTimer.advance(missionDelta, playClockTick);
             updateEpisodeTimecode();
             if (timeExpired) {
                 renderChapterTimer(episodeTimecode, chapterTimer);
