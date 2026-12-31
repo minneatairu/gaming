@@ -43,7 +43,7 @@ test('diagonals are normalized, sprint increases speed, walls allow sliding', ()
   const wall = fixture([], { clear: (x) => x <= 0 });
   advance(wall, 40, ['forward', 'shift', 'right']);
   close(wall.player.x, 0);
-  close(wall.player.z, 4.5 / Math.sqrt(2));
+  close(wall.player.z, 5.2 / Math.sqrt(2));
 });
 
 test('orbit is independent, shoulder steering turns the actor and backing up is slower', () => {
@@ -766,7 +766,7 @@ test('rooftop walking and running add relative movement while the bus carries Ve
     const m = fixture([bus]);
     m.player.ride = bus;
     m.player.rideX = m.player.rideZ = m.player.rideYaw = 0;
-    for (const [keys, speed] of [[[], 0], [['forward'], 2.4], [['forward', 'shift'], 4.5]]) {
+    for (const [keys, speed] of [[[], 0], [['forward'], 2.4], [['forward', 'shift'], 5.2]]) {
       const previous = m.player.z;
       bus.z += busSpeed * .025;
       const result = m.step(.025, new Set(keys), false, 1.7);
@@ -1053,9 +1053,9 @@ test('Venus tracks a moving destination vehicle, maintains forward momentum on l
     for (const v of traffic) v.z += v.v * dt;
   };
 
-  motion.reset(-1.0, 0);
+  motion.reset(-1.08, 0);
   motion.player.ride = bus1;
-  motion.player.rideX = -0.38;
+  motion.player.rideX = -0.30;
   motion.player.rideZ = 0;
   motion.player.rideYaw = bus1.a;
   // Build forward-right running momentum across bus1 toward moving keke2.
@@ -1079,7 +1079,7 @@ test('Venus tracks a moving destination vehicle, maintains forward momentum on l
   // Continuing to move maintains forward momentum on the roof after landing.
   advanceTraffic();
   const carryStep = motion.step(dt, new Set(['right', 'shift']), false, 1.7);
-  const baseRunStep = 4.5 * Math.pow(6.5 / 16, 0.35) * dt;
+  const baseRunStep = 5.2 * Math.pow(6.5 / 16, 0.35) * dt;
   assert.ok(carryStep.distance >= baseRunStep - 1e-4, 'forward momentum is maintained when continuing to move');
 
   // Immediate consecutive jump from keke2 onto moving bus3 with zero cooldown.

@@ -177,7 +177,7 @@ test('walking speed returns after Shift and new gait stance tracks travel withou
     motion.reset(0, 0);
     const step = (...keys) => motion.step(.025, new Set(keys), false, 1.8, null, false, false, false, style.speed).distance;
     assert.ok(Math.abs(step('forward') - .025 * style.speed) < 1e-8);
-    assert.ok(Math.abs(step('forward', 'shift') - .025 * 4.5) < 1e-8);
+    assert.ok(Math.abs(step('forward', 'shift') - .025 * 5.2) < 1e-8);
     assert.ok(Math.abs(step('forward') - .025 * style.speed) < 1e-8);
     const gait = WALKING_GAITS[style.id];
     if (!gait) continue;
