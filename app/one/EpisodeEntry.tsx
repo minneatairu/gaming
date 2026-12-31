@@ -427,11 +427,16 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
     const fundDialog = document.getElementById('fund-decision');
     if (!fundDialog) return;
     const disconnect = fmDirector ? connectBroadcastDirectorToGameplay(fmDirector, window, fundDialog) : null;
-    const ready = () => { fmDirector?.start(); fmDirector?.interrupt('cinematic'); };
+    const ready = () => fmDirector?.start();
+    let tutorialSuspended = false;
     const tutorial = (event: Event) => {
       const detail = (event as CustomEvent<{ active?: boolean; suspended?: boolean }>).detail;
-      if (!detail?.active && !detail?.suspended) fmDirector?.resume('cinematic');
+      tutorialSuspended = Boolean(detail?.active || detail?.suspended);
+      if (!tutorialSuspended) fmDirector?.resume('cinematic');
     };
+    // The first announcement follows the briefing even for a first-time player.
+    // Hold later broadcasts while the tutorial uses the same voice player.
+    const announced = () => { if (tutorialSuspended) fmDirector?.interrupt('cinematic'); };
     const fundingProgress = (event: Event) => {
       const total = (event as CustomEvent<{ totalProceedsUSD?: number }>).detail?.totalProceedsUSD;
       if (typeof total !== 'number') return;
@@ -444,12 +449,15 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
     const gameOver = () => fmDirector?.stop();
     window.addEventListener('venus-gameplay-ready', ready);
     window.addEventListener('venus-tutorial-change', tutorial);
+    window.addEventListener('venus-fm-announced', announced);
     window.addEventListener('venus-game-over', gameOver);
     window.addEventListener('venus-chapter-intro', gameOver);
+    if (document.querySelector('.episode-one')?.getAttribute('data-gameplay-ready') === 'true') ready();
     return () => {
       fundDialog.removeEventListener('bronze-sold', fundingProgress);
       window.removeEventListener('venus-gameplay-ready', ready);
       window.removeEventListener('venus-tutorial-change', tutorial);
+      window.removeEventListener('venus-fm-announced', announced);
       window.removeEventListener('venus-game-over', gameOver);
       window.removeEventListener('venus-chapter-intro', gameOver);
       disconnect?.();
