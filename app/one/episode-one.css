@@ -7640,6 +7640,30 @@ dialog#tactical-map-dialog:not([open]) {
     transition: opacity 180ms ease, transform 180ms ease;
 }
 #gameplay-tutorial-prompt[data-visible="true"] { opacity: 1; transform: translateY(0); }
+#tutorial-walking-style {
+    position: absolute;
+    top: calc(env(safe-area-inset-top, 0px) + 72px);
+    left: calc(env(safe-area-inset-left, 0px) + 16px);
+    box-sizing: border-box;
+    width: min(290px, calc(100% - 32px));
+    padding: 13px 16px;
+    background: rgb(21 21 21 / 88%);
+    color: #fff;
+    font-family: var(--app-font);
+    text-align: center;
+    pointer-events: auto;
+}
+#tutorial-walking-style[hidden] { display: none; }
+#tutorial-walking-style h2 { margin: 0 0 6px; font-size: .72rem; letter-spacing: .08em; text-transform: uppercase; }
+.tutorial-walking-style-options { display: grid; grid-template-columns: 34px 1fr 34px; align-items: center; }
+.tutorial-walking-style-options strong { display: block; font-size: 1.05rem; text-transform: uppercase; }
+.tutorial-walking-style-options span { display: block; color: #ccc; font-size: .78rem; }
+#tutorial-walking-style p { margin: 9px 0 5px; font-size: .83rem; }
+#tutorial-walking-style button { border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+#tutorial-walking-style button:hover { background: rgb(255 255 255 / 12%); }
+#tutorial-walking-style button:focus-visible { outline: 1px solid currentColor; }
+#tutorial-walking-style .tutorial-walking-style-options button { min-height: 34px; font-size: 1.65rem; }
+#tutorial-walking-style button[data-walking-style-action="0"] { padding: 3px 6px; font-size: .8rem; }
 #gameplay-tutorial-instruction { margin: 0; }
 #gameplay-tutorial-instruction .gameplay-tutorial-keycap { margin-inline: 2px; vertical-align: middle; }
 .gameplay-tutorial-mouse {

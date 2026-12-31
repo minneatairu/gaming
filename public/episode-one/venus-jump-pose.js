@@ -1,3 +1,4 @@
+import { sampleWalkingFoot } from './walking-styles.js';
 import { roofKnockLift } from './roof-knock.js';
 import { createRoofBalance } from './venus-roof-balance.js?v=moving-roof-stretch-v1';
 // Visual pose only: the street player retains ownership of trajectory and contacts.
@@ -46,6 +47,84 @@ export function createVenusJumpPose(THREE, root, visual, { random = Math.random 
   let stretchWait = null, stretchHold = 0, stretch = 0, stretchSideways = false;
   const stretchRise = .85, stretchRelease = 1;
   let runBlend = 0, runPhase = 0;
+  let walkBlend = 0, walkPhase = 0, walkGait = null;
+  const walkTorso = [hips, lowerSpine, chest].filter(Boolean).map(bone => [bone, bone.quaternion.clone()]);
+  const restHips = hips?.position.clone();
+  const walkAnkles = new Map();
+
+  function applyWalk(delta, gait, distance, reverse, riding, onStrike) {
+    if (!chains.every(c => c.thigh && c.shin && c.foot)) return false;
+    if (gait) {
+      walkGait ??= { ...gait };
+      const blend = 1 - Math.exp(-delta * 16);
+      for (const key of ['stride', 'stance', 'lift', 'arm', 'elbow', 'lean']) {
+        walkGait[key] += (gait[key] - walkGait[key]) * blend;
+      }
+    }
+    const stepping = gait && distance > .0001;
+    walkBlend += ((stepping ? 1 : 0) - walkBlend) * (1 - Math.exp(-delta * 19));
+    if (!walkGait || walkBlend < .01) {
+      walkGait = null;
+      walkAnkles.clear();
+      return false;
+    }
+    const advance = distance / walkGait.stride;
+    const next = walkPhase + advance;
+    const strike = stepping && advance < .5 && Math.floor(next * 2) > Math.floor(walkPhase * 2)
+      ? chains[Math.floor(next * 2) % 2].foot : null;
+    walkPhase = next % 1;
+    const direction = reverse ? -1 : 1;
+    const level = bone => root.worldToLocal(bone.getWorldPosition(v()));
+    for (const c of chains) {
+      if (!walkAnkles.has(c)) {
+        const footLevel = Math.min(...chains.map(chain => level(chain.foot).y));
+        walkAnkles.set(c, { height: footLevel, rotation: root.getWorldQuaternion(q()).invert().multiply(c.foot.getWorldQuaternion(q())) });
+      }
+    }
+    if (hips && restHips) {
+      savedHips ??= hips.position.clone();
+      hips.position.lerp(restHips, walkBlend * .82);
+    }
+    for (const [bone, rest] of walkTorso) {
+      if (!saved.has(bone)) saved.set(bone, bone.quaternion.clone());
+      bone.quaternion.slerp(rest, walkBlend * .92);
+      if (bone === chest) {
+        const axis = v().set(1, 0, 0).applyQuaternion(root.getWorldQuaternion(q()))
+          .applyQuaternion(bone.parent.getWorldQuaternion(q()).invert());
+        bone.quaternion.premultiply(q().setFromAxisAngle(axis, walkGait.lean * walkBlend));
+      }
+    }
+
+    chains.forEach((c, i) => {
+      const phase = (walkPhase + i * .5) % 1;
+      const foot = sampleWalkingFoot(phase, walkGait);
+      const span = level(c.thigh).distanceTo(level(c.shin)) + level(c.shin).distanceTo(level(c.foot));
+      const ankle = walkAnkles.get(c);
+      const target = level(c.thigh);
+      target.y = Math.min(ankle.height, target.y - span * .78) + foot.lift * span * walkGait.lift;
+      target.z = direction * foot.travel;
+      // Keep the planted foot fixed as the body turns. On a moving roof,
+      // the distance-based trajectory stays relative to the vehicle.
+      if (phase < walkGait.stance && !riding && gait) {
+        ankle.anchor ??= root.localToWorld(target.clone());
+        const planted = root.worldToLocal(ankle.anchor.clone());
+        target.x = planted.x;
+        target.z = planted.z;
+      } else ankle.anchor = null;
+      for (const bone of [c.thigh, c.shin, c.foot, c.arm, c.forearm]) {
+        if (bone && !saved.has(bone)) saved.set(bone, bone.quaternion.clone());
+      }
+      reachPoint(c.thigh, c.shin, c.foot, target, v().set(0, 0, 1), walkBlend);
+      const shoe = c.foot.parent.getWorldQuaternion(q()).invert().multiply(root.getWorldQuaternion(q())).multiply(ankle.rotation);
+      c.foot.quaternion.slerp(shoe, walkBlend);
+      const swing = -Math.cos(phase * Math.PI * 2) * direction;
+      const side = i ? -1 : 1;
+      aim(c.arm, c.forearm, v().set(side * .13, -1, swing * walkGait.arm), walkBlend);
+      aim(c.forearm, c.hand, v().set(side * .04, -1, swing * walkGait.arm + walkGait.elbow), walkBlend);
+    });
+    if (strike) onStrike?.(strike);
+    return true;
+  }
   let age = 0, launch = 6.8, peak = 0, recovery = 0, intensity = 0;
   let recoveryDuration = .28;
   let landingStyle = 'standard', landingMode = 'two-foot', landingLead = 0;
@@ -135,7 +214,7 @@ export function createVenusJumpPose(THREE, root, visual, { random = Math.random 
 
     for (const bone of [chest, lowerSpine]) {
       if (!bone) continue;
-      saved.set(bone, bone.quaternion.clone());
+      if (!saved.has(bone)) saved.set(bone, bone.quaternion.clone());
       const axis = v().set(1, 0, 0).applyQuaternion(root.getWorldQuaternion(q()))
         .applyQuaternion(bone.parent.getWorldQuaternion(q()).invert());
       bone.quaternion.premultiply(q().setFromAxisAngle(axis, .075 * runBlend));
@@ -157,7 +236,7 @@ export function createVenusJumpPose(THREE, root, visual, { random = Math.random 
       target.z += travel;
       const shoe = c.foot.getWorldQuaternion(q());
       for (const bone of [c.thigh, c.shin, c.foot, c.arm, c.forearm]) {
-        if (bone) saved.set(bone, bone.quaternion.clone());
+        if (bone && !saved.has(bone)) saved.set(bone, bone.quaternion.clone());
       }
       reachPoint(c.thigh, c.shin, c.foot, target, v().set(0, 0, 1), runBlend);
       root.updateMatrixWorld(true);
@@ -239,7 +318,7 @@ export function createVenusJumpPose(THREE, root, visual, { random = Math.random 
     get swingingLegs() { return seatedLegMode === 'swing' && swingWeight > .01; },
     get seatedGazeReady() { return seatSelected && seatBlend > .96 && stretch < .01; },
     get recovering() { return recovery > 0; },
-    apply({ delta, runDistance = 0, running = false, onRunStrike, standFromSeat = false, knock = null, onKnock, groundIdle = false, reducedMotion = false, flipProgress = 0, flipDirection, gapLeap = null, landingStyle: nextLandingStyle = null, landingMode: nextLandingMode = null, landingLead: nextLandingLead = 0, previousFootHeight = 0, departedRoof = false, toggleSeat = false, vault = null, seat = null, climb = null, airborne, jumped, landed = false, impactVelocity = 0, surfaceRelativeSpeed = 0, height = 0, riding = false, vehicle = null, vy, speed, reverse }) {
+    apply({ delta, runDistance = 0, running = false, onRunStrike, walkingGait = null, walkDistance = 0, onWalkStrike, standFromSeat = false, knock = null, onKnock, groundIdle = false, reducedMotion = false, flipProgress = 0, flipDirection, gapLeap = null, landingStyle: nextLandingStyle = null, landingMode: nextLandingMode = null, landingLead: nextLandingLead = 0, previousFootHeight = 0, departedRoof = false, toggleSeat = false, vault = null, seat = null, climb = null, airborne, jumped, landed = false, impactVelocity = 0, surfaceRelativeSpeed = 0, height = 0, riding = false, vehicle = null, vy, speed, reverse }) {
       const eligible = Boolean(seat && (riding || seat.chair) && !airborne && !climb && speed < .1 && hips && chains.every(c => c.thigh && c.shin && c.foot));
       if (!eligible || standFromSeat) {
         if (standFromSeat && seatBlend > .01) seatStandUrgent = true;
@@ -416,6 +495,11 @@ export function createVenusJumpPose(THREE, root, visual, { random = Math.random 
       const phase = recovery > 0 ? 1 - recovery / duration : 1;
       const absorption = recovery > 0 ? Math.sin(Math.PI * Math.min(1, phase / .28) / 2) * (1 - Math.max(0, (phase - .28) / .72)) : 0;
       const contact = !airborne && (recovery > 0 || Boolean(roof) || (seat?.chair && seatBlend > .01));
+      if (airborne || contact || climb || vault) {
+        walkBlend = 0;
+        walkGait = null;
+        walkAnkles.clear();
+      }
       if (!airborne && !contact && !climb) {
         age = 0; peak = height; flightStart = null; planted = null; previousPose.clear();
         if (standSettle > .002 && !reducedMotion && hips) {
@@ -432,6 +516,7 @@ export function createVenusJumpPose(THREE, root, visual, { random = Math.random 
             bone.quaternion.premultiply(q().setFromAxisAngle(ax, angle));
           }
         }
+        const walkingPose = applyWalk(delta, walkingGait, walkingGait ? walkDistance : 0, reverse, riding, onWalkStrike);
         if (riding) {
           idleWeight = 0;
           if (chest && balance) {
@@ -450,9 +535,9 @@ export function createVenusJumpPose(THREE, root, visual, { random = Math.random 
         else if (runDistance > 0 && applyRun(delta, runDistance, running, onRunStrike)) {
           idleWeight = 0;
           return true;
-        } else applyStandingIdle(delta, groundIdle && speed < .08);
+        } else if (!walkingPose) applyStandingIdle(delta, groundIdle && speed < .08);
         runBlend = 0;
-        return false;
+        return walkingPose;
       }
       runBlend = 0;
       idleWeight = 0;

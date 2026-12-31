@@ -1495,7 +1495,7 @@ export function createStreetPlayer({
     }
     return target;
   }
-  function step(dt, held, jumpRequested, actorHeight, constrainStep, quadruped = false, keyboardTap = false, mantleRequested = false) {
+  function step(dt, held, jumpRequested, actorHeight, constrainStep, quadruped = false, keyboardTap = false, mantleRequested = false, walkingSpeed = 2.4) {
     traffic = vehicles();
     for (const vehicle of traffic) {
       const previous = vehicleMotion.get(vehicle);
@@ -1571,7 +1571,7 @@ export function createStreetPlayer({
       dz = Math.cos(p.a) * throttle;
       reverse = throttle < 0;
     }
-    let v = (running ? 4.5 : 2.4) * speedScale * (reverse ? 0.65 : 1);
+    let v = (running ? 4.5 : walkingSpeed) * speedScale * (reverse ? 0.65 : 1);
     if (Math.abs(stepSmoothOffset) > 1e-4) stepSmoothOffset *= Math.exp(-22 * dt);
     else stepSmoothOffset = 0;
     // Integrate vertical motion independently of the speed hump; land only while descending.
