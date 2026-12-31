@@ -2,7 +2,7 @@ import { drawIgunPlate, IGUN_BUS_RED, IGUN_PLATE_ASPECT } from './igun-vehicle-s
 import { architectureScale } from './architecture-scale.js';
 import { placeRearParking } from './rear-parking.js';
 import { createCupidTraffic } from './cupid-traffic.js?v=horn-yield-v1';
-import { createStreetPlayer } from './street-player.js?v=stall-roof-seating-v1';
+import { createStreetPlayer } from './street-player.js?v=vehicle-damage-v1';
 import { createStreetNavigation } from './street-navigation.js?v=veranda-routing-v1';
 import { selectRandomizedBronzeDisplays, toPickupTuple } from './bronze-display-randomizer.js?v=cardinal-bronzes-v1';
 
@@ -7121,6 +7121,76 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     const variant = v.index % buses.length;
     return buses[(v.collector || v.cashDelivery || v === cashVehicle) && variant === 1 ? 0 : variant][lightVariant];
   };
+  // Damage belongs to the vehicle instance, not its current position on the road.
+  // The low center and raised, faceted shoulder make each impact read as pressed metal.
+  const vehicleDamage = new WeakMap();
+  let damageCargoHeight = () => 0;
+  function damageVehicleAtContact({ x, z, action, impactVelocity = 0, vehicle = null, footHeight = 0 }) {
+    const v = vehicle || motion?.player?.ride;
+    if (!v || v.extractionBike || !Number.isFinite(x) || !Number.isFinite(z)) return;
+    const c = Math.cos(v.a), s = Math.sin(v.a);
+    const u = ((x - v.x) * c - (z - v.z) * s) / VEHICLE_SCALE;
+    const w = ((x - v.x) * s + (z - v.z) * c) / VEHICLE_SCALE;
+    const halfWidth = v.type === 'bus' ? .76 : .45;
+    const front = v.type === 'bus' ? -1.25 : -.45;
+    const back = v.type === 'bus' ? 1.72 : .85;
+    const side = action === 'collision';
+    if (!side && (Math.abs(u) > halfWidth || w < front || w > back || damageCargoHeight(v, u * VEHICLE_SCALE, w * VEHICLE_SCALE) > .05)) return;
+    const speed = Math.max(0, impactVelocity);
+    // Heel strikes are occasional; landings always leave a mark. The velocity
+    // controls both the dent's diameter and the amount of displaced metal.
+    if (action === 'walk' && Math.random() > .19) return;
+    const radius = action === 'walk' ? .038 : C(.095 + speed * .019, .095, .35);
+    const depth = action === 'walk' ? .012 : C(.027 + speed * .009, .027, .19);
+    const marks = vehicleDamage.get(v) || [];
+    function addMark(cx, cz) {
+      const surface = side ? (Math.abs(cx / halfWidth) > Math.abs(cz / (v.length * .5)) ? 'door' : 'bonnet') : 'roof';
+      const axis = surface === 'door' ? Math.sign(cx) || 1 : -1;
+      const cy = side ? C(footHeight / VEHICLE_SCALE + .55, .55, (v.type === 'bus' ? 2.2 : 1.98) - .25) : 0;
+      const existing = marks.find(mark => mark.surface === surface && Math.hypot(mark.u - cx, mark.w - cz, (mark.y - cy) * .6) < Math.max(mark.radius, radius) * .7);
+      if (existing) {
+        existing.depth = Math.min(.29, existing.depth + depth * .72);
+        existing.radius = Math.min(.44, Math.max(existing.radius, radius) + radius * .12);
+        existing.hits++;
+      } else if (marks.length < 64) {
+        marks.push({ u: cx, w: cz, y: cy, surface, axis, radius, depth, hits: 1 });
+      }
+    }
+    addMark(u, w);
+    vehicleDamage.set(v, marks);
+    const geometry = [];
+    const top = v.type === 'bus' ? 2.2 : 1.98;
+    for (const mark of marks) {
+      const segments = 16;
+      const rings = [0, .35, .76, 1];
+      const heights = [.018, .018 + mark.depth * .08, .028 + mark.depth * .65, .018];
+      const colors = ['#343333', '#4A4543', '#A39A8F', '#69645F'];
+      const point = (ring, theta) => {
+        const across = Math.cos(theta) * mark.radius * rings[ring];
+        const along = Math.sin(theta) * mark.radius * rings[ring];
+        if (mark.surface === 'door') return [
+          mark.axis * (v.type === 'bus' ? .935 : .68) + mark.axis * heights[ring],
+          mark.y + along,
+          mark.w + across,
+        ];
+        if (mark.surface === 'bonnet') return [
+          mark.u + across,
+          mark.y + along,
+          -(v.type === 'bus' ? 2.06 : 1.22) - heights[ring],
+        ];
+        return [mark.u + across, top + heights[ring], mark.w + along];
+      };
+      for (let ring = 0; ring < 3; ring++) {
+        for (let i = 0; i < segments; i++) {
+          const a = i * 2 * PI / segments, b = (i + 1) * 2 * PI / segments;
+          face([point(ring, a), point(ring + 1, b), point(ring + 1, a)], colors[ring], 0, null, geometry);
+          face([point(ring, a), point(ring, b), point(ring + 1, b)], colors[ring], 0, null, geometry);
+        }
+      }
+    }
+    if (!v.damageMesh) v.damageMesh = mesh();
+    upload(v.damageMesh, geometry);
+  }
   function vehicleCount() {
     return traffic.filter(v => !v.extractionBike).length;
   }
@@ -8147,6 +8217,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       let m = model(v);
       pose(v.x, v.z, v.a, 0, [0, 0, 0], v.brake ? 1 : 0, VEHICLE_SCALE, humpVehicleHeight(v));
       draw(m.m);
+      if (v.damageMesh) draw(v.damageMesh);
       if (v.type === 'keke') drawCurtains(v, curtainDelta);
       let load = cargoIndex(v);
       if (load >= 0) {
@@ -8777,6 +8848,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   ];
 
   function createPlayer(roofCargoHeight, jumpBoost) {
+    damageCargoHeight = roofCargoHeight;
     motion = createStreetPlayer({
       player,
       vehicles: () => [...traffic, ...rearParking],
@@ -8799,6 +8871,18 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       ],
       cameraObstacles: gameplayCameraObstacles,
       jumpBoost,
+      onVehicleCollision(x, z, footHeight, speed) {
+        if (speed < 3.2) return;
+        for (const vehicle of [...traffic, ...rearParking]) {
+          if (vehicle.remove || vehicle.extractionBike || footHeight >= (vehicle.type === 'bus' ? 2.2 : 1.98) * VEHICLE_SCALE - .1) continue;
+          if (pedClearance(vehicle, vehicle.x, vehicle.z, vehicle.a, x, z) > .12) continue;
+          const now = performance.now();
+          if (now - (vehicle.lastDamageContact || 0) < 420) return;
+          vehicle.lastDamageContact = now;
+          damageVehicleAtContact({ x, z, action: 'collision', impactVelocity: speed, vehicle, footHeight });
+          return;
+        }
+      },
       worldScale: scale,
     });
     motion.reset(0, entranceZ);
@@ -10312,6 +10396,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       z: (entranceZ - clinic.z) * scale,
     }) : null,
     createPlayer,
+    damageVehicleAtContact,
     advanceTraffic,
     dispatchExtractionMotorcycle,
     setExtractionMotorcycleTarget,

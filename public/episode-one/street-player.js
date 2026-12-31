@@ -23,6 +23,7 @@ export function createStreetPlayer({
   houseRoofs = [],
   cameraObstacles,
   jumpBoost = () => 0,
+  onVehicleCollision = () => {},
   worldScale = 6.5,
   jumpTuning = {},
 }) {
@@ -1247,7 +1248,9 @@ export function createStreetPlayer({
         nz = p.z + airZ * dt,
         collisionFoot = Math.max(prevFoot, nextFoot);
       if (!blocked(nx, p.z, collisionFoot, quadruped, grounded)) p.x = nx;
+      else if (!quadruped) onVehicleCollision(nx, p.z, collisionFoot, Math.hypot(airX, airZ));
       if (!blocked(p.x, nz, collisionFoot, quadruped, grounded)) p.z = nz;
+      else if (!quadruped) onVehicleCollision(p.x, nz, collisionFoot, Math.hypot(airX, airZ));
     }
     constrainStep?.(p, ox, oz, oldAngle, Math.min(prevFoot, nextFoot),
       (x, z, foot) => blocked(x, z, foot, quadruped, grounded));

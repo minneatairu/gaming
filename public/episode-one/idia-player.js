@@ -2,7 +2,7 @@ import { createRoofIdleDelay } from './venus-roof-balance.js?v=roof-recline-v1';
 import { createRoofKnock, ROOF_DEPARTURE_DELAY } from './roof-knock.js?v=boarding-response-v1';
 import { createVenusJumpPose } from './venus-jump-pose.js?v=pole-stall-roof-v1';
 import { createPlayerGamepadInput } from './player-gamepad.js';
-import { createWalkFootsteps } from './walk-footsteps.js';
+import { createWalkFootsteps } from './walk-footsteps.js?v=vehicle-damage-v1';
 import { createVenusProcessionPose } from './venus-procession-pose.js';
 import { createVenusSquatPose } from './venus-squat-pose.js?v=gravity-sit-stand-v1';
 import { createVenusVehicleResponse } from './venus-vehicle-response.js';
@@ -244,7 +244,6 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
   }
 
   function emitFootstepAudio(action = 'walk', overrides = {}) {
-    if (!onHeelStrike) return;
     const isQuad = character?.variant === 'Q';
     const material = overrides.material ?? motion.surfaceMaterial?.(isQuad) ?? 'ground';
     const pressure = overrides.pressure ?? (
@@ -255,23 +254,39 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
         : action === 'ascend' ? 0.52
         : 0.50
     );
-    onHeelStrike({
+    onHeelStrike?.({
       material,
       action,
       pressure,
       twoFoot: Boolean(overrides.twoFoot),
       variant: character?.variant || 'B',
     });
+    if (character?.variant === 'B' && ['walk', 'land'].includes(action)) {
+      const feet = overrides.foot ? [overrides.foot] : [];
+      if (action === 'land') character.motionVisual?.traverse(node => {
+        const name = (node.name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+        if (node.isBone && /^(?:mixamorig\d*|def|bip01)?(?:leftfoot|rightfoot|foot[lr]|[lr]foot)$/.test(name)) feet.push(node);
+      });
+      for (const foot of feet.length ? feet : [null]) {
+        const point = foot?.getWorldPosition?.(new THREE.Vector3());
+        street.damageVehicleAtContact?.({
+          x: point ? point.x / street.scale : motion.player.x,
+          z: point ? street.entranceZ - point.z / street.scale : motion.player.z,
+          action,
+          impactVelocity: overrides.impactVelocity ?? 0,
+        });
+      }
+    }
   }
 
   const footsteps = new WeakMap();
   function emitWalkFootsteps(previousTime, delta, enabled, walkAction = character.walk) {
     let emit = footsteps.get(character);
     if (!emit) {
-      emit = createWalkFootsteps(THREE, character.motionVisual, character.mixer, () => {
+      emit = createWalkFootsteps(THREE, character.motionVisual, character.mixer, (foot) => {
         const p = motion.player;
         const walkPressure = p.reverse ? 0.40 : p.running ? 0.72 : 0.48;
-        emitFootstepAudio('walk', { pressure: walkPressure });
+        emitFootstepAudio('walk', { pressure: walkPressure, foot });
       });
       footsteps.set(character, emit);
     }
@@ -942,6 +957,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
         material: landedSurface ?? motion.surfaceMaterial?.(character.variant === 'Q') ?? 'ground',
         pressure: landingPressure,
         twoFoot,
+        impactVelocity,
       });
     } else if (canEmitFootsteps && hopped && !doubleHopped && takeoffSurface) {
       const takeoffPressure = THREE.MathUtils.clamp(0.42 + takeoffSpeed * 0.032, 0.44, 0.78);
