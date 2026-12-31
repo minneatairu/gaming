@@ -18,8 +18,8 @@ const ECHOES = [[0.067, -0.8, 0.5], [0.109, 0.8, 0.44], [0.191, -0.55, 0.3], [0.
 
 const CHANNELS = {
   // distance: 0 close, 1 at the far end of the street.
-  nepa: { distance: 1, level: 0.32, hiss: 0.02, crackle: 0.11 },
-  cupids: { distance: 0.75, level: 0.42, hiss: 0.02, crackle: 0.11 },
+  nepa: { distance: 0.5, level: 0.54, hiss: 0.017, crackle: 0.095 },
+  cupids: { distance: 0.35, level: 0.64, hiss: 0.017, crackle: 0.095 },
 };
 
 function speakerCurve() {

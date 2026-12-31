@@ -18,7 +18,7 @@ import { createMissionGuidance } from '/episode-one/mission-guidance.js?v=notifi
 import { createCharacterContacts } from '/episode-one/character-contacts.js?v=seated-blockade-v1';
 import { createCupidEncirclement } from '/episode-one/cupid-encirclement.js?v=close-ring-v1';
 import { createCupidEncirclementAudio } from '/episode-one/cupid-encirclement-audio.js?v=story-radio-v1';
-import { createStoryRadio } from '/episode-one/story-radio.js?v=story-radio-v1';
+import { createStoryRadio } from '/episode-one/story-radio.js?v=nearer-radio-v1';
 import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js?v=story-radio-v1';
 import { createStreetAudio } from '/episode-one/street-audio.js';
 import { publishRestitutionPaPose } from '/episode-one/restitution-pa-audio.js?v=radio-static-v1';
