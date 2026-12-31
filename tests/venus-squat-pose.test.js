@@ -283,20 +283,6 @@ test('idia-player wires vehicle-roof squat pose cleanly before alignShoesToGroun
   assert.match(source, /squatting:\s*Boolean\(player\.ride\)/);
 });
 
-test('reclining raises one knee and braces both hands behind Venus', () => {
-  const { root, character, bones } = buildVenusBipedRig();
-  const pose = createVenusSquatPose(THREE_STUB, root, character);
-  const position = bone => bone.getWorldPosition(new Vector3());
-  pose.update({ delta: .016, squatting: true, reclined: true, reducedMotion: true });
-  assert.ok(position(bones.shinL).y > position(bones.shinR).y + .2);
-  character.visual.position.y -= Math.min(position(bones.toesL).y, position(bones.toesR).y);
-  pose.braceOnRoof();
-  for (const hand of [bones.handL, bones.handR]) {
-    assert.ok(position(hand).z < position(bones.hips).z);
-    assert.ok(position(hand).y < .18, JSON.stringify(position(hand)));
-  }
-});
-
 test('front and back flips draw the heels close to the hips before opening for contact', () => {
   const THREE = { ...THREE_STUB, MathUtils: {
     smoothstep(value, min, max) {
@@ -821,8 +807,8 @@ test('roof-edge sitting and standing obey gravity with forward torso counterbala
   assert.equal(pose.seated, false, 'Venus completes standing transition cleanly');
 });
 
-test('squat and roof recline transitions use forward weight shift, crouch-before-recline, and torso-lag stand-up', () => {
-  // 1. Squat stand-up shifts torso forward over feet while driving upward.
+test('standing up from a roof squat shifts the torso forward over the feet', () => {
+  // Shift the torso forward over feet while driving upward.
   const squatRig = buildVenusBipedRig();
   const squat = createVenusSquatPose(THREE_STUB, squatRig.root, squatRig.character);
   squat.update({ delta: .016, squatting: true, reducedMotion: true });
@@ -839,36 +825,6 @@ test('squat and roof recline transitions use forward weight shift, crouch-before
   }
   assert.ok(peakRiseForwardOffset > settledTorsoOffset + 0.05,
     `standing up from squat drives torso forward for gravity counterbalance (peak=${peakRiseForwardOffset.toFixed(3)}, settled=${settledTorsoOffset.toFixed(3)})`);
-
-  // 2. Entering roof recline lowers with forward counterbalance before leaning back.
-  const reclineRig = buildVenusBipedRig();
-  const recline = createVenusSquatPose(THREE_STUB, reclineRig.root, reclineRig.character);
-  let earlyReclineTorsoOffset = null;
-  for (let frame = 0; frame < 55; frame++) {
-    recline.restore();
-    recline.update({ delta: .02, squatting: true, reclined: true, reducedMotion: false });
-    reclineRig.root.updateMatrixWorld();
-    if (frame === 12) { // ~0.26s: lowering crouch phase before leaning back
-      earlyReclineTorsoOffset = reclineRig.bones.s3.getWorldPosition(new Vector3()).z - reclineRig.bones.hips.getWorldPosition(new Vector3()).z;
-    }
-  }
-  const finalReclineTorsoOffset = reclineRig.bones.s3.getWorldPosition(new Vector3()).z - reclineRig.bones.hips.getWorldPosition(new Vector3()).z;
-  assert.ok(earlyReclineTorsoOffset > 0.04,
-    `entering recline leans forward while lowering instead of falling straight backward (early=${earlyReclineTorsoOffset.toFixed(3)})`);
-  assert.ok(finalReclineTorsoOffset < -0.10,
-    `settled recline leans back once hips are low (final=${finalReclineTorsoOffset.toFixed(3)})`);
-
-  // 3. Standing up from roof recline pitches torso forward before straightening upright.
-  let maxReclineRiseOffset = -Infinity;
-  for (let frame = 0; frame < 50; frame++) {
-    recline.restore();
-    recline.update({ delta: .02, squatting: false, reducedMotion: false });
-    reclineRig.root.updateMatrixWorld();
-    const offset = reclineRig.bones.s3.getWorldPosition(new Vector3()).z - reclineRig.bones.hips.getWorldPosition(new Vector3()).z;
-    maxReclineRiseOffset = Math.max(maxReclineRiseOffset, offset);
-  }
-  assert.ok(maxReclineRiseOffset > 0.08,
-    `standing up from recline shifts torso forward over feet before rising (peak=${maxReclineRiseOffset.toFixed(3)})`);
 });
 
 
@@ -890,13 +846,4 @@ test('a known surface brings the hips, palms and heels into real contact with it
     assert.ok(y(hand) > 0 && y(hand) < .08, `an out-of-reach palm target is pulled in until it touches (${y(hand).toFixed(3)})`);
   }
   assert.ok(y(bones.footL) < -.3, 'legs hang over the open edge');
-
-  const lounge = buildVenusBipedRig();
-  const squat = createVenusSquatPose(THREE_STUB, lounge.root, lounge.character);
-  squat.update({ delta: .016, squatting: true, reclined: true, reducedMotion: true });
-  squat.braceOnRoof(() => 0);
-  lounge.root.updateMatrixWorld();
-  assert.ok(y(lounge.bones.thighR) < .12, 'the lounging hips are down on the roof');
-  assert.ok(y(lounge.bones.footR) < .12, 'the long leg lies along the roof');
-  assert.ok(y(lounge.bones.shinL) > y(lounge.bones.shinR) + .2, 'the other knee stays up');
 });

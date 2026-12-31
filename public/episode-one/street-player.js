@@ -2401,20 +2401,6 @@ export function createStreetPlayer({
       if (!vehicle || drawnHeight(vehicle, 0, 0) === null) return null;
       return (x, z) => drawnHeight(vehicle, ...roofLocal(vehicle, x, z));
     },
-    canReclineOnRoof() {
-      const vehicle = player.ride;
-      if (!vehicle || vehicle.type !== 'bus' || vehicle.remove) return false;
-      const forwardX = Math.sin(player.a), forwardZ = Math.cos(player.a);
-      const sideX = forwardZ, sideZ = -forwardX;
-      for (const depth of [-.42, 0, .58]) {
-        for (const side of [-.34, 0, .34]) {
-          const x = player.x + height * (forwardX * depth + sideX * side);
-          const z = player.z + height * (forwardZ * depth + sideZ * side);
-          if (!onVehicleRoof(vehicle, x, z) || surfaceHeight(vehicle, x, z) > vehicleTop(vehicle) + .04) return false;
-        }
-      }
-      return true;
-    },
     findSittingEdge(maxDistance = Infinity) {
       if (player.stallRoof) {
         const sr = player.stallRoof;

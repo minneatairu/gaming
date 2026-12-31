@@ -1,10 +1,10 @@
-import { createRoofIdleDelay } from './venus-roof-balance.js?v=roof-recline-v1';
+import { createRoofIdleDelay } from './venus-roof-balance.js?v=no-recline-v1';
 import { createRoofKnock, ROOF_DEPARTURE_DELAY } from './roof-knock.js?v=boarding-response-v1';
 import { createVenusJumpPose } from './venus-jump-pose.js?v=stride-v1';
 import { createPlayerGamepadInput } from './player-gamepad.js?v=climb-on-press-v1';
 import { createWalkFootsteps } from './walk-footsteps.js?v=vehicle-damage-v1';
 import { createVenusProcessionPose } from './venus-procession-pose.js';
-import { createVenusSquatPose } from './venus-squat-pose.js?v=hand-room-v1';
+import { createVenusSquatPose } from './venus-squat-pose.js?v=no-recline-v1';
 import { createVenusVehicleResponse } from './venus-vehicle-response.js?v=hand-room-v1';
 import { playerFootprint } from './character-contacts.js';
 import { createVenusHeadTracker, resolveHeadNeckBones, clipTargetsBoneRotation } from './venus-head-tracking.js?v=street-awareness-v1';
@@ -799,12 +799,12 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
     const risingToWalk = Boolean(roofBeforeStep && steering && character.jumpPose?.seated && !jumpRequested);
     const preSquatPose = getSquatPose();
     // Hold horizontal roof locomotion briefly during the initial push-off from a roof-edge seat
-    // or deep squat/recline so Venus plants her feet and shifts weight before stepping forward.
+    // or deep squat so Venus plants her feet and shifts weight before stepping forward.
     const seatPushHold = Boolean(roofBeforeStep && character.jumpPose?.seated &&
       (character.jumpPose.seatedBlend ?? 0) > .26 && !jumpRequested && !mantleRequested &&
       (risingToWalk || !character.jumpPose.seatSelected));
     const squatPushHold = Boolean(roofBeforeStep && preSquatPose && steering && !jumpRequested && !mantleRequested &&
-      (preSquatPose.reclining ? preSquatPose.blend > .32 : preSquatPose.blend > .55));
+      preSquatPose.blend > .55);
     const stepHeld = seatPushHold || squatPushHold ? new Set() : held;
     const chairWasOccupied = Boolean(chairSeat);
     const leavingChair = chairWasOccupied && (steering || jumpRequested || mantleRequested || seatRequested || isEncircled());
@@ -1035,12 +1035,10 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
       !character.jumpPose?.recovering && !character.jumpPose?.seated &&
       !character.jumpPose?.seatSelected && !toggleSeat && !approachingSeat &&
       !steering && levitationBlend < .2;
-    const idleSquat = roofIdle.update(step, player.ride, roofIsIdle, !landed && steering,
-      () => character.variant === 'B' && motion.canReclineOnRoof());
+    const idleSquat = roofIdle.update(step, player.ride, roofIsIdle, !landed && steering);
     squatPose?.update({
       delta: step,
       squatting: Boolean(player.ride) && idleSquat,
-      reclined: roofIdle.reclining,
       moving: steering,
       urgent: motion.airborne || hopped || motion.climbing,
       reducedMotion: reducedMotion(),
