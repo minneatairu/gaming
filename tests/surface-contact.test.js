@@ -71,3 +71,14 @@ test('any walkable platform offers a seat where the ground drops away', () => {
   assert.ok(motion.sittingEdge, 'she can walk to it');
   assert.equal(make({ clear: () => false }).findSittingEdge(1), null, 'blocked legs mean no seat');
 });
+
+test('palms come down beside the hip, never pulled in through it', () => {
+  const reach = { shoulder: { x: .2, y: .5, z: 0 }, palm: { x: .9, y: 0, z: -.2 }, arm: .55, lift: .04,
+    floorAt: () => 0, level: 0, tolerance: .1 };
+  const free = reachableContact(reach);
+  const clear = reachableContact({ ...reach, near: { x: .35, y: .5, z: 0 } });
+  assert.ok(free && clear);
+  assert.ok(clear.x >= .35, 'stays outside the hip');
+  assert.ok(Math.hypot(clear.x - .2, clear.z, .46) <= .55, 'and within reach of the arm');
+  assert.equal(reachableContact({ ...reach, near: { x: .8, y: .5, z: 0 } }), null, 'gives up when only the body is in reach');
+});

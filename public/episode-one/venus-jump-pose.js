@@ -1,8 +1,10 @@
 import { sampleWalkingFoot } from './walking-styles.js';
 import { roofKnockLift } from './roof-knock.js';
 import { createRoofBalance } from './venus-roof-balance.js?v=moving-roof-stretch-v1';
-import { measureSeatPadding, reachableContact } from './surface-contact.js?v=surface-sit-v1';
+import { measureHipWidth, measureSeatPadding, reachableContact } from './surface-contact.js?v=hand-room-v1';
 // Visual pose only: the street player retains ownership of trajectory and contacts.
+const HAND_ROOM = .2; // Half a hand plus her cuff, as a fraction of thigh length.
+
 export function createVenusJumpPose(THREE, root, visual, { random = Math.random } = {}) {
   const bones = new Map();
   visual.traverse(node => { if (node.isBone) bones.set(node.name.toLowerCase().replace(/[^a-z0-9]/g, '').replace(/^(mixamorig\d*|def|bip01)/, ''), node); });
@@ -28,6 +30,7 @@ export function createVenusJumpPose(THREE, root, visual, { random = Math.random 
   let seatSelected = false, seatBlend = 0, seatDir = 0;
   let seatSettle = 0, standSettle = 0, seatStandUrgent = false;
   let seatAnkleHeight = null;
+  let hipWidth = null;
   let seatPadding = null; // Measured from her model the first time she sits.
   const plantedHands = new Map();
   const handRest = [0, 0];
@@ -1124,6 +1127,9 @@ export function createVenusJumpPose(THREE, root, visual, { random = Math.random 
               return direct <= crossed ? [0, 1] : [1, 0];
             })()
           : null;
+        // Roofs list their two hand spots in either order; give each arm the one on its own side.
+        const spots = seat.handSupports.map(point => root.worldToLocal(point.clone()));
+        if (!seat.chair && lateral.dot(spots[0]) > lateral.dot(spots[1])) spots.reverse();
         for (const [chainIndex, chain] of chains.entries()) {
           if (!chain.arm || !chain.forearm || !chain.hand) continue;
           const hip = root.worldToLocal(chain.thigh.getWorldPosition(v()));
@@ -1131,7 +1137,7 @@ export function createVenusJumpPose(THREE, root, visual, { random = Math.random 
           const thighLength = hip.distanceTo(knee);
           const sideIndex = chairSupportOrder?.[chainIndex] ?? (lateral.dot(hip.sub(center)) < 0 ? 0 : 1);
           const side = lateral.clone().multiplyScalar(sideIndex === 0 ? -1 : 1);
-          const palm = root.worldToLocal(seat.handSupports[sideIndex].clone());
+          const palm = spots[sideIndex].clone();
           const striking = chain === knockingArm;
           const fingers = seatedForward.clone().multiplyScalar(seat.chair ? 1 : .35)
             .addScaledVector(side, seat.chair ? .08 : .8).normalize();
@@ -1140,7 +1146,13 @@ export function createVenusJumpPose(THREE, root, visual, { random = Math.random 
             const shoulder = root.worldToLocal(chain.arm.getWorldPosition(v()));
             const elbow = root.worldToLocal(chain.forearm.getWorldPosition(v()));
             const arm = shoulder.distanceTo(elbow) + elbow.distanceTo(root.worldToLocal(chain.hand.getWorldPosition(v())));
-            const spot = reachableContact({ shoulder, palm, arm, lift: thighLength * .09, floorAt: handFloor,
+            // Keep the palm, wrist and cuff outside her hip, however far in the arm has to come.
+            hipWidth ??= measureHipWidth(THREE, visual, chains, hips);
+            const beside = shoulder.clone();
+            const out = (hipWidth + HAND_ROOM) * thighLength;
+            beside.addScaledVector(side, Math.max(0, out - side.dot(beside.clone().sub(center))));
+            palm.addScaledVector(side, Math.max(0, out - side.dot(palm.clone().sub(center))));
+            const spot = reachableContact({ shoulder, palm, near: beside, arm, lift: thighLength * .09, floorAt: handFloor,
               level: seatLevel, tolerance: thighLength * .6 });
             if (spot) {
               palm.set(spot.x, spot.y, spot.z);
@@ -1150,7 +1162,7 @@ export function createVenusJumpPose(THREE, root, visual, { random = Math.random 
                 return Number.isFinite(rise) ? Math.max(-.6, Math.min(.6, rise / (2 * e))) : 0;
               };
               palmNormal = v().set(-slope(e, 0), 1, -slope(0, e)).normalize();
-            } else palm.set(shoulder.x + side.x * thighLength * .1, seatLevel, shoulder.z + side.z * thighLength * .1); // Reach straight down until it is.
+            } else palm.set(beside.x, seatLevel, beside.z); // Reach straight down until it is.
             // Nothing solid in reach once she is down: ease the hand onto her own leg.
             const wanted = !spot && seatBlend > .96 ? 1 : 0;
             offSurface = handRest[chainIndex] += (wanted - handRest[chainIndex]) * (1 - Math.exp(-6 * delta));
@@ -1164,15 +1176,15 @@ export function createVenusJumpPose(THREE, root, visual, { random = Math.random 
             const thigh = root.worldToLocal(raised.thigh.getWorldPosition(v()));
             const knee = root.worldToLocal(raised.shin.getWorldPosition(v()));
             const nearKnee = chain === raised;
-            const lap = thigh.lerp(knee, nearKnee ? .87 : .52);
-            lap.y += thighLength * .29;
+            const lap = thigh.lerp(knee, nearKnee ? .87 : handFloor ? .68 : .52);
+            lap.y += thighLength * Math.max(.29, (seatPadding ?? 0) + .12);
             lap.addScaledVector(side, thighLength * .11);
             wrist.lerp(lap, lapWeight);
             fingers.lerp(seatedForward, lapWeight).normalize();
           }
           const elbowPole = seat.chair
             ? side.clone().addScaledVector(seatedForward, .28).addScaledVector(v().set(0, -1, 0), .3 + seatArmLoad * .6)
-            : side.clone().addScaledVector(seatedForward, -.58 + .38 * lapWeight).addScaledVector(v().set(0, -1, 0), seatArmLoad * .9);
+            : side.clone().addScaledVector(seatedForward, -.58 + (handFloor ? .5 : .38) * lapWeight).addScaledVector(v().set(0, -1, 0), seatArmLoad * .9);
           if (seatArmRecovery > .01 && seatHandWeight < .99) {
             const recoveryWeight = seatArmRecovery * (1 - seatHandWeight) * .52;
             const reachOut = side.clone().multiplyScalar(.32).addScaledVector(seatedForward, .36).add(v().set(0, -.82, 0));
