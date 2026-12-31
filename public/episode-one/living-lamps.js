@@ -31,17 +31,18 @@ function sink(time) {
 export function createLivingLamps(lamps) {
   const kinds = lamps.map((_, i) => hash(i, 1) < .2 ? 'tired' : 'sound');
   if (lamps.length > 3) kinds[Math.floor(lamps.length * .4)] = 'dying';
-  let time = 0, lit = Infinity;
+  let time = 0, lit = Infinity, wait = null;
   for (const lamp of lamps) lamp.power = 1;
   return {
     kinds,
-    powerBack() { lit = 0; },
+    // `waits` tells how long the supply takes to reach a lamp.
+    powerBack(waits = null) { lit = 0; wait = waits; },
     // Leaves each lamp's strength on the lamp itself, as `power`: exactly 1 whenever it is steady.
     update(delta, reduced = false) {
       if (!reduced) time += delta;
       lit += delta;
       lamps.forEach((lamp, i) => {
-        const strike = clamp((lit - hash(i, 2) * 1.2) / 2.8);
+        const strike = clamp((lit - (wait ? wait(lamp) : 0) - hash(i, 2) * 1.2) / 2.8);
         const warm = strike <= 0 ? 0 : .22 + .78 * smooth(strike);
         lamp.power = reduced ? 1 : warm * (kinds[i] === 'tired' ? stutter(time, i) : kinds[i] === 'dying' ? sink(time) : 1);
       });

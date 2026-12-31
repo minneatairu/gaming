@@ -109,7 +109,9 @@ test('street lightAt responds to lamps, neon signs, NEPA blackout, and headlight
     scale: 6.5,
     groundLevel: 0,
     entranceZ: 100,
-    nepa: false,
+    powered: true,
+    powerGrid: { at: () => harness.powered ? 1 : 0, supply: () => harness.powered ? 1 : 0 },
+    sparks: { flash: 0, place: null },
     settings: { street: 0.9, vehicle: 1 },
     lamps: [[0, 5.07, 100]],
     warmLights: [],
@@ -134,7 +136,7 @@ test('street lightAt responds to lamps, neon signs, NEPA blackout, and headlight
   assert.ok(inDark.b >= inDark.r, 'Expected cool moonlit silver tint in shadow stretch');
 
   // NEPA blackout cuts streetlamps (direct=0), yet dark-adaptation keeps silver flaring more intensely & multiplies facets.
-  harness.nepa = true;
+  harness.powered = false;
   const blackoutUnderLamp = { ...lightAt({ x: 0, y: 9.1, z: 0 }) };
   assert.equal(blackoutUnderLamp.direct, 0);
   assert.equal(blackoutUnderLamp.blackout, true);

@@ -58,7 +58,7 @@ describe('Restitution FM — placement & exterior landmark structure', () => {
 
 describe('Restitution FM — lighting, ON AIR signage, and NEPA integration', () => {
   it('illuminates main signage at night, renders a ticking neon ON AIR marquee & lit windows, removes the perpendicular blade, and switches off during NEPA outages', () => {
-    assert.match(igunStreetSource, /const stationPowered = !nepa;/);
+    assert.match(igunStreetSource, /const stationPowered = powerGrid\.at\(restitutionFm\.x, restitutionFm\.z\) > \.5;/);
     assert.match(igunStreetSource, /const signIlluminated = stationPowered && settings\.street > 0\.05;/);
     assert.match(igunStreetSource, /draw\(restitutionFm\.fasciaMesh, signIlluminated \? 1 : 12, restitutionFm\.fasciaTexture\);/);
     assert.match(igunStreetSource, /restitutionFm\.onAirTicker = \{/);
@@ -67,7 +67,7 @@ describe('Restitution FM — lighting, ON AIR signage, and NEPA integration', ()
     assert.match(igunStreetSource, /if \(restitutionFm\.onAirTicker\) \{\s*const sign = restitutionFm\.onAirTicker;[\s\S]*?draw\(sign\.mesh, 13, sign\.texture\);/);
     assert.doesNotMatch(igunStreetSource, /bladeAng|bladeY0|bx0|Projecting perpendicular ON AIR/);
     assert.match(igunStreetSource, /if \(stationPowered && activity\) draw\(restitutionFm\.litWindowsMesh, 9\);/);
-    assert.match(igunStreetSource, /if \(restitutionFm && !nepa\)/);
+    assert.match(igunStreetSource, /if \(restitutionFm && powerGrid\.at\(restitutionFm\.x, restitutionFm\.z\) > \.5\)/);
     // Verify no extra dynamic point lights were added inside lights() for Restitution FM
     const lightsFnMatch = igunStreetSource.match(/function lights\(\) \{[\s\S]*?\n  \}/);
     assert.ok(lightsFnMatch, 'lights() should exist');
@@ -75,7 +75,7 @@ describe('Restitution FM — lighting, ON AIR signage, and NEPA integration', ()
   });
 
   it('keeps NEPA power state synchronized with street.setBlackout and radio broadcast restoration', () => {
-    assert.match(episodeOneSource, /street\.setBlackout\(blackout\);/);
+    assert.match(episodeOneSource, /street\.setBlackout\(blackout, \{ staged/);
     assert.match(episodeOneSource, /window\.dispatchEvent\(new CustomEvent\('venus-power-change', \{ detail: \{ blackout \} \}\)\);/);
   });
 

@@ -319,7 +319,7 @@ export const ledPanelShader = `
  if(!border)q+=behind;
  vec2 cell=floor(q),within=fract(q)-.5;
  float dist=length(within);
- float power=(1.-blackout)*clamp(street,0.,1.);
+ float power=(1.-blackout)*restrike*clamp(street,0.,1.);
  vec3 led=vec3(0.),soft=vec3(0.),bleed=vec3(0.);
  if(border){
   // Runs of electric blue and green, or two pinks, long enough to follow round from across the street.
