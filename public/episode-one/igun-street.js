@@ -7,6 +7,7 @@ import { createVehicleMotion } from './vehicle-motion.js?v=vehicle-motion-v1';
 import { createHeightProfile } from './surface-contact.js?v=hand-room-v1';
 import { createStreetNavigation } from './street-navigation.js?v=veranda-routing-v1';
 import { selectRandomizedBronzeDisplays, toPickupTuple } from './bronze-display-randomizer.js?v=cardinal-bronzes-v1';
+import { CURTAIN_STYLES, curtainQuads, swingCurtain } from './keke-curtains.js?v=curtain-wind-v1';
 import { ARCH_END, ARCH_START, CANOPY_BACK, CANOPY_FRONT, canopyArc, canopyHem, canopySection, canopySide } from './keke-canopy.js?v=keke-canopy-v1';
 import {
   HEEL_IMPRINT_ATLAS_SIZE,
@@ -92,7 +93,7 @@ function* buildIgunStreet(renderer, groundLevel, scale = 16.0, { transparentSky 
   const vs =
     header +
     vary +
-    `attribute vec3 pos,norm;attribute vec4 col;attribute vec2 tex;uniform vec3 origin,pivot;uniform vec3 sway;uniform vec2 yaw,view,pitch,focal,spin;uniform float scale,windTime,windEnabled;uniform vec3 curtainMotion;uniform vec4 canopyPressure;uniform int mode;
+    `attribute vec3 pos,norm;attribute vec4 col;attribute vec2 tex;uniform vec3 origin,pivot;uniform vec3 sway;uniform vec2 yaw,view,pitch,focal,spin;uniform float scale,windTime,windEnabled;uniform vec3 curtainMotion;uniform vec4 curtainSwing;uniform vec4 canopyPressure;uniform int mode;
 // Each object has its own gust interval, phase, duration and amplitude.
 vec2 gust(float seed){
  float period=14.+19.*fract(seed*7.31+.17);
@@ -125,13 +126,21 @@ if(mode==3){
   deformed.z+=torn*.35*sin(phase+1.8);
  }
 }else if(mode==14 && curtainMotion.z>0.){
- // V is the distance below the rail. The vehicle's local +Z points aft.
- float hem=tex.y*tex.y*curtainMotion.z;
- float air=curtainMotion.y;
- float wave=windTime*3.3+curtainMotion.x+tex.x*8.+tex.y*3.+sign(pos.x);
- deformed.x+=sign(pos.x)*hem*(.018+.052*air)*sin(wave);
- deformed.z+=hem*(.115*air+(.012+.023*air)*sin(wave+1.2));
- deformed.y+=hem*(.023*air+.008*sin(wave+.6));
+ // V is how freely the cloth moves: none at the rail or a tie. Local +Z points aft.
+ float loose=tex.y*curtainMotion.z,out1=sign(pos.x);
+ float air=curtainMotion.y,gusting=curtainSwing.z,wind=max(air,gusting*.75);
+ float beat=windTime*5.4+curtainMotion.x+out1;
+ // Folds chase each other down the cloth, faster and tighter as the wind picks up.
+ float ripple=sin(beat-tex.y*5.2+tex.x*4.1)*.62+sin(beat*1.73-tex.y*8.5-tex.x*6.3)*.38;
+ float swing=(curtainSwing.x+(.05+.13*wind)*sin(beat*.61-tex.y*2.4+tex.x*2.))*loose;
+ deformed.z+=sin(swing)*.86;
+ deformed.y+=(1.-cos(swing))*.86+loose*wind*.03*(1.+ripple);
+ // It bellies out through the doorway, but never through the hood behind it.
+ float aft=max(deformed.z-.6,0.);
+ deformed.z-=aft*.8;
+ float open=1.-smoothstep(.12,.36,deformed.z);
+ float belly=loose*((.03+.10*wind)*(1.+.35*ripple)+(.012+.045*wind)*ripple)+curtainSwing.y*out1*loose;
+ deformed.x+=out1*(max(belly,-.05)*open-aft*.12-.012*loose*(1.-open));
 }else if(mode==10){
  float u=tex.x,t=tex.y;vec2 g=gust(fract(abs(pos.z)*.173+abs(pos.x)*.39));
  float flap=t*t*windEnabled*(.018+.065*g.x);
@@ -671,6 +680,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     'windEnabled',
     'canopyPressure',
     'curtainMotion',
+    'curtainSwing',
     'tint',
     'aerialGround',
     'floorFinish',
@@ -6052,33 +6062,13 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     x: 0, seat: 0.96, z: -0.12, shirt: '#6b5a49',
     hands: s => [s * 0.245, 1.16, -0.565], feet: s => [s * 0.22, KEKE_FLOOR_HEIGHT, -0.47],
   }));
-  function curtainMesh(style) {
-    const vertices = [];
-    const folded = style === 'tied';
-    const rows = folded ? [0, .24, .47, .51, .72, 1] : [0, .25, .5, .75, 1];
-    for (const side of [-1, 1]) {
-      function point(u, v) {
-        let z = (style === 'partial' ? -.04 : -.49) + u * (style === 'partial' ? .66 : 1.11);
-        if (folded) {
-          const gather = v < .49 ? v / .49 : 1 - .48 * (v - .49) / .51;
-          z = z * (1 - gather) + (.50 + (u - .5) * .22) * gather;
-        }
-        const pleat = Math.sin(u * Math.PI * 6) * (folded ? .019 : .027);
-        const rail = .53 + .16 * C((z + .645) / 1.225, 0, 1);
-        const y = 1.725 - v * (style === 'partial' ? .76 : .89) + .025 * v * u;
-        return vehicleWarp([side * (rail - .035 + pleat * (.45 + v * .55)), y, z], 'keke');
-      }
-      for (let row = 0; row < rows.length - 1; row++) {
-        const v = rows[row], nextV = rows[row + 1];
-        for (let column = 0; column < 8; column++) {
-          const u = column / 8, nextU = (column + 1) / 8;
-          const pigment = folded && row === 2 ? '#6B5540' : '#FFFFFF';
-          face([point(u, v), point(nextU, v), point(nextU, nextV), point(u, nextV)],
-            pigment, 8, [[u, v], [nextU, v], [nextU, nextV], [u, nextV]], vertices);
-        }
-      }
-    }
-    return mesh(vertices);
+  function* curtainMesh(style) {
+    const vertices = [], quads = curtainQuads(style);
+    for (const side of [-1, 1]) for (const { points, uvs, shade: tone } of quads)
+      face(points.map(([x, y, z]) => vehicleWarp([side * x, y, z], 'keke')), [tone, tone * .985, tone * .97], 8, uvs, vertices);
+    const m = mesh(yield* smoothVehicle(vertices));
+    if (shouldYield()) yield;
+    return m;
   }
 
   function curtainTexture(base, stripe) {
@@ -6091,12 +6081,14 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     ctx.fillStyle = 'rgba(32,22,16,0.09)';
     for (let y = 0; y < size; y += 3) ctx.fillRect(0, y, size, 1);
     const tex = texture(cloth);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
     gl.generateMipmap(gl.TEXTURE_2D);
     return tex;
   }
 
-  const curtainMeshes = ['drawn', 'partial', 'tied'].map(curtainMesh);
+  const curtainMeshes = [];
+  for (const style of CURTAIN_STYLES) curtainMeshes.push(yield* curtainMesh(style));
   const curtainTextures = [
     curtainTexture('#00B8BA', '#FFF0CF'),
     curtainTexture('#00A86B', '#FFF0CF'),
@@ -6111,26 +6103,19 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     return curtainSeed / 4294967296;
   }
   function drawCurtains(vehicle, dt) {
-    if (vehicle.scenery) {
-      gl.uniform3f(U.curtainMotion, 0, 0, 0);
-      draw(curtainMeshes[vehicle.index % curtainMeshes.length], 14,
-        curtainTextures[vehicle.index % curtainTextures.length]);
-      return;
-    }
     let look = curtainLooks.get(vehicle);
     if (!look) {
       look = {
-        mesh: curtainMeshes[Math.floor(curtainRandom() * curtainMeshes.length)],
-        texture: curtainTextures[Math.floor(curtainRandom() * curtainTextures.length)],
+        mesh: curtainMeshes[vehicle.scenery ? vehicle.index % curtainMeshes.length : Math.floor(curtainRandom() * curtainMeshes.length)],
+        texture: curtainTextures[vehicle.scenery ? vehicle.index % curtainTextures.length : Math.floor(curtainRandom() * curtainTextures.length)],
         phase: curtainRandom() * Math.PI * 2,
-        air: 0,
       };
       curtainLooks.set(vehicle, look);
     }
-    const target = C(vehicle.v / 6.5, 0, 1);
-    look.air += (target - look.air) * (1 - Math.exp(-dt * 4));
+    swingCurtain(look, vehicle, dt, windTime);
     const distance = Math.hypot(vehicle.x - cam.x, vehicle.z - cam.z);
     gl.uniform3f(U.curtainMotion, look.phase, look.air, C((45 - distance) / 14, 0, 1));
+    gl.uniform4f(U.curtainSwing, look.lean, look.turn, look.gust, 0);
     const mesh = (vehicle === activeCashVehicle || vehicle.cashDelivery || vehicle.cinematicCash)
       ? curtainMeshes[2] : look.mesh;
     draw(mesh, 14, look.texture);
