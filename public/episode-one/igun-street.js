@@ -559,7 +559,7 @@ if(canvas){
 if(cloth){vec3 wear=texture2D(weatherMap,localPos.xz*.31+localPos.yy*.05).rgb;colr*=((.74+.18*max(dot(nn,normalize(vec3(-.3,.85,.25))),0.))*(.95+.08*wear.b));}
 if(mirrorGlass||sideMirror){
  // Silver mirror film: opaque, neutral, highly reflective. Bus window panes use an optically
- // smooth pane normal; round side mirrors use their true convex dish normals for crisp reflections.
+ // smooth pane normal; side mirrors use their true convex dish normals for crisp reflections.
  vec3 gn;
  if(sideMirror){
   gn=nn;
@@ -4620,84 +4620,73 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   function windowTrim(points, r = 0.016) {
     trimPath([...points, points[0]], r, '#171b1c');
   }
-  // Round, slightly convex, reflective side mirror assembly (domed shell + chrome bezel + mirror glass).
-  function roundSideMirror(cx, cy, cz, radius, depth, sideSign, housingColor = '#252a2a') {
-    const segs = 24;
-    const tilt = -sideSign * 0.16;
-    const ct = Math.cos(tilt);
-    const st = Math.sin(tilt);
-    const P = (lx, ly, lz) => [cx + lx * ct + lz * st, cy + ly, cz - lx * st + lz * ct];
-    const ringPt = (r, z, i) => {
-      const a = (i * 2 * PI) / segs;
-      return P(r * Math.cos(a), r * Math.sin(a), z);
-    };
-
-    // 1. Sculpted domed back shell curving forward into -z.
-    const backProfile = [
-      [0.0, -depth],
-      [radius * 0.42, -depth * 0.92],
-      [radius * 0.78, -depth * 0.66],
-      [radius * 0.98, -depth * 0.24],
-      [radius, 0.0],
-    ];
-    for (let j = 0; j < backProfile.length - 1; j++) {
-      const [r0, z0] = backProfile[j];
-      const [r1, z1] = backProfile[j + 1];
-      for (let i = 0; i < segs; i++) {
-        const next = (i + 1) % segs;
-        if (r0 === 0) {
-          face([P(0, 0, z0), ringPt(r1, z1, next), ringPt(r1, z1, i)], housingColor, 7);
-        } else {
-          face(
-            [ringPt(r0, z0, i), ringPt(r0, z0, next), ringPt(r1, z1, next), ringPt(r1, z1, i)],
-            housingColor,
-            7,
-          );
+  // Side mirrors fit for a vanity table: tall ovals in beaded silver, far too big for the vehicle.
+  // They hang low and tip down, since Venus stands well below them. Built apart from the
+  // bodywork so its curves never bend them and its roof outline never includes them.
+  // A bus keeps its grand one on the pavement side: opposite lanes pass too close for two.
+  const KEKE_MIRROR = { x: 0.8, y: 1.36, z: -0.84, halfWidth: 0.195, halfHeight: 0.28, arms: [[0.49, 1.52, -0.79], [0.45, 1.17, -0.95]] };
+  const SIDE_MIRRORS = {
+    bus: {
+      pavement: { x: 1.23, y: 1.4, z: -1.42, halfWidth: 0.24, halfHeight: 0.355, arms: [[0.9, 1.6, -1.36], [0.92, 1.2, -1.36]] },
+      traffic: { x: 1.0, y: 1.42, z: -1.52, halfWidth: 0.14, halfHeight: 0.3, arms: [[0.82, 1.56, -1.4], [0.86, 1.24, -1.5]] },
+    },
+    keke: { pavement: KEKE_MIRROR, traffic: KEKE_MIRROR },
+  };
+  function* sideMirrors(type) {
+    const out = [], count = 32, silver = '#dfe5e8', satin = '#b9c2c7';
+    for (const s of [-1, 1]) {
+      const { x, y, z, halfWidth, halfHeight, arms } = SIDE_MIRRORS[type][s < 0 ? 'pavement' : 'traffic'];
+      const yaw = -s * 0.2, pitch = 0.3, depth = halfWidth * 0.42;
+      // Local axes: across, up, and out of the glass toward the back of the vehicle.
+      const at = (a, b, c) => {
+        const u = b * Math.cos(pitch) - c * Math.sin(pitch), w = b * Math.sin(pitch) + c * Math.cos(pitch);
+        return [s * x + a * Math.cos(yaw) + w * Math.sin(yaw), y + u, z - a * Math.sin(yaw) + w * Math.cos(yaw)];
+      };
+      // `grow` widens the oval evenly, so the frame keeps one thickness all round.
+      const oval = (scale, grow, c) => Array.from({ length: count }, (_, i) => {
+        const t = i * 2 * PI / count;
+        return at((halfWidth * scale + grow) * Math.cos(t), (halfHeight * scale + grow) * Math.sin(t), c);
+      });
+      const loft = (rings, color, material) => {
+        for (let k = 1; k < rings.length; k++) for (let i = 0; i < rings[k].length; i++) {
+          const j = (i + 1) % rings[k].length;
+          face([rings[k - 1][i], rings[k - 1][j], rings[k][j], rings[k][i]], color, material, null, out);
+        }
+      };
+      const cap = (ring, middle, color, material) => {
+        for (let i = 0; i < ring.length; i++) face([middle, ring[i], ring[(i + 1) % ring.length]], color, material, null, out);
+      };
+      // The back is a silver shell, its flutes fanning up from the lower edge.
+      const shell = [[0.16, 0.99], [0.42, 0.9], [0.7, 0.7], [0.9, 0.4], [1, 0]].map(([k, c]) =>
+        Array.from({ length: count * 2 }, (_, i) => {
+          const t = i * PI / count, flute = (i % 4 < 2 ? 1 : -1) * 0.09 * k * (c > 0 ? 1 : 0);
+          return at(halfWidth * k * Math.cos(t), halfHeight * (k * Math.sin(t) - 0.45 * (1 - k)), -depth * (c + flute));
+        }));
+      loft(shell, silver, 21);
+      cap(shell[0], at(0, -0.45 * halfHeight, -depth * 1.02), silver, 21);
+      // A fat rolled frame, then the glass bulging gently inside it.
+      const rim = halfWidth * 0.15;
+      loft([[0, 0], [0.012, 0.35], [0.008, 0.75], [-rim * 0.4, 1], [-rim * 0.8, 0.75], [-rim, 0.3]].map(([grow, c]) => oval(1, grow, rim * c)), silver, 21);
+      const glass = [[1, 0.3], [0.72, 0.62], [0.38, 0.8]].map(([k, c]) => oval(k, -rim * k, rim * c));
+      loft(glass, '#e2e8ec', 21);
+      cap(glass.at(-1), at(0, 0, rim * 0.86), '#e2e8ec', 21);
+      // Silver beading around the outside.
+      const beads = 30, size = halfWidth * 0.062;
+      for (let i = 0; i < beads; i++) {
+        const t = i * 2 * PI / beads, a = (halfWidth + size) * Math.cos(t), b = (halfHeight + size) * Math.sin(t);
+        const ring = (r, c) => Array.from({ length: 6 }, (_, k) => at(a + r * Math.cos(k * PI / 3), b + r * Math.sin(k * PI / 3), rim * 0.4 + c));
+        const low = ring(size, 0), high = ring(size * 0.7, size * 0.7), top = at(a, b, rim * 0.4 + size);
+        for (let k = 0; k < 6; k++) {
+          const next = (k + 1) % 6;
+          face([low[k], low[next], high[next], high[k]], silver, 21, null, out);
+          face([top, high[k], high[next]], silver, 21, null, out);
         }
       }
+      // Two silver arms, so it looks held on.
+      for (const [k, [ax, ay, az]] of arms.entries())
+        rod([s * ax, ay, az], at(-s * halfWidth * 0.35, (k ? -1 : 1) * halfHeight * 0.35, -depth * 0.8), 0.017, satin, out, 8);
     }
-
-    // 2. Polished chrome circular bezel lip framing the mirror glass.
-    const bezelR = radius * 0.89;
-    const bezelFrontZ = depth * 0.16;
-    const glassZ = depth * 0.09;
-    for (let i = 0; i < segs; i++) {
-      const next = (i + 1) % segs;
-      // Outer chrome rim
-      face(
-        [ringPt(radius, 0.0, i), ringPt(radius, 0.0, next), ringPt(radius * 0.97, bezelFrontZ, next), ringPt(radius * 0.97, bezelFrontZ, i)],
-        '#c2ccce',
-        6,
-      );
-      // Front chamfered chrome lip
-      face(
-        [ringPt(radius * 0.97, bezelFrontZ, i), ringPt(radius * 0.97, bezelFrontZ, next), ringPt(bezelR, bezelFrontZ, next), ringPt(bezelR, bezelFrontZ, i)],
-        '#d6dfe2',
-        6,
-      );
-      // Inner recessed lip down to mirror glass
-      face(
-        [ringPt(bezelR, bezelFrontZ, i), ringPt(bezelR, bezelFrontZ, next), ringPt(bezelR, glassZ, next), ringPt(bezelR, glassZ, i)],
-        '#9ea8ab',
-        6,
-      );
-    }
-
-    // 3. Slightly convex circular silver reflective mirror glass (material 21 = sideMirror).
-    const glassR = bezelR * 0.995;
-    const midR = glassR * 0.52;
-    const centerBulge = depth * 0.145;
-    const midBulge = depth * 0.128;
-    const centerPt = P(0, 0, centerBulge);
-    for (let i = 0; i < segs; i++) {
-      const next = (i + 1) % segs;
-      face([centerPt, ringPt(midR, midBulge, i), ringPt(midR, midBulge, next)], '#e2e8ec', 21);
-      face(
-        [ringPt(midR, midBulge, i), ringPt(glassR, glassZ, i), ringPt(glassR, glassZ, next), ringPt(midR, midBulge, next)],
-        '#e2e8ec',
-        21,
-      );
-    }
+    return yield* smoothVehicle(out);
   }
   function* wheel(x, y, z, r) {
     let save = data;
@@ -4779,6 +4768,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     out[1] = z;
     return out;
   }
+  const append = (list, extra) => { for (const value of extra) list.push(value); };
   const cornerScratch = [0, 0];
   function vehicleWarp([x, y, z], type) {
     [x, z] = roundCorner(bodyCorners[type], x, y, z, cornerScratch);
@@ -5601,15 +5591,6 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       }
       for (const z of [-1.22, 1.23]) wheelLip(sideSign, .956, .39, z, .456, .085, shade(RED, .72));
       sideGrip(sideSign * .946, 1.115, -.83, 0, .19, sideSign * .051);
-      trimPath(
-        [
-          [sideSign * 0.88, 1.47, -1.55],
-          [sideSign * 1.04, 1.5, -1.57],
-        ],
-        0.025,
-        '#2c3030',
-      );
-      roundSideMirror(sideSign * 1.07, 1.5, -1.57, 0.135, 0.078, sideSign, '#252a2a');
       const wiper = (x, y, offset) => [sideSign * x, y, nose(y) - offset];
       const pivot = wiper(.19, 1.35, .026);
       rod(pivot, wiper(.49, 1.49, .034), .012, darkSteel, data, 6);
@@ -5629,6 +5610,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     let curved = yield* curvedBody(data, 'bus');
     for (let i = 6; i < curved.length; i += 12) if (curved[i] === 5) curved[i] = 19;
     vehicleProfiles.bus ??= createHeightProfile([curved]);
+    append(curved, yield* sideMirrors('bus'));
     let m = yield* meshAsync(curved);
     data = [];
     if (shouldYield()) yield;
@@ -6019,8 +6001,6 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       // Curtain rail and its end brackets.
       hardwarePath([[s * .52, 1.79, -.56], [s * .515, 1.735, -.55], [s * .645, 1.735, .57], [s * .65, 1.79, .575]], .009);
       wheelLip(s, .711, .32, .55, .36, .14, shade(c, .74));
-      rod([s * 0.46, 1.46, -0.82], [s * 0.69, 1.55, -0.9], 0.018, '#353a37');
-      roundSideMirror(s * 0.72, 1.56, -0.9, 0.105, 0.064, s, '#292e2d');
       trimPath([[s * 0.693, 0.85, 0.16], [s * 0.7, 0.845, 0.56]], 0.018, '#252c29');
       for (let i = 0; i < 3; i++) {
         let a = 0.67 + i * 0.038;
@@ -6040,6 +6020,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     roundedBox(0, 0.97, -1.04, 0.24, 0.055, 0.06, 0.015, '#353e36', 7);
     const curved = yield* curvedBody(data, 'keke');
     vehicleProfiles.keke ??= createHeightProfile([curved]);
+    append(curved, yield* sideMirrors('keke'));
     let m = yield* meshAsync(curved);
     data = [];
     if (shouldYield()) yield;
