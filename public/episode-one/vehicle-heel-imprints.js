@@ -1,6 +1,8 @@
 // Procedural high-heel vehicle imprint atlas and ultra-lightweight curved-surface decal builder.
 // Designed for zero external assets, 1 quad (2 triangles) per mark, and realistic stiletto-scale dents.
 
+import { CANOPY_BACK, CANOPY_FRONT, canopyHeight, canopySection } from './keke-canopy.js?v=keke-canopy-v1';
+
 const PI = Math.PI;
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
@@ -332,37 +334,10 @@ export function sampleVehicleRoofSurface(type, u, w) {
     return y + 0.004 * Math.sin(rawX * 4.6 + cw * 3.2) * edge * mid * (1 - end);
   }
 
-  // Keke roof profile (matches igun-street.js keke() roof array).
-  const profile = [
-    [-0.645, 0.53, 1.86],
-    [-0.47, 0.6, 1.94],
-    [-0.15, 0.66, 1.98],
-    [0.58, 0.69, 1.98],
-    [0.85, 0.65, 1.93],
-    [1.01, 0.6, 1.84],
-  ];
-  const cw = clamp(w, profile[0][0], profile[profile.length - 1][0]);
-  let halfW = 0.66;
-  let h = 1.98;
-  for (let i = 0; i < profile.length - 1; i++) {
-    if (cw <= profile[i + 1][0]) {
-      const t = clamp((cw - profile[i][0]) / (profile[i + 1][0] - profile[i][0]), 0, 1);
-      halfW = profile[i][1] + (profile[i + 1][1] - profile[i][1]) * t;
-      h = profile[i][2] + (profile[i + 1][2] - profile[i][2]) * t;
-      break;
-    }
-  }
+  const cw = clamp(w, CANOPY_FRONT, CANOPY_BACK), { half } = canopySection(cw);
   const end = clamp((-cw - 0.42) / 0.76, 0, 1);
-  const rawX = clamp(u / Math.max(0.8, 1 - 0.04 * end), -halfW, halfW);
-  const ax = Math.abs(rawX);
-  let y = h;
-  if (ax > halfW * 0.96) {
-    const t = clamp((ax - halfW * 0.96) / (halfW * 0.04), 0, 1);
-    y = (h - 0.045) + (1.79 - (h - 0.045)) * t;
-  } else if (ax > halfW * 0.7) {
-    const t = clamp((ax - halfW * 0.7) / (halfW * 0.26), 0, 1);
-    y = h - 0.045 * t;
-  }
+  const rawX = clamp(u / Math.max(0.8, 1 - 0.04 * end), -half, half);
+  const y = canopyHeight(rawX, cw);
   const mid = clamp((y - 0.36) / 1.35, 0, 1);
   return y + 0.004 * Math.sin(rawX * 5.4 + cw * 2.9) * mid * (1 - end);
 }
