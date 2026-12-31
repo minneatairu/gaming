@@ -102,6 +102,26 @@ test('the first announcement follows gameplay handoff promptly, then uses regula
   assert.equal(events.filter(event => event.type === 'announcement').length, 2);
 });
 
+test('the first broadcast plays during tutorial, with later broadcasts held until tutorial ends', () => {
+  const { RestitutionFmBroadcastDirector } = loadDirector();
+  const scheduler = clock(), events = [];
+  const director = new RestitutionFmBroadcastDirector(selection(), {
+    rng: () => 0.5, scheduler, initialDelayMs: 1_000, intervalMs: [45_000, 45_000],
+    onEvent: event => {
+      events.push(event);
+      if (event.type === 'announcement') director.interrupt('cinematic');
+    },
+  });
+  director.start();
+  scheduler.advance(1_000);
+  assert.equal(events.filter(event => event.type === 'announcement').length, 1);
+  scheduler.advance(120_000);
+  assert.equal(events.filter(event => event.type === 'announcement').length, 1);
+  director.resume('cinematic');
+  scheduler.advance(45_000);
+  assert.equal(events.filter(event => event.type === 'announcement').length, 2);
+});
+
 test('high-value extraction waits for departure; funding completion cancels later announcements', () => {
   const { RestitutionFmBroadcastDirector } = loadDirector();
   const scheduler = clock(), events = [];

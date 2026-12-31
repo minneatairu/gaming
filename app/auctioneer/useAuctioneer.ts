@@ -196,7 +196,9 @@ export function useAuctioneer(onEnd?: () => void, options?: UseAuctioneerOptions
     if (enableOutdoorPa && root?.matches('[data-chapter-two-intro], [data-chapter-hud-reveal]') && !request.tutorial) return;
     if (tutorialLocked.current && !request.tutorial) return;
     if (request.tutorial && (root?.getAttribute('data-tutorial-active') !== 'true' || root?.getAttribute('data-tutorial-stage') !== '2' || root?.getAttribute('data-tutorial-bronze') !== id)) return;
-    if (inTutorial && !request.tutorial) return;
+    // FM's first bronze call follows the briefing, while the gameplay tutorial
+    // is still active. Ordinary auction reads remain gated by the tutorial.
+    if (inTutorial && !request.tutorial && !request.fm) return;
     stop(true);
     tutorialLocked.current = Boolean(request.tutorial);
     const audio = player.current;
