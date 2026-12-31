@@ -121,7 +121,7 @@ test('only nine nearby motors run and horns follow the camera within range', () 
   assert.equal(sources.length, stopped);
 });
 
-test('workshops sound nearby and NEPA switches power with a generator and two transition clicks', () => {
+test('workshops sound nearby and NEPA switches power with two transition clicks', () => {
   const { sources, data, tick } = fixture();
   tick();
   assert.equal(sources.length, 4);
@@ -130,9 +130,24 @@ test('workshops sound nearby and NEPA switches power with a generator and two tr
   assert.ok(sources.some((s) => s.frequency.value > 650));
   data.nepa = true;
   tick();
-  assert.ok(sources.some((s) => s.frequency.value === 47));
   tick();
   data.nepa = false;
   tick();
   assert.equal(sources.filter((s) => s.buffer).length, 2);
+});
+
+test('a small generator is heard only while its engine turns, and only the nearest two', () => {
+  const { sources, data, tick } = fixture();
+  tick();
+  const quiet = sources.length;
+  data.generators = [0, 4, 8].map((z) => ({ x: 6.5, y: 0.2, z, seed: 0.3, engine: 0 }));
+  tick();
+  assert.equal(sources.length, quiet);
+  for (const unit of data.generators) unit.engine = 1;
+  tick();
+  const running = sources.length;
+  assert.equal(running - quiet, 10);
+  for (const unit of data.generators) unit.engine = 0;
+  tick();
+  assert.ok(sources.slice(quiet).every((s) => s.end > 0));
 });

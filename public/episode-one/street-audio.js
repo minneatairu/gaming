@@ -256,27 +256,50 @@ export function createStreetAudio(ctx, output) {
         f.disconnect();
       };
   }
-  let nextWorkshop = 0,
-    generator = null;
-  function domesticSound(sources, enabledActivity, nepa, t) {
-    if (!enabledActivity) {
-      if (generator) target(generator.ch.gain.gain, 0, 0.2);
-      return;
+  // The tiny two-stroke generators: a rattly buzz whose pitch and loudness follow each engine, so the
+  // coughs, the catch and the splutter at the end are all heard from the machine itself.
+  const smallEngines = new Map();
+  function generatorSound(units) {
+    const heard = units.filter(unit => unit.engine > 0.01 && spatial(unit).d < 42)
+      .sort((a, b) => spatial(a).d - spatial(b).d).slice(0, 2);
+    for (const [unit, e] of smallEngines) {
+      if (heard.includes(unit)) continue;
+      smallEngines.delete(unit);
+      target(e.ch.gain.gain, 0, 0.05);
+      const end = ctx.currentTime + 0.3;
+      for (const node of [e.buzz.o, e.body.o, e.rattle.o, e.uneven.o, e.n]) node.stop(end);
+      e.n.onended = () => {
+        e.ch.dispose();
+        for (const node of [e.tone, e.throb, e.ng, e.buzz.g, e.body.g, e.rattle.g, e.uneven.g]) node.disconnect();
+      };
     }
-    let near = sources.slice().sort((a, b) => spatial(a).d - spatial(b).d)[0];
-    if (nepa && near && spatial(near).d < 30) {
-      if (!generator) {
-        let ch = channel(ambBus),
-          f = ctx.createBiquadFilter();
-        f.type = 'lowpass';
-        f.frequency.value = 290;
-        f.connect(ch.gain);
-        let o = oscillator('sawtooth', 47, 0.23, f),
-          sub = oscillator('triangle', 94, 0.15, f);
-        generator = { ch, o, sub };
+    for (const unit of heard) {
+      let e = smallEngines.get(unit);
+      if (!e) {
+        const ch = channel(ambBus), tone = ctx.createBiquadFilter(), throb = ctx.createGain(), ng = ctx.createGain();
+        tone.type = 'lowpass'; tone.frequency.value = 1500; tone.Q.value = 0.8;
+        throb.gain.value = 0.8; ng.gain.value = 0.2;
+        tone.connect(throb); throb.connect(ch.gain); ng.connect(tone);
+        const n = track(ctx.createBufferSource());
+        n.buffer = noise; n.loop = true; n.connect(ng); n.start();
+        e = {
+          ch, tone, throb, ng, n,
+          buzz: oscillator('sawtooth', 58, 0.3, tone), body: oscillator('triangle', 29, 0.4, tone),
+          rattle: oscillator('square', 117, 0.08, tone), uneven: oscillator('sine', 7.3 + unit.seed * 2, 0.14, throb.gain),
+        };
+        smallEngines.set(unit, e);
       }
-      locate(generator.ch, near, 0.1, 9);
-    } else if (generator) target(generator.ch.gain.gain, 0, 0.25);
+      const pitch = (30 + 30 * unit.engine) * (0.94 + unit.seed * 0.12);
+      target(e.buzz.o.frequency, pitch, 0.04);
+      target(e.body.o.frequency, pitch / 2, 0.04);
+      target(e.rattle.o.frequency, pitch * 2.02, 0.04);
+      locate(e.ch, unit, 0.13 * Math.min(1, unit.engine * 1.2), 7);
+    }
+  }
+  let nextWorkshop = 0;
+  function domesticSound(sources, enabledActivity, t) {
+    if (!enabledActivity) return;
+    let near = sources.slice().sort((a, b) => spatial(a).d - spatial(b).d)[0];
     if (t < nextWorkshop || !near || spatial(near).d > 24 || oneShots.size >= 18) return;
     nextWorkshop = t + 5 + Math.random() * 12;
     let ch = channel(ambBus);
@@ -310,7 +333,7 @@ export function createStreetAudio(ctx, output) {
         ch.dispose();
       };
   }
-  function update({ traffic, cam, nepa, street, lamps, stallLights, clock, volume, ambience, activity }) {
+  function update({ traffic, cam, nepa, street, lamps, stallLights, generators = [], clock, volume, ambience, activity }) {
     if (!enabled) return;
     listener = cam;
     setLevels(ambience, volume);
@@ -319,7 +342,8 @@ export function createStreetAudio(ctx, output) {
     if (t - lastTick < 0.075) return;
     let dt = lastTick < 0 ? 0.075 : Math.max(0.075, t - lastTick);
     lastTick = t;
-    domesticSound(workshops, activity, nepa, t);
+    domesticSound(workshops, activity, t);
+    generatorSound(generators);
     let audible = traffic
         .filter((v) => !v.remove && !(v.state === 'parked' && v.lightsOff) && spatial(v).d < 62)
         .sort((a, b) => spatial(a).d - spatial(b).d)

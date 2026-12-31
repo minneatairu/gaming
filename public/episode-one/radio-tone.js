@@ -227,7 +227,7 @@ export function createRadioTone(ctx, { random = Math.random } = {}) {
       else if (!dark) glide(burst.gain, 0, 0.03); // A power cut keeps its crackle.
     },
     // dryGain falls as the outdoor horns take over, so the static falls with it.
-    // active is ordinary gameplay with the power on; only then is there a bed between broadcasts.
+    // active is ordinary gameplay. The bed carries on through a blackout, when nothing else is on air.
     follow(dryGain, blackout, active = false) {
       if (blackout !== dark) {
         dark = blackout;
@@ -239,8 +239,8 @@ export function createRadioTone(ctx, { random = Math.random } = {}) {
         }
         else if (!blackout && (active || onAir)) playBurst(2.6, 0.15, 0.45, 0.12);
       }
-      if (ambient !== (active && !blackout)) {
-        ambient = active && !blackout;
+      if (ambient !== active) {
+        ambient = active;
         settle(ambient ? 0.35 : 0.03);
         if (!ambient && !dark && !onAir) glide(burst.gain, 0, 0.03);
       }

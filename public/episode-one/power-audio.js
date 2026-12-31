@@ -13,10 +13,10 @@ export function powerSamples(kind, rate, random = Math.random) {
       const rough = t / seconds, hum = Math.sin(phase) + .5 * Math.sin(phase * 2) + (.2 + .5 * rough) * Math.sin(phase * 3) + .35 * rough * Math.sin(phase * 7);
       out[i] = hum * Math.min(1, t / .5) * (.35 + .65 * rough) + (noise - low) * .16 * rough * (Math.sin(phase * 2) > .75 ? 1 : 0);
     } else if (kind === 'bang') {
-      if (random() < 46 * Math.exp(-t * 1.7) / rate) spit = .3 + random() * .7;
+      if (random() < 46 * Math.exp(-t * 2.4) / rate) spit = .3 + random() * .7;
       spit *= 1 - 520 / rate;
       phase += TAU * (44 + 70 * Math.exp(-t * 18)) / rate;
-      out[i] = (noise * .9 * Math.exp(-t * 60) + low * 1.9 * Math.exp(-t * 11) + Math.sin(phase) * 1.1 * Math.exp(-t * 7) + slow * 3.2 * Math.exp(-t * 2.6)
+      out[i] = (noise * .9 * Math.exp(-t * 60) + low * 1.9 * Math.exp(-t * 11) + Math.sin(phase) * 1.1 * Math.exp(-t * 7) + slow * 3.2 * Math.exp(-t * 3.6)
         + (noise - low) * spit * .5 * Math.min(1, t * 12)) * Math.min(1, t * 900);
     } else {
       out[i] = low * 1.6 * Math.exp(-t * 95) + Math.sin(TAU * 78 * t) * .8 * Math.exp(-t * 30) + Math.sin(TAU * 410 * t) * .25 * Math.exp(-t * 60);
