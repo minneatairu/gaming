@@ -1,0 +1,41 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+
+function tracker() {
+  const source = fs.readFileSync('public/episode-one/auction-chances.js', 'utf8');
+  return new Function(source.replace('export function', 'return function'))();
+}
+
+test('legacy OFF mode retains eight selected sidebar bronzes', () => {
+  const lots = Array.from({ length: 15 }, (_, index) => ({ id: `bronze-${index}` }));
+  const session = tracker()(lots, null, { random: () => 0 });
+  assert.equal(session.valid.length, 8);
+  assert.deepEqual(session.valid, lots.slice(0, 8));
+  assert.equal(session.select('bronze-0').kind, 'collected');
+  assert.equal(session.select('bronze-8').kind, 'wrong');
+});
+
+test('FM ON mode unlocks only announced bronzes and keeps prior announcements valid', () => {
+  const lots = Array.from({ length: 23 }, (_, index) => ({ id: `bronze-${index}` }));
+  const ids = lots.slice(0, 16).map(item => item.id);
+  const session = tracker()(lots, ids, { progressive: true });
+  assert.equal(session.isValid(ids[0]), false);
+  assert.equal(session.select(ids[0]).kind, 'wrong');
+  assert.equal(session.unlock(ids[1]), true);
+  assert.equal(session.unlock(ids[2]), true);
+  assert.equal(session.isValid(ids[1]), true);
+  assert.equal(session.isValid(ids[2]), true);
+  assert.equal(session.isValid(ids[3]), false);
+  assert.equal(session.select(ids[1]).kind, 'collected');
+  assert.equal(session.isValid(ids[2]), true);
+  assert.equal(session.collectByCupid(ids[3]).kind, 'ignored');
+});
+
+test('FM is off by default and the new speech endpoint is requested only in FM reads', () => {
+  const preferences = fs.readFileSync('public/episode-one/preferences.js', 'utf8');
+  const audio = fs.readFileSync('app/auctioneer/useAuctioneer.ts', 'utf8');
+  assert.match(preferences, /restitutionFm:\s*false/);
+  assert.match(audio, /request\.fm\s*\? await fetch\('\/api\/restitution-fm-speech'/);
+  assert.match(audio, /: await fetch\('\/api\/auctioneer\?id='/);
+});

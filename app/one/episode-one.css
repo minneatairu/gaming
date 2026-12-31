@@ -7866,3 +7866,15 @@ body:has(#info-modal[open], #how-to-play-modal[open]) :is(
   #street-read-prompt, #scene-status-notice, #idia-player-status,
   .game-notices, #auction-selection-warning
 ) { visibility: hidden !important; }
+
+/* Restitution FM gameplay uses the existing radio bar and keeps the pickup data in the DOM. */
+.episode-entry-scene[data-restitution-fm="on"] .auction-item,
+.episode-entry-scene[data-restitution-fm="on"] #auction-targets { display: none !important; }
+#restitution-radio-hud.restitution-radio-hud--simple { gap: 4px; }
+.restitution-radio-hud--simple .radio-current-title {
+    display: block; max-width: 100%; color: #f4e6d0;
+    font: 500 .6875rem/1.4 var(--app-font); overflow-wrap: anywhere;
+    text-shadow: 0 1px 4px #000, 0 0 2px #000;
+}
+.restitution-radio-hud--simple .radio-volume-row { width: 100%; }
+.restitution-radio-hud--simple .radio-mute { width: auto; min-width: 30px; font: 500 .58rem var(--app-font); }

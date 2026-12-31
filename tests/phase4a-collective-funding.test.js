@@ -399,7 +399,7 @@ test('Phase 4A §5 & §8: Bronze achievability evaluation across all 1–5 benef
       { id: 'r1', amount: 5_000 },
       { id: 'r2', amount: 20_000 },
     ],
-    () => 0,
+    ['r1', 'r2'],
   );
   assert.equal(tracker.remainingValidValue(), 25_000);
   tracker.collectByCupid('r2');

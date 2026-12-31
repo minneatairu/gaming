@@ -2,7 +2,7 @@ export const defaults = {
   master: 100, auctioneer: 100, music: 100, effects: 100, sensitivity: 100,
   streetSound: true, ambience: 65, horns: 65, streetActivity: true,
   quality: 'High', fullscreen: false, shadows: true, visuals: true,
-  captions: true, hints: true, reduced: false, minimap: true,
+  captions: true, hints: true, reduced: false, minimap: true, restitutionFm: false,
 };
 
 const key = 'bbl-preferences-v1';

@@ -450,6 +450,7 @@ export function createFundPickups(THREE, world, groundLevel, sceneRoot, camera, 
     const pickup = spheres.find(item => item.lot.id === id && !item.waitingForExit);
     return pickup ? collectPickup(pickup) : false;
   };
+  updatePickups.setValidIds = ids => { valid.clear(); for (const id of ids) valid.add(id); };
   updatePickups.sparkleById = sparkleById;
   updatePickups.removeByCupid = removeByCupid;
   updatePickups.hasLot = id => spheres.some(item => item.lot.id === id);

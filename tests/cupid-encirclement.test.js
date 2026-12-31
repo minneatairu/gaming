@@ -621,7 +621,7 @@ test('fund-pickups exposes getTargets with announced flag for Cupid interception
 test('Cupids recognize wrong auction items and do not encircle Venus when she approaches them', () => {
   const { createAuctionChances } = load('auction-chances', 'createAuctionChances');
   const lots = Array.from({ length: 12 }, (_, i) => ({ id: `lot-${i + 1}`, name: `Lot ${i + 1}`, amount: 100 }));
-  const chances = createAuctionChances(lots, () => 0);
+  const chances = createAuctionChances(lots, lots.slice(0, 8).map(lot => lot.id));
   const validId = chances.valid[0].id;
   const wrongLot = lots.find(l => !chances.valid.some(v => v.id === l.id));
 

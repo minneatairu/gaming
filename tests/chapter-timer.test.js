@@ -84,7 +84,7 @@ test('time expiration reuses real Game Over cleanup without consuming selection 
   for (const reason of ['time', 'chances']) {
     const timer = createChapterTimer({ durationSeconds: 1 }); timer.start();
     if (reason === 'time') timer.advance(1);
-    const chances = createAuctionChances([{ id: 'valid' }]);
+    const chances = createAuctionChances([{ id: 'valid' }], ['valid']);
     const label = { textContent: '', hidden: true }, stopped = [];
     const ctx = vm.createContext({ gameOver: false, chapterTimer: timer, auctionChances: chances,
       selectionWarning: { hidden: false }, sceneTimers: [{ at: 5 }], controls: { enabled: true },

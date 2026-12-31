@@ -93,11 +93,11 @@ test('object names appear nearby, fade on departure and clear when collected', (
   assert.deepEqual(batches, [0, 5]);
 });
 
-test('a session draws eight unique valid lots and closes on the third distinct wrong item', () => {
+test('explicit eligible identities close on the third distinct wrong item', () => {
   const source = fs.readFileSync('public/episode-one/auction-chances.js', 'utf8');
   const create = new Function(source.replace('export function', 'return function'))();
   const lots = Array.from({ length: 15 }, (_, i) => ({ id: 'lot-' + i }));
-  const session = create(lots, () => 0);
+  const session = create(lots, lots.slice(0, 8).map(lot => lot.id));
   assert.equal(new Set(session.valid.map(item => item.id)).size, 8);
   assert.deepEqual(session.valid, lots.slice(0, 8));
   assert.deepEqual(session.select(lots[0].id), { kind: 'collected' });
@@ -111,16 +111,16 @@ test('a session draws eight unique valid lots and closes on the third distinct w
   assert.deepEqual(session.select(lots[0].id), { kind: 'ignored' });
   assert.deepEqual(session.select(lots[8].id), { kind: 'ignored' });
   assert.deepEqual(session.select(lots[11].id), { kind: 'wrong', chances: 2 });
-  const retry = create(lots, () => 0.999);
-  assert.notDeepEqual(retry.valid, session.valid);
-  assert.deepEqual(retry.select(lots[8].id), { kind: 'wrong', chances: 2 });
+  const nextPool = create(lots, lots.slice(4, 12).map(lot => lot.id));
+  assert.notDeepEqual(nextPool.valid, session.valid);
+  assert.deepEqual(nextPool.select(lots[0].id), { kind: 'wrong', chances: 2 });
 });
 
 test('CUPID collection atomically claims a valid Bronze without deducting chances and prevents duplicate ownership', () => {
   const source = fs.readFileSync('public/episode-one/auction-chances.js', 'utf8');
   const create = new Function(source.replace('export function', 'return function'))();
   const lots = Array.from({ length: 15 }, (_, i) => ({ id: 'lot-' + i }));
-  const session = create(lots, () => 0);
+  const session = create(lots, lots.slice(0, 8).map(lot => lot.id));
 
   // Valid Bronze collected by CUPIDs leaves player's 3 chances untouched and blocks subsequent Venus collection.
   assert.equal(session.getChances(), 3);

@@ -41,6 +41,7 @@ export interface RestitutionRadioHudProps {
   offAir: boolean;
   paused?: boolean;
   announcements?: readonly RadioAnnouncement[];
+  simpleTitle?: string | null;
 }
 
 export default function RestitutionRadioHud({
@@ -48,6 +49,7 @@ export default function RestitutionRadioHud({
   offAir,
   paused = false,
   announcements = EMPTY_HISTORY,
+  simpleTitle,
 }: RestitutionRadioHudProps) {
   const broadcastState: RadioBroadcastState = offAir ? 'off-air' : speaking && !paused ? 'speaking' : 'silent';
   // Transmission represents the powered station, including pauses between spoken lines.
@@ -128,6 +130,25 @@ export default function RestitutionRadioHud({
   };
   const selected = entries[view.index] ?? entries[0];
   const latestId = announcements[0]?.id;
+
+  if (simpleTitle !== undefined) return (
+    <aside id="restitution-radio-hud" className="restitution-radio-hud restitution-radio-hud--simple"
+      data-broadcast={broadcastState} aria-label="Restitution FM"
+      onPointerDown={event => event.stopPropagation()} onClick={event => event.stopPropagation()}>
+      <span className="radio-wordmark">Restitution FM</span>
+      <strong className="radio-current-title" aria-live="polite">{simpleTitle || 'Awaiting broadcast'}</strong>
+      <div className="radio-volume-row">
+        <button type="button" className="radio-mute" aria-label={level === 0 ? 'Unmute radio' : 'Mute radio'}
+          aria-pressed={level === 0} onClick={() => changeVolume(level === 0 ? lastAudibleLevel.current : 0)}>
+          {level === 0 ? 'Muted' : 'Sound'}
+        </button>
+        <input type="range" className="radio-volume" min="0" max="100" step="1" value={level}
+          style={{ '--radio-level': `${level}%` } as CSSProperties}
+          aria-label="Radio volume" aria-valuetext={`${level}%`}
+          onChange={event => changeVolume(Number(event.target.value))} />
+      </div>
+    </aside>
+  );
 
   return (
     <aside

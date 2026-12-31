@@ -172,7 +172,7 @@ export function useAuctioneer(onEnd?: () => void, options?: UseAuctioneerOptions
     return () => { window.removeEventListener('venus-tutorial-change', handleTutorialChange); window.removeEventListener('venus-tutorial-announcement-stop', stopTutorial); };
   }, [enableOutdoorPa, stop]);
 
-  async function read(id: string, request: { tutorial?: boolean; resumeAt?: number } = {}) {
+  async function read(id: string, request: { tutorial?: boolean; resumeAt?: number; fm?: boolean; onStart?: () => void; onEnd?: () => void; onError?: () => void; canPlay?: () => boolean } = {}) {
     const root = document.querySelector('.episode-one');
     const inTutorial = enableOutdoorPa && (root?.getAttribute('data-tutorial-active') === 'true' || root?.getAttribute('data-mission-suspended') === 'true');
     if (enableOutdoorPa && root?.matches('[data-chapter-two-intro], [data-chapter-hud-reveal]') && !request.tutorial) return;
@@ -195,16 +195,20 @@ export function useAuctioneer(onEnd?: () => void, options?: UseAuctioneerOptions
       if (signal.aborted) return;
       stop(true);
       setError(message);
+      request.onError?.();
     }
     try {
-      let clip = clipBlobCache.get(id);
+      const cacheId = request.fm ? `fm:${id}` : id;
+      let clip = clipBlobCache.get(cacheId);
       if (!clip) {
-        const response = await fetch('/api/auctioneer?id=' + encodeURIComponent(id), { method: 'POST', signal });
+        const response = request.fm
+          ? await fetch('/api/restitution-fm-speech', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id }), signal })
+          : await fetch('/api/auctioneer?id=' + encodeURIComponent(id), { method: 'POST', signal });
         if (response.status === 503) return fail('The Restitution FM voice has not been configured yet.');
         if (!response.ok) throw new Error();
         clip = await response.blob();
         if (signal.aborted) return;
-        clipBlobCache.set(id, clip);
+        clipBlobCache.set(cacheId, clip);
       }
       if (signal.aborted) return;
       const url = URL.createObjectURL(clip);
@@ -218,6 +222,7 @@ export function useAuctioneer(onEnd?: () => void, options?: UseAuctioneerOptions
         if (signal.aborted) return;
         options?.onBroadcast?.(id);
         stop(true);
+        request.onEnd?.();
         onEnd?.();
       }, { signal });
       audio.addEventListener('error', () => fail('Unable to play this recording.'), { signal });
@@ -239,8 +244,25 @@ export function useAuctioneer(onEnd?: () => void, options?: UseAuctioneerOptions
         audio.currentTime = Math.min(request.resumeAt || 0, Number.isFinite(audio.duration) ? audio.duration : Infinity);
       }, { once: true, signal });
       audio.src = url;
+      if (request.fm && request.canPlay && !request.canPlay()) {
+        await new Promise<void>(resolve => {
+          const resume = () => window.setTimeout(() => {
+            if (request.canPlay?.()) { cleanup(); resolve(); }
+          }, 0);
+          const cleanup = () => {
+            window.removeEventListener('venus-resume', resume);
+            window.removeEventListener('venus-info-modal-close', resume);
+            window.removeEventListener('venus-power-change', resume);
+          };
+          window.addEventListener('venus-resume', resume);
+          window.addEventListener('venus-info-modal-close', resume);
+          window.addEventListener('venus-power-change', resume);
+          signal.addEventListener('abort', () => { cleanup(); resolve(); }, { once: true });
+        });
+      }
+      if (signal.aborted) return;
       await audio.play();
-      if (!signal.aborted) setLoading(false);
+      if (!signal.aborted) { request.onStart?.(); setLoading(false); }
     } catch {
       fail('Unable to read this item. Please try again.');
     }

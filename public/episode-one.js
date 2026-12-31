@@ -451,9 +451,15 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
 
         const CUPID_ENCIRCLEMENT_COLLECT_SECONDS = 2.0;
         let roundAdvancePending = false;
+        let auctionPoolExhausted = false;
+        window.addEventListener('venus-auction-pool-exhausted', () => {
+            roundAdvancePending = false;
+            auctionPoolExhausted = true;
+        });
 
         function showAuctionTargets() {
-            auctionChances = createAuctionChances(auctionLots);
+            const fmEnabled = sceneEntry.dataset.restitutionFm === 'on';
+            auctionChances = createAuctionChances(auctionLots, fmEnabled ? JSON.parse(auctionPanel.dataset.eligibleIds || '[]') : null, { progressive: fmEnabled });
             const list = targetPanel.querySelector('ol');
             list.replaceChildren();
             targetRows.clear();
@@ -463,14 +469,21 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
                 list.append(item);
                 targetRows.set(lot.id, item);
             }
-            targetPanel.hidden = false;
+            targetPanel.hidden = sceneEntry.dataset.restitutionFm === 'on';
         }
 
+        window.addEventListener('venus-fm-announced', event => {
+            if (sceneEntry.dataset.restitutionFm !== 'on' || !auctionChances) return;
+            const id = event.detail?.id;
+            if (!auctionChances.unlock(id)) return;
+            updateFundPickups?.setValidIds?.(auctionChances.unlockedIds());
+        });
         function maybeAdvanceAuctionRound() {
             if (
                 tutorial.suspended ||
                 denialCinematic?.active ||
                 roundAdvancePending ||
+                auctionPoolExhausted ||
                 exploring ||
                 gameOver ||
                 !auctionChances ||
@@ -692,6 +705,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
             }
 
             const { chances } = result;
+            window.dispatchEvent(new CustomEvent('venus-bronze-incorrect-attempt', { detail: { id: lot.id } }));
             if (fundDialog.dataset.phase !== 'factory' && fundDialog.dataset.phase !== 'complete') {
                 chapterOneIncorrectSelections += 1;
             }
@@ -951,6 +965,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
             const vehicle = street.departExtractionMotorcycle();
             if (!vehicle || !extractionMotorcycle) return;
             const departing = {
+                lotId: extractionMotorcycleLotId,
                 vehicle, bike: extractionMotorcycle, riders: extractionRiders,
                 ensemble: extractionRiderEnsemble, handover: movingHandover,
                 pitch: extractionBikePitch, speed: extractionBikeSpeed,
@@ -1131,6 +1146,9 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
                 departure.ensemble?.dispose();
                 departure.bike.dispose();
                 departingExtractions.splice(i, 1);
+                window.dispatchEvent(new CustomEvent('venus-rb2-extraction-departed', {
+                    detail: { id: departure.lotId, transferred: highValueExtraction.snapshot().status === 'transferred' },
+                }));
             }
         }
         function moveExtractionRig(bike, riders, pose, delta, dynamics) {
@@ -5426,7 +5444,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
                     (usedInitialPickupLayout && street.createPickupPositions ? street.createPickupPositions(auctionLots.length) : ((usedInitialPickupLayout = true), street.pickupPositions)),
                     attemptAuctionPickup, undefined,
                     null,
-                    auctionChances.valid.map(lot => lot.id), { bronzeHead });
+                    (sceneEntry.dataset.restitutionFm === 'on' ? auctionChances.unlockedIds() : auctionChances.valid.map(lot => lot.id)), { bronzeHead });
                 if (fundDialog.dataset.phase !== 'decision' && fundDialog.dataset.phase !== 'complete') {
                     updateFundPickups(idiaPlayer.visibleModel.position, idiaPlayer.footHeight, auctionPanel.dataset.announcing, settings.reduced, pickupPointer, Math.min(delta, 0.1));
                     if (gameOver) return;
@@ -6009,7 +6027,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
                 tutorial,
                 ensurePickups: () => {
                     updateFundPickups ??= createFundPickups(THREE, rotatingWorld, GROUND_LEVEL, sceneRoot, camera, auctionLots, street.pickupPositions,
-                        attemptAuctionPickup, undefined, null, auctionChances.valid.map(lot => lot.id), { automaticCollection: false, highlightTutorialTarget: true, bronzeHead });
+                        attemptAuctionPickup, undefined, null, (sceneEntry.dataset.restitutionFm === 'on' ? auctionChances.unlockedIds() : auctionChances.valid.map(lot => lot.id)), { automaticCollection: false, highlightTutorialTarget: true, bronzeHead });
                 },
                 chooseTarget: () => {
                     const player = idiaPlayer.visibleModel.position;
