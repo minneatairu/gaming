@@ -98,7 +98,7 @@ test('the HUD caption omits the price while the HUD panel, catalogue and pickup 
       './items.json': () => ({ default: items }),
       './proceeds': () => prices,
       './catalogue.module.css': () => css,
-      './generateAuctionList': () => ({}),
+      '../one/restitutionFmBronzeSelection': () => ({ createCatalogueRestitutionFmSelection: () => ({ eligible: [], ineligible: [] }) }),
       './useAuctioneer': () => ({ useAuctioneer: () => ({ playing: true, captions: true, active }) }),
       './radioHistory': () => renderModule('app/one/radioHistory.ts'),
       './restitutionFmScript': () => ({ bronzeAnnouncementScript: () => '' }),

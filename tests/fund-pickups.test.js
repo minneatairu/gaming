@@ -96,22 +96,22 @@ test('object names appear nearby, fade on departure and clear when collected', (
 test('explicit eligible identities close on the third distinct wrong item', () => {
   const source = fs.readFileSync('public/episode-one/auction-chances.js', 'utf8');
   const create = new Function(source.replace('export function', 'return function'))();
-  const lots = Array.from({ length: 15 }, (_, i) => ({ id: 'lot-' + i }));
-  const session = create(lots, lots.slice(0, 8).map(lot => lot.id));
-  assert.equal(new Set(session.valid.map(item => item.id)).size, 8);
-  assert.deepEqual(session.valid, lots.slice(0, 8));
+  const lots = Array.from({ length: 23 }, (_, i) => ({ id: 'lot-' + i }));
+  const session = create(lots, lots.slice(0, 16).map(lot => lot.id));
+  assert.equal(new Set(session.valid.map(item => item.id)).size, 16);
+  assert.deepEqual(session.valid, lots.slice(0, 16));
   assert.deepEqual(session.select(lots[0].id), { kind: 'collected' });
   assert.deepEqual(session.select(lots[0].id), { kind: 'ignored' });
-  for (const [index, chances] of [[8, 2], [9, 1], [10, 0]]) {
+  for (const [index, chances] of [[16, 2], [17, 1], [18, 0]]) {
     assert.deepEqual(session.select(lots[index].id), { kind: 'wrong', chances });
     assert.deepEqual(session.select(lots[index].id), { kind: 'ignored' });
   }
   assert.deepEqual(session.select(lots[1].id), { kind: 'ignored' });
   assert.equal(session.resetChances(), 3);
   assert.deepEqual(session.select(lots[0].id), { kind: 'ignored' });
-  assert.deepEqual(session.select(lots[8].id), { kind: 'ignored' });
-  assert.deepEqual(session.select(lots[11].id), { kind: 'wrong', chances: 2 });
-  const nextPool = create(lots, lots.slice(4, 12).map(lot => lot.id));
+  assert.deepEqual(session.select(lots[16].id), { kind: 'ignored' });
+  assert.deepEqual(session.select(lots[19].id), { kind: 'wrong', chances: 2 });
+  const nextPool = create(lots, lots.slice(4, 20).map(lot => lot.id));
   assert.notDeepEqual(nextPool.valid, session.valid);
   assert.deepEqual(nextPool.select(lots[0].id), { kind: 'wrong', chances: 2 });
 });
@@ -119,12 +119,12 @@ test('explicit eligible identities close on the third distinct wrong item', () =
 test('CUPID collection atomically claims a valid Bronze without deducting chances and prevents duplicate ownership', () => {
   const source = fs.readFileSync('public/episode-one/auction-chances.js', 'utf8');
   const create = new Function(source.replace('export function', 'return function'))();
-  const lots = Array.from({ length: 15 }, (_, i) => ({ id: 'lot-' + i }));
-  const session = create(lots, lots.slice(0, 8).map(lot => lot.id));
+  const lots = Array.from({ length: 23 }, (_, i) => ({ id: 'lot-' + i }));
+  const session = create(lots, lots.slice(0, 16).map(lot => lot.id));
 
   // Valid Bronze collected by CUPIDs leaves player's 3 chances untouched and blocks subsequent Venus collection.
   assert.equal(session.getChances(), 3);
-  assert.deepEqual(session.collectByCupid(lots[0].id), { kind: 'cupid-collected', remaining: 7 });
+  assert.deepEqual(session.collectByCupid(lots[0].id), { kind: 'cupid-collected', remaining: 15 });
   assert.equal(session.getChances(), 3, 'CUPID collection must not deduct player chances');
   assert.equal(session.isValid(lots[0].id), false);
   assert.equal(session.isCupidCollected(lots[0].id), true);
@@ -136,10 +136,10 @@ test('CUPID collection atomically claims a valid Bronze without deducting chance
   assert.deepEqual(session.collectByCupid(lots[1].id), { kind: 'ignored' }, 'CUPIDs cannot claim a Bronze already collected by Venus');
 
   // Non-eligible decoy items cannot be collected by CUPIDs.
-  assert.deepEqual(session.collectByCupid(lots[10].id), { kind: 'ignored' });
+  assert.deepEqual(session.collectByCupid(lots[18].id), { kind: 'ignored' });
 
   // Collecting all remaining eligible Bronzes brings remainingCount to 0.
-  for (let i = 2; i < 8; i++) {
+  for (let i = 2; i < 16; i++) {
     const res = session.collectByCupid(lots[i].id);
     assert.equal(res.kind, 'cupid-collected');
   }

@@ -7,13 +7,14 @@ function tracker() {
   return new Function(source.replace('export function', 'return function'))();
 }
 
-test('legacy OFF mode retains eight selected sidebar bronzes', () => {
-  const lots = Array.from({ length: 15 }, (_, index) => ({ id: `bronze-${index}` }));
-  const session = tracker()(lots, null, { random: () => 0 });
-  assert.equal(session.valid.length, 8);
-  assert.deepEqual(session.valid, lots.slice(0, 8));
+test('OFF mode uses the selected bronze pool with immediate eligibility', () => {
+  const lots = Array.from({ length: 23 }, (_, index) => ({ id: `bronze-${index}` }));
+  const ids = lots.slice(0, 16).map(item => item.id);
+  const session = tracker()(lots, ids);
+  assert.equal(session.valid.length, 16);
+  assert.deepEqual(session.valid, lots.slice(0, 16));
   assert.equal(session.select('bronze-0').kind, 'collected');
-  assert.equal(session.select('bronze-8').kind, 'wrong');
+  assert.equal(session.select('bronze-16').kind, 'wrong');
 });
 
 test('FM ON mode unlocks only announced bronzes and keeps prior announcements valid', () => {

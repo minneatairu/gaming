@@ -459,7 +459,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
 
         function showAuctionTargets() {
             const fmEnabled = sceneEntry.dataset.restitutionFm === 'on';
-            auctionChances = createAuctionChances(auctionLots, fmEnabled ? JSON.parse(auctionPanel.dataset.eligibleIds || '[]') : null, { progressive: fmEnabled });
+            auctionChances = createAuctionChances(auctionLots, JSON.parse(auctionPanel.dataset.eligibleIds || '[]'), { progressive: fmEnabled });
             const list = targetPanel.querySelector('ol');
             list.replaceChildren();
             targetRows.clear();

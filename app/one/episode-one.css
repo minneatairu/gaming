@@ -556,6 +556,20 @@ body:has(.episode-one) {
     width: max-content;
 }
 /* The user-star icon toggles the roster beside the bar. */
+.scene-fm-toggle {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-bottom: 5px;
+    color: var(--episode-ui-color);
+    font: 600 .65rem/1.2 var(--app-font);
+    text-align: right;
+    cursor: pointer;
+}
+.scene-fm-toggle small { display: block; font-size: .55rem; font-weight: 400; }
+.scene-fm-toggle input { width: 25px; height: 15px; margin: 0; cursor: pointer; accent-color: #ff2a8d; }
+.scene-fm-toggle:focus-within { outline: 1px solid currentColor; outline-offset: 3px; }
 #roster-toggle-btn {
     background: transparent;
     border: 0;
