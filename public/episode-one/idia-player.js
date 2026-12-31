@@ -1144,7 +1144,8 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
     if (cameraOwned) followCamera(step);
     onGameplayAction?.({
       delta: step, distance: distance * street.scale, running: player.running,
-      cameraRadians: cameraOwned ? cameraTravel : 0, jumped: hopped, riding: Boolean(player.ride),
+      cameraRadians: cameraOwned ? cameraTravel : 0, jumped: hopped, landed,
+      sitting: Boolean(chairSeat || character.jumpPose?.seatSelected), riding: Boolean(player.ride),
     });
     cameraTravel = 0;
   }

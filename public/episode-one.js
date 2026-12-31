@@ -44,7 +44,8 @@ import { createCupidFinishes, finishCupidMesh, chooseCupidColor, chooseOrangeCup
 import { createStylePreview } from '/episode-one/style-preview.js?v=orbit-hint-v1';
 import { createVenusStyle } from '/episode-one/venus-style.js?v=compact-panel-v2';
 import { createPlayerMenu } from '/episode-one/player-menu.js?v=unified-menu-v1';
-import { createIdiaPlayer, MODEL_URL, Q_MODEL_URL } from '/episode-one/idia-player.js?v=roof-squat-landing-v2';
+import { createIdiaPlayer, MODEL_URL, Q_MODEL_URL } from '/episode-one/idia-player.js?v=venus-vocals-v1';
+import { createCharacterVocalExertion } from '/episode-one/character-vocal-exertion.js?v=venus-vocals-v1';
 import {
     createIdiaMetalGlints,
     cupidEarringMeshes,
@@ -65,6 +66,14 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
         import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 
         const settings = readPreferences();
+        const venusVocal = createCharacterVocalExertion({
+            getVolume: () => volume(settings, 'effects') * 0.7,
+        });
+        window.addEventListener('venus-pause', () => venusVocal.stop());
+        window.addEventListener('venus-game-over', () => venusVocal.stop());
+        window.addEventListener('venus-info-modal-open', () => venusVocal.stop());
+        document.addEventListener('visibilitychange', () => { if (document.hidden) venusVocal.stop(); });
+        window.addEventListener('pagehide', () => venusVocal.dispose(), { once: true });
         const rimStrength = { value: settings.visuals ? 1 : 0 };
 
         const introReplay = document.getElementById('intro-replay');
@@ -1685,6 +1694,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
             return node;
         }
         function stopSceneAudioNodes() {
+            venusVocal.stop();
             if (extractionEngine) {
                 extractionEngine.motor.stop(); extractionEngine.exhaust.stop();
                 extractionEngine.motor.disconnect(); extractionEngine.exhaust.disconnect();
@@ -1709,6 +1719,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
         function applyEffectsVolume() {
             globalVolume = volume(settings, 'effects');
             if (masterGainNode) masterGainNode.gain.value = performanceNoticeTimeout === null ? globalVolume : 0;
+            venusVocal.syncVolume();
         }
 
         let playPowerAudio;
@@ -3211,6 +3222,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
         }
 
         const venusThreatContext = { guards, encircled: false, harassing: false, enabled: false };
+        let venusWasSitting = false;
         idiaPlayer = createIdiaPlayer({
             contacts,
             style: venusStyle,
@@ -3236,6 +3248,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
                 return venusThreatContext;
             },
             onRelocate: () => {
+                venusWasSitting = false;
                 cupidRingAudio.stop();
                 encirclement.reset(guards);
             },
@@ -3250,7 +3263,16 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
             onRoofKnock: playRoofKnock,
             onLegSwing: playLegSwing,
             onGumSound: playGum,
-            onGameplayAction: action => tutorial.observe(action),
+            onGameplayAction: action => {
+                tutorial.observe(action);
+                const seatAction = action.sitting !== venusWasSitting
+                    ? (action.sitting ? 'sit' : 'stand') : null;
+                venusWasSitting = action.sitting;
+                const vocalAction = action.landed ? 'landing' : action.jumped ? 'jump' : seatAction;
+                if (vocalAction && sceneEntry.isConnected && !gameOver && !isPaused && !document.hidden &&
+                    !isInfoModalOpen() && !introCinematic?.active && !bblCinematic?.active && !sb2DevPreview?.active &&
+                    !idiaPlayer?.presenting) venusVocal.play(vocalAction);
+            },
             onTutorialSkip: () => sceneRoot.querySelector('#skip-gameplay-tutorial')?.click(),
             onInputDevice: mode => { gameplayInputMode = mode; tutorial.setInputMode(mode); },
             onTravel: distance => { if (!tutorial.suspended && !exploring) recordTravel(distance); },
