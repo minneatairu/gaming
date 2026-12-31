@@ -161,6 +161,7 @@ export default function GameSettings({ titleOnly = false }: { titleOnly?: boolea
                 {toggle('oldRadio', 'Old radio effect')}
                 {slider('music', 'Background music')}
                 {slider('effects', 'Sound effects')}
+                {slider('breath', 'Venus’s breathing')}
                 {toggle('streetSound', 'Street sound')}
                 {slider('ambience', 'Street ambience')}
                 {slider('horns', 'Vehicle horns')}
