@@ -22,6 +22,6 @@ test('each mirror neck runs from the bodywork to the back of its mirror', () => 
     const end = mirror.neck.at(-1);
     assert.ok(mirror.neck[0][0] < mirror.x - mirror.radius * 0.75, 'starts at the body');
     assert.ok(Math.hypot(end[0] - mirror.x, end[1] - mirror.y) < 0.01, 'meets the middle of the shell');
-    for (const [, , z] of mirror.neck.slice(-3)) assert.ok(z < mirror.z, 'stays behind the glass');
+    for (const [x, , z] of mirror.neck) if (x > mirror.x - mirror.radius) assert.ok(z < mirror.z, 'stays behind the glass');
   }
 });
