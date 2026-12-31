@@ -1,6 +1,7 @@
 import { createBangles } from './bangles.js?v=blue-signs-v1';
 import { createRoofIdleDelay } from './venus-roof-balance.js?v=no-recline-v1';
 import { createRoofKnock, ROOF_DEPARTURE_DELAY } from './roof-knock.js?v=boarding-response-v1';
+import { createVenusAura } from './venus-aura.js?v=aura-v1';
 import { finishBubbleGum } from './bubble-gum.js?v=bubble-gum-v1';
 import { createVenusClimb } from './venus-climb.js?v=climb-v1';
 import { createVenusFall } from './venus-fall.js?v=fall-v1';
@@ -329,6 +330,10 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
   }
 
   function updateGlints(step) {
+    if (character?.aura) character.aura.update(step, {
+      model: character.auraModel, street, place: root.position, height: character.height || PLAYER_HEIGHT,
+      eye: camera.position, on: visuals(), calm: reducedMotion(),
+    });
     if (!visuals() || reducedMotion()) {
       clearGlints();
       return;
@@ -1748,6 +1753,8 @@ export function createPlayerPreparer({ THREE, silverEnvMap, createMetalEnvMap, a
     }
     const motionVisual = new THREE.Group();
     motionVisual.add(visual);
+    const aura = playerRoot && (variant === 'B' || variant === 'Q') ? createVenusAura(THREE) : null;
+    aura?.dress(motionVisual);
     const mixer = new THREE.AnimationMixer(model);
     const hoppingClip = variant === 'Q' ? animations.find(clip =>
       /^hopping$/i.test(clip.name.split('|').pop().trim())) : null;
@@ -1819,7 +1826,7 @@ export function createPlayerPreparer({ THREE, silverEnvMap, createMetalEnvMap, a
       mixer,
       motionVisual, squash: new THREE.Vector3(1, 1, 1), unitScale: new THREE.Vector3(1, 1, 1), spin: 0, spinning: false,
       visual,
-      shoes, prints, metals, jewelry, bangles, gumMesh, gumBone, faceBone,
+      shoes, prints, metals, jewelry, bangles, gumMesh, gumBone, faceBone, aura, auraModel: motionVisual,
       headBone: resolvedHeadBone,
       neckBone: resolvedNeckBone,
       chestBone: resolvedChestBone,
