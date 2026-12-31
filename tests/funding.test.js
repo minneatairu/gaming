@@ -109,7 +109,7 @@ test('BBL Fund HUD renders as an in-game currency counter without banknote image
 
   // Balance count-up animation via requestAnimationFrame and preserved milestone dropdown / notifications.
   assert.match(component, /requestAnimationFrame/);
-  assert.match(component, /className="fund-stages"/);
+  assert.match(component, /className="fund-stages fund-beneficiaries"/);
   assert.match(component, /new CustomEvent\("bronze-sold"/);
   assert.match(css, /\.fund-balance\s*\{[^}]*color:\s*#fffff0;/s);
   assert.match(css, /\.venus-fund\[data-complete\]\s+\.fund-balance\s*\{[^}]*color:\s*#fffff0;/s);
