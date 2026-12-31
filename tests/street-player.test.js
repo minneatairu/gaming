@@ -821,25 +821,6 @@ test('the first Space press can board a moving bus or keke from the side', () =>
   }
 });
 
-test('reclining requires a clear footprint on the bus roof', () => {
-  const vehicle = { ...bus, x: 0, z: 0, a: 0 };
-  const m = fixture([vehicle], {
-    roofCargoHeight: (_vehicle, u, w) => covered && u > .3 && w > .5 ? .4 : 0,
-  });
-  let covered = false;
-  m.setActorHeight(1.7);
-  m.player.ride = vehicle;
-  assert.equal(m.canReclineOnRoof(), true);
-  covered = true;
-  assert.equal(m.canReclineOnRoof(), false);
-  covered = false;
-  m.player.x = .58;
-  assert.equal(m.canReclineOnRoof(), false);
-  m.player.x = 0;
-  vehicle.type = 'keke';
-  assert.equal(m.canReclineOnRoof(), false);
-});
-
 test('roof seat search finds an off-center opening and walks around cargo automatically', () => {
   const vehicle = { ...bus, x: 0, z: 0, a: 0 };
   let opening = false;

@@ -29,29 +29,16 @@ export function createRoofBalance(random = Math.random) {
   };
 }
 
-// Rider attachment is owned by physics. This timer only chooses the idle pose.
-export function createRoofIdleDelay(seconds = 3, random = Math.random) {
-  let vehicle = null, remaining = 0, choosePose = false, reclining = false;
+// Rider attachment is owned by physics. This timer only decides when she settles into her crouch.
+export function createRoofIdleDelay(seconds = 3) {
+  let vehicle = null, remaining = 0;
   return {
-    get reclining() { return reclining; },
-    update(delta, roof, idle, moving = false, canRecline = () => false) {
-      if (vehicle !== roof || !roof) {
-        remaining = 0;
-        choosePose = reclining = false;
-      }
+    update(delta, roof, idle, moving = false) {
+      if (vehicle !== roof || !roof) remaining = 0;
       vehicle = roof;
       if (!roof) return false;
-      if (moving) {
-        remaining = seconds;
-        choosePose = true;
-        reclining = false;
-      } else if (idle) {
-        remaining = Math.max(0, remaining - Math.max(0, delta));
-        if (remaining === 0 && choosePose) {
-          choosePose = false;
-          reclining = random() < .35 && canRecline();
-        }
-      }
+      if (moving) remaining = seconds;
+      else if (idle) remaining = Math.max(0, remaining - Math.max(0, delta));
       return idle && !moving && remaining === 0;
     },
   };
