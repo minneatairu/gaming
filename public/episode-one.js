@@ -20,14 +20,14 @@ import { createCupidEncirclementAudio } from '/episode-one/cupid-encirclement-au
 import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js?v=powered-intro-v1';
 import { createStreetAudio } from '/episode-one/street-audio.js';
 import { publishRestitutionPaPose } from '/episode-one/restitution-pa-audio.js?v=restitution-pa-v1';
-import { createIgunStreet } from '/episode-one/igun-street.js?v=walking-styles-v1';
+import { createIgunStreet } from '/episode-one/igun-street.js?v=solid-camera-v1';
 import { attachMinimapCartography, computeWaypointEdgeIndicator } from '/episode-one/minimap-cartography.js?v=expanded-spaces-v1';
 import { createTacticalMap } from '/episode-one/tactical-map.js?v=bronze-circles-v1';
 import { createHeelClick } from '/episode-one/heel-click.js?v=surface-foley-v1';
 import { createCastLighting } from '/episode-one/cast-lighting.js';
 import { createPopulation } from '/episode-one/population.js?v=hud-hierarchy-v1';
-import { readPreferences, volume } from '/episode-one/preferences.js?v=fm-default-off-v1';
-import { setupSettings } from '/episode-one/settings.js?v=fm-default-off-v1';
+import { readPreferences, volume } from '/episode-one/preferences.js?v=solid-camera-v1';
+import { setupSettings } from '/episode-one/settings.js?v=solid-camera-v1';
 import { separateCupids } from '/episode-one/cupid-collisions.js?v=street';
 import { createFundPickups } from '/episode-one/fund-pickups.js?v=cardinal-bronzes-v1';
 import { createHighValueExtraction, isHighValueRB2 } from '/episode-one/high-value-extraction.js?v=extraction-recovery-v1';
@@ -44,7 +44,7 @@ import { createCupidFinishes, finishCupidMesh, chooseCupidColor, chooseOrangeCup
 import { createStylePreview } from '/episode-one/style-preview.js?v=orbit-hint-v1';
 import { createVenusStyle } from '/episode-one/venus-style.js?v=compact-panel-v2';
 import { createPlayerMenu } from '/episode-one/player-menu.js?v=unified-menu-v1';
-import { createIdiaPlayer, MODEL_URL, Q_MODEL_URL } from '/episode-one/idia-player.js?v=fm-default-off-v1';
+import { createIdiaPlayer, MODEL_URL, Q_MODEL_URL } from '/episode-one/idia-player.js?v=solid-camera-v1';
 import {
     createIdiaMetalGlints,
     cupidEarringMeshes,
@@ -3099,19 +3099,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
                         camera.setViewOffset(width, height, width / 2 - cupidIdPortrait.offsetLeft, 0, width, height);
                     }
                 }
-                const gameplayOcclusion = {
-                    active: Boolean(
-                        idiaPlayer.active &&
-                        idiaPlayer.visibleModel &&
-                        !introCinematic?.active &&
-                        !bblCinematic?.active &&
-                        !denialCinematic?.active &&
-                        !rosterPortrait &&
-                        !inspectionDialog.open
-                    ),
-                    height: idiaPlayer.height,
-                };
-                street.frame(scene, camera, idiaPlayer.visibleModel?.position, settings.reduced || (!introCinematic?.active && (isPaused || isInfoModalOpen())), guards, inspectionDialog.open && !settings.reduced, bblCinematic?.speed ?? 1, gameplayOcclusion);
+                street.frame(scene, camera, idiaPlayer.visibleModel?.position, settings.reduced || (!introCinematic?.active && (isPaused || isInfoModalOpen())), guards, inspectionDialog.open && !settings.reduced, bblCinematic?.speed ?? 1);
                 const cinematicPreset = introCinematic?.active ? introCinematic.phase : bblCinematic?.active ? 'clinic' : null;
                 if (!cinematicLookFailed) {
                     try {
@@ -5788,6 +5776,11 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
         const infoModal = document.getElementById('info-modal');
         const howToPlayModal = document.getElementById('how-to-play-modal');
         function applySettings(changed) {
+            // Leave a wheel or pinch zoom alone unless this setting itself changed.
+            if (changed === 'init' || changed === 'cameraDistance' || changed === 'reset') {
+                idiaPlayer.setCameraDistance(settings.cameraDistance);
+                if (changed === 'cameraDistance') return;
+            }
             if (changed === 'walkingStyle' || changed === 'reset') {
                 window.dispatchEvent(new Event('venus-walking-style-change'));
                 if (changed === 'walkingStyle') return;

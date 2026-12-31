@@ -31,7 +31,7 @@ test('preferences persist across sessions with captions, hints and map enabled b
 
 test('invalid settings fall back individually and blocked storage is safe', () => {
   const { readPreferences, defaults } = preferences({
-    getItem: () => JSON.stringify({ effects: -1, music: 101, shadows: 'false', quality: 'Ultra', walkingStyle: 'sprint', master: 0 }),
+    getItem: () => JSON.stringify({ effects: -1, music: 101, shadows: 'false', quality: 'Ultra', walkingStyle: 'sprint', cameraDistance: 'Orbit', master: 0 }),
   });
   assert.deepEqual({ ...readPreferences() }, { ...defaults, master: 0 });
   const blocked = preferences({});

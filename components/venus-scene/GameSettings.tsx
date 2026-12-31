@@ -175,6 +175,9 @@ export default function GameSettings({ titleOnly = false }: { titleOnly?: boolea
                 <p role="status" />
               </section>
               <section role="tabpanel" id="panel-Accessibility" aria-labelledby="tab-Accessibility" hidden>
+                <label className="setting-row">Camera distance
+                  <select name="cameraDistance" defaultValue="Medium">{['Near','Medium','Far'].map(d => <option key={d}>{d}</option>)}</select>
+                </label>
                 {slider('sensitivity', 'Camera sensitivity', 10, 200)}
                 <WalkingStyleSetting />
                 {toggle('captions', 'Restitution FM captions')}

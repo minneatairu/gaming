@@ -1,4 +1,4 @@
-import { defaults, readPreferences, savePreferences, volume } from './preferences.js?v=fm-default-off-v1';
+import { defaults, readPreferences, savePreferences, volume } from './preferences.js?v=solid-camera-v1';
 import { createGamepadMenuPoller, createMenuAudio, getMenuKeyAction, readConnectedGamepad } from './menu-navigation.js?v=shared-menu-v1';
 
 const SECTIONS = ['MAP', 'PROFILE', 'GUIDE', 'ABOUT', 'SETTINGS'];
