@@ -3,6 +3,7 @@ import { architectureScale } from './architecture-scale.js?v=expanded-spaces-v1'
 import { placeRearParking } from './rear-parking.js';
 import { createCupidTraffic } from './cupid-traffic.js?v=horn-yield-v1';
 import { createStreetPlayer } from './street-player.js?v=stride-v1';
+import { createVehicleMotion } from './vehicle-motion.js?v=vehicle-motion-v1';
 import { createHeightProfile } from './surface-contact.js?v=hand-room-v1';
 import { createStreetNavigation } from './street-navigation.js?v=veranda-routing-v1';
 import { selectRandomizedBronzeDisplays, toPickupTuple } from './bronze-display-randomizer.js?v=cardinal-bronzes-v1';
@@ -90,7 +91,7 @@ function* buildIgunStreet(renderer, groundLevel, scale = 16.0, { transparentSky 
   const vs =
     header +
     vary +
-    `attribute vec3 pos,norm;attribute vec4 col;attribute vec2 tex;uniform vec3 origin,pivot;uniform vec2 yaw,view,pitch,focal,spin;uniform float scale,windTime,windEnabled;uniform vec3 curtainMotion;uniform vec4 canopyPressure;uniform int mode;
+    `attribute vec3 pos,norm;attribute vec4 col;attribute vec2 tex;uniform vec3 origin,pivot;uniform vec3 sway;uniform vec2 yaw,view,pitch,focal,spin;uniform float scale,windTime,windEnabled;uniform vec3 curtainMotion;uniform vec4 canopyPressure;uniform int mode;
 // Each object has its own gust interval, phase, duration and amplitude.
 vec2 gust(float seed){
  float period=14.+19.*fract(seed*7.31+.17);
@@ -149,7 +150,7 @@ if(mode==3){
  deformed.z+=col.a>14.5?side:0.;
  deformed.y+=.045*g.x*taper*sin(phase+.85);
 }
-vec3 v=deformed-pivot,N=norm;v=vec3(v.x,v.y*spin.x-v.z*spin.y,v.y*spin.y+v.z*spin.x)+pivot;N=vec3(N.x,N.y*spin.x-N.z*spin.y,N.y*spin.y+N.z*spin.x);v*=scale;p=vec3(v.x*yaw.x+v.z*yaw.y,v.y,-v.x*yaw.y+v.z*yaw.x)+origin;n=vec3(N.x*yaw.x+N.z*yaw.y,N.y,-N.x*yaw.y+N.z*yaw.x);c=col;uv=tex;v=p-eye;float x=v.x*view.x-v.z*view.y,z=v.x*view.y+v.z*view.x,y=v.y*pitch.x-z*pitch.y;z=z*pitch.x+v.y*pitch.y;depth=z;gl_Position=vec4(x*focal.x,y*focal.y,clipDepth.x*z+clipDepth.y,z);gl_Position.xy-=shift*z;}`;
+vec3 v=deformed-pivot,N=norm;v=vec3(v.x,v.y*spin.x-v.z*spin.y,v.y*spin.y+v.z*spin.x)+pivot;N=vec3(N.x,N.y*spin.x-N.z*spin.y,N.y*spin.y+N.z*spin.x);v*=scale;v.y+=sway.x+sway.y*v.z+sway.z*v.x;p=vec3(v.x*yaw.x+v.z*yaw.y,v.y,-v.x*yaw.y+v.z*yaw.x)+origin;n=vec3(N.x*yaw.x+N.z*yaw.y,N.y,-N.x*yaw.y+N.z*yaw.x);c=col;uv=tex;v=p-eye;float x=v.x*view.x-v.z*view.y,z=v.x*view.y+v.z*view.x,y=v.y*pitch.x-z*pitch.y;z=z*pitch.x+v.y*pitch.y;depth=z;gl_Position=vec4(x*focal.x,y*focal.y,clipDepth.x*z+clipDepth.y,z);gl_Position.xy-=shift*z;}`;
   const fs =
     header +
     vary +
@@ -604,6 +605,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     'clipDepth',
     'eye',
     'origin',
+    'sway',
     'pivot',
     'yaw',
     'view',
@@ -769,11 +771,18 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   }
   function pose(x = 0, z = 0, a = 0, w = 0, p = [0, 0, 0], br = 0, s = 1, y = 0) {
     gl.uniform3f(U.origin, x, y, z);
+    gl.uniform3f(U.sway, 0, 0, 0);
     gl.uniform3fv(U.pivot, p);
     gl.uniform2f(U.yaw, Math.cos(a), Math.sin(a));
     gl.uniform2f(U.spin, Math.cos(w), Math.sin(w));
     gl.uniform1f(U.brake, br);
     gl.uniform1f(U.scale, s);
+  }
+  // Everything bolted to a vehicle's body, as opposed to its wheels, tilts on the springs.
+  const vehicleMotion = createVehicleMotion();
+  function poseBody(v, brake = 0) {
+    pose(v.x, v.z, v.a, 0, [0, 0, 0], brake, VEHICLE_SCALE, humpVehicleHeight(v));
+    gl.uniform3f(U.sway, ...vehicleMotion.sway(v));
   }
   function box(x, y, z, w, h, d, c, m = 0) {
     let a = x - w / 2,
@@ -883,6 +892,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     wire = mesh(),
     awning = mesh(),
     halos = mesh(),
+    exhaust = mesh(),
     lamps = [],
     stallLights = [],
     houses = [],
@@ -977,6 +987,11 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     let d = Math.abs(z - humpZ) / humpHalf;
     if (d >= 1 || Math.abs(x) > humpWidth) return 0;
     return humpRise * (0.5 + 0.5 * Math.cos(PI * d));
+  }
+  // How far a ridden body has tilted under a point on its roof.
+  function bodyLiftAt(v, x, z) {
+    const c = Math.cos(v.a), s = Math.sin(v.a), dx = x - v.x, dz = z - v.z;
+    return vehicleMotion.lift(v, dx * c - dz * s, dx * s + dz * c);
   }
   function humpVehicleHeight(v) {
     // Extraction bikes use the separate Three.js motorcycle, not a bus/keke
@@ -7060,6 +7075,17 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   hg.fillStyle = grad;
   hg.fillRect(0, 0, 128, 128);
   const haloTex = texture(hc);
+  // A lumpy, soft-edged puff: flat in the middle, so smoke never looks like a light.
+  const smokeCanvas = canvas(128, 128), smokeContext = smokeCanvas.getContext('2d');
+  for (const [x, y, r] of [[64, 66, 40], [44, 56, 27], [84, 52, 29], [52, 84, 26], [82, 82, 24], [66, 38, 23]]) {
+    const puff = smokeContext.createRadialGradient(x, y, 0, x, y, r);
+    puff.addColorStop(0, 'rgba(255,255,255,.34)');
+    puff.addColorStop(.5, 'rgba(255,255,255,.2)');
+    puff.addColorStop(1, 'rgba(255,255,255,0)');
+    smokeContext.fillStyle = puff;
+    smokeContext.fillRect(0, 0, 128, 128);
+  }
+  const smokeTex = texture(smokeCanvas);
   function contactShadow(w, l, alpha) {
     let a = [];
     face(
@@ -7765,7 +7791,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     let a = v.a,
       c = Math.cos(a),
       s = Math.sin(a);
-    return [v.x + (p[0] * c + p[2] * s) * VEHICLE_SCALE, p[1] * VEHICLE_SCALE + humpVehicleHeight(v), v.z + (-p[0] * s + p[2] * c) * VEHICLE_SCALE];
+    return [v.x + (p[0] * c + p[2] * s) * VEHICLE_SCALE, p[1] * VEHICLE_SCALE + humpVehicleHeight(v) + vehicleMotion.lift(v, p[0] * VEHICLE_SCALE, p[2] * VEHICLE_SCALE), v.z + (-p[0] * s + p[2] * c) * VEHICLE_SCALE];
   }
   // Parked vehicles are empty, and the cash runs seat a CUPID instead.
   // Every vehicle keeps its own history: how rusty it is, how the sun has shifted its paint,
@@ -8735,6 +8761,30 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       }
     return a;
   }
+  const TAILPIPES = { bus: [.57, .29, 2.02], keke: [.39, .286, 1.1] };
+  function drawExhaust(visible, dt) {
+    const near = visible.filter(v => Math.hypot(v.x - cam.x, v.z - cam.z) < 28);
+    const puffs = vehicleMotion.smoke(near, Math.min(dt, .1), v => local(TAILPIPES[v.type], v));
+    if (!puffs.length) return;
+    const out = [];
+    const right = [Math.cos(cam.yaw), 0, -Math.sin(cam.yaw)];
+    const glow = nepa ? .45 : 1;
+    for (const p of puffs) {
+      const t = p.age / p.life, r = p.size * (1.6 + t * 5);
+      const shade = (.27 - .19 * p.soot) * glow;
+      // Each puff turns slowly its own way.
+      const turn = p.turn + p.age * p.spin, tc = Math.cos(turn), ts = Math.sin(turn);
+      const q = (a, b) => {
+        const h = (a * tc - b * ts) * r;
+        return [p.x + right[0] * h, p.y + (a * ts + b * tc) * r, p.z + right[2] * h];
+      };
+      face([q(-1, 1), q(1, 1), q(1, -1), q(-1, -1)], [shade, shade * .97, shade * .92],
+        Math.min(1, t * 8) * (1 - t) ** 1.5 * (.62 + .3 * p.soot), UV, out);
+    }
+    upload(exhaust, out);
+    pose();
+    draw(exhaust, 2, smokeTex);
+  }
   function render(curtainDelta) {
     gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
     gl.uniform2f(U.renderSize, gl.drawingBufferWidth, gl.drawingBufferHeight);
@@ -8900,7 +8950,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     draw(awning, 3, fabricTex);
     for (const v of visible) {
       let m = model(v);
-      pose(v.x, v.z, v.a, 0, [0, 0, 0], v.brake ? 1 : 0, VEHICLE_SCALE, humpVehicleHeight(v));
+      poseBody(v, v.brake ? 1 : 0);
       const look = bodyLook(v);
       gl.uniform4fv(U.bodyWear, look.wear);
       gl.uniform4fv(U.wheelArches, look.arches);
@@ -8933,7 +8983,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     for (const v of visible) {
       let p = local([0, 1.5, v.type === 'bus' ? 1.92 : 1.023], v);
       if ((cam.x - p[0]) * Math.sin(v.a) + (cam.z - p[2]) * Math.cos(v.a) <= 0) continue;
-      pose(v.x, v.z, v.a, 0, [0, 0, 0], 0, VEHICLE_SCALE, humpVehicleHeight(v));
+      poseBody(v);
       const graphics = v.type === 'bus' ? decals : kdecals;
       draw(v.type === 'bus' ? bd : kd, 11, graphics[v.index % graphics.length]?.texture);
       draw(rearPlateMeshes[v.type], 11, plateTextures.get(v.plateNumber));
@@ -8943,15 +8993,16 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     for (const v of visible) {
       if (Math.hypot(v.x - cam.x, v.z - cam.z) > 45) continue;
       const sets = stickerSets[v.type];
-      pose(v.x, v.z, v.a, 0, [0, 0, 0], 0, VEHICLE_SCALE, humpVehicleHeight(v));
+      poseBody(v);
       draw(sets[bodyLook(v).stickers % sets.length], 21, stickerAtlas);
     }
     for (const v of visible) {
       if (!v.damageMesh || !v.damageMesh.n) continue;
-      pose(v.x, v.z, v.a, 0, [0, 0, 0], 0, VEHICLE_SCALE, humpVehicleHeight(v));
+      poseBody(v);
       draw(v.damageMesh, 20, heelDamageTex);
     }
     gl.disable(gl.POLYGON_OFFSET_FILL);
+    drawExhaust(visible, curtainDelta);
     if (!nepa && settings.street > 0.01) {
       // Preserve valid premultiplied alpha (outRGB <= outA) over transparentSky so additive cones/auras never band on Display-P3 compositors.
       gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE, gl.ONE, gl.ONE);
@@ -8964,7 +9015,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       for (const v of visible) {
         if (v.lightsOff) continue;
         gl.uniform1f(U.beamClip, v._beamClipZ ?? -30);
-        pose(v.x, v.z, v.a, 0, [0, 0, 0], v.brake ? 1 : 0, VEHICLE_SCALE, humpVehicleHeight(v));
+        poseBody(v, v.brake ? 1 : 0);
         draw(v.type === 'bus' ? busVolBeam : kekeVolBeam, 15);
       }
       gl.uniform1f(U.beamClip, -30);
@@ -10653,6 +10704,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
         if (activeCashVehicle) followWithCollectionVehicle(dt / steps, activeCashVehicle);
       }
     }
+    vehicleMotion.update(traffic, dt, reduced);
     if (guards.length) cupidTraffic.predict(traffic, clock, v => departureSignals.get(v)?.path);
   }
   function frame(scene, camera, actor, reduced = false, guards = [], animateTicker = false, environmentalSpeed = 1) {
@@ -11204,7 +11256,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   return {
     frame,
     dispose, configureStreet, setBlackout, updateAudio,
-    elevation, humpVehicleHeight, lightAt, shadowLightAt,
+    elevation, humpVehicleHeight, bodyLiftAt, vehicleSway: vehicleMotion.sway, lightAt, shadowLightAt,
     nearSalonPoster,
     readableSign,
     readableSignCandidates,
