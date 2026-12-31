@@ -6492,18 +6492,16 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     gl.generateMipmap(gl.TEXTURE_2D);
     return { texture: t, artwork: out };
   }
-  // Hand-painted routes and paper stickers share one atlas, and each vehicle's set is
+  // Paper labels share one atlas, and each vehicle's set is
   // one small mesh shaped to the bodywork, so a set costs a single draw.
-  const STICKER_ATLAS = 1024;
-  const routeNames = ['RING ROAD', 'NEW BENIN', 'OBA MARKET', 'UGBOWO', 'SAPELE ROAD', 'AIRPORT ROAD', 'IKPOBA HILL', 'EKENWAN', 'UPPER MISSION', 'SILUKO ROAD'];
-  const paperStickers = ['star', 'permit', 'eye', 'heart', 'seats', 'sun', 'checked', 'radio'];
+  const STICKER_ATLAS = 1024, STICKER_HEIGHT = 256;
+  const paperStickers = ['permit', 'seats', 'checked', 'radio'];
   const stickerCell = {
-    route: i => [(i % 2) * 512, Math.floor(i / 2) * 84, 512, 84],
-    paper: i => [i * 128, 612, 128, 128],
+    paper: kind => [paperStickers.indexOf(kind) * 256, 0, 256, 256],
   };
   let stickerAtlas = null;
   function renderStickers() {
-    const c = canvas(STICKER_ATLAS, STICKER_ATLAS), g = c.getContext('2d');
+    const c = canvas(STICKER_ATLAS, STICKER_HEIGHT), g = c.getContext('2d');
     let state = 90173;
     const rnd = () => (state = (Math.imul(state, 1664525) + 1013904223) >>> 0) / 4294967296;
     g.textAlign = 'center';
@@ -6518,52 +6516,25 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       g.fillText(text, x, y);
     };
     const cream = '#E9DDBD', ink = '#2B2925';
-    routeNames.forEach((name, i) => {
-      const [x, y, w, h] = stickerCell.route(i);
-      write(name, x + w / 2, y + h / 2 + 3, w - 60, 74, [cream, '#E3B23C'][i % 3 ? 0 : 1], 'rgba(48,20,14,.7)');
-    });
-    const disc = (x, y, r, fill) => { g.fillStyle = fill; g.beginPath(); g.arc(x, y, r, 0, PI * 2); g.fill(); };
-    paperStickers.forEach((kind, i) => {
-      const [x, y, w, h] = stickerCell.paper(i), cx = x + w / 2, cy = y + h / 2;
-      const star = (points, outer, inner, fill) => {
-        g.fillStyle = fill;
-        g.beginPath();
-        for (let k = 0; k < points * 2; k++) {
-          const a = k * PI / points - PI / 2, r = k % 2 ? inner : outer;
-          g.lineTo(cx + r * Math.cos(a), cy + r * Math.sin(a));
-        }
-        g.fill();
-      };
-      if (kind === 'star') { disc(cx, cy, 56, '#2F6B4A'); disc(cx, cy, 49, cream); star(5, 42, 18, '#B5372C'); }
-      else if (kind === 'eye') {
-        disc(cx, cy, 56, '#D9A62F');
-        g.fillStyle = cream; g.beginPath(); g.ellipse(cx, cy, 44, 24, 0, 0, PI * 2); g.fill();
-        disc(cx, cy, 20, '#2C5E86'); disc(cx, cy, 9, ink);
-      } else if (kind === 'sun') { star(12, 58, 40, '#E08A2B'); disc(cx, cy, 33, '#F0CB55'); }
-      else if (kind === 'heart') {
-        disc(cx, cy, 56, cream);
-        g.fillStyle = '#C23A3F'; g.beginPath(); g.moveTo(cx, cy + 36);
-        g.bezierCurveTo(cx - 62, cy - 6, cx - 28, cy - 46, cx, cy - 16);
-        g.bezierCurveTo(cx + 28, cy - 46, cx + 62, cy - 6, cx, cy + 36); g.fill();
-      } else {
-        const [paper, band, top, main] = {
-          permit: ['#E6DFC8', '#2F6B4A', 'IGÙN STREET', 'PAID'],
-          seats: [cream, '#8E2A22', 'CARRIES', '14'],
-          checked: ['#DCC36A', '#2C4F73', 'ROUTE UNION', 'OK'],
-          radio: ['#E8E2D2', '#B5372C', 'WE LISTEN TO', 'FM 89.7'],
-        }[kind];
-        g.fillStyle = paper; g.fillRect(x + 8, y + 18, w - 16, h - 36);
-        g.fillStyle = band; g.fillRect(x + 8, y + 18, w - 16, 26);
-        write(top, cx, y + 32, w - 28, 22, cream);
-        write(main, cx, y + 78, w - 30, 58, ink);
-      }
-    });
+    for (const kind of paperStickers) {
+      const [x, y, w, h] = stickerCell.paper(kind), cx = x + w / 2;
+      const [paper, band, top, main] = {
+        permit: ['#E6DFC8', '#2F6B4A', 'IGÙN STREET', 'PAID'],
+        seats: [cream, '#8E2A22', 'CARRIES', '14'],
+        checked: ['#DCC36A', '#2C4F73', 'ROUTE UNION', 'OK'],
+        radio: ['#E8E2D2', '#B5372C', 'WE LISTEN TO', 'FM 89.7'],
+      }[kind];
+      g.fillStyle = paper; g.fillRect(x + 16, y + 36, w - 32, h - 72);
+      g.fillStyle = band; g.fillRect(x + 16, y + 36, w - 32, 52);
+      write(top, cx, y + 64, w - 56, 44, cream);
+      write(main, cx, y + 156, w - 60, 116, ink);
+    }
     // Sun, sand and jet-washing: chips and scratches take small bites out of everything.
     g.globalCompositeOperation = 'destination-out';
-    for (let i = 0; i < 2600; i++) {
+    for (let i = 0; i < 900; i++) {
       g.globalAlpha = 0.35 + rnd() * 0.65;
       const long = i % 9 === 0;
-      g.fillRect(rnd() * STICKER_ATLAS, rnd() * 740, long ? 6 + rnd() * 26 : 1 + rnd() * 4, long ? 1.2 : 1 + rnd() * 3.5);
+      g.fillRect(rnd() * STICKER_ATLAS, rnd() * STICKER_HEIGHT, long ? 6 + rnd() * 26 : 1 + rnd() * 4, long ? 1.2 : 1 + rnd() * 3.5);
     }
     g.globalAlpha = 1;
     g.globalCompositeOperation = 'source-over';
@@ -6578,7 +6549,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       const u = i / columns, v = j / rows, a = u - 0.5, b = v - 0.5;
       return vehicleWarp(at(0.5 + a - b * tilt, 0.5 + b + a * tilt), type);
     };
-    const tex = (i, j) => [(cx + cw * i / columns) / STICKER_ATLAS, (cy + ch * j / rows) / STICKER_ATLAS];
+    const tex = (i, j) => [(cx + cw * i / columns) / STICKER_ATLAS, (cy + ch * j / rows) / STICKER_HEIGHT];
     for (let j = 0; j < rows; j++) for (let i = 0; i < columns; i++)
       face([point(i, j), point(i + 1, j), point(i + 1, j + 1), point(i, j + 1)], [1, 1, 1], 1,
         [tex(i, j), tex(i + 1, j), tex(i + 1, j + 1), tex(i, j + 1)], out);
@@ -6589,28 +6560,27 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       applySticker(out, type, cell, (u, v) => [s * (x + lift), y + (0.5 - v) * h, z + s * (u - 0.5) * w], tilt);
     const rear = (cell, x, y, z, w, h, tilt) =>
       applySticker(out, type, cell, (u, v) => [x - (u - 0.5) * w, y + (0.5 - v) * h, z + lift], tilt);
-    const route = stickerCell.route(index % 10), other = stickerCell.route((index * 3 + 4) % 10);
-    const paper = k => stickerCell.paper((index * 3 + k) % 8);
+    // Most spots stay bare; a few vehicles carry a paper label or two.
+    const slots = [null, 'permit', null, null, type === 'bus' ? 'seats' : 'radio', null, 'checked', 'radio'];
+    const label = (k, place) => {
+      const kind = slots[(index * 3 + k) % 8];
+      if (kind) place(stickerCell.paper(kind));
+    };
     if (type === 'bus') {
-      side(route, 1, 0.93, 0.98, 0.02, 1.36, 0.223);
-      side(route, -1, 0.93, 0.965, 1.24, 0.8, 0.131);
-      side(paper(0), 1, 0.93, 1.02, -1.0 + 0.04 * (index % 3), 0.17, 0.17, 0.06);
-      side(paper(2), -1, 0.93, 0.99, -1.0, 0.16, 0.16, -0.09);
-      if (index % 2) side(paper(5), 1, 0.93, 1.05, 1.37, 0.13, 0.13, -0.12);
-      rear(paper(1), 0.56, 1.02, 1.91, 0.16, 0.16, 0.1);
-      if (index % 3 !== 1) rear(paper(4), -0.7, 1.03, 1.91, 0.15, 0.15, -0.07);
+      label(0, cell => side(cell, 1, 0.93, 1.02, -1.0 + 0.04 * (index % 3), 0.17, 0.17, 0.06));
+      label(2, cell => side(cell, -1, 0.93, 0.99, -1.0, 0.16, 0.16, -0.09));
+      if (index % 2) label(5, cell => side(cell, 1, 0.93, 1.05, 1.37, 0.13, 0.13, -0.12));
+      label(1, cell => rear(cell, 0.56, 1.02, 1.91, 0.16, 0.16, 0.1));
+      if (index % 3 !== 1) label(4, cell => rear(cell, -0.7, 1.03, 1.91, 0.15, 0.15, -0.07));
     } else {
       // The canvas narrows toward the back, so its lettering follows the slope.
       const canvasSide = (cell, s, along, y, w, h, tilt) => applySticker(out, type, cell, (u, v) => {
         const high = y + (0.5 - v) * h, z = 0.51 + along + s * (u - 0.5) * w;
         return [s * (canopySide(high, z) + 2 * lift), high, z];
       }, tilt);
-      for (const s of [-1, 1]) canvasSide(s > 0 ? route : other, s, 0.245, 1.135, 0.34, 0.056);
-      // Sticker 4 is a bus's seat count, so kekes swap it for the radio one.
-      const keke = k => stickerCell.paper((index * 3 + k) % 8 === 4 ? 7 : (index * 3 + k) % 8);
-      canvasSide(keke(0), 1, 0.25, 0.995, 0.13, 0.13, 0.07);
-      canvasSide(keke(3), -1, 0.22, 0.99, 0.125, 0.125, -0.08);
-      if (index % 2) rear(keke(1), 0.2, 0.795, 1.01, 0.12, 0.12, 0.09);
+      label(0, cell => canvasSide(cell, 1, 0.25, 0.995, 0.13, 0.13, 0.07));
+      label(3, cell => canvasSide(cell, -1, 0.22, 0.99, 0.125, 0.125, -0.08));
+      if (index % 2) label(1, cell => rear(cell, 0.2, 0.795, 1.01, 0.12, 0.12, 0.09));
     }
     return mesh(out);
   }
@@ -6829,7 +6799,6 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   const letteringSample = [
     ...sayings,
     ...shortSayings,
-    ...routeNames,
     'IGÙN STREET, 89.7 RESTITUTION FM THE VOICE OF UNCONDITIONAL RESTITUTION ON AIR U-0123456789',
   ].flat().join(' ');
   const waitNextFrame = () => new Promise(resolve => {
@@ -7601,7 +7570,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   }
   // Parked vehicles are empty, and the cash runs seat a CUPID instead.
   // Every vehicle keeps its own history: how rusty it is, how the sun has shifted its paint,
-  // where it has been hit, and which route it works. The number plate decides, so a vehicle
+  // where it has been hit, and which labels it carries. The number plate decides, so a vehicle
   // looks the same whenever it comes back.
   const bodyLooks = new WeakMap();
   function bodyLook(v) {
