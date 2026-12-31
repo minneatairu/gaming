@@ -48,7 +48,7 @@ const CUPID_VOICES = [
   { pitchScale: 1.24, formantScale: 1.14, pan: 0.34 },
 ];
 
-export function createCupidEncirclementAudio(getAudio, { random = Math.random } = {}) {
+export function createCupidEncirclementAudio(getAudio, { random = Math.random, onAir = () => {} } = {}) {
   const activeNodes = new Set();
   const noiseBuffers = new WeakMap();
 
@@ -554,6 +554,7 @@ export function createCupidEncirclementAudio(getAudio, { random = Math.random } 
     } catch {}
     startShimmer(ctx, bus);
 
+    onAir(Infinity);
     running = true;
     scoreIndex = 0;
     noteCountdown = 0;
@@ -570,6 +571,7 @@ export function createCupidEncirclementAudio(getAudio, { random = Math.random } 
   }
 
   function stop(immediate = false) {
+    if (running) onAir(0);
     running = false;
     scoreIndex = 0;
     noteCountdown = 0;
@@ -639,6 +641,7 @@ export function createCupidEncirclementAudio(getAudio, { random = Math.random } 
     const { context: ctx, output, enabled } = getAudio?.() ?? {};
     if (!enabled || ctx?.state !== 'running' || !output) return;
     // Route brief startled giggles directly to output so they aren't clipped by the faded loop bus
+    onAir(0.4);
     const count = Math.min(2, Math.max(1, guardCount));
     for (let i = 0; i < count; i++) {
       playCupidExcitement(ctx, output, 'scatter', i * 0.09, i);
@@ -650,6 +653,7 @@ export function createCupidEncirclementAudio(getAudio, { random = Math.random } 
     const { context: ctx, output, enabled } = getAudio?.() ?? {};
     if (!enabled || ctx?.state !== 'running' || !output) return;
     // Route defeated Cupid sighs + descending minor music-box droop directly to output
+    onAir(1.6);
     playSadMusicBoxSigh(ctx, output);
     const count = Math.min(3, Math.max(1, guardCount));
     for (let i = 0; i < count; i++) {
@@ -658,7 +662,7 @@ export function createCupidEncirclementAudio(getAudio, { random = Math.random } 
   }
 
   function playSadHop(hopIndex = 0) {
-    const { context: ctx, output, enabled } = getAudio?.() ?? {};
+    const { context: ctx, output: radio, direct: output = radio, enabled } = getAudio?.() ?? {};
     if (!enabled || ctx?.state !== 'running' || !output) return;
     const idx = Math.max(0, Math.floor(hopIndex));
     // Earnest, slightly wistful spoken-style cherub appeal as the CUPID bounces trying to talk to Venus
@@ -733,7 +737,7 @@ export function createCupidEncirclementAudio(getAudio, { random = Math.random } 
   // Short, rough formant bursts for a solitary CUPID confronting Venus. They
   // use the same master output as the ring and never start a looping source.
   function updateSolo({ active = false, dt = 0 } = {}) {
-    const { context: ctx, output, enabled } = getAudio?.() ?? {};
+    const { context: ctx, output: radio, direct: output = radio, enabled } = getAudio?.() ?? {};
     if (!active || !enabled || ctx?.state !== 'running' || !output) {
       soloBarkCountdown = 0;
       return;
