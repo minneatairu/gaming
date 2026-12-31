@@ -10,6 +10,7 @@ import { selectRandomizedBronzeDisplays, toPickupTuple } from './bronze-display-
 import { LED_ATLAS_ROWS, LED_ROWS, layoutLedText, ledPanelShader } from './led-signs.js?v=led-border-v1';
 import { CURTAIN_SPANS, CURTAIN_STYLES, curtainQuads, curtainWear, swingCurtain } from './keke-curtains.js?v=straight-curtains-v1';
 import { createLivingLamps, lampRuns, shadeColor } from './living-lamps.js?v=living-light-v1';
+import { BULB_BINS, bulbLight, bulbShader, bulbSwing, bulbTable, hangBulb, roomShader, swing } from './room-light.js?v=room-light-v1';
 import { createGlare, GLARE_SIZE, paintGlare, roadStreaks } from './glare.js?v=damp-road-v1';
 import { ARCH_END, ARCH_START, CANOPY_BACK, CANOPY_FRONT, canopyArc, canopyHem, canopySection, canopySide } from './keke-canopy.js?v=keke-canopy-v1';
 import {
@@ -162,11 +163,11 @@ if(mode==3){
  deformed.z+=col.a>14.5?side:0.;
  deformed.y+=.045*g.x*taper*sin(phase+.85);
 }
-vec3 v=deformed-pivot,N=norm;v=vec3(v.x,v.y*spin.x-v.z*spin.y,v.y*spin.y+v.z*spin.x)+pivot;N=vec3(N.x,N.y*spin.x-N.z*spin.y,N.y*spin.y+N.z*spin.x);v*=scale;v.y+=sway.x+sway.y*v.z+sway.z*v.x;p=vec3(v.x*yaw.x+v.z*yaw.y,v.y,-v.x*yaw.y+v.z*yaw.x)+origin;n=vec3(N.x*yaw.x+N.z*yaw.y,N.y,-N.x*yaw.y+N.z*yaw.x);c=col;uv=tex;v=p-eye;float x=v.x*view.x-v.z*view.y,z=v.x*view.y+v.z*view.x,y=v.y*pitch.x-z*pitch.y;z=z*pitch.x+v.y*pitch.y;depth=z;gl_Position=vec4(x*focal.x,y*focal.y,clipDepth.x*z+clipDepth.y,z);gl_Position.xy-=shift*z;}`;
+${bulbSwing}vec3 v=deformed-pivot,N=norm;v=vec3(v.x,v.y*spin.x-v.z*spin.y,v.y*spin.y+v.z*spin.x)+pivot;N=vec3(N.x,N.y*spin.x-N.z*spin.y,N.y*spin.y+N.z*spin.x);v*=scale;v.y+=sway.x+sway.y*v.z+sway.z*v.x;p=vec3(v.x*yaw.x+v.z*yaw.y,v.y,-v.x*yaw.y+v.z*yaw.x)+origin;n=vec3(N.x*yaw.x+N.z*yaw.y,N.y,-N.x*yaw.y+N.z*yaw.x);c=col;uv=tex;v=p-eye;float x=v.x*view.x-v.z*view.y,z=v.x*view.y+v.z*view.x,y=v.y*pitch.x-z*pitch.y;z=z*pitch.x+v.y*pitch.y;depth=z;gl_Position=vec4(x*focal.x,y*focal.y,clipDepth.x*z+clipDepth.y,z);gl_Position.xy-=shift*z;}`;
   const fs =
     header +
     vary +
-    `uniform vec4 curtainWear;uniform float lampMood,amb,street,car,gloss,refl,fog,blackout,brake,tiles,windTime,beamClip;uniform vec3 tint,floorLight,floorDark;uniform vec2 yaw,view,pitch,focal;uniform float aerialGround,floorFinish;uniform vec2 renderSize;uniform vec4 lamps[${N}],directions[${N}];uniform vec4 tickerInfo;uniform float tickerBorder;uniform sampler2D image,environment,weatherMap,plaidMap;uniform int mode;uniform vec4 bodyWear,wheelArches,wounds[5];uniform vec3 paintTint,vanity;uniform sampler2D vanityMap;// Rotate the checker grid 15 degrees relative to the street, including reflected tiles.
+    `uniform vec4 curtainWear;uniform float lampMood,amb,street,car,gloss,refl,fog,blackout,brake,tiles,windTime,beamClip;uniform vec3 tint,floorLight,floorDark;uniform vec2 yaw,view,pitch,focal;uniform float aerialGround,floorFinish;uniform vec2 renderSize;uniform vec4 lamps[${N}],directions[${N}];uniform vec4 tickerInfo;uniform float tickerBorder;uniform sampler2D image,environment,weatherMap,plaidMap;uniform int mode;uniform vec4 bodyWear,wheelArches,wounds[5];uniform vec3 paintTint,vanity;uniform sampler2D vanityMap,bulbMap;// Rotate the checker grid 15 degrees relative to the street, including reflected tiles.
 vec2 tileAxes(vec2 q){return vec2(0.965925826*q.x+0.258819045*q.y,-0.258819045*q.x+0.965925826*q.y);}
 // Night away from the lamps: deep blue, a little brighter from above, with moonlight from one
 // side so opposite faces never match. With the power out, eyes adjust and it lifts slightly.
@@ -249,6 +250,8 @@ if(mode==6){
 float vis=exp(-pow(max(0.,surfaceDepth-23.)*fog*.035,1.65));
 // Interior panes are individually switched by the scene scheduler, not global lighting.
 if(mode==9){gl_FragColor=vec4(c.rgb*vis,1.);return;}
+${roomShader}
+${bulbShader}
 
 // Keep high-angle ground visible all the way across the aerial view; preserve street fog.
 if(mode==6){
@@ -462,15 +465,17 @@ if(canvas){
  ln=normalize(ln+vec3(0.,0.,clearPane?0.:sign(localPos.z-(localPos.z<0.?-.2:localPos.z<.38?.18:localPos.z<.75?.58:.93))*.5*(1.-smoothstep(.006,.022,hoop))*(1.-abs(ln.z))));
  nn=vec3(ln.x*yaw.x+ln.z*yaw.y,ln.y,-ln.x*yaw.y+ln.z*yaw.x);
 }
-vec3 R=reflect(-V,nn),light=nightFill(nn),spec=vec3(0.),extra=vec3(0.);bool headLens=c.a>.5&&c.a<1.5;bool tailLens=c.a>=1.5&&c.a<2.5;bool paint=c.a>3.5&&c.a<4.5;bool mirrorGlass=mode==0&&c.a>18.5&&c.a<19.5;bool sideMirror=mode==0&&c.a>20.5&&c.a<21.5;bool glass=(c.a>4.5&&c.a<5.5)||mirrorGlass||sideMirror;bool metal=c.a>5.5&&c.a<6.5;bool rubber=c.a>6.5&&c.a<7.5;bool cloth=c.a>7.5&&c.a<8.5;bool masonry=mode==0&&c.a>8.5&&c.a<9.5;bool agedRoof=mode==0&&c.a>9.5&&c.a<10.5;bool paintedWood=mode==0&&c.a>11.5&&c.a<12.5;bool oldMetal=mode==0&&c.a>12.5&&c.a<13.5;bool raisedLetter=mode==0&&c.a>13.5&&c.a<14.5;bool ghanaBag=mode==0&&c.a>17.5&&c.a<18.5;bool cargo=mode==0&&((c.a>14.5&&c.a<15.5)||ghanaBag);bool architecture=masonry||agedRoof||paintedWood||oldMetal||raisedLetter||mode==3;float lensPower=street*lampMood;float edgeOn=pow(1.-clamp(abs(dot(nn,V)),0.,1.),3.);vec3 archDirect=vec3(0.),archSpec=vec3(0.),paintDirect=vec3(0.),enamelSpec=vec3(0.),carGround=vec3(0.),carRoadSpec=vec3(0.);float ground=1.-smoothstep(.015,.07,surface.y);for(int i=0;i<${N};i++){vec4 l=lamps[i],a=directions[i];if(l.w<=0.)continue;vec3 d=surface-l.xyz;float dd=dot(d,d);bool isHead=a.z>=1.5&&a.z<2.5;if(dd>(isHead?576.:225.))continue;vec3 tc;float k,pool=0.;if(a.z<.5){float downCos=-d.y*inversesqrt(max(dd,.001));float hood=smoothstep(-.04,.34,downCos);float own=fract(l.z*.2137+l.x*.11)-.5;tc=vec3(1.,.74+own*.13,.38+own*.22);if(dd<.4)lensPower=street*a.w;k=l.w*16.5/(dd+4.4)*max(0.,1.-dd/160.)*mix(.24,1.,hood);}else if(a.z<1.5){tc=vec3(1.,.79,.49);k=l.w*7.8/(dd+1.2)*max(0.,1.-dd/32.)*(1.-smoothstep(2.62,3.05,surface.y));}else if(a.z>3.5){float hemi=smoothstep(-.45,.30,dot(d.xz,a.xy)*inversesqrt(max(dot(d.xz,d.xz),.01)));tc=a.z<4.5?vec3(.24,1.,.78):a.z<5.5?vec3(1.,.24,.14):a.z<6.5?vec3(1.,.76,.22):vec3(1.,.32,.74);k=l.w*4.8/(dd+1.4)*max(0.,1.-dd/42.)*(.22+.78*hemi);}
+vec3 R=reflect(-V,nn),light=nightFill(nn),spec=vec3(0.),extra=vec3(0.);bool headLens=c.a>.5&&c.a<1.5;bool tailLens=c.a>=1.5&&c.a<2.5;bool paint=c.a>3.5&&c.a<4.5;bool mirrorGlass=mode==0&&c.a>18.5&&c.a<19.5;bool sideMirror=mode==0&&c.a>20.5&&c.a<21.5;bool glass=(c.a>4.5&&c.a<5.5)||mirrorGlass||sideMirror;bool metal=c.a>5.5&&c.a<6.5;bool rubber=c.a>6.5&&c.a<7.5;bool cloth=c.a>7.5&&c.a<8.5;bool masonry=mode==0&&c.a>8.5&&c.a<9.5;bool agedRoof=mode==0&&c.a>9.5&&c.a<10.5;bool paintedWood=mode==0&&c.a>11.5&&c.a<12.5;bool oldMetal=mode==0&&c.a>12.5&&c.a<13.5;bool raisedLetter=mode==0&&c.a>13.5&&c.a<14.5;bool ghanaBag=mode==0&&c.a>17.5&&c.a<18.5;bool cargo=mode==0&&((c.a>14.5&&c.a<15.5)||ghanaBag);bool architecture=masonry||agedRoof||paintedWood||oldMetal||raisedLetter||mode==3;bool porch=masonry&&uv.y>.5;bool plain=mode==0&&c.a<.5&&abs(surface.x)>6.;float lensPower=street*lampMood;float edgeOn=pow(1.-clamp(abs(dot(nn,V)),0.,1.),3.);vec3 archDirect=vec3(0.),archSpec=vec3(0.),paintDirect=vec3(0.),enamelSpec=vec3(0.),carGround=vec3(0.),carRoadSpec=vec3(0.);float ground=1.-smoothstep(.015,.07,surface.y);for(int i=0;i<${N};i++){vec4 l=lamps[i],a=directions[i];if(l.w<=0.||((architecture||plain)&&a.z>.5&&a.z<1.5&&abs(a.x)<.5))continue;vec3 d=surface-l.xyz;float dd=dot(d,d);bool isHead=a.z>=1.5&&a.z<2.5;if(dd>(isHead?576.:225.))continue;vec3 tc;float k,pool=0.;if(a.z<.5){float downCos=-d.y*inversesqrt(max(dd,.001));float hood=smoothstep(-.04,.34,downCos);float own=fract(l.z*.2137+l.x*.11)-.5;tc=vec3(1.,.74+own*.13,.38+own*.22);if(dd<.4)lensPower=street*a.w;k=l.w*16.5/(dd+4.4)*max(0.,1.-dd/160.)*mix(.24,1.,hood);if(porch){float head=(surface.y<uv.x?uv.x:uv.y)-.15,cross=mix(surface.y,l.y,(abs(surface.x)-8.1)/max(abs(surface.x)-abs(l.x),.01));k*=1.-.94*smoothstep(-.06,.10,cross-head);}}else if(a.z<1.5){bool pane=abs(a.x)>.5;tc=!pane?vec3(1.,.76,.42):a.w>1.5?vec3(.42,.62,1.):vec3(1.,.72,.40);k=l.w*(pane?7.8:10.5)/(dd+(pane?1.2:.55))*max(0.,1.-dd/32.);if(pane)k*=smoothstep(.05,.75,dot(d,vec3(a.x,-.12,0.))*inversesqrt(max(dd,.001)));else k*=.42*(1.-smoothstep(.45,.85,d.y));}else if(a.z>3.5){float hemi=smoothstep(-.45,.30,dot(d.xz,a.xy)*inversesqrt(max(dot(d.xz,d.xz),.01)));tc=a.z<4.5?vec3(.24,1.,.78):a.z<5.5?vec3(1.,.24,.14):a.z<6.5?vec3(1.,.76,.22):vec3(1.,.32,.74);k=l.w*4.8/(dd+1.4)*max(0.,1.-dd/42.)*(.22+.78*hemi);}
 else{float f=dot(d.xz,a.xy),s=dot(d.xz,vec2(-a.y,a.x)),fwd=smoothstep(-.06,.48,f);bool head=isHead;if(head){float latAng=abs(s)/max(f+.55,.55);float vOff=(d.y+.085*max(f,0.))/max(f+.70,.70);float coreCone=smoothstep(.34,.06,latAng)*smoothstep(.24,.02,abs(vOff))*smoothstep(.17,-.03,vOff);float spillCone=smoothstep(.74,.16,latAng)*smoothstep(.46,.04,abs(vOff))*smoothstep(.30,.02,vOff);float distFade=max(0.,1.-dd/576.);float beam=fwd*distFade*(coreCone*1.20+spillCone*.48);tc=mix(vec3(.84,.91,1.),vec3(.97,.99,1.),clamp(coreCone,0.,1.));k=l.w*16.5/(dd+3.0)*beam;float w=.62+max(f,0.)*.20,q=(f-3.6)/4.2;pool=exp(-s*s/(w*w)-q*q)*fwd*distFade*l.w*ground*.45;}else{float latAng=abs(s)/max(f+.65,.65);float rearCone=fwd*smoothstep(1.15,.22,latAng)*max(0.,1.-dd/64.);tc=vec3(1.,.10,.035);k=l.w*2.6/(dd+1.1)*rearCone;float w=.58+max(f,0.)*.26,q=(f-1.05)/1.55;pool=exp(-s*s/(w*w)-q*q)*rearCone*l.w*ground*.28;}carGround+=tc*(pool+k*ground*.22);}light+=tc*(k+pool);extra+=tc*pool*.1;vec3 L=-d*inversesqrt(max(dd,.001)),B=L+V;B*=inversesqrt(max(dot(B,B),.001));if(a.z>=1.5&&a.z<=3.5&&ground>.01){carRoadSpec+=tc*(pool*.6+k*.18)*pow(max(dot(nn,B),0.),isHead?15.:10.)*ground;}if(isHead&&architecture){
  // The loose edge of a headlamp's beam slides along the walls as the vehicle goes by.
  float ahead=dot(d.xz,a.xy),off=abs(dot(d.xz,vec2(-a.y,a.x)))/max(ahead+.6,.6),rise=d.y/max(ahead+.8,.8);
  float sweep=smoothstep(.1,1.4,ahead)*smoothstep(1.45,.45,off)*smoothstep(.62,.04,rise)*(1.-dd/576.);
  archDirect+=vec3(.86,.93,1.)*l.w*sweep*78./(dd+20.)*(.3+.7*max(dot(nn,L),0.));
 }
-if(architecture||cargo){float nd=max(dot(nn,L),0.);archDirect+=tc*k*1.45*(.12+.88*nd+.55*edgeOn*max(-dot(L,V),0.));if(agedRoof||oldMetal||raisedLetter)archSpec+=tc*k*pow(max(dot(nn,B),0.),agedRoof?15.:25.)*nd;}if(paint||canvas){float nd=max(dot(nn,L),0.);float nh=max(dot(nn,B),0.);paintDirect+=tc*k*1.7*(.14+.86*nd+1.3*edgeOn*max(-dot(L,V),0.));enamelSpec+=tc*k*nd*(.64*pow(nh,mix(9.,32.,gloss))+.36*pow(nh,mix(22.,88.,gloss)));}
-if(glass||metal||tailLens||headLens||mode==4)spec+=tc*k*2.7*pow(max(dot(nn,B),0.),mix(9.,68.,gloss))*max(dot(nn,L),0.);}vec3 colr=base*light+extra;if(architecture){
+if(architecture||cargo){float nd=max(dot(nn,L),0.);if(mode==3)nd=max(nd,.42*max(-dot(nn,L),0.));archDirect+=tc*k*1.45*(.12+.88*nd+.55*edgeOn*max(-dot(L,V),0.));if(agedRoof||oldMetal||raisedLetter)archSpec+=tc*k*pow(max(dot(nn,B),0.),agedRoof?15.:25.)*nd;}if(paint||canvas){float nd=max(dot(nn,L),0.);float nh=max(dot(nn,B),0.);paintDirect+=tc*k*1.7*(.14+.86*nd+1.3*edgeOn*max(-dot(L,V),0.));enamelSpec+=tc*k*nd*(.64*pow(nh,mix(9.,32.,gloss))+.36*pow(nh,mix(22.,88.,gloss)));}
+if(glass||metal||tailLens||headLens||mode==4)spec+=tc*k*2.7*pow(max(dot(nn,B),0.),mix(9.,68.,gloss))*max(dot(nn,L),0.);}
+${bulbLight.replace('BULB_X', '7.08')}
+vec3 colr=base*light+extra;if(architecture){
  // A world-anchored, mipmapped material map supplies plaster pores, patches and streaks.
  vec3 an=abs(nn);vec2 st=an.y>max(an.x,an.z)?surface.xz:(an.x>an.z?surface.zy:surface.xy);
  vec3 grain=texture2D(weatherMap,st*.35).rgb;
@@ -646,7 +651,7 @@ if(mirrorGlass||sideMirror){
  // The sign cases are brushed steel: the same reflections, taken down by the metal's own tone.
  if(c.a>21.1)colr*=base*(.90+.20*texture2D(weatherMap,vec2(surface.y*6.,(surface.x+surface.z)*.12)).g);
 }else if(glass){vec3 wear=texture2D(weatherMap,localPos.xz*.28+localPos.yy*.03).rgb;float F=.16+.54*pow(1.-clamp(dot(nn,V),0.,1.),4.);vec3 env=reflectWorld(R);colr=vec3(.016,.021,.025)+refl*(env*vec3(.78,.84,.90)*F*.92+spec/(vec3(1.)+spec)*.34);colr*=.92+.08*wear.b;}
-if(headLens){vec2 lp=uv*2.-1.;float r=length(lp),r2=r*r;float onAxis=clamp(dot(nn,V),0.,1.);float filament=exp(-dot(lp-vec2(0.,.05),lp-vec2(0.,.05))*7.2);float reflector=exp(-r2*1.65)*smoothstep(1.02,.52,r);float flutes=.86+.14*(.58*cos(lp.x*26.)+.42*cos(lp.y*19.));float bezel=smoothstep(.76,.98,r);float lensF=.08+.36*pow(1.-onAxis,3.0);vec3 offGlass=mix(base*(.36+.58*light*.72),vec3(.18,.19,.18),bezel)+reflectWorld(R)*lensF*.55+spec/(vec3(1.)+spec)*.55;vec3 warmDish=mix(vec3(.36,.43,.52),vec3(.80,.90,1.),clamp(reflector*1.18,0.,1.));vec3 coreHot=mix(vec3(.84,.93,1.),vec3(1.),clamp(filament*(.62+.38*onAxis),0.,1.));vec3 litLens=mix(warmDish,coreHot,clamp(filament*1.15+reflector*.38*onAxis,0.,1.))*flutes;litLens=mix(litLens,vec3(.42,.47,.52),bezel*.6)+reflectWorld(R)*lensF*.20+spec/(vec3(1.)+spec)*.35;colr=mix(offGlass,litLens,min(1.,car*.96));}if(tailLens){vec2 lp=uv*2.-1.;float r2=dot(lp*vec2(1.05,1.2),lp*vec2(1.05,1.2));float filament=exp(-r2*3.1);float chamber=exp(-r2*1.15)*smoothstep(1.06,.48,max(abs(lp.x),abs(lp.y)));float ribs=.88+.12*(.65*cos(uv.x*25.1327)+.35*cos(uv.y*18.8495));float power=min(1.,car*(.58+.42*brake));float lensF=.06+.32*pow(1.-clamp(dot(nn,V),0.,1.),3.2);vec3 acrylic=base*(.45+.55*light*.75)+reflectWorld(R)*lensF*.48+spec/(vec3(1.)+spec)*.52;vec3 glow=mix(vec3(.48,.018,.012),vec3(.96,.055,.022),clamp(chamber*1.25,0.,1.));glow=mix(glow,mix(vec3(1.,.20,.09),vec3(1.,.40,.28),brake),filament*(.48+.42*brake))*ribs*(.78+.48*brake);colr=mix(acrylic,glow+reflectWorld(R)*lensF*.22+spec/(vec3(1.)+spec)*.35,power);}if(c.a>=2.5&&c.a<3.5){float under=clamp(-nn.y,0.,1.);float topMask=smoothstep(.25,.75,nn.y);float prism=.94+.06*cos((surface.x+surface.z)*36.);vec3 hotLens=mix(vec3(1.,.88,.54),vec3(1.,.99,.90),clamp(.35+under*.65,0.,1.))*prism;vec3 litDiffuser=mix(hotLens,vec3(.24,.23,.20),topMask);colr=mix(colr,litDiffuser,min(1.,lensPower));}// Ground only: deepen unlit night pavement so golden streetlight pools, neon washes, and vehicle beams read cinematically.
+if(headLens){vec2 lp=uv*2.-1.;float r=length(lp),r2=r*r;float onAxis=clamp(dot(nn,V),0.,1.);float filament=exp(-dot(lp-vec2(0.,.05),lp-vec2(0.,.05))*7.2);float reflector=exp(-r2*1.65)*smoothstep(1.02,.52,r);float flutes=.86+.14*(.58*cos(lp.x*26.)+.42*cos(lp.y*19.));float bezel=smoothstep(.76,.98,r);float lensF=.08+.36*pow(1.-onAxis,3.0);vec3 offGlass=mix(base*(.36+.58*light*.72),vec3(.18,.19,.18),bezel)+reflectWorld(R)*lensF*.55+spec/(vec3(1.)+spec)*.55;vec3 warmDish=mix(vec3(.36,.43,.52),vec3(.80,.90,1.),clamp(reflector*1.18,0.,1.));vec3 coreHot=mix(vec3(.84,.93,1.),vec3(1.),clamp(filament*(.62+.38*onAxis),0.,1.));vec3 litLens=mix(warmDish,coreHot,clamp(filament*1.15+reflector*.38*onAxis,0.,1.))*flutes;litLens=mix(litLens,vec3(.42,.47,.52),bezel*.6)+reflectWorld(R)*lensF*.20+spec/(vec3(1.)+spec)*.35;colr=mix(offGlass,litLens,min(1.,car*.96));}if(tailLens){vec2 lp=uv*2.-1.;float r2=dot(lp*vec2(1.05,1.2),lp*vec2(1.05,1.2));float filament=exp(-r2*3.1);float chamber=exp(-r2*1.15)*smoothstep(1.06,.48,max(abs(lp.x),abs(lp.y)));float ribs=.88+.12*(.65*cos(uv.x*25.1327)+.35*cos(uv.y*18.8495));float power=min(1.,car*(.58+.42*brake));float lensF=.06+.32*pow(1.-clamp(dot(nn,V),0.,1.),3.2);vec3 acrylic=base*(.45+.55*light*.75)+reflectWorld(R)*lensF*.48+spec/(vec3(1.)+spec)*.52;vec3 glow=mix(vec3(.48,.018,.012),vec3(.96,.055,.022),clamp(chamber*1.25,0.,1.));glow=mix(glow,mix(vec3(1.,.20,.09),vec3(1.,.40,.28),brake),filament*(.48+.42*brake))*ribs*(.78+.48*brake);colr=mix(acrylic,glow+reflectWorld(R)*lensF*.22+spec/(vec3(1.)+spec)*.35,power);}if(c.a>=2.5&&c.a<3.5){float under=clamp(-nn.y,0.,1.);float topMask=smoothstep(.25,.75,nn.y);float prism=.94+.06*cos((surface.x+surface.z)*36.);vec3 hotLens=mix(vec3(1.,.60,.22),vec3(1.,.98,.88),smoothstep(.12,.92,abs(dot(nn,V))*(.45+.55*under)))*prism;vec3 litDiffuser=mix(hotLens,vec3(.24,.23,.20),topMask);colr=mix(colr,litDiffuser,min(1.,lensPower));}// Ground only: deepen unlit night pavement so golden streetlight pools, neon washes, and vehicle beams read cinematically.
 if(mode==6 && floorFinish<.5){
  vec3 ambientLight=nightFill(vec3(0.,1.,0.));
  vec3 streetDirect=max(light-ambientLight-carGround,vec3(0.));
@@ -721,6 +726,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     'paintTint',
     'vanity',
     'vanityMap',
+    'bulbMap',
     'lamps[0]',
     'directions[0]',
     'mode',
@@ -757,6 +763,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     gl.uniform1i(U.weatherMap, 2);
     gl.uniform1i(U.plaidMap, 3);
     gl.uniform1i(U.vanityMap, 4);
+    gl.uniform1i(U.bulbMap, 5);
   }
   let data = [];
   const rgb = (c) =>
@@ -993,6 +1000,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     wetStreaks = mesh(),
     lamps = [],
     stallLights = [],
+    bulbVerts = [],
     houses = [],
     stalls = [],
     cables = [];
@@ -1464,7 +1472,12 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     // Recessed walls receive less ambient light beneath the veranda slab.
     for (let i = rearStart; i < data.length; i += 12)
       if (Math.abs(data[i] - recess) < 0.001 && Math.abs(data[i + 9]) > 0.9)
-        for (let k = 3; k < 6; k++) data[i + k] *= 0.72;
+        {
+          for (let k = 3; k < 6; k++) data[i + k] *= 0.72;
+          // The heads of its veranda openings, for the shadow the roof throws on it.
+          data[i + 7] = two ? split : 0;
+          data[i + 8] = top;
+        }
     box(x, 0, z, w, 0.19, d, shade(c, 0.72));
     box(x, 0.19, z, w, 0.075, d, shade(c, 1.08));
     // Side return walls shelter the veranda; open street elevation remains recessed.
@@ -1753,8 +1766,9 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
         }
         for (let i = postStart; i < data.length; i += 12) data[i + 6] = 13;
         // Damaged canopies keep the lamp on the higher side of the frame.
-        let lampPos = [side * STALL_CENTER_X, Math.min(3.55, canopyPoint(stall, 0.52, 0.5)[1] - 0.18), sz];
-        box(lampPos[0], lampPos[1] + 0.01, lampPos[2], 0.22, 0.07, 0.17, '#dcd0b6', 3);
+        const seed = (stallLights.length * .618 + .13) % 1;
+        const lampPos = hangBulb(face, [side * STALL_CENTER_X, Math.min(3.7, canopyPoint(stall, 0.52, 0.5)[1] - 0.03), sz], seed, bulbVerts);
+        Object.assign(lampPos, { seed, sway: [0, 0] });
         stallLights.push(lampPos);
       }
       z += d + 1.3;
@@ -2832,6 +2846,20 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     hardwareRod([x - 0.035, top - 0.004, z], [x + 0.035, top - 0.004, z], 0.015, '#5E655F');
   }
   const POLE_RISE = 1.3;
+  // A cobra head: a domed shell with a lip, and a shallow glass bowl hanging below it.
+  function lampHead(x, y, z) {
+    const turn = (rings, color, material) => {
+      for (let r = 0; r < rings.length - 1; r++) for (let i = 0; i < 14; i++) {
+        const at = ([wide, deep, high], k) => {
+          const angle = k / 14 * Math.PI * 2;
+          return [x + Math.cos(angle) * wide, y + high, z + Math.sin(angle) * deep];
+        };
+        face([at(rings[r], i), at(rings[r], i + 1), at(rings[r + 1], i + 1), at(rings[r + 1], i)], color, material);
+      }
+    };
+    turn([[.17, .10, -.004], [.25, .145, -.022], [.255, .15, .012], [.225, .13, .06], [.13, .075, .096], [.001, .001, .105]], '#565D58', 13);
+    turn([[.001, .001, -.085], [.075, .044, -.078], [.135, .08, -.052], [.17, .10, -.004]], '#D6C9A9', 3);
+  }
   function lamp(x, z, a, utility = false) {
     let side = Math.sign(a),
       steel = '#686D67',
@@ -2905,9 +2933,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     hardwareRod(mid, end, 0.032, steel);
     hardwareRod([x + side * 0.085, 4.9 + POLE_RISE, z], [x + a * 0.35, 5.19 + POLE_RISE, z], 0.02, darkSteel);
     // A dark cast-aluminum luminaire housing, with the original warm light source beneath it.
-    box(x + a, 5.155 + POLE_RISE, z, 0.43, 0.075, 0.255, '#4C524E', 13);
-    box(x + a, 5.23 + POLE_RISE, z, 0.34, 0.045, 0.205, '#626962', 13);
-    box(x + a, 5.075 + POLE_RISE, z, 0.3, 0.08, 0.18, '#D6C9A9', 3);
+    lampHead(x + a, 5.15 + POLE_RISE, z);
     lamps.push([x + a, 5.07 + POLE_RISE, z]);
     if (utility) {
       box(x, 6.12 + POLE_RISE, z, 1.2, 0.1, 0.12, steel, 13);
@@ -4287,13 +4313,13 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
             [x, hi, r],
             [x, lo, r],
           ],
-          shade(base, tones[k++]),
-          0,
-          null,
+          [0, 0, 0],
+          (occupiedWindows.length + 1) * .37 % 9 + (tv ? 10 : 0),
+          [[l - z, lo], [l - z, hi], [r - z, hi], [r - z, lo]].map(([u, v]) => [u, v - y - hh / 2]),
           out,
         );
       }
-    occupiedWindows.push({ m: mesh(out), p: [x - side * 0.13, y + hh * 0.58, z], phase, period, duty, backup, tv });
+    occupiedWindows.push({ m: mesh(out), side, p: [x - side * 0.13, y + hh * 0.58, z], phase, period, duty, backup, tv });
   }
   function windowActive(w, t, blackout) {
     return activity && (!blackout || w.backup) && (t + w.phase) % w.period < w.period * w.duty;
@@ -7180,9 +7206,22 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     return mesh(out);
   }
   const streetLightPools = buildStreetLightPools(lamps, stallLights, neonSigns, restitutionFm),
-    streetLightCones = buildStreetLightCones(lamps, stallLights),
+    // A bare bulb shines every way, so only the hooded street lamps throw a cone.
+    streetLightCones = buildStreetLightCones(lamps),
+    bulbs = mesh(bulbVerts),
+    bulbMap = gl.createTexture(),
     neonSignGlows = buildNeonSignGlows(neonSigns, restitutionFm);
   const livingLamps = createLivingLamps(lamps);
+  gl.activeTexture(gl.TEXTURE5);
+  textures.push(bulbMap);
+  gl.bindTexture(gl.TEXTURE_2D, bulbMap);
+  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, BULB_BINS, 2, 0, gl.RGBA, gl.UNSIGNED_BYTE, bulbTable(stallLights));
+  for (const [name, value] of [['MIN_FILTER', 'NEAREST'], ['MAG_FILTER', 'NEAREST'], ['WRAP_S', 'CLAMP_TO_EDGE'], ['WRAP_T', 'CLAMP_TO_EDGE']]) {
+    gl.texParameteri(gl.TEXTURE_2D, gl[`TEXTURE_${name}`], gl[value]);
+  }
+  gl.activeTexture(gl.TEXTURE0);
   // Every lamp's own pool or cone comes first in its mesh, so one that dims can be drawn by itself.
   function drawLampLight(m, mode, each) {
     draw(m, mode, null, 0, 0);
@@ -8493,14 +8532,15 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
         a.push({
           p: w.p,
           k: 1,
-          w: (nepa ? 0.18 : 0.3) * (w.tv ? 0.75 + 0.15 * Math.sin(habitationTime * 5 + w.phase) : 1),
-          d: [0, 0],
-          c: [1, 0.79, 0.51],
+          w: (nepa ? 0.4 : 0.55) * (w.tv ? 0.75 + 0.15 * Math.sin(habitationTime * 5 + w.phase) : 1),
+          power: w.tv ? 2 : 1,
+          d: [-w.side, 0],
+          c: w.tv ? [0.55, 0.74, 1] : [1, 0.79, 0.51],
           r: 0.1,
         });
     if (!nepa) {
       for (const p of lamps) a.push({ id: `lamp${p[0]},${p[2]}`, p, k: 0, w: streetLight * p.power, power: p.power, d: [-Math.sign(p[0]), 0], c: shadeColor(p, [1, 0.80, 0.44]), r: 0.68 });
-      for (const p of stallLights) a.push({ id: `stall${p[0]},${p[2]}`, p, k: 1, w: streetLight, d: [0, 0], c: [1, 0.84, 0.50], r: 0.44 });
+      for (const p of stallLights) a.push({ id: `stall${p[0]},${p[2]}`, p: [p[0] + p.sway[0], p[1], p[2] + p.sway[1]], k: 1, w: streetLight, d: [0, 0], c: [1, 0.84, 0.50], r: 0.44 });
       for (const sign of neonSigns) {
         const { spec, side, front, z, bottom, top, points } = sign;
         const y = (bottom + top) / 2;
@@ -8621,7 +8661,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
           return Math.min(dist, beamDist) * 0.72;
         }
         if (l.k === 3) return dist * (l.brake ? 0.95 : 1.18);
-        if (l.k === 1 && l.w <= 0.35) return dist * 1.45;
+        if (l.k === 1 && l.d[0]) return dist * 1.45;
         return dist;
       };
     const rankedLights = all
@@ -8641,6 +8681,8 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     gl.uniform4fv(U['directions[0]'], b);
     gl.activeTexture(gl.TEXTURE3);
     gl.bindTexture(gl.TEXTURE_2D, ghanaPlaidTex);
+    gl.activeTexture(gl.TEXTURE5);
+    gl.bindTexture(gl.TEXTURE_2D, bulbMap);
     gl.activeTexture(gl.TEXTURE4);
     gl.bindTexture(gl.TEXTURE_2D, mirrorImage?.texture ?? envTex);
     gl.uniform3f(U.vanity, 0, 0, 1);
@@ -8752,12 +8794,13 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     }
     {
       for (const w of occupiedWindows)
-        if (windowActive(w, habitationTime, nepa) && Math.abs(w.p[2] - cam.z) < 100) draw(w.m, 9);
+        if (windowActive(w, habitationTime, nepa) && Math.abs(w.p[2] - cam.z) < 100) draw(w.m, 23);
     }
     draw(humpMesh);
     draw(titleMesh);
     draw(wire, 8);
     draw(awning, 3, fabricTex);
+    draw(bulbs, 24);
     for (const v of visible) {
       let m = model(v);
       poseBody(v, v.brake ? 1 : 0);
@@ -10560,6 +10603,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       if (!reduced || animateTicker) habitationTime += dt * environmentalSpeed;
       if (!reduced) {
         windTime += dt * environmentalSpeed;
+        for (const bulb of stallLights) bulb.sway = swing(windTime, bulb.seed);
         if (!motion) advanceTraffic(dt, actor, guards);
       }
       render(reduced ? 0 : dt);
