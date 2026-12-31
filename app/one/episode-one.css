@@ -2293,48 +2293,15 @@ button.episode-map-dot:focus-visible {
 
 /* Dedicated bottom-center mission guidance (aligned with bottom-right toolbar icons, lifting smoothly above active subtitles) */
 #mission-guidance {
-    --mission-guidance-lift: 0px;
-    position: fixed;
-    left: 50%;
-    bottom: calc(12px + env(safe-area-inset-bottom, 0px));
-    min-height: 36px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    transform: translate3d(-50%, calc(var(--mission-guidance-lift, 0px) * -1), 0);
-    z-index: 215;
-    width: max-content;
-    max-width: min(calc(100vw - 24rem), 38rem);
-    margin: 0;
-    padding: 0;
-    border: 0;
-    border-radius: 0;
-    background: transparent;
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-    box-shadow: none;
-    text-align: center;
-    pointer-events: none;
-    user-select: none;
+    margin-block: .55em;
     opacity: 1;
-    transition: opacity 220ms ease, transform 250ms cubic-bezier(0.22, 1, 0.36, 1);
+    transition: opacity 180ms ease;
 }
-#mission-guidance[hidden] {
-    display: none;
-}
-#mission-guidance[data-visible="false"],
-#mission-guidance[data-transitioning="true"] {
-    opacity: 0;
-}
+#mission-guidance[hidden] { display: none; }
+#mission-guidance[data-transitioning="true"] { opacity: 0; }
 .mission-guidance-text {
     margin: 0;
     color: #f4e6d0;
-    font: 700 clamp(0.95rem, 1.35vw, 1.24rem)/1.28 var(--app-font);
-    letter-spacing: 0.015em;
-    text-align: center;
-    text-wrap: balance;
-    white-space: normal;
-    text-shadow: 0 2px 8px rgb(0 0 0 / 92%), 0 0 3px rgb(0 0 0 / 96%);
 }
 .mission-guidance-key {
     color: #fed959;
@@ -2346,24 +2313,6 @@ button.episode-map-dot:focus-visible {
 .episode-one:has(#fund-decision[open], #auction-game-over[open]) #mission-guidance,
 body[data-episode-screenshot="true"] #mission-guidance {
     display: none !important;
-}
-@media (max-width: 900px) {
-    #mission-guidance {
-        max-width: min(calc(100vw - 16rem), 32rem);
-    }
-}
-@media (max-width: 640px) {
-    #mission-guidance {
-        max-width: min(90vw, 24rem);
-    }
-    .mission-guidance-text {
-        font-size: 0.92rem;
-    }
-}
-@media (pointer: coarse) and (max-width: 640px) {
-    #mission-guidance {
-        bottom: calc(8.6rem + env(safe-area-inset-bottom, 0px));
-    }
 }
 @media (prefers-reduced-motion: reduce) {
     #mission-guidance {
@@ -4842,7 +4791,7 @@ body:has(#title-scene-settings[open]) .title-footer-links {
     color: #f4e6d0;
 }
 @media (prefers-reduced-motion: no-preference) {
-    .game-notices:not([data-reduced]) > div:not([data-stats-hint]) { animation: game-update 5s ease-out both; }
+    .game-notices:not([data-reduced]) > div:not([data-stats-hint], #mission-guidance) { animation: game-update 5s ease-out both; }
     .game-notices:not([data-reduced]) > div[data-tone="tip"] { animation-duration: 6.5s; }
 }
 @keyframes game-update {
@@ -7814,7 +7763,7 @@ dialog#tactical-map-dialog:not([open]) {
     margin: -2px 0 0 auto; padding: 0; width: min(11.75rem, 100%); max-width: 100%;
     box-sizing: border-box;
     color: #d4cec5; font-family: var(--app-font); font-size: .6875rem;
-    font-weight: 700; line-height: 1.45; letter-spacing: 0; text-align: right;
+    font-weight: 700; line-height: 1; letter-spacing: 0; text-align: right;
     white-space: normal; overflow-wrap: break-word;
     background: none; border: 0; box-shadow: none; animation: none; transition: none;
     pointer-events: none;
@@ -7850,18 +7799,6 @@ dialog#tactical-map-dialog:not([open]) {
 }
 .radio-expanded-inner { min-height: 0; overflow: hidden; width: 100%; }
 .radio-expanded { display: flex; flex-direction: column; gap: 4px; width: 100%; min-width: 0; padding-bottom: 2px; }
-.radio-ticker {
-    display: grid; width: 100%; padding: 0; margin: 0; overflow: hidden;
-    border: 0; background: none; box-shadow: none; font: 500 .6875rem/1.45 var(--app-font);
-    letter-spacing: 0; text-align: left; white-space: normal; overflow-wrap: anywhere;
-    text-shadow: 0 1px 4px #000, 0 0 2px #000; cursor: pointer;
-}
-.radio-ticker > span { grid-area: 1 / 1; color: #a6a29d; }
-.radio-ticker > [data-latest="true"] { color: #f4e6d0; }
-.radio-ticker-incoming { animation: radio-sentence-in 360ms cubic-bezier(.22,1,.36,1) both; }
-.radio-ticker-outgoing { animation: radio-sentence-out 360ms cubic-bezier(.22,1,.36,1) both; }
-@keyframes radio-sentence-in { from { transform: translateY(110%); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
-@keyframes radio-sentence-out { from { transform: translateY(0); opacity: 1; } to { transform: translateY(-110%); opacity: 0; } }
 .radio-volume-row { display: flex; align-items: center; gap: 5px; width: 100%; min-width: 0; }
 .radio-mute {
     display: inline-flex; align-items: center; justify-content: center; flex: 0 0 24px;
@@ -7886,19 +7823,15 @@ dialog#tactical-map-dialog:not([open]) {
 .radio-volume::-moz-range-track { height: 2px; border: 0; border-radius: 0; background: #393735; box-shadow: none; }
 .radio-volume::-moz-range-progress { height: 2px; border: 0; border-radius: 0; background: #f4e6d0; box-shadow: none; }
 .radio-volume::-moz-range-thumb { width: 8px; height: 8px; border: 0; border-radius: 50%; background: #f4e6d0; box-shadow: none; }
-.radio-toggle:focus-visible, .radio-ticker:focus-visible, .radio-mute:focus-visible, .radio-volume:focus-visible { outline: 1px solid #f4e6d0; outline-offset: 3px; }
+.radio-toggle:focus-visible, .radio-mute:focus-visible, .radio-volume:focus-visible { outline: 1px solid #f4e6d0; outline-offset: 3px; }
 @media (max-width: 760px) {
     #restitution-radio-hud { --radio-hud-gap: 3px; }
     .radio-toggle { gap: 3px; }
 }
 @media (prefers-reduced-motion: reduce) {
     .radio-expanded-wrap, .radio-expanded-wrap[data-open="true"] { transition: none; }
-    .radio-ticker-incoming { animation: none; }
-    .radio-ticker-outgoing { display: none; }
 }
 [data-reduced-motion] .radio-expanded-wrap, [data-reduced-motion] .radio-expanded-wrap[data-open="true"] { transition: none; }
-[data-reduced-motion] .radio-ticker-incoming { animation: none; }
-[data-reduced-motion] .radio-ticker-outgoing { display: none; }
 
 #episode-timecode[data-urgency="warning"] { color: #fed959; }
 #episode-timecode[data-urgency="critical"] { color: #ef4444; }

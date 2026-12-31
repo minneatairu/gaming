@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 
-function fixture() {
+function fixture(withReminder = false) {
   let now = 0;
   const timers = new Map();
   class Element {
@@ -35,9 +35,11 @@ function fixture() {
     setTimeout(fn, ms) { timers.set(fn, now + ms); return fn; },
     clearTimeout: fn => timers.delete(fn), setInterval() {}, clearInterval() {},
   });
-  const api = create(root, () => false);
+  const reminder = withReminder ? new Element() : null;
+  if (reminder) reminder.hidden = true;
+  const api = create(root, () => false, reminder);
   const feed = root.children[0];
-  return { ...api, root, feed, texts: () => feed.children.map(row => row.text),
+  return { ...api, root, feed, reminder, texts: () => feed.children.map(row => row.text),
     tones: () => feed.children.map(row => row.dataset.tone),
     advance(ms) {
       now += ms;
@@ -70,11 +72,9 @@ test('stack keeps warnings, drops duplicate events and clears on session end', (
   assert.deepEqual(texts(), []);
 });
 
-test('sale and event notices render in the top-left feed while ongoing goal instructions are excluded', () => {
+test('sale and event notices render in the top-left feed', () => {
   const { root, feed, notify, texts, tones, advance } = fixture();
   assert.equal(root.children.length, 1, 'no separate bottom-center power notice overlay should be created');
-  notify('goal', 'Listen to the auctioneer.');
-  assert.deepEqual(texts(), [], 'ongoing mission instructions must not appear in top-left notifications');
   notify('sale', "You've funded 25% of the BBL!");
   notify('replenished', 'The Giant');
   notify('marked', 'Bronze Head');
@@ -86,6 +86,22 @@ test('sale and event notices render in the top-left feed while ongoing goal inst
   assert.deepEqual(tones(), ['success', 'success', 'info']);
   advance(5000);
   assert.ok(feed.hidden);
+});
+
+test('a mission reminder shares the feed and stays visible after timed notifications expire', () => {
+  const { feed, reminder, refreshLayout, notify, advance } = fixture(true);
+  assert.equal(feed.hidden, true);
+  reminder.hidden = false;
+  refreshLayout();
+  assert.equal(feed.hidden, false);
+  notify('salon');
+  assert.equal(feed.children.length, 2);
+  advance(5000);
+  assert.deepEqual(feed.children, [reminder]);
+  assert.equal(feed.hidden, false);
+  reminder.hidden = true;
+  refreshLayout();
+  assert.equal(feed.hidden, true);
 });
 
 test('read stats stays in the gameplay feed while hovering and clears independently', () => {

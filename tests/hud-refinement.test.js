@@ -70,7 +70,8 @@ test('resolveMissionObjective synchronizes cleanly with active gameplay states a
   assert.equal(resolveMissionObjective({ active: false }), null);
   assert.equal(resolveMissionObjective({ active: true, hidden: true }), null);
 
-  const initial = resolveMissionObjective({ active: true, announcing: false, collectedCount: 0, fundPercent: 0 });
+  assert.equal(resolveMissionObjective({ active: true, radioPlaying: false }), null);
+  const initial = resolveMissionObjective({ active: true, radioPlaying: true });
   assert.equal(initial.id, 'listen');
   assert.equal(formatObjectiveText(initial), 'Listen to Restitution FM.');
   assert.ok(initial.segments.some(s => s.highlight && s.text === 'Restitution FM'));
@@ -109,9 +110,7 @@ test('resolveMissionObjective synchronizes cleanly with active gameplay states a
   });
   assert.equal(formatObjectiveText(continuingSingleMember), 'Continue funding SB²-4’s BBL.');
 
-  const blackout = resolveMissionObjective({ active: true, announcing: false, blackout: true, collectedCount: 0, fundPercent: 0 });
-  assert.equal(blackout.id, 'listen');
-  assert.doesNotMatch(formatObjectiveText(blackout), /NEPA/i);
+  assert.equal(resolveMissionObjective({ active: true, radioPlaying: true, blackout: true }), null);
 
   const clinic = resolveMissionObjective({ active: true, clinicReady: true });
   assert.equal(clinic.id, 'clinic');
@@ -124,18 +123,18 @@ test('createMissionGuidance persists until objective changes, cross-fades cleanl
     const guidance = createMissionGuidance(dom.container, { reduced: () => false });
 
     // First reveal appears immediately without fade delay.
-    guidance.update({ active: true, announcing: false, collectedCount: 0, fundPercent: 0 });
+    guidance.update({ active: true, radioPlaying: true });
     assert.equal(dom.container.hidden, false);
     assert.equal(dom.container.dataset.objective, 'listen');
     assert.equal(dom.textEl.textContent, 'Listen to Restitution FM.');
     assert.ok(dom.textEl.children.some(c => c.className === 'mission-guidance-key' && c.textContent === 'Restitution FM'));
 
     // Repeating same state stays steady without triggering transition.
-    guidance.update({ active: true, announcing: false, collectedCount: 0, fundPercent: 0 });
+    guidance.update({ active: true, radioPlaying: true });
     assert.equal(dom.container.hasAttribute('data-transitioning'), false);
 
     // Objective change triggers brief fade transition then swaps text.
-    guidance.update({ active: true, announcing: true, collectedCount: 0, fundPercent: 0 });
+    guidance.update({ active: true, radioPlaying: true, announcing: true });
     assert.equal(dom.container.getAttribute('data-transitioning'), 'true');
     dom.flush();
     assert.equal(dom.container.hasAttribute('data-transitioning'), false);
@@ -151,99 +150,22 @@ test('createMissionGuidance persists until objective changes, cross-fades cleanl
   }
 });
 
-test('createMissionGuidance shifts smoothly above active subtitles with a 14px gap, avoids bouncing between consecutive lines, and ignores radio ON AIR status when no subtitle is visible', () => {
+test('the radio reminder disappears when playback stops and the notification layout is refreshed', () => {
   const dom = createFakeDom();
-  const styles = new Map();
-  dom.container.style = {
-    setProperty(k, v) { styles.set(k, v); },
-    getPropertyValue(k) { return styles.get(k) || ''; },
-  };
-  const viewportH = 900;
-  const restingBottom = viewportH - 28; // 872px (28px above bottom edge)
-  dom.container.getBoundingClientRect = () => {
-    const lift = Number.parseFloat(styles.get('--mission-guidance-lift') || '0') || 0;
-    return { top: restingBottom - lift - 24, bottom: restingBottom - lift, width: 220, height: 24 };
-  };
-
-  let activeSubtitle = null;
-  const fakeRoot = {
-    querySelectorAll() {
-      return activeSubtitle ? [activeSubtitle] : [];
-    },
-  };
-
   try {
-    const guidance = createMissionGuidance(dom.container, {
-      reduced: () => false,
-      observeRoot: fakeRoot,
-      returnDelayMs: 320,
-    });
-
-    // 1. Default resting state with no visible subtitle (even if radio is ON AIR): anchored at 0 lift (28px bottom).
-    guidance.update({ active: true, announcing: false, collectedCount: 0, fundPercent: 0 });
-    assert.equal(guidance.liftPx, 0);
-    assert.equal(styles.get('--mission-guidance-lift'), undefined);
-    assert.equal(dom.container.dataset.subtitleActive, 'false');
-
-    // 2. Single-line auctioneer/radio subtitle appears at bottom: 10px (height 35px -> top = 855px).
-    // Resting bottom is 872px; 14px above 855px is 841px -> exact lift = 31px.
-    activeSubtitle = {
-      hidden: false,
-      textContent: 'Bronze Head of an Oba.',
-      getBoundingClientRect: () => ({ top: 855, bottom: 890, width: 320, height: 35 }),
-    };
-    guidance.syncSubtitleOffset();
-    assert.equal(guidance.liftPx, 31, 'instruction should lift cleanly to leave a 14px gap above the subtitle');
-    assert.equal(styles.get('--mission-guidance-lift'), '31px');
-    assert.equal(dom.container.dataset.subtitleActive, 'true');
-
-    // 3. Consecutive dialogue line: brief unmount followed immediately by next subtitle does NOT dip back to 0.
-    activeSubtitle = null;
-    guidance.syncSubtitleOffset();
-    assert.equal(guidance.liftPx, 31, 'instruction must hold elevation briefly between consecutive subtitle lines');
-
-    // Next consecutive line has a 1px sub-pixel height variance -> suppressed to avoid jitter.
-    activeSubtitle = {
-      hidden: false,
-      textContent: 'Queen Idia Pendant Mask.',
-      getBoundingClientRect: () => ({ top: 854, bottom: 890, width: 340, height: 36 }),
-    };
-    guidance.syncSubtitleOffset();
-    assert.equal(guidance.liftPx, 31, 'minor sub-pixel variance between consecutive lines should not cause movement');
-
-    // Multi-line subtitle shifts smoothly higher to preserve the exact 14px gap.
-    activeSubtitle = {
-      hidden: false,
-      textContent: 'Ceremonial Bronze Plaque Depicting Palace Warriors.',
-      getBoundingClientRect: () => ({ top: 820, bottom: 890, width: 420, height: 70 }),
-    };
-    guidance.syncSubtitleOffset();
-    assert.equal(guidance.liftPx, 66, 'multi-line subtitle should maintain the 14px gap (872 - (820 - 14) = 66px)');
-    assert.equal(styles.get('--mission-guidance-lift'), '66px');
-
-    // 4. Subtitle disappears and stays gone -> returns smoothly to default lower anchor after continuity delay.
-    activeSubtitle = null;
-    guidance.syncSubtitleOffset();
-    assert.equal(guidance.liftPx, 66);
-    dom.flush();
-    assert.equal(guidance.liftPx, 0);
-    assert.equal(styles.get('--mission-guidance-lift'), '0px');
-    assert.equal(dom.container.dataset.subtitleActive, 'false');
-
-    // 5. Hidden or empty subtitle element does not shift the instruction.
-    activeSubtitle = {
-      hidden: true,
-      textContent: 'Hidden line',
-      getBoundingClientRect: () => ({ top: 855, bottom: 890, width: 320, height: 35 }),
-    };
-    guidance.syncSubtitleOffset();
-    assert.equal(guidance.liftPx, 0);
+    let layoutUpdates = 0;
+    const guidance = createMissionGuidance(dom.container, { onVisibilityChange: () => layoutUpdates++ });
+    guidance.update({ active: true, radioPlaying: true });
+    assert.equal(dom.container.hidden, false);
+    guidance.update({ active: true, radioPlaying: false });
+    assert.equal(dom.container.hidden, true);
+    assert.equal(layoutUpdates, 2);
   } finally {
     dom.restore();
   }
 });
 
-test('HUD CSS aligns mission guidance with bottom-right toolbar icons by default with smooth transform transition and independent subtitles, and stacks power-ups on center-right', () => {
+test('mission reminders share the top-left notification feed and subtitles retain the bottom edge', () => {
   const css = fs.readFileSync('app/one/episode-one.css', 'utf8');
   const subCss = fs.readFileSync('app/auctioneer/catalogue.module.css', 'utf8');
 
@@ -252,9 +174,12 @@ test('HUD CSS aligns mission guidance with bottom-right toolbar icons by default
   assert.match(css, /\.powerup-input-hint\s*\{/);
   assert.match(css, /\.powerup-tooltip\s*\{[^}]*right:\s*calc\(100%\s*\+\s*12px\);/s);
 
-  // Mission guidance aligned with bottom-right #controls-container icons (bottom: 12px, min-height: 36px), smooth 250ms transform lift, no box/panel
-  assert.match(css, /#mission-guidance\s*\{[^}]*--mission-guidance-lift:\s*0px;[^}]*position:\s*fixed;[^}]*left:\s*50%;[^}]*bottom:\s*calc\(12px[^;]+;[^}]*min-height:\s*36px;[^}]*display:\s*flex;[^}]*align-items:\s*center;[^}]*transform:\s*translate3d\(-50%,\s*calc\(var\(--mission-guidance-lift,\s*0px\)\s*\*\s*-1\),\s*0\);[^}]*border:\s*0;[^}]*background:\s*transparent;[^}]*box-shadow:\s*none;[^}]*transition:[^;]*transform\s+250ms/s);
-  assert.match(css, /\.mission-guidance-text\s*\{[^}]*color:\s*#f4e6d0;[^}]*text-shadow:/s);
+  const runtime = fs.readFileSync('public/episode-one.js', 'utf8');
+  const notifications = fs.readFileSync('public/episode-one/notifications.js', 'utf8');
+  assert.match(runtime, /createNotifications\(sceneRoot, .*guidanceElement\)/);
+  assert.match(notifications, /feed\.append\(reminder\)/);
+  assert.match(css, /\.game-notices\s*\{[^}]*left:[^;]+;[^}]*top:\s*0;/s);
+  assert.doesNotMatch(css, /#mission-guidance\s*\{[^}]*(?:bottom:|position:\s*fixed)/s);
   assert.match(css, /\.mission-guidance-key\s*\{[^}]*color:\s*#fed959;/s);
   assert.match(css, /\.episode-entry-scene\[data-intro-cinematic\] #mission-guidance/);
   assert.match(css, /\.episode-one\[data-bbl-cinematic="film"\] #mission-guidance/);

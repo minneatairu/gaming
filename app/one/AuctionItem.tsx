@@ -10,7 +10,6 @@ import catalogue from '../auctioneer/items.json';
 import { auctionPrice, pickup } from '../auctioneer/proceeds';
 import RestitutionRadioHud from './RestitutionRadioHud';
 import RestitutionFmPlayer, { type FmTrack } from './RestitutionFmPlayer';
-import { rememberBroadcast, type RadioAnnouncement } from './radioHistory';
 import { bronzeAnnouncementScript } from './restitutionFmScript';
 import type { RestitutionFmBroadcastDirector } from './restitutionFmBroadcastDirector';
 
@@ -25,7 +24,6 @@ export default function AuctionItem() {
     setRadioHost(document.getElementById('episode-stats'));
   }, []);
   const [index, setIndex] = useState(0);
-  const [broadcastHistory, setBroadcastHistory] = useState<RadioAnnouncement[]>([]);
   const [powerReaction, setPowerReaction] = useState<{ playing: boolean; analyser: AnalyserNode | null }>({ playing: false, analyser: null });
   const [nepaOutage, setNepaOutage] = useState(false);
   const [paused, setPaused] = useState(false);
@@ -50,10 +48,7 @@ export default function AuctionItem() {
     if (request) window.dispatchEvent(new CustomEvent('venus-tutorial-announcement-ended', { detail: request }));
   };
   const { player, setPlaying, playing, active, captions, loading, error, read, stop, analyser, muted } =
-    useAuctioneer(announcementEnded, { enableOutdoorPa: true, onBroadcast: id => {
-      const broadcast = catalogue.find(item => item.price_id === id);
-      if (broadcast) setBroadcastHistory(history => rememberBroadcast(history, { id, text: `${broadcast.object_name}.` }));
-    } });
+    useAuctioneer(announcementEnded, { enableOutdoorPa: true });
   const nepaResumeIdRef = useRef<string | null>(null);
   const activeRef = useRef(active);
   const pausedRef = useRef(paused);
@@ -382,6 +377,8 @@ export default function AuctionItem() {
         <p data-auction-caption="" className={s.subtitle} aria-live="polite">{item.object_name}.</p>
       )}
       <aside className="auction-item" data-tutorial-hud="auction"
+        data-radio-playing={playing && !paused && !nepaOutage && !gameOver}
+        data-radio-replay={fmEnabled && fmReplaying}
         data-announcing={playing && !nepaOutage && !inCupidPossession ? active : ''}
         data-current-id={fmEnabled ? '' : item?.price_id ?? ''}
         data-pickups={JSON.stringify(items.map(pickup))}
@@ -414,7 +411,7 @@ export default function AuctionItem() {
         {error && <p role="alert">{error}</p>}
       </aside>
       {radioHost && createPortal(<RestitutionRadioHud
-        announcements={broadcastHistory} analyser={powerReaction.analyser ?? analyser ?? null}
+        analyser={powerReaction.analyser ?? analyser ?? null}
         speaking={Boolean(((playing && !muted) || powerReaction.playing) && !nepaOutage && !paused && !gameOver)}
         offAir={nepaOutage} paused={paused || gameOver}
         renderFmControls={fmEnabled ? expanded => (
