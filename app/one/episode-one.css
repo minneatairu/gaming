@@ -3672,7 +3672,7 @@ body:has(#title-scene-settings[open]) .title-footer-links {
     z-index: 200;
     pointer-events: none;
     color: var(--auction-subtitle-yellow, #e0bf2a);
-    text-shadow: var(--venus-shadow);
+    text-shadow: none;
     width: max-content;
     max-width: min(80vw, 26rem);
     text-align: center;
