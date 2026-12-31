@@ -71,6 +71,9 @@ function createMockTHREE() {
     }
   }
 
+  class Vector4 {}
+  class Quaternion {}
+
   class Color {
     constructor(val = 0xffffff) {
       this.hex = 0xffffff;
@@ -288,7 +291,10 @@ function createMockTHREE() {
       return {
         name,
         attributes: attrs,
-        index: { count: 36 },
+        index: { count: 3, getX: i => i },
+        computeBoundingBox() {
+          this.boundingBox = { getCenter: v => v, getSize: v => v };
+        },
         getAttribute(k) { return attrs[k] || null; },
         setAttribute(k, v) { attrs[k] = v; },
       };
@@ -370,6 +376,8 @@ function createMockTHREE() {
   return {
     THREE: {
       Vector3,
+      Vector4,
+      Quaternion,
       Box3,
       Color,
       BufferAttribute,
@@ -569,7 +577,12 @@ test('Phase 4B.1 §1, §3, §4, §5: Shared GLB loading, skeleton-aware cloning,
   assert.equal(m3Body.geometry, venusBody.geometry, 'SB²-3 shares BufferGeometry with Venus');
   assert.notEqual(m2Body.skeleton.bones[0], m3Body.skeleton.bones[0], 'Independent cloned skeletons per member');
   assert.notEqual(m2Body.material, m3Body.material, 'Independent two-tone leopard materials per member');
-  assert.equal(m2Body.castShadow, false, 'Dynamic shadows disabled on lightweight NPC clones');
+  assert.equal(m2Body.castShadow, true, 'Members cast a shadow like Venus');
+  const gumOf = member => member._getFormsMap().get('B').model.children.find(c => c.name === 'Circle').material;
+  assert.notEqual(gumOf(m2), gumOf(m3), 'Each member blows her own bubble');
+  assert.match(gumOf(m2).customProgramCacheKey(), /^bubble-gum/, 'with the same gum finish as Venus');
+  assert.equal(m2.riding, false);
+  assert.doesNotThrow(() => ensemble.settleBangles(0.016));
 
   // Verify simultaneous walking animation advances every active member's mixer independently.
   ensemble.update(0.05);
@@ -632,7 +645,10 @@ test('Phase 4B.1 §1, §3, §4, §5: Shared GLB loading, skeleton-aware cloning,
   assert.equal(stats.assetStore.loadedMasters, 2);
   assert.ok(stats.uniqueGeometryCount <= 13, 'All 6 Biped clones share the exact same 7 geometries (+6 Q geometries)');
 
+  const gum = gumOf(m2);
   ensemble.dispose();
+  assert.equal(gum.disposed, true);
+  assert.equal(ensemble.disposed, true);
 });
 
 test('Phase 4B.1 §6–8: Benchmark report builder and episode-one / EpisodeEntry integration wiring', () => {

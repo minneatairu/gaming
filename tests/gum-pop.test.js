@@ -4,11 +4,12 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 
 const playerSource = fs.readFileSync('public/episode-one/idia-player.js', 'utf8');
+const gumSource = fs.readFileSync('public/episode-one/bubble-gum.js', 'utf8');
 
 function loadGumHelpers() {
-  const start = playerSource.indexOf('export function findGumBone');
+  const start = playerSource.indexOf('export function measureGumBubble');
   const end = playerSource.indexOf('// Chromium and Firefox');
-  const snippet = playerSource.slice(start, end).replace(/export\s+function/g, 'function');
+  const snippet = (gumSource.slice(gumSource.indexOf('export function findGumBone')) + playerSource.slice(start, end)).replace(/export\s+function/g, 'function');
   return new Function(`${snippet}; return { findGumBone, measureGumBubble, createIdleBubbleVariation };`)();
 }
 

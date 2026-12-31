@@ -52,7 +52,7 @@ import { createCupidFinishes, finishCupidMesh, chooseCupidColor, chooseOrangeCup
 import { createStylePreview } from '/episode-one/style-preview.js?v=orbit-hint-v1';
 import { createVenusStyle } from '/episode-one/venus-style.js?v=compact-panel-v2';
 import { createPlayerMenu } from '/episode-one/player-menu.js?v=unified-menu-v1';
-import { createIdiaPlayer, MODEL_URL, Q_MODEL_URL } from '/episode-one/idia-player.js?v=plain-light-v1';
+import { createIdiaPlayer, MODEL_URL, Q_MODEL_URL } from '/episode-one/idia-player.js?v=sisters-v1';
 import {
     createIdiaMetalGlints,
     cupidEarringMeshes,
@@ -62,7 +62,7 @@ import {
 import { createInteractionPromptController } from '/episode-one/interaction-prompts.js?v=phase-2b';
 import { createStarredBronzesStore, starIconSvg, resolveBronzeThumbnail } from '/episode-one/starred-bronzes.js?v=starred-bronzes-v1';
 import { sb2ColorPresets } from '/episode-one/sb2-presets.js?v=necklace-model002-v1';
-import { createSharedCharacterAssetStore, createSb2Ensemble } from '/episode-one/sb2-characters.js?v=soft-shadows-v1';
+import { createSharedCharacterAssetStore, createSb2Ensemble } from '/episode-one/sb2-characters.js?v=sisters-v1';
 import { createSb2PortraitCache } from '/episode-one/sb2-portraits.js?v=necklace-model002-v1';
 import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-model002-v1';
 
@@ -1092,7 +1092,9 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
                             camera,
                             isPointVisible: (from, point) => street.inspectionViewClear ? street.inspectionViewClear(from, point) : true,
                             glintsEnabled: () => settings.visuals && !settings.reduced,
+                            reducedMotion: () => settings.reduced,
                         });
+                        memberEnsembles.add(extractionRiderEnsemble);
                     } catch (error) {
                         console.error('Extraction motorcycle setup failed', error);
                         extractionMountFailed();
@@ -1391,6 +1393,8 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
         };
         const venusContactShadow = createContactDisc();
         const guardContactShadows = new Map();
+        // Every group of society members in the scene: the cast, and the pair on each extraction bike.
+        const memberEnsembles = new Set(), memberContactShadows = [];
         const updateCharacterContactShadows = (venusPos, lightOpacity) => {
             const enabled = Boolean(settings.shadows);
             contactShadowGroup.visible = enabled;
@@ -1435,6 +1439,23 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
                 disc.scale.set(size, 1, size);
                 disc.material.opacity = baseStrength * 0.85 * fade;
             }
+            let used = 0;
+            for (const ensemble of memberEnsembles) {
+                if (!ensemble.hasActiveMembers) continue;
+                for (const member of ensemble.getAllNpcMembers()) {
+                    if (!member.active || !member.root.visible || member.riding) continue;
+                    const pos = member.root.position, groundY = GROUND_LEVEL + street.elevation(pos);
+                    const fade = Math.exp(-Math.max(0, pos.y - groundY) * 0.11);
+                    if (fade <= 0.04) continue;
+                    const disc = memberContactShadows[used] ??= createContactDisc();
+                    used++;
+                    disc.visible = true;
+                    disc.position.set(pos.x, groundY + 0.07, pos.z);
+                    disc.scale.set(6.4, 1, 6.4);
+                    disc.material.opacity = baseStrength * fade;
+                }
+            }
+            for (let i = used; i < memberContactShadows.length; i++) memberContactShadows[i].visible = false;
         };
 
         // Controls
@@ -3210,6 +3231,10 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
             shadowPlane.position.set(shadowCenter?.x ?? 0, GROUND_LEVEL + 0.04, shadowCenter?.z ?? 0);
             perchShadow.update(keyLight.castShadow && shadowCenter ? idiaPlayer.shadowSurface : null,
                 idiaShadowFollow.offset, idiaPlayer.height);
+            for (const ensemble of memberEnsembles) {
+                if (ensemble.disposed) memberEnsembles.delete(ensemble);
+                else ensemble.settleBangles(isPaused || isInfoModalOpen() ? 0 : shadowFrameDt);
+            }
             updateCharacterContactShadows(shadowCenter ?? null, shadowLight?.opacity ?? shadowPlane.material.opacity);
             playBangles(idiaPlayer.settleBangles(isPaused || isInfoModalOpen() ? 0 : Math.min(.1, (renderStartedAt - (renderEpisodeFrame.lastAt || renderStartedAt)) / 1000)));
             const rosterPortrait = sceneRoot.classList.contains('cupid-roster-portrait');
@@ -3420,7 +3445,9 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
             camera,
             isPointVisible: (from, point) => street.inspectionViewClear ? street.inspectionViewClear(from, point) : true,
             glintsEnabled: () => settings.visuals && !settings.reduced,
+            reducedMotion: () => settings.reduced,
         });
+        memberEnsembles.add(sb2Ensemble);
         const sb2PortraitCache = createSb2PortraitCache({
             THREE,
             scene,

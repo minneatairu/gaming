@@ -9,6 +9,8 @@ import { createWalkFootsteps } from './walk-footsteps.js';
 //   - BBL transformation states ('B' pre-BBL biped vs 'Q' post-BBL quadruped)
 //   - skeletal accessory sockets & built-in accessory visibility controls
 
+import { createBangles } from './bangles.js?v=blue-signs-v1';
+import { finishBubbleGum, findGumBone } from './bubble-gum.js?v=sisters-v1';
 import { createHeadMask } from './idia-bodysuit.js?v=playable-head-finish';
 import {
   SB2_ACCESSORY_SLOTS,
@@ -345,7 +347,7 @@ function selectAnimationClips(animations, form) {
 /**
  * Prepares a single lightweight cloned form ('B' or 'Q') for an SB² member.
  * Clones ONLY the member's two-tone leopard material; shares geometry, textures,
- * silver accessory material, bubblegum material, and animation clips.
+ * silver accessory material, and animation clips. Gum and bangles move, so each member has her own.
  */
 function prepareMemberForm({
   THREE,
@@ -356,6 +358,7 @@ function prepareMemberForm({
   sharedMaterials,
   castShadow = false,
   receiveShadow = false,
+  reducedMotion = () => false,
 }) {
   const bounds = new THREE.Box3().setFromObject(model, true);
   const rawHeight = bounds.max.y - bounds.min.y;
@@ -390,6 +393,7 @@ function prepareMemberForm({
     return plainLeopardMat;
   };
 
+  let gum = null;
   model.traverseVisible(node => {
     if (!node.isMesh) return;
     node.castShadow = castShadow;
@@ -400,10 +404,10 @@ function prepareMemberForm({
       if (/mask/i.test(part.name)) return;
     }
 
-    // Bubblegum mesh on Biped form shares a single lightweight material across members.
     if (form === 'B' &&
         (node.name === 'Circle' || node.geometry?.name === 'Circle' || node.parent?.name === 'Circle')) {
-      node.material = sharedMaterials.bubblegum;
+      gum = finishBubbleGum(THREE, node, { still: reducedMotion });
+      gum.follow(findGumBone(node) ?? node);
       return;
     }
 
@@ -470,6 +474,15 @@ function prepareMemberForm({
       : prepareOther(node.material);
   });
 
+  // Loose rings take the place of the cuff the model carries, as they do on Venus.
+  const cuff = accessoryRig.builtInMeshes.get('bracelet');
+  const bangles = form === 'B' && cuff?.length ? createBangles({ THREE, model, material: sharedMaterials.silver }) : null;
+  if (bangles) {
+    bangles.mesh.castShadow = castShadow;
+    for (const part of cuff) part.visible = false;
+    accessoryRig.builtInMeshes.set('bracelet', [bangles.mesh]);
+  }
+
   const mixer = new THREE.AnimationMixer(model);
   const { walkClip, idleClip, hopClip } = selectAnimationClips(animations, form);
 
@@ -487,6 +500,8 @@ function prepareMemberForm({
     hop: hopClip ? mixer.clipAction(hopClip) : null,
     printMaterials: memberPrintMaterials,
     accessoryRig,
+    gum,
+    bangles,
     customAttachments: new Map(),
   };
 }
@@ -511,13 +526,14 @@ export function createSb2Ensemble({
   camera = null,
   isPointVisible = null,
   glintsEnabled = () => true,
+  reducedMotion = () => false,
 }) {
   const group = new THREE.Group();
   group.name = 'sb2-ensemble-root';
   group.visible = false;
   world.add(group);
 
-  // Single shared metallic + bubblegum materials across all four NPC instances.
+  // Single shared metallic material across all four NPC instances.
   const sharedSilver = new THREE.MeshStandardMaterial({
     color: '#d8dce2',
     envMap: silverEnvMap,
@@ -527,14 +543,8 @@ export function createSb2Ensemble({
     fog: false,
   });
   sharedSilver.defines = { ...sharedSilver.defines, SILVER_FINISH: '' };
-  const sharedBubblegum = new THREE.MeshStandardMaterial({
-    color: 0xff77bc,
-    roughness: 0.35,
-    fog: false,
-  });
   const sharedMaterials = {
     silver: sharedSilver,
-    bubblegum: sharedBubblegum,
   };
 
   // Pre-allocated scratch helpers (zero GC in per-frame update loop).
@@ -542,6 +552,7 @@ export function createSb2Ensemble({
   const _worldPos = new THREE.Vector3();
 
   const members = new Map();
+  let disposed = false;
 
   function createNpcMemberController(memberId) {
     const meta = SB2_MEMBER_BY_ID.get(memberId);
@@ -697,8 +708,9 @@ export function createSb2Ensemble({
             form: key,
             colors: getCurrentColors(),
             sharedMaterials,
-            castShadow: false,
+            castShadow: true,
             receiveShadow: false,
+            reducedMotion,
           });
           prepared.visual.visible = key === currentForm;
           root.add(prepared.visual);
@@ -1082,6 +1094,12 @@ export function createSb2Ensemble({
         }
       }
       updateJewelryGlints(dt, prepared);
+      if (!(dt > 0)) settleBangles(0); // Posed once for a still.
+    }
+
+    // Lets the rings fall where they will on her finished pose. They are silent: only Venus jingles.
+    function settleBangles(dt) {
+      if (active && root.visible) getActiveForm()?.bangles?.update(dt, reducedMotion());
     }
 
     function dispose() {
@@ -1090,6 +1108,8 @@ export function createSb2Ensemble({
       for (const prepared of forms.values()) {
         prepared.mixer.stopAllAction();
         for (const mat of prepared.printMaterials) mat.dispose?.();
+        prepared.gum?.material.dispose?.();
+        prepared.bangles?.dispose();
         prepared.visual.removeFromParent?.();
       }
       forms.clear();
@@ -1122,8 +1142,10 @@ export function createSb2Ensemble({
       getAccessoryManifest,
       getHeadWorldPosition,
       update,
+      settleBangles,
       dispose,
       get active() { return active; },
+      get riding() { return Boolean(restoreRidePose); },
       get bblForm() { return currentForm; },
       get transformed() { return currentForm === 'Q'; },
       get animation() { return currentAnim; },
@@ -1266,6 +1288,12 @@ export function createSb2Ensemble({
     }
   }
 
+  // Call when every pose is final, just before drawing.
+  function settleBangles(dt) {
+    if (!group.visible) return;
+    for (const member of members.values()) member.settleBangles(dt);
+  }
+
   function getActiveCount() {
     let count = 0;
     for (const member of members.values()) {
@@ -1321,12 +1349,12 @@ export function createSb2Ensemble({
   }
 
   function dispose() {
+    disposed = true;
     unsubscribePresets();
     for (const member of members.values()) member.dispose();
     members.clear();
     sharedSilver.dispose?.();
-    sharedBubblegum.dispose?.();
-    group.removeFromParent?.();
+      group.removeFromParent?.();
   }
 
   return {
@@ -1342,6 +1370,8 @@ export function createSb2Ensemble({
     setMemberColors: (id, updateObj) => colorRegistry.set(id, updateObj),
     resetColors: (id = null) => colorRegistry.reset(id),
     update,
+    settleBangles,
+    get disposed() { return disposed; },
     getActiveCount,
     getResourceStats,
     dispose,
