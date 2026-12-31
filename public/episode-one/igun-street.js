@@ -4599,61 +4599,37 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   function windowTrim(points, r = 0.016) {
     trimPath([...points, points[0]], r, '#171b1c');
   }
-  // Side mirrors in the manner of a lorry's: tall 9:16 panes in plain dark housings, big enough
-  // for Venus to see herself in. They hang low and tip down, since she stands well below them.
+  // Small round side mirrors: a domed shell, a chrome bezel and slightly convex glass.
   // Built apart from the bodywork so its curves never bend them and its roof outline never
-  // includes them. A bus keeps its larger one on the pavement side: opposite lanes pass too
-  // close for two.
-  const MIRROR_YAW = 0.2;
-  const KEKE_MIRROR = { x: 0.79, y: 1.33, z: -0.84, halfWidth: 0.165, halfHeight: 0.293, arms: [[0.49, 1.52, -0.79], [0.45, 1.17, -0.95]] };
+  // includes them.
+  const MIRROR_YAW = 0.16;
   const SIDE_MIRRORS = {
-    bus: {
-      pavement: { x: 1.2, y: 1.37, z: -1.42, halfWidth: 0.21, halfHeight: 0.373, arms: [[0.9, 1.6, -1.36], [0.92, 1.16, -1.36]] },
-      traffic: { x: 1.0, y: 1.4, z: -1.52, halfWidth: 0.152, halfHeight: 0.27, arms: [[0.82, 1.56, -1.4], [0.86, 1.24, -1.5]] },
-    },
-    keke: { pavement: KEKE_MIRROR, traffic: KEKE_MIRROR },
+    bus: { x: 1.03, y: 1.5, z: -1.57, radius: 0.135, depth: 0.078, arm: [[0.86, 1.47, -1.55], [1, 1.5, -1.6]] },
+    keke: { x: 0.72, y: 1.56, z: -0.9, radius: 0.105, depth: 0.064, arm: [[0.46, 1.48, -0.89], [0.68, 1.55, -0.95]] },
   };
   function* sideMirrors(type) {
-    const out = [], housing = '#252a2a', trim = '#343a3b', corner = 6, count = 4 * (corner + 1);
+    const out = [], count = 24, { x, y, z, radius, depth, arm } = SIDE_MIRRORS[type];
     for (const s of [-1, 1]) {
-      const { x, y, z, halfWidth, halfHeight, arms } = SIDE_MIRRORS[type][s < 0 ? 'pavement' : 'traffic'];
-      const yaw = -s * MIRROR_YAW, pitch = 0.3, depth = halfWidth * 0.34, round = halfWidth * 0.3;
-      // Local axes: across, up, and out of the glass toward the back of the vehicle.
-      const at = (a, b, c) => {
-        const u = b * Math.cos(pitch) - c * Math.sin(pitch), w = b * Math.sin(pitch) + c * Math.cos(pitch);
-        return [s * x + a * Math.cos(yaw) + w * Math.sin(yaw), y + u, z - a * Math.sin(yaw) + w * Math.cos(yaw)];
-      };
-      // A rounded rectangle, drawn in from the edge by `inset`.
-      const outline = inset => Array.from({ length: count }, (_, i) => {
-        const quarter = Math.floor(i / (corner + 1)), t = (quarter + (i % (corner + 1)) / corner) * PI / 2;
-        const r = Math.max(round * 0.2, round - inset * 0.6);
-        return [(quarter % 3 ? -1 : 1) * (halfWidth - inset - r) + r * Math.cos(t), (quarter < 2 ? 1 : -1) * (halfHeight - inset - r) + r * Math.sin(t)];
-      });
-      const ring = (inset, c) => outline(inset).map(([a, b]) => at(a, b, c));
-      const loft = (rings, color, material) => {
-        for (let k = 1; k < rings.length; k++) for (let i = 0; i < count; i++) {
-          const j = (i + 1) % count;
-          face([rings[k - 1][i], rings[k - 1][j], rings[k][j], rings[k][i]], color, material, null, out);
+      const yaw = -s * MIRROR_YAW;
+      const at = (a, b, c) => [s * x + a * Math.cos(yaw) + c * Math.sin(yaw), y + b, z - a * Math.sin(yaw) + c * Math.cos(yaw)];
+      const spot = (r, i) => [r * radius * Math.cos(i * 2 * PI / count), r * radius * Math.sin(i * 2 * PI / count)];
+      // Each profile runs outward or inward as [radius, depth] fractions.
+      const turn = (profile, color, material, uv = null) => {
+        for (let k = 1; k < profile.length; k++) for (let i = 0; i < count; i++) {
+          const [[r0, c0], [r1, c1]] = [profile[k - 1], profile[k]];
+          const cells = r0 ? [[r0, c0, i], [r0, c0, i + 1], [r1, c1, i + 1], [r1, c1, i]] : [[0, c0, 0], [r1, c1, i + 1], [r1, c1, i]];
+          if (uv) cells.reverse();
+          face(cells.map(([r, c, n]) => at(...spot(r, n), c * depth)), color, material, uv && cells.map(([r, , n]) => uv(...spot(r, n))), out);
         }
       };
-      // Moulded housing with a softly rounded back.
-      const back = [[0.5, 1], [0.24, 0.92], [0.07, 0.66], [0, 0.25], [0, 0]].map(([inset, c]) => ring(halfWidth * inset, -depth * c));
-      for (let i = 0; i < count; i++) face([at(0, 0, -depth), back[0][i], back[0][(i + 1) % count]], housing, 7, null, out);
-      loft(back, housing, 7);
-      const rim = halfWidth * 0.05;
-      loft([[0, 0], [0.15, 0.9], [0.7, 1], [1, 0.4]].map(([inset, c]) => ring(rim * inset, rim * c)), trim, 7);
-      // Gently domed glass. Texture coordinates above one mark it as the part that can show Venus.
-      const steps = 5, dome = k => rim * (0.4 + 0.8 * (1 - k * k)), edge = outline(rim);
-      const pane = (i, k) => at(edge[i % count][0] * k, edge[i % count][1] * k, dome(k));
-      const paneUv = (i, k) => [1.5 + edge[i % count][0] * k / halfWidth / 2, 1.5 + edge[i % count][1] * k / halfHeight / 2];
-      for (let i = 0; i < count; i++) for (let n = 0; n < steps; n++) {
-        const a = n / steps, b = (n + 1) / steps;
-        const cells = n ? [[i, a], [i, b], [i + 1, b], [i + 1, a]] : [[i, 0], [i, b], [i + 1, b]];
-        face(cells.map(q => pane(...q)), '#e2e8ec', 21, cells.map(q => paneUv(...q)), out);
-      }
-      // A pair of plain steel brackets.
-      for (const [k, [ax, ay, az]] of arms.entries())
-        rod([s * ax, ay, az], at(-s * halfWidth * 0.4, (k ? -1 : 1) * halfHeight * 0.5, -depth * 0.7), 0.012, darkSteel, out, 8);
+      turn([[0, -1], [0.42, -0.92], [0.78, -0.66], [0.98, -0.24], [1, 0]], '#252a2a', 7);
+      turn([[1, 0], [0.97, 0.16]], '#c2ccce', 6);
+      turn([[0.97, 0.16], [0.89, 0.16]], '#d6dfe2', 6);
+      turn([[0.89, 0.16], [0.89, 0.09]], '#9ea8ab', 6);
+      // Texture coordinates above one mark the glass as the part that can show Venus.
+      turn([[0, 0.145], [0.46, 0.128], [0.886, 0.09]], '#e2e8ec', 21,
+        (a, b) => [1.5 + a / radius / 1.8, 1.5 + b / radius / 1.8]);
+      rod([s * arm[0][0], ...arm[0].slice(1)], [s * arm[1][0], ...arm[1].slice(1)], 0.018, darkSteel, out, 8);
     }
     return yield* smoothVehicle(out);
   }
@@ -7501,14 +7477,14 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   function sideMirrorAt({ vehicle, side }, point = null) {
     const type = vehicle.type;
     if (!SIDE_MIRRORS[type]) return null;
-    const mirror = SIDE_MIRRORS[type][side < 0 ? 'pavement' : 'traffic'];
+    const mirror = SIDE_MIRRORS[type];
     const [x, y, z] = local([side * mirror.x, mirror.y, mirror.z], vehicle);
     const angle = vehicle.a - side * MIRROR_YAW;
     const nx = Math.sin(angle), nz = Math.cos(angle);
     const dx = point ? point.x / scale - x : 0, dz = point ? entranceZ - point.z / scale - z : 0;
     const distance = Math.hypot(dx, dz), front = distance ? (dx * nx + dz * nz) / distance : 1;
     return {
-      vehicle, side, distance, front, aspect: mirror.halfWidth / mirror.halfHeight,
+      vehicle, side, distance, front, aspect: 1,
       far: C(distance / MIRROR_RANGE, 0, 1),
       clarity: C((MIRROR_RANGE - distance) / 0.6, 0, 1) * C((front - 0.2) / 0.2, 0, 1),
       x: x * scale, y: groundLevel + y * scale, z: (entranceZ - z) * scale,
