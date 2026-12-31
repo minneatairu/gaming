@@ -33,6 +33,25 @@ export function hangBulb(face, anchor, seed, out) {
   part([[.026, DROP - .055], [.05, DROP - .015], [.06, DROP + .022], [.045, DROP + .058], [.002, DROP + .075]], 1);
   return [x, y - DROP, z];
 }
+// A small frosted globe fixed to a wall, in the same material as the bulbs but quite still.
+export function wallGlobe(face, [x, y, z], radius, out) {
+  const RINGS = 6, on = [1, 0];
+  const at = (r, i) => {
+    const down = r / RINGS * Math.PI, around = i / SIDES * Math.PI * 2;
+    return [x + Math.sin(down) * Math.cos(around) * radius, y + Math.cos(down) * radius, z + Math.sin(down) * Math.sin(around) * radius];
+  };
+  for (let r = 0; r < RINGS; r++) for (let i = 0; i < SIDES; i++) face([at(r, i), at(r, i + 1), at(r + 1, i + 1), at(r + 1, i)], [0, 0, 0], 0, [on, on, on, on], out);
+}
+// The soft light it gives its own doorway.
+export const wallLampLight = `if((architecture||plain)&&street>.001&&wallLamp.w>0.){
+ vec3 d=surface-wallLamp.xyz;float dd=dot(d,d);
+ if(dd<24.){
+  vec3 L=-d*inversesqrt(max(dd,.001));
+  float k=street*wallLamp.w*10.5/(dd+.9)*(1.-dd/24.)*(1.-smoothstep(.7,1.2,d.y)),nd=max(dot(nn,L),0.);
+  archDirect+=vec3(1.,.80,.52)*k*1.45*(.12+.88*nd);
+  if(plain)light+=vec3(1.,.80,.52)*k*.42*(.30+.70*nd);
+ }
+}`;
 // Which bulb is nearest to each quarter metre of either side of the street, as a tiny picture. A wall
 // looks up its own bulb here, so every awning lights its shopfront however many lamps are nearer.
 export const BULB_BINS = 512;

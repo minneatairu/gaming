@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { BULB_BINS, bulbLight, bulbSwing, bulbTable, hangBulb, swing } from '../public/episode-one/room-light.js';
+import { BULB_BINS, bulbLight, bulbSwing, bulbTable, hangBulb, swing, wallGlobe } from '../public/episode-one/room-light.js';
 
 const street = readFileSync(new URL('../public/episode-one/igun-street.js', import.meta.url), 'utf8');
 
@@ -39,4 +39,14 @@ test('every stretch of wall finds the nearest bulb on its own side', () => {
   near(at(-1, 9), 8.4, 3.1);
   near(at(-1, 16), 17.75, 2.9);
   near(at(1, 9), 40.5, 3);
+});
+
+test('the clinic has a still lamp by its door, whose light falls on people too', () => {
+  const faces = [];
+  wallGlobe((points, _color, _material, uv) => faces.push({ points, uv }), [7, 2.3, 99], .1, []);
+  for (const { points, uv } of faces) {
+    assert.ok(points.every(([x, y, z]) => Math.abs(Math.hypot(x - 7, y - 2.3, z - 99) - .1) < 1e-9));
+    assert.ok(uv.every(([glass, sway]) => glass === 1 && sway === 0));
+  }
+  assert.equal(street.match(/of warmLights\)/g).length, 3);
 });
