@@ -6,6 +6,15 @@ import { measureHipWidth, measureSeatPadding, reachableContact } from './surface
 // Visual pose only: the street player retains ownership of trajectory and contacts.
 const HAND_ROOM = .2; // Half a hand plus her cuff, as a fraction of thigh length.
 
+// Her sprint: full strides a second, and where an arm hangs through one of them. Angles are
+// from straight down, positive to the front.
+export const RUN_CADENCE = 1.5;
+export function armSwing(phase) {
+  const forward = -Math.cos(phase * Math.PI * 2), late = -Math.cos(phase * Math.PI * 2 - .5);
+  const upper = forward * .52 - .30;
+  return { upper, lower: upper + .92 + late * .26, wrist: .02 + late * .10, out: .14 - late * .10 };
+}
+
 export function createVenusJumpPose(THREE, root, visual, { random = Math.random } = {}) {
   const bones = new Map();
   visual.traverse(node => { if (node.isBone) bones.set(node.name.toLowerCase().replace(/[^a-z0-9]/g, '').replace(/^(mixamorig\d*|def|bip01)/, ''), node); });
@@ -171,59 +180,77 @@ export function createVenusJumpPose(THREE, root, visual, { random = Math.random 
     const legLength = c => local(c.thigh).distanceTo(local(c.shin)) + local(c.shin).distanceTo(local(c.foot));
     const stride = (legLength(chains[0]) + legLength(chains[1])) * .75;
     if (stride < .001) return false;
-    // World travel is scaled to the street and can be several times faster
-    // than the rig can cycle its legs. Keep the upper cadence human.
-    const advance = Math.min(distance / stride, delta * 1.95);
+    // World travel is scaled to the street and can be several times faster than the rig can cycle
+    // its legs. An unhurried cadence with long steps carries her; quick little steps look frantic.
+    const advance = Math.min(distance / stride, delta * RUN_CADENCE);
     const nextPhase = runPhase + advance;
     if (running && runBlend > .5 && advance < .5 && Math.floor(nextPhase * 2) !== Math.floor(runPhase * 2)) onStrike?.();
     runPhase = nextPhase % 1;
     // Both feet leave the ground briefly between steps.
-    const float = ((runPhase + .16) % .5) / .2;
-    runHop = float < 1 ? Math.sin(Math.PI * float) ** 2 * legLength(chains[0]) * .07 * runBlend : 0;
+    const stance = .34;
+    const float = ((runPhase + .5 - stance) % .5) / (.5 - stance);
+    runHop = float < 1 ? Math.sin(Math.PI * float) ** 2 * legLength(chains[0]) * .055 * runBlend : 0;
 
-    for (const bone of [chest, lowerSpine]) {
-      if (!bone) continue;
-      if (!saved.has(bone)) saved.set(bone, bone.quaternion.clone());
-      const axis = v().set(1, 0, 0).applyQuaternion(root.getWorldQuaternion(q()))
+    // Turns a bone about one of her own axes: x tips forward, y turns left, z tips to her right side down.
+    const turn = (bone, x, y, z, radians) => {
+      if (!bone) return;
+      if (!saved.has(bone) && bone !== hips) saved.set(bone, bone.quaternion.clone());
+      const axis = v().set(x, y, z).applyQuaternion(root.getWorldQuaternion(q()))
         .applyQuaternion(bone.parent.getWorldQuaternion(q()).invert());
-      bone.quaternion.premultiply(q().setFromAxisAngle(axis, .12 * runBlend));
+      bone.quaternion.premultiply(q().setFromAxisAngle(axis, radians * runBlend));
+      bone.updateMatrixWorld(true);
+    };
+    // She runs tall. The hips swing through with each leg, the shoulders answer them,
+    // and the head rides level above it all.
+    const sway = Math.cos(runPhase * Math.PI * 2);
+    if (hips) {
+      if (!savedHips) savedHips = hips.position.clone();
+      if (!hipsTurn) hipsTurn = hips.quaternion.clone();
+      turn(hips, 0, 1, 0, -sway * .12);
+      turn(hips, 0, 0, 1, Math.sin(runPhase * Math.PI * 2) * .055);
     }
-    if (chest) {
-      // Shoulders turn against the hips, following the arms.
-      const axis = v().set(0, 1, 0).applyQuaternion(root.getWorldQuaternion(q()))
-        .applyQuaternion(chest.parent.getWorldQuaternion(q()).invert());
-      chest.quaternion.premultiply(q().setFromAxisAngle(axis, Math.cos(runPhase * Math.PI * 2) * .13 * runBlend));
-    }
+    turn(lowerSpine, 1, 0, 0, .035);
+    turn(lowerSpine, 0, 0, 1, -Math.sin(runPhase * Math.PI * 2) * .05);
+    turn(chest, 1, 0, 0, .025);
+    turn(chest, 0, 1, 0, sway * .21);
+    turn(head, 1, 0, 0, -.04);
+    turn(head, 0, 1, 0, -sway * .09);
+    root.updateMatrixWorld(true);
 
-    // Let the supporting leg lengthen while the other heel folds back,
-    // then drive the knee up and through for the next contact.
-    const stance = .38;
+    // The leg is long under her, the heel folds up behind, and the knee comes through low.
+    const middle = hips ? local(hips).x : (local(chains[0].thigh).x + local(chains[1].thigh).x) / 2;
     chains.forEach((c, i) => {
-      const phase = (runPhase + i * .5) % 1;
+      const phase = (runPhase + i * .5) % 1, side = i ? -1 : 1;
       const swing = clamp01((phase - stance) / (1 - stance));
       const flow = swing * swing * (3 - 2 * swing);
       const leg = legLength(c);
-      const travel = (phase < stance ? .42 - phase / stance : flow - .58) * leg * 1.02;
-      const recovery = Math.sin(Math.PI * swing ** .78) ** 2;
-      const lift = recovery * .44 * leg;
+      const travel = (phase < stance ? .43 - .90 * phase / stance : .90 * flow - .47) * leg;
+      const fold = Math.sin(Math.PI * swing ** .66) ** 2;
       const target = local(c.thigh);
-      target.y -= .9 * leg - lift;
+      // Each foot lands almost on one line, as in her walk.
+      target.x += (middle + side * leg * .035 - target.x) * .8;
+      target.y -= (.955 - fold * .36) * leg;
       target.z += travel;
       // Push off the toe, then level the shoe before it lands.
-      const toe = clamp01((phase - stance * .55) / (stance * .45)) * (1 - smooth01(swing, .45, .95));
-      const shoe = q().setFromAxisAngle(v().set(1, 0, 0).applyQuaternion(root.getWorldQuaternion(q())), toe * .85)
+      const toe = clamp01((phase - stance * .5) / (stance * .5)) * (1 - smooth01(swing, .4, .95));
+      const shoe = q().setFromAxisAngle(v().set(1, 0, 0).applyQuaternion(root.getWorldQuaternion(q())), toe * .75)
         .multiply(c.foot.getWorldQuaternion(q()));
-      for (const bone of [c.thigh, c.shin, c.foot, c.arm, c.forearm]) {
+      for (const bone of [c.thigh, c.shin, c.foot, c.arm, c.forearm, c.hand]) {
         if (bone && !saved.has(bone)) saved.set(bone, bone.quaternion.clone());
       }
-      reachPoint(c.thigh, c.shin, c.foot, target, v().set(0, 0, 1), runBlend);
+      reachPoint(c.thigh, c.shin, c.foot, target, v().set(side * -.04, 0, 1), runBlend);
       root.updateMatrixWorld(true);
       c.foot.quaternion.slerp(c.foot.parent.getWorldQuaternion(q()).invert().multiply(shoe), runBlend);
 
-      const armSwing = -Math.cos(phase * Math.PI * 2);
-      const side = i ? -1 : 1;
-      aim(c.arm, c.forearm, v().set(side * .16, -1, armSwing * .85 - .12), runBlend);
-      aim(c.forearm, c.hand, v().set(side * -.06, -.12 + armSwing * .62, .9), runBlend);
+      // Arms swing loosely from the shoulder, opposite the legs. The elbow opens as the hand
+      // drifts back past the hip and closes a little as it comes up in front.
+      const arm = armSwing(phase);
+      aim(c.arm, c.forearm, v().set(side * .20, -Math.cos(arm.upper), Math.sin(arm.upper)), runBlend);
+      root.updateMatrixWorld(true);
+      aim(c.forearm, c.hand, v().set(side * arm.out, -Math.cos(arm.lower), Math.sin(arm.lower)), runBlend);
+      root.updateMatrixWorld(true);
+      // A soft wrist trailing the arm.
+      if (c.finger) aim(c.hand, c.finger, v().set(side * arm.out, -Math.cos(arm.lower - arm.wrist), Math.sin(arm.lower - arm.wrist)), runBlend * .75);
     });
     return true;
   }
