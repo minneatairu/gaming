@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createGlare, createSway, glareOf, roadStreaks } from '../public/episode-one/glare.js';
+import { createGlare, glareOf, roadStreaks } from '../public/episode-one/glare.js';
 
 const view = { cam: { x: 0, y: 1.5, z: 0, yaw: 0, pitch: 0 }, right: [1, 0, 0], up: [0, 1, 0], delta: 1 / 60, level: 1 };
 const lamp = (id, z, extra = {}) => ({ id, p: [0, 3, z], k: 0, w: 1, d: [0, 0], c: [1, .8, .4], ...extra });
@@ -14,7 +14,7 @@ test('every light smears at the same tilt', () => {
   const quads = setup()([lamp('a', 10), lamp('b', 30, { k: 2, d: [0, -1] }), lamp('c', 20, { k: 4 })]);
   // Headlamp bursts are square and turned their own way; only the long streaks share the tilt.
   const tilts = quads.filter(({ points: [a, b, c] }) => Math.hypot(b[0] - a[0], b[1] - a[1]) > 2 * Math.hypot(c[0] - b[0], c[1] - b[1])).map(({ points: [a, b] }) => Math.atan2(b[1] - a[1], b[0] - a[0]));
-  assert.equal(tilts.length, 4);
+  assert.equal(tilts.length, 3);
   for (const tilt of tilts) assert.ok(Math.abs(tilt - tilts[0]) < 1e-9);
 });
 
@@ -47,7 +47,7 @@ test('a hidden light fades out, a dead one has no glare, and the setting turns i
   open = true;
   assert.equal(run([lamp('b', 12, { w: 0 }), lamp('c', -12)]).length, 0);
   assert.equal(run([lamp('d', 12)], { level: 0 }).length, 0);
-  assert.ok(run(Array.from({ length: 200 }, (_, i) => lamp(`n${i}`, 10 + i * .2))).length <= 44 * 5);
+  assert.ok(run(Array.from({ length: 200 }, (_, i) => lamp(`n${i}`, 10 + i * .2))).length <= 44 * 4);
 });
 
 test('road streaks run in line with the eye, short of the light, and only for lights in view', () => {
@@ -74,36 +74,11 @@ test('turning the glare off leaves the road its reflections', () => {
   assert.equal(update.lit.length, 1);
 });
 
-test('the flares sway together with walking and turning, and settle when she stops', () => {
-  const sway = createSway(), cam = { x: 0, z: 0, yaw: 0 }, dt = 1 / 60;
-  const go = (seconds, speed, turn = 0) => {
-    const from = sway.phase, leans = [];
-    for (let i = 0; i < seconds * 60; i++) { cam.z += speed * dt; cam.yaw += turn * dt; sway.update(cam, dt); leans.push(sway.lean); }
-    return { rate: (sway.phase - from) / seconds / Math.PI / 2, leans };
-  };
-  const still = go(3, 0).rate, calm = sway.energy, walk = go(3, 2.4).rate, lively = sway.energy, run = go(3, 5).rate;
-  assert.ok(still < walk && walk < run && run < 1.5, 'quicker with speed, never a flicker');
-  assert.ok(lively > calm * 1.8);
-  const { leans } = go(1, 0, 2);
-  assert.ok(Math.max(...leans) > .1 && Math.max(...leans) < .5);
-  go(3, 0);
-  assert.ok(Math.abs(sway.lean) < .005 && sway.energy < lively);
-  const { phase, energy } = sway;
-  cam.x += 40; cam.yaw += 2; sway.update(cam, dt);
-  assert.ok(sway.phase - phase < .03 && sway.energy <= energy + .01 && Math.abs(sway.lean) < .01, 'a camera cut is not a step');
-});
-
-test('walking past a lamp moves its rays, but not under reduced motion', () => {
-  const spread = delta => {
-    const run = setup(), at = i => ({ cam: { ...view.cam, z: i * .1 }, delta });
-    const angles = i => run([lamp('a', 12, { p: [4, 3, 12] })], at(i)).map(({ points: [a, b] }) => Math.atan2(b[1] - a[1], b[0] - a[0]));
-    const first = angles(0);
-    let latest;
-    for (let i = 1; i < 60; i++) latest = angles(i);
-    const moved = latest.map((angle, i) => Math.abs(angle - first[i]));
-    assert.ok(Math.abs(latest[0] - latest[2]) < 1e-9, 'the streak and its rays turn as one flare');
-    return moved[0];
-  };
-  assert.ok(spread(1 / 30) > .1);
-  assert.ok(spread(0) < 1e-9);
+test('a flare holds its angle as she walks by, and only reaches or shrinks', () => {
+  const run = setup(), shapes = z => run([lamp('a', 14, { p: [4, 3, 14] })], { cam: { ...view.cam, z } })
+    .map(({ points: [a, b] }) => [Math.atan2(b[1] - a[1], b[0] - a[0]), Math.hypot(b[0] - a[0], b[1] - a[1])]);
+  const from = shapes(0), to = shapes(3), again = shapes(3);
+  assert.ok(from.length === 4 && to.every(([angle], i) => Math.abs(angle - from[i][0]) < 1e-9));
+  assert.ok(to.some(([, size], i) => Math.abs(size - from[i][1]) > .01));
+  assert.deepEqual(again, to, 'standing still, it is still');
 });
