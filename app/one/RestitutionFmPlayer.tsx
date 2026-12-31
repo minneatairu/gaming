@@ -26,6 +26,7 @@ export default function RestitutionFmPlayer({
 }: Props) {
   const [historyOpen, setHistoryOpen] = useState(false);
   const [volumeOpen, setVolumeOpen] = useState(false);
+  const [expanded, setExpanded] = useState(false);
   const [level, setLevel] = useState(100);
   const lastAudible = useRef(100);
   const selected = tracks.find(track => track.id === selectedId) ?? tracks[0];
@@ -56,6 +57,7 @@ export default function RestitutionFmPlayer({
   const stopInput = (event: SyntheticEvent) => event.stopPropagation();
   return <aside id="restitution-radio-hud" className="restitution-radio-hud fm-player"
     data-broadcast={offAir ? 'off-air' : playing ? 'speaking' : 'silent'}
+    data-expanded={expanded}
     aria-label="Restitution FM player" onPointerDown={stopInput} onPointerUp={stopInput}
     onClick={event => {
       event.stopPropagation();
@@ -63,18 +65,29 @@ export default function RestitutionFmPlayer({
         (event.target.closest('button') as HTMLButtonElement).blur();
     }} onDoubleClick={stopInput} onWheel={stopInput}
     onKeyDown={event => {
-      if (event.key === 'Escape') { event.stopPropagation(); setHistoryOpen(false); setVolumeOpen(false); }
+      if (event.key === 'Escape' && expanded) {
+        event.stopPropagation(); setExpanded(false); setHistoryOpen(false); setVolumeOpen(false);
+      }
       if (event.target instanceof HTMLButtonElement && [' ', 'Enter'].includes(event.key)) event.stopPropagation();
       if (event.target instanceof HTMLInputElement &&
           ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) event.stopPropagation();
     }}>
-    <div className="fm-player-top">
-      <span className="fm-player-brand" aria-label="Restitution FM"><svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.5"><circle cx="10" cy="12" r="1.5" fill="currentColor" /><path d="M6 8a6 6 0 0 0 0 8m8-8a6 6 0 0 1 0 8M3 5a10 10 0 0 0 0 13m14-13a10 10 0 0 1 0 13" /></svg> Restitution FM</span>
-      {replaying && <span className="fm-player-mode">REPLAY</span>}
+    <button type="button" className="fm-player-toggle" aria-expanded={expanded}
+      aria-controls={expanded ? 'fm-player-expanded' : undefined} aria-label={`${expanded ? 'Collapse' : 'Expand'} Restitution FM player`}
+      onClick={() => {
+        if (expanded) { setHistoryOpen(false); setVolumeOpen(false); }
+        setExpanded(!expanded);
+      }}>
+      <span className="fm-player-brand"><svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.5"><circle cx="10" cy="12" r="1.5" fill="currentColor" /><path d="M6 8a6 6 0 0 0 0 8m8-8a6 6 0 0 1 0 8M3 5a10 10 0 0 0 0 13m14-13a10 10 0 0 1 0 13" /></svg> Restitution FM</span>
+      <span className="fm-player-toggle-state" data-new={newLive}>{offAir ? 'OFF AIR' : replaying ? 'REPLAY' : '● LIVE'}</span>
+      <span aria-hidden="true" className="fm-player-chevron">{expanded ? '⌄' : '⌃'}</span>
+    </button>
+    {expanded && <div id="fm-player-expanded" className="fm-player-expanded">
+    {replaying && <div className="fm-player-top">
+      <span className="fm-player-mode">REPLAY</span>
       <button type="button" className="fm-player-live" data-new={newLive}
-        aria-label={replaying ? 'Return to live broadcast' : 'Live broadcast'}
-        onClick={onLive}>{offAir ? 'OFF AIR' : replaying ? '↪ LIVE' : '● LIVE'}</button>
-    </div>
+        aria-label="Return to live broadcast" onClick={onLive}>↪ LIVE</button>
+    </div>}
     <strong className="fm-player-title" title={selected?.title} aria-live="polite">
       {selected?.title ?? 'Awaiting broadcast'}
     </strong>
@@ -112,6 +125,7 @@ export default function RestitutionFmPlayer({
         <span className="fm-player-history-title">{track.title}</span>
         {track.collected && <span aria-label="Collected">✓</span>}
       </button>) : <span className="fm-player-empty">No announcements yet</span>}
+    </div>}
     </div>}
   </aside>;
 }
