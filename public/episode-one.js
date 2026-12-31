@@ -19,7 +19,7 @@ import { createCupidEncirclement } from '/episode-one/cupid-encirclement.js?v=cl
 import { createCupidEncirclementAudio } from '/episode-one/cupid-encirclement-audio.js?v=solo-bark-v1';
 import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js?v=powered-intro-v1';
 import { createStreetAudio } from '/episode-one/street-audio.js';
-import { publishRestitutionPaPose } from '/episode-one/restitution-pa-audio.js?v=restitution-pa-v1';
+import { publishRestitutionPaPose } from '/episode-one/restitution-pa-audio.js?v=radio-static-v1';
 import { createIgunStreet } from '/episode-one/igun-street.js?v=surface-sit-v1';
 import { attachMinimapCartography, computeWaypointEdgeIndicator } from '/episode-one/minimap-cartography.js?v=expanded-spaces-v1';
 import { createTacticalMap } from '/episode-one/tactical-map.js?v=bronze-circles-v1';
@@ -1713,6 +1713,19 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
         const _paListenerPos = { x: 0, y: 0, z: 0 };
         const _paForwardVec = new THREE.Vector3();
         const _paListenerForward = { x: 0, y: 0, z: -1 };
+        let restitutionPaActive = false;
+        function restitutionPaAudible() {
+            return sceneEntry.isConnected &&
+                sceneEntry.getAttribute('aria-hidden') !== 'true' &&
+                !streetBlackout &&
+                !gameOver &&
+                !isPaused &&
+                !document.hidden &&
+                !isInfoModalOpen() &&
+                !introCinematic?.active &&
+                !bblCinematic?.active &&
+                !sb2DevPreview?.active;
+        }
         function syncRestitutionPaAudio(forceInactive = false) {
             if (!restitutionPaSpeakers.length) return;
             const venusPos = idiaPlayer?.visibleModel?.position ?? null;
@@ -1733,15 +1746,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
                 _paListenerForward.x = 0;
                 _paListenerForward.z = -1;
             }
-            const active = !forceInactive &&
-                !streetBlackout &&
-                !gameOver &&
-                !isPaused &&
-                !document.hidden &&
-                !isInfoModalOpen() &&
-                !introCinematic?.active &&
-                !bblCinematic?.active &&
-                !sb2DevPreview?.active;
+            const active = restitutionPaActive = !forceInactive && restitutionPaAudible();
             publishRestitutionPaPose({
                 active,
                 blackout: streetBlackout,
@@ -2426,6 +2431,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
             if (pausePlayBtn) pausePlayBtn.title = isPaused ? 'Play scene' : 'Pause scene';
 
             if (isPaused) {
+                syncRestitutionPaAudio(true);
                 window.dispatchEvent(new Event('venus-pause'));
                 videosPlayingBeforePause = [...document.querySelectorAll('video')].filter(video => !video.paused);
                 videosPlayingBeforePause.forEach(video => video.pause());
@@ -5184,6 +5190,8 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
 
         function animate() {
             requestAnimationFrame(animate);
+            // Paused and finished scenes return early below, so silence the station's static here.
+            if (restitutionPaActive && !restitutionPaAudible()) syncRestitutionPaAudio(true);
             if (gameOver) {
                 denialCinematic?.finish();
                 clock.getDelta();

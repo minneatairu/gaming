@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { readPreferences, volume } from '../../public/episode-one/preferences';
-import { createRestitutionPaGraph } from '../../public/episode-one/restitution-pa-audio';
+import { createRestitutionPaGraph, getRestitutionPaBridge } from '../../public/episode-one/restitution-pa-audio';
 import { createRadioTone, TUNE_IN_SECONDS } from '../../public/episode-one/radio-tone';
 
 interface AudioAnalyserGraph {
@@ -120,6 +120,8 @@ function ensureAudioGraph(
         audio.addEventListener('playing', () => radio.start());
         // A finished clip pauses too; only that case gets the sign-off static.
         audio.addEventListener('pause', () => radio.stop({ signOff: audio.ended }));
+        // Unloading a clip can swallow its pause event.
+        audio.addEventListener('emptied', () => radio.stop());
         syncRadioTone(radio, audio);
       }
       paGraph = createRestitutionPaGraph(ctx, source, analyser, tone);
@@ -168,6 +170,21 @@ export function useAuctioneer(onEnd?: () => void, options?: UseAuctioneerOptions
       window.removeEventListener('pointerdown', unlock);
       window.removeEventListener('keydown', unlock);
     };
+  }, [enableOutdoorPa]);
+
+  useEffect(() => {
+    if (!enableOutdoorPa) return;
+    // The station's background static starts with gameplay, before any announcement.
+    const listeners = getRestitutionPaBridge().listeners as Set<(state: { active: boolean }) => void>;
+    const openStation = (state: { active: boolean }) => {
+      const audio = player.current;
+      const ctx = audio && elementContexts.get(audio);
+      if (!state.active || !audio || ctx?.state !== 'running') return;
+      listeners.delete(openStation);
+      ensureAudioGraph(audio, ctx, true);
+    };
+    listeners.add(openStation);
+    return () => { listeners.delete(openStation); };
   }, [enableOutdoorPa]);
 
   useEffect(() => {
@@ -311,13 +328,9 @@ export function useAuctioneer(onEnd?: () => void, options?: UseAuctioneerOptions
         audio.currentTime = Math.min(request.resumeAt || 0, Number.isFinite(audio.duration) ? audio.duration : Infinity);
       }, { once: true, signal });
       audio.src = url;
-      if (graph?.tone?.enabled && level > 0) {
-        // Let the static land before the first word instead of over it.
-        graph.tone.tuneIn();
-        await new Promise(resolve => window.setTimeout(resolve, TUNE_IN_SECONDS * 1000));
-        if (signal.aborted) return;
-      }
-      if (request.fm && request.canPlay && !request.canPlay()) {
+      // Hold the broadcast while the game is paused or the power is out.
+      const airtime = async () => {
+        if (!request.fm || !request.canPlay || request.canPlay()) return;
         await new Promise<void>(resolve => {
           const resume = () => window.setTimeout(() => {
             if (request.canPlay?.()) { cleanup(); resolve(); }
@@ -332,6 +345,15 @@ export function useAuctioneer(onEnd?: () => void, options?: UseAuctioneerOptions
           window.addEventListener('venus-power-change', resume);
           signal.addEventListener('abort', () => { cleanup(); resolve(); }, { once: true });
         });
+      };
+      await airtime();
+      if (signal.aborted) return;
+      if (graph?.tone?.enabled && level > 0) {
+        // Let the connection static land before the first word instead of over it.
+        graph.tone.tuneIn();
+        await new Promise(resolve => window.setTimeout(resolve, TUNE_IN_SECONDS * 1000));
+        if (signal.aborted) return;
+        await airtime();
       }
       if (signal.aborted) return;
       await audio.play();

@@ -76,3 +76,25 @@ test('muting or disabling the effect starts no static', () => {
 test('browsers without the needed Web Audio nodes keep the plain voice', () => {
   assert.equal(createRadioTone({}), null);
 });
+
+test('background static runs through gameplay and stops for blackouts and pauses', t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const ctx = fakeContext();
+  const tone = createRadioTone(ctx, { random: seeded() });
+  const quietAfter = (...state) => { tone.follow(...state); t.mock.timers.tick(2000); return ctx.live.size === 0; };
+  assert.equal(quietAfter(1, false, true), false, 'on while nobody is speaking');
+  tone.start();
+  tone.stop({ signOff: true });
+  t.mock.timers.tick(2000);
+  assert.ok(ctx.live.size > 0, 'still on after an announcement');
+  assert.equal(quietAfter(0, true, false), true, 'a blackout gives a break');
+  tone.tuneIn();
+  assert.equal(ctx.live.size, 0, 'nothing connects without power');
+  assert.equal(quietAfter(1, false, true), false, 'back with the power');
+  assert.equal(quietAfter(1, false, false), true, 'silent while paused');
+  tone.follow(1, false, true);
+  tone.setLevel(0);
+  t.mock.timers.tick(2000);
+  assert.equal(ctx.live.size, 0, 'muting Restitution FM mutes it');
+  assert.equal(ctx.buffers, 2);
+});
