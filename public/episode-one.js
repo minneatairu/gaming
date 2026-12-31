@@ -20,8 +20,8 @@ import { createCupidEncirclementAudio } from '/episode-one/cupid-encirclement-au
 import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js?v=powered-intro-v1';
 import { createStreetAudio } from '/episode-one/street-audio.js';
 import { publishRestitutionPaPose } from '/episode-one/restitution-pa-audio.js?v=restitution-pa-v1';
-import { createIgunStreet } from '/episode-one/igun-street.js?v=vehicle-damage-v1';
-import { attachMinimapCartography, computeWaypointEdgeIndicator } from '/episode-one/minimap-cartography.js?v=font-restored-v1';
+import { createIgunStreet } from '/episode-one/igun-street.js?v=full-3d-traversal-v1';
+import { attachMinimapCartography, computeWaypointEdgeIndicator } from '/episode-one/minimap-cartography.js?v=expanded-spaces-v1';
 import { createTacticalMap } from '/episode-one/tactical-map.js?v=bronze-circles-v1';
 import { createHeelClick } from '/episode-one/heel-click.js?v=surface-foley-v1';
 import { createCastLighting } from '/episode-one/cast-lighting.js';
@@ -44,8 +44,7 @@ import { createCupidFinishes, finishCupidMesh, chooseCupidColor, chooseOrangeCup
 import { createStylePreview } from '/episode-one/style-preview.js?v=orbit-hint-v1';
 import { createVenusStyle } from '/episode-one/venus-style.js?v=compact-panel-v2';
 import { createPlayerMenu } from '/episode-one/player-menu.js?v=unified-menu-v1';
-import { createIdiaPlayer, MODEL_URL, Q_MODEL_URL } from '/episode-one/idia-player.js?v=vehicle-damage-v1';
-import { createCharacterVocalExertion } from '/episode-one/character-vocal-exertion.js?v=venus-vocals-synth-v1';
+import { createIdiaPlayer, MODEL_URL, Q_MODEL_URL } from '/episode-one/idia-player.js?v=full-3d-traversal-v1';
 import {
     createIdiaMetalGlints,
     cupidEarringMeshes,
@@ -66,16 +65,6 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
         import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 
         const settings = readPreferences();
-        const venusVocal = createCharacterVocalExertion({
-            getContext: () => audioCtx,
-            getOutput: () => masterGainNode,
-            getVolume: () => 0.7,
-        });
-        window.addEventListener('venus-pause', () => venusVocal.stop());
-        window.addEventListener('venus-game-over', () => venusVocal.stop());
-        window.addEventListener('venus-info-modal-open', () => venusVocal.stop());
-        document.addEventListener('visibilitychange', () => { if (document.hidden) venusVocal.stop(); });
-        window.addEventListener('pagehide', () => venusVocal.dispose(), { once: true });
         const rimStrength = { value: settings.visuals ? 1 : 0 };
 
         const introReplay = document.getElementById('intro-replay');
@@ -425,11 +414,9 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
         let sb2DevPreview = null;
         let exploring = false;
         let wrongItemTimer;
-        const targetPanel = document.getElementById('auction-targets');
         const chanceIndicator = document.getElementById('auction-chances');
         const selectionWarning = document.getElementById('auction-selection-warning');
         const gameOverDialog = document.getElementById('auction-game-over');
-        const targetRows = new Map();
 
         const chanceFlashTimers = new WeakMap();
 
@@ -474,16 +461,6 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
             latestAnnouncedBronzeId = null;
             const fmEnabled = sceneEntry.dataset.restitutionFm === 'on';
             auctionChances = createAuctionChances(auctionLots, JSON.parse(auctionPanel.dataset.eligibleIds || '[]'), { progressive: fmEnabled });
-            const list = targetPanel.querySelector('ol');
-            list.replaceChildren();
-            targetRows.clear();
-            for (const lot of auctionChances.valid) {
-                const item = document.createElement('li');
-                item.textContent = lot.name;
-                list.append(item);
-                targetRows.set(lot.id, item);
-            }
-            targetPanel.hidden = sceneEntry.dataset.restitutionFm === 'on';
         }
 
         window.addEventListener('venus-fm-announced', event => {
@@ -499,7 +476,6 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
             latestAnnouncedBronzeId = null;
             if (enabled) auctionChances.lockAll();
             else auctionChances.unlockAll();
-            targetPanel.hidden = enabled;
             updateFundPickups?.setValidIds?.(auctionChances.unlockedIds());
         });
         function maybeAdvanceAuctionRound() {
@@ -640,18 +616,6 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
                 clearWaypointNearWorldPoint(removed.position);
             }
 
-            const row = targetRows.get(ballId);
-            if (row && lot) {
-                row.dataset.cupidCollected = '';
-                row.setAttribute('aria-label', `${lot.name}, in CUPID possession`);
-                if (!row.querySelector('.auction-target-status')) {
-                    const status = document.createElement('span');
-                    status.className = 'auction-target-status';
-                    status.textContent = '— In CUPID possession';
-                    row.append(status);
-                }
-            }
-
             cupidRingAudio.stop();
             devBalanceStats.objectsCollectedByCupids += 1;
             logDevBalanceTelemetry('cupid-collected');
@@ -712,9 +676,6 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
                 if (latestAnnouncedBronzeId === lot.id) latestAnnouncedBronzeId = null;
                 encirclement?.onItemCollected(guards, lot.id);
                 removeStarredBronzeById(lot.id);
-                const item = targetRows.get(lot.id);
-                item.dataset.collected = '';
-                item.setAttribute('aria-label', lot.name + ', collected');
                 if (isHighValueRB2(lot)) {
                     highValueExtraction.collect(lot);
                     ensureMovingHandover().holdBronze(lot.id, bronzeInstance);
@@ -1422,7 +1383,9 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
                 const groundY = GROUND_LEVEL + street.elevation(venusPos);
                 const trafficH = venusPos.y > groundY + 6 ? street.cinematicTrafficHeight(venusPos, 0.45) : 0;
                 const roofY = trafficH > 0 ? GROUND_LEVEL + trafficH : groundY;
-                const supportY = roofY <= venusPos.y + 1.5 ? Math.max(groundY, roofY) : groundY;
+                const playerSupportY = Number.isFinite(idiaPlayer.supportElevation) ? idiaPlayer.supportElevation : groundY;
+                const candidateY = Math.max(groundY, roofY <= venusPos.y + 1.5 ? roofY : groundY, playerSupportY <= venusPos.y + 1.5 ? playerSupportY : groundY);
+                const supportY = candidateY;
                 const lift = Math.max(0, venusPos.y - supportY);
                 const footScale = (idiaPlayer.variant === 'Q' ? 8.2 : 6.4) * (1 + Math.min(lift, 16) * 0.035);
                 const fade = Math.exp(-lift * 0.11);
@@ -1705,7 +1668,6 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
             return node;
         }
         function stopSceneAudioNodes() {
-            venusVocal.stop();
             if (extractionEngine) {
                 extractionEngine.motor.stop(); extractionEngine.exhaust.stop();
                 extractionEngine.motor.disconnect(); extractionEngine.exhaust.disconnect();
@@ -1730,7 +1692,6 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
         function applyEffectsVolume() {
             globalVolume = volume(settings, 'effects');
             if (masterGainNode) masterGainNode.gain.value = performanceNoticeTimeout === null ? globalVolume : 0;
-            venusVocal.syncVolume();
         }
 
         let playPowerAudio;
@@ -3233,7 +3194,6 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
         }
 
         const venusThreatContext = { guards, encircled: false, harassing: false, enabled: false };
-        let venusWasSitting = false;
         idiaPlayer = createIdiaPlayer({
             contacts,
             style: venusStyle,
@@ -3259,7 +3219,6 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
                 return venusThreatContext;
             },
             onRelocate: () => {
-                venusWasSitting = false;
                 cupidRingAudio.stop();
                 encirclement.reset(guards);
             },
@@ -3276,13 +3235,6 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
             onGumSound: playGum,
             onGameplayAction: action => {
                 tutorial.observe(action);
-                const seatAction = action.sitting !== venusWasSitting
-                    ? (action.sitting ? 'sit' : 'stand') : null;
-                venusWasSitting = action.sitting;
-                const vocalAction = action.landed ? 'landing' : action.jumped ? 'jump' : seatAction;
-                if (vocalAction && sceneEntry.isConnected && !gameOver && !isPaused && !document.hidden &&
-                    !isInfoModalOpen() && !introCinematic?.active && !bblCinematic?.active && !sb2DevPreview?.active &&
-                    !idiaPlayer?.presenting) venusVocal.play(vocalAction);
             },
             onTutorialSkip: () => sceneRoot.querySelector('#skip-gameplay-tutorial')?.click(),
             onInputDevice: mode => { gameplayInputMode = mode; tutorial.setInputMode(mode); },

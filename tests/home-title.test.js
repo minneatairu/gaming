@@ -55,6 +55,7 @@ const playerUsernameModule = load('app/one/PlayerUsername.tsx', { './username': 
 const auctionImports = {
   '@/components/GameButton': gameButton,
   '@/components/GameMenu': gameMenu,
+  '@/components/venus-scene/GameSettings': { default: () => null },
   '@/components/venus-scene/HowToPlayModal': howToPlayModal,
   '@/components/venus-scene/SceneInfoModal': sceneInfoModal,
   '@/lib/sisterhood': sisterhoodModule,
@@ -86,12 +87,20 @@ const auctionImports = {
     '../auctioneer/proceeds': load('app/auctioneer/proceeds.ts', {}),
     '../auctioneer/useAuctioneer': {}, '../auctioneer/catalogue.module.css': {},
     './radioHistory': load('app/one/radioHistory.ts', {}),
+    './RestitutionFmPlayer': { default: () => null },
+    './restitutionFmScript': load('app/one/restitutionFmScript.ts', {}),
     './RestitutionRadioHud': load('app/one/RestitutionRadioHud.tsx', { './radioHistory': load('app/one/radioHistory.ts', {}), '../../public/episode-one/preferences': preferencesModule }),
   }),
   './PlayerUsername': playerUsernameModule,
   './username': usernameModule,
   './UsernameCreation': load('app/one/UsernameCreation.tsx', { './username': usernameModule }),
   './restitutionFmBronzeSelection': { createRestitutionFmBronzeSelection: () => ({ eligible: [], ineligible: [] }) },
+  './restitutionFmBroadcastDirector': load('app/one/restitutionFmBroadcastDirector.ts', {
+    './restitutionFmBronzeSelection': load('app/one/restitutionFmBronzeSelection.ts', {
+      '../auctioneer/items.json': { default: require('../app/auctioneer/items.json') },
+      './funding': load('app/one/funding.ts', {}),
+    }),
+  }),
   '../auctioneer/items.json': { default: require('../app/auctioneer/items.json') },
 };
 
@@ -186,7 +195,7 @@ test('loading screen displays only a smooth blinking LOADING... label centered i
 
   const html = renderToStaticMarkup(React.createElement(LoadingScreen));
   assert.match(html, /class="loading-screen"/);
-  assert.match(html, /class="loading-bar-slot"[^>]*><span class="loading-label">LOADING<\/span><\/div>/);
+  assert.match(html, /class="loading-bar-slot"[^>]*><span class="loading-label">Starting The Home Leopards<\/span><\/div>/);
   assert.doesNotMatch(html, /LOADING\.\.\.|loading-slides|loading-slide|loading-scrim|loading-tip|loading-spinner|loading-brand-logo|<img|<svg|role="progressbar"/);
 
   // The loading label fades only after the continuous runway has exited.
@@ -196,7 +205,7 @@ test('loading screen displays only a smooth blinking LOADING... label centered i
   assert.match(css, /animation:\s*loading-fade-in 300ms ease-out both/);
   assert.doesNotMatch(css, /\.episode-entry\[data-loading="true"\]::before/);
   assert.match(css, /\.loading-bar-slot\s*\{[^}]*inset:\s*auto 0 0 0;[^}]*height:\s*var\(--bbl-letterbox-height,\s*9%\);[^}]*display:\s*flex;[^}]*align-items:\s*center;[^}]*justify-content:\s*center;/s);
-  assert.match(css, /\.loading-label\s*\{[^}]*color:\s*#faf4e8;[^}]*font-size:\s*clamp\(0\.85rem,\s*min\(1\.45vw,\s*2\.2dvh\),\s*1\.15rem\);[^}]*font-weight:\s*900;[^}]*letter-spacing:\s*0\.26em;[^}]*text-transform:\s*uppercase;/s);
+  assert.match(css, /\.loading-label\s*\{[^}]*color:\s*#faf4e8;[^}]*font-size:\s*clamp\(0\.85rem,\s*min\(1\.45vw,\s*2\.2dvh\),\s*1\.15rem\);[^}]*font-weight:\s*900;[^}]*letter-spacing:\s*0\.08em;[^}]*text-transform:\s*none;/s);
   assert.match(css, /@keyframes loading-text-blink\s*\{\s*0%,\s*100%\s*\{\s*opacity:\s*0\.96;\s*\}\s*50%\s*\{\s*opacity:\s*0\.24;\s*\}\s*\}/);
   assert.match(css, /\.loading-screen:not\(\[data-reduced\]\) \.loading-label\s*\{\s*animation:\s*loading-text-blink 2\.6s ease-in-out infinite;\s*\}/);
 });
@@ -506,7 +515,7 @@ test('Play launches the in-engine cinematic, Skip lands on freestanding FUND/HOL
   );
   const loadingHtml = renderToStaticMarkup(loadingSection);
   assert.match(loadingHtml, /class="loading-screen"/);
-  assert.match(loadingHtml, /class="loading-bar-slot"[^>]*><span class="loading-label">LOADING<\/span><\/div>/);
+  assert.match(loadingHtml, /class="loading-bar-slot"[^>]*><span class="loading-label">Starting The Home Leopards<\/span><\/div>/);
   assert.doesNotMatch(loadingHtml, /LOADING\.\.\.|loading-brand-logo|loading-slides|loading-tip|loading-spinner|Bookmark Benin Bronzes|role="progressbar"/);
 
   // Even when assets finish early (fast device), the loading screen remains visible until the 2.5s minimum elapses.

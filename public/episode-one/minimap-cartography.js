@@ -376,7 +376,7 @@ export function drawMinimapCartography(ctx, geometry, width, height, options = {
       if (detailed) {
         ctx.save();
         // Subtle roof ridge / veranda strip facing the street for architectural legibility.
-        const verandaW = Math.min(box.w * 0.3, Math.max(2, (house.verandaDepth || 1.2) * (width / (bounds.east - bounds.west))));
+        const verandaW = Math.min(box.w * 0.52, Math.max(2, (house.verandaDepth || 1.2) * (width / (bounds.east - bounds.west))));
         const streetEdgeX = house.side < 0 ? box.x + box.w - verandaW : box.x;
         ctx.fillStyle = house.isClinic ? 'rgba(255, 224, 238, 0.22)' : 'rgba(229, 217, 202, 0.06)';
         if (!house.isRestitutionFm) ctx.fillRect(streetEdgeX, box.y, verandaW, box.h);

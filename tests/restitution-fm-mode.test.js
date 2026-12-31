@@ -57,3 +57,36 @@ test('FM is off by default and the new speech endpoint is requested only in FM r
   assert.match(audio, /request\.fm\s*\? await fetch\('\/api\/restitution-fm-speech'/);
   assert.match(audio, /: await fetch\('\/api\/auctioneer\?id='/);
 });
+
+test('Restitution FM controls render as toggle switches and vocal exertion Web Audio is removed', () => {
+  const css = fs.readFileSync('app/one/episode-one.css', 'utf8');
+  const runtime = fs.readFileSync('public/episode-one.js', 'utf8');
+  assert.match(css, /\.scene-fm-toggle input\[role="switch"\]\s*\{[^}]*appearance:\s*none;[^}]*border-radius:\s*999px;/s);
+  assert.match(css, /:is\(#scene-settings,\s*#title-scene-settings\)\s*\[role=switch\]\s*\{[^}]*appearance:\s*none;/s);
+  assert.doesNotMatch(runtime, /character-vocal-exertion|createCharacterVocalExertion|venusVocal/);
+  assert.equal(fs.existsSync('public/episode-one/character-vocal-exertion.js'), false);
+});
+
+test('Restitution FM audio controls expand smoothly below the Restitution FM row at minimap width with matching borderless styling', () => {
+  const css = fs.readFileSync('app/one/episode-one.css', 'utf8');
+  const radioHud = fs.readFileSync('app/one/RestitutionRadioHud.tsx', 'utf8');
+  const fmPlayer = fs.readFileSync('app/one/RestitutionFmPlayer.tsx', 'utf8');
+  const auctionItem = fs.readFileSync('app/one/AuctionItem.tsx', 'utf8');
+  assert.match(radioHud, /<span className="radio-wordmark" data-tutorial-hud="radio">Restitution FM<\/span>/);
+  assert.doesNotMatch(radioHud, /Auctioneer · FM off|Auctioneer, FM off|Auctioneer FM/);
+  assert.match(auctionItem, /createPortal\(<RestitutionRadioHud[\s\S]*renderFmControls=\{fmEnabled \?/);
+  assert.doesNotMatch(fmPlayer, /id="restitution-radio-hud"|OFF AIR|● LIVE/);
+  assert.match(css, /\.radio-expanded-wrap\s*\{[^}]*display:\s*grid;[^}]*grid-template-rows:\s*0fr;[^}]*width:\s*100%;/s);
+  assert.match(css, /\.radio-expanded-wrap\[data-open="true"\]\s*\{[^}]*grid-template-rows:\s*1fr;/s);
+  assert.match(css, /\.fm-player-panel\s*\{[^}]*width:\s*100%;[^}]*border:\s*0;[^}]*background:\s*transparent;[^}]*box-shadow:\s*none;/s);
+  assert.doesNotMatch(css, /#restitution-radio-hud\.fm-player|\.fm-player-expanded\s*\{[^}]*220px/s);
+});
+
+test('the Valid auction items sidebar list is not rendered on the front end', () => {
+  const markup = fs.readFileSync('app/one/EpisodeExperience.tsx', 'utf8');
+  const css = fs.readFileSync('app/one/episode-one.css', 'utf8');
+  const runtime = fs.readFileSync('public/episode-one.js', 'utf8');
+  assert.doesNotMatch(markup, /id="auction-targets"|Valid auction items/);
+  assert.doesNotMatch(css, /#auction-targets/);
+  assert.doesNotMatch(runtime, /getElementById\('auction-targets'\)/);
+});

@@ -1,10 +1,18 @@
 import { drawIgunPlate, IGUN_BUS_RED, IGUN_PLATE_ASPECT } from './igun-vehicle-style.js';
-import { architectureScale } from './architecture-scale.js';
+import { architectureScale } from './architecture-scale.js?v=expanded-spaces-v1';
 import { placeRearParking } from './rear-parking.js';
 import { createCupidTraffic } from './cupid-traffic.js?v=horn-yield-v1';
-import { createStreetPlayer } from './street-player.js?v=vehicle-damage-v1';
+import { createStreetPlayer } from './street-player.js?v=full-3d-traversal-v1';
 import { createStreetNavigation } from './street-navigation.js?v=veranda-routing-v1';
 import { selectRandomizedBronzeDisplays, toPickupTuple } from './bronze-display-randomizer.js?v=cardinal-bronzes-v1';
+import {
+  HEEL_IMPRINT_ATLAS_SIZE,
+  buildVehicleDamageGeometry,
+  getRoofBounds,
+  paintHeelImprintAtlas,
+  recordVehicleImprint,
+  worldDirectionToVehicleLocal,
+} from './vehicle-heel-imprints.js?v=heel-imprints-v1';
 
 const TICKER_GRID_ROWS = 13;
 const TICKER_BORDER_CELLS = 2;
@@ -414,7 +422,7 @@ if(mode==5){vec2 q=uv*2.-1.;float a=c.r>.5?pow(max(0.,1.-dot(q,q)),1.65):(1.-smo
  vec3 signCol=board+emit/(vec3(1.)+emit*.28);
  gl_FragColor=vec4(min(signCol,vec3(1.))*vis,1.);return;
 }if(mode==12){vec3 normal=normalize(n);vec3 illumination=vec3(.30+.55*amb);for(int i=0;i<${N};i++){vec4 l=lamps[i];if(l.w<=0.||directions[i].z>1.5)continue;vec3 d=l.xyz-surface;float dd=dot(d,d);float facing=max(dot(normal,d)*inversesqrt(max(dd,.001)),0.);illumination+=vec3(1.,.86,.68)*l.w*(.14+.86*facing)*3.2/(dd+3.);}
- vec3 photo=texture2D(image,uv).rgb;gl_FragColor=vec4(photo*min(illumination,vec3(1.0))*vis,1.);return;}if(mode==1||mode==11){vec4 t=texture2D(image,uv);if(t.a<.05)discard;float decalLight=mode==11?mix(.90+.10*amb,.48,blackout):mix(1.,.28,blackout);gl_FragColor=vec4(t.rgb*decalLight*vis,t.a);return;}vec3 V=normalize(eye-surface),nn=normalize(n);if(dot(nn,V)<0.)nn=-nn;vec3 R=reflect(-V,nn),light=vec3(.18,.20,.28)+vec3(.58,.58,.64)*amb,spec=vec3(0.),extra=vec3(0.);bool headLens=c.a>.5&&c.a<1.5;bool tailLens=c.a>=1.5&&c.a<2.5;bool paint=c.a>3.5&&c.a<4.5;bool mirrorGlass=mode==0&&c.a>18.5&&c.a<19.5;bool sideMirror=mode==0&&c.a>20.5&&c.a<21.5;bool glass=(c.a>4.5&&c.a<5.5)||mirrorGlass||sideMirror;bool metal=c.a>5.5&&c.a<6.5;bool rubber=c.a>6.5&&c.a<7.5;bool cloth=c.a>7.5&&c.a<8.5;bool masonry=mode==0&&c.a>8.5&&c.a<9.5;bool agedRoof=mode==0&&c.a>9.5&&c.a<10.5;bool paintedWood=mode==0&&c.a>11.5&&c.a<12.5;bool oldMetal=mode==0&&c.a>12.5&&c.a<13.5;bool raisedLetter=mode==0&&c.a>13.5&&c.a<14.5;bool ghanaBag=mode==0&&c.a>17.5&&c.a<18.5;bool cargo=mode==0&&((c.a>14.5&&c.a<15.5)||ghanaBag);bool architecture=masonry||agedRoof||paintedWood||oldMetal||raisedLetter||mode==3;vec3 archDirect=vec3(0.),archSpec=vec3(0.),paintDirect=vec3(0.),enamelSpec=vec3(0.),carGround=vec3(0.),carRoadSpec=vec3(0.);float ground=1.-smoothstep(.015,.07,surface.y);for(int i=0;i<${N};i++){vec4 l=lamps[i],a=directions[i];if(l.w<=0.)continue;vec3 d=surface-l.xyz;float dd=dot(d,d);bool isHead=a.z>=1.5&&a.z<2.5;if(dd>(isHead?576.:225.))continue;vec3 tc;float k,pool=0.;if(a.z<.5){float downCos=-d.y*inversesqrt(max(dd,.001));float hood=smoothstep(-.04,.34,downCos);tc=vec3(1.,.74,.38);k=l.w*16.5/(dd+4.4)*max(0.,1.-dd/160.)*mix(.24,1.,hood);}else if(a.z<1.5){tc=vec3(1.,.79,.49);k=l.w*7.8/(dd+1.2)*max(0.,1.-dd/32.)*(1.-smoothstep(2.62,3.05,surface.y));}else if(a.z>3.5){float hemi=smoothstep(-.45,.30,dot(d.xz,a.xy)*inversesqrt(max(dot(d.xz,d.xz),.01)));tc=a.z<4.5?vec3(.24,1.,.78):a.z<5.5?vec3(1.,.24,.14):a.z<6.5?vec3(1.,.76,.22):vec3(1.,.32,.74);k=l.w*4.8/(dd+1.4)*max(0.,1.-dd/42.)*(.22+.78*hemi);}
+ vec3 photo=texture2D(image,uv).rgb;gl_FragColor=vec4(photo*min(illumination,vec3(1.0))*vis,1.);return;}if(mode==1||mode==11){vec4 t=texture2D(image,uv);if(t.a<.05)discard;float decalLight=mode==11?mix(.90+.10*amb,.48,blackout):mix(1.,.28,blackout);gl_FragColor=vec4(t.rgb*decalLight*vis,t.a);return;}if(mode==20){vec4 t=texture2D(image,uv);float a=t.a*c.a*vis;if(a<.004)discard;vec3 Vd=normalize(eye-surface),Nd=normalize(n);if(dot(Nd,Vd)<0.)Nd=-Nd;vec3 illum=vec3(.20,.22,.30)+vec3(.58,.58,.64)*amb;vec3 metalSpec=vec3(0.);for(int i=0;i<${N};i++){vec4 l=lamps[i];if(l.w<=0.||directions[i].z>3.5)continue;vec3 dl=l.xyz-surface;float dd=dot(dl,dl);if(dd>225.)continue;vec3 Ld=dl*inversesqrt(max(dd,.001));float nd=max(dot(Nd,Ld),0.);vec3 tc=directions[i].z<1.5?vec3(1.,.76,.42):vec3(1.,.88,.66);float k=l.w*10.5/(dd+3.6)*max(0.,1.-dd/196.);illum+=tc*k*(.22+.78*nd);vec3 Bd=normalize(Ld+Vd);metalSpec+=tc*k*pow(max(dot(Nd,Bd),0.),26.)*nd;}illum=illum/(vec3(1.)+.20*illum);float luma=dot(t.rgb,vec3(.299,.587,.114));float bareMetal=smoothstep(.48,.82,luma);float fresnel=.12+.42*pow(1.-clamp(dot(Nd,Vd),0.,1.),3.);vec3 col=t.rgb*c.rgb*illum+bareMetal*(metalSpec/(vec3(1.)+metalSpec)*.55+vec3(.22,.23,.25)*fresnel*(.45+.55*amb));gl_FragColor=vec4(clamp(col,0.,1.),clamp(a,0.,1.));return;}vec3 V=normalize(eye-surface),nn=normalize(n);if(dot(nn,V)<0.)nn=-nn;vec3 R=reflect(-V,nn),light=vec3(.18,.20,.28)+vec3(.58,.58,.64)*amb,spec=vec3(0.),extra=vec3(0.);bool headLens=c.a>.5&&c.a<1.5;bool tailLens=c.a>=1.5&&c.a<2.5;bool paint=c.a>3.5&&c.a<4.5;bool mirrorGlass=mode==0&&c.a>18.5&&c.a<19.5;bool sideMirror=mode==0&&c.a>20.5&&c.a<21.5;bool glass=(c.a>4.5&&c.a<5.5)||mirrorGlass||sideMirror;bool metal=c.a>5.5&&c.a<6.5;bool rubber=c.a>6.5&&c.a<7.5;bool cloth=c.a>7.5&&c.a<8.5;bool masonry=mode==0&&c.a>8.5&&c.a<9.5;bool agedRoof=mode==0&&c.a>9.5&&c.a<10.5;bool paintedWood=mode==0&&c.a>11.5&&c.a<12.5;bool oldMetal=mode==0&&c.a>12.5&&c.a<13.5;bool raisedLetter=mode==0&&c.a>13.5&&c.a<14.5;bool ghanaBag=mode==0&&c.a>17.5&&c.a<18.5;bool cargo=mode==0&&((c.a>14.5&&c.a<15.5)||ghanaBag);bool architecture=masonry||agedRoof||paintedWood||oldMetal||raisedLetter||mode==3;vec3 archDirect=vec3(0.),archSpec=vec3(0.),paintDirect=vec3(0.),enamelSpec=vec3(0.),carGround=vec3(0.),carRoadSpec=vec3(0.);float ground=1.-smoothstep(.015,.07,surface.y);for(int i=0;i<${N};i++){vec4 l=lamps[i],a=directions[i];if(l.w<=0.)continue;vec3 d=surface-l.xyz;float dd=dot(d,d);bool isHead=a.z>=1.5&&a.z<2.5;if(dd>(isHead?576.:225.))continue;vec3 tc;float k,pool=0.;if(a.z<.5){float downCos=-d.y*inversesqrt(max(dd,.001));float hood=smoothstep(-.04,.34,downCos);tc=vec3(1.,.74,.38);k=l.w*16.5/(dd+4.4)*max(0.,1.-dd/160.)*mix(.24,1.,hood);}else if(a.z<1.5){tc=vec3(1.,.79,.49);k=l.w*7.8/(dd+1.2)*max(0.,1.-dd/32.)*(1.-smoothstep(2.62,3.05,surface.y));}else if(a.z>3.5){float hemi=smoothstep(-.45,.30,dot(d.xz,a.xy)*inversesqrt(max(dot(d.xz,d.xz),.01)));tc=a.z<4.5?vec3(.24,1.,.78):a.z<5.5?vec3(1.,.24,.14):a.z<6.5?vec3(1.,.76,.22):vec3(1.,.32,.74);k=l.w*4.8/(dd+1.4)*max(0.,1.-dd/42.)*(.22+.78*hemi);}
 else{float f=dot(d.xz,a.xy),s=dot(d.xz,vec2(-a.y,a.x)),fwd=smoothstep(-.06,.48,f);bool head=isHead;if(head){float latAng=abs(s)/max(f+.55,.55);float vOff=(d.y+.085*max(f,0.))/max(f+.70,.70);float coreCone=smoothstep(.34,.06,latAng)*smoothstep(.24,.02,abs(vOff))*smoothstep(.17,-.03,vOff);float spillCone=smoothstep(.74,.16,latAng)*smoothstep(.46,.04,abs(vOff))*smoothstep(.30,.02,vOff);float distFade=max(0.,1.-dd/576.);float beam=fwd*distFade*(coreCone*1.20+spillCone*.48);tc=mix(vec3(1.,.86,.58),vec3(1.,.96,.84),clamp(coreCone,0.,1.));k=l.w*16.5/(dd+3.0)*beam;float w=.62+max(f,0.)*.20,q=(f-3.6)/4.2;pool=exp(-s*s/(w*w)-q*q)*fwd*distFade*l.w*ground*.45;}else{float latAng=abs(s)/max(f+.65,.65);float rearCone=fwd*smoothstep(1.15,.22,latAng)*max(0.,1.-dd/64.);tc=vec3(1.,.10,.035);k=l.w*2.6/(dd+1.1)*rearCone;float w=.58+max(f,0.)*.26,q=(f-1.05)/1.55;pool=exp(-s*s/(w*w)-q*q)*rearCone*l.w*ground*.28;}carGround+=tc*(pool+k*ground*.22);}light+=tc*(k+pool);extra+=tc*pool*.1;vec3 L=-d*inversesqrt(max(dd,.001)),B=L+V;B*=inversesqrt(max(dot(B,B),.001));if(a.z>=1.5&&a.z<=3.5&&ground>.01){carRoadSpec+=tc*(pool*.6+k*.18)*pow(max(dot(nn,B),0.),isHead?15.:10.)*ground;}if(architecture||cargo){float nd=max(dot(nn,L),0.);archDirect+=tc*k*(.12+.88*nd);if(agedRoof||oldMetal||raisedLetter)archSpec+=tc*k*pow(max(dot(nn,B),0.),agedRoof?15.:25.)*nd;}if(paint){float nd=max(dot(nn,L),0.);float nh=max(dot(nn,B),0.);paintDirect+=tc*k*(.19+.81*nd);enamelSpec+=tc*k*nd*(.64*pow(nh,mix(9.,32.,gloss))+.36*pow(nh,mix(22.,88.,gloss)));}
 if(glass||metal||tailLens||headLens||mode==4)spec+=tc*k*2.7*pow(max(dot(nn,B),0.),mix(9.,68.,gloss))*max(dot(nn,L),0.);}vec3 colr=base*light+extra;if(architecture){
  // A world-anchored, mipmapped material map supplies plaster pores, patches and streaks.
@@ -1241,8 +1249,8 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       rail = shade(c, 0.98),
       panel = shade(c, 0.72),
       joinery = index % 3 === 0 ? '#532B37' : GREEN,
-      two = h > 5.25,
-      split = two ? h * 0.51 : h,
+      two = h > 5.85,
+      split = two ? Math.max(architecture.verandaSplitMin, h * 0.52) : h,
       base = 0.19,
       top = h - 0.15;
     H.veranda = {
@@ -1270,16 +1278,16 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       let t = n / 4294967296;
       return t < 0.4 ? 'two' : t < 0.77 ? 'three' : 'full';
     }
-    const bays = Math.max(2, Math.round((d - 0.4) / 2.35)),
+    const bays = architecture.verandaBays(d),
       start = z - d / 2 + 0.18,
       end = z + d / 2 - 0.18,
       spacing = (end - start) / bays,
       colX = front + side * 0.2;
     const clinicDoor = H === clinic ? {
       z: start + (index % bays + 0.5) * spacing,
-      width: Math.min(2.45, spacing - 0.36),
-      height: Math.min(3.3, (two ? split : top) - 0.12),
-      depth: Math.min(2.55, w - depth - 0.12),
+      width: Math.min(2.65, spacing - 0.32),
+      height: Math.min(3.38, (two ? split : top) - 0.12),
+      depth: Math.min(2.65, w - depth - 0.12),
     } : null;
 
     let rearStart = data.length;
@@ -1319,11 +1327,11 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     // Side return walls shelter the veranda; open street elevation remains recessed.
     // Ground-level side passages join the veranda to the space between shops.
     // Keep masonry piers and the original upper return wall above the opening.
-    const passageTop = Math.min(h - .3, Math.max(1.8, architecture.height * 2.4));
+    const passageTop = Math.min(two ? split - 0.14 : h - 0.3, architecture.passageHeight);
     for (let end of [-1, 1]) {
       const endZ = z + end * (d / 2 - .095);
-      box(front + side * .15, .265, endZ, .3, passageTop - .265, .19, c);
-      box(recess - side * .15, .265, endZ, .3, passageTop - .265, .19, c);
+      box(front + side * .11, .265, endZ, .22, passageTop - .265, .19, c);
+      box(recess - side * .11, .265, endZ, .22, passageTop - .265, .19, c);
       box((front + recess) / 2, passageTop, endZ, depth, h - passageTop, .19, c);
     }
     let stories = two
@@ -1362,7 +1370,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
           wallX = recess - side * 0.024,
           door = level === 0 && j === index % bays,
           ww = Math.min(spacing * 0.68, door ? 1.0 : 1.24),
-          wh = Math.min(openingH - (door ? 0.22 : 0.36), door ? 2.0 : 1.08),
+          wh = Math.min(openingH - (door ? 0.22 : 0.36), door ? 2.18 : 1.08),
           wy = door ? low : low + Math.min(0.92, openingH - wh - 0.18);
         if (clinicDoor && door) continue;
         box(wallX, wy - 0.055, zz, 0.075, wh + 0.11, ww + 0.12, trim);
@@ -1448,6 +1456,9 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   const walls = ['#B3935E', '#A97772', '#B6A38B', '#728D80', '#864958', '#B89B62', '#557D70'],
     roofs = ['#394E47', '#68544C', '#633D48', '#4B6860', '#6E6450'];
   for (let i = 0; i < 669; i++) random(); // Distinct local seeds: the two sides never share a repeating damage sequence.
+  const STALL_OUTER_X = 6.02;
+  const STALL_DEPTH = 2.12;
+  const STALL_CENTER_X = STALL_OUTER_X + STALL_DEPTH * 0.5;
   function canopyShape(s, index) {
     let state =
       (Math.imul(Math.round(s.z * 1000), 2654435761) ^
@@ -1485,7 +1496,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     s.mirror = rand() < 0.5;
     s.damage = collapsed ? range(0.85, 1.12) : 0;
     s.sag = sagging ? range(0.22, 0.38) : collapsed ? range(0.14, 0.28) : torn ? range(0.025, 0.065) : 0;
-    s.front = range(3.0, 3.25);
+    s.front = range(3.15, 3.40);
     s.pitch = range(0.24, 0.55);
     s.twist = collapsed ? range(-0.17, 0.17) : 0;
     s.sagBias = range(-0.42, 0.42);
@@ -1503,10 +1514,10 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     s.windId = range(0.001, 0.999);
     s.posts = [];
 
-    for (const t of [0.19 / 1.84, 1.71 / 1.84])
-      for (const u of [0.5 - 0.46 / 1.1, 0.5 + 0.46 / 1.1]) {
+    for (const t of [0.14 / STALL_DEPTH, (STALL_DEPTH - 0.10) / STALL_DEPTH])
+      for (const u of [0.5 - 0.48 / 1.1, 0.5 + 0.48 / 1.1]) {
         let top = canopyPoint(s, t, u),
-          foot = [s.side * (6.3 + 1.84 * t), 0, s.z + s.w * 1.1 * (u - 0.5)];
+          foot = [s.side * (STALL_OUTER_X + STALL_DEPTH * t), 0, s.z + s.w * 1.1 * (u - 0.5)];
         // Sagging fabric never makes its supporting posts lean. Only collapsed frames do.
         if (!collapsed) foot = [top[0], 0, top[2]];
         s.posts.push([foot, top]);
@@ -1533,7 +1544,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       sag +
       s.twist * (u - 0.5) * t -
       (s.kind === 'intact' ? 0 : 0.023) * Math.sin(Math.PI * t) * Math.sin(9 * Math.PI * u + s.tearPhase) ** 2;
-    return [s.side * Math.max(6.3, 6.3 + 1.84 * t + dx), y, s.z + s.w * 1.1 * (u - 0.5) + dz];
+    return [s.side * Math.max(STALL_OUTER_X, STALL_OUTER_X + STALL_DEPTH * t + dx), y, s.z + s.w * 1.1 * (u - 0.5) + dz];
   }
   function canopyCut(s, u) {
     if (!s.tear) return 0;
@@ -1555,7 +1566,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     for (let z = 6; z < 119;) {
       if (shouldYield()) yield;
       let d = 5 + random() * 5,
-        w = 4.6 + random() * 2.1,
+        w = 5.3 + random() * 1.9,
         h = 3.85 + random() * 3.25,
         special = side === 1 && z === 6,
         x = side * (8.1 + w / 2),
@@ -1574,7 +1585,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
             sw = Math.max(2.5, sw - 0.6);
             sz += sz < p ? -0.55 : 0.55;
           }
-        let stall = canopyShape({ side, z: sz, w: sw, x: side * 7.26 }, stalls.length);
+        let stall = canopyShape({ side, z: sz, w: sw, x: side * STALL_CENTER_X }, stalls.length);
         stalls.push(stall);
         let postStart = data.length;
         for (const [foot, top] of stall.posts) rod(foot, top, 0.065, GREEN, data, 10);
@@ -1599,7 +1610,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
         }
         for (let i = postStart; i < data.length; i += 12) data[i + 6] = 13;
         // Damaged canopies keep the lamp on the higher side of the frame.
-        let lampPos = [side * 7.26, Math.min(3.35, canopyPoint(stall, 0.52, 0.5)[1] - 0.18), sz];
+        let lampPos = [side * STALL_CENTER_X, Math.min(3.55, canopyPoint(stall, 0.52, 0.5)[1] - 0.18), sz];
         box(lampPos[0], lampPos[1] + 0.01, lampPos[2], 0.22, 0.07, 0.17, '#dcd0b6', 3);
         stallLights.push(lampPos);
       }
@@ -1607,8 +1618,12 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     }
   const clinic = houses.filter(house => !house.isRestitutionFmSlot && (house.c === PINK || house.c === '#A97772'))
     .reduce((last, house) => !last || house.z > last.z ? house : last, null);
-  // Keep the clinic's ground floor high enough for a full-height entrance beneath its veranda beam.
-  if (clinic) clinic.h = Math.max(clinic.h, 6.9);
+  // Keep the clinic's ground floor high and deep enough for a spacious veranda platform and full-height entrance.
+  if (clinic) {
+    clinic.h = Math.max(clinic.h, 6.95);
+    clinic.w = Math.max(clinic.w, 6.8);
+    clinic.x = clinic.side * (8.1 + clinic.w / 2);
+  }
   for (let index = 0; index < houses.length; index++) {
     if (shouldYield()) yield;
     const house = houses[index];
@@ -1626,15 +1641,18 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     const zMin = Math.min(...slots.map(s => s.z - s.d / 2));
     const zMax = Math.max(...slots.map(s => s.z + s.d / 2));
     const cz = (zMin + zMax) * 0.5;
-    const totalD = Math.min(11.6, zMax - zMin - 0.24);
+    const totalD = Math.min(13.2, zMax - zMin - 0.24);
     const halfD = totalD * 0.5;
-    const cx = 10.65;
+    const cx = 11.45;
     const side = 1;
-    const wingFrontX = 8.42;
-    const rearX = 14.85;
-    const wingH = 7.24;
-    const rotundaH = 6.86;
-    const rotundaR = 2.74;
+    const wingFrontX = 9.05;
+    const rearX = 15.65;
+    const wingH = 7.82;
+    const rotundaH = 7.48;
+    const rotundaR = 3.08;
+    const porticoWallR = architecture.porticoWallRadius;
+    const porticoCeiling = architecture.porticoCeiling;
+    const fasciaTop = porticoCeiling + 0.96;
 
     const PISTACHIO_WALL = '#B9C6A1';
     const PISTACHIO_SHADOW = '#A3B28C';
@@ -1747,7 +1765,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       }
     }
 
-    // 1. Deep semicircular landing with four curved steps meeting the street at y = 0.
+    // 1. Deep semicircular landing with four wide, deep curved steps meeting the street at y = 0.
     const porticoDeckOuterR = architecture.landingRadius;
     const porticoStepOuterR = porticoDeckOuterR + 3 * architecture.tread;
     const porticoCanopyR = architecture.canopyRadius;
@@ -1756,57 +1774,64 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       const y0 = s * 0.155;
       const y1 = (s + 1) * 0.155;
       cylBand(cx, cz, rStep, rStep, y0, y1, 16, architecture.stairAngle, -architecture.stairAngle, WARM_CREAM, 9);
-      cylRing(cx, cz, Math.max(1.92, rStep - architecture.tread - .04), rStep, y1, 16, architecture.stairAngle, -architecture.stairAngle, shade(WARM_CREAM, 1.05), 9, true);
+      cylRing(cx, cz, Math.max(porticoWallR - 0.06, rStep - architecture.tread - .04), rStep, y1, 16, architecture.stairAngle, -architecture.stairAngle, shade(WARM_CREAM, 1.05), 9, true);
     }
     // Portico deck inside the top step
-    cylRing(cx, cz, 1.88, porticoDeckOuterR, 0.62, 16, 1.38, -1.38, shade(WARM_CREAM, 0.94), 9, true);
+    cylRing(cx, cz, porticoWallR - 0.08, porticoDeckOuterR, 0.62, 16, 1.38, -1.38, shade(WARM_CREAM, 0.94), 9, true);
     // Flanking pistachio stucco cheek walls beside the steps, extending continuously to the ground (y = 0)
+    const cheekCenterX = 8.50;
+    const cheekWidthX = 1.30;
+    const cheekOffsetZ = 4.18;
     for (const dir of [-1, 1]) {
-      box(8.34, 0, cz + dir * 3.42, 1.18, 0.72, 0.72, PISTACHIO_WALL, 9);
+      box(cheekCenterX, 0, cz + dir * cheekOffsetZ, cheekWidthX, 0.72, 0.72, PISTACHIO_WALL, 9);
     }
 
     // 2. Central Cylindrical Forest Green Rotunda (ground recessed portico + 5 warm cream columns + upper open-brickwork drum)
-    // Recessed ground-floor curved portico wall (shaded interior radius 1.98)
-    cylBand(cx, cz, 1.98, 1.98, 0.62, 2.90, 14, 1.48, -1.48, shade(TERRACOTTA, 0.90), 9);
+    // Recessed ground-floor curved portico wall (shaded interior radius porticoWallR)
+    cylBand(cx, cz, porticoWallR, porticoWallR, 0.62, porticoCeiling + 0.03, 14, 1.48, -1.48, shade(TERRACOTTA, 0.90), 9);
     // Solid structural rear drum & core connecting to wings
-    box((cx + rearX) * 0.5, 0, cz, rearX - cx, rotundaH, 5.2, shade(TERRACOTTA, 0.82), 9);
-    // Portico soffit ceiling underneath the overhanging fascia
-    cylRing(cx, cz, 1.96, porticoCanopyR, 2.87, 16, 1.44, -1.44, '#713D2D', 9, false);
+    box((cx + rearX) * 0.5, 0, cz, rearX - cx, rotundaH, 6.0, shade(TERRACOTTA, 0.82), 9);
+    // Portico soffit ceiling underneath the overhanging fascia (>= 3.0 m clear headroom above portico deck)
+    cylRing(cx, cz, porticoWallR - 0.02, porticoCanopyR, porticoCeiling, 16, 1.44, -1.44, '#713D2D', 9, false);
 
     // 5 slender cylindrical warm cream supporting columns
+    const colRingLow = 1.92;
+    const colRingHigh = 2.04;
     for (const ang of [-1.02, -0.51, 0, 0.51, 1.02]) {
       const [colX, , colZ] = arcPt(cx, cz, architecture.columnRadius, 0, ang);
-      cylBand(colX, colZ, 0.142, 0.142, 0.62, 1.66, 8, Math.PI, -Math.PI, shade(WARM_CREAM, 0.95), 9);
-      cylBand(colX, colZ, 0.145, 0.145, 1.66, 1.78, 8, Math.PI, -Math.PI, shade(WARM_CREAM, 1.03), 9);
-      cylBand(colX, colZ, 0.140, 0.136, 1.78, 2.88, 8, Math.PI, -Math.PI, WARM_CREAM, 9);
+      cylBand(colX, colZ, 0.142, 0.142, 0.62, colRingLow, 8, Math.PI, -Math.PI, shade(WARM_CREAM, 0.95), 9);
+      cylBand(colX, colZ, 0.145, 0.145, colRingLow, colRingHigh, 8, Math.PI, -Math.PI, shade(WARM_CREAM, 1.03), 9);
+      cylBand(colX, colZ, 0.140, 0.136, colRingHigh, porticoCeiling + 0.01, 8, Math.PI, -Math.PI, WARM_CREAM, 9);
     }
 
     // Recessed ground-floor double entrance doors, flanking grilled windows, and portico bench
-    const doorX = cx - 1.96;
-    box(doorX, 0.62, cz, 0.14, 2.12, 1.46, '#261712', 12);
-    box(doorX - 0.06, 0.64, cz - 0.34, 0.05, 2.02, 0.62, TIMBER, 12);
-    box(doorX - 0.06, 0.64, cz + 0.34, 0.05, 2.02, 0.62, TIMBER, 12);
-    box(doorX - 0.09, 1.48, cz - 0.06, 0.03, 0.16, 0.035, BRASS, 13);
-    box(doorX - 0.09, 1.48, cz + 0.06, 0.03, 0.16, 0.035, BRASS, 13);
+    const doorX = cx - (porticoWallR - 0.02);
+    box(doorX, 0.62, cz, 0.14, 2.48, 1.56, '#261712', 12);
+    box(doorX - 0.06, 0.64, cz - 0.36, 0.05, 2.38, 0.68, TIMBER, 12);
+    box(doorX - 0.06, 0.64, cz + 0.36, 0.05, 2.38, 0.68, TIMBER, 12);
+    box(doorX - 0.09, 1.56, cz - 0.06, 0.03, 0.16, 0.035, BRASS, 13);
+    box(doorX - 0.09, 1.56, cz + 0.06, 0.03, 0.16, 0.035, BRASS, 13);
     for (const dir of [-1, 1]) {
-      const [wx, , wz] = arcPt(cx, cz, 1.95, 1.38, dir * 0.64);
-      box(wx, 1.38, wz, 0.14, 0.96, 0.88, '#1B1F1D', 12);
+      const [wx, , wz] = arcPt(cx, cz, porticoWallR - 0.03, 1.52, dir * 0.68);
+      box(wx, 1.52, wz, 0.14, 1.06, 0.88, '#1B1F1D', 12);
       for (let g = 0; g < 3; g++) {
-        metalRod([wx - 0.08, 1.54 + g * 0.28, wz - 0.38], [wx - 0.08, 1.54 + g * 0.28, wz + 0.38], 0.012, IRON, 4);
+        metalRod([wx - 0.08, 1.70 + g * 0.30, wz - 0.38], [wx - 0.08, 1.70 + g * 0.30, wz + 0.38], 0.012, IRON, 4);
       }
     }
     // Small portico waiting bench left of doors
-    box(doorX - 0.26, 0.62, cz + 1.18, 0.34, 0.42, 0.92, TIMBER, 12);
+    box(doorX - 0.24, 0.62, cz + 1.24, 0.34, 0.42, 0.92, TIMBER, 12);
 
     // Overhanging curved fascia structural shell & top lip matching the terra-cotta central façade
-    cylBand(cx, cz, porticoCanopyR - 0.02, porticoCanopyR - 0.02, 2.87, 3.89, 16, 1.44, -1.44, TERRACOTTA, 9);
-    cylRing(cx, cz, porticoCanopyR - 0.16, porticoCanopyR, 3.89, 16, 1.44, -1.44, shade(TERRACOTTA, 0.92), 9, true);
+    cylBand(cx, cz, porticoCanopyR - 0.02, porticoCanopyR - 0.02, porticoCeiling, fasciaTop, 16, 1.44, -1.44, TERRACOTTA, 9);
+    cylRing(cx, cz, porticoCanopyR - 0.16, porticoCanopyR, fasciaTop, 16, 1.44, -1.44, shade(TERRACOTTA, 0.92), 9, true);
 
     // Curved front signage mesh ("89.7 / RESTITUTION FM / THE VOICE OF UNCONDITIONAL RESTITUTION")
     const fasciaVerts = [];
     const fasciaSegs = 16;
     const fasciaArc = 1.34;
     const fasciaR = porticoCanopyR + 0.008;
+    const fasciaSignBot = porticoCeiling + 0.04;
+    const fasciaSignTop = fasciaTop - 0.04;
     for (let i = 0; i < fasciaSegs; i++) {
       const u0 = i / fasciaSegs;
       const u1 = (i + 1) / fasciaSegs;
@@ -1814,10 +1839,10 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       const a1 = fasciaArc * (1 - 2 * u1);
       face(
         [
-          arcPt(cx, cz, fasciaR, 3.85, a0),
-          arcPt(cx, cz, fasciaR, 3.85, a1),
-          arcPt(cx, cz, fasciaR, 2.91, a1),
-          arcPt(cx, cz, fasciaR, 2.91, a0),
+          arcPt(cx, cz, fasciaR, fasciaSignTop, a0),
+          arcPt(cx, cz, fasciaR, fasciaSignTop, a1),
+          arcPt(cx, cz, fasciaR, fasciaSignBot, a1),
+          arcPt(cx, cz, fasciaR, fasciaSignBot, a0),
         ],
         '#ffffff',
         0,
@@ -1826,18 +1851,18 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       );
     }
 
-    // Upper semicylindrical rotunda drum (y = 3.89..6.86): continuous decorative curved forest green open brickwork
+    // Upper semicylindrical rotunda drum (y = fasciaTop..rotundaH): continuous decorative curved open brickwork
     // reusing Igùn Street's cast breeze-block screen pattern around the entire curved façade without windows.
     // Dark recessed interior studio drum behind the perforated blocks creates crisp architectural shadow depth.
-    cylBand(cx, cz, rotundaR - 0.28, rotundaR - 0.28, 3.89, rotundaH, 18, 1.54, -1.54, '#1B2B23', 9, true);
-    // Crisp forest green lower sill band & upper roof coping ring framing the continuous curved open brickwork.
-    cylBand(cx, cz, rotundaR + 0.01, rotundaR + 0.01, 3.89, 3.98, 18, 1.54, -1.54, shade(TERRACOTTA, 0.94), 9, true);
+    cylBand(cx, cz, rotundaR - 0.28, rotundaR - 0.28, fasciaTop, rotundaH, 18, 1.54, -1.54, '#1B2B23', 9, true);
+    // Crisp lower sill band & upper roof coping ring framing the continuous curved open brickwork.
+    cylBand(cx, cz, rotundaR + 0.01, rotundaR + 0.01, fasciaTop, fasciaTop + 0.09, 18, 1.54, -1.54, shade(TERRACOTTA, 0.94), 9, true);
     cylBand(cx, cz, rotundaR + 0.01, rotundaR + 0.01, rotundaH - 0.11, rotundaH, 18, 1.54, -1.54, shade(TERRACOTTA, 1.02), 9, true, true);
-    yield* curvedBreezeBlockBand(cx, cz, rotundaR, 0.16, 3.98, rotundaH - 0.11, 1.54, -1.54, 22, 7, 'diamond', TERRACOTTA);
+    yield* curvedBreezeBlockBand(cx, cz, rotundaR, 0.16, fasciaTop + 0.09, rotundaH - 0.11, 1.54, -1.54, 24, 7, 'diamond', TERRACOTTA);
     // Subtle weathered masonry roof terrace deck inside the rotunda rim
     cylRing(cx, cz, 0.2, rotundaR - 0.08, rotundaH + 0.02, 16, 1.54, -1.54, '#6B7369', 9, true);
 
-    // Curved rooftop dark-iron balustrade crowning the rotunda rim + 4 forest green parapet piers
+    // Curved rooftop dark-iron balustrade crowning the rotunda rim + 4 parapet piers
     const railR = rotundaR - 0.11;
     for (const pierAng of [-1.22, -0.42, 0.42, 1.22]) {
       const [px, , pz] = arcPt(cx, cz, railR, rotundaH, pierAng);
@@ -1856,25 +1881,29 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
 
     if (shouldYield()) yield;
     // 3. Two Symmetrical Flanking 3-Story Pistachio Green Painted Masonry Wings
+    const connFrontX = 10.25;
+    const connOffsetZ = 3.55;
+    const connDepthZ = 1.65;
+    const wingInnerOffsetZ = 4.25;
     for (const dir of [-1, 1]) {
       if (shouldYield()) yield;
       // Inner recessed connector linking rotunda to outer wing block (continuous painted masonry to y = 0)
-      const connZ = cz + dir * 2.95;
-      const connX = 11.7;
-      box(connX, 0, connZ, rearX - 9.75, 6.79, 1.45, PISTACHIO_SHADOW, 9);
+      const connZ = cz + dir * connOffsetZ;
+      const connX = (connFrontX + rearX) * 0.5;
+      box(connX, 0, connZ, rearX - connFrontX, 7.36, connDepthZ, PISTACHIO_SHADOW, 9);
       // Recessed connector ground doorway & upper small studio window
-      box(9.72, 0, connZ + dir * 0.15, 0.10, 2.15, 0.88, '#1B1615', 12);
-      flatGreenWindow(9.76, 3.85, connZ + dir * 0.18, 0.56, 0.92, { panes: 1, lit: false });
+      box(connFrontX - 0.03, 0, connZ + dir * 0.15, 0.10, 2.35, 0.88, '#1B1615', 12);
+      flatGreenWindow(connFrontX + 0.01, 4.45, connZ + dir * 0.18, 0.56, 0.92, { panes: 1, lit: false });
       // Exterior AC condenser box on the right-hand (-z) connector wall (matching reference detail)
       if (dir === -1) {
-        box(9.62, 1.86, connZ - 0.12, 0.28, 0.48, 0.64, '#D6D2C8', 13);
-        box(9.47, 1.94, connZ - 0.20, 0.04, 0.30, 0.30, '#2C302E', 13);
+        box(connFrontX - 0.13, 2.08, connZ - 0.12, 0.28, 0.48, 0.64, '#D6D2C8', 13);
+        box(connFrontX - 0.28, 2.16, connZ - 0.20, 0.04, 0.30, 0.30, '#2C302E', 13);
       }
 
       // Main 3-story outer pistachio green wing block
       const wingW = rearX - wingFrontX;
       const wingCenterX = (wingFrontX + rearX) * 0.5;
-      const wingInnerZ = cz + dir * 3.55;
+      const wingInnerZ = cz + dir * wingInnerOffsetZ;
       const wingOuterZ = cz + dir * halfD;
       const wingD = Math.abs(wingOuterZ - wingInnerZ);
       const wingCenterZ = (wingInnerZ + wingOuterZ) * 0.5;
@@ -1890,43 +1919,43 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
 
       // Tall outer wing-wall fin & rooftop corner pilaster (iconic reference silhouette!)
       const finZ = wingOuterZ - dir * 0.11;
-      box(wingFrontX - 0.18, 2.65, finZ, 0.86, 2.75, 0.22, PISTACHIO_WALL, 9);
-      box(wingFrontX - 0.48, 5.40, finZ, 0.24, 1.28, 0.24, shade(PISTACHIO_WALL, 0.94), 9);
+      box(wingFrontX - 0.18, 3.55, finZ, 0.86, 2.75, 0.22, PISTACHIO_WALL, 9);
+      box(wingFrontX - 0.48, 6.30, finZ, 0.24, 1.28, 0.24, shade(PISTACHIO_WALL, 0.94), 9);
 
-      // Second-floor cantilevered balcony parapet + horizontal warm cream metal pipe railing
+      // Second-floor cantilevered balcony parapet + horizontal warm cream metal pipe railing (high ground clearance)
       const balFrontX = wingFrontX - 0.54;
-      box((balFrontX + wingFrontX) * 0.5, 2.64, wingCenterZ, 0.62, 0.18, wingD + 0.06, shade(PISTACHIO_WALL, 0.92), 9);
-      box(balFrontX + 0.08, 2.82, wingCenterZ, 0.16, 0.72, wingD + 0.04, PISTACHIO_WALL, 9);
+      box((balFrontX + wingFrontX) * 0.5, 3.54, wingCenterZ, 0.62, 0.18, wingD + 0.06, shade(PISTACHIO_WALL, 0.92), 9);
+      box(balFrontX + 0.08, 3.72, wingCenterZ, 0.16, 0.72, wingD + 0.04, PISTACHIO_WALL, 9);
       // Horizontal warm cream balcony pipe rail + corner posts
-      metalRod([balFrontX + 0.08, 3.74, wingInnerZ], [balFrontX + 0.08, 3.74, wingOuterZ - dir * 0.12], 0.026, WARM_CREAM, 6);
+      metalRod([balFrontX + 0.08, 4.64, wingInnerZ], [balFrontX + 0.08, 4.64, wingOuterZ - dir * 0.12], 0.026, WARM_CREAM, 6);
       for (const pz of [wingInnerZ + dir * 0.08, wingCenterZ, wingOuterZ - dir * 0.18]) {
-        metalRod([balFrontX + 0.08, 3.52, pz], [balFrontX + 0.08, 3.76, pz], 0.022, WARM_CREAM, 4);
+        metalRod([balFrontX + 0.08, 4.42, pz], [balFrontX + 0.08, 4.66, pz], 0.022, WARM_CREAM, 4);
       }
 
       // Ground-floor wide warm-cream-framed studio window
-      flatGreenWindow(wingFrontX, 1.38, wingCenterZ, 1.18, 0.82, {
+      flatGreenWindow(wingFrontX, 1.56, wingCenterZ, 1.22, 0.90, {
         panes: 2,
         lit: dir === 1,
         litTint: '#A9D3C0',
       });
       // Second-floor balcony windows
-      flatGreenWindow(wingFrontX, 3.58, wingInnerZ + dir * 0.62, 0.58, 0.82, {
+      flatGreenWindow(wingFrontX, 4.46, wingInnerZ + dir * 0.62, 0.58, 0.82, {
         panes: 1,
         lit: false,
       });
-      flatGreenWindow(wingFrontX, 3.58, wingOuterZ - dir * 0.72, 0.82, 0.74, {
+      flatGreenWindow(wingFrontX, 4.46, wingOuterZ - dir * 0.72, 0.82, 0.74, {
         panes: 2,
         lit: dir === -1,
         litTint: '#9ECBB9',
       });
       // Third-floor asymmetric muted-green-tinted window pair (tall vertical inner + wide horizontal outer)
-      flatGreenWindow(wingFrontX, 5.14, wingInnerZ + dir * 0.52, 0.58, 1.62, {
+      flatGreenWindow(wingFrontX, 5.76, wingInnerZ + dir * 0.52, 0.58, 1.62, {
         panes: 2,
         verticalSplit: true,
         lit: dir === 1,
         litTint: '#94C4B0',
       });
-      flatGreenWindow(wingFrontX, 5.84, wingOuterZ - dir * 0.84, 1.24, 0.88, {
+      flatGreenWindow(wingFrontX, 6.46, wingOuterZ - dir * 0.84, 1.24, 0.88, {
         panes: 2,
         verticalSplit: false,
         lit: dir === -1,
@@ -1939,7 +1968,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
 
     // 4. Prominent Illuminated "ON AIR" Ticking Neon Marquee centered right above the curved RESTITUTION FM fascia
     const onAirFrontX = cx - rotundaR - 0.08;
-    const onAirFrontY0 = 4.02, onAirFrontY1 = 4.46;
+    const onAirFrontY0 = fasciaTop + 0.12, onAirFrontY1 = fasciaTop + 0.56;
     const onAirHeight = onAirFrontY1 - onAirFrontY0;
     const onAirHalfW = 0.82;
     const onAirWidth = onAirHalfW * 2;
@@ -1970,11 +1999,11 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     // 3 small architectural gooseneck downlights mounted above the curved RESTITUTION FM signage
     const fasciaLampBeacons = [];
     for (const lang of [-0.74, 0, 0.74]) {
-      const [lx0, , lz0] = arcPt(cx, cz, rotundaR + 0.02, 3.96, lang);
-      const [lx1, , lz1] = arcPt(cx, cz, rotundaR + 0.36, 4.02, lang);
-      metalRod([lx0, 3.96, lz0], [lx1, 4.02, lz1], 0.016, IRON, 4);
-      box(lx1, 3.94, lz1, 0.14, 0.08, 0.14, '#2E2B2A', 13);
-      fasciaLampBeacons.push({ p: [lx1, 3.90, lz1], r: 0.32, c: [1.0, 0.86, 0.62], min: 0.35, max: 0.35, blink: false, nightOnly: true });
+      const [lx0, , lz0] = arcPt(cx, cz, rotundaR + 0.02, fasciaTop + 0.07, lang);
+      const [lx1, , lz1] = arcPt(cx, cz, rotundaR + 0.36, fasciaTop + 0.13, lang);
+      metalRod([lx0, fasciaTop + 0.07, lz0], [lx1, fasciaTop + 0.13, lz1], 0.016, IRON, 4);
+      box(lx1, fasciaTop + 0.05, lz1, 0.14, 0.08, 0.14, '#2E2B2A', 13);
+      fasciaLampBeacons.push({ p: [lx1, fasciaTop + 0.01, lz1], r: 0.32, c: [1.0, 0.86, 0.62], min: 0.35, max: 0.35, blink: false, nightOnly: true });
     }
 
     if (shouldYield()) yield;
@@ -2120,16 +2149,16 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
 
     for (const dir of [-1, 1]) {
       const ang = dir * speakerArcAngle;
-      const [wallX, , wallZ] = arcPt(cx, cz, rotundaR + 0.03, 3.96, ang);
-      const [lowerWallX, , lowerWallZ] = arcPt(cx, cz, 2.83, 3.85, ang);
-      const [pivX, , pivZ] = arcPt(cx, cz, 3.26, 4.26, ang);
-      const pivY = 4.26;
+      const [wallX, , wallZ] = arcPt(cx, cz, rotundaR + 0.03, fasciaTop + 0.07, ang);
+      const [lowerWallX, , lowerWallZ] = arcPt(cx, cz, rotundaR + 0.10, fasciaTop - 0.04, ang);
+      const [pivX, , pivZ] = arcPt(cx, cz, rotundaR + 0.54, fasciaTop + 0.37, ang);
+      const pivY = fasciaTop + 0.37;
 
       // Short metal wall mounting plate & bracket arms anchored onto the solid curved sill/fascia rim
-      box(wallX, 3.86, wallZ, 0.13, 0.18, 0.13, BRACKET_IRON, 13);
-      metalRod([wallX, 3.96, wallZ], [pivX, pivY, pivZ], 0.032, BRACKET_IRON, 6);
+      box(wallX, fasciaTop - 0.03, wallZ, 0.13, 0.18, 0.13, BRACKET_IRON, 13);
+      metalRod([wallX, fasciaTop + 0.07, wallZ], [pivX, pivY, pivZ], 0.032, BRACKET_IRON, 6);
       metalRod(
-        [lowerWallX, 3.85, lowerWallZ],
+        [lowerWallX, fasciaTop - 0.04, lowerWallZ],
         [pivX + (wallX - pivX) * 0.24, pivY - 0.05, pivZ + (wallZ - pivZ) * 0.24],
         0.022,
         BRACKET_IRON,
@@ -2266,7 +2295,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     metalRod([tx - 0.62, towerBaseY + 7.5, tz], [tx - 0.94, towerBaseY + 7.5, tz], 0.28, '#DFDDD5', 8);
 
     // 5c. Smaller Rooftop Antennas (slender secondary red-and-white mast on south wing + north whip/Yagi aerials)
-    const smX = 12.25, smZ = cz + 4.35, smBaseY = wingH + 0.04;
+    const smX = 12.85, smZ = cz + 5.15, smBaseY = wingH + 0.04;
     const smTiers = 4, smTierH = 1.95;
     const smTopY = smBaseY + smTiers * smTierH;
     for (let t = 0; t < smTiers; t++) {
@@ -2285,7 +2314,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       }
     }
     // Compact rooftop Yagi & whip antennas on the north wing roof & rotunda parapet
-    const nwAntX = 10.15, nwAntZ = cz - 4.45;
+    const nwAntX = 10.75, nwAntZ = cz - 5.25;
     metalRod([nwAntX, wingH + 0.04, nwAntZ], [nwAntX, wingH + 2.45, nwAntZ], 0.022, '#9CA09C', 4);
     metalRod([nwAntX - 0.55, wingH + 2.20, nwAntZ], [nwAntX + 0.55, wingH + 2.20, nwAntZ], 0.014, '#C4C8C4', 4);
     for (const ox of [-0.42, -0.10, 0.22, 0.48]) {
@@ -2325,9 +2354,9 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     ];
 
     // 6. Lightweight matte painted texture for the curved main signage
-    // Match the physical arc aspect ratio (arcWidth / height ≈ 8.18) so lettering renders unstretched.
+    // Match the physical arc aspect ratio so lettering renders unstretched.
     const fasciaCanvas = canvas(2048, 256);
-    const fasciaAspect = (fasciaR * 2 * fasciaArc) / (3.85 - 2.91);
+    const fasciaAspect = (fasciaR * 2 * fasciaArc) / (fasciaSignTop - fasciaSignBot);
     const fgCtx = fasciaCanvas.getContext('2d');
     let fasciaTexture = null;
 
@@ -2413,26 +2442,166 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     renderLettering();
 
     // Solid cores and portico supports leave the public deck open.
-    const cheekWallBoxes = [-1, 1].map(dir => [7.75, 0, cz + dir * 3.42 - .36, 8.93, .72, cz + dir * 3.42 + .36]);
-    const porticoBenchBox = [doorX - .43, .62, cz + .72, doorX - .09, 1.04, cz + 1.64];
+    const cheekWallBoxes = [-1, 1].map(dir => [
+      cheekCenterX - cheekWidthX * 0.5,
+      0,
+      cz + dir * cheekOffsetZ - 0.36,
+      cheekCenterX + cheekWidthX * 0.5,
+      0.72,
+      cz + dir * cheekOffsetZ + 0.36,
+    ]);
+    const porticoBenchBox = [doorX - 0.41, 0.62, cz + 0.78, doorX - 0.07, 1.04, cz + 1.70];
     const heightAwareCollisionBoxes = [...cheekWallBoxes, porticoBenchBox];
     const collisionBoxes = [
       // Flanking pistachio wings & recessed connectors (leave the central semicircular portico deck fully walkable!)
-      [wingFrontX - 0.08, 0, cz - halfD - 0.08, rearX + 0.08, wingH + 0.35, cz - 3.55 + 0.08],
-      [wingFrontX - 0.08, 0, cz + 3.55 - 0.08, rearX + 0.08, wingH + 0.35, cz + halfD + 0.08],
-      ...[-1, 1].map(dir => [9.75 - 0.08, 0, cz + dir * 2.95 - 0.725 - 0.08, rearX + 0.08, 6.79, cz + dir * 2.95 + 0.725 + 0.08]),
-      [cx - .08, 0, cz - 2.6, rearX, rotundaH, cz + 2.6],
+      [wingFrontX - 0.08, 0, cz - halfD - 0.08, rearX + 0.08, wingH + 0.35, cz - wingInnerOffsetZ + 0.08],
+      [wingFrontX - 0.08, 0, cz + wingInnerOffsetZ - 0.08, rearX + 0.08, wingH + 0.35, cz + halfD + 0.08],
+      ...[-1, 1].map(dir => [connFrontX - 0.08, 0, cz + dir * connOffsetZ - connDepthZ * 0.5 - 0.08, rearX + 0.08, 7.36, cz + dir * connOffsetZ + connDepthZ * 0.5 + 0.08]),
+      [cx - .08, 0, cz - 3.0, rearX, rotundaH, cz + 3.0],
       ...cheekWallBoxes,
       ...[-1.02, -.51, 0, .51, 1.02].map(ang => {
         const [x, , z] = arcPt(cx, cz, architecture.columnRadius, 0, ang);
-        return [x - .145, .62, z - .145, x + .145, 2.88, z + .145];
+        return [x - .145, .62, z - .145, x + .145, porticoCeiling + 0.01, z + .145];
       }),
       ...Array.from({ length: 14 }, (_, i) => {
-        const [x, , z] = arcPt(cx, cz, 1.98, 0, 1.48 - i * 2.96 / 14);
-        const [X, , Z] = arcPt(cx, cz, 1.98, 0, 1.48 - (i + 1) * 2.96 / 14);
-        return [Math.min(x, X) - .08, .62, Math.min(z, Z) - .08, Math.max(x, X) + .08, 2.9, Math.max(z, Z) + .08];
+        const [x, , z] = arcPt(cx, cz, porticoWallR, 0, 1.48 - i * 2.96 / 14);
+        const [X, , Z] = arcPt(cx, cz, porticoWallR, 0, 1.48 - (i + 1) * 2.96 / 14);
+        return [Math.min(x, X) - .08, .62, Math.min(z, Z) - .08, Math.max(x, X) + .08, porticoCeiling + 0.03, Math.max(z, Z) + .08];
       }),
       porticoBenchBox,
+    ];
+
+    const upperSolidBoxes = [
+      // Flanking pistachio wings up to walkable roof deck (wingH)
+      { box: [wingFrontX - 0.08, 0, cz - halfD - 0.08, rearX + 0.08, wingH, cz - wingInnerOffsetZ + 0.08], walkableTop: true, material: 'tin_roof' },
+      { box: [wingFrontX - 0.08, 0, cz + wingInnerOffsetZ - 0.08, rearX + 0.08, wingH, cz + halfD + 0.08], walkableTop: true, material: 'tin_roof' },
+      // Wing roof parapet rims
+      ...[-1, 1].flatMap(dir => {
+        const wingInnerZ = cz + dir * wingInnerOffsetZ;
+        const wingOuterZ = cz + dir * halfD;
+        const minZ = Math.min(wingInnerZ, wingOuterZ);
+        const maxZ = Math.max(wingInnerZ, wingOuterZ);
+        const balFrontX = wingFrontX - 0.54;
+        const finZ = wingOuterZ - dir * 0.11;
+        return [
+          { box: [wingFrontX, wingH, minZ, wingFrontX + 0.24, wingH + 0.22, maxZ], walkableTop: true, material: 'step' },
+          { box: [wingFrontX, wingH, Math.min(wingOuterZ, wingOuterZ - dir * 0.24), rearX, wingH + 0.22, Math.max(wingOuterZ, wingOuterZ - dir * 0.24)], walkableTop: true, material: 'step' },
+          // Second-floor cantilevered wing balcony slab & parapet wall
+          { box: [balFrontX, 3.54, minZ - 0.03, wingFrontX, 3.72, maxZ + 0.03], walkableTop: true, material: 'step' },
+          { box: [balFrontX, 3.72, minZ - 0.02, balFrontX + 0.16, 4.44, maxZ + 0.02], walkableTop: true, material: 'step' },
+          // Outer wing-wall fin
+          { box: [wingFrontX - 0.61, 3.55, finZ - 0.11, wingFrontX + 0.25, 6.30, finZ + 0.11], walkableTop: true, material: 'step' },
+          { box: [wingFrontX - 0.60, 6.30, finZ - 0.12, wingFrontX - 0.36, 7.58, finZ + 0.12], walkableTop: true, material: 'step' },
+        ];
+      }),
+      // Recessed connectors
+      ...[-1, 1].map(dir => ({
+        box: [connFrontX - 0.08, 0, cz + dir * connOffsetZ - connDepthZ * 0.5 - 0.08, rearX + 0.08, 7.36, cz + dir * connOffsetZ + connDepthZ * 0.5 + 0.08],
+        walkableTop: true,
+        material: 'tin_roof',
+      })),
+      // Rear rotunda core
+      { box: [cx - .08, 0, cz - 3.0, rearX, rotundaH + 0.02, cz + 3.0], walkableTop: true, material: 'tin_roof' },
+      // Curved overhanging portico fascia slab (gives soffit ceiling at porticoCeiling + walkable fascia deck at fasciaTop)
+      ...Array.from({ length: 12 }, (_, i) => {
+        const a0 = 1.44 - (2.88 * i) / 12;
+        const a1 = 1.44 - (2.88 * (i + 1)) / 12;
+        const pts = [
+          arcPt(cx, cz, porticoWallR - 0.04, porticoCeiling, a0),
+          arcPt(cx, cz, porticoWallR - 0.04, porticoCeiling, a1),
+          arcPt(cx, cz, porticoCanopyR, fasciaTop, a0),
+          arcPt(cx, cz, porticoCanopyR, fasciaTop, a1),
+        ];
+        return {
+          box: [
+            Math.min(...pts.map(p => p[0])),
+            porticoCeiling,
+            Math.min(...pts.map(p => p[2])),
+            Math.max(...pts.map(p => p[0])),
+            fasciaTop,
+            Math.max(...pts.map(p => p[2])),
+          ],
+          walkableTop: true,
+          material: 'step',
+        };
+      }),
+      // Upper curved rotunda drum (fasciaTop..rotundaH)
+      ...Array.from({ length: 12 }, (_, i) => {
+        const a0 = 1.54 - (3.08 * i) / 12;
+        const a1 = 1.54 - (3.08 * (i + 1)) / 12;
+        const pts = [
+          arcPt(cx, cz, rotundaR + 0.02, fasciaTop, a0),
+          arcPt(cx, cz, rotundaR + 0.02, fasciaTop, a1),
+          [cx, fasciaTop, cz],
+        ];
+        return {
+          box: [
+            Math.min(...pts.map(p => p[0])),
+            fasciaTop,
+            Math.min(...pts.map(p => p[2])),
+            Math.max(...pts.map(p => p[0])),
+            rotundaH + 0.02,
+            Math.max(...pts.map(p => p[2])),
+          ],
+          walkableTop: true,
+          material: 'tin_roof',
+        };
+      }),
+      ...cheekWallBoxes.map(b => ({ box: b, walkableTop: true, material: 'step' })),
+      ...[-1.02, -.51, 0, .51, 1.02].map(ang => {
+        const [x, , z] = arcPt(cx, cz, architecture.columnRadius, 0, ang);
+        return { box: [x - .145, .62, z - .145, x + .145, porticoCeiling + 0.01, z + .145], walkableTop: false, material: 'step' };
+      }),
+      ...Array.from({ length: 14 }, (_, i) => {
+        const [x, , z] = arcPt(cx, cz, porticoWallR, 0, 1.48 - i * 2.96 / 14);
+        const [X, , Z] = arcPt(cx, cz, porticoWallR, 0, 1.48 - (i + 1) * 2.96 / 14);
+        return { box: [Math.min(x, X) - .08, .62, Math.min(z, Z) - .08, Math.max(x, X) + .08, porticoCeiling + 0.03, Math.max(z, Z) + .08], walkableTop: false, material: 'step' };
+      }),
+      { box: porticoBenchBox, walkableTop: true, material: 'step' },
+    ];
+
+    const upperPlatforms = [
+      // Curved portico fascia terrace deck above the RESTITUTION FM sign
+      {
+        kind: 'roof',
+        material: 'step',
+        minX: cx - porticoCanopyR - 0.1,
+        maxX: cx,
+        minZ: cz - porticoCanopyR - 0.1,
+        maxZ: cz + porticoCanopyR + 0.1,
+        topY: fasciaTop,
+        blockBelow: false,
+        contains(x, z) {
+          const dx = cx - x, dz = z - cz;
+          const r = Math.hypot(dx, dz);
+          const ang = Math.abs(Math.atan2(dz, dx));
+          return ang <= 1.44 && r >= rotundaR - 0.16 && r <= porticoCanopyR + 0.06;
+        },
+        heightAt() {
+          return fasciaTop;
+        },
+      },
+      // Curved central rotunda roof terrace
+      {
+        kind: 'roof',
+        material: 'tin_roof',
+        minX: cx - rotundaR - 0.08,
+        maxX: rearX + 0.08,
+        minZ: cz - rotundaR - 0.08,
+        maxZ: cz + rotundaR + 0.08,
+        topY: rotundaH + 0.02,
+        blockBelow: false,
+        contains(x, z) {
+          if (x >= cx - 0.08 && x <= rearX + 0.08 && Math.abs(z - cz) <= 3.0) return true;
+          const dx = cx - x, dz = z - cz;
+          const r = Math.hypot(dx, dz);
+          const ang = Math.abs(Math.atan2(dz, dx));
+          return ang <= 1.54 && r <= rotundaR + 0.04;
+        },
+        heightAt() {
+          return rotundaH + 0.02;
+        },
+      },
     ];
 
     return {
@@ -2446,6 +2615,11 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       rotundaX: cx,
       rotundaZ: cz,
       rotundaR,
+      rotundaH,
+      fasciaTop,
+      porticoWallR,
+      porticoCeiling,
+      porticoCanopyR,
       porticoStepOuterR,
       porticoDeckOuterR,
       doorX,
@@ -2465,6 +2639,8 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       renderLettering,
       beacons,
       collisionBoxes,
+      upperSolidBoxes,
+      upperPlatforms,
       cheekWallBoxes,
       porticoBenchBox,
       heightAwareCollisionBoxes,
@@ -3089,11 +3265,11 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   }
   // Entrance activity: small roadside parasols outside the arch, separate from stalls.
   const entranceUmbrellaSpecs = [
-    { x: -10.87, z: -1.55, r: 1.69, h: 2.85, angle: .17, tilt: [-.22, .12],
+    { x: -10.87, z: -1.55, r: 1.69, h: 3.58, angle: .17, tilt: [-.16, .10],
       palette: ['#00805B', '#DECCA2'], damaged: true },
-    { x: -13.27, z: -.59, r: 1.58, h: 3.05, angle: .53, tilt: [.10, -.15],
+    { x: -13.27, z: -.59, r: 1.58, h: 3.66, angle: .53, tilt: [.08, -.12],
       palette: ['#009CA9', '#EEECE2'] },
-    { x: 10.02, z: -1.13, r: 1.80, h: 3.15, angle: .29, tilt: [.16, .09],
+    { x: 10.02, z: -1.13, r: 1.80, h: 3.74, angle: .29, tilt: [.12, .08],
       palette: ['#B62E29', '#E1812F'] },
   ];
   const streetPropBoxes = [], entranceRoofBoxes = [];
@@ -3116,8 +3292,8 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       const fold = damaged ? Math.max(0, Math.cos(a - 3.85)) ** 4 : 0;
       const reach = r * depth * (1 - .045 * scallop * depth ** 3 - .39 * fold * depth);
       const dx = reach * Math.cos(a), dz = reach * Math.sin(a);
-      const y = h - .64 * depth ** 1.82 - .105 * scallop * depth ** 2.1
-        - .73 * fold * depth ** 1.4 + dx * tilt[0] + dz * tilt[1];
+      const y = h - .56 * depth ** 1.82 - .095 * scallop * depth ** 2.1
+        - .36 * fold * depth ** 1.4 + dx * tilt[0] + dz * tilt[1];
       return [pole[0] + dx, y, pole[2] + dz];
     }
 
@@ -3163,6 +3339,58 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     rod(lower(pole, .07), [pole[0], h + .08, pole[2]], .042, '#59574B', data, 10);
     entranceRoofBoxes.push([pole[0] - r, low - .11, pole[2] - r,
       pole[0] + r, Math.max(high, h + .08), pole[2] + r]);
+    const poleSegments = [];
+    for (let sIdx = 0; sIdx < 4; sIdx++) {
+      const f0 = sIdx / 4, f1 = (sIdx + 1) / 4;
+      const ax = x + (pole[0] - x) * f0, ay = 0.20 + (h - 0.33) * f0, az = z + (pole[2] - z) * f0;
+      const bx = x + (pole[0] - x) * f1, by = 0.20 + (h - 0.33) * f1, bz = z + (pole[2] - z) * f1;
+      poleSegments.push({
+        box: [Math.min(ax, bx) - 0.055, Math.min(ay, by), Math.min(az, bz) - 0.055, Math.max(ax, bx) + 0.055, Math.max(ay, by), Math.max(az, bz) + 0.055],
+        walkableTop: false,
+        material: 'step',
+      });
+    }
+    spec.solidBoxes = [
+      { box: [x - 0.21, 0, z - 0.21, x + 0.21, 0.26, z + 0.21], walkableTop: true, material: 'step' },
+      ...poleSegments,
+    ];
+    spec.surface = {
+      kind: 'canopy',
+      material: 'canopy',
+      minX: pole[0] - r - 0.06,
+      maxX: pole[0] + r + 0.06,
+      minZ: pole[2] - r - 0.06,
+      maxZ: pole[2] + r + 0.06,
+      blockBelow: false,
+      contains(px, pz) {
+        const dx = px - pole[0], dz = pz - pole[2];
+        const dist = Math.hypot(dx, dz);
+        if (dist > r + 0.02) return false;
+        let a = Math.atan2(dz, dx) - angle;
+        a = ((a % (2 * PI)) + 2 * PI) % (2 * PI);
+        const sector = (a / (2 * PI)) * ribs;
+        const panel = Math.floor(sector) % ribs;
+        const across = sector - Math.floor(sector);
+        const scallop = Math.sin(PI * across);
+        const fold = damaged ? Math.max(0, Math.cos(angle + a - 3.85)) ** 4 : 0;
+        const edge = fabricEdge(panel, across);
+        const maxReach = r * edge * (1 - .045 * scallop * edge ** 3 - .39 * fold * edge);
+        return dist <= maxReach + 0.03;
+      },
+      heightAt(px, pz) {
+        const dx = px - pole[0], dz = pz - pole[2];
+        const dist = Math.hypot(dx, dz);
+        let a = Math.atan2(dz, dx) - angle;
+        a = ((a % (2 * PI)) + 2 * PI) % (2 * PI);
+        const sector = (a / (2 * PI)) * ribs;
+        const across = sector - Math.floor(sector);
+        const scallop = Math.sin(PI * across);
+        const fold = damaged ? Math.max(0, Math.cos(angle + a - 3.85)) ** 4 : 0;
+        const depth = C(dist / Math.max(0.15, r * (1 - 0.39 * fold)), 0, 1);
+        return h - .56 * depth ** 1.82 - .095 * scallop * depth ** 2.1
+          - .36 * fold * depth ** 1.4 + dx * tilt[0] + dz * tilt[1];
+      },
+    };
   }
   for (let i = 0; i < entranceUmbrellaSpecs.length; i++) {
     if (shouldYield()) yield;
@@ -4078,7 +4306,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       if (h.isRestitutionFmSlot) continue;
       rect(h.side, h.z, 0, h.d, h.h, h.c);
       let V = h.veranda,
-        bays = Math.max(2, Math.round((h.d - 0.4) / 2.35)),
+        bays = architecture.verandaBays(h.d),
         step = (h.d - 0.36) / bays;
       for (let [lo, hi] of V.two
         ? [
@@ -4110,15 +4338,16 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       rect(h.side, h.z, h.h, h.d, 0.85, h.r);
     }
     if (restitutionFm) {
-      // Paint Restitution FM's pistachio wings, forest green open-brickwork rotunda, warm ivory & cobalt fascia, and warm cream portico into the street reflection map.
+      // Paint Restitution FM's pistachio wings, open-brickwork rotunda, warm ivory & cobalt fascia, and warm cream portico into the street reflection map.
+      const rCeil = restitutionFm.porticoCeiling ?? 3.62;
       rect(1, restitutionFm.z, 0, restitutionFm.d, restitutionFm.h, '#B9C6A1');
-      rect(1, restitutionFm.z, 3.85, 5.4, 3.0, '#B76747');
+      rect(1, restitutionFm.z, rCeil + 0.96, 6.2, 2.9, '#B76747');
       for (let row = 0; row < 7; row++)
         for (let k = 0; k < 14; k++)
-          rect(1, restitutionFm.z - 2.45 + (k + 0.5) * 0.35, 3.98 + (row + 0.3) * 0.39, 0.16, 0.17, '#593326');
-      rect(1, restitutionFm.z, 3.12, 5.6, 0.72, '#E9E2CF');
-      rect(1, restitutionFm.z, 2.88, 5.6, 0.24, '#294D91');
-      rect(1, restitutionFm.z, 0.62, 5.2, 2.25, '#DAD4B8');
+          rect(1, restitutionFm.z - 2.65 + (k + 0.5) * 0.38, rCeil + 1.08 + (row + 0.3) * 0.39, 0.16, 0.17, '#593326');
+      rect(1, restitutionFm.z, rCeil + 0.24, 6.4, 0.72, '#E9E2CF');
+      rect(1, restitutionFm.z, rCeil, 6.4, 0.24, '#294D91');
+      rect(1, restitutionFm.z, 0.62, 6.0, rCeil - 0.62, '#DAD4B8');
     }
     for (const s of stalls) {
       g.drawImage(
@@ -7122,72 +7351,67 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     return buses[(v.collector || v.cashDelivery || v === cashVehicle) && variant === 1 ? 0 : variant][lightVariant];
   };
   // Damage belongs to the vehicle instance, not its current position on the road.
-  // The low center and raised, faceted shoulder make each impact read as pressed metal.
+  // Each stiletto heel strike renders as a single lightweight curved-surface decal quad (2 triangles)
+  // sampling a shared 256x256 procedural imprint atlas.
+  const heelDamageTex = (() => {
+    const atlas = paintHeelImprintAtlas(canvas(HEEL_IMPRINT_ATLAS_SIZE, HEEL_IMPRINT_ATLAS_SIZE));
+    const t = texture(atlas);
+    gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    return t;
+  })();
   const vehicleDamage = new WeakMap();
   let damageCargoHeight = () => 0;
-  function damageVehicleAtContact({ x, z, action, impactVelocity = 0, vehicle = null, footHeight = 0 }) {
+  function damageVehicleAtContact({
+    x,
+    z,
+    action,
+    impactVelocity = 0,
+    vehicle = null,
+    footHeight = 0,
+    dirX = NaN,
+    dirZ = NaN,
+    side = null,
+  }) {
     const v = vehicle || motion?.player?.ride;
     if (!v || v.extractionBike || !Number.isFinite(x) || !Number.isFinite(z)) return;
     const c = Math.cos(v.a), s = Math.sin(v.a);
     const u = ((x - v.x) * c - (z - v.z) * s) / VEHICLE_SCALE;
     const w = ((x - v.x) * s + (z - v.z) * c) / VEHICLE_SCALE;
-    const halfWidth = v.type === 'bus' ? .76 : .45;
-    const front = v.type === 'bus' ? -1.25 : -.45;
-    const back = v.type === 'bus' ? 1.72 : .85;
-    const side = action === 'collision';
-    if (!side && (Math.abs(u) > halfWidth || w < front || w > back || damageCargoHeight(v, u * VEHICLE_SCALE, w * VEHICLE_SCALE) > .05)) return;
-    const speed = Math.max(0, impactVelocity);
-    // Heel strikes are occasional; landings always leave a mark. The velocity
-    // controls both the dent's diameter and the amount of displaced metal.
-    if (action === 'walk' && Math.random() > .19) return;
-    const radius = action === 'walk' ? .038 : C(.095 + speed * .019, .095, .35);
-    const depth = action === 'walk' ? .012 : C(.027 + speed * .009, .027, .19);
+    const bounds = getRoofBounds(v.type);
+    const isCollision = action === 'collision';
+    if (
+      !isCollision &&
+      (Math.abs(u) > bounds.halfWidth ||
+        w < bounds.front ||
+        w > bounds.back ||
+        damageCargoHeight(v, u * VEHICLE_SCALE, w * VEHICLE_SCALE) > 0.05)
+    ) {
+      return;
+    }
+    // Walking heel strikes occasionally dimple the roof; landings always leave a stiletto imprint.
+    if (action === 'walk' && Math.random() > 0.24) return;
+    const localForward = worldDirectionToVehicleLocal(dirX, dirZ, v.a);
+    const fallbackAngle = (Math.random() - 0.5) * 0.45;
+    const fwdU = localForward ? localForward.fwdU : Math.sin(fallbackAngle);
+    const fwdW = localForward ? localForward.fwdW : -Math.cos(fallbackAngle);
     const marks = vehicleDamage.get(v) || [];
-    function addMark(cx, cz) {
-      const surface = side ? (Math.abs(cx / halfWidth) > Math.abs(cz / (v.length * .5)) ? 'door' : 'bonnet') : 'roof';
-      const axis = surface === 'door' ? Math.sign(cx) || 1 : -1;
-      const cy = side ? C(footHeight / VEHICLE_SCALE + .55, .55, (v.type === 'bus' ? 2.2 : 1.98) - .25) : 0;
-      const existing = marks.find(mark => mark.surface === surface && Math.hypot(mark.u - cx, mark.w - cz, (mark.y - cy) * .6) < Math.max(mark.radius, radius) * .7);
-      if (existing) {
-        existing.depth = Math.min(.29, existing.depth + depth * .72);
-        existing.radius = Math.min(.44, Math.max(existing.radius, radius) + radius * .12);
-        existing.hits++;
-      } else if (marks.length < 64) {
-        marks.push({ u: cx, w: cz, y: cy, surface, axis, radius, depth, hits: 1 });
-      }
-    }
-    addMark(u, w);
+    recordVehicleImprint(marks, {
+      type: v.type,
+      u,
+      w,
+      action,
+      impactVelocity,
+      footHeight,
+      vehicleScale: VEHICLE_SCALE,
+      vehicleLength: v.length,
+      fwdU,
+      fwdW,
+      side,
+    });
     vehicleDamage.set(v, marks);
-    const geometry = [];
-    const top = v.type === 'bus' ? 2.2 : 1.98;
-    for (const mark of marks) {
-      const segments = 16;
-      const rings = [0, .35, .76, 1];
-      const heights = [.018, .018 + mark.depth * .08, .028 + mark.depth * .65, .018];
-      const colors = ['#343333', '#4A4543', '#A39A8F', '#69645F'];
-      const point = (ring, theta) => {
-        const across = Math.cos(theta) * mark.radius * rings[ring];
-        const along = Math.sin(theta) * mark.radius * rings[ring];
-        if (mark.surface === 'door') return [
-          mark.axis * (v.type === 'bus' ? .935 : .68) + mark.axis * heights[ring],
-          mark.y + along,
-          mark.w + across,
-        ];
-        if (mark.surface === 'bonnet') return [
-          mark.u + across,
-          mark.y + along,
-          -(v.type === 'bus' ? 2.06 : 1.22) - heights[ring],
-        ];
-        return [mark.u + across, top + heights[ring], mark.w + along];
-      };
-      for (let ring = 0; ring < 3; ring++) {
-        for (let i = 0; i < segments; i++) {
-          const a = i * 2 * PI / segments, b = (i + 1) * 2 * PI / segments;
-          face([point(ring, a), point(ring + 1, b), point(ring + 1, a)], colors[ring], 0, null, geometry);
-          face([point(ring, a), point(ring, b), point(ring + 1, b)], colors[ring], 0, null, geometry);
-        }
-      }
-    }
+    const geometry = buildVehicleDamageGeometry(v.type, marks);
     if (!v.damageMesh) v.damageMesh = mesh();
     upload(v.damageMesh, geometry);
   }
@@ -7203,7 +7427,9 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
 
     traffic = poweredFleet.slice();
     for (const b of bays) b.owner = null;
-    for (const v of [...fleet, ...extras])
+    for (const v of [...fleet, ...extras]) {
+      vehicleDamage.delete(v);
+      if (v.damageMesh) v.damageMesh.n = 0;
       Object.assign(v, {
         x: v.lane,
         z: v.start,
@@ -7230,6 +7456,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
         pedRetry: 0,
         pass: false,
       });
+    }
     // One of the powered fleet's vehicles stays parked beside the entrance umbrellas.
     Object.assign(umbrellaKeke, {
       x: -9.10,
@@ -8217,7 +8444,6 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       let m = model(v);
       pose(v.x, v.z, v.a, 0, [0, 0, 0], v.brake ? 1 : 0, VEHICLE_SCALE, humpVehicleHeight(v));
       draw(m.m);
-      if (v.damageMesh) draw(v.damageMesh);
       if (v.type === 'keke') drawCurtains(v, curtainDelta);
       let load = cargoIndex(v);
       if (load >= 0) {
@@ -8243,6 +8469,14 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       draw(v.type === 'bus' ? bd : kd, 11, graphics[v.index % graphics.length]?.texture);
       draw(rearPlateMeshes[v.type], 11, plateTextures.get(v.plateNumber));
     }
+    gl.enable(gl.POLYGON_OFFSET_FILL);
+    gl.polygonOffset(-2, -2);
+    for (const v of visible) {
+      if (!v.damageMesh || !v.damageMesh.n) continue;
+      pose(v.x, v.z, v.a, 0, [0, 0, 0], 0, VEHICLE_SCALE, humpVehicleHeight(v));
+      draw(v.damageMesh, 20, heelDamageTex);
+    }
+    gl.disable(gl.POLYGON_OFFSET_FILL);
     if (!nepa && settings.street > 0.01) {
       // Preserve valid premultiplied alpha (outRGB <= outA) over transparentSky so additive cones/auras never band on Display-P3 compositors.
       gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE, gl.ONE, gl.ONE);
@@ -8350,6 +8584,14 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   const buildingColliders = [];
   const heightAwareBuildingBoxes = new Set();
   const verandaCeilings = [];
+  const playerSolidBoxes = neighborhoodBoxes.map(b => ({ box: b, walkableTop: true, material: 'tin_roof' }));
+  const addPlayerSolid = (x0, y0, z0, x1, y1, z1, walkableTop = true, material = 'step') => {
+    playerSolidBoxes.push({
+      box: [Math.min(x0, x1), Math.min(y0, y1), Math.min(z0, z1), Math.max(x0, x1), Math.max(y0, y1), Math.max(z0, z1)],
+      walkableTop,
+      material,
+    });
+  };
   const solid = (x0, y0, z0, x1, y1, z1, heightAware = false) => {
     const collider = [Math.min(x0, x1), y0, z0, Math.max(x0, x1), y1, z1];
     buildingColliders.push(collider);
@@ -8364,6 +8606,11 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     const left = h.z - h.d / 2, right = h.z + h.d / 2;
     const ceiling = h.veranda.two ? split - .10 : h.h - .15;
     verandaCeilings.push([Math.min(front, recess), ceiling, left, Math.max(front, recess), ceiling + .22, right]);
+    // 3D veranda slabs: ground-to-2nd-floor balcony floor & top roof slab
+    if (h.veranda.two) {
+      addPlayerSolid(front, split - 0.10, left, recess, split + 0.12, right, true, 'step');
+    }
+    addPlayerSolid(front, h.h - 0.15, left, recess, h.h, right, true, 'tin_roof');
     const entry = h.cinematicEntrance;
     if (entry) {
       const doorLeft = entry.z - entry.width / 2, doorRight = entry.z + entry.width / 2;
@@ -8372,35 +8619,53 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       solid(entry.inside, 0, doorLeft, back, h.h, doorRight);
       // The cinematic controls the glazed door. Keep its closed plane solid in gameplay.
       solid(recess - .08, 0, doorLeft, recess + .08, entry.height, doorRight);
-    } else solid(recess, 0, left, back, h.h, right);
-    const passageTop = Math.min(h.h - .3, Math.max(1.8, architecture.height * 2.4));
-    for (const edgeZ of [left, right - .19]) {
-      solid(front, .265, edgeZ, front + h.side * .3, passageTop, edgeZ + .19);
-      solid(recess - h.side * .3, .265, edgeZ, recess, passageTop, edgeZ + .19);
-      verandaCeilings.push([Math.min(front, recess), passageTop, edgeZ, Math.max(front, recess), h.h, edgeZ + .19]);
+      addPlayerSolid(recess, 0, left, back, h.h, doorLeft, true, 'tin_roof');
+      addPlayerSolid(recess, 0, doorRight, back, h.h, right, true, 'tin_roof');
+      addPlayerSolid(entry.inside, 0, doorLeft, back, h.h, doorRight, true, 'tin_roof');
+      addPlayerSolid(recess, entry.height, doorLeft, back, h.h, doorRight, true, 'tin_roof');
+      addPlayerSolid(recess - .08, 0, doorLeft, recess + .08, entry.height, doorRight, false, 'step');
+    } else {
+      solid(recess, 0, left, back, h.h, right);
+      addPlayerSolid(recess, 0, left, back, h.h, right, true, 'tin_roof');
     }
-    const bays = Math.max(2, Math.round((h.d - .4) / 2.35));
+    const passageTop = Math.min(h.veranda.two ? split - 0.14 : h.h - 0.3, architecture.passageHeight);
+    for (const edgeZ of [left, right - .19]) {
+      solid(front, .265, edgeZ, front + h.side * .22, passageTop, edgeZ + .19);
+      solid(recess - h.side * .22, .265, edgeZ, recess, passageTop, edgeZ + .19);
+      verandaCeilings.push([Math.min(front, recess), passageTop, edgeZ, Math.max(front, recess), h.h, edgeZ + .19]);
+      addPlayerSolid(front, .265, edgeZ, front + h.side * .22, passageTop, edgeZ + .19, false, 'step');
+      addPlayerSolid(recess - h.side * .22, .265, edgeZ, recess, passageTop, edgeZ + .19, false, 'step');
+      addPlayerSolid(front, passageTop, edgeZ, recess, h.h, edgeZ + .19, true, 'tin_roof');
+    }
+    const bays = architecture.verandaBays(h.d);
     const columnX = front + h.side * .2;
     for (let j = 0; j <= bays; j++) {
       const z = left + .18 + j * (h.d - .36) / bays;
-      solid(columnX - .175, .265, z - .175, columnX + .175, split, z + .175);
+      solid(columnX - .13, .265, z - .13, columnX + .13, split, z + .13);
+      addPlayerSolid(columnX - .13, .265, z - .13, columnX + .13, h.h - .15, z + .13, false, 'step');
     }
-    for (const panel of screens[0]?.panels ?? []) {
-      const screen = screens[0];
+    for (const screen of screens ?? []) {
+      const screenLow = screen.level === 0 ? base : screen.low;
       const topY = screen.y0 + screen.rows * screen.ch + .085;
-      const isWalkableLedge = screen.level === 0 && screen.style === 'two';
-      solid(columnX - .12, base, panel.left, columnX + .12, topY, panel.right, isWalkableLedge);
-      if (isWalkableLedge) {
-        lowParapetPlatforms.push({
-          kind: 'ledge',
-          material: 'step',
-          minX: columnX - .14,
-          maxX: columnX + .14,
-          minZ: panel.left,
-          maxZ: panel.right,
-          topY,
-          blockBelow: true,
-        });
+      const isGroundLowLedge = screen.level === 0 && screen.style === 'two';
+      const isWalkableScreenTop = screen.style !== 'full';
+      for (const panel of screen.panels ?? []) {
+        if (screen.level === 0) {
+          solid(columnX - .12, base, panel.left, columnX + .12, topY, panel.right, isGroundLowLedge);
+          if (isGroundLowLedge) {
+            lowParapetPlatforms.push({
+              kind: 'ledge',
+              material: 'step',
+              minX: columnX - .14,
+              maxX: columnX + .14,
+              minZ: panel.left,
+              maxZ: panel.right,
+              topY,
+              blockBelow: true,
+            });
+          }
+        }
+        addPlayerSolid(columnX - .12, screenLow, panel.left, columnX + .12, topY, panel.right, isWalkableScreenTop, 'step');
       }
     }
   }
@@ -8411,6 +8676,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
         heightAwareBuildingBoxes.add(collider);
       }
     }
+    playerSolidBoxes.push(...restitutionFm.upperSolidBoxes);
   }
   const heightAwareNavBoxes = new Set();
   for (const collider of buildingColliders) {
@@ -8426,8 +8692,9 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     const radius = Math.hypot(dx, dz);
     const ang = Math.abs(Math.atan2(dz, dx));
     const deckR = restitutionFm.porticoDeckOuterR ?? (restitutionFm.porticoStepOuterR - 3 * architecture.tread);
+    const innerR = (restitutionFm.porticoWallR ?? architecture.porticoWallRadius) - 0.08;
     // Semicircular portico deck (y = 0.62) inside the top step rim
-    if (ang <= 1.38 && radius <= deckR && radius >= 1.86) return 0.62;
+    if (ang <= 1.38 && radius <= deckR && radius >= innerR) return 0.62;
     // Four curved stair treads descending outward from the portico deck to y = 0
     if (ang <= architecture.stairAngle && radius <= restitutionFm.porticoStepOuterR && radius > deckR) {
       const stepIdx = Math.min(3, Math.floor((restitutionFm.porticoStepOuterR - radius) / architecture.tread));
@@ -8455,10 +8722,43 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   }
   for (const side of [-1, 1]) {
     block((side * (archInner + archOuter)) / 2, 0, archOuter - archInner, 2 * archDepth);
-    for (const z of poleStations) block(side * 7, z, 0.5, 0.5);
-    for (let z = 8; z < 122; z += 24) block(side * 24, z, 0.5, 0.5);
+    for (let i = 0; i < archBaseProfile.length - 1; i++) {
+      const [y, x, d] = archBaseProfile[i], [Y, X, D] = archBaseProfile[i + 1];
+      const edge = Math.max(x, X), dep = Math.max(d, D);
+      addPlayerSolid(side * archInner, y, -dep, side * edge, Y, dep, true, 'step');
+    }
+    for (const z of poleStations) {
+      block(side * 7, z, 0.5, 0.5);
+      addPlayerSolid(side * 7 - 0.20, 0, z - 0.20, side * 7 + 0.20, 6.65, z + 0.20, false, 'step');
+      addPlayerSolid(side * 7, 4.98, z - 0.14, side * 4.8, 5.26, z + 0.14, true, 'step');
+    }
+    for (let z = 8; z < 122; z += 24) {
+      block(side * 24, z, 0.5, 0.5);
+      addPlayerSolid(side * 24 - 0.20, 0, z - 0.20, side * 24 + 0.20, 6.65, z + 0.20, false, 'step');
+      addPlayerSolid(side * 24, 4.98, z - 0.14, side * 21, 5.26, z + 0.14, true, 'step');
+    }
   }
-  for (const p of entrancePoles) block(p.x, p.z, 0.5, 0.5);
+  for (let i = 0; i < 24; i++) {
+    const a = (i * PI) / 24, b = ((i + 1) * PI) / 24;
+    const pts = [arch(5.25, a, 0), arch(5.25, b, 0), arch(6.75, a, 0), arch(6.75, b, 0)];
+    addPlayerSolid(
+      Math.min(...pts.map(p => p[0])),
+      Math.min(...pts.map(p => p[1])),
+      -0.74,
+      Math.max(...pts.map(p => p[0])),
+      Math.max(...pts.map(p => p[1])),
+      0.57,
+      true,
+      'step',
+    );
+  }
+  for (const p of entrancePoles) {
+    block(p.x, p.z, 0.5, 0.5);
+    addPlayerSolid(p.x - 0.22, 0, p.z - 0.22, p.x + 0.22, p.h, p.z + 0.22, false, 'step');
+  }
+  for (const u of entranceUmbrellaSpecs) {
+    if (u.solidBoxes) playerSolidBoxes.push(...u.solidBoxes);
+  }
   const chairNavigationBoxes = new Set();
   for (const propBox of streetPropBoxes) {
     const [x, , z, right, , end] = propBox;
@@ -8466,27 +8766,43 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     obstacles.push(navigationBox);
     if (chairPropBoxes.includes(propBox)) chairNavigationBoxes.add(navigationBox);
   }
+  const collapsedNavBoxes = new Set();
   for (const s of stalls) {
     for (const [foot, top] of s.posts) {
       block(
         (foot[0] + top[0]) / 2,
         (foot[2] + top[2]) / 2,
-        Math.abs(foot[0] - top[0]) + 0.13,
-        Math.abs(foot[2] - top[2]) + 0.13,
+        Math.abs(foot[0] - top[0]) + 0.11,
+        Math.abs(foot[2] - top[2]) + 0.11,
       );
+      for (let j = 0; j < 4; j++) {
+        const p = foot.map((v, k) => v + ((top[k] - v) * j) / 4);
+        const q = foot.map((v, k) => v + ((top[k] - v) * (j + 1)) / 4);
+        playerSolidBoxes.push({ box: canopyBounds([p, q], 0.065), walkableTop: false, material: 'step' });
+      }
     }
-    if (s.kind === 'collapsed') block(s.x, s.z, 1.84, s.w);
+    if (s.kind === 'collapsed') {
+      const box2d = [s.x - STALL_DEPTH / 2, s.z - s.w / 2, s.x + STALL_DEPTH / 2, s.z + s.w / 2];
+      obstacles.push(box2d);
+      collapsedNavBoxes.add(box2d);
+    }
   }
   for (const {
-    bounds: [x, , z, right, , end],
-  } of [salonSign, salonWideSign])
+    bounds: [x, y0, z, right, y1, end],
+  } of [salonSign, salonWideSign]) {
     obstacles.push([x, z, right, end]);
+    addPlayerSolid(x, y0, z, right, y1, end, true, 'step');
+  }
+  for (const sign of neonSigns) {
+    for (const b of sign.collisionBoxes) {
+      addPlayerSolid(b[0], b[1], b[2], b[3], b[4], b[5], true, 'step');
+    }
+  }
 
-  // Full chair silhouettes block NPC routes, but trap Venus between seats and
-  // umbrella poles. Height-aware platforms (cheek walls, benches, low ledges)
-  // are enforced in 3D by street-player.js so Venus can step or jump onto them.
+  // Full chair silhouettes and collapsed stalls block NPC routes, while Venus uses full 3D solids
+  // and physically honest canopy surfaces so she can jump onto damaged stalls, balconies, and roofs.
   const staticObstacles = obstacles.filter(
-    box => !chairNavigationBoxes.has(box) && !heightAwareNavBoxes.has(box),
+    box => !chairNavigationBoxes.has(box) && !heightAwareNavBoxes.has(box) && !collapsedNavBoxes.has(box),
   );
   // Rear parking vehicles stay separate from the through-traffic fleet.
   const rearParking = placeRearParking(houses, obstacles).map((spot, index) => ({
@@ -8698,31 +9014,64 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
 
   let motion;
 
-  const stallRoofs = stalls
-    .filter(s => !s.tear && s.kind !== 'collapsed')
-    .map(s => {
-      const minX = s.side > 0 ? 6.32 : -8.06;
-      const maxX = s.side > 0 ? 8.06 : -6.32;
-      const halfZ = s.w * 0.52;
-      return {
-        stall: s,
-        side: s.side,
-        x: s.x,
-        z: s.z,
-        w: s.w,
-        minX,
-        maxX,
-        minZ: s.z - halfZ,
-        maxZ: s.z + halfZ,
-        frontEdgeX: s.side * 6.34,
-        heightAt(x, z) {
-          const t = C((Math.abs(x) - 6.3) / 1.84, 0, 1);
-          const u = C((z - s.z) / (s.w * 1.1) + 0.5, 0, 1);
-          return canopyPoint(s, t, u)[1];
-        },
-        roofBoxes: s.roofBoxes,
-      };
-    });
+  const stallRoofs = stalls.map(s => {
+    let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+    for (let ti = 0; ti <= 4; ti++) {
+      for (let ui = 0; ui <= 4; ui++) {
+        const pt = canopyPoint(s, ti / 4, ui / 4);
+        if (pt[0] < minX) minX = pt[0];
+        if (pt[0] > maxX) maxX = pt[0];
+        if (pt[2] < minZ) minZ = pt[2];
+        if (pt[2] > maxZ) maxZ = pt[2];
+      }
+    }
+    const localUV = (x, z) => {
+      const absX = x * s.side;
+      let t = (absX - STALL_OUTER_X) / STALL_DEPTH;
+      let u = (z - s.z) / (s.w * 1.1) + 0.5;
+      if (s.kind === 'collapsed') {
+        for (let iter = 0; iter < 3; iter++) {
+          const ct = C(t, 0, 1);
+          const cu = C(u, 0, 1);
+          const v = s.mirror ? cu : 1 - cu;
+          const corner = (1 - ct) * Math.pow(v, 1.55);
+          const dx = s.leanX * corner + s.rearLean * ct * Math.sin(PI * cu);
+          const dz = s.leanZ * corner;
+          t = (absX - STALL_OUTER_X - dx) / STALL_DEPTH;
+          u = (z - s.z - dz) / (s.w * 1.1) + 0.5;
+        }
+      }
+      return [t, u];
+    };
+    const frontCenter = canopyPoint(s, 0.02, 0.5);
+    return {
+      stall: s,
+      side: s.side,
+      x: s.x,
+      z: s.z,
+      w: s.w,
+      minX,
+      maxX,
+      minZ,
+      maxZ,
+      frontEdgeX: frontCenter[0],
+      localUV,
+      contains(x, z) {
+        const [t, u] = localUV(x, z);
+        if (t < -0.02 || t > 1.02 || u < -0.02 || u > 1.02) return false;
+        if (s.tear) {
+          const cut = canopyCut(s, C(u, 0, 1));
+          if (cut > 0.02 && t < cut - 0.025) return false;
+        }
+        return true;
+      },
+      heightAt(x, z) {
+        const [t, u] = localUV(x, z);
+        return canopyPoint(s, C(t, 0, 1), C(u, 0, 1))[1];
+      },
+      roofBoxes: s.roofBoxes,
+    };
+  });
 
   const climbablePoles = [
     ...[-1, 1].flatMap(side =>
@@ -8735,7 +9084,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
           side,
           radius: 0.145,
           minY: 0,
-          maxY: 5.35,
+          maxY: 6.35,
           topY: 6.4 + POLE_RISE,
         })),
     ),
@@ -8746,21 +9095,24 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       side: Math.sign(p.x) || 1,
       radius: 0.17,
       minY: 0,
-      maxY: 5.6,
+      maxY: Math.min(p.h - 0.3, 6.2),
       topY: p.h,
     })),
     ...stallRoofs.flatMap(sr =>
-      sr.stall.posts.slice(0, 2).map(([foot, top]) => ({
-        kind: 'stall_post',
-        x: foot[0],
-        z: foot[2],
-        side: sr.side,
-        radius: 0.08,
-        minY: 0,
-        maxY: top[1],
-        topY: top[1],
-        stallRoof: sr,
-      })),
+      sr.stall.posts
+        .slice(0, 2)
+        .filter(([, top]) => top[1] >= 1.45)
+        .map(([foot, top]) => ({
+          kind: 'stall_post',
+          x: foot[0],
+          z: foot[2],
+          side: sr.side,
+          radius: 0.08,
+          minY: 0,
+          maxY: top[1],
+          topY: top[1],
+          stallRoof: sr,
+        })),
     ),
   ];
 
@@ -8782,6 +9134,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
               return restitutionStairHeight(x, z) ?? 0;
             },
           },
+          ...restitutionFm.upperPlatforms,
           ...restitutionFm.cheekWallBoxes.map(([minX, , minZ, maxX, topY, maxZ]) => ({
             kind: 'platform',
             material: 'step',
@@ -8834,6 +9187,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       topY: 0.26,
       blockBelow: false,
     })),
+    ...entranceUmbrellaSpecs.filter(u => u.surface).map(u => u.surface),
     ...chairSeats.map(seat => ({
       kind: 'chair',
       material: 'step',
@@ -8861,14 +9215,16 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       pedRadius,
       clear: playerNavigation.clear,
       overlapDepth: playerNavigation.overlapDepth,
-      roofBoxes: [...stalls.flatMap((s) => s.roofBoxes), ...entranceRoofBoxes, ...verandaCeilings],
+      solidBoxes: playerSolidBoxes,
+      worldBounds: { west: -26, east: 26, south: -30, north: 151 },
+      actorRadius: playerNavigation.defaultRadius,
+      roofBoxes: [],
       stallRoofs,
       climbablePoles,
       platforms: walkablePlatforms,
-      houseRoofs: [
-        ...houses.filter(h => !h.isRestitutionFmSlot).map(h => ({ x: h.x, z: h.z, w: h.w, d: h.d, h: h.h })),
-        ...(restitutionFm ? [{ x: restitutionFm.x, z: restitutionFm.z, w: restitutionFm.w, d: restitutionFm.d, h: restitutionFm.h }] : []),
-      ],
+      houseRoofs: houses
+        .filter(h => !h.isRestitutionFmSlot)
+        .map(h => ({ x: h.x, z: h.z, w: h.w, d: h.d, h: h.h, eaveX: 0.2, eaveZ: 0.2, rise: 0.85 })),
       cameraObstacles: gameplayCameraObstacles,
       jumpBoost,
       onVehicleCollision(x, z, footHeight, speed) {
@@ -9130,7 +9486,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
           } : null,
         });
       } else {
-        const bays = Math.max(2, Math.round((h.d - 0.4) / 2.35));
+        const bays = architecture.verandaBays(h.d);
         const baySpacing = (h.d - 0.36) / bays;
         const halfBay = Math.max(0.22, baySpacing * 0.5 - 0.36);
         for (let dIdx = 0; dIdx < (h.veranda.doors?.length ?? 0); dIdx++) {
@@ -9237,17 +9593,17 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     if (restitutionFm) {
       const { rotundaX: cx, rotundaZ: cz, porticoStepOuterR, porticoDeckOuterR, doorX, side } = restitutionFm;
       const deckR = porticoDeckOuterR ?? (porticoStepOuterR - 3 * architecture.tread);
-      const stairAngles = [-0.65, -0.26, 0.26, 0.65];
+      const stairAngles = [-0.68, -0.24, 0.24, 0.68];
       const radioStairSpan = {
         minX: cx - porticoStepOuterR + 0.06,
-        maxX: cx - deckR * Math.cos(0.98),
-        minZ: cz - 3.35,
-        maxZ: cz + 3.35,
+        maxX: cx - deckR * Math.cos(architecture.stairAngle),
+        minZ: cz - 3.72,
+        maxZ: cz + 3.72,
         maxGroup: 4,
         contains: (px, pz) => {
           const r = Math.hypot(cx - px, pz - cz);
           const a = Math.abs(Math.atan2(pz - cz, cx - px));
-          return a <= 0.96 && r >= deckR + 0.06 && r <= porticoStepOuterR - 0.06;
+          return a <= architecture.stairAngle - 0.04 && r >= deckR + 0.06 && r <= porticoStepOuterR - 0.06;
         },
         heightAt: (px, pz) => restitutionStairHeight(px, pz) ?? 0.31,
       };
@@ -9277,25 +9633,27 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       // Open semicircular portico landing bays between the five warm cream columns.
       const porticoCols = [-1.02, -0.51, 0, 0.51, 1.02].map(a => [cx - architecture.columnRadius * Math.cos(a), cz + architecture.columnRadius * Math.sin(a)]);
       const [benchMinX, , benchMinZ, benchMaxX, , benchMaxZ] = restitutionFm.porticoBenchBox ?? [99, 0, 99, 99, 0, 99];
+      const innerWalkR = (restitutionFm.porticoWallR ?? architecture.porticoWallRadius) + 0.34;
+      const outerWalkR = architecture.columnRadius - 0.48;
       const radioPorticoSpan = {
-        minX: cx - 2.98,
-        maxX: cx - 2.22 * Math.cos(0.98),
-        minZ: cz - 2.70,
-        maxZ: cz + 2.70,
+        minX: cx - outerWalkR,
+        maxX: cx - innerWalkR * Math.cos(0.98),
+        minZ: cz - 3.30,
+        maxZ: cz + 3.30,
         maxGroup: 4,
         contains: (px, pz) => {
           const r = Math.hypot(cx - px, pz - cz);
           const a = Math.abs(Math.atan2(pz - cz, cx - px));
-          if (a > 0.96 || r < 2.22 || r > 2.96) return false;
+          if (a > 0.96 || r < innerWalkR || r > outerWalkR) return false;
           if (px >= benchMinX - 0.34 && px <= benchMaxX + 0.34 && pz >= benchMinZ - 0.34 && pz <= benchMaxZ + 0.34) return false;
           return porticoCols.every(([colPx, colPz]) => Math.hypot(px - colPx, pz - colPz) >= 0.48);
         },
         heightAt: () => 0.62,
       };
+      const midDeckR = (innerWalkR + outerWalkR) * 0.5;
       for (const [bIdx, ang] of [-0.76, -0.25, 0.25, 0.76].entries()) {
-        const rDeck = 2.78;
-        const lx = cx - rDeck * Math.cos(ang);
-        const lz = cz + rDeck * Math.sin(ang);
+        const lx = cx - midDeckR * Math.cos(ang);
+        const lz = cz + midDeckR * Math.sin(ang);
         const yaw = Math.atan2(-Math.cos(ang), -Math.sin(ang));
         addSpot({
           id: `radio-portico-${bIdx}`,
@@ -9313,11 +9671,13 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       }
       // Flanking pistachio stucco cheek-wall pedestals beside the curved steps.
       for (const dir of [-1, 1]) {
+        const cheekBox = restitutionFm.cheekWallBoxes[dir < 0 ? 0 : 1];
+        const [cMinX, , cMinZ, cMaxX, cTopY, cMaxZ] = cheekBox;
         addSpot({
           id: `ledge-radio-cheek-${dir > 0 ? 'north' : 'south'}`,
-          lx: 8.06,
-          ly: 0.72,
-          lz: cz + dir * 3.30,
+          lx: (cMinX + cMaxX) * 0.5 - 0.22,
+          ly: cTopY,
+          lz: (cMinZ + cMaxZ) * 0.5,
           yaw: -PI / 2 + dir * 0.18,
           surface: 'ledge',
           side,
@@ -9325,10 +9685,10 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
           landmark: 'restitution-fm',
           tutorialSafe: true,
           span: {
-            minX: 7.96,
-            maxX: 8.72,
-            minZ: cz + dir * 3.42 - 0.14,
-            maxZ: cz + dir * 3.42 + 0.14,
+            minX: cMinX + 0.18,
+            maxX: cMaxX - 0.18,
+            minZ: cMinZ + 0.20,
+            maxZ: cMaxZ - 0.20,
             maxGroup: 2,
           },
         });
@@ -9337,9 +9697,9 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       if (Number.isFinite(doorX)) {
         addSpot({
           id: 'chair-radio-bench',
-          lx: doorX - 0.26,
+          lx: doorX - 0.24,
           ly: 1.04,
-          lz: cz + 1.18,
+          lz: cz + 1.24,
           yaw: -PI / 2,
           surface: 'chair',
           side,
@@ -9384,7 +9744,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
           maxZ: roofMaxZ,
           maxGroup: roofMaxGroup,
           heightAt: (px, pz) => {
-            const tVal = C((Math.abs(px) - 6.3) / 1.84, 0.08, 0.85);
+            const tVal = C((Math.abs(px) - STALL_OUTER_X) / STALL_DEPTH, 0.08, 0.85);
             const uVal = C((pz - s.z) / (s.w * 1.1) + 0.5, 0.08, 0.92);
             return canopyPoint(s, tVal, uVal)[1];
           },
@@ -9825,8 +10185,9 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     if (actor && contactStall && !reduced) {
       const x = actor.x / scale;
       const z = entranceZ - actor.z / scale;
-      const t = (Math.abs(x) - 6.3) / 1.84;
-      const u = (z - contactStall.z) / (contactStall.w * 1.1) + 0.5;
+      const [t, u] = player.stallRoof.localUV
+        ? player.stallRoof.localUV(x, z)
+        : [(Math.abs(x) - STALL_OUTER_X) / STALL_DEPTH, (z - contactStall.z) / (contactStall.w * 1.1) + 0.5];
       if (t > 0.08 && t < 0.92 && u > 0.08 && u < 0.92) {
         canopyPressure[0] = x;
         canopyPressure[1] = z;

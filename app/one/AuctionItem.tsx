@@ -413,28 +413,31 @@ export default function AuctionItem() {
         </div>
         {error && <p role="alert">{error}</p>}
       </aside>
-      {radioHost && createPortal(fmEnabled ? <RestitutionFmPlayer
-        tracks={fmTracks} selectedId={fmSelectedId} replaying={fmReplaying} newLive={fmNewLive}
-        playing={playing && !paused && !nepaOutage && !gameOver} offAir={nepaOutage}
-        currentTime={fmPosition.currentTime} duration={fmPosition.duration}
-        onSelect={replayFm} onLive={returnFmLive}
-        onTogglePlayback={() => {
-          const audio = player.current;
-          if (!audio || !fmSelectedId) return;
-          if (audio.paused) {
-            fmUserPausedRef.current = false;
-            if (audio.src && active === fmSelectedId) void audio.play().catch(() => {});
-            else if (hasCachedFmClip(fmSelectedId)) void readRef.current?.(fmSelectedId, { fm: true, replay: true });
-          } else { fmUserPausedRef.current = true; audio.pause(); if (!fmReplayingRef.current) fmDirector?.finishAnnouncement(); }
-        }}
-        onSeek={seconds => {
-          const audio = player.current;
-          if (audio && Number.isFinite(audio.duration)) audio.currentTime = Math.max(0, Math.min(seconds, audio.duration));
-        }}
-      /> : <RestitutionRadioHud
+      {radioHost && createPortal(<RestitutionRadioHud
         announcements={broadcastHistory} analyser={powerReaction.analyser ?? analyser ?? null}
         speaking={Boolean(((playing && !muted) || powerReaction.playing) && !nepaOutage && !paused && !gameOver)}
         offAir={nepaOutage} paused={paused || gameOver}
+        renderFmControls={fmEnabled ? expanded => (
+          <RestitutionFmPlayer
+            tracks={fmTracks} selectedId={fmSelectedId} replaying={fmReplaying} newLive={fmNewLive}
+            playing={playing && !paused && !nepaOutage && !gameOver} offAir={nepaOutage} active={expanded}
+            currentTime={fmPosition.currentTime} duration={fmPosition.duration}
+            onSelect={replayFm} onLive={returnFmLive}
+            onTogglePlayback={() => {
+              const audio = player.current;
+              if (!audio || !fmSelectedId) return;
+              if (audio.paused) {
+                fmUserPausedRef.current = false;
+                if (audio.src && active === fmSelectedId) void audio.play().catch(() => {});
+                else if (hasCachedFmClip(fmSelectedId)) void readRef.current?.(fmSelectedId, { fm: true, replay: true });
+              } else { fmUserPausedRef.current = true; audio.pause(); if (!fmReplayingRef.current) fmDirector?.finishAnnouncement(); }
+            }}
+            onSeek={seconds => {
+              const audio = player.current;
+              if (audio && Number.isFinite(audio.duration)) audio.currentTime = Math.max(0, Math.min(seconds, audio.duration));
+            }}
+          />
+        ) : undefined}
       />, radioHost)}
     </>
   );

@@ -75,6 +75,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
   let mantleRequested = false;
   const mantlePrompt = 'G · Climb onto roof';
   const polePrompt = 'G · Climb pole';
+  const ledgePrompt = 'G · Climb ledge';
   const poleActivePrompt = 'W/S · Climb pole · A/D · Turn · Space · Jump off · G · Drop';
   const descentPrompt = 'G · Climb down';
   const roofKnock = createRoofKnock();
@@ -243,6 +244,24 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
     squatPoses.get(target)?.reset();
   }
 
+  const footWorldPoint = new THREE.Vector3();
+  const cachedFootBones = new WeakMap();
+  function getCharacterFootBones(target) {
+    if (!target?.motionVisual) return [];
+    let bones = cachedFootBones.get(target);
+    if (!bones) {
+      bones = [];
+      target.motionVisual.traverse(node => {
+        const name = (node.name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+        if (node.isBone && /^(?:mixamorig\d*|def|bip01)?(?:leftfoot|rightfoot|foot[lr]|[lr]foot)$/.test(name)) {
+          bones.push(node);
+        }
+      });
+      cachedFootBones.set(target, bones);
+    }
+    return bones;
+  }
+
   function emitFootstepAudio(action = 'walk', overrides = {}) {
     const isQuad = character?.variant === 'Q';
     const material = overrides.material ?? motion.surfaceMaterial?.(isQuad) ?? 'ground';
@@ -262,18 +281,24 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
       variant: character?.variant || 'B',
     });
     if (character?.variant === 'B' && ['walk', 'land'].includes(action)) {
-      const feet = overrides.foot ? [overrides.foot] : [];
-      if (action === 'land') character.motionVisual?.traverse(node => {
-        const name = (node.name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
-        if (node.isBone && /^(?:mixamorig\d*|def|bip01)?(?:leftfoot|rightfoot|foot[lr]|[lr]foot)$/.test(name)) feet.push(node);
-      });
+      const feet = overrides.foot
+        ? [overrides.foot]
+        : (action === 'land' ? getCharacterFootBones(character) : []);
+      const facing = Number.isFinite(motion.player?.a) ? motion.player.a : 0;
+      const dirX = Math.sin(facing);
+      const dirZ = Math.cos(facing);
       for (const foot of feet.length ? feet : [null]) {
-        const point = foot?.getWorldPosition?.(new THREE.Vector3());
+        const point = foot?.getWorldPosition?.(footWorldPoint);
+        const boneName = (foot?.name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+        const side = /right|footr|rfoot/.test(boneName) ? 'R' : /left|footl|lfoot/.test(boneName) ? 'L' : null;
         street.damageVehicleAtContact?.({
           x: point ? point.x / street.scale : motion.player.x,
           z: point ? street.entranceZ - point.z / street.scale : motion.player.z,
           action,
           impactVelocity: overrides.impactVelocity ?? 0,
+          dirX,
+          dirZ,
+          side,
         });
       }
     }
@@ -1019,14 +1044,15 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
     } else if (onRoofNow && character.jumpPose) {
       status.textContent = approachingSeat ? (availableSeat ? 'X · Cancel walk to edge' : 'Finding a clear seat · X to cancel')
         : character.jumpPose.seatSelected ? 'X · Stand up'
-        : motion.canMantle ? 'X · Find a seat · ' + descentPrompt : 'X · Find a seat';
+        : motion.canMantle ? 'X · Find a seat · ' + (motion.canClimbLedge ? ledgePrompt : descentPrompt) : 'X · Find a seat';
     } else if (chairSeat || availableChair) {
       status.textContent = chairSeat ? standPrompt : chairPrompt;
     } else if (character.variant === 'B' && motion.canMantle) {
-      status.textContent = motion.canClimbPole ? polePrompt : mantlePrompt;
+      status.textContent = motion.canClimbPole ? polePrompt : motion.canClimbLedge ? ledgePrompt : mantlePrompt;
     } else if (status.textContent === mantlePrompt || status.textContent === polePrompt ||
-        status.textContent === poleActivePrompt || status.textContent === chairPrompt ||
-        status.textContent === standPrompt || status.textContent.includes(descentPrompt) ||
+        status.textContent === ledgePrompt || status.textContent === poleActivePrompt ||
+        status.textContent === chairPrompt || status.textContent === standPrompt ||
+        status.textContent.includes(descentPrompt) || status.textContent.includes(ledgePrompt) ||
         status.textContent.includes('Find a seat')) {
       status.textContent = '';
     }
@@ -1536,6 +1562,10 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
     get onStallRoof() { return Boolean(motion.player.stallRoof); },
     get jumping() { return motion.airborne || !!motion.player.ride || !!motion.player.stallRoof || motion.poleClimbing; },
     get footHeight() { return root.position.y; },
+    get supportElevation() {
+      const support = motion.supportHeightBelow?.();
+      return Number.isFinite(support) ? groundLevel + support * street.scale : root.position.y;
+    },
     get levitationHeight() { return levitationOffset; },
     get walkSpeed() { return WALK_SPEED * street.scale; },
     get visibleModel() { return root.visible ? root : null; },

@@ -624,7 +624,7 @@ export default function IntroCinematicOverlay({
         : state.phase === 'sisterhood'
           ? {
               visible: showSisterhoodSubtitle,
-              text: 'Founder of the Institute of Quadrupedalism (IQ).',
+              text: 'Founder of the Society of the Home Leopards.',
             }
           : state.phase === 'ambition'
             ? {

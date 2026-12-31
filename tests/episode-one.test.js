@@ -363,7 +363,6 @@ test('persistent gameplay HUD sits directly over the game environment without ba
     /#episode-timecode\s*\{[^}]*padding:\s*0;[^}]*border:\s*0;[^}]*background:\s*transparent;[^}]*backdrop-filter:\s*none;/s,
     /#powerups-hud\s*\{[^}]*padding:\s*0;[^}]*border:\s*0;[^}]*background:\s*transparent;[^}]*backdrop-filter:\s*none;/s,
     /\.venus-fund,\s*\.auction-item\s*\{[^}]*padding:\s*0;[^}]*border:\s*0;[^}]*background:\s*transparent;[^}]*backdrop-filter:\s*none;/s,
-    /#auction-targets\s*\{[^}]*padding:\s*0;[^}]*border:\s*0;[^}]*background:\s*transparent;[^}]*backdrop-filter:\s*none;/s,
     /#auction-chances\s*\{[^}]*padding:\s*0;[^}]*border:\s*0;[^}]*background:\s*transparent;[^}]*backdrop-filter:\s*none;/s,
     /#game-population\s*\{[^}]*padding:\s*0;[^}]*border:\s*0;[^}]*background:\s*transparent;[^}]*backdrop-filter:\s*none;/s,
   ];
@@ -733,6 +732,7 @@ test('gameplay HUD omits player aliases above minimap and places the disclaimer 
   const css = fs.readFileSync('app/one/episode-one.css', 'utf8');
   assert.match(css, /\.game-disclaimer\s*\{[^}]*color:\s*#d4cec5;[^}]*text-align:\s*right;[^}]*background:\s*none;[^}]*animation:\s*none;/s);
   assert.match(css, /\.game-disclaimer\s*\{[^}]*width:\s*min\(11\.75rem,\s*100%\);/s);
+  assert.match(css, /\.game-disclaimer\s*\{[^}]*white-space:\s*normal;/s);
   assert.match(css, /\.game-disclaimer span\s*\{[^}]*display:\s*contents;/s);
   assert.match(css, /\.episode-online-dot\s*\{[^}]*border-radius:\s*50%;[^}]*background:\s*#16b783;/s);
   assert.match(css, /#episode-scene-map\s*\{[^}]*margin:\s*0;/s);

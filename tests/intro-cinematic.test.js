@@ -495,15 +495,15 @@ test('IntroCinematicOverlay renders exact 7-shot SB² narrative copy, superscrip
   assert.doesNotMatch(venusHtml, /BBL|resell/i, 'Shot 3 should establish Venus without yet revealing ambitions');
   assert.match(venusHtml, /class="intro-skip-control"/);
 
-  // Shot 4 — Founder of the Institute of Quadrupedalism (IQ) (bottom-center cinematic subtitle)
+  // Shot 4 — Founder of the Society of the Home Leopards (bottom-center cinematic subtitle)
   const sisterhoodHtml = renderToStaticMarkup(React.createElement(Overlay, {
     ...baseProps,
     state: { ...introMod.computeIntroSnapshot(21.2), active: true, replay: false },
   }));
   assert.match(sisterhoodHtml, /data-shot="4"/);
-  assert.match(sisterhoodHtml, /class="intro-shot-copy intro-shot-copy--subtitle"[\s\S]*class="intro-subtitle" data-visible="true">Founder of the Institute of Quadrupedalism \(IQ\)\.<\/p>/);
+  assert.match(sisterhoodHtml, /class="intro-shot-copy intro-shot-copy--subtitle"[\s\S]*class="intro-subtitle" data-visible="true">Founder of the Society of the Home Leopards\.<\/p>/);
   assert.doesNotMatch(sisterhoodHtml, /intro-kinetic-word|intro-kinetic-acronym|intro-kinetic-est|EST\. 2097|<h1/);
-  assert.doesNotMatch(sisterhoodHtml, /Leader of the|Society of Benin Babes|Sisterhood of Benin Babes|SB<sup/);
+  assert.doesNotMatch(sisterhoodHtml, /Leader of the|Institute of Quadrupedalism|Society of Benin Babes|Sisterhood of Benin Babes|SB<sup/);
   assert.doesNotMatch(sisterhoodHtml, /data-scrim/);
   assert.match(sisterhoodHtml, /class="intro-skip-control"/);
 

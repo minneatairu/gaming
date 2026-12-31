@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { readPreferences, savePreferences } from '../../public/episode-one/preferences';
 import { broadcastSentences, type RadioAnnouncement, type RadioSentence } from './radioHistory';
 const EMPTY_HISTORY: readonly RadioAnnouncement[] = [];
@@ -42,6 +42,7 @@ export interface RestitutionRadioHudProps {
   paused?: boolean;
   announcements?: readonly RadioAnnouncement[];
   simpleTitle?: string | null;
+  renderFmControls?: (expanded: boolean) => ReactNode;
 }
 
 export default function RestitutionRadioHud({
@@ -50,6 +51,7 @@ export default function RestitutionRadioHud({
   paused = false,
   announcements = EMPTY_HISTORY,
   simpleTitle,
+  renderFmControls,
 }: RestitutionRadioHudProps) {
   const broadcastState: RadioBroadcastState = offAir ? 'off-air' : speaking && !paused ? 'speaking' : 'silent';
   // Transmission represents the powered station, including pauses between spoken lines.
@@ -100,10 +102,10 @@ export default function RestitutionRadioHud({
       previous: sentences[current.index], revision: current.revision + 1 };
   }), []);
   useEffect(() => {
-    if (!expanded || !transmitting || entries.length < 2) return;
+    if (!expanded || !transmitting || entries.length < 2 || renderFmControls) return;
     const timer = window.setTimeout(() => advance(view.revision), Math.max(6500, (entries[view.index]?.text.length ?? 0) * 45));
     return () => window.clearTimeout(timer);
-  }, [expanded, transmitting, entries, view.index, view.revision, advance]);
+  }, [expanded, transmitting, entries, view.index, view.revision, advance, renderFmControls]);
   useEffect(() => {
     if (!view.previous) return;
     const revision = view.revision;
@@ -133,9 +135,9 @@ export default function RestitutionRadioHud({
 
   if (simpleTitle !== undefined) return (
     <aside id="restitution-radio-hud" className="restitution-radio-hud restitution-radio-hud--simple"
-      data-broadcast={broadcastState} aria-label="Auctioneer, FM off"
+      data-broadcast={broadcastState} aria-label="Restitution FM"
       onPointerDown={event => event.stopPropagation()} onClick={event => event.stopPropagation()}>
-      <span className="radio-wordmark">Auctioneer · FM off</span>
+      <span className="radio-wordmark">Restitution FM</span>
       <strong className="radio-current-title" aria-live="polite">{simpleTitle || 'Awaiting broadcast'}</strong>
       <div className="radio-volume-row">
         <button type="button" className="radio-mute" aria-label={level === 0 ? 'Unmute radio' : 'Mute radio'}
@@ -158,7 +160,10 @@ export default function RestitutionRadioHud({
       data-transmitting={transmitting}
       data-expanded={expanded}
       onPointerDown={event => event.stopPropagation()}
+      onPointerUp={event => event.stopPropagation()}
       onClick={event => event.stopPropagation()}
+      onDoubleClick={event => event.stopPropagation()}
+      onWheel={event => event.stopPropagation()}
       onKeyDown={event => {
         if (event.key === 'Escape' && (expanded || powerExpanded)) {
           event.preventDefault();
@@ -173,7 +178,7 @@ export default function RestitutionRadioHud({
           event.stopPropagation();
         }
       }}
-      aria-label={`Auctioneer, FM off, ${offAir ? 'off air due to power outage' : paused ? 'broadcast paused' : 'broadcasting'}`}
+      aria-label={`Restitution FM, ${offAir ? 'off air due to power outage' : paused ? 'broadcast paused' : 'broadcasting'}`}
     >
       <button ref={powerToggle} type="button" className="nepa-power-status" data-powered={!offAir} data-tutorial-hud="nepa"
         aria-expanded={powerExpanded} aria-controls={powerPanelId}
@@ -217,40 +222,46 @@ export default function RestitutionRadioHud({
             <path d="M4.5 2.5a13.4 13.4 0 0 0 0 19M23.5 2.5a13.4 13.4 0 0 1 0 19" />
           </g>
         </svg>
-        <span className="radio-wordmark" data-tutorial-hud="radio">Auctioneer · FM off</span>
+        <span className="radio-wordmark" data-tutorial-hud="radio">Restitution FM</span>
       </button>
-      {expanded && <div id={panelId} className="radio-expanded" data-tutorial-hud="radio">
-        {selected && <button type="button" className="radio-ticker" aria-label={`Next broadcast announcement. ${selected.text}`}
-          onClick={event => {
-            advance();
-            if (event.detail > 0) event.currentTarget.blur();
-          }}>
-          {view.previous && <span key={`out-${view.revision}`} className="radio-ticker-outgoing" aria-hidden="true"
-            data-latest={view.previous.broadcastId === latestId}>{view.previous.text}</span>}
-          <span key={`in-${view.revision}`} className="radio-ticker-incoming" data-latest={selected.broadcastId === latestId}>{selected.text}</span>
-        </button>}
-        <div className="radio-volume-row">
-          <button type="button" className="radio-mute" aria-label={level === 0 ? 'Unmute radio' : 'Mute radio'}
-            aria-pressed={level === 0} onClick={event => {
-              changeVolume(level === 0 ? lastAudibleLevel.current : 0);
-              if (event.detail > 0) event.currentTarget.blur();
-            }}>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"
-              strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M3 9h4l5-4v14l-5-4H3Z" />
-              {level === 0 ? <path d="m16 9 6 6m0-6-6 6" /> : <>
-                <path d="M15 10a3 3 0 0 1 0 4" />
-                {level > 33 && <path d="M17.5 7.5a6.5 6.5 0 0 1 0 9" />}
-                {level > 66 && <path d="M20 5a10 10 0 0 1 0 14" />}
-              </>}
-            </svg>
-          </button>
-          <input type="range" className="radio-volume" min="0" max="100" step="1" value={level}
-            style={{ '--radio-level': `${level}%` } as CSSProperties}
-            aria-label="Radio volume" aria-valuetext={`${level}%`}
-            onChange={event => changeVolume(Number(event.target.value))} />
+      <div id={panelId} className="radio-expanded-wrap" data-open={expanded} aria-hidden={!expanded} data-tutorial-hud="radio">
+        <div className="radio-expanded-inner">
+          <div className="radio-expanded">
+            {renderFmControls ? renderFmControls(expanded) : (selected && (
+              <button type="button" className="radio-ticker" aria-label={`Next broadcast announcement. ${selected.text}`}
+                onClick={event => {
+                  advance();
+                  if (event.detail > 0) event.currentTarget.blur();
+                }}>
+                {view.previous && <span key={`out-${view.revision}`} className="radio-ticker-outgoing" aria-hidden="true"
+                  data-latest={view.previous.broadcastId === latestId}>{view.previous.text}</span>}
+                <span key={`in-${view.revision}`} className="radio-ticker-incoming" data-latest={selected.broadcastId === latestId}>{selected.text}</span>
+              </button>
+            ))}
+            <div className="radio-volume-row">
+              <button type="button" className="radio-mute" aria-label={level === 0 ? 'Unmute radio' : 'Mute radio'}
+                aria-pressed={level === 0} onClick={event => {
+                  changeVolume(level === 0 ? lastAudibleLevel.current : 0);
+                  if (event.detail > 0) event.currentTarget.blur();
+                }}>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"
+                  strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M3 9h4l5-4v14l-5-4H3Z" />
+                  {level === 0 ? <path d="m16 9 6 6m0-6-6 6" /> : <>
+                    <path d="M15 10a3 3 0 0 1 0 4" />
+                    {level > 33 && <path d="M17.5 7.5a6.5 6.5 0 0 1 0 9" />}
+                    {level > 66 && <path d="M20 5a10 10 0 0 1 0 14" />}
+                  </>}
+                </svg>
+              </button>
+              <input type="range" className="radio-volume" min="0" max="100" step="1" value={level}
+                style={{ '--radio-level': `${level}%` } as CSSProperties}
+                aria-label="Radio volume" aria-valuetext={`${level}%`}
+                onChange={event => changeVolume(Number(event.target.value))} />
+            </div>
+          </div>
         </div>
-      </div>}
+      </div>
     </aside>
   );
 }

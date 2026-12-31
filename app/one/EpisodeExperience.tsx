@@ -30,11 +30,11 @@ export default function EpisodeExperience() {
       </div>
       <h1 id="mission-start" role="status" aria-live="polite" aria-atomic="true" hidden>
         <span className="mission-chapter-number">CHAPTER I</span>
-        <span className="mission-chapter-name">THE LIQUIDATION</span>
+        <span className="mission-chapter-name">The Liquidation</span>
       </h1>
       <h1 id="chapter-two-title" role="status" aria-live="polite" aria-atomic="true" hidden>
         <span className="mission-chapter-number">CHAPTER II</span>
-        <span className="mission-chapter-name">THE INDUSTRIALIZATION</span>
+        <span className="mission-chapter-name">The Industrialization</span>
       </h1>
       <div id="idia-directions" aria-label="Move Venus" role="group" hidden>
         {['Up', 'Left', 'Down', 'Right'].map((direction, i) => (
@@ -117,10 +117,6 @@ export default function EpisodeExperience() {
           <span>on anti-repatriation discourse.</span>
         </p>
         <AuctionItem />
-        <aside id="auction-targets" data-tutorial-hud="auction" aria-labelledby="auction-targets-title" hidden>
-          <h2 id="auction-targets-title">Valid auction items</h2>
-          <ol />
-        </aside>
       </div>
       <div id="bbl-cinematic" hidden>
         <CinematicLetterbox />

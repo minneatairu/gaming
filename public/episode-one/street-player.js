@@ -16,7 +16,10 @@ export function createStreetPlayer({
   pedRadius,
   clear,
   overlapDepth,
-  roofBoxes,
+  roofBoxes = [],
+  solidBoxes = [],
+  worldBounds = null,
+  actorRadius = null,
   stallRoofs = [],
   climbablePoles = [],
   platforms = [],
@@ -37,6 +40,55 @@ export function createStreetPlayer({
   }
   const cameraScale = 6.5 / (Number.isFinite(worldScale) && worldScale > 0 ? worldScale : 6.5);
   const speedScale = worldScale > 6.5 ? Math.pow(6.5 / worldScale, 0.35) : 1;
+  const bodyRadius = Number.isFinite(actorRadius) && actorRadius > 0
+    ? actorRadius
+    : Math.max(0.19, 0.47 * cameraScale);
+  const bounds = worldBounds ?? { west: -26, east: 26, south: -30, north: 151 };
+  const normalizedSolids = [];
+  const solidRows = new Map();
+  for (const entry of solidBoxes) {
+    if (!entry) continue;
+    const raw = Array.isArray(entry) ? entry : Array.isArray(entry.box) ? entry.box : null;
+    const b = raw
+      ? {
+          minX: Math.min(raw[0], raw[3]),
+          minY: Math.min(raw[1], raw[4]),
+          minZ: Math.min(raw[2], raw[5]),
+          maxX: Math.max(raw[0], raw[3]),
+          maxY: Math.max(raw[1], raw[4]),
+          maxZ: Math.max(raw[2], raw[5]),
+          walkableTop: Array.isArray(entry) ? true : entry.walkableTop !== false,
+          material: Array.isArray(entry) ? 'step' : entry.material || 'step',
+          jumpOnly: Array.isArray(entry) ? false : Boolean(entry.jumpOnly),
+          noCeiling: Array.isArray(entry) ? false : Boolean(entry.noCeiling),
+        }
+      : {
+          minX: Math.min(entry.minX, entry.maxX),
+          minY: Math.min(entry.minY, entry.maxY),
+          minZ: Math.min(entry.minZ, entry.maxZ),
+          maxX: Math.max(entry.minX, entry.maxX),
+          maxY: Math.max(entry.minY, entry.maxY),
+          maxZ: Math.max(entry.minZ, entry.maxZ),
+          walkableTop: entry.walkableTop !== false,
+          material: entry.material || 'step',
+          jumpOnly: Boolean(entry.jumpOnly),
+          noCeiling: Boolean(entry.noCeiling),
+        };
+    if (!Number.isFinite(b.minX) || !Number.isFinite(b.minY) || !Number.isFinite(b.minZ) ||
+        !Number.isFinite(b.maxX) || !Number.isFinite(b.maxY) || !Number.isFinite(b.maxZ)) continue;
+    normalizedSolids.push(b);
+    const zStart = Math.floor(b.minZ - 1);
+    const zEnd = Math.floor(b.maxZ + 1);
+    for (let zRow = zStart; zRow <= zEnd; zRow++) {
+      let list = solidRows.get(zRow);
+      if (!list) {
+        list = [];
+        solidRows.set(zRow, list);
+      }
+      list.push(b);
+    }
+  }
+  const use3dSolids = normalizedSolids.length > 0;
   const thirdBaseDistance = 7.8 * cameraScale;
   const presets = {
     third: { elevation: worldScale >= 14 ? 0.17 : worldScale >= 10 ? 0.2 : worldScale > 7 ? 0.24 : 0.28, distance: thirdBaseDistance },
@@ -49,6 +101,7 @@ export function createStreetPlayer({
   const MAX_STEP_UP = 0.44;
   const AIR_STEP_LIP = 0.18;
   const PLATFORM_PAD = 0.14;
+  const SOLID_TOP_PAD = 0.06;
   let stepSmoothOffset = 0;
   let perspective = 'third',
     orbitYaw = 0,
@@ -235,7 +288,9 @@ export function createStreetPlayer({
     player.y = Math.max(0, h - humpHeight(player.x, player.z));
   }
   function onStallRoof(sr, x, z) {
-    return Boolean(sr && x >= sr.minX && x <= sr.maxX && z >= sr.minZ && z <= sr.maxZ);
+    if (!sr) return false;
+    if (typeof sr.contains === 'function') return Boolean(sr.contains(x, z));
+    return x >= sr.minX && x <= sr.maxX && z >= sr.minZ && z <= sr.maxZ;
   }
   function stallRoofHeight(sr, x, z) {
     return typeof sr.heightAt === 'function' ? sr.heightAt(x, z) : (sr.y ?? 3.1);
@@ -329,6 +384,173 @@ export function createStreetPlayer({
     }
     return maxDepth;
   }
+  function solidOverlapDepth(x, z, foot, allowStepUp = true, radius = bodyRadius) {
+    let depth = Math.max(
+      0,
+      bounds.west + radius - x,
+      x - (bounds.east - radius),
+      bounds.south + radius - z,
+      z - (bounds.north - radius),
+    );
+    if (!use3dSolids) return depth;
+    const stepAllowance = allowStepUp ? MAX_STEP_UP : AIR_STEP_LIP;
+    const head = foot + height;
+    const row = solidRows.get(Math.floor(z));
+    if (!row) return depth;
+    for (let i = 0; i < row.length; i++) {
+      const b = row[i];
+      if (head <= b.minY + 0.04) continue;
+      const clearance = b.walkableTop ? stepAllowance : 0.04;
+      if (foot >= b.maxY - clearance) continue;
+      const d = Math.min(
+        x - b.minX + radius,
+        b.maxX + radius - x,
+        z - b.minZ + radius,
+        b.maxZ + radius - z,
+      );
+      if (d > depth) depth = d;
+    }
+    return depth;
+  }
+  function ceilingHeightAbove(x, z, prevHead, nextHead) {
+    let ceilY = Infinity;
+    const headR = bodyRadius * 0.45;
+    if (use3dSolids) {
+      const row = solidRows.get(Math.floor(z));
+      if (row) {
+        for (let i = 0; i < row.length; i++) {
+          const b = row[i];
+          if (b.noCeiling || b.minY <= 0.4) continue;
+          if ((b.maxX - b.minX) < 0.28 && (b.maxZ - b.minZ) < 0.28) continue;
+          if (x < b.minX - headR || x > b.maxX + headR || z < b.minZ - headR || z > b.maxZ + headR) continue;
+          if (b.minY >= prevHead - 0.12 && b.minY <= nextHead && b.minY < ceilY) {
+            ceilY = b.minY;
+          }
+        }
+      }
+    }
+    for (const sr of stallRoofs) {
+      if (!onStallRoof(sr, x, z)) continue;
+      const canopyY = stallRoofHeight(sr, x, z) - 0.06;
+      if (canopyY >= prevHead - 0.12 && canopyY <= nextHead && canopyY < ceilY) {
+        ceilY = canopyY;
+      }
+    }
+    for (const box of roofBoxes) {
+      if (stallRoofBoxOwner.has(box)) continue;
+      const [left, bottom, start, right, , end] = box;
+      if (bottom <= 0.4) continue;
+      if (x < left - headR || x > right + headR || z < start - headR || z > end + headR) continue;
+      if (bottom >= prevHead - 0.12 && bottom <= nextHead && bottom < ceilY) {
+        ceilY = bottom;
+      }
+    }
+    return ceilY;
+  }
+  function solidTopAt(x, z, limitY, foot, allowJumpOnly = true) {
+    if (!use3dSolids) return null;
+    const row = solidRows.get(Math.floor(z));
+    if (!row) return null;
+    let best = null;
+    let bestY = -Infinity;
+    for (let i = 0; i < row.length; i++) {
+      const b = row[i];
+      if (!b.walkableTop || b.maxY <= 0.05) continue;
+      if ((b.maxX - b.minX) < 0.22 && (b.maxZ - b.minZ) < 0.22) continue;
+      if (x < b.minX - SOLID_TOP_PAD || x > b.maxX + SOLID_TOP_PAD || z < b.minZ - SOLID_TOP_PAD || z > b.maxZ + SOLID_TOP_PAD) continue;
+      if (b.jumpOnly && !allowJumpOnly && foot < b.maxY - 0.14) continue;
+      if (b.maxY <= limitY && b.maxY > bestY) {
+        bestY = b.maxY;
+        best = {
+          kind: 'solid',
+          y: b.maxY,
+          material: b.material || 'step',
+          platform: { kind: 'solid', material: b.material || 'step', topY: b.maxY, solid: b },
+        };
+      }
+    }
+    return best;
+  }
+  function houseRoof(x, z) {
+    let best = null;
+    for (const h of houseRoofs) {
+      const eaveX = h.eaveX ?? 0.2;
+      const eaveZ = h.eaveZ ?? 0.2;
+      const u = Math.abs(x - h.x), w = Math.abs(z - h.z);
+      if (u > h.w / 2 + eaveX || w > h.d / 2 + eaveZ) continue;
+      const rise = h.rise ?? 0.85;
+      const y = h.flat ? h.h : h.h + rise * Math.max(0, 1 - u / (h.w / 2 + Math.max(0.2, eaveX)));
+      if (best === null || y > best) best = y;
+    }
+    return best;
+  }
+  function bestStaticSupport(x, z, foot, allowStepUp = true) {
+    const limit = foot + (allowStepUp ? MAX_STEP_UP : AIR_STEP_LIP);
+    const humpY = humpHeight(x, z);
+    let best = { kind: 'ground', y: humpY, material: humpY > 0.12 ? 'step' : 'ground', platform: null, stallRoof: null };
+    const platHit = bestWalkablePlatform(x, z, foot, allowStepUp);
+    if (platHit && platHit.y >= best.y - 0.005) {
+      best = {
+        kind: 'platform',
+        y: platHit.y,
+        material: platHit.platform.material || 'step',
+        platform: platHit.platform,
+        stallRoof: null,
+      };
+    }
+    const solidHit = solidTopAt(x, z, limit, foot, !allowStepUp);
+    if (solidHit && solidHit.y > best.y) {
+      best = { ...solidHit, stallRoof: null };
+    }
+    const roofY = houseRoof(x, z);
+    if (roofY !== null && roofY <= limit && roofY > best.y) {
+      best = {
+        kind: 'houseRoof',
+        y: roofY,
+        material: 'tin_roof',
+        platform: { kind: 'houseRoof', material: 'tin_roof', topY: roofY },
+        stallRoof: null,
+      };
+    }
+    for (const sr of stallRoofs) {
+      if (!onStallRoof(sr, x, z)) continue;
+      const sy = stallRoofHeight(sr, x, z);
+      if (sy <= limit && sy > best.y) {
+        best = {
+          kind: 'stallRoof',
+          y: sy,
+          material: 'keke',
+          platform: null,
+          stallRoof: sr,
+        };
+      }
+    }
+    return best;
+  }
+  function supportHeightBelow(x = player.x, z = player.z, foot = footHeight()) {
+    let bestY = humpHeight(x, z);
+    const limit = foot + 0.12;
+    for (const pl of platforms) {
+      if (!platformContains(pl, x, z, 0)) continue;
+      const y = platformHeight(pl, x, z);
+      if (y <= limit && y > bestY) bestY = y;
+    }
+    const solidHit = solidTopAt(x, z, limit, foot, true);
+    if (solidHit && solidHit.y > bestY) bestY = solidHit.y;
+    const hr = houseRoof(x, z);
+    if (hr !== null && hr <= limit && hr > bestY) bestY = hr;
+    for (const sr of stallRoofs) {
+      if (!onStallRoof(sr, x, z)) continue;
+      const sy = stallRoofHeight(sr, x, z);
+      if (sy <= limit && sy > bestY) bestY = sy;
+    }
+    for (const v of traffic) {
+      if (v.remove || !onVehicleRoof(v, x, z)) continue;
+      const vy = surfaceHeight(v, x, z);
+      if (vy <= limit && vy > bestY) bestY = vy;
+    }
+    return bestY;
+  }
   function carryRider() {
     let p = player,
       v = p.ride;
@@ -387,27 +609,43 @@ export function createStreetPlayer({
     for (const box of roofBoxes) {
       const [left, bottom, start, right, top, end] = box;
       const owner = stallRoofBoxOwner.get(box);
-      if (owner && (player.stallRoof === owner || foot >= stallRoofHeight(owner, x, z) - 0.34)) continue;
+      if (owner && (player.stallRoof === owner || !onStallRoof(owner, x, z) || foot >= stallRoofHeight(owner, x, z) - 0.34)) continue;
       if (bottom >= foot + height || top <= foot) continue;
       depth = Math.max(depth, Math.min(x - left + pad, right + pad - x, z - start + pad, end + pad - z));
     }
     return depth;
   }
 
-  function houseRoof(x, z) {
-    for (const h of houseRoofs) {
-      const u = Math.abs(x - h.x), w = Math.abs(z - h.z);
-      if (u > h.w / 2 || w > h.d / 2) continue;
-      return h.h + 0.85 * (1 - u / (h.w / 2 + 0.2));
-    }
-    return null;
-  }
   function blocked(x, z, foot, quadruped = false, allowStepUp = true) {
     // A jump, landing or relocation can leave an actor partly inside a collider.
     // Let movement reduce that overlap while keeping entry into solid objects blocked.
-    const onWalkableStallRoof = !quadruped && Boolean(aboveStallRoof(x, z, foot));
-    if (!(quadruped && houseRoof(x, z) !== null && foot >= houseRoof(x, z) - 0.04) && !onWalkableStallRoof && !clear(x, z) &&
-        (!overlapDepth || overlapDepth(x, z) >= overlapDepth(player.x, player.z))) return true;
+    if (use3dSolids) {
+      const solidDepth = solidOverlapDepth(x, z, foot, allowStepUp);
+      if (solidDepth > 0 && solidDepth >= solidOverlapDepth(player.x, player.z, foot, allowStepUp)) return true;
+    } else {
+      if (worldBounds) {
+        const out = Math.max(
+          (worldBounds.west + bodyRadius) - x,
+          x - (worldBounds.east - bodyRadius),
+          (worldBounds.south + bodyRadius) - z,
+          z - (worldBounds.north - bodyRadius),
+        );
+        if (out > 0) {
+          const curOut = Math.max(
+            (worldBounds.west + bodyRadius) - player.x,
+            player.x - (worldBounds.east - bodyRadius),
+            (worldBounds.south + bodyRadius) - player.z,
+            player.z - (worldBounds.north - bodyRadius),
+          );
+          if (out >= curOut) return true;
+        }
+      }
+      const onWalkableStallRoof = Boolean(aboveStallRoof(x, z, foot));
+      const hr = houseRoof(x, z);
+      const onHouseRoof = hr !== null && foot >= hr - 0.04;
+      if (!onHouseRoof && !onWalkableStallRoof && !clear(x, z) &&
+          (!overlapDepth || overlapDepth(x, z) >= overlapDepth(player.x, player.z))) return true;
+    }
     const platDepth = platformBlockDepth(x, z, foot, allowStepUp);
     if (platDepth > 0 && platDepth >= platformBlockDepth(player.x, player.z, foot, allowStepUp)) return true;
     for (const v of traffic) {
@@ -431,7 +669,10 @@ export function createStreetPlayer({
     return { x: v.x + u * Math.cos(v.a) + w * Math.sin(v.a), z: v.z - u * Math.sin(v.a) + w * Math.cos(v.a) };
   }
   function climbSpace(vehicle, point, foot) {
-    return clear(point.x, point.z, foot) && roofOverlap(point.x, point.z, foot) === 0 &&
+    const worldClear = use3dSolids
+      ? solidOverlapDepth(point.x, point.z, foot, false) === 0
+      : clear(point.x, point.z, foot);
+    return worldClear && roofOverlap(point.x, point.z, foot) === 0 &&
       !traffic.some(other => other !== vehicle && !other.remove &&
         surfaceHeight(other, point.x, point.z) > foot - .04 &&
         pedClearance(other, other.x, other.z, other.a, point.x, point.z) < .04);
@@ -580,8 +821,21 @@ export function createStreetPlayer({
     pc.progress = Math.min(1, pc.progress + dt * 6.5);
 
     const mountAdjacentStallRoof = (sr) => {
-      const targetX = C(pole.x + sr.side * 0.34, sr.minX + 0.14, sr.maxX - 0.14);
-      const targetZ = C(pole.z, sr.minZ + 0.2, sr.maxZ - 0.2);
+      let targetX = C(pole.x + sr.side * 0.34, sr.minX + 0.14, sr.maxX - 0.14);
+      let targetZ = C(pole.z, sr.minZ + 0.2, sr.maxZ - 0.2);
+      if (!onStallRoof(sr, targetX, targetZ)) {
+        // For torn canopies, step inward toward the intact inner tarp beside the building wall.
+        const innerX = sr.side > 0 ? sr.maxX - 0.22 : sr.minX + 0.22;
+        if (onStallRoof(sr, innerX, targetZ)) {
+          targetX = innerX;
+        } else {
+          const midZ = (sr.minZ + sr.maxZ) * 0.5;
+          if (onStallRoof(sr, innerX, midZ)) {
+            targetX = innerX;
+            targetZ = midZ;
+          }
+        }
+      }
       player.x = targetX;
       player.z = targetZ;
       boardStallRoof(sr);
@@ -616,31 +870,50 @@ export function createStreetPlayer({
         const ilen = Math.hypot(ix, iz);
         if (ilen > 0.01) { dirX = ix / ilen; dirZ = iz / ilen; }
       }
-      // If a walkable stall roof sits beside this pole and the leap aims near it, assist cleanly onto the roof.
+      // If a walkable stall roof, balcony, or building roof sits beside this pole and the leap aims near it, assist cleanly onto it.
       let launchVy = 6.2;
       let launchSpeed = 3.4 * speedScale;
-      let bestStall = null, bestStallDist = Infinity;
+      let bestTarget = null, bestDist = Infinity;
       for (const sr of stallRoofs) {
-        const cx = C(player.x, sr.minX + 0.18, sr.maxX - 0.18);
-        const cz = C(player.z, sr.minZ + 0.22, sr.maxZ - 0.22);
+        let cx = C(player.x, sr.minX + 0.18, sr.maxX - 0.18);
+        let cz = C(player.z, sr.minZ + 0.22, sr.maxZ - 0.22);
+        if (!onStallRoof(sr, cx, cz)) {
+          cx = sr.side > 0 ? sr.maxX - 0.22 : sr.minX + 0.22;
+          if (!onStallRoof(sr, cx, cz)) continue;
+        }
         const d = Math.hypot(cx - player.x, cz - player.z);
-        if (d > 2.8) continue;
+        if (d > 3.2) continue;
         const align = d > 0.05 ? ((cx - player.x) * dirX + (cz - player.z) * dirZ) / d : 1;
-        if (align > 0.28 && d < bestStallDist) {
-          bestStallDist = d;
-          bestStall = { sr, cx, cz, d };
+        const rise = stallRoofHeight(sr, cx, cz) - pc.foot;
+        if (align > 0.28 && rise <= 2.6 && d < bestDist) {
+          bestDist = d;
+          bestTarget = { cx, cz, d, rise };
         }
       }
-      if (bestStall) {
-        const rise = stallRoofHeight(bestStall.sr, bestStall.cx, bestStall.cz) - pc.foot;
-        if (rise <= 2.4) {
-          launchVy = Math.max(launchVy, Math.sqrt(2 * gravity * Math.max(0.45, rise + 0.45)));
-          const flight = (launchVy + Math.sqrt(Math.max(0.1, launchVy * launchVy - 2 * gravity * rise))) / gravity;
-          launchSpeed = C(bestStall.d / Math.max(0.25, flight), 2.2, 5.2 * speedScale);
-          if (bestStall.d > 0.05) {
-            dirX = (bestStall.cx - player.x) / bestStall.d;
-            dirZ = (bestStall.cz - player.z) / bestStall.d;
-          }
+      for (const h of houseRoofs) {
+        const eaveX = h.eaveX ?? 0.2;
+        const eaveZ = h.eaveZ ?? 0.2;
+        const cx = C(player.x, h.x - h.w / 2 - eaveX + 0.35, h.x + h.w / 2 + eaveX - 0.35);
+        const cz = C(player.z, h.z - h.d / 2 - eaveZ + 0.35, h.z + h.d / 2 + eaveZ - 0.35);
+        const d = Math.hypot(cx - player.x, cz - player.z);
+        if (d > 3.8) continue;
+        const align = d > 0.05 ? ((cx - player.x) * dirX + (cz - player.z) * dirZ) / d : 1;
+        const top = houseRoof(cx, cz);
+        if (top === null) continue;
+        const rise = top - pc.foot;
+        if (align > 0.28 && rise >= -2.5 && rise <= 2.8 && d < bestDist) {
+          bestDist = d;
+          bestTarget = { cx, cz, d, rise };
+        }
+      }
+      if (bestTarget) {
+        const { cx, cz, d, rise } = bestTarget;
+        launchVy = Math.max(launchVy, Math.sqrt(2 * gravity * Math.max(0.45, rise + 0.48)));
+        const flight = (launchVy + Math.sqrt(Math.max(0.1, launchVy * launchVy - 2 * gravity * rise))) / gravity;
+        launchSpeed = C(d / Math.max(0.25, flight), 2.2, 5.4 * speedScale);
+        if (d > 0.05) {
+          dirX = (cx - player.x) / d;
+          dirZ = (cz - player.z) / d;
         }
       }
       poleClimb = null;
@@ -731,18 +1004,214 @@ export function createStreetPlayer({
       landingStyle: null, landingMode: null, landingLead: 0,
     };
   }
-  function stallRoofInReach(dx, dz, speed, foot, gravity) {
-    if (!stallRoofs.length) return null;
+  function probeElevatedSurfaceAt(x, z, minY, maxY) {
+    let best = null;
+    let bestY = -Infinity;
+    const consider = (y, material, stallRoof = null, platform = null) => {
+      if (y < minY || y > maxY || y <= bestY) return;
+      bestY = y;
+      best = { y, material, stallRoof, platform };
+    };
+    for (const sr of stallRoofs) {
+      if (!onStallRoof(sr, x, z)) continue;
+      consider(stallRoofHeight(sr, x, z), 'keke', sr, null);
+    }
+    for (const pl of platforms) {
+      if (!platformContains(pl, x, z, 0)) continue;
+      consider(platformHeight(pl, x, z), pl.material || 'step', null, pl);
+    }
+    if (use3dSolids) {
+      const row = solidRows.get(Math.floor(z));
+      if (row) {
+        for (let i = 0; i < row.length; i++) {
+          const b = row[i];
+          if (!b.walkableTop || b.maxY <= 0.05) continue;
+          if ((b.maxX - b.minX) < 0.24 && (b.maxZ - b.minZ) < 0.24) continue;
+          if (x < b.minX - 0.04 || x > b.maxX + 0.04 || z < b.minZ - 0.04 || z > b.maxZ + 0.04) continue;
+          consider(b.maxY, b.material || 'step', null, { kind: 'solid', material: b.material || 'step', topY: b.maxY, solid: b });
+        }
+      }
+    }
+    const hr = houseRoof(x, z);
+    if (hr !== null) {
+      consider(hr, 'tin_roof', null, { kind: 'houseRoof', material: 'tin_roof', topY: hr });
+    }
+    return best;
+  }
+  function landingSpotClear(x, z, topY, actorHeight) {
+    if (use3dSolids && solidOverlapDepth(x, z, topY + 0.05, false, bodyRadius * 0.85) > 0.04) return false;
+    if (platformBlockDepth(x, z, topY + 0.05, false) > 0.04) return false;
+    const ceilY = ceilingHeightAbove(x, z, topY + 0.1, topY + actorHeight + 0.04);
+    if (ceilY < topY + actorHeight) return false;
+    return true;
+  }
+  function findLedgeMantle(actorHeight, { airborneAuto = false, dirX = null, dirZ = null } = {}) {
+    if (climb || poleClimb || vault || player.ride) return null;
+    if (flip && (!airborneAuto || flip.elapsed < 0.12)) return null;
+    const foot = footHeight();
+    const baseYaw = dirX !== null && dirZ !== null && Math.hypot(dirX, dirZ) > 0.05
+      ? Math.atan2(dirX, dirZ)
+      : player.a;
+    const minRise = airborneAuto ? 0.14 : 0.42;
+    const maxRise = airborneAuto
+      ? Math.max(1.45, actorHeight * 1.45)
+      : Math.max(2.35, actorHeight * 1.65);
+    const angles = airborneAuto ? [0, 0.28, -0.28] : [0, 0.35, -0.35];
+    const dists = airborneAuto ? [0.28, 0.54, 0.82] : [0.34, 0.64, 0.96, 1.28];
+    let best = null;
+    let bestScore = Infinity;
+    for (const offset of angles) {
+      const yaw = baseYaw + offset;
+      const fx = Math.sin(yaw);
+      const fz = Math.cos(yaw);
+      for (const dist of dists) {
+        const edgeX = player.x + fx * dist;
+        const edgeZ = player.z + fz * dist;
+        const hit = probeElevatedSurfaceAt(edgeX, edgeZ, foot + minRise, foot + maxRise);
+        if (!hit) continue;
+        // Confirm no low ceiling directly over Venus's takeoff/pull-up column.
+        const overheadNow = ceilingHeightAbove(player.x, player.z, foot + actorHeight, hit.y + actorHeight * 0.45);
+        if (overheadNow < hit.y - 0.12) continue;
+        // Step onto the surface slightly past the rim so Venus stands firmly on top.
+        const landDist = dist + 0.34;
+        const landX = player.x + fx * landDist;
+        const landZ = player.z + fz * landDist;
+        const landHit = probeElevatedSurfaceAt(landX, landZ, hit.y - 0.42, hit.y + 0.42);
+        const finalX = landHit ? landX : edgeX + fx * 0.14;
+        const finalZ = landHit ? landZ : edgeZ + fz * 0.14;
+        const finalY = landHit ? landHit.y : hit.y;
+        if (!landingSpotClear(finalX, finalZ, finalY, actorHeight)) continue;
+        const rise = finalY - foot;
+        const score = dist + Math.abs(offset) * 0.9 + Math.abs(rise - actorHeight * 1.4) * 0.18;
+        if (score < bestScore) {
+          bestScore = score;
+          const besideDist = Math.max(0.14, dist - 0.24);
+          const besideX = player.x + fx * besideDist;
+          const besideZ = player.z + fz * besideDist;
+          const edgePoint = { x: edgeX, y: hit.y, z: edgeZ };
+          const start = { x: player.x, y: foot, z: player.z, hand: edgePoint };
+          const pull = { x: besideX, y: Math.max(foot, finalY - actorHeight * 0.62), z: besideZ, hand: edgePoint };
+          const crest = { x: besideX, y: finalY, z: besideZ, hand: edgePoint };
+          const topSpot = { x: finalX, y: finalY, z: finalZ, hand: edgePoint };
+          const route = [pull, crest, topSpot];
+          const points = [start, ...route];
+          const speedFactor = airborneAuto ? 0.24 : 0.30;
+          const durations = route.map((to, i) => {
+            const from = points[i];
+            return Math.max(0.08, Math.hypot(to.x - from.x, to.z - from.z, to.y - from.y) * speedFactor);
+          });
+          best = {
+            kind: 'ledge',
+            descending: false,
+            edge: edgePoint,
+            facing: yaw,
+            points,
+            durations,
+            elapsed: 0,
+            progress: 0,
+            lastStage: 0,
+            duration: durations.reduce((sum, d) => sum + d, 0),
+            targetStallRoof: landHit?.stallRoof ?? hit.stallRoof ?? null,
+            targetPlatform: landHit?.platform ?? hit.platform ?? null,
+            targetMaterial: landHit?.material ?? hit.material ?? 'step',
+          };
+        }
+      }
+    }
+    return best;
+  }
+  function advanceLedgeClimb(dt, held) {
+    const c = climb;
+    if (held.has('backward')) {
+      climb = null;
+      player.vy = -0.8;
+      return null;
+    }
+    c.elapsed += dt;
+    let stage = 0, elapsed = c.elapsed;
+    while (stage < c.durations.length - 1 && elapsed > c.durations[stage]) {
+      elapsed -= c.durations[stage++];
+    }
+    const from = c.points[stage], to = c.points[stage + 1];
+    const t = C(elapsed / c.durations[stage], 0, 1);
+    const blend = t * t * (3 - 2 * t);
+    const px = from.x + (to.x - from.x) * blend;
+    const py = from.y + (to.y - from.y) * blend;
+    const pz = from.z + (to.z - from.z) * blend;
+    player.x = px;
+    player.z = pz;
+    setFootHeight(py);
+    c.handTarget = c.edge;
+    c.footTarget = null;
+    c.support = stage === 0 ? 0.45 : stage === 1 ? 0.85 : 1;
+    c.lead = stage % 2;
+    c.progress = Math.min(1, c.elapsed / Math.max(0.05, c.duration));
+    player.a = angle(player.a + angle(c.facing - player.a) * (1 - Math.exp(-14 * dt)));
+    player.vy = 0;
+    player.vx = 0;
+    player.vz = 0;
+    player.walking = false;
+    player.running = false;
+    const landed = c.progress >= 1;
+    let climbStep = null;
+    if (!landed && stage !== c.lastStage) {
+      c.lastStage = stage;
+      climbStep = {
+        descending: false,
+        material: c.targetMaterial || 'step',
+        pressure: 0.56,
+      };
+    }
+    if (landed) {
+      if (c.targetStallRoof && onStallRoof(c.targetStallRoof, player.x, player.z)) {
+        boardStallRoof(c.targetStallRoof);
+      } else {
+        player.ride = null;
+        player.stallRoof = null;
+        player.platform = c.targetPlatform ?? { kind: 'ledge', material: c.targetMaterial || 'step', topY: py };
+        setFootHeight(py);
+        player.vy = 0;
+      }
+      jumpsLeft = 2;
+      climb = null;
+    }
+    return {
+      distance: 0,
+      jumped: false,
+      doubleHop: false,
+      landed,
+      impactVelocity: landed ? 1.7 : 0,
+      surfaceRelativeSpeed: 0,
+      surface: c.targetMaterial || 'step',
+      climbStep,
+      climbLanded: landed,
+      climbDescending: false,
+      landingStyle: landed ? 'standard' : null,
+      landingMode: landed ? 'two-foot' : null,
+      landingLead: 0,
+    };
+  }
+  function elevatedSurfaceInReach(dx, dz, speed, foot, gravity) {
     let best = null, bestScore = Infinity;
+    const maxClearCeil = ceilingHeightAbove(player.x, player.z, foot + height, foot + height + 4.2);
+    const maxSafeRise = Number.isFinite(maxClearCeil) ? Math.max(0, maxClearCeil - foot - height - 0.15) : 3.85;
+    if (maxSafeRise < 0.35) return null;
+
+    // 1. All stall roofs (intact, sagging, torn, collapsed — targeting intact fabric only).
     for (const sr of stallRoofs) {
       if (sr === player.stallRoof) continue;
-      const cx = C(player.x, sr.minX + 0.12, sr.maxX - 0.12);
-      const cz = C(player.z, sr.minZ + 0.16, sr.maxZ - 0.16);
+      let cx = C(player.x, sr.minX + 0.12, sr.maxX - 0.12);
+      let cz = C(player.z, sr.minZ + 0.16, sr.maxZ - 0.16);
+      if (!onStallRoof(sr, cx, cz)) {
+        const innerX = sr.side > 0 ? sr.maxX - 0.22 : sr.minX + 0.22;
+        if (!onStallRoof(sr, innerX, cz)) continue;
+        cx = innerX;
+      }
       const dist = Math.hypot(cx - player.x, cz - player.z);
       if (dist > 2.45) continue;
       const top = stallRoofHeight(sr, cx, cz);
       const rise = top - foot;
-      if (rise < -0.35 || rise > 3.65) continue;
+      if (rise < -0.35 || rise > Math.min(3.65, maxSafeRise)) continue;
       const movingToward = (dx || dz) && dist > 0.05
         ? ((cx - player.x) * dx + (cz - player.z) * dz) / dist
         : 0;
@@ -755,8 +1224,32 @@ export function createStreetPlayer({
           stallRoof: sr,
           top,
           rise,
-          launchSpeed: Math.sqrt(2 * gravity * Math.max(0.45, rise + 0.42)),
+          launchSpeed: Math.min(9.8, Math.sqrt(2 * gravity * Math.max(0.45, rise + 0.42))),
         };
+      }
+    }
+
+    // 2. Reachable elevated ledges/balconies/rooftops directly ahead when moving toward them.
+    if (dx || dz) {
+      const moveLen = Math.hypot(dx, dz) || 1;
+      const fx = dx / moveLen;
+      const fz = dz / moveLen;
+      for (const dist of [0.85, 1.45, 2.05, 2.55]) {
+        const px = player.x + fx * dist;
+        const pz = player.z + fz * dist;
+        const hit = probeElevatedSurfaceAt(px, pz, foot + 0.65, foot + Math.min(3.75, maxSafeRise));
+        if (!hit) continue;
+        if (!landingSpotClear(px, pz, hit.y, height)) continue;
+        const rise = hit.y - foot;
+        const score = dist + 0.25;
+        if (score < bestScore) {
+          bestScore = score;
+          best = {
+            top: hit.y,
+            rise,
+            launchSpeed: Math.min(9.8, Math.sqrt(2 * gravity * Math.max(0.45, rise + 0.38))),
+          };
+        }
       }
     }
     return best;
@@ -768,13 +1261,15 @@ export function createStreetPlayer({
       return 'bus';
     }
     if (player.stallRoof) return 'keke';
-    if (quadruped && houseRoof(player.x, player.z) !== null && footHeight() >= houseRoof(player.x, player.z) - 0.08) {
+    const hr = houseRoof(player.x, player.z);
+    if (hr !== null && footHeight() >= hr - 0.12) {
       return 'tin_roof';
     }
     if (player.platform) return player.platform.material || 'step';
     return 'ground';
   }
   function advanceClimb(dt, held) {
+    if (climb?.kind === 'ledge') return advanceLedgeClimb(dt, held);
     const c = climb, v = c.vehicle;
     if (v.remove || !traffic.includes(v) || held.has('backward')) {
       climb = null; player.vy = -1; return null;
@@ -922,7 +1417,10 @@ export function createStreetPlayer({
         const sx = player.x + vx * t;
         const sz = player.z + vz * t;
         const sy = prevFoot + vy0 * t - 0.5 * gravity * t * t;
-        if (!clear(sx, sz, sy) || roofOverlap(sx, sz, sy) > 0) {
+        const blockedPath = use3dSolids
+          ? solidOverlapDepth(sx, sz, sy, false) > 0
+          : (!clear(sx, sz, sy) || roofOverlap(sx, sz, sy) > 0);
+        if (blockedPath) {
           pathClear = false;
           break;
         }
@@ -1028,6 +1526,16 @@ export function createStreetPlayer({
           startPoleClimb(pole);
           const result = advancePoleClimb(0, held, false, false);
           if (result) return result;
+        } else {
+          const ledge = findLedgeMantle(actorHeight);
+          if (ledge) {
+            climb = ledge;
+            player.ride = null;
+            player.stallRoof = null;
+            player.platform = null;
+            stepSmoothOffset = 0;
+            player.vy = 0;
+          }
         }
       }
     }
@@ -1068,7 +1576,7 @@ export function createStreetPlayer({
     else stepSmoothOffset = 0;
     // Integrate vertical motion independently of the speed hump; land only while descending.
     let prevFoot = footHeight(),
-      grounded = !!p.ride || !!p.stallRoof || !!p.platform || (p.vy <= 0 && (p.y <= 0.001 || (quadruped && houseRoof(p.x, p.z) !== null && footHeight() <= houseRoof(p.x, p.z) + 0.04))),
+      grounded = !!p.ride || !!p.stallRoof || !!p.platform || (p.vy <= 0 && (p.y <= 0.001 || (houseRoof(p.x, p.z) !== null && footHeight() <= houseRoof(p.x, p.z) + 0.06))),
       jumped = false;
     if (grounded) { jumpsLeft = 2; upgrade = null; flip = null; poleJumpCarry = null; }
     if (!grounded && keyboardTap && jumpRequested && upgrade) {
@@ -1128,13 +1636,13 @@ export function createStreetPlayer({
         const boostVy = !p.ride ? (jumpBoost?.() || 0) : 0;
         const boardingSpeed = 9.2 * Math.sqrt(highHeightScale);
         roofJump = !quadruped && !p.ride ? movingRoofInReach(dx, dz, v, prevFoot, boardingSpeed, gravity) : null;
-        const stallJump = !quadruped ? stallRoofInReach(dx, dz, v, prevFoot, gravity) : null;
-        const stallLaunch = stallJump ? stallJump.launchSpeed : 0;
-        const highSpeed = Math.max(minVy, stallLaunch, (p.ride || p.stallRoof ? 5.6 : nearVehicle ? 9.2 : 6.8) * Math.sqrt(highHeightScale));
+        const elevatedJump = !quadruped ? elevatedSurfaceInReach(dx, dz, v, prevFoot, gravity) : null;
+        const elevatedLaunch = elevatedJump ? elevatedJump.launchSpeed : 0;
+        const highSpeed = Math.max(minVy, elevatedLaunch, (p.ride || p.stallRoof ? 5.6 : nearVehicle ? 9.2 : 6.8) * Math.sqrt(highHeightScale));
         if (!quadruped && keyboardTap) upgrade = { origin: prevFoot, highSpeed };
         p.vy = quadruped
           ? Math.max(minVy, boostVy, (doubleHop ? 13 : nearVehicle && !p.ride ? 15.6 : 14.5) * unit)
-          : Math.max(boostVy, stallLaunch, roofJump ? boardingSpeed : keyboardTap ? (p.ride || p.stallRoof ? 5.6 : 6.8) * Math.sqrt(lowHeightRatio) : highSpeed);
+          : Math.max(boostVy, elevatedLaunch, roofJump ? boardingSpeed : keyboardTap ? (p.ride || p.stallRoof ? 5.6 : 6.8) * Math.sqrt(lowHeightRatio) : highSpeed);
         jumpsLeft = doubleHop ? 0 : 1;
         p.ride = null;
         p.stallRoof = null;
@@ -1152,7 +1660,10 @@ export function createStreetPlayer({
             const width = Math.abs(Math.cos(vehicle.a) * dx - Math.sin(vehicle.a) * dz) * vehicle.width + Math.abs(Math.sin(vehicle.a) * dx + Math.cos(vehicle.a) * dz) * vehicle.length;
             if (!(width > 0) || along <= 0 || along > 2 || across > .6 || along + width > range * .8) continue;
             const landingX = p.x + dx * (along + width + .7), landingZ = p.z + dz * (along + width + .7);
-            if (!clear(landingX, landingZ, prevFoot) || traffic.some(other => !other.remove && pedClearance(other, other.x, other.z, other.a, landingX, landingZ) < 0)) continue;
+            const landingFree = use3dSolids
+              ? solidOverlapDepth(landingX, landingZ, prevFoot, false) === 0
+              : clear(landingX, landingZ, prevFoot);
+            if (!landingFree || traffic.some(other => !other.remove && pedClearance(other, other.x, other.z, other.a, landingX, landingZ) < 0)) continue;
             const crossing = along / v;
             if (prevFoot + p.vy * crossing - .5 * gravity * crossing * crossing < top + .1) continue;
             vault = { vehicle, elapsed: 0, duration: flight, kind: width < actorHeight * .5 ? 'one-hand' : Math.abs(Math.sin(p.a - vehicle.a)) > .7 ? 'side' : rise < actorHeight * .35 ? 'step' : 'two-hand' };
@@ -1166,6 +1677,13 @@ export function createStreetPlayer({
     let nextFoot = prevFoot;
     if (!grounded) {
       nextFoot = prevFoot + p.vy * dt - 0.5 * gravity * dt * dt;
+      if (p.vy > 0) {
+        const ceilY = ceilingHeightAbove(p.x, p.z, prevFoot + actorHeight, nextFoot + actorHeight);
+        if (ceilY < Infinity) {
+          nextFoot = Math.min(nextFoot, Math.max(prevFoot, ceilY - actorHeight - 0.01));
+          p.vy = 0;
+        }
+      }
       p.vy -= gravity * dt;
     }
     const impactVelocity = Math.max(0, -p.vy);
@@ -1259,6 +1777,23 @@ export function createStreetPlayer({
     p.vx = (p.x - ox) / dt;
     p.vz = (p.z - oz) / dt;
     if (quadruped) { glideX = p.vx; glideZ = p.vz; }
+    // Airborne auto-mantle: if Venus reaches a solid ledge rim near the top of a jump while steering into it,
+    // automatically catch the edge and pull up smoothly rather than bonking off.
+    if (!quadruped && !grounded && !climb && !poleClimb && !gapJump && !p.ride &&
+        p.vy <= 3.2 && (dx || dz) && nextFoot > humpHeight(p.x, p.z) + 0.30) {
+      const autoLedge = findLedgeMantle(actorHeight, { airborneAuto: true, dirX: dx, dirZ: dz });
+      if (autoLedge) {
+        climb = autoLedge;
+        flip = null;
+        p.ride = null;
+        p.stallRoof = null;
+        p.platform = null;
+        stepSmoothOffset = 0;
+        p.vy = 0;
+        const result = advanceLedgeClimb(0, held);
+        if (result) return result;
+      }
+    }
     if (p.ride) {
       if (onVehicleRoof(p.ride, p.x, p.z)) {
         boardVehicle(p.ride);
@@ -1273,33 +1808,45 @@ export function createStreetPlayer({
         setFootHeight(stallRoofHeight(p.stallRoof, p.x, p.z));
         p.vy = 0;
       } else {
-        p.stallRoof = null;
-        grounded = false;
-        p.vy = -gravity * dt;
-        nextFoot = prevFoot - 0.5 * gravity * dt * dt;
+        // Check if stepping smoothly onto an adjacent stall roof, balcony, or building eave before falling.
+        const adj = bestStaticSupport(p.x, p.z, prevFoot, true);
+        if (adj.y >= prevFoot - MAX_STEP_UP) {
+          if (adj.kind === 'stallRoof') {
+            boardStallRoof(adj.stallRoof);
+          } else {
+            p.stallRoof = null;
+            p.platform = adj.platform;
+            setFootHeight(adj.y);
+            p.vy = 0;
+          }
+        } else {
+          p.stallRoof = null;
+          grounded = false;
+          p.vy = -gravity * dt;
+          nextFoot = prevFoot - 0.5 * gravity * dt * dt;
+        }
       }
     }
     let landingStyle = 'standard', landingMode = 'two-foot', landingLead = 0;
     if (!p.ride && !p.stallRoof) {
       let stayGrounded = grounded && !jumped;
       if (stayGrounded) {
-        const platHit = bestWalkablePlatform(p.x, p.z, prevFoot, true);
-        const humpY = humpHeight(p.x, p.z);
-        const baseTarget = Math.max(humpY, platHit ? platHit.y : 0);
-        const targetGround = quadruped ? (houseRoof(p.x, p.z) ?? baseTarget) : baseTarget;
-        if (targetGround < prevFoot - MAX_STEP_UP) {
+        const support = bestStaticSupport(p.x, p.z, prevFoot, true);
+        if (support.y < prevFoot - MAX_STEP_UP) {
           p.platform = null;
           grounded = false;
           stayGrounded = false;
           p.vy = -gravity * dt;
           nextFoot = prevFoot - 0.5 * gravity * dt * dt;
           stepSmoothOffset = 0;
+        } else if (support.kind === 'stallRoof') {
+          boardStallRoof(support.stallRoof);
         } else {
-          p.platform = platHit && platHit.y >= humpY - 0.01 ? platHit.platform : null;
-          setFootHeight(targetGround);
+          p.platform = support.platform;
+          setFootHeight(support.y);
           p.vy = 0;
-          const deltaY = targetGround - prevFoot;
-          if (Math.abs(deltaY) > 0.015) {
+          const deltaY = support.y - prevFoot;
+          if (support.kind !== 'houseRoof' && Math.abs(deltaY) > 0.015) {
             stepSmoothOffset = C(stepSmoothOffset - deltaY, -MAX_STEP_UP, MAX_STEP_UP);
           }
         }
@@ -1308,8 +1855,8 @@ export function createStreetPlayer({
         let landed = null, landingHeight = -Infinity;
         let landedStall = null, stallLandingHeight = -Infinity;
         let landedPlatform = null, platformLandingHeight = -Infinity;
-        const roof = quadruped ? houseRoof(p.x, p.z) : null;
-        const roofLanding = roof !== null && p.vy <= 0 && prevFoot >= roof - 0.06 && nextFoot <= roof;
+        const roof = houseRoof(p.x, p.z);
+        const roofLanding = roof !== null && p.vy <= 0 && prevFoot >= roof - AIR_STEP_LIP && nextFoot <= roof + 0.05;
         if (p.vy <= 0) {
           for (const o of traffic) {
             if (o.remove || !onVehicleRoof(o, p.x, p.z)) continue;
@@ -1321,14 +1868,12 @@ export function createStreetPlayer({
               landingHeight = top;
             }
           }
-          if (!quadruped) {
-            for (const sr of stallRoofs) {
-              if (!onStallRoof(sr, p.x, p.z)) continue;
-              const top = stallRoofHeight(sr, p.x, p.z);
-              if (prevFoot >= top - 0.18 && nextFoot <= top + 0.05 && top > stallLandingHeight) {
-                landedStall = sr;
-                stallLandingHeight = top;
-              }
+          for (const sr of stallRoofs) {
+            if (!onStallRoof(sr, p.x, p.z)) continue;
+            const top = stallRoofHeight(sr, p.x, p.z);
+            if (prevFoot >= top - 0.18 && nextFoot <= top + 0.05 && top > stallLandingHeight) {
+              landedStall = sr;
+              stallLandingHeight = top;
             }
           }
           for (const pl of platforms) {
@@ -1339,9 +1884,16 @@ export function createStreetPlayer({
               platformLandingHeight = top;
             }
           }
+          if (use3dSolids) {
+            const solidHit = solidTopAt(p.x, p.z, prevFoot + AIR_STEP_LIP, prevFoot, true);
+            if (solidHit && prevFoot >= solidHit.y - AIR_STEP_LIP && nextFoot <= solidHit.y + 0.05 && solidHit.y > platformLandingHeight) {
+              landedPlatform = solidHit.platform;
+              platformLandingHeight = solidHit.y;
+            }
+          }
         }
         if (roofLanding && roof >= landingHeight && roof >= stallLandingHeight && roof >= platformLandingHeight) {
-          p.platform = null;
+          p.platform = { kind: 'houseRoof', material: 'tin_roof', topY: roof };
           stepSmoothOffset = 0;
           setFootHeight(roof);
           p.vy = 0;
@@ -1404,7 +1956,7 @@ export function createStreetPlayer({
     } else if (p.y === 0 || p.platform) {
       recentRoofSpeed = 0;
     }
-    if (p.ride || p.stallRoof || p.platform || p.y === 0 || (quadruped && p.vy === 0 && houseRoof(p.x, p.z) !== null)) {
+    if (p.ride || p.stallRoof || p.platform || p.y === 0 || (p.vy === 0 && houseRoof(p.x, p.z) !== null && footHeight() >= houseRoof(p.x, p.z) - 0.12)) {
       jumpsLeft = 2;
       roofJump = null;
       gapJump = null;
@@ -1722,6 +2274,7 @@ export function createStreetPlayer({
         const frontYaw = sr.side > 0 ? -PI / 2 : PI / 2;
         const legClearDist = Math.max(height * .46, .52);
         for (const along of zSpots) {
+          if (!onStallRoof(sr, targetX, along) || !onStallRoof(sr, edgeX + sr.side * 0.02, along)) continue;
           const distance = Math.hypot(targetX - player.x, along - player.z);
           if (distance > maxDistance) continue;
           const legsX = edgeX - sr.side * legClearDist;
@@ -1768,6 +2321,7 @@ export function createStreetPlayer({
           const targetZ = edgeZ - zDir * Math.min(.08, length * .12);
           const sideYaw = zDir > 0 ? 0 : PI;
           for (const alongX of xSpots) {
+            if (!onStallRoof(sr, alongX, targetZ) || !onStallRoof(sr, alongX, edgeZ - zDir * 0.02)) continue;
             const distance = Math.hypot(alongX - player.x, targetZ - player.z);
             if (distance > maxDistance || distance >= bestRank) continue;
             const legsZ = edgeZ + zDir * legClearDist;
@@ -1924,12 +2478,16 @@ export function createStreetPlayer({
     },
     get vaulting() { return vault; },
     get canClimbPole() { return Boolean(findPole()); },
-    get canMantle() { return Boolean(findClimb(height) || findPole()); },
+    get canClimbLedge() { return Boolean(findLedgeMantle(height)); },
+    get canMantle() { return Boolean(findClimb(height) || findPole() || findLedgeMantle(height)); },
     get poleClimbing() { return Boolean(poleClimb); },
     get onStallRoof() { return Boolean(player.stallRoof); },
     get onPlatform() { return Boolean(player.platform); },
-    get onRoof() { return Boolean(player.ride || player.stallRoof); },
+    get onRoof() { return Boolean(player.ride || player.stallRoof || (player.platform?.kind === 'roof' || player.platform?.material === 'tin_roof')); },
     get climbing() { return climb || poleClimb; },
+    supportHeightBelow(x = player.x, z = player.z, foot = footHeight()) {
+      return supportHeightBelow(x, z, foot);
+    },
     get lookAngles() { return { yaw: perspective === 'third' ? orbitYaw : player.a, pitch: presets[perspective].elevation }; },
     get perspective() {
       return perspective;
