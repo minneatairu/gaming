@@ -133,9 +133,9 @@ export default function RestitutionRadioHud({
 
   if (simpleTitle !== undefined) return (
     <aside id="restitution-radio-hud" className="restitution-radio-hud restitution-radio-hud--simple"
-      data-broadcast={broadcastState} aria-label="Restitution FM"
+      data-broadcast={broadcastState} aria-label="Auctioneer, FM off"
       onPointerDown={event => event.stopPropagation()} onClick={event => event.stopPropagation()}>
-      <span className="radio-wordmark">Restitution FM</span>
+      <span className="radio-wordmark">Auctioneer · FM off</span>
       <strong className="radio-current-title" aria-live="polite">{simpleTitle || 'Awaiting broadcast'}</strong>
       <div className="radio-volume-row">
         <button type="button" className="radio-mute" aria-label={level === 0 ? 'Unmute radio' : 'Mute radio'}
@@ -173,7 +173,7 @@ export default function RestitutionRadioHud({
           event.stopPropagation();
         }
       }}
-      aria-label={`Restitution FM, ${offAir ? 'off air due to power outage' : paused ? 'broadcast paused' : 'broadcasting'}`}
+      aria-label={`Auctioneer, FM off, ${offAir ? 'off air due to power outage' : paused ? 'broadcast paused' : 'broadcasting'}`}
     >
       <button ref={powerToggle} type="button" className="nepa-power-status" data-powered={!offAir} data-tutorial-hud="nepa"
         aria-expanded={powerExpanded} aria-controls={powerPanelId}
@@ -217,7 +217,7 @@ export default function RestitutionRadioHud({
             <path d="M4.5 2.5a13.4 13.4 0 0 0 0 19M23.5 2.5a13.4 13.4 0 0 1 0 19" />
           </g>
         </svg>
-        <span className="radio-wordmark" data-tutorial-hud="radio">Restitution FM</span>
+        <span className="radio-wordmark" data-tutorial-hud="radio">Auctioneer · FM off</span>
       </button>
       {expanded && <div id={panelId} className="radio-expanded" data-tutorial-hud="radio">
         {selected && <button type="button" className="radio-ticker" aria-label={`Next broadcast announcement. ${selected.text}`}
