@@ -10,6 +10,7 @@ export function createStreetPlayer({
   cargoIndex,
   roofCargoHeight = () => 0,
   vehicleVisualScale = 1,
+  vehicleSurface = null,
   humpHeight,
   humpVehicleHeight,
   pedClearance,
@@ -288,6 +289,78 @@ export function createStreetPlayer({
   }
   function roofHeight(v, u, w) {
     return vehicleTop(v) + roofCargoHeight(v, u, w);
+  }
+  // The drawn surface, where the model provides one. -Infinity means open air.
+  function drawnHeight(v, u, w) {
+    const height = vehicleSurface?.(v, u, w);
+    if (height === null || height === undefined) return null;
+    const cargo = roofCargoHeight(v, u, w);
+    return Math.max(height + humpVehicleHeight(v), cargo > 0 ? vehicleTop(v) + cargo : -Infinity);
+  }
+  // Walk outward over the bodywork until it falls away. That is where legs can hang.
+  function drawnEdge(v, side, along, fallback) {
+    const near = u => Math.abs((drawnHeight(v, side * u, along) ?? -Infinity) - vehicleTop(v)) < height * .4;
+    let edge = fallback * .6;
+    while (edge > 0 && !near(edge)) edge -= .03; // Loads can be narrower than the roof under them.
+    if (edge <= 0) return null;
+    const level = drawnHeight(v, side * edge, along);
+    let y = level;
+    for (let u = edge; u < fallback * 1.6; u += .015) {
+      const next = drawnHeight(v, side * u, along);
+      if (next < level - height * .07) break;
+      edge = u; y = next;
+    }
+    return { u: edge, y };
+  }
+  // Any walkable platform (steps, ledges, benches, verandas) can be a seat. Feel outward for
+  // the nearest place the ground drops away, rather than listing seats object by object.
+  let platformSeat = null;
+  function findPlatformSeat(maxDistance) {
+    const key = [player.platform, maxDistance, player.x.toFixed(3), player.z.toFixed(3), height.toFixed(3)];
+    if (platformSeat && key.every((part, i) => part === platformSeat.key[i])) return platformSeat.seat;
+    const reach = Math.min(maxDistance + height * .2, 2.4);
+    const nearby = platforms.filter(pl => !pl.jumpOnly &&
+      player.x > pl.minX - reach - height && player.x < pl.maxX + reach + height &&
+      player.z > pl.minZ - reach - height && player.z < pl.maxZ + reach + height);
+    const floorAt = (x, z) => {
+      let y = humpHeight(x, z);
+      for (const pl of nearby) if (platformContains(pl, x, z)) y = Math.max(y, platformHeight(pl, x, z));
+      return y;
+    };
+    const level = floorAt(player.x, player.z);
+    const back = Math.min(.06, height * .09); // She stands just inside the edge she sits on.
+    let best = null;
+    for (let i = 0; i < 16; i++) {
+      const a = i * PI / 8, dx = Math.sin(a), dz = Math.cos(a);
+      for (let d = .02; d <= reach && (!best || d - back < best.distance); d += .02) {
+        const x = player.x + dx * d, z = player.z + dz * d;
+        const drop = level - floorAt(x, z);
+        if (drop < -height * .06) break; // A step up or a wall is in the way.
+        if (drop < height * .14) continue;
+        const edgeX = x - dx * .02, edgeZ = z - dz * .02;
+        const distance = Math.max(0, d - .02 - back);
+        const at = (out, side = 0) => [edgeX + dx * out + dz * side, edgeZ + dz * out - dx * side];
+        const flat = [-.14, .14].every(side => Math.abs(floorAt(...at(-.03, height * side)) - level) < height * .06) &&
+          Math.abs(floorAt(...at(-height * .16)) - level) < height * .06;
+        const legRoom = [-.1, .1].every(side => clear(...at(height * .3, height * side), .03) &&
+          level - floorAt(...at(height * .3, height * side)) > height * .12);
+        const backRoom = !use3dSolids || solidOverlapDepth(...at(-height * .22), level, false) < .06;
+        if (distance <= maxDistance && flat && legRoom && backRoom) {
+          const target = at(-back);
+          best = {
+            platform: player.platform, grounded: true, x: edgeX, z: edgeZ, y: level, yaw: a, spacious: true, foldedSupport: null,
+            surfaceAt: floorAt, targetX: target[0], targetZ: target[1], distance,
+            handSupports: [1, -1].map(side => {
+              const [hx, hz] = at(-height * .28, side * height * .3);
+              return { x: hx, z: hz, y: floorAt(hx, hz) };
+            }),
+          };
+        }
+        break;
+      }
+    }
+    platformSeat = { key, seat: best };
+    return best;
   }
   function surfaceHeight(v, x, z) {
     return roofHeight(v, ...roofLocal(v, x, z));
@@ -2284,6 +2357,12 @@ export function createStreetPlayer({
     vehicleTop,
     cameraCast,
     vehicleCameraCast,
+    // World-free sampler for whatever part of the ridden vehicle is under a street point.
+    get rideSurface() {
+      const vehicle = player.ride;
+      if (!vehicle || drawnHeight(vehicle, 0, 0) === null) return null;
+      return (x, z) => drawnHeight(vehicle, ...roofLocal(vehicle, x, z));
+    },
     canReclineOnRoof() {
       const vehicle = player.ride;
       if (!vehicle || vehicle.type !== 'bus' || vehicle.remove) return false;
@@ -2349,6 +2428,7 @@ export function createStreetPlayer({
             spacious: true,
             foldedSupport,
             handSupports,
+            surfaceAt: (x, z) => onStallRoof(sr, x, z) ? stallRoofHeight(sr, x, z) : -Infinity,
             targetX,
             targetZ: along,
             distance,
@@ -2389,6 +2469,7 @@ export function createStreetPlayer({
               spacious: true,
               foldedSupport,
               handSupports,
+              surfaceAt: (x, z) => onStallRoof(sr, x, z) ? stallRoofHeight(sr, x, z) : -Infinity,
               targetX: alongX,
               targetZ,
               distance,
@@ -2397,6 +2478,7 @@ export function createStreetPlayer({
         }
         return best;
       }
+      if (player.platform) return findPlatformSeat(maxDistance);
       const vehicle = player.ride;
       if (!vehicle || vehicle.remove || !['bus', 'keke'].includes(vehicle.type)) return null;
       const [u, w] = roofLocal(vehicle, player.x, player.z);
@@ -2452,16 +2534,21 @@ export function createStreetPlayer({
           const support = climbPoint(vehicle, supportU, along);
           const foldedSupport = bus && roofCargoHeight(vehicle, supportU, along) <= .02 &&
             roofClear(support) ? { ...support, y: roofHeight(vehicle, supportU, along) } : null;
+          const edge = drawnEdge(vehicle, side, along, half);
+          if (!edge && drawnHeight(vehicle, 0, 0) !== null) continue; // Nothing solid to sit on here.
+          const edgeU = edge?.u ?? half;
           const handSupports = [-1, 1].map(handSide => {
             const handAlong = C(along + handSide * side * height * .42, rear + .10, front - .10);
             // Near a roof corner, trade room beside the hip for room behind it.
             const sideRoom = Math.abs(handAlong - along);
             const handInset = Math.min(half * 1.45, height * .28 + Math.max(0, height * .36 - sideRoom));
-            const handU = side * (half - handInset);
-            return { ...climbPoint(vehicle, handU, handAlong), y: roofHeight(vehicle, handU, handAlong) };
+            const handU = side * (edgeU - handInset);
+            const handY = drawnHeight(vehicle, handU, handAlong);
+            return { ...climbPoint(vehicle, handU, handAlong), y: Number.isFinite(handY) ? handY : roofHeight(vehicle, handU, handAlong) };
           });
           best = {
-            vehicle, ...climbPoint(vehicle, side * half, along), y: roofY,
+            vehicle, ...climbPoint(vehicle, side * edgeU, along), y: edge?.y ?? roofY,
+            surfaceAt: edge ? (x, z) => drawnHeight(vehicle, ...roofLocal(vehicle, x, z)) : null,
             yaw: vehicle.a + side * Math.PI / 2, spacious: bus, foldedSupport, handSupports,
             targetU, along, nextU, nextW, distance,
           };
@@ -2482,6 +2569,17 @@ export function createStreetPlayer({
         player.x += (dx / distance) * travel;
         player.z += (dz / distance) * travel;
         boardStallRoof(seat.stallRoof);
+        return travel;
+      }
+      if (seat.grounded) {
+        if (player.platform !== seat.platform) return 0;
+        const dx = seat.targetX - player.x, dz = seat.targetZ - player.z;
+        const distance = Math.hypot(dx, dz), travel = Math.min(distance, dt * 1.1);
+        if (travel <= 1e-4) return 0;
+        player.a = Math.atan2(dx, dz);
+        player.x += dx / distance * travel;
+        player.z += dz / distance * travel;
+        setFootHeight(seat.surfaceAt(player.x, player.z));
         return travel;
       }
       if (player.ride !== seat.vehicle || seat.vehicle.remove) return 0;

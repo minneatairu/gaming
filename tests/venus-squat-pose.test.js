@@ -774,3 +774,31 @@ test('squat and roof recline transitions use forward weight shift, crouch-before
 });
 
 
+
+test('a known surface brings the hips, palms and heels into real contact with it', () => {
+  // Edge at z = 0: solid roof behind it, open air in front.
+  const surface = (_x, z) => z <= 0 ? 0 : -Infinity;
+  const y = bone => bone.getWorldPosition(new Vector3()).y;
+  const { root, character, bones } = buildVenusBipedRig();
+  const pose = createVenusJumpPose(THREE_STUB, root, character.motionVisual, { random: () => .5 });
+  const seat = { yaw: 0, target: new Vector3(), surface,
+    handSupports: [new Vector3(-.4, 0, -.9), new Vector3(.4, 0, -.9)] };
+  const sit = extra => { pose.restore(); pose.apply({ delta: .04, speed: 0, riding: true, vehicle: { x: 0, z: 0, a: 0 }, seat, ...extra }); };
+  for (let frame = 0; frame < 40; frame++) sit({ toggleSeat: frame === 0 });
+  root.updateMatrixWorld();
+  const socket = (y(bones.thighL) + y(bones.thighR)) / 2;
+  assert.ok(socket > .06 && socket < .12, `hip sockets rest just above the roof (${socket.toFixed(3)})`);
+  for (const hand of [bones.handL, bones.handR]) {
+    assert.ok(y(hand) > 0 && y(hand) < .08, `an out-of-reach palm target is pulled in until it touches (${y(hand).toFixed(3)})`);
+  }
+  assert.ok(y(bones.footL) < -.3, 'legs hang over the open edge');
+
+  const lounge = buildVenusBipedRig();
+  const squat = createVenusSquatPose(THREE_STUB, lounge.root, lounge.character);
+  squat.update({ delta: .016, squatting: true, reclined: true, reducedMotion: true });
+  squat.braceOnRoof(() => 0);
+  lounge.root.updateMatrixWorld();
+  assert.ok(y(lounge.bones.thighR) < .12, 'the lounging hips are down on the roof');
+  assert.ok(y(lounge.bones.footR) < .12, 'the long leg lies along the roof');
+  assert.ok(y(lounge.bones.shinL) > y(lounge.bones.shinR) + .2, 'the other knee stays up');
+});

@@ -1,13 +1,13 @@
 import { WALKING_GAITS } from './walking-styles.js';
 import { createRoofIdleDelay } from './venus-roof-balance.js?v=roof-recline-v1';
 import { createRoofKnock, ROOF_DEPARTURE_DELAY } from './roof-knock.js?v=boarding-response-v1';
-import { createVenusJumpPose } from './venus-jump-pose.js?v=walking-styles-v1';
+import { createVenusJumpPose } from './venus-jump-pose.js?v=surface-sit-v1';
 import { getWalkingStyle } from './preferences.js?v=old-radio-v1';
 import { createPlayerGamepadInput } from './player-gamepad.js?v=tutorial-settings-walk-v1';
 import { createWalkFootsteps } from './walk-footsteps.js?v=vehicle-damage-v1';
 import { createVenusProcessionPose } from './venus-procession-pose.js';
-import { createVenusSquatPose } from './venus-squat-pose.js?v=gravity-sit-stand-v1';
-import { createVenusVehicleResponse } from './venus-vehicle-response.js';
+import { createVenusSquatPose } from './venus-squat-pose.js?v=surface-sit-v1';
+import { createVenusVehicleResponse } from './venus-vehicle-response.js?v=surface-sit-v1';
 import { createVenusPickupCelebration } from './venus-pickup-celebration.js';
 import { playerFootprint } from './character-contacts.js';
 import { createVenusHeadTracker, resolveHeadNeckBones, clipTargetsBoneRotation } from './venus-head-tracking.js?v=street-awareness-v1';
@@ -88,6 +88,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
   const standPrompt = 'X · Stand up';
   let approachingSeat = false;
   let seatSearchDelay = 0;
+  let platformSeatCheck = 0, platformSeatNear = false;
   let bubblePeak = 0, gumClipTime = 0, gumPopped = false;
   const idleBubble = createIdleBubbleVariation();
   let gumIdleTime = 0, gumZoomBlend = 0;
@@ -735,7 +736,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
       return;
     }
     if (event.code === 'KeyX' && character?.jumpPose && !event.defaultPrevented &&
-        (motion.player.ride || motion.player.stallRoof || chairSeat || (!motion.airborne && street.nearbyChair?.(motion.player.x, motion.player.z)))) {
+        (motion.player.ride || motion.player.stallRoof || motion.player.platform || chairSeat || (!motion.airborne && street.nearbyChair?.(motion.player.x, motion.player.z)))) {
       event.preventDefault();
       if (!event.repeat) {
         const vehicle = motion.player.ride;
@@ -813,7 +814,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
     const { player } = motion;
     const wasRiding = !!player.ride;
     const wasOnStallRoof = !!player.stallRoof;
-    const roofBeforeStep = player.ride || player.stallRoof;
+    const roofBeforeStep = player.ride || player.stallRoof || (!chairSeat && !standingFromChair && player.platform);
     const steering = ['forward', 'backward', 'left', 'right'].some(key => held.has(key));
     const risingToWalk = Boolean(roofBeforeStep && steering && character.jumpPose?.seated && !jumpRequested);
     const preSquatPose = getSquatPose();
@@ -869,22 +870,31 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
     // separately and can disappear when traffic passes alongside.
     const knock = roofKnock.update(signalVehicle, performance.now(), step);
     let toggleSeat = false;
-    if ((seatRequested || knock?.singleTap) && character.jumpPose && onRoofNow) {
+    const onPlatformNow = Boolean(!onRoofNow && player.platform && !chairWasOccupied && !motion.airborne && !motion.climbing &&
+      character.variant === 'B' && !isEncircled());
+    const chairInReach = onPlatformNow && !character.jumpPose?.seated && Boolean(street.nearbyChair?.(player.x, player.z));
+    if ((seatRequested || knock?.singleTap) && character.jumpPose && (onRoofNow || (onPlatformNow && !chairInReach))) {
       if (character.jumpPose.seatSelected) toggleSeat = true;
       else approachingSeat = !approachingSeat;
     }
     const availableChair = !onRoofNow && !motion.airborne && !motion.climbing && !isEncircled() &&
       character.variant === 'B' ? street.nearbyChair?.(player.x, player.z) : null;
-    if (seatRequested && !chairWasOccupied && !steering && !hopped && availableChair) {
+    if (seatRequested && !chairWasOccupied && !steering && !hopped && availableChair && !character.jumpPose?.seated) {
+      approachingSeat = false;
       chairSeat = availableChair;
       standingFromChair = null;
       toggleSeat = true;
     }
     seatRequested = false;
-    if (!onRoofNow || steering || hopped || roofKnock.active) approachingSeat = false;
+    if (!(onRoofNow || onPlatformNow) || steering || hopped || roofKnock.active) approachingSeat = false;
     seatSearchDelay = approachingSeat ? Math.max(0, seatSearchDelay - step) : 0;
+    // Platform seats are only offered close by, so the prompt stays quiet on wide floors.
+    if (onPlatformNow && !approachingSeat && !character.jumpPose?.seated && !steering) {
+      platformSeatCheck -= step;
+      if (platformSeatCheck <= 0) { platformSeatCheck = .3; platformSeatNear = Boolean(motion.findSittingEdge(1)); }
+    } else platformSeatNear = false;
     const availableSeat = approachingSeat
-      ? (seatSearchDelay === 0 ? motion.findSittingEdge() : null)
+      ? (seatSearchDelay === 0 ? motion.findSittingEdge(onPlatformNow ? 1 : undefined) : null)
       : character.jumpPose?.seatSelected || character.jumpPose?.seated ? motion.sittingEdge : null;
     if (approachingSeat && availableSeat) {
       if (availableSeat.distance > .04) {
@@ -1043,7 +1053,11 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
       reducedMotion: reducedMotion(),
     });
     alignShoesToGround();
-    if (player.ride && !toggleSeat && !character.jumpPose?.seated) squatPose?.braceOnRoof?.();
+    const worldSurface = sample => sample ? (x, z) => {
+      const y = sample(x / street.scale, street.entranceZ - z / street.scale);
+      return Number.isFinite(y) ? groundLevel + y * street.scale : -Infinity;
+    } : null;
+    if (player.ride && !toggleSeat && !character.jumpPose?.seated) squatPose?.braceOnRoof?.(worldSurface(motion.rideSurface));
     const sittingEdge = chairSeat ?? standingFromChair ?? (availableSeat?.distance <= .12 ? availableSeat : null);
     if (motion.poleClimbing) {
       status.textContent = poleActivePrompt;
@@ -1051,6 +1065,8 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
       status.textContent = approachingSeat ? (availableSeat ? 'X · Cancel walk to edge' : 'Finding a clear seat · X to cancel')
         : character.jumpPose.seatSelected ? 'X · Stand up'
         : motion.canMantle ? 'X · Find a seat · ' + (motion.canClimbLedge ? ledgePrompt : descentPrompt) : 'X · Find a seat';
+    } else if (onPlatformNow && !availableChair && (approachingSeat || character.jumpPose?.seated || platformSeatNear)) {
+      status.textContent = approachingSeat ? 'X · Cancel walk to edge' : character.jumpPose.seatSelected ? 'X · Stand up' : 'X · Find a seat';
     } else if (chairSeat || availableChair) {
       status.textContent = chairSeat ? standPrompt : chairPrompt;
     } else if (character.variant === 'B' && motion.canMantle) {
@@ -1059,6 +1075,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
         status.textContent === ledgePrompt || status.textContent === poleActivePrompt ||
         status.textContent === chairPrompt || status.textContent === standPrompt ||
         status.textContent.includes(descentPrompt) || status.textContent.includes(ledgePrompt) ||
+        status.textContent === 'X · Stand up' || status.textContent === 'X · Cancel walk to edge' ||
         status.textContent.includes('Find a seat')) {
       status.textContent = '';
     }
@@ -1080,12 +1097,12 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
       walkingGait, walkDistance: distance * street.scale,
       onWalkStrike: foot => emitFootstepAudio('walk', { pressure: player.reverse ? .40 : .48, foot }),
       running: bipedRun, runDistance: levitationBlend < .01 ? distance * street.scale : 0,
-      onRunStrike: () => emitFootstepAudio('run', { pressure: 0.82 }), standFromSeat: risingToWalk || Boolean(standingFromChair), knock: knock?.time !== undefined ? knock : null,
+      onRunStrike: () => emitFootstepAudio('run', { pressure: 0.82 }), standFromSeat: risingToWalk || Boolean(standingFromChair) || Boolean(!onRoofNow && player.platform && isEncircled()), knock: knock?.time !== undefined ? knock : null,
       onKnock: (point, strike) => {
         playedKnock = true;
         onRoofKnock?.(root.localToWorld(point), strike);
       },
-      groundIdle: !entranceCamera && !reducedMotion() && levitationBlend < .01, reducedMotion: reducedMotion(), flipProgress, flipDirection, gapLeap: motion.gapLeap, landingStyle, landingMode, landingLead, previousFootHeight, departedRoof: (wasRiding || wasOnStallRoof) && !onRoofNow, toggleSeat, vault: motion.vaulting ? { ...motion.vaulting, target: new THREE.Vector3(motion.vaulting.handTarget.x * street.scale, groundLevel + motion.vaulting.handTarget.y * street.scale, (street.entranceZ - motion.vaulting.handTarget.z) * street.scale) } : null, seat: sittingEdge ? { ...sittingEdge, target: roofPointToWorld(sittingEdge), handSupports: sittingEdge.handSupports.map(roofPointToWorld), feet: sittingEdge.feet?.map(roofPointToWorld), foldedSupport: sittingEdge.foldedSupport ? roofPointToWorld(sittingEdge.foldedSupport) : null, yaw: Math.PI - sittingEdge.yaw } : null, delta: step, climb: motion.climbing ? {
+      groundIdle: !entranceCamera && !reducedMotion() && levitationBlend < .01, reducedMotion: reducedMotion(), flipProgress, flipDirection, gapLeap: motion.gapLeap, landingStyle, landingMode, landingLead, previousFootHeight, departedRoof: (wasRiding || wasOnStallRoof) && !onRoofNow, toggleSeat, vault: motion.vaulting ? { ...motion.vaulting, target: new THREE.Vector3(motion.vaulting.handTarget.x * street.scale, groundLevel + motion.vaulting.handTarget.y * street.scale, (street.entranceZ - motion.vaulting.handTarget.z) * street.scale) } : null, seat: sittingEdge ? { ...sittingEdge, surface: worldSurface(sittingEdge.surfaceAt), target: roofPointToWorld(sittingEdge), handSupports: sittingEdge.handSupports.map(roofPointToWorld), feet: sittingEdge.feet?.map(roofPointToWorld), foldedSupport: sittingEdge.foldedSupport ? roofPointToWorld(sittingEdge.foldedSupport) : null, yaw: Math.PI - sittingEdge.yaw } : null, delta: step, climb: motion.climbing ? {
         kind: motion.climbing.kind ?? 'vehicle',
         cycle: motion.climbing.cycle ?? 0,
         progress: motion.climbing.progress,
@@ -1136,7 +1153,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
         character.motionVisual.rotation.z += Math.cos(levitationTime * 1.05) * 0.056 * levitationBlend;
       }
     }
-    const seatedGaze = Boolean((onRoofNow || chairSeat) && character.jumpPose?.seatedGazeReady && !roofKnock.active);
+    const seatedGaze = Boolean((onRoofNow || chairSeat || onPlatformNow) && character.jumpPose?.seatedGazeReady && !roofKnock.active);
     const traversalOwnsHead = motion.airborne || motion.climbing || (onRoofNow && !seatedGaze) || landed || character.jumpPose?.recovering;
     if (traversalOwnsHead) headTracker.reset({ immediate: true });
     else if (character.headBone) {
@@ -1187,6 +1204,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
         yaw: v.a, delta: step, mode, speed: Math.abs(v.v || 0),
         weight: roofKnock.active || character.jumpPose?.recovering || character.jumpPose?.swingingLegs ||
           toggleSeat || player.running || pickupCelebrationTime > 0 ? 0 : (seatTransitioning ? 0.45 : 1) });
+      if (!roofKnock.active) character.jumpPose?.holdHands?.();
     } else rideResponse?.reset();
     updateGlints(step);
 

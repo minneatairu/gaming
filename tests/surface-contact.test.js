@@ -1,0 +1,73 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createHeightProfile, reachableContact, measureSeatPadding, DEFAULT_SEAT_PADDING } from '../public/episode-one/surface-contact.js';
+import { createStreetPlayer } from '../public/episode-one/street-player.js';
+
+const vertex = (x, y, z) => [x, y, z, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+const quad = (x0, x1, z0, z1, y) => [
+  ...vertex(x0, y, z0), ...vertex(x1, y, z0), ...vertex(x1, y, z1),
+  ...vertex(x0, y, z0), ...vertex(x1, y, z1), ...vertex(x0, y, z1),
+];
+
+test('a height profile keeps the top surface, real edges and open air', () => {
+  const at = createHeightProfile([[...quad(-1, 1, -2, 2, 2), ...quad(-1.2, 1.2, -2, 2, .5)], quad(-.3, .3, -.3, .3, 2.4)]);
+  assert.ok(Math.abs(at(.7, 1) - 2) < 1e-6);
+  assert.ok(Math.abs(at(0, 0) - 2.4) < 1e-6, 'a second list sits on top');
+  assert.ok(Math.abs(at(1.12, 0) - .5) < 1e-6, 'the lower lip shows past the roof edge');
+  assert.equal(at(3, 0), -Infinity);
+  assert.equal(createHeightProfile([[]]), null);
+});
+
+test('a palm slides in to the farthest surface the arm can touch, or reports nothing', () => {
+  const shoulder = { x: 0, y: 1, z: 0 };
+  const base = { shoulder, palm: { x: 0, z: -3 }, arm: 1.2, lift: .05, level: 0, tolerance: .2 };
+  const spot = reachableContact({ ...base, floorAt: () => 0 });
+  const reach = Math.hypot(spot.z, 1 - .05);
+  assert.ok(reach <= 1.2 && reach > 1.15, `reach=${reach}`);
+  assert.equal(reachableContact({ ...base, arm: .8, floorAt: () => 0 }), null);
+  assert.equal(reachableContact({ ...base, floorAt: () => -Infinity }), null);
+});
+
+test('seat padding falls back safely without a skinned model', () => {
+  assert.equal(measureSeatPadding({}, { traverse() {} }, null), DEFAULT_SEAT_PADDING);
+});
+
+const street = (options, y = 0) => {
+  const motion = createStreetPlayer({
+    player: { x: 0, y, z: 0, a: 0, vy: 0, vx: 0, vz: 0 }, vehicles: () => [], cargoIndex: () => -1,
+    humpHeight: () => 0, humpVehicleHeight: () => 0, pedClearance: () => 9, pedRadius: .2,
+    clear: () => true, overlapDepth: () => 0, ...options,
+  });
+  motion.setActorHeight(.7);
+  return motion;
+};
+
+test('vehicle seats follow the drawn body rather than a fixed roof width', () => {
+  const bus = { type: 'bus', x: 0, z: 0, a: 0, width: 2.2, length: 4.2, roofHeight: 2.2 };
+  // The roof is wider than the fallback figure and dips a little toward its edge.
+  const motion = street({ vehicles: () => [bus],
+    vehicleSurface: (_v, u, w) => Math.abs(u) > 1 || Math.abs(w) > 2 ? -Infinity : 2.2 - .03 * Math.abs(u) });
+  motion.player.ride = bus;
+  const seat = motion.findSittingEdge();
+  assert.ok(Math.abs(Math.abs(seat.x) - 1) < .03, `edge=${seat.x}`);
+  assert.ok(Math.abs(seat.y - 2.17) < .005);
+  assert.equal(seat.surfaceAt(5, 0), -Infinity);
+  for (const hand of seat.handSupports) assert.ok(Math.abs(hand.y - (2.2 - .03 * Math.abs(hand.x))) < .001);
+});
+
+test('any walkable platform offers a seat where the ground drops away', () => {
+  const ledge = { kind: 'ledge', minX: -.5, maxX: .5, minZ: -3, maxZ: 3, topY: .4 };
+  const make = extra => {
+    const motion = street({ platforms: [ledge], ...extra }, .4);
+    motion.player.platform = ledge;
+    return motion;
+  };
+  const motion = make();
+  const seat = motion.findSittingEdge(1);
+  assert.ok(seat?.grounded);
+  assert.ok(Math.abs(Math.abs(seat.x) - .5) < .03);
+  assert.equal(seat.surfaceAt(2, 0), 0, 'the ground below is known, so feet can find it');
+  for (let i = 0; i < 60 && !motion.sittingEdge; i++) motion.walkToSittingEdge(motion.findSittingEdge(1), .025);
+  assert.ok(motion.sittingEdge, 'she can walk to it');
+  assert.equal(make({ clear: () => false }).findSittingEdge(1), null, 'blocked legs mean no seat');
+});

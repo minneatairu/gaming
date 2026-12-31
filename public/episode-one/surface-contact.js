@@ -1,0 +1,116 @@
+// Lets a pose rest on whatever is really there, instead of on per-object numbers.
+//
+// A height profile is a small top-down map baked once from a model's own triangles.
+// Every copy of the model shares it, and reading it is an array lookup.
+
+const STRIDE = 12; // Street vertex layout: position first, 12 floats per vertex.
+
+export function createHeightProfile(vertexLists, { cell = .03, stride = STRIDE } = {}) {
+  const lists = vertexLists.filter(list => list?.length);
+  let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+  for (const list of lists) {
+    for (let i = 0; i < list.length; i += stride) {
+      minX = Math.min(minX, list[i]); maxX = Math.max(maxX, list[i]);
+      minZ = Math.min(minZ, list[i + 2]); maxZ = Math.max(maxZ, list[i + 2]);
+    }
+  }
+  if (!(maxX > minX && maxZ > minZ)) return null;
+  const columns = Math.ceil((maxX - minX) / cell) + 1, rows = Math.ceil((maxZ - minZ) / cell) + 1;
+  const heights = new Float32Array(columns * rows).fill(-Infinity);
+  for (const list of lists) {
+    for (let i = 0; i + stride * 2 + 2 < list.length; i += stride * 3) {
+      const ax = (list[i] - minX) / cell, ay = list[i + 1], az = (list[i + 2] - minZ) / cell;
+      const bx = (list[i + stride] - minX) / cell, by = list[i + stride + 1], bz = (list[i + stride + 2] - minZ) / cell;
+      const cx = (list[i + stride * 2] - minX) / cell, cy = list[i + stride * 2 + 1], cz = (list[i + stride * 2 + 2] - minZ) / cell;
+      const area = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz);
+      if (Math.abs(area) < 1e-9) continue; // Seen edge-on from above.
+      const x1 = Math.floor(Math.max(ax, bx, cx)), z1 = Math.floor(Math.max(az, bz, cz));
+      for (let z = Math.ceil(Math.min(az, bz, cz)); z <= z1; z++) {
+        for (let x = Math.ceil(Math.min(ax, bx, cx)); x <= x1; x++) {
+          const s = ((bz - cz) * (x - cx) + (cx - bx) * (z - cz)) / area;
+          const t = ((cz - az) * (x - cx) + (ax - cx) * (z - cz)) / area;
+          if (s < -1e-6 || t < -1e-6 || s + t > 1 + 1e-6) continue;
+          const at = z * columns + x;
+          heights[at] = Math.max(heights[at], s * ay + t * by + (1 - s - t) * cy);
+        }
+      }
+    }
+  }
+  const read = (x, z) => x < 0 || z < 0 || x >= columns || z >= rows ? -Infinity : heights[z * columns + x];
+  // Interpolate over continuous surface, but never invent a ramp across an edge.
+  return (x, z) => {
+    const gx = (x - minX) / cell, gz = (z - minZ) / cell;
+    const nearest = read(Math.round(gx), Math.round(gz));
+    const x0 = Math.floor(gx), z0 = Math.floor(gz), fx = gx - x0, fz = gz - z0;
+    const a = read(x0, z0), b = read(x0 + 1, z0), c = read(x0, z0 + 1), d = read(x0 + 1, z0 + 1);
+    if (!(Math.max(a, b, c, d) - Math.min(a, b, c, d) < cell * 2)) return nearest;
+    return (a * (1 - fx) + b * fx) * (1 - fz) + (c * (1 - fx) + d * fx) * fz;
+  };
+}
+
+// How far the back of her thigh sits from the bone, as a fraction of thigh length.
+// Measured from the loaded model once, so the seat fits her actual body and outfit.
+export const DEFAULT_SEAT_PADDING = .2;
+export function measureSeatPadding(THREE, visual, chain) {
+  const { thigh, shin, foot } = chain ?? {};
+  const toes = foot?.children?.find(node => node.isBone);
+  if (!thigh || !shin || !toes) return DEFAULT_SEAT_PADDING;
+  const distances = [];
+  visual.traverse(mesh => {
+    if (!mesh.isSkinnedMesh || !mesh.skeleton) return;
+    const { bones, boneInverses } = mesh.skeleton;
+    const rest = bone => {
+      const index = bones.indexOf(bone);
+      return index < 0 ? null : new THREE.Vector3().setFromMatrixPosition(boneInverses[index].clone().invert());
+    };
+    const thighIndex = bones.indexOf(thigh);
+    const hip = rest(thigh), knee = rest(shin), ankle = rest(foot), toe = rest(toes);
+    const { position, skinIndex, skinWeight } = mesh.geometry.attributes;
+    if (!hip || !knee || !ankle || !toe || !position || !skinIndex || !skinWeight) return;
+    const axis = knee.clone().sub(hip), length = axis.length();
+    if (length < 1e-6) return;
+    axis.divideScalar(length);
+    const back = ankle.clone().sub(toe);
+    back.addScaledVector(axis, -back.dot(axis)).normalize();
+    const point = new THREE.Vector3();
+    const step = Math.max(1, Math.floor(position.count / 12000));
+    for (let i = 0; i < position.count; i += step) {
+      let weight = 0;
+      for (let k = 0; k < 4; k++) if (skinIndex.getComponent(i, k) === thighIndex) weight += skinWeight.getComponent(i, k);
+      if (weight < .6) continue;
+      point.fromBufferAttribute(position, i).applyMatrix4(mesh.bindMatrix).sub(hip);
+      const along = point.dot(axis) / length;
+      if (along < .1 || along > .65) continue;
+      point.addScaledVector(axis, -point.dot(axis));
+      const depth = point.dot(back);
+      // Only the strip directly underneath her carries weight.
+      if (depth > 0 && depth > point.length() * .85) distances.push(depth / length);
+    }
+  });
+  if (distances.length < 12) return DEFAULT_SEAT_PADDING;
+  distances.sort((a, b) => a - b);
+  return Math.min(.32, Math.max(.12, distances[Math.floor(distances.length * .6)]));
+}
+
+// Pull a palm in toward the shoulder until the arm can really touch the surface there.
+// Points are in one Y-up frame; returns null when nothing within reach is at seat level.
+export function reachableContact({ shoulder, palm, arm, lift, floorAt, level, tolerance }) {
+  const dx = palm.x - shoulder.x, dz = palm.z - shoulder.z;
+  const wanted = Math.hypot(dx, dz) || 1;
+  const contact = t => {
+    const x = shoulder.x + dx * t, z = shoulder.z + dz * t, y = floorAt(x, z);
+    return Number.isFinite(y) && Math.abs(y - level) <= tolerance &&
+      Math.hypot(wanted * t, shoulder.y - y - lift) <= arm * .985 ? { x, y, z } : null;
+  };
+  for (let step = 0; step <= 10; step++) {
+    let near = 1 - step / 10, found = contact(near);
+    if (!found) continue;
+    // Close in on the exact limit so the palm glides instead of stepping.
+    if (step) for (let far = near + .1, i = 0; i < 6; i++) {
+      const middle = (near + far) / 2, better = contact(middle);
+      if (better) { near = middle; found = better; } else far = middle;
+    }
+    return found;
+  }
+  return null;
+}

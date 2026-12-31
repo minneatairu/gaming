@@ -11,6 +11,8 @@
 //   root.x -> thigh_stretch.{l,r} -> leg_stretch.{l,r} -> foot.{l,r}
 //   spine_03.x -> thigh_stretch_dupli_001.{l,r} -> leg_stretch_dupli_001.{l,r} -> foot_dupli_001.{l,r}
 
+import { measureSeatPadding, reachableContact } from './surface-contact.js?v=surface-sit-v1';
+
 const SQUAT_ENTER_DURATION = 0.76;
 const SQUAT_EXIT_DURATION = 0.62;
 const RECLINE_ENTER_DURATION = 0.92;
@@ -204,6 +206,7 @@ export function createVenusSquatPose(THREE, root, character) {
   let reclining = false;
   let braceWeight = 0;
   let braceReclineMix = 0;
+  let reclineSettle = 0, squatSettle = 0;
   let scanDelay = null;
   let scan = null;
 
@@ -238,6 +241,8 @@ export function createVenusSquatPose(THREE, root, character) {
 
   // Capture each foot's standing local-to-root orientation on first rest frame so soles stay flat on roofs.
   const restFootInRoot = new Map();
+  let restAnkleHeight = 0;
+  let seatPadding = null;
 
   function refreshMatrixWorld() {
     root.updateMatrixWorld(true);
@@ -380,6 +385,7 @@ export function createVenusSquatPose(THREE, root, character) {
       for (const leg of legs) {
         if (restFootInRoot.has(leg.foot)) continue;
         leg.foot.getWorldQuaternion(_curWorldQ);
+        restAnkleHeight = Math.max(restAnkleHeight, root.worldToLocal(leg.foot.getWorldPosition(new THREE.Vector3())).y);
         restFootInRoot.set(leg.foot, _frameInv.clone().multiply(_curWorldQ));
       }
     }
@@ -470,6 +476,8 @@ export function createVenusSquatPose(THREE, root, character) {
     }
 
     const w = legW;
+    squatSettle = clamp01(legW * 1.6);
+    reclineSettle = reclining ? clamp01(reclinePoseW * legW) : 0;
     // Slightly ease the leg fold if Venus is actively shuffling on the roof while squatting.
     const moveScale = moving && !exiting ? 0.72 : 1;
     const armMoveScale = moving && !exiting ? 0.68 : 1;
@@ -621,8 +629,91 @@ export function createVenusSquatPose(THREE, root, character) {
     return w;
   }
 
+  function reachJoint(upper, lower, end, target, pole, weight) {
+    const start = upper.getWorldPosition(new THREE.Vector3());
+    const joint = lower.getWorldPosition(new THREE.Vector3());
+    const a = start.distanceTo(joint), b = joint.distanceTo(end.getWorldPosition(new THREE.Vector3()));
+    if (Math.min(a, b) < .001) return;
+    const line = target.clone().sub(start);
+    const distance = Math.max(Math.abs(a - b) + .001, Math.min((a + b) * .995, line.length()));
+    line.normalize();
+    pole.addScaledVector(line, -pole.dot(line)).normalize();
+    const along = (a * a - b * b + distance * distance) / (2 * distance);
+    const bend = Math.sqrt(Math.max(0, a * a - along * along));
+    aimBone(upper, lower, line.clone().multiplyScalar(along).addScaledVector(pole, bend).normalize(), weight);
+    refreshMatrixWorld();
+    aimBone(lower, end, start.addScaledVector(line, distance).sub(lower.getWorldPosition(new THREE.Vector3())).normalize(), weight);
+    refreshMatrixWorld();
+  }
+
+  // Lower the recline until her weight is really on the roof, then lay each leg on it.
+  function settleRecline(floorAt) {
+    const weight = reclineSettle;
+    if (weight <= 0 || !hips) return;
+    refreshMatrixWorld();
+    const local = bone => root.worldToLocal(bone.getWorldPosition(new THREE.Vector3()));
+    const thighLength = local(legs[0].thigh).distanceTo(local(legs[0].shin));
+    seatPadding ??= measureSeatPadding(THREE, rootObj, legs[0]);
+    const padding = seatPadding * thighLength;
+    const pelvis = local(hips);
+    const floor = floorAt(pelvis.x, pelvis.z);
+    if (!Number.isFinite(floor)) return;
+    const socketY = legs.reduce((sum, leg) => sum + local(leg.thigh).y, 0) / legs.length;
+    pelvis.y += (floor + padding - socketY) * weight;
+    hips.position.copy(hips.parent.worldToLocal(root.localToWorld(pelvis)));
+    refreshMatrixWorld();
+    for (const leg of legs) {
+      const raised = leg.sign > 0;
+      const hip = local(leg.thigh), knee = local(leg.shin), ankle = local(leg.foot);
+      const shinLength = knee.distanceTo(ankle);
+      const target = raised
+        ? new THREE.Vector3(hip.x + leg.sign * thighLength * .22, 0, hip.z + (thighLength + shinLength) * .62)
+        : new THREE.Vector3(hip.x + leg.sign * thighLength * .3, 0, hip.z + (thighLength + shinLength) * .97);
+      const ground = floorAt(target.x, target.z);
+      // The bent leg stands on its sole. The long one rests on the heel, toes up.
+      target.y = (Number.isFinite(ground) ? ground : floor) + (raised ? restAnkleHeight : thighLength * .16);
+      const pole = new THREE.Vector3(leg.sign * .12, 1, .1).applyQuaternion(_frame);
+      reachJoint(leg.thigh, leg.shin, leg.foot, root.localToWorld(target), pole, weight);
+      const rest = restFootInRoot.get(leg.foot);
+      if (!rest) continue;
+      _restFootWorldQ.copy(_frame).multiply(rest);
+      if (!raised) {
+        localDir(1, 0, 0, _axis);
+        _toeOutQ.setFromAxisAngle(_axis, -1.05);
+        _restFootWorldQ.premultiply(_toeOutQ);
+      }
+      leg.foot.parent.getWorldQuaternion(_parentWorldQ);
+      _targetQ.copy(_parentWorldQInv.copy(_parentWorldQ).invert()).multiply(_restFootWorldQ);
+      leg.foot.quaternion.slerp(_targetQ, weight);
+      leg.foot.updateMatrixWorld(true);
+    }
+  }
+
   // Solve wrist contact after the shoes have established the roof plane and knee positions.
-  function braceOnRoof() {
+  // surface(x, z) returns the world height of the roof there, when its shape is known.
+  function braceOnRoof(surface = null) {
+    if (blend < .002) return;
+    root.getWorldQuaternion(_frame);
+    const floorAt = surface && ((x, z) => {
+      const point = root.localToWorld(new THREE.Vector3(x, 0, z));
+      const y = surface(point.x, point.z);
+      return Number.isFinite(y) ? root.worldToLocal(point.set(point.x, y, point.z)).y : -Infinity;
+    });
+    if (floorAt && reclining) settleRecline(floorAt);
+    else if (floorAt && hips && !isQuad && squatSettle > 0) {
+      // Close any gap left under her soles once the knees have folded.
+      refreshMatrixWorld();
+      const gap = Math.min(...legs.map(leg => {
+        const ankle = root.worldToLocal(leg.foot.getWorldPosition(new THREE.Vector3()));
+        return ankle.y - floorAt(ankle.x, ankle.z) - restAnkleHeight;
+      }));
+      if (Number.isFinite(gap) && gap > 0) {
+        const pelvis = root.worldToLocal(hips.getWorldPosition(new THREE.Vector3()));
+        pelvis.y -= gap * squatSettle;
+        hips.position.copy(hips.parent.worldToLocal(root.localToWorld(pelvis)));
+        refreshMatrixWorld();
+      }
+    }
     if (braceWeight <= 0) return;
     refreshMatrixWorld();
     root.getWorldQuaternion(_frame);
@@ -636,8 +727,16 @@ export function createVenusSquatPose(THREE, root, character) {
       const span = upper + lower;
       let target;
       if (braceReclineMix > 0.5) {
-        target = new THREE.Vector3(arm.sign * span * .78, span * .10, -span * .57)
-          .applyQuaternion(_frame).add(origin);
+        target = new THREE.Vector3(arm.sign * span * .78, span * .10, -span * .57);
+        if (floorAt) {
+          const from = root.worldToLocal(shoulder.clone()), pelvis = root.worldToLocal(hips.getWorldPosition(new THREE.Vector3()));
+          const level = floorAt(pelvis.x, pelvis.z);
+          target.set(from.x + arm.sign * span * .28, 0, Math.min(from.z, pelvis.z) - span * .3);
+          const spot = reachableContact({ shoulder: from, palm: target, arm: span, lift: span * .08, floorAt, level, tolerance: span * .3 });
+          if (spot) target.set(spot.x, spot.y + span * .08, spot.z);
+          else target.set(from.x + arm.sign * span * .15, level + span * .08, from.z);
+        }
+        target.applyQuaternion(_frame).add(origin);
       } else {
         if (!arm.leg) continue;
         const knee = arm.leg.shin.getWorldPosition(new THREE.Vector3());
