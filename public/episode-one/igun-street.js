@@ -4587,38 +4587,34 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   function* wheel(x, y, z, r) {
     let save = data;
     data = [];
-    const width = r * 0.63,
-      sections = [
-        [-0.5, 0.69],
-        [-0.5, 0.85],
-        [-0.44, 0.95],
-        [-0.3, 1],
-        [0.3, 1],
-        [0.44, 0.95],
-        [0.5, 0.85],
-        [0.5, 0.69],
-      ];
+    const width = r * 0.63, segments = 32;
+    // Bead, bulging sidewall, rounded shoulder, then a tread with two grooves cut into it.
+    const half = [[0.46, 0.69], [0.5, 0.77], [0.5, 0.86], [0.465, 0.935], [0.4, 0.98]];
+    const tread = [[-0.27, 0.995], [-0.245, 0.965], [-0.205, 0.965], [-0.18, 1], [0.18, 1], [0.205, 0.965], [0.245, 0.965], [0.27, 0.995]];
+    const sections = [...half.map(([a, b]) => [-a, b]), ...tread, ...half.reverse()];
     const P = (a, b, t) => [x + a * width, y + Math.cos(t) * b * r, z + Math.sin(t) * b * r];
-    for (let j = 0; j < sections.length - 1; j++)
-      for (let i = 0; i < 16; i++) {
-        let t = (i * 2 * PI) / 16,
-          u = ((i + 1) * 2 * PI) / 16,
-          a = sections[j],
-          b = sections[j + 1];
-        face([P(...a, t), P(...a, u), P(...b, u), P(...b, t)], j === 3 ? '#242526' : '#1c1e1e', 7);
+    for (let j = 0; j < sections.length - 1; j++) {
+      const a = sections[j], b = sections[j + 1], groove = a[1] < 0.98 && b[1] < 0.98 && Math.abs(a[0]) < 0.3;
+      const shoulder = Math.abs(a[0] + b[0]) > 0.6 && Math.abs(a[0] + b[0]) < 0.9;
+      for (let i = 0; i < segments; i++) {
+        const t = (i * 2 * PI) / segments, u = ((i + 1) * 2 * PI) / segments;
+        const color = groove ? '#0b0c0c' : shoulder && i % 2 ? '#121313' : Math.abs(a[0]) < 0.3 ? '#262728' : '#1c1e1e';
+        face([P(...a, t), P(...a, u), P(...b, u), P(...b, t)], color, 7);
       }
+    }
     for (const side of [-1, 1]) {
       function ring(ra, rb, a, b, k, m) {
-        for (let i = 0; i < 16; i++) {
-          let t = (i * 2 * PI) / 16,
-            u = ((i + 1) * 2 * PI) / 16,
+        for (let i = 0; i < segments; i++) {
+          let t = (i * 2 * PI) / segments,
+            u = ((i + 1) * 2 * PI) / segments,
             Q = (rr, xx, t) => [x + side * xx * width, y + rr * r * Math.cos(t), z + rr * r * Math.sin(t)];
           face([Q(ra, a, t), Q(ra, a, u), Q(rb, b, u), Q(rb, b, t)], k, m);
         }
       }
-      ring(0.69, 0.61, 0.505, 0.51, '#101416', 7);
-      ring(0.61, 0.55, 0.51, 0.525, '#7c807c', 6);
-      ring(0.55, 0.45, 0.525, 0.43, '#555b59', 6);
+      ring(0.8, 0.785, 0.503, 0.503, '#2f3231', 7);
+      ring(0.69, 0.61, 0.465, 0.5, '#101416', 7);
+      ring(0.61, 0.55, 0.5, 0.515, '#7c807c', 6);
+      ring(0.55, 0.45, 0.515, 0.43, '#555b59', 6);
       ring(0.45, 0.16, 0.43, 0.48, '#676b67', 6);
       rod([x + side * 0.49 * width, y, z], [x + side * 0.57 * width, y, z], r * 0.15, '#343a39', data, 20);
       for (let i = 0; i < 8; i++) {
@@ -4632,14 +4628,6 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
           yy = y + Math.cos(a) * r * 0.2,
           zz = z + Math.sin(a) * r * 0.2;
         rod([x + side * 0.485 * width, yy, zz], [x + side * 0.55 * width, yy, zz], r * 0.033, '#b3b4ad', data, 6);
-      }
-    }
-    for (let i = 0; i < 16; i++) {
-      let t = (i * 2 * PI) / 16;
-      for (const offset of [-0.21, 0, 0.21]) {
-        let a = P(offset - 0.075, 1.002, t),
-          b = P(offset + 0.075, 1.002, t + 0.035);
-        rod(a, b, 0.006, '#111313', data, 4);
       }
     }
     let m = mesh(yield* smoothVehicle(data));
@@ -4657,7 +4645,28 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     ];
   for (const s of [-1, 1]) for (const z of [-1.22, 1.23]) bw.push(yield* wheel(s * 0.8, 0.39, z, 0.38));
   // Subdivide curved body panels and gently round vehicle ends. All attached trim follows the same deformation.
+  // Each body's plan corners: half width, corner radius and how far the ends reach at a given height.
+  const bodyCorners = {
+    bus: { half: 0.93, radius: 0.15, front: y => y < 0.94 ? 1.92 + (y - 0.4) * 0.185 : y < 1.24 ? 2.02 - (y - 0.94) / 3 : 1.92 - (Math.min(y, 2.03) - 1.24) * 0.7595, rear: 1.91 },
+    keke: { half: 0.6, radius: 0.11, front: null, rear: 1.01 },
+  };
+  const cornerDepth = (corner, y, z) => z < 0
+    ? (corner.front ? -z - corner.front(y) + corner.radius : -1) : z - corner.rear + corner.radius;
+  // Bend a square corner into a quarter circle, carrying lamps, bumpers and trim round with it.
+  function roundCorner(corner, x, y, z, out) {
+    const across = Math.abs(x) - corner.half + corner.radius, along = cornerDepth(corner, y, z);
+    if (across > 0 && along > 0) {
+      const pull = Math.max(across, along) / Math.hypot(across, along) - 1;
+      x += Math.sign(x) * across * pull;
+      z += Math.sign(z) * along * pull;
+    }
+    out[0] = x;
+    out[1] = z;
+    return out;
+  }
+  const cornerScratch = [0, 0];
   function vehicleWarp([x, y, z], type) {
+    [x, z] = roundCorner(bodyCorners[type], x, y, z, cornerScratch);
     if (type === 'bus') {
       let end = C((Math.abs(z) - 1.32) / 0.7, 0, 1),
         edge = C((Math.abs(x) - 0.73) / 0.23, 0, 1),
@@ -4698,7 +4707,52 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       [0, 0],
     ];
     const col = [0, 0, 0];
+    const corner = bodyCorners[type];
+    // Extra cuts where a panel turns a corner, so the curve is smooth without subdividing whole panels.
+    const cornerCuts = [0, 0.36, 0.7].flatMap(step => {
+      const at = step * corner.radius;
+      return [1, -1].flatMap(side => [
+        (p) => side * p[0] - corner.half + corner.radius - at,
+        ...(side < 0 && !corner.front ? [] : [(p) => side * p[2] - (side < 0 ? corner.front(p[1]) : corner.rear) + corner.radius - at]),
+      ]);
+    });
+    const turnsCorner = (points) => {
+      let across = -1, front = -1, rear = -1;
+      for (const [x, y, z] of points) {
+        across = Math.max(across, Math.abs(x) - corner.half + corner.radius);
+        if (z < 0) front = Math.max(front, cornerDepth(corner, y, z));
+        else rear = Math.max(rear, cornerDepth(corner, y, z));
+      }
+      if (across <= 0 || (front <= 0 && rear <= 0)) return false;
+      return [0, 1, 2].some(k => Math.max(...points.map(p => p[k])) - Math.min(...points.map(p => p[k])) > 0.09);
+    };
+    const splitAtCorners = (triangle) => {
+      let pieces = [triangle];
+      for (const cut of cornerCuts) {
+        const next = [];
+        for (const piece of pieces) {
+          const d = piece.map(cut);
+          if (d.every(v => v > -1e-5) || d.every(v => v < 1e-5)) { next.push(piece); continue; }
+          const inside = [], outside = [];
+          piece.forEach((p, i) => {
+            const j = (i + 1) % piece.length, q = piece[j];
+            if (d[i] > -1e-5) inside.push(p);
+            if (d[i] < 1e-5) outside.push(p);
+            if (Math.min(d[i], d[j]) < -1e-5 && Math.max(d[i], d[j]) > 1e-5) {
+              const t = d[i] / (d[i] - d[j]), m = p.map((v, k) => v + (q[k] - v) * t);
+              inside.push(m);
+              outside.push(m);
+            }
+          });
+          if (inside.length > 2) next.push(inside);
+          if (outside.length > 2) next.push(outside);
+        }
+        pieces = next;
+      }
+      return pieces;
+    };
     const writeWarped = (target, x, y, z) => {
+      [x, z] = roundCorner(corner, x, y, z, cornerScratch);
       if (isBus) {
         const end = C((Math.abs(z) - 1.32) / 0.7, 0, 1);
         const edge = C((Math.abs(x) - 0.73) / 0.23, 0, 1);
@@ -4724,7 +4778,13 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
           z + 0.1 * end * edge * edge + 0.006 * Math.sin(x * 5.5 + y * 2.4) * (1 - end) * (0.4 + 0.6 * edge);
       }
     };
-    const pushSubTri = (ax, ay, az, au, av, bx, by, bz, bu, bv, cx, cy, cz, cu, cv, m) => {
+    const pushSubTri = (...args) => {
+      const m = args[15], points = [args.slice(0, 5), args.slice(5, 10), args.slice(10, 15)];
+      if (!turnsCorner(points)) { pushWarped(...args); return; }
+      for (const piece of splitAtCorners(points))
+        for (let i = 1; i < piece.length - 1; i++) pushWarped(...piece[0], ...piece[i], ...piece[i + 1], m);
+    };
+    const pushWarped = (ax, ay, az, au, av, bx, by, bz, bu, bv, cx, cy, cz, cu, cv, m) => {
       writeWarped(triPts[0], ax, ay, az);
       writeWarped(triPts[1], bx, by, bz);
       writeWarped(triPts[2], cx, cy, cz);
@@ -4736,7 +4796,9 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     for (let i = 0, len = d.length; i < len; i += 36) {
       if ((i % 576) === 0 && shouldYield()) yield;
       const m = d[i + 6];
-      const n = m === 4 || m === 5 || m === 20 || (m === 19 && isKeke) ? 4 : 1;
+      // Window seals are already finely cut; only their long runs need to follow the body's curve.
+      const reach = m === 20 ? Math.max(...[12, 24].map(k => Math.hypot(d[i + k] - d[i], d[i + k + 1] - d[i + 1], d[i + k + 2] - d[i + 2]))) : 0;
+      const n = m === 4 || m === 5 || (m === 19 && isKeke) || reach > 0.3 ? 4 : 1;
       const invN = 1 / n;
       const ax = d[i], ay = d[i + 1], az = d[i + 2];
       const bax = (d[i + 12] - ax) * invN, bay = (d[i + 13] - ay) * invN, baz = (d[i + 14] - az) * invN;
@@ -4902,10 +4964,10 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   }
   function wheelLip(side, x, y, z, radius, width, paint) {
     const point = (i, inset, r) => {
-      const angle = PI * i / 14;
+      const angle = PI * i / 20;
       return [side * (x - inset), y + r * Math.sin(angle), z + r * Math.cos(angle)];
     };
-    for (let i = 0; i < 14; i++) {
+    for (let i = 0; i < 20; i++) {
       const j = i + 1;
       face([point(i, 0, radius), point(j, 0, radius), point(j, 0, radius + .034), point(i, 0, radius + .034)], paint, 7);
       face([point(i, 0, radius), point(i, width, radius), point(j, width, radius), point(j, 0, radius)], treadRubber, 7);
@@ -4992,6 +5054,12 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       roundedBox(fx, fy, fz - .03, .07, .05, .17, .02, cabinBlack, 7);
     }
     return start;
+  }
+  // A roof cross-section that rolls over from the gutter instead of folding.
+  function roofSection(half, gutter, height, z) {
+    const rise = height - gutter;
+    const edge = [[1, 0], [0.985, 0.42], [0.945, 0.72], [0.86, 0.92], [0.7, 1]].map(([x, y]) => [x * half, gutter + y * rise, z]);
+    return [...edge.map(([x, y]) => [-x, y, z]), ...edge.reverse()];
   }
   const BUS_ROOF_HEIGHT = 2.2;
   const BUS_FLOOR_HEIGHT = 0.465;
@@ -5187,18 +5255,11 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     win([Q(0.075, 0.1), Q(0.925, 0.1), Q(0.925, 0.91), Q(0.075, 0.91)], [0, 0, -1]);
     let sections = [-1.32, -1.16, 1.7, rear],
       hs = [2.09, BUS_ROOF_HEIGHT, BUS_ROOF_HEIGHT, 2.09],
-      ring = (i) => [
-        [-half, top, sections[i]],
-        [-half * 0.94, hs[i] - 0.035, sections[i]],
-        [-half * 0.72, hs[i], sections[i]],
-        [half * 0.72, hs[i], sections[i]],
-        [half * 0.94, hs[i] - 0.035, sections[i]],
-        [half, top, sections[i]],
-      ];
+      ring = (i) => roofSection(half, top, hs[i], sections[i]);
     for (let i = 0; i < 3; i++) {
       let a = ring(i),
         b = ring(i + 1);
-      for (let j = 0; j < 5; j++) paint([a[j], a[j + 1], b[j + 1], b[j]], shade(c, [0.88, 0.97, 1.09, 1, 0.87][j]));
+      for (let j = 0; j < a.length - 1; j++) paint([a[j], a[j + 1], b[j + 1], b[j]], shade(c, [0.9, 0.95, 1, 1.05, 1.09, 1.05, 1, 0.95, 0.9][j]));
     }
     paint(ring(0), c);
     paint(ring(3), c);
@@ -5313,6 +5374,16 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     entryTread(-.88, .31, .02, .29, .77);
     sideGrip(-.932, .98, da - .047, .43, 0, -.059);
     sideGrip(-.932, 1.22, db + .055, .32, 0, -.054);
+    // Sliding-door track, front-door hinges, tailgate hinges and the filler cap.
+    box(-.942, 1.135, 1.21, .02, .012, 1.16, darkSteel, 7);
+    box(-.946, 1.16, 1.21, .026, .01, 1.16, wornSteel, 7);
+    for (const z of [.65, 1.78]) box(-.948, 1.125, z, .024, .055, .03, darkSteel, 7);
+    for (const s of [-1, 1]) {
+      for (const y of [.62, 1.04]) roundedBox(s * .94, y, -1.7, .026, .075, .05, .01, shade(RED, .7), 7);
+      roundedBox(s * .42, 1.945, rear + .008, .1, .05, .03, .01, shade(c, .72), 7);
+    }
+    rod([.93, 1.02, 1.62], [.956, 1.02, 1.62], .062, shade(RED, .78), data, 18);
+    rod([.956, 1.02, 1.62], [.962, 1.02, 1.62], .02, darkSteel, data, 10);
     if (doorsClosed) sideGrip(-.942, 1.105, .075, 0, .19, -.052);
     // Recessed grille, louvers, glass wipers, door seals and rubber side mouldings.
     rect(0, 0.77, 0.71, 0.22, 0.043, '#171c1d');
@@ -5792,7 +5863,9 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       lights = [],
       shape = [
         [-1.17, 0.23, 0.58, 0.35, 0.93],
+        [-1.135, 0.29, 0.54, 0.39, 0.95],
         [-1.04, 0.36, 0.48, 0.44, 0.98],
+        [-0.93, 0.405, 0.43, 0.47, 1.003],
         [-0.8, 0.44, 0.39, 0.49, 1.02],
         [-0.42, 0.59, 0.35, 0.6, 1],
         [0.16, 0.69, 0.34, 0.69, 0.84],
@@ -5806,7 +5879,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       if (a >= -0.8 && b <= 0.16) {
         // The doorway: the leg shield sweeps down to a low sill, then up to the rear body.
         const span = (z) => (z + 0.8) / 0.96, along = (z, k) => {
-          const mid = shape[3], [p, r] = z < mid[0] ? [shape[2], mid] : [mid, shape[4]];
+          const mid = shape[5], [p, r] = z < mid[0] ? [shape[4], mid] : [mid, shape[6]];
           return p[k] + (r[k] - p[k]) * (z - p[0]) / (r[0] - p[0]);
         };
         const sill = (z) => {
@@ -5885,7 +5958,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       face([[s * 0.155, KEKE_FLOOR_HEIGHT - 0.04, -0.86], ...above], cabinBlack);
     }
     // Leg shield behind the front panel, axle and engine below.
-    face([[-0.45, 0.42, -0.79], [0.45, 0.42, -0.79], [0.49, 1.02, -0.79], [-0.49, 1.02, -0.79]], shade(c, 0.62), 4);
+    face([[-0.42, 0.42, -0.785], [0.42, 0.42, -0.785], [0.465, 1, -0.785], [-0.465, 1, -0.785]], shade(c, 0.62), 4);
     rod([-0.55, 0.32, 0.55], [0.55, 0.32, 0.55], 0.035, cabinBlack);
     box(0.02, 0.24, 0.72, 0.52, 0.2, 0.42, cabinBlack);
     box(0, 0.36, -0.1, 0.12, 0.1, 1.2, cabinBlack);
@@ -5956,25 +6029,18 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
         [0.85, 0.65, 1.93],
         [1.01, 0.6, 1.84],
       ],
-      ring = ([z, w, h]) => [
-        [-w, 1.79, z],
-        [-w * 0.96, h - 0.045, z],
-        [-w * 0.7, h, z],
-        [w * 0.7, h, z],
-        [w * 0.96, h - 0.045, z],
-        [w, 1.79, z],
-      ];
+      ring = ([z, w, h]) => roofSection(w, 1.79, h, z);
     for (let i = 0; i < roof.length - 1; i++) {
       let a = ring(roof[i]),
         b = ring(roof[i + 1]);
-      for (let j = 0; j < 5; j++) face([a[j], a[j + 1], b[j + 1], b[j]], c, 4);
-      face([a[0], a[5], b[5], b[0]], cloth, 8);
+      for (let j = 0; j < a.length - 1; j++) face([a[j], a[j + 1], b[j + 1], b[j]], c, 4);
+      face([a[0], a.at(-1), b.at(-1), b[0]], cloth, 8);
     }
     face(ring(roof[0]), c, 4);
     face(ring(roof[roof.length - 1]), c, 4);
-    for (let i = 0; i < 16; i++) {
-      let a = (i * PI) / 16,
-        b = ((i + 1) * PI) / 16,
+    for (let i = 0; i < 20; i++) {
+      let a = (i * PI) / 20,
+        b = ((i + 1) * PI) / 20,
         p = (t, x) => [x, 0.31 + 0.345 * Math.sin(t), -0.84 + 0.345 * Math.cos(t)];
       face([p(a, -0.155), p(b, -0.155), p(b, 0.155), p(a, 0.155)], c, 4);
     }
@@ -6095,7 +6161,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
         );
       }
     }
-    for (const side of [-1, 1]) wheelLip(side, .16, .31, -.84, .344, .044, shade(c, .8));
+    for (const side of [-1, 1]) wheelLip(side, .16, .31, -.84, .336, .044, shade(c, .8));
     rod([-0.02, 1.05, -1.045], [0.29, 1.53, -0.805], 0.013, '#202623');
     roundedBox(0, 0.97, -1.04, 0.24, 0.055, 0.06, 0.015, '#353e36', 7);
     const curved = yield* curvedBody(data, 'keke');
