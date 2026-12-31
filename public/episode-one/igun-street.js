@@ -4911,6 +4911,88 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       face([point(i, 0, radius), point(i, width, radius), point(j, width, radius), point(j, 0, radius)], treadRubber, 7);
     }
   }
+  // Cabin furniture. Everything stands on, or is bolted to, the bodywork.
+  const cabinTrim = '#6d6656', cabinFloor = '#33332f', seatVinyl = '#5a3027', seatPiping = '#a58d62', cabinBlack = '#1f2221';
+  function ringTube([x, y, z], radius, tube, tilt, color, m = 7) {
+    const P = (i, j) => {
+      const a = i * PI / 12, b = j * PI / 3, r = radius + tube * Math.cos(b), v = r * Math.sin(a), n = tube * Math.sin(b);
+      return [x + r * Math.cos(a), y + v * Math.cos(tilt) + n * Math.sin(tilt), z + v * Math.sin(tilt) - n * Math.cos(tilt)];
+    };
+    for (let i = 0; i < 24; i++) for (let j = 0; j < 6; j++) face([P(i, j), P(i + 1, j), P(i + 1, j + 1), P(i, j + 1)], color, m);
+  }
+  // A vinyl seat with piped panels, a raked back and, unless it sits on a box, a steel frame down to the floor.
+  function cabinSeat({ x, z, width, depth, top, back, floor = null, legs = [x - width / 2 + .05, x + width / 2 - .05], vinyl = seatVinyl, panels = 3 }) {
+    const pad = .095, rear = z + depth / 2;
+    roundedBox(x, top - pad, z, width, pad, depth, .034, vinyl, 7);
+    const start = data.length;
+    roundedBox(x, top + .01, rear + .01, width, back, .085, .034, vinyl, 7);
+    for (let i = 1; i < panels; i++) {
+      const px = x + (i / panels - .5) * width;
+      box(px, top + .045, rear - .034, .009, back - .07, .006, seatPiping);
+      box(px, top - .001, z, .009, .004, depth * .86, seatPiping);
+    }
+    box(x, top + back * .8, rear - .034, width * .94, .009, .006, seatPiping);
+    for (let i = start; i < data.length; i += 12) data[i + 2] += (data[i + 1] - top) * .16;
+    if (floor === null) return;
+    const y = top - pad - .012;
+    for (const leg of legs) {
+      const front = z - depth / 2 + .045;
+      hardwarePath([[leg, floor, front], [leg, y, front], [leg, y, rear - .03], [leg, floor, rear - .03]], .014);
+      hardwarePath([[leg, y, rear], [leg, top + back * .75, rear + .07 + back * .12]], .013);
+      for (const foot of [front, rear - .03]) box(leg, floor, foot, .055, .008, .055, darkSteel, 7);
+    }
+    hardwarePath([[x - width / 2 + .05, y, z - depth / 2 + .045], [x + width / 2 - .05, y, z - depth / 2 + .045]], .013);
+  }
+  // The housing over a wheel, seen from inside the cabin.
+  function wheelHousing(side, outer, inner, y, z, radius, floor, color) {
+    const steps = 14, P = (i, x) => {
+      const a = PI * i / steps;
+      return [side * x, y + radius * Math.sin(a), z + radius * Math.cos(a)];
+    };
+    for (let i = 0; i < steps; i++) {
+      face([P(i, outer), P(i + 1, outer), P(i + 1, inner), P(i, inner)], shade(color, .8), 7);
+      const a = P(i, inner), b = P(i + 1, inner), low = Math.min(y, floor) - .06;
+      face([a, b, [b[0], low, b[2]], [a[0], low, a[2]]], shade(color, .9), 7);
+    }
+  }
+  // Someone at the wheel. Built in shadowed tones, since only a glimpse of him ever shows.
+  function driverFigure({ x, seat, z, hands, feet, shirt }) {
+    const skin = '#3a251b', trousers = '#25272b', start = data.length;
+    const limb = (points, radii, color) => {
+      for (let i = 1; i < points.length; i++) {
+        const a = points[i - 1], b = points[i], d = b.map((n, k) => n - a[k]), l = Math.hypot(...d) || 1;
+        const w = d.map(n => n / l), u0 = Math.abs(w[1]) < .9 ? [-w[2], 0, w[0]] : [1, 0, 0], ul = Math.hypot(...u0);
+        const u = u0.map(n => n / ul), v = [w[1] * u[2] - w[2] * u[1], w[2] * u[0] - w[0] * u[2], w[0] * u[1] - w[1] * u[0]];
+        const P = (p, r, j) => p.map((n, k) => n + r * (u[k] * Math.cos(j * PI / 4) + v[k] * Math.sin(j * PI / 4)));
+        for (let j = 0; j < 8; j++) face([P(a, radii[i - 1], j), P(a, radii[i - 1], j + 1), P(b, radii[i], j + 1), P(b, radii[i], j)], color, 7);
+      }
+    };
+    const ball = (c, r, color, from = 0) => {
+      const P = (i, j) => {
+        const a = PI * (from + (1 - from) * i / 6), b = j * PI / 5;
+        return [c[0] + r[0] * Math.sin(a) * Math.cos(b), c[1] + r[1] * Math.cos(a), c[2] + r[2] * Math.sin(a) * Math.sin(b)];
+      };
+      for (let i = 0; i < 6; i++) for (let j = 0; j < 10; j++) face([P(i, j), P(i + 1, j), P(i + 1, j + 1), P(i, j + 1)], color, 7);
+    };
+    // Torso as stacked ovals: hips, waist, chest, shoulders, neck.
+    const rings = [[0, .125, .1, 0], [.1, .12, .095, .01], [.24, .15, .105, 0], [.35, .165, .095, -.01], [.4, .11, .075, -.015], [.425, .042, .045, -.02]];
+    const R = ([h, w, d, o], j) => [x + w * Math.cos(j * PI / 6), seat + h, z + o + d * Math.sin(j * PI / 6)];
+    for (let i = 1; i < rings.length; i++) for (let j = 0; j < 12; j++) face([R(rings[i - 1], j), R(rings[i - 1], j + 1), R(rings[i], j + 1), R(rings[i], j)], shirt, 7);
+    limb([[x, seat + .4, z - .02], [x, seat + .49, z - .03]], [.04, .038], skin);
+    ball([x, seat + .56, z - .04], [.066, .088, .08], skin);
+    ball([x, seat + .583, z - .035], [.073, .075, .087], '#15161a');
+    for (const s of [-1, 1]) {
+      const [hx, hy, hz] = hands(s), shoulder = [x + s * .15, seat + .355, z - .01];
+      const elbow = [(shoulder[0] + hx) / 2 + s * .06, (shoulder[1] + hy) / 2 - .09, (shoulder[2] + hz) / 2 + .03];
+      limb([shoulder, [shoulder[0] + (elbow[0] - shoulder[0]) * .7, shoulder[1] + (elbow[1] - shoulder[1]) * .7, shoulder[2] + (elbow[2] - shoulder[2]) * .7]], [.05, .046], shirt);
+      limb([shoulder, elbow, [hx, hy, hz]], [.036, .032, .023], skin);
+      ball([hx, hy, hz], [.03, .028, .034], skin);
+      const [fx, fy, fz] = feet(s), hip = [x + s * .065, seat + .05, z], knee = [x + s * .1, seat + .075, (z + fz) / 2 - .06];
+      limb([hip, knee, [fx, fy + .05, fz + .02]], [.07, .055, .038], trousers);
+      roundedBox(fx, fy, fz - .03, .07, .05, .17, .02, cabinBlack, 7);
+    }
+    return start;
+  }
   const BUS_ROOF_HEIGHT = 2.2;
   const BUS_FLOOR_HEIGHT = 0.465;
   function* bus(c, lit, doorsClosed = false) {
@@ -4951,17 +5033,19 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
           k,
         );
     }
-    box(0, BUS_FLOOR_HEIGHT - 0.065, 0, 1.4, 0.065, 3.7, '#383630');
-    for (const s of [-1, 1]) {
-      box(s * 0.43, 0.69, -1.02, 0.6, 0.14, 0.42, '#45443f');
-      box(s * 0.43, 0.83, -0.82, 0.6, 0.42, 0.13, '#515049');
-    }
-    box(0, 1.07, -1.65, 1.7, 0.13, 0.29, '#282828');
-    for (const z of [0.82, 1.42]) {
-      box(0.12, 0.7, z, 1.38, 0.13, 0.34, '#45443f');
-      box(0.12, 0.83, z + 0.12, 1.38, 0.39, 0.12, '#515049');
-    }
-    box(-0.8, 0.42, 0, 0.24, 0.055, 1.18, '#494740');
+    // The floor meets the bodywork all the way round and steps in at the wheels.
+    const floor = BUS_FLOOR_HEIGHT, floorBase = floor - 0.065;
+    const plate = (x0, x1, z0, z1) => box((x0 + x1) / 2, floorBase, (z0 + z1) / 2, x1 - x0, 0.065, z1 - z0, cabinFloor);
+    plate(-0.63, 0.63, -1.9, rear);
+    for (const s of [-1, 1])
+      for (const [a, b] of [[-1.9, -1.655], [-0.785, da], [da, db], [db, 0.795], [1.665, rear]])
+        plate(Math.min(s * 0.63, s * 0.925), Math.max(s * 0.63, s * 0.925), a, b);
+    // Chassis rails, axles, sump and tank fill the view from below.
+    for (const s of [-1, 1]) box(s * 0.42, 0.3, 0, 0.09, 0.1, 3.6, cabinBlack);
+    for (const z of [-1.22, 1.23]) rod([-0.7, 0.36, z], [0.7, 0.36, z], 0.045, cabinBlack, data, 8);
+    box(0, 0.25, -1.3, 0.5, 0.15, 0.7, cabinBlack);
+    box(0.2, 0.24, 0.55, 0.36, 0.16, 0.6, cabinBlack);
+    for (const z of [-0.26, 0.26]) hardwarePath([[-0.44, 0.33, z], [-0.62, 0.32, z], [-0.86, 0.325, z]], 0.018, darkSteel);
     function bottom(z) {
       let y = base;
       for (const a of [-1.22, 1.23]) {
@@ -5037,7 +5121,27 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       band(s, db, rear);
       if (s === 1) band(s, da, db);
       box(s * 0.938, 1.14, -0.77, 0.018, 0.039, 0.14, '#282725');
+      // Trim panels line the cabin, so the backs of the painted panels never show.
+      const liner = (a, b) => {
+        const cuts = [a, b];
+        for (const wheelZ of [-1.22, 1.23]) for (let i = 0; i <= 14; i++) {
+          const z = wheelZ + 0.45 * Math.cos(PI * i / 14);
+          if (z > a && z < b) cuts.push(z);
+        }
+        cuts.sort((p, q) => p - q);
+        for (let i = 1; i < cuts.length; i++) {
+          const u = cuts[i - 1], v = cuts[i];
+          face([[s * 0.905, bottom(u), u], [s * 0.905, bottom(v), v], [s * 0.905, 1.325, v], [s * 0.905, 1.325, u]], cabinTrim, 0);
+        }
+        box(s * 0.893, 0.93, (a + b) / 2, 0.012, 0.035, b - a - 0.04, shade(cabinTrim, 0.62));
+      };
+      liner(-1.66, da);
+      liner(db, rear - 0.02);
+      if (s === 1 || doorsClosed) liner(da, db);
+      for (const z of [-1.22, 1.23]) wheelHousing(s, 0.932, 0.64, 0.39, z, 0.455, floor, '#35342f');
     }
+    face([[-0.9, floorBase, rear - 0.03], [0.9, floorBase, rear - 0.03], [0.9, 1.33, rear - 0.03], [-0.9, 1.33, rear - 0.03]], cabinTrim, 0);
+    face([[-0.9, floorBase, -1.72], [0.9, floorBase, -1.72], [0.9, 1.2, -1.72], [-0.9, 1.2, -1.72]], shade(cabinTrim, 0.55), 0);
     if (doorsClosed) {
       const middle = (da + db) / 2;
       band(-1, da, middle);
@@ -5100,12 +5204,12 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     paint(ring(3), c);
     paint(
       [
-        [-half, top, -1.32],
-        [half, top, -1.32],
-        [half, top, rear],
-        [-half, top, rear],
+        [-half, top - 0.014, -1.32],
+        [half, top - 0.014, -1.32],
+        [half, top - 0.014, rear],
+        [-half, top - 0.014, rear],
       ],
-      shade(c, 0.73),
+      '#817b6a',
     );
     const rp = (a, b, d, e, k) =>
       paint(
@@ -5284,6 +5388,39 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     if (shouldYield()) yield;
     return { m, wheels: bw, lights };
   }
+  const furnish = function* (type, build) {
+    data = [];
+    build();
+    const furniture = yield* meshAsync(yield* curvedBody(data, type));
+    data = [];
+    if (shouldYield()) yield;
+    return furniture;
+  };
+  const busCabin = yield* furnish('bus', () => {
+    const floor = BUS_FLOOR_HEIGHT;
+    // Dashboard with a hooded cluster, steering column and wheel.
+    roundedBox(0, 0.98, -1.585, 1.74, 0.23, 0.34, 0.05, cabinBlack, 7);
+    roundedBox(0.43, 1.185, -1.56, 0.42, 0.085, 0.2, 0.035, cabinBlack, 7);
+    for (const x of [0.34, 0.52]) box(x, 1.2, -1.456, 0.075, 0.045, 0.006, '#b9b49c');
+    box(-0.35, 1.06, -1.412, 0.5, 0.1, 0.008, shade(cabinTrim, 0.55));
+    rod([0.43, 0.72, -1.5], [0.43, 1.19, -1.32], 0.022, cabinBlack);
+    ringTube([0.43, 1.2, -1.315], 0.17, 0.013, 1.15, cabinBlack);
+    for (const a of [0.5, 2.64, 4.71]) rod([0.43, 1.19, -1.32],
+      [0.43 + 0.165 * Math.cos(a), 1.2 + 0.165 * Math.sin(a) * Math.cos(1.15), -1.315 + 0.165 * Math.sin(a) * Math.sin(1.15)], 0.009, wornSteel, data, 6);
+    // Engine cover and gear lever between the front seats, then two rows of benches.
+    roundedBox(0, floor, -1.12, 0.3, 0.33, 0.75, 0.05, cabinBlack, 7);
+    rod([0.02, 0.78, -1.3], [0.04, 1.06, -1.24], 0.01, wornSteel);
+    roundedBox(0.04, 1.05, -1.24, 0.04, 0.045, 0.04, 0.018, cabinBlack, 7);
+    cabinSeat({ x: 0.45, z: -0.93, width: 0.5, depth: 0.42, top: 0.93, back: 0.46, floor, legs: [0.25, 0.59], panels: 2 });
+    cabinSeat({ x: -0.45, z: -0.93, width: 0.5, depth: 0.42, top: 0.93, back: 0.46, floor, legs: [-0.59, -0.25], panels: 2 });
+    for (const z of [0.86, 1.5]) cabinSeat({ x: 0, z, width: 1.7, depth: 0.36, top: 0.96, back: 0.44, floor, legs: [-0.58, 0.58], panels: 5 });
+    // A grab rail runs along the ceiling to the door.
+    hardwarePath([[-0.5, 2.02, -0.55], [-0.5, 1.93, -0.52], [-0.5, 1.93, 1.55], [-0.5, 2.02, 1.58]], 0.013);
+  });
+  const busDriver = yield* furnish('bus', () => driverFigure({
+    x: 0.45, seat: 0.93, z: -0.9, shirt: '#59685f',
+    hands: s => [0.43 + s * 0.15, 1.23, -1.25], feet: s => [0.43 + s * 0.1, BUS_FLOOR_HEIGHT, -1.36],
+  }));
   const busColors = ['#B88E1F', '#C69A26', '#AA8118'];
   const buses = [];
   for (let index = 0; index < busColors.length; index++) {
@@ -5646,7 +5783,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     draw(m);
   }
 
-  const KEKE_FLOOR_HEIGHT = 0.57;
+  const KEKE_FLOOR_HEIGHT = 0.5;
   const KEKE_SEAT_HEIGHT = 0.98;
   function* keke(lit) {
     data = [];
@@ -5666,6 +5803,28 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       let [a, w, y, t, h] = shape[i],
         [b, W, Y, T, H] = shape[i + 1];
       if (a >= 0.16 && b <= 0.84) continue;
+      if (a >= -0.8 && b <= 0.16) {
+        // The doorway: the leg shield sweeps down to a low sill, then up to the rear body.
+        const span = (z) => (z + 0.8) / 0.96, along = (z, k) => {
+          const mid = shape[3], [p, r] = z < mid[0] ? [shape[2], mid] : [mid, shape[4]];
+          return p[k] + (r[k] - p[k]) * (z - p[0]) / (r[0] - p[0]);
+        };
+        const sill = (z) => {
+          const u = span(z), down = C(u / 0.36, 0, 1), up = C((u - 0.8) / 0.2, 0, 1);
+          return 1.02 + (0.53 - 1.02) * down * down * (3 - 2 * down) + (0.84 - 0.53) * up * up;
+        };
+        for (const s of [-1, 1]) for (let k = 0; k < 8; k++) {
+          const u = a + (b - a) * k / 8, v = a + (b - a) * (k + 1) / 8;
+          face([[s * along(u, 1), along(u, 2), u], [s * along(v, 1), along(v, 2), v],
+            [s * along(v, 3), sill(v), v], [s * along(u, 3), sill(u), u]], c, 4);
+          rod([s * along(u, 3), sill(u), u], [s * along(v, 3), sill(v), v], 0.016, cabinBlack, data, 6);
+          // Bring the floor out to the inside of the panel, which narrows toward the bottom.
+          const inside = (z) => along(z, 1) + (along(z, 3) - along(z, 1)) * (KEKE_FLOOR_HEIGHT - along(z, 2)) / (sill(z) - along(z, 2)) - 0.012;
+          face([[s * inside(u), KEKE_FLOOR_HEIGHT, u], [s * inside(v), KEKE_FLOOR_HEIGHT, v],
+            [0, KEKE_FLOOR_HEIGHT, v], [0, KEKE_FLOOR_HEIGHT, u]], cabinFloor);
+        }
+        continue;
+      }
       for (const s of [-1, 1])
         face(
           [
@@ -5711,16 +5870,25 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
         );
       }
     }
-    face(
-      [
-        [-0.69, 0.84, 0.16],
-        [0.69, 0.84, 0.16],
-        [0.69, 0.84, 0.84],
-        [-0.69, 0.84, 0.84],
-      ],
-      c,
-      4,
-    );
+    // Passengers get a footwell; the bench sits on the engine box behind it.
+    face([[-0.69, 0.84, 0.46], [0.69, 0.84, 0.46], [0.69, 0.84, 0.84], [-0.69, 0.84, 0.84]], c, 4);
+    face([[-0.69, KEKE_FLOOR_HEIGHT, 0.46], [0.69, KEKE_FLOOR_HEIGHT, 0.46], [0.69, 0.84, 0.46], [-0.69, 0.84, 0.46]], shade(c, 0.7), 4);
+    face([[-0.5, KEKE_FLOOR_HEIGHT, 0.16], [0.5, KEKE_FLOOR_HEIGHT, 0.16], [0.5, KEKE_FLOOR_HEIGHT, 0.46], [-0.5, KEKE_FLOOR_HEIGHT, 0.46]], cabinFloor);
+    for (const s of [-1, 1]) {
+      box(s * 0.583, 0.69, 0.31, 0.166, 0.03, 0.3, cabinBlack, 7);
+      face([[s * 0.5, 0.33, 0.16], [s * 0.5, 0.33, 0.92], [s * 0.5, 0.84, 0.92], [s * 0.5, 0.84, 0.46], [s * 0.5, 0.71, 0.46], [s * 0.5, 0.71, 0.16]], cabinBlack);
+      face([[s * 0.5, KEKE_FLOOR_HEIGHT, 0.16], [s * 0.67, KEKE_FLOOR_HEIGHT, 0.16], [s * 0.67, 0.72, 0.16], [s * 0.5, 0.72, 0.16]], cabinBlack);
+      // Close the front mudguard and the housing over the front wheel.
+      const guard = [];
+      for (let i = 0; i <= 12; i++) { const t = PI * i / 12; guard.push([s * 0.155, 0.31 + 0.345 * Math.sin(t), -0.84 + 0.345 * Math.cos(t)]); }
+      const above = guard.filter(p => p[1] > KEKE_FLOOR_HEIGHT - 0.04 && p[2] > -0.86);
+      face([[s * 0.155, KEKE_FLOOR_HEIGHT - 0.04, -0.86], ...above], cabinBlack);
+    }
+    // Leg shield behind the front panel, axle and engine below.
+    face([[-0.45, 0.42, -0.79], [0.45, 0.42, -0.79], [0.49, 1.02, -0.79], [-0.49, 1.02, -0.79]], shade(c, 0.62), 4);
+    rod([-0.55, 0.32, 0.55], [0.55, 0.32, 0.55], 0.035, cabinBlack);
+    box(0.02, 0.24, 0.72, 0.52, 0.2, 0.42, cabinBlack);
+    box(0, 0.36, -0.1, 0.12, 0.1, 1.2, cabinBlack);
     face(
       [
         [-0.23, 0.58, -1.17],
@@ -5741,11 +5909,6 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       c,
       4,
     );
-    box(0, KEKE_FLOOR_HEIGHT - 0.08, 0.2, 1.06, 0.08, 1.36, '#343631');
-    box(0, 0.67, -0.13, 0.56, 0.11, 0.41, '#494b43');
-    box(0, 0.78, 0.055, 0.56, 0.35, 0.09, '#44463f');
-    box(0, 0.84, 0.69, 1.19, 0.13, 0.39, '#41433b');
-    box(0, 0.97, 0.89, 1.18, 0.37, 0.11, '#484b43');
     let Q = (u, v) => [(2 * u - 1) * (0.44 + 0.09 * v), 1 + 0.79 * v, -1.035 + 0.39 * v],
       q = (a, b, d, e, k, m = 4) => face([Q(a, d), Q(b, d), Q(b, e), Q(a, e)], k, m);
     q(0, 1, 0, 0.09, c);
@@ -5878,11 +6041,14 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     tailpipe(.39, .286, 1.074, .032);
     for (const s of [-1, 1]) {
       // Open side stays clear between the two load-bearing canopy uprights.
-      hardwarePath([[s * .55, .52, -.31], [s * .59, 1.03, -.30], [s * .61, 1.79, -.25]], .024, darkSteel);
+      hardwarePath([[s * .6, .5, -.31], [s * .59, 1.03, -.30], [s * .61, 1.79, -.25]], .024, darkSteel);
       hardwarePath([[s * .67, .67, .58], [s * .689, 1.79, .58]], .025, darkSteel);
       sideGrip(s * .599, 1.10, -.30, .30, .028, s * .054);
       sideGrip(s * .681, 1.12, .58, .29, 0, s * .042);
-      entryTread(s * .58, .385, -.12, .26, .39);
+      entryTread(s * .66, .385, -.12, .2, .39);
+      for (const z of [-.24, 0]) hardwarePath([[s * .05, .41, z], [s * .6, .4, z]], .014, darkSteel);
+      // Curtain rail and its end brackets.
+      hardwarePath([[s * .52, 1.79, -.56], [s * .515, 1.735, -.55], [s * .645, 1.735, .57], [s * .65, 1.79, .575]], .009);
       wheelLip(s, .711, .32, .55, .36, .14, shade(c, .74));
       hardwarePath(roof.map(([z, w, h]) => [s * w * .969, h - .053, z]), .021, darkSteel);
       rod([s * 0.46, 1.46, -0.82], [s * 0.69, 1.55, -0.9], 0.018, '#353a37');
@@ -5940,6 +6106,24 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     return { m, wheels: kw, lights };
   }
   const kekes = [yield* keke(true), yield* keke(false)];
+  const kekeCabin = yield* furnish('keke', () => {
+    const floor = KEKE_FLOOR_HEIGHT;
+    // Driver's saddle on its box, handlebars on a column, then the passenger bench.
+    roundedBox(0, floor, -0.11, 0.4, 0.37, 0.32, 0.03, cabinBlack, 7);
+    cabinSeat({ x: 0, z: -0.13, width: 0.54, depth: 0.36, top: 0.96, back: 0.2, panels: 2 });
+    cabinSeat({ x: 0, z: 0.66, width: 1.16, depth: 0.4, top: 0.965, back: 0.42, panels: 4 });
+    rod([0, 0.6, -0.76], [0, 1.1, -0.64], 0.026, cabinBlack);
+    roundedBox(0, 1.06, -0.68, 0.24, 0.11, 0.13, 0.035, cabinBlack, 7);
+    box(0, 1.172, -0.66, 0.1, 0.004, 0.07, '#b9b49c');
+    hardwarePath([[-0.27, 1.15, -0.56], [-0.12, 1.12, -0.64], [0.12, 1.12, -0.64], [0.27, 1.15, -0.56]], 0.013);
+    for (const s of [-1, 1]) rod([s * 0.19, 1.137, -0.6], [s * 0.3, 1.157, -0.545], 0.02, treadRubber);
+    box(0, floor, -0.36, 0.7, 0.006, 0.3, treadRubber, 7);
+    box(0, floor, 0.31, 0.92, 0.006, 0.26, treadRubber, 7);
+  });
+  const kekeDriver = yield* furnish('keke', () => driverFigure({
+    x: 0, seat: 0.96, z: -0.12, shirt: '#6b5a49',
+    hands: s => [s * 0.245, 1.16, -0.565], feet: s => [s * 0.22, KEKE_FLOOR_HEIGHT, -0.47],
+  }));
   function curtainMesh(style) {
     const vertices = [];
     const folded = style === 'tied';
@@ -7333,6 +7517,8 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       s = Math.sin(a);
     return [v.x + (p[0] * c + p[2] * s) * VEHICLE_SCALE, p[1] * VEHICLE_SCALE + humpVehicleHeight(v), v.z + (-p[0] * s + p[2] * c) * VEHICLE_SCALE];
   }
+  // Parked vehicles are empty, and the cash runs seat a CUPID instead.
+  const hasDriver = (v) => !v.scenery && !v.lightsOff && !v.collector && !v.cashDelivery && !v.cinematicCash && v !== activeCashVehicle && v !== umbrellaKeke;
   const model = (v) => {
     const lightVariant = v.lightsOff ? 1 : 0;
     if (v.type === 'keke') return kekes[lightVariant];
@@ -8431,6 +8617,11 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       let m = model(v);
       pose(v.x, v.z, v.a, 0, [0, 0, 0], v.brake ? 1 : 0, VEHICLE_SCALE, humpVehicleHeight(v));
       draw(m.m);
+      // Furniture only matters up close; distant vehicles skip it.
+      if (Math.hypot(v.x - cam.x, v.z - cam.z) < 26) {
+        draw(v.type === 'keke' ? kekeCabin : busCabin);
+        if (hasDriver(v)) draw(v.type === 'keke' ? kekeDriver : busDriver);
+      }
       if (v.type === 'keke') drawCurtains(v, curtainDelta);
       let load = cargoIndex(v);
       if (load >= 0) {
