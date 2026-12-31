@@ -300,15 +300,7 @@ test('createIdiaShadowFollow smoothly steers light offset and remains backwards 
   assert.equal(light.target.position.x, 0);
 });
 
-test('lamps are raised silver shells with glowing outlines, and flare as stars', () => {
+test('lamps are raised silver shells with glowing outlines', () => {
   // Every lamp is built from the shared shell: two on each end of a bus, and three on a keke.
   assert.equal((streetSource.match(/^\s+lampShell\(/gm) || []).length, 4);
-  const start = streetSource.indexOf('function lampStar(');
-  const lampStar = vm.runInNewContext(`const C=(n,a,b)=>Math.min(b,Math.max(a,n));(${streetSource.slice(start, streetSource.indexOf('\n  }\n', start) + 4)})`);
-  const head = { k: 2, w: 1 }, tail = { k: 3, w: 1, brake: 0 }, braking = { k: 3, w: 1, brake: 1 };
-  assert.ok(lampStar(head, 1, 12).strength > .9);
-  assert.equal(lampStar(head, .3, 12), null, 'no flare from the side');
-  assert.equal(lampStar({ k: 2, w: 0 }, 1, 12), null, 'no flare with the lights off');
-  assert.ok(lampStar(braking, 1, 12).size > lampStar(tail, 1, 12).size, 'brakes flare up');
-  assert.ok(lampStar(head, 1, 12).size > lampStar(braking, 1, 12).size);
 });

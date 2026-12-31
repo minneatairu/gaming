@@ -149,6 +149,7 @@ export default function GameSettings({ titleOnly = false }: { titleOnly?: boolea
                 <label className="setting-row">Graphics quality
                   <select name="quality">{['Low','Medium','High'].map(q => <option key={q}>{q}</option>)}</select>
                 </label>
+                {slider('glare', 'Light glare')}
                 {toggle('fullscreen', 'Full screen')}
                 {toggle('shadows', 'Shadows')}
                 {toggle('visuals', 'Visual effects')}

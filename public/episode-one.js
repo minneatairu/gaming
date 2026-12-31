@@ -22,14 +22,14 @@ import { createStoryRadio } from '/episode-one/story-radio.js?v=nearer-radio-v1'
 import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js?v=story-radio-v1';
 import { createStreetAudio } from '/episode-one/street-audio.js';
 import { publishRestitutionPaPose } from '/episode-one/restitution-pa-audio.js?v=radio-static-v1';
-import { createIgunStreet } from '/episode-one/igun-street.js?v=black-mirrors-v1';
+import { createIgunStreet } from '/episode-one/igun-street.js?v=headlight-glare-v1';
 import { attachMinimapCartography, computeWaypointEdgeIndicator } from '/episode-one/minimap-cartography.js?v=expanded-spaces-v1';
 import { createTacticalMap } from '/episode-one/tactical-map.js?v=bronze-circles-v1';
 import { createHeelClick } from '/episode-one/heel-click.js?v=surface-foley-v1';
 import { createCastLighting } from '/episode-one/cast-lighting.js';
 import { createPopulation } from '/episode-one/population.js?v=hud-hierarchy-v1';
-import { readPreferences, volume } from '/episode-one/preferences.js?v=one-walk-v1';
-import { setupSettings } from '/episode-one/settings.js?v=one-walk-v1';
+import { readPreferences, volume } from '/episode-one/preferences.js?v=night-glare-v1';
+import { setupSettings } from '/episode-one/settings.js?v=night-glare-v1';
 import { separateCupids } from '/episode-one/cupid-collisions.js?v=street';
 import { createFundPickups } from '/episode-one/fund-pickups.js?v=cardinal-bronzes-v1';
 import { createHighValueExtraction, isHighValueRB2 } from '/episode-one/high-value-extraction.js?v=extraction-recovery-v1';
