@@ -122,18 +122,26 @@ export function createRingStack({ count = PER_ARM, random = Math.random } = {}) 
 
 // A diamond-cut ring: small flat faces, each row turned half a face from the last so they meet in
 // points. The faces are in the shape itself, so it shares the smooth silver of her other jewellery.
-export function diamondCutRing(THREE, radius, wire, faces = 6, cuts = 60) {
-  const smooth = new THREE.TorusGeometry(radius, wire, faces, cuts), at = smooth.attributes.position;
-  for (let i = 0; i < at.count; i++) {
-    const cut = i % (cuts + 1), around = cut / cuts * Math.PI * 2;
-    const face = (Math.floor(i / (cuts + 1)) - cut / 2) / faces * Math.PI * 2;
-    const out = radius + wire * Math.cos(face);
-    at.setXYZ(i, out * Math.cos(around), out * Math.sin(around), wire * Math.sin(face));
+export function diamondCutRing(radius, wire, faces = 6, cuts = 60) {
+  const positions = [], normals = [];
+  const corner = (face, cut) => {
+    const around = cut / cuts * Math.PI * 2, turn = (face - cut / 2) / faces * Math.PI * 2;
+    const out = radius + wire * Math.cos(turn);
+    return [out * Math.cos(around), out * Math.sin(around), wire * Math.sin(turn)];
+  };
+  const add = (a, b, c) => {
+    const u = b.map((v, k) => v - a[k]), w = c.map((v, k) => v - a[k]);
+    const n = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]], size = Math.hypot(...n);
+    positions.push(...a, ...b, ...c);
+    for (let i = 0; i < 3; i++) normals.push(...n.map(v => v / size));
+  };
+  for (let cut = 0; cut < cuts; cut++) for (let face = 0; face < faces; face++) {
+    // Each corner of the next row sits midway between two of this one.
+    const a = corner(face, cut), b = corner(face + 1, cut), c = corner(face + 1, cut + 1), d = corner(face + 2, cut + 1);
+    add(a, c, b);
+    add(b, c, d);
   }
-  const ring = smooth.toNonIndexed();
-  smooth.dispose();
-  ring.computeVertexNormals();
-  return ring;
+  return { positions, normals };
 }
 
 // Draws both arms' rings as one instanced mesh inside `model`. Returns null for a model without these arms.
@@ -147,7 +155,9 @@ export function createBangles({ THREE, model, material, random = Math.random }) 
     if (found) bones[found[1] + found[2]] = node;
   });
   if (!skeleton || !['forearmstretchl', 'handl', 'forearmstretchr', 'handr'].every(name => bones[name])) return null;
-  const mid = .0565, wire = diamondCutRing(THREE, mid, WIRE);
+  const mid = .0565, wire = new THREE.BufferGeometry(), cut = diamondCutRing(mid, WIRE);
+  wire.setAttribute('position', new THREE.Float32BufferAttribute(cut.positions, 3));
+  wire.setAttribute('normal', new THREE.Float32BufferAttribute(cut.normals, 3));
   const mesh = new THREE.InstancedMesh(wire, material, PER_ARM * 2);
   mesh.name = 'loose_rings';
   mesh.frustumCulled = false;
