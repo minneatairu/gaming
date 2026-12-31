@@ -7894,15 +7894,21 @@ body:has(#info-modal[open], #how-to-play-modal[open]) :is(
 
 /* The FM mode uses the same HUD anchor as the legacy station display. */
 #restitution-radio-hud.fm-player {
-    display: flex; flex-direction: column; align-items: stretch; gap: 5px;
-    width: min(250px, calc(100vw - 24px)); max-width: none; padding: 8px 9px;
-    border: 1px solid rgb(244 230 208 / 18%); border-radius: 7px;
-    background: rgb(14 14 17 / 82%); backdrop-filter: blur(9px);
-    box-shadow: 0 4px 18px rgb(0 0 0 / 35%); color: #f4e6d0;
+    display: flex; flex-direction: column-reverse; align-items: flex-start; gap: 5px;
+    width: 100%; max-width: 100%; padding: 0;
+    border: 0; border-radius: 0; background: transparent;
+    box-shadow: none; color: #f4e6d0;
     letter-spacing: 0; white-space: normal; pointer-events: auto;
 }
+.fm-player-expanded {
+    display: flex; flex-direction: column; gap: 5px; align-self: flex-start;
+    width: min(220px, calc(100vw - 24px)); box-sizing: border-box; padding: 8px 9px;
+    border: 1px solid rgb(244 230 208 / 18%); border-radius: 7px;
+    background: rgb(14 14 17 / 82%); backdrop-filter: blur(9px);
+    box-shadow: 0 4px 18px rgb(0 0 0 / 35%);
+}
 .fm-player-top, .fm-player-controls { display: flex; align-items: center; gap: 3px; min-width: 0; }
-.fm-player-top { justify-content: space-between; }
+.fm-player-top { justify-content: flex-end; }
 .fm-player-brand { display: inline-flex; align-items: center; gap: 4px; font: 700 .62rem/1.2 var(--app-font); white-space: nowrap; }
 .fm-player-brand svg { width: 15px; height: 15px; color: #e9a2b9; flex: 0 0 15px; }
 .fm-player-mode { margin-left: auto; color: #aaa39f; font: 600 .52rem var(--app-font); }
@@ -7922,6 +7928,17 @@ body:has(#info-modal[open], #how-to-play-modal[open]) :is(
 #restitution-radio-hud.fm-player button:hover,
 #restitution-radio-hud.fm-player button:focus-visible { background: rgb(244 230 208 / 14%); }
 #restitution-radio-hud.fm-player button:disabled { opacity: .3; cursor: default; }
+#restitution-radio-hud.fm-player .fm-player-toggle {
+    justify-content: flex-start; gap: 4px; width: 100%; min-height: 18px; padding: 0;
+    color: #f4e6d0; text-shadow: 0 1px 4px #000, 0 0 2px #000;
+}
+.fm-player-toggle-state {
+    margin-left: auto; color: #e9a2b9; white-space: nowrap;
+    font: 700 .52rem var(--app-font);
+}
+.fm-player-toggle-state[data-new="true"] { animation: fm-new-live 1.5s ease-in-out infinite; }
+.fm-player-chevron { flex: 0 0 auto; font-size: .65rem; }
+@media (max-width: 520px) { .fm-player-toggle-state { display: none; } }
 .fm-player-spacer { flex: 1; }
 .fm-player-progress, .fm-player-volume { width: 100%; height: 12px; margin: 0; accent-color: #e9a2b9; cursor: pointer; }
 .fm-player-progress:disabled { opacity: .45; cursor: default; }
