@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CURTAIN_HEMS, CURTAIN_STYLES, breeze, curtainQuads, curtainWear, swingCurtain } from '../public/episode-one/keke-curtains.js';
+import { CURTAIN_SPANS, CURTAIN_STYLES, breeze, curtainQuads, curtainWear, swingCurtain } from '../public/episode-one/keke-curtains.js';
 import { canopySide } from '../public/episode-one/keke-canopy.js';
 
 const drive = (state, seconds, speeds, a = () => 0) => {
@@ -54,6 +54,7 @@ test('curtains range from nearly new to ragged, and tears line up with each hem'
   assert.ok(share(v => v < .15) >= .1 && share(v => v >= .7) >= .4);
   CURTAIN_STYLES.forEach((style, i) => {
     const uvs = curtainQuads(style).flatMap(q => q.uvs);
-    assert.ok(Math.abs(Math.max(...uvs.map(uv => uv[1])) - CURTAIN_HEMS[i].hem) < 1e-9);
+    assert.ok(Math.abs(Math.max(...uvs.map(uv => uv[1])) - 1) < 1e-9);
+    assert.ok(CURTAIN_SPANS[i] > 0);
   });
 });
