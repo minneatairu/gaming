@@ -11,7 +11,7 @@ import { LED_ATLAS_ROWS, LED_ROWS, layoutLedText, ledPanelShader } from './led-s
 import { createSignLight, letterTotals, PATCHES, ROWS as SIGN_ROWS, signLight, signUniforms } from './sign-light.js?v=blue-signs-v1';
 import { CURTAIN_SPANS, CURTAIN_STYLES, curtainQuads, curtainWear, swingCurtain } from './keke-curtains.js?v=straight-curtains-v1';
 import { createLivingLamps, lampRuns, shadeColor } from './living-lamps.js?v=living-light-v1';
-import { BULB_BINS, bulbLight, bulbShader, bulbSwing, bulbTable, hangBulb, roomShader, swing } from './room-light.js?v=sign-light-v1';
+import { BULB_BINS, bulbLight, bulbShader, bulbSwing, bulbTable, hangBulb, roomShader, swing, wallGlobe, wallLampLight } from './room-light.js?v=clinic-lamp-v1';
 import { createGlare, GLARE_SIZE, paintGlare, roadStreaks } from './glare.js?v=real-lamps-v1';
 import { ARCH_END, ARCH_START, CANOPY_BACK, CANOPY_FRONT, canopyArc, canopyHem, canopySection, canopySide } from './keke-canopy.js?v=keke-canopy-v1';
 import {
@@ -168,7 +168,7 @@ ${bulbSwing}vec3 v=deformed-pivot,N=norm;v=vec3(v.x,v.y*spin.x-v.z*spin.y,v.y*sp
   const fs =
     header +
     vary +
-    `uniform vec4 curtainWear;uniform float lampMood,amb,street,car,gloss,refl,fog,blackout,brake,tiles,windTime,beamClip;uniform vec3 tint,floorLight,floorDark;uniform vec2 yaw,view,pitch,focal;uniform float aerialGround,floorFinish;uniform vec2 renderSize;uniform vec4 lamps[${N}],directions[${N}];uniform vec4 tickerInfo;uniform vec2 tickerBorder;uniform sampler2D image,environment,weatherMap,plaidMap;uniform int mode;uniform vec4 bodyWear,wheelArches,wounds[5];uniform vec3 paintTint,vanity;uniform sampler2D vanityMap,bulbMap;${signUniforms}// Rotate the checker grid 15 degrees relative to the street, including reflected tiles.
+    `uniform vec4 curtainWear;uniform float lampMood,amb,street,car,gloss,refl,fog,blackout,brake,tiles,windTime,beamClip;uniform vec3 tint,floorLight,floorDark;uniform vec2 yaw,view,pitch,focal;uniform float aerialGround,floorFinish;uniform vec2 renderSize;uniform vec4 lamps[${N}],directions[${N}];uniform vec4 tickerInfo;uniform vec2 tickerBorder;uniform vec4 wallLamp;uniform sampler2D image,environment,weatherMap,plaidMap;uniform int mode;uniform vec4 bodyWear,wheelArches,wounds[5];uniform vec3 paintTint,vanity;uniform sampler2D vanityMap,bulbMap;${signUniforms}// Rotate the checker grid 15 degrees relative to the street, including reflected tiles.
 vec2 tileAxes(vec2 q){return vec2(0.965925826*q.x+0.258819045*q.y,-0.258819045*q.x+0.965925826*q.y);}
 // Night away from the lamps: deep blue, a little brighter from above, with moonlight from one
 // side so opposite faces never match. With the power out, eyes adjust and it lifts slightly.
@@ -462,6 +462,7 @@ else{float f=dot(d.xz,a.xy),s=dot(d.xz,vec2(-a.y,a.x)),fwd=smoothstep(-.06,.48,f
 if(architecture||cargo){float nd=max(dot(nn,L),0.);if(mode==3)nd=max(nd,.42*max(-dot(nn,L),0.));archDirect+=tc*k*1.45*(.12+.88*nd+.55*edgeOn*max(-dot(L,V),0.));if(agedRoof||oldMetal||raisedLetter)archSpec+=tc*k*pow(max(dot(nn,B),0.),agedRoof?15.:25.)*nd;}if(paint||canvas){float nd=max(dot(nn,L),0.);float nh=max(dot(nn,B),0.);paintDirect+=tc*k*1.7*(.14+.86*nd+1.3*edgeOn*max(-dot(L,V),0.));enamelSpec+=tc*k*nd*(.64*pow(nh,mix(9.,32.,gloss))+.36*pow(nh,mix(22.,88.,gloss)));}
 if(glass||metal||tailLens||headLens||mode==4)spec+=tc*k*2.7*pow(max(dot(nn,B),0.),mix(9.,68.,gloss))*max(dot(nn,L),0.);}
 ${bulbLight.replace('BULB_X', '7.08')}
+${wallLampLight}
 ${signLight}
 vec3 colr=base*light+extra;if(architecture){
  // A world-anchored, mipmapped material map supplies plaster pores, patches and streaks.
@@ -716,6 +717,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     'vanityMap',
     'bulbMap',
     'signEnds[0]',
+    'wallLamp',
     'signMap',
     'lamps[0]',
     'directions[0]',
@@ -1794,6 +1796,19 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       continue;
     }
     detailedHouse(house, index);
+  }
+  // With no canopy the clinic has no bulb of its own, so a small lamp hangs on the wall by its door.
+  let clinicLamp = null;
+  if (clinic?.cinematicEntrance) {
+    const { recess, z, width } = clinic.cinematicEntrance, out = -clinic.side, SILVER = '#aeb6ba';
+    // On whichever side of the door has more wall.
+    const at = z + (clinic.z >= z ? 1 : -1) * (width / 2 + .4), y = 2.3;
+    rod([recess, y - .12, at], [recess + out * .03, y - .12, at], .075, SILVER, data, 16);
+    rod([recess + out * .02, y - .12, at], [recess + out * .15, y - .12, at], .014, SILVER, data, 8);
+    rod([recess + out * .15, y - .127, at], [recess + out * .15, y - .07, at], .014, SILVER, data, 8);
+    rod([recess + out * .15, y - .085, at], [recess + out * .15, y - .06, at], .05, SILVER, data, 14);
+    clinicLamp = Object.assign([recess + out * .15, y + .02, at], { sway: [0, 0], dim: .5 });
+    wallGlobe(face, clinicLamp, .095, bulbVerts);
   }
 
   // Exterior architectural landmark: Restitution FM broadcast station on the right side of Igùn Street,
@@ -7174,6 +7189,8 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   for (const bulb of stallLights) {
     bulb.dim = neonSigns.some(({ stall }) => stall && stall.side === Math.sign(bulb[0]) && Math.abs(stall.z - bulb[2]) < .1) ? .4 : 1;
   }
+  // Everything small and warm that falls on people and jewellery.
+  const warmLights = clinicLamp ? [...stallLights, clinicLamp] : stallLights;
   textures.push(bulbMap, signMap);
   gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
@@ -8506,7 +8523,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
         });
     if (!nepa) {
       for (const p of lamps) a.push({ id: `lamp${p[0]},${p[2]}`, p, k: 0, w: streetLight * p.power, power: p.power, d: [-Math.sign(p[0]), 0], c: shadeColor(p, [1, 0.80, 0.44]), r: 0.68 });
-      for (const p of stallLights) a.push({ id: `stall${p[0]},${p[2]}`, p: [p[0] + p.sway[0], p[1], p[2] + p.sway[1]], k: 1, w: streetLight * p.dim, d: [0, 0], c: [1, 0.84, 0.50], r: 0.44 });
+      for (const p of warmLights) a.push({ id: `stall${p[0]},${p[2]}`, p: [p[0] + p.sway[0], p[1], p[2] + p.sway[1]], k: 1, w: streetLight * p.dim, d: [0, 0], c: [1, 0.84, 0.50], r: 0.44 });
       for (const sign of neonSigns) {
         const { spec, side, front, z, bottom, top, points } = sign;
         const y = (bottom + top) / 2;
@@ -8619,6 +8636,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       gl.uniform1f(U[k], v);
     signLights.update(habitationTime, Math.min(curtainDelta, .1));
     gl.uniform4fv(U['signEnds[0]'], signLights.ends);
+    gl.uniform4f(U.wallLamp, ...(clinicLamp || [0, 0, 0]), clinicLamp ? clinicLamp.dim : 0);
     gl.activeTexture(gl.TEXTURE6);
     gl.bindTexture(gl.TEXTURE_2D, signMap);
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
@@ -10750,7 +10768,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
         const w = streetLight * (p.power ?? 1) * 18 / (dd + 4) * (1 - dd / 110);
         total += w; r += w; g += w * 0.73; b += w * 0.32;
       }
-      for (const p of stallLights) {
+      for (const p of warmLights) {
         const dx = px - p[0], dy = py - p[1], dz = pz - p[2];
         const dd = dx * dx + dy * dy + dz * dz;
         if (dd >= 36) continue;
@@ -10915,7 +10933,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
         const w = settings.street * (p.power ?? 1) * 20 / (dd + 6) * (1 - dd / 225);
         wx += dx * w; wy += Math.max(3.6, p[1] - py) * w; wz += dz * w; wSum += w;
       }
-      for (const p of stallLights) {
+      for (const p of warmLights) {
         const dx = p[0] - px, dz = p[2] - pz;
         const dd = dx * dx + dz * dz;
         if (dd >= 49) continue;

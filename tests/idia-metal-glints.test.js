@@ -112,7 +112,7 @@ test('street lightAt responds to lamps, neon signs, NEPA blackout, and headlight
     nepa: false,
     settings: { street: 0.9, vehicle: 1 },
     lamps: [[0, 5.07, 100]],
-    stallLights: [],
+    warmLights: [],
     neonSigns: [{ spec: { color: '#ff33aa' }, side: -1, front: -5, z: 80, bottom: 2, top: 4 }],
     traffic: [],
     rgb: () => [1, 0.2, 0.67],
