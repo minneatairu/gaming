@@ -1,19 +1,19 @@
 // Final canvas treatment for the intro and clinic cinematics. It runs after the
 // street and Three.js scene have been composited, before DOM UI is painted.
 export const CINEMATIC_LOOK_PRESETS = Object.freeze({
-  opening: { contrast: 0.075, black: 0.025, warmth: 0.018, highlight: 0.075, grain: 0.012 },
-  repatriation: { contrast: 0.085, black: 0.025, warmth: 0.023, highlight: 0.08, grain: 0.014 },
-  venus: { contrast: 0.055, black: 0.015, warmth: 0.012, highlight: 0.095, grain: 0.011 },
-  sisterhood: { contrast: 0.07, black: 0.02, warmth: 0.018, highlight: 0.085, grain: 0.012 },
-  ambition: { contrast: 0.08, black: 0.025, warmth: 0.015, highlight: 0.08, grain: 0.013 },
-  bronze: { contrast: 0.09, black: 0.025, warmth: 0.025, highlight: 0.1, grain: 0.013 },
-  decision: { contrast: 0.065, black: 0.02, warmth: 0.015, highlight: 0.08, grain: 0.01 },
-  briefing: { contrast: 0.065, black: 0.02, warmth: 0.018, highlight: 0.085, grain: 0.011 },
-  handoff: { contrast: 0.06, black: 0.02, warmth: 0.015, highlight: 0.08, grain: 0.01 },
-  clinic: { contrast: 0.07, black: 0.02, warmth: 0.018, highlight: 0.09, grain: 0.011 },
+  opening: { contrast: 0.075, black: 0.025, warmth: 0.018, highlight: 0.075 },
+  repatriation: { contrast: 0.085, black: 0.025, warmth: 0.023, highlight: 0.08 },
+  venus: { contrast: 0.055, black: 0.015, warmth: 0.012, highlight: 0.095 },
+  sisterhood: { contrast: 0.07, black: 0.02, warmth: 0.018, highlight: 0.085 },
+  ambition: { contrast: 0.08, black: 0.025, warmth: 0.015, highlight: 0.08 },
+  bronze: { contrast: 0.09, black: 0.025, warmth: 0.025, highlight: 0.1 },
+  decision: { contrast: 0.065, black: 0.02, warmth: 0.015, highlight: 0.08 },
+  briefing: { contrast: 0.065, black: 0.02, warmth: 0.018, highlight: 0.085 },
+  handoff: { contrast: 0.06, black: 0.02, warmth: 0.015, highlight: 0.08 },
+  clinic: { contrast: 0.07, black: 0.02, warmth: 0.018, highlight: 0.09 },
 });
 
-const KEYS = ['contrast', 'black', 'warmth', 'highlight', 'grain'];
+const KEYS = ['contrast', 'black', 'warmth', 'highlight'];
 const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
 
 export function createCinematicLook(renderer) {
@@ -25,12 +25,9 @@ export function createCinematicLook(renderer) {
     varying vec2 uv;
     uniform sampler2D sceneColor;
     uniform vec2 resolution;
-    uniform vec4 grade;
+    uniform vec3 grade;
     uniform float highlight;
     uniform float gradeMix;
-    uniform float grainMix;
-    uniform float grainSize;
-    uniform float grainPhase;
     void main() {
       vec4 source = texture2D(sceneColor, uv);
       vec3 color = source.rgb;
@@ -43,11 +40,6 @@ export function createCinematicLook(renderer) {
       float mids = smoothstep(0.12, 0.4, luma) * (1.0 - smoothstep(0.62, 0.93, luma));
       graded += vec3(1.0, 0.35, -0.24) * grade.z * mids;
       color = mix(color, clamp(graded, 0.0, 1.0), gradeMix);
-      // Interleaved grain is stable within a frame and drifts between frames.
-      vec2 grainCell = floor(gl_FragCoord.xy / grainSize);
-      float noise = fract(52.9829189 * fract(dot(grainCell + grainPhase, vec2(0.06711056, 0.00583715)))) - 0.5;
-      float grainMask = smoothstep(0.035, 0.28, luma) * (1.0 - 0.35 * smoothstep(0.75, 1.0, luma));
-      color += noise * grade.w * grainMix * grainMask;
       gl_FragColor = vec4(clamp(color, 0.0, 1.0), source.a);
     }`;
   function shader(type, source) {
@@ -75,14 +67,10 @@ export function createCinematicLook(renderer) {
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
   const texture = gl.createTexture();
   const maxTextureSize = gl.getParameter(gl.MAX_TEXTURE_SIZE);
-  let width = 0, height = 0, mix = 0, phase = 0;
-  const values = { contrast: 0, black: 0, warmth: 0, highlight: 0, grain: 0 };
+  let width = 0, height = 0, mix = 0;
+  const values = { contrast: 0, black: 0, warmth: 0, highlight: 0 };
   const controls = {
     grading: true,
-    grain: true,
-    grainIntensity: 1,
-    grainSize: 1.35,
-    grainSpeed: 1,
     transitionSeconds: 0.65,
     presets: Object.fromEntries(Object.entries(CINEMATIC_LOOK_PRESETS).map(([name, preset]) => [name, { ...preset }])),
   };
@@ -100,7 +88,7 @@ export function createCinematicLook(renderer) {
     const now = performance.now();
     const fps = lastFrame ? 1000 / Math.max(1, now - lastFrame) : null;
     lastFrame = now;
-    const bucket = mix > 0.01 && (controls.grading || controls.grain) ? 'cinematic' : 'baseline';
+    const bucket = mix > 0.01 && controls.grading ? 'cinematic' : 'baseline';
     active = { bucket, fps, query: null };
     if (ext && !pending && !gl.getParameter(ext.GPU_DISJOINT_EXT)) {
       const query = webgl2Timer ? gl.createQuery() : ext.createQueryEXT();
@@ -142,8 +130,7 @@ export function createCinematicLook(renderer) {
     const blend = 1 - Math.exp(-Math.max(0, delta) / Math.max(0.05, controls.transitionSeconds));
     mix += ((target ? 1 : 0) - mix) * blend;
     for (const key of KEYS) values[key] += ((target?.[key] || 0) - values[key]) * blend;
-    phase += Math.max(0, delta) * clamp(controls.grainSpeed, 0, 10) * 19.7;
-    if (mix < 0.002 || (!controls.grading && !controls.grain)) return;
+    if (mix < 0.002 || !controls.grading) return;
     const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight;
     // Skip post-pass if the drawing buffer is unavailable or exceeds GPU texture limits.
     if (!w || !h || gl.isContextLost() || w > maxTextureSize || h > maxTextureSize) return;
@@ -171,13 +158,9 @@ export function createCinematicLook(renderer) {
     gl.vertexAttribPointer(attribute, 2, gl.FLOAT, false, 0, 0);
     gl.uniform1i(gl.getUniformLocation(program, 'sceneColor'), 0);
     gl.uniform2f(gl.getUniformLocation(program, 'resolution'), w, h);
-    gl.uniform4f(gl.getUniformLocation(program, 'grade'), values.contrast, values.black,
-      values.warmth, values.grain * clamp(controls.grainIntensity, 0, 4));
+    gl.uniform3f(gl.getUniformLocation(program, 'grade'), values.contrast, values.black, values.warmth);
     gl.uniform1f(gl.getUniformLocation(program, 'highlight'), values.highlight);
     gl.uniform1f(gl.getUniformLocation(program, 'gradeMix'), controls.grading ? mix : 0);
-    gl.uniform1f(gl.getUniformLocation(program, 'grainMix'), controls.grain ? mix : 0);
-    gl.uniform1f(gl.getUniformLocation(program, 'grainSize'), clamp(controls.grainSize, 0.75, 4));
-    gl.uniform1f(gl.getUniformLocation(program, 'grainPhase'), phase);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.disableVertexAttribArray(attribute);
     gl.depthMask(true);

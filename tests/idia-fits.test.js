@@ -23,4 +23,5 @@ test('accessories stay silver',()=>{
  assert.equal(material.color.value,'#d8dce2');
  assert.equal(material.envMap,silverEnv);
  assert.equal(material.roughness,.04);
+ assert.ok('SILVER_FINISH' in material.defines);
 });

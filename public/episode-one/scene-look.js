@@ -1,7 +1,28 @@
 export const DESKTOP_GROUND_LEVEL = -6;
 
+// Shadows stay proportional to the light instead of being pushed to black, and bright
+// areas roll off gently, so gold and bronze still glow. Polished silver keeps the filmic curve,
+// because its deep reflections are what make the highlights look bright.
+const SCENE_TONE_MAPPING = `
+#define SCENE_EXPOSURE 1.5
+vec3 CustomToneMapping( vec3 color ) {
+#ifdef SILVER_FINISH
+    return ACESFilmicToneMapping( color );
+#else
+    color = max( color * toneMappingExposure * SCENE_EXPOSURE, vec3( 0.0 ) );
+    // A little shared light lets the hottest highlights turn white.
+    color = mix( color, vec3( dot( color, vec3( 0.2126, 0.7152, 0.0722 ) ) ), 0.07 );
+    return 1.0 - exp( - color );
+#endif
+}`;
+
 export function applySceneToneMapping(THREE, renderer) {
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    const chunk = THREE.ShaderChunk;
+    if (!chunk.tonemapping_pars_fragment.includes('SCENE_EXPOSURE')) {
+        chunk.tonemapping_pars_fragment = chunk.tonemapping_pars_fragment.replace(
+            'vec3 CustomToneMapping( vec3 color ) { return color; }', SCENE_TONE_MAPPING);
+    }
+    renderer.toneMapping = THREE.CustomToneMapping;
     renderer.toneMappingExposure = 1.35;
 }
 

@@ -22,5 +22,6 @@ export function applyIdiaSilver(material, silverEnvMap) {
   material.envMapIntensity = 3;
   material.metalness = 1;
   material.roughness = .04;
+  material.defines = { ...material.defines, SILVER_FINISH: '' }; // Keeps its contrast; see scene-look.js.
   material.needsUpdate = true;
 }

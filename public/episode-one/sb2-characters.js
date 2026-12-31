@@ -526,6 +526,7 @@ export function createSb2Ensemble({
     roughness: 0.04,
     fog: false,
   });
+  sharedSilver.defines = { ...sharedSilver.defines, SILVER_FINISH: '' };
   const sharedBubblegum = new THREE.MeshStandardMaterial({
     color: 0xff77bc,
     roughness: 0.35,

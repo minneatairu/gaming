@@ -22,7 +22,7 @@ import {
   legFootFocusFactor,
 } from '/episode-one/idia-metal-glints.js?v=flare-occlusion-v1';
 import { finishUnlockedPlayer } from '/episode-one/cast.js?v=chameleon-cupid-color-v1';
-import { applyIdiaSilver, applyIdiaFit } from '/episode-one/idia-fits.js?v=q-materials';
+import { applyIdiaSilver, applyIdiaFit } from '/episode-one/idia-fits.js?v=soft-shadows-v1';
 import { applyBodysuitHead, createHeadMask } from '/episode-one/idia-bodysuit.js?v=playable-head-finish';
 
 export const Q_MODEL_URL = 'https://pub-36e8ee32ae6c4abcbbbdc04c56be492c.r2.dev/quaddd.glb';
