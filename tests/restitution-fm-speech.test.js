@@ -17,6 +17,14 @@ function loadRoute(files, calls) {
     module: script, exports: script.exports, require: () => ({}), Intl, Math, Number, Error,
   });
   const api = { exports: {} };
+  const speech = { exports: {} };
+  vm.runInNewContext(transpile('lib/elevenlabsSpeech.ts'), {
+    module: speech, exports: speech.exports, AbortSignal,
+    fetch: async (_url, options) => {
+      calls.push(options);
+      return new Response('speech', { headers: { 'content-type': 'audio/mpeg' } });
+    },
+  });
   const store = {
     async readFile(name) {
       if (!files.has(name)) throw Object.assign(new Error('missing'), { code: 'ENOENT' });
@@ -28,18 +36,15 @@ function loadRoute(files, calls) {
   };
   vm.runInNewContext(transpile('app/api/restitution-fm-speech/route.ts'), {
     module: api, exports: api.exports, Buffer, Request, Response, AbortSignal, Uint8Array,
-    process: { env: { ELEVENLABS_API_KEY: 'private-key', ELEVENLABS_FM_VOICE_ID: 'voice-one', RESTITUTION_FM_CACHE_DIR: '/cache' }, pid: 42 },
+    process: { env: { ELEVENLABS_API_KEY: 'private-key', ELEVENLABS_VOICE_ID: 'voice-one', RESTITUTION_FM_CACHE_DIR: '/cache' }, pid: 42 },
     require(id) {
       if (id === 'node:crypto') return require('node:crypto');
       if (id === 'node:fs/promises') return store;
       if (id === 'node:path') return require('node:path');
       if (id === '../../auctioneer/items.json') return catalogue;
       if (id === '../../one/restitutionFmScript') return script.exports;
+      if (id === '../../../lib/elevenlabsSpeech') return speech.exports;
       throw new Error(id);
-    },
-    fetch: async (_url, options) => {
-      calls.push(options);
-      return new Response('speech', { headers: { 'content-type': 'audio/mpeg' } });
     },
   });
   return api.exports;

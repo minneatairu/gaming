@@ -13,15 +13,21 @@ test('auctioneer uses the configured voice and only reads known catalogue items'
   const env = {};
   const api = {};
   const calls = [];
-  require('node:vm').runInNewContext(ts.transpileModule(source, {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true }
+  const speech = {};
+  require('node:vm').runInNewContext(ts.transpileModule(require('node:fs').readFileSync('lib/elevenlabsSpeech.ts', 'utf8'), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 }
   }).outputText, {
-    exports: api, process: { env }, URL, Response, AbortSignal,
-    require: name => name.endsWith('/proceeds') ? prices : items,
+    exports: speech, AbortSignal,
     fetch: async (url, options) => {
       calls.push({ url, options });
       return new Response('clip', { headers: { 'Content-Type': 'audio/mpeg' } });
     }
+  });
+  require('node:vm').runInNewContext(ts.transpileModule(source, {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true }
+  }).outputText, {
+    exports: api, process: { env }, URL, Response, AbortSignal,
+    require: name => name.endsWith('/proceeds') ? prices : name.endsWith('/elevenlabsSpeech') ? speech : items,
   });
   const read = id => api.POST(new Request('https://example.org/api/auctioneer?id=' + id, {method:'POST'}));
   assert.equal((await read(items[0].price_id)).status, 503);
