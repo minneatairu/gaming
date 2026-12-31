@@ -20,9 +20,9 @@ import { createCupidEncirclement } from '/episode-one/cupid-encirclement.js?v=cl
 import { createCupidEncirclementAudio } from '/episode-one/cupid-encirclement-audio.js?v=story-radio-v1';
 import { createStoryRadio } from '/episode-one/story-radio.js?v=nearer-radio-v1';
 import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js?v=story-radio-v1';
-import { createStreetAudio } from '/episode-one/street-audio.js';
+import { createStreetAudio } from '/episode-one/street-audio.js?v=living-light-v1';
 import { publishRestitutionPaPose } from '/episode-one/restitution-pa-audio.js?v=radio-static-v1';
-import { createIgunStreet } from '/episode-one/igun-street.js?v=damp-road-v1';
+import { createIgunStreet } from '/episode-one/igun-street.js?v=living-light-v1';
 import { attachMinimapCartography, computeWaypointEdgeIndicator } from '/episode-one/minimap-cartography.js?v=expanded-spaces-v1';
 import { createTacticalMap } from '/episode-one/tactical-map.js?v=bronze-circles-v1';
 import { createHeelClick } from '/episode-one/heel-click.js?v=surface-foley-v1';
