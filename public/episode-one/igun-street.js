@@ -1012,7 +1012,29 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   function powerAt(point) {
     const x = point.x / scale, z = entranceZ - point.z / scale;
     const near = sparks.place && sparks.flash > 0 ? sparks.flash * Math.max(0, 1 - Math.hypot(x - sparks.place[0], z - sparks.place[2]) / 32) : 0;
-    return { level: Math.max(powerGrid.supply(x, z), generators.at(x, z)), flash: near };
+    return { level: Math.max(powerGrid.supply(x, z), generators.at(x, z)), supply: powerGrid.supply(x, z), flash: near };
+  }
+  const toWorld = (x, y, z) => ({ x: x * scale, y: groundLevel + y * scale, z: (entranceZ - z) * scale });
+  // For the people on the street: where the transformer just blew, the lamp nearest them, and
+  // somewhere to stand by a generator that is keeping its stall lit.
+  const powerBlast = () => nepa && blown ? toWorld(...blown) : null;
+  function lampNear(point) {
+    const x = point.x / scale, z = entranceZ - point.z / scale;
+    const lamp = lamps.reduce((best, l) => !best || Math.hypot(l[0] - x, l[2] - z) < Math.hypot(best[0] - x, best[2] - z) ? l : best, null);
+    return lamp && toWorld(...lamp);
+  }
+  function litStall(point, clearOf = null, random = Math.random) {
+    const x = point.x / scale, z = entranceZ - point.z / scale;
+    const lit = generators.units.filter(u => u.power > .6 && Math.hypot(u.x - x, u.z - z) < 34);
+    if (!lit.length) return null;
+    const unit = lit[Math.floor(random() * lit.length)], away = clearOf && { x: clearOf.x / scale, z: entranceZ - clearOf.z / scale };
+    for (let i = 0; i < 12; i++) {
+      const px = unit.x - unit.side * (1.5 + random() * 1.6), pz = unit.z + (random() - .5) * 4;
+      if (!navigation.clear(px, pz, .65) || away && Math.hypot(px - away.x, pz - away.z) < 3.5) continue;
+      const spot = toWorld(px, 0, pz);
+      if (navigation.canWalk(spot)) return { ...spot, look: toWorld(unit.x, .5, unit.stallZ) };
+    }
+    return null;
   }
   const takePowerSounds = () => [...powerSounds.splice(0), ...powerGrid.takeEvents()];
   function updateAudio(engine, options, level = 1) {
@@ -11252,7 +11274,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
 
   return {
     frame,
-    dispose, configureStreet, setBlackout, powerWarning, powerAt, takePowerSounds, updateAudio,
+    dispose, configureStreet, setBlackout, powerWarning, powerAt, powerBlast, lampNear, litStall, takePowerSounds, updateAudio,
     elevation, humpVehicleHeight, bodyLiftAt, vehicleSway: vehicleMotion.sway, lightAt, shadowLightAt,
     nearSalonPoster,
     readableSign,

@@ -430,6 +430,7 @@ export function createVenusHeadTracker({ THREE, random = Math.random, config = {
     guards = [],
     getAmbientTargets,
     mirror = null,
+    notice = null,
     standing = false,
     running = false,
     seated = false,
@@ -637,10 +638,22 @@ export function createVenusHeadTracker({ THREE, random = Math.random, config = {
       }
     }
 
+    // The transformer going up, or the light coming back: a quick turn of the head that never
+    // takes hold while she is running or has CUPIDs to deal with.
+    const noticing = Boolean(enabled && notice && !encircled && !harassing && !running);
+    if (noticing) {
+      const dx = notice.x - venusPos.x, dz = notice.z - venusPos.z, blast = notice.kind === 'blast';
+      const yaw = Math.atan2(dx * Math.cos(venusYaw) - dz * Math.sin(venusYaw), dx * Math.sin(venusYaw) + dz * Math.cos(venusYaw));
+      const amount = (standing || seated ? 1 : 0.55) * (reducedMotion ? 0.6 : 1);
+      targetYaw = clamp(yaw, -1.15, 1.15) * amount;
+      targetPitch = clamp(Math.atan2(venusEyeY - notice.y, Math.max(Math.hypot(dx, dz), 3)), -0.34, 0.2) * amount;
+      targetRoll = blast ? -targetYaw * 0.06 : 0.05 * amount;
+    }
+
     // Frame-rate independent exponential damping + angular velocity cap for organic human movement.
-    const lambda = mode === 'glancing' || ambientTarget || admiring ? cfg.turnLambda : cfg.returnLambda;
+    const lambda = noticing && notice.kind === 'blast' ? 9 : mode === 'glancing' || ambientTarget || admiring || noticing ? cfg.turnLambda : cfg.returnLambda;
     const blend = 1 - Math.exp(-lambda * dt);
-    const speedScale = reducedMotion ? 0.65 : 1;
+    const speedScale = reducedMotion ? 0.65 : noticing && notice.kind === 'blast' ? 1.7 : 1;
     const desiredNextYaw = currentYaw + (targetYaw - currentYaw) * blend;
     const desiredNextPitch = currentPitch + (targetPitch - currentPitch) * blend;
     const desiredNextRoll = currentRoll + (targetRoll - currentRoll) * blend;

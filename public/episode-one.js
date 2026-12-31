@@ -25,7 +25,8 @@ import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js?v=gener
 import { createPowerSounds } from '/episode-one/power-audio.js?v=generators-v1';
 import { createStreetAudio } from '/episode-one/street-audio.js?v=generators-v1';
 import { publishRestitutionPaPose } from '/episode-one/restitution-pa-audio.js?v=generators-v1';
-import { createIgunStreet } from '/episode-one/igun-street.js?v=generators-v2';
+import { createIgunStreet } from '/episode-one/igun-street.js?v=reactions-v1';
+import { createPowerReaction } from '/episode-one/power-reactions.js?v=reactions-v1';
 import { attachMinimapCartography, computeWaypointEdgeIndicator } from '/episode-one/minimap-cartography.js?v=expanded-spaces-v1';
 import { createTacticalMap } from '/episode-one/tactical-map.js?v=bronze-circles-v1';
 import { createHeelClick } from '/episode-one/heel-click.js?v=surface-foley-v1';
@@ -51,7 +52,7 @@ import { createCupidFinishes, finishCupidMesh, chooseCupidColor, chooseOrangeCup
 import { createStylePreview } from '/episode-one/style-preview.js?v=orbit-hint-v1';
 import { createVenusStyle } from '/episode-one/venus-style.js?v=compact-panel-v2';
 import { createPlayerMenu } from '/episode-one/player-menu.js?v=unified-menu-v1';
-import { createIdiaPlayer, MODEL_URL, Q_MODEL_URL } from '/episode-one/idia-player.js?v=blue-signs-v1';
+import { createIdiaPlayer, MODEL_URL, Q_MODEL_URL } from '/episode-one/idia-player.js?v=reactions-v1';
 import {
     createIdiaMetalGlints,
     cupidEarringMeshes,
@@ -1789,15 +1790,50 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
                 const powered = street.powerAt(clinicDoorway).level > 0.3;
                 if (powered !== clinicPowered) permanentClinicDoor.setPower(clinicPowered = powered);
             }
+            noticePower();
             const heard = street.takePowerSounds();
             if (!settings.streetSound || !globalVolume || isPaused || document.hidden || audioCtx?.state !== 'running' || !masterGainNode) return;
             for (const sound of heard) powerSounds.play(audioCtx, masterGainNode, sound);
+        }
+        // Venus's glance: where to look, and until when.
+        let venusNotice = null, venusPowered = true;
+        function reactToBlast() {
+            const place = settings.reduced ? null : street.powerBlast();
+            if (!place) return;
+            for (const guard of guards) {
+                if (!guard.reaction || !guard.model.visible || !guard.hasLanded) continue;
+                const p = guard.model.position, away = Math.hypot(p.x - place.x, p.z - place.z) / street.scale;
+                if (away < 60) guard.reaction.bang(place, away, guard.busyWithVenus);
+            }
+            const p = idiaPlayer?.visibleModel?.position;
+            if (p && Math.hypot(p.x - place.x, p.z - place.z) < 45 * street.scale) venusNotice = { ...place, kind: 'blast', until: sceneTime + 1.9 };
+        }
+        // Everyone looks up at the lamp when the light gets back to where they stand.
+        function noticePower() {
+            for (const guard of guards) {
+                if (!guard.reaction || !guard.model.visible || !guard.hasLanded) continue;
+                const powered = streetBlackout ? false : guard.powered === false ? street.powerAt(guard.model.position).supply > 0.5 : true;
+                if (powered && guard.powered === false && !guard.busyWithVenus) {
+                    const lamp = street.lampNear(guard.model.position);
+                    if (lamp) guard.reaction.look(lamp, 1.3 + Math.random() * 0.9, 0.1 + Math.random() * 0.5);
+                }
+                guard.powered = powered;
+            }
+            const p = idiaPlayer?.visibleModel?.position;
+            if (!p) return;
+            const powered = streetBlackout ? false : venusPowered ? true : street.powerAt(p).supply > 0.5;
+            if (powered && !venusPowered) {
+                const lamp = street.lampNear(p);
+                if (lamp) venusNotice = { ...lamp, kind: 'light', until: sceneTime + 1.7 };
+            }
+            venusPowered = powered;
         }
         function applyStreetPower(blackout, staged = false) {
             streetBlackout = blackout;
             powerHistory.setPowered(!blackout);
             street.setBlackout(blackout, { staged, calm: settings.reduced });
             sceneRoot.dataset.nepaOutage = blackout ? 'true' : 'false';
+            if (blackout && staged) reactToBlast();
             syncRestitutionPaAudio();
             window.dispatchEvent(new CustomEvent('venus-power-change', { detail: { blackout } }));
         }
@@ -2526,6 +2562,9 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
                     }
                 });
                 
+                this.reaction = null;
+                this.powered = true;
+                this.gathering = null;
                 this.id = id;
                 this.groupPatternTarget = false;
                 this.guardName = `CUPID-${ROMAN_NUMERALS[this.id] || (this.id + 1)}`;
@@ -2597,6 +2636,11 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
                 this.stepsTaken = 0;
             }
 
+            // Chasing, circling or posing in the tutorial: nothing else may hold this CUPID up.
+            get busyWithVenus() {
+                return Boolean(this.encirclementManaged || this.encircling || this.tutorialHostile || this.passiveYieldTarget || this.groupPatternTarget);
+            }
+
             pickNewTarget() {
                 // Choose a different movement style on each arrival while staying inside the gate with the Bronzes.
                 const sampled = Math.random();
@@ -2607,13 +2651,26 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
                 this.lastPatrolMode = mode;
 
                 this.detour = null;
-                const target = street.patrolInsideGate
-                    ? street.patrolInsideGate(this.model.position, mode, idiaPlayer?.visibleModel?.position)
-                    : street.patrol(this.model.position, mode);
+                // In an outage, now and then, wander over to a stall whose generator is running.
+                const venus = idiaPlayer?.visibleModel?.position;
+                this.gathering = streetBlackout && !this.gathering && Math.random() < 0.45 ? street.litStall(this.model.position, venus) : null;
+                const target = this.gathering ?? (street.patrolInsideGate
+                    ? street.patrolInsideGate(this.model.position, mode, venus)
+                    : street.patrol(this.model.position, mode));
                 this.targetPosition.set(target.x, this.groundY, target.z);
                 requestGuardNavigationTarget(this, this.targetPosition);
                 this.targetProgressTimer = 0;
                 this.targetProgressDistance = Infinity;
+            }
+
+            // At a lit stall it stands in the light for a while before moving on.
+            arrive() {
+                const place = this.gathering?.look;
+                this.pickNewTarget();
+                if (!place || !streetBlackout || !this.reaction) return;
+                const seconds = 3 + Math.random() * 3;
+                this.reaction.look(place, seconds - 0.4);
+                this.reaction.stand(seconds);
             }
 
             updateSoloHead(delta) {
@@ -2635,6 +2692,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
             update(delta, allGuards = [], viewerIdle = false) {
                 if (!this.model) return;
                 
+                this.reaction?.restore();
                 if (this.state === 'hidden') return;
                 if (this.handoffMotion) {
                     this.mixer?.update(delta);
@@ -2671,10 +2729,13 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
                     this.mixer.update(delta);
                 }
                 this.updateSoloHead(delta);
+                const busy = this.busyWithVenus;
+                if (!viewerIdle) this.reaction?.apply(delta, { free: !busy && !this.soloBarking, still: settings.reduced ? 0.6 : 1 });
+                const watching = !busy && this.reaction?.hold > 0;
 
                 this.trafficYieldSeconds = Math.max(0, (this.trafficYieldSeconds ?? 0) - delta);
-                if (this.walkAction) this.walkAction.paused = Boolean(this.holdingPosition || viewerIdle || this.trafficYieldSeconds > 0);
-                if (viewerIdle || this.trafficYieldSeconds > 0) {
+                if (this.walkAction) this.walkAction.paused = Boolean(this.holdingPosition || viewerIdle || watching || this.trafficYieldSeconds > 0);
+                if (viewerIdle || watching || this.trafficYieldSeconds > 0) {
                     this.navAgent?.requestMoveVelocity({ x: 0, y: 0, z: 0 });
                     this.navRequestedTarget = null;
                     return;
@@ -2768,7 +2829,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
                     this.lastNavVelocity.copy(velocity);
                     distance = Math.hypot(this.model.position.x - this.targetPosition.x, this.model.position.z - this.targetPosition.z);
                     if (distance <= ARRIVAL_DISTANCE && !this.groupPatternTarget) {
-                        this.pickNewTarget();
+                        this.arrive();
                         direction.subVectors(this.targetPosition, this.model.position);
                         direction.y = 0;
                         distance = direction.length();
@@ -2833,7 +2894,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
                         this.model.position.addScaledVector(moveDirection, this.currentWalkSpeed * delta);
                     }
                 } else if (!this.groupPatternTarget) {
-                    this.pickNewTarget();
+                    this.arrive();
                 }
                 }
 
@@ -3262,6 +3323,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
             jumpBoost: () => (encirclement.shouldBoostJump(idiaPlayer?.visibleModel?.position) ? 8.8 : 0),
             isEncircled: () => encirclement.isTrapped(),
             getAmbientTargets: getVenusAmbientTargets,
+            getNotice: () => venusNotice && venusNotice.until > sceneTime ? venusNotice : null,
             getMirror: () => {
                 const mirror = vanityMirror.current;
                 return mirror && { id: `${mirror.vehicle.plateNumber}:${mirror.side}`, x: mirror.x, y: mirror.y, z: mirror.z };
@@ -4704,6 +4766,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
                 const guard = new AutonomousGuard(clone, mixer, action, startPos, speed, i + 1, entryStart, initialYaw);
                 const modelHeight = box.max.y - box.min.y;
                 guard.bodyHeight = modelHeight;
+                guard.reaction = createPowerReaction(THREE, clone, modelHeight);
                 guard.bodyTopOffset = box.max.y;
                 // Keep the crowd's social spacing separate from physical contact.
                 guard.bodyRadius = Math.max(guard.radius, Math.max(box.max.x - box.min.x, box.max.z - box.min.z) / 2);

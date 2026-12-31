@@ -782,3 +782,25 @@ test('Venus glances at a mirror in passing and checks both cheeks when she stops
   assert.ok(Math.max(...spread) - Math.min(...spread) > .35, 'she turns one cheek, then the other');
   assert.ok(Math.max(...run(200, { standing: true, encircled: true }).map(Math.abs)) < .02, 'not while surrounded');
 });
+
+test('Venus turns to the transformer when it blows, but not while running or surrounded', () => {
+  const run = extra => {
+    const rig = createBipedRig();
+    const tracker = createVenusHeadTracker({ THREE, random: () => .4 });
+    const yaws = [];
+    for (let i = 0; i < 260; i++) {
+      tracker.restorePose();
+      yaws.push(tracker.update({
+        delta: 1 / 60, root: rig.root, headBone: rig.head, neckBone: rig.neck, venusPos: rig.root.position, guards: [],
+        notice: i < 110 ? { kind: 'blast', x: 60, y: 90, z: 40 } : null, standing: true, ...extra,
+      }).yaw);
+    }
+    return yaws;
+  };
+  const still = run({});
+  assert.ok(still[30] > .6, 'a quick turn');
+  assert.ok(Math.abs(still.at(-1)) < .02, 'then back to what she was doing');
+  assert.ok(run({ standing: false })[60] < still[60] * .7, 'only a glance while walking');
+  assert.ok(Math.max(...run({ standing: false, running: true }).map(Math.abs)) < .001);
+  assert.ok(Math.max(...run({ encircled: true }).map(Math.abs)) < .001);
+});
