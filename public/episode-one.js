@@ -5,6 +5,7 @@ import { createGameplayTutorial, renderTutorialState } from '/episode-one/gamepl
 import { createCinematicTextAudio } from '/episode-one/cinematic-text-audio.js?v=epic-v2';
 import { createGumAudio } from '/episode-one/gum-audio.js?v=realistic-pop-only';
 import { createClockAudio } from '/episode-one/clock-audio.js?v=real-clock-v1';
+import { createBangleAudio } from '/episode-one/bangle-audio.js?v=loose-bangles-v1';
 import { createBreathAudio } from '/episode-one/breath-audio.js?v=breath-v1';
 import { createBblCinematic } from '/episode-one/bbl-cinematic.js?v=realistic-door-v1';
 import { createClinicDoor } from '/episode-one/clinic-door.js?v=quadrupedal-clinic-v1';
@@ -49,7 +50,7 @@ import { createCupidFinishes, finishCupidMesh, chooseCupidColor, chooseOrangeCup
 import { createStylePreview } from '/episode-one/style-preview.js?v=orbit-hint-v1';
 import { createVenusStyle } from '/episode-one/venus-style.js?v=compact-panel-v2';
 import { createPlayerMenu } from '/episode-one/player-menu.js?v=unified-menu-v1';
-import { createIdiaPlayer, MODEL_URL, Q_MODEL_URL } from '/episode-one/idia-player.js?v=no-recline-v1';
+import { createIdiaPlayer, MODEL_URL, Q_MODEL_URL } from '/episode-one/idia-player.js?v=loose-bangles-v1';
 import {
     createIdiaMetalGlints,
     cupidEarringMeshes,
@@ -1889,6 +1890,10 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
             context: audioCtx, output: masterGainNode, level: settings.breath / 100,
             enabled: globalVolume > 0 && !document.hidden && !isPaused && !isInfoModalOpen(),
         }));
+        const playBangles = createBangleAudio(() => ({
+            context: audioCtx, output: masterGainNode,
+            enabled: globalVolume > 0 && !document.hidden && !isPaused && !isInfoModalOpen(),
+        }));
         const cupidRingAudio = createCupidEncirclementAudio(() => ({
             context: audioCtx,
             output: storyRadio.input('cupids'),
@@ -3102,6 +3107,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
             perchShadow.update(keyLight.castShadow && shadowCenter ? idiaPlayer.shadowSurface : null,
                 idiaShadowFollow.offset, idiaPlayer.height);
             updateCharacterContactShadows(shadowCenter ?? null, shadowLight?.opacity ?? shadowPlane.material.opacity);
+            playBangles(idiaPlayer.settleBangles(isPaused || isInfoModalOpen() ? 0 : Math.min(.1, (renderStartedAt - (renderEpisodeFrame.lastAt || renderStartedAt)) / 1000)));
             const rosterPortrait = sceneRoot.classList.contains('cupid-roster-portrait');
             vanityMirror.update({ player: idiaPlayer, viewer: camera, delta: shadowFrameDt,
                 enabled: settings.quality !== 'Low' && !rosterPortrait && !introCinematic?.active && !bblCinematic?.active });

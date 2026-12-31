@@ -1,3 +1,4 @@
+import { createBangles } from './bangles.js?v=loose-bangles-v1';
 import { createRoofIdleDelay } from './venus-roof-balance.js?v=no-recline-v1';
 import { createRoofKnock, ROOF_DEPARTURE_DELAY } from './roof-knock.js?v=boarding-response-v1';
 import { createVenusJumpPose } from './venus-jump-pose.js?v=stride-v1';
@@ -1572,6 +1573,8 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
     get levitationHeight() { return levitationOffset; },
     get walkSpeed() { return WALK_SPEED * street.scale; },
     get visibleModel() { return root.visible ? root : null; },
+    // Settles her bangles on her finished pose, and returns the ones that struck each other.
+    settleBangles(delta) { return root.visible && character?.bangles?.update(delta, reducedMotion()) || []; },
   };
 }
 
@@ -1709,6 +1712,14 @@ export function createPlayerPreparer({ THREE, silverEnvMap, createMetalEnvMap, a
       });
     }
     model.traverse(node => { if (node.isMesh) node.castShadow = true; });
+    // Loose rings that slide and jingle take the place of the cuff she was modelled with.
+    const cuff = variant === 'B' ? jewelry.get('bracelet') : null;
+    const bangles = cuff ? createBangles({ THREE, model, material: metals.get(cuff[0]) }) : null;
+    if (bangles) {
+      metals.set(bangles.mesh, metals.get(cuff[0]));
+      for (const part of cuff) part.visible = false;
+      jewelry.set('bracelet', [bangles.mesh]); // So the wardrobe's bracelet button takes these off.
+    }
     const motionVisual = new THREE.Group();
     motionVisual.add(visual);
     const mixer = new THREE.AnimationMixer(model);
@@ -1780,7 +1791,7 @@ export function createPlayerPreparer({ THREE, silverEnvMap, createMetalEnvMap, a
       mixer,
       motionVisual, squash: new THREE.Vector3(1, 1, 1), unitScale: new THREE.Vector3(1, 1, 1), spin: 0, spinning: false,
       visual,
-      shoes, prints, metals, jewelry, gumMesh, gumBone, faceBone,
+      shoes, prints, metals, jewelry, bangles, gumMesh, gumBone, faceBone,
       headBone: resolvedHeadBone,
       neckBone: resolvedNeckBone,
       chestBone: resolvedChestBone,
