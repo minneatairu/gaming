@@ -897,6 +897,11 @@ export function createVenusJumpPose(THREE, root, visual, { random = Math.random 
           }
           hipTarget.y += support - seatFloor + padding - (socketY - pelvisY);
           hipTarget.addScaledVector(outwardWorld, -inset);
+          // On a deep seat, sit far enough forward for her knees to bend over the front edge.
+          if (seat.lip) {
+            const depth = outward.dot(root.worldToLocal(seat.lip.clone()).sub(root.worldToLocal(seat.target.clone())));
+            hipTarget.addScaledVector(outwardWorld, Math.min(thighLength * .5, Math.max(0, depth + inset - thighLength * .92)));
+          }
         } else {
           hipTarget.y += thighLength * .36;
           hipTarget.addScaledVector(outwardWorld, -thighLength * .08);
@@ -1017,10 +1022,16 @@ export function createVenusJumpPose(THREE, root, visual, { random = Math.random 
           let footPlant = 0;
           let dangleWeight = p;
           if (seat.feet) {
-            const foot = root.worldToLocal(seat.feet[side < 0 ? 0 : 1].clone());
-            foot.y += ankleHeights[i];
+            // Knees over the front of the seat, shins straight down, each foot below its own hip.
+            const shinLength = c.shin.getWorldPosition(v()).distanceTo(c.foot.getWorldPosition(v()));
+            const ground = root.worldToLocal(seat.feet[0].clone()).y;
+            const front = seat.lip ? forward.dot(root.worldToLocal(seat.lip.clone()).sub(hip)) + thighLength * .2 : 0;
+            const foot = hip.clone().addScaledVector(forward, Math.max(front, thighLength * .96) + shinLength * .08)
+              .addScaledVector(lateral, lateral.dot(hip.clone().sub(center)) * .25);
+            // If the floor is out of reach her legs hang instead of stretching for it.
+            foot.y = Math.max(ground + ankleHeights[i], hip.y - shinLength);
             const chairPlant = reducedMotion ? p : smooth01(p, 0, .14);
-            reachPoint(c.thigh, c.shin, c.foot, foot, forward.clone(), chairPlant);
+            reachPoint(c.thigh, c.shin, c.foot, foot, forward.clone().add(v().set(0, .6, 0)), chairPlant);
           } else if (!reducedMotion && p < .995) {
             const stagger = (sittingDown ? i : 1 - i) * .06;
             if (sittingDown) {

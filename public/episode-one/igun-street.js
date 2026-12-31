@@ -3491,6 +3491,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       bounds: [[min[0] + dx, lift, min[2] + dz], [max[0] + dx, max[1] + dy, max[2] + dz]],
       seat: { ...point(0, .46, -.055), yaw, chair: true,
         approach: point(0, 0, .85),
+        lip: point(0, .46, .26),
         feet: [point(-.14, 0, .47), point(.14, 0, .47)],
         handSupports: [point(-.279, .665, .081), point(.279, .665, .081)],
       },
