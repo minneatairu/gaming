@@ -156,6 +156,8 @@ export function createHornSaturationCurve(samples = 256, drive = 1.65) {
  */
 export function publishRestitutionPaPose({
   active = true,
+  // Static is heard throughout play, also while a blackout keeps the station off the air.
+  staticOn = active,
   blackout = false,
   scale = 6.5,
   listenerPos = null,
@@ -164,6 +166,7 @@ export function publishRestitutionPaPose({
 } = {}) {
   const bridge = getRestitutionPaBridge();
   bridge.active = Boolean(active);
+  bridge.staticOn = Boolean(staticOn);
   bridge.blackout = Boolean(blackout);
   bridge.scale = Number.isFinite(scale) && scale > 0 ? scale : bridge.scale;
 
@@ -327,7 +330,7 @@ export function createRestitutionPaGraph(ctx, source, analyser, tone = null) {
     });
     const ramp = state.blackout ? PA_BLACKOUT_RAMP_SECONDS : PA_RAMP_SECONDS;
 
-    tone?.follow(mix.dryGain, state.blackout, state.active);
+    tone?.follow(mix.dryGain, state.blackout, state.staticOn ?? state.active);
     setParamSmooth(dryGain.gain, mix.dryGain, now, ramp);
     setParamSmooth(paMasterGain.gain, mix.paGain, now, ramp);
 

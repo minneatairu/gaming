@@ -60,7 +60,7 @@ export function createPowerCycle(setBlackout, playCue, random = Math.random, war
 
 export function createPowerAudio(ctx, track, onPlayback = () => {}) {
   const clips = {};
-  let active;
+  let active, waiting = 0;
   for (const state of ['off', 'on']) {
     fetch('/episode-one/nepa-' + state + '.mp3')
       .then(response => {
@@ -72,8 +72,10 @@ export function createPowerAudio(ctx, track, onPlayback = () => {}) {
       .catch(error => console.warn('Could not load NEPA ' + state, error));
   }
   // lead leaves room for the radio to tune in before the crowd is heard.
-  const play = (state, output, lead = 0) => {
+  // wait holds the whole thing back, so neighbours react to the bang or the light instead of talking over it.
+  const play = (state, output, lead = 0, wait = 0) => {
     play.stop();
+    if (wait > 0) { waiting = setTimeout(() => play(state, output, lead), wait * 1000); return; }
     if (!output || !clips[state] || ctx.state !== 'running') return;
     const source = track(ctx.createBufferSource());
     source.buffer = clips[state];
@@ -90,6 +92,7 @@ export function createPowerAudio(ctx, track, onPlayback = () => {}) {
     onPlayback({ state, playing: true, analyser, duration: source.buffer.duration + lead });
   };
   play.stop = () => {
+    clearTimeout(waiting);
     if (!active) return;
     try { active.stop(); active.disconnect(); } catch {}
     active = null;

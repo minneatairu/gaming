@@ -77,7 +77,7 @@ test('browsers without the needed Web Audio nodes keep the plain voice', () => {
   assert.equal(createRadioTone({}), null);
 });
 
-test('background static runs through gameplay and stops for blackouts and pauses', t => {
+test('background static runs through gameplay and blackouts, and stops for pauses', t => {
   t.mock.timers.enable({ apis: ['setTimeout'] });
   const ctx = fakeContext();
   const tone = createRadioTone(ctx, { random: seeded() });
@@ -87,7 +87,8 @@ test('background static runs through gameplay and stops for blackouts and pauses
   tone.stop({ signOff: true });
   t.mock.timers.tick(2000);
   assert.ok(ctx.live.size > 0, 'still on after an announcement');
-  assert.equal(quietAfter(0, true, false), true, 'a blackout gives a break');
+  assert.equal(quietAfter(0, true, true), false, 'the bed holds the street together in a blackout');
+  assert.equal(quietAfter(0, true, false), true, 'but not while paused in one');
   tone.tuneIn();
   assert.equal(ctx.live.size, 0, 'nothing connects without power');
   assert.equal(quietAfter(1, false, true), false, 'back with the power');

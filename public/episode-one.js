@@ -21,11 +21,11 @@ import { createCharacterContacts } from '/episode-one/character-contacts.js?v=se
 import { createCupidEncirclement } from '/episode-one/cupid-encirclement.js?v=close-ring-v1';
 import { createCupidEncirclementAudio } from '/episode-one/cupid-encirclement-audio.js?v=story-radio-v1';
 import { createStoryRadio } from '/episode-one/story-radio.js?v=nearer-radio-v1';
-import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js?v=street-power-v1';
-import { createPowerSounds } from '/episode-one/power-audio.js?v=street-power-v1';
-import { createStreetAudio } from '/episode-one/street-audio.js?v=living-light-v1';
-import { publishRestitutionPaPose } from '/episode-one/restitution-pa-audio.js?v=radio-static-v1';
-import { createIgunStreet } from '/episode-one/igun-street.js?v=street-power-v1';
+import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js?v=generators-v1';
+import { createPowerSounds } from '/episode-one/power-audio.js?v=generators-v1';
+import { createStreetAudio } from '/episode-one/street-audio.js?v=generators-v1';
+import { publishRestitutionPaPose } from '/episode-one/restitution-pa-audio.js?v=generators-v1';
+import { createIgunStreet } from '/episode-one/igun-street.js?v=generators-v1';
 import { attachMinimapCartography, computeWaypointEdgeIndicator } from '/episode-one/minimap-cartography.js?v=expanded-spaces-v1';
 import { createTacticalMap } from '/episode-one/tactical-map.js?v=bronze-circles-v1';
 import { createHeelClick } from '/episode-one/heel-click.js?v=surface-foley-v1';
@@ -1734,7 +1734,6 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
         function restitutionPaAudible() {
             return sceneEntry.isConnected &&
                 sceneEntry.getAttribute('aria-hidden') !== 'true' &&
-                !streetBlackout &&
                 !gameOver &&
                 !isPaused &&
                 !document.hidden &&
@@ -1763,9 +1762,10 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
                 _paListenerForward.x = 0;
                 _paListenerForward.z = -1;
             }
-            const active = restitutionPaActive = !forceInactive && restitutionPaAudible();
+            const staticOn = restitutionPaActive = !forceInactive && restitutionPaAudible();
             publishRestitutionPaPose({
-                active,
+                active: staticOn && !streetBlackout,
+                staticOn,
                 blackout: streetBlackout,
                 scale: street.scale,
                 listenerPos: _paListenerPos,
@@ -1807,7 +1807,8 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
                 if (state === 'off') behaviorCoach.onPowerOutage();
             }
             // Neighbours down the street, not beside Venus.
-            playPowerAudio?.(state, settings.streetSound && globalVolume ? storyRadio.input('nepa') : null, settings.oldRadio ? 0.3 : 0);
+            playPowerAudio?.(state, settings.streetSound && globalVolume ? storyRadio.input('nepa') : null, settings.oldRadio ? 0.3 : 0,
+                settings.reduced ? 0 : state === 'off' ? 1 : 0.7);
         }, Math.random, () => street.powerWarning(settings.reduced));
         // Initialize with power on before the intro; only active gameplay advances the outage schedule.
         advancePower(0);

@@ -12,7 +12,8 @@ import { createSignLight, letterTotals, PATCHES, ROWS as SIGN_ROWS, signLight, s
 import { CURTAIN_SPANS, CURTAIN_STYLES, curtainQuads, curtainWear, swingCurtain } from './keke-curtains.js?v=straight-curtains-v1';
 import { createLivingLamps, lampRuns, shadeColor } from './living-lamps.js?v=street-power-v1';
 import { arcLight, createPowerGrid, createSparks, gridUniforms, pickTransformer } from './power-grid.js?v=street-power-v1';
-import { BULB_BINS, bulbLight, bulbShader, bulbSwing, bulbTable, hangBulb, roomShader, swing, wallGlobe, wallLampLight } from './room-light.js?v=clinic-lamp-v1';
+import { buildGenerator, createGenerators, generatorUniforms, MAX_GENERATORS } from './generators.js?v=generators-v1';
+import { BULB_BINS, bulbLight, bulbShader, bulbSwing, bulbTable, hangBulb, roomShader, swing, wallGlobe, wallLampLight } from './room-light.js?v=generators-v1';
 import { createGlare, GLARE_SIZE, paintGlare, roadStreaks } from './glare.js?v=real-lamps-v1';
 import { ARCH_END, ARCH_START, CANOPY_BACK, CANOPY_FRONT, canopyArc, canopyHem, canopySection, canopySide } from './keke-canopy.js?v=keke-canopy-v1';
 import {
@@ -169,14 +170,14 @@ ${bulbSwing}vec3 v=deformed-pivot,N=norm;v=vec3(v.x,v.y*spin.x-v.z*spin.y,v.y*sp
   const fs =
     header +
     vary +
-    `uniform vec4 curtainWear;${gridUniforms}uniform float lampMood,car,gloss,refl,fog,brake,tiles,windTime,beamClip;uniform vec3 tint,floorLight,floorDark;uniform vec2 yaw,view,pitch,focal;uniform float aerialGround,floorFinish;uniform vec2 renderSize;uniform vec4 lamps[${N}],directions[${N}];uniform vec4 tickerInfo;uniform vec2 tickerBorder;uniform vec4 wallLamp;uniform sampler2D image,environment,weatherMap,plaidMap;uniform int mode;uniform vec4 bodyWear,wheelArches,wounds[5];uniform vec3 paintTint,vanity;uniform sampler2D vanityMap,bulbMap;${signUniforms}// Rotate the checker grid 15 degrees relative to the street, including reflected tiles.
+    `uniform vec4 curtainWear;${gridUniforms}${generatorUniforms}uniform float lampMood,car,gloss,refl,fog,brake,tiles,windTime,beamClip;uniform vec3 tint,floorLight,floorDark;uniform vec2 yaw,view,pitch,focal;uniform float aerialGround,floorFinish;uniform vec2 renderSize;uniform vec4 lamps[${N}],directions[${N}];uniform vec4 tickerInfo;uniform vec2 tickerBorder;uniform vec4 wallLamp;uniform sampler2D image,environment,weatherMap,plaidMap;uniform int mode;uniform vec4 bodyWear,wheelArches,wounds[5];uniform vec3 paintTint,vanity;uniform sampler2D vanityMap,bulbMap;${signUniforms}// Rotate the checker grid 15 degrees relative to the street, including reflected tiles.
 vec2 tileAxes(vec2 q){return vec2(0.965925826*q.x+0.258819045*q.y,-0.258819045*q.x+0.965925826*q.y);}
 // Night away from the lamps: deep blue, a little brighter from above, with moonlight from one
 // side so opposite faces never match. With the power out, eyes adjust and it lifts slightly.
 vec3 nightFill(vec3 N){return (vec3(.100,.114,.172)+vec3(.265,.275,.375)*(amb+.30*blackout))*(.70+.30*N.y)+vec3(.060,.085,.145)*max(dot(N,vec3(-.52,.60,-.61)),0.);}
 vec3 reflectWorld(vec3 R){float side=R.x>0.?1.:-1.,t=1000.,g=1000.;if(abs(R.x)>.001)t=(side*7.26-p.x)/R.x;if(R.y<-.001)g=(-.015-p.y)/R.y;if(t<0.)t=1000.;if(g<0.)g=1000.;vec3 e=vec3(.012,.018,.028);if(g<t&&g<100.){vec3 q=p+R*g;e=mix(floorLight*vec3(.51,.4851769912,.4423469388),floorDark*vec3(.8925,.8925,.95625),mod(dot(floor(tileAxes(q.xz)/max(tiles,.001)),vec2(1.)),2.));}else if(t<100.){vec3 q=p+R*t;float b=side>0.?.5:0.;if(q.y>0.&&q.y<8.)e=texture2D(environment,vec2(clamp((q.z+28.)/176.,0.,1.),clamp(b+(1.-q.y/8.)*.5,b+.003,b+.497))).rgb;}return e*(.20+.68*amb+.16*street)*exp(-min(t,g)*.009);}void main(){
 if(mode==7){gl_FragColor=vec4(0.);return;}
-feed(p);vec3 surface=p;float surfaceDepth=depth;vec3 base=c.rgb;float groundHorizon=1.;
+feed(p);feedBulbs(p);vec3 surface=p;float surfaceDepth=depth;vec3 base=c.rgb;float groundHorizon=1.;
 if(mode==14){
  vec3 cloth=texture2D(image,uv).rgb;
  float worn=curtainWear.x,seed=curtainWear.y+(localPos.x>0.?.37:0.),span=curtainWear.w;
@@ -352,7 +353,7 @@ if(mode==5){vec2 q=uv*2.-1.;float a=c.r>.5?pow(max(0.,1.-dot(q,q)),1.65):(1.-smo
  float shine=c.a*(core*.58+veil*.34)*run*wet*(.80+.4*fine.r)*(.25+.75*graze)*vis;
  gl_FragColor=vec4(min(c.rgb+vec3(.25)*core*c.a,vec3(1.))*shine,0.);return;
 }if(mode==17){
- if(street<=.001)discard;
+ if(bulbPower<=.001)discard;
  vec2 q=uv*2.-1.;
  float r2=dot(q,q);
  if(r2>=1.)discard;
@@ -363,10 +364,11 @@ if(mode==5){vec2 q=uv*2.-1.;float a=c.r>.5?pow(max(0.,1.-dot(q,q)),1.65):(1.-smo
  float downCos=max(toLamp.y,0.);
  bool isNeon=c.a<.55;
  bool isStall=!isNeon&&c.a<.80;
+ float fed=isStall?bulbPower:street;
  float core=pow(downCos,isNeon?2.2:isStall?3.4:4.4);
  float spill=pow(downCos,isNeon?1.15:isStall?1.65:2.0);
  float falloff=(isNeon?17.5/(dd+3.0):isStall?11.5/(dd+2.0):48./(dd+5.8))*env;
- float pool=(core*(isNeon?1.75:isStall?1.35:1.75)+spill*(isNeon?.95:isStall?.52:.62))*falloff*c.a*street;
+ float pool=(core*(isNeon?1.75:isStall?1.35:1.75)+spill*(isNeon?.95:isStall?.52:.62))*falloff*c.a*fed;
  float edge=max(abs(surface.x)/92.,max((surface.z-151.)/64.,(-30.-surface.z)/64.));
  float perim=1.-smoothstep(.76,1.36,edge);
  vec2 gCell=floor(tileAxes(surface.xz)/max(tiles,.001));
@@ -377,7 +379,7 @@ if(mode==5){vec2 q=uv*2.-1.;float a=c.r>.5?pow(max(0.,1.-dot(q,q)),1.65):(1.-smo
  vec3 Vg=normalize(eye-surface);
  vec3 H=normalize(toLamp+Vg);
  float specMicro=.62+.58*grainTex.r;
- float sheen=pow(max(H.y,0.),isNeon?14.:isStall?12.:16.)*(core*.90+spill*.46)*falloff*c.a*street*specMicro;
+ float sheen=pow(max(H.y,0.),isNeon?14.:isStall?12.:16.)*(core*.90+spill*.46)*falloff*c.a*fed*specMicro;
  vec3 neon=isNeon?signTint(vec3(n.xy,surface.z)):c.rgb;
  vec3 poolCol=isNeon?mix(neon,mix(neon,vec3(1.),.20),clamp(core*.85,0.,1.)):mix(c.rgb,vec3(1.,.92,.68),clamp(core*1.05,0.,1.));
  vec3 lit=poolCol*(roadAlbedo*roadGrain*.82+vec3(isNeon?.075:.06))*pool+poolCol*sheen*(isNeon?.38:.34);
@@ -706,6 +708,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     'grid',
     'gridPace',
     'arc',
+    'generators',
     'car',
     'gloss',
     'refl',
@@ -978,12 +981,17 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   }
   // A staged change plays out along the street; anything else, such as a restart, is immediate.
   function setBlackout(value, { staged = false, calm = false } = {}) {
-    if (!staged) powerGrid.set(!value);
+    if (!staged) {
+      powerGrid.set(!value);
+      if (value) generators.outage(calm, true); else generators.restore();
+    }
     if (nepa !== value) {
       nepa = value;
       if (staged) {
         blown = nepa ? pickTransformer(transformers, cam) ?? blown : blown;
         powerGrid.set(!nepa, blown?.[2] ?? cam.z, calm);
+        if (nepa) generators.outage(calm);
+        else generators.restore(unit => powerGrid.waits([unit.x, unit.stallZ]));
         if (nepa && blown && !calm) {
           sparks.burst(blown);
           const x = blown[0] - cam.x, z = blown[2] - cam.z, distance = Math.hypot(x, z);
@@ -999,12 +1007,12 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   function powerAt(point) {
     const x = point.x / scale, z = entranceZ - point.z / scale;
     const near = sparks.place && sparks.flash > 0 ? sparks.flash * Math.max(0, 1 - Math.hypot(x - sparks.place[0], z - sparks.place[2]) / 32) : 0;
-    return { level: powerGrid.supply(x, z), flash: near };
+    return { level: Math.max(powerGrid.supply(x, z), generators.at(x, z)), flash: near };
   }
   const takePowerSounds = () => [...powerSounds.splice(0), ...powerGrid.takeEvents()];
   function updateAudio(engine, options, level = 1) {
     audio = engine;
-    audio?.update({traffic: traffic.filter(vehicle => !vehicle.extractionBike).concat(rearParking.filter(vehicle => vehicle.v > 0)), cam, nepa, street: settings.street, lamps, stallLights, clock,
+    audio?.update({traffic: traffic.filter(vehicle => !vehicle.extractionBike).concat(rearParking.filter(vehicle => vehicle.v > 0)), cam, nepa, street: settings.street, lamps, stallLights, generators: generators.units, clock,
       volume: level * options.horns / 100, ambience: level * options.ambience / 100, activity});
   }
   const ground = mesh(),
@@ -1021,7 +1029,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     stalls = [],
     cables = [];
   const transformers = [], powerSounds = [], sparks = createSparks();
-  let powerGrid = createPowerGrid(), blown = null;
+  let powerGrid = createPowerGrid(), blown = null, generators = createGenerators([]);
   let seed = 2666;
   function random() {
     seed = (1664525 * seed + 1013904223) >>> 0;
@@ -3759,6 +3767,39 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       placePlasticChairs(side * setback, stall.z + offset, yaw, count, (seed >>> 16) % 3, condition);
     }
   }
+  // Tiny generators stand just outside the posts of a few stalls, clear of the chairs, with a lead up
+  // to the stall's bulb. Stalls that carry a sign are bright enough already.
+  const generatorPlaces = [];
+  for (const side of [-1, 1]) {
+    const free = stalls.map((stall, bulb) => ({ stall, bulb }))
+      .filter(({ stall }) => stall.side === side && stall.kind !== 'collapsed' && stall.z > 8 && !neonSigns.some(sign => sign.stall === stall))
+      .sort((a, b) => a.stall.z - b.stall.z);
+    const wanted = MAX_GENERATORS / 2, before = generatorPlaces.length;
+    for (let k = 0; k < free.length && generatorPlaces.length - before < wanted; k++) {
+      // Spread along the street: skip a stall while there are enough left to choose from.
+      if (free.length - k > wanted - (generatorPlaces.length - before) && (k + (side > 0 ? 1 : 0)) % 2) continue;
+      const { stall, bulb } = free[k], x = side * 6.52;
+      const spot = [1, -1].map(way => ({ way, z: stall.z + way * (stall.w * .48 + .46) })).find(({ z }) =>
+        !streetPropBoxes.some(b => x + .4 > b[0] && x - .4 < b[3] && z + .4 > b[2] && z - .4 < b[5]) &&
+        !stalls.some(other => other.posts.some(([foot]) => Math.hypot(foot[0] - x, foot[2] - z) < .38)) &&
+        !poleStations.some(pole => Math.hypot(side * 7 - x, pole - z) < .62) &&
+        !houses.some(h => Math.abs(h.x - x) < h.w / 2 + .3 && Math.abs(h.z - z) < h.d / 2 + .2));
+      if (!spot) continue;
+      const { way, z } = spot, yaw = -side * PI / 2;
+      generatorPlaces.push({ x, z, y: .2, side, way, stallZ: stall.z, bulb, yaw, exhaust: [x + side * .125, .19, z + way * .24] });
+      streetPropBoxes.push([x - .15, 0, z - .24, x + .15, .45, z + .24]);
+      const post = stall.posts.reduce((best, p) => Math.hypot(p[0][0] - x, p[0][2] - z) < Math.hypot(best[0][0] - x, best[0][2] - z) ? p : best);
+      const [foot, top] = post, bulbAt = stallLights[bulb], out = way * .075;
+      const lead = [[x - side * .1, .12, z - way * .1], [x - side * .16, .012, z - way * .2], [foot[0], .012, foot[2] + out], [foot[0], .06, foot[2] + out], [top[0], top[1] - .08, top[2] + out]];
+      for (let i = 1; i <= 6; i++) {
+        const t = i / 6;
+        lead.push([top[0] + (bulbAt[0] - top[0]) * t, top[1] - .08 + (bulbAt[1] + .12 - top[1] + .08) * t - .16 * Math.sin(PI * t), top[2] + out + (bulbAt[2] - top[2] - out) * t]);
+      }
+      for (let i = 1; i < lead.length; i++) rod(lead[i - 1], lead[i], .009, '#1a1c1e', data, 5);
+    }
+  }
+  generators = createGenerators(generatorPlaces);
+  const generatorMeshes = ['#a8321f', '#1f4f8c', '#c28a1c'].map(paint => mesh(buildGenerator({ face, rod, shade }, paint, [])));
   if (shouldYield()) yield;
   const world = yield* meshAsync(data);
   data = [];
@@ -4391,8 +4432,8 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       }
     occupiedWindows.push({ m: mesh(out), side, p: [x - side * 0.13, y + hh * 0.58, z], phase, period, duty, backup, tv });
   }
-  function windowActive(w, t, blackout) {
-    return activity && (!blackout || w.backup) && (t + w.phase) % w.period < w.period * w.duty;
+  function windowActive(w, t, blackout, generated = 0) {
+    return activity && (!blackout || w.backup || generated > .2) && (t + w.phase) % w.period < w.period * w.duty;
   }
   let habitationTime = 0;
 
@@ -4716,7 +4757,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   function windowTrim(points, r = 0.016) {
     trimPath([...points, points[0]], r, '#171b1c');
   }
-  // Small round side mirrors: a domed satin black shell, a chrome rim and slightly convex glass.
+  // Small round side mirrors: a domed shell in the vehicle's own paint, a chrome rim and slightly convex glass.
   // Built apart from the bodywork so its curves never bend them and its roof outline never
   // includes them.
   const MIRROR_YAW = 0.16;
@@ -4752,7 +4793,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       last = ring;
     }
   }
-  function* sideMirrors(type) {
+  function* sideMirrors(type, paint) {
     const out = [], count = 24, { x, y, z, radius, depth, neck } = SIDE_MIRRORS[type];
     for (const s of [-1, 1]) {
       const yaw = -s * MIRROR_YAW;
@@ -4768,7 +4809,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
         }
       };
       const plain = () => [0.5, 0.5];
-      turn([[0, -1], [0.42, -0.92], [0.78, -0.66], [0.98, -0.24], [1, 0]], '#1b1e20', 6);
+      turn([[0, -1], [0.42, -0.92], [0.78, -0.66], [0.98, -0.24], [1, 0]], paint, 4);
       turn([[1, 0], [0.97, 0.16], [0.89, 0.16]], CHROME, 21, plain);
       turn([[0.89, 0.16], [0.89, 0.09]], '#9ea8ab', 6);
       // Texture coordinates above one mark the glass as the part that can show Venus.
@@ -5710,7 +5751,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     let curved = yield* curvedBody(data, 'bus');
     for (let i = 6; i < curved.length; i += 12) if (curved[i] === 5) curved[i] = 19;
     vehicleProfiles.bus ??= createHeightProfile([curved]);
-    append(curved, yield* sideMirrors('bus'));
+    append(curved, yield* sideMirrors('bus', c));
     let m = yield* meshAsync(curved);
     data = [];
     if (shouldYield()) yield;
@@ -6115,7 +6156,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     plateHolder('keke');
     const curved = yield* curvedBody(data, 'keke');
     vehicleProfiles.keke ??= createHeightProfile([curved]);
-    append(curved, yield* sideMirrors('keke'));
+    append(curved, yield* sideMirrors('keke', c));
     let m = yield* meshAsync(curved);
     data = [];
     if (shouldYield()) yield;
@@ -8558,7 +8599,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     const feed = ([x, , z]) => settings.street * powerGrid.supply(x, z), vehicleLight = settings.vehicle;
     for (const w of occupiedWindows) {
       const out = powerGrid.at(w.p[0], w.p[2]) < .5;
-      if (windowActive(w, habitationTime, out))
+      if (windowActive(w, habitationTime, out, generators.at(w.p[0], w.p[2])))
         a.push({
           p: w.p,
           k: 1,
@@ -8569,9 +8610,12 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
           r: 0.1,
         });
     }
+    for (const p of warmLights) {
+      const w = Math.max(feed(p), settings.street * generators.at(p[0], p[2])) * p.dim;
+      if (w > 0 || !powerGrid.dark) a.push({ id: `stall${p[0]},${p[2]}`, p: [p[0] + p.sway[0], p[1], p[2] + p.sway[1]], k: 1, w, d: [0, 0], c: [1, 0.84, 0.50], r: 0.44 });
+    }
     if (!powerGrid.dark) {
       for (const p of lamps) a.push({ id: `lamp${p[0]},${p[2]}`, p, k: 0, w: feed(p) * p.power, power: p.power, d: [-Math.sign(p[0]), 0], c: shadeColor(p, [1, 0.80, 0.44]), r: 0.68 });
-      for (const p of warmLights) a.push({ id: `stall${p[0]},${p[2]}`, p: [p[0] + p.sway[0], p[1], p[2] + p.sway[1]], k: 1, w: feed(p) * p.dim, d: [0, 0], c: [1, 0.84, 0.50], r: 0.44 });
       for (const sign of neonSigns) {
         const { spec, side, front, z, bottom, top, points } = sign;
         const y = (bottom + top) / 2;
@@ -8631,7 +8675,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   const TAILPIPES = { bus: [.555, .327, 1.99], keke: [.38, .345, 1.09] };
   function drawExhaust(visible, dt) {
     const near = visible.filter(v => Math.hypot(v.x - cam.x, v.z - cam.z) < 28);
-    const puffs = [...vehicleMotion.smoke(near, Math.min(dt, .1), v => local(TAILPIPES[v.type], v)), ...sparks.smoke.filter(p => p.age > 0)];
+    const puffs = [...vehicleMotion.smoke(near, Math.min(dt, .1), v => local(TAILPIPES[v.type], v)), ...sparks.smoke.filter(p => p.age > 0), ...generators.puffs.filter(p => Math.hypot(p.x - cam.x, p.z - cam.z) < 28)];
     if (!puffs.length) return;
     const out = [];
     const right = [Math.cos(cam.yaw), 0, -Math.sin(cam.yaw)];
@@ -8683,6 +8727,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       gl.uniform1f(U[k], v);
     const supply = powerGrid.uniforms;
     gl.uniform4fv(U.grid, supply.grid);
+    gl.uniform4fv(U.generators, generators.uniforms);
     gl.uniform4fv(U.gridPace, supply.gridPace);
     gl.uniform4f(U.arc, ...(sparks.place || [0, 0, 0]), sparks.flash > .004 ? sparks.flash : 0);
     signLights.update(habitationTime, Math.min(curtainDelta, .1));
@@ -8782,6 +8827,10 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     if (!powerGrid.dark && settings.street > 0.01) {
       gl.blendFunc(gl.ONE, gl.ONE);
       drawLampLight(streetLightPools, 17, 6);
+    } else if (generators.lit && settings.street > 0.01) {
+      // Only the ground under the stalls that have a generator running.
+      gl.blendFunc(gl.ONE, gl.ONE);
+      for (const unit of generators.units) if (unit.power > .001) draw(streetLightPools, 17, null, (lamps.length + unit.bulb) * 6, 6);
     }
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     draw(streetShadows, 5);
@@ -8838,9 +8887,16 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     }
     {
       for (const w of occupiedWindows)
-        if (windowActive(w, habitationTime, powerGrid.at(w.p[0], w.p[2]) < .5) && Math.abs(w.p[2] - cam.z) < 100) draw(w.m, 23);
+        if (windowActive(w, habitationTime, powerGrid.at(w.p[0], w.p[2]) < .5, generators.at(w.p[0], w.p[2])) && Math.abs(w.p[2] - cam.z) < 100) draw(w.m, 23);
     }
     draw(humpMesh);
+    for (const [i, unit] of generators.units.entries()) {
+      if (Math.abs(unit.z - cam.z) > 45) continue;
+      const [sway, hop] = generators.shake(unit, clock);
+      pose(unit.x + sway, unit.z, unit.yaw, 0, [0, 0, 0], 0, 1, hop);
+      draw(generatorMeshes[i % generatorMeshes.length]);
+    }
+    pose();
     draw(titleMesh);
     draw(wire, 8);
     draw(awning, 3, fabricTex);
@@ -10649,6 +10705,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       gl.depthFunc(gl.LEQUAL);
       gl.clearColor(0, 0, 0, transparentSky ? 0 : 1);
       powerGrid.update(dt * environmentalSpeed);
+      generators.update(dt * environmentalSpeed);
       sparks.update(dt * environmentalSpeed);
       livingLamps.update(dt * environmentalSpeed, reduced);
       if (!reduced || animateTicker) habitationTime += dt * environmentalSpeed;
@@ -10819,6 +10876,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     const px = point.x / scale, py = (point.y - groundLevel) / scale, pz = entranceZ - point.z / scale;
     let total = 0, r = 0, g = 0, b = 0;
     const nepa = powerGrid.at(px, pz) < .5, streetLight = settings.street * powerGrid.supply(px, pz), vehicleLight = settings.vehicle;
+    const bulbLevel = settings.street * Math.max(nepa ? 0 : powerGrid.supply(px, pz), generators.at(px, pz));
     if (!nepa && streetLight > 0) {
       for (const p of lamps) {
         const dx = px - p[0], dy = py - p[1], dz = pz - p[2];
@@ -10827,11 +10885,13 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
         const w = streetLight * (p.power ?? 1) * 18 / (dd + 4) * (1 - dd / 110);
         total += w; r += w; g += w * 0.73; b += w * 0.32;
       }
+    }
+    if (bulbLevel > 0) {
       for (const p of warmLights) {
         const dx = px - p[0], dy = py - p[1], dz = pz - p[2];
         const dd = dx * dx + dy * dy + dz * dz;
         if (dd >= 36) continue;
-        const w = streetLight * (p.dim ?? 1) * 6.5 / (dd + 1.5) * (1 - dd / 36);
+        const w = bulbLevel * (p.dim ?? 1) * 6.5 / (dd + 1.5) * (1 - dd / 36);
         total += w; r += w; g += w * 0.83; b += w * 0.48;
       }
       const neonPower = Math.min(streetLight, 1);
