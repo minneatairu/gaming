@@ -49,7 +49,7 @@ const movementKeys = new Map([
   ['KeyD', 'right'], ['ArrowRight', 'right'],
 ]);
 
-export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world, camera, controls, groundLevel, silverEnvMap, createMetalEnvMap, applyRimGlow, applyCastFill, cupidColor, reducedMotion = () => false, allowed, canMove, ownsCamera = () => true, street, roofCargoHeight, jumpBoost, isEncircled = () => false, getThreatContext = null, getAmbientTargets, contacts, onRelocate, status, onTravel, onHeelStrike, onRoofKnock, onLegSwing, onGumSound, onExertion, onGameplayAction, onInputDevice, onTutorialSkip, style, visuals = () => true }) {
+export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world, camera, controls, groundLevel, silverEnvMap, createMetalEnvMap, applyRimGlow, applyCastFill, cupidColor, reducedMotion = () => false, allowed, canMove, ownsCamera = () => true, street, roofCargoHeight, jumpBoost, isEncircled = () => false, getThreatContext = null, getAmbientTargets, getMirror, contacts, onRelocate, status, onTravel, onHeelStrike, onRoofKnock, onLegSwing, onGumSound, onExertion, onGameplayAction, onInputDevice, onTutorialSkip, style, visuals = () => true }) {
   const root = new THREE.Group();
   root.visible = false;
   world.add(root);
@@ -1175,6 +1175,8 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
         guards: threat?.guards ?? [],
         getAmbientTargets: character.variant === 'B' && getAmbientTargets
           ? () => getAmbientTargets(root.position, player.ride) : undefined,
+        mirror: character.variant === 'B' ? getMirror?.() ?? null : null,
+        standing: activeClipMode === 'idle',
         running: player.running,
         seated: seatedGaze,
         encircled: Boolean(threat?.encircled),

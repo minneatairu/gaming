@@ -22,7 +22,7 @@ import { createStoryRadio } from '/episode-one/story-radio.js?v=story-radio-v1';
 import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js?v=story-radio-v1';
 import { createStreetAudio } from '/episode-one/street-audio.js';
 import { publishRestitutionPaPose } from '/episode-one/restitution-pa-audio.js?v=radio-static-v1';
-import { createIgunStreet } from '/episode-one/igun-street.js?v=keke-canopy-v1';
+import { createIgunStreet } from '/episode-one/igun-street.js?v=mirror-reflection-v1';
 import { attachMinimapCartography, computeWaypointEdgeIndicator } from '/episode-one/minimap-cartography.js?v=expanded-spaces-v1';
 import { createTacticalMap } from '/episode-one/tactical-map.js?v=bronze-circles-v1';
 import { createHeelClick } from '/episode-one/heel-click.js?v=surface-foley-v1';
@@ -43,11 +43,12 @@ import { characterShadow } from '/episode-one/character-shadow.js';
 import { createMetalEnvironment, addCupidLighting, applySceneToneMapping, DESKTOP_GROUND_LEVEL } from '/episode-one/scene-look.js?v=soft-shadows-v1';
 import { createIdiaShadowFollow } from '/episode-one/idia-shadow-follow.js?v=venus-shadow-v1';
 import { createPerchShadow } from '/episode-one/perch-shadow.js?v=vehicle-motion-v1';
+import { createVanityMirror } from '/episode-one/vanity-mirror.js?v=mirror-reflection-v1';
 import { createCupidFinishes, finishCupidMesh, chooseCupidColor, chooseOrangeCupidCount } from '/episode-one/cast.js?v=chameleon-cupid-color-v1';
 import { createStylePreview } from '/episode-one/style-preview.js?v=orbit-hint-v1';
 import { createVenusStyle } from '/episode-one/venus-style.js?v=compact-panel-v2';
 import { createPlayerMenu } from '/episode-one/player-menu.js?v=unified-menu-v1';
-import { createIdiaPlayer, MODEL_URL, Q_MODEL_URL } from '/episode-one/idia-player.js?v=no-money-pose-v1';
+import { createIdiaPlayer, MODEL_URL, Q_MODEL_URL } from '/episode-one/idia-player.js?v=mirror-reflection-v1';
 import {
     createIdiaMetalGlints,
     cupidEarringMeshes,
@@ -1351,6 +1352,9 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
         const contactShadowGroup = new THREE.Group();
         contactShadowGroup.renderOrder = 2;
         rotatingWorld.add(contactShadowGroup);
+        const vanityMirror = createVanityMirror({
+            THREE, renderer, scene, street, hidden: [shadowPlane, perchShadow.mesh, contactShadowGroup],
+        });
         const contactShadowTexture = (() => {
             const c = document.createElement('canvas');
             c.width = c.height = 64;
@@ -3113,6 +3117,8 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
                 idiaShadowFollow.offset, idiaPlayer.height);
             updateCharacterContactShadows(shadowCenter ?? null, shadowLight?.opacity ?? shadowPlane.material.opacity);
             const rosterPortrait = sceneRoot.classList.contains('cupid-roster-portrait');
+            vanityMirror.update({ player: idiaPlayer, viewer: camera, delta: shadowFrameDt,
+                enabled: settings.quality !== 'Low' && !rosterPortrait && !introCinematic?.active && !bblCinematic?.active });
             const focused = rosterPortrait;
             const hiddenModels = focused
                 ? guards.filter(guard => guard.id !== activeCupidCardGuardId && guard.model?.visible).map(guard => guard.model)
@@ -3220,6 +3226,10 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
             jumpBoost: () => (encirclement.shouldBoostJump(idiaPlayer?.visibleModel?.position) ? 8.8 : 0),
             isEncircled: () => encirclement.isTrapped(),
             getAmbientTargets: getVenusAmbientTargets,
+            getMirror: () => {
+                const mirror = vanityMirror.current;
+                return mirror && { id: `${mirror.vehicle.plateNumber}:${mirror.side}`, x: mirror.x, y: mirror.y, z: mirror.z };
+            },
             getThreatContext: () => {
                 venusThreatContext.guards = guards;
                 venusThreatContext.encircled = encirclement.isTrapped();
