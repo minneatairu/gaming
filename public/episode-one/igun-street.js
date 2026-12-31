@@ -2,7 +2,8 @@ import { drawIgunPlate, IGUN_BUS_RED, IGUN_PLATE_ASPECT } from './igun-vehicle-s
 import { architectureScale } from './architecture-scale.js?v=expanded-spaces-v1';
 import { placeRearParking } from './rear-parking.js';
 import { createCupidTraffic } from './cupid-traffic.js?v=horn-yield-v1';
-import { createStreetPlayer } from './street-player.js?v=solid-camera-v1';
+import { createStreetPlayer } from './street-player.js?v=surface-sit-v1';
+import { createHeightProfile } from './surface-contact.js?v=surface-sit-v1';
 import { createStreetNavigation } from './street-navigation.js?v=veranda-routing-v1';
 import { selectRandomizedBronzeDisplays, toPickupTuple } from './bronze-display-randomizer.js?v=cardinal-bronzes-v1';
 import {
@@ -4642,6 +4643,8 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     if (shouldYield()) yield;
     return { m, p: [x, y, z], r };
   }
+  // Baked from the finished models, so seats and contacts follow the bodywork that is drawn.
+  const vehicleProfiles = {}, cargoProfiles = [];
   const bw = [],
     kw = [
       yield* wheel(0, 0.31, -0.84, 0.3),
@@ -5271,6 +5274,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     roundedBox(0, 0.83, rear + 0.018, 0.2, 0.055, 0.022, 0.01, '#696b61', 6);
     let curved = yield* curvedBody(data, 'bus');
     for (let i = 6; i < curved.length; i += 12) if (curved[i] === 5) curved[i] = 19;
+    vehicleProfiles.bus ??= createHeightProfile([curved]);
     let m = yield* meshAsync(curved);
     data = [];
     if (shouldYield()) yield;
@@ -5464,6 +5468,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       0.012,
       '#86734F',
     );
+    cargoProfiles[0] = createHeightProfile([data]);
     let a = mesh(yield* smoothVehicle(data));
     data = [];
     rack();
@@ -5487,6 +5492,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       0.013,
       '#AA966F',
     );
+    cargoProfiles[1] = createHeightProfile([data]);
     let b = mesh(yield* smoothVehicle(data));
     data = save;
     if (shouldYield()) yield;
@@ -5922,7 +5928,9 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     for (const side of [-1, 1]) wheelLip(side, .16, .31, -.84, .344, .044, shade(c, .8));
     rod([-0.02, 1.05, -1.045], [0.29, 1.53, -0.805], 0.013, '#202623');
     roundedBox(0, 0.97, -1.04, 0.24, 0.055, 0.06, 0.015, '#353e36', 7);
-    let m = yield* meshAsync(yield* curvedBody(data, 'keke'));
+    const curved = yield* curvedBody(data, 'keke');
+    vehicleProfiles.keke ??= createHeightProfile([curved]);
+    let m = yield* meshAsync(curved);
     data = [];
     if (shouldYield()) yield;
     return { m, wheels: kw, lights };
@@ -9181,6 +9189,13 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       cargoIndex,
       roofCargoHeight,
       vehicleVisualScale: VEHICLE_SCALE,
+      vehicleSurface(v, u, w) {
+        const profile = v.extractionBike ? null : vehicleProfiles[v.type];
+        if (!profile) return null;
+        const x = u / VEHICLE_SCALE, z = w / VEHICLE_SCALE;
+        const load = cargoProfiles[cargoIndex(v)];
+        return Math.max(profile(x, z), load ? load(x, z) : -Infinity) * VEHICLE_SCALE;
+      },
       humpHeight: pedestrianElevation,
       humpVehicleHeight,
       pedClearance,

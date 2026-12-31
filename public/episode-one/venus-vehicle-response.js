@@ -90,15 +90,18 @@ export function createVenusVehicleResponse(THREE, root, character) {
     const fore = spring(channels[0], THREE.MathUtils.clamp(-acceleration * 0.006, -0.075, 0.075) * response, dt, 2.0);
     const side = spring(channels[1], THREE.MathUtils.clamp(-turnRate * signedSpeed * 0.008, -0.085, 0.085) * response, dt, 1.8);
     const bump = spring(channels[2], THREE.MathUtils.clamp(-impact * 0.003, -0.05, 0.05) * response, dt, 2.9);
-    const posture = mode === 'motorcycle' ? 0.48 : mode === 'seated' ? 0.58 : mode === 'squatting' ? 0.7 : 1;
+    const posture = mode === 'motorcycle' ? 0.48 : mode === 'seated' ? 0.72 : mode === 'squatting' ? 0.7 : 1;
     const pitch = fore * posture, roll = side * posture, absorb = bump * posture;
-    add(parts.pelvis, pitch * 0.45 + absorb * 0.4, 0, roll * 0.65);
-    add(parts.spine, pitch * 0.4 - absorb * 0.2, 0, roll * 0.35);
+    // Seated hips stay put on the surface, so her waist takes up the sway instead.
+    const planted = mode === 'seated';
+    if (!planted) add(parts.pelvis, pitch * 0.45 + absorb * 0.4, 0, roll * 0.65);
+    add(parts.spine, pitch * (planted ? 0.85 : 0.4) - absorb * 0.2, 0, roll * (planted ? 1 : 0.35));
     add(parts.upperSpine, pitch * 0.3 - absorb * 0.25, 0, -roll * 0.25);
     add(parts.chest, pitch * 0.25, 0, -roll * 0.35);
     add(parts.leftShoulder, -absorb * 0.35, 0, -roll * 0.22);
     add(parts.rightShoulder, -absorb * 0.35, 0, -roll * 0.22);
     add(parts.neck, -pitch * 0.42 - absorb * 0.25, 0, -roll * 0.3);
+    if (planted) return; // Seated legs are already resting on something.
     const knee = mode === 'standing' || mode === 'squatting' ? 0.34 : 0.16;
     add(parts.leftThigh, absorb * knee, 0, roll * 0.1);
     add(parts.rightThigh, absorb * knee, 0, roll * 0.1);
