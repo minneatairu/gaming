@@ -264,6 +264,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
     return bones;
   }
 
+  let rideLift = 0, ridingFor = 0;
   function emitFootstepAudio(action = 'walk', overrides = {}) {
     const isQuad = character?.variant === 'Q';
     const material = overrides.material ?? motion.surfaceMaterial?.(isQuad) ?? 'ground';
@@ -904,7 +905,11 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
         approachingSeat = false;
       }
     } else if (approachingSeat && seatSearchDelay === 0) seatSearchDelay = .2;
-    const displayFoot = motion.displayFootHeight?.() ?? motion.footHeight();
+    // Her feet, hands and seat ride the roof as the body dips and leans on its springs.
+    const roofLift = player.ride && !motion.airborne && !motion.climbing ? street.bodyLiftAt?.(player.ride, player.x, player.z) ?? 0 : 0;
+    rideLift += (roofLift - rideLift) * (player.ride && ridingFor > .15 ? 1 : 1 - Math.exp(-step * 22));
+    ridingFor = player.ride && !motion.airborne && !motion.climbing ? ridingFor + step : 0;
+    const displayFoot = (motion.displayFootHeight?.() ?? motion.footHeight()) + rideLift;
     root.position.set(player.x * street.scale, groundLevel + displayFoot * street.scale,
       (street.entranceZ - player.z) * street.scale);
     root.rotation.y = Math.PI - player.a;
@@ -1064,7 +1069,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
     alignShoesToGround();
     const worldSurface = sample => sample ? (x, z) => {
       const y = sample(x / street.scale, street.entranceZ - z / street.scale);
-      return Number.isFinite(y) ? groundLevel + y * street.scale : -Infinity;
+      return Number.isFinite(y) ? groundLevel + (y + rideLift) * street.scale : -Infinity;
     } : null;
     if (player.ride && !toggleSeat && !character.jumpPose?.seated) squatPose?.braceOnRoof?.(worldSurface(motion.rideSurface));
     const sittingEdge = chairSeat ?? standingFromChair ?? (availableSeat?.distance <= .12 ? availableSeat : null);
@@ -1098,7 +1103,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
     const flipProgress = motion.flipProgress;
     const flipDirection = motion.flipDirection;
     const roofPointToWorld = point => new THREE.Vector3(
-      point.x * street.scale, groundLevel + point.y * street.scale,
+      point.x * street.scale, groundLevel + (point.y + rideLift) * street.scale,
       (street.entranceZ - point.z) * street.scale,
     );
     let playedKnock = false;
@@ -1597,7 +1602,11 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
     get onStallRoof() { return Boolean(motion.player.stallRoof); },
     get jumping() { return motion.airborne || !!motion.player.ride || !!motion.player.stallRoof || motion.poleClimbing; },
     get footHeight() { return root.position.y; },
-    get shadowSurface() { return root.visible ? motion.shadowSurface : null; },
+    get shadowSurface() {
+      const surface = root.visible ? motion.shadowSurface : null;
+      if (surface && surface.key !== 'street') surface.sway = street.vehicleSway?.(surface.key);
+      return surface;
+    },
     get supportElevation() {
       const support = motion.supportHeightBelow?.();
       return Number.isFinite(support) ? groundLevel + support * street.scale : root.position.y;

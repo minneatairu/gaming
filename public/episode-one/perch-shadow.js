@@ -90,7 +90,10 @@ export function createPerchShadow({ THREE, world, material, scale, entranceZ, gr
       }
       mesh.visible = count > 0;
       mesh.position.set(x * scale, groundLevel + y * scale, (entranceZ - z) * scale);
-      mesh.rotation.y = -a;
+      // Vehicle bodies tilt on their springs, and the shadow has to tilt with the roof.
+      const [lift, pitch, roll] = surface.sway ?? [0, 0, 0];
+      mesh.position.y += lift * scale;
+      mesh.rotation.set(pitch, -a, roll, 'YXZ');
     },
   };
 }

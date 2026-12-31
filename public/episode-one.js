@@ -22,7 +22,7 @@ import { createStoryRadio } from '/episode-one/story-radio.js?v=story-radio-v1';
 import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js?v=story-radio-v1';
 import { createStreetAudio } from '/episode-one/street-audio.js';
 import { publishRestitutionPaPose } from '/episode-one/restitution-pa-audio.js?v=radio-static-v1';
-import { createIgunStreet } from '/episode-one/igun-street.js?v=vehicle-wear-v3';
+import { createIgunStreet } from '/episode-one/igun-street.js?v=vehicle-motion-v1';
 import { attachMinimapCartography, computeWaypointEdgeIndicator } from '/episode-one/minimap-cartography.js?v=expanded-spaces-v1';
 import { createTacticalMap } from '/episode-one/tactical-map.js?v=bronze-circles-v1';
 import { createHeelClick } from '/episode-one/heel-click.js?v=surface-foley-v1';
@@ -42,12 +42,12 @@ import { createCupidDenialCinematic } from '/episode-one/cupid-denial-cinematic.
 import { characterShadow } from '/episode-one/character-shadow.js';
 import { createMetalEnvironment, addCupidLighting, applySceneToneMapping, DESKTOP_GROUND_LEVEL } from '/episode-one/scene-look.js?v=soft-shadows-v1';
 import { createIdiaShadowFollow } from '/episode-one/idia-shadow-follow.js?v=venus-shadow-v1';
-import { createPerchShadow } from '/episode-one/perch-shadow.js?v=venus-shadow-v1';
+import { createPerchShadow } from '/episode-one/perch-shadow.js?v=vehicle-motion-v1';
 import { createCupidFinishes, finishCupidMesh, chooseCupidColor, chooseOrangeCupidCount } from '/episode-one/cast.js?v=chameleon-cupid-color-v1';
 import { createStylePreview } from '/episode-one/style-preview.js?v=orbit-hint-v1';
 import { createVenusStyle } from '/episode-one/venus-style.js?v=compact-panel-v2';
 import { createPlayerMenu } from '/episode-one/player-menu.js?v=unified-menu-v1';
-import { createIdiaPlayer, MODEL_URL, Q_MODEL_URL } from '/episode-one/idia-player.js?v=stride-v1';
+import { createIdiaPlayer, MODEL_URL, Q_MODEL_URL } from '/episode-one/idia-player.js?v=vehicle-motion-v1';
 import {
     createIdiaMetalGlints,
     cupidEarringMeshes,
