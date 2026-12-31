@@ -1,4 +1,4 @@
-import { drawIgunPlate, IGUN_PLATE_ASPECT } from './igun-vehicle-style.js';
+import { drawIgunPlate, IGUN_PLATE_ASPECT } from './igun-vehicle-style.js?v=bolted-plates-v1';
 
 // Procedural motorcycle authored in 3d_motorcycle_rider_bone_seat_inspector.html.
 export const WHEEL_RADIUS = 0.315;

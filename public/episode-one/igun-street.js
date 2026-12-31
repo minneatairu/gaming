@@ -1,4 +1,4 @@
-import { drawIgunPlate, IGUN_BUS_RED, IGUN_PLATE_ASPECT } from './igun-vehicle-style.js';
+import { drawIgunPlate, IGUN_BUS_RED, IGUN_PLATE_ASPECT, IGUN_PLATE_SCREWS } from './igun-vehicle-style.js?v=bolted-plates-v1';
 import { architectureScale } from './architecture-scale.js?v=expanded-spaces-v1';
 import { placeRearParking } from './rear-parking.js';
 import { createCupidTraffic } from './cupid-traffic.js?v=horn-yield-v1';
@@ -5056,6 +5056,28 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       mid = point(0.5, 0.5, -BUS_GLASS_RECESS);
     for (let i = 0; i < inner.length; i++) face([mid, inner[i], inner[(i + 1) % inner.length]], DARK, 5);
   }
+  // The number plates: a steel holder on the bodywork, the plate on that, and a slotted screw
+  // through each corner. Only the plate itself differs between vehicles.
+  const REAR_PLATES = {
+    bus: { width: 0.43, y: 0.66, z: 1.926, body: 1.908 },
+    keke: { width: 0.36, y: 0.63, z: 1.032, body: 1.006 },
+  };
+  function plateHolder(type) {
+    const { width, y, z, body } = REAR_PLATES[type], height = width / IGUN_PLATE_ASPECT;
+    box(0, y - height / 2 - 0.002, (body + z - 0.002) / 2, width + 0.004, height + 0.004, z - 0.002 - body, '#8b9090', 6);
+    const r = width * 0.021, dome = r * 0.55;
+    IGUN_PLATE_SCREWS.forEach(([u, v], n) => {
+      const cx = (0.5 - u) * width, cy = y + (0.5 - v) * height;
+      const ring = (size, lift) => Array.from({ length: 8 }, (_, i) =>
+        [cx + Math.cos(i * PI / 4) * size, cy + Math.sin(i * PI / 4) * size, z + lift]);
+      const foot = ring(r, 0.0005), top = ring(r * 0.66, dome);
+      for (let i = 0; i < 8; i++) face([foot[i], foot[(i + 1) % 8], top[(i + 1) % 8], top[i]], '#7d8181', 6);
+      face(top, '#a3a7a6', 6);
+      const turn = 0.5 + n * 1.3, c = Math.cos(turn), s = Math.sin(turn), slot = (a, b) =>
+        [cx + r * (a * c - b * s), cy + r * (a * s + b * c), z + dome + 0.0006];
+      face([slot(-0.6, -0.13), slot(0.6, -0.13), slot(0.6, 0.13), slot(-0.6, 0.13)], '#1d1f1f', 7);
+    });
+  }
   // Bake exterior fittings into the shared body meshes, including their existing warp.
   const wornSteel = '#666a60', darkSteel = '#343b37', treadRubber = '#282b28';
   function hardwarePath(points, radius, color = wornSteel) {
@@ -5563,6 +5585,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     }
     roundedBox(0, 1.185, rear + 0.014, 0.2, 0.028, 0.03, 0.01, '#aeb4b4', 6);
     roundedBox(0, 0.83, rear + 0.018, 0.2, 0.055, 0.022, 0.01, '#696b61', 6);
+    plateHolder('bus');
     let curved = yield* curvedBody(data, 'bus');
     for (let i = 6; i < curved.length; i += 12) if (curved[i] === 5) curved[i] = 19;
     vehicleProfiles.bus ??= createHeightProfile([curved]);
@@ -5968,6 +5991,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     for (const side of [-1, 1]) wheelLip(side, .16, .31, -.84, .336, .044, shade(c, .8));
     rod([-0.02, 1.05, -1.045], [0.29, 1.53, -0.805], 0.008, '#202623');
     roundedBox(0, 0.975, -1.04, 0.12, 0.03, 0.045, 0.012, '#353e36', 7);
+    plateHolder('keke');
     const curved = yield* curvedBody(data, 'keke');
     vehicleProfiles.keke ??= createHeightProfile([curved]);
     append(curved, yield* sideMirrors('keke'));
@@ -6704,7 +6728,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   const letteringSample = [
     ...sayings,
     ...shortSayings,
-    'IGÙN STREET, 89.7 RESTITUTION FM THE VOICE OF UNCONDITIONAL RESTITUTION ON AIR U-0123456789',
+    'IGÙN STREET, 89.7 RESTITUTION FM THE VOICE OF UNCONDITIONAL RESTITUTION ON AIR 0123456789',
   ].flat().join(' ');
   const waitNextFrame = () => new Promise(resolve => {
     if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => resolve());
@@ -7179,7 +7203,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       remove: false,
       cornering: false,
       pitch: type === 'bus' ? rand(225, 280) : rand(390, 490),
-    }, "plateNumber", { value: `U-${String(plateId).padStart(5, "0")}`, enumerable: true });
+    }, "plateNumber", { value: `${String(plateId).padStart(5, "0")}`, enumerable: true });
   }
   const collectionCurbOffset = 4.35;
   const collectionVehicleType = Math.random() < 0.5 ? 'bus' : 'keke';
@@ -7227,9 +7251,10 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     ['keke', -4.65, 36, -1, 0.38],
     ['keke', 4.65, 14, 1, -0.31],
   ].map((a) => ({ type: a[0], x: a[1], z: a[2], dir: a[3], a: a[4], owner: null }));
+  const plateFace = ({ width, y, z }) => decal(width, width / IGUN_PLATE_ASPECT, y, z);
   const rearPlateMeshes = {
-    bus: decal(0.43, 0.43 / IGUN_PLATE_ASPECT, 0.66, 1.946),
-    keke: decal(0.36, 0.36 / IGUN_PLATE_ASPECT, 0.63, 1.049),
+    bus: plateFace(REAR_PLATES.bus),
+    keke: plateFace(REAR_PLATES.keke),
   };
 
   function plateTexture(number, existingTexture = null) {
@@ -9095,7 +9120,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     length: spot.type === 'bus' ? 4.15 : 2.45,
     scenery: true, lightsOff: true, travel: 0, v: 0, wait: 0, cooldown: 0,
     serviceLane: spot.x < 0 ? -17.4 : 20, pitch: 250,
-    plateNumber: `U-${String(100 + index).padStart(5, '0')}`,
+    plateNumber: `${String(100 + index).padStart(5, '0')}`,
   }));
   for (const vehicle of rearParking) {
     if (shouldYield()) yield;

@@ -11,3 +11,13 @@ test('the bus rear lettering is placed from the glass, so moving the pane cannot
   assert.equal(street.match(/-BUS_GLASS_RECESS\)/g).length, 2, 'the pane itself uses the recess');
   assert.ok(z > rear - recess + .003 && z < rear, 'just outside the glass and still inside the frame');
 });
+
+test('number plates sit on a holder on the bodywork, not in mid-air', () => {
+  const plates = new Function(`return ${street.match(/const REAR_PLATES = (\{[\s\S]*?\n  \});/)[1]}`)();
+  for (const [type, rear] of [['bus', 1.91], ['keke', 1.01]]) {
+    assert.ok(plates[type].body < rear, `${type}: the holder starts inside the body`);
+    assert.ok(plates[type].z > rear && plates[type].z - rear < .03, `${type}: the plate lies close to it`);
+    assert.match(street, new RegExp(`plateHolder\\('${type}'\\)`));
+  }
+  assert.doesNotMatch(street, /U-\$\{/);
+});
