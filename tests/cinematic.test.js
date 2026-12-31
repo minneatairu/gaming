@@ -921,8 +921,8 @@ test('Chapter I digital clock and completion results display cinematically over 
   assert.match(css, /\.title-screen-meta\s*\{[^}]*inset:\s*auto\s+max\(16px,\s*env\(safe-area-inset-right\)\)\s+max\(18px,\s*env\(safe-area-inset-bottom\)\)\s+max\(16px,\s*env\(safe-area-inset-left\)\);/s);
   assert.match(css, /\.chapter-results-row\s*\{[^}]*border:\s*0;/s);
   assert.doesNotMatch(css, /\.chapter-results-rule\s*\{/);
-  assert.match(css, /\.world-prompt\[data-cinematic-prompt="true"\],\s*\.world-prompt\[data-kind="clinic"\]\s*\{[^}]*font-size:\s*clamp\(1\.2rem/s);
-  assert.match(css, /\.world-prompt\[data-kind="clinic"\]\s+\.world-prompt-key\s*\{[^}]*min-width:\s*38px;[^}]*height:\s*38px;/s);
+  assert.match(css, /\.world-prompt\[data-cinematic-prompt="true"\],\s*\.world-prompt\[data-kind="clinic"\]\s*\{[^}]*font-size:\s*clamp\(1\.38rem/s);
+  assert.match(css, /\.world-prompt\[data-kind="clinic"\]\s+\.world-prompt-key\s*\{[^}]*min-width:\s*42px;[^}]*height:\s*42px;/s);
 });
 
 

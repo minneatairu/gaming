@@ -2967,7 +2967,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
         const dracoLoader = new DRACOLoader();
         dracoLoader.setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.158.0/examples/jsm/libs/draco/');
         loader.setDRACOLoader(dracoLoader);
-        bronzeHead = await loadBronzeHead(THREE, loader, street.chairHeight * 0.56);
+        bronzeHead = await loadBronzeHead(THREE, loader, street.chairHeight * 0.46);
         window.addEventListener('pagehide', () => bronzeHead.dispose(), { once: true });
 
         const orangeCupidUrl = 'https://pub-36e8ee32ae6c4abcbbbdc04c56be492c.r2.dev/cupid-igun.glb';
