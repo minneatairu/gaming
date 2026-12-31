@@ -122,9 +122,10 @@ export function createStreetPlayer({
   const MAX_STEP_UP = 0.44;
   const AIR_STEP_LIP = 0.18;
   const CLIMB_PRESS_GRACE = 0.25;
-  // Leaving an edge without jumping is a slip. How far she drops, or how fast the vehicle
-  // under her was going, decides whether she catches herself or goes down.
-  const SLIP_DROP = 0.9, FALL_DROP = 1.7, FALL_RIDE_SPEED = 2.5, GET_UP_TIME = 1.9, STUMBLE_TIME = 0.5;
+  // Stepping off an edge is a plain drop she lands on her feet. She only goes down when she comes
+  // off the roof of a speeding vehicle without jumping, and not again for a good while after.
+  const FALL_DROP = 1.7, FALL_RIDE_SPEED = 5, FALL_REST = 45, GET_UP_TIME = 1.9, STUMBLE_TIME = 0.5;
+  let fallRest = 0;
   let slip = null, fallen = null, stumble = null, gentleFalls = false;
   let climbPress = 0;
   const PLATFORM_PAD = 0.14;
@@ -210,6 +211,7 @@ export function createStreetPlayer({
     stepSmoothOffset = 0;
     climbPress = 0;
     slip = fallen = stumble = null;
+    fallRest = 0;
     climb = null; poleClimb = null; poleJumpCarry = null; vault = null; roofJump = null; gapJump = null; landingCarry = null; recentRoofSpeed = 0; upgrade = null; flip = null;
     orbitYaw = yaw;
     resetCameraBoom();
@@ -661,9 +663,9 @@ export function createStreetPlayer({
     return bestY;
   }
   function startSlip(foot, ride) {
-    const drop = foot - supportHeightBelow(player.x, player.z, foot);
-    if (drop < SLIP_DROP) return;
-    const carried = ride ? vehicleVelocity(ride) : { vx: 0, vz: 0 };
+    if (!ride || fallRest > 0 || foot - supportHeightBelow(player.x, player.z, foot) < FALL_DROP) return;
+    const carried = vehicleVelocity(ride);
+    if (Math.hypot(carried.vx, carried.vz) < FALL_RIDE_SPEED) return;
     let vx = player.vx + carried.vx, vz = player.vz + carried.vz;
     const speed = Math.hypot(vx, vz), keep = speed > 4.5 ? 4.5 / speed : 1;
     vx *= keep; vz *= keep;
@@ -674,7 +676,6 @@ export function createStreetPlayer({
       from: foot, vx, vz, time: 0, kind, side: toward > 0 ? 'right' : 'left',
       heading: kind === 'sideways' ? player.a + toward - Math.sign(toward) * Math.PI / 2
         : kind === 'backward' ? Math.atan2(-vx, -vz) : speed > .3 ? Math.atan2(vx, vz) : player.a,
-      hard: Math.hypot(carried.vx, carried.vz) > FALL_RIDE_SPEED,
     };
   }
   // Somewhere flat with room for her whole body, lying the way she faces.
@@ -1642,10 +1643,11 @@ export function createStreetPlayer({
         hasDelta: Boolean(previous && dt > 0) });
     }
     height = actorHeight;
+    fallRest = Math.max(0, fallRest - dt);
     if (fallen) {
       // Any press gets her up faster, so she never feels stuck.
       const hurry = held.size > 0 || jumpRequested || mantleRequested;
-      fallen.time += dt * (hurry ? 1.6 : 1);
+      fallen.time += dt * (hurry ? 2 : 1);
       if (fallen.time >= GET_UP_TIME || player.ride || isAirborne()) fallen = null;
       else { held = new Set(); jumpRequested = false; mantleRequested = false; }
     }
@@ -2151,10 +2153,11 @@ export function createStreetPlayer({
     let fall = null;
     if (slip && !isAirborne()) {
       const drop = slip.from - footHeight();
-      const down = !gentleFalls && (drop >= FALL_DROP || slip.hard) && roomToFall();
+      const down = !gentleFalls && drop >= FALL_DROP && roomToFall();
       fall = { full: down, kind: slip.kind, side: slip.side, drop };
+      if (down) fallRest = FALL_REST;
       if (down) fallen = { time: 0, vx: slip.vx, vz: slip.vz, kind: slip.kind, side: slip.side };
-      else if (!p.ride && drop >= SLIP_DROP) stumble = { time: 0, vx: slip.vx, vz: slip.vz };
+      else if (!p.ride && drop >= FALL_DROP) stumble = { time: 0, vx: slip.vx, vz: slip.vz };
       slip = null;
     }
     const surface = p.ride ? vehicleMotion.get(p.ride) : null;

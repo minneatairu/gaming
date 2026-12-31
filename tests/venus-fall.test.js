@@ -36,45 +36,58 @@ function walkOff(roofHeight, { jump = false, gentle = false, options, speed = 0 
   return { m, fall: result.fall, slipped };
 }
 
-test('walking off a high roof is a fall, and a jump never is', () => {
-  const walked = walkOff(2.4);
-  assert.ok(walked.slipped && walked.fall?.full && walked.m.fallen);
-  const jumped = walkOff(2.4, { jump: true });
+test('stepping off a parked or slow vehicle is a plain drop, however high', () => {
+  for (const [roof, speed] of [[2.4, 0], [2.4, 4.6], [1.3, 6], [.7, 0]]) {
+    const { m, fall, slipped } = walkOff(roof, { speed });
+    assert.ok(!slipped && !fall && !m.fallen, `${roof} at ${speed}`);
+  }
+});
+
+test('coming off the roof of a speeding vehicle is a fall, and a jump never is', () => {
+  const thrown = walkOff(2.4, { speed: 6 });
+  assert.ok(thrown.slipped && thrown.fall?.full && thrown.m.fallen);
+  const jumped = walkOff(2.4, { speed: 6, jump: true });
   assert.ok(!jumped.slipped && !jumped.fall && !jumped.m.fallen);
 });
 
-test('a lower drop is only a stumble, and a small one is nothing', () => {
-  const medium = walkOff(1.3);
-  assert.equal(medium.fall?.full, false);
-  assert.equal(medium.m.fallen, null);
-  assert.equal(walkOff(.7).fall, null);
-});
-
-test('a fast vehicle throws her even from a low roof', () => {
-  const thrown = walkOff(1.3, { speed: 4 });
-  assert.equal(thrown.fall?.full, true);
+test('she does not fall again soon after', () => {
+  const traffic = [], m = street(traffic);
+  const again = () => {
+    const bus = { type: 'bus', x: m.player.x, z: m.player.z, a: 0, width: 2, length: 5, roofHeight: 2.4 };
+    traffic.splice(0, 1, bus);
+    Object.assign(m.player, { y: 2.7, vy: 0 });
+    const drive = () => { bus.z -= 6 / 60; };
+    for (let i = 0; i < 60; i++) { drive(); step(m); }
+    assert.ok(m.player.ride);
+    for (let i = 0; i < 240; i++) { drive(); const { fall } = step(m, ['right']); if (!m.player.ride && !m.airborne) return Boolean(fall?.full); }
+  };
+  assert.equal(again(), true);
+  for (let i = 0; i < 180; i++) step(m);
+  assert.equal(again(), false);
+  for (let i = 0; i < 60 * 46; i++) step(m);
+  assert.equal(again(), true);
 });
 
 test('she stays down, keeps still, then gets up sooner if the player presses something', () => {
   const time = keys => {
-    const { m } = walkOff(2.4);
+    const { m } = walkOff(2.4, { speed: 6 });
     let frames = 0;
     while (m.fallen && frames < 600) { step(m, keys); frames++; }
     return frames / 60;
   };
   const patient = time([]), eager = time(['forward']);
   assert.ok(patient > 1.5 && patient < 2.1, `${patient}`);
-  assert.ok(eager < patient * .75, `${eager}`);
-  const { m } = walkOff(2.4);
+  assert.ok(eager < 1, `${eager}`);
+  const { m } = walkOff(2.4, { speed: 6 });
   for (let i = 0; i < 40; i++) step(m);
   const { x, z } = m.player;
-  for (let i = 0; i < 20; i++) step(m, ['forward'], true);
+  for (let i = 0; i < 12; i++) step(m, ['forward'], true);
   assert.ok(m.fallen && Math.hypot(m.player.x - x, m.player.z - z) < .02 && !m.airborne);
 });
 
 test('reduced motion and tight spaces give a stumble instead', () => {
-  assert.equal(walkOff(2.4, { gentle: true }).fall.full, false);
-  assert.equal(walkOff(2.4, { options: { clear: x => x < 2 } }).fall.full, false);
+  assert.equal(walkOff(2.4, { speed: 6, gentle: true }).fall.full, false);
+  assert.equal(walkOff(2.4, { speed: 6, options: { clear: x => x < 2 } }).fall.full, false);
 });
 
 test('every fall moves smoothly, ends standing, and never puts a hand or shoe underground', async () => {
