@@ -22,7 +22,7 @@ import { createStreetAudio } from '/episode-one/street-audio.js';
 import { publishRestitutionPaPose } from '/episode-one/restitution-pa-audio.js?v=restitution-pa-v1';
 import { createIgunStreet } from '/episode-one/igun-street.js?v=architecture-clearance-v1';
 import { attachMinimapCartography, computeWaypointEdgeIndicator } from '/episode-one/minimap-cartography.js?v=font-restored-v1';
-import { createTacticalMap } from '/episode-one/tactical-map.js?v=extraction-pointer-v1';
+import { createTacticalMap } from '/episode-one/tactical-map.js?v=bronze-pointers-v1';
 import { createHeelClick } from '/episode-one/heel-click.js?v=surface-foley-v1';
 import { createCastLighting } from '/episode-one/cast-lighting.js';
 import { createPopulation } from '/episode-one/population.js?v=hud-hierarchy-v1';
@@ -35,6 +35,7 @@ import { createExtractionReadiness } from '/episode-one/extraction-readiness.js?
 import { createRB2MovingHandover } from '/episode-one/rb2-moving-handover.js?v=extraction-recovery-v1';
 import { loadBronzeHead } from '/episode-one/bronze-head.js?v=stairs-bronze-pose-v1';
 import { createRB2Proximity } from '/episode-one/rb2-proximity.js?v=bounded-routes-v1';
+import { announcedBronzeTarget } from '/episode-one/announced-bronze-target.js?v=announced-only-v1';
 import { createCupidDenialCinematic } from '/episode-one/cupid-denial-cinematic.js?v=closeup-rotation-v1';
 import { characterShadow } from '/episode-one/character-shadow.js';
 import { createMetalEnvironment, addCupidLighting, applySceneToneMapping, DESKTOP_GROUND_LEVEL } from '/episode-one/scene-look.js?v=revert-char-lighting-v1';
@@ -404,6 +405,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
         let denialTimeExpired = false;
         let auctionLots;
         let auctionChances;
+        let latestAnnouncedBronzeId = null;
         let gameOver = false;
         let bblCinematic;
         let isPaused = false;
@@ -458,6 +460,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
         });
 
         function showAuctionTargets() {
+            latestAnnouncedBronzeId = null;
             const fmEnabled = sceneEntry.dataset.restitutionFm === 'on';
             auctionChances = createAuctionChances(auctionLots, JSON.parse(auctionPanel.dataset.eligibleIds || '[]'), { progressive: fmEnabled });
             const list = targetPanel.querySelector('ol');
@@ -476,6 +479,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
             if (sceneEntry.dataset.restitutionFm !== 'on' || !auctionChances) return;
             const id = event.detail?.id;
             if (!auctionChances.unlock(id)) return;
+            latestAnnouncedBronzeId = id;
             updateFundPickups?.setValidIds?.(auctionChances.unlockedIds());
         });
         function maybeAdvanceAuctionRound() {
@@ -499,6 +503,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
         }
 
         const starredBronzes = createStarredBronzesStore();
+        let bronzeLayerVisible = true;
         let starredLayerVisible = true;
         let gameplayInputMode = 'keyboard';
         let prevMarkPadPressed = false;
@@ -596,6 +601,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
             }
             const claim = auctionChances.collectByCupid(ballId);
             if (claim.kind !== 'cupid-collected') return false;
+            if (latestAnnouncedBronzeId === ballId) latestAnnouncedBronzeId = null;
 
             const removed = updateFundPickups?.removeByCupid?.(ballId, {
                 reduced: settings.reduced, holdForCinematic: Boolean(denialCinematic),
@@ -683,6 +689,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
             const result = auctionChances.select(lot.id);
             if (result.kind === 'ignored') return false;
             if (result.kind === 'collected') {
+                if (latestAnnouncedBronzeId === lot.id) latestAnnouncedBronzeId = null;
                 encirclement?.onItemCollected(guards, lot.id);
                 removeStarredBronzeById(lot.id);
                 const item = targetRows.get(lot.id);
@@ -3901,6 +3908,8 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
         }
         const vehicleMapTracker = document.getElementById('map-vehicle-tracker');
         const vehicleMarkers = new Map();
+        const bronzeMapTracker = document.getElementById('map-bronze-tracker');
+        const bronzeMapMarkers = new Map();
         const starredMapTracker = document.getElementById('map-starred-tracker');
         const starredMapMarkers = new Map();
         const cupidMapTracker = document.getElementById('map-cupid-tracker');
@@ -3958,7 +3967,20 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
                 collector: Boolean(vehicle.collector),
                 extractionBike: Boolean(vehicle.extractionBike),
             }));
-            return { venus, cupids, vehicles, starredBronzes: starredBronzes.list() };
+            return { venus, cupids, vehicles, bronzes: currentBronzesForMap(), starredBronzes: starredBronzes.list() };
+        }
+
+        function currentBronzesForMap() {
+            const targets = updateFundPickups?.getProximityTargets?.() ?? [];
+            return targets.map(target => {
+                const local = street.local(target);
+                return {
+                    id: target.id,
+                    name: auctionLots.find(lot => lot.id === target.id)?.name || 'Benin Bronze',
+                    x: local.x,
+                    z: local.z,
+                };
+            });
         }
 
         const tacticalMap = createTacticalMap({
@@ -3986,6 +4008,10 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
                 }
             },
             onLayerVisibilityChange: nextVisibility => {
+                if (typeof nextVisibility?.bronzes === 'boolean') {
+                    bronzeLayerVisible = nextVisibility.bronzes;
+                    updateBronzeMapMarkers();
+                }
                 if (typeof nextVisibility?.starred === 'boolean') {
                     starredLayerVisible = nextVisibility.starred;
                     updateStarredMapMarkers();
@@ -4213,6 +4239,36 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
             }
         }
 
+        function updateBronzeMapMarkers() {
+            if (!bronzeMapTracker) return;
+            const entries = currentBronzesForMap();
+            const activeIds = new Set(entries.map(entry => entry.id));
+            for (const [id, marker] of bronzeMapMarkers) {
+                if (activeIds.has(id)) continue;
+                marker.remove();
+                bronzeMapMarkers.delete(id);
+            }
+            if (!bronzeLayerVisible) {
+                for (const marker of bronzeMapMarkers.values()) marker.hidden = true;
+                return;
+            }
+            for (const entry of entries) {
+                let marker = bronzeMapMarkers.get(entry.id);
+                if (!marker) {
+                    marker = document.createElement('span');
+                    marker.className = 'episode-map-bronze';
+                    marker.setAttribute('aria-label', entry.name);
+                    bronzeMapTracker.append(marker);
+                    bronzeMapMarkers.set(entry.id, marker);
+                }
+                const { left, top, visible } = minimapCartography.project(entry.x, entry.z, 8);
+                marker.hidden = !visible;
+                if (!visible) continue;
+                marker.style.left = left.toFixed(2) + '%';
+                marker.style.top = top.toFixed(2) + '%';
+            }
+        }
+
         function updateSceneMapPositions(delta = 0, options = {}) {
             const playerModel = idiaPlayer.visibleModel;
             if (playerModel) {
@@ -4225,6 +4281,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
             updateClinicMarker();
             updateRadioMarker();
             updateVehicleMarkers();
+            updateBronzeMapMarkers();
             updateStarredMapMarkers();
             guards.forEach(guard => {
                 const marker = cupidMapMarkers.get(guard.id);
@@ -5433,8 +5490,11 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
             movingHandover?.update(delta);
             for (const departure of departingExtractions) departure.handover?.update(delta);
             if (idiaPlayer.visibleModel && !idiaPlayer.presenting) {
+                const announcedId = sceneEntry.dataset.restitutionFm === 'on'
+                    ? latestAnnouncedBronzeId : auctionPanel?.dataset.currentId;
                 rb2Proximity.update(idiaPlayer.visibleModel.position, idiaPlayer.footHeight,
-                    (updateFundPickups?.getProximityTargets?.() ?? []).filter(item => item.id !== highValueExtraction.snapshot().id));
+                    announcedBronzeTarget(updateFundPickups?.getProximityTargets?.() ?? [], announcedId,
+                        highValueExtraction.snapshot().id));
             }
             contacts.recover(idiaPlayer);
             if (!tutorial.suspended && !exploring && (cupidEntranceSettling || cupidEntranceComplete) && idiaPlayer.visibleModel && !idiaPlayer.presenting) {

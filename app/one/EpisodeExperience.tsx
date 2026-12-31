@@ -67,7 +67,7 @@ export default function EpisodeExperience() {
             <span className="rb2-bars" aria-hidden="true">{Array.from({ length: 12 }, (_, index) => <i key={index} />)}</span>
             <span>RB² Proximity</span>
           </div>
-          <div role="group" id="episode-scene-map" data-tutorial-hud="minimap" title="Open tactical map (M)" aria-label="Top-down map of Igùn Street showing roads, sidewalks, buildings, stalls, entrance arch, Restitution FM, and Quadrupedal Clinic">
+          <div role="group" id="episode-scene-map" data-tutorial-hud="minimap" title="Open tactical map (M)" aria-label="Top-down map of Igùn Street showing roads, sidewalks, buildings, bronzes, stalls, entrance arch, Restitution FM, and Quadrupedal Clinic">
             <canvas id="episode-map-canvas" className="episode-map-canvas" aria-hidden="true" />
             <button type="button" id="episode-map-clinic" aria-label="Go to Quadrupedal Clinic" title="Go to Quadrupedal Clinic" hidden>
               <span className="episode-map-clinic-icon" aria-hidden="true">
@@ -87,6 +87,7 @@ export default function EpisodeExperience() {
               <span className="episode-map-radio-label">Restitution FM</span>
             </button>
             <div id="map-vehicle-tracker" className="episode-map-tracker episode-map-tracker--vehicles" aria-hidden="true" />
+            <div id="map-bronze-tracker" className="episode-map-tracker episode-map-tracker--bronzes" aria-hidden="true" />
             <div id="map-starred-tracker" className="episode-map-tracker episode-map-tracker--starred" aria-hidden="true" />
             <div id="map-walking-tracker" className="episode-map-tracker episode-map-tracker--walking">
               <span id="map-idia-player-marker" className="episode-map-dot idia-player" aria-hidden="true" hidden>
