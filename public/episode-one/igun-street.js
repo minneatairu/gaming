@@ -153,7 +153,7 @@ vec3 v=deformed-pivot,N=norm;v=vec3(v.x,v.y*spin.x-v.z*spin.y,v.y*spin.y+v.z*spi
   const fs =
     header +
     vary +
-    `uniform float amb,street,car,gloss,refl,fog,blackout,brake,tiles,windTime,beamClip;uniform vec3 tint,floorLight,floorDark;uniform vec2 yaw,view,pitch,focal;uniform float aerialGround,floorFinish;uniform vec2 renderSize;uniform vec4 lamps[${N}],directions[${N}];uniform vec4 tickerInfo;uniform float tickerBorder;uniform sampler2D image,environment,weatherMap,plaidMap;uniform int mode;// Rotate the checker grid 15 degrees relative to the street, including reflected tiles.
+    `uniform float amb,street,car,gloss,refl,fog,blackout,brake,tiles,windTime,beamClip;uniform vec3 tint,floorLight,floorDark;uniform vec2 yaw,view,pitch,focal;uniform float aerialGround,floorFinish;uniform vec2 renderSize;uniform vec4 lamps[${N}],directions[${N}];uniform vec4 tickerInfo;uniform float tickerBorder;uniform sampler2D image,environment,weatherMap,plaidMap;uniform int mode;uniform vec4 bodyWear,wheelArches,wounds[5];uniform vec3 paintTint;// Rotate the checker grid 15 degrees relative to the street, including reflected tiles.
 vec2 tileAxes(vec2 q){return vec2(0.965925826*q.x+0.258819045*q.y,-0.258819045*q.x+0.965925826*q.y);}
 vec3 reflectWorld(vec3 R){float side=R.x>0.?1.:-1.,t=1000.,g=1000.;if(abs(R.x)>.001)t=(side*7.26-p.x)/R.x;if(R.y<-.001)g=(-.015-p.y)/R.y;if(t<0.)t=1000.;if(g<0.)g=1000.;vec3 e=vec3(.012,.018,.028);if(g<t&&g<100.){vec3 q=p+R*g;e=mix(floorLight*vec3(.51,.4851769912,.4423469388),floorDark*vec3(.8925,.8925,.95625),mod(dot(floor(tileAxes(q.xz)/max(tiles,.001)),vec2(1.)),2.));}else if(t<100.){vec3 q=p+R*t;float b=side>0.?.5:0.;if(q.y>0.&&q.y<8.)e=texture2D(environment,vec2(clamp((q.z+28.)/176.,0.,1.),clamp(b+(1.-q.y/8.)*.5,b+.003,b+.497))).rgb;}return e*(.20+.68*amb+.16*street)*exp(-min(t,g)*.009);}void main(){
 if(mode==7){gl_FragColor=vec4(0.);return;}
@@ -402,7 +402,28 @@ if(mode==5){vec2 q=uv*2.-1.;float a=c.r>.5?pow(max(0.,1.-dot(q,q)),1.65):(1.-smo
  vec3 signCol=board+emit/(vec3(1.)+emit*.28);
  gl_FragColor=vec4(min(signCol,vec3(1.))*vis,1.);return;
 }if(mode==12){vec3 normal=normalize(n);vec3 illumination=vec3(.30+.55*amb);for(int i=0;i<${N};i++){vec4 l=lamps[i];if(l.w<=0.||directions[i].z>1.5)continue;vec3 d=l.xyz-surface;float dd=dot(d,d);float facing=max(dot(normal,d)*inversesqrt(max(dd,.001)),0.);illumination+=vec3(1.,.86,.68)*l.w*(.14+.86*facing)*3.2/(dd+3.);}
- vec3 photo=texture2D(image,uv).rgb;gl_FragColor=vec4(photo*min(illumination,vec3(1.0))*vis,1.);return;}if(mode==1||mode==11){vec4 t=texture2D(image,uv);if(t.a<.05)discard;float decalLight=mode==11?mix(.90+.10*amb,.48,blackout):mix(1.,.28,blackout);gl_FragColor=vec4(t.rgb*decalLight*vis,t.a);return;}if(mode==20){vec4 t=texture2D(image,uv);float a=t.a*c.a*vis;if(a<.004)discard;vec3 Vd=normalize(eye-surface),Nd=normalize(n);if(dot(Nd,Vd)<0.)Nd=-Nd;vec3 illum=vec3(.20,.22,.30)+vec3(.58,.58,.64)*amb;vec3 metalSpec=vec3(0.);for(int i=0;i<${N};i++){vec4 l=lamps[i];if(l.w<=0.||directions[i].z>3.5)continue;vec3 dl=l.xyz-surface;float dd=dot(dl,dl);if(dd>225.)continue;vec3 Ld=dl*inversesqrt(max(dd,.001));float nd=max(dot(Nd,Ld),0.);vec3 tc=directions[i].z<1.5?vec3(1.,.76,.42):vec3(1.,.88,.66);float k=l.w*10.5/(dd+3.6)*max(0.,1.-dd/196.);illum+=tc*k*(.22+.78*nd);vec3 Bd=normalize(Ld+Vd);metalSpec+=tc*k*pow(max(dot(Nd,Bd),0.),26.)*nd;}illum=illum/(vec3(1.)+.20*illum);float luma=dot(t.rgb,vec3(.299,.587,.114));float bareMetal=smoothstep(.48,.82,luma);float fresnel=.12+.42*pow(1.-clamp(dot(Nd,Vd),0.,1.),3.);vec3 col=t.rgb*c.rgb*illum+bareMetal*(metalSpec/(vec3(1.)+metalSpec)*.55+vec3(.22,.23,.25)*fresnel*(.45+.55*amb));gl_FragColor=vec4(clamp(col,0.,1.),clamp(a,0.,1.));return;}vec3 V=normalize(eye-surface),nn=normalize(n);if(dot(nn,V)<0.)nn=-nn;vec3 R=reflect(-V,nn),light=vec3(.18,.20,.28)+vec3(.58,.58,.64)*amb,spec=vec3(0.),extra=vec3(0.);bool headLens=c.a>.5&&c.a<1.5;bool tailLens=c.a>=1.5&&c.a<2.5;bool paint=c.a>3.5&&c.a<4.5;bool mirrorGlass=mode==0&&c.a>18.5&&c.a<19.5;bool sideMirror=mode==0&&c.a>20.5&&c.a<21.5;bool glass=(c.a>4.5&&c.a<5.5)||mirrorGlass||sideMirror;bool metal=c.a>5.5&&c.a<6.5;bool rubber=c.a>6.5&&c.a<7.5;bool cloth=c.a>7.5&&c.a<8.5;bool masonry=mode==0&&c.a>8.5&&c.a<9.5;bool agedRoof=mode==0&&c.a>9.5&&c.a<10.5;bool paintedWood=mode==0&&c.a>11.5&&c.a<12.5;bool oldMetal=mode==0&&c.a>12.5&&c.a<13.5;bool raisedLetter=mode==0&&c.a>13.5&&c.a<14.5;bool ghanaBag=mode==0&&c.a>17.5&&c.a<18.5;bool cargo=mode==0&&((c.a>14.5&&c.a<15.5)||ghanaBag);bool architecture=masonry||agedRoof||paintedWood||oldMetal||raisedLetter||mode==3;vec3 archDirect=vec3(0.),archSpec=vec3(0.),paintDirect=vec3(0.),enamelSpec=vec3(0.),carGround=vec3(0.),carRoadSpec=vec3(0.);float ground=1.-smoothstep(.015,.07,surface.y);for(int i=0;i<${N};i++){vec4 l=lamps[i],a=directions[i];if(l.w<=0.)continue;vec3 d=surface-l.xyz;float dd=dot(d,d);bool isHead=a.z>=1.5&&a.z<2.5;if(dd>(isHead?576.:225.))continue;vec3 tc;float k,pool=0.;if(a.z<.5){float downCos=-d.y*inversesqrt(max(dd,.001));float hood=smoothstep(-.04,.34,downCos);tc=vec3(1.,.74,.38);k=l.w*16.5/(dd+4.4)*max(0.,1.-dd/160.)*mix(.24,1.,hood);}else if(a.z<1.5){tc=vec3(1.,.79,.49);k=l.w*7.8/(dd+1.2)*max(0.,1.-dd/32.)*(1.-smoothstep(2.62,3.05,surface.y));}else if(a.z>3.5){float hemi=smoothstep(-.45,.30,dot(d.xz,a.xy)*inversesqrt(max(dot(d.xz,d.xz),.01)));tc=a.z<4.5?vec3(.24,1.,.78):a.z<5.5?vec3(1.,.24,.14):a.z<6.5?vec3(1.,.76,.22):vec3(1.,.32,.74);k=l.w*4.8/(dd+1.4)*max(0.,1.-dd/42.)*(.22+.78*hemi);}
+ vec3 photo=texture2D(image,uv).rgb;gl_FragColor=vec4(photo*min(illumination,vec3(1.0))*vis,1.);return;}if(mode==1||mode==11){vec4 t=texture2D(image,uv);if(t.a<.05)discard;float decalLight=mode==11?mix(.90+.10*amb,.48,blackout):mix(1.,.28,blackout);gl_FragColor=vec4(t.rgb*decalLight*vis,t.a);return;}if(mode==20||mode==21){vec4 t=texture2D(image,uv);float a=t.a*c.a*vis;if(a<.004)discard;vec3 Vd=normalize(eye-surface),Nd=normalize(n);if(mode==21&&dot(Nd,Vd)<=0.)discard;if(dot(Nd,Vd)<0.)Nd=-Nd;vec3 illum=vec3(.20,.22,.30)+vec3(.58,.58,.64)*amb;vec3 metalSpec=vec3(0.);for(int i=0;i<${N};i++){vec4 l=lamps[i];if(l.w<=0.||directions[i].z>3.5)continue;vec3 dl=l.xyz-surface;float dd=dot(dl,dl);if(dd>225.)continue;vec3 Ld=dl*inversesqrt(max(dd,.001));float nd=max(dot(Nd,Ld),0.);vec3 tc=directions[i].z<1.5?vec3(1.,.76,.42):vec3(1.,.88,.66);float k=l.w*10.5/(dd+3.6)*max(0.,1.-dd/196.);illum+=tc*k*(.22+.78*nd);vec3 Bd=normalize(Ld+Vd);metalSpec+=tc*k*pow(max(dot(Nd,Bd),0.),26.)*nd;}illum=illum/(vec3(1.)+.20*illum);float luma=dot(t.rgb,vec3(.299,.587,.114));float bareMetal=mode==20?smoothstep(.48,.82,luma):0.;float fresnel=.12+.42*pow(1.-clamp(dot(Nd,Vd),0.,1.),3.);vec3 col=t.rgb*c.rgb*illum+bareMetal*(metalSpec/(vec3(1.)+metalSpec)*.55+vec3(.22,.23,.25)*fresnel*(.45+.55*amb));gl_FragColor=vec4(clamp(col,0.,1.),clamp(a,0.,1.));return;}vec3 V=normalize(eye-surface),nn=normalize(n);if(dot(nn,V)<0.)nn=-nn;
+// Knocks picked up in traffic. Each wound is a body-local centre and radius: positive radii are
+// dents that tilt the panel, negative ones are patches someone has filled and repainted.
+float scrape=0.,touchUp=0.,dentLight=0.;
+// Grey paint is the cabin lining, which stays out of the weather.
+bool weathered=bodyWear.x>0.&&c.a>3.5&&c.a<4.5&&max(base.r,max(base.g,base.b))-min(base.r,min(base.g,base.b))>.13;
+if(weathered){
+ for(int i=0;i<5;i++){
+  vec3 q=localPos-wounds[i].xyz;float reach=wounds[i].w;
+  if(reach<0.){vec3 b=abs(q);touchUp=max(touchUp,1.-smoothstep(.93,1.,max(max(b.x,b.z)*.62,b.y)/-reach));continue;}
+  // Uneven falloff keeps a dent from reading as a neat bowl.
+  q.y*=1.35;float d=length(q)/max(reach,.01);
+  if(d>=1.)continue;
+  float slope=d*d*(1.-d)*4.6;
+  vec3 tilt=normalize(q+vec3(.0001))*slope;
+  // Pushed in: the top of a dent falls into shade and the bottom catches the sky.
+  dentLight-=tilt.y;
+  nn=normalize(nn-vec3(tilt.x*yaw.x+tilt.z*yaw.y,tilt.y,-tilt.x*yaw.y+tilt.z*yaw.x)*.6);
+  scrape=max(scrape,1.-smoothstep(.0,.62,d));
+ }
+}
+vec3 R=reflect(-V,nn),light=vec3(.18,.20,.28)+vec3(.58,.58,.64)*amb,spec=vec3(0.),extra=vec3(0.);bool headLens=c.a>.5&&c.a<1.5;bool tailLens=c.a>=1.5&&c.a<2.5;bool paint=c.a>3.5&&c.a<4.5;bool mirrorGlass=mode==0&&c.a>18.5&&c.a<19.5;bool sideMirror=mode==0&&c.a>20.5&&c.a<21.5;bool glass=(c.a>4.5&&c.a<5.5)||mirrorGlass||sideMirror;bool metal=c.a>5.5&&c.a<6.5;bool rubber=c.a>6.5&&c.a<7.5;bool cloth=c.a>7.5&&c.a<8.5;bool masonry=mode==0&&c.a>8.5&&c.a<9.5;bool agedRoof=mode==0&&c.a>9.5&&c.a<10.5;bool paintedWood=mode==0&&c.a>11.5&&c.a<12.5;bool oldMetal=mode==0&&c.a>12.5&&c.a<13.5;bool raisedLetter=mode==0&&c.a>13.5&&c.a<14.5;bool ghanaBag=mode==0&&c.a>17.5&&c.a<18.5;bool cargo=mode==0&&((c.a>14.5&&c.a<15.5)||ghanaBag);bool architecture=masonry||agedRoof||paintedWood||oldMetal||raisedLetter||mode==3;vec3 archDirect=vec3(0.),archSpec=vec3(0.),paintDirect=vec3(0.),enamelSpec=vec3(0.),carGround=vec3(0.),carRoadSpec=vec3(0.);float ground=1.-smoothstep(.015,.07,surface.y);for(int i=0;i<${N};i++){vec4 l=lamps[i],a=directions[i];if(l.w<=0.)continue;vec3 d=surface-l.xyz;float dd=dot(d,d);bool isHead=a.z>=1.5&&a.z<2.5;if(dd>(isHead?576.:225.))continue;vec3 tc;float k,pool=0.;if(a.z<.5){float downCos=-d.y*inversesqrt(max(dd,.001));float hood=smoothstep(-.04,.34,downCos);tc=vec3(1.,.74,.38);k=l.w*16.5/(dd+4.4)*max(0.,1.-dd/160.)*mix(.24,1.,hood);}else if(a.z<1.5){tc=vec3(1.,.79,.49);k=l.w*7.8/(dd+1.2)*max(0.,1.-dd/32.)*(1.-smoothstep(2.62,3.05,surface.y));}else if(a.z>3.5){float hemi=smoothstep(-.45,.30,dot(d.xz,a.xy)*inversesqrt(max(dot(d.xz,d.xz),.01)));tc=a.z<4.5?vec3(.24,1.,.78):a.z<5.5?vec3(1.,.24,.14):a.z<6.5?vec3(1.,.76,.22):vec3(1.,.32,.74);k=l.w*4.8/(dd+1.4)*max(0.,1.-dd/42.)*(.22+.78*hemi);}
 else{float f=dot(d.xz,a.xy),s=dot(d.xz,vec2(-a.y,a.x)),fwd=smoothstep(-.06,.48,f);bool head=isHead;if(head){float latAng=abs(s)/max(f+.55,.55);float vOff=(d.y+.085*max(f,0.))/max(f+.70,.70);float coreCone=smoothstep(.34,.06,latAng)*smoothstep(.24,.02,abs(vOff))*smoothstep(.17,-.03,vOff);float spillCone=smoothstep(.74,.16,latAng)*smoothstep(.46,.04,abs(vOff))*smoothstep(.30,.02,vOff);float distFade=max(0.,1.-dd/576.);float beam=fwd*distFade*(coreCone*1.20+spillCone*.48);tc=mix(vec3(1.,.86,.58),vec3(1.,.96,.84),clamp(coreCone,0.,1.));k=l.w*16.5/(dd+3.0)*beam;float w=.62+max(f,0.)*.20,q=(f-3.6)/4.2;pool=exp(-s*s/(w*w)-q*q)*fwd*distFade*l.w*ground*.45;}else{float latAng=abs(s)/max(f+.65,.65);float rearCone=fwd*smoothstep(1.15,.22,latAng)*max(0.,1.-dd/64.);tc=vec3(1.,.10,.035);k=l.w*2.6/(dd+1.1)*rearCone;float w=.58+max(f,0.)*.26,q=(f-1.05)/1.55;pool=exp(-s*s/(w*w)-q*q)*rearCone*l.w*ground*.28;}carGround+=tc*(pool+k*ground*.22);}light+=tc*(k+pool);extra+=tc*pool*.1;vec3 L=-d*inversesqrt(max(dd,.001)),B=L+V;B*=inversesqrt(max(dot(B,B),.001));if(a.z>=1.5&&a.z<=3.5&&ground>.01){carRoadSpec+=tc*(pool*.6+k*.18)*pow(max(dot(nn,B),0.),isHead?15.:10.)*ground;}if(architecture||cargo){float nd=max(dot(nn,L),0.);archDirect+=tc*k*(.12+.88*nd);if(agedRoof||oldMetal||raisedLetter)archSpec+=tc*k*pow(max(dot(nn,B),0.),agedRoof?15.:25.)*nd;}if(paint){float nd=max(dot(nn,L),0.);float nh=max(dot(nn,B),0.);paintDirect+=tc*k*(.19+.81*nd);enamelSpec+=tc*k*nd*(.64*pow(nh,mix(9.,32.,gloss))+.36*pow(nh,mix(22.,88.,gloss)));}
 if(glass||metal||tailLens||headLens||mode==4)spec+=tc*k*2.7*pow(max(dot(nn,B),0.),mix(9.,68.,gloss))*max(dot(nn,L),0.);}vec3 colr=base*light+extra;if(architecture){
  // A world-anchored, mipmapped material map supplies plaster pores, patches and streaks.
@@ -448,15 +469,42 @@ if(glass||metal||tailLens||headLens||mode==4)spec+=tc*k*2.7*pow(max(dot(nn,B),0.
  float fade=smoothstep(1.48,2.18,localPos.y)*(.035+.045*wear.b);
  float uneven=(wear.r-.5)*.09+(wear.g-.5)*.045+(wear.b-.5)*.035;
  vec3 pigment=base*(.95+.08*wear.g+uneven);
+ float corroded=0.;
+ if(weathered){
+  // Unwrap the body around its corners so patches never smear where a panel turns.
+  vec2 skin=vec2(localPos.z-clamp(localPos.z*.55,-1.,1.)*abs(localPos.x)*.8,localPos.y+localPos.x*.35)+bodyWear.yz;
+  vec3 broad=texture2D(weatherMap,skin*.42).rgb,fine=texture2D(weatherMap,skin*1.7).rgb,grit=texture2D(weatherMap,skin.yx*6.3).rgb;
+  float speck=fine.r*.45+fine.g*.25+grit.b*.30;
+  pigment*=paintTint*(1.+(broad.g-.5)*.16);
+  // Touch-ups never quite match: duller, a shade off, with brushed edges.
+  float brushed=smoothstep(.35,.65,touchUp*(.6+.8*speck));
+  float grey=dot(pigment,vec3(.3,.59,.11));
+  pigment=mix(pigment,mix(pigment,vec3(grey*1.2,grey,grey*.92),.38)*(.98+.12*fine.b)+vec3(.022,.016,.013),brushed);
+  // Rust starts where water sits: sills, wheel arches, the gutter and broken paint.
+  float sill=1.-smoothstep(.40,.60,localPos.y);
+  float arch=min(length(vec2(localPos.z-wheelArches.x,localPos.y-wheelArches.z)),length(vec2(localPos.z-wheelArches.y,localPos.y-wheelArches.z)));
+  float wet=max(max(sill*.85,1.-smoothstep(wheelArches.w,wheelArches.w+.11,arch)),(1.-smoothstep(.0,.05,abs(localPos.y-bodyWear.w)))*.6);
+  float growth=speck*.62+broad.r*.38+wet*.20+scrape*.13+(bodyWear.x-1.)*.05;
+  corroded=smoothstep(.73,.79,growth);
+  float bubbled=smoothstep(.67,.74,growth)*(1.-corroded);
+  // Rusty water runs down from the worst of it.
+  float run=smoothstep(.60,.78,texture2D(weatherMap,vec2(skin.x*2.3,localPos.y*.10+bodyWear.y)).r)*(1.-smoothstep(.35,1.0,localPos.y))*.22;
+  vec3 oxide=mix(vec3(.29,.125,.05),vec3(.60,.27,.105),grit.r*.6+fine.b*.4);
+  pigment=mix(pigment,pigment*vec3(.80,.55,.40),max(bubbled*.7,run));
+  // Scraped paint shows primer before it shows rust.
+  float bare=smoothstep(.56,.66,scrape*.42+speck*.62)*step(.02,scrape)*(1.-corroded);
+  pigment=mix(pigment,vec3(.34,.315,.29),bare*.72);
+  pigment=mix(pigment,oxide,corroded);
+ }
  pigment=mix(pigment,pigment*vec3(.69,.64,.56),dust*.62);
  pigment=mix(pigment,pigment*vec3(.95,.92,.86),fade);
- vec3 ambientPaint=(vec3(.18,.20,.28)+vec3(.58,.58,.64)*amb)*(.83+.17*max(nn.y,0.));
+ vec3 ambientPaint=(vec3(.18,.20,.28)+vec3(.58,.58,.64)*amb)*(.83+.17*max(nn.y,0.))*(1.+clamp(dentLight,-.8,.8)*.5);
  vec3 illumination=ambientPaint+paintDirect;
  illumination=illumination/(1.+.18*illumination);
  colr=pigment*illumination;
  float F=.035+.21*pow(1.-clamp(dot(nn,V),0.,1.),4.);
  vec3 env=reflectWorld(R);
- float coat=gloss*(.90-.45*dust+.10*wear.b);
+ float coat=gloss*(.90-.45*dust+.10*wear.b)*(1.-.88*corroded)*(1.-.35*touchUp);
  colr+=coat*(enamelSpec/(vec3(1.)+enamelSpec)*.54+env*F*.60+vec3(.062,.066,.071)*amb*pow(max(R.y,0.),2.));
 }
 if(metal){vec3 wear=texture2D(weatherMap,localPos.xz*.42+localPos.yy*.05).rgb;float F=.19+.36*pow(1.-clamp(dot(nn,V),0.,1.),3.);vec3 metalBase=base*(.82+.14*wear.g)-(vec3(.07,.06,.05)*smoothstep(.0,.8,.45-localPos.y));colr=metalBase*(light*.74+vec3(.05,.06,.07)*amb)+reflectWorld(R)*F*.38+spec/(vec3(1.)+spec)*.42;}
@@ -585,6 +633,10 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     'brake',
     'tiles',
     'beamClip',
+    'bodyWear',
+    'wheelArches',
+    'wounds[0]',
+    'paintTint',
     'lamps[0]',
     'directions[0]',
     'mode',
@@ -5382,7 +5434,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       for (const y of [.62, 1.04]) roundedBox(s * .94, y, -1.7, .026, .075, .05, .01, shade(RED, .7), 7);
       roundedBox(s * .42, 1.945, rear + .008, .1, .05, .03, .01, shade(c, .72), 7);
     }
-    rod([.93, 1.02, 1.62], [.956, 1.02, 1.62], .062, shade(RED, .78), data, 18);
+    rod([.93, 1.02, 1.62], [.956, 1.02, 1.62], .062, shade(RED, .5), data, 18);
     rod([.956, 1.02, 1.62], [.962, 1.02, 1.62], .02, darkSteel, data, 10);
     if (doorsClosed) sideGrip(-.942, 1.105, .075, 0, .19, -.052);
     // Recessed grille, louvers, glass wipers, door seals and rubber side mouldings.
@@ -6618,11 +6670,150 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     gl.generateMipmap(gl.TEXTURE_2D);
     return { texture: t, artwork: out };
   }
+  // Hand-painted routes, warnings and paper stickers share one atlas, and each vehicle's set is
+  // one small mesh shaped to the bodywork, so a set costs a single draw.
+  const STICKER_ATLAS = 1024;
+  const routeNames = ['RING ROAD', 'NEW BENIN', 'OBA MARKET', 'UGBOWO', 'SAPELE ROAD', 'AIRPORT ROAD', 'IKPOBA HILL', 'EKENWAN', 'UPPER MISSION', 'SILUKO ROAD'];
+  const warnings = ['ENTER WITH YOUR CHANGE', 'NO CREDIT TODAY', 'KEEP DISTANCE', 'MIND YOUR HEAD', 'NO STANDING', 'HORN BEFORE OVERTAKING'];
+  const paperStickers = ['star', 'permit', 'eye', 'heart', 'seats', 'sun', 'checked', 'radio'];
+  const stickerCell = {
+    route: i => [(i % 2) * 512, Math.floor(i / 2) * 84, 512, 84],
+    warning: i => [(i % 2) * 512, 420 + Math.floor(i / 2) * 64, 512, 64],
+    paper: i => [i * 128, 612, 128, 128],
+  };
+  let stickerAtlas = null;
+  function renderStickers() {
+    const c = canvas(STICKER_ATLAS, STICKER_ATLAS), g = c.getContext('2d');
+    let state = 90173;
+    const rnd = () => (state = (Math.imul(state, 1664525) + 1013904223) >>> 0) / 4294967296;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    const write = (text, x, y, width, size, fill, shadow = null) => {
+      const font = px => { g.font = `800 ${px}px "Stick No Bills", "Arial Narrow", sans-serif`; };
+      font(size);
+      size *= Math.min(1, width / Math.max(1, g.measureText(text).width));
+      font(size);
+      if (shadow) { g.fillStyle = shadow; g.fillText(text, x + size * 0.05, y + size * 0.06); }
+      g.fillStyle = fill;
+      g.fillText(text, x, y);
+    };
+    const cream = '#E9DDBD', ink = '#2B2925';
+    routeNames.forEach((name, i) => {
+      const [x, y, w, h] = stickerCell.route(i);
+      write(name, x + w / 2, y + h / 2 + 3, w - 60, 74, [cream, '#E3B23C'][i % 3 ? 0 : 1], 'rgba(48,20,14,.7)');
+    });
+    warnings.forEach((text, i) => {
+      const [x, y, w, h] = stickerCell.warning(i);
+      if (i % 2) { g.fillStyle = i === 3 ? '#D9B13B' : cream; g.fillRect(x + 12, y + 6, w - 24, h - 12); }
+      write(text, x + w / 2, y + h / 2 + 2, w - 56, 48, i % 2 ? (i === 5 ? '#8E2A22' : ink) : cream);
+    });
+    const disc = (x, y, r, fill) => { g.fillStyle = fill; g.beginPath(); g.arc(x, y, r, 0, PI * 2); g.fill(); };
+    paperStickers.forEach((kind, i) => {
+      const [x, y, w, h] = stickerCell.paper(i), cx = x + w / 2, cy = y + h / 2;
+      const star = (points, outer, inner, fill) => {
+        g.fillStyle = fill;
+        g.beginPath();
+        for (let k = 0; k < points * 2; k++) {
+          const a = k * PI / points - PI / 2, r = k % 2 ? inner : outer;
+          g.lineTo(cx + r * Math.cos(a), cy + r * Math.sin(a));
+        }
+        g.fill();
+      };
+      if (kind === 'star') { disc(cx, cy, 56, '#2F6B4A'); disc(cx, cy, 49, cream); star(5, 42, 18, '#B5372C'); }
+      else if (kind === 'eye') {
+        disc(cx, cy, 56, '#D9A62F');
+        g.fillStyle = cream; g.beginPath(); g.ellipse(cx, cy, 44, 24, 0, 0, PI * 2); g.fill();
+        disc(cx, cy, 20, '#2C5E86'); disc(cx, cy, 9, ink);
+      } else if (kind === 'sun') { star(12, 58, 40, '#E08A2B'); disc(cx, cy, 33, '#F0CB55'); }
+      else if (kind === 'heart') {
+        disc(cx, cy, 56, cream);
+        g.fillStyle = '#C23A3F'; g.beginPath(); g.moveTo(cx, cy + 36);
+        g.bezierCurveTo(cx - 62, cy - 6, cx - 28, cy - 46, cx, cy - 16);
+        g.bezierCurveTo(cx + 28, cy - 46, cx + 62, cy - 6, cx, cy + 36); g.fill();
+      } else {
+        const [paper, band, top, main] = {
+          permit: ['#E6DFC8', '#2F6B4A', 'IGÙN STREET', 'PAID'],
+          seats: [cream, '#8E2A22', 'CARRIES', '14'],
+          checked: ['#DCC36A', '#2C4F73', 'ROUTE UNION', 'OK'],
+          radio: ['#E8E2D2', '#B5372C', 'WE LISTEN TO', 'FM 89.7'],
+        }[kind];
+        g.fillStyle = paper; g.fillRect(x + 8, y + 18, w - 16, h - 36);
+        g.fillStyle = band; g.fillRect(x + 8, y + 18, w - 16, 26);
+        write(top, cx, y + 32, w - 28, 22, cream);
+        write(main, cx, y + 78, w - 30, 58, ink);
+      }
+    });
+    // Sun, sand and jet-washing: chips and scratches take small bites out of everything.
+    g.globalCompositeOperation = 'destination-out';
+    for (let i = 0; i < 2600; i++) {
+      g.globalAlpha = 0.35 + rnd() * 0.65;
+      const long = i % 9 === 0;
+      g.fillRect(rnd() * STICKER_ATLAS, rnd() * 740, long ? 6 + rnd() * 26 : 1 + rnd() * 4, long ? 1.2 : 1 + rnd() * 3.5);
+    }
+    g.globalAlpha = 1;
+    g.globalCompositeOperation = 'source-over';
+    stickerAtlas = texture(c, stickerAtlas);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.generateMipmap(gl.TEXTURE_2D);
+  }
+  // at(u, v) gives the flat panel point; the shared warp then bends it onto the body.
+  function applySticker(out, type, cell, at, tilt = 0) {
+    const [cx, cy, cw, ch] = cell, columns = 10, rows = 3;
+    const point = (i, j) => {
+      const u = i / columns, v = j / rows, a = u - 0.5, b = v - 0.5;
+      return vehicleWarp(at(0.5 + a - b * tilt, 0.5 + b + a * tilt), type);
+    };
+    const tex = (i, j) => [(cx + cw * i / columns) / STICKER_ATLAS, (cy + ch * j / rows) / STICKER_ATLAS];
+    for (let j = 0; j < rows; j++) for (let i = 0; i < columns; i++)
+      face([point(i, j), point(i + 1, j), point(i + 1, j + 1), point(i, j + 1)], [1, 1, 1], 1,
+        [tex(i, j), tex(i + 1, j), tex(i + 1, j + 1), tex(i, j + 1)], out);
+  }
+  function stickerSet(type, index) {
+    const out = [], lift = 0.007;
+    const side = (cell, s, x, y, z, w, h, tilt) =>
+      applySticker(out, type, cell, (u, v) => [s * (x + lift), y + (0.5 - v) * h, z + s * (u - 0.5) * w], tilt);
+    const rear = (cell, x, y, z, w, h, tilt) =>
+      applySticker(out, type, cell, (u, v) => [x - (u - 0.5) * w, y + (0.5 - v) * h, z + lift], tilt);
+    const route = stickerCell.route(index % 10), other = stickerCell.route((index * 3 + 4) % 10);
+    const warning = stickerCell.warning(index % 6), paper = k => stickerCell.paper((index * 3 + k) % 8);
+    if (type === 'bus') {
+      side(route, 1, 0.93, 0.98, 0.02, 1.36, 0.223);
+      side(route, -1, 0.93, 0.965, 1.24, 0.8, 0.131);
+      side(paper(0), 1, 0.93, 1.02, -1.0 + 0.04 * (index % 3), 0.17, 0.17, 0.06);
+      side(paper(2), -1, 0.93, 0.99, -1.0, 0.16, 0.16, -0.09);
+      if (index % 2) side(paper(5), 1, 0.93, 1.05, 1.37, 0.13, 0.13, -0.12);
+      rear(warning, -0.12, 1.0, 1.91, 0.92, 0.115, index % 3 ? 0 : 0.012);
+      rear(paper(1), 0.56, 1.02, 1.91, 0.16, 0.16, 0.1);
+      if (index % 3 !== 1) rear(paper(4), -0.7, 1.03, 1.91, 0.15, 0.15, -0.07);
+    } else {
+      // The canvas narrows toward the back, so its lettering follows the slope.
+      const canvasSide = (cell, s, along, y, w, h, tilt) => applySticker(out, type, cell, (u, v) => {
+        const high = y + (0.5 - v) * h, z = 0.51 + along + s * (u - 0.5) * w;
+        const front = 0.51 + 0.07 * (high - 0.84) / 0.95;
+        return [s * (0.69 - 0.09 * (z - front) / (1.01 - front) + 2 * lift), high, z];
+      }, tilt);
+      for (const s of [-1, 1]) canvasSide(s > 0 ? route : other, s, 0.235, 1.5, 0.34, 0.056);
+      // Sticker 4 is a bus's seat count, so kekes swap it for the radio one.
+      const keke = k => stickerCell.paper((index * 3 + k) % 8 === 4 ? 7 : (index * 3 + k) % 8);
+      canvasSide(keke(0), 1, 0.25, 1.2, 0.17, 0.17, 0.07);
+      canvasSide(keke(3), -1, 0.22, 1.17, 0.16, 0.16, -0.08);
+      rear(warning, 0, 1.03, 1.01, 0.84, 0.105);
+      if (index % 2) rear(keke(1), 0.2, 0.795, 1.01, 0.12, 0.12, 0.09);
+    }
+    return mesh(out);
+  }
+  const stickerSets = {
+    bus: Array.from({ length: 10 }, (_, i) => stickerSet('bus', i)),
+    keke: Array.from({ length: 10 }, (_, i) => stickerSet('keke', i)),
+  };
   function renderVehicleLettering() {
+    renderStickers();
     decals = sayings.map((lines, i) => busSticker(lines, i, decals[i]?.texture));
     kdecals = shortSayings.map((lines, i) => kekeSticker(lines, i, kdecals[i]?.texture));
   }
   function* renderVehicleLetteringAsync() {
+    renderStickers();
+    if (shouldYield()) yield;
     for (let i = 0; i < sayings.length; i++) {
       decals[i] = busSticker(sayings[i], i, decals[i]?.texture);
       if (shouldYield()) yield;
@@ -6826,6 +7017,8 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   const letteringSample = [
     ...sayings,
     ...shortSayings,
+    ...routeNames,
+    ...warnings,
     'IGÙN STREET, 89.7 RESTITUTION FM THE VOICE OF UNCONDITIONAL RESTITUTION ON AIR U-0123456789',
   ].flat().join(' ');
   const waitNextFrame = () => new Promise(resolve => {
@@ -6847,6 +7040,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       return;
     }
     const tasks = [
+      renderStickers,
       ...sayings.map((lines, i) => () => { decals[i] = busSticker(lines, i, decals[i]?.texture); }),
       ...shortSayings.map((lines, i) => () => { kdecals[i] = kekeSticker(lines, i, kdecals[i]?.texture); }),
       () => { restitutionFm?.renderLettering(); },
@@ -7584,6 +7778,41 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     return [v.x + (p[0] * c + p[2] * s) * VEHICLE_SCALE, p[1] * VEHICLE_SCALE + humpVehicleHeight(v), v.z + (-p[0] * s + p[2] * c) * VEHICLE_SCALE];
   }
   // Parked vehicles are empty, and the cash runs seat a CUPID instead.
+  // Every vehicle keeps its own history: how rusty it is, how the sun has shifted its paint,
+  // where it has been hit, and which route it works. The number plate decides, so a vehicle
+  // looks the same whenever it comes back.
+  const bodyLooks = new WeakMap();
+  function bodyLook(v) {
+    let look = bodyLooks.get(v);
+    if (look) return look;
+    const id = Number(String(v.plateNumber ?? '').replace(/\D/g, '')) || 1;
+    let state = (id * 2654435761) >>> 0;
+    const next = (low, high) => {
+      state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+      return low + (high - low) * state / 4294967296;
+    };
+    next(0, 1);
+    const bus = v.type === 'bus', wounds = [];
+    for (let i = 0; i < 5; i++) {
+      const side = next(0, 1) < 0.5 ? -1 : 1, patch = i > 2;
+      if (i === 0) // A rear corner, where reversing goes wrong.
+        wounds.push(side * (bus ? 0.82 : 0.56), next(0.6, 0.95), bus ? 1.86 : 0.98, next(0.24, 0.34));
+      else if (bus)
+        wounds.push(side * 0.93, next(0.62, 1.08), next(-1.55, 1.6), (patch ? -1 : 1) * next(0.16, 0.3));
+      else
+        wounds.push(side * 0.6, next(0.5, 0.78), i % 2 ? next(-0.95, -0.5) : next(0.2, 0.9), (patch ? -1 : 1) * next(0.11, 0.18));
+    }
+    const sun = next(0.88, 1.1), warm = next(-0.05, 0.05);
+    look = {
+      wear: [next(0.45, 1.75), next(0, 7), next(0, 7), bus ? 2.03 : 1.78],
+      arches: bus ? [-1.22, 1.23, 0.39, 0.45] : [0.55, 0.55, 0.32, 0.37],
+      wounds: new Float32Array(wounds),
+      tint: [sun * (1 + warm), sun, sun * (1 - warm)],
+      stickers: id,
+    };
+    bodyLooks.set(v, look);
+    return look;
+  }
   const hasDriver = (v) => !v.scenery && !v.lightsOff && !v.collector && !v.cashDelivery && !v.cinematicCash && v !== activeCashVehicle && v !== umbrellaKeke;
   const model = (v) => {
     const lightVariant = v.lightsOff ? 1 : 0;
@@ -8682,7 +8911,13 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     for (const v of visible) {
       let m = model(v);
       pose(v.x, v.z, v.a, 0, [0, 0, 0], v.brake ? 1 : 0, VEHICLE_SCALE, humpVehicleHeight(v));
+      const look = bodyLook(v);
+      gl.uniform4fv(U.bodyWear, look.wear);
+      gl.uniform4fv(U.wheelArches, look.arches);
+      gl.uniform4fv(U['wounds[0]'], look.wounds);
+      gl.uniform3fv(U.paintTint, look.tint);
       draw(m.m);
+      gl.uniform4f(U.bodyWear, 0, 0, 0, 0);
       // Furniture only matters up close; distant vehicles skip it.
       if (Math.hypot(v.x - cam.x, v.z - cam.z) < 26) {
         draw(v.type === 'keke' ? kekeCabin : busCabin);
@@ -8715,6 +8950,12 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     }
     gl.enable(gl.POLYGON_OFFSET_FILL);
     gl.polygonOffset(-2, -2);
+    for (const v of visible) {
+      if (Math.hypot(v.x - cam.x, v.z - cam.z) > 45) continue;
+      const sets = stickerSets[v.type];
+      pose(v.x, v.z, v.a, 0, [0, 0, 0], 0, VEHICLE_SCALE, humpVehicleHeight(v));
+      draw(sets[bodyLook(v).stickers % sets.length], 21, stickerAtlas);
+    }
     for (const v of visible) {
       if (!v.damageMesh || !v.damageMesh.n) continue;
       pose(v.x, v.z, v.a, 0, [0, 0, 0], 0, VEHICLE_SCALE, humpVehicleHeight(v));

@@ -145,7 +145,7 @@ test('atlas UV cells are well-separated and igun-street + idia-player wire the b
   }
 
   const streetSrc = fs.readFileSync(new URL('../public/episode-one/igun-street.js', import.meta.url), 'utf8');
-  assert.match(streetSrc, /if\(mode==20\)\{/);
+  assert.match(streetSrc, /if\(mode==20(?:\|\|mode==21)?\)\{/);
   assert.match(streetSrc, /draw\(v\.damageMesh,\s*20,\s*heelDamageTex\)/);
   assert.match(streetSrc, /gl\.enable\(gl\.POLYGON_OFFSET_FILL\)/);
   assert.doesNotMatch(streetSrc, /if\s*\(v\.damageMesh\)\s*draw\(v\.damageMesh\);/);
