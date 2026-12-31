@@ -11,7 +11,7 @@
 //   root.x -> thigh_stretch.{l,r} -> leg_stretch.{l,r} -> foot.{l,r}
 //   spine_03.x -> thigh_stretch_dupli_001.{l,r} -> leg_stretch_dupli_001.{l,r} -> foot_dupli_001.{l,r}
 
-import { measureSeatPadding, reachableContact } from './surface-contact.js?v=surface-sit-v1';
+import { measureHipWidth, measureSeatPadding, reachableContact } from './surface-contact.js?v=hand-room-v1';
 
 const SQUAT_ENTER_DURATION = 0.76;
 const SQUAT_EXIT_DURATION = 0.62;
@@ -242,6 +242,7 @@ export function createVenusSquatPose(THREE, root, character) {
   // Capture each foot's standing local-to-root orientation on first rest frame so soles stay flat on roofs.
   const restFootInRoot = new Map();
   let restAnkleHeight = 0;
+  let hipWidth = null;
   let seatPadding = null;
 
   function refreshMatrixWorld() {
@@ -732,9 +733,15 @@ export function createVenusSquatPose(THREE, root, character) {
           const from = root.worldToLocal(shoulder.clone()), pelvis = root.worldToLocal(hips.getWorldPosition(new THREE.Vector3()));
           const level = floorAt(pelvis.x, pelvis.z);
           target.set(from.x + arm.sign * span * .28, 0, Math.min(from.z, pelvis.z) - span * .3);
-          const spot = reachableContact({ shoulder: from, palm: target, arm: span, lift: span * .08, floorAt, level, tolerance: span * .3 });
+          const thigh = arm.leg ? arm.leg.thigh.getWorldPosition(new THREE.Vector3()).distanceTo(arm.leg.shin.getWorldPosition(new THREE.Vector3())) : span * .8;
+          hipWidth ??= measureHipWidth(THREE, rootObj, legs, hips);
+          // Come down beside her hip, never through it.
+          const near = from.clone();
+          near.x = pelvis.x + arm.sign * Math.max(arm.sign * (from.x - pelvis.x), (hipWidth + .2) * thigh);
+          target.x = pelvis.x + arm.sign * Math.max(arm.sign * (target.x - pelvis.x), (hipWidth + .2) * thigh);
+          const spot = reachableContact({ shoulder: from, near, palm: target, arm: span, lift: span * .08, floorAt, level, tolerance: span * .3 });
           if (spot) target.set(spot.x, spot.y + span * .08, spot.z);
-          else target.set(from.x + arm.sign * span * .15, level + span * .08, from.z);
+          else target.set(near.x, level + span * .08, from.z);
         }
         target.applyQuaternion(_frame).add(origin);
       } else {

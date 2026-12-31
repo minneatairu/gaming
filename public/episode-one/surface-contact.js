@@ -92,15 +92,53 @@ export function measureSeatPadding(THREE, visual, chain) {
   return Math.min(.32, Math.max(.12, distances[Math.floor(distances.length * .6)]));
 }
 
+// How far her hips and upper thighs reach out from her centre line, as a fraction of thigh
+// length, so her hands come down beside her body instead of inside it.
+export const DEFAULT_HIP_WIDTH = .5;
+export function measureHipWidth(THREE, visual, chains, hips) {
+  const [a, b] = chains ?? [];
+  if (!a?.thigh || !a.shin || !b?.thigh || !hips) return DEFAULT_HIP_WIDTH;
+  const widths = [];
+  visual.traverse(mesh => {
+    if (!mesh.isSkinnedMesh || !mesh.skeleton) return;
+    const { bones, boneInverses } = mesh.skeleton;
+    const rest = bone => {
+      const index = bones.indexOf(bone);
+      return index < 0 ? null : new THREE.Vector3().setFromMatrixPosition(boneInverses[index].clone().invert());
+    };
+    const first = rest(a.thigh), second = rest(b.thigh), knee = rest(a.shin);
+    const { position, skinIndex, skinWeight } = mesh.geometry.attributes;
+    if (!first || !second || !knee || !position || !skinIndex || !skinWeight) return;
+    const body = new Set([hips, a.thigh, b.thigh].map(bone => bones.indexOf(bone)));
+    const down = knee.clone().sub(first), length = down.length();
+    if (length < 1e-6) return;
+    down.divideScalar(length);
+    const middle = first.clone().add(second).multiplyScalar(.5);
+    const lateral = first.clone().sub(second).normalize(), point = new THREE.Vector3();
+    const step = Math.max(1, Math.floor(position.count / 12000));
+    for (let i = 0; i < position.count; i += step) {
+      let weight = 0;
+      for (let k = 0; k < 4; k++) if (body.has(skinIndex.getComponent(i, k))) weight += skinWeight.getComponent(i, k);
+      if (weight < .6) continue;
+      point.fromBufferAttribute(position, i).applyMatrix4(mesh.bindMatrix).sub(middle);
+      const along = point.dot(down) / length;
+      if (along > -.35 && along < .5) widths.push(Math.abs(point.dot(lateral)) / length);
+    }
+  });
+  if (widths.length < 24) return DEFAULT_HIP_WIDTH;
+  widths.sort((x, y) => x - y);
+  return Math.min(.85, Math.max(.4, widths[Math.floor(widths.length * .985)]));
+}
+
 // Pull a palm in toward the shoulder until the arm can really touch the surface there.
+// near, when given, is the closest spot the palm may take, just outside her hip.
 // Points are in one Y-up frame; returns null when nothing within reach is at seat level.
-export function reachableContact({ shoulder, palm, arm, lift, floorAt, level, tolerance }) {
-  const dx = palm.x - shoulder.x, dz = palm.z - shoulder.z;
-  const wanted = Math.hypot(dx, dz) || 1;
+export function reachableContact({ shoulder, palm, arm, lift, floorAt, level, tolerance, near: from = shoulder }) {
+  const dx = palm.x - from.x, dz = palm.z - from.z;
   const contact = t => {
-    const x = shoulder.x + dx * t, z = shoulder.z + dz * t, y = floorAt(x, z);
+    const x = from.x + dx * t, z = from.z + dz * t, y = floorAt(x, z);
     return Number.isFinite(y) && Math.abs(y - level) <= tolerance &&
-      Math.hypot(wanted * t, shoulder.y - y - lift) <= arm * .985 ? { x, y, z } : null;
+      Math.hypot(x - shoulder.x, z - shoulder.z, shoulder.y - y - lift) <= arm * .985 ? { x, y, z } : null;
   };
   for (let step = 0; step <= 10; step++) {
     let near = 1 - step / 10, found = contact(near);
