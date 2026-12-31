@@ -11,9 +11,9 @@ import { createIntroCinematic } from '/episode-one/intro-cinematic.js?v=bronze-s
 import { createCinematicLook } from '/episode-one/cinematic-look.js?v=no-look-lab-v1';
 import { createBriefingMotorcycle, poseMotorcycleRider, MOTORCYCLE_CAPACITY } from '/episode-one/briefing-motorcycle.js?v=active-extraction-v2';
 import { createAuctionChances } from '/episode-one/auction-chances.js?v=sb2-phase4a-v1';
-import { createNotifications } from '/episode-one/notifications.js?v=carried-rb2-v1';
+import { createNotifications } from '/episode-one/notifications.js?v=notification-feed-v1';
 import { createBehaviorCoach } from '/episode-one/behavior-coach.js?v=radio-copy-v1';
-import { createMissionGuidance } from '/episode-one/mission-guidance.js?v=quadrupedal-clinic-v1';
+import { createMissionGuidance } from '/episode-one/mission-guidance.js?v=notification-feed-v1';
 import { createCharacterContacts } from '/episode-one/character-contacts.js?v=seated-blockade-v1';
 import { createCupidEncirclement } from '/episode-one/cupid-encirclement.js?v=close-ring-v1';
 import { createCupidEncirclementAudio } from '/episode-one/cupid-encirclement-audio.js?v=solo-bark-v1';
@@ -775,10 +775,12 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
         window.addEventListener('venus-resume', () => { if (chapterTwoTitle) chapterTwoTitle.style.animationPlayState = 'running'; });
         const pickupAmount = document.getElementById('bronze-pickup-amount');
         let pickupAmountTimer;
-        const notices = createNotifications(sceneRoot, () => settings.reduced);
+        const guidanceElement = document.getElementById('mission-guidance');
+        const notices = createNotifications(sceneRoot, () => settings.reduced, guidanceElement);
         const { notify } = notices;
-        const missionGuidance = createMissionGuidance(document.getElementById('mission-guidance'), {
+        const missionGuidance = createMissionGuidance(guidanceElement, {
             reduced: () => settings.reduced,
+            onVisibilityChange: notices.refreshLayout,
         });
         const behaviorCoach = createBehaviorCoach({ notify, hintsEnabled: () => settings.hints });
         const venusFundPanel = sceneRoot.querySelector('.venus-fund');
@@ -1533,7 +1535,8 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
                 hidden,
                 clinicReady,
                 encircled: Boolean(typeof encirclement !== 'undefined' && encirclement?.isActive?.()),
-                announcing: Boolean(auctionPanel?.dataset.announcing),
+                announcing: Boolean(auctionPanel?.dataset.announcing) && auctionPanel.dataset.radioReplay !== 'true',
+                radioPlaying: auctionPanel?.dataset.radioPlaying === 'true',
                 blackout: sceneRoot.getAttribute('data-nepa-outage') === 'true',
                 collectedCount: Number(venusFundPanel?.dataset.lots) || 0,
                 fundPercent: Number(venusFundPanel?.dataset.percent) || 0,

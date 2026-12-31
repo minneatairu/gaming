@@ -1,6 +1,6 @@
 function formatNearby(value) {
   if (value?.riding) return 'A Bronze is below — press Space to hop off and inspect it.';
-  return 'A Bronze is nearby — inspect it and listen to Restitution FM.';
+  return 'A Bronze is nearby — inspect it.';
 }
 
 function formatVehicle(value) {
@@ -96,13 +96,14 @@ const SUPERSEDE_TYPES = new Set([
   'cupidCollected',
 ]);
 
-export function createNotifications(root, reduced) {
+export function createNotifications(root, reduced, reminder = null) {
   const feed = document.createElement('div');
   feed.className = 'game-notices';
   feed.setAttribute('role', 'log');
   feed.setAttribute('aria-label', 'Gameplay updates');
   feed.hidden = true;
   root.append(feed);
+  if (reminder) feed.append(reminder);
 
   const active = [];
   const cooldowns = new Map();
@@ -132,7 +133,7 @@ export function createNotifications(root, reduced) {
     const obstacles = root.querySelectorAll(
       decision
         ? '#fund-decision .prologue-page > *'
-        : '#episode-stats, #game-population, #roster-list.roster-expanded, #idia-directions, #powerups-hud, #mission-guidance, #controls-container, #restitution-radio-hud, [data-auction-caption], .auction-item, .venus-fund, .game-disclaimer'
+        : '#episode-stats, #game-population, #roster-list.roster-expanded, #idia-directions, #powerups-hud, #controls-container, #restitution-radio-hud, [data-auction-caption], .auction-item, .venus-fund, .game-disclaimer'
     );
     const boxes = Array.from(obstacles, el => el.getBoundingClientRect())
       .filter(b => b.width && b.height && b.left < right + pad && b.right > left - pad);
@@ -150,14 +151,19 @@ export function createNotifications(root, reduced) {
     feed.style.visibility = top + contentHeight > maxBottom && maxBottom < innerHeight - 12 ? 'hidden' : '';
   }
 
+  function refreshLayout() {
+    const visible = active.length > 0 || Boolean(statsHint) || Boolean(reminder && !reminder.hidden);
+    if (visible && feed.hidden) layoutTimer = setInterval(layout, 250);
+    feed.hidden = !visible;
+    if (visible) layout();
+    else clearInterval(layoutTimer);
+  }
+
   function remove(item) {
     clearTimeout(item.timer);
     item.row.remove();
     active.splice(active.indexOf(item), 1);
-    if (!active.length && !statsHint) {
-      feed.hidden = true;
-      clearInterval(layoutTimer);
-    }
+    refreshLayout();
   }
 
   function clear() {
@@ -174,19 +180,14 @@ export function createNotifications(root, reduced) {
     statsHint?.remove();
     statsHint = null;
     if (!text) {
-      if (!active.length) {
-        feed.hidden = true;
-        clearInterval(layoutTimer);
-      } else layout();
+      refreshLayout();
       return;
     }
     statsHint = document.createElement('div');
     statsHint.dataset.statsHint = '';
     statsHint.textContent = text;
-    if (feed.hidden) layoutTimer = setInterval(layout, 250);
-    feed.hidden = false;
     feed.append(statsHint);
-    layout();
+    refreshLayout();
   }
 
   function notify(type, value) {
@@ -258,12 +259,10 @@ export function createNotifications(root, reduced) {
     }
     if (cooldown) cooldowns.set(cooldownKey, now + cooldown);
     const item = { row, text, type: cooldownKey, rank };
-    if (feed.hidden) layoutTimer = setInterval(layout, 250);
     active.push(item);
-    feed.hidden = false;
     feed.toggleAttribute('data-reduced', reduced());
     feed.append(row);
-    layout();
+    refreshLayout();
     item.timer = setTimeout(() => remove(item), duration);
   }
 
@@ -289,5 +288,5 @@ export function createNotifications(root, reduced) {
     pumpQueue();
   }
 
-  return { notify, enqueue, clear, showStatsHint };
+  return { notify, enqueue, clear, showStatsHint, refreshLayout };
 }

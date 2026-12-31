@@ -1,9 +1,7 @@
 'use client';
 
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { readPreferences, savePreferences } from '../../public/episode-one/preferences';
-import { broadcastSentences, type RadioAnnouncement, type RadioSentence } from './radioHistory';
-const EMPTY_HISTORY: readonly RadioAnnouncement[] = [];
 type PowerHistory = { started: boolean; elapsed: number; powered: boolean; outages: number; downtime: number; availability: number; transitions: { time: number; powered: boolean }[] };
 const EMPTY_POWER_HISTORY: PowerHistory = { started: false, elapsed: 0, powered: true, outages: 0, downtime: 0, availability: 100, transitions: [] };
 type PowerHistoryBridge = { getSnapshot: () => PowerHistory; subscribe: (listener: (history: PowerHistory) => void) => () => void };
@@ -40,7 +38,6 @@ export interface RestitutionRadioHudProps {
   speaking: boolean;
   offAir: boolean;
   paused?: boolean;
-  announcements?: readonly RadioAnnouncement[];
   simpleTitle?: string | null;
   renderFmControls?: (expanded: boolean) => ReactNode;
 }
@@ -49,7 +46,6 @@ export default function RestitutionRadioHud({
   speaking,
   offAir,
   paused = false,
-  announcements = EMPTY_HISTORY,
   simpleTitle,
   renderFmControls,
 }: RestitutionRadioHudProps) {
@@ -87,31 +83,6 @@ export default function RestitutionRadioHud({
   }, []);
   const [level, setLevel] = useState(100);
   const lastAudibleLevel = useRef(100);
-  const entries = useMemo(() => broadcastSentences(announcements), [announcements]);
-  const [view, setView] = useState<{ history: readonly RadioAnnouncement[]; index: number; previous: RadioSentence | null; revision: number }>(
-    { history: announcements, index: 0, previous: null, revision: 0 });
-  // Prioritize new broadcasts before painting, rather than briefly showing an old cursor.
-  if (view.history !== announcements) {
-    setView({ history: announcements, index: 0, previous: broadcastSentences(view.history)[view.index] ?? null, revision: view.revision + 1 });
-  }
-  const advance = useCallback((revision?: number) => setView(current => {
-    if (revision !== undefined && current.revision !== revision) return current;
-    const sentences = broadcastSentences(current.history);
-    if (sentences.length < 2) return current;
-    return { ...current, index: (current.index + 1) % sentences.length,
-      previous: sentences[current.index], revision: current.revision + 1 };
-  }), []);
-  useEffect(() => {
-    if (!expanded || !transmitting || entries.length < 2 || renderFmControls) return;
-    const timer = window.setTimeout(() => advance(view.revision), Math.max(6500, (entries[view.index]?.text.length ?? 0) * 45));
-    return () => window.clearTimeout(timer);
-  }, [expanded, transmitting, entries, view.index, view.revision, advance, renderFmControls]);
-  useEffect(() => {
-    if (!view.previous) return;
-    const revision = view.revision;
-    const timer = window.setTimeout(() => setView(current => current.revision === revision ? { ...current, previous: null } : current), 380);
-    return () => window.clearTimeout(timer);
-  }, [view.revision, view.previous]);
   useEffect(() => {
     const sync = () => {
       const volume = readPreferences().auctioneer;
@@ -130,9 +101,6 @@ export default function RestitutionRadioHud({
     window.dispatchEvent(new Event('venus-radio-volume-change'));
     window.dispatchEvent(new Event('venus-audio-settings'));
   };
-  const selected = entries[view.index] ?? entries[0];
-  const latestId = announcements[0]?.id;
-
   if (simpleTitle !== undefined) return (
     <aside id="restitution-radio-hud" className="restitution-radio-hud restitution-radio-hud--simple"
       data-broadcast={broadcastState} aria-label="Restitution FM"
@@ -227,17 +195,7 @@ export default function RestitutionRadioHud({
       <div id={panelId} className="radio-expanded-wrap" data-open={expanded} aria-hidden={!expanded} data-tutorial-hud="radio">
         <div className="radio-expanded-inner">
           <div className="radio-expanded">
-            {renderFmControls ? renderFmControls(expanded) : (selected && (
-              <button type="button" className="radio-ticker" aria-label={`Next broadcast announcement. ${selected.text}`}
-                onClick={event => {
-                  advance();
-                  if (event.detail > 0) event.currentTarget.blur();
-                }}>
-                {view.previous && <span key={`out-${view.revision}`} className="radio-ticker-outgoing" aria-hidden="true"
-                  data-latest={view.previous.broadcastId === latestId}>{view.previous.text}</span>}
-                <span key={`in-${view.revision}`} className="radio-ticker-incoming" data-latest={selected.broadcastId === latestId}>{selected.text}</span>
-              </button>
-            ))}
+            {renderFmControls?.(expanded)}
             <div className="radio-volume-row">
               <button type="button" className="radio-mute" aria-label={level === 0 ? 'Unmute radio' : 'Mute radio'}
                 aria-pressed={level === 0} onClick={event => {

@@ -54,7 +54,7 @@ test('Power-ups HUD sits vertically at center-right with input hints, clearance,
 
   const notices = fs.readFileSync('public/episode-one/notifications.js', 'utf8');
   assert.match(notices, /#powerups-hud/);
-  assert.match(notices, /#mission-guidance/);
+  assert.match(notices, /feed\.append\(reminder\)/);
 
   const howToPlay = fs.readFileSync('components/venus-scene/HowToPlayModal.tsx', 'utf8');
   assert.match(howToPlay, /<h2>Power-ups<\/h2>/);
