@@ -865,12 +865,13 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
     let toggleSeat = false;
     const onPlatformNow = Boolean(!onRoofNow && player.platform && !chairWasOccupied && !motion.airborne && !motion.climbing &&
       character.variant === 'B' && !isEncircled());
-    const chairInReach = onPlatformNow && !character.jumpPose?.seated && Boolean(street.nearbyChair?.(player.x, player.z));
+    const onHighRoof = onPlatformNow && motion.footHeight() > 2;
+    const chairInReach = onPlatformNow && !onHighRoof && !character.jumpPose?.seated && Boolean(street.nearbyChair?.(player.x, player.z));
     if ((seatRequested || knock?.singleTap) && character.jumpPose && (onRoofNow || (onPlatformNow && !chairInReach))) {
       if (character.jumpPose.seatSelected) toggleSeat = true;
       else approachingSeat = !approachingSeat;
     }
-    const availableChair = !onRoofNow && !motion.airborne && !motion.climbing && !isEncircled() &&
+    const availableChair = !onRoofNow && !onHighRoof && !motion.airborne && !motion.climbing && !isEncircled() &&
       character.variant === 'B' ? street.nearbyChair?.(player.x, player.z) : null;
     if (seatRequested && !chairWasOccupied && !steering && !hopped && availableChair && !character.jumpPose?.seated) {
       approachingSeat = false;
@@ -879,15 +880,17 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
       toggleSeat = true;
     }
     seatRequested = false;
+    // Steps and ledges are only offered close by. On a house roof she walks to whichever edge is nearest.
+    const platformReach = onHighRoof ? 6 : 1;
     if (!(onRoofNow || onPlatformNow) || steering || hopped || roofKnock.active) approachingSeat = false;
     seatSearchDelay = approachingSeat ? Math.max(0, seatSearchDelay - step) : 0;
     // Platform seats are only offered close by, so the prompt stays quiet on wide floors.
     if (onPlatformNow && !approachingSeat && !character.jumpPose?.seated && !steering) {
       platformSeatCheck -= step;
-      if (platformSeatCheck <= 0) { platformSeatCheck = .3; platformSeatNear = Boolean(motion.findSittingEdge(1)); }
+      if (platformSeatCheck <= 0) { platformSeatCheck = .3; platformSeatNear = Boolean(motion.findSittingEdge(platformReach)); }
     } else platformSeatNear = false;
     const availableSeat = approachingSeat
-      ? (seatSearchDelay === 0 ? motion.findSittingEdge(onPlatformNow ? 1 : undefined) : null)
+      ? (seatSearchDelay === 0 ? motion.findSittingEdge(onPlatformNow ? platformReach : undefined) : null)
       : character.jumpPose?.seatSelected || character.jumpPose?.seated ? motion.sittingEdge : null;
     if (approachingSeat && availableSeat) {
       if (availableSeat.distance > .04) {

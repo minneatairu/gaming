@@ -348,31 +348,40 @@ export function createStreetPlayer({
   function findPlatformSeat(maxDistance) {
     const key = [player.platform, maxDistance, player.x.toFixed(3), player.z.toFixed(3), height.toFixed(3)];
     if (platformSeat && key.every((part, i) => part === platformSeat.key[i])) return platformSeat.seat;
-    const reach = Math.min(maxDistance + height * .2, 2.4);
+    // A house roof slopes away on both sides and is far wider than a step, so she looks further.
+    const foot = footHeight(), onRoof = foot > 2 || player.platform?.kind === 'houseRoof';
+    const reach = Math.min(maxDistance + height * .2, onRoof ? 7 : 2.4);
     const nearby = platforms.filter(pl => !pl.jumpOnly &&
       player.x > pl.minX - reach - height && player.x < pl.maxX + reach + height &&
       player.z > pl.minZ - reach - height && player.z < pl.maxZ + reach + height);
     const floorAt = (x, z) => {
       let y = humpHeight(x, z);
       for (const pl of nearby) if (platformContains(pl, x, z)) y = Math.max(y, platformHeight(pl, x, z));
+      if (onRoof) {
+        y = Math.max(y, houseRoof(x, z) ?? -Infinity, solidTopAt(x, z, foot + MAX_STEP_UP, foot, true)?.y ?? -Infinity);
+        for (const sr of stallRoofs) if (onStallRoof(sr, x, z)) y = Math.max(y, stallRoofHeight(sr, x, z));
+      }
       return y;
     };
-    const level = floorAt(player.x, player.z);
+    // Up on a roof, chairs and posts on the ground below are nowhere near her legs.
+    const legsClear = (x, z, level) => onRoof ? solidOverlapDepth(x, z, level - height * .5, false, .03) === 0 : clear(x, z, .03);
+    const start = floorAt(player.x, player.z);
     const back = Math.min(.06, height * .09); // She stands just inside the edge she sits on.
     let best = null;
     for (let i = 0; i < 16; i++) {
       const a = i * PI / 8, dx = Math.sin(a), dz = Math.cos(a);
+      let level = start; // Follows a slope, so only a sudden drop counts as an edge.
       for (let d = .02; d <= reach && (!best || d - back < best.distance); d += .02) {
         const x = player.x + dx * d, z = player.z + dz * d;
-        const drop = level - floorAt(x, z);
+        const floor = floorAt(x, z), drop = level - floor;
         if (drop < -height * .06) break; // A step up or a wall is in the way.
-        if (drop < height * .14) continue;
+        if (drop < height * .14) { level = floor; continue; }
         const edgeX = x - dx * .02, edgeZ = z - dz * .02;
         const distance = Math.max(0, d - .02 - back);
         const at = (out, side = 0) => [edgeX + dx * out + dz * side, edgeZ + dz * out - dx * side];
         const flat = [-.14, .14].every(side => Math.abs(floorAt(...at(-.03, height * side)) - level) < height * .06) &&
           Math.abs(floorAt(...at(-height * .16)) - level) < height * .06;
-        const legRoom = [-.1, .1].every(side => clear(...at(height * .3, height * side), .03) &&
+        const legRoom = [-.1, .1].every(side => legsClear(...at(height * .3, height * side), level) &&
           level - floorAt(...at(height * .3, height * side)) > height * .12);
         const backRoom = !use3dSolids || solidOverlapDepth(...at(-height * .22), level, false) < .06;
         if (distance <= maxDistance && flat && legRoom && backRoom) {
