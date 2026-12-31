@@ -5771,15 +5771,21 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     face(pane, DARK, 19);
     windowTrim(pane, 0.014);
     rod(corner(-0.6, 0.862), corner(0.6, 0.862), 0.011, hem, data, 6);
-    // Clouded plastic side windows, straight at the front and rounded toward the back.
+    // Clouded plastic side windows, upright rectangles like the rear one.
     for (const s of [-1, 1]) {
       const at = (u, v, lift) => {
         const z = 0.755 + u * 0.115, y = 1.43 + v * 0.185;
         return [s * (canopySide(y, z) + lift), y, z];
       };
-      const outline = Array.from({ length: 28 }, (_, i) => {
-        const a = i * 2 * PI / 28, c = Math.cos(a), n = Math.sin(a), k = c < 0 ? 2 / 7 : 2 / 2.3;
-        return [Math.sign(c) * Math.abs(c) ** k, Math.sign(n) * Math.abs(n) ** k];
+      // Small round corners, with extra points along the edges so the pane follows the cloth.
+      const outline = [[1, 1], [-1, 1], [-1, -1], [1, -1]].flatMap(([cu, cv], corner) => {
+        const ru = 0.026 / 0.115, rv = 0.026 / 0.185;
+        const bend = Array.from({ length: 5 }, (_, k) => {
+          const a = (corner + k / 4) * PI / 2;
+          return [cu * (1 - ru) + ru * Math.cos(a), cv * (1 - rv) + rv * Math.sin(a)];
+        });
+        const run = [-0.5, 0, 0.5].map(t => corner % 2 ? [cu, -cu * t * cv * cu] : [-cv * t, cv]);
+        return [...bend, ...run];
       });
       outline.forEach(([u, v], i) => {
         const [p, q] = outline[(i + 1) % outline.length];
