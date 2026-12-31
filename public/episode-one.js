@@ -15,7 +15,7 @@ import { createCinematicLook } from '/episode-one/cinematic-look.js?v=soft-shado
 import { createBriefingMotorcycle, poseMotorcycleRider, MOTORCYCLE_CAPACITY } from '/episode-one/briefing-motorcycle.js?v=bolted-plates-v1';
 import { createAuctionChances } from '/episode-one/auction-chances.js?v=sb2-phase4a-v1';
 import { createNotifications } from '/episode-one/notifications.js?v=notification-feed-v1';
-import { createBehaviorCoach } from '/episode-one/behavior-coach.js?v=radio-copy-v1';
+import { createBehaviorCoach } from '/episode-one/behavior-coach.js?v=blue-signs-v1';
 import { createMissionGuidance } from '/episode-one/mission-guidance.js?v=notification-feed-v1';
 import { createCharacterContacts } from '/episode-one/character-contacts.js?v=seated-blockade-v1';
 import { createCupidEncirclement } from '/episode-one/cupid-encirclement.js?v=close-ring-v1';
@@ -24,14 +24,14 @@ import { createStoryRadio } from '/episode-one/story-radio.js?v=nearer-radio-v1'
 import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js?v=story-radio-v1';
 import { createStreetAudio } from '/episode-one/street-audio.js?v=living-light-v1';
 import { publishRestitutionPaPose } from '/episode-one/restitution-pa-audio.js?v=radio-static-v1';
-import { createIgunStreet } from '/episode-one/igun-street.js?v=open-fronts-v1';
+import { createIgunStreet } from '/episode-one/igun-street.js?v=blue-signs-v1';
 import { attachMinimapCartography, computeWaypointEdgeIndicator } from '/episode-one/minimap-cartography.js?v=expanded-spaces-v1';
 import { createTacticalMap } from '/episode-one/tactical-map.js?v=bronze-circles-v1';
 import { createHeelClick } from '/episode-one/heel-click.js?v=surface-foley-v1';
 import { createCastLighting } from '/episode-one/cast-lighting.js';
 import { createPopulation } from '/episode-one/population.js?v=hud-hierarchy-v1';
 import { readPreferences, volume } from '/episode-one/preferences.js?v=night-glare-v1';
-import { setupSettings } from '/episode-one/settings.js?v=night-glare-v1';
+import { setupSettings } from '/episode-one/settings.js?v=map-escape-v1';
 import { separateCupids } from '/episode-one/cupid-collisions.js?v=street';
 import { createFundPickups } from '/episode-one/fund-pickups.js?v=cardinal-bronzes-v1';
 import { createHighValueExtraction, isHighValueRB2 } from '/episode-one/high-value-extraction.js?v=extraction-recovery-v1';
@@ -50,7 +50,7 @@ import { createCupidFinishes, finishCupidMesh, chooseCupidColor, chooseOrangeCup
 import { createStylePreview } from '/episode-one/style-preview.js?v=orbit-hint-v1';
 import { createVenusStyle } from '/episode-one/venus-style.js?v=compact-panel-v2';
 import { createPlayerMenu } from '/episode-one/player-menu.js?v=unified-menu-v1';
-import { createIdiaPlayer, MODEL_URL, Q_MODEL_URL } from '/episode-one/idia-player.js?v=sliding-bangles-v1';
+import { createIdiaPlayer, MODEL_URL, Q_MODEL_URL } from '/episode-one/idia-player.js?v=blue-signs-v1';
 import {
     createIdiaMetalGlints,
     cupidEarringMeshes,
@@ -3695,18 +3695,6 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
                 }
             }
         }, { capture: true });
-        window.addEventListener('keydown', event => {
-            if (event.code !== 'KeyB' || event.repeat || event.defaultPrevented ||
-                event.altKey || event.ctrlKey || event.metaKey ||
-                event.target?.closest?.('input, textarea, select, [contenteditable]') ||
-                document.querySelector('dialog[open]') || !readingActor()) return;
-            event.preventDefault();
-            const destination = street.goldenBallVehicleApproach();
-            if (destination) {
-                behaviorCoach.record('visitCollection');
-                idiaPlayer.relocate(destination);
-            }
-        });
         readingDialog.addEventListener('click', () => readingDialog.close());
         readingDialog.addEventListener('cancel', event => {
             event.preventDefault();

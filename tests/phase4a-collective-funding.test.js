@@ -308,7 +308,6 @@ test('Phase 4A §1, §3, §6–7: HUD, dropdown, completion gating, and gameplay
   coach.update({ dt: 0.1, active: true });
   assert.match(tips[0], /selected SB² beneficiary/);
 
-  coach.record('visitCollection');
   coach.onBronzeCollected({ percent: 60, beneficiaryCount: 3 });
   coach.onBronzeCollected({ percent: 85, nextTier: 'Post-operative Care', beneficiaryCount: 3 });
   clock += 15_000;

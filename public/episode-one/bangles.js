@@ -230,8 +230,32 @@ export function createBangles({ THREE, model, material, random = Math.random }) 
   const face = new THREE.Vector3(0, 0, 1), matrix = new THREE.Matrix4(), down = new THREE.Vector3(), rotation = new THREE.Matrix3();
   let seen = null, drift = [0, 0, 0], pull = [0, -GRAVITY, 0];
   const knocks = [];
+  const eye = new THREE.Vector3(), centre = new THREE.Vector3(), across = new THREE.Vector3();
+  let eyeKnown = false;
+  // Somewhere for star flares to sit on one arm's rings: the edge nearest the camera, a little to
+  // either side of it, so a flare runs round the ring as the light on real metal would.
+  const SPOTS = 5;
+  const flares = arm => ({
+    isMesh: true, name: 'loose_rings', geometry: { attributes: { position: { count: PER_ARM * SPOTS } } },
+    getVertexPosition(at, out) {
+      mesh.getMatrixAt(arm * PER_ARM + Math.floor(at / SPOTS), matrix);
+      centre.setFromMatrixPosition(matrix);
+      normal.setFromMatrixColumn(matrix, 2).normalize();
+      if (eyeKnown) out.copy(eye).sub(centre); else out.set(0, 0, 1);
+      out.addScaledVector(normal, -out.dot(normal));
+      if (out.lengthSq() < 1e-8) out.setFromMatrixColumn(matrix, 0);
+      out.normalize();
+      const angle = (at % SPOTS / (SPOTS - 1) - .5) * 1.8, reach = size.setFromMatrixColumn(matrix, 0).length() * (mid + WIRE);
+      across.crossVectors(normal, out).multiplyScalar(Math.sin(angle));
+      return out.multiplyScalar(Math.cos(angle)).add(across).multiplyScalar(reach).add(centre);
+    },
+    localToWorld: point => mesh.localToWorld(point),
+  });
   return {
     mesh,
+    flares: [flares(0), flares(1)],
+    // Where the camera is, in the world.
+    facing(position) { eye.copy(position); mesh.worldToLocal(eye); eyeKnown = true; },
     // Call after her pose is final and before she is drawn. A delta of 0 only carries the rings along,
     // and `calm` leaves out the lurches of her body, so they rest on her arm.
     update(delta, calm = false) {

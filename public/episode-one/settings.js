@@ -201,15 +201,33 @@ export function setupSettings(settings, apply, pause, callbacks = {}) {
     status.textContent = '';
     try {
       if (enabled) await document.documentElement.requestFullscreen();
-      else if (document.fullscreenElement) await document.exitFullscreen();
+      else if (document.fullscreenElement) {
+        switchingOff = true;
+        await document.exitFullscreen();
+      }
     } catch { status.textContent = 'Full screen was blocked by the browser.'; }
     syncFullscreen();
+  }
+  let wasFullscreen = Boolean(document.fullscreenElement), switchingOff = false;
+  // In full screen the browser takes the Escape key for itself, so the first press never reached the
+  // map. Where it can, ask for the key back (holding it still leaves full screen); elsewhere, take
+  // leaving full screen as the wish to leave the map too.
+  function followFullscreen() {
+    const on = Boolean(document.fullscreenElement);
+    if (on) navigator.keyboard?.lock?.(['Escape'])?.catch?.(() => {});
+    else {
+      navigator.keyboard?.unlock?.();
+      if (wasFullscreen && !switchingOff && dialog.open && activeSection === 'MAP') back();
+    }
+    wasFullscreen = on;
+    switchingOff = false;
   }
   function syncFullscreen() {
     settings.fullscreen = fullscreen.checked = Boolean(document.fullscreenElement);
     savePreferences(settings);
   }
   document.addEventListener('fullscreenchange', syncFullscreen);
+  document.addEventListener('fullscreenchange', followFullscreen);
   window.addEventListener('venus-radio-volume-change', () => {
     settings.auctioneer = readPreferences().auctioneer;
     refresh();
