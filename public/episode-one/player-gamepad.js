@@ -3,7 +3,7 @@
 export function createPlayerGamepadInput(readPads = () => globalThis.navigator?.getGamepads?.() || [], now = () => performance.now()) {
   let previousJump = false, previousSkip = false, previousClimb = false, lastPoll = -Infinity;
   return function poll(enabled = true) {
-    const result = { held: [], lookX: 0, lookY: 0, jumped: false, climbed: false, skipTutorial: false, active: false };
+    const result = { held: [], lookX: 0, lookY: 0, jumped: false, climbed: false, climbHeld: false, skipTutorial: false, active: false };
     // B also closes menus. After a pause, one still held down is not a new press.
     const time = now(), resumed = time - lastPoll > 250;
     lastPoll = time;
@@ -29,6 +29,7 @@ export function createPlayerGamepadInput(readPads = () => globalThis.navigator?.
     result.lookY = axis(3);
     result.jumped = jump && !previousJump;
     result.climbed = climb && !previousClimb;
+    result.climbHeld = climb;
     result.skipTutorial = skip && !previousSkip;
     result.active = result.held.length > 0 || !!result.lookX || !!result.lookY || jump || skip || climb;
     previousJump = jump;

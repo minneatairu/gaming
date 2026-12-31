@@ -630,7 +630,11 @@ export function createVenusJumpPose(THREE, root, visual, { random = Math.random 
       const phase = recovery > 0 ? 1 - recovery / duration : 1;
       const absorption = recovery > 0 ? Math.sin(Math.PI * Math.min(1, phase / .28) / 2) * (1 - Math.max(0, (phase - .28) / .72)) : 0;
       const contact = !airborne && (recovery > 0 || Boolean(roof) || (seat && seatBlend > .01));
-      if (!airborne && !contact && !climb) {
+      if (climb) { // Posed by venus-climb.js.
+        age = 0; peak = height; planted = null; previousPose.clear();
+        return false;
+      }
+      if (!airborne && !contact) {
         age = 0; peak = height; flightStart = null; planted = null; previousPose.clear();
         if (standSettle > .002 && !reducedMotion && hips) {
           const standBounce = Math.sin(Math.PI * (1 - standSettle) * 1.25) * standSettle * standSettle;
@@ -885,69 +889,6 @@ export function createVenusJumpPose(THREE, root, visual, { random = Math.random 
           aim(c.forearm, c.hand, vault.target.clone().sub(c.forearm.getWorldPosition(v())).applyQuaternion(root.getWorldQuaternion(q()).invert()), support);
           aim(c.thigh, c.shin, v().set(vault.kind === 'side' ? .45 : 0, -.2, vault.kind === 'step' && i ? .3 : 1), support);
           aim(c.shin, c.foot, v().set(0, -.5, -.9), support);
-        });
-      }
-      if (climb) {
-        const isPole = climb.kind === 'pole';
-        const reach = isPole
-          ? clamp01(climb.progress / .15)
-          : clamp01(Math.min(climb.progress / .12, climb.descending ? (1 - climb.progress) / .14 : 1));
-        const polePhase = isPole ? Math.sin(climb.cycle || 0) : 0;
-        chains.forEach((c, i) => {
-          if (!c.arm || !c.forearm || !c.hand) return;
-          root.updateMatrixWorld(true);
-          const shoulder = c.arm.getWorldPosition(v());
-          const elbow = c.forearm.getWorldPosition(v());
-          const hand = c.hand.getWorldPosition(v());
-          const upper = shoulder.distanceTo(elbow), lower = elbow.distanceTo(hand);
-          const armSpan = upper + lower;
-          const gripSpan = isPole ? armSpan * 0.14 : 0.18;
-          const handSideOffset = i ? -gripSpan : gripSpan;
-          const handLiftOffset = isPole ? (i ? -polePhase : polePhase) * armSpan * 0.24 : 0;
-          const grip = climb.target.clone()
-            .add(v().set(handSideOffset, handLiftOffset, 0).applyQuaternion(root.getWorldQuaternion(q())));
-          const local = direction => direction.applyQuaternion(root.getWorldQuaternion(q()).invert());
-          const line = grip.clone().sub(shoulder);
-          const length = Math.max(Math.abs(upper - lower) + 1e-5, Math.min(upper + lower - 1e-5, line.length()));
-          line.normalize();
-          const outward = v().set(i ? -1 : 1, isPole ? -.18 : -.3, isPole ? -.25 : 0).applyQuaternion(root.getWorldQuaternion(q()));
-          outward.addScaledVector(line, -outward.dot(line)).normalize();
-          const along = (upper * upper - lower * lower + length * length) / (2 * length);
-          const elbowTarget = shoulder.clone().addScaledVector(line, along).addScaledVector(outward, Math.sqrt(Math.max(0, upper * upper - along * along)));
-          aim(c.arm, c.forearm, local(elbowTarget.sub(shoulder)), reach);
-          root.updateMatrixWorld(true);
-          aim(c.forearm, c.hand, local(grip.sub(c.forearm.getWorldPosition(v()))), reach);
-          if (isPole) {
-            const legLift = (i ? polePhase : -polePhase) * 0.12;
-            aim(c.thigh, c.shin, v().set(i ? -.16 : .16, -.22 + legLift, .78 + (i ? polePhase : -polePhase) * .18), reach);
-            aim(c.shin, c.foot, v().set(i ? .14 : -.14, -.92, -.48), reach);
-            if (climb.foot && c.thigh && c.shin && c.foot) {
-              root.updateMatrixWorld(true);
-              const thighPos = c.thigh.getWorldPosition(v());
-              const shinPos = c.shin.getWorldPosition(v());
-              const footPos = c.foot.getWorldPosition(v());
-              const legSpan = thighPos.distanceTo(shinPos) + shinPos.distanceTo(footPos);
-              const footTargetWorld = climb.foot.clone().add(
-                v().set(
-                  (i ? -1 : 1) * legSpan * 0.10,
-                  (i ? polePhase : -polePhase) * legSpan * 0.18,
-                  0,
-                ).applyQuaternion(root.getWorldQuaternion(q())),
-              );
-              const foothold = root.worldToLocal(footTargetWorld);
-              const kneePole = v().set(i ? -.42 : .42, 0.12, 0.92);
-              reachPoint(c.thigh, c.shin, c.foot, foothold, kneePole, reach * 0.86);
-            }
-          } else {
-            aim(c.thigh, c.shin, v().set(0, -.3, i ? .35 : .95), reach);
-            aim(c.shin, c.foot, v().set(0, -1, i ? -.2 : -.8), reach);
-            if (climb.foot && climb.lead === i && c.thigh && c.shin && c.foot) {
-              root.updateMatrixWorld(true);
-              const foothold = root.worldToLocal(climb.foot.clone());
-              const kneePole = v().set(i ? -.28 : .28, 0, 1);
-              reachPoint(c.thigh, c.shin, c.foot, foothold, kneePole, reach * climb.support);
-            }
-          }
         });
       }
       let seatedForward = null;

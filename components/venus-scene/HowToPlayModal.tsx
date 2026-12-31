@@ -11,7 +11,7 @@ const controls = [
   ['Movement', 'WASD', '↑ ↓ ← →'],
   ['Run', 'Hold Shift'],
   ['Low jump', 'Space'],
-  ['Climb a bus, keke, pole or ledge (also in mid-air)', 'G', 'B / Circle (Controller)'],
+  ['Climb a bus, keke, pole or roof (hold in mid-air to catch an edge)', 'G', 'B / Circle (Controller)'],
   ['Front flip', 'Press Space again in the air'],
   ['Backflip', 'Hold S or ↓ and press Space again in the air'],
   ['Sit in a street chair / stand up', 'X'],

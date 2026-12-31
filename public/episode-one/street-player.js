@@ -127,7 +127,12 @@ export function createStreetPlayer({
   const FALL_DROP = 1.7, FALL_RIDE_SPEED = 5, FALL_REST = 45, GET_UP_TIME = 1.9, STUMBLE_TIME = 0.5;
   let fallRest = 0;
   let slip = null, fallen = null, stumble = null, gentleFalls = false;
-  let climbPress = 0;
+  let climbPress = 0, grabRest = 0, grabHeld = false, now = 0;
+  // Her drawn size, in street metres. `height` is a much smaller tuning figure for movement.
+  const POLE_REACH = 2.03;    // From her soles up to her hands on a pole.
+  const HANG = 2.25;          // From the rim she holds down to her soles, arms straight.
+  const HOP = 1.2;            // How far up she can spring to catch one.
+  const CLIMB_HEADROOM = 1.5; // Room she needs above the place she climbs onto.
   const PLATFORM_PAD = 0.14;
   const SOLID_TOP_PAD = 0.06;
   let stepSmoothOffset = 0;
@@ -813,113 +818,6 @@ export function createStreetPlayer({
   function climbPoint(v, u, w) {
     return { x: v.x + u * Math.cos(v.a) + w * Math.sin(v.a), z: v.z - u * Math.sin(v.a) + w * Math.cos(v.a) };
   }
-  function climbSpace(vehicle, point, foot) {
-    const worldClear = use3dSolids
-      ? solidOverlapDepth(point.x, point.z, foot, false) === 0
-      : clear(point.x, point.z, foot);
-    return worldClear && roofOverlap(point.x, point.z, foot) === 0 &&
-      !traffic.some(other => other !== vehicle && !other.remove &&
-        surfaceHeight(other, point.x, point.z) > foot - .04 &&
-        pedClearance(other, other.x, other.z, other.a, point.x, point.z) < .04);
-  }
-  function findClimb(actorHeight) {
-    if (climb || vault || upgrade || flip || player.vy > .1 ||
-        Math.hypot(player.vx || 0, player.vz || 0) >= 3) return null;
-    const descending = Boolean(player.ride);
-    let best = null, bestDistance = Infinity;
-    const scale = vehicleVisualScale;
-    for (const vehicle of descending ? [player.ride] : traffic) {
-      if (vehicle.remove || !['bus', 'keke'].includes(vehicle.type)) continue;
-      const bus = vehicle.type === 'bus';
-      const base = humpVehicleHeight(vehicle), top = vehicleTop(vehicle);
-      if (!descending && (top <= footHeight() + .15 || player.y > .35)) continue;
-      const [u, w] = descending ? [player.rideX, player.rideZ] : roofLocal(vehicle, player.x, player.z);
-      // Local coordinates match the passenger treads, grab bars and rear bumper.
-      const fittings = bus
-        ? [{ side: -1, along: .02, step: .37, grip: 1.45 }, { side: 0, along: 1.97, step: .55, grip: 1.22 }]
-        : [{ side: -1, along: -.12, step: .45, grip: 1.40 },
-           { side: 1, along: -.12, step: .45, grip: 1.40 }, { side: 0, along: 1.08, step: .49, grip: 1.12 }];
-      // A close roof edge still supports the original direct mantle.
-      if (!descending && top - footHeight() <= actorHeight * 1.6) {
-        fittings.push({ side: Math.sign(u) || 1, along: C(w / scale, bus ? -1.1 : -.4, bus ? 1.5 : .75), direct: true });
-      }
-      for (const fitting of fittings) {
-        const { side, direct } = fitting;
-        const along = fitting.along * scale;
-        const bodyU = side * (bus ? .94 : .69) * scale;
-        const edgeU = side * (bus ? .76 : .45) * scale;
-        const edgeW = side ? along : (bus ? 1.70 : .83) * scale;
-        const roof = { u: edgeU * .58, w: side ? along * .82 : edgeW * .66, y: top - base };
-        if (roofCargoHeight(vehicle, roof.u, roof.w) > .05) continue;
-        const edge = { u: edgeU, w: edgeW, y: top - base };
-        const outside = { u: bodyU + side * (pedRadius() + .09),
-          w: along + (side ? 0 : pedRadius() + .13), y: 0 };
-        const ground = climbPoint(vehicle, outside.u, outside.w);
-        outside.y = humpHeight(ground.x, ground.z) - base;
-        const start = { u, w, y: footHeight() - base };
-        const access = descending ? roof : direct ? edge : outside;
-        const distance = Math.hypot(access.u - u, access.w - w);
-        if (distance > (direct ? .8 : 3.6) || distance + (direct ? .2 : 0) >= bestDistance) continue;
-
-        const grip = { u: bodyU + side * .045, w: along, y: (fitting.grip ?? 0) * scale };
-        const tread = { u: bodyU, w: along, y: (fitting.step ?? 0) * scale };
-        const beside = { u: bodyU + side * .34, w: along + (side ? 0 : .33), y: tread.y };
-        const pull = { ...beside, y: Math.max(tread.y, roof.y - actorHeight * .76) };
-        const crest = { ...beside, y: roof.y };
-        const midway = { ...beside, y: Math.max(tread.y, Math.min(pull.y, grip.y * .78)) };
-        const route = direct
-          ? [{ ...start, y: roof.y }, roof]
-          : [{ ...outside, hand: grip }, { ...beside, hand: grip, foot: tread },
-             { ...midway, hand: grip, foot: tread }, { ...pull, hand: edge, foot: tread },
-             { ...crest, hand: edge }, { ...roof, hand: edge }];
-        if (!descending && !direct && !side && w < outside.w && Math.abs(u) > vehicle.width * .5) {
-          // Walk along the body first, then turn onto the rear bumper approach.
-          route.unshift({ u, w: outside.w, y: outside.y, hand: grip });
-        }
-        if (descending) route.reverse();
-        const points = [start, ...route];
-        // Reject blocked approaches, exit spots, cargo, and overhead obstructions
-        // before taking control from the player.
-        const safe = points.slice(1).every((to, i) => {
-          const from = points[i];
-          return [.25, .5, .75, 1].every(t => {
-            const point = climbPoint(vehicle, from.u + (to.u - from.u) * t, from.w + (to.w - from.w) * t);
-            const y = base + from.y + (to.y - from.y) * t;
-            if (!descending && !direct && to.y <= outside.y + .01 &&
-                pedClearance(vehicle, vehicle.x, vehicle.z, vehicle.a, point.x, point.z) < -pedRadius() + .05) return false;
-            return climbSpace(vehicle, point, y);
-          });
-        });
-        if (!safe) continue;
-        bestDistance = distance + (direct ? .2 : 0);
-        const durations = route.map((to, i) => {
-          const from = points[i];
-          return Math.max(.08, Math.hypot(to.u - from.u, to.w - from.w, to.y - from.y) *
-            (direct ? .32 : .40));
-        });
-        best = { vehicle, descending, edge, points, durations, elapsed: 0, progress: 0, lastStage: 0,
-          duration: durations.reduce((total, elapsed) => total + elapsed, 0) };
-      }
-    }
-    return best;
-  }
-  function findPole() {
-    if (climb || poleClimb || vault || flip || !climbablePoles.length) return null;
-    const foot = footHeight();
-    const reachBoost = player.stallRoof ? 0.98 : player.y > 0.15 ? 0.88 : 0.74;
-    let best = null, bestDistance = Infinity;
-    for (const pole of climbablePoles) {
-      if (foot < pole.minY - 0.15 || foot > pole.maxY + 0.35) continue;
-      const d = Math.hypot(pole.x - player.x, pole.z - player.z);
-      if (d > pole.radius + reachBoost) continue;
-      const priority = d + (pole.kind === 'stall_post' && !player.stallRoof ? 0.04 : 0);
-      if (priority < bestDistance) {
-        bestDistance = priority;
-        best = pole;
-      }
-    }
-    return best;
-  }
   function startPoleClimb(pole) {
     const dx = player.x - pole.x, dz = player.z - pole.z;
     const theta = Math.hypot(dx, dz) > 0.04
@@ -946,15 +844,13 @@ export function createStreetPlayer({
       theta,
       standOff,
       foot: startFoot,
+      from: { x: player.x, z: player.z }, time: 0, turned: 0,
       cycle: 0,
       lastStepIndex: 0,
       progress: 0.15,
       descending: false,
       climbingUp: false,
-      support: 1,
-      lead: 0,
-      handTarget: { x: pole.x + Math.sin(theta) * pole.radius, y: startFoot + height * 0.78, z: pole.z + Math.cos(theta) * pole.radius },
-      footTarget: { x: pole.x + Math.sin(theta) * pole.radius, y: startFoot + height * 0.24, z: pole.z + Math.cos(theta) * pole.radius },
+      handTarget: { x: pole.x + Math.sin(theta) * pole.radius, y: startFoot + POLE_REACH, z: pole.z + Math.cos(theta) * pole.radius },
     };
   }
   function advancePoleClimb(dt, held, jumpRequested, mantleRequested) {
@@ -966,6 +862,16 @@ export function createStreetPlayer({
     pc.progress = Math.min(1, pc.progress + dt * 6.5);
 
     const mountAdjacentStallRoof = (sr) => {
+      // Reach across from the post, catch the canopy's front edge and pull up.
+      const x = (sr.side > 0 ? sr.minX : sr.maxX) - sr.side * 0.5, z = C(pole.z, sr.minZ + 0.3, sr.maxZ - 0.3);
+      const tops = nearbyTops(x, z, 1.6);
+      const hit = rimAhead(tops, x, z, sr.side * PI / 2, pc.foot + 0.3, pc.foot + HANG + 0.5, 1.3);
+      const rim = hit && settleRim(tops, hit, -sr.side, 0);
+      if (rim) {
+        poleClimb = null;
+        startEdgeClimb(rim, true);
+        return advanceEdgeClimb(0, new Set(), false, false);
+      }
       let targetX = C(pole.x + sr.side * 0.34, sr.minX + 0.14, sr.maxX - 0.14);
       let targetZ = C(pole.z, sr.minZ + 0.2, sr.maxZ - 0.2);
       if (!onStallRoof(sr, targetX, targetZ)) {
@@ -996,7 +902,7 @@ export function createStreetPlayer({
     };
 
     if (mantleRequested) {
-      if (pole.stallRoof && pc.foot >= pole.maxY - 0.75) {
+      if (pole.stallRoof && pc.foot >= pole.maxY - POLE_REACH - 0.1) {
         return mountAdjacentStallRoof(pole.stallRoof);
       }
       poleClimb = null;
@@ -1080,7 +986,7 @@ export function createStreetPlayer({
       const nextTheta = angle(pc.theta + orbitInput * 2.15 * dt);
       const nx = pole.x + Math.sin(nextTheta) * pc.standOff;
       const nz = pole.z + Math.cos(nextTheta) * pc.standOff;
-      if (Math.abs(nx) < 8.02 || pc.foot >= 3.0) pc.theta = nextTheta;
+      if (Math.abs(nx) < 8.02 || pc.foot >= 3.0) { pc.theta = nextTheta; pc.turned += orbitInput * 2.15 * dt; }
     }
 
     const px = pole.x + Math.sin(pc.theta) * pc.standOff;
@@ -1088,7 +994,7 @@ export function createStreetPlayer({
     const groundAt = humpHeight(px, pz);
     pc.foot += climbVel * dt;
 
-    if (climbVel > 0 && pole.stallRoof && pc.foot >= pole.maxY - 0.14) {
+    if (climbVel > 0 && pole.stallRoof && pc.foot >= pole.maxY - POLE_REACH + 0.1) {
       return mountAdjacentStallRoof(pole.stallRoof);
     }
 
@@ -1109,8 +1015,10 @@ export function createStreetPlayer({
     }
 
     pc.foot = C(pc.foot, groundAt, pole.maxY);
-    player.x = px;
-    player.z = pz;
+    pc.time += dt;
+    const grab = C(pc.time / 0.16, 0, 1), near = grab * grab * (3 - 2 * grab);
+    player.x = pc.from.x + (px - pc.from.x) * near;
+    player.z = pc.from.z + (pz - pc.from.z) * near;
     setFootHeight(pc.foot);
     const facing = Math.atan2(pole.x - px, pole.z - pz);
     player.a = angle(player.a + angle(facing - player.a) * (1 - Math.exp(-16 * dt)));
@@ -1132,14 +1040,11 @@ export function createStreetPlayer({
         pressure: climbVel < 0 ? 0.52 : 0.48,
       };
     }
-    pc.lead = Math.abs(stepIndex) % 2;
     pc.descending = climbVel < -0.05;
     pc.climbingUp = climbVel > 0.05;
-    pc.support = 1;
     const gripX = pole.x + Math.sin(pc.theta) * pole.radius;
     const gripZ = pole.z + Math.cos(pc.theta) * pole.radius;
-    pc.handTarget = { x: gripX, y: pc.foot + height * 0.78, z: gripZ };
-    pc.footTarget = { x: gripX, y: pc.foot + height * 0.24, z: gripZ };
+    pc.handTarget = { x: gripX, y: pc.foot + POLE_REACH, z: gripZ };
 
     return {
       distance: 0, jumped: false, doubleHop: false, landed: false,
@@ -1190,153 +1095,376 @@ export function createStreetPlayer({
     if (ceilY < topY + actorHeight) return false;
     return true;
   }
-  function findLedgeMantle(actorHeight, { midair = false } = {}) {
-    if (climb || poleClimb || vault || player.ride) return null;
-    if (flip && (!midair || flip.elapsed < 0.12)) return null;
-    const foot = footHeight();
-    const minRise = midair ? 0.14 : 0.42;
-    const maxRise = midair
-      ? Math.max(1.45, actorHeight * 1.45)
-      : Math.max(2.35, actorHeight * 1.65);
-    const angles = midair ? [0, 0.28, -0.28] : [0, 0.35, -0.35];
-    const dists = midair ? [0.28, 0.54, 0.82] : [0.34, 0.64, 0.96, 1.28];
+  const isAirborne = () => !player.ride && !player.stallRoof && !player.platform && !poleClimb && (player.y > 0.001 || player.vy > 0);
+  // ---- Climbing -------------------------------------------------------------------------
+  // One move serves every edge: roofs, canopies, balconies, walls and vehicles. She reaches for
+  // the rim, hangs from it if it is above her, pulls and pushes herself up, and steps on.
+  // Vehicle rims are kept in the vehicle's own frame, so a moving one carries her.
+  function rimWorld(rim) {
+    const v = rim.vehicle;
+    if (!v) return rim;
+    const c = Math.cos(v.a), s = Math.sin(v.a), p = climbPoint(v, rim.u, rim.w);
+    return { ...rim, ...p, y: rim.h + humpVehicleHeight(v),
+      nx: rim.nu * c + rim.nw * s, nz: -rim.nu * s + rim.nw * c, landY: rim.landH + humpVehicleHeight(v) };
+  }
+  // Highest walkable top within a height band, from only what stands close by.
+  function nearbyTops(x, z, reach) {
+    const close = o => o.minX === undefined || (o.minX <= x + reach && o.maxX >= x - reach && o.minZ <= z + reach && o.maxZ >= z - reach);
+    const flats = platforms.filter(pl => !pl.jumpOnly && close(pl)), cloths = stallRoofs.filter(close);
+    const solids = new Set();
+    for (let row = Math.floor(z - reach); row <= Math.floor(z + reach); row++) {
+      for (const b of solidRows.get(row) ?? []) {
+        // Lamp arms and other thin overhead bars are not places to stand.
+        const bar = b.minY > 1.5 && b.maxY - b.minY < .5 && Math.min(b.maxX - b.minX, b.maxZ - b.minZ) < .5;
+        if (b.walkableTop && !b.jumpOnly && !bar && b.maxY > .05 && close(b)) solids.add(b);
+      }
+    }
+    return (px, pz, low, high) => {
+      let best = null;
+      const consider = (y, make) => { if (y >= low && y <= high && (!best || y > best.y)) best = { y, ...make() }; };
+      for (const b of solids) if (px >= b.minX && px <= b.maxX && pz >= b.minZ && pz <= b.maxZ) {
+        consider(b.maxY, () => ({ material: b.material, platform: { kind: 'solid', material: b.material, topY: b.maxY, solid: b } }));
+      }
+      for (const pl of flats) if (platformContains(pl, px, pz)) {
+        consider(platformHeight(pl, px, pz), () => ({ material: pl.material || 'step', platform: pl }));
+      }
+      const roof = houseRoof(px, pz);
+      if (roof !== null) consider(roof, () => ({ material: 'tin_roof', platform: { kind: 'houseRoof', material: 'tin_roof', topY: roof } }));
+      for (const sr of cloths) if (onStallRoof(sr, px, pz)) consider(stallRoofHeight(sr, px, pz), () => ({ material: 'keke', stallRoof: sr }));
+      return best;
+    };
+  }
+  // Walk forward until something rises out of the ground, then close in on its rim.
+  function rimAhead(tops, x, z, yaw, low, high, reach) {
+    const dx = Math.sin(yaw), dz = Math.cos(yaw), step = .07;
+    if (tops(x, z, low, high)) return null;
+    for (let d = step; d <= reach; d += step) {
+      let hit = tops(x + dx * d, z + dz * d, low, high);
+      if (!hit) continue;
+      let near = d - step, far = d;
+      for (let i = 0; i < 4; i++) {
+        const mid = (near + far) / 2, at = tops(x + dx * mid, z + dz * mid, low, high);
+        if (at) { far = mid; hit = at; } else near = mid;
+      }
+      return { ...hit, d: far, x: x + dx * far, z: z + dz * far };
+    }
+    return null;
+  }
+  // Where she ends up standing: just past the rim, or down behind a thin wall.
+  function settleRim(tops, hit, nx, nz) {
+    const inside = .44, x = hit.x - nx * inside, z = hit.z - nz * inside;
+    const fits = (px, pz, y) => landingSpotClear(px, pz, y, CLIMB_HEADROOM);
+    let land = tops(x, z, hit.y - .45, hit.y + .45), at = { x, z };
+    if (!land) {
+      const below = tops(x, z, hit.y - 1.4, hit.y + .45);
+      if (below) land = below;
+      else { at = { x: hit.x - nx * .12, z: hit.z - nz * .12 }; land = tops(at.x, at.z, hit.y - .1, hit.y + .1); }
+    }
+    if (!land || !fits(at.x, at.z, land.y)) return null;
+    return { kind: 'edge', vehicle: null, x: hit.x, y: hit.y, z: hit.z, nx, nz,
+      inside: Math.hypot(hit.x - at.x, hit.z - at.z), landY: land.y,
+      material: land.material ?? hit.material, platform: land.platform ?? null, stallRoof: land.stallRoof ?? null };
+  }
+  function findStaticRim(low, high, reach) {
+    const foot = footHeight(), tops = nearbyTops(player.x, player.z, reach + .8);
+    // A canopy straight overhead is a ceiling, not something to climb.
+    const ceiling = tops(player.x, player.z, foot + low, foot + high + 1.5);
+    let limit = foot + high;
+    if (ceiling) {
+      for (let y = foot + low; y < limit; y += .1) if (tops(player.x, player.z, foot + low, y)) { limit = y - .2; break; }
+    }
+    const solidCeiling = ceilingHeightAbove(player.x, player.z, foot + 1.2, foot + high + 1.5);
+    limit = Math.min(limit, solidCeiling - .1);
     let best = null;
-    let bestScore = Infinity;
-    for (const offset of angles) {
-      const yaw = player.a + offset;
-      const fx = Math.sin(yaw);
-      const fz = Math.cos(yaw);
-      for (const dist of dists) {
-        const edgeX = player.x + fx * dist;
-        const edgeZ = player.z + fz * dist;
-        const hit = probeElevatedSurfaceAt(edgeX, edgeZ, foot + minRise, foot + maxRise);
-        if (!hit) continue;
-        // Confirm no low ceiling directly over Venus's takeoff/pull-up column.
-        const overheadNow = ceilingHeightAbove(player.x, player.z, foot + actorHeight, hit.y + actorHeight * 0.45);
-        if (overheadNow < hit.y - 0.12) continue;
-        // Step onto the surface slightly past the rim so Venus stands firmly on top.
-        const landDist = dist + 0.34;
-        const landX = player.x + fx * landDist;
-        const landZ = player.z + fz * landDist;
-        const landHit = probeElevatedSurfaceAt(landX, landZ, hit.y - 0.42, hit.y + 0.42);
-        const finalX = landHit ? landX : edgeX + fx * 0.14;
-        const finalZ = landHit ? landZ : edgeZ + fz * 0.14;
-        const finalY = landHit ? landHit.y : hit.y;
-        if (!landingSpotClear(finalX, finalZ, finalY, actorHeight)) continue;
-        const rise = finalY - foot;
-        const score = dist + Math.abs(offset) * 0.9 + Math.abs(rise - actorHeight * 1.4) * 0.18;
-        if (score < bestScore) {
-          bestScore = score;
-          const besideDist = Math.max(0.14, dist - 0.24);
-          const besideX = player.x + fx * besideDist;
-          const besideZ = player.z + fz * besideDist;
-          const edgePoint = { x: edgeX, y: hit.y, z: edgeZ };
-          const start = { x: player.x, y: foot, z: player.z, hand: edgePoint };
-          const pull = { x: besideX, y: Math.max(foot, finalY - actorHeight * 0.62), z: besideZ, hand: edgePoint };
-          const crest = { x: besideX, y: finalY, z: besideZ, hand: edgePoint };
-          const topSpot = { x: finalX, y: finalY, z: finalZ, hand: edgePoint };
-          const route = [pull, crest, topSpot];
-          const points = [start, ...route];
-          const speedFactor = midair ? 0.24 : 0.30;
-          const durations = route.map((to, i) => {
-            const from = points[i];
-            return Math.max(0.08, Math.hypot(to.x - from.x, to.z - from.z, to.y - from.y) * speedFactor);
-          });
-          best = {
-            kind: 'ledge',
-            descending: false,
-            edge: edgePoint,
-            facing: yaw,
-            points,
-            durations,
-            elapsed: 0,
-            progress: 0,
-            lastStage: 0,
-            duration: durations.reduce((sum, d) => sum + d, 0),
-            targetStallRoof: landHit?.stallRoof ?? hit.stallRoof ?? null,
-            targetPlatform: landHit?.platform ?? hit.platform ?? null,
-            targetMaterial: landHit?.material ?? hit.material ?? 'step',
-          };
-        }
+    for (const turn of [0, .3, -.3, .62, -.62]) {
+      const yaw = player.a + turn;
+      const hit = rimAhead(tops, player.x, player.z, yaw, foot + low, limit, reach);
+      if (!hit) continue;
+      // Compare two parallel lines to learn which way the rim runs.
+      const sx = Math.cos(yaw) * .14, sz = -Math.sin(yaw) * .14;
+      const band = [Math.max(foot + low, hit.y - .3), Math.min(limit, hit.y + .3)];
+      const right = rimAhead(tops, player.x + sx, player.z + sz, yaw, ...band, reach + .3);
+      const left = rimAhead(tops, player.x - sx, player.z - sz, yaw, ...band, reach + .3);
+      if (!right || !left) continue;
+      const facing = yaw - Math.atan2(right.d - left.d, .28);
+      const off = Math.abs(angle(facing - player.a));
+      if (off > 1.1) continue;
+      const score = hit.d + off * .4 + Math.abs(turn) * .3;
+      if (best && score >= best.score) continue;
+      const rim = settleRim(tops, hit, -Math.sin(facing), -Math.cos(facing));
+      if (rim) best = { ...rim, score };
+    }
+    return best;
+  }
+  function vehicleRims(v) {
+    const { minU, maxU, minW, maxW } = roofBounds(v), top = roofHeight(v, 0, 0) - humpVehicleHeight(v);
+    return [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([nu, nw]) => at => {
+      let u = nu ? (nu > 0 ? maxU : minU) : C(at[0], minU + .25, maxU - .25);
+      let w = nw ? (nw > 0 ? maxW : minW) : C(at[1], minW + .25, maxW - .25);
+      let h = top;
+      // Follow the drawn body out to where it falls away.
+      for (let i = 0; i < 28; i++) {
+        const next = drawnHeight(v, u + nu * .02, w + nw * .02);
+        if (next === null || next < top + humpVehicleHeight(v) - .16) break;
+        u += nu * .02; w += nw * .02; h = next - humpVehicleHeight(v);
+      }
+      return { kind: 'edge', vehicle: v, u, w, h, nu, nw, inside: .44, landH: top, material: v.type === 'keke' ? 'keke' : 'bus' };
+    });
+  }
+  function rimClear(rim, foot) {
+    const r = rimWorld(rim), v = rim.vehicle;
+    const out = { x: r.x + r.nx * .3, z: r.z + r.nz * .3 }, stand = { x: r.x - r.nx * r.inside, z: r.z - r.nz * r.inside };
+    const other = (point, y) => traffic.some(o => o !== v && !o.remove && surfaceHeight(o, point.x, point.z) > y - .04 &&
+      pedClearance(o, o.x, o.z, o.a, point.x, point.z) < .04);
+    const free = (point, y) => (use3dSolids ? solidOverlapDepth(point.x, point.z, y, false, .1) === 0 : clear(point.x, point.z, y)) && !other(point, y);
+    return free(out, foot) && free(stand, r.landY + .05) &&
+      roofCargoHeight(v, rim.u - rim.nu * r.inside, rim.w - rim.nw * r.inside) <= .05;
+  }
+  function findVehicleRim(low, high, reach) {
+    const foot = footHeight();
+    let best = null;
+    for (const v of traffic) {
+      if (v.remove || v.extractionBike || !['bus', 'keke'].includes(v.type) || Math.hypot(v.x - player.x, v.z - player.z) > 5) continue;
+      const at = roofLocal(v, player.x, player.z);
+      for (const make of vehicleRims(v)) {
+        const rim = make(at), r = rimWorld(rim), rise = r.y - foot;
+        if (rise < low || rise > high) continue;
+        const outward = (player.x - r.x) * r.nx + (player.z - r.z) * r.nz;
+        const d = Math.hypot(player.x - r.x, player.z - r.z);
+        const off = Math.abs(angle(Math.atan2(-r.nx, -r.nz) - player.a));
+        if (outward < -.05 || d > reach || off > 1.1) continue;
+        const score = d + off * .4;
+        if ((!best || score < best.score) && rimClear(rim, Math.max(foot, r.y - HANG))) best = { ...rim, score };
       }
     }
     return best;
   }
-  const isAirborne = () => !player.ride && !player.stallRoof && !player.platform && !poleClimb && (player.y > 0.001 || player.vy > 0);
-  // In the air she can also catch a lower rim, or one she reaches mid-flip.
-  function reachableLedge(actorHeight) {
-    return findLedgeMantle(actorHeight) ?? (isAirborne() ? findLedgeMantle(actorHeight, { midair: true }) : null);
+  function findPole() {
+    const foot = footHeight(), flying = isAirborne();
+    let best = null;
+    for (const pole of climbablePoles) {
+      if (foot < pole.minY - .15 || foot > pole.maxY - .4) continue;
+      const dx = pole.x - player.x, dz = pole.z - player.z, d = Math.hypot(dx, dz) - pole.radius;
+      if (d > (flying ? 1.05 : player.stallRoof ? .98 : .8)) continue;
+      const off = d < .2 ? 0 : Math.abs(angle(Math.atan2(dx, dz) - player.a));
+      if (off > 1.25) continue;
+      const score = Math.max(0, d) + off * .5 + (pole.kind === 'stall_post' ? .3 : 0);
+      if (!best || score < best.score) best = { kind: 'pole', pole, score };
+    }
+    return best;
   }
-  function advanceLedgeClimb(dt, held) {
-    const c = climb;
-    if (held.has('backward')) {
-      climb = null;
-      player.vy = -0.8;
-      return null;
-    }
-    c.elapsed += dt;
-    let stage = 0, elapsed = c.elapsed;
-    while (stage < c.durations.length - 1 && elapsed > c.durations[stage]) {
-      elapsed -= c.durations[stage++];
-    }
-    const from = c.points[stage], to = c.points[stage + 1];
-    const t = C(elapsed / c.durations[stage], 0, 1);
-    const blend = t * t * (3 - 2 * t);
-    const px = from.x + (to.x - from.x) * blend;
-    const py = from.y + (to.y - from.y) * blend;
-    const pz = from.z + (to.z - from.z) * blend;
-    player.x = px;
-    player.z = pz;
-    setFootHeight(py);
-    c.handTarget = c.edge;
-    c.footTarget = null;
-    c.support = stage === 0 ? 0.45 : stage === 1 ? 0.85 : 1;
-    c.lead = stage % 2;
-    c.progress = Math.min(1, c.elapsed / Math.max(0.05, c.duration));
-    player.a = angle(player.a + angle(c.facing - player.a) * (1 - Math.exp(-14 * dt)));
-    player.vy = 0;
-    player.vx = 0;
-    player.vz = 0;
-    player.walking = false;
-    player.running = false;
-    const landed = c.progress >= 1;
-    let climbStep = null;
-    if (!landed && stage !== c.lastStage) {
-      c.lastStage = stage;
-      climbStep = {
-        descending: false,
-        material: c.targetMaterial || 'step',
-        pressure: 0.56,
-      };
-    }
-    if (landed) {
-      if (c.targetStallRoof && onStallRoof(c.targetStallRoof, player.x, player.z)) {
-        boardStallRoof(c.targetStallRoof);
-      } else {
-        player.ride = null;
-        player.stallRoof = null;
-        player.platform = c.targetPlatform ?? { kind: 'ledge', material: c.targetMaterial || 'step', topY: py };
-        setFootHeight(py);
-        player.vy = 0;
+  // Stepping backward off a roof she is standing on: lower to a hang.
+  function findWayDown() {
+    const foot = footHeight();
+    if (player.ride) {
+      const v = player.ride, at = roofLocal(v, player.x, player.z);
+      if (!['bus', 'keke'].includes(v.type)) return null;
+      let best = null;
+      for (const make of vehicleRims(v)) {
+        const rim = make(at), r = rimWorld(rim), d = Math.hypot(player.x - r.x, player.z - r.z);
+        const ground = humpHeight(r.x + r.nx * .3, r.z + r.nz * .3);
+        if ((!best || d < best.score) && rimClear(rim, Math.max(ground, r.y - HANG))) best = { ...rim, score: d, down: true };
       }
-      jumpsLeft = 2;
-      climb = null;
+      return best;
     }
-    return {
-      distance: 0,
-      jumped: false,
-      doubleHop: false,
-      landed,
-      impactVelocity: landed ? 1.7 : 0,
-      surfaceRelativeSpeed: 0,
-      surface: c.targetMaterial || 'step',
-      climbStep,
-      climbLanded: landed,
-      climbDescending: false,
-      landingStyle: landed ? 'standard' : null,
-      landingMode: landed ? 'two-foot' : null,
-      landingLead: 0,
+    if (!player.stallRoof && !player.platform) return null;
+    const tops = nearbyTops(player.x, player.z, 2);
+    let best = null;
+    for (let i = 0; i < 8; i++) {
+      const yaw = player.a + i * PI / 4, dx = Math.sin(yaw), dz = Math.cos(yaw);
+      for (let d = .05, y = foot; d < 1.2; d += .05) {
+        const on = tops(player.x + dx * d, player.z + dz * d, y - .12, y + .12);
+        if (on) { y = on.y; continue; }
+        const x = player.x + dx * (d - .05), z = player.z + dz * (d - .05);
+        const out = { x: x + dx * .32, z: z + dz * .32 };
+        if (d + i * .02 < (best?.score ?? Infinity) && y - supportHeightBelow(out.x, out.z, y - .3) > 1.5 &&
+            (!use3dSolids || solidOverlapDepth(out.x, out.z, Math.max(humpHeight(out.x, out.z), y - HANG), false, .1) === 0)) {
+          const rim = settleRim(tops, { x, y, z, material: 'step' }, dx, dz);
+          if (rim) best = { ...rim, score: d + i * .02, down: true };
+        }
+        break;
+      }
+    }
+    return best;
+  }
+  // What a climb press would do right now, judged by what she faces, how near and how high.
+  let climbChoice = null;
+  function climbTarget(quick = false) {
+    if (climb || poleClimb || vault || (flip && flip.elapsed < .12)) return null;
+    const flying = isAirborne();
+    const key = [traffic, player.x.toFixed(2), player.z.toFixed(2), player.a.toFixed(2), footHeight().toFixed(2), flying, player.ride, player.stallRoof];
+    if (!quick && climbChoice && climbChoice.at > now - .12 && key.every((part, i) => part === climbChoice.key[i] || i === 0)) return climbChoice.target;
+    const low = flying ? .15 : .46, high = flying ? HANG + .16 : HANG + HOP, reach = flying ? .95 : 1.3;
+    const options = [findStaticRim(low, high, reach), findVehicleRim(low, high, reach), findPole()].filter(Boolean);
+    let target = options.sort((a, b) => a.score - b.score)[0] ?? null;
+    if (!target && !flying) target = findWayDown();
+    climbChoice = { key, at: now, target };
+    return target;
+  }
+  // How far out from the rim she is, and how far below it her feet are, through the pull-up.
+  const PULL = [[0, .27, HANG], [.32, .25, 1.45], [.5, .20, 1.16], [.72, .0, .74], [.88, -.24, .24], [1, -.44, 0]];
+  function pullAt(s) {
+    let i = 0;
+    while (i < PULL.length - 2 && s > PULL[i + 1][0]) i++;
+    const a = PULL[i], b = PULL[i + 1], t = C((s - a[0]) / (b[0] - a[0]), 0, 1);
+    const slope = (k, n) => k <= 0 || k >= PULL.length - 1 ? 0 : (PULL[k + 1][n] - PULL[k - 1][n]) / (PULL[k + 1][0] - PULL[k - 1][0]);
+    const mix = n => {
+      const span = b[0] - a[0], u = slope(i, n) * span, w = slope(i + 1, n) * span, p = a[n], q = b[n];
+      return p + t * (u + t * (3 * (q - p) - 2 * u - w + t * (2 * (p - q) + u + w)));
     };
+    return { out: mix(1), under: mix(2) };
+  }
+  function pullStart(rise) {
+    if (rise >= HANG) return 0;
+    let low = 0, high = .8;
+    for (let i = 0; i < 12; i++) { const mid = (low + high) / 2; if (pullAt(mid).under > rise) low = mid; else high = mid; }
+    return low;
+  }
+  function rimPosition(rim, s) {
+    const r = rimWorld(rim), at = pullAt(s);
+    const out = at.out >= 0 ? at.out : at.out * r.inside / .44;
+    const over = C((s - .72) / .28, 0, 1);
+    return { r, x: r.x + r.nx * out, z: r.z + r.nz * out, y: r.y - at.under + (r.landY - r.y) * over * over * (3 - 2 * over) };
+  }
+  function startEdgeClimb(rim, climbOn = false) {
+    const foot = footHeight(), flying = isAirborne(), r = rimWorld(rim), rise = r.y - foot;
+    const s = rim.down ? 1 : pullStart(rise);
+    const hop = rim.down ? 0 : Math.max(0, rise - HANG);
+    const travel = Math.hypot(player.x - r.x - r.nx * .27, player.z - r.z - r.nz * .27);
+    const local = rim.vehicle ? roofLocal(rim.vehicle, player.x, player.z) : null;
+    climb = {
+      kind: 'ledge', rim, phase: 'reach', s, time: 0, hop, flying, descending: Boolean(rim.down),
+      from: { x: player.x, z: player.z, y: foot, local },
+      // On the ground a press means "take me up". In the air she only catches, and waits for the player.
+      auto: climbOn || !flying || rise < 1.3, crouch: !flying && hop > .05 ? .14 : 0,
+      reachTime: flying ? .14 : .16 + Math.min(.3, travel * .2) + hop * .22,
+      swing: flying ? C(Math.hypot(player.vx || 0, player.vz || 0) * .12, 0, .5) : 0, hung: 0, slide: 0, shuffle: 0,
+      progress: 0, lead: nextLeapLead = 1 - nextLeapLead, elapsed: 0,
+    };
+    player.ride = player.stallRoof = player.platform = null;
+    flip = gapJump = roofJump = upgrade = poleJumpCarry = landingCarry = null;
+    stepSmoothOffset = 0; climbPress = 0; player.vy = 0;
+    grabRest = 0;
+  }
+  function releaseClimb(vy = -.4, wait = .5) {
+    climb = null; player.vy = vy; player.vx = player.vz = 0; grabRest = wait; jumpsLeft = 1;
+  }
+  const climbResult = extra => ({ distance: 0, jumped: false, doubleHop: false, landed: false, impactVelocity: 0,
+    surfaceRelativeSpeed: 0, surface: 'step', takeoffSurface: null, takeoffSpeed: 0, climbStep: null,
+    climbLanded: false, climbDescending: false, landingStyle: null, landingMode: null, landingLead: 0, ...extra });
+  function shuffleAlong(c, amount) {
+    const rim = c.rim, r = rimWorld(rim);
+    // Her right hand side, as she faces the wall.
+    const tx = -r.nz, tz = r.nx;
+    let next;
+    if (rim.vehicle) {
+      const [u, w] = roofLocal(rim.vehicle, r.x + tx * amount, r.z + tz * amount);
+      const make = vehicleRims(rim.vehicle).find((_, i) => { const n = [[1, 0], [-1, 0], [0, 1], [0, -1]][i]; return n[0] === rim.nu && n[1] === rim.nw; });
+      next = make([u, w]);
+      const moved = Math.hypot(next.u - rim.u, next.w - rim.w);
+      if (moved < Math.abs(amount) * .5 || !rimClear(next, footHeight())) return false;
+    } else {
+      const tops = nearbyTops(r.x, r.z, 1.4);
+      const hit = rimAhead(tops, r.x + tx * amount + r.nx * .27, r.z + tz * amount + r.nz * .27, Math.atan2(-r.nx, -r.nz), r.y - .2, r.y + .2, .5);
+      next = hit && settleRim(tops, hit, r.nx, r.nz);
+      const px = r.x + tx * (amount + Math.sign(amount) * .2) + r.nx * .27, pz = r.z + tz * (amount + Math.sign(amount) * .2) + r.nz * .27;
+      if (!next || (use3dSolids && solidOverlapDepth(px, pz, footHeight(), false, .08) > .02)) return false;
+    }
+    c.rim = next;
+    return true;
+  }
+  function advanceEdgeClimb(dt, held, jumpRequested, mantleRequested) {
+    const c = climb, v = c.rim.vehicle;
+    if (v && (v.remove || !traffic.includes(v))) { releaseClimb(-1); return null; }
+    if (held.has('backward') && c.phase !== 'lower' && !(c.phase === 'reach' && c.descending) && (c.phase !== 'pull' || c.s < .6)) {
+      releaseClimb(); return null;
+    }
+    c.elapsed += dt; c.time += dt;
+    let climbStep = null;
+    const touch = pressure => { climbStep = { descending: c.descending, material: c.rim.material || 'step', pressure }; };
+    const facing = r => Math.atan2(-r.nx, -r.nz);
+    c.shuffle = 0;
+    if (c.phase === 'reach') {
+      const t = c.t = C((c.time - c.crouch) / c.reachTime, 0, 1);
+      c.dip = c.crouch ? Math.sin(PI * C(c.time / (c.crouch * 1.5), 0, 1)) : 0; // Bend before the spring.
+      const aimAt = rimPosition(c.rim, c.s);
+      const from = c.from.local ? { ...climbPoint(v, ...c.from.local), y: c.from.y } : c.from;
+      const across = t * t * (3 - 2 * t), up = c.flying ? across : 1 - (1 - t) ** 2;
+      player.x = from.x + (aimAt.x - from.x) * across;
+      player.z = from.z + (aimAt.z - from.z) * across;
+      setFootHeight(from.y + (aimAt.y - from.y) * up);
+      if (t >= 1) {
+        c.phase = c.descending ? 'lower' : c.s > .02 && c.auto ? 'pull' : 'hang';
+        c.time = 0;
+        if (!c.descending) touch(c.flying ? .7 : .5);
+      }
+    } else if (c.phase === 'hang') {
+      c.hung += dt;
+      const at = rimPosition(c.rim, c.s);
+      if (c.s > 0) c.s = Math.max(0, c.s - dt * 1.4); // Sink to straight arms after a low catch.
+      const side = Number(held.has('right')) - Number(held.has('left'));
+      if (side && c.hung > .2) {
+        // Keep left and right true to the screen, whichever side the camera is on.
+        const view = angle(orbitYaw + cameraOrbit), mirrored = Math.cos(view - facing(at.r)) < -.2 ? -1 : 1;
+        if (shuffleAlong(c, side * mirrored * .8 * dt)) {
+          c.shuffle = side * mirrored;
+          const before = Math.floor(c.slide / .3);
+          c.slide += c.shuffle * .8 * dt;
+          if (Math.floor(c.slide / .3) !== before) touch(.32);
+        }
+      }
+      const now = rimPosition(c.rim, c.s);
+      player.x = now.x; player.z = now.z; setFootHeight(now.y);
+      if (jumpRequested) {
+        // Push off the wall and leap away, or along it.
+        const dx = now.r.nx - now.r.nz * c.shuffle * 1.2, dz = now.r.nz + now.r.nx * c.shuffle * 1.2, len = Math.hypot(dx, dz);
+        const speed = 3.6 * speedScale;
+        releaseClimb(5.6, .28);
+        player.a = Math.atan2(dx, dz);
+        poleJumpCarry = { vx: dx / len * speed, vz: dz / len * speed, timer: .36 };
+        return climbResult({ jumped: true, takeoffSurface: 'step', takeoffSpeed: 5.6 });
+      }
+      if (c.dropping) { if (c.hung > .12) { releaseClimb(-.2); return null; } }
+      else if (c.auto ? c.hung > .1 : mantleRequested || (held.has('forward') && c.hung > .28)) { c.phase = 'pull'; c.time = 0; }
+    } else {
+      const down = c.phase === 'lower';
+      const before = c.s;
+      // Slow against her weight as the arms take over, quicker once a knee is up.
+      const rate = down ? .95 : .72 + .5 * C((c.s - .5) / .2, 0, 1) - .28 * C((c.s - .82) / .18, 0, 1);
+      c.s = C(c.s + (down ? -rate : rate) * dt, 0, 1);
+      const at = rimPosition(c.rim, c.s);
+      const floor = down ? humpHeight(at.x, at.z) : -Infinity;
+      player.x = at.x; player.z = at.z; setFootHeight(Math.max(floor, at.y));
+      if (!down && before < .7 && c.s >= .7) touch(.6);
+      if (down && before > .72 && c.s <= .72) touch(.45);
+      if (down && at.y <= floor) {
+        climb = null; setFootHeight(floor); player.vy = 0; jumpsLeft = 2;
+        return climbResult({ landed: true, climbLanded: true, climbDescending: true, impactVelocity: 2.4, surface: 'ground', landingStyle: 'standard', landingMode: 'two-foot' });
+      }
+      if (down && c.s <= 0) {
+        // Let go when the ground is close; on a tall building, wait for the player.
+        c.phase = 'hang'; c.auto = false; c.descending = false; c.hung = 0;
+        c.dropping = at.y - supportHeightBelow(at.x, at.z, at.y) < 1.5;
+      }
+      if (!down && c.s >= 1) {
+        const rim = c.rim;
+        climb = null; jumpsLeft = 2; player.vy = 0;
+        if (v) boardVehicle(v);
+        else if (rim.stallRoof && onStallRoof(rim.stallRoof, player.x, player.z)) boardStallRoof(rim.stallRoof);
+        else { player.platform = rim.platform ?? { kind: 'ledge', material: rim.material, topY: rim.landY }; setFootHeight(rim.landY); }
+        return climbResult({ landed: true, climbLanded: true, impactVelocity: 1.6, surface: rim.material || 'step', landingStyle: 'standard', landingMode: 'two-foot' });
+      }
+    }
+    if (v && c.phase !== 'reach' && traffic.some(o => o !== v && !o.remove && surfaceHeight(o, player.x, player.z) > footHeight() - .04 &&
+        pedClearance(o, o.x, o.z, o.a, player.x, player.z) < .02)) { releaseClimb(-1); return null; }
+    const r = rimWorld(c.rim);
+    player.a = angle(player.a + angle(facing(r) - player.a) * (1 - Math.exp(-(c.flying ? 20 : 13) * dt)));
+    player.vy = player.vx = player.vz = 0;
+    player.walking = player.running = false;
+    c.progress = c.descending ? 1 - c.s : c.s;
+    c.handTarget = { x: r.x, y: r.y, z: r.z };
+    c.normal = { x: r.nx, z: r.nz };
+    return climbResult({ climbStep, surface: c.rim.material || 'step', climbDescending: c.descending });
   }
   function elevatedSurfaceInReach(dx, dz, speed, foot, gravity) {
     let best = null, bestScore = Infinity;
@@ -1414,66 +1542,6 @@ export function createStreetPlayer({
     }
     if (player.platform) return player.platform.material || 'step';
     return 'ground';
-  }
-  function advanceClimb(dt, held) {
-    if (climb?.kind === 'ledge') return advanceLedgeClimb(dt, held);
-    const c = climb, v = c.vehicle;
-    if (v.remove || !traffic.includes(v) || held.has('backward')) {
-      climb = null; player.vy = -1; return null;
-    }
-    c.elapsed += dt;
-    let stage = 0, elapsed = c.elapsed;
-    while (stage < c.durations.length - 1 && elapsed > c.durations[stage]) {
-      elapsed -= c.durations[stage++];
-    }
-    const from = c.points[stage], to = c.points[stage + 1];
-    const t = C(elapsed / c.durations[stage], 0, 1);
-    const blend = t * t * (3 - 2 * t);
-    const base = humpVehicleHeight(v);
-    const point = climbPoint(v, from.u + (to.u - from.u) * blend, from.w + (to.w - from.w) * blend);
-    const foot = base + from.y + (to.y - from.y) * blend;
-    const end = c.points.at(-1);
-    if (!climbSpace(v, point, foot) || (!c.descending && roofCargoHeight(v, end.u, end.w) > .05)) {
-      climb = null; player.vy = -1; return null;
-    }
-    player.x = point.x; player.z = point.z;
-    setFootHeight(foot);
-    const worldContact = contact => ({ ...climbPoint(v, contact.u, contact.w), y: base + contact.y });
-    const hand = to.hand ?? from.hand ?? c.edge;
-    const before = from.hand ?? hand;
-    c.handTarget = worldContact({ u: before.u + (hand.u - before.u) * blend,
-      w: before.w + (hand.w - before.w) * blend, y: before.y + (hand.y - before.y) * blend });
-    const contactFoot = to.foot ?? from.foot;
-    c.footTarget = contactFoot ? worldContact(contactFoot) : null;
-    c.support = to.foot ? Math.min(1, t * 4) : from.foot ? 1 - t : 0;
-    c.lead = stage % 2;
-    c.progress = Math.min(1, c.elapsed / c.duration);
-    // Face the vehicle on the way up and down, even while moving outward.
-    const facing = Math.atan2(v.x - point.x, v.z - point.z);
-    player.a = angle(player.a + angle(facing - player.a) * (1 - Math.exp(-12 * dt)));
-    player.vy = 0; player.walking = player.running = false;
-    const landed = c.progress >= 1;
-    let climbStep = null;
-    if (!landed && stage !== c.lastStage) {
-      c.lastStage = stage;
-      const roofSurface = v.type === 'keke' ? 'keke' : 'bus';
-      const isTreadContact = Boolean(to.foot || from.foot);
-      const nearGround = to.y <= 0.12;
-      climbStep = {
-        descending: c.descending,
-        material: isTreadContact ? 'step' : nearGround ? 'ground' : roofSurface,
-        pressure: c.descending ? (isTreadContact ? 0.58 : 0.48) : (isTreadContact ? 0.54 : 0.46),
-      };
-    }
-    const landingSurface = c.descending ? 'ground' : (v.type === 'keke' ? 'keke' : 'bus');
-    if (landed) {
-      if (c.descending) setFootHeight(humpHeight(point.x, point.z));
-      else boardVehicle(v);
-      climb = null;
-    }
-    return { distance: 0, jumped: false, doubleHop: false, landed,
-      impactVelocity: landed ? (c.descending ? 3.2 : 1.6) : 0, surfaceRelativeSpeed: 0,
-      surface: landingSurface, climbStep, climbLanded: landed, climbDescending: c.descending };
   }
   function findRoofGapJump(rawDx, rawDz, baseSpeed, running, reverse, prevFoot, gravity) {
     const dirLen = Math.hypot(rawDx, rawDz);
@@ -1666,45 +1734,36 @@ export function createStreetPlayer({
       jumpRequested = false;
       mantleRequested = false;
     }
-    // Climbing only ever starts from a press. One made just before a ledge comes
-    // within reach of a jump still counts for a moment.
+    // Climbing only ever starts from the climb button. In the air, holding it catches the first
+    // rim or pole she can reach, and a press made just too early still counts for a moment.
+    now += dt;
+    grabRest = Math.max(0, grabRest - dt);
     if (climb || !isAirborne()) climbPress = 0;
     else if (mantleRequested) climbPress = CLIMB_PRESS_GRACE;
-    else if (climbPress > 0) {
-      climbPress = Math.max(0, climbPress - dt);
-      mantleRequested = climbPress > 0;
-    }
-    if (mantleRequested && !quadruped) {
-      const candidate = findClimb(actorHeight);
-      if (candidate) {
-        climb = candidate;
-        player.ride = null;
-        player.stallRoof = null;
-        player.platform = null;
-        stepSmoothOffset = 0;
-        player.vy = 0;
-      } else {
-        const pole = findPole();
-        if (pole) {
-          startPoleClimb(pole);
-          const result = advancePoleClimb(0, held, false, false);
-          if (result) return result;
-        } else {
-          const ledge = reachableLedge(actorHeight);
-          if (ledge) {
-            climb = ledge;
-            flip = null; gapJump = null; climbPress = 0;
-            player.ride = null;
-            player.stallRoof = null;
-            player.platform = null;
-            stepSmoothOffset = 0;
-            player.vy = 0;
-          }
-        }
+    else climbPress = Math.max(0, climbPress - dt);
+    if (!held.has('climb')) grabHeld = false;
+    const flying = isAirborne() && !climb;
+    const wantsHold = flying && grabRest === 0 && (climbPress > 0 || (held.has('climb') && !grabHeld));
+    if (!quadruped && !climb && (flying ? wantsHold : mantleRequested)) {
+      const target = climbTarget(true);
+      if (target?.kind === 'pole') {
+        startPoleClimb(target.pole);
+        grabHeld = held.has('climb');
+        const result = advancePoleClimb(0, new Set(), false, false);
+        if (result) return result;
+      } else if (target) {
+        startEdgeClimb(target);
+        grabHeld = held.has('climb');
+        jumpRequested = mantleRequested = false;
       }
     }
     if (climb || poleClimb) slip = stumble = null;
-    if (climb) { rest(); const result = advanceClimb(dt, held); if (result) return result; }
+    if (climb) {
+      rest();
+      const result = advanceEdgeClimb(dt, held, jumpRequested, mantleRequested);
+      if (result) return result;
+      jumpRequested = mantleRequested = false;
+    }
     carryRider();
     const rideBefore = player.ride;
     const oldAngle = player.a;
@@ -2726,9 +2785,10 @@ export function createStreetPlayer({
     get slip() { return slip; },
     get fallen() { return fallen; },
     set gentleFalls(gentle) { gentleFalls = gentle; },
-    get canClimbPole() { return Boolean(findPole()); },
-    get canClimbLedge() { return Boolean(reachableLedge(height)); },
-    get canMantle() { return Boolean(findClimb(height) || findPole() || reachableLedge(height)); },
+    get canClimbPole() { return climbTarget()?.kind === 'pole'; },
+    get canClimbLedge() { const target = climbTarget(); return target?.kind === 'edge' && !target.vehicle && !target.down; },
+    get canMantle() { return Boolean(climbTarget()); },
+    get hanging() { return climb?.phase === 'hang' && !climb.auto && !climb.dropping; },
     get poleClimbing() { return Boolean(poleClimb); },
     get onStallRoof() { return Boolean(player.stallRoof); },
     get onPlatform() { return Boolean(player.platform); },
