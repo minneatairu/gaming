@@ -7,7 +7,7 @@ import { createVehicleMotion } from './vehicle-motion.js?v=vehicle-motion-v1';
 import { createHeightProfile } from './surface-contact.js?v=hand-room-v1';
 import { createStreetNavigation } from './street-navigation.js?v=veranda-routing-v1';
 import { selectRandomizedBronzeDisplays, toPickupTuple } from './bronze-display-randomizer.js?v=cardinal-bronzes-v1';
-import { LED_ATLAS_ROWS, LED_ROWS, layoutLedText, ledPanelShader } from './led-signs.js?v=sans-signs-v1';
+import { LED_ATLAS_ROWS, LED_ROWS, layoutLedText, ledPanelShader } from './led-signs.js?v=open-fronts-v1';
 import { createSignLight, letterTotals, PATCHES, ROWS as SIGN_ROWS, signLight, signUniforms } from './sign-light.js?v=sign-light-v1';
 import { CURTAIN_SPANS, CURTAIN_STYLES, curtainQuads, curtainWear, swingCurtain } from './keke-curtains.js?v=straight-curtains-v1';
 import { createLivingLamps, lampRuns, shadeColor } from './living-lamps.js?v=living-light-v1';
@@ -1606,6 +1606,9 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   const STALL_OUTER_X = 6.02;
   const STALL_DEPTH = 2.12;
   const STALL_CENTER_X = STALL_OUTER_X + STALL_DEPTH * 0.5;
+  const plannedStalls = [];
+  // Counted from the gate, on the left (-1) and the right (1).
+  const OPEN_FRONTS = { [-1]: [3, 7], 1: [3, 6, 10] };
   function canopyShape(s, index) {
     let state =
       (Math.imul(Math.round(s.z * 1000), 2654435761) ^
@@ -1617,8 +1620,8 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       return state / 4294967296;
     }
     const range = (a, b) => a + (b - a) * rand();
-    const opposite = stalls.filter((q) => q.side !== s.side && Math.abs(q.z - s.z) < (q.w + s.w) * 0.55 + 0.6);
-    const previous = stalls.filter((q) => q.side === s.side).slice(-1)[0];
+    const opposite = plannedStalls.filter((q) => q.side !== s.side && Math.abs(q.z - s.z) < (q.w + s.w) * 0.55 + 0.6);
+    const previous = plannedStalls.filter((q) => q.side === s.side).slice(-1)[0];
     // Healthy canopies may face each other; conspicuous damage should not repeat across the road.
     const weights = [
       ['intact', 0.49],
@@ -1732,35 +1735,8 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
             sw = Math.max(2.5, sw - 0.6);
             sz += sz < p ? -0.55 : 0.55;
           }
-        let stall = canopyShape({ side, z: sz, w: sw, x: side * STALL_CENTER_X }, stalls.length);
-        stalls.push(stall);
-        let postStart = data.length;
-        for (const [foot, top] of stall.posts) rod(foot, top, 0.065, GREEN, data, 10);
-        // Exposed edge bars remain visible where the cloth has ripped away.
-        for (const t of [0, 1]) {
-          for (let j = 0; j < 12; j++) {
-            let a = canopyPoint(stall, t, j / 12),
-              b = canopyPoint(stall, t, (j + 1) / 12);
-            a[1] -= 0.028;
-            b[1] -= 0.028;
-            rod(a, b, 0.025, '#56665b', data, 6);
-          }
-        }
-        for (const u of [0, 1]) {
-          for (let j = 0; j < 9; j++) {
-            let a = canopyPoint(stall, j / 9, u),
-              b = canopyPoint(stall, (j + 1) / 9, u);
-            a[1] -= 0.028;
-            b[1] -= 0.028;
-            rod(a, b, 0.022, '#56665b', data, 6);
-          }
-        }
-        for (let i = postStart; i < data.length; i += 12) data[i + 6] = 13;
-        // Damaged canopies keep the lamp on the higher side of the frame.
-        const seed = (stallLights.length * .618 + .13) % 1;
-        const lampPos = hangBulb(face, [side * STALL_CENTER_X, Math.min(3.7, canopyPoint(stall, 0.52, 0.5)[1] - 0.03), sz], seed, bulbVerts);
-        Object.assign(lampPos, { seed, sway: [0, 0] });
-        stallLights.push(lampPos);
+        let stall = canopyShape({ side, z: sz, w: sw, x: side * STALL_CENTER_X }, plannedStalls.length);
+        plannedStalls.push(stall);
       }
       z += d + 1.3;
     }
@@ -1771,6 +1747,44 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     clinic.h = Math.max(clinic.h, 6.95);
     clinic.w = Math.max(clinic.w, 6.8);
     clinic.x = clinic.side * (8.1 + clinic.w / 2);
+  }
+  // Some buildings keep an open front: always the clinic, and here and there along each side. The
+  // plan is made for every house first, so the canopies that stay are just as they would have been.
+  const openFronts = new Set(clinic && plannedStalls.filter(s => s.side === clinic.side && Math.abs(s.z - clinic.z) < clinic.d / 2));
+  for (const side of [-1, 1])
+    plannedStalls.filter(s => s.side === side).sort((a, b) => a.z - b.z)
+      .forEach((s, i) => { if (OPEN_FRONTS[side].includes(i)) openFronts.add(s); });
+  for (const stall of plannedStalls) {
+    if (openFronts.has(stall)) continue;
+    if (shouldYield()) yield;
+    stalls.push(stall);
+    let postStart = data.length;
+    for (const [foot, top] of stall.posts) rod(foot, top, 0.065, GREEN, data, 10);
+    // Exposed edge bars remain visible where the cloth has ripped away.
+    for (const t of [0, 1]) {
+      for (let j = 0; j < 12; j++) {
+        let a = canopyPoint(stall, t, j / 12),
+          b = canopyPoint(stall, t, (j + 1) / 12);
+        a[1] -= 0.028;
+        b[1] -= 0.028;
+        rod(a, b, 0.025, '#56665b', data, 6);
+      }
+    }
+    for (const u of [0, 1]) {
+      for (let j = 0; j < 9; j++) {
+        let a = canopyPoint(stall, j / 9, u),
+          b = canopyPoint(stall, (j + 1) / 9, u);
+        a[1] -= 0.028;
+        b[1] -= 0.028;
+        rod(a, b, 0.022, '#56665b', data, 6);
+      }
+    }
+    for (let i = postStart; i < data.length; i += 12) data[i + 6] = 13;
+    // Damaged canopies keep the lamp on the higher side of the frame.
+    const seed = (stallLights.length * .618 + .13) % 1;
+    const lampPos = hangBulb(face, [stall.side * STALL_CENTER_X, Math.min(3.7, canopyPoint(stall, 0.52, 0.5)[1] - 0.03), stall.z], seed, bulbVerts);
+    Object.assign(lampPos, { seed, sway: [0, 0] });
+    stallLights.push(lampPos);
   }
   for (let index = 0; index < houses.length; index++) {
     if (shouldYield()) yield;
