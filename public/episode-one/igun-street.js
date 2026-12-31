@@ -10907,6 +10907,37 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     return reach;
   }
 
+  // The lights that can trace someone's outline from here, wherever they really are: `w` is how
+  // strongly each one reaches, fading to nothing at the end of its range.
+  function outlineLights(point) {
+    const px = point.x / scale, py = (point.y - groundLevel) / scale, pz = entranceZ - point.z / scale, found = [];
+    const add = (id, x, y, z, reach, w, [r, g, b]) => {
+      const dd = ((px - x) ** 2 + (py - y) ** 2 + (pz - z) ** 2) / (reach * reach);
+      if (dd < 1 && w > .01) found.push({ id, ...toWorld(x, y, z), r, g, b, w: w * (1 - dd) ** 2 });
+    };
+    const night = Math.min(1, settings.street);
+    lamps.forEach((p, i) => add(`lamp${i}`, p[0], p[1], p[2], 19, 1.6 * night * powerGrid.at(p[0], p[2]) * (p.power ?? 1), shadeColor(p, [1, .74, .36])));
+    warmLights.forEach((p, i) => add(`bulb${i}`, p[0], p[1], p[2], 5.5, .75 * night * Math.max(powerGrid.at(p[0], p[2]), generators.at(p[0], p[2])) * (p.dim ?? 1), [1, .72, .38]));
+    neonSigns.forEach((sign, i) => {
+      const x = sign.front - sign.side * .2;
+      if ((px - x) * -sign.side > -.5) add(`sign${i}`, x, (sign.bottom + sign.top) / 2, sign.z, 9, 1.1 * night * powerGrid.at(x, sign.z), sign.glow);
+    });
+    if (sparks.flash > .01 && sparks.place) add('arc', ...sparks.place, 32, 1.6 * sparks.flash, [.7, .85, 1]);
+    if (settings.vehicle > 0) for (const v of traffic) {
+      if (v.remove || v.extractionBike || (px - v.x) ** 2 + (pz - v.z) ** 2 > 400) continue;
+      const ca = Math.cos(v.a), sa = Math.sin(v.a), away = (px - v.x) * sa + (pz - v.z) * ca, aside = Math.abs((px - v.x) * ca - (pz - v.z) * sa);
+      // Both lamps of a pair read as one from here: headlights ahead, tail lights behind.
+      const front = away < 0, reach = Math.abs(away), wide = (front ? 2.6 : 1.8) + reach * .3, beam = C(1.6 * (1 - aside / wide), 0, 1) * C((reach - .6) / .8, 0, 1);
+      const pair = beam > 0 ? model(v).lights.filter(l => (l.kind === 2) === front) : [];
+      if (!pair.length) continue;
+      const mid = k => pair.reduce((sum, l) => sum + l.p[k], 0) / pair.length, lx = mid(0), lz = mid(2);
+      add(`car${v.outlineId ??= ++outlineIds}${front ? 'h' : 't'}`, v.x + lx * ca + lz * sa, mid(1) + humpVehicleHeight(v), v.z - lx * sa + lz * ca,
+        front ? 18 : 6, settings.vehicle * beam * (front ? 1.7 : v.brake ? 1.1 : .6), front ? [.94, .98, 1] : [1, .12, .055]);
+    }
+    return found;
+  }
+  let outlineIds = 0;
+
   const lightSample = {
     intensity: 0,
     direct: 0,
@@ -11275,7 +11306,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   return {
     frame,
     dispose, configureStreet, setBlackout, powerWarning, powerAt, powerBlast, lampNear, litStall, takePowerSounds, updateAudio,
-    elevation, humpVehicleHeight, bodyLiftAt, vehicleSway: vehicleMotion.sway, lightAt, shadowLightAt,
+    elevation, humpVehicleHeight, bodyLiftAt, vehicleSway: vehicleMotion.sway, lightAt, outlineLights, shadowLightAt,
     nearSalonPoster,
     readableSign,
     readableSignCandidates,

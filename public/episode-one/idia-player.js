@@ -1,6 +1,8 @@
 import { createBangles } from './bangles.js?v=blue-signs-v1';
 import { createRoofIdleDelay } from './venus-roof-balance.js?v=no-recline-v1';
 import { createRoofKnock, ROOF_DEPARTURE_DELAY } from './roof-knock.js?v=boarding-response-v1';
+import { createVenusAura } from './venus-aura.js?v=aura-v1';
+import { finishBubbleGum } from './bubble-gum.js?v=bubble-gum-v1';
 import { createVenusClimb } from './venus-climb.js?v=climb-v1';
 import { createVenusFall } from './venus-fall.js?v=fall-v1';
 import { createVenusJumpPose } from './venus-jump-pose.js?v=new-climb-v1';
@@ -328,6 +330,10 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
   }
 
   function updateGlints(step) {
+    if (character?.aura) character.aura.update(step, {
+      model: character.auraModel, street, place: root.position, height: character.height || PLAYER_HEIGHT,
+      eye: camera.position, on: visuals(), calm: reducedMotion(),
+    });
     if (!visuals() || reducedMotion()) {
       clearGlints();
       return;
@@ -464,7 +470,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
   }
 
   const players = new Map();
-  const prepare = createPlayerPreparer({ THREE, silverEnvMap, createMetalEnvMap, applyRimGlow, applyCastFill, cupidColor, playerRoot: root });
+  const prepare = createPlayerPreparer({ THREE, silverEnvMap, createMetalEnvMap, applyRimGlow, applyCastFill, cupidColor, playerRoot: root, reducedMotion });
 
   function loadFormAsset(key, onProgress) {
     if (loadSharedAsset && (key === 'B' || key === 'Q')) {
@@ -1607,7 +1613,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
 
 
 // The prologue uses the same visual and animation setup without installing gameplay controls.
-export function createPlayerPreparer({ THREE, silverEnvMap, createMetalEnvMap, applyRimGlow, applyCastFill, walkerMaterial, cupidColor, playerRoot = null }) {
+export function createPlayerPreparer({ THREE, silverEnvMap, createMetalEnvMap, applyRimGlow, applyCastFill, walkerMaterial, cupidColor, playerRoot = null, reducedMotion = () => false }) {
   let gold;
 
   return function prepare(model, animations, variant) {
@@ -1657,7 +1663,6 @@ export function createPlayerPreparer({ THREE, silverEnvMap, createMetalEnvMap, a
         ['earrings', /^ears?(?:rings?)?(?:left|right|l|r)?(?:\d+)?$/i],
         ['bracelet', /^(?:bangles?|bracelets?)(?:left|right|l|r)?(?:\d+)?$/i],
       ];
-      let bubblegum;
       model.traverseVisible(node => {
         if (!node.isMesh) return;
         // Standalone masks retain their imported finish. Shared body/head
@@ -1667,10 +1672,9 @@ export function createPlayerPreparer({ THREE, silverEnvMap, createMetalEnvMap, a
         }
         if (variant === 'B' &&
             (node.name === 'Circle' || node.geometry?.name === 'Circle' || node.parent?.name === 'Circle')) {
-          bubblegum ??= new THREE.MeshStandardMaterial({ color: 0xff77bc, roughness: 0.35, fog: false });
-          node.material = bubblegum;
           gumMesh = node;
           gumBone = findGumBone(node);
+          finishBubbleGum(THREE, node, { still: reducedMotion }).follow(gumBone ?? node);
           return;
         }
         for (let part = node; part && part !== model; part = part.parent) {
@@ -1749,6 +1753,8 @@ export function createPlayerPreparer({ THREE, silverEnvMap, createMetalEnvMap, a
     }
     const motionVisual = new THREE.Group();
     motionVisual.add(visual);
+    const aura = playerRoot && (variant === 'B' || variant === 'Q') ? createVenusAura(THREE) : null;
+    aura?.dress(motionVisual);
     const mixer = new THREE.AnimationMixer(model);
     const hoppingClip = variant === 'Q' ? animations.find(clip =>
       /^hopping$/i.test(clip.name.split('|').pop().trim())) : null;
@@ -1820,7 +1826,7 @@ export function createPlayerPreparer({ THREE, silverEnvMap, createMetalEnvMap, a
       mixer,
       motionVisual, squash: new THREE.Vector3(1, 1, 1), unitScale: new THREE.Vector3(1, 1, 1), spin: 0, spinning: false,
       visual,
-      shoes, prints, metals, jewelry, bangles, gumMesh, gumBone, faceBone,
+      shoes, prints, metals, jewelry, bangles, gumMesh, gumBone, faceBone, aura, auraModel: motionVisual,
       headBone: resolvedHeadBone,
       neckBone: resolvedNeckBone,
       chestBone: resolvedChestBone,
