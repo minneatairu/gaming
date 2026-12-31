@@ -22,7 +22,7 @@ import { createStreetAudio } from '/episode-one/street-audio.js';
 import { publishRestitutionPaPose } from '/episode-one/restitution-pa-audio.js?v=restitution-pa-v1';
 import { createIgunStreet } from '/episode-one/igun-street.js?v=architecture-clearance-v1';
 import { attachMinimapCartography, computeWaypointEdgeIndicator } from '/episode-one/minimap-cartography.js?v=font-restored-v1';
-import { createTacticalMap } from '/episode-one/tactical-map.js?v=phase-2b';
+import { createTacticalMap } from '/episode-one/tactical-map.js?v=extraction-pointer-v1';
 import { createHeelClick } from '/episode-one/heel-click.js?v=surface-foley-v1';
 import { createCastLighting } from '/episode-one/cast-lighting.js';
 import { createPopulation } from '/episode-one/population.js?v=hud-hierarchy-v1';
@@ -4167,7 +4167,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
                     marker.className = 'episode-map-vehicle';
                     marker.toggleAttribute('data-collection-vehicle', Boolean(vehicle.collector));
                     marker.toggleAttribute('data-extraction-bike', Boolean(vehicle.extractionBike));
-                    if (vehicle.extractionBike) marker.setAttribute('aria-label', 'Extraction motorcycle');
+                    if (vehicle.extractionBike) marker.setAttribute('aria-label', 'Extraction team');
                     vehicleMapTracker.append(marker);
                     vehicleMarkers.set(vehicle, marker);
                 }

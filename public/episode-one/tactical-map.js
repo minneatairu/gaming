@@ -28,7 +28,7 @@ export const TACTICAL_MAP_COLORS = Object.freeze({
   stall: '#D8C3A5',
   vehicle: '#ffdf00',
   collector: '#ef4444',
-  extraction: '#69ebce',
+  extraction: '#ff2a8d',
   cupid: '#ff8a26',
   waypoint: '#e056fd',
   selection: '#f4e6d0',
@@ -251,7 +251,7 @@ export function buildTacticalDirectory(geometry, snapshot = {}, waypoint = null)
         .map((v, index) => ({
           id: v.id || `vehicle-${index}`,
           kind: v.extractionBike ? 'extraction' : v.collector ? 'collector' : 'vehicle',
-          name: v.extractionBike ? 'Extraction Motorcycle' : v.collector ? 'Collection Vehicle' : `Vehicle ${index + 1}`,
+          name: v.extractionBike ? 'Extraction Team' : v.collector ? 'Collection Vehicle' : `Vehicle ${index + 1}`,
           x: v.x,
           z: v.z,
           heading: v.heading ?? 0,
@@ -330,7 +330,7 @@ function iconSvg(kind) {
     case 'collector':
       return `<svg viewBox="0 0 16 16" aria-hidden="true"><polygon points="8,2 13,13.5 8,10.8 3,13.5" fill="${TACTICAL_MAP_COLORS.collector}" stroke="#191410" stroke-width="1.1"/></svg>`;
     case 'extraction':
-      return `<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="3" r="2" fill="${TACTICAL_MAP_COLORS.extraction}"/><circle cx="8" cy="13" r="2" fill="${TACTICAL_MAP_COLORS.extraction}"/><path d="M8 5v6M5 6h6" stroke="#f4ead6" stroke-width="2"/></svg>`;
+      return `<svg viewBox="0 0 16 16" aria-hidden="true"><polygon points="8,1 14,15 8,11.5 2,15" fill="${TACTICAL_MAP_COLORS.extraction}" stroke="#191410" stroke-width="1.2" stroke-linejoin="round"/></svg>`;
     case 'cupid':
       return `<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="4.6" fill="${TACTICAL_MAP_COLORS.cupid}" stroke="#191410" stroke-width="1.4"/></svg>`;
     case 'waypoint':
@@ -1144,20 +1144,17 @@ export function createTacticalMap({
       }
       case 'extraction': {
         ctx.rotate(item.heading || 0);
-        ctx.strokeStyle = '#f4ead6';
-        ctx.lineWidth = 2.2;
         ctx.beginPath();
-        ctx.moveTo(0, -5);
-        ctx.lineTo(0, 5);
-        ctx.moveTo(-4, -2);
-        ctx.lineTo(4, -2);
-        ctx.stroke();
+        ctx.moveTo(0, -7);
+        ctx.lineTo(6, 6);
+        ctx.lineTo(0, 3);
+        ctx.lineTo(-6, 6);
+        ctx.closePath();
         ctx.fillStyle = TACTICAL_MAP_COLORS.extraction;
-        for (const y of [-6, 6]) {
-          ctx.beginPath();
-          ctx.arc(0, y, 2.5, 0, Math.PI * 2);
-          ctx.fill();
-        }
+        ctx.strokeStyle = '#191410';
+        ctx.lineWidth = 1.3;
+        ctx.fill();
+        ctx.stroke();
         break;
       }
       case 'cupid': {
