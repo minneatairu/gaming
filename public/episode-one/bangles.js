@@ -120,6 +120,22 @@ export function createRingStack({ count = PER_ARM, random = Math.random } = {}) 
   };
 }
 
+// A diamond-cut ring: small flat faces, each row turned half a face from the last so they meet in
+// points. The faces are in the shape itself, so it shares the smooth silver of her other jewellery.
+export function diamondCutRing(THREE, radius, wire, faces = 6, cuts = 60) {
+  const smooth = new THREE.TorusGeometry(radius, wire, faces, cuts), at = smooth.attributes.position;
+  for (let i = 0; i < at.count; i++) {
+    const cut = i % (cuts + 1), around = cut / cuts * Math.PI * 2;
+    const face = (Math.floor(i / (cuts + 1)) - cut / 2) / faces * Math.PI * 2;
+    const out = radius + wire * Math.cos(face);
+    at.setXYZ(i, out * Math.cos(around), out * Math.sin(around), wire * Math.sin(face));
+  }
+  const ring = smooth.toNonIndexed();
+  smooth.dispose();
+  ring.computeVertexNormals();
+  return ring;
+}
+
 // Draws both arms' rings as one instanced mesh inside `model`. Returns null for a model without these arms.
 export function createBangles({ THREE, model, material, random = Math.random }) {
   const bones = {};
@@ -131,7 +147,7 @@ export function createBangles({ THREE, model, material, random = Math.random }) 
     if (found) bones[found[1] + found[2]] = node;
   });
   if (!skeleton || !['forearmstretchl', 'handl', 'forearmstretchr', 'handr'].every(name => bones[name])) return null;
-  const mid = .0565, wire = new THREE.TorusGeometry(mid, WIRE, 6, 40);
+  const mid = .0565, wire = diamondCutRing(THREE, mid, WIRE);
   const mesh = new THREE.InstancedMesh(wire, material, PER_ARM * 2);
   mesh.name = 'loose_rings';
   mesh.frustumCulled = false;

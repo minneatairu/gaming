@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { armThickness, createRingStack, PER_ARM, WIRE } from '../public/episode-one/bangles.js';
+import * as THREE from 'three';
+import { armThickness, createRingStack, diamondCutRing, PER_ARM, WIRE } from '../public/episode-one/bangles.js';
 import { bangleRing, createBangleAudio } from '../public/episode-one/bangle-audio.js';
 
 const seeded = (seed = 7) => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -87,4 +88,17 @@ test('each jingle is short, bright and made once, and a shake never piles up', (
   context.currentTime = 3;
   assert.equal(play(shake), 0);
   assert.equal(started, 6);
+});
+
+test('the diamond cut has flat faces pointing outward, stays as thin and stays light', () => {
+  const ring = diamondCutRing(THREE, .0565, WIRE), at = ring.attributes.position, normal = ring.attributes.normal;
+  assert.ok(at.count / 3 * PER_ARM * 2 < 8000);
+  for (let i = 0; i < at.count; i += 3) {
+    const middle = [0, 1, 2].map(k => (at.array[i * 3 + k] + at.array[i * 3 + 3 + k] + at.array[i * 3 + 6 + k]) / 3);
+    const flat = Math.hypot(middle[0], middle[1]), core = [middle[0] / flat * .0565, middle[1] / flat * .0565, 0];
+    const n = [normal.getX(i), normal.getY(i), normal.getZ(i)];
+    assert.ok(n.reduce((sum, v, k) => sum + v * (middle[k] - core[k]), 0) > 0, 'a face looks inward');
+    for (let k = 0; k < 3; k++) assert.equal(normal.array[i * 3 + k], normal.array[i * 3 + 6 + k]);
+    assert.ok(Math.hypot(...middle.map((v, k) => v - core[k])) < WIRE);
+  }
 });
