@@ -1,12 +1,12 @@
 import {
   buildInspectorMotorcycle, DRIVER_SEAT, DRIVER_PEG, PILLION_SEAT,
   PILLION_PEG, THIRD_SEAT, THIRD_PEG, WHEEL_RADIUS,
-} from './inspector-motorcycle.js?v=three-rider-briefing-v1';
+} from './inspector-motorcycle.js?v=bolted-plates-v1';
 
 export const MOTORCYCLE_CAPACITY = 3;
 
 export function createBriefingMotorcycle(THREE, count, unit, lane = 0) {
-  const plateNumber = `U-${String(22 + lane).padStart(5, '0')}`;
+  const plateNumber = `${String(22 + lane).padStart(5, '0')}`;
   const { root, wheels, grip } = buildInspectorMotorcycle(THREE, plateNumber, count === MOTORCYCLE_CAPACITY);
   const extent = new THREE.Box3().setFromObject(root);
   const seats = [

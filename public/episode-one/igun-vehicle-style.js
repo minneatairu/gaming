@@ -1,5 +1,7 @@
 export const IGUN_BUS_RED = '#8C2F27';
 export const IGUN_PLATE_ASPECT = 2.5;
+// Screw centres, as fractions across and down the plate.
+export const IGUN_PLATE_SCREWS = [[0.06, 0.16], [0.94, 0.16], [0.06, 0.84], [0.94, 0.84]];
 
 export function drawIgunPlate(number) {
   const artwork = document.createElement('canvas');
@@ -39,7 +41,8 @@ export function drawIgunPlate(number) {
   ctx.lineWidth = 3;
   ctx.stroke();
 
-  ctx.fillStyle = '#232827';
+  // Sun-bleached paint rather than fresh black.
+  ctx.fillStyle = '#76705f';
   ctx.textAlign = 'center';
   ctx.font = '800 26px "Stick No Bills", "Arial Narrow", sans-serif';
   ctx.fillText('IGÙN STREET', 128, 30);
@@ -47,21 +50,33 @@ export function drawIgunPlate(number) {
   ctx.font = '800 50px "Stick No Bills", "Arial Narrow", sans-serif';
   ctx.textAlign = 'left';
   const glyphs = Array.from(number, glyph => ({ glyph, width: ctx.measureText(glyph).width }));
-  const idWidth = 210;
+  const idWidth = 176;
   const tracking = (idWidth - glyphs.reduce((total, glyph) => total + glyph.width, 0)) / (glyphs.length - 1);
   let x = (artwork.width - idWidth) / 2;
   for (const { glyph, width } of glyphs) {
-    ctx.fillStyle = '#858986';
+    ctx.fillStyle = 'rgba(255, 246, 219, 0.55)';
     ctx.fillText(glyph, x + 1, 82);
-    ctx.fillStyle = '#1b1a39';
+    ctx.fillStyle = '#5f6378';
     ctx.fillText(glyph, x, 80);
     x += width + tracking;
   }
-  ctx.fillStyle = '#848580';
-  for (const x of [19, 237]) {
-    for (const y of [10, plateHeight - 10]) {
+  // Chips and rubbed patches where the enamel shows through the lettering.
+  ctx.fillStyle = 'rgba(221, 203, 159, 0.6)';
+  for (let i = 0; i < 90; i++) {
+    ctx.fillRect(30 + (i * 71 + 5) % 196, 12 + (i * 37 + 3) % 74, 1 + i % 4, 1 + i % 2);
+  }
+  for (const [u, v] of IGUN_PLATE_SCREWS) {
+    const x = u * artwork.width, y = v * plateHeight;
+    // Rust weeping down from the hole, the shade round the head, then the head itself.
+    const weep = ctx.createLinearGradient(0, y, 0, y + 20);
+    weep.addColorStop(0, 'rgba(122, 62, 28, 0.6)');
+    weep.addColorStop(1, 'rgba(122, 62, 28, 0)');
+    ctx.fillStyle = weep;
+    ctx.fillRect(x - 3, y, 6, Math.min(20, plateHeight - 4 - y));
+    for (const [radius, color] of [[7.5, 'rgba(52, 36, 22, 0.45)'], [5.4, '#7b7e7c']]) {
+      ctx.fillStyle = color;
       ctx.beginPath();
-      ctx.arc(x, y, 2, 0, Math.PI * 2);
+      ctx.arc(x, y, radius, 0, Math.PI * 2);
       ctx.fill();
     }
   }

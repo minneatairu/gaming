@@ -10,7 +10,7 @@ import { createClinicDoor } from '/episode-one/clinic-door.js?v=quadrupedal-clin
 import { playClinicDoorSound } from '/episode-one/clinic-door-audio.js?v=realistic-door-v1';
 import { createIntroCinematic } from '/episode-one/intro-cinematic.js?v=bronze-surfaces-v1';
 import { createCinematicLook } from '/episode-one/cinematic-look.js?v=soft-shadows-v1';
-import { createBriefingMotorcycle, poseMotorcycleRider, MOTORCYCLE_CAPACITY } from '/episode-one/briefing-motorcycle.js?v=active-extraction-v2';
+import { createBriefingMotorcycle, poseMotorcycleRider, MOTORCYCLE_CAPACITY } from '/episode-one/briefing-motorcycle.js?v=bolted-plates-v1';
 import { createAuctionChances } from '/episode-one/auction-chances.js?v=sb2-phase4a-v1';
 import { createNotifications } from '/episode-one/notifications.js?v=notification-feed-v1';
 import { createBehaviorCoach } from '/episode-one/behavior-coach.js?v=radio-copy-v1';
@@ -22,7 +22,7 @@ import { createStoryRadio } from '/episode-one/story-radio.js?v=nearer-radio-v1'
 import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js?v=story-radio-v1';
 import { createStreetAudio } from '/episode-one/street-audio.js';
 import { publishRestitutionPaPose } from '/episode-one/restitution-pa-audio.js?v=radio-static-v1';
-import { createIgunStreet } from '/episode-one/igun-street.js?v=rear-lettering-v1';
+import { createIgunStreet } from '/episode-one/igun-street.js?v=bolted-plates-v1';
 import { attachMinimapCartography, computeWaypointEdgeIndicator } from '/episode-one/minimap-cartography.js?v=expanded-spaces-v1';
 import { createTacticalMap } from '/episode-one/tactical-map.js?v=bronze-circles-v1';
 import { createHeelClick } from '/episode-one/heel-click.js?v=surface-foley-v1';

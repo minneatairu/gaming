@@ -5,7 +5,7 @@ const source = require('node:fs').readFileSync('public/episode-one/igun-street.j
 const start = source.indexOf('  const bodyLooks = new WeakMap();');
 const end = source.indexOf('  const hasDriver', start);
 const bodyLook = new Function(`${source.slice(start, end)}; return bodyLook;`)();
-const vehicle = (type, id) => ({ type, plateNumber: `U-${String(id).padStart(5, '0')}` });
+const vehicle = (type, id) => ({ type, plateNumber: `${String(id).padStart(5, '0')}` });
 
 test('a vehicle keeps its wear, and no two in the fleet look alike', () => {
   const first = vehicle('bus', 3);

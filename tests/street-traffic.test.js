@@ -73,7 +73,7 @@ test('street startup chooses separate ball and franc carriers with the correspon
     assert.ok(collectors.every(vehicle => poweredFleet.includes(vehicle)));
     assert.ok(outageFleet.every(vehicle => vehicle.extra && !poweredFleet.includes(vehicle)));
     assert.deepEqual(vehicles.map(vehicle => vehicle.plateNumber),
-      Array.from({ length: 21 }, (_, index) => 'U-' + String(index + 1).padStart(5, '0')));
+      Array.from({ length: 21 }, (_, index) => String(index + 1).padStart(5, '0')));
     assert.equal(Object.getOwnPropertyDescriptor(vehicles.at(-1), 'plateNumber').writable, false);
     assert.equal(collectors.length, 2);
     assert.equal(collectors[0].type, type);
