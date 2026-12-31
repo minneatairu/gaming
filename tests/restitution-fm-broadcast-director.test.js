@@ -80,6 +80,28 @@ test('announces once per interval and retains earlier eligibility through pauses
   assert.equal(director.canCollect(director.snapshot.history[0].id), true);
 });
 
+test('the first announcement follows gameplay handoff promptly, then uses regular intervals', () => {
+  const { RestitutionFmBroadcastDirector } = loadDirector();
+  const scheduler = clock(), events = [];
+  const director = new RestitutionFmBroadcastDirector(selection(), {
+    rng: () => 0.5, scheduler, initialDelayMs: 1_000, intervalMs: [45_000, 45_000],
+    onEvent: event => events.push(event),
+  });
+  director.start();
+  director.interrupt('cinematic');
+  scheduler.advance(60_000);
+  assert.equal(events.length, 0);
+  director.resume('cinematic');
+  scheduler.advance(999);
+  assert.equal(events.length, 0);
+  scheduler.advance(1);
+  assert.equal(events.filter(event => event.type === 'announcement').length, 1);
+  scheduler.advance(44_999);
+  assert.equal(events.filter(event => event.type === 'announcement').length, 1);
+  scheduler.advance(1);
+  assert.equal(events.filter(event => event.type === 'announcement').length, 2);
+});
+
 test('high-value extraction waits for departure; funding completion cancels later announcements', () => {
   const { RestitutionFmBroadcastDirector } = loadDirector();
   const scheduler = clock(), events = [];

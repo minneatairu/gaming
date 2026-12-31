@@ -27,6 +27,7 @@ export type BroadcastDirectorOptions<T extends BronzeRecord> = {
   rng?: () => number;
   scheduler?: Scheduler;
   intervalMs?: readonly [number, number];
+  initialDelayMs?: number;
   extractionTransitionMs?: number;
   onEvent?: (event: DirectorEvent<T>) => void;
   deferEligibilityUntilPlayback?: boolean;
@@ -82,6 +83,7 @@ export class RestitutionFmBroadcastDirector<T extends BronzeRecord> {
   private readonly rng: () => number;
   private readonly scheduler: Scheduler;
   private readonly intervalMs: readonly [number, number];
+  private readonly initialDelayMs: number | null;
   private readonly extractionTransitionMs: number;
   private readonly onEvent: (event: DirectorEvent<T>) => void;
 
@@ -91,6 +93,8 @@ export class RestitutionFmBroadcastDirector<T extends BronzeRecord> {
     this.scheduler = options.scheduler ?? defaultScheduler;
     this.intervalMs = options.intervalMs ?? [45_000, 60_000];
     if (this.intervalMs[0] < 0 || this.intervalMs[1] < this.intervalMs[0]) throw new Error('Invalid announcement interval');
+    this.initialDelayMs = options.initialDelayMs ?? null;
+    if (this.initialDelayMs !== null && (!Number.isFinite(this.initialDelayMs) || this.initialDelayMs < 0)) throw new Error('Invalid initial announcement delay');
     this.extractionTransitionMs = options.extractionTransitionMs ?? 3_000;
     this.onEvent = options.onEvent ?? (() => {});
     this.deferEligibilityUntilPlayback = Boolean(options.deferEligibilityUntilPlayback);
@@ -151,7 +155,8 @@ export class RestitutionFmBroadcastDirector<T extends BronzeRecord> {
   private schedule(): void {
     if (!this.started || this.completed || this.interruptions.size || this.timer !== null ||
         !this.selection.unannouncedIds.size) return;
-    const delay = this.remainingMs ?? this.nextInterval();
+    const delay = this.remainingMs ?? (this.history.length === 0 && this.initialDelayMs !== null
+      ? this.initialDelayMs : this.nextInterval());
     this.remainingMs = null;
     this.dueAt = this.scheduler.now() + delay;
     this.timer = this.scheduler.setTimeout(() => {

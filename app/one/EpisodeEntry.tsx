@@ -409,6 +409,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
     if (fmEnabled) {
       const director = new RestitutionFmBroadcastDirector(fmStageSelection(selection, 0), {
         deferEligibilityUntilPlayback: true,
+        initialDelayMs: 1_000,
         onEvent: event => {
           if (event.type === 'announcement-request') window.dispatchEvent(new CustomEvent('venus-fm-announcement-request', { detail: { id: event.bronze.price_id } }));
           if (event.type === 'announcement') window.dispatchEvent(new CustomEvent('venus-fm-announced', { detail: { id: event.bronze.price_id, title: event.bronze.object_name, text: event.announcement.text } }));
