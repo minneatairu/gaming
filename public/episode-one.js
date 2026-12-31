@@ -1,7 +1,7 @@
 import { createChapterTimer, renderChapterTimer, CHAPTER_ONE_TIME_LIMIT_SECONDS } from '/episode-one/chapter-timer.js?v=final-ten-ticks-v1';
 import { createPowerSupplyHistory } from '/episode-one/power-supply-history.js';
 import { createTutorialScenario } from '/episode-one/tutorial-scenario.js?v=four-stage-v1';
-import { createGameplayTutorial, renderTutorialState } from '/episode-one/gameplay-tutorial.js?v=chapter-hud-v1';
+import { createGameplayTutorial, renderTutorialState } from '/episode-one/gameplay-tutorial.js?v=walking-styles-v1';
 import { createCinematicTextAudio } from '/episode-one/cinematic-text-audio.js?v=epic-v2';
 import { createGumAudio } from '/episode-one/gum-audio.js?v=realistic-pop-only';
 import { createBblCinematic } from '/episode-one/bbl-cinematic.js?v=realistic-door-v1';
@@ -20,14 +20,14 @@ import { createCupidEncirclementAudio } from '/episode-one/cupid-encirclement-au
 import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js?v=powered-intro-v1';
 import { createStreetAudio } from '/episode-one/street-audio.js';
 import { publishRestitutionPaPose } from '/episode-one/restitution-pa-audio.js?v=restitution-pa-v1';
-import { createIgunStreet } from '/episode-one/igun-street.js?v=full-3d-traversal-v1';
+import { createIgunStreet } from '/episode-one/igun-street.js?v=walking-styles-v1';
 import { attachMinimapCartography, computeWaypointEdgeIndicator } from '/episode-one/minimap-cartography.js?v=expanded-spaces-v1';
 import { createTacticalMap } from '/episode-one/tactical-map.js?v=bronze-circles-v1';
 import { createHeelClick } from '/episode-one/heel-click.js?v=surface-foley-v1';
 import { createCastLighting } from '/episode-one/cast-lighting.js';
 import { createPopulation } from '/episode-one/population.js?v=hud-hierarchy-v1';
-import { readPreferences, volume } from '/episode-one/preferences.js?v=nepa';
-import { setupSettings } from '/episode-one/settings.js?v=cupid-intervention-v3';
+import { readPreferences, savePreferences, volume } from '/episode-one/preferences.js?v=walking-styles-v1';
+import { setupSettings } from '/episode-one/settings.js?v=walking-styles-v1';
 import { separateCupids } from '/episode-one/cupid-collisions.js?v=street';
 import { createFundPickups } from '/episode-one/fund-pickups.js?v=cardinal-bronzes-v1';
 import { createHighValueExtraction, isHighValueRB2 } from '/episode-one/high-value-extraction.js?v=extraction-recovery-v1';
@@ -44,7 +44,7 @@ import { createCupidFinishes, finishCupidMesh, chooseCupidColor, chooseOrangeCup
 import { createStylePreview } from '/episode-one/style-preview.js?v=orbit-hint-v1';
 import { createVenusStyle } from '/episode-one/venus-style.js?v=compact-panel-v2';
 import { createPlayerMenu } from '/episode-one/player-menu.js?v=unified-menu-v1';
-import { createIdiaPlayer, MODEL_URL, Q_MODEL_URL } from '/episode-one/idia-player.js?v=full-3d-traversal-v1';
+import { createIdiaPlayer, MODEL_URL, Q_MODEL_URL } from '/episode-one/idia-player.js?v=walking-styles-v1';
 import {
     createIdiaMetalGlints,
     cupidEarringMeshes,
@@ -284,6 +284,12 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
         window.dispatchEvent(new Event('venus-power-history-ready'));
         const tutorial = createGameplayTutorial({
             getStorage: () => window.localStorage,
+            getWalkingPreference: () => settings.walkingStyle,
+            saveWalkingPreference: walkingStyle => {
+                settings.walkingStyle = walkingStyle;
+                savePreferences(settings);
+                window.dispatchEvent(new Event('venus-walking-style-change'));
+            },
             onChange: snapshot => {
                 renderTutorialState(sceneRoot, snapshot);
                 tutorialScenario?.sync(snapshot);
@@ -307,6 +313,14 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
                 syncMissionGuidance();
             }
             if (event.detail > 0) event.currentTarget?.blur?.();
+        });
+        function handleWalkingStyleInput(direction) {
+            if (direction) tutorial.cycleWalkingStyle(direction);
+            else if (tutorial.confirmWalkingStyle()) restoreGameFocus();
+        }
+        sceneRoot.querySelector('#tutorial-walking-style')?.addEventListener('click', event => {
+            const option = event.target.closest('[data-walking-style-action]');
+            if (option && !isPaused && !isInfoModalOpen()) handleWalkingStyleInput(Number(option.dataset.walkingStyleAction));
         });
         sceneRoot.querySelector('#gameplay-tutorial-audio-retry')?.addEventListener('click', () => tutorialScenario?.retry());
         window.addEventListener('venus-tutorial-announcement-ended', event => {
@@ -3236,6 +3250,9 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
             onGameplayAction: action => {
                 tutorial.observe(action);
             },
+            getWalkingPreference: () => tutorial.walkingStylePreview ?? settings.walkingStyle,
+            choosingWalkingStyle: () => Boolean(tutorial.walkingStylePreview),
+            onWalkingStyleInput: handleWalkingStyleInput,
             onTutorialSkip: () => sceneRoot.querySelector('#skip-gameplay-tutorial')?.click(),
             onInputDevice: mode => { gameplayInputMode = mode; tutorial.setInputMode(mode); },
             onTravel: distance => { if (!tutorial.suspended && !exploring) recordTravel(distance); },
@@ -5783,7 +5800,12 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
         const infoBtn = document.getElementById('info-btn');
         const infoModal = document.getElementById('info-modal');
         const howToPlayModal = document.getElementById('how-to-play-modal');
-        function applySettings() {
+        function applySettings(changed) {
+            if (changed === 'walkingStyle' || changed === 'reset') {
+                tutorial.syncWalkingPreference();
+                window.dispatchEvent(new Event('venus-walking-style-change'));
+                if (changed === 'walkingStyle') return;
+            }
             street.configureStreet(settings);
             applyEffectsVolume();
             if (streetAudio) {
@@ -5806,6 +5828,10 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
             }
             window.dispatchEvent(new Event('venus-audio-settings'));
         }
+
+        window.addEventListener('venus-title-walking-style-change', event => {
+            settings.walkingStyle = event.detail;
+        });
 
         const openGameplayModal = modal => {
             if (!modal || modal.open) return;

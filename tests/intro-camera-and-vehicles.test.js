@@ -61,7 +61,7 @@ test('360° intro spin smoothly starts from the live camera and settles directly
 
   const constantsBlock = source.slice(
     source.indexOf('const MIN_CAMERA_DISTANCE'),
-    source.indexOf('const WALK_SPEED'),
+    source.indexOf('const SHOE_CLEARANCE'),
   );
   const fnBlock = source.slice(
     source.indexOf('  function updateEntranceCamera(delta)'),

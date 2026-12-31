@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createGameplayTutorial, TUTORIAL_MOVEMENT_HINTS, renderTutorialState } from '../public/episode-one/gameplay-tutorial.js';
 import { createPlayerGamepadInput } from '../public/episode-one/player-gamepad.js';
+import { DEFAULT_WALKING_STYLE, WALKING_STYLES } from '../public/episode-one/preferences.js';
+import { sampleWalkingFoot, WALKING_GAITS } from '../public/episode-one/walking-styles.js';
 import { createStreetPlayer } from '../public/episode-one/street-player.js';
 
 const fresh = () => {
@@ -11,6 +13,7 @@ const fresh = () => {
 };
 function fade(tutorial) { tutorial.update(0.1); tutorial.update(0.1); }
 function move(tutorial) { tutorial.observe({ distance: 8, delta: 0.1 }); fade(tutorial); }
+function choose(tutorial) { assert.equal(tutorial.confirmWalkingStyle(), true); }
 function look(tutorial) { tutorial.observe({ cameraRadians: Math.PI / 3, delta: 0.1 }); fade(tutorial); }
 function sprint(tutorial) { for (let i = 0; i < 7; i++) tutorial.observe({ distance: 1, running: true, delta: 0.1 }); fade(tutorial); }
 
@@ -23,6 +26,8 @@ test('movement exercises advance sequentially with fades and stop in active Stag
   assert.equal(tutorial.snapshot.promptVisible, false);
   assert.equal(tutorial.snapshot.exercise, 'move', 'outgoing instruction stays until the fade ends');
   fade(tutorial);
+  assert.equal(tutorial.snapshot.exercise, 'walking-style');
+  choose(tutorial);
   assert.equal(tutorial.snapshot.exercise, 'look');
   assert.equal(tutorial.snapshot.promptVisible, true);
   look(tutorial);
@@ -50,7 +55,7 @@ test('input alone, blocked movement, riding, earlier jumps and paused frames can
   tutorial.observe({ distance: 20, riding: true, delta: 0.1 });
   tutorial.observe({ distance: 20, delta: 0 });
   assert.equal(tutorial.snapshot.exercise, 'move');
-  move(tutorial);
+  move(tutorial); choose(tutorial);
   tutorial.observe({ cameraRadians: 0, distance: 100, delta: 0.1 });
   assert.equal(tutorial.snapshot.exercise, 'look');
   look(tutorial);
@@ -70,7 +75,7 @@ test('skip cancels progression during fades, completion and the Stage 2 holding 
     const tutorial = fresh();
     if (where === 'fade') tutorial.observe({ distance: 8, delta: 0.1 });
     else {
-      move(tutorial); look(tutorial); sprint(tutorial);
+      move(tutorial); choose(tutorial); look(tutorial); sprint(tutorial);
       tutorial.observe({ jumped: true, delta: 0.1 }); fade(tutorial);
       if (where === 'stage2') for (let i = 0; i < 17; i++) tutorial.update(0.1);
     }
@@ -110,6 +115,8 @@ test('gamepad sticks, sprint and jump use the same accepted movement as keyboard
   };
   pad.axes[1] = -1;
   for (let i = 0; i < 50; i++) frame();
+  assert.equal(tutorial.snapshot.exercise, 'walking-style');
+  choose(tutorial);
   assert.equal(tutorial.snapshot.exercise, 'look');
   pad.axes[1] = 0; pad.axes[2] = 1;
   for (let i = 0; i < 15; i++) frame();
@@ -157,7 +164,7 @@ test('prompt rendering swaps device keycaps and keeps exactly one current instru
   tutorial.setInputMode('gamepad');
   assert.deepEqual(nodes.get('#gameplay-tutorial-keycaps').children.map(n => n.textContent), ['LS']);
   assert.equal(nodes.get('#gameplay-tutorial-skip-hint').hidden, false);
-  move(tutorial);
+  move(tutorial); choose(tutorial);
   assert.equal(nodes.get('#gameplay-tutorial-instruction').textContent, 'Look around.');
   assert.deepEqual(nodes.get('#gameplay-tutorial-keycaps').children.map(n => n.textContent), ['RS']);
   tutorial.setInputMode('keyboard');
@@ -165,4 +172,55 @@ test('prompt rendering swaps device keycaps and keeps exactly one current instru
   assert.equal(nodes.get('#gameplay-tutorial-instruction').textContent, 'Click and drag to look around.');
   assert.equal(nodes.get('#gameplay-tutorial-instruction').children[0].className, 'gameplay-tutorial-mouse');
   assert.ok(Object.values(TUTORIAL_MOVEMENT_HINTS).every(hint => hint.text));
+});
+
+test('the walking selector previews immediately, saves on confirm, and discards a skipped preview', () => {
+  let preference;
+  const ports = { getStorage: () => null, getWalkingPreference: () => preference,
+    saveWalkingPreference: style => { preference = style; } };
+  const tutorial = createGameplayTutorial(ports);
+  tutorial.enter({ funded: true });
+  assert.equal(tutorial.confirmWalkingStyle(), false);
+  move(tutorial);
+  assert.equal(tutorial.walkingStylePreview, DEFAULT_WALKING_STYLE);
+  tutorial.cycleWalkingStyle(-1);
+  assert.equal(tutorial.walkingStylePreview, 'turbo');
+  tutorial.observe({ distance: 100, running: true, cameraRadians: Math.PI, jumped: true, delta: .1 });
+  fade(tutorial);
+  assert.equal(tutorial.snapshot.exercise, 'walking-style');
+  assert.equal(preference, undefined);
+  choose(tutorial);
+  assert.equal(tutorial.walkingStylePreview, null);
+  assert.equal(tutorial.snapshot.exercise, 'look');
+  assert.equal(preference, 'turbo');
+
+  const replay = createGameplayTutorial(ports);
+  replay.enter({ funded: true });
+  move(replay);
+  assert.equal(replay.walkingStylePreview, 'turbo');
+  replay.cycleWalkingStyle(1);
+  assert.equal(replay.walkingStylePreview, DEFAULT_WALKING_STYLE);
+  replay.dismiss();
+  assert.equal(replay.walkingStylePreview, null);
+  assert.equal(preference, 'turbo');
+});
+
+test('walking speed returns after Shift and new gait stance tracks travel without a flight phase', () => {
+  const motion = createStreetPlayer({ player: {}, vehicles: () => [], cargoIndex: () => -1,
+    humpHeight: () => 0, humpVehicleHeight: () => 0, pedRadius: () => 0.6,
+    pedClearance: () => Infinity, clear: () => true, roofBoxes: [], cameraObstacles: [] });
+  for (const style of WALKING_STYLES) {
+    motion.reset(0, 0);
+    const step = (...keys) => motion.step(.025, new Set(keys), false, 1.8, null, false, false, false, style.speed).distance;
+    assert.ok(Math.abs(step('forward') - .025 * style.speed) < 1e-8);
+    assert.ok(Math.abs(step('forward', 'shift') - .025 * 4.5) < 1e-8);
+    assert.ok(Math.abs(step('forward') - .025 * style.speed) < 1e-8);
+    const gait = WALKING_GAITS[style.id];
+    if (!gait) continue;
+    assert.ok(gait.stance > .5);
+    const first = sampleWalkingFoot(.1, gait);
+    const next = sampleWalkingFoot(.1 + 1 / gait.stride, gait);
+    assert.ok(Math.abs(next.travel - first.travel + 1) < 1e-8);
+    assert.equal(next.lift, 0);
+  }
 });

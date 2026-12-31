@@ -26,6 +26,19 @@ export default function EpisodeExperience() {
           <p id="gameplay-tutorial-audio-status" />
           <button id="gameplay-tutorial-audio-retry" type="button" hidden>Play announcement</button>
         </div>
+        <section id="tutorial-walking-style" aria-labelledby="tutorial-walking-style-heading" hidden>
+          <h2 id="tutorial-walking-style-heading">Choose your walking style</h2>
+          <div className="tutorial-walking-style-options">
+            <button type="button" data-walking-style-action="-1" aria-label="Previous walking style">‹</button>
+            <div aria-live="polite" aria-atomic="true">
+              <strong data-walking-style-name />
+              <span data-walking-style-pace />
+            </div>
+            <button type="button" data-walking-style-action="1" aria-label="Next walking style">›</button>
+          </div>
+          <p data-walking-style-move />
+          <button type="button" data-walking-style-action="0"><kbd className="gameplay-tutorial-keycap">ENTER</kbd> Confirm selection</button>
+        </section>
         <button id="skip-gameplay-tutorial" type="button">SKIP TUTORIAL <kbd id="gameplay-tutorial-skip-hint" hidden>View</kbd></button>
       </div>
       <h1 id="mission-start" role="status" aria-live="polite" aria-atomic="true" hidden>
