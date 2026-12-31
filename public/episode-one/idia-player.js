@@ -1,6 +1,6 @@
 import { createRoofIdleDelay } from './venus-roof-balance.js?v=roof-recline-v1';
 import { createRoofKnock, ROOF_DEPARTURE_DELAY } from './roof-knock.js?v=boarding-response-v1';
-import { createVenusJumpPose } from './venus-jump-pose.js?v=one-walk-v1';
+import { createVenusJumpPose } from './venus-jump-pose.js?v=chair-hands-v1';
 import { createPlayerGamepadInput } from './player-gamepad.js?v=climb-on-press-v1';
 import { createWalkFootsteps } from './walk-footsteps.js?v=vehicle-damage-v1';
 import { createVenusProcessionPose } from './venus-procession-pose.js';
@@ -1106,7 +1106,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
         playedKnock = true;
         onRoofKnock?.(root.localToWorld(point), strike);
       },
-      groundIdle: !entranceCamera && !reducedMotion() && levitationBlend < .01, reducedMotion: reducedMotion(), flipProgress, flipDirection, gapLeap: motion.gapLeap, landingStyle, landingMode, landingLead, previousFootHeight, departedRoof: (wasRiding || wasOnStallRoof) && !onRoofNow, toggleSeat, vault: motion.vaulting ? { ...motion.vaulting, target: new THREE.Vector3(motion.vaulting.handTarget.x * street.scale, groundLevel + motion.vaulting.handTarget.y * street.scale, (street.entranceZ - motion.vaulting.handTarget.z) * street.scale) } : null, seat: sittingEdge ? { ...sittingEdge, surface: worldSurface(sittingEdge.surfaceAt), target: roofPointToWorld(sittingEdge), handSupports: sittingEdge.handSupports.map(roofPointToWorld), feet: sittingEdge.feet?.map(roofPointToWorld), lip: sittingEdge.lip ? roofPointToWorld(sittingEdge.lip) : null, foldedSupport: sittingEdge.foldedSupport ? roofPointToWorld(sittingEdge.foldedSupport) : null, yaw: Math.PI - sittingEdge.yaw } : null, delta: step, climb: motion.climbing ? {
+      groundIdle: !entranceCamera && !reducedMotion() && levitationBlend < .01, reducedMotion: reducedMotion(), flipProgress, flipDirection, gapLeap: motion.gapLeap, landingStyle, landingMode, landingLead, previousFootHeight, departedRoof: (wasRiding || wasOnStallRoof) && !onRoofNow, toggleSeat, vault: motion.vaulting ? { ...motion.vaulting, target: new THREE.Vector3(motion.vaulting.handTarget.x * street.scale, groundLevel + motion.vaulting.handTarget.y * street.scale, (street.entranceZ - motion.vaulting.handTarget.z) * street.scale) } : null, seat: sittingEdge ? { ...sittingEdge, surface: worldSurface(sittingEdge.surfaceAt), target: roofPointToWorld(sittingEdge), handSupports: sittingEdge.handSupports.map(roofPointToWorld), handFronts: sittingEdge.handFronts?.map(roofPointToWorld), feet: sittingEdge.feet?.map(roofPointToWorld), lip: sittingEdge.lip ? roofPointToWorld(sittingEdge.lip) : null, foldedSupport: sittingEdge.foldedSupport ? roofPointToWorld(sittingEdge.foldedSupport) : null, yaw: Math.PI - sittingEdge.yaw } : null, delta: step, climb: motion.climbing ? {
         kind: motion.climbing.kind ?? 'vehicle',
         cycle: motion.climbing.cycle ?? 0,
         progress: motion.climbing.progress,

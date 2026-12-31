@@ -11,7 +11,7 @@ export function createVenusJumpPose(THREE, root, visual, { random = Math.random 
   const chains = ['left', 'right'].map(side => {
     const suffix = side[0];
     const part = (...names) => find(...names.flatMap(n => [n + suffix, side + n, suffix + n, n + side]));
-    return { shoulder: part('shoulder', 'clavicle'), thigh: part('thigh', 'thighstretch', 'upleg'), shin: part('legstretch', 'shin', 'shinstretch', 'leg', 'calf'), foot: part('foot'), arm: part('armstretch', 'upperarm', 'arm'), forearm: part('forearmstretch', 'forearm', 'lowerarm'), hand: part('hand'), finger: part('cmiddle1', 'fmiddle01', 'middle01', 'handmiddle1'), index: part('cindex1', 'findex01'), pinky: part('cpinky1', 'fpinky01'), thumb: part('cthumb1', 'fthumb01') };
+    return { shoulder: part('shoulder', 'clavicle'), thigh: part('thigh', 'thighstretch', 'upleg'), shin: part('legstretch', 'shin', 'shinstretch', 'leg', 'calf'), foot: part('foot'), arm: part('armstretch', 'upperarm', 'arm'), forearm: part('forearmstretch', 'forearm', 'lowerarm'), hand: part('hand'), finger: part('cmiddle1', 'fmiddle01', 'middle01', 'handmiddle1'), index: part('cindex1', 'findex01'), ring: part('cring1', 'fring01'), pinky: part('cpinky1', 'fpinky01'), thumb: part('cthumb1', 'fthumb01') };
   });
   const chest = find('spine03x', 'spine02x', 'chest', 'spine2');
   const midSpineRaw = find('spine02x', 'spine2');
@@ -108,6 +108,33 @@ export function createVenusJumpPose(THREE, root, visual, { random = Math.random 
     const palmDown = palmNormal.applyQuaternion(rotation);
     const roll = Math.atan2(forward.dot(palmDown.clone().cross(down)), palmDown.dot(down));
     hand.quaternion.slerp(q().setFromAxisAngle(forward, roll).multiply(rotation), weight);
+  }
+  // Each finger as its joints from knuckle to tip.
+  function fingerJoints(chain) {
+    return [chain.index, chain.finger, chain.ring, chain.pinky].filter(joint => joint?.parent === chain.hand).map(joint => {
+      const joints = [joint];
+      while (joint = joint.children.find(child => child.isBone)) joints.push(joint);
+      return joints;
+    });
+  }
+  // Distances from her wrist to the middle knuckle and from there to the fingertip.
+  function measureHand(chain, thighLength) {
+    const joints = fingerJoints(chain).find(finger => finger[0] === chain.finger);
+    if (!joints) return { knuckle: thighLength * .2, finger: thighLength * .2 };
+    const at = bone => root.worldToLocal(bone.getWorldPosition(v()));
+    let finger = 0, last = 0;
+    for (let i = 1; i < joints.length; i++) finger += last = at(joints[i]).distanceTo(at(joints[i - 1]));
+    const knuckle = at(joints[0]).distanceTo(at(chain.hand));
+    return { knuckle, finger: finger ? finger + last * .8 : knuckle };
+  }
+  // Uncurl the fingers so they lie along whatever the palm is resting on.
+  function layFingers(chain, direction, weight) {
+    for (const joints of fingerJoints(chain)) {
+      for (let i = 0; i < joints.length - 1; i++) {
+        if (!saved.has(joints[i])) saved.set(joints[i], joints[i].quaternion.clone());
+        aim(joints[i], joints[i + 1], direction.clone(), weight);
+      }
+    }
   }
   function reachPoint(upper, lower, end, target, pole, weight) {
     const start = root.worldToLocal(upper.getWorldPosition(v()));
@@ -1111,6 +1138,20 @@ export function createVenusJumpPose(THREE, root, visual, { random = Math.random 
           const wrist = palm.clone().addScaledVector(fingers, -thighLength * .09);
           // Put the palm over its contact marker with enough height for its thickness.
           wrist.y += thighLength * (.09 + (striking ? roofKnockLift(knock.time) : 0));
+          let armrest = null;
+          if (seat.chair && seat.handFronts) {
+            // Lay the whole hand along the armrest, fingertips at its front end, with the
+            // wrist raised just enough for her cuff and the knuckles down on the surface.
+            const front = root.worldToLocal(seat.handFronts[sideIndex].clone());
+            armrest = front.clone().sub(palm).normalize();
+            const { knuckle, finger } = measureHand(chain, thighLength);
+            const drop = Math.min(.5, thighLength * .06 / knuckle);
+            wrist.copy(front).addScaledVector(armrest, -(knuckle * Math.sqrt(1 - drop * drop) + finger));
+            wrist.y += thighLength * .1;
+            fingers.copy(armrest).multiplyScalar(Math.sqrt(1 - drop * drop));
+            fingers.y -= drop;
+            fingers.normalize();
+          }
           const lapWeight = Math.max(offSurface * (1 - stretch), seat.chair || crossKeepHandsOnRoof ? 0 : clamp01((crossWeight - .45) / .55) * (1 - stretch));
           if (lapWeight > 0) {
             const raised = offSurface > .01 && crossWeight < .45 ? chain : chains[crossedLeg];
@@ -1124,7 +1165,7 @@ export function createVenusJumpPose(THREE, root, visual, { random = Math.random 
             fingers.lerp(seatedForward, lapWeight).normalize();
           }
           const elbowPole = seat.chair
-            ? side.clone().addScaledVector(seatedForward, .28).addScaledVector(v().set(0, -1, 0), .3 + seatArmLoad * .6)
+            ? side.clone().addScaledVector(seatedForward, -.4).addScaledVector(v().set(0, 1, 0), .28 - seatArmLoad * .3)
             : side.clone().addScaledVector(seatedForward, -.58 + (handFloor ? .5 : .38) * lapWeight).addScaledVector(v().set(0, -1, 0), seatArmLoad * .9);
           if (seatArmRecovery > .01 && seatHandWeight < .99) {
             const recoveryWeight = seatArmRecovery * (1 - seatHandWeight) * .52;
@@ -1139,6 +1180,7 @@ export function createVenusJumpPose(THREE, root, visual, { random = Math.random 
             reachPoint(chain.arm, chain.forearm, chain.hand, wrist, elbowPole.clone(), handWeight);
             saved.set(chain.hand, chain.hand.quaternion.clone());
             flattenPalm(chain, fingers, handWeight, palmNormal);
+            if (armrest) layFingers(chain, armrest.add(v().set(0, -.09, 0)), handWeight);
             if (handFloor && handWeight > .99 && stretch < .01) plantedHands.set(chain, { wrist, elbowPole, fingers, palmNormal });
           }
           if (stretch > 0) {
