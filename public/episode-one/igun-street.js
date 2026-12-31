@@ -9,7 +9,7 @@ import { createStreetNavigation } from './street-navigation.js?v=veranda-routing
 import { selectRandomizedBronzeDisplays, toPickupTuple } from './bronze-display-randomizer.js?v=cardinal-bronzes-v1';
 import { LED_ATLAS_ROWS, LED_ROWS, layoutLedText, ledPanelShader } from './led-signs.js?v=led-border-v1';
 import { CURTAIN_SPANS, CURTAIN_STYLES, curtainQuads, curtainWear, swingCurtain } from './keke-curtains.js?v=straight-curtains-v1';
-import { createGlare, paintGlare } from './glare.js?v=night-glare-v1';
+import { createGlare, GLARE_SIZE, paintGlare } from './glare.js?v=headlight-glare-v1';
 import { ARCH_END, ARCH_START, CANOPY_BACK, CANOPY_FRONT, canopyArc, canopyHem, canopySection, canopySide } from './keke-canopy.js?v=keke-canopy-v1';
 import {
   HEEL_IMPRINT_ATLAS_SIZE,
@@ -967,7 +967,6 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     awning = mesh(),
     halos = mesh(),
     exhaust = mesh(),
-    stars = mesh(),
     glare = mesh(),
     lamps = [],
     stallLights = [],
@@ -8505,7 +8504,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       }
     return a;
   }
-  const glareCanvas = canvas(512, 256);
+  const glareCanvas = canvas(GLARE_SIZE, GLARE_SIZE);
   paintGlare(glareCanvas.getContext('2d'));
   const glareTex = texture(glareCanvas);
   // A light glares only while it can be seen past the buildings, signs and traffic.
@@ -8519,37 +8518,6 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
           motion.vehicleCameraCast(eye, end, v, 0) < 1);
     },
   });
-  // Star flares: long level and upright rays with short diagonals, matching Venus's jewellery.
-  const starTex = (() => {
-    const size = 256, image = canvas(size, size), g = image.getContext('2d');
-    g.translate(size / 2, size / 2);
-    g.globalCompositeOperation = 'lighter';
-    for (const [angle, length, width, strength] of [[0, 126, 2.6, 1], [PI / 2, 100, 2.3, .9], [PI / 4, 46, 1.7, .5], [-PI / 4, 46, 1.7, .5]]) {
-      g.save();
-      g.rotate(angle);
-      const ray = g.createLinearGradient(-length, 0, length, 0);
-      for (const [t, a] of [[0, 0], [.25, .07], [.4, .3], [.5, 1], [.6, .3], [.75, .07], [1, 0]]) ray.addColorStop(t, `rgba(255,255,255,${a * strength})`);
-      g.fillStyle = ray;
-      g.beginPath();
-      g.moveTo(-length, 0); g.lineTo(0, -width); g.lineTo(length, 0); g.lineTo(0, width);
-      g.fill();
-      g.restore();
-    }
-    const core = g.createRadialGradient(0, 0, 0, 0, 0, 20);
-    core.addColorStop(0, 'rgba(255,255,255,.95)');
-    core.addColorStop(.3, 'rgba(255,255,255,.35)');
-    core.addColorStop(1, 'rgba(255,255,255,0)');
-    g.fillStyle = core;
-    g.fillRect(-20, -20, 40, 40);
-    return texture(image);
-  })();
-  // Brightest looking straight into a lamp, gone from the side. Tail lamps flare up under braking.
-  function lampStar(l, facing, d) {
-    const head = l.k === 2, aim = C((facing - .35) / .6, 0, 1);
-    const strength = l.w * aim * aim * (head ? .95 : l.brake ? .85 : .3) * C((d - .8) / 1.6, 0, 1);
-    if (strength < .01) return null;
-    return { strength: Math.min(1, strength), size: (head ? .62 : l.brake ? .44 : .27) * (.7 + .3 * aim) * (1 + Math.min(d, 60) * .036) };
-  }
   const TAILPIPES = { bus: [.555, .327, 1.99], keke: [.38, .345, 1.09] };
   function drawExhaust(visible, dt) {
     const near = visible.filter(v => Math.hypot(v.x - cam.x, v.z - cam.z) < 28);
@@ -8812,7 +8780,6 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       }
       gl.uniform1f(U.beamClip, -30);
     }
-    const starFaces = [];
     let out = [],
       right = [Math.cos(cam.yaw), 0, -Math.sin(cam.yaw)],
       up = [-Math.sin(cam.yaw) * Math.sin(cam.pitch), Math.cos(cam.pitch), -Math.cos(cam.yaw) * Math.sin(cam.pitch)];
@@ -8827,14 +8794,6 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       if (l.k >= 2) {
         let facing = ((cam.x - p[0]) * l.d[0] + (cam.z - p[2]) * l.d[1]) / d;
         if (facing <= 0.05) continue;
-        const star = l.k < 4 && lampStar(l, facing, d);
-        if (star) {
-          // Pulled toward the viewer so the bodywork never cuts through the rays.
-          const near = Math.min(.35, d * .2);
-          const at = p.map((n, i) => n + ([cam.x, cam.y, cam.z][i] - n) / d * near);
-          const q = (a, b) => at.map((n, i) => n + star.size * (a * right[i] + b * up[i]));
-          face([q(-1, 1), q(1, 1), q(1, -1), q(-1, -1)], l.k === 2 ? [.93, .97, 1] : [1, .3, .22], star.strength, UV, starFaces);
-        }
         if (l.k === 2) {
           // Restrained, strongly directional warm-halogen flare with subtle horizontal anamorphic stretch
           // instead of an oversized circular white disc hiding the physical fluted lens.
@@ -8888,10 +8847,6 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     pose();
     gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE, gl.ONE, gl.ONE);
     draw(halos, 2, haloTex);
-    if (starFaces.length) {
-      upload(stars, starFaces);
-      draw(stars, 2, starTex);
-    }
     const glareFaces = updateGlare(all, { cam, right, up, delta: Math.min(curtainDelta, .1), level: glareLevel, dark: nepa ? 1 : 0 });
     if (glareFaces.length) {
       upload(glare, glareFaces);
