@@ -4604,21 +4604,18 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   // includes them.
   const MIRROR_YAW = 0.16;
   const SIDE_MIRRORS = {
-    bus: { x: 1.03, y: 1.5, z: -1.57, radius: 0.135, depth: 0.078, neck: [[0.925, 1.3, -1.54], [0.975, 1.3, -1.56], [1.022, 1.335, -1.625], [1.034, 1.42, -1.672], [1.03, 1.5, -1.662], [1.03, 1.5, -1.62]], foot: 0.04 },
-    keke: { x: 0.72, y: 1.56, z: -0.9, radius: 0.105, depth: 0.064, neck: [[0.485, 1.37, -0.832], [0.55, 1.36, -0.85], [0.66, 1.385, -0.93], [0.715, 1.47, -0.985], [0.72, 1.56, -0.977], [0.72, 1.56, -0.94]], foot: 0.034 },
+    bus: { x: 1.03, y: 1.5, z: -1.57, radius: 0.135, depth: 0.078, neck: [[0.885, 1.485, -1.635], [0.95, 1.49, -1.652], [1.03, 1.5, -1.635]] },
+    keke: { x: 0.66, y: 1.56, z: -0.88, radius: 0.105, depth: 0.064, neck: [[0.495, 1.5, -0.8], [0.57, 1.525, -0.885], [0.66, 1.56, -0.93]] },
   };
-  // One polished piece from body to mirror: a flared foot, a slim swan neck, a ball joint.
-  function chromeNeck(points, foot, out) {
+  // A short polished stub from body to mirror, with a small flared foot.
+  function chromeNeck(points, out) {
     const spans = points.length - 1, steps = spans * 5, sides = 12, plain = Array(4).fill([0.5, 0.5]);
     const along = t => {
       const i = Math.min(spans - 1, Math.floor(t * spans)), f = t * spans - i;
       const [a, b, c, d] = [-1, 0, 1, 2].map(n => points[C(i + n, 0, spans)]);
       return b.map((v, n) => v + 0.5 * f * (c[n] - a[n] + f * (2 * a[n] - 5 * v + 4 * c[n] - d[n] + f * (3 * (v - c[n]) + d[n] - a[n]))));
     };
-    const thickness = t => Math.max(
-      t < 0.1 ? foot : t < 0.14 ? foot * 0.9 : 0,
-      0.0155 - 0.0045 * t + (foot - 0.015) * Math.exp(-Math.max(0, t - 0.14) * 28),
-      0.027 * Math.sqrt(Math.max(0, 1 - ((t - 0.86) / 0.11) ** 2)));
+    const thickness = t => 0.0095 + 0.0125 * Math.exp(-Math.max(0, t - 0.2) * 14);
     const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
     const unit = v => { const l = Math.hypot(...v) || 1; return v.map(n => n / l); };
     let side = [0, 0, 1], last = null;
@@ -4639,7 +4636,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     }
   }
   function* sideMirrors(type) {
-    const out = [], count = 24, { x, y, z, radius, depth, neck, foot } = SIDE_MIRRORS[type];
+    const out = [], count = 24, { x, y, z, radius, depth, neck } = SIDE_MIRRORS[type];
     for (const s of [-1, 1]) {
       const yaw = -s * MIRROR_YAW;
       const at = (a, b, c) => [s * x + a * Math.cos(yaw) + c * Math.sin(yaw), y + b, z - a * Math.sin(yaw) + c * Math.cos(yaw)];
@@ -4660,7 +4657,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       // Texture coordinates above one mark the glass as the part that can show Venus.
       turn([[0, 0.145], [0.46, 0.128], [0.886, 0.09]], '#e2e8ec', 21,
         (a, b) => [1.5 + a / radius / 1.8, 1.5 + b / radius / 1.8]);
-      chromeNeck(neck.map(([a, b, c]) => [s * a, b, c]), foot, out);
+      chromeNeck(neck.map(([a, b, c]) => [s * a, b, c]), out);
     }
     return yield* smoothVehicle(out);
   }
