@@ -1,0 +1,34 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { LED_ATLAS_ROWS, LED_ATLAS_TOP, LED_BORDER, LED_ROWS, LED_TEXT_ROWS, layoutLedText } from '../public/episode-one/led-signs.js';
+
+const street = fs.readFileSync(new URL('../public/episode-one/igun-street.js', import.meta.url), 'utf8');
+const messages = [...street.matchAll(/message: '([^']+)'/g)].map(m => m[1]);
+
+test('every LED sign on the street can be spelled, in letters that never touch', () => {
+  assert.ok(messages.length >= 5);
+  for (const message of messages) {
+    const { runs, period } = layoutLedText(message);
+    const spans = [];
+    for (const [x, y, length, letter] of runs) {
+      assert.ok(x >= 0 && length > 0 && x + length < period, message);
+      const span = spans[letter] ??= [Infinity, 0, Infinity, 0];
+      spans[letter] = [Math.min(span[0], x), Math.max(span[1], x + length), Math.min(span[2], y), Math.max(span[3], y + 1)];
+    }
+    assert.equal(spans.length, message.replaceAll(' ', '').length);
+    spans.forEach((span, i) => {
+      if (i) assert.ok(span[0] > spans[i - 1][1], `${message}: letter ${i}`);
+      assert.equal(span[3], spans[0][3], `${message}: letters share a baseline`);
+    });
+  }
+  assert.throws(() => layoutLedText('~'));
+});
+
+test('the lettering sits centred on the board, clear of the border', () => {
+  const { runs } = layoutLedText('SALE'), rows = runs.map(r => r[1]);
+  const first = LED_ATLAS_TOP + Math.min(...rows), last = LED_ATLAS_TOP + Math.max(...rows);
+  assert.equal(last - first + 1, LED_TEXT_ROWS);
+  assert.equal(first, LED_ROWS - 1 - last);
+  assert.ok(first > 1 + LED_BORDER && Math.max(...rows) < LED_ATLAS_ROWS);
+});
