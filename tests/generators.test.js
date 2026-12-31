@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createGenerators, FIRST_PULL, generatorUniforms } from '../public/episode-one/generators.js';
+import { readFileSync } from 'node:fs';
+import { createGenerators, FIRST_PULL, generatorUniforms, unpackGenerator } from '../public/episode-one/generators.js';
 import { createPowerAudio } from '../public/episode-one/nepa.js';
 
 const places = [-1, 1].flatMap(side => [20, 50, 80].map(stallZ => ({ x: side * 6.5, z: stallZ + 2, side, way: 1, stallZ, exhaust: [side * 6.6, .2, stallZ + 2.2] })));
@@ -92,4 +93,16 @@ test('neighbours answer the bang a moment later, unless the game stops first', a
   play.stop();
   t.mock.timers.tick(2000);
   assert.equal(started.length, 1);
+});
+
+test('the generator model is light, stands on the ground and is credited', () => {
+  const file = readFileSync(new URL('../public/episode-one/generator.bin', import.meta.url));
+  const shape = unpackGenerator(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength));
+  assert.ok(shape.length / 36 <= 13000);
+  const low = [9, 9, 9], high = [-9, -9, -9];
+  for (let i = 0; i < shape.length; i += 12) for (let k = 0; k < 3; k++) { low[k] = Math.min(low[k], shape[i + k]); high[k] = Math.max(high[k], shape[i + k]); }
+  assert.ok(shape.every(Number.isFinite));
+  assert.ok(Math.abs(low[1]) < .001 && high[1] < .5 && high[0] - low[0] < .51 && high[2] - low[2] < .37);
+  const about = readFileSync(new URL('../components/venus-scene/SceneInfoModal.tsx', import.meta.url), 'utf8');
+  for (const part of ['Rigdhi', 'CC BY-NC 4.0', 'creativecommons.org/licenses/by-nc/4.0', 'simplified']) assert.ok(about.includes(part), part);
 });

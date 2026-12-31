@@ -104,56 +104,30 @@ void feedBulbs(vec3 at){
 }
 `;
 
-// One small generator, knee high, resting at the origin with its long side along x and its sockets
-// facing +z. No maker's name: just the shape everyone knows.
-export function buildGenerator({ face, rod, shade }, paint, out) {
-  const STEEL = '#a9b0b3', DARK = '#23272a', PANEL = '#34393c', METAL = 13;
-  const metalRod = (a, b, r, color, sides = 10) => {
-    const from = out.length;
-    rod(a, b, r, color, out, sides);
-    for (let i = from; i < out.length; i += 12) out[i + 6] = METAL;
-  };
-  // A rounded block built from layers of [height, half length, half depth].
-  const block = (layers, x, z, color, material = 0) => {
-    const count = 24, ring = ([y, hx, hz]) => Array.from({ length: count }, (_, i) => {
-      const t = i * Math.PI * 2 / count, c = Math.cos(t), s = Math.sin(t);
-      return [x + Math.sign(c) * Math.abs(c) ** .42 * hx, y, z + Math.sign(s) * Math.abs(s) ** .42 * hz];
-    });
-    for (let k = 1; k < layers.length; k++) {
-      const a = ring(layers[k - 1]), b = ring(layers[k]);
-      for (let i = 0; i < count; i++) { const j = (i + 1) % count; face([a[i], b[i], b[j], a[j]], color, material, null, out); }
-    }
-    face(ring(layers.at(-1)).reverse(), color, material, null, out);
-  };
-  // Feet and a bent tube frame that runs up over the tank as the carrying handle.
-  for (const x of [-.15, .15]) for (const z of [-.11, .11]) metalRod([x, 0, z], [x, .035, z], .02, DARK, 8);
-  for (const z of [-.12, .12]) {
-    metalRod([-.21, .042, z], [.21, .042, z], .011, STEEL);
-    for (const s of [-1, 1]) metalRod([s * .21, .042, z], [s * .215, .36, z * .72], .011, STEEL);
+// The model is "Old Fuel Generator (Generator Dilemma)" by Rigdhi, https://sketchfab.com/Rigdhi, under
+// CC BY-NC 4.0 (non-commercial use only). Changed: simplified, made smaller, maker's names painted over and
+// its texture maps folded into one, with the shine kept in the alpha channel. Also credited in About.
+// It stands at the origin, half a metre long along x, with its control panel facing +z.
+export function unpackGenerator(buffer) {
+  const view = new DataView(buffer), points = view.getUint32(0, true), corners = view.getUint32(4, true);
+  const out = new Float32Array(corners * 12), short = at => view.getInt16(at, true) / 32767;
+  for (let i = 0; i < corners; i++) {
+    const at = 8 + view.getUint16(8 + points * 14 + i * 2, true) * 14;
+    // Position, colour (unused), texture place, which way the surface faces.
+    out.set([short(at), short(at + 2), short(at + 4), 1, 1, 1, 0, view.getUint16(at + 6, true) / 16383.75, view.getUint16(at + 8, true) / 16383.75,
+      view.getInt8(at + 10) / 127, view.getInt8(at + 11) / 127, view.getInt8(at + 12) / 127], i * 12);
   }
-  for (const s of [-1, 1]) metalRod([s * .21, .042, -.12], [s * .21, .042, .12], .011, STEEL);
-  const grip = [[-.215, .36], [-.18, .415], [-.1, .44], [.1, .44], [.18, .415], [.215, .36]];
-  for (let i = 1; i < grip.length; i++) metalRod([...grip[i - 1], 0], [...grip[i], 0], i === 3 ? .016 : .011, i === 3 ? DARK : STEEL);
-  for (const s of [-1, 1]) metalRod([s * .215, .36, -.0864], [s * .215, .36, .0864], .011, STEEL);
-  // Engine casing with its cooling slots, and the smaller alternator beside it.
-  block([[.05, .10, .095], [.07, .115, .105], [.20, .115, .105], [.225, .10, .09]], -.07, 0, DARK, METAL);
-  block([[.06, .075, .075], [.075, .085, .085], [.19, .085, .085], [.205, .075, .075]], .11, 0, STEEL, METAL);
-  for (let i = 0; i < 5; i++) metalRod([-.15 + i * .035, .085, .107], [-.15 + i * .035, .185, .107], .006, '#4b5357', 6);
-  // Recoil starter on the end, with the cord's handle parked against it.
-  metalRod([-.18, .135, 0], [-.207, .135, 0], .082, paint, 24);
-  metalRod([-.207, .135, 0], [-.216, .135, 0], .034, STEEL, 16);
-  metalRod([-.222, .20, -.03], [-.222, .20, .03], .010, '#111315', 8);
-  metalRod([-.212, .19, 0], [-.222, .20, 0], .004, '#e9e4d6', 5);
-  // Fuel tank: pressed steel in the owner's colour, with a seam and a cap.
-  block([[.235, .15, .095], [.25, .172, .112], [.285, .178, .117], [.29, .185, .123], [.296, .185, .123], [.30, .178, .117], [.335, .168, .108], [.355, .14, .085]], 0, 0, paint);
-  metalRod([.06, .35, 0], [.06, .374, 0], .032, DARK, 18);
-  metalRod([.06, .374, 0], [.06, .38, 0], .024, STEEL, 18);
-  // Sockets and switch.
-  block([[.07, .062, .008], [.18, .062, .008]], .11, .088, PANEL);
-  for (const [x, y] of [[.08, .145], [.12, .145]]) metalRod([x, y, .094], [x, y, .100], .017, '#d9d5c8', 14);
-  metalRod([.10, .095, .094], [.10, .095, .101], .009, '#b3261e', 10);
-  // Silencer at the back, with its short pipe pointing out past the end.
-  metalRod([.02, .175, -.125], [.17, .175, -.125], .036, STEEL, 18);
-  metalRod([.17, .175, -.125], [.232, .185, -.125], .012, shade(STEEL, .6), 10);
   return out;
+}
+export async function loadGenerator() {
+  const get = async name => {
+    const response = await fetch('/episode-one/' + name);
+    if (!response.ok) throw new Error(response.statusText);
+    return response;
+  };
+  const [shape, skin] = await Promise.all([
+    get('generator.bin').then(response => response.arrayBuffer()).then(unpackGenerator),
+    get('generator.webp').then(response => response.blob()).then(blob => createImageBitmap(blob, { premultiplyAlpha: 'none' })),
+  ]);
+  return { shape, skin };
 }
