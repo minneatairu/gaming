@@ -4592,7 +4592,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   function windowTrim(points, r = 0.016) {
     trimPath([...points, points[0]], r, '#171b1c');
   }
-  // Small round side mirrors: a domed chrome shell and slightly convex glass.
+  // Small round side mirrors: a domed satin black shell, a chrome rim and slightly convex glass.
   // Built apart from the bodywork so its curves never bend them and its roof outline never
   // includes them.
   const MIRROR_YAW = 0.16;
@@ -4644,7 +4644,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
         }
       };
       const plain = () => [0.5, 0.5];
-      turn([[0, -1], [0.42, -0.92], [0.78, -0.66], [0.98, -0.24], [1, 0]], CHROME, 21, plain);
+      turn([[0, -1], [0.42, -0.92], [0.78, -0.66], [0.98, -0.24], [1, 0]], '#1b1e20', 6);
       turn([[1, 0], [0.97, 0.16], [0.89, 0.16]], CHROME, 21, plain);
       turn([[0.89, 0.16], [0.89, 0.09]], '#9ea8ab', 6);
       // Texture coordinates above one mark the glass as the part that can show Venus.
