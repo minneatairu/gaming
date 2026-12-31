@@ -7,6 +7,7 @@ import { createVehicleMotion } from './vehicle-motion.js?v=vehicle-motion-v1';
 import { createHeightProfile } from './surface-contact.js?v=hand-room-v1';
 import { createStreetNavigation } from './street-navigation.js?v=veranda-routing-v1';
 import { selectRandomizedBronzeDisplays, toPickupTuple } from './bronze-display-randomizer.js?v=cardinal-bronzes-v1';
+import { ARCH_END, ARCH_START, CANOPY_BACK, CANOPY_FRONT, canopyArc, canopyHem, canopySection, canopySide } from './keke-canopy.js?v=keke-canopy-v1';
 import {
   HEEL_IMPRINT_ATLAS_SIZE,
   buildVehicleDamageGeometry,
@@ -14,7 +15,7 @@ import {
   paintHeelImprintAtlas,
   recordVehicleImprint,
   worldDirectionToVehicleLocal,
-} from './vehicle-heel-imprints.js?v=heel-imprints-v1';
+} from './vehicle-heel-imprints.js?v=keke-canopy-v1';
 
 const TICKER_GRID_ROWS = 13;
 const TICKER_BORDER_CELLS = 2;
@@ -424,8 +425,30 @@ if(weathered){
   scrape=max(scrape,1.-smoothstep(.0,.62,d));
  }
 }
+// Keke hood: waxed cloth pulled over hoops, creased where it is stretched and stitched at each hoop.
+bool canvas=mode==0&&c.a>21.5&&c.a<22.5;
+bool clearPane=canvas&&base.r>.69;
+vec2 weave=vec2(0.);float hoop=1.,crease=0.;vec3 clothWear=vec3(0.);
+if(canvas){
+ vec3 ln=vec3(nn.x*yaw.x-nn.z*yaw.y,nn.y,nn.x*yaw.y+nn.z*yaw.x);
+ weave=vec2(localPos.z-smoothstep(.80,1.02,localPos.z)*abs(localPos.x),localPos.y-abs(localPos.x)*.9)+bodyWear.yz;
+ clothWear=texture2D(weatherMap,weave*.2).rgb;
+ for(int i=0;i<4;i++){float at=i==0?-.2:i==1?.18:i==2?.58:.93;hoop=min(hoop,abs(localPos.z-at));}
+ // Long folds hang down the sides and fan out from the hoops.
+ vec2 fold=vec2(weave.x*.46+weave.y*.12,weave.y*.2);
+ float e=.045,h0=texture2D(weatherMap,fold).g;
+ float hu=texture2D(weatherMap,fold+vec2(e,0.)).g-h0,hv=texture2D(weatherMap,fold+vec2(0.,e)).g-h0;
+ crease=h0-.5;
+ float pull=(clearPane?.35:1.)*(.75+.9*(1.-smoothstep(.0,.16,hoop)));
+ vec3 up=normalize(vec3(-sign(localPos.x)*max(ln.y,0.),1.001-abs(ln.y),0.));
+ vec3 along=normalize(vec3(-sign(localPos.x)*abs(ln.z),0.,1.001-abs(ln.z)));
+ ln=normalize(ln-(along*hu*1.7+up*hv*1.3)*pull);
+ // Each seam is a raised, folded ridge.
+ ln=normalize(ln+vec3(0.,0.,clearPane?0.:sign(localPos.z-(localPos.z<0.?-.2:localPos.z<.38?.18:localPos.z<.75?.58:.93))*.5*(1.-smoothstep(.006,.022,hoop))*(1.-abs(ln.z))));
+ nn=vec3(ln.x*yaw.x+ln.z*yaw.y,ln.y,-ln.x*yaw.y+ln.z*yaw.x);
+}
 vec3 R=reflect(-V,nn),light=vec3(.18,.20,.28)+vec3(.58,.58,.64)*amb,spec=vec3(0.),extra=vec3(0.);bool headLens=c.a>.5&&c.a<1.5;bool tailLens=c.a>=1.5&&c.a<2.5;bool paint=c.a>3.5&&c.a<4.5;bool mirrorGlass=mode==0&&c.a>18.5&&c.a<19.5;bool sideMirror=mode==0&&c.a>20.5&&c.a<21.5;bool glass=(c.a>4.5&&c.a<5.5)||mirrorGlass||sideMirror;bool metal=c.a>5.5&&c.a<6.5;bool rubber=c.a>6.5&&c.a<7.5;bool cloth=c.a>7.5&&c.a<8.5;bool masonry=mode==0&&c.a>8.5&&c.a<9.5;bool agedRoof=mode==0&&c.a>9.5&&c.a<10.5;bool paintedWood=mode==0&&c.a>11.5&&c.a<12.5;bool oldMetal=mode==0&&c.a>12.5&&c.a<13.5;bool raisedLetter=mode==0&&c.a>13.5&&c.a<14.5;bool ghanaBag=mode==0&&c.a>17.5&&c.a<18.5;bool cargo=mode==0&&((c.a>14.5&&c.a<15.5)||ghanaBag);bool architecture=masonry||agedRoof||paintedWood||oldMetal||raisedLetter||mode==3;vec3 archDirect=vec3(0.),archSpec=vec3(0.),paintDirect=vec3(0.),enamelSpec=vec3(0.),carGround=vec3(0.),carRoadSpec=vec3(0.);float ground=1.-smoothstep(.015,.07,surface.y);for(int i=0;i<${N};i++){vec4 l=lamps[i],a=directions[i];if(l.w<=0.)continue;vec3 d=surface-l.xyz;float dd=dot(d,d);bool isHead=a.z>=1.5&&a.z<2.5;if(dd>(isHead?576.:225.))continue;vec3 tc;float k,pool=0.;if(a.z<.5){float downCos=-d.y*inversesqrt(max(dd,.001));float hood=smoothstep(-.04,.34,downCos);tc=vec3(1.,.74,.38);k=l.w*16.5/(dd+4.4)*max(0.,1.-dd/160.)*mix(.24,1.,hood);}else if(a.z<1.5){tc=vec3(1.,.79,.49);k=l.w*7.8/(dd+1.2)*max(0.,1.-dd/32.)*(1.-smoothstep(2.62,3.05,surface.y));}else if(a.z>3.5){float hemi=smoothstep(-.45,.30,dot(d.xz,a.xy)*inversesqrt(max(dot(d.xz,d.xz),.01)));tc=a.z<4.5?vec3(.24,1.,.78):a.z<5.5?vec3(1.,.24,.14):a.z<6.5?vec3(1.,.76,.22):vec3(1.,.32,.74);k=l.w*4.8/(dd+1.4)*max(0.,1.-dd/42.)*(.22+.78*hemi);}
-else{float f=dot(d.xz,a.xy),s=dot(d.xz,vec2(-a.y,a.x)),fwd=smoothstep(-.06,.48,f);bool head=isHead;if(head){float latAng=abs(s)/max(f+.55,.55);float vOff=(d.y+.085*max(f,0.))/max(f+.70,.70);float coreCone=smoothstep(.34,.06,latAng)*smoothstep(.24,.02,abs(vOff))*smoothstep(.17,-.03,vOff);float spillCone=smoothstep(.74,.16,latAng)*smoothstep(.46,.04,abs(vOff))*smoothstep(.30,.02,vOff);float distFade=max(0.,1.-dd/576.);float beam=fwd*distFade*(coreCone*1.20+spillCone*.48);tc=mix(vec3(.84,.91,1.),vec3(.97,.99,1.),clamp(coreCone,0.,1.));k=l.w*16.5/(dd+3.0)*beam;float w=.62+max(f,0.)*.20,q=(f-3.6)/4.2;pool=exp(-s*s/(w*w)-q*q)*fwd*distFade*l.w*ground*.45;}else{float latAng=abs(s)/max(f+.65,.65);float rearCone=fwd*smoothstep(1.15,.22,latAng)*max(0.,1.-dd/64.);tc=vec3(1.,.10,.035);k=l.w*2.6/(dd+1.1)*rearCone;float w=.58+max(f,0.)*.26,q=(f-1.05)/1.55;pool=exp(-s*s/(w*w)-q*q)*rearCone*l.w*ground*.28;}carGround+=tc*(pool+k*ground*.22);}light+=tc*(k+pool);extra+=tc*pool*.1;vec3 L=-d*inversesqrt(max(dd,.001)),B=L+V;B*=inversesqrt(max(dot(B,B),.001));if(a.z>=1.5&&a.z<=3.5&&ground>.01){carRoadSpec+=tc*(pool*.6+k*.18)*pow(max(dot(nn,B),0.),isHead?15.:10.)*ground;}if(architecture||cargo){float nd=max(dot(nn,L),0.);archDirect+=tc*k*(.12+.88*nd);if(agedRoof||oldMetal||raisedLetter)archSpec+=tc*k*pow(max(dot(nn,B),0.),agedRoof?15.:25.)*nd;}if(paint){float nd=max(dot(nn,L),0.);float nh=max(dot(nn,B),0.);paintDirect+=tc*k*(.19+.81*nd);enamelSpec+=tc*k*nd*(.64*pow(nh,mix(9.,32.,gloss))+.36*pow(nh,mix(22.,88.,gloss)));}
+else{float f=dot(d.xz,a.xy),s=dot(d.xz,vec2(-a.y,a.x)),fwd=smoothstep(-.06,.48,f);bool head=isHead;if(head){float latAng=abs(s)/max(f+.55,.55);float vOff=(d.y+.085*max(f,0.))/max(f+.70,.70);float coreCone=smoothstep(.34,.06,latAng)*smoothstep(.24,.02,abs(vOff))*smoothstep(.17,-.03,vOff);float spillCone=smoothstep(.74,.16,latAng)*smoothstep(.46,.04,abs(vOff))*smoothstep(.30,.02,vOff);float distFade=max(0.,1.-dd/576.);float beam=fwd*distFade*(coreCone*1.20+spillCone*.48);tc=mix(vec3(.84,.91,1.),vec3(.97,.99,1.),clamp(coreCone,0.,1.));k=l.w*16.5/(dd+3.0)*beam;float w=.62+max(f,0.)*.20,q=(f-3.6)/4.2;pool=exp(-s*s/(w*w)-q*q)*fwd*distFade*l.w*ground*.45;}else{float latAng=abs(s)/max(f+.65,.65);float rearCone=fwd*smoothstep(1.15,.22,latAng)*max(0.,1.-dd/64.);tc=vec3(1.,.10,.035);k=l.w*2.6/(dd+1.1)*rearCone;float w=.58+max(f,0.)*.26,q=(f-1.05)/1.55;pool=exp(-s*s/(w*w)-q*q)*rearCone*l.w*ground*.28;}carGround+=tc*(pool+k*ground*.22);}light+=tc*(k+pool);extra+=tc*pool*.1;vec3 L=-d*inversesqrt(max(dd,.001)),B=L+V;B*=inversesqrt(max(dot(B,B),.001));if(a.z>=1.5&&a.z<=3.5&&ground>.01){carRoadSpec+=tc*(pool*.6+k*.18)*pow(max(dot(nn,B),0.),isHead?15.:10.)*ground;}if(architecture||cargo){float nd=max(dot(nn,L),0.);archDirect+=tc*k*(.12+.88*nd);if(agedRoof||oldMetal||raisedLetter)archSpec+=tc*k*pow(max(dot(nn,B),0.),agedRoof?15.:25.)*nd;}if(paint||canvas){float nd=max(dot(nn,L),0.);float nh=max(dot(nn,B),0.);paintDirect+=tc*k*(.19+.81*nd);enamelSpec+=tc*k*nd*(.64*pow(nh,mix(9.,32.,gloss))+.36*pow(nh,mix(22.,88.,gloss)));}
 if(glass||metal||tailLens||headLens||mode==4)spec+=tc*k*2.7*pow(max(dot(nn,B),0.),mix(9.,68.,gloss))*max(dot(nn,L),0.);}vec3 colr=base*light+extra;if(architecture){
  // A world-anchored, mipmapped material map supplies plaster pores, patches and streaks.
  vec3 an=abs(nn);vec2 st=an.y>max(an.x,an.z)?surface.xz:(an.x>an.z?surface.zy:surface.xy);
@@ -510,6 +533,29 @@ if(glass||metal||tailLens||headLens||mode==4)spec+=tc*k*2.7*pow(max(dot(nn,B),0.
 }
 if(metal){vec3 wear=texture2D(weatherMap,localPos.xz*.42+localPos.yy*.05).rgb;float F=.19+.36*pow(1.-clamp(dot(nn,V),0.,1.),3.);vec3 metalBase=base*(.82+.14*wear.g)-(vec3(.07,.06,.05)*smoothstep(.0,.8,.45-localPos.y));colr=metalBase*(light*.74+vec3(.05,.06,.07)*amb)+reflectWorld(R)*F*.38+spec/(vec3(1.)+spec)*.42;}
 if(rubber){float dust=(1.-smoothstep(.18,.82,localPos.y))*.18;colr*=.66+.24*abs(nn.y);colr=mix(colr,colr*vec3(.70,.66,.58),dust);}
+if(canvas){
+ // Every hood has faded its own way: taupe, brown, charcoal or olive.
+ float dye=fract(bodyWear.y*3.17+.55);
+ vec3 stain=clearPane||bodyWear.x<=0.?vec3(1.):dye<.5?vec3(1.):dye<.72?vec3(1.02,.86,.72):dye<.88?vec3(.78,.80,.84):vec3(.86,.93,.77);
+ vec3 grit=texture2D(weatherMap,weave*5.7).rgb;
+ float sunned=smoothstep(1.45,1.95,localPos.y);
+ vec3 dyed=base*stain*(.95+.10*clothWear.g+.06*(grit.b-.5)+.12*crease);
+ dyed=mix(dyed,vec3(dot(dyed,vec3(.33)))*vec3(1.22,1.16,1.08),sunned*(.26+.12*clothWear.r));
+ // Dust gathers low down and rain leaves pale tide marks.
+ dyed=mix(dyed,vec3(.42,.34,.25),(1.-smoothstep(.84,1.12,localPos.y))*(.14+.26*clothWear.b));
+ dyed*=1.-.09*smoothstep(.52,.80,texture2D(weatherMap,vec2(weave.x*.7,weave.y*.12)).r);
+ if(!clearPane){
+  float px=max(surfaceDepth*.0014,.0012);
+  float fold=1.-smoothstep(.002,.002+px*1.5,abs(hoop-.012)),near=1.-smoothstep(6.,14.,surfaceDepth);
+  dyed*=1.-.42*fold;
+  float run=fract((abs(localPos.x)>.55?localPos.y:localPos.x)*46.);
+  dyed+=vec3(.20,.18,.15)*(1.-smoothstep(.0014,.0014+px,abs(hoop-.019)))*step(.35,run)*near;
+ }
+ vec3 lit=(vec3(.18,.20,.28)+vec3(.58,.58,.64)*amb)*(.80+.26*max(nn.y,0.)+.12*nn.x)+paintDirect;
+ colr=dyed*lit/(1.+.18*lit);
+ float graze=pow(1.-clamp(dot(nn,V),0.,1.),3.);
+ colr+=(enamelSpec/(vec3(1.)+enamelSpec)*(clearPane?.5:.13)+reflectWorld(R)*graze*(clearPane?.42:.10))*(.7+.5*clothWear.b);
+}
 if(cloth){vec3 wear=texture2D(weatherMap,localPos.xz*.31+localPos.yy*.05).rgb;colr*=((.74+.18*max(dot(nn,normalize(vec3(-.3,.85,.25))),0.))*(.95+.08*wear.b));}
 if(mirrorGlass||sideMirror){
  // Silver mirror film: opaque, neutral, highly reflective. Bus window panes use an optically
@@ -4495,13 +4541,14 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   yield* uploadAsync(awning, aw);
   if (shouldYield()) yield;
   // Rounded surface mesh tools: geometry, not painted silhouettes.
+  const CANVAS = 22;
   function* smoothVehicle(d, smoothGlass = false) {
     const groups = new Map();
     const len = d.length;
     for (let i = 0; i < len; i += 12) {
       if ((i & 49151) === 0 && shouldYield()) yield;
       const m = d[i + 6];
-      if (m !== 4 && m !== 6 && m !== 7 && m !== 8 && m !== 15 && m !== 18 && m !== 21 && !(smoothGlass && m === 5)) continue;
+      if (m !== 4 && m !== 6 && m !== 7 && m !== 8 && m !== 15 && m !== 18 && m !== 21 && m !== CANVAS && !(smoothGlass && m === 5)) continue;
       const key = `${Math.round(d[i] * 100000)},${Math.round(d[i + 1] * 100000)},${Math.round(d[i + 2] * 100000)}:${m}`;
       let a = groups.get(key);
       if (!a) {
@@ -5680,10 +5727,89 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   if (shouldYield()) yield;
   const KEKE_FLOOR_HEIGHT = 0.5;
   const KEKE_SEAT_HEIGHT = 0.98;
+  // Fabric hood: valance, doorway arch, side walls, roof and back are one continuous skin.
+  function kekeHood(paint, cloth) {
+    const hem = '#3B3632', stitch = '#A89C8C';
+    const visorEnd = -0.55, tile = (a, b, c, d) => face([a, b, c, d], cloth, CANVAS);
+    // The painted visor over the windscreen, which the cloth is laced onto.
+    const visor = [CANOPY_FRONT, -0.6, visorEnd + 0.02].map(z => canopyArc(z, 22, -0.004));
+    face(visor[0], paint, 4);
+    for (let i = 1; i < visor.length; i++) for (let j = 0; j < 22; j++)
+      face([visor[i - 1][j], visor[i - 1][j + 1], visor[i][j + 1], visor[i][j]], paint, 4);
+    const stations = [visorEnd, -0.45, -0.36, -0.28, -0.2, -0.1, -0.01, ARCH_START];
+    for (let i = 1; i <= 10; i++) stations.push(ARCH_START + (ARCH_END - ARCH_START) * Math.sin(PI * i / 20) ** (2 / 3.1));
+    stations.push(0.64, 0.74, 0.8, 0.86, 0.9, 0.94, 0.965, 0.985, CANOPY_BACK);
+    const rows = 7;
+    const side = (s, z, k) => {
+      const low = canopyHem(z), y = low + (canopySection(z).gutter - low) * k / rows;
+      return [s * canopySide(y, z), y, z];
+    };
+    for (let i = 1; i < stations.length; i++) {
+      const a = stations[i - 1], b = stations[i], over = canopyArc(a), next = canopyArc(b);
+      for (let j = 0; j < over.length - 1; j++) tile(over[j], over[j + 1], next[j + 1], next[j]);
+      for (const s of [-1, 1]) {
+        for (let k = 0; k < rows; k++) tile(side(s, a, k), side(s, b, k), side(s, b, k + 1), side(s, a, k + 1));
+        // Bound edge along the valance, down the arch and over the bodywork.
+        rod(side(s, a, 0), side(s, b, 0), 0.011, hem, data, 6);
+      }
+    }
+    // Headlining, so the hoops and underside stay out of sight.
+    for (const [a, b] of [[-0.6, -0.15], [-0.15, 0.58]]) {
+      const [p, q] = [a, b].map(z => canopySection(z).half * 0.97);
+      face([[-p, 1.785, a], [p, 1.785, a], [q, 1.785, b], [-q, 1.785, b]], '#3F3935', 8);
+    }
+    // The back drops from the rolled edge to the bodywork around a clear rear window.
+    // Its columns share the roof's own edge points, so no light shows between them.
+    const arc = canopyArc(CANOPY_BACK), across = [...arc.map(p => p[0]), -0.408, 0.408].sort((a, b) => a - b).filter((x, i, all) => !i || x - all[i - 1] > 1e-5);
+    const lid = x => {
+      const k = arc.findIndex(p => p[0] >= x - 1e-6), q = arc[k], p = arc[Math.max(0, k - 1)];
+      return q[0] - p[0] < 1e-6 ? q[1] : p[1] + (q[1] - p[1]) * (x - p[0]) / (q[0] - p[0]);
+    };
+    const [glassLow, glassHigh] = [0.36, 0.82].map(v => 0.87 + 0.92 * v);
+    for (let i = 1; i < across.length; i++) {
+      const a = across[i - 1], b = across[i], [ta, tb] = [lid(a), lid(b)];
+      const strip = (from, to, count) => {
+        for (let k = 0; k < count; k++) {
+          const at = (x, top, t) => {
+            const y = from + (Math.min(top, to) - from) * t;
+            return [Math.abs(x) > 0.599 ? Math.sign(x) * canopySide(y, CANOPY_BACK) : x, y, CANOPY_BACK];
+          };
+          tile(at(a, ta, k / count), at(b, tb, k / count), at(b, tb, (k + 1) / count), at(a, ta, (k + 1) / count));
+        }
+      };
+      if (Math.abs(a + b) / 2 > 0.408) strip(0.85, 9, 6);
+      else {
+        strip(0.85, glassLow, 3);
+        strip(glassHigh, 9, 1);
+      }
+    }
+    const corner = (x, y) => [x, y, CANOPY_BACK];
+    const pane = [corner(-0.408, glassLow), corner(0.408, glassLow), corner(0.408, glassHigh), corner(-0.408, glassHigh)];
+    face(pane, DARK, 19);
+    windowTrim(pane, 0.014);
+    rod(corner(-0.6, 0.862), corner(0.6, 0.862), 0.011, hem, data, 6);
+    // Clouded plastic side windows, straight at the front and rounded toward the back.
+    for (const s of [-1, 1]) {
+      const at = (u, v, lift) => {
+        const z = 0.755 + u * 0.115, y = 1.43 + v * 0.185;
+        return [s * (canopySide(y, z) + lift), y, z];
+      };
+      const outline = Array.from({ length: 28 }, (_, i) => {
+        const a = i * 2 * PI / 28, c = Math.cos(a), n = Math.sin(a), k = c < 0 ? 2 / 7 : 2 / 2.3;
+        return [Math.sign(c) * Math.abs(c) ** k, Math.sign(n) * Math.abs(n) ** k];
+      });
+      outline.forEach(([u, v], i) => {
+        const [p, q] = outline[(i + 1) % outline.length];
+        face([at(u * 0.5, v * 0.5, 0.007), at(u, v, 0.007), at(p, q, 0.007), at(p * 0.5, q * 0.5, 0.007)], '#BCC0BA', CANVAS);
+        face([at(0, 0, 0.007), at(u * 0.5, v * 0.5, 0.007), at(p * 0.5, q * 0.5, 0.007)], '#BCC0BA', CANVAS);
+        rod(at(u, v, 0.006), at(p, q, 0.006), 0.0055, stitch, data, 5);
+      });
+    }
+  }
   function* keke(lit) {
     data = [];
     let c = '#B58A1D',
-      cloth = '#2E4036',
+      cloth = '#AC9D90',
       lights = [],
       shape = [
         [-1.17, 0.23, 0.58, 0.35, 0.93],
@@ -5814,54 +5940,8 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     q(0.935, 1, 0.09, 0.94, c);
     q(0.065, 0.935, 0.09, 0.94, DARK, 19);
     windowTrim([Q(0.065, 0.09), Q(0.935, 0.09), Q(0.935, 0.94), Q(0.065, 0.94)], 0.018);
-    for (const s of [-1, 1]) {
-      face(
-        [
-          [s * 0.69, 0.84, 0.51],
-          [s * 0.6, 0.87, 1.01],
-          [s * 0.6, 1.79, 1.01],
-          [s * 0.69, 1.79, 0.58],
-        ],
-        cloth,
-        8,
-      );
-      face(
-        [
-          [s * 0.53, 1.72, -0.645],
-          [s * 0.69, 1.72, 0.58],
-          [s * 0.69, 1.79, 0.58],
-          [s * 0.53, 1.79, -0.645],
-        ],
-        cloth,
-        8,
-      );
-      rod([s * 0.44, 1, -1.035], [s * 0.53, 1.79, -0.645], 0.045, c);
-    }
-    let R = (u, v) => [(u * 2 - 1) * 0.6, 0.87 + 0.92 * v, 1.01],
-      rp = (a, b, d, e, k, m = 8) => face([R(a, d), R(b, d), R(b, e), R(a, e)], k, m);
-    rp(0, 1, 0, 0.36, cloth);
-    rp(0, 1, 0.82, 1, cloth);
-    rp(0, 0.16, 0.36, 0.82, cloth);
-    rp(0.84, 1, 0.36, 0.82, cloth);
-    rp(0.16, 0.84, 0.36, 0.82, DARK, 19);
-    windowTrim([R(0.16, 0.36), R(0.84, 0.36), R(0.84, 0.82), R(0.16, 0.82)], 0.014);
-    let roof = [
-        [-0.645, 0.53, 1.86],
-        [-0.47, 0.6, 1.94],
-        [-0.15, 0.66, 1.98],
-        [0.58, 0.69, 1.98],
-        [0.85, 0.65, 1.93],
-        [1.01, 0.6, 1.84],
-      ],
-      ring = ([z, w, h]) => roofSection(w, 1.79, h, z);
-    for (let i = 0; i < roof.length - 1; i++) {
-      let a = ring(roof[i]),
-        b = ring(roof[i + 1]);
-      for (let j = 0; j < a.length - 1; j++) face([a[j], a[j + 1], b[j + 1], b[j]], c, 4);
-      face([a[0], a.at(-1), b.at(-1), b[0]], cloth, 8);
-    }
-    face(ring(roof[0]), c, 4);
-    face(ring(roof[roof.length - 1]), c, 4);
+    for (const s of [-1, 1]) rod([s * 0.44, 1, -1.035], [s * 0.53, 1.79, -0.645], 0.045, c);
+    kekeHood(c, cloth);
     for (let i = 0; i < 20; i++) {
       let a = (i * PI) / 20,
         b = ((i + 1) * PI) / 20,
@@ -5931,10 +6011,9 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       [[.38, .345, .97, .025, .44]]);
     for (const s of [-1, 1]) {
       // Open side stays clear between the two load-bearing canopy uprights.
-      hardwarePath([[s * .6, .5, -.31], [s * .59, 1.03, -.30], [s * .61, 1.79, -.25]], .024, darkSteel);
-      hardwarePath([[s * .67, .67, .58], [s * .689, 1.79, .58]], .025, darkSteel);
+      hardwarePath([[s * .6, .5, -.31], [s * .59, 1.03, -.30], [s * .6, 1.79, -.25]], .024, darkSteel);
+      hardwarePath([[s * .655, .84, .58], [s * .655, 1.785, .58]], .025, darkSteel);
       sideGrip(s * .599, 1.10, -.30, .30, .028, s * .054);
-      sideGrip(s * .681, 1.12, .58, .29, 0, s * .042);
       entryTread(s * .66, .385, -.12, .2, .39);
       for (const z of [-.24, 0]) hardwarePath([[s * .05, .41, z], [s * .6, .4, z]], .014, darkSteel);
       // Curtain rail and its end brackets.
@@ -5942,35 +6021,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       wheelLip(s, .711, .32, .55, .36, .14, shade(c, .74));
       rod([s * 0.46, 1.46, -0.82], [s * 0.69, 1.55, -0.9], 0.018, '#353a37');
       roundSideMirror(s * 0.72, 1.56, -0.9, 0.105, 0.064, s, '#292e2d');
-      trimPath(
-        [
-          [s * 0.693, 0.85, 0.16],
-          [s * 0.693, 0.85, 0.84],
-          [s * 0.605, 0.88, 1.01],
-        ],
-        0.018,
-        '#252c29',
-      );
-      trimPath(
-        [
-          [s * 0.695, 1.76, 0.58],
-          [s * 0.602, 1.76, 1.012],
-          [s * 0.602, 0.9, 1.012],
-        ],
-        0.013,
-        '#182a21',
-      );
-      for (let i = 0; i < 12; i++) {
-        let z = 0.58 + i * 0.032;
-        rod(
-          [s * (0.69 - (z - 0.58) * 0.205), 1.745, z],
-          [s * (0.69 - (z - 0.58) * 0.205), 1.765, z],
-          0.0035,
-          '#758477',
-          data,
-          4,
-        );
-      }
+      trimPath([[s * 0.693, 0.85, 0.16], [s * 0.7, 0.845, 0.56]], 0.018, '#252c29');
       for (let i = 0; i < 3; i++) {
         let a = 0.67 + i * 0.038;
         face(
@@ -6552,14 +6603,13 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       // The canvas narrows toward the back, so its lettering follows the slope.
       const canvasSide = (cell, s, along, y, w, h, tilt) => applySticker(out, type, cell, (u, v) => {
         const high = y + (0.5 - v) * h, z = 0.51 + along + s * (u - 0.5) * w;
-        const front = 0.51 + 0.07 * (high - 0.84) / 0.95;
-        return [s * (0.69 - 0.09 * (z - front) / (1.01 - front) + 2 * lift), high, z];
+        return [s * (canopySide(high, z) + 2 * lift), high, z];
       }, tilt);
-      for (const s of [-1, 1]) canvasSide(s > 0 ? route : other, s, 0.235, 1.5, 0.34, 0.056);
+      for (const s of [-1, 1]) canvasSide(s > 0 ? route : other, s, 0.245, 1.135, 0.34, 0.056);
       // Sticker 4 is a bus's seat count, so kekes swap it for the radio one.
       const keke = k => stickerCell.paper((index * 3 + k) % 8 === 4 ? 7 : (index * 3 + k) % 8);
-      canvasSide(keke(0), 1, 0.25, 1.2, 0.17, 0.17, 0.07);
-      canvasSide(keke(3), -1, 0.22, 1.17, 0.16, 0.16, -0.08);
+      canvasSide(keke(0), 1, 0.25, 0.995, 0.13, 0.13, 0.07);
+      canvasSide(keke(3), -1, 0.22, 0.99, 0.125, 0.125, -0.08);
       if (index % 2) rear(keke(1), 0.2, 0.795, 1.01, 0.12, 0.12, 0.09);
     }
     return mesh(out);
