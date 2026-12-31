@@ -1596,6 +1596,20 @@ body[data-episode-screenshot="true"] :is(
     height: 100%;
     z-index: 1;
 }
+.episode-map-tracker--bronzes {
+    top: 0;
+    height: 100%;
+    z-index: 2;
+}
+.episode-map-bronze {
+    position: absolute;
+    width: 10px;
+    height: 13px;
+    translate: -50% -50%;
+    background: #ef4444;
+    clip-path: polygon(50% 0, 100% 100%, 50% 76%, 0 100%);
+    filter: drop-shadow(0 0 2px #191410);
+}
 .episode-map-vehicle {
     position: absolute;
     width: 7px;

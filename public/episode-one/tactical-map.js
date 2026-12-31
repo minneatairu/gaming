@@ -28,6 +28,7 @@ export const TACTICAL_MAP_COLORS = Object.freeze({
   stall: '#D8C3A5',
   vehicle: '#ffdf00',
   collector: '#ef4444',
+  bronze: '#ef4444',
   extraction: '#ff2a8d',
   cupid: '#ff8a26',
   waypoint: '#e056fd',
@@ -175,7 +176,7 @@ export function validateWaypointLocation(x, z, bounds = DEFAULT_MAP_BOUNDS, isAc
 
 // Build the GTA V-inspired directory from actual cartography and frozen gameplay snapshot.
 // Only authored stall names are exposed; unnamed stalls are never assigned invented names.
-// Requested/eligible Bronzes are deliberately excluded to preserve the search mechanic.
+// All placed Bronzes share one marker, so the map never reveals eligibility.
 export function buildTacticalDirectory(geometry, snapshot = {}, waypoint = null) {
   const venus = snapshot?.venus && Number.isFinite(snapshot.venus.x) && Number.isFinite(snapshot.venus.z)
     ? {
@@ -260,6 +261,20 @@ export function buildTacticalDirectory(geometry, snapshot = {}, waypoint = null)
         }))
     : [];
 
+  const bronzes = Array.isArray(snapshot?.bronzes)
+    ? snapshot.bronzes
+        .filter(b => b && typeof b.id === 'string' && Number.isFinite(b.x) && Number.isFinite(b.z))
+        .map(b => ({
+          id: `bronze-${b.id}`,
+          bronzeId: b.id,
+          kind: 'bronze',
+          name: b.name || 'Benin Bronze',
+          x: b.x,
+          z: b.z,
+          distance: computeDistanceMeters(venus, b),
+        }))
+    : [];
+
   const cupids = Array.isArray(snapshot?.cupids)
     ? snapshot.cupids
         .filter(c => Number.isFinite(c?.x) && Number.isFinite(c?.z))
@@ -306,6 +321,7 @@ export function buildTacticalDirectory(geometry, snapshot = {}, waypoint = null)
     arch,
     marketStalls,
     vehicles,
+    bronzes,
     cupids,
     starredBronzes,
     waypoint: waypointItem,
@@ -329,6 +345,8 @@ function iconSvg(kind) {
       return `<svg viewBox="0 0 16 16" aria-hidden="true"><polygon points="8,2 13,13.5 8,10.8 3,13.5" fill="${TACTICAL_MAP_COLORS.vehicle}" stroke="#191410" stroke-width="1.1"/></svg>`;
     case 'collector':
       return `<svg viewBox="0 0 16 16" aria-hidden="true"><polygon points="8,2 13,13.5 8,10.8 3,13.5" fill="${TACTICAL_MAP_COLORS.collector}" stroke="#191410" stroke-width="1.1"/></svg>`;
+    case 'bronze':
+      return `<svg viewBox="0 0 16 16" aria-hidden="true"><polygon points="8,1 14,15 8,11.5 2,15" fill="${TACTICAL_MAP_COLORS.bronze}" stroke="#191410" stroke-width="1.2" stroke-linejoin="round"/></svg>`;
     case 'extraction':
       return `<svg viewBox="0 0 16 16" aria-hidden="true"><polygon points="8,1 14,15 8,11.5 2,15" fill="${TACTICAL_MAP_COLORS.extraction}" stroke="#191410" stroke-width="1.2" stroke-linejoin="round"/></svg>`;
     case 'cupid':
@@ -386,12 +404,14 @@ export function createTacticalMap({
   const zoomReadout = dialog?.querySelector('#tactical-map-zoom-readout') || null;
 
   const visibility = {
+    bronzes: true,
     stalls: true,
     vehicles: true,
     cupids: true,
     starred: true,
   };
   const expandedGroups = {
+    bronzes: false,
     stalls: false,
     vehicles: false,
     cupids: false,
@@ -515,6 +535,7 @@ export function createTacticalMap({
     if (directory.clinic) items.push(directory.clinic);
     if (directory.radio) items.push(directory.radio);
     if (directory.arch) items.push(directory.arch);
+    if (visibility.bronzes) items.push(...directory.bronzes);
     if (visibility.starred) items.push(...directory.starredBronzes);
     if (visibility.stalls) items.push(...directory.marketStalls);
     items.push(...directory.vehicles.filter(item => visibility.vehicles || item.kind === 'extraction'));
@@ -531,6 +552,7 @@ export function createTacticalMap({
     if (directory.arch?.id === id) return directory.arch;
     if (directory.waypoint?.id === id) return directory.waypoint;
     return (
+      directory.bronzes.find(i => i.id === id) ||
       directory.starredBronzes.find(i => i.id === id) ||
       directory.marketStalls.find(i => i.id === id) ||
       directory.vehicles.find(i => i.id === id) ||
@@ -877,6 +899,7 @@ export function createTacticalMap({
       if (!visibility[key]) {
         const selected = findItemById(selectedId);
         if (selected && (
+          (key === 'bronzes' && selected.kind === 'bronze') ||
           (key === 'starred' && selected.kind === 'starred') ||
           (key === 'stalls' && selected.kind === 'stall') ||
           (key === 'vehicles' && (selected.kind === 'vehicle' || selected.kind === 'collector')) ||
@@ -933,6 +956,15 @@ export function createTacticalMap({
       const dist = computeDistanceMeters(directory.venus, directory.arch);
       nodes.push(createSingleRow(directory.arch, { secondaryText: dist !== null ? formatDistanceMeters(dist) : '' }));
     }
+
+    nodes.push(createGroupSection({
+      key: 'bronzes',
+      label: 'Bronzes',
+      iconKind: 'bronze',
+      items: directory.bronzes,
+      formatCount: n => `(${n})`,
+      emptyLabel: 'None placed',
+    }));
 
     nodes.push(createGroupSection({
       key: 'starred',
@@ -1157,6 +1189,20 @@ export function createTacticalMap({
         ctx.stroke();
         break;
       }
+      case 'bronze': {
+        ctx.beginPath();
+        ctx.moveTo(0, -7);
+        ctx.lineTo(6, 6);
+        ctx.lineTo(0, 3);
+        ctx.lineTo(-6, 6);
+        ctx.closePath();
+        ctx.fillStyle = TACTICAL_MAP_COLORS.bronze;
+        ctx.strokeStyle = '#191410';
+        ctx.lineWidth = 1.3;
+        ctx.fill();
+        ctx.stroke();
+        break;
+      }
       case 'cupid': {
         ctx.beginPath();
         ctx.arc(0, 0, 5.2, 0, Math.PI * 2);
@@ -1299,6 +1345,9 @@ export function createTacticalMap({
     if (directory.arch) layered.push(directory.arch);
     if (directory.clinic) layered.push(directory.clinic);
     if (directory.radio) layered.push(directory.radio);
+    if (visibility.bronzes) {
+      for (const bronze of directory.bronzes) layered.push(bronze);
+    }
     for (const vehicle of directory.vehicles) {
       if (visibility.vehicles || vehicle.kind === 'extraction') layered.push(vehicle);
     }

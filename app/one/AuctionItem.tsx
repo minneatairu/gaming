@@ -282,6 +282,7 @@ export default function AuctionItem() {
       )}
       <aside className="auction-item" data-tutorial-hud="auction"
         data-announcing={playing && !nepaOutage && !inCupidPossession ? active : ''}
+        data-current-id={fmEnabled ? '' : item?.price_id ?? ''}
         data-pickups={JSON.stringify(items.map(pickup))}
         data-eligible-ids={JSON.stringify(eligibleIds)}
         aria-label="Restitution FM item">
