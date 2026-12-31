@@ -172,7 +172,11 @@ test('walking speed returns after Shift', () => {
     humpHeight: () => 0, humpVehicleHeight: () => 0, pedRadius: () => 0.6,
     pedClearance: () => Infinity, clear: () => true, roofBoxes: [], cameraObstacles: [] });
   motion.reset(0, 0);
-  const step = (...keys) => motion.step(.025, new Set(keys), false, 1.8).distance;
+  const step = (...keys) => {
+    let distance;
+    for (let i = 0; i < 40; i++) distance = motion.step(.025, new Set(keys), false, 1.8).distance;
+    return distance;
+  };
   for (const [keys, speed] of [[['forward'], 2.4], [['forward', 'shift'], 5.2], [['forward'], 2.4]]) {
     assert.ok(Math.abs(step(...keys) - .025 * speed) < 1e-8);
   }

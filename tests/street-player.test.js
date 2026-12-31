@@ -38,12 +38,16 @@ function close(x, expected) {
 
 test('diagonals are normalized, sprint increases speed, walls allow sliding', () => {
   const m = fixture();
-  advance(m, 40, ['forward', 'right']);
-  close(Math.hypot(m.player.x, m.player.z), 2.4);
+  const cover = (motion, keys) => {
+    advance(motion, 40, keys); // Up to speed first.
+    const { x, z } = motion.player;
+    advance(motion, 40, keys);
+    return Math.hypot(motion.player.x - x, motion.player.z - z);
+  };
+  close(cover(m, ['forward', 'right']), 2.4);
   const wall = fixture([], { clear: (x) => x <= 0 });
-  advance(wall, 40, ['forward', 'shift', 'right']);
-  close(wall.player.x, 0);
-  close(wall.player.z, 5.2 / Math.sqrt(2));
+  close(cover(wall, ['forward', 'shift', 'right']), 5.2 / Math.sqrt(2));
+  assert.ok(wall.player.x <= 0 && wall.player.x > -.1);
 });
 
 test('orbit is independent, shoulder steering turns the actor and backing up is slower', () => {
@@ -58,7 +62,9 @@ test('orbit is independent, shoulder steering turns the actor and backing up is 
   m.setPerspective('shoulder');
   close(m.camera(0.025).distance, 3.8);
   advance(m, 40, ['backward']);
-  close(m.player.z, -2.4 * 0.65);
+  const backed = m.player.z;
+  advance(m, 40, ['backward']);
+  close(m.player.z - backed, -2.4 * 0.65);
   assert.ok(m.player.reverse);
   advance(m, 40, ['right']);
   close(m.player.a, 2.15);
@@ -95,6 +101,7 @@ for (const jump of [true, false]) {
     const m = fixture([v]);
     m.reset(0, -3.4);
     advance(m, 56, ['forward'], true);
+    advance(m, 10);
     assert.equal(m.player.ride, v);
     close(m.footHeight(), 2.2);
     const offset = m.player.z;
@@ -154,6 +161,7 @@ test('jump onto a keke roof, ride it as it turns, and jump off', () => {
   assert.equal(m.player.ride, keke);
   close(m.footHeight(), 1.98);
 
+  advance(m, 10);
   const offset = m.player.z;
   Object.assign(keke, { x: 2, z: 5, a: Math.PI / 2 });
   close(advance(m, 1).distance, 0);
@@ -178,8 +186,10 @@ test('collection buses and kekes can be boarded beside cargo and carry the rider
     assert.equal(m.player.ride, vehicle);
     close(m.footHeight(), vehicle.type === 'bus' ? 2.2 : 1.98);
     const x = m.player.x;
+    advance(m, 10);
     advance(m, 8, ['left']);
     assert.ok(m.player.x >= 0.3 && m.player.x <= x);
+    advance(m, 10);
     vehicle.z += 1;
     const z = m.player.z;
     close(advance(m, 1).distance, 0);
@@ -767,7 +777,13 @@ test('rooftop walking and running add relative movement while the bus carries Ve
     m.player.ride = bus;
     m.player.rideX = m.player.rideZ = m.player.rideYaw = 0;
     for (const [keys, speed] of [[[], 0], [['forward'], 2.4], [['forward', 'shift'], 5.2]]) {
-      const previous = m.player.z;
+      for (let i = 0; i < 40; i++) {
+        m.player.rideZ = 0; // Keep her mid-roof while she gets up to speed.
+        bus.z += busSpeed * .025;
+        m.step(.025, new Set(keys), false, 1.7);
+      }
+      m.player.rideZ = 0;
+      const previous = bus.z;
       bus.z += busSpeed * .025;
       const result = m.step(.025, new Set(keys), false, 1.7);
       close(result.distance, speed * .025);
@@ -794,6 +810,10 @@ test('the first Space press can board a moving bus or keke from the side', () =>
       landed = result.landed && motion.player.ride === vehicle;
     }
     assert.ok(landed, `Venus lands on the moving ${vehicle.type}`);
+    for (let i = 0; i < 10; i++) { // Let her come to rest on the roof.
+      vehicle.z += vehicle.v * dt;
+      motion.step(dt, new Set(), false, 1.7);
+    }
     const lastZ = motion.player.z;
     vehicle.z += vehicle.v * dt;
     motion.step(dt, new Set(), false, 1.7);
@@ -1098,3 +1118,48 @@ test('Venus tracks a moving destination vehicle, maintains forward momentum on l
 });
 
 
+
+test('she starts at once, stops in a step and doubles back without a dead halt', () => {
+  const m = fixture(), speed = () => Math.hypot(m.player.vx, m.player.vz);
+  advance(m, 4, ['forward', 'shift']);
+  assert.ok(speed() > 5.2 * .75, 'most of her speed within a tenth of a second');
+  advance(m, 40, ['forward', 'shift']);
+  const from = m.player.z;
+  advance(m, 1);
+  assert.ok(m.pace.braking && speed() > 3.5);
+  advance(m, 12);
+  assert.equal(speed(), 0);
+  assert.equal(m.pace.braking, false);
+  assert.ok(m.player.z - from > .3 && m.player.z - from < .9, `stops in ${m.player.z - from}`);
+
+  const walk = fixture();
+  advance(walk, 20, ['forward']);
+  advance(walk, 5);
+  assert.equal(walk.player.walking, false, 'a walk stops almost immediately');
+
+  const back = fixture();
+  advance(back, 40, ['forward', 'shift']);
+  advance(back, 1, ['backward', 'shift']);
+  assert.ok(back.pace.reversing && back.player.vz > 0);
+  advance(back, 20, ['backward', 'shift']);
+  assert.ok(back.player.vz < -4.5, 'back up to speed the other way within half a second');
+});
+
+test('stopping never slides her off a roof, and walls or pushes add no speed', () => {
+  const roof = { type: 'bus', x: 0, z: 0, a: 0, width: 2.19, length: 4, roofHeight: 2.2 };
+  for (let start = -1.4; start < 1.8; start += .1) {
+    const m = fixture([roof]);
+    Object.assign(m.player, { ride: roof, rideX: 0, rideZ: start, rideYaw: 0 });
+    let frames = 0;
+    while (m.player.ride && frames++ < 60 && m.player.rideZ < 1.8) advance(m, 1, ['forward', 'shift']);
+    if (!m.player.ride) continue;
+    advance(m, 20);
+    assert.equal(m.player.ride, roof, `stays on from ${start}`);
+  }
+  const wall = fixture([], { clear: (x, z) => z <= 1 });
+  advance(wall, 40, ['forward', 'shift']);
+  assert.equal(advance(wall, 1).distance, 0, 'a wall stops her dead');
+  const pushed = fixture();
+  pushed.step(.025, new Set(), false, 1.7, (p) => { p.x += .1; });
+  assert.equal(advance(pushed, 1).distance, 0, 'she does not drift after being pushed');
+});

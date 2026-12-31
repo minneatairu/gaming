@@ -1,6 +1,6 @@
 import { createRoofIdleDelay } from './venus-roof-balance.js?v=roof-recline-v1';
 import { createRoofKnock, ROOF_DEPARTURE_DELAY } from './roof-knock.js?v=boarding-response-v1';
-import { createVenusJumpPose } from './venus-jump-pose.js?v=landing-v1';
+import { createVenusJumpPose } from './venus-jump-pose.js?v=stride-v1';
 import { createPlayerGamepadInput } from './player-gamepad.js?v=climb-on-press-v1';
 import { createWalkFootsteps } from './walk-footsteps.js?v=vehicle-damage-v1';
 import { createVenusProcessionPose } from './venus-procession-pose.js';
@@ -943,7 +943,9 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
       }
     }
 
-    const bipedRun = character.variant === 'B' && player.running && !player.reverse &&
+    // Once she lets go or doubles back, she stops striding and catches herself.
+    const braking = character.variant === 'B' && Boolean(motion.pace?.braking) && !motion.airborne && !motion.climbing;
+    const bipedRun = character.variant === 'B' && player.running && !braking && !player.reverse &&
       !motion.airborne && !motion.climbing && !landed &&
       !character.jumpPose?.landingHoldsFeet && levitationBlend < .01 && Boolean(character.jumpPose);
 
@@ -954,7 +956,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
       character.walk?.stop();
       character.idle?.stop();
       if (hopped) character.hop?.reset().setLoop(THREE.LoopOnce, 1).play();
-    } else if (distance > 0) {
+    } else if (distance > 0 && !braking) {
       character.casualChew?.stop();
       character.bubbleOverlay?.stop();
       character.walkBubble?.stop();
@@ -1007,7 +1009,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
       });
     } else {
       emitWalkFootsteps(previousWalkTime, step * tranceScale,
-        canEmitFootsteps && !bipedRun && distance > 0 && !motion.airborne && !motion.climbing);
+        canEmitFootsteps && !bipedRun && !braking && distance > 0 && !motion.airborne && !motion.climbing);
     }
     if (character.variant === 'B') {
       const sitting = Boolean(character.jumpPose?.seatSelected);
@@ -1102,6 +1104,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
     let playedKnock = false;
     const runningPose = character.jumpPose?.apply({
       running: bipedRun, runDistance: levitationBlend < .01 ? distance * street.scale : 0,
+      velocity: motion.pace && { x: motion.pace.x, z: -motion.pace.z }, braking, reversing: Boolean(motion.pace?.reversing),
       onRunStrike: () => emitFootstepAudio('run', { pressure: 0.82 }), standFromSeat: risingToWalk || Boolean(standingFromChair) || Boolean(!onRoofNow && player.platform && isEncircled()), knock: knock?.time !== undefined ? knock : null,
       onKnock: (point, strike) => {
         playedKnock = true;
