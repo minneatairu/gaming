@@ -1,6 +1,6 @@
 import { createRoofIdleDelay } from './venus-roof-balance.js?v=roof-recline-v1';
 import { createRoofKnock, ROOF_DEPARTURE_DELAY } from './roof-knock.js?v=boarding-response-v1';
-import { createVenusJumpPose } from './venus-jump-pose.js?v=chair-hands-v1';
+import { createVenusJumpPose } from './venus-jump-pose.js?v=landing-v1';
 import { createPlayerGamepadInput } from './player-gamepad.js?v=climb-on-press-v1';
 import { createWalkFootsteps } from './walk-footsteps.js?v=vehicle-damage-v1';
 import { createVenusProcessionPose } from './venus-procession-pose.js';
@@ -833,7 +833,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
     if (leavingChair || player.ride || player.stallRoof || motion.airborne || motion.climbing) chairSeat = null;
     const previousFootHeight = motion.footHeight();
     let distance = 0, landed = false, hopped = false, doubleHopped = false, impactVelocity = 0, surfaceRelativeSpeed = 0;
-    let landingStyle = null, landingMode = null, landingLead = 0;
+    let landingStyle = null, landingMode = null, landingLead = 0, momentum = null;
     let landedSurface = null, takeoffSurface = null, takeoffSpeed = 0;
     let climbStep = null, climbLanded = false, climbDescending = false;
     const count = Math.ceil(step / 0.025);
@@ -846,6 +846,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
       if (result.landed) {
         impactVelocity = Math.max(impactVelocity, result.impactVelocity || 0);
         surfaceRelativeSpeed = result.surfaceRelativeSpeed || 0;
+        momentum = result.momentum ?? momentum;
         landingStyle = result.landingStyle || landingStyle;
         landingMode = result.landingMode || landingMode;
         landingLead = result.landingLead ?? landingLead;
@@ -944,7 +945,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
 
     const bipedRun = character.variant === 'B' && player.running && !player.reverse &&
       !motion.airborne && !motion.climbing && !landed &&
-      !character.jumpPose?.recovering && levitationBlend < .01 && Boolean(character.jumpPose);
+      !character.jumpPose?.landingHoldsFeet && levitationBlend < .01 && Boolean(character.jumpPose);
 
     if (character.variant === 'Q' && motion.airborne) {
       character.casualChew?.stop();
@@ -1114,7 +1115,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
         foot: motion.climbing.footTarget ? roofPointToWorld(motion.climbing.footTarget) : null,
         support: motion.climbing.support, lead: motion.climbing.lead,
         descending: motion.climbing.descending,
-      } : null, airborne: motion.airborne, jumped: hopped, landed, impactVelocity, surfaceRelativeSpeed, height: motion.footHeight(), riding: onRoofNow, vehicle: player.ride, vy: player.vy, speed: distance / Math.max(step, .001), reverse: player.reverse });
+      } : null, airborne: motion.airborne, jumped: hopped, landed, impactVelocity, surfaceRelativeSpeed, momentum: momentum && { x: momentum.x, z: -momentum.z }, soft: Boolean(player.stallRoof), groundBelow: motion.airborne ? motion.supportHeightBelow?.() ?? null : null, landingSurface: landed && motion.supportHeightBelow ? worldSurface((x, z) => motion.supportHeightBelow(x, z)) : null, height: motion.footHeight(), riding: onRoofNow, vehicle: player.ride, vy: player.vy, speed: distance / Math.max(step, .001), reverse: player.reverse });
     if (character.jumpPose?.swingingLegs && !reducedMotion()) {
       legSwingClock += step;
       if (legSwingClock >= .72) {

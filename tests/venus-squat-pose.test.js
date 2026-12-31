@@ -601,6 +601,35 @@ test('on a chair her hands lie along the armrests with the fingers uncurled', ()
   assert.deepEqual(fingers[0][0].quaternion, curled);
 });
 
+test('a landing answers its force, staggers her feet and lets her run straight on', () => {
+  const land = (impactVelocity, after = {}) => {
+    const { root, character, bones } = buildVenusBipedRig();
+    const pose = createVenusJumpPose(THREE_STUB, root, character.motionVisual);
+    const rest = bones.shinL.quaternion.clone(), standing = bones.hips.getWorldPosition(new Vector3()).y;
+    for (let i = 0; i < 4; i++) {
+      pose.restore();
+      pose.apply({ delta: .04, airborne: true, jumped: i === 0, vy: -4, speed: 0, height: .3, groundBelow: 0 });
+    }
+    let lowest = standing, spread = 0;
+    for (let i = 0; i < 12; i++) {
+      pose.restore();
+      pose.apply({ delta: .03, airborne: false, landed: i === 0, impactVelocity, momentum: { x: 0, z: 0 },
+        landingSurface: i ? null : () => 0, height: 0, vy: 0, speed: 0, ...after });
+      root.updateMatrixWorld();
+      lowest = Math.min(lowest, bones.hips.getWorldPosition(new Vector3()).y);
+      spread = Math.max(spread, Math.abs(bones.footL.getWorldPosition(new Vector3()).z - bones.footR.getWorldPosition(new Vector3()).z));
+      assert.equal(pose.landingHoldsFeet, false);
+    }
+    pose.restore();
+    assert.deepEqual(bones.shinL.quaternion, rest);
+    return { dip: standing - lowest, spread };
+  };
+  const hop = land(4.6), heavy = land(9.3);
+  assert.ok(hop.dip > .05 && heavy.dip > hop.dip * 2, `hop ${hop.dip} heavy ${heavy.dip}`);
+  assert.ok(heavy.spread > hop.spread && hop.spread > .08, 'a wider stance for a harder landing');
+  land(4.6, { speed: 5, running: true, runDistance: 1.2 });
+});
+
 test('the motorcycle seat solver accepts the sanitized names from GLTFLoader', () => {
   const { root, character, bones } = buildVenusBipedRig();
   character.motionVisual.traverse(node => { node.name = node.name.replace(/\./g, ''); });
