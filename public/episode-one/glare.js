@@ -209,22 +209,24 @@ export function createGlare({ face, inView }) {
       // One rhythm for the whole street, reaching farther lights a moment later.
       const share = joins(light.k), beat = sway.phase - Math.min(3, distance * .045);
       const rock = sway.energy * share * Math.sin(beat), swell = 1 + .17 * sway.energy * share * Math.sin(beat * 1.62 + .8);
-      const tilt = GLARE_TILT + sway.lean * share + .055 * rock;
-      // Passing a light turns its rays, as though through the edge of a lens.
-      const lens = sway.live * share * (1.5 * (to[0] * right[0] + to[2] * right[2]) / distance + sway.walked * .045) + .11 * rock;
-      quad(length * swell, length / 4, tilt, 0, STREAK_UV, shown * (light.k === 2 ? .42 : vehicle ? .22 : 1));
+      // Passing a light turns its flare, as though through the edge of a lens. The streak and its rays are
+      // one flare, so they turn together, while a fainter copy swings the other way and shimmers across them.
+      const lens = share * (sway.live * (.85 * (to[0] * right[0] + to[2] * right[2]) / distance + .26 * Math.sin(sway.walked * 1.1)) + .24 * rock);
+      const turned = GLARE_TILT + sway.lean * share + lens, crossed = GLARE_TILT + sway.lean * share - lens * .7;
+      quad(length * swell * (light.k === 0 ? .86 : 1), length / 4, turned, 0, STREAK_UV, shown * (light.k === 2 ? .42 : vehicle ? .22 : light.k === 0 ? .36 : 1));
       if (light.k === 2) {
         // Each lamp keeps its own pattern of rays.
         let own = 0;
         for (const letter of String(id)) own = (own * 31 + letter.charCodeAt(0)) % 997;
-        quad(spread, spread, own * .63 + lens, 0, BURST_UVS[own % 2], shown);
-        quad(spread * swell, spread * swell, own * .63 - lens, 0, RAY_UVS[1 - own % 2], shown * .3);
+        quad(spread, spread, own * .63 + turned, 0, BURST_UVS[own % 2], shown);
+        quad(spread * swell, spread * swell, own * .63 + crossed, 0, RAY_UVS[1 - own % 2], shown * .3);
       } else if (light.k === 3) quad(spread, spread, 0, 0, TAIL_UV, shown);
       else if (light.k === 0) {
-        quad(length * .8 * (2 - swell), length / 5, tilt, length * (.075 + .02 * rock), STREAK_UV, shown * .3);
-        const fan = spread * 1.55;
-        quad(fan * swell, fan * swell, lens, 0, RAY_UVS[0], shown * .5);
-        quad(fan * (2 - swell), fan * (2 - swell), .4 - lens * 1.3, 0, RAY_UVS[1], shown * .5);
+        quad(length * .7 * (2 - swell), length / 5, crossed, 0, STREAK_UV, shown * .22);
+        // The rays are drawn out along the streak, so it grows out of them.
+        const fan = spread * 1.5;
+        quad(fan * 1.3 * swell, fan * .95, turned, 0, RAY_UVS[0], shown * .7);
+        quad(fan * 1.2 * (2 - swell), fan, crossed, 0, RAY_UVS[1], shown * .55);
         quad(spread, spread, 0, 0, HALO_UV, shown * .55);
       }
     });

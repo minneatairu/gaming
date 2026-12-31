@@ -100,7 +100,9 @@ test('walking past a lamp moves its rays, but not under reduced motion', () => {
     const first = angles(0);
     let latest;
     for (let i = 1; i < 60; i++) latest = angles(i);
-    return Math.max(...latest.map((angle, i) => Math.abs(angle - first[i])));
+    const moved = latest.map((angle, i) => Math.abs(angle - first[i]));
+    assert.ok(Math.abs(latest[0] - latest[2]) < 1e-9, 'the streak and its rays turn as one flare');
+    return moved[0];
   };
   assert.ok(spread(1 / 30) > .1);
   assert.ok(spread(0) < 1e-9);
