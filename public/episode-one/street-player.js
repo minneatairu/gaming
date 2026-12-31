@@ -2064,6 +2064,8 @@ export function createStreetPlayer({
       doubleHop,
       impactVelocity,
       surfaceRelativeSpeed,
+      // Her travel over whatever she landed on.
+      momentum: didLand ? { x: p.vx - (surface?.vx ?? 0), z: p.vz - (surface?.vz ?? 0) } : null,
       surface: surfaceMaterial(quadruped),
       takeoffSurface,
       takeoffSpeed,
