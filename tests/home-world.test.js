@@ -317,3 +317,13 @@ test('home ends softly: she slows toward the edge, slides along it and turns bac
   assert.ok(out(HOME) < ROAM.edge - 1, 'the way out is inside');
   assert.ok(edgeNear({ x: HOME.x, z: HOME.z }) < 0.5, 'the way out stays within easy reach');
 });
+
+test('the silver at home is polished: a light glides over it, and it stands out of the mist', () => {
+  const source = readFileSync(new URL('../public/episode-one/home-world.js', import.meta.url), 'utf8');
+  assert.match(source, /polish\(jewel, /);
+  assert.match(source, /polish\(mirror, /);
+  // Two materials cloned from one would otherwise share whichever shader was made first.
+  assert.match(source, /customProgramCacheKey = \(\) => 'home-visor'/);
+  const [, every, mist] = source.match(/SHEEN = \{ every: ([\d.]+), mist: ([\d.]+) \}/).map(Number);
+  assert.ok(every > 4 && mist > 0.3 && mist < 1, 'slow, and still in the mist');
+});

@@ -470,10 +470,31 @@ export function createHomeWorld({
     return { model, body, mixer, walk, idle, face, gaze: createGaze(gaze), jewels };
   }
   let earrings = null;
+  // What makes silver look polished where all the light is soft and white: deep darks beside the lights, a band of
+  // light with a dark edge that glides over its curves as it moves, and less of the mist than anything else takes.
+  // On the smooth visor the band bends with the curve; through an earring's grooves it crosses the hoop and the name.
+  const SHEEN = { every: 5.5, mist: 0.55 };
+  const shine = { value: 0 };
+  function polish(material, { deep, over, lit, wash, wide, before }) {
+    material.onBeforeCompile = shader => {
+      shader.uniforms.shine = shine;
+      shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying float vPhase; varying vec3 vOver;')
+        .replace('#include <begin_vertex>', `#include <begin_vertex>\nvOver = position;\nvPhase = (modelMatrix[3].x + modelMatrix[3].z) * ${(0.05 / K).toFixed(5)};`);
+      shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vPhase; varying vec3 vOver; uniform float shine;')
+        .replace('#include <opaque_fragment>', `outgoingLight = pow(max(outgoingLight, 0.0), vec3(${deep.toFixed(2)})) * 1.12;
+  float across = ${over} - (fract(shine + vPhase) * 4.0 - 2.0);
+  outgoingLight *= 1.0 - 0.5 * exp(-pow((across - 0.24) / 0.14, 2.0));
+  outgoingLight += (outgoingLight * ${lit.toFixed(2)} + vec3(${wash.toFixed(2)})) * exp(-pow(across / ${wide.toFixed(2)}, 2.0));
+  #include <opaque_fragment>`)
+        .replace('#include <fog_fragment>', THREE.ShaderChunk.fog_fragment.replace('gl_FragColor.rgb = mix', `fogFactor *= ${SHEEN.mist.toFixed(2)};\n\tgl_FragColor.rgb = mix`));
+      before?.(shader);
+    };
+  }
   const jewel = silver.clone();
   jewel.fog = true;
   jewel.emissive.setHex(0x1c1e22); // Darker between the lights, so its grooves show.
   jewel.roughness = 0.24;
+  polish(jewel, { deep: 1.95, lit: 3.4, wash: 0.1, wide: 0.2, over: 'dot(vec2(vOver.z, vOver.y + 0.5), vec2(1.7, 1.05)) + normal.x * 0.1' });
   // Standing and turning to see, for everyone but the walkers. `steps` is how much of her is walking.
   function look(one, id, delta, steps, pace, bid = null) {
     const { model, mixer, walk, idle, face, gaze } = one;
@@ -522,19 +543,20 @@ export function createHomeWorld({
   let mirror = null;
   function shield() {
     if (mirror) return mirror;
-    mirror = jewel.clone();
+    mirror = jewel.clone(); // Its own shader, by the cache key below.
+    mirror.customProgramCacheKey = () => 'home-visor';
     mirror.roughness = 0.1;
     // All round them is white, which a plain mirror would only repeat. As chrome does, theirs holds a horizon:
     // pale sky deepening upward, and dark floor below. It bows across the shield and slides with the view.
-    mirror.onBeforeCompile = shader => {
+    polish(mirror, { deep: 1.55, lit: 0.5, wash: 0.7, wide: 0.11, over: 'dot(reflect(-normalize(vViewPosition), normal), vec3(0.62, 0.74, 0.26))', before: shader => {
       shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vShield;')
         .replace('#include <begin_vertex>', '#include <begin_vertex>\nvShield = vec2(position.x, (position.y - 0.06) / 0.3);');
       shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vShield;')
-        .replace('#include <opaque_fragment>', `float above = vShield.y + 0.3 - vShield.x * vShield.x * 0.35 + normal.x * 0.35;
+        .replace('outgoingLight = pow(', `float above = vShield.y + 0.3 - vShield.x * vShield.x * 0.35 + normal.x * 0.35;
   float sky = mix(1.0, 0.7, smoothstep(0.0, 1.3, above)), ground = mix(0.4, 0.85, smoothstep(0.0, 0.9, -above));
   outgoingLight *= mix(ground, sky, smoothstep(-0.05, 0.05, above));
-  #include <opaque_fragment>`);
-    };
+  outgoingLight = pow(`);
+    } });
     return mirror;
   }
   const startLoading = () => {
@@ -668,6 +690,7 @@ export function createHomeWorld({
       let near = inside ? 1 : 0;
       if (venus && inside) {
         moveWalkers(step, venus);
+        shine.value = (shine.value + step / SHEEN.every) % 1;
         const moving = lastSeen !== null && Math.hypot(venus.x - lastSeen.x, venus.z - lastSeen.z) > 0.05 * step;
         lastSeen = venus;
         const back = holdNear(kept ?? venus, venus);
