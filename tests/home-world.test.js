@@ -204,3 +204,13 @@ test('the floor is Calabar\'s painted one, and the doorway\'s tiles never fall b
   assert.match(floor, /CanvasTexture/);
   assert.doesNotMatch(floor, /onBeforeCompile/);
 });
+
+test('the leopards wear Venus\'s own earring, kept light', () => {
+  const file = new URL('../public/episode-one/home-earring.glb', import.meta.url), data = readFileSync(file);
+  const { meshes, accessors } = JSON.parse(data.subarray(20, 20 + data.readUInt32LE(12)));
+  assert.ok(statSync(file).size < 50_000);
+  const { min, max } = accessors[meshes[0].primitives[0].attributes.POSITION];
+  assert.ok(Math.abs(max[1]) < 0.01 && Math.abs(min[1] + 1) < 0.01, 'it hangs from its top, one unit tall');
+  assert.ok(max[0] - min[0] < 0.3, 'its name faces sideways');
+  assert.ok(accessors[meshes[0].primitives[0].indices].count / 3 <= 3000);
+});

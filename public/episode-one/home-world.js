@@ -407,7 +407,7 @@ export function createHomeWorld({
   const sights = who => seeable.filter(({ id }) => id !== who).map(({ id, at, pull }) => ({ id, at, pull: pull[who.replace(/\d+$/, '')] }));
 
   // A standing leopard. The walk is its own; the guards' stillness fits it, as their bones have the same names.
-  function createLeopard(stand, { hoops, size = 0.1, ...gaze }) {
+  function createLeopard(stand, { hoops, size = 0.24, ...gaze }) {
     const model = new THREE.Group(), body = cloneModel(leopard.scene), black = new THREE.MeshBasicMaterial({ color: BLACK, toneMapped: false });
     body.traverse(node => { if (node.isMesh) { node.material = black; node.castShadow = node.receiveShadow = node.frustumCulled = false; } });
     model.add(body);
@@ -425,19 +425,22 @@ export function createHomeWorld({
     place.add(model);
     const face = createHeadTurn(THREE, model, LEOPARD_SHARES);
     model.updateMatrixWorld(true);
-    // Silver hoops hang from where the ears begin, beside the head.
+    // Venus's own earrings hang from where the ears begin, beside the head.
     const jewels = hoops.map(side => {
-      const hoop = new THREE.Mesh(new THREE.TorusGeometry(size * K, 0.016 * K, 8, 28), jewel);
-      const anchor = face.head.worldToLocal(face.head.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(side * 0.31, 0.27, -0.24).multiplyScalar(K)));
-      hoop.geometry.translate(0, -size * K, 0);
+      const hoop = new THREE.Mesh(earring, jewel);
+      const anchor = face.head.worldToLocal(face.head.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(side * (0.3 + size * 0.28), 0.27, -0.24).multiplyScalar(K)));
+      hoop.scale.setScalar(size * K);
       model.add(hoop);
-      return { side, hoop, anchor, swing: 0, moving: 0, sway: 0, swaying: 0, was: null };
+      return { side, size: size * K, hoop, anchor, swing: 0, moving: 0, sway: 0, swaying: 0, was: null };
     });
     const idle = mixer.clipAction(stand).play();
     return { model, body, mixer, walk, idle, face, gaze: createGaze(gaze), jewels };
   }
+  const HOOP_TURN = 0.7;
+  let earring = null;
   const jewel = silver.clone();
   jewel.fog = true;
+  jewel.emissive.setHex(0x34373c); // Darker between the lights, so its bamboo shape shows.
   // Standing and turning to see, for everyone but the walkers. `steps` is how much of her is walking.
   function look(one, id, delta, steps, pace) {
     const { model, mixer, walk, idle, face, gaze } = one;
@@ -464,13 +467,16 @@ export function createHomeWorld({
         ring.sway += ring.swaying * step;
       }
       ring.hoop.position.copy(at);
-      // Turned a little, so they show as hoops from behind her too.
+      // Turned a little, so the name on them reads from behind her as well as from either side.
       ring.hoop.rotation.set(ring.swing, 0, ring.sway);
-      ring.hoop.rotateY(Math.PI / 2 - ring.side * 0.75);
+      ring.hoop.rotateY(ring.side > 0 ? HOOP_TURN : Math.PI - HOOP_TURN);
     }
   }
   async function loadEveryone() {
-    const [guardSource] = await Promise.all([loader.loadAsync('/episode-one/home-guard.glb?v=round-v3'), load()]);
+    const [guardSource, earringSource] = await Promise.all([loader.loadAsync('/episode-one/home-guard.glb?v=round-v3'),
+      loader.loadAsync('/episode-one/home-earring.glb'), load()]);
+    earringSource.scene.traverse(node => { if (node.isMesh) earring = node.geometry; });
+    earring.computeVertexNormals();
     placeGuards(guardSource);
     const still = guardSource.animations[0], own = new Set();
     leopard.scene.traverse(({ name }) => own.add(name));
@@ -479,9 +485,9 @@ export function createHomeWorld({
       const [bone, what] = name.split('.');
       return what === 'quaternion' && own.has(bone);
     }));
-    herself = { ...createLeopard(stand, { hoops: [-1, 1], size: 0.17, reach: 0.9, up: 0.4, down: 0.35 }), seconds: 0, pace: 0, was: null };
+    herself = { ...createLeopard(stand, { hoops: [-1, 1], size: 0.4, reach: 0.9, up: 0.4, down: 0.35 }), seconds: 0, pace: 0, was: null };
     herself.model.visible = false;
-    // Each member keeps one small hoop.
+    // Each member wears one, smaller.
     members = MEMBERS.map((spec, index) => {
       const made = createLeopard(stand, { hoops: [index % 2 ? 1 : -1], reach: 0.9, pace: 0.7 + index * 0.06 });
       made.idle.time = index * 1.3; made.idle.timeScale = spec.pace;
@@ -585,7 +591,11 @@ export function createHomeWorld({
     const steps = clamp(herself.pace * 1.6, 0, 1), pace = Math.max(0.35, herself.pace);
     if (player) { model.position.copy(player.position); model.rotation.y = player.rotation.y; }
     model.visible = Boolean(form.leopard);
-    if (form.leopard) model.scale.set(form.leopard[0], form.leopard[1], form.leopard[0]);
+    if (form.leopard) {
+      model.scale.set(form.leopard[0], form.leopard[1], form.leopard[0]);
+      // Her earrings come last, once there are ears for them to hang from.
+      for (const ring of herself.jewels) ring.hoop.scale.setScalar(ring.size * clamp((form.leopard[0] - 0.75) / 0.25, 0.001, 1));
+    }
     if (form.t > 0.5 && steps > 0.3 && footfalls?.(herself.walk.time, delta * pace)) sounds.paw(0.5, 0);
     look(herself, 'venus', delta, steps, pace);
   }
