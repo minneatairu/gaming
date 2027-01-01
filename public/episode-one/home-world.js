@@ -214,7 +214,9 @@ export function createHomeWorld({
     group.position.copy(position);
     group.rotation.y = yaw;
     const material = new THREE.ShaderMaterial({
-      vertexShader: DOORWAY_VERTEX, fragmentShader: DOORWAY_FRAGMENT, side: THREE.DoubleSide,
+      vertexShader: DOORWAY_VERTEX, fragmentShader: DOORWAY_FRAGMENT,
+      // The street's is set in a wall, so from behind it must never hide the street from the camera.
+      side: night ? THREE.DoubleSide : THREE.FrontSide,
       uniforms: { origin: { value: position.clone() }, into: { value: new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw)) }, tile: { value: TILE * K }, night: { value: night ? 1 : 0 } },
     });
     const opening = new THREE.Mesh(new THREE.PlaneGeometry(width * K, height * K), material);
@@ -345,7 +347,7 @@ export function createHomeWorld({
     place.visible = next;
     armed = false;
     if (next) getPlayer().relocate({ x: HOME.x, z: HOME.z + 4.6, heading: 0 });
-    else getPlayer().relocate({ x: door.x - door.side * 1.9, z: door.z, heading: -door.side * Math.PI / 2 });
+    else getPlayer().relocate({ x: door.x - door.side * 2.6, z: door.z, heading: -door.side * Math.PI / 2 });
     onCross(next);
   }
   function moveWalkers(delta, venus) {
