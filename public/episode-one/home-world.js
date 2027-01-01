@@ -1,6 +1,7 @@
 // Home: the white world behind one door on Igùn Street. An endless black-and-white floor,
 // fog instead of walls, and the leopards, brought over from Calabar. This is what Venus and the
-// society really are: leopards on two legs, which is why they want four. She changes as she steps in.
+// society really are: leopards on two legs, which is why they want four. She is one as soon as she
+// steps in, and her own earrings, with her name on them, say which.
 //
 // Home sits in the same space as the street, far beyond its compound walls, so Venus keeps
 // her movement, clothes and camera. Only one of the two places is ever drawn.
@@ -50,15 +51,6 @@ const STRIDE = 12 * UNIT; // Metres a second a leopard covers at its clip's own 
 const WALKER_HEIGHT = 1.9, WALKER_RADIUS = 0.72;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const ease = t => t * t * (3 - 2 * t);
-
-// She is still herself as the white clears, then becomes the leopard, all in one black shape.
-const CHANGE = { from: 0.75, over: 1.15 };
-/** How far she has changed `seconds` after stepping in, and the size of each of her shapes, as [across, up]. */
-export function changing(seconds) {
-  const t = clamp((seconds - CHANGE.from) / CHANGE.over, 0, 1), grown = ease(clamp(t * 1.25, 0, 1)), gone = ease(clamp(t * 1.25 - 0.25, 0, 1));
-  // The leopard begins as tall as it will be but narrow enough to be hidden in her, and broadens out of her.
-  return { t, leopard: t ? [0.28 + 0.72 * grown, 0.8 + 0.2 * grown] : null, venus: t < 1 ? [1 - 0.6 * gone, 1 - 0.55 * gone] : null };
-}
 
 /** Whether someone at `away` metres in front of a door, `aside` from its middle, is walking into it. */
 export function entersDoor({ away, aside, facing, width = 1, foot = 0 }) {
@@ -351,7 +343,7 @@ export function createHomeWorld({
     buildFloor();
     place.add(buildDoor({ width: door.width, height: door.height, night: true, position: at(HOME.x, 0, HOME.z), yaw: Math.PI }));
     audio.load();
-    const source = await loader.loadAsync('/episode-one/home-leopard.glb?v=round-v3');
+    const source = await loader.loadAsync('/episode-one/home-leopard.glb?v=round-v4');
     const shade = new THREE.Mesh(new THREE.CircleGeometry(1, 28), new THREE.ShaderMaterial({
       uniforms: { haze: { value: HAZE / K } },
       vertexShader: 'varying vec2 vUv; varying float off; uniform float haze; void main() { vUv = uv; vec4 p = modelViewMatrix * vec4(position, 1.0); off = length(p.xyz) * haze; gl_Position = projectionMatrix * p; }',
@@ -407,7 +399,7 @@ export function createHomeWorld({
   const sights = who => seeable.filter(({ id }) => id !== who).map(({ id, at, pull }) => ({ id, at, pull: pull[who.replace(/\d+$/, '')] }));
 
   // A standing leopard. The walk is its own; the guards' stillness fits it, as their bones have the same names.
-  function createLeopard(stand, { hoops, size = 0.1, ...gaze }) {
+  function createLeopard(stand, { hoops, size = 0.34, ...gaze }) {
     const model = new THREE.Group(), body = cloneModel(leopard.scene), black = new THREE.MeshBasicMaterial({ color: BLACK, toneMapped: false });
     body.traverse(node => { if (node.isMesh) { node.material = black; node.castShadow = node.receiveShadow = node.frustumCulled = false; } });
     model.add(body);
@@ -425,19 +417,22 @@ export function createHomeWorld({
     place.add(model);
     const face = createHeadTurn(THREE, model, LEOPARD_SHARES);
     model.updateMatrixWorld(true);
-    // Silver hoops hang from where the ears begin, beside the head.
+    // Venus's own earrings hang from where the ears begin, beside the head.
     const jewels = hoops.map(side => {
-      const hoop = new THREE.Mesh(new THREE.TorusGeometry(size * K, 0.016 * K, 8, 28), jewel);
-      const anchor = face.head.worldToLocal(face.head.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(side * 0.31, 0.27, -0.24).multiplyScalar(K)));
-      hoop.geometry.translate(0, -size * K, 0);
+      const hoop = new THREE.Mesh(earring, jewel);
+      const anchor = face.head.worldToLocal(face.head.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(side * (0.3 + size * 0.28), 0.27, -0.24).multiplyScalar(K)));
+      hoop.scale.setScalar(size * K);
       model.add(hoop);
       return { side, hoop, anchor, swing: 0, moving: 0, sway: 0, swaying: 0, was: null };
     });
     const idle = mixer.clipAction(stand).play();
     return { model, body, mixer, walk, idle, face, gaze: createGaze(gaze), jewels };
   }
+  const HOOP_TURN = 0.7;
+  let earring = null;
   const jewel = silver.clone();
   jewel.fog = true;
+  jewel.emissive.setHex(0x34373c); // Darker between the lights, so its bamboo shape shows.
   // Standing and turning to see, for everyone but the walkers. `steps` is how much of her is walking.
   function look(one, id, delta, steps, pace) {
     const { model, mixer, walk, idle, face, gaze } = one;
@@ -453,24 +448,27 @@ export function createHomeWorld({
     face.apply(gaze.yaw, gaze.pitch, -gaze.yaw * 0.1);
     for (const ring of one.jewels) {
       const at = model.worldToLocal(face.head.localToWorld(toward.copy(ring.anchor)));
-      // They hang straight down, and swing as the head carries them along and aside.
+      // They are big and heavy: they hang straight down, and swing a little as the head carries them along and aside.
       const along = ring.was && delta ? clamp((at.z - ring.was.z) / (delta * K), -2, 2) : 0, aside = ring.was && delta ? clamp((at.x - ring.was.x) / (delta * K), -2, 2) : 0;
       ring.was = (ring.was ?? at.clone()).copy(at);
       for (let rest = Math.min(delta, 0.1); rest > 0; rest -= 1 / 60) {
         const step = Math.min(rest, 1 / 60);
-        ring.moving += ((along * 0.5 - steps * 0.12 - ring.swing) * 70 - ring.moving * 3.2) * step;
-        ring.swaying += ((-aside * 0.5 - ring.sway) * 70 - ring.swaying * 3.2) * step;
+        ring.moving += ((along * 0.24 - steps * 0.1 - ring.swing) * 55 - ring.moving * 5) * step;
+        ring.swaying += ((-aside * 0.24 - ring.sway) * 55 - ring.swaying * 5) * step;
         ring.swing += ring.moving * step;
         ring.sway += ring.swaying * step;
       }
       ring.hoop.position.copy(at);
-      // Turned a little, so they show as hoops from behind her too.
+      // Turned a little, so the name on them reads from behind her as well as from either side.
       ring.hoop.rotation.set(ring.swing, 0, ring.sway);
-      ring.hoop.rotateY(Math.PI / 2 - ring.side * 0.75);
+      ring.hoop.rotateY(ring.side > 0 ? HOOP_TURN : Math.PI - HOOP_TURN);
     }
   }
   async function loadEveryone() {
-    const [guardSource] = await Promise.all([loader.loadAsync('/episode-one/home-guard.glb?v=round-v3'), load()]);
+    const [guardSource, earringSource] = await Promise.all([loader.loadAsync('/episode-one/home-guard.glb?v=round-v4'),
+      loader.loadAsync('/episode-one/home-earring.glb'), load()]);
+    earringSource.scene.traverse(node => { if (node.isMesh) earring = node.geometry; });
+    earring.computeVertexNormals();
     placeGuards(guardSource);
     const still = guardSource.animations[0], own = new Set();
     leopard.scene.traverse(({ name }) => own.add(name));
@@ -479,9 +477,9 @@ export function createHomeWorld({
       const [bone, what] = name.split('.');
       return what === 'quaternion' && own.has(bone);
     }));
-    herself = { ...createLeopard(stand, { hoops: [-1, 1], size: 0.17, reach: 0.9, up: 0.4, down: 0.35 }), seconds: 0, pace: 0, was: null };
+    herself = { ...createLeopard(stand, { hoops: [-1, 1], size: 0.56, reach: 0.9, up: 0.4, down: 0.35 }), pace: 0, was: null };
     herself.model.visible = false;
-    // Each member keeps one small hoop.
+    // Each member wears one, smaller.
     members = MEMBERS.map((spec, index) => {
       const made = createLeopard(stand, { hoops: [index % 2 ? 1 : -1], reach: 0.9, pace: 0.7 + index * 0.06 });
       made.idle.time = index * 1.3; made.idle.timeScale = spec.pace;
@@ -577,16 +575,14 @@ export function createHomeWorld({
   // She goes wherever Venus is walked, in her own shape.
   function moveHerself(delta, venus) {
     if (!herself) return;
-    herself.seconds += still() ? 9 : delta; // With motion reduced she has already changed.
-    const { model } = herself, form = changing(herself.seconds), player = getPlayer().visibleModel;
+    const { model } = herself, player = getPlayer().visibleModel;
     const went = herself.was && delta ? Math.hypot(venus.x - herself.was.x, venus.z - herself.was.z) / delta : 0;
     herself.was = venus;
     herself.pace += (Math.min(went, 6) / STRIDE - herself.pace) * Math.min(1, delta * 9);
     const steps = clamp(herself.pace * 1.6, 0, 1), pace = Math.max(0.35, herself.pace);
     if (player) { model.position.copy(player.position); model.rotation.y = player.rotation.y; }
-    model.visible = Boolean(form.leopard);
-    if (form.leopard) model.scale.set(form.leopard[0], form.leopard[1], form.leopard[0]);
-    if (form.t > 0.5 && steps > 0.3 && footfalls?.(herself.walk.time, delta * pace)) sounds.paw(0.5, 0);
+    model.visible = true;
+    if (steps > 0.3 && footfalls?.(herself.walk.time, delta * pace)) sounds.paw(0.5, 0);
     look(herself, 'venus', delta, steps, pace);
   }
   // Everyone is back where she began each time Venus comes home.
@@ -596,7 +592,7 @@ export function createHomeWorld({
       Object.assign(member, { x: spec.x, z: spec.z, heading: spec.heading, steps: 0, greeting: false, turning: false });
       member.gaze.reset();
     });
-    if (herself) { herself.seconds = herself.pace = 0; herself.was = null; herself.gaze.reset(); herself.model.visible = false; }
+    if (herself) { herself.pace = 0; herself.was = null; herself.gaze.reset(); herself.model.visible = false; }
     for (const guard of guards) guard.gaze.reset();
   }
   function moveWalkers(delta, venus) {
@@ -713,15 +709,14 @@ export function createHomeWorld({
         child.visible = false;
         hidden.push(child);
       }
-      const seen = getPlayer()?.visibleModel, form = herself ? changing(herself.seconds) : { venus: [1, 1] };
-      const restore = form.venus ? silhouette(seen, shade) : () => {}, scale = seen?.scale.clone();
-      if (seen && form.venus) seen.scale.multiply(right.set(form.venus[0], form.venus[1], form.venus[0]));
-      else if (seen) seen.visible = false;
+      // Only the leopard is seen here. Should she still be loading, Venus stands in as a plain black shape.
+      const seen = getPlayer()?.visibleModel, restore = herself ? () => {} : silhouette(seen, shade);
+      if (seen && herself) seen.visible = false;
       scene.background = white;
       haze.density = seen ? clearHaze(camera, seen) : HAZE / K;
       scene.fog = haze;
       try { renderer.render(scene, camera); } finally {
-        if (seen) { seen.visible = true; seen.scale.copy(scale); }
+        if (seen) seen.visible = true;
         restore();
         scene.background = background;
         scene.fog = fog;

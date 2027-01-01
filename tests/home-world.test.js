@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, statSync } from 'node:fs';
-import { changing, GUARDS, HOME, HOME_VIEW, MEMBERS, circleSpeed, WALKERS, entersDoor, silhouette, strollWalker, turnMember } from '../public/episode-one/home-world.js';
+import { GUARDS, HOME, HOME_VIEW, MEMBERS, circleSpeed, WALKERS, entersDoor, silhouette, strollWalker, turnMember } from '../public/episode-one/home-world.js';
 
 const walker = (over = {}) => ({
   x: 0, z: 0, route: [[0, 0], [0, 20]], next: 1, heading: 0, speed: 1.8, turn: 6, gait: 1, watched: 0, rested: 0, ...over,
@@ -164,16 +164,12 @@ test('two guards in purple glasses flank the way out without narrowing it', () =
   for (const name of ['Shades', 'Body', 'Head', 'Neck', 'Spine2']) assert.ok(nodes.some(node => node.name === name), name);
 });
 
-test('she steps in as Venus and becomes the leopard, with no gap between the two', () => {
-  assert.deepEqual(changing(0), { t: 0, leopard: null, venus: [1, 1] });
-  let before = 0;
-  for (let time = 0; time < 3; time += 1 / 30) {
-    const { leopard: size, venus } = changing(time), leopard = size?.[0] ?? 0;
-    assert.ok(leopard >= before, 'the leopard only grows');
-    assert.ok(leopard > 0.95 || venus, 'there is always someone there');
-    before = leopard;
-  }
-  assert.deepEqual(changing(3), { t: 1, leopard: [1, 1], venus: null });
+test('she is a leopard from the moment she steps in, and Venus again outside', () => {
+  const source = readFileSync(new URL('../public/episode-one/home-world.js', import.meta.url), 'utf8');
+  const render = source.slice(source.indexOf('render(renderer, camera)'));
+  assert.match(render, /if \(seen && herself\) seen\.visible = false;/);
+  assert.match(render, /finally \{\s*if \(seen\) seen\.visible = true;/);
+  assert.doesNotMatch(source, /changing\(/);
 });
 
 test('the guards share the leopards\' bones, so everyone can borrow their stillness', () => {
@@ -203,4 +199,14 @@ test('the floor is Calabar\'s painted one, and the doorway\'s tiles never fall b
   const floor = source.slice(source.indexOf('function buildFloor'), source.indexOf('async function load()'));
   assert.match(floor, /CanvasTexture/);
   assert.doesNotMatch(floor, /onBeforeCompile/);
+});
+
+test('the leopards wear Venus\'s own earring, kept light', () => {
+  const file = new URL('../public/episode-one/home-earring.glb', import.meta.url), data = readFileSync(file);
+  const { meshes, accessors } = JSON.parse(data.subarray(20, 20 + data.readUInt32LE(12)));
+  assert.ok(statSync(file).size < 50_000);
+  const { min, max } = accessors[meshes[0].primitives[0].attributes.POSITION];
+  assert.ok(Math.abs(max[1]) < 0.01 && Math.abs(min[1] + 1) < 0.01, 'it hangs from its top, one unit tall');
+  assert.ok(max[0] - min[0] < 0.3, 'its name faces sideways');
+  assert.ok(accessors[meshes[0].primitives[0].indices].count / 3 <= 3000);
 });
