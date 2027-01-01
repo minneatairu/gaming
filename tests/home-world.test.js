@@ -194,7 +194,7 @@ test('at home she only walks, and makes no sound a leopard would not', () => {
   const read = path => readFileSync(new URL(`../public/${path}`, import.meta.url), 'utf8');
   assert.match(read('episode-one/idia-player.js'), /motion\.cameraStaged\) \{ jumpRequested = keyboardJump = mantleRequested = seatRequested = false; held\.delete\('shift'\)/);
   const game = read('episode-one.js');
-  for (const sound of ['function playHeelClick', 'const playGum', 'const venusBreath', 'const playBangles'])
+  for (const sound of ['function playHeelClick', 'const playGum', 'const playBangles'])
     assert.match(game.slice(game.indexOf(sound), game.indexOf(sound) + 260), /!homeWorld\?\.inside/, sound);
 });
 

@@ -6,7 +6,6 @@ import { createCinematicTextAudio } from '/episode-one/cinematic-text-audio.js?v
 import { createGumAudio } from '/episode-one/gum-audio.js?v=realistic-pop-only';
 import { createClockAudio } from '/episode-one/clock-audio.js?v=real-clock-v1';
 import { createBangleAudio } from '/episode-one/bangle-audio.js?v=sliding-bangles-v1';
-import { createBreathAudio } from '/episode-one/breath-audio.js?v=breath-v1';
 import { createBblCinematic } from '/episode-one/bbl-cinematic.js?v=realistic-door-v1';
 import { createClinicDoor } from '/episode-one/clinic-door.js?v=quadrupedal-clinic-v1';
 import { playClinicDoorSound } from '/episode-one/clinic-door-audio.js?v=realistic-door-v1';
@@ -34,8 +33,8 @@ import { createTacticalMap } from '/episode-one/tactical-map.js?v=bronze-circles
 import { createHeelClick } from '/episode-one/heel-click.js?v=surface-foley-v1';
 import { createCastLighting } from '/episode-one/cast-lighting.js';
 import { createPopulation } from '/episode-one/population.js?v=hud-hierarchy-v1';
-import { readPreferences, volume } from '/episode-one/preferences.js?v=night-glare-v1';
-import { setupSettings } from '/episode-one/settings.js?v=map-escape-v1';
+import { readPreferences, volume } from '/episode-one/preferences.js?v=no-breath-v1';
+import { setupSettings } from '/episode-one/settings.js?v=no-breath-v1';
 import { separateCupids } from '/episode-one/cupid-collisions.js?v=street';
 import { createFundPickups } from '/episode-one/fund-pickups.js?v=cardinal-bronzes-v1';
 import { createHighValueExtraction, isHighValueRB2 } from '/episode-one/high-value-extraction.js?v=extraction-recovery-v1';
@@ -54,7 +53,7 @@ import { createCupidFinishes, finishCupidMesh, chooseCupidColor, chooseOrangeCup
 import { createStylePreview } from '/episode-one/style-preview.js?v=orbit-hint-v1';
 import { createVenusStyle } from '/episode-one/venus-style.js?v=compact-panel-v2';
 import { createPlayerMenu } from '/episode-one/player-menu.js?v=unified-menu-v1';
-import { createIdiaPlayer, MODEL_URL, Q_MODEL_URL } from '/episode-one/idia-player.js?v=exit-leap-v1';
+import { createIdiaPlayer, MODEL_URL, Q_MODEL_URL } from '/episode-one/idia-player.js?v=no-breath-v1';
 import {
     createIdiaMetalGlints,
     cupidEarringMeshes,
@@ -1969,10 +1968,6 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
 
         const playHeel = createHeelClick();
         const playGum = createGumAudio(() => ({ context: audioCtx, output: masterGainNode, enabled: !homeWorld?.inside && globalVolume > 0 && !document.hidden }));
-        const venusBreath = createBreathAudio(() => ({
-            context: audioCtx, output: masterGainNode, level: settings.breath / 100,
-            enabled: !homeWorld?.inside && globalVolume > 0 && !document.hidden && !isPaused && !isInfoModalOpen(),
-        }));
         const playBangles = createBangleAudio(() => ({
             context: audioCtx, output: masterGainNode,
             enabled: !homeWorld?.inside && globalVolume > 0 && !document.hidden && !isPaused && !isInfoModalOpen(),
@@ -3392,7 +3387,6 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
             onBodyFall: playBodyFall,
             onLegSwing: playLegSwing,
             onGumSound: playGum,
-            onExertion: venusBreath.update,
             onGameplayAction: action => {
                 tutorial.observe(action);
             },

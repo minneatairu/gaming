@@ -1,4 +1,4 @@
-import { defaults, readPreferences, savePreferences, volume } from './preferences.js?v=night-glare-v1';
+import { defaults, readPreferences, savePreferences, volume } from './preferences.js?v=no-breath-v1';
 import { createGamepadMenuPoller, createMenuAudio, getMenuKeyAction, readConnectedGamepad } from './menu-navigation.js?v=shared-menu-v1';
 
 const SECTIONS = ['MAP', 'PROFILE', 'GUIDE', 'ABOUT', 'SETTINGS'];

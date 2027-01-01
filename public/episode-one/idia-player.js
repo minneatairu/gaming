@@ -54,7 +54,7 @@ const movementKeys = new Map([
   ['KeyD', 'right'], ['ArrowRight', 'right'],
 ]);
 
-export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world, camera, controls, groundLevel, silverEnvMap, createMetalEnvMap, applyRimGlow, applyCastFill, cupidColor, reducedMotion = () => false, allowed, canMove, ownsCamera = () => true, street, roofCargoHeight, jumpBoost, isEncircled = () => false, getThreatContext = null, getAmbientTargets, getNotice, getMirror, contacts, onRelocate, status, onTravel, onHeelStrike, onRoofKnock, onBodyFall, onLegSwing, onGumSound, onExertion, onGameplayAction, onInputDevice, onTutorialSkip, style, visuals = () => true }) {
+export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world, camera, controls, groundLevel, silverEnvMap, createMetalEnvMap, applyRimGlow, applyCastFill, cupidColor, reducedMotion = () => false, allowed, canMove, ownsCamera = () => true, street, roofCargoHeight, jumpBoost, isEncircled = () => false, getThreatContext = null, getAmbientTargets, getNotice, getMirror, contacts, onRelocate, status, onTravel, onHeelStrike, onRoofKnock, onBodyFall, onLegSwing, onGumSound, onGameplayAction, onInputDevice, onTutorialSkip, style, visuals = () => true }) {
   const root = new THREE.Group();
   root.visible = false;
   world.add(root);
@@ -96,7 +96,6 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
   let platformSeatCheck = 0, platformSeatNear = false;
   let bubblePeak = 0, gumClipTime = 0, gumPopped = false;
   const idleBubble = createIdleBubbleVariation();
-  let wasSitting = false;
   let gumIdleTime = 0, gumZoomBlend = 0;
   let levitationBlend = 0, levitationTime = 0, levitationOffset = 0, levitationSpin = 0;
   const gumFocus = new THREE.Vector3();
@@ -1041,16 +1040,6 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
     } else {
       emitWalkFootsteps(previousWalkTime, step * tranceScale,
         canEmitFootsteps && !bipedRun && !braking && distance > 0 && !motion.airborne && !motion.climbing);
-    }
-    if (character.variant === 'B') {
-      const sitting = Boolean(character.jumpPose?.seatSelected);
-      onExertion?.({
-        delta: step, moving: distance > .001, running: Boolean(player.running),
-        airborne: motion.airborne, climbing: Boolean(motion.climbing), climbStep: Boolean(climbStep),
-        jumped: hopped && !doubleHopped, flipped: doubleHopped,
-        landed: landed && !climbLanded, impact: impactVelocity, sat: sitting && !wasSitting,
-      });
-      wasSitting = sitting;
     }
     const gumTarget = character.gumBone ?? character.gumMesh;
     if (character.variant === 'B' && gumTarget && distance < 0.001 && !motion.airborne && !isEncircled() && character.idle?.isRunning()) {
