@@ -7809,64 +7809,88 @@ body:has(#info-modal[open], #how-to-play-modal[open]) :is(
 :is(#home-exit, #home-dance):focus-visible { outline: 2px solid currentColor; outline-offset: 2px; border-radius: 4px; }
 @media (hover: none) and (pointer: coarse) { :is(#home-exit, #home-dance) kbd { display: none; } }
 
-/* The dance menu: every move in its turn, or a routine of her own. */
+/* The dance menu: a grid of silver hairlines over the scene. A picked move turns to polished chrome. */
 #home-moves {
+    --silver: #e6e9ee;
+    --line: rgb(226 231 239 / 50%);
+    --chrome: linear-gradient(112deg, #aab0ba 0%, #f8fafc 24%, #c3c8d1 46%, #fff 60%, #a9afb9 82%, #e6e9ee 100%);
     position: absolute;
     top: max(22px, env(safe-area-inset-top));
-    left: max(22px, env(safe-area-inset-left));
+    left: max(24px, env(safe-area-inset-left));
     z-index: 10;
     display: none;
-    grid-template-columns: 1fr;
-    width: 212px;
-    padding: 6px;
-    background: rgb(10 10 12 / 78%);
-    border-top: 1px solid rgb(226 230 236 / 55%);
-    color: #eef0f3;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 264px;
+    color: var(--silver);
 }
 .episode-one[data-at-home] #home-moves:not([hidden]) { display: grid; }
 .episode-one[data-crossing] #home-moves { visibility: hidden; }
 #home-moves button {
+    position: relative;
     display: grid;
-    grid-template-columns: 22px minmax(0, 1fr) 22px;
+    grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
-    gap: 8px;
-    min-height: 38px;
-    padding: 0 8px;
+    gap: 6px;
+    min-height: 44px;
+    padding: 0 12px;
     border: 0;
-    background: transparent;
+    background: none;
     color: inherit;
-    font: 600 0.92rem/1 var(--app-font);
+    font: 600 0.82rem/1 var(--app-font);
+    letter-spacing: 0.03em;
     text-align: left;
+    text-shadow: 0 0 5px rgb(0 0 0 / 85%), 0 0 12px rgb(0 0 0 / 55%);
     white-space: nowrap;
     cursor: pointer;
     touch-action: manipulation;
 }
-#home-moves button:hover { background: rgb(255 255 255 / 10%); }
-#home-moves button:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
-#home-moves button[aria-pressed='true'] { background: rgb(226 230 236 / 17%); }
-#home-moves button[data-current='true'] { box-shadow: inset 2px 0 #e2e6ec; }
-#home-moves kbd { font: 600 0.8rem/1 var(--app-font); text-align: center; opacity: 0.6; }
-#home-moves b {
-    display: grid;
-    place-items: center;
-    width: 20px;
-    height: 20px;
-    border-radius: 50%;
-    background: linear-gradient(140deg, #fff, #b9bec7);
-    color: #111214;
-    font: 700 0.72rem/1 var(--app-font);
+#home-moves button:first-child { grid-column: 1 / -1; }
+#home-moves button::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-bottom: 1px solid var(--line);
+    pointer-events: none;
 }
-#home-moves b:empty { visibility: hidden; }
-#home-moves p { margin: 0; padding: 8px 8px 5px; font: 500 0.76rem/1.35 var(--app-font); opacity: 0.75; }
-@media (max-width: 760px) { #home-moves { left: 12px; width: 190px; } }
+#home-moves button:first-child::before { border-top: 1px solid var(--line); }
+#home-moves button:nth-child(even)::before { border-right: 1px solid var(--line); }
+#home-moves span { grid-area: 1 / 1; }
+#home-moves :is(kbd, b) { grid-area: 1 / 2; font: 500 0.72rem/1 var(--app-font); font-variant-numeric: tabular-nums; }
+#home-moves kbd { opacity: 0.7; }
+#home-moves b { font-weight: 800; }
+#home-moves button:not([aria-pressed='true']):hover { color: #fff; background: linear-gradient(90deg, rgb(230 233 238 / 22%), transparent); }
+#home-moves button:focus-visible { outline: 1.5px solid #fff; outline-offset: -3px; }
+#home-moves button[aria-pressed='true'] { background: var(--chrome) 0 0 / 220% 100%; color: #0c0d10; text-shadow: none; }
+#home-moves button[aria-pressed='true']:focus-visible { outline-color: #0c0d10; }
+#home-moves button:not(:first-child)[aria-pressed='true'] kbd { visibility: hidden; }
+/* The move being danced: light runs over the chrome, or along the line beneath it while all take their turn. */
+#home-moves button[data-current='true']::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 2px;
+    background: var(--chrome);
+}
+#home-moves button[aria-pressed='true'][data-current='true']::after { background: #0c0d10; }
+#home-moves button[aria-pressed='true'][data-current='true'] { animation: home-chrome 2.89s ease-in-out infinite alternate; }
+@keyframes home-chrome { to { background-position: 100% 0; } }
+@media (prefers-reduced-motion: reduce) { #home-moves button { animation: none !important; } }
+[data-reduced-motion] #home-moves button { animation: none !important; }
+#home-moves p { grid-column: 1 / -1; margin: 0; padding: 9px 12px; font: 500 0.72rem/1.35 var(--app-font); letter-spacing: 0.02em; text-shadow: 0 0 5px rgb(0 0 0 / 85%), 0 0 12px rgb(0 0 0 / 55%); }
+@media (max-width: 760px) { #home-moves { left: 12px; width: 212px; } #home-moves button { padding: 0 9px; } }
 /* On a phone it lies flat below the way out, clear of the dancers. */
 @media (max-width: 640px) {
-    #home-moves { top: calc(max(22px, env(safe-area-inset-top)) + 50px); left: 12px; right: 12px; width: auto; grid-template-columns: repeat(3, minmax(0, 1fr)); }
-    #home-moves button { grid-template-columns: minmax(0, 1fr) 20px; min-height: 44px; font-size: 0.84rem; }
-    #home-moves button:first-child, #home-moves p { grid-column: 1 / -1; }
-    #home-moves kbd { display: none; }
+    #home-moves { top: calc(max(22px, env(safe-area-inset-top)) + 50px); left: 16px; right: 16px; width: auto; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    #home-moves button::before, #home-moves button:nth-child(even)::before { border-right: 1px solid var(--line); }
+    #home-moves button:is(:first-child, :nth-child(3n + 1))::before { border-right: 0; }
+    /* The mist is brighter behind it here. */
+    #home-moves button:not([aria-pressed='true']) { color: #fff; text-shadow: 0 0 2px rgb(0 0 0 / 90%), 0 0 5px rgb(0 0 0 / 85%), 0 0 10px rgb(0 0 0 / 80%), 0 0 16px rgb(0 0 0 / 60%); }
+    #home-moves p { display: none; }
 }
-@media (max-height: 460px) { #home-moves button { min-height: 32px; } #home-moves p { display: none; } }
+@media (hover: none) and (pointer: coarse) { #home-moves kbd { display: none; } }
+@media (max-height: 460px) { #home-moves button { min-height: 36px; } #home-moves p { display: none; } }
 
 /* Calabar's own heavy vignette, lighter on small screens as it was there. */
 .episode-one[data-at-home] #vignette {
