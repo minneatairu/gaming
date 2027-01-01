@@ -93,7 +93,6 @@ export function createPowerReaction(THREE, model, height, random = Math.random) 
       hold = lookIn + lookFor * .8;
     },
     look(at, seconds, wait = 0) { place = at; lookIn = wait; lookFor = seconds; },
-    stand(seconds) { hold = Math.max(hold, seconds); },
     reset() { ducked = Infinity; lookFor = hold = yaw = pitch = 0; place = null; this.restore(); },
     // Puts back the pose the walk left. Call before the walk moves on.
     restore() {

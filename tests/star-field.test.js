@@ -29,7 +29,7 @@ test('stars come out slowly in a blackout and fade sooner when the light returns
 
 test('the game drives the stars from the street supply and honours its settings', () => {
   const game = readFileSync('public/episode-one.js', 'utf8');
-  assert.match(game, /starField\.update\(\{[^}]*power: street\.powerAt\(camera\.position\)\.supply/s);
+  assert.match(game, /starField\.update\(\{[^}]*power: street\.powerAt\(camera\.position\)\.level/s);
   assert.match(game, /visible: settings\.visuals/);
   assert.match(game, /still: settings\.reduced/);
 });
