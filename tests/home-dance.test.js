@@ -1,46 +1,74 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CYCLE, PHRASE, ROUTINE, TEMPO, danceAt, drumLevel, rounded } from '../public/episode-one/home-dance.js';
+import { CYCLE, PHRASE, STYLES, TEMPO, createSet, danceAt, drumLevel, rounded, styleAt } from '../public/episode-one/home-dance.js';
+import { LEGWORK } from '../public/episode-one/home-legwork.js';
 import { HOME, ROAM, STAGE, WALKERS, corner, patrol } from '../public/episode-one/home-world.js';
 
-const frames = function* (to, options) { for (let n = 0; n * TEMPO / 3600 < to; n++) yield [n * TEMPO / 3600, danceAt(n * TEMPO / 3600, options)]; };
+const STEP = TEMPO / 3600;
+const smooth = (pose, was, where) => {
+  for (const part of ['hips', 'chest', 'head']) for (const key of Object.keys(pose[part]))
+    assert.ok(Math.abs(pose[part][key] - was[part][key]) * 60 < 9, `${part} ${key} ${where}`);
+  pose.feet.forEach((foot, n) => { for (const key of ['x', 'y', 'z']) assert.ok(Math.abs(foot[key] - was.feet[n][key]) * 60 < 9, `foot ${key} ${where}`); });
+};
 
-test('a planted foot never slides, and somebody is always on the floor but for the hop', () => {
-  let was = null, high = 0, kicks = 0;
-  for (const [beat, pose] of frames(CYCLE * 2)) {
-    const [a, b] = pose.feet;
-    if (Math.min(a.y, b.y) > 0.02) assert.equal(ROUTINE[Math.floor(beat / PHRASE) % ROUTINE.length].cells[Math.floor(beat % PHRASE / 2)], 'hop');
-    pose.feet.forEach((foot, n) => {
-      assert.ok(foot.y >= -1e-9);
-      high = Math.max(high, foot.y);
-      if (foot.z > 0.45) kicks++;
-      const old = was?.feet[n];
-      if (old && Math.max(foot.y, old.y) < 0.012) assert.ok(Math.hypot(foot.x - old.x, foot.z - old.z) * 60 < 0.15, `slides at ${beat}`);
-    });
-    was = pose;
-  }
-  assert.ok(high > 0.35 && kicks > 20, 'and it is legwork');
-});
-
-test('the dance flows without a jolt, in every place and round again', () => {
-  for (const options of [{ place: 0 }, { place: 2 }, { calm: true }]) {
+test('every style is legwork: feet are lifted, set down again, and never slide where they stand', () => {
+  assert.equal(new Set(STYLES.map(({ key }) => key)).size, 6);
+  LEGWORK.forEach(({ key, beats, rows }, style) => {
+    assert.equal(rows.length, beats * 12);
+    assert.ok(rows.every(row => row.length === 22));
+    const high = [0, 0], planted = [0, 0];
     let was = null;
-    for (const [beat, pose] of frames(CYCLE * 2, options)) {
-      if (was) for (const part of ['hips', 'chest', 'head']) for (const key of Object.keys(pose[part]))
-        assert.ok(Math.abs(pose[part][key] - was[part][key]) * 60 < 9, `${part} ${key} at ${beat}`);
-      if (was && was.turn !== pose.turn) assert.ok(Math.abs(pose.turn - was.turn) < 0.2);
+    for (let beat = 0; beat < beats * 2; beat += STEP) {
+      const pose = styleAt(style, beat);
+      pose.feet.forEach((foot, n) => {
+        assert.ok(foot.y >= -1e-9);
+        high[n] = Math.max(high[n], foot.y);
+        const old = was?.feet[n];
+        if (old && Math.max(foot.y, old.y) < 0.004) { planted[n]++; assert.ok(Math.hypot(foot.x - old.x, foot.z - old.z) * 60 < 0.5, `${key} slides at ${beat}`); }
+      });
+      if (was) smooth(pose, was, `in ${key} at ${beat}`);
       was = pose;
     }
-  }
+    for (const n of [0, 1]) assert.ok(high[n] > 0.04 && planted[n] * STEP > beats * 2 * 0.15, `${key} ${high} ${planted}`);
+  });
 });
 
-test('they move as one, but for the phrase where each follows the last', () => {
-  for (const [beat, first] of frames(CYCLE)) {
-    const third = danceAt(beat, { place: 2 }), ripple = ROUTINE[Math.floor(beat / PHRASE)].ripple;
-    assert.deepEqual(third.feet, first.feet);
-    if (!ripple) assert.deepEqual(third, first);
+test('left alone they dance each style in turn, without a jolt', () => {
+  const seen = new Set(), set = createSet();
+  let was = null;
+  for (let beat = 0; beat < CYCLE * 2; beat += STEP) {
+    seen.add(set.at(beat).style);
+    const pose = danceAt(beat, { set });
+    if (was) smooth(pose, was, `at ${beat}`);
+    was = pose;
   }
-  assert.ok(danceAt(41.9, { place: 0 }).hips.y < danceAt(41.9, { place: 2 }).hips.y - 0.05);
+  assert.equal(seen.size, STYLES.length);
+});
+
+test('a style that is picked is kept, however fast they are picked, until she lets them go', () => {
+  const set = createSet();
+  const picks = new Map([[100, 2], [110, 4], [118, 0], [300, 0], [420, 5], [7.9 / STEP | 0, 3], [900, null]]);
+  let was = null;
+  for (let n = 0; n < 1500; n++) {
+    const beat = n * STEP;
+    if (picks.has(n)) set.pick(picks.get(n), beat);
+    const pose = danceAt(beat, { set });
+    if (was) smooth(pose, was, `at ${beat}`);
+    was = pose;
+    if (n === 250 || n === 340) assert.equal(set.at(beat).style, 0);
+    if (n === 880) assert.equal(set.at(beat).style, 5);
+  }
+  assert.equal(set.at(1500 * STEP).style, Math.floor(1500 * STEP / PHRASE) % STYLES.length);
+  set.pick(99, 50);
+  assert.equal(set.picked, null);
+});
+
+test('asked to keep still, they only shuffle a little', () => {
+  for (let beat = 0; beat < 8; beat += STEP) {
+    const { feet, hips } = danceAt(beat, { calm: true });
+    for (const foot of feet) assert.ok(foot.y < 0.12);
+    assert.ok(Math.abs(hips.x) < 0.12);
+  }
 });
 
 test('the walkers go round their floor, which lies where Venus can reach it', () => {

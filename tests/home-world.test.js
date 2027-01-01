@@ -130,7 +130,7 @@ test('nothing on screen is shown over the white between home and the street', as
   const fades = game.match(/HOME_HIDES = `([^`]*)`/)[1].split(',').map(name => name.trim());
   assert.match(css, /\[data-crossing\] :is\(#home-exit, #home-dance\) \{ visibility: hidden/);
   assert.match(hidden, /#controls-container/, 'Esc still opens the pause menu');
-  for (const name of fades) assert.ok(['#home-exit', '#home-dance'].includes(name) || hidden.includes(name), name);
+  for (const name of fades) assert.ok(['#home-exit', '#home-dance', '#home-styles'].includes(name) || hidden.includes(name), name);
 });
 
 test('home keeps the street camera, turned only by the hand, and can stand further back', async () => {

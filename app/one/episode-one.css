@@ -7809,6 +7809,43 @@ body:has(#info-modal[open], #how-to-play-modal[open]) :is(
 :is(#home-exit, #home-dance):focus-visible { outline: 2px solid currentColor; outline-offset: 2px; border-radius: 4px; }
 @media (hover: none) and (pointer: coarse) { :is(#home-exit, #home-dance) kbd { display: none; } }
 
+/* The styles of legwork, in a row above the invitation to dance. */
+#home-styles {
+    position: absolute;
+    bottom: calc(max(26px, env(safe-area-inset-bottom)) + 50px);
+    left: 50%;
+    z-index: 10;
+    display: none;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 2px 18px;
+    width: max-content;
+    max-width: calc(100% - 32px);
+    transform: translateX(-50%);
+}
+.episode-one[data-at-home] #home-styles:not([hidden]) { display: flex; }
+.episode-one[data-crossing] #home-styles { visibility: hidden; }
+#home-styles button {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 0 4px;
+    border: 0;
+    background: transparent;
+    color: #f6efe4;
+    font: 600 0.92rem/1 var(--app-font);
+    white-space: nowrap;
+    text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9);
+    opacity: 0.72;
+    cursor: pointer;
+}
+#home-styles button[aria-pressed='true'] { opacity: 1; text-decoration: underline; text-underline-offset: 6px; }
+#home-styles button:hover { opacity: 1; }
+#home-styles button:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; border-radius: 4px; }
+#home-styles kbd { min-width: 24px; height: 24px; border: 1.25px solid currentColor; border-radius: 4px; display: inline-flex; align-items: center; justify-content: center; font: inherit; }
+@media (hover: none) and (pointer: coarse) { #home-styles kbd { display: none; } }
+
 /* Calabar's own heavy vignette, lighter on small screens as it was there. */
 .episode-one[data-at-home] #vignette {
     background:
