@@ -2,6 +2,7 @@
 // shapes and joined by material, so a whole bike is about a dozen draws. Lengths are metres, the
 // front points to +z and the wheels stand on y = 0. Riders sit by the anchors below.
 import { drawIgunPlate, IGUN_PLATE_ASPECT } from './igun-vehicle-style.js?v=bolted-plates-v1';
+import { ageMaterial, wearTexture } from './okada-wear.js?v=worn-okada-v1';
 import { GLARE_CELLS, GLARE_SIZE, GLARE_TILT, glareOf, paintGlare } from './glare.js?v=okada-v1';
 
 export const WHEEL_RADIUS = 0.315;
@@ -128,12 +129,9 @@ function createMould() {
 }
 
 const WHITE = [1, 1, 1], RUBBER = [.012, .012, .014], BLACK = [.02, .02, .024], ALLOY = [.055, .057, .064], CREAM = [.62, .58, .5];
+// Not its colour but its mark: okada-wear.js stains the exhaust by it.
+const PIPE = [1, 1, .5];
 const PAINT = [.20, .004, .014];
-// Good paint, with a breath of road dust low down.
-const paintAt = ([x, y, z]) => {
-  const dust = Math.max(0, .62 - y) * .5 * (.6 + .4 * Math.sin(x * 41 + z * 23) * Math.sin(z * 37 - y * 19));
-  return PAINT.map((c, k) => lerp(c, [.16, .12, .085][k], Math.max(0, dust)));
-};
 
 /** Everything that shapes one okada, as plain numbers: no renderer needed. */
 export function mouldOkada(hasThirdSeat = false) {
@@ -162,12 +160,12 @@ export function mouldOkada(hasThirdSeat = false) {
   }
 
   // Tank: a teardrop, broad at the front and drawn to a point under the seat.
-  paint.hull([[.425, .875, .03, .035, 2], [.40, .88, .085, .075, 2.2], [.31, .895, .145, .108, 2.4], [.18, .892, .152, .112, 2.4], [.05, .868, .125, .098, 2.3], [-.05, .836, .085, .070, 2.1], [-.12, .812, .045, .040, 2]], paintAt, { sides: 36, rows: 34 });
+  paint.hull([[.425, .875, .03, .035, 2], [.40, .88, .085, .075, 2.2], [.31, .895, .145, .108, 2.4], [.18, .892, .152, .112, 2.4], [.05, .868, .125, .098, 2.3], [-.05, .836, .085, .070, 2.1], [-.12, .812, .045, .040, 2]], PAINT, { sides: 36, rows: 34 });
   chrome.turned([0, .998, .20], [0, 1, .06], [[.043, -.004], [.045, .006], [.040, .013], [.014, .017]], WHITE);
   // A slim chrome line along each flank.
   both(s => chrome.tube([[s * .100, .846, .385], [s * .149, .858, .29], [s * .1555, .862, .18], [s * .130, .846, .05], [s * .088, .823, -.05]], t => .0016 + .0034 * Math.sin(Math.PI * t), WHITE, { sides: 6 }));
   // Side covers, like two smooth pebbles.
-  both(s => paint.hull([[.02, .655, .004, .01], [-.02, .655, .022, .055, 2.4], [-.12, .655, .032, .078, 2.5], [-.24, .668, .026, .062, 2.3], [-.31, .678, .004, .01]], paintAt, { x: s * .108, sides: 20, rows: 16 }));
+  both(s => paint.hull([[.02, .655, .004, .01], [-.02, .655, .022, .055, 2.4], [-.12, .655, .032, .078, 2.5], [-.24, .668, .026, .062, 2.3], [-.31, .678, .004, .01]], PAINT, { x: s * .108, sides: 20, rows: 16 }));
 
   // The long seat steps up for whoever rides behind. Buttoned diamonds are pressed into its top.
   const rear = -.80 - extra, top = z => z > -.34 ? .822 : z > -.47 ? lerp(.822, .922, smooth((-.34 - z) / .13)) : lerp(.922, .945, (-.47 - z) / (.33 + extra));
@@ -180,8 +178,10 @@ export function mouldOkada(hasThirdSeat = false) {
   const leather = [.030, .006, .010];
   dark.hull(seat, leather, { sides: 40, rows: Math.round(56 * (1 + extra)), shape: ([x, y, z], c, q) => {
     if (q <= .25) return [x, y, z];
+    // The stuffing has given a little where each rider sits.
+    const sunk = .007 * smooth(Math.min(1, (q - .25) * 2)) * Math.max(...[DRIVER_SEAT, PILLION_SEAT, THIRD_SEAT].map(seat => Math.max(0, 1 - ((z - seat[2]) / .13) ** 2)));
     const u = x / .052, v = z / .052, tuft = Math.min(Math.abs(Math.sin((u + v) * Math.PI / 2)), Math.abs(Math.sin((u - v) * Math.PI / 2)));
-    return [x, y - .0065 * (1 - Math.min(1, tuft * 2.6)) * smooth(Math.min(1, (q - .25) * 2.5)), z];
+    return [x, y - sunk - .0065 * (1 - Math.min(1, tuft * 2.6)) * smooth(Math.min(1, (q - .25) * 2.5)), z];
   } });
   both(s => chrome.tube(seat.slice(1, -1).filter((_, i) => i % 2 === 0).map(([z, y, w, h]) => [s * (w + .001), y - h * .45, z]), .0042, WHITE, { sides: 6 }));
   // A grab rail sweeps round behind the last seat.
@@ -232,8 +232,8 @@ export function mouldOkada(hasThirdSeat = false) {
   // Carburettor and its round chrome filter.
   dark.tube([[0, .60, .06], [.03, .605, -.02], [.05, .605, -.05]], .024, ALLOY, { sides: 12 });
   // Exhaust: out of the cylinder, down and under, into one long tapered silencer.
-  chrome.tube([[-.03, .635, .215], [-.055, .60, .315], [-.085, .46, .365], [-.118, .30, .29], [-.150, .252, .10], [-.166, .268, -.12], [-.170, .292, -.30]], .0205, WHITE, { sides: 14, steps: 40 });
-  chrome.tube([[-.170, .290, -.28], [-.171, .296, -.34], [-.173, .318, -.62], [-.175, .343, -.90], TAILPIPE], t => t < .22 ? lerp(.021, .043, smooth(t / .22)) : t < .8 ? .043 : lerp(.043, .030, smooth((t - .8) / .2)), WHITE, { sides: 20, steps: 30 });
+  chrome.tube([[-.03, .635, .215], [-.055, .60, .315], [-.085, .46, .365], [-.118, .30, .29], [-.150, .252, .10], [-.166, .268, -.12], [-.170, .292, -.30]], .0205, PIPE, { sides: 14, steps: 40 });
+  chrome.tube([[-.170, .290, -.28], [-.171, .296, -.34], [-.173, .318, -.62], [-.175, .343, -.90], TAILPIPE], t => t < .22 ? lerp(.021, .043, smooth(t / .22)) : t < .8 ? .043 : lerp(.043, .030, smooth((t - .8) / .2)), PIPE, { sides: 20, steps: 30 });
   dark.turned(TAILPIPE, [0, .09, -1], [[.024, -.004], [.022, .0015]], RUBBER, { sides: 16 });
 
   // Footrests.
@@ -245,8 +245,8 @@ export function mouldOkada(hasThirdSeat = false) {
   });
 
   // Mudguards, each held by thin chrome stays.
-  paint.guard(AXLE, WHEEL_RADIUS + .018, .068, .55, 2.75, paintAt);
-  paint.guard(-AXLE, WHEEL_RADIUS + .026, .082, .95, 2.78, paintAt, { arch: .036, rows: 32 });
+  paint.guard(AXLE, WHEEL_RADIUS + .018, .068, .55, 2.75, PAINT);
+  paint.guard(-AXLE, WHEEL_RADIUS + .026, .082, .95, 2.78, PAINT, { arch: .036, rows: 32 });
   both(s => {
     for (const angle of [.72, 2.6]) chrome.tube([[s * .082, WHEEL_RADIUS, AXLE], [s * .070, WHEEL_RADIUS + Math.sin(angle) * .332, AXLE + Math.cos(angle) * .332]], .0045, WHITE, { sides: 6 });
     chrome.tube([[s * .100, WHEEL_RADIUS, -AXLE], [s * .082, WHEEL_RADIUS + Math.sin(2.66) * .342, -AXLE + Math.cos(2.66) * .342]], .005, WHITE, { sides: 6 });
@@ -319,25 +319,15 @@ function glareTexture(THREE) {
   };
 }
 
-// Paints and metals are the same for every okada, so they are made once and kept.
-function materials(THREE, envMap) {
+// Lights and shade are the same for every okada, so they are made once and kept.
+function materials(THREE) {
   if (shared) return shared;
-  const metal = options => {
-    const material = new THREE.MeshStandardMaterial({ envMap, fog: false, ...options });
-    material.defines = { ...material.defines, SILVER_FINISH: '' }; // Keeps its contrast; see scene-look.js.
-    return material;
-  };
   const cell = glareTexture(THREE);
   const light = (map, color) => new THREE.SpriteMaterial({ map, color, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, toneMapped: false, fog: false });
   shared = {
-    chrome: metal({ color: 0xdfe3ea, metalness: 1, roughness: .1, envMapIntensity: 2.1 }),
-    paint: new THREE.MeshStandardMaterial({ vertexColors: true, metalness: .6, roughness: .2, envMap, envMapIntensity: 2.2 }),
-    dark: new THREE.MeshStandardMaterial({ vertexColors: true, metalness: .2, roughness: .46, envMap, envMapIntensity: .5 }),
-    tyre: new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0, roughness: .82 }),
     glow: new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, fog: false }),
     burst: light(cell(GLARE_CELLS.burst[0]), 0xeef5ff), streak: light(cell(GLARE_CELLS.streak), 0xe6f1ff), tail: light(cell(GLARE_CELLS.tail), 0xff2a14),
   };
-  shared.spokes = shared.chrome;
   const canvas = document.createElement('canvas');
   canvas.width = 64; canvas.height = 128;
   const g = canvas.getContext('2d');
@@ -347,6 +337,23 @@ function materials(THREE, envMap) {
   g.fillStyle = fade; g.fillRect(0, 0, 64, 64);
   shared.contact = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(canvas), transparent: true, opacity: .6, depthWrite: false });
   return shared;
+}
+
+// Each bike has its own wear, over the same paint and metal. There are only a few plates, so each
+// finish is kept for when that bike comes back and nothing is built again in the middle of play.
+const finished = new Map();
+function finishes(THREE, envMap, seed) {
+  if (finished.has(seed)) return finished.get(seed);
+  const chrome = { color: 0xdfe3ea, metalness: 1, roughness: .1, envMap, envMapIntensity: 2.1, fog: false };
+  const made = Object.fromEntries(Object.entries({
+    chrome: { ...chrome, vertexColors: true }, spokes: chrome,
+    paint: { vertexColors: true, metalness: .6, roughness: .2, envMap, envMapIntensity: 2.2 },
+    dark: { vertexColors: true, metalness: .2, roughness: .46, envMap, envMapIntensity: .5 },
+    tyre: { vertexColors: true, metalness: 0, roughness: .82 },
+  }).map(([kind, options]) => [kind, ageMaterial(THREE, new THREE.MeshStandardMaterial(options), kind, seed)]));
+  for (const kind of ['chrome', 'spokes']) made[kind].defines = { ...made[kind].defines, SILVER_FINISH: '' }; // Keeps its contrast; see scene-look.js.
+  finished.set(seed, made);
+  return made;
 }
 
 function shapes(THREE, hasThirdSeat) {
@@ -373,12 +380,12 @@ function shapes(THREE, hasThirdSeat) {
 
 /** Shapes the bikes ahead of time, one a moment, so none has to be made in the middle of play. */
 export function prepareOkadas(THREE) {
-  setTimeout(() => { shapes(THREE, false); setTimeout(() => shapes(THREE, true), 50); }, 0);
+  setTimeout(() => { shapes(THREE, false); setTimeout(() => { shapes(THREE, true); wearTexture(THREE); }, 50); }, 0);
 }
 
-/** `envMap` is what the chrome reflects. The plate is the only part a bike does not share. */
+/** `envMap` is what the chrome reflects. A bike's plate and its wear are its own; the rest is shared. */
 export function buildOkada(THREE, plateNumber, hasThirdSeat, envMap = null) {
-  const look = materials(THREE, envMap), parts = shapes(THREE, hasThirdSeat), root = new THREE.Group();
+  const look = { ...materials(THREE), ...finishes(THREE, envMap, Number(plateNumber) || 0) }, parts = shapes(THREE, hasThirdSeat), root = new THREE.Group();
   const add = (name, parent = root) => {
     const mesh = new THREE.Mesh(parts[name], look[name]);
     mesh.name = `okada_${name}`;

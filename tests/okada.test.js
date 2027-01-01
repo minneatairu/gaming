@@ -43,3 +43,22 @@ test('the game uses the okada everywhere', () => {
   assert.match(page, /street\.lightMotorcycles\(motorcycles\)/);
   assert.match(page, /setMotorcycleReflections\(silverEnvMap, THREE\)/);
 });
+
+test('wear repeats without a seam, and every bike runs the same programs with its dirt elsewhere', async () => {
+  const { paintWear, ageMaterial } = await import('../public/episode-one/okada-wear.js');
+  const size = 64, map = paintWear(size), at = (x, y, k) => map[(((y + size) % size) * size + (x + size) % size) * 4 + k];
+  assert.deepEqual(map, paintWear(size), 'the same every time');
+  let seam = 0, inside = 0;
+  for (let i = 0; i < size; i++) { seam += Math.abs(at(-1, i, 0) - at(0, i, 0)); inside += Math.abs(at(20, i, 0) - at(21, i, 0)); }
+  assert.ok(seam < inside * 2 + size * 4, `${seam} at the seam, ${inside} inside`);
+  const THREE = { Vector3: class { constructor(...v) { this.v = v; } }, DataTexture: class {} };
+  const shader = () => ({ uniforms: {}, vertexShader: '#include <common>\n#include <begin_vertex>', fragmentShader: '#include <common>\n#include <metalnessmap_fragment>' });
+  for (const kind of ['paint', 'chrome', 'dark', 'tyre', 'spokes']) {
+    const [a, b] = [22, 23].map(seed => ageMaterial(THREE, {}, kind, seed)), [one, two] = [shader(), shader()];
+    a.onBeforeCompile(one); b.onBeforeCompile(two);
+    assert.equal(a.customProgramCacheKey(), b.customProgramCacheKey());
+    assert.equal(one.fragmentShader, two.fragmentShader);
+    assert.notDeepEqual(one.uniforms.wearPlace.value.v, two.uniforms.wearPlace.value.v);
+    assert.equal(one.uniforms.wearMap.value, two.uniforms.wearMap.value, 'one texture between them');
+  }
+});

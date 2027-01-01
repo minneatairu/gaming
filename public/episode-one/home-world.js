@@ -6,10 +6,10 @@
 import { createHomeSounds, nearestFew, stepLevel } from './home-sounds.js?v=soft-paws-v1';
 import { createWalkFootsteps } from './walk-footsteps.js?v=vehicle-damage-v1';
 import { createBangles } from './bangles.js?v=blue-signs-v1';
-import { PLACES, aboard, boarding, createClimber, onGiant, updateClimber } from './home-climbers.js?v=living-gaze-v1';
-import { createVenusClimb } from './venus-climb.js?v=living-gaze-v1';
-import { createGaze, createHeadTurn } from './home-gaze.js?v=living-gaze-v1';
-import { BOW_SLOPE, GIANT_SCALE, bowDip, createGiant, landings } from './home-giant.js?v=living-gaze-v1';
+import { PLACES, aboard, boarding, createClimber, onGiant, updateClimber } from './home-climbers.js?v=worn-okada-v1';
+import { createVenusClimb } from './venus-climb.js?v=worn-okada-v1';
+import { createGaze, createHeadTurn } from './home-gaze.js?v=worn-okada-v1';
+import { BOW_SLOPE, GIANT_SCALE, bowDip, createGiant, landings } from './home-giant.js?v=worn-okada-v1';
 
 export const HOME = { x: 600, z: 0, reach: 24 };
 const CENTRE_Z = HOME.z + 9;
