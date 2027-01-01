@@ -1,5 +1,5 @@
 // The way out of home: the letters of a classic exit sign, tall and narrow, bent from red neon tube.
-// There is no box and no door, only the light.
+// Below it one thin line of the same light draws the doorway. There is no box and no door, only the light.
 const WIDE = 0.43, STROKE = 0.14, GAP = 0.17, BEND = 0.022;
 const s = STROKE, w = WIDE, mid = 0.5;
 // Each letter is one closed run of tube round its outline, one unit tall.
@@ -20,7 +20,7 @@ export function exitLetters() {
   }) };
 }
 /** Glass can't be folded, so every corner is a small bend. */
-export function bendCorners(points, bend = BEND) {
+export function bendCorners(points, bend = BEND, steps = 3) {
   const out = [];
   points.forEach((at, n) => {
     const toward = other => {
@@ -28,13 +28,19 @@ export function bendCorners(points, bend = BEND) {
       return [at[0] + x * step, at[1] + y * step];
     };
     const a = toward(points.at(n - 1)), b = toward(points[(n + 1) % points.length]);
-    for (const t of [0, 1 / 3, 2 / 3, 1]) out.push([0, 1].map(k => (1 - t) ** 2 * a[k] + 2 * t * (1 - t) * at[k] + t * t * b[k]));
+    for (let n = 0; n <= steps; n++) { const t = n / steps; out.push([0, 1].map(k => (1 - t) ** 2 * a[k] + 2 * t * (1 - t) * at[k] + t * t * b[k])); }
   });
   return out;
 }
 
-/** `height` and `foot` are in world units: how tall the letters are, and how far up they hang. */
-export function createExitSign({ THREE, height, foot, haze }) {
+/** The line of the doorway: up from the floor, over and down again, with a gentler bend at the top corners. */
+export function doorLine({ width, height }) {
+  const x = width / 2, points = [[-x, 0], [-x, height], [x, height], [x, 0]], steps = 10, bent = bendCorners(points, width * 0.08, steps);
+  return [points[0], ...bent.slice(steps + 1, (steps + 1) * 3), points[3]];
+}
+
+/** All in world units: `height` and `foot` are how tall the letters are and how far up they hang, `door` the doorway below. */
+export function createExitSign({ THREE, height, foot, door, haze }) {
   const { width, letters } = exitLetters(), sign = new THREE.Group(), lit = new THREE.Group();
   // Red light carries through the haze further than anything else here, so it can always be found.
   const fade = 'float off = length(eye) * haze; float seen = max(0.72, exp(-off * off));';
@@ -50,16 +56,17 @@ void main() {
   gl_FragColor = vec4(mix(vec3(1.0), color, seen), 1.0);
 }`,
   });
-  for (const points of letters) {
-    const bent = bendCorners(points);
-    // A ring of glass at every bend and none between, where the tube is straight.
-    const around = 8, radius = 0.043 * height, spots = [], normals = [], faces = [];
+  glass.side = THREE.DoubleSide;
+  // A ring of glass at every bend and none between, where the tube is straight.
+  const blow = (bent, radius, closed) => {
+    const around = 8, spots = [], normals = [], faces = [];
     bent.forEach((at, n) => {
-      const a = bent.at(n - 1), b = bent[(n + 1) % bent.length], far = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = (b[1] - a[1]) / far, ny = (a[0] - b[0]) / far;
+      const a = closed ? bent.at(n - 1) : bent[Math.max(0, n - 1)], b = closed ? bent[(n + 1) % bent.length] : bent[Math.min(bent.length - 1, n + 1)], far = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = (b[1] - a[1]) / far, ny = (a[0] - b[0]) / far;
       for (let k = 0; k < around; k++) {
         const turn = k / around * Math.PI * 2, c = Math.cos(turn), z = Math.sin(turn);
-        spots.push(at[0] * height + nx * c * radius, at[1] * height + ny * c * radius, z * radius);
+        spots.push(at[0] + nx * c * radius, at[1] + ny * c * radius, z * radius);
         normals.push(nx * c, ny * c, z);
+        if (!closed && n === bent.length - 1) continue;
         const i = n * around + k, j = n * around + (k + 1) % around, next = bent.length * around;
         faces.push(i, j, (i + around) % next, j, (j + around) % next, (i + around) % next);
       }
@@ -68,9 +75,10 @@ void main() {
     tube.setAttribute('position', new THREE.Float32BufferAttribute(spots, 3));
     tube.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
     tube.setIndex(faces);
-    glass.side = THREE.DoubleSide;
-    lit.add(new THREE.Mesh(tube, glass));
-  }
+    return new THREE.Mesh(tube, glass);
+  };
+  for (const points of letters) lit.add(blow(bendCorners(points).map(([x, y]) => [x * height, y * height]), 0.043 * height, true));
+  sign.add(blow(doorLine(door), 0.018 * height, false));
   // The light just round the glass, painted once from the letters themselves.
   const canvas = document.createElement('canvas'), paint = canvas.getContext('2d'), margin = 0.35, tall = 1 + margin * 2, across = width + margin * 2;
   canvas.height = 256; canvas.width = Math.round(256 * across / tall);
@@ -96,6 +104,13 @@ void main() { ${fade} gl_FragColor = vec4(1.0, 0.07, 0.07, (${alpha}) * seen); }
   lit.add(glow);
   lit.position.y = foot;
   sign.add(lit);
+  // The line's own soft light, by how far each point is from it.
+  const reach = 0.24 * height, halo = new THREE.PlaneGeometry(door.width + reach * 2, door.height + reach), size = `vec2(${(door.width + reach * 2).toFixed(3)}, ${(door.height + reach).toFixed(3)})`;
+  const aura = softly(halo, `0.34 * pow(max(0.0, 1.0 - (vUv.y * ${(door.height + reach).toFixed(3)} > ${door.height.toFixed(3)}
+    ? length(max(abs((vUv - vec2(0.5, 0.0)) * ${size}) - vec2(${(door.width / 2).toFixed(3)}, ${door.height.toFixed(3)}), 0.0))
+    : min(abs(abs(vUv.x - 0.5) * ${(door.width + reach * 2).toFixed(3)} - ${(door.width / 2).toFixed(3)}), abs(vUv.x - 0.5) * ${(door.width + reach * 2).toFixed(3)} < ${(door.width / 2).toFixed(3)} ? ${door.height.toFixed(3)} - vUv.y * ${(door.height + reach).toFixed(3)} : 1e3)) / ${reach.toFixed(3)}), 2.2)`);
+  aura.position.y = (door.height + reach) / 2;
+  sign.add(aura);
   // And where it falls on the floor.
   const pool = softly(new THREE.PlaneGeometry(width * height * 2.1, height * 2.6), '0.42 * pow(max(0.0, 1.0 - length(vUv - 0.5) * 2.0), 1.7)');
   pool.rotation.x = -Math.PI / 2;
@@ -103,7 +118,7 @@ void main() { ${fade} gl_FragColor = vec4(1.0, 0.07, 0.07, (${alpha}) * seen); }
   pool.material.polygonOffset = true; pool.material.polygonOffsetFactor = pool.material.polygonOffsetUnits = -2;
   sign.add(pool);
   return {
-    sign, width: width * height,
+    sign, width: door.width,
     /** It reads the right way round from either side. It turns as it is passed, when it is only a line. */
     face(camera) { lit.rotation.y = (camera.position.z - sign.position.z) * Math.cos(sign.rotation.y) < 0 ? Math.PI : 0; },
   };

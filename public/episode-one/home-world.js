@@ -7,7 +7,7 @@
 // her movement, clothes and camera. Only one of the two places is ever drawn.
 import { createHomeSounds, nearestFew } from './home-sounds.js?v=soft-paws-v1';
 import { createWalkFootsteps } from './walk-footsteps.js?v=vehicle-damage-v1';
-import { createExitSign } from './exit-sign.js?v=exit-v1';
+import { createExitSign } from './exit-sign.js?v=exit-v2';
 import { createGaze, createHeadTurn, LEOPARD_SHARES } from './home-gaze.js?v=home-leopard-v1';
 
 export const HOME = { x: 600, z: 0, reach: 24 };
@@ -339,7 +339,7 @@ export function createHomeWorld({
   }
   async function load() {
     buildFloor();
-    exit = createExitSign({ THREE, height: 1.2 * K, foot: 2.5 * K, haze: HAZE / K });
+    exit = createExitSign({ THREE, height: 1.1 * K, foot: 2.62 * K, door: { width: 1.9 * K, height: 2.35 * K }, haze: HAZE / K });
     exit.sign.position.copy(at(HOME.x, 0, HOME.z));
     exit.sign.rotation.y = Math.PI;
     place.add(exit.sign);

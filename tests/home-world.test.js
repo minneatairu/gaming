@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, statSync } from 'node:fs';
-import { bendCorners, exitLetters } from '../public/episode-one/exit-sign.js';
+import { bendCorners, doorLine, exitLetters } from '../public/episode-one/exit-sign.js';
 import { GUARDS, HOME, HOME_VIEW, MEMBERS, circleSpeed, hoopLift, WALKERS, entersDoor, silhouette, strollWalker, turnMember } from '../public/episode-one/home-world.js';
 
 const walker = (over = {}) => ({
@@ -228,6 +228,15 @@ test('the way out is the word EXIT in neon, with no door', () => {
   });
   const source = readFileSync(new URL('../public/episode-one/home-world.js', import.meta.url), 'utf8');
   assert.equal(source.match(/buildDoor\(\{ width: door/g).length, 1, 'only the street has a doorway');
+});
+
+test('one line draws the doorway under the sign, from the floor up, over and down', () => {
+  const line = doorLine({ width: 1.9, height: 2.35 });
+  assert.deepEqual(line[0], [-0.95, 0]);
+  assert.deepEqual(line.at(-1), [0.95, 0]);
+  assert.ok(Math.abs(Math.max(...line.map(([, y]) => y)) - 2.35) < 1e-9);
+  for (const [x, y] of line) assert.ok(Math.abs(x) <= 0.95 + 1e-9 && y >= 0);
+  line.forEach(([x, y], n) => { const [a, b] = line.at(-1 - n); assert.ok(Math.abs(x + a) < 1e-9 && Math.abs(y - b) < 1e-9, 'even on both sides'); });
 });
 
 test('an earring lies flat as each foot lands and only ever lifts away from the cheek', () => {
