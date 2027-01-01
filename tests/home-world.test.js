@@ -1,0 +1,59 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, statSync } from 'node:fs';
+import { HOME, WALKERS, entersDoor, strollWalker } from '../public/episode-one/home-world.js';
+
+const walker = (over = {}) => ({
+  x: 0, z: 0, route: [[0, 0], [0, 20]], next: 1, heading: 0, speed: 1.8, turn: 6, gait: 1, watched: 0, rested: 0, ...over,
+});
+
+test('walking into the door opens the way home; standing by it does not', () => {
+  const at = { away: 0.3, aside: 0, facing: 1 };
+  assert.equal(entersDoor(at), true);
+  assert.equal(entersDoor({ ...at, away: 1.5 }), false, 'too far away');
+  assert.equal(entersDoor({ ...at, aside: 1 }), false, 'beside the door');
+  assert.equal(entersDoor({ ...at, facing: -1 }), false, 'her back to it');
+  assert.equal(entersDoor({ ...at, foot: 3 }), false, 'up on the roof above it');
+});
+
+test('walkers follow their routes and keep moving', () => {
+  const one = walker();
+  let furthest = 0;
+  for (let i = 0; i < 600; i++) { strollWalker(one, 1 / 30, [one], null); furthest = Math.max(furthest, one.z); }
+  assert.ok(furthest > 19);
+  assert.notEqual(one.next, undefined);
+});
+
+test('a walker stops to look at Venus, then wanders on', () => {
+  const one = walker(), venus = { x: 2, z: 1 };
+  for (let i = 0; i < 90; i++) strollWalker(one, 1 / 30, [one], venus);
+  assert.ok(Math.abs(Math.sin(one.heading - Math.atan2(venus.x - one.x, venus.z - one.z))) < 0.05, 'faces her');
+  const { x, z } = one;
+  for (let i = 0; i < 150; i++) strollWalker(one, 1 / 30, [one], venus);
+  assert.ok(Math.hypot(one.x - x, one.z - z) > 1, 'moves on');
+});
+
+test('walkers stay apart and inside home through a long visit', () => {
+  const all = WALKERS.map(spec => {
+    const route = spec.route.map(([x, z]) => [HOME.x + x * 0.15, HOME.z + 10 - (z + 20) * 0.15]);
+    return walker({ x: route[0][0], z: route[0][1], route, speed: 1.8 * spec.pace, turn: spec.turn });
+  });
+  let closest = Infinity;
+  for (let i = 0; i < 30 * 300; i++) {
+    for (const one of all) strollWalker(one, 1 / 30, all, { x: HOME.x, z: HOME.z + 4.6 });
+    all.forEach((a, n) => all.slice(n + 1).forEach(b => { if (i > 90) closest = Math.min(closest, Math.hypot(a.x - b.x, a.z - b.z)); }));
+    for (const one of all) assert.ok(Math.hypot(one.x - HOME.x, one.z - HOME.z - 9) < HOME.reach + 2);
+  }
+  assert.ok(closest > 1.3, `closest ${closest}`);
+});
+
+test('home stays light to download and the street waits while she is there', () => {
+  const size = name => statSync(new URL(`../public/episode-one/${name}`, import.meta.url)).size;
+  assert.ok(size('home-leopard.glb') + size('home-sister.glb') < 400_000);
+  assert.ok(size('home-air.mp3') < 1_000_000);
+  const game = readFileSync(new URL('../public/episode-one.js', import.meta.url), 'utf8');
+  const loop = game.slice(game.indexOf('pollTacticalMapGamepadTrigger();\n\n'));
+  assert.ok(loop.indexOf('if (homeWorld?.inside) {') < loop.indexOf('chapterTimer.advance('), 'the clock waits');
+  assert.ok(loop.indexOf('if (homeWorld?.inside) {') < loop.indexOf('street.advanceTraffic('), 'the traffic waits');
+  assert.match(game, /if \(homeWorld\?\.inside\) homeWorld\.render\(renderer, camera\);\s+else street\.frame\(/);
+});

@@ -1,0 +1,417 @@
+// Home: the white world behind one door on Igùn Street. An endless black-and-white floor,
+// fog instead of walls, and the society's four-legged walkers, brought over from Calabar.
+//
+// Home sits in the same space as the street, far beyond its compound walls, so Venus keeps
+// her movement, clothes and camera. Only one of the two places is ever drawn.
+export const HOME = { x: 600, z: 0, reach: 24 };
+const CENTRE_Z = HOME.z + 9;
+const TILE = 0.93;
+const NEAR_DOOR = 18; // Metres from the door at which home starts to load.
+// Calabar's own patrol routes, in its units; one unit is 15 cm here.
+const UNIT = 0.15;
+const BLACK = 0x000000, YELLOW = 0xffff00;
+export const WALKERS = [
+  { kind: 'leopard', color: BLACK, pace: 0.85, turn: 6, route: [[-70, -62], [70, -62], [70, 14], [-70, 14]] },
+  { kind: 'sister', color: BLACK, pace: 0.95, turn: 5.5, route: [[-78, -28], [-35, -64], [35, -64], [78, -28], [35, 18], [-35, 18]] },
+  { kind: 'leopard', color: BLACK, pace: 1.05, turn: 7, route: [[-76, -54], [-8, 24], [76, -54], [18, -68]] },
+  { kind: 'leopard', color: BLACK, pace: 0.88, turn: 6, route: [[64, -68], [80, 2], [18, 30], [-62, 2], [-50, -60]] },
+  { kind: 'leopard', color: YELLOW, pace: 0.98, turn: 6.5, route: [[-42, -44], [0, -18], [42, -44], [0, -70]] },
+  { kind: 'sister', color: YELLOW, pace: 0.9, turn: 6, route: [[-82, -12], [-52, -66], [6, -54], [-12, -8]] },
+  { kind: 'leopard', color: YELLOW, pace: 1.08, turn: 6.25, route: [[82, -12], [52, -66], [-6, -54], [12, -8]] },
+];
+const WALKER_HEIGHT = 1.9, WALKER_RADIUS = 0.72;
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const ease = t => t * t * (3 - 2 * t);
+
+/** Whether someone at `away` metres in front of a door, `aside` from its middle, is walking into it. */
+export function entersDoor({ away, aside, facing, width = 1, foot = 0 }) {
+  return away > -0.4 && away < 0.62 && Math.abs(aside) < width / 2 + 0.05 && facing > 0.5 && foot < 0.9;
+}
+
+/** One walker's stroll for a frame. Positions are in street metres; `venus` may be null. */
+export function strollWalker(walker, delta, walkers, venus) {
+  const target = walker.route[walker.next];
+  let dx = target[0] - walker.x, dz = target[1] - walker.z;
+  const away = Math.hypot(dx, dz);
+  if (away < 0.5) { walker.next = (walker.next + 1) % walker.route.length; }
+  walker.rested = Math.max(0, walker.rested - delta);
+  let heading = Math.atan2(dx, dz), speed = walker.speed;
+  const near = venus ? Math.hypot(venus.x - walker.x, venus.z - walker.z) : Infinity;
+  // They stop and look at her for a while, then wander on around her.
+  if (near < 3 && !walker.rested) {
+    walker.watched += delta;
+    heading = Math.atan2(venus.x - walker.x, venus.z - walker.z);
+    speed = 0;
+    if (walker.watched > 5) { walker.watched = 0; walker.rested = 9; }
+  } else if (near > 4) walker.watched = 0;
+  const turn = Math.atan2(Math.sin(heading - walker.heading), Math.cos(heading - walker.heading));
+  const most = (speed ? walker.turn * 0.45 : 1.8) * delta;
+  walker.heading += clamp(turn, -most, most);
+  walker.gait += ((speed ? 1 : 0) - walker.gait) * Math.min(1, delta * 6);
+  if (!speed) return walker;
+  dx = Math.sin(walker.heading) * speed;
+  dz = Math.cos(walker.heading) * speed;
+  const avoid = (x, z, room) => {
+    const ox = walker.x - x, oz = walker.z - z, gap = Math.hypot(ox, oz);
+    if (gap >= room || gap < 1e-4) return;
+    const push = (room - gap) / room * 5;
+    dx += ox / gap * push; dz += oz / gap * push;
+  };
+  for (const other of walkers) if (other !== walker) avoid(other.x, other.z, 3.2);
+  if (venus) avoid(venus.x, venus.z, 2.2);
+  walker.x += dx * delta;
+  walker.z += dz * delta;
+  return walker;
+}
+
+// What shows through a doorway is worked out per pixel from the eye: the floor of the other
+// place, at its true perspective. It costs one rectangle, not a second world.
+const DOORWAY_VERTEX = `varying vec3 at; varying vec2 vUv;
+void main() { vec4 p = modelMatrix * vec4(position, 1.0); at = p.xyz; vUv = uv; gl_Position = projectionMatrix * viewMatrix * p; }`;
+const DOORWAY_FRAGMENT = `varying vec3 at; varying vec2 vUv;
+uniform vec3 origin; uniform vec3 into; uniform float tile; uniform float night;
+void main() {
+  vec3 ray = normalize(at - cameraPosition);
+  vec3 color = mix(vec3(1.0), vec3(0.012, 0.014, 0.03), night);
+  if (ray.y < -0.0005) {
+    float t = (origin.y - at.y) / ray.y;
+    vec2 cell = (at.xz + ray.xz * t - origin.xz) / tile;
+    // Averaged over the pixel's own footprint, so the squares stay clean into the distance.
+    vec2 w = max(fwidth(cell), 0.0001);
+    vec2 wave = 2.0 * (abs(fract((cell - 0.5 * w) * 0.5) - 0.5) - abs(fract((cell + 0.5 * w) * 0.5) - 0.5)) / w;
+    float check = 0.5 - 0.5 * wave.x * wave.y;
+    float fog = 1.0 - exp(-t / (tile * 7.0));
+    vec3 floorColor = mix(vec3(check), mix(vec3(0.02), vec3(0.3, 0.2, 0.11), check), night);
+    color = mix(floorColor, color, fog);
+  }
+  // The street's lamps, far off down the road.
+  vec2 look = vec2(atan(dot(ray, vec3(-into.z, 0.0, into.x)), abs(dot(ray, into))), ray.y);
+  float lamps = 0.0;
+  for (int i = 0; i < 5; i++) {
+    float n = float(i) - 2.0;
+    vec2 d = look - vec2(n * 0.19 + n * n * 0.02, 0.05 + abs(n) * 0.035);
+    lamps += exp(-dot(d, d) * 2600.0) + 0.22 * exp(-dot(d, d) * 160.0);
+  }
+  color += vec3(1.0, 0.68, 0.34) * lamps * night;
+  gl_FragColor = vec4(color, 1.0);
+}`;
+const SPILL_FRAGMENT = `varying vec2 vUv; uniform float strength;
+void main() {
+  float out_ = vUv.y, half_ = 0.2 + out_ * 0.24, edge = 0.03 + out_ * 0.12;
+  float beam = 1.0 - smoothstep(half_ - edge, half_ + edge, abs(vUv.x - 0.5));
+  gl_FragColor = vec4(vec3(1.0, 0.985, 0.96) * beam * pow(1.0 - out_, 1.6) * strength, 1.0);
+}`;
+
+/** The sound of home: its open-air bed, and a low rumble when two walkers pass close. */
+function createHomeAudio(getAudio) {
+  let files = null, buffers = null, bed = null, next = 0;
+  const voices = new Set();
+  const load = () => {
+    files ??= Promise.all(['/episode-one/home-air.mp3', '/episode-one/home-turn.mp3'].map(async url => {
+      const response = await fetch(url);
+      if (!response.ok) throw new Error(`${url}: ${response.status}`);
+      return response.arrayBuffer();
+    })).catch(error => { console.error('Home sounds failed to load', error); return null; });
+  };
+  function decode(context) {
+    if (buffers || !files) return buffers?.ready;
+    buffers = {};
+    files.then(async data => {
+      if (!data) return;
+      [buffers.air, buffers.turn] = await Promise.all(data.map(file => context.decodeAudioData(file)));
+      buffers.ready = true;
+    }).catch(error => console.error('Home sounds failed to decode', error));
+    return false;
+  }
+  function stop(seconds = 0.4) {
+    if (!bed) return;
+    const { gain, context } = bed;
+    gain.gain.setTargetAtTime(0, context.currentTime, seconds / 3);
+    for (const voice of voices) { try { voice.stop(context.currentTime + seconds); } catch { /* Already ended. */ } }
+    voices.clear();
+    bed = null;
+  }
+  return {
+    load, stop,
+    // `near` is 1 at home, and a little above 0 beside the door on the street.
+    update(near, inside) {
+      const { context, output, level, enabled } = getAudio();
+      if (!enabled || !context || !output || context.state !== 'running') return;
+      if (near <= 0.001) { stop(); return; }
+      if (!decode(context)) return;
+      if (bed && bed.output !== output) stop();
+      if (!bed) {
+        const filter = context.createBiquadFilter(), gain = context.createGain();
+        filter.type = 'lowpass'; filter.frequency.value = inside ? 16000 : 700; gain.gain.value = 0;
+        filter.connect(gain).connect(output);
+        bed = { filter, gain, context, output };
+        next = context.currentTime;
+      }
+      // The recording overlaps itself as it repeats, so the join is never heard.
+      if (context.currentTime > next - 0.5) {
+        const source = context.createBufferSource(), fade = context.createGain();
+        const start = Math.max(context.currentTime, next), end = start + buffers.air.duration;
+        source.buffer = buffers.air;
+        fade.gain.setValueAtTime(0, start);
+        fade.gain.linearRampToValueAtTime(1, start + 3);
+        fade.gain.setValueAtTime(1, end - 3);
+        fade.gain.linearRampToValueAtTime(0, end);
+        source.connect(fade).connect(bed.filter);
+        source.start(start);
+        voices.add(source);
+        source.onended = () => { voices.delete(source); fade.disconnect(); };
+        next = end - 3;
+      }
+      bed.gain.gain.setTargetAtTime(level * near * 2, context.currentTime, 0.25);
+      bed.filter.frequency.setTargetAtTime(inside ? 16000 : 700, context.currentTime, 0.2);
+    },
+    pass(distance, side) {
+      const { context, output, level, enabled } = getAudio();
+      if (!enabled || !buffers?.ready || !bed || context.state !== 'running') return;
+      const source = context.createBufferSource(), gain = context.createGain(), pan = context.createStereoPanner?.();
+      source.buffer = buffers.turn;
+      gain.gain.value = level * 0.16 / (1 + (distance / 6) ** 2);
+      source.connect(gain);
+      if (pan) { pan.pan.value = clamp(side, -0.7, 0.7); gain.connect(pan).connect(output); }
+      else gain.connect(output);
+      source.start();
+      voices.add(source);
+      source.onended = () => { voices.delete(source); gain.disconnect(); pan?.disconnect(); };
+    },
+  };
+}
+
+export function createHomeWorld({
+  THREE, loader, cloneModel, scene, world, street, groundLevel, envMap, veil, getAudio,
+  getPlayer, canEnter = () => true, onCross = () => {},
+}) {
+  const K = street.scale, door = street.homeDoor;
+  if (!door) return null;
+  const at = (x, y, z) => new THREE.Vector3(x * K, groundLevel + y * K, (street.entranceZ - z) * K);
+  const silver = new THREE.MeshStandardMaterial({ color: 0xf4f6fa, emissive: 0x6c7078, metalness: 1, roughness: 0.3, envMap, envMapIntensity: 1.3, fog: false });
+
+  // Local +z faces out of the doorway, towards whoever is about to walk in.
+  function buildDoor({ width, height, night, position, yaw, leaf }) {
+    const group = new THREE.Group();
+    group.position.copy(position);
+    group.rotation.y = yaw;
+    const material = new THREE.ShaderMaterial({
+      vertexShader: DOORWAY_VERTEX, fragmentShader: DOORWAY_FRAGMENT, side: THREE.DoubleSide,
+      uniforms: { origin: { value: position.clone() }, into: { value: new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw)) }, tile: { value: TILE * K }, night: { value: night ? 1 : 0 } },
+    });
+    const opening = new THREE.Mesh(new THREE.PlaneGeometry(width * K, height * K), material);
+    opening.position.y = height * K / 2;
+    group.add(opening);
+    const rail = 0.035 * K;
+    const bar = (w, h, x, y) => {
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.09 * K), silver);
+      mesh.position.set(x, y, 0.02 * K);
+      group.add(mesh);
+    };
+    for (const side of [-1, 1]) bar(rail, (height + 0.035) * K, side * (width * K + rail) / 2, (height + 0.035) * K / 2);
+    bar(width * K + rail * 2, rail, 0, height * K + rail / 2);
+    let hinge = null;
+    if (leaf) {
+      hinge = new THREE.Group();
+      hinge.position.set(-width * K / 2, 0, 0.05 * K);
+      const glass = new THREE.Mesh(new THREE.BoxGeometry(width * K, height * K, 0.03 * K),
+        new THREE.MeshBasicMaterial({ color: 0xe8ebf0, fog: false, toneMapped: false }));
+      glass.position.set(width * K / 2, height * K / 2, 0);
+      const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.014 * K, 0.014 * K, 0.7 * K, 12), silver);
+      handle.position.set(width * K * 0.9, height * K * 0.48, 0.055 * K);
+      hinge.add(glass, handle);
+      group.add(hinge);
+    }
+    world.add(group);
+    return { group, hinge };
+  }
+
+  const streetDoor = buildDoor({ width: door.width, height: door.height, leaf: true,
+    position: at(door.x - door.side * 0.07, door.y, door.z), yaw: -door.side * Math.PI / 2 });
+  // The light it throws: across the veranda, then on over the pavement below.
+  const spills = [[door.y + 0.012, 0, door.depth], [0.02, door.depth + 0.05, 2.6]].map(([y, from, length], index) => {
+    const spill = new THREE.Mesh(new THREE.PlaneGeometry(door.width * (index ? 4.6 : 2.5) * K, length * K),
+      new THREE.ShaderMaterial({
+        vertexShader: 'varying vec2 vUv; void main() { vUv = vec2(uv.x, 1.0 - uv.y); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+        fragmentShader: SPILL_FRAGMENT, uniforms: { strength: { value: 0 } },
+        transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3,
+      }));
+    spill.rotation.set(-Math.PI / 2, 0, 0);
+    const holder = new THREE.Group();
+    holder.position.copy(at(door.x - door.side * (from + length / 2), y, door.z));
+    holder.rotation.y = -door.side * Math.PI / 2;
+    spill.scale.y = -1;
+    spill.material.side = THREE.DoubleSide;
+    holder.add(spill);
+    world.add(holder);
+    return { holder, material: spill.material, strength: index ? 0.3 : 0.55 };
+  });
+
+  const place = new THREE.Group();
+  place.visible = false;
+  world.add(place);
+  let ready = null, walkers = [], mixers = [];
+  const contacts = [];
+  const audio = createHomeAudio(getAudio);
+  const white = new THREE.Color(0xffffff);
+
+  function buildFloor() {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 128;
+    const draw = canvas.getContext('2d');
+    draw.fillStyle = '#fff'; draw.fillRect(0, 0, 128, 128);
+    draw.fillStyle = '#000'; draw.fillRect(64, 0, 64, 64); draw.fillRect(0, 64, 64, 64);
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+    texture.anisotropy = 8;
+    texture.repeat.set(70, 70);
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(140 * TILE * K, 140 * TILE * K),
+      new THREE.MeshBasicMaterial({ map: texture, toneMapped: false }));
+    floor.rotation.x = -Math.PI / 2;
+    floor.position.copy(at(HOME.x, 0, CENTRE_Z));
+    place.add(floor);
+  }
+  async function load() {
+    buildFloor();
+    place.add(buildDoor({ width: door.width, height: door.height, night: true, position: at(HOME.x, 0, HOME.z), yaw: Math.PI }).group);
+    audio.load();
+    const models = Object.fromEntries(await Promise.all(['leopard', 'sister'].map(async kind =>
+      [kind, await loader.loadAsync(`/episode-one/home-${kind}.glb`)])));
+    const shade = new THREE.Mesh(new THREE.CircleGeometry(1, 28), new THREE.ShaderMaterial({
+      vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: 'varying vec2 vUv; void main() { float d = length(vUv - 0.5) * 2.0; gl_FragColor = vec4(vec3(0.0), 0.34 * pow(max(0.0, 1.0 - d), 1.4)); }',
+      transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+    }));
+    shade.rotation.x = -Math.PI / 2;
+    walkers = WALKERS.map((spec, index) => {
+      const source = models[spec.kind], model = new THREE.Group(), body = cloneModel(source.scene);
+      const material = new THREE.MeshBasicMaterial({ color: spec.color, toneMapped: false });
+      body.traverse(node => { if (node.isMesh) { node.material = material; node.castShadow = node.receiveShadow = false; node.frustumCulled = false; } });
+      model.add(body);
+      const mixer = new THREE.AnimationMixer(body);
+      mixer.clipAction(source.animations[0]).play();
+      mixer.update(index * 0.37);
+      model.updateMatrixWorld(true);
+      const bounds = new THREE.Box3().setFromObject(body, true);
+      const size = WALKER_HEIGHT * K / (bounds.max.y - bounds.min.y);
+      body.scale.multiplyScalar(size);
+      body.position.y -= bounds.min.y * size;
+      const shadow = shade.clone();
+      shadow.scale.set(0.75 * K, 1.25 * K, 1);
+      shadow.position.y = 0.025 * K;
+      model.add(shadow);
+      place.add(model);
+      mixers.push(mixer);
+      // Calabar's z runs the other way from the street's.
+      const route = spec.route.map(([x, z]) => [HOME.x + x * UNIT, CENTRE_Z + 1 - (z + 20) * UNIT]);
+      const [x, z] = route[0];
+      contacts.push({ model, bodyRadius: WALKER_RADIUS * K, bodyHeight: WALKER_HEIGHT * K, state: 'walking' });
+      return { x, z, route, next: 1, heading: Math.atan2(route[1][0] - x, route[1][1] - z),
+        speed: 12 * UNIT * spec.pace, pace: spec.pace, turn: spec.turn, gait: 1, watched: 0, rested: 0, model };
+    });
+    ready.done = true;
+  }
+  const startLoading = () => {
+    if (ready) return;
+    ready = { done: false };
+    load().catch(error => { console.error('Home failed to load', error); ready.done = true; });
+  };
+
+  let inside = false, crossing = null, armed = true, open = 0;
+  const closePairs = new Set();
+  const local = position => ({ x: position.x / K, z: street.entranceZ - position.z / K });
+  function setInside(next) {
+    inside = next;
+    street.setAway(next ? { x: HOME.x, z: CENTRE_Z, reach: HOME.reach } : null);
+    place.visible = next;
+    armed = false;
+    if (next) getPlayer().relocate({ x: HOME.x, z: HOME.z + 4.6, heading: 0 });
+    else getPlayer().relocate({ x: door.x - door.side * 1.9, z: door.z, heading: -door.side * Math.PI / 2 });
+    onCross(next);
+  }
+  function moveWalkers(delta, venus) {
+    const near = new Set();
+    walkers.forEach((walker, index) => {
+      strollWalker(walker, delta, walkers, venus);
+      walker.model.position.copy(at(walker.x, 0, walker.z));
+      walker.model.rotation.y = Math.PI - walker.heading;
+      mixers[index].update(delta * walker.pace * walker.gait);
+      for (let other = 0; other < index; other++) {
+        const gap = Math.hypot(walkers[other].x - walker.x, walkers[other].z - walker.z);
+        if (gap > 3) continue;
+        const pair = `${other}:${index}`;
+        near.add(pair);
+        if (!closePairs.has(pair) && venus) audio.pass(Math.hypot(walker.x - venus.x, walker.z - venus.z), (walker.x - venus.x) / 10);
+      }
+    });
+    closePairs.clear();
+    for (const pair of near) closePairs.add(pair);
+  }
+
+  const hidden = [];
+  const fogWas = { color: new THREE.Color(), near: 0, far: 0 };
+  return {
+    get inside() { return inside; },
+    get crossing() { return crossing !== null; },
+    door, walkers: contacts,
+    /** Runs every frame of play, on the street and at home. */
+    update(delta) {
+      const player = getPlayer(), model = player?.visibleModel, step = Math.min(delta, 0.1);
+      const venus = model ? local(model.position) : null;
+      let near = inside ? 1 : 0;
+      if (venus && inside) {
+        moveWalkers(step, venus);
+        const away = Math.abs(venus.z - HOME.z), toward = Math.cos(Math.PI - model.rotation.y) * Math.sign(HOME.z - venus.z || 1);
+        if (away > 1.3) armed = true;
+        if (armed && !crossing && entersDoor({ away, aside: venus.x - HOME.x, facing: toward, width: door.width })) crossing = { time: 0, to: false };
+      } else if (venus) {
+        const out = (door.x - venus.x) * door.side, aside = venus.z - door.z, distance = Math.hypot(out, aside);
+        if (distance < NEAR_DOOR) startLoading();
+        near = 0.16 * clamp(1 - distance / 7, 0, 1);
+        if (distance > 1.5) armed = true;
+        open += ((distance < 4.2 && canEnter() ? 1 : 0) - open) * (1 - Math.exp(-step * 3.2));
+        streetDoor.hinge.rotation.y = -1.85 * open;
+        for (const spill of spills) spill.material.uniforms.strength.value = spill.strength * (0.12 + 0.88 * open);
+        const facing = Math.sin(Math.PI - model.rotation.y) * door.side;
+        if (armed && !crossing && canEnter() &&
+            entersDoor({ away: out, aside, facing, width: door.width, foot: player.footHeight - door.y })) crossing = { time: 0, to: true };
+      }
+      audio.update(near, inside);
+      if (!crossing) return;
+      // White fills the screen, the places change behind it, and it clears.
+      crossing.time += step;
+      if (!crossing.swapped) {
+        veil.style.opacity = ease(clamp(crossing.time / 0.45, 0, 1));
+        if (crossing.time >= 0.5 && (!crossing.to || ready?.done || crossing.time > 4)) {
+          setInside(crossing.to);
+          crossing.swapped = true;
+          crossing.time = 0;
+        }
+      } else {
+        veil.style.opacity = 1 - ease(clamp((crossing.time - 0.12) / 0.9, 0, 1));
+        if (crossing.time > 1.05) { crossing = null; veil.style.opacity = 0; }
+      }
+    },
+    /** Draws home in place of the street. Everything left on the street is skipped. */
+    render(renderer, camera) {
+      const fog = scene.fog, background = scene.background;
+      fogWas.color.copy(fog.color); fogWas.near = fog.near; fogWas.far = fog.far;
+      for (const child of world.children) {
+        if (child === place || !child.visible || child.position.x > HOME.x * K / 2 ||
+            (!child.position.x && !child.position.z)) continue;
+        child.visible = false;
+        hidden.push(child);
+      }
+      scene.background = white;
+      fog.color.copy(white); fog.near = 6 * K; fog.far = 30 * K;
+      try { renderer.render(scene, camera); } finally {
+        scene.background = background;
+        fog.color.copy(fogWas.color); fog.near = fogWas.near; fog.far = fogWas.far;
+        for (const child of hidden) child.visible = true;
+        hidden.length = 0;
+      }
+    },
+    stopAudio: () => audio.stop(0.1),
+  };
+}
