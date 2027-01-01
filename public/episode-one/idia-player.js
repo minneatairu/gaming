@@ -2,16 +2,16 @@ import { createBangles } from './bangles.js?v=blue-signs-v1';
 import { createRoofIdleDelay } from './venus-roof-balance.js?v=no-recline-v1';
 import { createRoofKnock, ROOF_DEPARTURE_DELAY } from './roof-knock.js?v=boarding-response-v1';
 import { finishBubbleGum, findGumBone } from './bubble-gum.js?v=sisters-v1';
-import { createVenusClimb } from './venus-climb.js?v=worn-okada-v1';
+import { createVenusClimb } from './venus-climb.js?v=giant-alone-v1';
 import { createVenusFall } from './venus-fall.js?v=fall-v1';
-import { createVenusJumpPose } from './venus-jump-pose.js?v=worn-okada-v1';
+import { createVenusJumpPose } from './venus-jump-pose.js?v=giant-alone-v1';
 import { createPlayerGamepadInput } from './player-gamepad.js?v=new-climb-v1';
 import { createWalkFootsteps } from './walk-footsteps.js?v=vehicle-damage-v1';
 import { createVenusProcessionPose } from './venus-procession-pose.js';
 import { createVenusSquatPose } from './venus-squat-pose.js?v=no-recline-v1';
 import { createVenusVehicleResponse } from './venus-vehicle-response.js?v=hand-room-v1';
 import { playerFootprint } from './character-contacts.js';
-import { createVenusHeadTracker, resolveHeadNeckBones, clipTargetsBoneRotation } from './venus-head-tracking.js?v=worn-okada-v1';
+import { createVenusHeadTracker, resolveHeadNeckBones, clipTargetsBoneRotation } from './venus-head-tracking.js?v=giant-alone-v1';
 import {
   createIdiaMetalGlints,
   jewelryMeshes,
@@ -925,7 +925,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
     } else if (approachingSeat && seatSearchDelay === 0) seatSearchDelay = .2;
     // Her feet, hands and seat ride the roof as the body dips and leans on its springs.
     const roofLift = player.ride && !motion.airborne && !motion.climbing ? street.bodyLiftAt?.(player.ride, player.x, player.z) ?? 0 : 0;
-    rideLift += (roofLift - rideLift) * (player.ride && (player.ride.lift || ridingFor > .15) ? 1 : 1 - Math.exp(-step * 22));
+    rideLift += (roofLift - rideLift) * (player.ride && ridingFor > .15 ? 1 : 1 - Math.exp(-step * 22));
     ridingFor = player.ride && !motion.airborne && !motion.climbing ? ridingFor + step : 0;
     const displayFoot = (motion.displayFootHeight?.() ?? motion.footHeight()) + rideLift;
     root.position.set(player.x * street.scale, groundLevel + displayFoot * street.scale,
@@ -1183,7 +1183,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
     }
     const gaze = character.variant === 'B' ? getGaze?.(character.headBone, root, step) ?? null : null;
     const seatedGaze = Boolean((onRoofNow || chairSeat || onPlatformNow) && character.jumpPose?.seatedGazeReady && !roofKnock.active);
-    const traversalOwnsHead = motion.airborne || motion.climbing || (onRoofNow && !seatedGaze && !gaze) || landed || character.jumpPose?.recovering || character.fall?.active;
+    const traversalOwnsHead = motion.airborne || motion.climbing || (onRoofNow && !seatedGaze) || landed || character.jumpPose?.recovering || character.fall?.active;
     if (traversalOwnsHead) headTracker.reset({ immediate: true });
     else if (character.headBone) {
       const threat = typeof getThreatContext === 'function' ? getThreatContext() : null;
@@ -1284,7 +1284,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
 
   function followCamera(step) {
     syncMotionHeight();
-    const view = motion.camera(step, street.giantBlocks?.(motion.player.ride ?? motion.climbingOn) ?? []);
+    const view = motion.camera(step, street.giantBlocks?.() ?? []);
     const fov = THREE.MathUtils.radToDeg(2 * Math.atan(284 / (motion.perspective === 'third' ? 570 : 650))) + 35 * (view.tight ?? 0);
     if (camera.fov !== fov) {
       camera.fov = fov;
@@ -1593,7 +1593,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
   return {
     clearProcessionPose,
     setCameraDistance: motion.setCameraDistance,
-    stageCamera: motion.stageCamera, stageDistance: motion.stageDistance, driftCamera: motion.driftView,
+    stageCamera: motion.stageCamera, driftCamera: motion.driftView,
     start, stop, update, switchPlayer, preparePlayer, relocate, poseForCinematic, poseForBriefingMotorcycle, clearBriefingRidePose, clearInput, followCamera, getGameplayCameraPose, prepareBriefingHandoffCamera, facePosition, triggerJump, completeEntranceCamera,
     get footprint() { return character?.footprint; },
     get variant() { return character?.variant; },
@@ -1605,7 +1605,6 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
     get entranceCameraActive() { return entranceCamera !== null; },
     get presenting() { return entranceCamera !== null; },
     get ride() { return motion.player.ride; },
-    get climbingOn() { return motion.climbingOn; },
     get onStallRoof() { return Boolean(motion.player.stallRoof); },
     get jumping() { return motion.airborne || !!motion.player.ride || !!motion.player.stallRoof || motion.poleClimbing; },
     get footHeight() { return root.position.y; },

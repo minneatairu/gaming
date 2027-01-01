@@ -208,17 +208,15 @@ export function createStreetPlayer({
   }
   // Another place may frame her its own way: `view` is { elevation, distance, lift } in street metres.
   // There the view always keeps to the player's hand: it rises over whatever is in the way, or draws in.
-  let unstaged = null, stageLift = 0, stageBase = 0, stageGoal = null, zoomedByHand = false, stageRise = null, stageBoom = 1;
+  let unstaged = null, stageLift = 0, stageBase = 0, stageRise = null, stageBoom = 1;
   function stageCamera(view) {
     if (view) {
       unstaged ??= { ...presets.third };
       Object.assign(presets.third, { elevation: view.elevation, distance: view.distance });
       stageLift = view.lift ?? 0;
-      stageBase = view.distance; stageGoal = null; zoomedByHand = false; stageRise = null;
+      stageBase = view.distance; stageRise = null;
     } else if (unstaged) { Object.assign(presets.third, unstaged); unstaged = null; stageLift = 0; }
   }
-  // Eases the staged view out or in, until the player chooses a distance themselves.
-  function stageDistance(distance) { if (unstaged && !zoomedByHand) stageGoal = distance; }
   // A slow turn of the view once the player's hands have been off it for `pause` seconds.
   function driftView(turn, pause = 1.5) {
     if (perspective !== 'third' || sinceDrag < pause) return false;
@@ -227,7 +225,7 @@ export function createStreetPlayer({
   }
   function zoom(delta) {
     const preset = presets[perspective];
-    if (unstaged && perspective === 'third') { zoomedByHand = true; stageGoal = null; sinceDrag = 0; }
+    if (unstaged && perspective === 'third') sinceDrag = 0;
     preset.distance = C(
       preset.distance * Math.exp(delta * 0.001),
       2.8 * cameraScale,
@@ -237,7 +235,7 @@ export function createStreetPlayer({
   function setCameraDistance(name) {
     const distance = cameraDistances[name] ?? thirdBaseDistance;
     (unstaged ?? presets.third).distance = distance;
-    if (unstaged) { presets.third.distance = stageBase * distance / thirdBaseDistance; zoomedByHand = true; stageGoal = null; }
+    if (unstaged) presets.third.distance = stageBase * distance / thirdBaseDistance;
   }
   function reset(x, z, a = 0, yaw = a) {
     jumpsLeft = 2;
@@ -274,10 +272,8 @@ export function createStreetPlayer({
   function footHeight() {
     return player.y + humpHeight(player.x, player.z);
   }
-  // Something to climb: a bus, a keke, or a body that brings its own `bounds`, `top` and `surface`.
-  const climbable = v => Boolean(v.bounds) || v.type === 'bus' || v.type === 'keke';
+  const climbable = v => v.type === 'bus' || v.type === 'keke';
   function vehicleTop(v) {
-    if (v.bounds) return v.top;
     const base = v.roofHeight ?? (cargoIndex(v) >= 0 ? 3.12 : v.type === 'bus' ? 2.2 : v.type === 'keke' ? 1.98 : 2.1);
     return base * vehicleVisualScale + humpVehicleHeight(v);
   }
@@ -289,7 +285,6 @@ export function createStreetPlayer({
     return [dx * c - dz * s, dx * s + dz * c];
   }
   function roofBounds(v) {
-    if (v.bounds) return v.bounds;
     if (v.type === 'keke') {
       return {
         minU: -0.45 * vehicleVisualScale,
@@ -1153,7 +1148,6 @@ export function createStreetPlayer({
     const v = rim.vehicle;
     if (!v) return rim;
     const c = Math.cos(v.a), s = Math.sin(v.a), p = climbPoint(v, rim.u, rim.w);
-    if (v.bounds) rim = { ...rim, h: v.surface(rim.u, rim.w), landH: v.surface(rim.u - rim.nu * rim.inside, rim.w) }; // It moves as she does.
     return { ...rim, ...p, y: rim.h + humpVehicleHeight(v),
       nx: rim.nu * c + rim.nw * s, nz: -rim.nu * s + rim.nw * c, landY: rim.landH + humpVehicleHeight(v) };
   }
@@ -1247,15 +1241,6 @@ export function createStreetPlayer({
     return best;
   }
   function vehicleRims(v) {
-    // A living back has no square roof: she is climbed from either side, and the rim follows her.
-    if (v.bounds) return [1, -1].map(nu => at => {
-      const { maxU, minW, maxW } = v.bounds, inside = .44, u = nu * (maxU + v.edge);
-      let w = C(at[1], minW + .25, maxW - .25);
-      // Where someone already sits, she takes the nearest open place beside them.
-      const open = shift => [w + shift, w - shift].find(at => at >= minW + .25 && at <= maxW - .25 && !v.taken?.(u - nu * inside, at));
-      for (let shift = 0; shift < 1.4; shift += .1) { const free = open(shift); if (free !== undefined) { w = free; break; } }
-      return { kind: 'edge', vehicle: v, u, w, nu, nw: 0, inside, material: 'bus', h: v.surface(u, w), landH: v.surface(u - nu * inside, w) };
-    });
     const { minU, maxU, minW, maxW } = roofBounds(v), top = roofHeight(v, 0, 0) - humpVehicleHeight(v);
     return [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([nu, nw]) => at => {
       let u = nu ? (nu > 0 ? maxU : minU) : C(at[0], minU + .25, maxU - .25);
@@ -2431,20 +2416,14 @@ export function createStreetPlayer({
     };
   }
 
-  // Whether the camera would stand inside one of these, whatever lies between it and her.
-  const within = (at, boxes) => boxes.some(b => [0, 1, 2].every(i => at[i] > b[i] - cameraRadius && at[i] < b[i + 3] + cameraRadius));
   function stagedCamera(boxes, dt) {
-    const preset = presets.third;
-    if (stageGoal !== null) preset.distance += (stageGoal - preset.distance) * (1 - Math.exp(-1.8 * dt));
-    const { distance, elevation } = preset, up = player.ride || climb;
+    const { distance, elevation } = presets.third;
     const pitch = C(elevation, LOOK.third[0], 1.34), low = C((.05 - pitch) / .4, 0, 1);
     const zoomFocus = .59 + .22 * C((thirdBaseDistance - distance) / (5 * cameraScale), 0, 1);
     const focus = [player.x, player.y + humpHeight(player.x, player.z) + stepSmoothOffset + stageLift +
       height * (zoomFocus + Math.max(0, 1.9 - zoomFocus) * low * low * (3 - 2 * low)), player.z];
     const view = (yaw, e) => buildCameraView(focus, yaw, e, distance, 0, [], 1.4 * cameraScale);
-    // Up on someone's back she is seen over anything lower than her; on the ground nothing should hide her.
-    const tall = up ? boxes.filter(b => b[4] > focus[1] + 1) : boxes;
-    const room = v => cameraCast(v.focus, v.end, up && within(v.end, boxes) ? boxes : tall);
+    const room = v => cameraCast(v.focus, v.end, boxes);
     const needed = yaw => {
       let best = 0, most = room(view(yaw, pitch));
       if (most > .98) return 0;
@@ -2654,7 +2633,6 @@ export function createStreetPlayer({
     cameraPose,
     drag,
     stageCamera,
-    stageDistance,
     driftView,
     get cameraStaged() { return unstaged !== null; },
     flick,
@@ -2808,7 +2786,6 @@ export function createStreetPlayer({
       for (const side of [-1, 1]) {
         const targetU = side * (half - Math.min(.06, half * .15));
         for (const along of locations) {
-          if (vehicle.taken?.(targetU, along, .75)) continue;
           let distance = Math.hypot(targetU - u, along - w);
           if (distance > maxDistance || (best && distance >= best.distance)) continue;
           const legs = climbPoint(vehicle, side * Math.max(half + height * .48, vehicle.width / 2 + .08), along);
@@ -2927,7 +2904,6 @@ export function createStreetPlayer({
     get onPlatform() { return Boolean(player.platform); },
     get onRoof() { return Boolean(player.ride || player.stallRoof || (player.platform?.kind === 'roof' || player.platform?.material === 'tin_roof')); },
     get climbing() { return climb || poleClimb; },
-    get climbingOn() { return climb?.rim?.vehicle ?? null; },
     // The raised surface under or beside her, for her shadow to fall on. Coordinates are in
     // the surface's own frame, so a moving vehicle carries it. null means open flat ground.
     get shadowSurface() {

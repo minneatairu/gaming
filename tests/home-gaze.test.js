@@ -1,7 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { bearing, createGaze } from '../public/episode-one/home-gaze.js';
-import { BOW_SLOPE, bowDip, createGiant } from '../public/episode-one/home-giant.js';
 
 const near = (a, b, by = 1e-6) => assert.ok(Math.abs(a - b) <= by, `${a} is not ${b}`);
 const settle = (gaze, sights, seconds = 1.4) => { for (let t = 0; t < seconds; t += 1 / 60) gaze.update(1 / 60, sights); };
@@ -35,24 +34,4 @@ test('her head never snaps round, even when what she watches vanishes', () => {
     before = gaze.yaw;
   }
   near(gaze.yaw, 0, 0.08);
-});
-
-test('the giant stops, then bows for a climber, and rises before she walks on', () => {
-  const giant = createGiant({ cycle: 1.6 }), far = { x: giant.x + 200, z: giant.z };
-  const run = (seconds, climbing) => { for (let t = 0; t < seconds; t += 1 / 60) { const gait = giant.gait; giant.update(1 / 60, far, false, climbing); if (giant.bow > 0.1) assert.ok(gait < 0.1, 'she bowed while walking'); } };
-  const standing = giant.surface(0.4, 0.4);
-  run(5, true);
-  assert.equal(giant.bow, 1);
-  near(standing - giant.surface(0.4, 0.4), bowDip(0.4));
-  const held = { x: giant.x, z: giant.z };
-  run(1, false);
-  near(giant.x, held.x, 0.02); near(giant.z, held.z, 0.02);
-  run(4, false);
-  assert.equal(giant.bow, 0);
-  assert.ok(giant.gait > 0.8);
-});
-
-test('her shoulders sink further than her hips, along the slope her riders tip with', () => {
-  near(bowDip(-0.5) - bowDip(0.5), BOW_SLOPE);
-  assert.ok(bowDip(4) > 0);
 });

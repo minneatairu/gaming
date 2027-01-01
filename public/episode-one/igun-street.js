@@ -2,9 +2,9 @@ import { drawIgunPlate, IGUN_BUS_RED, IGUN_PLATE_ASPECT, IGUN_PLATE_SCREWS } fro
 import { architectureScale } from './architecture-scale.js?v=expanded-spaces-v1';
 import { placeRearParking } from './rear-parking.js';
 import { createCupidTraffic } from './cupid-traffic.js?v=horn-yield-v1';
-import { createStreetPlayer } from './street-player.js?v=worn-okada-v1';
+import { createStreetPlayer } from './street-player.js?v=giant-alone-v1';
 import { createVehicleMotion } from './vehicle-motion.js?v=okada-v1';
-import { createHeightProfile } from './surface-contact.js?v=worn-okada-v1';
+import { createHeightProfile } from './surface-contact.js?v=giant-alone-v1';
 import { createStreetNavigation } from './street-navigation.js?v=veranda-routing-v1';
 import { selectRandomizedBronzeDisplays, toPickupTuple } from './bronze-display-randomizer.js?v=cardinal-bronzes-v1';
 import { LED_ATLAS_ROWS, LED_ROWS, layoutLedText, ledPanelShader } from './led-signs.js?v=street-power-v1';
@@ -14,7 +14,7 @@ import { createLivingLamps, lampRuns, shadeColor } from './living-lamps.js?v=str
 import { arcLight, createPowerGrid, createSparks, gridUniforms, pickTransformer } from './power-grid.js?v=street-power-v1';
 import { BULB_BINS, bulbLight, bulbShader, bulbSwing, bulbTable, hangBulb, roomShader, swing, wallGlobe, wallLampLight } from './room-light.js?v=no-generators-v1';
 import { createGlare, GLARE_SIZE, paintGlare, roadStreaks } from './glare.js?v=okada-v1';
-import { HEADLAMP, TAIL_LAMP, TAILPIPE } from './okada.js?v=worn-okada-v1';
+import { HEADLAMP, TAIL_LAMP, TAILPIPE } from './okada.js?v=giant-alone-v1';
 import { ARCH_END, ARCH_START, CANOPY_BACK, CANOPY_FRONT, canopyArc, canopyHem, canopySection, canopySide } from './keke-canopy.js?v=keke-canopy-v1';
 import {
   HEEL_IMPRINT_ATLAS_SIZE,
@@ -1125,11 +1125,10 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   // How far a ridden body has tilted under a point on its roof.
   function bodyLiftAt(v, x, z) {
     const c = Math.cos(v.a), s = Math.sin(v.a), dx = x - v.x, dz = z - v.z;
-    if (v.lift) return v.lift(dx * c - dz * s, dx * s + dz * c);
     return vehicleMotion.lift(v, dx * c - dz * s, dx * s + dz * c);
   }
   function humpVehicleHeight(v) {
-    if (v.bounds) return 0; // The giant at home walks on level ground.
+    if (v.type === 'giant') return 0; // The giant at home walks on level ground.
     // Extraction bikes use the separate Three.js motorcycle, not a bus/keke
     // street model. Camera collision and traffic height queries still reach here.
     if (v.extractionBike) {
@@ -9742,8 +9741,6 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       roofCargoHeight,
       vehicleVisualScale: VEHICLE_SCALE,
       vehicleSurface(v, u, w) {
-        // Her movement is on one level, and she is drawn on the real back beneath her.
-        if (v.surface) return v.surface(u, w) - (player.ride === v ? v.lift(...v.local(player.x, player.z)) : 0);
         const profile = v.extractionBike ? null : vehicleProfiles[v.type];
         if (!profile) return null;
         return profile(u / VEHICLE_SCALE, w / VEHICLE_SCALE) * VEHICLE_SCALE;
@@ -11288,7 +11285,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     ...navigation,
     homeDoor, setAway,
     // Only at home, where the camera must stay out of the giant. On the street there are none.
-    giantBlocks: riding => away?.boxes?.(riding) ?? [],
+    giantBlocks: () => away?.boxes?.() ?? [],
     collisionDebugGeometry: { buildingColliders, obstacles, entranceZ, playerRadius: playerNavigation.defaultRadius },
     mapGeometry,
     clinicMapPosition: clinic ? navigation.mapPosition({
