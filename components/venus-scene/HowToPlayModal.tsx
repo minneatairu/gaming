@@ -24,6 +24,7 @@ const controls = [
   ['Zoom', 'Scroll'],
   ['Object interaction / collect Bronze', 'E', 'X / Square (Controller)'],
   ['Leave home, back to the street', 'H', 'X / Square (Controller)'],
+  ['Dance with the dancers at home', 'E', 'A / Cross (Controller)'],
   // ['Mark / Unmark Bronze', 'F', 'X (Controller)'],
   ['Pause', 'Pause button'],
 ];

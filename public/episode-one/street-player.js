@@ -212,8 +212,9 @@ export function createStreetPlayer({
   // Whatever it leaves out stays as it was. From there the player zooms in or out as they like.
   // There the view always keeps to the player's hand: it rises over whatever is in the way, or draws in.
   const STREET_LENS = 284 / 570; // The tangent of half the angle the street is seen through.
-  let unstaged = null, stageLift = 0, stageLens = null, stageReach = 1, stageLensReach = 1;
+  let unstaged = null, stageLift = 0, stageLens = null, stageReach = 1, stageLensReach = 1, stageShotNow = null;
   function stageCamera(view) {
+    stageShotNow = null;
     if (view) {
       unstaged ??= { ...presets.third };
       presets.third.elevation = view.elevation ?? presets.third.elevation;
@@ -223,6 +224,13 @@ export function createStreetPlayer({
       presets.third.distance = unstaged.distance * stageReach;
       stageLift = view.lift ?? 0;
     } else if (unstaged) { Object.assign(presets.third, unstaged); unstaged = null; stageLift = 0; stageLens = null; stageReach = 1; }
+  }
+  // A composed shot laid over the staged view by `amount`: { distance, elevation, side, lens, focus }, in metres and
+  // radians, with the lens in degrees and `focus` a height. What the player tilts or zooms meanwhile is added to it.
+  function stageShot(shot, amount = 1) {
+    if (!shot || !unstaged) { stageShotNow = null; return; }
+    const from = stageShotNow?.from ?? { ...presets.third };
+    stageShotNow = { ...shot, amount, from };
   }
   /** Somebody shoulders past her: she gives way by so much, and the view goes with her. */
   function shove(x, z) { player.x += x; player.z += z; }
@@ -2445,9 +2453,15 @@ export function createStreetPlayer({
     // Drawn in close, the view settles on her head and what she wears there, not on her waist.
     const whole = thirdBaseDistance * stageLensReach, close = C((whole - distance) / (whole * .5), 0, 1);
     const zoomFocus = .59 + .6 * close * close * (3 - 2 * close);
-    const focus = [player.x, player.y + humpHeight(player.x, player.z) + stepSmoothOffset + stageLift +
+    const ground = player.y + humpHeight(player.x, player.z) + stepSmoothOffset;
+    const focus = [player.x, ground + stageLift +
       height * (zoomFocus + Math.max(0, 1.9 - zoomFocus) * low * low * (3 - 2 * low)), player.z];
-    return { ...cameraFrame(buildCameraView(focus, orbitYaw, pitch, distance, 0, [], 1.4 * cameraScale), 1), lens: stageLens };
+    const shot = stageShotNow, by = shot?.amount ?? 0, toward = (from, to) => from + (to - from) * by;
+    if (!shot) return { ...cameraFrame(buildCameraView(focus, orbitYaw, pitch, distance, 0, [], 1.4 * cameraScale), 1), lens: stageLens };
+    focus[1] = toward(focus[1], ground + shot.focus);
+    const tilt = C(toward(pitch, shot.elevation + elevation - shot.from.elevation), LOOK.third[0], 1.34);
+    const reach = toward(distance, shot.distance * distance / shot.from.distance);
+    return { ...cameraFrame(buildCameraView(focus, orbitYaw, tilt, reach, shot.side * by, [], 1.4 * cameraScale), 1), lens: toward(stageLens, shot.lens) };
   }
 
   // dt is null to read the settled view without moving the camera along.
@@ -2640,7 +2654,7 @@ export function createStreetPlayer({
     camera,
     cameraPose,
     drag,
-    stageCamera, shove,
+    stageCamera, stageShot, shove,
     driftView,
     get cameraStaged() { return unstaged !== null; },
     flick,

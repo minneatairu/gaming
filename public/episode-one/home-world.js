@@ -8,7 +8,8 @@
 import { createHomeSounds, nearestFew } from './home-sounds.js?v=soft-paws-v1';
 import { createWalkFootsteps } from './walk-footsteps.js?v=vehicle-damage-v1';
 import { createManners } from './home-manners.js?v=manners-v4';
-import { TEMPO, createDancer, createDrum, danceAt } from './home-dance.js?v=legwork-v1';
+import { TEMPO, createDancer, createDrum, danceAt } from './home-dance.js?v=legwork-v2';
+import { createCompany, shotAt } from './home-circle.js?v=circle-v2';
 import { createExitDoor } from './exit-door.js?v=door-v1';
 import { createGaze, createHeadTurn, LEOPARD_SHARES } from './home-gaze.js?v=home-leopard-v1';
 
@@ -346,7 +347,7 @@ export function createHomeWorld({
   const place = new THREE.Group();
   place.visible = false;
   world.add(place);
-  let ready = null, leopard = null, herself = null, walkers = [], mixers = [], members = [], dancers = [], beat = 0, groundShade = null, exit = null;
+  let ready = null, leopard = null, herself = null, walkers = [], mixers = [], members = [], dancers = [], company = null, beat = 0, dancing = false, joined = 0, framing = 0, taken = 0, shotTime = 0, groundShade = null, exit = null;
   const contacts = [];
   const audio = createHomeAudio(getAudio);
   const sounds = createHomeSounds(getAudio);
@@ -426,7 +427,7 @@ export function createHomeWorld({
     seeable = [];
     const add = (id, at, pull) => seeable.push({ id, at, pull });
     if (herself) add('venus', herself.face.head.getWorldPosition(new THREE.Vector3()), { venus: 0, member: 2.6 });
-    dancers.forEach((dancer, index) => add(`dancer${index}`, dancer.head.getWorldPosition(new THREE.Vector3()), { venus: 2.4, member: 1.6 }));
+    dancers.forEach((dancer, index) => add(`dancer${index}`, dancer.head.getWorldPosition(new THREE.Vector3()), { venus: company?.ringed ? 4.5 : 2.4, member: 1.6 }));
     members.forEach((member, index) => add(`member${index}`, member.face.head.getWorldPosition(new THREE.Vector3()), { venus: 1, member: 1.1 }));
     walkers.forEach((walker, index) => add(`walker${index}`, walker.model.position.clone().setY(walker.model.position.y + 1.2 * K), { venus: 1.5, member: 1 }));
   }
@@ -508,6 +509,7 @@ export function createHomeWorld({
   // Standing and turning to see, for everyone but the walkers. `steps` is how much of her is walking.
   function look(one, id, delta, steps, pace, bid = null) {
     const { model, mixer, walk, idle, face, gaze } = one;
+    one.rig?.restore();
     face.restore();
     walk.setEffectiveWeight(steps).setEffectiveTimeScale(pace);
     idle.setEffectiveWeight(1 - steps);
@@ -520,6 +522,7 @@ export function createHomeWorld({
     // What her manners ask of her head comes before whatever else she would look at.
     const amount = bid?.amount ?? 0, yaw = gaze.yaw + ((bid?.yaw ?? 0) - gaze.yaw) * amount, pitch = gaze.pitch + ((bid?.pitch ?? 0) - gaze.pitch) * amount;
     face.apply(yaw, pitch, -yaw * 0.1);
+    if (one.rig && joined) one.rig.blend(danceAt(beat, { calm: still(), stay: true }), ease(joined));
     // With her head turned they rest on her shoulder, and stand off a little more.
     const rest = 0.08 + Math.abs(yaw) * 0.36, lift = Math.max(rest, hoopLift((walk.time - landing) / walk.getClip().duration * 2) * steps);
     for (const ring of one.jewels) {
@@ -540,6 +543,9 @@ export function createHomeWorld({
     }));
     // Venus in the same glasses as her society, and two great earrings.
     herself = { ...createLeopard(stand, { shape: guardSource, hoops: [-1, 1], size: 0.56, whole: true, reach: 0.9, up: 0.4, down: 0.35 }), pace: 0, was: null };
+    herself.walk.setEffectiveWeight(0);
+    herself.mixer.update(0);
+    herself.rig = createDancer(THREE, herself.model, K);
     herself.model.visible = false;
     dancers = STAGE.spots.map(([left, ahead]) => {
       const { model, face, mixer, walk, idle } = createLeopard(stand, { shape: guardSource, hoops: [], near: true });
@@ -553,6 +559,7 @@ export function createHomeWorld({
       contacts.push({ model, bodyRadius: WALKER_RADIUS * K, bodyHeight: WALKER_HEIGHT * K, state: 'dancing' });
       return { model, head: face.head, rig: createDancer(THREE, model, K) };
     });
+    company = createCompany({ stage: STAGE, stance: dancers[0].rig.stance });
     // Each member wears one earring, smaller and of fewer pieces, and glasses.
     members = MEMBERS.map((spec, index) => {
       const made = createLeopard(stand, { shape: guardSource, color: spec.color, hoops: [index % 2 ? 1 : -1], reach: 0.9, pace: 0.7 + index * 0.06 });
@@ -607,7 +614,9 @@ export function createHomeWorld({
     else getPlayer().relocate({ x: door.x - door.side * 2.6, z: door.z, heading: -door.side * Math.PI / 2 });
     onCross(next);
   }
-  const manners = createManners({ patrol, stage: STAGE }), drum = createDrum(getAudio);
+  // The dancers' floor, wherever they have taken it.
+  const floor = { x: STAGE.x, z: STAGE.z, room: STAGE.room };
+  const manners = createManners({ patrol, stage: floor }), drum = createDrum(getAudio);
   // Where a sound comes from, left to right, as the camera faces.
   const right = new THREE.Vector3(), toward = new THREE.Vector3();
   function sideOf(position) {
@@ -641,7 +650,10 @@ export function createHomeWorld({
   // Everyone is back where she began each time Venus comes home.
   function gather() {
     for (const member of members) member.gaze.reset();
-    beat = 0;
+    beat = joined = framing = taken = shotTime = 0;
+    dancing = false;
+    company?.reset();
+    Object.assign(floor, { x: STAGE.x, z: STAGE.z, room: STAGE.room });
     manners.reset(members);
     if (herself) { herself.pace = 0; herself.was = null; herself.gaze.reset(); herself.model.visible = false; }
     for (const walker of [...walkers, ...members]) {
@@ -653,12 +665,32 @@ export function createHomeWorld({
   function moveDancers(delta, venus) {
     if (!dancers.length) return;
     beat += delta * TEMPO / 60;
-    dancers.forEach((dancer, place) => {
-      const pose = danceAt(beat, { place, calm: still() });
+    company.update(beat, delta, venus, { calm: still(), wide: dancing });
+    Object.assign(floor, company.floor);
+    let nearest = dancers[0], away = Infinity;
+    company.dancers.forEach(({ x, z, heading, pose }, n) => {
+      const dancer = dancers[n], off = Math.hypot(x - venus.x, z - venus.z);
+      dancer.model.position.copy(at(x, 0, z));
+      dancer.model.rotation.y = Math.PI - heading;
       dancer.rig.pose(pose);
-      dancer.model.rotation.y = Math.PI - STAGE.facing + pose.turn;
+      if (off < away) { away = off; nearest = dancer; }
     });
-    drum.update(beat, Math.hypot(venus.x - STAGE.x, venus.z - STAGE.z), sideOf(dancers[0].model.position));
+    drum.update(beat, company.ringed ? 0 : Math.hypot(venus.x - STAGE.x, venus.z - STAGE.z), company.ringed ? 0 : sideOf(nearest.model.position));
+  }
+  /** Whether she is near enough to dance with them. */
+  const canDance = () => Boolean(inside && !crossing && herself?.rig && lastSeen && Math.hypot(lastSeen.x - company.centre.x, lastSeen.z - company.centre.z) < 5 &&
+    (company.ringed || (still() && Math.hypot(lastSeen.x - STAGE.x, lastSeen.z - STAGE.z) < 4.2)));
+  // While they ring her, the camera comes in behind her shoulder and goes slowly round inside the ring.
+  function takeCamera(player, moving, delta) {
+    if (moving || !canDance()) dancing = false;
+    joined = clamp(joined + (dancing ? 1 : -1) * delta * 2, 0, 1);
+    const held = Boolean(company?.ringed) && !still();
+    taken = clamp(taken + (held ? 0.55 : -0.8) * delta, 0, 1);
+    framing += ((dancing ? 1 : 0) - framing) * (1 - Math.exp(-delta * 1.6));
+    shotTime = taken ? shotTime + delta : 0;
+    const shot = shotAt(shotTime, framing);
+    player.stageShot?.(taken ? shot : null, ease(taken));
+    return held ? shot.turn : 0;
   }
   function moveWalkers(delta, venus) {
     const near = new Set();
@@ -668,7 +700,7 @@ export function createHomeWorld({
     const heard = nearestFew([...walkers, ...members].map(walker => Math.hypot(walker.x - venus.x, walker.z - venus.z)));
     manners.update(members, delta, venus, eye && local(eye.position));
     // Calabar's leopards yield to nobody who walks, but go round a member who has stopped.
-    const stopped = [STAGE, ...members.filter(member => member.go < 0.3)];
+    const stopped = [floor, ...members.filter(member => member.go < 0.3)];
     walkers.forEach((walker, index) => {
       patrol(walker, delta, stopped);
       const shove = shoulder(walker, venus);
@@ -708,6 +740,11 @@ export function createHomeWorld({
     door, walkers: contacts,
     get members() { return members; },
     get dancers() { return dancers; },
+    get company() { return company; },
+    get canDance() { return canDance(); },
+    get dancing() { return dancing; },
+    /** Venus joins the dance, or leaves it. */
+    dance(on = !dancing) { dancing = on && canDance(); return dancing; },
     /** What a member is doing besides walking, if anything. */
     get act() { return manners.act; },
     /** Venus as she is at home. */
@@ -734,7 +771,8 @@ export function createHomeWorld({
         if (back) player.shove?.(back.x, back.z);
         kept = back ? { x: venus.x + back.x, z: venus.z + back.z } : venus;
         circling = circleSpeed(circling, moving, step);
-        if (!still() && !moving) player.driftCamera?.(CIRCLE * circling * step, HANDS_OFF);
+        const turn = takeCamera(player, moving, step);
+        if (!still() && !moving) player.driftCamera?.((turn || CIRCLE) * circling * step, turn ? 2 : HANDS_OFF);
         const away = Math.abs(venus.z - HOME.z), toward = Math.cos(Math.PI - model.rotation.y) * Math.sign(HOME.z - venus.z || 1);
         if (away > 1.3) armed = true;
         if (armed && !crossing && entersDoor({ away, aside: venus.x - HOME.x, facing: toward, width: exit ? exit.width / K : door.width })) crossing = { time: 0, to: false };

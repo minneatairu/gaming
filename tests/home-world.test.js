@@ -128,9 +128,9 @@ test('nothing on screen is shown over the white between home and the street', as
   const [css, game] = await Promise.all([read('app/one/episode-one.css'), read('public/episode-one.js')]);
   const hidden = css.match(/\[data-at-home\], \[data-crossing\]\) :is\(([^)]*)\) \{ visibility: hidden/)[1];
   const fades = game.match(/HOME_HIDES = `([^`]*)`/)[1].split(',').map(name => name.trim());
-  assert.match(css, /\[data-crossing\] #home-exit \{ visibility: hidden/);
+  assert.match(css, /\[data-crossing\] :is\(#home-exit, #home-dance\) \{ visibility: hidden/);
   assert.match(hidden, /#controls-container/, 'Esc still opens the pause menu');
-  for (const name of fades) assert.ok(name === '#home-exit' || hidden.includes(name), name);
+  for (const name of fades) assert.ok(['#home-exit', '#home-dance'].includes(name) || hidden.includes(name), name);
 });
 
 test('home keeps the street camera, turned only by the hand, and can stand further back', async () => {

@@ -57,12 +57,13 @@ function footAt(list, t, side) {
 }
 
 /**
- * How a dancer stands at `beat`. `place` is hers among the three, and `calm` keeps her to the groove alone.
+ * How a dancer stands at `beat`. `place` is hers among the three, and `calm` keeps her to the groove alone. With `stay` she never turns.
  * Angles are in radians: `yaw` to her left, `pitch` forward, `roll` her left side up.
  */
-export function danceAt(beat, { place = 0, calm = false } = {}) {
+export function danceAt(beat, { place = 0, calm = false, stay = false } = {}) {
   const phrase = ROUTINE[Math.floor(beat / PHRASE) % ROUTINE.length], at = beat % PHRASE;
-  const cellName = n => (calm ? 'groove' : ROUTINE[Math.floor((((beat - at) / PHRASE * 4 + n) / 4) % ROUTINE.length + ROUTINE.length) % ROUTINE.length].cells[(n + 4) % 4]);
+  const named = name => (stay && name === 'hop' ? 'kick' : name);
+  const cellName = n => (calm ? 'groove' : named(ROUTINE[Math.floor((((beat - at) / PHRASE * 4 + n) / 4) % ROUTINE.length + ROUTINE.length) % ROUTINE.length].cells[(n + 4) % 4]));
   const n = Math.floor(at / 2), t = at - n * 2, cell = CELLS[cellName(n)], before = CELLS[cellName(n - 1)];
   const side = n % 2 ? -1 : 1, settle = ease(t / 0.6), sway = Math.sin(Math.PI * t), pulse = 0.5 + 0.5 * Math.cos(Math.PI * 2 * beat);
   const lead = footAt(cell.lead, t, side), hold = footAt(cell.hold, t, -side), feet = side > 0 ? [lead, hold] : [hold, lead];
@@ -83,7 +84,7 @@ export function danceAt(beat, { place = 0, calm = false } = {}) {
     chest: { yaw: -yaw * 0.8, roll: -roll * 0.6, pitch: lean + pulse * 0.13 + sink * 1.4 },
     head: { yaw: yaw * -0.5 + snap * 0.95, roll: roll * 0.45, pitch: lean * 0.3 + pulse * 0.2 - sink * 0.5 },
     // Only ever while both feet are off the floor.
-    turn: (calm ? 0 : Math.floor(beat / CYCLE) * Math.PI / 2) + (cell.turn ? cell.turn * ease((t - 0.5) / 0.5) : 0),
+    turn: stay ? 0 : (calm ? 0 : Math.floor(beat / CYCLE) * Math.PI / 2) + (cell.turn ? cell.turn * ease((t - 0.5) / 0.5) : 0),
   };
 }
 
@@ -122,7 +123,27 @@ export function createDancer(THREE, model, unit) {
     leg.shinRest = frame(line.copy(leg.ankle.at).sub(leg.knee.at), hinge, Q()).invert();
   }
   const hipsTurn = Q(), chestTurn = Q(), headTurn = Q(), between = Q(), at = V();
+  const moved = [Hips, ...['Spine', 'Spine1', 'Spine2', 'Neck', 'Head'].map(name => rest[name]), ...legs.flatMap(({ hip, knee, ankle, ball }) => [hip, knee, ankle, ball])];
+  const kept = moved.map(() => Q()), keptAt = V();
+  let over = false;
   return {
+    /** Where her feet rest, in metres out from her middle and ahead. */
+    stance: { x: (legs[0].ballDown.x - legs[1].ballDown.x) / 2 / unit, z: (legs[0].ballDown.z + legs[1].ballDown.z) / 2 / unit },
+    /** Lays a pose over whatever she is doing, by `amount`, and `restore` takes it off again. */
+    blend(pose, amount) {
+      moved.forEach(({ bone }, n) => kept[n].copy(bone.quaternion));
+      keptAt.copy(Hips.bone.position);
+      over = true;
+      this.pose(pose);
+      moved.forEach(({ bone }, n) => bone.quaternion.slerp(kept[n], 1 - amount));
+      Hips.bone.position.lerp(keptAt, 1 - amount);
+    },
+    restore() {
+      if (!over) return;
+      over = false;
+      moved.forEach(({ bone }, n) => bone.quaternion.copy(kept[n]));
+      Hips.bone.position.copy(keptAt);
+    },
     pose({ feet, hips, chest, head }) {
       turned(hips, hipsTurn); turned(chest, chestTurn); turned(head, headTurn);
       at.copy(Hips.at).add(line.set(hips.x, hips.y, hips.z).multiplyScalar(unit));

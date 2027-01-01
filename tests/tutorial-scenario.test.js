@@ -230,19 +230,24 @@ test('the controller skip button takes priority over opening the newly revealed 
 
 test('at home, the controller leaves for the street once for each press', () => {
   const pad = { connected: true, buttons: Array.from({ length: 16 }, (_, i) => ({ pressed: i === 2 })), axes: [] };
-  const label = { textContent: 'H' };
-  let left = 0;
+  const label = { textContent: 'H' }, danceLabel = { textContent: 'E' };
+  let left = 0, danced = 0;
   const context = vm.createContext({ navigator: { getGamepads: () => [pad] },
     tutorial: { suspended: false, setInputMode() {} }, gameplayInputMode: 'keyboard',
-    prevTacticalMapPadPressed: false, prevPausePadPressed: false, prevMarkPadPressed: false,
+    prevTacticalMapPadPressed: false, prevPausePadPressed: false, prevMarkPadPressed: false, prevDancePadPressed: false,
     canOpenTacticalMap: () => false, tacticalMap: { isOpen: false },
     homeWorld: { inside: true }, homeExit: { firstElementChild: label }, leaveHome: () => { left++; },
+    homeDance: { firstElementChild: danceLabel }, danceAtHome: () => { danced++; },
   });
   vm.runInContext(runtimeFunction('pollTacticalMapGamepadTrigger'), context);
   context.pollTacticalMapGamepadTrigger();
   context.pollTacticalMapGamepadTrigger();
-  assert.equal(left, 1);
-  assert.equal(label.textContent, 'X');
+  assert.deepEqual([left, danced], [1, 0]);
+  assert.deepEqual([label.textContent, danceLabel.textContent], ['X', 'A']);
+  pad.buttons.forEach((button, i) => { button.pressed = i === 0; });
+  context.pollTacticalMapGamepadTrigger();
+  context.pollTacticalMapGamepadTrigger();
+  assert.deepEqual([left, danced], [1, 1], 'and A joins the dance');
 });
 
 function completeEvasion(f) {
