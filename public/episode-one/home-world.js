@@ -8,7 +8,7 @@
 import { createHomeSounds, nearestFew } from './home-sounds.js?v=soft-paws-v1';
 import { createWalkFootsteps } from './walk-footsteps.js?v=vehicle-damage-v1';
 import { createManners } from './home-manners.js?v=manners-v1';
-import { createExitSign } from './exit-sign.js?v=exit-v2';
+import { createExitDoor } from './exit-door.js?v=door-v1';
 import { createGaze, createHeadTurn, LEOPARD_SHARES } from './home-gaze.js?v=home-leopard-v1';
 
 export const HOME = { x: 600, z: 0, reach: 24 };
@@ -366,10 +366,9 @@ export function createHomeWorld({
   }
   async function load() {
     buildFloor();
-    exit = createExitSign({ THREE, height: 1.1 * K, foot: 2.62 * K, door: { width: 1.9 * K, height: 2.35 * K }, haze: HAZE / K });
-    exit.sign.position.copy(at(HOME.x, 0, HOME.z));
-    exit.sign.rotation.y = Math.PI;
-    place.add(exit.sign);
+    exit = createExitDoor({ THREE, width: 1.9 * K, height: 2.35 * K, line: 0.02 * K, haze: HAZE / K });
+    exit.door.position.copy(at(HOME.x, 0, HOME.z));
+    place.add(exit.door);
     audio.load();
     const source = await loader.loadAsync('/episode-one/home-leopard.glb?v=round-v4');
     const shade = new THREE.Mesh(new THREE.CircleGeometry(1, 28), new THREE.ShaderMaterial({
@@ -738,7 +737,6 @@ export function createHomeWorld({
     /** Draws home in place of the street. Everything left on the street is skipped. */
     render(renderer, camera) {
       eye = camera;
-      exit?.face(camera);
       const fog = scene.fog, background = scene.background;
       for (const child of world.children) {
         if (child === place || !child.visible || child.position.x > HOME.x * K / 2 ||

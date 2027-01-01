@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, statSync } from 'node:fs';
-import { bendCorners, doorLine, exitLetters } from '../public/episode-one/exit-sign.js';
+import { doorLine } from '../public/episode-one/exit-door.js';
 import { HOME, HOME_VIEW, MEMBERS, ROAM, circleSpeed, edgeNear, holdNear, hoopLift, WALKERS, corner, createHomeAudio, entersDoor, passLevel, patrol, shoulder, silhouette } from '../public/episode-one/home-world.js';
 
 const cast = () => WALKERS.map(spec => {
@@ -228,20 +228,13 @@ test('the leopards wear the CUPIDs\' own earring: whole on Venus, lighter on the
   for (const mesh of meshes) assert.ok('NORMAL' in mesh.primitives[0].attributes, 'with its own smooth shading');
 });
 
-test('the way out is the word EXIT in neon, with no door', () => {
-  const { width, letters } = exitLetters();
-  assert.equal(letters.length, 4);
-  assert.ok(width > 1.5 && width < 2.1);
-  letters.forEach((points, n) => {
-    const xs = points.map(([x]) => x), next = letters[n + 1]?.map(([x]) => x);
-    if (next) assert.ok(Math.min(...next) > Math.max(...xs), 'the letters stand apart');
-    for (const [x, y] of bendCorners(points)) assert.ok(y >= 0 && y <= 1 && Math.abs(x) <= width / 2 + 1e-9);
-  });
-  const source = readFileSync(new URL('../public/episode-one/home-world.js', import.meta.url), 'utf8');
-  assert.equal(source.match(/buildDoor\(\{ width: door/g).length, 1, 'only the street has a doorway');
+test('the way out is a plain line, with no sign, no door and no light of its own', () => {
+  const read = name => readFileSync(new URL(`../public/episode-one/${name}`, import.meta.url), 'utf8');
+  assert.doesNotMatch(read('exit-door.js'), /CanvasTexture|transparent: true|AdditiveBlending/);
+  assert.equal(read('home-world.js').match(/buildDoor\(\{ width: door/g).length, 1, 'only the street has a doorway');
 });
 
-test('one line draws the doorway under the sign, from the floor up, over and down', () => {
+test('one line draws the doorway, from the floor up, over and down', () => {
   const line = doorLine({ width: 1.9, height: 2.35 });
   assert.deepEqual(line[0], [-0.95, 0]);
   assert.deepEqual(line.at(-1), [0.95, 0]);
