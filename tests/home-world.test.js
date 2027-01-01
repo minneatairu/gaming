@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, statSync } from 'node:fs';
-import { HOME, WALKERS, entersDoor, silhouette, strollWalker } from '../public/episode-one/home-world.js';
+import { HOME, MEMBERS, WALKERS, entersDoor, silhouette, strollWalker, turnMember } from '../public/episode-one/home-world.js';
 
 const walker = (over = {}) => ({
   x: 0, z: 0, route: [[0, 0], [0, 20]], next: 1, heading: 0, speed: 1.8, turn: 6, gait: 1, watched: 0, rested: 0, ...over,
@@ -38,18 +38,24 @@ test('walkers stay apart and inside home through a long visit', () => {
     const route = spec.route.map(([x, z]) => [HOME.x + x * 0.15, HOME.z + 10 - (z + 20) * 0.15]);
     return walker({ x: route[0][0], z: route[0][1], route, speed: 1.8 * spec.pace, turn: spec.turn });
   });
-  let closest = Infinity;
+  let closest = Infinity, toMember = Infinity;
+  const corners = all.map(() => new Set());
   for (let i = 0; i < 30 * 300; i++) {
-    for (const one of all) strollWalker(one, 1 / 30, all, { x: HOME.x, z: HOME.z + 4.6 });
+    for (const one of all) strollWalker(one, 1 / 30, all, { x: HOME.x, z: HOME.z + 4.6 }, MEMBERS);
+    if (i > 90) for (const one of all) for (const her of MEMBERS) toMember = Math.min(toMember, Math.hypot(one.x - her.x, one.z - her.z));
+    all.forEach((one, n) => corners[n].add(one.next));
     all.forEach((a, n) => all.slice(n + 1).forEach(b => { if (i > 90) closest = Math.min(closest, Math.hypot(a.x - b.x, a.z - b.z)); }));
     for (const one of all) assert.ok(Math.hypot(one.x - HOME.x, one.z - HOME.z - 9) < HOME.reach + 2);
   }
   assert.ok(closest > 1.3, `closest ${closest}`);
+  assert.ok(toMember > 1, `to a member ${toMember}`);
+  all.forEach((one, n) => assert.equal(corners[n].size, one.route.length, 'every walker gets round its whole route'));
 });
 
 test('home stays light to download and the street waits while she is there', () => {
   const size = name => statSync(new URL(`../public/episode-one/${name}`, import.meta.url)).size;
   assert.ok(size('home-leopard.glb') + size('home-sister.glb') < 400_000);
+  assert.ok(size('home-member.glb') < 420_000);
   assert.ok(size('home-air.mp3') < 1_000_000);
   const game = readFileSync(new URL('../public/episode-one.js', import.meta.url), 'utf8');
   const loop = game.slice(game.indexOf('pollTacticalMapGamepadTrigger();\n\n'));
@@ -67,4 +73,17 @@ test('at home she is one black shape, and everything of hers comes back', () => 
   assert.ok(nodes[0].material === skin && nodes[1].material === metal);
   assert.deepEqual(nodes.slice(2).map(n => n.visible), [true, false]);
   assert.doesNotThrow(silhouette(null, () => black));
+});
+
+test('the members stand apart, turn to Venus as she comes, and turn back when she goes', () => {
+  MEMBERS.forEach((a, n) => MEMBERS.slice(n + 1).forEach(b => assert.ok(Math.hypot(a.x - b.x, a.z - b.z) > 1.2)));
+  for (const spec of MEMBERS) {
+    const her = { ...spec, rest: spec.heading, greeting: false, turning: false, steps: 0 };
+    const venus = { x: her.x - 3, z: her.z - 1 }, off = heading => Math.abs(Math.atan2(Math.sin(her.heading - heading), Math.cos(her.heading - heading)));
+    for (let i = 0; i < 240; i++) turnMember(her, 1 / 30, venus);
+    assert.ok(off(Math.atan2(-3, -1)) < 0.36);
+    assert.ok(her.steps < 0.01, 'her feet are still again');
+    for (let i = 0; i < 240; i++) turnMember(her, 1 / 30, { x: her.x + 20, z: her.z });
+    assert.ok(off(her.rest) < 0.36);
+  }
 });
