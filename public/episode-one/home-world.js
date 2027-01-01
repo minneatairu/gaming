@@ -10,6 +10,7 @@ import { createWalkFootsteps } from './walk-footsteps.js?v=vehicle-damage-v1';
 import { createManners } from './home-manners.js?v=manners-v4';
 import { TEMPO, createDancer, createDrum, danceAt } from './home-dance.js?v=legwork-v3';
 import { CROWD, createCrowd, createCrowdShapes } from './home-crowd.js?v=crowd-v3';
+import { createChant } from './home-chant.js?v=chant-v1';
 import { createCompany, createOperator, shotAt } from './home-circle.js?v=operator-v3';
 import { createExitDoor } from './exit-door.js?v=door-v1';
 import { createGaze, createHeadTurn, LEOPARD_SHARES } from './home-gaze.js?v=home-leopard-v1';
@@ -377,6 +378,7 @@ export function createHomeWorld({
     exit.door.position.copy(at(HOME.x, 0, HOME.z));
     place.add(exit.door);
     audio.load();
+    chant.load();
     const source = await loader.loadAsync('/episode-one/home-leopard.glb?v=round-v4');
     const shade = new THREE.Mesh(new THREE.CircleGeometry(1, 28), new THREE.ShaderMaterial({
       uniforms: { haze: { value: HAZE / K } },
@@ -626,7 +628,7 @@ export function createHomeWorld({
     armed = false;
     getPlayer().stageCamera?.(next ? HOME_VIEW : null);
     circling = 1;
-    if (!next) drum.stop();
+    if (!next) { drum.stop(); chant.stop(); }
     lastSeen = kept = null;
     if (next) getPlayer().relocate({ x: HOME.x, z: HOME.z + ARRIVAL, heading: HOME_VIEW.yaw + PROFILE, yaw: HOME_VIEW.yaw });
     else if (!still() && getPlayer().leapFrom) getPlayer().leapFrom({ x: door.x, z: door.z, heading: -door.side * Math.PI / 2 });
@@ -635,7 +637,7 @@ export function createHomeWorld({
   }
   // The dancers' floor, wherever they have taken it.
   const floor = { x: STAGE.x, z: STAGE.z, room: STAGE.room };
-  const manners = createManners({ patrol, stage: floor }), drum = createDrum(getAudio), operator = createOperator(), crowd = createCrowd();
+  const manners = createManners({ patrol, stage: floor }), drum = createDrum(getAudio), operator = createOperator(), crowd = createCrowd(), chant = createChant(getAudio);
   // Where a sound comes from, left to right, as the camera faces.
   const right = new THREE.Vector3(), toward = new THREE.Vector3();
   function sideOf(position) {
@@ -738,6 +740,7 @@ export function createHomeWorld({
     }
     eye?.getWorldDirection(facing);
     crowd.update(delta, venus, eye && local(eye.position), eye && Math.atan2(facing.x, -facing.z), [...walkers, ...members]);
+    chant.update(crowd.watchers.length / CROWD.count, crowd.open);
   }
   // A member in the front row walks to her place, turns to the dance and stays.
   function watch(member, delta) {
@@ -806,6 +809,7 @@ export function createHomeWorld({
     get dancers() { return dancers; },
     get company() { return company; },
     get crowd() { return crowd; },
+    get chant() { return chant; },
     get canDance() { return canDance(); },
     get dancing() { return dancing; },
     /** Venus joins the dance, or leaves it. */
@@ -904,6 +908,6 @@ export function createHomeWorld({
         hidden.length = 0;
       }
     },
-    stopAudio: () => audio.stop(0.1),
+    stopAudio: () => { audio.stop(0.1); chant.stop(0.1); },
   };
 }

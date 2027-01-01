@@ -333,10 +333,10 @@ test('slower devices wait for assets and the runway exit without a second minimu
   assert.equal(timeouts.filter(t => t.delay === 2500).length, 1, 'must never add a second 2.5s delay after slow loading finishes');
 });
 
-test('only the title-start cue, two NEPA clips and the two sounds of home are shipped as audio assets', () => {
+test('only the title-start cue, two NEPA clips and the sounds and chant of home are shipped as audio assets', () => {
   const clips = /\.(mp3|wav|m4a|flac|ogg|aac|opus)\b/i;
   assert.deepEqual(fs.readdirSync('public', { recursive: true }).filter(file => clips.test(file)).sort(), [
-    'episode-one/home-air.mp3', 'episode-one/home-turn.mp3',
+    'episode-one/home-air.mp3', 'episode-one/home-chant-few.mp3', 'episode-one/home-chant.mp3', 'episode-one/home-turn.mp3',
     'episode-one/leopard.mp3', 'episode-one/nepa-off.mp3', 'episode-one/nepa-on.mp3',
   ]);
   for (const path of ['public/episode-one.js', 'app/one/EpisodeExperience.tsx']) {
