@@ -175,9 +175,9 @@ test('home keeps the street camera, turned only by the hand, and can stand furth
   assert.ok(motion.camera(1 / 30).distance < 4.8, 'the street keeps its own limit');
 });
 
-test('the members wear silver glasses, and nobody stands guard', () => {
+test('Venus and the members wear silver glasses, and nobody stands guard', () => {
   const source = readFileSync(new URL('../public/episode-one/home-world.js', import.meta.url), 'utf8');
-  assert.match(source, /shape: guardSource/);
+  assert.equal(source.match(/shape: guardSource/g).length, 2, 'she and they');
   assert.doesNotMatch(source, /placeGuards|moveGuard/);
   const file = readFileSync(new URL('../public/episode-one/home-guard.glb', import.meta.url));
   const { nodes } = JSON.parse(file.subarray(20, 20 + file.readUInt32LE(12)).toString());

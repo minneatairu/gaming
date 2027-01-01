@@ -86,7 +86,7 @@ export function entersDoor({ away, aside, facing, width = 1, foot = 0 }) {
 export function silhouette(model, shade) {
   const changed = [];
   model?.traverse(node => {
-    if (node.isMesh && /glasses/i.test(`${node.name} ${node.parent?.name}`)) { // Nobody wears them at home.
+    if (node.isMesh && /glasses/i.test(`${node.name} ${node.parent?.name}`)) { // Her own stay on the street; at home she has the society's.
       changed.push([node, 'visible', node.visible]);
       node.visible = false;
     } else if (node.isMesh) {
@@ -528,7 +528,8 @@ export function createHomeWorld({
       const [bone, what] = name.split('.');
       return what === 'quaternion' && own.has(bone);
     }));
-    herself = { ...createLeopard(stand, { hoops: [-1, 1], size: 0.56, whole: true, reach: 0.9, up: 0.4, down: 0.35 }), pace: 0, was: null };
+    // Venus in the same glasses as her society, and two great earrings.
+    herself = { ...createLeopard(stand, { shape: guardSource, hoops: [-1, 1], size: 0.56, whole: true, reach: 0.9, up: 0.4, down: 0.35 }), pace: 0, was: null };
     herself.model.visible = false;
     // Each member wears one earring, smaller and of fewer pieces, and glasses.
     members = MEMBERS.map((spec, index) => {
@@ -539,7 +540,7 @@ export function createHomeWorld({
       return { ...made, pace: spec.pace, turn: spec.turn, speed: STRIDE * spec.pace, route };
     });
   }
-  // The members' mirrored glasses, in the silver of the earrings.
+  // Their mirrored glasses, in the silver of the earrings.
   let mirror = null;
   function shield() {
     if (mirror) return mirror;
