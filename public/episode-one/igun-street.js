@@ -1,7 +1,9 @@
 import { drawIgunPlate, IGUN_BUS_RED, IGUN_PLATE_ASPECT, IGUN_PLATE_SCREWS } from './igun-vehicle-style.js?v=bolted-plates-v1';
 import { architectureScale } from './architecture-scale.js?v=expanded-spaces-v1';
 import { placeRearParking } from './rear-parking.js';
-import { createCupidTraffic } from './cupid-traffic.js?v=horn-yield-v1';
+import { createCupidTraffic } from './cupid-traffic.js?v=traffic-brain-v1';
+import { createTrafficBrain, OKADA, SCRAPE } from './traffic-brain.js?v=traffic-brain-v1';
+import { backingAt } from './route-planner.js?v=traffic-brain-v1';
 import { createStreetPlayer } from './street-player.js?v=dance-panel-v6';
 import { createVehicleMotion } from './vehicle-motion.js?v=okada-v1';
 import { createHeightProfile } from './surface-contact.js?v=home-leopard-v1';
@@ -7376,8 +7378,8 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     projection = null; // Route vehicles around the entrance, clear of the cast.
   const near = -0.9,
     far = 128;
-  // Keep through traffic clear of the angled parking bays and parked collectors.
-  const laneOffset = 1.38;
+  // Clear of the angled bays and parked collectors, with room for an okada between the two lanes.
+  const laneOffset = 1.6;
   function makeV(plateId, type, z, dir, rate, index, extra = false) {
     return Object.defineProperty({
       type,
@@ -7412,7 +7414,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       pitch: type === 'bus' ? rand(225, 280) : rand(390, 490),
     }, "plateNumber", { value: `${String(plateId).padStart(5, "0")}`, enumerable: true });
   }
-  const collectionCurbOffset = 4.35;
+  const collectionCurbOffset = 4.8; // Right against the roadside, so an okada can filter past.
   const collectionVehicleType = Math.random() < 0.5 ? 'bus' : 'keke';
   const collectionVehicle = makeV(14, collectionVehicleType, 9.5, 1, 2.2, 7);
   collectionVehicle.collector = true;
@@ -7451,10 +7453,11 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   // The powered fleet contains 12 vehicles, including both collection vehicles.
   const poweredFleet = fleet.filter(vehicle => !vehicle.extra);
   const outageFleet = [...extras, ...fleet.filter(vehicle => vehicle.extra)];
+  // Angled, but never with a corner out in the lane: one parked bus there holds up the whole street.
   const bays = [
-    ['bus', 4.45, 4, 1, 0.26],
-    ['bus', -4.28, 22, -1, -0.38],
-    ['bus', 4.2, 26, 1, -0.43],
+    ['bus', 4.65, 4, 1, 0.2],
+    ['bus', -4.65, 22, -1, -0.22],
+    ['bus', 4.65, 26, 1, -0.22],
     ['keke', -4.65, 36, -1, 0.38],
     ['keke', 4.65, 14, 1, -0.31],
   ].map((a) => ({ type: a[0], x: a[1], z: a[2], dir: a[3], a: a[4], owner: null }));
@@ -7477,6 +7480,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   };
 
   const baseYaw = (v) => (v.dir === 1 ? PI : 0);
+  const brain = createTrafficBrain({ sample, baseYaw, pathOf: v => departureSignals.get(v)?.path || v.route || v.path });
   let extractionBike = null;
   let extractionTarget = null;
   const departingExtractionBikes = [];
@@ -7523,7 +7527,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     candidates.sort((a, b) => (a.view < -8 ? 0 : 1) - (b.view < -8 ? 0 : 1) ||
       Math.abs(a.distance - 30) - Math.abs(b.distance - 30));
     const bike = {
-      type: 'extraction-bike', extractionBike: true, width: 0.82, length: 2.15, roofHeight: 1.35,
+      type: 'extraction-bike', extractionBike: true, width: 0.82, length: 2.15, roofHeight: 1.35, pitch: 560, cooldown: 0,
       x: 0, z: 0, a: 0, dir: 1, v: 0, rate: 7.6, travel: 0,
       state: 'extraction', path: null, route: null, remove: false,
       planDelay: 0, blockedFor: 0, bank: 0, detourIndex: 0,
@@ -7552,83 +7556,35 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       z: (entranceZ - v.z) * scale, yaw: -v.a, travel: v.travel * scale, bank: v.bank,
       speed: v.v * scale, vehicle: v, departing: Boolean(v.departing), exitReached: Boolean(v.exitReached) };
   }
-  function extractionRouteClear(route) {
-    for (let d = 0; d <= route.total; d += 0.55) {
-      const p = sample(route, d);
-      if (Math.abs(p.x) > 4.6 || p.z < 7 || p.z > 126 || !navigation.clear(p.x, p.z, 0.75)) return false;
-    }
-    return true;
+  // Where the okada can physically be: on the road or its verges, clear of walls, stalls and people.
+  function okadaFits(v, x, z, a, t, margin) {
+    return Math.abs(x) <= OKADA.verge && z > 5.5 && z < 128 && navigation.clear(x, z, v.width / 2 + margin) &&
+      !pedOverlap(v, x, z, a, margin, t);
   }
-  function extractionDepartureClear(v, route) {
-    for (let d = 0.75; d <= Math.min(6, route.total); d += 0.75) {
-      const p = sample(route, d);
-      if (occupied(v, p.x, p.z, p.a, 0.12)) return false;
+  // Beside Venus rather than on top of her, on the roadside if there is room, so traffic can still pass.
+  function okadaStop(v, goal) {
+    if (v.departing || v.recovering || goal.onRoof) return goal;
+    const hits = brain.outlook(v, traffic.filter(o => o.v < 1), { horizon: 0, range: 40 });
+    const out = goal.x < 0 ? -1 : 1, a = goal.z > v.z ? PI : 0, back = goal.z > v.z ? -1 : 1;
+    for (const [side, along] of [[1.35, 0], [1.2, 1.2], [-1.35, 0], [-1.2, 1.2], [0, 1.9], [1.3, -1.2], [-1.3, -1.2], [2.2, 0], [-2.2, 0]]) {
+      const x = goal.x + out * side, z = goal.z + back * along;
+      if (okadaFits(v, x, z, a, 0, .1) && !hits(x, z, a, 0, .15)) return { ...goal, x, z };
     }
-    return true;
+    return goal;
   }
-  function planExtractionRoute(v, goal = extractionTarget) {
-    if (!goal) return;
-    const side = goal.x < 0 ? -1 : 1;
-    const lanes = [side * 3.8, side * 2.6, -side * 3.8, 0];
-    if (goal.onRoof) lanes.sort((a, b) => Math.abs(a - goal.x) - Math.abs(b - goal.x));
-    lanes.push(...lanes.splice(0, v.detourIndex % lanes.length));
-    const forward = { x: v.x - Math.sin(v.a) * 3.5, z: v.z - Math.cos(v.a) * 3.5 };
-    const toward = goal.z - v.z;
-    const headingDir = v.departing ? v.dir : Math.abs(toward) > 5 ? Math.sign(toward) : v.dir;
-    const needsTurn = headingDir !== v.dir;
-    const turnRoom = v.dir > 0 ? 126 - v.z : v.z - 7;
-    const turnDepth = Math.max(.9, Math.min(7, turnRoom - 0.8));
-    // Near a street end, use the available turning space instead of retrying
-    // the same impossible wide turn forever.
-    const routeLanes = needsTurn ? lanes.filter(lane => Math.abs(lane - v.x) > 1.8) : lanes;
-    for (const lane of routeLanes) {
-      const targetZ = v.departing ? v.exitZ : C(goal.z + headingDir * 7, 14, 118);
-      const departureWeave = v.detourIndex > 0 && !needsTurn && Math.abs(lane - v.x) > 0.4;
-      const points = needsTurn
-        ? [[v.x, v.z], [forward.x, forward.z],
-            [v.x - Math.sin(v.a) * turnDepth * 0.7, v.z - Math.cos(v.a) * turnDepth * 0.7],
-            [lane, v.z + v.dir * turnDepth], [lane, targetZ]]
-        : departureWeave
-          ? [[v.x, v.z], [v.x + (lane - v.x) * 0.55, v.z + v.dir * 1.5],
-              [lane, v.z + v.dir * 4.5], [lane, targetZ]]
-        : [[v.x, v.z], [forward.x, forward.z], [lane, v.z + v.dir * 7], [lane, targetZ]];
-      const distinct = points.filter((point, index) => index === 0 ||
-        Math.hypot(point[0] - points[index - 1][0], point[1] - points[index - 1][1]) > 0.5);
-      if (distinct.length < 2) continue;
-      const route = path(distinct, 2.1);
-      if (route.total < 4 || !extractionRouteClear(route) ||
-          !extractionDepartureClear(v, route)) continue;
-      v.path = route;
-      v.routeGoal = { x: goal.x, z: goal.z };
-      v.planDelay = 0.65;
-      return;
-    }
-    if (!needsTurn && Math.abs(forward.z - v.z) > 1 && v.z + v.dir * 7 > 7 && v.z + v.dir * 7 < 126) {
-      const cruise = path([[v.x, v.z], [forward.x, forward.z], [v.x, v.z + v.dir * 7]], 1.5);
-      if (extractionRouteClear(cruise) && extractionDepartureClear(v, cruise)) {
-        v.path = cruise;
-        v.routeGoal = { x: goal.x, z: goal.z };
-      }
-    }
-    if (!v.path) {
-      // Short forward arcs let the agile bike get unstuck before replanning
-      // the full approach. Every arc retains the normal collision checks.
-      for (const steer of [.45, -.45, .8, -.8, 0]) {
-        const points = [[v.x, v.z]];
-        for (let i = 1; i <= 8; i++) {
-          const a = v.a + steer * i / 8;
-          const previous = points[points.length - 1];
-          points.push([previous[0] - Math.sin(a) * .45, previous[1] - Math.cos(a) * .45]);
-        }
-        const arc = path(points, .35);
-        if (extractionRouteClear(arc) && extractionDepartureClear(v, arc)) { v.path = arc; break; }
-      }
-      v.detourIndex++;
-    }
-    v.planDelay = 0.3;
+  function planOkada(v, goal) {
+    const near = v.departing ? 1.1 : v.recovering ? 1 : goal.onRoof ? 2.7 : Math.hypot(goal.x - v.x, goal.z - v.z) > 5 ? 2 : .8;
+    const route = brain.okadaRoute(v, goal, traffic, (x, z, a, t, margin) => okadaFits(v, x, z, a, t, margin), near);
+    v.planDelay = route ? .22 : .4;
+    if (!route) return false;
+    v.path = route;
+    v.pathAge = 0;
+    v.routeGoal = { x: goal.x, z: goal.z };
+    return true;
   }
   function advanceExtractionMotorcycle(dt, v = extractionBike, goal = extractionTarget) {
     if (!v || !goal) return;
+    v.cooldown = Math.max(0, (v.cooldown ?? 0) - dt);
     if (v.exitReached) {
       let exitTargetSpeed = 8.2;
       const inActiveStreet = v.z > -15 && v.z < 135;
@@ -7648,53 +7604,67 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
         v.z = nextZ;
         v.travel += v.v * dt;
       }
+      v.a += angle(baseYaw(v) - v.a) * (1 - Math.exp(-3 * v.v * dt));
       v.bank *= Math.exp(-4 * dt);
       return;
     }
-    v.planDelay -= dt;
-    const movedTarget = v.routeGoal && Math.hypot(
-      goal.x - v.routeGoal.x, goal.z - v.routeGoal.z) > 1.4;
-    if (movedTarget && v.planDelay <= 0) v.path = null;
-    if ((!v.path || v.path.s >= v.path.total - 0.1 || v.blockedFor > 1.1) && v.planDelay <= 0) {
-      if (v.blockedFor > 1.1) v.detourIndex++;
-      v.path = null;
-      v.blockedFor = 0;
-      planExtractionRoute(v, goal);
+    if (v.departing && Math.abs(v.z - v.exitZ) < 1.2) { v.dir = v.exitZ > 60 ? 1 : -1; v.exitReached = true; return; }
+    // Pull up next to her and wait, and set off again once she has walked on.
+    const gap = Math.hypot(v.x - goal.x, v.z - goal.z);
+    const stop = goal.onRoof ? 2.9 : v.recovering ? 1.1 : 2.3;
+    if (!v.departing) {
+      v.holding = gap < (v.holding ? stop + .8 : stop);
+      if (v.holding) {
+        v.path = null;
+        v.blockedFor = 0;
+        v.v = Math.max(0, v.v - 6 * dt);
+        v.bank *= Math.exp(-5 * dt);
+        return;
+      }
     }
-    if (!v.path) { v.v = Math.max(0, v.v - 5 * dt); return; }
-    const route = v.path;
-    const look = sample(route, Math.min(route.total, route.s + Math.max(2.5, v.v * 0.55)));
-    const current = sample(route, route.s);
-    const bend = Math.abs(angle(look.a - current.a));
-    let targetSpeed = C(7.3 - bend * 4.4, 2.2, 7.3);
-    if (v.recovering) targetSpeed = Math.min(targetSpeed, Math.max(0, Math.hypot(v.x - goal.x, v.z - goal.z) - .7) * 1.4);
-    targetSpeed = Math.min(targetSpeed, Math.sqrt(Math.max(0, route.total - route.s) * 4) + 1.1);
+    goal = okadaStop(v, goal);
+    v.planDelay -= dt;
+    v.pathAge = (v.pathAge ?? 0) + dt;
+    const movedTarget = v.routeGoal && Math.hypot(goal.x - v.routeGoal.x, goal.z - v.routeGoal.z) > 1.4;
+    // A rider keeps re-reading the road: gaps open and close long before one plan is ridden out.
+    const stale = !v.path || v.path.total - v.path.s < 2.5 || movedTarget || v.blockedFor > .3 || v.pathAge > .9;
+    if (stale && v.planDelay <= 0 && !planOkada(v, goal) && v.blockedFor > .3) v.path = null;
+    if (!v.path || v.path.s >= v.path.total - .01) {
+      v.v = Math.max(0, v.v - 5 * dt);
+      v.blockedFor += dt;
+      if (v.blockedFor > 1 && v.cooldown <= 0) honk(v);
+      return;
+    }
+    const route = v.path, backing = backingAt(route, route.s);
+    const hits = brain.outlook(v, traffic, { horizon: 2 });
+    const look = sample(route, Math.min(route.total, route.s + 2.2));
+    const bend = Math.abs(angle(look.a - v.a));
+    let targetSpeed = backing ? 1.2 : C(OKADA.speed - bend * 5, 1.9, OKADA.speed);
+    if (hits(look.x, look.z, look.a, 2.2 / Math.max(2, v.v), .2)) targetSpeed = Math.min(targetSpeed, 4.4); // Threading a gap.
+    const left = route.total - route.s;
+    if (Math.hypot(route.p.at(-1)[0] - goal.x, route.p.at(-1)[1] - goal.z) < 2) targetSpeed = Math.min(targetSpeed, Math.sqrt(left * 7) + .5);
     let blockedAhead = false;
-    for (let d = 1; d < Math.max(4, v.v * 1.25 + 2); d += 0.75) {
-      const ahead = sample(route, Math.min(route.total, route.s + d));
-      if (occupied(v, ahead.x, ahead.z, ahead.a, 0.35)) {
+    const slim = route.margin ?? SCRAPE;
+    for (let d = .3; d < Math.max(2.4, v.v * v.v / 9 + 1.6) && d <= left + .3; d += .3) {
+      const at = sample(route, route.s + d), t = d / Math.max(1.5, v.v);
+      if (hits(at.x, at.z, at.a, t, slim) || pedOverlap(v, at.x, at.z, at.a, 0, t)) {
         blockedAhead = true;
-        targetSpeed = Math.min(targetSpeed, Math.sqrt(Math.max(0, d - 1.3) * 3.6));
+        targetSpeed = Math.min(targetSpeed, Math.sqrt(Math.max(0, d - .45) * 8));
         break;
       }
     }
-    v.v += C(targetSpeed - v.v, -5.2 * dt, 2.7 * dt);
-    if (blockedAhead && targetSpeed < 0.75 && v.v < 0.75) v.blockedFor += dt;
-    else v.blockedFor = Math.max(0, v.blockedFor - dt);
-    const nextS = Math.min(route.total, route.s + v.v * dt);
-    const next = sample(route, nextS);
-    if (occupied(v, next.x, next.z, next.a, 0.18)) {
-      v.v = Math.max(0, v.v - 6 * dt);
-      if (!blockedAhead || targetSpeed >= 0.75) v.blockedFor += dt;
-      return;
-    }
+    v.v += C(targetSpeed - v.v, -7 * dt, 4.2 * dt);
+    const nextS = Math.min(route.total, route.s + v.v * dt), next = sample(route, nextS);
+    const stuck = hemmedIn(v, next.x, next.z, next.a, SCRAPE, -.12);
+    v.blockedFor = stuck || (blockedAhead && v.v < .6) ? v.blockedFor + dt : Math.max(0, v.blockedFor - 2 * dt);
+    if (v.blockedFor > .8 && v.cooldown <= 0) honk(v);
+    if (stuck) { v.v = Math.max(0, v.v - 9 * dt); return; }
     const turn = angle(next.a - v.a);
-    v.bank += (C(-turn / Math.max(dt, 0.01) * 0.065, -0.22, 0.22) - v.bank) * (1 - Math.exp(-5 * dt));
+    v.bank += (C(-turn / Math.max(dt, .01) * .065, -.3, .3) - v.bank) * (1 - Math.exp(-5 * dt));
     v.x = next.x; v.z = next.z; v.a = next.a;
     v.dir = Math.cos(v.a) < 0 ? 1 : -1;
-    v.travel += nextS - route.s;
+    v.travel += (nextS - route.s) * (backing ? -1 : 1);
     route.s = nextS;
-    if (v.departing && Math.abs(v.z - v.exitZ) < 1.2) v.exitReached = true;
   }
   function local(p, v) {
     let a = v.a,
@@ -7961,7 +7931,8 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     return gap;
   }
   function pedStop(v, gap) {
-    let buffer = v.type === 'bus' ? 2.9 : 2.1,
+    // Far enough back to steer around someone who stays where they are.
+    let buffer = v.type === 'bus' ? 4.3 : 3,
       room = Math.max(0, gap - buffer);
     return Math.min(Math.sqrt(2 * (v.type === 'bus' ? 3.2 : 4.7) * room), room * 1.6);
   }
@@ -8087,16 +8058,8 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     let xs = [v.dir * 3.65, v.dir * 4.65, -v.lane, -v.dir * 3.65];
     for (let x of xs) {
       if (Math.abs(x - player.x) < pedRadius() + v.width / 2 + 0.5) continue;
-      let r = path(
-        [
-          [v.x, v.z],
-          [x, v.z + v.dir * shift],
-          [x, v.z + v.dir * past],
-          [v.lane, v.z + v.dir * (past + 5)],
-        ],
-        1.6,
-      );
-      if (safePedPath(v, r)) {
+      let r = swervePath(v, x, shift, past, 5);
+      if (r && safePedPath(v, r)) {
         v.path = r;
         v.state = 'ped-pass';
         v.pass = true;
@@ -8109,7 +8072,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     return false;
   }
 
-  function occupied(v, x, z, a, margin = 0.13) {
+  function occupied(v, x, z, a, margin = 0.13, others = Math.abs(x) > 10 ? traffic.concat(rearParking) : traffic) {
     if (pedOverlap(v, x, z, a, margin)) return true;
     let E = ext(v, a);
     if (archBaseOverlap(x, z, E.w + margin, E.l + margin)) return true;
@@ -8132,7 +8095,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       ],
       A = axes(a),
       dot = (a, b) => a[0] * b[0] + a[1] * b[1];
-    for (const o of Math.abs(x) > 10 ? traffic.concat(rearParking) : traffic) {
+    for (const o of others) {
       if (o === v || o.remove) continue;
       let dx = o.x - x,
         dz = o.z - z;
@@ -8150,6 +8113,15 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       if (overlap) return true;
     }
     return false;
+  }
+  // Already brushing against something, a vehicle may still pull away from it: if the next half metre
+  // gets it clear, or this step is no tighter than a graze.
+  function hemmedIn(v, x, z, a, margin, graze = margin > .02 ? .02 : -.06) {
+    if (!occupied(v, x, z, a, margin)) return false;
+    if (!occupied(v, v.x, v.z, v.a, margin)) return true;
+    if (!occupied(v, x, z, a, graze)) return false;
+    const dx = x - v.x, dz = z - v.z, moved = Math.hypot(dx, dz);
+    return !moved || occupied(v, x + dx / moved * .5, z + dz / moved * .5, a, .02);
   }
   function makePath(p) {
     let lengths = [0];
@@ -8183,7 +8155,24 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     let a = r.p[i - 1],
       b = r.p[i],
       t = (s - r.lengths[i - 1]) / Math.max(0.00001, r.lengths[i] - r.lengths[i - 1]);
-    return { x: a[0] + (b[0] - a[0]) * t, z: a[1] + (b[1] - a[1]) * t, a: Math.atan2(a[0] - b[0], a[1] - b[1]) + (r.reverseGear ? PI : 0) };
+    return { x: a[0] + (b[0] - a[0]) * t, z: a[1] + (b[1] - a[1]) * t,
+      a: r.planned ? a[2] + angle(b[2] - a[2]) * t : Math.atan2(a[0] - b[0], a[1] - b[1]) + (r.reverseGear ? PI : 0) };
+  }
+  // Pull out to x, drive past and come back in, always along the vehicle's own heading. Null if it is too sharp to steer.
+  function swervePath(v, x, out, past, back) {
+    const start = v.z, sides = [[v.x, 0], [x, out], [x, past], [v.lane, past + back]];
+    const points = [[v.x, start]];
+    for (let i = 1; i < sides.length; i++) {
+      const [x0, d0] = sides[i - 1], [x1, d1] = sides[i];
+      if (Math.abs(x1 - x0) * 1.5 > (d1 - d0) * 1.15) return null;
+      const steps = x0 === x1 ? 1 : 16;
+      if (d1 - d0 < .01) continue;
+      for (let j = 1; j <= steps; j++) {
+        const t = j / steps;
+        points.push([x0 + (x1 - x0) * t * t * (3 - 2 * t), start + v.dir * (d0 + (d1 - d0) * t)]);
+      }
+    }
+    return makePath(points);
   }
   function startRoute(v) {
     const direction = v.dir;
@@ -8311,6 +8300,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   }
   function stepPath(v, r, dt, target, acceleration = 2.2) {
     target = humpSpeed(v, target);
+    if (backingAt(r, r.s)) target = Math.min(target, 1.2);
     let q = sample(r, r.s),
       look = sample(r, r.s + 2.6);
     v.cornering = Math.abs(angle(look.a - q.a)) > 0.12;
@@ -8323,11 +8313,13 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     let gap = Infinity,
       pedGap = Infinity;
     let lookahead = Math.max(7, v.v * 1.4 + 3);
-    for (let d = 0.25; d <= lookahead; d += 0.25) {
+    // Edging around someone at walking pace, a driver may pass closer than at speed.
+    const edging = v.state === 'recover', berth = edging ? .1 : .3;
+    for (let d = 0.25; d <= (edging ? 2.5 : lookahead); d += 0.25) {
       let p = sample(r, r.s + d);
       if (
-        pedOverlap(v, p.x, p.z, p.a, 0.3, Math.min(1.35, d / Math.max(v.v, 1.8) / Math.max(settings.speed, 0.5))) ||
-        pedOverlap(v, p.x, p.z, p.a, 0.3)
+        pedOverlap(v, p.x, p.z, p.a, berth, Math.min(1.35, d / Math.max(v.v, 1.8) / Math.max(settings.speed, 0.5))) ||
+        pedOverlap(v, p.x, p.z, p.a, berth)
       ) {
         pedGap = d - 0.25;
         break;
@@ -8335,7 +8327,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     }
     for (let d = 0.35; d < lookahead; d += 0.35) {
       let p = sample(r, r.s + d);
-      if (occupied(v, p.x, p.z, p.a)) {
+      if (occupied(v, p.x, p.z, p.a, edging ? SCRAPE : .13)) {
         gap = d - 0.35;
         break;
       }
@@ -8350,10 +8342,10 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
         }
       }
     }
-    if (gap !== Infinity) target = Math.min(target, Math.sqrt(4 * Math.max(0, gap - 0.35)));
+    if (gap !== Infinity) target = Math.min(target, Math.sqrt(4 * Math.max(0, gap - (edging ? 0 : 0.35))));
     if (corridorGap !== Infinity) target = Math.min(target, Math.sqrt(3.5 * Math.max(0, corridorGap - 0.5)));
     if (pedGap !== Infinity) {
-      target = Math.min(target, pedStop(v, pedGap));
+      target = Math.min(target, edging ? Math.sqrt(6 * Math.max(0, pedGap - .3)) : pedStop(v, pedGap));
       yieldToPed(v, dt, target < 0.35 && v.v < 0.7);
     } else clearPed(v);
     v.v += C(target - v.v, -(pedGap !== Infinity ? 9 : 5.7) * dt, acceleration * dt);
@@ -8365,7 +8357,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       v.brake = true;
       return false;
     }
-    if (occupied(v, p.x, p.z, p.a, 0.1)) {
+    if (hemmedIn(v, p.x, p.z, p.a, edging ? SCRAPE : 0.1)) {
       v.v = 0;
       v.brake = true;
       v.wait += dt;
@@ -8414,6 +8406,29 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     if (route.stalled >= 3) route.reversing = true;
     return false;
   }
+  function steerToLane(v, lane, d) {
+    const off = lane - v.x, yaw = baseYaw(v), skew = angle(v.a - yaw);
+    if (Math.abs(off) < .005 && Math.abs(skew) < .005) return { x: lane, z: v.z + v.dir * d, a: yaw };
+    const wanted = v.dir * Math.asin(C(off * .5, -.45, .45));
+    const a = yaw + skew + C(angle(wanted - skew), -.34 * d, .34 * d);
+    return { x: v.x - Math.sin(a) * d, z: v.z - Math.cos(a) * d, a };
+  }
+  // Traffic that has locked up works itself loose: one driver backs up, squeezes past or gives way.
+  function recover(v) {
+    if (v.retire && v.route) return false;
+    if (!brain.shouldGiveWay(v, traffic, clock)) return false;
+    v.nextRecovery = clock + 1.2;
+    v.triedRecovery = true;
+    const berth = pedOverlap(v, v.x, v.z, v.a, .25) ? .12 : .25;
+    const route = brain.recoveryRoute(v, traffic, (x, z, a) =>
+      Math.abs(x) + ext(v, a).w < 6.35 && z > near - 1 && z < far + 1 && !occupied(v, x, z, a, berth, []));
+    if (!route) return false;
+    v.path = route;
+    v.state = 'recover';
+    v.stalled = 0;
+    clearPed(v);
+    return true;
+  }
   function jam() {
     if (blocker) return;
     let choices = traffic.filter((v) => v.type === 'bus' && !v.collector && !v.cashDelivery && !v.retire && !v.path && !v.route && v.state === 'cruise' && v.z > 16 && v.z < 96);
@@ -8461,6 +8476,8 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
         spawnTimer = 2.8;
       }
     }
+    brain.watch(traffic, dt);
+    const okadas = traffic.filter(v => v.extractionBike);
     for (const v of traffic) {
       if (v.extractionBike || v.collector || v.cinematicCash || v === umbrellaKeke || departureSignals.get(v)?.path) continue;
       v.cooldown = Math.max(0, v.cooldown - dt);
@@ -8494,8 +8511,18 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       if (v.path) {
         const clinicParking = v.state === 'clinic-parking';
         let entering = v.state === 'entering',
-          target = entering || clinicParking ? Math.min(2.5, Math.max(0.25, Math.sqrt(4 * (v.path.total - v.path.s)))) : 3;
+          // A manoeuvre that cannot go on is dropped, and planned again from here.
+          target = v.state === 'recover' ? 2.4 : entering || clinicParking ? Math.min(2.5, Math.max(0.25, Math.sqrt(4 * (v.path.total - v.path.s)))) : 3;
         const finished = v.state === 'pass' ? stepOvertake(v, dt) : stepPath(v, v.path, dt, target);
+        if (!finished && !v.path?.reversing && v.stalled > (v.state === 'recover' ? 1.5 : 4) && v.state !== 'clinic-parking') {
+          if (v.bay) v.bay.owner = null;
+          v.bay = null;
+          v.path = null;
+          v.pass = false;
+          v.nextRecovery = clock + (v.state === 'recover' ? .6 : 0);
+          v.state = 'cruise';
+          continue;
+        }
         if (finished) {
           v.path = null;
           v.pass = false;
@@ -8510,6 +8537,11 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
             v.dwell = rand(10, 25);
             v.v = 0;
             v.lightsOff = Math.random() < 0.65;
+          } else if (v.state === 'recover') {
+            v.state = 'cruise';
+            v.stalled = 0;
+            v.nextRecovery = clock + 1.5;
+            v.triedRecovery = false;
           } else {
             if (v.bay) v.bay.owner = null;
             v.bay = null;
@@ -8531,6 +8563,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
         clearPed(v);
         continue;
       }
+      if (v.state === 'cruise' && recover(v)) continue;
       if (v.state === 'cruise' &&
           (v.cashDelivery ? tryClinicPark(v) : !Number.isFinite(pedAhead(v)) && tryPark(v))) continue;
       let target = v.rate * (0.92 + 0.1 * Math.sin(clock * 0.6 + v.index)),
@@ -8546,6 +8579,17 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
         d -= E.l + O.l;
         if (d < gap) {
           gap = d;
+          lead = o;
+        }
+      }
+      // Leave room for whoever is about to cut across, rather than stopping only once they have.
+      for (const o of traffic) {
+        if (o === v || o.remove || o.extractionBike || !o.path || o.v < .15 || (o.z - v.z) * v.dir < 0 || Math.abs(o.z - v.z) > 14) continue;
+        for (let t = .5; t <= 2; t += .5) {
+          const at = brain.forecast(o, t), O = ext(o, at.a);
+          const d = (at.z - v.z) * v.dir - E.l - O.l;
+          if (Math.abs(at.x - v.x) > E.w + O.w + .1 || d >= gap) continue;
+          gap = Math.max(0, d);
           lead = o;
         }
       }
@@ -8580,7 +8624,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       }
       const gate = v.dir === 1 ? far : near;
       if (v.state === 'cruise' && lead && lead.v < .7 && leadGap < 8 && !v.retire &&
-          clock >= (v.nextPass ?? 0)) {
+          clock >= (v.nextPass ?? 0) && brain.isObstruction(lead, traffic)) {
         const end = v.z + v.dir * Math.max(5, leadGap + lead.length + v.length + 2);
         const rejoin = end + v.dir * 4.5;
         // A pass is allowed near the entrance if it finishes before the
@@ -8588,13 +8632,8 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
         if ((gate - rejoin) * v.dir > 1.5) {
           const approach = Math.min(5, Math.max(1.4, leadGap - .2));
           for (const x of [v.dir * 3.65, v.dir * 4.5, -v.lane, -v.dir * 3.4]) {
-            const overtake = path([
-              [v.x, v.z],
-              [x, v.z + v.dir * approach],
-              [x, end],
-              [v.lane, rejoin],
-            ], 2);
-            if (!safePedPath(v, overtake)) continue;
+            const overtake = swervePath(v, x, approach, (end - v.z) * v.dir, 4.5);
+            if (!overtake || !safePedPath(v, overtake) || !brain.roadClear(v, overtake, traffic, 3, .15)) continue;
             v.path = overtake;
             v.state = 'pass';
             break;
@@ -8606,6 +8645,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       const distanceToGate = (gate - v.z) * v.dir;
       const turnaroundBusy = distanceToGate < 16 &&
         traffic.some(other => other !== v && !other.remove && other.route?.turnaroundGate === gate);
+      v.queueing = turnaroundBusy;
       const remaining = turnaroundBusy ? Math.max(0, distanceToGate - 5) : Math.max(0, distanceToGate);
       if (distanceToGate < 10) target = Math.min(target, 2.6 + remaining * .12);
       if (turnaroundBusy) target = Math.min(target, Math.sqrt(3 * remaining));
@@ -8627,13 +8667,19 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       v.v += C(target - v.v, -(Number.isFinite(pg) ? 9 : 5.7) * dt, (v.type === 'bus' ? 1.5 : 3.2) * dt);
       let d = Math.min(Math.max(0, v.v) * dt, Math.max(0, gap - 0.8));
       d = Math.min(d, remaining);
-      let z = v.z + v.dir * d;
-      if (occupied(v, v.x, z, v.a, 0.1) || (cinematicCorridor && vehicleInCinematicCorridor(v, v.x, z, v.a, 0.35))) {
+      // Steer for the middle of the lane, or a little aside of it to let an okada through.
+      const room = brain.courtesy(v, okadas);
+      v.aside = (v.aside ?? 0) + C(room - (v.aside ?? 0), -.5 * dt, .5 * dt);
+      let { x, z, a } = steerToLane(v, v.lane + v.aside, d);
+      if (room && hemmedIn(v, x, z, a, 0.1)) { v.aside = v.x - v.lane; ({ x, z, a } = steerToLane(v, v.x, d)); }
+      if (hemmedIn(v, x, z, a, 0.1) || (cinematicCorridor && vehicleInCinematicCorridor(v, x, z, a, 0.35))) {
         d = 0;
         v.v = 0;
-        if (cinematicCorridor && vehicleInCinematicCorridor(v, v.x, z, v.a, 0.35)) corridorHold = true;
+        if (cinematicCorridor && vehicleInCinematicCorridor(v, x, z, a, 0.35)) corridorHold = true;
       } else {
+        v.x = x;
         v.z = z;
+        v.a = a;
         v.travel += d;
       }
       v.brake = corridorHold || v.v < 0.65 || target < old - 0.18 || (Number.isFinite(pg) && target < v.rate - 0.3);
@@ -9859,7 +9905,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     }
     return best;
   }
-  const cupidTraffic = createCupidTraffic(navigation, scale, sample, parkPath, baseYaw, pedClearance);
+  const cupidTraffic = createCupidTraffic(navigation, scale, sample, parkPath, baseYaw, pedClearance, { lane: laneOffset + 1.15 });
   function cupidSpawns(count) {
     const chosen = [];
     const worldPoint = (lx, lz) => ({ x: lx * scale, z: (entranceZ - lz) * scale });
@@ -10408,7 +10454,8 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     if (vehicle.path) {
       const finished = stepPath(vehicle, vehicle.path, dt, Math.min(vehicle.rate, 2.2, Math.sqrt(3 * (vehicle.path.total - vehicle.path.s))));
       vehicle.blockedFor = vehicle.v < 0.05 ? (vehicle.blockedFor ?? 0) + dt : 0;
-      if (finished || vehicle.blockedFor > 0.6) vehicle.path = null;
+      // Never give up halfway over the road: wait for the gap, then look for another way off it.
+      if (finished || vehicle.blockedFor > (Math.abs(vehicle.x) < 3.4 ? 2 : 0.6)) vehicle.path = null;
       return;
     }
 
@@ -10418,6 +10465,12 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     if (vehicle.planDelay > 0) return;
     vehicle.planDelay = 0.3;
     vehicle.blockedFor = 0;
+    if (Math.abs(vehicle.x) < 3.4) {
+      vehicle.planDelay = 0.6;
+      vehicle.path = brain.curbRoute(vehicle, collectionCurbOffset, traffic, (x, z, a) =>
+        Math.abs(x) + ext(vehicle, a).w < 6.35 && z > 6 && z < 147 && !occupied(vehicle, x, z, a, .08, []));
+      if (vehicle.path) return;
+    }
     const heading = direction > 0 ? PI : 0;
     const turning = Math.abs(angle(heading - vehicle.a)) > PI / 2;
     const side = Math.sign(vehicle.x) || 1;
@@ -10440,7 +10493,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
         const x = lane * collectionCurbOffset;
         if (Math.hypot(x - vehicle.x, z - vehicle.z) < 1.25) continue;
         const route = collectionVehiclePath(vehicle, x, z, heading);
-        if (!freePath(vehicle, route)) continue;
+        if (!freePath(vehicle, route) || !brain.roadClear(vehicle, route, traffic)) continue;
         vehicle.path = route;
         return;
       }
@@ -10723,12 +10776,20 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       if (vehicle.v >= .12 && (!reduced || player.ride !== vehicle)) departureSignals.delete(vehicle);
     }
   }
+  const guardTracks = new WeakMap();
   function advanceTraffic(dt, actor, guards = [], allowJams = false, reduced = false, cinematic = false) {
     // Let normal traffic move during the entrance without consuming the initial grace period.
     if (!allowJams || reduced) nextJam = clock + dt + firstJamDelay;
     pedestrians.length = 0;
     for (const guard of guards) {
-      if (guard.model?.visible) pedestrians.push({ ...navigation.local(guard.model.position), vx: 0, vz: 0 });
+      if (!guard.model?.visible) continue;
+      const at = navigation.local(guard.model.position), was = guardTracks.get(guard);
+      // Drivers see which way a CUPID is walking, so they slow for one stepping out and not for one leaving.
+      const vx = was && dt > 0 ? C((at.x - was.x) / dt, -2, 2) : 0, vz = was && dt > 0 ? C((at.z - was.z) / dt, -2, 2) : 0;
+      const ease = 1 - Math.exp(-6 * dt);
+      const track = { ...at, vx: (was?.vx ?? 0) + (vx - (was?.vx ?? 0)) * ease, vz: (was?.vz ?? 0) + (vz - (was?.vz ?? 0)) * ease };
+      guardTracks.set(guard, track);
+      pedestrians.push({ ...track });
     }
     if (actor) {
       pedestrians.push(player);
@@ -11367,6 +11428,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     collectionVehicleType,
     carriesGoldenBalls: vehicle => vehicle === collectionVehicle,
     steerCupid: cupidTraffic.steer,
+    cupidPace: cupidTraffic.pace,
     cupidSpawns,
     patrolInsideGate,
     vehicleCount,

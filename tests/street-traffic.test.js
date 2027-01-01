@@ -1,6 +1,10 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+// The driving code calls on the shared traffic modules, so its fixtures run the real ones.
+const roadModules = Promise.all([
+  import('../public/episode-one/traffic-brain.js'), import('../public/episode-one/route-planner.js'),
+]).then(([brain, planner]) => ({ ...brain, ...planner }));
 
 test('vehicle count is removed from the persistent HUD while street.vehicleCount and the expanded map directory retain live vehicles', () => {
   const markup = fs.readFileSync('app/one/EpisodeExperience.tsx', 'utf8');
@@ -117,7 +121,8 @@ test('collection vehicle plans around traffic and turns without jumping position
       Object.assign(v, sample(route, route.s), { v: speed });
       return route.s >= route.total;
     }
-    const collectionCurbOffset = 4.35;
+    const collectionCurbOffset = 4.35, traffic = [];
+    const brain = { roadClear: () => true, curbRoute: () => null };
     const departureSignals = new Map();
     return followWithCollectionVehicle;
   `);
@@ -431,7 +436,9 @@ test('roof knock departure can back out and take a side lane when the nose is bo
 test('a roof knock moves a boxed-in collector using the real route and collision steps', async () => {
   const { createRoofKnock, ROOF_DEPARTURE_DELAY } = await import('../public/episode-one/roof-knock.js');
   const source = fs.readFileSync('public/episode-one/igun-street.js', 'utf8');
-  const fixture = new Function(`
+  const road = await roadModules;
+  const fixture = new Function('road', `
+    const { backingAt, SCRAPE } = road;
     const PI = Math.PI, laneOffset = 1.38, collectionCurbOffset = 4.35;
     const C = (value, min, max) => Math.max(min, Math.min(max, value));
     const angle = value => Math.atan2(Math.sin(value), Math.cos(value));
@@ -453,7 +460,7 @@ test('a roof knock moves a boxed-in collector using the real route and collision
     const traffic = [bus, { ...bus, z: 27 }, { ...bus, z: 14.5 }];
     return { bus, signalVehicleDeparture, updateDepartureSignals };
   `);
-  const { bus, signalVehicleDeparture, updateDepartureSignals } = fixture();
+  const { bus, signalVehicleDeparture, updateDepartureSignals } = fixture(road);
   const knock = createRoofKnock();
   knock.press(bus, 0);
   if (knock.press(bus, 120)) signalVehicleDeparture(bus, ROOF_DEPARTURE_DELAY);
@@ -464,9 +471,11 @@ test('a roof knock moves a boxed-in collector using the real route and collision
   assert.equal(bus.heldForPickup, false);
 });
 
-test('a far-end queue turns one vehicle at a time and feeds vehicles back into the street', () => {
+test('a far-end queue turns one vehicle at a time and feeds vehicles back into the street', async () => {
+  const road = await roadModules;
   const source = fs.readFileSync('public/episode-one/igun-street.js', 'utf8');
-  const simulate = new Function('nearEntrance', `
+  const simulate = new Function('road', 'nearEntrance', `
+    const { createTrafficBrain, backingAt, SCRAPE } = road;
     const PI = Math.PI, laneOffset = 1.38, near = -.9, far = 128;
     let clock = 0, turns = 0;
     const C = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
@@ -495,6 +504,8 @@ test('a far-end queue turns one vehicle at a time and feeds vehicles back into t
     ${source.slice(source.indexOf('  function stepOvertake('), source.indexOf('  function jam('))}
     ${source.slice(source.indexOf('  function update(dt) {', source.indexOf('  function jam()')),
       source.indexOf('  function lights()'))}
+    ${source.slice(source.indexOf('  function steerToLane('), source.indexOf('  function jam() {'))}
+    const brain = createTrafficBrain({ sample, baseYaw });
     const fleet = (nearEntrance ? [8, 16.4] : [127, 120, 113]).map((z, index) => ({
       type: 'bus', width: 2.19, length: 4.9, x: laneOffset, lane: laneOffset,
       dir: 1, a: PI, z, v: 2.2, rate: 3.5, index, travel: 0, nextPark: 100, state: 'cruise',
@@ -509,9 +520,9 @@ test('a far-end queue turns one vehicle at a time and feeds vehicles back into t
     }
     return { simultaneousTurns, fleet, active: traffic.length, passedOnSide };
   `);
-  const result = simulate();
+  const result = simulate(road);
   assert.equal(result.simultaneousTurns, 1);
   assert.equal(result.active, 3);
   assert.ok(result.fleet.every(vehicle => vehicle.dir === -1 && vehicle.z < 115));
-  assert.ok(simulate(true).passedOnSide, 'a pedestrian forecast does not block a safe pass near the entrance');
+  assert.ok(simulate(road, true).passedOnSide, 'a pedestrian forecast does not block a safe pass near the entrance');
 });

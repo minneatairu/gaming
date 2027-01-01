@@ -1,6 +1,11 @@
-// Predict the lanes and turning paths drivers need over the next two seconds.
-export function createCupidTraffic(navigation, scale, sample, parkPath, baseYaw, clearance) {
+// Road sense for the CUPIDs. They predict the lanes and turning paths drivers need over the next two
+// seconds, wait at the roadside, and cross once every driver still has room to stop for them.
+const PATIENCE = 2.4;       // Seconds at the roadside before stepping out in front of traffic that can stop.
+const BRAKING = 2.6;        // How hard a driver is trusted to brake, in m/s².
+export function createCupidTraffic(navigation, scale, sample, parkPath, baseYaw, clearance, { lane = Infinity } = {}) {
   const paths = [];
+  const minds = new WeakMap();
+  const inRoad = x => Math.abs(x) < lane;
   function predict(traffic, time = 0, departurePath = () => null) {
     paths.length = 0;
     for (const v of traffic) {
@@ -10,7 +15,8 @@ export function createCupidTraffic(navigation, scale, sample, parkPath, baseYaw,
       const pullingOut = v.state === 'parked';
       const path = departure || v.route || v.path || (pullingOut && parkPath(v, v.lane, v.z + v.dir * 11, baseYaw(v)));
       // Include stopped drivers so a CUPID blocking them still moves aside.
-      const distance = pullingOut ? path.total : Math.max(10, v.v * 2.2 + 2);
+      // Nobody need wait for a driver who is standing still, beyond the space right in front of it.
+      const distance = pullingOut ? path.total : v.v < .3 && !honking ? 4 : Math.max(5, v.v * 2.2 + 2);
       const points = [];
       for (let d = 0; d <= distance; d += 1) {
         points.push(path ? sample(path, Math.min(path.total, path.s + d)) :
@@ -36,9 +42,37 @@ export function createCupidTraffic(navigation, scale, sample, parkPath, baseYaw,
     return nearest;
   }
 
+  // Can everyone heading this way still stop before reaching a CUPID at `position`?
+  function canStepOut(position) {
+    const { x, z } = navigation.local(position);
+    for (const { v, points } of paths) {
+      if (Math.abs(x - v.x) > 25 || Math.abs(z - v.z) > 25) continue;
+      const room = v.v * v.v / (2 * BRAKING) + v.v * .5 + 1.6;
+      for (let d = 0; d < points.length && d <= room; d++) {
+        const p = points[d];
+        // Look over the whole near side, not just the first step off the curb.
+        for (const ahead of [0, .8, 1.6]) if (clearance(v, p.x, p.z, p.a, x - Math.sign(x) * ahead, z) < .3) return false;
+      }
+    }
+    return true;
+  }
   const honkingPath = entry => entry.honking;
   const movingPath = entry => entry.v.v > .7;
-  function steer(old, next, dt) {
+  /** Brisk across the road, at their own pace everywhere else. */
+  function pace(position) {
+    const { x, z } = navigation.local(position);
+    return inRoad(x) && z > 0 ? 1.7 : 1;
+  }
+  function steer(old, next, dt, walker = null) {
+    const mind = walker && (minds.get(walker) ?? minds.set(walker, { waited: 0, crossing: false }).get(walker));
+    if (mind?.crossing) {
+      const at = navigation.local(next);
+      if (inRoad(at.x)) mind.crossing = 'road';
+      if (!inRoad(at.x) && mind.crossing === 'road') mind.crossing = false;
+      // Having stepped out they keep going: drivers expect it, and stopping halfway is what blocks a road.
+      else if (gap(next, entry => entry.v.v > .3) > -.05 || canStepOut(next)) return false;
+      else mind.crossing = false;
+    }
     const respondingToHorn = gap(old, honkingPath) < 1;
     // When hemmed in by stopped traffic, clear the driver who honked first.
     // Other moving vehicles still constrain the escape direction.
@@ -48,7 +82,15 @@ export function createCupidTraffic(navigation, scale, sample, parkPath, baseYaw,
     const current = steeringGap(old);
     const clearanceTarget = respondingToHorn ? 1 : .65;
     if (current >= clearanceTarget) {
-      if (steeringGap(next) >= clearanceTarget) return false;
+      if (steeringGap(next) >= clearanceTarget) {
+        if (mind) mind.waited = Math.max(0, mind.waited - dt);
+        return false;
+      }
+      if (mind && !respondingToHorn && (mind.waited += dt) > PATIENCE && canStepOut(next)) {
+        mind.waited = 0;
+        mind.crossing = 'curb';
+        return false;
+      }
       // Wait at the edge until the approaching vehicle has passed.
       next.x = old.x;
       next.z = old.z;
@@ -79,7 +121,8 @@ export function createCupidTraffic(navigation, scale, sample, parkPath, baseYaw,
     if (!choice) return false;
     next.x = choice.x;
     next.z = choice.z;
+    if (mind) mind.waited = 0;
     return respondingToHorn ? 'horn' : 'traffic';
   }
-  return { predict, steer };
+  return { predict, steer, pace };
 }

@@ -609,7 +609,7 @@ test('Cupids stay strictly on street ground (never climbing onto cars) while sti
   const episodeSource = fs.readFileSync('public/episode-one.js', 'utf8');
   assert.match(episodeSource, /street\.cupidSpawns\(numGuards\)/);
   assert.match(episodeSource, /street\.patrolInsideGate\(/);
-  assert.match(episodeSource, /street\.steerCupid\(old,\s*p,\s*stepDelta\)/);
+  assert.match(episodeSource, /street\.steerCupid\(old,\s*p,\s*stepDelta,/);
   assert.doesNotMatch(episodeSource, /cupidVehicleHop|vehicleHopHeight/);
 });
 

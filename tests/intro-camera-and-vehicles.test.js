@@ -195,6 +195,7 @@ test('following collector vehicles start ahead of Venus inside Igùn Street clea
       Object.assign(v, sample(route, route.s), { v: speed });
       return route.s >= route.total;
     }
+    const brain = { roadClear: () => true, curbRoute: () => null };
     return followWithCollectionVehicle;
   `)(collectionVehicle, player, clamp, Math.PI, angle);
 

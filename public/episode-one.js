@@ -27,7 +27,7 @@ import { publishRestitutionPaPose } from '/episode-one/restitution-pa-audio.js?v
 import { createDancePanel } from '/episode-one/dance-panel.js?v=dance-panel-v6';
 import { createHomeWorld } from '/episode-one/home-world.js?v=dance-panel-v6';
 import { createStarField } from '/episode-one/star-field.js?v=stars-v2';
-import { createIgunStreet } from '/episode-one/igun-street.js?v=dance-panel-v6';
+import { createIgunStreet } from '/episode-one/igun-street.js?v=traffic-brain-v1';
 import { createPowerReaction } from '/episode-one/power-reactions.js?v=no-generators-v1';
 import { attachMinimapCartography, computeWaypointEdgeIndicator } from '/episode-one/minimap-cartography.js?v=expanded-spaces-v1';
 import { createTacticalMap } from '/episode-one/tactical-map.js?v=bronze-circles-v1';
@@ -2748,7 +2748,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
                 const watching = !busy && this.reaction?.hold > 0;
 
                 this.trafficYieldSeconds = Math.max(0, (this.trafficYieldSeconds ?? 0) - delta);
-                if (this.walkAction) this.walkAction.paused = Boolean(this.holdingPosition || viewerIdle || watching || this.trafficYieldSeconds > 0);
+                if (this.walkAction) this.walkAction.paused = Boolean(this.holdingPosition || viewerIdle || watching || (this.trafficYieldSeconds > 0 && !this.sidestepping));
                 if (viewerIdle || watching || this.trafficYieldSeconds > 0) {
                     this.navAgent?.requestMoveVelocity({ x: 0, y: 0, z: 0 });
                     this.navRequestedTarget = null;
@@ -2777,7 +2777,9 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
                 if (!this.encirclementManaged && this.navAgent) {
                     if (this.state === 'walking') {
                         const yieldTarget = this.passiveYieldTarget;
-                        this.currentWalkSpeed = yieldTarget ? this.walkSpeed * 1.45 : this.walkSpeed;
+                        // Nobody dawdles in the road: across it they step out briskly.
+                        this.currentWalkSpeed = Math.max(yieldTarget ? this.walkSpeed * 1.45 : this.walkSpeed,
+                            this.walkSpeed * (street.cupidPace?.(this.model.position) ?? 1));
                         this.navAgent.updateParameters({
                             maxSpeed: Math.max(0.1, this.currentWalkSpeed),
                             radius: Math.min(NAV_CROWD_MAX_RADIUS, this.radius + 1.5),
@@ -2824,7 +2826,8 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
                     }
                 }
 
-                this.currentWalkSpeed = this.passiveYieldTarget ? this.walkSpeed * 1.45 : this.walkSpeed;
+                this.currentWalkSpeed = Math.max(this.passiveYieldTarget ? this.walkSpeed * 1.45 : this.walkSpeed,
+                    this.walkSpeed * (street.cupidPace?.(this.model.position) ?? 1));
                 const walkingAnimationTimeScale = Math.max(
                     0.8,
                     (this.currentWalkSpeed / WALK_SPEED) * this.gaitCadence
@@ -5664,10 +5667,13 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
                 if (!guard.model?.visible || !guard.hasLanded || guard.handoffMotion) continue;
                 const p = guard.model.position, old = guard.previousPosition;
                 const stepDelta = Math.min(delta, 0.1);
-                const trafficResponse = street.steerCupid(old, p, stepDelta);
+                // Encircling CUPIDs hold their places in the ring; only the walkers weigh up when to cross.
+                const trafficResponse = street.steerCupid(old, p, stepDelta, guard.encirclementManaged ? null : guard);
+                guard.sidestepping = Boolean(trafficResponse) && Math.hypot(p.x - old.x, p.z - old.z) > stepDelta * .1;
                 if (trafficResponse) {
-                    if (trafficResponse === 'horn') guard.trafficYieldSeconds = 3.5;
-                    else if (trafficResponse === 'traffic') guard.trafficYieldSeconds = 1.1;
+                    // Long enough to let the vehicle by, short enough not to be left standing in its way.
+                    if (trafficResponse === 'horn') guard.trafficYieldSeconds = 1.4;
+                    else if (trafficResponse === 'traffic') guard.trafficYieldSeconds = .4;
                     guard.detour = null;
                     if (guard.navAgent) {
                         guard.navAgent.teleport(p);
