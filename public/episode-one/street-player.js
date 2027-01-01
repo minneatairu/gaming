@@ -152,7 +152,18 @@ export function createStreetPlayer({
     vehicleSwing = 0,
     vehicleSwingTarget = 0,
     vehicleBoomCap = 1;
+  // Near straight up and straight down are the only stops. Sideways there are none.
+  const LOOK = { third: [-0.6, 1.2], shoulder: [-0.6, 1] };
+  const TURN = 0.009, TILT = 0.006; // Radians for each pixel dragged.
+  const GLIDE_DECAY = 12, HANDS_OFF = 0.6;
+  let sinceDrag = Infinity, glideTurn = 0, glideTilt = 0;
+  // Backed against a wall, the view eases round to a clear angle. Null takes the first one at once.
+  let wallTurn = null, wallTilt = 0;
   function resetCameraBoom() {
+    wallTurn = null;
+    wallTilt = 0;
+    glideTurn = glideTilt = 0;
+    sinceDrag = Infinity;
     cameraBoom = 1;
     cameraOrbit = 0;
     cameraLift = 0;
@@ -174,14 +185,25 @@ export function createStreetPlayer({
     perspective = mode;
     recenter();
   }
-  function drag(dx, dy) {
+  function turnView(turn, tilt) {
     const preset = presets[perspective];
-    if (perspective === 'third') orbitYaw = angle(orbitYaw - dx * 0.006);
-    else player.a = angle(player.a - dx * 0.006);
-    preset.elevation = C(
-      preset.elevation + dy * 0.005,
-      ...(perspective === 'shoulder' ? [-0.28, 0.65] : [-0.12, 0.95]),
-    );
+    // Carry on from the angle on screen, including any the camera borrowed to keep her in view.
+    const by = (wallTurn ?? 0) + vehicleSwing + turn;
+    if (perspective === 'third') orbitYaw = angle(orbitYaw + by);
+    else player.a = angle(player.a + by);
+    preset.elevation = C(preset.elevation + wallTilt + vehicleLift + tilt, ...LOOK[perspective]);
+    if (wallTurn) wallTurn = 0;
+    wallTilt = vehicleLift = vehicleSwing = vehicleSwingTarget = 0;
+    sinceDrag = 0;
+  }
+  function drag(dx, dy) {
+    glideTurn = glideTilt = 0;
+    if (dx || dy) turnView(-dx * TURN, dy * TILT);
+  }
+  // Let go while still moving, the view glides briefly to a stop. Speeds are in pixels a second.
+  function flick(speedX, speedY) {
+    glideTurn = -speedX * TURN;
+    glideTilt = speedY * TILT;
   }
   function zoom(delta) {
     const preset = presets[perspective];
@@ -2347,7 +2369,13 @@ export function createStreetPlayer({
   }
 
   function buildCameraView(focus, viewYaw, elevation, distance, shoulder, castBoxes, minimum) {
-    const e = C(elevation, -.28, 1.34);
+    const e = C(elevation, LOOK.third[0], 1.34);
+    // Looking up from low down, slide in closer instead of going through the ground she stands on.
+    if (e < 0) {
+      const floor = player.y + humpHeight(player.x, player.z) + stepSmoothOffset + cameraRadius * 1.05;
+      distance = Math.min(distance, Math.max(0.1, focus[1] - floor) / Math.sin(-e));
+      minimum = Math.min(minimum, distance);
+    }
     const back = Math.cos(e) * distance;
     const end = [
       focus[0] - Math.sin(viewYaw) * back + Math.cos(viewYaw) * shoulder,
@@ -2366,28 +2394,48 @@ export function createStreetPlayer({
     };
   }
 
-  function resolveCamera(castBoxes, h) {
+  // dt is null to read the settled view without moving the camera along.
+  function resolveCamera(castBoxes, h, dt = null) {
     const { distance, elevation } = presets[perspective];
     const p = player;
     const zoomFocus = perspective === 'third' ? 0.59 + 0.22 * C((thirdBaseDistance - distance) / (5 * cameraScale), 0, 1) : 0.76;
-    const focus = [p.x, p.y + humpHeight(p.x, p.z) + stepSmoothOffset + h * zoomFocus, p.z];
+    const pitch = C(elevation, LOOK.third[0], 1.34);
+    // The view centres low on her. As the camera drops it lifts to her chest, so it clears the ground.
+    const low = C((.05 - pitch) / .4, 0, 1);
+    const focusHeight = h * (zoomFocus + Math.max(0, 1.9 - zoomFocus) * low * low * (3 - 2 * low));
+    const focus = [p.x, p.y + humpHeight(p.x, p.z) + stepSmoothOffset + focusHeight, p.z];
     const side = perspective === 'shoulder' ? .92 * cameraScale : 0;
     const yaw = perspective === 'third' ? orbitYaw : p.a;
-    const pitch = C(elevation, -.28, 1.34);
     const minimum = Math.min(distance, Math.max(h * 1.35, 1.4 * cameraScale));
     const candidate = (viewYaw, e, shoulder) =>
       buildCameraView(focus, viewYaw, e, distance, shoulder, castBoxes, minimum);
-    let view = candidate(yaw, pitch, side);
-    // Try a shallower or sideways view before shortening the boom into her body.
-    // The fallback changes the rendered angle only; input still uses orbitYaw.
-    if (view.boom * distance < minimum) {
-      for (const offset of [0, .65, -.65, 1.2, -1.2, Math.PI]) {
-        const alternate = candidate(yaw + offset, .15, 0);
-        if (alternate.boom > view.boom + .04) view = alternate;
-        if (view.boom * distance >= minimum) break;
+    const straight = candidate(yaw, pitch, side);
+    const reach = view => view.boom * view.distance;
+    let best = straight, turn = 0, tilt = 0;
+    // With no room behind her, look for the nearest clear angle before shortening the boom into
+    // her body. It changes the rendered angle only; steering still uses orbitYaw.
+    if (reach(straight) < straight.minimum) {
+      const lean = wallTurn < 0 ? -1 : 1;
+      search: for (const offset of [0, .35, .7, 1.05, 1.4, 1.8, 2.3, Math.PI]) {
+        for (const way of offset && offset < 3 ? [lean, -lean] : [1]) for (const e of [pitch, .15]) {
+          const alternate = candidate(yaw + offset * way, e, 0);
+          if (reach(alternate) <= reach(best) + .04 * distance) continue;
+          best = alternate; turn = offset * way; tilt = e - pitch;
+          if (reach(best) >= best.minimum) break search;
+        }
       }
     }
-    return view;
+    if (dt === null || wallTurn === null) {
+      if (dt !== null) { wallTurn = turn; wallTilt = tilt; }
+      return best;
+    }
+    const ease = 1 - Math.exp(-(turn || tilt ? 6 : 2.8) * dt);
+    wallTurn += (turn - wallTurn) * ease;
+    wallTilt += (tilt - wallTilt) * ease;
+    if (!turn && Math.abs(wallTurn) < 1e-4) wallTurn = 0;
+    if (!tilt && Math.abs(wallTilt) < 1e-4) wallTilt = 0;
+    if (!wallTurn && !wallTilt) return straight;
+    return candidate(yaw + wallTurn, pitch + wallTilt, turn ? 0 : side);
   }
   function cameraFrame(view, boom) {
     const pos = view.focus.map((value, i) => value + (view.end[i] - value) * boom);
@@ -2400,7 +2448,15 @@ export function createStreetPlayer({
   }
   function camera(dt, castBoxes = []) {
     const stepDt = Math.max(0, dt);
-    const baseView = resolveCamera(castBoxes, height);
+    sinceDrag += stepDt;
+    if (glideTurn || glideTilt) {
+      const travel = (1 - Math.exp(-GLIDE_DECAY * stepDt)) / GLIDE_DECAY, left = Math.exp(-GLIDE_DECAY * stepDt);
+      turnView(glideTurn * travel, glideTilt * travel);
+      glideTurn *= left;
+      glideTilt *= left;
+      if (Math.hypot(glideTurn, glideTilt) < 0.02) glideTurn = glideTilt = 0;
+    }
+    const baseView = resolveCamera(castBoxes, height, stepDt);
     cameraOrbit = 0;
     const baseEnd = baseView.focus.map((value, i) => value + (baseView.end[i] - value) * baseView.boom);
     const baseBlock = vehicleCameraObstruction(baseView.focus, baseEnd);
@@ -2416,7 +2472,8 @@ export function createStreetPlayer({
     let targetLift = 0;
     let targetSwing = 0;
     const minPullBoom = view => Math.min(0.95, Math.max(0.26, (view.minimum * 0.55) / Math.max(0.01, view.distance)));
-    if (persistentBlock) {
+    // While the player is turning the view, never turn it for them: only pull in.
+    if (persistentBlock && sinceDrag > HANDS_OFF) {
       const baseElevation = -baseView.pitch;
       let bestLift = 0;
       let liftClears = false;
@@ -2524,6 +2581,7 @@ export function createStreetPlayer({
     camera,
     cameraPose,
     drag,
+    flick,
     zoom,
     setCameraDistance,
     recenter,

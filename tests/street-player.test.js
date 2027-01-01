@@ -52,8 +52,8 @@ test('diagonals are normalized, sprint increases speed, walls allow sliding', ()
 
 test('orbit is independent, shoulder steering turns the actor and backing up is slower', () => {
   const m = fixture();
-  m.drag(-275, 0);
-  close(m.camera(0.025).yaw, 1.65);
+  m.drag(-200, 0);
+  close(m.camera(0.025).yaw, 1.8);
   close(m.player.a, 0);
   m.recenter();
   close(m.camera(0.025).yaw, 0);
@@ -276,9 +276,11 @@ test('passing vehicles keep the camera steady while solid walls limit the boom',
   assert.ok(restored.distance > wallView.distance && restored.distance < framing.distance);
   assert.equal(restored.yaw, framing.yaw);
 
-  // A blocked orbit can borrow a clear angle instead of pushing the camera into the wall.
+  // A blocked orbit eases round to a clear angle instead of pushing the camera into the wall.
   const tightWall = [-20, 0, -0.5, 20, 20, -0.1];
-  const tightView = motion.camera(0.025, [tightWall]);
+  let tightView = motion.camera(0.025, [tightWall]);
+  assert.ok(tightView.z > -.1 && Math.abs(tightView.yaw - framing.yaw) < .5, 'it does not jump to the new angle');
+  for (let i = 0; i < 60; i++) tightView = motion.camera(0.025, [tightWall]);
   assert.ok(tightView.z > -.1 && tightView.distance >= 1.39);
 });
 
@@ -1147,4 +1149,58 @@ test('stopping never slides her off a roof, and walls or pushes add no speed', (
   const pushed = fixture();
   pushed.step(.025, new Set(), false, 1.7, (p) => { p.x += .1; });
   assert.equal(advance(pushed, 1).distance, 0, 'she does not drift after being pushed');
+});
+
+test('the view tilts from well below level to almost overhead without going through the ground', () => {
+  const motion = fixture([], { worldScale: 16 });
+  motion.setActorHeight(11 / 16);
+  motion.drag(0, 5000);
+  const above = motion.camera(0.025);
+  assert.ok(above.pitch < -1.15 && above.pitch > -Math.PI / 2, 'nearly straight down');
+  let before = above, nearest = Infinity;
+  for (let i = 0; i < 400; i++) {
+    motion.drag(0, -1);
+    const view = motion.camera(0.025);
+    assert.ok(Math.hypot(view.x - before.x, view.y - before.y, view.z - before.z) < 0.12, 'it moves smoothly all the way down');
+    assert.ok(view.y > 0.1, 'above the ground');
+    nearest = Math.min(nearest, view.distance);
+    before = view;
+  }
+  close(before.pitch, 0.6);
+  assert.equal(before.tight, 0);
+  assert.ok(nearest > 1.8 && nearest < 2.6, `closer, but clear of her body (${nearest})`);
+});
+
+test('a moving release glides to a stop the same way at any frame rate, and a new drag takes over', () => {
+  const glide = fps => {
+    const motion = fixture();
+    motion.flick(-600, 0);
+    for (let i = 0; i < fps; i++) motion.camera(1 / fps);
+    return motion.camera(0).yaw;
+  };
+  assert.ok(glide(60) > 0.3 && glide(60) < 0.6);
+  assert.ok(Math.abs(glide(30) - glide(144)) < 0.01);
+  const motion = fixture();
+  motion.flick(-600, 0);
+  motion.camera(0.025);
+  motion.drag(0, 0);
+  const held = motion.camera(0.025).yaw;
+  for (let i = 0; i < 20; i++) motion.camera(0.025);
+  close(motion.camera(0.025).yaw, held);
+});
+
+test('a blocking vehicle never turns the view while the player is turning it, and a drag starts from what is on screen', () => {
+  const bus = { type: 'bus', x: 0, z: -2.6, a: 0, width: 1.86, length: 4.15, roofHeight: 9, v: 0 };
+  const motion = fixture([bus]);
+  let yaw = 0;
+  for (let i = 0; i < 60; i++) {
+    motion.drag(i % 2 ? 1 : -1, 0);
+    yaw += (i % 2 ? -1 : 1) * 0.009;
+    close(motion.camera(0.025).yaw, yaw);
+  }
+  let view;
+  for (let i = 0; i < 150; i++) view = motion.camera(0.025);
+  assert.ok(Math.abs(view.yaw) > 0.3, 'hands off, it finds a clear side');
+  motion.drag(-10, 0);
+  assert.ok(Math.abs(motion.camera(0.025).yaw - view.yaw - 0.09) < 0.01, 'no jump back when the drag begins');
 });
