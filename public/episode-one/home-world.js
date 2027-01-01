@@ -7,6 +7,7 @@
 // her movement, clothes and camera. Only one of the two places is ever drawn.
 import { createHomeSounds, nearestFew } from './home-sounds.js?v=soft-paws-v1';
 import { createWalkFootsteps } from './walk-footsteps.js?v=vehicle-damage-v1';
+import { createExitSign } from './exit-sign.js?v=exit-v1';
 import { createGaze, createHeadTurn, LEOPARD_SHARES } from './home-gaze.js?v=home-leopard-v1';
 
 export const HOME = { x: 600, z: 0, reach: 24 };
@@ -35,18 +36,23 @@ export const WALKERS = [
   { color: YELLOW, pace: 0.9, turn: 6, route: [[-82, -12], [-52, -66], [6, -54], [-12, -8]] },
   { color: YELLOW, pace: 1.08, turn: 6.25, route: [[82, -12], [52, -66], [-6, -54], [12, -8]] },
 ];
-// The other society members, leopards too, talking in a loose ring a short walk from the door: [x, z] from its middle,
+const ARRIVAL = 6.6; // Metres from the way out to where she steps in.
+/** A place `ahead` of her as she steps in, and `aside` to her right. */
+function before(ahead, aside) {
+  const { yaw } = HOME_VIEW, s = Math.sin(yaw), c = Math.cos(yaw);
+  return { x: HOME.x + ahead * s + aside * c, z: HOME.z + ARRIVAL + ahead * c - aside * s };
+}
+// The other society members, leopards too, talking in a loose ring beyond the guards: [x, z] from its middle,
 // how far each looks away from that middle, and how fast she idles.
-const GATHERING = { x: HOME.x + 4.9, z: CENTRE_Z + 0.4 };
+const GATHERING = before(6.8, 5.2);
 export const MEMBERS = [
   { spot: [-1.95, -0.5], glance: 0.25, pace: 0.92 },
   { spot: [0.4, -1.95], glance: -0.3, pace: 1.06 },
   { spot: [2, 0.45], glance: 0.2, pace: 0.86 },
   { spot: [-0.35, 1.95], glance: -0.15, pace: 1 },
 ].map(({ spot: [x, z], ...rest }) => ({ ...rest, room: 2.9, x: GATHERING.x + x, z: GATHERING.z + z, heading: Math.atan2(-x, -z) + rest.glance }));
-// Calabar's two standing guards, one each side of the way out, turned a little towards it.
-export const GUARDS = [-1, 1].map(side => ({ room: 2.6, x: HOME.x + side * 1.95, z: HOME.z + 0.5, heading: -side * 0.15 }));
-const ARRIVAL = 6.6; // Metres from the door to where she steps in: far enough that the view behind her is clear of the guards.
+// Calabar's two standing guards, ahead of her on either side as she steps in, and turned to meet her.
+export const GUARDS = [-1, 1].map(side => ({ room: 2.6, ...before(3.6, side * 2.15), heading: HOME_VIEW.yaw + Math.PI + side * 0.3 }));
 const STRIDE = 12 * UNIT; // Metres a second a leopard covers at its clip's own pace.
 const WALKER_HEIGHT = 1.9, WALKER_RADIUS = 0.72;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -148,30 +154,18 @@ float checker(vec2 cell) {
 const DOORWAY_VERTEX = `varying vec3 at; varying vec2 vUv;
 void main() { vec4 p = modelMatrix * vec4(position, 1.0); at = p.xyz; vUv = uv; gl_Position = projectionMatrix * viewMatrix * p; }`;
 const DOORWAY_FRAGMENT = `varying vec3 at; varying vec2 vUv;
-uniform vec3 origin; uniform vec3 into; uniform float tile; uniform float night; uniform float haze;${CHECKER}
+uniform vec3 origin; uniform float tile; uniform float haze;${CHECKER}
 void main() {
   vec3 ray = normalize(at - cameraPosition);
-  vec3 color = mix(vec3(1.0), vec3(0.012, 0.014, 0.03), night);
+  vec3 color = vec3(1.0);
   if (ray.y < -0.0005) {
     float t = (origin.y - at.y) / ray.y;
     vec2 cell = (at.xz + ray.xz * t - origin.xz) / tile;
     float check = checker(cell);
-    float fog = mix(1.0 - exp(-t * t * haze * haze), 1.0 - exp(-t / (tile * 7.0)), night);
-    vec3 floorColor = mix(vec3(check), mix(vec3(0.02), vec3(0.3, 0.2, 0.11), check), night);
-    color = mix(floorColor, color, fog);
+    float fog = 1.0 - exp(-t * t * haze * haze);
+    color = mix(vec3(check), color, fog);
   }
-  // The street's lamps, far off down the road.
-  vec2 look = vec2(atan(dot(ray, vec3(-into.z, 0.0, into.x)), abs(dot(ray, into))), ray.y);
-  float lamps = 0.0;
-  for (int i = 0; i < 5; i++) {
-    float n = float(i) - 2.0;
-    vec2 d = look - vec2(n * 0.19 + n * n * 0.02, 0.05 + abs(n) * 0.035);
-    lamps += exp(-dot(d, d) * 2600.0) + 0.22 * exp(-dot(d, d) * 160.0);
-  }
-  color += vec3(1.0, 0.68, 0.34) * lamps * night;
-  // Seen from inside, the dark doorway sinks into home's haze too, but less, so the way out can be found.
-  float off = distance(at, cameraPosition) * haze * 0.55;
-  gl_FragColor = vec4(mix(color, vec3(1.0), (1.0 - exp(-off * off)) * night), 1.0);
+  gl_FragColor = vec4(color, 1.0);
 }`;
 const SPILL_FRAGMENT = `varying vec2 vUv; uniform float strength;
 void main() {
@@ -269,15 +263,13 @@ export function createHomeWorld({
   const silver = new THREE.MeshStandardMaterial({ color: 0xf4f6fa, emissive: 0x6c7078, metalness: 1, roughness: 0.3, envMap, envMapIntensity: 1.3, fog: false });
 
   // Local +z faces out of the doorway, towards whoever is about to walk in.
-  function buildDoor({ width, height, night, position, yaw }) {
+  function buildDoor({ width, height, position, yaw }) {
     const group = new THREE.Group();
     group.position.copy(position);
     group.rotation.y = yaw;
     const material = new THREE.ShaderMaterial({
       vertexShader: DOORWAY_VERTEX, fragmentShader: DOORWAY_FRAGMENT,
-      // The street's is set in a wall, so from behind it must never hide the street from the camera.
-      side: night ? THREE.DoubleSide : THREE.FrontSide,
-      uniforms: { origin: { value: position.clone() }, into: { value: new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw)) }, tile: { value: TILE * K }, haze: { value: HAZE / K }, night: { value: night ? 1 : 0 } },
+      uniforms: { origin: { value: position.clone() }, tile: { value: TILE * K }, haze: { value: HAZE / K } },
     });
     const opening = new THREE.Mesh(new THREE.PlaneGeometry(width * K, height * K), material);
     opening.position.y = height * K / 2;
@@ -316,7 +308,7 @@ export function createHomeWorld({
   const place = new THREE.Group();
   place.visible = false;
   world.add(place);
-  let ready = null, leopard = null, herself = null, walkers = [], mixers = [], members = [], guards = [], groundShade = null;
+  let ready = null, leopard = null, herself = null, walkers = [], mixers = [], members = [], guards = [], groundShade = null, exit = null;
   const contacts = [];
   const audio = createHomeAudio(getAudio);
   const sounds = createHomeSounds(getAudio);
@@ -341,7 +333,10 @@ export function createHomeWorld({
   }
   async function load() {
     buildFloor();
-    place.add(buildDoor({ width: door.width, height: door.height, night: true, position: at(HOME.x, 0, HOME.z), yaw: Math.PI }));
+    exit = createExitSign({ THREE, height: 1.2 * K, foot: 2.5 * K, haze: HAZE / K });
+    exit.sign.position.copy(at(HOME.x, 0, HOME.z));
+    exit.sign.rotation.y = Math.PI;
+    place.add(exit.sign);
     audio.load();
     const source = await loader.loadAsync('/episode-one/home-leopard.glb?v=round-v4');
     const shade = new THREE.Mesh(new THREE.CircleGeometry(1, 28), new THREE.ShaderMaterial({
@@ -667,7 +662,7 @@ export function createHomeWorld({
         if (!still() && !moving) player.driftCamera?.(CIRCLE * circling * step, HANDS_OFF);
         const away = Math.abs(venus.z - HOME.z), toward = Math.cos(Math.PI - model.rotation.y) * Math.sign(HOME.z - venus.z || 1);
         if (away > 1.3) armed = true;
-        if (armed && !crossing && entersDoor({ away, aside: venus.x - HOME.x, facing: toward, width: door.width })) crossing = { time: 0, to: false };
+        if (armed && !crossing && entersDoor({ away, aside: venus.x - HOME.x, facing: toward, width: exit ? exit.width / K : door.width })) crossing = { time: 0, to: false };
       } else if (venus) {
         const out = (door.x - venus.x) * door.side, aside = venus.z - door.z, distance = Math.hypot(out, aside);
         if (distance < NEAR_DOOR) { startLoading(); sounds.prepare(); }
@@ -702,6 +697,7 @@ export function createHomeWorld({
     /** Draws home in place of the street. Everything left on the street is skipped. */
     render(renderer, camera) {
       eye = camera;
+      exit?.face(camera);
       const fog = scene.fog, background = scene.background;
       for (const child of world.children) {
         if (child === place || !child.visible || child.position.x > HOME.x * K / 2 ||

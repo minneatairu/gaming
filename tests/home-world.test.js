@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, statSync } from 'node:fs';
+import { bendCorners, exitLetters } from '../public/episode-one/exit-sign.js';
 import { GUARDS, HOME, HOME_VIEW, MEMBERS, circleSpeed, WALKERS, entersDoor, silhouette, strollWalker, turnMember } from '../public/episode-one/home-world.js';
 
 const walker = (over = {}) => ({
@@ -151,12 +152,15 @@ test('home keeps the street camera, turned only by the hand, and can stand furth
   assert.ok(motion.camera(1 / 30).distance < 4.8, 'the street keeps its own limit');
 });
 
-test('two guards in purple glasses flank the way out without narrowing it', () => {
+test('two guards in purple glasses stand ahead of her as she steps in, with room to walk between', () => {
   assert.equal(GUARDS.length, 2);
-  for (const { x, z } of GUARDS) {
-    const aside = Math.abs(x - HOME.x);
-    assert.ok(aside - 0.72 - 0.3 > 1.5 / 2, 'she can walk out between them');
-    assert.ok(aside < 2.5 && z > HOME.z, 'they stand beside the door');
+  const s = Math.sin(HOME_VIEW.yaw), c = Math.cos(HOME_VIEW.yaw);
+  for (const { x, z, heading } of GUARDS) {
+    const dx = x - HOME.x, dz = z - HOME.z - 6.6, ahead = dx * s + dz * c, aside = Math.abs(dx * c - dz * s);
+    assert.ok(ahead > 2.5 && ahead < 5, 'close enough ahead to be seen at once');
+    assert.ok(aside - 0.72 - 0.3 > 0.5 && aside < 2.5);
+    assert.ok(Math.cos(heading - HOME_VIEW.yaw) < -0.9, 'facing her');
+    for (const member of MEMBERS) assert.ok(Math.hypot(member.x - x, member.z - z) > 1.9);
   }
   const file = readFileSync(new URL('../public/episode-one/home-guard.glb', import.meta.url));
   assert.ok(file.length < 400_000);
@@ -209,4 +213,17 @@ test('the leopards wear Venus\'s own earring, kept light', () => {
   assert.ok(Math.abs(max[1]) < 0.01 && Math.abs(min[1] + 1) < 0.01, 'it hangs from its top, one unit tall');
   assert.ok(max[0] - min[0] < 0.3, 'its name faces sideways');
   assert.ok(accessors[meshes[0].primitives[0].indices].count / 3 <= 3000);
+});
+
+test('the way out is the word EXIT in neon, with no door', () => {
+  const { width, letters } = exitLetters();
+  assert.equal(letters.length, 4);
+  assert.ok(width > 1.5 && width < 2.1);
+  letters.forEach((points, n) => {
+    const xs = points.map(([x]) => x), next = letters[n + 1]?.map(([x]) => x);
+    if (next) assert.ok(Math.min(...next) > Math.max(...xs), 'the letters stand apart');
+    for (const [x, y] of bendCorners(points)) assert.ok(y >= 0 && y <= 1 && Math.abs(x) <= width / 2 + 1e-9);
+  });
+  const source = readFileSync(new URL('../public/episode-one/home-world.js', import.meta.url), 'utf8');
+  assert.equal(source.match(/buildDoor\(\{ width: door/g).length, 1, 'only the street has a doorway');
 });
