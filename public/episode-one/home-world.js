@@ -347,7 +347,7 @@ export function createHomeWorld({
     buildFloor();
     place.add(buildDoor({ width: door.width, height: door.height, night: true, position: at(HOME.x, 0, HOME.z), yaw: Math.PI }));
     audio.load();
-    const source = await loader.loadAsync('/episode-one/home-leopard.glb');
+    const source = await loader.loadAsync('/episode-one/home-leopard.glb?v=round-v1');
     const shade = new THREE.Mesh(new THREE.CircleGeometry(1, 28), new THREE.ShaderMaterial({
       uniforms: { haze: { value: HAZE / K } },
       vertexShader: 'varying vec2 vUv; varying float off; uniform float haze; void main() { vUv = uv; vec4 p = modelViewMatrix * vec4(position, 1.0); off = length(p.xyz) * haze; gl_Position = projectionMatrix * p; }',
@@ -466,14 +466,14 @@ export function createHomeWorld({
     }
   }
   async function loadEveryone() {
-    const [guardSource] = await Promise.all([loader.loadAsync('/episode-one/home-guard.glb'), load()]);
+    const [guardSource] = await Promise.all([loader.loadAsync('/episode-one/home-guard.glb?v=round-v1'), load()]);
     placeGuards(guardSource);
     const still = guardSource.animations[0], own = new Set();
     leopard.scene.traverse(({ name }) => own.add(name));
-    // Their tails are jointed differently, and the heights of their hips are their own.
+    // The heights of their hips are their own.
     const stand = new THREE.AnimationClip('stand', still.duration, still.tracks.filter(({ name }) => {
       const [bone, what] = name.split('.');
-      return what === 'quaternion' && own.has(bone) && !/^prefix/.test(bone);
+      return what === 'quaternion' && own.has(bone);
     }));
     herself = { ...createLeopard(stand, { hoops: [-1, 1], size: 0.17, reach: 0.9, up: 0.4, down: 0.35 }), seconds: 0, pace: 0, was: null };
     herself.model.visible = false;

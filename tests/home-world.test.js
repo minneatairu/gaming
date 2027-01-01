@@ -183,6 +183,8 @@ test('the guards share the leopards\' bones, so everyone can borrow their stilln
     return { names: new Set(nodes.map(node => node.name)), moved: animations[0].channels.filter(c => c.target.path === 'rotation').map(c => nodes[c.target.node].name) };
   };
   const leopard = bones('home-leopard'), guard = bones('home-guard');
+  // Round behind, as the CUPIDs are: the bones that swung their tails have nothing left to do.
+  for (const { moved } of [leopard, guard]) assert.ok(!moved.some(bone => /^prefix/.test(bone)));
   for (const bone of ['Hips', 'Spine2', 'Neck', 'Head', 'LeftUpLeg', 'LeftLeg', 'LeftFoot', 'RightUpLeg', 'RightLeg', 'RightFoot'])
     assert.ok(leopard.names.has(bone) && guard.moved.includes(bone), bone);
 });
