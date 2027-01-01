@@ -25,20 +25,20 @@ const GREET = {
   pitch: [[0, 0], [0.8, 0.44], [2.5, 0.44], [3.2, -0.14], [3.8, 0]],
 };
 export const MEETING = 1.6; // Metres between two who greet, middle to middle.
-const MEET_FROM = 6.5, PART = 2.6, ROOM = 1.15;
+const MEET_FROM = 6.5, PART = 2.6, ROOM = 1.15, LENS_ROOM = 1.3;
 
 /**
  * `patrol` walks a member along her route. Each `update` moves every member and leaves on her `go`, how much
  * of her is walking, and `bid`, where her head is asked to be: `{ yaw, pitch, amount }`, or null.
  */
 export function createManners({ patrol, random = Math.random } = {}) {
-  let act = null, wait = 3, greetNext = false;
+  let act = null, wait = 3, greetNext = false, lens = null;
   const turnTo = (member, heading, delta) => {
     const off = Math.atan2(Math.sin(heading - member.heading), Math.cos(heading - member.heading));
     member.heading += clamp(off, -member.turn * 0.6 * delta, member.turn * 0.6 * delta);
     return Math.abs(off);
   };
-  // Along her route and round `others`, never with a start, and round Venus above all.
+  // Along her route and round `others`, never with a start, round the camera so as not to fill it, and round Venus above all.
   const stroll = (member, delta, venus, others) => {
     const { x, z } = member, most = member.speed * delta * 1.3;
     patrol(member, delta, others);
@@ -47,14 +47,17 @@ export function createManners({ patrol, random = Math.random } = {}) {
       if (went > most) { member.x = x + dx / went * most; member.z = z + dz / went * most; }
     };
     calm();
-    const ox = member.x - venus.x, oz = member.z - venus.z, gap = Math.hypot(ox, oz);
-    if (gap >= ROOM) return;
-    const [toX, toZ] = member.route[member.next];
-    if (Math.hypot(toX - venus.x, toZ - venus.z) < ROOM) member.next = (member.next + 1) % member.route.length;
-    const angle = gap > 1e-4 ? Math.atan2(ox, oz) : member.heading + Math.PI, side = Math.sin(member.heading - angle) < 0 ? -1 : 1;
-    const along = angle + side * member.speed * delta / ROOM, out = gap + Math.min(ROOM - gap, most);
-    member.x = venus.x + Math.sin(along) * out; member.z = venus.z + Math.cos(along) * out;
-    calm();
+    for (const [spot, room] of [[lens, LENS_ROOM], [venus, ROOM]]) {
+      if (!spot) continue;
+      const ox = member.x - spot.x, oz = member.z - spot.z, gap = Math.hypot(ox, oz);
+      if (gap >= room) continue;
+      const [toX, toZ] = member.route[member.next];
+      if (Math.hypot(toX - spot.x, toZ - spot.z) < room) member.next = (member.next + 1) % member.route.length;
+      const angle = gap > 1e-4 ? Math.atan2(ox, oz) : member.heading + Math.PI, side = Math.sin(member.heading - angle) < 0 ? -1 : 1;
+      const along = angle + side * member.speed * delta / room, out = gap + Math.min(room - gap, most);
+      member.x = spot.x + Math.sin(along) * out; member.z = spot.z + Math.cos(along) * out;
+      calm();
+    }
   };
   const end = () => {
     act = null;
@@ -82,7 +85,8 @@ export function createManners({ patrol, random = Math.random } = {}) {
       act = null; wait = 2.5; greetNext = false;
       for (const member of members) Object.assign(member, { go: 1, bid: null, parting: null });
     },
-    update(members, delta, venus) {
+    update(members, delta, venus, camera = null) {
+      lens = camera;
       if (!act && (wait -= delta) <= 0) begin(members, venus);
       const settle = (member, to, rate = 5) => { member.go += (to - member.go) * (1 - Math.exp(-delta * rate)); if (Math.abs(to - member.go) < 0.01) member.go = to; };
       for (const member of members) {

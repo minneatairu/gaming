@@ -7,7 +7,7 @@
 // her movement, clothes and camera. Only one of the two places is ever drawn.
 import { createHomeSounds, nearestFew } from './home-sounds.js?v=soft-paws-v1';
 import { createWalkFootsteps } from './walk-footsteps.js?v=vehicle-damage-v1';
-import { createManners } from './home-manners.js?v=manners-v1';
+import { createManners } from './home-manners.js?v=manners-v2';
 import { createExitDoor } from './exit-door.js?v=door-v1';
 import { createGaze, createHeadTurn, LEOPARD_SHARES } from './home-gaze.js?v=home-leopard-v1';
 
@@ -21,8 +21,8 @@ export const ROAM = { soft: 7.5, edge: 11, mist: 1.3 };
 const HAZE = 0.018 / 0.15;
 // Its camera too: off the grid of the floor, circling once a minute, through its own lens and tilted
 // down as it was, so the floor opens out ahead. Its lens is longer than Calabar's, so that it can stand
-// well back, with room for the leopards to pass before it, while Venus is the same size as on the street.
-export const HOME_VIEW = { yaw: -Math.atan2(18, 43), elevation: Math.atan2(11.25, 46.6), lift: 0.1, lens: 36 };
+// well back from her. It starts close, on the silver and the silhouettes, and the player zooms out at will.
+export const HOME_VIEW = { yaw: -Math.atan2(18, 43), elevation: Math.atan2(11.25, 46.6), lift: 0.1, lens: 36, near: 0.6 };
 const CLEAR_VIEW = 0.8; // The most haze there may be between the camera and Venus, as the haze thickens: it thins as she zooms out.
 const HANDS_OFF = 5; // Seconds after the player last moved the view before it circles again.
 const CIRCLE = Math.PI * 2 / 60;
@@ -37,13 +37,14 @@ export const WALKERS = [
   { color: BLACK, pace: 1.1, turn: 7, route: [[-62, 8], [0, -58], [62, 8], [0, 28]] },
   { color: BLACK, pace: 0.95, turn: 5.5, route: [[-78, -28], [-35, -64], [35, -64], [78, -28], [35, 18], [-35, 18]] },
   { color: BLACK, pace: 0.75, turn: 5, route: [[78, 18], [48, -50], [-6, -68], [-78, -18], [-34, 26]] },
-  { color: BLACK, pace: 1.05, turn: 7, route: [[-76, -54], [-8, 24], [76, -54], [18, -68]] },
+  { color: BLACK, pace: 1.05, turn: 7, route: [[-8, 24], [76, -54], [18, -68], [-76, -54]] },
   { color: BLACK, pace: 0.88, turn: 6, route: [[64, -68], [80, 2], [18, 30], [-62, 2], [-50, -60]] },
   { color: YELLOW, pace: 0.98, turn: 6.5, route: [[-42, -44], [0, -18], [42, -44], [0, -70]] },
   { color: YELLOW, pace: 0.9, turn: 6, route: [[-82, -12], [-52, -66], [6, -54], [-12, -8]] },
   { color: YELLOW, pace: 1.08, turn: 6.25, route: [[82, -12], [52, -66], [-6, -54], [12, -8]] },
 ];
 const ARRIVAL = 6.6; // Metres from the way out to where she steps in.
+const PROFILE = 2; // How far from the camera's line she is turned as she arrives, so her profile and an earring show as it circles.
 const LENS = [18, 33]; // Where Calabar's camera stood among the routes, and ours stands as she steps in.
 const LENS_BACK = 4.72; // Metres from her to the camera, over the ground.
 /** A corner of a route, in street metres. Calabar's z runs the other way from the street's. */
@@ -54,14 +55,14 @@ export const corner = ([x, z]) => [
 // The other society members, leopards too, in an earring and silver glasses. Two stroll right round Venus and two
 // beyond her, in the same units, and all go round her wherever she stands.
 export const MEMBERS = [
-  { pace: 0.8, turn: 5, route: [[-26, -6], [6, -16], [34, 2], [6, 23]] },
+  { pace: 0.8, turn: 5, route: [[34, 2], [6, 23], [-26, -6], [6, -16]] },
   { pace: 0.92, turn: 5.5, route: [[32, 8], [14, -26], [-24, -4], [-12, -32]] },
   { pace: 0.74, turn: 4.5, route: [[44, -22], [-10, -38], [-34, 10], [-14, -12], [24, -11]] },
-  { pace: 0.86, turn: 5, route: [[-40, -24], [24, -12], [40, 24], [-12, 24]] },
+  { pace: 0.86, turn: 5, route: [[40, 24], [-12, 24], [-40, -24], [24, -12]] },
   { color: GREEN, pace: 0.96, turn: 5.5, route: [[26, -30], [34, 12], [-20, 6], [-16, -22]] },
 ];
 const SHOVE = 8.5 * UNIT, STANDING_ROOM = 1.15;
-const LEAD = 8; // Seconds the patrols have been walking when she steps in, so the first soon passes the lens.
+const LEAD = 8; // Seconds the patrols have been walking when she steps in: she is seen clear for three, then they pass the lens.
 const STRIDE = 12 * UNIT; // Metres a second a leopard covers at its clip's own pace.
 const WALKER_HEIGHT = 1.9, WALKER_RADIUS = 0.72;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -577,7 +578,7 @@ export function createHomeWorld({
     getPlayer().stageCamera?.(next ? HOME_VIEW : null);
     circling = 1;
     lastSeen = kept = null;
-    if (next) getPlayer().relocate({ x: HOME.x, z: HOME.z + ARRIVAL, heading: HOME_VIEW.yaw });
+    if (next) getPlayer().relocate({ x: HOME.x, z: HOME.z + ARRIVAL, heading: HOME_VIEW.yaw + PROFILE, yaw: HOME_VIEW.yaw });
     else if (!still() && getPlayer().leapFrom) getPlayer().leapFrom({ x: door.x, z: door.z, heading: -door.side * Math.PI / 2 });
     else getPlayer().relocate({ x: door.x - door.side * 2.6, z: door.z, heading: -door.side * Math.PI / 2 });
     onCross(next);
@@ -629,7 +630,7 @@ export function createHomeWorld({
     gatherSights();
     moveHerself(delta, venus);
     const heard = nearestFew([...walkers, ...members].map(walker => Math.hypot(walker.x - venus.x, walker.z - venus.z)));
-    manners.update(members, delta, venus);
+    manners.update(members, delta, venus, eye && local(eye.position));
     // Calabar's leopards yield to nobody who walks, but go round a member who has stopped.
     const stopped = members.filter(member => member.go < 0.3);
     walkers.forEach((walker, index) => {

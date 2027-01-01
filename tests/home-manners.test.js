@@ -15,14 +15,17 @@ test('a glide rests where two values are the same', () => {
 });
 
 test('members stop to look and meet to greet, one thing at a time, and always walk on', () => {
-  for (const seed of [3, 77, 4242]) for (const venus of [{ x: HOME.x, z: HOME.z + 6.6 }, { x: HOME.x + 4, z: HOME.z + 10 }]) {
+  for (const seed of [3, 77, 4242]) for (const venus of [{ x: HOME.x, z: HOME.z + 6.6 }, { x: HOME.x + 4, z: HOME.z + 10 }]) for (const circling of [false, true]) {
     const members = cast(), manners = createManners({ patrol, random: seeded(seed) });
     manners.reset(members);
     const seen = { look: 0, greet: 0 }, still = members.map(() => 0);
+    let brushes = 0;
     let was = null;
     for (let i = 0; i < 60 * 180; i++) {
       const before = members.map(({ x, z, heading }) => ({ x, z, heading }));
-      manners.update(members, 1 / 60, venus);
+      // The camera where it stands close to her, going round once a minute.
+      const turn = i / 3600 * Math.PI * 2, lens = circling ? { x: venus.x + Math.sin(turn) * 2.9, z: venus.z + Math.cos(turn) * 2.9 } : null;
+      manners.update(members, 1 / 60, venus, lens);
       const { act } = manners;
       if (act?.met) for (const other of members) if (!act.who.includes(other)) for (const one of act.who)
         assert.ok(act.time < 1.5 || Math.hypot(one.x - other.x, one.z - other.z) > 0.95, 'nobody walks through a greeting');
@@ -31,6 +34,7 @@ test('members stop to look and meet to greet, one thing at a time, and always wa
         assert.ok(moved < 0.06, `no jumps: ${moved}`);
         assert.ok(Math.abs(Math.atan2(Math.sin(member.heading - before[k].heading), Math.cos(member.heading - before[k].heading))) < 0.12);
         assert.ok(Math.hypot(member.x - venus.x, member.z - venus.z) > 1.1, 'never through Venus');
+        if (lens && Math.hypot(member.x - lens.x, member.z - lens.z) < 0.9) brushes++;
         still[k] = moved < 1e-4 ? still[k] + 1 : 0;
         assert.ok(still[k] < 60 * 8, 'nobody is left standing');
         if (!act?.who.includes(member)) assert.ok((member.bid?.amount ?? 0) < 1e-6, 'only whoever acts is asked anything');
@@ -45,6 +49,7 @@ test('members stop to look and meet to greet, one thing at a time, and always wa
       if (act?.met && !act.counted) { act.counted = true; seen.greet++; }
       was = act;
     }
+    assert.ok(brushes < 60 * 180 * members.length * 0.01, `they go round the camera: ${brushes}`);
     assert.ok(seen.look >= 6 && seen.greet >= 4, JSON.stringify(seen));
   }
 });

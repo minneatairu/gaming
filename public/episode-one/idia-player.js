@@ -1386,7 +1386,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
     motion.setOrbitYaw?.(motion.player.a + 0.85);
   }
 
-  function relocate({ x, z, heading }) {
+  function relocate({ x, z, heading, yaw = heading }) {
     chairSeat = standingFromChair = leap = null;
     clearInput();
     resetGumZoom();
@@ -1396,7 +1396,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
     headTracker.reset({ immediate: true });
     character?.motionVisual.scale.setScalar(1);
     syncMotionHeight();
-    motion.reset(x, z, heading);
+    motion.reset(x, z, heading, yaw);
     root.position.set(x * street.scale, groundLevel, (street.entranceZ - z) * street.scale);
     root.position.y += street.elevation(root.position);
     root.rotation.y = Math.PI - heading;

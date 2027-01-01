@@ -206,19 +206,21 @@ export function createStreetPlayer({
     glideTurn = -speedX * TURN;
     glideTilt = speedY * TILT;
   }
-  // Another place may frame her its own way: `view` is { elevation, distance, lift, lens } in street metres,
+  // Another place may frame her its own way: `view` is { elevation, near, lift, lens } in street metres,
   // `lens` being its angle in degrees. A longer lens stands further back by as much as it draws her closer.
-  // Whatever it leaves out stays as it was, so she is as large on screen there as she was before.
+  // `near` is how close it starts, as a share of the distance at which she is as large as on the street.
+  // Whatever it leaves out stays as it was. From there the player zooms in or out as they like.
   // There the view always keeps to the player's hand: it rises over whatever is in the way, or draws in.
   const STREET_LENS = 284 / 570; // The tangent of half the angle the street is seen through.
-  let unstaged = null, stageLift = 0, stageLens = null, stageReach = 1;
+  let unstaged = null, stageLift = 0, stageLens = null, stageReach = 1, stageLensReach = 1;
   function stageCamera(view) {
     if (view) {
       unstaged ??= { ...presets.third };
       presets.third.elevation = view.elevation ?? presets.third.elevation;
       stageLens = view.lens ?? null;
-      stageReach = stageLens ? STREET_LENS / Math.tan(stageLens * Math.PI / 360) : 1;
-      presets.third.distance = view.distance ?? unstaged.distance * stageReach;
+      stageLensReach = stageLens ? STREET_LENS / Math.tan(stageLens * Math.PI / 360) : 1;
+      stageReach = stageLensReach * (view.near ?? 1);
+      presets.third.distance = unstaged.distance * stageReach;
       stageLift = view.lift ?? 0;
     } else if (unstaged) { Object.assign(presets.third, unstaged); unstaged = null; stageLift = 0; stageLens = null; stageReach = 1; }
   }
@@ -2440,7 +2442,9 @@ export function createStreetPlayer({
   function stagedCamera() {
     const { distance, elevation } = presets.third;
     const pitch = C(elevation, LOOK.third[0], 1.34), low = C((.05 - pitch) / .4, 0, 1);
-    const zoomFocus = .59 + .22 * C((thirdBaseDistance - distance) / (5 * cameraScale), 0, 1);
+    // Drawn in close, the view settles on her head and what she wears there, not on her waist.
+    const whole = thirdBaseDistance * stageLensReach, close = C((whole - distance) / (whole * .5), 0, 1);
+    const zoomFocus = .59 + .6 * close * close * (3 - 2 * close);
     const focus = [player.x, player.y + humpHeight(player.x, player.z) + stepSmoothOffset + stageLift +
       height * (zoomFocus + Math.max(0, 1.9 - zoomFocus) * low * low * (3 - 2 * low)), player.z];
     return { ...cameraFrame(buildCameraView(focus, orbitYaw, pitch, distance, 0, [], 1.4 * cameraScale), 1), lens: stageLens };

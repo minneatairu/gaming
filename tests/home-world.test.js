@@ -146,7 +146,11 @@ test('home keeps the street camera, turned only by the hand, and can stand furth
   let before = motion.camera(1 / 30);
   assert.equal(before.lens, 36);
   const size = (distance, half) => 1 / (distance * half), half = Math.tan(before.lens * Math.PI / 360);
-  assert.ok(Math.abs(size(before.distance, half) / size(street, 284 / 570) - 1) < 1e-6, 'she is as large as on the street');
+  assert.ok(Math.abs(size(before.distance, half) / size(street, 284 / 570) - 1 / HOME_VIEW.near) < 1e-6, 'it starts closer than the street');
+  motion.zoom(-1000 * Math.log(HOME_VIEW.near));
+  const whole = motion.camera(1 / 30);
+  assert.ok(Math.abs(size(whole.distance, half) / size(street, 284 / 570) - 1) < 1e-6, 'and zoomed out she is as large as on the street');
+  assert.ok(before.y > whole.y - whole.distance * 0.4 * Math.sin(0.237) + 0.1, 'up close it looks at her head, not her waist');
   assert.ok(Math.abs(before.pitch + 0.237) < 0.002, 'tilted down as Calabar was');
   motion.stageCamera(HOME_VIEW);
   assert.ok(Math.abs(motion.camera(1 / 30).distance - before.distance) < 1e-6, 'staging twice moves nothing');
@@ -319,4 +323,22 @@ test('the silver at home is polished: a light glides over it, and it stands out 
   assert.match(source, /customProgramCacheKey = \(\) => 'home-visor'/);
   const [, every, mist] = source.match(/SHEEN = \{ every: ([\d.]+), mist: ([\d.]+) \}/).map(Number);
   assert.ok(every > 4 && mist > 0.3 && mist < 1, 'slow, and still in the mist');
+});
+
+test('she is seen clear as she arrives, and then the leopards begin to pass the lens', () => {
+  const lead = Number(readFileSync(new URL('../public/episode-one/home-world.js', import.meta.url), 'utf8').match(/const LEAD = (\d+)/)[1]);
+  const venus = { x: HOME.x, z: HOME.z + 6.6 }, crossed = [];
+  for (const spec of [...MEMBERS, ...WALKERS]) {
+    const route = spec.route.map(corner), [[x, z], [nx, nz]] = route;
+    const one = { x, z, route, next: 1, heading: Math.atan2(nx - x, nz - z), speed: 1.8 * spec.pace, turn: spec.turn };
+    for (let i = 0; i < lead * 20; i++) patrol(one, 1 / 20);
+    for (let t = 0; t < 15; t += 1 / 30) {
+      patrol(one, 1 / 30);
+      const yaw = HOME_VIEW.yaw + t * Math.PI / 30, dx = Math.sin(yaw), dz = Math.cos(yaw), ox = venus.x - one.x, oz = venus.z - one.z;
+      const back = ox * dx + oz * dz;
+      if (back > 0.6 && back < 3.1 && Math.abs(ox * dz - oz * dx) < 0.6) { crossed.push(t); break; }
+    }
+  }
+  assert.ok(Math.min(...crossed) > 2.4, `${crossed}`);
+  assert.ok(crossed.length >= 2);
 });
