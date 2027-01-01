@@ -124,6 +124,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
     idleBubble.restore();
     climbKey = false;
     motion.clearMomentum();
+    motion.flick?.(0, 0);
     cameraTravel = 0;
     pollGamepad(false);
     if (!preserveGumAudio) {
@@ -182,10 +183,12 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
     });
   }
   canvas.addEventListener('pointerdown', event => {
-    if (!playing() || !event.isPrimary || event.button !== 0) return;
+    // Either button turns the view; only the left one also picks things.
+    if (!playing() || !event.isPrimary || (event.button !== 0 && event.button !== 2)) return;
+    motion.flick?.(0, 0);
     gumIdleTime = 0;
     canvas.setPointerCapture(event.pointerId);
-    drag = { id: event.pointerId, x: event.clientX, y: event.clientY };
+    drag = { id: event.pointerId, x: event.clientX, y: event.clientY, at: event.timeStamp, speedX: 0, speedY: 0 };
   });
   canvas.addEventListener('pointermove', event => {
     if (!playing() || drag?.id !== event.pointerId) return;
@@ -193,10 +196,23 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
     const dy = event.clientY - drag.y;
     if (Math.hypot(dx, dy) > 2) gumIdleTime = 0;
     dragCamera(dx * controls.rotateSpeed, dy * controls.rotateSpeed);
+    const elapsed = Math.max(1, event.timeStamp - drag.at) / 1000, share = 1 - Math.exp(-elapsed / 0.03);
+    drag.speedX += (dx / elapsed - drag.speedX) * share;
+    drag.speedY += (dy / elapsed - drag.speedY) * share;
     drag.x = event.clientX;
     drag.y = event.clientY;
+    drag.at = event.timeStamp;
   });
-  canvas.addEventListener('lostpointercapture', event => { if (drag?.id === event.pointerId) drag = null; });
+  canvas.addEventListener('lostpointercapture', event => {
+    if (drag?.id !== event.pointerId) return;
+    // Released on the move, it glides a little; held still first, it stays where it was put.
+    if (playing() && !reducedMotion() && event.timeStamp - drag.at < 60) {
+      const speed = Math.hypot(drag.speedX, drag.speedY), ease = .5 * controls.rotateSpeed * Math.min(1, 2200 / (speed || 1));
+      motion.flick?.(drag.speedX * ease, drag.speedY * ease);
+    }
+    drag = null;
+  });
+  canvas.addEventListener('contextmenu', event => { if (playing()) event.preventDefault(); });
   bindCameraZoom(canvas, playing, motion, () => { gumIdleTime = 0; });
   const followTarget = new THREE.Vector3();
   const cameraShift = new THREE.Vector3();
@@ -792,7 +808,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
     if (pad.jumped) jumpRequested = true;
     if (pad.climbed && character.variant === 'B') mantleRequested = true;
     if ((climbKey || pad.climbHeld) && character.variant === 'B') held.add('climb');
-    if (pad.lookX || pad.lookY) dragCamera(pad.lookX * 275 * step, pad.lookY * 180 * step);
+    if (pad.lookX || pad.lookY) dragCamera(pad.lookX * 183 * step, pad.lookY * 150 * step);
     if (placement) {
       const spawn = street.spawn(placement);
       motion.reset(spawn.x, spawn.z);
