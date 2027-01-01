@@ -402,7 +402,7 @@ export function createHomeWorld({
   const sights = who => seeable.filter(({ id }) => id !== who).map(({ id, at, pull }) => ({ id, at, pull: pull[who.replace(/\d+$/, '')] }));
 
   // A standing leopard. The walk is its own; the guards' stillness fits it, as their bones have the same names.
-  function createLeopard(stand, { hoops, size = 0.34, ...gaze }) {
+  function createLeopard(stand, { hoops, size = 0.34, whole = false, ...gaze }) {
     const model = new THREE.Group(), body = cloneModel(leopard.scene), black = new THREE.MeshBasicMaterial({ color: BLACK, toneMapped: false });
     body.traverse(node => { if (node.isMesh) { node.material = black; node.castShadow = node.receiveShadow = node.frustumCulled = false; } });
     model.add(body);
@@ -420,26 +420,30 @@ export function createHomeWorld({
     place.add(model);
     const face = createHeadTurn(THREE, model, LEOPARD_SHARES);
     model.updateMatrixWorld(true);
-    // Venus's own earrings, one to a cheek. Each lies flat against the head and goes wherever it goes.
+    // The CUPIDs' own earrings, with Venus's name on them, one to a cheek. Each lies flat against the head and goes wherever it goes.
     const jewels = hoops.map(side => {
-      const hinge = new THREE.Group(), hoop = new THREE.Mesh(earring, jewel);
+      const hinge = new THREE.Group(), hoop = earrings.getObjectByName(whole ? 'whole' : 'light').clone();
+      const swing = new THREE.Group();
+      hoop.material = jewel;
+      swing.add(hoop);
       hinge.position.set(side * (0.29 + size * 0.08), 0.31, -0.14).multiplyScalar(K).add(model.worldToLocal(face.head.getWorldPosition(new THREE.Vector3())));
       hinge.scale.setScalar(size * K);
       // Lifted about its top, along the cheek, with the name outward on either side.
-      hoop.rotation.set(0, side > 0 ? 0 : Math.PI, 0, 'ZYX');
-      hinge.add(hoop);
+      swing.rotation.set(0, side > 0 ? 0 : Math.PI, 0, 'ZYX');
+      hinge.add(swing);
       model.add(hinge);
       hinge.updateMatrixWorld(true);
       face.head.attach(hinge);
-      return { side, hoop, lift: 0 };
+      return { side, hoop: swing, lift: 0 };
     });
     const idle = mixer.clipAction(stand).play();
     return { model, body, mixer, walk, idle, face, gaze: createGaze(gaze), jewels };
   }
-  let earring = null;
+  let earrings = null;
   const jewel = silver.clone();
   jewel.fog = true;
-  jewel.emissive.setHex(0x34373c); // Darker between the lights, so its bamboo shape shows.
+  jewel.emissive.setHex(0x1c1e22); // Darker between the lights, so its grooves show.
+  jewel.roughness = 0.24;
   // Standing and turning to see, for everyone but the walkers. `steps` is how much of her is walking.
   function look(one, id, delta, steps, pace) {
     const { model, mixer, walk, idle, face, gaze } = one;
@@ -462,9 +466,8 @@ export function createHomeWorld({
   }
   async function loadEveryone() {
     const [guardSource, earringSource] = await Promise.all([loader.loadAsync('/episode-one/home-guard.glb?v=round-v4'),
-      loader.loadAsync('/episode-one/home-earring.glb'), load()]);
-    earringSource.scene.traverse(node => { if (node.isMesh) earring = node.geometry; });
-    earring.computeVertexNormals();
+      loader.loadAsync('/episode-one/home-earring.glb?v=cupid-hoops-v1'), load()]);
+    earrings = earringSource.scene;
     placeGuards(guardSource);
     const still = guardSource.animations[0], own = new Set();
     leopard.scene.traverse(({ name }) => own.add(name));
@@ -473,9 +476,9 @@ export function createHomeWorld({
       const [bone, what] = name.split('.');
       return what === 'quaternion' && own.has(bone);
     }));
-    herself = { ...createLeopard(stand, { hoops: [-1, 1], size: 0.56, reach: 0.9, up: 0.4, down: 0.35 }), pace: 0, was: null };
+    herself = { ...createLeopard(stand, { hoops: [-1, 1], size: 0.56, whole: true, reach: 0.9, up: 0.4, down: 0.35 }), pace: 0, was: null };
     herself.model.visible = false;
-    // Each member wears one, smaller.
+    // Each member wears one, smaller and of fewer pieces.
     members = MEMBERS.map((spec, index) => {
       const made = createLeopard(stand, { hoops: [index % 2 ? 1 : -1], reach: 0.9, pace: 0.7 + index * 0.06 });
       made.idle.time = index * 1.3; made.idle.timeScale = spec.pace;
