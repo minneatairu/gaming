@@ -406,7 +406,7 @@ export function createHomeWorld({
   const place = new THREE.Group();
   place.visible = false;
   world.add(place);
-  let ready = null, leopard = null, herself = null, walkers = [], mixers = [], members = [], dancers = [], company = null, shapes = null, beat = 0, dancing = false, joined = 0, framing = 0, danced = 0, taken = 0, shotTime = 0, groundShade = null, exit = null;
+  let ready = null, leopard = null, herself = null, walkers = [], mixers = [], members = [], dancers = [], company = null, shapes = null, beat = 0, dancing = false, move = null, joined = 0, framing = 0, danced = 0, taken = 0, shotTime = 0, groundShade = null, exit = null;
   const contacts = [];
   const audio = createHomeAudio(getAudio);
   const sounds = createHomeSounds(getAudio);
@@ -765,7 +765,7 @@ export function createHomeWorld({
   // While they ring her, the camera comes in behind her shoulder and goes slowly round inside the ring.
   function takeCamera(player, moving, delta) {
     if (moving || !canDance()) dancing = false;
-    if (!dancing) company?.set.pick(null, beat); // They go back to dancing as they like.
+    if (!dancing) { move = null; company?.set.pick(null, beat); } // They go back to dancing as they like.
     joined = clamp(joined + (dancing ? 1 : -1) * delta * 2, 0, 1);
     const held = Boolean(company?.ringed) && !still();
     taken = clamp(taken + (held ? 0.55 : -0.8) * delta, 0, 1);
@@ -890,7 +890,20 @@ export function createHomeWorld({
     danceStyle(style) {
       if (!STYLES[style] || !canDance()) return false;
       dancing = true;
+      move = style;
       company.set.pick(style, beat);
+      return true;
+    },
+    /** The one move she is doing, or null while every style is danced in its turn. */
+    get move() { return move; },
+    /** As on a runway: a move that is pressed is done until it is pressed again. With null she goes through them all. */
+    pressMove(style) {
+      if (!canDance()) return false;
+      if (dancing && move === style) { dancing = false; return true; }
+      if (style !== null) return this.danceStyle(style);
+      dancing = true;
+      move = null;
+      company.set.pick(null, beat);
       return true;
     },
     /** What a member is doing besides walking, if anything. */
