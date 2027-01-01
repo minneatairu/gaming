@@ -997,6 +997,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   const powerWarning = calm => powerGrid.warn(calm);
   // How much of the supply reaches a point in the world, and how bright the transformer's flash is there.
   function powerAt(point) {
+    if (away) return { level: 1, flash: 0 };
     const x = point.x / scale, z = entranceZ - point.z / scale;
     const near = sparks.place && sparks.flash > 0 ? sparks.flash * Math.max(0, 1 - Math.hypot(x - sparks.place[0], z - sparks.place[2]) / 32) : 0;
     return { level: powerGrid.supply(x, z), flash: near };
@@ -9681,6 +9682,24 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     })),
   ];
 
+  // The society's door home: an open-fronted house on the west side, a short walk up the street.
+  const homeDoor = houses.flatMap(h => h.side < 0 && h !== clinic ? h.veranda.doors
+    .filter(d => !stalls.some(s => s.side === h.side && Math.abs(s.z - d.z) < s.w * 0.55))
+    .map(d => ({ x: d.x, y: d.y, z: d.z, width: d.w + 0.06, height: d.h + 0.04, side: h.side, depth: Math.abs(d.x - h.veranda.front) })) : [])
+    .sort((a, b) => Math.abs(a.z - 27) - Math.abs(b.z - 27))[0] ?? null;
+  // While Venus is at home, far beyond the compound, her limits and light are home's.
+  const streetBounds = { west: -26, east: 26, south: -30, north: 151 }, playerBounds = { ...streetBounds };
+  let away = null;
+  function setAway(place) {
+    away = place;
+    Object.assign(playerBounds, place ? {
+      west: place.x - place.reach, east: place.x + place.reach, south: place.z - place.reach, north: place.z + place.reach,
+    } : streetBounds);
+  }
+  const playerOverlap = (x, z, r = playerNavigation.defaultRadius) => away
+    ? Math.max(0, playerBounds.west + r - x, x - (playerBounds.east - r), playerBounds.south + r - z, z - (playerBounds.north - r))
+    : playerNavigation.overlapDepth(x, z, r);
+
   function createPlayer(roofCargoHeight, jumpBoost) {
     damageCargoHeight = roofCargoHeight;
     motion = createStreetPlayer({
@@ -9698,10 +9717,10 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       humpVehicleHeight,
       pedClearance,
       pedRadius,
-      clear: playerNavigation.clear,
-      overlapDepth: playerNavigation.overlapDepth,
+      clear: (x, z, r) => playerOverlap(x, z, r) === 0,
+      overlapDepth: playerOverlap,
       solidBoxes: playerSolidBoxes,
-      worldBounds: { west: -26, east: 26, south: -30, north: 151 },
+      worldBounds: playerBounds,
       actorRadius: playerNavigation.defaultRadius,
       roofBoxes: [],
       stallRoofs,
@@ -9976,7 +9995,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
         const halfBay = Math.max(0.22, baySpacing * 0.5 - 0.36);
         for (let dIdx = 0; dIdx < (h.veranda.doors?.length ?? 0); dIdx++) {
           const door = h.veranda.doors[dIdx];
-          if (nearCollapsedStall(h.side, door.z, 0.5)) continue;
+          if (nearCollapsedStall(h.side, door.z, 0.5) || door.z === homeDoor?.z) continue;
           const lx = h.veranda.front + h.side * 0.44;
           if (chairSeats.some(seat => Math.hypot(seat.x - lx, seat.z - door.z) < 0.72)) continue;
           const minZ = Math.max(4.4, door.z - halfBay);
@@ -11231,6 +11250,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     inspectionViewClear,
     cinematicClinic, cinematicCamera, cinematicTrafficHeight, cinematicAvoidVehicle, setCinematicSightline,
     ...navigation,
+    homeDoor, setAway,
     collisionDebugGeometry: { buildingColliders, obstacles, entranceZ, playerRadius: playerNavigation.defaultRadius },
     mapGeometry,
     clinicMapPosition: clinic ? navigation.mapPosition({

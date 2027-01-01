@@ -25,8 +25,9 @@ import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js?v=gener
 import { createPowerSounds } from '/episode-one/power-audio.js?v=generators-v1';
 import { createStreetAudio } from '/episode-one/street-audio.js?v=no-generators-v1';
 import { publishRestitutionPaPose } from '/episode-one/restitution-pa-audio.js?v=generators-v1';
+import { createHomeWorld } from '/episode-one/home-world.js?v=silhouette-v1';
 import { createStarField } from '/episode-one/star-field.js?v=stars-v1';
-import { createIgunStreet } from '/episode-one/igun-street.js?v=free-camera-v1';
+import { createIgunStreet } from '/episode-one/igun-street.js?v=home-v1';
 import { createPowerReaction } from '/episode-one/power-reactions.js?v=no-generators-v1';
 import { attachMinimapCartography, computeWaypointEdgeIndicator } from '/episode-one/minimap-cartography.js?v=expanded-spaces-v1';
 import { createTacticalMap } from '/episode-one/tactical-map.js?v=bronze-circles-v1';
@@ -420,6 +421,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
         let isPaused = false;
         let encirclement = null;
         let idiaPlayer = null;
+        let homeWorld = null;
         let sb2DevPreview = null;
         let exploring = false;
         let wrongItemTimer;
@@ -1757,6 +1759,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
         let restitutionPaActive = false;
         function restitutionPaAudible() {
             return sceneEntry.isConnected &&
+                !homeWorld?.inside &&
                 sceneEntry.getAttribute('aria-hidden') !== 'true' &&
                 !gameOver &&
                 !isPaused &&
@@ -1913,7 +1916,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
         }
         function syncStreetAudio() {
             if (!sceneEntry.isConnected || (sceneEntry.getAttribute('aria-hidden') === 'true' && !briefingAudio() && !introCinematicAudio()) ||
-                document.hidden || performanceNoticeTimeout !== null || !globalVolume ||
+                document.hidden || performanceNoticeTimeout !== null || !globalVolume || homeWorld?.inside ||
                 !settings.streetSound || (!settings.horns && !settings.ambience)) {
                 if (streetAudio) stopStreetAudio();
                 return;
@@ -2557,7 +2560,8 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
                 videosPlayingBeforePause.forEach(video => video.play().catch(() => {}));
                 videosPlayingBeforePause = [];
                 resumeAudioContext();
-                window.dispatchEvent(new Event('venus-resume'));
+                // The announcements stay on hold for as long as she is home.
+                if (!homeWorld?.inside) window.dispatchEvent(new Event('venus-resume'));
             }
         }
 
@@ -3228,7 +3232,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
             playBangles(idiaPlayer.settleBangles(isPaused || isInfoModalOpen() ? 0 : Math.min(.1, (renderStartedAt - (renderEpisodeFrame.lastAt || renderStartedAt)) / 1000)));
             const rosterPortrait = sceneRoot.classList.contains('cupid-roster-portrait');
             vanityMirror.update({ player: idiaPlayer, viewer: camera, delta: shadowFrameDt,
-                enabled: settings.quality !== 'Low' && !rosterPortrait && !introCinematic?.active && !bblCinematic?.active });
+                enabled: settings.quality !== 'Low' && !homeWorld?.inside && !rosterPortrait && !introCinematic?.active && !bblCinematic?.active });
             const focused = rosterPortrait;
             const hiddenModels = focused
                 ? guards.filter(guard => guard.id !== activeCupidCardGuardId && guard.model?.visible).map(guard => guard.model)
@@ -3246,9 +3250,10 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
                 followStreetPower();
                 starField.update({
                     delta: shadowFrameDt, power: street.powerAt(camera.position).level, height: renderer.domElement.height,
-                    still: settings.reduced, visible: settings.visuals && !rosterPortrait,
+                    still: settings.reduced, visible: settings.visuals && !rosterPortrait && !homeWorld?.inside,
                 });
-                street.frame(scene, camera, idiaPlayer.visibleModel?.position, settings.reduced || (!introCinematic?.active && (isPaused || isInfoModalOpen())), guards, inspectionDialog.open && !settings.reduced, bblCinematic?.speed ?? 1);
+                if (homeWorld?.inside) homeWorld.render(renderer, camera);
+                else street.frame(scene, camera, idiaPlayer.visibleModel?.position, settings.reduced || (!introCinematic?.active && (isPaused || isInfoModalOpen())), guards, inspectionDialog.open && !settings.reduced, bblCinematic?.speed ?? 1);
                 const cinematicPreset = introCinematic?.active ? introCinematic.phase : bblCinematic?.active ? 'clinic' : null;
                 if (!cinematicLookFailed) {
                     try {
@@ -3334,8 +3339,10 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
         }
 
         const venusThreatContext = { guards, encircled: false, harassing: false, enabled: false };
+        // At home she bumps into the walkers there, not the people of the street.
+        let homeContacts = null;
         idiaPlayer = createIdiaPlayer({
-            contacts,
+            contacts: { ...contacts, movePlayer: (...step) => (homeWorld?.inside ? homeContacts : contacts).movePlayer(...step) },
             style: venusStyle,
             street, roofCargoHeight,
             jumpBoost: () => (encirclement.shouldBoostJump(idiaPlayer?.visibleModel?.position) ? 8.8 : 0),
@@ -3385,11 +3392,38 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
             },
             onTutorialSkip: () => sceneRoot.querySelector('#skip-gameplay-tutorial')?.click(),
             onInputDevice: mode => { gameplayInputMode = mode; tutorial.setInputMode(mode); },
-            onTravel: distance => { if (!tutorial.suspended && !exploring) recordTravel(distance); },
+            onTravel: distance => { if (!tutorial.suspended && !exploring && !homeWorld?.inside) recordTravel(distance); },
             canMove: () => !extractionRecognition && !introCinematic?.active && !sb2DevPreview?.active && !bblCinematic?.active && !gameOver && episodeStartedAt !== null && !document.getElementById('players-dialog')?.open && !isPaused && !document.hidden && !isInfoModalOpen(),
             status: document.getElementById('idia-player-status'),
         });
 
+        const homeVeil = document.createElement('div');
+        homeVeil.id = 'home-veil';
+        homeVeil.setAttribute('aria-hidden', 'true');
+        sceneRoot.append(homeVeil);
+        homeWorld = createHomeWorld({
+            THREE, loader, cloneModel: SkeletonUtils.clone, scene, world: rotatingWorld, street, groundLevel: GROUND_LEVEL,
+            envMap: silverEnvMap, veil: homeVeil, getPlayer: () => idiaPlayer,
+            getAudio: () => ({
+                context: audioCtx, output: masterGainNode, level: settings.ambience / 100,
+                enabled: globalVolume > 0 && !document.hidden && !isPaused && !isInfoModalOpen(),
+            }),
+            canEnter: () => cupidEntranceComplete && !tutorial.suspended && !gameOver && !idiaPlayer.ride && !idiaPlayer.presenting &&
+                !fundDialog.open && !denialCinematic?.active && !cameraFocusTransition &&
+                fundDialog.dataset.phase !== 'decision' && fundDialog.dataset.phase !== 'complete',
+            // The clock, the traffic and the announcements all wait while she is home.
+            onCross: atHome => {
+                sceneRoot.toggleAttribute('data-at-home', atHome);
+                interactionPrompts.hide();
+                if (atHome) {
+                    stopStreetAudio();
+                    cupidRingAudio.stop(true);
+                    syncRestitutionPaAudio(true);
+                }
+                window.dispatchEvent(new Event(atHome ? 'venus-pause' : 'venus-resume'));
+            },
+        });
+        if (homeWorld) homeContacts = createCharacterContacts(street, homeWorld.walkers, GROUND_LEVEL);
         function ensureMovingHandover() {
             movingHandover ??= createRB2MovingHandover({
                 THREE, world: rotatingWorld, bronzeHead, street, groundLevel: GROUND_LEVEL, extraction: highValueExtraction,
@@ -4048,6 +4082,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
                 !introCinematic?.active &&
                 !bblCinematic?.active &&
                 !denialCinematic?.active &&
+                !homeWorld?.inside &&
                 !gameOver &&
                 episodeStartedAt !== null &&
                 sceneEntry.getAttribute('aria-hidden') !== 'true' &&
@@ -5450,6 +5485,14 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
             pollTacticalMapGamepadTrigger();
 
             const delta = clock.getDelta();
+            if (homeWorld?.inside) {
+                controls.enableRotate = controls.enableZoom = true;
+                updateCameraFocus(delta);
+                idiaPlayer.update(delta);
+                homeWorld.update(delta);
+                renderEpisodeFrame();
+                return;
+            }
             tutorial.update(delta);
             if (!settings.reduced) {
                 for (const passenger of collectionPassengers) {
@@ -5658,6 +5701,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
 
             updateSceneMapPositions(delta);
             updateExtractionRecognition(delta);
+            homeWorld?.update(delta);
             renderEpisodeFrame();
             updateReadableSign();
             updateInteractionPrompts();

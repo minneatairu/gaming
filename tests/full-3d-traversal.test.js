@@ -276,7 +276,8 @@ test('igun-street.js wires all stalls (including damaged/collapsed), 3D solidBox
   const source = fs.readFileSync('public/episode-one/igun-street.js', 'utf8');
   assert.ok(!source.includes(".filter(s => !s.tear && s.kind !== 'collapsed')"), 'stallRoofs must include torn and collapsed stalls');
   assert.ok(source.includes('solidBoxes: playerSolidBoxes'), 'createStreetPlayer must receive 3D solidBoxes');
-  assert.ok(source.includes('worldBounds: { west: -26, east: 26, south: -30, north: 151 }'), 'createStreetPlayer must receive worldBounds');
+  assert.ok(source.includes('worldBounds: playerBounds') &&
+    source.includes('streetBounds = { west: -26, east: 26, south: -30, north: 151 }, playerBounds = { ...streetBounds }'), 'createStreetPlayer must receive worldBounds');
   assert.ok(source.includes('upperSolidBoxes') && source.includes('upperPlatforms'), 'Restitution FM must expose upperSolidBoxes and upperPlatforms');
   assert.ok(source.includes('canopyCut(s, C(u, 0, 1))'), 'stallRoofs.contains must check canopyCut for physically honest tear drop-through');
 });
