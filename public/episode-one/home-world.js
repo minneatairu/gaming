@@ -448,13 +448,13 @@ export function createHomeWorld({
     face.apply(gaze.yaw, gaze.pitch, -gaze.yaw * 0.1);
     for (const ring of one.jewels) {
       const at = model.worldToLocal(face.head.localToWorld(toward.copy(ring.anchor)));
-      // They hang straight down, and swing as the head carries them along and aside.
+      // They are big and heavy: they hang straight down, and swing a little as the head carries them along and aside.
       const along = ring.was && delta ? clamp((at.z - ring.was.z) / (delta * K), -2, 2) : 0, aside = ring.was && delta ? clamp((at.x - ring.was.x) / (delta * K), -2, 2) : 0;
       ring.was = (ring.was ?? at.clone()).copy(at);
       for (let rest = Math.min(delta, 0.1); rest > 0; rest -= 1 / 60) {
         const step = Math.min(rest, 1 / 60);
-        ring.moving += ((along * 0.5 - steps * 0.12 - ring.swing) * 70 - ring.moving * 3.2) * step;
-        ring.swaying += ((-aside * 0.5 - ring.sway) * 70 - ring.swaying * 3.2) * step;
+        ring.moving += ((along * 0.24 - steps * 0.1 - ring.swing) * 55 - ring.moving * 5) * step;
+        ring.swaying += ((-aside * 0.24 - ring.sway) * 55 - ring.swaying * 5) * step;
         ring.swing += ring.moving * step;
         ring.sway += ring.swaying * step;
       }
