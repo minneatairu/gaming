@@ -6,9 +6,9 @@
 import { createHomeSounds, nearestFew, stepLevel } from './home-sounds.js?v=soft-paws-v1';
 import { createWalkFootsteps } from './walk-footsteps.js?v=vehicle-damage-v1';
 import { createBangles } from './bangles.js?v=blue-signs-v1';
-import { PLACES, aboard, boarding, createClimber, onGiant, updateClimber } from './home-climbers.js?v=no-glasses-v1';
-import { createVenusClimb } from './venus-climb.js?v=no-glasses-v1';
-import { GIANT_SCALE, createGiant, landings } from './home-giant.js?v=no-glasses-v1';
+import { PLACES, aboard, boarding, createClimber, onGiant, updateClimber } from './home-climbers.js?v=wavy-floor-v1';
+import { createVenusClimb } from './venus-climb.js?v=wavy-floor-v1';
+import { GIANT_SCALE, createGiant, landings } from './home-giant.js?v=wavy-floor-v1';
 
 export const HOME = { x: 600, z: 0, reach: 24 };
 const CENTRE_Z = HOME.z + 9;
@@ -132,22 +132,33 @@ export function strollWalker(walker, delta, walkers, venus, standing = []) {
   return walker;
 }
 
+// Home's checkerboard, its lines bent into slow waves as if the floor were rolling. Only the pattern
+// bends: the ground stays level underfoot. `cell` counts squares. Averaged over each pixel's own
+// footprint, so the squares stay clean into the distance.
+const CHECKER = `
+vec2 rolling(vec2 c) {
+  return c + vec2(0.68 * sin(c.y * 0.82) + 0.34 * sin(c.x * 0.45 + c.y * 0.37 + 1.3),
+                  0.68 * sin(c.x * 0.71 + 0.9) + 0.34 * sin(c.y * 0.49 - c.x * 0.33));
+}
+float checker(vec2 cell) {
+  vec2 w = max(fwidth(cell), 0.0001);
+  vec2 wave = 2.0 * (abs(fract((cell - 0.5 * w) * 0.5) - 0.5) - abs(fract((cell + 0.5 * w) * 0.5) - 0.5)) / w;
+  return 0.5 - 0.5 * wave.x * wave.y;
+}`;
+
 // What shows through a doorway is worked out per pixel from the eye: the floor of the other
 // place, at its true perspective. It costs one rectangle, not a second world.
 const DOORWAY_VERTEX = `varying vec3 at; varying vec2 vUv;
 void main() { vec4 p = modelMatrix * vec4(position, 1.0); at = p.xyz; vUv = uv; gl_Position = projectionMatrix * viewMatrix * p; }`;
 const DOORWAY_FRAGMENT = `varying vec3 at; varying vec2 vUv;
-uniform vec3 origin; uniform vec3 into; uniform float tile; uniform float night; uniform float haze;
+uniform vec3 origin; uniform vec3 into; uniform float tile; uniform float night; uniform float haze;${CHECKER}
 void main() {
   vec3 ray = normalize(at - cameraPosition);
   vec3 color = mix(vec3(1.0), vec3(0.012, 0.014, 0.03), night);
   if (ray.y < -0.0005) {
     float t = (origin.y - at.y) / ray.y;
     vec2 cell = (at.xz + ray.xz * t - origin.xz) / tile;
-    // Averaged over the pixel's own footprint, so the squares stay clean into the distance.
-    vec2 w = max(fwidth(cell), 0.0001);
-    vec2 wave = 2.0 * (abs(fract((cell - 0.5 * w) * 0.5) - 0.5) - abs(fract((cell + 0.5 * w) * 0.5) - 0.5)) / w;
-    float check = 0.5 - 0.5 * wave.x * wave.y;
+    float check = checker(night > 0.5 ? cell : rolling(cell)); // The street's own slabs are straight.
     float fog = mix(1.0 - exp(-t * t * haze * haze), 1.0 - exp(-t / (tile * 7.0)), night);
     vec3 floorColor = mix(vec3(check), mix(vec3(0.02), vec3(0.3, 0.2, 0.11), check), night);
     color = mix(floorColor, color, fog);
@@ -316,18 +327,14 @@ export function createHomeWorld({
   const white = new THREE.Color(0xffffff);
 
   function buildFloor() {
-    const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = 128;
-    const draw = canvas.getContext('2d');
-    draw.fillStyle = '#fff'; draw.fillRect(0, 0, 128, 128);
-    draw.fillStyle = '#000'; draw.fillRect(64, 0, 64, 64); draw.fillRect(0, 64, 64, 64);
-    const texture = new THREE.CanvasTexture(canvas);
-    texture.colorSpace = THREE.SRGBColorSpace;
-    texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
-    texture.anisotropy = 8;
-    texture.repeat.set(70, 70);
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(140 * TILE * K, 140 * TILE * K),
-      new THREE.MeshBasicMaterial({ map: texture, toneMapped: false }));
+    const material = new THREE.MeshBasicMaterial({ toneMapped: false });
+    material.onBeforeCompile = shader => {
+      shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 cell;')
+        .replace('#include <begin_vertex>', `#include <begin_vertex>\ncell = position.xy / ${(TILE * K).toFixed(4)};`);
+      shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec2 cell;${CHECKER}`)
+        .replace('#include <map_fragment>', 'diffuseColor.rgb = vec3(checker(rolling(cell)));');
+    };
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(140 * TILE * K, 140 * TILE * K), material);
     floor.rotation.x = -Math.PI / 2;
     floor.position.copy(at(HOME.x, 0, CENTRE_Z));
     place.add(floor);
