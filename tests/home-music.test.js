@@ -14,7 +14,7 @@ function stage() {
   return { context, sources, audio: { context, output: {}, level: 0.5, enabled: true } };
 }
 
-test('close by it is full and never cut, and from afar only the drums carry', () => {
+test('close by it is full and never cut, and from afar only the low drums carry', () => {
   assert.ok(musicLevel(0) >= 1 && musicLevel(0) * 0.84 < 1);
   assert.ok(musicLevel(9) < musicLevel(2) / 3);
   assert.ok(musicTone(0) > 12000 && musicTone(3) > 5000 && musicTone(12) < 600);

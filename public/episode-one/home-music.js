@@ -1,14 +1,14 @@
-// What they dance to at home: a tune of its own in the manner of a Lagos street dance. Log drum, claps, shakers and
-// congas, a marimba that carries the tune and a whistle that answers it. It always plays where the dance has got to.
+// What they dance to at home: nothing but drums, in the manner of a Lagos street dance. A log drum and a kick below,
+// congas, and a talking drum that says the phrases. It always plays where the dance has got to.
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
-/** Beats before the tune comes round again. The file starts a little before it and runs on a little past it, so the join is never heard. */
+/** Beats before the drumming comes round again. The file starts a little before it and runs on a little past it, so the join is never heard. */
 export const BEATS = 32;
 const FROM = 0.1, LATE = 0.12, FADE = 0.05;
 
 /** How strongly it is heard from so many metres away. */
 export const musicLevel = away => 1.15 / (1 + (away / 4.5) ** 2);
-/** From afar the drums carry and the tune is only guessed at; it opens up as she comes near. In hertz. */
+/** From afar only the low drums carry; the hands on the skins are heard as she comes near. In hertz. */
 export const musicTone = away => 420 + 13500 * Math.exp(-((Math.max(0, away - 1) / 3.6) ** 2));
 
 /** `tempo` is the dance's, in beats a minute. */
@@ -16,7 +16,7 @@ export function createMusic(getAudio, tempo) {
   const round = BEATS * 60 / tempo, wrap = seconds => ((seconds % round) + round) % round;
   let file = null, buffer = null, decoding = false, channel = null, playing = null;
   function load() {
-    file ??= fetch('/episode-one/home-music.mp3').then(response => {
+    file ??= fetch('/episode-one/home-music.mp3?v=drums-v1').then(response => {
       if (!response.ok) throw new Error(`home-music.mp3: ${response.status}`);
       return response.arrayBuffer();
     }).catch(error => { console.error('The music failed to load', error); return null; });
