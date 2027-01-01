@@ -13,8 +13,8 @@ import { CURTAIN_SPANS, CURTAIN_STYLES, curtainQuads, curtainWear, swingCurtain 
 import { createLivingLamps, lampRuns, shadeColor } from './living-lamps.js?v=street-power-v1';
 import { arcLight, createPowerGrid, createSparks, gridUniforms, pickTransformer } from './power-grid.js?v=street-power-v1';
 import { buildCathedral, churchRelief, churchWeather, homeLight, SERPENT_PLACE } from './cathedral.js?v=terracotta-v1';
-import { buildSerpent, serpentLight, serpentShader } from './neon-serpent.js?v=bird-v1';
-import { buildRoofBird } from './roof-bird.js?v=bird-v1';
+import { buildSerpent, serpentLight, serpentShader } from './neon-serpent.js?v=neon-bird-v1';
+import { buildRoofBird } from './roof-bird.js?v=neon-bird-v1';
 import { BULB_BINS, bulbLight, bulbShader, bulbSwing, bulbTable, hangBulb, roomShader, swing, wallGlobe, wallLampLight } from './room-light.js?v=home-leopard-v1';
 import { createGlare, GLARE_SIZE, paintGlare, roadStreaks } from './glare.js?v=okada-v1';
 import { HEADLAMP, TAIL_LAMP, TAILPIPE } from './okada.js?v=home-leopard-v1';

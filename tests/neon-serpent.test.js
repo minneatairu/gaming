@@ -36,16 +36,18 @@ test('it goes dark with the street and is steady when motion is reduced', () => 
   assert.match(serpentShader, /windTime>0\.\?mod\(windTime,7\.\):4\.5/);
 });
 
-test('the bronze bird stands on the peak, above the serpent, and can be bumped into', () => {
+test('the neon bird stands on the peak, above the serpent, and can be bumped into', () => {
   const built = buildCathedral({ z: 27.5, face() {}, bulb: anchor => anchor }), data = buildRoofBird(built.bird);
   assert.equal(data.length % 36, 0);
   assert.ok(data.every(Number.isFinite));
-  assert.ok(data.length / 36 < 4000, `${data.length / 36} triangles`);
+  assert.ok(data.length / 36 < 8000, `${data.length / 36} triangles`);
   const spots = Array.from({ length: data.length / 12 }, (_, n) => data.slice(n * 12, n * 12 + 3)), heights = spots.map(([, y]) => y);
   assert.ok(Math.min(...heights) < gableTop(0) && Math.abs(Math.max(...heights) - BIRD.foot - BIRD.tall) < 0.05);
+  // Glass for its outline, feathers and eyes, on a dark body.
+  assert.deepEqual([...new Set(data.filter((_, n) => n % 12 === 7))].sort(), [4, 5, 6, 7]);
   // Its tail reaches further to the left than its wings do to the right.
   const aside = spots.map(([, , z]) => z - 27.5);
-  assert.ok(Math.min(...aside) < -0.5 && Math.max(...aside) < 0.45);
+  assert.ok(Math.min(...aside) < -0.5 && Math.max(...aside) < 0.55);
   const { box, walkableTop } = built.upper.at(-1);
   assert.ok(!walkableTop && box[1] < gableTop(0) && box[4] > 9.5);
 });

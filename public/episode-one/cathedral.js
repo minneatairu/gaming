@@ -15,7 +15,7 @@ const RIB = 0.17;
 /** Where the serpent hangs on the gable: its tail's height, its length and how far it stands off. */
 export const SERPENT = { top: 8.42, high: 3.5, stand: 0.27 };
 /** The bird on the peak above it: how tall it is, and where its feet are. */
-export const BIRD = { tall: 1.5, foot: 8.44, o: 0.8 };
+export const BIRD = { tall: 1.85, foot: 8.44, o: 0.8 };
 export const ENTRANCE = { a: -7.1, width: 1.5, height: 2.75 };
 export const CATHEDRAL_DEPTH = BACK - WALL;
 
