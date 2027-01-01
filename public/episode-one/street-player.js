@@ -114,6 +114,7 @@ export function createStreetPlayer({
     shoulder: { elevation: 0.1, distance: 3.8 * cameraScale },
   };
   const vehicleMotion = new WeakMap();
+  let launched = false, launchLeap = null;
   let climb = null, poleClimb = null, poleJumpCarry = null, vault = null, roofJump = null;
   let gapJump = null, landingCarry = null, recentRoofSpeed = 0, nextLeapLead = 0;
   let jumpsLeft = 2, glideX = 0, glideZ = 0;
@@ -260,9 +261,20 @@ export function createStreetPlayer({
     climbPress = 0;
     slip = fallen = stumble = null;
     fallRest = 0;
+    launchLeap = null; launched = false;
     climb = null; poleClimb = null; poleJumpCarry = null; vault = null; roofJump = null; gapJump = null; landingCarry = null; recentRoofSpeed = 0; upgrade = null; flip = null;
     orbitYaw = yaw;
     resetCameraBoom();
+  }
+  /** Sends her up and forward the way she faces, as if she had jumped. */
+  function launch(rise, speed, time) {
+    player.vy = rise;
+    jumpsLeft = 1;
+    poleJumpCarry = { vx: Math.sin(player.a) * speed, vz: Math.cos(player.a) * speed, timer: time };
+    launched = true;
+    // It is drawn as the long split leap she makes between roofs.
+    nextLeapLead = 1 - nextLeapLead;
+    launchLeap = { style: 'running', landingMode: 'one-foot', elapsed: 0, duration: time, leadFoot: nextLeapLead, distance: speed * time, deltaY: 0, target: null };
   }
   function localRide(v) {
     const c = Math.cos(v.a),
@@ -2274,6 +2286,8 @@ export function createStreetPlayer({
     }
     const surface = p.ride ? vehicleMotion.get(p.ride) : null;
     const surfaceRelativeSpeed = surface ? Math.hypot(p.vx - surface.vx, p.vz - surface.vz) : 0;
+    if (launched) { launched = false; jumped = true; takeoffSurface = 'ground'; takeoffSpeed = 5; }
+    if (launchLeap) { launchLeap.elapsed += dt; if (!isAirborne()) launchLeap = null; }
     const didLand = !grounded && (!!p.ride || !!p.stallRoof || !!p.platform || p.y === 0);
     return {
       distance,
@@ -2607,6 +2621,7 @@ export function createStreetPlayer({
   return {
     player,
     reset,
+    launch,
     setActorHeight,
     clearMomentum() { glideX = glideZ = 0; rest(); },
     // How she is carrying her speed on foot.
@@ -2860,17 +2875,18 @@ export function createStreetPlayer({
       return flip && !player.ride && !player.stallRoof && !player.platform && player.y > 0 ? C(flip.elapsed / flip.duration, 0, 1) : 0;
     },
     get gapLeap() {
-      if (!gapJump || player.ride || player.stallRoof || player.platform || player.y <= 0) return null;
+      const leap = gapJump ?? launchLeap;
+      if (!leap || player.ride || player.stallRoof || player.platform || player.y <= 0) return null;
       return {
-        style: gapJump.style,
-        landingMode: gapJump.landingMode,
-        progress: C(gapJump.elapsed / Math.max(0.05, gapJump.duration), 0, 1),
-        elapsed: gapJump.elapsed,
-        duration: gapJump.duration,
-        leadFoot: gapJump.leadFoot,
-        distance: gapJump.distance,
-        deltaY: gapJump.deltaY,
-        target: gapJump.target,
+        style: leap.style,
+        landingMode: leap.landingMode,
+        progress: C(leap.elapsed / Math.max(0.05, leap.duration), 0, 1),
+        elapsed: leap.elapsed,
+        duration: leap.duration,
+        leadFoot: leap.leadFoot,
+        distance: leap.distance,
+        deltaY: leap.deltaY,
+        target: leap.target,
       };
     },
     get vaulting() { return vault; },

@@ -7,7 +7,7 @@
 // her movement, clothes and camera. Only one of the two places is ever drawn.
 import { createHomeSounds, nearestFew } from './home-sounds.js?v=soft-paws-v1';
 import { createWalkFootsteps } from './walk-footsteps.js?v=vehicle-damage-v1';
-import { createExitSign } from './exit-sign.js?v=exit-v1';
+import { createExitSign } from './exit-sign.js?v=exit-v2';
 import { createGaze, createHeadTurn, LEOPARD_SHARES } from './home-gaze.js?v=home-leopard-v1';
 
 export const HOME = { x: 600, z: 0, reach: 24 };
@@ -339,7 +339,7 @@ export function createHomeWorld({
   }
   async function load() {
     buildFloor();
-    exit = createExitSign({ THREE, height: 1.2 * K, foot: 2.5 * K, haze: HAZE / K });
+    exit = createExitSign({ THREE, height: 1.1 * K, foot: 2.62 * K, door: { width: 1.9 * K, height: 2.35 * K }, haze: HAZE / K });
     exit.sign.position.copy(at(HOME.x, 0, HOME.z));
     exit.sign.rotation.y = Math.PI;
     place.add(exit.sign);
@@ -565,6 +565,7 @@ export function createHomeWorld({
     circling = 1;
     lastSeen = null;
     if (next) getPlayer().relocate({ x: HOME.x, z: HOME.z + ARRIVAL, heading: HOME_VIEW.yaw });
+    else if (!still() && getPlayer().leapFrom) getPlayer().leapFrom({ x: door.x, z: door.z, heading: -door.side * Math.PI / 2 });
     else getPlayer().relocate({ x: door.x - door.side * 2.6, z: door.z, heading: -door.side * Math.PI / 2 });
     onCross(next);
   }
@@ -705,9 +706,12 @@ export function createHomeWorld({
           crossing.time = 0;
         }
       } else {
-        veil.style.opacity = 1 - ease(clamp((crossing.time - 0.12) / 0.9, 0, 1));
+        // On the way out it clears quickly, for her leap, and nothing else is shown until she has landed.
+        const leaping = !crossing.to && player.leaping;
+        crossing.quick ||= leaping;
+        veil.style.opacity = 1 - ease(clamp((crossing.time - (crossing.quick ? 0.15 : 0.12)) / (crossing.quick ? 0.35 : 0.9), 0, 1));
         if (!crossing.to) hush = ease(clamp(crossing.time, 0, 1));
-        if (crossing.time > 1.05) { crossing = null; veil.style.opacity = 0; onVeil(false); }
+        if (crossing.time > 1.05 && !leaping) { crossing = null; veil.style.opacity = 0; onVeil(false); }
       }
     },
     /** Draws home in place of the street. Everything left on the street is skipped. */
