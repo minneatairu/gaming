@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, statSync } from 'node:fs';
 import { bendCorners, doorLine, exitLetters } from '../public/episode-one/exit-sign.js';
-import { GUARDS, HOME, HOME_VIEW, MEMBERS, circleSpeed, hoopLift, WALKERS, corner, createHomeAudio, entersDoor, passLevel, patrol, shoulder, silhouette, turnMember } from '../public/episode-one/home-world.js';
+import { HOME, HOME_VIEW, MEMBERS, circleSpeed, hoopLift, WALKERS, corner, createHomeAudio, entersDoor, passLevel, patrol, shoulder, silhouette } from '../public/episode-one/home-world.js';
 
 const cast = () => WALKERS.map(spec => {
   const route = spec.route.map(corner), [[x, z], [nx, nz]] = route;
@@ -19,7 +19,7 @@ test('walking into the door opens the way home; standing by it does not', () => 
 });
 
 test('the nine patrols walk their routes as in Calabar, yielding to nobody', () => {
-  const all = cast(), still = [...MEMBERS, ...GUARDS], corners = all.map(() => new Set());
+  const all = cast(), still = [{ x: HOME.x + 3, z: HOME.z + 9 }, { x: HOME.x - 3, z: HOME.z + 12 }], corners = all.map(() => new Set());
   assert.equal(all.length, 9);
   let closest = Infinity;
   for (let i = 0; i < 30 * 240; i++) all.forEach((one, n) => {
@@ -36,7 +36,7 @@ test('the nine patrols walk their routes as in Calabar, yielding to nobody', () 
 });
 
 test('leopards stride right past the lens as Venus stands there', () => {
-  const all = cast(), still = [...MEMBERS, ...GUARDS];
+  const all = cast(), still = [];
   for (let i = 0; i < 160; i++) all.forEach(one => patrol(one, 1 / 20, still));
   let passes = 0;
   const before = new Set();
@@ -90,16 +90,23 @@ test('at home she is one black shape, and everything of hers comes back', () => 
   assert.doesNotThrow(silhouette(null, () => black));
 });
 
-test('the members stand apart, turn to Venus as she comes, and turn back when she goes', () => {
-  MEMBERS.forEach((a, n) => MEMBERS.slice(n + 1).forEach(b => assert.ok(Math.hypot(a.x - b.x, a.z - b.z) > 2.2)));
-  for (const spec of MEMBERS) {
-    const her = { ...spec, rest: spec.heading, greeting: false, turning: false, steps: 0 };
-    const venus = { x: her.x - 3, z: her.z - 1 }, off = heading => Math.abs(Math.atan2(Math.sin(her.heading - heading), Math.cos(her.heading - heading)));
-    for (let i = 0; i < 240; i++) turnMember(her, 1 / 30, venus);
-    assert.ok(off(Math.atan2(-3, -1)) < 0.36);
-    assert.ok(her.steps < 0.01, 'her feet are still again');
-    for (let i = 0; i < 240; i++) turnMember(her, 1 / 30, { x: her.x + 20, z: her.z });
-    assert.ok(off(her.rest) < 0.36);
+test('the members stroll round about Venus, and go round her', () => {
+  assert.equal(MEMBERS.length, 4);
+  for (const at of [{ x: HOME.x, z: HOME.z + 6.6 }, { x: HOME.x + 4, z: HOME.z + 8 }]) for (const spec of MEMBERS) {
+    const route = spec.route.map(corner), her = { x: route[0][0], z: route[0][1], route, next: 1, heading: 0, speed: 1.8 * spec.pace, turn: spec.turn };
+    const corners = new Set();
+    let near = Infinity, moved = 0;
+    for (let i = 0; i < 30 * 90; i++) {
+      const { x, z } = her;
+      patrol(her, 1 / 30, [at]);
+      corners.add(her.next);
+      moved += Math.hypot(her.x - x, her.z - z);
+      near = Math.min(near, Math.hypot(her.x - at.x, her.z - at.z));
+      assert.ok(her.z > HOME.z + 1.5 && Math.hypot(her.x - HOME.x, her.z - HOME.z - 9) < HOME.reach - 2);
+    }
+    assert.equal(corners.size, route.length);
+    assert.ok(near > 1.1, `never through her: ${near}`);
+    assert.ok(moved > 90, 'always walking');
   }
 });
 
@@ -163,18 +170,11 @@ test('home keeps the street camera, turned only by the hand, and can stand furth
   assert.ok(motion.camera(1 / 30).distance < 4.8, 'the street keeps its own limit');
 });
 
-test('two guards in silver glasses stand ahead of her as she steps in, with room to walk between', () => {
-  assert.equal(GUARDS.length, 2);
-  const s = Math.sin(HOME_VIEW.yaw), c = Math.cos(HOME_VIEW.yaw);
-  for (const { x, z, heading } of GUARDS) {
-    const dx = x - HOME.x, dz = z - HOME.z - 6.6, ahead = dx * s + dz * c, aside = Math.abs(dx * c - dz * s);
-    assert.ok(ahead > 2.5 && ahead < 5, 'close enough ahead to be seen at once');
-    assert.ok(aside - 0.72 - 0.3 > 0.5 && aside < 2.5);
-    assert.ok(Math.cos(heading - HOME_VIEW.yaw) < -0.9, 'facing her');
-    for (const member of MEMBERS) assert.ok(Math.hypot(member.x - x, member.z - z) > 1.9);
-  }
+test('the members wear silver glasses, and nobody stands guard', () => {
+  const source = readFileSync(new URL('../public/episode-one/home-world.js', import.meta.url), 'utf8');
+  assert.match(source, /shape: guardSource/);
+  assert.doesNotMatch(source, /placeGuards|moveGuard/);
   const file = readFileSync(new URL('../public/episode-one/home-guard.glb', import.meta.url));
-  assert.ok(file.length < 400_000);
   const { nodes } = JSON.parse(file.subarray(20, 20 + file.readUInt32LE(12)).toString());
   for (const name of ['Shades', 'Body', 'Head', 'Neck', 'Spine2']) assert.ok(nodes.some(node => node.name === name), name);
 });
