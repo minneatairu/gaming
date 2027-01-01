@@ -201,10 +201,8 @@ export const churchWeather = `if(church>0){
  bool clay=base.r>base.g*1.5;
  vec3 coat=base*(.90+.20*coarse.g);
  if(clay){
-  // Sun-faded in drifts, and black below each edge where the rain runs off.
+  // Sun-faded in soft drifts, and otherwise clean.
   coat=mix(coat,coat*1.25+vec3(.03,.02,.015),smoothstep(.40,.75,coarse.r)*.5);
-  float stain=church==1?smoothstep(.60,.82,coarse.b*.6+fine.g*.4)*.55:smoothstep(.50,.74,run)*.72*wall;
-  coat*=1.-stain;
  }else{
   // Limewash, greyed by the rain, with red earth splashed up from the road.
   coat*=1.-.20*smoothstep(.50,.80,run)*wall;
