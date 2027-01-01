@@ -58,6 +58,12 @@ const WALKER_HEIGHT = 1.9, WALKER_RADIUS = 0.72;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const ease = t => t * t * (3 - 2 * t);
 
+/**
+ * How far an earring stands off the cheek, as the CUPIDs' do: each step lifts its lower edge out to the
+ * side and lets it fall back flat. `step` counts footfalls.
+ */
+export const hoopLift = step => 0.52 * (1 - Math.cos(step * Math.PI * 2)) / 2;
+
 /** Whether someone at `away` metres in front of a door, `aside` from its middle, is walking into it. */
 export function entersDoor({ away, aside, facing, width = 1, foot = 0 }) {
   return away > -0.4 && away < 0.62 && Math.abs(aside) < width / 2 + 0.05 && facing > 0.5 && foot < 0.9;
@@ -312,7 +318,7 @@ export function createHomeWorld({
   const contacts = [];
   const audio = createHomeAudio(getAudio);
   const sounds = createHomeSounds(getAudio);
-  let footfalls = null, landed = false;
+  let footfalls = null, landed = false, landing = 0;
   const white = new THREE.Color(0xffffff);
 
   function buildFloor() {
@@ -365,7 +371,9 @@ export function createHomeWorld({
       if (!index) {
         const strike = createWalkFootsteps(THREE, body, mixer, () => { landed = true; });
         footfalls = (time, advance) => { landed = false; strike(gaitClip, time, advance); return landed; };
-        footfalls(0, 1e-6);
+        // When in the walk a foot first lands, which her earrings keep time with.
+        const { duration } = gaitClip.getClip();
+        for (let i = 0; i < 96; i++) if (footfalls(duration * i / 96, duration / 96)) { landing = duration * (i + 1) / 96; break; }
       }
       const shadow = shade.clone();
       shadow.scale.set(0.75 * K, 1.25 * K, 1);
@@ -412,18 +420,22 @@ export function createHomeWorld({
     place.add(model);
     const face = createHeadTurn(THREE, model, LEOPARD_SHARES);
     model.updateMatrixWorld(true);
-    // Venus's own earrings hang from where the ears begin, beside the head.
+    // Venus's own earrings, one to a cheek. Each lies flat against the head and goes wherever it goes.
     const jewels = hoops.map(side => {
-      const hoop = new THREE.Mesh(earring, jewel);
-      const anchor = face.head.worldToLocal(face.head.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(side * (0.3 + size * 0.28), 0.27, -0.24).multiplyScalar(K)));
-      hoop.scale.setScalar(size * K);
-      model.add(hoop);
-      return { side, hoop, anchor, swing: 0, moving: 0, sway: 0, swaying: 0, was: null };
+      const hinge = new THREE.Group(), hoop = new THREE.Mesh(earring, jewel);
+      hinge.position.set(side * (0.29 + size * 0.08), 0.31, -0.14).multiplyScalar(K).add(model.worldToLocal(face.head.getWorldPosition(new THREE.Vector3())));
+      hinge.scale.setScalar(size * K);
+      // Lifted about its top, along the cheek, with the name outward on either side.
+      hoop.rotation.set(0, side > 0 ? 0 : Math.PI, 0, 'ZYX');
+      hinge.add(hoop);
+      model.add(hinge);
+      hinge.updateMatrixWorld(true);
+      face.head.attach(hinge);
+      return { side, hoop, lift: 0 };
     });
     const idle = mixer.clipAction(stand).play();
     return { model, body, mixer, walk, idle, face, gaze: createGaze(gaze), jewels };
   }
-  const HOOP_TURN = 0.7;
   let earring = null;
   const jewel = silver.clone();
   jewel.fog = true;
@@ -441,22 +453,11 @@ export function createHomeWorld({
       return { id, pull, yaw: to.yaw, pitch: to.pitch, away: to.away / K };
     }));
     face.apply(gaze.yaw, gaze.pitch, -gaze.yaw * 0.1);
+    // With her head turned they rest on her shoulder, and stand off a little more.
+    const rest = 0.08 + Math.abs(gaze.yaw) * 0.36, lift = Math.max(rest, hoopLift((walk.time - landing) / walk.getClip().duration * 2) * steps);
     for (const ring of one.jewels) {
-      const at = model.worldToLocal(face.head.localToWorld(toward.copy(ring.anchor)));
-      // They are big and heavy: they hang straight down, and swing a little as the head carries them along and aside.
-      const along = ring.was && delta ? clamp((at.z - ring.was.z) / (delta * K), -2, 2) : 0, aside = ring.was && delta ? clamp((at.x - ring.was.x) / (delta * K), -2, 2) : 0;
-      ring.was = (ring.was ?? at.clone()).copy(at);
-      for (let rest = Math.min(delta, 0.1); rest > 0; rest -= 1 / 60) {
-        const step = Math.min(rest, 1 / 60);
-        ring.moving += ((along * 0.24 - steps * 0.1 - ring.swing) * 55 - ring.moving * 5) * step;
-        ring.swaying += ((-aside * 0.24 - ring.sway) * 55 - ring.swaying * 5) * step;
-        ring.swing += ring.moving * step;
-        ring.sway += ring.swaying * step;
-      }
-      ring.hoop.position.copy(at);
-      // Turned a little, so the name on them reads from behind her as well as from either side.
-      ring.hoop.rotation.set(ring.swing, 0, ring.sway);
-      ring.hoop.rotateY(ring.side > 0 ? HOOP_TURN : Math.PI - HOOP_TURN);
+      ring.lift += (lift - ring.lift) * (1 - Math.exp(-delta * 18));
+      ring.hoop.rotation.z = ring.side * ring.lift;
     }
   }
   async function loadEveryone() {

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, statSync } from 'node:fs';
 import { bendCorners, exitLetters } from '../public/episode-one/exit-sign.js';
-import { GUARDS, HOME, HOME_VIEW, MEMBERS, circleSpeed, WALKERS, entersDoor, silhouette, strollWalker, turnMember } from '../public/episode-one/home-world.js';
+import { GUARDS, HOME, HOME_VIEW, MEMBERS, circleSpeed, hoopLift, WALKERS, entersDoor, silhouette, strollWalker, turnMember } from '../public/episode-one/home-world.js';
 
 const walker = (over = {}) => ({
   x: 0, z: 0, route: [[0, 0], [0, 20]], next: 1, heading: 0, speed: 1.8, turn: 6, gait: 1, watched: 0, rested: 0, ...over,
@@ -226,4 +226,10 @@ test('the way out is the word EXIT in neon, with no door', () => {
   });
   const source = readFileSync(new URL('../public/episode-one/home-world.js', import.meta.url), 'utf8');
   assert.equal(source.match(/buildDoor\(\{ width: door/g).length, 1, 'only the street has a doorway');
+});
+
+test('an earring lies flat as each foot lands and only ever lifts away from the cheek', () => {
+  for (const step of [0, 1, 2]) assert.ok(Math.abs(hoopLift(step)) < 1e-9);
+  for (let step = 0; step < 2; step += 0.05) assert.ok(hoopLift(step) >= 0 && hoopLift(step) < 0.56, 'never into her, never past the CUPIDs\'');
+  assert.ok(hoopLift(0.5) > 0.45);
 });
