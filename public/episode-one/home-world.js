@@ -147,7 +147,8 @@ const CHECKER = `
 float checker(vec2 cell) {
   vec2 w = max(fwidth(cell), 0.0001);
   vec2 wave = 2.0 * (abs(fract((cell - 0.5 * w) * 0.5) - 0.5) - abs(fract((cell + 0.5 * w) * 0.5) - 0.5)) / w;
-  return 0.5 - 0.5 * wave.x * wave.y;
+  // Rounding can land a hair below black, which has no screen colour and shows as speckles.
+  return clamp(0.5 - 0.5 * wave.x * wave.y, 0.0, 1.0);
 }`;
 
 // What shows through a doorway is worked out per pixel from the eye: the floor of the other
@@ -331,14 +332,17 @@ export function createHomeWorld({
   const white = new THREE.Color(0xffffff);
 
   function buildFloor() {
-    const material = new THREE.MeshBasicMaterial({ toneMapped: false });
-    material.onBeforeCompile = shader => {
-      shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 cell;')
-        .replace('#include <begin_vertex>', `#include <begin_vertex>\ncell = position.xy / ${(TILE * K).toFixed(4)};`);
-      shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec2 cell;${CHECKER}`)
-        .replace('#include <map_fragment>', 'diffuseColor.rgb = vec3(checker(cell));');
-    };
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(140 * TILE * K, 140 * TILE * K), material);
+    // Calabar's own floor: one small painted square of four tiles, repeated.
+    const canvas = document.createElement('canvas'), paint = canvas.getContext('2d');
+    canvas.width = canvas.height = 128;
+    paint.fillStyle = '#ffffff'; paint.fillRect(0, 0, 128, 128);
+    paint.fillStyle = '#000000'; paint.fillRect(64, 0, 64, 64); paint.fillRect(0, 64, 64, 64);
+    const map = new THREE.CanvasTexture(canvas);
+    map.colorSpace = THREE.SRGBColorSpace;
+    map.wrapS = map.wrapT = THREE.RepeatWrapping;
+    map.anisotropy = 16;
+    map.repeat.set(70, 70);
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(140 * TILE * K, 140 * TILE * K), new THREE.MeshBasicMaterial({ map, toneMapped: false }));
     floor.rotation.x = -Math.PI / 2;
     floor.position.copy(at(HOME.x, 0, CENTRE_Z));
     place.add(floor);
