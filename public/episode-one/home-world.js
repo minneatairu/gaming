@@ -3,7 +3,7 @@
 //
 // Home sits in the same space as the street, far beyond its compound walls, so Venus keeps
 // her movement, clothes and camera. Only one of the two places is ever drawn.
-import { createHomeSounds, nearestFew } from './home-sounds.js?v=soft-paws-v1';
+import { createHomeSounds, nearestFew, stepLevel } from './home-sounds.js?v=soft-paws-v1';
 import { createWalkFootsteps } from './walk-footsteps.js?v=vehicle-damage-v1';
 import { createBangles } from './bangles.js?v=blue-signs-v1';
 import { createVenusJumpPose } from './venus-jump-pose.js?v=home-pit-v1';
@@ -49,6 +49,14 @@ export const MEMBERS = [
   const seat = rest.seated ? PIT.seatAt(angle) : null, { x, z } = seat ?? PIT.point(angle, out), to = towards && PIT.point(...towards);
   return { ...rest, seat, x, z, heading: seat ? seat.yaw : Math.atan2(to.x - x, to.z - z) };
 });
+// One more member rides round the pit on a four-legged sister, slowly enough to be watched from the sofa.
+const RIDE_HEIGHT = 2.15, RIDE_STRIDE = 0.8, RIDE_PLANTED = 0.62; // Her height, and how far and how long each foot stays down.
+export const RIDER = {
+  pace: 1.2, turn: 1.6, steady: true,
+  route: Array.from({ length: 10 }, (_, i) => { const { x, z } = PIT.point(-1.05 - i * Math.PI / 5, 6.3); return [x, z]; }),
+};
+/** Which of her mount's four feet land between two moments of its walk, both as parts of one cycle. */
+export const landings = (from, to) => [0, 0.25, 0.5, 0.75].filter(foot => Math.floor(to - foot) > Math.floor(from - foot)).length;
 const WALKER_HEIGHT = 1.9, WALKER_RADIUS = 0.72;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const ease = t => t * t * (3 - 2 * t);
@@ -129,7 +137,8 @@ export function strollWalker(walker, delta, walkers, venus, standing = []) {
     const push = (room - gap) / room * 5;
     dx += ox / gap * push; dz += oz / gap * push;
   };
-  for (const other of walkers) if (other !== walker) avoid(other.x, other.z, 3.2);
+  // The others make way for whoever is ridden.
+  if (!walker.steady) for (const other of walkers) if (other !== walker) avoid(other.x, other.z, 3.2);
   for (const person of standing) if (person !== round) avoid(person.x, person.z, person.room ?? 2.2);
   if (round) avoid(round.x, round.z, round.room - 0.15);
   if (venus) avoid(venus.x, venus.z, 2.2);
@@ -263,7 +272,7 @@ function createHomeAudio(getAudio) {
 
 export function createHomeWorld({
   THREE, loader, cloneModel, scene, world, street, groundLevel, envMap, veil, getAudio,
-  getPlayer, still = () => false, canEnter = () => true, onCross = () => {},
+  getPlayer, still = () => false, canEnter = () => true, onCross = () => {}, onHeel = () => {},
 }) {
   const K = street.scale, door = street.homeDoor;
   if (!door) return null;
@@ -318,7 +327,7 @@ export function createHomeWorld({
   const place = new THREE.Group();
   place.visible = false;
   world.add(place);
-  let ready = null, walkers = [], mixers = [], members = [];
+  let ready = null, walkers = [], mixers = [], members = [], rider = null, groundShade = null;
   const contacts = [];
   const audio = createHomeAudio(getAudio);
   const sounds = createHomeSounds(getAudio);
@@ -369,6 +378,7 @@ export function createHomeWorld({
       transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
     }));
     shade.rotation.x = -Math.PI / 2;
+    groundShade = shade;
     walkers = WALKERS.map((spec, index) => {
       const model = new THREE.Group(), body = cloneModel(source.scene);
       const material = new THREE.MeshBasicMaterial({ color: spec.color, toneMapped: false });
@@ -401,6 +411,45 @@ export function createHomeWorld({
       return { x, z, route, next: 1, heading: Math.atan2(route[1][0] - x, route[1][1] - z),
         speed: 12 * UNIT * spec.pace, pace: spec.pace, turn: spec.turn, gait: 1, watched: 0, rested: 0, model, gaitClip };
     });
+  }
+  async function loadRider() {
+    const source = await loader.loadAsync('/episode-one/home-rider.glb');
+    const model = new THREE.Group(), body = source.scene;
+    body.traverse(node => { if (node.isMesh) { node.material = shade(node); node.castShadow = node.receiveShadow = false; node.frustumCulled = false; } });
+    model.add(body);
+    const mixer = new THREE.AnimationMixer(body), clip = name => mixer.clipAction(source.animations.find(one => one.name === name)).play();
+    const ride = clip('ride'), stand = clip('stand');
+    stand.setEffectiveWeight(0);
+    mixer.update(0);
+    model.updateMatrixWorld(true);
+    const bounds = new THREE.Box3().setFromObject(body, true), size = RIDE_HEIGHT * K / (bounds.max.y - bounds.min.y);
+    body.scale.multiplyScalar(size);
+    const shadow = groundShade.clone();
+    shadow.scale.set(0.8 * K, 1.5 * K, 1);
+    shadow.position.y = 0.025 * K;
+    model.add(shadow);
+    place.add(model);
+    contacts.push({ model, bodyRadius: 0.85 * K, bodyHeight: RIDE_HEIGHT * K, state: 'walking' });
+    const cycle = ride.getClip().duration, [x, z] = RIDER.route[0], [nextX, nextZ] = RIDER.route[1];
+    // Exactly as fast as the planted feet pass beneath her.
+    const own = RIDE_STRIDE * size / K / (RIDE_PLANTED * cycle);
+    rider = { ...RIDER, x, z, next: 1, heading: Math.atan2(nextX - x, nextZ - z), speed: own * RIDER.pace, own, cycle, gait: 1, watched: 0, rested: 0, model, mixer, ride, stand };
+  }
+  function moveRider(delta, venus, clear) {
+    const { x, z } = rider;
+    strollWalker(rider, delta, walkers, venus, clear);
+    rider.model.position.copy(at(rider.x, 0, rider.z));
+    rider.model.rotation.y = Math.PI - rider.heading;
+    // Her steps follow the ground really covered, so no foot slides.
+    const pace = clamp(Math.hypot(rider.x - x, rider.z - z) / Math.max(delta, 1e-4) / rider.own, 0, 1.8);
+    const walking = rider.walking = (rider.walking ?? 1) + ((pace > 0.1 ? 1 : 0) - (rider.walking ?? 1)) * Math.min(1, delta * 5);
+    const before = rider.ride.time / rider.cycle;
+    rider.ride.setEffectiveWeight(walking).setEffectiveTimeScale(pace);
+    rider.stand.setEffectiveWeight(1 - walking);
+    rider.mixer.update(delta);
+    if (walking < 0.5) return;
+    for (let n = landings(before, before + delta * pace / rider.cycle); n > 0; n--)
+      onHeel(0.3 * stepLevel(Math.hypot(rider.x - venus.x, rider.z - venus.z)));
   }
   // Her own shape at a sixteenth of the detail, which black hides, moving as she does.
   async function loadMembers() {
@@ -473,7 +522,7 @@ export function createHomeWorld({
   const startLoading = () => {
     if (ready) return;
     ready = { done: false };
-    Promise.allSettled([load(), loadMembers()]).then(results => {
+    Promise.allSettled([load().then(loadRider), loadMembers()]).then(results => {
       for (const { reason } of results) if (reason) console.error('Home failed to load', reason);
       ready.done = true;
     });
@@ -517,8 +566,10 @@ export function createHomeWorld({
       for (const t of [0, 0.35, 0.7]) clear.push({ x: from.x + (venus.x - from.x) * t, z: from.z + (venus.z - from.z) * t, room: 2.4 - t * 0.9, view: true });
     }
     const heard = nearestFew(walkers.map(walker => Math.hypot(walker.x - venus.x, walker.z - venus.z)));
+    const all = rider ? [...walkers, rider] : walkers;
+    if (rider) moveRider(delta, venus, clear);
     walkers.forEach((walker, index) => {
-      strollWalker(walker, delta, walkers, venus, clear);
+      strollWalker(walker, delta, all, venus, clear);
       walker.model.position.copy(at(walker.x, 0, walker.z));
       walker.model.rotation.y = Math.PI - walker.heading;
       const advance = delta * walker.pace * walker.gait;
