@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { CROWD, SIDES, createCrowd, sideAt } from '../public/episode-one/home-crowd.js';
+import { MEMBERS, STAGE, WALKERS, corner, frontRow, patrol, takePlace, walkOn } from '../public/episode-one/home-world.js';
 
 const seeded = (n = 7) => () => (n = (n * 16807) % 2147483647) / 2147483647;
 const venus = { x: 600, z: 9 }, camera = { x: 602.2, z: 9 };
@@ -82,5 +83,36 @@ test('a shape is found for every side she is seen from, without a jump anywhere 
     const gap = Math.atan2(Math.sin(end(to) - end(side)), Math.cos(end(to) - end(side)));
     assert.ok(gap > 0 && gap < 0.3);
     assert.ok(Math.cos(end(side) + gap * next - angle) > 1 - 1e-9);
+  }
+});
+
+test('everyone on patrol stops for the dance, takes a place of her own in front and watches, then walks on', () => {
+  for (let start = 8; start < 70; start += 3) { // They have been walking for eight seconds when Venus steps in.
+    const everyone = [...WALKERS, ...MEMBERS].map(spec => {
+      const route = spec.route.map(corner), [[x, z], [nx, nz]] = route;
+      const one = { x, z, route, next: 1, heading: Math.atan2(nx - x, nz - z), speed: 1.8 * spec.pace, turn: spec.turn, go: 1 };
+      for (let t = 0; t < start; t += 0.05) patrol(one, 0.05, [STAGE]);
+      return one;
+    });
+    const centre = { x: STAGE.x, z: STAGE.z }, step = (each, seconds) => {
+      for (let t = 0; t < seconds; t += 1 / 60) for (const one of everyone) {
+        const { x, z, heading } = one;
+        each(one);
+        const went = Math.hypot(one.x - x, one.z - z), turned = Math.atan2(Math.sin(one.heading - heading), Math.cos(one.heading - heading));
+        assert.ok(went < 0.09 && Math.abs(turned) < 0.13, `no jumps: ${went} ${turned}`);
+        if (one.turning || one.linger > 0) assert.equal(went, 0, 'she turns before she goes');
+      }
+    };
+    frontRow(everyone, centre);
+    step(one => takePlace(one, 1 / 60, centre, [STAGE]), 14);
+    for (const one of everyone) {
+      assert.equal(one.go, 0, 'she has stopped');
+      assert.ok(Math.abs(Math.hypot(one.x - centre.x, one.z - centre.z) - CROWD.front) < 0.35);
+      assert.ok(Math.cos(Math.atan2(centre.x - one.x, centre.z - one.z) - one.heading) > 0.99, 'facing the dance');
+      for (const other of everyone) if (other !== one) assert.ok(Math.hypot(one.x - other.x, one.z - other.z) > 1.5, 'with room between them');
+    }
+    everyone.forEach((one, n) => Object.assign(one, { watching: null, linger: 0.3 + n * 0.2, turning: true }));
+    step(one => walkOn(one, 1 / 60, [STAGE]), 8);
+    for (const one of everyone) assert.ok(one.go === 1 && !one.turning, 'and is on her way again');
   }
 });

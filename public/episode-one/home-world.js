@@ -141,6 +141,62 @@ export function patrol(walker, delta, standing = []) {
   return walker;
 }
 
+/** Patrols `quick` times as fast, turning no faster for it, and is eased out of the way, never thrown, when the floor is taken wider. */
+export function stride(one, delta, standing, quick = 1) {
+  const { x, z, turn } = one, most = one.speed * delta * quick * 1.4;
+  one.turn = turn / quick;
+  patrol(one, delta * quick, standing);
+  one.turn = turn;
+  const dx = one.x - x, dz = one.z - z, went = Math.hypot(dx, dz);
+  if (went > most) { one.x = x + dx / went * most; one.z = z + dz / went * most; }
+}
+const turnBy = (one, heading, most) => {
+  const off = Math.atan2(Math.sin(heading - one.heading), Math.cos(heading - one.heading));
+  one.heading += clamp(off * 4, -2.4, 2.4) * most;
+  return Math.abs(off);
+};
+/** Gives `everyone` a place round the dance, going round in the order they already stand, so that few cross. */
+export function frontRow(everyone, centre) {
+  const round = one => Math.atan2(one.x - centre.x, one.z - centre.z), order = [...everyone].sort((a, b) => round(a) - round(b));
+  order.forEach((one, n) => {
+    const angle = round(order[0]) + n * Math.PI * 2 / order.length;
+    one.watching = { x: centre.x + Math.sin(angle) * CROWD.front, z: centre.z + Math.cos(angle) * CROWD.front };
+  });
+}
+/** One frame of somebody in the front row: she walks to her place, briskly if it is far, turns to the dance and stays. */
+export function takePlace(one, delta, centre, standing) {
+  const { watching } = one, left = Math.hypot(watching.x - one.x, watching.z - one.z);
+  const want = left > (one.go < 0.05 ? 0.3 : 0.06) ? clamp(left / 0.8, 0.3, 1) : 0;
+  one.go += (want - one.go) * (1 - Math.exp(-delta * 5));
+  one.quick = (one.quick ?? 1) + ((left > 1.5 ? 1.5 : 1) - (one.quick ?? 1)) * (1 - Math.exp(-delta * 3));
+  if (want) {
+    // Round the dancers by the shorter way, never up against their floor.
+    const now = Math.atan2(one.x - centre.x, one.z - centre.z), there = Math.atan2(watching.x - centre.x, watching.z - centre.z);
+    const off = Math.atan2(Math.sin(there - now), Math.cos(there - now)), angle = now + clamp(off, -0.6, 0.6), out = Math.hypot(watching.x - centre.x, watching.z - centre.z);
+    const to = [centre.x + Math.sin(angle) * out, centre.z + Math.cos(angle) * out];
+    const step = { ...one, route: [to, to], next: 0 };
+    stride(step, delta * one.go, standing, one.quick);
+    Object.assign(one, { x: step.x, z: step.z, heading: step.heading });
+  } else {
+    turnBy(one, Math.atan2(centre.x - one.x, centre.z - one.z), delta);
+    if (one.go < 0.01) one.go = 0;
+  }
+}
+/** One frame of a patroller after a dance: she lingers, turns on the spot to where she is bound, and only then walks on. */
+export function walkOn(walker, delta, standing) {
+  walker.quick = 1 + ((walker.quick ?? 1) - 1) * Math.exp(-delta * 3);
+  if (walker.linger > 0) { walker.linger -= delta; walker.go *= Math.exp(-delta * 5); return; }
+  if (walker.turning) {
+    const [x, z] = walker.route[walker.next];
+    walker.go += (0.35 - walker.go) * (1 - Math.exp(-delta * 5));
+    if (turnBy(walker, Math.atan2(x - walker.x, z - walker.z), delta) > 0.3) return;
+    walker.turning = false;
+  }
+  walker.go += (1 - walker.go) * (1 - Math.exp(-delta * 3.5));
+  if (walker.go > 0.995) walker.go = 1;
+  stride(walker, delta * walker.go, standing, walker.quick);
+}
+
 /** Between 0, in the open, and 1, at the edge of where she may wander. */
 export function edgeNear({ x, z }) {
   const t = clamp((Math.hypot(x - HOME.x, z - CENTRE_Z) - ROAM.soft) / (ROAM.edge - ROAM.soft), 0, 1);
@@ -421,7 +477,7 @@ export function createHomeWorld({
       // The black ones are only shapes to her, as they were in Calabar: they pass through one another.
       if (shoves) contacts.push({ model, bodyRadius: WALKER_RADIUS * K, bodyHeight: WALKER_HEIGHT * K, state: 'walking' });
       return { x, z, route, next: 1, heading: Math.atan2(route[1][0] - x, route[1][1] - z),
-        speed: STRIDE * spec.pace, pace: spec.pace, turn: spec.turn, shoves, model, gaitClip };
+        speed: STRIDE * spec.pace, pace: spec.pace, turn: spec.turn, shoves, model, gaitClip, go: 1, quick: 1, face: createHeadTurn(THREE, model, LEOPARD_SHARES), yaw: 0, pitch: 0 };
     });
   }
   // Everything worth looking at, and how much it draws each of them. `who` does not look at herself.
@@ -544,6 +600,8 @@ export function createHomeWorld({
       const [bone, what] = name.split('.');
       return what === 'quaternion' && own.has(bone);
     }));
+    // The patrollers stand like that too when they stop for a dance.
+    walkers.forEach((walker, index) => { walker.idle = mixers[index].clipAction(stand).play().setEffectiveWeight(0); });
     // Venus in the same glasses as her society, and two great earrings.
     herself = { ...createLeopard(stand, { shape: guardSource, hoops: [-1, 1], size: 0.56, whole: true, reach: 0.9, up: 0.4, down: 0.35 }), pace: 0, was: null };
     herself.walk.setEffectiveWeight(0);
@@ -650,7 +708,7 @@ export function createHomeWorld({
     const { model } = member;
     model.position.copy(at(member.x, 0, member.z));
     model.rotation.y = Math.PI - member.heading;
-    const pace = member.pace * Math.max(0.45, member.go);
+    const pace = member.pace * Math.max(0.45, member.go) * (member.watching ? member.quick : 1);
     if (heard && member.go > 0.3 && footfalls?.(member.walk.time, delta * pace))
       sounds.paw(Math.hypot(member.x - venus.x, member.z - venus.z), sideOf(model.position));
     look(member, `member${index}`, delta, member.go, pace, member.bid);
@@ -673,7 +731,7 @@ export function createHomeWorld({
     for (const member of members) member.gaze.reset();
     beat = joined = framing = taken = shotTime = danced = 0;
     crowd.reset();
-    for (const member of members) member.watching = null;
+    for (const one of [...walkers, ...members]) Object.assign(one, { watching: null, go: 1, quick: 1, linger: 0, turning: false });
     dancing = false;
     company?.reset();
     Object.assign(floor, { x: STAGE.x, z: STAGE.z, room: STAGE.room });
@@ -722,41 +780,44 @@ export function createHomeWorld({
     player.stageShot?.(taken ? shot : null, ease(taken));
     return held ? shot.turn : 0;
   }
-  // Once she has danced a little, word gets round: the members take the front row and the rest come out of the mist.
+  // Once she has danced a little, word gets round: everyone walking about takes the front row and the rest come out of the mist.
   const facing = new THREE.Vector3();
   function moveCrowd(delta, venus) {
     danced = dancing ? danced + delta : 0;
     if (danced > 0.25 && !crowd.open) {
       crowd.start(company.centre);
-      const free = members.filter(member => !manners.act?.who.includes(member)), turn = Math.random() * Math.PI;
-      // Everyone to the place nearest her, going round in the order they already stand.
-      const round = member => Math.atan2(member.x - crowd.centre.x, member.z - crowd.centre.z);
-      free.sort((a, b) => round(a) - round(b)).forEach((member, n) => {
-        const angle = (free.length ? round(free[0]) : turn) + n * Math.PI * 2 / free.length;
-        member.watching = { x: crowd.centre.x + Math.sin(angle) * CROWD.front, z: crowd.centre.z + Math.cos(angle) * CROWD.front };
-      });
+      frontRow([...walkers, ...members], crowd.centre);
     } else if (!dancing && crowd.open) {
       crowd.stop();
       for (const member of members) member.watching = null;
+      // They go back to their rounds one after another.
+      for (const walker of walkers) Object.assign(walker, { watching: null, linger: 0.3 + Math.random() * 2.7, turning: true });
     }
     eye?.getWorldDirection(facing);
     crowd.update(delta, venus, eye && local(eye.position), eye && Math.atan2(facing.x, -facing.z), [...walkers, ...members]);
     chant.update(crowd.watchers.length / CROWD.count, crowd.open);
   }
-  // A member in the front row walks to her place, turns to the dance and stays.
-  function watch(member, delta) {
-    const { watching } = member, left = Math.hypot(watching.x - member.x, watching.z - member.z), want = left > (member.go < 0.05 ? 0.3 : 0.06) ? clamp(left / 0.8, 0.3, 1) : 0;
-    member.bid = null;
-    member.go += (want - member.go) * (1 - Math.exp(-delta * 5));
-    if (want) {
-      const step = { ...member, route: [[watching.x, watching.z], [watching.x, watching.z]], next: 0 };
-      patrol(step, delta * member.go, [floor]);
-      Object.assign(member, { x: step.x, z: step.z, heading: step.heading });
-    } else {
-      const off = Math.atan2(crowd.centre.x - member.x, crowd.centre.z - member.z) - member.heading;
-      member.heading += clamp(Math.atan2(Math.sin(off), Math.cos(off)) * 4, -2, 2) * delta;
-      if (member.go < 0.01) member.go = 0;
+  // Whoever is in the middle of looking about or greeting finishes that first.
+  const atDance = member => member.watching && !manners.act?.who.includes(member);
+  // A patroller's head stays as she walks; while she stands at a dance it follows Venus and nods to the drum.
+  const venusHead = new THREE.Vector3();
+  function poseWalker(walker, index, delta, advance) {
+    const { face, go } = walker, stands = walker.idle ? 1 - go : 0;
+    face.restore();
+    walker.gaitClip.setEffectiveWeight(1 - stands);
+    walker.idle?.setEffectiveWeight(stands);
+    mixers[index].update(advance);
+    let yaw = 0, pitch = 0;
+    if (walker.watching && herself) {
+      walker.model.updateMatrixWorld(true);
+      const to = face.toward(herself.face.head.getWorldPosition(venusHead));
+      yaw = clamp(to.yaw, -0.7, 0.7) * stands;
+      pitch = (clamp(to.pitch, -0.3, 0.3) + (still() ? 0 : 0.07 * Math.cos((beat + index * 0.03) * Math.PI * 2))) * stands;
     }
+    const t = 1 - Math.exp(-delta * 7);
+    walker.yaw += (yaw - walker.yaw) * t;
+    walker.pitch += (pitch - walker.pitch) * t;
+    if (Math.abs(walker.yaw) + Math.abs(walker.pitch) > 0.002) face.apply(walker.yaw, walker.pitch, -walker.yaw * 0.1);
   }
   function moveWalkers(delta, venus) {
     const near = new Set();
@@ -765,26 +826,33 @@ export function createHomeWorld({
     moveHerself(delta, venus);
     const heard = nearestFew([...walkers, ...members].map(walker => Math.hypot(walker.x - venus.x, walker.z - venus.z)));
     moveCrowd(delta, venus);
-    for (const member of members) if (member.watching) watch(member, delta);
-    manners.update(members.filter(member => !member.watching), delta, venus, eye && local(eye.position));
+    const here = members.filter(atDance);
+    for (const member of here) {
+      if (member.bid) member.bid = member.bid.amount > 0.01 ? { ...member.bid, amount: member.bid.amount * Math.exp(-delta * 5) } : null;
+      takePlace(member, delta, crowd.centre, [floor]);
+    }
+    manners.update(members.filter(member => !here.includes(member)), delta, venus, eye && local(eye.position));
     // Calabar's leopards yield to nobody who walks, but go round a member who has stopped.
     const stopped = [floor, ...members.filter(member => member.go < 0.3)];
     walkers.forEach((walker, index) => {
-      patrol(walker, delta, stopped);
+      if (walker.watching) takePlace(walker, delta, crowd.centre, [floor]);
+      else if (walker.go < 1 || walker.linger > 0 || walker.turning) walkOn(walker, delta, stopped);
+      else stride(walker, delta, stopped);
       const shove = shoulder(walker, venus);
       if (shove) getPlayer().shove?.(shove.x, shove.z);
       walker.model.position.copy(at(walker.x, 0, walker.z));
       walker.model.rotation.y = Math.PI - walker.heading;
-      const advance = delta * walker.pace;
-      if (heard.has(index) && footfalls?.(walker.gaitClip.time, advance))
+      const advance = delta * walker.pace * walker.quick * Math.max(0.45, walker.go);
+      if (heard.has(index) && walker.go > 0.3 && footfalls?.(walker.gaitClip.time, advance))
         sounds.paw(Math.hypot(walker.x - venus.x, walker.z - venus.z), sideOf(walker.model.position));
-      mixers[index].update(advance);
+      poseWalker(walker, index, delta, advance);
       for (let other = 0; other < index; other++) {
         const gap = Math.hypot(walkers[other].x - walker.x, walkers[other].z - walker.z);
         if (gap > CLOSE) continue;
         const pair = `${other}:${index}`;
         near.add(pair);
-        if (!closePairs.has(pair)) audio.pass(Math.hypot(walker.x - venus.x, walker.z - venus.z), sideOf(walker.model.position));
+        // Side by side in the front row they only stand.
+        if (!closePairs.has(pair) && walker.go === 1 && walkers[other].go === 1 && !walker.watching) audio.pass(Math.hypot(walker.x - venus.x, walker.z - venus.z), sideOf(walker.model.position));
       }
     });
     members.forEach((member, index) => moveMember(member, index, delta, venus, heard.has(walkers.length + index)));
