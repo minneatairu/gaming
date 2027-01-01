@@ -258,10 +258,13 @@ test('an earring lies flat as each foot lands and only ever lifts away from the 
 test("the members' visor turns with the head, as the face behind them does", () => {
   const data = readFileSync(new URL('../public/episode-one/home-guard.glb', import.meta.url)), length = data.readUInt32LE(12);
   const { nodes, meshes, accessors, bufferViews, skins } = JSON.parse(data.subarray(20, 20 + length));
-  const glasses = nodes.find(node => node.name === 'Shades'), { JOINTS_0 } = meshes[glasses.mesh].primitives[0].attributes;
-  const { bufferView, byteOffset = 0, count } = accessors[JOINTS_0], view = bufferViews[bufferView];
-  const head = skins[glasses.skin].joints.findIndex(joint => nodes[joint].name === 'Head');
-  for (let i = 0; i < count; i++) assert.equal(data[28 + length + (view.byteOffset ?? 0) + byteOffset + i * view.byteStride], head);
+  // The rim closes the visor onto the face, and is the face's own black.
+  for (const name of ['Shades', 'Rim']) {
+    const glasses = nodes.find(node => node.name === name), { JOINTS_0 } = meshes[glasses.mesh].primitives[0].attributes;
+    const { bufferView, byteOffset = 0, count } = accessors[JOINTS_0], view = bufferViews[bufferView];
+    const head = skins[glasses.skin].joints.findIndex(joint => nodes[joint].name === 'Head');
+    for (let i = 0; i < count; i++) assert.equal(data[28 + length + (view.byteOffset ?? 0) + byteOffset + i * view.byteStride], head);
+  }
 });
 
 test('two leopards passing close are heard across home, one rumble at a time', async t => {

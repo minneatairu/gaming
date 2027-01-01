@@ -472,7 +472,7 @@ export function createHomeWorld({
     }
   }
   async function loadEveryone() {
-    const [guardSource, earringSource] = await Promise.all([loader.loadAsync('/episode-one/home-guard.glb?v=visor-v3'),
+    const [guardSource, earringSource] = await Promise.all([loader.loadAsync('/episode-one/home-guard.glb?v=visor-v7'),
       loader.loadAsync('/episode-one/home-earring.glb?v=cupid-hoops-v1'), load()]);
     earrings = earringSource.scene;
     const still = guardSource.animations[0], own = new Set();
@@ -503,7 +503,7 @@ export function createHomeWorld({
     // pale sky deepening upward, and dark floor below. It bows across the shield and slides with the view.
     mirror.onBeforeCompile = shader => {
       shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vShield;')
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvShield = vec2(position.x, (position.y - 0.14) / 0.32);');
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvShield = vec2(position.x, (position.y - 0.06) / 0.3);');
       shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vShield;')
         .replace('#include <opaque_fragment>', `float above = vShield.y + 0.3 - vShield.x * vShield.x * 0.35 + normal.x * 0.35;
   float sky = mix(1.0, 0.7, smoothstep(0.0, 1.3, above)), ground = mix(0.4, 0.85, smoothstep(0.0, 0.9, -above));
