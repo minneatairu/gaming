@@ -37,7 +37,6 @@ export function createStreetPlayer({
   roofBoxes = [],
   solidBoxes = [],
   worldBounds = null,
-  placeOverlap = null,
   actorRadius = null,
   stallRoofs = [],
   climbablePoles = [],
@@ -221,9 +220,6 @@ export function createStreetPlayer({
     orbitYaw = angle(orbitYaw + turn);
     return true;
   }
-  function tiltView(amount) {
-    if (perspective === 'third') presets.third.elevation = C(presets.third.elevation + amount, LOOK.third[0], LOOK.third[1]);
-  }
   function zoom(delta) {
     const preset = presets[perspective];
     preset.distance = C(
@@ -270,7 +266,10 @@ export function createStreetPlayer({
   function footHeight() {
     return player.y + humpHeight(player.x, player.z);
   }
+  // Something to climb: a bus, a keke, or a body that brings its own `bounds`, `top` and `surface`.
+  const climbable = v => Boolean(v.bounds) || v.type === 'bus' || v.type === 'keke';
   function vehicleTop(v) {
+    if (v.bounds) return v.top;
     const base = v.roofHeight ?? (cargoIndex(v) >= 0 ? 3.12 : v.type === 'bus' ? 2.2 : v.type === 'keke' ? 1.98 : 2.1);
     return base * vehicleVisualScale + humpVehicleHeight(v);
   }
@@ -282,6 +281,7 @@ export function createStreetPlayer({
     return [dx * c - dz * s, dx * s + dz * c];
   }
   function roofBounds(v) {
+    if (v.bounds) return v.bounds;
     if (v.type === 'keke') {
       return {
         minU: -0.45 * vehicleVisualScale,
@@ -558,7 +558,6 @@ export function createStreetPlayer({
       bounds.south + radius - z,
       z - (bounds.north - radius),
     );
-    if (placeOverlap) depth = Math.max(depth, placeOverlap(x, z, radius, foot));
     if (!use3dSolids) return depth;
     const stepAllowance = allowStepUp ? MAX_STEP_UP : AIR_STEP_LIP;
     const head = foot + height;
@@ -1239,6 +1238,11 @@ export function createStreetPlayer({
     return best;
   }
   function vehicleRims(v) {
+    // A living back has no square roof: she is climbed from either side, and the rim follows her.
+    if (v.bounds) return [1, -1].map(nu => at => {
+      const { maxU, minW, maxW } = v.bounds, w = C(at[1], minW + .25, maxW - .25), inside = .44, u = nu * (maxU + v.edge);
+      return { kind: 'edge', vehicle: v, u, w, nu, nw: 0, inside, material: 'bus', h: v.surface(u, w), landH: v.surface(u - nu * inside, w) };
+    });
     const { minU, maxU, minW, maxW } = roofBounds(v), top = roofHeight(v, 0, 0) - humpVehicleHeight(v);
     return [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([nu, nw]) => at => {
       let u = nu ? (nu > 0 ? maxU : minU) : C(at[0], minU + .25, maxU - .25);
@@ -1266,7 +1270,7 @@ export function createStreetPlayer({
     const foot = footHeight();
     let best = null;
     for (const v of traffic) {
-      if (v.remove || v.extractionBike || !['bus', 'keke'].includes(v.type) || Math.hypot(v.x - player.x, v.z - player.z) > 5) continue;
+      if (v.remove || v.extractionBike || !climbable(v) || Math.hypot(v.x - player.x, v.z - player.z) > 5) continue;
       const at = roofLocal(v, player.x, player.z);
       for (const make of vehicleRims(v)) {
         const rim = make(at), r = rimWorld(rim), rise = r.y - foot;
@@ -1300,7 +1304,7 @@ export function createStreetPlayer({
     const foot = footHeight();
     if (player.ride) {
       const v = player.ride, at = roofLocal(v, player.x, player.z);
-      if (!['bus', 'keke'].includes(v.type)) return null;
+      if (!climbable(v)) return null;
       let best = null;
       for (const make of vehicleRims(v)) {
         const rim = make(at), r = rimWorld(rim), d = Math.hypot(player.x - r.x, player.z - r.z);
@@ -2603,7 +2607,6 @@ export function createStreetPlayer({
     drag,
     stageCamera,
     driftView,
-    tiltView,
     get cameraStaged() { return unstaged !== null; },
     flick,
     zoom,
@@ -2726,12 +2729,10 @@ export function createStreetPlayer({
       }
       if (player.platform) return findPlatformSeat(maxDistance);
       const vehicle = player.ride;
-      if (!vehicle || vehicle.remove || !['bus', 'keke'].includes(vehicle.type)) return null;
+      if (!vehicle || vehicle.remove || !climbable(vehicle)) return null;
       const [u, w] = roofLocal(vehicle, player.x, player.z);
       const bus = vehicle.type === 'bus';
-      const half = (bus ? .76 : .45) * vehicleVisualScale;
-      const rear = (bus ? -1.25 : -.45) * vehicleVisualScale;
-      const front = (bus ? 1.72 : .85) * vehicleVisualScale;
+      const { maxU: half, minW: rear, maxW: front } = roofBounds(vehicle);
       const margin = Math.min(height * .18, (front - rear) * .2);
       const minAlong = rear + margin, maxAlong = front - margin;
       const steps = Math.ceil((maxAlong - minAlong) / .16);
@@ -2876,6 +2877,7 @@ export function createStreetPlayer({
     get onPlatform() { return Boolean(player.platform); },
     get onRoof() { return Boolean(player.ride || player.stallRoof || (player.platform?.kind === 'roof' || player.platform?.material === 'tin_roof')); },
     get climbing() { return climb || poleClimb; },
+    get climbingOn() { return climb?.rim?.vehicle ?? null; },
     // The raised surface under or beside her, for her shadow to fall on. Coordinates are in
     // the surface's own frame, so a moving vehicle carries it. null means open flat ground.
     get shadowSurface() {

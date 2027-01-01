@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, statSync } from 'node:fs';
-import { PIT, HOME, HOME_VIEW, MEMBERS, RIDER, landings, circleSpeed, WALKERS, entersDoor, silhouette, strollWalker, turnMember } from '../public/episode-one/home-world.js';
+import { HOME, HOME_VIEW, MEMBERS, circleSpeed, WALKERS, entersDoor, silhouette, strollWalker, turnMember } from '../public/episode-one/home-world.js';
 
 const walker = (over = {}) => ({
   x: 0, z: 0, route: [[0, 0], [0, 20]], next: 1, heading: 0, speed: 1.8, turn: 6, gait: 1, watched: 0, rested: 0, ...over,
@@ -41,7 +41,7 @@ test('walkers stay apart and inside home through a long visit', () => {
   let closest = Infinity, toMember = Infinity;
   const corners = all.map(() => new Set());
   for (let i = 0; i < 30 * 300; i++) {
-    for (const one of all) strollWalker(one, 1 / 30, all, { x: HOME.x, z: HOME.z + 4.6 }, [{ x: PIT.x, z: PIT.z, room: PIT.room, around: true }]);
+    for (const one of all) strollWalker(one, 1 / 30, all, { x: HOME.x, z: HOME.z + 4.6 }, MEMBERS);
     if (i > 90) for (const one of all) for (const her of MEMBERS) toMember = Math.min(toMember, Math.hypot(one.x - her.x, one.z - her.z));
     all.forEach((one, n) => corners[n].add(one.next));
     all.forEach((a, n) => all.slice(n + 1).forEach(b => { if (i > 90) closest = Math.min(closest, Math.hypot(a.x - b.x, a.z - b.z)); }));
@@ -77,7 +77,7 @@ test('at home she is one black shape, and everything of hers comes back', () => 
 
 test('the members stand apart, turn to Venus as she comes, and turn back when she goes', () => {
   MEMBERS.forEach((a, n) => MEMBERS.slice(n + 1).forEach(b => assert.ok(Math.hypot(a.x - b.x, a.z - b.z) > 1.2)));
-  for (const spec of MEMBERS.filter(member => !member.seated)) {
+  for (const spec of MEMBERS) {
     const her = { ...spec, rest: spec.heading, greeting: false, turning: false, steps: 0 };
     const venus = { x: her.x - 3, z: her.z - 1 }, off = heading => Math.abs(Math.atan2(Math.sin(her.heading - heading), Math.cos(her.heading - heading)));
     for (let i = 0; i < 240; i++) turnMember(her, 1 / 30, venus);
@@ -108,29 +108,4 @@ test('a walker never stops between the camera and Venus', () => {
     if (Math.abs(one.x) < 0.9 && one.z > 5.5 && one.z < 9) blocked++;
   }
   assert.ok(blocked < 45, `in the way for ${blocked / 30} s`);
-});
-
-test('the rider circles the pit on foot-falls in turn, and the leopards make way for her', () => {
-  assert.ok(statSync(new URL('../public/episode-one/home-rider.glb', import.meta.url)).size < 500_000);
-  let steps = 0;
-  for (let i = 0; i < 40; i++) { const n = landings(i / 20, (i + 1) / 20); assert.ok(n <= 1, 'one foot at a time'); steps += n; }
-  assert.equal(steps, 8, 'four to each cycle');
-  const round = { x: PIT.x, z: PIT.z, room: PIT.room, around: true };
-  const start = (route, speed, more) => ({ x: route[0][0], z: route[0][1], route, next: 1, heading: 0, speed, gait: 1, watched: 0, rested: 0, ...more });
-  const rider = start(RIDER.route, 0.6, { turn: RIDER.turn, steady: true });
-  const leopards = WALKERS.map(spec => start(spec.route.map(([x, z]) => [HOME.x + x * 0.15, HOME.z + 10 - (z + 20) * 0.15]), 1.8 * spec.pace, { turn: spec.turn }));
-  const all = [...leopards, rider], quarters = new Set();
-  let fastest = 0, closest = Infinity;
-  for (let i = 0; i < 30 * 90; i++) for (const one of all) {
-    const { x, z } = one;
-    strollWalker(one, 1 / 30, all, { x: PIT.x, z: PIT.z }, [round]);
-    if (one !== rider) { if (i > 300) closest = Math.min(closest, Math.hypot(one.x - rider.x, one.z - rider.z)); continue; }
-    fastest = Math.max(fastest, Math.hypot(one.x - x, one.z - z) * 30);
-    const { out, angle } = PIT.around(one.x, one.z);
-    assert.ok(out > 5 && out < 7.5, `${out}`);
-    quarters.add(Math.floor((angle + Math.PI) / (Math.PI / 2)));
-  }
-  assert.ok(quarters.size >= 4, 'all the way round');
-  assert.ok(fastest < 0.7, `never shoved along: ${fastest}`);
-  assert.ok(closest > 1.2, `room around her: ${closest}`);
 });
