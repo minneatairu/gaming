@@ -13,13 +13,13 @@ const NEAR_DOOR = 18; // Metres from the door at which home starts to load.
 const UNIT = 0.15;
 const BLACK = 0x000000, YELLOW = 0xffff00;
 export const WALKERS = [
-  { kind: 'leopard', color: BLACK, pace: 0.85, turn: 6, route: [[-70, -62], [70, -62], [70, 14], [-70, 14]] },
-  { kind: 'sister', color: BLACK, pace: 0.95, turn: 5.5, route: [[-78, -28], [-35, -64], [35, -64], [78, -28], [35, 18], [-35, 18]] },
-  { kind: 'leopard', color: BLACK, pace: 1.05, turn: 7, route: [[-76, -54], [-8, 24], [76, -54], [18, -68]] },
-  { kind: 'leopard', color: BLACK, pace: 0.88, turn: 6, route: [[64, -68], [80, 2], [18, 30], [-62, 2], [-50, -60]] },
-  { kind: 'leopard', color: YELLOW, pace: 0.98, turn: 6.5, route: [[-42, -44], [0, -18], [42, -44], [0, -70]] },
-  { kind: 'sister', color: YELLOW, pace: 0.9, turn: 6, route: [[-82, -12], [-52, -66], [6, -54], [-12, -8]] },
-  { kind: 'leopard', color: YELLOW, pace: 1.08, turn: 6.25, route: [[82, -12], [52, -66], [-6, -54], [12, -8]] },
+  { color: BLACK, pace: 0.85, turn: 6, route: [[-70, -62], [70, -62], [70, 14], [-70, 14]] },
+  { color: BLACK, pace: 0.95, turn: 5.5, route: [[-78, -28], [-35, -64], [35, -64], [78, -28], [35, 18], [-35, 18]] },
+  { color: BLACK, pace: 1.05, turn: 7, route: [[-76, -54], [-8, 24], [76, -54], [18, -68]] },
+  { color: BLACK, pace: 0.88, turn: 6, route: [[64, -68], [80, 2], [18, 30], [-62, 2], [-50, -60]] },
+  { color: YELLOW, pace: 0.98, turn: 6.5, route: [[-42, -44], [0, -18], [42, -44], [0, -70]] },
+  { color: YELLOW, pace: 0.9, turn: 6, route: [[-82, -12], [-52, -66], [6, -54], [-12, -8]] },
+  { color: YELLOW, pace: 1.08, turn: 6.25, route: [[82, -12], [52, -66], [-6, -54], [12, -8]] },
 ];
 // The other society members, talking in a loose ring a short walk from the door: [x, z] from its middle,
 // how far each looks away from that middle, and how fast she idles.
@@ -310,8 +310,7 @@ export function createHomeWorld({
     buildFloor();
     place.add(buildDoor({ width: door.width, height: door.height, night: true, position: at(HOME.x, 0, HOME.z), yaw: Math.PI }));
     audio.load();
-    const models = Object.fromEntries(await Promise.all(['leopard', 'sister'].map(async kind =>
-      [kind, await loader.loadAsync(`/episode-one/home-${kind}.glb`)])));
+    const source = await loader.loadAsync('/episode-one/home-leopard.glb');
     const shade = new THREE.Mesh(new THREE.CircleGeometry(1, 28), new THREE.ShaderMaterial({
       vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
       fragmentShader: 'varying vec2 vUv; void main() { float d = length(vUv - 0.5) * 2.0; gl_FragColor = vec4(vec3(0.0), 0.34 * pow(max(0.0, 1.0 - d), 1.4)); }',
@@ -319,7 +318,7 @@ export function createHomeWorld({
     }));
     shade.rotation.x = -Math.PI / 2;
     walkers = WALKERS.map((spec, index) => {
-      const source = models[spec.kind], model = new THREE.Group(), body = cloneModel(source.scene);
+      const model = new THREE.Group(), body = cloneModel(source.scene);
       const material = new THREE.MeshBasicMaterial({ color: spec.color, toneMapped: false });
       body.traverse(node => { if (node.isMesh) { node.material = material; node.castShadow = node.receiveShadow = false; node.frustumCulled = false; } });
       model.add(body);
