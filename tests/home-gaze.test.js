@@ -11,9 +11,9 @@ test('a point above and to her left is a turn left and a look up', () => {
   assert.ok(pitch < 0);
 });
 
-test('she looks up at the giant, as far as her neck allows', () => {
+test('she looks up at something tall, as far as her neck allows', () => {
   const gaze = createGaze({ random: () => 0.5 });
-  settle(gaze, [{ id: 'giant', yaw: 0.5, pitch: -1.2, away: 3, pull: 3 }]);
+  settle(gaze, [{ id: 'tall', yaw: 0.5, pitch: -1.2, away: 3, pull: 3 }]);
   near(gaze.yaw, 0.5, 0.08);
   near(gaze.pitch, -0.6, 0.06);
 });

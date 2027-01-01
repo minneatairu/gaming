@@ -3,11 +3,10 @@
 //
 // Home sits in the same space as the street, far beyond its compound walls, so Venus keeps
 // her movement, clothes and camera. Only one of the two places is ever drawn.
-import { createHomeSounds, nearestFew, stepLevel } from './home-sounds.js?v=soft-paws-v1';
+import { createHomeSounds, nearestFew } from './home-sounds.js?v=soft-paws-v1';
 import { createWalkFootsteps } from './walk-footsteps.js?v=vehicle-damage-v1';
 import { createBangles } from './bangles.js?v=blue-signs-v1';
-import { createGaze, createHeadTurn } from './home-gaze.js?v=cathedral-v1';
-import { GIANT_SCALE, createGiant, landings } from './home-giant.js?v=cathedral-v1';
+import { createGaze, createHeadTurn } from './home-gaze.js?v=welcome-home-v1';
 
 export const HOME = { x: 600, z: 0, reach: 24 };
 const CENTRE_Z = HOME.z + 9;
@@ -257,7 +256,7 @@ function createHomeAudio(getAudio) {
 
 export function createHomeWorld({
   THREE, loader, cloneModel, scene, world, street, groundLevel, envMap, veil, getAudio,
-  getPlayer, still = () => false, canEnter = () => true, onCross = () => {}, onVeil = () => {}, onHeel = () => {},
+  getPlayer, still = () => false, canEnter = () => true, onCross = () => {}, onVeil = () => {},
 }) {
   const K = street.scale, door = street.homeDoor;
   if (!door) return null;
@@ -312,7 +311,7 @@ export function createHomeWorld({
   const place = new THREE.Group();
   place.visible = false;
   world.add(place);
-  let ready = null, walkers = [], mixers = [], members = [], giant = null, groundShade = null;
+  let ready = null, walkers = [], mixers = [], members = [], groundShade = null;
   const contacts = [];
   const audio = createHomeAudio(getAudio);
   const sounds = createHomeSounds(getAudio);
@@ -378,74 +377,15 @@ export function createHomeWorld({
         speed: 12 * UNIT * spec.pace, pace: spec.pace, turn: spec.turn, gait: 1, watched: 0, rested: 0, model, gaitClip };
     });
   }
-  async function loadGiant() {
-    const source = await loader.loadAsync('/episode-one/home-giant.glb?v=alone-v1');
-    const model = new THREE.Group(), body = source.scene;
-    body.traverse(node => {
-      if (node.isMesh) { node.material = shade(node); node.castShadow = node.receiveShadow = false; node.frustumCulled = false; }
-    });
-    body.scale.multiplyScalar(GIANT_SCALE * K);
-    model.add(body);
-    const mixer = new THREE.AnimationMixer(body), clip = name => mixer.clipAction(source.animations.find(one => one.name === name)).play();
-    const walk = clip('walk'), stand = clip('stand');
-    const shadow = groundShade.clone();
-    shadow.scale.set(2 * K, 5 * K, 1);
-    shadow.position.y = 0.025 * K;
-    model.add(shadow);
-    place.add(model);
-    const mind = createGiant({ cycle: walk.getClip().duration });
-    const joint = name => { let found = null; body.traverse(node => { if (node.name.replace(/[^a-z0-9]/gi, '') === name) found ??= node; }); return found; };
-    // Her joints lie side by side, so her earring is carried round with her head.
-    const head = joint('headx'), turned = [head, joint('earl001')].filter(Boolean).map(node => ({ node, position: new THREE.Vector3(), quaternion: new THREE.Quaternion(), on: false }));
-    giant = { mind, model, mixer, walk, stand, head, turned, gaze: createGaze({ reach: 0.75, up: 0.25, down: 0.5, pace: 0.5 }), walking: 1 };
-    if (inside) street.setAway(around());
-  }
-  function moveGiant(delta, venus) {
-    const { mind, model, mixer, walk, stand } = giant, cycle = walk.getClip().duration, before = walk.time / cycle;
-    mind.update(delta, venus);
-    model.position.copy(at(mind.x, 0, mind.z));
-    model.rotation.y = Math.PI - mind.heading;
-    // Her steps follow the ground really covered, so no foot slides.
-    giant.walking += ((mind.gait > 0.12 ? 1 : 0) - giant.walking) * Math.min(1, delta * 3);
-    for (const part of giant.turned) if (part.on) { part.node.position.copy(part.position); part.node.quaternion.copy(part.quaternion); part.on = false; }
-    walk.setEffectiveWeight(giant.walking).setEffectiveTimeScale(mind.gait);
-    stand.setEffectiveWeight(1 - giant.walking);
-    mixer.update(delta);
-    turnGiantsHead(delta);
-    if (giant.walking < 0.5) return;
-    for (let n = landings(before, before + delta * mind.gait / cycle); n > 0; n--) onHeel(0.45 * stepLevel(mind.gap(venus.x, venus.z)));
-  }
-  // Her face comes round to whoever she notices, and down towards them, as she walks.
-  const pivot = new THREE.Vector3(), turnBy = new THREE.Quaternion(), tiltBy = new THREE.Quaternion(), spotAt = new THREE.Vector3();
-  function turnGiantsHead(delta) {
-    const { model, head, turned, gaze } = giant;
-    if (!head) return;
-    model.updateWorldMatrix(true, true);
-    const eye = head.getWorldPosition(new THREE.Vector3()).add(spotAt.set(0, 0.9 * K, 0));
-    model.worldToLocal(eye);
-    gaze.update(delta, sights('giant').map(({ id, at, pull }) => {
-      const { x, y, z } = model.worldToLocal(spotAt.copy(at)).sub(eye);
-      return { id, pull, yaw: Math.atan2(x, z), pitch: Math.atan2(-y, Math.hypot(x, z)), away: Math.hypot(x, y, z) / K };
-    }), still() ? 0.5 : 1);
-    pivot.copy(head.position);
-    turnBy.setFromAxisAngle(spotAt.set(0, 1, 0), gaze.yaw).multiply(tiltBy.setFromAxisAngle(spotAt.set(1, 0, 0), gaze.pitch * 0.55));
-    turnBy.multiply(tiltBy.setFromAxisAngle(spotAt.set(0, 0, 1), -gaze.yaw * 0.16));
-    for (const part of turned) {
-      part.position.copy(part.node.position); part.quaternion.copy(part.node.quaternion); part.on = true;
-      part.node.position.sub(pivot).applyQuaternion(turnBy).add(pivot);
-      part.node.quaternion.premultiply(turnBy);
-    }
-  }
   // Everything worth looking at, and how much it draws each of them. `who` does not look at herself.
   let seeable = [], venusHead = null;
   function gatherSights() {
     seeable = [];
     const add = (id, at, pull) => seeable.push({ id, at, pull });
     const player = getPlayer()?.visibleModel;
-    if (player) add('venus', venusHead ? venusHead.getWorldPosition(new THREE.Vector3()) : player.position.clone().setY(player.position.y + 1.9 * K), { venus: 0, giant: 5, member: 2.6 });
-    if (giant?.head) add('giant', giant.head.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 0.7 * K, 0)), { venus: 2.8, giant: 0, member: 1.3 });
-    members.forEach((member, index) => add(`member${index}`, member.face.head ? member.face.head.getWorldPosition(new THREE.Vector3()) : member.model.position.clone(), { venus: 1, giant: 0.5, member: 1.1 }));
-    walkers.forEach((walker, index) => add(`walker${index}`, walker.model.position.clone().setY(walker.model.position.y + 1.2 * K), { venus: 1.5, giant: 0.5, member: 1 }));
+    if (player) add('venus', venusHead ? venusHead.getWorldPosition(new THREE.Vector3()) : player.position.clone().setY(player.position.y + 1.9 * K), { venus: 0, member: 2.6 });
+    members.forEach((member, index) => add(`member${index}`, member.face.head ? member.face.head.getWorldPosition(new THREE.Vector3()) : member.model.position.clone(), { venus: 1, member: 1.1 }));
+    walkers.forEach((walker, index) => add(`walker${index}`, walker.model.position.clone().setY(walker.model.position.y + 1.2 * K), { venus: 1.5, member: 1 }));
   }
   const sights = who => seeable.filter(({ id }) => id !== who).map(({ id, at, pull }) => ({ id, at, pull: pull[who.replace(/\d+$/, '')] }));
 
@@ -487,7 +427,7 @@ export function createHomeWorld({
   const startLoading = () => {
     if (ready) return;
     ready = { done: false };
-    Promise.allSettled([load().then(loadGiant), loadMembers()]).then(results => {
+    Promise.allSettled([load(), loadMembers()]).then(results => {
       for (const { reason } of results) if (reason) console.error('Home failed to load', reason);
       ready.done = true;
     });
@@ -498,11 +438,9 @@ export function createHomeWorld({
   let inside = false, crossing = null, armed = true, eye = null, hush = 1;
   const closePairs = new Set();
   const local = position => ({ x: position.x / K, z: street.entranceZ - position.z / K });
-  // What her movement needs to know of home: how far it goes, and the giant she must walk round.
-  const around = () => ({ x: HOME.x, z: CENTRE_Z, reach: HOME.reach, vehicles: giant ? [giant.mind] : [], boxes: () => giant?.mind.boxes() ?? [] });
   function setInside(next) {
     inside = next;
-    street.setAway(next ? around() : null);
+    street.setAway(next ? { x: HOME.x, z: CENTRE_Z, reach: HOME.reach } : null);
     place.visible = next;
     if (next) { matchHeight(); gather(); }
     armed = false;
@@ -542,7 +480,6 @@ export function createHomeWorld({
   }
   // Everyone is back where she began each time Venus comes home.
   function gather() {
-    giant?.mind.reset();
     members.forEach((member, index) => {
       const spec = MEMBERS[index];
       Object.assign(member, { x: spec.x, z: spec.z, heading: spec.heading, steps: 0, greeting: false, turning: false });
@@ -553,8 +490,7 @@ export function createHomeWorld({
     const near = new Set();
     gatherSights();
     // The camera's own place, and the line from it to her, are kept clear.
-    if (giant) moveGiant(delta, venus);
-    const clear = [...members, ...giant?.mind.rounds() ?? []];
+    const clear = [...members];
     if (eye) {
       const from = local(eye.position);
       for (const t of [0, 0.35, 0.7]) clear.push({ x: from.x + (venus.x - from.x) * t, z: from.z + (venus.z - from.z) * t, room: 3.1 - t * 1.6, view: true });
@@ -562,7 +498,6 @@ export function createHomeWorld({
     const heard = nearestFew(walkers.map(walker => Math.hypot(walker.x - venus.x, walker.z - venus.z)));
     walkers.forEach((walker, index) => {
       strollWalker(walker, delta, walkers, venus, clear);
-      giant?.mind.makeRoom(walker);
       walker.model.position.copy(at(walker.x, 0, walker.z));
       walker.model.rotation.y = Math.PI - walker.heading;
       const advance = delta * walker.pace * walker.gait;
@@ -596,7 +531,6 @@ export function createHomeWorld({
     get inside() { return inside; },
     get crossing() { return crossing !== null; },
     door, walkers: contacts,
-    get giant() { return giant?.mind ?? null; },
     get members() { return members; },
     /** What Venus looks at while she is home: a place in the scene, or null. */
     gaze(head, root, delta) {
