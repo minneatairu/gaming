@@ -10,9 +10,9 @@ const MAX_LIGHTS = 44, REACH = 85;
 const clamp = (n, a = 0, b = 1) => Math.min(b, Math.max(a, n));
 
 // Where each picture sits in the texture, in pixels: x, y, width, height.
-const CELLS = { streak: [0, 0, 512, 128], halo: [0, 128, 128, 128], tail: [128, 128, 128, 128], rays: [[256, 128, 128, 128], [384, 128, 128, 128]], burst: [[0, 256, 256, 256], [256, 256, 256, 256]] };
+export const GLARE_CELLS = { streak: [0, 0, 512, 128], halo: [0, 128, 128, 128], tail: [128, 128, 128, 128], rays: [[256, 128, 128, 128], [384, 128, 128, 128]], burst: [[0, 256, 256, 256], [256, 256, 256, 256]] };
 const uvOf = ([x, y, w, h]) => [[x, y], [x + w, y], [x + w, y + h], [x, y + h]].map(point => point.map(n => n / GLARE_SIZE));
-const STREAK_UV = uvOf(CELLS.streak), HALO_UV = uvOf(CELLS.halo), TAIL_UV = uvOf(CELLS.tail), BURST_UVS = CELLS.burst.map(uvOf), RAY_UVS = CELLS.rays.map(uvOf);
+const STREAK_UV = uvOf(GLARE_CELLS.streak), HALO_UV = uvOf(GLARE_CELLS.halo), TAIL_UV = uvOf(GLARE_CELLS.tail), BURST_UVS = GLARE_CELLS.burst.map(uvOf), RAY_UVS = GLARE_CELLS.rays.map(uvOf);
 
 function ray(g, angle, reach, width, strength, stops) {
   g.save();
@@ -43,19 +43,19 @@ export function paintGlare(g) {
   g.clearRect(0, 0, GLARE_SIZE, GLARE_SIZE);
   g.globalCompositeOperation = 'lighter';
   // A bundle of fine rays fanned a few degrees either side, so the streak frays like the real thing.
-  inCell(g, CELLS.streak, () => {
+  inCell(g, GLARE_CELLS.streak, () => {
     for (const [degrees, length, width, strength] of [[0, 250, 5, .62], [0, 215, 13, .16], [2.6, 205, 2.6, .30], [-3.4, 182, 2.4, .26],
       [6.2, 128, 2.2, .20], [-7.4, 112, 2.2, .18], [12, 66, 2, .14], [-14, 60, 2, .13]]) {
       for (const half of [0, Math.PI]) ray(g, half + degrees * Math.PI / 180, length, width, strength, [[0, 1], [.24, .34], [.6, .08], [1, 0]]);
     }
   });
   // The glow: white-hot in the middle and gone long before any edge could show.
-  glow(g, CELLS.halo, [[0, 1], [.045, .9], [.09, .46], [.16, .24], [.27, .125], [.42, .058], [.6, .023], [.8, .006], [1, 0]]);
+  glow(g, GLARE_CELLS.halo, [[0, 1], [.045, .9], [.09, .46], [.16, .24], [.27, .125], [.42, .058], [.6, .023], [.8, .006], [1, 0]]);
   // A tail lamp only glows: red light behind a dull lens has no point sharp enough for rays.
-  glow(g, CELLS.tail, [[0, .8], [.1, .62], [.24, .3], [.44, .11], [.7, .028], [1, 0]]);
+  glow(g, GLARE_CELLS.tail, [[0, .8], [.1, .62], [.24, .3], [.44, .11], [.7, .028], [1, 0]]);
   // A headlamp aimed at the eye: a blown-out centre, a wide veil, and a crowd of hair-fine rays
   // of every length, gathered in loose clumps. Nothing about it is even, so it never makes a star.
-  CELLS.burst.forEach((cell, n) => {
+  GLARE_CELLS.burst.forEach((cell, n) => {
     let seed = 11 + n * 97;
     const random = () => { seed = seed * 16807 % 2147483647; return seed / 2147483647; };
     glow(g, cell, [[0, 1], [.035, 1], [.075, .62], [.14, .30], [.26, .14], [.44, .062], [.68, .02], [1, 0]]);
@@ -71,7 +71,7 @@ export function paintGlare(g) {
   // A street lamp's rays, in two sparse handfuls so that some can glint while others fade.
   let seed = 11;
   const random = () => { seed = seed * 16807 % 2147483647; return seed / 2147483647; };
-  CELLS.rays.forEach((cell, n) => inCell(g, cell, () => {
+  GLARE_CELLS.rays.forEach((cell, n) => inCell(g, cell, () => {
     for (let i = 0; i < 9; i++) {
       const angle = (i + n * .5 + (random() - .5) * .8) / 9 * Math.PI * 2;
       ray(g, angle, 19 + 43 * random() ** 1.6, .6 + random() * .6, .22 + .5 * random(), [[0, .6], [.18, .6], [.5, .2], [1, 0]]);
@@ -165,7 +165,8 @@ export function createGlare({ face, inView }) {
       sight.amount += ((sight.open ? 1 : 0) - sight.amount) * (delta > 0 ? 1 - Math.exp(-delta * 14) : 1);
       if (sight.amount > .01) update.lit.push({ light, facing, amount: sight.amount });
       const shown = strength * sight.amount * level;
-      if (shown < .01) return;
+      // A motorcycle draws its own, over its own bodywork.
+      if (shown < .01 || light.ownGlare) return;
       const near = Math.min(.4, distance * .1), at = p.map((v, i) => v - to[i] / distance * near);
       const color = c.map(v => v + (1 - v) * .22);
       const quad = (along, across, tilt, slide, uv, alpha) => {

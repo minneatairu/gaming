@@ -12,7 +12,7 @@ import { createClinicDoor } from '/episode-one/clinic-door.js?v=quadrupedal-clin
 import { playClinicDoorSound } from '/episode-one/clinic-door-audio.js?v=realistic-door-v1';
 import { createIntroCinematic } from '/episode-one/intro-cinematic.js?v=bronze-surfaces-v1';
 import { createCinematicLook } from '/episode-one/cinematic-look.js?v=soft-shadows-v1';
-import { createBriefingMotorcycle, poseMotorcycleRider, MOTORCYCLE_CAPACITY } from '/episode-one/briefing-motorcycle.js?v=bolted-plates-v1';
+import { createBriefingMotorcycle, poseMotorcycleRider, MOTORCYCLE_CAPACITY, motorcycles, setMotorcycleReflections } from '/episode-one/briefing-motorcycle.js?v=okada-v1';
 import { createAuctionChances } from '/episode-one/auction-chances.js?v=sb2-phase4a-v1';
 import { createNotifications } from '/episode-one/notifications.js?v=notification-feed-v1';
 import { createBehaviorCoach } from '/episode-one/behavior-coach.js?v=blue-signs-v1';
@@ -27,7 +27,7 @@ import { createStreetAudio } from '/episode-one/street-audio.js?v=no-generators-
 import { publishRestitutionPaPose } from '/episode-one/restitution-pa-audio.js?v=generators-v1';
 import { createHomeWorld } from '/episode-one/home-world.js?v=open-door-v1';
 import { createStarField } from '/episode-one/star-field.js?v=stars-v1';
-import { createIgunStreet } from '/episode-one/igun-street.js?v=home-v1';
+import { createIgunStreet } from '/episode-one/igun-street.js?v=okada-v1';
 import { createPowerReaction } from '/episode-one/power-reactions.js?v=no-generators-v1';
 import { attachMinimapCartography, computeWaypointEdgeIndicator } from '/episode-one/minimap-cartography.js?v=expanded-spaces-v1';
 import { createTacticalMap } from '/episode-one/tactical-map.js?v=bronze-circles-v1';
@@ -3116,6 +3116,8 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
         const wakaUrl = 'https://pub-36e8ee32ae6c4abcbbbdc04c56be492c.r2.dev/waka.glb';
         const createMetalEnvMap = colors => createMetalEnvironment(THREE, colors);
         const silverEnvMap = createMetalEnvMap(['#020305', '#ffffff', '#11151b', '#eeeeff']);
+        setMotorcycleReflections(silverEnvMap, THREE);
+        street.lightMotorcycles(motorcycles);
         const clinicDoorEnvMap = createMetalEnvMap(['#222630', '#ffffff', '#7a8a9e', '#fff4dc']);
         const initialClinicGeometry = street.cinematicClinic?.();
         permanentClinicDoor = initialClinicGeometry
@@ -6140,7 +6142,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
                 bronzeHead,
                 sisterhoodEnsemble: sb2Ensemble,
                 createBriefingBikeAudio,
-                briefingMotorcycle: { create: createBriefingMotorcycle, pose: poseMotorcycleRider, capacity: MOTORCYCLE_CAPACITY },
+                briefingMotorcycle: { create: (...order) => { const bike = createBriefingMotorcycle(...order); bike.setRunning(true); return bike; }, pose: poseMotorcycleRider, capacity: MOTORCYCLE_CAPACITY },
                 ground: GROUND_LEVEL,
                 reduced: () => settings.reduced,
                 viewport: () => ({

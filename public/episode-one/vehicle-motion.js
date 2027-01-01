@@ -67,6 +67,18 @@ export function createVehicleMotion() {
 
   const puffs = [];
   const MAX_PUFFS = 48;
+  const breaths = new WeakMap();
+  // A motorcycle's thin wisp, from its pipe at [x, y, z] and blown along `back`.
+  function wisp(bike, dt, [x, y, z], back) {
+    const due = (breaths.get(bike) ?? 0) + dt * 3;
+    breaths.set(bike, due % 1);
+    if (due < 1 || puffs.length >= MAX_PUFFS) return;
+    puffs.push({
+      x, y, z, age: 0, life: .8 + Math.random() * .5,
+      vx: back[0] * .5 + (Math.random() - .5) * .12, vy: .12 + Math.random() * .1, vz: back[1] * .5 + (Math.random() - .5) * .12,
+      turn: Math.random() * 6.3, spin: (Math.random() - .5) * 1.6, size: .045, soot: .1,
+    });
+  }
   // `pipe(v)` gives the tailpipe's street position; only vehicles worth drawing should be passed.
   function smoke(vehicles, dt, pipe) {
     for (let i = puffs.length - 1; i >= 0; i--) {
@@ -98,5 +110,5 @@ export function createVehicleMotion() {
     }
     return puffs;
   }
-  return { update, lift, sway, smoke, of };
+  return { update, lift, sway, smoke, wisp, of };
 }
