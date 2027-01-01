@@ -3,6 +3,8 @@
 //
 // Home sits in the same space as the street, far beyond its compound walls, so Venus keeps
 // her movement, clothes and camera. Only one of the two places is ever drawn.
+import { createHomeSounds, nearestFew } from './home-sounds.js?v=home-sounds-v1';
+import { createWalkFootsteps } from './walk-footsteps.js?v=vehicle-damage-v1';
 import { createBangles } from './bangles.js?v=blue-signs-v1';
 
 export const HOME = { x: 600, z: 0, reach: 24 };
@@ -13,13 +15,13 @@ const NEAR_DOOR = 18; // Metres from the door at which home starts to load.
 const UNIT = 0.15;
 const BLACK = 0x000000, YELLOW = 0xffff00;
 export const WALKERS = [
-  { kind: 'leopard', color: BLACK, pace: 0.85, turn: 6, route: [[-70, -62], [70, -62], [70, 14], [-70, 14]] },
-  { kind: 'sister', color: BLACK, pace: 0.95, turn: 5.5, route: [[-78, -28], [-35, -64], [35, -64], [78, -28], [35, 18], [-35, 18]] },
-  { kind: 'leopard', color: BLACK, pace: 1.05, turn: 7, route: [[-76, -54], [-8, 24], [76, -54], [18, -68]] },
-  { kind: 'leopard', color: BLACK, pace: 0.88, turn: 6, route: [[64, -68], [80, 2], [18, 30], [-62, 2], [-50, -60]] },
-  { kind: 'leopard', color: YELLOW, pace: 0.98, turn: 6.5, route: [[-42, -44], [0, -18], [42, -44], [0, -70]] },
-  { kind: 'sister', color: YELLOW, pace: 0.9, turn: 6, route: [[-82, -12], [-52, -66], [6, -54], [-12, -8]] },
-  { kind: 'leopard', color: YELLOW, pace: 1.08, turn: 6.25, route: [[82, -12], [52, -66], [-6, -54], [12, -8]] },
+  { color: BLACK, pace: 0.85, turn: 6, route: [[-70, -62], [70, -62], [70, 14], [-70, 14]] },
+  { color: BLACK, pace: 0.95, turn: 5.5, route: [[-78, -28], [-35, -64], [35, -64], [78, -28], [35, 18], [-35, 18]] },
+  { color: BLACK, pace: 1.05, turn: 7, route: [[-76, -54], [-8, 24], [76, -54], [18, -68]] },
+  { color: BLACK, pace: 0.88, turn: 6, route: [[64, -68], [80, 2], [18, 30], [-62, 2], [-50, -60]] },
+  { color: YELLOW, pace: 0.98, turn: 6.5, route: [[-42, -44], [0, -18], [42, -44], [0, -70]] },
+  { color: YELLOW, pace: 0.9, turn: 6, route: [[-82, -12], [-52, -66], [6, -54], [-12, -8]] },
+  { color: YELLOW, pace: 1.08, turn: 6.25, route: [[82, -12], [52, -66], [-6, -54], [12, -8]] },
 ];
 // The other society members, talking in a loose ring a short walk from the door: [x, z] from its middle,
 // how far each looks away from that middle, and how fast she idles.
@@ -287,6 +289,8 @@ export function createHomeWorld({
   let ready = null, walkers = [], mixers = [], members = [];
   const contacts = [];
   const audio = createHomeAudio(getAudio);
+  const sounds = createHomeSounds(getAudio);
+  let footfalls = null, landed = false;
   const white = new THREE.Color(0xffffff);
 
   function buildFloor() {
@@ -310,8 +314,7 @@ export function createHomeWorld({
     buildFloor();
     place.add(buildDoor({ width: door.width, height: door.height, night: true, position: at(HOME.x, 0, HOME.z), yaw: Math.PI }));
     audio.load();
-    const models = Object.fromEntries(await Promise.all(['leopard', 'sister'].map(async kind =>
-      [kind, await loader.loadAsync(`/episode-one/home-${kind}.glb`)])));
+    const source = await loader.loadAsync('/episode-one/home-leopard.glb');
     const shade = new THREE.Mesh(new THREE.CircleGeometry(1, 28), new THREE.ShaderMaterial({
       vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
       fragmentShader: 'varying vec2 vUv; void main() { float d = length(vUv - 0.5) * 2.0; gl_FragColor = vec4(vec3(0.0), 0.34 * pow(max(0.0, 1.0 - d), 1.4)); }',
@@ -319,18 +322,24 @@ export function createHomeWorld({
     }));
     shade.rotation.x = -Math.PI / 2;
     walkers = WALKERS.map((spec, index) => {
-      const source = models[spec.kind], model = new THREE.Group(), body = cloneModel(source.scene);
+      const model = new THREE.Group(), body = cloneModel(source.scene);
       const material = new THREE.MeshBasicMaterial({ color: spec.color, toneMapped: false });
       body.traverse(node => { if (node.isMesh) { node.material = material; node.castShadow = node.receiveShadow = false; node.frustumCulled = false; } });
       model.add(body);
       const mixer = new THREE.AnimationMixer(body);
-      mixer.clipAction(source.animations[0]).play();
+      const gaitClip = mixer.clipAction(source.animations[0]).play();
       mixer.update(index * 0.37);
       model.updateMatrixWorld(true);
       const bounds = new THREE.Box3().setFromObject(body, true);
       const size = WALKER_HEIGHT * K / (bounds.max.y - bounds.min.y);
       body.scale.multiplyScalar(size);
       body.position.y -= bounds.min.y * size;
+      // They share one walk, so the first is measured for when its feet land, and serves them all.
+      if (!index) {
+        const strike = createWalkFootsteps(THREE, body, mixer, () => { landed = true; });
+        footfalls = (time, advance) => { landed = false; strike(gaitClip, time, advance); return landed; };
+        footfalls(0, 1e-6);
+      }
       const shadow = shade.clone();
       shadow.scale.set(0.75 * K, 1.25 * K, 1);
       shadow.position.y = 0.025 * K;
@@ -342,7 +351,7 @@ export function createHomeWorld({
       const [x, z] = route[0];
       contacts.push({ model, bodyRadius: WALKER_RADIUS * K, bodyHeight: WALKER_HEIGHT * K, state: 'walking' });
       return { x, z, route, next: 1, heading: Math.atan2(route[1][0] - x, route[1][1] - z),
-        speed: 12 * UNIT * spec.pace, pace: spec.pace, turn: spec.turn, gait: 1, watched: 0, rested: 0, model };
+        speed: 12 * UNIT * spec.pace, pace: spec.pace, turn: spec.turn, gait: 1, watched: 0, rested: 0, model, gaitClip };
     });
   }
   // Her own shape at a sixteenth of the detail, which black hides, moving as she does.
@@ -388,7 +397,7 @@ export function createHomeWorld({
     });
   };
 
-  let inside = false, crossing = null, armed = true;
+  let inside = false, crossing = null, armed = true, eye = null, hush = 1;
   const closePairs = new Set();
   const local = position => ({ x: position.x / K, z: street.entranceZ - position.z / K });
   function setInside(next) {
@@ -401,19 +410,31 @@ export function createHomeWorld({
     else getPlayer().relocate({ x: door.x - door.side * 2.6, z: door.z, heading: -door.side * Math.PI / 2 });
     onCross(next);
   }
+  // Where a sound comes from, left to right, as the camera faces.
+  const right = new THREE.Vector3(), toward = new THREE.Vector3();
+  function sideOf(position) {
+    if (!eye) return 0;
+    right.setFromMatrixColumn(eye.matrixWorld, 0);
+    toward.copy(position).sub(eye.position);
+    return toward.dot(right) / (toward.length() || 1);
+  }
   function moveWalkers(delta, venus) {
     const near = new Set();
+    const heard = nearestFew(walkers.map(walker => Math.hypot(walker.x - venus.x, walker.z - venus.z)));
     walkers.forEach((walker, index) => {
       strollWalker(walker, delta, walkers, venus, members);
       walker.model.position.copy(at(walker.x, 0, walker.z));
       walker.model.rotation.y = Math.PI - walker.heading;
-      mixers[index].update(delta * walker.pace * walker.gait);
+      const advance = delta * walker.pace * walker.gait;
+      if (heard.has(index) && walker.gait > 0.3 && footfalls?.(walker.gaitClip.time, advance))
+        sounds.paw(Math.hypot(walker.x - venus.x, walker.z - venus.z), sideOf(walker.model.position));
+      mixers[index].update(advance);
       for (let other = 0; other < index; other++) {
         const gap = Math.hypot(walkers[other].x - walker.x, walkers[other].z - walker.z);
         if (gap > 3) continue;
         const pair = `${other}:${index}`;
         near.add(pair);
-        if (!closePairs.has(pair) && venus) audio.pass(Math.hypot(walker.x - venus.x, walker.z - venus.z), (walker.x - venus.x) / 10);
+        if (!closePairs.has(pair)) audio.pass(Math.hypot(walker.x - venus.x, walker.z - venus.z), sideOf(walker.model.position));
       }
     });
     for (const member of members) {
@@ -441,6 +462,10 @@ export function createHomeWorld({
     get inside() { return inside; },
     get crossing() { return crossing !== null; },
     door, walkers: contacts,
+    /** Where her own steps go at home, so the white room answers them. */
+    get soundInput() { return inside ? sounds.input() : null; },
+    /** How much of the street is still heard: it is breathed in at the door and let go again after. */
+    get streetLevel() { return hush; },
     /** Runs every frame of play, on the street and at home. */
     update(delta) {
       const player = getPlayer(), model = player?.visibleModel, step = Math.min(delta, 0.1);
@@ -453,7 +478,7 @@ export function createHomeWorld({
         if (armed && !crossing && entersDoor({ away, aside: venus.x - HOME.x, facing: toward, width: door.width })) crossing = { time: 0, to: false };
       } else if (venus) {
         const out = (door.x - venus.x) * door.side, aside = venus.z - door.z, distance = Math.hypot(out, aside);
-        if (distance < NEAR_DOOR) startLoading();
+        if (distance < NEAR_DOOR) { startLoading(); sounds.prepare(); }
         near = 0.16 * clamp(1 - distance / 7, 0, 1);
         if (distance > 1.5) armed = true;
         const facing = Math.sin(Math.PI - model.rotation.y) * door.side;
@@ -461,23 +486,29 @@ export function createHomeWorld({
             entersDoor({ away: out, aside, facing, width: door.width, foot: player.footHeight - door.y })) crossing = { time: 0, to: true };
       }
       audio.update(near, inside);
-      if (!crossing) return;
+      if (!crossing) { hush = 1; return; }
+      if (!crossing.heard) { crossing.heard = true; sounds.cross(crossing.to ? 'draw' : 'pull'); }
       // White fills the screen, the places change behind it, and it clears.
       crossing.time += step;
       if (!crossing.swapped) {
         veil.style.opacity = ease(clamp(crossing.time / 0.45, 0, 1));
+        if (crossing.to) hush = 1 - ease(clamp(crossing.time / 0.5, 0, 1));
         if (crossing.time >= 0.5 && (!crossing.to || ready?.done || crossing.time > 4)) {
           setInside(crossing.to);
+          if (!crossing.to) sounds.leave();
+          sounds.cross(crossing.to ? 'bloom' : 'drop');
           crossing.swapped = true;
           crossing.time = 0;
         }
       } else {
         veil.style.opacity = 1 - ease(clamp((crossing.time - 0.12) / 0.9, 0, 1));
+        if (!crossing.to) hush = ease(clamp(crossing.time, 0, 1));
         if (crossing.time > 1.05) { crossing = null; veil.style.opacity = 0; }
       }
     },
     /** Draws home in place of the street. Everything left on the street is skipped. */
     render(renderer, camera) {
+      eye = camera;
       const fog = scene.fog, background = scene.background;
       fogWas.color.copy(fog.color); fogWas.near = fog.near; fogWas.far = fog.far;
       for (const child of world.children) {

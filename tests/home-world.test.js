@@ -54,7 +54,7 @@ test('walkers stay apart and inside home through a long visit', () => {
 
 test('home stays light to download and the street waits while she is there', () => {
   const size = name => statSync(new URL(`../public/episode-one/${name}`, import.meta.url)).size;
-  assert.ok(size('home-leopard.glb') + size('home-sister.glb') < 400_000);
+  assert.ok(size('home-leopard.glb') < 200_000);
   assert.ok(size('home-member.glb') < 420_000);
   assert.ok(size('home-air.mp3') < 1_000_000);
   const game = readFileSync(new URL('../public/episode-one.js', import.meta.url), 'utf8');
