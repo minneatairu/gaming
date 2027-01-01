@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CYCLE, PHRASE, ROUTINE, TEMPO, danceAt, drumLevel } from '../public/episode-one/home-dance.js';
+import { CYCLE, PHRASE, ROUTINE, TEMPO, danceAt, drumLevel, rounded } from '../public/episode-one/home-dance.js';
 import { HOME, ROAM, STAGE, WALKERS, corner, patrol } from '../public/episode-one/home-world.js';
 
 const frames = function* (to, options) { for (let n = 0; n * TEMPO / 3600 < to; n++) yield [n * TEMPO / 3600, danceAt(n * TEMPO / 3600, options)]; };
@@ -57,7 +57,8 @@ test('the walkers go round their floor, which lies where Venus can reach it', ()
   }
 });
 
-test('the drum is soft, and softer from afar', () => {
-  assert.ok(drumLevel(0) <= 0.5);
+test('the drum carries close by, without drowning the rest, and is softer from afar', () => {
+  assert.ok(drumLevel(0) >= 1 && rounded(2) * drumLevel(0) < 1, 'it never crackles');
+  assert.ok(Math.abs(rounded(0.2) - 0.2) < 0.01);
   assert.ok(drumLevel(9) < drumLevel(2) / 3);
 });
