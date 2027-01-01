@@ -1,6 +1,8 @@
 // The python that comes down the roof of Benin's palace, tail at the ridge and head to the ground, bent here
 // from neon tube on a dark scaled body. Its bends are traced from a photograph of the palace turret.
 // Everything is in street metres: `a` along the front, `y` up and `o` out towards the road.
+import { roofBirdShader } from './roof-bird.js?v=bird-v1';
+
 const TRACE = [
   [415, 195], [418, 235], [405, 285], [410, 325], [412, 365], [401, 400], [397, 430], [406, 458], [389, 486], [411, 511], [403, 542],
   [418, 566], [402, 592], [429, 633], [407, 672], [426, 702], [397, 746], [413, 776], [401, 812], [407, 850], [407, 905],
@@ -99,6 +101,7 @@ const level = s => `mix(.58,1.1,smoothstep(0.,.07,reach-${s})*(1.-smoothstep(6.1
 export const serpentShader = `if(mode==26){
  ${LIFE}float s=uv.y,lit=(${level('s')})*(1.-blackout)*restrike;
  vec3 N=normalize(n),V=normalize(eye-surface);float headOn=abs(dot(N,V)),ripple=.5+.5*sin(s*46.-windTime*5.);
+ ${roofBirdShader}
  if(uv.x>1.5&&uv.x<2.5){
   // Burnished scales, catching the glass beside them.
   float scale=abs(fract(s*92.)-.5)*2.;vec3 metal=c.rgb*(.7+.9*pow(headOn,5.))*(.55+.45*scale)*(.5+.9*amb);

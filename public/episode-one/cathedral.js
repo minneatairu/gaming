@@ -14,6 +14,8 @@ const GABLE = { half: 6.6, out: 1, eave: 4.55, peak: 8.35 };
 const RIB = 0.17;
 /** Where the serpent hangs on the gable: its tail's height, its length and how far it stands off. */
 export const SERPENT = { top: 8.42, high: 3.5, stand: 0.27 };
+/** The bird on the peak above it: how tall it is, and where its feet are. */
+export const BIRD = { tall: 1.5, foot: 8.44, o: 0.8 };
 export const ENTRANCE = { a: -7.1, width: 1.5, height: 2.75 };
 export const CATHEDRAL_DEPTH = BACK - WALL;
 
@@ -177,6 +179,7 @@ export function buildCathedral({ z, face, bulb }) {
     const a0 = -half + i * 2 * half / STEPS, a1 = a0 + 2 * half / STEPS;
     upper.push({ box: [-BACK, WING_TOP, z + a0, X(out), Math.min(gableTop(a0), gableTop(a1)) - 0.02, z + a1], walkableTop: false, material: 'tin_roof' });
   }
+  upper.push({ box: [X(BIRD.o - 0.16), peak - 0.1, z - 0.2, X(BIRD.o + 0.16), BIRD.foot + BIRD.tall, z + 0.2], walkableTop: false, material: 'step' });
   const order = ([x0, y0, z0, x1, y1, z1]) => [Math.min(x0, x1), y0, z0, Math.max(x0, x1), y1, z1];
   return {
     side: -1, x: -(WALL - PORCH.out + BACK) / 2, z, w: BACK - WALL + PORCH.out, d: HALF * 2, h: peak, color: RED, roof: DEEP_RED,
@@ -185,6 +188,7 @@ export function buildCathedral({ z, face, bulb }) {
     // The ticker's face: where its case stands on the porch, from left to right, and its height.
     sign: { front: X(PORCH.out + 0.075), ends: [z - 2.95, z + 2.95], top: 4.2, height: 0.66 },
     serpent: { at, top: SERPENT.top, high: SERPENT.high, o: out + SERPENT.stand },
+    bird: { at, ...BIRD },
     door: { x: X(0.02), y: 0, z: z + ENTRANCE.a, width: ENTRANCE.width, height: ENTRANCE.height, side: -1, depth: WING_OUT },
   };
 }

@@ -12,8 +12,9 @@ import { createSignLight, letterTotals, PATCHES, ROWS as SIGN_ROWS, signLight, s
 import { CURTAIN_SPANS, CURTAIN_STYLES, curtainQuads, curtainWear, swingCurtain } from './keke-curtains.js?v=straight-curtains-v1';
 import { createLivingLamps, lampRuns, shadeColor } from './living-lamps.js?v=street-power-v1';
 import { arcLight, createPowerGrid, createSparks, gridUniforms, pickTransformer } from './power-grid.js?v=street-power-v1';
-import { buildCathedral, churchRelief, churchWeather, homeLight, SERPENT_PLACE } from './cathedral.js?v=serpent-v1';
-import { buildSerpent, serpentLight, serpentShader } from './neon-serpent.js?v=serpent-v1';
+import { buildCathedral, churchRelief, churchWeather, homeLight, SERPENT_PLACE } from './cathedral.js?v=bird-v1';
+import { buildSerpent, serpentLight, serpentShader } from './neon-serpent.js?v=bird-v1';
+import { buildRoofBird } from './roof-bird.js?v=bird-v1';
 import { BULB_BINS, bulbLight, bulbShader, bulbSwing, bulbTable, hangBulb, roomShader, swing, wallGlobe, wallLampLight } from './room-light.js?v=home-leopard-v1';
 import { createGlare, GLARE_SIZE, paintGlare, roadStreaks } from './glare.js?v=okada-v1';
 import { HEADLAMP, TAIL_LAMP, TAILPIPE } from './okada.js?v=home-leopard-v1';
@@ -3470,7 +3471,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       period: image.period, atlasWidth: image.atlasWidth, totals: image.totals, faces, collisionBoxes, ends,
     });
   }
-  const serpent = mesh(buildSerpent(cathedral.serpent));
+  const serpent = mesh([...buildSerpent(cathedral.serpent), ...buildRoofBird(cathedral.bird)]);
   if (restitutionFm?.onAirMesh && restitutionFm.onAirSignBounds) {
     const onAirSpec = {
       message: 'ON AIR',
