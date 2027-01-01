@@ -2,9 +2,9 @@ import { drawIgunPlate, IGUN_BUS_RED, IGUN_PLATE_ASPECT, IGUN_PLATE_SCREWS } fro
 import { architectureScale } from './architecture-scale.js?v=expanded-spaces-v1';
 import { placeRearParking } from './rear-parking.js';
 import { createCupidTraffic } from './cupid-traffic.js?v=horn-yield-v1';
-import { createStreetPlayer } from './street-player.js?v=home-pit-v1';
+import { createStreetPlayer } from './street-player.js?v=giant-v1';
 import { createVehicleMotion } from './vehicle-motion.js?v=okada-v1';
-import { createHeightProfile } from './surface-contact.js?v=home-pit-v1';
+import { createHeightProfile } from './surface-contact.js?v=giant-v1';
 import { createStreetNavigation } from './street-navigation.js?v=veranda-routing-v1';
 import { selectRandomizedBronzeDisplays, toPickupTuple } from './bronze-display-randomizer.js?v=cardinal-bronzes-v1';
 import { LED_ATLAS_ROWS, LED_ROWS, layoutLedText, ledPanelShader } from './led-signs.js?v=street-power-v1';
@@ -1125,9 +1125,11 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   // How far a ridden body has tilted under a point on its roof.
   function bodyLiftAt(v, x, z) {
     const c = Math.cos(v.a), s = Math.sin(v.a), dx = x - v.x, dz = z - v.z;
+    if (v.lift) return v.lift(dx * c - dz * s, dx * s + dz * c);
     return vehicleMotion.lift(v, dx * c - dz * s, dx * s + dz * c);
   }
   function humpVehicleHeight(v) {
+    if (v.bounds) return 0; // The giant at home walks on level ground.
     // Extraction bikes use the separate Three.js motorcycle, not a bus/keke
     // street model. Camera collision and traffic height queries still reach here.
     if (v.extractionBike) {
@@ -9728,23 +9730,25 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     } : streetBounds);
   }
   const playerOverlap = (x, z, r = playerNavigation.defaultRadius) => away
-    ? Math.max(0, playerBounds.west + r - x, x - (playerBounds.east - r), playerBounds.south + r - z, z - (playerBounds.north - r), away.overlap?.(x, z, r) ?? 0)
+    ? Math.max(0, playerBounds.west + r - x, x - (playerBounds.east - r), playerBounds.south + r - z, z - (playerBounds.north - r))
     : playerNavigation.overlapDepth(x, z, r);
 
   function createPlayer(roofCargoHeight, jumpBoost) {
     damageCargoHeight = roofCargoHeight;
     motion = createStreetPlayer({
       player,
-      vehicles: () => [...traffic, ...rearParking],
+      vehicles: () => away ? away.vehicles ?? [] : [...traffic, ...rearParking],
       cargoIndex: () => -1,
       roofCargoHeight,
       vehicleVisualScale: VEHICLE_SCALE,
       vehicleSurface(v, u, w) {
+        // Her movement is on one level, and she is drawn on the real back beneath her.
+        if (v.surface) return v.surface(u, w) - (player.ride === v ? v.lift(...v.local(player.x, player.z)) : 0);
         const profile = v.extractionBike ? null : vehicleProfiles[v.type];
         if (!profile) return null;
         return profile(u / VEHICLE_SCALE, w / VEHICLE_SCALE) * VEHICLE_SCALE;
       },
-      humpHeight: (x, z) => away ? away.elevation?.(x, z) ?? 0 : pedestrianElevation(x, z),
+      humpHeight: (x, z) => away ? 0 : pedestrianElevation(x, z),
       humpVehicleHeight,
       pedClearance,
       pedRadius,
@@ -9752,7 +9756,6 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       overlapDepth: playerOverlap,
       solidBoxes: playerSolidBoxes,
       worldBounds: playerBounds,
-      placeOverlap: (x, z, r, foot) => away?.overlap?.(x, z, r, foot) ?? 0,
       actorRadius: playerNavigation.defaultRadius,
       roofBoxes: [],
       stallRoofs,
@@ -9797,7 +9800,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   const playerNavigation = createStreetNavigation(scale, entranceZ, staticObstacles, vehicleGap);
   if (shouldYield()) yield;
   function nearbyChair(x, z) {
-    if (away) return away.seat?.(x, z) ?? null;
+    if (away) return null;
     let best = null, distance = 1.1;
     for (const seat of chairSeats) {
       const approach = seat.approach;
@@ -11284,6 +11287,8 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     cinematicClinic, cinematicCamera, cinematicTrafficHeight, cinematicAvoidVehicle, setCinematicSightline,
     ...navigation,
     homeDoor, setAway,
+    // Only at home, where the camera must stay out of the giant. On the street there are none.
+    giantBlocks: riding => away?.boxes?.(riding) ?? [],
     collisionDebugGeometry: { buildingColliders, obstacles, entranceZ, playerRadius: playerNavigation.defaultRadius },
     mapGeometry,
     clinicMapPosition: clinic ? navigation.mapPosition({
