@@ -74,7 +74,9 @@ test('the view at home keeps to the hand, rises over her and never jumps', async
     pedRadius: () => 0.3, pedClearance: () => 9, clear: () => true, cameraObstacles: [], worldScale: 16,
   });
   motion.setActorHeight(2.2);
-  motion.stageCamera({ elevation: 0.12, distance: 4.3, lift: 0.5 });
+  const street = motion.camera(1 / 30).distance;
+  motion.stageCamera({ elevation: 0.12, lift: 0.42 });
+  assert.ok(Math.abs(motion.camera(1 / 30).distance - street) < 1e-6, 'she is as near, and as large, as on the street');
   const [x, z] = giant.point(1.9, 0.5);
   motion.reset(x, z, 0, 0);
   let before = motion.camera(1 / 30, giant.boxes()), highest = 0;
