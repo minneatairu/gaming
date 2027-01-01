@@ -237,7 +237,7 @@ export function createHomeWorld({
   const silver = new THREE.MeshStandardMaterial({ color: 0xf4f6fa, emissive: 0x6c7078, metalness: 1, roughness: 0.3, envMap, envMapIntensity: 1.3, fog: false });
 
   // Local +z faces out of the doorway, towards whoever is about to walk in.
-  function buildDoor({ width, height, night, position, yaw, leaf }) {
+  function buildDoor({ width, height, night, position, yaw }) {
     const group = new THREE.Group();
     group.position.copy(position);
     group.rotation.y = yaw;
@@ -258,41 +258,27 @@ export function createHomeWorld({
     };
     for (const side of [-1, 1]) bar(rail, (height + 0.035) * K, side * (width * K + rail) / 2, (height + 0.035) * K / 2);
     bar(width * K + rail * 2, rail, 0, height * K + rail / 2);
-    let hinge = null;
-    if (leaf) {
-      hinge = new THREE.Group();
-      hinge.position.set(-width * K / 2, 0, 0.05 * K);
-      const glass = new THREE.Mesh(new THREE.BoxGeometry(width * K, height * K, 0.03 * K),
-        new THREE.MeshBasicMaterial({ color: 0xe8ebf0, fog: false, toneMapped: false }));
-      glass.position.set(width * K / 2, height * K / 2, 0);
-      const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.014 * K, 0.014 * K, 0.7 * K, 12), silver);
-      handle.position.set(width * K * 0.9, height * K * 0.48, 0.055 * K);
-      hinge.add(glass, handle);
-      group.add(hinge);
-    }
     world.add(group);
-    return { group, hinge };
+    return group;
   }
 
-  const streetDoor = buildDoor({ width: door.width, height: door.height, leaf: true,
+  buildDoor({ width: door.width, height: door.height,
     position: at(door.x - door.side * 0.07, door.y, door.z), yaw: -door.side * Math.PI / 2 });
   // The light it throws: across the veranda, then on over the pavement below.
-  const spills = [[door.y + 0.012, 0, door.depth], [0.02, door.depth + 0.05, 2.6]].map(([y, from, length], index) => {
+  [[door.y + 0.012, 0, door.depth], [0.02, door.depth + 0.05, 2.6]].forEach(([y, from, length], index) => {
     const spill = new THREE.Mesh(new THREE.PlaneGeometry(door.width * (index ? 4.6 : 2.5) * K, length * K),
       new THREE.ShaderMaterial({
         vertexShader: 'varying vec2 vUv; void main() { vUv = vec2(uv.x, 1.0 - uv.y); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-        fragmentShader: SPILL_FRAGMENT, uniforms: { strength: { value: 0 } },
+        fragmentShader: SPILL_FRAGMENT, uniforms: { strength: { value: index ? 0.6 : 0.8 } },
         transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3,
       }));
     spill.rotation.set(-Math.PI / 2, 0, 0);
     const holder = new THREE.Group();
     holder.position.copy(at(door.x - door.side * (from + length / 2), y, door.z));
     holder.rotation.y = -door.side * Math.PI / 2;
-    spill.scale.y = -1;
     spill.material.side = THREE.DoubleSide;
     holder.add(spill);
     world.add(holder);
-    return { holder, material: spill.material, strength: index ? 0.3 : 0.55 };
   });
 
   const place = new THREE.Group();
@@ -322,7 +308,7 @@ export function createHomeWorld({
   }
   async function load() {
     buildFloor();
-    place.add(buildDoor({ width: door.width, height: door.height, night: true, position: at(HOME.x, 0, HOME.z), yaw: Math.PI }).group);
+    place.add(buildDoor({ width: door.width, height: door.height, night: true, position: at(HOME.x, 0, HOME.z), yaw: Math.PI }));
     audio.load();
     const models = Object.fromEntries(await Promise.all(['leopard', 'sister'].map(async kind =>
       [kind, await loader.loadAsync(`/episode-one/home-${kind}.glb`)])));
@@ -402,7 +388,7 @@ export function createHomeWorld({
     });
   };
 
-  let inside = false, crossing = null, armed = true, open = 0;
+  let inside = false, crossing = null, armed = true;
   const closePairs = new Set();
   const local = position => ({ x: position.x / K, z: street.entranceZ - position.z / K });
   function setInside(next) {
@@ -470,9 +456,6 @@ export function createHomeWorld({
         if (distance < NEAR_DOOR) startLoading();
         near = 0.16 * clamp(1 - distance / 7, 0, 1);
         if (distance > 1.5) armed = true;
-        open += ((distance < 4.2 && canEnter() ? 1 : 0) - open) * (1 - Math.exp(-step * 3.2));
-        streetDoor.hinge.rotation.y = -1.85 * open;
-        for (const spill of spills) spill.material.uniforms.strength.value = spill.strength * (0.12 + 0.88 * open);
         const facing = Math.sin(Math.PI - model.rotation.y) * door.side;
         if (armed && !crossing && canEnter() &&
             entersDoor({ away: out, aside, facing, width: door.width, foot: player.footHeight - door.y })) crossing = { time: 0, to: true };
