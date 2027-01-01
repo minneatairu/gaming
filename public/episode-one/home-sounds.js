@@ -16,19 +16,18 @@ function level(channels, peak) {
   return channels;
 }
 
-/** A leopard's foot: a heavy pad giving under its weight, then the brush of the toes. */
+/** A leopard's foot: a cushioned pad giving under its weight. Nearly all tone, as any hiss turns to static in the echo. */
 export function pawStep(rate, variant = 0) {
-  const samples = new Float32Array(Math.ceil(rate * 0.3)), pad = pole(rate), under = pole(rate), toe = pole(rate), toeLow = pole(rate);
+  const samples = new Float32Array(Math.ceil(rate * 0.3)), pad = pole(rate), again = pole(rate), under = pole(rate);
   const weight = 1 + (variant % 4 - 1.5) * 0.05;
   let thump = 0, body = 0;
   for (let i = 0; i < samples.length; i++) {
-    const t = i / rate, noise = Math.random() * 2 - 1;
-    thump += TAU * (72 + 40 * Math.exp(-t * 38)) * weight / rate;
-    body += TAU * (165 + 70 * Math.exp(-t * 55)) * weight / rate;
-    const soft = pad(noise, 620) - under(noise, 70), brush = toe(noise, 2100) - toeLow(noise, 600);
-    const press = (1 - Math.exp(-t * 260)) * Math.min(1, (0.3 - t) * 40);
-    samples[i] = press * (0.3 * Math.sin(thump) * Math.exp(-t * 19) + 0.42 * Math.sin(body) * Math.exp(-t * 30)
-      + 2.6 * soft * Math.exp(-t * 30) + 0.34 * brush * Math.exp(-(((t - 0.055 - variant * 0.006) / 0.026) ** 2)));
+    const t = i / rate;
+    thump += TAU * (74 + 22 * Math.exp(-t * 30)) * weight / rate;
+    body += TAU * (148 + 34 * Math.exp(-t * 36)) * weight / rate;
+    const felt = again(pad(Math.random() * 2 - 1, 260), 260), press = ease(t / 0.014) * Math.min(1, (0.3 - t) * 40);
+    samples[i] = press * (0.34 * Math.sin(thump) * Math.exp(-t * 22) + 0.5 * Math.sin(body) * Math.exp(-t * 23)
+      + 0.5 * (felt - under(felt, 60)) * Math.exp(-t * 30));
   }
   return level([samples], 0.8)[0];
 }
@@ -96,7 +95,7 @@ export function roomReply(rate) {
 /** How loud a step is `distance` metres away: full beside her, gone in the fog. */
 export const stepLevel = distance => clamp(1 - distance / 17, 0, 1) ** 1.3 / (1 + (distance / 4.5) ** 2);
 /** The few nearest of many, so seven leopards never become a drum roll. */
-export const nearestFew = (distances, count = 3) => new Set(distances.map((d, i) => [d, i]).sort((a, b) => a[0] - b[0]).slice(0, count).map(([, i]) => i));
+export const nearestFew = (distances, count = 2) => new Set(distances.map((d, i) => [d, i]).sort((a, b) => a[0] - b[0]).slice(0, count).map(([, i]) => i));
 
 const CUE_RATE = 32000; // Nothing in the cues is higher than this can hold.
 const MOMENTS = ['draw', 'bloom', 'pull', 'drop'];
@@ -167,7 +166,7 @@ export function createHomeSounds(getAudio) {
       play(source, 1, null, audio.output);
     },
     paw(distance, side) {
-      const audio = live(), volume = 0.5 * stepLevel(distance);
+      const audio = live(), volume = 0.32 * stepLevel(distance);
       if (!audio || !made.paws || volume < 0.008) return;
       const source = audio.context.createBufferSource();
       source.buffer = made.paws[steps++ % 4];

@@ -3,7 +3,7 @@
 //
 // Home sits in the same space as the street, far beyond its compound walls, so Venus keeps
 // her movement, clothes and camera. Only one of the two places is ever drawn.
-import { createHomeSounds, nearestFew } from './home-sounds.js?v=home-sounds-v1';
+import { createHomeSounds, nearestFew } from './home-sounds.js?v=soft-paws-v1';
 import { createWalkFootsteps } from './walk-footsteps.js?v=vehicle-damage-v1';
 import { createBangles } from './bangles.js?v=blue-signs-v1';
 

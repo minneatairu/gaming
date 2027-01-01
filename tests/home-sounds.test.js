@@ -26,7 +26,7 @@ test('leopards are heard near by, a few at a time', () => {
   assert.equal(stepLevel(0), 1);
   assert.ok(stepLevel(3) > stepLevel(8) && stepLevel(8) > 0);
   assert.equal(stepLevel(20), 0);
-  assert.deepEqual([...nearestFew([9, 2, 30, 4, 1])].sort(), [1, 3, 4]);
+  assert.deepEqual([...nearestFew([9, 2, 30, 4, 1])].sort(), [1, 4]);
 });
 
 test('silent settings make no sound and no trouble', () => {
@@ -36,4 +36,15 @@ test('silent settings make no sound and no trouble', () => {
   const game = readFileSync(new URL('../public/episode-one.js', import.meta.url), 'utf8');
   assert.match(game, /homeWorld\?\.soundInput \?\? masterGainNode/);
   assert.match(game, /ambienceScale \* \(homeWorld\?\.streetLevel \?\? 1\)/);
+});
+
+test('a paw step is a soft thud, with no hiss to turn into static', () => {
+  const rate = 16000;
+  for (let n = 0; n < 4; n++) {
+    const paw = pawStep(rate, n);
+    // The change from sample to sample is mostly high sound: hiss would make it large.
+    let change = 0, whole = 0;
+    for (let i = 1; i < paw.length; i++) { change += (paw[i] - paw[i - 1]) ** 2; whole += paw[i] ** 2; }
+    assert.ok(change / whole < 0.006, `${change / whole}`);
+  }
 });
