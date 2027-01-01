@@ -489,6 +489,12 @@ export function createHomeWorld({
     get soundInput() { return inside ? sounds.input() : null; },
     /** How much of the street is still heard: it is breathed in at the door and let go again after. */
     get streetLevel() { return hush; },
+    /** Takes her straight back to the street from anywhere at home. */
+    leave() {
+      if (!inside || crossing) return false;
+      crossing = { time: 0, to: false };
+      return true;
+    },
     /** Runs every frame of play, on the street and at home. */
     update(delta) {
       const player = getPlayer(), model = player?.visibleModel, step = Math.min(delta, 0.1);

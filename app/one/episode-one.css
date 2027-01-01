@@ -7772,6 +7772,40 @@ body:has(#info-modal[open], #how-to-play-modal[open]) :is(
     #restitution-radio-hud, #venus-goals, #roster-list, #bronze-pickup-amount, #cupid-performance-notice, #power-notice, .world-prompt,
     .cupid-name-tag, .game-disclaimer) { visibility: hidden; }
 
+#home-exit {
+    position: absolute;
+    top: max(22px, env(safe-area-inset-top));
+    left: 50%;
+    z-index: 10;
+    display: none;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+    padding: 0 12px;
+    border: 0;
+    background: transparent;
+    color: #f6efe4;
+    font: 700 1.05rem/1 var(--app-font);
+    white-space: nowrap;
+    cursor: pointer;
+    transform: translateX(-50%);
+    touch-action: manipulation;
+}
+.episode-one[data-at-home] #home-exit { display: inline-flex; }
+#home-exit kbd {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 30px;
+    height: 30px;
+    border: 1.25px solid currentColor;
+    border-radius: 4px;
+    font: inherit;
+}
+#home-exit:hover { color: #fff; }
+#home-exit:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; border-radius: 4px; }
+@media (hover: none) and (pointer: coarse) { #home-exit kbd { display: none; } }
+
 /* Calabar's own heavy vignette, lighter on small screens as it was there. */
 .episode-one[data-at-home] #vignette {
     background:

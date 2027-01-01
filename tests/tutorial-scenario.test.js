@@ -219,13 +219,30 @@ test('the controller skip button takes priority over opening the newly revealed 
   const context = vm.createContext({ navigator: { getGamepads: () => [pad] },
     tutorial: { active: true, suspended: true, setInputMode() {} }, gameplayInputMode: 'keyboard',
     prevTacticalMapPadPressed: false, prevPausePadPressed: false, prevMarkPadPressed: false, previousMissionConfirm: null,
-    sceneRoot: { querySelector: () => ({ click() { skipped++; } }) },
+    sceneRoot: { querySelector: () => ({ click() { skipped++; } }) }, homeWorld: null,
   });
   vm.runInContext(runtimeFunction('pollTacticalMapGamepadTrigger'), context);
   context.pollTacticalMapGamepadTrigger();
   assert.equal(skipped, 1);
   context.pollTacticalMapGamepadTrigger();
   assert.equal(skipped, 1, 'a held button cannot repeatedly skip');
+});
+
+test('at home, the controller leaves for the street once for each press', () => {
+  const pad = { connected: true, buttons: Array.from({ length: 16 }, (_, i) => ({ pressed: i === 2 })), axes: [] };
+  const label = { textContent: 'H' };
+  let left = 0;
+  const context = vm.createContext({ navigator: { getGamepads: () => [pad] },
+    tutorial: { suspended: false, setInputMode() {} }, gameplayInputMode: 'keyboard',
+    prevTacticalMapPadPressed: false, prevPausePadPressed: false, prevMarkPadPressed: false,
+    canOpenTacticalMap: () => false, tacticalMap: { isOpen: false },
+    homeWorld: { inside: true }, homeExit: { firstElementChild: label }, leaveHome: () => { left++; },
+  });
+  vm.runInContext(runtimeFunction('pollTacticalMapGamepadTrigger'), context);
+  context.pollTacticalMapGamepadTrigger();
+  context.pollTacticalMapGamepadTrigger();
+  assert.equal(left, 1);
+  assert.equal(label.textContent, 'X');
 });
 
 function completeEvasion(f) {
