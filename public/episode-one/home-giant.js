@@ -48,6 +48,11 @@ export function backHeight(u, w) {
   return weight > 0.5 ? sum / weight / 100 * GIANT_SCALE : null;
 }
 
+// When she bows to be climbed, her shoulders sink and her hips hardly move: how far her back comes down
+// `w` metres behind her middle, and how much it slopes.
+export const BOW_SLOPE = 0.14;
+export const bowDip = w => Math.max(0.03, 0.54 - BOW_SLOPE * w);
+
 const RING = { x: 600, z: 17.5, radius: 5 };
 const START = Math.PI - 0.35;
 const WIDTH = 2.4, LENGTH = 8.1;
@@ -64,10 +69,12 @@ export function createGiant({ cycle = 3.4 } = {}) {
     type: 'giant', width: WIDTH, length: LENGTH, x: 0, z: 0, a: 0, v: 0, heading: 0, pace, gait: 1,
     // Where Venus can stand: behind the rider, as far as the hips.
     bounds: { minU: -0.94, maxU: 0.94, minW: -0.5, maxW: 2.9 }, edge: 0.06,
-    top: 1.53 * GIANT_SCALE, bob: 0, around: START, watched: 0, rested: 0,
+    top: 1.53 * GIANT_SCALE, bob: 0, bow: 0, bowing: 0, around: START, watched: 0, rested: 0,
     /** How far her real back is from the level that Venus's movement is worked out on. */
-    lift: (u, w) => (backHeight(u, w) ?? giant.top) + giant.bob - giant.top,
-    surface: (u, w) => { const y = backHeight(u, w); return y === null ? -Infinity : y + giant.bob; },
+    lift: (u, w) => (backHeight(u, w) ?? giant.top) + giant.bob - giant.bow * bowDip(w) - giant.top,
+    surface: (u, w) => { const y = backHeight(u, w); return y === null ? -Infinity : y + giant.bob - giant.bow * bowDip(w); },
+    /** Her back as it is when she stands, for the way someone sits on it. */
+    shape: (u, w) => backHeight(u, w) ?? -Infinity,
     local(x, z) {
       const dx = x - giant.x, dz = z - giant.z, c = Math.cos(giant.a), s = Math.sin(giant.a);
       return [dx * c - dz * s, dx * s + dz * c];
@@ -105,17 +112,25 @@ export function createGiant({ cycle = 3.4 } = {}) {
   }
   /**
    * She stops for Venus to climb, for a while, and never walks into her. `riding` is true once Venus is on
-   * her or climbing, and `boarding` while anyone else is on the way up.
+   * her or climbing, `climbing` only while she climbs, and `boarding` while anyone else is on the way up.
+   * Once she has stopped she bows, holds it while anyone climbs, and rises before she walks on.
    */
-  giant.update = (delta, venus, riding = false, boarding = false) => {
+  giant.update = (delta, venus, riding = false, boarding = false, climbing = false) => {
     giant.rested = Math.max(0, giant.rested - delta);
     const gap = venus && !riding ? giant.gap(venus.x, venus.z) : Infinity;
-    let wait = gap < 1 || boarding;
+    let wait = gap < 1 || boarding || climbing, kneel = boarding || climbing;
     if (gap < 3.4 && !giant.rested) {
-      wait = true;
+      wait = kneel = true;
       giant.watched += delta;
       if (giant.watched > 14) { giant.watched = 0; giant.rested = 12; }
     } else if (gap > 4.5) giant.watched = 0;
+    // Down as one weighted movement, and up again a little quicker.
+    const down = kneel && giant.gait < 0.08;
+    giant.bowing = clamp(giant.bowing + delta * (down ? 1 / 1.9 : -1 / 1.6), 0, 1);
+    const was = giant.bow;
+    giant.bow = giant.bowing ** 2 * (3 - 2 * giant.bowing);
+    giant.sinking = delta ? (giant.bow - was) / delta : 0;
+    if (giant.bowing > 0.04) wait = true;
     giant.gait += ((wait ? 0 : 1) - giant.gait) * (1 - Math.exp(-delta * 2.2));
     if (wait && giant.gait < 0.03) giant.gait = 0;
     giant.v = pace * giant.gait;
@@ -124,7 +139,7 @@ export function createGiant({ cycle = 3.4 } = {}) {
     return giant;
   };
   /** Back to where she is first seen from the door. */
-  giant.reset = () => { giant.around = START; giant.gait = 1; giant.watched = giant.rested = 0; giant.passengers = []; place(); };
+  giant.reset = () => { giant.around = START; giant.gait = 1; giant.bow = giant.bowing = giant.sinking = 0; giant.watched = giant.rested = 0; giant.passengers = []; place(); };
   place();
   return giant;
 }

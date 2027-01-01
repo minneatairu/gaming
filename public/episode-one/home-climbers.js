@@ -2,7 +2,7 @@
 // climb her side and settle on her back, each in her own way. Distances are street metres.
 //
 // Places on the giant are given as on her body: `u` to her side and `w` behind her middle.
-import { track } from './venus-climb.js?v=wavy-floor-v1';
+import { track } from './venus-climb.js?v=living-gaze-v1';
 
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const smooth = t => { t = clamp(t); return t * t * (3 - 2 * t); };

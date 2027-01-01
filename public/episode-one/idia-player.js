@@ -2,16 +2,16 @@ import { createBangles } from './bangles.js?v=blue-signs-v1';
 import { createRoofIdleDelay } from './venus-roof-balance.js?v=no-recline-v1';
 import { createRoofKnock, ROOF_DEPARTURE_DELAY } from './roof-knock.js?v=boarding-response-v1';
 import { finishBubbleGum, findGumBone } from './bubble-gum.js?v=sisters-v1';
-import { createVenusClimb } from './venus-climb.js?v=wavy-floor-v1';
+import { createVenusClimb } from './venus-climb.js?v=living-gaze-v1';
 import { createVenusFall } from './venus-fall.js?v=fall-v1';
-import { createVenusJumpPose } from './venus-jump-pose.js?v=wavy-floor-v1';
+import { createVenusJumpPose } from './venus-jump-pose.js?v=living-gaze-v1';
 import { createPlayerGamepadInput } from './player-gamepad.js?v=new-climb-v1';
 import { createWalkFootsteps } from './walk-footsteps.js?v=vehicle-damage-v1';
 import { createVenusProcessionPose } from './venus-procession-pose.js';
 import { createVenusSquatPose } from './venus-squat-pose.js?v=no-recline-v1';
 import { createVenusVehicleResponse } from './venus-vehicle-response.js?v=hand-room-v1';
 import { playerFootprint } from './character-contacts.js';
-import { createVenusHeadTracker, resolveHeadNeckBones, clipTargetsBoneRotation } from './venus-head-tracking.js?v=reactions-v1';
+import { createVenusHeadTracker, resolveHeadNeckBones, clipTargetsBoneRotation } from './venus-head-tracking.js?v=living-gaze-v1';
 import {
   createIdiaMetalGlints,
   jewelryMeshes,
@@ -53,7 +53,7 @@ const movementKeys = new Map([
   ['KeyD', 'right'], ['ArrowRight', 'right'],
 ]);
 
-export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world, camera, controls, groundLevel, silverEnvMap, createMetalEnvMap, applyRimGlow, applyCastFill, cupidColor, reducedMotion = () => false, allowed, canMove, ownsCamera = () => true, street, roofCargoHeight, jumpBoost, isEncircled = () => false, getThreatContext = null, getAmbientTargets, getNotice, getMirror, contacts, onRelocate, status, onTravel, onHeelStrike, onRoofKnock, onBodyFall, onLegSwing, onGumSound, onExertion, onGameplayAction, onInputDevice, onTutorialSkip, style, visuals = () => true }) {
+export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world, camera, controls, groundLevel, silverEnvMap, createMetalEnvMap, applyRimGlow, applyCastFill, cupidColor, reducedMotion = () => false, allowed, canMove, ownsCamera = () => true, street, roofCargoHeight, jumpBoost, isEncircled = () => false, getThreatContext = null, getAmbientTargets, getNotice, getGaze, getMirror, contacts, onRelocate, status, onTravel, onHeelStrike, onRoofKnock, onBodyFall, onLegSwing, onGumSound, onExertion, onGameplayAction, onInputDevice, onTutorialSkip, style, visuals = () => true }) {
   const root = new THREE.Group();
   root.visible = false;
   world.add(root);
@@ -1181,8 +1181,9 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
         character.motionVisual.rotation.z += Math.cos(levitationTime * 1.05) * 0.056 * levitationBlend;
       }
     }
+    const gaze = character.variant === 'B' ? getGaze?.(character.headBone, root, step) ?? null : null;
     const seatedGaze = Boolean((onRoofNow || chairSeat || onPlatformNow) && character.jumpPose?.seatedGazeReady && !roofKnock.active);
-    const traversalOwnsHead = motion.airborne || motion.climbing || (onRoofNow && !seatedGaze) || landed || character.jumpPose?.recovering || character.fall?.active;
+    const traversalOwnsHead = motion.airborne || motion.climbing || (onRoofNow && !seatedGaze && !gaze) || landed || character.jumpPose?.recovering || character.fall?.active;
     if (traversalOwnsHead) headTracker.reset({ immediate: true });
     else if (character.headBone) {
       const threat = typeof getThreatContext === 'function' ? getThreatContext() : null;
@@ -1218,6 +1219,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
           ? () => getAmbientTargets(root.position, player.ride) : undefined,
         mirror: character.variant === 'B' ? getMirror?.() ?? null : null,
         notice: getNotice?.() ?? null,
+        gaze,
         standing: activeClipMode === 'idle',
         running: player.running,
         seated: seatedGaze,
