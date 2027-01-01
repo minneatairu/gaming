@@ -70,6 +70,11 @@ test('at home she is one black shape, and everything of hers comes back', () => 
   const back = silhouette({ traverse: visit => nodes.forEach(visit) }, () => black);
   assert.deepEqual(nodes.map(n => n.isMesh ? n.material === black : n.visible), [true, true, false, false]);
   back();
+  const glasses = { isMesh: true, name: 'glasses', visible: true };
+  const on = silhouette({ traverse: visit => visit(glasses) }, () => black);
+  assert.equal(glasses.visible, false, 'nobody wears glasses at home');
+  on();
+  assert.equal(glasses.visible, true);
   assert.ok(nodes[0].material === skin && nodes[1].material === metal);
   assert.deepEqual(nodes.slice(2).map(n => n.visible), [true, false]);
   assert.doesNotThrow(silhouette(null, () => black));
@@ -108,4 +113,19 @@ test('a walker never stops between the camera and Venus', () => {
     if (Math.abs(one.x) < 0.9 && one.z > 5.5 && one.z < 9) blocked++;
   }
   assert.ok(blocked < 45, `in the way for ${blocked / 30} s`);
+});
+
+test('nothing on screen is shown over the white between home and the street', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const read = path => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
+  const [css, game] = await Promise.all([read('app/one/episode-one.css'), read('public/episode-one.js')]);
+  const hidden = css.match(/\[data-at-home\], \[data-crossing\]\) :is\(([^)]*)\) \{ visibility: hidden/)[1];
+  const fades = game.match(/HOME_HIDES = `([^`]*)`/)[1].split(',').map(name => name.trim());
+  assert.match(css, /\[data-crossing\] #home-exit \{ visibility: hidden/);
+  for (const name of fades) assert.ok(name === '#home-exit' || hidden.includes(name), name);
+  for (const model of ['home-member', 'home-giant']) {
+    const file = await readFile(new URL(`../public/episode-one/${model}.glb`, import.meta.url));
+    const { nodes } = JSON.parse(file.subarray(20, 20 + file.readUInt32LE(12)).toString());
+    assert.ok(!nodes.some(node => node.mesh !== undefined && /glasses/.test(node.name)), model);
+  }
 });

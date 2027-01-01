@@ -6,9 +6,9 @@
 import { createHomeSounds, nearestFew, stepLevel } from './home-sounds.js?v=soft-paws-v1';
 import { createWalkFootsteps } from './walk-footsteps.js?v=vehicle-damage-v1';
 import { createBangles } from './bangles.js?v=blue-signs-v1';
-import { PLACES, aboard, boarding, createClimber, onGiant, updateClimber } from './home-climbers.js?v=home-camera-v1';
-import { createVenusClimb } from './venus-climb.js?v=home-camera-v1';
-import { GIANT_SCALE, createGiant, landings } from './home-giant.js?v=home-camera-v1';
+import { PLACES, aboard, boarding, createClimber, onGiant, updateClimber } from './home-climbers.js?v=no-glasses-v1';
+import { createVenusClimb } from './venus-climb.js?v=no-glasses-v1';
+import { GIANT_SCALE, createGiant, landings } from './home-giant.js?v=no-glasses-v1';
 
 export const HOME = { x: 600, z: 0, reach: 24 };
 const CENTRE_Z = HOME.z + 9;
@@ -63,7 +63,10 @@ export function entersDoor({ away, aside, facing, width = 1, foot = 0 }) {
 export function silhouette(model, shade) {
   const changed = [];
   model?.traverse(node => {
-    if (node.isMesh) {
+    if (node.isMesh && /glasses/i.test(`${node.name} ${node.parent?.name}`)) { // Nobody wears them at home.
+      changed.push([node, 'visible', node.visible]);
+      node.visible = false;
+    } else if (node.isMesh) {
       changed.push([node, 'material', node.material]);
       node.material = shade(node);
     } else if (node.isSprite && node.visible) { // The sparkle on her jewellery.
@@ -250,7 +253,7 @@ function createHomeAudio(getAudio) {
 
 export function createHomeWorld({
   THREE, loader, cloneModel, scene, world, street, groundLevel, envMap, veil, getAudio,
-  getPlayer, still = () => false, canEnter = () => true, onCross = () => {}, onHeel = () => {},
+  getPlayer, still = () => false, canEnter = () => true, onCross = () => {}, onVeil = () => {}, onHeel = () => {},
 }) {
   const K = street.scale, door = street.homeDoor;
   if (!door) return null;
@@ -376,7 +379,7 @@ export function createHomeWorld({
     });
   }
   async function loadGiant() {
-    const source = await loader.loadAsync('/episode-one/home-giant.glb');
+    const source = await loader.loadAsync('/episode-one/home-giant.glb?v=no-glasses-v1');
     const model = new THREE.Group(), body = source.scene;
     let spine = null;
     body.traverse(node => {
@@ -418,7 +421,7 @@ export function createHomeWorld({
   }
   // Her own shape at a sixteenth of the detail, which black hides, moving as she does.
   async function loadMembers() {
-    const source = await loader.loadAsync('/episode-one/home-member.glb');
+    const source = await loader.loadAsync('/episode-one/home-member.glb?v=no-glasses-v1');
     const clip = pattern => source.animations.find(({ name }) => pattern.test(name));
     members = MEMBERS.map((spec, index) => {
       const model = new THREE.Group(), body = cloneModel(source.scene);
@@ -633,6 +636,7 @@ export function createHomeWorld({
       if (!crossing) { hush = 1; return; }
       if (!crossing.heard) { crossing.heard = true; sounds.cross(crossing.to ? 'draw' : 'pull'); }
       // White fills the screen, the places change behind it, and it clears.
+      if (!crossing.time) onVeil(true);
       crossing.time += step;
       if (!crossing.swapped) {
         veil.style.opacity = ease(clamp(crossing.time / 0.45, 0, 1));
@@ -647,7 +651,7 @@ export function createHomeWorld({
       } else {
         veil.style.opacity = 1 - ease(clamp((crossing.time - 0.12) / 0.9, 0, 1));
         if (!crossing.to) hush = ease(clamp(crossing.time, 0, 1));
-        if (crossing.time > 1.05) { crossing = null; veil.style.opacity = 0; }
+        if (crossing.time > 1.05) { crossing = null; veil.style.opacity = 0; onVeil(false); }
       }
     },
     /** Draws home in place of the street. Everything left on the street is skipped. */
