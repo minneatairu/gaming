@@ -255,7 +255,7 @@ test('an earring lies flat as each foot lands and only ever lifts away from the 
   assert.ok(hoopLift(0.5) > 0.45);
 });
 
-test("the guards' glasses turn with the head, as the face behind them does", () => {
+test("the members' visor turns with the head, as the face behind them does", () => {
   const data = readFileSync(new URL('../public/episode-one/home-guard.glb', import.meta.url)), length = data.readUInt32LE(12);
   const { nodes, meshes, accessors, bufferViews, skins } = JSON.parse(data.subarray(20, 20 + length));
   const glasses = nodes.find(node => node.name === 'Shades'), { JOINTS_0 } = meshes[glasses.mesh].primitives[0].attributes;
