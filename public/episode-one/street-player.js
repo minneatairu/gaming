@@ -37,6 +37,7 @@ export function createStreetPlayer({
   roofBoxes = [],
   solidBoxes = [],
   worldBounds = null,
+  placeOverlap = null,
   actorRadius = null,
   stallRoofs = [],
   climbablePoles = [],
@@ -219,6 +220,9 @@ export function createStreetPlayer({
     if (perspective !== 'third' || sinceDrag < 1.5) return false;
     orbitYaw = angle(orbitYaw + turn);
     return true;
+  }
+  function tiltView(amount) {
+    if (perspective === 'third') presets.third.elevation = C(presets.third.elevation + amount, LOOK.third[0], LOOK.third[1]);
   }
   function zoom(delta) {
     const preset = presets[perspective];
@@ -554,6 +558,7 @@ export function createStreetPlayer({
       bounds.south + radius - z,
       z - (bounds.north - radius),
     );
+    if (placeOverlap) depth = Math.max(depth, placeOverlap(x, z, radius, foot));
     if (!use3dSolids) return depth;
     const stepAllowance = allowStepUp ? MAX_STEP_UP : AIR_STEP_LIP;
     const head = foot + height;
@@ -2598,6 +2603,7 @@ export function createStreetPlayer({
     drag,
     stageCamera,
     driftView,
+    tiltView,
     get cameraStaged() { return unstaged !== null; },
     flick,
     zoom,
