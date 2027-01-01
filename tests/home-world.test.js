@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, statSync } from 'node:fs';
 import { bendCorners, exitLetters } from '../public/episode-one/exit-sign.js';
-import { GUARDS, HOME, HOME_VIEW, MEMBERS, circleSpeed, WALKERS, entersDoor, silhouette, strollWalker, turnMember } from '../public/episode-one/home-world.js';
+import { GUARDS, HOME, HOME_VIEW, MEMBERS, circleSpeed, hoopLift, WALKERS, entersDoor, silhouette, strollWalker, turnMember } from '../public/episode-one/home-world.js';
 
 const walker = (over = {}) => ({
   x: 0, z: 0, route: [[0, 0], [0, 20]], next: 1, heading: 0, speed: 1.8, turn: 6, gait: 1, watched: 0, rested: 0, ...over,
@@ -152,7 +152,7 @@ test('home keeps the street camera, turned only by the hand, and can stand furth
   assert.ok(motion.camera(1 / 30).distance < 4.8, 'the street keeps its own limit');
 });
 
-test('two guards in purple glasses stand ahead of her as she steps in, with room to walk between', () => {
+test('two guards in silver glasses stand ahead of her as she steps in, with room to walk between', () => {
   assert.equal(GUARDS.length, 2);
   const s = Math.sin(HOME_VIEW.yaw), c = Math.cos(HOME_VIEW.yaw);
   for (const { x, z, heading } of GUARDS) {
@@ -205,14 +205,15 @@ test('the floor is Calabar\'s painted one, and the doorway\'s tiles never fall b
   assert.doesNotMatch(floor, /onBeforeCompile/);
 });
 
-test('the leopards wear Venus\'s own earring, kept light', () => {
+test('the leopards wear the CUPIDs\' own earring: whole on Venus, lighter on the others', () => {
   const file = new URL('../public/episode-one/home-earring.glb', import.meta.url), data = readFileSync(file);
-  const { meshes, accessors } = JSON.parse(data.subarray(20, 20 + data.readUInt32LE(12)));
-  assert.ok(statSync(file).size < 50_000);
-  const { min, max } = accessors[meshes[0].primitives[0].attributes.POSITION];
-  assert.ok(Math.abs(max[1]) < 0.01 && Math.abs(min[1] + 1) < 0.01, 'it hangs from its top, one unit tall');
-  assert.ok(max[0] - min[0] < 0.3, 'its name faces sideways');
-  assert.ok(accessors[meshes[0].primitives[0].indices].count / 3 <= 3000);
+  const { nodes, meshes, accessors } = JSON.parse(data.subarray(20, 20 + data.readUInt32LE(12)));
+  assert.ok(statSync(file).size < 400_000);
+  assert.ok(!data.includes('meshopt'), 'the game has no decoder for packed files');
+  const pieces = name => accessors[meshes[nodes.find(node => node.name === name).mesh].primitives[0].indices].count / 3;
+  assert.equal(pieces('whole'), 25000);
+  assert.ok(pieces('light') <= 9000);
+  for (const mesh of meshes) assert.ok('NORMAL' in mesh.primitives[0].attributes, 'with its own smooth shading');
 });
 
 test('the way out is the word EXIT in neon, with no door', () => {
@@ -226,4 +227,19 @@ test('the way out is the word EXIT in neon, with no door', () => {
   });
   const source = readFileSync(new URL('../public/episode-one/home-world.js', import.meta.url), 'utf8');
   assert.equal(source.match(/buildDoor\(\{ width: door/g).length, 1, 'only the street has a doorway');
+});
+
+test('an earring lies flat as each foot lands and only ever lifts away from the cheek', () => {
+  for (const step of [0, 1, 2]) assert.ok(Math.abs(hoopLift(step)) < 1e-9);
+  for (let step = 0; step < 2; step += 0.05) assert.ok(hoopLift(step) >= 0 && hoopLift(step) < 0.56, 'never into her, never past the CUPIDs\'');
+  assert.ok(hoopLift(0.5) > 0.45);
+});
+
+test("the guards' glasses turn with the head, as the face behind them does", () => {
+  const data = readFileSync(new URL('../public/episode-one/home-guard.glb', import.meta.url)), length = data.readUInt32LE(12);
+  const { nodes, meshes, accessors, bufferViews, skins } = JSON.parse(data.subarray(20, 20 + length));
+  const glasses = nodes.find(node => node.name === 'Shades'), { JOINTS_0 } = meshes[glasses.mesh].primitives[0].attributes;
+  const { bufferView, byteOffset = 0, count } = accessors[JOINTS_0], view = bufferViews[bufferView];
+  const head = skins[glasses.skin].joints.findIndex(joint => nodes[joint].name === 'Head');
+  for (let i = 0; i < count; i++) assert.equal(data[28 + length + (view.byteOffset ?? 0) + byteOffset + i * view.byteStride], head);
 });

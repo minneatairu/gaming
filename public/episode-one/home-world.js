@@ -58,6 +58,12 @@ const WALKER_HEIGHT = 1.9, WALKER_RADIUS = 0.72;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const ease = t => t * t * (3 - 2 * t);
 
+/**
+ * How far an earring stands off the cheek, as the CUPIDs' do: each step lifts its lower edge out to the
+ * side and lets it fall back flat. `step` counts footfalls.
+ */
+export const hoopLift = step => 0.52 * (1 - Math.cos(step * Math.PI * 2)) / 2;
+
 /** Whether someone at `away` metres in front of a door, `aside` from its middle, is walking into it. */
 export function entersDoor({ away, aside, facing, width = 1, foot = 0 }) {
   return away > -0.4 && away < 0.62 && Math.abs(aside) < width / 2 + 0.05 && facing > 0.5 && foot < 0.9;
@@ -312,7 +318,7 @@ export function createHomeWorld({
   const contacts = [];
   const audio = createHomeAudio(getAudio);
   const sounds = createHomeSounds(getAudio);
-  let footfalls = null, landed = false;
+  let footfalls = null, landed = false, landing = 0;
   const white = new THREE.Color(0xffffff);
 
   function buildFloor() {
@@ -365,7 +371,9 @@ export function createHomeWorld({
       if (!index) {
         const strike = createWalkFootsteps(THREE, body, mixer, () => { landed = true; });
         footfalls = (time, advance) => { landed = false; strike(gaitClip, time, advance); return landed; };
-        footfalls(0, 1e-6);
+        // When in the walk a foot first lands, which her earrings keep time with.
+        const { duration } = gaitClip.getClip();
+        for (let i = 0; i < 96; i++) if (footfalls(duration * i / 96, duration / 96)) { landing = duration * (i + 1) / 96; break; }
       }
       const shadow = shade.clone();
       shadow.scale.set(0.75 * K, 1.25 * K, 1);
@@ -394,7 +402,7 @@ export function createHomeWorld({
   const sights = who => seeable.filter(({ id }) => id !== who).map(({ id, at, pull }) => ({ id, at, pull: pull[who.replace(/\d+$/, '')] }));
 
   // A standing leopard. The walk is its own; the guards' stillness fits it, as their bones have the same names.
-  function createLeopard(stand, { hoops, size = 0.34, ...gaze }) {
+  function createLeopard(stand, { hoops, size = 0.34, whole = false, ...gaze }) {
     const model = new THREE.Group(), body = cloneModel(leopard.scene), black = new THREE.MeshBasicMaterial({ color: BLACK, toneMapped: false });
     body.traverse(node => { if (node.isMesh) { node.material = black; node.castShadow = node.receiveShadow = node.frustumCulled = false; } });
     model.add(body);
@@ -412,22 +420,30 @@ export function createHomeWorld({
     place.add(model);
     const face = createHeadTurn(THREE, model, LEOPARD_SHARES);
     model.updateMatrixWorld(true);
-    // Venus's own earrings hang from where the ears begin, beside the head.
+    // The CUPIDs' own earrings, with Venus's name on them, one to a cheek. Each lies flat against the head and goes wherever it goes.
     const jewels = hoops.map(side => {
-      const hoop = new THREE.Mesh(earring, jewel);
-      const anchor = face.head.worldToLocal(face.head.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(side * (0.3 + size * 0.28), 0.27, -0.24).multiplyScalar(K)));
-      hoop.scale.setScalar(size * K);
-      model.add(hoop);
-      return { side, hoop, anchor, swing: 0, moving: 0, sway: 0, swaying: 0, was: null };
+      const hinge = new THREE.Group(), hoop = earrings.getObjectByName(whole ? 'whole' : 'light').clone();
+      const swing = new THREE.Group();
+      hoop.material = jewel;
+      swing.add(hoop);
+      hinge.position.set(side * (0.29 + size * 0.08), 0.31, -0.14).multiplyScalar(K).add(model.worldToLocal(face.head.getWorldPosition(new THREE.Vector3())));
+      hinge.scale.setScalar(size * K);
+      // Lifted about its top, along the cheek, with the name outward on either side.
+      swing.rotation.set(0, side > 0 ? 0 : Math.PI, 0, 'ZYX');
+      hinge.add(swing);
+      model.add(hinge);
+      hinge.updateMatrixWorld(true);
+      face.head.attach(hinge);
+      return { side, hoop: swing, lift: 0 };
     });
     const idle = mixer.clipAction(stand).play();
     return { model, body, mixer, walk, idle, face, gaze: createGaze(gaze), jewels };
   }
-  const HOOP_TURN = 0.7;
-  let earring = null;
+  let earrings = null;
   const jewel = silver.clone();
   jewel.fog = true;
-  jewel.emissive.setHex(0x34373c); // Darker between the lights, so its bamboo shape shows.
+  jewel.emissive.setHex(0x1c1e22); // Darker between the lights, so its grooves show.
+  jewel.roughness = 0.24;
   // Standing and turning to see, for everyone but the walkers. `steps` is how much of her is walking.
   function look(one, id, delta, steps, pace) {
     const { model, mixer, walk, idle, face, gaze } = one;
@@ -441,29 +457,17 @@ export function createHomeWorld({
       return { id, pull, yaw: to.yaw, pitch: to.pitch, away: to.away / K };
     }));
     face.apply(gaze.yaw, gaze.pitch, -gaze.yaw * 0.1);
+    // With her head turned they rest on her shoulder, and stand off a little more.
+    const rest = 0.08 + Math.abs(gaze.yaw) * 0.36, lift = Math.max(rest, hoopLift((walk.time - landing) / walk.getClip().duration * 2) * steps);
     for (const ring of one.jewels) {
-      const at = model.worldToLocal(face.head.localToWorld(toward.copy(ring.anchor)));
-      // They are big and heavy: they hang straight down, and swing a little as the head carries them along and aside.
-      const along = ring.was && delta ? clamp((at.z - ring.was.z) / (delta * K), -2, 2) : 0, aside = ring.was && delta ? clamp((at.x - ring.was.x) / (delta * K), -2, 2) : 0;
-      ring.was = (ring.was ?? at.clone()).copy(at);
-      for (let rest = Math.min(delta, 0.1); rest > 0; rest -= 1 / 60) {
-        const step = Math.min(rest, 1 / 60);
-        ring.moving += ((along * 0.24 - steps * 0.1 - ring.swing) * 55 - ring.moving * 5) * step;
-        ring.swaying += ((-aside * 0.24 - ring.sway) * 55 - ring.swaying * 5) * step;
-        ring.swing += ring.moving * step;
-        ring.sway += ring.swaying * step;
-      }
-      ring.hoop.position.copy(at);
-      // Turned a little, so the name on them reads from behind her as well as from either side.
-      ring.hoop.rotation.set(ring.swing, 0, ring.sway);
-      ring.hoop.rotateY(ring.side > 0 ? HOOP_TURN : Math.PI - HOOP_TURN);
+      ring.lift += (lift - ring.lift) * (1 - Math.exp(-delta * 18));
+      ring.hoop.rotation.z = ring.side * ring.lift;
     }
   }
   async function loadEveryone() {
-    const [guardSource, earringSource] = await Promise.all([loader.loadAsync('/episode-one/home-guard.glb?v=round-v4'),
-      loader.loadAsync('/episode-one/home-earring.glb'), load()]);
-    earringSource.scene.traverse(node => { if (node.isMesh) earring = node.geometry; });
-    earring.computeVertexNormals();
+    const [guardSource, earringSource] = await Promise.all([loader.loadAsync('/episode-one/home-guard.glb?v=round-v6'),
+      loader.loadAsync('/episode-one/home-earring.glb?v=cupid-hoops-v1'), load()]);
+    earrings = earringSource.scene;
     placeGuards(guardSource);
     const still = guardSource.animations[0], own = new Set();
     leopard.scene.traverse(({ name }) => own.add(name));
@@ -472,9 +476,9 @@ export function createHomeWorld({
       const [bone, what] = name.split('.');
       return what === 'quaternion' && own.has(bone);
     }));
-    herself = { ...createLeopard(stand, { hoops: [-1, 1], size: 0.56, reach: 0.9, up: 0.4, down: 0.35 }), pace: 0, was: null };
+    herself = { ...createLeopard(stand, { hoops: [-1, 1], size: 0.56, whole: true, reach: 0.9, up: 0.4, down: 0.35 }), pace: 0, was: null };
     herself.model.visible = false;
-    // Each member wears one, smaller.
+    // Each member wears one, smaller and of fewer pieces.
     members = MEMBERS.map((spec, index) => {
       const made = createLeopard(stand, { hoops: [index % 2 ? 1 : -1], reach: 0.9, pace: 0.7 + index * 0.06 });
       made.idle.time = index * 1.3; made.idle.timeScale = spec.pace;
@@ -483,15 +487,27 @@ export function createHomeWorld({
       return { ...spec, ...made, rest: spec.heading, greeting: false, turning: false, steps: 0 };
     });
   }
-  // Black like everyone here, but for their mirrored purple glasses.
+  // Black like everyone here, but for their mirrored glasses, in the silver of the earrings.
   function placeGuards(guardSource) {
     const black = new THREE.MeshBasicMaterial({ color: BLACK, toneMapped: false });
-    const purple = new THREE.MeshStandardMaterial({ color: 0x9a1fb0, emissive: 0x3a0046, metalness: 1, roughness: 0.08, envMap, envMapIntensity: 2 });
+    const mirror = jewel.clone();
+    mirror.roughness = 0.1;
+    // All round them is white, which a plain mirror would only repeat. As chrome does, theirs holds a horizon:
+    // pale sky deepening upward, and dark floor below. It bows across the shield and slides with the view.
+    mirror.onBeforeCompile = shader => {
+      shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vShield;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvShield = vec2(position.x, position.y / 0.27);');
+      shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vShield;')
+        .replace('#include <opaque_fragment>', `float above = vShield.y + 0.3 - vShield.x * vShield.x * 0.35 + normal.x * 0.35;
+  float sky = mix(1.0, 0.42, smoothstep(0.0, 1.3, above)), ground = mix(0.1, 0.6, smoothstep(0.0, 0.9, -above));
+  outgoingLight *= mix(ground, sky, smoothstep(-0.05, 0.05, above));
+  #include <opaque_fragment>`);
+    };
     guards = GUARDS.map((spec, index) => {
       const model = new THREE.Group(), body = cloneModel(guardSource.scene);
       body.traverse(node => {
         if (!node.isMesh) return;
-        node.material = /shades/i.test(node.name) ? purple : black;
+        node.material = /shades/i.test(node.name) ? mirror : black;
         node.castShadow = node.receiveShadow = node.frustumCulled = false;
       });
       model.add(body);
