@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, statSync } from 'node:fs';
-import { HOME, HOME_VIEW, MEMBERS, circleSpeed, WALKERS, entersDoor, silhouette, strollWalker, turnMember } from '../public/episode-one/home-world.js';
+import { GUARDS, HOME, HOME_VIEW, MEMBERS, circleSpeed, WALKERS, entersDoor, silhouette, strollWalker, turnMember } from '../public/episode-one/home-world.js';
 
 const walker = (over = {}) => ({
   x: 0, z: 0, route: [[0, 0], [0, 20]], next: 1, heading: 0, speed: 1.8, turn: 6, gait: 1, watched: 0, rested: 0, ...over,
@@ -41,8 +41,8 @@ test('walkers stay apart and inside home through a long visit', () => {
   let closest = Infinity, toMember = Infinity;
   const corners = all.map(() => new Set());
   for (let i = 0; i < 30 * 300; i++) {
-    for (const one of all) strollWalker(one, 1 / 30, all, { x: HOME.x, z: HOME.z + 4.6 }, MEMBERS);
-    if (i > 90) for (const one of all) for (const her of MEMBERS) toMember = Math.min(toMember, Math.hypot(one.x - her.x, one.z - her.z));
+    for (const one of all) strollWalker(one, 1 / 30, all, { x: HOME.x, z: HOME.z + 6.6 }, [...MEMBERS, ...GUARDS]);
+    if (i > 90) for (const one of all) for (const her of [...MEMBERS, ...GUARDS]) toMember = Math.min(toMember, Math.hypot(one.x - her.x, one.z - her.z));
     all.forEach((one, n) => corners[n].add(one.next));
     all.forEach((a, n) => all.slice(n + 1).forEach(b => { if (i > 90) closest = Math.min(closest, Math.hypot(a.x - b.x, a.z - b.z)); }));
     for (const one of all) assert.ok(Math.hypot(one.x - HOME.x, one.z - HOME.z - 9) < HOME.reach + 2);
@@ -154,4 +154,17 @@ test('home keeps the street camera, turned only by the hand, and can stand furth
   motion.stageCamera(null);
   motion.zoom(1e5);
   assert.ok(motion.camera(1 / 30).distance < 4.8, 'the street keeps its own limit');
+});
+
+test('two guards in purple glasses flank the way out without narrowing it', () => {
+  assert.equal(GUARDS.length, 2);
+  for (const { x, z } of GUARDS) {
+    const aside = Math.abs(x - HOME.x);
+    assert.ok(aside - 0.72 - 0.3 > 1.5 / 2, 'she can walk out between them');
+    assert.ok(aside < 2.5 && z > HOME.z, 'they stand beside the door');
+  }
+  const file = readFileSync(new URL('../public/episode-one/home-guard.glb', import.meta.url));
+  assert.ok(file.length < 400_000);
+  const { nodes } = JSON.parse(file.subarray(20, 20 + file.readUInt32LE(12)).toString());
+  for (const name of ['Shades', 'Body', 'Head', 'Neck', 'Spine2']) assert.ok(nodes.some(node => node.name === name), name);
 });

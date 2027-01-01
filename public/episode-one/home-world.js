@@ -6,7 +6,7 @@
 import { createHomeSounds, nearestFew } from './home-sounds.js?v=soft-paws-v1';
 import { createWalkFootsteps } from './walk-footsteps.js?v=vehicle-damage-v1';
 import { createBangles } from './bangles.js?v=blue-signs-v1';
-import { createGaze, createHeadTurn } from './home-gaze.js?v=welcome-home-v1';
+import { createGaze, createHeadTurn, LEOPARD_SHARES } from './home-gaze.js?v=home-guards-v1';
 
 export const HOME = { x: 600, z: 0, reach: 24 };
 const CENTRE_Z = HOME.z + 9;
@@ -43,6 +43,9 @@ export const MEMBERS = [
   { spot: [1.3, 0.3], glance: 0.2, pace: 0.86 },
   { spot: [-0.2, 1.2], glance: -0.15, pace: 1 },
 ].map(({ spot: [x, z], ...rest }) => ({ ...rest, x: GATHERING.x + x, z: GATHERING.z + z, heading: Math.atan2(-x, -z) + rest.glance }));
+// Calabar's two standing guards, one each side of the way out, turned a little towards it.
+export const GUARDS = [-1, 1].map(side => ({ x: HOME.x + side * 1.95, z: HOME.z + 0.5, heading: -side * 0.15 }));
+const ARRIVAL = 6.6; // Metres from the door to where she steps in: far enough that the view behind her is clear of the guards.
 const WALK_PACE = 1.17; // How fast her feet pass beneath her, in the units of her own model.
 const WALKER_HEIGHT = 1.9, WALKER_RADIUS = 0.72;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -311,7 +314,7 @@ export function createHomeWorld({
   const place = new THREE.Group();
   place.visible = false;
   world.add(place);
-  let ready = null, walkers = [], mixers = [], members = [], groundShade = null;
+  let ready = null, walkers = [], mixers = [], members = [], guards = [], groundShade = null;
   const contacts = [];
   const audio = createHomeAudio(getAudio);
   const sounds = createHomeSounds(getAudio);
@@ -383,9 +386,10 @@ export function createHomeWorld({
     seeable = [];
     const add = (id, at, pull) => seeable.push({ id, at, pull });
     const player = getPlayer()?.visibleModel;
-    if (player) add('venus', venusHead ? venusHead.getWorldPosition(new THREE.Vector3()) : player.position.clone().setY(player.position.y + 1.9 * K), { venus: 0, member: 2.6 });
-    members.forEach((member, index) => add(`member${index}`, member.face.head ? member.face.head.getWorldPosition(new THREE.Vector3()) : member.model.position.clone(), { venus: 1, member: 1.1 }));
-    walkers.forEach((walker, index) => add(`walker${index}`, walker.model.position.clone().setY(walker.model.position.y + 1.2 * K), { venus: 1.5, member: 1 }));
+    if (player) add('venus', venusHead ? venusHead.getWorldPosition(new THREE.Vector3()) : player.position.clone().setY(player.position.y + 1.9 * K), { venus: 0, member: 2.6, guard: 5 });
+    members.forEach((member, index) => add(`member${index}`, member.face.head ? member.face.head.getWorldPosition(new THREE.Vector3()) : member.model.position.clone(), { venus: 1, member: 1.1, guard: 0.5 }));
+    guards.forEach((guard, index) => add(`guard${index}`, guard.face.head.getWorldPosition(new THREE.Vector3()), { venus: 1.4, member: 0.4, guard: 0.3 }));
+    walkers.forEach((walker, index) => add(`walker${index}`, walker.model.position.clone().setY(walker.model.position.y + 1.2 * K), { venus: 1.5, member: 1, guard: 0.8 }));
   }
   const sights = who => seeable.filter(({ id }) => id !== who).map(({ id, at, pull }) => ({ id, at, pull: pull[who.replace(/\d+$/, '')] }));
 
@@ -411,6 +415,53 @@ export function createHomeWorld({
     });
     matchHeight();
   }
+  // Black like everyone here, but for their mirrored purple glasses.
+  async function loadGuards() {
+    const source = await loader.loadAsync('/episode-one/home-guard.glb');
+    const black = new THREE.MeshBasicMaterial({ color: BLACK, toneMapped: false });
+    const purple = new THREE.MeshStandardMaterial({ color: 0x9a1fb0, emissive: 0x3a0046, metalness: 1, roughness: 0.08, envMap, envMapIntensity: 2 });
+    guards = GUARDS.map((spec, index) => {
+      const model = new THREE.Group(), body = cloneModel(source.scene);
+      body.traverse(node => {
+        if (!node.isMesh) return;
+        node.material = /shades/i.test(node.name) ? purple : black;
+        node.castShadow = node.receiveShadow = node.frustumCulled = false;
+      });
+      model.add(body);
+      const mixer = new THREE.AnimationMixer(body);
+      mixer.clipAction(source.animations[0]).play();
+      mixer.update(index * 2.6); // So they never breathe as one.
+      model.updateMatrixWorld(true);
+      const bounds = new THREE.Box3().setFromObject(body, true), size = WALKER_HEIGHT * K / (bounds.max.y - bounds.min.y);
+      body.scale.multiplyScalar(size);
+      body.position.y -= bounds.min.y * size;
+      model.position.copy(at(spec.x, 0, spec.z));
+      model.rotation.y = Math.PI - spec.heading;
+      if (groundShade) {
+        const shadow = groundShade.clone();
+        shadow.scale.set(0.75 * K, 1.25 * K, 1);
+        shadow.position.y = 0.025 * K;
+        model.add(shadow);
+      }
+      place.add(model);
+      contacts.push({ model, bodyRadius: WALKER_RADIUS * K, bodyHeight: WALKER_HEIGHT * K, state: 'standing' });
+      return { ...spec, model, mixer, face: createHeadTurn(THREE, model, LEOPARD_SHARES), gaze: createGaze({ reach: 0.9, up: 0.35, down: 0.35, pace: 0.6 }) };
+    });
+  }
+  // They hold their posts, and only their heads follow whoever passes.
+  function moveGuard(guard, index, delta) {
+    const { model, mixer, face, gaze } = guard;
+    face.restore();
+    mixer.update(delta);
+    model.updateMatrixWorld(true);
+    gaze.update(delta, sights(`guard${index}`).map(({ id, at, pull }) => {
+      const to = face.toward(at);
+      return { id, pull, yaw: to.yaw, pitch: to.pitch, away: to.away / K };
+    }));
+    face.apply(gaze.yaw, gaze.pitch);
+    // Never a wall of black across the view when the camera backs into one.
+    model.visible = !eye || Math.hypot(eye.position.x - model.position.x, eye.position.z - model.position.z) > 1.5 * K;
+  }
   // As tall as Venus is drawn: their skeletons are hers, so one bone's size settles it.
   function matchHeight() {
     const size = new THREE.Vector3(), head = root => {
@@ -427,7 +478,7 @@ export function createHomeWorld({
   const startLoading = () => {
     if (ready) return;
     ready = { done: false };
-    Promise.allSettled([load(), loadMembers()]).then(results => {
+    Promise.allSettled([load().then(loadGuards), loadMembers()]).then(results => {
       for (const { reason } of results) if (reason) console.error('Home failed to load', reason);
       ready.done = true;
     });
@@ -447,7 +498,7 @@ export function createHomeWorld({
     getPlayer().stageCamera?.(next ? HOME_VIEW : null);
     circling = 1;
     lastSeen = null;
-    if (next) getPlayer().relocate({ x: HOME.x, z: HOME.z + 4.6, heading: HOME_VIEW.yaw });
+    if (next) getPlayer().relocate({ x: HOME.x, z: HOME.z + ARRIVAL, heading: HOME_VIEW.yaw });
     else getPlayer().relocate({ x: door.x - door.side * 2.6, z: door.z, heading: -door.side * Math.PI / 2 });
     onCross(next);
   }
@@ -485,12 +536,13 @@ export function createHomeWorld({
       Object.assign(member, { x: spec.x, z: spec.z, heading: spec.heading, steps: 0, greeting: false, turning: false });
       member.gaze.reset();
     });
+    for (const guard of guards) guard.gaze.reset();
   }
   function moveWalkers(delta, venus) {
     const near = new Set();
     gatherSights();
     // The camera's own place, and the line from it to her, are kept clear.
-    const clear = [...members];
+    const clear = [...members, ...guards];
     if (eye) {
       const from = local(eye.position);
       for (const t of [0, 0.35, 0.7]) clear.push({ x: from.x + (venus.x - from.x) * t, z: from.z + (venus.z - from.z) * t, room: 3.1 - t * 1.6, view: true });
@@ -513,6 +565,7 @@ export function createHomeWorld({
       }
     });
     for (const member of members) moveMember(member, delta, venus);
+    guards.forEach((guard, index) => moveGuard(guard, index, delta));
     closePairs.clear();
     for (const pair of near) closePairs.add(pair);
   }
@@ -532,6 +585,7 @@ export function createHomeWorld({
     get crossing() { return crossing !== null; },
     door, walkers: contacts,
     get members() { return members; },
+    get guards() { return guards; },
     /** What Venus looks at while she is home: a place in the scene, or null. */
     gaze(head, root, delta) {
       if (!inside || !head || still()) return null;
