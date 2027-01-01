@@ -2,8 +2,8 @@
 // wings cut square from sheet metal, a broad tail out to one side and two legs on a mound. Traced from a photograph,
 // and bent like the python from neon tube, on a dark metal body.
 // Its parts are given in the photograph's own points, about its middle, and scaled to `tall` street metres.
-const MIDDLE = 545, FOOT = 1030, HEAD = 175, METAL = [0.05, 0.07, 0.085];
-const BLUE = [0.08, 0.62, 1], GREEN = [0.08, 1, 0.4], EYE = [1, 0.95, 0.85];
+const MIDDLE = 545, FOOT = 1030, HEAD = 175, METAL = [0.085, 0.05, 0.05];
+const RED = [1, 0.07, 0.035], ORANGE = [1, 0.4, 0.03], EYE = [1, 0.95, 0.85];
 
 // Its glass, as [x, y] in the photograph. The outline of each part, then the feathers inside it.
 const BODY = [[500, 262], [499, 320], [495, 380], [488, 430], [478, 470], [468, 530], [464, 610], [460, 700], [464, 770], [492, 828], [543, 850], [594, 828],
@@ -105,17 +105,17 @@ export function buildRoofBird({ at, foot, o, tall }) {
   // The glass: its outline, lit from the beak to the feet, just in front of each part.
   const wing = x => 32 - Math.max(0, 500 - x, x - 590) * 0.2, fan = x => x > 560 ? 10 - Math.max(0, x - 600) * 0.3 : -4 - Math.max(0, 520 - x) * 0.42;
   const down = ([, y]) => (y - HEAD) / (FOOT - HEAD), on = (points, depth) => points.map(([x, y]) => [x, y, depth(x)]);
-  tube(on(BODY, () => 12), 13, BLUE, 5, down, 2);
-  tube(on(BEAK, () => 22), 12, BLUE, 5, down, 1);
-  for (const part of [WING_LEFT, WING_RIGHT]) tube(on(part, wing), 12, BLUE, 5, down, 2);
-  for (const part of [TAIL, TIP]) tube(on(part, fan), 12, BLUE, 5, down, 2);
+  tube(on(BODY, () => 12), 13, RED, 5, down, 2);
+  tube(on(BEAK, () => 22), 12, RED, 5, down, 1);
+  for (const part of [WING_LEFT, WING_RIGHT]) tube(on(part, wing), 12, RED, 5, down, 2);
+  for (const part of [TAIL, TIP]) tube(on(part, fan), 12, RED, 5, down, 2);
   for (const [x, knee] of [[472, 462], [616, 622]]) {
-    tube([[knee, 800, 30], [x, 894, 32]], 11, BLUE, 5, down, 0);
-    tube([[x - 44, 912, 84], [x - 20, 896, 52], [x, 890, 34], [x + 20, 896, 52], [x + 44, 912, 84]], 9, BLUE, 5, down, 1);
+    tube([[knee, 800, 30], [x, 894, 32]], 11, RED, 5, down, 0);
+    tube([[x - 44, 912, 84], [x - 20, 896, 52], [x, 890, 34], [x + 20, 896, 52], [x + 44, 912, 84]], 9, RED, 5, down, 1);
   }
   // The feathers run outward from the body, and bent tubes lie down its breast like the serpent's scales.
-  for (const feather of FEATHERS) tube(on(feather, feather[0][1] > 680 ? fan : wing), 8.5, GREEN, 6, ([x]) => Math.abs(x - MIDDLE) / 330, 0);
-  for (let y = 520; y < 800; y += 52) tube([-44, -24, 0, 24, 44].map(x => [545 + x, y + 26 - Math.abs(x) * 0.6, 14 + 74 * Math.sqrt(1 - (x / 84) ** 2)]), 8.5, GREEN, 6, () => (y - 520) / 560, 1);
+  for (const feather of FEATHERS) tube(on(feather, feather[0][1] > 680 ? fan : wing), 8.5, ORANGE, 6, ([x]) => Math.abs(x - MIDDLE) / 330, 0);
+  for (let y = 520; y < 800; y += 52) tube([-44, -24, 0, 24, 44].map(x => [545 + x, y + 26 - Math.abs(x) * 0.6, 14 + 74 * Math.sqrt(1 - (x / 84) ** 2)]), 8.5, ORANGE, 6, () => (y - 520) / 560, 1);
   // One round eye: the head is seen from the side.
   round([[526, 200, 44, 1, 1], [526, 202, 44, 7, 7], [526, 211, 44, 10, 10], [526, 220, 44, 7, 7], [526, 222, 44, 1, 1]], 10, EYE, 7);
   return out;
@@ -127,11 +127,11 @@ export const roofBirdShader = level => `if(uv.x>3.5){
  if(uv.x<4.5){
   float groove=smoothstep(.0,.16,abs(fract(w.x)-.5));
   vec3 metal=c.rgb*(.6+.5*headOn)*(.6+.4*groove)*(.5+.9*amb);
-  gl_FragColor=vec4((metal+vec3(.012,.085,.13)*on*(.35+.65*groove)*(.45+.55*headOn)+vec3(.06,.10,.14)*pow(w.y,3.)*(.3+amb))*vis,1.);return;
+  gl_FragColor=vec4((metal+vec3(.17,.022,.018)*on*(.35+.65*groove)*(.45+.55*headOn)+vec3(.12,.08,.10)*pow(w.y,3.)*(.3+amb))*vis,1.);return;
  }
  float beat=uv.x<5.5?1.:uv.x<6.5?(windTime>0.?.45+.75*smoothstep(.25,.85,.5+.5*sin(w.x*6.-windTime*4.)):1.):1.;
  float shine=(${level('(uv.x<5.5?w.x-1.:-.1)*.16')})*on*beat;
- vec3 dead=vec3(.10,.125,.135)*(.35+.65*headOn)*(.4+amb);
- vec3 gas=c.rgb*(.80+.45*headOn)+vec3(.70)*pow(headOn,4.)*(.35+.65*shine);
+ vec3 dead=vec3(.13,.108,.118)*(.35+.65*headOn)*(.4+amb);
+ vec3 gas=c.rgb*(.80+.45*headOn)+vec3(.62,.36,.26)*pow(headOn,4.)*(.35+.65*shine);
  gl_FragColor=vec4(mix(dead,gas*min(shine,1.35),clamp(shine*2.,0.,1.))*vis,1.);return;
 }`;

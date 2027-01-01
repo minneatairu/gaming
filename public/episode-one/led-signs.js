@@ -308,6 +308,18 @@ const GLYPHS = {
       ###
       .##
       ##.`,
+  '!': `###
+      ###
+      ###
+      ###
+      ###
+      ###
+      ###
+      ###
+      ...
+      ###
+      ###
+      ###`,
   '.': `...
       ...
       ...
@@ -358,10 +370,11 @@ export const ledPanelShader = `
  float power=(1.-blackout)*restrike*clamp(street,0.,1.);
  vec3 led=vec3(0.),soft=vec3(0.),bleed=vec3(0.);
  if(border){
-  // Runs of electric blue and green, or two pinks, long enough to follow round from across the street.
+  // Runs of electric blue and green, or two pinks, or home's red, orange and pink, long enough to follow round from across the street.
   float chase=mod(cell.x+cell.y-tickerBorder.x,24.);
-  led=tickerBorder.y>.5?(chase<12.?vec3(1.,.24,.66):vec3(1.,.62,.84)):(chase<12.?vec3(.10,.42,1.):vec3(.10,1.,.46));
-  soft=mix(led,tickerBorder.y>.5?vec3(.52,.36,.44):vec3(.20,.42,.52),.25);led*=1.15;
+  float turn=mod(cell.x+cell.y-tickerBorder.x,48.);bool home=tickerBorder.y>1.5;
+  led=home?(turn<24.?vec3(1.,.07,.05):turn<36.?vec3(1.,.42,.05):vec3(1.,.14,.56)):tickerBorder.y>.5?(chase<12.?vec3(1.,.24,.66):vec3(1.,.62,.84)):(chase<12.?vec3(.10,.42,1.):vec3(.10,1.,.46));
+  soft=mix(led,tickerBorder.y>.5?vec3(.52,.36,.44):vec3(.20,.42,.52),home?0.:.25);led*=1.15;
  }else{
   float along=q.x-${LED_BORDER}.+tickerInfo.z;
   led=texture2D(image,vec2((floor(mod(along,tickerInfo.w))+.5)/tickerInfo.y,(cell.y-${LED_ATLAS_TOP}.+.5)/${LED_ATLAS_ROWS}.)).rgb;

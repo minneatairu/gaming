@@ -1,14 +1,15 @@
 // The python that comes down the roof of Benin's palace, tail at the ridge and head to the ground, bent here
 // from neon tube on a dark scaled body. Its bends are traced from a photograph of the palace turret.
 // Everything is in street metres: `a` along the front, `y` up and `o` out towards the road.
-import { roofBirdShader } from './roof-bird.js?v=neon-bird-v1';
+import { roofBirdShader } from './roof-bird.js?v=red-home-v1';
 
 const TRACE = [
   [415, 195], [418, 235], [405, 285], [410, 325], [412, 365], [401, 400], [397, 430], [406, 458], [389, 486], [411, 511], [403, 542],
   [418, 566], [402, 592], [429, 633], [407, 672], [426, 702], [397, 746], [413, 776], [401, 812], [407, 850], [407, 905],
 ];
 const WIDER = 3.5; // Its bends are opened out a little, to be read from across the street.
-const GREEN = [0.08, 1, 0.4], AQUA = [0.1, 0.8, 1], SCALE = [0.05, 0.075, 0.07];
+// Home's neon is red, orange and pink. The serpent is pink, as red would be lost on the wall.
+const PINK = [1, 0.1, 0.52], ORANGE = [1, 0.4, 0.03], SCALE = [0.05, 0.03, 0.038];
 
 /** Glass bends in curves: lets every point between the ends settle toward its neighbours. */
 function ease(line, times) {
@@ -73,7 +74,7 @@ export function buildSerpent({ at, top, high, o }) {
   for (const way of [-1, 1]) {
     const run = line.map((_, n) => beside(n, way)), neck = along.findIndex(s => s > 0.915), back = run.slice(0, neck);
     ease(back, 10); // The inside of a bend would pinch.
-    tube([...back, ...run.slice(neck)].map((point, n) => [...point, along[n]]), 0.025, 0.02, GREEN, 0);
+    tube([...back, ...run.slice(neck)].map((point, n) => [...point, along[n]]), 0.025, 0.02, PINK, 0);
   }
   // Its scales: short bent tubes across the back, each pointing the way it goes.
   const place = s => {
@@ -86,7 +87,7 @@ export function buildSerpent({ at, top, high, o }) {
     const s = i / count, w = serpentWidth(s) * 0.6;
     if (s > 0.925 || w < 0.02) continue;
     const { point: [x, y], side: [sx, sy] } = place(s), dx = sy, dy = -sx, back = 0.04;
-    tube([-1, -0.5, 0, 0.5, 1].map(t => [x + sx * w * t - dx * back * t * t, y + sy * w * t - dy * back * t * t, s]), 0.015, 0.045, AQUA, 1);
+    tube([-1, -0.5, 0, 0.5, 1].map(t => [x + sx * w * t - dx * back * t * t, y + sy * w * t - dy * back * t * t, s]), 0.015, 0.045, ORANGE, 1);
   }
   // Two eyes, high on the head.
   const { point: [x, y], side: [sx, sy] } = place(0.95);
@@ -105,11 +106,11 @@ export const serpentShader = `if(mode==26){
  if(uv.x>1.5&&uv.x<2.5){
   // Burnished scales, catching the glass beside them.
   float scale=abs(fract(s*92.)-.5)*2.;vec3 metal=c.rgb*(.7+.9*pow(headOn,5.))*(.55+.45*scale)*(.5+.9*amb);
-  gl_FragColor=vec4((metal+vec3(.02,.20,.11)*lit*(.45+.55*scale))*vis,1.);return;
+  gl_FragColor=vec4((metal+vec3(.11,.012,.05)*lit*(.45+.55*scale))*vis,1.);return;
  }
  float glow=lit*(uv.x<.5?.86+.14*ripple:uv.x<1.5?.30+.95*smoothstep(.3,.8,ripple):.8+.5*smoothstep(.9,1.,reach));
- vec3 dead=vec3(.10,.125,.12)*(.35+.65*headOn)*(.4+amb);
- vec3 gas=c.rgb*(.80+.45*headOn)+vec3(.70)*pow(headOn,4.)*(.35+.65*glow);
+ vec3 dead=vec3(.125,.108,.10)*(.35+.65*headOn)*(.4+amb);
+ vec3 gas=c.rgb*(.80+.45*headOn)+vec3(.62,.46,.50)*pow(headOn,4.)*(.35+.65*glow);
  gl_FragColor=vec4(mix(dead,gas*min(glow,1.35),clamp(glow*2.,0.,1.))*vis,1.);return;
 }`;
 /** Its light on the gable behind it. `place` is its distance from the door home, along x and z, then its foot and top. */
@@ -117,5 +118,5 @@ export const serpentLight = ([x, z, foot, top]) => `if(homeDoor.w>0.&&architectu
  vec3 from=vec3(homeDoor.x+${x.toFixed(3)},clamp(surface.y,${foot.toFixed(2)},${top.toFixed(2)}),homeDoor.z+${z.toFixed(3)});
  vec3 d=surface-from;float dd=dot(d,d);
  if(dd<7.&&d.x<.4){${LIFE}float s=(${top.toFixed(2)}-from.y)/${(top - foot).toFixed(2)};vec3 L=-d*inversesqrt(max(dd,.001));
-  archDirect+=vec3(.05,.95,.50)*(${level('s')})*(1.-blackout)*restrike*.95/(dd+.20)*(1.-dd/7.)*(.25+.75*max(dot(nn,L),0.));}
+  archDirect+=vec3(1.,.10,.22)*(${level('s')})*(1.-blackout)*restrike*.42/(dd+.30)*(1.-dd/7.)*(.25+.75*max(dot(nn,L),0.));}
 }`;
