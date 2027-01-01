@@ -24,10 +24,10 @@ import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js?v=gener
 import { createPowerSounds } from '/episode-one/power-audio.js?v=generators-v1';
 import { createStreetAudio } from '/episode-one/street-audio.js?v=no-generators-v1';
 import { publishRestitutionPaPose } from '/episode-one/restitution-pa-audio.js?v=generators-v1';
-import { createDancePanel } from '/episode-one/dance-panel.js?v=dance-panel-v3';
-import { createHomeWorld } from '/episode-one/home-world.js?v=dance-panel-v3';
+import { createDancePanel } from '/episode-one/dance-panel.js?v=dance-panel-v4';
+import { createHomeWorld } from '/episode-one/home-world.js?v=dance-panel-v4';
 import { createStarField } from '/episode-one/star-field.js?v=stars-v2';
-import { createIgunStreet } from '/episode-one/igun-street.js?v=dance-panel-v3';
+import { createIgunStreet } from '/episode-one/igun-street.js?v=dance-panel-v4';
 import { createPowerReaction } from '/episode-one/power-reactions.js?v=no-generators-v1';
 import { attachMinimapCartography, computeWaypointEdgeIndicator } from '/episode-one/minimap-cartography.js?v=expanded-spaces-v1';
 import { createTacticalMap } from '/episode-one/tactical-map.js?v=bronze-circles-v1';
@@ -54,7 +54,7 @@ import { createCupidFinishes, finishCupidMesh, chooseCupidColor, chooseOrangeCup
 import { createStylePreview } from '/episode-one/style-preview.js?v=orbit-hint-v1';
 import { createVenusStyle } from '/episode-one/venus-style.js?v=compact-panel-v2';
 import { createPlayerMenu } from '/episode-one/player-menu.js?v=unified-menu-v1';
-import { createIdiaPlayer, MODEL_URL, Q_MODEL_URL } from '/episode-one/idia-player.js?v=dance-panel-v3';
+import { createIdiaPlayer, MODEL_URL, Q_MODEL_URL } from '/episode-one/idia-player.js?v=dance-panel-v4';
 import {
     createIdiaMetalGlints,
     cupidEarringMeshes,
@@ -3432,11 +3432,11 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
             if (homeDance.lastElementChild.textContent !== says) homeDance.lastElementChild.textContent = says;
             if (!homeMoves && shown) {
                 homeMoves = createDancePanel({
-                    styles: homeWorld.styles, onAuto: () => atHomeFreely() && homeWorld.danceAll(), onMove: move => atHomeFreely() && homeWorld.danceMove(move),
+                    styles: homeWorld.styles, onPick: move => atHomeFreely() && homeWorld.pressMove(move),
                 });
                 sceneRoot.append(homeMoves.element);
             }
-            homeMoves?.update({ shown, routine: homeWorld?.routine, current: homeWorld?.dancing ? homeWorld.style : -1 });
+            homeMoves?.update({ shown, dancing: homeWorld?.dancing, move: homeWorld?.move });
         }
         const leaveHome = () => !isPaused && !isInfoModalOpen() && !document.querySelector('dialog[open]') && homeWorld?.leave();
         homeExit.addEventListener('click', () => { leaveHome(); homeExit.blur(); });
@@ -3444,7 +3444,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
             const style = /^(?:Digit|Numpad)([0-9])$/.exec(event.code)?.[1];
             if ((event.code !== 'KeyH' && event.code !== 'KeyE' && !style) || event.shiftKey && style || event.repeat || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey ||
                 event.target?.closest?.('input, textarea, select, [contenteditable]')) return;
-            if (style ? atHomeFreely() && (style === '0' ? homeWorld.danceAll() : homeWorld.danceMove(style - 1)) : event.code === 'KeyE' ? danceAtHome() : leaveHome()) event.preventDefault();
+            if (style ? atHomeFreely() && homeWorld.pressMove(style === '0' ? null : style - 1) : event.code === 'KeyE' ? danceAtHome() : leaveHome()) event.preventDefault();
         });
         homeWorld = createHomeWorld({
             THREE, loader, cloneModel: SkeletonUtils.clone, scene, world: rotatingWorld, street, groundLevel: GROUND_LEVEL,
@@ -4331,7 +4331,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
                 homeDance.firstElementChild.textContent = gameplayInputMode === 'gamepad' ? 'A' : 'E';
                 if (markJustPressed) leaveHome();
                 if (danceJustPressed) danceAtHome();
-                if (styleJustPressed) pickDanceStyle((homeWorld.style + styleJustPressed + homeWorld.styles.length) % homeWorld.styles.length);
+                if (styleJustPressed) pickDanceStyle(((homeWorld.move ?? homeWorld.style) + styleJustPressed + homeWorld.styles.length) % homeWorld.styles.length);
                 return;
             }
             if (markJustPressed && tutorial.suspended && tutorial.snapshot.stage === 2 && tutorial.snapshot.announcementError) { tutorialScenario?.retry(); return; }

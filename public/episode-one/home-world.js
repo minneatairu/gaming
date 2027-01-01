@@ -8,11 +8,11 @@
 import { createHomeSounds, nearestFew } from './home-sounds.js?v=soft-paws-v1';
 import { createWalkFootsteps } from './walk-footsteps.js?v=vehicle-damage-v1';
 import { createManners } from './home-manners.js?v=manners-v4';
-import { STYLES, TEMPO, createDancer, danceAt } from './home-dance.js?v=legwork-v6';
+import { STYLES, TEMPO, createDancer, danceAt } from './home-dance.js?v=legwork-v5';
 import { CROWD, createCrowd, createCrowdShapes } from './home-crowd.js?v=crowd-v3';
 import { createMusic } from './home-music.js?v=drums-v1';
 import { createChant } from './home-chant.js?v=chant-v1';
-import { createCompany, createOperator, shotAt } from './home-circle.js?v=routine-v1';
+import { createCompany, createOperator, shotAt } from './home-circle.js?v=styles-v1';
 import { createExitDoor } from './exit-door.js?v=door-v1';
 import { createGaze, createHeadTurn, LEOPARD_SHARES } from './home-gaze.js?v=home-leopard-v1';
 
@@ -406,7 +406,7 @@ export function createHomeWorld({
   const place = new THREE.Group();
   place.visible = false;
   world.add(place);
-  let ready = null, leopard = null, herself = null, walkers = [], mixers = [], members = [], dancers = [], company = null, shapes = null, beat = 0, dancing = false, routine = null, joined = 0, framing = 0, danced = 0, taken = 0, shotTime = 0, groundShade = null, exit = null;
+  let ready = null, leopard = null, herself = null, walkers = [], mixers = [], members = [], dancers = [], company = null, shapes = null, beat = 0, dancing = false, move = null, joined = 0, framing = 0, danced = 0, taken = 0, shotTime = 0, groundShade = null, exit = null;
   const contacts = [];
   const audio = createHomeAudio(getAudio);
   const sounds = createHomeSounds(getAudio);
@@ -734,7 +734,6 @@ export function createHomeWorld({
     crowd.reset();
     for (const one of [...walkers, ...members]) Object.assign(one, { watching: null, go: 1, quick: 1, linger: 0, turning: false });
     dancing = false;
-    routine = null;
     company?.reset();
     Object.assign(floor, { x: STAGE.x, z: STAGE.z, room: STAGE.room });
     manners.reset(members);
@@ -766,7 +765,7 @@ export function createHomeWorld({
   // While they ring her, the camera comes in behind her shoulder and goes slowly round inside the ring.
   function takeCamera(player, moving, delta) {
     if (moving || !canDance()) dancing = false;
-    company?.set.pick(dancing ? routine : null, beat); // Without her they dance as they like.
+    if (!dancing) { move = null; company?.set.pick(null, beat); } // They go back to dancing as they like.
     joined = clamp(joined + (dancing ? 1 : -1) * delta * 2, 0, 1);
     const held = Boolean(company?.ringed) && !still();
     taken = clamp(taken + (held ? 0.55 : -0.8) * delta, 0, 1);
@@ -888,30 +887,22 @@ export function createHomeWorld({
     /** The styles there are, which of them is being danced, and a way to choose one, which also has Venus join in. */
     styles: STYLES,
     get style() { return company ? company.set.at(beat).style : 0; },
-    /** The moves she picked, in order, or null while every style is danced in its turn. */
-    get routine() { return routine; },
     danceStyle(style) {
       if (!STYLES[style] || !canDance()) return false;
       dancing = true;
-      routine = [style];
-      company.set.pick(routine, beat, style);
+      move = style;
+      company.set.pick(style, beat);
       return true;
     },
-    /** Adds a move to her routine and goes into it, or takes it out again. */
-    danceMove(style) {
-      if (!STYLES[style] || !canDance()) return false;
-      const out = dancing && routine?.includes(style);
-      routine = out ? routine.filter(move => move !== style) : routine?.includes(style) ? routine : [...routine ?? [], style];
-      if (!routine.length) routine = null;
-      dancing = true;
-      company.set.pick(routine, beat, out ? undefined : style);
-      return true;
-    },
-    /** Every style in its turn, as the dancers do by themselves. */
-    danceAll() {
+    /** The one move she is doing, or null while every style is danced in its turn. */
+    get move() { return move; },
+    /** As on a runway: a move that is pressed is done until it is pressed again. With null she goes through them all. */
+    pressMove(style) {
       if (!canDance()) return false;
+      if (dancing && move === style) { dancing = false; return true; }
+      if (style !== null) return this.danceStyle(style);
       dancing = true;
-      routine = null;
+      move = null;
       company.set.pick(null, beat);
       return true;
     },

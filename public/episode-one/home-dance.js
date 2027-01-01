@@ -49,40 +49,29 @@ function between(a, b, t) {
   };
 }
 
-const ALL = LEGWORK.map((_, n) => n);
-/** Which style is danced at `beat`: each in its turn, or only those that were picked, in the order they were picked. */
+/** Which style is danced at `beat`: whichever was picked, or else each in its turn. */
 export function createSet() {
-  // They dance `list` from `first` on, a phrase each, and the first lasts until the phrase `from` is over.
-  let picked = null, list = ALL, first = 0, from = 0, was = null, since = -Infinity, waiting; // `waiting` is a pick made in the middle of a change.
-  const turn = beat => Math.max(0, Math.floor(beat / PHRASE) - from);
-  const styleNow = (beat, back = 0) => list[(first + turn(beat) - back) % list.length];
-  const same = (a, b) => a === b || Boolean(a && b && a.length === b.length && a.every((style, n) => style === b[n]));
+  let picked = null, was = null, since = -Infinity, waiting; // `waiting` is a pick made in the middle of a change.
+  const own = beat => Math.floor(beat / PHRASE) % LEGWORK.length;
+  const styleNow = beat => picked ?? own(beat);
   return {
     get picked() { return picked; },
-    reset() { picked = was = null; list = ALL; first = from = 0; since = -Infinity; waiting = undefined; },
-    /** `styles` is a list of numbers, or null to dance each in its turn. `lead` is the one to go into now; otherwise they stay in the one they are in, if it is still wanted. */
-    pick(styles, beat, lead) {
-      const some = styles?.filter((style, n) => LEGWORK[style] && styles.indexOf(style) === n), next = some?.length ? some : null;
-      if (lead === undefined && same(next, waiting ? waiting.next : picked)) return;
+    reset() { picked = was = null; since = -Infinity; waiting = undefined; },
+    /** `style` is a number, or null to go back to dancing each in its turn. */
+    pick(style, beat) {
+      const old = styleNow(beat), next = Number.isInteger(style) && LEGWORK[style] ? style : null;
       waiting = undefined;
-      if (beat >= since && this.at(beat).t < 1) { waiting = { next, lead }; return; }
-      const old = styleNow(beat), phrase = Math.floor(beat / PHRASE);
+      if (next === picked) return;
+      if (beat >= since && this.at(beat).t < 1) { waiting = next; return; }
       picked = next;
-      list = next ?? ALL;
-      first = Math.max(0, list.indexOf(list.includes(lead) ? lead : old));
-      from = Math.max(from, phrase);
-      if (list[first] === old) return;
-      was = old;
-      since = beat;
-      // One that has only just begun is danced through the next phrase as well.
-      from = phrase + (beat % PHRASE > PHRASE / 2 ? 1 : 0);
+      if (styleNow(beat) !== old) { was = old; since = beat; }
     },
     at(beat) {
       const style = styleNow(beat);
       if (beat >= since && beat - since < CHANGE) return { style, was, t: (beat - since) / CHANGE };
       const t = beat % PHRASE / CHANGE;
-      if (t < 1 && turn(beat) && list.length > 1) return { style, was: styleNow(beat, 1), t };
-      if (waiting) { const { next, lead } = waiting; waiting = undefined; this.pick(next, beat, lead); return this.at(beat); }
+      if (picked === null && t < 1 && beat >= PHRASE) return { style, was: own(beat - PHRASE), t };
+      if (waiting !== undefined) { this.pick(waiting, beat); return this.at(beat); }
       return { style, was: null, t: 1 };
     },
   };

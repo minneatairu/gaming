@@ -7809,7 +7809,7 @@ body:has(#info-modal[open], #how-to-play-modal[open]) :is(
 :is(#home-exit, #home-dance):focus-visible { outline: 2px solid currentColor; outline-offset: 2px; border-radius: 4px; }
 @media (hover: none) and (pointer: coarse) { :is(#home-exit, #home-dance) kbd { display: none; } }
 
-/* The dance menu: a grid of silver hairlines over the scene. A picked move turns to polished chrome. */
+/* The dance menu: a grid of silver hairlines over the scene. The move she is doing turns to polished chrome, and light runs over it. */
 #home-moves {
     --silver: #e6e9ee;
     --line: rgb(226 231 239 / 50%);
@@ -7827,10 +7827,6 @@ body:has(#info-modal[open], #how-to-play-modal[open]) :is(
 .episode-one[data-crossing] #home-moves { visibility: hidden; }
 #home-moves button {
     position: relative;
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
-    gap: 6px;
     min-height: 44px;
     padding: 0 12px;
     border: 0;
@@ -7854,28 +7850,14 @@ body:has(#info-modal[open], #how-to-play-modal[open]) :is(
 }
 #home-moves button:first-child::before { border-top: 1px solid var(--line); }
 #home-moves button:nth-child(even)::before { border-right: 1px solid var(--line); }
-#home-moves span { grid-area: 1 / 1; }
-#home-moves b { grid-area: 1 / 2; font: 700 0.72rem/1 var(--app-font); }
 #home-moves button:not([aria-pressed='true']):hover { color: #fff; background: linear-gradient(90deg, rgb(230 233 238 / 22%), transparent); }
 #home-moves button:focus-visible { outline: 1.5px solid #fff; outline-offset: -3px; }
 #home-moves button[aria-pressed='true'] { background: var(--chrome) 0 0 / 220% 100%; color: #0c0d10; text-shadow: none; }
 #home-moves button[aria-pressed='true']:focus-visible { outline-color: #0c0d10; }
-/* The move being danced: light runs over the chrome, or along the line beneath it while all take their turn. */
-#home-moves button[data-current='true']::after {
-    content: "";
-    position: absolute;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    height: 2px;
-    background: var(--chrome);
-}
-#home-moves button[aria-pressed='true'][data-current='true']::after { background: #0c0d10; }
-#home-moves button[aria-pressed='true'][data-current='true'] { animation: home-chrome 2.89s ease-in-out infinite alternate; }
+#home-moves button[aria-pressed='true'] { animation: home-chrome 2.89s ease-in-out infinite alternate; }
 @keyframes home-chrome { to { background-position: 100% 0; } }
 @media (prefers-reduced-motion: reduce) { #home-moves button { animation: none !important; } }
 [data-reduced-motion] #home-moves button { animation: none !important; }
-#home-moves p { grid-column: 1 / -1; margin: 0; padding: 9px 12px; font: 500 0.72rem/1.35 var(--app-font); letter-spacing: 0.02em; text-shadow: 0 0 5px rgb(0 0 0 / 85%), 0 0 12px rgb(0 0 0 / 55%); }
 @media (max-width: 760px) { #home-moves { left: 12px; width: 212px; } #home-moves button { padding: 0 9px; } }
 /* On a phone it lies flat below the way out, clear of the dancers. */
 @media (max-width: 640px) {
@@ -7884,9 +7866,8 @@ body:has(#info-modal[open], #how-to-play-modal[open]) :is(
     #home-moves button:is(:first-child, :nth-child(3n + 1))::before { border-right: 0; }
     /* The mist is brighter behind it here. */
     #home-moves button:not([aria-pressed='true']) { color: #fff; text-shadow: 0 0 2px rgb(0 0 0 / 90%), 0 0 5px rgb(0 0 0 / 85%), 0 0 10px rgb(0 0 0 / 80%), 0 0 16px rgb(0 0 0 / 60%); }
-    #home-moves p { display: none; }
 }
-@media (max-height: 460px) { #home-moves button { min-height: 36px; } #home-moves p { display: none; } }
+@media (max-height: 460px) { #home-moves button { min-height: 36px; } }
 
 /* Calabar's own heavy vignette, lighter on small screens as it was there. */
 .episode-one[data-at-home] #vignette {
