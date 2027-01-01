@@ -13,6 +13,9 @@ import { createGaze, createHeadTurn, LEOPARD_SHARES } from './home-gaze.js?v=hom
 export const HOME = { x: 600, z: 0, reach: 24 };
 const CENTRE_Z = HOME.z + 9;
 const TILE = 1.395; // Half as large again as Calabar's, whose camera stood further off.
+// How far from the middle Venus may wander: from `soft` metres on she is slowed, and at `edge` she goes no further out.
+// Beyond it the leopards still come and go in the mist, which is this much thicker for her out there.
+export const ROAM = { soft: 7.5, edge: 11, mist: 1.3 };
 // Calabar's own white haze, which thickens with the square of distance, for each street metre.
 const HAZE = 0.018 / 0.15;
 // Its camera too: off the grid of the floor, circling once a minute, through its own lens and tilted
@@ -126,6 +129,24 @@ export function patrol(walker, delta, standing = []) {
     walker.heading += clamp(Math.atan2(Math.sin(heading - walker.heading), Math.cos(heading - walker.heading)), -most, most);
   }
   return walker;
+}
+
+/** Between 0, in the open, and 1, at the edge of where she may wander. */
+export function edgeNear({ x, z }) {
+  const t = clamp((Math.hypot(x - HOME.x, z - CENTRE_Z) - ROAM.soft) / (ROAM.edge - ROAM.soft), 0, 1);
+  return t * t * (3 - 2 * t);
+}
+
+/**
+ * What to take back of her move from `from` to `to`, or null. Only what leads outward is held, so that she
+ * slides along the edge, and turning back is free.
+ */
+export function holdNear(from, to) {
+  const dx = to.x - HOME.x, dz = to.z - CENTRE_Z, out = Math.hypot(dx, dz);
+  if (out <= ROAM.soft) return null;
+  const was = Math.hypot(from.x - HOME.x, from.z - CENTRE_Z);
+  const back = Math.max(Math.max(0, out - was) * edgeNear(to), out - ROAM.edge);
+  return back > 0 ? { x: -dx / out * back, z: -dz / out * back } : null;
 }
 
 /** How far a patroller who shoulders past `venus` moves her, or null. Only the yellow ones do. */
@@ -518,7 +539,7 @@ export function createHomeWorld({
     loadEveryone().catch(error => console.error('Home failed to load', error)).then(() => { ready.done = true; });
   };
 
-  let circling = 1, lastSeen = null;
+  let circling = 1, lastSeen = null, kept = null;
   let inside = false, crossing = null, armed = true, eye = null, hush = 1;
   const closePairs = new Set();
   const local = position => ({ x: position.x / K, z: street.entranceZ - position.z / K });
@@ -530,7 +551,7 @@ export function createHomeWorld({
     armed = false;
     getPlayer().stageCamera?.(next ? HOME_VIEW : null);
     circling = 1;
-    lastSeen = null;
+    lastSeen = kept = null;
     if (next) getPlayer().relocate({ x: HOME.x, z: HOME.z + ARRIVAL, heading: HOME_VIEW.yaw });
     else if (!still() && getPlayer().leapFrom) getPlayer().leapFrom({ x: door.x, z: door.z, heading: -door.side * Math.PI / 2 });
     else getPlayer().relocate({ x: door.x - door.side * 2.6, z: door.z, heading: -door.side * Math.PI / 2 });
@@ -638,6 +659,9 @@ export function createHomeWorld({
         moveWalkers(step, venus);
         const moving = lastSeen !== null && Math.hypot(venus.x - lastSeen.x, venus.z - lastSeen.z) > 0.05 * step;
         lastSeen = venus;
+        const back = holdNear(kept ?? venus, venus);
+        if (back) player.shove?.(back.x, back.z);
+        kept = back ? { x: venus.x + back.x, z: venus.z + back.z } : venus;
         circling = circleSpeed(circling, moving, step);
         if (!still() && !moving) player.driftCamera?.(CIRCLE * circling * step, HANDS_OFF);
         const away = Math.abs(venus.z - HOME.z), toward = Math.cos(Math.PI - model.rotation.y) * Math.sign(HOME.z - venus.z || 1);
@@ -692,7 +716,7 @@ export function createHomeWorld({
       const seen = getPlayer()?.visibleModel, restore = herself ? () => {} : silhouette(seen, shade);
       if (seen && herself) seen.visible = false;
       scene.background = white;
-      haze.density = seen ? clearHaze(camera, seen) : HAZE / K;
+      haze.density = (seen ? clearHaze(camera, seen) : HAZE / K) * (kept ? 1 + (ROAM.mist - 1) * edgeNear(kept) : 1);
       scene.fog = haze;
       try { renderer.render(scene, camera); } finally {
         if (seen) seen.visible = true;

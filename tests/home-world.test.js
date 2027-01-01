@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, statSync } from 'node:fs';
 import { bendCorners, doorLine, exitLetters } from '../public/episode-one/exit-sign.js';
-import { HOME, HOME_VIEW, MEMBERS, circleSpeed, hoopLift, WALKERS, corner, createHomeAudio, entersDoor, passLevel, patrol, shoulder, silhouette } from '../public/episode-one/home-world.js';
+import { HOME, HOME_VIEW, MEMBERS, ROAM, circleSpeed, edgeNear, holdNear, hoopLift, WALKERS, corner, createHomeAudio, entersDoor, passLevel, patrol, shoulder, silhouette } from '../public/episode-one/home-world.js';
 
 const cast = () => WALKERS.map(spec => {
   const route = spec.route.map(corner), [[x, z], [nx, nz]] = route;
@@ -291,4 +291,28 @@ test('two leopards passing close are heard across home, one rumble at a time', a
   assert.equal(audio.pass(11, 0), true);
   assert.equal(rumbles().length, 2);
   assert.ok(rumbles()[0].ends < context.currentTime + 0.5, 'the last one gives way');
+});
+
+test('home ends softly: she slows toward the edge, slides along it and turns back freely', () => {
+  const middle = { x: HOME.x, z: HOME.z + 9 }, out = at => Math.hypot(at.x - middle.x, at.z - middle.z);
+  const walk = (at, heading, seconds) => {
+    for (let i = 0; i < seconds * 60; i++) {
+      const to = { x: at.x + Math.sin(heading) * 1.8 / 60, z: at.z + Math.cos(heading) * 1.8 / 60 }, back = holdNear(at, to);
+      at = { x: to.x + (back?.x ?? 0), z: to.z + (back?.z ?? 0) };
+      assert.ok(out(at) <= ROAM.edge + 1e-6);
+    }
+    return at;
+  };
+  for (let heading = 0; heading < Math.PI * 2; heading += 0.4) {
+    const first = walk(middle, heading, 3);
+    assert.ok(Math.abs(out(first) - 5.4) < 1e-6, 'free in the middle');
+    const edge = walk(first, heading, 20);
+    assert.ok(out(edge) > ROAM.edge - 0.6);
+    const along = walk(edge, heading + 1.2, 3);
+    assert.ok(Math.hypot(along.x - edge.x, along.z - edge.z) > 3, 'along the edge');
+    const home = walk(edge, heading + Math.PI, 2);
+    assert.ok(Math.abs(out(edge) - out(home) - 3.6) < 1e-6, 'straight back');
+  }
+  assert.ok(out(HOME) < ROAM.edge - 1, 'the way out is inside');
+  assert.ok(edgeNear({ x: HOME.x, z: HOME.z }) < 0.5, 'the way out stays within easy reach');
 });
