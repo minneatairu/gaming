@@ -1,7 +1,7 @@
 // The night sky over the street. One set of points, fixed to the world's directions, so it turns
-// with the camera yet stays endlessly far behind the roofs. Street light washes most of it out;
+// with the camera yet stays endlessly far behind the roofs. Street light washes the faint ones out;
 // in a blackout the faint stars come through.
-const COUNT = 3000;
+const COUNT = 4200;
 const smooth = (a, b, n) => { const t = Math.min(1, Math.max(0, (n - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 // The same sky every night.
@@ -22,7 +22,8 @@ export function scatterStars(count = COUNT, random = skyRandom()) {
   for (let i = 0; i < count; i++) {
     let d;
     do {
-      const y = random() * 2 - 1, turn = random() * Math.PI * 2, out = Math.sqrt(1 - y * y);
+      // More of them stand low, in the strip of sky over the roofs that play looks at.
+      const y = random() < .45 ? random() ** 1.2 * .5 : random() * 2 - 1, turn = random() * Math.PI * 2, out = Math.sqrt(1 - y * y);
       d = [out * Math.cos(turn), y, out * Math.sin(turn)];
       if (i % 3 === 0) {
         const off = d.reduce((sum, n, k) => sum + n * pole[k] / size, 0), keep = (random() + random() - 1) * .24;
@@ -63,14 +64,14 @@ export function createStarField({ THREE, scene }) {
         gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * position, 1.);
         gl_Position.z = gl_Position.w * .999999;
         // The town's own light hangs over the roofs and hides what is low or faint.
-        float clear = smoothstep(.02, mix(.62, .3, dark), position.y);
-        float seen = smoothstep(mix(.16, -.08, dark), mix(.4, .06, dark), star.x + clear * .06) * mix(.12, 1., clear);
+        float clear = smoothstep(-.06, mix(.3, .2, dark), position.y);
+        float seen = smoothstep(mix(.04, -.08, dark), mix(.24, .05, dark), star.x + clear * .06) * mix(.3, 1., clear);
         // Low stars shimmer most, seen through more air.
         float shimmer = twinkle * mix(.5, .2, clear) * step(.35, fract(star.y * 7.));
-        float level = seen * mix(.5, 1., dark) * mix(mix(.16, .36, dark), 1., star.x) * (1. - shimmer * (.5 + .5 * sin(time * star.w * 2.4 + star.z)));
+        float level = seen * mix(.85, 1.15, dark) * mix(mix(.34, .46, dark), 1., star.x) * (1. - shimmer * (.5 + .5 * sin(time * star.w * 2.4 + star.z)));
         vec3 tint = star.y < .2 ? vec3(1., .83, .66) : star.y > .72 ? vec3(.72, .83, 1.) : vec3(.95, .96, 1.);
         glow = tint * level;
-        gl_PointSize = level < .004 ? 0. : dot * (1.5 + 2.3 * star.x);
+        gl_PointSize = level < .004 ? 0. : dot * (2. + 3. * star.x);
       }`,
     fragmentShader: /* glsl */`
       varying vec3 glow;

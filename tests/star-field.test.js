@@ -33,3 +33,15 @@ test('the game drives the stars from the street supply and honours its settings'
   assert.match(game, /visible: settings\.visuals/);
   assert.match(game, /still: settings\.reduced/);
 });
+
+test('plenty of stars stand in the strip of sky that ordinary play looks at', () => {
+  const { places, traits } = scatterStars();
+  let low = 0, clear = 0;
+  for (let i = 0; i < traits.length / 4; i++) {
+    const y = places[i * 3 + 1];
+    if (y < .1 || y > .35) continue; // About 6 to 20 degrees up: over the roofs, under the top of the screen.
+    low++;
+    if (traits[i * 4] > .24) clear++; // Bright enough to be seen past the street lamps.
+  }
+  assert.ok(low > 1000 && clear > 300, `${low} low, ${clear} clear`);
+});

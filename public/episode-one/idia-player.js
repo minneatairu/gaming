@@ -1296,7 +1296,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
 
     const chewing = character?.variant === 'B' && character?.gumMesh &&
       !view.tight && !motion.airborne && !entranceCamera && !isEncircled() && !reducedMotion() &&
-      gumIdleTime >= GUM_ZOOM_DELAY;
+      gumIdleTime >= GUM_ZOOM_DELAY && !motion.cameraStaged;
     const targetBlend = chewing ? 1 : 0;
     const blendRate = chewing ? 3.2 : 7.5;
     gumZoomBlend += (targetBlend - gumZoomBlend) * (1 - Math.exp(-blendRate * step));
@@ -1591,6 +1591,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
   return {
     clearProcessionPose,
     setCameraDistance: motion.setCameraDistance,
+    stageCamera: motion.stageCamera, driftCamera: motion.driftView,
     start, stop, update, switchPlayer, preparePlayer, relocate, poseForCinematic, poseForBriefingMotorcycle, clearBriefingRidePose, clearInput, followCamera, getGameplayCameraPose, prepareBriefingHandoffCamera, facePosition, triggerJump, completeEntranceCamera,
     get footprint() { return character?.footprint; },
     get variant() { return character?.variant; },

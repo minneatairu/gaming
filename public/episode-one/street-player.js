@@ -205,16 +205,31 @@ export function createStreetPlayer({
     glideTurn = -speedX * TURN;
     glideTilt = speedY * TILT;
   }
+  // Another place may frame her its own way: `view` is { elevation, distance, lift } in street metres.
+  let unstaged = null, stageLift = 0;
+  function stageCamera(view) {
+    if (view) {
+      unstaged ??= { ...presets.third };
+      Object.assign(presets.third, { elevation: view.elevation, distance: view.distance });
+      stageLift = view.lift ?? 0;
+    } else if (unstaged) { Object.assign(presets.third, unstaged); unstaged = null; stageLift = 0; }
+  }
+  // A slow turn of the view while the player's hands are off it.
+  function driftView(turn) {
+    if (perspective !== 'third' || sinceDrag < 1.5) return false;
+    orbitYaw = angle(orbitYaw + turn);
+    return true;
+  }
   function zoom(delta) {
     const preset = presets[perspective];
     preset.distance = C(
       preset.distance * Math.exp(delta * 0.001),
       2.8 * cameraScale,
-      (perspective === 'shoulder' ? 6 : 11.5) * cameraScale,
+      (perspective === 'shoulder' ? 6 : unstaged ? 20 : 11.5) * cameraScale,
     );
   }
   function setCameraDistance(name) {
-    presets.third.distance = cameraDistances[name] ?? thirdBaseDistance;
+    (unstaged ?? presets.third).distance = cameraDistances[name] ?? thirdBaseDistance;
   }
   function reset(x, z, a = 0, yaw = a) {
     jumpsLeft = 2;
@@ -2402,7 +2417,7 @@ export function createStreetPlayer({
     const pitch = C(elevation, LOOK.third[0], 1.34);
     // The view centres low on her. As the camera drops it lifts to her chest, so it clears the ground.
     const low = C((.05 - pitch) / .4, 0, 1);
-    const focusHeight = h * (zoomFocus + Math.max(0, 1.9 - zoomFocus) * low * low * (3 - 2 * low));
+    const focusHeight = h * (zoomFocus + Math.max(0, 1.9 - zoomFocus) * low * low * (3 - 2 * low)) + (perspective === 'third' ? stageLift : 0);
     const focus = [p.x, p.y + humpHeight(p.x, p.z) + stepSmoothOffset + focusHeight, p.z];
     const side = perspective === 'shoulder' ? .92 * cameraScale : 0;
     const yaw = perspective === 'third' ? orbitYaw : p.a;
@@ -2581,6 +2596,9 @@ export function createStreetPlayer({
     camera,
     cameraPose,
     drag,
+    stageCamera,
+    driftView,
+    get cameraStaged() { return unstaged !== null; },
     flick,
     zoom,
     setCameraDistance,
