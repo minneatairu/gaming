@@ -3,6 +3,8 @@
 //
 // Home sits in the same space as the street, far beyond its compound walls, so Venus keeps
 // her movement, clothes and camera. Only one of the two places is ever drawn.
+import { createBangles } from './bangles.js?v=blue-signs-v1';
+
 export const HOME = { x: 600, z: 0, reach: 24 };
 const CENTRE_Z = HOME.z + 9;
 const TILE = 0.93;
@@ -19,6 +21,15 @@ export const WALKERS = [
   { kind: 'sister', color: YELLOW, pace: 0.9, turn: 6, route: [[-82, -12], [-52, -66], [6, -54], [-12, -8]] },
   { kind: 'leopard', color: YELLOW, pace: 1.08, turn: 6.25, route: [[82, -12], [52, -66], [-6, -54], [12, -8]] },
 ];
+// The other society members, talking in a loose ring a short walk from the door: [x, z] from its middle,
+// how far each looks away from that middle, and how fast she idles.
+const GATHERING = { x: HOME.x + 4.9, z: CENTRE_Z + 0.4 };
+export const MEMBERS = [
+  { spot: [-1.25, -0.35], glance: 0.25, pace: 0.92 },
+  { spot: [0.25, -1.2], glance: -0.3, pace: 1.06 },
+  { spot: [1.3, 0.3], glance: 0.2, pace: 0.86 },
+  { spot: [-0.2, 1.2], glance: -0.15, pace: 1 },
+].map(({ spot: [x, z], ...rest }) => ({ ...rest, x: GATHERING.x + x, z: GATHERING.z + z, heading: Math.atan2(-x, -z) + rest.glance }));
 const WALKER_HEIGHT = 1.9, WALKER_RADIUS = 0.72;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const ease = t => t * t * (3 - 2 * t);
@@ -46,12 +57,28 @@ export function silhouette(model, shade) {
   return () => { for (const [node, key, was] of changed) node[key] = was; };
 }
 
-/** One walker's stroll for a frame. Positions are in street metres; `venus` may be null. */
-export function strollWalker(walker, delta, walkers, venus) {
+/** A member turns to Venus when she comes near, in small steps, and back to the others when she goes. */
+export function turnMember(member, delta, venus) {
+  const near = venus ? Math.hypot(venus.x - member.x, venus.z - member.z) : Infinity;
+  member.greeting = near < (member.greeting ? 6 : 4.8);
+  const want = member.greeting ? Math.atan2(venus.x - member.x, venus.z - member.z) : member.rest;
+  const turn = Math.atan2(Math.sin(want - member.heading), Math.cos(want - member.heading));
+  // She shifts her feet only for a real turn, and stops once she faces the right way.
+  if (Math.abs(turn) > 0.35) member.turning = true;
+  else if (Math.abs(turn) < 0.04) member.turning = false;
+  if (member.turning) member.heading += clamp(turn * 2.2, -1.5, 1.5) * delta;
+  member.steps += ((member.turning ? 0.45 : 0) - member.steps) * Math.min(1, delta * 6);
+  return member;
+}
+
+/** One walker's stroll for a frame. Positions are in street metres; `venus` may be null, and `standing` is whoever to go round. */
+export function strollWalker(walker, delta, walkers, venus, standing = []) {
   const target = walker.route[walker.next];
   let dx = target[0] - walker.x, dz = target[1] - walker.z;
   const away = Math.hypot(dx, dz);
-  if (away < 0.5) { walker.next = (walker.next + 1) % walker.route.length; }
+  walker.trek = (walker.trek || 0) + delta;
+  // Someone may be standing on a corner of the route, so no corner is waited for forever.
+  if (away < 0.5 || walker.trek > 25) { walker.next = (walker.next + 1) % walker.route.length; walker.trek = 0; }
   walker.rested = Math.max(0, walker.rested - delta);
   let heading = Math.atan2(dx, dz), speed = walker.speed;
   const near = venus ? Math.hypot(venus.x - walker.x, venus.z - walker.z) : Infinity;
@@ -76,6 +103,7 @@ export function strollWalker(walker, delta, walkers, venus) {
     dx += ox / gap * push; dz += oz / gap * push;
   };
   for (const other of walkers) if (other !== walker) avoid(other.x, other.z, 3.2);
+  for (const person of standing) avoid(person.x, person.z, 2.2);
   if (venus) avoid(venus.x, venus.z, 2.2);
   walker.x += dx * delta;
   walker.z += dz * delta;
@@ -270,7 +298,7 @@ export function createHomeWorld({
   const place = new THREE.Group();
   place.visible = false;
   world.add(place);
-  let ready = null, walkers = [], mixers = [];
+  let ready = null, walkers = [], mixers = [], members = [];
   const contacts = [];
   const audio = createHomeAudio(getAudio);
   const white = new THREE.Color(0xffffff);
@@ -330,12 +358,48 @@ export function createHomeWorld({
       return { x, z, route, next: 1, heading: Math.atan2(route[1][0] - x, route[1][1] - z),
         speed: 12 * UNIT * spec.pace, pace: spec.pace, turn: spec.turn, gait: 1, watched: 0, rested: 0, model };
     });
-    ready.done = true;
+  }
+  // Her own shape at a sixteenth of the detail, which black hides, moving as she does.
+  async function loadMembers() {
+    const source = await loader.loadAsync('/episode-one/home-member.glb');
+    const clip = pattern => source.animations.find(({ name }) => pattern.test(name));
+    members = MEMBERS.map((spec, index) => {
+      const model = new THREE.Group(), body = cloneModel(source.scene);
+      body.traverse(node => { if (node.isMesh) { node.castShadow = node.receiveShadow = false; node.frustumCulled = false; } });
+      model.add(body);
+      model.position.copy(at(spec.x, 0, spec.z));
+      const bangles = createBangles({ THREE, model: body, material: shade({ isInstancedMesh: true }) });
+      if (bangles) bangles.mesh.castShadow = false;
+      body.traverse(node => { if (node.isMesh) node.material = shade(node); });
+      const mixer = new THREE.AnimationMixer(body);
+      const idle = mixer.clipAction(clip(/idle/i)).play(), walk = mixer.clipAction(clip(/walk/i)).play();
+      idle.time = index * 0.83; idle.timeScale = spec.pace;
+      place.add(model);
+      contacts.push({ model, bodyRadius: 0.34 * K, bodyHeight: 2.2 * K, state: 'standing' });
+      return { ...spec, rest: spec.heading, greeting: false, turning: false, steps: 0, model, body, mixer, idle, walk, bangles };
+    });
+    matchHeight();
+  }
+  // As tall as Venus is drawn: their skeletons are hers, so one bone's size settles it.
+  function matchHeight() {
+    const size = new THREE.Vector3(), head = root => {
+      let found = null;
+      root?.traverse(node => { if (node.isBone && /^headx$/i.test(node.name.replace(/[^a-z]/gi, ''))) found ??= node; });
+      return found?.parent ? (root.updateWorldMatrix(true, true), found.parent.getWorldScale(size).y) : 0;
+    };
+    const hers = head(getPlayer()?.visibleModel);
+    for (const { body } of members) {
+      const own = head(body);
+      if (hers && own) body.scale.multiplyScalar(hers / own);
+    }
   }
   const startLoading = () => {
     if (ready) return;
     ready = { done: false };
-    load().catch(error => { console.error('Home failed to load', error); ready.done = true; });
+    Promise.allSettled([load(), loadMembers()]).then(results => {
+      for (const { reason } of results) if (reason) console.error('Home failed to load', reason);
+      ready.done = true;
+    });
   };
 
   let inside = false, crossing = null, armed = true, open = 0;
@@ -345,15 +409,16 @@ export function createHomeWorld({
     inside = next;
     street.setAway(next ? { x: HOME.x, z: CENTRE_Z, reach: HOME.reach } : null);
     place.visible = next;
+    if (next) matchHeight();
     armed = false;
-    if (next) getPlayer().relocate({ x: HOME.x, z: HOME.z + 4.6, heading: 0 });
+    if (next) getPlayer().relocate({ x: HOME.x, z: HOME.z + 4.6, heading: 0.5 });
     else getPlayer().relocate({ x: door.x - door.side * 2.6, z: door.z, heading: -door.side * Math.PI / 2 });
     onCross(next);
   }
   function moveWalkers(delta, venus) {
     const near = new Set();
     walkers.forEach((walker, index) => {
-      strollWalker(walker, delta, walkers, venus);
+      strollWalker(walker, delta, walkers, venus, members);
       walker.model.position.copy(at(walker.x, 0, walker.z));
       walker.model.rotation.y = Math.PI - walker.heading;
       mixers[index].update(delta * walker.pace * walker.gait);
@@ -365,6 +430,14 @@ export function createHomeWorld({
         if (!closePairs.has(pair) && venus) audio.pass(Math.hypot(walker.x - venus.x, walker.z - venus.z), (walker.x - venus.x) / 10);
       }
     });
+    for (const member of members) {
+      turnMember(member, delta, venus);
+      member.model.rotation.y = Math.PI - member.heading;
+      member.walk.setEffectiveWeight(member.steps);
+      member.idle.setEffectiveWeight(1 - member.steps);
+      member.mixer.update(delta);
+      member.bangles?.update(delta, true);
+    }
     closePairs.clear();
     for (const pair of near) closePairs.add(pair);
   }
