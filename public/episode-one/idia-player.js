@@ -1,3 +1,4 @@
+import { LEAP, leapShot } from './exit-leap.js?v=exit-leap-v1';
 import { createBangles } from './bangles.js?v=blue-signs-v1';
 import { createRoofIdleDelay } from './venus-roof-balance.js?v=no-recline-v1';
 import { createRoofKnock, ROOF_DEPARTURE_DELAY } from './roof-knock.js?v=boarding-response-v1';
@@ -825,6 +826,11 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
     character.jumpPose?.restore();
     motion.gentleFalls = reducedMotion() || character.variant !== 'B' || !character.fall;
     if (motion.fallen) seatRequested = false;
+    advanceLeap(step);
+    // The leap is hers until she lands.
+    const leapingOut = Boolean(leap && leap.time < LEAP.land);
+    if (leapingOut) jumpRequested = keyboardJump = mantleRequested = seatRequested = false;
+    else if (leap && held.size) leap.time += step; // Then any key brings the player's view back sooner.
     // At home she is a leopard, which only walks.
     if (motion.cameraStaged) { jumpRequested = keyboardJump = mantleRequested = seatRequested = false; held.delete('shift'); held.delete('climb'); }
     const { player } = motion;
@@ -841,7 +847,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
       (risingToWalk || !character.jumpPose.seatSelected));
     const squatPushHold = Boolean(roofBeforeStep && preSquatPose && steering && !jumpRequested && !mantleRequested &&
       preSquatPose.blend > .55);
-    const stepHeld = seatPushHold || squatPushHold ? new Set() : held;
+    const stepHeld = seatPushHold || squatPushHold || leapingOut ? new Set() : held;
     const chairWasOccupied = Boolean(chairSeat);
     const leavingChair = chairWasOccupied && (steering || jumpRequested || mantleRequested || seatRequested || isEncircled());
     if (leavingChair) standingFromChair = chairSeat;
@@ -1330,8 +1336,40 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
       camera.position.copy(followPos);
       controls.target.copy(followTarget);
     }
+    if (leap) filmLeap(step);
     camera.lookAt(controls.target);
     camera.updateMatrixWorld();
+  }
+
+  let leap = null;
+  const GAMEPLAY_FOV = THREE.MathUtils.radToDeg(2 * Math.atan(284 / 570));
+  const leapPos = new THREE.Vector3(), leapTarget = new THREE.Vector3();
+  /** Brings her out of a gate at (x, z), which opens the way `heading` points, in one leap. */
+  function leapFrom({ x, z, heading }) {
+    relocate({ x: x + Math.sin(heading) * LEAP.from, z: z + Math.cos(heading) * LEAP.from, heading });
+    // The shot is taken from up the street, so that is where her own view waits.
+    motion.setOrbitYaw(heading - Math.PI / 2 - 0.1);
+    leap = { x, z, heading, time: -LEAP.wait, gone: false };
+  }
+  function advanceLeap(step) {
+    if (!leap) return;
+    leap.time += step;
+    if (leap.time >= 0 && !leap.gone) { leap.gone = true; motion.launch(LEAP.rise, LEAP.speed, LEAP.land + 0.05); }
+  }
+  function filmLeap(step) {
+    const { x, z, heading, time } = leap, shot = leapShot(time), dx = Math.sin(heading), dz = Math.cos(heading), { player } = motion;
+    const put = (to, px, py, pz) => to.set(px * street.scale, groundLevel + py * street.scale, (street.entranceZ - pz) * street.scale);
+    put(leapTarget, player.x, motion.displayFootHeight() * 0.75 + character.height / street.scale * 0.9, player.z);
+    put(leapPos, x + dx * shot.out + dz * shot.aside, shot.up, z + dz * shot.out - dx * shot.aside);
+    // Should something pass between them, it is filmed from nearer.
+    const clear = street.cinematicCamera?.(leapTarget, leapPos);
+    leap.near = Math.min(typeof clear === 'number' ? Math.max(0.3, clear) : 1, (leap.near ?? 1) + step * 0.8);
+    if (leap.near < 1) leapPos.lerpVectors(leapTarget, leapPos, leap.near);
+    camera.position.lerp(leapPos, shot.share);
+    controls.target.lerp(leapTarget, shot.share);
+    camera.fov += (GAMEPLAY_FOV + shot.wide - camera.fov) * shot.share;
+    camera.updateProjectionMatrix();
+    if (time >= LEAP.end) leap = null;
   }
 
   function getGameplayCameraPose() {
@@ -1360,7 +1398,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
   }
 
   function relocate({ x, z, heading }) {
-    chairSeat = standingFromChair = null;
+    chairSeat = standingFromChair = leap = null;
     clearInput();
     resetGumZoom();
     resetLevitation();
@@ -1593,6 +1631,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
   return {
     clearProcessionPose,
     setCameraDistance: motion.setCameraDistance,
+    leapFrom, get leaping() { return leap !== null; },
     stageCamera: motion.stageCamera, driftCamera: motion.driftView,
     start, stop, update, switchPlayer, preparePlayer, relocate, poseForCinematic, poseForBriefingMotorcycle, clearBriefingRidePose, clearInput, followCamera, getGameplayCameraPose, prepareBriefingHandoffCamera, facePosition, triggerJump, completeEntranceCamera,
     get footprint() { return character?.footprint; },
