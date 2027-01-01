@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, statSync } from 'node:fs';
 import { bendCorners, doorLine, exitLetters } from '../public/episode-one/exit-sign.js';
-import { GUARDS, HOME, HOME_VIEW, MEMBERS, circleSpeed, hoopLift, WALKERS, corner, entersDoor, patrol, shoulder, silhouette, turnMember } from '../public/episode-one/home-world.js';
+import { GUARDS, HOME, HOME_VIEW, MEMBERS, circleSpeed, hoopLift, WALKERS, corner, createHomeAudio, entersDoor, passLevel, patrol, shoulder, silhouette, turnMember } from '../public/episode-one/home-world.js';
 
 const cast = () => WALKERS.map(spec => {
   const route = spec.route.map(corner), [[x, z], [nx, nz]] = route;
@@ -262,4 +262,30 @@ test("the guards' glasses turn with the head, as the face behind them does", () 
   const { bufferView, byteOffset = 0, count } = accessors[JOINTS_0], view = bufferViews[bufferView];
   const head = skins[glasses.skin].joints.findIndex(joint => nodes[joint].name === 'Head');
   for (let i = 0; i < count; i++) assert.equal(data[28 + length + (view.byteOffset ?? 0) + byteOffset + i * view.byteStride], head);
+});
+
+test('two leopards passing close are heard across home, one rumble at a time', async t => {
+  assert.ok(passLevel(0) <= 0.3 && passLevel(12) > 0.2, 'hardly softer from afar');
+  const played = [], real = globalThis.fetch;
+  t.after(() => { globalThis.fetch = real; });
+  globalThis.fetch = async url => ({ ok: true, arrayBuffer: async () => url });
+  const param = () => ({ value: 0, setTargetAtTime() {}, setValueAtTime() {}, linearRampToValueAtTime() {} });
+  const node = over => ({ connect: to => to, disconnect() {}, gain: param(), frequency: param(), pan: param(), ...over });
+  const context = {
+    state: 'running', currentTime: 10, decodeAudioData: async url => ({ duration: 4, url }),
+    createGain: () => node(), createBiquadFilter: () => node(), createStereoPanner: () => node(),
+    createBufferSource: () => node({ start() { played.push(this); }, stop(at) { this.ends = at; } }),
+  };
+  const audio = createHomeAudio(() => ({ context, output: node(), level: 0.65, enabled: true }));
+  assert.equal(audio.pass(9, 0), false, 'nothing before it has loaded');
+  audio.load();
+  for (let i = 0; i < 3; i++) { audio.update(1, true); await new Promise(resolve => setImmediate(resolve)); }
+  const rumbles = () => played.filter(({ buffer }) => /turn/.test(buffer.url));
+  assert.equal(audio.pass(9, 0.2), true);
+  context.currentTime += 0.5;
+  assert.equal(audio.pass(3, 0), false, 'not twice in a moment');
+  context.currentTime += 1;
+  assert.equal(audio.pass(11, 0), true);
+  assert.equal(rumbles().length, 2);
+  assert.ok(rumbles()[0].ends < context.currentTime + 0.5, 'the last one gives way');
 });

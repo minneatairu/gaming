@@ -194,9 +194,14 @@ void main() {
   gl_FragColor = vec4(vec3(1.0, 0.985, 0.96) * beam * pow(1.0 - out_, 1.6) * strength, 1.0);
 }`;
 
+const CLOSE = 16 * UNIT; // How near two patrollers pass for it to be heard.
+/** How loud the rumble is of two patrollers passing each other `distance` metres from Venus. */
+export const passLevel = distance => 0.3 / (1 + (distance / 22) ** 2);
+
 /** The sound of home: its open-air bed, and a low rumble when two walkers pass close. */
-function createHomeAudio(getAudio) {
+export function createHomeAudio(getAudio) {
   let files = null, buffers = null, bed = null, next = 0;
+  let rumble = null;
   const voices = new Set();
   const load = () => {
     files ??= Promise.all(['/episode-one/home-air.mp3', '/episode-one/home-turn.mp3'].map(async url => {
@@ -221,7 +226,7 @@ function createHomeAudio(getAudio) {
     gain.gain.setTargetAtTime(0, context.currentTime, seconds / 3);
     for (const voice of voices) { try { voice.stop(context.currentTime + seconds); } catch { /* Already ended. */ } }
     voices.clear();
-    bed = null;
+    bed = rumble = null;
   }
   return {
     load, stop,
@@ -257,18 +262,25 @@ function createHomeAudio(getAudio) {
       bed.gain.gain.setTargetAtTime(level * near * 2, context.currentTime, 0.25);
       bed.filter.frequency.setTargetAtTime(inside ? 16000 : 700, context.currentTime, 0.2);
     },
+    // As in Calabar it carries across the whole of home, only a little softer from afar. A new one takes
+    // over from the last, and never within a moment of it. Returns whether it was heard.
     pass(distance, side) {
       const { context, output, level, enabled } = getAudio();
-      if (!enabled || !buffers?.ready || !bed || context.state !== 'running') return;
+      if (!enabled || !buffers?.ready || !bed || context.state !== 'running') return false;
+      const now = context.currentTime;
+      if (rumble && now - rumble.since < 0.9) return false;
+      if (rumble) { rumble.gain.gain.setTargetAtTime(0, now, 0.05); rumble.source.stop(now + 0.3); }
       const source = context.createBufferSource(), gain = context.createGain(), pan = context.createStereoPanner?.();
       source.buffer = buffers.turn;
-      gain.gain.value = level * 0.16 / (1 + (distance / 6) ** 2);
+      gain.gain.value = level * passLevel(distance);
+      rumble = { source, gain, since: now };
       source.connect(gain);
       if (pan) { pan.pan.value = clamp(side, -0.7, 0.7); gain.connect(pan).connect(output); }
       else gain.connect(output);
       source.start();
       voices.add(source);
       source.onended = () => { voices.delete(source); gain.disconnect(); pan?.disconnect(); };
+      return true;
     },
   };
 }
@@ -642,7 +654,7 @@ export function createHomeWorld({
       mixers[index].update(advance);
       for (let other = 0; other < index; other++) {
         const gap = Math.hypot(walkers[other].x - walker.x, walkers[other].z - walker.z);
-        if (gap > 3) continue;
+        if (gap > CLOSE) continue;
         const pair = `${other}:${index}`;
         near.add(pair);
         if (!closePairs.has(pair)) audio.pass(Math.hypot(walker.x - venus.x, walker.z - venus.z), sideOf(walker.model.position));
