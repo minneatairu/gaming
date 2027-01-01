@@ -1280,7 +1280,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
   function followCamera(step) {
     syncMotionHeight();
     const view = motion.camera(step);
-    const fov = THREE.MathUtils.radToDeg(2 * Math.atan(284 / (motion.perspective === 'third' ? 570 : 650))) + 35 * (view.tight ?? 0);
+    const fov = (view.lens ?? THREE.MathUtils.radToDeg(2 * Math.atan(284 / (motion.perspective === 'third' ? 570 : 650)))) + 35 * (view.tight ?? 0);
     if (camera.fov !== fov) {
       camera.fov = fov;
       camera.updateProjectionMatrix();
@@ -1366,7 +1366,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
     const view = typeof motion.cameraPose === 'function'
       ? motion.cameraPose([], scaledHeight)
       : motion.camera(0);
-    const fov = THREE.MathUtils.radToDeg(2 * Math.atan(284 / (motion.perspective === 'third' ? 570 : 650))) + 35 * (view.tight ?? 0);
+    const fov = (view.lens ?? THREE.MathUtils.radToDeg(2 * Math.atan(284 / (motion.perspective === 'third' ? 570 : 650)))) + 35 * (view.tight ?? 0);
     const position = new THREE.Vector3(
       view.x * street.scale,
       groundLevel + view.y * street.scale,
@@ -1621,7 +1621,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
     clearProcessionPose,
     setCameraDistance: motion.setCameraDistance,
     leapFrom, get leaping() { return leap !== null; },
-    stageCamera: motion.stageCamera, driftCamera: motion.driftView,
+    stageCamera: motion.stageCamera, shove: motion.shove, driftCamera: motion.driftView,
     start, stop, update, switchPlayer, preparePlayer, relocate, poseForCinematic, poseForBriefingMotorcycle, clearBriefingRidePose, clearInput, followCamera, getGameplayCameraPose, prepareBriefingHandoffCamera, facePosition, triggerJump, completeEntranceCamera,
     get footprint() { return character?.footprint; },
     get variant() { return character?.variant; },

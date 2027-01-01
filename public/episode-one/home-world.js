@@ -12,24 +12,27 @@ import { createGaze, createHeadTurn, LEOPARD_SHARES } from './home-gaze.js?v=hom
 
 export const HOME = { x: 600, z: 0, reach: 24 };
 const CENTRE_Z = HOME.z + 9;
-const TILE = 0.93;
+const TILE = 1.395; // Half as large again as Calabar's, whose camera stood further off.
 // Calabar's own white haze, which thickens with the square of distance, for each street metre.
 const HAZE = 0.018 / 0.15;
-// Its camera too: off the grid of the floor, low, and circling once a minute. It stands as far
-// from Venus as it did on the street, so she is the same size in both, and a little higher to show her hair.
-export const HOME_VIEW = { yaw: Math.atan2(18, 43), elevation: 0.12, lift: 0.42 };
-const CLEAR_VIEW = 0.6; // The most haze there may be between the camera and Venus, as the haze thickens: it thins as she zooms out.
+// Its camera too: off the grid of the floor, circling once a minute, through its own lens and tilted
+// down as it was, so the floor opens out ahead. Its lens is longer than Calabar's, so that it can stand
+// well back, with room for the leopards to pass before it, while Venus is the same size as on the street.
+export const HOME_VIEW = { yaw: -Math.atan2(18, 43), elevation: Math.atan2(11.25, 46.6), lift: 0.1, lens: 36 };
+const CLEAR_VIEW = 0.8; // The most haze there may be between the camera and Venus, as the haze thickens: it thins as she zooms out.
 const HANDS_OFF = 5; // Seconds after the player last moved the view before it circles again.
 const CIRCLE = Math.PI * 2 / 60;
 /** How fast the view circles: easing in while she stands, and giving way as soon as she walks. */
 export const circleSpeed = (now, moving, delta) => now + ((moving ? 0 : 1) - now) * (1 - Math.exp(-delta * (moving ? 6 : 0.9)));
 const NEAR_DOOR = 18; // Metres from the door at which home starts to load.
-// Calabar's own patrol routes, in its units; one unit is 15 cm here.
+// Calabar's nine patrols, in its units; one unit is 15 cm here. Yellow ones shoulder her out of their way.
 const UNIT = 0.15;
 const BLACK = 0x000000, YELLOW = 0xffff00;
 export const WALKERS = [
   { color: BLACK, pace: 0.85, turn: 6, route: [[-70, -62], [70, -62], [70, 14], [-70, 14]] },
+  { color: BLACK, pace: 1.1, turn: 7, route: [[-62, 8], [0, -58], [62, 8], [0, 28]] },
   { color: BLACK, pace: 0.95, turn: 5.5, route: [[-78, -28], [-35, -64], [35, -64], [78, -28], [35, 18], [-35, 18]] },
+  { color: BLACK, pace: 0.75, turn: 5, route: [[78, 18], [48, -50], [-6, -68], [-78, -18], [-34, 26]] },
   { color: BLACK, pace: 1.05, turn: 7, route: [[-76, -54], [-8, 24], [76, -54], [18, -68]] },
   { color: BLACK, pace: 0.88, turn: 6, route: [[64, -68], [80, 2], [18, 30], [-62, 2], [-50, -60]] },
   { color: YELLOW, pace: 0.98, turn: 6.5, route: [[-42, -44], [0, -18], [42, -44], [0, -70]] },
@@ -37,22 +40,23 @@ export const WALKERS = [
   { color: YELLOW, pace: 1.08, turn: 6.25, route: [[82, -12], [52, -66], [-6, -54], [12, -8]] },
 ];
 const ARRIVAL = 6.6; // Metres from the way out to where she steps in.
-/** A place `ahead` of her as she steps in, and `aside` to her right. */
-function before(ahead, aside) {
-  const { yaw } = HOME_VIEW, s = Math.sin(yaw), c = Math.cos(yaw);
-  return { x: HOME.x + ahead * s + aside * c, z: HOME.z + ARRIVAL + ahead * c - aside * s };
-}
-// The other society members, leopards too, talking in a loose ring beyond the guards: [x, z] from its middle,
-// how far each looks away from that middle, and how fast she idles.
-const GATHERING = before(6.8, 5.2);
+const LENS = [18, 33]; // Where Calabar's camera stood among the routes, and ours stands as she steps in.
+const LENS_BACK = 4.72; // Metres from her to the camera, over the ground.
+/** A corner of a route, in street metres. Calabar's z runs the other way from the street's. */
+export const corner = ([x, z]) => [
+  HOME.x - LENS_BACK * Math.sin(HOME_VIEW.yaw) + (x - LENS[0]) * UNIT,
+  HOME.z + ARRIVAL - LENS_BACK * Math.cos(HOME_VIEW.yaw) - (z - LENS[1]) * UNIT,
+];
+// The other society members, leopards too, in an earring and silver glasses. Two stroll right round Venus and two
+// beyond her, in the same units, and all go round her wherever she stands.
 export const MEMBERS = [
-  { spot: [-1.95, -0.5], glance: 0.25, pace: 0.92 },
-  { spot: [0.4, -1.95], glance: -0.3, pace: 1.06 },
-  { spot: [2, 0.45], glance: 0.2, pace: 0.86 },
-  { spot: [-0.35, 1.95], glance: -0.15, pace: 1 },
-].map(({ spot: [x, z], ...rest }) => ({ ...rest, room: 2.9, x: GATHERING.x + x, z: GATHERING.z + z, heading: Math.atan2(-x, -z) + rest.glance }));
-// Calabar's two standing guards, ahead of her on either side as she steps in, and turned to meet her.
-export const GUARDS = [-1, 1].map(side => ({ room: 2.6, ...before(3.6, side * 2.15), heading: HOME_VIEW.yaw + Math.PI + side * 0.3 }));
+  { pace: 0.8, turn: 5, route: [[-26, -6], [6, -16], [34, 2], [6, 23]] },
+  { pace: 0.92, turn: 5.5, route: [[32, 8], [14, -26], [-24, -4], [-12, -32]] },
+  { pace: 0.74, turn: 4.5, route: [[44, -22], [-10, -38], [-34, 10], [-14, -12], [24, -11]] },
+  { pace: 0.86, turn: 5, route: [[-40, -24], [24, -12], [40, 24], [-12, 24]] },
+];
+const SHOVE = 8.5 * UNIT, STANDING_ROOM = 1.15;
+const LEAD = 8; // Seconds the patrols have been walking when she steps in, so the first soon passes the lens.
 const STRIDE = 12 * UNIT; // Metres a second a leopard covers at its clip's own pace.
 const WALKER_HEIGHT = 1.9, WALKER_RADIUS = 0.72;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -90,59 +94,47 @@ export function silhouette(model, shade) {
   return () => { for (const [node, key, was] of changed) node[key] = was; };
 }
 
-/** A member turns to Venus when she comes near, in small steps, and back to the others when she goes. */
-export function turnMember(member, delta, venus) {
-  const near = venus ? Math.hypot(venus.x - member.x, venus.z - member.z) : Infinity;
-  member.greeting = near < (member.greeting ? 6 : 4.8);
-  const want = member.greeting ? Math.atan2(venus.x - member.x, venus.z - member.z) : member.rest;
-  const turn = Math.atan2(Math.sin(want - member.heading), Math.cos(want - member.heading));
-  // She shifts her feet only for a real turn, and stops once she faces the right way.
-  if (Math.abs(turn) > 0.35) member.turning = true;
-  else if (Math.abs(turn) < 0.04) member.turning = false;
-  if (member.turning) member.heading += clamp(turn * 2.2, -1.5, 1.5) * delta;
-  member.steps += ((member.turning ? 0.45 : 0) - member.steps) * Math.min(1, delta * 6);
-  return member;
+/**
+ * One patroller's frame, as Calabar moves them: straight from corner to corner at her own pace, yielding to
+ * nobody, neither Venus nor each other nor the camera, so they stride right past the lens. Only whoever
+ * is in `standing` is gone round. Positions are in street metres.
+ */
+export function patrol(walker, delta, standing = []) {
+  const [toX, toZ] = walker.route[walker.next], dx = toX - walker.x, dz = toZ - walker.z;
+  const away = Math.hypot(dx, dz), travel = walker.speed * delta, fromX = walker.x, fromZ = walker.z;
+  if (away <= Math.max(travel, 0.015)) {
+    walker.x = toX; walker.z = toZ;
+    walker.next = (walker.next + 1) % walker.route.length;
+  } else {
+    walker.x += dx / away * travel;
+    walker.z += dz / away * travel;
+  }
+  for (const { x, z } of standing) {
+    const ox = walker.x - x, oz = walker.z - z, gap = Math.hypot(ox, oz);
+    if (gap >= STANDING_ROOM) continue;
+    // A corner she stands on counts as reached.
+    if (Math.hypot(toX - x, toZ - z) < STANDING_ROOM) walker.next = (walker.route.findIndex(([cx, cz]) => cx === toX && cz === toZ) + 1) % walker.route.length;
+    // Round the side she is already on, and never stuck behind anyone.
+    const angle = gap > 1e-4 ? Math.atan2(ox, oz) : walker.heading + Math.PI, side = Math.sin(walker.heading - angle) < 0 ? -1 : 1;
+    const along = angle + side * travel / STANDING_ROOM;
+    walker.x = x + Math.sin(along) * STANDING_ROOM;
+    walker.z = z + Math.cos(along) * STANDING_ROOM;
+  }
+  const wentX = walker.x - fromX, wentZ = walker.z - fromZ;
+  if (Math.hypot(wentX, wentZ) > 1e-4) {
+    const heading = Math.atan2(wentX, wentZ), most = walker.turn * delta;
+    walker.heading += clamp(Math.atan2(Math.sin(heading - walker.heading), Math.cos(heading - walker.heading)), -most, most);
+  }
+  return walker;
 }
 
-/** One walker's stroll for a frame. Positions are in street metres; `venus` may be null, and `standing` is whoever to go round. */
-export function strollWalker(walker, delta, walkers, venus, standing = []) {
-  const target = walker.route[walker.next];
-  let dx = target[0] - walker.x, dz = target[1] - walker.z;
-  const away = Math.hypot(dx, dz);
-  walker.trek = (walker.trek || 0) + delta;
-  // Someone may be standing on a corner of the route, so no corner is waited for forever.
-  if (away < 0.5 || walker.trek > 25) { walker.next = (walker.next + 1) % walker.route.length; walker.trek = 0; }
-  walker.rested = Math.max(0, walker.rested - delta);
-  let heading = Math.atan2(dx, dz), speed = walker.speed;
-  const near = venus ? Math.hypot(venus.x - walker.x, venus.z - walker.z) : Infinity;
-  // They stop and look at her for a while, then wander on around her.
-  // Never in front of the camera, though: there they just walk on.
-  const inTheWay = standing.some(place => place.view && Math.hypot(place.x - walker.x, place.z - walker.z) < place.room);
-  if (near < 3 && !walker.rested && !inTheWay) {
-    walker.watched += delta;
-    heading = Math.atan2(venus.x - walker.x, venus.z - walker.z);
-    speed = 0;
-    if (walker.watched > 5) { walker.watched = 0; walker.rested = 9; }
-  } else if (near > 4) walker.watched = 0;
-  const turn = Math.atan2(Math.sin(heading - walker.heading), Math.cos(heading - walker.heading));
-  const most = (speed ? walker.turn * 0.45 : 1.8) * delta;
-  walker.heading += clamp(turn, -most, most);
-  walker.gait += ((speed ? 1 : 0) - walker.gait) * Math.min(1, delta * 6);
-  if (!speed) return walker;
-  dx = Math.sin(walker.heading) * speed;
-  dz = Math.cos(walker.heading) * speed;
-  const avoid = (x, z, room) => {
-    const ox = walker.x - x, oz = walker.z - z, gap = Math.hypot(ox, oz);
-    if (gap >= room || gap < 1e-4) return;
-    const push = (room - gap) / room * 5;
-    dx += ox / gap * push; dz += oz / gap * push;
-  };
-  for (const other of walkers) if (other !== walker) avoid(other.x, other.z, 3.2);
-  for (const person of standing) avoid(person.x, person.z, person.room ?? 2.2);
-  if (venus) avoid(venus.x, venus.z, 2.2);
-  walker.x += dx * delta;
-  walker.z += dz * delta;
-  return walker;
+/** How far a patroller who shoulders past `venus` moves her, or null. Only the yellow ones do. */
+export function shoulder(walker, venus) {
+  if (!walker.shoves) return null;
+  const dx = venus.x - walker.x, dz = venus.z - walker.z, gap = Math.hypot(dx, dz);
+  if (gap >= SHOVE) return null;
+  const nx = gap > 1e-3 ? dx / gap : Math.sin(walker.heading), nz = gap > 1e-3 ? dz / gap : Math.cos(walker.heading);
+  return { x: nx * (SHOVE - gap), z: nz * (SHOVE - gap) };
 }
 
 // Home's checkerboard. `cell` counts squares. Averaged over each pixel's own footprint, so the squares
@@ -180,9 +172,14 @@ void main() {
   gl_FragColor = vec4(vec3(1.0, 0.985, 0.96) * beam * pow(1.0 - out_, 1.6) * strength, 1.0);
 }`;
 
+const CLOSE = 16 * UNIT; // How near two patrollers pass for it to be heard.
+/** How loud the rumble is of two patrollers passing each other `distance` metres from Venus. */
+export const passLevel = distance => 0.3 / (1 + (distance / 22) ** 2);
+
 /** The sound of home: its open-air bed, and a low rumble when two walkers pass close. */
-function createHomeAudio(getAudio) {
+export function createHomeAudio(getAudio) {
   let files = null, buffers = null, bed = null, next = 0;
+  let rumble = null;
   const voices = new Set();
   const load = () => {
     files ??= Promise.all(['/episode-one/home-air.mp3', '/episode-one/home-turn.mp3'].map(async url => {
@@ -207,7 +204,7 @@ function createHomeAudio(getAudio) {
     gain.gain.setTargetAtTime(0, context.currentTime, seconds / 3);
     for (const voice of voices) { try { voice.stop(context.currentTime + seconds); } catch { /* Already ended. */ } }
     voices.clear();
-    bed = null;
+    bed = rumble = null;
   }
   return {
     load, stop,
@@ -243,18 +240,25 @@ function createHomeAudio(getAudio) {
       bed.gain.gain.setTargetAtTime(level * near * 2, context.currentTime, 0.25);
       bed.filter.frequency.setTargetAtTime(inside ? 16000 : 700, context.currentTime, 0.2);
     },
+    // As in Calabar it carries across the whole of home, only a little softer from afar. A new one takes
+    // over from the last, and never within a moment of it. Returns whether it was heard.
     pass(distance, side) {
       const { context, output, level, enabled } = getAudio();
-      if (!enabled || !buffers?.ready || !bed || context.state !== 'running') return;
+      if (!enabled || !buffers?.ready || !bed || context.state !== 'running') return false;
+      const now = context.currentTime;
+      if (rumble && now - rumble.since < 0.9) return false;
+      if (rumble) { rumble.gain.gain.setTargetAtTime(0, now, 0.05); rumble.source.stop(now + 0.3); }
       const source = context.createBufferSource(), gain = context.createGain(), pan = context.createStereoPanner?.();
       source.buffer = buffers.turn;
-      gain.gain.value = level * 0.16 / (1 + (distance / 6) ** 2);
+      gain.gain.value = level * passLevel(distance);
+      rumble = { source, gain, since: now };
       source.connect(gain);
       if (pan) { pan.pan.value = clamp(side, -0.7, 0.7); gain.connect(pan).connect(output); }
       else gain.connect(output);
       source.start();
       voices.add(source);
       source.onended = () => { voices.delete(source); gain.disconnect(); pan?.disconnect(); };
+      return true;
     },
   };
 }
@@ -314,7 +318,7 @@ export function createHomeWorld({
   const place = new THREE.Group();
   place.visible = false;
   world.add(place);
-  let ready = null, leopard = null, herself = null, walkers = [], mixers = [], members = [], guards = [], groundShade = null, exit = null;
+  let ready = null, leopard = null, herself = null, walkers = [], mixers = [], members = [], groundShade = null, exit = null;
   const contacts = [];
   const audio = createHomeAudio(getAudio);
   const sounds = createHomeSounds(getAudio);
@@ -381,12 +385,12 @@ export function createHomeWorld({
       model.add(shadow);
       place.add(model);
       mixers.push(mixer);
-      // Calabar's z runs the other way from the street's.
-      const route = spec.route.map(([x, z]) => [HOME.x + x * UNIT, CENTRE_Z + 1 - (z + 20) * UNIT]);
+      const route = spec.route.map(corner), shoves = spec.color === YELLOW;
       const [x, z] = route[0];
-      contacts.push({ model, bodyRadius: WALKER_RADIUS * K, bodyHeight: WALKER_HEIGHT * K, state: 'walking' });
+      // The black ones are only shapes to her, as they were in Calabar: they pass through one another.
+      if (shoves) contacts.push({ model, bodyRadius: WALKER_RADIUS * K, bodyHeight: WALKER_HEIGHT * K, state: 'walking' });
       return { x, z, route, next: 1, heading: Math.atan2(route[1][0] - x, route[1][1] - z),
-        speed: STRIDE * spec.pace, pace: spec.pace, turn: spec.turn, gait: 1, watched: 0, rested: 0, model, gaitClip };
+        speed: STRIDE * spec.pace, pace: spec.pace, turn: spec.turn, shoves, model, gaitClip };
     });
   }
   // Everything worth looking at, and how much it draws each of them. `who` does not look at herself.
@@ -394,17 +398,20 @@ export function createHomeWorld({
   function gatherSights() {
     seeable = [];
     const add = (id, at, pull) => seeable.push({ id, at, pull });
-    if (herself) add('venus', herself.face.head.getWorldPosition(new THREE.Vector3()), { venus: 0, member: 2.6, guard: 5 });
-    members.forEach((member, index) => add(`member${index}`, member.face.head.getWorldPosition(new THREE.Vector3()), { venus: 1, member: 1.1, guard: 0.5 }));
-    guards.forEach((guard, index) => add(`guard${index}`, guard.face.head.getWorldPosition(new THREE.Vector3()), { venus: 1.4, member: 0.4, guard: 0.3 }));
-    walkers.forEach((walker, index) => add(`walker${index}`, walker.model.position.clone().setY(walker.model.position.y + 1.2 * K), { venus: 1.5, member: 1, guard: 0.8 }));
+    if (herself) add('venus', herself.face.head.getWorldPosition(new THREE.Vector3()), { venus: 0, member: 2.6 });
+    members.forEach((member, index) => add(`member${index}`, member.face.head.getWorldPosition(new THREE.Vector3()), { venus: 1, member: 1.1 }));
+    walkers.forEach((walker, index) => add(`walker${index}`, walker.model.position.clone().setY(walker.model.position.y + 1.2 * K), { venus: 1.5, member: 1 }));
   }
   const sights = who => seeable.filter(({ id }) => id !== who).map(({ id, at, pull }) => ({ id, at, pull: pull[who.replace(/\d+$/, '')] }));
 
-  // A standing leopard. The walk is its own; the guards' stillness fits it, as their bones have the same names.
-  function createLeopard(stand, { hoops, size = 0.34, whole = false, ...gaze }) {
-    const model = new THREE.Group(), body = cloneModel(leopard.scene), black = new THREE.MeshBasicMaterial({ color: BLACK, toneMapped: false });
-    body.traverse(node => { if (node.isMesh) { node.material = black; node.castShadow = node.receiveShadow = node.frustumCulled = false; } });
+  // A leopard who looks about her, still or walking. Both shapes share the walk and the stillness, as their bones have the same names.
+  function createLeopard(stand, { shape = leopard, hoops, size = 0.34, whole = false, ...gaze }) {
+    const model = new THREE.Group(), body = cloneModel(shape.scene), black = new THREE.MeshBasicMaterial({ color: BLACK, toneMapped: false });
+    body.traverse(node => {
+      if (!node.isMesh) return;
+      node.material = /shades/i.test(node.name) ? shield() : black;
+      node.castShadow = node.receiveShadow = node.frustumCulled = false;
+    });
     model.add(body);
     const mixer = new THREE.AnimationMixer(body);
     const walk = mixer.clipAction(leopard.animations[0]).play();
@@ -465,10 +472,9 @@ export function createHomeWorld({
     }
   }
   async function loadEveryone() {
-    const [guardSource, earringSource] = await Promise.all([loader.loadAsync('/episode-one/home-guard.glb?v=round-v6'),
+    const [guardSource, earringSource] = await Promise.all([loader.loadAsync('/episode-one/home-guard.glb?v=visor-v7'),
       loader.loadAsync('/episode-one/home-earring.glb?v=cupid-hoops-v1'), load()]);
     earrings = earringSource.scene;
-    placeGuards(guardSource);
     const still = guardSource.animations[0], own = new Set();
     leopard.scene.traverse(({ name }) => own.add(name));
     // The heights of their hips are their own.
@@ -478,72 +484,33 @@ export function createHomeWorld({
     }));
     herself = { ...createLeopard(stand, { hoops: [-1, 1], size: 0.56, whole: true, reach: 0.9, up: 0.4, down: 0.35 }), pace: 0, was: null };
     herself.model.visible = false;
-    // Each member wears one, smaller and of fewer pieces.
+    // Each member wears one earring, smaller and of fewer pieces, and glasses.
     members = MEMBERS.map((spec, index) => {
-      const made = createLeopard(stand, { hoops: [index % 2 ? 1 : -1], reach: 0.9, pace: 0.7 + index * 0.06 });
-      made.idle.time = index * 1.3; made.idle.timeScale = spec.pace;
-      made.model.position.copy(at(spec.x, 0, spec.z));
-      contacts.push({ model: made.model, bodyRadius: WALKER_RADIUS * K, bodyHeight: WALKER_HEIGHT * K, state: 'standing' });
-      return { ...spec, ...made, rest: spec.heading, greeting: false, turning: false, steps: 0 };
+      const made = createLeopard(stand, { shape: guardSource, hoops: [index % 2 ? 1 : -1], reach: 0.9, pace: 0.7 + index * 0.06 });
+      made.walk.time = index * 0.31;
+      contacts.push({ model: made.model, bodyRadius: WALKER_RADIUS * K, bodyHeight: WALKER_HEIGHT * K, state: 'walking' });
+      const route = spec.route.map(corner);
+      return { ...made, pace: spec.pace, turn: spec.turn, speed: STRIDE * spec.pace, route };
     });
   }
-  // Black like everyone here, but for their mirrored glasses, in the silver of the earrings.
-  function placeGuards(guardSource) {
-    const black = new THREE.MeshBasicMaterial({ color: BLACK, toneMapped: false });
-    const mirror = jewel.clone();
+  // The members' mirrored glasses, in the silver of the earrings.
+  let mirror = null;
+  function shield() {
+    if (mirror) return mirror;
+    mirror = jewel.clone();
     mirror.roughness = 0.1;
     // All round them is white, which a plain mirror would only repeat. As chrome does, theirs holds a horizon:
     // pale sky deepening upward, and dark floor below. It bows across the shield and slides with the view.
     mirror.onBeforeCompile = shader => {
       shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vShield;')
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvShield = vec2(position.x, position.y / 0.27);');
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvShield = vec2(position.x, (position.y - 0.06) / 0.3);');
       shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vShield;')
         .replace('#include <opaque_fragment>', `float above = vShield.y + 0.3 - vShield.x * vShield.x * 0.35 + normal.x * 0.35;
-  float sky = mix(1.0, 0.42, smoothstep(0.0, 1.3, above)), ground = mix(0.1, 0.6, smoothstep(0.0, 0.9, -above));
+  float sky = mix(1.0, 0.7, smoothstep(0.0, 1.3, above)), ground = mix(0.4, 0.85, smoothstep(0.0, 0.9, -above));
   outgoingLight *= mix(ground, sky, smoothstep(-0.05, 0.05, above));
   #include <opaque_fragment>`);
     };
-    guards = GUARDS.map((spec, index) => {
-      const model = new THREE.Group(), body = cloneModel(guardSource.scene);
-      body.traverse(node => {
-        if (!node.isMesh) return;
-        node.material = /shades/i.test(node.name) ? mirror : black;
-        node.castShadow = node.receiveShadow = node.frustumCulled = false;
-      });
-      model.add(body);
-      const mixer = new THREE.AnimationMixer(body);
-      mixer.clipAction(guardSource.animations[0]).play();
-      mixer.update(index * 2.6); // So they never breathe as one.
-      model.updateMatrixWorld(true);
-      const bounds = new THREE.Box3().setFromObject(body, true), size = WALKER_HEIGHT * K / (bounds.max.y - bounds.min.y);
-      body.scale.multiplyScalar(size);
-      body.position.y -= bounds.min.y * size;
-      model.position.copy(at(spec.x, 0, spec.z));
-      model.rotation.y = Math.PI - spec.heading;
-      if (groundShade) {
-        const shadow = groundShade.clone();
-        shadow.scale.set(0.75 * K, 1.25 * K, 1);
-        shadow.position.y = 0.025 * K;
-        model.add(shadow);
-      }
-      place.add(model);
-      contacts.push({ model, bodyRadius: WALKER_RADIUS * K, bodyHeight: WALKER_HEIGHT * K, state: 'standing' });
-      return { ...spec, model, mixer, face: createHeadTurn(THREE, model, LEOPARD_SHARES), gaze: createGaze({ reach: 0.9, up: 0.35, down: 0.35, pace: 0.6 }) };
-    });
-  }
-  // They hold their posts, and only their heads follow whoever passes.
-  function moveGuard(guard, index, delta) {
-    const { model, mixer, face, gaze } = guard;
-    face.restore();
-    mixer.update(delta);
-    model.updateMatrixWorld(true);
-    gaze.update(delta, sights(`guard${index}`).map(({ id, at, pull }) => {
-      const to = face.toward(at);
-      return { id, pull, yaw: to.yaw, pitch: to.pitch, away: to.away / K };
-    }));
-    face.apply(gaze.yaw, gaze.pitch);
-    // Never a wall of black across the view when the camera backs into one.
-    model.visible = !eye || Math.hypot(eye.position.x - model.position.x, eye.position.z - model.position.z) > 1.5 * K;
+    return mirror;
   }
   const startLoading = () => {
     if (ready) return;
@@ -577,12 +544,14 @@ export function createHomeWorld({
     toward.copy(position).sub(eye.position);
     return toward.dot(right) / (toward.length() || 1);
   }
-  function moveMember(member, delta, venus) {
+  function moveMember(member, index, delta, venus, heard) {
     const { model } = member;
-    turnMember(member, delta, venus);
+    patrol(member, delta, [venus]);
     model.position.copy(at(member.x, 0, member.z));
     model.rotation.y = Math.PI - member.heading;
-    look(member, `member${members.indexOf(member)}`, delta, member.steps, 1);
+    if (heard && footfalls?.(member.walk.time, delta * member.pace))
+      sounds.paw(Math.hypot(member.x - venus.x, member.z - venus.z), sideOf(model.position));
+    look(member, `member${index}`, delta, 1, member.pace);
   }
   // She goes wherever Venus is walked, in her own shape.
   function moveHerself(delta, venus) {
@@ -599,43 +568,38 @@ export function createHomeWorld({
   }
   // Everyone is back where she began each time Venus comes home.
   function gather() {
-    members.forEach((member, index) => {
-      const spec = MEMBERS[index];
-      Object.assign(member, { x: spec.x, z: spec.z, heading: spec.heading, steps: 0, greeting: false, turning: false });
-      member.gaze.reset();
-    });
+    for (const member of members) member.gaze.reset();
     if (herself) { herself.pace = 0; herself.was = null; herself.gaze.reset(); herself.model.visible = false; }
-    for (const guard of guards) guard.gaze.reset();
+    for (const walker of [...walkers, ...members]) {
+      const [first, second] = walker.route;
+      Object.assign(walker, { x: first[0], z: first[1], next: 1, heading: Math.atan2(second[0] - first[0], second[1] - first[1]) });
+      for (let i = 0; i < LEAD * 20; i++) patrol(walker, 1 / 20);
+    }
   }
   function moveWalkers(delta, venus) {
     const near = new Set();
     gatherSights();
     moveHerself(delta, venus);
-    // The camera's own place, and the line from it to her, are kept clear.
-    const clear = [...members, ...guards];
-    if (eye) {
-      const from = local(eye.position);
-      for (const t of [0, 0.35, 0.7]) clear.push({ x: from.x + (venus.x - from.x) * t, z: from.z + (venus.z - from.z) * t, room: 3.1 - t * 1.6, view: true });
-    }
-    const heard = nearestFew(walkers.map(walker => Math.hypot(walker.x - venus.x, walker.z - venus.z)));
+    const heard = nearestFew([...walkers, ...members].map(walker => Math.hypot(walker.x - venus.x, walker.z - venus.z)));
     walkers.forEach((walker, index) => {
-      strollWalker(walker, delta, walkers, venus, clear);
+      patrol(walker, delta);
+      const shove = shoulder(walker, venus);
+      if (shove) getPlayer().shove?.(shove.x, shove.z);
       walker.model.position.copy(at(walker.x, 0, walker.z));
       walker.model.rotation.y = Math.PI - walker.heading;
-      const advance = delta * walker.pace * walker.gait;
-      if (heard.has(index) && walker.gait > 0.3 && footfalls?.(walker.gaitClip.time, advance))
+      const advance = delta * walker.pace;
+      if (heard.has(index) && footfalls?.(walker.gaitClip.time, advance))
         sounds.paw(Math.hypot(walker.x - venus.x, walker.z - venus.z), sideOf(walker.model.position));
       mixers[index].update(advance);
       for (let other = 0; other < index; other++) {
         const gap = Math.hypot(walkers[other].x - walker.x, walkers[other].z - walker.z);
-        if (gap > 3) continue;
+        if (gap > CLOSE) continue;
         const pair = `${other}:${index}`;
         near.add(pair);
         if (!closePairs.has(pair)) audio.pass(Math.hypot(walker.x - venus.x, walker.z - venus.z), sideOf(walker.model.position));
       }
     });
-    for (const member of members) moveMember(member, delta, venus);
-    guards.forEach((guard, index) => moveGuard(guard, index, delta));
+    members.forEach((member, index) => moveMember(member, index, delta, venus, heard.has(walkers.length + index)));
     closePairs.clear();
     for (const pair of near) closePairs.add(pair);
   }
@@ -657,7 +621,6 @@ export function createHomeWorld({
     get members() { return members; },
     /** Venus as she is at home. */
     get herself() { return herself; },
-    get guards() { return guards; },
     /** How much of the street is still heard: it is breathed in at the door and let go again after. */
     get streetLevel() { return hush; },
     /** Takes her straight back to the street from anywhere at home. */

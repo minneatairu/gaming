@@ -206,18 +206,24 @@ export function createStreetPlayer({
     glideTurn = -speedX * TURN;
     glideTilt = speedY * TILT;
   }
-  // Another place may frame her its own way: `view` is { elevation, distance, lift } in street metres.
+  // Another place may frame her its own way: `view` is { elevation, distance, lift, lens } in street metres,
+  // `lens` being its angle in degrees. A longer lens stands further back by as much as it draws her closer.
   // Whatever it leaves out stays as it was, so she is as large on screen there as she was before.
   // There the view always keeps to the player's hand: it rises over whatever is in the way, or draws in.
-  let unstaged = null, stageLift = 0;
+  const STREET_LENS = 284 / 570; // The tangent of half the angle the street is seen through.
+  let unstaged = null, stageLift = 0, stageLens = null, stageReach = 1;
   function stageCamera(view) {
     if (view) {
       unstaged ??= { ...presets.third };
       presets.third.elevation = view.elevation ?? presets.third.elevation;
-      presets.third.distance = view.distance ?? presets.third.distance;
+      stageLens = view.lens ?? null;
+      stageReach = stageLens ? STREET_LENS / Math.tan(stageLens * Math.PI / 360) : 1;
+      presets.third.distance = view.distance ?? unstaged.distance * stageReach;
       stageLift = view.lift ?? 0;
-    } else if (unstaged) { Object.assign(presets.third, unstaged); unstaged = null; stageLift = 0; }
+    } else if (unstaged) { Object.assign(presets.third, unstaged); unstaged = null; stageLift = 0; stageLens = null; stageReach = 1; }
   }
+  /** Somebody shoulders past her: she gives way by so much, and the view goes with her. */
+  function shove(x, z) { player.x += x; player.z += z; }
   // A slow turn of the view once the player's hands have been off it for `pause` seconds.
   function driftView(turn, pause = 1.5) {
     if (perspective !== 'third' || sinceDrag < pause) return false;
@@ -235,7 +241,7 @@ export function createStreetPlayer({
   }
   function setCameraDistance(name) {
     const distance = cameraDistances[name] ?? thirdBaseDistance;
-    presets.third.distance = distance;
+    presets.third.distance = distance * stageReach;
     if (unstaged) unstaged.distance = distance;
   }
   function reset(x, z, a = 0, yaw = a) {
@@ -2437,7 +2443,7 @@ export function createStreetPlayer({
     const zoomFocus = .59 + .22 * C((thirdBaseDistance - distance) / (5 * cameraScale), 0, 1);
     const focus = [player.x, player.y + humpHeight(player.x, player.z) + stepSmoothOffset + stageLift +
       height * (zoomFocus + Math.max(0, 1.9 - zoomFocus) * low * low * (3 - 2 * low)), player.z];
-    return cameraFrame(buildCameraView(focus, orbitYaw, pitch, distance, 0, [], 1.4 * cameraScale), 1);
+    return { ...cameraFrame(buildCameraView(focus, orbitYaw, pitch, distance, 0, [], 1.4 * cameraScale), 1), lens: stageLens };
   }
 
   // dt is null to read the settled view without moving the camera along.
@@ -2630,7 +2636,7 @@ export function createStreetPlayer({
     camera,
     cameraPose,
     drag,
-    stageCamera,
+    stageCamera, shove,
     driftView,
     get cameraStaged() { return unstaged !== null; },
     flick,
