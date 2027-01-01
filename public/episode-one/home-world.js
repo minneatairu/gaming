@@ -487,15 +487,27 @@ export function createHomeWorld({
       return { ...spec, ...made, rest: spec.heading, greeting: false, turning: false, steps: 0 };
     });
   }
-  // Black like everyone here, but for their mirrored purple glasses.
+  // Black like everyone here, but for their mirrored glasses, in the silver of the earrings.
   function placeGuards(guardSource) {
     const black = new THREE.MeshBasicMaterial({ color: BLACK, toneMapped: false });
-    const purple = new THREE.MeshStandardMaterial({ color: 0x9a1fb0, emissive: 0x3a0046, metalness: 1, roughness: 0.08, envMap, envMapIntensity: 2 });
+    const mirror = jewel.clone();
+    mirror.roughness = 0.1;
+    // All round them is white, which a plain mirror would only repeat. As chrome does, theirs holds a horizon:
+    // pale sky deepening upward, and dark floor below. It bows across the shield and slides with the view.
+    mirror.onBeforeCompile = shader => {
+      shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vShield;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvShield = vec2(position.x, position.y / 0.27);');
+      shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vShield;')
+        .replace('#include <opaque_fragment>', `float above = vShield.y + 0.3 - vShield.x * vShield.x * 0.35 + normal.x * 0.35;
+  float sky = mix(1.0, 0.42, smoothstep(0.0, 1.3, above)), ground = mix(0.1, 0.6, smoothstep(0.0, 0.9, -above));
+  outgoingLight *= mix(ground, sky, smoothstep(-0.05, 0.05, above));
+  #include <opaque_fragment>`);
+    };
     guards = GUARDS.map((spec, index) => {
       const model = new THREE.Group(), body = cloneModel(guardSource.scene);
       body.traverse(node => {
         if (!node.isMesh) return;
-        node.material = /shades/i.test(node.name) ? purple : black;
+        node.material = /shades/i.test(node.name) ? mirror : black;
         node.castShadow = node.receiveShadow = node.frustumCulled = false;
       });
       model.add(body);

@@ -152,7 +152,7 @@ test('home keeps the street camera, turned only by the hand, and can stand furth
   assert.ok(motion.camera(1 / 30).distance < 4.8, 'the street keeps its own limit');
 });
 
-test('two guards in purple glasses stand ahead of her as she steps in, with room to walk between', () => {
+test('two guards in silver glasses stand ahead of her as she steps in, with room to walk between', () => {
   assert.equal(GUARDS.length, 2);
   const s = Math.sin(HOME_VIEW.yaw), c = Math.cos(HOME_VIEW.yaw);
   for (const { x, z, heading } of GUARDS) {
