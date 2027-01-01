@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, statSync } from 'node:fs';
 import { doorLine } from '../public/episode-one/exit-door.js';
-import { HOME, HOME_VIEW, MEMBERS, ROAM, circleSpeed, edgeNear, holdNear, hoopLift, WALKERS, corner, createHomeAudio, entersDoor, passLevel, patrol, shoulder, silhouette } from '../public/episode-one/home-world.js';
+import { HOME, HOME_VIEW, MEMBERS, ROAM, STAGE, circleSpeed, edgeNear, holdNear, hoopLift, WALKERS, corner, createHomeAudio, entersDoor, passLevel, patrol, shoulder, silhouette } from '../public/episode-one/home-world.js';
 
 const cast = () => WALKERS.map(spec => {
   const route = spec.route.map(corner), [[x, z], [nx, nz]] = route;
@@ -177,7 +177,7 @@ test('home keeps the street camera, turned only by the hand, and can stand furth
 
 test('Venus and the members wear silver glasses, and nobody stands guard', () => {
   const source = readFileSync(new URL('../public/episode-one/home-world.js', import.meta.url), 'utf8');
-  assert.equal(source.match(/shape: guardSource/g).length, 2, 'she and they');
+  assert.equal(source.match(/shape: guardSource/g).length, 3, 'she, they and the dancers');
   assert.doesNotMatch(source, /placeGuards|moveGuard/);
   const file = readFileSync(new URL('../public/episode-one/home-guard.glb', import.meta.url));
   const { nodes } = JSON.parse(file.subarray(20, 20 + file.readUInt32LE(12)).toString());
@@ -331,9 +331,9 @@ test('she is seen clear as she arrives, and then the leopards begin to pass the 
   for (const spec of [...MEMBERS, ...WALKERS]) {
     const route = spec.route.map(corner), [[x, z], [nx, nz]] = route;
     const one = { x, z, route, next: 1, heading: Math.atan2(nx - x, nz - z), speed: 1.8 * spec.pace, turn: spec.turn };
-    for (let i = 0; i < lead * 20; i++) patrol(one, 1 / 20);
+    for (let i = 0; i < lead * 20; i++) patrol(one, 1 / 20, [STAGE]);
     for (let t = 0; t < 15; t += 1 / 30) {
-      patrol(one, 1 / 30);
+      patrol(one, 1 / 30, [STAGE]);
       const yaw = HOME_VIEW.yaw + t * Math.PI / 30, dx = Math.sin(yaw), dz = Math.cos(yaw), ox = venus.x - one.x, oz = venus.z - one.z;
       const back = ox * dx + oz * dz;
       if (back > 0.6 && back < 3.1 && Math.abs(ox * dz - oz * dx) < 0.6) { crossed.push(t); break; }

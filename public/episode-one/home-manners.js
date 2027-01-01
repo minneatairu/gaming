@@ -25,14 +25,14 @@ const GREET = {
   pitch: [[0, 0], [0.8, 0.44], [2.5, 0.44], [3.2, -0.14], [3.8, 0]],
 };
 export const MEETING = 1.6; // Metres between two who greet, middle to middle.
-const MEET_FROM = 6.5, PART = 2.6, ROOM = 1.15, LENS_ROOM = 1.3;
+const MEET_FROM = 8, PART = 2.6, ROOM = 1.15, LENS_ROOM = 1.3;
 
 /**
  * `patrol` walks a member along her route. Each `update` moves every member and leaves on her `go`, how much
  * of her is walking, and `bid`, where her head is asked to be: `{ yaw, pitch, amount }`, or null.
  */
-export function createManners({ patrol, random = Math.random } = {}) {
-  let act = null, wait = 3, greetNext = false, lens = null;
+export function createManners({ patrol, random = Math.random, stage = null } = {}) {
+  let act = null, wait = 3, greetNext = false, lens = null, floor = [];
   const turnTo = (member, heading, delta) => {
     const off = Math.atan2(Math.sin(heading - member.heading), Math.cos(heading - member.heading));
     member.heading += clamp(off, -member.turn * 0.6 * delta, member.turn * 0.6 * delta);
@@ -64,9 +64,11 @@ export function createManners({ patrol, random = Math.random } = {}) {
     wait = 3.5 + random() * 4;
   };
   function begin(members, venus) {
+    // Never across the dancers' floor, which they would have to walk round.
     const near = ({ x, z }, room) => Math.hypot(x - venus.x, z - venus.z) < room;
     const pairs = members.flatMap((a, i) => members.slice(i + 1).map(b => ({ a, b, away: Math.hypot(a.x - b.x, a.z - b.z) })))
-      .filter(({ a, b, away }) => away < MEET_FROM && away > MEETING + 0.3 && !a.parting && !near({ x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 }, 2.4));
+      .filter(({ a, b, away }) => away < MEET_FROM && away > MEETING + 0.3 && !a.parting && !near({ x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 }, 2.4) &&
+        !(floor.length && [0, 0.25, 0.5, 0.75, 1].some(t => Math.hypot(a.x + (b.x - a.x) * t - stage.x, a.z + (b.z - a.z) * t - stage.z) < floor[0].room + (t === 0.5 ? 1.2 : -0.1))));
     if (greetNext && pairs.length) {
       const { a, b, away } = pairs.reduce((p, q) => (q.away < p.away ? q : p));
       const x = (a.x + b.x) / 2, z = (a.z + b.z) / 2, ux = (a.x - b.x) / away * MEETING / 2, uz = (a.z - b.z) / away * MEETING / 2;
@@ -86,28 +88,43 @@ export function createManners({ patrol, random = Math.random } = {}) {
       for (const member of members) Object.assign(member, { go: 1, bid: null, parting: null });
     },
     update(members, delta, venus, camera = null) {
-      lens = camera;
+      // Venus or the camera beside the dancers is gone round together with them, so nobody is caught between.
+      let round = stage?.room;
+      const gather = (spot, room) => {
+        if (!stage || !spot) return false;
+        const away = Math.hypot(spot.x - stage.x, spot.z - stage.z);
+        if (away - round >= room * 1.1) return false;
+        round = Math.max(round, away + room);
+        return true;
+      };
+      gather(venus, ROOM);
+      lens = gather(camera, LENS_ROOM) ? null : camera;
+      gather(venus, ROOM);
+      floor = stage ? [{ ...stage, room: round }] : [];
       if (!act && (wait -= delta) <= 0) begin(members, venus);
       const settle = (member, to, rate = 5) => { member.go += (to - member.go) * (1 - Math.exp(-delta * rate)); if (Math.abs(to - member.go) < 0.01) member.go = to; };
       for (const member of members) {
         member.go ??= 1;
+        const asked = member.bid;
         member.bid = null;
         const turn = act?.who.indexOf(member) ?? -1;
         if (turn < 0) {
           settle(member, 1, 3.5);
+          // Called away before the end, she lets her head come back slowly.
+          if (asked?.amount > 0.01) member.bid = { ...asked, amount: asked.amount * Math.exp(-delta * 5) };
           // Two who have greeted go round each other as they part, and everyone goes round whoever has stopped.
           if (member.parting && Math.hypot(member.x - member.parting.x, member.z - member.parting.z) > PART) member.parting = null;
-          stroll(member, delta * member.go, venus, [member.parting, ...(act?.who ?? [])].filter(Boolean));
+          stroll(member, delta * member.go, venus, [...floor, member.parting, ...(act?.who ?? [])].filter(Boolean));
         } else if (act.kind === 'look') {
           settle(member, 0);
-          stroll(member, delta * member.go, venus, []);
+          stroll(member, delta * member.go, venus, floor);
           member.bid = { yaw: along(LOOK.yaw, act.time) * act.side, pitch: along(LOOK.pitch, act.time), amount: ease(act.time / 0.5) * ease((LOOK.time - act.time) / 0.5) };
         } else {
           const [x, z] = act.spots[turn], left = Math.hypot(x - member.x, z - member.z), other = act.who[1 - turn];
           if (!act.met && left > 0.05) {
             settle(member, clamp(left / 0.7, 0.3, 1));
             const step = { ...member, route: [[x, z], [x, z]], next: 0 };
-            stroll(step, delta * member.go, venus, []);
+            stroll(step, delta * member.go, venus, floor);
             Object.assign(member, { x: step.x, z: step.z, heading: step.heading });
           } else {
             settle(member, 0);
@@ -123,7 +140,7 @@ export function createManners({ patrol, random = Math.random } = {}) {
         act.walking += delta;
         act.met = act.who.every((member, i) => Math.hypot(act.spots[i][0] - member.x, act.spots[i][1] - member.z) <= 0.05 &&
           Math.cos(member.heading - Math.atan2(act.who[1 - i].x - member.x, act.who[1 - i].z - member.z)) > 0.99);
-        if (!act.met && act.walking > 7) end(); // Somebody stood in the way.
+        if (!act.met && act.walking > 4) end(); // Somebody stood in the way.
         return;
       }
       act.time += delta;
