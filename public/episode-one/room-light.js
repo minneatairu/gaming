@@ -69,7 +69,7 @@ export function bulbTable(bulbs) {
   return out;
 }
 // For walls, posts, cloth and plain things standing under the awnings, in place of the bulbs in the street's list of nearest lights.
-export const bulbLight = `if((architecture||plain)&&bulbPower>.001&&abs(surface.x)>4.5){
+export const bulbLight = `if((architecture||plain)&&street>.001&&abs(surface.x)>4.5){
  vec4 row=texture2D(bulbMap,vec2(surface.z/128.,surface.x>0.?.75:.25))*255.;
  if(row.b>1.){
   bool low=row.a>127.5;float seed=(row.a-(low?128.:0.))/127.,gust=.5+.5*sin(windTime*.23+seed*5.1);
@@ -77,7 +77,7 @@ export const bulbLight = `if((architecture||plain)&&bulbPower>.001&&abs(surface.
   vec3 d=surface-bulb;float dd=dot(d,d);
   if(dd<32.){
    vec3 L=-d*inversesqrt(max(dd,.001));
-   float k=bulbPower*(low?.4:1.)*10.5/(dd+.55)*(1.-dd/32.)*(mode==3?.46:1.-smoothstep(.45,.85,d.y));
+   float k=street*(low?.4:1.)*10.5/(dd+.55)*(1.-dd/32.)*(mode==3?.46:1.-smoothstep(.45,.85,d.y));
    float nd=max(dot(nn,L),0.);if(mode==3)nd=max(nd,-.42*dot(nn,L));
    archDirect+=vec3(1.,.76,.42)*k*1.45*(.12+.88*nd);
    if(plain)light+=vec3(1.,.76,.42)*k*.42*(.30+.70*nd);
@@ -87,7 +87,7 @@ export const bulbLight = `if((architecture||plain)&&bulbPower>.001&&abs(surface.
 }`;
 export const bulbShader = `if(mode==24){
  vec3 toEye=normalize(eye-surface);float facing=abs(dot(normalize(n),toEye));
- float on=min(1.,bulbPower*1.2);
+ float on=min(1.,street*1.2);
  vec3 cold=vec3(.09,.10,.11)+vec3(.22)*pow(1.-facing,3.);
  vec3 hot=mix(vec3(1.,.62,.24),vec3(1.,.97,.86),smoothstep(.15,.75,facing));
  vec3 shown=uv.x>.5?mix(cold,hot,on):vec3(.035,.033,.032)+vec3(.20,.13,.06)*on*smoothstep(.55,1.,uv.y);

@@ -15,7 +15,6 @@ const sections = [
   { id: 'history', tab: 'The History', heading: 'Repatriation',
     text: 'The return of the Benin Bronzes raises questions about ownership, custodianship and their future.' },
   { id: 'glossary', tab: 'Glossary', heading: 'Glossary', text: null },
-  { id: 'credits', tab: 'Credits', heading: 'Credits', text: null },
 ];
 
 const glossary = [
@@ -70,9 +69,7 @@ export function AboutContent({ onReplay, embedded = false, idPrefix }: { onRepla
               {glossary.map(([term, meaning]) => <div key={term}>
                 <dt>{term}</dt><dd>{meaning}</dd>
               </div>)}
-            </dl> : id === 'credits' ? <p>
-              The street generators are adapted from <a href="https://sketchfab.com/3d-models/old-fuel-generator-generator-dilemma-36f8b82b739146d09a011b75056e0b2b" target="_blank" rel="noopener noreferrer">Old Fuel Generator (Generator Dilemma)</a> by <a href="https://sketchfab.com/Rigdhi" target="_blank" rel="noopener noreferrer">Rigdhi</a>, licensed under <a href="https://creativecommons.org/licenses/by-nc/4.0/" target="_blank" rel="noopener noreferrer">CC BY-NC 4.0</a>. The model was simplified and resized, and the maker’s names were painted over.
-            </p> : <p>{text}</p>}
+            </dl> : <p>{text}</p>}
             {id === 'overview' && onReplay && <button type="button" id={embedded ? 'unified-replay-intro' : 'replay-intro'} onClick={onReplay}>Replay Intro</button>}
           </article>}
         </section>

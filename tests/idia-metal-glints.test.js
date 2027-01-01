@@ -110,7 +110,6 @@ test('street lightAt responds to lamps, neon signs, NEPA blackout, and headlight
     groundLevel: 0,
     entranceZ: 100,
     powered: true,
-    generators: { at: () => 0 },
     powerGrid: { at: () => harness.powered ? 1 : 0, supply: () => harness.powered ? 1 : 0 },
     sparks: { flash: 0, place: null },
     settings: { street: 0.9, vehicle: 1 },

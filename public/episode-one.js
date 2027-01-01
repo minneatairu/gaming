@@ -23,11 +23,11 @@ import { createCupidEncirclementAudio } from '/episode-one/cupid-encirclement-au
 import { createStoryRadio } from '/episode-one/story-radio.js?v=nearer-radio-v1';
 import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js?v=generators-v1';
 import { createPowerSounds } from '/episode-one/power-audio.js?v=generators-v1';
-import { createStreetAudio } from '/episode-one/street-audio.js?v=generators-v1';
+import { createStreetAudio } from '/episode-one/street-audio.js?v=no-generators-v1';
 import { publishRestitutionPaPose } from '/episode-one/restitution-pa-audio.js?v=generators-v1';
 import { createStarField } from '/episode-one/star-field.js?v=stars-v1';
-import { createIgunStreet } from '/episode-one/igun-street.js?v=plain-light-v1';
-import { createPowerReaction } from '/episode-one/power-reactions.js?v=reactions-v1';
+import { createIgunStreet } from '/episode-one/igun-street.js?v=no-generators-v1';
+import { createPowerReaction } from '/episode-one/power-reactions.js?v=no-generators-v1';
 import { attachMinimapCartography, computeWaypointEdgeIndicator } from '/episode-one/minimap-cartography.js?v=expanded-spaces-v1';
 import { createTacticalMap } from '/episode-one/tactical-map.js?v=bronze-circles-v1';
 import { createHeelClick } from '/episode-one/heel-click.js?v=surface-foley-v1';
@@ -1835,7 +1835,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
         function noticePower() {
             for (const guard of guards) {
                 if (!guard.reaction || !guard.model.visible || !guard.hasLanded) continue;
-                const powered = streetBlackout ? false : guard.powered === false ? street.powerAt(guard.model.position).supply > 0.5 : true;
+                const powered = streetBlackout ? false : guard.powered === false ? street.powerAt(guard.model.position).level > 0.5 : true;
                 if (powered && guard.powered === false && !guard.busyWithVenus) {
                     const lamp = street.lampNear(guard.model.position);
                     if (lamp) guard.reaction.look(lamp, 1.3 + Math.random() * 0.9, 0.1 + Math.random() * 0.5);
@@ -1844,7 +1844,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
             }
             const p = idiaPlayer?.visibleModel?.position;
             if (!p) return;
-            const powered = streetBlackout ? false : venusPowered ? true : street.powerAt(p).supply > 0.5;
+            const powered = streetBlackout ? false : venusPowered ? true : street.powerAt(p).level > 0.5;
             if (powered && !venusPowered) {
                 const lamp = street.lampNear(p);
                 if (lamp) venusNotice = { ...lamp, kind: 'light', until: sceneTime + 1.7 };
@@ -2587,7 +2587,6 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
                 
                 this.reaction = null;
                 this.powered = true;
-                this.gathering = null;
                 this.id = id;
                 this.groupPatternTarget = false;
                 this.guardName = `CUPID-${ROMAN_NUMERALS[this.id] || (this.id + 1)}`;
@@ -2674,26 +2673,14 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
                 this.lastPatrolMode = mode;
 
                 this.detour = null;
-                // In an outage, now and then, wander over to a stall whose generator is running.
                 const venus = idiaPlayer?.visibleModel?.position;
-                this.gathering = streetBlackout && !this.gathering && Math.random() < 0.45 ? street.litStall(this.model.position, venus) : null;
-                const target = this.gathering ?? (street.patrolInsideGate
+                const target = street.patrolInsideGate
                     ? street.patrolInsideGate(this.model.position, mode, venus)
-                    : street.patrol(this.model.position, mode));
+                    : street.patrol(this.model.position, mode);
                 this.targetPosition.set(target.x, this.groundY, target.z);
                 requestGuardNavigationTarget(this, this.targetPosition);
                 this.targetProgressTimer = 0;
                 this.targetProgressDistance = Infinity;
-            }
-
-            // At a lit stall it stands in the light for a while before moving on.
-            arrive() {
-                const place = this.gathering?.look;
-                this.pickNewTarget();
-                if (!place || !streetBlackout || !this.reaction) return;
-                const seconds = 3 + Math.random() * 3;
-                this.reaction.look(place, seconds - 0.4);
-                this.reaction.stand(seconds);
             }
 
             updateSoloHead(delta) {
@@ -2852,7 +2839,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
                     this.lastNavVelocity.copy(velocity);
                     distance = Math.hypot(this.model.position.x - this.targetPosition.x, this.model.position.z - this.targetPosition.z);
                     if (distance <= ARRIVAL_DISTANCE && !this.groupPatternTarget) {
-                        this.arrive();
+                        this.pickNewTarget();
                         direction.subVectors(this.targetPosition, this.model.position);
                         direction.y = 0;
                         distance = direction.length();
@@ -2917,7 +2904,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
                         this.model.position.addScaledVector(moveDirection, this.currentWalkSpeed * delta);
                     }
                 } else if (!this.groupPatternTarget) {
-                    this.arrive();
+                    this.pickNewTarget();
                 }
                 }
 
@@ -3258,7 +3245,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
                 }
                 followStreetPower();
                 starField.update({
-                    delta: shadowFrameDt, power: street.powerAt(camera.position).supply, height: renderer.domElement.height,
+                    delta: shadowFrameDt, power: street.powerAt(camera.position).level, height: renderer.domElement.height,
                     still: settings.reduced, visible: settings.visuals && !rosterPortrait,
                 });
                 street.frame(scene, camera, idiaPlayer.visibleModel?.position, settings.reduced || (!introCinematic?.active && (isPaused || isInfoModalOpen())), guards, inspectionDialog.open && !settings.reduced, bblCinematic?.speed ?? 1);
