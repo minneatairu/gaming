@@ -12,13 +12,13 @@ import { createGaze, createHeadTurn, LEOPARD_SHARES } from './home-gaze.js?v=hom
 
 export const HOME = { x: 600, z: 0, reach: 24 };
 const CENTRE_Z = HOME.z + 9;
-const TILE = 0.93;
+const TILE = 1.395; // Half as large again as Calabar's, whose camera stood further off.
 // Calabar's own white haze, which thickens with the square of distance, for each street metre.
 const HAZE = 0.018 / 0.15;
-// Its camera too: off the grid of the floor, low, and circling once a minute. It stands as far
-// from Venus as it did on the street, so she is the same size in both, and a little higher to show her hair.
-export const HOME_VIEW = { yaw: Math.atan2(18, 43), elevation: 0.12, lift: 0.42 };
-const CLEAR_VIEW = 0.6; // The most haze there may be between the camera and Venus, as the haze thickens: it thins as she zooms out.
+// Its camera too: off the grid of the floor, circling once a minute, through its own lens and tilted
+// down as it was, so the floor opens out ahead. Venus is the same size as on the street.
+export const HOME_VIEW = { yaw: Math.atan2(18, 43), elevation: Math.atan2(11.25, 46.6), lift: 0.1, lens: 45 };
+const CLEAR_VIEW = 0.8; // The most haze there may be between the camera and Venus, as the haze thickens: it thins as she zooms out.
 const HANDS_OFF = 5; // Seconds after the player last moved the view before it circles again.
 const CIRCLE = Math.PI * 2 / 60;
 /** How fast the view circles: easing in while she stands, and giving way as soon as she walks. */

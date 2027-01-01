@@ -1280,7 +1280,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
   function followCamera(step) {
     syncMotionHeight();
     const view = motion.camera(step);
-    const fov = THREE.MathUtils.radToDeg(2 * Math.atan(284 / (motion.perspective === 'third' ? 570 : 650))) + 35 * (view.tight ?? 0);
+    const fov = (view.lens ?? THREE.MathUtils.radToDeg(2 * Math.atan(284 / (motion.perspective === 'third' ? 570 : 650)))) + 35 * (view.tight ?? 0);
     if (camera.fov !== fov) {
       camera.fov = fov;
       camera.updateProjectionMatrix();
@@ -1366,7 +1366,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
     const view = typeof motion.cameraPose === 'function'
       ? motion.cameraPose([], scaledHeight)
       : motion.camera(0);
-    const fov = THREE.MathUtils.radToDeg(2 * Math.atan(284 / (motion.perspective === 'third' ? 570 : 650))) + 35 * (view.tight ?? 0);
+    const fov = (view.lens ?? THREE.MathUtils.radToDeg(2 * Math.atan(284 / (motion.perspective === 'third' ? 570 : 650)))) + 35 * (view.tight ?? 0);
     const position = new THREE.Vector3(
       view.x * street.scale,
       groundLevel + view.y * street.scale,

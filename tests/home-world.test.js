@@ -136,9 +136,15 @@ test('home keeps the street camera, turned only by the hand, and can stand furth
   motion.setActorHeight(2.2);
   motion.reset(0, 20, 0, 0);
   const street = motion.camera(1 / 30).distance;
-  motion.stageCamera({ elevation: 0.12, lift: 0.42 });
+  motion.stageCamera(HOME_VIEW);
   let before = motion.camera(1 / 30);
-  assert.ok(Math.abs(before.distance - street) < 1e-6, 'she is as near, and as large, as on the street');
+  assert.equal(before.lens, 45);
+  const size = (distance, half) => 1 / (distance * half), half = Math.tan(before.lens * Math.PI / 360);
+  assert.ok(Math.abs(size(before.distance, half) / size(street, 284 / 570) - 1) < 1e-6, 'she is as large as on the street');
+  assert.ok(Math.abs(before.pitch + 0.237) < 0.002, 'tilted down as Calabar was');
+  motion.stageCamera(HOME_VIEW);
+  assert.ok(Math.abs(motion.camera(1 / 30).distance - before.distance) < 1e-6, 'staging twice moves nothing');
+  before = motion.camera(1 / 30);
   for (let i = 0; i < 180; i++) {
     motion.drag(4, 0);
     const now = motion.camera(1 / 30);
@@ -149,6 +155,9 @@ test('home keeps the street camera, turned only by the hand, and can stand furth
   motion.zoom(1e5);
   assert.ok(motion.camera(1 / 30).distance > 15);
   motion.stageCamera(null);
+  const back = motion.camera(1 / 30);
+  assert.equal(back.lens, undefined);
+  assert.ok(Math.abs(back.distance - street) < 1e-6);
   motion.zoom(1e5);
   assert.ok(motion.camera(1 / 30).distance < 4.8, 'the street keeps its own limit');
 });
