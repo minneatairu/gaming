@@ -8,9 +8,9 @@
 import { createHomeSounds, nearestFew } from './home-sounds.js?v=soft-paws-v1';
 import { createWalkFootsteps } from './walk-footsteps.js?v=vehicle-damage-v1';
 import { createManners } from './home-manners.js?v=manners-v4';
-import { TEMPO, createDancer, createDrum, danceAt } from './home-dance.js?v=legwork-v2';
+import { TEMPO, createDancer, createDrum, danceAt } from './home-dance.js?v=legwork-v3';
 import { CROWD, createCrowd, createCrowdShapes } from './home-crowd.js?v=crowd-v3';
-import { createCompany, createOperator, shotAt } from './home-circle.js?v=operator-v2';
+import { createCompany, createOperator, shotAt } from './home-circle.js?v=operator-v3';
 import { createExitDoor } from './exit-door.js?v=door-v1';
 import { createGaze, createHeadTurn, LEOPARD_SHARES } from './home-gaze.js?v=home-leopard-v1';
 

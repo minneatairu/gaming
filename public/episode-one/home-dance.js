@@ -187,10 +187,13 @@ export function createDancer(THREE, model, unit) {
   };
 }
 
-// A soft log drum, low and woody, made of plain falling tones. [beat of the bar, pitch, how strong].
+// A log drum, low and woody, made of falling tones, with the knock of the stick on top, which small speakers can play. [beat of the bar, pitch, how strong].
 const DRUM = [[0, 62, 1], [0.75, 98, 0.45], [1.5, 82, 0.6], [2, 62, 0.8], [2.75, 124, 0.35], [3, 98, 0.5], [3.5, 82, 0.55]];
+const STROKE = [[1, 0.85, 0.34], [3.1, 0.5, 0.18], [6.3, 0.2, 0.08]]; // The body, the wood and the knock: [pitch, how loud, how long].
 /** How strongly the drum is heard from so many metres away. */
-export const drumLevel = away => 0.5 / (1 + (away / 4.5) ** 2);
+export const drumLevel = away => 1.15 / (1 + (away / 4.5) ** 2);
+// Its hardest strokes are rounded off rather than cut, which also warms it.
+export const rounded = x => 0.85 * Math.tanh(x / 0.85);
 export function createDrum(getAudio) {
   let done = null, channel = null;
   return {
@@ -200,10 +203,12 @@ export function createDrum(getAudio) {
       if (!enabled || !context || !output || context.state !== 'running') { done = null; return; }
       if (channel?.output !== output) {
         channel?.gain.disconnect();
-        const gain = context.createGain(), pan = context.createStereoPanner?.() ?? context.createGain();
+        const skin = context.createGain(), shaper = context.createWaveShaper(), gain = context.createGain(), pan = context.createStereoPanner?.() ?? context.createGain();
         gain.gain.value = 0;
-        gain.connect(pan).connect(output);
-        channel = { gain, pan, output };
+        skin.gain.value = 0.5; // The shaper hears from -1 to 1, which stands for twice that.
+        shaper.curve = Float32Array.from({ length: 1025 }, (_, n) => rounded((n / 512 - 1) * 2));
+        skin.connect(shaper).connect(gain).connect(pan).connect(output);
+        channel = { skin, gain, pan, output };
       }
       const now = context.currentTime, until = beat + 0.25 * TEMPO / 60;
       channel.gain.gain.setTargetAtTime(level * drumLevel(away), now, 0.15);
@@ -212,15 +217,18 @@ export function createDrum(getAudio) {
       for (let bar = Math.floor(done / 4); bar * 4 < until; bar++) for (const [at, pitch, strength] of DRUM) {
         const stroke = bar * 4 + at;
         if (stroke < done || stroke >= until) continue;
-        const when = now + Math.max(0, (stroke - beat) * 60 / TEMPO), tone = context.createOscillator(), fade = context.createGain();
-        tone.frequency.setValueAtTime(pitch * 1.9, when);
-        tone.frequency.exponentialRampToValueAtTime(pitch, when + 0.05);
-        fade.gain.setValueAtTime(0.0001, when);
-        fade.gain.exponentialRampToValueAtTime(strength, when + 0.006);
-        fade.gain.exponentialRampToValueAtTime(0.0001, when + 0.34);
-        tone.connect(fade).connect(channel.gain);
-        tone.start(when); tone.stop(when + 0.36);
-        tone.onended = () => fade.disconnect();
+        const when = now + Math.max(0, (stroke - beat) * 60 / TEMPO);
+        for (const [times, loud, lasts] of STROKE) {
+          const tone = context.createOscillator(), fade = context.createGain();
+          tone.frequency.setValueAtTime(pitch * times * 1.9, when);
+          tone.frequency.exponentialRampToValueAtTime(pitch * times, when + 0.05);
+          fade.gain.setValueAtTime(0.0001, when);
+          fade.gain.exponentialRampToValueAtTime(strength * loud, when + 0.006);
+          fade.gain.exponentialRampToValueAtTime(0.0001, when + lasts);
+          tone.connect(fade).connect(channel.skin);
+          tone.start(when); tone.stop(when + lasts + 0.02);
+          tone.onended = () => fade.disconnect();
+        }
       }
       done = until;
     },
