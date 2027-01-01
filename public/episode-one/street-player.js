@@ -222,6 +222,8 @@ export function createStreetPlayer({
       stageLift = view.lift ?? 0;
     } else if (unstaged) { Object.assign(presets.third, unstaged); unstaged = null; stageLift = 0; stageLens = null; stageReach = 1; }
   }
+  /** Somebody shoulders past her: she gives way by so much, and the view goes with her. */
+  function shove(x, z) { player.x += x; player.z += z; }
   // A slow turn of the view once the player's hands have been off it for `pause` seconds.
   function driftView(turn, pause = 1.5) {
     if (perspective !== 'third' || sinceDrag < pause) return false;
@@ -2634,7 +2636,7 @@ export function createStreetPlayer({
     camera,
     cameraPose,
     drag,
-    stageCamera,
+    stageCamera, shove,
     driftView,
     get cameraStaged() { return unstaged !== null; },
     flick,

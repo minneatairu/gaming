@@ -16,20 +16,23 @@ const TILE = 1.395; // Half as large again as Calabar's, whose camera stood furt
 // Calabar's own white haze, which thickens with the square of distance, for each street metre.
 const HAZE = 0.018 / 0.15;
 // Its camera too: off the grid of the floor, circling once a minute, through its own lens and tilted
-// down as it was, so the floor opens out ahead. Venus is the same size as on the street.
-export const HOME_VIEW = { yaw: Math.atan2(18, 43), elevation: Math.atan2(11.25, 46.6), lift: 0.1, lens: 45 };
+// down as it was, so the floor opens out ahead. Its lens is longer than Calabar's, so that it can stand
+// well back, with room for the leopards to pass before it, while Venus is the same size as on the street.
+export const HOME_VIEW = { yaw: -Math.atan2(18, 43), elevation: Math.atan2(11.25, 46.6), lift: 0.1, lens: 36 };
 const CLEAR_VIEW = 0.8; // The most haze there may be between the camera and Venus, as the haze thickens: it thins as she zooms out.
 const HANDS_OFF = 5; // Seconds after the player last moved the view before it circles again.
 const CIRCLE = Math.PI * 2 / 60;
 /** How fast the view circles: easing in while she stands, and giving way as soon as she walks. */
 export const circleSpeed = (now, moving, delta) => now + ((moving ? 0 : 1) - now) * (1 - Math.exp(-delta * (moving ? 6 : 0.9)));
 const NEAR_DOOR = 18; // Metres from the door at which home starts to load.
-// Calabar's own patrol routes, in its units; one unit is 15 cm here.
+// Calabar's nine patrols, in its units; one unit is 15 cm here. Yellow ones shoulder her out of their way.
 const UNIT = 0.15;
 const BLACK = 0x000000, YELLOW = 0xffff00;
 export const WALKERS = [
   { color: BLACK, pace: 0.85, turn: 6, route: [[-70, -62], [70, -62], [70, 14], [-70, 14]] },
+  { color: BLACK, pace: 1.1, turn: 7, route: [[-62, 8], [0, -58], [62, 8], [0, 28]] },
   { color: BLACK, pace: 0.95, turn: 5.5, route: [[-78, -28], [-35, -64], [35, -64], [78, -28], [35, 18], [-35, 18]] },
+  { color: BLACK, pace: 0.75, turn: 5, route: [[78, 18], [48, -50], [-6, -68], [-78, -18], [-34, 26]] },
   { color: BLACK, pace: 1.05, turn: 7, route: [[-76, -54], [-8, 24], [76, -54], [18, -68]] },
   { color: BLACK, pace: 0.88, turn: 6, route: [[64, -68], [80, 2], [18, 30], [-62, 2], [-50, -60]] },
   { color: YELLOW, pace: 0.98, turn: 6.5, route: [[-42, -44], [0, -18], [42, -44], [0, -70]] },
@@ -53,6 +56,15 @@ export const MEMBERS = [
 ].map(({ spot: [x, z], ...rest }) => ({ ...rest, room: 2.9, x: GATHERING.x + x, z: GATHERING.z + z, heading: Math.atan2(-x, -z) + rest.glance }));
 // Calabar's two standing guards, ahead of her on either side as she steps in, and turned to meet her.
 export const GUARDS = [-1, 1].map(side => ({ room: 2.6, ...before(3.6, side * 2.15), heading: HOME_VIEW.yaw + Math.PI + side * 0.3 }));
+const LENS = [18, 33]; // Where Calabar's camera stood among the routes, and ours stands as she steps in.
+const LENS_BACK = 4.72; // Metres from her to the camera, over the ground.
+/** A corner of a route, in street metres. Calabar's z runs the other way from the street's. */
+export const corner = ([x, z]) => [
+  HOME.x - LENS_BACK * Math.sin(HOME_VIEW.yaw) + (x - LENS[0]) * UNIT,
+  HOME.z + ARRIVAL - LENS_BACK * Math.cos(HOME_VIEW.yaw) - (z - LENS[1]) * UNIT,
+];
+const SHOVE = 8.5 * UNIT, STANDING_ROOM = 1.15;
+const LEAD = 8; // Seconds the patrols have been walking when she steps in, so the first soon passes the lens.
 const STRIDE = 12 * UNIT; // Metres a second a leopard covers at its clip's own pace.
 const WALKER_HEIGHT = 1.9, WALKER_RADIUS = 0.72;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -104,45 +116,47 @@ export function turnMember(member, delta, venus) {
   return member;
 }
 
-/** One walker's stroll for a frame. Positions are in street metres; `venus` may be null, and `standing` is whoever to go round. */
-export function strollWalker(walker, delta, walkers, venus, standing = []) {
-  const target = walker.route[walker.next];
-  let dx = target[0] - walker.x, dz = target[1] - walker.z;
-  const away = Math.hypot(dx, dz);
-  walker.trek = (walker.trek || 0) + delta;
-  // Someone may be standing on a corner of the route, so no corner is waited for forever.
-  if (away < 0.5 || walker.trek > 25) { walker.next = (walker.next + 1) % walker.route.length; walker.trek = 0; }
-  walker.rested = Math.max(0, walker.rested - delta);
-  let heading = Math.atan2(dx, dz), speed = walker.speed;
-  const near = venus ? Math.hypot(venus.x - walker.x, venus.z - walker.z) : Infinity;
-  // They stop and look at her for a while, then wander on around her.
-  // Never in front of the camera, though: there they just walk on.
-  const inTheWay = standing.some(place => place.view && Math.hypot(place.x - walker.x, place.z - walker.z) < place.room);
-  if (near < 3 && !walker.rested && !inTheWay) {
-    walker.watched += delta;
-    heading = Math.atan2(venus.x - walker.x, venus.z - walker.z);
-    speed = 0;
-    if (walker.watched > 5) { walker.watched = 0; walker.rested = 9; }
-  } else if (near > 4) walker.watched = 0;
-  const turn = Math.atan2(Math.sin(heading - walker.heading), Math.cos(heading - walker.heading));
-  const most = (speed ? walker.turn * 0.45 : 1.8) * delta;
-  walker.heading += clamp(turn, -most, most);
-  walker.gait += ((speed ? 1 : 0) - walker.gait) * Math.min(1, delta * 6);
-  if (!speed) return walker;
-  dx = Math.sin(walker.heading) * speed;
-  dz = Math.cos(walker.heading) * speed;
-  const avoid = (x, z, room) => {
+/**
+ * One patroller's frame, as Calabar moves them: straight from corner to corner at her own pace, yielding to
+ * nobody, neither Venus nor each other nor the camera, so they stride right past the lens. Only the
+ * leopards who stand still are gone round. Positions are in street metres.
+ */
+export function patrol(walker, delta, standing = []) {
+  const [toX, toZ] = walker.route[walker.next], dx = toX - walker.x, dz = toZ - walker.z;
+  const away = Math.hypot(dx, dz), travel = walker.speed * delta, fromX = walker.x, fromZ = walker.z;
+  if (away <= Math.max(travel, 0.015)) {
+    walker.x = toX; walker.z = toZ;
+    walker.next = (walker.next + 1) % walker.route.length;
+  } else {
+    walker.x += dx / away * travel;
+    walker.z += dz / away * travel;
+  }
+  for (const { x, z } of standing) {
     const ox = walker.x - x, oz = walker.z - z, gap = Math.hypot(ox, oz);
-    if (gap >= room || gap < 1e-4) return;
-    const push = (room - gap) / room * 5;
-    dx += ox / gap * push; dz += oz / gap * push;
-  };
-  for (const other of walkers) if (other !== walker) avoid(other.x, other.z, 3.2);
-  for (const person of standing) avoid(person.x, person.z, person.room ?? 2.2);
-  if (venus) avoid(venus.x, venus.z, 2.2);
-  walker.x += dx * delta;
-  walker.z += dz * delta;
+    if (gap >= STANDING_ROOM) continue;
+    // A corner she stands on counts as reached.
+    if (Math.hypot(toX - x, toZ - z) < STANDING_ROOM) walker.next = (walker.route.findIndex(([cx, cz]) => cx === toX && cz === toZ) + 1) % walker.route.length;
+    // Round the side she is already on, and never stuck behind anyone.
+    const angle = gap > 1e-4 ? Math.atan2(ox, oz) : walker.heading + Math.PI, side = Math.sin(walker.heading - angle) < 0 ? -1 : 1;
+    const along = angle + side * travel / STANDING_ROOM;
+    walker.x = x + Math.sin(along) * STANDING_ROOM;
+    walker.z = z + Math.cos(along) * STANDING_ROOM;
+  }
+  const wentX = walker.x - fromX, wentZ = walker.z - fromZ;
+  if (Math.hypot(wentX, wentZ) > 1e-4) {
+    const heading = Math.atan2(wentX, wentZ), most = walker.turn * delta;
+    walker.heading += clamp(Math.atan2(Math.sin(heading - walker.heading), Math.cos(heading - walker.heading)), -most, most);
+  }
   return walker;
+}
+
+/** How far a patroller who shoulders past `venus` moves her, or null. Only the yellow ones do. */
+export function shoulder(walker, venus) {
+  if (!walker.shoves) return null;
+  const dx = venus.x - walker.x, dz = venus.z - walker.z, gap = Math.hypot(dx, dz);
+  if (gap >= SHOVE) return null;
+  const nx = gap > 1e-3 ? dx / gap : Math.sin(walker.heading), nz = gap > 1e-3 ? dz / gap : Math.cos(walker.heading);
+  return { x: nx * (SHOVE - gap), z: nz * (SHOVE - gap) };
 }
 
 // Home's checkerboard. `cell` counts squares. Averaged over each pixel's own footprint, so the squares
@@ -381,12 +395,12 @@ export function createHomeWorld({
       model.add(shadow);
       place.add(model);
       mixers.push(mixer);
-      // Calabar's z runs the other way from the street's.
-      const route = spec.route.map(([x, z]) => [HOME.x + x * UNIT, CENTRE_Z + 1 - (z + 20) * UNIT]);
+      const route = spec.route.map(corner), shoves = spec.color === YELLOW;
       const [x, z] = route[0];
-      contacts.push({ model, bodyRadius: WALKER_RADIUS * K, bodyHeight: WALKER_HEIGHT * K, state: 'walking' });
+      // The black ones are only shapes to her, as they were in Calabar: they pass through one another.
+      if (shoves) contacts.push({ model, bodyRadius: WALKER_RADIUS * K, bodyHeight: WALKER_HEIGHT * K, state: 'walking' });
       return { x, z, route, next: 1, heading: Math.atan2(route[1][0] - x, route[1][1] - z),
-        speed: STRIDE * spec.pace, pace: spec.pace, turn: spec.turn, gait: 1, watched: 0, rested: 0, model, gaitClip };
+        speed: STRIDE * spec.pace, pace: spec.pace, turn: spec.turn, shoves, model, gaitClip };
     });
   }
   // Everything worth looking at, and how much it draws each of them. `who` does not look at herself.
@@ -542,8 +556,6 @@ export function createHomeWorld({
       return { id, pull, yaw: to.yaw, pitch: to.pitch, away: to.away / K };
     }));
     face.apply(gaze.yaw, gaze.pitch);
-    // Never a wall of black across the view when the camera backs into one.
-    model.visible = !eye || Math.hypot(eye.position.x - model.position.x, eye.position.z - model.position.z) > 1.5 * K;
   }
   const startLoading = () => {
     if (ready) return;
@@ -606,24 +618,26 @@ export function createHomeWorld({
     });
     if (herself) { herself.pace = 0; herself.was = null; herself.gaze.reset(); herself.model.visible = false; }
     for (const guard of guards) guard.gaze.reset();
+    for (const walker of walkers) {
+      const [first, second] = walker.route;
+      Object.assign(walker, { x: first[0], z: first[1], next: 1, heading: Math.atan2(second[0] - first[0], second[1] - first[1]) });
+      for (let i = 0; i < LEAD * 20; i++) patrol(walker, 1 / 20, [...members, ...guards]);
+    }
   }
   function moveWalkers(delta, venus) {
     const near = new Set();
     gatherSights();
     moveHerself(delta, venus);
-    // The camera's own place, and the line from it to her, are kept clear.
-    const clear = [...members, ...guards];
-    if (eye) {
-      const from = local(eye.position);
-      for (const t of [0, 0.35, 0.7]) clear.push({ x: from.x + (venus.x - from.x) * t, z: from.z + (venus.z - from.z) * t, room: 3.1 - t * 1.6, view: true });
-    }
+    const standing = [...members, ...guards];
     const heard = nearestFew(walkers.map(walker => Math.hypot(walker.x - venus.x, walker.z - venus.z)));
     walkers.forEach((walker, index) => {
-      strollWalker(walker, delta, walkers, venus, clear);
+      patrol(walker, delta, standing);
+      const shove = shoulder(walker, venus);
+      if (shove) getPlayer().shove?.(shove.x, shove.z);
       walker.model.position.copy(at(walker.x, 0, walker.z));
       walker.model.rotation.y = Math.PI - walker.heading;
-      const advance = delta * walker.pace * walker.gait;
-      if (heard.has(index) && walker.gait > 0.3 && footfalls?.(walker.gaitClip.time, advance))
+      const advance = delta * walker.pace;
+      if (heard.has(index) && footfalls?.(walker.gaitClip.time, advance))
         sounds.paw(Math.hypot(walker.x - venus.x, walker.z - venus.z), sideOf(walker.model.position));
       mixers[index].update(advance);
       for (let other = 0; other < index; other++) {
