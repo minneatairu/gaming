@@ -207,14 +207,16 @@ export function createStreetPlayer({
     glideTilt = speedY * TILT;
   }
   // Another place may frame her its own way: `view` is { elevation, distance, lift } in street metres.
+  // Whatever it leaves out stays as it was, so she is as large on screen there as she was before.
   // There the view always keeps to the player's hand: it rises over whatever is in the way, or draws in.
-  let unstaged = null, stageLift = 0, stageBase = 0, stageRise = null, stageBoom = 1;
+  let unstaged = null, stageLift = 0, stageRise = null, stageBoom = 1;
   function stageCamera(view) {
     if (view) {
       unstaged ??= { ...presets.third };
-      Object.assign(presets.third, { elevation: view.elevation, distance: view.distance });
+      presets.third.elevation = view.elevation ?? presets.third.elevation;
+      presets.third.distance = view.distance ?? presets.third.distance;
       stageLift = view.lift ?? 0;
-      stageBase = view.distance; stageRise = null;
+      stageRise = null;
     } else if (unstaged) { Object.assign(presets.third, unstaged); unstaged = null; stageLift = 0; }
   }
   // A slow turn of the view once the player's hands have been off it for `pause` seconds.
@@ -234,8 +236,8 @@ export function createStreetPlayer({
   }
   function setCameraDistance(name) {
     const distance = cameraDistances[name] ?? thirdBaseDistance;
-    (unstaged ?? presets.third).distance = distance;
-    if (unstaged) presets.third.distance = stageBase * distance / thirdBaseDistance;
+    presets.third.distance = distance;
+    if (unstaged) unstaged.distance = distance;
   }
   function reset(x, z, a = 0, yaw = a) {
     jumpsLeft = 2;

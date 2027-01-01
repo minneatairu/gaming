@@ -6,17 +6,17 @@
 import { createHomeSounds, nearestFew, stepLevel } from './home-sounds.js?v=soft-paws-v1';
 import { createWalkFootsteps } from './walk-footsteps.js?v=vehicle-damage-v1';
 import { createBangles } from './bangles.js?v=blue-signs-v1';
-import { createGaze, createHeadTurn } from './home-gaze.js?v=giant-alone-v1';
-import { GIANT_SCALE, createGiant, landings } from './home-giant.js?v=giant-alone-v1';
+import { createGaze, createHeadTurn } from './home-gaze.js?v=same-size-v1';
+import { GIANT_SCALE, createGiant, landings } from './home-giant.js?v=same-size-v1';
 
 export const HOME = { x: 600, z: 0, reach: 24 };
 const CENTRE_Z = HOME.z + 9;
 const TILE = 0.93;
 // Calabar's own white haze, which thickens with the square of distance, for each street metre.
 const HAZE = 0.018 / 0.15;
-// Its camera too: off the grid of the floor, low, and circling once a minute. It stands only a little
-// further back than on the street, so Venus looks the size she is.
-export const HOME_VIEW = { yaw: Math.atan2(18, 43), elevation: 0.12, distance: 4.3, lift: 0.5 };
+// Its camera too: off the grid of the floor, low, and circling once a minute. It stands as far
+// from Venus as it did on the street, so she is the same size in both, and a little higher to show her hair.
+export const HOME_VIEW = { yaw: Math.atan2(18, 43), elevation: 0.12, lift: 0.42 };
 const CLEAR_VIEW = 0.6; // The most haze there may be between the camera and Venus, as the haze thickens: it thins as she zooms out.
 const HANDS_OFF = 5; // Seconds after the player last moved the view before it circles again.
 const CIRCLE = Math.PI * 2 / 60;
@@ -557,7 +557,7 @@ export function createHomeWorld({
     const clear = [...members, ...giant?.mind.rounds() ?? []];
     if (eye) {
       const from = local(eye.position);
-      for (const t of [0, 0.35, 0.7]) clear.push({ x: from.x + (venus.x - from.x) * t, z: from.z + (venus.z - from.z) * t, room: 2.4 - t * 0.9, view: true });
+      for (const t of [0, 0.35, 0.7]) clear.push({ x: from.x + (venus.x - from.x) * t, z: from.z + (venus.z - from.z) * t, room: 3.1 - t * 1.6, view: true });
     }
     const heard = nearestFew(walkers.map(walker => Math.hypot(walker.x - venus.x, walker.z - venus.z)));
     walkers.forEach((walker, index) => {
