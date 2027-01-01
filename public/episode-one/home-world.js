@@ -6,9 +6,9 @@
 import { createHomeSounds, nearestFew, stepLevel } from './home-sounds.js?v=soft-paws-v1';
 import { createWalkFootsteps } from './walk-footsteps.js?v=vehicle-damage-v1';
 import { createBangles } from './bangles.js?v=blue-signs-v1';
-import { PLACES, aboard, boarding, createClimber, onGiant, updateClimber } from './home-climbers.js?v=members-climb-v1';
-import { createVenusClimb } from './venus-climb.js?v=members-climb-v1';
-import { GIANT_SCALE, createGiant, landings } from './home-giant.js?v=members-climb-v1';
+import { PLACES, aboard, boarding, createClimber, onGiant, updateClimber } from './home-climbers.js?v=wavy-floor-v1';
+import { createVenusClimb } from './venus-climb.js?v=wavy-floor-v1';
+import { GIANT_SCALE, createGiant, landings } from './home-giant.js?v=wavy-floor-v1';
 
 export const HOME = { x: 600, z: 0, reach: 24 };
 const CENTRE_Z = HOME.z + 9;
@@ -18,6 +18,9 @@ const HAZE = 0.018 / 0.15;
 // Its camera too: off the grid of the floor, low, and circling once a minute. It stands only a little
 // further back than on the street, so Venus looks the size she is.
 export const HOME_VIEW = { yaw: Math.atan2(18, 43), elevation: 0.12, distance: 4.3, lift: 0.5 };
+export const RIDING_DISTANCE = 7; // Far enough back, once she is on the giant, to take in everyone aboard.
+const CLEAR_VIEW = 0.6; // The most haze there may be between the camera and Venus, as the haze thickens: it thins as she zooms out.
+const HANDS_OFF = 5; // Seconds after the player last moved the view before it circles again.
 const CIRCLE = Math.PI * 2 / 60;
 /** How fast the view circles: easing in while she stands, and giving way as soon as she walks. */
 export const circleSpeed = (now, moving, delta) => now + ((moving ? 0 : 1) - now) * (1 - Math.exp(-delta * (moving ? 6 : 0.9)));
@@ -60,7 +63,10 @@ export function entersDoor({ away, aside, facing, width = 1, foot = 0 }) {
 export function silhouette(model, shade) {
   const changed = [];
   model?.traverse(node => {
-    if (node.isMesh) {
+    if (node.isMesh && /glasses/i.test(`${node.name} ${node.parent?.name}`)) { // Nobody wears them at home.
+      changed.push([node, 'visible', node.visible]);
+      node.visible = false;
+    } else if (node.isMesh) {
       changed.push([node, 'material', node.material]);
       node.material = shade(node);
     } else if (node.isSprite && node.visible) { // The sparkle on her jewellery.
@@ -126,22 +132,33 @@ export function strollWalker(walker, delta, walkers, venus, standing = []) {
   return walker;
 }
 
+// Home's checkerboard, its lines bent into slow waves as if the floor were rolling. Only the pattern
+// bends: the ground stays level underfoot. `cell` counts squares. Averaged over each pixel's own
+// footprint, so the squares stay clean into the distance.
+const CHECKER = `
+vec2 rolling(vec2 c) {
+  return c + vec2(0.68 * sin(c.y * 0.82) + 0.34 * sin(c.x * 0.45 + c.y * 0.37 + 1.3),
+                  0.68 * sin(c.x * 0.71 + 0.9) + 0.34 * sin(c.y * 0.49 - c.x * 0.33));
+}
+float checker(vec2 cell) {
+  vec2 w = max(fwidth(cell), 0.0001);
+  vec2 wave = 2.0 * (abs(fract((cell - 0.5 * w) * 0.5) - 0.5) - abs(fract((cell + 0.5 * w) * 0.5) - 0.5)) / w;
+  return 0.5 - 0.5 * wave.x * wave.y;
+}`;
+
 // What shows through a doorway is worked out per pixel from the eye: the floor of the other
 // place, at its true perspective. It costs one rectangle, not a second world.
 const DOORWAY_VERTEX = `varying vec3 at; varying vec2 vUv;
 void main() { vec4 p = modelMatrix * vec4(position, 1.0); at = p.xyz; vUv = uv; gl_Position = projectionMatrix * viewMatrix * p; }`;
 const DOORWAY_FRAGMENT = `varying vec3 at; varying vec2 vUv;
-uniform vec3 origin; uniform vec3 into; uniform float tile; uniform float night; uniform float haze;
+uniform vec3 origin; uniform vec3 into; uniform float tile; uniform float night; uniform float haze;${CHECKER}
 void main() {
   vec3 ray = normalize(at - cameraPosition);
   vec3 color = mix(vec3(1.0), vec3(0.012, 0.014, 0.03), night);
   if (ray.y < -0.0005) {
     float t = (origin.y - at.y) / ray.y;
     vec2 cell = (at.xz + ray.xz * t - origin.xz) / tile;
-    // Averaged over the pixel's own footprint, so the squares stay clean into the distance.
-    vec2 w = max(fwidth(cell), 0.0001);
-    vec2 wave = 2.0 * (abs(fract((cell - 0.5 * w) * 0.5) - 0.5) - abs(fract((cell + 0.5 * w) * 0.5) - 0.5)) / w;
-    float check = 0.5 - 0.5 * wave.x * wave.y;
+    float check = checker(night > 0.5 ? cell : rolling(cell)); // The street's own slabs are straight.
     float fog = mix(1.0 - exp(-t * t * haze * haze), 1.0 - exp(-t / (tile * 7.0)), night);
     vec3 floorColor = mix(vec3(check), mix(vec3(0.02), vec3(0.3, 0.2, 0.11), check), night);
     color = mix(floorColor, color, fog);
@@ -247,7 +264,7 @@ function createHomeAudio(getAudio) {
 
 export function createHomeWorld({
   THREE, loader, cloneModel, scene, world, street, groundLevel, envMap, veil, getAudio,
-  getPlayer, still = () => false, canEnter = () => true, onCross = () => {}, onHeel = () => {},
+  getPlayer, still = () => false, canEnter = () => true, onCross = () => {}, onVeil = () => {}, onHeel = () => {},
 }) {
   const K = street.scale, door = street.homeDoor;
   if (!door) return null;
@@ -310,18 +327,14 @@ export function createHomeWorld({
   const white = new THREE.Color(0xffffff);
 
   function buildFloor() {
-    const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = 128;
-    const draw = canvas.getContext('2d');
-    draw.fillStyle = '#fff'; draw.fillRect(0, 0, 128, 128);
-    draw.fillStyle = '#000'; draw.fillRect(64, 0, 64, 64); draw.fillRect(0, 64, 64, 64);
-    const texture = new THREE.CanvasTexture(canvas);
-    texture.colorSpace = THREE.SRGBColorSpace;
-    texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
-    texture.anisotropy = 8;
-    texture.repeat.set(70, 70);
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(140 * TILE * K, 140 * TILE * K),
-      new THREE.MeshBasicMaterial({ map: texture, toneMapped: false }));
+    const material = new THREE.MeshBasicMaterial({ toneMapped: false });
+    material.onBeforeCompile = shader => {
+      shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 cell;')
+        .replace('#include <begin_vertex>', `#include <begin_vertex>\ncell = position.xy / ${(TILE * K).toFixed(4)};`);
+      shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec2 cell;${CHECKER}`)
+        .replace('#include <map_fragment>', 'diffuseColor.rgb = vec3(checker(rolling(cell)));');
+    };
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(140 * TILE * K, 140 * TILE * K), material);
     floor.rotation.x = -Math.PI / 2;
     floor.position.copy(at(HOME.x, 0, CENTRE_Z));
     place.add(floor);
@@ -373,7 +386,7 @@ export function createHomeWorld({
     });
   }
   async function loadGiant() {
-    const source = await loader.loadAsync('/episode-one/home-giant.glb');
+    const source = await loader.loadAsync('/episode-one/home-giant.glb?v=no-glasses-v1');
     const model = new THREE.Group(), body = source.scene;
     let spine = null;
     body.traverse(node => {
@@ -415,7 +428,7 @@ export function createHomeWorld({
   }
   // Her own shape at a sixteenth of the detail, which black hides, moving as she does.
   async function loadMembers() {
-    const source = await loader.loadAsync('/episode-one/home-member.glb');
+    const source = await loader.loadAsync('/episode-one/home-member.glb?v=no-glasses-v1');
     const clip = pattern => source.animations.find(({ name }) => pattern.test(name));
     members = MEMBERS.map((spec, index) => {
       const model = new THREE.Group(), body = cloneModel(source.scene);
@@ -579,6 +592,7 @@ export function createHomeWorld({
   };
   const hidden = [];
   const haze = new THREE.FogExp2(0xffffff, HAZE / K);
+  const clearHaze = (camera, venus) => Math.min(HAZE, CLEAR_VIEW / Math.max(1, camera.position.distanceTo(venus.position) / K)) / K;
   return {
     get inside() { return inside; },
     get crossing() { return crossing !== null; },
@@ -607,7 +621,12 @@ export function createHomeWorld({
         const moving = lastSeen !== null && Math.hypot(here.x - lastSeen.x, here.z - lastSeen.z) > 0.05 * step;
         lastSeen = here;
         circling = circleSpeed(circling, moving, step);
-        if (!still() && !moving) player.driftCamera?.((turnToClimbers(venus, player, step) ?? CIRCLE * circling) * step);
+        if (!still() && !moving) {
+          // Once the player has turned the view themselves, it is not turned to the giant for them.
+          const toGiant = turnToClimbers(venus, player, step);
+          if (toGiant === null || !player.driftCamera?.(toGiant * step, Infinity)) player.driftCamera?.(CIRCLE * circling * step, HANDS_OFF);
+        }
+        player.stageDistance?.(player.ride ? RIDING_DISTANCE : HOME_VIEW.distance);
         const away = Math.abs(venus.z - HOME.z), toward = Math.cos(Math.PI - model.rotation.y) * Math.sign(HOME.z - venus.z || 1);
         if (away > 1.3) armed = true;
         if (armed && !crossing && entersDoor({ away, aside: venus.x - HOME.x, facing: toward, width: door.width })) crossing = { time: 0, to: false };
@@ -624,6 +643,7 @@ export function createHomeWorld({
       if (!crossing) { hush = 1; return; }
       if (!crossing.heard) { crossing.heard = true; sounds.cross(crossing.to ? 'draw' : 'pull'); }
       // White fills the screen, the places change behind it, and it clears.
+      if (!crossing.time) onVeil(true);
       crossing.time += step;
       if (!crossing.swapped) {
         veil.style.opacity = ease(clamp(crossing.time / 0.45, 0, 1));
@@ -638,7 +658,7 @@ export function createHomeWorld({
       } else {
         veil.style.opacity = 1 - ease(clamp((crossing.time - 0.12) / 0.9, 0, 1));
         if (!crossing.to) hush = ease(clamp(crossing.time, 0, 1));
-        if (crossing.time > 1.05) { crossing = null; veil.style.opacity = 0; }
+        if (crossing.time > 1.05) { crossing = null; veil.style.opacity = 0; onVeil(false); }
       }
     },
     /** Draws home in place of the street. Everything left on the street is skipped. */
@@ -653,6 +673,8 @@ export function createHomeWorld({
       }
       const restore = silhouette(getPlayer()?.visibleModel, shade);
       scene.background = white;
+      const seen = getPlayer()?.visibleModel;
+      haze.density = seen ? clearHaze(camera, seen) : HAZE / K;
       scene.fog = haze;
       try { renderer.render(scene, camera); } finally {
         restore();

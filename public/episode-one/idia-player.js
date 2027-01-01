@@ -2,9 +2,9 @@ import { createBangles } from './bangles.js?v=blue-signs-v1';
 import { createRoofIdleDelay } from './venus-roof-balance.js?v=no-recline-v1';
 import { createRoofKnock, ROOF_DEPARTURE_DELAY } from './roof-knock.js?v=boarding-response-v1';
 import { finishBubbleGum, findGumBone } from './bubble-gum.js?v=sisters-v1';
-import { createVenusClimb } from './venus-climb.js?v=members-climb-v1';
+import { createVenusClimb } from './venus-climb.js?v=wavy-floor-v1';
 import { createVenusFall } from './venus-fall.js?v=fall-v1';
-import { createVenusJumpPose } from './venus-jump-pose.js?v=members-climb-v1';
+import { createVenusJumpPose } from './venus-jump-pose.js?v=wavy-floor-v1';
 import { createPlayerGamepadInput } from './player-gamepad.js?v=new-climb-v1';
 import { createWalkFootsteps } from './walk-footsteps.js?v=vehicle-damage-v1';
 import { createVenusProcessionPose } from './venus-procession-pose.js';
@@ -1591,7 +1591,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
   return {
     clearProcessionPose,
     setCameraDistance: motion.setCameraDistance,
-    stageCamera: motion.stageCamera, driftCamera: motion.driftView,
+    stageCamera: motion.stageCamera, stageDistance: motion.stageDistance, driftCamera: motion.driftView,
     start, stop, update, switchPlayer, preparePlayer, relocate, poseForCinematic, poseForBriefingMotorcycle, clearBriefingRidePose, clearInput, followCamera, getGameplayCameraPose, prepareBriefingHandoffCamera, facePosition, triggerJump, completeEntranceCamera,
     get footprint() { return character?.footprint; },
     get variant() { return character?.variant; },

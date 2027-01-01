@@ -162,6 +162,7 @@ export function createStreetPlayer({
   function resetCameraBoom() {
     wallTurn = null;
     wallTilt = 0;
+    stageRise = null;
     glideTurn = glideTilt = 0;
     sinceDrag = Infinity;
     cameraBoom = 1;
@@ -206,30 +207,37 @@ export function createStreetPlayer({
     glideTilt = speedY * TILT;
   }
   // Another place may frame her its own way: `view` is { elevation, distance, lift } in street metres.
-  let unstaged = null, stageLift = 0;
+  // There the view always keeps to the player's hand: it rises over whatever is in the way, or draws in.
+  let unstaged = null, stageLift = 0, stageBase = 0, stageGoal = null, zoomedByHand = false, stageRise = null, stageBoom = 1;
   function stageCamera(view) {
     if (view) {
       unstaged ??= { ...presets.third };
       Object.assign(presets.third, { elevation: view.elevation, distance: view.distance });
       stageLift = view.lift ?? 0;
+      stageBase = view.distance; stageGoal = null; zoomedByHand = false; stageRise = null;
     } else if (unstaged) { Object.assign(presets.third, unstaged); unstaged = null; stageLift = 0; }
   }
-  // A slow turn of the view while the player's hands are off it.
-  function driftView(turn) {
-    if (perspective !== 'third' || sinceDrag < 1.5) return false;
+  // Eases the staged view out or in, until the player chooses a distance themselves.
+  function stageDistance(distance) { if (unstaged && !zoomedByHand) stageGoal = distance; }
+  // A slow turn of the view once the player's hands have been off it for `pause` seconds.
+  function driftView(turn, pause = 1.5) {
+    if (perspective !== 'third' || sinceDrag < pause) return false;
     orbitYaw = angle(orbitYaw + turn);
     return true;
   }
   function zoom(delta) {
     const preset = presets[perspective];
+    if (unstaged && perspective === 'third') { zoomedByHand = true; stageGoal = null; sinceDrag = 0; }
     preset.distance = C(
       preset.distance * Math.exp(delta * 0.001),
       2.8 * cameraScale,
-      (perspective === 'shoulder' ? 6 : unstaged ? 20 : 11.5) * cameraScale,
+      (perspective === 'shoulder' ? 6 : unstaged ? 40 : 11.5) * cameraScale,
     );
   }
   function setCameraDistance(name) {
-    (unstaged ?? presets.third).distance = cameraDistances[name] ?? thirdBaseDistance;
+    const distance = cameraDistances[name] ?? thirdBaseDistance;
+    (unstaged ?? presets.third).distance = distance;
+    if (unstaged) { presets.third.distance = stageBase * distance / thirdBaseDistance; zoomedByHand = true; stageGoal = null; }
   }
   function reset(x, z, a = 0, yaw = a) {
     jumpsLeft = 2;
@@ -2422,6 +2430,39 @@ export function createStreetPlayer({
     };
   }
 
+  // Whether the camera would stand inside one of these, whatever lies between it and her.
+  const within = (at, boxes) => boxes.some(b => [0, 1, 2].every(i => at[i] > b[i] - cameraRadius && at[i] < b[i + 3] + cameraRadius));
+  function stagedCamera(boxes, dt) {
+    const preset = presets.third;
+    if (stageGoal !== null) preset.distance += (stageGoal - preset.distance) * (1 - Math.exp(-1.8 * dt));
+    const { distance, elevation } = preset, up = player.ride || climb;
+    const pitch = C(elevation, LOOK.third[0], 1.34), low = C((.05 - pitch) / .4, 0, 1);
+    const zoomFocus = .59 + .22 * C((thirdBaseDistance - distance) / (5 * cameraScale), 0, 1);
+    const focus = [player.x, player.y + humpHeight(player.x, player.z) + stepSmoothOffset + stageLift +
+      height * (zoomFocus + Math.max(0, 1.9 - zoomFocus) * low * low * (3 - 2 * low)), player.z];
+    const view = (yaw, e) => buildCameraView(focus, yaw, e, distance, 0, [], 1.4 * cameraScale);
+    // Up on someone's back she is seen over anything lower than her; on the ground nothing should hide her.
+    const tall = up ? boxes.filter(b => b[4] > focus[1] + 1) : boxes;
+    const room = v => cameraCast(v.focus, v.end, up && within(v.end, boxes) ? boxes : tall);
+    const needed = yaw => {
+      let best = 0, most = room(view(yaw, pitch));
+      if (most > .98) return 0;
+      for (let rise = .1; pitch + rise <= 1.3; rise += .1) {
+        const open = room(view(yaw, pitch + rise));
+        if (open > most + .05) { best = rise; most = open; }
+        if (open > .98) break;
+      }
+      return best;
+    };
+    // Looking a little to either side lets it rise before it has to.
+    const rise = Math.max(...[[0, 1], [.2, .85], [-.2, .85], [.4, .55], [-.4, .55], [.65, .2], [-.65, .2]].map(([aside, share]) => needed(orbitYaw + aside) * share));
+    const fresh = stageRise === null;
+    stageRise = fresh ? rise : stageRise + (rise - stageRise) * (1 - Math.exp(-(rise > stageRise ? 7 : 3) * dt));
+    const now = view(orbitYaw, C(pitch + stageRise, LOOK.third[0], 1.34)), open = Math.max(room(now), Math.min(1, 1.1 / distance));
+    stageBoom = fresh ? open : stageBoom + Math.max(-12 * dt / distance, (open - stageBoom) * (1 - Math.exp(-(open < stageBoom ? 9 : 2.5) * dt)));
+    return cameraFrame(now, stageBoom);
+  }
+
   // dt is null to read the settled view without moving the camera along.
   function resolveCamera(castBoxes, h, dt = null) {
     const { distance, elevation } = presets[perspective];
@@ -2484,6 +2525,7 @@ export function createStreetPlayer({
       glideTilt *= left;
       if (Math.hypot(glideTurn, glideTilt) < 0.02) glideTurn = glideTilt = 0;
     }
+    if (unstaged && perspective === 'third') return stagedCamera(castBoxes, stepDt);
     const baseView = resolveCamera(castBoxes, height, stepDt);
     cameraOrbit = 0;
     const baseEnd = baseView.focus.map((value, i) => value + (baseView.end[i] - value) * baseView.boom);
@@ -2595,6 +2637,7 @@ export function createStreetPlayer({
     if (Number.isFinite(actorHeight) && actorHeight > 0) height = actorHeight;
   }
   function cameraPose(castBoxes = [], actorHeight = height) {
+    if (unstaged && perspective === 'third') return stagedCamera(castBoxes, 0);
     const view = resolveCamera(castBoxes, Number.isFinite(actorHeight) && actorHeight > 0 ? actorHeight : height);
     return cameraFrame(view, view.boom);
   }
@@ -2610,6 +2653,7 @@ export function createStreetPlayer({
     cameraPose,
     drag,
     stageCamera,
+    stageDistance,
     driftView,
     get cameraStaged() { return unstaged !== null; },
     flick,

@@ -93,7 +93,7 @@ export function createGiant({ cycle = 3.4 } = {}) {
     rounds: () => GIANT_BODY.map(along => ({ x: giant.x + Math.sin(giant.heading) * along, z: giant.z + Math.cos(giant.heading) * along, room: 3.1 })),
   };
   // Solid blocks for the camera to stay out of. From her back, only her head and hips are in the way.
-  giant.boxes = riding => (riding ? [[3.05, 0.9, 7]] : [[-3, 1.35, 3.8], [-1.2, 1, 3.1], [0.9, 1, 3.1], [2.9, 1.25, 7]]).map(([along, room, high]) => {
+  giant.boxes = riding => [[-3, 1.35, 3.8], [3.05, 1, 7], ...(riding ? [] : [-1.9, -1.2, -0.5, 0.2, 0.9, 1.6, 2.3].map(along => [along, 0.95, 3.1]))].map(([along, room, high]) => {
     const x = giant.x + Math.sin(giant.heading) * along, z = giant.z + Math.cos(giant.heading) * along;
     return [x - room, 0, z - room, x + room, high, z + room];
   });

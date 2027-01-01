@@ -25,9 +25,9 @@ import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js?v=gener
 import { createPowerSounds } from '/episode-one/power-audio.js?v=generators-v1';
 import { createStreetAudio } from '/episode-one/street-audio.js?v=no-generators-v1';
 import { publishRestitutionPaPose } from '/episode-one/restitution-pa-audio.js?v=generators-v1';
-import { createHomeWorld } from '/episode-one/home-world.js?v=members-climb-v1';
+import { createHomeWorld } from '/episode-one/home-world.js?v=wavy-floor-v1';
 import { createStarField } from '/episode-one/star-field.js?v=stars-v2';
-import { createIgunStreet } from '/episode-one/igun-street.js?v=members-climb-v1';
+import { createIgunStreet } from '/episode-one/igun-street.js?v=wavy-floor-v1';
 import { createPowerReaction } from '/episode-one/power-reactions.js?v=no-generators-v1';
 import { attachMinimapCartography, computeWaypointEdgeIndicator } from '/episode-one/minimap-cartography.js?v=expanded-spaces-v1';
 import { createTacticalMap } from '/episode-one/tactical-map.js?v=bronze-circles-v1';
@@ -54,7 +54,7 @@ import { createCupidFinishes, finishCupidMesh, chooseCupidColor, chooseOrangeCup
 import { createStylePreview } from '/episode-one/style-preview.js?v=orbit-hint-v1';
 import { createVenusStyle } from '/episode-one/venus-style.js?v=compact-panel-v2';
 import { createPlayerMenu } from '/episode-one/player-menu.js?v=unified-menu-v1';
-import { createIdiaPlayer, MODEL_URL, Q_MODEL_URL } from '/episode-one/idia-player.js?v=members-climb-v1';
+import { createIdiaPlayer, MODEL_URL, Q_MODEL_URL } from '/episode-one/idia-player.js?v=wavy-floor-v1';
 import {
     createIdiaMetalGlints,
     cupidEarringMeshes,
@@ -422,6 +422,9 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
         let encirclement = null;
         let idiaPlayer = null;
         let homeWorld = null;
+        // What home keeps off the screen, as in the styles for [data-at-home].
+        const HOME_HIDES = `#episode-stats, #episode-timecode, #powerups-hud, #mission-guidance, .venus-fund, .auction-item,
+            #restitution-radio-hud, #venus-goals, #roster-list, .game-disclaimer, #home-exit`;
         let sb2DevPreview = null;
         let exploring = false;
         let wrongItemTimer;
@@ -3428,6 +3431,12 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
                 !fundDialog.open && !denialCinematic?.active && !cameraFocusTransition &&
                 fundDialog.dataset.phase !== 'decision' && fundDialog.dataset.phase !== 'complete',
             onHeel: volume => { if (volume > 0.01) playHeel(audioCtx, homeWorld.soundInput ?? masterGainNode, trackSceneAudioNode, volume); },
+            // Nothing is shown over the white: what belongs on screen fades in once Venus can be seen.
+            onVeil: veiled => {
+                sceneRoot.toggleAttribute('data-crossing', veiled);
+                if (!veiled) for (const item of sceneRoot.querySelectorAll(HOME_HIDES))
+                    item.animate?.([{ opacity: 0 }, {}], { duration: 450, delay: 250, fill: 'backwards', easing: 'ease-out' });
+            },
             // The clock, the traffic and the announcements all wait while she is home.
             onCross: atHome => {
                 sceneRoot.toggleAttribute('data-at-home', atHome);
