@@ -2,9 +2,9 @@ import { drawIgunPlate, IGUN_BUS_RED, IGUN_PLATE_ASPECT, IGUN_PLATE_SCREWS } fro
 import { architectureScale } from './architecture-scale.js?v=expanded-spaces-v1';
 import { placeRearParking } from './rear-parking.js';
 import { createCupidTraffic } from './cupid-traffic.js?v=horn-yield-v1';
-import { createStreetPlayer } from './street-player.js?v=living-gaze-v1';
+import { createStreetPlayer } from './street-player.js?v=worn-okada-v1';
 import { createVehicleMotion } from './vehicle-motion.js?v=okada-v1';
-import { createHeightProfile } from './surface-contact.js?v=living-gaze-v1';
+import { createHeightProfile } from './surface-contact.js?v=worn-okada-v1';
 import { createStreetNavigation } from './street-navigation.js?v=veranda-routing-v1';
 import { selectRandomizedBronzeDisplays, toPickupTuple } from './bronze-display-randomizer.js?v=cardinal-bronzes-v1';
 import { LED_ATLAS_ROWS, LED_ROWS, layoutLedText, ledPanelShader } from './led-signs.js?v=street-power-v1';
@@ -14,7 +14,7 @@ import { createLivingLamps, lampRuns, shadeColor } from './living-lamps.js?v=str
 import { arcLight, createPowerGrid, createSparks, gridUniforms, pickTransformer } from './power-grid.js?v=street-power-v1';
 import { BULB_BINS, bulbLight, bulbShader, bulbSwing, bulbTable, hangBulb, roomShader, swing, wallGlobe, wallLampLight } from './room-light.js?v=no-generators-v1';
 import { createGlare, GLARE_SIZE, paintGlare, roadStreaks } from './glare.js?v=okada-v1';
-import { HEADLAMP, TAIL_LAMP, TAILPIPE } from './okada.js?v=okada-v1';
+import { HEADLAMP, TAIL_LAMP, TAILPIPE } from './okada.js?v=worn-okada-v1';
 import { ARCH_END, ARCH_START, CANOPY_BACK, CANOPY_FRONT, canopyArc, canopyHem, canopySection, canopySide } from './keke-canopy.js?v=keke-canopy-v1';
 import {
   HEEL_IMPRINT_ATLAS_SIZE,
