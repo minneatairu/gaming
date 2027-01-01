@@ -5400,16 +5400,17 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   const BUS_ROOF_HEIGHT = 2.2;
   const BUS_FLOOR_HEIGHT = 0.465;
   // The passenger door, slid all the way back: it hangs outside the rear quarter on its track and
-  // half covers the wheel. Kept apart from the bodywork so nobody can stand on its top edge.
+  // half covers the wheel. Most buses ride with it only half open, drawn forward by HALF_SHUT. Kept apart from the bodywork so nobody can stand on its top edge.
   const SLID_DOOR = { x: -1.004, inner: -.974, front: .6, back: 1.8, low: .425, waist: 1.24, sill: 1.35, head: 1.9, top: 1.985 };
+  const HALF_SHUT = .6;
   // The buses' windows take the clearer of the two glass finishes.
   function busGlass(body) {
     for (let i = 6; i < body.length; i += 12) if (body[i] === 5) body[i] = 19;
     return body;
   }
-  function* slidDoor(c) {
+  function* slidDoor(c, forward = 0) {
     data = [];
-    const { x, inner, front, back, low, waist, sill, head, top } = SLID_DOOR;
+    const { x, inner, low, waist, sill, head, top } = SLID_DOOR, front = SLID_DOOR.front - forward, back = SLID_DOOR.back - forward;
     const panel = (z0, z1, y0, y1, k) => face([[x, y0, z0], [x, y0, z1], [x, y1, z1], [x, y1, z0]], k, 4);
     // Pressed steel below: a shallow swage line catches the light, as on the bodywork behind.
     for (const [y0, y1, k] of [[low, .7, shade(RED, .94)], [.7, .73, shade(RED, .7)], [.73, waist, RED]]) panel(front, back, y0, y1, k);
@@ -5437,7 +5438,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     rod([-.9, .425, front - .07], [inner - .006, .45, front + .05], .013, darkSteel, data, 6);
     return busGlass(yield* curvedBody(data, 'bus'));
   }
-  function* bus(c, lit, doorsClosed = false) {
+  function* bus(c, lit, doorsClosed = false, doorForward = HALF_SHUT) {
     data = [];
     let lights = [],
       half = 0.93,
@@ -5802,7 +5803,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     plateHolder('bus');
     let curved = busGlass(yield* curvedBody(data, 'bus'));
     vehicleProfiles.bus ??= createHeightProfile([curved]);
-    if (!doorsClosed) append(curved, yield* slidDoor(c));
+    if (!doorsClosed) append(curved, yield* slidDoor(c, doorForward));
     append(curved, yield* sideMirrors('bus', c));
     let m = yield* meshAsync(curved);
     data = [];
@@ -5848,6 +5849,8 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     const c = busColors[index];
     buses.push([yield* bus(c, true, index === 1), yield* bus(c, false, index === 1)]);
   }
+  // A bus that carries a CUPID in its doorway keeps the door right back, clear of them.
+  const loadedBus = [yield* bus(busColors[0], true, false, 0), yield* bus(busColors[0], false, false, 0)];
   // Woven check fabric, still sampled by the street shader.
   // Repeatable woven polypropylene tartan, filtered with mipmaps at distant views.
   const ghanaPlaidTex = (() => {
@@ -7776,8 +7779,8 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   const model = (v) => {
     const lightVariant = v.lightsOff ? 1 : 0;
     if (v.type === 'keke') return kekes[lightVariant];
-    const variant = v.index % buses.length;
-    return buses[(v.collector || v.cashDelivery || v === cashVehicle) && variant === 1 ? 0 : variant][lightVariant];
+    if (v.collector || v.cashDelivery || v.cinematicCash || v === activeCashVehicle || v === cashVehicle) return loadedBus[lightVariant];
+    return buses[v.index % buses.length][lightVariant];
   };
   // Damage belongs to the vehicle instance, not its current position on the road.
   // Each stiletto heel strike renders as a single lightweight curved-surface decal quad (2 triangles)
