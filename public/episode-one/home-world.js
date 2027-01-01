@@ -465,7 +465,7 @@ export function createHomeWorld({
     }
   }
   async function loadEveryone() {
-    const [guardSource, earringSource] = await Promise.all([loader.loadAsync('/episode-one/home-guard.glb?v=round-v5'),
+    const [guardSource, earringSource] = await Promise.all([loader.loadAsync('/episode-one/home-guard.glb?v=round-v6'),
       loader.loadAsync('/episode-one/home-earring.glb?v=cupid-hoops-v1'), load()]);
     earrings = earringSource.scene;
     placeGuards(guardSource);
