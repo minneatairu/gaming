@@ -3,7 +3,7 @@ import { architectureScale } from './architecture-scale.js?v=expanded-spaces-v1'
 import { placeRearParking } from './rear-parking.js';
 import { createCupidTraffic } from './cupid-traffic.js?v=horn-yield-v1';
 import { createStreetPlayer } from './street-player.js?v=free-camera-v1';
-import { createVehicleMotion } from './vehicle-motion.js?v=vehicle-motion-v1';
+import { createVehicleMotion } from './vehicle-motion.js?v=okada-v1';
 import { createHeightProfile } from './surface-contact.js?v=hand-room-v1';
 import { createStreetNavigation } from './street-navigation.js?v=veranda-routing-v1';
 import { selectRandomizedBronzeDisplays, toPickupTuple } from './bronze-display-randomizer.js?v=cardinal-bronzes-v1';
@@ -13,7 +13,8 @@ import { CURTAIN_SPANS, CURTAIN_STYLES, curtainQuads, curtainWear, swingCurtain 
 import { createLivingLamps, lampRuns, shadeColor } from './living-lamps.js?v=street-power-v1';
 import { arcLight, createPowerGrid, createSparks, gridUniforms, pickTransformer } from './power-grid.js?v=street-power-v1';
 import { BULB_BINS, bulbLight, bulbShader, bulbSwing, bulbTable, hangBulb, roomShader, swing, wallGlobe, wallLampLight } from './room-light.js?v=no-generators-v1';
-import { createGlare, GLARE_SIZE, paintGlare, roadStreaks } from './glare.js?v=real-lamps-v1';
+import { createGlare, GLARE_SIZE, paintGlare, roadStreaks } from './glare.js?v=okada-v1';
+import { HEADLAMP, TAIL_LAMP, TAILPIPE } from './okada.js?v=okada-v1';
 import { ARCH_END, ARCH_START, CANOPY_BACK, CANOPY_FRONT, canopyArc, canopyHem, canopySection, canopySide } from './keke-canopy.js?v=keke-canopy-v1';
 import {
   HEEL_IMPRINT_ATLAS_SIZE,
@@ -8648,6 +8649,13 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
         });
       }
     }
+    motorcyclesInView().forEach(({ bike, at, ahead, vehicle }) => {
+      bike.lights.level = glareLevel;
+      const common = { vehicle, ownGlare: true, brake: 0 };
+      bike.key ??= `okada${++motorcycleCount}`;
+      a.push({ ...common, id: `${bike.key}:0`, p: at(HEADLAMP), k: 2, w: vehicleLight, d: ahead, c: [.92, .96, 1], r: 0 });
+      a.push({ ...common, id: `${bike.key}:1`, p: at(TAIL_LAMP), k: 3, w: vehicleLight * .6, d: ahead.map(n => -n), c: [.98, .06, .02], r: 0 });
+    });
     for (const v of traffic.filter(vehicle => !vehicle.extractionBike))
       for (const [n, l] of model(v).lights.entries()) {
         let s = l.kind === 2 ? -1 : 1;
@@ -8680,9 +8688,27 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
           motion.vehicleCameraCast(eye, end, v, 0) < 1);
     },
   });
+  // The society's motorcycles are models of their own; this is where each stands on the street.
+  let motorcycles = null, motorcycleCount = 0;
+  function motorcyclesInView() {
+    const out = [];
+    for (const bike of motorcycles ?? []) {
+      const { root, unit, lights: { on } } = bike;
+      if (!on || !root.visible || !root.parent) continue;
+      const x = root.position.x / scale, y = (root.position.y - groundLevel) / scale, z = entranceZ - root.position.z / scale;
+      if (Math.hypot(x - cam.x, z - cam.z) > 78) continue;
+      const size = unit / scale, ahead = [Math.sin(root.rotation.y), -Math.cos(root.rotation.y)];
+      out.push({ bike, x, z, size, ahead, a: -root.rotation.y,
+        vehicle: traffic.find(v => v.extractionBike && Math.hypot(v.x - x, v.z - z) < .5),
+        at: ([side, height, along]) => [x + (ahead[0] * along - ahead[1] * side) * size, y + height * size, z + (ahead[0] * side + ahead[1] * along) * size] });
+    }
+    return out;
+  }
   const TAILPIPES = { bus: [.555, .327, 1.99], keke: [.38, .345, 1.09] };
   function drawExhaust(visible, dt) {
     const near = visible.filter(v => Math.hypot(v.x - cam.x, v.z - cam.z) < 28);
+    if (dt > 0) for (const { bike, x, z, at, ahead } of motorcyclesInView())
+      if (Math.hypot(x - cam.x, z - cam.z) < 28) vehicleMotion.wisp(bike, Math.min(dt, .1), at(TAILPIPE), ahead.map(n => -n));
     const puffs = [...vehicleMotion.smoke(near, Math.min(dt, .1), v => local(TAILPIPES[v.type], v)), ...sparks.smoke.filter(p => p.age > 0)];
     if (!puffs.length) return;
     const out = [];
@@ -8850,6 +8876,10 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
         draw(v.type === 'bus' ? busGroundBeam : kekeGroundBeam, 16);
       }
       gl.uniform1f(U.beamClip, -30);
+      for (const { x, z, a, size } of motorcyclesInView()) {
+        pose(x, z, a, 0, [0, 0, 0], 0, size);
+        draw(kekeGroundBeam, 16);
+      }
     }
     gl.disable(gl.BLEND);
     gl.enable(gl.DEPTH_TEST);
@@ -11263,6 +11293,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     dispatchExtractionMotorcycle,
     setExtractionMotorcycleTarget,
     extractionMotorcyclePose,
+    lightMotorcycles(bikes) { motorcycles = bikes; },
     departExtractionMotorcycle,
     cancelExtractionMotorcycle,
     removeDepartingExtractionMotorcycle,

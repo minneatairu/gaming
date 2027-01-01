@@ -1,63 +1,55 @@
 import {
-  buildInspectorMotorcycle, DRIVER_SEAT, DRIVER_PEG, PILLION_SEAT,
+  buildOkada, motorcycles, prepareOkadas, DRIVER_SEAT, DRIVER_PEG, PILLION_SEAT,
   PILLION_PEG, THIRD_SEAT, THIRD_PEG, WHEEL_RADIUS,
-} from './inspector-motorcycle.js?v=bolted-plates-v1';
+} from './okada.js?v=okada-v1';
 
+export { motorcycles };
 export const MOTORCYCLE_CAPACITY = 3;
+// What the chrome reflects, given while the game loads; the bikes are shaped then too.
+let reflections = null;
+export function setMotorcycleReflections(envMap, THREE = null) {
+  reflections = envMap;
+  if (THREE) prepareOkadas(THREE);
+}
 
 export function createBriefingMotorcycle(THREE, count, unit, lane = 0) {
   const plateNumber = `${String(22 + lane).padStart(5, '0')}`;
-  const { root, wheels, grip } = buildInspectorMotorcycle(THREE, plateNumber, count === MOTORCYCLE_CAPACITY);
-  const extent = new THREE.Box3().setFromObject(root);
+  const { root, wheels, grip, lights, dispose } = buildOkada(THREE, plateNumber, count === MOTORCYCLE_CAPACITY, reflections);
+  const extent = new THREE.Box3();
+  root.traverse(node => { if (node.isMesh) extent.expandByObject(node); });
   const seats = [
     { seat: DRIVER_SEAT, peg: DRIVER_PEG, grip, lean: THREE.MathUtils.degToRad(26) },
     { seat: PILLION_SEAT, peg: PILLION_PEG, grip: [.165, DRIVER_SEAT[1] + .095 + .14, DRIVER_SEAT[2] + .04], lean: THREE.MathUtils.degToRad(26) },
     { seat: THIRD_SEAT, peg: THIRD_PEG, grip: [.165, PILLION_SEAT[1] + .095 + .14, PILLION_SEAT[2] + .04], lean: THREE.MathUtils.degToRad(26) },
   ].slice(0, count);
-  const geometries = new Set();
-  const materials = new Set();
-  const textures = new Set();
-  root.traverse(node => {
-    if (!node.isMesh) return;
-    geometries.add(node.geometry);
-    for (const material of Array.isArray(node.material) ? node.material : [node.material]) {
-      materials.add(material);
-      for (const value of Object.values(material)) {
-        if (value?.isTexture) textures.add(value);
-      }
-    }
-  });
   root.visible = false;
   root.scale.setScalar(unit);
-  let runningLamp = null;
+  const still = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
+  let travelled = 0, pace = 0;
 
-  return {
-    root, seats, unit, extent: unit * Math.max(-extent.min.z, extent.max.z),
-    setRunning(running) {
-      if (!runningLamp && running) {
-        const geometry = new THREE.BoxGeometry(.19, .035, .035);
-        const material = new THREE.MeshStandardMaterial({ color: 0xfff4d8, emissive: 0xffe6b0, emissiveIntensity: 2, toneMapped: false });
-        runningLamp = new THREE.Mesh(geometry, material);
-        runningLamp.position.set(0, .89, .67);
-        root.add(runningLamp); geometries.add(geometry); materials.add(material);
-      }
-      if (runningLamp) runningLamp.visible = running;
-    },
+  const bike = {
+    root, seats, unit, lights, extent: unit * Math.max(-extent.min.z, extent.max.z),
+    setRunning(running) { lights.on = Boolean(running); },
     move(x, y, z, yaw, travel, bank = 0, pitch = 0, bump = 0) {
+      // A standing engine shakes the bike a little; pulling away smooths it out.
+      pace += (Math.min(1, Math.abs(travel - travelled) / (unit * .04)) - pace) * .12;
+      travelled = travel;
+      const shake = still?.matches ? 0 : Math.sin(performance.now() * .058) * .0032 * (1 - pace);
       root.position.set(x, y + bump, z);
       if (root.rotation.order !== 'YXZ') root.rotation.order = 'YXZ';
       root.rotation.y = yaw;
       root.rotation.x = pitch;
-      root.rotation.z = bank;
+      root.rotation.z = bank + shake;
       for (const wheel of wheels) wheel.rotation.x = travel / (WHEEL_RADIUS * unit);
     },
     dispose() {
+      motorcycles.delete(bike);
       root.removeFromParent();
-      for (const geometry of geometries) geometry.dispose();
-      for (const material of materials) material.dispose();
-      for (const texture of textures) texture.dispose();
+      dispose();
     },
   };
+  motorcycles.add(bike);
+  return bike;
 }
 
 // Plant the pelvis on the saddle, then solve each two-bone chain toward its
