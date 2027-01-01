@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CYCLE, PHRASE, STYLES, TEMPO, createSet, danceAt, drumLevel, rounded, styleAt } from '../public/episode-one/home-dance.js';
+import { CYCLE, PHRASE, STYLES, TEMPO, createSet, danceAt, styleAt } from '../public/episode-one/home-dance.js';
 import { LEGWORK } from '../public/episode-one/home-legwork.js';
 import { HOME, ROAM, STAGE, WALKERS, corner, patrol } from '../public/episode-one/home-world.js';
 
@@ -83,10 +83,4 @@ test('the walkers go round their floor, which lies where Venus can reach it', ()
     }
     assert.equal(reached.size, route.length, 'nobody gets stuck');
   }
-});
-
-test('the drum carries close by, without drowning the rest, and is softer from afar', () => {
-  assert.ok(drumLevel(0) >= 1 && rounded(2) * drumLevel(0) < 1, 'it never crackles');
-  assert.ok(Math.abs(rounded(0.2) - 0.2) < 0.01);
-  assert.ok(drumLevel(9) < drumLevel(2) / 3);
 });
