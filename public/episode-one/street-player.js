@@ -205,16 +205,30 @@ export function createStreetPlayer({
     glideTurn = -speedX * TURN;
     glideTilt = speedY * TILT;
   }
+  // Another place may frame her its own way: `view` is { elevation, distance } in street metres.
+  let unstaged = null;
+  function stageCamera(view) {
+    if (view) {
+      unstaged ??= { ...presets.third };
+      Object.assign(presets.third, { elevation: view.elevation, distance: view.distance });
+    } else if (unstaged) { Object.assign(presets.third, unstaged); unstaged = null; }
+  }
+  // A slow turn of the view while the player's hands are off it.
+  function driftView(turn) {
+    if (perspective !== 'third' || sinceDrag < 1.5) return false;
+    orbitYaw = angle(orbitYaw + turn);
+    return true;
+  }
   function zoom(delta) {
     const preset = presets[perspective];
     preset.distance = C(
       preset.distance * Math.exp(delta * 0.001),
       2.8 * cameraScale,
-      (perspective === 'shoulder' ? 6 : 11.5) * cameraScale,
+      (perspective === 'shoulder' ? 6 : unstaged ? 20 : 11.5) * cameraScale,
     );
   }
   function setCameraDistance(name) {
-    presets.third.distance = cameraDistances[name] ?? thirdBaseDistance;
+    (unstaged ?? presets.third).distance = cameraDistances[name] ?? thirdBaseDistance;
   }
   function reset(x, z, a = 0, yaw = a) {
     jumpsLeft = 2;
@@ -2581,6 +2595,9 @@ export function createStreetPlayer({
     camera,
     cameraPose,
     drag,
+    stageCamera,
+    driftView,
+    get cameraStaged() { return unstaged !== null; },
     flick,
     zoom,
     setCameraDistance,

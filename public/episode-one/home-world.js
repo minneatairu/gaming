@@ -10,6 +10,13 @@ import { createBangles } from './bangles.js?v=blue-signs-v1';
 export const HOME = { x: 600, z: 0, reach: 24 };
 const CENTRE_Z = HOME.z + 9;
 const TILE = 0.93;
+// Calabar's own white haze, which thickens with the square of distance, for each street metre.
+const HAZE = 0.018 / 0.15;
+// Its camera too: off the grid of the floor, low, standing back, and circling once a minute.
+export const HOME_VIEW = { yaw: Math.atan2(18, 43), elevation: 0.15, distance: 5.6 };
+const CIRCLE = Math.PI * 2 / 60;
+/** How fast the view circles: easing in while she stands, and giving way as soon as she walks. */
+export const circleSpeed = (now, moving, delta) => now + ((moving ? 0 : 1) - now) * (1 - Math.exp(-delta * (moving ? 6 : 0.9)));
 const NEAR_DOOR = 18; // Metres from the door at which home starts to load.
 // Calabar's own patrol routes, in its units; one unit is 15 cm here.
 const UNIT = 0.15;
@@ -117,7 +124,7 @@ export function strollWalker(walker, delta, walkers, venus, standing = []) {
 const DOORWAY_VERTEX = `varying vec3 at; varying vec2 vUv;
 void main() { vec4 p = modelMatrix * vec4(position, 1.0); at = p.xyz; vUv = uv; gl_Position = projectionMatrix * viewMatrix * p; }`;
 const DOORWAY_FRAGMENT = `varying vec3 at; varying vec2 vUv;
-uniform vec3 origin; uniform vec3 into; uniform float tile; uniform float night;
+uniform vec3 origin; uniform vec3 into; uniform float tile; uniform float night; uniform float haze;
 void main() {
   vec3 ray = normalize(at - cameraPosition);
   vec3 color = mix(vec3(1.0), vec3(0.012, 0.014, 0.03), night);
@@ -128,7 +135,7 @@ void main() {
     vec2 w = max(fwidth(cell), 0.0001);
     vec2 wave = 2.0 * (abs(fract((cell - 0.5 * w) * 0.5) - 0.5) - abs(fract((cell + 0.5 * w) * 0.5) - 0.5)) / w;
     float check = 0.5 - 0.5 * wave.x * wave.y;
-    float fog = 1.0 - exp(-t / (tile * 7.0));
+    float fog = mix(1.0 - exp(-t * t * haze * haze), 1.0 - exp(-t / (tile * 7.0)), night);
     vec3 floorColor = mix(vec3(check), mix(vec3(0.02), vec3(0.3, 0.2, 0.11), check), night);
     color = mix(floorColor, color, fog);
   }
@@ -141,7 +148,9 @@ void main() {
     lamps += exp(-dot(d, d) * 2600.0) + 0.22 * exp(-dot(d, d) * 160.0);
   }
   color += vec3(1.0, 0.68, 0.34) * lamps * night;
-  gl_FragColor = vec4(color, 1.0);
+  // Seen from inside, the dark doorway sinks into home's haze too, but less, so the way out can be found.
+  float off = distance(at, cameraPosition) * haze * 0.55;
+  gl_FragColor = vec4(mix(color, vec3(1.0), (1.0 - exp(-off * off)) * night), 1.0);
 }`;
 const SPILL_FRAGMENT = `varying vec2 vUv; uniform float strength;
 void main() {
@@ -231,7 +240,7 @@ function createHomeAudio(getAudio) {
 
 export function createHomeWorld({
   THREE, loader, cloneModel, scene, world, street, groundLevel, envMap, veil, getAudio,
-  getPlayer, canEnter = () => true, onCross = () => {},
+  getPlayer, still = () => false, canEnter = () => true, onCross = () => {},
 }) {
   const K = street.scale, door = street.homeDoor;
   if (!door) return null;
@@ -247,7 +256,7 @@ export function createHomeWorld({
       vertexShader: DOORWAY_VERTEX, fragmentShader: DOORWAY_FRAGMENT,
       // The street's is set in a wall, so from behind it must never hide the street from the camera.
       side: night ? THREE.DoubleSide : THREE.FrontSide,
-      uniforms: { origin: { value: position.clone() }, into: { value: new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw)) }, tile: { value: TILE * K }, night: { value: night ? 1 : 0 } },
+      uniforms: { origin: { value: position.clone() }, into: { value: new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw)) }, tile: { value: TILE * K }, haze: { value: HAZE / K }, night: { value: night ? 1 : 0 } },
     });
     const opening = new THREE.Mesh(new THREE.PlaneGeometry(width * K, height * K), material);
     opening.position.y = height * K / 2;
@@ -316,8 +325,9 @@ export function createHomeWorld({
     audio.load();
     const source = await loader.loadAsync('/episode-one/home-leopard.glb');
     const shade = new THREE.Mesh(new THREE.CircleGeometry(1, 28), new THREE.ShaderMaterial({
-      vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-      fragmentShader: 'varying vec2 vUv; void main() { float d = length(vUv - 0.5) * 2.0; gl_FragColor = vec4(vec3(0.0), 0.34 * pow(max(0.0, 1.0 - d), 1.4)); }',
+      uniforms: { haze: { value: HAZE / K } },
+      vertexShader: 'varying vec2 vUv; varying float off; uniform float haze; void main() { vUv = uv; vec4 p = modelViewMatrix * vec4(position, 1.0); off = length(p.xyz) * haze; gl_Position = projectionMatrix * p; }',
+      fragmentShader: 'varying vec2 vUv; varying float off; void main() { float d = length(vUv - 0.5) * 2.0; gl_FragColor = vec4(vec3(0.0), 0.34 * pow(max(0.0, 1.0 - d), 1.4) * exp(-off * off)); }',
       transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
     }));
     shade.rotation.x = -Math.PI / 2;
@@ -397,6 +407,7 @@ export function createHomeWorld({
     });
   };
 
+  let circling = 1, lastSeen = null;
   let inside = false, crossing = null, armed = true, eye = null, hush = 1;
   const closePairs = new Set();
   const local = position => ({ x: position.x / K, z: street.entranceZ - position.z / K });
@@ -406,7 +417,10 @@ export function createHomeWorld({
     place.visible = next;
     if (next) matchHeight();
     armed = false;
-    if (next) getPlayer().relocate({ x: HOME.x, z: HOME.z + 4.6, heading: 0.5 });
+    getPlayer().stageCamera?.(next ? HOME_VIEW : null);
+    circling = 1;
+    lastSeen = null;
+    if (next) getPlayer().relocate({ x: HOME.x, z: HOME.z + 4.6, heading: HOME_VIEW.yaw });
     else getPlayer().relocate({ x: door.x - door.side * 2.6, z: door.z, heading: -door.side * Math.PI / 2 });
     onCross(next);
   }
@@ -457,7 +471,7 @@ export function createHomeWorld({
     return shades.get(kind);
   };
   const hidden = [];
-  const fogWas = { color: new THREE.Color(), near: 0, far: 0 };
+  const haze = new THREE.FogExp2(0xffffff, HAZE / K);
   return {
     get inside() { return inside; },
     get crossing() { return crossing !== null; },
@@ -473,6 +487,10 @@ export function createHomeWorld({
       let near = inside ? 1 : 0;
       if (venus && inside) {
         moveWalkers(step, venus);
+        const moving = lastSeen !== null && Math.hypot(venus.x - lastSeen.x, venus.z - lastSeen.z) > 0.05 * step;
+        lastSeen = venus;
+        circling = circleSpeed(circling, moving, step);
+        if (!still() && !moving) player.driftCamera?.(CIRCLE * circling * step);
         const away = Math.abs(venus.z - HOME.z), toward = Math.cos(Math.PI - model.rotation.y) * Math.sign(HOME.z - venus.z || 1);
         if (away > 1.3) armed = true;
         if (armed && !crossing && entersDoor({ away, aside: venus.x - HOME.x, facing: toward, width: door.width })) crossing = { time: 0, to: false };
@@ -510,7 +528,6 @@ export function createHomeWorld({
     render(renderer, camera) {
       eye = camera;
       const fog = scene.fog, background = scene.background;
-      fogWas.color.copy(fog.color); fogWas.near = fog.near; fogWas.far = fog.far;
       for (const child of world.children) {
         if (child === place || !child.visible || child.position.x > HOME.x * K / 2 ||
             (!child.position.x && !child.position.z)) continue;
@@ -519,11 +536,11 @@ export function createHomeWorld({
       }
       const restore = silhouette(getPlayer()?.visibleModel, shade);
       scene.background = white;
-      fog.color.copy(white); fog.near = 6 * K; fog.far = 30 * K;
+      scene.fog = haze;
       try { renderer.render(scene, camera); } finally {
         restore();
         scene.background = background;
-        fog.color.copy(fogWas.color); fog.near = fogWas.near; fog.far = fogWas.far;
+        scene.fog = fog;
         for (const child of hidden) child.visible = true;
         hidden.length = 0;
       }

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, statSync } from 'node:fs';
-import { HOME, MEMBERS, WALKERS, entersDoor, silhouette, strollWalker, turnMember } from '../public/episode-one/home-world.js';
+import { HOME, HOME_VIEW, MEMBERS, circleSpeed, WALKERS, entersDoor, silhouette, strollWalker, turnMember } from '../public/episode-one/home-world.js';
 
 const walker = (over = {}) => ({
   x: 0, z: 0, route: [[0, 0], [0, 20]], next: 1, heading: 0, speed: 1.8, turn: 6, gait: 1, watched: 0, rested: 0, ...over,
@@ -86,4 +86,15 @@ test('the members stand apart, turn to Venus as she comes, and turn back when sh
     for (let i = 0; i < 240; i++) turnMember(her, 1 / 30, { x: her.x + 20, z: her.z });
     assert.ok(off(her.rest) < 0.36);
   }
+});
+
+test('home is seen as Calabar was: off the grid, and circling only while she stands', () => {
+  assert.ok(Math.abs(HOME_VIEW.yaw - 0.396) < 0.01);
+  let speed = 1;
+  for (let i = 0; i < 20; i++) speed = circleSpeed(speed, true, 1 / 30);
+  assert.ok(speed < 0.05, 'gives way when she walks');
+  for (let i = 0; i < 30; i++) speed = circleSpeed(speed, false, 1 / 30);
+  assert.ok(speed > 0.4 && speed < 0.8, 'and eases back in');
+  for (let i = 0; i < 150; i++) speed = circleSpeed(speed, false, 1 / 30);
+  assert.ok(speed > 0.95);
 });
