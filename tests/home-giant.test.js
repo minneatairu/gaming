@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { statSync } from 'node:fs';
-import { backHeight, createGiant, landings } from '../public/episode-one/home-giant.js';
+import { existsSync, readFileSync, statSync } from 'node:fs';
+import { createGiant, landings } from '../public/episode-one/home-giant.js';
 import { HOME, MEMBERS, WALKERS, strollWalker } from '../public/episode-one/home-world.js';
 
 const step = 1 / 30;
 
 test('the giant stays small to download', () => {
-  assert.ok(statSync(new URL('../public/episode-one/home-giant.glb', import.meta.url)).size < 700_000);
+  assert.ok(statSync(new URL('../public/episode-one/home-giant.glb', import.meta.url)).size < 450_000);
 });
 
 test('her feet land in turn, four to each cycle', () => {
@@ -16,15 +16,14 @@ test('her feet land in turn, four to each cycle', () => {
   assert.equal(steps, 8);
 });
 
-test('her back can be reached from the ground, and stood on everywhere within its bounds', () => {
-  const giant = createGiant(), { minU, maxU, minW, maxW } = giant.bounds;
-  for (const u of [minU - giant.edge, maxU + giant.edge]) {
-    const rim = backHeight(u, 1);
-    assert.ok(rim > 2.2 && rim < 3.3, `${rim}`); // Her reach with a hop is 3.45 m.
-  }
-  for (let u = minU; u <= maxU; u += 0.1) for (let w = minW; w <= maxW; w += 0.1)
-    assert.ok(Math.abs(giant.lift(u, w)) < 0.85, `${u} ${w} ${giant.lift(u, w)}`);
-  assert.equal(backHeight(3, 0), null);
+test('she walks alone: no rider in her model, and nothing left to climb her by', () => {
+  const file = readFileSync(new URL('../public/episode-one/home-giant.glb', import.meta.url));
+  const { nodes, animations } = JSON.parse(file.subarray(20, 20 + file.readUInt32LE(12)).toString());
+  assert.ok(!nodes.some(({ name }) => /^(pelvis|hand_l|thigh_l)$/.test(name)));
+  assert.deepEqual(animations.map(({ name }) => name).sort(), ['stand', 'walk']);
+  assert.equal(existsSync(new URL('../public/episode-one/home-climbers.js', import.meta.url)), false);
+  const giant = createGiant();
+  for (const gone of ['bounds', 'surface', 'lift', 'passengers', 'bow']) assert.ok(!(gone in giant), gone);
 });
 
 test('she paces a full ring at the speed of her feet, clear of the members and the way in', () => {
@@ -40,15 +39,15 @@ test('she paces a full ring at the speed of her feet, clear of the members and t
   assert.ok(quarters.size >= 4);
 });
 
-test('she stops for Venus to climb, never walks into her, and walks on once Venus is up', () => {
-  const giant = createGiant(), c = Math.cos(giant.a), s = Math.sin(giant.a);
-  const beside = { x: giant.x + 2.4 * c, z: giant.z - 2.4 * s };
-  for (let i = 0; i < 90; i++) giant.update(step, beside);
+test('she walks on past Venus, and waits only for her to step out of the way', () => {
+  const giant = createGiant(), beside = giant.point(-2.4, 0);
+  for (let i = 0; i < 90; i++) giant.update(step, { x: beside[0], z: beside[1] });
+  assert.ok(giant.v > 0.7, 'not for someone at her side');
+  const way = giant.around + 1.5, venus = { x: 600 + Math.sin(way) * 5, z: 17.5 + Math.cos(way) * 5 }; // Right on her path.
+  for (let i = 0; i < 30 * 30; i++) { giant.update(step, venus); assert.ok(giant.gap(venus.x, venus.z) > 0.2); }
   assert.equal(giant.v, 0);
-  for (let i = 0; i < 90; i++) giant.update(step, beside, true);
+  for (let i = 0; i < 90; i++) giant.update(step, null);
   assert.ok(giant.v > 0.7);
-  const ahead = { x: giant.x + Math.sin(giant.heading) * 7, z: giant.z + Math.cos(giant.heading) * 7 };
-  for (let i = 0; i < 30 * 60; i++) { giant.update(step, ahead); assert.ok(giant.gap(ahead.x, ahead.z) > 0.2); }
 });
 
 test('the leopards make way for her', () => {
@@ -78,10 +77,10 @@ test('the view at home keeps to the hand, rises over her and never jumps', async
   motion.stageCamera({ elevation: 0.12, distance: 4.3, lift: 0.5 });
   const [x, z] = giant.point(1.9, 0.5);
   motion.reset(x, z, 0, 0);
-  let before = motion.camera(1 / 30, giant.boxes(false)), highest = 0;
+  let before = motion.camera(1 / 30, giant.boxes()), highest = 0;
   for (let i = 0; i < 180; i++) {
     motion.drag(4, 0);
-    const now = motion.camera(1 / 30, giant.boxes(false));
+    const now = motion.camera(1 / 30, giant.boxes());
     const turned = Math.atan2(Math.sin(now.yaw - before.yaw), Math.cos(now.yaw - before.yaw));
     assert.ok(Math.abs(turned + 0.036) < 1e-6, 'only the hand turns it');
     assert.ok(Math.hypot(now.x - before.x, now.y - before.y, now.z - before.z) < 0.9, 'it never jumps');
@@ -91,9 +90,6 @@ test('the view at home keeps to the hand, rises over her and never jumps', async
   assert.ok(highest > 3.2, 'it looks over her back');
   motion.zoom(1e5);
   assert.ok(motion.camera(1 / 30).distance > 15, 'and can stand back far enough to see all of her');
-  motion.stageDistance(5);
-  for (let i = 0; i < 90; i++) motion.camera(1 / 30);
-  assert.ok(motion.camera(1 / 30).distance > 15, 'the distance the player chose is kept');
   motion.stageCamera(null);
   motion.zoom(1e5);
   assert.ok(motion.camera(1 / 30).distance < 4.8, 'the street keeps its own limit');
