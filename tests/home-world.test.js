@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, statSync } from 'node:fs';
-import { HOME, WALKERS, entersDoor, strollWalker } from '../public/episode-one/home-world.js';
+import { HOME, WALKERS, entersDoor, silhouette, strollWalker } from '../public/episode-one/home-world.js';
 
 const walker = (over = {}) => ({
   x: 0, z: 0, route: [[0, 0], [0, 20]], next: 1, heading: 0, speed: 1.8, turn: 6, gait: 1, watched: 0, rested: 0, ...over,
@@ -56,4 +56,15 @@ test('home stays light to download and the street waits while she is there', () 
   assert.ok(loop.indexOf('if (homeWorld?.inside) {') < loop.indexOf('chapterTimer.advance('), 'the clock waits');
   assert.ok(loop.indexOf('if (homeWorld?.inside) {') < loop.indexOf('street.advanceTraffic('), 'the traffic waits');
   assert.match(game, /if \(homeWorld\?\.inside\) homeWorld\.render\(renderer, camera\);\s+else street\.frame\(/);
+});
+
+test('at home she is one black shape, and everything of hers comes back', () => {
+  const skin = {}, metal = {}, black = {};
+  const nodes = [{ isMesh: true, material: skin }, { isMesh: true, material: metal }, { isSprite: true, visible: true }, { isSprite: true, visible: false }];
+  const back = silhouette({ traverse: visit => nodes.forEach(visit) }, () => black);
+  assert.deepEqual(nodes.map(n => n.isMesh ? n.material === black : n.visible), [true, true, false, false]);
+  back();
+  assert.ok(nodes[0].material === skin && nodes[1].material === metal);
+  assert.deepEqual(nodes.slice(2).map(n => n.visible), [true, false]);
+  assert.doesNotThrow(silhouette(null, () => black));
 });

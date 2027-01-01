@@ -28,6 +28,24 @@ export function entersDoor({ away, aside, facing, width = 1, foot = 0 }) {
   return away > -0.4 && away < 0.62 && Math.abs(aside) < width / 2 + 0.05 && facing > 0.5 && foot < 0.9;
 }
 
+/**
+ * Turns everything `model` is wearing and made of into one flat shape, and returns the way back.
+ * Done around each drawing of home, so her own materials are never changed.
+ */
+export function silhouette(model, shade) {
+  const changed = [];
+  model?.traverse(node => {
+    if (node.isMesh) {
+      changed.push([node, 'material', node.material]);
+      node.material = shade(node);
+    } else if (node.isSprite && node.visible) { // The sparkle on her jewellery.
+      changed.push([node, 'visible', true]);
+      node.visible = false;
+    }
+  });
+  return () => { for (const [node, key, was] of changed) node[key] = was; };
+}
+
 /** One walker's stroll for a frame. Positions are in street metres; `venus` may be null. */
 export function strollWalker(walker, delta, walkers, venus) {
   const target = walker.route[walker.next];
@@ -349,6 +367,13 @@ export function createHomeWorld({
     for (const pair of near) closePairs.add(pair);
   }
 
+  // Her body and her loose bangles are drawn in different ways, so each keeps its own black.
+  const shades = new Map();
+  const shade = node => {
+    const kind = node.isInstancedMesh ? 'instanced' : node.isSkinnedMesh ? 'skinned' : 'plain';
+    if (!shades.has(kind)) shades.set(kind, new THREE.MeshBasicMaterial({ color: BLACK, side: THREE.DoubleSide, toneMapped: false }));
+    return shades.get(kind);
+  };
   const hidden = [];
   const fogWas = { color: new THREE.Color(), near: 0, far: 0 };
   return {
@@ -403,9 +428,11 @@ export function createHomeWorld({
         child.visible = false;
         hidden.push(child);
       }
+      const restore = silhouette(getPlayer()?.visibleModel, shade);
       scene.background = white;
       fog.color.copy(white); fog.near = 6 * K; fog.far = 30 * K;
       try { renderer.render(scene, camera); } finally {
+        restore();
         scene.background = background;
         fog.color.copy(fogWas.color); fog.near = fogWas.near; fog.far = fogWas.far;
         for (const child of hidden) child.visible = true;
