@@ -12,6 +12,8 @@ const PORCH = { half: 3.55, out: 3.3, ceiling: 3.45, top: 4.3 };
 const WING_OUT = 1.85;
 const GABLE = { half: 6.6, out: 1, eave: 4.55, peak: 8.35 };
 const RIB = 0.17;
+/** Where the serpent hangs on the gable: its tail's height, its length and how far it stands off. */
+export const SERPENT = { top: 8.42, high: 3.5, stand: 0.27 };
 export const ENTRANCE = { a: -7.1, width: 1.5, height: 2.75 };
 export const CATHEDRAL_DEPTH = BACK - WALL;
 
@@ -156,10 +158,8 @@ export function buildCathedral({ z, face, bulb }) {
   }
   panel([[-half, WING_TOP, WALL - BACK], [half, WING_TOP, WALL - BACK], [half, eave, WALL - BACK], [0, peak, WALL - BACK], [-half, eave, WALL - BACK]], [0, 0, -1], tone(RED, 0.75), PAINTED);
   panel([[-HALF, WING_TOP, WALL - BACK], [HALF, WING_TOP, WALL - BACK], [HALF, WING_TOP, 0], [-HALF, WING_TOP, 0]], [0, 1, 0], tone(DEEP_RED, 0.8), PAINTED);
-  // The small white tile with its red eye.
-  block(-0.27, 0.27, 5.72, 6.3, out, out + 0.06, '#D8D2C4', PAINTED);
-  const eye = Array.from({ length: 16 }, (_, i) => { const t = i / 16 * Math.PI * 2; return [Math.cos(t) * 0.2, 5.98 + Math.sin(t) * 0.085 * Math.abs(Math.sin(t)), out + 0.066]; });
-  panel(eye, [0, 0, 1], '#8C1E14', PAINTED);
+  // The palace's python comes down the middle of the gable on short stays.
+  for (const y of [7.6, 6.7, 5.8]) block(-0.02, 0.02, y, y + 0.04, out, out + SERPENT.stand - 0.03, BAR, IRON);
 
   // Two bare bulbs under the porch, which also light the wings.
   const lamps = [-1, 1].map((way, i) => bulb(at(way * 2.9, PORCH.ceiling - 0.01, WALL - 7.08), 0.31 + i * 0.42));
@@ -184,6 +184,7 @@ export function buildCathedral({ z, face, bulb }) {
     upper: upper.map(one => ({ ...one, box: order(one.box) })),
     // The ticker's face: where its case stands on the porch, from left to right, and its height.
     sign: { front: X(PORCH.out + 0.075), ends: [z - 2.95, z + 2.95], top: 4.2, height: 0.66 },
+    serpent: { at, top: SERPENT.top, high: SERPENT.high, o: out + SERPENT.stand },
     door: { x: X(0.02), y: 0, z: z + ENTRANCE.a, width: ENTRANCE.width, height: ENTRANCE.height, side: -1, depth: WING_OUT },
   };
 }
@@ -228,6 +229,8 @@ export const churchWeather = `if(church>0){
  }
  colr=coat*(1.-.66*min(churchGroove,1.))*illum;
 }`;
+/** The serpent's place measured from the door's light, for its glow on the gable. */
+export const SERPENT_PLACE = [GABLE.out + SERPENT.stand - 0.52, -ENTRANCE.a, SERPENT.top - SERPENT.high, SERPENT.top];
 /** The white light of home, falling on the ribs either side of its gate whether or not NEPA is on. */
 export const homeLight = `if(homeDoor.w>0.&&architecture){
  vec3 d=surface-homeDoor.xyz;float dd=dot(d,d);

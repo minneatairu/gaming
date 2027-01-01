@@ -12,7 +12,8 @@ import { createSignLight, letterTotals, PATCHES, ROWS as SIGN_ROWS, signLight, s
 import { CURTAIN_SPANS, CURTAIN_STYLES, curtainQuads, curtainWear, swingCurtain } from './keke-curtains.js?v=straight-curtains-v1';
 import { createLivingLamps, lampRuns, shadeColor } from './living-lamps.js?v=street-power-v1';
 import { arcLight, createPowerGrid, createSparks, gridUniforms, pickTransformer } from './power-grid.js?v=street-power-v1';
-import { buildCathedral, churchRelief, churchWeather, homeLight } from './cathedral.js?v=home-leopard-v1';
+import { buildCathedral, churchRelief, churchWeather, homeLight, SERPENT_PLACE } from './cathedral.js?v=serpent-v1';
+import { buildSerpent, serpentLight, serpentShader } from './neon-serpent.js?v=serpent-v1';
 import { BULB_BINS, bulbLight, bulbShader, bulbSwing, bulbTable, hangBulb, roomShader, swing, wallGlobe, wallLampLight } from './room-light.js?v=home-leopard-v1';
 import { createGlare, GLARE_SIZE, paintGlare, roadStreaks } from './glare.js?v=okada-v1';
 import { HEADLAMP, TAIL_LAMP, TAILPIPE } from './okada.js?v=home-leopard-v1';
@@ -254,6 +255,7 @@ if(mode==6){
 float vis=exp(-pow(max(0.,surfaceDepth-23.)*fog*.035,1.65));
 // Interior panes are individually switched by the scene scheduler, not global lighting.
 if(mode==9){gl_FragColor=vec4(c.rgb*vis,1.);return;}
+${serpentShader}
 ${roomShader}
 ${bulbShader}
 
@@ -468,6 +470,7 @@ if(glass||metal||tailLens||headLens||mode==4)spec+=tc*k*2.7*pow(max(dot(nn,B),0.
 ${bulbLight.replace('BULB_X', '7.08')}
 ${wallLampLight}
 ${homeLight}
+${serpentLight(SERPENT_PLACE)}
 ${arcLight}
 ${signLight}
 vec3 colr=base*light+extra;if(architecture){
@@ -3467,6 +3470,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       period: image.period, atlasWidth: image.atlasWidth, totals: image.totals, faces, collisionBoxes, ends,
     });
   }
+  const serpent = mesh(buildSerpent(cathedral.serpent));
   if (restitutionFm?.onAirMesh && restitutionFm.onAirSignBounds) {
     const onAirSpec = {
       message: 'ON AIR',
@@ -8961,6 +8965,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       for (const w of occupiedWindows)
         if (windowActive(w, habitationTime, powerGrid.at(w.p[0], w.p[2]) < .5) && Math.abs(w.p[2] - cam.z) < 100) draw(w.m, 23);
     }
+    if (Math.abs(cathedral.z - cam.z) < 70) draw(serpent, 26);
     draw(humpMesh);
     draw(titleMesh);
     draw(wire, 8);
