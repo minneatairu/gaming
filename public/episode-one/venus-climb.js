@@ -23,6 +23,27 @@ const REAR_FOOT = [[0, .28, -1.93, .8], [.18, .2, -1.55, .35], [.38, .18, -1.1, 
 // Hips dropped, whole-body lean, spine bend, head tilt (all positive forward or down).
 const BODY = [[0, 0, 0, -.04, -.5], [.32, .02, .1, .12, -.4], [.5, .04, .42, .3, -.35], [.7, .1, .62, .42, -.45], [.86, .2, .4, .3, -.3], [1, 0, 0, 0, 0]];
 
+// Ways to rest up on the giant at home, in metres from where she sits: to her left, up, and ahead.
+// Hips are a height above the seat; `low` points lie on whatever is beneath them. Left first, then right.
+export const RESTS = {
+  // On the edge with both legs hanging, leaning on her hands.
+  edge: { hips: .2, back: .04, lean: -.06, bend: .03, look: .02,
+    feet: [{ at: [.13, -.3, .5], toes: .5, knee: [.1, .5, 1] }, { at: [-.13, -.26, .46], toes: .6, knee: [-.1, .5, 1] }],
+    hands: [{ at: [.4, .05, -.06], low: true, along: [.45, -.1, .85] }, { at: [-.4, .05, -.06], low: true, along: [-.45, -.1, .85] }] },
+  // On the edge with one knee over the other, hands resting on it.
+  crossed: { hips: .2, back: .04, lean: .02, bend: .05, look: -.04,
+    feet: [{ at: [.02, -.3, .47], toes: .5, knee: [.12, .4, 1] }, { at: [.2, -.1, .66], toes: .55, knee: [-.02, .9, .8] }],
+    hands: [{ at: [.02, .46, .4], along: [-.7, -.15, .6] }, { at: [-.42, .05, -.16], low: true, along: [-.6, -.1, .7] }] },
+  // Leaning back on both hands with her legs out ahead, ankles crossed.
+  recline: { hips: .2, back: 0, lean: -.38, bend: .03, look: .22,
+    feet: [{ at: [.03, .1, .93], low: true, toes: .75, knee: [.1, 1, .2] }, { at: [-.02, .2, .9], low: true, toes: .7, knee: [-.1, 1, .2] }],
+    hands: [{ at: [.36, .05, -.5], low: true, along: [.6, -.1, -.7] }, { at: [-.36, .05, -.5], low: true, along: [-.6, -.1, -.7] }] },
+  // Both legs folded round to one side, one hand down on the other.
+  folded: { hips: .2, back: 0, lean: -.02, bend: .03, look: 0,
+    feet: [{ at: [.52, .1, -.12], low: true, toes: 1.1, knee: [.75, .1, 1] }, { at: [.3, .1, .04], low: true, toes: 1.1, knee: [.35, .1, 1] }],
+    hands: [{ at: [.26, .34, .34], along: [.1, -.25, 1] }, { at: [-.4, .05, -.08], low: true, along: [-.7, -.1, .5] }] },
+};
+
 // One hand or foot on a pole: held still for half of each cycle, then reaching for the next hold.
 export function poleGrip(phase, stride = .72) {
   const p = frac(phase), swing = p < .5 ? 0 : (p - .5) * 2;
@@ -154,6 +175,27 @@ export function createVenusClimb(THREE, root, visual) {
     });
   }
 
+  // `floor(x, z)` is how far what lies beneath a point of hers is above the seat, in metres.
+  function solveRest(c, scale) {
+    const rest = RESTS[c.pose], t = c.t, way = c.mirror ? -1 : 1, floor = c.floor ?? (() => 0);
+    const place = (part, lift = 0) => {
+      const [x, y, z] = part.at;
+      return V(x * way, y + lift + (part.low ? floor(x * way, z) : 0), z).multiplyScalar(scale);
+    };
+    const side = i => c.mirror ? 1 - i : i, pole = ([x, y, z]) => V(x * way, y, z);
+    const drop = at(hips).y / scale - rest.hips;
+    setBody(drop * t, rest.back * t, rest.lean * t + .35 * Math.sin(Math.PI * t), rest.bend * t, rest.look * t, 0, scale);
+    limbs.forEach((l, i) => {
+      const foot = rest.feet[side(i)], hand = rest.hands[side(i)], outward = i ? -1 : 1;
+      setFoot(i, place(foot, Math.sin(Math.PI * t) * .08), foot.toes * t, pole(foot.knee), t);
+      const before = [l.arm, l.forearm, l.hand].map(b => b.quaternion.clone());
+      reach(l.arm, l.forearm, l.hand, place(hand), V(outward * .7, -.2, -.8));
+      turnHand(l, outward, pole(hand.along), V(0, -1, 0));
+      [l.arm, l.forearm, l.hand].forEach((b, n) => b.quaternion.copy(before[n].slerp(b.quaternion.clone(), t)));
+      refresh(l.arm);
+    });
+  }
+
   function restore() {
     if (!applied) return;
     moved.forEach((bone, i) => bone.quaternion.copy(saved[i]));
@@ -173,8 +215,10 @@ export function createVenusClimb(THREE, root, visual) {
       root.updateMatrixWorld(true);
       moved.forEach((bone, i) => saved[i].copy(bone.quaternion));
       savedHip.copy(hips.position);
-      if (climb) {
-        if (climb.kind === 'pole') solvePole(climb, scale); else solveEdge(climb, scale);
+      // Once she has settled, her pose is kept rather than worked out again.
+      if (climb && !(climb.still && weight >= 1)) {
+        if (climb.kind === 'sit') solveRest(climb, scale);
+        else if (climb.kind === 'pole') solvePole(climb, scale); else solveEdge(climb, scale);
         moved.forEach((bone, i) => solved[i].copy(bone.quaternion));
         solvedHip.copy(hips.position);
         // Changing hold, such as from a pole to a roof, eases from one to the other.
@@ -185,6 +229,11 @@ export function createVenusClimb(THREE, root, visual) {
       const w = weight * weight * (3 - 2 * weight);
       moved.forEach((bone, i) => bone.quaternion.copy(saved[i]).slerp(last[i], w));
       hips.position.copy(savedHip).lerp(lastHip, w);
+      if (climb?.kind === 'sit') { // She still breathes, and looks round at whoever comes.
+        refresh(hips);
+        rotate(spine[1], pitch(Math.sin(clock * 1.7) * .018 * climb.t));
+        rotate(head, Q().setFromAxisAngle(V(0, 1, 0), (climb.look || 0) * climb.t));
+      }
       applied = true;
       root.updateMatrixWorld(true);
       return true;

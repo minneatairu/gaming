@@ -49,6 +49,7 @@ export function backHeight(u, w) {
 }
 
 const RING = { x: 600, z: 17.5, radius: 5 };
+const START = Math.PI - 0.35;
 const WIDTH = 2.4, LENGTH = 8.1;
 const STRIDE = 0.8, PLANTED = 0.62; // In model units, and as a share of her cycle: how far and how long each foot stays down.
 export const GIANT_BODY = [-2.7, 0, 2.7]; // Her body as three rounds along its length, for others to keep clear of.
@@ -63,7 +64,7 @@ export function createGiant({ cycle = 3.4 } = {}) {
     type: 'giant', width: WIDTH, length: LENGTH, x: 0, z: 0, a: 0, v: 0, heading: 0, pace, gait: 1,
     // Where Venus can stand: behind the rider, as far as the hips.
     bounds: { minU: -0.94, maxU: 0.94, minW: -0.5, maxW: 2.9 }, edge: 0.06,
-    top: 1.53 * GIANT_SCALE, bob: 0, around: Math.PI - 0.35, watched: 0, rested: 0,
+    top: 1.53 * GIANT_SCALE, bob: 0, around: START, watched: 0, rested: 0,
     /** How far her real back is from the level that Venus's movement is worked out on. */
     lift: (u, w) => (backHeight(u, w) ?? giant.top) + giant.bob - giant.top,
     surface: (u, w) => { const y = backHeight(u, w); return y === null ? -Infinity : y + giant.bob; },
@@ -71,6 +72,11 @@ export function createGiant({ cycle = 3.4 } = {}) {
       const dx = x - giant.x, dz = z - giant.z, c = Math.cos(giant.a), s = Math.sin(giant.a);
       return [dx * c - dz * s, dx * s + dz * c];
     },
+    /** The place on the street of a point on her: `u` to her side, `w` behind her middle. */
+    point: (u, w) => [giant.x + u * Math.cos(giant.a) + w * Math.sin(giant.a), giant.z - u * Math.sin(giant.a) + w * Math.cos(giant.a)],
+    /** Whoever else is on her back, as `{ u, w }`, so Venus is never sent to a place that is taken. */
+    passengers: [],
+    taken: (u, w, room = 0.62) => giant.passengers.some(one => Math.hypot(one.u - u, one.w - w) < room),
     /** The open distance from her body to a point on the ground. */
     gap(x, z) {
       const [u, w] = giant.local(x, z);
@@ -97,11 +103,14 @@ export function createGiant({ cycle = 3.4 } = {}) {
     giant.heading = Math.atan2(Math.sin(giant.around + Math.PI / 2), Math.cos(giant.around + Math.PI / 2));
     giant.a = giant.heading + Math.PI;
   }
-  /** She stops for Venus to climb, for a while, and never walks into her. `riding` is true once Venus is on her or climbing. */
-  giant.update = (delta, venus, riding = false) => {
+  /**
+   * She stops for Venus to climb, for a while, and never walks into her. `riding` is true once Venus is on
+   * her or climbing, and `boarding` while anyone else is on the way up.
+   */
+  giant.update = (delta, venus, riding = false, boarding = false) => {
     giant.rested = Math.max(0, giant.rested - delta);
     const gap = venus && !riding ? giant.gap(venus.x, venus.z) : Infinity;
-    let wait = gap < 1;
+    let wait = gap < 1 || boarding;
     if (gap < 3.4 && !giant.rested) {
       wait = true;
       giant.watched += delta;
@@ -114,6 +123,8 @@ export function createGiant({ cycle = 3.4 } = {}) {
     place();
     return giant;
   };
+  /** Back to where she is first seen from the door. */
+  giant.reset = () => { giant.around = START; giant.gait = 1; giant.watched = giant.rested = 0; giant.passengers = []; place(); };
   place();
   return giant;
 }
