@@ -97,7 +97,7 @@ export function createTrafficBrain({ sample, baseYaw, pathOf = v => v.route || v
     if (!(v.stalled > (v.pedYield ? 1.4 : 2.2)) || clock < (v.nextRecovery ?? 0)) return false;
     if (others.some(o => o !== v && o.state === 'recover' && Math.abs(o.z - v.z) < 13 && o.stalled < 3)) return false;
     const other = blockerOf(v, others);
-    if (!other) return v.pedYield === true;
+    if (!other) return v.pedYield === true || (v.stalled > 3 && !v.queueing); // Held up by something beside it.
     if (other.extractionBike) return v.stalled > 5;
     if (!waits(other)) return true;
     // Follow the queue to its head. If it is moving, waiting its turn or already sorting itself out, so is everyone here.
@@ -138,6 +138,20 @@ export function createTrafficBrain({ sample, baseYaw, pathOf = v => v.route || v
     });
   }
 
+  /** Round to the lane going back, from wherever the turn was interrupted, in as many points as it takes. */
+  function turnRoute(v, direction, gate, lane, others, fits) {
+    const hits = outlook(v, others, { horizon: 3 });
+    const margin = spare(v, hits), yaw = baseYaw({ dir: direction });
+    const beyond = z => Math.max(0, (gate - z) * direction);
+    const radius = v.type === 'bus' ? 3.1 : 2.1;
+    return planRoute({
+      start: v, radius, speed: 2.2, step: .9, cell: .6, bins: 16, maxNodes: 900,
+      blocked: (x, z, a, t) => Boolean(hits(x, z, a, t, margin)) || !fits(x, z, a),
+      goal: (x, z, a) => Math.abs(x - lane) < .15 && Math.abs(wrap(a - yaw)) < .16 && beyond(z) < 1,
+      remaining: (x, z, a) => 1.6 * Math.max(Math.hypot(x - lane, beyond(z)), Math.abs(wrap(a - yaw)) * radius) + Math.abs(x - lane) * .5,
+    });
+  }
+
   /** Off the road to either curb, for a vehicle that waits there. */
   function curbRoute(v, curb, others, fits) {
     const hits = outlook(v, others, { horizon: 3 });
@@ -167,19 +181,21 @@ export function createTrafficBrain({ sample, baseYaw, pathOf = v => v.route || v
    */
   function okadaRoute(bike, goal, others, fits, near = 1.9) {
     const hits = outlook(bike, others, { horizon: 2.7 });
-    const far = Math.hypot(goal.x - bike.x, goal.z - bike.z);
+    const away = (x, z) => Math.hypot(goal.anyX ? 0 : goal.x - x, goal.z - z); // On its way out, any part of the road will do.
+    const far = away(bike.x, bike.z);
     const toward = Math.atan2(bike.x - goal.x, bike.z - goal.z);
     const horizon = 13;
-    const margin = [OKADA.squeeze, 0, TOUCH, SCRAPE].find(margin =>
-      !hits(bike.x, bike.z, bike.a, 0, margin) && fits(bike.x, bike.z, bike.a, 0, Math.max(0, margin))) ?? -.1;
+    const margin = [OKADA.squeeze, 0, TOUCH, SCRAPE].find(margin => !hits(bike.x, bike.z, bike.a, 0, margin)) ?? -.1;
+    // Already brushing a wall or a stall: it may keep that close, or it could never pull away.
+    const berth = [Math.max(0, margin), 0, -.08, -.16, -.24].find(berth => fits(bike.x, bike.z, bike.a, 0, berth)) ?? -.3;
     const route = planRoute({
       start: bike, radius: OKADA.turn, speed: Math.max(3.2, bike.v), step: .6, maxNodes: 800,
-      blocked: (x, z, a, t) => Boolean(hits(x, z, a, t, margin)) || !fits(x, z, a, t, Math.max(0, margin)),
+      blocked: (x, z, a, t) => Boolean(hits(x, z, a, t, margin)) || !fits(x, z, a, t, berth),
       goal: (x, z, a) => {
-        const left = Math.hypot(goal.x - x, goal.z - z);
+        const left = away(x, z);
         return far > horizon ? left < far - horizon * .8 && Math.abs(wrap(a - toward)) < .9 : left < near;
       },
-      remaining: (x, z, a) => Math.max(0, Math.hypot(goal.x - x, goal.z - z) - near) +
+      remaining: (x, z, a) => Math.max(0, away(x, z) - near) +
         (far > 4 ? Math.abs(wrap(a - toward)) * .5 : 0),
       cost: (x, z, a, t) => (hits(x, z, a, t, OKADA.room) ? .7 : 0) + (fits(x, z, a, t, OKADA.room) ? 0 : .7),
     });
@@ -188,5 +204,5 @@ export function createTrafficBrain({ sample, baseYaw, pathOf = v => v.route || v
     return route;
   }
 
-  return { forecast, outlook, roadClear, blockerOf, isObstruction, watch, shouldGiveWay, recoveryRoute, curbRoute, courtesy, okadaRoute };
+  return { forecast, outlook, roadClear, blockerOf, isObstruction, watch, shouldGiveWay, recoveryRoute, turnRoute, curbRoute, courtesy, okadaRoute };
 }

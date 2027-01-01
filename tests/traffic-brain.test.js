@@ -84,3 +84,28 @@ test('the whole street keeps moving and the okada always gets through', async ()
   assert.ok(arrivals >= 8, `the okada arrived ${arrivals} times`);
   assert.ok(slowest < 25, `an okada took ${slowest.toFixed(0)}s`);
 });
+
+test('nobody standing at the gate, where the episode starts, can hold the street up', async () => {
+  for (const [x, z] of [[3.7, -4.7], [0, -3]]) {
+    const street = await buildStreet(7);
+    const venus = { x: x * street.scale, y: 0, z: (street.entranceZ - z) * street.scale };
+    const stuck = new Map(), departed = [];
+    let longest = 0, waited = 0;
+    for (let t = 0; t < 90; t += 1 / 30) {
+      // Okadas come and go meanwhile, and have to find their own way out as well.
+      if (!street.extractionMotorcyclePose() && (waited += 1 / 30) > 10) { street.dispatchExtractionMotorcycle(venus); waited = 0; }
+      street.setExtractionMotorcycleTarget(venus);
+      street.advanceTraffic(1 / 30, venus, [], true);
+      if (street.extractionMotorcyclePose()?.vehicle.holding) departed.push({ bike: street.departExtractionMotorcycle(), t });
+      for (const v of street.vehicles) {
+        if (v.extractionBike || v.collector || v.state === 'parked') continue;
+        const time = v.v < .15 ? (stuck.get(v) ?? 0) + 1 / 30 : 0;
+        stuck.set(v, time);
+        longest = Math.max(longest, time);
+      }
+    }
+    assert.ok(longest < 30, `with Venus at ${x}, ${z} a vehicle stood still for ${longest.toFixed(0)}s`);
+    assert.ok(departed.length >= 3, `only ${departed.length} okadas came`);
+    for (const { bike, t } of departed) if (t < 50) assert.ok(bike.z < -13 || bike.z > 133, `an okada never left, at ${bike.z.toFixed(0)}`);
+  }
+});

@@ -7496,6 +7496,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     v.departing = true;
     v.exitZ = v.dir > 0 ? 125 : 8;
     v.exitX = v.x;
+    v.exitDir = v.exitZ > 60 ? 1 : -1;
     v.exitReached = Math.abs(v.z - v.exitZ) < 1.2;
     v.path = null;
     v.planDelay = 0;
@@ -7558,7 +7559,9 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   }
   // Where the okada can physically be: on the road or its verges, clear of walls, stalls and people.
   function okadaFits(v, x, z, a, t, margin) {
-    return Math.abs(x) <= OKADA.verge && z > 5.5 && z < 128 && navigation.clear(x, z, v.width / 2 + margin) &&
+    const inStreet = z > 5.5 && z < 128;
+    if (Math.abs(x) > OKADA.verge || (!inStreet && !v.exitReached)) return false;
+    return (inStreet ? navigation.clear(x, z, v.width / 2 + margin) : !occupied(v, x, z, a, margin, [])) &&
       !pedOverlap(v, x, z, a, margin, t);
   }
   // Beside Venus rather than on top of her, on the roadside if there is room, so traffic can still pass.
@@ -7586,29 +7589,20 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     if (!v || !goal) return;
     v.cooldown = Math.max(0, (v.cooldown ?? 0) - dt);
     if (v.exitReached) {
-      let exitTargetSpeed = 8.2;
-      const inActiveStreet = v.z > -15 && v.z < 135;
-      if (inActiveStreet) {
-        for (let d = 1; d < Math.max(4, v.v * 1.15 + 2); d += 0.75) {
-          if (occupied(v, v.x, v.z + v.dir * d, v.a, 0.25)) {
-            exitTargetSpeed = Math.min(exitTargetSpeed, Math.sqrt(Math.max(0, d - 1.2) * 3.6));
-            break;
-          }
-        }
-      }
-      v.v += C(exitTargetSpeed - v.v, -5.0 * dt, 2.7 * dt);
-      const nextZ = v.z + v.dir * v.v * dt;
-      if (inActiveStreet && occupied(v, v.x, nextZ, v.a, 0.14)) {
-        v.v = Math.max(0, v.v - 6 * dt);
-      } else {
-        v.z = nextZ;
+      // Through the gate the rider still weaves like everyone else; beyond it the road is empty.
+      if (v.z > -13 && v.z < 133) goal = { x: C(v.x, -2.4, 2.4), z: v.exitDir > 0 ? 138 : -18 };
+      else {
+        v.path = null;
+        v.dir = v.exitDir;
+        v.v += C(8.2 - v.v, -5 * dt, 2.7 * dt);
+        v.z += v.dir * v.v * dt;
         v.travel += v.v * dt;
+        v.a += angle(baseYaw(v) - v.a) * (1 - Math.exp(-3 * v.v * dt));
+        v.bank *= Math.exp(-4 * dt);
+        return;
       }
-      v.a += angle(baseYaw(v) - v.a) * (1 - Math.exp(-3 * v.v * dt));
-      v.bank *= Math.exp(-4 * dt);
-      return;
     }
-    if (v.departing && Math.abs(v.z - v.exitZ) < 1.2) { v.dir = v.exitZ > 60 ? 1 : -1; v.exitReached = true; return; }
+    if (v.departing && !v.exitReached && Math.abs(v.z - v.exitZ) < 1.2) { v.exitDir = v.exitZ > 60 ? 1 : -1; v.exitReached = true; return; }
     // Pull up next to her and wait, and set off again once she has walked on.
     const gap = Math.hypot(v.x - goal.x, v.z - goal.z);
     const stop = goal.onRoof ? 2.9 : v.recovering ? 1.1 : 2.3;
@@ -8198,6 +8192,21 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     v.state = 'route';
   }
 
+  // Someone standing where a vehicle turns must not hold up the street: the driver turns round them instead.
+  function turnAround(v) {
+    if (v.retire || clock < (v.nextRecovery ?? 0)) return false;
+    v.nextRecovery = clock + 1.5;
+    const gate = v.route?.turnaroundGate ?? (v.dir > 0 ? far : near), direction = v.route?.nextDirection ?? -v.dir;
+    const berth = pedOverlap(v, v.x, v.z, v.a, .25) ? .12 : .25;
+    const route = brain.turnRoute(v, direction, gate, direction * laneOffset, traffic, (x, z, a) =>
+      Math.abs(x) + ext(v, a).w < 7 && (z - gate) * -direction < 12 && (z - gate) * -direction > -12 && !occupied(v, x, z, a, berth, []));
+    if (!route) return false;
+    v.route = Object.assign(route, { turnaroundGate: gate, nextDirection: direction });
+    v.state = 'route';
+    v.stalled = 0;
+    clearPed(v);
+    return true;
+  }
   function finishTurnaround(v) {
     v.dir = v.route.nextDirection;
     v.lane = v.dir * laneOffset;
@@ -8314,7 +8323,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       pedGap = Infinity;
     let lookahead = Math.max(7, v.v * 1.4 + 3);
     // Edging around someone at walking pace, a driver may pass closer than at speed.
-    const edging = v.state === 'recover', berth = edging ? .1 : .3;
+    const edging = v.state === 'recover' || Boolean(v.route?.planned), berth = edging ? .1 : .3;
     for (let d = 0.25; d <= (edging ? 2.5 : lookahead); d += 0.25) {
       let p = sample(r, r.s + d);
       if (
@@ -8415,7 +8424,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   }
   // Traffic that has locked up works itself loose: one driver backs up, squeezes past or gives way.
   function recover(v) {
-    if (v.retire && v.route) return false;
+    if (cinematicCorridor || (v.retire && v.route)) return false;
     if (!brain.shouldGiveWay(v, traffic, clock)) return false;
     v.nextRecovery = clock + 1.2;
     v.triedRecovery = true;
@@ -8555,6 +8564,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       }
       if (v.route) {
         if (stepPath(v, v.route, dt, 3.6)) finishTurnaround(v);
+        else if (v.stalled > 2.5) turnAround(v);
         continue;
       }
       if (v.state === 'blocked') {
@@ -8562,6 +8572,11 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
         v.brake = true;
         clearPed(v);
         continue;
+      }
+      if (v.state === 'cruise' && v.pedYield && v.stalled > 1.4) {
+        // At the end of the street there is nothing to drive on to: turn back before whoever is in the way.
+        const end = v.dir > 0 ? far : near;
+        if ((end - v.z) * v.dir < 9 && !traffic.some(o => o !== v && o.route?.turnaroundGate === end) && turnAround(v)) continue;
       }
       if (v.state === 'cruise' && recover(v)) continue;
       if (v.state === 'cruise' &&
@@ -8645,6 +8660,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       const distanceToGate = (gate - v.z) * v.dir;
       const turnaroundBusy = distanceToGate < 16 &&
         traffic.some(other => other !== v && !other.remove && other.route?.turnaroundGate === gate);
+      if (v.queueing && !turnaroundBusy) v.stalled = 0; // Its turn: it was waiting, not stuck.
       v.queueing = turnaroundBusy;
       const remaining = turnaroundBusy ? Math.max(0, distanceToGate - 5) : Math.max(0, distanceToGate);
       if (distanceToGate < 10) target = Math.min(target, 2.6 + remaining * .12);
@@ -10812,7 +10828,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       if (!reduced || nepa || departureSignals.size || traffic.some(vehicle => vehicle.retire)) update(dt / steps);
       advanceExtractionMotorcycle(dt / steps);
       for (const bike of departingExtractionBikes) {
-        advanceExtractionMotorcycle(dt / steps, bike, { x: bike.exitX, z: bike.exitZ, onRoof: false });
+        advanceExtractionMotorcycle(dt / steps, bike, { x: bike.exitX, z: bike.exitZ, onRoof: false, anyX: true });
       }
       if (actor && dt > 0 && !cinematic) {
         followWithCollectionVehicle(dt / steps);
