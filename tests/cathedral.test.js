@@ -49,3 +49,13 @@ test('its ticker welcomes her home, across the porch and in front of it', () => 
   assert.ok(ends[0] > z0 && ends[1] < z1 && top < y1 && top - height > y0);
   assert.ok(front > -6.9 && front < -6.7 && x0 < front);
 });
+
+test('it is ribbed terracotta and white all over, and nothing hangs in the open entrance', () => {
+  const kinds = new Set(faces.map(([, , mat]) => mat));
+  assert.ok(kinds.has(23) && !kinds.has(24), 'no dressed blocks');
+  const { door } = built;
+  for (const [points, , mat] of faces) {
+    if (mat !== 13) continue;
+    for (const [x, y, z] of points) assert.ok(x < door.x + 0.05 || y > door.height + 0.3 || Math.abs(z - door.z) > door.width / 2 + 0.2, 'a bar in the entrance');
+  }
+});

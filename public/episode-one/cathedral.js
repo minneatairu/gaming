@@ -1,11 +1,11 @@
-// The way home: a cathedral in Benin's ribbed red and white mud, after the Holy Aruosa Cathedral. Its
+// The way home: a cathedral in Benin's ribbed terracotta and white mud, after the Holy Aruosa Cathedral. Its
 // left gate stands open on home; the others are shut. An LED ticker over the porch says so. Only what has real depth is built here. The ribs
-// on the gable, the block joints and the weather are worked out as it is drawn, in `churchSurface`.
+// on the flat walls and the weather are worked out as it is drawn, in `churchSurface`.
 // Everything is in street metres: `a` along the front, from left to right as you face it, `o` out
 // towards the road from the main wall, and `y` up.
 
-const RED = '#B92E1D', DEEP_RED = '#8E2317', WHITE = '#CCC8BD', DARK = '#0B0909', BAR = '#9E2014';
-const RIBBED = 23, BLOCK = 24, PAINTED = 25, PLAIN = 9, IRON = 13, TIN = 10;
+const CLAY = '#C2643F', DEEP_CLAY = '#96482B', WHITE = '#CCC8BD', DARK = '#0B0909', BAR = '#8A4128';
+const RIBBED = 23, PAINTED = 25, PLAIN = 9, IRON = 13, TIN = 10;
 const WALL = 10.2, BACK = 14.9;         // The main wall and the rear, measured from the middle of the road.
 const HALF = 8.2, CEILING = 3.25, WING_TOP = 3.85;
 const PORCH = { half: 3.55, out: 3.3, ceiling: 3.45, top: 4.3 };
@@ -19,7 +19,7 @@ export const BIRD = { tall: 1.5, foot: 8.44, o: 0.8 };
 export const ENTRANCE = { a: -7.1, width: 1.5, height: 2.75 };
 export const CATHEDRAL_DEPTH = BACK - WALL;
 
-/** How high the red gable stands at `a`. */
+/** How high the gable stands at `a`. */
 export const gableTop = a => GABLE.eave + (GABLE.peak - GABLE.eave) * Math.max(0, 1 - Math.abs(a) / GABLE.half);
 
 /** Builds it on the left of the road around `z`, with the street's own `face` and `rod`. */
@@ -72,12 +72,6 @@ export function buildCathedral({ z, face, bulb }) {
     ribs(a0, a1, 0.02, high - 0.12, o0, o1, WHITE);
     solid(a0, a1, 0, high, o0, o1);
   };
-  const blockPillar = (a0, a1, high, o0, o1) => {
-    block(a0, a1, 0.66, high, o0, o1, WHITE, BLOCK, 'tb');
-    block(a0 + 0.01, a1 - 0.01, 0, 0.7, o0, o1 - 0.01, tone(WHITE, 0.6), PAINTED, 'tb');
-    ribs(a0, a1, 0.02, 0.7, o0, o1, WHITE);
-    solid(a0, a1, 0, high, o0, o1);
-  };
   const bar = (a0, a1, y0, y1, o, thick = 0.045) => block(a0, a1, y0, y1, o - thick / 2, o + thick / 2, BAR, IRON);
   // Upright bars with short ties between them, one high, one low, like the real gates.
   function gate(a0, a1, high, o) {
@@ -90,7 +84,7 @@ export function buildCathedral({ z, face, bulb }) {
 
   // The body behind it all, and the walls seen between the pillars.
   const open = [ENTRANCE.a - ENTRANCE.width / 2, ENTRANCE.a + ENTRANCE.width / 2];
-  block(-HALF, HALF, 0, WING_TOP, WALL - BACK, 0, tone(WHITE, 0.86), PAINTED, 'tb');
+  block(-HALF, HALF, 0, WING_TOP, WALL - BACK, 0, tone(WHITE, 0.86), RIBBED, 'tb');
   solids.push([-BACK, 0, z - HALF, -WALL, WING_TOP, z + HALF]);
 
   // Left to right, one wing. The right is its mirror, with its outer gate shut.
@@ -98,68 +92,63 @@ export function buildCathedral({ z, face, bulb }) {
     const span = (near, far) => way < 0 ? [-far, -near] : [near, far];
     ribbedPillar(...span(7.87, HALF), CEILING, 0, 1.45);
     ribbedPillar(...span(5.5, 6.33), CEILING, 0, 1.3);
-    blockPillar(...span(4.45, 5.5), CEILING, 0, 1.62);
+    ribbedPillar(...span(4.45, 5.5), CEILING, 0, 1.62);
     const [a0, a1] = span(PORCH.half - 0.1, 4.45);
     panel([[a0, 0, 0.03], [a1, 0, 0.03], [a1, CEILING, 0.03], [a0, CEILING, 0.03]], [0, 0, 1], DARK, 0);
     gate(a0, a1, 2.85, 0.75);
     solid(a0, a1, 0, CEILING, 0, 0.8);
     const edge = span(PORCH.half, HALF + 0.12);
     cover = OPEN;
-    block(...edge, CEILING, WING_TOP, 0, WING_OUT, RED, PAINTED, 'b');
+    block(...edge, CEILING, WING_TOP, 0, WING_OUT, CLAY, RIBBED, 'b');
     cover = UNDER_WING;
     panel([[edge[0], CEILING, 0], [edge[1], CEILING, 0], [edge[1], CEILING, WING_OUT], [edge[0], CEILING, WING_OUT]], [0, -1, 0], tone(WHITE, 0.82), PAINTED);
     beams.push([X(0), CEILING, z + edge[0], X(WING_OUT), WING_TOP, z + edge[1]]);
   }
-  // The shut gate on the far right, and the open one on the left with a leaf folded back on either side.
+  // The gate on the far right is shut. The entrance on the left has none: it stands open.
   panel([[-open[1], 0, 0.03], [-open[0], 0, 0.03], [-open[0], 2.95, 0.03], [-open[1], 2.95, 0.03]], [0, 0, 1], DARK, 0);
   gate(-open[1], -open[0], 2.95, 0.85);
   solid(-open[1], -open[0], 0, CEILING, 0, 0.9);
-  for (const [a, way] of [[open[0], 1], [open[1], -1]]) for (let i = 0; i < 4; i++) {
-    const o = 0.3 + i * 0.2, hang = a + way * 0.075;
-    block(hang - 0.02, hang + 0.02, 0.05, 2.9, o - 0.022, o + 0.022, BAR, IRON);
-    if (i < 3) for (const y of [0.06, 2.5, 2.85, ...(i % 2 ? [0.78, 1.62] : [0.42, 1.2, 2.04])]) block(hang - 0.018, hang + 0.018, y, y + 0.045, o, o + 0.2, BAR, IRON);
-  }
 
   // The porch stands forward, on two great pillars.
   cover = UNDER_PORCH;
   for (const way of [-1, 1]) {
     const span = (near, far) => way < 0 ? [-far, -near] : [near, far];
-    blockPillar(...span(2.35, 3.45), PORCH.ceiling, 0.8, 2.85);
+    ribbedPillar(...span(2.35, 3.45), PORCH.ceiling, 0.8, 2.85);
     ribbedPillar(...span(1.35, 2.36), PORCH.ceiling, 0.8, 2.5);
-    block(...span(1.35, 3.45), 0, PORCH.ceiling, 0, 0.82, tone(WHITE, 0.8), PAINTED, 'tb');
+    block(...span(1.35, 3.45), 0, PORCH.ceiling, 0, 0.82, tone(WHITE, 0.8), RIBBED, 'tb');
     solid(...span(1.35, 3.45), 0, PORCH.ceiling, 0, 0.82);
   }
   cover = OPEN;
-  block(-PORCH.half, PORCH.half, PORCH.ceiling, PORCH.top, 0, PORCH.out, RED, PAINTED, 'b');
+  block(-PORCH.half, PORCH.half, PORCH.ceiling, PORCH.top, 0, PORCH.out, CLAY, RIBBED, 'b');
   cover = UNDER_PORCH;
   panel([[-PORCH.half, PORCH.ceiling, 0], [PORCH.half, PORCH.ceiling, 0], [PORCH.half, PORCH.ceiling, PORCH.out], [-PORCH.half, PORCH.ceiling, PORCH.out]], [0, -1, 0], tone(WHITE, 0.85), PAINTED);
   beams.push([X(0), PORCH.ceiling, z - PORCH.half, X(PORCH.out), PORCH.top, z + PORCH.half]);
   panel([[-1.36, 0, 0.9], [1.36, 0, 0.9], [1.36, PORCH.ceiling, 0.9], [-1.36, PORCH.ceiling, 0.9]], [0, 0, 1], DARK, 0);
-  block(-0.62, -0.02, 0.1, 2.5, 0.92, 0.96, DEEP_RED, 12, 'b');
-  block(0.02, 0.62, 0.1, 2.5, 0.92, 0.96, DEEP_RED, 12, 'b');
+  block(-0.62, -0.02, 0.1, 2.5, 0.92, 0.96, DEEP_CLAY, 12, 'b');
+  block(0.02, 0.62, 0.1, 2.5, 0.92, 0.96, DEEP_CLAY, 12, 'b');
   gate(-1.33, 1.33, 3.2, 1.7);
   solid(-1.36, 1.36, 0, PORCH.ceiling, 0.82, 1.75);
-  // The red gable, its raised edge and the ribbed strips that divide it.
+  // The gable, its raised edge and the ribbed strips that divide it.
   const { half, out, eave, peak } = GABLE;
   cover = OPEN;
-  panel([[-half, WING_TOP, out], [half, WING_TOP, out], [half, eave, out], [0, peak, out], [-half, eave, out]], [0, 0, 1], RED, RIBBED);
+  panel([[-half, WING_TOP, out], [half, WING_TOP, out], [half, eave, out], [0, peak, out], [-half, eave, out]], [0, 0, 1], CLAY, RIBBED);
   for (const way of [-1, 1]) {
     for (const [a, wide] of [[1.95, 0.62], [4.05, 0.62], [6.3, 0.5]]) {
       const a0 = way * (a - wide / 2), a1 = way * (a + wide / 2), stand = out + 0.13, drop = 0.2;
       const y0 = gableTop(a0) - drop, y1 = gableTop(a1) - drop;
-      panel([[a0, WING_TOP, stand], [a1, WING_TOP, stand], [a1, y1, stand], [a0, y0, stand]], [0, 0, 1], tone(RED, 1.05), RIBBED);
-      for (const [side, y, face2] of [[a0, y0, -way], [a1, y1, way]]) panel([[side, WING_TOP, out], [side, WING_TOP, stand], [side, y, stand], [side, y, out]], [face2, 0, 0], tone(RED, 0.8), PAINTED);
+      panel([[a0, WING_TOP, stand], [a1, WING_TOP, stand], [a1, y1, stand], [a0, y0, stand]], [0, 0, 1], tone(CLAY, 1.05), RIBBED);
+      for (const [side, y, face2] of [[a0, y0, -way], [a1, y1, way]]) panel([[side, WING_TOP, out], [side, WING_TOP, stand], [side, y, stand], [side, y, out]], [face2, 0, 0], tone(CLAY, 0.8), PAINTED);
     }
     // The raised edge along the slope, and the tin roof running back from it.
     const end = way * (half + 0.35), low = eave - 0.2, deep = 0.3, lip = out + 0.2;
-    panel([[0, peak + 0.05, lip], [end, low + 0.05, lip], [end, low - deep, lip], [0, peak - deep, lip]], [0, 0, 1], DEEP_RED, PAINTED);
-    panel([[0, peak - deep, out], [end, low - deep, out], [end, low - deep, lip], [0, peak - deep, lip]], [-way * 0.5, -1, 0], tone(DEEP_RED, 0.7), PAINTED);
-    panel([[end, low - deep, out - 0.1], [end, low - deep, lip], [end, low + 0.05, lip], [end, low + 0.05, out - 0.1]], [way, 0, 0], DEEP_RED, PAINTED);
-    panel([[0, peak + 0.05, WALL - BACK], [end, low + 0.05, WALL - BACK], [end, low + 0.05, lip], [0, peak + 0.05, lip]], [way * 0.5, 1, 0], tone(DEEP_RED, 0.8), TIN);
-    panel([[way * half, WING_TOP, WALL - BACK], [way * half, WING_TOP, out], [way * half, eave, out], [way * half, eave, WALL - BACK]], [way, 0, 0], tone(RED, 0.8), PAINTED);
+    panel([[0, peak + 0.05, lip], [end, low + 0.05, lip], [end, low - deep, lip], [0, peak - deep, lip]], [0, 0, 1], DEEP_CLAY, PAINTED);
+    panel([[0, peak - deep, out], [end, low - deep, out], [end, low - deep, lip], [0, peak - deep, lip]], [-way * 0.5, -1, 0], tone(DEEP_CLAY, 0.7), PAINTED);
+    panel([[end, low - deep, out - 0.1], [end, low - deep, lip], [end, low + 0.05, lip], [end, low + 0.05, out - 0.1]], [way, 0, 0], DEEP_CLAY, PAINTED);
+    panel([[0, peak + 0.05, WALL - BACK], [end, low + 0.05, WALL - BACK], [end, low + 0.05, lip], [0, peak + 0.05, lip]], [way * 0.5, 1, 0], tone(DEEP_CLAY, 0.8), TIN);
+    panel([[way * half, WING_TOP, WALL - BACK], [way * half, WING_TOP, out], [way * half, eave, out], [way * half, eave, WALL - BACK]], [way, 0, 0], tone(CLAY, 0.8), RIBBED);
   }
-  panel([[-half, WING_TOP, WALL - BACK], [half, WING_TOP, WALL - BACK], [half, eave, WALL - BACK], [0, peak, WALL - BACK], [-half, eave, WALL - BACK]], [0, 0, -1], tone(RED, 0.75), PAINTED);
-  panel([[-HALF, WING_TOP, WALL - BACK], [HALF, WING_TOP, WALL - BACK], [HALF, WING_TOP, 0], [-HALF, WING_TOP, 0]], [0, 1, 0], tone(DEEP_RED, 0.8), PAINTED);
+  panel([[-half, WING_TOP, WALL - BACK], [half, WING_TOP, WALL - BACK], [half, eave, WALL - BACK], [0, peak, WALL - BACK], [-half, eave, WALL - BACK]], [0, 0, -1], tone(CLAY, 0.75), RIBBED);
+  panel([[-HALF, WING_TOP, WALL - BACK], [HALF, WING_TOP, WALL - BACK], [HALF, WING_TOP, 0], [-HALF, WING_TOP, 0]], [0, 1, 0], tone(DEEP_CLAY, 0.8), PAINTED);
   // The palace's python comes down the middle of the gable on short stays.
   for (const y of [7.6, 6.7, 5.8]) block(-0.02, 0.02, y, y + 0.04, out, out + SERPENT.stand - 0.03, BAR, IRON);
 
@@ -182,7 +171,7 @@ export function buildCathedral({ z, face, bulb }) {
   upper.push({ box: [X(BIRD.o - 0.16), peak - 0.1, z - 0.2, X(BIRD.o + 0.16), BIRD.foot + BIRD.tall, z + 0.2], walkableTop: false, material: 'step' });
   const order = ([x0, y0, z0, x1, y1, z1]) => [Math.min(x0, x1), y0, z0, Math.max(x0, x1), y1, z1];
   return {
-    side: -1, x: -(WALL - PORCH.out + BACK) / 2, z, w: BACK - WALL + PORCH.out, d: HALF * 2, h: peak, color: RED, roof: DEEP_RED,
+    side: -1, x: -(WALL - PORCH.out + BACK) / 2, z, w: BACK - WALL + PORCH.out, d: HALF * 2, h: peak, color: CLAY, roof: DEEP_CLAY,
     front: X(WING_OUT), solids: solids.map(order), ceilings: beams.map(order), platforms: tops, lamps,
     upper: upper.map(one => ({ ...one, box: order(one.box) })),
     // The ticker's face: where its case stands on the porch, from left to right, and its height.
@@ -193,7 +182,7 @@ export function buildCathedral({ z, face, bulb }) {
   };
 }
 
-/** Colour and relief for its walls. `church` is its kind: 1 ribbed, 2 blocks, 3 painted, 0 not it. */
+/** Colour and relief for its walls. `church` is its kind: 1 ribbed, 3 painted, 0 not it. */
 export const churchRelief = `int church=mode==0&&c.a>22.5&&c.a<25.5?int(c.a-22.5)+1:0;float churchGroove=0.;
 if(church>0&&abs(nn.y)<.8){
  vec2 at=abs(nn.x)>abs(nn.z)?surface.zy:surface.xy;float near=1.-smoothstep(16.,44.,depth);
@@ -204,22 +193,14 @@ if(church>0&&abs(nn.y)<.8){
   float tilt=mix(1.,-1.,smoothstep(.12,.9,f))*smoothstep(0.,.14,f);
   nn=normalize(nn+vec3(0.,-tilt*.62*near,0.));
   churchGroove=(1.-smoothstep(.04,.24,f)+smoothstep(.9,1.,f))*mix(.42,1.,near);
- }else if(church==2){
-  // Big dressed blocks, every other course shifted by half.
-  float row=floor(at.y/.44),across=at.x/.74+.5*mod(row,2.);
-  vec2 e=vec2(abs(fract(across)-.5)*.74,abs(fract(at.y/.44)-.5)*.44);
-  float gap=min(.37-e.x,.22-e.y);
-  churchGroove=(1.-smoothstep(.0,.016,gap))*.55*near;
-  float chop=texture2D(weatherMap,at*vec2(1.9,2.7)+row*.37+floor(across)*.21).g-.5;
-  nn=normalize(nn+vec3(chop*.09,chop*.14,-chop*.09)*near);
  }
 }`;
 export const churchWeather = `if(church>0){
  vec3 coarse=texture2D(weatherMap,st*.21+.37).rgb,fine=texture2D(weatherMap,st*1.3).rgb;
  float run=texture2D(weatherMap,vec2(st.x*.83,st.y*.07+.2)).g*.7+fine.b*.3,wall=1.-abs(nn.y)*.6;
- bool red=base.r>base.g*1.8;
+ bool clay=base.r>base.g*1.5;
  vec3 coat=base*(.90+.20*coarse.g);
- if(red){
+ if(clay){
   // Sun-faded in drifts, and black below each edge where the rain runs off.
   coat=mix(coat,coat*1.25+vec3(.03,.02,.015),smoothstep(.40,.75,coarse.r)*.5);
   float stain=church==1?smoothstep(.60,.82,coarse.b*.6+fine.g*.4)*.55:smoothstep(.50,.74,run)*.72*wall;
