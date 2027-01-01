@@ -11188,41 +11188,6 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     }
     return shadowLightSample;
   }
-  /** Every light reaching a place, as { x, y, z, color, power } in the scene's own space. */
-  function lightsNear(point) {
-    const px = point.x / scale, py = (point.y - groundLevel) / scale, pz = entranceZ - point.z / scale, found = [];
-    const add = (x, y, z, color, strength, soft, reach) => {
-      const dd = (px - x) ** 2 + (py - y) ** 2 + (pz - z) ** 2;
-      if (dd < reach) found.push({ x: x * scale, y: y * scale + groundLevel, z: (entranceZ - z) * scale, color, power: strength / (dd + soft) * (1 - dd / reach) });
-    };
-    const supply = settings.street * powerGrid.supply(px, pz);
-    if (supply > 0 && powerGrid.at(px, pz) >= .5) {
-      for (const p of lamps) add(p[0], p[1], p[2], shadeColor(p, [1, .76, .40]), supply * (p.power ?? 1) * 62, 4, 110);
-      for (const p of warmLights) add(p[0], p[1], p[2], [1, .82, .50], supply * (p.dim ?? 1) * 8, 2, 36);
-      for (const sign of neonSigns) {
-        const front = sign.front - sign.side * .2;
-        if ((px - front) * -sign.side < -.5) continue;
-        const z = C(pz, Math.min(...sign.ends), Math.max(...sign.ends));
-        add(front, (sign.bottom + sign.top) / 2, z, sign.glow, Math.min(supply, 1) * 26, 2, 55);
-      }
-    }
-    if (sparks.flash > .01) add(...sparks.place, [.7, .85, 1], sparks.flash * 60, 12, 1600);
-    if (settings.vehicle > 0) for (const v of traffic) {
-      if (v.remove || v.extractionBike || v.lightsOff || (px - v.x) ** 2 + (pz - v.z) ** 2 > 324) continue;
-      const ca = Math.cos(v.a), sa = Math.sin(v.a), rise = humpVehicleHeight(v);
-      for (const { p, kind } of model(v).lights) {
-        const head = kind === 2, way = head ? -1 : 1;
-        if (!head && !v.brake) continue;
-        const x = v.x + p[0] * ca + p[2] * sa, z = v.z - p[0] * sa + p[2] * ca;
-        const ahead = ((px - x) * sa + (pz - z) * ca) * way, aside = Math.abs((pz - z) * sa - (px - x) * ca);
-        const wide = head ? 1.5 + ahead * .25 : 1.5, far = head ? 15 : 5.5;
-        if (ahead <= .1 || ahead >= far || aside >= wide) continue;
-        const beam = (1 - aside / wide) * (1 - ahead / far) * settings.vehicle;
-        add(x, p[1] + rise, z, head ? [.94, .98, 1] : [1, .12, .055], (head ? 14 : 3.2) * beam, 3, far * far * 1.2);
-      }
-    }
-    return found;
-  }
   const mapGeometry = {
     bounds: { west: -19.4, east: 22.0, south: -30, north: 151 },
     mainRoadSouth: -10,
@@ -11361,7 +11326,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   return {
     frame,
     dispose, configureStreet, setBlackout, powerWarning, powerAt, powerBlast, lampNear, takePowerSounds, updateAudio,
-    elevation, humpVehicleHeight, bodyLiftAt, vehicleSway: vehicleMotion.sway, lightAt, lightsNear, shadowLightAt,
+    elevation, humpVehicleHeight, bodyLiftAt, vehicleSway: vehicleMotion.sway, lightAt, shadowLightAt,
     nearSalonPoster,
     readableSign,
     readableSignCandidates,

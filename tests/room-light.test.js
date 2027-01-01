@@ -48,5 +48,5 @@ test('the clinic has a still lamp by its door, whose light falls on people too',
     assert.ok(points.every(([x, y, z]) => Math.abs(Math.hypot(x - 7, y - 2.3, z - 99) - .1) < 1e-9));
     assert.ok(uv.every(([glass, sway]) => glass === 1 && sway === 0));
   }
-  assert.equal(street.match(/of warmLights\)/g).length, 4);
+  assert.equal(street.match(/of warmLights\)/g).length, 3);
 });
