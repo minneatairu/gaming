@@ -1,5 +1,5 @@
 export const defaults = {
-  master: 100, auctioneer: 100, music: 100, effects: 100, breath: 70, sensitivity: 100,
+  master: 100, auctioneer: 100, music: 100, effects: 100, sensitivity: 100,
   streetSound: true, ambience: 65, horns: 65, streetActivity: true,
   cameraDistance: 'Medium',
   quality: 'High', glare: 70, fullscreen: false, shadows: true, visuals: true,
