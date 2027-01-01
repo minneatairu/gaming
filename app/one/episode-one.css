@@ -7770,7 +7770,7 @@ body:has(#info-modal[open], #how-to-play-modal[open]) :is(
 
 .episode-one:is([data-at-home], [data-crossing]) :is(#episode-stats, #episode-timecode, #powerups-hud, #mission-guidance, .venus-fund, .auction-item,
     #restitution-radio-hud, #venus-goals, #roster-list, #bronze-pickup-amount, #cupid-performance-notice, #power-notice, .world-prompt,
-    .cupid-name-tag, .game-disclaimer) { visibility: hidden; }
+    .cupid-name-tag, .game-disclaimer, #controls-container) { visibility: hidden; }
 
 #home-exit {
     position: absolute;
