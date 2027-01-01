@@ -32,6 +32,7 @@ const howToPlayModal = load('components/venus-scene/HowToPlayModal.tsx', {
 const sceneInfoModal = load('components/venus-scene/SceneInfoModal.tsx', {
   '@/components/GameButton': gameButton,
   './IgunStreetIRL': { default: () => null },
+  './ArtistDiary': { default: () => null },
   './ReadingMenu': readingMenu,
   './SceneInfoModal.module.css': { default: {} },
 });
@@ -132,7 +133,7 @@ test('home renders Episode One with its stylesheet, title, pulsing start prompt,
   assert.match(html, /id="how-to-play-modal"/);
   assert.match(html, /id="info-modal"/);
   assert.match(html, /id="about-tab-overview"[^>]*aria-selected="true"/);
-  for (const section of ['society', 'location', 'history']) {
+  for (const section of ['society', 'location', 'history', 'diary']) {
     assert.match(html, new RegExp('id="about-tab-' + section + '"[^>]*aria-selected="false"'));
   }
   assert.doesNotMatch(html, /BENIN CITY, 2097/);
@@ -333,9 +334,10 @@ test('slower devices wait for assets and the runway exit without a second minimu
   assert.equal(timeouts.filter(t => t.delay === 2500).length, 1, 'must never add a second 2.5s delay after slow loading finishes');
 });
 
-test('only the title-start cue, two NEPA clips and the sounds and chant of home are shipped as audio assets', () => {
+test("only the title-start cue, two NEPA clips, the sounds and chant of home and the diary's pages are shipped as audio assets", () => {
   const clips = /\.(mp3|wav|m4a|flac|ogg|aac|opus)\b/i;
   assert.deepEqual(fs.readdirSync('public', { recursive: true }).filter(file => clips.test(file)).sort(), [
+    'episode-one/diary/cover.mp3', 'episode-one/diary/page-1.mp3', 'episode-one/diary/page-2.mp3', 'episode-one/diary/page-3.mp3',
     'episode-one/home-air.mp3', 'episode-one/home-chant-few.mp3', 'episode-one/home-chant.mp3', 'episode-one/home-music.mp3', 'episode-one/home-turn.mp3',
     'episode-one/leopard.mp3', 'episode-one/nepa-off.mp3', 'episode-one/nepa-on.mp3',
   ]);

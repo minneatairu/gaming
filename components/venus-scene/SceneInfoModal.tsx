@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import ReadingMenu, { ReadingMenuChevron } from './ReadingMenu';
 import IgunStreetIRL from './IgunStreetIRL';
+import ArtistDiary from './ArtistDiary';
 import s from './SceneInfoModal.module.css';
 
 const sections = [
@@ -14,6 +15,7 @@ const sections = [
     text: null },
   { id: 'history', tab: 'The History', heading: 'Repatriation',
     text: 'The return of the Benin Bronzes raises questions about ownership, custodianship and their future.' },
+  { id: 'diary', tab: 'Artist Diary', heading: 'Artist Diary', text: null },
   { id: 'glossary', tab: 'Glossary', heading: 'Glossary', text: null },
 ];
 
@@ -56,7 +58,7 @@ export function AboutContent({ onReplay, embedded = false, idPrefix }: { onRepla
       {sections.map(({ id, heading, text }, index) => (
         <section key={id} id={`${prefix}-panel-${id}`} role="tabpanel" aria-labelledby={`${prefix}-tab-${id}`}
           className={s.editorialPanel} hidden={index !== active} tabIndex={0}>
-          {index === active && <article className={s.editorialArticle}>
+          {index === active && (id === 'diary' ? <ArtistDiary /> : <article className={s.editorialArticle}>
             <h2>{heading}</h2>
             {id === 'overview' ? <>
               <p>Set in Benin City in 2097, <em>The Home Leopards</em> imagines a future in which the Benin Bronzes have been unconditionally repatriated. The Society of the Home Leopards sees the returned objects as a financial resource through which its members can fund their quadrupedal transformation.</p>
@@ -71,7 +73,7 @@ export function AboutContent({ onReplay, embedded = false, idPrefix }: { onRepla
               </div>)}
             </dl> : <p>{text}</p>}
             {id === 'overview' && onReplay && <button type="button" id={embedded ? 'unified-replay-intro' : 'replay-intro'} onClick={onReplay}>Replay Intro</button>}
-          </article>}
+          </article>)}
         </section>
       ))}
     </div>
