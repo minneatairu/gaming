@@ -1153,6 +1153,7 @@ export function createStreetPlayer({
     const v = rim.vehicle;
     if (!v) return rim;
     const c = Math.cos(v.a), s = Math.sin(v.a), p = climbPoint(v, rim.u, rim.w);
+    if (v.bounds) rim = { ...rim, h: v.surface(rim.u, rim.w), landH: v.surface(rim.u - rim.nu * rim.inside, rim.w) }; // It moves as she does.
     return { ...rim, ...p, y: rim.h + humpVehicleHeight(v),
       nx: rim.nu * c + rim.nw * s, nz: -rim.nu * s + rim.nw * c, landY: rim.landH + humpVehicleHeight(v) };
   }

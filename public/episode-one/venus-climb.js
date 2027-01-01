@@ -229,10 +229,14 @@ export function createVenusClimb(THREE, root, visual) {
       const w = weight * weight * (3 - 2 * weight);
       moved.forEach((bone, i) => bone.quaternion.copy(saved[i]).slerp(last[i], w));
       hips.position.copy(savedHip).lerp(lastHip, w);
-      if (climb?.kind === 'sit') { // She still breathes, and looks round at whoever comes.
+      if (climb?.kind === 'sit') { // She still breathes.
         refresh(hips);
         rotate(spine[1], pitch(Math.sin(clock * 1.7) * .018 * climb.t));
-        rotate(head, Q().setFromAxisAngle(V(0, 1, 0), (climb.look || 0) * climb.t));
+        // Her body gives with whatever carries her, and her head stays level.
+        if (climb.sway) {
+          const give = share => pitch(climb.sway.pitch * share * climb.t).multiply(Q().setFromAxisAngle(V(0, 0, 1), climb.sway.roll * share * climb.t));
+          rotate(spine[0], give(.6)); rotate(spine[1], give(.4)); rotate(head, give(-.8));
+        }
       }
       applied = true;
       root.updateMatrixWorld(true);

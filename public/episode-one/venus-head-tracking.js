@@ -431,6 +431,7 @@ export function createVenusHeadTracker({ THREE, random = Math.random, config = {
     getAmbientTargets,
     mirror = null,
     notice = null,
+    gaze = null,
     standing = false,
     running = false,
     seated = false,
@@ -650,8 +651,20 @@ export function createVenusHeadTracker({ THREE, random = Math.random, config = {
       targetRoll = blast ? -targetYaw * 0.06 : 0.05 * amount;
     }
 
+    // At home she has something to look at all the time, much of it far above her.
+    const gazing = Boolean(enabled && gaze && !noticing && !admiring && !candidateCount);
+    if (gazing) {
+      const dx = gaze.x - venusPos.x, dz = gaze.z - venusPos.z;
+      const yaw = Math.atan2(dx * Math.cos(venusYaw) - dz * Math.sin(venusYaw), dx * Math.sin(venusYaw) + dz * Math.cos(venusYaw));
+      const amount = (standing || seated ? 1 : running ? 0.4 : 0.7) * (reducedMotion ? 0.6 : 1);
+      ambientTarget = null;
+      targetYaw = clamp(yaw, -1.15, 1.15) * amount;
+      targetPitch = clamp(Math.atan2(venusEyeY - gaze.y, Math.max(Math.hypot(dx, dz), 3)), -0.66, 0.42) * amount;
+      targetRoll = -targetYaw * 0.07;
+    }
+
     // Frame-rate independent exponential damping + angular velocity cap for organic human movement.
-    const lambda = noticing && notice.kind === 'blast' ? 9 : mode === 'glancing' || ambientTarget || admiring || noticing ? cfg.turnLambda : cfg.returnLambda;
+    const lambda = noticing && notice.kind === 'blast' ? 9 : mode === 'glancing' || ambientTarget || admiring || noticing || gazing ? cfg.turnLambda : cfg.returnLambda;
     const blend = 1 - Math.exp(-lambda * dt);
     const speedScale = reducedMotion ? 0.65 : noticing && notice.kind === 'blast' ? 1.7 : 1;
     const desiredNextYaw = currentYaw + (targetYaw - currentYaw) * blend;

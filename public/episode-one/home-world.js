@@ -6,9 +6,10 @@
 import { createHomeSounds, nearestFew, stepLevel } from './home-sounds.js?v=soft-paws-v1';
 import { createWalkFootsteps } from './walk-footsteps.js?v=vehicle-damage-v1';
 import { createBangles } from './bangles.js?v=blue-signs-v1';
-import { PLACES, aboard, boarding, createClimber, onGiant, updateClimber } from './home-climbers.js?v=wavy-floor-v1';
-import { createVenusClimb } from './venus-climb.js?v=wavy-floor-v1';
-import { GIANT_SCALE, createGiant, landings } from './home-giant.js?v=wavy-floor-v1';
+import { PLACES, aboard, boarding, createClimber, onGiant, updateClimber } from './home-climbers.js?v=living-gaze-v1';
+import { createVenusClimb } from './venus-climb.js?v=living-gaze-v1';
+import { createGaze, createHeadTurn } from './home-gaze.js?v=living-gaze-v1';
+import { BOW_SLOPE, GIANT_SCALE, bowDip, createGiant, landings } from './home-giant.js?v=living-gaze-v1';
 
 export const HOME = { x: 600, z: 0, reach: 24 };
 const CENTRE_Z = HOME.z + 9;
@@ -386,7 +387,7 @@ export function createHomeWorld({
     });
   }
   async function loadGiant() {
-    const source = await loader.loadAsync('/episode-one/home-giant.glb?v=no-glasses-v1');
+    const source = await loader.loadAsync('/episode-one/home-giant.glb?v=living-gaze-v1');
     const model = new THREE.Group(), body = source.scene;
     let spine = null;
     body.traverse(node => {
@@ -396,9 +397,10 @@ export function createHomeWorld({
     body.scale.multiplyScalar(GIANT_SCALE * K);
     model.add(body);
     const mixer = new THREE.AnimationMixer(body), clip = name => mixer.clipAction(source.animations.find(one => one.name === name)).play();
-    const ride = clip('ride'), stand = clip('stand'), spot = new THREE.Vector3();
+    const ride = clip('ride'), stand = clip('stand'), bow = clip('bow'), spot = new THREE.Vector3();
     const spineHeight = () => { model.updateWorldMatrix(true, true); return (spine.getWorldPosition(spot).y - model.position.y) / K; };
     ride.setEffectiveWeight(0);
+    bow.setEffectiveWeight(0);
     mixer.update(0);
     const rest = spine ? spineHeight() : 0;
     const shadow = groundShade.clone();
@@ -407,25 +409,68 @@ export function createHomeWorld({
     model.add(shadow);
     place.add(model);
     const mind = createGiant({ cycle: ride.getClip().duration });
-    giant = { mind, model, mixer, ride, stand, walking: 1, bob: spine ? () => spineHeight() - rest : () => 0 };
+    const joint = name => { let found = null; body.traverse(node => { if (node.name.replace(/[^a-z0-9]/gi, '') === name) found ??= node; }); return found; };
+    // Her joints lie side by side, so her earring is carried round with her head.
+    const head = joint('headx'), turned = [head, joint('earl001')].filter(Boolean).map(node => ({ node, position: new THREE.Vector3(), quaternion: new THREE.Quaternion(), on: false }));
+    giant = { mind, model, mixer, ride, stand, bow, head, turned, gaze: createGaze({ reach: 0.75, up: 0.25, down: 0.5, pace: 0.5 }), walking: 1, bob: spine ? () => spineHeight() - rest : () => 0 };
     if (inside) street.setAway(around());
   }
   const climbingHer = player => player?.ride === giant?.mind || player?.climbingOn === giant?.mind;
   function moveGiant(delta, venus) {
-    const { mind, model, mixer, ride, stand } = giant, cycle = ride.getClip().duration, before = ride.time / cycle;
+    const { mind, model, mixer, ride, stand, bow } = giant, cycle = ride.getClip().duration, before = ride.time / cycle;
     mind.passengers = members.flatMap(({ her }) => her && (aboard(her) ? [her] : her.climb ? [{ u: her.side * 0.56, w: her.w }] : []));
-    mind.update(delta, venus, climbingHer(getPlayer()), members.some(({ her }) => her && boarding(her)));
+    mind.update(delta, venus, climbingHer(getPlayer()), members.some(({ her }) => her && boarding(her)), getPlayer()?.climbingOn === mind);
     model.position.copy(at(mind.x, 0, mind.z));
     model.rotation.y = Math.PI - mind.heading;
     // Her steps follow the ground really covered, so no foot slides.
     giant.walking += ((mind.gait > 0.12 ? 1 : 0) - giant.walking) * Math.min(1, delta * 3);
-    ride.setEffectiveWeight(giant.walking).setEffectiveTimeScale(mind.gait);
-    stand.setEffectiveWeight(1 - giant.walking);
+    for (const part of giant.turned) if (part.on) { part.node.position.copy(part.position); part.node.quaternion.copy(part.quaternion); part.on = false; }
+    ride.setEffectiveWeight(giant.walking * (1 - mind.bow)).setEffectiveTimeScale(mind.gait);
+    stand.setEffectiveWeight((1 - giant.walking) * (1 - mind.bow));
+    bow.setEffectiveWeight(mind.bow);
     mixer.update(delta);
-    mind.bob = giant.bob();
+    mind.bob = giant.bob() + mind.bow * bowDip(0.18); // Measured in the small of her back.
+    turnGiantsHead(delta);
     if (giant.walking < 0.5) return;
     for (let n = landings(before, before + delta * mind.gait / cycle); n > 0; n--) onHeel(0.45 * stepLevel(mind.gap(venus.x, venus.z)));
   }
+  // Her face comes round to whoever she is waiting for, and down towards them.
+  const pivot = new THREE.Vector3(), turnBy = new THREE.Quaternion(), tiltBy = new THREE.Quaternion(), spotAt = new THREE.Vector3();
+  function turnGiantsHead(delta) {
+    const { model, head, turned, gaze, mind } = giant;
+    if (!head) return;
+    model.updateWorldMatrix(true, true);
+    const eye = head.getWorldPosition(new THREE.Vector3()).add(spotAt.set(0, 0.9 * K, 0));
+    model.worldToLocal(eye);
+    gaze.update(delta, sights('giant').map(({ id, at, pull }) => {
+      const { x, y, z } = model.worldToLocal(spotAt.copy(at)).sub(eye);
+      return { id, pull, yaw: Math.atan2(x, z), pitch: Math.atan2(-y, Math.hypot(x, z)), away: Math.hypot(x, y, z) / K };
+    }), still() ? 0.5 : 1);
+    pivot.copy(head.position);
+    turnBy.setFromAxisAngle(spotAt.set(0, 1, 0), gaze.yaw).multiply(tiltBy.setFromAxisAngle(spotAt.set(1, 0, 0), gaze.pitch * (0.55 + 0.45 * mind.bow)));
+    turnBy.multiply(tiltBy.setFromAxisAngle(spotAt.set(0, 0, 1), -gaze.yaw * 0.16));
+    for (const part of turned) {
+      part.position.copy(part.node.position); part.quaternion.copy(part.node.quaternion); part.on = true;
+      part.node.position.sub(pivot).applyQuaternion(turnBy).add(pivot);
+      part.node.quaternion.premultiply(turnBy);
+    }
+  }
+  // Everything worth looking at, and how much it draws each of them. `who` does not look at herself.
+  let seeable = [], venusHead = null;
+  function gatherSights() {
+    seeable = [];
+    const add = (id, at, pull) => seeable.push({ id, at, pull });
+    const player = getPlayer()?.visibleModel;
+    if (player) add('venus', venusHead ? venusHead.getWorldPosition(new THREE.Vector3()) : player.position.clone().setY(player.position.y + 1.9 * K), { venus: 0, giant: 5, member: 2.6 });
+    if (giant?.head) add('giant', giant.head.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 0.7 * K, 0)), { venus: 2.8 + giant.mind.bow, giant: 0, member: 1.3 + giant.mind.bow });
+    members.forEach((member, index) => {
+      const climbing = member.her && ['reaching', 'hanging', 'pulling'].includes(member.her.state);
+      add(`member${index}`, member.face?.head ? member.face.head.getWorldPosition(new THREE.Vector3()) : member.model.position.clone(), { venus: climbing ? 3.4 : 1, giant: climbing ? 3 : 0.5, member: climbing ? 2.4 : 1.1 });
+    });
+    walkers.forEach((walker, index) => add(`walker${index}`, walker.model.position.clone().setY(walker.model.position.y + 1.2 * K), { venus: 1.5, giant: 0.5, member: 1 }));
+  }
+  const sights = who => seeable.filter(({ id }) => id !== who).map(({ id, at, pull }) => ({ id, at, pull: pull[who.replace(/\d+$/, '')] }));
+
   // Her own shape at a sixteenth of the detail, which black hides, moving as she does.
   async function loadMembers() {
     const source = await loader.loadAsync('/episode-one/home-member.glb?v=no-glasses-v1');
@@ -436,6 +481,7 @@ export function createHomeWorld({
       model.add(body);
       // Her skeleton is Venus's, so she climbs as Venus does.
       const climb = createVenusClimb(THREE, model, body), plain = body.scale.x;
+      const face = createHeadTurn(THREE, model), gaze = createGaze({ pace: 0.75 + index * 0.08 });
       model.position.copy(at(spec.x, 0, spec.z));
       const bangles = createBangles({ THREE, model: body, material: shade({ isInstancedMesh: true }) });
       if (bangles) bangles.mesh.castShadow = false;
@@ -445,7 +491,7 @@ export function createHomeWorld({
       idle.time = index * 0.83; idle.timeScale = spec.pace;
       place.add(model);
       contacts.push({ model, bodyRadius: 0.34 * K, bodyHeight: 2.2 * K, state: 'standing' });
-      return { ...spec, rest: spec.heading, greeting: false, turning: false, steps: 0, look: 0, model, body, plain, mixer, idle, walk, bangles,
+      return { ...spec, rest: spec.heading, greeting: false, turning: false, steps: 0, face, gaze, sway: { pitch: 0, roll: 0 }, model, body, plain, mixer, idle, walk, bangles,
         climb, her: climb && createClimber(PLACES[index], spec) };
     });
     matchHeight();
@@ -473,6 +519,7 @@ export function createHomeWorld({
   };
 
   let circling = 1, lastSeen = null, visit = 0, watching = 0;
+  const venusGaze = createGaze({ reach: 1.15 });
   let inside = false, crossing = null, armed = true, eye = null, hush = 1;
   const closePairs = new Set();
   const local = position => ({ x: position.x / K, z: street.entranceZ - position.z / K });
@@ -509,7 +556,8 @@ export function createHomeWorld({
     if (!her || her.state === 'waiting') turnMember(member, delta, venus);
     else ({ x: member.x, z: member.z, heading: member.heading, steps: member.steps } = her);
     model.position.copy(at(member.x, her?.y ?? 0, member.z));
-    model.rotation.y = Math.PI - member.heading;
+    model.rotation.set(0, Math.PI - member.heading, 0);
+    member.face.restore();
     climb?.restore();
     walk.setEffectiveWeight(member.steps);
     idle.setEffectiveWeight(1 - member.steps);
@@ -517,16 +565,32 @@ export function createHomeWorld({
     if (climb) {
       const hold = her.climb;
       if (hold?.kind === 'sit') {
-        const to = Math.atan2(venus.x - her.x, venus.z - her.z) - her.heading, turn = Math.atan2(Math.sin(to), Math.cos(to));
-        // She looks at Venus where her neck allows, and ahead where it does not.
-        member.look += ((Math.abs(turn) < 1.9 ? clamp(turn, -0.85, 0.85) : 0) - member.look) * Math.min(1, delta * 2);
-        hold.look = -member.look;
-        hold.floor = (x, z) => { const y = mind.surface(...onGiant(her, x, z)); return Number.isFinite(y) ? y - her.y : -0.5; };
+        const seat = mind.shape(her.u, her.w);
+        hold.floor = (x, z) => { const y = mind.shape(...onGiant(her, x, z)); return Number.isFinite(y) ? y - seat : -0.5; };
+        // She tips with the giant's back as it bows, and her body gives a moment later.
+        const way = giant.model.rotation.y;
+        model.quaternion.premultiply(turnBy.setFromAxisAngle(spotAt.set(Math.cos(way), 0, -Math.sin(way)), Math.atan(BOW_SLOPE) * mind.bow * hold.t));
+        const { sway } = member, step = giant.ride.time / giant.ride.getClip().duration * Math.PI * 2, along = Math.cos(her.turn), across = Math.sin(her.turn);
+        const push = -mind.sinking * 0.34 + 0.035 * mind.gait * Math.sin(step * 2 + member.pace * 6), rock = 0.07 * mind.gait * Math.sin(step + member.pace * 6);
+        for (const [key, to] of [['pitch', push * along + rock * across], ['roll', rock * along - push * across]]) {
+          sway[`${key}Speed`] = (sway[`${key}Speed`] ?? 0) + ((to - sway[key]) * 30 - (sway[`${key}Speed`] ?? 0) * 6.5) * Math.min(delta, 0.05);
+          sway[key] = clamp(sway[key] + sway[`${key}Speed`] * Math.min(delta, 0.05), -0.3, 0.3);
+        }
+        hold.sway = sway;
       } else if (hold) {
         hold.rim = at(...(([x, z]) => [x, hold.rim.y, z])(mind.point(hold.rim.u, hold.rim.w)));
         hold.normal = new THREE.Vector3(Math.cos(mind.a) * hold.outward, 0, Math.sin(mind.a) * hold.outward);
       }
       climb.update(delta, hold ?? null, K);
+    }
+    if (member.face.head) {
+      model.updateMatrixWorld(true);
+      const held = her?.climb && her.climb.kind !== 'sit'; // Her head belongs to the climb until she is up.
+      member.gaze.update(delta, sights(`member${members.indexOf(member)}`).map(({ id, at, pull }) => {
+        const to = member.face.toward(at);
+        return { id, pull, yaw: to.yaw, pitch: to.pitch, away: to.away / K };
+      }), held ? 0.25 : 1);
+      member.face.apply(member.gaze.yaw, member.gaze.pitch, -member.gaze.yaw * 0.1);
     }
     member.bangles?.update(delta, true);
   }
@@ -545,13 +609,15 @@ export function createHomeWorld({
     giant?.mind.reset();
     members.forEach((member, index) => {
       const spec = MEMBERS[index];
-      Object.assign(member, { x: spec.x, z: spec.z, heading: spec.heading, steps: 0, look: 0, greeting: false, turning: false });
+      Object.assign(member, { x: spec.x, z: spec.z, heading: spec.heading, steps: 0, greeting: false, turning: false, sway: { pitch: 0, roll: 0 } });
+      member.gaze.reset();
       if (member.her) member.her = createClimber(PLACES[index], spec);
       member.climb?.reset();
     });
   }
   function moveWalkers(delta, venus) {
     const near = new Set();
+    gatherSights();
     // The camera's own place, and the line from it to her, are kept clear.
     if (giant) moveGiant(delta, venus);
     const clear = [...members.filter(({ her }) => !her || !aboard(her)), ...giant?.mind.rounds() ?? []];
@@ -599,6 +665,17 @@ export function createHomeWorld({
     door, walkers: contacts,
     get giant() { return giant?.mind ?? null; },
     get members() { return members; },
+    /** What Venus looks at while she is home: a place in the scene, or null. */
+    gaze(head, root, delta) {
+      if (!inside || !head || still()) return null;
+      venusHead = head;
+      const eye = head.getWorldPosition(new THREE.Vector3());
+      const list = sights('venus'), seen = venusGaze.update(delta, list.map(({ id, at, pull }) => {
+        const dx = at.x - eye.x, dy = at.y - eye.y, dz = at.z - eye.z, turn = Math.atan2(dx, dz) - root.rotation.y;
+        return { id, pull, yaw: Math.atan2(Math.sin(turn), Math.cos(turn)), pitch: Math.atan2(-dy, Math.hypot(dx, dz)), away: Math.hypot(dx, dy, dz) / K };
+      }));
+      return seen ? list.find(({ id }) => id === seen.id).at : null;
+    },
     /** Where her own steps go at home, so the white room answers them. */
     get soundInput() { return inside ? sounds.input() : null; },
     /** How much of the street is still heard: it is breathed in at the door and let go again after. */
