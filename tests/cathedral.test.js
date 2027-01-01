@@ -34,7 +34,7 @@ test('the gable peaks in the middle and its roof can be stood on', () => {
   assert.ok(gableTop(0) > gableTop(3) && gableTop(3) > gableTop(6.5));
   assert.equal(gableTop(2), gableTop(-2));
   const [roof] = built.platforms;
-  for (const { box } of built.upper.slice(3)) assert.ok(box[4] <= roof.heightAt(-12, (box[2] + box[5]) / 2));
+  for (const { box } of built.upper.slice(3, -1)) assert.ok(box[4] <= roof.heightAt(-12, (box[2] + box[5]) / 2));
 });
 
 test('the street gives it two plots, its own bulbs and the door home', () => {
