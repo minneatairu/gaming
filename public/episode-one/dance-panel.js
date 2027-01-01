@@ -1,4 +1,6 @@
 // The dance menu at home: every move in its turn, or only the ones she picks, in the order she picks them.
+const PLACES = ['1st', '2nd', '3rd', '4th', '5th', '6th'];
+
 export function createDancePanel({ styles, onAuto, onMove }) {
   const element = document.createElement('div');
   element.id = 'home-moves';
@@ -8,9 +10,8 @@ export function createDancePanel({ styles, onAuto, onMove }) {
   const add = (key, name, press) => {
     const button = document.createElement('button');
     button.type = 'button';
-    button.innerHTML = '<kbd aria-hidden="true"></kbd><span></span><b aria-hidden="true"></b>';
-    button.children[0].textContent = key;
-    button.children[1].textContent = name;
+    button.innerHTML = '<span></span><b aria-hidden="true"></b>';
+    button.firstElementChild.textContent = name; // Its key is left out: beside the order of her moves it only confuses.
     button.setAttribute('aria-keyshortcuts', key);
     button.setAttribute('aria-pressed', 'false');
     button.addEventListener('click', () => { press(); button.blur(); });
@@ -33,8 +34,8 @@ export function createDancePanel({ styles, onAuto, onMove }) {
         const place = routine ? routine.indexOf(index) + 1 : 0;
         mark(button, 'aria-pressed', String(place > 0));
         mark(button, 'data-current', String(index === current));
-        put(button.lastElementChild, 'textContent', place ? String(place) : '');
-        mark(button, 'aria-label', styles[index].name + (place ? `, number ${place} in your routine` : ''));
+        put(button.lastElementChild, 'textContent', place && routine.length > 1 ? PLACES[place - 1] : '');
+        mark(button, 'aria-label', styles[index].name + (place ? `, ${PLACES[place - 1]} in your routine` : ''));
       });
       put(hint, 'textContent', !routine ? 'Pick moves to make your own routine'
         : routine.length === 1 ? 'Locked on this move. Pick more to add them' : 'Your moves repeat in this order');

@@ -7855,14 +7855,11 @@ body:has(#info-modal[open], #how-to-play-modal[open]) :is(
 #home-moves button:first-child::before { border-top: 1px solid var(--line); }
 #home-moves button:nth-child(even)::before { border-right: 1px solid var(--line); }
 #home-moves span { grid-area: 1 / 1; }
-#home-moves :is(kbd, b) { grid-area: 1 / 2; font: 500 0.72rem/1 var(--app-font); font-variant-numeric: tabular-nums; }
-#home-moves kbd { opacity: 0.7; }
-#home-moves b { font-weight: 800; }
+#home-moves b { grid-area: 1 / 2; font: 700 0.72rem/1 var(--app-font); }
 #home-moves button:not([aria-pressed='true']):hover { color: #fff; background: linear-gradient(90deg, rgb(230 233 238 / 22%), transparent); }
 #home-moves button:focus-visible { outline: 1.5px solid #fff; outline-offset: -3px; }
 #home-moves button[aria-pressed='true'] { background: var(--chrome) 0 0 / 220% 100%; color: #0c0d10; text-shadow: none; }
 #home-moves button[aria-pressed='true']:focus-visible { outline-color: #0c0d10; }
-#home-moves button:not(:first-child)[aria-pressed='true'] kbd { visibility: hidden; }
 /* The move being danced: light runs over the chrome, or along the line beneath it while all take their turn. */
 #home-moves button[data-current='true']::after {
     content: "";
@@ -7889,7 +7886,6 @@ body:has(#info-modal[open], #how-to-play-modal[open]) :is(
     #home-moves button:not([aria-pressed='true']) { color: #fff; text-shadow: 0 0 2px rgb(0 0 0 / 90%), 0 0 5px rgb(0 0 0 / 85%), 0 0 10px rgb(0 0 0 / 80%), 0 0 16px rgb(0 0 0 / 60%); }
     #home-moves p { display: none; }
 }
-@media (hover: none) and (pointer: coarse) { #home-moves kbd { display: none; } }
 @media (max-height: 460px) { #home-moves button { min-height: 36px; } #home-moves p { display: none; } }
 
 /* Calabar's own heavy vignette, lighter on small screens as it was there. */
